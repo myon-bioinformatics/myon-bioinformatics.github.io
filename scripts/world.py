@@ -1805,6 +1805,9 @@ WORLD_TEXT = {
     "adventure": ("冒険ステータス", "Adventure status", "Statut d'aventure", "Estado de la aventura", "Status da aventura", "حالة المغامرة", "冒险状态", "Статус приключения", "Status petualangan", "Abenteuerstatus", "Hali ya safari"),
     "notebook": ("冒険手帳（クエスト・実績・図鑑）", "Adventure notebook (quests, achievements, field guide)", "Carnet d'aventure (quêtes, succès, bestiaire)", "Cuaderno de aventura (misiones, logros, guía)", "Caderno de aventura (missões, conquistas, guia)", "دفتر المغامرة (المهام والإنجازات والدليل)", "冒险手册（任务、成就、图鉴）", "Дневник приключений (квесты, достижения, справочник)", "Buku petualangan (misi, pencapaian, ensiklopedia)", "Abenteuerbuch (Quests, Erfolge, Lexikon)", "Daftari la safari (kazi, mafanikio, viumbe)"),
     "hunt": ("この周辺で魔物をさがす", "Look for monsters nearby", "Chercher des monstres alentour", "Buscar monstruos cerca", "Procurar monstros por perto", "ابحث عن الوحوش القريبة", "在附近寻找怪物", "Искать монстров рядом", "Cari monster di sekitar", "Monster in der Nähe suchen", "Tafuta majini karibu"),
+    "rescueStatus": ("パリ消防ヒーローステータス", "Paris firefighter status", "Statut du pompier de Paris", "Estado del bombero de París", "Estado do bombeiro de Paris", "حالة إطفائي باريس", "巴黎消防员状态", "Статус пожарного Парижа", "Status pemadam Paris", "Status der Pariser Feuerwehrfigur", "Hali ya zimamoto wa Paris"),
+    "rescueJournal": ("ヒーロー手帳（ミッション・勲章・装備・緑化）", "Firefighter journal (missions, medals, gear, greening)", "Carnet du pompier (missions, médailles, équipement, végétalisation)", "Cuaderno del bombero (misiones, medallas, equipo, vegetación)", "Diário do bombeiro (missões, medalhas, equipamentos, arborização)", "دفتر الإطفائي (المهام والأوسمة والمعدات والتخضير)", "消防员手册（任务、勋章、装备、绿化）", "Дневник пожарного (задания, медали, снаряжение, озеленение)", "Jurnal pemadam (misi, medali, perlengkapan, penghijauan)", "Feuerwehrtagebuch (Einsätze, Orden, Ausrüstung, Begrünung)", "Daftari la zimamoto (misheni, medali, vifaa, upandaji mimea)"),
+    "rescueRadar": ("一番近い火災現場へ出動する", "Go to the nearest fire", "Intervenir sur le feu le plus proche", "Ir al incendio más cercano", "Ir ao incêndio mais próximo", "اتجه إلى أقرب حريق", "前往最近的火灾现场", "Выехать к ближайшему пожару", "Menuju kebakaran terdekat", "Zum nächsten Brand ausrücken", "Nenda kwenye moto ulio karibu zaidi"),
     "cat": ("散歩猫", "Strolling cat", "Chat en balade", "Gato paseando", "Gato passeando", "قطة تتنزه", "散步的猫", "Гуляющий кот", "Kucing jalan-jalan", "Spazierkatze", "Paka anayetembea"),
     "watchdog": ("村の番犬", "Village watchdog", "Chien de garde du village", "Perro guardián del pueblo", "Cão de guarda da vila", "كلب حراسة القرية", "村里的看门狗", "Сторожевой пёс деревни", "Anjing penjaga desa", "Dorfwachhund", "Mbwa mlinzi wa kijiji"),
     "pigeon": ("伝令バト", "Messenger pigeon", "Pigeon messager", "Paloma mensajera", "Pombo-correio", "حمامة زاجلة", "信鸽", "Почтовый голубь", "Merpati pos", "Brieftaube", "Njiwa mjumbe"),
@@ -2006,15 +2009,15 @@ def _rescue_hud_html(rescue: dict[str, Any] | None, floors: list[dict[str, Any]]
     total_q = len(rescue["quests"])
     total_fires = sum(1 for f in floors if f["id"] == rescue["floor"] for q in f.get("props", []) if q["kind"] == "fire")
     return (
-        '<div class="ui-rescue-hud" hidden aria-label="パリ消防ヒーローステータス">'
+        f'<div class="ui-rescue-hud" hidden {_wt("rescueStatus")}>'
         '<span class="ui-rpg-stat ui-rpg-hero" data-rescue-hero>🦸 Lv.1 見習い消防士</span>'
         f'<span class="ui-rpg-stat" data-rescue-hp-wrap><span class="ui-rpg-meter"><i data-rescue-hp-bar style="width:100%"></i></span><b data-rescue-hp>❤️ {hero["hp"]}/{hero["hp"]}</b></span>'
         f'<span class="ui-rpg-stat" data-rescue-water-wrap><span class="ui-rpg-meter ui-rpg-meter-mp"><i data-rescue-water-bar style="width:100%"></i></span><b data-rescue-water>💧 {hero["water"]}/{hero["water"]}</b></span>'
         f'<span class="ui-rpg-stat" data-rescue-fires>🔥 鎮火 0/{total_fires} (0%)</span>'
         f'<span class="ui-rpg-stat" data-rescue-medals>🪙 {hero["medals"]}</span>'
         f'<span class="ui-rpg-stat" data-rescue-gear>🚿 {hero["power"]} 🛡️ {hero["shield"]}</span>'
-        f'<button type="button" class="ui-rpg-pill" data-rescue-journal-btn aria-label="ヒーロー手帳（ミッション・勲章・装備・緑化）">📋 <span data-rescue-qcount>0/{total_q}</span></button>'
-        '<button type="button" class="ui-rpg-pill" data-rescue-radar-btn aria-label="一番近い火災現場へ出動する">🧭 <span data-rescue-radar>📍 火災へ</span></button>'
+        f'<button type="button" class="ui-rpg-pill" data-rescue-journal-btn {_wt("rescueJournal")}>📋 <span data-rescue-qcount>0/{total_q}</span></button>'
+        f'<button type="button" class="ui-rpg-pill" data-rescue-radar-btn {_wt("rescueRadar")}>🧭 <span data-rescue-radar>📍 火災へ</span></button>'
         '</div>'
     )
 
