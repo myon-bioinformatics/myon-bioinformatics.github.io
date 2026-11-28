@@ -18,6 +18,20 @@ import pytest
 import pysaiyanweboo as ui
 
 ROOT = Path(__file__).resolve().parents[1]
+
+
+def load_vendored(name, relpath):
+    """Load a vendored file by path under a repo-unique name (cli_args README: Loading a vendored copy)."""
+    if name not in sys.modules:
+        spec = importlib.util.spec_from_file_location(name, ROOT / relpath)
+        module = importlib.util.module_from_spec(spec)
+        sys.modules[name] = module  # before exec: dataclasses and pickling look the module up here
+        spec.loader.exec_module(module)
+    return sys.modules[name]
+
+
+run_cli = load_vendored("portfolio_cli_args", "vendor/cli_args.py").run_cli
+
 sys.path.insert(0, str(ROOT / "scripts"))
 import world as W  # noqa: E402  (scripts/world.py: the engine, the specs and the demo recorder)
 
@@ -579,17 +593,24 @@ console.log('ok');
 
 
 def test_the_chrome_speaks_the_eleven_languages_of_flutter_navigation_basic():
-    codes = [code for code, _ in W.WORLD_LANGS]
-    assert codes == ["ja", "en", "fr", "es", "pt", "ar", "zh", "ru", "id", "de", "sw"]
+    import pysaiyanweboo as ui                                                   # 🌐 PySaiyanWeBoo's languages and catalogue, the world's words on top
+    assert [code for code, _ in W.CHROME_LANGS] == ["ja", "en", "fr", "es", "pt", "ar", "zh", "ru", "id", "de", "sw"]
     for key, words in W.WORLD_TEXT.items():                                   # every word in every language, none left as a stand-in
         assert len(words) == 11 and all(w.strip() for w in words), key
         assert len(set(words)) >= 6, key                                       # a few are the same word in several languages (Hotel-like), not all
+    shared = json.loads(ui.shell_js(page="").split("CHROME_TEXT=")[1].split(";\n")[0])
+    assert not set(W.WORLD_TEXT) & set(shared)                                 # a word is written once: 🏠 ⭐ ⚙️ 🫧 🚪 📦 "in N min" are PySaiyanWeBoo's
+    assert not {w[0] for w in W.WORLD_TEXT.values()} & {w[0] for w in shared.values()}
     runtime = ("invalid", "camera", "photo", "clear", "unavailable")           # said by the script (a validity message, the ask() choices), not in the markup
-    assert all(f'data-t="{k}"' in W.world_html(W.EXAMPLES["overworld"]) or k in runtime for k in W.WORLD_TEXT)
-    assert all(f"'{k}'" in W.WORLD_JS for k in runtime[1:])
-    assert W.WORLD_JS.startswith(W.WORLD_MOTION_JS + W.WORLD_SHARED_JS + W.WORLD_TEXT_JS)
-    catalogue = json.loads(W.WORLD_TEXT_JS.split("WORLD_TEXT=")[1].rstrip(";\n"))
-    assert catalogue == {k: list(v) for k, v in W.WORLD_TEXT.items()}
+    overworld = W.world_html(W.EXAMPLES["overworld"])
+    # 🌐 the rest sayIn finds by their words: the scenes' buttons and labels, the shell's (world_shell.py); each is in one of them, in Japanese
+    by_words = [k for k in W.WORLD_TEXT if f'data-t="{k}"' not in overworld and k not in runtime]
+    scenes = "".join(W.world_html(W.example_data(name)) for name in W.EXAMPLES) + "".join(
+        path.read_text(encoding="utf-8") for path in (ROOT / "scripts").glob("*.py"))
+    assert all(W.WORLD_TEXT[k][0] in scenes for k in by_words), [k for k in by_words if W.WORLD_TEXT[k][0] not in scenes]
+    assert all(f"'{k}'" in W.WORLD_JS for k in runtime)
+    assert W.WORLD_JS.startswith(W.WORLD_MOTION_JS + W.WORLD_SHARED_JS + ui.shell_js(W.WORLD_TEXT, page=""))   # the shell a tool page's chrome is made of
+    assert "sayAround(to,around)" in W.WORLD_JS and "WORLD_TEXT" not in W.WORLD_JS                # the site's foot and 🚪 follow, the way a chrome does it
     assert 'lang="ar">العربية</option>' in W.world_html(_world())
 
 
@@ -931,7 +952,7 @@ const actor=node(), avatar=node(), button=node(), board=node(), form=node();
 form.elements={x:{value:'100'},y:{value:'32'}};form.reportValidity=()=>true;
 const controls=node();controls.querySelector=s=>s==='form'?form:s==='output'?board:button;
 avatar.dataset={x:'64',y:'32',speed:'10'};
-const clock=node(), countdown=node();countdown.dataset.at='10:30';board.dataset.offset='0';
+const clock=node(), countdown=node();countdown.dataset.at='10:30';board.dataset.offset='0';board.closest=()=>({lang:'ja'});
 board.querySelector=s=>s==='[data-clock]'?clock:null;board.querySelectorAll=s=>s==='[data-at]'?[countdown]:[];   // the board also has gauges now: answer by selector
 const f=node();f.dataset={w:'128',h:'64',floor:'one'};f.querySelector=()=>avatar;f.getBoundingClientRect=()=>({left:0,top:0,width:128,height:64});
 const other=node();other.dataset={w:'128',h:'64',floor:'two'};other.querySelector=()=>null;other.getBoundingClientRect=f.getBoundingClientRect;
@@ -1309,9 +1330,13 @@ def test_the_demo_page_and_the_cli_carry_the_cities():
     for text in ("丸の内中央口", "リバースロンドン", "Fake Paris", "Parallel Tokyo", 'data-category="exit"', 'data-category="terminus"',
                  'data-flip="🐉"'):
         assert text in page
-    spec = subprocess.run([sys.executable, str(ROOT / "scripts/world.py"), "example", "cities"], capture_output=True, text=True, check=True, encoding="utf-8").stdout
+    spec_result = run_cli(ROOT / "scripts/world.py", "example", "cities")
+    assert spec_result.returncode == 0, spec_result.stderr
+    spec = spec_result.stdout
     assert json.loads(spec)["floors"][0]["place"]["points"][0]["id"] == "marunouchi-c"
-    html = subprocess.run([sys.executable, str(ROOT / "scripts/world.py"), "page", "-"], input=spec, capture_output=True, text=True, check=True, encoding="utf-8").stdout
+    html_result = run_cli(ROOT / "scripts/world.py", "page", "-", stdin=spec)
+    assert html_result.returncode == 0, html_result.stderr
+    html = html_result.stdout
     assert "八重洲北口" in html and "ウォータールー" in html and "サン・ラザール駅" in html          # a spot of each city from the CLI
     assert "タワー・ブリッジ" not in html and "エッフェル塔" not in html                               # transport only
 

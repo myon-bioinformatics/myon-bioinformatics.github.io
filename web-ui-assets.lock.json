@@ -1,32 +1,32 @@
 {
   "schema": "web-ui-generated/2",
   "generator": "pysaiyanweboo (pyproject.toml pages group)",
-  "commit": "2df6a1fb7172dfa2d918ef67547d664ba3c09ce1",
+  "commit": "72122a42734f9e84c7b6bb71573a5686d358b482",
   "outputs": {
     "tools/vendor/web-ui/css/base.css": "89bf5a2371b7be9057540501bba09f399d60f9207971c47fd9dac7f473ea928d",
-    "tools/vendor/web-ui/css/components.css": "b82cfa27825780876dfb28409214de079f52528ecb8afe22602ec54f36031e2f",
+    "tools/vendor/web-ui/css/components.css": "fbf50a97238b2f1df40d32cda93e1321b43b35dae5bc7c0eab586b5d8bc7c7ae",
     "tools/vendor/web-ui/css/themes/modern.css": "6e937cad85ab0aaf85b7a7c6f6d28b0e205c49a82ac9767e9125a504583515ac",
     "tools/vendor/web-ui/css/tokens.css": "f86156c6d224780144bde28b330d9dd11a8d25ffc0881c2c4d9ec73df76e9eef",
     "tools/vendor/web-ui/js/navigation.js": "b748512a224685c732db837ebe0738c647c5a8c512f238d75fbc954c1c0a5f35",
-    "tools/vendor/web-ui/js/ui.js": "cf1f7c1cf54874a66b0a9bf21e2898a503f893a5a61f08b1a3ad3a794031226b",
+    "tools/vendor/web-ui/js/ui.js": "ea6be1679a9798e968ad4eeca4883aedbbbddc82acd8ae15b9059a6617edd371",
     "tools/vendor/web-ui/js/records.js": "0161c3c5a4920cffb4d3d4a558aa560aa6bf5a495f44fac4512efcb739323658",
     "tools/vendor/web-ui/js/controls.js": "e545885ed2f0e43937d2eb3a44bdb874e8c4f42e895a36a51498a0db20956e9d",
-    "tools/vendor/web-ui/js/coordinates.js": "b97576f0f7ccdb3a8c94b390c9a53f87acc3ddc837a5a4221cc5fef1a067b9bc",
-    "tools/world-assets/world.css": "9d21c26e50611033568788e10c1dec68af201faacaf3d6637420d83ba98f97ed",
-    "tools/world-assets/world.js": "3b7d5a7ebfdb81fe220bd9b38140babe19a197125bb38c8bf366992f489bffe2",
-    "tools/world-assets/london-dragon.json": "96f1b4efbd5a900459688403900cd385bf600987e8f76023f2a7d538f9ed133b",
-    "tools/world-assets/london-dragon.png": "2478a91c5d1c6cb04255b8247ca879f08f6a9ba30051bdb743f14a8a4a6429a9",
-    "tools/html-import/extract.mjs": "22453239323b35f46e4ece66fea443ed6475f0e26324926ba8dbb1fade203fec",
-    "tools/vendor/web-ui/css/bundle.css": "54604dd0960519a352fd521b850650435f01821982f20f4f94dd4deb72782a3c",
-    "tools/vendor/web-ui/css/core.css": "fab01cb1b0d8fcf1f6753b32fd06e815312572fb984bc39c9c126dbaa3047c76"
+    "tools/vendor/web-ui/js/coordinates.js": "bccdb17d745eabe3d843f646078f63a342b26e20c016377a7d6bf2466085c900",
+    "tools/worlds/world.css": "9d21c26e50611033568788e10c1dec68af201faacaf3d6637420d83ba98f97ed",
+    "tools/worlds/world.js": "2fcc4aee9c8f4fbf4a767ad9274e012ef3ab1b07c18bae9d2ae90bceec3f3682",
+    "tools/worlds/london-dragon.json": "96f1b4efbd5a900459688403900cd385bf600987e8f76023f2a7d538f9ed133b",
+    "tools/worlds/london-dragon.png": "2478a91c5d1c6cb04255b8247ca879f08f6a9ba30051bdb743f14a8a4a6429a9",
+    "tools/html-import/extract.mjs": "09602fc4b02d21ed9a5981569069e92ecfd160adca421f1363aa4120dee4c072",
+    "tools/chat/sources.json": "c9e5e43d7b01b6383754a40505b018e867b9ded0b2651a3dae2326efd66b104c",
+    "tools/vendor/web-ui/css/bundle.css": "9b935312956d56546784a80d0e16e04660c57758de853f9e62b1e78f0c049dce",
+    "tools/vendor/web-ui/css/core.css": "6161b50462c2cfc8b40547e988636525989a1d29585eb98d5042646ffbb5cabd"
   },
   "pages": {
-    "tools/demos/world.html": "6ce9e09b513506bd6c0415cfac99db8f33b43fba9a075527067ca89152bbcfed",
-    "tools/test-report/index.html": "6c41990f16c6818c9c7f3566f41e0dbe24e5096badce70c3da3cbcf9e7c1caa0",
-    "tools/mcp-protocol/index.html": "f8174f6c4eafbff1a1a1da54ebed02336490ca8c39c1a8e990d1ff5d6816e7ba",
-    "tools/html-import/index.html": "98ad2479243a64e7ad8eb817dc815454f742a51dbf3b3a6ce562a5112dca9ffd",
-    "tools/maps/index.html": "bfc70a5ab0c9dc6ee5d71e2da21a1efb4e22b45ef3ea37e987a1a8c8971e0d8c",
-    "tools/gif/index.html": "49f2863c1bc1797f5462428403a4fd7d1f04313f0631798f53a9e5c54e8072a6",
-    "tools/chat/index.html": "8d93d9fffd66be1a75cee63d779c0a0d5219ca421a80cfe2c14264f839098c96"
+    "tools/#worlds": "55a3efe8b1783cd37727591a8ea65129573f64529189dbaf22b5b73396a002c9",
+    "tools/html-import/#html-import": "740b340e55c2d494f8aa2ec53fe0d949946294b977fd0671c48b8cbd279345db",
+    "tools/#test-report": "d88f7d928f7a2f18308ed68b318d1d7b2d591eaf013acd507f2b2a7781072417",
+    "tools/#maps": "26b4706eb5dd204ece88b7573b2612b2915eadd6a08d6ded8f6f782ebdf2e6c7",
+    "tools/#gif": "4b9731fc9a4d2d7cd3f78f8abc0fdd1ffbbab5ce33197436e9908bfd8f15f226",
+    "tools/#chat": "0b5e888d99a462aba7ed2bfe442b1420d866f89595e67dc38641cb7344cdaa59"
   }
 }
