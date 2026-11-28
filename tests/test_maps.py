@@ -744,3 +744,40 @@ def test_reusable_scrolls_in_field_and_battle(site, browser):
         expect(world.get_by_text('冒険データを復元しました')).to_be_visible()
     finally:
         page.close()
+
+
+@pytest.mark.parametrize('width', [390, 1280])
+def test_fake_paris_rescue_in_the_tools_shell(site, browser, width):
+    context = browser.new_context(viewport={'width': width, 'height': 844},
+                                  is_mobile=width == 390, has_touch=width == 390)
+    page = context.new_page()
+    errors, module_responses = [], {}
+    page.on('pageerror', lambda error: errors.append(str(error)))
+    page.on('response', lambda response: module_responses.update({urlsplit(response.url).path: response.status}))
+    page.route('https://**', lambda route: route.abort())
+    try:
+        page.goto(site[1] + '/tools/#paris')
+        world = page.locator('#cities-map')
+        expect(page.locator('[data-world-shell]')).to_have_attribute('data-world-route', 'paris')
+        world.locator('.ui-world-pick-grid [data-emoji]').first.click()
+        expect(world.locator('[data-rescue-hero]')).to_contain_text('見習い消防士')
+        world.locator('[data-rescue-id="npc-captain"]').click()
+        dialog = world.locator('.ui-rpg-card')
+        expect(dialog).to_contain_text('マルゴ隊長')
+        dialog.locator('.ui-rpg-close').click()
+        drop = world.locator('[data-rescue-id="drop-capsule"]')
+        drop.click()
+        expect(drop).to_have_attribute('data-rescue-collected', 'true')
+        world.locator('[data-floor="paris"] [data-fire-id="fire-0"]').click()
+        expect(dialog).to_contain_text('小火スパーク')
+        dialog.get_by_role('button', name='退避').click()
+        expect(dialog).to_be_hidden()
+        page.locator('[data-world-nav] summary').click()
+        page.locator('[data-world-nav] [href="#tokyo"]').click()
+        expect(page.locator('[data-world-shell]')).to_have_attribute('data-world-route', 'tokyo')
+        expect(world.locator('[data-rescue-hero]')).to_be_hidden()
+        assert module_responses['/tools/worlds/world.js'] == 200
+        assert module_responses['/tools/vendor/web-ui/js/records.js'] == 200
+        assert not errors
+    finally:
+        context.close()
