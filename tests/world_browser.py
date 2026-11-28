@@ -871,6 +871,27 @@ class CitiesTests(unittest.TestCase):
     def test_every_spot_on_a_desktop(self):
         self.sweep("desktop")
 
+    def test_paris_marker_accepts_click_immediately_after_sheet_closes(self):
+        page = self.open("desktop")
+        self.start(page)
+        self.show(page, "paris")
+        self.menu(page, "spots")
+        sheet = "#cities-spot-paris-saint-marcel"
+        page.click(f'.ui-world-spots[data-floor="paris"] a[href="{sheet}"]')
+        page.wait_for_selector(sheet, state="visible")
+        page.evaluate(CITY_WALK, "paris")
+        self.still(page)
+        page.click(f"{sheet} .ui-sheet-close")
+
+        # Click the marker where it is now, not after Playwright waits for a stable box.
+        marker = f'{CITY_FLOOR.format("paris")} .ui-spot[href="{sheet}"]'
+        hit = page.evaluate(CITY_TOP, marker)
+        self.assertTrue(hit["self"], hit)
+        page.mouse.click(hit["x"], hit["y"], delay=40)
+        page.wait_for_selector(sheet, state="visible", timeout=3000)
+        self.assertEqual(page.evaluate("location.hash"), sheet)
+        self.assertEqual(self.errors, [])
+
     def test_every_sign_shows_its_faces(self):
         """A sign is a dot until touched; then its text; then its second face if it has one (nogard 🐉); then the dot again."""
         for size in SIZES:
@@ -1038,23 +1059,21 @@ class CitiesTests(unittest.TestCase):
         self.assertEqual(self.errors, [])
 
     def test_shimbashi_sheet_keeps_the_player_visible_at_the_map_edge(self):
+        spot = next(s for s in CITIES["floors"][0]["spots"] if s["id"] == "tokyo-shimbashi")
         for size in SIZES:
             page = self.open(size)
             self.start(page)
-            for spot in CITIES["floors"][0]["spots"]:
-                self.menu(page, "spots")
-                page.click(f'.ui-world-spots[data-floor="tokyo"] a[href="#cities-spot-{spot["id"]}"]')
-                page.evaluate(CITY_WALK, "tokyo")
-                self.still(page)
-                if spot["id"] == "tokyo-shimbashi":
-                    notes = []
-                    if page.evaluate(CITY_TOP, f"{CITY_FLOOR.format('tokyo')} .ui-player")["sheet"]:
-                        notes.append("⚠️ シートが🧳を隠す")
-                    self.shot(page, "sheet", "tokyo", spot["id"], spot["label"], notes)
-                    with self.subTest(size=size):
-                        self.assertEqual(notes, [])
-                    break
-                page.click(".ui-sheet-close:visible")
+            self.menu(page, "spots")
+            page.click('.ui-world-spots[data-floor="tokyo"] a[href="#cities-spot-tokyo-shimbashi"]')
+            page.evaluate(CITY_WALK, "tokyo")
+            self.still(page)
+            self.assertTrue(page.is_visible("#cities-spot-tokyo-shimbashi"))
+            notes = []
+            if page.evaluate(CITY_TOP, f"{CITY_FLOOR.format('tokyo')} .ui-player")["sheet"]:
+                notes.append("⚠️ シートが🧳を隠す")
+            self.shot(page, "sheet", "tokyo", spot["id"], spot["label"], notes)
+            with self.subTest(size=size):
+                self.assertEqual(notes, [])
             self.assertEqual(self.errors, [])
 
     def test_every_width_fits_each_city(self):
@@ -1083,7 +1102,7 @@ class CitiesTests(unittest.TestCase):
     def test_every_language_labels_the_city_tools(self):
         page = self.open("phone")
         self.start(page)
-        codes = [code for code, _ in W.WORLD_LANGS]
+        codes = [code for code, _ in W.CHROME_LANGS]
         for code in codes:
             with self.subTest(lang=code):
                 self.menu(page, "settings")
@@ -1097,6 +1116,30 @@ class CitiesTests(unittest.TestCase):
                     self.assertNotEqual(labels[0], "ホーム")
                 self.shot(page, "lang", "tokyo", code, f"🌐 {code}: {' · '.join(labels[:4])}")
                 page.keyboard.press("Escape")
+        self.assertEqual(self.errors, [])
+
+    def test_every_language_leaves_no_japanese_label_but_a_name(self):
+        """🌐 Every button, tooltip and placeholder of the village, the school and the cities reads in each of the eleven languages: a
+        label still in Japanese is only the name of something the scene shows by that name (a place, a person, a thing), which the
+        browser's own translate reads, never a button's. The text the shell writes for every scene (⭐ 🧰 📖) follows too."""
+        kana = r"[぀-ヿ]"
+        leftover = """re => { const shown = new Set(); const w = document.createTreeWalker(document.body, 4);
+            for (let t; (t = w.nextNode());) shown.add(t.nodeValue.trim());
+            const bare = s => s.replace(/^[^\\p{L}\\p{N}]+|[^\\p{L}\\p{N}]+$/gu, '');
+            return [...document.querySelectorAll('[aria-label],[title],[placeholder]')].flatMap(n => ['aria-label', 'title', 'placeholder'].map(a => n.getAttribute(a)))
+                .filter(v => v && new RegExp(re).test(v) && !shown.has(v) && ![...shown].some(s => bare(s) === bare(v))) }"""
+        for name in ("overworld", "school", "cities"):
+            path = Path(self.tmp.name) / f"{name}-lang.html"
+            path.write_text(W.world_document(W.example_data(name)), encoding="utf-8")
+            page = self.open("desktop", path=path)
+            if page.locator("[data-emoji]").count():
+                page.locator("[data-emoji]").first.click()
+            for code, _ in W.CHROME_LANGS[1:]:
+                with self.subTest(world=name, lang=code):
+                    page.evaluate("c => { for (const s of document.querySelectorAll('[data-lang]')) { s.value = c; s.dispatchEvent(new Event('change', {bubbles: true})) } }", code)
+                    self.assertEqual(page.evaluate(leftover, kana), [])
+            page.evaluate("() => { for (const s of document.querySelectorAll('[data-lang]')) { s.value = 'ja'; s.dispatchEvent(new Event('change', {bubbles: true})) } }")
+            self.assertEqual(page.evaluate("[...document.querySelectorAll('.ui-player')].map(p => p.getAttribute('aria-label'))")[:1], ["自分"])   # and back
         self.assertEqual(self.errors, [])
 
     def test_without_javascript_each_city_is_a_static_map(self):
@@ -1589,6 +1632,146 @@ class OverworldRpgTests(unittest.TestCase):
                     page.keyboard.press("Escape")
                     journal.wait_for(state="hidden")
                 self.assertEqual(self.errors, [])
+
+
+
+class FakeParisHeroTests(unittest.TestCase):
+    """Fake Paris Firefighting Hero & Gamification in Chromium."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.TemporaryDirectory()
+        cls.cities_path = Path(cls.tmp.name) / "cities.html"
+        cls.cities_path.write_text(W.world_document(CITIES), encoding="utf-8")
+        cls.pw = sync_playwright().start()
+        cls.browser = W.launch(cls.pw)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.browser.close()
+        cls.pw.stop()
+        cls.tmp.cleanup()
+
+    def open(self, floor="paris", width=1280, height=800, touch=False):
+        context = self.browser.new_context(viewport={"width": width, "height": height}, has_touch=touch, is_mobile=touch)
+        self.addCleanup(context.close)
+        page = context.new_page()
+        self.errors = []
+        page.on("pageerror", lambda e: self.errors.append(str(e)))
+        page.on("console", lambda m: m.type == "error" and self.errors.append(m.text))
+        page.goto(self.cities_path.as_uri())
+        page.click('[data-emoji="🗼"]')
+        page.wait_for_function(W.PICKED)
+        # Switch to target floor via footer pulldown
+        if floor:
+            page.select_option(".ui-world-goto", floor)
+            page.wait_for_selector(f'.ui-floor[data-floor="{floor}"]', state="visible")
+        return page
+
+    def test_paris_hud_scoped_visibility_and_captain_contact(self):
+        page = self.open(floor="tokyo")
+        # HUD hidden on Tokyo
+        self.assertFalse(page.is_visible(".ui-rescue-hud"))
+        # Switch to Paris
+        page.select_option(".ui-world-goto", "paris")
+        page.wait_for_selector(".ui-rescue-hud", state="visible")
+        self.assertIn("見習い消防士", page.text_content("[data-rescue-hero]"))
+        self.assertIn("48/48", page.text_content("[data-rescue-water]"))
+        # Walk 1 step down from (24, 4) to (24, 5) to contact マルゴ隊長
+        page.keyboard.press("ArrowDown")
+        page.wait_for_selector(".ui-rpg-card", state="visible", timeout=6000)
+        dialog = page.locator(".ui-rpg-card")
+        self.assertIn("マルゴ隊長", dialog.inner_text())
+        self.assertIn("[1/4]", dialog.inner_text())
+        dialog.get_by_role("button", name="つぎへ ▶").click()
+        self.assertIn("[2/4]", dialog.inner_text())
+        dialog.locator(".ui-rpg-close").click()
+        page.wait_for_selector(".ui-rpg-card", state="hidden")
+        self.assertEqual(self.errors, [])
+
+    def test_ground_drop_and_chest_and_bag_sync(self):
+        page = self.open(floor="paris")
+        # Collect drop-capsule via direct node click
+        page.click('.ui-rescue-node[data-rescue-id="drop-capsule"]')
+        page.wait_for_timeout(300)
+        self.assertEqual(page.get_attribute('.ui-rescue-node[data-rescue-id="drop-capsule"]', "data-rescue-collected"), "true")
+        self.assertIn("🪙 35", page.text_content("[data-rescue-medals]"))
+        # Open 🎁 流体ターボノズル chest via direct click on the stage node
+        page.click('.ui-rescue-node[data-rescue-id="chest-nozzle"]')
+        page.wait_for_timeout(300)
+        self.assertEqual(page.get_attribute('.ui-rescue-node[data-rescue-id="chest-nozzle"]', "data-rescue-opened"), "true")
+        self.assertEqual(page.text_content('.ui-rescue-node[data-rescue-id="chest-nozzle"] .ui-rescue-glyph'), "📭")
+        self.assertIn("🚿 15", page.text_content("[data-rescue-gear]"))
+        self.assertIn("🛡️ 3", page.text_content("[data-rescue-gear]"))
+        # Verify 🎒 Bag in header has both items
+        page.click('.ui-world-menu[data-menu="bag"] > summary')
+        bag_text = page.text_content(".ui-world-bag")
+        self.assertIn("消火カプセル", bag_text)
+        self.assertIn("流体ターボノズル", bag_text)
+        self.assertEqual(self.errors, [])
+
+    def test_extinguishing_fires_auto_splash_and_tactical_modal(self):
+        page = self.open(floor="paris")
+        # Open tactical modal by clicking fire at (20, 4)
+        page.click('.ui-floor[data-floor="paris"] .ui-prop[data-kind="fire"][data-fire-id="fire-0"]')
+        page.wait_for_selector(".ui-rpg-card", state="visible")
+        self.assertIn("小火スパーク", page.text_content(".ui-rpg-card"))
+        # Click 放水ジェット
+        page.locator('.ui-rpg-card button:has-text("放水ジェット")').click()
+        page.wait_for_timeout(400)
+        if page.locator('.ui-rpg-card button:has-text("放水ジェット")').count() > 0:
+            page.locator('.ui-rpg-card button:has-text("放水ジェット")').click()
+            page.wait_for_timeout(400)
+        # Victory button
+        page.locator('.ui-rpg-card button:has-text("消火完了")').click()
+        page.wait_for_selector(".ui-rpg-card", state="hidden")
+        self.assertEqual(page.get_attribute('.ui-prop[data-fire-id="fire-0"]', "data-extinguished"), "true")
+        self.assertIn("鎮火 1/25", page.text_content("[data-rescue-fires]"))
+        # Open tactical modal on boss fire at (21, 31)
+        page.click('.ui-floor[data-floor="paris"] .ui-prop[data-fire-tier="3"]')
+        page.wait_for_selector(".ui-rpg-card", state="visible")
+        self.assertIn("大火災インフェルノ", page.text_content(".ui-rpg-card"))
+        page.locator('.ui-rpg-card button:has-text("退避")').click()
+        page.wait_for_selector(".ui-rpg-card", state="hidden")
+        self.assertEqual(self.errors, [])
+
+    def test_shop_and_quiz_and_journal_tabs(self):
+        page = self.open(floor="paris")
+        # Open baker NPC dialogue via node click
+        page.click('.ui-rescue-node[data-rescue-id="npc-baker"]')
+        page.wait_for_selector(".ui-rpg-card", state="visible")
+        self.assertIn("パン職人コレット", page.text_content(".ui-rpg-card"))
+        page.locator('.ui-rpg-card button:has-text("補給ショップ")').click()
+        page.wait_for_selector(".ui-rpg-card:has-text('補給ショップ')", state="visible")
+        page.locator('.ui-rpg-card button:has-text("補給する")').first.click()
+        page.wait_for_timeout(300)
+        self.assertIn("🪙 20", page.text_content("[data-rescue-medals]"))
+        page.locator('.ui-rpg-card button:has-text("会話にもどる")').click()
+        page.wait_for_selector(".ui-rpg-card:has-text('パン職人コレット')", state="visible")
+        page.locator(".ui-rpg-card .ui-rpg-close").click()
+        page.wait_for_selector(".ui-rpg-card", state="hidden")
+        # Open archivist NPC dialogue & quiz
+        page.click('.ui-rescue-node[data-rescue-id="npc-archivist"]')
+        page.wait_for_selector(".ui-rpg-card", state="visible")
+        page.locator('.ui-rpg-card button:has-text("クイズに挑戦")').click()
+        page.wait_for_selector(".ui-rpg-card:has-text('技術クイズ')", state="visible")
+        page.locator(".ui-rpg-card .ui-rpg-actions button").first.click()
+        page.wait_for_timeout(300)
+        self.assertIn("正解！", page.text_content(".ui-rpg-card"))
+        page.locator(".ui-rpg-card .ui-rpg-close").click()
+        page.wait_for_selector(".ui-rpg-card", state="hidden")
+        # Open 📋 Hero Journal
+        page.click("[data-rescue-journal-btn]")
+        page.wait_for_selector(".ui-rpg-journal-card", state="visible")
+        self.assertIn("消防ヒーロー手帳", page.text_content(".ui-rpg-journal-card"))
+        page.locator('.ui-rpg-journal-card button:has-text("勲章バッジ")').click()
+        self.assertIn("初動消火", page.text_content(".ui-rpg-journal-card"))
+        page.locator('.ui-rpg-journal-card button:has-text("パリ緑化")').click()
+        page.wait_for_timeout(200)
+        self.assertTrue(page.locator(".ui-rescue-cell").count() == 64)
+        page.locator(".ui-rpg-journal-card .ui-rpg-close").click()
+        page.wait_for_selector(".ui-rpg-journal-card", state="hidden")
+        self.assertEqual(self.errors, [])
 
 
 if __name__ == "__main__":
