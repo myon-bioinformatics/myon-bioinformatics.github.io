@@ -207,7 +207,7 @@ def tools_words() -> dict[str, list[str]]:
 
 def tools_site(prefix: str = '../', tools: dict | None = None, *, home: bool = True) -> dict:
     """🧰 What this site says of itself to PySaiyanWeBoo's ``add_site_chrome`` (its ``site``), for a page ``prefix`` below the root:
-    🏠 back to the cards (``home=False``: the front page itself), ``tools``, the emoji the page adds (``{'🗼': {'label': …, 'href': …}}``),
+    🏠 back to the cards (``home=False``: the front page itself), ``tools``, the emoji the page adds (``{'🔗': {'label': …, 'links': […]}}``),
     the cards' titles after what the page says of itself on the board, the cards' names in 🌐's languages (``tools_words``), 🚪 the
     cards and every tool (``tools_places``: the screen's #panels) and, after the pull-down, 🐦 the X account. ☰ is each page's own."""
     return {'home': prefix + 'index.html#tools' if home else False, 'tools': tools or {},
@@ -220,14 +220,50 @@ def tools_site(prefix: str = '../', tools: dict | None = None, *, home: bool = T
 X_URL = 'https://twitter.com/myonitbusiness'
 
 
+# Keyboard entry to the current document or tool, across both layouts of the shared chrome.
+_SKIP_TEXT = {'ja': '本文へ移動', 'en': 'Skip to content', 'fr': 'Aller au contenu', 'es': 'Saltar al contenido',
+              'pt': 'Ir para o conteúdo', 'ar': 'انتقل إلى المحتوى', 'zh': '跳到主要内容', 'ru': 'Перейти к содержимому',
+              'id': 'Langsung ke konten', 'de': 'Zum Inhalt springen', 'sw': 'Nenda kwenye maudhui'}
+_SKIP_CSS = """
+.ui-skip-content:not(:focus){position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);padding:0;border:0}
+.ui-skip-content:focus{position:fixed;inset-block-start:.5rem;inset-inline-start:.5rem;z-index:1000;padding:.6rem 1rem}
+"""
+_SKIP_JS = """
+const skipContent=document.querySelector('[data-ui-chrome] .ui-skip-content');
+skipContent.hidden=false;
+skipContent.addEventListener('click',()=>{
+ const panel=document.querySelector('[data-ui-view]:not([hidden])');
+ const target=panel?.querySelector(':scope > iframe')||panel||document.querySelector('main');
+ if(!target)return;
+ if(!target.matches('iframe,[tabindex]'))target.tabIndex=-1;
+ target.focus();
+ target.scrollIntoView({block:'start'});
+});
+"""
+
+
+def add_skip_link(page: str) -> str:
+    """⌨️ 本文へ移動: the first stop of the shared header (right after its opening tag, before the board), a button that moves focus to the shown view (its frame, else the view) or
+    to ``main``. The page's own ``<html lang>`` names it (🌐 ``page_language``), ``data-texts`` follows ⚙️'s language; one page has one, and 📦 counts it."""
+    import pysaiyanweboo as ui
+    head = re.search(r'<div class="ui-chrome ui-world-head"[^>]*>', page)
+    if 'class="ui-skip-content"' in page or not head:
+        return page
+    lang = ui.page_language(page)
+    skip = (f'<button type="button" hidden class="ui-skip-content" data-texts="{html.escape(json.dumps(_SKIP_TEXT, ensure_ascii=False))}">'
+            f'{_SKIP_TEXT.get(lang, _SKIP_TEXT["en"])}</button>')
+    return ui.stamp_page_size(ui.add_part(page[:head.end()] + skip + page[head.end():], {'css': _SKIP_CSS, 'js': _SKIP_JS}))   # 📦 after the last part
+
+
 def add_site_chrome(page: str, path: str, tools: dict | None = None, *, title: str = 'TOOLS', home: bool = True, views: dict | None = None) -> str:
     """🧰 The parts both pages of the site share (``index.html``, ``tools/index.html``: ``path``): PySaiyanWeBoo's ``add_site_chrome``,
     the one the repositories' guides carry, told what this site is (``tools_site``): 📟 the board (what the page says of itself, then
     the cards), 🫧, 🏠 ⭐ ⚙️, ☰ ⋯, and 🚪 every tool, 🐦 X and 📦 at the foot. What a page asks of the header it declares itself
-    (``chrome_rows_script``: the front page's 🧾), and ``views``, a screen's panels (name → document), bring theirs while they show."""
+    (``chrome_rows_script``: the front page's 🧾), and ``views``, a screen's panels (name → document), bring theirs while they show.
+    ⌨️ ``add_skip_link`` puts the keyboard's way past the header first."""
     import pysaiyanweboo as ui
     prefix = '../' * path.count('/') or './'
-    return ui.add_site_chrome(page, [], title=title, site=tools_site(prefix, tools, home=home), views=views)
+    return add_skip_link(ui.add_site_chrome(page, [], title=title, site=tools_site(prefix, tools, home=home), views=views))
 
 
 def render_front(root: Path = ROOT, samples=frozenset()) -> dict[str, bytes]:
@@ -262,10 +298,10 @@ def recorded_samples(output: Path) -> frozenset[str]:
     return frozenset(path.relative_to(folder).as_posix().removesuffix('.gif') for path in folder.rglob('*.gif'))
 
 
-def tools_samples() -> dict[str, tuple[str, str]]:
-    """🧰 ``tools/<id>`` → (the page the card opens first, the card's title): what ``--record-samples`` records for the 🧰 Tools cards."""
+def tools_samples() -> dict[str, tuple[list[str], str]]:
+    """🧰 ``tools/<id>`` → (every page the card opens, the card's title): what ``--record-samples`` records for the 🧰 Tools cards."""
     front = _front_module()
-    return {f'tools/{card["id"]}': (urljoin(front._site_url, card['links'][0][1]), card['title']) for card in front.PORTAL}
+    return {f'tools/{card["id"]}': ([urljoin(front._site_url, href) for _, href in card['links']], card['title']) for card in front.PORTAL}
 
 
 def sample_stand_in(title: str) -> str:
@@ -276,12 +312,15 @@ def sample_stand_in(title: str) -> str:
         {'type': 'heading', 'text': '🎥 ⏳', 'level': 2}, {'type': 'text', 'text': 'このページはまだ撮れていません。次の公開で撮り直します。', 'muted': True}]})
 
 
-def record_samples(output: Path, pages: dict[str, str], *, viewport=(392, 704), size=(240, 432), max_bytes=300_000,
-                   browser=None, captions: dict[str, str] | None = None, stand_ins: dict[str, str] | None = None) -> list[str]:
+def record_samples(output: Path, pages: dict[str, str | list[str]], *, viewport=(392, 704), size=(240, 432), max_bytes=300_000,
+                   browser=None, captions: dict[str, str] | None = None, stand_ins: dict[str, str] | None = None,
+                   taps: dict[str, str] | None = None) -> list[str]:
     """🎥 Open each page in Chromium at phone size, keep the top and one screen further down, and write a two-frame GIF
-    per name as ``output/media/pages/<name>.gif`` with gif.js (a name may hold a folder: ``tools/gif``). The caption is
+    per name as ``output/media/pages/<name>.gif`` with gif.js (a name may hold a folder: ``tools/gif``). A name with several
+    pages (a list: a card's relatives) keeps the top of each instead, a frame per page. The caption is
     ``captions[name]``, else ``🌐 name``. Best effort: one line per name (🎥 / ⏸). A name in ``stand_ins`` (name → HTML) whose
-    page cannot be opened gets that HTML as its picture instead (⏸ … 🖼), so it is never left without one.
+    page cannot be opened gets that HTML as its picture instead (⏸ … 🖼), so it is never left without one. ``taps[name]``: what
+    to tap first on a page that opens with a choice (a selector; the first one shown), so the picture is the page behind it.
     ``browser``: a launched Playwright browser to use (a caller already inside Playwright); otherwise Chromium is started."""
     if browser is None:
         from playwright.sync_api import sync_playwright
@@ -289,7 +328,7 @@ def record_samples(output: Path, pages: dict[str, str], *, viewport=(392, 704), 
             chromium = playwright.chromium.launch()
             try:
                 return record_samples(output, pages, viewport=viewport, size=size, max_bytes=max_bytes, browser=chromium, captions=captions,
-                                      stand_ins=stand_ins)
+                                      stand_ins=stand_ins, taps=taps)
             finally:
                 chromium.close()
     import base64
@@ -311,18 +350,25 @@ def record_samples(output: Path, pages: dict[str, str], *, viewport=(392, 704), 
             (folder / f'{name.lower()}.gif').write_bytes(gif)
             return len(gif) // 1024
 
-        for name, url in pages.items():
-            try:
-                site.goto('about:blank')                   # 🧰 tools/#gif then tools/#maps: the same page under another # answers nothing, so start afresh
-                response = site.goto(url, wait_until='load', timeout=30_000)
-                if response is None or response.status >= 400:
-                    raise RuntimeError(f'HTTP {response.status if response else "no response"}')
-                site.wait_for_timeout(800)
-                frames = [site.screenshot()]
-                site.evaluate('h => window.scrollBy(0, h)', viewport[1])
+        def top(name: str, url: str) -> bytes:
+            site.goto('about:blank')                       # 🧰 tools/#gif then tools/#maps: the same page under another # answers nothing, so start afresh
+            response = site.goto(url, wait_until='load', timeout=30_000)
+            if response is None or response.status >= 400:
+                raise RuntimeError(f'HTTP {response.status if response else "no response"}')
+            site.wait_for_timeout(800)
+            if name in (taps or {}) and (choice := site.locator(taps[name]).locator('visible=true')).count():
+                choice.first.tap()                         # 🙂 a world asks for an avatar first: the picture is the place, not the question
                 site.wait_for_timeout(500)
-                if (lower := site.screenshot()) != frames[0]:
-                    frames.append(lower)
+            return site.screenshot()
+
+        for name, urls in pages.items():
+            try:
+                frames = [top(name, url) for url in ([urls] if isinstance(urls, str) else urls)]
+                if len(frames) == 1:
+                    site.evaluate('h => window.scrollBy(0, h)', viewport[1])
+                    site.wait_for_timeout(500)
+                    if (lower := site.screenshot()) != frames[0]:
+                        frames.append(lower)
                 lines.append(f'🎥 {name}: {len(frames)} frames · {save(name, frames)} KiB')
             except Exception as exc:                       # one Pages failing keeps the rest (and the deploy) going
                 lines.append(f'⏸ {name}: {type(exc).__name__}: {str(exc).splitlines()[0][:120] if str(exc) else ""}')
@@ -915,7 +961,7 @@ _FORWARD_ONLY = re.compile(r'<meta\s+http-equiv=["\']?refresh', re.IGNORECASE)  
 
 def tool_builds() -> dict[tuple[str, tuple[str, ...]], dict[str, str]]:
     """🧰 What the 🧰 Tools cards build from other repositories (each card's ``build``): (repository, run) → {page: card id}, one
-    build for the cards that share one (Ironmate's three studios), each placed at tools/<id>/."""
+    build for the cards that share one (Ironmate's editor and browser tools), each placed at tools/<id>/."""
     builds = {}
     for card in _front_module().PORTAL:
         if 'build' in card:
@@ -926,7 +972,7 @@ def tool_builds() -> dict[tuple[str, tuple[str, ...]], dict[str, str]]:
 
 def place_built(built: Path, routes: dict[str, str], mapped: Path) -> set[str]:
     """🧰 Place a repository's built site under ``mapped``: each file goes to the folder of the longest ``routes`` prefix it is under
-    (``{'': 'tools/image-studio/', 'slides/': 'tools/slide-studio/'}``), and the links between them, a web manifest's shortcuts and
+    (``{'': 'tools/slide-studio/', 'tools/': 'tools/browser-tools/'}``), and the links between them, a web manifest's shortcuts and
     scope follow the move. Returns the routes the build has no page (index.html) for: their files stay with the route above, so the
     others are placed (⏸ for that card only); a page that only forwards (meta refresh) is left out."""
     if '' not in routes:
@@ -1083,34 +1129,12 @@ def render_pages(ui, root: Path = ROOT) -> dict[str, bytes]:
 
 # ── 🧰 One screen: every tool is a #panel of tools/index.html, under one header, one foot and one ⚙️ ──
 SHELL_PAGE = 'tools/index.html'
-# 📽️ The image studio's 🖼️ → 📽️ shelf, on this screen: the slide studio's own 📥 画像 (IronmatePhone.act("image", file), undoable)
-# takes the image, no popup. The screen is PySaiyanWeBoo's views; it says when a framed studio loads (ui-view-frame).
-_HANDOFF_JS = """(()=>{let sending=false;
-const connect=frame=>frame.contentDocument.querySelector('[data-slide-handoff]')?.addEventListener('click',async e=>{
- e.preventDefault();if(sending)return;sending=true;
- const from=location.hash,link=e.currentTarget,views=globalThis.uiViews;
- const status=link.nextElementSibling?.matches('[data-handoff-status]')?link.nextElementSibling:frame.contentDocument.createElement('span');
- status.setAttribute('data-handoff-status','');status.setAttribute('role','status');status.textContent='';link.after(status);
- try{
-  const blob=await frame.contentWindow.IronmateStudio.pngBlob(1);
-  if(views.current!=='image-studio'||location.hash!==from)return;
-  const panel=document.getElementById('slide-studio');views.mount(panel);
-  const slide=panel.querySelector('iframe');
-  if(!slide)throw Error('Slide Studio is unavailable');
-  if(!slide.dataset.ready)await new Promise(resolve=>slide.addEventListener('load',resolve,{once:true}));
-  if(views.current!=='image-studio'||location.hash!==from)return;
-  const app=slide.contentWindow,phone=app.IronmatePhone;
-  if(typeof phone?.act!=='function')throw Error('Slide Studio did not load');
-  const image=new app.Blob([blob],{type:blob.type});   // the pinned editor checks Blob against its own iframe's constructor
-  const previousSelection=phone.selected;
-  const imported=await phone.act('image',image);
-  if(!(imported??(phone.selected&&phone.selected!==previousSelection)))throw Error('Slide Studio could not add the image');   // older revisions return nothing
-  if(views.current!=='image-studio'||location.hash!==from)return;
-  link.closest('dialog')?.close();location.hash='slide-studio';views.show(panel);
- }catch{status.textContent='画像を渡せませんでした。スライド工房の状態を確認し、もう一度お試しください。'}
- finally{if(!status.textContent)status.remove();sending=false}
-});
-document.addEventListener('ui-view-frame',e=>{if(e.detail.name==='image-studio')connect(e.detail.frame)})})();"""
+# The heading comes from the functional card. This provider wordmark duplicates
+# the adjacent link to the editor; the downloadable logo assets are retained.
+_IRONMATE_WORDMARK = re.compile(
+    r'(<header>\s*)<a class="brand" href="\.\./slide-studio/"><img src="\.\./slide-studio/brand/heatmap\.svg"[^>]*>'
+    r'\s*IRONMATE\s*</a>\s*'
+)
 
 
 def render_shell(ui, panels: dict[str, tuple[bytes, str | None, bool]]) -> bytes:
@@ -1125,9 +1149,15 @@ def render_shell(ui, panels: dict[str, tuple[bytes, str | None, bool]]) -> bytes
     for source in sorted(panels, key=lambda source: rank.get(ui.view_name(source, SHELL_PAGE), len(rank))):
         data, repository, framed = panels[source]
         page, place = data.decode('utf-8'), places.get(f'../tools/#{ui.view_name(source, SHELL_PAGE)}', {})
-        if source == 'tools/image-studio/index.html' and 'tools/slide-studio/index.html' in panels:   # 📽️ the shelf hands over here
-            page = page.replace('href="../slide-studio/#from-image-studio" target="_blank" rel="opener"',
-                                'href="/tools/#slide-studio" target="_top" data-slide-handoff')
+        if source == 'tools/browser-tools/index.html':
+            page = _IRONMATE_WORDMARK.sub(r'\g<1>', page, count=1)
+            page = re.sub(r'(<a href="\.\./slide-studio/">)Image Studio ↗(?=</a\s*>)',
+                          r'\g<1>📽️ 工房で編集 ↗', page, count=1)
+        if source == 'tools/heatmap/index.html':
+            page = page.replace('href="https://myon-bioinformatics.github.io/tools/#image-studio"',
+                                'href="/tools/#slide-studio"')
+            page = page.replace('🖼️ シーン JSON を Image Studio で開く ↗', '📽️ シーン JSON を工房で開く ↗')
+            page = page.replace('Image Studio の「開く」で読み込み', '工房の「インポート → JSON」で読み込み')
         views.append({'source': source, 'document': page, 'title': place.get('label', ''), 'about': place.get('text', ''),
                       'framed': framed, 'repository': repository})
     description = 'myon-bioinformatics の道具を 1 つの画面で。🚪 で道具を選び、🏠 で一覧へ。'   # 📟 the board's first items while 🏠 is open
@@ -1135,12 +1165,11 @@ def render_shell(ui, panels: dict[str, tuple[bytes, str | None, bool]]) -> bytes
                                 home={'title': '🧰 Tools', 'heading': '🧰 Tools', 'about': description})
     mark = '<!-- 🧰 views -->'                                             # the chrome first: a view's own header (🌍) is not the screen's
     sheet = posixpath.relpath(ASSET_BASE + 'css/bundle.css', posixpath.dirname(SHELL_PAGE))          # 🎨 the shared sheet, one file for both
-    page = ui.render_document(title='🧰 Tools', theme='modern', trusted_html=mark + f'<script>{_HANDOFF_JS}</script>', css=screen['css'])
+    page = ui.render_document(title='🧰 Tools', theme='modern', trusted_html=mark, css=screen['css'])
     page = page.replace('<html lang="en">', '<html lang="ja">', 1).replace('<head>', f'<head><meta name="description" content="{description}">', 1).replace('<style>', f'<link rel="stylesheet" href="{sheet}"><style>', 1)
-    cities = {'🗼': {'label': 'パラレル都市', 'label_en': 'Parallel cities', 'href': './#tokyo'}}   # 🗺️ the map's neighbour
     page = ui.add_part(page, {'js': screen['js']})                         # a module: it binds once the views below are parsed
     hosted = {ui.view_name(view['source'], SHELL_PAGE): view['document'] for view in views}   # ⚙️ ⋯ what each view declares (Ironmate's 📋 💻)
-    page = add_site_chrome(page, SHELL_PAGE, cities, views=hosted).replace(mark, screen['html'], 1)
+    page = add_site_chrome(page, SHELL_PAGE, views=hosted).replace(mark, screen['html'], 1)   # no emoji of its own: 🚪 lists every place
     icons = {'icon': '../assets/brand/favicon-32x32.png', 'touch_icon': '../assets/brand/myon-profile-icon.png'}   # 📱 the home-screen shortcut
     return ui.stamp_page_size(ui.home_label(page, '🧰 道具', **icons)).encode('utf-8')
 
@@ -1266,7 +1295,7 @@ def main(argv=None):
     parser.add_argument('--copy-source', type=Path, metavar='DIR', help='copy the static files served verbatim by Pages')
     parser.add_argument('--stage', type=Path, help='write the whole site (source tree plus generated assets) under this directory')
     parser.add_argument('--refresh-lock', action='store_true',
-                        help='rewrite web-ui-assets.lock.json from the installed generator')
+                        help="rewrite web-ui-assets.lock.json from the installed generator, and the README's 🧰 table from the cards")
     parser.add_argument('--record-samples', type=Path, metavar='DIR',
                         help="🎥 record a moving sample of every repository's Pages and of every 🧰 Tools card's page under DIR/media/pages/ (Chromium; best effort)")
     parser.add_argument('--record-flow', type=Path, metavar='DIR',
@@ -1286,8 +1315,9 @@ def main(argv=None):
     if args.record_samples:
         # 🎥 this portfolio too: its card shows the front page as Pages serves it now (the deploy before this one), and so do the 🧰 Tools
         tools = tools_samples()
-        print('\n'.join(record_samples(args.record_samples, {**pages_urls(), **{name: url for name, (url, _) in tools.items()}},
+        print('\n'.join(record_samples(args.record_samples, {**pages_urls(), **{name: urls for name, (urls, _) in tools.items()}},
                                        captions={name: title for name, (_, title) in tools.items()},
+                                       taps={f'tools/{card["id"]}': card['tap'] for card in _front_module().PORTAL if 'tap' in card},
                                        stand_ins={name: sample_stand_in(title) for name, (_, title) in tools.items()})))
     if args.record_map:
         print('\n'.join(record_map(args.record_map)))

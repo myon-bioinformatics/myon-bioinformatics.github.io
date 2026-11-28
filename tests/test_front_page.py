@@ -113,6 +113,13 @@ def test_moving_sample_is_recorded_for_a_pages_url(site, browser, tmp_path):
     assert re.fullmatch(r"⏸ tools/new: RuntimeError: HTTP 404 · 🖼 \d+ KiB", lines[4])     # 🖼 a Tools card is never left without a picture
     assert (tmp_path / "media/pages/tools/new.gif").read_bytes()[:6] == b"GIF89a" and not (tmp_path / "media/pages/gone.gif").exists()
     assert pages.recorded_samples(tmp_path) == {"portfolio", "tools/gif", "tools/maps", "tools/new"}
+    # 🪐 a card of several pages: a frame per page, and 🙂 a world's first question is tapped away so the picture is the place
+    places = {"tools/worlds": [site[1] + "/tools/#world", site[1] + "/tools/#tokyo", site[1] + "/tools/#paris"]}
+    asked = pages.record_samples(tmp_path, places, browser=browser)
+    question = (tmp_path / "media/pages/tools/worlds.gif").read_bytes()
+    walked = pages.record_samples(tmp_path, places, browser=browser, taps={"tools/worlds": next(card["tap"] for card in pages._front_module().PORTAL if card["id"] == "worlds")})
+    assert asked[0].startswith("🎥 tools/worlds: 3 frames") and walked[0].startswith("🎥 tools/worlds: 3 frames")
+    assert (tmp_path / "media/pages/tools/worlds.gif").read_bytes() != question
 
 
 def test_a_tools_card_picture_opens_the_tool_and_the_weekly_note_draws_its_bars_with_a_gif(site, browser, page):
@@ -639,3 +646,44 @@ def test_each_hosted_page_loads_and_draws(page, path):
     assert response.status == 200
     page.wait_for_load_state("networkidle")
     assert len(page.screenshot(type="png")) > 1000
+
+
+def test_keyboard_shortcut_reaches_current_content(browser, tmp_path):
+    """Tab past the shared chrome without leaving the active route or loading another tool."""
+    import pysaiyanweboo as ui
+
+    spec = importlib.util.spec_from_file_location("project_pages", ROOT / "scripts/project_pages.py")
+    pages = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(pages)
+    sample = b'<html><head><title>Editor</title></head><body><main><button>Edit</button></main></body></html>'
+    front = tmp_path / 'index.html'
+    front.write_bytes(pages.render_front()['index.html'])
+    tools = tmp_path / 'tools.html'
+    tools.write_bytes(pages.render_shell(ui, {'tools/#maps': (sample, None, False),
+                                             'tools/slide-studio/index.html': (sample, 'Ironmate', True)}))
+    page = browser.new_page()
+    try:
+        for url, target in [(front.as_uri(), 'main'), (tools.as_uri() + '#maps', '#maps'),
+                            (tools.as_uri() + '#slide-studio', '#slide-studio iframe')]:
+            page.goto('about:blank')
+            page.goto(url)
+            skip = page.locator('.ui-skip-content')
+            expect(skip).to_be_visible()
+            if target == 'main':
+                page.keyboard.press('Tab')
+            else:
+                # A deep link starts sequential navigation at its fragment.
+                skip.focus()
+            expect(skip).to_be_focused()
+            page.keyboard.press('Enter')
+            expect(page.locator(target)).to_be_focused()
+            expect(page).to_have_url(url)
+            if target == '#maps':
+                expect(page.locator('#slide-studio > template')).to_have_count(1)
+                page.keyboard.press('Tab')
+                expect(page.get_by_role('button', name='Edit')).to_be_focused()
+            elif target.endswith('iframe'):
+                page.keyboard.press('Tab')
+                expect(page.frame_locator(target).get_by_role('button', name='Edit')).to_be_focused()
+    finally:
+        page.close()
