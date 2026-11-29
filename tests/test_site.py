@@ -784,6 +784,79 @@ def test_the_front_page_carries_the_same_chat_in_its_header():
         server.server_close()
 
 
+def test_the_chat_shows_what_it_is_preparing():
+    """⏳ What the chat is doing can be seen: 💬 itself wears the first sign of the status line (💤 → ⏳ → ✅), shut or open, and a
+    gauge runs under the line — with no number while 🐍 starts (how far is not known), with the model's own numbers while 🤖 loads
+    after a question is sent — and goes when the wait is over. Stand-ins hold each load until the test lets it go. A GIF is kept."""
+    sync_api = pytest.importorskip('playwright.sync_api')
+    import functools, threading
+    import pysaiyanweboo as ui
+    from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+
+    class Quiet(SimpleHTTPRequestHandler):
+        def log_message(self, *args):
+            pass
+
+    python = """export const loadPyodide = async () => ({
+      FS: {mkdirTree(){}, writeFile(){}}, runPython(){return '3.test'},
+      pyimport(){return {configure(){}, ask_messages: {callKwargs(){return '[]'}}, ask_tools(){return '[]'},
+        ask_html: {callKwargs(){return '<p>Model answered</p>'}}, reply_html: {callKwargs(){return '<p>Python answered</p>'}}}}
+    });"""
+    engine = """export class Wllama {
+      async loadModelFromUrl(url, {progressCallback}){progressCallback({loaded: 280 * 2 ** 20, total: 560 * 2 ** 20}); await (await fetch(url)).arrayBuffer()}
+      async createChatCompletion({onData}){onData({choices:[{delta:{content:'Model answered'}}]})}
+      isMultithread(){return false}
+      isSupportWebGPU(){return false}
+    }"""
+    server = ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Quiet, directory=str(SITE)))
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    line = "document.querySelector('.ui-chrome [data-chat-status]').textContent"
+    mark = "getComputedStyle(document.querySelector('.ui-chrome [data-menu=chat] > summary'), '::after').content"
+    gauge = "(b => b && !b.hidden ? [b.hasAttribute('value'), b.value / b.max] : null)(document.querySelector('.ui-chrome [data-chat-progress]'))"
+    try:
+        with sync_api.sync_playwright() as playwright:
+            browser = playwright.chromium.launch(channel='chromium')
+            try:
+                page, held, cors = browser.new_page(viewport={'width': 560, 'height': 480}), {}, {'Access-Control-Allow-Origin': '*'}
+                page.route(lambda u: u.startswith(CHAT.RUNTIME['pyodide']), lambda r: held.__setitem__('python', r))     # each load waits for the test
+                page.route(lambda u: u.startswith(CHAT.RUNTIME['wllama']), lambda r: r.fulfill(
+                    content_type='text/javascript' if r.request.url.endswith('.js') else 'application/wasm',
+                    headers=cors, body=engine if r.request.url.endswith('.js') else ''))
+                page.route(CHAT.RUNTIME['model'], lambda r: held.__setitem__('model', r))
+                page.goto(f'http://127.0.0.1:{server.server_port}/tools/#maps')
+                page.wait_for_selector('.ui-chrome[data-js]')
+                cam = ui.GifCamera(page)
+                assert page.evaluate(mark) == '"💤"' and page.evaluate(gauge) is None             # 💤 nothing has started: 💬 says so, shut
+                cam.hold(700)
+                page.click('.ui-chrome [data-menu=chat] > summary')                                # 💬 opens: 🐍 starts
+                page.wait_for_function(f"() => {line}.startsWith('⏳ 🐍')")
+                assert page.evaluate(mark) == '"⏳"' and page.evaluate(gauge) == [False, 0], page.evaluate(gauge)   # ⏳ at work, how far unknown
+                cam.hold(900)
+                held['python'].fulfill(content_type='text/javascript', headers=cors, body=python)
+                page.wait_for_function(f"() => {line}.startsWith('✅ 🐍')")
+                assert page.evaluate(mark) == '"✅"' and page.evaluate(gauge) is None             # ✅ ready: the gauge goes
+                cam.hold(700)
+                page.fill('.ui-chrome [data-chat-input]', '/ask この道具の使い方は？')
+                page.keyboard.press('Enter')                                                       # 🤖 a question is sent: the model loads
+                page.wait_for_function(f"() => {line} === '⏳ 🤖 50% · 280 / 560 MB'")
+                assert page.evaluate(mark) == '"⏳"' and page.evaluate(gauge) == [True, 0.5]       # … and the gauge says how far
+                cam.hold(1100)
+                held['model'].fulfill(content_type='application/octet-stream', headers=cors, body=b'x')
+                sync_api.expect(page.get_by_text('Model answered', exact=True)).to_have_count(1)
+                page.wait_for_function(f"() => {line}.startsWith('✅ 🐍')")
+                assert page.evaluate(mark) == '"✅"' and page.evaluate(gauge) is None
+                cam.hold(900)
+                gif = ui.encode_gif(cam.shots)
+            finally:
+                browser.close()
+    finally:
+        server.shutdown()
+        server.server_close()
+    target = ui.gif_targets(ROOT / 'test-results' / 'chat-gauge', ['chat-gauge'], run_details=['timestamp'])
+    target['chat-gauge'].write_bytes(gif)
+    assert gif[:6] == b'GIF89a'
+
+
 @pytest.mark.parametrize('width', [390, 1280])
 def test_chat_in_chromium_loads_model_only_after_submit(width):
     """Use a 1-byte model response to observe requests without downloading the real model."""
