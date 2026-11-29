@@ -5,6 +5,7 @@
 import importlib
 import json
 import random
+import subprocess
 import sys
 from pathlib import Path
 
@@ -94,8 +95,6 @@ def test_onto_turtle_as_it_is(lab):
 
 def test_onto_exchange_roundtrip(lab, monkeypatch, tmp_path):
     """Replay ONTO's named RDF data through its own reader and the published lab API."""
-    import runpy
-
     onto = ROOT / ".test-deps/flow/ONTO"
     if not onto.is_dir():
         pytest.skip("requires ONTO exchange checkout")
@@ -103,7 +102,7 @@ def test_onto_exchange_roundtrip(lab, monkeypatch, tmp_path):
     monkeypatch.syspath_prepend(str(onto))
     import ontology
 
-    corpus = runpy.run_path(str(onto / "tests/test_formal_graph_projection.py"))["TRIPLES"]
+    corpus = json.loads((onto / "examples/rdf-statements.json").read_text(encoding="utf-8"))["triples"]
     ttl = tmp_path / "corpus.ttl"
     ttl.write_text("\n".join(" ".join(row) + " ." for row in corpus) + """
 <urn:a> a <urn:Class> ; <urn:ffss:field:volume> 3 .
@@ -134,13 +133,13 @@ def test_onto_exchange_roundtrip(lab, monkeypatch, tmp_path):
 
 
 def test_procedure_preset_uses_only_declared_flow(lab):
-    from onto_flow import procedure_ttl
-
     path = ROOT / ".test-deps/flow/ONTO/examples/procedure-guide/housing-contract.json"
     if not path.exists():
         pytest.skip("requires ONTO procedure-guide checkout")
     case = json.loads(path.read_text(encoding="utf-8"))
-    view = json.loads(lab.load(procedure_ttl(case)))
+    result = subprocess.run([sys.executable, "-S", str(ROOT / "scripts/onto_flow.py"), str(DEPS[0]), str(path)],
+                            check=True, capture_output=True, text=True)
+    view = json.loads(lab.load(result.stdout))
     net = lab._lab["net"]
     base = "urn:onto:procedure:" + case["case_id"] + ":"
     edges = [(base + e["source"], base + e["target"]) for e in case["edges"] if e["relation"] == "precedes"]

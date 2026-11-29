@@ -1,4 +1,5 @@
 """Build the flow lab preset from ONTO's procedure-guide data during Pages recording."""
+import argparse
 import json
 import sys
 from pathlib import Path
@@ -26,6 +27,14 @@ def procedure_ttl(case):
     return write_ttl(triples)
 
 
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("ffss", type=Path, help="FFSS checkout containing moniac_engine.py")
+    parser.add_argument("case", type=Path, help="ONTO procedure-guide JSON file")
+    args = parser.parse_args(argv)
+    sys.path.insert(0, str(args.ffss.resolve()))
+    print(procedure_ttl(json.loads(args.case.read_text(encoding="utf-8"))), end="")
+
+
 if __name__ == "__main__":
-    sys.path.insert(0, sys.argv[1])
-    print(procedure_ttl(json.loads(Path(sys.argv[2]).read_text(encoding="utf-8"))), end="")
+    main()
