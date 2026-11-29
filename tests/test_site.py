@@ -748,7 +748,7 @@ events.get("pagehide")(); assert.equal(workers[3].terminated, 1);
     subprocess.run([node, str(script)], check=True, timeout=15)
 
 
-def test_the_front_page_carries_the_same_chat_in_its_header():
+def test_chat_in_chromium_is_shared_by_the_front_page_header():
     """💬 The front page's header holds the same chat as the screen's: what answers is told where things are from the root. 🐍 does
     not start while the front page is idle (only the screen's 🏠 does that); a hand on 💬 starts it."""
     sync_api = pytest.importorskip('playwright.sync_api')
@@ -796,7 +796,7 @@ def test_the_front_page_carries_the_same_chat_in_its_header():
         server.server_close()
 
 
-def test_the_chat_shows_what_it_is_preparing():
+def test_chat_in_chromium_shows_what_it_is_preparing():
     """⏳ What the chat is doing can be seen: 💬 itself wears the first sign of the status line (💤 → ⏳ → ✅), shut or open, and a
     gauge runs under the line — with no number while 🐍 starts (how far is not known), with the model's own numbers while 🤖 loads
     after a question is sent — and goes when the wait is over. Stand-ins hold each load until the test lets it go. A GIF is kept."""
