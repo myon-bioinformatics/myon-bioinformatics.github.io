@@ -339,26 +339,11 @@ add_site_chrome(page, 'index.html', {'🔗': {'label': 'リンク', 'label_en': 
 
 ![The cross-repo chat in Chromium: Pyodide runs scripts/chat.py — a flow, a typo, MCP checks, the onto index, /show, /compress, raw HTML kept as text, 🤖 /ask through llama.cpp (on a tiny random test model, so its words are noise), and a step sent from the index](docs/evidence/chat.gif)
 
-#### 🔥 重い初回は、使う少し前に温める
+#### 🔥 実行環境は先に、モデルは送信してから
 
-🤖 `/ask` のモデル（約 560 MB、初回だけ）と 🐍 Pyodide は、合図があったときにだけ先に読み始めます。合図がなければ何も取りません。
-
-| 合図 | 温めるもの |
-| --- | --- |
-| 🧰 の 🏠（道具を選ぶ画面）が落ち着いた | 🐍 Pyodide を起動（約 6 MB。💬 のパネルを見えないまま先に組み立てる） |
-| ほかの道具から 💬 へのリンクに触れた | 🐍 を起動（同上） |
-| 入力欄にフォーカスした | llama.cpp 本体（wllama。モデルは取らない） |
-| `/a` まで打った・`/ask` の例やチップに指が乗った | 🤖 モデル |
-| 前に読んだ端末で、ブラウザがまだ持っている | 🤖 モデル（💬 が表示された時点で。🏠 では読まない） |
-| 🌍 ワールドの「もっと話す」で入力を始めた | 🤖 モデル（欄にフォーカスで llama.cpp 本体） |
-
-- 🐍 は別室（Web Worker）で動きます。起こすあいだも答えるあいだも、画面は止まりません（手元の計測で、起動中に画面が止まる時間は PC 相当 約 3.4 秒 → 約 0.14 秒）。呼び出しはメッセージ、答えは Promise です。
-- ほかの道具を直接開いた画面（`tools/#gif` など）は、外へ何も取りに行きません。
-- 🤖 の読み込みは 1 回だけです。質問を送ると、進んでいる同じ読み込みを待ちます。
-- 省データ設定や遅い回線（2G・3G）では温めません。今まで通り、送ったときに読み込みます。
-- 進み具合はステータス行に 🐍 と 🤖 を並べて出します。
-
-![チャットの温め: 入力欄で /a まで打つとモデルの読み込みが始まり、打ち終わるころに ✅（Chromium 560×480、wllama は数えるだけの代役）](docs/evidence/chat-warm-up.gif)
+- 🐍 Pyodide は道具のホームなどで Web Worker 上に起動します。起動や応答の間も画面操作を妨げません。
+- 入力欄にフォーカスすると wllama の実行環境だけを準備します。省データ設定や 2G・3G 回線ではこの準備を省きます。
+- 🤖 モデル（約 560 MB）は、チャットで `/ask` を送るか、ワールドの「もっと話す」で質問を送ったときだけ読み込みます。入力中や例に触れただけでは取得しません。進み具合は回答欄に表示します。
 
 ```sh
 uv run --locked --only-group pages python scripts/chat.py "/flow 入力, 履歴 > 圧縮 > 出力"      # 💬 the same reply in the shell
