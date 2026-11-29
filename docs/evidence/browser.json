@@ -1,31 +1,39 @@
 {
   "schema": "btk-evidence-gif/2",
   "gif": "browser.gif",
-  "bytes": 538355,
-  "sha256": "9a9fc78f9758cf4c7a0587baab7951378e827e6eebd4724ef10366fdd64fa3e6",
-  "frames": 18,
+  "bytes": 822616,
+  "sha256": "208a7c26bb90242fdb5df44d6955b706ec0630426ae3273be6a5b53bdf3624d5",
+  "frames": 36,
   "canvas": "720x512",
-  "browser": "chromium 153.0.8010.12",
-  "recorded": "2026-11-08",
-  "commit": "0772e78a0e95421fd280ba580c4196736aa691af",
+  "browser": "chromium 158.0.8127.36",
+  "executable": {
+    "source": "playwright",
+    "path": null
+  },
+  "recorded": "2026-11-29",
+  "commit": null,
+  "stills": {
+    "dir": null,
+    "files": []
+  },
   "encoder": {
-    "module": "PySaiyanWeBoo web_ui gif.js",
-    "web_ui": "d55e14fcf3f088522259295e4a8cf9564beb5721",
-    "bytes": 538355,
-    "frames": 18,
+    "module": "PySaiyanWeBoo gif.js",
+    "web_ui": "22d20e5539c2c77c935306292f3ea1a86e97b91b",
+    "bytes": 822616,
+    "frames": 36,
     "colors": 255,
     "thin": 0,
     "attempts": 1,
-    "stored": 18,
+    "stored": 36,
     "merged": 0,
-    "buckets": 4700,
+    "buckets": 10805,
     "overBudget": false,
-    "encodeMs": 215,
-    "images": 18,
+    "encodeMs": 449,
+    "images": 36,
     "reused": 0,
     "patches": 0,
     "synthesized": 0,
-    "capture_s": 12.0
+    "capture_s": 23.9
   },
   "limits": {
     "colors": 255,
@@ -34,20 +42,17 @@
     "last_hold_ms": 2000
   },
   "transfer": {
-    "screenshots": 18,
-    "png_bytes": 1834613,
+    "screenshots": 36,
+    "png_bytes": 3598375,
     "identical": 0,
     "patches": 0,
-    "calls": 9,
-    "sent_bytes": 2446176,
-    "gif_bytes": 538355
+    "calls": 10,
+    "sent_bytes": 4797884,
+    "gif_bytes": 822616
   },
-  "mapped": [
-    "https://cdn.jsdelivr.net/gh/myon-bioinformatics/web-ui@adb23d7ba6ea94672b76457573f6655a081ee054/",
-    "https://cdn.jsdelivr.net/gh/myon-bioinformatics/PySaiyanWeBoo@adb23d7ba6ea94672b76457573f6655a081ee054/"
-  ],
+  "mapped": [],
   "summary": {
-    "pass": 9,
+    "pass": 10,
     "fail": 0
   },
   "shots": [
@@ -69,32 +74,77 @@
         "https://img.shields.io/github/stars/myon-bioinformatics/Aoi?style=social",
         "https://img.shields.io/github/stars/myon-bioinformatics/BlueProbe?style=social",
         "https://img.shields.io/github/stars/myon-bioinformatics/BrowserTestKit?style=social",
+        "https://img.shields.io/github/stars/myon-bioinformatics/DRAgoWing?style=social",
+        "https://img.shields.io/github/stars/myon-bioinformatics/FluidFullSpeedSimulation?style=social",
         "https://img.shields.io/github/stars/myon-bioinformatics/Ironmate?style=social",
+        "https://img.shields.io/github/stars/myon-bioinformatics/ONTO?style=social",
+        "https://img.shields.io/github/stars/myon-bioinformatics/OnTautoLogy?style=social",
+        "https://img.shields.io/github/stars/myon-bioinformatics/OneLaunchNumerousModules?style=social",
         "https://img.shields.io/github/stars/myon-bioinformatics/PySaiyanWeBoo?style=social",
+        "https://img.shields.io/github/stars/myon-bioinformatics/PythDRagoras?style=social",
         "https://img.shields.io/github/stars/myon-bioinformatics/QueRyu?style=social",
-        "https://img.shields.io/github/stars/myon-bioinformatics/ascii_artist?style=social",
+        "https://img.shields.io/github/stars/myon-bioinformatics/TalkCompress?style=social",
+        "https://img.shields.io/github/stars/myon-bioinformatics/TopOntoLogy?style=social",
         "https://img.shields.io/github/stars/myon-bioinformatics/cli_args?style=social",
-        "https://img.shields.io/github/stars/myon-bioinformatics/flutter_navigation_basic?style=social",
+        "https://img.shields.io/github/stars/myon-bioinformatics/gh_identity?style=social",
         "https://img.shields.io/github/stars/myon-bioinformatics/markdown?style=social",
         "https://img.shields.io/github/stars/myon-bioinformatics/mcp-toolcall-lab?style=social",
-        "https://img.shields.io/github/stars/myon-bioinformatics/myon-bioinformatics.github.io?style=social",
         "https://img.shields.io/github/stars/myon-bioinformatics/myon-bioinformatics?style=social",
         "https://img.shields.io/github/stars/myon-bioinformatics/nvd_nist_known_vulns?style=social",
-        "https://img.shields.io/github/stars/myon-bioinformatics/search_seq_including_spaces?style=social",
-        "https://img.shields.io/github/stars/myon-bioinformatics/xprobe?style=social",
-        "https://img.shields.io/github/stars/myon-bioinformatics/yourself?style=social"
+        "https://img.shields.io/github/stars/myon-bioinformatics/search_seq_including_spaces?style=social"
       ],
       "generator": null
     },
     {
-      "label": "🎨 view modes",
+      "label": "🧾 表示形式",
       "url": "/index.html",
       "viewport": "1280x800",
       "steps": [
-        "select #view-mode-select → xml-like",
-        "select #view-mode-select → json",
-        "select #view-mode-select → markdown",
-        "select #view-mode-select → github-like"
+        "click #tools-chrome details.ui-world-menu:has(option[value='xml-like']) > summary",
+        "select select:has(option[value='xml-like']) → xml-like",
+        "select select:has(option[value='xml-like']) → json",
+        "select select:has(option[value='xml-like']) → markdown",
+        "select select:has(option[value='xml-like']) → github-like",
+        "select select:has(option[value='xml-like']) → modern",
+        "click #tools-chrome details.ui-world-menu:has(option[value='xml-like']) > summary"
+      ],
+      "status": "pass",
+      "errors": [],
+      "allowed": [],
+      "external": [
+        "https://api.github.com/search/repositories?q=topic:ai+stars:%3E1000&sort=updated&order=desc&per_page=12",
+        "https://img.shields.io/github/stars/myon-bioinformatics/BlueProbe?style=social",
+        "https://img.shields.io/github/stars/myon-bioinformatics/BrowserTestKit?style=social",
+        "https://img.shields.io/github/stars/myon-bioinformatics/DRAgoWing?style=social",
+        "https://img.shields.io/github/stars/myon-bioinformatics/Ironmate?style=social",
+        "https://img.shields.io/github/stars/myon-bioinformatics/NagoyAction?style=social",
+        "https://img.shields.io/github/stars/myon-bioinformatics/ONTO?style=social",
+        "https://img.shields.io/github/stars/myon-bioinformatics/OnTautoLogy?style=social",
+        "https://img.shields.io/github/stars/myon-bioinformatics/OneLaunchNumerousModules?style=social",
+        "https://img.shields.io/github/stars/myon-bioinformatics/PySaiyanWeBoo?style=social",
+        "https://img.shields.io/github/stars/myon-bioinformatics/PythDRagoras?style=social",
+        "https://img.shields.io/github/stars/myon-bioinformatics/SakAnalytics?style=social",
+        "https://img.shields.io/github/stars/myon-bioinformatics/TalkCompress?style=social",
+        "https://img.shields.io/github/stars/myon-bioinformatics/ascii_artist?style=social",
+        "https://img.shields.io/github/stars/myon-bioinformatics/cli_args?style=social",
+        "https://img.shields.io/github/stars/myon-bioinformatics/gh_identity?style=social",
+        "https://img.shields.io/github/stars/myon-bioinformatics/mcp-toolcall-lab?style=social",
+        "https://img.shields.io/github/stars/myon-bioinformatics/search_seq_including_spaces?style=social",
+        "https://img.shields.io/github/stars/myon-bioinformatics/xprobe?style=social"
+      ],
+      "generator": null
+    },
+    {
+      "label": "🎨 色",
+      "url": "/index.html",
+      "viewport": "1280x800",
+      "steps": [
+        "click #tools-chrome details.ui-world-menu:has(option[value='terminal']) > summary",
+        "select select:has(option[value='terminal']) → terminal",
+        "select select:has(option[value='terminal']) → blue",
+        "select select:has(option[value='terminal']) → purple",
+        "select select:has(option[value='terminal']) → ",
+        "click #tools-chrome details.ui-world-menu:has(option[value='terminal']) > summary"
       ],
       "status": "pass",
       "errors": [],
@@ -102,21 +152,18 @@
       "external": [
         "https://api.github.com/search/repositories?q=topic:ai+stars:%3E1000&sort=updated&order=desc&per_page=12",
         "https://img.shields.io/github/stars/myon-bioinformatics/Aoi?style=social",
-        "https://img.shields.io/github/stars/myon-bioinformatics/BlueProbe?style=social",
-        "https://img.shields.io/github/stars/myon-bioinformatics/DRAgoWing?style=social",
         "https://img.shields.io/github/stars/myon-bioinformatics/Err-o-RoadRunner?style=social",
         "https://img.shields.io/github/stars/myon-bioinformatics/Ironmate?style=social",
-        "https://img.shields.io/github/stars/myon-bioinformatics/NagoyAction?style=social",
+        "https://img.shields.io/github/stars/myon-bioinformatics/ONTO?style=social",
+        "https://img.shields.io/github/stars/myon-bioinformatics/OnTautoLogy?style=social",
+        "https://img.shields.io/github/stars/myon-bioinformatics/PythDRagoras?style=social",
         "https://img.shields.io/github/stars/myon-bioinformatics/QueRyu?style=social",
-        "https://img.shields.io/github/stars/myon-bioinformatics/SakAnalytics?style=social",
         "https://img.shields.io/github/stars/myon-bioinformatics/TalkCompress?style=social",
-        "https://img.shields.io/github/stars/myon-bioinformatics/flutter_navigation_basic?style=social",
-        "https://img.shields.io/github/stars/myon-bioinformatics/gh_identity?style=social",
-        "https://img.shields.io/github/stars/myon-bioinformatics/mcp-toolcall-lab?style=social",
-        "https://img.shields.io/github/stars/myon-bioinformatics/myon-bioinformatics.github.io?style=social",
+        "https://img.shields.io/github/stars/myon-bioinformatics/TaxOntOy?style=social",
+        "https://img.shields.io/github/stars/myon-bioinformatics/TopOntoLogy?style=social",
+        "https://img.shields.io/github/stars/myon-bioinformatics/markdown?style=social",
         "https://img.shields.io/github/stars/myon-bioinformatics/myon-bioinformatics?style=social",
         "https://img.shields.io/github/stars/myon-bioinformatics/nvd_nist_known_vulns?style=social",
-        "https://img.shields.io/github/stars/myon-bioinformatics/search_seq_including_spaces?style=social",
         "https://img.shields.io/github/stars/myon-bioinformatics/xprobe?style=social",
         "https://img.shields.io/github/stars/myon-bioinformatics/yourself?style=social"
       ],
@@ -134,92 +181,93 @@
       "allowed": [],
       "external": [
         "https://api.github.com/search/repositories?q=topic:ai+stars:%3E1000&sort=updated&order=desc&per_page=12",
-        "https://img.shields.io/github/stars/myon-bioinformatics/NagoyAction?style=social",
+        "https://img.shields.io/github/stars/myon-bioinformatics/Aoi?style=social",
+        "https://img.shields.io/github/stars/myon-bioinformatics/CaChereCyCle?style=social",
         "https://img.shields.io/github/stars/myon-bioinformatics/PySaiyanWeBoo?style=social",
-        "https://img.shields.io/github/stars/myon-bioinformatics/PythDRagoras?style=social",
-        "https://img.shields.io/github/stars/myon-bioinformatics/TalkCompress?style=social",
+        "https://img.shields.io/github/stars/myon-bioinformatics/TopOntoLogy?style=social",
+        "https://img.shields.io/github/stars/myon-bioinformatics/gh_identity?style=social",
+        "https://img.shields.io/github/stars/myon-bioinformatics/markdown?style=social",
         "https://img.shields.io/github/stars/myon-bioinformatics/mcp-toolcall-lab?style=social",
-        "https://img.shields.io/github/stars/myon-bioinformatics/myon-bioinformatics.github.io?style=social",
-        "https://img.shields.io/github/stars/myon-bioinformatics/xprobe?style=social",
         "https://img.shields.io/github/stars/myon-bioinformatics/yourself?style=social"
       ],
       "generator": null
     },
     {
-      "label": "🧪 mcp-toolcall-lab wiki",
-      "url": "/tools/mcp-toolcall-lab/#wiki",
+      "label": "📍 地図URL・座標ピン留め",
+      "url": "/tools/index.html#maps",
       "viewport": "1280x800",
-      "steps": [],
+      "steps": [
+        "select #map-place → tokyo-kanda",
+        "click #maps input[name=map-preset][value='350']",
+        "click #maps button:has-text('ピン留め')",
+        "🔲 .ui-coord-pins"
+      ],
       "status": "pass",
       "errors": [],
-      "allowed": [
-        "console: Failed to load resource: the server responded with a status of 404 (File not found) @ http://127.0.0.1:44199/mcp-toolcall-lab/execution/assets/mcp-toolcall-lab-logo.png"
-      ],
+      "allowed": [],
       "external": [],
-      "generator": null
+      "generator": "web_ui d0fac7fb81615f2758d88cdcec063ecc8fe0faf2"
     },
     {
-      "label": "🧪 mcp-toolcall-lab pixiv",
-      "url": "/tools/mcp-toolcall-lab/#pixiv",
+      "label": "🧾 テスト結果",
+      "url": "/tools/index.html#test-report",
       "viewport": "1280x800",
-      "steps": [],
+      "steps": [
+        "fill #report-input",
+        "click #test-report button:has-text('Read the report')"
+      ],
       "status": "pass",
       "errors": [],
-      "allowed": [
-        "console: Failed to load resource: the server responded with a status of 404 (File not found) @ http://127.0.0.1:44199/mcp-toolcall-lab/execution/assets/mcp-toolcall-lab-logo.png"
-      ],
+      "allowed": [],
       "external": [],
-      "generator": null
+      "generator": "web_ui d0fac7fb81615f2758d88cdcec063ecc8fe0faf2"
     },
     {
-      "label": "🩺 repository diagnostics",
-      "url": "/tools/mcp-toolcall-lab/repository-diagnostics.html",
-      "viewport": "1280x800",
-      "steps": [],
-      "status": "pass",
-      "errors": [],
-      "allowed": [
-        "console: Failed to load resource: the server responded with a status of 404 (File not found) @ http://127.0.0.1:44199/mcp-toolcall-lab/execution/assets/mcp-toolcall-lab-logo.png"
-      ],
-      "external": [],
-      "generator": null
-    },
-    {
-      "label": "📥 html import",
-      "url": "/tools/html-import/index.html",
+      "label": "🎞 GIF工房",
+      "url": "/tools/index.html#gif",
       "viewport": "1280x800",
       "steps": [],
       "status": "pass",
       "errors": [],
       "allowed": [],
       "external": [],
-      "generator": null
+      "generator": "web_ui d0fac7fb81615f2758d88cdcec063ecc8fe0faf2"
     },
     {
-      "label": "📺 niconico",
-      "url": "/tools/mcp-toolcall-lab/#niconico",
+      "label": "📄 HTML文書取込",
+      "url": "/tools/index.html#html-import",
       "viewport": "1280x800",
       "steps": [],
       "status": "pass",
       "errors": [],
-      "allowed": [
-        "console: Failed to load resource: the server responded with a status of 404 (File not found) @ http://127.0.0.1:44199/mcp-toolcall-lab/execution/assets/mcp-toolcall-lab-logo.png"
-      ],
+      "allowed": [],
       "external": [],
-      "generator": null
+      "generator": "web_ui d0fac7fb81615f2758d88cdcec063ecc8fe0faf2"
     },
     {
-      "label": "📱 mcp-toolcall-lab",
-      "url": "/tools/mcp-toolcall-lab/#wiki",
-      "viewport": "392x848",
+      "label": "🪐 仮想・拡張エリア",
+      "url": "/tools/index.html#worlds",
+      "viewport": "1280x800",
       "steps": [],
       "status": "pass",
       "errors": [],
-      "allowed": [
-        "console: Failed to load resource: the server responded with a status of 404 (File not found) @ http://127.0.0.1:44199/mcp-toolcall-lab/execution/assets/mcp-toolcall-lab-logo.png"
-      ],
+      "allowed": [],
       "external": [],
-      "generator": null
+      "generator": "web_ui d0fac7fb81615f2758d88cdcec063ecc8fe0faf2"
+    },
+    {
+      "label": "📱 📍 地図",
+      "url": "/tools/index.html#maps",
+      "viewport": "392x848",
+      "steps": [
+        "select #map-place → tokyo-kanda",
+        "click #maps button:has-text('ピン留め')"
+      ],
+      "status": "pass",
+      "errors": [],
+      "allowed": [],
+      "external": [],
+      "generator": "web_ui d0fac7fb81615f2758d88cdcec063ecc8fe0faf2"
     }
   ],
   "plan": [
@@ -246,33 +294,82 @@
       ]
     },
     {
-      "label": "🎨 view modes",
+      "label": "🧾 表示形式",
       "url": "/index.html",
       "viewport": "1280x800",
       "steps": [
         {
+          "click": "#tools-chrome details.ui-world-menu:has(option[value='xml-like']) > summary"
+        },
+        {
           "select": [
-            "#view-mode-select",
+            "select:has(option[value='xml-like'])",
             "xml-like"
           ]
         },
         {
           "select": [
-            "#view-mode-select",
+            "select:has(option[value='xml-like'])",
             "json"
           ]
         },
         {
           "select": [
-            "#view-mode-select",
+            "select:has(option[value='xml-like'])",
             "markdown"
           ]
         },
         {
           "select": [
-            "#view-mode-select",
+            "select:has(option[value='xml-like'])",
             "github-like"
           ]
+        },
+        {
+          "select": [
+            "select:has(option[value='xml-like'])",
+            "modern"
+          ]
+        },
+        {
+          "click": "#tools-chrome details.ui-world-menu:has(option[value='xml-like']) > summary"
+        }
+      ]
+    },
+    {
+      "label": "🎨 色",
+      "url": "/index.html",
+      "viewport": "1280x800",
+      "steps": [
+        {
+          "click": "#tools-chrome details.ui-world-menu:has(option[value='terminal']) > summary"
+        },
+        {
+          "select": [
+            "select:has(option[value='terminal'])",
+            "terminal"
+          ]
+        },
+        {
+          "select": [
+            "select:has(option[value='terminal'])",
+            "blue"
+          ]
+        },
+        {
+          "select": [
+            "select:has(option[value='terminal'])",
+            "purple"
+          ]
+        },
+        {
+          "select": [
+            "select:has(option[value='terminal'])",
+            ""
+          ]
+        },
+        {
+          "click": "#tools-chrome details.ui-world-menu:has(option[value='terminal']) > summary"
         }
       ]
     },
@@ -287,48 +384,72 @@
       ]
     },
     {
-      "label": "🧪 mcp-toolcall-lab wiki",
-      "url": "/tools/mcp-toolcall-lab/#wiki",
+      "label": "📍 地図URL・座標ピン留め",
+      "url": "/tools/index.html#maps",
       "viewport": "1280x800",
-      "allow": [
-        "/tools/mcp-toolcall-lab/execution/assets/"
+      "steps": [
+        {
+          "select": [
+            "#map-place",
+            "tokyo-kanda"
+          ]
+        },
+        {
+          "click": "#maps input[name=map-preset][value='350']"
+        },
+        {
+          "click": "#maps button:has-text('ピン留め')"
+        },
+        {
+          "frame": ".ui-coord-pins"
+        }
       ]
     },
     {
-      "label": "🧪 mcp-toolcall-lab pixiv",
-      "url": "/tools/mcp-toolcall-lab/#pixiv",
+      "label": "🧾 テスト結果",
+      "url": "/tools/index.html#test-report",
       "viewport": "1280x800",
-      "allow": [
-        "/tools/mcp-toolcall-lab/execution/assets/"
+      "steps": [
+        {
+          "fill": [
+            "#report-input",
+            "<testsuite name=\"demo\" tests=\"3\" failures=\"1\"><testcase classname=\"t\" name=\"ok1\"/><testcase classname=\"t\" name=\"ok2\"/><testcase classname=\"t\" name=\"bad\"><failure message=\"boom\">boom</failure></testcase></testsuite>"
+          ]
+        },
+        {
+          "click": "#test-report button:has-text('Read the report')"
+        }
       ]
     },
     {
-      "label": "🩺 repository diagnostics",
-      "url": "/tools/mcp-toolcall-lab/repository-diagnostics.html",
-      "viewport": "1280x800",
-      "allow": [
-        "/tools/mcp-toolcall-lab/execution/assets/"
-      ]
-    },
-    {
-      "label": "📥 html import",
-      "url": "/tools/html-import/index.html",
+      "label": "🎞 GIF工房",
+      "url": "/tools/index.html#gif",
       "viewport": "1280x800"
     },
     {
-      "label": "📺 niconico",
-      "url": "/tools/mcp-toolcall-lab/#niconico",
-      "viewport": "1280x800",
-      "allow": [
-        "/tools/mcp-toolcall-lab/execution/assets/"
-      ]
+      "label": "📄 HTML文書取込",
+      "url": "/tools/index.html#html-import",
+      "viewport": "1280x800"
     },
     {
-      "label": "📱 mcp-toolcall-lab",
-      "url": "/tools/mcp-toolcall-lab/#wiki",
+      "label": "🪐 仮想・拡張エリア",
+      "url": "/tools/index.html#worlds",
+      "viewport": "1280x800"
+    },
+    {
+      "label": "📱 📍 地図",
+      "url": "/tools/index.html#maps",
       "viewport": "392x848",
-      "allow": [
-        "/tools/mcp-toolcall-lab/execution/assets/"
+      "steps": [
+        {
+          "select": [
+            "#map-place",
+            "tokyo-kanda"
+          ]
+        },
+        {
+          "click": "#maps button:has-text('ピン留め')"
+        }
       ]
     }
   ]
