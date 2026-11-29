@@ -1951,7 +1951,8 @@ def test_portfolio_worlds_share_one_engine_and_standalone_stays_self_contained()
         world_data = world.example_data(name)
         records_url = 'data:text/javascript,' + quote(ui.js_source('records.js'), safe='') if world_data.get('rpg') else ''
         standalone = world.world_document(world_data)
-        module = world.WORLD_JS + '\n' + world.world_game_modules([world_data], records_url)
+        games = world.world_game_modules([world_data], records_url)
+        module = world.WORLD_JS + ('\n' + games if games else '')                # a world with no game module adds no empty line
         assert world.world_base_css() in standalone and ui.module_script(module) in standalone
         assert 'worlds/' not in standalone and './vendor/web-ui/' not in standalone
 
