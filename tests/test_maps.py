@@ -1313,3 +1313,74 @@ def test_osaka_detective_in_the_tools_shell(site, browser, width):
         assert not errors
     finally:
         context.close()
+
+
+def test_world_favorites_keep_hidden_entries_and_remove_by_page_url(site, browser):
+    context = browser.new_context()
+    page = context.new_page()
+    errors = []
+    page.on('pageerror', lambda error: errors.append(str(error)))
+    origin = site[1]
+    tools = origin + '/tools/#nagoya'
+    header = page.locator('.ui-chrome .ui-world-favs')
+    world = page.locator('#nagoya-map')
+
+    def saved():
+        return set(page.evaluate("JSON.parse(localStorage.getItem('portfolio-world:favorites/1'))['nagoya-map']"))
+
+    def remove(href):
+        header.locator('li').filter(has=page.locator(f'a[href="{href}"]')).locator('button').press("Enter")
+
+    def open_favorites():
+        page.locator('.ui-chrome [data-menu="favorites"] > summary').click()
+
+    try:
+        page.goto(tools)
+        rows = world.locator('.ui-world-spots li:has(a[href^="#nagoya-spot-"])')
+        expect(rows.first.locator('button')).to_have_attribute('aria-pressed', 'false')
+        hrefs = rows.evaluate_all("(rows) => rows.slice(0, 33).map(row => row.querySelector('a').hash)")
+        assert len(set(hrefs)) == 33
+        rows.evaluate_all("(rows) => rows.slice(0, 30).forEach(row => row.querySelector('button').click())")
+        for count in (31, 32, 33):
+            rows.nth(count - 1).locator('button').evaluate('(button) => button.click()')
+            expect(header.locator('a')).to_have_count(min(count, 32))
+            expect(header.locator(f'a[href="/tools/{hrefs[count - 1]}"]')).to_have_count(1)
+            assert saved() == set(hrefs[:count])
+
+        oldest = f'/tools/{hrefs[0]}'
+        expect(header.locator(f'a[href="{oldest}"]')).to_have_count(0)
+        page.reload()
+        page.locator('.ui-chrome [data-menu="settings"] > summary').click()
+        page.select_option('.ui-chrome [data-lang]', 'en')
+        expect(world.locator('[data-lang]')).to_have_value('en')
+        expect(header.locator('a')).to_have_count(32)
+        assert saved() == set(hrefs)
+        assert world.locator('.ui-world-favs a').count() == 33
+
+        # An unrelated favorite with the same fragment cannot remove this world's entry.
+        other = f'/{hrefs[-1]}'
+        page.evaluate("""href => document.dispatchEvent(new CustomEvent('ui-chrome-fav',
+            {detail: {href, label: 'Another page', on: true}}))""", other)
+        open_favorites()
+        remove(other)
+        assert saved() == set(hrefs)
+        # Removing a visible world entry reveals the oldest one and changes the world save once.
+        remove(f'/tools/{hrefs[-1]}')
+        expect(header.locator(f'a[href="{oldest}"]')).to_have_count(1)
+        assert saved() == set(hrefs[:-1])
+
+        # The home page shares the header but has no world controller to receive the live event.
+        page.goto(origin + '/')
+        open_favorites()
+        remove(oldest)
+        expect(header.locator(f'a[href="{oldest}"]')).to_have_count(0)
+        page.goto(tools)
+        expect(world.locator('.ui-world-favs a')).to_have_count(31)
+        assert saved() == set(hrefs[1:-1])
+        page.reload()
+        expect(header.locator('a')).to_have_count(31)
+        expect(header.locator(f'a[href="{oldest}"]')).to_have_count(0)
+        assert saved() == set(hrefs[1:-1])
+        assert not errors, errors
+    finally:
+        context.close()

@@ -200,25 +200,28 @@ shell.addEventListener('change',e=>{
  if(radio&&!radio.checked){radio.checked=true;radio.dispatchEvent(new Event('change',{bubbles:true}));}
  here();
 },true);
-// ⭐ One ⭐: each world keeps its own stars (its ☰ ☆) and the shell lays them under the header's ⭐ (ui-chrome-fav) as "area › place".
-// A ★ taken off there (one the header listed) is taken off in the world too; the worlds' own ⭐ lists stay hidden.
-const told=new Map(),header=document.querySelector('[data-ui-chrome] .ui-world-favs'),hashes=()=>new Set([...header.querySelectorAll('a')].map(a=>a.hash));
-let listed=header?hashes():new Set();   // what the header lists: a ★ gone from it was taken off there
-const star=(href,label,on)=>document.dispatchEvent(new CustomEvent('ui-chrome-fav',{detail:{href,label,on}}));
-const words=a=>[...a.childNodes].filter(n=>!n.classList?.contains('ui-world-arrow')).map(n=>n.textContent).join('').trim().replace(/🛗$/,'').trim();   // the place, not the way to it
-function tellStars(){
+// World saves own the stars. The header displays them and reports explicit removals by pathname and fragment.
+const told=new Map(),head=document.querySelector('[data-ui-chrome]'),worldFavs='.ui-world-favs a';
+const favoriteKey=a=>a.pathname.replace(/index\.html$/,'')+a.hash;
+const star=(href,label,on)=>document.dispatchEvent(new CustomEvent('ui-chrome-fav',{detail:{href,label,on,managed:true}}));
+const words=a=>[...a.childNodes].filter(n=>!n.classList?.contains('ui-world-arrow')).map(n=>n.textContent).join('').trim().replace(/🛗$/,'').trim();
+function tellStars(replay=false){
  const now=new Map();
- for(const a of shell.querySelectorAll('.ui-world-favs a')){const href=a.getAttribute('href');
-  if(!now.has(href))now.set(href,linked.get(where(href.slice(1)).name).label+' › '+words(a))}
- for(const[href,label]of now)if(!told.has(href))star(href,label,true);
+ for(const a of shell.querySelectorAll(worldFavs)){
+  const href=favoriteKey(a);
+  if(!now.has(href))now.set(href,linked.get(where(a.hash.slice(1)).name).label+' › '+words(a));
+ }
+ for(const[href,label]of now)if(replay||told.get(href)!==label)star(href,label,true);
  for(const href of told.keys())if(!now.has(href))star(href,'',false);
  told.clear();for(const[href,label]of now)told.set(href,label);
 }
-const observe=new MutationObserver(tellStars);
-for(const list of shell.querySelectorAll('.ui-world-favs'))observe.observe(list,{childList:true});
-if(header)new MutationObserver(()=>{const now=hashes();
- for(const href of told.keys())if(listed.has(href)&&!now.has(href))[...shell.querySelectorAll('.ui-world-favs a')].find(a=>a.getAttribute('href')===href)?.parentElement.querySelector('.ui-world-star')?.click();
- listed=now}).observe(header,{childList:true});
+const observe=new MutationObserver(()=>tellStars());
+for(const list of shell.querySelectorAll('.ui-world-favs'))observe.observe(list,{childList:true,characterData:true,subtree:true});
+document.addEventListener('ui-chrome-ready',e=>{if(e.detail?.id===head?.id)tellStars(true)});
+document.addEventListener('ui-chrome-fav-remove',e=>{
+ if(e.detail?.id!==head?.id)return;
+ for(const a of shell.querySelectorAll(worldFavs))if(favoriteKey(a)===e.detail.href)a.parentElement.querySelector('.ui-world-star')?.click();
+});
 for(const panel of menu.querySelectorAll('details')){
  panel.addEventListener('toggle',()=>{if(panel.open)for(const other of menu.querySelectorAll('details[open]'))if(other!==panel)other.open=false;});
  panel.addEventListener('click',e=>{if(e.target.closest('a'))panel.open=false;});
