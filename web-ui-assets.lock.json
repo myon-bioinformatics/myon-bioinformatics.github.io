@@ -20,9 +20,9 @@
   "pages": {
     "tools/html-import/#html-import": "85510c2844c80a36ef1f54467c957d89434ba78d0cefd2c7476410c6ca82d52b",
     "tools/#maps": "9589badccc5cd1326bf9120d40a5dc418b519d1480010561d9bb64524e8d80fc",
-    "tools/#worlds": "a0f1e2667cbfa5722f98345a283466d8d0103079f2377bdb76a8665699578cf7",
-    "tools/#test-report": "4fa4f5bb2a002e6ee08cbcc54eb1552db63b3b4ec4cb747b1ca35e81d45ee816",
-    "tools/#chat": "806724ee11f49dc715fbf262addd19e6ac45b2deaeb0834feec01c52a76a9cc9",
+    "tools/#worlds": "9870fe2a8b67be9c7ddee5e7448cf4e4e1da2876550f57e4c33e7a1be3f0ddfd",
+    "tools/#test-report": "694c1012e15b2f33eea02b8a0c45b4185e5f6450c961b5789a95ab7f22780ac6",
+    "tools/#chat": "cd93ddfc139eedc18dd1ada27f0528a0a0a632430ba5cf03e302c1c109caf441",
     "tools/#gif": "469aca8e9994aff0841d56e1545a3cbb4707c193f45840109a051e10b44df728"
   }
 }

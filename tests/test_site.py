@@ -301,7 +301,7 @@ def test_gif_workshop_page_keeps_images_in_the_browser():
     assert 'id="gif-files"' in tool and 'accept="image/*"' in tool and "function bindMaker" in tool   # PySaiyanWeBoo's gif_maker_document
     import pysaiyanweboo as ui
     page = (SITE / PAGES.SHELL_PAGE).read_text(encoding="utf-8")
-    chrome = page.partition('<script type="module">' + ui.component_parts('chrome')['js'][:64])[2]    # 🧰 the chrome's module, then 🚪 the door's
+    chrome = page.partition('<script type="module">' + ui.component_parts('chrome', {'tools': PAGES.chat_tool()})['js'][:64])[2]    # 🧰 the chrome's module (💬 its chat's first), then 🚪 the door's
     assert "bindChrome();" in chrome and "bindDoor()" in chrome and "fetch(" not in tool and "XMLHttpRequest" not in tool   # nothing is sent
     assert "localStorage" not in tool                                                             # the tool keeps nothing: no image, no setting
     assert sorted(set(re.findall(r"save\(\{(\w+)", chrome))) == ["fav", "lang"]                     # the chrome keeps ⭐ and 🌐 only
@@ -482,9 +482,9 @@ def test_the_screen_carries_the_site_chrome_once_and_every_door_is_a_panel():
     import html
     import re
     import pysaiyanweboo as ui
-    chrome = ui.component_parts('chrome')['js']                    # 🌐 a page keeps, of the body's words, only those it holds
+    chrome = ui.component_parts('chrome', {'tools': PAGES.chat_tool()})['js']   # 💬 the chat's script first; 🌐 a page keeps, of the body's words, only those it holds
     module = (re.compile(re.escape('<script type="module">' + chrome[:chrome.index('CHROME_TEXT=')]) + '.*?' + re.escape(chrome[-64:] + '</script><div class="ui-door-foot"><div class="ui-door ui-door-compact" id="door" data-ui-door '), re.S),
-              '</span></p></div><script type="module">' + ui.js_source('door.js') + '</script>' + ui.module_script(PAGES._SKIP_JS) + '</body>')   # ⌨️ the site's skip link follows it
+              '</span></p></div><script type="module">' + ui.js_source('door.js') + '</script>' + ui.module_script(PAGES._SKIP_JS) + '<script type="application/json" id="chat-config">')   # ⌨️ the site's skip link follows it, then 💬 what answers in the header's chat
     assert 'addEventListener("pageshow",fill)' in module[1]                                   # PySaiyanWeBoo's door.js alone
     cards = [html.escape(card['title']) for card in PAGES.load_module('front_page', 'scripts/front_page.py').PORTAL]
     assert sorted(p.relative_to(SITE).as_posix() for p in SITE.rglob('*.html') if 'media' not in p.parts) == ['index.html', PAGES.SHELL_PAGE]   # 🧰 two pages
@@ -663,14 +663,15 @@ globalThis.Worker = class extends EventTarget {
   terminate() { this.terminated++; }
 };
 const input = new EventTarget(), status = {textContent: "loading"};
-const chat = {ready(value = true) { this.canSend = value; }, status(value) { status.textContent = value; }};
+const chat = {box: {id: "tools-chat"}, ready(value = true) { this.canSend = value; }, status(value) { status.textContent = value; }};
+const talk = {open: true, querySelector: selector => selector === "[data-chat-input]" ? input : status};   // 💬 the header's chat, open as the script runs
 globalThis.webUiChat = {bindChat: () => [chat]};
 globalThis.uiViews = {current: "home"};
 globalThis.location = {href: "https://portfolio.test/tools/", hash: "", search: ""};
 const config = {runtime: {pyodide: "https://runtime.test/", wllama: "https://model.test/", model: "model"}, sources: "chat/sources.json", index: "../media/chat/index.json", base: "../media/chat/"};
 globalThis.document = {
   documentElement: {dataset: {}}, addEventListener() {}, querySelectorAll: () => [],
-  querySelector: selector => selector === "#chat-config" ? {textContent: JSON.stringify(config)} : selector === "[data-chat-input]" ? input : status,
+  querySelector: selector => selector === "#chat-config" ? {textContent: JSON.stringify(config)} : talk,
 };
 const settled = () => new Promise(resolve => setImmediate(resolve));
 await import("./chat.mjs");
@@ -700,8 +701,8 @@ events.get("pagehide")(); assert.equal(workers[3].terminated, 1);
 
 def test_the_chat_warms_llama_a_little_before_it_is_wanted():
     """🔥 The heavy first load starts a little before the question: 🏠, idle, starts 🐍 in a room of its own (a worker: the page
-    does not stand still; a screen opened on another tool asks nothing, and 🤖 waits for the chat to be in view), the box in
-    focus fetches llama.cpp itself, "/a…" typed or a pointer on an /ask example starts the model (once: the question waits for the
+    does not stand still; a screen opened on another tool asks nothing until 💬, the header's chat, opens there, and 🤖 waits for
+    the chat to be open), a hand on the box (a first key) fetches llama.cpp itself, "/a…" typed or a pointer on an /ask example starts the model (once: the question waits for the
     same download), and a device that loaded it before warms as the chat opens. Nothing before one of these, and nothing on a line
     that asks to save data. Pyodide is a stand-in that never comes up (the warm-up does not wait for it); wllama is one that counts.
     Frames go to test-results/chat-warm-up/chat-warm-up-<UTC>.gif."""
@@ -720,7 +721,7 @@ def test_the_chat_warms_llama_a_little_before_it_is_wanted():
     base = f'http://127.0.0.1:{server.server_port}/'
     engine = """export class Wllama { async loadModelFromUrl(url, {progressCallback}) { window.modelLoads = (window.modelLoads || 0) + 1;
       progressCallback({loaded: 280 * 2 ** 20, total: 560 * 2 ** 20}); await new Promise(done => setTimeout(done, 600)); } }"""
-    loaded, status = "window.modelLoads", "document.querySelector('#chat [data-chat-status]').textContent"
+    loaded, status = "window.modelLoads", "document.querySelector('.ui-chrome [data-chat-status]').textContent"
 
     def open_page(browser, path, *, before=''):
         context = browser.new_context(viewport={'width': 560, 'height': 480})
@@ -742,28 +743,29 @@ def test_the_chat_warms_llama_a_little_before_it_is_wanted():
                 kept = f"localStorage.setItem('portfolio-llm', {json.dumps(CHAT.RUNTIME['model'])});"
                 held = "navigator.storage.estimate = async () => ({usage: %d, quota: 1e10});"
                 page, seen = open_page(browser, 'tools/', before=kept + held % 6e8)   # 🏠 idle: 🐍 starts in its room, the chat still out of view
-                page.wait_for_selector('#chat [data-chat-input]', state='attached')
-                page.wait_for_function("() => /Pyodide/.test(document.querySelector('#chat [data-chat-status]').textContent)")
+                page.wait_for_function("() => /Pyodide/.test(document.querySelector('.ui-chrome [data-chat-status]').textContent)")
                 page.wait_for_timeout(300)
-                assert seen == ['🐍 pyodide.mjs'] and page.evaluate("document.getElementById('chat').hidden"), seen
+                assert seen == ['🐍 pyodide.mjs'] and not page.evaluate("document.querySelector('.ui-chrome [data-menu=chat]').open"), seen
                 assert page.evaluate("performance.getEntriesByType('resource').every(e => !e.name.includes('pyodide'))")   # asked from the room, not the page
                 assert page.evaluate(loaded) is None                                  # 🤖 (though loaded before, and held) waits for the chat
-                page.click('#home a[href$="#chat"]')
-                page.wait_for_function(f'() => {loaded} === 1')                       # … and warms as it comes into view
+                page.click('#home a[href$="#chat"]')                                  # 📇 #chat opens the header's chat beside it
+                page.wait_for_function(f'() => {loaded} === 1')                       # … and 🤖 warms as it opens
+                assert page.evaluate("document.querySelector('.ui-chrome [data-menu=chat]').open") and page.evaluate('uiViews.current') == 'chat'
                 assert seen.count('🐍 pyodide.mjs') == 1
                 page.close()
 
                 page, seen = open_page(browser, 'tools/#chat')
-                box = page.locator('#chat [data-chat-input]')
+                box = page.locator('.ui-chrome [data-chat-input]')
                 box.wait_for()
-                page.locator('#chat [data-chat-status]').evaluate("line => line.scrollIntoView({block: 'center'})")   # 🎥 the status line in the picture
+                page.locator('.ui-chrome [data-chat-status]').evaluate("line => line.scrollIntoView({block: 'center'})")   # 🎥 the status line in the picture
                 cam = world.Camera(page)
                 cam.hold(700)
                 assert not [name for name in seen if not name.startswith('🐍')] and page.evaluate(loaded) is None   # opened: 🐍 only
-                box.focus()                                                           # the box in focus: llama.cpp itself
+                assert page.evaluate('document.activeElement.id') == 'tools-chat-input'   # in focus as it opens: no sign yet
+                box.type('/')                                                         # a first key: llama.cpp itself
                 page.wait_for_function("() => performance.getEntriesByType('resource').some(e => e.name.endsWith('wasm/wllama.wasm'))")
                 assert {'index.js', 'wllama.wasm'} <= set(seen) and page.evaluate(loaded) is None
-                box.type('/a')                                                        # "/a…": the model, while the question is written
+                box.type('a')                                                         # "/a…": the model, while the question is written
                 page.wait_for_function(f"() => /^⏳ 🐍.* · ⏳ 🤖 50% · 280 \\/ 560 MB$/.test({status})")   # 🐍 and 🤖 side by side
                 cam.hold(500)
                 box.type('sk なにか')
@@ -773,7 +775,7 @@ def test_the_chat_warms_llama_a_little_before_it_is_wanted():
                 page.close()
 
                 page, seen = open_page(browser, 'tools/#chat')                        # a pointer on an /ask example: the model too
-                page.locator('#chat [data-chat-say^="/ask"]').first.hover()
+                page.locator('.ui-chrome [data-chat-say^="/ask"]').first.hover()
                 page.wait_for_function(f'() => {loaded} === 1')
                 page.close()
 
@@ -783,7 +785,7 @@ def test_the_chat_warms_llama_a_little_before_it_is_wanted():
                 for before in (kept + held % 1e6,                                     # the browser dropped it: not without a sign
                                "Object.defineProperty(navigator, 'connection', {value: {saveData: true, effectiveType: '4g'}});"):   # 🪙 a line that saves data
                     page, seen = open_page(browser, 'tools/#chat', before=before)
-                    box = page.locator('#chat [data-chat-input]')
+                    box = page.locator('.ui-chrome [data-chat-input]')
                     box.wait_for()
                     if 'saveData' in before:
                         box.type('/ask')
@@ -794,12 +796,16 @@ def test_the_chat_warms_llama_a_little_before_it_is_wanted():
                 page.wait_for_selector('.ui-chrome[data-js]')
                 page.wait_for_timeout(500)
                 assert seen == []
+                page.click('.ui-chrome [data-menu=chat] > summary')                   # 💬 … until the chat opens there, beside the tool
+                page.wait_for_function("() => /Pyodide/.test(document.querySelector('.ui-chrome [data-chat-status]').textContent)")
+                page.wait_for_timeout(300)
+                assert seen == ['🐍 pyodide.mjs'] and page.evaluate('uiViews.current') == 'maps', seen
                 page.close()
                 page, seen = open_page(browser, 'tools/', before=before)              # 🪙 and on that line 🏠 starts nothing ahead
                 page.wait_for_selector('.ui-chrome[data-js]')
                 page.hover('#home a[href$="#chat"]')
                 page.wait_for_timeout(500)
-                assert seen == [] and page.locator('#chat [data-chat-input]').count() == 0
+                assert seen == [] and not page.evaluate("document.querySelector('.ui-chrome [data-menu=chat]').open")
                 page.close()
                 gif = world.encode(cam.shots, width=392)
             finally:
@@ -1724,11 +1730,11 @@ def test_chat_ask_offers_what_jev_picks_and_calls_through_mcp(mcp_session, monke
 
 
 def test_the_test_report_hands_its_run_to_the_chats_triage():
-    """🧾 → 🧯: the report panel's 🧯 button puts the pasted run in the chat's inbox and opens #chat; the chat takes it when ready."""
+    """🧾 → 🧯: the report panel's 🧯 button puts the pasted run in the chat's inbox; the header's chat opens beside the report and takes it when ready."""
     report = shell_panel('test-report')
     assert report.count('data-report-triage') == 2 and PAGES.REPORT_TRIAGE_JS in report        # the button and its script
-    assert "'/triage '+text" in PAGES.REPORT_TRIAGE_JS and "location.hash='chat'" in PAGES.REPORT_TRIAGE_JS
-    assert 'addEventListener("chat-inbox", inbox)' in PAGES.CHAT_JS and 'inbox();' in PAGES.CHAT_JS
+    assert "'/triage '+text" in PAGES.REPORT_TRIAGE_JS and "location.hash" not in PAGES.REPORT_TRIAGE_JS   # the report stays in view
+    assert 'addEventListener("chat-inbox", () => { talk.open = true; opened(); inbox(); })' in PAGES.CHAT_JS and 'inbox();' in PAGES.CHAT_JS
 
 
 def test_chat_compresses_with_talkcompress_and_markdown(monkeypatch):
@@ -1807,7 +1813,11 @@ def test_chat_record_indexes_every_repository_and_the_page_runs_the_pinned_modul
     assert sources == {'chat.py': (ROOT / 'scripts/chat.py').read_text(encoding='utf-8'),
                        **{name: f.read_text(encoding='utf-8') for n in CHAT.MODULES for name, f in files(n).items()}}
     assert {'triage.py', 'errlib/__init__.py', 'errlib/junit_redact.py'} <= set(sources)
-    config = json.loads(re.search(r'id="chat-config">(.*?)</script>', page).group(1))
+    screen = (SITE / PAGES.SHELL_PAGE).read_text(encoding='utf-8')                   # 💬 the chat is the header's: what answers is the screen's, once
+    assert screen.count('id="chat-config"') == 1 and screen.rstrip().endswith(PAGES.CHAT_JS + '</script></body></html>')
+    assert 'data-ui-chat' not in page and '<a class="ui-button" href="#tools-chat">💬 チャットを開く</a>' in page   # 📇 the panel is the index, and the way to the chat
+    assert '<section class="ui-chat" id="tools-chat" data-ui-chat' in screen.split('<div class="ui-world-side">', 1)[1].split('<section id="home"', 1)[0]
+    config = json.loads(re.search(r'id="chat-config">(.*?)</script>', screen).group(1))
     assert config == {'runtime': CHAT.RUNTIME, 'index': '../media/chat/index.json', 'base': '../media/chat/', 'sources': 'chat/sources.json'}
     assert 'id="chat-sources"' not in page
     assert all(html_escape(example) in page for _, _, _, examples in CHAT.COMMANDS.values() for example in examples)
@@ -1940,7 +1950,8 @@ def test_chat_in_chromium_with_pyodide_and_a_gif():
 
             say('/flow 入力 > 圧縮 > 出力', 'flowchart TB')
             say('/flwo a', 'もしかして /flow')
-            say('', 'fetch_pokemon', tap='.ui-chat-chips [data-chat-say="/mcp"]')          # 🔌 the page's MCP server
+            say('', '/mcp', tap='.ui-chat-chips [data-chat-say="/help"]')                   # ❓ a chip of the header's chat: what it answers
+            say('/mcp', 'fetch_pokemon')                                                    # 🔌 the page's MCP server
             say('/mcp fetch_pokemon {"name": "ditto"}', 'imposter')
             say('/mcp Q6607 って何', '撥弦楽器')                               # 🗣️ in words; 🕸️ two requests from the page (the item, its labels)
             say('/mcp log', 'tools/call 2')
@@ -1970,7 +1981,8 @@ def test_chat_in_chromium_with_pyodide_and_a_gif():
             asked = say('/ask TaxOntOy って何？', 'tok/s', done='tok/s')                 # 🤖 llama.cpp answered in the page
             assert '🤖 ' + CHAT.RUNTIME['model'].rsplit('/', 1)[-1] in asked and ' tokens · ' in asked, asked
             count = bot.count()                                                  # 🧾 → 🧯: the report's run to /triage
-            page.goto(base + 'tools/#test-report')
+            page.goto(base + 'tools/#test-report')                               # (the chat came along, still open: on this narrow window it is a sheet over the tool)
+            page.click('.ui-chrome [data-chat-shut]')
             page.fill('[data-report-input]', '<?xml version="1.0"?><testsuite tests="1" failures="1"><testcase classname="tests.test_a"'
                       ' name="t"><failure message="assert 1 == 2">E   assert 1 == 2</failure></testcase></testsuite>')
             frames.append((page.screenshot(), '🧾 テスト結果 → 🧯 /triage'))
@@ -1978,13 +1990,15 @@ def test_chat_in_chromium_with_pyodide_and_a_gif():
             page.wait_for_function('n => document.querySelectorAll("[data-chat-who=bot]").length > n'
                                    ' && !document.querySelector("[data-chat-send]").disabled', arg=count, timeout=300_000)
             handed = bot.last.inner_text()
-            assert page.evaluate('location.hash') == '#chat' and 'junit failures: 1' in handed and '🧾 テスト結果' in handed, handed
+            assert page.evaluate('location.hash') == '#test-report' and 'junit failures: 1' in handed and '🧾 テスト結果' in handed, handed   # 💬 beside the report
+            assert page.evaluate("document.querySelector('.ui-chrome [data-menu=chat]').open")
             frames.append((page.screenshot(), '🧯 /triage ← 🧾'))
-            page.click('label[for="ui-tabs-chat-1"]')                      # 📇 index: a step's 💬 button sends it
+            page.goto(base + 'tools/#chat')                                # 📇 the index: it is under the open chat on this narrow window, so ✕;
+            page.click('.ui-chrome [data-chat-shut]')                      # a step's 💬 button opens the chat again and sends
             page.select_option('select[data-ui-choice]', '1')               # 🎨 ASCII art
             frames.append((page.screenshot(), '📇 索引 · 🎨 ASCII art'))
             say('', '╭', tap='.ui-step [data-chat-say^="/box"]')
-            assert page.locator('#ui-tabs-chat-0').is_checked() and errors == [], errors
+            assert page.evaluate("document.querySelector('.ui-chrome [data-menu=chat]').open") and errors == [], errors
             tooled = context.new_page()                                            # 🔧 an engine that answers with tool calls
             tooled.route(lambda url: url.startswith(CHAT.RUNTIME['wllama'] + 'index.js'), lambda r: r.fulfill(
                 content_type='text/javascript', headers=cors, body=TOOL_ENGINE))

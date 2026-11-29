@@ -319,7 +319,7 @@ add_site_chrome(page, 'index.html', {'🔗': {'label': 'リンク', 'label_en': 
 
 ### 💬 横断チャット
 
-🧰 Tools → **💬 横断チャット**（`tools/#chat`）は、リポジトリ横断の道具に話しかけるページです。ページの中の Python（Pyodide）が `scripts/chat.py` を動かし、markdown.py・ascii_artist・cli_args・ontautology.py（OnTautoLogy）・olnm.py（OLNM）は `pyproject.toml` の pages グループで固定したコミットのものがそのまま動きます。
+🧰 Tools の画面のヘッダーにある **💬**（横断チャット）は、リポジトリ横断の道具に話しかける会話欄です。PySaiyanWeBoo の共通ヘッダーの部品（`tools` の `chat`）で、どの道具を開いていても横で開いたまま使えます（幅 960px 未満では下から重なるシート。✕ で閉じても会話は残ります）。`tools/#chat` は 📇 索引のページで、開くと 💬 も開きます。🧾 テスト結果の 🧯 は、結果の画面のまま横の 💬 に渡します。ページの中の Python（Pyodide）が `scripts/chat.py` を動かし、markdown.py・ascii_artist・cli_args・ontautology.py（OnTautoLogy）・olnm.py（OLNM）は `pyproject.toml` の pages グループで固定したコミットのものがそのまま動きます。
 
 | | コマンド | 出どころ |
 | --- | --- | --- |
@@ -333,7 +333,7 @@ add_site_chrome(page, 'index.html', {'🔗': {'label': 'リンク', 'label_en': 
 | ⌨️ | `/flwo` → `/flow` | cli_args の「もしかして」 |
 | 🤖 | `/ask 質問` | llama.cpp（wllama 4.0.0、jsDelivr）が Qwen3.5-0.8B（Q4_0、約 560 MB、Hugging Face）を端末の中で動かす。初回だけ読み、あとはブラウザが保存。GitHub Pages は COOP/COEP を返せないので CPU は 1 スレッド、WebGPU があれば GPU。考えた過程（reasoning）を書いたときは 💭 で引用して見せる。📚 質問が名指すもの（リポジトリ名・頭文字の略称 OTL / PSWB・要約の単語・見つかるファイル、台帳の概念と 🏷 別名）だけを、README の要約（`api/repos.json`、索引の `repos`）・属＋種差・ファイル名としてシステムに渡す（文脈は 2048 トークン） |
 
-📇 索引タブは olnm の検証ガイドと同じ PySaiyanWeBoo の runbook（検索・状態の絞り込み・記録の JSON 保存）で、各例の 💬 送る でチャットに送れます。
+📇 索引（`tools/#chat`）は olnm の検証ガイドと同じ PySaiyanWeBoo の runbook（検索・状態の絞り込み・記録の JSON 保存）で、各例の 💬 送る を押すと 💬 が開いて送られます。
 
 検索結果の「0 件」は索引内の一致件数です。検索範囲に部分取得・取得不可のリポジトリがあれば、結果にも表示します。
 
@@ -345,20 +345,20 @@ add_site_chrome(page, 'index.html', {'🔗': {'label': 'リンク', 'label_en': 
 
 | 合図 | 温めるもの |
 | --- | --- |
-| 🧰 の 🏠（道具を選ぶ画面）が落ち着いた | 🐍 Pyodide を起動（約 6 MB。💬 のパネルを見えないまま先に組み立てる） |
-| ほかの道具から 💬 へのリンクに触れた | 🐍 を起動（同上） |
-| 入力欄にフォーカスした | llama.cpp 本体（wllama。モデルは取らない） |
+| 🧰 の 🏠（道具を選ぶ画面）が落ち着いた | 🐍 Pyodide を起動（約 6 MB。💬 は閉じたまま） |
+| 💬 や 💬 へのリンクに触れた・💬 を開いた | 🐍 を起動（同上） |
+| 入力欄に触れた・打ち始めた | llama.cpp 本体（wllama。モデルは取らない。💬 を開いた時のフォーカスは合図にしない） |
 | `/a` まで打った・`/ask` の例やチップに指が乗った | 🤖 モデル |
-| 前に読んだ端末で、ブラウザがまだ持っている | 🤖 モデル（💬 が表示された時点で。🏠 では読まない） |
+| 前に読んだ端末で、ブラウザがまだ持っている | 🤖 モデル（💬 を開いた時点で。🏠 では読まない） |
 | 🌍 ワールドの「もっと話す」で入力を始めた | 🤖 モデル（欄にフォーカスで llama.cpp 本体） |
 
 - 🐍 は別室（Web Worker）で動きます。起こすあいだも答えるあいだも、画面は止まりません（手元の計測で、起動中に画面が止まる時間は PC 相当 約 3.4 秒 → 約 0.14 秒）。呼び出しはメッセージ、答えは Promise です。
-- ほかの道具を直接開いた画面（`tools/#gif` など）は、外へ何も取りに行きません。
+- ほかの道具を直接開いた画面（`tools/#gif` など）は、💬 を開くまで外へ何も取りに行きません。
 - 🤖 の読み込みは 1 回だけです。質問を送ると、進んでいる同じ読み込みを待ちます。
 - 省データ設定や遅い回線（2G・3G）では温めません。今まで通り、送ったときに読み込みます。
 - 進み具合はステータス行に 🐍 と 🤖 を並べて出します。
 
-![チャットの温め: 入力欄で /a まで打つとモデルの読み込みが始まり、打ち終わるころに ✅（Chromium 560×480、wllama は数えるだけの代役）](docs/evidence/chat-warm-up.gif)
+![チャットの温め: ヘッダーの 💬 の入力欄で /a まで打つとモデルの読み込みが始まり、打ち終わるころに ✅（Chromium 560×480、wllama は数えるだけの代役）](docs/evidence/chat-warm-up.gif)
 
 ```sh
 uv run --locked --only-group pages python scripts/chat.py "/flow 入力, 履歴 > 圧縮 > 出力"      # 💬 the same reply in the shell

@@ -82,11 +82,12 @@ PUBLIC_SOURCE_FILES = (
 # 🧯 the report's current run to the 💬 chat's /triage (Err-o-RoadRunner), on the same screen: the chat takes it from its inbox
 REPORT_TRIAGE_JS = ("document.querySelector('[data-report-triage]')?.addEventListener('click',()=>{"
                     "const text=document.querySelector('[data-report-input]')?.value.trim();if(!text)return;"
-                    "(globalThis.chatInbox??=[]).push('/triage '+text);dispatchEvent(new Event('chat-inbox'));location.hash='chat'})")
+                    "(globalThis.chatInbox??=[]).push('/triage '+text);dispatchEvent(new Event('chat-inbox'))})")   # 💬 the header's chat opens beside the report
 
 
 def report_page(ui) -> str:
-    """🧾 PySaiyanWeBoo's test report with a 🧯 button beside "Copy summary": the pasted run goes to the chat's /triage."""
+    """🧾 PySaiyanWeBoo's test report with a 🧯 button beside "Copy summary": the pasted run goes to the chat's /triage, and the
+    header's chat opens beside the report."""
     page, copy = ui.report_document(), '<button class="ui-button" type="button" data-report-copy>Copy summary</button>'
     if page.count(copy) != 1 or page.count('</main>') != 1:
         raise ValueError('the test report has no single Copy summary button')
@@ -891,6 +892,7 @@ function localModel(runtime){
  generate.warm=(what,show=()=>{})=>{if(llm||frugal())return;
   if(what==="model")load(show).then(()=>show("✅ 🤖 "+runtime.model.split("/").pop()),()=>show(""));
   else if(!loading){lib().catch(()=>{});fetch(wasm).catch(()=>{})}};
+ generate.frugal=frugal;
  generate.kept=async()=>{try{return localStorage.getItem("portfolio-llm")===runtime.model&&(await navigator.storage.estimate()).usage>3e8}catch{return false}};   // and the browser still holds about that much
  return generate;
 }
@@ -898,7 +900,8 @@ function localModel(runtime){
 
 CHAT_JS = 'import {workerClient} from "./vendor/web-ui/js/async-task.js";\n' + WLLAMA_JS + r"""const $ = (s) => document.querySelector(s);
 const cfg = JSON.parse($("#chat-config").textContent);
-const [chat] = webUiChat.bindChat(document);
+// 💬 The chat is the header's (PySaiyanWeBoo's chrome, a tool of kind chat): it opens beside whichever tool is in view, and stays open.
+const talk = $(".ui-chrome [data-menu=chat]"), [chat] = webUiChat.bindChat(talk);
 // 🐍 Python has a room of its own (a worker): the page never stands still while it comes up, or while it answers. The room below is
 // sent as it is written; a call is a message [n, name, args, kwargs], its answer [n, error, value].
 const workerSource = "(" + (() => { let bot; onmessage = async ({data: [n, name, args, kwargs]}) => { try {
@@ -937,38 +940,44 @@ async function ask(text,reply){
      {threads:llm.isMultithread()?navigator.hardwareConcurrency:1,webgpu:llm.isSupportWebGPU()});
 }
 chat.respond = (text, reply) => /^\/ask(\s|$)/i.test(text.trim()) ? ask(text, reply) : python("reply_html",[text]);
-// 🔥 Warm-up, a little before it is wanted: the box in focus → llama.cpp itself; "/a…" typed, or a pointer on an /ask example → the
-// model; a device that loaded it before → as the chat opens. The status line says 🐍 and 🤖 side by side.
-const said = {python: $("[data-chat-status]").textContent, model: ""}, status = (part) => { Object.assign(said, part); chat.status([said.python, said.model].filter(Boolean).join(" · ")); };
+// 🔥 Warm-up, a little before it is wanted: a hand on the box (a tap, a first key) → llama.cpp itself; "/a…" typed, or a pointer on an
+// /ask example → the model; a device that loaded it before → as the chat opens. The status line says 🐍 and 🤖 side by side.
+const said = {python: talk.querySelector("[data-chat-status]").textContent, model: ""}, status = (part) => { Object.assign(said, part); chat.status([said.python, said.model].filter(Boolean).join(" · ")); };
 const warmModel = () => generateAnswer.warm("model", (model) => status({model}));
-const box = $("[data-chat-input]");
-box.addEventListener("focus", () => generateAnswer.warm("runtime"), {once: true});
+const box = talk.querySelector("[data-chat-input]");
+for (const type of ["pointerdown", "keydown"]) box.addEventListener(type, () => generateAnswer.warm("runtime"), {once: true});   // a hand on the box (it is in focus as the chat opens: that is no sign yet)
 box.addEventListener("input", () => { if (/^\s*\/a/i.test(box.value)) warmModel(); });
+// 🐍 Python starts when the chat opens, or a little before: 🏠 (where a tool is chosen) idle, or a hand on the way to 💬. A screen opened
+// on another tool asks nothing of the outside until then. Not ahead of time on a line that asks to save data or is slow.
+const ahead = () => { if (!generateAnswer.frugal()) boot().catch(() => {}); };
 for (const type of ["pointerover", "focusin", "touchstart"]) document.addEventListener(type, (event) => {
-  if (/^\/ask(\s|$)/i.test(event.target.closest?.("[data-chat-say]")?.dataset.chatSay ?? "")) warmModel(); }, {passive: true});
-const kept = () => { if ((globalThis.uiViews?.current ?? "chat") === "chat") generateAnswer.kept().then((kept) => { if (kept) warmModel(); }); };
-kept(); document.addEventListener("ui-chrome-view", kept);                    // 🤖 only with the chat in view: Python may start before that
+  if (/^\/ask(\s|$)/i.test(event.target.closest?.("[data-chat-say]")?.dataset.chatSay ?? "")) warmModel();
+  if (event.target.closest?.('[data-menu=chat]>summary,a[href$="#chat"],a[href$="#' + chat.box.id + '"]')) ahead(); }, {passive: true});
+const idle = () => (globalThis.requestIdleCallback || setTimeout)(() => { if ((globalThis.uiViews?.current || "home") === "home") ahead(); });
+if (document.readyState === "complete") idle(); else addEventListener("load", idle);
+const opened = () => { if (!talk.open) return; boot().catch(() => {});      // 🤖 a device that loaded the model before: with the chat open, not before
+  generateAnswer.kept().then((kept) => { if (kept && talk.open) warmModel(); }); };
+document.addEventListener("ui-chrome-chat", opened);
 const inbox = () => { if (ready) for (const text of (globalThis.chatInbox ??= []).splice(0)) chat.say(text); };   // 🧾 → 🧯: what another panel hands over
-addEventListener("chat-inbox", inbox);
-if (/[?&]triage\b/.test(location.hash + location.search)) {                       // 🧯 #chat?triage: ready for a paste
-  const input = $("[data-chat-input]"); input.value = "/triage "; input.focus();
-}
-document.addEventListener("click", (event) => {         // 📇 a step of the index (beside the chat) sends its command there
+addEventListener("chat-inbox", () => { talk.open = true; opened(); inbox(); });   // … the chat opens beside that panel, and takes it when 🐍 is in
+// 📇 #chat, the index of what it answers, opens the chat beside it; each step there can be sent as it is. 🧯 #chat?triage: ready for a paste.
+const index = (view) => { talk.open = true;
+  for (const step of view.querySelectorAll(".ui-step")) { if (step.querySelector("[data-chat-say]")) continue;
+    const button = Object.assign(document.createElement("button"), {type: "button", className: "ui-button", textContent: "💬 送る"});
+    button.dataset.chatSay = step.querySelector("pre")?.textContent ?? "";
+    step.querySelector(".ui-code")?.after(button); }
+  if (/[?&]triage\b/.test(location.hash + location.search)) { box.value = "/triage "; box.focus(); } };
+document.addEventListener("ui-chrome-view", (event) => { if (event.detail?.name === "chat") index(event.detail.root); });
+addEventListener("hashchange", () => { if (globalThis.uiViews?.current === "chat") index(document.getElementById("chat")); });
+document.addEventListener("click", (event) => {
   const chip = event.target.closest(".ui-step [data-chat-say]");
-  if (!chip) return;
-  const tab = $("#ui-tabs-chat-0");
-  if (tab) tab.checked = true;
-  chat.say(chip.dataset.chatSay);
+  if (chip) { talk.open = true; chat.say(chip.dataset.chatSay); }
 });
-for (const step of document.querySelectorAll(".ui-step")) {            // 📇 each step of the index can be sent as it is
-  const command = step.querySelector("pre")?.textContent ?? "";
-  const button = Object.assign(document.createElement("button"), {type: "button", className: "ui-button", textContent: "💬 送る"});
-  button.dataset.chatSay = command;
-  step.querySelector(".ui-code")?.after(button);
-}
+let started = false;
 function boot() {
   if (ready && room && !room.closed) return Promise.resolve(room);
   if (booting) return booting;
+  started = true;
   ready = false; chat.ready(false); delete document.documentElement.dataset.chatReady;
   status({python: "⏳ 🐍 Python（Pyodide）を読み込み中…"});
   booting = Promise.resolve().then(async () => {
@@ -984,8 +993,9 @@ function boot() {
   return booting;
 }
 addEventListener("pagehide", () => { ready = false; room?.close(); releaseUrl(); delete document.documentElement.dataset.chatReady; });
-addEventListener("pageshow", (event) => { if (event.persisted) boot().catch(() => {}); });
-boot().catch(() => {});
+addEventListener("pageshow", (event) => { if (event.persisted && started) boot().catch(() => {}); });
+if (globalThis.uiViews?.current === "chat") index(document.getElementById("chat"));   // the screen opened on #chat, before this script ran
+opened();
 """
 
 
@@ -1045,22 +1055,31 @@ def chat_document(ui) -> str:
                              '公開リポジトリの JSON / JSONL を索引から検索できる。🔌 /mcp はページの中の MCP サーバー（Wikipedia・PokéAPI・oEmbed・Wikidata・UniProt・GitHub・索引・台帳）、'
                              '🤖 /ask は llama.cpp が端末の中で答え、⚖️ Jev が選んだその道具を呼ぶ。'
                              '送った文はどこにも送らない（/show は GitHub の raw を、/ask はモデルを読むだけ。🔌 API の道具だけは、その引数をその API へ）。',
-                             'blocks': [{'type': 'tabs', 'id': 'chat', 'tabs': [
-                                 {'label': '💬 チャット', 'blocks': [{'type': 'text', 'text': _CHAT_SLOT}]},
-                                 {'label': '📇 索引', 'blocks': [{'type': 'runbook', 'id': 'chat-index', 'choice': '📇 道具',
-                                                                  'books': chat_books()}]}]}]})
-    parts = ui.component_parts('chat', chat_id='chat-box', placeholder='/help · /flow a > b · onto', ready=False,     # 💬 PySaiyanWeBoo's chat
-                               chips=[(f'{icon} /{name}', example) for name, (icon, _, _, (example, *_)) in chat.COMMANDS.items()],
-                               status='⏳ 🐍 Python（Pyodide）を読み込み中…')
-    body = (parts['html'] + '<noscript><p>⏸ このチャットは JavaScript と Pyodide で動く。📇 索引のコマンドは scripts/chat.py でも試せる。</p></noscript>')
-    data = lambda value: json.dumps(value, ensure_ascii=False).replace('<', '\\u003c')
-    config = {'runtime': chat.RUNTIME, 'index': f'../{CHAT}index.json', 'base': f'../{CHAT}', 'sources': CHAT_SOURCES.removeprefix('tools/')}   # 🧰 from tools/
-    body += (f'<script type="application/json" id="chat-config">{data(config)}</script>'
-             + ui.module_script(parts['js']) + ui.module_script(CHAT_JS))
+                             'blocks': [{'type': 'text', 'text': _CHAT_SLOT},
+                                        {'type': 'runbook', 'id': 'chat-index', 'choice': '📇 道具', 'books': chat_books()}]})
+    body = ('<p><a class="ui-button" href="#tools-chat">💬 チャットを開く</a>（ヘッダーの 💬。どの道具の横でも開いたまま使える）</p>'
+            '<noscript><p>⏸ このチャットは JavaScript と Pyodide で動く。📇 索引のコマンドは scripts/chat.py でも試せる。</p></noscript>')
     slot = f'<p>{_CHAT_SLOT}</p>'
     if page.count(slot) != 1:
         raise ValueError('chat page has no single slot')
-    return page.replace(slot, body, 1).replace('</head>', f'<style>{parts["css"]}{CHAT_CSS}</style></head>', 1)
+    return page.replace(slot, body, 1).replace('</head>', f'<style>{CHAT_CSS}</style></head>', 1)
+
+
+def chat_tool() -> dict:
+    """💬 The chat among the screen's emoji (``add_site_chrome``'s ``tools``): PySaiyanWeBoo's chrome holds the conversation, and it stays
+    open beside whichever tool is in view. Two chips: what it answers, and 🤖 asking in plain words; 📇 the index sends the rest."""
+    commands = _chat().COMMANDS
+    return {'💬': {'label': '横断チャット', 'label_en': 'Chat', 'slot': 'side', 'chat': {
+        'placeholder': '/help · /flow a > b · onto', 'ready': False, 'status': '💤 🐍 開くと Python（Pyodide）を読み込む',
+        'chips': [(f'{commands[name][0]} /{name}', commands[name][3][0]) for name in ('help', 'ask')]}}}
+
+
+def chat_script(ui, page: str) -> str:
+    """💬 What answers in the header's chat, on the screen (``tools/index.html``): where 🐍 chat.py and its index are, and CHAT_JS."""
+    config = {'runtime': _chat().RUNTIME, 'index': f'../{CHAT}index.json', 'base': f'../{CHAT}', 'sources': CHAT_SOURCES.removeprefix('tools/')}   # 🧰 from tools/
+    data = json.dumps(config, ensure_ascii=False).replace('<', '\\u003c')
+    wide = '@media(min-width:960px){.ui-chrome [data-menu=chat] .ui-world-panel{width:min(560px,calc(100vw - 88px))}}'   # 📐 room for a table or a diagram
+    return ui.add_part(page, {'html': f'<script type="application/json" id="chat-config">{data}</script>', 'css': wide, 'js': CHAT_JS})
 
 
 CHAT_SOURCES = 'tools/chat/sources.json'   # 🐍 chat_sources(), beside it: the page fetches them when the chat opens
@@ -1375,19 +1394,12 @@ def render_shell(ui, panels: dict[str, tuple[bytes | None, str | None]], samples
                                 home={'title': '🧰 Tools', 'heading': '🧰 Tools', 'about': description})
     mark = '<!-- 🧰 views -->'                                             # the chrome first: a view's own header (🌍) is not the screen's
     sheet = posixpath.relpath(ASSET_BASE + 'css/bundle.css', posixpath.dirname(SHELL_PAGE))          # 🎨 the shared sheet, one file for both
-    # 🔥 💬's first start, ahead of time: 🐍 Python has a room of its own (a worker), so it comes up — ≈6 MB on the wire, seconds of
-    # work — without the page standing still: once 🏠 (where a tool is chosen) is idle, or with a hand on the way to 💬 from another
-    # tool (the view mounts). A screen opened on another tool asks nothing of the outside. Not on a line that asks to save data or is slow.
-    early = ("(()=>{const line=navigator.connection;if(line&&(line.saveData||/(^|-)[23]g$/.test(line.effectiveType||'')))return;"
-             "const start=()=>globalThis.uiViews?.mount(document.getElementById('chat'));"
-             "addEventListener('load',()=>(globalThis.requestIdleCallback||setTimeout)(()=>{if((globalThis.uiViews?.current||'home')==='home')start()}));"
-             "for(const type of['pointerover','touchstart','focusin'])addEventListener(type,e=>{if(e.target.closest?.('a[href$=\"#chat\"]'))"
-             "start()},{passive:true})})();")
-    page = ui.render_document(title='🧰 Tools', theme='modern', trusted_html=mark + f'<script>{early}</script>', css=screen['css'])
+    page = ui.render_document(title='🧰 Tools', theme='modern', trusted_html=mark, css=screen['css'])
     page = page.replace('<html lang="en">', '<html lang="ja">', 1).replace('<head>', f'<head><meta name="description" content="{description}">', 1).replace('<style>', f'<link rel="stylesheet" href="{sheet}"><style>', 1)
     page = ui.add_part(page, {'js': screen['js']})                         # a module: it binds once the views below are parsed
     hosted = {ui.view_name(view['source'], SHELL_PAGE): view['document'] for view in views if view['document']}   # ⚙️ ⋯ what each view declares (Ironmate's 📋 💻)
-    page = add_site_chrome(page, SHELL_PAGE, views=hosted, samples=samples).replace(mark, screen['html'], 1)   # no emoji of its own: 🚪 lists every place
+    page = add_site_chrome(page, SHELL_PAGE, chat_tool(), views=hosted, samples=samples).replace(mark, screen['html'], 1)   # 💬 the one emoji of its own: 🚪 lists every place
+    page = chat_script(ui, page)                                           # after the chrome's module: the chat is bound to its box
     icons = {'icon': '../assets/brand/favicon-32x32.png', 'touch_icon': '../assets/brand/myon-profile-icon.png'}   # 📱 the home-screen shortcut
     return ui.stamp_page_size(ui.home_label(page, '🧰 道具', **icons)).encode('utf-8')
 
