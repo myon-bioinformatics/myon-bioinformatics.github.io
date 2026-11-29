@@ -16,7 +16,7 @@
     "tools/vendor/web-ui/css/core.css": "6161b50462c2cfc8b40547e988636525989a1d29585eb98d5042646ffbb5cabd",
     "tools/html-import/extract.mjs": "09602fc4b02d21ed9a5981569069e92ecfd160adca421f1363aa4120dee4c072",
     "tools/worlds/world.css": "9d21c26e50611033568788e10c1dec68af201faacaf3d6637420d83ba98f97ed",
-    "tools/worlds/world.js": "c057c8079ca1baca85152cd01dd7d6ab3c572adb7be51c8252f066351987fff4",
+    "tools/worlds/world.js": "2f5c32a73113e2ef4d65adc87b3af37c00d38b62b9f6bebdc32349313c90a54e",
     "tools/worlds/london-dragon.json": "96f1b4efbd5a900459688403900cd385bf600987e8f76023f2a7d538f9ed133b",
     "tools/worlds/london-dragon.png": "2478a91c5d1c6cb04255b8247ca879f08f6a9ba30051bdb743f14a8a4a6429a9",
     "tools/chat/sources.json": "4e9b7d0162d31dceb3ce6c264cbcd3131859ce019fa159cf30509b2605ed36bb"
