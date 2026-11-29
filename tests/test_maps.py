@@ -302,6 +302,32 @@ def test_the_world_shows_one_board_its_own_in_the_header(site, browser, width):
         context.close()
 
 
+def test_the_worlds_follow_the_one_language_of_the_header(site, browser):
+    """🌐 One 🌐, the header's: each world takes its language when it loads and on every change, a world's own saved one included;
+    the worlds' own 🌐 is not shown inside the Tools screen."""
+    context = browser.new_context(viewport={'width': 1280, 'height': 844})
+    context.add_init_script("""if (!sessionStorage.getItem('seeded')) {
+      localStorage.setItem('ui-world:school-map', JSON.stringify({lang: 'fr'}));        // a language the school kept on its own
+      sessionStorage.setItem('seeded', '1');
+    }""")
+    page = context.new_page()
+    langs = "() => [...document.querySelectorAll('.ui-chrome [data-lang], [data-world-space] [data-lang]')].map(s => s.value)"
+    try:
+        page.goto(site[1] + '/tools/#school')
+        expect(page.locator('#school-map .ui-world-home')).to_have_attribute('aria-label', 'ホーム')
+        assert set(page.evaluate(langs)) == {'ja'} and page.locator('[data-world-shell] .ui-world-lang').first.is_hidden()
+        page.locator('.ui-chrome [data-menu="settings"] > summary').click()
+        page.select_option('.ui-chrome [data-lang]', 'en')
+        expect(page.locator('#school-map .ui-world-home')).to_have_attribute('aria-label', 'Home')
+        expect(page.locator('.ui-chrome .ui-world-home')).to_have_attribute('aria-label', 'Home')
+        assert set(page.evaluate(langs)) == {'en'}
+        page.reload()
+        expect(page.locator('#school-map .ui-world-home')).to_have_attribute('aria-label', 'Home')
+        assert set(page.evaluate(langs)) == {'en'}
+    finally:
+        context.close()
+
+
 @pytest.mark.parametrize('width', [390, 1280])
 def test_world_shell_routes_and_shared_favorites(site, browser, width):
     context = browser.new_context(viewport={'width': width, 'height': 844}, is_mobile=width == 390, has_touch=width == 390)
