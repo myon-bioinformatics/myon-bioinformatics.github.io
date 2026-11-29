@@ -11,7 +11,7 @@ import sys
 import tempfile
 from html.parser import HTMLParser
 from pathlib import Path
-from urllib.parse import urlparse
+from urllib.parse import quote, urlparse
 
 import pytest
 
@@ -1947,9 +1947,13 @@ def test_portfolio_worlds_share_one_engine_and_standalone_stays_self_contained()
     assert page.count('id="world-switcher"') == page.count('id="world-favorites"') == 1
     for route in ('world', 'school', 'tokyo', 'london', 'paris', 'camera'):
         assert f'href="#{route}"' in page and f'id="{route}"' in page
-    standalone = world.world_document(world.example_data('school'))
-    assert world.world_base_css() in standalone and ui.module_script(world.WORLD_JS) in standalone
-    assert 'worlds/' not in standalone
+    for name in ('school', 'overworld', 'cities'):
+        world_data = world.example_data(name)
+        records_url = 'data:text/javascript,' + quote(ui.js_source('records.js'), safe='') if world_data.get('rpg') else ''
+        standalone = world.world_document(world_data)
+        module = world.WORLD_JS + '\n' + world.world_game_modules([world_data], records_url)
+        assert world.world_base_css() in standalone and ui.module_script(module) in standalone
+        assert 'worlds/' not in standalone and './vendor/web-ui/' not in standalone
 
 
 def test_each_panel_brings_the_rows_it_declares_to_the_screens_header():
