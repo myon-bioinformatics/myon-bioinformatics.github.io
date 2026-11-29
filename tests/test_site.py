@@ -9,6 +9,7 @@ import struct
 import subprocess
 import sys
 import tempfile
+from fnmatch import fnmatch
 from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import quote, urlparse
@@ -492,7 +493,12 @@ def test_the_screen_carries_the_site_chrome_once_and_every_door_is_a_panel():
               '</span></p></div><script type="module">' + ui.js_source('door.js') + '</script>' + ui.module_script(PAGES._SKIP_JS) + '</body>')   # ⌨️ the site's skip link follows it
     assert 'addEventListener("pageshow",fill)' in module[1]                                   # PySaiyanWeBoo's door.js alone
     cards = [html.escape(card['title']) for card in PAGES.load_module('front_page', 'scripts/front_page.py').PORTAL]
-    assert sorted(p.relative_to(SITE).as_posix() for p in SITE.rglob('*.html') if 'media' not in p.parts) == ['index.html', PAGES.SHELL_PAGE]   # 🧰 two pages
+    published_html = []
+    for directory, subdirs, files in SITE.walk():
+        subdirs[:] = [name for name in subdirs if name != 'media']
+        published_html.extend((directory / name).relative_to(SITE).as_posix()
+                              for name in subdirs + files if fnmatch(name, '*.html'))
+    assert sorted(published_html) == ['index.html', PAGES.SHELL_PAGE]   # 🧰 two pages
     for name in (PAGES.SHELL_PAGE,):
         page = full = (SITE / name).read_text(encoding='utf-8')
         first = page.index('data-ui-view', page.index('<section id="home"') + 32)   # 🧰 the screen's own chrome, not what its panels hold
