@@ -1070,14 +1070,17 @@ def place_built(built: Path, routes: dict[str, str], mapped: Path) -> set[str]:
     """🧰 Place a repository's built site under ``mapped``: each file goes to the folder of the longest ``routes`` prefix it is under
     (``{'': 'tools/slide-studio/', 'tools/': 'tools/browser-tools/'}``), and the links between them, a web manifest's shortcuts and
     scope follow the move. Returns the routes the build has no page (index.html) for: their files stay with the route above, so the
-    others are placed (⏸ for that card only); a page that only forwards (meta refresh) is left out."""
+    others are placed (⏸ for that card only); a page that only forwards (meta refresh) is left out, and so is a page no card names
+    (a second address of the same tool: Ironmate's slides/): the site publishes two pages, so a link to it leads to its card's."""
     if '' not in routes:
         raise ValueError('a build places its root somewhere (routes has "")')
     missing = {page for page in routes if not (built / page / 'index.html').is_file()}
     routes = {page: folder for page, folder in routes.items() if not page or page not in missing}
-    order = sorted(routes, key=len, reverse=True)
+    order, pages = sorted(routes, key=len, reverse=True), {page + 'index.html' for page in routes}
     def moved(path: str) -> str:
         prefix = next(prefix for prefix in order if path.startswith(prefix))
+        if (path.endswith('/') and (built / path / 'index.html').is_file() and path not in routes) or (path.endswith('.html') and path not in pages):
+            return routes[prefix] + ('' if path.endswith('/') else 'index.html')          # 🧰 an unnamed page: its card's page
         return routes[prefix] + path[len(prefix):]
     def link(source: str, url: str) -> str:
         parts = urlsplit(url)
@@ -1095,7 +1098,7 @@ def place_built(built: Path, routes: dict[str, str], mapped: Path) -> set[str]:
             continue
         source = path.relative_to(built).as_posix()
         page = path.read_text(encoding='utf-8') if path.suffix == '.html' else ''
-        if _FORWARD_ONLY.search(page):
+        if _FORWARD_ONLY.search(page) or path.suffix == '.html' and source not in pages:
             continue
         target = mapped / moved(source)
         target.parent.mkdir(parents=True, exist_ok=True)

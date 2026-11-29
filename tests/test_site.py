@@ -434,9 +434,11 @@ def test_ironmate_publication_relocates_the_unified_editor_and_brand_assets(tmp_
     (provider / "brand").mkdir()
     (provider / "index.html").write_text('<script src="studio.js"></script><a href="tools/">tools</a>')
     (provider / "studio.js").write_text("shared")
+    (provider / "slides").mkdir()                                            # 🧰 a second address of the editor, which no card names
+    (provider / "slides/index.html").write_text('<script src="../studio.js"></script>')
     (provider / "tools/index.html").write_text(
         '<header><a class="brand" href="../"><img src="../brand/heatmap.svg" /> IRONMATE</a>'
-        '<nav><a href="../">Image Studio ↗</a> <a href="#brand">ロゴ素材</a></nav></header>'
+        '<nav><a href="../">Image Studio ↗</a> <a href="../slides/">Slides</a> <a href="#brand">ロゴ素材</a></nav></header>'
         '<section id="brand"><a href="../brand/heatmap.svg" download>Logo</a></section>', encoding="utf-8"
     )
     (provider / "brand/heatmap.svg").write_text("<svg/>")
@@ -451,6 +453,9 @@ def test_ironmate_publication_relocates_the_unified_editor_and_brand_assets(tmp_
     assert 'src="studio.js"' in studio.read_text()
     assert 'href="../slide-studio/"' in browser.read_text(encoding="utf-8")
     assert not (mapped / "tools/image-studio").exists()
+    assert sorted(p.relative_to(mapped).as_posix() for p in mapped.rglob("*.html")) == [     # is not published: the cards' pages only,
+        "tools/browser-tools/index.html", "tools/slide-studio/index.html"]
+    assert 'href="../slide-studio/">Slides' in browser.read_text(encoding="utf-8")           # and a link to it leads to the card's page
     assert (studio.parent / "brand/heatmap.svg").read_text() == "<svg/>"
     assert json.loads((studio.parent / "brand/manifest.webmanifest").read_text()) == {
         "shortcuts": [{"url": "../"}], "scope": "../../",
