@@ -408,14 +408,14 @@ def record_samples(output: Path, pages: dict[str, str | list[str]], *, viewport=
 
 # ── 🌊 流れの実験室: every FFSS scene as it moves (FFSS's demo GIFs) and every DRAgoWing figure from the same records ──
 FLOW = 'media/flow/'                     # recorded at deploy time (pages.yml), with receipt.json; not kept in git
-FLOW_REPOSITORIES = {'ffss': 'myon-bioinformatics/FluidFullSpeedSimulation', 'dragowing': 'myon-bioinformatics/DRAgoWing'}
+FLOW_REPOSITORIES = {'ffss': 'myon-bioinformatics/FluidFullSpeedSimulation', 'dragowing': 'myon-bioinformatics/DRAgoWing', 'onto': 'myon-bioinformatics/ONTO'}
 FLOW_EXPERIMENTS = ('E30', 'E31', 'E32')
 # 📊 which DRAgoWing figure sits with which FFSS scene; a figure not named here still shows, after the scenes
 FLOW_FIGURES = {'circulation': ('blood-flow',), 'coal-power': ('energy-coal',), 'combined-cycle': ('energy-gtcc',),
                 'heat-pump': ('balance-point',), 'hrsg-loop': ('pinch-tq',), 'startup': ('startup',), 'metal': ('rate-window',)}
 
 
-def collect_flow(output: Path, ffss: Path, dragowing: Path, commits: dict[str, str]) -> dict:
+def collect_flow(output: Path, ffss: Path, dragowing: Path, commits: dict[str, str], onto: Path | None = None) -> dict:
     """Run FFSS's experiments and every demo in ``ffss`` and DRAgoWing's figures from those same records in ``dragowing``
     (both ``python -S``, standard library only), copy each GIF and SVG to ``output/media/flow/`` and write the receipt
     (commits, the demos as FFSS lists them in demos.json, and the figures made) there; returns the receipt."""
@@ -440,13 +440,28 @@ def collect_flow(output: Path, ffss: Path, dragowing: Path, commits: dict[str, s
         for svg in sorted((tmp / 'figures' / 'svg').glob('F*_*.svg')):
             shutil.copyfile(svg, folder / svg.name)
             figures.append(svg.stem)
-    receipt = {'schema': 'flow-lab/2', 'commits': commits, 'demos': demos, 'figures': figures}
+    # 🏛️ the lab: FFSS's verified circuits as TTL (its own export_ttl, with the hub's icon and unit), and 🐍 the Python the page runs
+    circuits = run(ffss, '-c', "import json, fluidfullspeedsimulation as F\n"
+                   "line = lambda key, value: f'<urn:ffss:spec> <urn:ffss:field:{key}> {json.dumps(value, ensure_ascii=False)} .\\n'\n"
+                   "print(json.dumps([{'label': f\"🏛️ {h['icon']} {k}\", 'ttl': F.export_ttl(k) + line('icon', h['icon']) + line('title', k)"
+                   " + line('unit', h['unit'])} for k, h in F.HUB_FLOWS.items()]))")
+    python = {name: (Path(ffss) / name).read_text(encoding='utf-8') for name in ('moniac_engine.py', 'fixedq.py', 'fluids.py')}
+    python |= {'dragowing.py': (Path(dragowing) / 'dragowing.py').read_text(encoding='utf-8'),
+               'flow_lab.py': (ROOT / 'scripts/flow_lab.py').read_text(encoding='utf-8')}
+    (folder / FLOW_PYTHON).write_text(json.dumps(python, ensure_ascii=False), encoding='utf-8')
+    presets = json.loads(circuits.stdout)
+    if onto is not None:
+        case = onto / 'examples/procedure-guide/housing-contract.json'
+        result = run(ffss, str(ROOT / 'scripts/onto_flow.py'), str(ffss.resolve()), str(case.resolve()))
+        presets.append({'label': '📋 ONTO 手続きの順序', 'ttl': result.stdout.decode('utf-8')})
+    receipt = {'schema': 'flow-lab/3', 'commits': commits, 'demos': demos, 'figures': figures,
+               'presets': presets, 'python': sorted(python)}
     (folder / 'receipt.json').write_text(json.dumps(receipt, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
     return receipt
 
 
 def record_flow(output: Path, remote: str = 'https://github.com/') -> list[str]:
-    """🌊 Clone FFSS and DRAgoWing at their default branches and ``collect_flow``; one log line each (best effort)."""
+    """🌊 Clone FFSS, DRAgoWing and ONTO at their default branches and ``collect_flow``; one log line each (best effort)."""
     with tempfile.TemporaryDirectory() as tmp:
         dirs, commits = {}, {}
         for key, repository in FLOW_REPOSITORIES.items():
@@ -454,108 +469,165 @@ def record_flow(output: Path, remote: str = 'https://github.com/') -> list[str]:
             subprocess.run(['git', 'clone', '--quiet', '--depth', '1', remote + repository, str(dirs[key])], check=True, timeout=300)
             commits[key] = subprocess.run(['git', '-C', str(dirs[key]), 'rev-parse', 'HEAD'], check=True, capture_output=True,
                                           text=True).stdout.strip()
-        receipt = collect_flow(output, dirs['ffss'], dirs['dragowing'], commits)
-    return [f"🌊 FFSS @ {commits['ffss'][:7]} · 📊 DRAgoWing @ {commits['dragowing'][:7]}",
+        receipt = collect_flow(output, dirs['ffss'], dirs['dragowing'], commits, dirs['onto'])
+    return [f"🌊 FFSS @ {commits['ffss'][:7]} · 📊 DRAgoWing @ {commits['dragowing'][:7]} · 📋 ONTO @ {commits['onto'][:7]}",
             f"🎞 {len(receipt['demos'])} 場面: " + ' '.join(f"{d['icon']}{d['id']}" for d in receipt['demos']),
             f"📊 {len(receipt['figures'])} 図: " + ' '.join(receipt['figures'])]
 
 
 FLOW_MARKDOWN = 'tools/flow/records.md'
-FLOW_RIG_JS = 'tools/flow/rig.mjs'
-FLOW_RIG = """
-<section id="workbench" aria-labelledby="flow-heading">
-<h2 id="flow-heading">モニアック式の実験台</h2>
-<p>入口と出口の弁を動かし、観察槽の残量を比べます。4素材は同じ収支モデルの例で、物性の再現ではありません。</p>
-<div class="flow-fields">
-<label>素材 <select id="flow-medium"><option value="water">水</option><option value="gold">金</option>
-<option value="currency">通貨</option><option value="noodles">そうめん</option><option value="concept">概念</option></select></label>
-</div><div id="flow-physical"><div class="flow-fields"><label>入口 / 秒 <input id="flow-in" type="number" min="0" max="100" step="1" value="5" required></label>
-<label>出口 / 秒 <input id="flow-out" type="number" min="0" max="100" step="1" value="2" required></label>
-</div>
-<div class="flow-controls">
-<button id="flow-run" type="button" disabled>開始</button>
-<button id="flow-step" type="button" disabled>1秒進める</button>
-<button id="flow-reset" type="button" disabled>初期化</button>
-</div>
-<noscript><p>操作するにはJavaScriptを有効にしてください。</p></noscript>
-<div class="flow-fields">
-<label>供給槽 <meter id="flow-source" min="0" max="100" value="100"></meter></label>
-<label>観察槽 <meter id="flow-middle" min="0" max="100" value="0"></meter></label>
-<label>回収槽 <meter id="flow-sink" min="0" max="100" value="0"></meter></label>
-</div>
-<p id="flow-status">0秒 · 供給 100 L · 観察 0 L · 回収 0 L</p>
-<figure><figcaption>観察槽の残量（直近60秒・縦軸0〜100）</figcaption>
-<svg id="flow-chart" viewBox="0 0 240 104" role="img" aria-label="観察槽の残量グラフ">
-<path d="M2 2v100h236" fill="none" stroke="currentColor" opacity=".45"/>
-<polyline id="flow-line" points="2,102" fill="none" stroke="currentColor" stroke-width="2"/>
-</svg></figure>
-</div></section>
+FLOW_PYTHON = 'python.json'           # 🐍 media/flow/: the lab's Python (flow_lab.py beside FFSS's engine and DRAgoWing), at deploy time
+# 📜 the lab's own definitions: 🏛️ the bench (one per material: icon, name, unit) and 🧠 concepts; FFSS's verified circuits join at deploy
+FLOW_BENCH = """@prefix f: <urn:ffss:field:> .
+@prefix tank: <urn:ffss:tank:> .
+@prefix link: <urn:ffss:link:> .
+<urn:ffss:spec> f:dt 1 ; f:icon "{icon}" ; f:title "{title}" ; f:unit "{unit}" .
+tank:供給槽 f:volume 100 .
+tank:観察槽 f:volume 0 .
+tank:回収槽 f:volume 0 .
+link:入口 f:law "pump" ; f:src tank:供給槽 ; f:dst tank:観察槽 ; f:rate 5 .
+link:出口 f:law "pump" ; f:src tank:観察槽 ; f:dst tank:回収槽 ; f:rate 2 .
 """
-FLOW_RIG_CSS = """<style>
-.flow-fields,.flow-controls{display:flex;gap:.75rem;flex-wrap:wrap;margin-block:1rem}
+FLOW_CONCEPTS = """@prefix ex: <urn:example:> .
+@prefix f: <urn:ffss:field:> .
+<urn:ffss:spec> f:dt 0.5 ; f:icon "🧠" ; f:title "概念" ; f:unit "活性" .
+ex:関連 f:tau 2 .
+ex:雨 ex:関連 ex:川 .
+ex:川 ex:関連 ex:海 , ex:田 .
+ex:海 ex:関連 ex:雲 .
+ex:雲 ex:関連 ex:雨 .
+ex:雨 f:volume 1 ; ex:label "あめ"@ja .
+"""
+FLOW_LAB = """
+<section id="workbench" aria-labelledby="flow-heading">
+<h2 id="flow-heading">🏛️ モニアック式の実験台</h2>
+<p>📜 TTL で書いた槽と管を、🐍 FFSS の moniac_engine がそのまま流します（Pyodide）。🧠 述語に指定した流路を矢印で表示します。</p>
+<div class="flow-fields">
+<label>素材 <select id="flow-medium"></select></label>
+<label>🎯 槽 <select id="flow-target"></select></label>
+<label>🎲 seed <input id="flow-seed" type="number" value="1" min="0" max="4294967295" step="1"></label>
+</div>
+<div id="flow-knobs" class="flow-fields"></div>
+<div class="flow-controls">
+<button id="flow-run" type="button" disabled>▶️ 開始</button>
+<button id="flow-step" type="button" disabled>⏭ 1 進める</button>
+<button id="flow-reset" type="button" disabled>🔄 初期化</button>
+<button id="flow-pick" type="button" disabled>🎲 選ぶ</button>
+<button id="flow-stimulate" type="button" disabled>⚡ 刺激</button>
+<button id="flow-dims" type="button" aria-pressed="false" disabled>🧊 3D</button>
+</div>
+<noscript><p>⚙️ 動かすには JavaScript と Pyodide が要ります。</p></noscript>
+<p id="flow-status" aria-live="polite">⏳ 🐍 Python（Pyodide）を読み込み中…</p>
+<div id="flow-graph" class="flow-plot" role="img" aria-label="槽と管の図"></div>
+<div id="flow-chart" class="flow-plot" role="img" aria-label="量の推移（直近 60）"></div>
+<pre id="flow-details"></pre>
+<details><summary>📜 TTL（定義）</summary>
+<textarea id="flow-ttl" rows="12" spellcheck="false"></textarea>
+<div class="flow-controls"><label>📂 TTL <input id="flow-file" type="file" accept=".ttl,text/turtle"></label>
+<button id="flow-load" type="button" disabled>✅ 定義を適用</button></div>
+<p>🏛️ 槽 <code>&lt;urn:ffss:tank:名前&gt;</code> · 🚰 管 <code>&lt;urn:ffss:link:名前&gt;</code>（<code>f:law</code>・<code>f:src</code>・<code>f:dst</code>・<code>f:rate</code>・<code>f:tau</code>…）· 🌐 全体 <code>&lt;urn:ffss:spec&gt;</code>（<code>f:dt</code>・<code>f:unit</code>）。
+🧠 <code>ex:関連 f:tau 2</code> は双方向の弁。片方向は同じ述語に <code>f:direction "forward"</code> を指定します。意味的な関係は詳細に表示します。<code>ex:A f:volume 1</code> が初めの量。
+ONTO から取り込めるのは名前付き IRI を使った FFSS 対応の Turtle 構文です。<code>f:</code> は <code>&lt;urn:ffss:field:&gt;</code>。</p>
+</details>
+<details><summary>⚖️ 保存則</summary>
+<p>FFSS は量を 2<sup>−48</sup> 刻みの整数で持ち、管が引いた整数をそのまま足すので、流しても総量は 1 ulp も変わりません（状態の ⚖️ ±0）。
+🎛 つまみで係数を変えても、組み直した回路が槽と遅れの管の中身を引き継ぎます（<code>carry</code>）。⚡ 刺激は量を足すので、総量はその分だけ増えます。</p>
+</details>
+</section>
+"""
+FLOW_LAB_CSS = """<style>
+.flow-fields,.flow-controls{display:flex;gap:.75rem;flex-wrap:wrap;margin-block:1rem;align-items:end}
 .flow-fields label{display:grid;gap:.25rem}
-.flow-fields input{width:5em}
-#workbench :is(input, select, button){font:inherit}
-#flow-chart{width:min(100%,420px);display:block}
+#flow-knobs input{width:8em}
+#workbench :is(input, select, button, textarea){font:inherit}
+#flow-ttl{width:100%;box-sizing:border-box}
+.flow-plot{width:100%;min-height:320px}
+#flow-details{white-space:pre-wrap;overflow-wrap:anywhere}
 </style>"""
-FLOW_RIG_SOURCE = r"""
-const total = 100;
-const limit = n => Number.isFinite(n) ? Math.min(total, Math.max(0, n)) : 0;
-export function flowStep({source, middle, sink}, inlet, outlet) {
-  const incoming = Math.min(source, limit(inlet));
-  const outgoing = Math.min(middle + incoming, limit(outlet));
-  return {source: source - incoming, middle: middle + incoming - outgoing, sink: sink + outgoing};
+FLOW_LAB_JS = r"""const cfg = JSON.parse(document.getElementById("flow-config").textContent);
+const $ = (id) => document.getElementById("flow-" + id);
+let lab = null, timer = null;
+const plot = (el, figure) => Plotly.react(el, figure.data, {...figure.layout, autosize: true, margin: {t: 48, l: 48, r: 16, b: 40},
+  paper_bgcolor: "rgba(0,0,0,0)", plot_bgcolor: "rgba(0,0,0,0)", font: {...figure.layout.font, color: getComputedStyle(el).color},
+  xaxis: {...figure.layout.xaxis, gridcolor: "rgba(128,128,128,.3)"}, yaxis: {...figure.layout.yaxis, gridcolor: "rgba(128,128,128,.3)"}},
+  {responsive: true, displaylogo: false});                    // 🎨 the page's own ink on a clear ground (light and dark themes)
+function show(json) {                                          // 🐍 every call answers the same: figures, status, nodes, knobs, TTL
+  const v = JSON.parse(json);
+  plot($("graph"), v.graph);
+  plot($("chart"), v.chart);
+  $("status").textContent = v.status;
+  $("details").textContent = v.details;
+  $("ttl").value = v.ttl;
+  const target = $("target");
+  if (target.dataset.key !== v.nodes.join("\n")) {
+    target.dataset.key = v.nodes.join("\n");
+    target.replaceChildren(...v.nodes.map((node, i) => new Option(v.labels[i], node)));
+  }
+  target.value = v.focus;
+  const knobs = $("knobs"), key = JSON.stringify(v.knobs.map(({index, label}) => [index, label]));
+  if (knobs.dataset.key !== key) {                             // 🎛 one input per coefficient of the TTL (管の rate・道の tau…)
+    knobs.dataset.key = key;
+    knobs.replaceChildren(...v.knobs.map(({index, label, value}) => {
+      const field = document.createElement("label"), input = Object.assign(document.createElement("input"), {type: "number", step: "any", value});
+      input.onchange = () => { if (Number.isFinite(input.valueAsNumber)) act(() => lab.retune(index, input.valueAsNumber)); };
+      field.append("🎛 " + label, input);
+      return field;
+    }));
+  }
 }
-if (typeof document !== "undefined") {
-  const get = id => document.getElementById("flow-" + id);
-  const units = {water: "L", gold: "g", currency: "円", noodles: "束"};
-  let tanks, elapsed, history, timer = null;
-  function render() {
-    const unit = units[get("medium").value];
-    for (const [name, n] of Object.entries(tanks)) get(name).value = n;
-    get("status").textContent =
-      `${elapsed}秒 · 供給 ${tanks.source} ${unit} · 観察 ${tanks.middle} ${unit} · 回収 ${tanks.sink} ${unit}`;
-    get("line").setAttribute("points", history.map((n, i) => `${2 + (236 * i / 60)},${102 - n}`).join(" "));
-  }
-  function stop() {
-    if (timer !== null) clearInterval(timer);
-    timer = null;
-    get("run").textContent = "開始";
-    get("step").disabled = false;
-  }
-  function tick() {
-    if (!get("in").reportValidity() || !get("out").reportValidity()) { stop(); return; }
-    tanks = flowStep(tanks, get("in").valueAsNumber, get("out").valueAsNumber);
-    elapsed++;
-    history.push(tanks.middle);
-    if (history.length > 61) history.shift();
-    render();
-  }
-  function reset() {
-    stop();
-    tanks = {source: total, middle: 0, sink: 0};
-    elapsed = 0;
-    history = [0];
-    render();
-  }
-  get("run").onclick = () => {
-    if (timer !== null) { stop(); return; }
-    if (!get("in").reportValidity() || !get("out").reportValidity()) return;
-    timer = setInterval(tick, 1000);
-    get("run").textContent = "一時停止";
-    get("step").disabled = true;
-  };
-  get("step").onclick = tick;
-  get("reset").onclick = reset;
-  get("medium").onchange = () => {
-    const concept = get("medium").value === "concept";
-    document.getElementById("flow-physical").hidden = concept;
-    document.getElementById("knowledge-flow").hidden = !concept;
-    if (concept) stop(); else reset();
-  };
-  for (const name of ["run", "reset"]) get(name).disabled = false;
-  reset();
+function act(call) {
+  try { show(call()); }
+  catch (error) { stop(); $("status").textContent = "⚠️ " + String(error?.message ?? error).trim().split("\n").pop(); }
 }
+function stop() {
+  if (timer !== null) clearInterval(timer);
+  timer = null;
+  $("run").textContent = "▶️ 開始";
+  $("step").disabled = !lab;
+}
+$("medium").replaceChildren(...cfg.presets.map(({label}) => new Option(label)));
+$("ttl").value = cfg.presets[0].ttl;
+$("run").onclick = () => {
+  if (timer !== null) return stop();
+  timer = setInterval(() => act(() => lab.tick(1)), 1000);
+  $("run").textContent = "⏯ 一時停止";
+  $("step").disabled = true;
+};
+$("step").onclick = () => act(() => lab.tick(1));
+$("reset").onclick = () => { stop(); act(() => lab.reset()); };
+$("pick").onclick = () => { if ($("seed").reportValidity()) act(() => lab.pick($("seed").valueAsNumber)); };
+$("stimulate").onclick = () => act(() => lab.stimulate($("target").value, 1));
+$("target").onchange = () => act(() => lab.view(null, $("target").value));
+$("dims").onclick = () => {
+  const deep = $("dims").getAttribute("aria-pressed") !== "true";
+  $("dims").setAttribute("aria-pressed", String(deep));
+  $("dims").textContent = deep ? "🗺 2D" : "🧊 3D";
+  act(() => lab.view(deep ? 3 : 2));
+};
+$("load").onclick = () => { stop(); act(() => lab.load($("ttl").value)); };
+$("medium").onchange = () => { $("ttl").value = cfg.presets[$("medium").selectedIndex].ttl; if (lab) $("load").click(); };
+$("file").onchange = async () => {
+  const file = $("file").files[0];
+  if (!file) return;
+  if (file.size > 100000) { $("status").textContent = "⚠️ 100 KB まで"; return; }
+  $("ttl").value = await file.text();
+  if (lab) $("load").click();
+};
+async function boot() {
+  if (!cfg.sources) return;                                    // nothing recorded: the page says so (render_flow)
+  if (!globalThis.Plotly) await new Promise((ok, fail) => document.head.append(Object.assign(document.createElement("script"),
+    {src: cfg.plotly, onload: ok, onerror: () => fail(new Error("plotly.js"))})));
+  const {loadPyodide} = await import(cfg.pyodide + "pyodide.mjs");
+  const py = await loadPyodide({indexURL: cfg.pyodide});
+  py.FS.mkdirTree("/flow");
+  for (const [name, text] of Object.entries(await (await fetch(cfg.sources)).json())) py.FS.writeFile("/flow/" + name, text);
+  py.runPython("import sys; sys.path.insert(0, '/flow')");
+  lab = py.pyimport("flow_lab");
+  for (const name of ["run", "step", "reset", "pick", "stimulate", "dims", "load"]) $(name).disabled = false;
+  act(() => lab.load($("ttl").value));
+  document.documentElement.dataset.flowReady = "true";
+}
+boot().catch((error) => { $("status").textContent = "⚠️ 🐍 を読み込めない: " + (error?.message ?? error); });
 """
 
 
@@ -588,235 +660,6 @@ def flow_markdown(demos: list[dict], figures: list[str]) -> str:
     return '\n\n'.join(lines) + '\n'
 
 
-KNOWLEDGE_FLOW_JS = 'tools/flow/knowledge.mjs'
-KNOWLEDGE_FLOW_HTML = """
-<section id="knowledge-flow" hidden>
-<h2>🧠 知識の流れ</h2>
-<p>概念間の関係を無向の拡散経路として使います。活性度・確信度・数値属性は個別に表示します。</p>
-<details><summary>ONTOのTurtleを読み込む</summary>
-<p>ONTOの交換機能（RDFLib導入済み）でTurtleをグラフJSONに変換し、生成したJSONを下から読み込みます。無名ノードがある場合は、変換前に安定したIRIを付けてください。</p>
-<pre><code>python -c 'import json, sys; from ontology import read_graph, graph_json; print(json.dumps(graph_json(read_graph(sys.argv[1]))))' graph.ttl &gt; graph.json</code></pre>
-<p>初期活性度は <code>urn:knowledge-flow:activity</code>（0以上）、確信度は <code>urn:knowledge-flow:confidence</code>（0〜1）で指定できます。</p>
-</details>
-<details><summary>活性度の保存則</summary>
-<p>FFSSの槽間移送と概念の拡散では、各移送の減少分と増加分が打ち消し合います。FFSSは供給槽から回収槽まで含めた収支を固定小数点の量で照合します。概念の拡散では各辺で活性度差に係数を掛け、最大次数で割った量を移します。係数が0〜1なら各概念の活性度は非負に保たれ、拡散ステップで合計が保存されます（丸め誤差を除く）。刺激は活性度を加え、初期化は読み込んだ値に戻します。</p>
-</details>
-<label>TTL（1行1三つ組）またはONTOのグラフJSON<textarea id="knowledge-ttl" rows="6" style="width:100%">@prefix ex: &lt;urn:example:&gt; .
-ex:A ex:relatedTo ex:B .
-ex:B ex:relatedTo ex:C .</textarea></label>
-<label>TTL / JSONファイル <input id="knowledge-file" type="file" accept=".ttl,.json,text/turtle,application/json"></label>
-<button id="knowledge-load">定義を適用</button>
-<label>刺激対象 <select id="knowledge-target"></select></label>
-<label>乱数シード <input id="knowledge-seed" type="number" value="1" min="0" max="4294967295" step="1"></label>
-<button id="knowledge-random">ランダム選択</button>
-<button id="knowledge-stimulate">刺激</button>
-<label>拡散係数 <input id="knowledge-rate" type="range" min="0" max="1" step="0.05" value="0.5"></label>
-<button id="knowledge-step">1ステップ進める</button>
-<button id="knowledge-reset">初期化</button>
-<svg id="knowledge-graph" viewBox="0 0 400 300" role="img" aria-label="概念の活性度グラフ" style="width:min(100%,500px)"></svg>
-<pre id="knowledge-details" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre>
-<p id="knowledge-status" aria-live="polite"></p>
-</section>
-"""
-KNOWLEDGE_FLOW_SOURCE = r'''
-const IRI = /^<([A-Za-z][\w+.-]*:[^<>"{}|^`\\\s]*)>$/;
-const XSD = 'http://www.w3.org/2001/XMLSchema#';
-const NUMBER = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/;
-const XSD_NUMBERS = new Set([
-  'decimal', 'double', 'float', 'integer', 'long', 'int', 'short', 'byte',
-  'nonPositiveInteger', 'negativeInteger', 'nonNegativeInteger', 'positiveInteger',
-  'unsignedLong', 'unsignedInt', 'unsignedShort', 'unsignedByte'
-].map(name => XSD + name));
-// ONTO uses RDFLib's n3() for object terms, including language tags and long strings.
-const LITERAL = /^("""(?:[^"\\]|\\[\s\S]|"(?!""))*"""|"(?:[^"\\\r\n]|\\.)*")(?:(?:\^\^<([^<>\s]+)>)|(@[a-z]+(?:-[a-z0-9]+)*))?$/i;
-
-function turtleStatements(text) {
-  const prefixes = new Map(), statements = [];
-  const iri = '(?:<[^<>\\s]+>|(?:[A-Za-z][\\w-]*)?:[\\w-]+)';
-  const triple = new RegExp('^(' + iri + ')\\s+(a|' + iri + ')\\s+(' + iri + '|[+\\d.\\-][\\d.eE+\\-]*)\\s*\\.$');
-  function expand(token, row) {
-    if (token.startsWith('<')) return token;
-    const colon = token.indexOf(':');
-    const prefix = token.slice(0, colon);
-    if (!prefixes.has(prefix)) throw new Error(row + '行目: 未定義の接頭辞 ' + prefix);
-    return '<' + prefixes.get(prefix) + token.slice(colon + 1) + '>';
-  }
-  for (const [index, raw] of text.split(/\r?\n/).entries()) {
-    const row = index + 1, line = raw.trim();
-    if (!line || line.startsWith('#')) continue;
-    const prefix = line.match(/^@prefix\s+([A-Za-z][\w-]*)?:\s*(<[^<>\s]+>)\s*\.$/);
-    if (prefix && IRI.test(prefix[2])) {
-      prefixes.set(prefix[1] ?? '', prefix[2].slice(1, -1));
-      continue;
-    }
-    const match = line.match(triple);
-    if (!match) throw new Error(row + '行目: 未対応のTTL構文。ONTOでJSONに変換してください。');
-    const [, subject, predicate, object] = match;
-    let term;
-    if (NUMBER.test(object)) {
-      const datatype = /e/i.test(object) ? 'double' : object.includes('.') ? 'decimal' : 'integer';
-      term = JSON.stringify(object) + '^^<' + XSD + datatype + '>';
-    } else {
-      if (!object.includes(':')) throw new Error(row + '行目: 未対応のRDF項 ' + object);
-      term = expand(object, row);
-    }
-    statements.push({
-      subject: expand(subject, row),
-      predicate: predicate === 'a' ? '<http://www.w3.org/1999/02/22-rdf-syntax-ns#type>' : expand(predicate, row),
-      object: term,
-      location: row + '行目'
-    });
-  }
-  return statements;
-}
-
-function ontoStatements(data) {
-  if (!Array.isArray(data?.nodes) || !Array.isArray(data.rels)) {
-    throw new Error('ONTOのグラフJSON（nodes / rels）が必要です');
-  }
-  const terms = new Set();
-  for (const node of data.nodes) {
-    if (typeof node?.id !== 'string' || node.properties?.term !== node.id ||
-        !Array.isArray(node.labels) || !node.labels.includes('OtlTerm') || terms.has(node.id)) {
-      throw new Error('ONTOのOtlTermノードが不正です');
-    }
-    terms.add(node.id);
-  }
-  const used = new Set();
-  const statements = data.rels.map((rel, index) => {
-    const subject = rel?.start?.id, object = rel?.end?.id, predicate = rel?.properties?.predicate;
-    const location = 'JSON文 ' + (index + 1);
-    if (rel?.label !== 'OtlStatement' || !terms.has(subject) || !terms.has(object) ||
-        typeof predicate !== 'string') throw new Error(location + ': ONTOの関係が不正です');
-    used.add(subject);
-    used.add(object);
-    return {subject, predicate, object, location};
-  });
-  if (used.size !== terms.size) throw new Error('ONTOに文から参照されないノードがあります');
-  return statements;
-}
-
-export function parseGraph(text) {
-  if (text.length > 100000) throw new Error('入力上限を超えました');
-  const statements = text.trimStart().startsWith('{') ? ontoStatements(JSON.parse(text)) : turtleStatements(text);
-  const nodes = new Map(), pairs = new Map();
-  const relations = [], attributes = [], initial = [], confidence = [];
-  const index = iri => {
-    if (!nodes.has(iri)) {
-      nodes.set(iri, nodes.size);
-      attributes.push([]);
-      initial.push(0);
-      confidence.push(null);
-    }
-    return nodes.get(iri);
-  };
-  const activityNodes = new Set();
-  for (const {subject, predicate, object, location} of statements) {
-    const from = subject.match(IRI), relation = predicate.match(IRI), to = object.match(IRI);
-    if (!from || !relation) throw new Error(location + ': 主語と述語に絶対IRIが必要です');
-    const a = index(from[1]), property = relation[1];
-    const isActivity = property === 'urn:knowledge-flow:activity';
-    const isConfidence = property === 'urn:knowledge-flow:confidence';
-    if (to && !isActivity && !isConfidence) {
-      const b = index(to[1]);
-      relations.push({source: a, predicate: property, target: b});
-      if (a !== b) {
-        const edge = [Math.min(a, b), Math.max(a, b)], key = edge.join(':');
-        if (!pairs.has(key)) pairs.set(key, edge);
-      }
-      continue;
-    }
-    const literal = object.match(LITERAL);
-    if (!literal) throw new Error(location + ': 未対応のRDF項 ' + object);
-    const [, lexical, datatype] = literal;
-    let numeric = null;
-    if (XSD_NUMBERS.has(datatype) && NUMBER.test(lexical.slice(1, -1))) {
-      const value = Number(lexical.slice(1, -1));
-      if (Number.isFinite(value)) numeric = value;
-    }
-    if (isActivity || isConfidence) {
-      if (numeric === null || numeric < 0 || (isConfidence && numeric > 1)) {
-        throw new Error(location + ': ' + property + ' の値が範囲外です');
-      }
-      if (isActivity ? activityNodes.has(a) : confidence[a] !== null) {
-        throw new Error(location + ': ' + property + ' が重複しています');
-      }
-      if (isActivity) {
-        activityNodes.add(a);
-        initial[a] = numeric;
-      } else {
-        confidence[a] = numeric;
-      }
-    } else {
-      attributes[a].push({predicate: property, term: object, numeric});
-    }
-  }
-  if (!nodes.size || nodes.size > 100) throw new Error('概念数は1〜100');
-  if (!Number.isFinite(initial.reduce((sum, value) => sum + value, 0))) {
-    throw new Error('初期活性度の合計が範囲外です');
-  }
-  return {nodes: [...nodes.keys()], edges: [...pairs.values()], relations, attributes, initial, confidence};
-}
-export function knowledgeStep(values, rate, edges) {
-  if(!values.length||values.some(v=>!Number.isFinite(v)||v<0)||!Number.isFinite(rate)||rate<0||rate>1) throw new RangeError('invalid diffusion input');
-  const degree=values.map(()=>0);
-  for(const [i,j] of edges){if(!Number.isInteger(i)||!Number.isInteger(j)||i<0||j<0||i>=values.length||j>=values.length||i===j)throw new RangeError('invalid edge');degree[i]++;degree[j]++;}
-  const maxDegree = Math.max(1, ...degree);
-  const weight = rate / maxDegree;
-  const next = values.map((value, i) => (1 - rate * (degree[i] / maxDegree)) * value);
-  for (const [i, j] of edges) {
-    next[i] += weight * values[j];
-    next[j] += weight * values[i];
-  }
-  return next;
-}
-export function seededIndex(seed,n){
-  if(!Number.isInteger(seed)||seed<0||seed>4294967295||!Number.isInteger(n)||n<1)throw new RangeError('invalid seed');
-  return Math.floor(((Math.imul(seed,1664525)+1013904223)>>>0)/4294967296*n);
-}
-if(typeof document!=='undefined'){
-  const get=id=>document.getElementById('knowledge-'+id), svg=get('graph');
-  let graph,values,step=0;
-  function render(){
-    svg.replaceChildren();
-    const points=graph.nodes.map((_,i)=>[200+125*Math.cos(2*Math.PI*i/graph.nodes.length),150+110*Math.sin(2*Math.PI*i/graph.nodes.length)]);
-    const add=(tag,attrs,text)=>{const el=document.createElementNS('http://www.w3.org/2000/svg',tag);for(const [k,v] of Object.entries(attrs))el.setAttribute(k,v);if(text!==undefined)el.textContent=text;svg.append(el);return el;};
-    graph.edges.forEach(([i,j])=>add('line',{x1:points[i][0],y1:points[i][1],x2:points[j][0],y2:points[j][1],stroke:'currentColor',opacity:.35}));
-    points.forEach(([x,y],i)=>{add('circle',{cx:x,cy:y,r:12,fill:'currentColor',opacity:.12+.75*Math.min(1,values[i])});add('text',{x,y:y+22,'text-anchor':'middle',fill:'currentColor','font-size':10},(i+1)+': '+values[i].toFixed(2));});
-    showDetails();
-    get('status').textContent=step+' ステップ · '+graph.nodes.length+' 概念 · 活性度合計 '+values.reduce((a,b)=>a+b,0).toFixed(6);
-  }
-  function showDetails() {
-    const i = Number(get('target').value);
-    const details = [
-      '活性度: ' + values[i].toPrecision(6),
-      '確信度: ' + (graph.confidence[i] ?? '未指定'),
-      ...graph.attributes[i].map(({predicate, term, numeric}) =>
-        (numeric === null ? '属性: ' : '数値属性: ') + predicate + ' = ' + term),
-      ...graph.relations.filter(({source, target}) => source === i || target === i)
-        .map(({source, predicate, target}) => graph.nodes[source] + ' → ' + graph.nodes[target] + ' (' + predicate + ')')
-    ];
-    get('details').textContent = details.join('\n');
-  }
-  function reset(){values=[...graph.initial];step=0;render();}
-  function load(){try{const candidate=parseGraph(get('ttl').value);graph=candidate;get('target').replaceChildren(...graph.nodes.map((n,i)=>new Option((i+1)+': '+n,i)));reset();}catch(e){get('status').textContent=e.message;}}
-  get('load').onclick=load;
-  get('file').onchange=async()=>{const f=get('file').files[0];if(f){if(f.size>100000){get('status').textContent='ファイル上限超過';return;}get('ttl').value=await f.text();load();}};
-  get('target').onchange = () => {if (graph) showDetails();};
-  get('random').onclick = () => {
-    if (graph && get('seed').reportValidity()) {
-      get('target').value = seededIndex(Number(get('seed').value), graph.nodes.length);
-      showDetails();
-    }
-  };
-  get('stimulate').onclick=()=>{if(graph){values[Number(get('target').value)]+=1;render();}};
-  get('step').onclick=()=>{if(graph){values=knowledgeStep(values,Number(get('rate').value),graph.edges);step++;render();}};
-  get('reset').onclick=()=>{if(graph)reset();};
-  load();
-}
-'''
-
-
 def render_flow(ui, output: Path | None = None) -> dict[str, bytes]:
     """Render the lab and a Markdown-derived archive from the same published flow receipt."""
     import markdown as md_market
@@ -826,14 +669,15 @@ def render_flow(ui, output: Path | None = None) -> dict[str, bytes]:
     commits, demos, figures = receipt.get('commits', {}), receipt.get('demos', []), receipt.get('figures', [])
     link = lambda key: (f"https://github.com/{FLOW_REPOSITORIES[key]}/tree/{commits[key]}"
                         if key in commits else f"https://github.com/{FLOW_REPOSITORIES[key]}")
-    blocks = [{'type': 'text', 'text': '水・金・通貨・そうめんを選んで、入口と出口の流量を比べます。'},
+    blocks = [{'type': 'text', 'text': '💧 水・🪙 金・💴 通貨・🍜 そうめん・🧠 概念、FFSS の 🏛️ 検証済みの回路を、同じ槽と管で流します。'},
               {'type': 'text', 'text': 'FLOW_RIG_SLOT'},
               {'type': 'kv', 'rows': [['🌊', f"FFSS {commits.get('ffss', '—')[:7]} · 🎞 {len(demos)} 場面"],
                                       ['📊', f"DRAgoWing {commits.get('dragowing', '—')[:7]} · {len(figures)} 図"]]},
               {'type': 'links', 'items': [{'label': '📜 実験記録を見る', 'href': '#records'},
                                           {'label': 'Markdown原本', 'href': './' + FLOW_MARKDOWN.removeprefix('tools/')},
                                           {'label': '🌊 FFSS', 'href': link('ffss')},
-                                          {'label': '📊 DRAgoWing', 'href': link('dragowing')}]}]
+                                          {'label': '📊 DRAgoWing', 'href': link('dragowing')},
+                                          {'label': '📋 ONTO', 'href': link('onto')}]}]
     if not demos and not figures:
         blocks.append({'type': 'text', 'text': '⏸ このビルドでは記録していない'})
     blocks.append({'type': 'section', 'title': '📜 実験記録', 'blocks': [{'type': 'text', 'text': 'FLOW_RECORDS_SLOT'}]})   # #records, one page
@@ -841,8 +685,15 @@ def render_flow(ui, output: Path | None = None) -> dict[str, bytes]:
     slot = '<p>FLOW_RIG_SLOT</p>'
     if page.count(slot) != 1:
         raise ValueError('flow workbench placeholder missing')
-    page = page.replace(slot, FLOW_RIG + KNOWLEDGE_FLOW_HTML, 1).replace('</head>', FLOW_RIG_CSS + '</head>', 1)
-    page = page.replace('</body>', f'<script type="module" src="./{FLOW_RIG_JS.removeprefix("tools/")}"></script><script type="module" src="./{KNOWLEDGE_FLOW_JS.removeprefix("tools/")}"></script></body>', 1)
+    presets = [{'label': f'{icon} {title}', 'ttl': FLOW_BENCH.format(icon=icon, title=title, unit=unit)}
+               for icon, title, unit in (('💧', '水', 'L'), ('🪙', '金', 'g'), ('💴', '通貨', '円'), ('🍜', 'そうめん', '束'))]
+    presets += [{'label': '🧠 概念', 'ttl': FLOW_CONCEPTS}, *receipt.get('presets', [])]   # 🏛️ FFSS's own circuits, recorded at deploy
+    data = lambda value: json.dumps(value, ensure_ascii=False).replace('<', '\\u003c')
+    config = {'presets': presets, 'pyodide': _chat().RUNTIME['pyodide'], 'plotly': ui.remote_scripts('plotly.js')[0],
+              'sources': f'../{FLOW}{FLOW_PYTHON}' if receipt.get('python') else None}   # 🧰 from tools/
+    lab = FLOW_LAB if config['sources'] else FLOW_LAB.replace('⏳ 🐍 Python（Pyodide）を読み込み中…', '⏸ このビルドでは記録していない（🐍 FFSS・DRAgoWing）', 1)
+    lab += f'<script type="application/json" id="flow-config">{data(config)}</script>' + ui.module_script(FLOW_LAB_JS)
+    page = page.replace(slot, lab, 1).replace('</head>', FLOW_LAB_CSS + '</head>', 1)
 
     records = flow_markdown(demos, figures)   # 📜 the same page, below the rig: its pictures load only when scrolled to
     slot = '<p>FLOW_RECORDS_SLOT</p>'
@@ -852,7 +703,7 @@ def render_flow(ui, output: Path | None = None) -> dict[str, bytes]:
     page = page.replace(slot, f'<div id="records">{archive}</div>', 1)
     page = page.replace('</head>', '<style>#records img{max-width:100%;height:auto}</style></head>', 1)
     return {'tools/#flow': page.encode('utf-8'),   # 🧰 a #panel of the one screen (render_shell), built for tools/
-            FLOW_MARKDOWN: records.encode('utf-8'), FLOW_RIG_JS: FLOW_RIG_SOURCE.encode('utf-8'), KNOWLEDGE_FLOW_JS: KNOWLEDGE_FLOW_SOURCE.encode('utf-8')}
+            FLOW_MARKDOWN: records.encode('utf-8')}
 
 
 # ── 🧠 リポジトリ地図: who copies what from whom, read from each repository's own vendor.lock.json (and Aoi's subtrees) ──
