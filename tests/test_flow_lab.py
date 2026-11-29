@@ -200,6 +200,26 @@ def test_onto_epsilon_moves_inside_its_range(lab):
             lab.retune(knob["index"], outside)
 
 
+def test_any_variable_is_a_symbol_the_coefficients_share(lab):
+    """🎚 ε に限らない: 任意の変数 x を下限・上限つきで宣言し、2 本の管の rate が名指しすると、つまみ 1 つで両方が動く。"""
+    view = json.loads(lab.load(
+        "@prefix f: <urn:ffss:field:> .\n@prefix sh: <http://www.w3.org/ns/shacl#> .\n@prefix ex: <urn:example:> .\n"
+        "@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .\n@prefix tank: <urn:ffss:tank:> .\n@prefix link: <urn:ffss:link:> .\n"
+        "ex:x rdf:value 2 ; sh:minInclusive 1 ; sh:maxInclusive 8 .\n<urn:ffss:spec> f:dt 1 ; f:unit \"L\" .\ntank:源 f:volume 100 .\n"
+        "link:左 f:law \"pump\" ; f:src tank:源 ; f:dst tank:左槽 ; f:rate ex:x .\n"
+        "link:右 f:law \"pump\" ; f:src tank:源 ; f:dst tank:右槽 ; f:rate ex:x .\n"))
+    assert view["knobs"] == [{"index": view["knobs"][0]["index"], "label": "x [1, 8]", "value": 2, "min": 1, "max": 8},
+                             {"index": view["knobs"][1]["index"], "label": "x ⬇ 下限", "value": 1},
+                             {"index": view["knobs"][2]["index"], "label": "x ⬆ 上限", "value": 8}]      # 管の rate は変数の名指しなので、つまみは x だけ
+    assert json.loads(lab.tick(3))["figures"][0]["data"][1]["customdata"] == [88.0, 6.0, 6.0]
+    json.loads(lab.retune(view["knobs"][0]["index"], 4.5))                               # 1 か所を動かすと、名指ししている 2 本とも
+    view = json.loads(lab.tick(2))
+    assert view["figures"][0]["data"][1]["customdata"] == [70.0, 15.0, 15.0] and view["status"].endswith("⚖️ ±0")
+    for outside in (0.5, 9):
+        with pytest.raises(ValueError, match=r"値域 \[1, 8\] の外"):
+            lab.retune(view["knobs"][0]["index"], outside)
+
+
 def test_unreadable_definitions_say_why(lab):
     for text, why in (("<urn:a> <urn:r> [ <urn:p> 1 ] .", "空白ノード"), ("ex:A ex:r ex:B .", "未定義の接頭辞"),
                       ("<urn:ffss:link:x> <urn:ffss:field:law> \"pump\" .", "law・src・dst")):
