@@ -1592,7 +1592,12 @@ class WorldPageTests(unittest.TestCase):
 
     def test_css_has_one_rule_per_floor_category_and_shot(self):
         css = W.world_css(WORLD)
-        self.assertTrue(css.startswith("@layer components{") and css.endswith("}"))
+        world_only = W.world_css(WORLD, base=False)
+        layer = "@layer components{"
+        self.assertStartsWith(world_only, layer)
+        self.assertEndsWith(world_only, "}}")  # close the final rule and the layer
+        self.assertNotIn(W.world_base_css(), world_only)
+        self.assertEqual(css, layer + W.world_base_css() + world_only.removeprefix(layer))
         for fragment in ('#demo-floor-2f:checked) .ui-floor[data-floor="2f"]{display:block}',
                          '#demo-cat-value-food:checked) .ui-spot:not([data-category="food"]){display:none}',
                          '.ui-shot-mark[data-i="3"][data-lit])'):
