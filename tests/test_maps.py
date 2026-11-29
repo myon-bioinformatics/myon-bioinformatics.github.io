@@ -302,6 +302,32 @@ def test_the_world_shows_one_board_its_own_in_the_header(site, browser, width):
         context.close()
 
 
+def test_the_worlds_follow_the_one_language_of_the_header(site, browser):
+    """🌐 One 🌐, the header's: each world takes its language when it loads and on every change, a world's own saved one included;
+    the worlds' own 🌐 is not shown inside the Tools screen."""
+    context = browser.new_context(viewport={'width': 1280, 'height': 844})
+    context.add_init_script("""if (!sessionStorage.getItem('seeded')) {
+      localStorage.setItem('ui-world:school-map', JSON.stringify({lang: 'fr'}));        // a language the school kept on its own
+      sessionStorage.setItem('seeded', '1');
+    }""")
+    page = context.new_page()
+    langs = "() => [...document.querySelectorAll('.ui-chrome [data-lang], [data-world-space] [data-lang]')].map(s => s.value)"
+    try:
+        page.goto(site[1] + '/tools/#school')
+        expect(page.locator('#school-map .ui-world-home')).to_have_attribute('aria-label', 'ホーム')
+        assert set(page.evaluate(langs)) == {'ja'} and page.locator('[data-world-shell] .ui-world-lang').first.is_hidden()
+        page.locator('.ui-chrome [data-menu="settings"] > summary').click()
+        page.select_option('.ui-chrome [data-lang]', 'en')
+        expect(page.locator('#school-map .ui-world-home')).to_have_attribute('aria-label', 'Home')
+        expect(page.locator('.ui-chrome .ui-world-home')).to_have_attribute('aria-label', 'Home')
+        assert set(page.evaluate(langs)) == {'en'}
+        page.reload()
+        expect(page.locator('#school-map .ui-world-home')).to_have_attribute('aria-label', 'Home')
+        assert set(page.evaluate(langs)) == {'en'}
+    finally:
+        context.close()
+
+
 @pytest.mark.parametrize('width', [390, 1280])
 def test_world_shell_routes_and_shared_favorites(site, browser, width):
     context = browser.new_context(viewport={'width': width, 'height': 844}, is_mobile=width == 390, has_touch=width == 390)
@@ -351,16 +377,22 @@ def test_world_shell_routes_and_shared_favorites(site, browser, width):
         expect(page.locator('#cities-map .ui-world-goto')).to_have_value('paris')
         page.go_back()
         expect(page.locator('#cities-map .ui-world-goto')).to_have_value('london')
-        page.get_by_text('⭐ お気に入り', exact=True).click()
-        expect(page.locator('#world-favorites a')).to_have_count(2)
-        page.locator('#world-favorites a[href="#cities-spot-tokyo-kanda"]').click()
+        stars = page.locator('.ui-chrome .ui-world-favs a')                  # ⭐ one ⭐: the worlds' stars under the header's, "area › place"
+        page.locator('.ui-chrome [data-menu="favorites"] > summary').click()
+        expect(stars).to_have_count(2)
+        assert stars.filter(has_text='🗼 パラレル東京 › ').count() == 1 and stars.filter(has_text='🏫 学校 › ').count() == 1
+        assert '🗼 パラレル東京 › 神田' in stars.all_inner_texts()               # the place, without the way to it (📍 ⬆️ …)
+        stars.filter(has_text='🗼 パラレル東京 › ').click()
         expect(page.locator('#cities-spot-tokyo-kanda')).to_be_visible()
         page.locator('#cities-spot-tokyo-kanda .ui-sheet-close').click()
         expect(page).to_have_url(path + '#tokyo')
         page.reload()
-        page.get_by_text('⭐ お気に入り', exact=True).click()
-        expect(page.locator('#world-favorites a')).to_have_count(2)
-        assert page.locator('#world-switcher summary').all_text_contents() == ['🧑 主人公', '🐉 竜と秘宝 0/14', '⭐ お気に入り', '📖 攻略ガイド']   # the game stays; 🛗 and 🚪 own navigation
+        page.locator('.ui-chrome [data-menu="favorites"] > summary').click()
+        expect(stars).to_have_count(2)
+        page.locator('.ui-chrome .ui-world-favs li', has=page.locator('a', has_text='🏫 学校 › ')).locator('.ui-world-star').click()   # ★ off in the header …
+        expect(stars).to_have_count(1)
+        expect(page.locator('#school-map .ui-world-favs a')).to_have_count(0)  # … and in the school
+        assert page.locator('#world-switcher summary').all_text_contents() == ['🧑 主人公', '🐉 竜と秘宝 0/14', '📖 攻略ガイド']   # no ☰, 🧰 or ⭐ of its own: 🛗, 🚪 and the header's ⭐
         assert page.locator('[data-world-space]:not([hidden]) .ui-world-goto option').all_text_contents()[:3] == ['🌍 村 › 🌱 草原', '🌍 村 › 🌲 森', '🌍 村 › ⛰️ 山']
         choose('camera')
         expect(page.locator('#demo-shots')).to_be_visible()

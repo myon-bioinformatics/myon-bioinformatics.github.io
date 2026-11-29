@@ -1,7 +1,7 @@
 {
   "schema": "web-ui-generated/2",
   "generator": "pysaiyanweboo (pyproject.toml pages group)",
-  "commit": "4902279b3e07bca5c5376cc10c2e19bdc94260f4",
+  "commit": "2b9242c61f21ccf7e1961821778d512823bd0461",
   "outputs": {
     "tools/vendor/web-ui/js/navigation.js": "b748512a224685c732db837ebe0738c647c5a8c512f238d75fbc954c1c0a5f35",
     "tools/vendor/web-ui/js/ui.js": "ea6be1679a9798e968ad4eeca4883aedbbbddc82acd8ae15b9059a6617edd371",
@@ -18,11 +18,11 @@
     "tools/chat/sources.json": "ffb9d4614f768cb0d024ce0f44a5269cabe2295b280ac79c6bd6c77058e10a48"
   },
   "pages": {
-    "tools/html-import/#html-import": "85510c2844c80a36ef1f54467c957d89434ba78d0cefd2c7476410c6ca82d52b",
-    "tools/#maps": "9589badccc5cd1326bf9120d40a5dc418b519d1480010561d9bb64524e8d80fc",
-    "tools/#worlds": "ca2d408631a95c6b65ece34d583666548e1840e4b35b55f9a54e18026f3e5856",
-    "tools/#test-report": "4fa4f5bb2a002e6ee08cbcc54eb1552db63b3b4ec4cb747b1ca35e81d45ee816",
-    "tools/#chat": "37cb81b7d31b5121e973da5aea503513f07d8dfcf64a92ff161dfc8df27816f9",
-    "tools/#gif": "469aca8e9994aff0841d56e1545a3cbb4707c193f45840109a051e10b44df728"
+    "tools/html-import/#html-import": "e45331092e939cbc1284f06d192988d25215d2578c9df83c2b441fb2ca5db65b",
+    "tools/#maps": "4cc601e407ebb61816eb56ed59f7ec847997d4ed48391c63840b149e16671afd",
+    "tools/#worlds": "62370259907135ba1c449003cb89c3a88a734c8eecfded12b9f9cb03754c5560",
+    "tools/#test-report": "684c3a79982ce3fc16199cd2ebde2c10499869d175e49753f2b6c1078d053524",
+    "tools/#chat": "76e1447910ad176494c633ae0980a2a8219cfa305c6709cbc868ec7506f179dc",
+    "tools/#gif": "055306069c2f560f70adf4565587aa5769615fc824cca5617937544d0dd62789"
   }
 }

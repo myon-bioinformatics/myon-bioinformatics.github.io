@@ -2220,7 +2220,7 @@ def test_portfolio_worlds_share_one_engine_and_standalone_stays_self_contained()
     assert page.index(js_link) < page.index('export function bindRpgWorlds') < page.index('js/coordinates.js')
     assert page.index('js/coordinates.js') < page.index("getElementById('tokyo-range')")
     assert page.count('class="ui-button map-point-link"') == 21
-    assert page.count('id="world-switcher"') == page.count('id="world-favorites"') == 1
+    assert page.count('id="world-switcher"') == 1 and 'id="world-favorites"' not in page and "'ui-chrome-fav'" in page   # ⭐ the header's
     for route in ('world', 'school', 'tokyo', 'london', 'paris', 'camera'):     # 🛗 every area's pull-down lists them all; the header has no list
         assert f'<option value="#{route}' in page and f'id="{route}"' in page
     assert 'data-world-nav' not in page and '🧰 道具' not in page
