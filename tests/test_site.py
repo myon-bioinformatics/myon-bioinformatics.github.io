@@ -599,7 +599,7 @@ def test_door_to_door_in_chromium_with_a_gif():
                 page.locator('.ui-door-foot [data-door-select]').select_option(label='🌊 流れの実験室')
                 page.wait_for_url(base + 'tools/#flow')
                 page.wait_for_function(shown + " === '🌊 流れの実験室'")
-                assert page.evaluate(rows)[:2] == [['📍🌊 流れの実験室', '#flow'], ['モニアック式の実験台', '#flow-heading']]   # the chrome's ☰ is the open tool's own
+                assert page.evaluate(rows)[:2] == [['📍🌊 流れの実験室', '#flow'], ['🏛️ モニアック式の実験台', '#flow-heading']]   # the chrome's ☰ is the open tool's own
                 page.click('.ui-chrome [data-menu="spots"] > summary')
                 cam.hold(900)
                 page.click('.ui-chrome [data-menu="spots"] > summary')
