@@ -41,6 +41,31 @@ jobs:
           ref: 0c83e9be76c98d4ffb4f4346aca4639d58d2a099
           path: .test-deps/mcp-toolcall-lab
           persist-credentials: false
+      # 🌊 The flow lab's Python (tests/test_flow_lab.py reads them here as the page reads media/flow/python.json at deploy;
+      # under flow/, so --stage does not build DRAgoWing's own tool from it).
+      - name: Checkout FFSS
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: myon-bioinformatics/FluidFullSpeedSimulation
+          ref: 608efafed1a93b71361c1f97137bcc5c76b3080e
+          path: .test-deps/flow/FluidFullSpeedSimulation
+          persist-credentials: false
+      - name: Checkout DRAgoWing
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: myon-bioinformatics/DRAgoWing
+          ref: 44d49a864b8e3709bec195a5b36223a8904a08d0
+          path: .test-deps/flow/DRAgoWing
+          persist-credentials: false
+      - name: Checkout ONTO exchange data
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: myon-bioinformatics/ONTO
+          ref: 75963496cd543a987614c245445f66bdcb8776c0
+          path: .test-deps/flow/ONTO
+          persist-credentials: false
+      - name: Check the flow lab against the RDF exchange reader
+        run: uv run --locked --only-group test --with 'rdflib==7.6.0' python -m pytest tests/test_flow_lab.py::test_onto_exchange_roundtrip
       - name: Validate portal links
         run: uv run --locked --only-group test python -m pytest tests --junitxml=reports/portal.xml
 
@@ -92,6 +117,25 @@ jobs:
       # 💬 Pyodide (jsDelivr) runs scripts/chat.py with the pinned modules; writes test-results/chat/chat-conversation-<UTC>.gif.
       - name: Check the cross-repo chat in Chromium
         run: python -m pytest tests/test_site.py -k chat_in_chromium -q
+      # 🌊 The flow lab's Python (tests/test_flow_lab.py reads them here as the page reads media/flow/python.json at deploy;
+      # under flow/, so --stage does not build DRAgoWing's own tool from it).
+      - name: Checkout FFSS
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: myon-bioinformatics/FluidFullSpeedSimulation
+          ref: 608efafed1a93b71361c1f97137bcc5c76b3080e
+          path: .test-deps/flow/FluidFullSpeedSimulation
+          persist-credentials: false
+      - name: Checkout DRAgoWing
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: myon-bioinformatics/DRAgoWing
+          ref: 44d49a864b8e3709bec195a5b36223a8904a08d0
+          path: .test-deps/flow/DRAgoWing
+          persist-credentials: false
+      # 🌊 Pyodide (jsDelivr) runs flow_lab.py beside FFSS's engine and DRAgoWing; writes test-results/flow/flow-lab-<UTC>.gif.
+      - name: Check the flow lab in Chromium
+        run: python -m pytest tests/test_flow_lab.py -q
       - name: Checkout the verified Ironmate Studio source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
