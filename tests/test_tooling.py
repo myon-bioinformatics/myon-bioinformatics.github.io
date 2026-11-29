@@ -257,7 +257,7 @@ def test_stagehand_v4_python_surface():
 
 def test_installed_generator_is_the_pinned_commit():
     lock = json.loads((ROOT / 'web-ui-assets.lock.json').read_text())
-    assert lock['schema'] == 'web-ui-generated/2'
+    assert lock['schema'] == 'web-ui-generated/3' and set(lock) == {'schema', 'generator', 'commit', 'outputs'}
     assert assets.installed_commit() == lock['commit'] == assets.pinned_commit()
 
 
@@ -265,10 +265,11 @@ def test_generated_files_match_the_lock_and_are_not_committed(tmp_path):
     payload = assets.generate()
     lock = json.loads((ROOT / 'web-ui-assets.lock.json').read_text())
     ignored = [line for line in (ROOT / '.gitignore').read_text().splitlines() if line.startswith('tools/')]
-    assert set(payload) == set(lock['outputs']) | set(lock['pages'])
+    assert set(lock['outputs']) == {name for name in payload if name.startswith(assets.ASSET_BASE)}   # 🔒 the generator's assets only
     for name, data in payload.items():
         assert not (ROOT / name).exists() or name.startswith(tuple(ignored)), name   # generated at build time, never committed
-        assert hashlib.sha256(data).hexdigest() == {**lock['outputs'], **lock['pages']}[name]   # assets and the demo pages
+        if name in lock['outputs']:
+            assert hashlib.sha256(data).hexdigest() == lock['outputs'][name]
     assets.build(tmp_path)
     for name, data in payload.items():
         if '#' in name:                                                  # 🧰 a #panel of the one screen, not a page of its own
