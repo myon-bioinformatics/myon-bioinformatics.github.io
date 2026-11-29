@@ -379,12 +379,28 @@ def tokyo_survey(points):
             f'{teams}<button type="button" disabled>派遣して報告を受け取る</button> <output></output><ul></ul></details>')
 
 
+def own_words(ui, body: str) -> str:
+    """🏠 ⚙️ The world's own say so: on the screen the header has its 🏠 and ⚙️ (the tools, the whole site), so a world's read "this
+    world's" in every language 🌐 offers (words of its own, ``data-labels``, instead of the shared catalogue's "home" and "settings")."""
+    said = {'home': ('このワールドのホーム', "This world's home", 'Accueil de ce monde', 'Inicio de este mundo', 'Início deste mundo', 'بداية هذا العالم',
+                     '本世界的首页', 'Начало этого мира', 'Beranda dunia ini', 'Start dieser Welt', 'Mwanzo wa ulimwengu huu'),
+            'settings': ('このワールドの設定', "This world's settings", 'Réglages de ce monde', 'Ajustes de este mundo', 'Configurações deste mundo',
+                         'إعدادات هذا العالم', '本世界的设置', 'Настройки этого мира', 'Pengaturan dunia ini', 'Einstellungen dieser Welt',
+                         'Mipangilio ya ulimwengu huu')}
+    for key, start in (('home', r'<a class="ui-world-home"[^>]*\sdata-home\s'), ('settings', r'<details class="ui-world-menu" data-menu="settings"[^>]*><summary\s')):
+        words = dict(zip((code for code, _ in ui.CHROME_LANGS), said[key]))
+        labels = escape(json.dumps(words, ensure_ascii=False, separators=(",", ":")), quote=True)
+        own = f'aria-label="{escape(words["ja"], quote=True)}" title="{escape(words["ja"], quote=True)}" data-labels="{labels}"'
+        body = re.sub(f'({start})aria-label="[^"]*" title="[^"]*" data-t="{key}"', lambda m: m[1] + own, body, count=1)
+    return body
+
+
 def document(ui, world, maps, css_href, js_href, dialogue="", *, dragon_png, dragon_grid, site_words=None):
     specs = {name: world.example_data(name) for name in dict.fromkeys(spec for spec, _ in SPACES.values())}
     sections, tree = [], places(world)
     for spec, data in specs.items():
         route, *aliases = [key for key, (value, _) in SPACES.items() if value == spec]
-        body = world.world_html(data, embedded=True)
+        body = own_words(ui, world.world_html(data, embedded=True))
         if spec == 'cities':
             points = maps.tokyo_points(data)
             body = tokyo_survey(points) + maps.tokyo_links(ui, body, points)
