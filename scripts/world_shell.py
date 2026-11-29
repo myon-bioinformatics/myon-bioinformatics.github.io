@@ -85,7 +85,7 @@ CSS = """
 #world-relics-menu li{padding:.3rem .5rem}
 #world-relics-menu li a{padding:0}
 #world-relics-menu small{display:block}
-[data-world-shell] .ui-board,.ui-chrome>.ui-board[data-world-away]{display:none!important}
+[data-world-shell] .ui-board,.ui-chrome>.ui-board[data-world-away],[data-world-shell] .ui-world-lang{display:none!important}
 """
 
 JS = r"""
@@ -95,7 +95,6 @@ const spaces=JSON.parse(shell.dataset.worldSpaces);   // [[route, scene, label]]
 const menu=shell.querySelector('#world-switcher');
 const cities=shell.querySelector('#cities-map');
 const cityFloors=spaces.filter(([,scene])=>scene==='cities').map(([name])=>name);
-const favorites=shell.querySelector('#world-favorites');
 const linked=new Map(spaces.map(([name,scene,label])=>[name,{scene,label}]));
 const base=JSON.parse(shell.dataset.playerBase);
 const player={exp:0,hp:base.hp,mp:base.mp,stamina:base.stamina,schoolSolved:new Set(),surveyed:new Set()};
@@ -164,12 +163,15 @@ shell.addEventListener('toggle',event=>{
  const lesson=answer.dataset.schoolAnswer;
  if(!player.schoolSolved.has(lesson)){player.schoolSolved.add(lesson);player.exp+=1;showPlayer()}
 },true);
-function route(){
- const hash=location.hash.slice(1), spot=document.getElementById(hash);
- const inside=spot?.closest('[data-world-space]')?.dataset.worldSpace;
+// 🧭 the area a #name is in (an area itself, a spot of a world, a point of a city) and, for a city, its point
+function where(hash){
+ const inside=document.getElementById(hash)?.closest('[data-world-space]')?.dataset.worldSpace;
  const cityPoint=inside==='cities'?cities.querySelector('.ui-floor a[href="#'+CSS.escape(hash)+'"]'):null;
  const floor=cityPoint?.closest('.ui-floor')?.dataset.floor;
- const name=linked.has(hash)?hash:inside==='cities'?(floor||'tokyo'):spaces.find(([,scene])=>scene===inside)?.[0]||'world';
+ return {name:linked.has(hash)?hash:inside==='cities'?(floor||'tokyo'):spaces.find(([,scene])=>scene===inside)?.[0]||'world',cityPoint};
+}
+function route(){
+ const {name,cityPoint}=where(location.hash.slice(1));
  const entry=linked.get(name),scene=entry.scene;
  shell.dataset.worldRoute=name;
  for(const panel of panels)panel.hidden=panel.dataset.worldSpace!==scene;
@@ -198,19 +200,25 @@ shell.addEventListener('change',e=>{
  if(radio&&!radio.checked){radio.checked=true;radio.dispatchEvent(new Event('change',{bubbles:true}));}
  here();
 },true);
-function listFavorites(){
- const links=new Map();
- for(const a of shell.querySelectorAll('.ui-world-favs a')){
-   const href=a.getAttribute('href');
-   if(links.has(href))continue;
-   const link=document.createElement('a');link.href=href;
-   link.textContent=a.textContent.trim().replace(/🛗$/, '').trim();
-   links.set(href,link);
- }
- favorites.replaceChildren(...(links.size?[...links.values()]:['まだありません']));
+// ⭐ One ⭐: each world keeps its own stars (its ☰ ☆) and the shell lays them under the header's ⭐ (ui-chrome-fav) as "area › place".
+// A ★ taken off there (one the header listed) is taken off in the world too; the worlds' own ⭐ lists stay hidden.
+const told=new Map(),header=document.querySelector('[data-ui-chrome] .ui-world-favs'),hashes=()=>new Set([...header.querySelectorAll('a')].map(a=>a.hash));
+let listed=header?hashes():new Set();   // what the header lists: a ★ gone from it was taken off there
+const star=(href,label,on)=>document.dispatchEvent(new CustomEvent('ui-chrome-fav',{detail:{href,label,on}}));
+const words=a=>[...a.childNodes].filter(n=>!n.classList?.contains('ui-world-arrow')).map(n=>n.textContent).join('').trim().replace(/🛗$/,'').trim();   // the place, not the way to it
+function tellStars(){
+ const now=new Map();
+ for(const a of shell.querySelectorAll('.ui-world-favs a')){const href=a.getAttribute('href');
+  if(!now.has(href))now.set(href,linked.get(where(href.slice(1)).name).label+' › '+words(a))}
+ for(const[href,label]of now)if(!told.has(href))star(href,label,true);
+ for(const href of told.keys())if(!now.has(href))star(href,'',false);
+ told.clear();for(const[href,label]of now)told.set(href,label);
 }
-const observe=new MutationObserver(listFavorites);
+const observe=new MutationObserver(tellStars);
 for(const list of shell.querySelectorAll('.ui-world-favs'))observe.observe(list,{childList:true});
+if(header)new MutationObserver(()=>{const now=hashes();
+ for(const href of told.keys())if(listed.has(href)&&!now.has(href))[...shell.querySelectorAll('.ui-world-favs a')].find(a=>a.getAttribute('href')===href)?.parentElement.querySelector('.ui-world-star')?.click();
+ listed=now}).observe(header,{childList:true});
 for(const panel of menu.querySelectorAll('details')){
  panel.addEventListener('toggle',()=>{if(panel.open)for(const other of menu.querySelectorAll('details[open]'))if(other!==panel)other.open=false;});
  panel.addEventListener('click',e=>{if(e.target.closest('a'))panel.open=false;});
@@ -240,13 +248,14 @@ const relicObserver=new MutationObserver(syncRelics);
 for(const {spot,flag} of relics)if(spot)relicObserver.observe(spot,{attributeFilter:[flag]});
 addEventListener('hashchange',route);
 shell.addEventListener('world-location',route);
-route();listFavorites();syncRelics();
+route();tellStars();syncRelics();
 """
 
+# The header leads; it runs after the world's engine (world.js binds every board and 🌐 as it loads).
 # 📟 One board: while the world shows, the open space's own board (TRAVEL, INFO, PARALLEL: its clock, "in N min", its gauge) stands in
-# the common header's board's place; that board steps aside and comes back when another tool or space opens. It runs after the
-# world's engine (world.js binds every board as it loads), so each board keeps its clock wherever it stands.
-BOARD_JS = r"""
+# the common header's board's place; that board steps aside and comes back when another tool or space opens.
+# 🌐 One 🌐, the header's: every world follows it (ui-lang), now and on each change; their own 🌐 is hidden here (CSS).
+HEADER_JS = r"""
 const shell=document.querySelector('[data-world-shell]'),head=document.querySelector('[data-ui-chrome]'),own=head?.querySelector(':scope>.ui-board');
 const boards=[...shell.querySelectorAll('[data-world-space]')].map(p=>p.querySelector('.ui-board')).filter(Boolean).map(b=>[b,b.parentNode,b.nextSibling]);
 function oneBoard(){
@@ -255,6 +264,9 @@ function oneBoard(){
  own.toggleAttribute('data-world-away',!!open);
 }
 if(own){addEventListener('hashchange',oneBoard);shell.addEventListener('world-location',oneBoard);document.addEventListener('ui-chrome-view',oneBoard);oneBoard()}
+const tongue=head?.querySelector('[data-lang]'),follow=lang=>{for(const s of shell.querySelectorAll('[data-world-space] [data-lang]'))   // set as a person would
+ if(lang&&s.value!==lang&&[...s.options].some(o=>o.value===lang)){s.value=lang;s.dispatchEvent(new Event('change',{bubbles:true}))}};
+if(tongue){document.addEventListener('ui-lang',e=>follow(e.detail?.lang));follow(tongue.value)}
 """
 
 
@@ -388,7 +400,6 @@ def document(ui, world, maps, css_href, js_href, dialogue="", *, dragon_png, dra
               '<strong id="world-space-name">🌍 ワールド</strong>'
               + '<details><summary>🧑 主人公</summary><div data-player-stats></div></details>'
               + relic_menu(world, specs.values()) +
-              '<details><summary>⭐ お気に入り</summary><div id="world-favorites">まだありません</div></details>'
               f'<details data-world-guide><summary>📖 攻略ガイド</summary><div>{exploration_scroll_guide(world)}</div></details>'
               '</nav></div></header>')
     knowledge = json.dumps(dialogue_graph(world), ensure_ascii=False, separators=(",", ":")).replace("<", r"\u003c")
@@ -398,7 +409,7 @@ def document(ui, world, maps, css_href, js_href, dialogue="", *, dragon_png, dra
     base = escape(json.dumps(world.PLAYER_BASE), quote=True)
     body = (f'<main><div data-world-shell data-world-spaces="{spaces}" data-player-base="{base}">' + sprite + header + ''.join(sections) + '</div></main>'
             + ui.module_script(JS) + f'<script type="module" src="{js_href}"></script>'
-            + ui.module_script(f'import "{js_href}";\n' + dialogue + world.world_game_modules(specs.values(), "./vendor/web-ui/js/records.js")) + maps.tokyo_modules(ui) + ui.module_script(BOARD_JS))
+            + ui.module_script(f'import "{js_href}";\n' + dialogue + world.world_game_modules(specs.values(), "./vendor/web-ui/js/records.js")) + maps.tokyo_modules(ui) + ui.module_script(HEADER_JS))
     css = ''.join(world.world_css(data, base=False) for data in specs.values()) + f'@layer components{{{CSS}}}'
     page = ui.render_document(title='🌍 ワールド', theme='modern', trusted_html=body, css=ui.bundled_css())
     return page.replace('</head>', f'<link rel="stylesheet" href="{css_href}"><style>{css}</style></head>', 1)
