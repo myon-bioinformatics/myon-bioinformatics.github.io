@@ -218,8 +218,11 @@ def test_flow_lab_shows_every_ffss_scene_and_every_dragowing_figure(tmp_path):
               {"id": "D99", "icon": "🫥", "scene": "missing", "fluid": "water", "file": "D99_missing_water.gif"}]   # not written
     (ffss / "fluidfullspeedsimulation.py").write_text(
         "import sys, pathlib, json\n"
+        "HUB_FLOWS = {'gold': {'icon': '🪙', 'unit': 't'}}\n"
+        "export_ttl = lambda kind: '<urn:ffss:tank:vault> <urn:ffss:field:volume> 128.0 .\\n'\n"
         "a = sys.argv[1:]\n"
-        "if a[0] == 'run': pathlib.Path(a[a.index('--jsonl') + 1]).write_text('{\"id\": \"%s\", \"run\": \"x\"}\\n' % a[1])\n"
+        "if not a: pass                                                # 🏛️ imported by name (the lab's circuits)\n"
+        "elif a[0] == 'run': pathlib.Path(a[a.index('--jsonl') + 1]).write_text('{\"id\": \"%s\", \"run\": \"x\"}\\n' % a[1])\n"
         "else:\n"
         "    assert '--only' not in a                                   # every demo, none picked\n"
         "    out = pathlib.Path(a[a.index('--out-dir') + 1]); out.mkdir(parents=True)\n"
@@ -232,51 +235,34 @@ def test_flow_lab_shows_every_ffss_scene_and_every_dragowing_figure(tmp_path):
         "assert pathlib.Path(a[a.index('--ffss') + 1]).read_text().count('\\n') == 3   # E30, E31 and E32 records\n"
         "svg = pathlib.Path(a[a.index('--out') + 1]) / 'svg'; svg.mkdir(parents=True)\n"
         "for f in ('F03_losses', 'F09_blood-flow'): (svg / (f + '.svg')).write_text('<svg/>')\n", encoding="utf-8")
+    for name in ("moniac_engine.py", "fixedq.py", "fluids.py"):
+        (ffss / name).write_text(f"# {name}\n", encoding="utf-8")
     receipt = PAGES.collect_flow(tmp_path / "site", ffss, dragowing, {"ffss": "a" * 40, "dragowing": "b" * 40})
+    assert receipt["presets"] == [{"label": "🏛️ 🪙 gold", "ttl": '<urn:ffss:tank:vault> <urn:ffss:field:volume> 128.0 .\n'
+                                   '<urn:ffss:spec> <urn:ffss:field:icon> "🪙" .\n<urn:ffss:spec> <urn:ffss:field:title> "gold" .\n'
+                                   '<urn:ffss:spec> <urn:ffss:field:unit> "t" .\n'}]
+    python = json.loads((tmp_path / "site/media/flow/python.json").read_text(encoding="utf-8"))
+    assert receipt["python"] == sorted(python) == ["dragowing.py", "fixedq.py", "flow_lab.py", "fluids.py", "moniac_engine.py"]
+    assert python["flow_lab.py"] == (ROOT / "scripts/flow_lab.py").read_text(encoding="utf-8")   # 🐍 the page runs this file
     assert [d["id"] for d in receipt["demos"]] == ["D01", "D13", "D24"] and receipt["figures"] == ["F03_losses", "F09_blood-flow"]
     assert (tmp_path / "site/media/flow/D13.gif").read_bytes() == b"GIF89aD13"
     rendered = PAGES.render_flow(ui, tmp_path / "site")
     page = rendered["tools/#flow"].decode()                                            # 🧰 a #panel, built for tools/
     records = rendered[PAGES.FLOW_MARKDOWN].decode()
-    assert 'id="workbench"' in page and 'src="./flow/rig.mjs"' in page
+    assert 'id="workbench"' in page and "/flow/rig.mjs" not in page and "knowledge-" not in page   # 🏛️ one lab, no JS file of its own
     assert 'href="#records"' in page and 'href="./flow/records.md"' in page and "⏸" not in page
-    assert 'src="./flow/knowledge.mjs"' in page and 'id="knowledge-flow"' in page
-    assert b"export function parseGraph" in rendered[PAGES.KNOWLEDGE_FLOW_JS]
-    assert set(rendered) == {"tools/#flow", PAGES.FLOW_MARKDOWN, PAGES.FLOW_RIG_JS, PAGES.KNOWLEDGE_FLOW_JS}   # 📜 one page: the records are its #records
+    config = json.loads(page.partition('id="flow-config">')[2].partition("</script>")[0])
+    assert config["sources"] == "../media/flow/python.json" and config["pyodide"] == PAGES._chat().RUNTIME["pyodide"]
+    assert [p["label"] for p in config["presets"]] == ["💧 水", "🪙 金", "💴 通貨", "🍜 そうめん", "🧠 概念", "🏛️ 🪙 gold"]
+    assert set(rendered) == {"tools/#flow", PAGES.FLOW_MARKDOWN}                        # 📜 one page: the records are its #records
     archive = page[page.index('<div id="records">'):]
-    assert archive.count('loading="lazy"') == 3 + 2 and page.count("media/flow/") == 3 + 2  # every picture waits for the scroll
+    assert archive.count('loading="lazy"') == 3 + 2 and page.count("media/flow/") == 3 + 2 + 1  # every picture waits for the scroll; 🐍
     for record in (archive, records):
         assert record.index("D24.gif") < record.index("F09_blood-flow.svg") < record.index("ほかの図") < record.index("F03_losses.svg")
         assert "🍷 D13 pythagorean-cup · poison-water" in record
     assert "🎞 3 場面" in page and "2 図" in page and "FFSS aaaaaaa" in page and "/tree/" + "b" * 40 in page
     staged = shell_panel("flow")                                                         # 🧰 a #panel of the one screen
     assert "⏸ このビルドでは記録していない" in staged and "media/flow/" not in staged
-
-
-def test_flow_rig_conserves_material(tmp_path):
-    import shutil
-    import pysaiyanweboo as ui
-
-    node = shutil.which("node")
-    if node is None:
-        pytest.skip("Node is required for the flow rig model")
-    module = tmp_path / "rig.mjs"
-    module.write_bytes(PAGES.render_flow(ui)[PAGES.FLOW_RIG_JS])
-    script = tmp_path / "check.mjs"
-    script.write_text("""
-import assert from 'node:assert/strict';
-import {flowStep} from './rig.mjs';
-let state = {source: 100, middle: 0, sink: 0};
-assert.deepEqual(flowStep(state, 5, 2), {source: 95, middle: 3, sink: 2});
-assert.deepEqual(flowStep(state, -1, 500), state);
-for (let sec = 0; sec < 70; sec++) {
-  state = flowStep(state, 5, 2);
-  assert.equal(state.source + state.middle + state.sink, 100);
-  assert(Object.values(state).every(amount => amount >= 0));
-}
-assert.deepEqual(state, {source: 0, middle: 0, sink: 100});
-""", encoding="utf-8")
-    subprocess.run([node, str(script)], check=True, timeout=15)
 
 
 def test_repository_map_reads_each_lock_and_aois_subtrees(tmp_path):

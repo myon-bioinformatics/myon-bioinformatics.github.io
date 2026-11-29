@@ -97,7 +97,7 @@ proxy. The link target remains the stable `/evidence/latest/desktop.png` URL.
 | 💬 横断チャット | Markdown・ASCII アート・圧縮・JSON 索引・🧯 triage・🔌 MCP を Python で。🤖 LLM も呼ぶ。 | このサイト | [開く](https://myon-bioinformatics.github.io/tools/#chat) |
 | 🧭 統合運用 | リポジトリ横断の運用ダッシュボード：CI の失敗・競合・未解決レビュー、監査と依存、実行手順、記録と差分。 | myon-bioinformatics | [開く](https://myon-bioinformatics.github.io/myon-bioinformatics/) |
 | 🎞 GIF工房 | 手持ちの画像を並べて GIF に。端末の中で完結し、画像はどこにも送らず保存もしない。 | このサイト | [開く](https://myon-bioinformatics.github.io/tools/#gif) |
-| 🌊 流れの実験室 | FFSS の全場面を 🌊 動く像で、DRAgoWing の全図を 📊 静止図で。水回り・そうめん・お金・からだ・火力まで。 | このサイト | [開く](https://myon-bioinformatics.github.io/tools/#flow) |
+| 🌊 流れの実験室 | 📜 TTL の槽と管を 🐍 FFSS が流す実験台（💧🪙💴🍜🧠・2D / 3D）と、FFSS の全場面・DRAgoWing の全図。 | このサイト | [開く](https://myon-bioinformatics.github.io/tools/#flow) |
 | 🧠 リポジトリ地図 | どのリポジトリがどのファイルを写して使うか。vendor.lock.json と Aoi の subtree から公開ごとに描き直す。 | このサイト | [開く](https://myon-bioinformatics.github.io/tools/#repo-map) |
 <!-- /🧰 tools -->
 
@@ -342,6 +342,17 @@ add_site_chrome(page, 'index.html', {'🔗': {'label': 'リンク', 'label_en': 
 uv run --locked --only-group pages python scripts/chat.py "/flow 入力, 履歴 > 圧縮 > 出力"      # 💬 the same reply in the shell
 uv run --locked --only-group pages python scripts/project_pages.py --record .generated-site  # 📼 every card's recording: 🔎 the cross-repo index (GITHUB_TOKEN), 🌊, 🧠, 🧰
 uv run --locked --only-group browser python -m pytest tests/test_site.py -k chat_in_chromium   # 🎞 test-results/chat/chat-conversation-<UTC>.gif（/ask は 1.2 MB の stories260K で。CHAT_MIRROR=DIR で通信なし）
+```
+
+### 🌊 流れの実験室
+
+🏛️ モニアック式の実験台と 🧠 知識の流れは 1 つの回路です。📜 TTL の槽（`<urn:ffss:tank:…>`）と管（`<urn:ffss:link:…>`、`f:rate`・`f:tau`…）を、ページの中の Pyodide が 🐍 [`scripts/flow_lab.py`](scripts/flow_lab.py) を通して FFSS の `moniac_engine.py` でそのまま流し、DRAgoWing の `graph_figure` が 2D / 3D で描きます。概念の関係（`ex:A ex:関連 ex:B`）は両向きの弁、ONTO の Turtle はそのまま貼れます。🎛 つまみ（TTL の係数）を流しながら変えても総量は ⚖️ ±0。どの Python も公開時に記録した FFSS・DRAgoWing のもの（`media/flow/python.json`）で、💴🪙⛏️ の検証済みの回路も FFSS の TTL のまま並びます。
+
+![The flow lab in Chromium: Pyodide runs flow_lab.py beside FFSS's engine — the bench stepped, a knob turned while it flows, a tank stimulated, 3D, then concepts flowing](docs/evidence/flow-lab.gif)
+
+```sh
+uv run --locked --only-group test python -m pytest tests/test_flow_lab.py                          # 🐍 CPython（.test-deps/ に FFSS・DRAgoWing）
+uv run --locked --only-group browser python -m pytest tests/test_flow_lab.py -k chromium          # 🎞 test-results/flow/flow-lab-<UTC>.gif（CHAT_MIRROR=DIR で通信なし）
 ```
 
 ### 🌍 ワールド

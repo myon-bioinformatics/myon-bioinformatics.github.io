@@ -41,6 +41,21 @@ jobs:
           ref: 0c83e9be76c98d4ffb4f4346aca4639d58d2a099
           path: .test-deps/mcp-toolcall-lab
           persist-credentials: false
+      # 🌊 The flow lab's Python (tests/test_flow_lab.py reads them here as the page reads media/flow/python.json at deploy).
+      - name: Checkout FFSS
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: myon-bioinformatics/FluidFullSpeedSimulation
+          ref: 5774c53ae1341b9ddebb8bdd2f06de773c9a4c99
+          path: .test-deps/FluidFullSpeedSimulation
+          persist-credentials: false
+      - name: Checkout DRAgoWing
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: myon-bioinformatics/DRAgoWing
+          ref: 51c2fd507c0ec08d9cd1021deda13028d0aac253
+          path: .test-deps/DRAgoWing
+          persist-credentials: false
       - name: Validate portal links
         run: uv run --locked --only-group test python -m pytest tests --junitxml=reports/portal.xml
 
@@ -92,6 +107,24 @@ jobs:
       # 💬 Pyodide (jsDelivr) runs scripts/chat.py with the pinned modules; writes test-results/chat/chat-conversation-<UTC>.gif.
       - name: Check the cross-repo chat in Chromium
         run: python -m pytest tests/test_site.py -k chat_in_chromium -q
+      # 🌊 The flow lab's Python (tests/test_flow_lab.py reads them here as the page reads media/flow/python.json at deploy).
+      - name: Checkout FFSS
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: myon-bioinformatics/FluidFullSpeedSimulation
+          ref: 5774c53ae1341b9ddebb8bdd2f06de773c9a4c99
+          path: .test-deps/FluidFullSpeedSimulation
+          persist-credentials: false
+      - name: Checkout DRAgoWing
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: myon-bioinformatics/DRAgoWing
+          ref: 51c2fd507c0ec08d9cd1021deda13028d0aac253
+          path: .test-deps/DRAgoWing
+          persist-credentials: false
+      # 🌊 Pyodide (jsDelivr) runs flow_lab.py beside FFSS's engine and DRAgoWing; writes test-results/flow/flow-lab-<UTC>.gif.
+      - name: Check the flow lab in Chromium
+        run: python -m pytest tests/test_flow_lab.py -q
       - name: Checkout the verified Ironmate Studio source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
