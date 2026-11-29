@@ -538,11 +538,15 @@ def test_the_screen_carries_the_site_chrome_once_and_every_door_is_a_panel():
             target = (SITE / name).parent / path
             assert (target / 'index.html' if path.endswith('/') else target).resolve().is_file(), (name, href)
         doors = re.findall(r'<option value="([^"]+)"( selected disabled)?>([^<]+)</option>', page[page.index('<div class="ui-door-foot">'):page.index(module[1])])
-        assert doors[0] == (f'{prefix}index.html#tools', '', '🏠 Tools') and [href for href, _, _ in doors[1:1 + len(rows)]] == [href for href, _ in rows], name   # 🚪 = 🏠 + the tools
-        assert not any(mark for _, mark, _ in doors) and len(doors) == 1 + len(rows), name   # 🧰 each #panel is a door; the screen marks the open one
+        front = [prefix + door['href'][2:] if door['href'].startswith('./') else door['href'] for door in PAGES.front_doors()]
+        assert doors[0] == (f'{prefix}index.html#tools', '', '🏠 Tools') and [href for href, _, _ in doors[1:]] == front, name   # 🚪 = 🏠 + every page one step from the front page
+        assert {href for href, _ in rows} <= set(front) and not any(mark for _, mark, _ in doors), name   # 🧰 each #panel is a door; the screen marks the open one
+        foot = page[page.index('<div class="ui-door-foot">'):page.index(module[1])]                  # 🧭 named by the headings above its link
+        assert '<optgroup label="🧰 Tools">' in foot and f'<option value="{prefix}tools/#tokyo">🪐 仮想・拡張エリア › 🗼 パラレル東京</option>' in foot, name
+        assert '<optgroup label="🚀 Projects">' in foot and '<option value="https://myon-bioinformatics.github.io/Aoi/">Aoi › 🌐 Pages</option>' in foot, name
         assert {urlparse(href).fragment for href, _ in rows if href.startswith('../tools/#')} <= {*re.findall(r'<section id="([^"]+)"[^>]*\bdata-ui-view', full),
                                                                                                 *' '.join(re.findall(r'\bdata-routes="([^"]*)"', full)).split(), *PageParser.of(full).ids}, name
-        assert len({words.split(' ')[0] for _, _, words in doors}) == len(doors), name                    # one emoji, one panel
+        assert len({place['label'].split(' ')[0] for place in PAGES.tools_places(prefix)}) == len(rows), name   # one emoji, one panel (a project's links share theirs)
     screen = (SITE / PAGES.SHELL_PAGE).read_text(encoding='utf-8')                  # 🔗 an emoji a page adds for its own use: the front page's
     assert '>🔗</summary>' in (SITE / 'index.html').read_text(encoding='utf-8') and '>🔗</summary>' not in screen
     assert 'aria-label="パラレル都市"' not in screen                                 # 🧰 the screen adds none: 🚪 lists every place
@@ -1874,6 +1878,7 @@ def test_a_tool_page_board_reads_its_card():
     site = PAGES.tools_site('../../')
     assert site['items'][0]['text'] == PAGES.load_module('front_page', 'scripts/front_page.py').PORTAL[0]['title'] and site['home'] == '../../index.html#tools'
     assert PAGES.tools_site('./', home=False)['home'] is False and site['door'][0]['href'] == '../../index.html#tools'
+    assert {'emoji': '🗼', 'label': 'パラレル東京', 'href': '../../tools/#tokyo', 'path': ['🧰 Tools', '🪐 仮想・拡張エリア']} in site['door']   # 🚪 the front page's own links
     page = '<!doctype html><html lang="en"><head><meta name="description" content="一つ目。二つ目！ Third one. markdown.py は切らない。五つ目。"><title>T</title></head><body><main></main></body></html>'
     items = re.findall(r'<span class="ui-board-item">([^<]*)</span>', PAGES.add_site_chrome(page, 'tools/index.html', title='MYON'))
     assert items[:3] == ['一つ目。', '二つ目！', 'Third one.'] and items[3].endswith(site['items'][0]['text'].partition(' ')[2]) and len(items) <= 12
@@ -1945,8 +1950,21 @@ def test_portfolio_worlds_share_one_engine_and_standalone_stays_self_contained()
     assert page.index('js/coordinates.js') < page.index("getElementById('tokyo-range')")
     assert page.count('class="ui-button map-point-link"') == 21
     assert page.count('id="world-switcher"') == page.count('id="world-favorites"') == 1
-    for route in ('world', 'school', 'tokyo', 'london', 'paris', 'camera'):
-        assert f'href="#{route}"' in page and f'id="{route}"' in page
+    for route in ('world', 'school', 'tokyo', 'london', 'paris', 'camera'):     # 🛗 every area's pull-down lists them all; the header has no list
+        assert f'<option value="#{route}' in page and f'id="{route}"' in page
+    assert 'data-world-nav' not in page and '🧰 道具' not in page
+    shell = PAGES.load_module('world_shell', 'scripts/world_shell.py')     # 🛗 🚪 one list of the world's places (SPACES and their specs' floors)
+    tree = shell.places(world)
+    assert [place['route'] for place in tree] == list(shell.SPACES) and [floor['label'] for floor in tree[0]['floors']][-1] == '📷 実空間×仮想'
+    assert not any(place['floors'] for place in tree if place['spec'] == 'cities')                        # a city is an area: a floor of the shared map
+    lift = shell.lift_options(tree, 'school')
+    for row in ('<option value="#world:forest">🌍 村 › 🌲 森</option>', '<option value="classroom">🏫 学校 › 教室</option>',     # its own floors: the engine's values
+                '<option value="#tokyo">🗼 パラレル東京</option>', '<option value="#camera:2f">🎬 カメラ › 2F</option>'):
+        assert row in lift and page.count(row) >= 1, row
+    assert '<option value="london">🎡 Reverse London</option>' in shell.lift_options(tree, 'cities')
+    assert set(re.findall(r'value="(.)', shell.lift_options(tree, None))) == {'#'} and page.count('<select class="ui-world-goto" data-world-lift') == 1   # 🎬 the camera's world has no pull-down: the shell's
+    front = PAGES._front_module()
+    assert front._places == {place['route']: place['label'] for place in tree} | {'overworld-spot-real-gate': '📷 実空間×仮想'}   # 🪐 the card links the same places
     standalone = world.world_document(world.example_data('school'))
     assert world.world_base_css() in standalone and ui.module_script(world.WORLD_JS) in standalone
     assert 'worlds/' not in standalone

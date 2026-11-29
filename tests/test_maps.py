@@ -287,9 +287,9 @@ def test_world_shell_routes_and_shared_favorites(site, browser, width):
     path = site[1] + '/tools/'                                            # 🧰 the world: a panel of the one screen
     space = page.locator('[data-world-shell]')
 
-    def choose(name):
-        page.locator('[data-world-nav] summary').click()
-        page.locator(f'[data-world-nav] [href="#{name}"]').click()
+    def choose(name):                                                     # 🛗 the one list: an area (a city of this map by its own value)
+        lift = page.locator('[data-world-space]:not([hidden]) .ui-world-goto')
+        lift.select_option(name if lift.locator(f'option[value="{name}"]').count() else lift.locator(f'option[value^="#{name}"]').first.get_attribute('value'))
         expect(space).to_have_attribute('data-world-route', name)
 
     try:
@@ -325,8 +325,8 @@ def test_world_shell_routes_and_shared_favorites(site, browser, width):
         page.reload()
         page.get_by_text('⭐ お気に入り', exact=True).click()
         expect(page.locator('#world-favorites a')).to_have_count(2)
-        page.get_by_text('🧰 道具', exact=True).click()
-        expect(page.locator('#world-switcher a[href="#maps"]')).to_be_visible()   # 🧰 the map: a panel of the same screen
+        assert page.locator('#world-switcher summary').all_text_contents() == ['⭐ お気に入り', '📖 攻略ガイド']   # no ☰ or 🧰 of its own: 🛗 and 🚪 move
+        assert page.locator('[data-world-space]:not([hidden]) .ui-world-goto option').all_text_contents()[:3] == ['🌍 村 › 🌱 草原', '🌍 村 › 🌲 森', '🌍 村 › ⛰️ 山']
         choose('camera')
         expect(page.locator('#demo-shots')).to_be_visible()
         choose('world')
@@ -772,8 +772,7 @@ def test_fake_paris_rescue_in_the_tools_shell(site, browser, width):
         expect(dialog).to_contain_text('小火スパーク')
         dialog.get_by_role('button', name='退避').click()
         expect(dialog).to_be_hidden()
-        page.locator('[data-world-nav] summary').click()
-        page.locator('[data-world-nav] [href="#tokyo"]').click()
+        page.locator('[data-world-space]:not([hidden]) .ui-world-goto').select_option('tokyo')
         expect(page.locator('[data-world-shell]')).to_have_attribute('data-world-route', 'tokyo')
         expect(world.locator('[data-rescue-hero]')).to_be_hidden()
         assert module_responses['/tools/worlds/world.js'] == 200
@@ -801,8 +800,7 @@ def test_osaka_detective_in_the_tools_shell(site, browser, width):
         drop = world.locator('[data-detective-id="drop-takoyaki"]')
         drop.click()
         expect(drop).to_have_attribute('data-detective-collected', 'true')
-        page.locator('[data-world-nav] summary').click()
-        page.locator('[data-world-nav] [href="#paris"]').click()
+        page.locator('[data-world-space]:not([hidden]) .ui-world-goto').select_option('paris')
         expect(space).to_have_attribute('data-world-route', 'paris')
         expect(world.locator('[data-detective-hero]')).to_be_hidden()
         expect(world.locator('[data-rescue-hero]')).to_be_visible()

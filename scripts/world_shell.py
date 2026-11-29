@@ -1,8 +1,10 @@
 """The Portfolio's one published world. Individual specs and standalone exports stay in world.py."""
 import json
+import re
 from html import escape
 
-# Public fragments are stable and independent of the map engine's internal IDs.
+# Public fragments are stable and independent of the map engine's internal IDs. 🛗 🚪 The areas, named once: ``places`` adds
+# their floors, and everything that moves between them reads that one list.
 SPACES = {
     'world': ('overworld', '🌍 村'),
     'school': ('school', '🏫 学校'),
@@ -13,6 +15,40 @@ SPACES = {
     'camera': ('world', '🎬 カメラ'),
 }
 
+
+
+def places(world) -> list[dict]:
+    """🛗 🚪 The one list of the world's places, from ``SPACES`` and the floors of their specs (nothing is named twice): each area
+    as ``{'route', 'label', 'spec', 'floors'}``, ``floors`` its spec's floors as ``{'id', 'label', 'href'}`` (📷 before a floor that
+    shows the camera behind it; ``href``, the #name that opens it from outside: its first spot's, when it has one). Areas that
+    share one spec are its floors themselves (the cities): they have none of their own. 🛗 lists them all (``lift_options``), the
+    🪐 card links the areas and the 📷 floors (front_page.py), and 🚪 reads the card."""
+    shared = [spec for spec, _ in SPACES.values()]
+    tree = []
+    for route, (spec, label) in SPACES.items():
+        data = world.world_validate(world.example_data(spec))
+        floors = [] if shared.count(spec) > 1 else [
+            {'id': floor['id'], 'label': ('📷 ' if floor.get('real') else '') + floor['label'],
+             'href': f'{data["id"]}-spot-{floor["spots"][0]["id"]}' if floor.get('spots') else None, 'real': bool(floor.get('real'))}
+            for floor in data['floors']]
+        tree.append({'route': route, 'label': label, 'spec': spec, 'floors': floors})
+    return tree
+
+
+def lift_options(tree: list[dict], spec: str | None) -> str:
+    """🛗 The one pull-down every area carries: each area, then its floors (``🌍 村 › 🌲 森``). In the section of ``spec`` its own
+    floors keep the map engine's values (a floor's id: the engine moves there); another area's are ``#route`` or ``#route:floor``,
+    which the shell follows (JS: the area's section opens, then its floor). ``spec=None``: a section whose world has no pull-down
+    of its own (the camera's): every row is the shell's."""
+    rows = []
+    for place in tree:
+        own, area = place['spec'] == spec, escape(place['label'])
+        if not place['floors']:                                            # an area that is one floor of a shared spec (a city)
+            rows.append((place['route'] if own else '#' + place['route'], area))
+        rows += [(floor['id'] if own else f'#{place["route"]}:{floor["id"]}', f'{area} › {escape(floor["label"])}') for floor in place['floors']]
+    return ''.join(f'<option value="{value}">{label}</option>' for value, label in rows)
+
+
 CSS = """
 [data-world-shell]:not([data-world-route="osaka"]) [data-city-item="osaka"],
 [data-world-shell]:not([data-world-route="paris"]) [data-city-item="paris"],
@@ -20,6 +56,7 @@ CSS = """
 [data-world-space][hidden],[data-world-shell] [data-menu="favorites"],
 [data-world-route]:not([data-world-route="tokyo"]) :is(#tokyo-range,#area-return){display:none!important}
 [data-world-shell]>header{position:sticky;top:0;z-index:10;background:var(--ui-bg)}
+[data-world-space]>.ui-world-foot .ui-world-goto-wrap{display:flex}
 [data-world-space]{position:relative;isolation:isolate;scroll-margin-top:5rem}
 .world-switcher .ui-world-tools{flex-wrap:wrap;gap:.35rem}
 .world-switcher details{position:relative}
@@ -37,26 +74,25 @@ CSS = """
 #cities-map .ui-spot[data-reaction]::after{font-size:1rem}
 .ui-spot[data-show="flip"][data-reaction]::after{content:attr(data-reaction)}
 .world-switcher a{display:block;padding:.5rem;color:var(--ui-fg)}
-.world-switcher [aria-current="location"]{font-weight:bold;text-decoration:underline}
 .world-switcher .ui-world-tools>*{flex-shrink:0}
 """
 
 JS = r"""
 const shell=document.querySelector('[data-world-shell]');
 const panels=[...shell.querySelectorAll('[data-world-space]')];
-const nav=[...shell.querySelectorAll('[data-world-nav] a')];
+const spaces=JSON.parse(shell.dataset.worldSpaces);   // [[route, scene, label]]: SPACES, the one list (🛗 moves between them)
 const menu=shell.querySelector('#world-switcher');
 const cities=shell.querySelector('#cities-map');
-const cityFloors=[...nav].filter(a=>a.dataset.scene==='cities').map(a=>a.hash.slice(1));
+const cityFloors=spaces.filter(([,scene])=>scene==='cities').map(([name])=>name);
 const favorites=shell.querySelector('#world-favorites');
-const linked=new Map(nav.map(a=>[a.hash.slice(1),a]));
+const linked=new Map(spaces.map(([name,scene,label])=>[name,{scene,label}]));
 function route(){
  const hash=location.hash.slice(1), spot=document.getElementById(hash);
  const inside=spot?.closest('[data-world-space]')?.dataset.worldSpace;
  const cityPoint=inside==='cities'?cities.querySelector('.ui-floor a[href="#'+CSS.escape(hash)+'"]'):null;
  const floor=cityPoint?.closest('.ui-floor')?.dataset.floor;
- const name=linked.has(hash)?hash:inside==='cities'?(floor||'tokyo'):nav.find(a=>a.dataset.scene===inside)?.hash.slice(1)||'world';
- const entry=linked.get(name),scene=entry.dataset.scene;
+ const name=linked.has(hash)?hash:inside==='cities'?(floor||'tokyo'):spaces.find(([,scene])=>scene===inside)?.[0]||'world';
+ const entry=linked.get(name),scene=entry.scene;
  shell.dataset.worldRoute=name;
  for(const panel of panels)panel.hidden=panel.dataset.worldSpace!==scene;
  if(scene==='cities'&&!cityPoint){
@@ -64,9 +100,24 @@ function route(){
    const radio=document.getElementById('cities-floor-'+name);
    if(radio&&!radio.checked){radio.checked=true;select.value=name;radio.dispatchEvent(new Event('change',{bubbles:true}));}
  }
- for(const a of nav){if(a===entry)a.setAttribute('aria-current','location');else a.removeAttribute('aria-current');}
- shell.querySelector('#world-space-name').textContent=entry.textContent;
+ shell.querySelector('#world-space-name').textContent=entry.label;
+ here();
 }
+// 🛗 another area (#route) or a floor of it (#route:floor): its section opens, then its floor (the radio every world moves by)
+const here=()=>{const panel=panels.find(panel=>!panel.hidden),lift=panel?.querySelector('[data-world-lift]');if(!lift)return;   // a lift the shell made says where it is
+ const at='#'+shell.dataset.worldRoute,floor=panel.querySelector('input[type=radio][name$="-floor"]:checked')?.value;
+ lift.value=[...lift.options].some(o=>o.value===at+':'+floor)?at+':'+floor:at;};
+shell.addEventListener('change',e=>{
+ const lift=e.target,pull=lift.matches?.('.ui-world-goto');
+ const to=!pull?null:lift.value[0]==='#'?lift.value.slice(1):cities.contains(lift)&&cityFloors.includes(lift.value)?lift.value:null;   // a city is an area: its row moves the route too
+ if(to===null){queueMicrotask(here);return}
+ e.stopImmediatePropagation();
+ const [name,floor]=to.split(':');
+ if(shell.dataset.worldRoute!==name){location.hash='#'+name;route();}   // the hash: 🚪 (the screen's) follows it too
+ const radio=floor&&panels.find(panel=>!panel.hidden)?.querySelector('input[type=radio][name$="-floor"][value="'+CSS.escape(floor)+'"]');
+ if(radio&&!radio.checked){radio.checked=true;radio.dispatchEvent(new Event('change',{bubbles:true}));}
+ here();
+},true);
 function listFavorites(){
  const links=new Map();
  for(const a of shell.querySelectorAll('.ui-world-favs a')){
@@ -87,7 +138,7 @@ for(const panel of menu.querySelectorAll('details')){
 cities.addEventListener('change',e=>{
  const control=e.target;
  if(!e.isTrusted||!(control.matches('.ui-world-goto')||control.name==='cities-floor')||!cityFloors.includes(control.value))return;
- if(shell.dataset.worldRoute!==control.value){history.pushState(null,'','#'+control.value);route();}
+ if(shell.dataset.worldRoute!==control.value){location.hash='#'+control.value;route();}
 });
 addEventListener('hashchange',route);
 shell.addEventListener('world-location',route);
@@ -181,31 +232,32 @@ def dialogue_graph(world):
     return {"terms": {name: [name, *aliases] for name, (_, aliases) in nodes.items()}, "facts": records, "paths": paths}
 
 
-def document(ui, world, maps, places, css_href, js_href, dialogue="", *, dragon_png, dragon_grid, site_words=None):
+def document(ui, world, maps, css_href, js_href, dialogue="", *, dragon_png, dragon_grid, site_words=None):
     specs = {name: world.example_data(name) for name in dict.fromkeys(spec for spec, _ in SPACES.values())}
-    sections = []
+    sections, tree = [], places(world)
     for spec, data in specs.items():
         route, *aliases = [key for key, (value, _) in SPACES.items() if value == spec]
         body = world.world_html(data, embedded=True)
         if spec == 'cities':
             body = maps.tokyo_links(ui, body, maps.tokyo_points(data))
+        body, lifts = re.subn(r'(<select class="ui-world-goto"[^>]*>).*?(</select>)', lambda m: m[1] + lift_options(tree, spec) + m[2], body, flags=re.S)
+        if not lifts:                                                      # 🛗 every area carries the one list: a world without a pull-down gets the shell's
+            body += ('<footer class="ui-world-foot"><label class="ui-world-goto-wrap">🛗 <select class="ui-world-goto" data-world-lift aria-label="フロアを移動">'
+                     + lift_options(tree, None) + '</select></label></footer>')
         body = ''.join(f'<span id="{alias}"></span>' for alias in aliases) + body
         sections.append(f'<section id="{route}" data-world-space="{spec}" aria-label="{escape(SPACES[route][1])}">{body}</section>')
-    nav = ''.join(f'<a href="#{route}" data-scene="{scene}">{escape(label)}</a>' for route, (scene, label) in SPACES.items())
-    tools = ''.join(f'<a href="{escape(p["href"], quote=True)}">{escape(p["label"])}</a>' for p in places)
+    spaces = escape(json.dumps([[route, scene, label] for route, (scene, label) in SPACES.items()], ensure_ascii=False, separators=(",", ":")), quote=True)
     words = escape(json.dumps(site_words or {}, ensure_ascii=False, separators=(",", ":")), quote=True)   # 🌐 the site's names: they join the catalogue
     header = (f'<header class="ui-world-head" data-words="{words}"><div id="world-switcher" class="world-switcher"><nav class="ui-world-tools" aria-label="ワールド">'
-              f'<details data-world-nav><summary aria-label="空間一覧">☰</summary><div>{nav}</div></details>'
               '<strong id="world-space-name">🌍 ワールド</strong>'
               '<details><summary>⭐ お気に入り</summary><div id="world-favorites">まだありません</div></details>'
-              f'<details><summary>🧰 道具</summary><div>{tools}</div></details>'
               f'<details data-world-guide><summary>📖 攻略ガイド</summary><div>{exploration_scroll_guide(world)}</div></details>'
               '</nav></div></header>')
     knowledge = json.dumps(dialogue_graph(world), ensure_ascii=False, separators=(",", ":")).replace("<", r"\u003c")
     dialogue += f"\nconst worldKnowledge={knowledge};\n"
     sprite = (f'<template id="dragon-art"><img class="dragon-portrait" alt="" src="{escape(dragon_png, quote=True)}">'
               f'<a download="london-dragon.json" href="{escape(dragon_grid, quote=True)}">原画JSONを保存</a></template>')
-    body = ('<main><div data-world-shell>' + sprite + header + ''.join(sections) + '</div></main>'
+    body = (f'<main><div data-world-shell data-world-spaces="{spaces}">' + sprite + header + ''.join(sections) + '</div></main>'
             + ui.module_script(JS) + f'<script type="module" src="{js_href}"></script>'
             + ui.module_script(f'import "{js_href}";\n' + dialogue + world.rpg_module("./vendor/web-ui/js/records.js") + '\n' + world.WORLD_RESCUE_JS + '\n' + world.WORLD_DETECTIVE_JS) + maps.tokyo_modules(ui))
     css = ''.join(world.world_css(data, base=False) for data in specs.values()) + f'@layer components{{{CSS}}}'

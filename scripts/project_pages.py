@@ -18,7 +18,7 @@ site's own are made by the function each card names (``make``: ``card_parts``, h
 are built in their folders (``build``, at deploy time: ``--record``), and none is published as a page of its own. One card places
 a tool everywhere: its #panel, 🚪, 🏠, its folder, README's table and what is recorded for it. The two
 pages (the site and the screen) share one chrome, ``add_site_chrome()``: 🧰 PySaiyanWeBoo's board with the clock, 🏠 ⭐ ⚙️ and
-each page's own ☰ ⋯, and 🚪 its Door-to-Door, every 🧰 Tools link as a footer pull-down (``tools_site()``).
+each page's own ☰ ⋯, and 🚪 its Door-to-Door, every page one step from the front page as a footer pull-down (``front_doors()``).
 ``load_module()`` loads a file of this repository by path (a sibling script or a vendored module) without touching ``sys.path``.
 """
 from __future__ import annotations
@@ -109,11 +109,10 @@ def world_page(ui) -> str:
     shell = load_module('world_shell', 'scripts/world_shell.py')
     maps = load_module('map_tool', 'scripts/map_tool.py')
     css, js = ('./' + path.removeprefix('tools/') for path in WORLD_ASSETS)       # from tools/ (the screen); ./ : an import specifier needs it
-    places = tools_places()                                               # 🧰 from tools/ (the screen)
     runtime = {key: _chat().RUNTIME[key] for key in ('wllama', 'model')}
     dialogue = WLLAMA_JS + f'\nconst worldAnswer = localModel({json.dumps(runtime)});\n'
     dragon_png, dragon_grid = ('./' + path.removeprefix('tools/') for path in DRAGON_ASSETS)
-    return shell.document(ui, _world(), maps, places, css, js, dialogue,
+    return shell.document(ui, _world(), maps, css, js, dialogue,
                           dragon_png=dragon_png, dragon_grid=dragon_grid, site_words=tools_words())
 
 
@@ -210,15 +209,25 @@ def tools_words() -> dict[str, list[str]]:
     return {**opens, **{ja: row for card in _front_module().PORTAL for ja, row in card.get('words', {}).items()}}
 
 
-def tools_site(prefix: str = '../', tools: dict | None = None, *, home: bool = True) -> dict:
+@functools.lru_cache(maxsize=None)
+def front_doors(samples: frozenset = frozenset()) -> tuple[dict, ...]:
+    """🚪 Every page one step from the front page, read from the front page itself (PySaiyanWeBoo's ``page_doors``): a link added to
+    it (a card, a card's link, a project, a note) is a row of 🚪, named by the headings above it (🧰 Tools › 🪐 仮想・拡張エリア ›
+    🗼 パラレル東京). Nothing is listed for 🚪 anywhere else."""
+    import pysaiyanweboo as ui
+    return tuple(ui.page_doors(_front_module().document(ROOT, samples=samples)))
+
+
+def tools_site(prefix: str = '../', tools: dict | None = None, *, home: bool = True, samples: frozenset = frozenset()) -> dict:
     """🧰 What this site says of itself to PySaiyanWeBoo's ``add_site_chrome`` (its ``site``), for a page ``prefix`` below the root:
     🏠 back to the cards (``home=False``: the front page itself), ``tools``, the emoji the page adds (``{'🔗': {'label': …, 'links': […]}}``),
-    the cards' titles after what the page says of itself on the board, the cards' names in 🌐's languages (``tools_words``), 🚪 the
-    cards and every tool (``tools_places``: the screen's #panels) and, after the pull-down, 🐦 the X account. ☰ is each page's own."""
+    the cards' titles after what the page says of itself on the board, the cards' names in 🌐's languages (``tools_words``), 🚪 every
+    page one step from the front page (``front_doors``, with ``samples``, what was recorded for it) and, after the pull-down, 🐦 the X
+    account. ☰ is each page's own."""
     return {'home': prefix + 'index.html#tools' if home else False, 'tools': tools or {},
             'items': [{'text': card['title']} for card in _front_module().PORTAL], 'words': tools_words(),
             'door': [{'emoji': '🏠', 'label': 'Tools', 'href': prefix + 'index.html#tools'},         # 🌐 the names are the chrome's words (data-words)
-                     *({'emoji': mark, 'label': words, 'href': place['href']} for place in tools_places(prefix) for mark, _, words in [place['label'].partition(' ')])],
+                     *({**door, 'href': prefix + door['href'][2:] if door['href'].startswith('./') else door['href']} for door in front_doors(frozenset(samples)))],
             'foot': [{'emoji': '🐦', 'label': f'X (Twitter) @{X_URL.rpartition("/")[2]}', 'href': X_URL}]}
 
 
@@ -260,15 +269,16 @@ def add_skip_link(page: str) -> str:
     return ui.stamp_page_size(ui.add_part(page[:head.end()] + skip + page[head.end():], {'css': _SKIP_CSS, 'js': _SKIP_JS}))   # 📦 after the last part
 
 
-def add_site_chrome(page: str, path: str, tools: dict | None = None, *, title: str = 'TOOLS', home: bool = True, views: dict | None = None) -> str:
+def add_site_chrome(page: str, path: str, tools: dict | None = None, *, title: str = 'TOOLS', home: bool = True, views: dict | None = None,
+                    samples: frozenset = frozenset()) -> str:
     """🧰 The parts both pages of the site share (``index.html``, ``tools/index.html``: ``path``): PySaiyanWeBoo's ``add_site_chrome``,
     the one the repositories' guides carry, told what this site is (``tools_site``): 📟 the board (what the page says of itself, then
-    the cards), 🫧, 🏠 ⭐ ⚙️, ☰ ⋯, and 🚪 every tool, 🐦 X and 📦 at the foot. What a page asks of the header it declares itself
+    the cards), 🫧, 🏠 ⭐ ⚙️, ☰ ⋯, and 🚪 every page one step from the front page, 🐦 X and 📦 at the foot. What a page asks of the header it declares itself
     (``chrome_rows_script``: the front page's 🧾), and ``views``, a screen's panels (name → document), bring theirs while they show.
     ⌨️ ``add_skip_link`` puts the keyboard's way past the header first."""
     import pysaiyanweboo as ui
     prefix = '../' * path.count('/') or './'
-    return add_skip_link(ui.add_site_chrome(page, [], title=title, site=tools_site(prefix, tools, home=home), views=views))
+    return add_skip_link(ui.add_site_chrome(page, [], title=title, site=tools_site(prefix, tools, home=home, samples=samples), views=views))
 
 
 def render_front(root: Path = ROOT, samples=frozenset()) -> dict[str, bytes]:
@@ -277,7 +287,8 @@ def render_front(root: Path = ROOT, samples=frozenset()) -> dict[str, bytes]:
 
     It is not in the lock: api/repos.json is refreshed by a workflow, and the page must follow it without a lock refresh."""
     front = _front_module()
-    return {'index.html': add_site_chrome(front.document(root, samples=samples), 'index.html', front.LINKS, title='MYON', home=False).encode('utf-8')}
+    return {'index.html': add_site_chrome(front.document(root, samples=samples), 'index.html', front.LINKS, title='MYON', home=False,
+                                          samples=samples).encode('utf-8')}
 
 
 HTML_IMPORT = posixpath.dirname(HTML_IMPORT_MODULE) + '/#html-import'   # 📄 its document beside its module (it imports ../vendor/…)
@@ -1427,7 +1438,7 @@ _IRONMATE_WORDMARK = re.compile(
 )
 
 
-def render_shell(ui, panels: dict[str, tuple[bytes | None, str | None]]) -> bytes:
+def render_shell(ui, panels: dict[str, tuple[bytes | None, str | None]], samples: frozenset = frozenset()) -> bytes:
     """🧰 tools/index.html: the screen every tool is a view of (``#gif``, ``#maps``, …; 🏠 ``#home`` lists them), built with
     PySaiyanWeBoo's ``views`` (``component_parts("views", …)``). ``panels`` maps the path a tool's document was built for to
     (document, repository): ``repository`` None is this site's own (an id it shares stops the build; another's, or one with no
@@ -1460,7 +1471,7 @@ def render_shell(ui, panels: dict[str, tuple[bytes | None, str | None]]) -> byte
     page = page.replace('<html lang="en">', '<html lang="ja">', 1).replace('<head>', f'<head><meta name="description" content="{description}">', 1).replace('<style>', f'<link rel="stylesheet" href="{sheet}"><style>', 1)
     page = ui.add_part(page, {'js': screen['js']})                         # a module: it binds once the views below are parsed
     hosted = {ui.view_name(view['source'], SHELL_PAGE): view['document'] for view in views if view['document']}   # ⚙️ ⋯ what each view declares (Ironmate's 📋 💻)
-    page = add_site_chrome(page, SHELL_PAGE, views=hosted).replace(mark, screen['html'], 1)   # no emoji of its own: 🚪 lists every place
+    page = add_site_chrome(page, SHELL_PAGE, views=hosted, samples=samples).replace(mark, screen['html'], 1)   # no emoji of its own: 🚪 lists every place
     icons = {'icon': '../assets/brand/favicon-32x32.png', 'touch_icon': '../assets/brand/myon-profile-icon.png'}   # 📱 the home-screen shortcut
     return ui.stamp_page_size(ui.home_label(page, '🧰 道具', **icons)).encode('utf-8')
 
@@ -1509,9 +1520,10 @@ def validate_output(output: Path, root: Path = ROOT) -> None:
 def build(output: Path, root: Path = ROOT) -> None:
     validate_output(output, root)
     import pysaiyanweboo as ui
-    payload = {**generate(root), **render_front(root, recorded_samples(output)), **card_parts(ui, output, recorded=True)}  # Fail closed first.
+    samples = recorded_samples(output)
+    payload = {**generate(root), **render_front(root, samples), **card_parts(ui, output, recorded=True)}  # Fail closed first.
     own = {key: (payload.pop(key), None) for key in [key for key in payload if '#' in key]}   # 🧰 every #name is a panel
-    payload[SHELL_PAGE] = render_shell(ui, {**own, **tool_panels(output)})
+    payload[SHELL_PAGE] = render_shell(ui, {**own, **tool_panels(output)}, samples)
     for name, data in payload.items():
         path = output / name
         path.parent.mkdir(parents=True, exist_ok=True)

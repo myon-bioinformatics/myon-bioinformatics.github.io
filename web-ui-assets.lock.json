@@ -1,19 +1,19 @@
 {
   "schema": "web-ui-generated/2",
   "generator": "pysaiyanweboo (pyproject.toml pages group)",
-  "commit": "d5466dfd03bad9b557af6ee5a9e7ab28e04141bb",
+  "commit": "46d043b8881a56a905974414297d13cc2b55f83c",
   "outputs": {
-    "tools/vendor/web-ui/css/base.css": "89bf5a2371b7be9057540501bba09f399d60f9207971c47fd9dac7f473ea928d",
-    "tools/vendor/web-ui/css/components.css": "fbf50a97238b2f1df40d32cda93e1321b43b35dae5bc7c0eab586b5d8bc7c7ae",
+    "tools/vendor/web-ui/css/base.css": "e1a1c44185301fba6fb0c60f79eb477636ef471403aeccc1e79532d8c24e34fc",
+    "tools/vendor/web-ui/css/components.css": "6c7e289460762b89738670d6ce0076aded4cc23ff503862c05c1388b86c148ca",
     "tools/vendor/web-ui/css/themes/modern.css": "6e937cad85ab0aaf85b7a7c6f6d28b0e205c49a82ac9767e9125a504583515ac",
-    "tools/vendor/web-ui/css/tokens.css": "f86156c6d224780144bde28b330d9dd11a8d25ffc0881c2c4d9ec73df76e9eef",
+    "tools/vendor/web-ui/css/tokens.css": "dd294345da261b6f00eb5da7a5e98ee8e82b533d7d8d242fc1acffc1a9d594bb",
     "tools/vendor/web-ui/js/navigation.js": "b748512a224685c732db837ebe0738c647c5a8c512f238d75fbc954c1c0a5f35",
     "tools/vendor/web-ui/js/ui.js": "ea6be1679a9798e968ad4eeca4883aedbbbddc82acd8ae15b9059a6617edd371",
-    "tools/vendor/web-ui/js/records.js": "0161c3c5a4920cffb4d3d4a558aa560aa6bf5a495f44fac4512efcb739323658",
+    "tools/vendor/web-ui/js/records.js": "81d2569f5ff8e8e406770e52acc755184d5822c14bd468ddf9c39d483db8c532",
     "tools/vendor/web-ui/js/controls.js": "e545885ed2f0e43937d2eb3a44bdb874e8c4f42e895a36a51498a0db20956e9d",
     "tools/vendor/web-ui/js/coordinates.js": "bccdb17d745eabe3d843f646078f63a342b26e20c016377a7d6bf2466085c900",
-    "tools/vendor/web-ui/css/bundle.css": "5515680be6f202039ffd06f1f8d85d56315ede91a7a58323c70128fd82de3600",
-    "tools/vendor/web-ui/css/core.css": "6161b50462c2cfc8b40547e988636525989a1d29585eb98d5042646ffbb5cabd",
+    "tools/vendor/web-ui/css/bundle.css": "b95d00a01fdd32380a428b3afb6d5c514850fcad35ba6072b3936aa4c2123465",
+    "tools/vendor/web-ui/css/core.css": "81ea7537174e19e967a7984be3f28e745bb93a0a69fd6a16f971be5b1b289116",
     "tools/html-import/extract.mjs": "09602fc4b02d21ed9a5981569069e92ecfd160adca421f1363aa4120dee4c072",
     "tools/worlds/world.css": "9d21c26e50611033568788e10c1dec68af201faacaf3d6637420d83ba98f97ed",
     "tools/worlds/world.js": "eec3a42d81cd864cffa9df8a701a2cb841c201a076d56fe80d332e10d95b5548",
@@ -22,11 +22,11 @@
     "tools/chat/sources.json": "4e9b7d0162d31dceb3ce6c264cbcd3131859ce019fa159cf30509b2605ed36bb"
   },
   "pages": {
-    "tools/html-import/#html-import": "04b3ca7a0b16af924711a1806c6aba0d1bbb9110e06cf42a70a4466a6e8b50f7",
-    "tools/#maps": "6b7f687180da286da7861b8e26a26efe3cea71315be6c6cb87a07460a819320c",
-    "tools/#worlds": "cdcdabe8abf40bdbdcb6012511c5bcbbb8ac3cf32e6a89de922d7d23483c0ab1",
-    "tools/#test-report": "7a74f07a2b4e7ce295d307791f0fb11136ff05ac25ebdcef1c08986a0ac6f873",
-    "tools/#chat": "b8e43289a2232fdeeacd121b2a23c6342e6b07a5592fc4b739667521e2769f5e",
-    "tools/#gif": "6fac15ffefbacb386e8242f037b685755cc12d4c101d7944ee86dac6d82650fb"
+    "tools/html-import/#html-import": "52f890b3e4783ced10df1ca14b4e2ce59b1415b43c0578f2cf36294d48ee7e7d",
+    "tools/#maps": "8d3760fbbb4034d6b34b7197f55fea4f539e920f0f95947f342bff161b92e6db",
+    "tools/#worlds": "7c9c25c677d244f1d968b988ce4278830bd6e3be30dfdd5359dffa157c506200",
+    "tools/#test-report": "0416c8deb19509618ec17a13048122ded9f82db1023deaf3908daf88b0b3d96b",
+    "tools/#chat": "2a97ee93339d337b6fd4623572b70ce55c7b98e7f762d1cb9be9fb42f01663a8",
+    "tools/#gif": "a1ca789f626c797b62e75af46fff63eaf306af5f3f95d9c7283e7f1959a4aef6"
   }
 }
