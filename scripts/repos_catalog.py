@@ -2,42 +2,29 @@
 """Build api/repos.json from public GitHub repositories and their README summaries, and 🗓️ the weekly note
 (docs/weekly-view.md: the pull requests merged last week, as Markdown the front page draws)."""
 
-import argparse, base64, json, os, re, urllib.error, urllib.parse, urllib.request
+import argparse, base64, json, os, re, urllib.parse
 from datetime import datetime, time, timedelta, timezone
 
-API_ROOT = "https://api.github.com"
+import gh_identity
+from cli_args import github_links
+
+TIMEOUT_SECONDS = 30
 SUMMARY_LIMIT = 300
 HEADING_RE = re.compile(r"^(#{1,3})\s+(.+?)\s*#*\s*$")
 HR_RE = re.compile(r"^\s*([-*_])\1{2,}\s*$")
 
 
-def _headers():
-    headers = {
-        "Accept": "application/vnd.github+json",
-        "X-GitHub-Api-Version": "2022-11-28",
-        "User-Agent": "repos-api-builder",
-    }
-    if token := os.environ.get("GITHUB_TOKEN"):
-        headers["Authorization"] = f"Bearer {token}"
-    return headers
-
-
-# fetch-guard: every GitHub API call ends within a deadline.
-TIMEOUT_SECONDS = 30
-
-
-def _get_json(url):
-    request = urllib.request.Request(url, headers=_headers())
-    with urllib.request.urlopen(request, timeout=TIMEOUT_SECONDS) as response:
-        return json.load(response)
+def get_json(path):
+    with gh_identity.operation(timeout=TIMEOUT_SECONDS):
+        return gh_identity.request("GET", path, transport="urllib", timeout=TIMEOUT_SECONDS)
 
 
 def fetch_all_repos(owner):
     repos = []
     page = 1
     while True:
-        url = f"{API_ROOT}/users/{owner}/repos?per_page=100&page={page}&type=owner"
-        batch = _get_json(url)
+        url = f"users/{owner}/repos?per_page=100&page={page}&type=owner"
+        batch = get_json(url)
         if not batch:
             return repos
         repos.extend(batch)
@@ -48,13 +35,11 @@ def fetch_all_repos(owner):
 
 def fetch_readme(owner, name):
     """Return (markdown_text, raw_download_url), or (None, None) for no README."""
-    url = f"{API_ROOT}/repos/{owner}/{name}/readme"
-    request = urllib.request.Request(url, headers=_headers())
+    url = f"repos/{owner}/{name}/readme"
     try:
-        with urllib.request.urlopen(request, timeout=TIMEOUT_SECONDS) as response:
-            payload = json.load(response)
-    except urllib.error.HTTPError as error:
-        if error.code == 404:
+        payload = get_json(url)
+    except gh_identity.Error as error:
+        if error.code == "not_found_or_inaccessible":
             return None, None
         raise
 
@@ -120,8 +105,7 @@ def pages_url(owner, repo):
     """The repository's GitHub Pages root when it has one (``has_pages``); the user site is the owner's root."""
     if not repo.get("has_pages"):
         return None
-    name = repo["name"]
-    return f"https://{owner}.github.io/" if name.lower() == f"{owner}.github.io".lower() else f"https://{owner}.github.io/{name}/"
+    return github_links(f"{owner}/{repo['name']}")["pages"]
 
 
 def build(owner):
@@ -179,7 +163,7 @@ def fetch_merged(repository, monday):
     """The pull requests of ``owner/name`` merged in the week that starts on ``monday`` (GitHub's REST search, 100 a page)."""
     query, pulls = urllib.parse.quote(_merged_query(repository, monday), safe=""), []
     for page in range(1, 11):
-        items = _get_json(f"{API_ROOT}/search/issues?q={query}&per_page=100&page={page}")["items"]
+        items = get_json(f"search/issues?q={query}&per_page=100&page={page}")["items"]
         pulls += [{"number": item["number"], "title": item["title"], "url": item["html_url"], "merged": item["pull_request"]["merged_at"],
                    "labels": [label["name"] for label in item["labels"]]} for item in items]
         if len(items) < 100:
@@ -208,7 +192,7 @@ def weekly_note(pulls, monday, repository, limit=20):
                   "", "## 🧾 マージした PR", "",       # "](" is opened up so a title cannot write a link of its own
                   *(f"- [#{pull['number']}]({pull['url']}) {' '.join(pull['title'].split()).replace('](', '] (')}" for pull in newest[:limit])]
         if len(newest) > limit:
-            search = f"https://github.com/{repository}/pulls?q=" + urllib.parse.quote(_merged_query(repository, monday).split(" ", 1)[1], safe="")
+            search = github_links(repository)["repository"] + "/pulls?q=" + urllib.parse.quote(_merged_query(repository, monday).split(" ", 1)[1], safe="")
             lines += ["", f"ほか {len(newest) - limit} 本は [GitHub の一覧]({search}) にあります。"]
     lines += ["", "🤖 このノートは `scripts/repos_catalog.py --weekly` が、毎週月曜に前の週の分を作り直します。"]
     return "\n".join(lines) + "\n"
@@ -231,7 +215,7 @@ def main(argv=None):
         repository, monday = os.environ.get("GITHUB_REPOSITORY") or f"{args.owner}/{args.owner}.github.io", last_week()
         try:
             note = weekly_note(fetch_merged(repository, monday), monday, repository)
-        except (urllib.error.URLError, KeyError, ValueError) as error:      # the catalog is refreshed all the same; the note stays as it was
+        except (gh_identity.Error, KeyError, ValueError) as error:      # the catalog is refreshed all the same; the note stays as it was
             print(f"⏸ weekly note: {type(error).__name__}")
         else:
             with open(args.weekly, "w", encoding="utf-8") as output:
