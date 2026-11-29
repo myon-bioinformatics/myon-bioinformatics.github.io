@@ -15,7 +15,7 @@ jobs:
   changes:
     permissions:
       contents: read
-    uses: myon-bioinformatics/myon-bioinformatics/.github/workflows/reusable-change-detection.yml@9e3da7ae1846e9604ebc24bb5178f7de094a4e77
+    uses: myon-bioinformatics/myon-bioinformatics/.github/workflows/reusable-change-detection.yml@27dedd9651efc816fa88d8922adb5f242725df69
 
   static:
     timeout-minutes: 30
@@ -33,12 +33,12 @@ jobs:
           # Pull requests restore the cache and never write it; only main saves it.
           save-cache: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
           prune-cache: true
-      # 🔌 The lab whose tools --stage builds into tools/mcp/ (the same pin in ci.yml and html-import.yml).
+      # 🔌 The lab whose code the chat's MCP server runs (tests read it here as the page reads media/chat/lab/; one pin for both jobs).
       - name: Checkout the verified mcp-toolcall-lab source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/mcp-toolcall-lab
-          ref: 07198c7c5c51ff95ee2c3992017de16ac0e31cde
+          ref: 0c83e9be76c98d4ffb4f4346aca4639d58d2a099
           path: .test-deps/mcp-toolcall-lab
           persist-credentials: false
       - name: Validate portal links
@@ -69,13 +69,13 @@ jobs:
           save-cache: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
           prune-cache: true
       # Browser tests are Python Playwright in this active venv; each stages the site (source tree + generated files) itself.
-      # The HTML import and MCP lab specs run in the Docker contract (html-import.yml), on Chromium and WebKit.
-      # 🔌 The lab whose tools --stage builds into tools/mcp/ (the same pin in ci.yml and html-import.yml).
+      # The HTML import spec runs in the Docker contract (html-import.yml), on Chromium and WebKit.
+      # 🔌 The lab whose code the chat's MCP server runs (tests read it here as the page reads media/chat/lab/; one pin for both jobs).
       - name: Checkout the verified mcp-toolcall-lab source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/mcp-toolcall-lab
-          ref: 07198c7c5c51ff95ee2c3992017de16ac0e31cde
+          ref: 0c83e9be76c98d4ffb4f4346aca4639d58d2a099
           path: .test-deps/mcp-toolcall-lab
           persist-credentials: false
       - name: Install locked Python Playwright
@@ -96,7 +96,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/Ironmate
-          ref: 1233485fb446b1ca7be90a5d94597044692f4a08
+          ref: e9d9d5588ddbb1f67d40474cccb00f6d7cb31b0e
           path: .test-deps/ironmate-studio
           persist-credentials: false
       - name: Check routed Image and Slide Studio file operations in Chromium
@@ -124,7 +124,7 @@ jobs:
     permissions:
       contents: read
       actions: read
-    uses: myon-bioinformatics/myon-bioinformatics/.github/workflows/reusable-junit-identity.yml@9e3da7ae1846e9604ebc24bb5178f7de094a4e77
+    uses: myon-bioinformatics/myon-bioinformatics/.github/workflows/reusable-junit-identity.yml@27dedd9651efc816fa88d8922adb5f242725df69
     with:
       expected-reports: '["junit-portal-py3.15/portal.xml"]'
       commit-sha: ${{ github.event.pull_request.head.sha || github.sha }}
