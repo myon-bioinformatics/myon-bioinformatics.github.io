@@ -1,14 +1,14 @@
 {
   "schema": "web-ui-generated/2",
   "generator": "pysaiyanweboo (pyproject.toml pages group)",
-  "commit": "2ef848d927f574040f0ae443dd4d44ca02208b10",
+  "commit": "0c7a0311fc4b7281f0604723b33dc311fac241af",
   "outputs": {
     "tools/vendor/web-ui/js/navigation.js": "b748512a224685c732db837ebe0738c647c5a8c512f238d75fbc954c1c0a5f35",
     "tools/vendor/web-ui/js/ui.js": "ea6be1679a9798e968ad4eeca4883aedbbbddc82acd8ae15b9059a6617edd371",
     "tools/vendor/web-ui/js/records.js": "81d2569f5ff8e8e406770e52acc755184d5822c14bd468ddf9c39d483db8c532",
     "tools/vendor/web-ui/js/coordinates.js": "bccdb17d745eabe3d843f646078f63a342b26e20c016377a7d6bf2466085c900",
     "tools/vendor/web-ui/js/async-task.js": "1f56f1937971305f1ca9833af27e4f805b9f84cd7cd39af89fbda8493caf98b0",
-    "tools/vendor/web-ui/css/bundle.css": "aa4de9c2ad846b71d97bdf78124ca728c2d712bc4a57dd5f324543a0ad1ee13f",
+    "tools/vendor/web-ui/css/bundle.css": "8117c14a8084c246a7580bedfb1062a439518f1170f9609cc8a6d4839e9e1568",
     "tools/vendor/web-ui/css/core.css": "81ea7537174e19e967a7984be3f28e745bb93a0a69fd6a16f971be5b1b289116",
     "tools/html-import/extract.mjs": "09602fc4b02d21ed9a5981569069e92ecfd160adca421f1363aa4120dee4c072",
     "tools/worlds/world.css": "9d21c26e50611033568788e10c1dec68af201faacaf3d6637420d83ba98f97ed",
@@ -18,11 +18,11 @@
     "tools/chat/sources.json": "3af1bbda1eec962d5db24f6fe40aba090d15a2c1054ef35df2538178d3b24a97"
   },
   "pages": {
-    "tools/html-import/#html-import": "4184ca11a2593e3b754ce367547942018a815f84872edef013ccc9ed93a55992",
-    "tools/#maps": "9c6283df3b4f9c4ad2e40e76dfdc339418b1bbecef6eb528bbb7b9c518b467b3",
-    "tools/#worlds": "eca1148bb58b0b29ad9fc31e4e905c8506655efa99d8b432a7159d72dc276a17",
-    "tools/#test-report": "f4a4787d8d83060956a7a7a8155762016f1200c57ec33cd570c430492ee06a0f",
-    "tools/#chat": "a07d6b58d5e67f67bb8863122d8a3dd8ceb096a7719e3a06cfce8c40de2a7744",
-    "tools/#gif": "969e432932dba2fcc479158da2c6a9bcba2f0f67e5712fcc32e69df14513485e"
+    "tools/html-import/#html-import": "bc06956be198827d12c9dfddac36083c8650b501c4d8a01db06d66c438f623da",
+    "tools/#maps": "bd9ddede1123ce085216930e0cd687a2dac87b5114c71d926152005eb6391c25",
+    "tools/#worlds": "b64c7361b935366c21e085e738d2eb07f9e0591db1ca066b9b415498570303d3",
+    "tools/#test-report": "60c5e6ae77e9dfba090f35a33f2db40f2aa21b2b6a82192e3393016d7b39c580",
+    "tools/#chat": "05a734e4a69440422ba72f5f0b1fbc8c0480e698ba638a3d192862c45574945d",
+    "tools/#gif": "6c3b355115ec2b32a8913a676fe18f0f7105e6d984f5e524ee7877baa28e4586"
   }
 }
