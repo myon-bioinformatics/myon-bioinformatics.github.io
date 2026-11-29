@@ -314,15 +314,18 @@ def test_the_worlds_follow_the_one_language_of_the_header(site, browser):
     langs = "() => [...document.querySelectorAll('.ui-chrome [data-lang], [data-world-space] [data-lang]')].map(s => s.value)"
     try:
         page.goto(site[1] + '/tools/#school')
-        expect(page.locator('#school-map .ui-world-home')).to_have_attribute('aria-label', 'ホーム')
+        expect(page.locator('#school-map .ui-world-home')).to_have_attribute('aria-label', 'このワールドのホーム')   # 🏠 ⚙️ the world's own say so
+        expect(page.locator('#school-map [data-menu="settings"] > summary')).to_have_attribute('title', 'このワールドの設定')
+        expect(page.locator('.ui-chrome .ui-world-home')).to_have_attribute('aria-label', 'ホーム')
         assert set(page.evaluate(langs)) == {'ja'} and page.locator('[data-world-shell] .ui-world-lang').first.is_hidden()
         page.locator('.ui-chrome [data-menu="settings"] > summary').click()
         page.select_option('.ui-chrome [data-lang]', 'en')
-        expect(page.locator('#school-map .ui-world-home')).to_have_attribute('aria-label', 'Home')
+        expect(page.locator('#school-map .ui-world-home')).to_have_attribute('aria-label', "This world's home")
+        expect(page.locator('#school-map [data-menu="settings"] > summary')).to_have_attribute('aria-label', "This world's settings")
         expect(page.locator('.ui-chrome .ui-world-home')).to_have_attribute('aria-label', 'Home')
         assert set(page.evaluate(langs)) == {'en'}
         page.reload()
-        expect(page.locator('#school-map .ui-world-home')).to_have_attribute('aria-label', 'Home')
+        expect(page.locator('#school-map .ui-world-home')).to_have_attribute('aria-label', "This world's home")
         assert set(page.evaluate(langs)) == {'en'}
     finally:
         context.close()

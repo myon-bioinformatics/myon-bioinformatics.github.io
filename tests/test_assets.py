@@ -50,16 +50,14 @@ def test_favicons_have_expected_sizes_and_ico_frames_match_pngs():
     with Image.open(ASSETS / 'myon-favicon-source.png') as source:
         assert hashlib.sha256(source.tobytes()).hexdigest() == '639ee9849ec9cb58c04fb44f4c073e65c4ad62c08b555f76e34d5f9433b1fd73'
     ico = (ROOT / 'favicon.ico').read_bytes()
-    header = struct.Struct('<HHH')
-    entry = struct.Struct('<BBBBHHII')
-    assert header.unpack_from(ico) == (0, 1, len(expected_pixels))
-    directory_end = header.size + len(expected_pixels) * entry.size
+    assert struct.unpack_from('<HHH', ico) == (0, 1, len(expected_pixels))
     sizes = set()
-    for width, height, _, _, _, _, length, offset in entry.iter_unpack(ico[header.size:directory_end]):
+    for index in range(len(expected_pixels)):
+        width, height, _, _, _, _, length, offset = struct.unpack_from('<BBBBHHII', ico, 6 + 16 * index)
         assert width == height
         assert width in expected_pixels
         sizes.add(width)
-        assert offset >= directory_end
+        assert offset >= 6 + 16 * len(expected_pixels)
         assert offset + length <= len(ico)
         png_path = ASSETS / f'favicon-{width}x{height}.png'
         assert ico[offset:offset + length] == png_path.read_bytes()
@@ -100,8 +98,7 @@ def test_replacement_concept_diagram_is_preserved_and_linked():
     diagram = ASSETS / "repository-concept.jpg"
     # Full-file integrity also preserves the supplied JPEG's format/dimensions;
     # JPEG decoding is outside the PNG-only vendored helper's contract.
-    with diagram.open("rb") as stream:
-        assert hashlib.file_digest(stream, "sha256").hexdigest() == "4b5f4673e1eabe737913828fa54ec101c12d7fb1e4883581b9e8cd96a3f00964"
+    assert hashlib.sha256(diagram.read_bytes()).hexdigest() == "4b5f4673e1eabe737913828fa54ec101c12d7fb1e4883581b9e8cd96a3f00964"
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
     assert "](assets/brand/repository-concept.jpg)" in readme
 
@@ -114,5 +111,4 @@ def test_brand_manifest_matches_exported_bytes_and_assignment():
     assert manifest['crop_coordinates'] == {'icon': [1232, 633, 1402, 803], 'favicon': [1423, 721, 1500, 798]}
     for name, expected in manifest['assets'].items():
         path = ROOT / name if name == 'favicon.ico' else ASSETS / name
-        with path.open("rb") as stream:
-            assert hashlib.file_digest(stream, "sha256").hexdigest() == expected
+        assert hashlib.sha256(path.read_bytes()).hexdigest() == expected
