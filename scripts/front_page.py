@@ -10,6 +10,7 @@ import html
 import json
 import re
 import runpy
+import types
 from pathlib import Path
 from urllib.parse import quote
 
@@ -32,14 +33,13 @@ _IRONMATE = {'repository': 'myon-bioinformatics/Ironmate', 'run': ('image_studio
 # One card is one tool: its folder, its #panel, 🚪, 🏠 and README's table follow from it. ``words`` are the names in 🌐's other languages. ``from`` names the repositories a card is built from (🧩, plain
 # text; 🚀 Projects links them): the card is a tool made of their parts, not those projects. Everything is escaped.
 # ``tap``: what the card's 🎥 sample taps first on its pages (project_pages.py ``record_samples(taps=…)``).
-# 🪐 The places of the one world, name → ``emoji words``, nothing written here: its spaces as world_shell.py names them (``SPACES``;
-# the first is where its panel opens), then 📷 each floor that shows the camera behind it (world.py, ``real``: no # of its own, so its
-# first spot's). A space or such a floor added there is a link of the 🪐 card, a 🚪 row and a 🎥 frame; 🌐 their names are world.py's too.
+# 🪐 The places of the one world, name → ``emoji words``, nothing written here: world_shell.py's one list (``places``: its areas, the
+# first is where its panel opens, then 📷 each floor that shows the camera behind it, by its first spot's #name). An area or such a
+# floor added there is a 🛗 row, a link of the 🪐 card, so a 🚪 row (🚪 reads this page's links), and a 🎥 frame.
 _shell, _world = (runpy.run_path(str(Path(__file__).with_name(name))) for name in ('world_shell.py', 'world.py'))
-_places = {name: label for name, (_, label) in _shell['SPACES'].items()} | {
-    f'{world["id"]}-spot-{floor["spots"][0]["id"]}': f'📷 {floor["label"]}'
-    for scene in dict.fromkeys(scene for scene, _ in _shell['SPACES'].values())
-    for world in [_world['EXAMPLES'][scene]] for floor in world['floors'] if floor.get('real') and floor.get('spots')}
+_tree = _shell['places'](types.SimpleNamespace(**_world))
+_places = {place['route']: place['label'] for place in _tree} | {
+    floor['href']: floor['label'] for place in _tree for floor in place['floors'] if floor['real'] and floor['href']}
 _named = {label.partition(' ')[2] for label in _places.values()}
 PORTAL = [
  {'title': '📄 HTML文書取込', 'id': 'html-import',
@@ -333,16 +333,18 @@ def highlights_html(notation: str) -> str:
                 '<div class="ai-meta"><span class="tag" data-field="starsLabel"></span><span class="tag" data-field="language"></span></div></article>')
 
 
-def views_html(profile: dict, projects: list[dict]) -> str:
-    """Every section in every notation, as inert ``<template>`` elements the page script mounts (``tpl-<section>-<notation>``)."""
+def views_html(profile: dict, projects: list[dict]) -> dict[str, str]:
+    """Every section in every notation, as inert ``<template>`` elements the page script mounts (``tpl-<section>-<notation>``),
+    by section: each section's stand right after the place they are mounted in, so the page reads in its own order (🚪 reads
+    what it links to under each heading: PySaiyanWeBoo's ``page_doors``)."""
     section_class = {'projects': {'web': 'ui-grid'}, 'highlights': {'web': 'grid'}}
-    out = []
+    out = {}
     for notation in dict.fromkeys(MODES.values()):
         for section, body in (('profile', profile_html(profile, notation)), ('projects', projects_html(projects, notation)),
                               ('highlights', highlights_html(notation))):
             cls = section_class.get(section, {}).get(notation, NOTATION_CLASS[notation])
-            out.append(f'<template id="tpl-{section}-{notation}" data-class="{cls}">{body}</template>\n')
-    return ''.join(out)
+            out[section] = out.get(section, '') + f'<template id="tpl-{section}-{notation}" data-class="{cls}">{body}</template>\n'
+    return out
 
 
 def topic_buttons(projects: list[dict]) -> str:
@@ -428,7 +430,8 @@ def document(root: Path | None = None, ui=None, samples=frozenset()) -> str:
     page = SHELL
     documents = documents_html(root, read('site.config.json').get('documents', []))
     for mark, value in (('@@PORTAL@@', portal_cards(samples)), ('@@TOPICS@@', topic_buttons(projects)),
-                        ('@@VIEWS@@', views_html(profile, projects) + data + rows(ui)), ('@@STYLE@@', '\n' + palettes + '\n' + ui.tabs_css() + '\n' + STYLE + '\n  '),
+                        *((f'@@VIEWS:{section}@@', views) for section, views in views_html(profile, projects).items()),
+                        ('@@VIEWS@@', data + rows(ui)), ('@@STYLE@@', '\n' + palettes + '\n' + ui.tabs_css() + '\n' + STYLE + '\n  '),
                         ('@@DOCUMENTS@@', documents), ('@@SCRIPT@@', script)):
         assert page.count(mark) == 1, mark
         page = page.replace(mark, value)
@@ -451,10 +454,7 @@ SHELL = '''<!doctype html>
   <link rel="apple-touch-icon" sizes="170x170" href="./assets/brand/myon-profile-icon.png">
   <meta name="apple-mobile-web-app-title" content="🧬 myon">
   <meta name="application-name" content="🧬 myon">
-  <link rel="stylesheet" href="./tools/vendor/web-ui/css/tokens.css">
-  <link rel="stylesheet" href="./tools/vendor/web-ui/css/base.css">
-  <link rel="stylesheet" href="./tools/vendor/web-ui/css/components.css">
-  <link rel="stylesheet" href="./tools/vendor/web-ui/css/themes/modern.css">
+  <link rel="stylesheet" href="./tools/vendor/web-ui/css/core.css">
   <style>@@STYLE@@</style>
 </head>
 <body data-ui-theme="modern">
@@ -473,6 +473,7 @@ SHELL = '''<!doctype html>
     <section id="profile" class="container">
       <h2>🧑‍💻 Profile</h2>
       <div id="profile-render-root"></div>
+@@VIEWS:profile@@
     </section>
 
     <section id="projects" class="container">
@@ -490,6 +491,7 @@ SHELL = '''<!doctype html>
       </div>
       <div id="projects-count" class="projects-count" aria-live="polite"></div>
       <div id="projects-render-root"></div>
+@@VIEWS:projects@@
       <p class="more">
         More on <a href="https://github.com/myon-bioinformatics" target="_blank" rel="noopener noreferrer">GitHub</a>
       </p>
@@ -502,6 +504,7 @@ SHELL = '''<!doctype html>
       </div>
       <p id="ai-highlights-status" class="section-sub" role="status">Curated examples — checking live GitHub data.</p>
       <div id="ai-highlights-render-root"></div>
+@@VIEWS:highlights@@
     </section>
 
     <section id="tools" class="container">

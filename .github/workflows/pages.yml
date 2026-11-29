@@ -126,6 +126,22 @@ jobs:
       - name: Install Chromium
         run: npx playwright install --with-deps --only-shell chromium
 
+      - name: Verify the flow inputs recorded for this publication
+        if: github.event_name != 'pull_request'
+        run: |
+          if [[ -f _site/media/flow/receipt.json ]]; then
+            # Recording retained these exact checkouts. Reuse the Python browser installed for the moving samples.
+            report="$RUNNER_TEMP/recorded-flow.xml"
+            uv run --locked --only-group docker-test --only-group samples --with 'rdflib==7.6.0' python -m pytest tests/test_flow_lab.py -q -rs --junitxml="$report"
+            python3 - "$report" <<'PY'
+          import sys
+          import xml.etree.ElementTree as ET
+          cases = ET.parse(sys.argv[1]).getroot().findall('.//testcase')
+          if not cases or any(case.find(tag) is not None for case in cases for tag in ('skipped', 'failure', 'error')):
+              raise SystemExit('Publication requires passing Flow checks, including the real Pyodide browser test; skips are not accepted.')
+          PY
+          fi
+
       - name: Serve built site
         run: python3 -m http.server 8000 --directory _site > /tmp/github-io-pages-http.log 2>&1 &
 
