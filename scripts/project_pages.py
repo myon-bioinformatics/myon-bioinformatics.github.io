@@ -1245,7 +1245,8 @@ def card_parts(ui, output: Path | None = None, *, recorded: bool = False) -> dic
 
 
 def render_pages(ui, root: Path = ROOT) -> dict[str, bytes]:
-    """🧰 This site's own hash-locked parts (``card_parts``): the cards' #panels and the files they bring."""
+    """🧰 This site's own parts (``card_parts``): the cards' #panels and the files they bring. Not in the lock: they are built from
+    this repository's source at build time, so a hash would only make every change to a tool rewrite (and conflict on) the lock."""
     return card_parts(ui)
 
 
@@ -1303,15 +1304,9 @@ def _site_url() -> str:
     return json.loads((ROOT / 'services.json').read_text(encoding='utf-8'))['services']['portfolio']['pages']['url']
 
 
-def _locked(ui, root: Path = ROOT) -> tuple[dict[str, bytes], dict[str, bytes]]:
-    """What the lock holds: (``outputs``, the shared assets and the files the cards bring; ``pages``, the cards' #panels)."""
-    parts = render_pages(ui, root)
-    return {**render(ui), **{key: data for key, data in parts.items() if '#' not in key}}, {key: data for key, data in parts.items() if '#' in key}
-
-
 def generate(root: Path = ROOT, ui=None, commit: str | None = None) -> dict[str, bytes]:
     lock = json.loads((root / 'web-ui-assets.lock.json').read_text(encoding='utf-8'))
-    if lock['schema'] != 'web-ui-generated/2':
+    if lock['schema'] != 'web-ui-generated/3':
         raise ValueError('unsupported generated asset lock')
     commit = commit or installed_commit()
     verify_pin(commit, root)
@@ -1319,18 +1314,13 @@ def generate(root: Path = ROOT, ui=None, commit: str | None = None) -> dict[str,
         raise ValueError(f'generator provenance mismatch: installed {commit[:8]}, lock {lock["commit"][:8]}')
     if ui is None:
         import pysaiyanweboo as ui
-    result, pages = _locked(ui, root)
+    result = render(ui)                         # 🔒 what the pinned generator writes: locked by hash
     if set(lock['outputs']) != set(result):
-        raise ValueError('generated output paths differ from the cards and the shared assets')
+        raise ValueError('generated output paths differ from the shared assets')
     for target, data in result.items():
         if hashlib.sha256(data).hexdigest() != lock['outputs'][target]:
             raise ValueError(f'generated asset hash mismatch: {target}')
-    if set(lock.get('pages', {})) != set(pages):
-        raise ValueError('generated page paths differ from the cards')
-    for target, data in pages.items():
-        if hashlib.sha256(data).hexdigest() != lock['pages'][target]:
-            raise ValueError(f'generated page hash mismatch: {target}')
-    return {**result, **pages}
+    return {**result, **render_pages(ui, root)}   # 🧰 this site's own parts: built from its source, which git already holds
 
 
 def validate_output(output: Path, root: Path = ROOT) -> None:
@@ -1396,18 +1386,16 @@ def tools_readme() -> str:
 
 
 def refresh_lock(root: Path = ROOT) -> dict:
-    """After moving the pin, or a card: rewrite the lock from the installed generator (the generated files are not kept in git) and
-    README's table of the cards (``tools_readme``)."""
+    """After moving the pin: rewrite the lock from the installed generator (its shared assets; the generated files are not kept in
+    git) and README's table of the cards (``tools_readme``), which a new card also changes."""
     import pysaiyanweboo as ui
     commit = installed_commit()
     verify_pin(commit, root)
-    payload, pages = _locked(ui, root)
     lock = {
-        'schema': 'web-ui-generated/2',
+        'schema': 'web-ui-generated/3',
         'generator': 'pysaiyanweboo (pyproject.toml pages group)',
         'commit': commit,
-        'outputs': {target: hashlib.sha256(data).hexdigest() for target, data in payload.items()},
-        'pages': {target: hashlib.sha256(data).hexdigest() for target, data in pages.items()},
+        'outputs': {target: hashlib.sha256(data).hexdigest() for target, data in render(ui).items()},
     }
     (root / 'web-ui-assets.lock.json').write_text(json.dumps(lock, indent=2) + '\n', encoding='utf-8')
     readme = root / 'README.md'

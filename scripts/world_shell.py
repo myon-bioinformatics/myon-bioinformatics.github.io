@@ -200,25 +200,33 @@ shell.addEventListener('change',e=>{
  if(radio&&!radio.checked){radio.checked=true;radio.dispatchEvent(new Event('change',{bubbles:true}));}
  here();
 },true);
-// ⭐ One ⭐: each world keeps its own stars (its ☰ ☆) and the shell lays them under the header's ⭐ (ui-chrome-fav) as "area › place".
-// A ★ taken off there (one the header listed) is taken off in the world too; the worlds' own ⭐ lists stay hidden.
-const told=new Map(),header=document.querySelector('[data-ui-chrome] .ui-world-favs'),hashes=()=>new Set([...header.querySelectorAll('a')].map(a=>a.hash));
-let listed=header?hashes():new Set();   // what the header lists: a ★ gone from it was taken off there
-const star=(href,label,on)=>document.dispatchEvent(new CustomEvent('ui-chrome-fav',{detail:{href,label,on}}));
-const words=a=>[...a.childNodes].filter(n=>!n.classList?.contains('ui-world-arrow')).map(n=>n.textContent).join('').trim().replace(/🛗$/,'').trim();   // the place, not the way to it
-function tellStars(){
+// World saves own the stars. The header displays them and reports explicit removals by pathname and fragment.
+const told=new Map(),head=document.querySelector('[data-ui-chrome]'),worldFavs='.ui-world-favs a';
+const favoriteKey=a=>a.pathname.replace(/index\.html$/,'')+a.hash;
+const star=(href,label,on)=>document.dispatchEvent(new CustomEvent('ui-chrome-fav',{detail:{href,label,on,managed:true}}));
+const words=a=>[...a.childNodes].filter(n=>!n.classList?.contains('ui-world-arrow')).map(n=>n.textContent).join('').trim().replace(/🛗$/,'').trim();
+function tellStars(replay=false){
  const now=new Map();
- for(const a of shell.querySelectorAll('.ui-world-favs a')){const href=a.getAttribute('href');
-  if(!now.has(href))now.set(href,linked.get(where(href.slice(1)).name).label+' › '+words(a))}
- for(const[href,label]of now)if(!told.has(href))star(href,label,true);
+ for(const a of shell.querySelectorAll(worldFavs)){
+  const href=favoriteKey(a);
+  if(!now.has(href))now.set(href,linked.get(where(a.hash.slice(1)).name).label+' › '+words(a));
+ }
+ for(const[href,label]of now)if(replay||told.get(href)!==label)star(href,label,true);
  for(const href of told.keys())if(!now.has(href))star(href,'',false);
  told.clear();for(const[href,label]of now)told.set(href,label);
 }
-const observe=new MutationObserver(tellStars);
-for(const list of shell.querySelectorAll('.ui-world-favs'))observe.observe(list,{childList:true});
-if(header)new MutationObserver(()=>{const now=hashes();
- for(const href of told.keys())if(listed.has(href)&&!now.has(href))[...shell.querySelectorAll('.ui-world-favs a')].find(a=>a.getAttribute('href')===href)?.parentElement.querySelector('.ui-world-star')?.click();
- listed=now}).observe(header,{childList:true});
+const observe=new MutationObserver(()=>tellStars());
+for(const list of shell.querySelectorAll('.ui-world-favs'))observe.observe(list,{childList:true,characterData:true,subtree:true});
+document.addEventListener('ui-chrome-ready',e=>{if(e.detail?.id===head?.id)tellStars(true)});
+document.addEventListener('ui-lang',()=>queueMicrotask(()=>tellStars()));
+document.addEventListener('ui-chrome-fav-remove',e=>{
+ const detail=e.detail;
+ if(!head||detail?.id!==head.id||typeof detail.href!=='string')return;
+ let url;try{url=new URL(detail.href,location.href)}catch{return}
+ if(url.origin!==location.origin)return;
+ const href=favoriteKey(url);
+ for(const a of shell.querySelectorAll(worldFavs))if(favoriteKey(a)===href)a.parentElement.querySelector('.ui-world-star')?.click();
+});
 for(const panel of menu.querySelectorAll('details')){
  panel.addEventListener('toggle',()=>{if(panel.open)for(const other of menu.querySelectorAll('details[open]'))if(other!==panel)other.open=false;});
  panel.addEventListener('click',e=>{if(e.target.closest('a'))panel.open=false;});
@@ -379,12 +387,28 @@ def tokyo_survey(points):
             f'{teams}<button type="button" disabled>派遣して報告を受け取る</button> <output></output><ul></ul></details>')
 
 
+def own_words(ui, body: str) -> str:
+    """🏠 ⚙️ The world's own say so: on the screen the header has its 🏠 and ⚙️ (the tools, the whole site), so a world's read "this
+    world's" in every language 🌐 offers (words of its own, ``data-labels``, instead of the shared catalogue's "home" and "settings")."""
+    said = {'home': ('このワールドのホーム', "This world's home", 'Accueil de ce monde', 'Inicio de este mundo', 'Início deste mundo', 'بداية هذا العالم',
+                     '本世界的首页', 'Начало этого мира', 'Beranda dunia ini', 'Start dieser Welt', 'Mwanzo wa ulimwengu huu'),
+            'settings': ('このワールドの設定', "This world's settings", 'Réglages de ce monde', 'Ajustes de este mundo', 'Configurações deste mundo',
+                         'إعدادات هذا العالم', '本世界的设置', 'Настройки этого мира', 'Pengaturan dunia ini', 'Einstellungen dieser Welt',
+                         'Mipangilio ya ulimwengu huu')}
+    for key, start in (('home', r'<a class="ui-world-home"[^>]*\sdata-home\s'), ('settings', r'<details class="ui-world-menu" data-menu="settings"[^>]*><summary\s')):
+        words = dict(zip((code for code, _ in ui.CHROME_LANGS), said[key]))
+        labels = escape(json.dumps(words, ensure_ascii=False, separators=(",", ":")), quote=True)
+        own = f'aria-label="{escape(words["ja"], quote=True)}" title="{escape(words["ja"], quote=True)}" data-labels="{labels}"'
+        body = re.sub(f'({start})aria-label="[^"]*" title="[^"]*" data-t="{key}"', lambda m: m[1] + own, body, count=1)
+    return body
+
+
 def document(ui, world, maps, css_href, js_href, dialogue="", *, dragon_png, dragon_grid, site_words=None):
     specs = {name: world.example_data(name) for name in dict.fromkeys(spec for spec, _ in SPACES.values())}
     sections, tree = [], places(world)
     for spec, data in specs.items():
         route, *aliases = [key for key, (value, _) in SPACES.items() if value == spec]
-        body = world.world_html(data, embedded=True)
+        body = own_words(ui, world.world_html(data, embedded=True))
         if spec == 'cities':
             points = maps.tokyo_points(data)
             body = tokyo_survey(points) + maps.tokyo_links(ui, body, points)

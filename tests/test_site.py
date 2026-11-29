@@ -1,6 +1,5 @@
 """🌐 The published site: portal links, HTML import and the lab publication (the set Dockerfile.html-import runs)."""
 
-import hashlib
 import importlib.util
 import json
 import re
@@ -1308,12 +1307,20 @@ def test_shared_contract(case, monkeypatch):
 
 
 def test_generated_page_is_current():
-    # Built by the site builder and hash-locked (web-ui-assets.lock.json), not kept in git.
+    # Built by the site builder from this repository's source (not kept in git, not in the lock: only the generator's assets are).
     import pysaiyanweboo as ui
     lock = json.loads((ROOT / 'web-ui-assets.lock.json').read_text(encoding='utf-8'))
-    built = PAGES.render_pages(ui)[PAGES.HTML_IMPORT]                                # 🖼️ the framed #html-import panel's document
-    assert hashlib.sha256(built).hexdigest() == lock['pages'][PAGES.HTML_IMPORT] and not (SITE / 'tools/html-import/index.html').exists()
-    assert 'srcdoc=' in (SITE / PAGES.SHELL_PAGE).read_text(encoding='utf-8') and 'Content-Security-Policy' in shell_frame('html-import')
+    built = PAGES.render_pages(ui)[PAGES.HTML_IMPORT].decode('utf-8')
+    mounted = shell_frame('html-import')
+    assert mounted is not None
+    # Compare the actual staged iframe body, allowing only the shell's documented link relocation.
+    body = re.search(r'<main\b[^>]*>.*?</main>', built, re.S)[0]
+    assert body.replace('href="../../docs/html-import.md"', 'target="_top" href="/docs/html-import.md"') in mounted
+    assert '<base href="./html-import/">' in mounted
+    assert 'Content-Security-Policy' in mounted
+    assert '<script type="module" src="/tools/html-import/extract.mjs"></script>' in mounted
+    assert PAGES.HTML_IMPORT not in lock['outputs'] and 'pages' not in lock
+    assert not (SITE / 'tools/html-import/index.html').exists()
 
 
 def test_fixture_oracles_are_explicit():
@@ -2197,9 +2204,6 @@ def test_portfolio_worlds_share_one_engine_and_standalone_stays_self_contained()
     import pysaiyanweboo as ui
     world = PAGES._world()
     css, js = PAGES.WORLD_ASSETS
-    lock = json.loads((ROOT / 'web-ui-assets.lock.json').read_text(encoding='utf-8'))
-    for asset in (css, js):
-        assert hashlib.sha256((SITE / asset).read_bytes()).hexdigest() == lock['outputs'][asset]
     assert (SITE / js).read_text(encoding='utf-8') == world.WORLD_JS
     assert (SITE / css).read_text(encoding='utf-8') == '@layer components{' + world.world_base_css() + '}'
     css_link = '<link rel="stylesheet" href="./worlds/world.css">'                # 📁 under the panel's own name

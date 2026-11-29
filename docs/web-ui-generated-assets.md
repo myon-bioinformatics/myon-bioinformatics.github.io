@@ -8,10 +8,10 @@ lock because it follows the refreshed `api/repos.json`), the generated CSS/JS an
 (`.gitignore`); only the license under `tools/vendor/web-ui/` is. `--output DIR` writes the
 generated files, `--stage DIR` writes the whole site (public static files plus generated files).
 
-`web-ui-assets.lock.json` (`web-ui-generated/2`) records the commit and SHA-256
-of all eight public assets. Normal generation checks the installed git provenance,
-dependency pin, lock schema, public paths and every output hash before writing.
-A mismatch fails the build before upload; there is no fallback to stale assets.
+`web-ui-assets.lock.json` (`web-ui-generated/3`) records the commit and SHA-256
+of what the pinned generator writes: PySaiyanWeBoo's shared assets under `tools/vendor/web-ui/`. Normal generation
+checks the installed git provenance, dependency pin, lock schema, public paths and every output hash before writing.
+A mismatch fails the build before upload; there is no fallback to stale assets. The lock changes only when the pin moves.
 `tools/vendor/web-ui/generated.lock.json` publishes this provenance beside the assets.
 The lab's `publication.json` separately identifies the imported report source.
 
@@ -19,9 +19,10 @@ The lab's `publication.json` separately identifies the imported report source.
 `scripts/front_page.py`, `card_parts()` in `scripts/project_pages.py`): 🪐 the world, 📄 the HTML import, 🧾 PySaiyanWeBoo's JUnit
 reader, 📍 the map, 🎞 the GIF workshop and 💬 the chat. Each is keyed `folder/#name`: the folder its document is built for (the
 screen's, `tools/`; the HTML import's own, `tools/html-import/`, beside its module) and its `#name` on `tools/index.html`. None is
-published as a page of its own. Their SHA-256 values are under `pages` in the same lock; the files a maker brings beside its panel
-(the world's CSS and JS, the HTML import's module, the chat's sources) are under `outputs` with the shared assets, so
-`presentation_identity()` is unchanged. `--refresh-lock` rewrites their hashes with the assets'.
+published as a page of its own. 🔓 They and the files a maker brings beside its panel (the world's CSS and JS, the HTML import's
+module, the chat's sources) are built from this repository's source at build time and are not in the lock: git already holds
+that source, and a hash of every panel made each change to a tool rewrite the lock, so two such pull requests always conflicted
+on it.
 
 The two published pages share one chrome (`add_site_chrome()`): the header (the board with the clock and the page's description,
 🏠 ⭐ ⚙️: PySaiyanWeBoo's chrome from the spec `tools_chrome()` makes), the side (☰ ⋯) and the foot (🚪 PySaiyanWeBoo's Door-to-Door,
