@@ -694,8 +694,13 @@ PLAYER_BASE = {"hp": 40, "mp": 18, "atk": 8, "def": 4, "stamina": 48, "wisdom": 
 
 def rpg_validate(rpg_in: Any, *, spot_ids: set[str], floor_ids: set[str]) -> dict[str, Any]:
     """Checked copy of the optional ``rpg`` spec for contact dialogue, drops/chests, battles and gamification."""
-    if not isinstance(rpg_in, dict) or set(rpg_in) - {"seed", "hero", "npcs", "loot", "enemies", "quests", "badges", "quizzes", "shop", "skills", "orbs", "dragons", "synergy", "fame", "deeds"}:
-        raise ValueError("rpg has seed, hero, npcs, loot, enemies, quests, badges, quizzes, shop, skills, orbs, dragons, synergy, fame and deeds")
+    if not isinstance(rpg_in, dict) or set(rpg_in) - {"seed", "hero", "npcs", "loot", "enemies", "quests", "badges", "quizzes", "shop", "skills", "orbs", "dragons", "synergy", "fame", "deeds", "floors"}:
+        raise ValueError("rpg has seed, hero, npcs, loot, enemies, quests, badges, quizzes, shop, skills, orbs, dragons, synergy, fame, deeds and floors")
+    # ``floors``: the floors the game is played on, when it is not every floor (Reverse London among the cities): the 🎮 bar shows there only.
+    rpg_floors = rpg_in.get("floors")
+    if rpg_floors is not None and (not isinstance(rpg_floors, list) or not rpg_floors or len(set(rpg_floors)) != len(rpg_floors)
+                                   or any(f not in floor_ids for f in rpg_floors)):
+        raise ValueError("rpg floors lists distinct floors of the world")
     seed = _bounded_int(rpg_in.get("seed", 20261126), "rpg seed", 0, 0xFFFFFFFF)
     hero_in = rpg_in.get("hero", {})
     if not isinstance(hero_in, dict) or set(hero_in) - {"hp", "mp", "atk", "def", "wisdom", "gold"}:
@@ -1029,7 +1034,8 @@ def rpg_validate(rpg_in: Any, *, spot_ids: set[str], floor_ids: set[str]) -> dic
     return {"seed": seed, "hero": hero, "npcs": npcs, "loot": loot, "enemies": enemies,
             "quests": quests, "badges": badges, "quizzes": quizzes, "shop": shop, "skills": skills, "orbs": orbs,
             **({"dragons": dragons} if dragons else {}), **({"synergy": synergy} if synergy else {}),
-            **({"fame": fame_conf} if fame_conf is not None else {}), **({"deeds": deeds} if deeds else {})}
+            **({"fame": fame_conf} if fame_conf is not None else {}), **({"deeds": deeds} if deeds else {}),
+            **({"floors": list(rpg_floors)} if rpg_floors else {})}
 
 
 RESCUE_RANK_THRESHOLDS = (0, 35, 90, 170, 280, 420, 600)
@@ -3082,6 +3088,13 @@ def world_css(spec: Any, *, base: bool = True) -> str:
     wid, rules = world["id"], [world_base_css()] if base else []
     if world.get("rpg") or world.get("rescue") or world.get("detective"):
         rules.append(_WORLD_RPG_CSS)
+    if world.get("rpg", {}).get("floors"):
+        on = ",".join(f"#{wid}-floor-{f}:checked" for f in world["rpg"]["floors"])
+        rules.append(f'#{wid}-map:not(:has({on})) .ui-rpg-hud{{display:none!important}}')
+        own = {world[k]["floor"] for k in ("rescue", "detective") if world.get(k)}          # those floors size the map for their own bar below
+        for f in world["floors"]:
+            if f["id"] not in world["rpg"]["floors"] and f["id"] not in own:            # no 🎮 bar here: the shell's own map height
+                rules.append(f'#{wid}-map[data-shell]:has(#{wid}-floor-{f["id"]}:checked){{--ui-world-h:min(56vh,512px)}}')
     if world.get("rescue"):
         rules.append(_WORLD_RESCUE_CSS)
         rfloor = world["rescue"]["floor"]
@@ -4581,7 +4594,8 @@ export function bindWorldRpg(el){
  },true);
  el.addEventListener("pointerdown",e=>{if(e.target.closest("[data-step]"))goTarget=null},true);
  el.addEventListener("change",e=>{
-  if(e.target.name&&e.target.name.endsWith("-floor")){state.visitedFloors.add(e.target.value);lastContactId="";checkQuests()}
+  // A card met on one floor does not follow the hero to another (🛗, a link or the shell's route moved the floor under it).
+  if(e.target.name&&e.target.name.endsWith("-floor")){if(!overlay.hidden)closeModal();state.visitedFloors.add(e.target.value);lastContactId="";checkQuests()}
  });
  const actorPos=a=>{
   const m=getComputedStyle(a).transform;
@@ -7726,7 +7740,7 @@ EXAMPLES.update({
                               "scatter": {"kind": "shadow", "every": 8, "seed": 7}, "marks": _CITY_MARKS}}],
         "rescue": _paris_rescue_spec(),
         "detective": _osaka_detective_spec(),
-        "rpg": _cities_rpg(),
+        "rpg": {**_cities_rpg(), "floors": ["london"]},              # 🎮 the game is Reverse London's: Tokyo, Paris and Osaka keep their own bars
     },
     "nagoya": _nagoya_spec(),
 })

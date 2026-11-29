@@ -2007,6 +2007,20 @@ class OverworldRpgTests(unittest.TestCase):
 
 
 class ReverseLondonRpgTests(unittest.TestCase):
+    def test_the_game_bar_stays_on_the_floors_it_is_played_on(self):
+        """rpg.floors: Reverse London's 🎮 bar and its shorter map are London's; Tokyo keeps the shell's map height, Paris and Osaka their own bars."""
+        spec = W.example_data("cities")
+        self.assertEqual(W.world_validate(spec)["rpg"]["floors"], ["london"])
+        css = W.world_css(spec)
+        self.assertIn("#cities-map:not(:has(#cities-floor-london:checked)) .ui-rpg-hud{display:none!important}", css)
+        self.assertIn("#cities-map[data-shell]:has(#cities-floor-tokyo:checked){--ui-world-h:min(56vh,512px)}", css)
+        for own in ("paris", "osaka", "london"):                                   # the rescue and detective floors size themselves
+            self.assertNotIn(f"#cities-map[data-shell]:has(#cities-floor-{own}:checked){{--ui-world-h:min(56vh", css)
+        self.assertNotIn(":not(:has(#overworld-floor-", W.world_css(W.example_data("overworld")))   # no floors: the bar is everywhere
+        for floors in ([], ["nowhere"], ["london", "london"], "london"):
+            with self.subTest(floors=floors), self.assertRaises(ValueError):
+                W.world_validate({**spec, "rpg": {**spec["rpg"], "floors": floors}})
+
     def test_reverse_london_rpg_structure(self):
         cities = W.world_validate(W.example_data("cities"))
         self.assertIn("rpg", cities)
