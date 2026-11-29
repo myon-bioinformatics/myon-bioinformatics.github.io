@@ -988,7 +988,7 @@ function localModel(runtime){
     const calls=message.tool_calls??[];
     if(!calls.length&&message.content){output=message.content;show(output);return {output,tokens,seconds:(performance.now()-start)/1000,llm}}
     if(calls.length){messages=[...messages,{role:"assistant",content:message.content??"",tool_calls:calls}];
-     for(const call of calls)messages.push({role:"tool",tool_call_id:call.id,content:tools.call(call.function.name,call.function.arguments).result});
+     for(const call of calls)messages.push({role:"tool",tool_call_id:call.id,content:(await tools.call(call.function.name,call.function.arguments)).result});
      Object.assign(quiet,{tools:tools.list,tool_choice:"none"})}
    }
    await llm.createChatCompletion({messages,max_tokens:limit,...quiet,stream:true,onData:chunk=>{
@@ -1011,16 +1011,37 @@ function localModel(runtime){
 CHAT_JS = WLLAMA_JS + r"""const $ = (s) => document.querySelector(s);
 const cfg = JSON.parse($("#chat-config").textContent);
 const [chat] = webUiChat.bindChat(document);
-let bot = null;
+// 🐍 Python has a room of its own (a worker): the page never stands still while it comes up, or while it answers. The room below is
+// sent as it is written; a call is a message [n, name, args, kwargs], its answer [n, error, value].
+const room = new Worker(URL.createObjectURL(new Blob(["(" + (() => { let bot; onmessage = async ({data: [n, name, args, kwargs]}) => { try {
+  if (name !== "boot") return postMessage([n, null, kwargs ? bot[name].callKwargs(...args, kwargs) : bot[name](...args)]);
+  const [runtime, sources, index, base] = args, {loadPyodide} = await import(runtime + "pyodide.mjs"), py = await loadPyodide({indexURL: runtime});
+  py.FS.mkdirTree("/chat");
+  for (const [file, text] of Object.entries(await (await fetch(sources)).json())) {   // 📦 a package's modules under its folder (errlib/)
+    if (file.includes("/")) py.FS.mkdirTree("/chat/" + file.split("/").slice(0, -1).join("/"));
+    py.FS.writeFile("/chat/" + file, text);
+  }
+  let found = null;
+  try { const response = await fetch(index); if (response.ok) found = await response.text(); } catch {}
+  py.runPython("import sys; sys.path.insert(0, '/chat')");
+  bot = py.pyimport("chat");
+  bot.configure(found, base);
+  postMessage([n, null, {python: py.runPython("import sys; sys.version.split()[0]"), files: found ? JSON.parse(found).files?.length : undefined}]);
+} catch (error) { postMessage([n, String(error?.message ?? error)]); } }; }) + ")()"], {type: "text/javascript"})), {type: "module"});
+const waits = [];
+room.onmessage = ({data: [n, error, value]}) => waits[n][error == null ? 0 : 1](error == null ? value : new Error(error));
+room.onerror = (event) => { for (const wait of waits) wait[1](new Error(event.message || "worker")); };
+const python = (name, args = [], kwargs) => new Promise((...wait) => { room.postMessage([waits.push(wait) - 1, name, args, kwargs]); });
+let ready = false;
 const generateAnswer=localModel(cfg.runtime);
 async function ask(text,reply){
- const messages=JSON.parse(bot.ask_messages(text));                // ⚖️ Jev picks the 🔌 MCP tools the model may call
- const tools={list:JSON.parse(bot.ask_tools()),call:(name,args)=>{reply.text(`🔧 /${name} …`);return JSON.parse(bot.ask_call(name,args))}};
+ const messages=JSON.parse(await python("ask_messages",[text]));    // ⚖️ Jev picks the 🔌 MCP tools the model may call
+ const tools={list:JSON.parse(await python("ask_tools")),call:async(name,args)=>{reply.text(`🔧 /${name} …`);return JSON.parse(await python("ask_call",[name,args]))}};
  const {output,tokens,seconds,llm}=await generateAnswer(messages,s=>reply.text(s),256,tools);
- return bot.ask_html.callKwargs(output,tokens,seconds,
+ return python("ask_html",[output,tokens,seconds],
      {threads:llm.isMultithread()?navigator.hardwareConcurrency:1,webgpu:llm.isSupportWebGPU()});
 }
-chat.respond = (text, reply) => /^\/ask(\s|$)/i.test(text.trim()) ? ask(text, reply) : bot.reply_html(text);
+chat.respond = (text, reply) => /^\/ask(\s|$)/i.test(text.trim()) ? ask(text, reply) : python("reply_html",[text]);
 // 🔥 Warm-up, a little before it is wanted: the box in focus → llama.cpp itself; "/a…" typed, or a pointer on an /ask example → the
 // model; a device that loaded it before → as the chat opens. The status line says 🐍 and 🤖 side by side.
 const said = {python: $("[data-chat-status]").textContent, model: ""}, status = (part) => { Object.assign(said, part); chat.status([said.python, said.model].filter(Boolean).join(" · ")); };
@@ -1030,8 +1051,9 @@ box.addEventListener("focus", () => generateAnswer.warm("runtime"), {once: true}
 box.addEventListener("input", () => { if (/^\s*\/a/i.test(box.value)) warmModel(); });
 for (const type of ["pointerover", "focusin", "touchstart"]) document.addEventListener(type, (event) => {
   if (/^\/ask(\s|$)/i.test(event.target.closest?.("[data-chat-say]")?.dataset.chatSay ?? "")) warmModel(); }, {passive: true});
-generateAnswer.kept().then((kept) => { if (kept) warmModel(); });
-const inbox = () => { if (bot) for (const text of (globalThis.chatInbox ??= []).splice(0)) chat.say(text); };   // 🧾 → 🧯: what another panel hands over
+const kept = () => { if ((globalThis.uiViews?.current ?? "chat") === "chat") generateAnswer.kept().then((kept) => { if (kept) warmModel(); }); };
+kept(); document.addEventListener("ui-chrome-view", kept);                    // 🤖 only with the chat in view: Python may start before that
+const inbox = () => { if (ready) for (const text of (globalThis.chatInbox ??= []).splice(0)) chat.say(text); };   // 🧾 → 🧯: what another panel hands over
 addEventListener("chat-inbox", inbox);
 if (/[?&]triage\b/.test(location.hash + location.search)) {                       // 🧯 #chat?triage: ready for a paste
   const input = $("[data-chat-input]"); input.value = "/triage "; input.focus();
@@ -1050,21 +1072,10 @@ for (const step of document.querySelectorAll(".ui-step")) {            // 📇 e
   step.querySelector(".ui-code")?.after(button);
 }
 async function boot() {
-  const {loadPyodide} = await import(cfg.runtime.pyodide + "pyodide.mjs");
-  const py = await loadPyodide({indexURL: cfg.runtime.pyodide});
-  py.FS.mkdirTree("/chat");
-  const sources = await (await fetch(cfg.sources)).json();                       // 🐍 the Python, fetched when the chat opens
-  for (const [name, text] of Object.entries(sources)) {                          // 📦 a package's modules under its folder (errlib/)
-    if (name.includes("/")) py.FS.mkdirTree("/chat/" + name.split("/").slice(0, -1).join("/"));
-    py.FS.writeFile("/chat/" + name, text);
-  }
-  let index = null;
-  try { const response = await fetch(cfg.index); if (response.ok) index = await response.text(); } catch {}
-  py.runPython("import sys; sys.path.insert(0, '/chat')");
-  bot = py.pyimport("chat");
-  bot.configure(index, new URL(cfg.base, location.href).href);
-  const files = index ? JSON.parse(index).files?.length : undefined;
-  status({python: `✅ 🐍 ${py.runPython("import sys; sys.version.split()[0]")} · ` + (files === undefined ? "⏸ 索引なし" : `🔎 ${files} files`)});
+  const here = (path) => new URL(path, location.href).href;      // 🚪 the room has no address of its own: every path goes in whole
+  const {python: version, files} = await python("boot", [cfg.runtime.pyodide, here(cfg.sources), here(cfg.index), here(cfg.base)]);
+  status({python: `✅ 🐍 ${version} · ` + (files === undefined ? "⏸ 索引なし" : `🔎 ${files} files`)});
+  ready = true;
   chat.ready();
   document.documentElement.dataset.chatReady = "true";
   inbox();
@@ -1424,17 +1435,14 @@ def render_shell(ui, panels: dict[str, tuple[bytes, str | None, bool]]) -> bytes
                                 home={'title': '🧰 Tools', 'heading': '🧰 Tools', 'about': description})
     mark = '<!-- 🧰 views -->'                                             # the chrome first: a view's own header (🌍) is not the screen's
     sheet = posixpath.relpath(ASSET_BASE + 'css/bundle.css', posixpath.dirname(SHELL_PAGE))          # 🎨 the shared sheet, one file for both
-    # 🔥 💬's first start, ahead of time, in the two parts it has. Its files (🐍 Pyodide ≈6 MB on the wire, the chat's sources): fetched
-    # into the browser's cache once 🏠 (where a tool is chosen) is idle — no work, nothing held; a screen opened on another tool asks
-    # nothing of the outside. Its start (the page stands still for seconds while Python comes up): only with a hand on the way to 💬
-    # (the view mounts). Neither on a line that asks to save data or is slow.
-    files = [_chat().RUNTIME['pyodide'] + name for name in ('pyodide.mjs', 'pyodide.asm.mjs', 'pyodide.asm.wasm', 'python_stdlib.zip',
-                                                              'pyodide-lock.json')] + [CHAT_SOURCES.removeprefix('tools/')]
+    # 🔥 💬's first start, ahead of time: 🐍 Python has a room of its own (a worker), so it comes up — ≈6 MB on the wire, seconds of
+    # work — without the page standing still: once 🏠 (where a tool is chosen) is idle, or with a hand on the way to 💬 from another
+    # tool (the view mounts). A screen opened on another tool asks nothing of the outside. Not on a line that asks to save data or is slow.
     early = ("(()=>{const line=navigator.connection;if(line&&(line.saveData||/(^|-)[23]g$/.test(line.effectiveType||'')))return;"
-             "addEventListener('load',()=>(globalThis.requestIdleCallback||setTimeout)(()=>{if((globalThis.uiViews?.current||'home')==='home')"
-             f"for(const file of {json.dumps(files)})fetch(file,{{priority:'low'}}).then(answer=>answer.arrayBuffer()).catch(()=>{{}})}}));"
+             "const start=()=>globalThis.uiViews?.mount(document.getElementById('chat'));"
+             "addEventListener('load',()=>(globalThis.requestIdleCallback||setTimeout)(()=>{if((globalThis.uiViews?.current||'home')==='home')start()}));"
              "for(const type of['pointerover','touchstart','focusin'])addEventListener(type,e=>{if(e.target.closest?.('a[href$=\"#chat\"]'))"
-             "globalThis.uiViews?.mount(document.getElementById('chat'))},{passive:true})})();")
+             "start()},{passive:true})})();")
     page = ui.render_document(title='🧰 Tools', theme='modern', trusted_html=mark + f'<script>{early}</script>', css=screen['css'])
     page = page.replace('<html lang="en">', '<html lang="ja">', 1).replace('<head>', f'<head><meta name="description" content="{description}">', 1).replace('<style>', f'<link rel="stylesheet" href="{sheet}"><style>', 1)
     page = ui.add_part(page, {'js': screen['js']})                         # a module: it binds once the views below are parsed

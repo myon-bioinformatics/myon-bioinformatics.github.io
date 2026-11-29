@@ -617,8 +617,8 @@ def test_door_to_door_in_chromium_with_a_gif():
 
 
 def test_the_chat_warms_llama_a_little_before_it_is_wanted():
-    """🔥 The heavy first load starts a little before the question: 🏠, idle, fetches 🐍's files into the cache (nothing starts; a
-    screen opened on another tool asks nothing), a hand on a link to 💬 starts 🐍 (the view mounts), the box in
+    """🔥 The heavy first load starts a little before the question: 🏠, idle, starts 🐍 in a room of its own (a worker: the page
+    does not stand still; a screen opened on another tool asks nothing, and 🤖 waits for the chat to be in view), the box in
     focus fetches llama.cpp itself, "/a…" typed or a pointer on an /ask example starts the model (once: the question waits for the
     same download), and a device that loaded it before warms as the chat opens. Nothing before one of these, and nothing on a line
     that asks to save data. Pyodide is a stand-in that never comes up (the warm-up does not wait for it); wllama is one that counts.
@@ -657,17 +657,18 @@ def test_the_chat_warms_llama_a_little_before_it_is_wanted():
         with sync_api.sync_playwright() as playwright:
             browser = playwright.chromium.launch(channel='chromium')
             try:
-                files = {'🐍 ' + name for name in ('pyodide.mjs', 'pyodide.asm.mjs', 'pyodide.asm.wasm', 'python_stdlib.zip', 'pyodide-lock.json')}
-                page, seen = open_page(browser, 'tools/')                             # 🏠 idle: 🐍's files go to the cache, and nothing starts
-                with page.expect_request(lambda request: request.url.endswith('/tools/chat/sources.json')):
-                    page.wait_for_selector('.ui-chrome[data-js]')
-                page.wait_for_function("() => performance.getEntriesByType('resource').length && document.readyState === 'complete'")
-                page.wait_for_timeout(300)
-                assert set(seen) == files and len(seen) == 5 and page.locator('#chat [data-chat-input]').count() == 0, seen
-                page.hover('#home a[href$="#chat"]')                                  # a hand on the way to 💬: the chat itself starts
+                kept = f"localStorage.setItem('portfolio-llm', {json.dumps(CHAT.RUNTIME['model'])});"
+                held = "navigator.storage.estimate = async () => ({usage: %d, quota: 1e10});"
+                page, seen = open_page(browser, 'tools/', before=kept + held % 6e8)   # 🏠 idle: 🐍 starts in its room, the chat still out of view
                 page.wait_for_selector('#chat [data-chat-input]', state='attached')
                 page.wait_for_function("() => /Pyodide/.test(document.querySelector('#chat [data-chat-status]').textContent)")
-                assert page.evaluate("document.getElementById('chat').hidden") and seen.count('🐍 pyodide.mjs') == 2   # (its own import, as it boots)
+                page.wait_for_timeout(300)
+                assert seen == ['🐍 pyodide.mjs'] and page.evaluate("document.getElementById('chat').hidden"), seen
+                assert page.evaluate("performance.getEntriesByType('resource').every(e => !e.name.includes('pyodide'))")   # asked from the room, not the page
+                assert page.evaluate(loaded) is None                                  # 🤖 (though loaded before, and held) waits for the chat
+                page.click('#home a[href$="#chat"]')
+                page.wait_for_function(f'() => {loaded} === 1')                       # … and warms as it comes into view
+                assert seen.count('🐍 pyodide.mjs') == 1
                 page.close()
 
                 page, seen = open_page(browser, 'tools/#chat')
@@ -694,8 +695,6 @@ def test_the_chat_warms_llama_a_little_before_it_is_wanted():
                 page.wait_for_function(f'() => {loaded} === 1')
                 page.close()
 
-                kept = f"localStorage.setItem('portfolio-llm', {json.dumps(CHAT.RUNTIME['model'])});"
-                held = "navigator.storage.estimate = async () => ({usage: %d, quota: 1e10});"
                 page, seen = open_page(browser, 'tools/#chat', before=kept + held % 6e8)   # 🔁 loaded before, and still held: as it opens
                 page.wait_for_function(f'() => {loaded} === 1')
                 page.close()
@@ -714,7 +713,7 @@ def test_the_chat_warms_llama_a_little_before_it_is_wanted():
                 page.wait_for_timeout(500)
                 assert seen == []
                 page.close()
-                page, seen = open_page(browser, 'tools/', before=before)              # 🪙 and on that line 🏠 fetches nothing ahead
+                page, seen = open_page(browser, 'tools/', before=before)              # 🪙 and on that line 🏠 starts nothing ahead
                 page.wait_for_selector('.ui-chrome[data-js]')
                 page.hover('#home a[href$="#chat"]')
                 page.wait_for_timeout(500)

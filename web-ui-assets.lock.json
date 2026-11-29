@@ -22,11 +22,11 @@
     "tools/vendor/web-ui/css/core.css": "6161b50462c2cfc8b40547e988636525989a1d29585eb98d5042646ffbb5cabd"
   },
   "pages": {
-    "tools/#worlds": "533b6f0d8c2c93584db8e336ecb173c94cd4abb7b2ad77cd7ab997c5bcabd4f7",
+    "tools/#worlds": "7e851aaa69c25e61883977bd1125f9a24cc1a9c8b75c28510df0ccf263ba32ee",
     "tools/html-import/#html-import": "06f84120567ae55a9ea070cecd4eabf32d044d74de90e44fa2744ffca1fe7d9d",
     "tools/#test-report": "c757992290ac5d3b1c9b92210720a12e51e8ba7ad19d6a32abd1e22dd20d94be",
     "tools/#maps": "9b65a62c61473b1d58bead33b5ea6d1e79ab881d5ab76e7212b8fd7f979a70c2",
     "tools/#gif": "07a15a00e6e305dd54083cafcd56ccd159a5219705c5197111e86779c0e53be3",
-    "tools/#chat": "bd71345e918eb1593628fe4781ca3ec6bc1ccf7351dc261c62849f023acd76c0"
+    "tools/#chat": "db3eb5b27d9f32d77382049f622ce99013dec26b1f33938824ca612c72ec8128"
   }
 }
