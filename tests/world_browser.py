@@ -2020,6 +2020,7 @@ class ReverseLondonRpgBrowserTests(unittest.TestCase):
         question.locator(':scope > summary').click()
         correct = question.locator('[data-school-answer]')
         correct.locator('summary').click()
+        page.wait_for_function("() => document.querySelector('#school-map').education.state.exp === 46")   # (the toggle event is queued)
         self.assertEqual(school.evaluate('e => e.education.state.exp'), 46)
         correct.locator('summary').click()
         correct.locator('summary').click()
