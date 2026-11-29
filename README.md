@@ -89,7 +89,7 @@ proxy. The link target remains the stable `/evidence/latest/desktop.png` URL.
 | 📄 HTML文書取込 | HTML を貼るかファイルを選び、本文・見出し・リンクを端末の中で抽出。 | このサイト | [開く](https://myon-bioinformatics.github.io/tools/#html-import) |
 | 🗃️ 形式変換・検証 | ファイルや貼った原文を静的検査し、Base64 の復元差分と検証記録を確認。CaChereCyCle の資産は SHA-256 も照合。 | myon-bioinformatics | [開く](https://myon-bioinformatics.github.io/tools/#format-lab) |
 | 📍 地図URL・座標ピン留め | 実在の緯度・経度から Apple Maps と Google Maps の URL を作り、地点をピン留め・共有。 | このサイト | [開く](https://myon-bioinformatics.github.io/tools/#maps) |
-| 🪐 仮想・拡張エリア | 緯度・経度ではなく、歩いて回る空間。🌍 🏫 🗼 🎡 🥖 🎬 📷 | このサイト | [開く](https://myon-bioinformatics.github.io/tools/#worlds) · [🏫 学校](https://myon-bioinformatics.github.io/tools/#school) · [🗼 パラレル東京](https://myon-bioinformatics.github.io/tools/#tokyo) · [🎡 Reverse London](https://myon-bioinformatics.github.io/tools/#london) · [🥖 Fake Paris](https://myon-bioinformatics.github.io/tools/#paris) · [🎬 カメラ](https://myon-bioinformatics.github.io/tools/#camera) · [📷 実空間×仮想](https://myon-bioinformatics.github.io/tools/#overworld-spot-real-gate) |
+| 🪐 仮想・拡張エリア | 緯度・経度ではなく、歩いて回る空間。🌍 🏫 🗼 🎡 🥖 🐙 🎬 📷 | このサイト | [開く](https://myon-bioinformatics.github.io/tools/#worlds) · [🏫 学校](https://myon-bioinformatics.github.io/tools/#school) · [🗼 パラレル東京](https://myon-bioinformatics.github.io/tools/#tokyo) · [🎡 Reverse London](https://myon-bioinformatics.github.io/tools/#london) · [🥖 Fake Paris](https://myon-bioinformatics.github.io/tools/#paris) · [🐙 せやかて大阪](https://myon-bioinformatics.github.io/tools/#osaka) · [🎬 カメラ](https://myon-bioinformatics.github.io/tools/#camera) · [📷 実空間×仮想](https://myon-bioinformatics.github.io/tools/#overworld-spot-real-gate) |
 | 📽️ 画像・スライド工房 | 画像とスライドを1画面で編集。ヒートマップのシーン JSON を取り込み、PNG・SVG・PPTX に出力。 | Ironmate | [開く](https://myon-bioinformatics.github.io/tools/#slide-studio) |
 | 🎨 ブラウザ道具 | ドット絵・比較用の一枚・容量確認を、ブラウザだけで。 | Ironmate | [開く](https://myon-bioinformatics.github.io/tools/#browser-tools) |
 | 🌡️ ヒートマップ | 数値行列か Plotly の heatmap を貼って描き、SVG・PNG・シーン JSON に。シーンは工房で編集できる。 | DRAgoWing | [開く](https://myon-bioinformatics.github.io/tools/#heatmap) · [📽️ 工房で編集](https://myon-bioinformatics.github.io/tools/#slide-studio) |
@@ -340,7 +340,7 @@ uv run --locked --only-group browser python -m pytest tests/test_site.py -k chat
 
 ### 🌍 ワールド
 
-**🌍 ワールド**は [1 つの画面のパネル](https://myon-bioinformatics.github.io/tools/#worlds) です。☰ で村（`#world`）、学校（`#school`）、パラレル東京（`#tokyo`）、Reverse London（`#london`）、Fake Paris（`#paris`）、カメラ（`#camera`）へ移動します。ページを読み直さず、直リンクやブラウザの「戻る」でも空間を切り替えられます。⭐ お気に入りと 🧰 道具は共通で、村のRPGや街の範囲指定、フェイクパリの消防ヒーロー活動（定型会話・ドロップ/宝箱・消火ミッション・緑化）など、その場の操作は各空間に残しています。
+**🌍 ワールド**は [1 つの画面のパネル](https://myon-bioinformatics.github.io/tools/#worlds) です。☰ で村（`#world`）、学校（`#school`）、パラレル東京（`#tokyo`）、Reverse London（`#london`）、Fake Paris（`#paris`）、せやかて大阪（`#osaka`）、カメラ（`#camera`）へ移動します。ページを読み直さず、直リンクやブラウザの「戻る」でも空間を切り替えられます。⭐ お気に入りと 🧰 道具は共通で、村のRPGや街の範囲指定、フェイクパリの消防ヒーロー活動（定型会話・ドロップ/宝箱・消火ミッション・緑化）、せやかて大阪の西の名探偵調査（定型会話・ドロップ/宝箱・シャドウ現場検証・ロジックバースト・緑化）など、その場の操作は各空間に残しています。
 
 村の **冒険手帳 → 💾 セーブ** で文字列を作り、移行先の同じ画面に貼り付けて「読み込む」を選びます。経験値、所持金、HP・MP、乱数の状態、装備、消費アイテムの個数、バッグ、会話・討伐・訪問・クイズ・クエスト・実績の記録を引き継ぎます。現在位置と戦闘途中の状態は保存対象外です。
 
@@ -349,7 +349,7 @@ uv run --locked --only-group browser python -m pytest tests/test_site.py -k chat
 | セーブ文字列 | コピー・保管用。ワールドIDと項目名を含むPSWBのBase64url JSON。未対応の版や未知の項目は読み込み時に拒否します。 |
 | 復活の呪文 | 書き写し用。同じ進捗をPSWBのビット列に詰め、かなで表示します。ワールドとビット割り当ての識別値が一致する場合に復元できます。数値が割り当て幅を超えるときは通常のセーブ文字列を使います。 |
 
-村で拾った癒しの水は、人に使うとMPが10回復します。パリでは火に向き合って「💧 目の前の火を消す」を押すと、正面1マスの火が一つ消えます。昼ヶ丘のサツマイモは、人が食べると経験値が20増えます。ロンドンでは、nogardの木の看板を2回めくって「🍠 ドラゴンにあげる」を押すと、ドラゴン経験値が20増えます。いずれも同じ村のバッグから1個を使います。
+村で拾った癒しの水は、人に使うとMPが10回復します。パリでは火に向き合って「💧 目の前の火を消す」を押すと、正面1マスの火が一つ消えます。大阪では不審な痕跡（シャドウ）に向き合って現場検証やロジックバーストで解明を進められます。昼ヶ丘のサツマイモは、人が食べると経験値が20増えます。ロンドンでは、nogardの木の看板を2回めくって「🍠 ドラゴンにあげる」を押すと、ドラゴン経験値が20増えます。いずれも同じ村のバッグから1個を使います。
 
 探索の巻物は何度でも使えます。移動中は近くの未取得のどうぐを光らせ、戦闘中はやくそうを探します。範囲・成功率・消費ターンは、ゲーム内の説明と会話が共通の道具定義を参照します。拾ったやくそうの個数はセーブv5で引き継ぎます。「💡 ヒント」はターンを使わず、残りHP・MP、手持ちの回復薬、敵の予告や弱点に応じて次の一手を示します。竜の巻物はリバースロンドンで初めてドラゴンをなでると受け取り、共通メニューから何度でも同じドラゴンを呼べます。戦闘中に使うとドラゴンが敵1体を攻撃し、1ターン進みます。
 
