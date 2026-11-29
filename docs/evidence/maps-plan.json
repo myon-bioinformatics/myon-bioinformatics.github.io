@@ -1,18 +1,39 @@
 [
   {
     "label": "Map regions, pins and sharing",
-    "url": "/tools/maps/",
+    "url": "/tools/index.html#maps",
     "viewport": "392x840",
     "steps": [
-      {"select": ["#tokyo-point", "tokyo-kanda"]},
-      {"select": ["#radius-preset", "350"]},
-      {"frame": "#map-result"},
-      {"click": "#pin"},
-      {"eval": "document.querySelector('#pins').scrollIntoView({block:'center'})"},
-      {"click": "#tokyo-link"},
-      {"click": ".ui-world-pick-grid [data-emoji]:first-child"},
-      {"wait": 700},
-      {"click": "#cities-spot-tokyo-kanda a.ui-button"}
+      {
+        "select": [
+          "#map-place",
+          "tokyo-kanda"
+        ]
+      },
+      {
+        "click": "#maps input[name=map-preset][value='350']"
+      },
+      {
+        "frame": "#map"
+      },
+      {
+        "click": "#maps button:has-text('ピン留め')"
+      },
+      {
+        "eval": "document.querySelector('.ui-coord-pins').scrollIntoView({block:'center'})"
+      },
+      {
+        "click": "#maps a.ui-button:has-text('パラレル東京')"
+      },
+      {
+        "click": ".ui-world-pick-grid [data-emoji]:visible >> nth=0"
+      },
+      {
+        "wait": 700
+      },
+      {
+        "click": "#cities-spot-tokyo-kanda a.ui-button"
+      }
     ]
   }
 ]
