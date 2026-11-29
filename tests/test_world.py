@@ -202,7 +202,7 @@ def test_school_html_has_props_grid_pad_and_picker_and_escapes_text():
     school = W.example_data("school")
     school["floors"][0]["spots"][0]["label"] = "<b>黒板</b>"
     html = W.world_html(school)
-    assert html.count('class="ui-prop"') == len(W.world_validate(school)["floors"][0]["props"])
+    assert html.count('class="ui-prop"') == sum(len(f.get("props", [])) for f in W.world_validate(school)["floors"])
     assert 'data-grid' in html and html.count('data-step="') == 4 and 'data-me' in html and 'data-pick-open' in html
     assert html.count('data-emoji="') == len(school["avatars"]) and 'name="emoji"' in html and 'maxlength="32"' in html
     assert "<b>黒板</b>" not in html and "&lt;b&gt;" in html
@@ -679,7 +679,7 @@ def test_a_land_is_one_line_of_json_and_the_school_is_untouched():
         with pytest.raises(ValueError):
             W.world_validate({**spec, "floors": [{"id": "n", **bad}]})
     school = W.world_css(W.example_data("school"))
-    assert "data-kind=water" not in school and "svg+xml" not in school                # no land rule leaks into a world without lands
+    assert all(f"data-kind={kind}" not in school for kind in W.WORLD_GROUND | {"water", "tree", "cactus", "mountain"})  # no terrain rules leak into school props
 
 
 def test_the_overworld_example_swaps_objects_and_ships_only_the_kinds_it_uses():
@@ -1424,7 +1424,7 @@ def test_approved_example_destination():
 
 
 def test_spot_item_validates_and_renders_bag_menu():
-    spec = _world(shell=True)
+    spec = {"schema": W.WORLD_SCHEMA, "id": "plain", "shell": True, "floors": [W.classroom_floor()]}
     assert 'ui-world-bag' not in W.world_html(spec) and 'ui-world-take' not in W.world_html(spec)
     spec["floors"][0]["spots"][0]["item"] = {"emoji": "🍠", "label": "サツマイモ", "body": "ヒルガオ科のいも。"}
     checked = W.world_validate(spec)
@@ -1592,7 +1592,12 @@ class WorldPageTests(unittest.TestCase):
 
     def test_css_has_one_rule_per_floor_category_and_shot(self):
         css = W.world_css(WORLD)
-        self.assertTrue(css.startswith("@layer components{") and css.endswith("}"))
+        world_only = W.world_css(WORLD, base=False)
+        layer = "@layer components{"
+        self.assertStartsWith(world_only, layer)
+        self.assertEndsWith(world_only, "}}")  # close the final rule and the layer
+        self.assertNotIn(W.world_base_css(), world_only)
+        self.assertEqual(css, layer + W.world_base_css() + world_only.removeprefix(layer))
         for fragment in ('#demo-floor-2f:checked) .ui-floor[data-floor="2f"]{display:block}',
                          '#demo-cat-value-food:checked) .ui-spot:not([data-category="food"]){display:none}',
                          '.ui-shot-mark[data-i="3"][data-lit])'):
@@ -2327,7 +2332,8 @@ class OsakaDetectiveTests(unittest.TestCase):
         specs = [W.example_data("cities")] * 2
         modules = W.world_game_modules(specs, "")
         self.assertEqual(modules.count("function nearestWorldTarget("), 1)
-        self.assertEqual(W.world_game_modules([W.example_data("school")], ""), "")
+        self.assertNotIn("nearestWorldTarget", W.world_game_modules([W.example_data("school")], ""))
+        self.assertIn("bindWorldEducation", W.world_game_modules([W.example_data("school")], ""))
         target = {"id": "target", "x": 80, "y": 0}
         for radar in (W.detective_nearest_clue, W.rescue_nearest_fire):
             self.assertEqual(radar(0, 0, [target], 32)["tiles"], 3)
@@ -2348,6 +2354,7 @@ class OsakaDetectiveTests(unittest.TestCase):
                             self.assertEqual((npc["emoji"], npc["speaker"]), (actor["emoji"], actor["label"]))
         self.assertEqual(dogs, {("school", "yard", "dog"): "🐩",
                                 ("overworld", "meadow", "meadow-dog"): "🦮",
+                                ("cities", "tokyo", "patrol-dog"): "🐕",
                                 ("cities", "osaka", "npc-trail-dog"): "🐕‍🦺"})
 
     def test_detective_nodes_and_shadows_are_walkable_and_reachable_from_start(self):

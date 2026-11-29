@@ -346,6 +346,9 @@ add_site_chrome(page, 'index.html', {'🔗': {'label': 'リンク', 'label_en': 
 - 🐍 Pyodide は道具のホームなどで Web Worker 上に起動します。起動や応答の間も画面操作を妨げません。
 - 入力欄を操作すると wllama の実行環境だけを準備します。ヘッダーのチャットを開くだけではモデルを取得しません。省データ設定や 2G・3G 回線ではこの準備を省きます。
 - 🤖 モデル（約 560 MB）は、チャットで `/ask` を送るか、ワールドの「もっと話す」で質問を送ったときだけ読み込みます。入力中や例に触れただけでは取得しません。進み具合は回答欄に表示します。
+- ⏳ 準備中かどうかは見て分かります。💬 のボタンには、ステータス行の先頭の印（💤 → ⏳ → ✅、失敗は ⚠️）がそのまま付くので、閉じたままでも分かります。ステータス行の下にはゲージが出ます。🐍 の起動中は量の分からない「動いている」だけの棒、🤖 モデルの読み込み中は読み込んだ量の棒です（作り物のパーセントは出しません）。印とゲージは PySaiyanWeBoo のチャット部品のものです。
+
+![チャットの準備中が見える：💬 に 💤、開くと ⏳ と量なしのゲージ、✅ で消え、/ask を送るとモデルの読み込みが 50% のゲージで見える（Chromium 560×480、Pyodide と wllama は読み込みを止めておける代役）](docs/evidence/chat-gauge.gif)
 
 ```sh
 uv run --locked --only-group pages python scripts/chat.py "/flow 入力, 履歴 > 圧縮 > 出力"      # 💬 the same reply in the shell
@@ -393,6 +396,8 @@ uv run --locked --only-group pages python scripts/world.py example school | uv r
 uv run --locked --only-group samples python scripts/world.py record media/world --force     # 🎞 demo GIFs from real Chrome
 uv run --locked --only-group browser python tests/world_browser.py -v                      # 🧪 every world in Chromium
 ```
+
+**🏫 学校**は教室・校庭・理科室・図書室・情報実習室の 5 階です。歩いて住人と話し、おとしものを拾い、鍵とクイズで宝箱を開けます。🏆 学習手帳は取得・宝箱・正答と初回の経験値をブラウザーに記録し、同じ主人公の経験値へ反映します。学校データは `scripts/world_school.py`、会話・鍵・クイズの共通動作は `scripts/world_education.py` に置き、移動・🎒・🛗・ハッシュ画面は既存エンジンを使います。
 
 📖 [教室・土地・実在の場所](docs/world-classroom.md) · [動き](docs/world-motion.md) · [共有掲示板](docs/world-shared-board.md)。PySaiyanWeBoo から移しました（同じページを描きます）。
 

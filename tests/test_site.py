@@ -8,7 +8,9 @@ import struct
 import subprocess
 import sys
 import tempfile
+from fnmatch import fnmatch
 from html.parser import HTMLParser
+from os import walk
 from pathlib import Path
 from urllib.parse import quote, urlparse
 
@@ -434,9 +436,11 @@ def test_ironmate_publication_relocates_the_unified_editor_and_brand_assets(tmp_
     (provider / "brand").mkdir()
     (provider / "index.html").write_text('<script src="studio.js"></script><a href="tools/">tools</a>')
     (provider / "studio.js").write_text("shared")
+    (provider / "slides").mkdir()                                            # 🧰 a second address of the editor, which no card names
+    (provider / "slides/index.html").write_text('<script src="../studio.js"></script>')
     (provider / "tools/index.html").write_text(
         '<header><a class="brand" href="../"><img src="../brand/heatmap.svg" /> IRONMATE</a>'
-        '<nav><a href="../">Image Studio ↗</a> <a href="#brand">ロゴ素材</a></nav></header>'
+        '<nav><a href="../">Image Studio ↗</a> <a href="../slides/">Slides</a> <a href="#brand">ロゴ素材</a></nav></header>'
         '<section id="brand"><a href="../brand/heatmap.svg" download>Logo</a></section>', encoding="utf-8"
     )
     (provider / "brand/heatmap.svg").write_text("<svg/>")
@@ -451,6 +455,9 @@ def test_ironmate_publication_relocates_the_unified_editor_and_brand_assets(tmp_
     assert 'src="studio.js"' in studio.read_text()
     assert 'href="../slide-studio/"' in browser.read_text(encoding="utf-8")
     assert not (mapped / "tools/image-studio").exists()
+    assert sorted(p.relative_to(mapped).as_posix() for p in mapped.rglob("*.html")) == [     # is not published: the cards' pages only,
+        "tools/browser-tools/index.html", "tools/slide-studio/index.html"]
+    assert 'href="../slide-studio/">Slides' in browser.read_text(encoding="utf-8")           # and a link to it leads to the card's page
     assert (studio.parent / "brand/heatmap.svg").read_text() == "<svg/>"
     assert json.loads((studio.parent / "brand/manifest.webmanifest").read_text()) == {
         "shortcuts": [{"url": "../"}], "scope": "../../",
@@ -491,7 +498,12 @@ def test_the_screen_carries_the_site_chrome_once_and_every_door_is_a_panel():
               '</span></p></div><script type="module">' + ui.js_source('door.js') + '</script>' + ui.module_script(PAGES._SKIP_JS) + '<script type="application/json" id="chat-config">')   # ⌨️ the site's skip link follows it, then 💬 what answers in the header's chat
     assert 'addEventListener("pageshow",fill)' in module[1]                                   # PySaiyanWeBoo's door.js alone
     cards = [html.escape(card['title']) for card in PAGES.load_module('front_page', 'scripts/front_page.py').PORTAL]
-    assert sorted(p.relative_to(SITE).as_posix() for p in SITE.rglob('*.html') if 'media' not in p.parts) == ['index.html', PAGES.SHELL_PAGE]   # 🧰 two pages
+    published_html = []
+    for directory, subdirs, files in walk(SITE):
+        subdirs[:] = [name for name in subdirs if name != 'media']
+        published_html.extend((Path(directory) / name).relative_to(SITE).as_posix()
+                              for name in subdirs + files if fnmatch(name, '*.html'))
+    assert sorted(published_html) == ['index.html', PAGES.SHELL_PAGE]   # 🧰 two pages
     for name in (PAGES.SHELL_PAGE,):
         page = full = (SITE / name).read_text(encoding='utf-8')
         first = page.index('data-ui-view', page.index('<section id="home"') + 32)   # 🧰 the screen's own chrome, not what its panels hold
@@ -736,7 +748,7 @@ events.get("pagehide")(); assert.equal(workers[3].terminated, 1);
     subprocess.run([node, str(script)], check=True, timeout=15)
 
 
-def test_the_front_page_carries_the_same_chat_in_its_header():
+def test_chat_in_chromium_is_shared_by_the_front_page_header():
     """💬 The front page's header holds the same chat as the screen's: what answers is told where things are from the root. 🐍 does
     not start while the front page is idle (only the screen's 🏠 does that); a hand on 💬 starts it."""
     sync_api = pytest.importorskip('playwright.sync_api')
@@ -782,6 +794,79 @@ def test_the_front_page_carries_the_same_chat_in_its_header():
     finally:
         server.shutdown()
         server.server_close()
+
+
+def test_chat_in_chromium_shows_what_it_is_preparing():
+    """⏳ What the chat is doing can be seen: 💬 itself wears the first sign of the status line (💤 → ⏳ → ✅), shut or open, and a
+    gauge runs under the line — with no number while 🐍 starts (how far is not known), with the model's own numbers while 🤖 loads
+    after a question is sent — and goes when the wait is over. Stand-ins hold each load until the test lets it go. A GIF is kept."""
+    sync_api = pytest.importorskip('playwright.sync_api')
+    import functools, threading
+    import pysaiyanweboo as ui
+    from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+
+    class Quiet(SimpleHTTPRequestHandler):
+        def log_message(self, *args):
+            pass
+
+    python = """export const loadPyodide = async () => ({
+      FS: {mkdirTree(){}, writeFile(){}}, runPython(){return '3.test'},
+      pyimport(){return {configure(){}, ask_messages: {callKwargs(){return '[]'}}, ask_tools(){return '[]'},
+        ask_html: {callKwargs(){return '<p>Model answered</p>'}}, reply_html: {callKwargs(){return '<p>Python answered</p>'}}}}
+    });"""
+    engine = """export class Wllama {
+      async loadModelFromUrl(url, {progressCallback}){progressCallback({loaded: 280 * 2 ** 20, total: 560 * 2 ** 20}); await (await fetch(url)).arrayBuffer()}
+      async createChatCompletion({onData}){onData({choices:[{delta:{content:'Model answered'}}]})}
+      isMultithread(){return false}
+      isSupportWebGPU(){return false}
+    }"""
+    server = ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Quiet, directory=str(SITE)))
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    line = "document.querySelector('.ui-chrome [data-chat-status]').textContent"
+    mark = "getComputedStyle(document.querySelector('.ui-chrome [data-menu=chat] > summary'), '::after').content"
+    gauge = "(b => b && !b.hidden ? [b.hasAttribute('value'), b.value / b.max] : null)(document.querySelector('.ui-chrome [data-chat-progress]'))"
+    try:
+        with sync_api.sync_playwright() as playwright:
+            browser = playwright.chromium.launch(channel='chromium')
+            try:
+                page, held, cors = browser.new_page(viewport={'width': 560, 'height': 480}), {}, {'Access-Control-Allow-Origin': '*'}
+                page.route(lambda u: u.startswith(CHAT.RUNTIME['pyodide']), lambda r: held.__setitem__('python', r))     # each load waits for the test
+                page.route(lambda u: u.startswith(CHAT.RUNTIME['wllama']), lambda r: r.fulfill(
+                    content_type='text/javascript' if r.request.url.endswith('.js') else 'application/wasm',
+                    headers=cors, body=engine if r.request.url.endswith('.js') else ''))
+                page.route(CHAT.RUNTIME['model'], lambda r: held.__setitem__('model', r))
+                page.goto(f'http://127.0.0.1:{server.server_port}/tools/#maps')
+                page.wait_for_selector('.ui-chrome[data-js]')
+                cam = ui.GifCamera(page)
+                assert page.evaluate(mark) == '"💤"' and page.evaluate(gauge) is None             # 💤 nothing has started: 💬 says so, shut
+                cam.hold(700)
+                page.click('.ui-chrome [data-menu=chat] > summary')                                # 💬 opens: 🐍 starts
+                page.wait_for_function(f"() => {line}.startsWith('⏳ 🐍')")
+                assert page.evaluate(mark) == '"⏳"' and page.evaluate(gauge) == [False, 0], page.evaluate(gauge)   # ⏳ at work, how far unknown
+                cam.hold(900)
+                held['python'].fulfill(content_type='text/javascript', headers=cors, body=python)
+                page.wait_for_function(f"() => {line}.startsWith('✅ 🐍')")
+                assert page.evaluate(mark) == '"✅"' and page.evaluate(gauge) is None             # ✅ ready: the gauge goes
+                cam.hold(700)
+                page.fill('.ui-chrome [data-chat-input]', '/ask この道具の使い方は？')
+                page.keyboard.press('Enter')                                                       # 🤖 a question is sent: the model loads
+                page.wait_for_function(f"() => {line} === '⏳ 🤖 50% · 280 / 560 MB'")
+                assert page.evaluate(mark) == '"⏳"' and page.evaluate(gauge) == [True, 0.5]       # … and the gauge says how far
+                cam.hold(1100)
+                held['model'].fulfill(content_type='application/octet-stream', headers=cors, body=b'x')
+                sync_api.expect(page.get_by_text('Model answered', exact=True)).to_have_count(1)
+                page.wait_for_function(f"() => {line}.startsWith('✅ 🐍')")
+                assert page.evaluate(mark) == '"✅"' and page.evaluate(gauge) is None
+                cam.hold(900)
+                gif = ui.encode_gif(cam.shots)
+            finally:
+                browser.close()
+    finally:
+        server.shutdown()
+        server.server_close()
+    target = ui.gif_targets(ROOT / 'test-results' / 'chat-gauge', ['chat-gauge'], run_details=['timestamp'])
+    target['chat-gauge'].write_bytes(gif)
+    assert gif[:6] == b'GIF89a'
 
 
 @pytest.mark.parametrize('width', [390, 1280])
