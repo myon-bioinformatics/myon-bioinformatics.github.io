@@ -9,6 +9,7 @@ import random
 import re
 import subprocess
 import sys
+import shutil
 import unittest
 from pathlib import Path
 
@@ -17,6 +18,20 @@ import pytest
 import pysaiyanweboo as ui
 
 ROOT = Path(__file__).resolve().parents[1]
+
+
+def load_vendored(name, relpath):
+    """Load a vendored file by path under a repo-unique name (cli_args README: Loading a vendored copy)."""
+    if name not in sys.modules:
+        spec = importlib.util.spec_from_file_location(name, ROOT / relpath)
+        module = importlib.util.module_from_spec(spec)
+        sys.modules[name] = module  # before exec: dataclasses and pickling look the module up here
+        spec.loader.exec_module(module)
+    return sys.modules[name]
+
+
+run_cli = load_vendored("portfolio_cli_args", "vendor/cli_args.py").run_cli
+
 sys.path.insert(0, str(ROOT / "scripts"))
 import world as W  # noqa: E402  (scripts/world.py: the engine, the specs and the demo recorder)
 
@@ -362,11 +377,11 @@ def test_a_shell_world_is_icons_in_a_header_a_side_and_a_footer():
     head = html[html.index('<header class="ui-world-head">'):html.index("</header>")]
     side = html[html.index('<div class="ui-world-side">'):html.index('<footer class="ui-world-foot">')]
     assert [m for m in ("🏠", "🗺️", "🏫", "⭐", "⚙️") if m in head] == ["🏠", "🗺️", "🏫", "⭐", "⚙️"] and head.index("🏠") < head.index("🗺️") < head.index("⭐") < head.index("⚙️")
-    assert "☰" in side and "⋯" in side and "🛝" in side and 'for="school-floor-yard"' in side and "🚪" in html[html.index("<footer"):]
+    assert "☰" in side and "⋯" in side and "🛝" in side and 'for="school-floor-yard"' in side and "🛗" in html[html.index("<footer"):]
     assert 'aria-label="ホーム" title="ホーム" data-t="home"' in head and 'aria-label="地図" title="地図" data-labels="{&quot;ja&quot;:&quot;地図&quot;,&quot;en&quot;:&quot;Map&quot;}"' in head
     assert "<select data-lang" in head and head.count("<option ") == 11 + 3 and "<select data-names-pick" in head and "data-pick-open" in head and "data-pick-open" in head and 'class="ui-world-pause"' in head and " data-me " in side         # global in the header, local in the side
     assert 'class="ui-world-pause"' not in side and "data-pick-open" not in side
-    assert '<a href="#school-spot-flowers" data-x="480" data-y="96" data-floor="yard">' in html                                  # a place on another floor shows 🚪, not an arrow
+    assert '<a href="#school-spot-flowers" data-x="480" data-y="96" data-floor="yard">' in html                                  # a place on another floor shows 🛗, not an arrow
     assert html.count("ui-world-star") >= 5 and 'class="ui-world-rows ui-world-favs"' in head
     assert "✖️" in html   and ">Close<" not in html and "ほかの絵文字・文字 <input" not in html                                   # icons, with the words in aria-label
     assert 'data-grid data-shell' in html and ' data-shell' in html
@@ -545,152 +560,30 @@ def test_demo_zoom_goes_in_toward_the_anchor_and_stays_on_the_real_clock():
         W.Camera(Page()).zoom(anchor="x")
 
 
-CHROME = {"board": {"title": "TOOLS", "items": [{"text": "🎞 GIF工房"}]}, "home": "../../index.html#tools",
-          "places": [{"label": "🧾 出力のしかた", "href": "#export"}, {"label": "📚 使い方（別ページ）", "href": "./guide.html"}],
-          "tools": {"🗼": {"label": "パラレル都市", "label_en": "Parallel cities", "links": [{"label": "🗼 パラレル東京", "href": "../maps/tokyo.html"}]},
-                    "🧭": {"label": "統合運用", "slot": "side", "href": "https://myon-bioinformatics.github.io/myon-bioinformatics/"}}}
-
-
-def test_a_tool_page_chrome_is_a_world_shell_without_a_map():
-    """🧰 chrome_html: the world's board (HH:MM:SS), 🏠, the page's own emoji, ⭐ ⚙️ in the header and ☰ ⋯ in the side.
-    ☰ is this page's own (the rows it gives; the script adds the page and its sections), ⋯ moves the screen."""
-    html = W.chrome_html(CHROME)
-    assert html.startswith('<div class="ui-chrome ui-world-head" id="tools-chrome" data-ui-chrome lang="ja"><div class="ui-board"')
-    assert "<header" not in html and "<footer" not in html                     # a page's own header (and whatever looks for it) stays the page's
-    assert '<span class="ui-board-clock" data-clock>--:--:--</span>' in html and "ui-board-post" not in html
-    head, side = html.split('<div class="ui-world-side">')
-    assert [m for m in ("🏠", "🗼", "⭐", "⚙️") if f">{m}</" in head] == ["🏠", "🗼", "⭐", "⚙️"] and "☰" not in head
-    assert head.index(">🏠<") < head.index(">🗼<") < head.index(">⭐<") < head.index(">⚙️<")
-    assert '<a class="ui-world-home" href="../../index.html#tools"' in head
-    assert side.index(">☰<") < side.index(">🧭<") < side.index(">⋯<")
-    assert '<a class="ui-world-tool" href="https://myon-bioinformatics.github.io/myon-bioinformatics/"' in side     # href: the button is the link
-    assert '<li><a href="../maps/tokyo.html">🗼 パラレル東京</a></li>' in head                                        # links: a panel of rows
-    assert "data-fav" not in html and html.count('class="ui-world-star"') == 2            # a place is known by where it leads
-    assert ('<ul class="ui-world-rows ui-world-spots"><li><a href="#export"><span class="ui-world-arrow" aria-hidden="true"></span>🧾 出力のしかた</a>'
-            '<button type="button" class="ui-world-star" aria-pressed="false"') in side
-    for waits in ('data-menu="favorites" hidden', 'data-menu="settings" hidden', 'data-menu="more" hidden'):     # shown by the script
-        assert waits in html
-    assert 'data-menu="spots"><summary' in html                                                                # ☰ has rows: it opens without it
-    assert side.count("data-scroll=") == 2 and side.index('data-scroll="top"') < side.index(">⬆️<") < side.index('data-scroll="bottom"') < side.index(">⬇️<")
-    assert 'data-pause="⏯️" data-resume="▶️"' in html and "⏸" not in html      # ⏸ marks a page a build did not make (tests/test_site.py)
-    assert html.count("<option ") == len(W.WORLD_LANGS)
-    bare = W.chrome_html({})                                                   # nothing asked: no board, no 🏠; ☰ waits for the script to list the page
-    assert "ui-board" not in bare and "ui-world-home" not in bare and "⏯️" not in bare
-    assert 'data-menu="spots" hidden><summary' in bare and '<ul class="ui-world-rows ui-world-spots"></ul>' in bare and ">⭐<" in bare
-
-
-@pytest.mark.parametrize("spec,word", [
-    ({"extra": 1}, "a chrome has"),
-    ({"home": "javascript:alert(1)"}, "href"), ({"home": "http://example.test/"}, "href"), ({"home": "../x\"y"}, "href"),
-    ({"places": [{"label": "A"}]}, "places"), ({"places": [{"id": "a", "label": "A", "href": "./"}]}, "places"),
-    ({"places": [{"label": "A", "href": "//example.test/"}]}, "href"), ({"places": [{"label": "A", "href": "./"}] * 33}, "places"),
-    ({"board": {"items": [{"text": "x"}], "post": True}}, "post and shared_issue"),
-    ({"tools": {"🏠": {"href": "./"}}}, "already used"), ({"tools": {"🗼": {"floor": "1f"}}}, "exactly one of href, links, body"),
-    ({"tools": {"🗼": {"href": "./", "body": "x"}}}, "exactly one of"), ({"tools": {"🗼": {"links": []}}}, "links"),
-    ({"tools": {"🗼": {"links": [{"label": "x", "href": "data:text/html,x"}]}}}, "href"),
-])
-def test_chrome_validation_refuses(spec, word):
-    with pytest.raises(ValueError, match=re.escape(word)):
-        W.chrome_validate(spec)
-
-
 def test_a_world_takes_link_tools_too():
     """``href`` and ``links`` are tool kinds of a world as well: one validator (tools_validate) and one markup (_tool_html)."""
     spec = W.example_data("school")
     spec = {**spec, "tools": {"🧰": {"label": "Tools", "href": "../../index.html#tools"},
-                              "🗼": {"label": "街", "slot": "side", "links": [{"label": "東京", "href": "./tokyo.html"}]}}}
+                              "🗼": {"label": "街", "slot": "side", "links": [{"label": "東京", "href": "../demos/cities.html"}]}}}
     html = W.world_html(spec)
-    assert '<a class="ui-world-tool" href="../../index.html#tools"' in html and '<li><a href="./tokyo.html">東京</a></li>' in html
+    assert '<a class="ui-world-tool" href="../../index.html#tools"' in html and '<li><a href="../demos/cities.html">東京</a></li>' in html
     with pytest.raises(ValueError, match="exactly one of floor, spots, href, links, body"):
         W.world_validate({**spec, "tools": {"🧰": {"label": "Tools"}}})
 
 
-def test_chrome_css_is_the_shell_rules_of_the_world_sheet():
-    css = W.chrome_css()
-    assert "@layer" not in css and css.endswith("}")                           # plain rules: a page's own label{…} must not outrank them
-    for kept in (".ui-board-clock{", "@keyframes ui-board-scroll{", ".ui-world-menu>summary{", ".ui-world-panel{", ".ui-world-rows a{", ".ui-chrome .ui-world-side{"):
-        assert kept in css, kept
-    for map_only in (".ui-floor", ".ui-spot", ".ui-player", ".ui-sheet{", ".ui-world-view", ".ui-world-dpad", ".ui-prop"):
-        assert map_only not in css, map_only
-    shared = css[:css.index(".ui-chrome{")]
-    assert shared and shared in "".join(rule for rule in re.findall(r"[^{}]+\{(?:[^{}]|\{[^{}]*\})*\}", W._WORLD_CSS) if rule in shared)   # world rules, in order
-    assert len(css) < len(W._WORLD_CSS) / 2
-    own = W.chrome_css("--ui-bg:#000;--ui-fg:#fff")                            # a page without the shared sheet: its own colours, no layer
-    assert own == ".ui-chrome{--ui-bg:#000;--ui-fg:#fff}" + css
-    assert not [px for px in re.findall(r"(\d+)px", css[css.index(".ui-chrome{"):]) if int(px) % 8 and int(px) not in (1, 4)]   # 8s (4: the header row's own padding)
-
-
-def test_add_chrome_puts_the_three_parts_in_a_built_page_once():
-    page = '<!doctype html><html><head><title>t</title></head><body data-ui-theme="modern"><main><h1>t</h1></main></body></html>'
-    built = W.add_chrome(page, CHROME)
-    assert built.count('<div class="ui-chrome') == 1 and W.add_chrome(built, CHROME) == built
-    assert built.index("<style>" + W.chrome_css()[:40]) < built.index("</head>") < built.index('<body data-ui-theme="modern"><div class="ui-chrome')
-    assert built.endswith("bindChrome();\n</script></body></html>") and built.index("</main>") < built.index('<script type="module">')
-    with pytest.raises(ValueError, match="no single <head> and <body>"):
-        W.add_chrome("<main>fragment</main>", CHROME)
-
-
-def test_the_chrome_module_asks_the_network_for_nothing_and_keeps_two_fields():
+def test_the_shell_asks_the_network_for_nothing():
     module = W.SHELL_JS
     for word in ("fetch(", "XMLHttpRequest", "sendBeacon", "WebSocket", "sessionStorage", "indexedDB", "cookie", "navigator.", "import("):
         assert word not in module, word
-    assert sorted(re.findall(r"localStorage\.(\w+)", module)) == ["getItem", "setItem"] and "'ui-chrome:'+el.id" in module
-    assert W.WORLD_JS.count(module) == 1                                       # the world runs the very same shell
+    assert sorted(set(re.findall(r"localStorage\.(\w+)", module))) == ["getItem", "setItem"]
+    assert W.WORLD_JS.count(module) == 1                                       # every world runs the very same shell
 
 
-def test_node26_board_clock_has_seconds_and_the_chrome_binds_a_fake_page():
+def test_node26_board_clock_has_seconds():
     _node26()
     harness = r"""
 import assert from 'node:assert/strict';
 assert.deepEqual(data.map(([n,o])=>boardClock(n,o).clock),data.map(c=>c[2]));
-// A small tree: enough of the DOM for bindChrome (append / prepend / replaceChildren, one-level queries, href → origin, pathname, hash).
-const find=(n,test,out=[])=>{for(const k of n.kids){if(k.kids){if(test(k))out.push(k);find(k,test,out)}}return out};
-const is=s=>k=>s==='a'?k.tag==='a':s==='button'?k.tag==='button':s==='.ui-world-star'?k.className==='ui-world-star':false;
-const node=(tag='div',extra={})=>{const n={tag,dataset:{},attrs:{},events:{},kids:[],hidden:true,open:false,className:'',parentElement:null,
- addEventListener(e,f){this.events[e]=f},setAttribute(k,v){this.attrs[k]=v},hasAttribute(k){return k in this.attrs},
- toggleAttribute(k){if(k in this.attrs){delete this.attrs[k];return false}this.attrs[k]='';return true},
- take(c){return c.map(k=>{k=typeof k==='string'?{textContent:k}:k;k.parentElement=this;return k})},
- append(...c){this.kids.push(...this.take(c))},prepend(...c){this.kids.unshift(...this.take(c))},replaceChildren(...c){this.kids=this.take(c)},
- querySelector(s){return find(this,is(s))[0]??null},querySelectorAll(s){return find(this,is(s))},contains(){return false},
- closest(s){for(let p=this;p;p=p.parentElement)if((s==='.ui-world-star'&&p.className==='ui-world-star')||(s==='.ui-world-rows a'&&p.tag==='a'))return p;return null},
- get lastChild(){return this.kids.at(-1)},get textContent(){return this.text??this.kids.map(k=>k.textContent).join('')},set textContent(v){this.text=v;this.kids=[]},
- set href(v){const u=new URL(v,location.origin+location.pathname);this.url=v;this.origin=u.origin;this.pathname=u.pathname;this.hash=u.hash},get href(){return this.url},...extra};return n};
-const store={'ui-chrome:tools-chrome':JSON.stringify({fav:[{href:'/tools/flow/#part',label:'流れ › 部品'},{href:'javascript:alert(1)',label:'x'},{href:'//evil.test/',label:'y'},{href:'/tools/gif/',label:5}]})};
-globalThis.localStorage={getItem:k=>store[k]??null,setItem:(k,v)=>{store[k]=v}};
-globalThis.location={origin:'https://x.test',pathname:'/tools/gif/index.html'};
-globalThis.setInterval=()=>0;globalThis.clearInterval=()=>{};let scrolled=null;globalThis.scrollTo=o=>{scrolled=o};
-const menus=[node(),node(),node()],clock=node(),pause=node('button',{dataset:{pause:'⏯️',resume:'▶️'}}),spots=node('ul'),favs=node('ul');
-const given=node('li'),link=node('a'),star=node('button');star.className='ui-world-star';link.href='#export';link.append(node('span'),'🧾 出力のしかた');given.append(link,star);spots.append(given);
-const board=node('div',{isConnected:true,querySelector:s=>s==='[data-clock]'?clock:null});board.dataset.offset='540';
-const el=node('div',{id:'tools-chrome',querySelector:s=>s==='.ui-board'?board:s==='.ui-world-pause'?pause:s==='.ui-world-spots'?spots:s==='.ui-world-favs'?favs:null,
- querySelectorAll:s=>s==='.ui-world-menu'?menus:[]});
-const heading=node('h2',{id:''});heading.textContent=' 地点 ';
-globalThis.document={title:' 🎞 GIF工房 ',documentElement:{scrollHeight:4096},querySelectorAll:s=>s==='[data-ui-chrome]'?[el]:s==='main h2'?[heading]:[],addEventListener(){},createElement:t=>node(t)};
-assert.deepEqual(bindChrome(),[el]);assert.equal(el.dataset.js,'');
-assert.match(clock.textContent,/^\d\d:\d\d:\d\d$/);
-assert.deepEqual(menus.map(m=>m.hidden),[false,false,false]);
-menus[0].open=true;menus[1].open=true;menus[1].events.toggle();assert.deepEqual(menus.map(m=>m.open),[false,true,false]);   // one at a time
-el.events.keydown({key:'Escape'});assert.deepEqual(menus.map(m=>m.open),[false,false,false]);
-// ☰ this page: itself (📍), its sections, then the row the page gave
-const rows=spots.querySelectorAll('a');
-assert.deepEqual(rows.map(a=>[a.href,a.textContent]),[['#','📍🎞 GIF工房'],['#tools-chrome-part-1','地点'],['#export','🧾 出力のしかた']]);
-assert.equal(rows[0].attrs['aria-current'],'page');assert.equal(heading.id,'tools-chrome-part-1');
-// ⭐ what was kept: a place of another tool page; the unsafe and the broken entries are dropped
-assert.deepEqual(favs.querySelectorAll('a').map(a=>[a.href,a.textContent]),[['/tools/flow/#part','流れ › 部品']]);
-const press=b=>el.events.click({target:b}),stars=()=>spots.querySelectorAll('.ui-world-star').map(b=>b.textContent).join('');
-assert.equal(stars(),'☆☆☆');
-press(spots.querySelectorAll('.ui-world-star')[1]);assert.equal(stars(),'☆★☆');                    // a section: "page › section", at its path on the site
-press(spots.querySelectorAll('.ui-world-star')[0]);assert.equal(stars(),'★★☆');                    // the page itself (index.html and / are one page)
-assert.deepEqual(JSON.parse(store['ui-chrome:tools-chrome']).fav,[{href:'/tools/flow/#part',label:'流れ › 部品'},{href:'/tools/gif/#tools-chrome-part-1',label:'🎞 GIF工房 › 地点'},{href:'/tools/gif/',label:'🎞 GIF工房'}]);
-assert.deepEqual(favs.querySelectorAll('a').map(a=>a.textContent),['流れ › 部品','🎞 GIF工房 › 地点','📍🎞 GIF工房']);
-press(favs.querySelectorAll('.ui-world-star')[0]);                                                 // ★ in the ⭐ panel: gone, here and in ☰
-assert.deepEqual(JSON.parse(store['ui-chrome:tools-chrome']).fav.map(f=>f.href),['/tools/gif/#tools-chrome-part-1','/tools/gif/']);
-menus[2].open=true;el.events.click({target:node('button',{dataset:{scroll:'bottom'},closest(s){return s==='[data-scroll]'?this:null}})});
-assert.deepEqual(scrolled,{top:4096,behavior:'smooth'});assert.equal(menus[2].open,false);         // ⋯ ⬇️
-pause.events.click();assert.equal('data-motion-paused' in el.attrs,true);assert.equal(pause.textContent,'▶️');assert.equal(pause.attrs['aria-pressed'],'true');
-pause.events.click();assert.equal('data-motion-paused' in el.attrs,false);assert.equal(pause.textContent,'⏯️');
-assert.deepEqual(Object.keys(JSON.parse(store['ui-chrome:tools-chrome'])),['fav']);                 // ⭐ only; 🌐 was not touched
-assert.deepEqual(bindChrome(),[el]);                                                               // bound once
 console.log('ok');
 """
     cases = [[0, 0, "00:00:00"], [86399, 540, "08:59:59"], [1800000000.7, -210, W.board_clock(1800000000.7, -210)["clock"]], [59, 0, "00:00:59"]]
@@ -700,18 +593,24 @@ console.log('ok');
 
 
 def test_the_chrome_speaks_the_eleven_languages_of_flutter_navigation_basic():
-    codes = [code for code, _ in W.WORLD_LANGS]
-    assert codes == ["ja", "en", "fr", "es", "pt", "ar", "zh", "ru", "id", "de", "sw"]
+    import pysaiyanweboo as ui                                                   # 🌐 PySaiyanWeBoo's languages and catalogue, the world's words on top
+    assert [code for code, _ in W.CHROME_LANGS] == ["ja", "en", "fr", "es", "pt", "ar", "zh", "ru", "id", "de", "sw"]
     for key, words in W.WORLD_TEXT.items():                                   # every word in every language, none left as a stand-in
         assert len(words) == 11 and all(w.strip() for w in words), key
         assert len(set(words)) >= 6, key                                       # a few are the same word in several languages (Hotel-like), not all
+    shared = json.loads(ui.shell_js(page="").split("CHROME_TEXT=")[1].split(";\n")[0])
+    assert not set(W.WORLD_TEXT) & set(shared)                                 # a word is written once: 🏠 ⭐ ⚙️ 🫧 🚪 📦 "in N min" are PySaiyanWeBoo's
+    assert not {w[0] for w in W.WORLD_TEXT.values()} & {w[0] for w in shared.values()}
     runtime = ("invalid", "camera", "photo", "clear", "unavailable")           # said by the script (a validity message, the ask() choices), not in the markup
-    rendered = W.world_html(W.EXAMPLES["overworld"]) + W.world_html(W.EXAMPLES["school"])
-    assert all(f'data-t="{k}"' in rendered or k in runtime for k in W.WORLD_TEXT)
-    assert all(f"'{k}'" in W.WORLD_JS for k in runtime[1:])
-    assert W.WORLD_JS.startswith(W.WORLD_MOTION_JS + W.WORLD_SHARED_JS + W.WORLD_TEXT_JS)
-    catalogue = json.loads(W.WORLD_TEXT_JS.split("WORLD_TEXT=")[1].rstrip(";\n"))
-    assert catalogue == {k: list(v) for k, v in W.WORLD_TEXT.items()}
+    overworld = W.world_html(W.EXAMPLES["overworld"])
+    # 🌐 the rest sayIn finds by their words: the scenes' buttons and labels, the shell's (world_shell.py); each is in one of them, in Japanese
+    by_words = [k for k in W.WORLD_TEXT if f'data-t="{k}"' not in overworld and k not in runtime]
+    scenes = "".join(W.world_html(W.example_data(name)) for name in W.EXAMPLES) + "".join(
+        path.read_text(encoding="utf-8") for path in (ROOT / "scripts").glob("*.py"))
+    assert all(W.WORLD_TEXT[k][0] in scenes for k in by_words), [k for k in by_words if W.WORLD_TEXT[k][0] not in scenes]
+    assert all(f"'{k}'" in W.WORLD_JS for k in runtime)
+    assert W.WORLD_JS.startswith(W.WORLD_MOTION_JS + W.WORLD_SHARED_JS + ui.shell_js(W.WORLD_TEXT, page=""))   # the shell a tool page's chrome is made of
+    assert "sayAround(to,around)" in W.WORLD_JS and "WORLD_TEXT" not in W.WORLD_JS                # the site's foot and 🚪 follow, the way a chrome does it
     assert 'lang="ar">العربية</option>' in W.world_html(_world())
 
 
@@ -779,9 +678,8 @@ def test_a_land_is_one_line_of_json_and_the_school_is_untouched():
     for bad in ({"land": {"theme": "meadow", "color": "red"}}, {"land": "meadow"}, {"land": {}, "classroom": {}}, {"land": {}, "width": 64}):
         with pytest.raises(ValueError):
             W.world_validate({**spec, "floors": [{"id": "n", **bad}]})
-    plain_room = W.world_css({"schema": W.WORLD_SCHEMA, "id": "room", "floors": [W.classroom_floor()]})
     school = W.world_css(W.example_data("school"))
-    assert "data-kind=water" not in plain_room and "svg+xml" not in plain_room and "data-kind=water" not in school
+    assert all(f"data-kind={kind}" not in school for kind in W.WORLD_GROUND | {"water", "tree", "cactus", "mountain"})  # no terrain rules leak into school props
 
 
 def test_the_overworld_example_swaps_objects_and_ships_only_the_kinds_it_uses():
@@ -911,10 +809,13 @@ def test_a_mark_is_an_emoji_in_place_of_the_dot_scaled_by_the_world():
     """A spot's mark (or its category's, through place_floor marks=) replaces the dot and leads the name; mark_scale sets every mark's width and height."""
     cities = W.world_validate(W.example_data("cities"))
     assert cities["mark_scale"] == [1.5, 1.5]
-    assert {s["category"]: s.get("mark") for f in cities["floors"] for s in f["spots"]} == {"exit": "🎫", "station": "🚉", "terminus": "🚆", "sign": None}
+    assert {s["category"]: s.get("mark") for f in cities["floors"] for s in f["spots"]} == {
+        "exit": "🎫", "station": "🚉", "terminus": "🚆", "sign": None,
+        "npc": "💬", "item": "✨", "dragon": "🐲", "battle": "⚔️",
+    }
     html = W.world_html(W.example_data("cities"))
     assert 'style="--mark-x:1.5;--mark-y:1.5"' in html
-    assert "top:1232px;--mark:'🎫'\"" in html and "--mark:'🚪'" not in html           # 🚪 is the footer's: an exit is a ticket gate
+    assert "top:1232px;--mark:'🎫'\"" in html and "--mark:'🛗'" not in html           # 🛗 is the footer's: an exit is a ticket gate
     css = W.world_css(W.example_data("cities"))
     assert 'content:var(--mark,"●")' in css and "transform:scale(var(--mark-x,1),var(--mark-y,1))" in css
     spec = W.example_data("school")
@@ -1049,12 +950,12 @@ globalThis.location={hash:'',pathname:'/',search:''};
 globalThis.history={replaceState(){}};
 const reduced={matches:false,addEventListener(name,f){this.change=f}};
 globalThis.matchMedia=()=>reduced;
-function node(){return {dataset:{},style:{setProperty(k,v){this[k]=String(v)}},events:{},addEventListener(n,f){this.events[n]=f},setAttribute(n,v){this[n]=v},hasAttribute(n){return Object.hasOwn(this,n)},removeAttribute(n){delete this[n]},toggleAttribute(n,v){this[n]=v}}}
+function node(){return {dataset:{},style:{setProperty(k,v){this[k]=String(v)},getPropertyValue(k){return this[k]??""}},events:{},addEventListener(n,f){this.events[n]=f},setAttribute(n,v){this[n]=v},hasAttribute(n){return Object.hasOwn(this,n)},removeAttribute(n){delete this[n]},toggleAttribute(n,v){this[n]=v}}}
 const actor=node(), avatar=node(), button=node(), board=node(), form=node();
 form.elements={x:{value:'100'},y:{value:'32'}};form.reportValidity=()=>true;
 const controls=node();controls.querySelector=s=>s==='form'?form:s==='output'?board:button;
 avatar.dataset={x:'64',y:'32',speed:'10'};
-const clock=node(), countdown=node();countdown.dataset.at='10:30';board.dataset.offset='0';
+const clock=node(), countdown=node();countdown.dataset.at='10:30';board.dataset.offset='0';board.closest=()=>({lang:'ja'});
 board.querySelector=s=>s==='[data-clock]'?clock:null;board.querySelectorAll=s=>s==='[data-at]'?[countdown]:[];   // the board also has gauges now: answer by selector
 const f=node();f.dataset={w:'128',h:'64',floor:'one'};f.querySelector=()=>avatar;f.getBoundingClientRect=()=>({left:0,top:0,width:128,height:64});
 const other=node();other.dataset={w:'128',h:'64',floor:'two'};other.querySelector=()=>null;other.getBoundingClientRect=f.getBoundingClientRect;
@@ -1063,7 +964,7 @@ const startSpot=node(), nextSpot=node();startSpot.dataset={x:'64',y:'32'};nextSp
 f.querySelectorAll=s=>s==='.ui-spot[data-x]'?[startSpot,nextSpot]:s==='.ui-spot[data-near]'?[startSpot,nextSpot].filter(a=>a.hasAttribute('data-near')):[];
 other.querySelectorAll=()=>[];
 const radio={value:'one'}, view=node(),cam=node();view.clientWidth=128;view.clientHeight=64;view.contains=t=>t===view;view.closest=()=>null;view.hasPointerCapture=()=>false;view.setPointerCapture=()=>{};
-const el=node();el.isConnected=true;el.dataset.zoomMax=4;
+const el=node();el.isConnected=true;el.dataset.zoomMax=4;el.closest=()=>null;
 el.querySelector=s=>s==='.ui-world-pause'?button:s==='.ui-world-view'?view:s==='.ui-world-cam'?cam:s==='.ui-world-motion-controls'?controls:s==='.ui-board'?board:s.includes('input[name$="-floor"]')?radio:s.includes('data-floor="two"')?other:s==='.ui-floor'||s.includes('data-floor="one"')?f:null;
 el.querySelectorAll=s=>s==='.ui-floor'?[f,other]:[];
 bindMap(el);
@@ -1321,8 +1222,8 @@ def by_id(floor):
     return {s["id"].split("-", 1)[1]: s for s in floor["spots"]}
 
 
-def test_the_cities_are_three_floors_with_every_spot_walkable(cities):
-    assert list(cities) == ["tokyo", "london", "paris"]
+def test_the_city_floors_with_every_spot_walkable(cities):
+    assert list(cities) == ["tokyo", "london", "paris", "osaka"]
     for floor in cities.values():
         reach = walkable(floor)
         assert len(floor["props"]) <= 512 and len(floor["spots"]) <= 64
@@ -1369,7 +1270,7 @@ def test_london_is_its_main_termini_and_the_stations_beside_them(cities):
     kinds = {}
     for key, spot in spots.items():
         kinds.setdefault(spot["category"], []).append(key)
-    assert sorted(kinds) == ["sign", "station", "terminus"]                                          # transport only: no sights, no institutions
+    assert sorted(kinds) == ["battle", "dragon", "item", "npc", "sign", "station", "terminus"]
     assert len(kinds["terminus"]) == 13
     for key in ("kings-cross", "paddington", "waterloo", "victoria", "liverpool-street", "london-bridge", "euston", "charing-cross"):
         assert key in kinds["terminus"]
@@ -1407,6 +1308,22 @@ def test_fake_paris_has_its_stations_a_seine_with_bridges_and_a_fire_in_each_blo
     assert len({(p["x"] // tile // 8, p["y"] // tile // 8) for p in fires}) == len(fires)                         # one per block of eight tiles
 
 
+def test_osaka_has_its_stations_a_yodo_river_with_bridges_and_a_shadow_in_each_block(cities):
+    floor = cities["osaka"]
+    spots = by_id(floor)
+    kinds = {}
+    for key, spot in spots.items():
+        kinds.setdefault(spot["category"], []).append(key)
+    assert sorted(kinds) == ["sign", "station", "terminus"] and len(kinds["terminus"]) == 6
+    assert spots["shin-osaka"]["y"] < spots["osaka-umeda"]["y"] < spots["namba"]["y"] < spots["abeno"]["y"]
+    assert spots["nishikujo"]["x"] < spots["osaka-umeda"]["x"] < spots["kyobashi"]["x"]
+    assert {"water", "bridge", "shadow"} <= {p["kind"] for p in floor["props"]}
+    shadows = [p for p in floor["props"] if p["kind"] == "shadow"]
+    assert 20 <= len(shadows) <= 45
+    tile = floor["tile"]
+    assert len({(p["x"] // tile // 8, p["y"] // tile // 8) for p in shadows}) == len(shadows)
+
+
 def test_no_city_lists_a_religious_building(cities):
     words = ("大聖堂", "寺院", "教会", "聖堂", "神社", "寺", "モスク", "霊廟")
     assert not [s["id"] for floor in cities.values() for s in floor["spots"] if any(w in s["label"] + s["body"] for w in words)]
@@ -1427,13 +1344,18 @@ def test_the_nogard_sign_stands_by_a_station_and_turns_into_a_dragon(cities):
 
 def test_the_demo_page_and_the_cli_carry_the_cities():
     import project_pages
-    page = project_pages.world_page("cities")                     # 🗼 tools/demos/cities.html
+    import pysaiyanweboo as ui
+    page = project_pages.world_page(ui)                            # 🌍 tools/#tokyo
     for text in ("丸の内中央口", "リバースロンドン", "Fake Paris", "Parallel Tokyo", 'data-category="exit"', 'data-category="terminus"',
                  'data-flip="🐉"'):
         assert text in page
-    spec = subprocess.run([sys.executable, str(ROOT / "scripts/world.py"), "example", "cities"], capture_output=True, text=True, check=True, encoding="utf-8").stdout
+    spec_result = run_cli(ROOT / "scripts/world.py", "example", "cities")
+    assert spec_result.returncode == 0, spec_result.stderr
+    spec = spec_result.stdout
     assert json.loads(spec)["floors"][0]["place"]["points"][0]["id"] == "marunouchi-c"
-    html = subprocess.run([sys.executable, str(ROOT / "scripts/world.py"), "page", "-"], input=spec, capture_output=True, text=True, check=True, encoding="utf-8").stdout
+    html_result = run_cli(ROOT / "scripts/world.py", "page", "-", stdin=spec)
+    assert html_result.returncode == 0, html_result.stderr
+    html = html_result.stdout
     assert "八重洲北口" in html and "ウォータールー" in html and "サン・ラザール駅" in html          # a spot of each city from the CLI
     assert "タワー・ブリッジ" not in html and "エッフェル塔" not in html                               # transport only
 
@@ -1502,7 +1424,7 @@ def test_approved_example_destination():
 
 
 def test_spot_item_validates_and_renders_bag_menu():
-    spec = {"schema": W.WORLD_SCHEMA, "id": "school", "shell": True, "floors": [W.classroom_floor()]}
+    spec = {"schema": W.WORLD_SCHEMA, "id": "plain", "shell": True, "floors": [W.classroom_floor()]}
     assert 'ui-world-bag' not in W.world_html(spec) and 'ui-world-take' not in W.world_html(spec)
     spec["floors"][0]["spots"][0]["item"] = {"emoji": "🍠", "label": "サツマイモ", "body": "ヒルガオ科のいも。"}
     checked = W.world_validate(spec)
@@ -1510,85 +1432,11 @@ def test_spot_item_validates_and_renders_bag_menu():
     html = W.world_html(checked)
     assert 'data-menu="bag"' in html and 'class="ui-world-rows ui-world-bag"' in html
     assert 'class="ui-world-take"' in html and 'data-item-emoji="🍠"' in html and 'data-item-label="サツマイモ"' in html
-    for bad in ({"emoji": "🍠"}, {"label": "x"}, {"emoji": "x", "label": "y"}, {"emoji": "🍠", "label": "y", "extra": 1},
-                {"emoji": "🍠", "label": "y", "kind": "magic"}, {"emoji": "🍠", "label": "y", "xp": 0}, "🍠"):
-        bad_spec = {"schema": W.WORLD_SCHEMA, "id": "school", "floors": [W.classroom_floor()]}
+    for bad in ({"emoji": "🍠"}, {"label": "x"}, {"emoji": "x", "label": "y"}, {"emoji": "🍠", "label": "y", "extra": 1}, "🍠"):
+        bad_spec = _world()
         bad_spec["floors"][0]["spots"][0]["item"] = bad
         with pytest.raises(ValueError):
             W.world_validate(bad_spec)
-
-
-def test_talk_quiz_chest_and_link_validate_escape_and_reject_bad_references():
-    base = lambda: {"schema": W.WORLD_SCHEMA, "id": "edu", "shell": True, "floors": [W.classroom_floor()]}
-    spec = base()
-    spec["floors"][0]["spots"][0]["item"] = {"emoji": "🔑", "label": "かぎ", "kind": "drop", "xp": 15}
-    spec["floors"][0]["spots"][1]["talk"] = {"speaker": "<b>先生</b>", "lines": ["こんにちは", "<i>ようこそ</i>"],
-                                             "if_item": "classroom-board", "has_lines": ["かぎ発見！"],
-                                             "after_quiz": ["クリア！"], "contact": True}
-    spec["floors"][0]["spots"][1]["quiz"] = {"question": "1+1は？", "choices": ["2", "3"], "answer": 0,
-                                             "hint": "指を折って数えよう", "explain": "1+1=2 です。", "xp": 30}
-    spec["floors"][0]["spots"][1]["item"] = {"emoji": "🧭", "label": "コンパス", "kind": "chest", "need": "classroom-board", "xp": 20}
-    spec["floors"][0]["spots"][1]["link"] = {"label": "関連ツール", "href": "../chat/"}
-    checked = W.world_validate(spec)
-    assert W.world_validate(checked) == checked
-    html = W.world_html(checked)
-    assert 'data-menu="progress"' in html and 'class="ui-talk"' in html and 'class="ui-quiz"' in html
-    assert 'data-item-kind="drop"' in html and 'data-item-kind="chest"' in html and 'data-need="edu-spot-classroom-board"' in html
-    assert 'data-quiz-gate="edu-spot-classroom-teacher"' in html and 'href="../chat/"' in html
-    assert "<b>先生</b>" not in html and "&lt;b&gt;先生&lt;/b&gt;" in html and "<i>ようこそ</i>" not in html
-    assert "ui-quiz-static" in html and "1+1=2 です。" in html                      # works without JS too
-    # invalid cross-references, bad quizzes, unsafe links
-    bad_cases = [
-        lambda s: s["floors"][0]["spots"][1].update(item={"emoji": "🧭", "label": "x", "kind": "chest", "need": "no-such-spot"}),
-        lambda s: s["floors"][0]["spots"][0].update(item={"emoji": "🔑", "label": "x", "kind": "chest", "need": "classroom-board"}),
-        lambda s: s["floors"][0]["spots"][1].update(talk={"lines": ["hi"], "if_item": "classroom-board"}),
-        lambda s: s["floors"][0]["spots"][1].update(talk={"lines": ["hi"], "if_item": "classroom-door", "has_lines": ["ok"]}),
-        lambda s: s["floors"][0]["spots"][1].update(talk={"lines": ["hi"], "after_quiz": ["done"]}),
-        lambda s: s["floors"][0]["spots"][1].update(quiz={"question": "q", "choices": ["a"], "answer": 0, "explain": "e"}),
-        lambda s: s["floors"][0]["spots"][1].update(quiz={"question": "q", "choices": ["a", "b"], "answer": 2, "explain": "e"}),
-        lambda s: s["floors"][0]["spots"][1].update(link={"label": "bad", "href": "javascript:alert(1)"}),
-    ]
-    for mutate in bad_cases:
-        bad = base()
-        mutate(bad)
-        with pytest.raises(ValueError):
-            W.world_validate(bad)
-
-
-def test_school_example_has_five_walkable_floors_quests_dialogues_and_valid_repo_links():
-    world = W.world_validate(W.example_data("school"))
-    assert [f["id"] for f in world["floors"]] == ["classroom", "yard", "lab", "library", "computer-lab"]
-    repos = {r["name"] for r in json.loads((ROOT / "api/repos.json").read_text(encoding="utf-8"))["repos"]}
-    drops, chests, quizzes, talks = [], [], [], []
-    for f in world["floors"]:
-        if f.get("tile"):
-            reach, blocked = _reach(f)
-            tile = f["tile"]
-            for sp in f["spots"]:
-                cx, cy = sp["x"] // tile, sp["y"] // tile
-                # Either the spot itself sits on a reachable free tile or touches one (e.g. blackboard on row 0)
-                touching = [(cx + dx, cy + dy) for dx, dy in ((0, 0), (1, 0), (-1, 0), (0, 1), (0, -1))]
-                assert any(c in reach for c in touching), (f["id"], sp["id"])
-        for sp in f["spots"]:
-            kind = sp.get("item", {}).get("kind")
-            if kind == "drop":
-                drops.append(sp["id"])
-            elif kind == "chest":
-                chests.append(sp["id"])
-            if "quiz" in sp:
-                quizzes.append(sp["id"])
-            if "talk" in sp:
-                talks.append(sp["id"])
-            href = sp.get("link", {}).get("href", "")
-            if href.startswith("https://github.com/myon-bioinformatics/"):
-                repo_name = href.rstrip("/").split("/")[-1]
-                assert repo_name in repos, (sp["id"], repo_name)
-        for ac in f["actors"]:
-            if "talk" in ac:
-                talks.append(ac["id"])
-    assert len(drops) >= 5 and len(chests) >= 6 and len(quizzes) >= 6 and len(talks) >= 10
-    html = W.world_html(world)
-    assert 'data-menu="bag"' in html and 'data-menu="progress"' in html and 'class="ui-talk"' in html and 'class="ui-status"' in html
 
 
 def test_overworld_meadow_has_hirugaoka_and_sweet_potato_item():
@@ -1744,7 +1592,12 @@ class WorldPageTests(unittest.TestCase):
 
     def test_css_has_one_rule_per_floor_category_and_shot(self):
         css = W.world_css(WORLD)
-        self.assertTrue(css.startswith("@layer components{") and css.endswith("}"))
+        world_only = W.world_css(WORLD, base=False)
+        layer = "@layer components{"
+        self.assertStartsWith(world_only, layer)
+        self.assertEndsWith(world_only, "}}")  # close the final rule and the layer
+        self.assertNotIn(W.world_base_css(), world_only)
+        self.assertEqual(css, layer + W.world_base_css() + world_only.removeprefix(layer))
         for fragment in ('#demo-floor-2f:checked) .ui-floor[data-floor="2f"]{display:block}',
                          '#demo-cat-value-food:checked) .ui-spot:not([data-category="food"]){display:none}',
                          '.ui-shot-mark[data-i="3"][data-lit])'):
@@ -1941,8 +1794,7 @@ class WorldPageTests(unittest.TestCase):
         for word in ("canvas", "drawImage", "FileReader", "ImageCapture", "MediaRecorder", "toDataURL", "toBlob", "createImageBitmap", "arrayBuffer", "readAsDataURL"):
             self.assertTrue(word not in W.WORLD_JS, word)
         self.assertEqual(sorted(re.findall(r"localStorage\.(\w+)", W.WORLD_JS)), ["getItem", "setItem"])
-        self.assertEqual(sorted(set(re.findall(r"save\(\{(\w+)", W.WORLD_JS))), ["alpha", "bag", "done", "fav", "lang", "names"])  # only these six fields are written
-        self.assertEqual(sorted(set(re.findall(r"save\(\{(\w+)", W.SHELL_JS))), ["fav", "lang"])              # 🧰 a tool page's chrome writes two of them
+        self.assertEqual(sorted(set(re.findall(r"save\(\{(\w+)", W.WORLD_JS))), ["alpha", "bag", "fav", "lang", "names"])  # only these five fields are written
         self.assertIn("'ui-world:'+el.id", W.WORLD_JS)
         self.assertEqual(W.WORLD_JS.count("fetch("), 1)
         for needle in ('method:"GET"', 'credentials:"omit"', 'cache:"no-store"', 'referrerPolicy:"no-referrer"'):
@@ -2078,3 +1930,516 @@ def test_shot_color_rules_are_scoped_to_each_world():
 
 def test_board_duration_rounding_matches_browser_half_up():
     assert W.board_seconds(66) == 8.3
+
+
+class OverworldRpgTests(unittest.TestCase):
+    """Overworld RPG spec validation, PSWB/Node parity, walkability, and script privacy checks."""
+
+    def test_rpg_validate_round_trips_and_rejects_bad_refs(self):
+        spec = W.example_data("overworld")
+        validated = W.world_validate(spec)
+        self.assertEqual(W.world_validate(validated)["rpg"], validated["rpg"])
+        for label, mutate in (
+            ("unknown rpg floor", lambda r: r.__setitem__("floors", ["no-such-floor"])),
+            ("invalid rpg floor", lambda r: r.__setitem__("floors", [["meadow"]])),
+            ("unknown npc spot", lambda r: r["npcs"].__setitem__("missing-npc", r["npcs"]["meadow-npc-cat"])),
+            ("unknown loot spot", lambda r: r["loot"].__setitem__("missing-loot", r["loot"]["meadow-drop-herb"])),
+            ("unknown enemy spot", lambda r: r["enemies"].__setitem__("missing-enemy", r["enemies"]["meadow-enemy-slime"])),
+            ("underscore quest id", lambda r: r["quests"][0].__setitem__("id", "bad_id")),
+            ("unknown quest floor", lambda r: r["quests"].__setitem__(0, {**r["quests"][-1], "target": "no-such-floor"})),
+            ("bad quiz choice count", lambda r: r["quizzes"][0].__setitem__("choices", ["a", "b"])),
+            ("bad quiz correct index", lambda r: r["quizzes"][0].__setitem__("correct", 3)),
+            ("bad item_type", lambda r: r["loot"]["meadow-drop-herb"].__setitem__("item_type", "laser")),
+        ):
+            bad = W.example_data("overworld")
+            mutate(bad["rpg"])
+            with self.subTest(label=label), self.assertRaises(ValueError):
+                W.world_validate(bad)
+
+    def test_rpg_oracles_match_pysaiyanweboo_and_node(self):
+        import shutil
+        import subprocess
+        for seed in (0, 1, 20261126, 0xFFFFFFFF):
+            self.assertEqual(W.rpg_next_seed(seed), W.play_random(seed))
+        self.assertTrue(W.rpg_orb_effect(0)["idle"])
+        self.assertEqual(W.rpg_orb_effect(10)["orbs"], list(W.COUNTER_ATTACK_ORBS) + [W.COUNTER_ATTACK_ORBS[0]])
+        self.assertEqual(W.rpg_orb_effect(4, heal=True)["label"], "💚 Heal 4")
+        self.assertEqual(W.rpg_level_for_exp(0)["level"], 1)
+        self.assertEqual(W.rpg_level_for_exp(30)["level"], 2)
+        self.assertEqual(W.rpg_level_for_exp(9999)["level"], 10)
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("node binary unavailable")
+        pure_js = W.WORLD_RPG_JS.replace("bindRpgWorlds();\n", "")
+        probe = (
+            pure_js
+            + "\nconsole.log(JSON.stringify({"
+            + "seeds: [0, 1, 20261126, 4294967295].map(rpgRandomWord),"
+            + "orbs: [rpgOrbEffect(0), rpgOrbEffect(10), rpgOrbEffect(4, true)],"
+            + "levels: [0, 29, 30, 75, 9999].map(rpgLevelForExp),"
+            + "dmg: [rpgDamage(10, 2, 123456), rpgDamage(10, 2, 123456, {multPct: 160, guarding: true})]"
+            + "}));\n"
+        )
+        res = subprocess.run([node, "--input-type=module", "-e", probe], capture_output=True, text=True, check=True)
+        data = json.loads(res.stdout)
+        self.assertEqual(data["seeds"], [W.rpg_next_seed(s) for s in (0, 1, 20261126, 0xFFFFFFFF)])
+        self.assertEqual(data["orbs"], [W.rpg_orb_effect(0), W.rpg_orb_effect(10), W.rpg_orb_effect(4, heal=True)])
+        self.assertEqual(data["levels"], [W.rpg_level_for_exp(e) for e in (0, 29, 30, 75, 9999)])
+        self.assertEqual(data["dmg"], [W.rpg_damage(10, 2, 123456), W.rpg_damage(10, 2, 123456, mult_pct=160, guarding=True)])
+
+    def test_overworld_all_lands_spots_are_walkable_and_reachable(self):
+        spec = W.world_validate(W.example_data("overworld"))
+        for floor in spec["floors"]:
+            if not floor.get("tile"):
+                continue
+            rows = W.world_blocked(floor["width"], floor["height"], floor["tile"], floor["props"])
+            px, py = floor["player"]["x"] // floor["tile"], floor["player"]["y"] // floor["tile"]
+            reach = W.world_reach(rows, (px, py))
+            for spot in floor["spots"]:
+                sx, sy = spot["x"] // floor["tile"], spot["y"] // floor["tile"]
+                with self.subTest(floor=floor["id"], spot=spot["id"]):
+                    self.assertEqual(rows[sy][sx], "0")
+                    self.assertIn((sx, sy), reach)
+
+    def test_world_rpg_script_has_no_network_storage_or_inner_html_and_non_rpg_is_untouched(self):
+        for forbidden in ("innerHTML", "outerHTML", "insertAdjacentHTML", "document.write", "fetch(",
+                          "XMLHttpRequest", "WebSocket", "sendBeacon", "localStorage", "sessionStorage", "indexedDB", "document.cookie", "<canvas"):
+            self.assertNotIn(forbidden, W.WORLD_RPG_JS)
+        school_doc = W.world_document(W.example_data("school"))
+        self.assertNotIn("ui-rpg-", school_doc)
+        self.assertNotIn("bindWorldRpg", school_doc)
+        overworld_doc = W.world_document(W.example_data("overworld"))
+        self.assertIn("ui-rpg-hud", overworld_doc)
+        self.assertIn("bindWorldRpg", overworld_doc)
+
+
+class ReverseLondonRpgTests(unittest.TestCase):
+    def test_the_game_bar_stays_on_the_floors_it_is_played_on(self):
+        """rpg.floors: Reverse London's 🎮 bar and its shorter map are London's; Tokyo keeps the shell's map height, Paris and Osaka their own bars."""
+        spec = W.example_data("cities")
+        self.assertEqual(W.world_validate(spec)["rpg"]["floors"], ["london"])
+        css = W.world_css(spec)
+        self.assertIn('.ui-world[data-shell][data-rpg-active]{--ui-world-h:min(50vh,464px)}', css)
+        self.assertNotIn('.ui-world[data-shell][data-rpg]{--ui-world-h:', css)
+        for own in ("paris", "osaka"):
+            self.assertIn(f"#cities-map[data-shell]:has(#cities-floor-{own}:checked){{--ui-world-h:min(44vh,452px)}}", css)
+        for kind in ("overworld", "nagoya"):                                      # omitted floors keeps the whole world active
+            self.assertNotIn("floors", W.world_validate(W.example_data(kind))["rpg"])
+        selected = ["tokyo", "london"]
+        checked = W.world_validate({**spec, "rpg": {**spec["rpg"], "floors": selected}})
+        self.assertEqual(checked["rpg"]["floors"], selected)
+        self.assertIsNot(checked["rpg"]["floors"], selected)
+        self.assertEqual(W.world_validate(checked)["rpg"], checked["rpg"])
+        for floors in ([], ["nowhere"], ["london", "london"], "london", [["london"]], [{}], [7]):
+            with self.subTest(floors=floors), self.assertRaises(ValueError):
+                W.world_validate({**spec, "rpg": {**spec["rpg"], "floors": floors}})
+
+    def test_reverse_london_rpg_structure(self):
+        cities = W.world_validate(W.example_data("cities"))
+        self.assertIn("rpg", cities)
+        rpg = cities["rpg"]
+        self.assertEqual(rpg["floors"], ["london"])
+        self.assertEqual(W.world_validate(cities)["rpg"], rpg)
+        self.assertEqual(len(rpg["dragons"]), 6)
+        for sid in ("london-rl-dragon-pyth", "london-rl-dragon-wing", "london-rl-dragon-queryu",
+                    "london-rl-dragon-cachere", "london-rl-dragon-nogard", "london-rl-dragon-dragoon"):
+            self.assertIn(sid, rpg["dragons"])
+            d = rpg["dragons"][sid]
+            self.assertEqual(d["bond_max"], 30)
+            self.assertTrue(d["relic_label"])
+            self.assertIn("cross_effect", d)
+            stats_sum = d["cross_effect"].get("atk", 0) + d["cross_effect"].get("def", 0) + d["cross_effect"].get("hp", 0)
+            self.assertGreater(stats_sum, 0)
+
+        # 5 NPCs, 5 drops, 4 chests, 2 enemies
+        london = next(f for f in cities["floors"] if f["id"] == "london")
+        self.assertEqual(len(london["spots"]), 58)
+        self.assertEqual([a["id"] for a in london["actors"]], ["owl"])
+        by_category = {}
+        for s in london["spots"]:
+            by_category.setdefault(s["category"], []).append(s["id"])
+        self.assertEqual(len(by_category["npc"]), 5)
+        self.assertEqual(len(by_category["item"]), 9)
+        self.assertEqual(set(by_category["dragon"]), set(rpg["dragons"]))
+        self.assertEqual(len(by_category["battle"]), 2)
+
+    def test_rpg_dragon_stage_thresholds(self):
+        self.assertEqual(W.rpg_dragon_stage(0)["stage"], 0)
+        self.assertEqual(W.rpg_dragon_stage(0)["emoji"], "🥚")
+        self.assertEqual(W.rpg_dragon_stage(5)["stage"], 1)
+        self.assertEqual(W.rpg_dragon_stage(5)["emoji"], "🐣")
+        self.assertEqual(W.rpg_dragon_stage(15)["stage"], 2)
+        self.assertEqual(W.rpg_dragon_stage(15)["emoji"], "🐲")
+        self.assertEqual(W.rpg_dragon_stage(30)["stage"], 3)
+        self.assertEqual(W.rpg_dragon_stage(30)["emoji"], "🐉")
+
+    def test_cross_world_synergy_and_nogard_relic(self):
+        overworld = W.world_validate(W.example_data("overworld"))
+        synergy = overworld["rpg"]["synergy"]
+        self.assertIn("cities-spot-london-rl-dragon-nogard", synergy)
+        nogard = synergy["cities-spot-london-rl-dragon-nogard"]
+        self.assertEqual(nogard["atk"], 22)
+        self.assertEqual(nogard["skill"]["label"], "リバース・ドラグーン")
+        self.assertEqual(nogard["skill"]["mult_pct"], 320)
+
+
+class NagoyaRpgTests(unittest.TestCase):
+    def test_nagoya_spec_validation(self):
+        nagoya = W.world_validate(W.example_data("nagoya"))
+        self.assertIn("rpg", nagoya)
+        rpg = nagoya["rpg"]
+        self.assertEqual([f["id"] for f in nagoya["floors"]], ["nagoya-map", "nagoya-city"])
+        self.assertEqual(len(nagoya["floors"][0]["spots"]), 33)
+        self.assertEqual(len(nagoya["floors"][0]["actors"]), 0)
+
+        # Fame and Deeds
+        self.assertEqual(rpg["fame"]["target"], 95)
+        self.assertEqual(len(rpg["deeds"]), 7)
+        deed_ids = {d["id"] for d in rpg["deeds"]}
+        self.assertEqual(deed_ids, {"clean-trash", "cheer-call", "give-ball", "morning-prep", "history-quiz", "dome-sponsor", "mall-shopping"})
+        total_fame = sum(d["fame"] for d in rpg["deeds"])
+        self.assertEqual(total_fame, 125)
+
+        # NPCs and help
+        self.assertEqual(len(rpg["npcs"]), 8)
+        ouendan = rpg["npcs"]["nagoya-npc-ouendan"]
+        self.assertTrue(ouendan["on_contact"])
+        self.assertEqual(ouendan["help"]["deed_id"], "cheer-call")
+        self.assertEqual(ouendan["help"]["fame"], 15)
+
+        boy = rpg["npcs"]["nagoya-npc-boy"]
+        self.assertEqual(boy["help"]["req_item"], "nagoya-drop-ball")
+
+        craftsman = rpg["npcs"]["nagoya-npc-craftsman"]
+        self.assertEqual(craftsman["help"]["req_item"], "nagoya-drop-trash")
+
+        self.assertNotIn("nagoya-dome", rpg["npcs"])
+        dome = rpg["npcs"]["nagoya-farm-ballpark"]
+        self.assertEqual(dome["speaker"], "ナゴヤ球場")
+        self.assertEqual(dome["emoji"], "⚾")
+        self.assertTrue(dome["on_contact"])
+        self.assertEqual(dome["help"]["deed_id"], "dome-sponsor")
+        self.assertEqual(dome["help"]["cost"], 30)
+        self.assertEqual(dome["help"]["fame"], 25)
+        self.assertTrue(dome["help"]["repeatable"])
+
+        dome_spot = next(s for s in nagoya["floors"][0]["spots"] if s["id"] == "nagoya-dome")
+        self.assertEqual(dome_spot.get("mark"), "🏟️")
+
+        aeon = rpg["npcs"]["nagoya-aeon-mall"]
+        self.assertTrue(aeon["on_contact"])
+        self.assertTrue(aeon["shop"])
+        shopping = next(d for d in rpg["deeds"] if d["id"] == "mall-shopping")
+        self.assertEqual(shopping["npc_id"], "nagoya-aeon-mall")
+        self.assertTrue(shopping["on_purchase"])
+
+        # Shop: 3 cafe + 5 aeon = 8 items
+        self.assertEqual(len(rpg["shop"]), 8)
+        cafe_items = [s for s in rpg["shop"] if s.get("spot_id") == "nagoya-npc-cafe"]
+        aeon_items = [s for s in rpg["shop"] if s.get("spot_id") == "nagoya-aeon-mall"]
+        self.assertEqual(len(cafe_items), 3)
+        self.assertEqual(len(aeon_items), 5)
+
+        # Enemies: boss at hisaya
+        self.assertIn("nagoya-hisaya", rpg["enemies"])
+        self.assertTrue(rpg["enemies"]["nagoya-hisaya"]["boss"])
+
+        # Loot: 5 drops + 4 chests = 9 items
+        self.assertEqual(len(rpg["loot"]), 9)
+        drops = [k for k, v in rpg["loot"].items() if v["kind"] == "drop"]
+        chests = [k for k, v in rpg["loot"].items() if v["kind"] == "chest"]
+        self.assertEqual(len(drops), 5)
+        self.assertEqual(len(chests), 4)
+
+        self.assertFalse(rpg.get("dragons"))
+
+        # Quests and Badges
+        self.assertEqual(len(rpg["quests"]), 7)
+        self.assertEqual(len(rpg["badges"]), 7)
+        badge_ids = {b["id"] for b in rpg["badges"]}
+        self.assertIn("dome-patron", badge_ids)
+        self.assertIn("aeon-shopper", badge_ids)
+
+    def test_every_deed_the_game_can_complete_is_a_save_field(self):
+        """state.helpedDeeds is filled by an NPC's help action (npc.help.deed_id) and by a purchase deed that only rpg.deeds declares
+        (on_purchase); the save layout must name every one of them or a save made after that deed is refused on restore."""
+        rpg = W.world_validate(W.example_data("nagoya"))["rpg"]
+        declared = [d["id"] for d in rpg["deeds"]]
+        helped = {n["help"]["deed_id"] for n in rpg["npcs"].values() if "help" in n}
+        purchased = {d["id"] for d in rpg["deeds"] if d.get("on_purchase")}
+        self.assertEqual(len(declared), len(set(declared)))
+        self.assertEqual(purchased, {"mall-shopping"})
+        self.assertFalse(purchased & helped, "a purchase deed has no help action: only rpg.deeds names it")
+        self.assertLessEqual(helped, set(declared))
+        self.assertEqual(set(declared), helped | purchased)
+        self.assertIn("...(rpg.deeds||[]).map(d=>d.id)", W.rpg_module("records.js"))
+
+    def test_fan_fame_rank_thresholds(self):
+        self.assertEqual(W.rpg_fan_fame_rank(0)["rank"], "見習いファン")
+        self.assertEqual(W.rpg_fan_fame_rank(0)["emoji"], "🥉")
+        self.assertEqual(W.rpg_fan_fame_rank(19)["rank"], "見習いファン")
+        self.assertEqual(W.rpg_fan_fame_rank(20)["rank"], "熱心な応援団員")
+        self.assertEqual(W.rpg_fan_fame_rank(20)["emoji"], "🥈")
+        self.assertEqual(W.rpg_fan_fame_rank(44)["rank"], "熱心な応援団員")
+        self.assertEqual(W.rpg_fan_fame_rank(45)["rank"], "聖地ナゴヤの名物ファン")
+        self.assertEqual(W.rpg_fan_fame_rank(45)["emoji"], "🥇")
+        self.assertEqual(W.rpg_fan_fame_rank(69)["rank"], "聖地ナゴヤの名物ファン")
+        self.assertEqual(W.rpg_fan_fame_rank(70)["rank"], "全国に轟くファンの鑑")
+        self.assertEqual(W.rpg_fan_fame_rank(70)["emoji"], "💎")
+        self.assertEqual(W.rpg_fan_fame_rank(94)["rank"], "全国に轟くファンの鑑")
+        self.assertEqual(W.rpg_fan_fame_rank(95)["rank"], "世界一のファンの鑑")
+        self.assertEqual(W.rpg_fan_fame_rank(95)["emoji"], "👑")
+        self.assertEqual(W.rpg_fan_fame_rank(120)["rank"], "世界一のファンの鑑")
+
+    def test_no_forbidden_religious_words_in_nagoya_spec(self):
+        forbidden = ("大聖堂", "寺院", "教会", "聖堂", "神社", "寺", "モスク", "霊廟")
+        nagoya = W.example_data("nagoya")
+        import json
+        dumped = json.dumps(nagoya, ensure_ascii=False)
+        for word in forbidden:
+            self.assertNotIn(word, dumped)
+
+    def test_cross_world_synergy_has_nagoya_relics(self):
+        overworld = W.world_validate(W.example_data("overworld"))
+        cities = W.world_validate(W.example_data("cities"))
+        for world_data in (overworld, cities):
+            synergy = world_data["rpg"]["synergy"]
+            self.assertIn("nagoya-spot-nagoya-chest-bat", synergy)
+        for world_data in (overworld, W.world_validate(W.example_data("nagoya"))):
+            relic = world_data["rpg"]["synergy"]["cities-spot-london-rl-dragon-dragoon"]
+            self.assertEqual(relic["skill"]["label"], "ドラグーンスカイバースト")
+
+
+class FakeParisRescueTests(unittest.TestCase):
+    """Fake Paris Firefighting Hero & Gamification: pure Python oracles, Node parity, and data invariants."""
+
+    def test_cities_spec_has_rescue_and_validation_is_idempotent(self):
+        cities = W.example_data("cities")
+        world = W.world_validate(cities)
+        self.assertEqual(W.world_validate(world), world)
+        rescue = world["rescue"]
+        self.assertEqual(rescue["floor"], "paris")
+        self.assertEqual(rescue["boss_cell"], [21, 31])
+        self.assertEqual(len(rescue["nodes"]), 19)
+        self.assertEqual(len(rescue["jets"]), 3)
+        self.assertEqual(len(rescue["shop"]), 3)
+        self.assertEqual(len(rescue["quests"]), 8)
+        self.assertEqual(len(rescue["badges"]), 7)
+        self.assertEqual(len(rescue["quizzes"]), 0)
+
+    def test_rescue_nodes_and_fires_are_walkable_and_reachable_from_start(self):
+        world = W.world_validate(W.example_data("cities"))
+        floor = next(f for f in world["floors"] if f["id"] == "paris")
+        tile = floor["tile"]
+        blocked = W.world_blocked(floor["width"], floor["height"], tile, floor["props"])
+        start = (floor["player"]["x"] // tile, floor["player"]["y"] // tile)
+        reach = W.world_reach(blocked, start)
+        self.assertEqual(start, (24, 4))
+        for nd in world["rescue"]["nodes"]:
+            with self.subTest(node=nd["id"]):
+                self.assertEqual(blocked[nd["ty"]][nd["tx"]], "0")
+                self.assertIn((nd["tx"], nd["ty"]), reach)
+        # Verify 25 scattered fires exist and boss cell sits on a fire
+        fires = [(p["x"] // tile, p["y"] // tile) for p in floor["props"] if p["kind"] == "fire"]
+        self.assertEqual(len(fires), 25)
+        self.assertIn(tuple(world["rescue"]["boss_cell"]), fires)
+
+    def test_rescue_texts_contain_no_religious_or_forbidden_words(self):
+        forbidden = ("大聖堂", "寺院", "教会", "聖堂", "神社", "寺", "モスク", "霊廟", "エッフェル塔", "タワー・ブリッジ")
+        rescue_str = json.dumps(W.example_data("cities")["rescue"], ensure_ascii=False)
+        for word in forbidden:
+            self.assertNotIn(word, rescue_str)
+
+    def test_node_rescue_parity_matches_python_and_pysaiyanweboo_oracles(self):
+        for seed in (0, 1, 20261127, 0xFFFFFFFF):
+            self.assertEqual(W.rescue_next_seed(seed), W.play_random(seed))
+        self.assertTrue(W.rescue_orb_effect(0)["idle"])
+        self.assertEqual(W.rescue_orb_effect(8, cool=True)["label"], "💦 冷却 8")
+        self.assertEqual(W.rescue_rank_for_exp(0)["level"], 1)
+        self.assertEqual(W.rescue_rank_for_exp(35)["level"], 2)
+        self.assertEqual(W.rescue_rank_for_exp(600)["level"], 7)
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("node binary unavailable")
+        pure_js = W.WORLD_RADAR_JS + W.WORLD_RESCUE_JS.replace("bindRescueWorlds();\n", "")
+        probe = (
+            pure_js
+            + '\nconst seeds = [0, 1, 20261127, 4294967295].map(s => rescueRandomWord(s));\n'
+            + 'const orbs = [rescueOrbEffect(0), rescueOrbEffect(8, true), rescueOrbEffect(6, false)];\n'
+            + 'const ranks = [0, 34, 35, 90, 600, 9999].map(e => rescueRankForExp(e));\n'
+            + 'const fires = [rescueFireProfile(0, 20, 4), rescueFireProfile(24, 21, 31)];\n'
+            + 'const splash = [rescueSplash(8, 123456), rescueSplash(14, 654321, {multPct: 180})];\n'
+            + 'const flare = [rescueFlareHit(7, 2, 112233), rescueFlareHit(11, 4, 334455, {guarding: true})];\n'
+            + 'const garden = rescueGarden(20261127, [5, 5, 5, 5, 5]);\n'
+            + 'console.log(JSON.stringify({seeds, orbs, ranks, fires, splash, flare, garden}));\n'
+        )
+        res = subprocess.run([node, "--input-type=module", "-e", probe], capture_output=True, text=True, check=True)
+        data = json.loads(res.stdout)
+        self.assertEqual(data["seeds"], [W.rescue_next_seed(s) for s in (0, 1, 20261127, 0xFFFFFFFF)])
+        self.assertEqual(data["orbs"], [W.rescue_orb_effect(0), W.rescue_orb_effect(8, cool=True), W.rescue_orb_effect(6, cool=False)])
+        self.assertEqual(data["ranks"], [W.rescue_rank_for_exp(e) for e in (0, 34, 35, 90, 600, 9999)])
+        self.assertEqual(data["fires"], [W.rescue_fire_profile(0, 20, 4), W.rescue_fire_profile(24, 21, 31)])
+        self.assertEqual(data["splash"], [W.rescue_splash(8, 123456), W.rescue_splash(14, 654321, mult_pct=180)])
+        self.assertEqual(data["flare"], [W.rescue_flare_hit(7, 2, 112233), W.rescue_flare_hit(11, 4, 334455, guarding=True)])
+        self.assertEqual(data["garden"], W.rescue_garden(20261127, [5, 5, 5, 5, 5]))
+
+    def test_world_rescue_script_has_no_forbidden_tokens_and_school_is_untouched(self):
+        for forbidden in ("innerHTML", "outerHTML", "insertAdjacentHTML", "document.write", "fetch(",
+                          "XMLHttpRequest", "WebSocket", "sendBeacon", "localStorage", "sessionStorage", "indexedDB", "document.cookie", "<canvas"):
+            self.assertNotIn(forbidden, W.WORLD_RESCUE_JS)
+        cities_doc = W.world_document(W.example_data("cities"))
+        self.assertIn("ui-rescue-hud", cities_doc)
+        self.assertIn("bindWorldRescue", cities_doc)
+        school_doc = W.world_document(W.example_data("school"))
+        self.assertNotIn("ui-rescue-hud", school_doc)
+        self.assertNotIn("bindWorldRescue", school_doc)
+
+    def test_rescue_validation_rejects_malformed_specs(self):
+        floors = W.world_validate(W.example_data("cities"))["floors"]
+        valid = W.example_data("cities")["rescue"]
+        bad_specs = [
+            "not-a-dict",
+            {**valid, "floor": "nonexistent"},
+            {**valid, "boss_cell": [99, 99]},
+            {**valid, "hero": {"hp": -1}},
+            {**valid, "nodes": []},
+            {**valid, "nodes": [{**valid["nodes"][0], "tx": 0, "ty": 0}]},  # out-of-bounds or blocked
+            {**valid, "quizzes": [{"prompt": "Q", "correct": 0, "explanation": "A", "choices": ["only two"]}]},
+            {**valid, "unknown_key": True},
+        ]
+        for bad in bad_specs:
+            with self.subTest(bad=bad if isinstance(bad, str) else list(bad)):
+                with self.assertRaises(ValueError):
+                    W.rescue_validate(bad, floors=floors)
+
+
+class OsakaDetectiveTests(unittest.TestCase):
+    def test_cities_spec_has_detective_and_validation_is_idempotent(self):
+        cities = W.example_data("cities")
+        world = W.world_validate(cities)
+        self.assertEqual(W.world_validate(world), world)
+        detective = world["detective"]
+        self.assertEqual(detective["floor"], "osaka")
+        self.assertEqual(detective["boss_cell"], [32, 33])
+        self.assertEqual(len(detective["nodes"]), 20)
+        self.assertEqual(len(detective["tactics"]), 3)
+        self.assertEqual(len(detective["shop"]), 3)
+        self.assertEqual(len(detective["quests"]), 8)
+        self.assertEqual(len(detective["badges"]), 7)
+        self.assertEqual(len(detective["quizzes"]), 1)
+
+    def test_shared_radar_module_and_half_tile_rounding(self):
+        specs = [W.example_data("cities")] * 2
+        modules = W.world_game_modules(specs, "")
+        self.assertEqual(modules.count("function nearestWorldTarget("), 1)
+        self.assertNotIn("nearestWorldTarget", W.world_game_modules([W.example_data("school")], ""))
+        self.assertIn("bindWorldEducation", W.world_game_modules([W.example_data("school")], ""))
+        target = {"id": "target", "x": 80, "y": 0}
+        for radar in (W.detective_nearest_clue, W.rescue_nearest_fire):
+            self.assertEqual(radar(0, 0, [target], 32)["tiles"], 3)
+
+    def test_local_dogs_have_distinct_icons_and_areas(self):
+        dogs = {}
+        for scene in ("school", "overworld", "cities"):
+            spec = W.world_validate(W.example_data(scene))
+            for floor in spec["floors"]:
+                actors = list(floor["actors"])
+                if floor["id"] == "osaka":
+                    actors.extend(spec["detective"]["nodes"])
+                for actor in actors:
+                    if actor["emoji"] in {"🐕", "🐕‍🦺", "🦮", "🐩"}:
+                        dogs[scene, floor["id"], actor["id"]] = actor["emoji"]
+                        if actor["id"] == "meadow-dog":
+                            npc = spec["rpg"]["npcs"][actor["id"]]
+                            self.assertEqual((npc["emoji"], npc["speaker"]), (actor["emoji"], actor["label"]))
+        self.assertEqual(dogs, {("school", "yard", "dog"): "🐩",
+                                ("overworld", "meadow", "meadow-dog"): "🦮",
+                                ("cities", "tokyo", "patrol-dog"): "🐕",
+                                ("cities", "osaka", "npc-trail-dog"): "🐕‍🦺"})
+
+    def test_detective_nodes_and_shadows_are_walkable_and_reachable_from_start(self):
+        world = W.world_validate(W.example_data("cities"))
+        floor = next(f for f in world["floors"] if f["id"] == "osaka")
+        tile = floor["tile"]
+        blocked = W.world_blocked(floor["width"], floor["height"], tile, floor["props"])
+        start = (floor["player"]["x"] // tile, floor["player"]["y"] // tile)
+        reach = W.world_reach(blocked, start)
+        station = next(s for s in floor["spots"] if s["id"] == "osaka-osaka-umeda")
+        self.assertEqual(start, (station["x"] // tile, station["y"] // tile))
+        for nd in world["detective"]["nodes"]:
+            with self.subTest(node=nd["id"]):
+                self.assertEqual(blocked[nd["ty"]][nd["tx"]], "0")
+                self.assertIn((nd["tx"], nd["ty"]), reach)
+        shadows = [(p["x"] // tile, p["y"] // tile) for p in floor["props"] if p["kind"] == "shadow"]
+        self.assertGreaterEqual(len(shadows), 30)
+        self.assertIn(tuple(world["detective"]["boss_cell"]), shadows)
+        for sh in shadows:
+            self.assertIn(sh, reach)
+
+    def test_detective_texts_contain_no_religious_or_forbidden_words(self):
+        forbidden = ("大聖堂", "寺院", "教会", "聖堂", "神社", "寺", "モスク", "霊廟", "エッフェル塔", "タワー・ブリッジ")
+        detective_str = json.dumps(W.example_data("cities")["detective"], ensure_ascii=False)
+        for word in forbidden:
+            self.assertNotIn(word, detective_str)
+
+    def test_node_detective_parity_matches_python_and_pysaiyanweboo_oracles(self):
+        for seed in (0, 1, 20261127, 0xFFFFFFFF):
+            self.assertEqual(W.detective_next_seed(seed), W.play_random(seed))
+        self.assertTrue(W.detective_orb_effect(0)["idle"])
+        self.assertEqual(W.detective_orb_effect(8, logic=True)["label"], "🔍 閃き 8")
+        self.assertEqual(W.detective_rank_for_exp(0)["level"], 1)
+        self.assertEqual(W.detective_rank_for_exp(35)["level"], 2)
+        self.assertEqual(W.detective_rank_for_exp(600)["level"], 7)
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("node binary unavailable")
+        pure_js = W.WORLD_RADAR_JS + W.WORLD_DETECTIVE_JS.replace("bindDetectiveWorlds();\n", "")
+        probe = (
+            pure_js
+            + '\nconst seeds = [0, 1, 20261127, 4294967295].map(s => detectiveRandomWord(s));\n'
+            + 'const orbs = [detectiveOrbEffect(0), detectiveOrbEffect(8, true), detectiveOrbEffect(6, false)];\n'
+            + 'const ranks = [0, 34, 35, 90, 600, 9999].map(e => detectiveRankForExp(e));\n'
+            + 'const clues = [detectiveClueProfile(0, 15, 4, 20261127), detectiveClueProfile(34, 32, 33, 20261127, {bossCell: [32, 33]} )];\n'
+            + 'const strike = [detectiveStrike(8, 123456), detectiveStrike(14, 654321, {multPct: 180})];\n'
+            + 'const hit = [detectiveContradictionHit(7, 2, 112233), detectiveContradictionHit(11, 4, 334455, {guarding: true})];\n'
+            + 'const garden = detectiveGarden(20261127, [5, 5, 5, 5, 5]);\n'
+            + 'console.log(JSON.stringify({seeds, orbs, ranks, clues, strike, hit, garden}));\n'
+        )
+        res = subprocess.run([node, "--input-type=module", "-e", probe], capture_output=True, text=True, check=True)
+        data = json.loads(res.stdout)
+        self.assertEqual(data["seeds"], [W.detective_next_seed(s) for s in (0, 1, 20261127, 0xFFFFFFFF)])
+        self.assertEqual(data["orbs"], [W.detective_orb_effect(0), W.detective_orb_effect(8, logic=True), W.detective_orb_effect(6, logic=False)])
+        self.assertEqual(data["ranks"], [W.detective_rank_for_exp(e) for e in (0, 34, 35, 90, 600, 9999)])
+        self.assertEqual(data["clues"], [W.detective_clue_profile(0, 15, 4, 20261127), W.detective_clue_profile(34, 32, 33, 20261127, boss_cell=[32, 33])])
+        self.assertEqual(data["strike"], [W.detective_strike(8, 123456), W.detective_strike(14, 654321, mult_pct=180)])
+        self.assertEqual(data["hit"], [W.detective_contradiction_hit(7, 2, 112233), W.detective_contradiction_hit(11, 4, 334455, guarding=True)])
+        self.assertEqual(data["garden"], W.detective_garden(20261127, [5, 5, 5, 5, 5]))
+
+    def test_world_detective_script_has_no_forbidden_tokens_and_school_is_untouched(self):
+        for forbidden in ("innerHTML", "outerHTML", "insertAdjacentHTML", "document.write", "fetch(",
+                          "XMLHttpRequest", "WebSocket", "sendBeacon", "localStorage", "sessionStorage", "indexedDB", "document.cookie", "<canvas"):
+            self.assertNotIn(forbidden, W.WORLD_DETECTIVE_JS)
+        cities_doc = W.world_document(W.example_data("cities"))
+        self.assertIn("ui-detective-hud", cities_doc)
+        self.assertIn("bindWorldDetective", cities_doc)
+        school_doc = W.world_document(W.example_data("school"))
+        self.assertNotIn("ui-detective-hud", school_doc)
+        self.assertNotIn("bindWorldDetective", school_doc)
+
+    def test_detective_validation_rejects_malformed_specs(self):
+        floors = W.world_validate(W.example_data("cities"))["floors"]
+        valid = W.example_data("cities")["detective"]
+        bad_specs = [
+            "not-a-dict",
+            {**valid, "floor": "nonexistent"},
+            {**valid, "boss_cell": [99, 99]},
+            {**valid, "hero": {"hp": -1}},
+            {**valid, "nodes": []},
+            {**valid, "nodes": [{**valid["nodes"][0], "tx": 0, "ty": 0}]},  # out-of-bounds or blocked
+            {**valid, "quizzes": [{"prompt": "Q", "correct": 0, "explanation": "A", "choices": ["only two"]}]},
+            {**valid, "unknown_key": True},
+        ]
+        for bad in bad_specs:
+            with self.subTest(bad=bad if isinstance(bad, str) else list(bad)):
+                with self.assertRaises(ValueError):
+                    W.detective_validate(bad, floors=floors)

@@ -3,85 +3,110 @@
 ``document()`` returns the one page that ``scripts/project_pages.py`` writes at build time. Everything a visitor reads is
 made here from ``profile.json``, ``api/repos.json`` and ``projects.json``: the page shell, the 🧰 Tools cards
 (``PORTAL``), and the profile and projects in each notation (cards, XML-like, JSON, Markdown). The colour themes are
-PySaiyanWeBoo's palettes. The page script only switches between what Python built, filters projects and fills the AI
+PySaiyanWeBoo's palettes, picked in the site chrome's ⚙️ 🎨, beside 🧾 the display mode (the row the page declares: ``rows()``). The page script only switches between what Python built, filters projects and fills the AI
 highlight slots with what the public GitHub API returns in the browser.
 """
 import html
 import json
 import re
+import runpy
+import types
 from pathlib import Path
 from urllib.parse import quote
 
-# Service endpoints come from the same catalog for both tool cards and the footer.
+# 🌐 The site's address (services.json): a card's sample opens its tool there.
 _services = json.loads((Path(__file__).resolve().parents[1] / 'services.json').read_text(encoding='utf-8'))['services']
 _site_url = _services['portfolio']['pages']['url']
 
 
-def _service_url(project: str, endpoint: str, *, relative: bool = False) -> str:
-    url = _services['projects'][project][endpoint]['url']
-    return './' + url.removeprefix(_site_url) if relative and url.startswith(_site_url) else url
-
-
-# 🧰 Tools: one card each, named for what it does — practical tools only. ``from`` names the repositories a card is built from (🧩, plain
-# text; 🚀 Projects links them): the card is a tool made of their parts, not those projects. ``points`` are trusted HTML (they carry <code>);
-# everything else is escaped.
-PORTAL = [{'title': 'HTML文書取込', 'text': 'HTML貼り付け・ファイル選択から、端末内で本文・見出し・リンクを抽出。', 'links': [('Open HTML Import →', './tools/html-import/')]},
- {'title': '地図URL・ピン留め',
-  'text': '緯度・経度からApple MapsとGoogle MapsのURLを作成。地点のピン留め・共有と、パラレル東京の対応地点へ。',
-  'id': 'maps',
-  'links': [('地図URLを作成 →', './tools/maps/'), ('パラレル東京 →', './tools/maps/tokyo.html')]},
- {'title': '🖼️ スライド・画像工房',
-  'text': 'ブラウザでスライドを作成し、文字・図形・矢印を編集可能なPPTXへ出力。Image Studio はレイヤー、数値行列のヒートマップ、作業履歴、クリップボード棚、PNG Base64 の受け渡しに対応し、Browser Tools '
-          'ではドット絵・比較用の一枚・容量確認ができます。Markdown→PPTX変換と既存PPTXの属性編集はローカルCLIの試作実装です。',
-  'id': 'studios',
+# 🧰 Ironmate builds its three studios at once (``image_studio.py --build-site``): each card is the page under its own folder.
+_IRONMATE = {'repository': 'myon-bioinformatics/Ironmate', 'run': ('image_studio.py', '--build-site', '{out}')}
+# 🧰 Tools: one card per tool (a #panel of tools/index.html, or a page elsewhere), practical tools only. Its ``title`` (emoji, then
+# Japanese) is the tool's one name: the card, 🚪, the screen's 🏠 list and its tab. ``text`` (70 characters at most) says what it does,
+# on the card and on the screen's board while it is open. ``links``: the first opens it (without ``links``, 開く → its #panel,
+# ./tools/#id); any other leads to a relative, named by its own emoji and words. ``build``: a tool another repository makes, as
+# ``{'repository', 'run', 'page'}`` (run with python in its checkout; ``{out}`` is where it writes its site, else its page is stdout;
+# ``page``, the folder of that site the tool is); it is placed at tools/<id>/ and framed on the screen when it has its own CSP.
+# ``make``: a tool this site makes, the function (scripts/project_pages.py, or ``module:function`` of scripts/module.py) that
+# returns its document, or ``{path: content}``: its one #panel and the files it brings (hash-locked); a maker that takes ``output``
+# is made when the site is built, from what ``record``, the function run at deploy time (``--record``), put there.
+# One card is one tool: its folder, its #panel, 🚪, 🏠 and README's table follow from it. ``words`` are the names in 🌐's other languages. ``from`` names the repositories a card is built from (🧩, plain
+# text; 🚀 Projects links them): the card is a tool made of their parts, not those projects. Everything is escaped.
+# ``tap``: what the card's 🎥 sample taps first on its pages (project_pages.py ``record_samples(taps=…)``).
+# 🪐 The places of the one world, name → ``emoji words``, nothing written here: world_shell.py's one list (``places``: its areas, the
+# first is where its panel opens, then 📷 each floor that shows the camera behind it, by its first spot's #name). An area or such a
+# floor added there is a 🛗 row, a link of the 🪐 card, so a 🚪 row (🚪 reads this page's links), and a 🎥 frame.
+_shell, _world = (runpy.run_path(str(Path(__file__).with_name(name))) for name in ('world_shell.py', 'world.py'))
+_tree = _shell['places'](types.SimpleNamespace(**_world))
+_places = {place['route']: place['label'] for place in _tree} | {
+    floor['href']: floor['label'] for place in _tree for floor in place['floors'] if floor['real'] and floor['href']}
+_named = {label.partition(' ')[2] for label in _places.values()}
+_english = {tool['label']: tool['label_en'] for spec in _world['EXAMPLES'].values()      # 🌐 a place the catalogue has no words for reads by
+            for tool in (spec.get('tools') or {}).values() if tool.get('label_en')}        # the name its own world gives it (label_en)
+PORTAL = [
+ {'title': '📄 HTML文書取込', 'id': 'html-import',
+  'text': 'HTML を貼るかファイルを選び、本文・見出し・リンクを端末の中で抽出。',
+  'words': {'HTML文書取込': ['HTML import', 'Import HTML', 'Importar HTML', 'Importar HTML', 'استيراد HTML', 'HTML 导入', 'Импорт HTML', 'Impor HTML', 'HTML-Import', 'Kuingiza HTML']},
+  'make': 'html_import_panel'},
+ {'title': '🗃️ 形式変換・検証', 'id': 'format-lab',
+  'text': 'ファイルや貼った原文を静的検査し、Base64 の復元差分と検証記録を確認。CaChereCyCle の資産は SHA-256 も照合。',
+  'words': {'形式変換・検証': ['Format conversion & checks', 'Conversion et vérification de formats', 'Conversión y verificación de formatos', 'Conversão e verificação de formatos', 'تحويل الصيغ والتحقق منها', '格式转换与校验', 'Преобразование и проверка форматов', 'Konversi dan pemeriksaan format', 'Formatumwandlung und Prüfung', 'Ubadilishaji na ukaguzi wa miundo']},
+  'from': ('myon-bioinformatics', 'PySaiyanWeBoo'),
+  'build': {'repository': 'myon-bioinformatics/myon-bioinformatics', 'run': ('tools/format-lab/build.py', '{out}')}},
+ {'title': '📍 地図URL・座標ピン留め', 'id': 'maps',
+  'text': '実在の緯度・経度から Apple Maps と Google Maps の URL を作り、地点をピン留め・共有。',
+  'words': {'地図URL・座標ピン留め': ['Map URLs & coordinate pins', 'URL de carte et épingles de coordonnées', 'URL de mapa y chinchetas de coordenadas', 'URL de mapa e alfinetes de coordenadas', 'روابط الخرائط ودبابيس الإحداثيات', '地图 URL 与坐标图钉', 'URL карт и метки координат', 'URL peta dan penanda koordinat', 'Karten-URLs und Koordinaten-Pins', 'URL za ramani na pini za kuratibu']},
+  'make': 'maps_panel',
+  'links': [('開く →', './tools/#maps')]},
+ {'title': '🪐 仮想・拡張エリア', 'id': 'worlds', 'tap': '.ui-world-pick [data-emoji]',      # 🌍 not the map: places that are walked
+  'text': '緯度・経度ではなく、歩いて回る空間。' + ' '.join(label.partition(' ')[0] for label in _places.values()),
+  'words': {'仮想・拡張エリア': ['Virtual & extended areas', 'Espaces virtuels et étendus', 'Áreas virtuales y extendidas', 'Áreas virtuais e estendidas', 'مناطق افتراضية وموسّعة', '虚拟与扩展区域', 'Виртуальные и расширенные области', 'Area virtual dan perluasan', 'Virtuelle und erweiterte Bereiche', 'Maeneo pepe na yaliyopanuliwa'], **{ja: [en] * 10 for ja, en in _english.items() if ja in _named},
+            **{ja: list(row) for ja, *row in _world['WORLD_TEXT'].values() if ja in _named}},
+  'make': 'worlds_panel',
+  'links': [('開く →', './tools/#worlds')] + [(f'{label} →', f'./tools/#{name}') for name, label in list(_places.items())[1:]]},
+ {'title': '📽️ 画像・スライド工房', 'id': 'slide-studio',
+  'text': '画像とスライドを1画面で編集。ヒートマップのシーン JSON を取り込み、PNG・SVG・PPTX に出力。',
+  'words': {'画像・スライド工房': ['Image & slide studio', 'Atelier image et diapositive', 'Taller de imágenes y diapositivas', 'Estúdio de imagens e slides', 'استوديو الصور والشرائح', '图像和幻灯片工坊', 'Студия изображений и слайдов', 'Studio gambar dan slide', 'Bild- und Folienstudio', 'Studio ya picha na slaidi']},
   'from': ('Ironmate',),
-  'links': [('Open Image Studio →', _service_url('Ironmate', 'pages')),
-            ('Open Browser Tools →', _service_url('Ironmate', 'browserTools')),
-            ('Open Slide Studio →', _service_url('Ironmate', 'slides'))]},
- {'title': '🌡️ ヒートマップ',
-  'text': '数値行列か Plotly の heatmap を貼って描き、色の段階・値の表示を変えて SVG・PNG・シーン JSON に。'
-          'シーンは Ironmate の Image Studio でレイヤーとして編集できます。',
-  'id': 'heatmap',
+  'build': {**_IRONMATE, 'page': ''}},
+ {'title': '🎨 ブラウザ道具', 'id': 'browser-tools',
+  'text': 'ドット絵・比較用の一枚・容量確認を、ブラウザだけで。',
+  'words': {'ブラウザ道具': ['Browser tools', 'Outils du navigateur', 'Herramientas del navegador', 'Ferramentas do navegador', 'أدوات المتصفح', '浏览器工具', 'Инструменты браузера', 'Alat peramban', 'Browser-Werkzeuge', 'Zana za kivinjari']},
+  'from': ('Ironmate',),
+  'build': {**_IRONMATE, 'page': 'tools/'}},
+ {'title': '🌡️ ヒートマップ', 'id': 'heatmap',
+  'text': '数値行列か Plotly の heatmap を貼って描き、SVG・PNG・シーン JSON に。シーンは工房で編集できる。',
+  'words': {'ヒートマップ': ['Heatmap', 'Carte de chaleur', 'Mapa de calor', 'Mapa de calor', 'خريطة حرارية', '热图', 'Тепловая карта', 'Peta panas', 'Heatmap', 'Ramani ya joto'], '工房で編集': ['Edit in the image studio', 'Modifier dans l’atelier d’images', 'Editar en el taller de imágenes', 'Editar no estúdio de imagens', 'حرّر في استوديو الصور', '在图像工坊中编辑', 'Редактировать в студии изображений', 'Edit di studio gambar', 'In der Bildwerkstatt bearbeiten', 'Hariri katika studio ya picha']},
   'from': ('DRAgoWing', 'Ironmate'),
-  'links': [('ヒートマップを描く →', './tools/heatmap/'), ('Image Studio で編集 →', _service_url('Ironmate', 'pages', relative=True))]},
- {'title': '🔌 MCP 実験室',
-  'text': 'AI が MCP で呼ぶ道具（Wikipedia 表示・Pixiv 原文抽出・ニコニコ検索・ポケモン）をブラウザで試し、ツール呼び出しの記録（JSONL）を集計。'
-          '検証の結果は、ラボの Actions の写し。接続試験は、新旧の protocol・PKCE・Bearer・OAuth メタデータを端末の中で確かめる。',
-  'id': 'mcp',
-  'from': ('mcp-toolcall-lab',),
-  'links': [('Open Tool Lab →', './tools/mcp/'),
-            ('Open Execution Lab →', _service_url('mcp-toolcall-lab', 'execution')),
-            ('MCP 接続試験 →', './tools/mcp-protocol/')]},
- {'title': '🧾 テスト結果',
-  'text': 'JUnit の結果を貼るか開いて読み、前回と比べて新規・再発・解消を分ける。端末の中で完結し、結果はどこにも送らない。',
-  'id': 'test-report',
-  'from': ('PySaiyanWeBoo',),
-  'links': [('結果を読む →', './tools/test-report/')]},
- {'title': '💬 横断チャット',
-  'text': 'リポジトリ横断の道具をチャットで：Markdown の表示・表、ASCII アートと流れ図、会話の圧縮、MCP の道具呼び出しの確認、'
-          '全リポジトリの JSON / JSONL（オントロジーの台帳も）の索引と中身。ページの中の Python（Pyodide）で、それぞれのリポジトリのコードがそのまま動く。',
-  'id': 'chat',
-  'from': ('markdown', 'ascii_artist', 'cli_args', 'TalkCompress', 'mcp-toolcall-lab'),
-  'links': [('💬 話しかける →', './tools/chat/')]},
- {'title': '🧭 統合運用',
-  'text': 'リポジトリ横断の運用ダッシュボード：CI の失敗・競合・未解決レビューの優先確認、監査と依存、実行手順、記録と差分。',
-  'id': 'operations',
+  'build': {'repository': 'myon-bioinformatics/DRAgoWing', 'run': ('scripts/build_heatmap_page.py',)},   # 🌡️ its page on stdout
+  'links': [('開く →', './tools/#heatmap'), ('📽️ 工房で編集 →', './tools/#slide-studio')]},
+ {'title': '🧾 テスト結果', 'id': 'test-report',
+  'text': 'JUnit の結果を読み、前回と比べて新規・再発・解消を分ける。🧯 で失敗をチャットの /triage へ。結果は送らない。',
+  'words': {'テスト結果': ['Test results', 'Résultats de tests', 'Resultados de pruebas', 'Resultados de testes', 'نتائج الاختبار', '测试结果', 'Результаты тестов', 'Hasil pengujian', 'Testergebnisse', 'Matokeo ya majaribio']},
+  'from': ('PySaiyanWeBoo',), 'make': 'report_page'},
+ {'title': '💬 横断チャット', 'id': 'chat',
+  'text': 'Markdown・ASCII アート・圧縮・JSON 索引・🧯 triage・🔌 MCP を Python で。🤖 LLM も呼ぶ。',
+  'words': {'横断チャット': ['Cross-repo chat', 'Chat inter-dépôts', 'Chat entre repositorios', 'Chat entre repositórios', 'دردشة عبر المستودعات', '跨仓库聊天', 'Чат по всем репозиториям', 'Obrolan lintas repo', 'Repo-übergreifender Chat', 'Gumzo la hazina zote']},
+  'from': ('markdown', 'ascii_artist', 'cli_args', 'TalkCompress', 'mcp-toolcall-lab', 'Err-o-RoadRunner'),
+  'make': 'chat_panel', 'record': 'record_chat'},
+ {'title': '🧭 統合運用', 'id': 'operations',
+  'text': 'リポジトリ横断の運用ダッシュボード：CI の失敗・競合・未解決レビュー、監査と依存、実行手順、記録と差分。',
+  'words': {'統合運用': ['Operations', 'Opérations', 'Operaciones', 'Operações', 'العمليات', '综合运维', 'Эксплуатация', 'Operasi', 'Betrieb', 'Uendeshaji']},
   'from': ('myon-bioinformatics',),
-  'links': [('Open Dashboard →', 'https://myon-bioinformatics.github.io/myon-bioinformatics/')]},
- {'title': '🎞 GIF工房',
-  'text': '手持ちの画像を並べて GIF に。端末の中で完結し、画像はどこにも送らず保存もしない（PySaiyanWeBoo の gif.js）。',
-  'id': 'gif',
-  'from': ('PySaiyanWeBoo',),
-  'links': [('GIF をつくる →', './tools/gif/')]},
- {'title': '🌊 流れの実験室',
-  'text': 'FFSS の全場面を 🌊 動く像（流れと遅れ）で、その記録から描ける DRAgoWing の全図を 📊 静止図（行き先の内訳）で。水回り・流しそうめん・お金・からだ・火力・ヒートポンプまで。',
-  'id': 'flow',
-  'from': ('FluidFullSpeedSimulation', 'DRAgoWing'),
-  'links': [('実験室へ →', './tools/flow/')]},
- {'title': '🧠 リポジトリ地図',
-  'text': 'どのリポジトリが、どのリポジトリのファイルを写して使っているか。各リポジトリの vendor.lock.json と Aoi の subtree から、公開のたびに描き直す。',
-  'id': 'repo-map',
-  'links': [('地図へ →', './tools/repo-map/')]}]
+  'links': [('開く →', 'https://myon-bioinformatics.github.io/myon-bioinformatics/')]},
+ {'title': '🎞 GIF工房', 'id': 'gif',
+  'text': '手持ちの画像を並べて GIF に。端末の中で完結し、画像はどこにも送らず保存もしない。',
+  'words': {'GIF工房': ['GIF studio', 'Atelier GIF', 'Taller GIF', 'Oficina GIF', 'استوديو GIF', 'GIF 工坊', 'Студия GIF', 'Studio GIF', 'GIF-Werkstatt', 'Studio ya GIF']},
+  'from': ('PySaiyanWeBoo',), 'make': 'gif_panel'},
+ {'title': '🌊 流れの実験室', 'id': 'flow',
+  'text': '📜 TTL の槽と管を 🐍 FFSS が流す実験台（💧🪙💴🍜🧠・2D / 3D）と、FFSS の全場面・DRAgoWing の全図。',
+  'words': {'流れの実験室': ['Flow lab', 'Labo des flux', 'Laboratorio de flujos', 'Laboratório de fluxos', 'مختبر التدفق', '流动实验室', 'Лаборатория потоков', 'Lab aliran', 'Strömungslabor', 'Maabara ya mtiririko']},
+  'from': ('FluidFullSpeedSimulation', 'DRAgoWing'), 'make': 'render_flow', 'record': 'record_flow'},
+ {'title': '🧠 リポジトリ地図', 'id': 'repo-map',
+  'text': 'どのリポジトリがどのファイルを写して使うか。vendor.lock.json と Aoi の subtree から公開ごとに描き直す。',
+  'words': {'リポジトリ地図': ['Repository map', 'Carte des dépôts', 'Mapa de repositorios', 'Mapa de repositórios', 'خريطة المستودعات', '仓库地图', 'Карта репозиториев', 'Peta repositori', 'Repository-Karte', 'Ramani ya hazina']},
+  'make': 'render_map', 'record': 'record_map'}]
+PORTAL = [{'links': [('開く →', f"./tools/#{card['id']}")], **card} for card in PORTAL]   # 🔗 開く → its #panel, unless it says
 
 
 # 🔗 The front page's own emoji in the shared header (scripts/project_pages.py ``add_site_chrome``): where else to find the author.
@@ -90,17 +115,24 @@ LINKS = {'🔗': {'label': 'リンク', 'label_en': 'Links', 'links': [
     {'label': '🌳 Linktree', 'href': 'https://linktr.ee/myon123'}, {'label': '🐦 X (Twitter)', 'href': 'https://twitter.com/myonitbusiness'}]}}
 
 
-def portal_cards() -> str:
-    """The 🧰 Tools cards (each repository's own Pages are linked from its 🚀 Projects card)."""
+def portal_cards(samples=frozenset()) -> str:
+    """The 🧰 Tools cards (each repository's own Pages are linked from its 🚀 Projects card). 🎥 A card whose moving sample this
+    build recorded (``tools/<id>`` in ``samples``: media/pages/tools/<id>.gif) shows it, and the picture opens the card's first
+    link, as a 🚀 Projects card's does. The picture is the way in: the links in words stay only where a card opens several pages
+    of a kind (its relatives, side by side), or where no picture was recorded."""
     out = []
     for card in PORTAL:
-        heading = f'<h3 id="{html.escape(card["id"], quote=True)}">' if 'id' in card else '<h3>'
-        parts = [heading + html.escape(card['title'], quote=False) + '</h3>', '<p>' + html.escape(card['text'], quote=False) + '</p>']
+        key = html.escape(card['id'], quote=True)
+        parts = [f'<h3 id="{key}">' + html.escape(card['title'], quote=False) + '</h3>']
+        shown = f'tools/{card["id"]}' in samples
+        if shown:
+            parts.append(f'<a class="project-sample" href="{html.escape(card["links"][0][1], quote=True)}"><img src="./media/pages/tools/{key}.gif" '
+                         f'alt="🎥 {html.escape(card["title"], quote=True)}" loading="lazy" width="240" height="456"></a>')
+        parts.append('<p>' + html.escape(card['text'], quote=False) + '</p>')
         if 'from' in card:
             parts.append('<p class="portal-from">🧩 出どころ: ' + ' · '.join(html.escape(name, quote=False) for name in card['from']) + '</p>')
-        if 'points' in card:
-            parts.append('<ul class="portal-points">' + ''.join(f'<li>{point}</li>' for point in card['points']) + '</ul>')
-        parts += [f'<a href="{html.escape(href, quote=True)}">{html.escape(label, quote=False)}</a>' for label, href in card['links']]
+        if not shown or len(card['links']) > 1:
+            parts += [f'<a href="{html.escape(href, quote=True)}">{html.escape(label, quote=False)}</a>' for label, href in card['links']]
         out.append('        <article class="card portal-card">' + ''.join(parts) + '</article>\n')
     return '      <div class="portal-grid">\n' + ''.join(out)
 
@@ -120,6 +152,7 @@ AI_FALLBACK = [
 ]
 # 👁️ display mode -> the notation it draws (modern and github-like differ in colour only).
 MODES = {'modern': 'web', 'xml-like': 'xml', 'json': 'json', 'markdown': 'markdown', 'github-like': 'web'}
+
 NOTATION_CLASS = {'web': '', 'xml': 'notation-root xml-renderer', 'json': 'notation-root json-renderer', 'markdown': 'notation-root markdown-renderer'}
 
 
@@ -224,21 +257,16 @@ def profile_html(profile: dict, notation: str) -> str:
                        + ''.join(f'<li>{_e(item["name"])} — {_e(item["level"])}%</li>' for item in group['items']) + '</ul>')
         return ''.join(out) + '<h3 class="md-heading">### Career</h3><ul class="md-list">' + ''.join(
             f'<li><strong>{_e(entry["year"])} — {_e(entry["title"])}</strong>: {_e(entry["desc"])}</li>' for entry in profile['career']) + '</ul>'
-    sections = (('about', 'About'), ('skills', 'Skills'), ('career', 'Career'))
-    tabs = ''.join(f'<button type="button" class="tab-btn{" active" if at == 0 else ""}" id="tab-{key}" role="tab" aria-selected="{str(at == 0).lower()}"'
-                   f' aria-controls="panel-{key}">{label}</button>' for at, (key, label) in enumerate(sections))
+    import pysaiyanweboo as ui
     skills = ''.join(
         f'<div class="skill-group"><h4 class="skill-category">{_e(group["category"])}</h4>' + ''.join(
             f'<div class="skill-row"><span class="skill-label">{_e(item["name"])}</span><div class="skill-bar-track">'
-            f'<div class="skill-bar-fill" data-level="{_a(item["level"])}" style="width: 0%"></div></div></div>' for item in group['items']) + '</div>'
+            f'<div class="skill-bar-fill" style="--level:{int(item["level"])}%"></div></div></div>' for item in group['items']) + '</div>'
         for group in profile['skills'])
     career = '<ol class="timeline">' + ''.join(
         f'<li class="timeline-item"><span class="tl-year">{_e(entry["year"])}</span><div class="tl-body"><strong>{_e(entry["title"])}</strong>'
         f'<p>{_e(entry["desc"])}</p></div></li>' for entry in profile['career']) + '</ol>'
-    bodies = {'about': f'<p class="about-text">{_e(profile["about"])}</p>', 'skills': skills, 'career': career}
-    panels = ''.join(f'<div class="tab-panel{" active" if at == 0 else ""}" id="panel-{key}" role="tabpanel" aria-labelledby="tab-{key}"'
-                     f'{"" if at == 0 else " hidden"}>{bodies[key]}</div>' for at, (key, _) in enumerate(sections))
-    return f'<div class="tabs" role="tablist" aria-label="Profile sections">{tabs}</div><div class="profile-panels">{panels}</div>'
+    return ui.tabs_html((('About', f'<p class="about-text">{_e(profile["about"])}</p>'), ('Skills', skills), ('Career', career)), id='profile')
 
 
 def projects_html(projects: list[dict], notation: str) -> str:
@@ -308,16 +336,18 @@ def highlights_html(notation: str) -> str:
                 '<div class="ai-meta"><span class="tag" data-field="starsLabel"></span><span class="tag" data-field="language"></span></div></article>')
 
 
-def views_html(profile: dict, projects: list[dict]) -> str:
-    """Every section in every notation, as inert ``<template>`` elements the page script mounts (``tpl-<section>-<notation>``)."""
+def views_html(profile: dict, projects: list[dict]) -> dict[str, str]:
+    """Every section in every notation, as inert ``<template>`` elements the page script mounts (``tpl-<section>-<notation>``),
+    by section: each section's stand right after the place they are mounted in, so the page reads in its own order (🚪 reads
+    what it links to under each heading: PySaiyanWeBoo's ``page_doors``)."""
     section_class = {'projects': {'web': 'ui-grid'}, 'highlights': {'web': 'grid'}}
-    out = []
+    out = {}
     for notation in dict.fromkeys(MODES.values()):
         for section, body in (('profile', profile_html(profile, notation)), ('projects', projects_html(projects, notation)),
                               ('highlights', highlights_html(notation))):
             cls = section_class.get(section, {}).get(notation, NOTATION_CLASS[notation])
-            out.append(f'<template id="tpl-{section}-{notation}" data-class="{cls}">{body}</template>\n')
-    return ''.join(out)
+            out[section] = out.get(section, '') + f'<template id="tpl-{section}-{notation}" data-class="{cls}">{body}</template>\n'
+    return out
 
 
 def topic_buttons(projects: list[dict]) -> str:
@@ -331,13 +361,6 @@ def _inline_json(value) -> str:
     return json.dumps(value, ensure_ascii=False).replace('<', '\\u003c')
 
 
-def theme_options(ui) -> str:
-    """🎨 The colour themes PySaiyanWeBoo provides (light and dark palettes), after the display mode's own colours."""
-    mark = {'green': '🟢', 'red': '🔴', 'blue': '🔵', 'purple': '🟣', 'terminal': '⬛'}
-    return '<option value="">🎨 Mode</option>' + ''.join(
-        f'<option value="{_a(name)}">{mark.get(name, "🎨")} {_e(name)}</option>' for name in ui.theme_palettes())
-
-
 def markdown_fragment(root: Path, relative: str) -> str:
     """📄 A reviewed repository .md file (never visitor-supplied HTML) as HTML at build time, by the pinned markdown.py."""
     import markdown as md_market
@@ -347,9 +370,30 @@ def markdown_fragment(root: Path, relative: str) -> str:
     return md_market.markdown_to_html(path.read_text(encoding='utf-8'))
 
 
+def table_bars(fragment: str) -> str:
+    """📊 A table column whose every cell is a number gets a bar per row, as long as the number against the column's largest (the
+    👩‍💻 Skills bars' rules, no script). The .md stays an ordinary table: the picture is made from it at build time."""
+    number = re.compile(r'\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?')
+    value = lambda cell: float(cell.strip().replace(',', ''))
+
+    def draw(body: re.Match) -> str:
+        rows = [re.findall(r'<td>(.*?)</td>', row, re.S) for row in re.findall(r'<tr>(.*?)</tr>', body[2], re.S)]
+        if not rows or '<td ' in body[2] or len({len(row) for row in rows}) != 1:
+            return body[0]
+        tops = {at: max(value(row[at]) for row in rows) for at in range(len(rows[0])) if all(number.fullmatch(row[at].strip()) for row in rows)}
+        if not any(tops.values()):
+            return body[0]
+        bar = lambda at, cell: (f'<td class="document-number">{cell}<span class="skill-bar-track" aria-hidden="true"><span class="skill-bar-fill" '
+                                f'style="--level:{value(cell) / tops[at] * 100 if tops[at] else 0:.0f}%"></span></span></td>')
+        return body[1] + '\n' + ''.join('<tr>' + ''.join(bar(at, cell) if at in tops else f'<td>{cell}</td>' for at, cell in enumerate(row)) + '</tr>\n'
+                                        for row in rows) + body[3]
+    return re.sub(r'(<tbody>)(.*?)(</tbody>)', draw, fragment, flags=re.S)
+
+
 def documents_html(root: Path, documents) -> str:
     """📄 The reviewed .md files site.config.json lists (``documents``: ``[{"id", "title", "source", "note"?}]``), each one a section
-    of this page at ``#id`` (so ☰ lists it), turned into HTML at build time. A new document is a new row there, not a new page."""
+    of this page at ``#id`` (so ☰ lists it), turned into HTML at build time. A new document is a new row there, not a new page.
+    📊 A table's number columns are drawn as bars (``table_bars``)."""
     if not isinstance(documents, list) or len(documents) > 8:
         raise ValueError('documents lists up to 8 {id, title, source, note}')
     seen, parts = set(), []
@@ -362,8 +406,18 @@ def documents_html(root: Path, documents) -> str:
         seen.add(entry['id'])
         note = f'      <p class="section-sub">{_e(entry["note"])}</p>\n' if 'note' in entry else ''
         parts.append(f'    <section id="{entry["id"]}" class="container document" aria-label="{_a(entry["title"])}">\n      <h2>{_e(entry["title"])}</h2>\n{note}'
-                     f'      <article class="document-markdown">{markdown_fragment(root, entry["source"])}</article>\n    </section>\n\n')
+                     f'      <article class="document-markdown">{table_bars(markdown_fragment(root, entry["source"]))}</article>\n    </section>\n\n')
     return ''.join(parts)
+
+
+def rows(ui) -> str:
+    """⚙️ What this page asks the site's header for (PySaiyanWeBoo ``chrome_rows_script``; the header places it on its own): 🧾 the
+    notation the profile and projects are shown in, beside 🌐 and 🎨, its name in 🌐's languages."""
+    names = ('Modern', 'XML-like', 'JSON', 'Markdown', 'GitHub-like')
+    return ui.chrome_rows_script({
+        'settings': [{'label': '🧾 Display mode', 'key': 'mode', 'options': [{'label': label, 'value': mode} for mode, label in zip(MODES, names)]}],
+        'words': {'表示形式': ['Display mode', "Mode d'affichage", 'Modo de visualización', 'Modo de exibição', 'وضع العرض', '显示模式',
+                              'Режим отображения', 'Mode tampilan', 'Anzeigemodus', 'Hali ya kuonyesha']}})
 
 
 def document(root: Path | None = None, ui=None, samples=frozenset()) -> str:
@@ -378,8 +432,9 @@ def document(root: Path | None = None, ui=None, samples=frozenset()) -> str:
     script = ui.module_script('\n'.join((ui.js_source('collection.js'), SCRIPT)))
     page = SHELL
     documents = documents_html(root, read('site.config.json').get('documents', []))
-    for mark, value in (('@@PORTAL@@', portal_cards()), ('@@THEMES@@', theme_options(ui)), ('@@TOPICS@@', topic_buttons(projects)),
-                        ('@@VIEWS@@', views_html(profile, projects) + data), ('@@STYLE@@', '\n' + palettes + '\n' + STYLE + '\n  '),
+    for mark, value in (('@@PORTAL@@', portal_cards(samples)), ('@@TOPICS@@', topic_buttons(projects)),
+                        *((f'@@VIEWS:{section}@@', views) for section, views in views_html(profile, projects).items()),
+                        ('@@VIEWS@@', data + rows(ui)), ('@@STYLE@@', '\n' + palettes + '\n' + ui.tabs_css() + '\n' + STYLE + '\n  '),
                         ('@@DOCUMENTS@@', documents), ('@@SCRIPT@@', script)):
         assert page.count(mark) == 1, mark
         page = page.replace(mark, value)
@@ -402,32 +457,13 @@ SHELL = '''<!doctype html>
   <link rel="apple-touch-icon" sizes="170x170" href="./assets/brand/myon-profile-icon.png">
   <meta name="apple-mobile-web-app-title" content="🧬 myon">
   <meta name="application-name" content="🧬 myon">
-  <link rel="stylesheet" href="./tools/vendor/web-ui/css/tokens.css">
-  <link rel="stylesheet" href="./tools/vendor/web-ui/css/base.css">
-  <link rel="stylesheet" href="./tools/vendor/web-ui/css/components.css">
-  <link rel="stylesheet" href="./tools/vendor/web-ui/css/themes/modern.css">
+  <link rel="stylesheet" href="./tools/vendor/web-ui/css/core.css">
   <style>@@STYLE@@</style>
 </head>
 <body data-ui-theme="modern">
   <header class="site-header">
     <div class="container">
       <h1><img class="brand-icon" src="./assets/brand/myon-profile-icon.png" alt="" width="40" height="40">myon-bioinformatics</h1>
-      <div class="header-actions">
-        <div class="view-mode-switch">
-          <label for="view-mode-select">Mode</label>
-          <select id="view-mode-select" aria-label="Display mode">
-            <option value="modern">Modern</option>
-            <option value="xml-like">XML-like</option>
-            <option value="json">JSON</option>
-            <option value="markdown">Markdown</option>
-            <option value="github-like">GitHub-like</option>
-          </select>
-        </div>
-        <div class="view-mode-switch">
-          <label for="theme-select">Color</label>
-          <select id="theme-select" aria-label="Color theme">@@THEMES@@</select>
-        </div>
-      </div>
     </div>
   </header>
 
@@ -440,6 +476,7 @@ SHELL = '''<!doctype html>
     <section id="profile" class="container">
       <h2>🧑‍💻 Profile</h2>
       <div id="profile-render-root"></div>
+@@VIEWS:profile@@
     </section>
 
     <section id="projects" class="container">
@@ -457,6 +494,7 @@ SHELL = '''<!doctype html>
       </div>
       <div id="projects-count" class="projects-count" aria-live="polite"></div>
       <div id="projects-render-root"></div>
+@@VIEWS:projects@@
       <p class="more">
         More on <a href="https://github.com/myon-bioinformatics" target="_blank" rel="noopener noreferrer">GitHub</a>
       </p>
@@ -469,6 +507,7 @@ SHELL = '''<!doctype html>
       </div>
       <p id="ai-highlights-status" class="section-sub" role="status">Curated examples — checking live GitHub data.</p>
       <div id="ai-highlights-render-root"></div>
+@@VIEWS:highlights@@
     </section>
 
     <section id="tools" class="container">
@@ -523,25 +562,19 @@ STYLE = ''':root {
 a{color:inherit}
 .container{max-width:960px;margin:0 auto;padding:1.5rem}
 .site-header{border-bottom:1px solid var(--border)}
-.site-header .container{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:1rem}
+.site-header .container{display:grid;grid-template-columns:minmax(0,1fr);align-items:center;gap:1rem}
 .site-header h1{display:flex;align-items:center;gap:.75rem;margin:0;max-width:100%;font-size:1.25rem;overflow-wrap:anywhere}
 .site-header .brand-icon{display:block;flex:none;width:40px;height:40px}
-.header-actions{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
-.view-mode-switch{display:flex;align-items:center;gap:8px}
-.view-mode-switch label{font-size:.85rem;color:var(--muted)}
-.view-mode-switch select{
-  border:1px solid var(--border);
-  border-radius:8px;
-  background:var(--bg);
-  color:var(--fg);
-  padding:4px 8px;
-  font:inherit;
-}
 h2{margin:0 0 .75rem}
 .document{scroll-margin-top:1rem}
 .document-markdown{border:1px solid var(--border);border-radius:10px;padding:1rem;overflow-wrap:anywhere}
 .document-markdown a{overflow-wrap:anywhere}
 .document-markdown pre{overflow:auto}
+.document-markdown table{border-collapse:collapse;max-width:100%;margin:0 0 16px}
+.document-markdown th,.document-markdown td,.document-markdown td a{padding:4px 16px 4px 0;text-align:left;vertical-align:middle;overflow-wrap:break-word}
+.document-markdown td a{padding:0}
+.document-markdown td.document-number{min-width:160px;font-variant-numeric:tabular-nums}
+.document-markdown td.document-number .skill-bar-track,.document-markdown td.document-number .skill-bar-fill{display:block}
 
 .intro{padding-top:.5rem}
 
@@ -660,33 +693,6 @@ h2{margin:0 0 .75rem}
   color: var(--muted);
   font-style: italic;
 }
-.card-footer {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-top: 10px;
-  gap: 8px;
-}
-.copy-btn {
-  background: transparent;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  padding: 3px 8px;
-  font: inherit;
-  font-size: 0.75rem;
-  color: var(--muted);
-  cursor: pointer;
-  transition: all .15s ease;
-}
-.copy-btn:hover {
-  color: var(--fg);
-  border-color: var(--fg);
-}
-.copy-btn.copied {
-  background: #2da44e;
-  border-color: #2da44e;
-  color: #ffffff;
-}
 
 .grid {
   display: grid;
@@ -703,28 +709,19 @@ h2{margin:0 0 .75rem}
 .card:hover { transform: translateY(-2px); box-shadow: 0 6px 20px rgba(0,0,0,.06); }
 .card h3 { margin: 0 0 6px; font-size: 1.05rem; }
 .card p { margin: 0 0 10px; color: var(--muted); line-height: 1.4; }
-.badges { display: flex; flex-wrap: wrap; gap: 6px; }
-.badges .tag {
-  font-size: .75rem; background: #f3f4f6; border: 1px solid var(--border);
-  padding: 2px 8px; border-radius: 999px; color: #333;
-}
-@media (prefers-color-scheme: dark) {
-  .badges .tag { background: #141417; color: #ddd; }
-}
 .more { margin-top: 8px; font-size: .95rem; }
 
-/* ── Profile tabs ──────────────────────────────────────────────────────── */
+/* ── Profile tabs (PySaiyanWeBoo's tabs_html: a radio and a label each, no script) ── */
 #profile h2 { margin-bottom: 0.75rem; }
-.tabs { display: flex; gap: 6px; margin-bottom: 1rem; border-bottom: 1px solid var(--border); padding-bottom: 0; }
-.tab-btn {
-  background: none; border: none; padding: 6px 16px; cursor: pointer;
+.ui-tabs { display: flex; flex-wrap: wrap; gap: 0 6px; margin: 0; }
+.ui-tab {
+  position: relative; background: none; border: 0; border-radius: 0; padding: 6px 16px; margin: 0;
   font: inherit; color: var(--muted); border-bottom: 2px solid transparent;
-  margin-bottom: -1px; transition: color .15s, border-color .15s;
+  transition: color .15s, border-color .15s;
 }
-.tab-btn:hover { color: var(--fg); }
-.tab-btn.active { color: var(--fg); border-bottom-color: currentColor; font-weight: 600; }
-.tab-panel { display: none; }
-.tab-panel.active { display: block; }
+.ui-tab:hover { color: var(--fg); }
+.ui-tab-input:checked + .ui-tab { color: var(--fg); background: none; border-bottom-color: currentColor; font-weight: 600; }
+.ui-tab-panel { flex: 0 0 100%; margin-top: -1px; padding-top: 1rem; border-top: 1px solid var(--border); }
 
 /* About */
 .about-text { line-height: 1.7; white-space: pre-line; }
@@ -741,9 +738,10 @@ h2{margin:0 0 .75rem}
 .skill-bar-fill {
   height: 100%; border-radius: 999px;
   background: var(--fg);
-  width: 0%;
-  transition: width .6s cubic-bezier(.4,0,.2,1);
+  width: var(--level);
+  animation: skill-grow .6s cubic-bezier(.4,0,.2,1);
 }
+@keyframes skill-grow { from { width: 0; } }
 
 /* Career timeline */
 .timeline { list-style: none; margin: 0; padding: 0; position: relative; }
@@ -771,23 +769,14 @@ body[data-view-mode="modern"] {
   color: var(--terminal-fg);
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
 }
-body[data-view-mode="modern"] .site-header,
-body[data-view-mode="modern"] .site-footer {
+body[data-view-mode="modern"] .site-header {
   border-color: var(--terminal-border);
   border-style: dashed;
 }
 body[data-view-mode="modern"] .site-header h1::before { content: "$ "; color: var(--terminal-accent); }
-body[data-view-mode="modern"] .view-mode-switch label { color: var(--terminal-muted); }
-body[data-view-mode="modern"] .view-mode-switch select {
-  border-radius: 0;
-  border-color: var(--terminal-border);
-  background: var(--terminal-panel);
-  color: var(--terminal-fg);
-}
 body[data-view-mode="modern"] .intro h2::before,
 body[data-view-mode="modern"] #profile h2::before,
-body[data-view-mode="modern"] #projects h2::before,
-body[data-view-mode="modern"] .outro h2::before {
+body[data-view-mode="modern"] #projects h2::before {
   content: "> ";
   color: var(--terminal-accent);
 }
@@ -821,25 +810,26 @@ body[data-view-mode="modern"] .btn-refresh {
   background: var(--terminal-panel);
   color: var(--terminal-fg);
 }
-body[data-view-mode="modern"] .btn-refresh::before { content: "[ "; color: var(--terminal-border); }
-body[data-view-mode="modern"] .btn-refresh::after { content: " ]"; color: var(--terminal-border); }
-body[data-view-mode="modern"] .tabs {
-  gap: 0;
-  border-color: var(--terminal-border);
-  border-style: dashed;
-}
-body[data-view-mode="modern"] .tab-btn {
+body[data-view-mode="modern"] .btn-refresh::before,
+body[data-view-mode="modern"] .ui-tab::before,
+body[data-view-mode="modern"] .tag-btn::before { content: "[ "; color: var(--terminal-border); }
+body[data-view-mode="modern"] .btn-refresh::after,
+body[data-view-mode="modern"] .ui-tab::after,
+body[data-view-mode="modern"] .tag-btn::after { content: " ]"; color: var(--terminal-border); }
+body[data-view-mode="modern"] .ui-tabs { gap: 0; }
+body[data-view-mode="modern"] .ui-tab-panel { border-top: 1px dashed var(--terminal-border); }
+body[data-view-mode="modern"] .ui-tab {
   border-right: 1px solid var(--terminal-border);
   border-bottom: 0;
   color: var(--terminal-muted);
 }
-body[data-view-mode="modern"] .tab-btn::before { content: "[ "; color: var(--terminal-border); }
-body[data-view-mode="modern"] .tab-btn::after { content: " ]"; color: var(--terminal-border); }
-body[data-view-mode="modern"] .tab-btn.active {
+body[data-view-mode="modern"] .ui-tab-input:checked + .ui-tab {
+  border-right-color: var(--terminal-border);
   color: var(--terminal-fg);
   background: rgba(126,231,135,.08);
 }
-body[data-view-mode="modern"] .tab-btn.active::before { content: "[> "; color: var(--terminal-accent); }
+body[data-view-mode="modern"] .ui-tab-input:checked + .ui-tab::before,
+body[data-view-mode="modern"] .tag-btn.active::before { content: "[> "; color: var(--terminal-accent); }
 body[data-view-mode="modern"] .card {
   border-radius: 0;
   border-color: var(--terminal-border);
@@ -851,13 +841,6 @@ body[data-view-mode="modern"] .card p,
 body[data-view-mode="modern"] .tl-body p,
 body[data-view-mode="modern"] .tl-year,
 body[data-view-mode="modern"] .skill-category { color: var(--terminal-muted); }
-body[data-view-mode="modern"] .badges .tag {
-  border-radius: 0;
-  border-color: var(--terminal-border);
-  background: transparent;
-  color: var(--terminal-fg);
-}
-body[data-view-mode="modern"] .badges .tag::before { content: "#"; color: var(--terminal-accent); }
 body[data-view-mode="modern"] .skill-bar-track {
   height: 10px;
   border: 1px solid var(--terminal-border);
@@ -893,50 +876,21 @@ body[data-view-mode="modern"] .tag-btn {
   border-color: var(--terminal-border);
   color: var(--terminal-muted);
 }
-body[data-view-mode="modern"] .tag-btn::before { content: "[ "; color: var(--terminal-border); }
-body[data-view-mode="modern"] .tag-btn::after { content: " ]"; color: var(--terminal-border); }
 body[data-view-mode="modern"] .tag-btn.active {
   background: rgba(126, 231, 135, .12);
   color: var(--terminal-fg);
   border-color: var(--terminal-accent);
 }
-body[data-view-mode="modern"] .tag-btn.active::before { content: "[> "; color: var(--terminal-accent); }
 body[data-view-mode="modern"] .projects-count,
 body[data-view-mode="modern"] .empty-projects-msg {
   color: var(--terminal-muted);
-}
-body[data-view-mode="modern"] .copy-btn {
-  border-radius: 0;
-  border-color: var(--terminal-border);
-  background: transparent;
-  color: var(--terminal-fg);
-}
-body[data-view-mode="modern"] .copy-btn.copied {
-  background: var(--terminal-accent);
-  color: var(--terminal-bg);
-  border-color: var(--terminal-accent);
 }
 
 /* ── XML-like mode ───────────────────────────────────────────────────────── */
 body[data-view-mode="xml-like"] {
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
 }
-body[data-view-mode="xml-like"] h2[data-tag]::before {
-  content: "<" attr(data-tag) ">";
-  margin-right: .4rem;
-  color: var(--syntax-xml);
-  font-size: .9em;
-}
-body[data-view-mode="xml-like"] h2[data-tag]::after {
-  content: "</" attr(data-tag) ">";
-  margin-left: .4rem;
-  color: var(--syntax-xml);
-  font-size: .9em;
-}
-body[data-view-mode="xml-like"] .card,
-body[data-view-mode="xml-like"] .tab-panel,
-body[data-view-mode="xml-like"] .timeline-item,
-body[data-view-mode="xml-like"] .skill-group {
+body[data-view-mode="xml-like"] .card {
   border-radius: 0;
 }
 
@@ -944,20 +898,11 @@ body[data-view-mode="xml-like"] .skill-group {
 body[data-view-mode="json"] {
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
 }
-body[data-view-mode="json"] h2[data-tag]::before {
-  content: '"' attr(data-tag) '": ';
-  color: var(--syntax-json-punctuation);
-}
-body[data-view-mode="json"] h2[data-tag]::after {
-  content: ",";
-  color: var(--syntax-json-punctuation);
-}
 body[data-view-mode="json"] .container {
   border-left: 3px solid var(--border);
   padding-left: 1rem;
 }
-body[data-view-mode="json"] .card,
-body[data-view-mode="json"] .tab-panel {
+body[data-view-mode="json"] .card {
   border-radius: 4px;
 }
 
@@ -974,8 +919,7 @@ body[data-view-mode="markdown"] a {
   text-decoration: underline;
   text-underline-offset: 2px;
 }
-body[data-view-mode="markdown"] .card,
-body[data-view-mode="markdown"] .tab-panel {
+body[data-view-mode="markdown"] .card {
   border-radius: 6px;
   border-style: dashed;
 }
@@ -986,18 +930,9 @@ body[data-view-mode="github-like"] {
   color: #24292f;
 }
 body[data-view-mode="github-like"] .site-header,
-body[data-view-mode="github-like"] .site-footer,
 body[data-view-mode="github-like"] .card,
-body[data-view-mode="github-like"] .tab-panel,
-body[data-view-mode="github-like"] .view-mode-switch select {
+body[data-view-mode="github-like"] .ui-tab-panel {
   background: #ffffff;
-}
-body[data-view-mode="github-like"] .site-header,
-body[data-view-mode="github-like"] .site-footer,
-body[data-view-mode="github-like"] .card,
-body[data-view-mode="github-like"] .tab-panel,
-body[data-view-mode="github-like"] .view-mode-switch select,
-body[data-view-mode="github-like"] .tabs {
   border-color: #d0d7de;
 }
 body[data-view-mode="github-like"] .card {
@@ -1008,10 +943,6 @@ body[data-view-mode="github-like"] .card:hover {
   transform: none;
   box-shadow: 0 1px 0 rgba(27, 31, 36, 0.04);
 }
-body[data-view-mode="github-like"] .badges .tag {
-  background: #f6f8fa;
-  color: #57606a;
-}
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
@@ -1020,7 +951,6 @@ body[data-view-mode="github-like"] .badges .tag {
     animation-iteration-count: 1 !important;
     transition-duration: .01ms !important;
   }
-  .skill-bar-fill { transition: none; }
   .card:hover { transform: none; }
 }
 
@@ -1028,25 +958,10 @@ body[data-view-mode="github-like"] .badges .tag {
   .container { padding: 1.25rem; }
   body[data-view-mode="json"] .container { padding-left: 1rem; }
   .site-header .container { grid-template-columns:1fr; }
-  .header-actions { align-items:flex-start; }
-  .header-actions {
-    width: 100%;
-    flex-direction: column;
-    gap: 12px;
-  }
-  .view-mode-switch {
-    width: 100%;
-    justify-content: space-between;
-  }
-  .view-mode-switch select {
-    width: min(100%, 220px);
-    min-width: 0;
-  }
   .grid {
     grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
   }
-  .tabs { flex-wrap: wrap; }
-  .tab-btn { padding: 10px 14px; }
+  .ui-tab { padding: 10px 14px; }
   .skill-row {
     grid-template-columns: 1fr;
     gap: 6px;
@@ -1073,12 +988,6 @@ body[data-view-mode="github-like"] .badges .tag {
 @media (max-width: 520px) {
   .container { padding: 1rem; }
   .site-header h1 { font-size: 1.1rem; }
-  .view-mode-switch {
-    align-items: stretch;
-    flex-direction: column;
-    gap: 6px;
-  }
-  .view-mode-switch select { width: 100%; }
   .grid { grid-template-columns: 1fr; }
 }
 
@@ -1131,13 +1040,7 @@ body[data-view-mode="modern"] #projects .section-sub { color: var(--terminal-mut
   margin-top: auto;
   font-weight: 600;
 }
-.portal-points {
-  margin: 0 0 12px;
-  padding-left: 1.2em;
-  font-size: 0.9em;
-  overflow-wrap: anywhere;
-}
-.portal-points li + li { margin-top: 4px; }
+.portal-card > a.project-sample { margin: 0 0 8px; }
 .portal-from { margin: 0 0 8px; font-size: 0.8em; color: var(--ui-muted); overflow-wrap: anywhere; }
 
 /* Dedicated notation renderers. Layout lives here; content still comes from profile.json/projects.json. */
@@ -1235,8 +1138,9 @@ body[data-view-mode="modern"] #projects .section-sub { color: var(--terminal-mut
   }
 }
 
-/* 🎨 A chosen colour theme (PySaiyanWeBoo palette, body[data-ui-theme=NAME]) drives this page's own colours too. */
-body[data-color] {
+/* 🎨 A palette chosen in ⚙️ (PySaiyanWeBoo's, body[data-ui-theme=NAME]) drives this page's own colours too; Modern and GitHub-like are
+   this page's own looks (body[data-ui-theme=modern] above). */
+body[data-ui-theme-chosen]:not([data-ui-theme-chosen="modern"], [data-ui-theme-chosen="github-like"]) {
   --fg: var(--ui-fg); --bg: var(--ui-bg); --muted: var(--ui-muted); --border: var(--ui-border);
   --terminal-bg: var(--ui-bg); --terminal-panel: var(--ui-panel); --terminal-fg: var(--ui-fg);
   --terminal-muted: var(--ui-muted); --terminal-border: var(--ui-accent); --terminal-accent: var(--ui-accent);
@@ -1247,12 +1151,11 @@ body[data-color] {
 
 SCRIPT = '''// The page script. What each notation looks like is decided in Python (scripts/front_page.py) and arrives as <template>
 // elements; this script shows one, drops the projects a search hides, and fills the AI highlight slots.
-import { copyText } from './tools/vendor/web-ui/js/ui.js';
+import { copyText, pageTheme } from './tools/vendor/web-ui/js/ui.js';
 
 const DEFAULT_VIEW_MODE = 'modern';
 const VIEW_MODE_KEY = 'site:view-mode';
 const VIEW_MODE_BASE_KEY = 'site:view-mode-base';
-const COLOR_THEME_KEY = 'site:color-theme';
 const PAGE = JSON.parse(document.getElementById('page-data').textContent);
 const PROJECTS = JSON.parse(document.getElementById('projects-data').textContent);
 
@@ -1307,22 +1210,14 @@ function dropLastComma(root) {
   if (commas.length) commas[commas.length - 1].remove();
 }
 
-// 🎨 A colour theme from PySaiyanWeBoo's palettes, or the display mode's own colours when none is chosen.
-function applyColorTheme() {
-  const mode = getCurrentMode();
-  const selector = document.getElementById('theme-select');
-  const chosen = selector && [...selector.options].some((option) => option.value === readStored(COLOR_THEME_KEY)) ? readStored(COLOR_THEME_KEY) : '';
-  if (selector) selector.value = chosen;
-  if (chosen) document.body.dataset.color = chosen; else delete document.body.dataset.color;
-  document.body.dataset.uiTheme = chosen || (mode === 'modern' || mode === 'github-like' ? mode : 'plain');
-}
-
 function applyViewMode(mode) {
   const normalized = normalizeViewMode(mode);
   document.body.dataset.viewMode = normalized;
-  applyColorTheme();
-  const selector = document.getElementById('view-mode-select');
-  if (selector && selector.value !== normalized) selector.value = normalized;
+  // 🎨 is ⚙️'s (PySaiyanWeBoo's bindTheme: one choice for every page of the site, so tools/ has it too); "this page's own" is the
+  // display mode's look, which PySaiyanWeBoo's pageTheme tells it.
+  pageTheme(normalized === 'modern' || normalized === 'github-like' ? normalized : 'plain');
+  const choice = document.querySelector('[data-chrome-choice="mode"]');   // ⚙️ 🧾 says the mode in effect
+  if (choice && choice.value !== normalized) choice.value = normalized;
   renderPortfolio();
 }
 
@@ -1385,24 +1280,6 @@ function setTagFilter(tag) {
     btn.setAttribute('aria-pressed', String(active));
   });
   renderPortfolio();
-}
-
-function activateProfileTab(root, key) {
-  root.querySelectorAll('.tab-btn').forEach((button) => {
-    const active = button.id === `tab-${key}`;
-    button.classList.toggle('active', active);
-    button.setAttribute('aria-selected', String(active));
-  });
-  root.querySelectorAll('.tab-panel').forEach((panel) => {
-    const active = panel.id === `panel-${key}`;
-    panel.classList.toggle('active', active);
-    panel.hidden = !active;
-  });
-  if (key === 'skills') {
-    requestAnimationFrame(() => {
-      root.querySelectorAll('.skill-bar-fill').forEach((bar) => { bar.style.width = `${bar.dataset.level}%`; });
-    });
-  }
 }
 
 async function copyUrl(button) {
@@ -1518,20 +1395,12 @@ function bindControls() {
     if (topic) setTagFilter(topic.dataset.topic);
     else if (copy) void copyUrl(copy);
   });
-  const profileRoot = document.getElementById('profile-render-root');
-  profileRoot.addEventListener('click', (event) => {
-    const tab = event.target.closest('.tab-btn');
-    if (tab) activateProfileTab(profileRoot, tab.id.replace(/^tab-/, ''));
-  });
-  document.getElementById('view-mode-select').addEventListener('change', (event) => {
-    const nextMode = normalizeViewMode(event.target.value);
+  document.addEventListener('ui-chrome-action', (event) => {              // ⚙️ 🧾: the chrome tells the mode picked
+    if (event.detail.key !== 'mode') return;
+    const nextMode = normalizeViewMode(event.detail.value);
     applyViewMode(nextMode);
     store(VIEW_MODE_KEY, nextMode);
     store(VIEW_MODE_BASE_KEY, configuredViewMode);
-  });
-  document.getElementById('theme-select').addEventListener('change', (event) => {
-    store(COLOR_THEME_KEY, event.target.value);
-    applyColorTheme();
   });
   document.getElementById('ai-highlights-refresh').addEventListener('click', () => {
     pickRandomAiHighlights();

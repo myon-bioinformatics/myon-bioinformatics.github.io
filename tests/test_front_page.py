@@ -44,16 +44,18 @@ def site():
     spec = importlib.util.spec_from_file_location("project_pages", ROOT / "scripts/project_pages.py")
     pages = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(pages)
-    directory = Path(tempfile.mkdtemp(prefix="portfolio-front-"))
-    pages.stage(directory)
-    server = ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(_Quiet, directory=str(directory)))
-    threading.Thread(target=server.serve_forever, daemon=True).start()
-    try:
-        yield directory, f"http://127.0.0.1:{server.server_port}"
-    finally:
-        server.shutdown()
-        server.server_close()
-        shutil.rmtree(directory, ignore_errors=True)
+    with tempfile.TemporaryDirectory(prefix="portfolio-front-", ignore_cleanup_errors=True) as temporary:
+        directory = Path(temporary)
+        pages.stage(directory)
+        handler = functools.partial(_Quiet, directory=str(directory))
+        with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server:
+            thread = threading.Thread(target=server.serve_forever, daemon=True)
+            thread.start()
+            try:
+                yield directory, f"http://127.0.0.1:{server.server_port}"
+            finally:
+                server.shutdown()
+                thread.join()
 
 
 @pytest.fixture(scope="module")
@@ -83,7 +85,7 @@ def test_gif_workshop_turns_picked_images_into_one_gif(page, tmp_path):
     (tmp_path / "blue.png").write_bytes(_png(48, 64, (30, 136, 229)))
     requests = []
     page.on("request", lambda request: requests.append(request.url))
-    page.goto("/tools/gif/")
+    page.goto("/tools/#gif")
     page.set_input_files("#gif-files", [str(tmp_path / "red.png"), str(tmp_path / "blue.png")])
     page.check("#gif-names")
     page.click("#gif-make")
@@ -98,11 +100,71 @@ def test_moving_sample_is_recorded_for_a_pages_url(site, browser, tmp_path):
     spec = importlib.util.spec_from_file_location("project_pages_samples", ROOT / "scripts/project_pages.py")
     pages = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(pages)
-    lines = pages.record_samples(tmp_path, {"Portfolio": site[1] + "/index.html", "Gone": site[1] + "/no-such-page/"}, browser=browser)
+    lines = pages.record_samples(tmp_path, {"Portfolio": site[1] + "/index.html", "Gone": site[1] + "/no-such-page/",
+                                            "tools/gif": site[1] + "/tools/#gif", "tools/maps": site[1] + "/tools/#maps",
+                                            "tools/new": site[1] + "/tools/not-published-yet/"},
+                                 browser=browser, captions={"tools/gif": "🎞 GIF工房", "tools/new": "🆕 新しい道具"},
+                                 stand_ins={"tools/new": pages.sample_stand_in("🆕 新しい道具")})
     gif = (tmp_path / "media/pages/portfolio.gif").read_bytes()
     assert gif[:6] == b"GIF89a" and lines[0].startswith("🎥 Portfolio: 2 frames")
     assert lines[1] == "⏸ Gone: RuntimeError: HTTP 404"                                   # an error page is not a sample
-    assert pages.recorded_samples(tmp_path) == {"portfolio"}
+    assert (tmp_path / "media/pages/tools/gif.gif").read_bytes()[:6] == b"GIF89a" and lines[2].startswith("🎥 tools/gif: ")   # 🧰 a Tools card's page
+    # 🧰 the next card lives on the same page under another #: it is opened afresh, not taken for a page that did not answer
+    assert lines[3].startswith("🎥 tools/maps: "), lines[3]
+    assert (tmp_path / "media/pages/tools/maps.gif").read_bytes() != (tmp_path / "media/pages/tools/gif.gif").read_bytes()
+    assert re.fullmatch(r"⏸ tools/new: RuntimeError: HTTP 404 · 🖼 \d+ KiB", lines[4])     # 🖼 a Tools card is never left without a picture
+    assert (tmp_path / "media/pages/tools/new.gif").read_bytes()[:6] == b"GIF89a" and not (tmp_path / "media/pages/gone.gif").exists()
+    assert pages.recorded_samples(tmp_path) == {"portfolio", "tools/gif", "tools/maps", "tools/new"}
+    # 🪐 a card of several pages: a frame per page, and 🙂 a world's first question is tapped away so the picture is the place
+    places = {"tools/worlds": [site[1] + "/tools/#world", site[1] + "/tools/#tokyo", site[1] + "/tools/#paris"]}
+    asked = pages.record_samples(tmp_path, places, browser=browser)
+    question = (tmp_path / "media/pages/tools/worlds.gif").read_bytes()
+    walked = pages.record_samples(tmp_path, places, browser=browser, taps={"tools/worlds": next(card["tap"] for card in pages._front_module().PORTAL if card["id"] == "worlds")})
+    assert asked[0].startswith("🎥 tools/worlds: 3 frames") and walked[0].startswith("🎥 tools/worlds: 3 frames")
+    assert (tmp_path / "media/pages/tools/worlds.gif").read_bytes() != question
+
+
+def test_a_tools_card_picture_opens_the_tool_and_the_weekly_note_draws_its_bars_with_a_gif(site, browser, page):
+    """🎥 A 🧰 Tools card's moving sample is a link to the tool, and 🗓️ the weekly note (docs/weekly-view.md) draws its table's numbers
+    as bars. Frames go to test-results/front-page/front-page-tools-sample-weekly-bars-<UTC>.gif."""
+    spec = importlib.util.spec_from_file_location("project_pages_tools_samples", ROOT / "scripts/project_pages.py")
+    pages = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(pages)
+    import pysaiyanweboo as ui
+    world, copy = pages._world(), site[0] / "with-samples.html"
+    try:
+        lines = pages.record_samples(site[0], {"tools/gif": site[1] + "/tools/#gif"}, browser=browser, captions={"tools/gif": "🎞 GIF工房"})
+        assert lines[0].startswith("🎥 tools/gif: ")
+        copy.write_bytes(pages.render_front(ROOT, pages.recorded_samples(site[0]))["index.html"])   # the front page as the deploy builds it
+        page.set_viewport_size({"width": 560, "height": 480})
+        page.goto("/with-samples.html")
+        picture = page.locator('.portal-card a.project-sample[href="./tools/#gif"] img')
+        expect(page.locator(".portal-card a.project-sample")).to_have_count(1)                  # only what was recorded
+        expect(page.locator(".portal-card", has=page.locator('a.project-sample[href="./tools/#gif"]')).locator("a")).to_have_count(1)   # one page: the picture, no words
+        picture.scroll_into_view_if_needed()
+        page.wait_for_function("img => img.complete && img.naturalWidth === 240 && img.naturalHeight === 456", arg=picture.element_handle())
+        cam = world.Camera(page)
+        cam.hold(1200)
+        picture.click()                                                                         # 🎥 the picture is the way in
+        page.wait_for_url(site[1] + "/tools/#gif")
+        expect(page.locator("#gif-files")).to_be_visible()
+        cam.hold(900)
+        page.go_back()
+        page.locator("#weekly table").first.scroll_into_view_if_needed()
+        counts = [int(text) for text in page.locator("#weekly table").first.locator("td.document-number").all_text_contents()]
+        assert len(counts) == 7 and sum(counts) == int(re.search(r"PR は (\d+) 本", page.locator("#weekly").text_content())[1])   # a day a row
+        page.wait_for_function("""(counts) => [...document.querySelector('#weekly table').querySelectorAll('td.document-number')].every((cell, at) => {
+            const track = cell.querySelector('.skill-bar-track').getBoundingClientRect(), bar = cell.querySelector('.skill-bar-fill').getBoundingClientRect();
+            return track.width >= 96 && Math.abs(bar.width / track.width - counts[at] / Math.max(...counts)) < 0.02; })""", arg=counts)
+        assert page.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth") == 0
+        cam.hold(1200)
+        gif = world.encode(cam.shots, width=392)
+    finally:
+        copy.unlink(missing_ok=True)
+        shutil.rmtree(site[0] / "media/pages", ignore_errors=True)
+    assert gif[:6] == b"GIF89a"
+    target = ui.gif_targets(ROOT / "test-results" / "front-page", ["front-page-tools-sample-weekly-bars"], run_details=["timestamp"])
+    target["front-page-tools-sample-weekly-bars"].write_bytes(gif)
 
 
 def write_config(site, mode):
@@ -132,8 +194,19 @@ def open_front(page, site, config_mode="modern"):
     return page.locator("body").get_attribute("data-view-mode")
 
 
+MODE, COLOURS = '[data-chrome-choice="mode"]', "[data-ui-theme-switch]"   # ⚙️ 🧾 the display mode, 🎨 the colours (the site chrome's)
+
+
+def choose(page, control, value):
+    """Pick in ⚙️ as a visitor does: open it if it is shut, then choose."""
+    menu = page.locator('.ui-chrome [data-menu="settings"]')
+    if not menu.evaluate("d => d.open"):
+        menu.locator("> summary").click()
+    page.select_option(f".ui-chrome {control}", value)
+
+
 def select_mode(page, mode):
-    page.select_option("#view-mode-select", mode)
+    choose(page, MODE, mode)
     expect(page.locator("body")).to_have_attribute("data-view-mode", mode)
 
 
@@ -149,7 +222,7 @@ CARDS = "#projects-render-root .ui-card"
 def test_every_active_repository_is_reachable_in_every_display_mode(page):
     page.goto("/")
     for mode in MODES:
-        page.select_option("#view-mode-select", mode)
+        choose(page, MODE, mode)
         expect(count(page)).to_have_text(SHOWING_ALL)
         urls = page.locator("#projects-render-root a").evaluate_all(
             "links => [...new Set(links.map(link => link.getAttribute('href')))].sort()")
@@ -173,7 +246,7 @@ def test_topic_and_search_combine_and_survive_mode_changes(page):
     page.locator('#project-tags-filter button[data-tag="nvd"]').click()
     page.locator("#project-search-input").fill("NVD_NIST")
     for mode in MODES:
-        page.select_option("#view-mode-select", mode)
+        choose(page, MODE, mode)
         expect(count(page)).to_have_text(ONE_OF)
         expect(page.locator("#projects-render-root")).to_contain_text("nvd_nist_known_vulns")
     page.locator("#project-search-input").fill("no-such-project-term")
@@ -198,7 +271,7 @@ def test_the_full_catalog_and_expanded_topics_fit_a_phone(page):
     page.goto("/")
     page.locator(".project-topic-controls summary").click()
     for mode in MODES:
-        page.select_option("#view-mode-select", mode)
+        choose(page, MODE, mode)
         expect(count(page)).to_have_text(SHOWING_ALL)
         assert page.evaluate("document.documentElement.scrollWidth") <= 390, mode
 
@@ -292,7 +365,7 @@ def test_combined_search_and_topic_persist_through_every_display_mode(filters):
     filters.locator("#project-search-input").fill("SCAPY")
     expect(count(filters)).to_have_text(NO_MATCH)
     for mode in MODES:
-        filters.select_option("#view-mode-select", mode)
+        choose(filters, MODE, mode)
         expect(count(filters)).to_have_text(NO_MATCH)
         filters.locator("#project-search-clear").click()
         expect(count(filters)).to_have_text(ONE_OF)
@@ -307,16 +380,16 @@ def test_combined_search_and_topic_persist_through_every_display_mode(filters):
 def test_cards_and_controls_use_the_pinned_shared_ui(page):
     page.goto("/")
     expect(page.locator(CARDS).first).to_be_visible()
-    for asset in ("tokens.css", "base.css", "components.css", "themes/modern.css"):
-        sheet = page.locator(f'link[href="./tools/vendor/web-ui/css/{asset}"]')
-        expect(sheet).to_have_count(1)
-        assert sheet.evaluate("link => !!link.sheet") is True, asset
+    sheets = page.locator('link[rel="stylesheet"]')                    # 🎨 one shared sheet: tokens, base, components and modern
+    expect(sheets).to_have_count(1)
+    expect(sheets).to_have_attribute("href", "./tools/vendor/web-ui/css/core.css")
+    assert sheets.evaluate("link => !!link.sheet") is True
     expect(page.locator("body")).to_have_attribute("data-ui-theme", "modern")
     page.evaluate("document.body.style.setProperty('--ui-border', 'rgb(1, 2, 3)')")
     for selector in (CARDS, "#project-search-input", "#projects-render-root .project-copy"):
         expect(page.locator(selector).first).to_have_css("border-top-color", "rgb(1, 2, 3)")
     for mode in ("github-like", "xml-like", "json", "markdown", "modern"):
-        page.select_option("#view-mode-select", mode)
+        choose(page, MODE, mode)
         expect(page.locator("body")).to_have_attribute("data-ui-theme", mode if mode in ("modern", "github-like") else "plain")
     page.set_viewport_size({"width": 390, "height": 844})
     for selector in ("#project-search-input", "#projects-render-root .project-copy"):
@@ -328,7 +401,7 @@ def test_a_colour_theme_recolours_every_display_mode_and_is_remembered(page, sit
     background = lambda: page.evaluate("getComputedStyle(document.body).backgroundColor")
     seen = {background()}
     for theme in ("purple", "green", "terminal"):
-        page.select_option("#theme-select", theme)
+        choose(page, COLOURS, theme)
         for mode in MODES:
             select_mode(page, mode)
             expect(page.locator("body")).to_have_attribute("data-ui-theme", theme)
@@ -336,10 +409,25 @@ def test_a_colour_theme_recolours_every_display_mode_and_is_remembered(page, sit
     assert len(seen) == 4                                   # the mode's own colours, then three different palettes
     page.reload()
     expect(page.locator("body")).to_have_attribute("data-ui-theme", "terminal")
-    page.select_option("#theme-select", "")                 # back to the display mode's own colours
+    choose(page, COLOURS, "")                 # back to the display mode's own colours
     select_mode(page, "github-like")
     expect(page.locator("body")).to_have_attribute("data-ui-theme", "github-like")
     expect(page.locator(CARDS)).to_have_count(COUNT)
+
+
+def test_the_colours_picked_here_are_the_tools_screens_and_back(page, site):
+    """🎨 is one choice for the site: picked on the front page, tools/ opens in it, and "this page's own" picked there is each page's
+    own look again (here, the display mode's)."""
+    open_front(page, site)
+    choose(page, COLOURS, "green")
+    page.goto("/tools/")
+    page.wait_for_selector(".ui-chrome[data-js]")
+    expect(page.locator("body")).to_have_attribute("data-ui-theme", "green")
+    choose(page, COLOURS, "")
+    page.goto("/")
+    page.wait_for_load_state("networkidle")
+    expect(page.locator("body")).to_have_attribute("data-ui-theme", "modern")
+    assert page.evaluate("Object.keys(localStorage).filter(k => /theme|color/.test(k))") == []
 
 
 # ═══ 👁️ display modes ══════════════════════════════════════════════════════════════════════════════════════════
@@ -360,10 +448,10 @@ def test_the_dropdown_changes_mode_and_notation_at_once(page, site):
 
 def test_the_chosen_mode_is_stored_and_restored(page, site):
     open_front(page, site)
-    page.select_option("#view-mode-select", "json")
+    choose(page, MODE, "json")
     assert page.evaluate("localStorage.getItem('site:view-mode')") == "json"
     assert page.evaluate("localStorage.getItem('site:view-mode-base')") == "modern"
-    page.select_option("#view-mode-select", "github-like")
+    choose(page, MODE, "github-like")
     page.reload()
     page.wait_for_load_state("networkidle")
     expect(page.locator("body")).to_have_attribute("data-view-mode", "github-like")
@@ -371,7 +459,7 @@ def test_the_chosen_mode_is_stored_and_restored(page, site):
 
 def test_a_changed_config_overrides_a_stale_choice(page, site):
     open_front(page, site)
-    page.select_option("#view-mode-select", "xml-like")
+    choose(page, MODE, "xml-like")
     write_config(site, "json")
     page.reload()
     page.wait_for_load_state("networkidle")
@@ -384,8 +472,13 @@ def test_an_invalid_configured_mode_falls_back_to_modern(page, site):
 
 def test_modern_keeps_the_web_notation_with_a_terminal_look(page, site):
     open_front(page, site)
-    expect(page.locator('#profile-render-root[data-renderer="web"] .tabs')).to_be_visible()
-    expect(page.locator(".skill-bar-fill")).to_have_count(sum(len(group["items"]) for group in PROFILE["skills"]))
+    expect(page.locator('#profile-render-root[data-renderer="web"] .ui-tabs')).to_be_visible()
+    expect(page.locator("#profile .skill-bar-fill")).to_have_count(sum(len(group["items"]) for group in PROFILE["skills"]))   # 🗓️ the weekly note has bars too
+    page.click('label[for="ui-tabs-profile-1"]')                    # 🗂️ Skills: the radio shows the panel, the CSS grows each bar to its level
+    expect(page.locator(".skill-bar-fill").first).to_be_visible()
+    first = PROFILE["skills"][0]["items"][0]["level"]
+    page.wait_for_function("""(level) => { const bar = document.querySelector('.skill-bar-fill');
+        return Math.abs(bar.getBoundingClientRect().width / bar.parentElement.getBoundingClientRect().width * 100 - level) < 1; }""", arg=first)
     expect(page.locator(".timeline-item")).to_have_count(len(PROFILE["career"]))
     expect(page.locator('#projects-render-root[data-renderer="web"] .ui-card')).to_have_count(COUNT)
     style = page.evaluate("""() => { const body = getComputedStyle(document.body), card = getComputedStyle(document.querySelector('.card'));
@@ -406,7 +499,7 @@ def test_the_career_matches_the_profile_in_every_mode(page, site, width):
     for mode in ("modern", "xml-like", "json", "markdown", "github-like"):
         select_mode(page, mode)
         if mode in ("modern", "github-like"):
-            root.get_by_role("tab", name=re.compile("Career")).click()      # modern's CSS adds brackets to the accessible name
+            root.locator("label.ui-tab", has_text="Career").click()        # 🗂️ the label checks its radio (modern's CSS adds brackets around it)
             items = root.locator(".timeline-item")
             expect(items).to_have_count(len(PROFILE["career"]))
             expect(items.locator(".tl-year")).to_have_text([entry["year"] for entry in PROFILE["career"]])
@@ -481,19 +574,19 @@ def test_live_highlights_follow_every_mode_and_a_late_answer_keeps_the_current_o
     page.route(AI_SEARCH, lambda route: held.append(route))
     page.goto("/")
     expect(page.locator(CARDS)).to_have_count(COUNT)
-    page.select_option("#view-mode-select", "json")
+    choose(page, MODE, "json")
     held[0].fulfill(json={"items": [{"full_name": f"demo/model{i}", "html_url": f"https://github.com/demo/model{i}",
                                      "description": "Safe AI example", "stargazers_count": 1001 + i, "language": "Python"} for i in range(4)]})
     expect(page.locator("#ai-highlights-status")).to_contain_text("public GitHub API")
     expect(page.locator("body")).to_have_attribute("data-view-mode", "json")
     root = page.locator("#ai-highlights-render-root")
     for mode, notation in (("xml-like", "xml"), ("json", "json"), ("markdown", "markdown"), ("github-like", "web"), ("modern", "web")):
-        page.select_option("#view-mode-select", mode)
+        choose(page, MODE, mode)
         expect(root).to_have_attribute("data-renderer", notation)
         expect(root).to_contain_text("demo/model")
     page.locator("#ai-highlights-refresh").click()
     expect(root.locator(".card")).to_have_count(3)
-    page.select_option("#view-mode-select", "json")             # the filled JSON notation is real JSON
+    choose(page, MODE, "json")             # the filled JSON notation is real JSON
     shown = json.loads(root.text_content())
     assert len(shown) == 3 and all(item["name"].startswith("demo/model") and item["stars"] > 1000 for item in shown)
 
@@ -516,7 +609,7 @@ def test_brand_icon_and_favicons_stay_intact_across_modes(page, width):
     page.goto("/")
     for mode in MODES:
         select_mode(page, mode)
-        avatar = page.get_by_role("button", name="Blink", exact=True)
+        avatar = page.get_by_role("button", name=re.compile(r"^(まばたき|Blink)$"))                    # 🌐 the face's word follows the language
         expect(avatar).to_be_visible()
         expect(avatar).to_have_attribute("data-gaze-bound", "")
         expect(page.locator(".ui-chrome .ui-gaze")).to_have_count(1)                     # 🫧 the shared header's, not the page's own
@@ -549,11 +642,51 @@ def test_brand_assets_resolve_when_the_page_is_served_below_a_subpath(page, site
         assert href.startswith(site[1] + "/preview/"), href
 
 
-@pytest.mark.parametrize("path", ["/", "/tools/html-import/", "/tools/mcp/#home", "/tools/mcp/#wiki",
-                                  "/tools/mcp/#pixiv", "/tools/mcp/#niconico", "/tools/mcp/#pokemon",
-                                  "/tools/mcp/repository-diagnostics.html"])
+@pytest.mark.parametrize("path", ["/", "/tools/#html-import", "/tools/#chat", "/tools/#test-report"])   # 🧰 the screen's panels
 def test_each_hosted_page_loads_and_draws(page, path):
     response = page.goto(path)
     assert response.status == 200
     page.wait_for_load_state("networkidle")
     assert len(page.screenshot(type="png")) > 1000
+
+
+def test_keyboard_shortcut_reaches_current_content(browser, tmp_path):
+    """Tab past the shared chrome without leaving the active route or loading another tool."""
+    import pysaiyanweboo as ui
+
+    spec = importlib.util.spec_from_file_location("project_pages", ROOT / "scripts/project_pages.py")
+    pages = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(pages)
+    sample = b'<html><head><title>Editor</title></head><body><main><button>Edit</button></main></body></html>'
+    front = tmp_path / 'index.html'
+    front.write_bytes(pages.render_front()['index.html'])
+    tools = tmp_path / 'tools.html'
+    app = sample.replace(b'<head>', b'<head><meta http-equiv="Content-Security-Policy" content="default-src \'self\'">')   # 🔒 framed
+    tools.write_bytes(pages.render_shell(ui, {'tools/#maps': (sample, None),
+                                             'tools/slide-studio/index.html': (app, 'Ironmate')}))
+    page = browser.new_page()
+    try:
+        for url, target in [(front.as_uri(), 'main'), (tools.as_uri() + '#maps', '#maps'),
+                            (tools.as_uri() + '#slide-studio', '#slide-studio iframe')]:
+            page.goto('about:blank')
+            page.goto(url)
+            skip = page.locator('.ui-skip-content')
+            expect(skip).to_be_visible()
+            if target == 'main':
+                page.keyboard.press('Tab')
+            else:
+                # A deep link starts sequential navigation at its fragment.
+                skip.focus()
+            expect(skip).to_be_focused()
+            page.keyboard.press('Enter')
+            expect(page.locator(target)).to_be_focused()
+            expect(page).to_have_url(url)
+            if target == '#maps':
+                expect(page.locator('#slide-studio > template')).to_have_count(1)
+                page.keyboard.press('Tab')
+                expect(page.get_by_role('button', name='Edit')).to_be_focused()
+            elif target.endswith('iframe'):
+                page.keyboard.press('Tab')
+                expect(page.frame_locator(target).get_by_role('button', name='Edit')).to_be_focused()
+    finally:
+        page.close()

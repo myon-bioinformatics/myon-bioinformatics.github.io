@@ -1,0 +1,19 @@
+@prefix ex: <urn:example:> .
+@prefix f: <urn:ffss:field:> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+# 🧬 the shape RDFLib writes for ONTO's export --format ttl: prefixes, ; and , , typed and tagged literals, a long string
+ex:A ex:label "概念A"@ja ;
+    ex:note """二行の
+ノート""" ;
+    ex:related ex:B,
+        ex:C ;
+    ex:score "12.5"^^xsd:decimal ;
+    ex:confidence 0.75 ;
+    f:volume 4 .
+
+ex:B ex:related ex:A .
+
+ex:C ex:related ex:C .
+
+ex:D ex:score "-2"^^xsd:integer .

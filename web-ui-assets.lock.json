@@ -1,31 +1,14 @@
 {
-  "schema": "web-ui-generated/2",
+  "schema": "web-ui-generated/3",
   "generator": "pysaiyanweboo (pyproject.toml pages group)",
-  "commit": "7e408fcdf783cd11a2504fca388c4da961be2ca5",
+  "commit": "0c7a0311fc4b7281f0604723b33dc311fac241af",
   "outputs": {
-    "tools/vendor/web-ui/css/base.css": "89bf5a2371b7be9057540501bba09f399d60f9207971c47fd9dac7f473ea928d",
-    "tools/vendor/web-ui/css/components.css": "b82cfa27825780876dfb28409214de079f52528ecb8afe22602ec54f36031e2f",
-    "tools/vendor/web-ui/css/themes/modern.css": "6e937cad85ab0aaf85b7a7c6f6d28b0e205c49a82ac9767e9125a504583515ac",
-    "tools/vendor/web-ui/css/tokens.css": "f86156c6d224780144bde28b330d9dd11a8d25ffc0881c2c4d9ec73df76e9eef",
     "tools/vendor/web-ui/js/navigation.js": "b748512a224685c732db837ebe0738c647c5a8c512f238d75fbc954c1c0a5f35",
-    "tools/vendor/web-ui/js/ui.js": "cf1f7c1cf54874a66b0a9bf21e2898a503f893a5a61f08b1a3ad3a794031226b",
-    "tools/vendor/web-ui/js/controls.js": "e545885ed2f0e43937d2eb3a44bdb874e8c4f42e895a36a51498a0db20956e9d",
-    "tools/vendor/web-ui/js/coordinates.js": "b97576f0f7ccdb3a8c94b390c9a53f87acc3ddc837a5a4221cc5fef1a067b9bc",
-    "tools/html-import/extract.mjs": "22453239323b35f46e4ece66fea443ed6475f0e26324926ba8dbb1fade203fec",
-    "tools/vendor/web-ui/css/bundle.css": "8549b07bb3f3341217e585516ec071218eb23f920981d7612aa50b0f10b3f5bf",
-    "tools/vendor/web-ui/css/core.css": "fab01cb1b0d8fcf1f6753b32fd06e815312572fb984bc39c9c126dbaa3047c76"
-  },
-  "pages": {
-    "tools/demos/world.html": "99e0a017bc953586f8e87a071b756de7221b0540f9aadb94ccc0a85f02a60e9e",
-    "tools/demos/school.html": "a1f2505ec2177ffbd8a834a4272e3983e45ae255e40ba7e4e94561cdfba35b31",
-    "tools/demos/cities.html": "f0bf1cbe0205f7f52e39f017ce673730adfc6fb32542e5612c23aebedf4cef45",
-    "tools/demos/world-shots.html": "214b48f7be11c735abe0d0d0fd2c43295bf66834b6a6fb767f6d520c65aab3b5",
-    "tools/test-report/index.html": "daa91496cbf6ee530263b9a4e8da584b4bc85265d9e15d611a714e95a4ba059f",
-    "tools/mcp-protocol/index.html": "46443b57180144b8ff08648647b7495b5a52ee24de4b0fb1c11d04d79e9258ae",
-    "tools/html-import/index.html": "21e1ef55dc26862824ff936f1afee4488aacc7d7bb25f88fbe955e672f49c4bb",
-    "tools/maps/index.html": "89e2e9902be0e0a1e711e19c9d5f16cd7e7c444170d60525ea9e1036702c0a08",
-    "tools/maps/tokyo.html": "81e4073a1e2fe33feff1e2f0dfc96542a5014c683178deca6b0b132d8f4f3b6e",
-    "tools/gif/index.html": "8911658550005dcb78490d926065184ac5ed140b7a4ba87181ea42c261c8149a",
-    "tools/chat/index.html": "05343839fc0aa697187b6eac251cba414e3e42502841d92ddf54dd74ae51baf0"
+    "tools/vendor/web-ui/js/ui.js": "ea6be1679a9798e968ad4eeca4883aedbbbddc82acd8ae15b9059a6617edd371",
+    "tools/vendor/web-ui/js/records.js": "81d2569f5ff8e8e406770e52acc755184d5822c14bd468ddf9c39d483db8c532",
+    "tools/vendor/web-ui/js/coordinates.js": "bccdb17d745eabe3d843f646078f63a342b26e20c016377a7d6bf2466085c900",
+    "tools/vendor/web-ui/js/async-task.js": "1f56f1937971305f1ca9833af27e4f805b9f84cd7cd39af89fbda8493caf98b0",
+    "tools/vendor/web-ui/css/bundle.css": "8117c14a8084c246a7580bedfb1062a439518f1170f9609cc8a6d4839e9e1568",
+    "tools/vendor/web-ui/css/core.css": "81ea7537174e19e967a7984be3f28e745bb93a0a69fd6a16f971be5b1b289116"
   }
 }

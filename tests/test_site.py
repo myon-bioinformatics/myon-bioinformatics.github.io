@@ -1,16 +1,18 @@
 """🌐 The published site: portal links, HTML import and the lab publication (the set Dockerfile.html-import runs)."""
 
-import hashlib
 import importlib.util
 import json
 import re
 import socket
 import struct
+import subprocess
 import sys
 import tempfile
+from fnmatch import fnmatch
 from html.parser import HTMLParser
+from os import walk
 from pathlib import Path
-from urllib.parse import urlparse
+from urllib.parse import quote, urlparse
 
 import pytest
 
@@ -31,18 +33,16 @@ def _staged_site() -> tuple:
 
 
 SITE, PAGES = _staged_site()
-# 🧰 the tools stage() built from the pinned checkouts under .test-deps/ (CI checks out mcp-toolcall-lab there)
+# 🧰 the tools stage() built from checkouts (.test-deps/) of the repositories the cards build from (each card's build), if any
 _RECEIPT = SITE / PAGES.TOOLS
 MADE = json.loads(_RECEIPT.read_text(encoding='utf-8'))['made'] if _RECEIPT.is_file() else []
-LAB_BUILT = 'mcp-toolcall-lab' in MADE
-needs_lab = pytest.mark.skipif(not LAB_BUILT, reason='🔌 clone mcp-toolcall-lab (the CI pin) into .test-deps/mcp-toolcall-lab')
 
 
 def test_stage_serves_published_static_files_verbatim():
     for name in ('api/repos.json', 'profile.json', 'projects.json', 'site.config.json',
                  'docs/html-import.md', 'docs/evidence/browser.gif', 'docs/evidence/browser.json',
                  'docs/evidence/chat.gif', 'docs/evidence/home-screen.gif',
-                 'tools/niconico/search.js', 'tools/vendor/web-ui/LICENSE'):
+                 'tools/vendor/web-ui/LICENSE'):
         assert (SITE / name).read_bytes() == (ROOT / name).read_bytes(), name
 
 
@@ -50,9 +50,6 @@ def test_stage_serves_published_static_files_verbatim():
 
 EXPECTED_PAGES = {
     "https://myon-bioinformatics.github.io/PySaiyanWeBoo/",
-    "https://myon-bioinformatics.github.io/tools/image-studio/",
-    "https://myon-bioinformatics.github.io/tools/browser-tools/",
-    "https://myon-bioinformatics.github.io/tools/slide-studio/",
     # Other repositories' Pages (each checked to load on 2026-11-13): the operations dashboard, usage guides.
     "https://myon-bioinformatics.github.io/markdown/",
     "https://myon-bioinformatics.github.io/myon-bioinformatics/",
@@ -77,32 +74,53 @@ def test_portal_exposes_expected_pages():
     parser.feed((SITE / "index.html").read_text(encoding="utf-8"))
     assert "tools" in parser.ids
     assert EXPECTED_PAGES <= set(parser.links)
+    assert {"./tools/#browser-tools", "./tools/#slide-studio"} <= set(parser.links)   # 🧰 framed #panels, from the site
 
 
-def test_tool_cards_and_door_follow_the_service_catalog(tmp_path, monkeypatch):
-    from shutil import copyfile
+def test_readme_lists_every_card_as_the_cards_say():
+    """🧰 README's table of the tools is the cards' (``tools_readme``, written by --refresh-lock between its marks): a new card is a new
+    row, with what it does, who makes it and its links."""
+    readme = (ROOT / 'README.md').read_text(encoding='utf-8')
+    start, end = (readme.index(mark) for mark in PAGES.README_TOOLS)
+    assert readme[start + len(PAGES.README_TOOLS[0]):end].strip() == PAGES.tools_readme(), 'run: python scripts/project_pages.py --refresh-lock'
+    assert PAGES.tools_readme().count('\n| ') == len(PAGES._front_module().PORTAL) + 1
 
-    scripts = tmp_path / 'scripts'
-    scripts.mkdir()
-    copyfile(ROOT / 'scripts/front_page.py', scripts / 'front_page.py')
-    path = tmp_path / 'services.json'
-    catalog = json.loads((ROOT / 'services.json').read_text(encoding='utf-8'))
-    projects = catalog['services']['projects']
-    projects['Ironmate']['pages']['url'] = 'https://myon-bioinformatics.github.io/tools/example-image/'
-    projects['mcp-toolcall-lab']['execution']['url'] = 'https://myon-bioinformatics.github.io/tools/example-execution/'
-    path.write_text(json.dumps(catalog), encoding='utf-8')
-    front = PAGES.load_module('test_front_catalog', scripts / 'front_page.py')
-    monkeypatch.setattr(PAGES, '_front_module', lambda: front)
 
-    parser = LinkParser()
-    parser.feed(front.portal_cards())
-    assert 'https://myon-bioinformatics.github.io/tools/example-image/' in parser.links
-    assert './tools/example-image/' in parser.links  # keep the heatmap-to-editor shortcut
-    assert 'https://myon-bioinformatics.github.io/tools/example-execution/' in parser.links
-    assert not any('/image-studio/' in href or '/mcp/execution/' in href for href in parser.links)
-    doors = [place['href'] for place in PAGES.tools_places()]
-    assert doors.count('../../tools/example-image/') == 1
-    assert '../../tools/example-execution/' in doors
+def test_one_card_places_a_tool_everywhere(monkeypatch):
+    """🧰 One card is all a tool needs: the function it names (``make``) makes its #panel and the files it brings, and the screen's
+    view, 🚪, 🏠, the board and README's row follow from the card; what it records (``record``) runs with every card's at deploy
+    time (``--record``), each best effort; a maker that takes ``output`` is made from that recording when the site is built."""
+    import pysaiyanweboo as ui
+    page = lambda text: f'<!doctype html><html><head><title>T</title></head><body><main><p>{text}</p></main></body></html>'
+    monkeypatch.setitem(vars(PAGES), 'trial_panel', lambda ui: {'tools/#trial': page('🧪'), 'tools/trial/data.json': '{}'})
+    monkeypatch.setitem(vars(PAGES), 'trial_record', lambda output: ['🧪 recorded'])
+    monkeypatch.setitem(vars(PAGES), 'trial_late', lambda ui, output: page(f'📼 {output}'))
+    monkeypatch.setitem(vars(PAGES), 'broken_record', lambda output: 1 / 0)
+    monkeypatch.setattr(PAGES, 'record_tools', lambda output: ['🧰 built'])
+    cards = [{'title': '🧪 試し', 'id': 'trial', 'text': '一枚で置かれる。', 'links': [('開く →', './tools/#trial')], 'make': 'trial_panel', 'record': 'trial_record'},
+             {'title': '📼 記録から', 'id': 'late', 'text': '記録から作る。', 'links': [('開く →', './tools/#late')], 'make': 'trial_late', 'record': 'broken_record'}]
+    monkeypatch.setattr(PAGES._front_module(), 'PORTAL', cards)
+    assert PAGES.card_parts(ui) == {'tools/#trial': page('🧪').encode(), 'tools/trial/data.json': b'{}'}       # 🔒 hash-locked
+    assert PAGES.card_parts(ui, Path('out'), recorded=True) == {'tools/#late': page('📼 out').encode()}      # 📼 made at build
+    assert PAGES.record(Path('out')) == ['🧪 recorded', '⏸ broken_record: ZeroDivisionError', '🧰 built']
+    assert [place['href'] for place in PAGES.tools_places()] == ['../tools/#trial', '../tools/#late']       # 🚪
+    assert '| 🧪 試し | 一枚で置かれる。 | このサイト | [開く](https://myon-bioinformatics.github.io/tools/#trial) |' in PAGES.tools_readme()
+    shell = PAGES.render_shell(ui, {'tools/#trial': (page('🧪').encode(), None)}).decode()
+    assert '<section id="trial" data-ui-view data-title="🧪 試し"' in shell and 'href="#trial"' in shell        # 🏠 and its view
+    monkeypatch.setitem(vars(PAGES), 'trial_panel', lambda ui: {'tools/#other': page('🧪')})
+    with pytest.raises(ValueError, match='one #panel, named as the card'):
+        PAGES.card_parts(ui)
+
+
+def test_the_service_catalog_names_where_the_cards_place_their_tools():
+    """🧰 A card is where its tool is (tools/#<id>, a #panel of the screen); services.json, which other repositories read, names the
+    same places, and a relative's shortcut (the heatmap's to 🖼️) is no second door."""
+    services = json.loads((ROOT / 'services.json').read_text(encoding='utf-8'))['services']['projects']
+    for project, endpoint, card in (('Ironmate', 'pages', 'slide-studio'), ('Ironmate', 'browserTools', 'browser-tools'), ('Ironmate', 'slides', 'slide-studio')):
+        assert services[project][endpoint]['url'] == f'https://myon-bioinformatics.github.io/tools/#{card}', (project, endpoint)
+        assert any(c['id'] == card and c['links'][0][1] == f'./tools/#{card}' for c in PAGES._front_module().PORTAL), card
+    doors = [place['href'] for place in PAGES.tools_places('../../')]
+    assert doors.count('../../tools/#slide-studio') == 1
 
 
 def test_every_active_repository_with_pages_is_one_tap_away():
@@ -139,6 +157,60 @@ def test_front_page_shows_only_the_moving_samples_this_build_recorded(tmp_path):
     assert "myon-bioinformatics.github.io" in PAGES.recorded_samples(tmp_path)
 
 
+def test_a_tools_card_shows_its_moving_sample_and_the_picture_opens_the_tool(tmp_path):
+    """🎥 A 🧰 Tools card carries its sample only when the deploy recorded it (media/pages/tools/<id>.gif); the picture is a link to
+    the card's first page, as on a 🚀 Projects card. Every card has an id, so every card can have one (🧭 the dashboard on another
+    repository's Pages too). With its picture, a card keeps its links in words only when it opens several pages of a kind."""
+    from html import escape as html_escape
+    front = _front()
+    ids = [card["id"] for card in front.PORTAL]
+    assert len(ids) == len(set(ids)) and all(re.fullmatch(r"[a-z][a-z0-9-]*", key) for key in ids)
+    assert "project-sample" not in front.portal_cards() and "media/pages/tools/" not in (SITE / "index.html").read_text(encoding="utf-8")
+    plain = front.portal_cards()
+    assert all(f'<a href="{html_escape(href)}">{html_escape(label, quote=False)}</a>' in plain for card in front.PORTAL for label, href in card["links"])
+    cards = front.portal_cards(frozenset({"tools/gif", "tools/operations", "tools/maps", "gif", "tools/no-such-tool"}))
+    assert cards.count('class="project-sample"') == 3
+    assert '<a href="./tools/#gif">' not in cards and '<a href="./tools/#flow">開く →</a>' in cards        # one page: the picture; no picture: the words
+    assert '<a class="project-sample" href="./tools/#maps">' in cards and '<a href="./tools/#maps">' not in cards   # 📍 real coordinates: one page
+    worlds = front.portal_cards(frozenset({"tools/worlds"}))                                               # 🪐 walked places: relatives stay side by side
+    spaces = PAGES.load_module('world_shell', 'scripts/world_shell.py').SPACES                             # every space of the world, as it names them
+    assert {'world', 'school', 'tokyo', 'london', 'paris', 'camera'} <= set(spaces) and next(iter(spaces)) == 'world'   # 🌍 where its panel opens
+    places = {name: label for name, (_, label) in spaces.items()} | {'overworld-spot-real-gate': '📷 実空間×仮想'}   # 📷 the camera floor, by its first spot
+    assert ('<a class="project-sample" href="./tools/#worlds"><img src="./media/pages/tools/worlds.gif"' in worlds and '<a href="./tools/#worlds">開く →</a>'
+            + ''.join(f'<a href="./tools/#{name}">{label} →</a>' for name, label in list(places.items())[1:]) + '</article>' in worlds)
+    area = next(card for card in front.PORTAL if card['id'] == 'worlds')                                    # nothing of it is written by hand:
+    assert area['text'].endswith(' '.join(label.split(' ')[0] for label in places.values()))               # its emoji are the places'
+    names = PAGES._world().WORLD_TEXT.values()                                                              # 🌐 and their names world.py's
+    assert all(area['words'][ja] == list(row) for ja, *row in names if ja in {'学校', 'パラレル東京', 'カメラ', '実空間×仮想'})
+    assert area['words']['せやかて大阪'] == ['Seyakate Osaka'] * 10 and area['words']['聖地ナゴヤ'] == ['Holy Nagoya'] * 10   # a city's: its own world's (label_en)
+    said, written = PAGES.tools_words(), re.compile(r'[\u3040-\u30ff\u4e00-\u9fff]')                       # 🚪 no row or heading is left in Japanese
+    assert not {name for door in PAGES.front_doors() for name in (*(h.partition(' ')[2] for h in door.get('path', [])), door['label'])
+                if written.search(name) and name not in said}
+    doors = {place['id']: place['label'] for place in PAGES.tools_places()}                                # 🚪 a row each, under the place's own emoji
+    assert doors['worlds'] == '🪐 仮想・拡張エリア' and all(doors[name] == label for name, label in list(places.items())[1:])
+    assert all(len(card["text"]) <= 70 and card["links"][0][0] == "開く →" for card in front.PORTAL)   # 📝 short; the first link opens it
+    titles = [card["title"] for card in front.PORTAL]                          # 🏷️ one name each: an emoji, then its words
+    assert len(set(titles)) == len(titles) and all(re.fullmatch(r"\S+ \S.*", title) and not title[0].isalnum() for title in titles)
+    everything = front.portal_cards(frozenset(f"tools/{key}" for key in ids))
+    several = [card for card in front.PORTAL if len(card["links"]) > 1]
+    assert everything.count('class="project-sample"') == len(ids) and several
+    assert everything.count("<a href=") == sum(len(card["links"]) for card in several)
+    assert ('<h3 id="gif">🎞 GIF工房</h3><a class="project-sample" href="./tools/#gif"><img src="./media/pages/tools/gif.gif" '
+            'alt="🎥 🎞 GIF工房" loading="lazy" width="240" height="456"></a><p>') in cards
+    assert '<a class="project-sample" href="https://myon-bioinformatics.github.io/myon-bioinformatics/"><img src="./media/pages/tools/operations.gif"' in cards
+    samples = PAGES.tools_samples()                                              # what --record-samples opens: every page of the card, on the site
+    assert list(samples) == [f"tools/{key}" for key in ids] and samples["tools/gif"] == (["https://myon-bioinformatics.github.io/tools/#gif"], "🎞 GIF工房")
+    assert all(url.startswith("https://myon-bioinformatics.github.io/") for urls, _ in samples.values() for url in urls)
+    assert [url.rpartition("#")[2] for url in samples["tools/worlds"][0]] == ["worlds", *list(places)[1:]]   # 🪐 a frame per place
+    assert [len(urls) for urls, _ in samples.values()] == [len(card["links"]) for card in front.PORTAL]
+    (tmp_path / "media/pages/tools").mkdir(parents=True)
+    (tmp_path / "media/pages/tools/gif.gif").write_bytes(b"GIF89a")
+    (tmp_path / "media/pages/aoi.gif").write_bytes(b"GIF89a")
+    assert PAGES.recorded_samples(tmp_path) == {"tools/gif", "aoi"}
+    page = PAGES.render_front(ROOT, PAGES.recorded_samples(tmp_path))["index.html"].decode("utf-8")
+    assert page.count('<img src="./media/pages/tools/') == 1 and '<img src="./media/pages/tools/gif.gif"' in page
+
+
 def test_flow_lab_shows_every_ffss_scene_and_every_dragowing_figure(tmp_path):
     """🌊 collect_flow keeps every demo FFSS lists (whose GIF was made) and every figure; render_flow puts each figure
     with its scene and the rest after the scenes, so nothing that was made is left out."""
@@ -151,8 +223,11 @@ def test_flow_lab_shows_every_ffss_scene_and_every_dragowing_figure(tmp_path):
               {"id": "D99", "icon": "🫥", "scene": "missing", "fluid": "water", "file": "D99_missing_water.gif"}]   # not written
     (ffss / "fluidfullspeedsimulation.py").write_text(
         "import sys, pathlib, json\n"
+        "HUB_FLOWS = {'gold': {'icon': '🪙', 'unit': 't'}}\n"
+        "export_ttl = lambda kind: '<urn:ffss:tank:vault> <urn:ffss:field:volume> 128.0 .\\n'\n"
         "a = sys.argv[1:]\n"
-        "if a[0] == 'run': pathlib.Path(a[a.index('--jsonl') + 1]).write_text('{\"id\": \"%s\", \"run\": \"x\"}\\n' % a[1])\n"
+        "if not a: pass                                                # 🏛️ imported by name (the lab's circuits)\n"
+        "elif a[0] == 'run': pathlib.Path(a[a.index('--jsonl') + 1]).write_text('{\"id\": \"%s\", \"run\": \"x\"}\\n' % a[1])\n"
         "else:\n"
         "    assert '--only' not in a                                   # every demo, none picked\n"
         "    out = pathlib.Path(a[a.index('--out-dir') + 1]); out.mkdir(parents=True)\n"
@@ -165,16 +240,35 @@ def test_flow_lab_shows_every_ffss_scene_and_every_dragowing_figure(tmp_path):
         "assert pathlib.Path(a[a.index('--ffss') + 1]).read_text().count('\\n') == 3   # E30, E31 and E32 records\n"
         "svg = pathlib.Path(a[a.index('--out') + 1]) / 'svg'; svg.mkdir(parents=True)\n"
         "for f in ('F03_losses', 'F09_blood-flow'): (svg / (f + '.svg')).write_text('<svg/>')\n", encoding="utf-8")
+    for name in ("moniac_engine.py", "fixedq.py", "fluids.py"):
+        (ffss / name).write_text(f"# {name}\n", encoding="utf-8")
     receipt = PAGES.collect_flow(tmp_path / "site", ffss, dragowing, {"ffss": "a" * 40, "dragowing": "b" * 40})
+    assert receipt["presets"] == [{"label": "🏛️ 🪙 gold", "ttl": '<urn:ffss:tank:vault> <urn:ffss:field:volume> 128.0 .\n'
+                                   '<urn:ffss:spec> <urn:ffss:field:icon> "🪙" .\n<urn:ffss:spec> <urn:ffss:field:title> "gold" .\n'
+                                   '<urn:ffss:spec> <urn:ffss:field:unit> "t" .\n'}]
+    python = json.loads((tmp_path / "site/media/flow/python.json").read_text(encoding="utf-8"))
+    assert receipt["python"] == sorted(python) == ["dragowing.py", "fixedq.py", "flow_lab.py", "fluids.py", "moniac_engine.py"]
+    assert python["flow_lab.py"] == (ROOT / "scripts/flow_lab.py").read_text(encoding="utf-8")   # 🐍 the page runs this file
     assert [d["id"] for d in receipt["demos"]] == ["D01", "D13", "D24"] and receipt["figures"] == ["F03_losses", "F09_blood-flow"]
     assert (tmp_path / "site/media/flow/D13.gif").read_bytes() == b"GIF89aD13"
-    page = PAGES.render_flow(ui, tmp_path / "site")[PAGES.FLOW_PAGE].decode()
-    assert page.count('<img loading="lazy" src="../../media/flow/') == 3 + 2 and "⏸" not in page
-    assert page.index("D24.gif") < page.index("F09_blood-flow.svg") < page.index("📊 ほかの図") < page.index("F03_losses.svg")
-    assert "🍷 D13 pythagorean-cup · poison-water" in page and "🎞 3 場面" in page and "2 図" in page
-    assert "FFSS aaaaaaa" in page and "/tree/" + "b" * 40 in page
-    staged = (SITE / "tools/flow/index.html").read_text(encoding="utf-8")                # nothing recorded: one ⏸
-    assert staged.count("⏸") == 1 and "media/flow/" not in staged
+    rendered = PAGES.render_flow(ui, tmp_path / "site")
+    page = rendered["tools/#flow"].decode()                                            # 🧰 a #panel, built for tools/
+    records = rendered[PAGES.FLOW_MARKDOWN].decode()
+    assert 'id="workbench"' in page and "/flow/rig.mjs" not in page and "knowledge-" not in page   # 🏛️ one lab, no JS file of its own
+    assert 'href="#records"' in page and 'href="./flow/records.md"' in page and "⏸" not in page
+    config = json.loads(page.partition('data-pylab-config>')[2].partition("</script>")[0])      # 🐍 PySaiyanWeBoo's pylab desk
+    assert config["module"] == "flow_lab" and "data-ui-pylab" in page and "bindPylab(root, {workerClient})" in page
+    assert config["sources"] == "../media/flow/python.json" and config["pyodide"] == PAGES._chat().RUNTIME["pyodide"]
+    assert [p["label"] for p in config["presets"]] == ["💧 水", "🪙 金", "💴 通貨", "🍜 そうめん", "🧠 概念", "🏛️ 🪙 gold"]
+    assert set(rendered) == {"tools/#flow", PAGES.FLOW_MARKDOWN}                        # 📜 one page: the records are its #records
+    archive = page[page.index('<div id="records">'):]
+    assert archive.count('loading="lazy"') == 3 + 2 and page.count("media/flow/") == 3 + 2 + 1  # every picture waits for the scroll; 🐍
+    for record in (archive, records):
+        assert record.index("D24.gif") < record.index("F09_blood-flow.svg") < record.index("ほかの図") < record.index("F03_losses.svg")
+        assert "🍷 D13 pythagorean-cup · poison-water" in record
+    assert "🎞 3 場面" in page and "2 図" in page and "FFSS aaaaaaa" in page and "/tree/" + "b" * 40 in page
+    staged = shell_panel("flow")                                                         # 🧰 a #panel of the one screen
+    assert "⏸ このビルドでは記録していない" in staged and "media/flow/" not in staged
 
 
 def test_repository_map_reads_each_lock_and_aois_subtrees(tmp_path):
@@ -203,16 +297,18 @@ def test_repository_map_reads_each_lock_and_aois_subtrees(tmp_path):
     svg = (tmp_path / "site/media/map/map.svg").read_text()
     assert svg.startswith("<svg") and svg.count("<path") == 3 and "Meiryo" in svg
     assert "🗄 Old" in PAGES.map_svg([{"from": "Old", "to": "Aoi", "kind": "vendor", "files": ["LICENSE"]}], {"Old"})   # archived is marked
-    page = PAGES.render_map(ui, tmp_path / "site")[PAGES.MAP_PAGE].decode()
-    assert 'src="../../media/map/map.svg"' in page and "📥 xprobe" in page and "⏸" not in page
-    assert "⏸" in (SITE / "tools/repo-map/index.html").read_text(encoding="utf-8")        # nothing recorded in the staged site
+    page = PAGES.render_map(ui, tmp_path / "site")["tools/#repo-map"].decode()          # 🧰 a #panel, built for tools/
+    assert 'src="../media/map/map.svg"' in page and "📥 xprobe" in page and "⏸" not in page
+    assert "⏸" in shell_panel("repo-map")                                                # nothing recorded in the staged site
 
 
 def test_gif_workshop_page_keeps_images_in_the_browser():
-    page = (SITE / "tools/gif/index.html").read_text(encoding="utf-8")
-    assert 'id="gif-files"' in page and 'accept="image/*"' in page and "function bindMaker" in page   # PySaiyanWeBoo's gif_maker_document
-    tool, _, chrome = page.partition('<script type="module">' + PAGES._world().SHELL_JS[:64])    # 🧰 the chrome's module, then 🚪 the door's
-    assert "bindChrome();" in chrome and "bindDoor()" in chrome and "fetch(" not in page and "XMLHttpRequest" not in page   # nothing is sent
+    tool = shell_panel("gif")                                                                     # 🧰 the #gif panel of the one screen
+    assert 'id="gif-files"' in tool and 'accept="image/*"' in tool and "function bindMaker" in tool   # PySaiyanWeBoo's gif_maker_document
+    import pysaiyanweboo as ui
+    page = (SITE / PAGES.SHELL_PAGE).read_text(encoding="utf-8")
+    chrome = page.partition('<script type="module">' + ui.component_parts('chrome', {'tools': PAGES.chat_tool()})['js'][:64])[2]    # 🧰 the chrome's module (💬 its chat's first), then 🚪 the door's
+    assert "bindChrome();" in chrome and "bindDoor()" in chrome and "fetch(" not in tool and "XMLHttpRequest" not in tool   # nothing is sent
     assert "localStorage" not in tool                                                             # the tool keeps nothing: no image, no setting
     assert sorted(set(re.findall(r"save\(\{(\w+)", chrome))) == ["fav", "lang"]                     # the chrome keeps ⭐ and 🌐 only
 
@@ -270,22 +366,12 @@ def test_ironmate_pptx_status_is_prototype_not_product_ready():
     assert "arrow attributes and advanced formatting" in editing["unsupported"]
 
     html = (SITE / "index.html").read_text(encoding="utf-8")
-    card_start = html.index('<h3 id="studios">🖼️ スライド・画像工房</h3>')
+    card_start = html.index('<h3 id="slide-studio">📽️ 画像・スライド工房</h3>')
     card = html[card_start:html.index("</article>", card_start)]
     assert "PPTX対応は計画段階" not in card
-    assert "Markdown→PPTX" in card
-    assert "試作実装" in card
-    assert "ブラウザでスライドを作成" in card
+    assert "ヒートマップのシーン JSON" in card and "PPTX" in card
     assert "Open Repository" not in card
-    assert "tools/slide-studio/" in card
-
-
-def test_lab_pages_are_hosted_by_portfolio():
-    parser = LinkParser()
-    parser.feed((SITE / "index.html").read_text())
-    assert "mcp" in parser.ids
-    assert "./tools/mcp/" in parser.links
-    assert (SITE / "tools/mcp/index.html").is_file() and (SITE / "tools/mcp/execution/index.html").is_file()
+    assert "tools/#slide-studio" in card
 
 
 def test_tool_cards_are_named_for_what_they_do_not_for_a_repository():
@@ -304,100 +390,130 @@ def test_tool_cards_are_named_for_what_they_do_not_for_a_repository():
         assert not any(f'/tools/{name}/' in href.lower() for _, href in links for name in names), card['title']
 
 
-# PySaiyanWeBoo's tool documents (PSWB_TOOLS) and the 🌍 world pages (WORLD_PAGES, tools/demos/) come from scripts/project_pages.py; they are tool pages too.
-TOOL_PAGES = ("tools/html-import/index.html",
-              *(("tools/mcp/index.html", "tools/mcp/repository-diagnostics.html") if LAB_BUILT else ()),
-              "tools/maps/index.html", "tools/maps/tokyo.html", "tools/gif/index.html", "tools/chat/index.html", "tools/flow/index.html",
-              "tools/test-report/index.html", "tools/mcp-protocol/index.html",
-              "tools/repo-map/index.html",
-              *sorted(str(path.relative_to(SITE)) for path in (SITE / "tools/demos").glob("*.html")))
+# 🧰 This site's own panels (render_pages: PySaiyanWeBoo's tool documents, 🌍 the world, …) and the other repositories' tools are panels of the screen.
+def shell_frame(name: str) -> str:
+    """🖼️ The document the one screen's framed ``#name`` panel runs (its ``<iframe srcdoc>``), None for a joined one."""
+    from html import unescape
+    page = (SITE / PAGES.SHELL_PAGE).read_text(encoding="utf-8")
+    found = re.search(rf'<section id="{name}"[^>]*\bdata-ui-view[^>]*><template><iframe[^>]*\bsrcdoc="([^"]*)"', page, re.S)
+    return unescape(found[1]) if found else None                         # None: a joined panel
+
+
+def shell_panel(name: str) -> str:
+    """🧰 The markup of the one screen's ``#name`` panel (inert in its <template> until it is opened)."""
+    page = (SITE / PAGES.SHELL_PAGE).read_text(encoding="utf-8")
+    return re.search(rf'<section id="{name}"[^>]*\bdata-ui-view[^>]*><template>(.*?)</template></section>', page, re.S)[1]
 
 
 def test_tools_built_from_other_repositories_never_404():
-    """🧰 Without a recording (tests, a failed clone) every entry of a tool built from another repository is a ⏸ page with
-    the way back at its own depth; a failed rebuild keeps what was there."""
-    for key, (repository, folder, entries) in PAGES.TOOL_SOURCES.items():
-        for entry in entries:
-            name = f'{folder}/{entry}index.html'
-            html = (SITE / name).read_text(encoding='utf-8')
-            if key in MADE:                                   # built from a pinned checkout: the way back, no ⏸
-                assert 'data-testid="portfolio-back"' in html and '⏸' not in html, name
-                continue
-            assert '⏸' in html and f'https://github.com/{repository}' in html, name
-            assert f'<a href="{"../" * name.count("/")}index.html#tools">' in html, name
+    """🧰 Every tool a card builds from another repository is a #panel of the one screen, never a page of its own: framed when it
+    carries its own CSP (an app that owns its document), else joined; without a recording (tests, a failed clone) a ⏸ joined panel.
+    A failed rebuild keeps what was there."""
+    for card in (card for card in PAGES._front_module().PORTAL if 'build' in card):   # 🧰 a card that says how another repository builds it
+        name, repository = card['id'], card['build']['repository']
+        assert not (SITE / f'tools/{name}/index.html').exists(), name
+        if name in MADE:                                      # built from a pinned checkout: no ⏸
+            html = shell_frame(name) or shell_panel(name)     # 🖼️ framed when it carries its own CSP
+            assert '⏸' not in html and 'data-testid="portfolio-back"' not in html and 'class="ui-door-foot"' not in html, name   # the screen's chrome only
+            assert (shell_frame(name) is not None) == ('Content-Security-Policy' in html), name
+            continue
+        html = shell_panel(name)
+        assert '⏸' in html and f'https://github.com/{repository}' in html, name
     front = LinkParser()
     front.feed((SITE / "index.html").read_text(encoding="utf-8"))
-    assert "./tools/heatmap/" in front.links                                         # 🌡️ the 🧰 Tools card opens it
+    assert "./tools/#heatmap" in front.links                                         # 🌡️ the 🧰 Tools card opens it (a #panel)
     with tempfile.TemporaryDirectory() as tmp:
-        kept = Path(tmp) / 'tools/image-studio/index.html'
+        kept = Path(tmp) / 'tools/slide-studio/index.html'
         kept.parent.mkdir(parents=True)
         kept.write_text('kept', encoding='utf-8')
-        receipt = PAGES.collect_tools(Path(tmp), {'ironmate': Path(tmp) / 'no-checkout'}, {'ironmate': '0' * 40})
-        assert receipt['made'] == [] and 'ironmate' in receipt['failed'] and kept.read_text(encoding='utf-8') == 'kept'
+        receipt = PAGES.collect_tools(Path(tmp), {'myon-bioinformatics/Ironmate': Path(tmp) / 'no-checkout'}, {'myon-bioinformatics/Ironmate': '0' * 40})
+        assert receipt['made'] == [] and 'slide-studio' in receipt['failed'] and kept.read_text(encoding='utf-8') == 'kept'
 
 
-def test_ironmate_publication_relocates_cross_links_assets_and_manifest(tmp_path):
-    checkout = tmp_path / 'checkout'
-    checkout.mkdir()
-    (checkout / 'image_studio.py').write_text(
-        "import pathlib,sys\n"
-        "root = pathlib.Path(sys.argv[2])\n"
-        "pages = {'index.html': '<a href=\\\"slides/phone/\\\">phone</a><script src=\\\"studio.js\\\"></script>',\n"
-        " 'tools/index.html': '<a href=\\\"../slides/#target\\\">slides</a>',\n"
-        " 'slides/index.html': '<a href=\\\"../tools/\\\">tools</a>',\n"
-        " 'slides/phone/index.html': '<a href=\\\"../../\\\">image</a><script src=\\\"../../studio.js\\\"></script>'}\n"
-        "for name, text in pages.items():\n"
-        " p = root / name; p.parent.mkdir(parents=True, exist_ok=True); p.write_text('<main>' + text + '</main>')\n"
-        "(root / 'studio.js').write_text('shared')\n"
-        "(root / 'brand').mkdir()\n"
-        "(root / 'brand/manifest.webmanifest').write_text('{\\\"shortcuts\\\":[{\\\"url\\\":\\\"../slides/\\\"}]}')\n",
-        encoding='utf-8',
+def test_ironmate_publication_relocates_the_unified_editor_and_brand_assets(tmp_path):
+    provider, mapped = tmp_path / "provider", tmp_path / "mapped"
+    (provider / "tools").mkdir(parents=True)
+    (provider / "brand").mkdir()
+    (provider / "index.html").write_text('<script src="studio.js"></script><a href="tools/">tools</a>')
+    (provider / "studio.js").write_text("shared")
+    (provider / "tools/index.html").write_text(
+        '<header><a class="brand" href="../"><img src="../brand/heatmap.svg" /> IRONMATE</a>'
+        '<nav><a href="../">Image Studio ↗</a> <a href="#brand">ロゴ素材</a></nav></header>'
+        '<section id="brand"><a href="../brand/heatmap.svg" download>Logo</a></section>', encoding="utf-8"
     )
-    out = tmp_path / 'site'
-    receipt = PAGES.collect_tools(out, {'ironmate': checkout}, {'ironmate': '0' * 40})
-    assert receipt['made'] == ['ironmate']
-    assert not (out / 'tools/ironmate').exists()
-    assert not (SITE / '_src/tools/studio_routes.py').exists()  # source is not a public artifact
-    tools = out / 'tools'
-    assert 'href="../slide-studio/phone/"' in (tools / 'image-studio/index.html').read_text()
-    assert 'href="../slide-studio/#target"' in (tools / 'browser-tools/index.html').read_text()
-    assert 'href="../browser-tools/"' in (tools / 'slide-studio/index.html').read_text()
-    phone = (tools / 'slide-studio/phone/index.html').read_text()
-    assert 'href="../../image-studio/"' in phone and 'src="../../image-studio/studio.js"' in phone
-    assert 'href="../../../index.html#tools"' in phone
-    assert (tools / 'image-studio/studio.js').read_text() == 'shared'
-    manifest = json.loads((tools / 'image-studio/brand/manifest.webmanifest').read_text())
-    assert manifest['scope'] == '../../'
-    assert manifest['shortcuts'] == [{'url': '../../slide-studio/'}]
+    (provider / "brand/heatmap.svg").write_text("<svg/>")
+    (provider / "brand/manifest.webmanifest").write_text('{"shortcuts":[{"url":"../"}]}')
+    routes = {"": "tools/slide-studio/", "tools/": "tools/browser-tools/"}
+    assert PAGES.tool_builds()[("myon-bioinformatics/Ironmate", ("image_studio.py", "--build-site", "{out}"))] == {
+        "": "slide-studio", "tools/": "browser-tools",
+    }
+    PAGES.place_built(provider, routes, mapped)
+    studio, browser = (mapped / folder / "index.html" for folder in routes.values())
+    assert 'href="../browser-tools/"' in studio.read_text()
+    assert 'src="studio.js"' in studio.read_text()
+    assert 'href="../slide-studio/"' in browser.read_text(encoding="utf-8")
+    assert not (mapped / "tools/image-studio").exists()
+    assert (studio.parent / "brand/heatmap.svg").read_text() == "<svg/>"
+    assert json.loads((studio.parent / "brand/manifest.webmanifest").read_text()) == {
+        "shortcuts": [{"url": "../"}], "scope": "../../",
+    }
+    import html
+    import pysaiyanweboo as ui
+    panels = {
+        "tools/browser-tools/index.html": (browser.read_bytes(), "myon-bioinformatics/Ironmate"),
+        "tools/slide-studio/index.html": (studio.read_bytes(), "myon-bioinformatics/Ironmate"),
+        "tools/heatmap/index.html": (b'<a href="https://myon-bioinformatics.github.io/tools/#image-studio">heat</a>', None),
+    }
+    rendered = html.unescape(PAGES.render_shell(ui, panels).decode())
+    assert 'heatmap.svg" download' in rendered and 'class="brand"' not in rendered
+    assert "📽️ 工房で編集 ↗" in rendered
+    assert "tools/#image-studio" not in rendered and "data-slide-handoff" not in rendered
+    assert 'href="#slide-studio">heat' in rendered
+    out = tmp_path / "site"                                              # 🧩 a build that no longer makes one card's page: that card only is ⏸
+    checkout = tmp_path / "checkout"
+    checkout.mkdir()
+    (checkout / "image_studio.py").write_text(
+        "import pathlib,sys\nroot = pathlib.Path(sys.argv[2])\n"
+        "root.mkdir(parents=True, exist_ok=True)\n"
+        "(root / 'index.html').write_text('<main>one editor</main>')\n", encoding="utf-8")
+    receipt = PAGES.collect_tools(out, {"myon-bioinformatics/Ironmate": checkout}, {"myon-bioinformatics/Ironmate": "0" * 40})
+    assert receipt["made"] == ["slide-studio"] and receipt["failed"] == {"browser-tools": "no page"}
+    assert "one editor" in (out / "tools/slide-studio/index.html").read_text()
 
 
-def test_every_tool_page_carries_the_same_chrome_and_a_world_page_its_own():
-    """🧰 tools_chrome + scripts/world.py chrome_html: the board with the clock, 🏠, ⭐ ⚙️ and ☰ ⋯ for the page's own (☰ lists nothing
-    of other pages); and 🚪 tools_door: PySaiyanWeBoo's Door-to-Door with 🏠 and every 🧰 Tools link, this page marked as the door you
-    came in by. A 🌍 world page keeps its own header, side and 🚪 (floors), and every door leads to a page of this site."""
+def test_the_screen_carries_the_site_chrome_once_and_every_door_is_a_panel():
+    """🧰 PySaiyanWeBoo's add_site_chrome told what the site is (tools_site) on the screen: the board with the clock, 🏠, ⭐ ⚙️ and ☰ ⋯
+    for its own (☰ lists nothing of other pages); and 🚪 PySaiyanWeBoo's Door-to-Door with 🏠 and every 🧰 Tools link, each a #panel of it.
+    Its panels' own headers (🌍) are theirs: the site's parts come once."""
     import html
     import re
-    world = PAGES._world()
     import pysaiyanweboo as ui
-    module = ('<script type="module">' + world.SHELL_JS + 'bindChrome();\n</script><div class="ui-door-foot"><div class="ui-door ui-door-compact" id="door" data-ui-door ',
-              '</span></p></div><script type="module">' + PAGES.tools_door(ui)[2] + '</script></body>')
-    assert PAGES.tools_door(ui)[2] == ui.js_source('door.js') and 'addEventListener("pageshow",fill)' in module[1]   # PySaiyanWeBoo's door.js alone
+    chrome = ui.component_parts('chrome', {'tools': PAGES.chat_tool()})['js']   # 💬 the chat's script first; 🌐 a page keeps, of the body's words, only those it holds
+    module = (re.compile(re.escape('<script type="module">' + chrome[:chrome.index('CHROME_TEXT=')]) + '.*?' + re.escape(chrome[-64:] + '</script><div class="ui-door-foot"><div class="ui-door ui-door-compact" id="door" data-ui-door '), re.S),
+              '</span></p></div><script type="module">' + ui.js_source('door.js') + '</script>' + ui.module_script(PAGES._SKIP_JS) + '<script type="application/json" id="chat-config">')   # ⌨️ the site's skip link follows it, then 💬 what answers in the header's chat
+    assert 'addEventListener("pageshow",fill)' in module[1]                                   # PySaiyanWeBoo's door.js alone
     cards = [html.escape(card['title']) for card in PAGES.load_module('front_page', 'scripts/front_page.py').PORTAL]
-    pages = {*TOOL_PAGES, *(f'{folder}/{entry}index.html' for _, folder, entries in PAGES.TOOL_SOURCES.values() for entry in entries)}
-    assert len(pages) > len(TOOL_PAGES)
-    for name in sorted(pages):
-        page = (SITE / name).read_text(encoding='utf-8')
-        if 'data-ui-world="' in page:
-            assert '<div class="ui-chrome ' not in page and '<div class="ui-door-foot"' not in page, name   # 🌍 its own (or 🎬 none: scenes)
-            continue
+    published_html = []
+    for directory, subdirs, files in walk(SITE):
+        subdirs[:] = [name for name in subdirs if name != 'media']
+        published_html.extend((Path(directory) / name).relative_to(SITE).as_posix()
+                              for name in subdirs + files if fnmatch(name, '*.html'))
+    assert sorted(published_html) == ['index.html', PAGES.SHELL_PAGE]   # 🧰 two pages
+    for name in (PAGES.SHELL_PAGE,):
+        page = full = (SITE / name).read_text(encoding='utf-8')
+        first = page.index('data-ui-view', page.index('<section id="home"') + 32)   # 🧰 the screen's own chrome, not what its panels hold
+        page = page[:page.rindex('<section id="', 0, first)] + page[page.index('<script type="module">/* web-ui views:'):]   # up to the screen's own script
         prefix = '../' * name.count('/')
         body = re.search(r'<body[^>]*>', page)
-        assert page[body.end():].startswith('<div class="ui-chrome ui-world-head" id="tools-chrome" data-ui-chrome lang="ja">'), name
+        assert '<div class="ui-board"' in page and page.count('<div class="ui-door-foot">') == 1, name   # 📟 🚪
+        lang = 'ja' if '<html lang="ja"' in page else 'en'                          # 🌐 the chrome starts in the page's own language
+        assert page[body.end():].startswith(f'<div class="ui-chrome ui-world-head" id="tools-chrome" data-ui-chrome lang="{lang}" data-words="'), name
+        assert all(card['words'].keys() <= set(json.loads(html.unescape(re.search(r'data-words="([^"]*)"', page)[1]))) for card in PAGES._front_module().PORTAL if 'words' in card), name
         assert page.count('<div class="ui-chrome') == 1 and '<span class="ui-board-clock" data-clock>--:--:--</span>' in page, name
-        assert page.count(module[0]) == 1 and page.count(module[1]) == 1 and page.count('<div class="ui-door-foot">') == 1, name
-        foot = re.search(r'<p class="ui-foot-info"><a href="https://twitter\.com/myonitbusiness" target="_blank" rel="noopener noreferrer"[^>]*>🐦</a>'
-                         r'<span class="ui-foot-size"[^>]*>📦 (\d+) KB</span></p></div>', page)
-        assert foot and abs(int(foot[1]) - len(page.encode('utf-8')) / 1024) <= 1, name                     # 🐦 X and 📦 this page's own size
+        assert len(module[0].findall(page)) == 1 and page.count(module[1]) == 1 and page.count('<div class="ui-door-foot">') == 1, name
+        foot = re.search(r'<p class="ui-door-extras"><a href="https://twitter\.com/myonitbusiness"[^>]* target="_blank" rel="noopener noreferrer">🐦</a>'
+                         r'<span class="ui-door-size"[^>]*>📦 (\d+) KB</span></p></div>', page)
+        assert foot and abs(int(foot[1]) - len(full.encode('utf-8')) / 1024) <= 1, name                     # 🐦 X and 📦 this page's own size
         assert f'<a class="ui-world-home" href="{prefix}index.html#tools"' in page, name
         chrome = page[body.end():page.index('<div class="ui-world-side">', body.end())]          # the board and the header's tools; ☰ follows
         assert '<img' not in chrome and 'lab-execution-link' not in chrome, name   # 🔌 the lab's logo and links go to the lab's own <header>
@@ -405,10 +521,8 @@ def test_every_tool_page_carries_the_same_chrome_and_a_world_page_its_own():
         items = re.findall(r'<span class="ui-board-item"[^>]*>(.*?)</span>', chrome)
         half = len(items) // 2
         assert 1 <= half <= 12 and items[:half] == items[half:], name         # the board says its items (up to 12) twice (the loop)
-        about = [item for item in items[:half] if item not in cards]          # 📝 what this page is: its card's text, a sentence per item
-        here = next((place['text'] for place in PAGES.tools_places(prefix) if place['href'] == prefix + re.sub(r'index\.html$', '', name)), None)
-        assert len(about) <= 3 and items[:half] == about + cards[:12 - len(about)], name
-        assert (about and html.unescape(about[0]) in here) if here else True, name
+        about = [item for item in items[:half] if item not in cards]          # 📝 what this page is: its description, a sentence per item
+        assert 1 <= len(about) <= 3 and items[:half] == about + cards[:12 - len(about)], name
         assert '<ul class="ui-world-rows ui-world-spots"></ul>' in page and 'data-fav' not in page, name   # ☰ this page's own: the script lists it
         assert page.count('data-scroll="top"') == page.count('data-scroll="bottom"') == 1, name            # ⋯ ⬆️ ⬇️
         rows = [(place['href'], place['id']) for place in PAGES.tools_places(prefix)]                      # 🚪 every tool
@@ -417,42 +531,37 @@ def test_every_tool_page_carries_the_same_chrome_and_a_world_page_its_own():
             if href.startswith('https://'):
                 assert href == 'https://myon-bioinformatics.github.io/myon-bioinformatics/', href      # 🧭 another repository's Pages
                 continue
-            target = (SITE / name).parent / href
-            assert (target / 'index.html' if href.endswith('/') else target).resolve().is_file(), (name, href)
+            path = urlparse(href).path
+            target = (SITE / name).parent / path
+            assert (target / 'index.html' if path.endswith('/') else target).resolve().is_file(), (name, href)
         doors = re.findall(r'<option value="([^"]+)"( selected disabled)?>([^<]+)</option>', page[page.index('<div class="ui-door-foot">'):page.index(module[1])])
-        assert doors[0] == (f'{prefix}index.html#tools', '', '🏠 Tools') and [href for href, _, _ in doors[1:1 + len(rows)]] == [href for href, _ in rows], name   # 🚪 = 🏠 + the tools
-        here = [(href, words) for href, mark, words in doors if mark]              # the door you came in by: this very page
-        assert len(here) == 1 and ((SITE / name).parent / here[0][0]).resolve() in ((SITE / name).resolve(), (SITE / name).parent.resolve()), (name, here)
-        assert len(doors) == 1 + len(rows) + (here[0][1].startswith('📌 ')), name   # 📌 a page that is no tool of the cards is its own door
-        assert len({words.split(' ')[0] for _, _, words in doors}) == len(doors), name                    # one emoji, one page
-    maps = (SITE / 'tools/maps/index.html').read_text(encoding='utf-8')            # 🗼 an emoji a page adds for its own use
-    assert '>🗼</summary>' in maps and '<li><a href="./tokyo.html">🗼 パラレル東京</a></li>' in maps
-    assert '>🗼</summary>' not in (SITE / 'tools/gif/index.html').read_text(encoding='utf-8')
+        front = [prefix + door['href'][2:] if door['href'].startswith('./') else door['href'] for door in PAGES.front_doors()]
+        assert doors[0] == (f'{prefix}index.html#tools', '', '🏠 Tools') and [href for href, _, _ in doors[1:]] == front, name   # 🚪 = 🏠 + every page one step from the front page
+        assert {href for href, _ in rows} <= set(front) and not any(mark for _, mark, _ in doors), name   # 🧰 each #panel is a door; the screen marks the open one
+        foot = page[page.index('<div class="ui-door-foot">'):page.index(module[1])]                  # 🧭 named by the headings above its link
+        assert '<optgroup label="🧰 Tools">' in foot and f'<option value="{prefix}tools/#tokyo">🪐 仮想・拡張エリア › 🗼 パラレル東京</option>' in foot, name
+        assert '<optgroup label="🚀 Projects">' in foot and '<option value="https://myon-bioinformatics.github.io/Aoi/">Aoi › 🌐 Pages</option>' in foot, name
+        assert {urlparse(href).fragment for href, _ in rows if href.startswith('../tools/#')} <= {*re.findall(r'<section id="([^"]+)"[^>]*\bdata-ui-view', full),
+                                                                                                *' '.join(re.findall(r'\bdata-routes="([^"]*)"', full)).split(), *PageParser.of(full).ids}, name
+        assert len({place['label'].split(' ')[0] for place in PAGES.tools_places(prefix)}) == len(rows), name   # one emoji, one panel (a project's links share theirs)
+    screen = (SITE / PAGES.SHELL_PAGE).read_text(encoding='utf-8')                  # 🔗 an emoji a page adds for its own use: the front page's
+    assert '>🔗</summary>' in (SITE / 'index.html').read_text(encoding='utf-8') and '>🔗</summary>' not in screen
+    assert 'aria-label="パラレル都市"' not in screen                                 # 🧰 the screen adds none: 🚪 lists every place
 
 
-def test_html_import_csp_names_the_face_chrome_and_door_modules_and_nothing_else():
-    import pysaiyanweboo as ui
-    world = PAGES._world()
-    html = (SITE / PAGES.HTML_IMPORT_PAGE).read_text(encoding='utf-8')
-    chrome, doors = ui.module_csp_hash(world.SHELL_JS + 'bindChrome();\n'), ui.module_csp_hash(PAGES.tools_door(ui)[2])
-    face = ui.module_csp_hash(ui.component_parts('gaze-avatar')['js'])                    # 🫧 the header's round face is a module too
-    assert f"script-src 'self' {face} {chrome} {doors}; style-src 'self' 'unsafe-inline';" in html
-    assert html.count("'sha256-") == 3 and "'unsafe-inline'; img-src" in html and "connect-src 'none'" in html
-    strict = ('<!doctype html><html><head><meta\n http-equiv="Content-Security-Policy"\n content="default-src \'none\'; script-src \'self\'; '
-              'style-src \'self\'; img-src \'self\' data:"\n/><title>s</title></head><body data-ui-theme="green"><main><h1>s</h1></main></body></html>')
-    built = PAGES.add_back_nav(strict, 'tools/image-studio/index.html')        # Ironmate's studios: neither inline scripts nor inline styles
-    sheets = re.findall(r'<style>(.*?)</style>', built, re.S)
-    assert sheets[0].startswith(ui.component_parts('gaze-avatar')['css']) and len(sheets) == 3
-    assert [sheet[:27] for sheet in sheets[1:]] == ['.ui-chrome{--ui-bg:#0d1117;', '.ui-door-foot{--ui-bg:#0d11'] and '@layer' not in sheets[1]   # their own colours
-    assert (f"script-src 'self' {face} {chrome} {doors}; style-src 'self' {' '.join(ui.module_csp_hash(sheet) for sheet in sheets)}; "
-            "img-src 'self' data:\"") in built
-    assert built.count("'sha256-") == 6 and ' style="' not in built and PAGES.add_back_nav(built, 'tools/image-studio/index.html') == built   # no style attribute
-    assert html.count('<script') == 4 and '<script type="module" src="./extract.mjs"></script>' in html
+def test_html_import_keeps_its_own_csp_in_its_frame():
+    html = shell_frame('html-import')                                                     # 🖼️ framed: its CSP is its own, the screen's chrome is outside it
+    assert re.search(r"script-src 'self'; style-src 'self' 'unsafe-inline';", html), re.findall(r'script-src[^;]*;', html)
+    assert "'sha256-" not in html and "'unsafe-inline'; img-src" in html and "connect-src 'none'" in html
+    assert html.index('<base href="./html-import/">') < html.index('Content-Security-Policy')   # 🖼️ the frame's base and #link fix come before it
+    assert html.count('<script') == 2 and '<script type="module" src="/tools/html-import/extract.mjs"></script>' in html
 
 
 def test_door_to_door_in_chromium_with_a_gif():
     """🚪 PySaiyanWeBoo's Door-to-Door on the tool pages, in Chromium: only its pull-down is drawn, in a 56px row at the window's foot;
-    it shows the page you are on, goes where you choose, follows the browser's own way back, and 🏠 leads to the cards. Nothing is kept.
+    it shows the page you are on, goes where you choose (a place under two headings too: 🪐 仮想・拡張エリア › 🏫 学校), follows the
+    browser's own way back and 🛗 the world's lift (one list: area › floor), and 🏠 leads to the cards. Nothing is kept. On every
+    view the header and the foot are the home view's (a joined tool's styles do not reach them).
     Frames go to test-results/door-to-door/door-to-door-pulldown-<UTC>.gif."""
     sync_api = pytest.importorskip('playwright.sync_api')
     ui = pytest.importorskip('pysaiyanweboo')
@@ -468,6 +577,13 @@ def test_door_to_door_in_chromium_with_a_gif():
     threading.Thread(target=server.serve_forever, daemon=True).start()
     base, errors = f'http://127.0.0.1:{server.server_port}/', []
     shown = "() => document.querySelector('.ui-door-foot [data-door-select]').selectedOptions[0].textContent"
+    rows = "() => [...document.querySelectorAll('.ui-chrome .ui-world-spots a')].map(a => [a.textContent, a.getAttribute('href')])"
+    reached = ("s => { const n = document.querySelector(s), r = n.getBoundingClientRect(), top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);"
+               " return n === top || n.contains(top) }")
+    frame = ("() => ['.ui-chrome', '.ui-chrome summary', '.ui-chrome button', '.ui-door-foot', '.ui-door-foot label', '.ui-door-foot select', '.ui-door-foot a'].map(s => {"
+             " const n = document.querySelector(s), r = n.getBoundingClientRect(), c = getComputedStyle(n);"       # its box and what a stray rule would change
+             " return [s, Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height), c.fontSize, c.fontFamily, c.lineHeight, c.margin, c.padding, c.color, c.display] })")
+    lift = '[data-world-space]:not([hidden]) .ui-world-goto'
     try:
         with sync_api.sync_playwright() as playwright:
             browser = playwright.chromium.launch(channel='chromium')
@@ -475,37 +591,76 @@ def test_door_to_door_in_chromium_with_a_gif():
                 for width, height in ((392, 848), (1280, 800)):                   # a phone and a desktop: one row at the window's foot
                     page = browser.new_page(viewport={'width': width, 'height': height})
                     page.on('pageerror', lambda error: errors.append(str(error)))
-                    page.goto(base + 'tools/maps/')
+                    page.goto(base + 'tools/#maps')
                     page.wait_for_selector('#door[data-door_ready]')
                     foot, select = page.locator('.ui-door-foot').bounding_box(), page.locator('.ui-door-foot [data-door-select]')
                     assert (foot['x'], foot['width'], round(foot['y'] + foot['height'])) == (0, width, height) and foot['height'] <= 64, foot
-                    assert select.bounding_box()['height'] == 40 and page.evaluate(shown) == '🗺️ 地図URLを作成 (current)'
+                    assert select.bounding_box()['height'] == 40 and page.evaluate(shown) == '📍 地図URL・座標ピン留め'
                     visible = page.evaluate("[...document.querySelectorAll('.ui-door-foot .ui-door *')].filter(e => e.offsetParent && e.tagName !== 'OPTION' && e.getBoundingClientRect().width > 1).map(e => e.tagName)")
                     assert visible == ['LABEL', 'SPAN', 'SELECT'], visible                 # 🚪 and the pull-down (compact): no panel
                     assert page.evaluate('document.documentElement.scrollWidth - document.documentElement.clientWidth') == 0
+                    assert page.evaluate(rows)[:2] == [['📍📍 地図URL・座標ピン留め', '#maps'], ['地点', '#maps-part-1']]   # ☰ the open tool, then its sections
+                    page.goto(base + 'tools/#gif')                                # a tool shorter than the window: the foot stays at the window's foot,
+                    page.wait_for_function(shown + " === '🎞 GIF工房'")
+                    foot = page.locator('.ui-door-foot').bounding_box()
+                    assert round(foot['y'] + foot['height']) == height and page.evaluate(rows) == [['📍🎞 GIF工房', '#gif']], foot
+                    assert page.evaluate(reached, '.ui-chrome [data-menu="spots"] > summary')   # off ☰ (at a desktop's side)
+                    page.goto(base + 'tools/#worlds')                             # 🪐 the world's own sheet does not hide ☰'s rows
+                    page.wait_for_function(shown + " === '🪐 仮想・拡張エリア'")
+                    page.click('.ui-chrome [data-menu="spots"] > summary')
+                    assert page.evaluate(rows)[0] == ['📍🪐 仮想・拡張エリア', '#worlds'] and page.locator('.ui-chrome .ui-world-spots a').first.bounding_box()['height'] > 0
+                    if width == 392:                                              # 🧱 every view under the same header and foot: a tool's own styles stay its own
+                        page.goto(base + 'tools/#home')
+                        page.wait_for_function(shown + " === '🏠 Tools'")
+                        names = page.evaluate("[...document.querySelectorAll('section[data-ui-view]')].map(view => view.id).filter(name => name !== 'home')")
+                        home = page.evaluate(frame)
+                        for name in names:
+                            page.evaluate("name => uiViews.show(document.getElementById(name))", name)
+                            page.wait_for_function("name => !document.getElementById(name).hidden && uiViews.current === name", arg=name)
+                            page.evaluate('scrollTo(0, 0)')
+                            assert page.evaluate(frame) == home, name
                     page.close()
                 page = browser.new_page(viewport={'width': 560, 'height': 480})
                 page.on('pageerror', lambda error: errors.append(str(error)))
-                page.goto(base + 'tools/gif/')
+                page.goto(base + 'tools/#gif')
                 page.wait_for_selector('#door[data-door_ready]')
                 cam = world.Camera(page)
-                assert page.evaluate(shown) == '🎞 GIF工房 (current)'
+                page.wait_for_function(shown + " === '🎞 GIF工房'")             # 🧰 the screen's panel: the pull-down shows where you are
                 cam.hold(900)
                 page.locator('.ui-door-foot [data-door-select]').select_option(label='🌊 流れの実験室')
-                page.wait_for_url(base + 'tools/flow/')
-                page.wait_for_selector('#door[data-door_ready]')
-                assert page.evaluate(shown) == '🌊 流れの実験室 (current)'
-                assert page.locator('.ui-chrome .ui-world-spots a').first.text_content().startswith('📍')   # the chrome's ☰ is this page's own
+                page.wait_for_url(base + 'tools/#flow')
+                page.wait_for_function(shown + " === '🌊 流れの実験室'")
+                assert page.evaluate(rows)[:2] == [['📍🌊 流れの実験室', '#flow'], ['🏛️ モニアック式の実験台', '#flow-heading']]   # the chrome's ☰ is the open tool's own
+                page.click('.ui-chrome [data-menu="spots"] > summary')
+                cam.hold(900)
+                page.click('.ui-chrome [data-menu="spots"] > summary')
                 assert not page.evaluate("[...document.querySelectorAll('.ui-chrome .ui-world-spots a')].some(a => a.pathname !== location.pathname)")
                 cam.hold(900)
                 page.go_back()                                                    # ← the browser's own way back: the pull-down follows
-                page.wait_for_url(base + 'tools/gif/')
-                page.wait_for_function(shown + " === '🎞 GIF工房 (current)'")
+                page.wait_for_url(base + 'tools/#gif')
+                page.wait_for_function(shown + " === '🎞 GIF工房'")
                 cam.hold(700)
                 page.locator('.ui-door-foot [data-door-select]').select_option(label='🌊 流れの実験室')       # the same door again still opens
-                page.wait_for_url(base + 'tools/flow/')
-                page.wait_for_selector('#door[data-door_ready]')
+                page.wait_for_url(base + 'tools/#flow')
+                page.wait_for_function(shown + " === '🌊 流れの実験室'")
                 cam.hold(600)
+                page.locator('.ui-door-foot [data-door-select]').select_option(label='🪐 仮想・拡張エリア › 🏫 学校')   # a place two headings down
+                page.wait_for_url(base + 'tools/#school')
+                page.wait_for_function(shown + " === '🪐 仮想・拡張エリア › 🏫 学校'")
+                page.locator('#school-map .ui-world-pick-grid [data-emoji]').first.click()
+                page.locator(lift).scroll_into_view_if_needed()
+                assert page.locator(lift).evaluate('lift => lift.selectedOptions[0].textContent') == '🏫 学校 › 教室'
+                cam.hold(900)
+                page.locator(lift).select_option(label='🌍 村 › 🌲 森')            # 🛗 one list: another area's floor
+                page.wait_for_url(base + 'tools/#world')
+                page.wait_for_function(shown + " === '🪐 仮想・拡張エリア'")       # 🌍 the village is the card's own row
+                page.locator(lift).scroll_into_view_if_needed()
+                assert page.locator(lift).evaluate('lift => lift.selectedOptions[0].textContent') == '🌍 村 › 🌲 森'
+                cam.hold(900)
+                page.locator(lift).select_option(label='🗼 パラレル東京')          # 🛗 an area: 🚪 follows
+                page.wait_for_function(shown + " === '🪐 仮想・拡張エリア › 🗼 パラレル東京'")
+                page.locator(lift).scroll_into_view_if_needed()
+                cam.hold(900)
                 page.locator('.ui-door-foot [data-door-select]').select_option(label='🏠 Tools')
                 page.wait_for_url(base + 'index.html#tools')
                 cam.hold(700)
@@ -521,17 +676,218 @@ def test_door_to_door_in_chromium_with_a_gif():
     target['door-to-door-pulldown'].write_bytes(gif)
 
 
-def test_every_tool_page_has_the_same_back_link_first_in_main():
-    import re
-    for page in (SITE / name for name in TOOL_PAGES):
-        html = page.read_text(encoding="utf-8")
-        main = re.search(r"<main[^>]*>", html)
-        assert main, page
-        after = html[main.end():]
-        assert after.startswith('<nav class="ui-back" aria-label="関連リンク" data-ui-back data-testid="portfolio-back">'
-                                '<p class="ui-links"><a href="../../index.html#tools">← 🧰 Tools</a>'), page
-        assert html.count('data-ui-back') == 1, page
-        assert "Back to portfolio" not in html, page
+def test_chat_worker_recovers_after_failure_and_releases_page_resources(tmp_path):
+    """The page uses the published worker client, retries only a later command, and releases workers/blob URLs."""
+    import shutil
+
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("Node is required for the worker lifecycle contract")
+    shared = tmp_path / "vendor/web-ui/js"
+    shared.mkdir(parents=True)
+    shutil.copyfile(SITE / PAGES.ASSET_BASE / "js/async-task.js", shared / "async-task.js")
+    (tmp_path / "chat.mjs").write_text(PAGES.CHAT_JS, encoding="utf-8")
+    script = tmp_path / "check.mjs"
+    script.write_text(r'''
+import assert from "node:assert/strict";
+const events = new Map(), workers = [], urls = new Set();
+globalThis.addEventListener = (name, callback) => events.set(name, callback);
+URL.createObjectURL = () => { const url = "blob:" + workers.length; urls.add(url); return url; };
+URL.revokeObjectURL = url => urls.delete(url);
+globalThis.Worker = class extends EventTarget {
+  messages = []; terminated = 0;
+  constructor() { super(); workers.push(this); }
+  postMessage(data) {
+    this.messages.push(data);
+    const [id, name, args] = data;
+    if (name === "boot") queueMicrotask(() => this.dispatchEvent(new MessageEvent("message", {data: workers.length === 1
+      ? [id, "first boot failed"] : [id, null, {python: "test", files: 1}]})));
+    else if (args[0] !== "pending") queueMicrotask(() => this.dispatchEvent(new MessageEvent("message", {data: [id, null, args[0]]})));
+  }
+  terminate() { this.terminated++; }
+};
+const input = new EventTarget(), status = {textContent: "loading"};
+const chat = {box: {id: "tools-chat"}, ready(value = true) { this.canSend = value; }, status(value) { status.textContent = value; }};
+const talk = {open: true, querySelector: selector => selector === "[data-chat-input]" ? input : status};   // 💬 the header's chat, open as the script runs
+globalThis.webUiChat = {bindChat: () => [chat]};
+globalThis.uiViews = {current: "home"};
+globalThis.location = {href: "https://portfolio.test/tools/", hash: "", search: ""};
+const config = {runtime: {pyodide: "https://runtime.test/", wllama: "https://model.test/", model: "model"}, sources: "chat/sources.json", index: "../media/chat/index.json", base: "../media/chat/"};
+globalThis.document = {
+  documentElement: {dataset: {}}, addEventListener() {}, querySelectorAll: () => [], getElementById: () => null,
+  querySelector: selector => selector === "#chat-config" ? {textContent: JSON.stringify(config)} : talk,
+};
+const settled = () => new Promise(resolve => setImmediate(resolve));
+await import("./chat.mjs");
+await settled();
+assert.equal(workers.length, 1); assert.equal(workers[0].terminated, 1);
+assert.equal(chat.canSend, true); assert.match(status.textContent, /送信で再試行/);
+assert.equal(urls.size, 0); assert.equal(document.documentElement.dataset.chatReady, undefined);
+assert.equal(await chat.respond("next command"), "next command");
+assert.equal(workers.length, 2); assert.equal(urls.size, 0);
+assert.equal(document.documentElement.dataset.chatReady, "true");
+assert.deepEqual(workers[1].messages.map(data => data[1]), ["boot", "reply_html"]);
+const lost = chat.respond("pending"), rejected = assert.rejects(lost, /Worker communication failed/);
+await settled(); workers[1].dispatchEvent(new Event("messageerror")); await rejected;
+assert.equal(workers[1].terminated, 1); assert.equal(document.documentElement.dataset.chatReady, undefined);
+assert.equal(workers.length, 2); // a failed command is never replayed
+assert.equal(await chat.respond("retry explicitly"), "retry explicitly");
+assert.equal(workers.length, 3);
+const leaving = chat.respond("pending"), aborted = assert.rejects(leaving, {name: "AbortError"});
+await settled(); events.get("pagehide")(); await aborted;
+assert.equal(workers[2].terminated, 1); assert.equal(urls.size, 0);
+events.get("pageshow")({persisted: true}); await settled();
+assert.equal(workers.length, 4); assert.equal(document.documentElement.dataset.chatReady, "true");
+events.get("pagehide")(); assert.equal(workers[3].terminated, 1);
+''', encoding="utf-8")
+    subprocess.run([node, str(script)], check=True, timeout=15)
+
+
+def test_the_front_page_carries_the_same_chat_in_its_header():
+    """💬 The front page's header holds the same chat as the screen's: what answers is told where things are from the root. 🐍 does
+    not start while the front page is idle (only the screen's 🏠 does that); a hand on 💬 starts it."""
+    sync_api = pytest.importorskip('playwright.sync_api')
+    import functools, threading
+    from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+
+    front = (SITE / 'index.html').read_text(encoding='utf-8')
+    assert front.count('data-menu="chat"') == 1 and '<section class="ui-chat" id="tools-chat" data-ui-chat' in front
+    assert json.loads(re.search(r'id="chat-config">(.*?)</script>', front).group(1)) == {
+        'runtime': CHAT.RUNTIME, 'index': 'media/chat/index.json', 'base': 'media/chat/', 'sources': PAGES.CHAT_SOURCES}
+    client = f'./{PAGES.ASSET_BASE}js/async-task.js'
+    assert f'import {{workerClient}} from "{client}"' in front and (SITE / client).is_file()
+    assert front.count(PAGES.CHAT_JS.partition('\n')[2] + '</script></body>') == 1                    # the screen's script, but for that address
+
+    class Quiet(SimpleHTTPRequestHandler):
+        def log_message(self, *args):
+            pass
+
+    server = ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Quiet, directory=str(SITE)))
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        with sync_api.sync_playwright() as playwright:
+            browser = playwright.chromium.launch(channel='chromium')
+            try:
+                page, seen = browser.new_page(viewport={'width': 390, 'height': 740}), []
+                page.route(lambda url: url.startswith('https://'), lambda r: r.abort())                # (badges and the like: not this test's)
+                page.route(lambda url: url.startswith(CHAT.RUNTIME['pyodide']), lambda r: (seen.append(r.request.url.rpartition('/')[2]), r.fulfill(
+                    content_type='text/javascript', headers={'Access-Control-Allow-Origin': '*'}, body='export const loadPyodide = () => new Promise(() => {});')))
+                page.goto(f'http://127.0.0.1:{server.server_port}/index.html')
+                page.wait_for_selector('.ui-chrome[data-js]')
+                page.wait_for_timeout(800)
+                status = "document.querySelector('.ui-chrome [data-chat-status]').textContent"
+                assert seen == [] and page.evaluate(status).startswith('💤'), seen                    # idle: nothing starts here
+                page.hover('.ui-chrome [data-menu=chat] > summary')                                    # a hand on 💬: 🐍 starts in its room
+                page.wait_for_function(f"() => /Pyodide/.test({status})")
+                page.wait_for_timeout(300)
+                assert seen == ['pyodide.mjs'], seen
+                page.click('.ui-chrome [data-menu=chat] > summary')
+                page.wait_for_selector('.ui-chrome [data-chat-input]')
+                assert seen == ['pyodide.mjs'] and page.evaluate('location.hash') == ''
+            finally:
+                browser.close()
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
+@pytest.mark.parametrize('width', [390, 1280])
+def test_chat_in_chromium_loads_model_only_after_submit(width):
+    """Use a 1-byte model response to observe requests without downloading the real model."""
+    sync_api = pytest.importorskip('playwright.sync_api')
+    import functools, threading
+    from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+
+    class Quiet(SimpleHTTPRequestHandler):
+        def log_message(self, *args):
+            pass
+
+    python = """export const loadPyodide = async () => ({
+      FS: {mkdirTree(){}, writeFile(){}}, runPython(){return '3.test'},
+      pyimport(){return {configure(){}, ask_messages: {callKwargs(){return '[]'}}, ask_tools(){return '[]'},
+        ask_html: {callKwargs(){return '<p>Model answered</p>'}},
+        reply_html: {callKwargs(){return '<p>Python answered</p>'}}}}   // 📍 a message goes with what is open beside the chat (kwargs)
+    });"""
+    engine = """export class Wllama {
+      async loadModelFromUrl(url){await (await fetch(url)).arrayBuffer()}
+      async createChatCompletion({onData}){onData({choices:[{delta:{content:'Model answered'}}]})}
+      isMultithread(){return false}
+      isSupportWebGPU(){return false}
+    }"""
+    server = ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Quiet, directory=str(SITE)))
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    base = f'http://127.0.0.1:{server.server_port}/tools/'
+    try:
+        with sync_api.sync_playwright() as playwright:
+            browser = playwright.chromium.launch(channel='chromium')
+            try:
+                context = browser.new_context(viewport={'width': width, 'height': 740})
+                context.add_init_script(f"""localStorage.setItem('portfolio-llm', {json.dumps(CHAT.RUNTIME['model'])});
+                  navigator.storage.estimate = async () => ({{usage: 6e8, quota: 1e10}});""")
+                page, models, pyodide = context.new_page(), [], []
+                cors = {'Access-Control-Allow-Origin': '*'}
+                page.route(lambda u: u.startswith(CHAT.RUNTIME['pyodide']), lambda r: (
+                    pyodide.append(r.request.url), r.fulfill(content_type='text/javascript', headers=cors, body=python)))
+                page.route(lambda u: u.startswith(CHAT.RUNTIME['wllama']), lambda r: r.fulfill(
+                    content_type='text/javascript' if r.request.url.endswith('.js') else 'application/wasm',
+                    headers=cors, body=engine if r.request.url.endswith('.js') else ''))
+                page.route(CHAT.RUNTIME['model'], lambda r: (
+                    models.append(r.request.url), r.fulfill(content_type='application/octet-stream', headers=cors, body=b'x')))
+                page.goto(base)
+                page.wait_for_function("document.documentElement.dataset.chatReady === 'true'")
+                drawer = page.locator('.ui-chrome [data-menu=chat]')
+                assert len(pyodide) == 1 and not drawer.evaluate('el => el.open')
+                assert page.evaluate("performance.getEntriesByType('resource').every(e => !e.name.includes('pyodide'))")
+                page.locator('#home a[href$="#chat"]').click()
+                box = drawer.locator('[data-chat-input]')
+                sync_api.expect(box).to_be_visible()
+                assert models == []
+                box.fill('/a')
+                example = page.locator('[data-chat-say^="/ask"]').first
+                example.hover()
+                example.dispatch_event('touchstart')
+                example.focus()
+                # Complete a plain Python request to flush UI events without asking for a model.
+                box.fill('ordinary text')
+                box.press('Enter')
+                sync_api.expect(page.get_by_text('Python answered', exact=True)).to_be_visible()
+                assert models == []
+                box.fill('/ask first question')
+                box.press('Enter')
+                answer = page.get_by_text('Model answered', exact=True)
+                sync_api.expect(answer).to_have_count(1)
+                assert models == [CHAT.RUNTIME['model']]
+                box.fill('/ask another question')
+                box.press('Enter')
+                sync_api.expect(answer).to_have_count(2)
+                assert models == [CHAT.RUNTIME['model']] and len(pyodide) == 1
+            finally:
+                browser.close()
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
+def test_tools_shell_has_one_normalized_return_link():
+    from html.parser import HTMLParser
+    from urllib.parse import urljoin
+
+    class Anchors(HTMLParser):
+        def __init__(self):
+            super().__init__()
+            self.targets = []
+
+        def handle_starttag(self, tag, attrs):
+            attrs = dict(attrs)
+            if tag == "a" and "href" in attrs:
+                self.targets.append(urljoin("https://example.test/tools/index.html", attrs["href"]))
+
+    page = (SITE / PAGES.SHELL_PAGE).read_text(encoding="utf-8")
+    parser = Anchors()
+    parser.feed(page)
+    assert parser.targets.count("https://example.test/index.html#tools") == 1
+    assert 'data-testid="portfolio-back"' not in page
+    assert '<a class="ui-world-home" href="../index.html#tools"' in page
 
 
 # ═══ 🐍 front page (scripts/front_page.py) ═══════════════════════════════════════════════════════════════════════
@@ -617,12 +973,17 @@ def test_front_page_ai_highlight_templates_have_the_same_slots_in_every_notation
 
 
 def test_front_page_offers_the_shared_colour_themes_and_embeds_no_unsafe_json():
+    """⚙️ holds both: 🎨 the site's colours (the chrome's, so tools/ shares the choice) and 🧾 this page's display mode; the header has neither."""
     front = _front()
     ui = pytest.importorskip('pysaiyanweboo')
-    page = front.document()
+    page = PAGES.render_front()['index.html'].decode('utf-8')
+    settings = page[page.index('data-menu="settings"'):page.index('data-menu="spots"')]
     for name in ui.theme_palettes():
-        assert f'<option value="{name}">' in page and f'body[data-ui-theme="{name}"]' in page, name
+        assert f'<option value="{name}">' in settings and f'body[data-ui-theme="{name}"]' in page, name
     assert set(front.MODES) == {'modern', 'xml-like', 'json', 'markdown', 'github-like'}
+    assert re.findall(r'<option value="([a-z-]+)">', settings[settings.index('data-chrome-choice="mode"'):]) == list(front.MODES)
+    assert 'id="theme-select"' not in page and 'id="view-mode-select"' not in page
+    page = front.document()
     data = page[page.index('id="projects-data">') + len('id="projects-data">'):]
     assert '<' not in data[:data.index('</script>')]                                     # nothing can close the script element early
 
@@ -689,8 +1050,8 @@ def canonical_data_errors(profile: dict, projects: list, catalog: dict, registry
             errors.append(f"repository service URL drift for {name}: {repository_url} != {repo['url']}")
         prefix = f'https://myon-bioinformatics.github.io/{name}/'
         # 🧰 a tool built here from this repository lives at its feature route (TOOL_SOURCES), not at the repository's name
-        built_here = tuple(f'https://myon-bioinformatics.github.io/{folder}/{entry}' for repository, folder, entries
-                           in PAGES.TOOL_SOURCES.values() if repository == f'myon-bioinformatics/{name}' for entry in entries)
+        built_here = tuple(f'https://myon-bioinformatics.github.io/tools/#{card["id"]}' for card in PAGES._front_module().PORTAL
+                           if card.get('build', {}).get('repository') == f'myon-bioinformatics/{name}')
         for service_name, service in group.items():
             if not isinstance(service, dict):
                 errors.append(f'invalid service entry at services.projects.{name}.{service_name}')
@@ -733,12 +1094,18 @@ class PageParser(HTMLParser):
     def handle_starttag(self, tag, attrs):
         values = dict(attrs)
         self.ids.update([values["id"]] if "id" in values else [])
+        self.ids.update((values.get("data-routes") or "").split())           # 🖼️ the #sections a framed panel holds
         self.links += [values] if tag == "link" else []
         self.metas.update({values["name"]: values.get("content")} if tag == "meta" and "name" in values else {})
         self.refs += [values[key] for key in ("href", "src") if values.get(key)]
         self._in_title = tag == "title"
     def handle_endtag(self, tag):
         self._in_title = False
+    @classmethod
+    def of(cls, text):
+        parser = cls()
+        parser.feed(text)
+        return parser
     def handle_data(self, data):
         self.title += data if self._in_title else ""
 
@@ -793,7 +1160,7 @@ def test_home_screen_index_head_matches_the_manifest():
 
 
 def test_home_screen_tool_page_shortcuts_open_that_page_and_show_an_icon():
-    for name in TOOL_PAGES:
+    for name in (PAGES.SHELL_PAGE,):
         page = parse_page(SITE / name)
         # 🔗 With the portfolio manifest linked, Android would open index.html instead of this page.
         assert not rel_links(page, "manifest"), name
@@ -801,21 +1168,20 @@ def test_home_screen_tool_page_shortcuts_open_that_page_and_show_an_icon():
         assert label == page.metas["application-name"] and len(label) <= 12, (name, label)
         for rel in ("icon", "apple-touch-icon"):
             [icon] = rel_links(page, rel)
-            if icon["href"].startswith("/tools/mcp/execution/"):   # the lab artwork, built here at deploy time (--record-tools)
-                continue
             png_size((SITE / name).parent / icon["href"])
-    assert "img-src 'self'" in (SITE / TOOL_PAGES[0]).read_text(encoding="utf-8")   # its CSP lets the icons load
+    assert "img-src 'self'" in shell_frame('html-import')   # 🖼️ the framed HTML import's CSP lets images load
 
 
 def test_home_screen_every_local_link_and_asset_resolves():
-    for name in ("index.html", *TOOL_PAGES):
+    for name in ("index.html", PAGES.SHELL_PAGE):
         page = parse_page(SITE / name)
         for ref in page.refs:
             url = urlparse(ref)
-            if url.scheme or ref.startswith("/"):                   # 🌐 other sites, or the lab's Pages on this host
-                assert url.scheme == "https" or ref.startswith("/tools/mcp/execution/"), (name, ref)
+            if url.scheme:                                            # 🌐 other sites
+                assert url.scheme == "https", (name, ref)
                 continue
-            target = ((SITE / name).parent / url.path).resolve() if url.path else SITE / name
+            base = SITE if url.path.startswith("/") else (SITE / name).parent
+            target = (base / url.path.lstrip("/")).resolve() if url.path else SITE / name
             target = target / "index.html" if target.is_dir() else target
             assert target.is_file(), (name, ref)
             if url.fragment and target.suffix == ".html":
@@ -877,7 +1243,7 @@ def test_home_screen_in_chromium_with_a_gif():
             #    An icon served by another repository's Pages shows as 🌐; every label has to fit without "…".
             tiles = [("🍎 iOS", base + largest_icon(manifest)["src"], manifest["short_name"]),
                      ("🤖 Android", base + largest_icon(manifest)["src"], manifest["short_name"])]
-            for name in TOOL_PAGES:
+            for name in (PAGES.SHELL_PAGE,):
                 tool = parse_page(SITE / name)
                 [touch] = rel_links(tool, "apple-touch-icon")
                 local = not touch["href"].startswith("/")
@@ -901,33 +1267,15 @@ def test_home_screen_in_chromium_with_a_gif():
             assert page.title() == manifest["name"]
             frames.append((page.screenshot(), "👆 start_url → " + page.title()))
 
-            probe.goto(base + "tools/html-import/")                  # no external requests: its CSP allows none
+            probe.goto(base + "tools/")                              # 🧰 the one screen
             assert probe.context.new_cdp_session(probe).send("Page.getAppManifest")["url"] == ""   # its shortcut opens this page
             icons = probe.evaluate("""() => [...document.querySelectorAll('link[rel~="icon"], link[rel="apple-touch-icon"]')].map(l => l.href)""")
-            assert probe.evaluate(load, icons) == ["32x32", "170x170"]  # the CSP (img-src 'self') lets both load
-            page.goto(base + "tools/html-import/")
-            frames.append((page.screenshot(), "📄 " + page.title() + " · no manifest · icons 32x32 170x170"))
-            page.get_by_test_id("portfolio-back").get_by_role("link").click()
+            assert probe.evaluate(load, icons) == ["32x32", "170x170"]
+            page.goto(base + "tools/")
+            frames.append((page.screenshot(), "🧰 " + page.title() + " · no manifest · icons 32x32 170x170"))
+            page.locator(".ui-chrome a.ui-world-home").click()
             page.wait_for_url(base + "index.html#tools")
-            frames.append((page.screenshot(), "↩️ ← 🧰 Tools → index.html#tools"))
-
-            # 🧰📚 Every demo and project page opens without a script error, keeps its own shortcut, shows the portfolio icons and has the way back.
-            demos = browser.new_page(viewport={"width": 392, "height": 840}, is_mobile=True, has_touch=True)
-            errors = []
-            demos.on("pageerror", lambda error: errors.append(str(error)))
-            demo_cdp = demos.context.new_cdp_session(demos)
-            for name in [n for n in TOOL_PAGES if n.startswith("tools/demos/")]:
-                demos.goto(base + name)
-                assert demo_cdp.send("Page.getAppManifest")["url"] == "", name
-                icons = demos.evaluate("""() => [...document.querySelectorAll('link[rel~="icon"], link[rel="apple-touch-icon"]')].map(l => l.href)""")
-                assert demos.evaluate(load, icons) == ["32x32", "170x170"], name
-                assert demos.get_by_test_id("portfolio-back").get_by_role("link").get_attribute("href") == "../../index.html#tools", name
-                assert errors == [], (name, errors)
-                frames.append((demos.screenshot(), f"🧰 {demos.title()} · {parse_page(SITE / name).metas['apple-mobile-web-app-title']}"))
-                run = demos.get_by_role("heading", name="▶ 実行例")
-                if run.count():                                     # ▶ the recorded run, on a frame of its own
-                    run.evaluate("heading => heading.scrollIntoView({block: 'start'})")
-                    frames.append((demos.screenshot(), f"▶ {demos.title()} · {demos.locator('.ui-kv dd').nth(1).text_content()}"[:120]))
+            frames.append((page.screenshot(), "↩️ 🏠 → index.html#tools"))
 
             recorder = browser.new_page()
             recorder.set_content(ui.gif_recorder_document())
@@ -966,13 +1314,20 @@ def test_shared_contract(case, monkeypatch):
 
 
 def test_generated_page_is_current():
-    # Built by the site builder and hash-locked (web-ui-assets.lock.json), not kept in git.
+    # Built by the site builder from this repository's source (not kept in git, not in the lock: only the generator's assets are).
     import pysaiyanweboo as ui
     lock = json.loads((ROOT / 'web-ui-assets.lock.json').read_text(encoding='utf-8'))
-    served = (SITE / PAGES.HTML_IMPORT_PAGE).read_bytes()
-    assert served == PAGES.render_html_import(ui)[PAGES.HTML_IMPORT_PAGE]
-    assert hashlib.sha256(served).hexdigest() == lock['pages'][PAGES.HTML_IMPORT_PAGE]
-    assert PAGES.HTML_IMPORT_PAGE in (ROOT / '.gitignore').read_text(encoding='utf-8').splitlines()
+    built = PAGES.render_pages(ui)[PAGES.HTML_IMPORT].decode('utf-8')
+    mounted = shell_frame('html-import')
+    assert mounted is not None
+    # Compare the actual staged iframe body, allowing only the shell's documented link relocation.
+    body = re.search(r'<main\b[^>]*>.*?</main>', built, re.S)[0]
+    assert body.replace('href="../../docs/html-import.md"', 'target="_top" href="/docs/html-import.md"') in mounted
+    assert '<base href="./html-import/">' in mounted
+    assert 'Content-Security-Policy' in mounted
+    assert '<script type="module" src="/tools/html-import/extract.mjs"></script>' in mounted
+    assert PAGES.HTML_IMPORT not in lock['outputs'] and 'pages' not in lock
+    assert not (SITE / 'tools/html-import/index.html').exists()
 
 
 def test_fixture_oracles_are_explicit():
@@ -991,235 +1346,14 @@ def test_fixture_oracles_are_explicit():
     assert by_name['whitespace']['expected']['text'] == 'A B C'
 
 
-# ═══ 🧪 lab publication ═══════════════════════════════════════════════════════════════════════════════════
+# ═══ 💬 chat ═══════════════════════════════════════════════════════════════════════════════════════════
 
-spec = importlib.util.spec_from_file_location('mcp_lab', ROOT / '_src/tools/mcp_lab.py')
-module = importlib.util.module_from_spec(spec)
-sys.modules['mcp_lab'] = module  # the tests below import names from it
-spec.loader.exec_module(module)
-PUBLIC = SITE / 'tools/mcp'      # 🔌 built from the pinned lab checkout (.test-deps/mcp-toolcall-lab) when it is there
+def test_lab_pin_is_one_commit_for_both_ci_jobs():
+    """🔌 ci.yml's static and browser jobs check out the same lab commit: the code the chat's MCP server runs in the tests."""
+    refs = re.findall(r'repository: myon-bioinformatics/mcp-toolcall-lab\n\s+ref: ([0-9a-f]{40})', (ROOT / '.github/workflows/ci.yml').read_text())
+    assert len(refs) == 2 and len(set(refs)) == 1, refs
+    assert 'mcp-toolcall-lab' not in (ROOT / '.github/workflows/html-import.yml').read_text()     # 🐳 the Docker contract builds no lab
 
-
-@needs_lab
-def test_lab_tools_are_built_from_the_lab_commit_with_actions_as_the_report():
-    commit = json.loads(_RECEIPT.read_text(encoding='utf-8'))['commits']['mcp-toolcall-lab']
-    page = (PUBLIC / 'index.html').read_text()
-    for control in ('pages-wiki-form', 'pages-pixiv-source-form', 'pages-pixiv-extract-submit'):
-        assert control in page
-    assert f'mcp-toolcall-lab/commit/{commit}' in page and f'mcp-toolcall-lab@{commit[:7]}' in page
-    assert page.count(module.ACTIONS) >= 2 and 'data-testid="lab-actions-report"' in page   # 🧪 the banner and the report
-    assert 'Last Actions summary' not in page and '"verdict"' not in page
-    assert (PUBLIC / 'LICENSE').is_file()
-    published = {path.name for path in PUBLIC.iterdir() if path.is_file()}
-    assert published == {*module.FILES, *module.OPTIONAL, 'LICENSE', 'pixiv-markup.js', 'pixiv-panel.js', 'shared-navigation.mjs'}
-    assert not (ROOT / 'tools/mcp').exists()          # nothing of the lab is kept in git; the wrapper is _src/tools/mcp/
-
-
-def test_lab_pin_is_one_commit_across_workflows():
-    """🔌 ci.yml (static, browser) and html-import.yml (Docker) check out the same lab commit for --stage."""
-    refs = [ref for name in ('ci.yml', 'html-import.yml') for ref in re.findall(
-        r'repository: myon-bioinformatics/mcp-toolcall-lab\n\s+ref: ([0-9a-f]{40})', (ROOT / '.github/workflows' / name).read_text())]
-    assert len(refs) == 3 and len(set(refs)) == 1, refs
-
-
-def test_lab_rebuild_keeps_the_execution_lab_inside_it(tmp_path):
-    """🧮 The Tool Lab replaces tools/mcp/ but keeps tools/mcp/execution/ (its own tool, built or ⏸) as it was."""
-    package = tmp_path / 'lab/src/mcp_toolcall_lab'
-    package.mkdir(parents=True)
-    (package / '__init__.py').write_text('')
-    (package / 'stub_front.py').write_text(
-        "import pathlib, sys\nout = pathlib.Path(sys.argv[3]); out.mkdir(parents=True, exist_ok=True)\n"
-        "for name in ('pages-hash.js', 'pages-pixiv.js', 'source.js', 'build_meta.json', 'summary.json'): (out / name).write_text('{}')\n"
-        "(out / 'pages-wiki.js').write_text('var DEFAULT_TITLE = \"\";')\n"
-        "(out / 'index.html').write_text('<html><head></head><body><header>Lab</header><main></main></body></html>')\n")
-    (package / 'mcp_toolcall_lab_repository_diagnostics.py').write_text('')
-    (tmp_path / 'lab/LICENSE').write_text('MIT')
-    site = tmp_path / 'site'
-    kept = site / 'tools/mcp/execution/index.html'
-    kept.parent.mkdir(parents=True)
-    kept.write_text('execution')
-    receipt = PAGES.collect_tools(site, {'mcp-toolcall-lab': tmp_path / 'lab'}, {'mcp-toolcall-lab': '0' * 40})
-    assert receipt['made'] == ['mcp-toolcall-lab'], receipt
-    assert kept.read_text() == 'execution' and not (site / 'tools/mcp/summary.json').exists()
-    page = (site / 'tools/mcp/index.html').read_text()
-    assert page.count('data-testid="portfolio-back"') == 1 and 'mcp-toolcall-lab@0000000' in page and '🧪 MCP Lab' in page
-
-
-def test_lab_stage_checks_everything_before_writing(tmp_path):
-    built = tmp_path / 'built'; built.mkdir()
-    (built / 'index.html').write_text('<html><head></head><body><header>Lab</header></body></html>')
-    for name in module.FILES[1:]:
-        (built / name).write_text('var DEFAULT_TITLE = "x";' if name == 'pages-wiki.js' else '{}')
-    (built / 'mcp-toolcalls.jsonl').write_text('private log')
-    (tmp_path / 'LICENSE').write_text('MIT')
-    keep = lambda page, path: page
-    before = {path.name: path.read_bytes() for path in built.iterdir()}
-    with pytest.raises(ValueError):
-        module.stage_lab_tools(built, 'main', tmp_path, keep, lambda page, label: page)
-    assert {path.name: path.read_bytes() for path in built.iterdir()} == before
-    module.stage_lab_tools(built, '0' * 40, tmp_path, keep, lambda page, label: page)
-    assert not (built / 'mcp-toolcalls.jsonl').exists() and (built / 'LICENSE').read_text() == 'MIT'
-
-
-@needs_lab
-def test_transferred_javascript_extracts_source_and_preserves_view_routes():
-    import subprocess
-    js = r'''
-const assert = require('node:assert/strict');
-const pixiv = require(process.argv[1] + '/pages-pixiv.js');
-const route = require(process.argv[1] + '/pages-hash.js');
-const result = pixiv.extractSource({title:'Demo',sourceText:'Example original source text'});
-assert.equal(result.ok,true);
-assert.equal(result.title,'Demo');
-assert.ok(result.body.includes('Example original source text'));
-assert.equal(pixiv.extractSource({title:'Demo',sourceText:''}).ok,false);
-assert.equal(pixiv.parseSourceUrl('https://evil.example/history/Demo/1/source').ok,false);
-assert.equal(route.viewFromLocation('#wiki',''),'wiki');
-assert.equal(route.viewFromLocation('#pixiv',''),'pixiv');
-assert.equal(route.viewFromLocation('#pokemon',''),'pokemon');
-assert.equal(route.viewFromLocation('',''),'home');
-'''
-    subprocess.run(['node', '-e', js, str(PUBLIC)], cwd=ROOT, check=True)
-
-
-@needs_lab
-def test_shared_presentation_replaces_the_lab_styling():
-    page = (PUBLIC / 'index.html').read_text()
-    assert 'data-ui-theme="modern"' in page
-    assert 'href="terminal.css' not in page and not (PUBLIC / 'terminal.css').exists()
-    assert 'src="pages-hash.js' not in page
-    assert 'data-shared-ui="web-ui"' in page
-    assert 'font-family: inherit;' in page
-    assert 'generated into the local <code>terminal.css</code>' not in page and 'modern theme' in page
-
-
-def test_stage_reapplies_shared_runtime(tmp_path):
-    built = tmp_path / 'built'; built.mkdir()
-    (built / 'index.html').write_text('<html><head><link rel="stylesheet" href="terminal.css?v=1"></head><body><header>Demo</header>'
-                                      '<main class="term-page"><pre>Original report</pre></main><script src="pages-hash.js"></script></body></html>')
-    for name in module.FILES[1:]:
-        (built / name).write_text('var DEFAULT_TITLE = "";' if name == 'pages-wiki.js' else '{}')
-    (tmp_path / 'LICENSE').write_text('MIT')
-    module.stage_lab_tools(built, '0' * 40, tmp_path, lambda page, path: page, lambda page, label: page)
-    page = (built / 'index.html').read_text()
-    assert 'data-ui-theme="modern"' in page
-    assert '<pre class="ui-output">Original report</pre>' in page
-    assert (built / 'shared-navigation.mjs').is_file()
-
-
-def test_stage_preserves_consumer_niconico_panel_and_routes():
-    from mcp_lab import apply_shared_ui, NAVIGATION_BINDING
-    source = '''<html><head></head><body><header>Lab</header>
-    <a href="#pixiv" data-pages-nav="pixiv">Pixiv</a>
-    <section data-pages-view="pixiv"></section></body></html>'''
-    page = apply_shared_ui(source)
-    assert 'data-pages-nav="niconico"' in page
-    assert 'id="pages-niconico-results"' in page
-    assert '../niconico/search.js' in page
-    assert apply_shared_ui(page).count('data-pages-view="niconico"') == 1
-    assert b"niconico:'niconico'" in NAVIGATION_BINDING
-
-
-@needs_lab
-def test_built_lab_keeps_pokemon_panel_and_routes():
-    from mcp_lab import NAVIGATION_BINDING
-    page = (PUBLIC / 'index.html').read_text()
-    assert 'data-pages-nav="pokemon"' in page
-    assert 'data-pages-view="pokemon"' in page
-    assert 'data-source-fetch' in page
-    assert 'data-source-extract' in page
-    assert 'source.js' in page
-    assert (PUBLIC / 'source.js').is_file()
-    assert b"pokemon:'pokemon'" in NAVIGATION_BINDING
-
-
-def test_execution_is_linked_from_the_card_readme_and_services():
-    for path in (SITE / 'index.html', ROOT / 'README.md'):
-        assert module.EXECUTION_URL in path.read_text()
-    services = json.loads((ROOT / 'services.json').read_text())
-    assert services['services']['projects']['mcp-toolcall-lab']['execution']['url'] == module.EXECUTION_URL
-
-
-@needs_lab
-def test_built_lab_example_defaults_are_blank_and_execution_is_linked():
-    import subprocess
-
-    class Inputs(HTMLParser):
-        def handle_starttag(self, tag, attrs):
-            attrs = dict(attrs)
-            if tag == 'input' and attrs.get('id') == 'pages-wiki-title':
-                assert attrs.get('value') == ''
-
-    Inputs().feed((PUBLIC / 'index.html').read_text())
-    assert module.EXECUTION_URL in (PUBLIC / 'index.html').read_text()
-    subprocess.run(['node', '-e', "require('node:assert/strict').equal(require(process.argv[1]).DEFAULT_TITLE, '')",
-                    str(PUBLIC / 'pages-wiki.js')], cwd=ROOT, check=True)
-
-
-def test_stage_clears_only_example_controls_and_preserves_original_evidence():
-    original = b'<header>Demo</header><input id="pages-wiki-title" value="Example City"><p>Article about Example City</p>'
-    payload = {'index.html': original, 'pages-wiki.js': b'var DEFAULT_TITLE = "Example City";\nvar content = "Example City";'}
-    module.apply_public_examples(payload)
-    assert b'value=""' in payload['index.html']
-    assert b'Article about Example City' in payload['index.html']
-    assert b'var DEFAULT_TITLE = "";' in payload['pages-wiki.js']
-    assert b'var content = "Example City";' in payload['pages-wiki.js']
-    before = dict(payload)
-    module.apply_public_examples(payload)
-    assert payload == before
-
-
-def test_actions_report_replaces_only_the_empty_summary():
-    page = ('<p>the actual round-trip is the "Last Actions summary" below.</p><h2>Last Actions summary</h2><p>Allowlisted.</p>'
-            '<pre><code class="language-json">{"verdict": null}</code></pre><ul><li>Local: docker</li></ul>')
-    report = module.apply_actions_report(page)
-    assert 'Last Actions summary' not in report and 'verdict' not in report
-    assert module.ACTIONS in report and '<li>Local: docker</li>' in report and 'Test results below' in report
-    assert module.apply_actions_report(report) == report
-    with pytest.raises(ValueError):
-        module.apply_actions_report('<h2>Last Actions summary</h2><table></table>')
-
-
-@needs_lab
-def test_lab_branding_is_idempotent_and_uses_published_absolute_paths():
-    from mcp_lab import apply_lab_branding, FAVICON, LOGO
-    from urllib.parse import urljoin
-    for name in ('index.html', 'repository-diagnostics.html'):
-        page = (PUBLIC / name).read_text()
-        assert apply_lab_branding(page) == page
-        assert page.count('data-lab-brand="favicon"') == 1
-        assert page.count('rel="apple-touch-icon"') == 1
-        assert page.count('mcp-toolcall-lab-logo.png') == 1
-        for asset in (FAVICON, LOGO):
-            assert asset in page
-            assert urljoin('https://myon-bioinformatics.github.io/tools/mcp/' + name, asset) == 'https://myon-bioinformatics.github.io' + asset
-    upstream = '<html><head><link rel="icon" href="assets/old.png"></head><body><header><img src="assets/mcp-toolcall-lab-logo.png"></header></body></html>'
-    branded = apply_lab_branding(upstream)
-    assert apply_lab_branding(branded) == branded
-    assert branded.count('rel="icon"') == 1
-    assert 'assets/old.png' not in branded
-    assert LOGO in branded
-
-
-def test_prose_extract_adapter_preserves_whitespace_hooks_and_code_blocks():
-    from mcp_lab import apply_prose_extracts, apply_shared_ui
-    source = ('<html><head></head><body>'
-              '<pre data-testid="pages-pixiv-extract" hidden class="ui-output">A\nB &lt;C&gt;</pre>'
-              '<pre class="ui-output" data-testid="pages-wiki-extract">Wiki\ntext</pre>'
-              '<pre class="ui-output"><code>print(1)</code></pre></body></html>')
-    converted = apply_prose_extracts(source)
-    assert '<div data-testid="pages-pixiv-extract" hidden class="ui-output">A\nB &lt;C&gt;</div>' in converted
-    assert '<div class="ui-output" data-testid="pages-wiki-extract">Wiki\ntext</div>' in converted
-    assert '<pre class="ui-output"><code>print(1)</code></pre>' in converted
-    assert apply_prose_extracts(converted) == converted
-    assert apply_shared_ui(source) == apply_shared_ui(converted)
-    if LAB_BUILT:
-        published = (PUBLIC / 'index.html').read_text()
-        assert '<div data-testid="pages-pixiv-extract" hidden class="ui-output"></div>' in published
-        assert '<div data-testid="pages-wiki-extract" hidden class="ui-output"></div>' in published
-
-
-# ═══ 💬 cross-repo chat (scripts/chat.py; the page runs it in Pyodide) ═══════════════════════════════════════
 
 CHAT = PAGES._chat()
 CHAT_INDEX = {'schema': 'chat-index/1', 'owner': 'myon-bioinformatics',
@@ -1228,9 +1362,6 @@ CHAT_INDEX = {'schema': 'chat-index/1', 'owner': 'myon-bioinformatics',
                         ['Aoi', 'cycles/c003/units.jsonl', 40 * 1024 ** 2], ['TaxOntOy', 'package.json', 30],
                         ['TaxOntOy', 'otl-relations.json', 64], ['OnTautoLogy', 'examples/concepts-20261115.json', 900]],
               'scan_errors': {},
-              'tools': [{'name': 'find_municipalities', 'description': 'Find mock municipalities.',
-                         'parameters': {'type': 'object', 'properties': {'query': {'type': 'string'}}, 'required': ['query'],
-                                        'additionalProperties': False}}],
               'repos': {'onto': 'ONTO: an index linking ontology-related repositories', 'Aoi': 'Hypothesis-driven baseball analytics.',
                         'TaxOntOy': 'TaxOntOy: Taxonomy × Ontology', 'OnTautoLogy': 'Stdlib-only Python graphlib knowledge graph.'}}
 CHAT_CONCEPTS = {'schema': 'ontautology-concepts/1',                    # 🧬 a small ledger in OnTautoLogy's shape (both entry forms)
@@ -1255,6 +1386,31 @@ def _chat_fetch(url):
     return CHAT_RAW[f'{name}/{rest.split("/", 1)[1]}']
 
 
+LAB_CHECKOUT = ROOT / '.test-deps' / 'mcp-toolcall-lab'     # 🔌 where CI checks the lab out (ci.yml pins the commit)
+needs_lab = pytest.mark.skipif(not (LAB_CHECKOUT / '.git').exists(), reason='🔌 needs the mcp-toolcall-lab checkout CI makes in .test-deps')
+
+
+def _lab_fetch(url):
+    """🔌 The lab's code as record_chat copies it (lab/…); PokéAPI and MediaWiki answered from the lab's own fixtures."""
+    if url.startswith('lab/'):
+        return (LAB_CHECKOUT / url[4:]).read_text(encoding='utf-8')
+    if url.startswith(CHAT.POKEAPI.format(name='')):
+        if url.endswith('/ditto'):
+            return (LAB_CHECKOUT / 'fixtures/pokeapi/ditto.json').read_text(encoding='utf-8')
+        raise OSError(f'HTTP 404: {url}')
+    if '.wikipedia.org/w/api.php?' in url:
+        assert 'origin=%2A' in url                                           # 🌐 CORS for the page
+        return (LAB_CHECKOUT / 'fixtures/wikipedia/exampleville_extract.json').read_text(encoding='utf-8')
+    return _chat_fetch(url)
+
+
+@pytest.fixture
+def mcp_session(monkeypatch):
+    """🔌 A new MCP session (no trace, no route); the server loads the lab through the fetch, as the page does."""
+    for key, value in {'lab': None, 'route': None, 'trace': [], 'mcp_id': 0, 'mcp_ready': False, 'calls': []}.items():
+        monkeypatch.setitem(CHAT._STATE, key, value)
+
+
 def test_chat_answers_every_command_from_the_fleets_modules():
     """💬 Each command is one Markdown reply built by markdown.py, ascii_artist or cli_args; /help lists them all."""
     say = lambda text: CHAT.respond(text, index={})
@@ -1270,6 +1426,31 @@ def test_chat_answers_every_command_from_the_fleets_modules():
     assert '<blockquote>' in asked and '💭 台帳を探す' in asked and '<strong>TaxOntOy</strong>' in asked and '4.0 tok/s' in asked
     html = CHAT.reply_html('/md <img src=x onerror=alert(1)> **b**')
     assert '<img' not in html and '&lt;img' in html and '<strong>b</strong>' in html
+
+
+def test_chat_says_what_tool_is_open_beside_it():
+    """📍 /here: the page tells what is open beside the chat with each message (its title, what it says of itself, its sections). The
+    last told stays, /ask's system message carries it, and what the page tells is text: no markup, and only #links of the page."""
+    place = {'name': 'gif', 'title': '🎞 GIF工房', 'about': ['画像を選ぶ → ▶ つくる → ⬇ 保存。', '<b>端末</b>の中だけで作る。'],
+             'sections': [['えらぶ [1]', '#gif-part-1'], ['外へ', 'javascript:alert(1)']]}
+    try:
+        CHAT._STATE['place'] = None
+        assert '分からない' in CHAT.respond('/here', index={}) and '道具が分からない' in CHAT.reply_html('/here', index={})
+        told = CHAT.respond('/here', index={}, place=json.dumps(place, ensure_ascii=False))
+        assert told.startswith('## 📍 🎞 GIF工房\n\n画像を選ぶ → ▶ つくる → ⬇ 保存。\n\nb 端末 /b の中だけで作る。\n\n☰ [えらぶ  1](#gif-part-1)\n\n'), told
+        assert 'javascript' not in told and '<b>' not in CHAT.reply_html('/here', index={})
+        assert CHAT.respond('/here', index={}) == told                                   # the last place told stays …
+        system = json.loads(CHAT.ask_messages('/ask これの使い方は？', index={}))[0]['content']
+        assert 'いま横で開いている道具（「これ」「この道具」はこれのこと）: 🎞 GIF工房 画像を選ぶ' in system and '- 見出し: えらぶ [1]' in system
+        other = json.loads(CHAT.ask_messages('/ask これは？', index={}, place={'title': '🧾 テスト結果', 'about': []}))[0]['content']
+        assert '🧾 テスト結果' in other and 'GIF工房' not in other                        # … until the page tells another
+        fragment = '#part) [outside](https://example.test)'
+        html = CHAT.reply_html('/here', index={}, place={'title': 'Fragment', 'sections': [['part', fragment], ['encoded', '#%E7%AB%A0']]})
+        links = LinkParser()
+        links.feed(html)
+        assert links.links == [quote(fragment, safe='#%'), '#%E7%AB%A0']                # Markdown punctuation cannot create another link; encoded anchors stay encoded once
+    finally:
+        CHAT._STATE['place'] = None
 
 
 def test_chat_typos_get_what_cli_args_suggests():
@@ -1402,16 +1583,243 @@ def test_chat_empty_search_distinguishes_index_coverage(errors, note):
     assert '索引を記録していない' in CHAT.respond('/find', index={})
 
 
-def test_chat_checks_mcp_tool_calls_against_what_the_lab_advertises():
-    """🔌 Only an advertised tool with arguments that fit its schema becomes a tools/call; anything else is refused."""
-    say = lambda text: CHAT.respond(text, index=CHAT_INDEX)
-    assert '`find_municipalities`' in say('/mcp')
-    ok = say('/mcp find_municipalities {"query": "Exampleville"}')
-    assert ok.startswith('✅') and '"method": "tools/call"' in ok
-    assert '❌' in say('/mcp find_municipalities {"query": 3, "x": 1}') and 'arguments.x' in say('/mcp find_municipalities {"x": 1}')
-    refused = say('/mcp find_municipalitis {}')
-    assert refused.startswith('❌') and '`find_municipalities`' in refused
-    assert 'JSON ではない' in say('/mcp find_municipalities {query}')
+@needs_lab
+def test_chat_mcp_server_speaks_json_rpc_with_the_labs_tools(mcp_session):
+    """🔌 The page's MCP server answers JSON-RPC 2.0 as the lab's /mcp does: initialize, the initialized notification (no reply),
+    ping, tools/list (the lab's FastMCP Wikipedia catalog, its PokéAPI reader, this chat's find · show · onto) and tools/call — an
+    unknown tool or arguments against the inputSchema are -32602 errors, a tool that fails is a result with isError."""
+    rpc = lambda message: CHAT.mcp_rpc(message, CHAT_INDEX, _lab_fetch)
+    init = rpc({'jsonrpc': '2.0', 'id': 1, 'method': 'initialize',
+                'params': {'protocolVersion': CHAT.MCP_PROTOCOL, 'capabilities': {}, 'clientInfo': {'name': 'test', 'version': '1'}}})
+    assert init['result']['protocolVersion'] == CHAT.MCP_PROTOCOL and init['result']['capabilities'] == {'tools': {'listChanged': False}}
+    assert rpc('{"jsonrpc": "2.0", "method": "notifications/initialized"}') is None
+    assert rpc({'jsonrpc': '2.0', 'id': 2, 'method': 'ping'})['result'] == {}
+    listed = rpc({'jsonrpc': '2.0', 'id': 3, 'method': 'tools/list'})['result']['tools']
+    catalog = json.loads((LAB_CHECKOUT / 'deploy/wikipedia-mcp/catalog.generated.json').read_text(encoding='utf-8'))['tools']
+    assert [t['name'] for t in listed] == [t['name'] for t in catalog] + ['fetch_pokemon', *['fetch_oembed', 'search_wikidata', 'fetch_wikidata_entity', 'search_uniprot', 'fetch_github_repo'], 'find', 'show', 'onto']
+    assert [t['inputSchema'] for t in listed[:len(catalog)]] == [t['inputSchema'] for t in catalog]   # 📚 the lab's, not a copy
+    call = lambda name, args: rpc({'jsonrpc': '2.0', 'id': 4, 'method': 'tools/call', 'params': {'name': name, 'arguments': args}})
+    ditto = call('fetch_pokemon', {'name': 'Ditto'})['result']
+    assert not ditto['isError'] and '# ditto (#132)' in ditto['content'][0]['text'] and '| imposter | yes |' in ditto['content'][0]['text']
+    assert ditto['structuredContent']['schema'] == 'pokeapi-pokemon/1' and 'markdown' not in ditto['structuredContent']   # 🧱 the record
+    article = call('fetch_wikipedia_article', {'title': 'Exampleville'})['result']
+    wiki = article['structuredContent']                                       # 📚 the lab's result as data, Markdown to read
+    assert wiki['canonical_title'] == 'Exampleville' and wiki['extract'].startswith('Exampleville is a mock municipality')
+    assert article['content'][0]['text'].startswith('### 📚 Exampleville (en)\n\n- Exampleville\n  - Geography') and '    - Climate' in article['content'][0]['text']
+    section = call('fetch_wikipedia_section', {'title': 'Exampleville', 'heading': 'Geography'})['result']
+    assert section['content'][0]['text'].startswith('## Geography\n\nExample Region') and section['structuredContent']['sections'][0]['heading'] == 'Geography'
+    assert call('fetch_wikipedia_section', {'title': 'Exampleville'})['result']['content'][0]['text'].startswith('- Exampleville\n- Geography')
+    found = call('find', {'kind': 'onto'})['result']
+    assert not found['isError'] and 'docs/graph.json' in found['content'][0]['text']
+    missing = call('fetch_pokemon', {'name': 'missingno'})['result']
+    assert missing['isError'] and 'HTTP 404' in missing['content'][0]['text']
+    assert call('fetch_wikipedia_artcle', {})['error'] == {'code': -32602, 'message': 'Unknown tool: fetch_wikipedia_artcle',
+                                                           'data': {'did_you_mean': 'fetch_wikipedia_article'}}
+    bad = call('fetch_wikipedia_article', {'title': 3, 'x': 1})['error']
+    assert bad['code'] == -32602 and set(bad['data']['problems']) == {'arguments.title: string ではない（int）', 'arguments.x: 広告にない引数'}
+    assert rpc({'jsonrpc': '2.0', 'id': 5, 'method': 'resources/list'})['error']['code'] == -32601
+    assert rpc('{nope')['error']['code'] == -32700 and rpc({'id': 6})['error']['code'] == -32600
+    trace = CHAT._STATE['trace']
+    assert [row['event'] for row in trace].count('mcp/request') == 15 and [row['event'] for row in trace].count('mcp/response') == 14
+
+
+OPEN_API_ANSWERS = {    # 🌐 what each keyless API answers (its documented shape, cut down), by a piece of the request URL
+    'oembed-providers@': [{'provider_name': 'YouTube', 'endpoints': [{'schemes': ['https://youtu.be/*'], 'url': 'https://www.youtube.com/oembed'}]},
+                          {'provider_name': 'Vimeo', 'endpoints': [{'schemes': ['https://vimeo.com/*'], 'url': 'https://vimeo.com/api/oembed.{format}'}]}],
+    'https://vimeo.com/api/oembed.json?': {'type': 'video', 'title': 'A Vimeo video', 'author_name': 'Someone', 'author_url': '', 'width': 640, 'height': 360},
+    'https://www.youtube.com/oembed?': {'title': 'A video', 'author_name': 'A channel', 'author_url': 'https://www.youtube.com/@a', 'type': 'video',
+                                        'thumbnail_url': 'https://i.ytimg.com/vi/x/hqdefault.jpg', 'thumbnail_width': 480, 'thumbnail_height': 360,
+                                        'provider_name': 'YouTube', 'html': '<iframe src="https://www.youtube.com/embed/x"></iframe>'},
+    'action=wbsearchentities': {'search': [{'id': 'Q6607', 'label': 'ギター', 'description': '弦楽器'}]},
+    'props=labels%7Cdescriptions%7Caliases%7Cclaims': {'entities': {'Q6607': {
+        'labels': {'ja': {'value': 'ギター'}}, 'descriptions': {'ja': {'value': '弦楽器'}}, 'aliases': {'ja': [{'value': 'Guitar'}]},
+        'claims': {'P31': [{'mainsnak': {'snaktype': 'value', 'datavalue': {'value': {'id': 'Q1798603'}}}}],
+                   'P279': [{'mainsnak': {'snaktype': 'value', 'datavalue': {'value': {'id': 'Q1063767'}}}},
+                            {'mainsnak': {'snaktype': 'somevalue'}}]}}}},
+    'props=labels&': {'entities': {'Q1798603': {'labels': {'en': {'value': 'type of musical instrument'}}},
+                                   'Q1063767': {'labels': {'ja': {'value': '撥弦楽器'}}}}},
+    'https://rest.uniprot.org/uniprotkb/search?': {'results': [{
+        'primaryAccession': 'P69905', 'proteinDescription': {'recommendedName': {'fullName': {'value': 'Hemoglobin subunit alpha'}}},
+        'organism': {'scientificName': 'Homo sapiens'}, 'genes': [{'geneName': {'value': 'HBA1'}}, {'geneName': {'value': 'HBA2'}}],
+        'sequence': {'length': 142}}]},
+    'https://api.github.com/repos/myon-bioinformatics/ONTO': {
+        'full_name': 'myon-bioinformatics/ONTO', 'html_url': 'https://github.com/myon-bioinformatics/ONTO', 'description': 'ontology index',
+        'language': 'Python', 'topics': ['ontology'], 'stargazers_count': 3, 'forks_count': 0, 'open_issues_count': 1, 'archived': False,
+        'license': {'spdx_id': 'MIT'}, 'pushed_at': '2026-11-28T00:00:00Z'}}
+
+
+@needs_lab
+def test_chat_mcp_wraps_keyless_apis_into_markdown_and_records(mcp_session):
+    """🌐 The lab's keyless readers (adapters/keyless.py) are tools of the page's MCP server; the page fetches what they ask for:
+    🔗 oEmbed (the provider from oembed.com's registry by the shape of the URL), 🕸️ Wikidata (search, and an item with what it is an instance and a subclass of, labelled by a second
+    request), 🧬 UniProt, 🐙 GitHub — each a Markdown table to read and its record as structuredContent; a bad argument stops
+    before any request, and the lab's BROWSER_BLOCKED providers are not listed."""
+    asked = []
+
+    def fetch(url):
+        if url.startswith('lab/'):
+            return _lab_fetch(url)
+        asked.append(url)
+        return json.dumps(next(answer for piece, answer in OPEN_API_ANSWERS.items() if piece in url))
+    call = lambda name, args, part='result': CHAT.mcp_rpc({'jsonrpc': '2.0', 'id': 1, 'method': 'tools/call', 'params': {'name': name, 'arguments': args}},
+                                                         CHAT_INDEX, fetch)[part]
+    CHAT._STATE['lab'] or CHAT._lab(fetch)
+    CHAT._STATE['lab']['keyless']._REGISTRY.clear()                            # 📇 the registry is read once per page
+    video = call('fetch_oembed', {'url': 'https://youtu.be/x'})
+    assert asked[-2:] == [CHAT._STATE['lab']['keyless'].OEMBED_PROVIDERS, 'https://www.youtube.com/oembed?url=https%3A%2F%2Fyoutu.be%2Fx&format=json']
+    assert video['content'][0]['text'].startswith('### 🔗 [A video](https://youtu.be/x) — YouTube') and 'html' not in video['structuredContent']
+    assert video['structuredContent'] | {} == {'schema': 'oembed/1', 'url': 'https://youtu.be/x', 'provider': 'YouTube', 'type': 'video', 'title': 'A video',
+                                              'author_name': 'A channel', 'author_url': 'https://www.youtube.com/@a', 'provider_name': 'YouTube',
+                                              'thumbnail_url': 'https://i.ytimg.com/vi/x/hqdefault.jpg', 'thumbnail_width': 480, 'thumbnail_height': 360,
+                                              'width': None, 'height': None}
+    vimeo = call('fetch_oembed', {'url': 'https://vimeo.com/1'})                 # 🔗 another provider, by its scheme; the registry once
+    assert asked[-1] == 'https://vimeo.com/api/oembed.json?url=https%3A%2F%2Fvimeo.com%2F1&format=json' and asked.count(asked[-3]) == 1
+    assert vimeo['structuredContent']['provider'] == 'Vimeo' and '640×360' in vimeo['content'][0]['text']
+    assert 'no oEmbed provider' in call('fetch_oembed', {'url': 'https://example.com/x'})['content'][0]['text']
+    found = call('search_wikidata', {'query': 'ギター'})
+    assert 'origin=%2A' in asked[-1] and 'language=ja' in asked[-1] and '| [Q6607](https://www.wikidata.org/wiki/Q6607) | ギター | 弦楽器 |' in found['content'][0]['text']
+    item = call('fetch_wikidata_entity', {'id': 'q6607'})
+    assert asked[-1].endswith('ids=Q1063767%7CQ1798603&props=labels&languages=ja%7Cen&format=json&origin=%2A')   # 🏷️ one request for the labels
+    assert item['structuredContent']['instance_of'] == [{'id': 'Q1798603', 'label': 'type of musical instrument'}]  # (en when ja is missing)
+    assert item['structuredContent']['subclass_of'] == [{'id': 'Q1063767', 'label': '撥弦楽器'}] and item['structuredContent']['aliases'] == ['Guitar']
+    assert '| P279 subclass of | 撥弦楽器 (Q1063767) |' in item['content'][0]['text']
+    protein = call('search_uniprot', {'query': 'hemoglobin', 'size': 3})
+    assert 'size=3' in asked[-1] and 'fields=accession%2Cprotein_name' in asked[-1]
+    assert '| [P69905](https://www.uniprot.org/uniprotkb/P69905) | Hemoglobin subunit alpha | Homo sapiens | HBA1, HBA2 | 142 |' in protein['content'][0]['text']
+    repo = call('fetch_github_repo', {'repo': 'https://github.com/myon-bioinformatics/ONTO/'})
+    assert asked[-1] == 'https://api.github.com/repos/myon-bioinformatics/ONTO' and repo['structuredContent']['stars'] == 3
+    assert '| Python | 3 | 0 | 1 | MIT | 2026-11-28 |' in repo['content'][0]['text']
+    before = len(asked)
+    bad = [call('fetch_oembed', {'url': 'javascript:alert(1)'}, 'error'), call('fetch_wikidata_entity', {'id': 'Q0; drop'}, 'error'),
+           call('fetch_github_repo', {'repo': '../../users/x'}, 'error')]
+    assert [r['data']['problems'] for r in bad] == [['arguments.url: ^https?://[^\\s/]+/\\S*$ の形ではない'], ['arguments.id: Q42 の形ではない'],
+                                                           ['arguments.repo: OWNER/NAME の形ではない']] and len(asked) == before   # 🧩 the schema's pattern; no request
+    listed = {t['name'] for t in CHAT.server_tools(fetch).values()}
+    assert set(CHAT._STATE['lab']['keyless'].TOOLS) <= listed and not any('niconico' in t or 'pixiv' in t for t in listed)
+
+
+@needs_lab
+def test_chat_mcp_command_lists_calls_and_logs(mcp_session, monkeypatch):
+    """🔌 /mcp is a client of that server: tools/list with ⚖️ Jev's family of each tool, one tools/call (✅, ⚠️ isError, ❌ an
+    error), and /mcp log — the requests by method, the outcomes, Jev's decisions and the last rows of the JSONL trace."""
+    say = lambda text: CHAT.respond(text, index=CHAT_INDEX, fetch=_lab_fetch)
+    assert '🧾 まだ記録がない' in say('/mcp log')
+    listed = say('/mcp')
+    assert '| `fetch_pokemon` | pokeapi | name |' in listed and '| `find` | ironmate | — |' in listed and '| `onto` | — | word |' in listed
+    ok = say('/mcp fetch_pokemon {"name": "ditto"}')
+    assert ok.startswith('### 🔌 ✅ tools/call') and '"method": "tools/call"' in ok and '| hp | 48 |' in ok
+    assert 'string ではない' in say('/mcp fetch_wikipedia_article {"title": 3}') and '❌' in say('/mcp fetch_wikipedia_article {}')
+    assert 'もしかして fetch_wikipedia_article' in say('/mcp fetch_wikipedia_artcle {}')
+    assert '⚠️ isError' in say('/mcp fetch_pokemon {"name": "missingno"}')
+    assert 'JSON ではない' in say('/mcp fetch_pokemon {name}')
+    log = say('/mcp log')
+    assert 'initialize 1 · notifications/initialized 1 · tools/list 1 · tools/call 5' in log and '✅ 1 · ⚠️ 1 · ❌ 3' in log, log
+    assert '```jsonl\n{"event": "mcp/' in log and log.count('\n{"event"') == 8                # 🧾 the last 8 rows
+    monkeypatch.setitem(CHAT._STATE, 'lab', False)                        # ⏸ no lab: this chat's own tools
+    assert '`fetch_pokemon`' not in say('/mcp') and '⏸ mcp-toolcall-lab を読めない' in say('/mcp') and '`onto`' in say('/mcp')
+
+
+WORDS = {   # 🗣️ /mcp in words → the tool and its arguments (🏷️ named, ⚖️ Jev, 🧩 a shaped argument)
+    'ditto のポケモン': ('fetch_pokemon', {'name': 'ditto'}, '⚖️ Jev'), 'ポケモンのditto': ('fetch_pokemon', {'name': 'ditto'}, '⚖️ Jev'),
+    'pokemon ditto': ('fetch_pokemon', {'name': 'ditto'}, '🏷️ 名指し'),
+    'https://youtu.be/x の題名': ('fetch_oembed', {'url': 'https://youtu.be/x'}, '🏷️ 名指し · 🧩 形'),
+    'この動画は？https://vimeo.com/1': ('fetch_oembed', {'url': 'https://vimeo.com/1'}, '🏷️ 名指し · 🧩 形'),
+    'Q6607 って何': ('fetch_wikidata_entity', {'id': 'Q6607'}, '既定の順 · 🧩 形'),
+    'ギターをwikidataで探して': ('search_wikidata', {'query': 'ギター', 'lang': 'ja'}, '🏷️ 名指し'),
+    '東京タワーについて調べて': ('fetch_wikipedia_article', {'title': '東京タワー', 'lang': 'ja'}, '⚖️ Jev'),
+    'wikipedia 君の名は': ('fetch_wikipedia_article', {'title': '君の名は', 'lang': 'ja'}, '🏷️ 名指し'),     # 🈁 a は of the title stays
+    'github myon-bioinformatics/Ironmate': ('fetch_github_repo', {'repo': 'myon-bioinformatics/Ironmate'}, '🏷️ 名指し · 🧩 形'),
+    'P53 タンパク質': ('search_uniprot', {'query': 'P53'}, '🏷️ 名指し')}
+
+
+@needs_lab
+def test_chat_mcp_takes_words_without_json_or_quotes(mcp_session):
+    """🗣️ /mcp without JSON: a tool's name and its values (key=値, an enum's value, the rest for the required arguments; quotes
+    optional, 「」 too; numbers by the schema; Japanese sets lang), or a sentence — the tool it names, or ⚖️ Jev offers, or the one
+    whose shaped argument (a pattern) a word fits, its free argument what is left once the naming words and particles go. The
+    reply says which and shows the JSON-RPC it sent; /ask's route stays."""
+    say = lambda text: CHAT.respond(text, index=CHAT_INDEX, fetch=_lab_fetch)
+    tools = CHAT.server_tools(_lab_fetch)
+    loose = lambda name, raw: CHAT._loose_args(tools[name]['inputSchema'], raw)
+    assert loose('fetch_wikipedia_article', 'New York lang=en') == {'title': 'New York', 'lang': 'en'}
+    assert loose('fetch_wikipedia_section', '「東京タワー」 heading＝歴史') == {'title': '東京タワー', 'heading': '歴史'}
+    assert loose('search_uniprot', 'hemoglobin size=3') == {'query': 'hemoglobin', 'size': 3}
+    assert loose('find', 'onto') == {'kind': 'onto'} and loose('find', 'otl json repo=Aoi') == {'repo': 'Aoi', 'words': ['otl', 'json']}
+    CHAT._STATE['route'] = {'offered': ['find']}
+    assert {sentence: CHAT._from_words(sentence, tools, _lab_fetch) for sentence in WORDS} == WORDS
+    assert CHAT._STATE['route'] == {'offered': ['find']} and CHAT._from_words('ポケモン', tools, _lab_fetch) is None
+    ok = say('/mcp ditto のポケモン')
+    assert ok.startswith('### 🔌 ✅ tools/call\n\n🗣️ → `fetch_pokemon`（⚖️ Jev）') and '"arguments": {"name": "ditto"}' in ok and '| hp | 48 |' in ok
+    assert '"arguments": {"title": "東京タワー", "lang": "ja"}' in say('/mcp fetch_wikipedia_article 東京タワー')
+    assert 'Q42 の形ではない' in say('/mcp fetch_wikidata_entity Q0') and say('/mcp ポケモン').startswith('🤔')
+    assert '⚖️ **pokeapi ' in say('/mcp log')                                  # 🧾 Jev's decisions on the sentences join the trace
+
+
+def test_chat_triages_a_pasted_failure_and_hands_it_to_ask(monkeypatch):
+    """🧯 /triage runs Err-o-RoadRunner's triage on a traceback, a JUnit XML or an Actions log, without the facts of the machine
+    it runs on (they would describe the page); a JUnit report points to 🧾 テスト結果, and /ask gets the facts and hints."""
+    monkeypatch.setitem(CHAT._STATE, 'triage', None)
+    reply = CHAT.respond("/triage Traceback (most recent call last):\n  File \"app.py\", line 3, in <module>\n"
+                         "ModuleNotFoundError: No module named 'numpy'", index={})
+    assert '- python exception type: ModuleNotFoundError' in reply and "web search keywords: ModuleNotFoundError No module named 'numpy'" in reply
+    assert 'environment variable' not in reply and 'python version' not in reply and 'exit code' not in reply
+    assert '#test-report' not in reply                                               # 🧾 only for a JUnit report
+    junit = CHAT.respond('/triage <?xml version="1.0"?><testsuite tests="1" failures="1"><testcase classname="tests.test_a" name="t">'
+                         '<failure message="assert 1 == 2">E   assert 1 == 2</failure></testcase></testsuite>', index={})
+    assert '- junit failures: 1' in junit and 'junit.xml' not in junit and '[🧾 テスト結果](#test-report)' in junit
+    system = json.loads(CHAT.ask_messages('/ask この失敗は？', {}))[0]['content']
+    assert 'FOUND: junit failures: 1' in system and 'HINT: junit framework guess: pytest/python' in system and 'NOT FOUND' not in system
+    assert '❓' in CHAT.respond('/triaeg x', index={}) and '`/triage`' in CHAT.respond('/triaeg x', index={})
+    assert '🧯' in CHAT.respond('/triage', index={})
+    monkeypatch.setitem(CHAT._STATE, 'triage', None)
+    assert '直前の 🧯 triage' not in json.loads(CHAT.ask_messages('/ask この失敗は？', {}))[0]['content']
+
+
+@needs_lab
+def test_chat_ask_offers_what_jev_picks_and_calls_through_mcp(mcp_session, monkeypatch):
+    """⚖️ /ask asks the lab's Jev router which tools to offer — one family's when it is confident (wikipedia, pokeapi, ironmate →
+    find · show), none for a confident no-tool, every tool on a low confidence — and offers them from tools/list. A call runs as
+    tools/call only when offered, within ASK_CALLS, with JSON arguments the server's schema check passes; ⚖️ and the 🔧 trail
+    stand above the answer and every decision joins the trace."""
+    offered = lambda question: (CHAT.ask_messages(question, CHAT_INDEX, _lab_fetch),
+                                [t['function']['name'] for t in json.loads(CHAT.ask_tools(CHAT_INDEX, _lab_fetch))])[1]
+    assert offered('/ask ditto の種族値は？') == ['fetch_pokemon']
+    assert offered('/ask Exampleville をウィキペディアで') == ['fetch_wikipedia_article', 'fetch_wikipedia_section', 'search_wikidata', 'fetch_wikidata_entity']
+    assert offered('/ask TaxOntOy って何？') == [] and '呼んでよい' not in json.loads(CHAT.ask_messages('/ask TaxOntOy って何？', CHAT_INDEX, _lab_fetch))[0]['content']
+    assert offered('/ask 調べて') == ['fetch_wikipedia_article', 'fetch_wikipedia_section', 'fetch_pokemon', *['fetch_oembed', 'search_wikidata', 'fetch_wikidata_entity', 'search_uniprot', 'fetch_github_repo'], 'find', 'show', 'onto']
+    assert offered('/ask オントロジーの台帳はどのリポジトリ？') == ['fetch_github_repo', 'find', 'show']
+    assert offered('/ask この動画は？ https://youtu.be/x') == ['fetch_oembed']                        # 🔗 a cue (a URL) where Jev says none
+    assert offered('/ask ヘモグロビンのタンパク質は？') == ['search_uniprot']
+    system = json.loads(CHAT.ask_messages('/ask オントロジーの台帳はどのリポジトリ？', CHAT_INDEX, _lab_fetch))[0]['content']
+    assert '道具（fetch_github_repo・find・show）を呼んでよい' in system
+    call = lambda name, args: json.loads(CHAT.ask_call(name, args, CHAT_INDEX, _lab_fetch))
+    found = call('find', '{"kind": "onto"}')
+    assert found['ok'] and found['call'] == 'find {"kind": "onto"}' and 'docs/graph.json' in found['result']
+    assert call('fetch_pokemon', '{"name": "ditto"}')['result'] == '❌ 渡していない道具'
+    assert '1 つの質問につき 2 回まで' in call('show', '{"target": "onto/docs/graph.json"}')['result']
+    page = CHAT.ask_html('答え', 3, 1.0)
+    assert '⚖️ Jev ironmate → <code>fetch_github_repo</code> · <code>find</code> · <code>show</code>' in page
+    assert page.index('🔧 ✅ <code>find {"kind": "onto"}</code>') < page.index('🔧 ❌ <code>fetch_pokemon {"name": "ditto"}</code>') < page.index('答え')
+    CHAT.ask_messages('/ask ditto の種族値は？', CHAT_INDEX, _lab_fetch)
+    assert 'string ではない' in call('fetch_pokemon', '{"name": 3}')['result'] and 'JSON ではない' in call('fetch_pokemon', '{name}')['result']
+    CHAT.ask_messages('/ask ditto の種族値は？', CHAT_INDEX, _lab_fetch)
+    ditto = call('fetch_pokemon', {'name': 'ditto'})
+    assert ditto['ok'] and len(ditto['result']) <= CHAT.ASK_RESULT and ditto['result'].startswith('# ditto (#132)')
+    routes = [row for row in CHAT._STATE['trace'] if row['event'] == 'jev/route_decision']
+    assert {row['prob_source'] for row in routes} == {'keyword'} and routes[0]['tool_family'] == 'pokeapi'
+    assert [row['question'] for row in routes if row['fallback_reason'] == 'low_confidence'] == ['調べて']
+    assert '⚖️ **pokeapi 3 · wikipedia 1 · none 4 · ⏸ low_confidence 1 · ironmate 2**' in CHAT.respond('/mcp log', index=CHAT_INDEX)
+    monkeypatch.setitem(CHAT._STATE, 'lab', False)                        # ⏸ no lab: this chat's own tools, Jev not asked
+    assert offered('/ask ditto の種族値は？') == ['find', 'show', 'onto'] and CHAT._STATE['route']['fallback_reason'] == 'no_lab'
+    assert '⚖️ Jev ⏸ no_lab' in CHAT.ask_html('答え', 3, 1.0)
+
+
+def test_the_test_report_hands_its_run_to_the_chats_triage():
+    """🧾 → 🧯: the report panel's 🧯 button puts the pasted run in the chat's inbox; the header's chat opens beside the report and takes it when ready."""
+    report = shell_panel('test-report')
+    assert report.count('data-report-triage') == 2 and PAGES.REPORT_TRIAGE_JS in report        # the button and its script
+    assert "'/triage '+text" in PAGES.REPORT_TRIAGE_JS and "location.hash" not in PAGES.REPORT_TRIAGE_JS   # the report stays in view
+    assert 'addEventListener("chat-inbox", () => { talk.open = true; opened(); inbox(); })' in PAGES.CHAT_JS and 'inbox();' in PAGES.CHAT_JS
 
 
 def test_chat_compresses_with_talkcompress_and_markdown(monkeypatch):
@@ -1427,10 +1835,9 @@ def test_chat_compresses_with_talkcompress_and_markdown(monkeypatch):
 
 
 def test_chat_record_indexes_every_repository_and_the_page_runs_the_pinned_modules(tmp_path, monkeypatch):
-    """💬 --record-chat records observed paths and scan errors, the lab's advertised tools and TalkCompress's files;
+    """💬 --record (the chat card's record) records observed paths and scan errors, the lab's advertised tools and TalkCompress's files;
     the page carries chat.py and exactly the installed markdown / ascii_artist / cli_args, and an index of every example."""
-    from io import BytesIO
-    from urllib.error import HTTPError
+    import gh_identity
 
     root = tmp_path / 'root'
     (root / 'api').mkdir(parents=True)
@@ -1438,7 +1845,6 @@ def test_chat_record_indexes_every_repository_and_the_page_runs_the_pinned_modul
     (root / 'api/repos.json').write_text(json.dumps({'repos': [{'name': n, **({'description': '', 'readmeSummary': '📘 [Guide](https://x.test/)  for  ' + 'x' * 200} if n == 'onto' else {})} for n in names] + [{'name': 'Old', 'archived': True}]}))
     trees = {'onto': [('docs/graph.json', 120), ('README.md', 9)], 'TalkCompress': [('x.jsonl', 3)],
              'mcp-toolcall-lab': [('fixtures/prompt_experiments/a.json', 50), ('fixtures/other.json', 2)], 'Empty': []}
-    fixture = {'openai': {'request': {'tools': [{'type': 'function', 'function': CHAT_INDEX['tools'][0]}]}}}
     requests = []
 
     def head(repository):
@@ -1446,27 +1852,30 @@ def test_chat_record_indexes_every_repository_and_the_page_runs_the_pinned_modul
             raise OSError('unreachable')
         return 'e' * 40
 
-    def open_tree(request, *, timeout):
-        name = request.full_url.split('/')[5]
-        assert request.full_url == f'https://api.github.com/repos/{PAGES.OWNER}/{name}/git/trees/{"e" * 40}?recursive=1'
+    def open_tree(method, path, *, timeout, transport):
+        name = path.split('/')[2]
+        assert method == 'GET' and path == f'repos/{PAGES.OWNER}/{name}/git/trees/{"e" * 40}?recursive=1'
         requests.append(name)
         if name == 'BrokenTree':
-            raise HTTPError(request.full_url, 503, 'unavailable', None, None)
+            raise gh_identity.Error('transport_error')
         if name == 'InvalidTree':
-            return BytesIO(b'{"tree": []}')
-        return BytesIO(json.dumps({'tree': [{'type': 'blob', 'path': path, 'size': size} for path, size in trees[name]],
-                                   'truncated': name == 'onto'}).encode())
+            return {'tree': []}
+        return {'tree': [{'type': 'blob', 'path': path, 'size': size} for path, size in trees[name]],
+                'truncated': name == 'onto'}
 
-    monkeypatch.setattr('urllib.request.urlopen', open_tree)
-    raw = lambda repository, commit, path: json.dumps(fixture).encode() if path.endswith('a.json') else f'# {path}'.encode()
+    monkeypatch.setattr(gh_identity, 'request', open_tree)
+    raw = lambda repository, commit, path: f'# {path}'.encode()
     lines = PAGES.record_chat(tmp_path / 'site', root, head=head, raw=raw)
     assert requests == [name for name in names if name != 'BrokenHead']
-    assert lines == ['💬 4 repositories · 4 JSON/JSONL · 🔌 1 tools · 🗂 TalkCompress ✅ eeeeeee', '⚠️ onto: truncated_tree',
-                     '⏸ BrokenHead: OSError', '⏸ BrokenTree: HTTPError', '⏸ InvalidTree: ValueError']
+    assert lines == ['💬 4 repositories · 4 JSON/JSONL · 🔌 mcp-toolcall-lab ✅ eeeeeee · 🗂 TalkCompress ✅ eeeeeee', '⚠️ onto: truncated_tree',
+                     '⏸ BrokenHead: OSError', '⏸ BrokenTree: Error', '⏸ InvalidTree: ValueError']
     index = json.loads((tmp_path / 'site/media/chat/index.json').read_text())
     assert [row[:2] for row in index['files']] == [['TalkCompress', 'x.jsonl'], ['mcp-toolcall-lab', 'fixtures/prompt_experiments/a.json'],
                                                    ['mcp-toolcall-lab', 'fixtures/other.json'], ['onto', 'docs/graph.json']]
-    assert [tool['name'] for tool in index['tools']] == ['find_municipalities'] and set(index['commits']) == set(names[:4])
+    assert 'tools' not in index and set(index['commits']) == set(names[:4])
+    lab = tmp_path / 'site/media/chat/lab'                                  # 🔌 the code the page's MCP server runs, at that commit
+    assert sorted(str(f.relative_to(lab)) for f in lab.rglob('*') if f.is_file()) == sorted(CHAT.LAB)
+    assert (lab / 'src/mcp_toolcall_lab/jev_router.py').read_text() == '# src/mcp_toolcall_lab/jev_router.py'
     assert index['repos'] == {'onto': ('📘 Guide for ' + 'x' * 200)[:159] + '…'}           # 🤖 README summaries for /ask, links as their text
     assert index['scan_errors'] == {'onto': 'truncated_tree', 'BrokenHead': 'unavailable', 'BrokenTree': 'unavailable',
                                     'InvalidTree': 'unavailable'}
@@ -1481,18 +1890,26 @@ def test_chat_record_indexes_every_repository_and_the_page_runs_the_pinned_modul
     assert '⚠️' not in say('/show Empty/missing.json')
     assert all((tmp_path / 'site/media/chat/talkcompress' / name).is_file() for name in CHAT.TALKCOMPRESS)
 
-    page = (SITE / 'tools/chat/index.html').read_text(encoding='utf-8')
-    sources = json.loads(re.search(r'<script type="application/json" id="chat-sources">(.*?)</script>', page, re.S).group(1))
+    page = shell_panel('chat')                                                       # 💬 a #panel of the one screen
+    sources = json.loads((SITE / PAGES.CHAT_SOURCES).read_text(encoding='utf-8'))       # 🐍 fetched when the chat opens
     import importlib.util as util
+    files = lambda n: ({f'{n}/{f.name}': f for f in Path(util.find_spec(n).origin).parent.glob('*.py')}     # 📦 errlib/: a package
+                       if util.find_spec(n).submodule_search_locations else {f'{n}.py': Path(util.find_spec(n).origin)})
     assert sources == {'chat.py': (ROOT / 'scripts/chat.py').read_text(encoding='utf-8'),
-                       **{f'{n}.py': Path(util.find_spec(n).origin).read_text(encoding='utf-8') for n in CHAT.MODULES}}
-    config = json.loads(re.search(r'id="chat-config">(.*?)</script>', page).group(1))
-    assert config == {'runtime': CHAT.RUNTIME, 'index': '../../media/chat/index.json', 'base': '../../media/chat/'}
+                       **{name: f.read_text(encoding='utf-8') for n in CHAT.MODULES for name, f in files(n).items()}}
+    assert {'triage.py', 'errlib/__init__.py', 'errlib/junit_redact.py'} <= set(sources)
+    screen = (SITE / PAGES.SHELL_PAGE).read_text(encoding='utf-8')                   # 💬 the chat is the header's: what answers is the screen's, once
+    assert screen.count('id="chat-config"') == 1 and screen.rstrip().endswith(PAGES.CHAT_JS + '</script></body></html>')
+    assert 'data-ui-chat' not in page and '<a class="ui-button" href="#tools-chat">💬 チャットを開く</a>' in page   # 📇 the panel is the index, and the way to the chat
+    assert '<section class="ui-chat" id="tools-chat" data-ui-chat' in screen.split('<div class="ui-world-side">', 1)[1].split('<section id="home"', 1)[0]
+    config = json.loads(re.search(r'id="chat-config">(.*?)</script>', screen).group(1))
+    assert config == {'runtime': CHAT.RUNTIME, 'index': '../media/chat/index.json', 'base': '../media/chat/', 'sources': 'chat/sources.json'}
+    assert 'id="chat-sources"' not in page
     assert all(html_escape(example) in page for _, _, _, examples in CHAT.COMMANDS.values() for example in examples)
     assert page.count('class="ui-card ui-step"') == sum(len(c[3]) for c in CHAT.COMMANDS.values()) + len(CHAT.TYPOS)
-    assert 'data-testid="portfolio-back"' in page and '💬chat-slot' not in page
+    assert '💬chat-slot' not in page and not (SITE / 'tools/chat/index.html').exists()
     front = (SITE / 'index.html').read_text(encoding='utf-8')
-    assert 'id="chat"' in front and './tools/chat/' in front and 'Markdown 道具箱' not in front
+    assert 'id="chat"' in front and './tools/#chat' in front and 'Markdown 道具箱' not in front
     assert not (SITE / 'tools/demos/chat.html').exists() and not (SITE / 'tools/demos/index.html').exists()   # 💬 one card, one address; no 🤖 stubs list
 
 
@@ -1502,11 +1919,29 @@ def html_escape(text):
 
 
 STORIES = 'https://huggingface.co/ggml-org/models/resolve/main/tinyllamas/stories260K.gguf'   # 🤖 1.2 MB, for /ask in tests
+# 🔧 wllama's place in a test of the tool pass: the first completion calls an advertised tool and one that is not, the second answers
+TOOL_ENGINE = """export class Wllama {
+  async loadModelFromUrl() {}
+  getLoadedContextInfo() { return {n_ctx: 2048, n_ctx_train: 32768}; }
+  isMultithread() { return false; }
+  isSupportWebGPU() { return false; }
+  async createChatCompletion(o) {
+    (globalThis.engineCalls ??= []).push(JSON.parse(JSON.stringify({messages: o.messages, tools: (o.tools ?? []).map((t) => t.function.name),
+                                                                     choice: o.tool_choice ?? null, stream: !!o.stream})));
+    if (!o.stream) return {choices: [{message: {role: 'assistant', content: '', tool_calls: [
+      {id: 'c1', type: 'function', function: {name: 'find', arguments: '{"kind": "onto"}'}},
+      {id: 'c2', type: 'function', function: {name: 'delete_repo', arguments: '{}'}}]}}], usage: {completion_tokens: 12}};
+    o.onData({choices: [{delta: {content: '台帳は onto の docs/graph.json'}}]});
+  }
+}"""
 
 
 def test_chat_in_chromium_with_pyodide_and_a_gif():
-    """💬 In Chromium, Pyodide runs chat.py: typed and tapped commands, a typo, MCP, the cross-repo index, /show, the 📇 index's
-    💬 button, raw HTML stays text, and 🤖 /ask runs llama.cpp (wllama) in the page — on a 1.2 MB model in place of the real one.
+    """💬 In Chromium, Pyodide runs chat.py: typed and tapped commands, a typo, MCP, the cross-repo index, /show, 🧯 /triage
+    (Err-o-RoadRunner), 🧾 → 🧯 (the test report hands its run to the chat), the 📇 index's 💬 button, raw HTML stays text, and
+    🤖 /ask runs llama.cpp (wllama) in the page — on a 1.2 MB model in place of the real one; 🔌 /mcp talks to the page's MCP
+    server (the lab's code; PokéAPI from its fixture), and ⚖️ Jev narrows what /ask offers, the calls a model makes going through
+    it (an engine that answers with tool calls stands in for the model there).
     Pyodide and wllama come from jsDelivr; CHAT_MIRROR=DIR serves them from DIR/pyodide/ and DIR/wllama/ (the esm folder), the model
     from DIR/model.gguf and TalkCompress's files from DIR/talkcompress/ (then /compress runs it). Frames go to
     test-results/chat/chat-conversation-<UTC>.gif."""
@@ -1541,6 +1976,14 @@ def test_chat_in_chromium_with_pyodide_and_a_gif():
             return r.fulfill(response=response, headers={**response.headers, **cors})
         if url.startswith('https://raw.githubusercontent.com/'):
             return r.fulfill(body=_chat_fetch(url), headers=cors)
+        answer = next((answer for piece, answer in OPEN_API_ANSWERS.items() if piece in url), None)
+        if answer is not None:                                             # 🌐 a keyless API, answered with CORS as it does
+            return r.fulfill(body=json.dumps(answer), content_type='application/json', headers=cors)
+        if url.startswith(CHAT.POKEAPI.format(name='')) and LAB_CHECKOUT.exists():   # 🐾 PokéAPI answered from the lab's fixture
+            try:
+                return r.fulfill(body=_lab_fetch(url), content_type='application/json', headers=cors)
+            except OSError:
+                return r.fulfill(status=404, body='', headers=cors)
         return r.abort()
 
     def local_media(r):
@@ -1550,6 +1993,8 @@ def test_chat_in_chromium_with_pyodide_and_a_gif():
             return r.fulfill(body=json.dumps(index), content_type='application/json')
         if mirror and name.startswith('talkcompress/') and (mirror / name).is_file():
             return r.fulfill(path=str(mirror / name))
+        if name.startswith('lab/') and (LAB_CHECKOUT / name[4:]).is_file():   # 🔌 the lab's code, as record_chat copies it
+            return r.fulfill(path=str(LAB_CHECKOUT / name[4:]))
         return r.fulfill(status=404, body='')
 
     try:
@@ -1563,7 +2008,7 @@ def test_chat_in_chromium_with_pyodide_and_a_gif():
             context.route(lambda url: '/media/chat/' in url, local_media)      # the context's routes reach wllama's workers too
             page = context.new_page()
             page.on('pageerror', lambda error: errors.append(str(error)))
-            page.goto(base + 'tools/chat/')
+            page.goto(base + 'tools/#chat')                                   # 🧰 the one screen's chat panel
             page.wait_for_function('() => document.documentElement.dataset.chatReady === "true"', timeout=180_000)
             status = page.locator('[data-chat-status]').text_content()
             assert status.startswith('✅ 🐍 3.') and '🔎 6 files' in status, status
@@ -1590,8 +2035,15 @@ def test_chat_in_chromium_with_pyodide_and_a_gif():
 
             say('/flow 入力 > 圧縮 > 出力', 'flowchart TB')
             say('/flwo a', 'もしかして /flow')
-            say('', 'find_municipalities', tap='.ui-chat-chips [data-chat-say="/mcp"]')
-            say('/mcp find_municipalities {"query": "Exampleville"}', 'tools/call')
+            say('', '/mcp', tap='.ui-chat-chips [data-chat-say="/help"]')                   # ❓ a chip of the header's chat: what it answers
+            page.goto(base + 'tools/#gif')                                                  # 📍 the chat comes along to another tool: what is this one?
+            here = say('', '📍 🎞 GIF工房', tap='.ui-chat-chips [data-chat-say="/here"]')
+            card = next(card for card in PAGES._front_module().PORTAL if card.get('id') == 'gif')   # … what its card says of it
+            assert card['text'].split('。')[0] in here and page.evaluate('uiViews.current') == 'gif', here
+            say('/mcp', 'fetch_pokemon')                                                    # 🔌 the page's MCP server
+            say('/mcp fetch_pokemon {"name": "ditto"}', 'imposter')
+            say('/mcp Q6607 って何', '撥弦楽器')                               # 🗣️ in words; 🕸️ two requests from the page (the item, its labels)
+            say('/mcp log', 'tools/call 2')
             assert '部分取得 1 件・取得不可 1 件' in say('onto', 'docs/graph.json')
             assert '部分取得 1 件' in say('/find missing --repo onto', '0 件（索引内）')
             assert '取得不可 1 件' in say('/find --repo Broken', '0 件（索引内）')
@@ -1609,17 +2061,52 @@ def test_chat_in_chromium_with_pyodide_and_a_gif():
                 say(final_answer, expected)
             say('/olnm calc 6 mul 7', '42')                                  # 🧷 OLNM (olnm.py) in Pyodide
             say('/olnm show gp', 'git push')
+            say("/triage Traceback (most recent call last):\n  File \"app.py\", line 3, in <module>\nKeyError: 'x'",
+                'python exception type: KeyError')                                    # 🧯 Err-o-RoadRunner's triage in the page
             compress = mirror and (mirror / 'talkcompress').is_dir()
             say('/compress As soon as possible, please send me the report.', 'ASAP' if compress else '⏸ TalkCompress')
             say('/md <img src=x onerror="window.pwned=1"> **ok**', '<img src=x')
             assert page.evaluate('() => window.pwned') is None and bot.last.locator('img').count() == 0
             asked = say('/ask TaxOntOy って何？', 'tok/s', done='tok/s')                 # 🤖 llama.cpp answered in the page
             assert '🤖 ' + CHAT.RUNTIME['model'].rsplit('/', 1)[-1] in asked and ' tokens · ' in asked, asked
-            page.click('label[for="ui-tabs-chat-1"]')                      # 📇 index: a step's 💬 button sends it
+            count = bot.count()                                                  # 🧾 → 🧯: the report's run to /triage
+            page.goto(base + 'tools/#test-report')                               # (the chat came along, still open: on this narrow window it is a sheet over the tool)
+            page.click('.ui-chrome [data-chat-shut]')
+            page.fill('[data-report-input]', '<?xml version="1.0"?><testsuite tests="1" failures="1"><testcase classname="tests.test_a"'
+                      ' name="t"><failure message="assert 1 == 2">E   assert 1 == 2</failure></testcase></testsuite>')
+            frames.append((page.screenshot(), '🧾 テスト結果 → 🧯 /triage'))
+            page.click('[data-report-triage]')
+            page.wait_for_function('n => document.querySelectorAll("[data-chat-who=bot]").length > n'
+                                   ' && !document.querySelector("[data-chat-send]").disabled', arg=count, timeout=300_000)
+            handed = bot.last.inner_text()
+            assert page.evaluate('location.hash') == '#test-report' and 'junit failures: 1' in handed and '🧾 テスト結果' in handed, handed   # 💬 beside the report
+            assert page.evaluate("document.querySelector('.ui-chrome [data-menu=chat]').open")
+            frames.append((page.screenshot(), '🧯 /triage ← 🧾'))
+            page.goto(base + 'tools/#chat')                                # 📇 the index: it is under the open chat on this narrow window, so ✕;
+            page.click('.ui-chrome [data-chat-shut]')                      # a step's 💬 button opens the chat again and sends
             page.select_option('select[data-ui-choice]', '1')               # 🎨 ASCII art
             frames.append((page.screenshot(), '📇 索引 · 🎨 ASCII art'))
             say('', '╭', tap='.ui-step [data-chat-say^="/box"]')
-            assert page.locator('#ui-tabs-chat-0').is_checked() and errors == [], errors
+            assert page.evaluate("document.querySelector('.ui-chrome [data-menu=chat]').open") and errors == [], errors
+            tooled = context.new_page()                                            # 🔧 an engine that answers with tool calls
+            tooled.route(lambda url: url.startswith(CHAT.RUNTIME['wllama'] + 'index.js'), lambda r: r.fulfill(
+                content_type='text/javascript', headers=cors, body=TOOL_ENGINE))
+            tooled.on('pageerror', lambda error: errors.append(str(error)))
+            tooled.goto(base + 'tools/#chat')
+            tooled.wait_for_function('() => document.documentElement.dataset.chatReady === "true"', timeout=180_000)
+            tooled.fill('[data-chat-input]', '/ask オントロジーの台帳はどのリポジトリ？')         # ⚖️ Jev: ironmate → find · show
+            tooled.press('[data-chat-input]', 'Enter')
+            tooled.wait_for_function('() => document.querySelector("[data-chat-who=bot]:last-child")?.textContent.includes("tok/s")',
+                                     timeout=300_000)
+            answer = tooled.locator('[data-chat-who="bot"]').last.inner_text()
+            assert '⚖️ Jev ironmate → fetch_github_repo · find · show' in answer and '🔧 ✅ find {"kind": "onto"}' in answer, answer
+            assert '🔧 ❌ delete_repo {}' in answer and '台帳は onto' in answer, answer
+            first, final = tooled.evaluate('globalThis.engineCalls')
+            assert first['tools'] == ['fetch_github_repo', 'find', 'show'] and first['choice'] == 'auto' and not first['stream']
+            results = [m['content'] for m in final['messages'] if m['role'] == 'tool']
+            assert 'docs/graph.json' in results[0] and '渡していない道具' in results[1] and final['choice'] == 'none', final
+            frames.append((tooled.screenshot(), '⚖️ Jev → 🔌 MCP find'))
+            assert errors == [], errors
             recorder = browser.new_page()
             recorder.set_content(ui.gif_recorder_document())
             recorder.evaluate('o => { window.rec = new UiGif.Recorder(o); }', {'width': 640, 'height': 800, 'caption': 32})
@@ -1637,9 +2124,9 @@ def test_documents_of_the_site_config_become_sections_of_the_front_page():
     """📄 site.config.json ``documents``: each reviewed .md is a section at ``#id`` (☰ lists it); a new document is a new row, not a new page."""
     front = _front()
     page = front.document()
-    assert '<section id="weekly" class="container document" aria-label="🗓️ 週次台帳">' in page and '<h2>🗓️ 週次台帳</h2>' in page
-    assert '公開用週次台帳ビュー' in page and '@@DOCUMENTS@@' not in page and 'weekly-markdown' not in page
-    two = front.documents_html(ROOT, [{'id': 'weekly', 'title': '🗓️ 週次台帳', 'source': 'docs/weekly-view.md'},
+    assert '<section id="weekly" class="container document" aria-label="🗓️ 週次ノート">' in page and '<h2>🗓️ 週次ノート</h2>' in page
+    assert '<h2>📊 日ごと</h2>' in page and '@@DOCUMENTS@@' not in page and 'weekly-markdown' not in page
+    two = front.documents_html(ROOT, [{'id': 'weekly', 'title': '🗓️ 週次ノート', 'source': 'docs/weekly-view.md'},
                                       {'id': 'ssot', 'title': '📚 SSOT', 'source': 'docs/ssot.md', 'note': 'a <note>'}])
     assert two.count('<article class="document-markdown">') == 2 and '<section id="ssot" class="container document"' in two
     assert '<p class="section-sub">a &lt;note&gt;</p>' in two and two.count('section-sub') == 1
@@ -1656,31 +2143,65 @@ def test_the_front_page_carries_the_shared_header_side_and_foot():
     import re
     page = (SITE / 'index.html').read_text(encoding='utf-8')
     body = re.search(r'<body[^>]*>', page)
-    assert page[body.end():].startswith('<div class="ui-chrome ui-world-head" id="tools-chrome" data-ui-chrome lang="ja">')
+    assert page[body.end():].startswith('<div class="ui-chrome ui-world-head" id="tools-chrome" data-ui-chrome lang="en" data-words="')   # 🌐 an English page: its chrome starts in English
     assert page.count('<div class="ui-chrome') == 1 and page.count('<div class="ui-door-foot">') == 1 and 'class="ui-world-home"' not in page
     board = page[body.end():page.index('<nav class="ui-world-tools">')]
     assert '>MYON<' in board and 'Bioinformatics → Security/Backend engineer.' in board and 'Practical CLI and browser tools in Python' in board
     assert all(href in page for href in ('https://github.com/myon-bioinformatics', 'https://lit.link/myon123', 'https://linktr.ee/myon123'))
-    size = re.search(r'<span class="ui-foot-size"[^>]*>📦 (\d+) KB</span>', page)
+    size = re.search(r'<span class="ui-door-size"[^>]*>📦 (\d+) KB</span>', page)
     assert size and abs(int(size[1]) - len(page.encode('utf-8')) / 1024) <= 1 and 'href="https://twitter.com/myonitbusiness"' in page
     assert '<nav class="nav">' not in page and 'site-footer"' not in page and '📬 Contact' not in page
     assert page.count('class="ui-gaze"') == 1 and 'class="ui-gaze"' in page[body.end():page.index('<nav class="ui-world-tools">')]   # 🫧 in the shared header
-    assert 'value="./tools/chat/"' in page or './tools/chat/' in page                       # 🚪 the doors lead from the root
+    assert 'value="./tools/#chat"' in page or './tools/#chat' in page                       # 🚪 the doors lead from the root
 
 
-def test_a_tool_page_board_reads_its_card_and_stamp_size_follows_the_page():
-    """🧰 The board of a tool page starts with what its 🧰 Tools card says (a sentence per item, up to three, 120 characters each);
-    📦 stamp_size rewrites the number when the page changed."""
-    chrome = PAGES.tools_chrome('../../', description='一つ目。二つ目！ Third one. markdown.py は切らない。五つ目。')
-    assert [item['text'] for item in chrome['board']['items'][:4]] == ['一つ目。', '二つ目！', 'Third one.', PAGES.load_module('front_page', 'scripts/front_page.py').PORTAL[0]['title']]
-    assert len(chrome['board']['items']) <= 12 and chrome['home'] == '../../index.html#tools'
-    assert 'home' not in PAGES.tools_chrome('./', home=False) and PAGES.tools_chrome('./', title='MYON')['board']['title'] == 'MYON'
-    assert PAGES.tools_chrome(description='x' * 200)['board']['items'][0]['text'] == 'x' * 119 + '…'
-    card = next(card for card in PAGES.load_module('front_page', 'scripts/front_page.py').PORTAL if card.get('id') == 'gif')
-    gif = (SITE / 'tools/gif/index.html').read_text(encoding='utf-8')
-    assert card['text'].split('。')[0] + '。' in gif[:gif.index('<nav class="ui-world-tools">')]
-    page = '<p><span class="ui-foot-size" title="t">📦</span></p>' + 'x' * 4096
-    assert '>📦 4 KB</span>' in PAGES.stamp_size(page) and PAGES.stamp_size(PAGES.stamp_size(page) + 'y' * 2048).count('📦 6 KB') == 1
+def test_a_tool_page_board_reads_its_card():
+    """🧰 The board of a page starts with what the page says of itself (PySaiyanWeBoo board_sentences: a sentence per item, up to three,
+    120 characters each), then the cards (tools_site); 🏠 leads to them, except on the front page itself."""
+    site = PAGES.tools_site('../../')
+    assert site['items'][0]['text'] == PAGES.load_module('front_page', 'scripts/front_page.py').PORTAL[0]['title'] and site['home'] == '../../index.html#tools'
+    assert PAGES.tools_site('./', home=False)['home'] is False and site['door'][0]['href'] == '../../index.html#tools'
+    assert {'emoji': '🗼', 'label': 'パラレル東京', 'href': '../../tools/#tokyo', 'path': ['🧰 Tools', '🪐 仮想・拡張エリア']} in site['door']   # 🚪 the front page's own links
+    page = '<!doctype html><html lang="en"><head><meta name="description" content="一つ目。二つ目！ Third one. markdown.py は切らない。五つ目。"><title>T</title></head><body><main></main></body></html>'
+    items = re.findall(r'<span class="ui-board-item">([^<]*)</span>', PAGES.add_site_chrome(page, 'tools/index.html', title='MYON'))
+    assert items[:3] == ['一つ目。', '二つ目！', 'Third one.'] and items[3].endswith(site['items'][0]['text'].partition(' ')[2]) and len(items) <= 12
+    page = (SITE / PAGES.SHELL_PAGE).read_text(encoding='utf-8')                     # 🧰 the one screen says what it is
+    assert 'myon-bioinformatics の道具を 1 つの画面で。' in page[:page.index('<nav class="ui-world-tools">')]
+
+
+def test_a_document_table_draws_its_number_columns_as_bars():
+    """📊 table_bars: a column of numbers gets a bar per row against the column's largest; the .md itself is an ordinary table, and
+    the weekly note's counts add up to what its text says."""
+    import markdown as md_market
+    front = _front()
+    source = (ROOT / 'docs/weekly-view.md').read_text(encoding='utf-8')
+    counts = [int(row['PR']) for row in md_market.markdown_table_to_records(source)]           # the first table: a day a row
+    assert len(counts) == 7 and sum(counts) == int(re.search(r'マージした PR は (\d+) 本', source)[1]) and 'class=' not in source
+    weekly = front.documents_html(ROOT, [{'id': 'weekly', 'title': 't', 'source': 'docs/weekly-view.md'}])
+    levels = [int(level) for level in re.findall(r'<td class="document-number">\d+<span class="skill-bar-track" aria-hidden="true">'
+                                                 r'<span class="skill-bar-fill" style="--level:(\d+)%"></span></span></td>', weekly)]
+    assert levels[:7] == [round(count / max(counts) * 100) for count in counts] and levels.count(100) == weekly.count('<table>') == 2
+    assert weekly.count('document-number') == len(levels) and '<td>11-' in weekly                # the dates and labels keep their cells
+    body = '<table><tbody>\n<tr><td>a</td><td>1,200</td><td>x</td></tr>\n<tr><td>b</td><td>300</td><td>2</td></tr>\n</tbody></table>'
+    drawn = front.table_bars(body)
+    assert re.findall(r'--level:(\d+)%', drawn) == ['100', '25'] and '<td>x</td>' in drawn and '<td>2</td>' in drawn   # every cell a number, or none
+    for kept in ('<p>no table</p>', '<table><tbody>\n<tr><td>a</td><td>b</td></tr>\n</tbody></table>',
+                 '<table><tbody>\n<tr><td>0</td></tr>\n</tbody></table>', '<table><tbody>\n<tr><td align="right">3</td></tr>\n</tbody></table>'):
+        assert front.table_bars(kept) == kept
+
+
+def test_the_front_page_sheet_names_only_what_the_page_can_draw():
+    """🧹 Every class and id the front page's own sheet (STYLE) selects is one the page can hold: written by the generator or its
+    script, or present in the built page. A rule for something nobody draws any more is dead weight on every visit."""
+    front = _front()
+    source = (ROOT / 'scripts/front_page.py').read_text(encoding='utf-8')
+    assert source.count(front.STYLE) == 1
+    drawn = source.replace(front.STYLE, '') + (SITE / 'index.html').read_text(encoding='utf-8').replace(front.STYLE, '')
+    selectors = re.findall(r'(?:^|[{};])\s*([^{}@;]+?)\s*\{', re.sub(r'/\*.*?\*/', '', front.STYLE, flags=re.S))
+    names = sorted(set(re.findall(r'[.#]([A-Za-z_][\w-]*)', ' '.join(selectors))))
+    assert len(names) > 50 and 'portal-card' in names and 'skill-bar-fill' in names
+    unused = [name for name in names if not re.search(r'(?<![\w-])' + re.escape(name) + r'(?![\w-])', drawn)]
+    assert unused == [], unused
 
 
 def test_weekly_markdown_fragment_rejects_invalid_paths():
@@ -1689,3 +2210,95 @@ def test_weekly_markdown_fragment_rejects_invalid_paths():
         front.markdown_fragment(ROOT, '../README.md')
     with pytest.raises(ValueError):
         front.markdown_fragment(ROOT, 'docs/not-found.md')
+
+
+def test_portfolio_worlds_share_one_engine_and_standalone_stays_self_contained():
+    import pysaiyanweboo as ui
+    world = PAGES._world()
+    css, js = PAGES.WORLD_ASSETS
+    assert (SITE / js).read_text(encoding='utf-8') == world.WORLD_JS
+    assert (SITE / css).read_text(encoding='utf-8') == '@layer components{' + world.world_base_css() + '}'
+    css_link = '<link rel="stylesheet" href="./worlds/world.css">'                # 📁 under the panel's own name
+    js_link = '<script type="module" src="./worlds/world.js"></script>'
+    page = shell_panel('worlds')                                     # 🌍 a #panel of the one screen; the scenes are its #school, #tokyo, #camera
+    assert not (SITE / 'tools/demos').exists() and not (SITE / 'tools/worlds.html').exists()
+    assert page.count(css_link) == page.count(js_link) == 1
+    screen = (SITE / PAGES.SHELL_PAGE).read_text(encoding='utf-8')
+    assert screen.index('css/bundle.css') < screen.index(css_link)
+    assert world.world_base_css() not in page and world.WORLD_JS not in page
+    assert page.index(js_link) < page.index('export function bindRpgWorlds') < page.index('js/coordinates.js')
+    assert page.index('js/coordinates.js') < page.index("getElementById('tokyo-range')")
+    assert page.count('class="ui-button map-point-link"') == 21
+    assert page.count('id="world-switcher"') == 1 and 'id="world-favorites"' not in page and "'ui-chrome-fav'" in page   # ⭐ the header's
+    for route in ('world', 'school', 'tokyo', 'london', 'paris', 'camera'):     # 🛗 every area's pull-down lists them all; the header has no list
+        assert f'<option value="#{route}' in page and f'id="{route}"' in page
+    assert 'data-world-nav' not in page and '🧰 道具' not in page
+    shell = PAGES.load_module('world_shell', 'scripts/world_shell.py')     # 🛗 🚪 one list of the world's places (SPACES and their specs' floors)
+    tree = shell.places(world)
+    assert [place['route'] for place in tree] == list(shell.SPACES) and [floor['label'] for floor in tree[0]['floors']][-1] == '📷 実空間×仮想'
+    assert not any(place['floors'] for place in tree if place['spec'] == 'cities')                        # a city is an area: a floor of the shared map
+    lift = shell.lift_options(tree, 'school')
+    for row in ('<option value="#world:forest">🌍 村 › 🌲 森</option>', '<option value="classroom">🏫 学校 › 教室</option>',     # its own floors: the engine's values
+                '<option value="#tokyo">🗼 パラレル東京</option>', '<option value="#camera:2f">🎬 カメラ › 2F</option>'):
+        assert row in lift and page.count(row) >= 1, row
+    assert '<option value="london">🎡 Reverse London</option>' in shell.lift_options(tree, 'cities')
+    assert set(re.findall(r'value="(.)', shell.lift_options(tree, None))) == {'#'} and page.count('<select class="ui-world-goto" data-world-lift') == 1   # 🎬 the camera's world has no pull-down: the shell's
+    front = PAGES._front_module()
+    assert front._places == {place['route']: place['label'] for place in tree} | {'overworld-spot-real-gate': '📷 実空間×仮想'}   # 🪐 the card links the same places
+    for name in ('school', 'overworld', 'cities'):
+        world_data = world.example_data(name)
+        records_url = 'data:text/javascript,' + quote(ui.js_source('records.js'), safe='') if world_data.get('rpg') else ''
+        standalone = world.world_document(world_data)
+        games = world.world_game_modules([world_data], records_url)
+        module = world.WORLD_JS + ('\n' + games if games else '')                # a world with no game module adds no empty line
+        assert world.world_base_css() in standalone and ui.module_script(module) in standalone
+        assert 'worlds/' not in standalone and './vendor/web-ui/' not in standalone
+
+
+def test_each_panel_brings_the_rows_it_declares_to_the_screens_header():
+    """⚙️ ⋯ A panel that declares rows (PySaiyanWeBoo chrome_rows_script; Ironmate's studios: 📋 the shelf, 💻 ⇄ 📱) gets them in the
+    screen's one header while it shows, a panel that declares none gets none, and the screen tells the header which panel shows."""
+    import pysaiyanweboo as ui
+    shelf = ui.chrome_rows_script({'screen': [{'label': '📋 シェルフ', 'key': 'shelf'}], 'replaces': '#studio-head'})
+    page = lambda body, head='': f'<!doctype html><html><head>{head}<title>T</title></head><body>{body}</body></html>'.encode()
+    csp = '<meta http-equiv="Content-Security-Policy" content="default-src \'self\'">'                    # 🔒 an app: framed
+    shell = PAGES.render_shell(ui, {'tools/app/index.html': (page('<header id="studio-head">🏭</header>' + shelf, csp), 'myon-bioinformatics/App'),
+                                    'tools/a/index.html': (page('<p>a</p>'), None)}).decode()
+    assert '<template data-chrome-view="app" data-replaces="#studio-head">' in shell and 'data-chrome-view="a"' not in shell
+    assert shell.index('<template data-chrome-view="app"') < shell.index('<section id="app"')               # the header's, not the panel's
+    assert "document.dispatchEvent(new CustomEvent('ui-chrome-view',{detail:{name:view.id,root:frame?frame.contentDocument:view}}))" in shell   # PySaiyanWeBoo views
+    front = PAGES.render_front()['index.html'].decode('utf-8')                                              # 🧾 the front page declares its own
+    assert ui.chrome_rows_of(_front().document())['settings'][0]['key'] == 'mode' and front.count('data-chrome-choice="mode"') >= 1
+
+
+def test_the_one_screen_keeps_one_owner_per_id():
+    """🆔 Two tools of the one screen never share an id (getElementById would hand one the other's element): the portfolio's own
+    panels fail the build, a tool of another repository gets ⏸ in its place; a <body> class (ui-elements) holds for its panel."""
+    import pysaiyanweboo as ui
+    page = lambda body, attrs='', head='': f'<!doctype html><html><head>{head}<title>T</title></head><body{attrs}>{body}</body></html>'.encode()
+    with pytest.raises(ValueError, match=r"\['status'\]"):
+        PAGES.render_shell(ui, {'tools/a/index.html': (page('<p id="status">'), None), 'tools/b/index.html': (page('<p id="status">'), None)})
+    csp = '<meta http-equiv="Content-Security-Policy" content="default-src \'self\'">'                    # 🔒 an app: framed
+    shell = PAGES.render_shell(ui, {'tools/a/index.html': (page('<p id="status">'), None),
+                                    'tools/heatmap/index.html': (page('<p id="status">'), 'myon-bioinformatics/DRAgoWing'),
+                                    'tools/format-lab/index.html': (page('<i id="own">', ' class="ui-elements"'), 'myon-bioinformatics/myon-bioinformatics'),
+                                    'tools/app/index.html': (page('<p id="status"><a href="#status">s</a><a href="../a/">a</a>', head=csp), 'myon-bioinformatics/App')}).decode()
+    heatmap = re.search(r'<section id="heatmap"[^>]*><template>(.*?)</template>', shell, re.S)[1]
+    assert '⏸' in heatmap and 'id がほかとぶつかるので、ここでは開かない（status）' in heatmap and 'id="status"' not in heatmap
+    assert '<section id="format-lab" class="ui-elements" data-ui-view' in shell and '<i id="own">' in shell
+    assert '<p id="status">' in shell and shell.count('id="status"') == 1
+    framed = re.search(r'<section id="app"[^>]*><template><iframe[^>]*\bsrcdoc="([^"]*)"', shell, re.S)   # 🖼️ an app that owns its document: framed,
+    assert framed and 'data-routes' not in shell[framed.start() - 200:framed.start()]                    # its own ids (status is the joined panel's)
+    from html import unescape
+    inner = unescape(framed[1])
+    assert '<base href="./app/">' in inner and '<a target="_top" href="/tools/#a">' in inner and '<a href="#status">' in inner
+
+
+def test_the_skip_link_is_added_once_and_only_to_a_page_with_the_header():
+    """⌨️ 本文へ移動 comes with the site's header once: a page that has it keeps it, a page without a header gets nothing."""
+    import pysaiyanweboo as ui
+    plain = ui.render_document(title='plain', theme='modern', trusted_html='<main>本文</main>')
+    assert PAGES.add_skip_link(plain) == plain                                       # no header: nothing to put it in
+    built = PAGES.add_site_chrome(plain, 'tools/index.html', title='MYON')
+    assert built.count('class="ui-skip-content"') == 1 and built.index('class="ui-skip-content"') < built.index('class="ui-board"')
+    assert PAGES.add_skip_link(built) == built                                       # twice: still once

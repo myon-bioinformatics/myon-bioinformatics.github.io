@@ -2,19 +2,30 @@
 
 import hashlib
 import importlib.util
-import io
 import json
 import re
 import shutil
 import subprocess
 import sys
 import unittest
-import urllib.error
 from pathlib import Path
 
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
+
+
+def load_vendored(name, relpath):
+    """Load a vendored file by path under a repo-unique name (cli_args README: Loading a vendored copy)."""
+    if name not in sys.modules:
+        spec = importlib.util.spec_from_file_location(name, ROOT / relpath)
+        module = importlib.util.module_from_spec(spec)
+        sys.modules[name] = module  # before exec: dataclasses and pickling look the module up here
+        spec.loader.exec_module(module)
+    return sys.modules[name]
+
+
+run_cli = load_vendored("portfolio_cli_args", "vendor/cli_args.py").run_cli
 
 
 # ═══ 🟢 Node version message ═══════════════════════════════════════════════════════════════════════════════════════
@@ -50,6 +61,75 @@ spec.loader.exec_module(assets)
 load_module = assets.load_module
 
 
+@pytest.mark.parametrize('kind', ['flow', 'tools', 'shared_tool'])
+def test_recording_reuses_test_checkouts_when_upstream_advances(tmp_path, monkeypatch, kind):
+    """The recorded bytes and receipt keep the revision the consumer can verify, even if main moves."""
+    root, remote = tmp_path / 'consumer', tmp_path / 'remotes'
+    names = ('ffss', 'dragowing', 'onto') if kind == 'flow' else ('studio',)
+    repositories = {name: f'example/{name}' for name in names}
+
+    def git(path, *args):
+        return subprocess.run(['git', '-C', str(path), *args], check=True, capture_output=True, text=True).stdout.strip()
+
+    for repository in repositories.values():
+        source = remote / repository
+        source.mkdir(parents=True)
+        git(source, 'init', '-q', '-b', 'main')
+        git(source, 'config', 'user.name', 'Recording test')
+        git(source, 'config', 'user.email', 'recording@example.invalid')
+        (source / 'input.txt').write_text('reviewed input')
+        git(source, 'add', 'input.txt')
+        git(source, 'commit', '-qm', 'Reviewed input')
+
+    captured = []
+
+    def capture(checkouts, commits):
+        captured.append((dict(commits), {key: (path / 'input.txt').read_text() for key, path in checkouts.items()}))
+        assert all((path / '.git').exists() for path in checkouts.values())
+
+    if kind == 'flow':
+        monkeypatch.setattr(assets, 'FLOW_REPOSITORIES', repositories)
+
+        def collect(output, ffss, dragowing, commits, onto):
+            capture(dict(ffss=ffss, dragowing=dragowing, onto=onto), commits)
+            return dict(demos=[], figures=[])
+
+        monkeypatch.setattr(assets, 'collect_flow', collect)
+        record = assets.record_flow
+    else:
+        repository = repositories['studio']
+        monkeypatch.setattr(assets, 'tool_builds', lambda: {(repository, ('build',)): {'index.html': 'studio'}})
+
+        def collect(output, checkouts, commits):
+            capture(checkouts, commits)
+            return dict(made=['studio'], failed={})
+
+        monkeypatch.setattr(assets, 'collect_tools', collect)
+        record = assets.record_tools
+
+    first_remote = str(remote) + '/'
+    if kind == 'shared_tool':
+        repository = repositories['studio']
+        assets._recording_checkout(root / assets.CHECKOUTS / 'flow' / 'studio', repository, first_remote)
+        first_remote = str(tmp_path / 'offline') + '/'
+    record(tmp_path / 'first', first_remote, root=root)
+    for repository in repositories.values():
+        source = remote / repository
+        (source / 'input.txt').write_text('new upstream input')
+        git(source, 'commit', '-qam', 'Advance upstream main')
+        assert git(source, 'rev-parse', 'HEAD') not in captured[0][0].values()
+    # No remote is available on the second recording. Existing checkouts are the tested input.
+    record(tmp_path / 'second', str(tmp_path / 'offline') + '/', root=root)
+    assert len(captured) == 2 and captured[0] == captured[1]
+    assert set(captured[1][1].values()) == {'reviewed input'}
+    for repository in repositories.values():
+        checkout = root / assets.CHECKOUTS / ('flow' if kind != 'tools' else '') / repository.split('/')[1]
+        assert checkout.is_dir() and git(checkout, 'rev-parse', 'HEAD') in captured[0][0].values()
+    if kind == 'shared_tool':
+        assert assets.stage_tools(tmp_path / 'staged', root=root)['made'] == ['studio']
+        assert len(captured) == 3 and captured[2] == captured[0]
+
+
 def test_load_module_relative_path():
     pillow_min = load_module('test_pillow_min', 'vendor/pillow_min.py')
     assert hasattr(pillow_min, 'paeth')
@@ -67,25 +147,9 @@ def test_load_module_not_found():
     assert 'Vendor module file not found' in str(exc_info.value)
 
 
-def test_mcp_lab_adapter_does_not_mutate_sys_path():
-    import importlib.util
-
-    before = sys.path.copy()
-    path = ROOT / '_src' / 'tools' / 'mcp_lab.py'
-    spec = importlib.util.spec_from_file_location('mcp_lab_path_test', path)
-    assert spec is not None and spec.loader is not None
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    assert sys.path == before
-
-
-# ═══ 📞 callable entrypoints ══════════════════════════════════════════════════════════════════════════════
-# Imported entry points accept argv without consuming the caller's CLI.
-
 PARSERS = [
     'scripts/project_pages.py',
     'scripts/chat.py',
-    'scripts/probe_niconico_live.py',
     'scripts/repos_catalog.py',
 ]
 
@@ -193,7 +257,7 @@ def test_stagehand_v4_python_surface():
 
 def test_installed_generator_is_the_pinned_commit():
     lock = json.loads((ROOT / 'web-ui-assets.lock.json').read_text())
-    assert lock['schema'] == 'web-ui-generated/2'
+    assert lock['schema'] == 'web-ui-generated/3' and set(lock) == {'schema', 'generator', 'commit', 'outputs'}
     assert assets.installed_commit() == lock['commit'] == assets.pinned_commit()
 
 
@@ -201,13 +265,18 @@ def test_generated_files_match_the_lock_and_are_not_committed(tmp_path):
     payload = assets.generate()
     lock = json.loads((ROOT / 'web-ui-assets.lock.json').read_text())
     ignored = [line for line in (ROOT / '.gitignore').read_text().splitlines() if line.startswith('tools/')]
-    assert set(payload) == set(lock['outputs']) | set(lock['pages'])
+    assert set(lock['outputs']) == {name for name in payload if name.startswith(assets.ASSET_BASE)}   # 🔒 the generator's assets only
     for name, data in payload.items():
         assert not (ROOT / name).exists() or name.startswith(tuple(ignored)), name   # generated at build time, never committed
-        assert hashlib.sha256(data).hexdigest() == {**lock['outputs'], **lock['pages']}[name]   # assets and the demo pages
+        if name in lock['outputs']:
+            assert hashlib.sha256(data).hexdigest() == lock['outputs'][name]
     assets.build(tmp_path)
     for name, data in payload.items():
-        assert (tmp_path / name).read_bytes() == data
+        if '#' in name:                                                  # 🧰 a #panel of the one screen, not a page of its own
+            assert not (tmp_path / name).exists()
+        else:
+            assert (tmp_path / name).read_bytes() == data
+    assert (tmp_path / assets.SHELL_PAGE).is_file()
     assert json.loads((tmp_path / assets.ASSET_BASE / 'generated.lock.json').read_text())['commit'] == lock['commit']
 
 
@@ -282,11 +351,11 @@ def test_refresh_and_cli_output_are_reproducible(tmp_path):
     (root / 'scripts').mkdir(parents=True)
     shutil.copyfile(ROOT / 'pyproject.toml', root / 'pyproject.toml')
     shutil.copyfile(ROOT / 'scripts/project_pages.py', root / 'scripts/project_pages.py')
-    (root / '_src/tools').mkdir(parents=True)
-    shutil.copyfile(ROOT / '_src/tools/studio_routes.py', root / '_src/tools/studio_routes.py')
     shutil.copyfile(ROOT / 'scripts/front_page.py', root / 'scripts/front_page.py')         # the front page is generated too
     shutil.copyfile(ROOT / 'scripts/map_tool.py', root / 'scripts/map_tool.py')
     shutil.copyfile(ROOT / 'scripts/world.py', root / 'scripts/world.py')                 # 🌍 the world pages and Parallel Tokyo
+    shutil.copyfile(ROOT / 'scripts/london-dragon.json', root / 'scripts/london-dragon.json')
+    shutil.copyfile(ROOT / 'scripts/world_shell.py', root / 'scripts/world_shell.py')
     shutil.copyfile(ROOT / 'scripts/chat.py', root / 'scripts/chat.py')                   # 💬 the chat page runs it in Pyodide
     (root / 'docs').mkdir()
     shutil.copyfile(ROOT / 'docs/weekly-view.md', root / 'docs/weekly-view.md')
@@ -295,18 +364,21 @@ def test_refresh_and_cli_output_are_reproducible(tmp_path):
         shutil.copyfile(ROOT / name, root / name)
     shutil.copyfile(ROOT / 'projects.json', root / 'projects.json')                       # the project cards' curation
     output = tmp_path / 'cli-output'
-    result = subprocess.run([sys.executable, str(root / 'scripts/project_pages.py'),
-                             '--refresh-lock', '--output', str(output)], capture_output=True, text=True)
+    result = run_cli(root / 'scripts/project_pages.py',
+                     '--refresh-lock', '--output', str(output))
     assert result.returncode == 0, result.stderr
     assert json.loads(result.stdout) == json.loads((ROOT / 'web-ui-assets.lock.json').read_text())
     assets.build(tmp_path / 'function-output', root)
     for name, data in assets.generate(root).items():
         assert not (root / name).exists()                         # refresh rewrites the lock only
+        if '#' in name:                                           # 🧰 published inside tools/index.html
+            continue
         assert (output / name).read_bytes() == data
         assert (tmp_path / 'function-output' / name).read_bytes() == data
+    assert (output / assets.SHELL_PAGE).read_bytes() == (tmp_path / 'function-output' / assets.SHELL_PAGE).read_bytes()
     # The old CLI without refresh uses the same validated generation path.
-    result = subprocess.run([sys.executable, str(root / 'scripts/project_pages.py'),
-                             '--output', str(output)], capture_output=True, text=True)
+    result = run_cli(root / 'scripts/project_pages.py',
+                     '--output', str(output))
     assert result.returncode == 0, result.stderr
 
 
@@ -345,16 +417,57 @@ spec_repos_catalog_timeout.loader.exec_module(api)
 def test_every_api_read_has_a_timeout(monkeypatch):
     seen = []
 
-    def fake_urlopen(request, timeout=None):
+    def fake_request(method, path, *, transport, timeout):
+        assert method == "GET" and transport == "urllib"
         seen.append(timeout)
-        if request.full_url.endswith("/readme"):
-            raise urllib.error.HTTPError(request.full_url, 404, "nf", {}, io.BytesIO(b""))
-        return io.BytesIO(json.dumps([]).encode())
+        if path.endswith("/readme"):
+            raise api.gh_identity.Error("not_found_or_inaccessible")
+        return []
 
-    monkeypatch.setattr(api.urllib.request, "urlopen", fake_urlopen)
+    monkeypatch.setattr(api.gh_identity, "request", fake_request)
     assert api.fetch_all_repos("o") == []
     assert api.fetch_readme("o", "r") == (None, None)
     assert seen == [api.TIMEOUT_SECONDS, api.TIMEOUT_SECONDS] and api.TIMEOUT_SECONDS > 0
+
+
+def test_the_weekly_note_is_last_weeks_merged_pull_requests_as_markdown(monkeypatch):
+    """🗓️ repos_catalog.py --weekly: the last complete week (Monday to Sunday, Japan time) from GitHub's REST search, as plain Markdown
+    with a table of numbers per day and per label; the note in the repository is that generator's own output."""
+    from datetime import date, datetime, timezone
+    assert api.last_week(datetime(2026, 11, 27, 7, 40, tzinfo=api.JST)) == date(2026, 11, 16)
+    assert api.last_week(datetime(2026, 11, 29, 21, 0, tzinfo=timezone.utc)) == date(2026, 11, 23)      # the 06:00 JST run on Monday: the week turned
+    assert api.last_week(datetime(2026, 11, 29, 14, 59, tzinfo=timezone.utc)) == date(2026, 11, 16)     # Sunday 23:59 JST: not yet
+    seen = []
+
+    def fake_request(method, path, *, transport, timeout):
+        assert method == "GET" and transport == "urllib"
+        seen.append((path, timeout))
+        page = int(re.search(r"&page=(\d+)$", path)[1])
+        items = [{"number": n, "title": f"t{n}", "html_url": f"https://github.com/o/r/pull/{n}", "labels": [{"name": "bug"}] * (n % 2),
+                  "pull_request": {"merged_at": "2026-11-16T02:00:00Z"}} for n in range(1, 101 if page == 1 else 4)]
+        return {"items": items}
+
+    monkeypatch.setattr(api.gh_identity, "request", fake_request)
+    pulls = api.fetch_merged("o/r", date(2026, 11, 16))
+    assert len(pulls) == 103 and len(seen) == 2 and all(timeout == api.TIMEOUT_SECONDS for _, timeout in seen)
+    assert "graphql" not in seen[0][0] and seen[0][0].startswith("search/issues?q=repo%3Ao%2Fr%20is%3Apr%20is%3Amerged%20"
+                                                                 "merged%3A2026-11-16T00%3A00%3A00%2B09%3A00..2026-11-22T23%3A59%3A59%2B09%3A00&per_page=100&page=1")
+    week = [{"number": 7, "title": "late  on | Sunday [x](javascript:alert(1))", "url": "https://github.com/o/r/pull/7", "merged": "2026-11-22T14:59:59Z", "labels": ["bug", "a|b"]},
+            {"number": 5, "title": "early on Monday", "url": "https://github.com/o/r/pull/5", "merged": "2026-11-15T15:00:00Z", "labels": []},
+            {"number": 6, "title": "midweek", "url": "https://github.com/o/r/pull/6", "merged": "2026-11-18T03:00:00Z", "labels": ["bug"]}]
+    note = api.weekly_note(week, date(2026, 11, 16), "o/r", limit=2)
+    assert note.startswith("# 🗓️ 2026-11-16（月）〜 11-22（日）\n\nこの週にマージした PR は 3 本です。\n")
+    assert "| 11-16（月） | 1 |\n| 11-17（火） | 0 |\n| 11-18（水） | 1 |" in note and "| 11-22（日） | 1 |\n" in note      # days are Japan's
+    assert "| bug | 2 |\n| a\\|b | 1 |\n| （なし） | 1 |\n" in note
+    assert "- [#7](https://github.com/o/r/pull/7) late on | Sunday [x] (javascript:alert(1))\n- [#6](https://github.com/o/r/pull/6) midweek\n\nほか 1 本は [GitHub の一覧](https://github.com/o/r/pulls?q=is%3Apr%20is%3Amerged%20merged%3A2026-11-16T00%3A00%3A00%2B09%3A00..2026-11-22T23%3A59%3A59%2B09%3A00)" in note
+    empty = api.weekly_note([], date(2026, 11, 16), "o/r")
+    assert "PR は 0 本です。" in empty and "## 🏷️" not in empty and empty.count("| 0 |") == 7
+    committed = (ROOT / "docs/weekly-view.md").read_text(encoding="utf-8")                                 # written by the generator, not by hand
+    monday = date.fromisoformat(re.match(r"# 🗓️ (\d{4}-\d\d-\d\d)（月）", committed)[1])
+    assert monday.weekday() == 0 and committed.startswith(api.weekly_note([], monday, "o/r").split("\n")[0] + "\n")
+    assert committed.endswith(empty.rstrip("\n").split("\n")[-1] + "\n")
+    workflow = (ROOT / ".github/workflows/repos-api.yml").read_text(encoding="utf-8")
+    assert "--weekly docs/weekly-view.md\n" in workflow and "files=(api/repos.json .nojekyll docs/weekly-view.md)\n" in workflow
 
 
 # ═══ 🐍 repos API python selection ════════════════════════════════════════════════════════════════════════
@@ -445,3 +558,21 @@ def test_copy_source_rejects_a_symlink_in_the_public_list(tmp_path):
         assets.copy_source(output, root)
 
     assert not output.exists()
+
+
+def test_composition_audio_waits_for_ironmates_editor_instead_of_failing_the_deploy(tmp_path):
+    spec = importlib.util.spec_from_file_location('publish_composition', ROOT / 'scripts/publish_composition.py')
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    publish = module.publish
+    from html import escape, unescape
+    tools, shell = tmp_path / 'tools/browser-tools', tmp_path / 'tools/index.html'
+    tools.mkdir(parents=True)
+    screen = lambda page: f'<section id="browser-tools" data-ui-view hidden><template><iframe srcdoc="{escape(page)}"></iframe></template></section>'
+    shell.write_text(screen('<body>no editor yet</body>'), encoding='utf-8')
+    assert publish(tmp_path) is False and shell.read_text(encoding='utf-8') == screen('<body>no editor yet</body>')   # ⏸
+    shell.write_text(screen('<body><div id="song-audio"></div></body>'), encoding='utf-8')
+    (tools / 'async-task.js').write_text('', encoding='utf-8')
+    assert publish(tmp_path) is True                                       # 🖼️ into the framed #browser-tools of the one screen
+    assert '<script type="module" src="/tools/browser-tools/audition.mjs"></script></body>' in unescape(shell.read_text(encoding='utf-8'))
+    assert (tools / 'audition.mjs').is_file()

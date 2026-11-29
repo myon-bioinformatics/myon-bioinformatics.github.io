@@ -8,22 +8,26 @@ lock because it follows the refreshed `api/repos.json`), the generated CSS/JS an
 (`.gitignore`); only the license under `tools/vendor/web-ui/` is. `--output DIR` writes the
 generated files, `--stage DIR` writes the whole site (public static files plus generated files).
 
-`web-ui-assets.lock.json` (`web-ui-generated/2`) records the commit and SHA-256
-of all eight public assets. Normal generation checks the installed git provenance,
-dependency pin, lock schema, public paths and every output hash before writing.
-A mismatch fails the build before upload; there is no fallback to stale assets.
+`web-ui-assets.lock.json` (`web-ui-generated/3`) records the commit and SHA-256
+of what the pinned generator writes: PySaiyanWeBoo's shared assets under `tools/vendor/web-ui/`. Normal generation
+checks the installed git provenance, dependency pin, lock schema, public paths and every output hash before writing.
+A mismatch fails the build before upload; there is no fallback to stale assets. The lock changes only when the pin moves.
 `tools/vendor/web-ui/generated.lock.json` publishes this provenance beside the assets.
 The lab's `publication.json` separately identifies the imported report source.
 
-🧰 The same generator also builds PySaiyanWeBoo's own tool documents (`PSWB_TOOLS` in `scripts/project_pages.py`): 🧾 its JUnit reader
-(`tools/test-report/`) and 🤝 its in-page MCP connection test (`tools/mcp-protocol/`). Each gets the portfolio back link and the parts every page of
-the site shares (`add_site_chrome()`): the header (the board with the clock and the page's description, 🏠 ⭐ ⚙️: `tools_chrome()` and `scripts/world.py`), the side (☰ ⋯)
-and the foot (🚪 PySaiyanWeBoo's Door-to-Door, every tool as a pull-down, then 🐦 X and 📦 the page's own size: `tools_door()`, `stamp_size()`). The front page carries the same parts,
-shortcut label and icons (`add_back_nav()` / `add_home_label()` in `scripts/project_pages.py`). Their SHA-256 values are under `pages` in the same lock, so
-`presentation_identity()` (the shared assets, `outputs`) is unchanged. `--refresh-lock` rewrites their hashes with the assets'.
+🧰 The same generator also builds this site's own panels of the one screen: each 🧰 Tools card that names its maker (`make` in
+`scripts/front_page.py`, `card_parts()` in `scripts/project_pages.py`): 🪐 the world, 📄 the HTML import, 🧾 PySaiyanWeBoo's JUnit
+reader, 📍 the map, 🎞 the GIF workshop and 💬 the chat. Each is keyed `folder/#name`: the folder its document is built for (the
+screen's, `tools/`; the HTML import's own, `tools/html-import/`, beside its module) and its `#name` on `tools/index.html`. None is
+published as a page of its own. 🔓 They and the files a maker brings beside its panel (the world's CSS and JS, the HTML import's
+module, the chat's sources) are built from this repository's source at build time and are not in the lock: git already holds
+that source, and a hash of every panel made each change to a tool rewrite the lock, so two such pull requests always conflicted
+on it.
 
-📄 `tools/html-import/index.html` (the HTML import tool page) is built by `render_html_import()` in the same file and locked
-under `pages` as well; it is no longer kept in git.
+The two published pages share one chrome (`add_site_chrome()`): the header (the board with the clock and the page's description,
+🏠 ⭐ ⚙️: PySaiyanWeBoo's chrome from the spec `tools_chrome()` makes), the side (☰ ⋯) and the foot (🚪 PySaiyanWeBoo's Door-to-Door,
+every tool as a pull-down, then 🐦 X and 📦 the page's own size: `tools_door()`, PySaiyanWeBoo's `door_html(foot=True)` and
+`stamp_page_size()`).
 
 ## Reproduce
 
@@ -43,7 +47,7 @@ Use a fresh output directory to reproduce a deployment.
 `--copy-source` copies the files in `PUBLIC_SOURCE_FILES` from `scripts/project_pages.py`. Add a path there when a new
 file needs to be served verbatim. The list covers public JSON endpoints and browser settings, icons and the web app
 manifest, the HTML import guide, demo GIFs and their browser receipt, Niconico's browser script, and licenses.
-The weekly view is rendered into `index.html`, and the chat's Python and dependencies are embedded in its HTML for
+The weekly note (`docs/weekly-view.md`; a table's number columns become bars, `table_bars()`) is rendered into `index.html`, and the chat's Python and dependencies are embedded in its HTML for
 Pyodide. The generation and recording steps write those pages, the chat index, and other built assets directly to the
 output directory. Build scripts, development docs, tests, and caches stay in the checkout.
 

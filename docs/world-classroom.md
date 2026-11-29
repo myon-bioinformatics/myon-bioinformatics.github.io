@@ -1,12 +1,13 @@
-# School world: desks, chairs, an emoji and a walk
+# School world: five floors on the shared World engine
 
 An extension of the existing `web-ui-world/1` map, not a new engine. A floor may carry a **tile grid**
-and **props**; the world may offer **avatars**. Everything stays in `scripts/world.py` on PySaiyanWeBoo's web UI (stdlib only, no server,
-no storage, no new dependency). Worlds without these fields produce exactly the same HTML as before.
+and **props**; the world may offer **avatars**. The engine stays in `scripts/world.py` on PySaiyanWeBoo's web UI (no server or new runtime dependency).
+The school data lives once in `scripts/world_school.py`; the opt-in learning behavior lives in `scripts/world_education.py`.
+Only the browser's existing World cache stores learning progress. Maps without an education profile do not load its behavior.
 
 ```python
 import world                                       # scripts/world.py
-spec = world.example_data("school")        # a classroom floor plus an open schoolyard
+spec = world.example_data("school")        # classroom, schoolyard, laboratory, library and computer lab
 open("school.html", "w").write(world.world_document(spec))
 ```
 
@@ -16,12 +17,8 @@ open("school.html", "w").write(world.world_document(spec))
 | --- | --- | --- |
 | `tile` | floor | Tile size in map units: 16..128, a multiple of 8, dividing `width` and `height` |
 | `props` | floor | Up to 512 `{kind, x, y, w, h}` rectangles, all on tiles and inside the floor |
-| `kind` | prop | `desk`, `board`, `wall`, `shelf`, `plant`, `lab`, `book`, `pc` are **solid**; `chair`, `rug`, `mat` can be walked over (sit on a chair) |
+| `kind` | prop | `desk`, `board`, `wall`, `shelf` are **solid**; `chair`, `rug` can be walked over (sit on a chair) |
 | `avatars` | world | Up to 24 different labels offered first (emoji, short text such as `先生` or `A`, or both; 1..16 characters); the choice replaces every floor's player label |
-| `talk` | spot / actor | `{lines, speaker?, if_item?, has_lines?, after_quiz?, contact?}`: canned RPG dialogue triggered on contact (walking near a spot or moving actor) or read in the sheet; switches to `has_lines` once the referenced item is in 🎒 or `after_quiz` after clearing the spot's quiz |
-| `item` | spot | `{emoji, label, body?, kind?, need?, xp?}`: collectible item for 🎒 (`take` default sheet toggle, `drop` auto-picked up on ground contact, `chest` treasure chest that flips to 📭 when opened; optional `need` key item from any floor and `xp`) |
-| `quiz` | spot | `{question, choices, answer, explain, hint?, xp?}`: educational multiple-choice quiz (with static `<details>` fallback without JS); clearing awards EXP, saves in `done`, and unlocks a chest on the same spot |
-| `link` | spot | `{label, href}`: safe link (`./`, `../`, `/` or `https://`) to a related portfolio tool or GitHub repository |
 
 | `classroom` | floor | `{rows, groups, per_group, tile}` (all optional) in place of `width`/`height`/`tile`/`props`: the floor is `classroom_floor(...)`. `id`, `label` and `spots`/`actors`/`player` may sit beside it and replace the generated ones |
 
@@ -29,9 +26,47 @@ A floor's `player` must start on a free tile. `classroom_floor(rows, groups, per
 floor (rows of desks, one chair under each, aisles, blackboard, teacher's desk, back shelves with a door gap) with every size a
 multiple of the tile. A floor without `tile` keeps the old free walking.
 
-The bundled `school` example (**ポートフォリオ学園**) spans 5 floors (`🏫 教室`, `🌿 校庭`, `🔬 理科室`, `📚 図書室`, `💻 情報実習室`) with
-contact-triggered dialogues on NPCs and moving schoolyard actors, dropped items to pick up on the floor, key- and quiz-gated treasure chests,
-a 🏆 study log tracking EXP and rank, and links to the portfolio's tools and GitHub repositories.
+## Educational profile and shared behavior
+
+The school uses the same camera, grid paths, floor selector, hash routes, player and bag as the other worlds.
+`education: {"floors": ["classroom", "yard", "lab", "library", "computer-lab"]}` enables learning on those floors only.
+Another world supplies its own floor IDs and content. Optional `title` changes the study-log heading; `ranks` contains six
+labels for zero XP, some XP, and 25%, 50%, 75%, 100% of the profile's available item and quiz XP. There is no world-ID branch
+in the dialogue, gate or rank rules.
+
+| Field | Owner | Contract |
+| --- | --- | --- |
+| `talk` | Spot or actor | `lines` (1–8), optional `speaker`; `if_item` and `has_lines` together select an inventory-aware reply; `after_quiz` requires a quiz on that spot; `contact: false` disables automatic dialogue. |
+| `quiz` | Spot | `question`, `choices` (2–4), zero-based `answer`, `explain`; optional `hint` and `xp` (default 25). A wrong answer allows retry. |
+| `item.kind` | Existing spot item | `take`, `drop`, or `chest`. A nearby drop enters the same bag; a chest waits for its conditions. |
+| `item.need` | Existing spot item | The ID of another spot with an item, including one on another floor. The item must currently be in the bag. |
+| `item.xp` | Existing spot item | Experience for its first acquisition. Removing and taking it again does not grant more XP. |
+| `link` | Spot | `{label, href}` checked by the existing World URL validator; related tools use their current `/tools/#…` views. |
+
+Both the ordinary bag button and contact pickup go through the same key/quiz gate. A correct answer opens a quiz chest
+when the required key is present. If the answer is known before finding the key, the chest stays locked until the key is acquired.
+Talk is a nonmodal region: Space/Enter advances, Escape closes, and walking away or changing floors dismisses it.
+Moving actors use the same actor positions and floor coordinates as the map. Without JavaScript, ordinary details expose the
+speaker, conversation, question, choices, answer and explanation; they do not claim to record completion.
+
+The 🏆 study log keeps a cross-floor checklist and arrows, rank, XP, drops, chests and quizzes. It disappears outside the
+profile's floors. In the unified screen, education binds to `shell.player` and contributes experience to that same protagonist.
+The existing `SCHOOL_LESSONS` blackboard bank still uses `schoolSolved` and the existing lesson IDs. The additional chest
+quizzes have their own completion IDs, so they do not change the RPG revival-spell catalogue.
+
+`ui-world:<map-id>` continues to own the bag and preferences. Its `education` value is `{version: 1, claimed: [], done: [],
+lessons: []}`: first-acquired spot fragments, solved quiz fragments and solved blackboard prompts. Only current catalogue IDs
+are restored. Old education caches with `bag`/`done` are read too. Completion and earned XP remain after removing an item;
+item-dependent dialogue and locks use the bag's current contents. The cache is local to this browser and is not a server record.
+
+The map's small `el.world` controller owns `floor()`, `where()`, `open(fragment)`, `close()`, `bag.has(id)`, `bag.take(id, on)`,
+`load()` and `save(patch)`. A cancellable `world-before-take` gates additions, `world-bag-change` reports mutations, and
+`world-move` supplies positions to the opt-in behavior. Education has no second movement timer or inventory. The current
+RPG, rescue and detective modules keep their own rules and active floors.
+
+Validation covers bounded choices, references, opt-in floors, content escaping and reachability of every school item.
+The required Chromium suite covers contact movement, conditional replies, both chest gates, retries, no repeat XP, reload,
+moving actors, no-JS reading and experience shared with the existing RPG protagonist.
 
 ## From another repository (one line)
 
@@ -46,7 +81,7 @@ python -c "import sys;sys.path.insert(0,'scripts');import world as u;sys.stdout.
 ```
 
 A bad spec exits with status 2 and one `error:` line on stderr (no traceback, nothing on stdout). Add `--theme NAME` for another theme.
-Python, the CLI and `py_launch.cjs` return identical bytes; `tests/test_world.py` checks that.
+Python, the CLI and `py_launch.cjs` return identical bytes; `tests/test_worlds.py` checks that.
 
 ## Who does what
 
@@ -63,18 +98,17 @@ Python, the CLI and `py_launch.cjs` return identical bytes; `tests/test_world.py
 A grid world (or any world with `"shell": true`, or with `tools`) keeps the page short: nothing is stacked under the map, so a phone and a PC need no
 vertical scrolling and nothing changes page. The screen is icons; the words are each button's `aria-label` and tooltip, in 11 languages (below).
 
-* **Header** (the whole world): the info board, then 🏠 / ⭐ / 🎒 / 🏆 / ⚙️ and the emoji tools you add.
+* **Header** (the whole world): the info board, then 🏠 / ⭐ / ⚙️ and the emoji tools you add.
   * **🏠** home: first floor, everything in view, sheet and menus closed.
   * **⭐** favourites: a ☆ in the ☰ list stars a place; the ⭐ panel lists them (on any floor) and takes you there. They are a light cache: kept in this browser
-    (`localStorage` key `ui-world:<id>`, only the starred places, language, name layer, overlay opacity, collected item IDs and cleared quiz IDs) and restored on the next visit. No dialog, no per-floor favourites, no export.
-  * **🎒** bag (shown when any spot defines `item: {emoji, label, body?, kind?, need?, xp?}`): the spot's sheet offers a button to add/remove or open the item (ground `drop` items also auto-pick up on contact), and the 🎒 panel lists collected items (kept in `localStorage` beside `fav`) with arrows back to each spot.
-  * **🏆** study log (shown when any spot defines a `quiz` or a `drop`/`chest` item): tracks rank, EXP progress bar, item/chest/quiz counts, and a clickable cross-floor checklist with direction arrows.
+    (`localStorage` key `ui-world:<id>`, with preferences, the bag and opt-in learning progress) and restored on the next visit. No dialog, no per-floor favourites, no export.
+  * **🎒** bag (shown when any spot defines `item: {emoji, label, body?}`): the spot's sheet offers a button to add/remove the item, and the 🎒 panel lists collected items (kept in `localStorage` beside `fav`) with arrows back to each spot.
   * **⚙️** settings: ⏸️ pause the motion, 🙂✏️ change the emoji, 🌐 pick the language (a `<select>` of native names), 🏷️ the name layer (names / dots / off), 🔍 a dial for the zoom (turn it, or the wheel on the map turns it), 🫥 a slider for how see-through the controls over the map are (the pad, `data-overlay`; `--ui-overlay-alpha` .2–1, kept with the language).
 * **Side** (this screen): 48px buttons that open a panel over the map (one menu open at a time; Escape, a tap on the map or choosing an item closes it).
   * **☰**: the places of this floor (and the category chips, if any). Each row has an arrow from you to the place (⬆️ ↗️ ➡️ ↘️ ⬇️ ↙️ ⬅️ ↖️, 📍 within one tile,
-    🚪 when it is on another floor) that follows you as you walk; tap a row to go there and read its sheet. Works without JavaScript too (the rows are links).
+    🛗 when it is on another floor) that follows you as you walk; tap a row to go there and read its sheet. Works without JavaScript too (the rows are links).
   * **⋯**: 🚶 walk to X / Y and 🎯 find myself. Shown by the script.
-* **Footer**: 🚪 the pulldown that moves between floors, each as it is, no door-to-door wiring needed. Without JavaScript the plain floor labels stand in for it.
+* **Footer**: 🛗 the pulldown that moves between floors, each as it is, no door-to-door wiring needed. Without JavaScript the plain floor labels stand in for it.
 
 Worlds without a tile grid keep the original layout and markup (floor chips on top, controls below) unless they ask for the shell.
 A catalogue can too: `catalogue_world(items, shell=True)` turns a long list into floors you reach with the pulldown, with no scrolling.
@@ -91,11 +125,11 @@ A catalogue can too: `catalogue_world(items, shell=True)` turns a long list into
 
 Each entry adds one icon with exactly one feature: `spots` (a panel listing those places, with arrows), `body` (a panel with a note), `floor` (a shortcut
 to that floor), `href` (the icon is a link: a `./` `../` `/` path, a `#` fragment or an `https://` address) or `links` (a panel of up to 16 `{"label", "href"}` rows).
-The chrome of a tool page (`chrome_html`, below the world: no floors) takes `href`, `links` and `body`. `slot` is `head` (default) or `side`; `label` (ja) / `label_en` (en) / `labels` (`{"fr": "Carte", "de": "Karte"}`, any of the other nine codes) are the tooltip words. Up to 8; the page's own icons (🏠 ⭐ ⚙️ 🌐 ☰ ⋯ 🚪) are taken.
+The chrome of a tool page (PySaiyanWeBoo's `chrome_html`, the same icons without a world: no floors) takes `href`, `links` and `body`. `slot` is `head` (default) or `side`; `label` (ja) / `label_en` (en) / `labels` (`{"fr": "Carte", "de": "Karte"}`, any of the other nine codes) are the tooltip words. Up to 8; the page's own icons (🏠 ⭐ ⚙️ 🌐 ☰ ⋯ 🛗) are taken.
 Adding an icon is adding a key: nothing else in the page changes, and the key is the emoji itself.
 
 How flutter_navigation_basic's header maps here (so it can be archived): Home → 🏠; Favorite this page / Favorites → ☆ and ⭐ (session only); Menu → ☰ ⚙️;
-Language → 🌐 (labels switch, the content stays yours); Door-to-Door selector → 🚪 in the footer; the page's own action row → the emoji `tools`. Not taken over:
+Language → 🌐 (labels switch, the content stays yours); Door-to-Door selector → 🛗 in the footer; the page's own action row → the emoji `tools`. Not taken over:
 the "leave this page?" confirmation (a world has no unsaved page to lose; 🏠 has its own small ask() dialog) and favouriting a whole floor.
 
 ### Layers (🏷️)
@@ -112,7 +146,7 @@ plain spots sit, and 🏷️ in ⚙️ switches it without a reload (kept with t
 
 A spot's `mark` (one emoji) is drawn instead of the dot and leads the name when the name shows; `place_floor(marks={category: emoji})` (or `"marks"` in a
 `place`) gives every point of a category its mark, and the world's `mark_scale: [x, y]` (0.5–4, default `[1, 1]`) sets the width and height factor of every mark,
-dots included. The cities use 🎫 exits (ticket gates; 🚪 is the footer's), 🚉 stations and 🚆 termini at `[1.5, 1.5]`.
+dots included. The cities use 🎫 exits (ticket gates; 🛗 is the footer's), 🚉 stations and 🚆 termini at `[1.5, 1.5]`.
 A spot with `always_named` stays in the name layer in every mode: its name shows faint behind the marks, the way a village's name lies on a land, and
 🏷️ never turns it into a dot. `true` centres the name on the spot; `"left"` / `"right"` hang it on that side with the mark on the spot.
 `place_floor(always_named=[category, ...])` (or `"always_named"` in a `place`) does it for every point of a category and hangs each name away from the
@@ -129,15 +163,16 @@ pure maps between a value and an angle (`tests/test_pages.py` checks them in Nod
 
 ### Languages (🌐)
 
-The chrome speaks the 11 languages of flutter_navigation_basic: ja, en, fr, es, pt, ar, zh, ru, id, de, sw (`world.WORLD_LANGS`, words in `WORLD_TEXT`, one tuple
-per word in that order; a test checks every word in every language). Markup carries Japanese plus `data-t="<word>"`; 🌐 swaps `aria-label` and `title`, sets `lang`
+The chrome speaks the 11 languages of flutter_navigation_basic: ja, en, fr, es, pt, ar, zh, ru, id, de, sw (PySaiyanWeBoo's `CHROME_LANGS`). The words a
+tool page's chrome shares (🏠 ⭐ ⚙️ 🌐, 🫧 🚪 📦, "in N min") are PySaiyanWeBoo's catalogue; `WORLD_TEXT` holds only the world's own, one tuple per word in
+that order, and the script is PySaiyanWeBoo's `shell_js(WORLD_TEXT)` (a test checks every word in every language, and that none is written twice). Markup carries Japanese plus `data-t="<word>"`; 🌐 swaps `aria-label` and `title`, sets `lang`
 on the world and remembers the choice. A tool of your own names itself with `label`, `label_en` and `labels`; a missing language falls back to English, then Japanese.
 The content (spot labels, bodies, the board) is yours and is not translated. Arabic changes the words only: the map is not mirrored.
 
 ## Lands: other spaces from the same grid
 
 A land is a floor made of terrain instead of furniture, so a world can be a Dragon Quest-style map of several lands (`EXAMPLES["overworld"]`,
-six lands, a few lines of JSON) and the footer's 🚪 pulldown moves between them. Nothing links one land to another.
+six lands, a few lines of JSON) and the footer's 🛗 pulldown moves between them. Nothing links one land to another.
 
 ```json
 {"schema": "web-ui-world/1", "id": "trip", "floors": [
@@ -203,6 +238,46 @@ the metro beside them and the Seine, with a 🔥 in each block. The cities are t
 * From Python: `world.place_floor(points, meters=, tile=, links=, rivers=, area=, start=, id=, label=)`; from another repository: `page -` with `place` as above.
   The cities open in the **dots** name layer (below), so the crowded centre is dots, not a pile of names; `"names": "names"` on the world shows every name.
 
+### Parallel Tokyo's educational cases
+
+`scripts/world_tokyo.py` adds content to the existing Tokyo points; their latitude/longitude,
+station names, roads and projection stay in `world.py`. It uses the school's shared
+`education` contract (`world_education.py`) with `floors: ["tokyo"]`, the heading
+`治安レポート` and six rank labels. London, Paris and Osaka keep their existing game modules.
+A new educational city can supply another profile and content without copying the map,
+conversation controller, quiz handler or storage code.
+
+The Tokyo data preserves 21 points, three moving actors (patrol car, dog and train),
+eight automatic drops, one manually collected notebook, and five keyed quiz chests.
+Both the key and a correct answer are required to open a chest. The four-choice Kanda
+question and the other three-choice questions share the same validator; incorrect
+answers retain the hint, and a correct answer retains its explanation. Item and quiz
+IDs remain stable so stored progress can be restored. The 730 available experience
+points are awarded on first completion; removing and collecting an item again adds no
+experience. The progress list links back to the actual map spots. A standalone page
+links to the public Chat and Flow tools; the site generator resolves those links to
+its own `#chat` and `#flow` routes when embedding the world, including local previews.
+
+`tests/test_world_tokyo.py` covers the geography, all five key chains, content inventory,
+progress IDs and route contracts. `CitiesTests` in `tests/world_browser.py` exercises
+the actual key/quiz journey, keyboard access to all three actors, persistence and the
+boundary between Tokyo and the other city games. The `patrol` recording uses these
+same controls.
+
+The fictional cases use public educational descriptions checked on 2026-11-29:
+
+| Case | Primary reference and wording to preserve |
+| --- | --- |
+| Kanda: lending rates | [Financial Services Agency lending FAQ](https://www.fsa.go.jp/policy/kashikin/qa.html) distinguishes the civil 15–20% limits from the 20% criminal threshold for lending as a business. [FSA factoring guidance](https://www.fsa.go.jp/user/factoring.html) explains when the entire lending contract is void above 109.5%. |
+| Otemachi: cartel reporting | [Japan Fair Trade Commission leniency program](https://www.jftc.go.jp/dk/seido/genmen/index.html): the first application before the investigation starts can receive surcharge immunity when the requirements are met. |
+| Nijubashimae: political funds | [Political Funds Control Act](https://laws.e-gov.go.jp/law/323AC1000000194), Articles 2 and 25: public reporting and the current term `拘禁刑`; do not restore the obsolete `禁錮` wording. |
+| Ginza: criminal recruitment | [National Police Agency guidance](https://www.npa.go.jp/bureau/safetylife/yamibaito/hanzaishaboshu.html): a role described as an easy part-time job can involve criminal liability; the explanation does not promise one sentence for every case. |
+| Nihombashi: money laundering | [JAFIC reporting guidance](https://www.npa.go.jp/sosikihanzai/jafic/todoke/todotop.htm): transaction verification and suspicious transaction reporting. |
+
+Opening Nihombashi's chest completes that case. Its reward and the captain's dialogue
+point to the progress report for the other cases; they do not claim that all five are
+complete just because the final chest was collected.
+
 ## Real × virtual (🖼️📷)
 
 `"real": true` on a floor (also beside a `land` or `classroom`) lets the visitor put **a photo they choose or their camera** behind that floor's props, spots and
@@ -254,6 +329,54 @@ In `avatars` and the `player` the same rule holds: control and line-separator ch
 refused; the label is set as text, never as markup. (`actors` and catalog pages keep the stricter emoji-only rule.) The player stays hidden until then. **🙂✏️** (⚙️ menu) reopens it. The emoji and the board messages are never stored; a reload
 asks again. Without JavaScript the picker, the pad and the player controls stay hidden and the static map and spots still work.
 
+## RPG & Gamification (`rpg`)
+
+Worlds that set optional `"rpg"` (`EXAMPLES["overworld"]`, starting in `meadow` / はじまりの村) layer an offline, pure-JS turn-based RPG and gamification system over the same map, `🎒` bag, and `PySaiyanWeBoo` orb readout primitives (`play_random`, `counter_effect`, `counter_label`):
+
+An optional `rpg.floors` lists the distinct existing floors where the activity is available, as Reverse London does with `"floors": ["london"]`. Its HUD, map sizing, keyboard handling, and contact encounters follow those floors together; changing floors closes the current dialog without discarding progress. Omitting `floors` keeps the activity available throughout the world, including every Overworld and Nagoya floor.
+
+* **Contact dialogue (`npcs`)**: Walking within tile contact range of village NPCs (or tapping them) opens multi-page dialogue with optional healing (`heal`), shop purchases (`shop`), and 3-choice portfolio/GitHub quizzes (`quiz`).
+* **Ground drops & chests (`loot`)**: Collecting ground drops (`🌿`, `💧`, `📜`) or chests (`🎁` → `📭`, optionally gated by `requires_enemy`) syncs `.ui-world-take` into `🎒` and applies gear (`ATK`/`DEF`/`MaxHP`/`MaxMP`) or consumables.
+* **Turn-based battle (`enemies`, `skills`, `orbs`)**: Five commands (`⚔️`, `✨`, `🎒`, `🛡️`, `💨`), telegraphed 3-turn heavy enemy strikes, PSWB attribute/heal orb animations, EXP/Lv/Gold, and an Adventure Journal modal (`📜`) tracking quests, badges, equipment, and the bestiary.
+
+## Fake Paris Firefighting Hero & Gamification (`rescue`)
+
+Worlds that set optional `"rescue"` (`EXAMPLES["cities"]`, active on the Fake Paris floor `#paris`) provide a dedicated Firefighting Hero × Gamification experience scoped to Paris's 36×38 tile grid and 25 scattered fire props:
+
+* **Contact canned dialogue (`nodes` / `npc`)**: Walking within tile contact range of Paris NPCs (or clicking them) opens multi-page lore and assistance without interrupting navigation:
+  - **👩‍🚒 マルゴ隊長** (`(24, 5)`): Hero briefing on firefighting, water tank management, and city greening.
+  - **📡 通信士エミール** (`(28, 7)`): Lore on `TalkCompress` & `cli_args` protocol design and the `🧭` fire radar.
+  - **🥐 パン職人コレット** (`(12, 7)`): Medal shop exchanging firefighting medals `🪙` for fresh croissants `🥐`, high-pressure water cylinders `🧯`, and cryo gel bombs `🧊`.
+  - **🧑‍🔧 水路技師クロード** (`(27, 24)`): Lore on `FluidFullSpeedSimulation` & `DRAgoWing` hydrodynamics; instant full HP and water tank refill.
+  - **📚 記録官ルネ** (`(21, 29)`): 3-choice quizzes covering `PySaiyanWeBoo`, `FluidFullSpeedSimulation`, `TalkCompress`, `OnTautoLogy`, `BrowserTestKit`, and `CaChereCyCle` with medal/EXP rewards.
+  - **🧑‍✈️ 駅長ベルナール** (`(5, 33)`): Guidance on Left Bank boss fire `(21, 31)` and sealed equipment.
+* **Ground drops & treasure chests (`drops`, `chests`)**: Walkable ground items (`🧯`, `🥐`, `🧊`, `🥖`, `🌡️`) and treasure chests (`🎁` → `📭`, including a 3-fire sealed golden helmet chest) that grant permanent gear bonuses (`🚿 Power`, `🛡️ Shield`, `❤️ MaxHP`, `💧 MaxWater`) and sync into the world `🎒` Bag.
+* **Firefighting Hero × Gamification (blazes, orbs & greening)**:
+  - **Blaze tiers**: 25 scattered blazes range from Lv.1 小火スパーク to Lv.2 延焼ブレイズ and the Lv.3 大火災インフェルノ boss.
+  - **Smooth auto-splash on the move**: Walking onto or adjacent to a Tier 1 fire with `water >= 6` automatically extinguishes it with a non-blocking toast and plants a `GARDEN_GLYPHS` bloom on the tile without modal interruption.
+  - **Tactical firefighting modal**: Tapping a blaze or engaging higher-tier fires opens the interactive firefighting view (`🚿 放水ジェット`, `🌊 高圧スプラッシュ`, `❄️ 冷却ミストバリア`, `🎒 どうぐ`, `💨 退避`) with cooling/heat orb bursts (`rescueOrbEffect`), heat flare retaliation, and water pressure management.
+  - **Greening blooms & Hero Journal (`counter_garden`)**: Each extinguished fire plants a bloom (`🌱`, `🌷`, `🌳`, `🍄`, `🌻`, `🪨`) via PySaiyanWeBoo's deterministic `counter_garden`, viewable on an 8×8 (64 cells) greening grid inside the Hero Journal (`📋`), unlocking souvenir stamp badges.
+  - **Nearest-fire compass radar (`world_direction`)**: The HUD compass (`🧭`) continuously computes distance and direction to the nearest unextinguished fire; clicking it dispatches the hero toward that fire.
+
+## Seyakate Osaka Detective Investigation & Gamification (`detective`)
+
+Worlds that set optional `"detective"` (`EXAMPLES["cities"]`, active on the Seyakate Osaka floor `#osaka`) provide a dedicated Western Great Detective × Investigation Gamification experience scoped to Osaka's 33×49 tile grid and 35 scattered mystery shadow props:
+
+* **Contact canned dialogue (`nodes` / `npc`)**: Walking within tile contact range of Osaka NPCs (or clicking them) opens multi-page lore and assistance with Kansai detective flavor without interrupting navigation:
+  - **🕵️‍♂️ 熱血探偵ヘイタ** (`(15, 3)`): Detective briefing on mystery shadows, stamina management, and street greening.
+  - **🧢 助手アヤカ** (`(15, 14)`): Lore on `TalkCompress` & `cli_args` protocol design and the `🧭` shadow radar.
+  - **📰 船場情報屋センバ** (`(17, 28)`): Medal shop exchanging investigation medals `🪙` for hot takoyaki `🐙`, break canteens `🧯`, and forensic blacklights `🔦`.
+  - **🔬 科学捜査官ハカセ** (`(23, 22)`): Lore on `FluidFullSpeedSimulation` & `DRAgoWing` hydrodynamics; instant full HP and stamina refill.
+  - **📚 オオサカ記録官** (`(29, 27)`): 3-choice quizzes covering `PySaiyanWeBoo`, `FluidFullSpeedSimulation`, `TalkCompress`, `OnTautoLogy`, `BrowserTestKit`, and `CaChereCyCle` with medal/EXP rewards.
+  - **🧑‍✈️ 新大阪駅長** (`(14, 2)`): Guidance on eastern boss shadow `(32, 33)` and sealed equipment.
+* **Ground drops & treasure chests (`drops`, `chests`)**: Walkable ground items (`🐙`, `🔍`, `📓`, `🍘`, `🔦`) and treasure chests (`🎁` → `📭`, including a 3-clue sealed golden detective hat chest) that grant permanent gear bonuses (`💡 Logic`, `🛡️ Pokerface`, `❤️ MaxHP`, `⚡ MaxStamina`) and sync into the world `🎒` Bag.
+* **Western Detective Investigation × Gamification (shadows, orbs & greening)**:
+  - **Shadow tiers**: 35 scattered mystery shadows range from Lv.1 街角の不審な痕跡 to Lv.2 難解な暗号トリック and the Lv.3 怪盗黒幕シャドウ boss.
+  - **Smooth auto-unravel on the move**: Walking onto or adjacent to a Tier 1 shadow with `stamina >= 6` automatically unravels it with a non-blocking toast and plants a `GARDEN_GLYPHS` bloom on the tile without modal interruption.
+  - **Tactical investigation modal**: Tapping a shadow prop or engaging higher-tier shadows opens the interactive deduction view (`🔍 現場検証`, `💡 閃きロジックバースト`, `🛡️ ポーカーフェイス`, `🎒 どうぐ`, `💨 一旦退避`) with logic/confusion orb bursts (`detectiveOrbEffect`), confusion contradiction retaliation, and stamina management.
+  - **Greening blooms & Detective Journal (`counter_garden`)**: Each solved mystery plants a bloom (`🌱`, `🌷`, `🌳`, `🍄`, `🌻`, `🪨`) via PySaiyanWeBoo's deterministic `counter_garden`, viewable on an 8×8 (64 cells) greening grid inside the Detective Journal (`📋 浪速探偵手帳`), unlocking souvenir stamp badges.
+  - **Nearest-shadow compass radar (`world_direction`)**: The HUD compass (`🧭`) continuously computes distance and direction to the nearest unsolved shadow; clicking it dispatches the detective toward that shadow.
+
 ## Not included
 
 ## Demos
@@ -289,10 +412,10 @@ the browser tests name their GIFs through them from `PSWB_GIFS="DIR [--prefix P]
 | `school-menu.gif` | the ☰ list with its arrows; tap **黒板** and the arrow turns into 📍 as you arrive |
 | `school-header.gif` | the header: ⭐ stars on two floors and their list, the 🗺️ tool, 🌐 the language, 🏠 home |
 | `school-floors.gif` | the footer pulldown to the schoolyard, a spot's sheet, back to the classroom, the board spot |
-| `school-quest.gif` | ground drop auto-pickup on contact, item-aware teacher dialogue, opening a quiz treasure chest, 🏆 study log and visiting the lab |
-| `overworld-lands.gif` | six lands by the 🚪 pulldown (forest, mountain, desert, coast, castle), then walking to the castle town from the ☰ list |
+| `overworld-lands.gif` | six lands by the 🛗 pulldown (forest, mountain, desert, coast, castle), then walking to the castle town from the ☰ list |
 | `overworld-real.gif` | the real floor: ⋯ → 🖼️📷 → 🖼️ choose a photo, walk over it, then 🧹 (the photo is drawn by the recorder) |
 | `cities-tokyo.gif` | Parallel Tokyo: the 🚉 tool (the six exits of Tokyo Station), Marunouchi to Yaesu through the concourse, the electronic board's dot and text, on to Kanda by ☰ |
+| `cities-patrol.gif` | Parallel Tokyo: collect the Hibiya receipt, answer the keyed Kanda quiz, open its safe and check the shared progress report |
 | `cities-london.gif` | Reverse London: 🎡 in the header, King's Cross to Waterloo over the Thames bridge, the wooden **nogard** board: dot, text, 🐉, dot |
 | `cities-paris.gif` | Fake Paris: 🥖 in the header, a 🔥 in each block, west from Gare du Nord to Saint-Lazare |
 | `school-oneliner.gif` | the one command from another repository; the byte count and time shown are that run's real output |
