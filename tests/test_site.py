@@ -69,6 +69,25 @@ class LinkParser(HTMLParser):
         if tag == "a" and values.get("href"):
             self.links.append(values["href"])
 
+def test_the_restore_spell_of_both_pages_carries_this_sites_settings_and_nothing_else():
+    """📜 ⚙️'s 復活の呪文 is the same on the front page and the 🧰 screen (one scope, one list), so a spell from either is cast on the
+    other: 🎨 💻⇄📱 🌐 ⭐ the view, 📍 the pins and every area of the world (each ``data-ui-world="map"`` the screen carries), read
+    from what the pages write; the checklists' drafts stay out (their own 📤 JSON)."""
+    found = {}
+    for name in ("index.html", "tools/index.html"):
+        page = (SITE / name).read_text(encoding="utf-8")
+        config = re.findall(r'data-spell-config="([^"]+)"', page)
+        assert len(config) == 1, name
+        found[name] = json.loads(config[0].replace("&quot;", '"'))
+    spell, screen = found["index.html"], (SITE / "tools/index.html").read_text(encoding="utf-8")
+    assert found["tools/index.html"] == spell and spell["scope"] == "myon-portfolio" and len(set(spell["keys"])) == len(spell["keys"])
+    areas = re.findall(r'<section class="ui-world ui-world-map" id="([a-z-]+)" data-ui-world="map"', screen)
+    pins = re.findall(r'data-pins="([^"]+)"', screen)
+    assert areas and pins and {f"ui-world:{area}" for area in areas} | set(pins) <= set(spell["keys"])
+    assert {"web-ui-theme", "web-ui-labels", "ui-chrome:tools-chrome", "site:view-mode", "portfolio-world:favorites/1"} <= set(spell["keys"])
+    assert not any(key.startswith("portfolio/chat/") for key in spell["keys"])
+
+
 def test_portal_exposes_expected_pages():
     parser = LinkParser()
     parser.feed((SITE / "index.html").read_text(encoding="utf-8"))

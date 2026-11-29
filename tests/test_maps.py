@@ -646,6 +646,86 @@ def test_adventure_transfer_on_unified_world(site, browser, record_property):
             recipient.close()
 
 
+# 🧙 A spell written in the village's 💾 セーブ (Lv.6, HP 120/125, MP 53/53, 65G, EXP 422), kept as it was given.
+VILLAGE_SPELL = """じにすいじ もびりうごすあ あいれむあ
+あちちまあ せちおぞさちの あああああ
+あああああ ああああああい ゆあああつ
+あすあきち あああああうち"""
+
+
+def test_the_header_spell_carries_the_site_and_casts_a_world_spell(site, browser):
+    """📜 ⚙️'s 復活の呪文 on the 🧰 screen: 📜 writes 🎨 🌐 and a world's cache (and only the site's keys) as one spell that Python
+    reads; 🔮 in a fresh browser sets them back and reloads; a world's own 💾 spell typed there goes to the world, which takes it."""
+    import pysaiyanweboo as ui
+
+    settings, spell = '#tools-chrome [data-menu="settings"] > summary', '#tools-chrome .ui-chrome-spell'
+    stored = "() => Object.fromEntries(Object.keys(localStorage).map(k => [k, localStorage.getItem(k)]))"
+
+    def open_spell(page):
+        page.locator(settings).click()
+        page.locator(spell + ' > summary').click()
+
+    source = browser.new_page()
+    try:
+        source.goto(site[1] + '/tools/#world')
+        source.wait_for_selector('#tools-chrome[data-js]')
+        source.locator(settings).click()
+        source.select_option('#tools-chrome [data-ui-theme-switch]', 'green')
+        source.select_option('#tools-chrome [data-lang]', 'fr')
+        source.evaluate("localStorage.setItem('ui-world:overworld-map', JSON.stringify({names: 'dot'}));"
+                        "localStorage.setItem('portfolio/chat/elsewhere', 'kept out')")
+        kept = {k: v for k, v in source.evaluate(stored).items() if k != 'portfolio/chat/elsewhere'}
+        assert {'web-ui-theme', 'ui-chrome:tools-chrome', 'ui-world:overworld-map'} <= set(kept)
+        source.locator(spell + ' > summary').click()
+        source.select_option('#tools-chrome [data-spell-kinds]', '64')
+        source.locator('#tools-chrome [data-spell="write"]').click()
+        expect(source.locator('#tools-chrome [data-spell-said]')).to_have_text(f'📜 {len(kept)}')
+        text = source.input_value('#tools-chrome [data-spell-text]')
+        assert ui.save_state(text, 64) == {'📜': kept, 'scope': 'myon-portfolio'}
+    finally:
+        source.close()
+
+    recipient = browser.new_page()
+    try:
+        recipient.goto(site[1] + '/tools/#world')
+        recipient.wait_for_selector('#tools-chrome[data-js]')
+        open_spell(recipient)
+        recipient.fill('#tools-chrome [data-spell-text]', text)
+        with recipient.expect_navigation():
+            recipient.locator('#tools-chrome [data-spell="cast"]').click()
+        recipient.wait_for_selector('#tools-chrome[data-js]')
+        restored = recipient.evaluate(stored)                                    # 🌍 the world adds 🌐 to its own cache as it binds
+        assert set(restored) == set(kept) and json.loads(restored['ui-world:overworld-map'])['names'] == 'dot'
+        assert {k: v for k, v in restored.items() if not k.startswith('ui-world:')} == {k: v for k, v in kept.items() if not k.startswith('ui-world:')}
+        assert recipient.evaluate('[document.body.dataset.uiTheme, document.querySelector("#tools-chrome").lang]') == ['green', 'fr']
+        world = recipient.locator('#overworld-map')
+        world.locator('[data-emoji="🧙"]').click()
+        open_spell(recipient)
+        recipient.fill('#tools-chrome [data-spell-text]', VILLAGE_SPELL)
+        recipient.locator('#tools-chrome [data-spell="cast"]').click()
+        expect(recipient.locator('#tools-chrome [data-spell-said]')).to_have_text('🔮 ✅')
+        hud = world.locator('.ui-rpg-hud')
+        for said in ('Lv.6', '422/', '65G'):                                       # what the spell carries
+            expect(hud).to_contain_text(said)
+        cast = hud.inner_text()
+    finally:
+        recipient.close()
+
+    journal = browser.new_page()                                                    # the same spell in the world's own 💾: the same adventure
+    try:
+        journal.goto(site[1] + '/tools/#world')
+        world = journal.locator('#overworld-map')
+        world.locator('[data-emoji="🧙"]').click()
+        world.locator('[data-rpg-journal-btn]').click()
+        world.get_by_role('button', name='💾 セーブ').click()
+        world.get_by_role('textbox', name='冒険データ').fill(VILLAGE_SPELL)
+        world.get_by_role('button', name='読み込む').click()
+        expect(world.get_by_text('冒険データを復元しました')).to_be_visible()
+        assert world.locator('.ui-rpg-hud').inner_text() == cast
+    finally:
+        journal.close()
+
+
 def test_village_items_work_in_cities_and_on_hero(site, browser):
     import pysaiyanweboo as ui
 

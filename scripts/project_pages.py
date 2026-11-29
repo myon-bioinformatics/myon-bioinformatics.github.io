@@ -238,7 +238,20 @@ def tools_site(prefix: str = '../', tools: dict | None = None, *, home: bool = T
             'items': [{'text': card['title']} for card in _front_module().PORTAL], 'words': tools_words(),
             'door': [{'emoji': '🏠', 'label': 'Tools', 'href': prefix + 'index.html#tools'},         # 🌐 the names are the chrome's words (data-words)
                      *({**door, 'href': prefix + door['href'][2:] if door['href'].startswith('./') else door['href']} for door in front_doors(frozenset(samples)))],
-            'foot': [{'emoji': '🐦', 'label': f'X (Twitter) @{X_URL.rpartition("/")[2]}', 'href': X_URL}]}
+            'foot': [{'emoji': '🐦', 'label': f'X (Twitter) @{X_URL.rpartition("/")[2]}', 'href': X_URL}],
+            'spell': {'scope': 'myon-portfolio', 'keys': spell_keys()}}
+
+
+@functools.lru_cache(maxsize=None)
+def spell_keys() -> tuple[str, ...]:
+    """📜 What ⚙️'s 復活の呪文 carries on this site (PySaiyanWeBoo's ``spell``: these exact keys, nothing else this origin keeps):
+    🎨 the colors and 💻 ⇄ 📱 of every page, 🌐 ⭐ of the shared chrome, the front page's view, 📍 the map's pins, and each area of
+    the world (``ui-world:<id>-map``: its ⭐ 🌐 🏷️ 🫥 🎒) with the ⭐ they share. A world's own 💾 spell is cast from the same box (it
+    goes to the world as ``ui-spell``); the checklists keep their own 📤 JSON."""
+    shell = load_module('world_shell', 'scripts/world_shell.py')
+    areas = (_world().example_data(spec)['id'] for spec in dict.fromkeys(spec for spec, _ in shell.SPACES.values()))
+    return ('web-ui-theme', 'web-ui-labels', 'ui-chrome:tools-chrome', 'site:view-mode', 'site:view-mode-base', 'portfolio-map-pins/1',
+            'portfolio-world:favorites/1', *(f'ui-world:{area}-map' for area in areas))
 
 
 X_URL = 'https://twitter.com/myonitbusiness'

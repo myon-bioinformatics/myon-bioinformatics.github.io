@@ -4555,6 +4555,23 @@ export function bindWorldRpg(el){
    orbBox,logBox,subPanel,cmdBox);
   syncBattle();showCard(card);
  };
+ // 💾 A save of this world, as a spell (kana: its layout and catalogue bound to this world) or a save line, restores it; anything
+ // else throws. ⚙️'s 📜 復活の呪文 (the site's header) hands it every spell that is not the site's own: one world takes it.
+ const castSpell=async raw=>{
+  const text=String(raw).trim();
+  if(/[ぁ-ヶ]/u.test(text)){
+   const bytes=spellBytes(text),fields=layouts[bytes[0]];
+   if(!fields)throw new Error("incompatible spell");
+   const {version,catalogue:tag,...data}=bitsUnpack(fields,bytes);
+   if(tag!==await catalogue(fields))throw new Error("incompatible spell");
+   restore(data,version);
+  }else{
+   const save=saveState(text);
+   if(!layouts[save.version]||save.world!==wid)throw new Error("incompatible save");
+   restore(save.data,save.version);
+  }
+ };
+ el.ownerDocument?.addEventListener("ui-spell",e=>e.detail.take(castSpell(e.detail.text)));
  const openJournal=(activeTab="quests")=>{
   const tabs=[["quests","📋 クエスト"]];
   if(rpg.dragons)tabs.push(["dragons","🐉 竜の手帳"]);
@@ -4573,21 +4590,8 @@ export function bindWorldRpg(el){
       catch{message.textContent="呪文を作れません。セーブ文字列を使ってください"}
      }),
      button("読み込む",async()=>{
-      try{
-       const text=box.value.trim();
-       if(/[ぁ-ヶ]/u.test(text)){
-        const bytes=spellBytes(text),fields=layouts[bytes[0]];
-        if(!fields)throw new Error("incompatible spell");
-        const {version,catalogue:tag,...data}=bitsUnpack(fields,bytes);
-        if(tag!==await catalogue(fields))throw new Error("incompatible spell");
-        restore(data,version);
-       }else{
-        const save=saveState(text);
-        if(!layouts[save.version]||save.world!==wid)throw new Error("incompatible save");
-        restore(save.data,save.version);
-       }
-       message.textContent="冒険データを復元しました";
-      }catch{message.textContent="読み込めません。文字列とバージョンを確認してください"}
+      try{await castSpell(box.value);message.textContent="冒険データを復元しました"}
+      catch{message.textContent="読み込めません。文字列とバージョンを確認してください"}
      })),message);
    }else if(activeTab==="quests"){
     body.replaceChildren(rpgEl("ul",{className:"ui-rpg-list"},...rpg.quests.map(q=>{
