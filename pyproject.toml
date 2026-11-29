@@ -23,7 +23,7 @@ package = false
 default-groups = ["test"]
 
 [tool.uv.sources]
-pysaiyanweboo = { git = "https://github.com/myon-bioinformatics/PySaiyanWeBoo", rev = "4902279b3e07bca5c5376cc10c2e19bdc94260f4" }
+pysaiyanweboo = { git = "https://github.com/myon-bioinformatics/PySaiyanWeBoo", rev = "772a919d4bcf359dafcdb08dd74515da5c0ac17e" }
 md-market = { git = "https://github.com/myon-bioinformatics/markdown", rev = "f454c175972890aa9d66f63952b5054cac4b726d" }
 ascii-artist-dev = { git = "https://github.com/myon-bioinformatics/ascii_artist", rev = "8942ebde6e449c09ff23a8e8fccde3e778e4e809" }
 cli-args-dev = { git = "https://github.com/myon-bioinformatics/cli_args", rev = "3d491cecbc43e97002b832c28fdaa81461256a02" }

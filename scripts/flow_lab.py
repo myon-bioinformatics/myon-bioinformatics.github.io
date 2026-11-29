@@ -6,7 +6,8 @@
 動かす（media/flow/python.json）。テストでは CPython が FFSS と DRAgoWing の checkout の隣で同じものを動かす。
 
 ``load(ttl)`` → 図と状態の JSON。あとは ``tick()``・``reset()``・``stimulate(槽)``・``retune(番号, 値)``・``pick(seed)``・
-``view(dims, focus)``。どれも同じ形の JSON を返す（JS はボタンと Plotly だけ）。
+``view(dims, focus)``。どれも PySaiyanWeBoo の pylab の約束の JSON（figures・status・details・items・focus・knobs・text）を返し、
+ページはそれを描くだけ（実験台の HTML・JS・CSS は pylab の部品）。
 """
 from __future__ import annotations
 
@@ -170,8 +171,8 @@ def view(dims: int | None = None, focus: str | None = None) -> str:
     status = (f"⏱ {_lab['n'] * net.dt:g} · {len(names)} 槽 · {len(net.links)} 管 · Σ {from_q(net.total_q()):.6g} {unit} · "
               + ("⚖️ ±0" if error == 0 else f"⚠️ {error:+d} ulp"))
     focus = _seen["focus"] if _seen["focus"] in net.nodes else names[0]
-    return json.dumps({"graph": graph, "chart": chart, "status": status, "nodes": names, "labels": label, "focus": focus,
-                       "details": _details(focus), "knobs": knobs(), "ttl": write_ttl(_lab["triples"])}, ensure_ascii=False)
+    return json.dumps({"figures": [graph, chart], "status": status, "items": [[n, shown] for n, shown in zip(names, label)],   # 🐍 PSWB pylab
+                       "focus": focus, "details": _details(focus), "knobs": knobs(), "text": write_ttl(_lab["triples"])}, ensure_ascii=False)
 
 
 if __name__ == "__main__":
