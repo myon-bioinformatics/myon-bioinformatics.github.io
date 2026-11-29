@@ -208,7 +208,9 @@ def tools_words() -> dict[str, list[str]]:
     """🌐 The 🧰 Tools cards' names in the ten other languages of 🌐 (each card's ``words``: its title and its links' words; 開く, the
     word every card's first link says), as PySaiyanWeBoo's chrome takes them: wherever a page shows one
     (the board, ☰, 🚪, a card), it reads in the visitor's language."""
-    opens = {'開く': ['Open', 'Ouvrir', 'Abrir', 'Abrir', 'افتح', '打开', 'Открыть', 'Buka', 'Öffnen', 'Fungua']}
+    opens = {'開く': ['Open', 'Ouvrir', 'Abrir', 'Abrir', 'افتح', '打开', 'Открыть', 'Buka', 'Öffnen', 'Fungua'],
+             # 🚪 a heading of the front page that groups its rows: the weekly note's (repos_catalog.py)
+             'マージした PR': ['Merged PRs', 'PR fusionnées', 'PR fusionados', 'PRs mesclados', 'طلبات السحب المدمجة', '已合并的 PR', 'Слитые PR', 'PR yang digabung', 'Gemergte PRs', 'PR zilizounganishwa']}
     return {**opens, **{ja: row for card in _front_module().PORTAL for ja, row in card.get('words', {}).items()}}
 
 
