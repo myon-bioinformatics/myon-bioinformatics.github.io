@@ -2522,6 +2522,7 @@ WORLD_TEXT = {
     "science_room": ("理科室", "Science room", "Salle de sciences", "Laboratorio de ciencias", "Sala de ciências", "غرفة العلوم", "理科教室", "Кабинет естествознания", "Ruang sains", "Naturkunderaum", "Chumba cha sayansi"),
     "library": ("図書室", "Library", "Bibliothèque", "Biblioteca", "Biblioteca", "المكتبة", "图书室", "Библиотека", "Perpustakaan", "Bibliothek", "Maktaba"),
     "computer_room": ("情報実習室", "Computer room", "Salle informatique", "Aula de informática", "Sala de informática", "غرفة الحاسوب", "计算机教室", "Компьютерный класс", "Ruang komputer", "Computerraum", "Chumba cha kompyuta"),
+    "holy_nagoya": ("聖地ナゴヤ", "Holy Nagoya", "Nagoya, terre sacrée", "Nagoya sagrada", "Nagoya sagrada", "ناغويا المقدسة", "圣地名古屋", "Священная Нагоя", "Nagoya Suci", "Heiliges Nagoya", "Nagoya Takatifu"),
     "nagoya_walk": ("名古屋の街歩き", "Nagoya city walk", "Balade à Nagoya", "Paseo por Nagoya", "Passeio por Nagoya", "جولة في ناغويا", "名古屋街头漫步", "Прогулка по Нагое", "Jalan-jalan di Nagoya", "Stadtbummel in Nagoya", "Matembezi ya Nagoya"),
     "real_space": ("実空間×仮想", "Real × virtual", "Réel × virtuel", "Real × virtual", "Real × virtual", "الواقع × الافتراضي", "实景×虚拟", "Реальность × виртуальность", "Nyata × virtual", "Real × virtuell", "Halisi × pepe"),
 }
