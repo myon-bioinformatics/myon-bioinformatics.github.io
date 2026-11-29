@@ -1,7 +1,7 @@
 {
   "schema": "web-ui-generated/2",
   "generator": "pysaiyanweboo (pyproject.toml pages group)",
-  "commit": "ccb3b422f3f3142c549b65440b9c4feb91d0f4ff",
+  "commit": "2b9242c61f21ccf7e1961821778d512823bd0461",
   "outputs": {
     "tools/vendor/web-ui/js/navigation.js": "b748512a224685c732db837ebe0738c647c5a8c512f238d75fbc954c1c0a5f35",
     "tools/vendor/web-ui/js/ui.js": "ea6be1679a9798e968ad4eeca4883aedbbbddc82acd8ae15b9059a6617edd371",
@@ -12,17 +12,17 @@
     "tools/vendor/web-ui/css/core.css": "81ea7537174e19e967a7984be3f28e745bb93a0a69fd6a16f971be5b1b289116",
     "tools/html-import/extract.mjs": "09602fc4b02d21ed9a5981569069e92ecfd160adca421f1363aa4120dee4c072",
     "tools/worlds/world.css": "9d21c26e50611033568788e10c1dec68af201faacaf3d6637420d83ba98f97ed",
-    "tools/worlds/world.js": "744b2f086f2332458a46ab1bba4ed5dcead6bd3545c539d7de49add19d2385eb",
+    "tools/worlds/world.js": "19636c8714672ea6c4733f63f89fe7d6de515ed9c48c6fb3b98aa65355c8160f",
     "tools/worlds/london-dragon.json": "96f1b4efbd5a900459688403900cd385bf600987e8f76023f2a7d538f9ed133b",
     "tools/worlds/london-dragon.png": "2478a91c5d1c6cb04255b8247ca879f08f6a9ba30051bdb743f14a8a4a6429a9",
     "tools/chat/sources.json": "ffb9d4614f768cb0d024ce0f44a5269cabe2295b280ac79c6bd6c77058e10a48"
   },
   "pages": {
-    "tools/html-import/#html-import": "8c3bbf09e6cd587fc42aa386a8d4b4509f6cfd69db112c6b596b6989275c7a98",
-    "tools/#maps": "0dfce5cf3602c8c4cced61924b16db2b92d0b1be9224999dcb06c0e47657e2d1",
-    "tools/#worlds": "a0d307e7e800ab84eb91a57e4a65f5e0d6149274392f8efd90b6d5ef41489460",
-    "tools/#test-report": "77eae218d7fa8380d1aafd041b0bbca5b4983230c802b9d71591dbd9eb02731d",
-    "tools/#chat": "692b346a0a24e0f710eb57f7def27b8a94893857c41050a8c8a822f0564c1894",
-    "tools/#gif": "96bba1382dbfa6cc639e5a784288c6033a5a0b95f595207701188421384b4971"
+    "tools/html-import/#html-import": "e45331092e939cbc1284f06d192988d25215d2578c9df83c2b441fb2ca5db65b",
+    "tools/#maps": "4cc601e407ebb61816eb56ed59f7ec847997d4ed48391c63840b149e16671afd",
+    "tools/#worlds": "0538884d7e45434b234679e2950239de354e3d6a0f7a58b18144a836bf69f6e1",
+    "tools/#test-report": "684c3a79982ce3fc16199cd2ebde2c10499869d175e49753f2b6c1078d053524",
+    "tools/#chat": "76e1447910ad176494c633ae0980a2a8219cfa305c6709cbc868ec7506f179dc",
+    "tools/#gif": "055306069c2f560f70adf4565587aa5769615fc824cca5617937544d0dd62789"
   }
 }
