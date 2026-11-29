@@ -61,6 +61,75 @@ spec.loader.exec_module(assets)
 load_module = assets.load_module
 
 
+@pytest.mark.parametrize('kind', ['flow', 'tools', 'shared_tool'])
+def test_recording_reuses_test_checkouts_when_upstream_advances(tmp_path, monkeypatch, kind):
+    """The recorded bytes and receipt keep the revision the consumer can verify, even if main moves."""
+    root, remote = tmp_path / 'consumer', tmp_path / 'remotes'
+    names = ('ffss', 'dragowing', 'onto') if kind == 'flow' else ('studio',)
+    repositories = {name: f'example/{name}' for name in names}
+
+    def git(path, *args):
+        return subprocess.run(['git', '-C', str(path), *args], check=True, capture_output=True, text=True).stdout.strip()
+
+    for repository in repositories.values():
+        source = remote / repository
+        source.mkdir(parents=True)
+        git(source, 'init', '-q', '-b', 'main')
+        git(source, 'config', 'user.name', 'Recording test')
+        git(source, 'config', 'user.email', 'recording@example.invalid')
+        (source / 'input.txt').write_text('reviewed input')
+        git(source, 'add', 'input.txt')
+        git(source, 'commit', '-qm', 'Reviewed input')
+
+    captured = []
+
+    def capture(checkouts, commits):
+        captured.append((dict(commits), {key: (path / 'input.txt').read_text() for key, path in checkouts.items()}))
+        assert all((path / '.git').exists() for path in checkouts.values())
+
+    if kind == 'flow':
+        monkeypatch.setattr(assets, 'FLOW_REPOSITORIES', repositories)
+
+        def collect(output, ffss, dragowing, commits, onto):
+            capture(dict(ffss=ffss, dragowing=dragowing, onto=onto), commits)
+            return dict(demos=[], figures=[])
+
+        monkeypatch.setattr(assets, 'collect_flow', collect)
+        record = assets.record_flow
+    else:
+        repository = repositories['studio']
+        monkeypatch.setattr(assets, 'tool_builds', lambda: {(repository, ('build',)): {'index.html': 'studio'}})
+
+        def collect(output, checkouts, commits):
+            capture(checkouts, commits)
+            return dict(made=['studio'], failed={})
+
+        monkeypatch.setattr(assets, 'collect_tools', collect)
+        record = assets.record_tools
+
+    first_remote = str(remote) + '/'
+    if kind == 'shared_tool':
+        repository = repositories['studio']
+        assets._recording_checkout(root / assets.CHECKOUTS / 'flow' / 'studio', repository, first_remote)
+        first_remote = str(tmp_path / 'offline') + '/'
+    record(tmp_path / 'first', first_remote, root=root)
+    for repository in repositories.values():
+        source = remote / repository
+        (source / 'input.txt').write_text('new upstream input')
+        git(source, 'commit', '-qam', 'Advance upstream main')
+        assert git(source, 'rev-parse', 'HEAD') not in captured[0][0].values()
+    # No remote is available on the second recording. Existing checkouts are the tested input.
+    record(tmp_path / 'second', str(tmp_path / 'offline') + '/', root=root)
+    assert len(captured) == 2 and captured[0] == captured[1]
+    assert set(captured[1][1].values()) == {'reviewed input'}
+    for repository in repositories.values():
+        checkout = root / assets.CHECKOUTS / ('flow' if kind != 'tools' else '') / repository.split('/')[1]
+        assert checkout.is_dir() and git(checkout, 'rev-parse', 'HEAD') in captured[0][0].values()
+    if kind == 'shared_tool':
+        assert assets.stage_tools(tmp_path / 'staged', root=root)['made'] == ['studio']
+        assert len(captured) == 3 and captured[2] == captured[0]
+
+
 def test_load_module_relative_path():
     pillow_min = load_module('test_pillow_min', 'vendor/pillow_min.py')
     assert hasattr(pillow_min, 'paeth')
