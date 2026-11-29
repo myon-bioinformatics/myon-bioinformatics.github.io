@@ -408,6 +408,80 @@ def test_world_shell_routes_and_shared_favorites(site, browser, width):
 
 
 
+def test_header_favorites_limit_preserves_saved_world_stars(site, browser):
+    context = browser.new_context(viewport={'width': 1280, 'height': 844})
+    page = context.new_page()
+    fragment = '#cities-spot-tokyo-kanda'
+    world_href = '/tools/' + fragment
+    other_href = '/other/' + fragment
+    saved_stars = "() => JSON.parse(localStorage.getItem('portfolio-world:favorites/1'))['cities-map']"
+    links = page.locator('.ui-chrome .ui-world-favs a')
+    menu = page.locator('.ui-chrome [data-menu="favorites"]')
+    world_list = page.locator('#cities-map .ui-world-favs a')
+
+    def publish(href):
+        page.evaluate("""href => document.dispatchEvent(new CustomEvent('ui-chrome-fav', {
+            detail: {href, label: href, on: true}
+        }))""", href)
+
+    def remove(href):
+        if menu.get_attribute('open') is None:
+            menu.locator('summary').click()
+        menu.locator('li', has=page.locator(f'a[href="{href}"]')).locator('.ui-world-star').press('Enter')
+
+    try:
+        page.goto(site[1] + '/tools/#tokyo')
+        star = page.locator('#cities-map .ui-world-spots li', has=page.locator(f'a[href="{fragment}"]')).locator('.ui-world-star')
+        star.evaluate('button => button.click()')
+        expect(links).to_have_count(1)
+        original = page.evaluate(saved_stars)
+        assert len(original) == 1
+
+        for n in range(30):
+            publish(f'/other/#favorite-{n}')
+        expect(links).to_have_count(31)
+        assert page.evaluate(saved_stars) == original
+
+        publish('/other/#favorite-30')
+        expect(links).to_have_count(32)
+        expect(menu.locator(f'a[href="{world_href}"]')).to_have_count(1)
+        assert page.evaluate(saved_stars) == original
+
+        publish('/other/#favorite-31')
+        expect(links).to_have_count(32)
+        expect(menu.locator(f'a[href="{world_href}"]')).to_have_count(0)
+        expect(world_list).to_have_count(1)
+        assert page.evaluate(saved_stars) == original
+
+        page.reload()
+        expect(links).to_have_count(32)
+        expect(world_list).to_have_count(1)
+        assert page.evaluate(saved_stars) == original
+
+        publish(other_href)
+        remove(other_href)
+        assert page.evaluate(saved_stars) == original
+        remove('/other/#favorite-31')
+        page.locator('.ui-chrome [data-menu="settings"] > summary').click()
+        page.select_option('.ui-chrome [data-lang]', 'en')
+        expect(page.locator('#cities-map')).to_have_attribute('lang', 'en')
+        assert page.evaluate(saved_stars) == original
+
+        page.reload()
+        expect(page.locator('#cities-map')).to_have_attribute('lang', 'en')
+        expect(menu.locator(f'a[href="{world_href}"]')).to_have_count(1)
+        expect(menu.locator(f'a[href="{other_href}"]')).to_have_count(0)
+        assert page.evaluate(saved_stars) == original
+        remove(world_href)
+        expect(world_list).to_have_count(0)
+        assert page.evaluate(saved_stars) == []
+        page.reload()
+        expect(menu.locator(f'a[href="{world_href}"]')).to_have_count(0)
+        assert page.evaluate(saved_stars) == []
+    finally:
+        context.close()
+
+
 def test_every_world_destination_is_reachable_from_every_other(site, browser):
     page = browser.new_page()
     base = site[1] + '/tools/'
