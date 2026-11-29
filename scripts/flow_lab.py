@@ -83,13 +83,20 @@ def stimulate(name: str, amount: float = 1.0) -> str:
 
 def knobs() -> list[dict]:
     """🎛 動かせる係数: 管・道（述語）・全部の道の既定の数（槽の量・断面、全体の dt、遅れの段は除く）。"""
+    ends: dict[str, dict] = {}                                 # 🚰 番号だけの管（FFSS の spec_ttl）は 槽→槽 で名乗る
+    for s, p, o in _lab["triples"]:
+        if p in (FIELD + "src", FIELD + "dst"):
+            ends.setdefault(s, {})[p[len(FIELD):]] = _short(str(o))
     rows = []
     for i, (s, p, o) in enumerate(_lab["triples"]):
         o = field_value(o) if p.startswith(FIELD) else o
         key = p[len(FIELD):] if p.startswith(FIELD) else ""
         if (key and type(o) in (int, float) and key not in ("delay", "stages", "volume", "area", "head")
                 and not s.startswith((FFSS + "tank:", FFSS + "spec"))):
-            rows.append({"index": i, "label": f"{_short(s)} {key}", "value": o})
+            name = _short(s)
+            if name.isdigit() and len(ends.get(s, {})) == 2:
+                name = f"{ends[s]['src']}→{ends[s]['dst']}"
+            rows.append({"index": i, "label": f"{name} {key}", "value": o})
     return rows
 
 
