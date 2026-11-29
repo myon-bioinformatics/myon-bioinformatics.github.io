@@ -181,7 +181,7 @@ def test_a_tools_card_shows_its_moving_sample_and_the_picture_opens_the_tool(tmp
     assert area['text'].endswith(' '.join(label.split(' ')[0] for label in places.values()))               # its emoji are the places'
     names = PAGES._world().WORLD_TEXT.values()                                                              # 🌐 and their names world.py's
     assert all(area['words'][ja] == list(row) for ja, *row in names if ja in {'学校', 'パラレル東京', 'カメラ', '実空間×仮想'})
-    assert area['words']['せやかて大阪'] == ['Seyakate Osaka'] * 10 and area['words']['名古屋'] == ['Nagoya'] * 10   # a city's: its own world's (label_en)
+    assert area['words']['せやかて大阪'] == ['Seyakate Osaka'] * 10 and area['words']['聖地ナゴヤ'] == ['Holy Nagoya'] * 10   # a city's: its own world's (label_en)
     said, written = PAGES.tools_words(), re.compile(r'[\u3040-\u30ff\u4e00-\u9fff]')                       # 🚪 no row or heading is left in Japanese
     assert not {name for door in PAGES.front_doors() for name in (*(h.partition(' ')[2] for h in door.get('path', [])), door['label'])
                 if written.search(name) and name not in said}
@@ -2129,7 +2129,7 @@ def test_portfolio_worlds_share_one_engine_and_standalone_stays_self_contained()
     assert page.index(js_link) < page.index('export function bindRpgWorlds') < page.index('js/coordinates.js')
     assert page.index('js/coordinates.js') < page.index("getElementById('tokyo-range')")
     assert page.count('class="ui-button map-point-link"') == 21
-    assert page.count('id="world-switcher"') == page.count('id="world-favorites"') == 1
+    assert page.count('id="world-switcher"') == 1 and 'id="world-favorites"' not in page and "'ui-chrome-fav'" in page   # ⭐ the header's
     for route in ('world', 'school', 'tokyo', 'london', 'paris', 'camera'):     # 🛗 every area's pull-down lists them all; the header has no list
         assert f'<option value="#{route}' in page and f'id="{route}"' in page
     assert 'data-world-nav' not in page and '🧰 道具' not in page
@@ -2149,7 +2149,8 @@ def test_portfolio_worlds_share_one_engine_and_standalone_stays_self_contained()
         world_data = world.example_data(name)
         records_url = 'data:text/javascript,' + quote(ui.js_source('records.js'), safe='') if world_data.get('rpg') else ''
         standalone = world.world_document(world_data)
-        module = world.WORLD_JS + '\n' + world.world_game_modules([world_data], records_url)
+        games = world.world_game_modules([world_data], records_url)
+        module = world.WORLD_JS + ('\n' + games if games else '')                # a world with no game module adds no empty line
         assert world.world_base_css() in standalone and ui.module_script(module) in standalone
         assert 'worlds/' not in standalone and './vendor/web-ui/' not in standalone
 
