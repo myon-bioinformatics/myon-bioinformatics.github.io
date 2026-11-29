@@ -408,14 +408,14 @@ def record_samples(output: Path, pages: dict[str, str | list[str]], *, viewport=
 
 # ── 🌊 流れの実験室: every FFSS scene as it moves (FFSS's demo GIFs) and every DRAgoWing figure from the same records ──
 FLOW = 'media/flow/'                     # recorded at deploy time (pages.yml), with receipt.json; not kept in git
-FLOW_REPOSITORIES = {'ffss': 'myon-bioinformatics/FluidFullSpeedSimulation', 'dragowing': 'myon-bioinformatics/DRAgoWing'}
+FLOW_REPOSITORIES = {'ffss': 'myon-bioinformatics/FluidFullSpeedSimulation', 'dragowing': 'myon-bioinformatics/DRAgoWing', 'onto': 'myon-bioinformatics/ONTO'}
 FLOW_EXPERIMENTS = ('E30', 'E31', 'E32')
 # 📊 which DRAgoWing figure sits with which FFSS scene; a figure not named here still shows, after the scenes
 FLOW_FIGURES = {'circulation': ('blood-flow',), 'coal-power': ('energy-coal',), 'combined-cycle': ('energy-gtcc',),
                 'heat-pump': ('balance-point',), 'hrsg-loop': ('pinch-tq',), 'startup': ('startup',), 'metal': ('rate-window',)}
 
 
-def collect_flow(output: Path, ffss: Path, dragowing: Path, commits: dict[str, str]) -> dict:
+def collect_flow(output: Path, ffss: Path, dragowing: Path, commits: dict[str, str], onto: Path | None = None) -> dict:
     """Run FFSS's experiments and every demo in ``ffss`` and DRAgoWing's figures from those same records in ``dragowing``
     (both ``python -S``, standard library only), copy each GIF and SVG to ``output/media/flow/`` and write the receipt
     (commits, the demos as FFSS lists them in demos.json, and the figures made) there; returns the receipt."""
@@ -449,14 +449,19 @@ def collect_flow(output: Path, ffss: Path, dragowing: Path, commits: dict[str, s
     python |= {'dragowing.py': (Path(dragowing) / 'dragowing.py').read_text(encoding='utf-8'),
                'flow_lab.py': (ROOT / 'scripts/flow_lab.py').read_text(encoding='utf-8')}
     (folder / FLOW_PYTHON).write_text(json.dumps(python, ensure_ascii=False), encoding='utf-8')
+    presets = json.loads(circuits.stdout)
+    if onto is not None:
+        case = onto / 'examples/procedure-guide/housing-contract.json'
+        result = run(ffss, str(ROOT / 'scripts/onto_flow.py'), str(ffss.resolve()), str(case.resolve()))
+        presets.append({'label': '📋 ONTO 手続きの順序', 'ttl': result.stdout.decode('utf-8')})
     receipt = {'schema': 'flow-lab/3', 'commits': commits, 'demos': demos, 'figures': figures,
-               'presets': json.loads(circuits.stdout), 'python': sorted(python)}
+               'presets': presets, 'python': sorted(python)}
     (folder / 'receipt.json').write_text(json.dumps(receipt, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
     return receipt
 
 
 def record_flow(output: Path, remote: str = 'https://github.com/') -> list[str]:
-    """🌊 Clone FFSS and DRAgoWing at their default branches and ``collect_flow``; one log line each (best effort)."""
+    """🌊 Clone FFSS, DRAgoWing and ONTO at their default branches and ``collect_flow``; one log line each (best effort)."""
     with tempfile.TemporaryDirectory() as tmp:
         dirs, commits = {}, {}
         for key, repository in FLOW_REPOSITORIES.items():
@@ -464,8 +469,8 @@ def record_flow(output: Path, remote: str = 'https://github.com/') -> list[str]:
             subprocess.run(['git', 'clone', '--quiet', '--depth', '1', remote + repository, str(dirs[key])], check=True, timeout=300)
             commits[key] = subprocess.run(['git', '-C', str(dirs[key]), 'rev-parse', 'HEAD'], check=True, capture_output=True,
                                           text=True).stdout.strip()
-        receipt = collect_flow(output, dirs['ffss'], dirs['dragowing'], commits)
-    return [f"🌊 FFSS @ {commits['ffss'][:7]} · 📊 DRAgoWing @ {commits['dragowing'][:7]}",
+        receipt = collect_flow(output, dirs['ffss'], dirs['dragowing'], commits, dirs['onto'])
+    return [f"🌊 FFSS @ {commits['ffss'][:7]} · 📊 DRAgoWing @ {commits['dragowing'][:7]} · 📋 ONTO @ {commits['onto'][:7]}",
             f"🎞 {len(receipt['demos'])} 場面: " + ' '.join(f"{d['icon']}{d['id']}" for d in receipt['demos']),
             f"📊 {len(receipt['figures'])} 図: " + ' '.join(receipt['figures'])]
 
@@ -496,7 +501,7 @@ ex:雨 f:volume 1 ; ex:label "あめ"@ja .
 FLOW_LAB = """
 <section id="workbench" aria-labelledby="flow-heading">
 <h2 id="flow-heading">🏛️ モニアック式の実験台</h2>
-<p>📜 TTL で書いた槽と管を、🐍 FFSS の moniac_engine がそのまま流します（Pyodide）。🧠 概念の関係は両向きの弁で、同じ図・同じつまみで動きます。</p>
+<p>📜 TTL で書いた槽と管を、🐍 FFSS の moniac_engine がそのまま流します（Pyodide）。🧠 述語に指定した流路を矢印で表示します。</p>
 <div class="flow-fields">
 <label>素材 <select id="flow-medium"></select></label>
 <label>🎯 槽 <select id="flow-target"></select></label>
@@ -521,8 +526,8 @@ FLOW_LAB = """
 <div class="flow-controls"><label>📂 TTL <input id="flow-file" type="file" accept=".ttl,text/turtle"></label>
 <button id="flow-load" type="button" disabled>✅ 定義を適用</button></div>
 <p>🏛️ 槽 <code>&lt;urn:ffss:tank:名前&gt;</code> · 🚰 管 <code>&lt;urn:ffss:link:名前&gt;</code>（<code>f:law</code>・<code>f:src</code>・<code>f:dst</code>・<code>f:rate</code>・<code>f:tau</code>…）· 🌐 全体 <code>&lt;urn:ffss:spec&gt;</code>（<code>f:dt</code>・<code>f:unit</code>）。
-🧠 ほかの IRI どうしの文（<code>ex:A ex:関連 ex:B</code>）は両向きの弁で、時定数は述語に <code>ex:関連 f:tau 2</code>（無ければ 2 を補う）。<code>ex:A f:volume 1</code> が初めの量。
-ONTO の Turtle はそのまま貼れます（空白ノードは不可: 変換前に IRI を付ける）。<code>f:</code> は <code>&lt;urn:ffss:field:&gt;</code>。</p>
+🧠 <code>ex:関連 f:tau 2</code> は双方向の弁。片方向は同じ述語に <code>f:direction "forward"</code> を指定します。意味的な関係は詳細に表示します。<code>ex:A f:volume 1</code> が初めの量。
+ONTO から取り込めるのは名前付き IRI を使った FFSS 対応の Turtle 構文です。<code>f:</code> は <code>&lt;urn:ffss:field:&gt;</code>。</p>
 </details>
 <details><summary>⚖️ 保存則</summary>
 <p>FFSS は量を 2<sup>−48</sup> 刻みの整数で持ち、管が引いた整数をそのまま足すので、流しても総量は 1 ulp も変わりません（状態の ⚖️ ±0）。
@@ -671,7 +676,8 @@ def render_flow(ui, output: Path | None = None) -> dict[str, bytes]:
               {'type': 'links', 'items': [{'label': '📜 実験記録を見る', 'href': '#records'},
                                           {'label': 'Markdown原本', 'href': './' + FLOW_MARKDOWN.removeprefix('tools/')},
                                           {'label': '🌊 FFSS', 'href': link('ffss')},
-                                          {'label': '📊 DRAgoWing', 'href': link('dragowing')}]}]
+                                          {'label': '📊 DRAgoWing', 'href': link('dragowing')},
+                                          {'label': '📋 ONTO', 'href': link('onto')}]}]
     if not demos and not figures:
         blocks.append({'type': 'text', 'text': '⏸ このビルドでは記録していない'})
     blocks.append({'type': 'section', 'title': '📜 実験記録', 'blocks': [{'type': 'text', 'text': 'FLOW_RECORDS_SLOT'}]})   # #records, one page

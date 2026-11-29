@@ -77,15 +77,77 @@ def test_concepts_diffuse_in_2d_and_3d(lab):
 
 
 def test_onto_turtle_as_it_is(lab):
-    """🧬 RDFLib の書き方（; ,・型・言語タグ・長い文字列）のまま。τ が無ければ 2 を補う。値だけの概念 D も槽。"""
-    view = json.loads(lab.load(FIXTURE.read_text(encoding="utf-8")))
-    assert view["labels"] == ["A", "B", "C", "D"] and "🔧" in view["status"]
-    assert [k["label"] for k in view["knobs"]] == ["link tau"]
-    details = json.loads(lab.view(2, "urn:example:A"))["details"]
-    assert "📌 label = 概念A" in details and "二行の\nノート" in details and "📌 confidence = 0.75" in details
+    """A semantic predicate only carries volume after an explicit declaration."""
+    text = FIXTURE.read_text(encoding="utf-8")
+    inert = json.loads(lab.load(text))
+    assert inert["labels"] == ["A"] and "0 管" in inert["status"]
+    assert "urn:example:related" in inert["details"]
+    view = json.loads(lab.load(text + '\nex:related f:direction "forward" ; f:tau 2 .'))
+    assert view["labels"] == ["A", "B", "C"] and "3 管" in view["status"]
+    details = view["details"]
+    assert "概念A@ja" in details and "二行の\nノート" in details
+    assert "12.5^^<http://www.w3.org/2001/XMLSchema#decimal>" in details
     view = json.loads(lab.tick(40))
-    values = view["graph"]["data"][1]["customdata"]
-    assert abs(sum(values) - 4) < 1e-9 and values[3] == 0 and abs(values[0] - 4 / 3) < 1e-3   # D はつながっていない
+    assert view["status"].endswith("⚖️ ±0")
+    assert view["graph"]["data"][1]["customdata"][2] > 3.9
+
+
+def test_onto_exchange_roundtrip(lab, monkeypatch, tmp_path):
+    """Replay ONTO's named RDF data through its own reader and the published lab API."""
+    import runpy
+
+    onto = ROOT / ".test-deps/flow/ONTO"
+    if not onto.is_dir():
+        pytest.skip("requires ONTO exchange checkout")
+    rdf = pytest.importorskip("rdflib")
+    monkeypatch.syspath_prepend(str(onto))
+    import ontology
+
+    corpus = runpy.run_path(str(onto / "tests/test_formal_graph_projection.py"))["TRIPLES"]
+    ttl = tmp_path / "corpus.ttl"
+    ttl.write_text("\n".join(" ".join(row) + " ." for row in corpus) + """
+<urn:a> a <urn:Class> ; <urn:ffss:field:volume> 3 .
+<urn:ffss:link> <urn:ffss:field:tau> "2.0"^^<http://www.w3.org/2001/XMLSchema#decimal> .
+<urn:forward> <urn:ffss:field:direction> "forward" .
+<urn:a> <urn:forward> <urn:c> .
+""", encoding="utf-8")
+    graph = ontology.read_graph(ttl)
+    view = json.loads(lab.load(graph.serialize(format="turtle")))
+    assert set(view["nodes"]) == {"urn:a", "urn:c"} and "1 管" in view["status"]
+    assert ontology.statements(rdf.Graph().parse(data=view["ttl"], format="turtle")) == ontology.statements(graph)
+    tuned = json.loads(lab.retune(view["knobs"][0]["index"], .25))
+    saved = rdf.Graph().parse(data=tuned["ttl"], format="turtle")
+    tau = saved.value(rdf.URIRef("urn:ffss:link"), rdf.URIRef("urn:ffss:field:tau"))
+    assert tau.datatype == rdf.XSD.decimal and float(tau) == .25
+    for dims in (2, 3):
+        assert json.loads(lab.view(dims))["graph"]["data"][0]["type"] == ("scatter" if dims == 2 else "scatter3d")
+    net = lab._lab["net"]
+    total = net.total_q()
+    for _ in range(20):
+        lab.tick()
+        assert net.total_q() == total
+    assert net.nodes["urn:c"]["v"] > 0
+    lab.stimulate("urn:c")
+    upstream = net.nodes["urn:a"]["v"]
+    lab.tick()
+    assert lab._lab["net"].nodes["urn:a"]["v"] <= upstream
+
+
+def test_procedure_preset_uses_only_declared_flow(lab):
+    from onto_flow import procedure_ttl
+
+    path = ROOT / ".test-deps/flow/ONTO/examples/procedure-guide/housing-contract.json"
+    if not path.exists():
+        pytest.skip("requires ONTO procedure-guide checkout")
+    case = json.loads(path.read_text(encoding="utf-8"))
+    view = json.loads(lab.load(procedure_ttl(case)))
+    net = lab._lab["net"]
+    base = "urn:onto:procedure:" + case["case_id"] + ":"
+    edges = [(base + e["source"], base + e["target"]) for e in case["edges"] if e["relation"] == "precedes"]
+    assert [(link["src"], link["dst"]) for link in net.links] == edges
+    assert set(view["nodes"]) == {endpoint for edge in edges for endpoint in edge}
+    assert "@ja" in view["details"] and "supported_by" in view["details"]
+    assert "⚖️ ±0" in json.loads(lab.tick(40))["status"]
 
 
 def test_unreadable_definitions_say_why(lab):
@@ -180,6 +242,14 @@ def test_lab_in_chromium_with_pyodide_and_a_gif(tmp_path):
             page.click("#flow-dims")
             page.wait_for_function('() => document.getElementById("flow-graph").data?.[1]?.type === "scatter"')
             shot("🧠 🗺 2D · " + status())
+            ttl = FIXTURE.read_text(encoding="utf-8") + '\nex:related f:direction "forward" ; f:tau 2 .'
+            page.locator("details").filter(has=page.locator("#flow-ttl")).locator("summary").click()
+            page.fill("#flow-ttl", ttl)
+            page.click("#flow-load")
+            assert "3 管" in status()
+            assert "@ja" in page.input_value("#flow-ttl")
+            page.click("#flow-step")
+            assert status().endswith("⚖️ ±0")
             assert errors == [], errors
             recorder = browser.new_page()
             recorder.set_content(ui.gif_recorder_document())

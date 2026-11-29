@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """🌊 流れの実験室の 🐍: 📜 TTL → 🏛️ FFSS の moniac_engine が流す → 📊 DRAgoWing の graph_figure が描く。
 
-🏛️ モニアック式の実験台も 🧠 知識の流れも同じ回路: 槽（節点）と管（辺）、値・係数は TTL。概念の関係は両向きの弁。
+🏛️ モニアック式の実験台も 🧠 知識の流れも同じ回路: 槽（節点）と管（辺）、値・係数は TTL。流路の指定は述語ごと。
 ページ（tools/#flow）では Pyodide が、その公開時に記録した moniac_engine.py・fixedq.py・fluids.py・dragowing.py の隣で
 動かす（media/flow/python.json）。テストでは CPython が FFSS と DRAgoWing の checkout の隣で同じものを動かす。
 
@@ -13,10 +13,11 @@ from __future__ import annotations
 import json
 import random
 import re
+from decimal import Decimal
 
 from dragowing import graph_figure, series_figure
 from fixedq import ONE, from_q, to_q
-from moniac_engine import FFSS, FIELD, SPEC_KEYS, Iri, build, read_ttl, ttl_spec, write_ttl
+from moniac_engine import FFSS, FIELD, SPEC_KEYS, Iri, Literal, field_value, build, read_ttl, ttl_spec, write_ttl
 
 _lab: dict = {}
 _seen = {"dims": 2, "focus": None}   # 👀 what the page shows: 2D / 3D and the chosen tank (kept across loads)
@@ -27,32 +28,25 @@ def _short(name: str) -> str:
     return re.split(r"[#/:]", name.rstrip("#/:"))[-1] or name
 
 
-def _spec(triples: list) -> tuple[dict, dict, str]:
-    """(build の spec, 表示の印 {unit, icon…}, 補ったことの一言)。関係の弁に τ が無ければ全部の道の既定 τ = 2 を補う。"""
-    note = ""
-    try:
-        spec = ttl_spec(triples)
-    except ValueError as error:
-        if "f:tau" not in str(error):
-            raise
-        triples.append((FFSS + "link", Iri(FIELD + "tau"), 2.0))
-        spec, note = ttl_spec(triples), "🔧 道の τ が無いので 2 を補った"
+def _spec(triples: list) -> tuple[dict, dict]:
+    """Extract display fields before building the FFSS circuit."""
+    spec = ttl_spec(triples)
+    if not any(spec.get(key) for key in ("tanks", "channels", "flumes")):
+        raise ValueError("流路か槽を指定してください（述語に f:direction と f:tau、または槽に f:volume）")
     marks = {key: spec.pop(key) for key in list(spec) if key not in SPEC_KEYS}   # 🏷 unit・icon などは回路に入れない
-    return spec, marks, note
+    return spec, marks
 
 
 def load(text: str) -> str:
     """📜 TTL を読んで組み直す（時刻 0）。"""
     triples = read_ttl(text)
-    spec, marks, note = _spec(triples)
-    _lab.clear()
-    _lab.update(triples=triples, note=note)
-    return _start(spec, marks)
+    spec, marks = _spec(triples)
+    return _start(spec, marks, triples)
 
 
-def _start(spec: dict, marks: dict) -> str:
+def _start(spec: dict, marks: dict, triples: list) -> str:
     net = build(spec)
-    _lab.update(spec=spec, marks=marks, net=net, n=0, history=[], expected=net.total_q(),
+    _lab.update(triples=triples, spec=spec, marks=marks, net=net, n=0, history=[], expected=net.total_q(),
                 per=max(1, round(1 / net.dt)))
     _record()
     return view()
@@ -75,8 +69,8 @@ def tick(times: int = 1) -> str:
 
 def reset() -> str:
     """🔄 今の TTL（つまみの値を含む）の初めの量へ。"""
-    spec, marks, _note = _spec(_lab["triples"])
-    return _start(spec, marks)
+    spec, marks = _spec(_lab["triples"])
+    return _start(spec, marks, _lab["triples"])
 
 
 def stimulate(name: str, amount: float = 1.0) -> str:
@@ -91,6 +85,7 @@ def knobs() -> list[dict]:
     """🎛 動かせる係数: 管・道（述語）・全部の道の既定の数（槽の量・断面、全体の dt、遅れの段は除く）。"""
     rows = []
     for i, (s, p, o) in enumerate(_lab["triples"]):
+        o = field_value(o) if p.startswith(FIELD) else o
         key = p[len(FIELD):] if p.startswith(FIELD) else ""
         if (key and type(o) in (int, float) and key not in ("delay", "stages", "volume", "area", "head")
                 and not s.startswith((FFSS + "tank:", FFSS + "spec"))):
@@ -101,11 +96,17 @@ def knobs() -> list[dict]:
 def retune(index: int, value: float) -> str:
     """🎛 つまみ（knobs の index）を value に。中身は 📦 carry で引き継ぐので、流しながら変えても総量は変わらない。"""
     s, p, o = _lab["triples"][index]
-    value = int(value) if type(o) is int and float(value).is_integer() else float(value)
-    _lab["triples"][index] = (s, p, value)
-    spec, marks, _note = _spec(_lab["triples"])
+    value = int(value) if type(field_value(o)) is int and float(value).is_integer() else float(value)
+    triples = _lab["triples"].copy()
+    if isinstance(o, Literal):
+        if type(field_value(o)) is int and not float(value).is_integer():
+            raise ValueError("整数の係数には整数を指定してください")
+        lexical = format(Decimal(str(value)), "f") if o.datatype == "http://www.w3.org/2001/XMLSchema#decimal" else str(value)
+        value = Literal(lexical, datatype=o.datatype)
+    triples[index] = (s, p, value)
+    spec, marks = _spec(triples)
     _lab["net"] = build(spec).carry(_lab["net"])
-    _lab.update(spec=spec, marks=marks)
+    _lab.update(spec=spec, marks=marks, triples=triples)
     return view()
 
 
@@ -118,7 +119,14 @@ def pick(seed: int) -> str:
 def _details(name: str) -> str:
     net, unit = _lab["net"], _lab["marks"].get("unit", "")
     lines = [f"🏷 {_short(name)}" + (f" · {name}" if _short(name) != name else ""), f"💧 量 {from_q(net.nodes[name]['v']):.6g} {unit}"]
-    lines += [f"📌 {_short(p)} = {o}" for s, p, o in _lab["triples"]
+    def display(term):
+        if isinstance(term, Literal):
+            return term.lexical + ("@" + term.language if term.language else "^^<" + term.datatype + ">")
+        return str(term)
+
+    lines += [f"📖 {s} → {o} ({p})" for s, p, o in _lab["triples"]
+              if name in (s, o) and isinstance(o, Iri) and not p.startswith(FIELD)]
+    lines += [f"📌 {_short(p)} = {display(o)}" for s, p, o in _lab["triples"]
               if s == name and not p.startswith(FIELD) and not isinstance(o, Iri)]
     lines += [f"{'→' if ln['src'] == name else '←'} {_short(ln['dst'] if ln['src'] == name else ln['src'])} · {ln['kind']}"
               + "".join(f" {k} {ln[k]:g}" for k in ("rate", "tau") if isinstance(ln.get(k), (int, float)))
@@ -138,11 +146,11 @@ def view(dims: int | None = None, focus: str | None = None) -> str:
     names = list(net.nodes)
     short = [_short(n) for n in names]
     label = short if len(set(short)) == len(short) else names
-    edges = list(dict.fromkeys(tuple(sorted((label[names.index(ln["src"])], label[names.index(ln["dst"])])))
-                               for ln in net.links))
+    labels = dict(zip(names, label))
+    edges = [(labels[ln["src"]], labels[ln["dst"]]) for ln in net.links]
     volumes = _lab["history"][-1][1]
     title = f"{marks.get('icon', '🌊')} {marks.get('title', '')}".strip()
-    graph = graph_figure(label, edges, volumes, dims=_seen["dims"], title=title)
+    graph = graph_figure(label, edges, volumes, dims=_seen["dims"], title=title, directed=True)
     times = [t for t, _ in _lab["history"]]
     chart = {"data": [], "layout": None}
     for i, name in enumerate(label):
@@ -153,7 +161,7 @@ def view(dims: int | None = None, focus: str | None = None) -> str:
     error = net.total_q() - _lab["expected"]
     unit = marks.get("unit", "")
     status = (f"⏱ {_lab['n'] * net.dt:g} · {len(names)} 槽 · {len(net.links)} 管 · Σ {from_q(net.total_q()):.6g} {unit} · "
-              + ("⚖️ ±0" if error == 0 else f"⚠️ {error:+d} ulp") + (f" · {_lab['note']}" if _lab.get("note") else ""))
+              + ("⚖️ ±0" if error == 0 else f"⚠️ {error:+d} ulp"))
     focus = _seen["focus"] if _seen["focus"] in net.nodes else names[0]
     return json.dumps({"graph": graph, "chart": chart, "status": status, "nodes": names, "labels": label, "focus": focus,
                        "details": _details(focus), "knobs": knobs(), "ttl": write_ttl(_lab["triples"])}, ensure_ascii=False)
