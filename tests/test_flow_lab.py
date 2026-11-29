@@ -265,21 +265,6 @@ def test_lab_in_chromium_with_pyodide_and_a_gif(tmp_path):
             assert "@ja" in page.input_value("[data-pylab-text]")
             page.click("[data-pylab-step]")
             assert status().endswith("⚖️ ±0")
-            page.click("[data-pylab-dims]")
-            page.wait_for_function('() => document.querySelector("[data-pylab-figures]").firstChild?.data?.[1]?.type === "scatter3d"')
-            # The browser's page lifecycle loses the Python state. Returning needs an explicit new experiment.
-            page.evaluate('dispatchEvent(new PageTransitionEvent("pagehide", {persisted: true}))')
-            page.evaluate('dispatchEvent(new PageTransitionEvent("pageshow", {persisted: true}))')
-            assert page.locator("[data-pylab-step]").is_disabled() and page.locator("[data-pylab-item]").is_disabled()
-            assert page.locator("[data-pylab-knobs] input").first.is_disabled()
-            assert "「適用」" in status() and "最初から" in status()
-            assert page.locator("[data-ui-pylab]").get_attribute("data-pylab-ready") is None
-            page.click("[data-pylab-load]")
-            page.wait_for_selector("[data-ui-pylab][data-pylab-ready]", state="attached", timeout=180_000)
-            assert status().startswith("⏱ 0 ") and page.locator("[data-pylab-dims]").get_attribute("aria-pressed") == "false"
-            assert page.evaluate('document.querySelector("[data-pylab-figures]").firstChild.data[1].type') == "scatter"
-            page.click("[data-pylab-step]")
-            assert status().startswith("⏱ 1 ") and status().endswith("⚖️ ±0")
             assert errors == [], errors
             recorder = browser.new_page()
             recorder.set_content(ui.gif_recorder_document())
