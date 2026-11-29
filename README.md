@@ -243,9 +243,9 @@ I like building **GUI/CLI tools** for security & backend.
 
 ## 🎞️ Browser evidence
 
-![Portfolio search, tag filter, four display modes, and the tools in Chromium (recorded 2026-11-07)](docs/evidence/browser.gif)
+![Portfolio search and tag filter, the ⚙️ display modes and colours, then the tools (📍 map pins, 🧾 test report, 🎞 GIF, 📄 HTML import, 🪐 worlds) in Chromium](docs/evidence/browser.gif)
 
-🗓️ 2026-11-07 · 🧭 Chromium 153 · 🐧 Linux · receipt [`docs/evidence/browser.json`](docs/evidence/browser.json)
+🗓️ 2026-11-07 · 🧭 Chromium 153 · 🐧 Linux · 🎞️ 2026-11-29 (Chromium 158) · receipt [`docs/evidence/browser.json`](docs/evidence/browser.json)
 
 | 🧪 Suite | ✅ | ⏭️ | 📝 |
 | --- | ---: | ---: | --- |
@@ -253,18 +253,16 @@ I like building **GUI/CLI tools** for security & backend.
 | Playwright Test, source tree (`playwright.config.js`) | 90 | 2 | |
 | `pytest tests` | 105 | 0 | +1 local-only: Python/Node browser path differed because this machine aliases Chromium revisions |
 | `tools/portable_playwright.py` / `.mjs` (project catalog) | 11 + 11 | | |
-| 🎞️ evidence GIF shots | 9 | | |
+| 🎞️ evidence GIF shots | 10 | | 🌊 流れの実験室 needs the recorded FFSS / DRAgoWing build, so it is not in the local GIF |
 
-🌐 Avatars and badges are external and were refused (listed per shot in the receipt). This receipt predates the removal of the 🔌 MCP 実験室 panels (2026-11-28).
+🌐 Avatars and badges are external and were refused (listed per shot in the receipt).
 📦 The shared Web UI is one pinned git dependency (the `pages` group in `pyproject.toml` → PySaiyanWeBoo; `uv run --locked --only-group pages` installs it); `web-ui-assets.lock.json` records the commit and the SHA-256 of every generated file (`tools/vendor/web-ui/`, `tools/demos/`). The front page (`index.html`) is built by `scripts/front_page.py` from `profile.json`, `api/repos.json` and `projects.json`: the profile and projects in each display mode (cards, XML-like, JSON, Markdown) are rendered in Python, and the colour themes are PySaiyanWeBoo's palettes. It is not in the lock, because the repository catalog is refreshed by a workflow. None of these files are kept in git: the Pages build writes them, `uv run --locked python scripts/project_pages.py --stage .generated-site` writes the whole site for tests and local previews, and `--refresh-lock` rewrites the lock after the pin moves. To move the pin, change the full commit in `[tool.uv.sources]` in `pyproject.toml`, run `uv lock`, and refresh. The three vendored copies of `web_ui.py` (two generators and a 92 KB adapter) are gone.
 
-🔁 Re-record (after building `.generated-site` as in CI; `$WEBUI` is a PySaiyanWeBoo checkout at `adb23d7`):
+🔁 Re-record (the site as CI builds it; 🧾 the plan is the receipt's):
 
 ```sh
-uv run --project ../BrowserTestKit --group pages --group browser python ../BrowserTestKit/tools/evidence_gif.py docs/evidence/browser.gif --serve .generated-site \
-  --map "https://cdn.jsdelivr.net/gh/myon-bioinformatics/web-ui@adb23d7ba6ea94672b76457573f6655a081ee054=$WEBUI" \
-  --map "https://cdn.jsdelivr.net/gh/myon-bioinformatics/PySaiyanWeBoo@adb23d7ba6ea94672b76457573f6655a081ee054=$WEBUI" \
-  --plan docs/evidence/browser.json
+uv run --locked python scripts/project_pages.py --stage .generated-site
+uvx --from git+https://github.com/myon-bioinformatics/BrowserTestKit evidence-gif docs/evidence/browser.gif --serve .generated-site --force
 ```
 
 📱🧰📚 Home-screen shortcuts, the tool pages and the project pages with their recorded runs, in Chromium (recorded before the 🤖 stubs were removed):
@@ -412,7 +410,7 @@ BrowserTestKitの共通レコーダーでも操作プランから再生成でき
 
 ```sh
 uv run --locked python scripts/project_pages.py --stage .generated-site
-uv run --locked --only-group browser python ../BrowserTestKit/tools/evidence_gif.py \
+uvx --from git+https://github.com/myon-bioinformatics/BrowserTestKit evidence-gif \
   test-results/maps/walkthrough.gif --serve .generated-site \
   --plan docs/evidence/maps-plan.json --timestamp --git-commit
 ```
