@@ -149,6 +149,19 @@ def test_procedure_preset_uses_only_declared_flow(lab):
     assert "⚖️ ±0" in json.loads(lab.tick(40))["status"]
 
 
+def test_ffss_circuits_as_recorded(lab):
+    """🏛️ 💴🪙⛏️ は公開時と同じく FFSS の export_ttl から。番号だけの管のつまみは 槽→槽 で名乗り、遅れの管があっても ⚖️ ±0。"""
+    import fluidfullspeedsimulation as ffss
+    for kind, hub in ffss.HUB_FLOWS.items():
+        view = json.loads(lab.load(ffss.export_ttl(kind) + f'<urn:ffss:spec> <urn:ffss:field:unit> "{hub["unit"]}" .\n'))
+        labels = [k["label"] for k in view["knobs"]]
+        assert labels and all("→" in label for label in labels) and len(set(labels)) == len(labels), labels
+        for value in tries(5):
+            view = json.loads(lab.retune(view["knobs"][1]["index"], value))
+            view = json.loads(lab.tick(2))
+        assert view["status"].endswith("⚖️ ±0") and f' {hub["unit"]} ' in view["status"], view["status"]
+
+
 def test_unreadable_definitions_say_why(lab):
     for text, why in (("<urn:a> <urn:r> [ <urn:p> 1 ] .", "空白ノード"), ("ex:A ex:r ex:B .", "未定義の接頭辞"),
                       ("<urn:ffss:link:x> <urn:ffss:field:law> \"pump\" .", "law・src・dst")):
