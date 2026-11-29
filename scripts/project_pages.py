@@ -43,9 +43,8 @@ from urllib.parse import urljoin, urlsplit, urlunsplit
 
 ROOT = Path(__file__).resolve().parents[1]
 ASSET_BASE = 'tools/vendor/web-ui/'
-ASSETS = ('css/base.css', 'css/components.css', 'css/themes/modern.css',
-          'css/tokens.css', 'js/navigation.js', 'js/ui.js', 'js/records.js', 'js/controls.js',
-          'js/coordinates.js')
+ASSETS = ('js/navigation.js', 'js/ui.js', 'js/records.js', 'js/coordinates.js')   # 📜 the modules a page or a tool imports
+# 🎨 one sheet per page: the top's core.css (tokens, base, components, modern), the Tools screen's bundle.css (every sheet)
 STYLESHEET_BUNDLES = {'css/bundle.css': 'bundled_css', 'css/core.css': 'core_css'}
 DISTRIBUTION = 'pysaiyanweboo'
 # 🌍 One document: the school, the cities and the camera are its #school, #tokyo and #camera (no forwarding pages).

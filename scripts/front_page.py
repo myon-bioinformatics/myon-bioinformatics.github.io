@@ -451,10 +451,7 @@ SHELL = '''<!doctype html>
   <link rel="apple-touch-icon" sizes="170x170" href="./assets/brand/myon-profile-icon.png">
   <meta name="apple-mobile-web-app-title" content="🧬 myon">
   <meta name="application-name" content="🧬 myon">
-  <link rel="stylesheet" href="./tools/vendor/web-ui/css/tokens.css">
-  <link rel="stylesheet" href="./tools/vendor/web-ui/css/base.css">
-  <link rel="stylesheet" href="./tools/vendor/web-ui/css/components.css">
-  <link rel="stylesheet" href="./tools/vendor/web-ui/css/themes/modern.css">
+  <link rel="stylesheet" href="./tools/vendor/web-ui/css/core.css">
   <style>@@STYLE@@</style>
 </head>
 <body data-ui-theme="modern">
