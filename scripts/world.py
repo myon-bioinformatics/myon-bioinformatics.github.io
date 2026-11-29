@@ -4617,7 +4617,10 @@ export function bindWorldRpg(el){
     goTarget=null;if(hit)lastContactId=hit;
    }
    const isWalking=Boolean(pl.dataset.targetX)&&Math.hypot(px-+pl.dataset.targetX,py-+pl.dataset.targetY)>2;
-   const blocked=Boolean(goTarget)||isWalking||!overlay.hidden||el.closest("[data-world-space][hidden]")||el.hasAttribute("data-pick")||el.hasAttribute("data-ask")||el.querySelector(".ui-sheet-item[data-open]");
+   const inspecting=el.querySelector(".ui-sheet-item[data-open]");
+   // Looking at a place is not a new RPG encounter when its map sheet closes.
+   if(inspecting&&!isWalking&&hit)lastContactId=hit;
+   const blocked=Boolean(goTarget)||isWalking||!overlay.hidden||el.closest("[data-world-space][hidden]")||el.hasAttribute("data-pick")||el.hasAttribute("data-ask")||inspecting||el.querySelector(".ui-world-menu[open]");
    if(!blocked){
     if(hit){
      if(hit!==lastContactId&&(movedSteps>8||rpg.dragons?.[hit]||rpg.npcs[hit]?.on_contact||rpg.enemies[hit]?.on_contact||rpg.loot[hit])){
