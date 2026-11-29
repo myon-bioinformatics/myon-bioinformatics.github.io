@@ -659,8 +659,9 @@ def test_keyboard_shortcut_reaches_current_content(browser, tmp_path):
     front = tmp_path / 'index.html'
     front.write_bytes(pages.render_front()['index.html'])
     tools = tmp_path / 'tools.html'
-    tools.write_bytes(pages.render_shell(ui, {'tools/#maps': (sample, None, False),
-                                             'tools/slide-studio/index.html': (sample, 'Ironmate', True)}))
+    app = sample.replace(b'<head>', b'<head><meta http-equiv="Content-Security-Policy" content="default-src \'self\'">')   # 🔒 framed
+    tools.write_bytes(pages.render_shell(ui, {'tools/#maps': (sample, None),
+                                             'tools/slide-studio/index.html': (app, 'Ironmate')}))
     page = browser.new_page()
     try:
         for url, target in [(front.as_uri(), 'main'), (tools.as_uri() + '#maps', '#maps'),

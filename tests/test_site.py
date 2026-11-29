@@ -85,6 +85,32 @@ def test_readme_lists_every_card_as_the_cards_say():
     assert PAGES.tools_readme().count('\n| ') == len(PAGES._front_module().PORTAL) + 1
 
 
+def test_one_card_places_a_tool_everywhere(monkeypatch):
+    """🧰 One card is all a tool needs: the function it names (``make``) makes its #panel and the files it brings, and the screen's
+    view, 🚪, 🏠, the board and README's row follow from the card; what it records (``record``) runs with every card's at deploy
+    time (``--record``), each best effort; a maker that takes ``output`` is made from that recording when the site is built."""
+    import pysaiyanweboo as ui
+    page = lambda text: f'<!doctype html><html><head><title>T</title></head><body><main><p>{text}</p></main></body></html>'
+    monkeypatch.setitem(vars(PAGES), 'trial_panel', lambda ui: {'tools/#trial': page('🧪'), 'tools/trial/data.json': '{}'})
+    monkeypatch.setitem(vars(PAGES), 'trial_record', lambda output: ['🧪 recorded'])
+    monkeypatch.setitem(vars(PAGES), 'trial_late', lambda ui, output: page(f'📼 {output}'))
+    monkeypatch.setitem(vars(PAGES), 'broken_record', lambda output: 1 / 0)
+    monkeypatch.setattr(PAGES, 'record_tools', lambda output: ['🧰 built'])
+    cards = [{'title': '🧪 試し', 'id': 'trial', 'text': '一枚で置かれる。', 'links': [('開く →', './tools/#trial')], 'make': 'trial_panel', 'record': 'trial_record'},
+             {'title': '📼 記録から', 'id': 'late', 'text': '記録から作る。', 'links': [('開く →', './tools/#late')], 'make': 'trial_late', 'record': 'broken_record'}]
+    monkeypatch.setattr(PAGES._front_module(), 'PORTAL', cards)
+    assert PAGES.card_parts(ui) == {'tools/#trial': page('🧪').encode(), 'tools/trial/data.json': b'{}'}       # 🔒 hash-locked
+    assert PAGES.card_parts(ui, Path('out'), recorded=True) == {'tools/#late': page('📼 out').encode()}      # 📼 made at build
+    assert PAGES.record(Path('out')) == ['🧪 recorded', '⏸ broken_record: ZeroDivisionError', '🧰 built']
+    assert [place['href'] for place in PAGES.tools_places()] == ['../tools/#trial', '../tools/#late']       # 🚪
+    assert '| 🧪 試し | 一枚で置かれる。 | このサイト | [開く](https://myon-bioinformatics.github.io/tools/#trial) |' in PAGES.tools_readme()
+    shell = PAGES.render_shell(ui, {'tools/#trial': (page('🧪').encode(), None)}).decode()
+    assert '<section id="trial" data-ui-view data-title="🧪 試し"' in shell and 'href="#trial"' in shell        # 🏠 and its view
+    monkeypatch.setitem(vars(PAGES), 'trial_panel', lambda ui: {'tools/#other': page('🧪')})
+    with pytest.raises(ValueError, match='one #panel, named as the card'):
+        PAGES.card_parts(ui)
+
+
 def test_the_service_catalog_names_where_the_cards_place_their_tools():
     """🧰 A card is where its tool is (tools/#<id>, a #panel of the screen); services.json, which other repositories read, names the
     same places, and a relative's shortcut (the heatmap's to 🖼️) is no second door."""
@@ -442,9 +468,9 @@ def test_ironmate_publication_relocates_the_unified_editor_and_brand_assets(tmp_
     import html
     import pysaiyanweboo as ui
     panels = {
-        "tools/browser-tools/index.html": (browser.read_bytes(), "myon-bioinformatics/Ironmate", True),
-        "tools/slide-studio/index.html": (studio.read_bytes(), "myon-bioinformatics/Ironmate", True),
-        "tools/heatmap/index.html": (b'<a href="https://myon-bioinformatics.github.io/tools/#image-studio">heat</a>', None, False),
+        "tools/browser-tools/index.html": (browser.read_bytes(), "myon-bioinformatics/Ironmate"),
+        "tools/slide-studio/index.html": (studio.read_bytes(), "myon-bioinformatics/Ironmate"),
+        "tools/heatmap/index.html": (b'<a href="https://myon-bioinformatics.github.io/tools/#image-studio">heat</a>', None),
     }
     rendered = html.unescape(PAGES.render_shell(ui, panels).decode())
     assert 'heatmap.svg" download' in rendered and 'class="brand"' not in rendered
@@ -1662,7 +1688,7 @@ def test_chat_compresses_with_talkcompress_and_markdown(monkeypatch):
 
 
 def test_chat_record_indexes_every_repository_and_the_page_runs_the_pinned_modules(tmp_path, monkeypatch):
-    """💬 --record-chat records observed paths and scan errors, the lab's advertised tools and TalkCompress's files;
+    """💬 --record (the chat card's record) records observed paths and scan errors, the lab's advertised tools and TalkCompress's files;
     the page carries chat.py and exactly the installed markdown / ascii_artist / cli_args, and an index of every example."""
     from io import BytesIO
     from urllib.error import HTTPError
@@ -2060,9 +2086,10 @@ def test_each_panel_brings_the_rows_it_declares_to_the_screens_header():
     screen's one header while it shows, a panel that declares none gets none, and the screen tells the header which panel shows."""
     import pysaiyanweboo as ui
     shelf = ui.chrome_rows_script({'screen': [{'label': '📋 シェルフ', 'key': 'shelf'}], 'replaces': '#studio-head'})
-    page = lambda body: f'<!doctype html><html><head><title>T</title></head><body>{body}</body></html>'.encode()
-    shell = PAGES.render_shell(ui, {'tools/app/index.html': (page('<header id="studio-head">🏭</header>' + shelf), 'myon-bioinformatics/App', True),
-                                    'tools/a/index.html': (page('<p>a</p>'), None, False)}).decode()
+    page = lambda body, head='': f'<!doctype html><html><head>{head}<title>T</title></head><body>{body}</body></html>'.encode()
+    csp = '<meta http-equiv="Content-Security-Policy" content="default-src \'self\'">'                    # 🔒 an app: framed
+    shell = PAGES.render_shell(ui, {'tools/app/index.html': (page('<header id="studio-head">🏭</header>' + shelf, csp), 'myon-bioinformatics/App'),
+                                    'tools/a/index.html': (page('<p>a</p>'), None)}).decode()
     assert '<template data-chrome-view="app" data-replaces="#studio-head">' in shell and 'data-chrome-view="a"' not in shell
     assert shell.index('<template data-chrome-view="app"') < shell.index('<section id="app"')               # the header's, not the panel's
     assert "document.dispatchEvent(new CustomEvent('ui-chrome-view',{detail:{name:view.id,root:frame?frame.contentDocument:view}}))" in shell   # PySaiyanWeBoo views
@@ -2074,13 +2101,14 @@ def test_the_one_screen_keeps_one_owner_per_id():
     """🆔 Two tools of the one screen never share an id (getElementById would hand one the other's element): the portfolio's own
     panels fail the build, a tool of another repository gets ⏸ in its place; a <body> class (ui-elements) holds for its panel."""
     import pysaiyanweboo as ui
-    page = lambda body, attrs='': f'<!doctype html><html><head><title>T</title></head><body{attrs}>{body}</body></html>'.encode()
+    page = lambda body, attrs='', head='': f'<!doctype html><html><head>{head}<title>T</title></head><body{attrs}>{body}</body></html>'.encode()
     with pytest.raises(ValueError, match=r"\['status'\]"):
-        PAGES.render_shell(ui, {'tools/a/index.html': (page('<p id="status">'), None, False), 'tools/b/index.html': (page('<p id="status">'), None, False)})
-    shell = PAGES.render_shell(ui, {'tools/a/index.html': (page('<p id="status">'), None, False),
-                                    'tools/heatmap/index.html': (page('<p id="status">'), 'myon-bioinformatics/DRAgoWing', False),
-                                    'tools/format-lab/index.html': (page('<i id="own">', ' class="ui-elements"'), 'myon-bioinformatics/myon-bioinformatics', False),
-                                    'tools/app/index.html': (page('<p id="status"><a href="#status">s</a><a href="../a/">a</a>'), 'myon-bioinformatics/App', True)}).decode()
+        PAGES.render_shell(ui, {'tools/a/index.html': (page('<p id="status">'), None), 'tools/b/index.html': (page('<p id="status">'), None)})
+    csp = '<meta http-equiv="Content-Security-Policy" content="default-src \'self\'">'                    # 🔒 an app: framed
+    shell = PAGES.render_shell(ui, {'tools/a/index.html': (page('<p id="status">'), None),
+                                    'tools/heatmap/index.html': (page('<p id="status">'), 'myon-bioinformatics/DRAgoWing'),
+                                    'tools/format-lab/index.html': (page('<i id="own">', ' class="ui-elements"'), 'myon-bioinformatics/myon-bioinformatics'),
+                                    'tools/app/index.html': (page('<p id="status"><a href="#status">s</a><a href="../a/">a</a>', head=csp), 'myon-bioinformatics/App')}).decode()
     heatmap = re.search(r'<section id="heatmap"[^>]*><template>(.*?)</template>', shell, re.S)[1]
     assert '⏸' in heatmap and 'id がほかとぶつかるので、ここでは開かない（status）' in heatmap and 'id="status"' not in heatmap
     assert '<section id="format-lab" class="ui-elements" data-ui-view' in shell and '<i id="own">' in shell
