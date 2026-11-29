@@ -76,6 +76,7 @@ CSS = """
 .ui-spot[data-show="flip"][data-reaction]::after{content:attr(data-reaction)}
 .world-switcher a{display:block;padding:.5rem;color:var(--ui-fg)}
 .world-switcher .ui-world-tools>*{flex-shrink:0}
+[data-world-shell] .ui-board,.ui-chrome>.ui-board[data-world-away]{display:none!important}
 """
 
 JS = r"""
@@ -139,11 +140,25 @@ for(const panel of menu.querySelectorAll('details')){
 cities.addEventListener('change',e=>{
  const control=e.target;
  if(!cityFloors.includes(shell.dataset.worldRoute)||!(control.matches('.ui-world-goto')||control.name==='cities-floor')||!cityFloors.includes(control.value))return;
- if(shell.dataset.worldRoute!==control.value){location.hash='#'+control.value;route();}
+ if(shell.dataset.worldRoute!==control.value){history.pushState(null,'','#'+control.value);route();}
 });
 addEventListener('hashchange',route);
 shell.addEventListener('world-location',route);
 route();listFavorites();
+"""
+
+# 📟 One board: while the world shows, the open space's own board (TRAVEL, INFO, PARALLEL: its clock, "in N min", its gauge) stands in
+# the common header's board's place; that board steps aside and comes back when another tool or space opens. It runs after the
+# world's engine (world.js binds every board as it loads), so each board keeps its clock wherever it stands.
+BOARD_JS = r"""
+const shell=document.querySelector('[data-world-shell]'),head=document.querySelector('[data-ui-chrome]'),own=head?.querySelector(':scope>.ui-board');
+const boards=[...shell.querySelectorAll('[data-world-space]')].map(p=>p.querySelector('.ui-board')).filter(Boolean).map(b=>[b,b.parentNode,b.nextSibling]);
+function oneBoard(){
+ const open=!shell.closest('[hidden]')&&boards.find(([,home])=>!home.closest('[data-world-space]').hidden);
+ for(const spot of boards){const[b,home,next]=spot;if(spot===open){if(b.parentNode!==head)own.after(b)}else if(b.parentNode!==home)home.insertBefore(b,next)}
+ own.toggleAttribute('data-world-away',!!open);
+}
+if(own){addEventListener('hashchange',oneBoard);shell.addEventListener('world-location',oneBoard);document.addEventListener('ui-chrome-view',oneBoard);oneBoard()}
 """
 
 
@@ -260,7 +275,7 @@ def document(ui, world, maps, css_href, js_href, dialogue="", *, dragon_png, dra
               f'<a download="london-dragon.json" href="{escape(dragon_grid, quote=True)}">原画JSONを保存</a></template>')
     body = (f'<main><div data-world-shell data-world-spaces="{spaces}">' + sprite + header + ''.join(sections) + '</div></main>'
             + ui.module_script(JS) + f'<script type="module" src="{js_href}"></script>'
-            + ui.module_script(f'import "{js_href}";\n' + dialogue + world.world_game_modules(specs.values(), "./vendor/web-ui/js/records.js")) + maps.tokyo_modules(ui))
+            + ui.module_script(f'import "{js_href}";\n' + dialogue + world.world_game_modules(specs.values(), "./vendor/web-ui/js/records.js")) + maps.tokyo_modules(ui) + ui.module_script(BOARD_JS))
     css = ''.join(world.world_css(data, base=False) for data in specs.values()) + f'@layer components{{{CSS}}}'
     page = ui.render_document(title='🌍 ワールド', theme='modern', trusted_html=body, css=ui.bundled_css())
     return page.replace('</head>', f'<link rel="stylesheet" href="{css_href}"><style>{css}</style></head>', 1)

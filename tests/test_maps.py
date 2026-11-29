@@ -1,6 +1,7 @@
 """Map sharing and persistent pins in Chromium; the exercised flow also becomes a CI GIF."""
 import base64
 import json
+import re
 import subprocess
 from urllib.parse import parse_qs, urlsplit
 
@@ -272,6 +273,33 @@ def test_city_bookmark_restores_spot_and_area(site, browser):
         expect(radio(page, 0)).to_be_checked()
     finally:
         page.close()
+
+
+@pytest.mark.parametrize('width', [390, 1280])
+def test_the_world_shows_one_board_its_own_in_the_header(site, browser, width):
+    """📟 One board on the screen: a tool shows the header's (TOOLS); while the world shows, the open space's own board (TRAVEL,
+    INFO, PARALLEL) stands in its place with its clock and "in N min", and the header's comes back for the next tool."""
+    context = browser.new_context(viewport={'width': width, 'height': 844}, is_mobile=width == 390, has_touch=width == 390)
+    page = context.new_page()
+    errors = []
+    page.on('pageerror', lambda error: errors.append(str(error)))
+    shown = """() => [...document.querySelectorAll('.ui-board')].filter(b => b.offsetParent !== null)
+                 .map(b => [b.querySelector('strong').textContent, !!b.closest('.ui-chrome')])"""
+    try:
+        page.goto(site[1] + '/tools/#gif')
+        expect(page.locator('.ui-chrome .ui-board strong:visible')).to_have_text('TOOLS')
+        for route, title in [('world', 'TRAVEL'), ('school', 'INFO'), ('tokyo', 'PARALLEL'), ('camera', 'INFO'), ('gif', 'TOOLS')]:
+            page.evaluate(f"location.hash = '#{route}'")
+            expect(page.locator('.ui-chrome .ui-board strong:visible')).to_have_text(title)
+            assert page.evaluate(shown) == [[title, True]], route
+        page.goto('about:blank')
+        page.goto(site[1] + '/tools/#school')                                  # straight into a space
+        clock = page.locator('.ui-chrome .ui-board:visible [data-clock]')
+        expect(clock).to_have_text(re.compile(r'^\d\d:\d\d:\d\d'))
+        expect(page.locator('.ui-chrome .ui-board:visible [data-at]').first).to_have_text(re.compile(r'\d'))   # "in N min" goes on
+        assert page.evaluate(shown) == [['INFO', True]] and not errors
+    finally:
+        context.close()
 
 
 @pytest.mark.parametrize('width', [390, 1280])
@@ -649,7 +677,7 @@ def test_shop_rumor_and_optional_world_dialogue(site, browser):
             loads.append(route.request.url)
             route.fulfill(content_type='text/javascript', headers={'Access-Control-Allow-Origin': '*'}, body="""
               export class Wllama {
-                async loadModelFromUrl(){}
+                async loadModelFromUrl(){window.modelLoads=(window.modelLoads||0)+1}
                 async createChatCompletion({messages,onData}){
                   window.dialogueMessages=messages;
                   onData({choices:[{delta:{content:'木の看板の陰をのぞいてごらん。'}}]});
@@ -669,10 +697,16 @@ def test_shop_rumor_and_optional_world_dialogue(site, browser):
         assert all(word in rumor for word in ('ドラゴン', '好き', 'リバースロンドン', '木の看板'))
         assert '回' not in rumor and '経験値' not in rumor
         card.get_by_text('もっと話す').click()
-        assert loads == []
-        card.get_by_label('話しかける').fill('おいもは誰が好き？')
+        assert loads == []                                            # opening it loads nothing
+        expect(card).to_contain_text('入力を始めると、初回だけ約560 MBのモデルを読み込みます。')
+        card.get_by_label('話しかける').focus()                       # 🔥 the box in focus: llama.cpp itself, not the model
+        page.wait_for_function('() => performance.getEntriesByType("resource").some(e => /wllama@.*index\\.js/.test(e.name))')
+        assert len(loads) == 1 and page.evaluate('window.modelLoads') is None
+        card.get_by_label('話しかける').fill('おいもは誰が好き？')     # 🔥 a question being typed: the model, before it is sent
+        page.wait_for_function('window.modelLoads === 1')
         card.get_by_role('button', name='送る').click()
         expect(card.get_by_text('木の看板の陰をのぞいてごらん。')).to_be_visible()
+        assert page.evaluate('window.modelLoads') == 1                # one download: the question waits for the same one
         messages = page.evaluate('window.dialogueMessages')
         assert rumor in messages[0]['content'] and '道具屋の店主' in messages[0]['content']
         assert messages[1]['content'] == 'おいもは誰が好き？'

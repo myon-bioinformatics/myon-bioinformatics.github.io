@@ -96,7 +96,7 @@ PORTAL = [
   'words': {'GIF工房': ['GIF studio', 'Atelier GIF', 'Taller GIF', 'Oficina GIF', 'استوديو GIF', 'GIF 工坊', 'Студия GIF', 'Studio GIF', 'GIF-Werkstatt', 'Studio ya GIF']},
   'from': ('PySaiyanWeBoo',), 'make': 'gif_panel'},
  {'title': '🌊 流れの実験室', 'id': 'flow',
-  'text': 'FFSS の全場面を 🌊 動く像で、DRAgoWing の全図を 📊 静止図で。水回り・そうめん・お金・からだ・火力まで。',
+  'text': '📜 TTL の槽と管を 🐍 FFSS が流す実験台（💧🪙💴🍜🧠・2D / 3D）と、FFSS の全場面・DRAgoWing の全図。',
   'words': {'流れの実験室': ['Flow lab', 'Labo des flux', 'Laboratorio de flujos', 'Laboratório de fluxos', 'مختبر التدفق', '流动实验室', 'Лаборатория потоков', 'Lab aliran', 'Strömungslabor', 'Maabara ya mtiririko']},
   'from': ('FluidFullSpeedSimulation', 'DRAgoWing'), 'make': 'render_flow', 'record': 'record_flow'},
  {'title': '🧠 リポジトリ地図', 'id': 'repo-map',
@@ -454,10 +454,7 @@ SHELL = '''<!doctype html>
   <link rel="apple-touch-icon" sizes="170x170" href="./assets/brand/myon-profile-icon.png">
   <meta name="apple-mobile-web-app-title" content="🧬 myon">
   <meta name="application-name" content="🧬 myon">
-  <link rel="stylesheet" href="./tools/vendor/web-ui/css/tokens.css">
-  <link rel="stylesheet" href="./tools/vendor/web-ui/css/base.css">
-  <link rel="stylesheet" href="./tools/vendor/web-ui/css/components.css">
-  <link rel="stylesheet" href="./tools/vendor/web-ui/css/themes/modern.css">
+  <link rel="stylesheet" href="./tools/vendor/web-ui/css/core.css">
   <style>@@STYLE@@</style>
 </head>
 <body data-ui-theme="modern">

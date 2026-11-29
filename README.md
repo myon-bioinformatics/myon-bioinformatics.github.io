@@ -97,7 +97,7 @@ proxy. The link target remains the stable `/evidence/latest/desktop.png` URL.
 | 💬 横断チャット | Markdown・ASCII アート・圧縮・JSON 索引・🧯 triage・🔌 MCP を Python で。🤖 LLM も呼ぶ。 | このサイト | [開く](https://myon-bioinformatics.github.io/tools/#chat) |
 | 🧭 統合運用 | リポジトリ横断の運用ダッシュボード：CI の失敗・競合・未解決レビュー、監査と依存、実行手順、記録と差分。 | myon-bioinformatics | [開く](https://myon-bioinformatics.github.io/myon-bioinformatics/) |
 | 🎞 GIF工房 | 手持ちの画像を並べて GIF に。端末の中で完結し、画像はどこにも送らず保存もしない。 | このサイト | [開く](https://myon-bioinformatics.github.io/tools/#gif) |
-| 🌊 流れの実験室 | FFSS の全場面を 🌊 動く像で、DRAgoWing の全図を 📊 静止図で。水回り・そうめん・お金・からだ・火力まで。 | このサイト | [開く](https://myon-bioinformatics.github.io/tools/#flow) |
+| 🌊 流れの実験室 | 📜 TTL の槽と管を 🐍 FFSS が流す実験台（💧🪙💴🍜🧠・2D / 3D）と、FFSS の全場面・DRAgoWing の全図。 | このサイト | [開く](https://myon-bioinformatics.github.io/tools/#flow) |
 | 🧠 リポジトリ地図 | どのリポジトリがどのファイルを写して使うか。vendor.lock.json と Aoi の subtree から公開ごとに描き直す。 | このサイト | [開く](https://myon-bioinformatics.github.io/tools/#repo-map) |
 <!-- /🧰 tools -->
 
@@ -280,6 +280,7 @@ uv run --project ../BrowserTestKit --group pages --group browser python ../Brows
 | | |
 |---|---|
 | 📟 | 電光掲示板：`TOOLS`、時計（`hh:mm:ss`）、🧰 Tools のカード名が流れる |
+| 📟 🪐 | ワールドを開いている間は、その空間の掲示板（`TRAVEL`・`INFO`・`PARALLEL`：時計・「あと N 分」・ゲージごと）がこの位置に入り、掲示板は画面に 1 つ（`scripts/world_shell.py` の `BOARD_JS`） |
 | 🏠 | 🧰 Tools のカードへもどる |
 | ⭐ | ☰ で ☆ を付けた場所（ページや見出し）の一覧。このブラウザに保存し、どの道具のページからでも開ける |
 | ⚙️ | ⏯️ 掲示板を止める ・ 🌐 アイコンの言葉（11 言語。保存） |
@@ -338,10 +339,42 @@ add_site_chrome(page, 'index.html', {'🔗': {'label': 'リンク', 'label_en': 
 
 ![The cross-repo chat in Chromium: Pyodide runs scripts/chat.py — a flow, a typo, MCP checks, the onto index, /show, /compress, raw HTML kept as text, 🤖 /ask through llama.cpp (on a tiny random test model, so its words are noise), and a step sent from the index](docs/evidence/chat.gif)
 
+#### 🔥 重い初回は、使う少し前に温める
+
+🤖 `/ask` のモデル（約 560 MB、初回だけ）と 🐍 Pyodide は、合図があったときにだけ先に読み始めます。合図がなければ何も取りません。
+
+| 合図 | 温めるもの |
+| --- | --- |
+| 🧰 の 🏠（道具を選ぶ画面）が落ち着いた | 🐍 Pyodide を起動（約 6 MB。💬 のパネルを見えないまま先に組み立てる） |
+| ほかの道具から 💬 へのリンクに触れた | 🐍 を起動（同上） |
+| 入力欄にフォーカスした | llama.cpp 本体（wllama。モデルは取らない） |
+| `/a` まで打った・`/ask` の例やチップに指が乗った | 🤖 モデル |
+| 前に読んだ端末で、ブラウザがまだ持っている | 🤖 モデル（💬 が表示された時点で。🏠 では読まない） |
+| 🌍 ワールドの「もっと話す」で入力を始めた | 🤖 モデル（欄にフォーカスで llama.cpp 本体） |
+
+- 🐍 は別室（Web Worker）で動きます。起こすあいだも答えるあいだも、画面は止まりません（手元の計測で、起動中に画面が止まる時間は PC 相当 約 3.4 秒 → 約 0.14 秒）。呼び出しはメッセージ、答えは Promise です。
+- ほかの道具を直接開いた画面（`tools/#gif` など）は、外へ何も取りに行きません。
+- 🤖 の読み込みは 1 回だけです。質問を送ると、進んでいる同じ読み込みを待ちます。
+- 省データ設定や遅い回線（2G・3G）では温めません。今まで通り、送ったときに読み込みます。
+- 進み具合はステータス行に 🐍 と 🤖 を並べて出します。
+
+![チャットの温め: 入力欄で /a まで打つとモデルの読み込みが始まり、打ち終わるころに ✅（Chromium 560×480、wllama は数えるだけの代役）](docs/evidence/chat-warm-up.gif)
+
 ```sh
 uv run --locked --only-group pages python scripts/chat.py "/flow 入力, 履歴 > 圧縮 > 出力"      # 💬 the same reply in the shell
 uv run --locked --only-group pages python scripts/project_pages.py --record .generated-site  # 📼 every card's recording: 🔎 the cross-repo index (GITHUB_TOKEN), 🌊, 🧠, 🧰
 uv run --locked --only-group browser python -m pytest tests/test_site.py -k chat_in_chromium   # 🎞 test-results/chat/chat-conversation-<UTC>.gif（/ask は 1.2 MB の stories260K で。CHAT_MIRROR=DIR で通信なし）
+```
+
+### 🌊 流れの実験室
+
+🏛️ モニアック式の実験台と 🧠 知識の流れは 1 つの回路です。📜 TTL の槽（`<urn:ffss:tank:…>`）と管（`<urn:ffss:link:…>`、`f:rate`・`f:tau`…）を、ページの中の Pyodide が 🐍 [`scripts/flow_lab.py`](scripts/flow_lab.py) を通して FFSS の `moniac_engine.py` でそのまま流し、DRAgoWing の `graph_figure` が 2D / 3D で描きます。🧠 流路になるのは述語に `f:tau`（双方向の弁）か `f:direction "forward"`（片方向、矢印）を書いた関係だけで、ほかの関係は詳細に表示します。🎛 つまみ（TTL の係数）を流しながら変えても総量は ⚖️ ±0。どの Python も公開時に記録した FFSS・DRAgoWing のもの（`media/flow/python.json`）で、💴🪙⛏️ の検証済みの回路は FFSS の TTL、📋 手続きの順序は ONTO の手順ガイドから並びます。
+
+![The flow lab in Chromium: Pyodide runs flow_lab.py beside FFSS's engine — the bench stepped, a knob turned while it flows, a tank stimulated, 3D, then concepts flowing](docs/evidence/flow-lab.gif)
+
+```sh
+uv run --locked --only-group test python -m pytest tests/test_flow_lab.py                          # 🐍 CPython（.test-deps/flow/ に FFSS・DRAgoWing・ONTO）
+uv run --locked --only-group browser python -m pytest tests/test_flow_lab.py -k chromium          # 🎞 test-results/flow/flow-lab-<UTC>.gif（CHAT_MIRROR=DIR で通信なし）
 ```
 
 ### 🌍 ワールド
