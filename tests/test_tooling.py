@@ -4,7 +4,6 @@ import hashlib
 import importlib.util
 import json
 import re
-import shutil
 import subprocess
 import sys
 import unittest
@@ -284,9 +283,8 @@ def test_generated_files_match_the_lock_and_are_not_committed(tmp_path):
 def test_tampering_fails_before_writing(tmp_path, tamper, monkeypatch):
     root = tmp_path / 'source'
     root.mkdir()
-    shutil.copyfile(ROOT / 'web-ui-assets.lock.json', root / 'web-ui-assets.lock.json')
-    shutil.copyfile(ROOT / 'pyproject.toml', root / 'pyproject.toml')
-    lock_path = root / 'web-ui-assets.lock.json'
+    lock_path = (ROOT / 'web-ui-assets.lock.json').copy_into(root)
+    (ROOT / 'pyproject.toml').copy_into(root)
     lock = json.loads(lock_path.read_text())
     if tamper == 'output':
         lock['outputs'][assets.ASSET_BASE + 'css/base.css'] = '0' * 64
@@ -348,21 +346,16 @@ def test_refresh_and_cli_output_are_reproducible(tmp_path):
     import subprocess
     import sys
     root = tmp_path / 'source'
-    (root / 'scripts').mkdir(parents=True)
-    shutil.copyfile(ROOT / 'pyproject.toml', root / 'pyproject.toml')
-    shutil.copyfile(ROOT / 'scripts/project_pages.py', root / 'scripts/project_pages.py')
-    shutil.copyfile(ROOT / 'scripts/front_page.py', root / 'scripts/front_page.py')         # the front page is generated too
-    shutil.copyfile(ROOT / 'scripts/map_tool.py', root / 'scripts/map_tool.py')
-    for source in (ROOT / 'scripts').glob('world*.py'):                                 # 🌍 the world and its sibling data/behavior modules
-        shutil.copyfile(source, root / 'scripts' / source.name)
-    shutil.copyfile(ROOT / 'scripts/london-dragon.json', root / 'scripts/london-dragon.json')
-    shutil.copyfile(ROOT / 'scripts/chat.py', root / 'scripts/chat.py')                   # 💬 the chat page runs it in Pyodide
-    (root / 'docs').mkdir()
-    shutil.copyfile(ROOT / 'docs/weekly-view.md', root / 'docs/weekly-view.md')
-    (root / 'api').mkdir()
-    for name in ('profile.json', 'api/repos.json', 'site.config.json', 'services.json'):                                       # ... from these and projects.json
-        shutil.copyfile(ROOT / name, root / name)
-    shutil.copyfile(ROOT / 'projects.json', root / 'projects.json')                       # the project cards' curation
+    for relative in (
+        'pyproject.toml', 'profile.json', 'site.config.json', 'services.json', 'projects.json',
+        'api/repos.json', 'docs/weekly-view.md',
+        'scripts/project_pages.py', 'scripts/front_page.py', 'scripts/map_tool.py',
+        'scripts/london-dragon.json', 'scripts/chat.py',
+        *(source.relative_to(ROOT) for source in sorted((ROOT / 'scripts').glob('world*.py'))),
+    ):
+        directory = (root / relative).parent
+        directory.mkdir(parents=True, exist_ok=True)
+        (ROOT / relative).copy_into(directory)
     output = tmp_path / 'cli-output'
     result = run_cli(root / 'scripts/project_pages.py',
                      '--refresh-lock', '--output', str(output))
@@ -385,9 +378,11 @@ def test_refresh_and_cli_output_are_reproducible(tmp_path):
 @pytest.mark.parametrize('failure', ['commit', 'render'])
 def test_failed_refresh_preserves_previous_snapshot(tmp_path, monkeypatch, failure):
     root = tmp_path / 'source'
-    shutil.copytree(ROOT / 'tools/vendor/web-ui', root / 'tools/vendor/web-ui')
-    for name in ['pyproject.toml', 'web-ui-assets.lock.json']:
-        shutil.copyfile(ROOT / name, root / name)
+    vendor = root / 'tools/vendor'
+    vendor.mkdir(parents=True)
+    (ROOT / 'tools/vendor/web-ui').copy_into(vendor)
+    for name in ('pyproject.toml', 'web-ui-assets.lock.json'):
+        (ROOT / name).copy_into(root)
     before = {p.relative_to(root): p.read_bytes() for p in root.rglob('*') if p.is_file()}
     if failure == 'commit':
         monkeypatch.setattr(assets, 'installed_commit', lambda: '0' * 40)

@@ -2020,6 +2020,8 @@ class ReverseLondonRpgBrowserTests(unittest.TestCase):
         question.locator(':scope > summary').click()
         correct = question.locator('[data-school-answer]')
         correct.locator('summary').click()
+        # Native details toggle events are delivered after the click has returned.
+        page.wait_for_function("document.querySelector('#school-map').education.state.exp === 46")
         self.assertEqual(school.evaluate('e => e.education.state.exp'), 46)
         correct.locator('summary').click()
         correct.locator('summary').click()

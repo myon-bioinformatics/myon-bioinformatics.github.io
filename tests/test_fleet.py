@@ -12,6 +12,7 @@ spec.loader.exec_module(fleet)
 ROOT = fleet.repo_root(__file__)
 # Local rollout contract; adopted vendor locks are deliberately independent.
 PARENT_WORKFLOW_PIN = "27dedd9651efc816fa88d8922adb5f242725df69"
+PARENT_PARITY_PIN = "3436156b038bbd611d3f21332a7273b470968e87"
 ACCEPTED = {"vendor/fleet_check.py": "eee8c096fc753465a5d5a26264e64c12e555638f",   # 📜 check_no_vendor_package_imports (parent #414)
             "vendor/cli_args.py": "55d8d0bfe699869c2439ff9ca86abfd3aa879846",
             "vendor/cli_args-LICENSE": "55d8d0bfe699869c2439ff9ca86abfd3aa879846"}
@@ -23,7 +24,11 @@ def test_vendor_lock_matches_checked_in_bytes_and_accepted_commits():
 
 
 def test_parent_workflow_references_use_reviewed_rollout_commit():
-    assert set(fleet.parent_refs(ROOT, skip=(".vendor-sync-tools",))) == {PARENT_WORKFLOW_PIN}
+    pins = fleet.parent_refs(ROOT, skip=(".vendor-sync-tools",))
+    assert pins.count(PARENT_PARITY_PIN) == 1
+    assert set(pins) == {PARENT_WORKFLOW_PIN, PARENT_PARITY_PIN}
+    compare = fleet.workflow_job(ROOT, "compare", "python-result-parity.yml")
+    assert f"uses: {fleet.PARENT}/.github/actions/compare-python-results@{PARENT_PARITY_PIN}" in compare
 
 
 def test_browser_lane_installs_locked_python_playwright():
