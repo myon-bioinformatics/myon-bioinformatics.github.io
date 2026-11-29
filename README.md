@@ -89,7 +89,7 @@ proxy. The link target remains the stable `/evidence/latest/desktop.png` URL.
 | 📄 HTML文書取込 | HTML を貼るかファイルを選び、本文・見出し・リンクを端末の中で抽出。 | このサイト | [開く](https://myon-bioinformatics.github.io/tools/#html-import) |
 | 🗃️ 形式変換・検証 | ファイルや貼った原文を静的検査し、Base64 の復元差分と検証記録を確認。CaChereCyCle の資産は SHA-256 も照合。 | myon-bioinformatics | [開く](https://myon-bioinformatics.github.io/tools/#format-lab) |
 | 📍 地図URL・座標ピン留め | 実在の緯度・経度から Apple Maps と Google Maps の URL を作り、地点をピン留め・共有。 | このサイト | [開く](https://myon-bioinformatics.github.io/tools/#maps) |
-| 🪐 仮想・拡張エリア | 緯度・経度ではなく、歩いて回る空間。🌍 🏫 🗼 🎡 🥖 🐙 🏯 🎬 📷 | このサイト | [開く](https://myon-bioinformatics.github.io/tools/#worlds) · [🏫 学校](https://myon-bioinformatics.github.io/tools/#school) · [🗼 パラレル東京](https://myon-bioinformatics.github.io/tools/#tokyo) · [🎡 Reverse London](https://myon-bioinformatics.github.io/tools/#london) · [🥖 Fake Paris](https://myon-bioinformatics.github.io/tools/#paris) · [🐙 せやかて大阪](https://myon-bioinformatics.github.io/tools/#osaka) · [🏯 名古屋](https://myon-bioinformatics.github.io/tools/#nagoya) · [🎬 カメラ](https://myon-bioinformatics.github.io/tools/#camera) · [📷 実空間×仮想](https://myon-bioinformatics.github.io/tools/#overworld-spot-real-gate) |
+| 🪐 仮想・拡張エリア | 緯度・経度ではなく、歩いて回る空間。🌍 🏫 🗼 🎡 🥖 🐙 🏯 🎬 📷 | このサイト | [開く](https://myon-bioinformatics.github.io/tools/#worlds) · [🏫 学校](https://myon-bioinformatics.github.io/tools/#school) · [🗼 パラレル東京](https://myon-bioinformatics.github.io/tools/#tokyo) · [🎡 Reverse London](https://myon-bioinformatics.github.io/tools/#london) · [🥖 Fake Paris](https://myon-bioinformatics.github.io/tools/#paris) · [🐙 せやかて大阪](https://myon-bioinformatics.github.io/tools/#osaka) · [🏯 聖地ナゴヤ](https://myon-bioinformatics.github.io/tools/#nagoya) · [🎬 カメラ](https://myon-bioinformatics.github.io/tools/#camera) · [📷 実空間×仮想](https://myon-bioinformatics.github.io/tools/#overworld-spot-real-gate) |
 | 📽️ 画像・スライド工房 | 画像とスライドを1画面で編集。ヒートマップのシーン JSON を取り込み、PNG・SVG・PPTX に出力。 | Ironmate | [開く](https://myon-bioinformatics.github.io/tools/#slide-studio) |
 | 🎨 ブラウザ道具 | ドット絵・比較用の一枚・容量確認を、ブラウザだけで。 | Ironmate | [開く](https://myon-bioinformatics.github.io/tools/#browser-tools) |
 | 🌡️ ヒートマップ | 数値行列か Plotly の heatmap を貼って描き、SVG・PNG・シーン JSON に。シーンは工房で編集できる。 | DRAgoWing | [開く](https://myon-bioinformatics.github.io/tools/#heatmap) · [📽️ 工房で編集](https://myon-bioinformatics.github.io/tools/#slide-studio) |
@@ -365,9 +365,11 @@ uv run --locked --only-group browser python -m pytest tests/test_flow_lab.py -k 
 
 ### 🌍 ワールド
 
-**🌍 ワールド**は [1 つの画面のパネル](https://myon-bioinformatics.github.io/tools/#worlds) です。フッターの 🛗 1 つで、エリアも階も移動します。一覧は「エリア › 階」で、どのエリアにいても同じです（例：`🌍 村 › 🌲 森`、`🏫 学校 › 校庭`、`🗼 パラレル東京`）。エリアは村（`#world`）、学校（`#school`）、パラレル東京（`#tokyo`）、Reverse London（`#london`）、Fake Paris（`#paris`）、せやかて大阪（`#osaka`）、カメラ（`#camera`）です。この一覧は `scripts/world_shell.py` の `places()` 1 か所（`SPACES` と各ワールドの階）から作り、🪐 のカードのリンクも同じ一覧なので、🚪 にも同じ名前で並びます。ワールドの上部には、エリアや道具の一覧を別に持ちません。ページを読み直さず、直リンクやブラウザの「戻る」でも空間を切り替えられます。⭐ お気に入りは共通で、村のRPGや街の範囲指定、フェイクパリの消防ヒーロー活動（定型会話・ドロップ/宝箱・消火ミッション・緑化）、せやかて大阪の西の名探偵調査（定型会話・ドロップ/宝箱・シャドウ現場検証・ロジックバースト・緑化）など、その場の操作は各空間に残しています。
+**🌍 ワールド**は [1 つの画面のパネル](https://myon-bioinformatics.github.io/tools/#worlds) です。フッターの 🛗 1 つで、エリアも階も移動します。一覧は「エリア › 階」で、どのエリアにいても同じです（例：`🌍 村 › 🌲 森`、`🏫 学校 › 校庭`、`🗼 パラレル東京`）。エリアは村（`#world`）、学校（`#school`）、パラレル東京（`#tokyo`）、Reverse London（`#london`）、Fake Paris（`#paris`）、せやかて大阪（`#osaka`）、聖地ナゴヤ（`#nagoya`）、カメラ（`#camera`）です。この一覧は `scripts/world_shell.py` の `places()` 1 か所（`SPACES` と各ワールドの階）から作り、🪐 のカードのリンクも同じ一覧なので、🚪 にも同じ名前で並びます。ワールドの上部には、エリアや道具の一覧を別に持ちません。ページを読み直さず、直リンクやブラウザの「戻る」でも空間を切り替えられます。⭐ お気に入りは共通で、村のRPGや街の範囲指定、フェイクパリの消防ヒーロー活動（定型会話・ドロップ/宝箱・消火ミッション・緑化）、せやかて大阪の西の名探偵調査（定型会話・ドロップ/宝箱・シャドウ現場検証・ロジックバースト・緑化）など、その場の操作は各空間に残しています。
 
-村の **冒険手帳 → 💾 セーブ** で文字列を作り、移行先の同じ画面に貼り付けて「読み込む」を選びます。経験値、所持金、HP・MP、乱数の状態、装備、消費アイテムの個数、バッグ、会話・討伐・訪問・クイズ・クエスト・実績の記録を引き継ぎます。現在位置と戦闘途中の状態は保存対象外です。
+**🐉 竜と秘宝**で、竜のいるフロアの宝箱と竜からもらえる秘宝の場所、取得条件、収集状況を確認できます。宝箱を開けたり竜との絆を最大まで深めたりすると、取得済みになります。聖地ナゴヤでは 🛗 から名古屋の街歩きへ移動できます。[ワールド探索ガイド](docs/world-guide.md)
+
+村・リバースロンドン・聖地ナゴヤでは、それぞれの **冒険手帳 → 💾 セーブ** で文字列を作り、移行先の同じ画面に貼り付けて「読み込む」を選びます。経験値、装備、バッグ、討伐やクエストなどの進捗を引き継ぎます。リバースロンドンと聖地ナゴヤでは、宝箱の開封と竜の発見・絆も保存します。現在位置と戦闘途中の状態は保存対象外です。
 
 | 形式 | 用途と互換性 |
 |---|---|

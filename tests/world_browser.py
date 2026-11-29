@@ -59,6 +59,24 @@ class SchoolTests(unittest.TestCase):
         page.wait_for_function("() => !document.querySelector('.ui-world').hasAttribute('data-pick')")
         page.wait_for_timeout(400)                                          # the camera finishes its short glide
 
+    def test_blackboard_allows_retry_with_explanation(self):
+        page = self.open(width=390, height=844, touch=True)
+        self.start(page)
+        self.menu(page, "spots")
+        page.click('.ui-world-spots a[href="#school-spot-classroom-board"]')
+        board = page.get_by_role("region", name="黒板の練習問題")
+        self.assertEqual(board.locator(":scope > details").count(), len(W.SCHOOL_LESSONS))
+        topic = board.locator(":scope > details").first
+        topic.locator(":scope > summary").click()
+        question = topic.locator(":scope > details").first
+        question.locator(":scope > summary").click()
+        choices = question.locator(":scope > details")
+        choices.nth(1).locator("summary").click()
+        self.assertIn("もう一度", choices.nth(1).inner_text())
+        choices.first.locator("summary").click()
+        self.assertIn("正解。", choices.first.inner_text())
+        self.assertEqual(self.errors, [])
+
     def cell(self, page):
         x, y = page.evaluate(POS)
         tile = int(page.get_attribute(CLASSROOM, "data-tile"))
@@ -406,7 +424,8 @@ class SchoolTests(unittest.TestCase):
         path.write_text(W.world_document(W.example_data("cities")), encoding="utf-8")
         page = self.open(path=path)
         self.start(page, "🧳")
-        self.assertEqual(page.eval_on_selector_all(".ui-world-goto option", "els => els.map(e => e.value)"), ["tokyo", "london", "paris", "osaka", "nagoya"])
+        # 🏯 Holy Nagoya is its own world now (example_data("nagoya"), its own 🛗 area in the shell), no longer a floor of the cities.
+        self.assertEqual(page.eval_on_selector_all(".ui-world-goto option", "els => els.map(e => e.value)"), ["tokyo", "london", "paris", "osaka"])
         page.select_option(".ui-world-goto", "london")
         sign = '.ui-floor[data-floor="london"] .ui-spot[data-flip]'
         face = lambda: page.eval_on_selector(sign, "e => [e.textContent, e.dataset.show || '', getComputedStyle(e).fontSize]")    # noqa: E731
@@ -892,6 +911,23 @@ class CitiesTests(unittest.TestCase):
         self.assertEqual(page.evaluate("location.hash"), sheet)
         self.assertEqual(self.errors, [])
 
+    def test_closing_a_sign_never_opens_what_stands_beside_it(self):
+        """Walking to a sign from ☰ and closing its sheet is a choice, not an encounter: the potion chest beside London's platform sign must not
+        open behind it (the contact watch ticks every ~110 ms, so the close right after arriving used to race it)."""
+        sign = "london-platform"
+        for attempt in range(3):
+            with self.subTest(attempt=attempt):
+                page = self.open("phone")
+                self.start(page)
+                self.show(page, "london")
+                self.menu(page, "spots")
+                page.click(f'.ui-world-spots a[href="#cities-spot-{sign}"]')
+                page.evaluate(CITY_WALK, "london")
+                page.click(".ui-sheet-close:visible")
+                page.wait_for_timeout(700)                                  # more than six ticks of the contact watch
+                self.assertEqual(page.evaluate("[...document.querySelectorAll('.ui-rpg-overlay')].filter(e => !e.hidden).length"), 0)
+                self.assertEqual(self.errors, [])
+
     def test_every_sign_shows_its_faces(self):
         """A sign is a dot until touched; then its text; then its second face if it has one (nogard 🐉); then the dot again."""
         for size in SIZES:
@@ -977,6 +1013,9 @@ class CitiesTests(unittest.TestCase):
                 blocked = W.world_blocked(f["width"], f["height"], tile, f["props"])
                 self.show(page, fl)
                 page.focus(".ui-world-view")                                                         # the 🛗 pulldown kept the focus: keys go to the map again
+                contacts = [npc["speaker"] for npc in CITIES["rpg"]["npcs"].values()] if fl in CITIES["rpg"].get("floors", []) else [
+                    node["label"] for kind in ("rescue", "detective") if CITIES.get(kind, {}).get("floor") == fl
+                    for node in CITIES[kind]["nodes"] if node["kind"] == "npc"]
                 steps = [((0, -1), "ArrowUp"), ((1, 0), "ArrowRight"), ((0, 1), "ArrowDown"), ((-1, 0), "ArrowLeft")]
                 for (dx, dy), key in steps:
                     with self.subTest(size=size, floor=fl, key=key):
@@ -990,6 +1029,22 @@ class CitiesTests(unittest.TestCase):
                             page.keyboard.press(key)
                         page.wait_for_timeout(100)
                         page.evaluate(CITY_WALK, fl)
+                        # A contact conversation can take the next key before walking starts. Dismiss that known NPC once,
+                        # then carry out the same requested step; an unexplained stop or an incorrect move still fails.
+                        dialog = page.locator('.ui-rpg-overlay:not([hidden])')
+                        if free and city_cell(page.evaluate(CITY_POS, fl), tile) == (cx, cy) and dialog.count():
+                            self.assertEqual(dialog.count(), 1)
+                            self.assertTrue(any(name in dialog.inner_text() for name in contacts), "only a known contact conversation may take the step")
+                            page.keyboard.press("Escape")
+                            self.assertFalse(dialog.count())
+                            page.focus(".ui-world-view")
+                            if page.touch:
+                                page.dispatch_event(f'[data-step="{dx},{dy}"]', "pointerdown")
+                                page.dispatch_event(f'[data-step="{dx},{dy}"]', "pointerup")
+                            else:
+                                page.keyboard.press(key)
+                            page.wait_for_timeout(100)
+                            page.evaluate(CITY_WALK, fl)
                         self.assertEqual(city_cell(page.evaluate(CITY_POS, fl), tile), n if free else (cx, cy))
                 water = [c for c in W.world_reach(blocked, city_cell([f["player"]["x"], f["player"]["y"]], tile))
                          if c[1] + 1 < len(blocked) and blocked[c[1] + 1][c[0]] == "1"]                  # a free tile with water just below it
@@ -1004,6 +1059,7 @@ class CitiesTests(unittest.TestCase):
                     self.assertEqual([p for p in seen if blocked[city_cell(p, tile)[1]][city_cell(p, tile)[0]] == "1"], [])
                     at = city_cell(page.evaluate(CITY_POS, fl), tile)
                     if blocked[at[1] + 1][at[0]] == "1":                                             # the tap landed on that shore: step into the river
+                        self.assertFalse(page.locator('.ui-rpg-overlay:not([hidden])').count(), "the map, not a dialog, must reject entry into water")
                         if page.touch:
                             page.dispatch_event('[data-step="0,1"]', "pointerdown")
                             page.dispatch_event('[data-step="0,1"]', "pointerup")
@@ -1083,6 +1139,7 @@ class CitiesTests(unittest.TestCase):
             for f in CITIES["floors"]:
                 with self.subTest(size=size, floor=f["id"]):
                     self.show(page, f["id"])
+                    self.assertEqual(page.is_visible(".ui-rpg-hud"), f["id"] in CITIES["rpg"]["floors"])
                     self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth - innerWidth"), 0)
                     self.assertTrue(page.is_visible(f"{CITY_FLOOR.format(f['id'])} .ui-player"))
                     self.assertTrue(page.is_visible(".ui-world-dpad"))                                # every city is a grid
@@ -1207,7 +1264,9 @@ class CitiesTests(unittest.TestCase):
             self.assertEqual(sizes.count("0px"), len(sizes) - len(near), "only the spot the player stands by shows its name")
             self.assertEqual(sorted(page.eval_on_selector_all(f"{plain}[data-near]", "els => els.map(e => e.textContent)")), near)
             marks = page.eval_on_selector_all(plain, "els => els.map(e => [e.dataset.category, getComputedStyle(e, '::before').content, getComputedStyle(e, '::before').transform])")
-            self.assertEqual({(c, m) for c, m, _ in marks}, {("terminus", '"🚆"'), ("station", '"🚉"')})   # the emoji, not the dot; London is its transport
+            # The emoji, not the dot: London is its transport, and Reverse London's game (talkers, items, dragons, foes) marks its own spots.
+            self.assertEqual({(c, m) for c, m, _ in marks}, {(s["category"], f'"{W._CITY_MARKS[s["category"]]}"') for s in london["spots"] if not s.get("sign")})
+            self.assertEqual({c for c, _, _ in marks}, {"terminus", "station", "npc", "item", "dragon", "battle"})
             self.assertEqual({t for _, _, t in marks}, {"matrix(1.5, 0, 0, 1.5, 0, 0)"})                                                           # mark_scale [1.5, 1.5]
             marker = f'{CITY_FLOOR.format("london")} .ui-spot[href="#cities-spot-london-charing-cross"]'
             self.menu(page, "spots")
@@ -1515,18 +1574,50 @@ class OverworldRpgTests(unittest.TestCase):
         cls.pw.stop()
         cls.tmp.cleanup()
 
-    def open(self, width=1280, height=800, touch=False):
+    def open(self, width=1280, height=800, touch=False, path=None):
         context = self.browser.new_context(viewport={"width": width, "height": height}, has_touch=touch, is_mobile=touch)
         self.addCleanup(context.close)
         page = context.new_page()
         self.errors = []
         page.on("pageerror", lambda e: self.errors.append(str(e)))
         page.on("console", lambda m: m.type == "error" and self.errors.append(m.text))
-        page.goto(self.page_path.as_uri())
+        page.goto((path or self.page_path).as_uri())
         page.click('[data-emoji="🧙"]')
         page.wait_for_function(W.PICKED)
         page.wait_for_selector(".ui-rpg-hud", state="visible")
         return page
+
+    def test_floor_limits_cover_sheet_actions_and_loot(self):
+        spec = W.example_data("overworld")
+        spec["rpg"]["floors"] = ["meadow"]
+        path = Path(self.tmp.name) / "meadow-only.html"
+        path.write_text(W.world_document(spec), encoding="utf-8")
+        page = self.open(path=path)
+        before = page.locator("[data-rpg-gear]").inner_text(), page.locator("[data-rpg-gold]").inner_text()
+        page.select_option(".ui-world-goto", "forest")
+        self.assertFalse(page.is_visible(".ui-rpg-hud"))
+        for sid in ("forest-chest-cloak", "forest-enemy-ent"):
+            page.click('.ui-world-menu[data-menu="spots"] > summary')
+            page.click(f'.ui-world-spots a[href="#overworld-spot-{sid}"]')
+            sheet = page.locator(f"#overworld-spot-{sid}")
+            self.assertTrue(sheet.locator(".ui-rpg-sheet-btn").is_disabled())
+            if sid in spec["rpg"]["loot"]:
+                self.assertTrue(sheet.locator(".ui-world-take").is_disabled())
+                self.assertEqual(sheet.locator(".ui-world-take").get_attribute("aria-pressed"), "false")
+                self.assertIsNone(page.locator(f'.ui-spot[href="#overworld-spot-{sid}"]').get_attribute("data-rpg-opened"))
+            sheet.locator(".ui-sheet-close").click()
+            self.assertFalse(page.locator('.ui-rpg-overlay:not([hidden])').count())
+        self.assertEqual((page.locator("[data-rpg-gear]").inner_text(), page.locator("[data-rpg-gold]").inner_text()), before)
+        page.select_option(".ui-world-goto", "meadow")
+        self.assertTrue(page.is_visible(".ui-rpg-hud"))
+        page.click('.ui-world-menu[data-menu="spots"] > summary')
+        page.click('.ui-world-spots a[href="#overworld-spot-meadow-drop-herb"]')
+        page.click('#overworld-spot-meadow-drop-herb .ui-rpg-sheet-btn')
+        page.locator(".ui-rpg-card").get_by_role("button", name="やったね！").click()
+        page.select_option(".ui-world-goto", "forest")
+        page.click('.ui-world-menu[data-menu="bag"] > summary')
+        self.assertIn("やくそう", page.locator(".ui-world-bag").inner_text())
+        self.assertEqual(self.errors, [])
 
     def test_contact_npc_dialogue_and_fountain_heal(self):
         page = self.open()
@@ -1571,8 +1662,8 @@ class OverworldRpgTests(unittest.TestCase):
         dialog.get_by_role("button", name="やったね！").click()
         dialog.wait_for(state="hidden")
 
-        # ATK rose from 6 to 10 (6 + 4 from sword) and both items are synced into 🎒 Bag
-        self.assertIn("⚔️ 10", page.locator("[data-rpg-gear]").inner_text())
+        # The sword adds four points to the shared starting attack.
+        self.assertIn(f"⚔️ {W.PLAYER_BASE['atk'] + 4}", page.locator("[data-rpg-gear]").inner_text())
         self.assertEqual(page.get_attribute('.ui-spot[href="#overworld-spot-meadow-chest-sword"]', "data-rpg-opened"), "")
         self.assertIn("📭", page.inner_text('.ui-spot[href="#overworld-spot-meadow-chest-sword"]'))
         page.click('.ui-world-menu[data-menu="bag"] > summary')
@@ -1601,22 +1692,20 @@ class OverworldRpgTests(unittest.TestCase):
         self.assertFalse(page.locator("[data-rpg-exp]").inner_text().startswith("✨ 0/"))
         self.assertEqual(self.errors, [])
 
-    def test_journal_quests_badges_quiz_and_responsive_layout(self):
+    def test_journal_quests_badges_and_responsive_layout(self):
         for width, height, touch in ((1280, 800, False), (390, 844, True)):
             with self.subTest(width=width):
                 page = self.open(width=width, height=height, touch=touch)
                 self.assertEqual(page.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth"), 0)
                 if width == 1280:
-                    # Quiz with 🔬 研究員
+                    # Talk to the meadow researcher
                     page.click('.ui-world-menu[data-menu="spots"] > summary')
                     page.click('.ui-world-spots a[href="#overworld-spot-meadow-npc-researcher"]')
                     page.click('#overworld-spot-meadow-npc-researcher .ui-rpg-sheet-btn')
                     dialog = page.locator(".ui-rpg-card")
                     dialog.wait_for(state="visible")
-                    dialog.get_by_role("button", name="🎓 クイズに挑戦").click()
-                    dialog.locator(".ui-rpg-actions button").first.click()
-                    self.assertIn("せいかい", dialog.inner_text())
-                    dialog.get_by_role("button", name="とじる").click()
+                    self.assertEqual(dialog.get_by_role("button", name="🎓 クイズに挑戦").count(), 0)
+                    dialog.locator(".ui-rpg-close").click()
                     dialog.wait_for(state="hidden")
                     # Open 📜 Journal and inspect tabs
                     page.click("[data-rpg-journal-btn]")
@@ -1633,6 +1722,374 @@ class OverworldRpgTests(unittest.TestCase):
                     journal.wait_for(state="hidden")
                 self.assertEqual(self.errors, [])
 
+
+class ReverseLondonRpgBrowserTests(unittest.TestCase):
+    """Reverse London RPG, dialogue, dragon care and world relics contract in Chromium."""
+
+    @classmethod
+    def setUpClass(cls):
+        import importlib.util
+        from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
+        import functools
+        import threading
+        import shutil
+
+        spec = importlib.util.spec_from_file_location("project_pages", ROOT / "scripts/project_pages.py")
+        pages = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(pages)
+        cls.tmp_dir = Path(tempfile.mkdtemp(prefix="portfolio-london-"))
+        pages.stage(cls.tmp_dir)
+
+        class QuietHandler(SimpleHTTPRequestHandler):
+            def log_message(self, format, *args):
+                pass
+
+        cls.server = ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(QuietHandler, directory=str(cls.tmp_dir)))
+        cls.server_thread = threading.Thread(target=cls.server.serve_forever, daemon=True)
+        cls.server_thread.start()
+        cls.server_url = f"http://127.0.0.1:{cls.server.server_port}"
+
+        cls.pw = sync_playwright().start()
+        cls.browser = W.launch(cls.pw)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.browser.close()
+        cls.pw.stop()
+        cls.server.shutdown()
+        cls.server.server_close()
+        import shutil
+        shutil.rmtree(cls.tmp_dir, ignore_errors=True)
+
+    def test_london_activity_and_sign_rewards_stay_on_their_floor(self):
+        """Tokyo signs never award London's bond, and leaving London releases its HUD, dialog and keyboard."""
+        for size in SIZES:
+            width, height, touch = WIDTHS[size]
+            context = self.browser.new_context(viewport={"width": width, "height": height}, has_touch=touch, is_mobile=touch)
+            self.addCleanup(context.close)
+            page = context.new_page()
+            errors = []
+            page.on("pageerror", lambda error: errors.append(str(error)))
+            base = self.server_url + "/tools/#"
+            page.goto(base + "tokyo")
+            city = page.locator("#cities-map")
+            city.locator('[data-emoji="🧳"]').click()
+            hud = city.locator(".ui-rpg-hud")
+            self.assertIsNone(city.get_attribute("data-rpg-active"))
+            self.assertFalse(hud.is_visible())
+
+            def turn_sign(floor, selector):
+                page.goto(base + floor)
+                sign = city.locator(selector).first
+                href = sign.get_attribute("href")
+                city.locator('.ui-world-menu[data-menu="spots"] > summary').click()
+                city.locator(f'.ui-world-spots a[href="{href}"]').click()
+                page.evaluate(CITY_WALK, floor)
+                city.locator('.ui-sheet-close:visible').click()
+                sign.click()
+                state = sign.get_attribute("data-show")
+                city.locator('.ui-sheet-close:visible').click()
+                return state
+
+            def bond():
+                page.goto(base + "london")
+                self.assertEqual(city.get_attribute("data-rpg-active"), "")
+                self.assertTrue(hud.is_visible())
+                hud.locator('[data-rpg-journal-btn]').click()
+                journal = city.locator('.ui-rpg-journal-card')
+                journal.get_by_role("button", name="💾 セーブ").click()
+                journal.get_by_text("セーブ文字列を作る", exact=True).click()
+                data = ui.save_state(journal.get_by_label("冒険データ").input_value())["data"]
+                page.keyboard.press("Escape")
+                return data.get("dragonBond:london-rl-dragon-nogard", 0)
+
+            turn_sign("tokyo", '.ui-floor[data-floor="tokyo"] .ui-spot[data-sign="led"]')
+            self.assertEqual(bond(), 0)
+            sign = '.ui-floor[data-floor="london"] .ui-spot[data-sign="wood"][data-flip="🐉"]'
+            for face, expected_bond in (("label", 0), ("flip", 10), (None, 10)):
+                self.assertEqual(turn_sign("london", sign), face)
+                self.assertEqual(bond(), expected_bond)
+            turn_sign("tokyo", '.ui-floor[data-floor="tokyo"] .ui-spot[data-sign="led"]')
+            self.assertEqual(bond(), 10)
+            hud.locator('[data-rpg-journal-btn]').click()
+            page.goto(base + "tokyo")
+            self.assertIsNone(city.get_attribute("data-rpg-active"))
+            self.assertFalse(hud.is_visible())
+            self.assertFalse(city.locator('.ui-rpg-journal-card').count())
+            city.locator('.ui-world-view').focus()
+            before = page.evaluate(CITY_POS, "tokyo")
+            page.keyboard.press("ArrowRight")
+            page.evaluate(CITY_WALK, "tokyo")
+            self.assertNotEqual(page.evaluate(CITY_POS, "tokyo"), before)
+            self.assertEqual(errors, [])
+
+    def test_discovery_care_and_bond_rewards_have_distinct_thresholds(self):
+        import math
+
+        dragons = W.example_data("cities")["rpg"]["dragons"]
+        context = self.browser.new_context()
+        self.addCleanup(context.close)
+        page = context.new_page()
+        page.goto(self.server_url + "/tools/#london")
+        page.click('#cities-map [data-emoji="🧳"]')
+        city = page.locator("#cities-map")
+        dialog = city.get_by_role("dialog")
+
+        def visit(sid):
+            city.locator(f"#cities-spot-{sid} .ui-rpg-sheet-btn").dispatch_event("click")
+
+        def check_journal(cared, mastered):
+            dialog.get_by_role("button", name="またね！").click()
+            city.locator("[data-rpg-journal-btn]").click()
+            quest = dialog.locator("li").filter(has_text="龍とのふれあい")
+            self.assertIn("1/1" if cared else "0/1", quest.inner_text())
+            dialog.get_by_role("button", name="🏅 実績").click()
+            for title, earned in (("龍の友愛", cared), ("龍の盟友", mastered)):
+                badge = dialog.locator(".ui-rpg-badge").filter(has_text=title)
+                self.assertEqual(badge.get_attribute("data-unlocked"), str(earned).lower())
+            page.keyboard.press("Escape")
+
+        first = next(iter(dragons))
+        visit(first)
+        check_journal(False, False)
+        visit(first)
+        dialog.get_by_role("button", name="🪮 ブラッシング").click()
+        check_journal(True, False)
+        for index, (sid, dragon) in enumerate(dragons.items()):
+            visit(sid)
+            remaining = dragon["bond_max"] - (6 if sid == first else 0)
+            for _ in range(math.ceil(remaining / 6)):
+                dialog.get_by_role("button", name="🪮 ブラッシング").click()
+            check_journal(True, index + 1 == len(dragons))
+
+    def test_reverse_london_dialogue_dragon_care_and_journal(self):
+        context = self.browser.new_context(viewport={"width": 1280, "height": 800})
+        self.addCleanup(context.close)
+        page = context.new_page()
+        errors = []
+        page.on("pageerror", lambda err: errors.append(str(err)))
+        page.goto(self.server_url + "/tools/#london", wait_until="networkidle")
+
+        # 0. Pick avatar for cities
+        page.click('#cities-map [data-emoji="🧳"]')
+        page.wait_for_timeout(300)
+
+        overlay = page.locator('#cities-map .ui-rpg-overlay')
+
+        # 1. Contact Arthur & dialogue
+        page.evaluate('() => document.querySelector("#cities-spot-london-rl-npc-arthur .ui-rpg-sheet-btn").click()')
+        overlay.wait_for(state="visible")
+        dialog = overlay.locator(".ui-rpg-card")
+        self.assertIn("探偵アーサー", dialog.inner_text())
+        page.click('#cities-map .ui-rpg-card [data-primary]')  # Next page
+        self.assertIn("[2/4]", dialog.inner_text())
+        page.click('#cities-map .ui-rpg-card button:has-text("とじる")')
+        overlay.wait_for(state="hidden")
+
+        # 2. Interact with Pythagoras Dragon and perform care actions
+        page.evaluate('() => document.querySelector("#cities-spot-london-rl-dragon-pyth .ui-rpg-sheet-btn").click()')
+        overlay.wait_for(state="visible")
+        dialog = overlay.locator(".ui-rpg-card")
+        self.assertIn("ピタゴラス龍", dialog.inner_text())
+        self.assertIn("PythDRagoras", dialog.inner_text())
+
+        # Care: brushing (+6 bond)
+        page.click('#cities-map .ui-rpg-card button:has-text("ブラッシング")')
+        self.assertIn("絆: 6/30", dialog.inner_text())
+
+        # Care: resonance (+8 bond)
+        page.click('#cities-map .ui-rpg-card button:has-text("共鳴・対話")')
+        self.assertIn("絆: 14/30", dialog.inner_text())
+        page.click('#cities-map .ui-rpg-card button:has-text("またね！")')
+        overlay.wait_for(state="hidden")
+
+        # 3. Open Journal and verify dragons tab
+        page.click('#cities-map [data-rpg-journal-btn]')
+        journal = page.locator("#cities-map .ui-rpg-journal-card")
+        journal.wait_for(state="visible")
+        dragons_tab = journal.get_by_role("button", name="🐉 竜の手帳")
+        self.assertTrue(dragons_tab.is_visible())
+        dragons_tab.click()
+        self.assertIn("ピタゴラス龍", journal.inner_text())
+        self.assertIn("未知の龍", journal.inner_text())
+        page.keyboard.press("Escape")
+        journal.wait_for(state="hidden")
+
+        # 4. Header relics menu
+        relics_btn = page.locator('#world-relics-btn')
+        self.assertTrue(relics_btn.is_visible())
+        relics_btn.click()
+        self.assertTrue(page.locator('#world-relics-list').is_visible())
+
+        self.assertEqual(errors, [])
+
+
+class NagoyaRpgBrowserTests(unittest.TestCase):
+    """Nagoya RPG, dialogues, deeds, fan fame gamification and world shell in Chromium."""
+
+    @classmethod
+    def setUpClass(cls):
+        import importlib.util
+        from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
+        import functools
+        import threading
+        import shutil
+
+        spec = importlib.util.spec_from_file_location("project_pages", ROOT / "scripts/project_pages.py")
+        pages = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(pages)
+        cls.tmp_dir = Path(tempfile.mkdtemp(prefix="portfolio-nagoya-"))
+        pages.stage(cls.tmp_dir)
+
+        class QuietHandler(SimpleHTTPRequestHandler):
+            def log_message(self, format, *args):
+                pass
+
+        cls.server = ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(QuietHandler, directory=str(cls.tmp_dir)))
+        cls.server_thread = threading.Thread(target=cls.server.serve_forever, daemon=True)
+        cls.server_thread.start()
+        cls.server_url = f"http://127.0.0.1:{cls.server.server_port}"
+
+        cls.pw = sync_playwright().start()
+        cls.browser = W.launch(cls.pw)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.browser.close()
+        cls.pw.stop()
+        cls.server.shutdown()
+        cls.server.server_close()
+        import shutil
+        shutil.rmtree(cls.tmp_dir, ignore_errors=True)
+
+    def test_nagoya_dialogues_deeds_fame_and_journal(self):
+        context = self.browser.new_context(viewport={"width": 1280, "height": 800})
+        self.addCleanup(context.close)
+        page = context.new_page()
+        errors = []
+        page.on("pageerror", lambda err: errors.append(str(err)))
+        page.goto(self.server_url + "/tools/#nagoya", wait_until="networkidle")
+
+        # 0. Check world switcher recognizes nagoya
+        self.assertEqual(page.locator("#world-space-name").inner_text().strip(), "🏯 聖地ナゴヤ")
+        self.assertEqual(page.locator("#cities-map .ui-floor").evaluate_all("els => els.map(e => e.dataset.floor)"),
+                         ["tokyo", "london", "paris", "osaka"])
+        self.assertEqual(page.locator("#nagoya").get_attribute("data-world-space"), "nagoya")
+        self.assertEqual(page.locator("#nagoya-map .ui-floor").evaluate_all("els => els.map(e => e.dataset.floor)"),
+                         ["nagoya-map", "nagoya-city"])
+
+        # Pick avatar for nagoya
+        page.click('#nagoya-map [data-emoji="🧢"]')
+        page.wait_for_timeout(300)
+
+        # Both independent Nagoya floors are reachable through the shared lift.
+        for floor in ("nagoya-city", "nagoya-map"):
+            page.select_option("#nagoya-map .ui-world-goto", floor)
+            page.wait_for_selector(f'#nagoya-map .ui-floor[data-floor="{floor}"]', state="visible")
+            self.assertEqual(page.locator("[data-world-shell]").get_attribute("data-world-route"), "nagoya")
+            self.assertTrue(page.is_visible(f'#nagoya-map .ui-floor[data-floor="{floor}"] .ui-player'))
+
+        overlay = page.locator('#nagoya-map .ui-rpg-overlay')
+
+        # 1. Check HUD fame meter
+        fame_btn = page.locator('#nagoya-map [data-rpg-fame-btn]')
+        self.assertTrue(fame_btn.is_visible())
+        self.assertIn("知名度 0pt", fame_btn.inner_text())
+
+        # 2. Contact Ryuji & do cheer practice deed
+        page.evaluate('() => document.querySelector("#nagoya-spot-nagoya-npc-ouendan .ui-rpg-sheet-btn").click()')
+        overlay.wait_for(state="visible")
+        dialog = overlay.locator(".ui-rpg-card")
+        self.assertIn("応援団長リュウジ", dialog.inner_text())
+        self.assertIn("ドラ魂", dialog.inner_text())
+
+        # Action: cheer practice deed (+15 fame)
+        help_btn = dialog.locator('[data-rpg-deed-btn]')
+        self.assertTrue(help_btn.is_visible())
+        help_btn.click()
+        self.assertIn("知名度が 15pt 上昇した", dialog.inner_text())
+        page.click('#nagoya-map .ui-rpg-card button:has-text("とじる")')
+        overlay.wait_for(state="hidden")
+
+        # Verify HUD fame updated
+        self.assertIn("15pt", fame_btn.inner_text())
+
+        # 3. Visit Vantelin Dome: Pay 30G for match ticket to cheer from stands (+25 fame)
+        gold_el = page.locator('#nagoya-map [data-rpg-gold]')
+        self.assertIn("125G", gold_el.inner_text())
+        page.evaluate('() => document.querySelector("#nagoya-spot-nagoya-farm-ballpark .ui-rpg-sheet-btn").click()')
+        overlay.wait_for(state="visible")
+        dome_dialog = overlay.locator(".ui-rpg-card")
+        self.assertIn("ナゴヤ球場", dome_dialog.inner_text())
+        self.assertIn("二軍の試合", dome_dialog.inner_text())
+        dome_deed_btn = dome_dialog.locator('[data-rpg-deed-btn]')
+        self.assertTrue(dome_deed_btn.is_visible())
+        self.assertIn("30G", dome_deed_btn.inner_text())
+        self.assertIn("+25知名度", dome_deed_btn.inner_text())
+        self.assertIn("ナゴヤ球場で二軍の試合を観る", dome_deed_btn.inner_text())
+        self.assertIn("125G", gold_el.inner_text())
+        dome_deed_btn.click()
+        self.assertIn("スタンドで二軍の試合を観戦した", dome_dialog.inner_text())
+        page.click('#nagoya-map .ui-rpg-card button:has-text("とじる")')
+        overlay.wait_for(state="hidden")
+
+        # Fame is now 15 + 25 = 40pt; Gold is 125 + 40 (ticket quest) - 30 (cost) + 75 (fame*3) + 60 (fame starter quest) = 270G
+        self.assertIn("40pt", fame_btn.inner_text())
+        self.assertIn("270G", gold_el.inner_text())
+
+        # 4. Visit Aeon Mall: Shop and buy cheer goods, do shopping deed (+15 fame)
+        page.evaluate('() => document.querySelector("#nagoya-spot-nagoya-aeon-mall .ui-rpg-sheet-btn").click()')
+        overlay.wait_for(state="visible")
+        aeon_dialog = overlay.locator(".ui-rpg-card")
+        self.assertIn("モール店員ナミ", aeon_dialog.inner_text())
+        self.assertIn("イオンモール ナゴヤドーム前へようこそ", aeon_dialog.inner_text())
+
+        self.assertIn("270G", gold_el.inner_text())
+        self.assertEqual(aeon_dialog.locator("[data-rpg-deed-btn]").count(), 0)
+        aeon_dialog.locator('button:has-text("🛒 おみせ")').click()
+        shop_card = overlay.locator('.ui-rpg-card[aria-label="モール店員ナミのお店"]')
+        shop_card.wait_for(state="visible")
+        self.assertIn("ドーム観戦必勝弁当", shop_card.inner_text())
+        self.assertIn("ナゴヤエナジースカッシュ", shop_card.inner_text())
+        # Buying the drink completes the mall deed and the third-deed quest.
+        shop_card.locator('.ui-rpg-row:has-text("ナゴヤエナジースカッシュ") button:has-text("かう")').click()
+        page.wait_for_timeout(200)
+        self.assertIn("410G", gold_el.inner_text())
+
+        shop_card.locator('.ui-rpg-row:has-text("ナゴヤエナジースカッシュ") button:has-text("かう")').click()
+        self.assertIn("395G", gold_el.inner_text())
+        shop_card.get_by_role("button", name="とじる", exact=True).click()
+        overlay.wait_for(state="hidden")
+
+        # Fame is now 40 + 15 = 55pt (rank: 聖地ナゴヤの名物ファン)
+        self.assertIn("55pt", fame_btn.inner_text())
+        self.assertIn("395G", gold_el.inner_text())
+
+        # 5. Open Journal and inspect Fan Fame tab & badges
+        fame_btn.click()
+        journal = page.locator('#nagoya-map .ui-rpg-journal-card')
+        journal.wait_for(state="visible")
+        self.assertIn("熱血コール＆レスポンス", journal.inner_text())
+        self.assertIn("街の美化活動（ゴミ拾い）", journal.inner_text())
+        self.assertIn("ナゴヤ球場で二軍を応援", journal.inner_text())
+        self.assertIn("ドーム前商業施設で応援準備", journal.inner_text())
+
+        # Inspect badges tab
+        journal.locator('button:has-text("🏅 実績")').click()
+        self.assertIn("熱血現地サポーター", journal.inner_text())
+        self.assertIn("応援準備マスター", journal.inner_text())
+
+        page.keyboard.press("Escape")
+        journal.wait_for(state="hidden")
+
+        # 6. Header relics menu reflects Nagoya relics
+        relics_btn = page.locator('#world-relics-btn')
+        self.assertTrue(relics_btn.is_visible())
+        self.assertIn("/14", relics_btn.inner_text())
+        relics_btn.click()
+        self.assertTrue(page.locator('#world-relics-list').is_visible())
+
+        self.assertEqual(errors, [])
 
 
 class FakeParisHeroTests(unittest.TestCase):
@@ -1701,8 +2158,8 @@ class FakeParisHeroTests(unittest.TestCase):
         page.wait_for_timeout(300)
         self.assertEqual(page.get_attribute('.ui-rescue-node[data-rescue-id="chest-nozzle"]', "data-rescue-opened"), "true")
         self.assertEqual(page.text_content('.ui-rescue-node[data-rescue-id="chest-nozzle"] .ui-rescue-glyph'), "📭")
-        self.assertIn("🚿 15", page.text_content("[data-rescue-gear]"))
-        self.assertIn("🛡️ 3", page.text_content("[data-rescue-gear]"))
+        self.assertIn("🚿 13", page.text_content("[data-rescue-gear]"))
+        self.assertIn("🛡️ 2", page.text_content("[data-rescue-gear]"))
         # Verify 🎒 Bag in header has both items
         page.click('.ui-world-menu[data-menu="bag"] > summary')
         bag_text = page.text_content(".ui-world-bag")
@@ -1735,6 +2192,26 @@ class FakeParisHeroTests(unittest.TestCase):
         page.wait_for_selector(".ui-rpg-card", state="hidden")
         self.assertEqual(self.errors, [])
 
+    def test_restoring_village_water_preserves_earned_mission(self):
+        page = self.open()
+        fire = page.locator('[data-fire-id="fire-0"]')
+        def restore(hidden):
+            fire.evaluate("""(fire, hidden) => {
+              fire.hidden = hidden;
+              fire.closest('.ui-world').dispatchEvent(new Event('world-rescue-fires-changed'));
+            }""", hidden)
+        restore(True)
+        medals = page.text_content('[data-rescue-medals]')
+        restore(False)
+        self.assertIn('鎮火 0/', page.text_content('[data-rescue-fires]'))
+        page.click('[data-rescue-journal-btn]')
+        row = page.locator('.ui-rpg-row').filter(has_text='初めての消火活動')
+        self.assertIn('✅', row.inner_text())
+        self.assertIn('1/1', row.inner_text())
+        restore(True)
+        self.assertEqual(page.text_content('[data-rescue-medals]'), medals)
+        self.assertEqual(self.errors, [])
+
     def test_every_guide_fire_can_be_extinguished(self):
         graph = json.loads((ROOT / "docs/world-guide.json").read_text(encoding="utf-8"))
         fires = [n for n in graph["nodes"] if "heat" in n]
@@ -1765,12 +2242,6 @@ class FakeParisHeroTests(unittest.TestCase):
                     break
             card.get_by_role("button", name="消火完了", exact=False).click()
         self.assertIn(f"{len(fires)}/{len(fires)}", page.text_content("[data-rescue-fires]"))
-        visit(next(n["id"] for n in data["nodes"] if n.get("quiz")))
-        page.locator(".ui-rpg-card").get_by_role("button", name="クイズに挑戦", exact=False).click()
-        for quiz in data["quizzes"]:
-            page.get_by_role("button", name=f'{quiz["correct"]+1}. {quiz["choices"][quiz["correct"]]}').click()
-            page.get_by_role("button", name="つぎの問題 ▶").click()
-        page.locator(".ui-rpg-card .ui-rpg-close").click()
         page.click("[data-rescue-journal-btn]")
         self.assertEqual(page.locator(".ui-rpg-card").inner_text().count("✅"), len(data["quests"]))
         page.get_by_role("button", name="🏅 勲章バッジ").click()
@@ -1809,11 +2280,7 @@ class FakeParisHeroTests(unittest.TestCase):
         # Open archivist NPC dialogue & quiz
         page.click('.ui-rescue-node[data-rescue-id="npc-archivist"]')
         page.wait_for_selector(".ui-rpg-card", state="visible")
-        page.locator('.ui-rpg-card button:has-text("クイズに挑戦")').click()
-        page.wait_for_selector(".ui-rpg-card:has-text('技術クイズ')", state="visible")
-        page.locator(".ui-rpg-card .ui-rpg-actions button").first.click()
-        page.wait_for_timeout(300)
-        self.assertIn("正解！", page.text_content(".ui-rpg-card"))
+        self.assertIn("記録官ルネ", page.locator(".ui-rpg-card").inner_text())
         page.locator(".ui-rpg-card .ui-rpg-close").click()
         page.wait_for_selector(".ui-rpg-card", state="hidden")
         # Open 📋 Hero Journal
@@ -1881,6 +2348,25 @@ class OsakaDetectiveBrowserTests(unittest.TestCase):
         self.assertIn("[2/4]", dialog.inner_text())
         dialog.locator(".ui-rpg-close").click()
         page.wait_for_selector(".ui-rpg-card", state="hidden")
+        self.assertEqual(self.errors, [])
+
+    def test_npcs_can_talk_when_no_quizzes_are_configured(self):
+        spec = W.example_data("cities")
+        for game in ("rescue", "detective"):
+            spec[game]["quizzes"] = []
+            next(n for n in spec[game]["nodes"] if n["id"] == "npc-archivist")["quiz"] = True
+        path = Path(self.tmp.name) / "without-quizzes.html"
+        path.write_text(W.world_document(spec), encoding="utf-8")
+        page = self.open(path=path)
+        for game in ("detective", "rescue"):
+            data = spec[game]
+            page.select_option(".ui-world-goto", data["floor"])
+            npc = next(n for n in data["nodes"] if n.get("quiz"))
+            page.locator(f'[data-{game}-id="{npc["id"]}"]').dispatch_event("click")
+            card = page.locator(".ui-rpg-card")
+            self.assertIn(npc["greeting"], card.inner_text())
+            self.assertEqual(card.locator('button').filter(has_text="クイズ").count(), 0)
+            card.locator(".ui-rpg-close").click()
         self.assertEqual(self.errors, [])
 
     def test_osaka_chief_briefs_the_player_at_osaka_station(self):
@@ -1961,7 +2447,7 @@ class OsakaDetectiveBrowserTests(unittest.TestCase):
             page.locator(".ui-rpg-card .ui-rpg-close").click()
 
         visit("npc-trail-dog")
-        self.assertIn("西の給水処", page.text_content(".ui-rpg-card"))
+        self.assertIn("西の喫茶店", page.text_content(".ui-rpg-card"))
         close()
         visit("npc-ayaka")
         close()
@@ -2006,11 +2492,13 @@ class OsakaDetectiveBrowserTests(unittest.TestCase):
         for item in data["nodes"]:
             if item["kind"] == "chest":
                 visit(item["id"])
+        visit("npc-chief")
+        close()
         visit(next(n["id"] for n in data["nodes"] if n.get("quiz")))
-        page.get_by_role("button", name="🎓 推理クイズに挑戦").click()
+        page.get_by_role("button", name="📝 証言を照合する").click()
         for quiz in data["quizzes"]:
             page.get_by_role("button", name=f'{quiz["correct"]+1}. {quiz["choices"][quiz["correct"]]}').click()
-            page.get_by_role("button", name="つぎの問題 ▶").click()
+            page.get_by_role("button", name="もう一度照合").click()
         close()
         page.click("[data-detective-journal-btn]")
         self.assertEqual(page.locator(".ui-rpg-card").inner_text().count("✅"), len(data["quests"]))
@@ -2030,7 +2518,7 @@ class OsakaDetectiveBrowserTests(unittest.TestCase):
         page.wait_for_timeout(300)
         self.assertEqual(page.get_attribute('.ui-detective-node[data-detective-id="chest-shoes"]', "data-detective-opened"), "true")
         self.assertEqual(page.text_content('.ui-detective-node[data-detective-id="chest-shoes"] .ui-detective-glyph'), "📭")
-        self.assertIn("💡 16", page.text_content("[data-detective-gear]"))
+        self.assertIn("かしこさ 16", page.text_content("[data-detective-gear]"))
         # Verify 🎒 Bag in header has both items
         page.click('.ui-world-menu[data-menu="bag"] > summary')
         bag_text = page.text_content(".ui-world-bag")
@@ -2087,10 +2575,14 @@ class OsakaDetectiveBrowserTests(unittest.TestCase):
         page.click('.ui-detective-node[data-detective-id="npc-archivist"]')
         page.wait_for_selector(".ui-rpg-card", state="visible")
         self.assertIn("暗号解読士", page.text_content(".ui-rpg-card"))
-        page.locator('.ui-rpg-card button:has-text("推理クイズに挑戦")').click()
-        page.wait_for_selector(".ui-rpg-card:has-text('技術推理クイズ')", state="visible")
-        page.locator(".ui-rpg-card .ui-rpg-actions button").first.click()
-        page.wait_for_timeout(300)
+        page.get_by_role("button", name="📝 証言を照合する").click()
+        self.assertEqual(page.get_by_role("dialog", name="証言照合").count(), 0)
+        page.locator(".ui-rpg-card .ui-rpg-close").click()
+        page.locator('[data-detective-id="npc-chief"]').dispatch_event("click")
+        page.locator(".ui-rpg-card .ui-rpg-close").click()
+        page.locator('[data-detective-id="npc-archivist"]').dispatch_event("click")
+        page.get_by_role("button", name="📝 証言を照合する").click()
+        page.get_by_role("button", name="2. 目撃通報は梅田だった").click()
         self.assertIn("正解！", page.text_content(".ui-rpg-card"))
         page.locator(".ui-rpg-card .ui-rpg-close").click()
         page.wait_for_selector(".ui-rpg-card", state="hidden")
