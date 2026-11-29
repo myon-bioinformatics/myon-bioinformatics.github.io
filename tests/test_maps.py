@@ -2,6 +2,7 @@
 import base64
 import json
 import re
+import runpy
 import subprocess
 from urllib.parse import parse_qs, urlsplit
 
@@ -277,8 +278,12 @@ def test_city_bookmark_restores_spot_and_area(site, browser):
 
 @pytest.mark.parametrize('width', [390, 1280])
 def test_the_world_shows_one_board_its_own_in_the_header(site, browser, width):
-    """📟 One board on the screen: a tool shows the header's (TOOLS); while the world shows, the open space's own board (TRAVEL,
-    INFO, PARALLEL) stands in its place with its clock and "in N min", and the header's comes back for the next tool."""
+    """📟 One board: each space keeps its declared title, clock and "in N min"; the tool board returns for the next tool."""
+    world = runpy.run_path(str(ROOT / 'scripts/world.py'))
+    spaces = runpy.run_path(str(ROOT / 'scripts/world_shell.py'))['SPACES']
+    titles = {route: world['world_validate'](world['example_data'](spaces[route][0]))['board']['title']
+              for route in ('world', 'school', 'tokyo', 'camera')}
+    titles['gif'] = 'TOOLS'
     context = browser.new_context(viewport={'width': width, 'height': 844}, is_mobile=width == 390, has_touch=width == 390)
     page = context.new_page()
     errors = []
@@ -288,7 +293,7 @@ def test_the_world_shows_one_board_its_own_in_the_header(site, browser, width):
     try:
         page.goto(site[1] + '/tools/#gif')
         expect(page.locator('.ui-chrome .ui-board strong:visible')).to_have_text('TOOLS')
-        for route, title in [('world', 'TRAVEL'), ('school', 'INFO'), ('tokyo', 'PARALLEL'), ('camera', 'INFO'), ('gif', 'TOOLS')]:
+        for route, title in titles.items():
             page.evaluate(f"location.hash = '#{route}'")
             expect(page.locator('.ui-chrome .ui-board strong:visible')).to_have_text(title)
             assert page.evaluate(shown) == [[title, True]], route
@@ -297,7 +302,7 @@ def test_the_world_shows_one_board_its_own_in_the_header(site, browser, width):
         clock = page.locator('.ui-chrome .ui-board:visible [data-clock]')
         expect(clock).to_have_text(re.compile(r'^\d\d:\d\d:\d\d'))
         expect(page.locator('.ui-chrome .ui-board:visible [data-at]').first).to_have_text(re.compile(r'\d'))   # "in N min" goes on
-        assert page.evaluate(shown) == [['INFO', True]] and not errors
+        assert page.evaluate(shown) == [[titles['school'], True]] and not errors
     finally:
         context.close()
 
@@ -1009,6 +1014,8 @@ def test_every_guide_floor_opens_from_its_world_route(site, browser):
 
 
 def test_shared_player_spends_stamina_and_keeps_school_progress_across_routes(site, browser):
+    lessons = runpy.run_path(str(ROOT / 'scripts/world.py'))['SCHOOL_LESSONS']
+    total = len({lesson['prompt'] for rows in lessons.values() for lesson in rows})
     page = browser.new_page(reduced_motion='reduce')
     url = site[1] + '/tools/#'
     stats = page.locator('[data-player-stats]')
@@ -1019,7 +1026,7 @@ def test_shared_player_spends_stamina_and_keeps_school_progress_across_routes(si
         answer = board.locator('[data-school-answer]').first
         answer.evaluate("(el) => { for(let p=el.parentElement;p;p=p.parentElement)if(p.tagName==='DETAILS')p.open=true }")
         answer.locator('summary').click()
-        expect(board.locator('[data-school-progress]')).to_have_text('正解 1/29')
+        expect(board.locator('[data-school-progress]')).to_have_text(f'正解 1/{total}')
         before = stats.text_content()
         answer.locator('summary').click()
         answer.locator('summary').click()
@@ -1037,7 +1044,7 @@ def test_shared_player_spends_stamina_and_keeps_school_progress_across_routes(si
         scene.get_by_role('button', name='放水ジェット', exact=False).click()
         expect(stats).to_contain_text('スタミナ 46')
         page.goto(url + 'school')
-        expect(board.locator('[data-school-progress]')).to_have_text('正解 1/29')
+        expect(board.locator('[data-school-progress]')).to_have_text(f'正解 1/{total}')
         expect(stats).to_contain_text('スタミナ 46')
         page.goto(url + 'osaka')
         scene.locator('[data-shadow-boss="true"]').dispatch_event('click')
@@ -1045,6 +1052,88 @@ def test_shared_player_spends_stamina_and_keeps_school_progress_across_routes(si
         expect(scene.locator('[data-detective-gear]')).to_contain_text('ポーカーフェイス 1/')
         scene.get_by_role('button', name='閃きロジックバースト', exact=False).click()
         expect(scene.locator('[data-detective-gear]')).to_contain_text('ポーカーフェイス 0/')
+    finally:
+        page.close()
+
+
+def test_shared_school_progress_counts_repeated_questions_once_and_reaches_full_marks(site, browser):
+    from collections import Counter
+
+    lessons = runpy.run_path(str(ROOT / 'scripts/world.py'))['SCHOOL_LESSONS']
+    prompts = [lesson['prompt'] for rows in lessons.values() for lesson in rows]
+    unique = list(dict.fromkeys(prompts))
+    duplicates = [prompt for prompt, count in Counter(prompts).items() if count > 1]
+    assert len(prompts) == 29 and len(unique) == 27  # Existing content includes the same two questions under two topics.
+    page = browser.new_page(reduced_motion='reduce')
+    url = site[1] + '/tools/#school-spot-classroom-board'
+    stats = page.locator('[data-player-stats]')
+    try:
+        page.goto(url)
+        page.locator('#school-map .ui-world-pick-grid [data-emoji]').first.click()
+        board = page.locator('[aria-label="黒板の練習問題"]')
+        answers = board.locator('[data-school-answer]')
+        assert answers.evaluate_all('(nodes) => nodes.map(n => n.dataset.schoolAnswer)') == prompts
+        assert page.locator('[data-world-shell]').evaluate('(el) => el.player.lessons') == unique
+        for solved, prompt in enumerate(duplicates, 1):
+            for index in (i for i, value in enumerate(prompts) if value == prompt):
+                answer = answers.nth(index)
+                answer.evaluate("(el) => { for(let p=el.parentElement;p;p=p.parentElement)if(p.tagName==='DETAILS')p.open=true }")
+                answer.locator(':scope > summary').click()
+                expect(board.locator('[data-school-progress]')).to_have_text(f'正解 {solved}/{len(unique)}')
+                expect(stats).to_contain_text(f'経験値 {solved}　')
+        answers.evaluate_all('(nodes) => nodes.forEach(n => n.open = true)')
+        expect(board.locator('[data-school-progress]')).to_have_text(f'正解 {len(unique)}/{len(unique)}')
+        expect(stats).to_contain_text(f'経験値 {len(unique)}　')
+        page.locator('[data-world-shell]').evaluate('(el) => el.player.rest()')  # The shared owner writes the same denominator.
+        expect(board.locator('[data-school-progress]')).to_have_text(f'正解 {len(unique)}/{len(unique)}')
+        page.reload()
+        expect(board.locator('[data-school-progress]')).to_have_text(f'正解 {len(unique)}/{len(unique)}')
+        expect(stats).to_contain_text(f'経験値 {len(unique)}　')
+    finally:
+        page.close()
+
+
+@pytest.mark.parametrize('form', ['json', 'spell'])
+def test_legacy_school_save_restores_paid_answers_without_awarding_them_twice(site, browser, form):
+    """Real exports from the pre-education shell must seed the education ledger without paying a known answer again."""
+    fixture = json.loads((ROOT / 'tests/fixtures/legacy-school-save.json').read_text(encoding='utf-8'))
+    lessons = runpy.run_path(str(ROOT / 'scripts/world.py'))['SCHOOL_LESSONS']
+    total = len({lesson['prompt'] for rows in lessons.values() for lesson in rows})
+    page = browser.new_page(reduced_motion='reduce')
+    errors = []
+    page.on('pageerror', lambda error: errors.append(str(error)))
+    url = site[1] + '/tools/#'
+    stats = page.locator('[data-player-stats]')
+    try:
+        page.goto(url + 'london')
+        city = page.locator('#cities-map')
+        city.locator('.ui-world-pick-grid [data-emoji]').first.click()
+        city.locator('[data-rpg-journal-btn]').click()
+        city.get_by_role('button', name='💾 セーブ', exact=True).click()
+        city.get_by_label('冒険データ').fill(fixture['tokens'][form])
+        city.get_by_role('button', name='読み込む', exact=True).click()
+        expect(city.get_by_text('冒険データを復元しました', exact=True)).to_be_visible()
+        city.locator('.ui-rpg-overlay .ui-rpg-close:visible').click()
+        page.goto(url + 'school-spot-classroom-board')
+        school = page.locator('#school-map')
+        school.locator('.ui-world-pick-grid [data-emoji]').first.click()
+        board = school.locator('[aria-label="黒板の練習問題"]')
+        expect(board.locator('[data-school-progress]')).to_have_text(f'正解 1/{total}')
+        expect(stats).to_contain_text('経験値 1　')
+        assert school.evaluate('(el) => el.world.load().education.lessons') == [fixture['lesson']]
+        answers = board.locator('[data-school-answer]')
+        prompts = answers.evaluate_all('(nodes) => nodes.map(n => n.dataset.schoolAnswer)')
+        answer = answers.nth(prompts.index(fixture['lesson']))
+        answer.evaluate("(el) => { for(let p=el.parentElement;p;p=p.parentElement)if(p.tagName==='DETAILS')p.open=true }")
+        answer.locator(':scope > summary').click()
+        expect(stats).to_contain_text('経験値 1　')
+        expect(board.locator('[data-school-progress]')).to_have_text(f'正解 1/{total}')
+        page.reload()
+        expect(stats).to_contain_text('経験値 1　')
+        expect(board.locator('[data-school-progress]')).to_have_text(f'正解 1/{total}')
+        assert school.evaluate('(el) => [...el.education.state.schoolSolved]') == [fixture['lesson']]
+        assert school.evaluate('(el) => el.world.load().education.lessons') == [fixture['lesson']]
+        assert not errors
     finally:
         page.close()
 

@@ -101,7 +101,7 @@ const player={exp:0,hp:base.hp,mp:base.mp,stamina:base.stamina,schoolSolved:new 
 const controllers=new Map();
 const output=shell.querySelector('[data-player-stats]');
 const school=shell.querySelector('[data-school-progress]');
-const lessons=[...shell.querySelectorAll('[data-school-answer]')].map(answer=>answer.dataset.schoolAnswer);
+const lessons=[...new Set([...shell.querySelectorAll('[data-school-answer]')].map(answer=>answer.dataset.schoolAnswer))];
 const growth=()=>globalThis.webUiWorld?.rpgLevelForExp?.(player.exp)??{level:1,bonus_hp:0,bonus_mp:0,bonus_atk:0,bonus_def:0};
 const wisdom=()=>base.wisdom+(growth().bonus_wisdom??0);
 const survey=shell.querySelector('#tokyo-survey');
@@ -260,7 +260,7 @@ route();tellStars();syncRelics();
 """
 
 # The header leads; it runs after the world's engine (world.js binds every board and 🌐 as it loads).
-# 📟 One board: while the world shows, the open space's own board (TRAVEL, INFO, PARALLEL: its clock, "in N min", its gauge) stands in
+# 📟 One board: while the world shows, the open space's own title, clock, "in N min" and gauge stand in
 # the common header's board's place; that board steps aside and comes back when another tool or space opens.
 # 🌐 One 🌐, the header's: every world follows it (ui-lang), now and on each change; their own 🌐 is hidden here (CSS).
 HEADER_JS = r"""

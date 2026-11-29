@@ -751,11 +751,11 @@ function localModel(runtime){
  // Only an actual question loads the model; concurrent generation is already guarded by busy.
  const wasm=runtime.wllama+"wasm/wllama.wasm",lib=()=>import(runtime.wllama+"index.js"),
   load=async show=>{
-    show("⏳ 🤖 llama.cpp…");
+    show("⏳ 🤖 llama.cpp…",{});             // show(text, gauge): {} at work, {value, max} how far — only while it loads
     const {Wllama}=await lib(),engine=new Wllama({default:wasm});
     try{
      await engine.loadModelFromUrl(runtime.model,{n_ctx:2048,progressCallback:({loaded,total})=>
-      show(`⏳ 🤖 ${total?Math.round(100*loaded/total):0}% · ${Math.round(loaded/2**20)} / ${Math.round(total/2**20)} MB`)});
+      show(`⏳ 🤖 ${total?Math.round(100*loaded/total):0}% · ${Math.round(loaded/2**20)} / ${Math.round(total/2**20)} MB`,{value:loaded,max:total})});
     }catch(error){await engine.exit?.();throw error}
     return llm=engine;
   };
@@ -829,7 +829,8 @@ const generateAnswer=localModel(cfg.runtime);
 async function ask(text,reply){
  const messages=JSON.parse(await python("ask_messages",[text],{place:place()}));    // ⚖️ Jev picks the 🔌 MCP tools the model may call
  const tools={list:JSON.parse(await python("ask_tools")),call:async(name,args)=>{reply.text(`🔧 /${name} …`);return JSON.parse(await python("ask_call",[name,args]))}};
- const {output,tokens,seconds,llm}=await generateAnswer(messages,s=>reply.text(s),256,tools);
+ const {output,tokens,seconds,llm}=await generateAnswer(messages,(s,gauge)=>{reply.text(s);   // 🤖 while the model loads, the status line and its gauge say how far too
+   if(gauge||said.model)status({model:gauge?s:"",gauge})},256,tools).finally(()=>{if(said.model)status({model:""})});
  return python("ask_html",[output,tokens,seconds],
      {threads:llm.isMultithread()?navigator.hardwareConcurrency:1,webgpu:llm.isSupportWebGPU()});
 }
@@ -839,7 +840,11 @@ const place = () => { const view = globalThis.uiViews && document.getElementById
     about: view ? JSON.parse(view.dataset.about || "[]") : [$('meta[name="description"]')?.content].filter(Boolean),
     sections: [...document.querySelectorAll(".ui-chrome .ui-world-spots [data-here] a[data-head]")].map((a) => [a.textContent, a.getAttribute("href")])}); };
 chat.respond = (text, reply) => /^\/ask(\s|$)/i.test(text.trim()) ? ask(text, reply) : python("reply_html",[text],{place:place()});
-const status = ({python}) => chat.status(python);
+// ⏳ The status line (its first sign shows on 💬 itself): 🐍 as it starts (a gauge with no number: how far is not known), and while 🤖 the
+// model loads, how far that is (a gauge with its numbers).
+const said = {python: talk.querySelector("[data-chat-status]").textContent, model: "", gauge: undefined};
+const status = (part) => { Object.assign(said, part);
+  chat.status(said.model || said.python, said.model ? said.gauge : said.python.startsWith("⏳") ? {} : undefined); };
 const box = talk.querySelector("[data-chat-input]");
 for (const type of ["pointerdown", "keydown"]) box.addEventListener(type, () => generateAnswer.warmRuntime(), {once: true});
 // Opening the header chat may start the Python worker, never the model.
@@ -1073,14 +1078,17 @@ def place_built(built: Path, routes: dict[str, str], mapped: Path) -> set[str]:
     """🧰 Place a repository's built site under ``mapped``: each file goes to the folder of the longest ``routes`` prefix it is under
     (``{'': 'tools/slide-studio/', 'tools/': 'tools/browser-tools/'}``), and the links between them, a web manifest's shortcuts and
     scope follow the move. Returns the routes the build has no page (index.html) for: their files stay with the route above, so the
-    others are placed (⏸ for that card only); a page that only forwards (meta refresh) is left out."""
+    others are placed (⏸ for that card only); a page that only forwards (meta refresh) is left out, and so is a page no card names
+    (a second address of the same tool: Ironmate's slides/): the site publishes two pages, so a link to it leads to its card's."""
     if '' not in routes:
         raise ValueError('a build places its root somewhere (routes has "")')
     missing = {page for page in routes if not (built / page / 'index.html').is_file()}
     routes = {page: folder for page, folder in routes.items() if not page or page not in missing}
-    order = sorted(routes, key=len, reverse=True)
+    order, pages = sorted(routes, key=len, reverse=True), {page + 'index.html' for page in routes}
     def moved(path: str) -> str:
         prefix = next(prefix for prefix in order if path.startswith(prefix))
+        if (path.endswith('/') and (built / path / 'index.html').is_file() and path not in routes) or (path.endswith('.html') and path not in pages):
+            return routes[prefix] + ('' if path.endswith('/') else 'index.html')          # 🧰 an unnamed page: its card's page
         return routes[prefix] + path[len(prefix):]
     def link(source: str, url: str) -> str:
         parts = urlsplit(url)
@@ -1098,7 +1106,7 @@ def place_built(built: Path, routes: dict[str, str], mapped: Path) -> set[str]:
             continue
         source = path.relative_to(built).as_posix()
         page = path.read_text(encoding='utf-8') if path.suffix == '.html' else ''
-        if _FORWARD_ONLY.search(page):
+        if _FORWARD_ONLY.search(page) or path.suffix == '.html' and source not in pages:
             continue
         target = mapped / moved(source)
         target.parent.mkdir(parents=True, exist_ok=True)

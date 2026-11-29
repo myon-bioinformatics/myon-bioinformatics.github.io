@@ -51,12 +51,16 @@ speaker, conversation, question, choices, answer and explanation; they do not cl
 
 The 🏆 study log keeps a cross-floor checklist and arrows, rank, XP, drops, chests and quizzes. It disappears outside the
 profile's floors. In the unified screen, education binds to `shell.player` and contributes experience to that same protagonist.
-The existing `SCHOOL_LESSONS` blackboard bank still uses `schoolSolved` and the existing lesson IDs. The additional chest
-quizzes have their own completion IDs, so they do not change the RPG revival-spell catalogue.
+The existing `SCHOOL_LESSONS` blackboard bank still uses `schoolSolved` and the existing lesson IDs. Its 29 displayed rows
+contain 27 distinct prompts: a repeated question under another topic earns experience once, and both shared and education
+progress can reach 27/27. The additional chest quizzes have their own completion IDs, so they do not change the RPG
+revival-spell catalogue.
 
 `ui-world:<map-id>` continues to own the bag and preferences. Its `education` value is `{version: 1, claimed: [], done: [],
 lessons: []}`: first-acquired spot fragments, solved quiz fragments and solved blackboard prompts. Only current catalogue IDs
-are restored. Old education caches with `bag`/`done` are read too. Completion and earned XP remain after removing an item;
+are restored. Blackboard answers restored by an existing RPG save are copied into the local lesson ledger as already
+rewarded, so answering them again or reloading cannot grant that experience twice. Old education caches with `bag`/`done`
+are read too. Completion and earned XP remain after removing an item;
 item-dependent dialogue and locks use the bag's current contents. The cache is local to this browser and is not a server record.
 
 The map's small `el.world` controller owns `floor()`, `where()`, `open(fragment)`, `close()`, `bag.has(id)`, `bag.take(id, on)`,

@@ -2024,7 +2024,9 @@ class ReverseLondonRpgBrowserTests(unittest.TestCase):
         correct.locator('summary').click()
         correct.locator('summary').click()
         self.assertEqual(school.evaluate('e => e.education.state.exp'), 46)
-        self.assertEqual(page.evaluate("document.querySelector('[data-world-shell]').player.lessons.length"), sum(map(len, W.SCHOOL_LESSONS.values())))
+        prompts = [lesson['prompt'] for rows in W.SCHOOL_LESSONS.values() for lesson in rows]
+        self.assertEqual(page.evaluate("document.querySelector('[data-world-shell]').player.lessons"), list(dict.fromkeys(prompts)))
+        self.assertEqual(school.locator('[data-school-answer]').evaluate_all('(nodes) => nodes.map(n => n.dataset.schoolAnswer)'), prompts)
         school.locator('.ui-sheet-close:visible').click()
         school.locator('.ui-world-goto').select_option('#world:meadow')
         page.wait_for_function("document.querySelector('[data-world-shell]').dataset.worldRoute === 'world'")

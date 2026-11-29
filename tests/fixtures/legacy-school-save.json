@@ -1,0 +1,14 @@
+{
+  "schema": "world-legacy-school-save/1",
+  "source": {
+    "revision": "9fbb2a71d32482cc2e21b15b5404b5a695bcd78b",
+    "tree": "cb15d612f0d0974a496ba7f15f2db63a24354987",
+    "equivalent_main": "3c79c6d07db9b92a4b6881a297e1ebfd2eb923a8",
+    "method": "Render world_shell.document, answer the first blackboard question, then export JSON and revival spell from London in Chromium."
+  },
+  "lesson": "PySaiyanWeBoo（PSWB）が戦闘や回復ゲージ表現に採用している最大6個のモチーフは何？",
+  "tokens": {
+    "json": "f2h7InZlcnNpb24iOjYsIndvcmxkIjoiY2l0aWVzIiwiZGF0YSI6eyJzdGFtaW5hIjo0OCwiZXhwIjoxLCJnb2xkIjowLCJocCI6NDAsIm1wIjoxOCwic2VlZCI6MjAyNjExMjYsInF1aXpJZHgiOjAsImJvdWdodENvdW50IjowLCJoZWFsZWRDb3VudCI6MCwic2Nob29sU29sdmVkOlB5U2FpeWFuV2VCb2_vvIhQU1dC77yJ44GM5oim6ZeY44KE5Zue5b6p44Ky44O844K46KGo54--44Gr5o6h55So44GX44Gm44GE44KL5pyA5aSnNuWAi-OBruODouODgeODvOODleOBr-S9le-8nyI6MSwidmlzaXRlZEZsb29yczpsb25kb24iOjF9fQ",
+    "spell": "りもびきた えろすうちすあ あああちあ\nあああさあ おむおぞさちの あああああ\nあああああ あおあああああ あむあああ\nあああああ あああああああ あああああ\nあああああ あああああああ あああああ\nあ"
+  }
+}
