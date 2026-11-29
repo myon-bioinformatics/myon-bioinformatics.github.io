@@ -299,7 +299,7 @@ add_site_chrome(page, 'index.html', {'🔗': {'label': 'リンク', 'label_en': 
 ![Tools の共通ヘッダー：☰（このページと見出し）で ☆ を付け、⭐ に並び、🌐 を English にして次の道具へ移っても両方が引き継がれ、⭐ から見出しへ戻る（Chromium 560×480）](docs/evidence/tools-chrome.gif)
 
 🗓️ 2026-11-27 · `python tests/world_browser.py ToolChromeTests` writes `test-results/tools-chrome/tools-chrome-star-and-language-<UTC>.gif`; copy the newest one to `docs/evidence/tools-chrome.gif` to update this.
-![ドア to ドア：フッターの 🚪 プルダウンで GIF工房 → 流れの実験室、ブラウザの「戻る」でも表示が付いてきて、同じドアをもう一度開け、見出し 2 つ下の「🪐 仮想・拡張エリア › 🏫 学校」へ。そこから 🛗 で「🌍 村 › 🌲 森」「🗼 パラレル東京」へ動くと 🚪 の表示も付いてきて、🏠 でカードへ（Chromium 560×480）](docs/evidence/door-to-door.gif)
+![ドア to ドア：フッターの 🚪 プルダウンで GIF工房 → 流れの実験室、ブラウザの「戻る」でも表示が付いてきて、同じドアをもう一度開け、見出し 2 つ下の「🪐 › 🏫 学校」（狭い画面では見出しは絵文字だけ）へ。そこから 🛗 で「🌍 村 › 🌲 森」「🗼 パラレル東京」へ動くと 🚪 の表示も付いてきて、🏠 でカードへ（Chromium 560×480）](docs/evidence/door-to-door.gif)
 
 🗓️ 2026-11-29 · `uv run --locked --only-group browser python -m pytest tests/test_site.py -k door_to_door` writes `test-results/door-to-door/door-to-door-pulldown-<UTC>.gif`（`docs/evidence/door-to-door.gif` へコピー）。
 部品は PySaiyanWeBoo（`component_parts('chrome' | 'door' | 'gaze-avatar')`・`door_html(foot=True)`・`add_part`・`stamp_page_size`）、ポートフォリオ側は指定だけ：`scripts/project_pages.py`（`tools_site` / `front_doors` / `add_site_chrome`）。同じテストが、どの道具を開いてもヘッダーとフッターの位置・文字・余白が 🏠 と同じであることも確かめます（道具の CSS が共通部分に漏れない）。
@@ -369,7 +369,7 @@ uv run --locked --only-group browser python -m pytest tests/test_flow_lab.py -k 
 
 ### 🌍 ワールド
 
-**🌍 ワールド**は [1 つの画面のパネル](https://myon-bioinformatics.github.io/tools/#worlds) です。フッターの 🛗 1 つで、エリアも階も移動します。一覧は「エリア › 階」で、どのエリアにいても同じです（例：`🌍 村 › 🌲 森`、`🏫 学校 › 校庭`、`🗼 パラレル東京`）。エリアは村（`#world`）、学校（`#school`）、パラレル東京（`#tokyo`）、Reverse London（`#london`）、Fake Paris（`#paris`）、せやかて大阪（`#osaka`）、聖地ナゴヤ（`#nagoya`）、カメラ（`#camera`）です。この一覧は `scripts/world_shell.py` の `places()` 1 か所（`SPACES` と各ワールドの階）から作り、🪐 のカードのリンクも同じ一覧なので、🚪 にも同じ名前で並びます。ワールドの上部には、エリアや道具の一覧を別に持ちません。ページを読み直さず、直リンクやブラウザの「戻る」でも空間を切り替えられます。⭐ はヘッダーの 1 つだけです。各空間の ☰ で ☆ を付けた場所は「エリア › 場所」（例：`🗼 パラレル東京 › 神田`）として道具や見出しと同じ ⭐ に並び、そこで ★ を外せば空間の ☆ も外れます（PySaiyanWeBoo の `ui-chrome-fav`）。村のRPGや街の範囲指定、フェイクパリの消防ヒーロー活動（定型会話・ドロップ/宝箱・消火ミッション・緑化）、せやかて大阪の西の名探偵調査（定型会話・ドロップ/宝箱・シャドウ現場検証・ロジックバースト・緑化）など、その場の操作は各空間に残しています。
+**🌍 ワールド**は [1 つの画面のパネル](https://myon-bioinformatics.github.io/tools/#worlds) です。フッターの 🛗 1 つで、エリアも階も移動します。一覧は「エリア › 階」で、どのエリアにいても同じです（例：`🌍 村 › 🌲 森`、`🏫 学校 › 校庭`、`🗼 パラレル東京`）。🌐 を切り替えると一覧も 11 言語で読めます（`🌍 Village › 🌲 Forest`。階の名前は `scripts/world.py` の `WORLD_TEXT`）。エリアは村（`#world`）、学校（`#school`）、パラレル東京（`#tokyo`）、Reverse London（`#london`）、Fake Paris（`#paris`）、せやかて大阪（`#osaka`）、聖地ナゴヤ（`#nagoya`）、カメラ（`#camera`）です。この一覧は `scripts/world_shell.py` の `places()` 1 か所（`SPACES` と各ワールドの階）から作り、🪐 のカードのリンクも同じ一覧なので、🚪 にも同じ名前で並びます。ワールドの上部には、エリアや道具の一覧を別に持ちません。ページを読み直さず、直リンクやブラウザの「戻る」でも空間を切り替えられます。⭐ はヘッダーの 1 つだけです。各空間の ☰ で ☆ を付けた場所は「エリア › 場所」（例：`🗼 パラレル東京 › 神田`）として道具や見出しと同じ ⭐ に並び、そこで ★ を外せば空間の ☆ も外れます（PySaiyanWeBoo の `ui-chrome-fav`）。村のRPGや街の範囲指定、フェイクパリの消防ヒーロー活動（定型会話・ドロップ/宝箱・消火ミッション・緑化）、せやかて大阪の西の名探偵調査（定型会話・ドロップ/宝箱・シャドウ現場検証・ロジックバースト・緑化）など、その場の操作は各空間に残しています。
 
 **🐉 竜と秘宝**で、竜のいるフロアの宝箱と竜からもらえる秘宝の場所、取得条件、収集状況を確認できます。宝箱を開けたり竜との絆を最大まで深めたりすると、取得済みになります。聖地ナゴヤでは 🛗 から名古屋の街歩きへ移動できます。[ワールド探索ガイド](docs/world-guide.md)
 
