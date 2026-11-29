@@ -751,11 +751,11 @@ function localModel(runtime){
  // Only an actual question loads the model; concurrent generation is already guarded by busy.
  const wasm=runtime.wllama+"wasm/wllama.wasm",lib=()=>import(runtime.wllama+"index.js"),
   load=async show=>{
-    show("⏳ 🤖 llama.cpp…");
+    show("⏳ 🤖 llama.cpp…",{});             // show(text, gauge): {} at work, {value, max} how far — only while it loads
     const {Wllama}=await lib(),engine=new Wllama({default:wasm});
     try{
      await engine.loadModelFromUrl(runtime.model,{n_ctx:2048,progressCallback:({loaded,total})=>
-      show(`⏳ 🤖 ${total?Math.round(100*loaded/total):0}% · ${Math.round(loaded/2**20)} / ${Math.round(total/2**20)} MB`)});
+      show(`⏳ 🤖 ${total?Math.round(100*loaded/total):0}% · ${Math.round(loaded/2**20)} / ${Math.round(total/2**20)} MB`,{value:loaded,max:total})});
     }catch(error){await engine.exit?.();throw error}
     return llm=engine;
   };
@@ -829,7 +829,8 @@ const generateAnswer=localModel(cfg.runtime);
 async function ask(text,reply){
  const messages=JSON.parse(await python("ask_messages",[text],{place:place()}));    // ⚖️ Jev picks the 🔌 MCP tools the model may call
  const tools={list:JSON.parse(await python("ask_tools")),call:async(name,args)=>{reply.text(`🔧 /${name} …`);return JSON.parse(await python("ask_call",[name,args]))}};
- const {output,tokens,seconds,llm}=await generateAnswer(messages,s=>reply.text(s),256,tools);
+ const {output,tokens,seconds,llm}=await generateAnswer(messages,(s,gauge)=>{reply.text(s);   // 🤖 while the model loads, the status line and its gauge say how far too
+   if(gauge||said.model)status({model:gauge?s:"",gauge})},256,tools).finally(()=>{if(said.model)status({model:""})});
  return python("ask_html",[output,tokens,seconds],
      {threads:llm.isMultithread()?navigator.hardwareConcurrency:1,webgpu:llm.isSupportWebGPU()});
 }
@@ -839,7 +840,11 @@ const place = () => { const view = globalThis.uiViews && document.getElementById
     about: view ? JSON.parse(view.dataset.about || "[]") : [$('meta[name="description"]')?.content].filter(Boolean),
     sections: [...document.querySelectorAll(".ui-chrome .ui-world-spots [data-here] a[data-head]")].map((a) => [a.textContent, a.getAttribute("href")])}); };
 chat.respond = (text, reply) => /^\/ask(\s|$)/i.test(text.trim()) ? ask(text, reply) : python("reply_html",[text],{place:place()});
-const status = ({python}) => chat.status(python);
+// ⏳ The status line (its first sign shows on 💬 itself): 🐍 as it starts (a gauge with no number: how far is not known), and while 🤖 the
+// model loads, how far that is (a gauge with its numbers).
+const said = {python: talk.querySelector("[data-chat-status]").textContent, model: "", gauge: undefined};
+const status = (part) => { Object.assign(said, part);
+  chat.status(said.model || said.python, said.model ? said.gauge : said.python.startsWith("⏳") ? {} : undefined); };
 const box = talk.querySelector("[data-chat-input]");
 for (const type of ["pointerdown", "keydown"]) box.addEventListener(type, () => generateAnswer.warmRuntime(), {once: true});
 // Opening the header chat may start the Python worker, never the model.
