@@ -19,7 +19,7 @@
     "tools/worlds/world.js": "34d4367dc57146d4db125fd391d472695a81a83fdd267bd2b75ef86b513bbdef",
     "tools/worlds/london-dragon.json": "96f1b4efbd5a900459688403900cd385bf600987e8f76023f2a7d538f9ed133b",
     "tools/worlds/london-dragon.png": "2478a91c5d1c6cb04255b8247ca879f08f6a9ba30051bdb743f14a8a4a6429a9",
-    "tools/chat/sources.json": "4e9b7d0162d31dceb3ce6c264cbcd3131859ce019fa159cf30509b2605ed36bb"
+    "tools/chat/sources.json": "ffb9d4614f768cb0d024ce0f44a5269cabe2295b280ac79c6bd6c77058e10a48"
   },
   "pages": {
     "tools/html-import/#html-import": "04b3ca7a0b16af924711a1806c6aba0d1bbb9110e06cf42a70a4466a6e8b50f7",

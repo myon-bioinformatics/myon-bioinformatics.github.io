@@ -616,8 +616,8 @@ def _size(size: int) -> str:
     return f'{size} B' if size < 1024 else f'{size / 1024:.1f} KB' if size < 1024 ** 2 else f'{size / 1024 ** 2:.1f} MB'
 
 
-def _blob(index: dict, name: str, path: str) -> str:
-    return f'https://github.com/{index.get("owner", OWNER)}/{name}/blob/{index["commits"].get(name, "HEAD")}/{quote(path)}'
+def _file_links(index: dict, name: str, path: str) -> dict[str, str]:
+    return cli_args.github_links(f'{index.get("owner", OWNER)}/{name}', ref=index["commits"].get(name, "HEAD"), path=path)
 
 
 def _index_note(index: dict, repo: str | None = None) -> str:
@@ -649,7 +649,7 @@ def find_reply(index: dict | None, words=(), repo=None, kind=None) -> str:
         return '\n\n'.join(part for part in (f'🔎 {label}: 0 件（索引内）', note,
                             f'📦 リポジトリ: {", ".join(near)} → `/find --repo {near[0]}`' if near else '') if part)
     repos = sorted({name for name, _, _ in hits}, key=str.lower)
-    rows = [[f'📦 {name}', f'[{path}]({_blob(index, name, path)})', _size(size), ''.join(KINDS[k] for k in kinds_of(name, path))]
+    rows = [[f'📦 {name}', f'[{path}]({_file_links(index, name, path)["blob"]})', _size(size), ''.join(KINDS[k] for k in kinds_of(name, path))]
             for name, path, size in hits[:FIND_ROWS]]
     more = f'（上位 {FIND_ROWS} 件）' if len(hits) > FIND_ROWS else ''
     return '\n\n'.join(part for part in (f'🔎 {label}: {len(hits)} 件 · 📦 {len(repos)} リポジトリ{more}', note,
@@ -710,15 +710,15 @@ def show_reply(index: dict | None, target: str, fetch=None) -> str:
         return '\n\n'.join(part for part in (f'❓ 記録にない: `{target}`', _index_note(index, name),
                             f'🔎 近いもの: `/show {near[0][0]}/{near[0][1]}`' if near else '') if part)
     name, path, size = found
+    links = _file_links(index, name, path)
     if size > SHOW_MAX:
-        return f'🐘 {_size(size)} は大きすぎる（{_size(SHOW_MAX)} まで）→ [GitHub で開く]({_blob(index, name, path)})'
-    commit = index['commits'].get(name, 'HEAD')
-    url = f'https://raw.githubusercontent.com/{index.get("owner", OWNER)}/{name}/{commit}/{quote(path)}'
+        return f'🐘 {_size(size)} は大きすぎる（{_size(SHOW_MAX)} まで）→ [GitHub で開く]({links["blob"]})'
+    commit = index["commits"].get(name, "HEAD")
     try:
-        text = (fetch or _STATE['fetch'] or _fetch)(url)
+        text = (fetch or _STATE['fetch'] or _fetch)(links['raw'])
     except Exception as exc:
-        return f'⏸ 読めない（{type(exc).__name__}）→ [GitHub で開く]({_blob(index, name, path)})'
-    return '\n\n'.join([f'### 👀 [{name}/{path}]({_blob(index, name, path)})',
+        return f'⏸ 読めない（{type(exc).__name__}）→ [GitHub で開く]({links["blob"]})'
+    return '\n\n'.join([f'### 👀 [{name}/{path}]({links["blob"]})',
                         f'📦 {name} @ {commit[:7]} · {_size(size)} · ' + ''.join(KINDS[k] for k in kinds_of(name, path)),
                         summarize(path, text)])
 
@@ -756,10 +756,9 @@ def concepts(index: dict | None = None, fetch=None) -> dict:
     for name, path, size in index['files']:
         if not re.search(r'(^|/)concepts[-_][^/]*\.json$', path) or size > SHOW_MAX:
             continue
-        commit = index['commits'].get(name, 'HEAD')
         try:
             data = json.loads((fetch or _STATE['fetch'] or _fetch)(
-                f'https://raw.githubusercontent.com/{index.get("owner", OWNER)}/{name}/{commit}/{quote(path)}'))
+                _file_links(index, name, path)["raw"]))
         except Exception:
             continue
         if not isinstance(data, dict) or data.get('schema') != otl.CONCEPT_SCHEMA or not isinstance(data.get('concepts'), dict):
@@ -779,6 +778,7 @@ def concepts(index: dict | None = None, fetch=None) -> dict:
             corpus['names'].setdefault(concept, []).extend(c for c in called if isinstance(c, str))
         for kind, order in (data.get('name_basis') or {}).items():       # 絵文字略称: [同じ, 代用, …] — the strongest first
             corpus['name_basis'].setdefault(kind, [b for b in order if isinstance(b, str)])
+        commit = index['commits'].get(name, 'HEAD')
         corpus['sources'].append(f'{name}/{path}@{commit[:7]}')
     _STATE['concepts'] = (key, corpus)
     return corpus
@@ -975,7 +975,8 @@ def olnm_reply(text: str, index: dict | None = None) -> str:
     index = _STATE['index'] if index is None else index
     argv = text.split()
     commit = ((index or {}).get('commits') or {}).get('OneLaunchNumerousModules', 'HEAD')
-    install = _code(f'curl -fsSL https://raw.githubusercontent.com/{OWNER}/OneLaunchNumerousModules/{commit}/olnm.py -o ~/.olnm.py'
+    url = cli_args.github_links(f'{OWNER}/OneLaunchNumerousModules', ref=commit, path='olnm.py')['raw']
+    install = _code(f'curl -fsSL {url} -o ~/.olnm.py'
                     " && echo 'eval \"$(python3 ~/.olnm.py init)\"' >> ~/.bashrc", 'sh')
     if not argv or argv == ['ls']:
         counts = {}
