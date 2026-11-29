@@ -1,28 +1,14 @@
 {
-  "schema": "web-ui-generated/2",
+  "schema": "web-ui-generated/3",
   "generator": "pysaiyanweboo (pyproject.toml pages group)",
-  "commit": "2ef848d927f574040f0ae443dd4d44ca02208b10",
+  "commit": "0c7a0311fc4b7281f0604723b33dc311fac241af",
   "outputs": {
     "tools/vendor/web-ui/js/navigation.js": "b748512a224685c732db837ebe0738c647c5a8c512f238d75fbc954c1c0a5f35",
     "tools/vendor/web-ui/js/ui.js": "ea6be1679a9798e968ad4eeca4883aedbbbddc82acd8ae15b9059a6617edd371",
     "tools/vendor/web-ui/js/records.js": "81d2569f5ff8e8e406770e52acc755184d5822c14bd468ddf9c39d483db8c532",
     "tools/vendor/web-ui/js/coordinates.js": "bccdb17d745eabe3d843f646078f63a342b26e20c016377a7d6bf2466085c900",
     "tools/vendor/web-ui/js/async-task.js": "1f56f1937971305f1ca9833af27e4f805b9f84cd7cd39af89fbda8493caf98b0",
-    "tools/vendor/web-ui/css/bundle.css": "aa4de9c2ad846b71d97bdf78124ca728c2d712bc4a57dd5f324543a0ad1ee13f",
-    "tools/vendor/web-ui/css/core.css": "81ea7537174e19e967a7984be3f28e745bb93a0a69fd6a16f971be5b1b289116",
-    "tools/html-import/extract.mjs": "09602fc4b02d21ed9a5981569069e92ecfd160adca421f1363aa4120dee4c072",
-    "tools/worlds/world.css": "9d21c26e50611033568788e10c1dec68af201faacaf3d6637420d83ba98f97ed",
-    "tools/worlds/world.js": "3a224fac48d41952f59afff6e87c47872a8696d10150341aea44d5417c9087fd",
-    "tools/worlds/london-dragon.json": "96f1b4efbd5a900459688403900cd385bf600987e8f76023f2a7d538f9ed133b",
-    "tools/worlds/london-dragon.png": "2478a91c5d1c6cb04255b8247ca879f08f6a9ba30051bdb743f14a8a4a6429a9",
-    "tools/chat/sources.json": "ffb9d4614f768cb0d024ce0f44a5269cabe2295b280ac79c6bd6c77058e10a48"
-  },
-  "pages": {
-    "tools/html-import/#html-import": "4184ca11a2593e3b754ce367547942018a815f84872edef013ccc9ed93a55992",
-    "tools/#maps": "9c6283df3b4f9c4ad2e40e76dfdc339418b1bbecef6eb528bbb7b9c518b467b3",
-    "tools/#worlds": "0e98b5c1e7e17416de3a401e347ff6e1467fecc6dd08b28b7bbbf3ed79fbd1f9",
-    "tools/#test-report": "11cff5fcfa0827c150efd59dd181d1abdc88c0c85ba6c8ebf1217e92bdc3162a",
-    "tools/#chat": "6c311ea0ff4c62ea6e61a634339d503b62724d9850728a415fa2a5efd01da053",
-    "tools/#gif": "969e432932dba2fcc479158da2c6a9bcba2f0f67e5712fcc32e69df14513485e"
+    "tools/vendor/web-ui/css/bundle.css": "8117c14a8084c246a7580bedfb1062a439518f1170f9609cc8a6d4839e9e1568",
+    "tools/vendor/web-ui/css/core.css": "81ea7537174e19e967a7984be3f28e745bb93a0a69fd6a16f971be5b1b289116"
   }
 }
