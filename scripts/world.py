@@ -7582,13 +7582,13 @@ def _nagoya_spec() -> dict[str, Any]:
     return {
         "schema": WORLD_SCHEMA,
         "id": "nagoya",
-        "title": "聖地ナゴヤ (World of Nagoya)",
+        "title": "世界の尾張 (World of Owari)",
         "zoom_max": 4,
         "names": "dots",
         "mark_scale": [1.5, 1.5],
         "avatars": ["🧢", "🙂", "🧳", "🚶", "🎒", "🐱", "🐶", "🦊", "🐼", "🐲", "⚾", "📣"],
         "tools": {
-            "🏯": {"label": "聖地ナゴヤ", "label_en": "Holy Nagoya", "spots": ["nagoya-dome", "nagoya-castle", "nagoya-station"]},
+            "🏯": {"label": "世界の尾張", "label_en": "World of Owari", "spots": ["nagoya-dome", "nagoya-castle", "nagoya-station"]},
             "⚾": {"label": "応援スポット", "label_en": "Cheer Spots", "spots": ["nagoya-farm-ballpark", "nagoya-aeon-mall", "nagoya-npc-ouendan", "nagoya-npc-boy"]},
         },
         "board": {
