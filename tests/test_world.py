@@ -2131,6 +2131,20 @@ class NagoyaRpgTests(unittest.TestCase):
         self.assertIn("dome-patron", badge_ids)
         self.assertIn("aeon-shopper", badge_ids)
 
+    def test_every_deed_the_game_can_complete_is_a_save_field(self):
+        """state.helpedDeeds is filled by an NPC's help action (npc.help.deed_id) and by a purchase deed that only rpg.deeds declares
+        (on_purchase); the save layout must name every one of them or a save made after that deed is refused on restore."""
+        rpg = W.world_validate(W.example_data("nagoya"))["rpg"]
+        declared = [d["id"] for d in rpg["deeds"]]
+        helped = {n["help"]["deed_id"] for n in rpg["npcs"].values() if "help" in n}
+        purchased = {d["id"] for d in rpg["deeds"] if d.get("on_purchase")}
+        self.assertEqual(len(declared), len(set(declared)))
+        self.assertEqual(purchased, {"mall-shopping"})
+        self.assertFalse(purchased & helped, "a purchase deed has no help action: only rpg.deeds names it")
+        self.assertLessEqual(helped, set(declared))
+        self.assertEqual(set(declared), helped | purchased)
+        self.assertIn("...(rpg.deeds||[]).map(d=>d.id)", W.rpg_module("records.js"))
+
     def test_fan_fame_rank_thresholds(self):
         self.assertEqual(W.rpg_fan_fame_rank(0)["rank"], "見習いファン")
         self.assertEqual(W.rpg_fan_fame_rank(0)["emoji"], "🥉")

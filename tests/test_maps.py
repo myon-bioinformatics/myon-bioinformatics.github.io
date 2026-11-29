@@ -1095,6 +1095,94 @@ def test_nagoya_ticket_with_optional_recovery(site, browser, hp, stamina, gold, 
         page.close()
 
 
+def _open_nagoya_save_tab(page, scene):
+    scene.locator('[data-rpg-journal-btn]').click()
+    scene.get_by_role('button', name='💾 セーブ').click()
+    return scene.get_by_role('textbox', name='冒険データ')
+
+
+def test_nagoya_purchase_deed_survives_save_and_restore(site, browser):
+    """The mall deed is only in rpg.deeds (on_purchase), not in any npc.help: a save made after the purchase must still be accepted."""
+    import pysaiyanweboo as ui
+
+    page = browser.new_page(reduced_motion='reduce')
+    url = site[1] + '/tools/#'
+    scene = page.locator('#nagoya-map')
+    try:
+        page.goto(url + 'nagoya')
+        scene.locator('.ui-world-pick-grid [data-emoji]').first.click()
+        box = _open_nagoya_save_tab(page, scene)
+        scene.get_by_text('セーブ文字列を作る', exact=True).click()
+        start = ui.save_state(box.input_value())
+        start['data']['gold'] = 500                                   # enough for the shop
+        box.fill(ui.save_text(start))
+        scene.get_by_role('button', name='読み込む').click()
+        expect(scene.get_by_role('status').filter(has_text='冒険データを復元しました')).to_be_visible()
+        scene.locator('.ui-rpg-journal-card .ui-rpg-close').click()
+        page.goto(url + 'nagoya-spot-nagoya-aeon-mall')
+        scene.locator('#nagoya-spot-nagoya-aeon-mall .ui-rpg-sheet-btn').click()
+        scene.locator('.ui-rpg-card').get_by_role('button', name='🛒 おみせ').click()
+        shop = scene.locator('.ui-rpg-card[aria-label="モール店員ナミのお店"]')
+        shop.locator('.ui-rpg-row:has-text("ナゴヤエナジースカッシュ") button:has-text("かう")').click()
+        expect(scene.locator('[data-rpg-fame-text]')).to_contain_text('知名度 15pt')
+        shop.get_by_role('button', name='とじる', exact=True).click()
+        box = _open_nagoya_save_tab(page, scene)
+        scene.get_by_text('セーブ文字列を作る', exact=True).click()
+        saved = ui.save_state(box.input_value())
+        assert saved['data']['deed:mall-shopping'] == 1
+        token = box.input_value()
+        # a new visit: nothing is done yet, then the saved string brings the deed (and its fame) back
+        page.goto(url + 'camera')
+        page.reload()
+        page.goto(url + 'nagoya')
+        picker = scene.locator('.ui-world-pick-grid [data-emoji]').first
+        if picker.is_visible():
+            picker.click()
+        box = _open_nagoya_save_tab(page, scene)
+        box.fill(token)
+        scene.get_by_role('button', name='読み込む').click()
+        expect(scene.get_by_role('status').filter(has_text='冒険データを復元しました')).to_be_visible()
+        expect(scene.get_by_role('status').filter(has_text='復元できません')).to_have_count(0)
+        scene.locator('.ui-rpg-journal-card .ui-rpg-close').click()
+        expect(scene.locator('[data-rpg-fame-text]')).to_contain_text('知名度 15pt')
+        box = _open_nagoya_save_tab(page, scene)
+        scene.get_by_text('セーブ文字列を作る', exact=True).click()
+        assert ui.save_state(box.input_value())['data']['deed:mall-shopping'] == 1
+    finally:
+        page.close()
+
+
+def test_nagoya_save_accepts_every_declared_deed(site, browser):
+    """Every id in rpg.deeds (help actions and purchase deeds alike) is a field of the save, so a save with all of them is restored."""
+    import pysaiyanweboo as ui
+
+    import importlib.util
+    spec = importlib.util.spec_from_file_location('portfolio_world', ROOT / 'scripts/world.py')
+    world = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(world)
+    deed_ids = [d['id'] for d in world.example_data('nagoya')['rpg']['deeds']]
+    assert 'mall-shopping' in deed_ids and len(deed_ids) == len(set(deed_ids))
+    page = browser.new_page(reduced_motion='reduce')
+    url = site[1] + '/tools/#'
+    scene = page.locator('#nagoya-map')
+    try:
+        page.goto(url + 'nagoya')
+        scene.locator('.ui-world-pick-grid [data-emoji]').first.click()
+        box = _open_nagoya_save_tab(page, scene)
+        scene.get_by_text('セーブ文字列を作る', exact=True).click()
+        saved = ui.save_state(box.input_value())
+        for deed in deed_ids:
+            saved['data']['deed:' + deed] = 1
+        box.fill(ui.save_text(saved))
+        scene.get_by_role('button', name='読み込む').click()
+        expect(scene.get_by_role('status').filter(has_text='冒険データを復元しました')).to_be_visible()
+        scene.get_by_text('セーブ文字列を作る', exact=True).click()
+        again = ui.save_state(box.input_value())['data']
+        assert [d for d in deed_ids if again.get('deed:' + d) == 1] == deed_ids
+    finally:
+        page.close()
+
+
 @pytest.mark.parametrize('width', [390, 1280])
 def test_fake_paris_rescue_in_the_tools_shell(site, browser, width):
     context = browser.new_context(viewport={'width': width, 'height': 844},

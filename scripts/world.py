@@ -3559,7 +3559,8 @@ export function bindWorldRpg(el){
  };
  const dragons=rpg.dragons||{};
  const dragonIds=Object.keys(dragons).sort();
- const deedIds=[...new Set(Object.values(rpg.npcs).flatMap(npc=>npc.help?[npc.help.deed_id]:[]))].sort();
+ // Every id that can enter state.helpedDeeds: an NPC's help action (npc.help.deed_id) or a purchase deed that only rpg.deeds declares (on_purchase).
+ const deedIds=[...new Set([...Object.values(rpg.npcs).flatMap(npc=>npc.help?[npc.help.deed_id]:[]),...(rpg.deeds||[]).map(d=>d.id)])].sort();
  const bonded=sid=>Boolean(dragons[sid])&&(state.dragonBond.get(sid)||0)>=dragons[sid].bond_max;
  // Both formats use the same v1 named fields. Zero flags are omitted from JSON.
  const scalarWidths={stamina:12,exp:24,gold:24,hp:12,mp:12,seed:32,quizIdx:8,boughtCount:16,healedCount:16};
