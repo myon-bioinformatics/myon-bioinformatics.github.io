@@ -781,3 +781,31 @@ def test_fake_paris_rescue_in_the_tools_shell(site, browser, width):
         assert not errors
     finally:
         context.close()
+
+
+@pytest.mark.parametrize('width', [390, 1280])
+def test_osaka_detective_in_the_tools_shell(site, browser, width):
+    context = browser.new_context(viewport={'width': width, 'height': 844},
+                                  is_mobile=width == 390, has_touch=width == 390)
+    page = context.new_page()
+    errors = []
+    page.on('pageerror', lambda error: errors.append(str(error)))
+    page.route('https://**', lambda route: route.abort())
+    try:
+        page.goto(site[1] + '/tools/#osaka')
+        space = page.locator('[data-world-shell]')
+        expect(space).to_have_attribute('data-world-route', 'osaka')
+        world = page.locator('#cities-map')
+        world.locator('.ui-world-pick-grid [data-emoji]').first.click()
+        expect(world.locator('[data-detective-hero]')).to_contain_text('見習い浪速調査員')
+        drop = world.locator('[data-detective-id="drop-takoyaki"]')
+        drop.click()
+        expect(drop).to_have_attribute('data-detective-collected', 'true')
+        page.locator('[data-world-nav] summary').click()
+        page.locator('[data-world-nav] [href="#paris"]').click()
+        expect(space).to_have_attribute('data-world-route', 'paris')
+        expect(world.locator('[data-detective-hero]')).to_be_hidden()
+        expect(world.locator('[data-rescue-hero]')).to_be_visible()
+        assert not errors
+    finally:
+        context.close()
