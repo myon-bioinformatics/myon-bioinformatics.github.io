@@ -511,33 +511,8 @@ ex:海 ex:関連 ex:雲 .
 ex:雲 ex:関連 ex:雨 .
 ex:雨 f:volume 1 ; ex:label "あめ"@ja .
 """
-FLOW_LAB = """
-<section id="workbench" aria-labelledby="flow-heading" aria-busy="true">
-<h2 id="flow-heading">🏛️ モニアック式の実験台</h2>
-<p>📜 TTL で書いた槽と管を、🐍 FFSS の moniac_engine がそのまま流します（Pyodide）。🧠 述語に指定した流路を矢印で表示します。</p>
-<div class="flow-fields">
-<label>素材 <select id="flow-medium"></select></label>
-<label>🎯 槽 <select id="flow-target"></select></label>
-<label>🎲 seed <input id="flow-seed" type="number" value="1" min="0" max="4294967295" step="1"></label>
-</div>
-<div id="flow-knobs" class="flow-fields"></div>
-<div class="flow-controls">
-<button id="flow-run" type="button" disabled>▶️ 開始</button>
-<button id="flow-step" type="button" disabled>⏭ 1 進める</button>
-<button id="flow-reset" type="button" disabled>🔄 初期化</button>
-<button id="flow-pick" type="button" disabled>🎲 選ぶ</button>
-<button id="flow-stimulate" type="button" disabled>⚡ 刺激</button>
-<button id="flow-dims" type="button" aria-pressed="false" disabled>🧊 3D</button>
-</div>
-<noscript><p>⚙️ 動かすには JavaScript と Pyodide が要ります。</p></noscript>
-<p id="flow-status" aria-live="polite">⏳ 🐍 Python（Pyodide）を読み込み中…</p>
-<div id="flow-graph" class="flow-plot" role="img" aria-label="槽と管の図"></div>
-<div id="flow-chart" class="flow-plot" role="img" aria-label="量の推移（直近 60）"></div>
-<pre id="flow-details"></pre>
-<details><summary>📜 TTL（定義）</summary>
-<textarea id="flow-ttl" rows="12" spellcheck="false"></textarea>
-<div class="flow-controls"><label>📂 TTL <input id="flow-file" type="file" accept=".ttl,text/turtle"></label>
-<button id="flow-load" type="button" disabled>✅ 定義を適用</button></div>
+FLOW_NOTES = """
+<details><summary>📜 TTL の書き方</summary>
 <p>🏛️ 槽 <code>&lt;urn:ffss:tank:名前&gt;</code> · 🚰 管 <code>&lt;urn:ffss:link:名前&gt;</code>（<code>f:law</code>・<code>f:src</code>・<code>f:dst</code>・<code>f:rate</code>・<code>f:tau</code>…）· 🌐 全体 <code>&lt;urn:ffss:spec&gt;</code>（<code>f:dt</code>・<code>f:unit</code>）。
 🧠 <code>ex:関連 f:tau 2</code> は双方向の弁。片方向は同じ述語に <code>f:direction "forward"</code> を指定します。意味的な関係は詳細に表示します。<code>ex:A f:volume 1</code> が初めの量。
 ONTO から取り込めるのは名前付き IRI を使った FFSS 対応の Turtle 構文です。<code>f:</code> は <code>&lt;urn:ffss:field:&gt;</code>。</p>
@@ -546,128 +521,7 @@ ONTO から取り込めるのは名前付き IRI を使った FFSS 対応の Tur
 <p>FFSS は量を 2<sup>−48</sup> 刻みの整数で持ち、管が引いた整数をそのまま足すので、流しても総量は 1 ulp も変わりません（状態の ⚖️ ±0）。
 🎛 つまみで係数を変えても、組み直した回路が槽と遅れの管の中身を引き継ぎます（<code>carry</code>）。⚡ 刺激は量を足すので、総量はその分だけ増えます。</p>
 </details>
-</section>
-"""
-FLOW_LAB_CSS = """<style>
-.flow-fields,.flow-controls{display:flex;gap:.75rem;flex-wrap:wrap;margin-block:1rem;align-items:end}
-.flow-fields label{display:grid;gap:.25rem}
-#flow-knobs input{width:8em}
-#workbench :is(input, select, button, textarea){font:inherit}
-#flow-ttl{width:100%;box-sizing:border-box}
-.flow-plot{width:100%;min-height:320px}
-#flow-details{white-space:pre-wrap;overflow-wrap:anywhere}
-</style>"""
-FLOW_LAB_JS = 'import {workerClient} from "./vendor/web-ui/js/async-task.js";\n' + r"""const cfg = JSON.parse(document.getElementById("flow-config").textContent);
-const $ = (id) => document.getElementById("flow-" + id);
-// 🐍 the lab's Python has a room of its own (a worker, as the chat's): the page never stands still while it comes up or flows.
-// A call is a message [n, name, args]; its answer [n, error, value] (flow_lab answers JSON text).
-const roomSource = "(" + (() => { let lab; onmessage = async ({data: [n, name, args]}) => { try {
-  if (name !== "boot") return postMessage([n, null, lab[name](...args)]);
-  const [runtime, sources] = args, {loadPyodide} = await import(runtime + "pyodide.mjs"), py = await loadPyodide({indexURL: runtime});
-  py.FS.mkdirTree("/flow");
-  for (const [file, text] of Object.entries(await (await fetch(sources)).json())) py.FS.writeFile("/flow/" + file, text);
-  py.runPython("import sys; sys.path.insert(0, '/flow')");
-  lab = py.pyimport("flow_lab");
-  postMessage([n, null, py.runPython("import sys; sys.version.split()[0]")]);
-} catch (error) { postMessage([n, String(error?.message ?? error)]); } }; }) + ")()";
-let room = null, booting = null, timer = null, queue = Promise.resolve(), waiting = 0;
-const plot = (el, figure) => Plotly.react(el, figure.data, {...figure.layout, autosize: true, margin: {t: 48, l: 48, r: 16, b: 40},
-  paper_bgcolor: "rgba(0,0,0,0)", plot_bgcolor: "rgba(0,0,0,0)", font: {...figure.layout.font, color: getComputedStyle(el).color},
-  xaxis: {...figure.layout.xaxis, gridcolor: "rgba(128,128,128,.3)"}, yaxis: {...figure.layout.yaxis, gridcolor: "rgba(128,128,128,.3)"}},
-  {responsive: true, displaylogo: false});                    // 🎨 the page's own ink on a clear ground (light and dark themes)
-function show(json) {                                          // 🐍 every call answers the same: figures, status, nodes, knobs, TTL
-  const v = JSON.parse(json);
-  plot($("graph"), v.graph);
-  plot($("chart"), v.chart);
-  $("status").textContent = v.status;
-  $("details").textContent = v.details;
-  $("ttl").value = v.ttl;
-  const target = $("target");
-  if (target.dataset.key !== v.nodes.join("\n")) {
-    target.dataset.key = v.nodes.join("\n");
-    target.replaceChildren(...v.nodes.map((node, i) => new Option(v.labels[i], node)));
-  }
-  target.value = v.focus;
-  const knobs = $("knobs"), key = JSON.stringify(v.knobs.map(({index, label}) => [index, label]));
-  if (knobs.dataset.key !== key) {                             // 🎛 one input per coefficient of the TTL (管の rate・道の tau…)
-    knobs.dataset.key = key;
-    knobs.replaceChildren(...v.knobs.map(({index, label, value}) => {
-      const field = document.createElement("label"), input = Object.assign(document.createElement("input"), {type: "number", step: "any", value});
-      input.onchange = () => { if (Number.isFinite(input.valueAsNumber)) act("retune", index, input.valueAsNumber); };
-      field.append("🎛 " + label, input);
-      return field;
-    }));
-  }
-}
-function boot() {                                              // 🔁 a stopped room (an error, a timeout) comes up again on the next call
-  if (room && !room.closed) return Promise.resolve(room);
-  booting ??= Promise.resolve().then(async () => {
-    const url = URL.createObjectURL(new Blob([roomSource], {type: "text/javascript"}));
-    try {
-      room = workerClient(new Worker(url, {type: "module"}));
-      await room.request(["boot", [cfg.pyodide, new URL(cfg.sources, location.href).href]], {timeoutMs: 180000}).promise;
-      return room;
-    } finally { URL.revokeObjectURL(url); booting = null; }
-  });
-  return booting;
-}
-function act(name, ...args) {                                  // 🧵 one call at a time, in the order asked; aria-busy while any waits
-  $("graph").closest("section").ariaBusy = String(Boolean(++waiting));
-  queue = queue.then(async () => show(await (await boot()).request([name, args]).promise))
-    .catch((error) => { stop(); $("status").textContent = "⚠️ " + String(error?.message ?? error).trim().split("\n").pop(); })
-    .finally(() => { $("graph").closest("section").ariaBusy = String(Boolean(--waiting)); });
-  return queue;
-}
-function stop() {
-  if (timer !== null) clearInterval(timer);
-  timer = null;
-  $("run").textContent = "▶️ 開始";
-  $("step").disabled = !room;
-}
-const shown = () => !document.hidden && (globalThis.uiViews?.current ?? "flow") === "flow";   // 👀 no ticks while nobody looks
-$("medium").replaceChildren(...cfg.presets.map(({label}) => new Option(label)));
-$("ttl").value = cfg.presets[0].ttl;
-$("run").onclick = () => {
-  if (timer !== null) return stop();
-  timer = setInterval(() => { if (!waiting && shown()) act("tick", 1); }, 1000);
-  $("run").textContent = "⏯ 一時停止";
-  $("step").disabled = true;
-};
-$("step").onclick = () => act("tick", 1);
-$("reset").onclick = () => { stop(); act("reset"); };
-$("pick").onclick = () => { if ($("seed").reportValidity()) act("pick", $("seed").valueAsNumber); };
-$("stimulate").onclick = () => act("stimulate", $("target").value, 1);
-$("target").onchange = () => act("view", null, $("target").value);
-$("dims").onclick = () => {
-  const deep = $("dims").getAttribute("aria-pressed") !== "true";
-  $("dims").setAttribute("aria-pressed", String(deep));
-  $("dims").textContent = deep ? "🗺 2D" : "🧊 3D";
-  act("view", deep ? 3 : 2);
-};
-$("load").onclick = () => { stop(); act("load", $("ttl").value); };
-$("medium").onchange = () => { $("ttl").value = cfg.presets[$("medium").selectedIndex].ttl; if (room) $("load").click(); };
-$("file").onchange = async () => {
-  const file = $("file").files[0];
-  if (!file) return;
-  if (file.size > 100000) { $("status").textContent = "⚠️ 100 KB まで"; return; }
-  $("ttl").value = await file.text();
-  if (room) $("load").click();
-};
-async function start() {
-  if (!cfg.sources) return $("graph").closest("section").ariaBusy = "false";   // nothing recorded: the page says so (render_flow)
-  if (!globalThis.Plotly) await new Promise((ok, fail) => document.head.append(Object.assign(document.createElement("script"),
-    {src: cfg.plotly, onload: ok, onerror: () => fail(new Error("plotly.js"))})));
-  await boot();
-  for (const name of ["run", "step", "reset", "pick", "stimulate", "dims", "load"]) $(name).disabled = false;
-  await act("load", $("ttl").value);
-  document.documentElement.dataset.flowReady = "true";
-}
-addEventListener("pagehide", () => room?.close());
-start().catch((error) => {
-  $("graph").closest("section").ariaBusy = "false";
-  $("status").textContent = "⚠️ 🐍 を読み込めない: " + (error?.message ?? error);
-});
-"""
+"""   # 🏛️ the desk itself is PySaiyanWeBoo's pylab (component_parts in render_flow); these are the lab's own words below it
 
 
 def flow_markdown(demos: list[dict], figures: list[str]) -> str:
@@ -724,15 +578,17 @@ def render_flow(ui, output: Path | None = None) -> dict[str, bytes]:
     slot = '<p>FLOW_RIG_SLOT</p>'
     if page.count(slot) != 1:
         raise ValueError('flow workbench placeholder missing')
-    presets = [{'label': f'{icon} {title}', 'ttl': FLOW_BENCH.format(icon=icon, title=title, unit=unit)}
+    presets = [{'label': f'{icon} {title}', 'text': FLOW_BENCH.format(icon=icon, title=title, unit=unit)}
                for icon, title, unit in (('💧', '水', 'L'), ('🪙', '金', 'g'), ('💴', '通貨', '円'), ('🍜', 'そうめん', '束'))]
-    presets += [{'label': '🧠 概念', 'ttl': FLOW_CONCEPTS}, *receipt.get('presets', [])]   # 🏛️ FFSS's own circuits, recorded at deploy
-    data = lambda value: json.dumps(value, ensure_ascii=False).replace('<', '\\u003c')
-    config = {'presets': presets, 'pyodide': _chat().RUNTIME['pyodide'], 'plotly': ui.remote_scripts('plotly.js')[0],
-              'sources': f'../{FLOW}{FLOW_PYTHON}' if receipt.get('python') else None}   # 🧰 from tools/
-    lab = FLOW_LAB if config['sources'] else FLOW_LAB.replace('⏳ 🐍 Python（Pyodide）を読み込み中…', '⏸ このビルドでは記録していない（🐍 FFSS・DRAgoWing）', 1)
-    lab += f'<script type="application/json" id="flow-config">{data(config)}</script>' + ui.module_script(FLOW_LAB_JS)
-    page = page.replace(slot, lab, 1).replace('</head>', FLOW_LAB_CSS + '</head>', 1)
+    presets += [{'label': '🧠 概念', 'text': FLOW_CONCEPTS},                        # 🏛️ FFSS's own circuits, recorded at deploy
+                *({'label': p['label'], 'text': p['ttl']} for p in receipt.get('presets', []))]
+    desk = ui.component_parts('pylab', sources=f'../{FLOW}{FLOW_PYTHON}' if receipt.get('python') else '', module='flow_lab',   # 🧰 from tools/
+                              pyodide=_chat().RUNTIME['pyodide'], presets=presets, title='', item_label='🎯 槽',
+                              text_label='📜 TTL（定義）', accept='.ttl,text/turtle')
+    lab = (f'<section id="workbench" aria-labelledby="flow-heading"><h2 id="flow-heading">🏛️ モニアック式の実験台</h2>'
+           '<p>📜 TTL で書いた槽と管を、🐍 FFSS の moniac_engine がそのまま流します（Pyodide の別室）。🧠 述語に指定した流路を矢印で表示します。</p>'
+           f'{desk["html"]}{FLOW_NOTES}</section>' + ui.module_script(desk['js']))
+    page = page.replace(slot, lab, 1).replace('</head>', f'<style>{desk["css"]}</style></head>', 1)
 
     records = flow_markdown(demos, figures)   # 📜 the same page, below the rig: its pictures load only when scrolled to
     slot = '<p>FLOW_RECORDS_SLOT</p>'
