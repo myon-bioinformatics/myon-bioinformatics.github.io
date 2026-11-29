@@ -42,7 +42,7 @@ jobs:
           path: .test-deps/mcp-toolcall-lab
           persist-credentials: false
       # 🌊 The flow lab's Python (tests/test_flow_lab.py reads them here as the page reads media/flow/python.json at deploy;
-      # under flow/, so --stage does not build DRAgoWing's own tool from it).
+      # under flow/; --stage builds DRAgoWing's own tool from it too, so the link tests cover that page).
       - name: Checkout FFSS
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -118,7 +118,7 @@ jobs:
       - name: Check the cross-repo chat in Chromium
         run: python -m pytest tests/test_site.py -k chat_in_chromium -q
       # 🌊 The flow lab's Python (tests/test_flow_lab.py reads them here as the page reads media/flow/python.json at deploy;
-      # under flow/, so --stage does not build DRAgoWing's own tool from it).
+      # under flow/; --stage builds DRAgoWing's own tool from it too, so the link tests cover that page).
       - name: Checkout FFSS
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
