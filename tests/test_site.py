@@ -1258,10 +1258,17 @@ def test_generated_page_is_current():
     # Built by the site builder from this repository's source (not kept in git, not in the lock: only the generator's assets are).
     import pysaiyanweboo as ui
     lock = json.loads((ROOT / 'web-ui-assets.lock.json').read_text(encoding='utf-8'))
-    built = PAGES.render_pages(ui)[PAGES.HTML_IMPORT]                                # 🖼️ the framed #html-import panel's document
-    assert built == PAGES.render_pages(ui)[PAGES.HTML_IMPORT] and PAGES.HTML_IMPORT not in lock['outputs'] and 'pages' not in lock
+    built = PAGES.render_pages(ui)[PAGES.HTML_IMPORT].decode('utf-8')
+    mounted = shell_frame('html-import')
+    assert mounted is not None
+    # Compare the actual staged iframe body, allowing only the shell's documented link relocation.
+    body = re.search(r'<main\b[^>]*>.*?</main>', built, re.S)[0]
+    assert body.replace('href="../../docs/html-import.md"', 'target="_top" href="/docs/html-import.md"') in mounted
+    assert '<base href="./html-import/">' in mounted
+    assert 'Content-Security-Policy' in mounted
+    assert '<script type="module" src="/tools/html-import/extract.mjs"></script>' in mounted
+    assert PAGES.HTML_IMPORT not in lock['outputs'] and 'pages' not in lock
     assert not (SITE / 'tools/html-import/index.html').exists()
-    assert 'srcdoc=' in (SITE / PAGES.SHELL_PAGE).read_text(encoding='utf-8') and 'Content-Security-Policy' in shell_frame('html-import')
 
 
 def test_fixture_oracles_are_explicit():
