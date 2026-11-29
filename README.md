@@ -280,12 +280,13 @@ uv run --project ../BrowserTestKit --group pages --group browser python ../Brows
 | | |
 |---|---|
 | 📟 | 電光掲示板：`TOOLS`、時計（`hh:mm:ss`）、🧰 Tools のカード名が流れる |
+| 📟 🪐 | ワールドを開いている間は、その空間の掲示板（`TRAVEL`・`INFO`・`PARALLEL`：時計・「あと N 分」・ゲージごと）がこの位置に入り、掲示板は画面に 1 つ（`scripts/world_shell.py` の `BOARD_JS`） |
 | 🏠 | 🧰 Tools のカードへもどる |
 | ⭐ | ☰ で ☆ を付けた場所（ページや見出し）の一覧。このブラウザに保存し、どの道具のページからでも開ける |
 | ⚙️ | ⏯️ 掲示板を止める ・ 🌐 アイコンの言葉（11 言語。保存） |
 | ☰ | そのページ固有：このページ自身（📍）と見出し（`h2`）、ページが足した行。ほかの道具は並べない（移動は 🚪） |
 | ⋯ | この画面の操作：⬆️ 先頭へ ・ ⬇️ 末尾へ |
-| 🚪 | ドア to ドア：フッターのプルダウンで道具から道具へ（🏠 でカードへ）。行は `scripts/front_page.py` の `PORTAL` から作るので、カードを足せば増える。ヘッダーとは別の部品で、PySaiyanWeBoo の共通機能 Door-to-Door のプルダウンだけの形（`door_html(compact=True)` / door.css / door.js）をそのまま使っている（「戻る」で戻っても今のページの表示に戻る）。何も保存しない |
+| 🚪 | ドア to ドア：フッターのプルダウンで、トップページから 1 遷移で行ける全ページへ（🏠 でカードへ）。行はトップページのリンクそのものを読んで作る（PySaiyanWeBoo の `page_doors`）ので、カード・カードのリンク・プロジェクトを足せば増える。名前はリンクの上の見出しで付く（例：`🧰 Tools` の下に `🪐 仮想・拡張エリア › 🗼 パラレル東京`、`🚀 Projects` の下に `Aoi › 🌐 Pages`）。ヘッダーとは別の部品で、PySaiyanWeBoo の共通機能 Door-to-Door のプルダウンだけの形（`door_html(compact=True)` / door.css / door.js）をそのまま使っている（「戻る」で戻っても今のページの表示に戻る）。何も保存しない |
 
 絵文字は用途に応じて key-value で足せます（`href`＝リンク、`links`＝リンクの一覧、`body`＝ひとこと。`slot` は `head` か `side`）。
 トップページは 🔗（GitHub などのリンク）を足しています。🧰 1 つの画面（`tools/`）は何も足しません（行き先は 🚪 に全部あります）。
@@ -338,6 +339,27 @@ add_site_chrome(page, 'index.html', {'🔗': {'label': 'リンク', 'label_en': 
 
 ![The cross-repo chat in Chromium: Pyodide runs scripts/chat.py — a flow, a typo, MCP checks, the onto index, /show, /compress, raw HTML kept as text, 🤖 /ask through llama.cpp (on a tiny random test model, so its words are noise), and a step sent from the index](docs/evidence/chat.gif)
 
+#### 🔥 重い初回は、使う少し前に温める
+
+🤖 `/ask` のモデル（約 560 MB、初回だけ）と 🐍 Pyodide は、合図があったときにだけ先に読み始めます。合図がなければ何も取りません。
+
+| 合図 | 温めるもの |
+| --- | --- |
+| 🧰 の 🏠（道具を選ぶ画面）が落ち着いた | 🐍 Pyodide を起動（約 6 MB。💬 のパネルを見えないまま先に組み立てる） |
+| ほかの道具から 💬 へのリンクに触れた | 🐍 を起動（同上） |
+| 入力欄にフォーカスした | llama.cpp 本体（wllama。モデルは取らない） |
+| `/a` まで打った・`/ask` の例やチップに指が乗った | 🤖 モデル |
+| 前に読んだ端末で、ブラウザがまだ持っている | 🤖 モデル（💬 が表示された時点で。🏠 では読まない） |
+| 🌍 ワールドの「もっと話す」で入力を始めた | 🤖 モデル（欄にフォーカスで llama.cpp 本体） |
+
+- 🐍 は別室（Web Worker）で動きます。起こすあいだも答えるあいだも、画面は止まりません（手元の計測で、起動中に画面が止まる時間は PC 相当 約 3.4 秒 → 約 0.14 秒）。呼び出しはメッセージ、答えは Promise です。
+- ほかの道具を直接開いた画面（`tools/#gif` など）は、外へ何も取りに行きません。
+- 🤖 の読み込みは 1 回だけです。質問を送ると、進んでいる同じ読み込みを待ちます。
+- 省データ設定や遅い回線（2G・3G）では温めません。今まで通り、送ったときに読み込みます。
+- 進み具合はステータス行に 🐍 と 🤖 を並べて出します。
+
+![チャットの温め: 入力欄で /a まで打つとモデルの読み込みが始まり、打ち終わるころに ✅（Chromium 560×480、wllama は数えるだけの代役）](docs/evidence/chat-warm-up.gif)
+
 ```sh
 uv run --locked --only-group pages python scripts/chat.py "/flow 入力, 履歴 > 圧縮 > 出力"      # 💬 the same reply in the shell
 uv run --locked --only-group pages python scripts/project_pages.py --record .generated-site  # 📼 every card's recording: 🔎 the cross-repo index (GITHUB_TOKEN), 🌊, 🧠, 🧰
@@ -357,7 +379,7 @@ uv run --locked --only-group browser python -m pytest tests/test_flow_lab.py -k 
 
 ### 🌍 ワールド
 
-**🌍 ワールド**は [1 つの画面のパネル](https://myon-bioinformatics.github.io/tools/#worlds) です。☰ で村（`#world`）、学校（`#school`）、パラレル東京（`#tokyo`）、Reverse London（`#london`）、Fake Paris（`#paris`）、せやかて大阪（`#osaka`）、カメラ（`#camera`）へ移動します。ページを読み直さず、直リンクやブラウザの「戻る」でも空間を切り替えられます。⭐ お気に入りと 🧰 道具は共通で、村のRPGや街の範囲指定、フェイクパリの消防ヒーロー活動（定型会話・ドロップ/宝箱・消火ミッション・緑化）、せやかて大阪の西の名探偵調査（定型会話・ドロップ/宝箱・シャドウ現場検証・ロジックバースト・緑化）など、その場の操作は各空間に残しています。
+**🌍 ワールド**は [1 つの画面のパネル](https://myon-bioinformatics.github.io/tools/#worlds) です。フッターの 🛗 1 つで、エリアも階も移動します。一覧は「エリア › 階」で、どのエリアにいても同じです（例：`🌍 村 › 🌲 森`、`🏫 学校 › 校庭`、`🗼 パラレル東京`）。エリアは村（`#world`）、学校（`#school`）、パラレル東京（`#tokyo`）、Reverse London（`#london`）、Fake Paris（`#paris`）、せやかて大阪（`#osaka`）、カメラ（`#camera`）です。この一覧は `scripts/world_shell.py` の `places()` 1 か所（`SPACES` と各ワールドの階）から作り、🪐 のカードのリンクも同じ一覧なので、🚪 にも同じ名前で並びます。ワールドの上部には、エリアや道具の一覧を別に持ちません。ページを読み直さず、直リンクやブラウザの「戻る」でも空間を切り替えられます。⭐ お気に入りは共通で、村のRPGや街の範囲指定、フェイクパリの消防ヒーロー活動（定型会話・ドロップ/宝箱・消火ミッション・緑化）、せやかて大阪の西の名探偵調査（定型会話・ドロップ/宝箱・シャドウ現場検証・ロジックバースト・緑化）など、その場の操作は各空間に残しています。
 
 村の **冒険手帳 → 💾 セーブ** で文字列を作り、移行先の同じ画面に貼り付けて「読み込む」を選びます。経験値、所持金、HP・MP、乱数の状態、装備、消費アイテムの個数、バッグ、会話・討伐・訪問・クイズ・クエスト・実績の記録を引き継ぎます。現在位置と戦闘途中の状態は保存対象外です。
 

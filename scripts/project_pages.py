@@ -18,7 +18,7 @@ site's own are made by the function each card names (``make``: ``card_parts``, h
 are built in their folders (``build``, at deploy time: ``--record``), and none is published as a page of its own. One card places
 a tool everywhere: its #panel, 🚪, 🏠, its folder, README's table and what is recorded for it. The two
 pages (the site and the screen) share one chrome, ``add_site_chrome()``: 🧰 PySaiyanWeBoo's board with the clock, 🏠 ⭐ ⚙️ and
-each page's own ☰ ⋯, and 🚪 its Door-to-Door, every 🧰 Tools link as a footer pull-down (``tools_site()``).
+each page's own ☰ ⋯, and 🚪 its Door-to-Door, every page one step from the front page as a footer pull-down (``front_doors()``).
 ``load_module()`` loads a file of this repository by path (a sibling script or a vendored module) without touching ``sys.path``.
 """
 from __future__ import annotations
@@ -43,9 +43,9 @@ from urllib.parse import urljoin, urlsplit, urlunsplit
 
 ROOT = Path(__file__).resolve().parents[1]
 ASSET_BASE = 'tools/vendor/web-ui/'
-ASSETS = ('css/base.css', 'css/components.css', 'css/themes/modern.css',
-          'css/tokens.css', 'js/navigation.js', 'js/ui.js', 'js/records.js', 'js/controls.js',
-          'js/coordinates.js')
+# 📄 HTML import now shares core.css through the pinned provider's html_import_files contract.
+ASSETS = ('js/navigation.js', 'js/ui.js', 'js/records.js', 'js/coordinates.js', 'js/async-task.js')   # 📜 the modules a page or a tool imports
+# 🎨 one sheet per page: the top's core.css (tokens, base, components, modern), the Tools screen's bundle.css (every sheet)
 STYLESHEET_BUNDLES = {'css/bundle.css': 'bundled_css', 'css/core.css': 'core_css'}
 DISTRIBUTION = 'pysaiyanweboo'
 # 🌍 One document: the school, the cities and the camera are its #school, #tokyo and #camera (no forwarding pages).
@@ -109,11 +109,13 @@ def world_page(ui) -> str:
     shell = load_module('world_shell', 'scripts/world_shell.py')
     maps = load_module('map_tool', 'scripts/map_tool.py')
     css, js = ('./' + path.removeprefix('tools/') for path in WORLD_ASSETS)       # from tools/ (the screen); ./ : an import specifier needs it
-    places = tools_places()                                               # 🧰 from tools/ (the screen)
     runtime = {key: _chat().RUNTIME[key] for key in ('wllama', 'model')}
-    dialogue = WLLAMA_JS + f'\nconst worldAnswer = localModel({json.dumps(runtime)});\n'
+    # 🔥 a question being typed is seconds from being sent: the box in focus → llama.cpp itself, its first letter → the model
+    warm = ("for(const[type,what]of[['focusin','runtime'],['input','model']])document.addEventListener(type,e=>{"
+            "if(e.target.matches?.('input[aria-label=\"話しかける\"]'))worldAnswer.warm(what)});\n")
+    dialogue = WLLAMA_JS + f'\nconst worldAnswer = localModel({json.dumps(runtime)});\n' + warm
     dragon_png, dragon_grid = ('./' + path.removeprefix('tools/') for path in DRAGON_ASSETS)
-    return shell.document(ui, _world(), maps, places, css, js, dialogue,
+    return shell.document(ui, _world(), maps, css, js, dialogue,
                           dragon_png=dragon_png, dragon_grid=dragon_grid, site_words=tools_words())
 
 
@@ -210,15 +212,25 @@ def tools_words() -> dict[str, list[str]]:
     return {**opens, **{ja: row for card in _front_module().PORTAL for ja, row in card.get('words', {}).items()}}
 
 
-def tools_site(prefix: str = '../', tools: dict | None = None, *, home: bool = True) -> dict:
+@functools.lru_cache(maxsize=None)
+def front_doors(samples: frozenset = frozenset()) -> tuple[dict, ...]:
+    """🚪 Every page one step from the front page, read from the front page itself (PySaiyanWeBoo's ``page_doors``): a link added to
+    it (a card, a card's link, a project, a note) is a row of 🚪, named by the headings above it (🧰 Tools › 🪐 仮想・拡張エリア ›
+    🗼 パラレル東京). Nothing is listed for 🚪 anywhere else."""
+    import pysaiyanweboo as ui
+    return tuple(ui.page_doors(_front_module().document(ROOT, samples=samples)))
+
+
+def tools_site(prefix: str = '../', tools: dict | None = None, *, home: bool = True, samples: frozenset = frozenset()) -> dict:
     """🧰 What this site says of itself to PySaiyanWeBoo's ``add_site_chrome`` (its ``site``), for a page ``prefix`` below the root:
     🏠 back to the cards (``home=False``: the front page itself), ``tools``, the emoji the page adds (``{'🔗': {'label': …, 'links': […]}}``),
-    the cards' titles after what the page says of itself on the board, the cards' names in 🌐's languages (``tools_words``), 🚪 the
-    cards and every tool (``tools_places``: the screen's #panels) and, after the pull-down, 🐦 the X account. ☰ is each page's own."""
+    the cards' titles after what the page says of itself on the board, the cards' names in 🌐's languages (``tools_words``), 🚪 every
+    page one step from the front page (``front_doors``, with ``samples``, what was recorded for it) and, after the pull-down, 🐦 the X
+    account. ☰ is each page's own."""
     return {'home': prefix + 'index.html#tools' if home else False, 'tools': tools or {},
             'items': [{'text': card['title']} for card in _front_module().PORTAL], 'words': tools_words(),
             'door': [{'emoji': '🏠', 'label': 'Tools', 'href': prefix + 'index.html#tools'},         # 🌐 the names are the chrome's words (data-words)
-                     *({'emoji': mark, 'label': words, 'href': place['href']} for place in tools_places(prefix) for mark, _, words in [place['label'].partition(' ')])],
+                     *({**door, 'href': prefix + door['href'][2:] if door['href'].startswith('./') else door['href']} for door in front_doors(frozenset(samples)))],
             'foot': [{'emoji': '🐦', 'label': f'X (Twitter) @{X_URL.rpartition("/")[2]}', 'href': X_URL}]}
 
 
@@ -260,15 +272,16 @@ def add_skip_link(page: str) -> str:
     return ui.stamp_page_size(ui.add_part(page[:head.end()] + skip + page[head.end():], {'css': _SKIP_CSS, 'js': _SKIP_JS}))   # 📦 after the last part
 
 
-def add_site_chrome(page: str, path: str, tools: dict | None = None, *, title: str = 'TOOLS', home: bool = True, views: dict | None = None) -> str:
+def add_site_chrome(page: str, path: str, tools: dict | None = None, *, title: str = 'TOOLS', home: bool = True, views: dict | None = None,
+                    samples: frozenset = frozenset()) -> str:
     """🧰 The parts both pages of the site share (``index.html``, ``tools/index.html``: ``path``): PySaiyanWeBoo's ``add_site_chrome``,
     the one the repositories' guides carry, told what this site is (``tools_site``): 📟 the board (what the page says of itself, then
-    the cards), 🫧, 🏠 ⭐ ⚙️, ☰ ⋯, and 🚪 every tool, 🐦 X and 📦 at the foot. What a page asks of the header it declares itself
+    the cards), 🫧, 🏠 ⭐ ⚙️, ☰ ⋯, and 🚪 every page one step from the front page, 🐦 X and 📦 at the foot. What a page asks of the header it declares itself
     (``chrome_rows_script``: the front page's 🧾), and ``views``, a screen's panels (name → document), bring theirs while they show.
     ⌨️ ``add_skip_link`` puts the keyboard's way past the header first."""
     import pysaiyanweboo as ui
     prefix = '../' * path.count('/') or './'
-    return add_skip_link(ui.add_site_chrome(page, [], title=title, site=tools_site(prefix, tools, home=home), views=views))
+    return add_skip_link(ui.add_site_chrome(page, [], title=title, site=tools_site(prefix, tools, home=home, samples=samples), views=views))
 
 
 def render_front(root: Path = ROOT, samples=frozenset()) -> dict[str, bytes]:
@@ -277,7 +290,8 @@ def render_front(root: Path = ROOT, samples=frozenset()) -> dict[str, bytes]:
 
     It is not in the lock: api/repos.json is refreshed by a workflow, and the page must follow it without a lock refresh."""
     front = _front_module()
-    return {'index.html': add_site_chrome(front.document(root, samples=samples), 'index.html', front.LINKS, title='MYON', home=False).encode('utf-8')}
+    return {'index.html': add_site_chrome(front.document(root, samples=samples), 'index.html', front.LINKS, title='MYON', home=False,
+                                          samples=samples).encode('utf-8')}
 
 
 HTML_IMPORT = posixpath.dirname(HTML_IMPORT_MODULE) + '/#html-import'   # 📄 its document beside its module (it imports ../vendor/…)
@@ -832,22 +846,26 @@ CHAT_CSS = '.ui-step [data-chat-say]{margin-top:8px}'    # 📇 the index's "�
 # here are only the bot (chat.py in Pyodide), 🤖 /ask (wllama) and the index's buttons
 WLLAMA_JS = r"""
 function localModel(runtime){
- let llm=null,busy=false;
+ let llm=null,busy=false,loading=null,tell=()=>{};
+ // ⏳ One download, whoever wants it first: warm() a little ahead of the question, or the question itself (which then shows its progress).
+ const wasm=runtime.wllama+"wasm/wllama.wasm",lib=()=>import(runtime.wllama+"index.js"),
+  load=show=>{tell=show;return loading??=(async()=>{
+   try{
+    tell("⏳ 🤖 llama.cpp…");
+    const {Wllama}=await lib(),engine=new Wllama({default:wasm});
+    try{
+     await engine.loadModelFromUrl(runtime.model,{n_ctx:2048,progressCallback:({loaded,total})=>
+      tell(`⏳ 🤖 ${total?Math.round(100*loaded/total):0}% · ${Math.round(loaded/2**20)} / ${Math.round(total/2**20)} MB`)});
+    }catch(error){await engine.exit?.();throw error}
+    try{localStorage.setItem("portfolio-llm",runtime.model)}catch{}   // 🔁 this device has it: next time it warms as the page opens
+    return llm=engine;
+   }catch(error){loading=null;throw error}})()};
  // 🔧 tools {list, call}: first the model may call the advertised tools (call(name, arguments) → {result}); their results join the talk
- return async(messages,show,limit=256,tools=null)=>{
+ const generate=async(messages,show,limit=256,tools=null)=>{
   if(busy)throw new Error("生成中です");
   busy=true;
   try{
-   if(!llm){
-    show("⏳ 🤖 llama.cpp…");
-    const {Wllama}=await import(runtime.wllama+"index.js");
-    const engine=new Wllama({default:runtime.wllama+"wasm/wllama.wasm"});
-    try{
-     await engine.loadModelFromUrl(runtime.model,{n_ctx:2048,progressCallback:({loaded,total})=>
-      show(`⏳ 🤖 ${total?Math.round(100*loaded/total):0}% · ${Math.round(loaded/2**20)} / ${Math.round(total/2**20)} MB`)});
-    }catch(error){await engine.exit?.();throw error}
-    llm=engine;
-   }
+   if(!llm)await load(show);
    let output="",tokens=0;
    const start=performance.now(),quiet={temperature:0.3,chat_template_kwargs:{enable_thinking:false}};
    const info=llm.getLoadedContextInfo?.()??{};
@@ -858,7 +876,7 @@ function localModel(runtime){
     const calls=message.tool_calls??[];
     if(!calls.length&&message.content){output=message.content;show(output);return {output,tokens,seconds:(performance.now()-start)/1000,llm}}
     if(calls.length){messages=[...messages,{role:"assistant",content:message.content??"",tool_calls:calls}];
-     for(const call of calls)messages.push({role:"tool",tool_call_id:call.id,content:tools.call(call.function.name,call.function.arguments).result});
+     for(const call of calls)messages.push({role:"tool",tool_call_id:call.id,content:(await tools.call(call.function.name,call.function.arguments)).result});
      Object.assign(quiet,{tools:tools.list,tool_choice:"none"})}
    }
    await llm.createChatCompletion({messages,max_tokens:limit,...quiet,stream:true,onData:chunk=>{
@@ -867,23 +885,70 @@ function localModel(runtime){
    return {output,tokens,seconds:(performance.now()-start)/1000,llm};
   }finally{busy=false}
  };
+ // 🔥 warm("runtime"): llama.cpp itself (small). warm("model", show): the model too (large, once), its progress to show. Nothing on a
+ // line that asks to save data or is slow (the question still loads it, as before). kept(): this device loaded the model before
+ const frugal=()=>{const line=navigator.connection;return !!line&&(line.saveData||/(^|-)[23]g$/.test(line.effectiveType||""))};
+ generate.warm=(what,show=()=>{})=>{if(llm||frugal())return;
+  if(what==="model")load(show).then(()=>show("✅ 🤖 "+runtime.model.split("/").pop()),()=>show(""));
+  else if(!loading){lib().catch(()=>{});fetch(wasm).catch(()=>{})}};
+ generate.kept=async()=>{try{return localStorage.getItem("portfolio-llm")===runtime.model&&(await navigator.storage.estimate()).usage>3e8}catch{return false}};   // and the browser still holds about that much
+ return generate;
 }
 """
 
-CHAT_JS = WLLAMA_JS + r"""const $ = (s) => document.querySelector(s);
+CHAT_JS = 'import {workerClient} from "./vendor/web-ui/js/async-task.js";\n' + WLLAMA_JS + r"""const $ = (s) => document.querySelector(s);
 const cfg = JSON.parse($("#chat-config").textContent);
 const [chat] = webUiChat.bindChat(document);
-let bot = null;
+// 🐍 Python has a room of its own (a worker): the page never stands still while it comes up, or while it answers. The room below is
+// sent as it is written; a call is a message [n, name, args, kwargs], its answer [n, error, value].
+const workerSource = "(" + (() => { let bot; onmessage = async ({data: [n, name, args, kwargs]}) => { try {
+  if (name !== "boot") return postMessage([n, null, kwargs ? bot[name].callKwargs(...args, kwargs) : bot[name](...args)]);
+  const [runtime, sources, index, base] = args, {loadPyodide} = await import(runtime + "pyodide.mjs"), py = await loadPyodide({indexURL: runtime});
+  py.FS.mkdirTree("/chat");
+  for (const [file, text] of Object.entries(await (await fetch(sources)).json())) {   // 📦 a package's modules under its folder (errlib/)
+    if (file.includes("/")) py.FS.mkdirTree("/chat/" + file.split("/").slice(0, -1).join("/"));
+    py.FS.writeFile("/chat/" + file, text);
+  }
+  let found = null;
+  try { const response = await fetch(index); if (response.ok) found = await response.text(); } catch {}
+  py.runPython("import sys; sys.path.insert(0, '/chat')");
+  bot = py.pyimport("chat");
+  bot.configure(found, base);
+  postMessage([n, null, {python: py.runPython("import sys; sys.version.split()[0]"), files: found ? JSON.parse(found).files?.length : undefined}]);
+} catch (error) { postMessage([n, String(error?.message ?? error)]); } }; }) + ")()";
+let room, booting, roomUrl, ready = false;
+const releaseUrl = () => { if (roomUrl) URL.revokeObjectURL(roomUrl); roomUrl = undefined; };
+const failed = (error) => {
+  ready = false; delete document.documentElement.dataset.chatReady;
+  status({python: "⚠️ Python: " + (error?.message ?? error) + " · 送信で再試行"});
+  chat.ready(); // a later submission may initialise a fresh worker; never replay a failed command
+};
+const python = async (name, args = [], kwargs) => {
+  const current = await boot();
+  try { return await current.request([name, args, kwargs]).promise; }
+  catch (error) { if (current.closed) failed(error); throw error; }
+};
 const generateAnswer=localModel(cfg.runtime);
 async function ask(text,reply){
- const messages=JSON.parse(bot.ask_messages(text));                // ⚖️ Jev picks the 🔌 MCP tools the model may call
- const tools={list:JSON.parse(bot.ask_tools()),call:(name,args)=>{reply.text(`🔧 /${name} …`);return JSON.parse(bot.ask_call(name,args))}};
+ const messages=JSON.parse(await python("ask_messages",[text]));    // ⚖️ Jev picks the 🔌 MCP tools the model may call
+ const tools={list:JSON.parse(await python("ask_tools")),call:async(name,args)=>{reply.text(`🔧 /${name} …`);return JSON.parse(await python("ask_call",[name,args]))}};
  const {output,tokens,seconds,llm}=await generateAnswer(messages,s=>reply.text(s),256,tools);
- return bot.ask_html.callKwargs(output,tokens,seconds,
+ return python("ask_html",[output,tokens,seconds],
      {threads:llm.isMultithread()?navigator.hardwareConcurrency:1,webgpu:llm.isSupportWebGPU()});
 }
-chat.respond = (text, reply) => /^\/ask(\s|$)/i.test(text.trim()) ? ask(text, reply) : bot.reply_html(text);
-const inbox = () => { if (bot) for (const text of (globalThis.chatInbox ??= []).splice(0)) chat.say(text); };   // 🧾 → 🧯: what another panel hands over
+chat.respond = (text, reply) => /^\/ask(\s|$)/i.test(text.trim()) ? ask(text, reply) : python("reply_html",[text]);
+// 🔥 Warm-up, a little before it is wanted: the box in focus → llama.cpp itself; "/a…" typed, or a pointer on an /ask example → the
+// model; a device that loaded it before → as the chat opens. The status line says 🐍 and 🤖 side by side.
+const said = {python: $("[data-chat-status]").textContent, model: ""}, status = (part) => { Object.assign(said, part); chat.status([said.python, said.model].filter(Boolean).join(" · ")); };
+const warmModel = () => generateAnswer.warm("model", (model) => status({model}));
+const box = $("[data-chat-input]");
+box.addEventListener("focus", () => generateAnswer.warm("runtime"), {once: true});
+box.addEventListener("input", () => { if (/^\s*\/a/i.test(box.value)) warmModel(); });
+for (const type of ["pointerover", "focusin", "touchstart"]) document.addEventListener(type, (event) => {
+  if (/^\/ask(\s|$)/i.test(event.target.closest?.("[data-chat-say]")?.dataset.chatSay ?? "")) warmModel(); }, {passive: true});
+const kept = () => { if ((globalThis.uiViews?.current ?? "chat") === "chat") generateAnswer.kept().then((kept) => { if (kept) warmModel(); }); };
+kept(); document.addEventListener("ui-chrome-view", kept);                    // 🤖 only with the chat in view: Python may start before that
+const inbox = () => { if (ready) for (const text of (globalThis.chatInbox ??= []).splice(0)) chat.say(text); };   // 🧾 → 🧯: what another panel hands over
 addEventListener("chat-inbox", inbox);
 if (/[?&]triage\b/.test(location.hash + location.search)) {                       // 🧯 #chat?triage: ready for a paste
   const input = $("[data-chat-input]"); input.value = "/triage "; input.focus();
@@ -901,27 +966,26 @@ for (const step of document.querySelectorAll(".ui-step")) {            // 📇 e
   button.dataset.chatSay = command;
   step.querySelector(".ui-code")?.after(button);
 }
-async function boot() {
-  const {loadPyodide} = await import(cfg.runtime.pyodide + "pyodide.mjs");
-  const py = await loadPyodide({indexURL: cfg.runtime.pyodide});
-  py.FS.mkdirTree("/chat");
-  const sources = await (await fetch(cfg.sources)).json();                       // 🐍 the Python, fetched when the chat opens
-  for (const [name, text] of Object.entries(sources)) {                          // 📦 a package's modules under its folder (errlib/)
-    if (name.includes("/")) py.FS.mkdirTree("/chat/" + name.split("/").slice(0, -1).join("/"));
-    py.FS.writeFile("/chat/" + name, text);
-  }
-  let index = null;
-  try { const response = await fetch(cfg.index); if (response.ok) index = await response.text(); } catch {}
-  py.runPython("import sys; sys.path.insert(0, '/chat')");
-  bot = py.pyimport("chat");
-  bot.configure(index, new URL(cfg.base, location.href).href);
-  const files = index ? JSON.parse(index).files?.length : undefined;
-  chat.status(`✅ 🐍 ${py.runPython("import sys; sys.version.split()[0]")} · ` + (files === undefined ? "⏸ 索引なし" : `🔎 ${files} files`));
-  chat.ready();
-  document.documentElement.dataset.chatReady = "true";
-  inbox();
+function boot() {
+  if (ready && room && !room.closed) return Promise.resolve(room);
+  if (booting) return booting;
+  ready = false; chat.ready(false); delete document.documentElement.dataset.chatReady;
+  status({python: "⏳ 🐍 Python（Pyodide）を読み込み中…"});
+  booting = Promise.resolve().then(async () => {
+    const here = (path) => new URL(path, location.href).href; // the worker receives absolute addresses
+    roomUrl = URL.createObjectURL(new Blob([workerSource], {type: "text/javascript"}));
+    room = workerClient(new Worker(roomUrl, {type: "module"}));
+    const {python: version, files} = await room.request(["boot", [cfg.runtime.pyodide, here(cfg.sources), here(cfg.index), here(cfg.base)]], {timeoutMs: 180000}).promise;
+    status({python: `✅ 🐍 ${version} · ` + (files === undefined ? "⏸ 索引なし" : `🔎 ${files} files`)});
+    ready = true; chat.ready(); document.documentElement.dataset.chatReady = "true";
+    inbox();
+    return room;
+  }).catch((error) => { room?.close(error); failed(error); throw error; }).finally(() => { releaseUrl(); booting = undefined; });
+  return booting;
 }
-boot().catch((error) => { chat.status("⚠️ Python を読み込めない: " + (error?.message ?? error)); });
+addEventListener("pagehide", () => { ready = false; room?.close(); releaseUrl(); delete document.documentElement.dataset.chatReady; });
+addEventListener("pageshow", (event) => { if (event.persisted) boot().catch(() => {}); });
+boot().catch(() => {});
 """
 
 
@@ -1282,7 +1346,7 @@ _IRONMATE_WORDMARK = re.compile(
 )
 
 
-def render_shell(ui, panels: dict[str, tuple[bytes | None, str | None]]) -> bytes:
+def render_shell(ui, panels: dict[str, tuple[bytes | None, str | None]], samples: frozenset = frozenset()) -> bytes:
     """🧰 tools/index.html: the screen every tool is a view of (``#gif``, ``#maps``, …; 🏠 ``#home`` lists them), built with
     PySaiyanWeBoo's ``views`` (``component_parts("views", …)``). ``panels`` maps the path a tool's document was built for to
     (document, repository): ``repository`` None is this site's own (an id it shares stops the build; another's, or one with no
@@ -1311,11 +1375,19 @@ def render_shell(ui, panels: dict[str, tuple[bytes | None, str | None]]) -> byte
                                 home={'title': '🧰 Tools', 'heading': '🧰 Tools', 'about': description})
     mark = '<!-- 🧰 views -->'                                             # the chrome first: a view's own header (🌍) is not the screen's
     sheet = posixpath.relpath(ASSET_BASE + 'css/bundle.css', posixpath.dirname(SHELL_PAGE))          # 🎨 the shared sheet, one file for both
-    page = ui.render_document(title='🧰 Tools', theme='modern', trusted_html=mark, css=screen['css'])
+    # 🔥 💬's first start, ahead of time: 🐍 Python has a room of its own (a worker), so it comes up — ≈6 MB on the wire, seconds of
+    # work — without the page standing still: once 🏠 (where a tool is chosen) is idle, or with a hand on the way to 💬 from another
+    # tool (the view mounts). A screen opened on another tool asks nothing of the outside. Not on a line that asks to save data or is slow.
+    early = ("(()=>{const line=navigator.connection;if(line&&(line.saveData||/(^|-)[23]g$/.test(line.effectiveType||'')))return;"
+             "const start=()=>globalThis.uiViews?.mount(document.getElementById('chat'));"
+             "addEventListener('load',()=>(globalThis.requestIdleCallback||setTimeout)(()=>{if((globalThis.uiViews?.current||'home')==='home')start()}));"
+             "for(const type of['pointerover','touchstart','focusin'])addEventListener(type,e=>{if(e.target.closest?.('a[href$=\"#chat\"]'))"
+             "start()},{passive:true})})();")
+    page = ui.render_document(title='🧰 Tools', theme='modern', trusted_html=mark + f'<script>{early}</script>', css=screen['css'])
     page = page.replace('<html lang="en">', '<html lang="ja">', 1).replace('<head>', f'<head><meta name="description" content="{description}">', 1).replace('<style>', f'<link rel="stylesheet" href="{sheet}"><style>', 1)
     page = ui.add_part(page, {'js': screen['js']})                         # a module: it binds once the views below are parsed
     hosted = {ui.view_name(view['source'], SHELL_PAGE): view['document'] for view in views if view['document']}   # ⚙️ ⋯ what each view declares (Ironmate's 📋 💻)
-    page = add_site_chrome(page, SHELL_PAGE, views=hosted).replace(mark, screen['html'], 1)   # no emoji of its own: 🚪 lists every place
+    page = add_site_chrome(page, SHELL_PAGE, views=hosted, samples=samples).replace(mark, screen['html'], 1)   # no emoji of its own: 🚪 lists every place
     icons = {'icon': '../assets/brand/favicon-32x32.png', 'touch_icon': '../assets/brand/myon-profile-icon.png'}   # 📱 the home-screen shortcut
     return ui.stamp_page_size(ui.home_label(page, '🧰 道具', **icons)).encode('utf-8')
 
@@ -1364,9 +1436,10 @@ def validate_output(output: Path, root: Path = ROOT) -> None:
 def build(output: Path, root: Path = ROOT) -> None:
     validate_output(output, root)
     import pysaiyanweboo as ui
-    payload = {**generate(root), **render_front(root, recorded_samples(output)), **card_parts(ui, output, recorded=True)}  # Fail closed first.
+    samples = recorded_samples(output)
+    payload = {**generate(root), **render_front(root, samples), **card_parts(ui, output, recorded=True)}  # Fail closed first.
     own = {key: (payload.pop(key), None) for key in [key for key in payload if '#' in key]}   # 🧰 every #name is a panel
-    payload[SHELL_PAGE] = render_shell(ui, {**own, **tool_panels(output)})
+    payload[SHELL_PAGE] = render_shell(ui, {**own, **tool_panels(output)}, samples)
     for name, data in payload.items():
         path = output / name
         path.parent.mkdir(parents=True, exist_ok=True)

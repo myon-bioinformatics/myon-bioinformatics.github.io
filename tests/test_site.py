@@ -524,11 +524,15 @@ def test_the_screen_carries_the_site_chrome_once_and_every_door_is_a_panel():
             target = (SITE / name).parent / path
             assert (target / 'index.html' if path.endswith('/') else target).resolve().is_file(), (name, href)
         doors = re.findall(r'<option value="([^"]+)"( selected disabled)?>([^<]+)</option>', page[page.index('<div class="ui-door-foot">'):page.index(module[1])])
-        assert doors[0] == (f'{prefix}index.html#tools', '', '🏠 Tools') and [href for href, _, _ in doors[1:1 + len(rows)]] == [href for href, _ in rows], name   # 🚪 = 🏠 + the tools
-        assert not any(mark for _, mark, _ in doors) and len(doors) == 1 + len(rows), name   # 🧰 each #panel is a door; the screen marks the open one
+        front = [prefix + door['href'][2:] if door['href'].startswith('./') else door['href'] for door in PAGES.front_doors()]
+        assert doors[0] == (f'{prefix}index.html#tools', '', '🏠 Tools') and [href for href, _, _ in doors[1:]] == front, name   # 🚪 = 🏠 + every page one step from the front page
+        assert {href for href, _ in rows} <= set(front) and not any(mark for _, mark, _ in doors), name   # 🧰 each #panel is a door; the screen marks the open one
+        foot = page[page.index('<div class="ui-door-foot">'):page.index(module[1])]                  # 🧭 named by the headings above its link
+        assert '<optgroup label="🧰 Tools">' in foot and f'<option value="{prefix}tools/#tokyo">🪐 仮想・拡張エリア › 🗼 パラレル東京</option>' in foot, name
+        assert '<optgroup label="🚀 Projects">' in foot and '<option value="https://myon-bioinformatics.github.io/Aoi/">Aoi › 🌐 Pages</option>' in foot, name
         assert {urlparse(href).fragment for href, _ in rows if href.startswith('../tools/#')} <= {*re.findall(r'<section id="([^"]+)"[^>]*\bdata-ui-view', full),
                                                                                                 *' '.join(re.findall(r'\bdata-routes="([^"]*)"', full)).split(), *PageParser.of(full).ids}, name
-        assert len({words.split(' ')[0] for _, _, words in doors}) == len(doors), name                    # one emoji, one panel
+        assert len({place['label'].split(' ')[0] for place in PAGES.tools_places(prefix)}) == len(rows), name   # one emoji, one panel (a project's links share theirs)
     screen = (SITE / PAGES.SHELL_PAGE).read_text(encoding='utf-8')                  # 🔗 an emoji a page adds for its own use: the front page's
     assert '>🔗</summary>' in (SITE / 'index.html').read_text(encoding='utf-8') and '>🔗</summary>' not in screen
     assert 'aria-label="パラレル都市"' not in screen                                 # 🧰 the screen adds none: 🚪 lists every place
@@ -560,6 +564,9 @@ def test_door_to_door_in_chromium_with_a_gif():
     threading.Thread(target=server.serve_forever, daemon=True).start()
     base, errors = f'http://127.0.0.1:{server.server_port}/', []
     shown = "() => document.querySelector('.ui-door-foot [data-door-select]').selectedOptions[0].textContent"
+    rows = "() => [...document.querySelectorAll('.ui-chrome .ui-world-spots a')].map(a => [a.textContent, a.getAttribute('href')])"
+    reached = ("s => { const n = document.querySelector(s), r = n.getBoundingClientRect(), top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);"
+               " return n === top || n.contains(top) }")
     try:
         with sync_api.sync_playwright() as playwright:
             browser = playwright.chromium.launch(channel='chromium')
@@ -575,6 +582,16 @@ def test_door_to_door_in_chromium_with_a_gif():
                     visible = page.evaluate("[...document.querySelectorAll('.ui-door-foot .ui-door *')].filter(e => e.offsetParent && e.tagName !== 'OPTION' && e.getBoundingClientRect().width > 1).map(e => e.tagName)")
                     assert visible == ['LABEL', 'SPAN', 'SELECT'], visible                 # 🚪 and the pull-down (compact): no panel
                     assert page.evaluate('document.documentElement.scrollWidth - document.documentElement.clientWidth') == 0
+                    assert page.evaluate(rows)[:2] == [['📍📍 地図URL・座標ピン留め', '#maps'], ['地点', '#maps-part-1']]   # ☰ the open tool, then its sections
+                    page.goto(base + 'tools/#gif')                                # a tool shorter than the window: the foot stays at the window's foot,
+                    page.wait_for_function(shown + " === '🎞 GIF工房'")
+                    foot = page.locator('.ui-door-foot').bounding_box()
+                    assert round(foot['y'] + foot['height']) == height and page.evaluate(rows) == [['📍🎞 GIF工房', '#gif']], foot
+                    assert page.evaluate(reached, '.ui-chrome [data-menu="spots"] > summary')   # off ☰ (at a desktop's side)
+                    page.goto(base + 'tools/#worlds')                             # 🪐 the world's own sheet does not hide ☰'s rows
+                    page.wait_for_function(shown + " === '🪐 仮想・拡張エリア'")
+                    page.click('.ui-chrome [data-menu="spots"] > summary')
+                    assert page.evaluate(rows)[0] == ['📍🪐 仮想・拡張エリア', '#worlds'] and page.locator('.ui-chrome .ui-world-spots a').first.bounding_box()['height'] > 0
                     page.close()
                 page = browser.new_page(viewport={'width': 560, 'height': 480})
                 page.on('pageerror', lambda error: errors.append(str(error)))
@@ -586,7 +603,10 @@ def test_door_to_door_in_chromium_with_a_gif():
                 page.locator('.ui-door-foot [data-door-select]').select_option(label='🌊 流れの実験室')
                 page.wait_for_url(base + 'tools/#flow')
                 page.wait_for_function(shown + " === '🌊 流れの実験室'")
-                assert page.locator('.ui-chrome .ui-world-spots a').first.text_content().startswith('📍')   # the chrome's ☰ is this page's own
+                assert page.evaluate(rows)[:2] == [['📍🌊 流れの実験室', '#flow'], ['🏛️ モニアック式の実験台', '#flow-heading']]   # the chrome's ☰ is the open tool's own
+                page.click('.ui-chrome [data-menu="spots"] > summary')
+                cam.hold(900)
+                page.click('.ui-chrome [data-menu="spots"] > summary')
                 assert not page.evaluate("[...document.querySelectorAll('.ui-chrome .ui-world-spots a')].some(a => a.pathname !== location.pathname)")
                 cam.hold(900)
                 page.go_back()                                                    # ← the browser's own way back: the pull-down follows
@@ -610,6 +630,185 @@ def test_door_to_door_in_chromium_with_a_gif():
     assert errors == [] and gif[:6] == b'GIF89a'
     target = ui.gif_targets(ROOT / 'test-results' / 'door-to-door', ['door-to-door-pulldown'], run_details=['timestamp'])
     target['door-to-door-pulldown'].write_bytes(gif)
+
+
+def test_chat_worker_recovers_after_failure_and_releases_page_resources(tmp_path):
+    """The page uses the published worker client, retries only a later command, and releases workers/blob URLs."""
+    import shutil
+
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("Node is required for the worker lifecycle contract")
+    shared = tmp_path / "vendor/web-ui/js"
+    shared.mkdir(parents=True)
+    shutil.copyfile(SITE / PAGES.ASSET_BASE / "js/async-task.js", shared / "async-task.js")
+    (tmp_path / "chat.mjs").write_text(PAGES.CHAT_JS, encoding="utf-8")
+    script = tmp_path / "check.mjs"
+    script.write_text(r'''
+import assert from "node:assert/strict";
+const events = new Map(), workers = [], urls = new Set();
+globalThis.addEventListener = (name, callback) => events.set(name, callback);
+URL.createObjectURL = () => { const url = "blob:" + workers.length; urls.add(url); return url; };
+URL.revokeObjectURL = url => urls.delete(url);
+globalThis.Worker = class extends EventTarget {
+  messages = []; terminated = 0;
+  constructor() { super(); workers.push(this); }
+  postMessage(data) {
+    this.messages.push(data);
+    const [id, name, args] = data;
+    if (name === "boot") queueMicrotask(() => this.dispatchEvent(new MessageEvent("message", {data: workers.length === 1
+      ? [id, "first boot failed"] : [id, null, {python: "test", files: 1}]})));
+    else if (args[0] !== "pending") queueMicrotask(() => this.dispatchEvent(new MessageEvent("message", {data: [id, null, args[0]]})));
+  }
+  terminate() { this.terminated++; }
+};
+const input = new EventTarget(), status = {textContent: "loading"};
+const chat = {ready(value = true) { this.canSend = value; }, status(value) { status.textContent = value; }};
+globalThis.webUiChat = {bindChat: () => [chat]};
+globalThis.uiViews = {current: "home"};
+globalThis.location = {href: "https://portfolio.test/tools/", hash: "", search: ""};
+const config = {runtime: {pyodide: "https://runtime.test/", wllama: "https://model.test/", model: "model"}, sources: "chat/sources.json", index: "../media/chat/index.json", base: "../media/chat/"};
+globalThis.document = {
+  documentElement: {dataset: {}}, addEventListener() {}, querySelectorAll: () => [],
+  querySelector: selector => selector === "#chat-config" ? {textContent: JSON.stringify(config)} : selector === "[data-chat-input]" ? input : status,
+};
+const settled = () => new Promise(resolve => setImmediate(resolve));
+await import("./chat.mjs");
+await settled();
+assert.equal(workers.length, 1); assert.equal(workers[0].terminated, 1);
+assert.equal(chat.canSend, true); assert.match(status.textContent, /送信で再試行/);
+assert.equal(urls.size, 0); assert.equal(document.documentElement.dataset.chatReady, undefined);
+assert.equal(await chat.respond("next command"), "next command");
+assert.equal(workers.length, 2); assert.equal(urls.size, 0);
+assert.equal(document.documentElement.dataset.chatReady, "true");
+assert.deepEqual(workers[1].messages.map(data => data[1]), ["boot", "reply_html"]);
+const lost = chat.respond("pending"), rejected = assert.rejects(lost, /Worker communication failed/);
+await settled(); workers[1].dispatchEvent(new Event("messageerror")); await rejected;
+assert.equal(workers[1].terminated, 1); assert.equal(document.documentElement.dataset.chatReady, undefined);
+assert.equal(workers.length, 2); // a failed command is never replayed
+assert.equal(await chat.respond("retry explicitly"), "retry explicitly");
+assert.equal(workers.length, 3);
+const leaving = chat.respond("pending"), aborted = assert.rejects(leaving, {name: "AbortError"});
+await settled(); events.get("pagehide")(); await aborted;
+assert.equal(workers[2].terminated, 1); assert.equal(urls.size, 0);
+events.get("pageshow")({persisted: true}); await settled();
+assert.equal(workers.length, 4); assert.equal(document.documentElement.dataset.chatReady, "true");
+events.get("pagehide")(); assert.equal(workers[3].terminated, 1);
+''', encoding="utf-8")
+    subprocess.run([node, str(script)], check=True, timeout=15)
+
+
+def test_the_chat_warms_llama_a_little_before_it_is_wanted():
+    """🔥 The heavy first load starts a little before the question: 🏠, idle, starts 🐍 in a room of its own (a worker: the page
+    does not stand still; a screen opened on another tool asks nothing, and 🤖 waits for the chat to be in view), the box in
+    focus fetches llama.cpp itself, "/a…" typed or a pointer on an /ask example starts the model (once: the question waits for the
+    same download), and a device that loaded it before warms as the chat opens. Nothing before one of these, and nothing on a line
+    that asks to save data. Pyodide is a stand-in that never comes up (the warm-up does not wait for it); wllama is one that counts.
+    Frames go to test-results/chat-warm-up/chat-warm-up-<UTC>.gif."""
+    sync_api = pytest.importorskip('playwright.sync_api')
+    ui = pytest.importorskip('pysaiyanweboo')
+    import functools, threading
+    from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+
+    class Quiet(SimpleHTTPRequestHandler):
+        def log_message(self, *args):
+            pass
+
+    world = PAGES._world()
+    server = ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Quiet, directory=str(SITE)))
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    base = f'http://127.0.0.1:{server.server_port}/'
+    engine = """export class Wllama { async loadModelFromUrl(url, {progressCallback}) { window.modelLoads = (window.modelLoads || 0) + 1;
+      progressCallback({loaded: 280 * 2 ** 20, total: 560 * 2 ** 20}); await new Promise(done => setTimeout(done, 600)); } }"""
+    loaded, status = "window.modelLoads", "document.querySelector('#chat [data-chat-status]').textContent"
+
+    def open_page(browser, path, *, before=''):
+        context = browser.new_context(viewport={'width': 560, 'height': 480})
+        if before:
+            context.add_init_script(before)
+        page, seen = context.new_page(), []
+        page.route(lambda url: url.startswith(CHAT.RUNTIME['pyodide']), lambda r: (seen.append('🐍 ' + r.request.url.rpartition('/')[2]), r.fulfill(
+            content_type='text/javascript', headers={'Access-Control-Allow-Origin': '*'}, body='export const loadPyodide = () => new Promise(() => {});')))   # ⏳ a Python that never comes up
+        page.route(lambda url: url.startswith(CHAT.RUNTIME['wllama']), lambda r: (seen.append(r.request.url.rpartition('/')[2]), r.fulfill(
+            content_type='text/javascript' if r.request.url.endswith('.js') else 'application/wasm', headers={'Access-Control-Allow-Origin': '*'},
+            body=engine if r.request.url.endswith('.js') else '')))
+        page.goto(base + path)
+        return page, seen
+
+    try:
+        with sync_api.sync_playwright() as playwright:
+            browser = playwright.chromium.launch(channel='chromium')
+            try:
+                kept = f"localStorage.setItem('portfolio-llm', {json.dumps(CHAT.RUNTIME['model'])});"
+                held = "navigator.storage.estimate = async () => ({usage: %d, quota: 1e10});"
+                page, seen = open_page(browser, 'tools/', before=kept + held % 6e8)   # 🏠 idle: 🐍 starts in its room, the chat still out of view
+                page.wait_for_selector('#chat [data-chat-input]', state='attached')
+                page.wait_for_function("() => /Pyodide/.test(document.querySelector('#chat [data-chat-status]').textContent)")
+                page.wait_for_timeout(300)
+                assert seen == ['🐍 pyodide.mjs'] and page.evaluate("document.getElementById('chat').hidden"), seen
+                assert page.evaluate("performance.getEntriesByType('resource').every(e => !e.name.includes('pyodide'))")   # asked from the room, not the page
+                assert page.evaluate(loaded) is None                                  # 🤖 (though loaded before, and held) waits for the chat
+                page.click('#home a[href$="#chat"]')
+                page.wait_for_function(f'() => {loaded} === 1')                       # … and warms as it comes into view
+                assert seen.count('🐍 pyodide.mjs') == 1
+                page.close()
+
+                page, seen = open_page(browser, 'tools/#chat')
+                box = page.locator('#chat [data-chat-input]')
+                box.wait_for()
+                page.locator('#chat [data-chat-status]').evaluate("line => line.scrollIntoView({block: 'center'})")   # 🎥 the status line in the picture
+                cam = world.Camera(page)
+                cam.hold(700)
+                assert not [name for name in seen if not name.startswith('🐍')] and page.evaluate(loaded) is None   # opened: 🐍 only
+                box.focus()                                                           # the box in focus: llama.cpp itself
+                page.wait_for_function("() => performance.getEntriesByType('resource').some(e => e.name.endsWith('wasm/wllama.wasm'))")
+                assert {'index.js', 'wllama.wasm'} <= set(seen) and page.evaluate(loaded) is None
+                box.type('/a')                                                        # "/a…": the model, while the question is written
+                page.wait_for_function(f"() => /^⏳ 🐍.* · ⏳ 🤖 50% · 280 \\/ 560 MB$/.test({status})")   # 🐍 and 🤖 side by side
+                cam.hold(500)
+                box.type('sk なにか')
+                page.wait_for_function(f"() => {status}.includes('✅ 🤖 {CHAT.RUNTIME['model'].rsplit('/', 1)[-1]}')")
+                cam.hold(900)
+                assert page.evaluate(loaded) == 1 and page.evaluate("localStorage.getItem('portfolio-llm')") == CHAT.RUNTIME['model']
+                page.close()
+
+                page, seen = open_page(browser, 'tools/#chat')                        # a pointer on an /ask example: the model too
+                page.locator('#chat [data-chat-say^="/ask"]').first.hover()
+                page.wait_for_function(f'() => {loaded} === 1')
+                page.close()
+
+                page, seen = open_page(browser, 'tools/#chat', before=kept + held % 6e8)   # 🔁 loaded before, and still held: as it opens
+                page.wait_for_function(f'() => {loaded} === 1')
+                page.close()
+                for before in (kept + held % 1e6,                                     # the browser dropped it: not without a sign
+                               "Object.defineProperty(navigator, 'connection', {value: {saveData: true, effectiveType: '4g'}});"):   # 🪙 a line that saves data
+                    page, seen = open_page(browser, 'tools/#chat', before=before)
+                    box = page.locator('#chat [data-chat-input]')
+                    box.wait_for()
+                    if 'saveData' in before:
+                        box.type('/ask')
+                    page.wait_for_timeout(500)
+                    assert page.evaluate(loaded) is None and ('saveData' not in before or 'index.js' not in seen), before
+                    page.close()
+                page, seen = open_page(browser, 'tools/#maps')                        # a screen opened on another tool: nothing of the outside
+                page.wait_for_selector('.ui-chrome[data-js]')
+                page.wait_for_timeout(500)
+                assert seen == []
+                page.close()
+                page, seen = open_page(browser, 'tools/', before=before)              # 🪙 and on that line 🏠 starts nothing ahead
+                page.wait_for_selector('.ui-chrome[data-js]')
+                page.hover('#home a[href$="#chat"]')
+                page.wait_for_timeout(500)
+                assert seen == [] and page.locator('#chat [data-chat-input]').count() == 0
+                page.close()
+                gif = world.encode(cam.shots, width=392)
+            finally:
+                browser.close()
+    finally:
+        server.shutdown()
+        server.server_close()
+    assert gif[:6] == b'GIF89a'
+    ui.gif_targets(ROOT / 'test-results' / 'chat-warm-up', ['chat-warm-up'], run_details=['timestamp'])['chat-warm-up'].write_bytes(gif)
 
 
 def test_tools_shell_has_one_normalized_return_link():
@@ -1859,6 +2058,7 @@ def test_a_tool_page_board_reads_its_card():
     site = PAGES.tools_site('../../')
     assert site['items'][0]['text'] == PAGES.load_module('front_page', 'scripts/front_page.py').PORTAL[0]['title'] and site['home'] == '../../index.html#tools'
     assert PAGES.tools_site('./', home=False)['home'] is False and site['door'][0]['href'] == '../../index.html#tools'
+    assert {'emoji': '🗼', 'label': 'パラレル東京', 'href': '../../tools/#tokyo', 'path': ['🧰 Tools', '🪐 仮想・拡張エリア']} in site['door']   # 🚪 the front page's own links
     page = '<!doctype html><html lang="en"><head><meta name="description" content="一つ目。二つ目！ Third one. markdown.py は切らない。五つ目。"><title>T</title></head><body><main></main></body></html>'
     items = re.findall(r'<span class="ui-board-item">([^<]*)</span>', PAGES.add_site_chrome(page, 'tools/index.html', title='MYON'))
     assert items[:3] == ['一つ目。', '二つ目！', 'Third one.'] and items[3].endswith(site['items'][0]['text'].partition(' ')[2]) and len(items) <= 12
@@ -1930,8 +2130,21 @@ def test_portfolio_worlds_share_one_engine_and_standalone_stays_self_contained()
     assert page.index('js/coordinates.js') < page.index("getElementById('tokyo-range')")
     assert page.count('class="ui-button map-point-link"') == 21
     assert page.count('id="world-switcher"') == page.count('id="world-favorites"') == 1
-    for route in ('world', 'school', 'tokyo', 'london', 'paris', 'camera'):
-        assert f'href="#{route}"' in page and f'id="{route}"' in page
+    for route in ('world', 'school', 'tokyo', 'london', 'paris', 'camera'):     # 🛗 every area's pull-down lists them all; the header has no list
+        assert f'<option value="#{route}' in page and f'id="{route}"' in page
+    assert 'data-world-nav' not in page and '🧰 道具' not in page
+    shell = PAGES.load_module('world_shell', 'scripts/world_shell.py')     # 🛗 🚪 one list of the world's places (SPACES and their specs' floors)
+    tree = shell.places(world)
+    assert [place['route'] for place in tree] == list(shell.SPACES) and [floor['label'] for floor in tree[0]['floors']][-1] == '📷 実空間×仮想'
+    assert not any(place['floors'] for place in tree if place['spec'] == 'cities')                        # a city is an area: a floor of the shared map
+    lift = shell.lift_options(tree, 'school')
+    for row in ('<option value="#world:forest">🌍 村 › 🌲 森</option>', '<option value="classroom">🏫 学校 › 教室</option>',     # its own floors: the engine's values
+                '<option value="#tokyo">🗼 パラレル東京</option>', '<option value="#camera:2f">🎬 カメラ › 2F</option>'):
+        assert row in lift and page.count(row) >= 1, row
+    assert '<option value="london">🎡 Reverse London</option>' in shell.lift_options(tree, 'cities')
+    assert set(re.findall(r'value="(.)', shell.lift_options(tree, None))) == {'#'} and page.count('<select class="ui-world-goto" data-world-lift') == 1   # 🎬 the camera's world has no pull-down: the shell's
+    front = PAGES._front_module()
+    assert front._places == {place['route']: place['label'] for place in tree} | {'overworld-spot-real-gate': '📷 実空間×仮想'}   # 🪐 the card links the same places
     for name in ('school', 'overworld', 'cities'):
         world_data = world.example_data(name)
         records_url = 'data:text/javascript,' + quote(ui.js_source('records.js'), safe='') if world_data.get('rpg') else ''

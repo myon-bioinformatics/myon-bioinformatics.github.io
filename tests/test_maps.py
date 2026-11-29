@@ -1,6 +1,7 @@
 """Map sharing and persistent pins in Chromium; the exercised flow also becomes a CI GIF."""
 import base64
 import json
+import re
 import subprocess
 from urllib.parse import parse_qs, urlsplit
 
@@ -275,6 +276,33 @@ def test_city_bookmark_restores_spot_and_area(site, browser):
 
 
 @pytest.mark.parametrize('width', [390, 1280])
+def test_the_world_shows_one_board_its_own_in_the_header(site, browser, width):
+    """📟 One board on the screen: a tool shows the header's (TOOLS); while the world shows, the open space's own board (TRAVEL,
+    INFO, PARALLEL) stands in its place with its clock and "in N min", and the header's comes back for the next tool."""
+    context = browser.new_context(viewport={'width': width, 'height': 844}, is_mobile=width == 390, has_touch=width == 390)
+    page = context.new_page()
+    errors = []
+    page.on('pageerror', lambda error: errors.append(str(error)))
+    shown = """() => [...document.querySelectorAll('.ui-board')].filter(b => b.offsetParent !== null)
+                 .map(b => [b.querySelector('strong').textContent, !!b.closest('.ui-chrome')])"""
+    try:
+        page.goto(site[1] + '/tools/#gif')
+        expect(page.locator('.ui-chrome .ui-board strong:visible')).to_have_text('TOOLS')
+        for route, title in [('world', 'TRAVEL'), ('school', 'INFO'), ('tokyo', 'PARALLEL'), ('camera', 'INFO'), ('gif', 'TOOLS')]:
+            page.evaluate(f"location.hash = '#{route}'")
+            expect(page.locator('.ui-chrome .ui-board strong:visible')).to_have_text(title)
+            assert page.evaluate(shown) == [[title, True]], route
+        page.goto('about:blank')
+        page.goto(site[1] + '/tools/#school')                                  # straight into a space
+        clock = page.locator('.ui-chrome .ui-board:visible [data-clock]')
+        expect(clock).to_have_text(re.compile(r'^\d\d:\d\d:\d\d'))
+        expect(page.locator('.ui-chrome .ui-board:visible [data-at]').first).to_have_text(re.compile(r'\d'))   # "in N min" goes on
+        assert page.evaluate(shown) == [['INFO', True]] and not errors
+    finally:
+        context.close()
+
+
+@pytest.mark.parametrize('width', [390, 1280])
 def test_world_shell_routes_and_shared_favorites(site, browser, width):
     context = browser.new_context(viewport={'width': width, 'height': 844}, is_mobile=width == 390, has_touch=width == 390)
     context.add_init_script("""if (location.protocol === 'http:' && !sessionStorage.getItem('seeded')) {
@@ -287,9 +315,9 @@ def test_world_shell_routes_and_shared_favorites(site, browser, width):
     path = site[1] + '/tools/'                                            # 🧰 the world: a panel of the one screen
     space = page.locator('[data-world-shell]')
 
-    def choose(name):
-        page.locator('[data-world-nav] summary').click()
-        page.locator(f'[data-world-nav] [href="#{name}"]').click()
+    def choose(name):                                                     # 🛗 the one list: an area (a city of this map by its own value)
+        lift = page.locator('[data-world-space]:not([hidden]) .ui-world-goto')
+        lift.select_option(name if lift.locator(f'option[value="{name}"]').count() else lift.locator(f'option[value^="#{name}"]').first.get_attribute('value'))
         expect(space).to_have_attribute('data-world-route', name)
 
     try:
@@ -332,8 +360,8 @@ def test_world_shell_routes_and_shared_favorites(site, browser, width):
         page.reload()
         page.get_by_text('⭐ お気に入り', exact=True).click()
         expect(page.locator('#world-favorites a')).to_have_count(2)
-        page.get_by_text('🧰 道具', exact=True).click()
-        expect(page.locator('#world-switcher a[href="#maps"]')).to_be_visible()   # 🧰 the map: a panel of the same screen
+        assert page.locator('#world-switcher summary').all_text_contents() == ['⭐ お気に入り', '📖 攻略ガイド']   # no ☰ or 🧰 of its own: 🛗 and 🚪 move
+        assert page.locator('[data-world-space]:not([hidden]) .ui-world-goto option').all_text_contents()[:3] == ['🌍 村 › 🌱 草原', '🌍 村 › 🌲 森', '🌍 村 › ⛰️ 山']
         choose('camera')
         expect(page.locator('#demo-shots')).to_be_visible()
         choose('world')
@@ -354,16 +382,19 @@ def test_every_world_destination_is_reachable_from_every_other(site, browser):
     try:
         page.goto(base + '#camera')
         page.evaluate('window.originalWorldDocument = document')
-        nav = page.locator('[data-world-nav]')
-        scenes = dict(nav.locator('a').evaluate_all('(links) => links.map(a => [a.hash.slice(1), a.dataset.scene])'))
+        scenes = {name: scene for name, scene, _ in json.loads(page.locator('[data-world-shell]').get_attribute('data-world-spaces'))}
         assert set(scenes) >= {'camera', 'world', 'school', 'tokyo', 'nagoya', 'osaka', 'paris', 'london'}
+
+        def ride(route):                                                  # 🛗 the one list moves between areas (a city of the open map: its own value)
+            lift = page.locator('[data-world-space]:not([hidden]) .ui-world-goto')
+            lift.select_option(route if lift.locator(f'option[value="{route}"]').count()
+                               else lift.locator(f'option[value="#{route}"], option[value^="#{route}:"]').first.get_attribute('value'))
         for origin in scenes:
             for destination, scene in scenes.items():
                 if destination == origin:
                     continue
                 for route in (origin, destination):
-                    nav.locator('summary').click()
-                    nav.locator(f'a[href="#{route}"]').click()
+                    ride(route)
                     expect(page.locator('[data-world-shell]')).to_have_attribute('data-world-route', route)
                 expect(page.locator(f'[data-world-space="{scene}"]')).to_be_visible()
                 if scene == 'cities':
@@ -646,7 +677,7 @@ def test_shop_rumor_and_optional_world_dialogue(site, browser):
             loads.append(route.request.url)
             route.fulfill(content_type='text/javascript', headers={'Access-Control-Allow-Origin': '*'}, body="""
               export class Wllama {
-                async loadModelFromUrl(){}
+                async loadModelFromUrl(){window.modelLoads=(window.modelLoads||0)+1}
                 async createChatCompletion({messages,onData}){
                   window.dialogueMessages=messages;
                   onData({choices:[{delta:{content:'木の看板の陰をのぞいてごらん。'}}]});
@@ -666,10 +697,16 @@ def test_shop_rumor_and_optional_world_dialogue(site, browser):
         assert all(word in rumor for word in ('ドラゴン', '好き', 'リバースロンドン', '木の看板'))
         assert '回' not in rumor and '経験値' not in rumor
         card.get_by_text('もっと話す').click()
-        assert loads == []
-        card.get_by_label('話しかける').fill('おいもは誰が好き？')
+        assert loads == []                                            # opening it loads nothing
+        expect(card).to_contain_text('入力を始めると、初回だけ約560 MBのモデルを読み込みます。')
+        card.get_by_label('話しかける').focus()                       # 🔥 the box in focus: llama.cpp itself, not the model
+        page.wait_for_function('() => performance.getEntriesByType("resource").some(e => /wllama@.*index\\.js/.test(e.name))')
+        assert len(loads) == 1 and page.evaluate('window.modelLoads') is None
+        card.get_by_label('話しかける').fill('おいもは誰が好き？')     # 🔥 a question being typed: the model, before it is sent
+        page.wait_for_function('window.modelLoads === 1')
         card.get_by_role('button', name='送る').click()
         expect(card.get_by_text('木の看板の陰をのぞいてごらん。')).to_be_visible()
+        assert page.evaluate('window.modelLoads') == 1                # one download: the question waits for the same one
         messages = page.evaluate('window.dialogueMessages')
         assert rumor in messages[0]['content'] and '道具屋の店主' in messages[0]['content']
         assert messages[1]['content'] == 'おいもは誰が好き？'
@@ -806,8 +843,8 @@ def test_every_guide_floor_opens_from_its_world_route(site, browser):
             if picker.is_visible():
                 picker.click()
             select = panel.locator('.ui-world-goto')
-            if select.count():
-                select.select_option(floor)
+            if select.count():                                             # 🛗 its own floor: the engine's value, else the shell's (#route:floor)
+                select.select_option(floor if select.locator(f'option[value="{floor}"]').count() else f'{route}:{floor}')
             else:
                 radio = panel.locator(f'input[name$="-floor"][value="{floor}"]')
                 panel.locator(f'label[for="{radio.get_attribute("id")}"]').first.click()
@@ -847,8 +884,7 @@ def test_fake_paris_rescue_in_the_tools_shell(site, browser, width):
         expect(dialog).to_contain_text('小火スパーク')
         dialog.get_by_role('button', name='退避').click()
         expect(dialog).to_be_hidden()
-        page.locator('[data-world-nav] summary').click()
-        page.locator('[data-world-nav] [href="#tokyo"]').click()
+        page.locator('[data-world-space]:not([hidden]) .ui-world-goto').select_option('tokyo')
         expect(page.locator('[data-world-shell]')).to_have_attribute('data-world-route', 'tokyo')
         expect(world.locator('[data-rescue-hero]')).to_be_hidden()
         assert module_responses['/tools/worlds/world.js'] == 200
@@ -876,8 +912,7 @@ def test_osaka_detective_in_the_tools_shell(site, browser, width):
         drop = world.locator('[data-detective-id="drop-takoyaki"]')
         drop.click()
         expect(drop).to_have_attribute('data-detective-collected', 'true')
-        page.locator('[data-world-nav] summary').click()
-        page.locator('[data-world-nav] [href="#paris"]').click()
+        page.locator('[data-world-space]:not([hidden]) .ui-world-goto').select_option('paris')
         expect(space).to_have_attribute('data-world-route', 'paris')
         expect(world.locator('[data-detective-hero]')).to_be_hidden()
         expect(world.locator('[data-rescue-hero]')).to_be_visible()
