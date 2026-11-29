@@ -570,7 +570,7 @@ const roomSource = "(" + (() => { let lab; onmessage = async ({data: [n, name, a
   lab = py.pyimport("flow_lab");
   postMessage([n, null, py.runPython("import sys; sys.version.split()[0]")]);
 } catch (error) { postMessage([n, String(error?.message ?? error)]); } }; }) + ")()";
-let room = null, booting = null, timer = null, queue = Promise.resolve(), waiting = 0;
+let room = null, booting = null, timer = null, queue = Promise.resolve(), waiting = 0, ready = false, generation = 0;
 const plot = (el, figure) => Plotly.react(el, figure.data, {...figure.layout, autosize: true, margin: {t: 48, l: 48, r: 16, b: 40},
   paper_bgcolor: "rgba(0,0,0,0)", plot_bgcolor: "rgba(0,0,0,0)", font: {...figure.layout.font, color: getComputedStyle(el).color},
   xaxis: {...figure.layout.xaxis, gridcolor: "rgba(128,128,128,.3)"}, yaxis: {...figure.layout.yaxis, gridcolor: "rgba(128,128,128,.3)"}},
@@ -599,7 +599,8 @@ function show(json) {                                          // 🐍 every cal
     }));
   }
 }
-function boot() {                                              // 🔁 a stopped room (an error, a timeout) comes up again on the next call
+function boot() {                                              // 🔁 only an explicit load starts a replacement room
+  if (booting) return booting;
   if (room && !room.closed) return Promise.resolve(room);
   booting ??= Promise.resolve().then(async () => {
     const url = URL.createObjectURL(new Blob([roomSource], {type: "text/javascript"}));
@@ -607,14 +608,30 @@ function boot() {                                              // 🔁 a stopped
       room = workerClient(new Worker(url, {type: "module"}));
       await room.request(["boot", [cfg.pyodide, new URL(cfg.sources, location.href).href]], {timeoutMs: 180000}).promise;
       return room;
-    } finally { URL.revokeObjectURL(url); booting = null; }
+    } catch (error) { room?.close(error); throw error; }
+    finally { URL.revokeObjectURL(url); booting = null; }
   });
   return booting;
 }
 function act(name, ...args) {                                  // 🧵 one call at a time, in the order asked; aria-busy while any waits
+  const turn = generation;
   $("graph").closest("section").ariaBusy = String(Boolean(++waiting));
-  queue = queue.then(async () => show(await (await boot()).request([name, args]).promise))
-    .catch((error) => { stop(); $("status").textContent = "⚠️ " + String(error?.message ?? error).trim().split("\n").pop(); })
+  queue = queue.then(async () => {
+    if (turn !== generation) return;
+    if (name !== "load" && (!ready || room?.closed)) return restart();
+    const client = name === "load" ? await boot() : room;
+    if (turn !== generation) return;
+    const result = await client.request([name, args]).promise;
+    if (turn !== generation) return;
+    show(result);
+    if (name === "load") setReady(true);
+  }).catch((error) => {
+    if (turn !== generation) return;
+    stop();
+    const message = String(error?.message ?? error).trim().split("\n").pop();
+    if (room?.closed || !ready || name === "load") restart(room?.closed ? undefined : message);
+    else $("status").textContent = "⚠️ " + message;
+  })
     .finally(() => { $("graph").closest("section").ariaBusy = String(Boolean(--waiting)); });
   return queue;
 }
@@ -622,7 +639,25 @@ function stop() {
   if (timer !== null) clearInterval(timer);
   timer = null;
   $("run").textContent = "▶️ 開始";
-  $("step").disabled = !room;
+  $("step").disabled = !ready;
+}
+function setReady(value) {
+  ready = value;
+  for (const name of ["run", "step", "reset", "pick", "stimulate", "dims", "target"]) $(name).disabled = !ready;
+  for (const input of $("knobs").querySelectorAll("input")) input.disabled = !ready;
+  if (ready) document.documentElement.dataset.flowReady = "true";
+  else delete document.documentElement.dataset.flowReady;
+}
+function restart(message = "実験が停止しました") {
+  generation++;                                               // old queued actions never reach a new experiment
+  room?.close();
+  setReady(false);
+  stop();
+  $("dims").setAttribute("aria-pressed", "false");
+  $("dims").textContent = "🧊 3D";
+  $("graph").closest("section").ariaBusy = String(Boolean(waiting));
+  $("load").disabled = !cfg.sources || !globalThis.Plotly;
+  $("status").textContent = "⚠️ " + message + "。「定義を適用」で、現在の定義から実験を最初からやり直せます。";
 }
 const shown = () => !document.hidden && (globalThis.uiViews?.current ?? "flow") === "flow";   // 👀 no ticks while nobody looks
 $("medium").replaceChildren(...cfg.presets.map(({label}) => new Option(label)));
@@ -654,15 +689,16 @@ $("file").onchange = async () => {
   if (room) $("load").click();
 };
 async function start() {
+  const turn = generation;
   if (!cfg.sources) return $("graph").closest("section").ariaBusy = "false";   // nothing recorded: the page says so (render_flow)
   if (!globalThis.Plotly) await new Promise((ok, fail) => document.head.append(Object.assign(document.createElement("script"),
     {src: cfg.plotly, onload: ok, onerror: () => fail(new Error("plotly.js"))})));
-  await boot();
-  for (const name of ["run", "step", "reset", "pick", "stimulate", "dims", "load"]) $(name).disabled = false;
+  $("load").disabled = false;
+  if (turn !== generation) return;
   await act("load", $("ttl").value);
-  document.documentElement.dataset.flowReady = "true";
 }
-addEventListener("pagehide", () => room?.close());
+setReady(false);
+addEventListener("pagehide", () => restart("実験を終了しました"));
 start().catch((error) => {
   $("graph").closest("section").ariaBusy = "false";
   $("status").textContent = "⚠️ 🐍 を読み込めない: " + (error?.message ?? error);
