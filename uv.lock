@@ -31,7 +31,7 @@ wheels = [
 [[package]]
 name = "ascii-artist-dev"
 version = "0.0.0"
-source = { git = "https://github.com/myon-bioinformatics/ascii_artist?branch=main#f97c7d3efa47ea8e3a5b2a921f5a2ae013e968ee" }
+source = { git = "https://github.com/myon-bioinformatics/ascii_artist?branch=main#2332a89e6bc3f7a640a20251d372ff466df5d59e" }
 
 [[package]]
 name = "browserbase"
@@ -62,7 +62,7 @@ wheels = [
 [[package]]
 name = "cli-args-dev"
 version = "0.0.0"
-source = { git = "https://github.com/myon-bioinformatics/cli_args?branch=main#c3904053dd2b85dfb789785cb4cb7c236eb4a35c" }
+source = { git = "https://github.com/myon-bioinformatics/cli_args?branch=main#ec0f1f0db09cd791f85ace1eeeb5a679dbbb4fed" }
 
 [[package]]
 name = "colorama"
@@ -85,7 +85,7 @@ wheels = [
 [[package]]
 name = "err-o-roadrunner"
 version = "0.6.0"
-source = { git = "https://github.com/myon-bioinformatics/Err-o-RoadRunner?branch=main#a525469648385b0d1b61fd9d6779f7fbefacdb67" }
+source = { git = "https://github.com/myon-bioinformatics/Err-o-RoadRunner?branch=main#d5f46afce358d20275983c2c3221431ed58c38b4" }
 
 [[package]]
 name = "gh-identity-dev"
@@ -227,7 +227,7 @@ wheels = [
 [[package]]
 name = "md-market"
 version = "0.0.0"
-source = { git = "https://github.com/myon-bioinformatics/markdown?branch=main#51e27d050c9f5cf4abc37846aeb50554476e042e" }
+source = { git = "https://github.com/myon-bioinformatics/markdown?branch=main#12196a25f624ae2caa6094a1d93a7133d4258d0a" }
 
 [[package]]
 name = "myon-bioinformatics-github-io-tests"
@@ -363,7 +363,7 @@ source = { git = "https://github.com/myon-bioinformatics/OneLaunchNumerousModule
 [[package]]
 name = "ontautology"
 version = "0.1.0"
-source = { git = "https://github.com/myon-bioinformatics/OnTautoLogy?branch=main#a08329d0198b770db22e458fd5a24e598622b2df" }
+source = { git = "https://github.com/myon-bioinformatics/OnTautoLogy?branch=main#3adc2616655a9cf6dff9e5ccda3e84b42ad9c11c" }
 
 [[package]]
 name = "opentelemetry-api"
@@ -698,7 +698,7 @@ wheels = [
 [[package]]
 name = "pysaiyanweboo"
 version = "0.1.0"
-source = { git = "https://github.com/myon-bioinformatics/PySaiyanWeBoo?branch=main#1f58fe5bdcf5283937c6a3f778501196e5f91085" }
+source = { git = "https://github.com/myon-bioinformatics/PySaiyanWeBoo?branch=main#d7d72ab7c5a8e7e2f486ad44d429c6f9876de35f" }
 
 [[package]]
 name = "pytest"
