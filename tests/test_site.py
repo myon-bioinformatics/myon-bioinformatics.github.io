@@ -1129,7 +1129,8 @@ def test_home_screen_every_local_link_and_asset_resolves():
             if url.scheme:                                            # 🌐 other sites
                 assert url.scheme == "https", (name, ref)
                 continue
-            target = ((SITE / name).parent / url.path).resolve() if url.path else SITE / name
+            base = SITE if url.path.startswith("/") else (SITE / name).parent
+            target = (base / url.path.lstrip("/")).resolve() if url.path else SITE / name
             target = target / "index.html" if target.is_dir() else target
             assert target.is_file(), (name, ref)
             if url.fragment and target.suffix == ".html":

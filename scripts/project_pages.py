@@ -475,16 +475,15 @@ def collect_flow(output: Path, ffss: Path, dragowing: Path, commits: dict[str, s
     return receipt
 
 
-def record_flow(output: Path, remote: str = 'https://github.com/') -> list[str]:
-    """🌊 Clone FFSS, DRAgoWing and ONTO at their default branches and ``collect_flow``; one log line each (best effort)."""
-    with tempfile.TemporaryDirectory() as tmp:
-        dirs, commits = {}, {}
-        for key, repository in FLOW_REPOSITORIES.items():
-            dirs[key] = Path(tmp) / key
-            subprocess.run(['git', 'clone', '--quiet', '--depth', '1', remote + repository, str(dirs[key])], check=True, timeout=300)
-            commits[key] = subprocess.run(['git', '-C', str(dirs[key]), 'rev-parse', 'HEAD'], check=True, capture_output=True,
-                                          text=True).stdout.strip()
-        receipt = collect_flow(output, dirs['ffss'], dirs['dragowing'], commits, dirs['onto'])
+def record_flow(output: Path, remote: str = 'https://github.com/', *, root: Path = ROOT) -> list[str]:
+    """🌊 Record from the same FFSS, DRAgoWing and ONTO checkouts the consumer tests use.
+
+    Missing checkouts start at the default branch; keep them for verification and never move an existing revision.
+    """
+    dirs, commits = {}, {}
+    for key, repository in FLOW_REPOSITORIES.items():
+        dirs[key], commits[key] = _recording_checkout(root / CHECKOUTS / 'flow' / repository.split('/')[1], repository, remote)
+    receipt = collect_flow(output, dirs['ffss'], dirs['dragowing'], commits, dirs['onto'])
     return [f"🌊 FFSS @ {commits['ffss'][:7]} · 📊 DRAgoWing @ {commits['dragowing'][:7]} · 📋 ONTO @ {commits['onto'][:7]}",
             f"🎞 {len(receipt['demos'])} 場面: " + ' '.join(f"{d['icon']}{d['id']}" for d in receipt['demos']),
             f"📊 {len(receipt['figures'])} 図: " + ' '.join(receipt['figures'])]
@@ -1249,19 +1248,16 @@ def collect_tools(output: Path, checkouts: dict[str, Path], commits: dict[str, s
     return receipt
 
 
-def record_tools(output: Path, remote: str = 'https://github.com/') -> list[str]:
-    """🧰 Clone each repository the cards build from (``tool_builds``) at its default branch and ``collect_tools``; one log line
-    each (best effort)."""
+def record_tools(output: Path, remote: str = 'https://github.com/', *, root: Path = ROOT) -> list[str]:
+    """🧰 Build from the same checkouts as ``stage_tools``; clone missing default branches once (best effort)."""
     checkouts, commits, lines = {}, {}, []
-    with tempfile.TemporaryDirectory() as tmp:
-        for repository in dict.fromkeys(repository for repository, _ in tool_builds()):
-            checkout = Path(tmp) / repository.split('/')[1]
-            try:
-                subprocess.run(['git', 'clone', '--quiet', '--depth', '1', remote + repository, str(checkout)], check=True, timeout=300)
-                checkouts[repository], commits[repository] = checkout, _checkout_commit(checkout)
-            except (OSError, subprocess.SubprocessError) as exc:
-                lines.append(f'⏸ {repository}: clone failed ({type(exc).__name__})')
-        receipt = collect_tools(output, checkouts, commits)
+    for repository in dict.fromkeys(repository for repository, _ in tool_builds()):
+        checkout = _tool_checkout(root, repository)
+        try:
+            checkouts[repository], commits[repository] = _recording_checkout(checkout, repository, remote)
+        except (OSError, subprocess.SubprocessError) as exc:
+            lines.append(f'⏸ {repository}: checkout failed ({type(exc).__name__})')
+    receipt = collect_tools(output, checkouts, commits)
     for (repository, _), pages in tool_builds().items():
         if repository in checkouts:
             lines += [f"✅ {card} @ {commits[repository][:7]} → tools/{card}/" if card in receipt['made'] else
@@ -1291,10 +1287,23 @@ def _checkout_commit(checkout: Path) -> str:
     return subprocess.run(['git', '-C', str(checkout), 'rev-parse', 'HEAD'], check=True, capture_output=True, text=True).stdout.strip()
 
 
+def _recording_checkout(checkout: Path, repository: str, remote: str) -> tuple[Path, str]:
+    """Resolve once into the test checkout. Leave local edits untouched; the receipt records HEAD."""
+    if not (checkout / '.git').exists():
+        checkout.parent.mkdir(parents=True, exist_ok=True)
+        subprocess.run(['git', 'clone', '--quiet', '--depth', '1', remote + repository, str(checkout)], check=True, timeout=300)
+    return checkout, _checkout_commit(checkout)
+
+
+def _tool_checkout(root: Path, repository: str) -> Path:
+    checkout = root / CHECKOUTS / repository.split('/')[1]
+    shared = root / CHECKOUTS / 'flow' / repository.split('/')[1]
+    return shared if not (checkout / '.git').exists() and (shared / '.git').exists() else checkout
+
+
 def stage_tools(output: Path, root: Path = ROOT) -> dict | None:
-    """🧪 Build the tools whose repository is checked out under ``root/.test-deps/<name>`` (CI pins the commit) into the
-    staged ``output``, so tests and previews see them as Pages does; None when there is none."""
-    found = {repository: root / CHECKOUTS / repository.split('/')[1] for repository, _ in tool_builds()}
+    """🧪 Build available tool checkouts, including providers already shared by flow, as recording does; None if absent."""
+    found = {repository: _tool_checkout(root, repository) for repository, _ in tool_builds()}
     checkouts = {repository: path for repository, path in found.items() if (path / '.git').exists()}
     if not checkouts:
         return None

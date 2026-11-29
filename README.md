@@ -220,6 +220,9 @@ python -m http.server 8080 --directory .generated-site
 
 他リポジトリから組む道具（DRAgoWing のヒートマップなど）を同じ形で見るには、そのリポジトリを `.test-deps/<name>` に置いてから `--stage` します。💬 チャットの 🔌 MCP サーバーのテストは、mcp-toolcall-lab を `.test-deps/mcp-toolcall-lab` に置くと走ります（CI はコミットを固定）。置けないときは ⏸ ページのままです。生成コマンドの詳細は下の Shared asset generator entry points を参照してください。
 
+`--record` も取得済みの `.test-deps/<name>` と `.test-deps/flow/<name>` を使います。未取得なら既定ブランチを一度だけ clone して残し、実際のコミットを各 receipt に記録します。同じ実行中に参照先を取り直さず、流れの実験室とヒートマップが共有する DRAgoWing も再利用します。Pages は録画に使った同じソースで CPython・RDF・Pyodide の接続テストを通してから公開します。ローカルで別の版を試す場合は、対象の checkout を明示的にそのコミットへ切り替えてください。
+ローカルの未コミット編集は保持されます。receipt のコミット ID はその編集内容を識別しないため、公開と同じ再現性が必要な検証にはコミット済みの checkout を使います。
+
 ---
 
 ## 🧑‍🎤 About me (short)

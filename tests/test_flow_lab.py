@@ -12,7 +12,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-DEPS = [ROOT / ".test-deps" / "flow" / name for name in ("FluidFullSpeedSimulation", "DRAgoWing")]   # flow/: not a tool to stage
+DEPS = [ROOT / ".test-deps" / "flow" / name for name in ("FluidFullSpeedSimulation", "DRAgoWing")]   # shared with recording and tool staging
 pytestmark = pytest.mark.skipif(not all((d / ".git").exists() for d in DEPS),
                                 reason="🌊 needs the FFSS and DRAgoWing checkouts CI makes in .test-deps/flow")
 FIXTURE = Path(__file__).parent / "fixtures" / "onto_knowledge_flow.ttl"
