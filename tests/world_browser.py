@@ -2169,6 +2169,9 @@ class FakeParisHeroTests(unittest.TestCase):
 
     def test_extinguishing_fires_auto_splash_and_tactical_modal(self):
         page = self.open(floor="paris")
+        player = page.locator('.ui-floor[data-floor="paris"] .ui-player')
+        position = "p => ['--px', '--py'].map(k => p.style.getPropertyValue(k))"
+        before = player.evaluate(position)
         # Open tactical modal by clicking fire at (20, 4)
         page.click('.ui-floor[data-floor="paris"] .ui-prop[data-kind="fire"][data-fire-id="fire-0"]')
         page.wait_for_selector(".ui-rpg-card", state="visible")
@@ -2182,6 +2185,7 @@ class FakeParisHeroTests(unittest.TestCase):
         # Victory button
         page.locator('.ui-rpg-card button:has-text("消火完了")').click()
         page.wait_for_selector(".ui-rpg-card", state="hidden")
+        self.assertEqual(player.evaluate(position), before)                # choosing a fire opens its action; it must not also send the player walking through other fires
         self.assertEqual(page.get_attribute('.ui-prop[data-fire-id="fire-0"]', "data-extinguished"), "true")
         self.assertIn("鎮火 1/25", page.text_content("[data-rescue-fires]"))
         # Open tactical modal on boss fire at (21, 31)
