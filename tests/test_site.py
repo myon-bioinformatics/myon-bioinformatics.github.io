@@ -182,7 +182,7 @@ def test_a_tools_card_shows_its_moving_sample_and_the_picture_opens_the_tool(tmp
     assert area['text'].endswith(' '.join(label.split(' ')[0] for label in places.values()))               # its emoji are the places'
     names = PAGES._world().WORLD_TEXT.values()                                                              # 🌐 and their names world.py's
     assert all(area['words'][ja] == list(row) for ja, *row in names if ja in {'学校', 'パラレル東京', 'カメラ', '実空間×仮想'})
-    assert area['words']['せやかて大阪'] == ['Seyakate Osaka'] * 10 and area['words']['聖地ナゴヤ'] == ['Holy Nagoya'] * 10   # a city's: its own world's (label_en)
+    assert area['words']['せやかて大阪'] == ['Seyakate Osaka'] * 10 and area['words']['世界の尾張'] == ['World of Owari'] * 10   # a city's: its own world's (label_en)
     said, written = PAGES.tools_words(), re.compile(r'[\u3040-\u30ff\u4e00-\u9fff]')                       # 🚪 no row or heading is left in Japanese
     assert not {name for door in PAGES.front_doors() for name in (*(h.partition(' ')[2] for h in door.get('path', [])), door['label'])
                 if written.search(name) and name not in said}
