@@ -189,6 +189,7 @@ def test_lab_in_chromium_with_pyodide_and_a_gif(tmp_path):
     (site / pages.FLOW / pages.FLOW_PYTHON).write_text(json.dumps(python, ensure_ascii=False), encoding="utf-8")
     (site / pages.FLOW / "receipt.json").write_text(json.dumps({"schema": "flow-lab/3", "python": sorted(python)}), encoding="utf-8")
     (site / "tools/flow.html").write_bytes(pages.render_flow(ui, site)["tools/#flow"])
+    ui.write_js(site / "tools/vendor/web-ui")                                  # 🧵 workerClient, as the shell serves it
     config = presets()
     mirror = Path(os.environ["CHAT_MIRROR"]) if os.environ.get("CHAT_MIRROR") else None
     kinds = {".mjs": "text/javascript", ".js": "text/javascript", ".wasm": "application/wasm", ".json": "application/json"}
@@ -199,7 +200,8 @@ def test_lab_in_chromium_with_pyodide_and_a_gif(tmp_path):
             return r.continue_()
         if url.startswith(config["pyodide"]):
             name = url[len(config["pyodide"]):].split("?")[0]
-            return r.fulfill(path=str(mirror / "pyodide" / name), headers={"content-type": kinds.get(Path(name).suffix, "application/octet-stream")})
+            return r.fulfill(path=str(mirror / "pyodide" / name), headers={"content-type": kinds.get(Path(name).suffix, "application/octet-stream"),
+                                                                           "access-control-allow-origin": "*"})   # 🧵 fetched from the worker
         if url == config["plotly"]:
             return r.fulfill(path=str(mirror / "plotly" / "plotly.min.js"), headers={"content-type": "text/javascript"})
         return r.abort()
@@ -223,7 +225,8 @@ def test_lab_in_chromium_with_pyodide_and_a_gif(tmp_path):
             page.on("pageerror", lambda error: errors.append(str(error)))
             page.goto(f"http://127.0.0.1:{server.server_port}/tools/flow.html")
             page.wait_for_function('() => document.documentElement.dataset.flowReady === "true"', timeout=180_000)
-            status = lambda: page.locator("#flow-status").text_content()
+            idle = lambda: page.wait_for_selector('#workbench[aria-busy="false"]', state="attached", timeout=30_000)
+            status = lambda: idle() and page.locator("#flow-status").text_content()           # 🧵 after the worker answered
             shot = lambda caption: frames.append((page.locator("#workbench").screenshot(), caption))
             assert status().startswith("⏱ 0 ") and "Σ 100 L" in status() and status().endswith("⚖️ ±0"), status()
             shot("🏛️ 💧 " + status())

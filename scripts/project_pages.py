@@ -512,7 +512,7 @@ ex:雲 ex:関連 ex:雨 .
 ex:雨 f:volume 1 ; ex:label "あめ"@ja .
 """
 FLOW_LAB = """
-<section id="workbench" aria-labelledby="flow-heading">
+<section id="workbench" aria-labelledby="flow-heading" aria-busy="true">
 <h2 id="flow-heading">🏛️ モニアック式の実験台</h2>
 <p>📜 TTL で書いた槽と管を、🐍 FFSS の moniac_engine がそのまま流します（Pyodide）。🧠 述語に指定した流路を矢印で表示します。</p>
 <div class="flow-fields">
@@ -557,9 +557,20 @@ FLOW_LAB_CSS = """<style>
 .flow-plot{width:100%;min-height:320px}
 #flow-details{white-space:pre-wrap;overflow-wrap:anywhere}
 </style>"""
-FLOW_LAB_JS = r"""const cfg = JSON.parse(document.getElementById("flow-config").textContent);
+FLOW_LAB_JS = 'import {workerClient} from "./vendor/web-ui/js/async-task.js";\n' + r"""const cfg = JSON.parse(document.getElementById("flow-config").textContent);
 const $ = (id) => document.getElementById("flow-" + id);
-let lab = null, timer = null;
+// 🐍 the lab's Python has a room of its own (a worker, as the chat's): the page never stands still while it comes up or flows.
+// A call is a message [n, name, args]; its answer [n, error, value] (flow_lab answers JSON text).
+const roomSource = "(" + (() => { let lab; onmessage = async ({data: [n, name, args]}) => { try {
+  if (name !== "boot") return postMessage([n, null, lab[name](...args)]);
+  const [runtime, sources] = args, {loadPyodide} = await import(runtime + "pyodide.mjs"), py = await loadPyodide({indexURL: runtime});
+  py.FS.mkdirTree("/flow");
+  for (const [file, text] of Object.entries(await (await fetch(sources)).json())) py.FS.writeFile("/flow/" + file, text);
+  py.runPython("import sys; sys.path.insert(0, '/flow')");
+  lab = py.pyimport("flow_lab");
+  postMessage([n, null, py.runPython("import sys; sys.version.split()[0]")]);
+} catch (error) { postMessage([n, String(error?.message ?? error)]); } }; }) + ")()";
+let room = null, booting = null, timer = null, queue = Promise.resolve(), waiting = 0;
 const plot = (el, figure) => Plotly.react(el, figure.data, {...figure.layout, autosize: true, margin: {t: 48, l: 48, r: 16, b: 40},
   paper_bgcolor: "rgba(0,0,0,0)", plot_bgcolor: "rgba(0,0,0,0)", font: {...figure.layout.font, color: getComputedStyle(el).color},
   xaxis: {...figure.layout.xaxis, gridcolor: "rgba(128,128,128,.3)"}, yaxis: {...figure.layout.yaxis, gridcolor: "rgba(128,128,128,.3)"}},
@@ -582,65 +593,80 @@ function show(json) {                                          // 🐍 every cal
     knobs.dataset.key = key;
     knobs.replaceChildren(...v.knobs.map(({index, label, value}) => {
       const field = document.createElement("label"), input = Object.assign(document.createElement("input"), {type: "number", step: "any", value});
-      input.onchange = () => { if (Number.isFinite(input.valueAsNumber)) act(() => lab.retune(index, input.valueAsNumber)); };
+      input.onchange = () => { if (Number.isFinite(input.valueAsNumber)) act("retune", index, input.valueAsNumber); };
       field.append("🎛 " + label, input);
       return field;
     }));
   }
 }
-function act(call) {
-  try { show(call()); }
-  catch (error) { stop(); $("status").textContent = "⚠️ " + String(error?.message ?? error).trim().split("\n").pop(); }
+function boot() {                                              // 🔁 a stopped room (an error, a timeout) comes up again on the next call
+  if (room && !room.closed) return Promise.resolve(room);
+  booting ??= Promise.resolve().then(async () => {
+    const url = URL.createObjectURL(new Blob([roomSource], {type: "text/javascript"}));
+    try {
+      room = workerClient(new Worker(url, {type: "module"}));
+      await room.request(["boot", [cfg.pyodide, new URL(cfg.sources, location.href).href]], {timeoutMs: 180000}).promise;
+      return room;
+    } finally { URL.revokeObjectURL(url); booting = null; }
+  });
+  return booting;
+}
+function act(name, ...args) {                                  // 🧵 one call at a time, in the order asked; aria-busy while any waits
+  $("graph").closest("section").ariaBusy = String(Boolean(++waiting));
+  queue = queue.then(async () => show(await (await boot()).request([name, args]).promise))
+    .catch((error) => { stop(); $("status").textContent = "⚠️ " + String(error?.message ?? error).trim().split("\n").pop(); })
+    .finally(() => { $("graph").closest("section").ariaBusy = String(Boolean(--waiting)); });
+  return queue;
 }
 function stop() {
   if (timer !== null) clearInterval(timer);
   timer = null;
   $("run").textContent = "▶️ 開始";
-  $("step").disabled = !lab;
+  $("step").disabled = !room;
 }
+const shown = () => !document.hidden && (globalThis.uiViews?.current ?? "flow") === "flow";   // 👀 no ticks while nobody looks
 $("medium").replaceChildren(...cfg.presets.map(({label}) => new Option(label)));
 $("ttl").value = cfg.presets[0].ttl;
 $("run").onclick = () => {
   if (timer !== null) return stop();
-  timer = setInterval(() => act(() => lab.tick(1)), 1000);
+  timer = setInterval(() => { if (!waiting && shown()) act("tick", 1); }, 1000);
   $("run").textContent = "⏯ 一時停止";
   $("step").disabled = true;
 };
-$("step").onclick = () => act(() => lab.tick(1));
-$("reset").onclick = () => { stop(); act(() => lab.reset()); };
-$("pick").onclick = () => { if ($("seed").reportValidity()) act(() => lab.pick($("seed").valueAsNumber)); };
-$("stimulate").onclick = () => act(() => lab.stimulate($("target").value, 1));
-$("target").onchange = () => act(() => lab.view(null, $("target").value));
+$("step").onclick = () => act("tick", 1);
+$("reset").onclick = () => { stop(); act("reset"); };
+$("pick").onclick = () => { if ($("seed").reportValidity()) act("pick", $("seed").valueAsNumber); };
+$("stimulate").onclick = () => act("stimulate", $("target").value, 1);
+$("target").onchange = () => act("view", null, $("target").value);
 $("dims").onclick = () => {
   const deep = $("dims").getAttribute("aria-pressed") !== "true";
   $("dims").setAttribute("aria-pressed", String(deep));
   $("dims").textContent = deep ? "🗺 2D" : "🧊 3D";
-  act(() => lab.view(deep ? 3 : 2));
+  act("view", deep ? 3 : 2);
 };
-$("load").onclick = () => { stop(); act(() => lab.load($("ttl").value)); };
-$("medium").onchange = () => { $("ttl").value = cfg.presets[$("medium").selectedIndex].ttl; if (lab) $("load").click(); };
+$("load").onclick = () => { stop(); act("load", $("ttl").value); };
+$("medium").onchange = () => { $("ttl").value = cfg.presets[$("medium").selectedIndex].ttl; if (room) $("load").click(); };
 $("file").onchange = async () => {
   const file = $("file").files[0];
   if (!file) return;
   if (file.size > 100000) { $("status").textContent = "⚠️ 100 KB まで"; return; }
   $("ttl").value = await file.text();
-  if (lab) $("load").click();
+  if (room) $("load").click();
 };
-async function boot() {
-  if (!cfg.sources) return;                                    // nothing recorded: the page says so (render_flow)
+async function start() {
+  if (!cfg.sources) return $("graph").closest("section").ariaBusy = "false";   // nothing recorded: the page says so (render_flow)
   if (!globalThis.Plotly) await new Promise((ok, fail) => document.head.append(Object.assign(document.createElement("script"),
     {src: cfg.plotly, onload: ok, onerror: () => fail(new Error("plotly.js"))})));
-  const {loadPyodide} = await import(cfg.pyodide + "pyodide.mjs");
-  const py = await loadPyodide({indexURL: cfg.pyodide});
-  py.FS.mkdirTree("/flow");
-  for (const [name, text] of Object.entries(await (await fetch(cfg.sources)).json())) py.FS.writeFile("/flow/" + name, text);
-  py.runPython("import sys; sys.path.insert(0, '/flow')");
-  lab = py.pyimport("flow_lab");
+  await boot();
   for (const name of ["run", "step", "reset", "pick", "stimulate", "dims", "load"]) $(name).disabled = false;
-  act(() => lab.load($("ttl").value));
+  await act("load", $("ttl").value);
   document.documentElement.dataset.flowReady = "true";
 }
-boot().catch((error) => { $("status").textContent = "⚠️ 🐍 を読み込めない: " + (error?.message ?? error); });
+addEventListener("pagehide", () => room?.close());
+start().catch((error) => {
+  $("graph").closest("section").ariaBusy = "false";
+  $("status").textContent = "⚠️ 🐍 を読み込めない: " + (error?.message ?? error);
+});
 """
 
 
