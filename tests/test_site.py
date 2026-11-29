@@ -186,6 +186,9 @@ def test_a_tools_card_shows_its_moving_sample_and_the_picture_opens_the_tool(tmp
     said, written = PAGES.tools_words(), re.compile(r'[\u3040-\u30ff\u4e00-\u9fff]')                       # 🚪 no row or heading is left in Japanese
     assert not {name for door in PAGES.front_doors() for name in (*(h.partition(' ')[2] for h in door.get('path', [])), door['label'])
                 if written.search(name) and name not in said}
+    world_said = said.keys() | {row[0] for row in names}                                                    # 🛗 nor an area or a floor of the lift
+    lift_names = {re.sub(r'^\W+ ', '', label) for place in front._tree for label in (place['label'], *(floor['label'] for floor in place['floors']))}
+    assert not {name for name in lift_names if written.search(name) and name not in world_said}
     doors = {place['id']: place['label'] for place in PAGES.tools_places()}                                # 🚪 a row each, under the place's own emoji
     assert doors['worlds'] == '🪐 仮想・拡張エリア' and all(doors[name] == label for name, label in list(places.items())[1:])
     assert all(len(card["text"]) <= 70 and card["links"][0][0] == "開く →" for card in front.PORTAL)   # 📝 short; the first link opens it
@@ -565,7 +568,9 @@ def test_html_import_keeps_its_own_csp_in_its_frame():
 def test_door_to_door_in_chromium_with_a_gif():
     """🚪 PySaiyanWeBoo's Door-to-Door on the tool pages, in Chromium: only its pull-down is drawn, in a 56px row at the window's foot;
     it shows the page you are on, goes where you choose (a place under two headings too: 🪐 仮想・拡張エリア › 🏫 学校), follows the
-    browser's own way back and 🛗 the world's lift (one list: area › floor), and 🏠 leads to the cards. Nothing is kept. On every
+    browser's own way back and 🛗 the world's lift (one list: area › floor), and 🏠 leads to the cards. 📱 On a narrow window the
+    heading before a name is its emoji (🪐 › 🏫 学校) and 📦 leaves its room, so the closed row shows every tool and area whole.
+    🌐 The lift's rows and 🚪 read in the language, and the row stays. Nothing is kept. On every
     view the header and the foot are the home view's (a joined tool's styles do not reach them).
     Frames go to test-results/door-to-door/door-to-door-pulldown-<UTC>.gif."""
     sync_api = pytest.importorskip('playwright.sync_api')
@@ -589,6 +594,10 @@ def test_door_to_door_in_chromium_with_a_gif():
              " const n = document.querySelector(s), r = n.getBoundingClientRect(), c = getComputedStyle(n);"       # its box and what a stray rule would change
              " return [s, Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height), c.fontSize, c.fontFamily, c.lineHeight, c.margin, c.padding, c.color, c.display] })")
     lift = '[data-world-space]:not([hidden]) .ui-world-goto'
+    whole = ("() => { const s = document.querySelector('.ui-door-foot [data-door-select]'), c = document.createElement('canvas').getContext('2d'), k = getComputedStyle(s);"
+             " c.font = k.font; const room = s.clientWidth - parseFloat(k.paddingLeft) - parseFloat(k.paddingRight) - 20, rows = [...s.querySelector('optgroup[label^=🧰]').children].map(o => o.textContent);"   # 🧰 Tools: the views
+             " return {rows, cut: rows.filter(t => c.measureText(t).width > room), size: !!document.querySelector('.ui-door-size').offsetParent} }")
+    speak = "code => { const s = document.querySelector('.ui-chrome select[data-lang]'); s.value = code; s.dispatchEvent(new Event('change', {bubbles: true})) }"
     try:
         with sync_api.sync_playwright() as playwright:
             browser = playwright.chromium.launch(channel='chromium')
@@ -605,6 +614,9 @@ def test_door_to_door_in_chromium_with_a_gif():
                     assert visible == ['LABEL', 'SPAN', 'SELECT'], visible                 # 🚪 and the pull-down (compact): no panel
                     assert page.evaluate('document.documentElement.scrollWidth - document.documentElement.clientWidth') == 0
                     assert page.evaluate(rows)[:2] == [['📍📍 地図URL・座標ピン留め', '#maps'], ['地点', '#maps-part-1']]   # ☰ the open tool, then its sections
+                    names = page.evaluate(whole)                                  # 📱 a phone: the place leads (🪐 › 🗼 …), 📦 leaves its room,
+                    assert names['size'] == (width > 600) and not names['cut'], names   # and every tool's and area's name is whole in the closed row
+                    assert ('🪐 › 🗼 パラレル東京' in names['rows']) == (width <= 600) and ('🪐 仮想・拡張エリア › 🗼 パラレル東京' in names['rows']) == (width > 600)
                     page.goto(base + 'tools/#gif')                                # a tool shorter than the window: the foot stays at the window's foot,
                     page.wait_for_function(shown + " === '🎞 GIF工房'")
                     foot = page.locator('.ui-door-foot').bounding_box()
@@ -649,9 +661,9 @@ def test_door_to_door_in_chromium_with_a_gif():
                 page.wait_for_url(base + 'tools/#flow')
                 page.wait_for_function(shown + " === '🌊 流れの実験室'")
                 cam.hold(600)
-                page.locator('.ui-door-foot [data-door-select]').select_option(label='🪐 仮想・拡張エリア › 🏫 学校')   # a place two headings down
+                page.locator('.ui-door-foot [data-door-select]').select_option(label='🪐 › 🏫 学校')   # a place two headings down (a narrow window)
                 page.wait_for_url(base + 'tools/#school')
-                page.wait_for_function(shown + " === '🪐 仮想・拡張エリア › 🏫 学校'")
+                page.wait_for_function(shown + " === '🪐 › 🏫 学校'")
                 page.locator('#school-map .ui-world-pick-grid [data-emoji]').first.click()
                 page.locator(lift).scroll_into_view_if_needed()
                 assert page.locator(lift).evaluate('lift => lift.selectedOptions[0].textContent') == '🏫 学校 › 教室'
@@ -663,7 +675,7 @@ def test_door_to_door_in_chromium_with_a_gif():
                 assert page.locator(lift).evaluate('lift => lift.selectedOptions[0].textContent') == '🌍 村 › 🌲 森'
                 cam.hold(900)
                 page.locator(lift).select_option(label='🗼 パラレル東京')          # 🛗 an area: 🚪 follows
-                page.wait_for_function(shown + " === '🪐 仮想・拡張エリア › 🗼 パラレル東京'")
+                page.wait_for_function(shown + " === '🪐 › 🗼 パラレル東京'")
                 page.locator(lift).scroll_into_view_if_needed()
                 cam.hold(900)
                 page.locator('.ui-door-foot [data-door-select]').select_option(label='🏠 Tools')
@@ -671,6 +683,18 @@ def test_door_to_door_in_chromium_with_a_gif():
                 cam.hold(700)
                 assert page.evaluate('[localStorage.length, sessionStorage.length]') == [0, 0]            # the door keeps nothing
                 gif = world.encode(cam.shots, width=392)
+                page = browser.new_page(viewport={'width': 392, 'height': 848})   # 🌐 in another language (🌐 keeps the choice, so apart from the above):
+                page.on('pageerror', lambda error: errors.append(str(error)))
+                page.goto(base + 'tools/#school')
+                page.wait_for_function(shown + " === '🪐 › 🏫 学校'")
+                page.locator('#school-map .ui-world-pick-grid [data-emoji]').first.click()
+                page.evaluate(speak, 'en')                                        # the lift's rows read name by name, and 🚪 keeps its row
+                page.wait_for_function(f"document.querySelector('{lift}').selectedOptions[0].textContent === '🏫 School › Classroom'")
+                assert page.evaluate(shown) == '🪐 › 🏫 School'
+                assert page.locator(lift).evaluate("lift => [...lift.options].map(o => o.textContent).filter(t => /[\u3040-\u30ff\u4e00-\u9fff]/.test(t))") == []
+                page.evaluate(speak, 'ja')
+                page.wait_for_function(f"document.querySelector('{lift}').selectedOptions[0].textContent === '🏫 学校 › 教室'")
+                assert page.evaluate(shown) == '🪐 › 🏫 学校'
             finally:
                 browser.close()
     finally:

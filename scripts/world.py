@@ -2510,6 +2510,19 @@ WORLD_TEXT = {
     "village": ("村", "Village", "Village", "Pueblo", "Vila", "القرية", "村庄", "Деревня", "Desa", "Dorf", "Kijiji"),
     "school": ("学校", "School", "École", "Escuela", "Escola", "المدرسة", "学校", "Школа", "Sekolah", "Schule", "Shule"),
     "tokyo": ("パラレル東京", "Parallel Tokyo", "Tokyo parallèle", "Tokio paralelo", "Tóquio paralela", "طوكيو الموازية", "平行东京", "Параллельный Токио", "Tokyo Paralel", "Paralleles Tokio", "Tokyo sambamba"),
+    # 🛗 the floors' names (a land's, a school room's, a city walk's): the lift's rows and the floor bar read in the language
+    "meadow": ("草原", "Meadow", "Prairie", "Pradera", "Prado", "المرج", "草原", "Луг", "Padang rumput", "Wiese", "Uwanda"),
+    "forest": ("森", "Forest", "Forêt", "Bosque", "Floresta", "الغابة", "森林", "Лес", "Hutan", "Wald", "Msitu"),
+    "mountain": ("山", "Mountain", "Montagne", "Montaña", "Montanha", "الجبل", "山", "Гора", "Gunung", "Berg", "Mlima"),
+    "desert": ("砂漠", "Desert", "Désert", "Desierto", "Deserto", "الصحراء", "沙漠", "Пустыня", "Gurun", "Wüste", "Jangwa"),
+    "seaside": ("海辺", "Seaside", "Bord de mer", "Costa", "Beira-mar", "الساحل", "海边", "Побережье", "Pantai", "Küste", "Pwani"),
+    "castle_town": ("城下町", "Castle town", "Ville du château", "Ciudad del castillo", "Cidade do castelo", "بلدة القلعة", "城下町", "Город у замка", "Kota kastil", "Burgstadt", "Mji wa ngome"),
+    "classroom": ("教室", "Classroom", "Salle de classe", "Aula", "Sala de aula", "الفصل", "教室", "Класс", "Ruang kelas", "Klassenzimmer", "Darasa"),
+    "schoolyard": ("校庭", "Schoolyard", "Cour d'école", "Patio", "Pátio", "ساحة المدرسة", "操场", "Школьный двор", "Halaman sekolah", "Schulhof", "Uwanja wa shule"),
+    "science_room": ("理科室", "Science room", "Salle de sciences", "Laboratorio de ciencias", "Sala de ciências", "غرفة العلوم", "理科教室", "Кабинет естествознания", "Ruang sains", "Naturkunderaum", "Chumba cha sayansi"),
+    "library": ("図書室", "Library", "Bibliothèque", "Biblioteca", "Biblioteca", "المكتبة", "图书室", "Библиотека", "Perpustakaan", "Bibliothek", "Maktaba"),
+    "computer_room": ("情報実習室", "Computer room", "Salle informatique", "Aula de informática", "Sala de informática", "غرفة الحاسوب", "计算机教室", "Компьютерный класс", "Ruang komputer", "Computerraum", "Chumba cha kompyuta"),
+    "nagoya_walk": ("名古屋の街歩き", "Nagoya city walk", "Balade à Nagoya", "Paseo por Nagoya", "Passeio por Nagoya", "جولة في ناغويا", "名古屋街头漫步", "Прогулка по Нагое", "Jalan-jalan di Nagoya", "Stadtbummel in Nagoya", "Matembezi ya Nagoya"),
     "real_space": ("実空間×仮想", "Real × virtual", "Réel × virtuel", "Real × virtual", "Real × virtual", "الواقع × الافتراضي", "实景×虚拟", "Реальность × виртуальность", "Nyata × virtual", "Real × virtuell", "Halisi × pepe"),
 }
 WORLD_TEXT.update({
