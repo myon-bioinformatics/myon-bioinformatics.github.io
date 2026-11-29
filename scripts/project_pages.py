@@ -111,9 +111,9 @@ def world_page(ui) -> str:
     maps = load_module('map_tool', 'scripts/map_tool.py')
     css, js = ('./' + path.removeprefix('tools/') for path in WORLD_ASSETS)       # from tools/ (the screen); ./ : an import specifier needs it
     runtime = {key: _chat().RUNTIME[key] for key in ('wllama', 'model')}
-    # 🔥 a question being typed is seconds from being sent: the box in focus → llama.cpp itself, its first letter → the model
-    warm = ("for(const[type,what]of[['focusin','runtime'],['input','model']])document.addEventListener(type,e=>{"
-            "if(e.target.matches?.('input[aria-label=\"話しかける\"]'))worldAnswer.warm(what)});\n")
+    # Focus may warm the runtime, but only a submitted question may load the model.
+    warm = ("document.addEventListener('focusin',e=>{"
+            "if(e.target.matches?.('input[aria-label=\"話しかける\"]'))worldAnswer.warmRuntime()});\n")
     dialogue = WLLAMA_JS + f'\nconst worldAnswer = localModel({json.dumps(runtime)});\n' + warm
     dragon_png, dragon_grid = ('./' + path.removeprefix('tools/') for path in DRAGON_ASSETS)
     return shell.document(ui, _world(), maps, css, js, dialogue,
@@ -513,7 +513,7 @@ ex:雲 ex:関連 ex:雨 .
 ex:雨 f:volume 1 ; ex:label "あめ"@ja .
 """
 FLOW_LAB = """
-<section id="workbench" aria-labelledby="flow-heading">
+<section id="workbench" aria-labelledby="flow-heading" aria-busy="true">
 <h2 id="flow-heading">🏛️ モニアック式の実験台</h2>
 <p>📜 TTL で書いた槽と管を、🐍 FFSS の moniac_engine がそのまま流します（Pyodide）。🧠 述語に指定した流路を矢印で表示します。</p>
 <div class="flow-fields">
@@ -558,9 +558,20 @@ FLOW_LAB_CSS = """<style>
 .flow-plot{width:100%;min-height:320px}
 #flow-details{white-space:pre-wrap;overflow-wrap:anywhere}
 </style>"""
-FLOW_LAB_JS = r"""const cfg = JSON.parse(document.getElementById("flow-config").textContent);
+FLOW_LAB_JS = 'import {workerClient} from "./vendor/web-ui/js/async-task.js";\n' + r"""const cfg = JSON.parse(document.getElementById("flow-config").textContent);
 const $ = (id) => document.getElementById("flow-" + id);
-let lab = null, timer = null;
+// 🐍 the lab's Python has a room of its own (a worker, as the chat's): the page never stands still while it comes up or flows.
+// A call is a message [n, name, args]; its answer [n, error, value] (flow_lab answers JSON text).
+const roomSource = "(" + (() => { let lab; onmessage = async ({data: [n, name, args]}) => { try {
+  if (name !== "boot") return postMessage([n, null, lab[name](...args)]);
+  const [runtime, sources] = args, {loadPyodide} = await import(runtime + "pyodide.mjs"), py = await loadPyodide({indexURL: runtime});
+  py.FS.mkdirTree("/flow");
+  for (const [file, text] of Object.entries(await (await fetch(sources)).json())) py.FS.writeFile("/flow/" + file, text);
+  py.runPython("import sys; sys.path.insert(0, '/flow')");
+  lab = py.pyimport("flow_lab");
+  postMessage([n, null, py.runPython("import sys; sys.version.split()[0]")]);
+} catch (error) { postMessage([n, String(error?.message ?? error)]); } }; }) + ")()";
+let room = null, booting = null, timer = null, queue = Promise.resolve(), waiting = 0;
 const plot = (el, figure) => Plotly.react(el, figure.data, {...figure.layout, autosize: true, margin: {t: 48, l: 48, r: 16, b: 40},
   paper_bgcolor: "rgba(0,0,0,0)", plot_bgcolor: "rgba(0,0,0,0)", font: {...figure.layout.font, color: getComputedStyle(el).color},
   xaxis: {...figure.layout.xaxis, gridcolor: "rgba(128,128,128,.3)"}, yaxis: {...figure.layout.yaxis, gridcolor: "rgba(128,128,128,.3)"}},
@@ -583,65 +594,80 @@ function show(json) {                                          // 🐍 every cal
     knobs.dataset.key = key;
     knobs.replaceChildren(...v.knobs.map(({index, label, value}) => {
       const field = document.createElement("label"), input = Object.assign(document.createElement("input"), {type: "number", step: "any", value});
-      input.onchange = () => { if (Number.isFinite(input.valueAsNumber)) act(() => lab.retune(index, input.valueAsNumber)); };
+      input.onchange = () => { if (Number.isFinite(input.valueAsNumber)) act("retune", index, input.valueAsNumber); };
       field.append("🎛 " + label, input);
       return field;
     }));
   }
 }
-function act(call) {
-  try { show(call()); }
-  catch (error) { stop(); $("status").textContent = "⚠️ " + String(error?.message ?? error).trim().split("\n").pop(); }
+function boot() {                                              // 🔁 a stopped room (an error, a timeout) comes up again on the next call
+  if (room && !room.closed) return Promise.resolve(room);
+  booting ??= Promise.resolve().then(async () => {
+    const url = URL.createObjectURL(new Blob([roomSource], {type: "text/javascript"}));
+    try {
+      room = workerClient(new Worker(url, {type: "module"}));
+      await room.request(["boot", [cfg.pyodide, new URL(cfg.sources, location.href).href]], {timeoutMs: 180000}).promise;
+      return room;
+    } finally { URL.revokeObjectURL(url); booting = null; }
+  });
+  return booting;
+}
+function act(name, ...args) {                                  // 🧵 one call at a time, in the order asked; aria-busy while any waits
+  $("graph").closest("section").ariaBusy = String(Boolean(++waiting));
+  queue = queue.then(async () => show(await (await boot()).request([name, args]).promise))
+    .catch((error) => { stop(); $("status").textContent = "⚠️ " + String(error?.message ?? error).trim().split("\n").pop(); })
+    .finally(() => { $("graph").closest("section").ariaBusy = String(Boolean(--waiting)); });
+  return queue;
 }
 function stop() {
   if (timer !== null) clearInterval(timer);
   timer = null;
   $("run").textContent = "▶️ 開始";
-  $("step").disabled = !lab;
+  $("step").disabled = !room;
 }
+const shown = () => !document.hidden && (globalThis.uiViews?.current ?? "flow") === "flow";   // 👀 no ticks while nobody looks
 $("medium").replaceChildren(...cfg.presets.map(({label}) => new Option(label)));
 $("ttl").value = cfg.presets[0].ttl;
 $("run").onclick = () => {
   if (timer !== null) return stop();
-  timer = setInterval(() => act(() => lab.tick(1)), 1000);
+  timer = setInterval(() => { if (!waiting && shown()) act("tick", 1); }, 1000);
   $("run").textContent = "⏯ 一時停止";
   $("step").disabled = true;
 };
-$("step").onclick = () => act(() => lab.tick(1));
-$("reset").onclick = () => { stop(); act(() => lab.reset()); };
-$("pick").onclick = () => { if ($("seed").reportValidity()) act(() => lab.pick($("seed").valueAsNumber)); };
-$("stimulate").onclick = () => act(() => lab.stimulate($("target").value, 1));
-$("target").onchange = () => act(() => lab.view(null, $("target").value));
+$("step").onclick = () => act("tick", 1);
+$("reset").onclick = () => { stop(); act("reset"); };
+$("pick").onclick = () => { if ($("seed").reportValidity()) act("pick", $("seed").valueAsNumber); };
+$("stimulate").onclick = () => act("stimulate", $("target").value, 1);
+$("target").onchange = () => act("view", null, $("target").value);
 $("dims").onclick = () => {
   const deep = $("dims").getAttribute("aria-pressed") !== "true";
   $("dims").setAttribute("aria-pressed", String(deep));
   $("dims").textContent = deep ? "🗺 2D" : "🧊 3D";
-  act(() => lab.view(deep ? 3 : 2));
+  act("view", deep ? 3 : 2);
 };
-$("load").onclick = () => { stop(); act(() => lab.load($("ttl").value)); };
-$("medium").onchange = () => { $("ttl").value = cfg.presets[$("medium").selectedIndex].ttl; if (lab) $("load").click(); };
+$("load").onclick = () => { stop(); act("load", $("ttl").value); };
+$("medium").onchange = () => { $("ttl").value = cfg.presets[$("medium").selectedIndex].ttl; if (room) $("load").click(); };
 $("file").onchange = async () => {
   const file = $("file").files[0];
   if (!file) return;
   if (file.size > 100000) { $("status").textContent = "⚠️ 100 KB まで"; return; }
   $("ttl").value = await file.text();
-  if (lab) $("load").click();
+  if (room) $("load").click();
 };
-async function boot() {
-  if (!cfg.sources) return;                                    // nothing recorded: the page says so (render_flow)
+async function start() {
+  if (!cfg.sources) return $("graph").closest("section").ariaBusy = "false";   // nothing recorded: the page says so (render_flow)
   if (!globalThis.Plotly) await new Promise((ok, fail) => document.head.append(Object.assign(document.createElement("script"),
     {src: cfg.plotly, onload: ok, onerror: () => fail(new Error("plotly.js"))})));
-  const {loadPyodide} = await import(cfg.pyodide + "pyodide.mjs");
-  const py = await loadPyodide({indexURL: cfg.pyodide});
-  py.FS.mkdirTree("/flow");
-  for (const [name, text] of Object.entries(await (await fetch(cfg.sources)).json())) py.FS.writeFile("/flow/" + name, text);
-  py.runPython("import sys; sys.path.insert(0, '/flow')");
-  lab = py.pyimport("flow_lab");
+  await boot();
   for (const name of ["run", "step", "reset", "pick", "stimulate", "dims", "load"]) $(name).disabled = false;
-  act(() => lab.load($("ttl").value));
+  await act("load", $("ttl").value);
   document.documentElement.dataset.flowReady = "true";
 }
-boot().catch((error) => { $("status").textContent = "⚠️ 🐍 を読み込めない: " + (error?.message ?? error); });
+addEventListener("pagehide", () => room?.close());
+start().catch((error) => {
+  $("graph").closest("section").ariaBusy = "false";
+  $("status").textContent = "⚠️ 🐍 を読み込めない: " + (error?.message ?? error);
+});
 """
 
 
@@ -846,20 +872,18 @@ CHAT_CSS = '.ui-step [data-chat-say]{margin-top:8px}'    # 📇 the index's "�
 # here are only the bot (chat.py in Pyodide), 🤖 /ask (wllama) and the index's buttons
 WLLAMA_JS = r"""
 function localModel(runtime){
- let llm=null,busy=false,loading=null,tell=()=>{};
- // ⏳ One download, whoever wants it first: warm() a little ahead of the question, or the question itself (which then shows its progress).
+ let llm=null,busy=false;
+ // Only an actual question loads the model; concurrent generation is already guarded by busy.
  const wasm=runtime.wllama+"wasm/wllama.wasm",lib=()=>import(runtime.wllama+"index.js"),
-  load=show=>{tell=show;return loading??=(async()=>{
-   try{
-    tell("⏳ 🤖 llama.cpp…");
+  load=async show=>{
+    show("⏳ 🤖 llama.cpp…");
     const {Wllama}=await lib(),engine=new Wllama({default:wasm});
     try{
      await engine.loadModelFromUrl(runtime.model,{n_ctx:2048,progressCallback:({loaded,total})=>
-      tell(`⏳ 🤖 ${total?Math.round(100*loaded/total):0}% · ${Math.round(loaded/2**20)} / ${Math.round(total/2**20)} MB`)});
+      show(`⏳ 🤖 ${total?Math.round(100*loaded/total):0}% · ${Math.round(loaded/2**20)} / ${Math.round(total/2**20)} MB`)});
     }catch(error){await engine.exit?.();throw error}
-    try{localStorage.setItem("portfolio-llm",runtime.model)}catch{}   // 🔁 this device has it: next time it warms as the page opens
     return llm=engine;
-   }catch(error){loading=null;throw error}})()};
+  };
  // 🔧 tools {list, call}: first the model may call the advertised tools (call(name, arguments) → {result}); their results join the talk
  const generate=async(messages,show,limit=256,tools=null)=>{
   if(busy)throw new Error("生成中です");
@@ -885,14 +909,10 @@ function localModel(runtime){
    return {output,tokens,seconds:(performance.now()-start)/1000,llm};
   }finally{busy=false}
  };
- // 🔥 warm("runtime"): llama.cpp itself (small). warm("model", show): the model too (large, once), its progress to show. Nothing on a
- // line that asks to save data or is slow (the question still loads it, as before). kept(): this device loaded the model before
+ // Warming the runtime cannot invoke loadModelFromUrl, even when the browser has cached a model.
  const frugal=()=>{const line=navigator.connection;return !!line&&(line.saveData||/(^|-)[23]g$/.test(line.effectiveType||""))};
- generate.warm=(what,show=()=>{})=>{if(llm||frugal())return;
-  if(what==="model")load(show).then(()=>show("✅ 🤖 "+runtime.model.split("/").pop()),()=>show(""));
-  else if(!loading){lib().catch(()=>{});fetch(wasm).catch(()=>{})}};
+ generate.warmRuntime=()=>{if(!llm&&!busy&&!frugal()){lib().catch(()=>{});fetch(wasm).catch(()=>{})}};
  generate.frugal=frugal;
- generate.kept=async()=>{try{return localStorage.getItem("portfolio-llm")===runtime.model&&(await navigator.storage.estimate()).usage>3e8}catch{return false}};   // and the browser still holds about that much
  return generate;
 }
 """
@@ -939,23 +959,16 @@ async function ask(text,reply){
      {threads:llm.isMultithread()?navigator.hardwareConcurrency:1,webgpu:llm.isSupportWebGPU()});
 }
 chat.respond = (text, reply) => /^\/ask(\s|$)/i.test(text.trim()) ? ask(text, reply) : python("reply_html",[text]);
-// 🔥 Warm-up, a little before it is wanted: a hand on the box (a tap, a first key) → llama.cpp itself; "/a…" typed, or a pointer on an
-// /ask example → the model; a device that loaded it before → as the chat opens. The status line says 🐍 and 🤖 side by side.
-const said = {python: talk.querySelector("[data-chat-status]").textContent, model: ""}, status = (part) => { Object.assign(said, part); chat.status([said.python, said.model].filter(Boolean).join(" · ")); };
-const warmModel = () => generateAnswer.warm("model", (model) => status({model}));
+const status = ({python}) => chat.status(python);
 const box = talk.querySelector("[data-chat-input]");
-for (const type of ["pointerdown", "keydown"]) box.addEventListener(type, () => generateAnswer.warm("runtime"), {once: true});   // a hand on the box (it is in focus as the chat opens: that is no sign yet)
-box.addEventListener("input", () => { if (/^\s*\/a/i.test(box.value)) warmModel(); });
-// 🐍 Python starts when the chat opens, or a little before: 🏠 (where a tool is chosen) idle, or a hand on the way to 💬. A screen opened
-// on another tool asks nothing of the outside until then. Not ahead of time on a line that asks to save data or is slow.
+for (const type of ["pointerdown", "keydown"]) box.addEventListener(type, () => generateAnswer.warmRuntime(), {once: true});
+// Opening the header chat may start the Python worker, never the model.
 const ahead = () => { if (!generateAnswer.frugal()) boot().catch(() => {}); };
 for (const type of ["pointerover", "focusin", "touchstart"]) document.addEventListener(type, (event) => {
-  if (/^\/ask(\s|$)/i.test(event.target.closest?.("[data-chat-say]")?.dataset.chatSay ?? "")) warmModel();
   if (event.target.closest?.('[data-menu=chat]>summary,a[href$="#chat"],a[href$="#' + chat.box.id + '"]')) ahead(); }, {passive: true});
 const idle = () => (globalThis.requestIdleCallback || setTimeout)(() => { if ((globalThis.uiViews?.current || "home") === "home") ahead(); });
 if (document.readyState === "complete") idle(); else addEventListener("load", idle);
-const opened = () => { if (!talk.open) return; boot().catch(() => {});      // 🤖 a device that loaded the model before: with the chat open, not before
-  generateAnswer.kept().then((kept) => { if (kept && talk.open) warmModel(); }); };
+const opened = () => { if (talk.open) boot().catch(() => {}); };
 document.addEventListener("ui-chrome-chat", opened);
 const inbox = () => { if (ready) for (const text of (globalThis.chatInbox ??= []).splice(0)) chat.say(text); };   // 🧾 → 🧯: what another panel hands over
 addEventListener("chat-inbox", () => { talk.open = true; opened(); inbox(); });   // … the chat opens beside that panel, and takes it when 🐍 is in
@@ -1032,7 +1045,7 @@ def chat_books() -> list[dict]:
                 'guess': '🎯 台帳の概念を 1 つ思い浮かべて y / n / ? で回答。最後に候補名を確認する',
                 # argparse's error text varies by Python release; the live chat still shows its suggestions.
                 'typo': '⌨️ もしかして: 入力ミスに近いコマンドや引数を提案する',
-                'ask': '🤖 初回だけ約 560 MB のモデルを読み、端末の中で答える（⚡ WebGPU があれば GPU、なければ 🧮 CPU 1 スレッド）。'
+                'ask': '🤖 質問を送ると初回だけ約 560 MB のモデルを読み、端末の中で答える（⚡ WebGPU があれば GPU、なければ 🧮 CPU 1 スレッド）。'
                        '⚖️ Jev が渡した道具と 🔧 モデルが呼んだ道具（✅ 実行・❌ 渡していない／型が合わない）を答えの上に並べる'}
     books = []
     for label, names in groups:
@@ -1393,7 +1406,7 @@ def render_shell(ui, panels: dict[str, tuple[bytes | None, str | None]], samples
                           r'\g<1>📽️ 工房で編集 ↗', page, count=1)
         if page and source == 'tools/heatmap/index.html':
             page = page.replace('href="https://myon-bioinformatics.github.io/tools/#image-studio"',
-                                'href="/tools/#slide-studio"')
+                                'href="#slide-studio"')                 # the same screen's view (a link that also works off the site's root)
             page = page.replace('🖼️ シーン JSON を Image Studio で開く ↗', '📽️ シーン JSON を工房で開く ↗')
             page = page.replace('Image Studio の「開く」で読み込み', '工房の「インポート → JSON」で読み込み')
         views.append({'source': source, 'document': page, 'title': place.get('label', ''), 'about': place.get('text', ''),

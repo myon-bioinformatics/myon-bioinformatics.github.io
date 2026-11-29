@@ -462,7 +462,7 @@ def test_ironmate_publication_relocates_the_unified_editor_and_brand_assets(tmp_
     assert 'heatmap.svg" download' in rendered and 'class="brand"' not in rendered
     assert "📽️ 工房で編集 ↗" in rendered
     assert "tools/#image-studio" not in rendered and "data-slide-handoff" not in rendered
-    assert 'href="/tools/#slide-studio">heat' in rendered
+    assert 'href="#slide-studio">heat' in rendered
     out = tmp_path / "site"                                              # 🧩 a build that no longer makes one card's page: that card only is ⏸
     checkout = tmp_path / "checkout"
     checkout.mkdir()
@@ -548,7 +548,9 @@ def test_html_import_keeps_its_own_csp_in_its_frame():
 
 def test_door_to_door_in_chromium_with_a_gif():
     """🚪 PySaiyanWeBoo's Door-to-Door on the tool pages, in Chromium: only its pull-down is drawn, in a 56px row at the window's foot;
-    it shows the page you are on, goes where you choose, follows the browser's own way back, and 🏠 leads to the cards. Nothing is kept.
+    it shows the page you are on, goes where you choose (a place under two headings too: 🪐 仮想・拡張エリア › 🏫 学校), follows the
+    browser's own way back and 🛗 the world's lift (one list: area › floor), and 🏠 leads to the cards. Nothing is kept. On every
+    view the header and the foot are the home view's (a joined tool's styles do not reach them).
     Frames go to test-results/door-to-door/door-to-door-pulldown-<UTC>.gif."""
     sync_api = pytest.importorskip('playwright.sync_api')
     ui = pytest.importorskip('pysaiyanweboo')
@@ -567,6 +569,10 @@ def test_door_to_door_in_chromium_with_a_gif():
     rows = "() => [...document.querySelectorAll('.ui-chrome .ui-world-spots a')].map(a => [a.textContent, a.getAttribute('href')])"
     reached = ("s => { const n = document.querySelector(s), r = n.getBoundingClientRect(), top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);"
                " return n === top || n.contains(top) }")
+    frame = ("() => ['.ui-chrome', '.ui-chrome summary', '.ui-chrome button', '.ui-door-foot', '.ui-door-foot label', '.ui-door-foot select', '.ui-door-foot a'].map(s => {"
+             " const n = document.querySelector(s), r = n.getBoundingClientRect(), c = getComputedStyle(n);"       # its box and what a stray rule would change
+             " return [s, Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height), c.fontSize, c.fontFamily, c.lineHeight, c.margin, c.padding, c.color, c.display] })")
+    lift = '[data-world-space]:not([hidden]) .ui-world-goto'
     try:
         with sync_api.sync_playwright() as playwright:
             browser = playwright.chromium.launch(channel='chromium')
@@ -592,6 +598,16 @@ def test_door_to_door_in_chromium_with_a_gif():
                     page.wait_for_function(shown + " === '🪐 仮想・拡張エリア'")
                     page.click('.ui-chrome [data-menu="spots"] > summary')
                     assert page.evaluate(rows)[0] == ['📍🪐 仮想・拡張エリア', '#worlds'] and page.locator('.ui-chrome .ui-world-spots a').first.bounding_box()['height'] > 0
+                    if width == 392:                                              # 🧱 every view under the same header and foot: a tool's own styles stay its own
+                        page.goto(base + 'tools/#home')
+                        page.wait_for_function(shown + " === '🏠 Tools'")
+                        names = page.evaluate("[...document.querySelectorAll('section[data-ui-view]')].map(view => view.id).filter(name => name !== 'home')")
+                        home = page.evaluate(frame)
+                        for name in names:
+                            page.evaluate("name => uiViews.show(document.getElementById(name))", name)
+                            page.wait_for_function("name => !document.getElementById(name).hidden && uiViews.current === name", arg=name)
+                            page.evaluate('scrollTo(0, 0)')
+                            assert page.evaluate(frame) == home, name
                     page.close()
                 page = browser.new_page(viewport={'width': 560, 'height': 480})
                 page.on('pageerror', lambda error: errors.append(str(error)))
@@ -617,6 +633,23 @@ def test_door_to_door_in_chromium_with_a_gif():
                 page.wait_for_url(base + 'tools/#flow')
                 page.wait_for_function(shown + " === '🌊 流れの実験室'")
                 cam.hold(600)
+                page.locator('.ui-door-foot [data-door-select]').select_option(label='🪐 仮想・拡張エリア › 🏫 学校')   # a place two headings down
+                page.wait_for_url(base + 'tools/#school')
+                page.wait_for_function(shown + " === '🪐 仮想・拡張エリア › 🏫 学校'")
+                page.locator('#school-map .ui-world-pick-grid [data-emoji]').first.click()
+                page.locator(lift).scroll_into_view_if_needed()
+                assert page.locator(lift).evaluate('lift => lift.selectedOptions[0].textContent') == '🏫 学校 › 教室'
+                cam.hold(900)
+                page.locator(lift).select_option(label='🌍 村 › 🌲 森')            # 🛗 one list: another area's floor
+                page.wait_for_url(base + 'tools/#world')
+                page.wait_for_function(shown + " === '🪐 仮想・拡張エリア'")       # 🌍 the village is the card's own row
+                page.locator(lift).scroll_into_view_if_needed()
+                assert page.locator(lift).evaluate('lift => lift.selectedOptions[0].textContent') == '🌍 村 › 🌲 森'
+                cam.hold(900)
+                page.locator(lift).select_option(label='🗼 パラレル東京')          # 🛗 an area: 🚪 follows
+                page.wait_for_function(shown + " === '🪐 仮想・拡張エリア › 🗼 パラレル東京'")
+                page.locator(lift).scroll_into_view_if_needed()
+                cam.hold(900)
                 page.locator('.ui-door-foot [data-door-select]').select_option(label='🏠 Tools')
                 page.wait_for_url(base + 'index.html#tools')
                 cam.hold(700)
@@ -699,15 +732,10 @@ events.get("pagehide")(); assert.equal(workers[3].terminated, 1);
     subprocess.run([node, str(script)], check=True, timeout=15)
 
 
-def test_the_chat_warms_llama_a_little_before_it_is_wanted():
-    """🔥 The heavy first load starts a little before the question: 🏠, idle, starts 🐍 in a room of its own (a worker: the page
-    does not stand still; a screen opened on another tool asks nothing until 💬, the header's chat, opens there, and 🤖 waits for
-    the chat to be open), a hand on the box (a first key) fetches llama.cpp itself, "/a…" typed or a pointer on an /ask example starts the model (once: the question waits for the
-    same download), and a device that loaded it before warms as the chat opens. Nothing before one of these, and nothing on a line
-    that asks to save data. Pyodide is a stand-in that never comes up (the warm-up does not wait for it); wllama is one that counts.
-    Frames go to test-results/chat-warm-up/chat-warm-up-<UTC>.gif."""
+@pytest.mark.parametrize('width', [390, 1280])
+def test_chat_in_chromium_loads_model_only_after_submit(width):
+    """Use a 1-byte model response to observe requests without downloading the real model."""
     sync_api = pytest.importorskip('playwright.sync_api')
-    ui = pytest.importorskip('pysaiyanweboo')
     import functools, threading
     from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
@@ -715,106 +743,70 @@ def test_the_chat_warms_llama_a_little_before_it_is_wanted():
         def log_message(self, *args):
             pass
 
-    world = PAGES._world()
+    python = """export const loadPyodide = async () => ({
+      FS: {mkdirTree(){}, writeFile(){}}, runPython(){return '3.test'},
+      pyimport(){return {configure(){}, ask_messages(){return '[]'}, ask_tools(){return '[]'},
+        ask_html: {callKwargs(){return '<p>Model answered</p>'}},
+        reply_html(){return '<p>Python answered</p>'}}}
+    });"""
+    engine = """export class Wllama {
+      async loadModelFromUrl(url){await (await fetch(url)).arrayBuffer()}
+      async createChatCompletion({onData}){onData({choices:[{delta:{content:'Model answered'}}]})}
+      isMultithread(){return false}
+      isSupportWebGPU(){return false}
+    }"""
     server = ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Quiet, directory=str(SITE)))
     threading.Thread(target=server.serve_forever, daemon=True).start()
-    base = f'http://127.0.0.1:{server.server_port}/'
-    engine = """export class Wllama { async loadModelFromUrl(url, {progressCallback}) { window.modelLoads = (window.modelLoads || 0) + 1;
-      progressCallback({loaded: 280 * 2 ** 20, total: 560 * 2 ** 20}); await new Promise(done => setTimeout(done, 600)); } }"""
-    loaded, status = "window.modelLoads", "document.querySelector('.ui-chrome [data-chat-status]').textContent"
-
-    def open_page(browser, path, *, before=''):
-        context = browser.new_context(viewport={'width': 560, 'height': 480})
-        if before:
-            context.add_init_script(before)
-        page, seen = context.new_page(), []
-        page.route(lambda url: url.startswith(CHAT.RUNTIME['pyodide']), lambda r: (seen.append('🐍 ' + r.request.url.rpartition('/')[2]), r.fulfill(
-            content_type='text/javascript', headers={'Access-Control-Allow-Origin': '*'}, body='export const loadPyodide = () => new Promise(() => {});')))   # ⏳ a Python that never comes up
-        page.route(lambda url: url.startswith(CHAT.RUNTIME['wllama']), lambda r: (seen.append(r.request.url.rpartition('/')[2]), r.fulfill(
-            content_type='text/javascript' if r.request.url.endswith('.js') else 'application/wasm', headers={'Access-Control-Allow-Origin': '*'},
-            body=engine if r.request.url.endswith('.js') else '')))
-        page.goto(base + path)
-        return page, seen
-
+    base = f'http://127.0.0.1:{server.server_port}/tools/'
     try:
         with sync_api.sync_playwright() as playwright:
             browser = playwright.chromium.launch(channel='chromium')
             try:
-                kept = f"localStorage.setItem('portfolio-llm', {json.dumps(CHAT.RUNTIME['model'])});"
-                held = "navigator.storage.estimate = async () => ({usage: %d, quota: 1e10});"
-                page, seen = open_page(browser, 'tools/', before=kept + held % 6e8)   # 🏠 idle: 🐍 starts in its room, the chat still out of view
-                page.wait_for_function("() => /Pyodide/.test(document.querySelector('.ui-chrome [data-chat-status]').textContent)")
-                page.wait_for_timeout(300)
-                assert seen == ['🐍 pyodide.mjs'] and not page.evaluate("document.querySelector('.ui-chrome [data-menu=chat]').open"), seen
-                assert page.evaluate("performance.getEntriesByType('resource').every(e => !e.name.includes('pyodide'))")   # asked from the room, not the page
-                assert page.evaluate(loaded) is None                                  # 🤖 (though loaded before, and held) waits for the chat
-                page.click('#home a[href$="#chat"]')                                  # 📇 #chat opens the header's chat beside it
-                page.wait_for_function(f'() => {loaded} === 1')                       # … and 🤖 warms as it opens
-                assert page.evaluate("document.querySelector('.ui-chrome [data-menu=chat]').open") and page.evaluate('uiViews.current') == 'chat'
-                assert seen.count('🐍 pyodide.mjs') == 1
-                page.close()
-
-                page, seen = open_page(browser, 'tools/#chat')
-                box = page.locator('.ui-chrome [data-chat-input]')
-                box.wait_for()
-                page.locator('.ui-chrome [data-chat-status]').evaluate("line => line.scrollIntoView({block: 'center'})")   # 🎥 the status line in the picture
-                cam = world.Camera(page)
-                cam.hold(700)
-                assert not [name for name in seen if not name.startswith('🐍')] and page.evaluate(loaded) is None   # opened: 🐍 only
-                assert page.evaluate('document.activeElement.id') == 'tools-chat-input'   # in focus as it opens: no sign yet
-                box.type('/')                                                         # a first key: llama.cpp itself
-                page.wait_for_function("() => performance.getEntriesByType('resource').some(e => e.name.endsWith('wasm/wllama.wasm'))")
-                assert {'index.js', 'wllama.wasm'} <= set(seen) and page.evaluate(loaded) is None
-                box.type('a')                                                         # "/a…": the model, while the question is written
-                page.wait_for_function(f"() => /^⏳ 🐍.* · ⏳ 🤖 50% · 280 \\/ 560 MB$/.test({status})")   # 🐍 and 🤖 side by side
-                cam.hold(500)
-                box.type('sk なにか')
-                page.wait_for_function(f"() => {status}.includes('✅ 🤖 {CHAT.RUNTIME['model'].rsplit('/', 1)[-1]}')")
-                cam.hold(900)
-                assert page.evaluate(loaded) == 1 and page.evaluate("localStorage.getItem('portfolio-llm')") == CHAT.RUNTIME['model']
-                page.close()
-
-                page, seen = open_page(browser, 'tools/#chat')                        # a pointer on an /ask example: the model too
-                page.locator('.ui-chrome [data-chat-say^="/ask"]').first.hover()
-                page.wait_for_function(f'() => {loaded} === 1')
-                page.close()
-
-                page, seen = open_page(browser, 'tools/#chat', before=kept + held % 6e8)   # 🔁 loaded before, and still held: as it opens
-                page.wait_for_function(f'() => {loaded} === 1')
-                page.close()
-                for before in (kept + held % 1e6,                                     # the browser dropped it: not without a sign
-                               "Object.defineProperty(navigator, 'connection', {value: {saveData: true, effectiveType: '4g'}});"):   # 🪙 a line that saves data
-                    page, seen = open_page(browser, 'tools/#chat', before=before)
-                    box = page.locator('.ui-chrome [data-chat-input]')
-                    box.wait_for()
-                    if 'saveData' in before:
-                        box.type('/ask')
-                    page.wait_for_timeout(500)
-                    assert page.evaluate(loaded) is None and ('saveData' not in before or 'index.js' not in seen), before
-                    page.close()
-                page, seen = open_page(browser, 'tools/#maps')                        # a screen opened on another tool: nothing of the outside
-                page.wait_for_selector('.ui-chrome[data-js]')
-                page.wait_for_timeout(500)
-                assert seen == []
-                page.click('.ui-chrome [data-menu=chat] > summary')                   # 💬 … until the chat opens there, beside the tool
-                page.wait_for_function("() => /Pyodide/.test(document.querySelector('.ui-chrome [data-chat-status]').textContent)")
-                page.wait_for_timeout(300)
-                assert seen == ['🐍 pyodide.mjs'] and page.evaluate('uiViews.current') == 'maps', seen
-                page.close()
-                page, seen = open_page(browser, 'tools/', before=before)              # 🪙 and on that line 🏠 starts nothing ahead
-                page.wait_for_selector('.ui-chrome[data-js]')
-                page.hover('#home a[href$="#chat"]')
-                page.wait_for_timeout(500)
-                assert seen == [] and not page.evaluate("document.querySelector('.ui-chrome [data-menu=chat]').open")
-                page.close()
-                gif = world.encode(cam.shots, width=392)
+                context = browser.new_context(viewport={'width': width, 'height': 740})
+                context.add_init_script(f"""localStorage.setItem('portfolio-llm', {json.dumps(CHAT.RUNTIME['model'])});
+                  navigator.storage.estimate = async () => ({{usage: 6e8, quota: 1e10}});""")
+                page, models, pyodide = context.new_page(), [], []
+                cors = {'Access-Control-Allow-Origin': '*'}
+                page.route(lambda u: u.startswith(CHAT.RUNTIME['pyodide']), lambda r: (
+                    pyodide.append(r.request.url), r.fulfill(content_type='text/javascript', headers=cors, body=python)))
+                page.route(lambda u: u.startswith(CHAT.RUNTIME['wllama']), lambda r: r.fulfill(
+                    content_type='text/javascript' if r.request.url.endswith('.js') else 'application/wasm',
+                    headers=cors, body=engine if r.request.url.endswith('.js') else ''))
+                page.route(CHAT.RUNTIME['model'], lambda r: (
+                    models.append(r.request.url), r.fulfill(content_type='application/octet-stream', headers=cors, body=b'x')))
+                page.goto(base)
+                page.wait_for_function("document.documentElement.dataset.chatReady === 'true'")
+                drawer = page.locator('.ui-chrome [data-menu=chat]')
+                assert len(pyodide) == 1 and not drawer.evaluate('el => el.open')
+                assert page.evaluate("performance.getEntriesByType('resource').every(e => !e.name.includes('pyodide'))")
+                page.locator('#home a[href$="#chat"]').click()
+                box = drawer.locator('[data-chat-input]')
+                sync_api.expect(box).to_be_visible()
+                assert models == []
+                box.fill('/a')
+                example = page.locator('[data-chat-say^="/ask"]').first
+                example.hover()
+                example.dispatch_event('touchstart')
+                example.focus()
+                # Complete a plain Python request to flush UI events without asking for a model.
+                box.fill('ordinary text')
+                box.press('Enter')
+                sync_api.expect(page.get_by_text('Python answered', exact=True)).to_be_visible()
+                assert models == []
+                box.fill('/ask first question')
+                box.press('Enter')
+                answer = page.get_by_text('Model answered', exact=True)
+                sync_api.expect(answer).to_have_count(1)
+                assert models == [CHAT.RUNTIME['model']]
+                box.fill('/ask another question')
+                box.press('Enter')
+                sync_api.expect(answer).to_have_count(2)
+                assert models == [CHAT.RUNTIME['model']] and len(pyodide) == 1
             finally:
                 browser.close()
     finally:
         server.shutdown()
         server.server_close()
-    assert gif[:6] == b'GIF89a'
-    ui.gif_targets(ROOT / 'test-results' / 'chat-warm-up', ['chat-warm-up'], run_details=['timestamp'])['chat-warm-up'].write_bytes(gif)
 
 
 def test_tools_shell_has_one_normalized_return_link():
