@@ -162,6 +162,44 @@ def test_ffss_circuits_as_recorded(lab):
         assert view["status"].endswith("⚖️ ±0") and f' {hub["unit"]} ' in view["status"], view["status"]
 
 
+REGISTRY = ROOT / ".test-deps/flow/ONTO/examples/variables.ttl"   # 🎚 ONTO's registered variables (ε)
+
+
+def test_onto_epsilon_moves_inside_its_range(lab):
+    """🎚 ONTO に登録した ε をそのまま読み、弁の τ に名指しする。つまみ 1 つで値域の中を動かせ、外は断る。中継に残る量 = 入口 × ε。"""
+    if not REGISTRY.is_file():
+        pytest.skip("requires ONTO's registered variables")
+    sys.path.insert(0, str(ROOT / "scripts"))
+    import project_pages as pages
+    view = json.loads(lab.load(REGISTRY.read_text(encoding="utf-8") + pages.FLOW_EPSILON))
+    knob, low, high = view["knobs"][-3:]                                              # 🎚 値・下限・上限
+    assert (knob["label"], knob["value"], knob["max"]) == ("ε (0, 0.01]", 1e-9, 0.01) and "min" not in knob   # 0 は含まない: Python が断る
+    assert [(k["label"], k["value"]) for k in (low, high)] == [("ε ⬇ 下限（含まない）", 0), ("ε ⬆ 上限", 0.01)]
+    assert [label for _, label in view["items"]] == ["供給槽", "中継", "回収槽"]
+    rng = random.Random(7)
+    for eps in [round(rng.uniform(1, 9.99), 2) * 10.0 ** -rng.randint(3, 307) for _ in range(5)] + [1e-2]:   # A×10^-N と上の端
+        view = json.loads(lab.retune(knob["index"], eps))
+        view = json.loads(lab.tick(3))
+        relay = view["figures"][0]["data"][1]["customdata"][1]
+        assert abs(relay - 5 * eps) <= 1e-13 + 5e-6 * eps, (eps, relay)                 # ⏳ 滞留 = 流量 × τ
+        assert view["status"].endswith("⚖️ ±0") and "Σ 100 L" in view["status"] and view["knobs"][-3]["value"] == eps
+    for outside in (0, 0.5, -1e-3):
+        with pytest.raises(ValueError, match="値域"):
+            lab.retune(knob["index"], outside)
+    assert json.loads(lab.view())["knobs"][-3]["value"] == 1e-2                         # 断られた値は入らない
+    assert '"0.01"^^<http://www.w3.org/2001/XMLSchema#double>' in json.loads(lab.view())["text"]
+    with pytest.raises(ValueError, match=r"値域 \(0, 0\.001\] の外"):                    # ⬆ 上限を下げると今の値（0.01）が外に出る: 断る
+        lab.retune(high["index"], 1e-3)
+    json.loads(lab.retune(knob["index"], 2e-4))
+    view = json.loads(lab.retune(high["index"], 1e-3))                                  # 🎚 値域そのものも動かせる: 上限、下限
+    view = json.loads(lab.retune(low["index"], 1e-6))
+    assert [(k["label"], k["value"]) for k in view["knobs"][-3:]] == [("ε (1e-06, 0.001]", 2e-4), ("ε ⬇ 下限（含まない）", 1e-6), ("ε ⬆ 上限", 1e-3)]
+    assert view["knobs"][-3]["max"] == 1e-3 and view["status"].endswith("⚖️ ±0")
+    for outside in (1e-6, 5e-3):
+        with pytest.raises(ValueError, match="値域"):
+            lab.retune(knob["index"], outside)
+
+
 def test_unreadable_definitions_say_why(lab):
     for text, why in (("<urn:a> <urn:r> [ <urn:p> 1 ] .", "空白ノード"), ("ex:A ex:r ex:B .", "未定義の接頭辞"),
                       ("<urn:ffss:link:x> <urn:ffss:field:law> \"pump\" .", "law・src・dst")):
@@ -187,7 +225,8 @@ def test_lab_in_chromium_with_pyodide_and_a_gif(tmp_path):
     python |= {"dragowing.py": (DEPS[1] / "dragowing.py").read_text(encoding="utf-8"),
                "flow_lab.py": (ROOT / "scripts/flow_lab.py").read_text(encoding="utf-8")}
     (site / pages.FLOW / pages.FLOW_PYTHON).write_text(json.dumps(python, ensure_ascii=False), encoding="utf-8")
-    (site / pages.FLOW / "receipt.json").write_text(json.dumps({"schema": "flow-lab/3", "python": sorted(python)}), encoding="utf-8")
+    recorded = [{"label": "🎚 ONTO ε の弁", "ttl": REGISTRY.read_text(encoding="utf-8") + pages.FLOW_EPSILON}] if REGISTRY.is_file() else []
+    (site / pages.FLOW / "receipt.json").write_text(json.dumps({"schema": "flow-lab/3", "python": sorted(python), "presets": recorded}), encoding="utf-8")
     (site / "tools/flow.html").write_bytes(pages.render_flow(ui, site)["tools/#flow"])
     ui.write_js(site / "tools/vendor/web-ui")                                  # 🧵 workerClient, as the shell serves it
     config = presets()
@@ -265,6 +304,31 @@ def test_lab_in_chromium_with_pyodide_and_a_gif(tmp_path):
             assert "@ja" in page.input_value("[data-pylab-text]")
             page.click("[data-pylab-step]")
             assert status().endswith("⚖️ ±0")
+            if recorded:                                                              # 🎚 ε: a knob with a range
+                page.select_option("[data-pylab-preset]", label="🎚 ONTO ε の弁")
+                page.wait_for_function('() => document.querySelector("[data-pylab-status]").textContent.includes("Σ 100 L")')
+                assert status().startswith("⏱ 0 ")
+                epsilon = page.locator("[data-pylab-knobs] label").filter(has_text="ε (0, 0.01]").locator("input")
+                assert epsilon.get_attribute("max") == "0.01" and epsilon.get_attribute("min") is None and epsilon.input_value() == "1e-9"
+                epsilon.fill("0.001")
+                epsilon.dispatch_event("change")
+                page.click("[data-pylab-step]")
+                assert status().startswith("⏱ 1 ") and status().endswith("⚖️ ±0") and '"0.001"' in page.input_value("[data-pylab-text]")
+                epsilon.fill("0.5")                                                   # above the range: the browser refuses, nothing is asked
+                epsilon.dispatch_event("change")
+                assert status().startswith("⏱ 1 ") and '"0.001"' in page.input_value("[data-pylab-text]")
+                epsilon.fill("0")                                                     # the open end: Python refuses, the knob goes back
+                epsilon.dispatch_event("change")
+                assert "値域 (0, 0.01] の外" in status() and epsilon.input_value() == "0.001"
+                upper = page.locator("[data-pylab-knobs] label").filter(has_text="ε ⬆ 上限").locator("input")
+                upper.fill("0.005")                                                   # ⬆ the range itself moves: the value's knob follows
+                upper.dispatch_event("change")
+                page.wait_for_function('() => [...document.querySelectorAll("[data-pylab-knobs] label")].some(l => l.textContent.includes("ε (0, 0.005]"))')
+                epsilon = page.locator("[data-pylab-knobs] label").filter(has_text="ε (0, 0.005]").locator("input")
+                assert epsilon.get_attribute("max") == "0.005" and epsilon.input_value() == "0.001"
+                page.click("[data-pylab-step]")
+                assert status().startswith("⏱ 2 ") and status().endswith("⚖️ ±0")
+                shot("🎚 ε 0.001 · ⬆ 0.005 · " + status())
             assert errors == [], errors
             recorder = browser.new_page()
             recorder.set_content(ui.gif_recorder_document())

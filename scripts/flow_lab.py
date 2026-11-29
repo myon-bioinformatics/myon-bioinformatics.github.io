@@ -18,7 +18,7 @@ from decimal import Decimal
 
 from dragowing import graph_figure, series_figure
 from fixedq import ONE, from_q, to_q
-from moniac_engine import FFSS, FIELD, SPEC_KEYS, Iri, Literal, field_value, build, read_ttl, ttl_spec, write_ttl
+from moniac_engine import FFSS, FIELD, RDF_VALUE, SHACL, SPEC_KEYS, Iri, Literal, field_value, build, read_ttl, ttl_spec, ttl_variables, write_ttl
 
 _lab: dict = {}
 _seen = {"dims": 2, "focus": None}   # 👀 what the page shows: 2D / 3D and the chosen tank (kept across loads)
@@ -83,7 +83,7 @@ def stimulate(name: str, amount: float = 1.0) -> str:
 
 
 def knobs() -> list[dict]:
-    """🎛 動かせる係数: 管・道（述語）・全部の道の既定の数（槽の量・断面、全体の dt、遅れの段は除く）。"""
+    """🎛 動かせる係数: 管・道（述語）・全部の道の既定の数（槽の量・断面、全体の dt、遅れの段は除く）と、🎚 変数の値・下限・上限。"""
     ends: dict[str, dict] = {}                                 # 🚰 番号だけの管（FFSS の spec_ttl）は 槽→槽 で名乗る
     for s, p, o in _lab["triples"]:
         if p in (FIELD + "src", FIELD + "dst"):
@@ -98,6 +98,15 @@ def knobs() -> list[dict]:
             if name.isdigit() and len(ends.get(s, {})) == 2:
                 name = f"{ends[s]['src']}→{ends[s]['dst']}"
             rows.append({"index": i, "label": f"{name} {key}", "value": o})
+    for name, variable in ttl_variables(_lab["triples"]).items():      # 🎚 値域つきの変数（ONTO の ε など）: 値・下限・上限を 1 か所で動かす
+        at = {p: i for i, (s, p, _o) in enumerate(_lab["triples"]) if s == name}
+        label = next((o.lexical for s, p, o in _lab["triples"] if s == name and p.endswith("rdf-schema#label") and isinstance(o, Literal)),
+                     _short(name))                                          # 🏷 登録した名前（ε）があればそれで
+        rows.append({"index": at[RDF_VALUE], "label": f"{label} {variable['range']}", "value": variable["value"],
+                     **{key: variable[bound] for key, bound in (("min", "minInclusive"), ("max", "maxInclusive")) if bound in variable}})
+        rows += [{"index": at[SHACL + bound], "label": f"{label} {words}", "value": variable[bound]}
+                 for bound, words in (("minInclusive", "⬇ 下限"), ("minExclusive", "⬇ 下限（含まない）"),
+                                      ("maxInclusive", "⬆ 上限"), ("maxExclusive", "⬆ 上限（含まない）")) if bound in variable]
     return rows
 
 
@@ -107,10 +116,13 @@ def retune(index: int, value: float) -> str:
     value = int(value) if type(field_value(o)) is int and float(value).is_integer() else float(value)
     triples = _lab["triples"].copy()
     if isinstance(o, Literal):
-        if type(field_value(o)) is int and not float(value).is_integer():
-            raise ValueError("整数の係数には整数を指定してください")
-        lexical = format(Decimal(str(value)), "f") if o.datatype == "http://www.w3.org/2001/XMLSchema#decimal" else str(value)
-        value = Literal(lexical, datatype=o.datatype)
+        datatype = o.datatype
+        if type(field_value(o)) is int and type(value) is float:
+            if p.startswith(FIELD):
+                raise ValueError("整数の係数には整数を指定してください")
+            datatype = "http://www.w3.org/2001/XMLSchema#double"       # 🎚 変数の値・値域（0 と書いた下限など）は小数にしてよい
+        lexical = format(Decimal(str(value)), "f") if datatype == "http://www.w3.org/2001/XMLSchema#decimal" else str(value)
+        value = Literal(lexical, datatype=datatype)
     triples[index] = (s, p, value)
     spec, marks = _spec(triples)
     _lab["net"] = build(spec).carry(_lab["net"])

@@ -468,6 +468,9 @@ def collect_flow(output: Path, ffss: Path, dragowing: Path, commits: dict[str, s
         case = onto / 'examples/procedure-guide/housing-contract.json'
         result = run(ffss, str(ROOT / 'scripts/onto_flow.py'), str(ffss.resolve()), str(case.resolve()))
         presets.append({'label': '📋 ONTO 手続きの順序', 'ttl': result.stdout.decode('utf-8')})
+        registry = onto / 'examples/variables.ttl'       # 🎚 ONTO's registered variables as they are, then a circuit that names ε
+        if registry.is_file():
+            presets.append({'label': '🎚 ONTO ε の弁', 'ttl': registry.read_text(encoding='utf-8') + FLOW_EPSILON})
     receipt = {'schema': 'flow-lab/3', 'commits': commits, 'demos': demos, 'figures': figures,
                'presets': presets, 'python': sorted(python)}
     (folder / 'receipt.json').write_text(json.dumps(receipt, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
@@ -511,11 +514,21 @@ ex:海 ex:関連 ex:雲 .
 ex:雲 ex:関連 ex:雨 .
 ex:雨 f:volume 1 ; ex:label "あめ"@ja .
 """
+FLOW_EPSILON = """
+@prefix f: <urn:ffss:field:> .
+@prefix tank: <urn:ffss:tank:> .
+@prefix link: <urn:ffss:link:> .
+<urn:ffss:spec> f:dt 1 ; f:icon "🎚" ; f:title "ε の弁" ; f:unit "L" .
+tank:供給槽 f:volume 100 .
+link:入口 f:law "pump" ; f:src tank:供給槽 ; f:dst tank:中継 ; f:rate 5 .
+link:すぐ流す f:law "valve" ; f:src tank:中継 ; f:dst tank:回収槽 ; f:tau <urn:onto:variable:epsilon> .
+"""   # 🎚 after ONTO's examples/variables.ttl (collect_flow): the valve's τ is the registered ε, moved inside its range
 FLOW_NOTES = """
 <details><summary>📜 TTL の書き方</summary>
 <p>🏛️ 槽 <code>&lt;urn:ffss:tank:名前&gt;</code> · 🚰 管 <code>&lt;urn:ffss:link:名前&gt;</code>（<code>f:law</code>・<code>f:src</code>・<code>f:dst</code>・<code>f:rate</code>・<code>f:tau</code>…）· 🌐 全体 <code>&lt;urn:ffss:spec&gt;</code>（<code>f:dt</code>・<code>f:unit</code>）。
 🧠 <code>ex:関連 f:tau 2</code> は双方向の弁。片方向は同じ述語に <code>f:direction "forward"</code> を指定します。意味的な関係は詳細に表示します。<code>ex:A f:volume 1</code> が初めの量。
-ONTO から取り込めるのは名前付き IRI を使った FFSS 対応の Turtle 構文です。<code>f:</code> は <code>&lt;urn:ffss:field:&gt;</code>。</p>
+ONTO から取り込めるのは名前付き IRI を使った FFSS 対応の Turtle 構文です。<code>f:</code> は <code>&lt;urn:ffss:field:&gt;</code>。
+🎚 数の <code>rdf:value</code> を持つ主語は変数で、値域は <code>sh:minExclusive</code>・<code>sh:maxInclusive</code> など。係数にその IRI を書くと（<code>f:tau &lt;urn:onto:variable:epsilon&gt;</code>）つまみ 1 つで動き、値域の外は断ります。⬇ 下限・⬆ 上限もつまみで動かせます。</p>
 </details>
 <details><summary>⚖️ 保存則</summary>
 <p>FFSS は量を 2<sup>−48</sup> 刻みの整数で持ち、管が引いた整数をそのまま足すので、流しても総量は 1 ulp も変わりません（状態の ⚖️ ±0）。
