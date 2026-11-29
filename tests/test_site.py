@@ -462,7 +462,7 @@ def test_ironmate_publication_relocates_the_unified_editor_and_brand_assets(tmp_
     assert 'heatmap.svg" download' in rendered and 'class="brand"' not in rendered
     assert "📽️ 工房で編集 ↗" in rendered
     assert "tools/#image-studio" not in rendered and "data-slide-handoff" not in rendered
-    assert 'href="/tools/#slide-studio">heat' in rendered
+    assert 'href="#slide-studio">heat' in rendered
     out = tmp_path / "site"                                              # 🧩 a build that no longer makes one card's page: that card only is ⏸
     checkout = tmp_path / "checkout"
     checkout.mkdir()
@@ -548,7 +548,9 @@ def test_html_import_keeps_its_own_csp_in_its_frame():
 
 def test_door_to_door_in_chromium_with_a_gif():
     """🚪 PySaiyanWeBoo's Door-to-Door on the tool pages, in Chromium: only its pull-down is drawn, in a 56px row at the window's foot;
-    it shows the page you are on, goes where you choose, follows the browser's own way back, and 🏠 leads to the cards. Nothing is kept.
+    it shows the page you are on, goes where you choose (a place under two headings too: 🪐 仮想・拡張エリア › 🏫 学校), follows the
+    browser's own way back and 🛗 the world's lift (one list: area › floor), and 🏠 leads to the cards. Nothing is kept. On every
+    view the header and the foot are the home view's (a joined tool's styles do not reach them).
     Frames go to test-results/door-to-door/door-to-door-pulldown-<UTC>.gif."""
     sync_api = pytest.importorskip('playwright.sync_api')
     ui = pytest.importorskip('pysaiyanweboo')
@@ -567,6 +569,10 @@ def test_door_to_door_in_chromium_with_a_gif():
     rows = "() => [...document.querySelectorAll('.ui-chrome .ui-world-spots a')].map(a => [a.textContent, a.getAttribute('href')])"
     reached = ("s => { const n = document.querySelector(s), r = n.getBoundingClientRect(), top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);"
                " return n === top || n.contains(top) }")
+    frame = ("() => ['.ui-chrome', '.ui-chrome summary', '.ui-chrome button', '.ui-door-foot', '.ui-door-foot label', '.ui-door-foot select', '.ui-door-foot a'].map(s => {"
+             " const n = document.querySelector(s), r = n.getBoundingClientRect(), c = getComputedStyle(n);"       # its box and what a stray rule would change
+             " return [s, Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height), c.fontSize, c.fontFamily, c.lineHeight, c.margin, c.padding, c.color, c.display] })")
+    lift = '[data-world-space]:not([hidden]) .ui-world-goto'
     try:
         with sync_api.sync_playwright() as playwright:
             browser = playwright.chromium.launch(channel='chromium')
@@ -592,6 +598,16 @@ def test_door_to_door_in_chromium_with_a_gif():
                     page.wait_for_function(shown + " === '🪐 仮想・拡張エリア'")
                     page.click('.ui-chrome [data-menu="spots"] > summary')
                     assert page.evaluate(rows)[0] == ['📍🪐 仮想・拡張エリア', '#worlds'] and page.locator('.ui-chrome .ui-world-spots a').first.bounding_box()['height'] > 0
+                    if width == 392:                                              # 🧱 every view under the same header and foot: a tool's own styles stay its own
+                        page.goto(base + 'tools/#home')
+                        page.wait_for_function(shown + " === '🏠 Tools'")
+                        names = page.evaluate("[...document.querySelectorAll('section[data-ui-view]')].map(view => view.id).filter(name => name !== 'home')")
+                        home = page.evaluate(frame)
+                        for name in names:
+                            page.evaluate("name => uiViews.show(document.getElementById(name))", name)
+                            page.wait_for_function("name => !document.getElementById(name).hidden && uiViews.current === name", arg=name)
+                            page.evaluate('scrollTo(0, 0)')
+                            assert page.evaluate(frame) == home, name
                     page.close()
                 page = browser.new_page(viewport={'width': 560, 'height': 480})
                 page.on('pageerror', lambda error: errors.append(str(error)))
@@ -617,6 +633,23 @@ def test_door_to_door_in_chromium_with_a_gif():
                 page.wait_for_url(base + 'tools/#flow')
                 page.wait_for_function(shown + " === '🌊 流れの実験室'")
                 cam.hold(600)
+                page.locator('.ui-door-foot [data-door-select]').select_option(label='🪐 仮想・拡張エリア › 🏫 学校')   # a place two headings down
+                page.wait_for_url(base + 'tools/#school')
+                page.wait_for_function(shown + " === '🪐 仮想・拡張エリア › 🏫 学校'")
+                page.locator('#school-map .ui-world-pick-grid [data-emoji]').first.click()
+                page.locator(lift).scroll_into_view_if_needed()
+                assert page.locator(lift).evaluate('lift => lift.selectedOptions[0].textContent') == '🏫 学校 › 教室'
+                cam.hold(900)
+                page.locator(lift).select_option(label='🌍 村 › 🌲 森')            # 🛗 one list: another area's floor
+                page.wait_for_url(base + 'tools/#world')
+                page.wait_for_function(shown + " === '🪐 仮想・拡張エリア'")       # 🌍 the village is the card's own row
+                page.locator(lift).scroll_into_view_if_needed()
+                assert page.locator(lift).evaluate('lift => lift.selectedOptions[0].textContent') == '🌍 村 › 🌲 森'
+                cam.hold(900)
+                page.locator(lift).select_option(label='🗼 パラレル東京')          # 🛗 an area: 🚪 follows
+                page.wait_for_function(shown + " === '🪐 仮想・拡張エリア › 🗼 パラレル東京'")
+                page.locator(lift).scroll_into_view_if_needed()
+                cam.hold(900)
                 page.locator('.ui-door-foot [data-door-select]').select_option(label='🏠 Tools')
                 page.wait_for_url(base + 'index.html#tools')
                 cam.hold(700)
