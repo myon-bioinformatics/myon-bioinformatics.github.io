@@ -1935,6 +1935,8 @@ class OverworldRpgTests(unittest.TestCase):
         validated = W.world_validate(spec)
         self.assertEqual(W.world_validate(validated)["rpg"], validated["rpg"])
         for label, mutate in (
+            ("unknown rpg floor", lambda r: r.__setitem__("floors", ["no-such-floor"])),
+            ("invalid rpg floor", lambda r: r.__setitem__("floors", [["meadow"]])),
             ("unknown npc spot", lambda r: r["npcs"].__setitem__("missing-npc", r["npcs"]["meadow-npc-cat"])),
             ("unknown loot spot", lambda r: r["loot"].__setitem__("missing-loot", r["loot"]["meadow-drop-herb"])),
             ("unknown enemy spot", lambda r: r["enemies"].__setitem__("missing-enemy", r["enemies"]["meadow-enemy-slime"])),
@@ -2012,12 +2014,18 @@ class ReverseLondonRpgTests(unittest.TestCase):
         spec = W.example_data("cities")
         self.assertEqual(W.world_validate(spec)["rpg"]["floors"], ["london"])
         css = W.world_css(spec)
-        self.assertIn("#cities-map:not(:has(#cities-floor-london:checked)) .ui-rpg-hud{display:none!important}", css)
-        self.assertIn("#cities-map[data-shell]:has(#cities-floor-tokyo:checked){--ui-world-h:min(56vh,512px)}", css)
-        for own in ("paris", "osaka", "london"):                                   # the rescue and detective floors size themselves
-            self.assertNotIn(f"#cities-map[data-shell]:has(#cities-floor-{own}:checked){{--ui-world-h:min(56vh", css)
-        self.assertNotIn(":not(:has(#overworld-floor-", W.world_css(W.example_data("overworld")))   # no floors: the bar is everywhere
-        for floors in ([], ["nowhere"], ["london", "london"], "london"):
+        self.assertIn('.ui-world[data-shell][data-rpg-active]{--ui-world-h:min(50vh,464px)}', css)
+        self.assertNotIn('.ui-world[data-shell][data-rpg]{--ui-world-h:', css)
+        for own in ("paris", "osaka"):
+            self.assertIn(f"#cities-map[data-shell]:has(#cities-floor-{own}:checked){{--ui-world-h:min(44vh,452px)}}", css)
+        for kind in ("overworld", "nagoya"):                                      # omitted floors keeps the whole world active
+            self.assertNotIn("floors", W.world_validate(W.example_data(kind))["rpg"])
+        selected = ["tokyo", "london"]
+        checked = W.world_validate({**spec, "rpg": {**spec["rpg"], "floors": selected}})
+        self.assertEqual(checked["rpg"]["floors"], selected)
+        self.assertIsNot(checked["rpg"]["floors"], selected)
+        self.assertEqual(W.world_validate(checked)["rpg"], checked["rpg"])
+        for floors in ([], ["nowhere"], ["london", "london"], "london", [["london"]], [{}], [7]):
             with self.subTest(floors=floors), self.assertRaises(ValueError):
                 W.world_validate({**spec, "rpg": {**spec["rpg"], "floors": floors}})
 
@@ -2025,6 +2033,8 @@ class ReverseLondonRpgTests(unittest.TestCase):
         cities = W.world_validate(W.example_data("cities"))
         self.assertIn("rpg", cities)
         rpg = cities["rpg"]
+        self.assertEqual(rpg["floors"], ["london"])
+        self.assertEqual(W.world_validate(cities)["rpg"], rpg)
         self.assertEqual(len(rpg["dragons"]), 6)
         for sid in ("london-rl-dragon-pyth", "london-rl-dragon-wing", "london-rl-dragon-queryu",
                     "london-rl-dragon-cachere", "london-rl-dragon-nogard", "london-rl-dragon-dragoon"):

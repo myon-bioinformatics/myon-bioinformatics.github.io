@@ -698,8 +698,9 @@ def rpg_validate(rpg_in: Any, *, spot_ids: set[str], floor_ids: set[str]) -> dic
         raise ValueError("rpg has seed, hero, npcs, loot, enemies, quests, badges, quizzes, shop, skills, orbs, dragons, synergy, fame, deeds and floors")
     # ``floors``: the floors the game is played on, when it is not every floor (Reverse London among the cities): the 🎮 bar shows there only.
     rpg_floors = rpg_in.get("floors")
-    if rpg_floors is not None and (not isinstance(rpg_floors, list) or not rpg_floors or len(set(rpg_floors)) != len(rpg_floors)
-                                   or any(f not in floor_ids for f in rpg_floors)):
+    if rpg_floors is not None and (not isinstance(rpg_floors, list) or not rpg_floors
+                                   or any(not isinstance(f, str) or f not in floor_ids for f in rpg_floors)
+                                   or len(set(rpg_floors)) != len(rpg_floors)):
         raise ValueError("rpg floors lists distinct floors of the world")
     seed = _bounded_int(rpg_in.get("seed", 20261126), "rpg seed", 0, 0xFFFFFFFF)
     hero_in = rpg_in.get("hero", {})
@@ -2956,7 +2957,7 @@ _WORLD_CSS = (
 )
 
 _WORLD_RPG_CSS = (
-    ".ui-world[data-shell][data-rpg]{--ui-world-h:min(50vh,464px)}"
+    ".ui-world[data-shell][data-rpg-active]{--ui-world-h:min(50vh,464px)}"
     ".ui-rpg-hud{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:6px 10px;border-bottom:1px solid var(--ui-border);background:var(--ui-panel);font-size:.8rem;line-height:1.25}"
     ".ui-rpg-hud[hidden]{display:none}"
     ".ui-rpg-stat{display:inline-flex;align-items:center;gap:5px;white-space:nowrap;font-variant-numeric:tabular-nums}"
@@ -3013,7 +3014,7 @@ _WORLD_RPG_CSS = (
     "@keyframes scroll-glow{50%{box-shadow:0 0 12px 5px gold}}"
     "@media(prefers-reduced-motion:reduce){.ui-spot[data-scroll-found]{animation:none}}"
     "@media(max-width:640px){.ui-rpg-hud{padding:5px 8px;gap:4px 8px;font-size:.75rem}.ui-rpg-meter{width:42px}.ui-rpg-cmd-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.ui-rpg-card{padding:10px 11px}}"
-    "@media(max-height:440px){.ui-world[data-shell][data-rpg]{--ui-world-h:min(44vh,190px)}}"
+    "@media(max-height:440px){.ui-world[data-shell][data-rpg-active]{--ui-world-h:min(44vh,190px)}}"
     "@media(prefers-reduced-motion:reduce){.ui-rpg-orb,.ui-rpg-meter>i{animation:none!important;transition:none!important}}"
 )
 
@@ -3088,13 +3089,6 @@ def world_css(spec: Any, *, base: bool = True) -> str:
     wid, rules = world["id"], [world_base_css()] if base else []
     if world.get("rpg") or world.get("rescue") or world.get("detective"):
         rules.append(_WORLD_RPG_CSS)
-    if world.get("rpg", {}).get("floors"):
-        on = ",".join(f"#{wid}-floor-{f}:checked" for f in world["rpg"]["floors"])
-        rules.append(f'#{wid}-map:not(:has({on})) .ui-rpg-hud{{display:none!important}}')
-        own = {world[k]["floor"] for k in ("rescue", "detective") if world.get(k)}          # those floors size the map for their own bar below
-        for f in world["floors"]:
-            if f["id"] not in world["rpg"]["floors"] and f["id"] not in own:            # no 🎮 bar here: the shell's own map height
-                rules.append(f'#{wid}-map[data-shell]:has(#{wid}-floor-{f["id"]}:checked){{--ui-world-h:min(56vh,512px)}}')
     if world.get("rescue"):
         rules.append(_WORLD_RESCUE_CSS)
         rfloor = world["rescue"]["floor"]
@@ -3495,7 +3489,7 @@ export function bindWorldRpg(el){
  let rpg=null;try{rpg=JSON.parse(dataEl.textContent)}catch{return el}
  el.setAttribute("data-rpg-bound","");
  const wid=el.id.replace(/-map$/,""),hud=el.querySelector(".ui-rpg-hud");
- if(hud)hud.hidden=false;
+ const active=()=>!rpg.floors||rpg.floors.includes(el.querySelector("input[name$='-floor']:checked")?.value);
  const overlay=rpgEl("div",{className:"ui-rpg-overlay",hidden:true}),toast=rpgEl("div",{className:"ui-rpg-toast",hidden:true,"aria-live":"polite"});
  el.append(overlay,toast);
  let toastTimer=0;
@@ -3503,7 +3497,7 @@ export function bindWorldRpg(el){
  const state={
   stamina:48,schoolSolved:new Set(),exp:0,hp:rpg.hero.hp,mp:rpg.hero.mp,gold:rpg.hero.gold,seed:rpg.seed>>>0||20261126,
   talked:new Set(),looted:new Set(),defeated:new Set(),quizSolved:new Set(),quizIdx:0,
-  visitedFloors:new Set([el.querySelector("input[name$='-floor']:checked")?.value||"meadow"]),
+  visitedFloors:new Set(active()?[el.querySelector("input[name$='-floor']:checked")?.value||"meadow"]:[]),
   consumables:new Map(),equipment:new Set(),completedQuests:new Set(),badges:new Set(),
   boughtCount:0,healedCount:0,dragonExp:0,fireX:0,fireY:0,dragonHue:0,dragonFill:0,dragonScroll:0,topic1:0,topic2:0,topic3:0,
   dragonBond:new Map(),discoveredDragons:new Set(),
@@ -4517,6 +4511,7 @@ export function bindWorldRpg(el){
   drawBody();showCard(card);
  };
  const interactSpot=sid=>{
+  if(!active())return;
   if(rpg.dragons?.[sid])return openDragonDialog(sid);
   if(rpg.npcs[sid])return openNpcDialog(sid);
   if(rpg.loot[sid])return openLootDialog(sid);
@@ -4541,20 +4536,22 @@ export function bindWorldRpg(el){
   const prefix=wid+"-spot-",id=take?.dataset.itemId;
   if(!id?.startsWith(prefix)||take.getAttribute("aria-pressed")==="true")return;
   const sid=id.slice(prefix.length);
+  if(!active()&&(rpg.loot[sid]||dragons[sid])){e.stopImmediatePropagation();return}
   if(!blockedPickup(sid))return;
   e.stopImmediatePropagation();
   take.closest(".ui-sheet-item").querySelector(".ui-rpg-sheet-btn")?.click();
  },true);
  el.addEventListener("click",e=>{
   const takeBtn=e.target.closest(".ui-sheet-item .ui-world-take");
-  if(!takeBtn)return;
+  if(!takeBtn||!active())return;
   const id=takeBtn.dataset.itemId,prefix=wid+"-spot-";
   if(!id?.startsWith(prefix))return;
   const sid=id.slice(prefix.length);
   if(takeBtn.getAttribute("aria-pressed")==="true"&&rpg.loot[sid]&&!state.looted.has(sid))addLoot(sid);
  });
  el.addEventListener("click",e=>{
-  if(e.target.closest(".ui-spot-flip")&&rpg.dragons?.["london-rl-dragon-nogard"]){
+  const sign=e.target.closest('.ui-spot[data-sign="wood"][data-flip="🐉"]');
+  if(active()&&sign?.dataset.show==="flip"&&rpg.dragons?.["london-rl-dragon-nogard"]){
    showToast("🐲 看板の文字が裏返り、古代竜ノガードの共鳴が高まった！ (絆+10)");
    gainDragonBond("london-rl-dragon-nogard",10);
    renderHud();checkQuests();checkBadges();
@@ -4580,11 +4577,18 @@ export function bindWorldRpg(el){
   else if(rpg.loot[sid])addLoot(sid);
  }
  let goTarget=null,lastContactId="",prevPx=null,prevPy=null,movedSteps=0;
+ const syncActive=()=>{
+  const on=active();el.toggleAttribute("data-rpg-active",on);if(hud)hud.hidden=!on;
+  for(const b of el.querySelectorAll(".ui-rpg-sheet-btn"))b.disabled=!on;
+  for(const b of bagButtons){const sid=b.dataset.itemId.slice((wid+"-spot-").length);if(rpg.loot[sid]||dragons[sid])b.disabled=!on}
+  if(!on){goTarget=null;lastContactId="";prevPx=prevPy=null;movedSteps=0;if(!overlay.hidden)closeModal()}
+ };
  el.addEventListener("click",e=>{
   const g=e.target.closest(".ui-world-go");
   if(g)goTarget={floor:g.dataset.goFloor,x:Number(g.dataset.goX),y:Number(g.dataset.goY)};
  },true);
  el.addEventListener("keydown",e=>{
+  if(!active())return;
   if(!overlay.hidden){
    if(e.key==="Escape"){e.preventDefault();e.stopPropagation();closeModal();return}
    if(["ArrowUp","ArrowDown","ArrowLeft","ArrowRight","w","a","s","d"].includes(e.key.length>1?e.key:e.key.toLowerCase()))e.stopPropagation();
@@ -4595,7 +4599,7 @@ export function bindWorldRpg(el){
  el.addEventListener("pointerdown",e=>{if(e.target.closest("[data-step]"))goTarget=null},true);
  el.addEventListener("change",e=>{
   // A card met on one floor does not follow the hero to another (🛗, a link or the shell's route moved the floor under it).
-  if(e.target.name&&e.target.name.endsWith("-floor")){if(!overlay.hidden)closeModal();state.visitedFloors.add(e.target.value);lastContactId="";checkQuests()}
+  if(e.target.name&&e.target.name.endsWith("-floor")){if(!overlay.hidden)closeModal();syncActive();if(active())state.visitedFloors.add(e.target.value);lastContactId="";checkQuests()}
  });
  const actorPos=a=>{
   const m=getComputedStyle(a).transform;
@@ -4622,6 +4626,7 @@ export function bindWorldRpg(el){
  // there is not an encounter. Opening or closing a sheet takes the contact as already met, so a chest, a talk or a fight beside a sign never
  // opens behind it; walking off and back (or onto it) does.
  const settleContact=()=>{
+  if(!active())return;
   const curFloor=el.querySelector("input[name$='-floor']:checked")?.value||"meadow";
   const f=el.querySelector(`.ui-floor[data-floor="${CSS.escape(curFloor)}"]`)||el.querySelector(".ui-floor");
   const pl=f?.querySelector(".ui-player");
@@ -4637,7 +4642,7 @@ export function bindWorldRpg(el){
   const curFloor=el.querySelector("input[name$='-floor']:checked")?.value||"meadow";
   const f=el.querySelector(`.ui-floor[data-floor="${CSS.escape(curFloor)}"]`)||el.querySelector(".ui-floor");
   const pl=f?.querySelector(".ui-player");
-  if(pl){
+  if(pl&&active()){
    const px=parseFloat(pl.style.getPropertyValue("--px"))||Number(pl.dataset.x);
    const py=parseFloat(pl.style.getPropertyValue("--py"))||Number(pl.dataset.y);
    const stepDist=prevPx===null?0:Math.hypot(px-prevPx,py-prevPy);
@@ -4671,7 +4676,7 @@ export function bindWorldRpg(el){
   }
   setTimeout(()=>requestAnimationFrame(watch),110);
  };
- checkQuests();renderHud();requestAnimationFrame(watch);
+ syncActive();checkQuests();renderHud();requestAnimationFrame(watch);
  return el;
 }
 export function bindRpgWorlds(root=document){return[...root.querySelectorAll("[data-ui-world][data-rpg]")].map(el=>bindWorldRpg(el))}

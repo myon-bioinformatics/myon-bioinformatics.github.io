@@ -85,7 +85,6 @@ CSS = """
 #world-relics-menu li{padding:.3rem .5rem}
 #world-relics-menu li a{padding:0}
 #world-relics-menu small{display:block}
-[data-world-shell]:not([data-world-route="london"]) #cities-map .ui-rpg-hud{display:none}
 [data-world-shell] .ui-board,.ui-chrome>.ui-board[data-world-away]{display:none!important}
 """
 

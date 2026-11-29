@@ -663,7 +663,6 @@ CITY_WALK = ("fl => new Promise(done => { const p = document.querySelector(`.ui-
              " const step = () => { const s = p.style, x = parseFloat(s.getPropertyValue('--px')), y = parseFloat(s.getPropertyValue('--py')); seen.push([x, y]);"
              " if ((Math.abs(x - +p.dataset.targetX) < .01 && Math.abs(y - +p.dataset.targetY) < .01) || performance.now() - t0 > 30000) done(seen);"
              " else requestAnimationFrame(step) }; requestAnimationFrame(step) })")      # every frame of the walk, until the player stands at its target
-RPG_CARD_OPEN = "() => [...document.querySelectorAll('.ui-rpg-overlay')].some(e => !e.hidden)"
 CITY_TOP = ("sel => { const a = document.querySelector(sel), r = a.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2,"
             " e = document.elementFromPoint(x, y); return {self: !!e && (e === a || a.contains(e)), sheet: !!e?.closest('.ui-sheet'),"
             " what: (e?.closest('.ui-spot,.ui-sheet-item,.ui-world-dpad,.ui-world-side,.ui-player')?.textContent || e?.className || '').trim().slice(0, 24), x, y} }")
@@ -1014,6 +1013,9 @@ class CitiesTests(unittest.TestCase):
                 blocked = W.world_blocked(f["width"], f["height"], tile, f["props"])
                 self.show(page, fl)
                 page.focus(".ui-world-view")                                                         # the 🛗 pulldown kept the focus: keys go to the map again
+                contacts = [npc["speaker"] for npc in CITIES["rpg"]["npcs"].values()] if fl in CITIES["rpg"].get("floors", []) else [
+                    node["label"] for kind in ("rescue", "detective") if CITIES.get(kind, {}).get("floor") == fl
+                    for node in CITIES[kind]["nodes"] if node["kind"] == "npc"]
                 steps = [((0, -1), "ArrowUp"), ((1, 0), "ArrowRight"), ((0, 1), "ArrowDown"), ((-1, 0), "ArrowLeft")]
                 for (dx, dy), key in steps:
                     with self.subTest(size=size, floor=fl, key=key):
@@ -1027,14 +1029,23 @@ class CitiesTests(unittest.TestCase):
                             page.keyboard.press(key)
                         page.wait_for_timeout(100)
                         page.evaluate(CITY_WALK, fl)
-                        self.assertEqual(city_cell(page.evaluate(CITY_POS, fl), tile), n if free else (cx, cy))
-                        # A step beside a talker (Reverse London's 🕵️ Arthur, Osaka's 👮 chief) opens their card, which holds the arrows
-                        # until it is closed: the contact watch ticks every ~110 ms, so give it time, then close the card as a player would.
-                        page.wait_for_timeout(250)
-                        if page.evaluate(RPG_CARD_OPEN):
+                        # A contact conversation can take the next key before walking starts. Dismiss that known NPC once,
+                        # then carry out the same requested step; an unexplained stop or an incorrect move still fails.
+                        dialog = page.locator('.ui-rpg-overlay:not([hidden])')
+                        if free and city_cell(page.evaluate(CITY_POS, fl), tile) == (cx, cy) and dialog.count():
+                            self.assertEqual(dialog.count(), 1)
+                            self.assertTrue(any(name in dialog.inner_text() for name in contacts), "only a known contact conversation may take the step")
                             page.keyboard.press("Escape")
-                            self.assertFalse(page.evaluate(RPG_CARD_OPEN), "Escape closes the card")
+                            self.assertFalse(dialog.count())
                             page.focus(".ui-world-view")
+                            if page.touch:
+                                page.dispatch_event(f'[data-step="{dx},{dy}"]', "pointerdown")
+                                page.dispatch_event(f'[data-step="{dx},{dy}"]', "pointerup")
+                            else:
+                                page.keyboard.press(key)
+                            page.wait_for_timeout(100)
+                            page.evaluate(CITY_WALK, fl)
+                        self.assertEqual(city_cell(page.evaluate(CITY_POS, fl), tile), n if free else (cx, cy))
                 water = [c for c in W.world_reach(blocked, city_cell([f["player"]["x"], f["player"]["y"]], tile))
                          if c[1] + 1 < len(blocked) and blocked[c[1] + 1][c[0]] == "1"]                  # a free tile with water just below it
                 if not water:
@@ -1048,6 +1059,7 @@ class CitiesTests(unittest.TestCase):
                     self.assertEqual([p for p in seen if blocked[city_cell(p, tile)[1]][city_cell(p, tile)[0]] == "1"], [])
                     at = city_cell(page.evaluate(CITY_POS, fl), tile)
                     if blocked[at[1] + 1][at[0]] == "1":                                             # the tap landed on that shore: step into the river
+                        self.assertFalse(page.locator('.ui-rpg-overlay:not([hidden])').count(), "the map, not a dialog, must reject entry into water")
                         if page.touch:
                             page.dispatch_event('[data-step="0,1"]', "pointerdown")
                             page.dispatch_event('[data-step="0,1"]', "pointerup")
@@ -1127,6 +1139,7 @@ class CitiesTests(unittest.TestCase):
             for f in CITIES["floors"]:
                 with self.subTest(size=size, floor=f["id"]):
                     self.show(page, f["id"])
+                    self.assertEqual(page.is_visible(".ui-rpg-hud"), f["id"] in CITIES["rpg"]["floors"])
                     self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth - innerWidth"), 0)
                     self.assertTrue(page.is_visible(f"{CITY_FLOOR.format(f['id'])} .ui-player"))
                     self.assertTrue(page.is_visible(".ui-world-dpad"))                                # every city is a grid
@@ -1561,18 +1574,50 @@ class OverworldRpgTests(unittest.TestCase):
         cls.pw.stop()
         cls.tmp.cleanup()
 
-    def open(self, width=1280, height=800, touch=False):
+    def open(self, width=1280, height=800, touch=False, path=None):
         context = self.browser.new_context(viewport={"width": width, "height": height}, has_touch=touch, is_mobile=touch)
         self.addCleanup(context.close)
         page = context.new_page()
         self.errors = []
         page.on("pageerror", lambda e: self.errors.append(str(e)))
         page.on("console", lambda m: m.type == "error" and self.errors.append(m.text))
-        page.goto(self.page_path.as_uri())
+        page.goto((path or self.page_path).as_uri())
         page.click('[data-emoji="🧙"]')
         page.wait_for_function(W.PICKED)
         page.wait_for_selector(".ui-rpg-hud", state="visible")
         return page
+
+    def test_floor_limits_cover_sheet_actions_and_loot(self):
+        spec = W.example_data("overworld")
+        spec["rpg"]["floors"] = ["meadow"]
+        path = Path(self.tmp.name) / "meadow-only.html"
+        path.write_text(W.world_document(spec), encoding="utf-8")
+        page = self.open(path=path)
+        before = page.locator("[data-rpg-gear]").inner_text(), page.locator("[data-rpg-gold]").inner_text()
+        page.select_option(".ui-world-goto", "forest")
+        self.assertFalse(page.is_visible(".ui-rpg-hud"))
+        for sid in ("forest-chest-cloak", "forest-enemy-ent"):
+            page.click('.ui-world-menu[data-menu="spots"] > summary')
+            page.click(f'.ui-world-spots a[href="#overworld-spot-{sid}"]')
+            sheet = page.locator(f"#overworld-spot-{sid}")
+            self.assertTrue(sheet.locator(".ui-rpg-sheet-btn").is_disabled())
+            if sid in spec["rpg"]["loot"]:
+                self.assertTrue(sheet.locator(".ui-world-take").is_disabled())
+                self.assertEqual(sheet.locator(".ui-world-take").get_attribute("aria-pressed"), "false")
+                self.assertIsNone(page.locator(f'.ui-spot[href="#overworld-spot-{sid}"]').get_attribute("data-rpg-opened"))
+            sheet.locator(".ui-sheet-close").click()
+            self.assertFalse(page.locator('.ui-rpg-overlay:not([hidden])').count())
+        self.assertEqual((page.locator("[data-rpg-gear]").inner_text(), page.locator("[data-rpg-gold]").inner_text()), before)
+        page.select_option(".ui-world-goto", "meadow")
+        self.assertTrue(page.is_visible(".ui-rpg-hud"))
+        page.click('.ui-world-menu[data-menu="spots"] > summary')
+        page.click('.ui-world-spots a[href="#overworld-spot-meadow-drop-herb"]')
+        page.click('#overworld-spot-meadow-drop-herb .ui-rpg-sheet-btn')
+        page.locator(".ui-rpg-card").get_by_role("button", name="やったね！").click()
+        page.select_option(".ui-world-goto", "forest")
+        page.click('.ui-world-menu[data-menu="bag"] > summary')
+        self.assertIn("やくそう", page.locator(".ui-world-bag").inner_text())
+        self.assertEqual(self.errors, [])
 
     def test_contact_npc_dialogue_and_fountain_heal(self):
         page = self.open()
@@ -1715,6 +1760,68 @@ class ReverseLondonRpgBrowserTests(unittest.TestCase):
         cls.server.server_close()
         import shutil
         shutil.rmtree(cls.tmp_dir, ignore_errors=True)
+
+    def test_london_activity_and_sign_rewards_stay_on_their_floor(self):
+        """Tokyo signs never award London's bond, and leaving London releases its HUD, dialog and keyboard."""
+        for size in SIZES:
+            width, height, touch = WIDTHS[size]
+            context = self.browser.new_context(viewport={"width": width, "height": height}, has_touch=touch, is_mobile=touch)
+            self.addCleanup(context.close)
+            page = context.new_page()
+            errors = []
+            page.on("pageerror", lambda error: errors.append(str(error)))
+            base = self.server_url + "/tools/#"
+            page.goto(base + "tokyo")
+            city = page.locator("#cities-map")
+            city.locator('[data-emoji="🧳"]').click()
+            hud = city.locator(".ui-rpg-hud")
+            self.assertIsNone(city.get_attribute("data-rpg-active"))
+            self.assertFalse(hud.is_visible())
+
+            def turn_sign(floor, selector):
+                page.goto(base + floor)
+                sign = city.locator(selector).first
+                href = sign.get_attribute("href")
+                city.locator('.ui-world-menu[data-menu="spots"] > summary').click()
+                city.locator(f'.ui-world-spots a[href="{href}"]').click()
+                page.evaluate(CITY_WALK, floor)
+                city.locator('.ui-sheet-close:visible').click()
+                sign.click()
+                state = sign.get_attribute("data-show")
+                city.locator('.ui-sheet-close:visible').click()
+                return state
+
+            def bond():
+                page.goto(base + "london")
+                self.assertEqual(city.get_attribute("data-rpg-active"), "")
+                self.assertTrue(hud.is_visible())
+                hud.locator('[data-rpg-journal-btn]').click()
+                journal = city.locator('.ui-rpg-journal-card')
+                journal.get_by_role("button", name="💾 セーブ").click()
+                journal.get_by_text("セーブ文字列を作る", exact=True).click()
+                data = ui.save_state(journal.get_by_label("冒険データ").input_value())["data"]
+                page.keyboard.press("Escape")
+                return data.get("dragonBond:london-rl-dragon-nogard", 0)
+
+            turn_sign("tokyo", '.ui-floor[data-floor="tokyo"] .ui-spot[data-sign="led"]')
+            self.assertEqual(bond(), 0)
+            sign = '.ui-floor[data-floor="london"] .ui-spot[data-sign="wood"][data-flip="🐉"]'
+            for face, expected_bond in (("label", 0), ("flip", 10), (None, 10)):
+                self.assertEqual(turn_sign("london", sign), face)
+                self.assertEqual(bond(), expected_bond)
+            turn_sign("tokyo", '.ui-floor[data-floor="tokyo"] .ui-spot[data-sign="led"]')
+            self.assertEqual(bond(), 10)
+            hud.locator('[data-rpg-journal-btn]').click()
+            page.goto(base + "tokyo")
+            self.assertIsNone(city.get_attribute("data-rpg-active"))
+            self.assertFalse(hud.is_visible())
+            self.assertFalse(city.locator('.ui-rpg-journal-card').count())
+            city.locator('.ui-world-view').focus()
+            before = page.evaluate(CITY_POS, "tokyo")
+            page.keyboard.press("ArrowRight")
+            page.evaluate(CITY_WALK, "tokyo")
+            self.assertNotEqual(page.evaluate(CITY_POS, "tokyo"), before)
+            self.assertEqual(errors, [])
 
     def test_discovery_care_and_bond_rewards_have_distinct_thresholds(self):
         import math
@@ -1865,10 +1972,22 @@ class NagoyaRpgBrowserTests(unittest.TestCase):
 
         # 0. Check world switcher recognizes nagoya
         self.assertEqual(page.locator("#world-space-name").inner_text().strip(), "🏯 聖地ナゴヤ")
+        self.assertEqual(page.locator("#cities-map .ui-floor").evaluate_all("els => els.map(e => e.dataset.floor)"),
+                         ["tokyo", "london", "paris", "osaka"])
+        self.assertEqual(page.locator("#nagoya").get_attribute("data-world-space"), "nagoya")
+        self.assertEqual(page.locator("#nagoya-map .ui-floor").evaluate_all("els => els.map(e => e.dataset.floor)"),
+                         ["nagoya-map", "nagoya-city"])
 
         # Pick avatar for nagoya
         page.click('#nagoya-map [data-emoji="🧢"]')
         page.wait_for_timeout(300)
+
+        # Both independent Nagoya floors are reachable through the shared lift.
+        for floor in ("nagoya-city", "nagoya-map"):
+            page.select_option("#nagoya-map .ui-world-goto", floor)
+            page.wait_for_selector(f'#nagoya-map .ui-floor[data-floor="{floor}"]', state="visible")
+            self.assertEqual(page.locator("[data-world-shell]").get_attribute("data-world-route"), "nagoya")
+            self.assertTrue(page.is_visible(f'#nagoya-map .ui-floor[data-floor="{floor}"] .ui-player'))
 
         overlay = page.locator('#nagoya-map .ui-rpg-overlay')
 

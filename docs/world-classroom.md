@@ -250,6 +250,8 @@ asks again. Without JavaScript the picker, the pad and the player controls stay 
 
 Worlds that set optional `"rpg"` (`EXAMPLES["overworld"]`, starting in `meadow` / はじまりの村) layer an offline, pure-JS turn-based RPG and gamification system over the same map, `🎒` bag, and `PySaiyanWeBoo` orb readout primitives (`play_random`, `counter_effect`, `counter_label`):
 
+An optional `rpg.floors` lists the distinct existing floors where the activity is available, as Reverse London does with `"floors": ["london"]`. Its HUD, map sizing, keyboard handling, and contact encounters follow those floors together; changing floors closes the current dialog without discarding progress. Omitting `floors` keeps the activity available throughout the world, including every Overworld and Nagoya floor.
+
 * **Contact dialogue (`npcs`)**: Walking within tile contact range of village NPCs (or tapping them) opens multi-page dialogue with optional healing (`heal`), shop purchases (`shop`), and 3-choice portfolio/GitHub quizzes (`quiz`).
 * **Ground drops & chests (`loot`)**: Collecting ground drops (`🌿`, `💧`, `📜`) or chests (`🎁` → `📭`, optionally gated by `requires_enemy`) syncs `.ui-world-take` into `🎒` and applies gear (`ATK`/`DEF`/`MaxHP`/`MaxMP`) or consumables.
 * **Turn-based battle (`enemies`, `skills`, `orbs`)**: Five commands (`⚔️`, `✨`, `🎒`, `🛡️`, `💨`), telegraphed 3-turn heavy enemy strikes, PSWB attribute/heal orb animations, EXP/Lv/Gold, and an Adventure Journal modal (`📜`) tracking quests, badges, equipment, and the bestiary.
