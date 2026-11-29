@@ -290,9 +290,10 @@ def render_front(root: Path = ROOT, samples=frozenset()) -> dict[str, bytes]:
     site's shared header, side and foot (``add_site_chrome``: the board reads the page's description, ☰ lists its sections).
 
     It is not in the lock: api/repos.json is refreshed by a workflow, and the page must follow it without a lock refresh."""
+    import pysaiyanweboo as ui
     front = _front_module()
-    return {'index.html': add_site_chrome(front.document(root, samples=samples), 'index.html', front.LINKS, title='MYON', home=False,
-                                          samples=samples).encode('utf-8')}
+    page = add_site_chrome(front.document(root, samples=samples), 'index.html', {**front.LINKS, **chat_tool()}, title='MYON', home=False, samples=samples)
+    return {'index.html': ui.stamp_page_size(chat_script(ui, page, 'index.html')).encode('utf-8')}   # 💬 the same chat as the screen's, from the root
 
 
 HTML_IMPORT = posixpath.dirname(HTML_IMPORT_MODULE) + '/#html-import'   # 📄 its document beside its module (it imports ../vendor/…)
@@ -995,8 +996,9 @@ async function ask(text,reply){
      {threads:llm.isMultithread()?navigator.hardwareConcurrency:1,webgpu:llm.isSupportWebGPU()});
 }
 // 📍 what is open beside the chat goes with each message: the view's name and what it says of itself (the home list's), ☰'s sections
-const place = () => { const view = document.getElementById(globalThis.uiViews?.current || "home");
-  return JSON.stringify({name: view?.id, title: view?.dataset.title, about: JSON.parse(view?.dataset.about || "[]"),
+const place = () => { const view = globalThis.uiViews && document.getElementById(uiViews.current || "home");   // (a page with no views: the page itself)
+  return JSON.stringify({name: view?.id, title: view ? view.dataset.title : document.title,
+    about: view ? JSON.parse(view.dataset.about || "[]") : [$('meta[name="description"]')?.content].filter(Boolean),
     sections: [...document.querySelectorAll(".ui-chrome .ui-world-spots [data-here] a[data-head]")].map((a) => [a.textContent, a.getAttribute("href")])}); };
 chat.respond = (text, reply) => /^\/ask(\s|$)/i.test(text.trim()) ? ask(text, reply) : python("reply_html",[text],{place:place()});
 const status = ({python}) => chat.status(python);
@@ -1006,7 +1008,7 @@ for (const type of ["pointerdown", "keydown"]) box.addEventListener(type, () => 
 const ahead = () => { if (!generateAnswer.frugal()) boot().catch(() => {}); };
 for (const type of ["pointerover", "focusin", "touchstart"]) document.addEventListener(type, (event) => {
   if (event.target.closest?.('[data-menu=chat]>summary,a[href$="#chat"],a[href$="#' + chat.box.id + '"]')) ahead(); }, {passive: true});
-const idle = () => (globalThis.requestIdleCallback || setTimeout)(() => { if ((globalThis.uiViews?.current || "home") === "home") ahead(); });
+const idle = () => (globalThis.requestIdleCallback || setTimeout)(() => { if (globalThis.uiViews?.current === "home") ahead(); });   // the screen's 🏠 only: the front page waits for a hand on 💬
 if (document.readyState === "complete") idle(); else addEventListener("load", idle);
 const opened = () => { if (talk.open) boot().catch(() => {}); };
 document.addEventListener("ui-chrome-chat", opened);
@@ -1128,12 +1130,18 @@ def chat_tool() -> dict:
         'chips': [(f'{commands[name][0]} /{name}', commands[name][3][0]) for name in ('help', 'here', 'ask')]}}}
 
 
-def chat_script(ui, page: str) -> str:
-    """💬 What answers in the header's chat, on the screen (``tools/index.html``): where 🐍 chat.py and its index are, and CHAT_JS."""
-    config = {'runtime': _chat().RUNTIME, 'index': f'../{CHAT}index.json', 'base': f'../{CHAT}', 'sources': CHAT_SOURCES.removeprefix('tools/')}   # 🧰 from tools/
+def chat_script(ui, page: str, path: str = 'tools/index.html') -> str:
+    """💬 What answers in the header's chat, on both pages of the site (``path``: the screen, or ``index.html``): where 🐍 chat.py, its
+    index and the shared worker client are from there, and CHAT_JS."""
+    at = lambda target: posixpath.relpath(target, posixpath.dirname(path) or '.')
+    config = {'runtime': _chat().RUNTIME, 'index': at(CHAT + 'index.json'), 'base': at(CHAT) + '/', 'sources': at(CHAT_SOURCES)}
     data = json.dumps(config, ensure_ascii=False).replace('<', '\\u003c')
     wide = '@media(min-width:960px){.ui-chrome [data-menu=chat] .ui-world-panel{width:min(560px,calc(100vw - 88px))}}'   # 📐 room for a table or a diagram
-    return ui.add_part(page, {'html': f'<script type="application/json" id="chat-config">{data}</script>', 'css': wide, 'js': CHAT_JS})
+    client = '"./vendor/web-ui/js/async-task.js"'                                   # CHAT_JS is written for the screen (tools/)
+    if CHAT_JS.count(client) != 1:
+        raise ValueError('the chat script imports the worker client once')
+    script = CHAT_JS.replace(client, f'"./{at(ASSET_BASE + "js/async-task.js")}"', 1)
+    return ui.add_part(page, {'html': f'<script type="application/json" id="chat-config">{data}</script>', 'css': wide, 'js': script})
 
 
 CHAT_SOURCES = 'tools/chat/sources.json'   # 🐍 chat_sources(), beside it: the page fetches them when the chat opens

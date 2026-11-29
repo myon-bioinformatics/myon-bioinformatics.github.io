@@ -828,6 +828,54 @@ events.get("pagehide")(); assert.equal(workers[3].terminated, 1);
     subprocess.run([node, str(script)], check=True, timeout=15)
 
 
+def test_the_front_page_carries_the_same_chat_in_its_header():
+    """💬 The front page's header holds the same chat as the screen's: what answers is told where things are from the root. 🐍 does
+    not start while the front page is idle (only the screen's 🏠 does that); a hand on 💬 starts it."""
+    sync_api = pytest.importorskip('playwright.sync_api')
+    import functools, threading
+    from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+
+    front = (SITE / 'index.html').read_text(encoding='utf-8')
+    assert front.count('data-menu="chat"') == 1 and '<section class="ui-chat" id="tools-chat" data-ui-chat' in front
+    assert json.loads(re.search(r'id="chat-config">(.*?)</script>', front).group(1)) == {
+        'runtime': CHAT.RUNTIME, 'index': 'media/chat/index.json', 'base': 'media/chat/', 'sources': PAGES.CHAT_SOURCES}
+    client = f'./{PAGES.ASSET_BASE}js/async-task.js'
+    assert f'import {{workerClient}} from "{client}"' in front and (SITE / client).is_file()
+    assert front.count(PAGES.CHAT_JS.partition('\n')[2] + '</script></body>') == 1                    # the screen's script, but for that address
+
+    class Quiet(SimpleHTTPRequestHandler):
+        def log_message(self, *args):
+            pass
+
+    server = ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Quiet, directory=str(SITE)))
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        with sync_api.sync_playwright() as playwright:
+            browser = playwright.chromium.launch(channel='chromium')
+            try:
+                page, seen = browser.new_page(viewport={'width': 390, 'height': 740}), []
+                page.route(lambda url: url.startswith('https://'), lambda r: r.abort())                # (badges and the like: not this test's)
+                page.route(lambda url: url.startswith(CHAT.RUNTIME['pyodide']), lambda r: (seen.append(r.request.url.rpartition('/')[2]), r.fulfill(
+                    content_type='text/javascript', headers={'Access-Control-Allow-Origin': '*'}, body='export const loadPyodide = () => new Promise(() => {});')))
+                page.goto(f'http://127.0.0.1:{server.server_port}/index.html')
+                page.wait_for_selector('.ui-chrome[data-js]')
+                page.wait_for_timeout(800)
+                status = "document.querySelector('.ui-chrome [data-chat-status]').textContent"
+                assert seen == [] and page.evaluate(status).startswith('💤'), seen                    # idle: nothing starts here
+                page.hover('.ui-chrome [data-menu=chat] > summary')                                    # a hand on 💬: 🐍 starts in its room
+                page.wait_for_function(f"() => /Pyodide/.test({status})")
+                page.wait_for_timeout(300)
+                assert seen == ['pyodide.mjs'], seen
+                page.click('.ui-chrome [data-menu=chat] > summary')
+                page.wait_for_selector('.ui-chrome [data-chat-input]')
+                assert seen == ['pyodide.mjs'] and page.evaluate('location.hash') == ''
+            finally:
+                browser.close()
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
 @pytest.mark.parametrize('width', [390, 1280])
 def test_chat_in_chromium_loads_model_only_after_submit(width):
     """Use a 1-byte model response to observe requests without downloading the real model."""
