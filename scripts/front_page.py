@@ -41,6 +41,8 @@ _tree = _shell['places'](types.SimpleNamespace(**_world))
 _places = {place['route']: place['label'] for place in _tree} | {
     floor['href']: floor['label'] for place in _tree for floor in place['floors'] if floor['real'] and floor['href']}
 _named = {label.partition(' ')[2] for label in _places.values()}
+_english = {tool['label']: tool['label_en'] for spec in _world['EXAMPLES'].values()      # 🌐 a place the catalogue has no words for reads by
+            for tool in (spec.get('tools') or {}).values() if tool.get('label_en')}        # the name its own world gives it (label_en)
 PORTAL = [
  {'title': '📄 HTML文書取込', 'id': 'html-import',
   'text': 'HTML を貼るかファイルを選び、本文・見出し・リンクを端末の中で抽出。',
@@ -58,7 +60,8 @@ PORTAL = [
   'links': [('開く →', './tools/#maps')]},
  {'title': '🪐 仮想・拡張エリア', 'id': 'worlds', 'tap': '.ui-world-pick [data-emoji]',      # 🌍 not the map: places that are walked
   'text': '緯度・経度ではなく、歩いて回る空間。' + ' '.join(label.partition(' ')[0] for label in _places.values()),
-  'words': {'仮想・拡張エリア': ['Virtual & extended areas', 'Espaces virtuels et étendus', 'Áreas virtuales y extendidas', 'Áreas virtuais e estendidas', 'مناطق افتراضية وموسّعة', '虚拟与扩展区域', 'Виртуальные и расширенные области', 'Area virtual dan perluasan', 'Virtuelle und erweiterte Bereiche', 'Maeneo pepe na yaliyopanuliwa'], **{ja: list(row) for ja, *row in _world['WORLD_TEXT'].values() if ja in _named}},
+  'words': {'仮想・拡張エリア': ['Virtual & extended areas', 'Espaces virtuels et étendus', 'Áreas virtuales y extendidas', 'Áreas virtuais e estendidas', 'مناطق افتراضية وموسّعة', '虚拟与扩展区域', 'Виртуальные и расширенные области', 'Area virtual dan perluasan', 'Virtuelle und erweiterte Bereiche', 'Maeneo pepe na yaliyopanuliwa'], **{ja: [en] * 10 for ja, en in _english.items() if ja in _named},
+            **{ja: list(row) for ja, *row in _world['WORLD_TEXT'].values() if ja in _named}},
   'make': 'worlds_panel',
   'links': [('開く →', './tools/#worlds')] + [(f'{label} →', f'./tools/#{name}') for name, label in list(_places.items())[1:]]},
  {'title': '📽️ 画像・スライド工房', 'id': 'slide-studio',

@@ -1,28 +1,28 @@
 {
   "schema": "web-ui-generated/2",
   "generator": "pysaiyanweboo (pyproject.toml pages group)",
-  "commit": "2b9242c61f21ccf7e1961821778d512823bd0461",
+  "commit": "2ef848d927f574040f0ae443dd4d44ca02208b10",
   "outputs": {
     "tools/vendor/web-ui/js/navigation.js": "b748512a224685c732db837ebe0738c647c5a8c512f238d75fbc954c1c0a5f35",
     "tools/vendor/web-ui/js/ui.js": "ea6be1679a9798e968ad4eeca4883aedbbbddc82acd8ae15b9059a6617edd371",
     "tools/vendor/web-ui/js/records.js": "81d2569f5ff8e8e406770e52acc755184d5822c14bd468ddf9c39d483db8c532",
     "tools/vendor/web-ui/js/coordinates.js": "bccdb17d745eabe3d843f646078f63a342b26e20c016377a7d6bf2466085c900",
     "tools/vendor/web-ui/js/async-task.js": "1f56f1937971305f1ca9833af27e4f805b9f84cd7cd39af89fbda8493caf98b0",
-    "tools/vendor/web-ui/css/bundle.css": "cd1a9b74d41e286b4de09c78c64d39b4a0bb8a13caa1d40abd9dcb33d1c79167",
+    "tools/vendor/web-ui/css/bundle.css": "aa4de9c2ad846b71d97bdf78124ca728c2d712bc4a57dd5f324543a0ad1ee13f",
     "tools/vendor/web-ui/css/core.css": "81ea7537174e19e967a7984be3f28e745bb93a0a69fd6a16f971be5b1b289116",
     "tools/html-import/extract.mjs": "09602fc4b02d21ed9a5981569069e92ecfd160adca421f1363aa4120dee4c072",
     "tools/worlds/world.css": "9d21c26e50611033568788e10c1dec68af201faacaf3d6637420d83ba98f97ed",
-    "tools/worlds/world.js": "19636c8714672ea6c4733f63f89fe7d6de515ed9c48c6fb3b98aa65355c8160f",
+    "tools/worlds/world.js": "3a224fac48d41952f59afff6e87c47872a8696d10150341aea44d5417c9087fd",
     "tools/worlds/london-dragon.json": "96f1b4efbd5a900459688403900cd385bf600987e8f76023f2a7d538f9ed133b",
     "tools/worlds/london-dragon.png": "2478a91c5d1c6cb04255b8247ca879f08f6a9ba30051bdb743f14a8a4a6429a9",
     "tools/chat/sources.json": "3af1bbda1eec962d5db24f6fe40aba090d15a2c1054ef35df2538178d3b24a97"
   },
   "pages": {
-    "tools/html-import/#html-import": "e45331092e939cbc1284f06d192988d25215d2578c9df83c2b441fb2ca5db65b",
-    "tools/#maps": "4cc601e407ebb61816eb56ed59f7ec847997d4ed48391c63840b149e16671afd",
-    "tools/#worlds": "7c7dc181fb39da68e667ba068cbc9853149fc95615c0e2d0b67ede77d52d5acf",
-    "tools/#test-report": "4b40610c59bd6a4cd99dbcd7de377541c28197da7f6a45a787b6758f4d2d2f93",
-    "tools/#chat": "3dd9400042eb83f82024c1fe3c521eda0d927cb7e38cbacf9fee656ea5157061",
-    "tools/#gif": "055306069c2f560f70adf4565587aa5769615fc824cca5617937544d0dd62789"
+    "tools/html-import/#html-import": "4184ca11a2593e3b754ce367547942018a815f84872edef013ccc9ed93a55992",
+    "tools/#maps": "9c6283df3b4f9c4ad2e40e76dfdc339418b1bbecef6eb528bbb7b9c518b467b3",
+    "tools/#worlds": "eca1148bb58b0b29ad9fc31e4e905c8506655efa99d8b432a7159d72dc276a17",
+    "tools/#test-report": "f4a4787d8d83060956a7a7a8155762016f1200c57ec33cd570c430492ee06a0f",
+    "tools/#chat": "a07d6b58d5e67f67bb8863122d8a3dd8ceb096a7719e3a06cfce8c40de2a7744",
+    "tools/#gif": "969e432932dba2fcc479158da2c6a9bcba2f0f67e5712fcc32e69df14513485e"
   }
 }

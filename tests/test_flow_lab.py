@@ -33,7 +33,7 @@ def presets():
     sys.path.insert(0, str(ROOT / "scripts"))
     import project_pages as pages
     page = pages.render_flow(ui)["tools/#flow"].decode()
-    config = page.partition('<script type="application/json" id="flow-config">')[2].partition("</script>")[0]
+    config = page.partition('<script type="application/json" data-pylab-config>')[2].partition("</script>")[0]
     return json.loads(config)
 
 
@@ -46,32 +46,32 @@ def tries(seed, n=3):
 def test_the_bench_keeps_every_drop(lab):
     bench = presets()["presets"][0]
     assert bench["label"] == "💧 水"
-    view = json.loads(lab.load(bench["ttl"]))
-    assert view["labels"] == ["供給槽", "観察槽", "回収槽"] and view["status"].endswith("⚖️ ±0")
+    view = json.loads(lab.load(bench["text"]))
+    assert [label for _, label in view["items"]] == ["供給槽", "観察槽", "回収槽"] and view["status"].endswith("⚖️ ±0")
     assert [(k["label"], k["value"]) for k in view["knobs"]] == [("入口 rate", 5), ("出口 rate", 2)]
     for _ in range(3):
         view = json.loads(lab.tick())
     assert "⏱ 3 " in view["status"] and "Σ 100 L" in view["status"]
-    assert view["graph"]["data"][1]["customdata"] == [85.0, 11.0, 4.0]   # 🚰 出口はステップの初めの観察槽から（FFSS のポンプ）
+    assert view["figures"][0]["data"][1]["customdata"] == [85.0, 11.0, 4.0]   # 🚰 出口はステップの初めの観察槽から（FFSS のポンプ）
     for rate in tries(1):                                                           # 🎛 流しながら変えても ⚖️ ±0
         view = json.loads(lab.retune(view["knobs"][1]["index"], rate))
         view = json.loads(lab.tick(5))
         assert view["status"].endswith("⚖️ ±0") and "Σ 100 L" in view["status"]
     view = json.loads(lab.stimulate("観察槽"))
     assert "Σ 101 L" in view["status"] and view["status"].endswith("⚖️ ±0")          # ⚡ 足した分だけ
-    assert "f:rate" in view["ttl"] and json.loads(lab.reset())["status"].startswith("⏱ 0 ")
+    assert "f:rate" in view["text"] and json.loads(lab.reset())["status"].startswith("⏱ 0 ")
 
 
 def test_concepts_diffuse_in_2d_and_3d(lab):
     concepts = next(p for p in presets()["presets"] if p["label"] == "🧠 概念")
-    view = json.loads(lab.load(concepts["ttl"]))
-    assert view["labels"] == ["雨", "川", "海", "田", "雲"] and [k["label"] for k in view["knobs"]] == ["関連 tau"]
-    flat = view["graph"]["data"][1]
-    deep = json.loads(lab.view(3))["graph"]["data"][1]
+    view = json.loads(lab.load(concepts["text"]))
+    assert [label for _, label in view["items"]] == ["雨", "川", "海", "田", "雲"] and [k["label"] for k in view["knobs"]] == ["関連 tau"]
+    flat = view["figures"][0]["data"][1]
+    deep = json.loads(lab.view(3))["figures"][0]["data"][1]
     assert flat["type"] == "scatter" and deep["type"] == "scatter3d"
     view = json.loads(lab.tick(30))
-    assert json.loads(lab.view())["graph"]["data"][1]["type"] == "scatter3d"        # 👀 3D のまま
-    values = view["graph"]["data"][1]["customdata"]
+    assert json.loads(lab.view())["figures"][0]["data"][1]["type"] == "scatter3d"        # 👀 3D のまま
+    values = view["figures"][0]["data"][1]["customdata"]
     assert abs(sum(values) - 1) < 1e-12 and max(values) - min(values) < 0.05 and view["status"].endswith("⚖️ ±0")
     assert json.loads(lab.pick(7)) == json.loads(lab.pick(7))
     assert "📌 label = あめ" in json.loads(lab.view(2, "urn:example:雨"))["details"]
@@ -81,16 +81,16 @@ def test_onto_turtle_as_it_is(lab):
     """A semantic predicate only carries volume after an explicit declaration."""
     text = FIXTURE.read_text(encoding="utf-8")
     inert = json.loads(lab.load(text))
-    assert inert["labels"] == ["A"] and "0 管" in inert["status"]
+    assert [label for _, label in inert["items"]] == ["A"] and "0 管" in inert["status"]
     assert "urn:example:related" in inert["details"]
     view = json.loads(lab.load(text + '\nex:related f:direction "forward" ; f:tau 2 .'))
-    assert view["labels"] == ["A", "B", "C"] and "3 管" in view["status"]
+    assert [label for _, label in view["items"]] == ["A", "B", "C"] and "3 管" in view["status"]
     details = view["details"]
     assert "概念A@ja" in details and "二行の\nノート" in details
     assert "12.5^^<http://www.w3.org/2001/XMLSchema#decimal>" in details
     view = json.loads(lab.tick(40))
     assert view["status"].endswith("⚖️ ±0")
-    assert view["graph"]["data"][1]["customdata"][2] > 3.9
+    assert view["figures"][0]["data"][1]["customdata"][2] > 3.9
 
 
 def test_onto_exchange_roundtrip(lab, monkeypatch, tmp_path):
@@ -112,14 +112,14 @@ def test_onto_exchange_roundtrip(lab, monkeypatch, tmp_path):
 """, encoding="utf-8")
     graph = ontology.read_graph(ttl)
     view = json.loads(lab.load(graph.serialize(format="turtle")))
-    assert set(view["nodes"]) == {"urn:a", "urn:c"} and "1 管" in view["status"]
-    assert ontology.statements(rdf.Graph().parse(data=view["ttl"], format="turtle")) == ontology.statements(graph)
+    assert {value for value, _ in view["items"]} == {"urn:a", "urn:c"} and "1 管" in view["status"]
+    assert ontology.statements(rdf.Graph().parse(data=view["text"], format="turtle")) == ontology.statements(graph)
     tuned = json.loads(lab.retune(view["knobs"][0]["index"], .25))
-    saved = rdf.Graph().parse(data=tuned["ttl"], format="turtle")
+    saved = rdf.Graph().parse(data=tuned["text"], format="turtle")
     tau = saved.value(rdf.URIRef("urn:ffss:link"), rdf.URIRef("urn:ffss:field:tau"))
     assert tau.datatype == rdf.XSD.decimal and float(tau) == .25
     for dims in (2, 3):
-        assert json.loads(lab.view(dims))["graph"]["data"][0]["type"] == ("scatter" if dims == 2 else "scatter3d")
+        assert json.loads(lab.view(dims))["figures"][0]["data"][0]["type"] == ("scatter" if dims == 2 else "scatter3d")
     net = lab._lab["net"]
     total = net.total_q()
     for _ in range(20):
@@ -144,7 +144,7 @@ def test_procedure_preset_uses_only_declared_flow(lab):
     base = "urn:onto:procedure:" + case["case_id"] + ":"
     edges = [(base + e["source"], base + e["target"]) for e in case["edges"] if e["relation"] == "precedes"]
     assert [(link["src"], link["dst"]) for link in net.links] == edges
-    assert set(view["nodes"]) == {endpoint for edge in edges for endpoint in edge}
+    assert {value for value, _ in view["items"]} == {endpoint for edge in edges for endpoint in edge}
     assert "@ja" in view["details"] and "supported_by" in view["details"]
     assert "⚖️ ±0" in json.loads(lab.tick(40))["status"]
 
@@ -224,61 +224,61 @@ def test_lab_in_chromium_with_pyodide_and_a_gif(tmp_path):
             page = context.new_page()
             page.on("pageerror", lambda error: errors.append(str(error)))
             page.goto(f"http://127.0.0.1:{server.server_port}/tools/flow.html")
-            page.wait_for_function('() => document.documentElement.dataset.flowReady === "true"', timeout=180_000)
-            idle = lambda: page.wait_for_selector('#workbench[aria-busy="false"]', state="attached", timeout=30_000)
-            status = lambda: idle() and page.locator("#flow-status").text_content()           # 🧵 after the worker answered
+            page.wait_for_selector("[data-ui-pylab][data-pylab-ready]", state="attached", timeout=180_000)
+            idle = lambda: page.wait_for_selector('[data-ui-pylab][aria-busy="false"]', state="attached", timeout=30_000)
+            status = lambda: idle() and page.locator("[data-pylab-status]").text_content()           # 🧵 after the worker answered
             shot = lambda caption: frames.append((page.locator("#workbench").screenshot(), caption))
             assert status().startswith("⏱ 0 ") and "Σ 100 L" in status() and status().endswith("⚖️ ±0"), status()
             shot("🏛️ 💧 " + status())
             for _ in range(3):
-                page.click("#flow-step")
+                page.click("[data-pylab-step]")
             assert status().startswith("⏱ 3 "), status()
             shot("⏭ ×3 · " + status())
-            knob = page.locator("#flow-knobs input").nth(1)                       # 🎛 出口 rate
+            knob = page.locator("[data-pylab-knobs] input").nth(1)                       # 🎛 出口 rate
             knob.fill("4")
             knob.dispatch_event("change")
-            page.click("#flow-step")
+            page.click("[data-pylab-step]")
             assert status().startswith("⏱ 4 ") and "Σ 100 L" in status() and status().endswith("⚖️ ±0"), status()
-            assert "f:rate 4" in page.input_value("#flow-ttl")                     # 📜 the definition follows the knob
+            assert "f:rate 4" in page.input_value("[data-pylab-text]")                     # 📜 the definition follows the knob
             shot("🎛 出口 rate 4 · " + status())
-            page.select_option("#flow-target", label="観察槽")
-            page.click("#flow-stimulate")
+            page.select_option("[data-pylab-item]", label="観察槽")
+            page.click("[data-pylab-stimulate]")
             assert "Σ 101 L" in status(), status()
-            page.click("#flow-dims")
-            page.wait_for_function('() => document.getElementById("flow-graph").data?.[1]?.type === "scatter3d"')
+            page.click("[data-pylab-dims]")
+            page.wait_for_function('() => document.querySelector("[data-pylab-figures]").firstChild?.data?.[1]?.type === "scatter3d"')
             shot("⚡ 観察槽 · 🧊 3D · " + status())
-            page.select_option("#flow-medium", label="🧠 概念")
-            page.wait_for_function('() => document.getElementById("flow-status").textContent.includes("5 槽")')
-            page.click("#flow-run")
-            page.wait_for_function('() => document.getElementById("flow-status").textContent.startsWith("⏱ 2 ")', timeout=10_000)
-            page.click("#flow-run")
-            assert status().endswith("⚖️ ±0") and page.locator("#flow-run").text_content() == "▶️ 開始", status()
+            page.select_option("[data-pylab-preset]", label="🧠 概念")
+            page.wait_for_function('() => document.querySelector("[data-pylab-status]").textContent.includes("5 槽")')
+            page.click("[data-pylab-run]")
+            page.wait_for_function('() => document.querySelector("[data-pylab-status]").textContent.startsWith("⏱ 2 ")', timeout=10_000)
+            page.click("[data-pylab-run]")
+            assert status().endswith("⚖️ ±0") and page.locator("[data-pylab-run]").text_content() == "▶️ 開始", status()
             shot("🧠 ▶️ · " + status())
-            page.click("#flow-dims")
-            page.wait_for_function('() => document.getElementById("flow-graph").data?.[1]?.type === "scatter"')
+            page.click("[data-pylab-dims]")
+            page.wait_for_function('() => document.querySelector("[data-pylab-figures]").firstChild?.data?.[1]?.type === "scatter"')
             shot("🧠 🗺 2D · " + status())
             ttl = FIXTURE.read_text(encoding="utf-8") + '\nex:related f:direction "forward" ; f:tau 2 .'
-            page.locator("details").filter(has=page.locator("#flow-ttl")).locator("summary").click()
-            page.fill("#flow-ttl", ttl)
-            page.click("#flow-load")
+            page.locator("details").filter(has=page.locator("[data-pylab-text]")).locator("summary").click()
+            page.fill("[data-pylab-text]", ttl)
+            page.click("[data-pylab-load]")
             assert "3 管" in status()
-            assert "@ja" in page.input_value("#flow-ttl")
-            page.click("#flow-step")
+            assert "@ja" in page.input_value("[data-pylab-text]")
+            page.click("[data-pylab-step]")
             assert status().endswith("⚖️ ±0")
-            page.click("#flow-dims")
-            page.wait_for_function('document.getElementById("flow-graph").data?.[1]?.type === "scatter3d"')
+            page.click("[data-pylab-dims]")
+            page.wait_for_function('() => document.querySelector("[data-pylab-figures]").firstChild?.data?.[1]?.type === "scatter3d"')
             # The browser's page lifecycle loses the Python state. Returning needs an explicit new experiment.
             page.evaluate('dispatchEvent(new PageTransitionEvent("pagehide", {persisted: true}))')
             page.evaluate('dispatchEvent(new PageTransitionEvent("pageshow", {persisted: true}))')
-            assert page.locator("#flow-step").is_disabled() and page.locator("#flow-target").is_disabled()
-            assert page.locator("#flow-knobs input").first.is_disabled()
-            assert "「定義を適用」" in status() and "最初から" in status()
-            assert page.evaluate('document.documentElement.dataset.flowReady') is None
-            page.click("#flow-load")
-            page.wait_for_function('document.documentElement.dataset.flowReady === "true"', timeout=180_000)
-            assert status().startswith("⏱ 0 ") and page.locator("#flow-dims").get_attribute("aria-pressed") == "false"
-            assert page.evaluate('document.getElementById("flow-graph").data[1].type') == "scatter"
-            page.click("#flow-step")
+            assert page.locator("[data-pylab-step]").is_disabled() and page.locator("[data-pylab-item]").is_disabled()
+            assert page.locator("[data-pylab-knobs] input").first.is_disabled()
+            assert "「適用」" in status() and "最初から" in status()
+            assert page.locator("[data-ui-pylab]").get_attribute("data-pylab-ready") is None
+            page.click("[data-pylab-load]")
+            page.wait_for_selector("[data-ui-pylab][data-pylab-ready]", state="attached", timeout=180_000)
+            assert status().startswith("⏱ 0 ") and page.locator("[data-pylab-dims]").get_attribute("aria-pressed") == "false"
+            assert page.evaluate('document.querySelector("[data-pylab-figures]").firstChild.data[1].type') == "scatter"
+            page.click("[data-pylab-step]")
             assert status().startswith("⏱ 1 ") and status().endswith("⚖️ ±0")
             assert errors == [], errors
             recorder = browser.new_page()
