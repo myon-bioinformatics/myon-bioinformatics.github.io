@@ -714,7 +714,7 @@
    "id": "school/classroom/classroom-board",
    "type": "Task",
    "name": "黒板",
-   "detail": "科目と問題を開き、選択肢を選ぶと解説が読めます。",
+   "detail": "今日の連絡と探検目標が書かれています。5つのエリアを巡って、落ちているどうぐと宝箱の知識を集めよう！",
    "x": 192,
    "y": 16
   },
@@ -722,7 +722,7 @@
    "id": "school/classroom/classroom-teacher",
    "type": "Task",
    "name": "先生の机",
-   "detail": "先生の席です。",
+   "detail": "担任の先生の席。学園探検のヒントを教えてくれます。",
    "x": 192,
    "y": 112
   },
@@ -730,9 +730,62 @@
    "id": "school/classroom/classroom-door",
    "type": "Task",
    "name": "出入口",
-   "detail": "廊下や校庭へ出られます。",
+   "detail": "廊下や特別教室へつながる出入口です。画面下の 🛗 プルダウンからフロアを移動できます。",
    "x": 192,
    "y": 432
+  },
+  {
+   "id": "school/classroom/classroom-mate",
+   "type": "Task",
+   "name": "クラスメイト",
+   "detail": "ノートを広げているクラスメイト。学園のヒミツを知っています。",
+   "x": 48,
+   "y": 368
+  },
+  {
+   "id": "school/classroom/classroom-note",
+   "type": "Task",
+   "name": "観察メモ",
+   "detail": "後ろの棚のそばに落ちていた観察メモ。「まず観測し、あとから解釈する」と書かれています。",
+   "x": 336,
+   "y": 432
+  },
+  {
+   "id": "item/school/classroom/classroom-note",
+   "type": "Resource",
+   "name": "観察メモ",
+   "detail": "気づいたことをそのまま記録するメモ（BlueProbe / DRAgoWing の基本姿勢）。",
+   "usage": "取得"
+  },
+  {
+   "id": "school/classroom/classroom-key",
+   "type": "Task",
+   "name": "理科室の鍵",
+   "detail": "教壇の左側に落ちていた金属の鍵。「🔬 理科室 流体実験箱」のタグがついています。",
+   "x": 48,
+   "y": 112
+  },
+  {
+   "id": "item/school/classroom/classroom-key",
+   "type": "Resource",
+   "name": "理科室の鍵",
+   "detail": "理科室の鍵付き宝箱をあけるための鍵。",
+   "usage": "取得"
+  },
+  {
+   "id": "school/classroom/classroom-chest",
+   "type": "Task",
+   "name": "オリエンテーション宝箱",
+   "detail": "教室のすみにある知識の宝箱。クイズに正解すると『🧭 探検コンパス』が手に入ります！",
+   "x": 336,
+   "y": 80
+  },
+  {
+   "id": "item/school/classroom/classroom-chest",
+   "type": "Resource",
+   "name": "探検コンパス",
+   "detail": "学園のすべての教室とポートフォリオの道具を指し示すコンパス。",
+   "usage": "取得"
   },
   {
    "id": "school/yard",
@@ -743,7 +796,7 @@
    "id": "actor/school/yard/kid",
    "type": "Actor",
    "name": "🧒 こども",
-   "detail": "走り回っています。"
+   "detail": "走り回っています。校庭のおとしものの場所を知っています。"
   },
   {
    "id": "actor/school/yard/dog",
@@ -755,13 +808,13 @@
    "id": "actor/school/yard/bird",
    "type": "Actor",
    "name": "🐦 とり",
-   "detail": "屋根にとまっています。"
+   "detail": "校庭の上をゆっくり見渡しています。"
   },
   {
    "id": "school/yard/bar",
    "type": "Task",
    "name": "鉄棒",
-   "detail": "ここで体を動かします。",
+   "detail": "ここで体を動かします。振り子のように回る動きは、エネルギー保存や運動の観察にもつながります。",
    "x": 160,
    "y": 128
   },
@@ -769,9 +822,213 @@
    "id": "school/yard/flowers",
    "type": "Task",
    "name": "花だん",
-   "detail": "季節の花が咲いています。",
+   "detail": "季節の花が咲いています。サツマイモの仲間（ヒルガオ科）や植物の分類を観察できます。",
    "x": 480,
    "y": 96
+  },
+  {
+   "id": "school/yard/yard-stopwatch",
+   "type": "Task",
+   "name": "ストップウォッチ",
+   "detail": "校庭のすみで光っていたストップウォッチ。試合や実験の記録を残せます。",
+   "x": 128,
+   "y": 224
+  },
+  {
+   "id": "item/school/yard/yard-stopwatch",
+   "type": "Resource",
+   "name": "ストップウォッチ",
+   "detail": "時間や試行回数を記録する計測器（SakAnalytics / QueRyu）。",
+   "usage": "取得"
+  },
+  {
+   "id": "school/yard/yard-chest",
+   "type": "Task",
+   "name": "データ観察の宝箱",
+   "detail": "校庭のベンチわきにある宝箱。野球データ分析フレームワーク Aoi からの出題です！",
+   "x": 512,
+   "y": 320
+  },
+  {
+   "id": "item/school/yard/yard-chest",
+   "type": "Resource",
+   "name": "観測スコアブック",
+   "detail": "事実と仮説を分けて記録するスコアブック（Aoi プロジェクト）。",
+   "usage": "取得"
+  },
+  {
+   "id": "school/lab",
+   "type": "State",
+   "name": "🔬 理科室"
+  },
+  {
+   "id": "school/lab/lab-scientist",
+   "type": "Task",
+   "name": "バイオ研究員",
+   "detail": "DNA・タンパク質配列解析と流体シミュレーションを研究している先生。",
+   "x": 224,
+   "y": 80
+  },
+  {
+   "id": "school/lab/lab-dna-card",
+   "type": "Task",
+   "name": "DNA塩基カード",
+   "detail": "実験台のわきに落ちていたDNA配列カード。「A↔T、G↔C が相補的に対をつくる」とメモがあります。",
+   "x": 48,
+   "y": 144
+  },
+  {
+   "id": "item/school/lab/lab-dna-card",
+   "type": "Resource",
+   "name": "DNA塩基カード",
+   "detail": "塩基対 A-T / G-C と可変スペーサー探索のメモ（search_seq_including_spaces）。",
+   "usage": "取得"
+  },
+  {
+   "id": "school/lab/lab-bio-chest",
+   "type": "Task",
+   "name": "配列探索の宝箱",
+   "detail": "バイオインフォマティクスの宝箱。DNA塩基対のクイズに答えてあけよう！",
+   "x": 48,
+   "y": 272
+  },
+  {
+   "id": "item/school/lab/lab-bio-chest",
+   "type": "Resource",
+   "name": "配列ルーペ",
+   "detail": "FASTA/FASTQ 配列のパターンを見つける拡大鏡。",
+   "usage": "取得"
+  },
+  {
+   "id": "school/lab/lab-flow-chest",
+   "type": "Task",
+   "name": "鍵付き流体実験の宝箱",
+   "detail": "頑丈な鍵がかかった流体シミュレーションの宝箱。教室の『🔑 理科室の鍵』が必要です！",
+   "x": 400,
+   "y": 272
+  },
+  {
+   "id": "item/school/lab/lab-flow-chest",
+   "type": "Resource",
+   "name": "流体チャート",
+   "detail": "流れと遅れ・収支を可視化する実験記録（FFSS × DRAgoWing）。",
+   "usage": "取得"
+  },
+  {
+   "id": "school/library",
+   "type": "State",
+   "name": "📚 図書室"
+  },
+  {
+   "id": "school/library/lib-owl",
+   "type": "Task",
+   "name": "図書委員",
+   "detail": "知識グラフとオントロジー、文字コードの本を守っている図書委員。",
+   "x": 224,
+   "y": 80
+  },
+  {
+   "id": "school/library/lib-bookmark",
+   "type": "Task",
+   "name": "オントロジーのしおり",
+   "detail": "閲覧スペースのラグの上に落ちていたしおり。根拠（hypothesis / derived / observed / proof）が書かれています。",
+   "x": 208,
+   "y": 240
+  },
+  {
+   "id": "item/school/library/lib-bookmark",
+   "type": "Resource",
+   "name": "オントロジーのしおり",
+   "detail": "概念を『属（共通点）＋種差（決め手）』で定義するしおり（OnTautoLogy）。",
+   "usage": "取得"
+  },
+  {
+   "id": "school/library/lib-onto-chest",
+   "type": "Task",
+   "name": "分類と循環の宝箱",
+   "detail": "知識グラフの棚にある宝箱。有向非巡回グラフ（DAG）と循環検出のクイズです！",
+   "x": 48,
+   "y": 240
+  },
+  {
+   "id": "item/school/library/lib-onto-chest",
+   "type": "Resource",
+   "name": "知識グラフの地図",
+   "detail": "概念どうしの依存と循環を見通す知識グラフ図（OnTautoLogy）。",
+   "usage": "取得"
+  },
+  {
+   "id": "school/library/lib-sjis-chest",
+   "type": "Task",
+   "name": "文字化けの謎宝箱",
+   "detail": "古い文字コード資料の宝箱。Shift_JIS の有名な罠「ダメ文字」に関するクイズです！",
+   "x": 400,
+   "y": 240
+  },
+  {
+   "id": "item/school/library/lib-sjis-chest",
+   "type": "Resource",
+   "name": "UTF-8の巻物",
+   "detail": "文字コード事故を防ぐ知恵の巻物（AttentionToJapaneseBeginners）。",
+   "usage": "取得"
+  },
+  {
+   "id": "school/computer-lab",
+   "type": "State",
+   "name": "💻 情報実習室"
+  },
+  {
+   "id": "school/computer-lab/comp-guide",
+   "type": "Task",
+   "name": "システム案内人",
+   "detail": "CLI・セキュリティ・MCP・ブラウザ自動テストを案内するロボット。",
+   "x": 224,
+   "y": 80
+  },
+  {
+   "id": "school/computer-lab/comp-oneliner",
+   "type": "Task",
+   "name": "ワンライナー辞典",
+   "detail": "PC端末のわきに置かれたポケット辞典。よく使う bash/zsh ワンライナーや標準ライブラリ起動コマンドがまとまっています。",
+   "x": 48,
+   "y": 272
+  },
+  {
+   "id": "item/school/computer-lab/comp-oneliner",
+   "type": "Resource",
+   "name": "ワンライナー辞典",
+   "detail": "閉域環境でも使えるコマンド辞典（OneLaunchNumerousModules / cli_args）。",
+   "usage": "取得"
+  },
+  {
+   "id": "school/computer-lab/comp-sec-chest",
+   "type": "Task",
+   "name": "セキュリティの宝箱",
+   "detail": "脆弱性評価と境界テストの宝箱。セキュリティ基礎クイズに答えよう！",
+   "x": 48,
+   "y": 112
+  },
+  {
+   "id": "item/school/computer-lab/comp-sec-chest",
+   "type": "Resource",
+   "name": "セキュリティ盾",
+   "detail": "脆弱性トリアージと境界テストの盾（nvd_nist_known_vulns / xprobe）。",
+   "usage": "取得"
+  },
+  {
+   "id": "school/computer-lab/comp-grad-chest",
+   "type": "Task",
+   "name": "卒業認定の宝箱",
+   "detail": "ポートフォリオ学園の最終宝箱！教室の『🧭 探検コンパス』を持っていると開くことができます。",
+   "x": 400,
+   "y": 112
+  },
+  {
+   "id": "item/school/computer-lab/comp-grad-chest",
+   "type": "Resource",
+   "name": "ポートフォリオ学園修了証",
+   "detail": "5つのエリアを巡り、観察・配列・知識グラフ・セキュリティを学んだ証！",
+   "usage": "取得"
   },
   {
    "id": "cities/tokyo",
@@ -779,18 +1036,43 @@
    "name": "Parallel Tokyo"
   },
   {
+   "id": "actor/cities/tokyo/patrol-car",
+   "type": "Actor",
+   "name": "🚗 防犯パトロールカー",
+   "detail": "街頭を巡回し犯罪を未然に防ぐ青色回転灯パトロール車両。"
+  },
+  {
+   "id": "actor/cities/tokyo/patrol-dog",
+   "type": "Actor",
+   "name": "🐕 見守り犬ポチ",
+   "detail": "違法マネーの怪しいにおいを嗅ぎ分ける頼もしい見守り犬。"
+  },
+  {
+   "id": "actor/cities/tokyo/city-train",
+   "type": "Actor",
+   "name": "🚃 東京の電車",
+   "detail": "街の方角を車内放送で案内する電車。"
+  },
+  {
    "id": "cities/tokyo/tokyo-marunouchi-c",
    "type": "Task",
    "name": "丸の内中央口",
-   "detail": "東京駅の丸の内側、ちょうど真ん中の出入口です。",
+   "detail": "東京駅の丸の内側、ちょうど真ん中の出入口です。治安見守り隊の本部が置かれています。",
    "x": 816,
    "y": 1232
+  },
+  {
+   "id": "item/cities/tokyo/tokyo-marunouchi-c",
+   "type": "Resource",
+   "name": "見守り隊の捜査手帳",
+   "detail": "治安見守り隊員必携の手帳。街にはびこる悪人の情報と成敗の記録が記される。",
+   "usage": "取得"
   },
   {
    "id": "cities/tokyo/tokyo-marunouchi-n",
    "type": "Task",
    "name": "丸の内北口",
-   "detail": "東京駅の丸の内側、北の出入口です。",
+   "detail": "東京駅の丸の内側、北の出入口です。大手町の官庁・ビジネス街方面を見守っています。",
    "x": 784,
    "y": 1104
   },
@@ -798,7 +1080,7 @@
    "id": "cities/tokyo/tokyo-marunouchi-s",
    "type": "Task",
    "name": "丸の内南口",
-   "detail": "東京駅の丸の内側、南の出入口です。",
+   "detail": "東京駅の丸の内側、南の出入口です。二重橋前や有楽町方面を見守っています。",
    "x": 784,
    "y": 1360
   },
@@ -806,23 +1088,37 @@
    "id": "cities/tokyo/tokyo-yaesu-c",
    "type": "Task",
    "name": "八重洲中央口",
-   "detail": "東京駅の八重洲側、ちょうど真ん中の出入口です。",
+   "detail": "東京駅の八重洲側、ちょうど真ん中の出入口です。駅前広場で防犯啓発が行われています。",
    "x": 1008,
    "y": 1232
+  },
+  {
+   "id": "item/cities/tokyo/tokyo-yaesu-c",
+   "type": "Resource",
+   "name": "防犯パトロールメガホン",
+   "detail": "駅前広場で不審者への警戒と特殊詐欺防止を呼びかける大音量メガホン。",
+   "usage": "取得"
   },
   {
    "id": "cities/tokyo/tokyo-yaesu-n",
    "type": "Task",
    "name": "八重洲北口",
-   "detail": "東京駅の八重洲側、北の出入口です。",
+   "detail": "東京駅の八重洲側、北の出入口です。人通りの多い通路で不審なビラが配られていました。",
    "x": 976,
    "y": 1104
+  },
+  {
+   "id": "item/cities/tokyo/tokyo-yaesu-n",
+   "type": "Resource",
+   "name": "闇バイト勧誘ビラ",
+   "detail": "「即日入金・荷物を受け取るだけ・リスクなし」と虚偽で若者を罠にかける危険な募集用紙。",
+   "usage": "取得"
   },
   {
    "id": "cities/tokyo/tokyo-yaesu-s",
    "type": "Task",
    "name": "八重洲南口",
-   "detail": "東京駅の八重洲側、南の出入口です。",
+   "detail": "東京駅の八重洲側、南の出入口です。高速バス乗り場近くのロッカーが並んでいます。",
    "x": 976,
    "y": 1360
   },
@@ -830,47 +1126,82 @@
    "id": "cities/tokyo/tokyo-otemachi",
    "type": "Task",
    "name": "大手町",
-   "detail": "東京駅の北西、歩いて行ける駅です。",
+   "detail": "東京駅の北西、歩いて行ける駅です。巨大ビル地下で談合カルテルが暗躍しています。",
    "x": 496,
    "y": 624
+  },
+  {
+   "id": "item/cities/tokyo/tokyo-otemachi",
+   "type": "Resource",
+   "name": "談合カルテルの秘密金庫",
+   "detail": "大手町地下の不正入札台帳とキックバック契約書が収められたアタッシュケース。",
+   "usage": "取得"
   },
   {
    "id": "cities/tokyo/tokyo-nijubashimae",
    "type": "Task",
    "name": "二重橋前",
-   "detail": "東京駅の西、丸の内の駅です。",
+   "detail": "東京駅の西、丸の内の駅です。お堀端の高級料亭で腐敗代議士が裏金をプールしています。",
    "x": 336,
    "y": 1328
+  },
+  {
+   "id": "item/cities/tokyo/tokyo-nijubashimae",
+   "type": "Resource",
+   "name": "政治資金の隠し金庫",
+   "detail": "使途不明の裏金と虚偽記載の収支報告書原本が封印された重厚な金庫。",
+   "usage": "取得"
   },
   {
    "id": "cities/tokyo/tokyo-yurakucho",
    "type": "Task",
    "name": "有楽町",
-   "detail": "東京駅の南、ひと駅となりです。",
+   "detail": "東京駅の南、ひと駅となりです。夜のガード下で政治資金パーティーの調査が行われています。",
    "x": 496,
    "y": 1936
+  },
+  {
+   "id": "item/cities/tokyo/tokyo-yurakucho",
+   "type": "Resource",
+   "name": "裏金のフロッピー",
+   "detail": "政界ルートへの違法キックバックとプール資金が詳細に記された秘密データ。",
+   "usage": "取得"
   },
   {
    "id": "cities/tokyo/tokyo-hibiya",
    "type": "Task",
    "name": "日比谷",
-   "detail": "有楽町の西にある駅です。",
+   "detail": "有楽町の西にある駅です。法律事務所が集まり、被害者無料相談窓口が開設されています。",
    "x": 208,
    "y": 2032
+  },
+  {
+   "id": "item/cities/tokyo/tokyo-hibiya",
+   "type": "Resource",
+   "name": "違法金利の領収書",
+   "detail": "出資法の上限年20%をはるかに超える暴利（トイチ）が記された証拠書類。",
+   "usage": "取得"
   },
   {
    "id": "cities/tokyo/tokyo-ginza",
    "type": "Task",
    "name": "銀座",
-   "detail": "有楽町の南にある駅です。",
+   "detail": "有楽町の南にある駅です。高級繁華街の裏で特殊詐欺グループが暗号通信を行っています。",
    "x": 560,
    "y": 2288
+  },
+  {
+   "id": "item/cities/tokyo/tokyo-ginza",
+   "type": "Resource",
+   "name": "詐欺グループの暗号PC",
+   "detail": "架空請求先の名簿と海外送金指示が記録されたアジトのメイン端末。",
+   "usage": "取得"
   },
   {
    "id": "cities/tokyo/tokyo-ginza-itchome",
    "type": "Task",
    "name": "銀座一丁目",
-   "detail": "銀座の北東にある駅です。",
+   "detail": "銀座の北東にある駅です。消費者ホットラインや消費生活センターの案内が掲示されています。",
    "x": 880,
    "y": 2000
   },
@@ -878,55 +1209,97 @@
    "id": "cities/tokyo/tokyo-kyobashi",
    "type": "Task",
    "name": "京橋",
-   "detail": "東京駅の南東、八重洲のむこうの駅です。",
+   "detail": "東京駅の南東、八重洲のむこうの駅です。サイバーセキュリティ調査班が拠点としています。",
    "x": 1136,
    "y": 1744
+  },
+  {
+   "id": "item/cities/tokyo/tokyo-kyobashi",
+   "type": "Resource",
+   "name": "デジタルフォレンジック証拠品",
+   "detail": "消去された通信記録と防犯カメラ映像を復元したサイバー捜査データ。",
+   "usage": "取得"
   },
   {
    "id": "cities/tokyo/tokyo-nihombashi",
    "type": "Task",
    "name": "日本橋",
-   "detail": "東京駅の東、八重洲のむこうの駅です。",
+   "detail": "東京駅の東、八重洲のむこうの駅です。金融街の地下で巨額のマネーロンダリングが行われています。",
    "x": 1520,
    "y": 1168
+  },
+  {
+   "id": "item/cities/tokyo/tokyo-nihombashi",
+   "type": "Resource",
+   "name": "治安回復のマスター黄金宝箱",
+   "detail": "日本橋の地下資金庫を調査し、資金洗浄の証拠を保全した証。ほかの事件の達成状況は治安レポートで確認しよう。",
+   "usage": "取得"
   },
   {
    "id": "cities/tokyo/tokyo-mitsukoshimae",
    "type": "Task",
    "name": "三越前",
-   "detail": "日本橋の北にある駅です。",
+   "detail": "日本橋の北にある駅です。老舗商店街が地域ぐるみで防犯ネットワークを構築しています。",
    "x": 1456,
    "y": 624
+  },
+  {
+   "id": "item/cities/tokyo/tokyo-mitsukoshimae",
+   "type": "Resource",
+   "name": "防犯カメラ録画テープ",
+   "detail": "闇バイトの出し子やヤミ金の取り立て屋の顔を鮮明に記録した商店街の監視データ。",
+   "usage": "取得"
   },
   {
    "id": "cities/tokyo/tokyo-shin-nihombashi",
    "type": "Task",
    "name": "新日本橋",
-   "detail": "三越前の北にある駅です。",
+   "detail": "三越前の北にある駅です。深い地下通路で組織犯罪の地下金庫の鍵が発見されました。",
    "x": 1488,
    "y": 272
+  },
+  {
+   "id": "item/cities/tokyo/tokyo-shin-nihombashi",
+   "type": "Resource",
+   "name": "地下金庫のマスターキー",
+   "detail": "日本橋の地下に隠された組織犯罪の最終資金庫を開ける精密なキー。",
+   "usage": "取得"
   },
   {
    "id": "cities/tokyo/tokyo-kanda",
    "type": "Task",
    "name": "神田",
-   "detail": "東京駅の北、ひと駅となりです。",
+   "detail": "東京駅の北、ひと駅となりです。雑居ビル街に違法金融「トイチ・ローン」が潜伏しています。",
    "x": 1200,
    "y": 80
+  },
+  {
+   "id": "item/cities/tokyo/tokyo-kanda",
+   "type": "Resource",
+   "name": "ヤミ金の裏金庫",
+   "detail": "被害者から巻き上げた違法利息の帳簿と現金が収められた金庫。解錠して被害金を保全しよう！",
+   "usage": "取得"
   },
   {
    "id": "cities/tokyo/tokyo-takebashi",
    "type": "Task",
    "name": "竹橋",
-   "detail": "大手町の北西にある駅です。",
+   "detail": "大手町の北西にある駅です。官公庁に近く、公共工事の入札情報が集まります。",
    "x": 80,
    "y": 208
+  },
+  {
+   "id": "item/cities/tokyo/tokyo-takebashi",
+   "type": "Resource",
+   "name": "官製談合の暗号表",
+   "detail": "発注側の予定価格を事前に漏洩させ、持ち回り落札を定めたカルテルの暗号表。",
+   "usage": "取得"
   },
   {
    "id": "cities/tokyo/tokyo-shimbashi",
    "type": "Task",
    "name": "新橋",
-   "detail": "有楽町の南、ふた駅となりです。",
+   "detail": "有楽町の南、ふた駅となりです。烏森口やSL広場周辺をボランティアが見守っています。",
    "x": 80,
    "y": 2896
   },
@@ -934,7 +1307,7 @@
    "id": "cities/tokyo/tokyo-concourse",
    "type": "Task",
    "name": "◀ 丸の内 | 八重洲 ▶",
-   "detail": "東京駅の、丸の内口と八重洲口のあいだです。",
+   "detail": "東京駅の、丸の内口と八重洲口のあいだです。防犯電光掲示板が注意を呼びかけています。",
    "x": 896,
    "y": 1280
   },
@@ -942,7 +1315,7 @@
    "id": "cities/tokyo/tokyo-north-south",
    "type": "Task",
    "name": "▲ 神田 | 有楽町 ▼",
-   "detail": "東京駅の北と南、となりの駅の方向です。",
+   "detail": "東京駅の北と南、となりの駅の方向です。治安警報電光掲示板が最新情報を流しています。",
    "x": 896,
    "y": 960
   },
@@ -4088,6 +4461,41 @@
    "target": "school/classroom/classroom-door"
   },
   {
+   "source": "school/classroom",
+   "kind": "offers",
+   "target": "school/classroom/classroom-mate"
+  },
+  {
+   "source": "school/classroom",
+   "kind": "offers",
+   "target": "school/classroom/classroom-note"
+  },
+  {
+   "source": "school/classroom/classroom-note",
+   "kind": "provides",
+   "target": "item/school/classroom/classroom-note"
+  },
+  {
+   "source": "school/classroom",
+   "kind": "offers",
+   "target": "school/classroom/classroom-key"
+  },
+  {
+   "source": "school/classroom/classroom-key",
+   "kind": "provides",
+   "target": "item/school/classroom/classroom-key"
+  },
+  {
+   "source": "school/classroom",
+   "kind": "offers",
+   "target": "school/classroom/classroom-chest"
+  },
+  {
+   "source": "school/classroom/classroom-chest",
+   "kind": "provides",
+   "target": "item/school/classroom/classroom-chest"
+  },
+  {
    "source": "#school",
    "kind": "contains",
    "target": "school/yard"
@@ -4118,6 +4526,146 @@
    "target": "school/yard/flowers"
   },
   {
+   "source": "school/yard",
+   "kind": "offers",
+   "target": "school/yard/yard-stopwatch"
+  },
+  {
+   "source": "school/yard/yard-stopwatch",
+   "kind": "provides",
+   "target": "item/school/yard/yard-stopwatch"
+  },
+  {
+   "source": "school/yard",
+   "kind": "offers",
+   "target": "school/yard/yard-chest"
+  },
+  {
+   "source": "school/yard/yard-chest",
+   "kind": "provides",
+   "target": "item/school/yard/yard-chest"
+  },
+  {
+   "source": "#school",
+   "kind": "contains",
+   "target": "school/lab"
+  },
+  {
+   "source": "school/lab",
+   "kind": "offers",
+   "target": "school/lab/lab-scientist"
+  },
+  {
+   "source": "school/lab",
+   "kind": "offers",
+   "target": "school/lab/lab-dna-card"
+  },
+  {
+   "source": "school/lab/lab-dna-card",
+   "kind": "provides",
+   "target": "item/school/lab/lab-dna-card"
+  },
+  {
+   "source": "school/lab",
+   "kind": "offers",
+   "target": "school/lab/lab-bio-chest"
+  },
+  {
+   "source": "school/lab/lab-bio-chest",
+   "kind": "provides",
+   "target": "item/school/lab/lab-bio-chest"
+  },
+  {
+   "source": "school/lab",
+   "kind": "offers",
+   "target": "school/lab/lab-flow-chest"
+  },
+  {
+   "source": "school/lab/lab-flow-chest",
+   "kind": "provides",
+   "target": "item/school/lab/lab-flow-chest"
+  },
+  {
+   "source": "#school",
+   "kind": "contains",
+   "target": "school/library"
+  },
+  {
+   "source": "school/library",
+   "kind": "offers",
+   "target": "school/library/lib-owl"
+  },
+  {
+   "source": "school/library",
+   "kind": "offers",
+   "target": "school/library/lib-bookmark"
+  },
+  {
+   "source": "school/library/lib-bookmark",
+   "kind": "provides",
+   "target": "item/school/library/lib-bookmark"
+  },
+  {
+   "source": "school/library",
+   "kind": "offers",
+   "target": "school/library/lib-onto-chest"
+  },
+  {
+   "source": "school/library/lib-onto-chest",
+   "kind": "provides",
+   "target": "item/school/library/lib-onto-chest"
+  },
+  {
+   "source": "school/library",
+   "kind": "offers",
+   "target": "school/library/lib-sjis-chest"
+  },
+  {
+   "source": "school/library/lib-sjis-chest",
+   "kind": "provides",
+   "target": "item/school/library/lib-sjis-chest"
+  },
+  {
+   "source": "#school",
+   "kind": "contains",
+   "target": "school/computer-lab"
+  },
+  {
+   "source": "school/computer-lab",
+   "kind": "offers",
+   "target": "school/computer-lab/comp-guide"
+  },
+  {
+   "source": "school/computer-lab",
+   "kind": "offers",
+   "target": "school/computer-lab/comp-oneliner"
+  },
+  {
+   "source": "school/computer-lab/comp-oneliner",
+   "kind": "provides",
+   "target": "item/school/computer-lab/comp-oneliner"
+  },
+  {
+   "source": "school/computer-lab",
+   "kind": "offers",
+   "target": "school/computer-lab/comp-sec-chest"
+  },
+  {
+   "source": "school/computer-lab/comp-sec-chest",
+   "kind": "provides",
+   "target": "item/school/computer-lab/comp-sec-chest"
+  },
+  {
+   "source": "school/computer-lab",
+   "kind": "offers",
+   "target": "school/computer-lab/comp-grad-chest"
+  },
+  {
+   "source": "school/computer-lab/comp-grad-chest",
+   "kind": "provides",
+   "target": "item/school/computer-lab/comp-grad-chest"
+  },
+  {
    "source": "#tokyo",
    "kind": "contains",
    "target": "cities/tokyo"
@@ -4125,7 +4673,27 @@
   {
    "source": "cities/tokyo",
    "kind": "offers",
+   "target": "actor/cities/tokyo/patrol-car"
+  },
+  {
+   "source": "cities/tokyo",
+   "kind": "offers",
+   "target": "actor/cities/tokyo/patrol-dog"
+  },
+  {
+   "source": "cities/tokyo",
+   "kind": "offers",
+   "target": "actor/cities/tokyo/city-train"
+  },
+  {
+   "source": "cities/tokyo",
+   "kind": "offers",
    "target": "cities/tokyo/tokyo-marunouchi-c"
+  },
+  {
+   "source": "cities/tokyo/tokyo-marunouchi-c",
+   "kind": "provides",
+   "target": "item/cities/tokyo/tokyo-marunouchi-c"
   },
   {
    "source": "cities/tokyo",
@@ -4143,9 +4711,19 @@
    "target": "cities/tokyo/tokyo-yaesu-c"
   },
   {
+   "source": "cities/tokyo/tokyo-yaesu-c",
+   "kind": "provides",
+   "target": "item/cities/tokyo/tokyo-yaesu-c"
+  },
+  {
    "source": "cities/tokyo",
    "kind": "offers",
    "target": "cities/tokyo/tokyo-yaesu-n"
+  },
+  {
+   "source": "cities/tokyo/tokyo-yaesu-n",
+   "kind": "provides",
+   "target": "item/cities/tokyo/tokyo-yaesu-n"
   },
   {
    "source": "cities/tokyo",
@@ -4158,9 +4736,19 @@
    "target": "cities/tokyo/tokyo-otemachi"
   },
   {
+   "source": "cities/tokyo/tokyo-otemachi",
+   "kind": "provides",
+   "target": "item/cities/tokyo/tokyo-otemachi"
+  },
+  {
    "source": "cities/tokyo",
    "kind": "offers",
    "target": "cities/tokyo/tokyo-nijubashimae"
+  },
+  {
+   "source": "cities/tokyo/tokyo-nijubashimae",
+   "kind": "provides",
+   "target": "item/cities/tokyo/tokyo-nijubashimae"
   },
   {
    "source": "cities/tokyo",
@@ -4168,14 +4756,29 @@
    "target": "cities/tokyo/tokyo-yurakucho"
   },
   {
+   "source": "cities/tokyo/tokyo-yurakucho",
+   "kind": "provides",
+   "target": "item/cities/tokyo/tokyo-yurakucho"
+  },
+  {
    "source": "cities/tokyo",
    "kind": "offers",
    "target": "cities/tokyo/tokyo-hibiya"
   },
   {
+   "source": "cities/tokyo/tokyo-hibiya",
+   "kind": "provides",
+   "target": "item/cities/tokyo/tokyo-hibiya"
+  },
+  {
    "source": "cities/tokyo",
    "kind": "offers",
    "target": "cities/tokyo/tokyo-ginza"
+  },
+  {
+   "source": "cities/tokyo/tokyo-ginza",
+   "kind": "provides",
+   "target": "item/cities/tokyo/tokyo-ginza"
   },
   {
    "source": "cities/tokyo",
@@ -4188,9 +4791,19 @@
    "target": "cities/tokyo/tokyo-kyobashi"
   },
   {
+   "source": "cities/tokyo/tokyo-kyobashi",
+   "kind": "provides",
+   "target": "item/cities/tokyo/tokyo-kyobashi"
+  },
+  {
    "source": "cities/tokyo",
    "kind": "offers",
    "target": "cities/tokyo/tokyo-nihombashi"
+  },
+  {
+   "source": "cities/tokyo/tokyo-nihombashi",
+   "kind": "provides",
+   "target": "item/cities/tokyo/tokyo-nihombashi"
   },
   {
    "source": "cities/tokyo",
@@ -4198,9 +4811,19 @@
    "target": "cities/tokyo/tokyo-mitsukoshimae"
   },
   {
+   "source": "cities/tokyo/tokyo-mitsukoshimae",
+   "kind": "provides",
+   "target": "item/cities/tokyo/tokyo-mitsukoshimae"
+  },
+  {
    "source": "cities/tokyo",
    "kind": "offers",
    "target": "cities/tokyo/tokyo-shin-nihombashi"
+  },
+  {
+   "source": "cities/tokyo/tokyo-shin-nihombashi",
+   "kind": "provides",
+   "target": "item/cities/tokyo/tokyo-shin-nihombashi"
   },
   {
    "source": "cities/tokyo",
@@ -4208,9 +4831,19 @@
    "target": "cities/tokyo/tokyo-kanda"
   },
   {
+   "source": "cities/tokyo/tokyo-kanda",
+   "kind": "provides",
+   "target": "item/cities/tokyo/tokyo-kanda"
+  },
+  {
    "source": "cities/tokyo",
    "kind": "offers",
    "target": "cities/tokyo/tokyo-takebashi"
+  },
+  {
+   "source": "cities/tokyo/tokyo-takebashi",
+   "kind": "provides",
+   "target": "item/cities/tokyo/tokyo-takebashi"
   },
   {
    "source": "cities/tokyo",

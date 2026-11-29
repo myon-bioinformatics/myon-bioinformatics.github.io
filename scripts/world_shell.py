@@ -102,7 +102,7 @@ const controllers=new Map();
 const output=shell.querySelector('[data-player-stats]');
 const school=shell.querySelector('[data-school-progress]');
 const lessons=[...shell.querySelectorAll('[data-school-answer]')].map(answer=>answer.dataset.schoolAnswer);
-const growth=()=>globalThis.webUiWorld?.rpgLevelForExp(player.exp)??{level:1,bonus_hp:0,bonus_mp:0,bonus_atk:0,bonus_def:0};
+const growth=()=>globalThis.webUiWorld?.rpgLevelForExp?.(player.exp)??{level:1,bonus_hp:0,bonus_mp:0,bonus_atk:0,bonus_def:0};
 const wisdom=()=>base.wisdom+(growth().bonus_wisdom??0);
 const survey=shell.querySelector('#tokyo-survey');
 const squads=[...survey.querySelectorAll('select')];
@@ -159,7 +159,7 @@ shell.player={
 };
 shell.addEventListener('toggle',event=>{
  const answer=event.target;
- if(!answer.open||!answer.hasAttribute('data-school-answer'))return;
+ if(!answer.open||!answer.hasAttribute('data-school-answer')||answer.closest('[data-education]')?.education)return;
  const lesson=answer.dataset.schoolAnswer;
  if(!player.schoolSolved.has(lesson)){player.schoolSolved.add(lesson);player.exp+=1;showPlayer()}
 },true);

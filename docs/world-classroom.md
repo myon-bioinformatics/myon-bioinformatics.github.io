@@ -1,12 +1,13 @@
-# School world: desks, chairs, an emoji and a walk
+# School world: five floors on the shared World engine
 
 An extension of the existing `web-ui-world/1` map, not a new engine. A floor may carry a **tile grid**
-and **props**; the world may offer **avatars**. Everything stays in `scripts/world.py` on PySaiyanWeBoo's web UI (stdlib only, no server,
-no storage, no new dependency). Worlds without these fields produce exactly the same HTML as before.
+and **props**; the world may offer **avatars**. The engine stays in `scripts/world.py` on PySaiyanWeBoo's web UI (no server or new runtime dependency).
+The school data lives once in `scripts/world_school.py`; the opt-in learning behavior lives in `scripts/world_education.py`.
+Only the browser's existing World cache stores learning progress. Maps without an education profile do not load its behavior.
 
 ```python
 import world                                       # scripts/world.py
-spec = world.example_data("school")        # a classroom floor plus an open schoolyard
+spec = world.example_data("school")        # classroom, schoolyard, laboratory, library and computer lab
 open("school.html", "w").write(world.world_document(spec))
 ```
 
@@ -24,6 +25,48 @@ open("school.html", "w").write(world.world_document(spec))
 A floor's `player` must start on a free tile. `classroom_floor(rows, groups, per_group=2, tile=32)` writes a whole classroom
 floor (rows of desks, one chair under each, aisles, blackboard, teacher's desk, back shelves with a door gap) with every size a
 multiple of the tile. A floor without `tile` keeps the old free walking.
+
+## Educational profile and shared behavior
+
+The school uses the same camera, grid paths, floor selector, hash routes, player and bag as the other worlds.
+`education: {"floors": ["classroom", "yard", "lab", "library", "computer-lab"]}` enables learning on those floors only.
+Another world supplies its own floor IDs and content. Optional `title` changes the study-log heading; `ranks` contains six
+labels for zero XP, some XP, and 25%, 50%, 75%, 100% of the profile's available item and quiz XP. There is no world-ID branch
+in the dialogue, gate or rank rules.
+
+| Field | Owner | Contract |
+| --- | --- | --- |
+| `talk` | Spot or actor | `lines` (1–8), optional `speaker`; `if_item` and `has_lines` together select an inventory-aware reply; `after_quiz` requires a quiz on that spot; `contact: false` disables automatic dialogue. |
+| `quiz` | Spot | `question`, `choices` (2–4), zero-based `answer`, `explain`; optional `hint` and `xp` (default 25). A wrong answer allows retry. |
+| `item.kind` | Existing spot item | `take`, `drop`, or `chest`. A nearby drop enters the same bag; a chest waits for its conditions. |
+| `item.need` | Existing spot item | The ID of another spot with an item, including one on another floor. The item must currently be in the bag. |
+| `item.xp` | Existing spot item | Experience for its first acquisition. Removing and taking it again does not grant more XP. |
+| `link` | Spot | `{label, href}` checked by the existing World URL validator; related tools use their current `/tools/#…` views. |
+
+Both the ordinary bag button and contact pickup go through the same key/quiz gate. A correct answer opens a quiz chest
+when the required key is present. If the answer is known before finding the key, the chest stays locked until the key is acquired.
+Talk is a nonmodal region: Space/Enter advances, Escape closes, and walking away or changing floors dismisses it.
+Moving actors use the same actor positions and floor coordinates as the map. Without JavaScript, ordinary details expose the
+speaker, conversation, question, choices, answer and explanation; they do not claim to record completion.
+
+The 🏆 study log keeps a cross-floor checklist and arrows, rank, XP, drops, chests and quizzes. It disappears outside the
+profile's floors. In the unified screen, education binds to `shell.player` and contributes experience to that same protagonist.
+The existing `SCHOOL_LESSONS` blackboard bank still uses `schoolSolved` and the existing lesson IDs. The additional chest
+quizzes have their own completion IDs, so they do not change the RPG revival-spell catalogue.
+
+`ui-world:<map-id>` continues to own the bag and preferences. Its `education` value is `{version: 1, claimed: [], done: [],
+lessons: []}`: first-acquired spot fragments, solved quiz fragments and solved blackboard prompts. Only current catalogue IDs
+are restored. Old education caches with `bag`/`done` are read too. Completion and earned XP remain after removing an item;
+item-dependent dialogue and locks use the bag's current contents. The cache is local to this browser and is not a server record.
+
+The map's small `el.world` controller owns `floor()`, `where()`, `open(fragment)`, `close()`, `bag.has(id)`, `bag.take(id, on)`,
+`load()` and `save(patch)`. A cancellable `world-before-take` gates additions, `world-bag-change` reports mutations, and
+`world-move` supplies positions to the opt-in behavior. Education has no second movement timer or inventory. The current
+RPG, rescue and detective modules keep their own rules and active floors.
+
+Validation covers bounded choices, references, opt-in floors, content escaping and reachability of every school item.
+The required Chromium suite covers contact movement, conditional replies, both chest gates, retries, no repeat XP, reload,
+moving actors, no-JS reading and experience shared with the existing RPG protagonist.
 
 ## From another repository (one line)
 
@@ -58,7 +101,7 @@ vertical scrolling and nothing changes page. The screen is icons; the words are 
 * **Header** (the whole world): the info board, then 🏠 / ⭐ / ⚙️ and the emoji tools you add.
   * **🏠** home: first floor, everything in view, sheet and menus closed.
   * **⭐** favourites: a ☆ in the ☰ list stars a place; the ⭐ panel lists them (on any floor) and takes you there. They are a light cache: kept in this browser
-    (`localStorage` key `ui-world:<id>`, only the starred places, the language and the name layer) and restored on the next visit. No dialog, no per-floor favourites, no export.
+    (`localStorage` key `ui-world:<id>`, with preferences, the bag and opt-in learning progress) and restored on the next visit. No dialog, no per-floor favourites, no export.
   * **🎒** bag (shown when any spot defines `item: {emoji, label, body?}`): the spot's sheet offers a button to add/remove the item, and the 🎒 panel lists collected items (kept in `localStorage` beside `fav`) with arrows back to each spot.
   * **⚙️** settings: ⏸️ pause the motion, 🙂✏️ change the emoji, 🌐 pick the language (a `<select>` of native names), 🏷️ the name layer (names / dots / off), 🔍 a dial for the zoom (turn it, or the wheel on the map turns it), 🫥 a slider for how see-through the controls over the map are (the pad, `data-overlay`; `--ui-overlay-alpha` .2–1, kept with the language).
 * **Side** (this screen): 48px buttons that open a panel over the map (one menu open at a time; Escape, a tap on the map or choosing an item closes it).
@@ -194,6 +237,46 @@ the metro beside them and the Seine, with a 🔥 in each block. The cities are t
   a `manifest.json` and an `index.html`; the reviewed set lives in PySaiyanWeBoo's [`docs/evidence/cities-<date>/`](https://github.com/myon-bioinformatics/PySaiyanWeBoo/tree/3af5ef36a9b44de1481b520e15c2b063c7848c47/docs/evidence) (kept there). The three `cities-*.gif` demos are the same operations in motion.
 * From Python: `world.place_floor(points, meters=, tile=, links=, rivers=, area=, start=, id=, label=)`; from another repository: `page -` with `place` as above.
   The cities open in the **dots** name layer (below), so the crowded centre is dots, not a pile of names; `"names": "names"` on the world shows every name.
+
+### Parallel Tokyo's educational cases
+
+`scripts/world_tokyo.py` adds content to the existing Tokyo points; their latitude/longitude,
+station names, roads and projection stay in `world.py`. It uses the school's shared
+`education` contract (`world_education.py`) with `floors: ["tokyo"]`, the heading
+`治安レポート` and six rank labels. London, Paris and Osaka keep their existing game modules.
+A new educational city can supply another profile and content without copying the map,
+conversation controller, quiz handler or storage code.
+
+The Tokyo data preserves 21 points, three moving actors (patrol car, dog and train),
+eight automatic drops, one manually collected notebook, and five keyed quiz chests.
+Both the key and a correct answer are required to open a chest. The four-choice Kanda
+question and the other three-choice questions share the same validator; incorrect
+answers retain the hint, and a correct answer retains its explanation. Item and quiz
+IDs remain stable so stored progress can be restored. The 730 available experience
+points are awarded on first completion; removing and collecting an item again adds no
+experience. The progress list links back to the actual map spots. A standalone page
+links to the public Chat and Flow tools; the site generator resolves those links to
+its own `#chat` and `#flow` routes when embedding the world, including local previews.
+
+`tests/test_world_tokyo.py` covers the geography, all five key chains, content inventory,
+progress IDs and route contracts. `CitiesTests` in `tests/world_browser.py` exercises
+the actual key/quiz journey, keyboard access to all three actors, persistence and the
+boundary between Tokyo and the other city games. The `patrol` recording uses these
+same controls.
+
+The fictional cases use public educational descriptions checked on 2026-11-29:
+
+| Case | Primary reference and wording to preserve |
+| --- | --- |
+| Kanda: lending rates | [Financial Services Agency lending FAQ](https://www.fsa.go.jp/policy/kashikin/qa.html) distinguishes the civil 15–20% limits from the 20% criminal threshold for lending as a business. [FSA factoring guidance](https://www.fsa.go.jp/user/factoring.html) explains when the entire lending contract is void above 109.5%. |
+| Otemachi: cartel reporting | [Japan Fair Trade Commission leniency program](https://www.jftc.go.jp/dk/seido/genmen/index.html): the first application before the investigation starts can receive surcharge immunity when the requirements are met. |
+| Nijubashimae: political funds | [Political Funds Control Act](https://laws.e-gov.go.jp/law/323AC1000000194), Articles 2 and 25: public reporting and the current term `拘禁刑`; do not restore the obsolete `禁錮` wording. |
+| Ginza: criminal recruitment | [National Police Agency guidance](https://www.npa.go.jp/bureau/safetylife/yamibaito/hanzaishaboshu.html): a role described as an easy part-time job can involve criminal liability; the explanation does not promise one sentence for every case. |
+| Nihombashi: money laundering | [JAFIC reporting guidance](https://www.npa.go.jp/sosikihanzai/jafic/todoke/todotop.htm): transaction verification and suspicious transaction reporting. |
+
+Opening Nihombashi's chest completes that case. Its reward and the captain's dialogue
+point to the progress report for the other cases; they do not claim that all five are
+complete just because the final chest was collected.
 
 ## Real × virtual (🖼️📷)
 
@@ -332,6 +415,7 @@ the browser tests name their GIFs through them from `PSWB_GIFS="DIR [--prefix P]
 | `overworld-lands.gif` | six lands by the 🛗 pulldown (forest, mountain, desert, coast, castle), then walking to the castle town from the ☰ list |
 | `overworld-real.gif` | the real floor: ⋯ → 🖼️📷 → 🖼️ choose a photo, walk over it, then 🧹 (the photo is drawn by the recorder) |
 | `cities-tokyo.gif` | Parallel Tokyo: the 🚉 tool (the six exits of Tokyo Station), Marunouchi to Yaesu through the concourse, the electronic board's dot and text, on to Kanda by ☰ |
+| `cities-patrol.gif` | Parallel Tokyo: collect the Hibiya receipt, answer the keyed Kanda quiz, open its safe and check the shared progress report |
 | `cities-london.gif` | Reverse London: 🎡 in the header, King's Cross to Waterloo over the Thames bridge, the wooden **nogard** board: dot, text, 🐉, dot |
 | `cities-paris.gif` | Fake Paris: 🥖 in the header, a 🔥 in each block, west from Gare du Nord to Saint-Lazare |
 | `school-oneliner.gif` | the one command from another repository; the byte count and time shown are that run's real output |

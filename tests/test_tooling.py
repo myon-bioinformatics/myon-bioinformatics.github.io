@@ -350,7 +350,8 @@ def test_refresh_and_cli_output_are_reproducible(tmp_path):
         'pyproject.toml', 'profile.json', 'site.config.json', 'services.json', 'projects.json',
         'api/repos.json', 'docs/weekly-view.md',
         'scripts/project_pages.py', 'scripts/front_page.py', 'scripts/map_tool.py',
-        'scripts/world.py', 'scripts/london-dragon.json', 'scripts/world_shell.py', 'scripts/chat.py',
+        'scripts/london-dragon.json', 'scripts/chat.py',
+        *(source.relative_to(ROOT) for source in sorted((ROOT / 'scripts').glob('world*.py'))),
     ):
         directory = (root / relative).parent
         directory.mkdir(parents=True, exist_ok=True)

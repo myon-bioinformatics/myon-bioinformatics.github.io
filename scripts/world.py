@@ -12,6 +12,7 @@ import argparse
 import bisect
 import contextlib
 import functools
+import importlib.util
 import io
 import json
 import math
@@ -32,6 +33,21 @@ from urllib.parse import quote, urlsplit
 from pysaiyanweboo import (CHROME_LANGS, COUNTER_ATTACK_ORBS, COUNTER_HEAL_ORBS, COUNTER_MAX_ORBS, DIAL_CSS, DIAL_JS, EARTH_RADIUS_M, GARDEN_GLYPHS, GARDEN_REWARDS, bundled_css,
                            chrome_word, counter_effect, counter_garden, counter_label, dial_html, js_source, module_script, parse_coordinate, play_random,
                            render_document, shell_js, tolerance_area, try_parse_maps_url)
+
+def _support_module(stem):
+    """Load this script's supporting module by path, including when the caller uses a file loader."""
+    spec = importlib.util.spec_from_file_location(f"{__name__}_{stem}", Path(__file__).with_name(stem + ".py"))
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+school_example = _support_module("world_school").school_example
+_education = _support_module("world_education")
+DEFAULT_RANKS, EDUCATION_CSS, EDUCATION_JS = _education.DEFAULT_RANKS, _education.EDUCATION_CSS, _education.EDUCATION_JS
+education_progress, education_sheet, education_tail = _education.education_progress, _education.education_sheet, _education.education_tail
+_tokyo_content = _support_module("world_tokyo")
+tokyo_actors, tokyo_points, tokyo_profile = _tokyo_content.tokyo_actors, _tokyo_content.tokyo_points, _tokyo_content.tokyo_profile
 
 # --- World: one page, a camera, no page changes (scrolling "shots" and a pan/zoom map) -----------------
 # Everything is built here in memory: Python validates the data, does the arithmetic, and emits the HTML,
@@ -120,7 +136,8 @@ def world_motion_sample(segment: dict[str, Any], elapsed: float) -> list[float]:
 # played as a chain of the same constant-speed segments as above.
 WORLD_PROPS = {"desk": True, "board": True, "wall": True, "shelf": True, "chair": False, "rug": False, "fire": False,
                "shadow": False, "grass": False, "sand": False, "road": False, "bridge": False,
-               "water": True, "tree": True, "cactus": True, "mountain": True, "house": True, "castle": True}   # kind -> blocks walking
+               "water": True, "tree": True, "cactus": True, "mountain": True, "house": True, "castle": True,
+               "plant": True, "lab": True, "book": True, "pc": True, "mat": False}   # kind -> blocks walking
 # Ground kinds are laid first and open the tiles they cover (a road through trees, a bridge over water); the other kinds only block.
 WORLD_GROUND = frozenset({"grass", "sand", "road", "bridge"})
 # How the terrain kinds look: a colour (none: the ground shows through) and, for some, an emoji repeated once per tile, or drawn once across
@@ -128,7 +145,9 @@ WORLD_GROUND = frozenset({"grass", "sand", "road", "bridge"})
 # all the grid needs.
 WORLD_LOOK = {"grass": ("#8fd694", "", False), "sand": ("#efd9a0", "", False), "road": ("#d2b48c", "", False), "bridge": ("#a9784a", "", False),
               "water": ("#5aaae0", "🌊", False), "mountain": ("#b8a58f", "⛰️", False), "tree": ("", "🌲", False), "cactus": ("", "🌵", False),
-              "house": ("", "🏠", False), "castle": ("", "🏰", True), "fire": ("", "🔥", False), "shadow": ("", "👤", False)}
+              "house": ("", "🏠", False), "castle": ("", "🏰", True), "fire": ("", "🔥", False), "shadow": ("", "👤", False),
+              "plant": ("", "🪴", False), "lab": ("#bdd9df", "🧪", False), "book": ("#dac8a2", "📚", False),
+              "pc": ("#c8d7eb", "💻", False), "mat": ("#aec2dc", "", False)}
 _WORLD_STEPS = ((1, 0), (-1, 0), (0, 1), (0, -1))
 WORLD_SIGNS = ("led", "wood")      # a spot drawn as a small board on a bold dot: an electronic one (amber on black) or a wooden one
 
@@ -1706,12 +1725,91 @@ def detective_validate(detective_in: Any, *, floors: list[dict[str, Any]]) -> di
             "quests": quests, "badges": badges, "quizzes": quizzes}
 
 
+WORLD_ITEM_KINDS = ("take", "drop", "chest")
+
+
+def _world_lines(value: Any, label: str) -> list[str]:
+    if not isinstance(value, list) or not 1 <= len(value) <= 8:
+        raise ValueError(f"{label} must be a list of 1..8 lines")
+    return [_world_text(line, label, 200) for line in value]
+
+
+def _world_item(item_in: Any) -> dict[str, Any]:
+    """Checked spot item: emoji, label, optional body, plus optional kind (take/drop/chest), need (key spot id) and xp."""
+    if not isinstance(item_in, dict) or set(item_in) - {"emoji", "label", "body", "kind", "need", "xp"} or "emoji" not in item_in or "label" not in item_in:
+        raise ValueError("a spot item has emoji, label and optional body, kind, need and xp")
+    out: dict[str, Any] = {"emoji": _world_emoji(item_in["emoji"]), "label": _world_text(item_in["label"], "label", 40),
+                           "body": _world_text(item_in.get("body", ""), "body", 400, required=False)}
+    if "kind" in item_in:
+        if item_in["kind"] not in WORLD_ITEM_KINDS:
+            raise ValueError(f"item kind is one of {', '.join(WORLD_ITEM_KINDS)}")
+        out["kind"] = item_in["kind"]
+    if "need" in item_in:
+        if not isinstance(item_in["need"], str) or not _WORLD_TOKEN.fullmatch(item_in["need"]):
+            raise ValueError("item need must be a spot id token")
+        out["need"] = item_in["need"]
+    if "xp" in item_in:
+        out["xp"] = _bounded_int(item_in["xp"], "xp", 1, 100)
+    return out
+
+
+def _world_talk(talk_in: Any, *, allow_after_quiz: bool = False) -> dict[str, Any]:
+    """Checked canned dialogue (for contact or tap): lines, optional speaker, item-conditional has_lines, after_quiz and contact flag."""
+    if not isinstance(talk_in, dict) or set(talk_in) - {"speaker", "lines", "if_item", "has_lines", "after_quiz", "contact"} or "lines" not in talk_in:
+        raise ValueError("talk has lines and optional speaker, if_item, has_lines, after_quiz and contact")
+    if ("if_item" in talk_in) != ("has_lines" in talk_in):
+        raise ValueError("talk if_item and has_lines must be given together")
+    if "after_quiz" in talk_in and not allow_after_quiz:
+        raise ValueError("talk after_quiz requires a quiz on the same spot")
+    if "contact" in talk_in and not isinstance(talk_in["contact"], bool):
+        raise ValueError("talk contact must be true or false")
+    out: dict[str, Any] = {"lines": _world_lines(talk_in["lines"], "talk lines")}
+    if "speaker" in talk_in:
+        out["speaker"] = _world_text(talk_in["speaker"], "speaker", 40)
+    if "if_item" in talk_in:
+        if not isinstance(talk_in["if_item"], str) or not _WORLD_TOKEN.fullmatch(talk_in["if_item"]):
+            raise ValueError("talk if_item must be a spot id token")
+        out["if_item"] = talk_in["if_item"]
+        out["has_lines"] = _world_lines(talk_in["has_lines"], "has_lines")
+    if "after_quiz" in talk_in:
+        out["after_quiz"] = _world_lines(talk_in["after_quiz"], "after_quiz")
+    if "contact" in talk_in:
+        out["contact"] = talk_in["contact"]
+    return out
+
+
+def _world_quiz(quiz_in: Any) -> dict[str, Any]:
+    """Checked educational multiple-choice quiz: question, 2..4 choices, answer index, explain, optional hint and xp."""
+    if not isinstance(quiz_in, dict) or set(quiz_in) - {"question", "choices", "answer", "hint", "explain", "xp"} \
+            or not {"question", "choices", "answer", "explain"} <= set(quiz_in):
+        raise ValueError("quiz has question, choices, answer, explain and optional hint and xp")
+    choices_in = quiz_in["choices"]
+    if not isinstance(choices_in, list) or not 2 <= len(choices_in) <= 4:
+        raise ValueError("quiz choices must be 2..4 strings")
+    choices = [_world_text(c, "choice", 80) for c in choices_in]
+    answer = _bounded_int(quiz_in["answer"], "answer", 0, len(choices) - 1)
+    out: dict[str, Any] = {"question": _world_text(quiz_in["question"], "question", 200), "choices": choices, "answer": answer,
+                           "explain": _world_text(quiz_in["explain"], "explain", 300)}
+    if "hint" in quiz_in:
+        out["hint"] = _world_text(quiz_in["hint"], "hint", 200)
+    if "xp" in quiz_in:
+        out["xp"] = _bounded_int(quiz_in["xp"], "xp", 5, 100)
+    return out
+
+
+def _world_link(link_in: Any) -> dict[str, str]:
+    """Checked educational or tool link on a spot: label and safe href."""
+    if not isinstance(link_in, dict) or set(link_in) != {"label", "href"}:
+        raise ValueError("link has label and href")
+    return {"label": _world_text(link_in["label"], "link label", 60), "href": _world_href(link_in["href"])}
+
+
 def world_validate(spec: Any) -> dict[str, Any]:
     """Checked copy of a ``web-ui-world/1`` spec: optional ``shots`` (scroll scenes) and ``floors`` (maps with spots)."""
     if not isinstance(spec, dict) or spec.get("schema") != WORLD_SCHEMA:
         raise ValueError(f"expected schema {WORLD_SCHEMA}")
-    if set(spec) - {"schema", "id", "title", "shots", "floors", "zoom_max", "board", "avatars", "shell", "tools", "names", "mark_scale", "move", "rpg", "rescue", "detective"}:
-        raise ValueError("a world has schema, id, title, shots, floors, zoom_max, board, avatars, shell, tools, names, mark_scale, move, rpg, rescue and detective")
+    if set(spec) - {"schema", "id", "title", "shots", "floors", "zoom_max", "board", "avatars", "shell", "tools", "names", "mark_scale", "move", "rpg", "rescue", "detective", "education"}:
+        raise ValueError("a world has schema, id, title, shots, floors, zoom_max, board, avatars, shell, tools, names, mark_scale, move, rpg, rescue, detective and education")
     move = spec.get("move", "direct")
     if move not in ("direct", "confirm"):
         raise ValueError("move is direct or confirm")
@@ -1777,8 +1875,8 @@ def world_validate(spec: Any) -> dict[str, Any]:
             raise ValueError("a floor lists 1..64 spots")
         spots = []
         for spot in spots_in:
-            if not isinstance(spot, dict) or set(spot) - {"id", "x", "y", "label", "category", "body", "flip", "sign", "mark", "item", "always_named"}:
-                raise ValueError("a spot has id, x, y, label, category, body, flip, sign, mark, item and always_named")
+            if not isinstance(spot, dict) or set(spot) - {"id", "x", "y", "label", "category", "body", "flip", "sign", "mark", "item", "always_named", "talk", "quiz", "link"}:
+                raise ValueError("a spot has id, x, y, label, category, body, flip, sign, mark, item, always_named, talk, quiz and link")
             if "sign" in spot and spot["sign"] not in WORLD_SIGNS:
                 raise ValueError(f"sign is one of {', '.join(WORLD_SIGNS)}")
             named = spot.get("always_named", False)
@@ -1789,11 +1887,7 @@ def world_validate(spec: Any) -> dict[str, Any]:
                 raise ValueError("category must be a lowercase token")
             item = None
             if "item" in spot:
-                item_in = spot["item"]
-                if not isinstance(item_in, dict) or set(item_in) - {"emoji", "label", "body"} or "emoji" not in item_in or "label" not in item_in:
-                    raise ValueError("a spot item has emoji, label and optional body")
-                item = {"emoji": _world_emoji(item_in["emoji"]), "label": _world_text(item_in["label"], "label", 40),
-                        "body": _world_text(item_in.get("body", ""), "body", 400, required=False)}
+                item = _world_item(spot["item"])
             spots.append({"id": _world_id(spot.get("id"), "spot id", spot_ids), "x": _bounded_int(spot.get("x"), "x", 0, width),
                           "y": _bounded_int(spot.get("y"), "y", 0, height), "label": _world_text(spot.get("label"), "label", 40),
                           "category": category, "body": _world_text(spot.get("body", ""), "body", 400, required=False),
@@ -1801,14 +1895,17 @@ def world_validate(spec: Any) -> dict[str, Any]:
                           **({"sign": spot["sign"]} if "sign" in spot else {}),
                           **({"mark": _world_mark(spot["mark"])} if "mark" in spot else {}),
                           **({"always_named": named} if named else {}),
-                          **({"item": item} if item is not None else {})})
+                          **({"item": item} if item is not None else {}),
+                          **({"quiz": _world_quiz(spot["quiz"])} if "quiz" in spot else {}),
+                          **({"talk": _world_talk(spot["talk"], allow_after_quiz="quiz" in spot)} if "talk" in spot else {}),
+                          **({"link": _world_link(spot["link"])} if "link" in spot else {})})
         actors = []
         actors_in = floor.get("actors", [])
         if not isinstance(actors_in, list) or len(actors_in) > 16:
             raise ValueError("a floor lists at most 16 actors")
         for actor in actors_in:
-            if not isinstance(actor, dict) or set(actor) - {"id", "emoji", "label", "body", "seed", "speed"}:
-                raise ValueError("an actor has id, emoji, label, body, seed and speed")
+            if not isinstance(actor, dict) or set(actor) - {"id", "emoji", "label", "body", "seed", "speed", "talk"}:
+                raise ValueError("an actor has id, emoji, label, body, seed, speed and talk")
             seed = actor.get("seed")
             if seed is not None:
                 _bounded_int(seed, "seed", 0, 2**31 - 1)
@@ -1817,7 +1914,8 @@ def world_validate(spec: Any) -> dict[str, Any]:
                 raise ValueError("speed must be from 8 to 240 (map units per second)")
             actors.append({"id": _world_id(actor.get("id"), "actor id", spot_ids), "emoji": _world_emoji(actor.get("emoji")),
                            "label": _world_text(actor.get("label"), "label", 40),
-                           "body": _world_text(actor.get("body", ""), "body", 400, required=False), "seed": seed, "speed": speed})
+                           "body": _world_text(actor.get("body", ""), "body", 400, required=False), "seed": seed, "speed": speed,
+                           **({"talk": _world_talk(actor["talk"])} if "talk" in actor else {})})
         player = floor.get("player")
         if player is not None:
             if not isinstance(player, dict) or set(player) - {"emoji", "x", "y", "speed"}:
@@ -1832,6 +1930,31 @@ def world_validate(spec: Any) -> dict[str, Any]:
         floors.append({"id": _world_id(floor.get("id"), "floor id", ids), "label": _world_text(floor.get("label"), "label", 40),
                        "width": width, "height": height, "spots": spots, "actors": actors, "player": player,
                        **({"tile": tile, "props": props} if tile else {}), **({"real": True} if floor.get("real") else {})})
+    education = None
+    if spec.get("education") is not None:
+        profile = spec["education"]
+        if not isinstance(profile, dict) or set(profile) - {"floors", "title", "ranks"}:
+            raise ValueError("education has floors, optional title and six ranks")
+        allowed = profile.get("floors")
+        if not isinstance(allowed, list) or not allowed or any(not isinstance(fid, str) for fid in allowed) or len(set(allowed)) != len(allowed) or not set(allowed) <= {f["id"] for f in floors}:
+            raise ValueError("education floors must name different existing floors")
+        ranks = profile.get("ranks", DEFAULT_RANKS)
+        if not isinstance(ranks, list) or len(ranks) != 6:
+            raise ValueError("education ranks has six labels")
+        education = {"floors": list(allowed), "title": _world_text(profile.get("title", "学習ログ"), "education title", 60),
+                     "ranks": [_world_text(rank, "education rank", 60) for rank in ranks]}
+    item_ids = {node["id"] for floor in floors for node in floor["spots"] if node.get("item")}
+    for floor in floors:
+        for node in [*floor["spots"], *floor["actors"]]:
+            item, talk = node.get("item", {}), node.get("talk", {})
+            if any(key in node for key in ("talk", "quiz", "link")) or any(key in item for key in ("kind", "need", "xp")):
+                if not education or floor["id"] not in education["floors"]:
+                    raise ValueError("educational fields require their floor in education.floors")
+            for key in (item.get("need"), talk.get("if_item")):
+                if key is not None and key not in item_ids:
+                    raise ValueError("education item reference must name a spot with an item")
+            if item.get("need") == node["id"]:
+                raise ValueError("an item cannot require itself")
     board = board_validate(spec.get("board"))
     if spec.get("tools") and not floors:
         raise ValueError("tools maps up to 8 emoji to a feature, on a world with floors")
@@ -1845,7 +1968,8 @@ def world_validate(spec: Any) -> dict[str, Any]:
             "shots": shots, "floors": floors, "zoom_max": zoom_max, "board": board, "names": names, "move": move, "mark_scale": [float(v) for v in mark_scale], **({"avatars": avatars} if avatars else {}),
             **({"shell": True} if shell else {}), **({"tools": tools} if tools else {}), **({"rpg": rpg} if rpg is not None else {}),
             **({"rescue": rescue} if rescue is not None else {}),
-            **({"detective": detective} if detective is not None else {})}
+            **({"detective": detective} if detective is not None else {}),
+            **({"education": education} if education is not None else {})}
 
 
 def _floor_kit(tile: int, id: str) -> tuple[Any, Any]:
@@ -2000,13 +2124,13 @@ def land_floor(theme: str = "meadow", cols: int = 24, rows: int = 16, *, seed: i
 # points, and rivers as bands of water that roads cross as bridges. The projection and the box come from the coordinate tools below (the same
 # Earth radius and ``tolerance_area``), so a place is only data: a list of points, nothing drawn by hand.
 _PLACE_KEYS = {"points", "meters", "tile", "links", "rivers", "area", "start", "scatter", "marks", "always_named", "actors"}
-_PLACE_POINT_KEYS = {"id", "label", "lat", "lon", "maps", "category", "body", "flip", "sign", "mark", "item"}
+_PLACE_POINT_KEYS = {"id", "label", "lat", "lon", "maps", "category", "body", "flip", "sign", "mark", "item", "talk", "quiz", "link"}
 
 
 def _place_point(point: Any, seen: set[str]) -> dict[str, Any]:
     if not isinstance(point, dict) or set(point) - _PLACE_POINT_KEYS or ("maps" in point) == ("lat" in point or "lon" in point) \
             or ("lat" in point) != ("lon" in point):
-        raise ValueError("a point has id, label, category, body, flip, sign, mark and either lat and lon or maps (a Maps URL)")
+        raise ValueError("a point has id, label, category, body, flip, sign, mark, item, talk, quiz, link and either lat and lon or maps (a Maps URL)")
     if "maps" in point:
         found = try_parse_maps_url(point["maps"]) if isinstance(point["maps"], str) else None
         if found is None:
@@ -2019,18 +2143,14 @@ def _place_point(point: Any, seen: set[str]) -> dict[str, Any]:
         raise ValueError("category must be a lowercase token")
     if "sign" in point and point["sign"] not in WORLD_SIGNS:
         raise ValueError(f"sign is one of {', '.join(WORLD_SIGNS)}")
-    item = None
-    if "item" in point:
-        item_in = point["item"]
-        if not isinstance(item_in, dict) or set(item_in) - {"emoji", "label", "body"} or "emoji" not in item_in or "label" not in item_in:
-            raise ValueError("a spot item has emoji, label and optional body")
-        item = {"emoji": _world_emoji(item_in["emoji"]), "label": _world_text(item_in["label"], "label", 40),
-                "body": _world_text(item_in.get("body", ""), "body", 400, required=False)}
     return {"id": _world_id(point.get("id"), "point id", seen), "label": _world_text(point.get("label"), "label", 40), "lat": lat, "lon": lon,
             "category": category, "body": _world_text(point.get("body", ""), "body", 400, required=False),
             **({"flip": _world_text(point["flip"], "flip", 16)} if "flip" in point else {}),
             **({"sign": point["sign"]} if "sign" in point else {}), **({"mark": _world_mark(point["mark"])} if "mark" in point else {}),
-            **({"item": item} if item is not None else {})}
+            **({"item": _world_item(point["item"])} if "item" in point else {}),
+            **({"quiz": _world_quiz(point["quiz"])} if "quiz" in point else {}),
+            **({"talk": _world_talk(point["talk"], allow_after_quiz="quiz" in point)} if "talk" in point else {}),
+            **({"link": _world_link(point["link"])} if "link" in point else {})}
 
 
 def _place_meters(lat: float, lon: float, north: float, west: float, mid: float) -> tuple[float, float]:
@@ -2215,10 +2335,10 @@ def place_floor(points: list[dict[str, Any]], *, meters: int = 64, tile: int = 3
                        if p["category"] in always_named else {})                                                          # each other)
     spots = [{"id": f"{id}-{p['id']}", "x": int((p["cell"][0] + .5) * tile), "y": int((p["cell"][1] + .5) * tile), "label": p["label"],
               "category": p["category"], "body": p["body"], **({"flip": p["flip"]} if "flip" in p else {}), **mark(p), **named(p),
-              **({"item": p["item"]} if "item" in p else {})} for p in pts]
+              **{key: p[key] for key in ("item", "talk", "quiz", "link") if key in p}} for p in pts]
     spots += [{"id": f"{id}-{p['id']}", "x": p["corner"][0] * tile, "y": p["corner"][1] * tile, "label": p["label"], "category": p["category"],
                "body": p["body"], "sign": p["sign"], **({"flip": p["flip"]} if "flip" in p else {}), **mark(p),
-               **({"item": p["item"]} if "item" in p else {})} for p in signs]
+               **{key: p[key] for key in ("item", "talk", "quiz", "link") if key in p}} for p in signs]
     return {"id": id, "label": label, "width": cols * tile, "height": rows * tile, "tile": tile, "props": props, "actors": list(actors), "spots": spots,
             "player": {"emoji": "🙂", "x": int((first["cell"][0] + .5) * tile), "y": int((first["cell"][1] + .5) * tile), "speed": 96}}
 
@@ -2392,7 +2512,15 @@ WORLD_TEXT = {
     "tokyo": ("パラレル東京", "Parallel Tokyo", "Tokyo parallèle", "Tokio paralelo", "Tóquio paralela", "طوكيو الموازية", "平行东京", "Параллельный Токио", "Tokyo Paralel", "Paralleles Tokio", "Tokyo sambamba"),
     "real_space": ("実空間×仮想", "Real × virtual", "Réel × virtuel", "Real × virtual", "Real × virtual", "الواقع × الافتراضي", "实景×虚拟", "Реальность × виртуальность", "Nyata × virtual", "Real × virtuell", "Halisi × pepe"),
 }
-WORLD_BUILTIN_TOOLS = ("🏠", "⭐", "🎒", "⚙", "🌐", "☰", "⋯", "🛗", "🚪", "🖼", "📷", "🧹")   # emoji the page itself uses (🛗 its floors; 🚪 is the site foot's); a tool of your own takes another
+WORLD_TEXT.update({
+    'progress': ('学習手帳', 'Study log', "Carnet d'étude", 'Cuaderno de estudio', 'Caderno de estudo', 'دفتر التعلم', '学习手册', 'Дневник обучения', 'Catatan belajar', 'Lernheft', 'Daftari la masomo'),
+    'talk': ('会話', 'Dialogue', 'Dialogue', 'Diálogo', 'Diálogo', 'حوار', '对话', 'Диалог', 'Dialog', 'Dialog', 'Mazungumzo'),
+    'next': ('つぎへ', 'Next', 'Suivant', 'Siguiente', 'Próximo', 'التالي', '下一句', 'Далее', 'Lanjut', 'Weiter', 'Inayofuata'),
+    'open_chest': ('宝箱をあける', 'Open chest', 'Ouvrir le coffre', 'Abrir el cofre', 'Abrir o baú', 'فتح الصندوق', '打开宝箱', 'Открыть сундук', 'Buka peti', 'Truhe öffnen', 'Fungua sanduku'),
+    'quiz': ('クイズ', 'Quiz', 'Quiz', 'Cuestionario', 'Quiz', 'اختبار', '问答', 'Викторина', 'Kuis', 'Quiz', 'Jaribio'),
+})
+
+WORLD_BUILTIN_TOOLS = ("🏠", "⭐", "🎒", "🏆", "⚙", "🌐", "☰", "⋯", "🛗", "🚪", "🖼", "📷", "🧹")   # emoji the page itself uses (🛗 its floors; 🚪 is the site foot's); a tool of your own takes another
 _WORLD_TOOL_KEYS = {"label", "label_en", "labels", "slot"}
 _WORLD_LANG_CODES = tuple(code for code, _ in CHROME_LANGS)
 
@@ -2411,7 +2539,7 @@ def _wt(key: str, labels: dict[str, str] | None = None) -> str:
 
 def _world_shell(world: dict[str, Any]) -> bool:
     """Header, side and footer instead of chips on top and controls below: every grid world, or any world with ``"shell": true``."""
-    return bool(world.get("shell") or world.get("tools") or any(f.get("tile") or f.get("real") for f in world["floors"]))
+    return bool(world.get("shell") or world.get("tools") or world.get("education") or any(f.get("tile") or f.get("real") for f in world["floors"]))
 
 
 def _world_categories(floors: list[dict[str, Any]]) -> list[str]:
@@ -2541,7 +2669,7 @@ def _floor_html(wid: str, f: dict[str, Any], close: str, *, confirm: bool = Fals
             return ""
         return (f'<button type="button" class="ui-world-go" data-go-floor="{f["id"]}" '
                 f'data-go-x="{s["x"]}" data-go-y="{s["y"]}" hidden {_wt("walk")}>🚶</button>')
-    sheet = [f'<article class="ui-sheet-item" id="{spot_fragment(wid, s["id"])}"><h3>{escape(s["label"])}</h3><p>{escape(s["body"])}</p>{_blackboard_lessons() if wid == "school" and s["id"] == "classroom-board" else ""}{take(s)}{go_btn(s)}{close}</article>'
+    sheet = [f'<article class="ui-sheet-item" id="{spot_fragment(wid, s["id"])}"><h3>{escape(s["label"])}</h3><p>{escape(s["body"])}</p>{_blackboard_lessons() if wid == "school" and s["id"] == "classroom-board" else ""}{education_sheet(wid, s)}{take(s)}{go_btn(s)}{close}</article>'
              for s in [*f["spots"], *f["actors"]]]
     if on_rescue:
         rescue_takes = "".join(
@@ -2744,6 +2872,7 @@ def _shell_html(world: dict[str, Any], *, head: str, radios: str, view: str, tai
                     "".join(custom(e, t) for e, t in tools.items() if t["slot"] == "head") +
                     icon("favorites", "⭐", _wt("favorites"), '<p class="ui-world-empty" aria-hidden="true">☆</p><ul class="ui-world-rows ui-world-favs"></ul>', hidden=True) +
                     bag +
+                    (icon("progress", "🏆", _wt("progress"), education_progress(world), hidden=True) if world.get("education") else "") +
                     icon("settings", "⚙️", _wt("settings"), settings, hidden=True))
     steps = "".join(f'<button type="button" data-step="{d}" {_wt(k)}>{g}</button>'
                     for d, k, g in (("0,-1", "up", "▲"), ("-1,0", "left", "◀"), ("1,0", "right", "▶"), ("0,1", "down", "▼")))
@@ -2779,6 +2908,7 @@ def _map_html(world: dict[str, Any], *, embedded: bool = False) -> str:
     built = [_floor_html(wid, f, close, confirm=confirm, rpg=rpg, rescue=rescue, detective=detective) for f in floors]
     scale = "" if world["mark_scale"] == [1, 1] else f' style="--mark-x:{world["mark_scale"][0]:g};--mark-y:{world["mark_scale"][1]:g}"'
     move_attr = ' data-move="confirm"' if confirm else ""
+    education_attr = ' data-education' if world.get("education") else ""
     rpg_attr = ' data-rpg' if rpg else ""
     rescue_attr = f' data-rescue="{rescue["floor"]}"' if rescue else ""
     detective_attr = f' data-detective="{detective["floor"]}"' if detective else ""
@@ -2788,10 +2918,10 @@ def _map_html(world: dict[str, Any], *, embedded: bool = False) -> str:
     rescue_json = ('<script type="application/json" class="ui-rescue-data">' + json.dumps(rescue, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c") + '</script>') if rescue else ""
     detective_json = ('<script type="application/json" class="ui-detective-data">' + json.dumps(detective, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c") + '</script>') if detective else ""
     head = (f'<section class="ui-world ui-world-map" id="{wid}-map" data-ui-world="map" data-zoom-max="{world["zoom_max"]}" data-names="{world["names"]}"'
-            f'{move_attr}{rpg_attr}{rescue_attr}{detective_attr}{scale}'
+            f'{move_attr}{rpg_attr}{rescue_attr}{detective_attr}{education_attr}{scale}'
             f'{" data-grid" if any(f.get("tile") for f in floors) else ""}{" data-shell" if shell else ""} aria-label="{escape(world["title"], quote=True)}">')
     view = f'<div class="ui-world-view" tabindex="0"><div class="ui-world-cam" style="--fx:0;--fy:0;--z:1">{"".join(stage for stage, _ in built)}</div></div>'
-    tail = f'<aside class="ui-sheet" aria-live="polite">{"".join(a for _, articles in built for a in articles)}</aside>{_pick_html(wid, world.get("avatars", []), shell)}{rpg_json}{rescue_json}{detective_json}</section>'
+    tail = f'<aside class="ui-sheet" aria-live="polite">{"".join(a for _, articles in built for a in articles)}</aside>{_pick_html(wid, world.get("avatars", []), shell)}{rpg_json}{rescue_json}{detective_json}{education_tail(world)}</section>'
     if shell:
         return _shell_html(world, head=head, radios=radios, view=view, tail=tail, floor_labels=floor_labels, embedded=embedded)
     return _classic_html(world, head=head, radios=radios, labels=labels, view=view, tail=tail)
@@ -3088,6 +3218,8 @@ def world_css(spec: Any, *, base: bool = True) -> str:
     """
     world = world_validate(spec)
     wid, rules = world["id"], [world_base_css()] if base else []
+    if world.get("education"):
+        rules.append(EDUCATION_CSS)
     if world.get("rpg") or world.get("rescue") or world.get("detective"):
         rules.append(_WORLD_RPG_CSS)
     if world.get("rescue"):
@@ -3289,7 +3421,7 @@ const open=id=>{for(const i of el.querySelectorAll(".ui-sheet-item"))i.toggleAtt
 const shut=bindMenus(el),goto=el.querySelector('.ui-world-goto'),rows='.ui-world-rows a';
 // The spot the player stands by (the closest within 1.5 tiles) carries data-near: in the dots layer it alone shows its name.
 const near=p=>{const f=floor(),t=(Number(f.dataset.tile)||16)*1.5;let best=null,bd=Infinity;for(const a of f.querySelectorAll(".ui-spot[data-x]")){const d=Math.max(Math.abs(Number(a.dataset.x)-p[0]),Math.abs(Number(a.dataset.y)-p[1]));if(d<=t&&d<bd){best=a;bd=d}}for(const a of f.querySelectorAll(".ui-spot[data-near]"))if(a!==best)a.removeAttribute("data-near");if(best&&!best.hasAttribute("data-near"))best.setAttribute("data-near","")};
-const aim=p=>{near(p);for(const a of el.querySelectorAll(rows)){if(!a.offsetParent)continue;const out=a.querySelector('.ui-world-arrow'),f=floor(),g=a.dataset.floor===f.dataset.floor?direction(p,[Number(a.dataset.x),Number(a.dataset.y)],Number(f.dataset.tile)||16):'🛗';if(out.textContent!==g)out.textContent=g}if(goto){const r=shown();if(r&&goto.value!==r.value)goto.value=r.value}};
+const aim=p=>{near(p);for(const a of el.querySelectorAll(rows)){if(!a.offsetParent)continue;const out=a.querySelector('.ui-world-arrow'),f=floor(),g=a.dataset.floor===f.dataset.floor?direction(p,[Number(a.dataset.x),Number(a.dataset.y)],Number(f.dataset.tile)||16):'🛗';if(out&&out.textContent!==g)out.textContent=g}if(goto){const r=shown();if(r&&goto.value!==r.value)goto.value=r.value}if(el.hasAttribute('data-education'))el.dispatchEvent(new CustomEvent('world-move',{detail:p}))};
 // While a sheet is open the camera aims below the player or the spot, so they stay in the view above the sheet.
 const lift=()=>sheetInset()/(2*z);
 let follow=false,lx,ly;const walk=bindPlayer(el,floor,p=>{if(follow&&(p[0]!==lx||p[1]!==ly)){lx=p[0];ly=p[1];go(p[0],p[1]+lift(),z)}aim(p)});
@@ -3317,6 +3449,7 @@ sel?.addEventListener('change',()=>{setLang(sel.value);save({lang})});
 const spotRows=()=>[...el.querySelectorAll('.ui-world-spots a')],bagList=el.querySelector('.ui-world-bag'),bag=new Set(),takeBtns=()=>[...el.querySelectorAll('.ui-sheet-item .ui-world-take')],
  showBag=()=>{for(const b of takeBtns()){const on=bag.has(b.dataset.itemId);b.setAttribute('aria-pressed',String(on));b.querySelector('.ui-world-take-mark').textContent=on?'✓':'＋'}
   window.dispatchEvent(new CustomEvent('world-bag-change'));
+  el.dispatchEvent(new CustomEvent('world-bag-change'));
   if(!bagList)return;
   bagList.replaceChildren(...takeBtns().filter(b=>bag.has(b.dataset.itemId)).map(b=>{
    const id=b.dataset.itemId,src=spotRows().find(a=>a.getAttribute('href')==='#'+id),li=document.createElement('li');
@@ -3325,11 +3458,15 @@ const spotRows=()=>[...el.querySelectorAll('.ui-world-spots a')],bagList=el.quer
    a.lastChild.textContent=b.dataset.itemEmoji+' '+b.dataset.itemLabel;
    const rm=document.createElement('button');rm.type='button';rm.className='ui-world-bag-rm ui-world-take';rm.dataset.itemId=id;rm.setAttribute('aria-pressed','true');rm.dataset.t='take';rm.textContent='✕';
    li.append(a,rm);return li}));say(bagList)};
+const takeItem=(id,on=!bag.has(id))=>{
+ if(!takeBtns().some(b=>b.dataset.itemId===id))return false;
+ if(!el.dispatchEvent(new CustomEvent('world-before-take',{cancelable:true,detail:{id,on}})))return false;
+ if(on)bag.add(id);else bag.delete(id);showBag();save({bag:[...bag]});return true;};
 if(bagList){for(const b of takeBtns())b.hidden=false;
  el.addEventListener("world-restore-bag",e=>{
   bag.clear();for(const id of e.detail)bag.add(id);showBag();save({bag:[...bag]});
  });
- el.addEventListener('click',e=>{const b=e.target.closest('.ui-world-take');if(!b)return;const id=b.dataset.itemId;if(bag.has(id))bag.delete(id);else bag.add(id);showBag();save({bag:[...bag]})})}
+ el.addEventListener('click',e=>{const b=e.target.closest('.ui-world-take');if(!b)return;takeItem(b.dataset.itemId)})}
 const kept=load();
 bindFavs(el,say,kept,save);
 if(bagList){for(const b of takeBtns())if(Array.isArray(kept.bag)&&kept.bag.includes(b.dataset.itemId))bag.add(b.dataset.itemId);if(bag.size)showBag()}
@@ -3388,7 +3525,7 @@ const close=()=>{
 const focusSpot=a=>{allCategories();setFloor(a.closest(".ui-floor").dataset.floor);const zoom=Math.max(z,2);go(Number(a.dataset.x),Number(a.dataset.y)+lift()*z/zoom,zoom)};
 view.addEventListener("pointerdown",e=>{if(e.button!==0)return;pts.set(e.pointerId,[e.clientX,e.clientY]);if(pts.size===1)moved=0;else moved=9;el.dataset.drag=""});
 view.addEventListener("pointermove",e=>{const p=pts.get(e.pointerId);if(!p)return;if(pts.size===1){const dx=e.clientX-p[0],dy=e.clientY-p[1];moved+=Math.abs(dx)+Math.abs(dy);if(moved>8){follow=false;if(!view.hasPointerCapture(e.pointerId))view.setPointerCapture(e.pointerId)}fx-=dx/z;fy-=dy/z;apply()}else if(pts.size===2){const q=[...pts].find(([id])=>id!==e.pointerId)[1],d0=Math.hypot(p[0]-q[0],p[1]-q[1]),d1=Math.hypot(e.clientX-q[0],e.clientY-q[1]);moved+=9;if(d0)z*=d1/d0;apply()}p[0]=e.clientX;p[1]=e.clientY});
-const end=e=>{const tapping=pts.has(e.pointerId)&&pts.size===1&&moved<=8&&e.type==="pointerup"&&view.contains(e.target)&&!e.target.closest("a,button,input");pts.delete(e.pointerId);if(!pts.size)delete el.dataset.drag;if(tapping&&walk&&!confirmMove){const f=floor(),r=f.getBoundingClientRect();walk((e.clientX-r.left)*Number(f.dataset.w)/r.width,(e.clientY-r.top)*Number(f.dataset.h)/r.height)}};
+const end=e=>{const tapping=pts.has(e.pointerId)&&pts.size===1&&moved<=8&&e.type==="pointerup"&&view.contains(e.target)&&!e.target.closest("a,button,input,[data-fire-id]");pts.delete(e.pointerId);if(!pts.size)delete el.dataset.drag;if(tapping&&walk&&!confirmMove){const f=floor(),r=f.getBoundingClientRect();walk((e.clientX-r.left)*Number(f.dataset.w)/r.width,(e.clientY-r.top)*Number(f.dataset.h)/r.height)}};
 addEventListener("pointerup",end);addEventListener("pointercancel",end);view.addEventListener("lostpointercapture",end);
 view.addEventListener("wheel",e=>{e.preventDefault();z*=e.deltaY<0?1.1:1/1.1;apply()},{passive:false});
 el.addEventListener("click",e=>{const g=e.target.closest(".ui-world-go");if(g){e.preventDefault();shut();close();setFloor(g.dataset.goFloor,true);follow=true;lx=ly=undefined;walk(Number(g.dataset.goX),Number(g.dataset.goY));return}const l=e.target.closest(".ui-world-rows a"),a=l?[...el.querySelectorAll(".ui-spot")].find(s=>s.getAttribute("href")===l.getAttribute("href")):e.target.closest(".ui-spot,.ui-actor");if(e.target.closest(".ui-world-rows a,[data-me],[data-pick-open]"))shut();if(a){e.preventDefault();if(l)moved=0;if(e.detail!==0&&moved>8){moved=0;return}const id=a.getAttribute("href").slice(1);if(!l){const sg=a.dataset.sign!==undefined,two=a.dataset.flip;if(sg||two!==undefined){if(a.dataset.own===undefined)a.dataset.own=a.textContent;const cur=a.dataset.show||(sg?"":"label"),next=sg?(cur===""?"label":cur==="label"&&two?"flip":""):(cur==="label"?"flip":"label");if(next)a.dataset.show=next;else delete a.dataset.show;a.textContent=next==="flip"?two:a.dataset.own}}open(id);history.replaceState(null,"","#"+id);if(unified)unified.dispatchEvent(new Event("world-location"));if(a.dataset.x!==undefined){focusSpot(a);if(!confirmMove)walk(Number(a.dataset.x),Number(a.dataset.y))}}else if(e.target.closest(".ui-sheet-close")){e.preventDefault();close()}});
@@ -3398,6 +3535,10 @@ el.addEventListener("change",e=>{if(e.target.name&&e.target.name.endsWith("-floo
 if(typeof ResizeObserver!=="undefined")new ResizeObserver(apply).observe(view);
 const fromHash=()=>{const hash=location.hash.slice(1),a=hash&&el.querySelector(`.ui-spot[href="#${CSS.escape(hash)}"],.ui-actor[href="#${CSS.escape(hash)}"]`);if(a){open(hash);if(a.dataset.x!==undefined)focusSpot(a)}else open(null)};
 addEventListener("hashchange",fromHash);home();fromHash();
+// Behaviors consume the same controller instead of copying the camera, movement or inventory.
+el.world={floor,where:()=>walk.where?.(),load,save,close,
+ open(id){shut();open(id);const mark=[...el.querySelectorAll('.ui-spot,.ui-actor')].find(a=>a.getAttribute('href')==='#'+id);if(mark?.dataset.x!==undefined)focusSpot(mark);history.replaceState(null,'','#'+id);if(unified)unified.dispatchEvent(new Event('world-location'));},
+ bag:{has:id=>bag.has(id),take:takeItem}};
 return el}
 export function bindWorlds(root=document){return[...root.querySelectorAll("[data-ui-world]")].map(el=>el.hasAttribute("data-js")?el:el.dataset.uiWorld==="shots"?bindShots(el):bindMap(el))}
 globalThis.webUiWorld={fitZoom,clampFocus,travelSeconds,minutesUntil,boardClock,boardSeconds,bindBoard,gaugeState,gaugeCells,clockLabel,utcOffsetLabel,zoneOffset,cleanMessage,motionWalk,motionSample,motionRoute,routeSample,gridPath,gridRoute,direction,cleanAvatar,bindWorlds};
@@ -3574,7 +3715,11 @@ export function bindWorldRpg(el){
  // Both formats use the same v1 named fields. Zero flags are omitted from JSON.
  const scalarWidths={stamina:12,exp:24,gold:24,hp:12,mp:12,seed:32,quizIdx:8,boughtCount:16,healedCount:16};
  const mapBagButtons=[...el.querySelectorAll(".ui-sheet-item .ui-world-take")];
- const bagButtons=mapBagButtons.filter(b=>b.dataset.itemId.startsWith(wid+"-spot-"));
+ // A floor-scoped RPG saves only its own items. New educational floors must not change old spell layouts.
+ const gameSpotIds=new Set([...el.querySelectorAll('.ui-floor')].filter(f=>!rpg.floors||rpg.floors.includes(f.dataset.floor))
+  .flatMap(f=>[...f.querySelectorAll('.ui-spot,.ui-actor')].map(a=>a.getAttribute('href').slice(1))));
+ const bagButtons=mapBagButtons.filter(b=>b.dataset.itemId.startsWith(wid+"-spot-")&&gameSpotIds.has(b.dataset.itemId));
+ const savedBagIds=new Set(bagButtons.map(b=>b.dataset.itemId));
  const groups={
   surveyed:shared?.stations??[],schoolSolved:shared?.lessons??[],talked:Object.keys(rpg.npcs),looted:Object.keys(rpg.loot),defeated:Object.keys(rpg.enemies),
   quizSolved:rpg.legacyQuizPrompts||rpg.quizzes.map(q=>q.prompt),visitedFloors:[...el.querySelectorAll("input[name$='-floor']")].map(b=>b.value),
@@ -3675,7 +3820,7 @@ export function bindWorldRpg(el){
   const {bag,...adventure}=next;
   Object.assign(state,adventure);
   syncCityItems();syncDragon?.();
-  for(const button of mapBagButtons)if(!button.dataset.itemId.startsWith(wid+"-spot-")&&button.getAttribute("aria-pressed")==="true")bag.add(button.dataset.itemId);
+  for(const button of mapBagButtons)if(!savedBagIds.has(button.dataset.itemId)&&button.getAttribute("aria-pressed")==="true")bag.add(button.dataset.itemId);
   el.dispatchEvent(new CustomEvent("world-restore-bag",{detail:bag}));
   renderHud();
  };
@@ -6191,8 +6336,10 @@ bindDetectiveWorlds();
 
 def world_game_modules(specs, records_url: str) -> str:
     """Include each game module once across the worlds sharing a document."""
-    enabled = {key for spec in specs for key in ("rpg", "rescue", "detective") if spec.get(key)}
+    enabled = {key for spec in specs for key in ("rpg", "rescue", "detective", "education") if spec.get(key)}
     modules = []
+    if "education" in enabled:
+        modules.append(EDUCATION_JS)
     if "rpg" in enabled:
         modules.append(rpg_module(records_url))
     if enabled & {"rescue", "detective"}:
@@ -7703,24 +7850,7 @@ def _osaka_detective_spec() -> dict[str, Any]:
 
 
 EXAMPLES.update({
-    "school": {
-        "schema": WORLD_SCHEMA, "id": "school", "title": "School (prototype)", "zoom_max": 4,
-        "avatars": ["🙂", "😎", "🤓", "🐱", "🐶", "🐰", "🦊", "🐼", "🐸", "🦄", "🐙", "🌸", "⭐", "🍎", "⚽", "🚀", "先生", "A"],
-        "tools": {"🗺️": {"label": "見どころ", "label_en": "Highlights", "spots": ["classroom-board", "flowers"]},
-                  "🏫": {"label": "学校", "label_en": "School", "body": "教室と校庭があります。フッターの🛗で行き来できます。"}},
-        "board": {"title": "INFO", "items": [
-            {"text": "朝の会", "at": "08:40"}, {"text": "1時間目", "at": "09:00"}, {"text": "給食", "at": "12:20"},
-            {"text": "下校", "at": "15:30"}, {"text": "今日の授業", "gauge": {"from": "09:00", "to": "15:30"}}]},
-        "floors": [
-            classroom_floor(),
-            {"id": "yard", "label": "校庭", "width": 640, "height": 448,
-             "spots": [{"id": "bar", "x": 160, "y": 128, "label": "鉄棒", "body": "ここで体を動かします。"},
-                       {"id": "flowers", "x": 480, "y": 96, "label": "花だん", "body": "季節の花が咲いています。"}],
-             "actors": [{"id": "kid", "emoji": "🧒", "label": "こども", "body": "走り回っています。", "speed": 48},
-                        {"id": "dog", "emoji": "🐩", "label": "校庭のプードル", "body": "鉄棒のそばで振り返る。鼻先が向いた右手の花だんには、季節の花が咲いている。", "speed": 64},
-                        {"id": "bird", "emoji": "🐦", "label": "とり", "body": "屋根にとまっています。", "speed": 32}],
-             "player": {"emoji": "🙂", "x": 320, "y": 320, "speed": 96}}],
-    },
+    "school": school_example(classroom_floor, _floor_kit, WORLD_SCHEMA),
     "overworld": _overworld_spec(),
     "cities": {
         "schema": WORLD_SCHEMA, "id": "cities", "title": "Parallel cities", "zoom_max": 4, "names": "dots", "mark_scale": [1.5, 1.5],
@@ -7732,7 +7862,7 @@ EXAMPLES.update({
                   "🚉": {"label": "東京駅", "label_en": "Tokyo Station",
                          "spots": ["tokyo-marunouchi-n", "tokyo-marunouchi-c", "tokyo-marunouchi-s", "tokyo-yaesu-n", "tokyo-yaesu-c", "tokyo-yaesu-s"]}},
         "board": {"title": "PARALLEL", "items": [{"text": "実在の街の、もうひとつの姿"}, {"text": "🛗で街を行き来"}, {"text": "歩いて駅から駅へ"}]},
-        "floors": [{"id": "tokyo", "label": "Parallel Tokyo", "place": {"points": _TOKYO_POINTS, "meters": 32, "links": _TOKYO_LINKS, "marks": _CITY_MARKS, "always_named": ["exit"]}},
+        "floors": [{"id": "tokyo", "label": "Parallel Tokyo", "place": {"points": tokyo_points(_TOKYO_POINTS), "meters": 32, "links": _TOKYO_LINKS, "marks": _CITY_MARKS, "always_named": ["exit"], "actors": tokyo_actors()}},
                    {"id": "london", "label": "Reverse London",
                     "place": {"points": _LONDON_POINTS + _LONDON_ADVENTURE_POINTS, "meters": 150, "links": _LONDON_LINKS, "rivers": [_THAMES], "marks": _CITY_MARKS,
                               "actors": [
@@ -7746,6 +7876,7 @@ EXAMPLES.update({
                               "scatter": {"kind": "shadow", "every": 8, "seed": 7}, "marks": _CITY_MARKS}}],
         "rescue": _paris_rescue_spec(),
         "detective": _osaka_detective_spec(),
+        "education": tokyo_profile(),
         "rpg": {**_cities_rpg(), "floors": ["london"]},              # 🎮 the game is Reverse London's: Tokyo, Paris and Osaka keep their own bars
     },
     "nagoya": _nagoya_spec(),
@@ -8078,6 +8209,34 @@ def _floors(page, cam, tmp):
     cam.hold(600)
 
 
+@scene("quest")
+def _quest(page, cam, tmp):
+    """Educational RPG loop: pick up a dropped item on contact, talk to the teacher, open a quiz chest, check 🏆 study log and visit the lab."""
+    choose(page, "🤓")
+    cam.hold(400)
+    tap(page, cam, 10, 14)                      # walk right below dropped 📝 観察メモ
+    key(page, cam, "ArrowUp")                   # step onto (10, 13) -> auto-pickup on contact!
+    cam.hold(900)
+    page.click(".ui-talk-close:visible")
+    tap(page, cam, 6, 4)                        # walk right below 👩‍🏫 teacher -> item-aware contact dialogue!
+    cam.hold(900)
+    page.click(".ui-talk-next:visible")
+    cam.hold(900)
+    page.click(".ui-talk-close:visible")
+    tap(page, cam, 10, 3)                       # walk right below 🎁 quiz chest -> open quiz via contact action!
+    cam.hold(800)
+    page.click(".ui-talk-act:visible")
+    cam.hold(800)
+    page.click('#school-spot-classroom-chest [data-quiz-choice="0"]')
+    cam.hold(1100)
+    page.click(".ui-sheet-close:visible")
+    cam.hold(400)
+    more(page, cam, "progress", 1200)
+    page.keyboard.press("Escape")
+    page.select_option(".ui-world-goto", "lab")
+    cam.hold(900)
+
+
 @scene("lands", world="overworld")
 def _lands(page, cam, tmp):
     """Lands side by side: the 🛗 pulldown travels from land to land (swapped objects, nothing else), then walk to the castle town by its ☰ row."""
@@ -8165,6 +8324,28 @@ def _tokyo(page, cam, tmp):
     sign(page, cam, "tokyo", "tokyo-concourse", 2)
     spot(page, cam, "tokyo", "tokyo-kanda")
     cam.zoom(PLAYER, factor=1.6, hold_ms=1200)
+
+
+@scene("patrol", world="cities", width=560, height=720)
+def _patrol(page, cam, tmp):
+    """Tokyo's shared learning contract: a receipt, a keyed quiz, its safe and the progress report."""
+    choose(page, "🗼")
+    cam.hold(600)
+    spot(page, cam, "tokyo", "tokyo-hibiya", 600)
+    cam.until("() => document.querySelector('.ui-spot[href=\"#cities-spot-tokyo-hibiya\"]').hasAttribute('data-collected')")
+    cam.hold(700)
+    if page.is_visible(".ui-talk"):
+        page.click(".ui-talk-close")
+    spot(page, cam, "tokyo", "tokyo-kanda", 700)
+    cam.until("() => !document.querySelector('.ui-talk').hidden")
+    page.click(".ui-talk-next")
+    cam.hold(600)
+    page.click(".ui-talk-act")
+    cam.hold(700)
+    page.click('#cities-spot-tokyo-kanda [data-quiz-choice="0"]')
+    cam.hold(900)
+    page.click(".ui-sheet-close:visible")
+    more(page, cam, "progress", 1400)
 
 
 @scene("london", world="cities", width=560, height=720)
