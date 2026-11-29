@@ -424,7 +424,8 @@ class SchoolTests(unittest.TestCase):
         path.write_text(W.world_document(W.example_data("cities")), encoding="utf-8")
         page = self.open(path=path)
         self.start(page, "🧳")
-        self.assertEqual(page.eval_on_selector_all(".ui-world-goto option", "els => els.map(e => e.value)"), ["tokyo", "london", "paris", "osaka", "nagoya"])
+        # 🏯 Holy Nagoya is its own world now (example_data("nagoya"), its own 🛗 area in the shell), no longer a floor of the cities.
+        self.assertEqual(page.eval_on_selector_all(".ui-world-goto option", "els => els.map(e => e.value)"), ["tokyo", "london", "paris", "osaka"])
         page.select_option(".ui-world-goto", "london")
         sign = '.ui-floor[data-floor="london"] .ui-spot[data-flip]'
         face = lambda: page.eval_on_selector(sign, "e => [e.textContent, e.dataset.show || '', getComputedStyle(e).fontSize]")    # noqa: E731
@@ -662,6 +663,7 @@ CITY_WALK = ("fl => new Promise(done => { const p = document.querySelector(`.ui-
              " const step = () => { const s = p.style, x = parseFloat(s.getPropertyValue('--px')), y = parseFloat(s.getPropertyValue('--py')); seen.push([x, y]);"
              " if ((Math.abs(x - +p.dataset.targetX) < .01 && Math.abs(y - +p.dataset.targetY) < .01) || performance.now() - t0 > 30000) done(seen);"
              " else requestAnimationFrame(step) }; requestAnimationFrame(step) })")      # every frame of the walk, until the player stands at its target
+RPG_CARD_OPEN = "() => [...document.querySelectorAll('.ui-rpg-overlay')].some(e => !e.hidden)"
 CITY_TOP = ("sel => { const a = document.querySelector(sel), r = a.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2,"
             " e = document.elementFromPoint(x, y); return {self: !!e && (e === a || a.contains(e)), sheet: !!e?.closest('.ui-sheet'),"
             " what: (e?.closest('.ui-spot,.ui-sheet-item,.ui-world-dpad,.ui-world-side,.ui-player')?.textContent || e?.className || '').trim().slice(0, 24), x, y} }")
@@ -1026,6 +1028,13 @@ class CitiesTests(unittest.TestCase):
                         page.wait_for_timeout(100)
                         page.evaluate(CITY_WALK, fl)
                         self.assertEqual(city_cell(page.evaluate(CITY_POS, fl), tile), n if free else (cx, cy))
+                        # A step beside a talker (Reverse London's 🕵️ Arthur, Osaka's 👮 chief) opens their card, which holds the arrows
+                        # until it is closed: the contact watch ticks every ~110 ms, so give it time, then close the card as a player would.
+                        page.wait_for_timeout(250)
+                        if page.evaluate(RPG_CARD_OPEN):
+                            page.keyboard.press("Escape")
+                            self.assertFalse(page.evaluate(RPG_CARD_OPEN), "Escape closes the card")
+                            page.focus(".ui-world-view")
                 water = [c for c in W.world_reach(blocked, city_cell([f["player"]["x"], f["player"]["y"]], tile))
                          if c[1] + 1 < len(blocked) and blocked[c[1] + 1][c[0]] == "1"]                  # a free tile with water just below it
                 if not water:
@@ -1242,7 +1251,9 @@ class CitiesTests(unittest.TestCase):
             self.assertEqual(sizes.count("0px"), len(sizes) - len(near), "only the spot the player stands by shows its name")
             self.assertEqual(sorted(page.eval_on_selector_all(f"{plain}[data-near]", "els => els.map(e => e.textContent)")), near)
             marks = page.eval_on_selector_all(plain, "els => els.map(e => [e.dataset.category, getComputedStyle(e, '::before').content, getComputedStyle(e, '::before').transform])")
-            self.assertEqual({(c, m) for c, m, _ in marks}, {("terminus", '"🚆"'), ("station", '"🚉"')})   # the emoji, not the dot; London is its transport
+            # The emoji, not the dot: London is its transport, and Reverse London's game (talkers, items, dragons, foes) marks its own spots.
+            self.assertEqual({(c, m) for c, m, _ in marks}, {(s["category"], f'"{W._CITY_MARKS[s["category"]]}"') for s in london["spots"] if not s.get("sign")})
+            self.assertEqual({c for c, _, _ in marks}, {"terminus", "station", "npc", "item", "dragon", "battle"})
             self.assertEqual({t for _, _, t in marks}, {"matrix(1.5, 0, 0, 1.5, 0, 0)"})                                                           # mark_scale [1.5, 1.5]
             marker = f'{CITY_FLOOR.format("london")} .ui-spot[href="#cities-spot-london-charing-cross"]'
             self.menu(page, "spots")
