@@ -86,14 +86,16 @@ const spaces=JSON.parse(shell.dataset.worldSpaces);   // [[route, scene, label]]
 const menu=shell.querySelector('#world-switcher');
 const cities=shell.querySelector('#cities-map');
 const cityFloors=spaces.filter(([,scene])=>scene==='cities').map(([name])=>name);
-const favorites=shell.querySelector('#world-favorites');
 const linked=new Map(spaces.map(([name,scene,label])=>[name,{scene,label}]));
-function route(){
- const hash=location.hash.slice(1), spot=document.getElementById(hash);
- const inside=spot?.closest('[data-world-space]')?.dataset.worldSpace;
+// 🧭 the area a #name is in (an area itself, a spot of a world, a point of a city) and, for a city, its point
+function where(hash){
+ const inside=document.getElementById(hash)?.closest('[data-world-space]')?.dataset.worldSpace;
  const cityPoint=inside==='cities'?cities.querySelector('.ui-floor a[href="#'+CSS.escape(hash)+'"]'):null;
  const floor=cityPoint?.closest('.ui-floor')?.dataset.floor;
- const name=linked.has(hash)?hash:inside==='cities'?(floor||'tokyo'):spaces.find(([,scene])=>scene===inside)?.[0]||'world';
+ return {name:linked.has(hash)?hash:inside==='cities'?(floor||'tokyo'):spaces.find(([,scene])=>scene===inside)?.[0]||'world',cityPoint};
+}
+function route(){
+ const {name,cityPoint}=where(location.hash.slice(1));
  const entry=linked.get(name),scene=entry.scene;
  shell.dataset.worldRoute=name;
  for(const panel of panels)panel.hidden=panel.dataset.worldSpace!==scene;
@@ -120,19 +122,25 @@ shell.addEventListener('change',e=>{
  if(radio&&!radio.checked){radio.checked=true;radio.dispatchEvent(new Event('change',{bubbles:true}));}
  here();
 },true);
-function listFavorites(){
- const links=new Map();
- for(const a of shell.querySelectorAll('.ui-world-favs a')){
-   const href=a.getAttribute('href');
-   if(links.has(href))continue;
-   const link=document.createElement('a');link.href=href;
-   link.textContent=a.textContent.trim().replace(/🛗$/, '').trim();
-   links.set(href,link);
- }
- favorites.replaceChildren(...(links.size?[...links.values()]:['まだありません']));
+// ⭐ One ⭐: each world keeps its own stars (its ☰ ☆) and the shell lays them under the header's ⭐ (ui-chrome-fav) as "area › place".
+// A ★ taken off there (one the header listed) is taken off in the world too; the worlds' own ⭐ lists stay hidden.
+const told=new Map(),header=document.querySelector('[data-ui-chrome] .ui-world-favs'),hashes=()=>new Set([...header.querySelectorAll('a')].map(a=>a.hash));
+let listed=header?hashes():new Set();   // what the header lists: a ★ gone from it was taken off there
+const star=(href,label,on)=>document.dispatchEvent(new CustomEvent('ui-chrome-fav',{detail:{href,label,on}}));
+const words=a=>[...a.childNodes].filter(n=>!n.classList?.contains('ui-world-arrow')).map(n=>n.textContent).join('').trim().replace(/🛗$/,'').trim();   // the place, not the way to it
+function tellStars(){
+ const now=new Map();
+ for(const a of shell.querySelectorAll('.ui-world-favs a')){const href=a.getAttribute('href');
+  if(!now.has(href))now.set(href,linked.get(where(href.slice(1)).name).label+' › '+words(a))}
+ for(const[href,label]of now)if(!told.has(href))star(href,label,true);
+ for(const href of told.keys())if(!now.has(href))star(href,'',false);
+ told.clear();for(const[href,label]of now)told.set(href,label);
 }
-const observe=new MutationObserver(listFavorites);
+const observe=new MutationObserver(tellStars);
 for(const list of shell.querySelectorAll('.ui-world-favs'))observe.observe(list,{childList:true});
+if(header)new MutationObserver(()=>{const now=hashes();
+ for(const href of told.keys())if(listed.has(href)&&!now.has(href))[...shell.querySelectorAll('.ui-world-favs a')].find(a=>a.getAttribute('href')===href)?.parentElement.querySelector('.ui-world-star')?.click();
+ listed=now}).observe(header,{childList:true});
 for(const panel of menu.querySelectorAll('details')){
  panel.addEventListener('toggle',()=>{if(panel.open)for(const other of menu.querySelectorAll('details[open]'))if(other!==panel)other.open=false;});
  panel.addEventListener('click',e=>{if(e.target.closest('a'))panel.open=false;});
@@ -144,7 +152,7 @@ cities.addEventListener('change',e=>{
 });
 addEventListener('hashchange',route);
 shell.addEventListener('world-location',route);
-route();listFavorites();
+route();tellStars();
 """
 
 # 📟 One board: while the world shows, the open space's own board (TRAVEL, INFO, PARALLEL: its clock, "in N min", its gauge) stands in
@@ -266,7 +274,6 @@ def document(ui, world, maps, css_href, js_href, dialogue="", *, dragon_png, dra
     words = escape(json.dumps(site_words or {}, ensure_ascii=False, separators=(",", ":")), quote=True)   # 🌐 the site's names: they join the catalogue
     header = (f'<header class="ui-world-head" data-words="{words}"><div id="world-switcher" class="world-switcher"><nav class="ui-world-tools" aria-label="ワールド">'
               '<strong id="world-space-name">🌍 ワールド</strong>'
-              '<details><summary>⭐ お気に入り</summary><div id="world-favorites">まだありません</div></details>'
               f'<details data-world-guide><summary>📖 攻略ガイド</summary><div>{exploration_scroll_guide(world)}</div></details>'
               '</nav></div></header>')
     knowledge = json.dumps(dialogue_graph(world), ensure_ascii=False, separators=(",", ":")).replace("<", r"\u003c")

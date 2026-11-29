@@ -351,16 +351,22 @@ def test_world_shell_routes_and_shared_favorites(site, browser, width):
         expect(page.locator('#cities-map .ui-world-goto')).to_have_value('paris')
         page.go_back()
         expect(page.locator('#cities-map .ui-world-goto')).to_have_value('london')
-        page.get_by_text('⭐ お気に入り', exact=True).click()
-        expect(page.locator('#world-favorites a')).to_have_count(2)
-        page.locator('#world-favorites a[href="#cities-spot-tokyo-kanda"]').click()
+        stars = page.locator('.ui-chrome .ui-world-favs a')                  # ⭐ one ⭐: the worlds' stars under the header's, "area › place"
+        page.locator('.ui-chrome [data-menu="favorites"] > summary').click()
+        expect(stars).to_have_count(2)
+        assert stars.filter(has_text='🗼 パラレル東京 › ').count() == 1 and stars.filter(has_text='🏫 学校 › ').count() == 1
+        assert '🗼 パラレル東京 › 神田' in stars.all_inner_texts()               # the place, without the way to it (📍 ⬆️ …)
+        stars.filter(has_text='🗼 パラレル東京 › ').click()
         expect(page.locator('#cities-spot-tokyo-kanda')).to_be_visible()
         page.locator('#cities-spot-tokyo-kanda .ui-sheet-close').click()
         expect(page).to_have_url(path + '#tokyo')
         page.reload()
-        page.get_by_text('⭐ お気に入り', exact=True).click()
-        expect(page.locator('#world-favorites a')).to_have_count(2)
-        assert page.locator('#world-switcher summary').all_text_contents() == ['⭐ お気に入り', '📖 攻略ガイド']   # no ☰ or 🧰 of its own: 🛗 and 🚪 move
+        page.locator('.ui-chrome [data-menu="favorites"] > summary').click()
+        expect(stars).to_have_count(2)
+        page.locator('.ui-chrome .ui-world-favs li', has=page.locator('a', has_text='🏫 学校 › ')).locator('.ui-world-star').click()   # ★ off in the header …
+        expect(stars).to_have_count(1)
+        expect(page.locator('#school-map .ui-world-favs a')).to_have_count(0)  # … and in the school
+        assert page.locator('#world-switcher summary').all_text_contents() == ['📖 攻略ガイド']   # no ☰, 🧰 or ⭐ of its own: 🛗, 🚪 and the header's ⭐
         assert page.locator('[data-world-space]:not([hidden]) .ui-world-goto option').all_text_contents()[:3] == ['🌍 村 › 🌱 草原', '🌍 村 › 🌲 森', '🌍 村 › ⛰️ 山']
         choose('camera')
         expect(page.locator('#demo-shots')).to_be_visible()
