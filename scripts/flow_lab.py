@@ -2,7 +2,7 @@
 """🌊 流れの実験室の 🐍: 📜 TTL → 🏛️ FFSS の moniac_engine が流す → 📊 DRAgoWing の graph_figure が描く。
 
 🏛️ モニアック式の実験台も 🧠 知識の流れも同じ回路: 槽（節点）と管（辺）、値・係数は TTL。流路の指定は述語ごと。
-ページ（tools/#flow）では Pyodide が、その公開時に記録した moniac_engine.py・fixedq.py・fluids.py・dragowing.py の隣で
+ページ（tools/#flow）では別室（Web Worker）の Pyodide が、その公開時に記録した moniac_engine.py・fixedq.py・fluids.py・dragowing.py の隣で
 動かす（media/flow/python.json）。テストでは CPython が FFSS と DRAgoWing の checkout の隣で同じものを動かす。
 
 ``load(ttl)`` → 図と状態の JSON。あとは ``tick()``・``reset()``・``stimulate(槽)``・``retune(番号, 値)``・``pick(seed)``・

@@ -220,6 +220,9 @@ python -m http.server 8080 --directory .generated-site
 
 他リポジトリから組む道具（DRAgoWing のヒートマップなど）を同じ形で見るには、そのリポジトリを `.test-deps/<name>` に置いてから `--stage` します。💬 チャットの 🔌 MCP サーバーのテストは、mcp-toolcall-lab を `.test-deps/mcp-toolcall-lab` に置くと走ります（CI はコミットを固定）。置けないときは ⏸ ページのままです。生成コマンドの詳細は下の Shared asset generator entry points を参照してください。
 
+`--record` も取得済みの `.test-deps/<name>` と `.test-deps/flow/<name>` を使います。未取得なら既定ブランチを一度だけ clone して残し、実際のコミットを各 receipt に記録します。同じ実行中に参照先を取り直さず、流れの実験室とヒートマップが共有する DRAgoWing も再利用します。Pages は録画に使った同じソースで CPython・RDF・Pyodide の接続テストを通してから公開します。ローカルで別の版を試す場合は、対象の checkout を明示的にそのコミットへ切り替えてください。
+ローカルの未コミット編集は保持されます。receipt のコミット ID はその編集内容を識別しないため、公開と同じ再現性が必要な検証にはコミット済みの checkout を使います。
+
 ---
 
 ## 🧑‍🎤 About me (short)
@@ -351,7 +354,7 @@ uv run --locked --only-group browser python -m pytest tests/test_site.py -k chat
 
 ### 🌊 流れの実験室
 
-🏛️ モニアック式の実験台と 🧠 知識の流れは 1 つの回路です。📜 TTL の槽（`<urn:ffss:tank:…>`）と管（`<urn:ffss:link:…>`、`f:rate`・`f:tau`…）を、ページの中の Pyodide が 🐍 [`scripts/flow_lab.py`](scripts/flow_lab.py) を通して FFSS の `moniac_engine.py` でそのまま流し、DRAgoWing の `graph_figure` が 2D / 3D で描きます。🧠 流路になるのは述語に `f:tau`（双方向の弁）か `f:direction "forward"`（片方向、矢印）を書いた関係だけで、ほかの関係は詳細に表示します。🎛 つまみ（TTL の係数）を流しながら変えても総量は ⚖️ ±0。どの Python も公開時に記録した FFSS・DRAgoWing のもの（`media/flow/python.json`）で、💴🪙⛏️ の検証済みの回路は FFSS の TTL、📋 手続きの順序は ONTO の手順ガイドから並びます。
+🏛️ モニアック式の実験台と 🧠 知識の流れは 1 つの回路です。📜 TTL の槽（`<urn:ffss:tank:…>`）と管（`<urn:ffss:link:…>`、`f:rate`・`f:tau`…）を、ページの別室（Web Worker）の Pyodide が 🐍 [`scripts/flow_lab.py`](scripts/flow_lab.py) を通して FFSS の `moniac_engine.py` でそのまま流し、DRAgoWing の `graph_figure` が 2D / 3D で描きます。🧠 流路になるのは述語に `f:tau`（双方向の弁）か `f:direction "forward"`（片方向、矢印）を書いた関係だけで、ほかの関係は詳細に表示します。🎛 つまみ（TTL の係数）を流しながら変えても総量は ⚖️ ±0。どの Python も公開時に記録した FFSS・DRAgoWing のもの（`media/flow/python.json`）で、💴🪙⛏️ の検証済みの回路は FFSS の TTL、📋 手続きの順序は ONTO の手順ガイドから並びます。
 
 ![The flow lab in Chromium: Pyodide runs flow_lab.py beside FFSS's engine — the bench stepped, a knob turned while it flows, a tank stimulated, 3D, then concepts flowing](docs/evidence/flow-lab.gif)
 
