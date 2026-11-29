@@ -214,7 +214,9 @@ def test_flow_lab_shows_every_ffss_scene_and_every_dragowing_figure(tmp_path):
     records = rendered[PAGES.FLOW_MARKDOWN].decode()
     assert 'id="workbench"' in page and 'src="./flow/rig.mjs"' in page
     assert 'href="#records"' in page and 'href="./flow/records.md"' in page and "⏸" not in page
-    assert sorted(rendered) == sorted(["tools/#flow", PAGES.FLOW_MARKDOWN, PAGES.FLOW_RIG_JS])   # 📜 one page: the records are its #records
+    assert 'src="./flow/knowledge.mjs"' in page and 'id="knowledge-flow"' in page
+    assert b"export function parseGraph" in rendered[PAGES.KNOWLEDGE_FLOW_JS]
+    assert set(rendered) == {"tools/#flow", PAGES.FLOW_MARKDOWN, PAGES.FLOW_RIG_JS, PAGES.KNOWLEDGE_FLOW_JS}   # 📜 one page: the records are its #records
     archive = page[page.index('<div id="records">'):]
     assert archive.count('loading="lazy"') == 3 + 2 and page.count("media/flow/") == 3 + 2  # every picture waits for the scroll
     for record in (archive, records):
