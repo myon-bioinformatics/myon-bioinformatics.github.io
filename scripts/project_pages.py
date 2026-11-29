@@ -1386,7 +1386,7 @@ def render_shell(ui, panels: dict[str, tuple[bytes | None, str | None]], samples
                           r'\g<1>📽️ 工房で編集 ↗', page, count=1)
         if page and source == 'tools/heatmap/index.html':
             page = page.replace('href="https://myon-bioinformatics.github.io/tools/#image-studio"',
-                                'href="/tools/#slide-studio"')
+                                'href="#slide-studio"')                 # the same screen's view (a link that also works off the site's root)
             page = page.replace('🖼️ シーン JSON を Image Studio で開く ↗', '📽️ シーン JSON を工房で開く ↗')
             page = page.replace('Image Studio の「開く」で読み込み', '工房の「インポート → JSON」で読み込み')
         views.append({'source': source, 'document': page, 'title': place.get('label', ''), 'about': place.get('text', ''),
