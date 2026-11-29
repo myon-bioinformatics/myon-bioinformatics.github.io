@@ -120,7 +120,10 @@ export function bindWorldEducation(el){
  const maximum=[...items].reduce((v,id)=>v+xp(id),0)+[...quizzes].reduce((v,id)=>v+qxp(id),0);
  const persist=()=>api.save({education:{version:1,claimed:[...claimed],done:[...done],lessons:[...lessons]}});
  let credited=0;
- const credit=()=>{const total=points()+lessons.size,delta=total-credited;credited=total;
+ const credit=()=>{
+  const restored=[...state.schoolSolved].filter(id=>lessonIds.has(id)&&!lessons.has(id));
+  if(restored.length){for(const id of restored)lessons.add(id);credited+=restored.length;persist();}
+  const total=points()+lessons.size,delta=total-credited;credited=total;
   if(delta)state.exp+=delta;
   const fresh=[...lessons].filter(id=>!state.schoolSolved.has(id));
   if(fresh.length)state.schoolSolved=new Set([...state.schoolSolved,...fresh]);};
