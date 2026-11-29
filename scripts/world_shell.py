@@ -12,7 +12,7 @@ SPACES = {
     'london': ('cities', '🎡 Reverse London'),
     'paris': ('cities', '🥖 Fake Paris'),
     'osaka': ('cities', '🐙 せやかて大阪'),
-    'nagoya': ('nagoya', '🏯 聖地ナゴヤ'),
+    'nagoya': ('nagoya', '🏯 世界の尾張'),
     'camera': ('world', '🎬 カメラ'),
 }
 
