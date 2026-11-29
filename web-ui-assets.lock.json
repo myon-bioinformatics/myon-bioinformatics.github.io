@@ -16,15 +16,15 @@
     "tools/vendor/web-ui/css/core.css": "81ea7537174e19e967a7984be3f28e745bb93a0a69fd6a16f971be5b1b289116",
     "tools/html-import/extract.mjs": "09602fc4b02d21ed9a5981569069e92ecfd160adca421f1363aa4120dee4c072",
     "tools/worlds/world.css": "9d21c26e50611033568788e10c1dec68af201faacaf3d6637420d83ba98f97ed",
-    "tools/worlds/world.js": "eec3a42d81cd864cffa9df8a701a2cb841c201a076d56fe80d332e10d95b5548",
+    "tools/worlds/world.js": "34d4367dc57146d4db125fd391d472695a81a83fdd267bd2b75ef86b513bbdef",
     "tools/worlds/london-dragon.json": "96f1b4efbd5a900459688403900cd385bf600987e8f76023f2a7d538f9ed133b",
     "tools/worlds/london-dragon.png": "2478a91c5d1c6cb04255b8247ca879f08f6a9ba30051bdb743f14a8a4a6429a9",
-    "tools/chat/sources.json": "4e9b7d0162d31dceb3ce6c264cbcd3131859ce019fa159cf30509b2605ed36bb"
+    "tools/chat/sources.json": "ffb9d4614f768cb0d024ce0f44a5269cabe2295b280ac79c6bd6c77058e10a48"
   },
   "pages": {
     "tools/html-import/#html-import": "abbfe89c1b61bd17a3a9c434753bfa00ca4786542362941e6827fff80eae3c45",
     "tools/#maps": "77a863d300100b0486fc63134af9ef8e90d42610dae263bda786a830f373edb7",
-    "tools/#worlds": "e1b08eed379fb5ec30253d507cfdcfe9807ba932ef387c82a9b1a4e1124b7130",
+    "tools/#worlds": "dcdc448b04bb57517d6c3decc0fb10bbc959f789093768f887d1142de06a901e",
     "tools/#test-report": "ae022d7b974f06f8ae782a1bab21fed12409456588f49e3fce6d1241f6d6c8a1",
     "tools/#chat": "8ea0ec5f48f21bc5b63376aa883a220a4f89e67d0a140e275dd897c2020cc52d",
     "tools/#gif": "615676f1491197a1fda55f363ddc8405afb9281467354992f7c7b32c57fc7363"

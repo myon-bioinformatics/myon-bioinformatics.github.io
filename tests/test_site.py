@@ -11,7 +11,7 @@ import sys
 import tempfile
 from html.parser import HTMLParser
 from pathlib import Path
-from urllib.parse import urlparse
+from urllib.parse import quote, urlparse
 
 import pytest
 
@@ -1565,8 +1565,7 @@ def test_chat_compresses_with_talkcompress_and_markdown(monkeypatch):
 def test_chat_record_indexes_every_repository_and_the_page_runs_the_pinned_modules(tmp_path, monkeypatch):
     """💬 --record (the chat card's record) records observed paths and scan errors, the lab's advertised tools and TalkCompress's files;
     the page carries chat.py and exactly the installed markdown / ascii_artist / cli_args, and an index of every example."""
-    from io import BytesIO
-    from urllib.error import HTTPError
+    import gh_identity
 
     root = tmp_path / 'root'
     (root / 'api').mkdir(parents=True)
@@ -1581,23 +1580,23 @@ def test_chat_record_indexes_every_repository_and_the_page_runs_the_pinned_modul
             raise OSError('unreachable')
         return 'e' * 40
 
-    def open_tree(request, *, timeout):
-        name = request.full_url.split('/')[5]
-        assert request.full_url == f'https://api.github.com/repos/{PAGES.OWNER}/{name}/git/trees/{"e" * 40}?recursive=1'
+    def open_tree(method, path, *, timeout, transport):
+        name = path.split('/')[2]
+        assert method == 'GET' and path == f'repos/{PAGES.OWNER}/{name}/git/trees/{"e" * 40}?recursive=1'
         requests.append(name)
         if name == 'BrokenTree':
-            raise HTTPError(request.full_url, 503, 'unavailable', None, None)
+            raise gh_identity.Error('transport_error')
         if name == 'InvalidTree':
-            return BytesIO(b'{"tree": []}')
-        return BytesIO(json.dumps({'tree': [{'type': 'blob', 'path': path, 'size': size} for path, size in trees[name]],
-                                   'truncated': name == 'onto'}).encode())
+            return {'tree': []}
+        return {'tree': [{'type': 'blob', 'path': path, 'size': size} for path, size in trees[name]],
+                'truncated': name == 'onto'}
 
-    monkeypatch.setattr('urllib.request.urlopen', open_tree)
+    monkeypatch.setattr(gh_identity, 'request', open_tree)
     raw = lambda repository, commit, path: f'# {path}'.encode()
     lines = PAGES.record_chat(tmp_path / 'site', root, head=head, raw=raw)
     assert requests == [name for name in names if name != 'BrokenHead']
     assert lines == ['💬 4 repositories · 4 JSON/JSONL · 🔌 mcp-toolcall-lab ✅ eeeeeee · 🗂 TalkCompress ✅ eeeeeee', '⚠️ onto: truncated_tree',
-                     '⏸ BrokenHead: OSError', '⏸ BrokenTree: HTTPError', '⏸ InvalidTree: ValueError']
+                     '⏸ BrokenHead: OSError', '⏸ BrokenTree: Error', '⏸ InvalidTree: ValueError']
     index = json.loads((tmp_path / 'site/media/chat/index.json').read_text())
     assert [row[:2] for row in index['files']] == [['TalkCompress', 'x.jsonl'], ['mcp-toolcall-lab', 'fixtures/prompt_experiments/a.json'],
                                                    ['mcp-toolcall-lab', 'fixtures/other.json'], ['onto', 'docs/graph.json']]
@@ -1965,9 +1964,13 @@ def test_portfolio_worlds_share_one_engine_and_standalone_stays_self_contained()
     assert set(re.findall(r'value="(.)', shell.lift_options(tree, None))) == {'#'} and page.count('<select class="ui-world-goto" data-world-lift') == 1   # 🎬 the camera's world has no pull-down: the shell's
     front = PAGES._front_module()
     assert front._places == {place['route']: place['label'] for place in tree} | {'overworld-spot-real-gate': '📷 実空間×仮想'}   # 🪐 the card links the same places
-    standalone = world.world_document(world.example_data('school'))
-    assert world.world_base_css() in standalone and ui.module_script(world.WORLD_JS) in standalone
-    assert 'worlds/' not in standalone
+    for name in ('school', 'overworld', 'cities'):
+        world_data = world.example_data(name)
+        records_url = 'data:text/javascript,' + quote(ui.js_source('records.js'), safe='') if world_data.get('rpg') else ''
+        standalone = world.world_document(world_data)
+        module = world.WORLD_JS + '\n' + world.world_game_modules([world_data], records_url)
+        assert world.world_base_css() in standalone and ui.module_script(module) in standalone
+        assert 'worlds/' not in standalone and './vendor/web-ui/' not in standalone
 
 
 def test_each_panel_brings_the_rows_it_declares_to_the_screens_header():
