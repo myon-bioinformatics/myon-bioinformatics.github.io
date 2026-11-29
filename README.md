@@ -351,7 +351,7 @@ uv run --locked --only-group browser python -m pytest tests/test_site.py -k chat
 ![The flow lab in Chromium: Pyodide runs flow_lab.py beside FFSS's engine — the bench stepped, a knob turned while it flows, a tank stimulated, 3D, then concepts flowing](docs/evidence/flow-lab.gif)
 
 ```sh
-uv run --locked --only-group test python -m pytest tests/test_flow_lab.py                          # 🐍 CPython（.test-deps/ に FFSS・DRAgoWing）
+uv run --locked --only-group test python -m pytest tests/test_flow_lab.py                          # 🐍 CPython（.test-deps/flow/ に FFSS・DRAgoWing）
 uv run --locked --only-group browser python -m pytest tests/test_flow_lab.py -k chromium          # 🎞 test-results/flow/flow-lab-<UTC>.gif（CHAT_MIRROR=DIR で通信なし）
 ```
 

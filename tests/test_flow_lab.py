@@ -1,6 +1,6 @@
 """🌊 flow_lab.py（流れの実験室の 🐍）を CPython で: FFSS の moniac_engine と DRAgoWing の graph_figure の隣で、ページと同じ呼び方。
 
-🏛️ 実験台も 🧠 概念も同じ槽と管: 総量は ⚖️ ±0、🎛 つまみで変えても、2D / 3D でも同じ。CI は .test-deps/ に main を checkout する。
+🏛️ 実験台も 🧠 概念も同じ槽と管: 総量は ⚖️ ±0、🎛 つまみで変えても、2D / 3D でも同じ。CI は .test-deps/flow/ に checkout する。
 """
 import importlib
 import json
@@ -11,9 +11,9 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-DEPS = [ROOT / ".test-deps" / name for name in ("FluidFullSpeedSimulation", "DRAgoWing")]
+DEPS = [ROOT / ".test-deps" / "flow" / name for name in ("FluidFullSpeedSimulation", "DRAgoWing")]   # flow/: not a tool to stage
 pytestmark = pytest.mark.skipif(not all((d / ".git").exists() for d in DEPS),
-                                reason="🌊 needs the FFSS and DRAgoWing checkouts CI makes in .test-deps")
+                                reason="🌊 needs the FFSS and DRAgoWing checkouts CI makes in .test-deps/flow")
 FIXTURE = Path(__file__).parent / "fixtures" / "onto_knowledge_flow.ttl"
 
 
