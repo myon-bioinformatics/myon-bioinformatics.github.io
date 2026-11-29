@@ -871,6 +871,27 @@ class CitiesTests(unittest.TestCase):
     def test_every_spot_on_a_desktop(self):
         self.sweep("desktop")
 
+    def test_paris_marker_accepts_click_immediately_after_sheet_closes(self):
+        page = self.open("desktop")
+        self.start(page)
+        self.show(page, "paris")
+        self.menu(page, "spots")
+        sheet = "#cities-spot-paris-saint-marcel"
+        page.click(f'.ui-world-spots[data-floor="paris"] a[href="{sheet}"]')
+        page.wait_for_selector(sheet, state="visible")
+        page.evaluate(CITY_WALK, "paris")
+        self.still(page)
+        page.click(f"{sheet} .ui-sheet-close")
+
+        # Click the marker where it is now, not after Playwright waits for a stable box.
+        marker = f'{CITY_FLOOR.format("paris")} .ui-spot[href="{sheet}"]'
+        hit = page.evaluate(CITY_TOP, marker)
+        self.assertTrue(hit["self"], hit)
+        page.mouse.click(hit["x"], hit["y"], delay=40)
+        page.wait_for_selector(sheet, state="visible", timeout=3000)
+        self.assertEqual(page.evaluate("location.hash"), sheet)
+        self.assertEqual(self.errors, [])
+
     def test_every_sign_shows_its_faces(self):
         """A sign is a dot until touched; then its text; then its second face if it has one (nogard 🐉); then the dot again."""
         for size in SIZES:
@@ -1038,23 +1059,21 @@ class CitiesTests(unittest.TestCase):
         self.assertEqual(self.errors, [])
 
     def test_shimbashi_sheet_keeps_the_player_visible_at_the_map_edge(self):
+        spot = next(s for s in CITIES["floors"][0]["spots"] if s["id"] == "tokyo-shimbashi")
         for size in SIZES:
             page = self.open(size)
             self.start(page)
-            for spot in CITIES["floors"][0]["spots"]:
-                self.menu(page, "spots")
-                page.click(f'.ui-world-spots[data-floor="tokyo"] a[href="#cities-spot-{spot["id"]}"]')
-                page.evaluate(CITY_WALK, "tokyo")
-                self.still(page)
-                if spot["id"] == "tokyo-shimbashi":
-                    notes = []
-                    if page.evaluate(CITY_TOP, f"{CITY_FLOOR.format('tokyo')} .ui-player")["sheet"]:
-                        notes.append("⚠️ シートが🧳を隠す")
-                    self.shot(page, "sheet", "tokyo", spot["id"], spot["label"], notes)
-                    with self.subTest(size=size):
-                        self.assertEqual(notes, [])
-                    break
-                page.click(".ui-sheet-close:visible")
+            self.menu(page, "spots")
+            page.click('.ui-world-spots[data-floor="tokyo"] a[href="#cities-spot-tokyo-shimbashi"]')
+            page.evaluate(CITY_WALK, "tokyo")
+            self.still(page)
+            self.assertTrue(page.is_visible("#cities-spot-tokyo-shimbashi"))
+            notes = []
+            if page.evaluate(CITY_TOP, f"{CITY_FLOOR.format('tokyo')} .ui-player")["sheet"]:
+                notes.append("⚠️ シートが🧳を隠す")
+            self.shot(page, "sheet", "tokyo", spot["id"], spot["label"], notes)
+            with self.subTest(size=size):
+                self.assertEqual(notes, [])
             self.assertEqual(self.errors, [])
 
     def test_every_width_fits_each_city(self):
@@ -1083,7 +1102,7 @@ class CitiesTests(unittest.TestCase):
     def test_every_language_labels_the_city_tools(self):
         page = self.open("phone")
         self.start(page)
-        codes = [code for code, _ in W.WORLD_LANGS]
+        codes = [code for code, _ in W.CHROME_LANGS]
         for code in codes:
             with self.subTest(lang=code):
                 self.menu(page, "settings")
@@ -1097,6 +1116,30 @@ class CitiesTests(unittest.TestCase):
                     self.assertNotEqual(labels[0], "ホーム")
                 self.shot(page, "lang", "tokyo", code, f"🌐 {code}: {' · '.join(labels[:4])}")
                 page.keyboard.press("Escape")
+        self.assertEqual(self.errors, [])
+
+    def test_every_language_leaves_no_japanese_label_but_a_name(self):
+        """🌐 Every button, tooltip and placeholder of the village, the school and the cities reads in each of the eleven languages: a
+        label still in Japanese is only the name of something the scene shows by that name (a place, a person, a thing), which the
+        browser's own translate reads, never a button's. The text the shell writes for every scene (⭐ 🧰 📖) follows too."""
+        kana = r"[぀-ヿ]"
+        leftover = """re => { const shown = new Set(); const w = document.createTreeWalker(document.body, 4);
+            for (let t; (t = w.nextNode());) shown.add(t.nodeValue.trim());
+            const bare = s => s.replace(/^[^\\p{L}\\p{N}]+|[^\\p{L}\\p{N}]+$/gu, '');
+            return [...document.querySelectorAll('[aria-label],[title],[placeholder]')].flatMap(n => ['aria-label', 'title', 'placeholder'].map(a => n.getAttribute(a)))
+                .filter(v => v && new RegExp(re).test(v) && !shown.has(v) && ![...shown].some(s => bare(s) === bare(v))) }"""
+        for name in ("overworld", "school", "cities"):
+            path = Path(self.tmp.name) / f"{name}-lang.html"
+            path.write_text(W.world_document(W.example_data(name)), encoding="utf-8")
+            page = self.open("desktop", path=path)
+            if page.locator("[data-emoji]").count():
+                page.locator("[data-emoji]").first.click()
+            for code, _ in W.CHROME_LANGS[1:]:
+                with self.subTest(world=name, lang=code):
+                    page.evaluate("c => { for (const s of document.querySelectorAll('[data-lang]')) { s.value = c; s.dispatchEvent(new Event('change', {bubbles: true})) } }", code)
+                    self.assertEqual(page.evaluate(leftover, kana), [])
+            page.evaluate("() => { for (const s of document.querySelectorAll('[data-lang]')) { s.value = 'ja'; s.dispatchEvent(new Event('change', {bubbles: true})) } }")
+            self.assertEqual(page.evaluate("[...document.querySelectorAll('.ui-player')].map(p => p.getAttribute('aria-label'))")[:1], ["自分"])   # and back
         self.assertEqual(self.errors, [])
 
     def test_without_javascript_each_city_is_a_static_map(self):
