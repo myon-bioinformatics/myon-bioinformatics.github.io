@@ -251,7 +251,8 @@ def test_flow_lab_shows_every_ffss_scene_and_every_dragowing_figure(tmp_path):
     records = rendered[PAGES.FLOW_MARKDOWN].decode()
     assert 'id="workbench"' in page and "/flow/rig.mjs" not in page and "knowledge-" not in page   # 🏛️ one lab, no JS file of its own
     assert 'href="#records"' in page and 'href="./flow/records.md"' in page and "⏸" not in page
-    config = json.loads(page.partition('id="flow-config">')[2].partition("</script>")[0])
+    config = json.loads(page.partition('data-pylab-config>')[2].partition("</script>")[0])      # 🐍 PySaiyanWeBoo's pylab desk
+    assert config["module"] == "flow_lab" and "data-ui-pylab" in page and "bindPylab(root, {workerClient})" in page
     assert config["sources"] == "../media/flow/python.json" and config["pyodide"] == PAGES._chat().RUNTIME["pyodide"]
     assert [p["label"] for p in config["presets"]] == ["💧 水", "🪙 金", "💴 通貨", "🍜 そうめん", "🧠 概念", "🏛️ 🪙 gold"]
     assert set(rendered) == {"tools/#flow", PAGES.FLOW_MARKDOWN}                        # 📜 one page: the records are its #records
@@ -663,102 +664,6 @@ def test_door_to_door_in_chromium_with_a_gif():
     assert errors == [] and gif[:6] == b'GIF89a'
     target = ui.gif_targets(ROOT / 'test-results' / 'door-to-door', ['door-to-door-pulldown'], run_details=['timestamp'])
     target['door-to-door-pulldown'].write_bytes(gif)
-
-
-@pytest.mark.parametrize("fault", ["boot", "load", "pagehide", "messageerror", "timeout"])
-def test_flow_worker_recovers_only_after_explicit_load(tmp_path, fault):
-    """Real shared client + page controls: a lost state needs a new load, never replayed commands."""
-    import shutil
-
-    node = shutil.which("node")
-    if node is None:
-        pytest.skip("Node is required for the worker lifecycle contract")
-    shared = tmp_path / "vendor/web-ui/js"
-    shared.mkdir(parents=True)
-    shutil.copyfile(SITE / PAGES.ASSET_BASE / "js/async-task.js", shared / "async-task.js")
-    (tmp_path / "flow.mjs").write_text(PAGES.FLOW_LAB_JS, encoding="utf-8")
-    script = tmp_path / "check.mjs"
-    script.write_text(r'''
-import assert from "node:assert/strict";
-const fault = process.argv[2], events = new Map(), workers = [], urls = new Set(), intervals = new Set();
-const nativeTimeout = globalThis.setTimeout;
-globalThis.setTimeout = (fn, delay) => nativeTimeout(fn, delay === 60000 ? 5 : delay);
-globalThis.setInterval = fn => { intervals.add(fn); return fn; };
-globalThis.clearInterval = fn => intervals.delete(fn);
-globalThis.addEventListener = (name, callback) => events.set(name, callback);
-URL.createObjectURL = () => { const url = "blob:" + workers.length; urls.add(url); return url; };
-URL.revokeObjectURL = url => urls.delete(url);
-const view = JSON.stringify({graph: {data: [], layout: {}}, chart: {data: [], layout: {}}, status: "ready",
-  nodes: [], labels: [], focus: null, details: "", ttl: "experiment", knobs: []});
-let hold = false;
-globalThis.Worker = class extends EventTarget {
-  messages = []; terminated = 0; loaded = false;
-  constructor() { super(); workers.push(this); }
-  postMessage(data) {
-    this.messages.push(data);
-    const [id, name] = data;
-    if (hold && name === "tick") return;
-    const error = name === "boot" && fault === "boot" && workers.length === 1 ? "first boot failed"
-      : name === "load" && fault === "load" && workers.length === 1 ? "invalid definition"
-      : name !== "boot" && name !== "load" && !this.loaded ? "KeyError: net" : null;
-    if (name === "load" && !error) this.loaded = true;
-    queueMicrotask(() => this.dispatchEvent(new MessageEvent("message", {data: [id, error, name === "boot" ? "3.test" : view]})));
-  }
-  terminate() { this.terminated++; }
-};
-const section = {ariaBusy: "true"}, elements = new Map();
-function element(id) {
-  if (!elements.has(id)) elements.set(id, {disabled: ["run", "step", "reset", "pick", "stimulate", "dims", "load"].includes(id),
-    dataset: {}, value: "", textContent: "", closest: () => section, replaceChildren() {}, append() {}, querySelectorAll: () => [],
-    reportValidity: () => true, getAttribute: () => "false", setAttribute() {},
-    click() { if (!this.disabled) this.onclick?.(); }});
-  return elements.get(id);
-}
-const cfg = {pyodide: "https://runtime.test/", sources: "sources.json", presets: [{label: "water", ttl: "experiment"}]};
-globalThis.document = {hidden: false, documentElement: {dataset: {}},
-  getElementById: id => id === "flow-config" ? {textContent: JSON.stringify(cfg)} : element(id.slice(5)),
-  createElement: () => element("new")};
-globalThis.Option = class {};
-globalThis.Plotly = {react() {}};
-globalThis.getComputedStyle = () => ({color: "black"});
-globalThis.location = {href: "https://portfolio.test/tools/"};
-const settled = () => new Promise(resolve => setImmediate(resolve));
-await import("./flow.mjs"); await settled();
-if (!["boot", "load"].includes(fault)) {
-  assert.equal(document.documentElement.dataset.flowReady, "true");
-  hold = true;
-  element("step").click(); await settled();
-  element("reset").click(); // queued behind a request that will lose its worker
-  if (fault === "pagehide") events.get("pagehide")();
-  else if (fault === "messageerror") workers[0].dispatchEvent(new Event("messageerror"));
-  else await new Promise(resolve => nativeTimeout(resolve, 20));
-  await settled();
-}
-assert.equal(workers.length, 1, "queued operations must not create a worker after its state was lost");
-assert.equal(workers[0].terminated, 1);
-assert.equal(urls.size, 0);
-assert.equal(intervals.size, 0);
-assert.equal(document.documentElement.dataset.flowReady, undefined);
-assert.equal(section.ariaBusy, "false");
-assert.equal(element("load").disabled, false, "explicit load must remain available after failure");
-for (const name of ["run", "step", "reset", "pick", "stimulate", "dims", "target"])
-  assert.equal(element(name).disabled, true, name + " requires an initialized experiment");
-assert.match(element("status").textContent, /「定義を適用」.*最初から/);
-hold = false;
-events.get("pageshow")?.({persisted: true}); await settled();
-assert.equal(workers.length, 1, "returning to the page must not replay stateful actions");
-element("load").click(); await settled();
-assert.equal(workers.length, 2);
-assert.deepEqual(workers[1].messages.map(data => data[1]), ["boot", "load"]);
-assert.equal(document.documentElement.dataset.flowReady, "true");
-element("step").click(); await settled();
-assert.equal(workers[1].messages.at(-1)[1], "tick");
-assert.equal(element("status").textContent, "ready");
-element("run").click(); assert.equal(intervals.size, 1);
-events.get("pagehide")(); await settled();
-assert.equal(workers[1].terminated, 1); assert.equal(intervals.size, 0); assert.equal(urls.size, 0);
-''', encoding="utf-8")
-    subprocess.run([node, str(script), fault], check=True, timeout=15)
 
 
 def test_chat_worker_recovers_after_failure_and_releases_page_resources(tmp_path):
