@@ -2357,6 +2357,12 @@ WORLD_TEXT = {
     "adventure": ("冒険ステータス", "Adventure status", "Statut d'aventure", "Estado de la aventura", "Status da aventura", "حالة المغامرة", "冒险状态", "Статус приключения", "Status petualangan", "Abenteuerstatus", "Hali ya safari"),
     "notebook": ("冒険手帳（クエスト・実績・図鑑）", "Adventure notebook (quests, achievements, field guide)", "Carnet d'aventure (quêtes, succès, bestiaire)", "Cuaderno de aventura (misiones, logros, guía)", "Caderno de aventura (missões, conquistas, guia)", "دفتر المغامرة (المهام والإنجازات والدليل)", "冒险手册（任务、成就、图鉴）", "Дневник приключений (квесты, достижения, справочник)", "Buku petualangan (misi, pencapaian, ensiklopedia)", "Abenteuerbuch (Quests, Erfolge, Lexikon)", "Daftari la safari (kazi, mafanikio, viumbe)"),
     "hunt": ("この周辺で魔物をさがす", "Look for monsters nearby", "Chercher des monstres alentour", "Buscar monstruos cerca", "Procurar monstros por perto", "ابحث عن الوحوش القريبة", "在附近寻找怪物", "Искать монстров рядом", "Cari monster di sekitar", "Monster in der Nähe suchen", "Tafuta majini karibu"),
+    "rescueStatus": ("パリ消防ヒーローステータス", "Paris firefighter status", "Statut du pompier de Paris", "Estado del bombero de París", "Estado do bombeiro de Paris", "حالة إطفائي باريس", "巴黎消防员状态", "Статус пожарного Парижа", "Status pemadam Paris", "Status der Pariser Feuerwehrfigur", "Hali ya zimamoto wa Paris"),
+    "rescueJournal": ("ヒーロー手帳（ミッション・勲章・装備・緑化）", "Firefighter journal (missions, medals, gear, greening)", "Carnet du pompier (missions, médailles, équipement, végétalisation)", "Cuaderno del bombero (misiones, medallas, equipo, vegetación)", "Diário do bombeiro (missões, medalhas, equipamentos, arborização)", "دفتر الإطفائي (المهام والأوسمة والمعدات والتخضير)", "消防员手册（任务、勋章、装备、绿化）", "Дневник пожарного (задания, медали, снаряжение, озеленение)", "Jurnal pemadam (misi, medali, perlengkapan, penghijauan)", "Feuerwehrtagebuch (Einsätze, Orden, Ausrüstung, Begrünung)", "Daftari la zimamoto (misheni, medali, vifaa, upandaji mimea)"),
+    "rescueRadar": ("一番近い火災現場へ出動する", "Go to the nearest fire", "Intervenir sur le feu le plus proche", "Ir al incendio más cercano", "Ir ao incêndio mais próximo", "اتجه إلى أقرب حريق", "前往最近的火灾现场", "Выехать к ближайшему пожару", "Menuju kebakaran terdekat", "Zum nächsten Brand ausrücken", "Nenda kwenye moto ulio karibu zaidi"),
+    "detectiveStatus": ("浪速探偵ステータス", "Osaka detective status", "Statut du détective d’Osaka", "Estado del detective de Osaka", "Estado do detetive de Osaka", "حالة محقق أوساكا", "大阪侦探状态", "Статус детектива Осаки", "Status detektif Osaka", "Status des Osaka-Detektivs", "Hali ya mpelelezi wa Osaka"),
+    "detectiveJournal": ("浪速探偵手帳（事件ファイル・バッジ・どうぐ・緑化）", "Osaka detective journal", "Carnet du détective d’Osaka", "Cuaderno del detective de Osaka", "Diário do detetive de Osaka", "دفتر محقق أوساكا", "大阪侦探手册", "Дневник детектива Осаки", "Jurnal detektif Osaka", "Tagebuch des Osaka-Detektivs", "Daftari la mpelelezi wa Osaka"),
+    "detectiveRadar": ("一番近い謎・事件現場へ急行する", "Go to the nearest case", "Aller vers l’affaire la plus proche", "Ir al caso más cercano", "Ir ao caso mais próximo", "انتقل إلى أقرب قضية", "前往最近的案件现场", "Перейти к ближайшему делу", "Menuju kasus terdekat", "Zum nächsten Fall gehen", "Nenda kwenye kesi iliyo karibu zaidi"),
     "cat": ("散歩猫", "Strolling cat", "Chat en balade", "Gato paseando", "Gato passeando", "قطة تتنزه", "散步的猫", "Гуляющий кот", "Kucing jalan-jalan", "Spazierkatze", "Paka anayetembea"),
     "watchdog": ("村の番犬", "Village watchdog", "Chien de garde du village", "Perro guardián del pueblo", "Cão de guarda da vila", "كلب حراسة القرية", "村里的看门狗", "Сторожевой пёс деревни", "Anjing penjaga desa", "Dorfwachhund", "Mbwa mlinzi wa kijiji"),
     "pigeon": ("伝令バト", "Messenger pigeon", "Pigeon messager", "Paloma mensajera", "Pombo-correio", "حمامة زاجلة", "信鸽", "Почтовый голубь", "Merpati pos", "Brieftaube", "Njiwa mjumbe"),
@@ -2648,15 +2654,15 @@ def _rescue_hud_html(rescue: dict[str, Any] | None, floors: list[dict[str, Any]]
     total_q = len(rescue["quests"])
     total_fires = sum(1 for f in floors if f["id"] == rescue["floor"] for q in f.get("props", []) if q["kind"] == "fire")
     return (
-        '<div class="ui-rescue-hud" hidden aria-label="パリ消防ヒーローステータス">'
+        f'<div class="ui-rescue-hud" hidden {_wt("rescueStatus")}>'
         '<span class="ui-rpg-stat ui-rpg-hero" data-rescue-hero>🦸 Lv.1 見習い消防士</span>'
         + _hud_meter("rescue-hp", "❤️", hero["hp"])
         + _hud_meter("rescue-water", "💧", rescue["kit"]["water"], secondary=True)
         + f'<span class="ui-rpg-stat" data-rescue-fires>🔥 鎮火 0/{total_fires} (0%)</span>'
         f'<span class="ui-rpg-stat" data-rescue-medals>🪙 {hero["medals"]}</span>'
         f'<span class="ui-rpg-stat" data-rescue-gear>🚿 {rescue["kit"]["power"]} 🛡️ {rescue["kit"]["shield"]}</span>'
-        f'<button type="button" class="ui-rpg-pill" data-rescue-journal-btn aria-label="ヒーロー手帳（ミッション・勲章・装備・緑化）">📋 <span data-rescue-qcount>0/{total_q}</span></button>'
-        '<button type="button" class="ui-rpg-pill" data-rescue-radar-btn aria-label="一番近い火災現場へ出動する">🧭 <span data-rescue-radar>📍 火災へ</span></button>'
+        f'<button type="button" class="ui-rpg-pill" data-rescue-journal-btn {_wt("rescueJournal")}>📋 <span data-rescue-qcount>0/{total_q}</span></button>'
+        f'<button type="button" class="ui-rpg-pill" data-rescue-radar-btn {_wt("rescueRadar")}>🧭 <span data-rescue-radar>📍 火災へ</span></button>'
         '</div>'
     )
 
@@ -2669,15 +2675,15 @@ def _detective_hud_html(detective: dict[str, Any] | None, floors: list[dict[str,
     total_q = len(detective["quests"])
     total_shadows = sum(1 for f in floors if f["id"] == detective["floor"] for q in f.get("props", []) if q["kind"] == "shadow")
     return (
-        '<div class="ui-detective-hud" hidden aria-label="浪速探偵ステータス">'
+        f'<div class="ui-detective-hud" hidden {_wt("detectiveStatus")}>'
         '<span class="ui-rpg-stat ui-rpg-hero" data-detective-hero>🕵️‍♂️ Lv.1 見習い浪速調査員</span>'
         + _hud_meter("detective-hp", "❤️", hero["hp"])
         + _hud_meter("detective-stamina", "⚡", hero["stamina"], secondary=True)
         + f'<span class="ui-rpg-stat" data-detective-clues>🔍 解決 0/{total_shadows} (0%)</span>'
         f'<span class="ui-rpg-stat" data-detective-medals>🪙 {hero["medals"]}</span>'
         f'<span class="ui-rpg-stat" data-detective-gear>💡 {hero["wisdom"]} 🛡️ {detective["composure"]}</span>'
-        f'<button type="button" class="ui-rpg-pill" data-detective-journal-btn aria-label="浪速探偵手帳（事件ファイル・バッジ・どうぐ・緑化）">📋 <span data-detective-qcount>0/{total_q}</span></button>'
-        '<button type="button" class="ui-rpg-pill" data-detective-radar-btn aria-label="一番近い謎・事件現場へ急行する">🧭 <span data-detective-radar>📍 現場へ</span></button>'
+        f'<button type="button" class="ui-rpg-pill" data-detective-journal-btn {_wt("detectiveJournal")}>📋 <span data-detective-qcount>0/{total_q}</span></button>'
+        f'<button type="button" class="ui-rpg-pill" data-detective-radar-btn {_wt("detectiveRadar")}>🧭 <span data-detective-radar>📍 現場へ</span></button>'
         '</div>'
     )
 
@@ -3363,7 +3369,13 @@ const chars=baseChars+notes.reduce((n,note)=>n+[...note.text].length+6,0);board.
 // 🏠 asks first (the shared dialog: 🏠 goes, ✖️ stays): home resets the floor, the filter and the sheet.
 const goHome=()=>{shut();close();follow=false;allCategories();setFloor(el.querySelector('input[name$="-floor"]')?.value,true);home()};
 el.querySelector('[data-home]')?.addEventListener('click',e=>{e.preventDefault();shut();ask('🏠❓',[{glyph:'🏠',t:'home',value:true}],'home').then(v=>{if(v)goHome()})});
-const close=()=>{open(null);apply();if([...el.querySelectorAll(".ui-sheet-item")].some(i=>"#"+i.id===location.hash))history.replaceState(null,"",location.pathname+location.search+(unified?.dataset.worldRoute?'#'+unified.dataset.worldRoute:''))};
+const close=()=>{
+ const hadSheet=!!el.querySelector(".ui-sheet-item[data-open]");open(null);
+ // Removing the sheet changes the camera clamp. Settle it before the next marker click.
+ if(hadSheet)cam.style.transition="none";
+ apply();
+ if(hadSheet){cam.getBoundingClientRect();cam.style.removeProperty("transition")}
+ if([...el.querySelectorAll(".ui-sheet-item")].some(i=>"#"+i.id===location.hash))history.replaceState(null,"",location.pathname+location.search+(unified?.dataset.worldRoute?'#'+unified.dataset.worldRoute:''))};
 const focusSpot=a=>{allCategories();setFloor(a.closest(".ui-floor").dataset.floor);const zoom=Math.max(z,2);go(Number(a.dataset.x),Number(a.dataset.y)+lift()*z/zoom,zoom)};
 view.addEventListener("pointerdown",e=>{if(e.button!==0)return;pts.set(e.pointerId,[e.clientX,e.clientY]);if(pts.size===1)moved=0;else moved=9;el.dataset.drag=""});
 view.addEventListener("pointermove",e=>{const p=pts.get(e.pointerId);if(!p)return;if(pts.size===1){const dx=e.clientX-p[0],dy=e.clientY-p[1];moved+=Math.abs(dx)+Math.abs(dy);if(moved>8){follow=false;if(!view.hasPointerCapture(e.pointerId))view.setPointerCapture(e.pointerId)}fx-=dx/z;fy-=dy/z;apply()}else if(pts.size===2){const q=[...pts].find(([id])=>id!==e.pointerId)[1],d0=Math.hypot(p[0]-q[0],p[1]-q[1]),d1=Math.hypot(e.clientX-q[0],e.clientY-q[1]);moved+=9;if(d0)z*=d1/d0;apply()}p[0]=e.clientX;p[1]=e.clientY});
@@ -5681,7 +5693,7 @@ export function bindWorldDetective(el){
   const prof=item.prof;
   let foeTrick=prof.trick;
   let st=stats(),guarding=false;
-
+  let finished=false;
 
   const foeBar=detectiveEl("i",{style:"width:100%"});
   const trickMeter=detectiveEl("div",{className:"ui-rpg-meter"},foeBar);
@@ -5700,7 +5712,18 @@ export function bindWorldDetective(el){
    renderHud();
   };
 
+  // A delayed effect belongs to this encounter, not to the next card in the shared overlay.
+  const active=()=>overlay.firstElementChild===card&&!overlay.hidden;
+  const finish=()=>{
+   if(finished)return;
+   finished=true;
+   solveShadow(prof);
+   showToast(`✨【${prof.name}】のトリックを解明！街に${prof.bloom}が咲いた！ (+${prof.exp}EXP / +${prof.medals}🪙)`);
+   setTimeout(()=>{if(active())closeModal()},550);
+  };
+
   const executeTactic=tactic=>{
+   if(finished||!active())return;
    if(state.stamina<tactic.stamina){
     logEl.textContent="スタミナ⚡が足りへん！近くの茶房で休むか、たこ焼きで回復するんや！";return;
    }
@@ -5719,20 +5742,18 @@ export function bindWorldDetective(el){
    logEl.textContent=`${tactic.emoji}【${tactic.label}】！影のトリックを ${strike.unravel} 解明した！${critTxt}`;
    syncVitals();
 
-   if(foeTrick<=0){
-    solveShadow(prof);
-    showToast(`✨【${prof.name}】のトリックを解明！街に${prof.bloom}が咲いた！ (+${prof.exp}EXP / +${prof.medals}🪙)`);
-    closeModal();
-    return;
-   }
+   if(foeTrick<=0){finish();return}
 
-   const foeRoll=nextRoll();
-   const hit=detectiveContradictionHit(prof.confusion,st.pokerface,foeRoll,{guarding});
-   state.hp=Math.max(1,state.hp-hit.damage);
-   orbsWrap.replaceChildren(renderOrbs(hit.effect));
-   const guardTxt=guarding?" (ポーカーフェイスで半減！)":"";
-   logEl.textContent+=` 👤 影の幻惑が襲いかかる！ ${hit.damage} のメンタルダメージを受けた！${guardTxt}`;
-   syncVitals();
+   setTimeout(()=>{
+    if(finished||!active())return;
+    const foeRoll=nextRoll();
+    const hit=detectiveContradictionHit(prof.confusion,st.pokerface,foeRoll,{guarding});
+    state.hp=Math.max(1,state.hp-hit.damage);
+    orbsWrap.replaceChildren(renderOrbs(hit.effect));
+    const guardTxt=guarding?" (ポーカーフェイスで半減！)":"";
+    logEl.textContent=`👤 影の幻惑が襲いかかる！ ${hit.damage} のメンタルダメージを受けた！${guardTxt}`;
+    syncVitals();
+   },650);
   };
 
   const actionBtnsWrap=detectiveEl("div",{className:"ui-rpg-actions"});
@@ -5753,18 +5774,14 @@ export function bindWorldDetective(el){
      type:"button",className:"ui-rpg-btn",
      textContent:`${v.emoji} ${v.label} ×${v.count}`,
      onclick:()=>{
+      if(finished||!active())return;
       const used=useConsumable(k);
       if(used){
        if(used.logic){
         foeTrick-=used.logic;
         logEl.textContent=`${used.emoji}【${used.label}】を使用！影のトリックを ${used.logic} 解明した！`;
         syncVitals();
-        if(foeTrick<=0){
-         solveShadow(prof);
-         showToast(`✨【${prof.name}】のトリックを解明！街に${prof.bloom}が咲いた！ (+${prof.exp}EXP / +${prof.medals}🪙)`);
-         closeModal();
-         return;
-        }
+        if(foeTrick<=0){finish();return}
        }else{
         logEl.textContent=`${used.emoji}【${used.label}】を使用！バイタルを回復した！`;
         syncVitals();

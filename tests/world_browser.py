@@ -889,6 +889,27 @@ class CitiesTests(unittest.TestCase):
     def test_every_spot_on_a_desktop(self):
         self.sweep("desktop")
 
+    def test_paris_marker_accepts_click_immediately_after_sheet_closes(self):
+        page = self.open("desktop")
+        self.start(page)
+        self.show(page, "paris")
+        self.menu(page, "spots")
+        sheet = "#cities-spot-paris-saint-marcel"
+        page.click(f'.ui-world-spots[data-floor="paris"] a[href="{sheet}"]')
+        page.wait_for_selector(sheet, state="visible")
+        page.evaluate(CITY_WALK, "paris")
+        self.still(page)
+        page.click(f"{sheet} .ui-sheet-close")
+
+        # Click the marker where it is now, not after Playwright waits for a stable box.
+        marker = f'{CITY_FLOOR.format("paris")} .ui-spot[href="{sheet}"]'
+        hit = page.evaluate(CITY_TOP, marker)
+        self.assertTrue(hit["self"], hit)
+        page.mouse.click(hit["x"], hit["y"], delay=40)
+        page.wait_for_selector(sheet, state="visible", timeout=3000)
+        self.assertEqual(page.evaluate("location.hash"), sheet)
+        self.assertEqual(self.errors, [])
+
     def test_every_sign_shows_its_faces(self):
         """A sign is a dot until touched; then its text; then its second face if it has one (nogard 🐉); then the dot again."""
         for size in SIZES:
@@ -1056,23 +1077,21 @@ class CitiesTests(unittest.TestCase):
         self.assertEqual(self.errors, [])
 
     def test_shimbashi_sheet_keeps_the_player_visible_at_the_map_edge(self):
+        spot = next(s for s in CITIES["floors"][0]["spots"] if s["id"] == "tokyo-shimbashi")
         for size in SIZES:
             page = self.open(size)
             self.start(page)
-            for spot in CITIES["floors"][0]["spots"]:
-                self.menu(page, "spots")
-                page.click(f'.ui-world-spots[data-floor="tokyo"] a[href="#cities-spot-{spot["id"]}"]')
-                page.evaluate(CITY_WALK, "tokyo")
-                self.still(page)
-                if spot["id"] == "tokyo-shimbashi":
-                    notes = []
-                    if page.evaluate(CITY_TOP, f"{CITY_FLOOR.format('tokyo')} .ui-player")["sheet"]:
-                        notes.append("⚠️ シートが🧳を隠す")
-                    self.shot(page, "sheet", "tokyo", spot["id"], spot["label"], notes)
-                    with self.subTest(size=size):
-                        self.assertEqual(notes, [])
-                    break
-                page.click(".ui-sheet-close:visible")
+            self.menu(page, "spots")
+            page.click('.ui-world-spots[data-floor="tokyo"] a[href="#cities-spot-tokyo-shimbashi"]')
+            page.evaluate(CITY_WALK, "tokyo")
+            self.still(page)
+            self.assertTrue(page.is_visible("#cities-spot-tokyo-shimbashi"))
+            notes = []
+            if page.evaluate(CITY_TOP, f"{CITY_FLOOR.format('tokyo')} .ui-player")["sheet"]:
+                notes.append("⚠️ シートが🧳を隠す")
+            self.shot(page, "sheet", "tokyo", spot["id"], spot["label"], notes)
+            with self.subTest(size=size):
+                self.assertEqual(notes, [])
             self.assertEqual(self.errors, [])
 
     def test_every_width_fits_each_city(self):
