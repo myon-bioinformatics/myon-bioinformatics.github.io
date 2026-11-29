@@ -910,6 +910,23 @@ class CitiesTests(unittest.TestCase):
         self.assertEqual(page.evaluate("location.hash"), sheet)
         self.assertEqual(self.errors, [])
 
+    def test_closing_a_sign_never_opens_what_stands_beside_it(self):
+        """Walking to a sign from ☰ and closing its sheet is a choice, not an encounter: the potion chest beside London's platform sign must not
+        open behind it (the contact watch ticks every ~110 ms, so the close right after arriving used to race it)."""
+        sign = "london-platform"
+        for attempt in range(3):
+            with self.subTest(attempt=attempt):
+                page = self.open("phone")
+                self.start(page)
+                self.show(page, "london")
+                self.menu(page, "spots")
+                page.click(f'.ui-world-spots a[href="#cities-spot-{sign}"]')
+                page.evaluate(CITY_WALK, "london")
+                page.click(".ui-sheet-close:visible")
+                page.wait_for_timeout(700)                                  # more than six ticks of the contact watch
+                self.assertEqual(page.evaluate("[...document.querySelectorAll('.ui-rpg-overlay')].filter(e => !e.hidden).length"), 0)
+                self.assertEqual(self.errors, [])
+
     def test_every_sign_shows_its_faces(self):
         """A sign is a dot until touched; then its text; then its second face if it has one (nogard 🐉); then the dot again."""
         for size in SIZES:

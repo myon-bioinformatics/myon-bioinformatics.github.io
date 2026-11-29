@@ -4592,6 +4592,33 @@ export function bindWorldRpg(el){
   const nums=parts[1].split(",").map(Number);
   return nums.length===6?[nums[4],nums[5]]:null;
  };
+ // The nearest rpg spot (a chest, a talker, a foe, a dragon) within reach of a point of the floor, or null.
+ const contactAt=(f,px,py,range)=>{
+  let hit=null,hitD=Infinity;
+  for(const node of f.querySelectorAll("[data-rpg-kind]")){
+   const sid=node.getAttribute("href")?.slice(1+(wid+"-spot-").length);
+   if(!sid)continue;
+   const pos=node.classList.contains("ui-actor")?actorPos(node):[Number(node.dataset.x),Number(node.dataset.y)];
+   if(!pos)continue;
+   const d=Math.hypot(pos[0]-px,pos[1]-py);
+   if(d<=range&&d<hitD){hit=sid;hitD=d}
+  }
+  return hit;
+ };
+ // A spot's sheet (opened by a walk from ☰, by pressing its marker, or by a link) is a choice made where the hero stands: whatever is in contact
+ // there is not an encounter. Opening or closing a sheet takes the contact as already met, so a chest, a talk or a fight beside a sign never
+ // opens behind it; walking off and back (or onto it) does.
+ const settleContact=()=>{
+  const curFloor=el.querySelector("input[name$='-floor']:checked")?.value||"meadow";
+  const f=el.querySelector(`.ui-floor[data-floor="${CSS.escape(curFloor)}"]`)||el.querySelector(".ui-floor");
+  const pl=f?.querySelector(".ui-player");
+  if(!pl)return;
+  const px=parseFloat(pl.style.getPropertyValue("--px"))||Number(pl.dataset.x),py=parseFloat(pl.style.getPropertyValue("--py"))||Number(pl.dataset.y);
+  const hit=contactAt(f,px,py,(Number(f.dataset.tile)||32)*1.15);
+  if(hit)lastContactId=hit;
+ };
+ const sheetBox=el.querySelector(".ui-sheet");
+ if(sheetBox&&typeof MutationObserver!=="undefined")new MutationObserver(settleContact).observe(sheetBox,{subtree:true,attributes:true,attributeFilter:["data-open"]});
  const watch=()=>{
   if(!el.isConnected)return;
   const curFloor=el.querySelector("input[name$='-floor']:checked")?.value||"meadow";
@@ -4604,22 +4631,14 @@ export function bindWorldRpg(el){
    if(stepDist>0.5)movedSteps+=stepDist;
    prevPx=px;prevPy=py;
    const tile=Number(f.dataset.tile)||32,range=tile*1.15;
-   let hit=null,hitD=Infinity;
-   for(const node of f.querySelectorAll("[data-rpg-kind]")){
-    const sid=node.getAttribute("href")?.slice(1+(wid+"-spot-").length);
-    if(!sid)continue;
-    const pos=node.classList.contains("ui-actor")?actorPos(node):[Number(node.dataset.x),Number(node.dataset.y)];
-    if(!pos)continue;
-    const d=Math.hypot(pos[0]-px,pos[1]-py);
-    if(d<=range&&d<hitD){hit=sid;hitD=d}
-   }
+   const hit=contactAt(f,px,py,range);
    if(goTarget&&curFloor===goTarget.floor&&Math.hypot(px-goTarget.x,py-goTarget.y)<=2){
     goTarget=null;if(hit)lastContactId=hit;
    }
    const isWalking=Boolean(pl.dataset.targetX)&&Math.hypot(px-+pl.dataset.targetX,py-+pl.dataset.targetY)>2;
    const inspecting=el.querySelector(".ui-sheet-item[data-open]");
    // Looking at a place is not a new RPG encounter when its map sheet closes.
-   if(inspecting&&!isWalking&&hit)lastContactId=hit;
+   if(inspecting&&hit)lastContactId=hit;
    const blocked=Boolean(goTarget)||isWalking||!overlay.hidden||el.closest("[data-world-space][hidden]")||el.hasAttribute("data-pick")||el.hasAttribute("data-ask")||inspecting||el.querySelector(".ui-world-menu[open]");
    if(!blocked){
     if(hit){
