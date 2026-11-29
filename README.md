@@ -280,6 +280,7 @@ uv run --project ../BrowserTestKit --group pages --group browser python ../Brows
 | | |
 |---|---|
 | 📟 | 電光掲示板：`TOOLS`、時計（`hh:mm:ss`）、🧰 Tools のカード名が流れる |
+| 📟 🪐 | ワールドを開いている間は、その空間の掲示板（`TRAVEL`・`INFO`・`PARALLEL`：時計・「あと N 分」・ゲージごと）がこの位置に入り、掲示板は画面に 1 つ（`scripts/world_shell.py` の `BOARD_JS`） |
 | 🏠 | 🧰 Tools のカードへもどる |
 | ⭐ | ☰ で ☆ を付けた場所（ページや見出し）の一覧。このブラウザに保存し、どの道具のページからでも開ける |
 | ⚙️ | ⏯️ 掲示板を止める ・ 🌐 アイコンの言葉（11 言語。保存） |

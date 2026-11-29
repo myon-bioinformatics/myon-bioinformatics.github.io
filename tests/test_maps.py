@@ -1,6 +1,7 @@
 """Map sharing and persistent pins in Chromium; the exercised flow also becomes a CI GIF."""
 import base64
 import json
+import re
 import subprocess
 from urllib.parse import parse_qs, urlsplit
 
@@ -272,6 +273,33 @@ def test_city_bookmark_restores_spot_and_area(site, browser):
         expect(radio(page, 0)).to_be_checked()
     finally:
         page.close()
+
+
+@pytest.mark.parametrize('width', [390, 1280])
+def test_the_world_shows_one_board_its_own_in_the_header(site, browser, width):
+    """📟 One board on the screen: a tool shows the header's (TOOLS); while the world shows, the open space's own board (TRAVEL,
+    INFO, PARALLEL) stands in its place with its clock and "in N min", and the header's comes back for the next tool."""
+    context = browser.new_context(viewport={'width': width, 'height': 844}, is_mobile=width == 390, has_touch=width == 390)
+    page = context.new_page()
+    errors = []
+    page.on('pageerror', lambda error: errors.append(str(error)))
+    shown = """() => [...document.querySelectorAll('.ui-board')].filter(b => b.offsetParent !== null)
+                 .map(b => [b.querySelector('strong').textContent, !!b.closest('.ui-chrome')])"""
+    try:
+        page.goto(site[1] + '/tools/#gif')
+        expect(page.locator('.ui-chrome .ui-board strong:visible')).to_have_text('TOOLS')
+        for route, title in [('world', 'TRAVEL'), ('school', 'INFO'), ('tokyo', 'PARALLEL'), ('camera', 'INFO'), ('gif', 'TOOLS')]:
+            page.evaluate(f"location.hash = '#{route}'")
+            expect(page.locator('.ui-chrome .ui-board strong:visible')).to_have_text(title)
+            assert page.evaluate(shown) == [[title, True]], route
+        page.goto('about:blank')
+        page.goto(site[1] + '/tools/#school')                                  # straight into a space
+        clock = page.locator('.ui-chrome .ui-board:visible [data-clock]')
+        expect(clock).to_have_text(re.compile(r'^\d\d:\d\d:\d\d'))
+        expect(page.locator('.ui-chrome .ui-board:visible [data-at]').first).to_have_text(re.compile(r'\d'))   # "in N min" goes on
+        assert page.evaluate(shown) == [['INFO', True]] and not errors
+    finally:
+        context.close()
 
 
 @pytest.mark.parametrize('width', [390, 1280])
