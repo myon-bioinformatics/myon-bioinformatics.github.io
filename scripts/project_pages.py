@@ -1311,6 +1311,8 @@ def render_shell(ui, panels: dict[str, tuple[bytes | None, str | None]], samples
     hosted = {ui.view_name(view['source'], SHELL_PAGE): view['document'] for view in views if view['document']}   # ⚙️ ⋯ what each view declares (Ironmate's 📋 💻)
     page = add_site_chrome(page, SHELL_PAGE, chat_tool(), views=hosted, samples=samples).replace(mark, screen['html'], 1)   # 💬 the one emoji of its own: 🚪 lists every place
     page = chat_script(ui, page)                                           # after the chrome's module: the chat is bound to its box
+    page = ui.shared_modules(page, posixpath.relpath(ASSET_BASE, posixpath.dirname(SHELL_PAGE)),   # 🔗 one copy of each shipped module:
+                             tuple(posixpath.basename(a) for a in ASSETS if a.startswith('js/')))   # a view's inline copy imports the file
     icons = {'icon': '../assets/brand/favicon-32x32.png', 'touch_icon': '../assets/brand/myon-profile-icon.png'}   # 📱 the home-screen shortcut
     return ui.stamp_page_size(ui.home_label(page, '🧰 道具', **icons)).encode('utf-8')
 
