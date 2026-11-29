@@ -3715,7 +3715,10 @@ export function bindWorldRpg(el){
  // Both formats use the same v1 named fields. Zero flags are omitted from JSON.
  const scalarWidths={stamina:12,exp:24,gold:24,hp:12,mp:12,seed:32,quizIdx:8,boughtCount:16,healedCount:16};
  const mapBagButtons=[...el.querySelectorAll(".ui-sheet-item .ui-world-take")];
- // A floor-scoped RPG saves only its own items. New educational floors must not change old spell layouts.
+ // RPG-owned controls include its loot outside the configured floors, where those controls must stay disabled.
+ const rpgBagButtons=mapBagButtons.filter(b=>{const prefix=wid+"-spot-",id=b.dataset.itemId;
+  return id.startsWith(prefix)&&(rpg.loot[id.slice(prefix.length)]||dragons[id.slice(prefix.length)]);});
+ // Save fields use the configured floors. New educational floors must not change old spell layouts.
  const gameSpotIds=new Set([...el.querySelectorAll('.ui-floor')].filter(f=>!rpg.floors||rpg.floors.includes(f.dataset.floor))
   .flatMap(f=>[...f.querySelectorAll('.ui-spot,.ui-actor')].map(a=>a.getAttribute('href').slice(1))));
  const bagButtons=mapBagButtons.filter(b=>b.dataset.itemId.startsWith(wid+"-spot-")&&gameSpotIds.has(b.dataset.itemId));
@@ -4716,7 +4719,7 @@ export function bindWorldRpg(el){
   if(!nextId){showToast("🕊️ この空間には 魔物の気配はないようだ。");return}
   startBattle(nextId);
  });
- for(const b of bagButtons){
+ for(const b of rpgBagButtons){
   if(b.getAttribute("aria-pressed")!=="true")continue;
   const sid=b.dataset.itemId.slice((wid+"-spot-").length);
   if(blockedPickup(sid))b.click();
@@ -4726,7 +4729,7 @@ export function bindWorldRpg(el){
  const syncActive=()=>{
   const on=active();el.toggleAttribute("data-rpg-active",on);if(hud)hud.hidden=!on;
   for(const b of el.querySelectorAll(".ui-rpg-sheet-btn"))b.disabled=!on;
-  for(const b of bagButtons){const sid=b.dataset.itemId.slice((wid+"-spot-").length);if(rpg.loot[sid]||dragons[sid])b.disabled=!on}
+  for(const b of rpgBagButtons)b.disabled=!on;
   if(!on){goTarget=null;lastContactId="";prevPx=prevPy=null;movedSteps=0;if(!overlay.hidden)closeModal()}
  };
  el.addEventListener("click",e=>{

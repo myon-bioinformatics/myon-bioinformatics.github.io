@@ -291,7 +291,7 @@ def school_example(classroom_floor, _floor_kit, schema: str) -> dict:
     )
 
     return {
-        "schema": schema, "id": "school", "title": "School (ポートフォリオ学園)", "zoom_max": 4,
+        "schema": schema, "id": "school", "title": "School (Portfolio Academy)", "zoom_max": 4,
         "education": {"floors": ["classroom", "yard", "lab", "library", "computer-lab"]},
         "avatars": ["🙂", "😎", "🤓", "🐱", "🐶", "🐰", "🦊", "🐼", "🐸", "🦄", "🐙", "🌸", "⭐", "🍎", "⚽", "🚀", "先生", "A"],
         "tools": {
