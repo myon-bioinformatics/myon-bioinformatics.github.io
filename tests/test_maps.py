@@ -1364,6 +1364,12 @@ def test_world_favorites_keep_hidden_entries_and_remove_by_page_url(site, browse
         open_favorites()
         remove(other)
         assert saved() == set(hrefs)
+        # An off-site entry with the same path and fragment is not owned by this world.
+        offsite = f'https://example.test/tools/{hrefs[-1]}'
+        page.evaluate("""href => document.dispatchEvent(new CustomEvent('ui-chrome-fav',
+            {detail: {href, label: 'Off-site twin', on: true}}))""", offsite)
+        remove(offsite)
+        assert saved() == set(hrefs)
         # Removing a visible world entry reveals the oldest one and changes the world save once.
         remove(f'/tools/{hrefs[-1]}')
         expect(header.locator(f'a[href="{oldest}"]')).to_have_count(1)

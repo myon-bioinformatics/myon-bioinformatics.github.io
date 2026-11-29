@@ -218,9 +218,14 @@ function tellStars(replay=false){
 const observe=new MutationObserver(()=>tellStars());
 for(const list of shell.querySelectorAll('.ui-world-favs'))observe.observe(list,{childList:true,characterData:true,subtree:true});
 document.addEventListener('ui-chrome-ready',e=>{if(e.detail?.id===head?.id)tellStars(true)});
+document.addEventListener('ui-lang',()=>queueMicrotask(()=>tellStars()));
 document.addEventListener('ui-chrome-fav-remove',e=>{
- if(e.detail?.id!==head?.id)return;
- for(const a of shell.querySelectorAll(worldFavs))if(favoriteKey(a)===e.detail.href)a.parentElement.querySelector('.ui-world-star')?.click();
+ const detail=e.detail;
+ if(!head||detail?.id!==head.id||typeof detail.href!=='string')return;
+ let url;try{url=new URL(detail.href,location.href)}catch{return}
+ if(url.origin!==location.origin)return;
+ const href=favoriteKey(url);
+ for(const a of shell.querySelectorAll(worldFavs))if(favoriteKey(a)===href)a.parentElement.querySelector('.ui-world-star')?.click();
 });
 for(const panel of menu.querySelectorAll('details')){
  panel.addEventListener('toggle',()=>{if(panel.open)for(const other of menu.querySelectorAll('details[open]'))if(other!==panel)other.open=false;});
