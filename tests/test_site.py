@@ -184,6 +184,7 @@ def test_a_tools_card_shows_its_moving_sample_and_the_picture_opens_the_tool(tmp
     assert all(area['words'][ja] == list(row) for ja, *row in names if ja in {'学校', 'パラレル東京', 'カメラ', '実空間×仮想'})
     assert area['words']['せやかて大阪'] == ['Seyakate Osaka'] * 10 and area['words']['世界の尾張'] == ['World of Owari'] * 10   # a city's: its own world's (label_en)
     said, written = PAGES.tools_words(), re.compile(r'[\u3040-\u30ff\u4e00-\u9fff]')                       # 🚪 no row or heading is left in Japanese
+    assert {'マージした PR', 'GitHub の一覧'} <= set(said)                                                     # 🗓️ the weekly note's rows, whatever this week's note holds
     assert not {name for door in PAGES.front_doors() for name in (*(h.partition(' ')[2] for h in door.get('path', [])), door['label'])
                 if written.search(name) and name not in said}
     world_said = said.keys() | {row[0] for row in names}                                                    # 🛗 nor an area or a floor of the lift

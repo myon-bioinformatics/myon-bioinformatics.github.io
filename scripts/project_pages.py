@@ -213,8 +213,9 @@ def tools_words() -> dict[str, list[str]]:
     word every card's first link says), as PySaiyanWeBoo's chrome takes them: wherever a page shows one
     (the board, ☰, 🚪, a card), it reads in the visitor's language."""
     opens = {'開く': ['Open', 'Ouvrir', 'Abrir', 'Abrir', 'افتح', '打开', 'Открыть', 'Buka', 'Öffnen', 'Fungua'],
-             # 🚪 a heading of the front page that groups its rows: the weekly note's (repos_catalog.py)
-             'マージした PR': ['Merged PRs', 'PR fusionnées', 'PR fusionados', 'PRs mesclados', 'طلبات السحب المدمجة', '已合并的 PR', 'Слитые PR', 'PR yang digabung', 'Gemergte PRs', 'PR zilizounganishwa']}
+             # 🚪 the weekly note's (repos_catalog.py): the heading that groups its rows, and the link to the rest when a week has more than it lists
+             'マージした PR': ['Merged PRs', 'PR fusionnées', 'PR fusionados', 'PRs mesclados', 'طلبات السحب المدمجة', '已合并的 PR', 'Слитые PR', 'PR yang digabung', 'Gemergte PRs', 'PR zilizounganishwa'],
+             'GitHub の一覧': ['GitHub list', 'Liste GitHub', 'Lista de GitHub', 'Lista do GitHub', 'قائمة GitHub', 'GitHub 列表', 'Список на GitHub', 'Daftar GitHub', 'GitHub-Liste', 'Orodha ya GitHub']}
     return {**opens, **{ja: row for card in _front_module().PORTAL for ja, row in card.get('words', {}).items()}}
 
 
