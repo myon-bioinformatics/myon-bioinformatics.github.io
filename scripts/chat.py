@@ -975,7 +975,8 @@ def olnm_reply(text: str, index: dict | None = None) -> str:
     index = _STATE['index'] if index is None else index
     argv = text.split()
     commit = ((index or {}).get('commits') or {}).get('OneLaunchNumerousModules', 'HEAD')
-    install = _code(f'curl -fsSL https://raw.githubusercontent.com/{OWNER}/OneLaunchNumerousModules/{commit}/olnm.py -o ~/.olnm.py'
+    url = cli_args.github_links(f'{OWNER}/OneLaunchNumerousModules', ref=commit, path='olnm.py')['raw']
+    install = _code(f'curl -fsSL {url} -o ~/.olnm.py'
                     " && echo 'eval \"$(python3 ~/.olnm.py init)\"' >> ~/.bashrc", 'sh')
     if not argv or argv == ['ls']:
         counts = {}
