@@ -12,7 +12,7 @@
     "tools/vendor/web-ui/css/core.css": "81ea7537174e19e967a7984be3f28e745bb93a0a69fd6a16f971be5b1b289116",
     "tools/html-import/extract.mjs": "09602fc4b02d21ed9a5981569069e92ecfd160adca421f1363aa4120dee4c072",
     "tools/worlds/world.css": "9d21c26e50611033568788e10c1dec68af201faacaf3d6637420d83ba98f97ed",
-    "tools/worlds/world.js": "744b2f086f2332458a46ab1bba4ed5dcead6bd3545c539d7de49add19d2385eb",
+    "tools/worlds/world.js": "da4f35997922ed070ece7c9e5562d55db0d172d3e74b88826d2b9ef8b439d4c6",
     "tools/worlds/london-dragon.json": "96f1b4efbd5a900459688403900cd385bf600987e8f76023f2a7d538f9ed133b",
     "tools/worlds/london-dragon.png": "2478a91c5d1c6cb04255b8247ca879f08f6a9ba30051bdb743f14a8a4a6429a9",
     "tools/chat/sources.json": "ffb9d4614f768cb0d024ce0f44a5269cabe2295b280ac79c6bd6c77058e10a48"
@@ -20,7 +20,7 @@
   "pages": {
     "tools/html-import/#html-import": "85510c2844c80a36ef1f54467c957d89434ba78d0cefd2c7476410c6ca82d52b",
     "tools/#maps": "9589badccc5cd1326bf9120d40a5dc418b519d1480010561d9bb64524e8d80fc",
-    "tools/#worlds": "8257343ccefcdc438d058aabc196b4e08b6ded6992d08a440bd2967adef59ea9",
+    "tools/#worlds": "fa8e787c4509cbdcd71693e46e01b0563037f6a5c54e9568a183af9ccd250d23",
     "tools/#test-report": "4fa4f5bb2a002e6ee08cbcc54eb1552db63b3b4ec4cb747b1ca35e81d45ee816",
     "tools/#chat": "37cb81b7d31b5121e973da5aea503513f07d8dfcf64a92ff161dfc8df27816f9",
     "tools/#gif": "469aca8e9994aff0841d56e1545a3cbb4707c193f45840109a051e10b44df728"
