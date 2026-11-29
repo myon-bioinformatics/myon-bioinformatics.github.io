@@ -324,6 +324,7 @@ add_site_chrome(page, 'index.html', {'🔗': {'label': 'リンク', 'label_en': 
 
 | | コマンド | 出どころ |
 | --- | --- | --- |
+| 📍 | `/here` | いま横で開いている道具（画面が、道具の名前・自己紹介・見出しをメッセージと一緒に渡す）。🤖 `/ask` もこれを踏まえるので、「この道具の使い方は？」と聞ける |
 | 📝📊 | `/md` `/table` | markdown.py（表示・数え上げ・CSV→表） |
 | 🎨📦🔀 | `/ascii` `/box` `/flow A, B > C` | ascii_artist（banner・枠・流れ図と Mermaid） |
 | 🗂 | `/compress` | TalkCompress の ShorthandSessionEdge（公開時に記録）と markdown.py の compact_llm_output |

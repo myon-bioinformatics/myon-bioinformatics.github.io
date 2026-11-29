@@ -952,13 +952,17 @@ const python = async (name, args = [], kwargs) => {
 };
 const generateAnswer=localModel(cfg.runtime);
 async function ask(text,reply){
- const messages=JSON.parse(await python("ask_messages",[text]));    // ⚖️ Jev picks the 🔌 MCP tools the model may call
+ const messages=JSON.parse(await python("ask_messages",[text],{place:place()}));    // ⚖️ Jev picks the 🔌 MCP tools the model may call
  const tools={list:JSON.parse(await python("ask_tools")),call:async(name,args)=>{reply.text(`🔧 /${name} …`);return JSON.parse(await python("ask_call",[name,args]))}};
  const {output,tokens,seconds,llm}=await generateAnswer(messages,s=>reply.text(s),256,tools);
  return python("ask_html",[output,tokens,seconds],
      {threads:llm.isMultithread()?navigator.hardwareConcurrency:1,webgpu:llm.isSupportWebGPU()});
 }
-chat.respond = (text, reply) => /^\/ask(\s|$)/i.test(text.trim()) ? ask(text, reply) : python("reply_html",[text]);
+// 📍 what is open beside the chat goes with each message: the view's name and what it says of itself (the home list's), ☰'s sections
+const place = () => { const view = document.getElementById(globalThis.uiViews?.current || "home");
+  return JSON.stringify({name: view?.id, title: view?.dataset.title, about: JSON.parse(view?.dataset.about || "[]"),
+    sections: [...document.querySelectorAll(".ui-chrome .ui-world-spots [data-here] a[data-head]")].map((a) => [a.textContent, a.getAttribute("href")])}); };
+chat.respond = (text, reply) => /^\/ask(\s|$)/i.test(text.trim()) ? ask(text, reply) : python("reply_html",[text],{place:place()});
 const status = ({python}) => chat.status(python);
 const box = talk.querySelector("[data-chat-input]");
 for (const type of ["pointerdown", "keydown"]) box.addEventListener(type, () => generateAnswer.warmRuntime(), {once: true});
@@ -1035,12 +1039,13 @@ def chat_books() -> list[dict]:
     """📇 The index as a runbook (records, search and state filter, as in olnm's guide): one book per kind of tool, one
     step per example; the expected reply is the bot's own where it needs nothing recorded at deploy time."""
     chat = _chat()
-    groups = [('📝 Markdown', ('md', 'table', 'help')), ('🎨 ASCII art', ('ascii', 'box', 'flow')), ('🗂 圧縮 · 🔌 MCP', ('compress', 'mcp')),
+    groups = [('📝 Markdown', ('md', 'table', 'help', 'here')), ('🎨 ASCII art', ('ascii', 'box', 'flow')), ('🗂 圧縮 · 🔌 MCP', ('compress', 'mcp')),
               ('🔎 JSON / JSONL', ('find', 'show')), ('🧬 オントロジー', ('onto', 'guess')), ('🧷 OLNM', ('olnm',)),
               ('🧯 失敗 · 🤖 LLM', ('triage', 'ask')), ('⌨️ もしかして', ())]           # (a runbook holds 1..8 books)
     recorded = {'compress': '🗂 TalkCompress の短い文と 📏 文字数（TalkCompress は公開時に記録）',
                 'mcp': '🔌 ページの中の MCP サーバーが答える（✅ tools/call・⚠️ isError・❌ JSON-RPC のエラー。mcp-toolcall-lab のコードは公開時に記録）',
                 'find': '🔎 公開時に取得できた JSON / JSONL の索引から検索', 'show': '👀 そのコミットの raw を読んで表に',
+                'here': '📍 いま横で開いている道具の名前・自己紹介・見出し（画面がメッセージと一緒に教える）',
                 'onto': '🧬 OnTautoLogy の概念の台帳（concepts-*.json、索引のコミットの raw）から、属（似たものと共通）と種差（決め手）',
                 'guess': '🎯 台帳の概念を 1 つ思い浮かべて y / n / ? で回答。最後に候補名を確認する',
                 # argparse's error text varies by Python release; the live chat still shows its suggestions.
@@ -1079,11 +1084,12 @@ def chat_document(ui) -> str:
 
 def chat_tool() -> dict:
     """💬 The chat among the screen's emoji (``add_site_chrome``'s ``tools``): PySaiyanWeBoo's chrome holds the conversation, and it stays
-    open beside whichever tool is in view. Two chips: what it answers, and 🤖 asking in plain words; 📇 the index sends the rest."""
+    open beside whichever tool is in view. Three chips: what it answers, 📍 what the tool beside it is, and 🤖 asking in plain words;
+    📇 the index sends the rest."""
     commands = _chat().COMMANDS
     return {'💬': {'label': '横断チャット', 'label_en': 'Chat', 'slot': 'side', 'chat': {
         'placeholder': '/help · /flow a > b · onto', 'ready': False, 'status': '💤 🐍 開くと Python（Pyodide）を読み込む',
-        'chips': [(f'{commands[name][0]} /{name}', commands[name][3][0]) for name in ('help', 'ask')]}}}
+        'chips': [(f'{commands[name][0]} /{name}', commands[name][3][0]) for name in ('help', 'here', 'ask')]}}}
 
 
 def chat_script(ui, page: str) -> str:

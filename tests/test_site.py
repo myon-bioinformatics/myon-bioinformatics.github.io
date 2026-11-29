@@ -703,7 +703,7 @@ globalThis.uiViews = {current: "home"};
 globalThis.location = {href: "https://portfolio.test/tools/", hash: "", search: ""};
 const config = {runtime: {pyodide: "https://runtime.test/", wllama: "https://model.test/", model: "model"}, sources: "chat/sources.json", index: "../media/chat/index.json", base: "../media/chat/"};
 globalThis.document = {
-  documentElement: {dataset: {}}, addEventListener() {}, querySelectorAll: () => [],
+  documentElement: {dataset: {}}, addEventListener() {}, querySelectorAll: () => [], getElementById: () => null,
   querySelector: selector => selector === "#chat-config" ? {textContent: JSON.stringify(config)} : talk,
 };
 const settled = () => new Promise(resolve => setImmediate(resolve));
@@ -745,9 +745,9 @@ def test_chat_in_chromium_loads_model_only_after_submit(width):
 
     python = """export const loadPyodide = async () => ({
       FS: {mkdirTree(){}, writeFile(){}}, runPython(){return '3.test'},
-      pyimport(){return {configure(){}, ask_messages(){return '[]'}, ask_tools(){return '[]'},
+      pyimport(){return {configure(){}, ask_messages: {callKwargs(){return '[]'}}, ask_tools(){return '[]'},
         ask_html: {callKwargs(){return '<p>Model answered</p>'}},
-        reply_html(){return '<p>Python answered</p>'}}}
+        reply_html: {callKwargs(){return '<p>Python answered</p>'}}}}   // 📍 a message goes with what is open beside the chat (kwargs)
     });"""
     engine = """export class Wllama {
       async loadModelFromUrl(url){await (await fetch(url)).arrayBuffer()}
@@ -1361,6 +1361,26 @@ def test_chat_answers_every_command_from_the_fleets_modules():
     assert '<img' not in html and '&lt;img' in html and '<strong>b</strong>' in html
 
 
+def test_chat_says_what_tool_is_open_beside_it():
+    """📍 /here: the page tells what is open beside the chat with each message (its title, what it says of itself, its sections). The
+    last told stays, /ask's system message carries it, and what the page tells is text: no markup, and only #links of the page."""
+    place = {'name': 'gif', 'title': '🎞 GIF工房', 'about': ['画像を選ぶ → ▶ つくる → ⬇ 保存。', '<b>端末</b>の中だけで作る。'],
+             'sections': [['えらぶ [1]', '#gif-part-1'], ['外へ', 'javascript:alert(1)']]}
+    try:
+        CHAT._STATE['place'] = None
+        assert '分からない' in CHAT.respond('/here', index={}) and '道具が分からない' in CHAT.reply_html('/here', index={})
+        told = CHAT.respond('/here', index={}, place=json.dumps(place, ensure_ascii=False))
+        assert told.startswith('## 📍 🎞 GIF工房\n\n画像を選ぶ → ▶ つくる → ⬇ 保存。\n\nb 端末 /b の中だけで作る。\n\n☰ [えらぶ  1](#gif-part-1)\n\n'), told
+        assert 'javascript' not in told and '<b>' not in CHAT.reply_html('/here', index={})
+        assert CHAT.respond('/here', index={}) == told                                   # the last place told stays …
+        system = json.loads(CHAT.ask_messages('/ask これの使い方は？', index={}))[0]['content']
+        assert 'いま横で開いている道具（「これ」「この道具」はこれのこと）: 🎞 GIF工房 画像を選ぶ' in system and '- 見出し: えらぶ [1]' in system
+        other = json.loads(CHAT.ask_messages('/ask これは？', index={}, place={'title': '🧾 テスト結果', 'about': []}))[0]['content']
+        assert '🧾 テスト結果' in other and 'GIF工房' not in other                        # … until the page tells another
+    finally:
+        CHAT._STATE['place'] = None
+
+
 def test_chat_typos_get_what_cli_args_suggests():
     """⌨️ A mistyped command, option or --kind gets "maybe you meant" from cli_args, shown as what to type."""
     assert '⌨️ もしかして `/flow`' in CHAT.respond('/flwo a > b', index={})
@@ -1944,6 +1964,10 @@ def test_chat_in_chromium_with_pyodide_and_a_gif():
             say('/flow 入力 > 圧縮 > 出力', 'flowchart TB')
             say('/flwo a', 'もしかして /flow')
             say('', '/mcp', tap='.ui-chat-chips [data-chat-say="/help"]')                   # ❓ a chip of the header's chat: what it answers
+            page.goto(base + 'tools/#gif')                                                  # 📍 the chat comes along to another tool: what is this one?
+            here = say('', '📍 🎞 GIF工房', tap='.ui-chat-chips [data-chat-say="/here"]')
+            card = next(card for card in PAGES._front_module().PORTAL if card.get('id') == 'gif')   # … what its card says of it
+            assert card['text'].split('。')[0] in here and page.evaluate('uiViews.current') == 'gif', here
             say('/mcp', 'fetch_pokemon')                                                    # 🔌 the page's MCP server
             say('/mcp fetch_pokemon {"name": "ditto"}', 'imposter')
             say('/mcp Q6607 って何', '撥弦楽器')                               # 🗣️ in words; 🕸️ two requests from the page (the item, its labels)

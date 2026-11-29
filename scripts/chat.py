@@ -58,6 +58,7 @@ _CONFIG = {'package.json', 'tsconfig.json', 'renovate.json', 'deno.json', 'jscon
 # name: (icon, arguments, what it does, examples) — the help table, the parser, the page's chips and its 📇 index come from here
 COMMANDS = {
     'help': ('❓', '', 'コマンドの一覧', ('/help',)),
+    'here': ('📍', '', 'いま横で開いている道具: 何をするものか、どんな見出しがあるか（画面が教える。/ask もこれを踏まえて答える）', ('/here',)),
     'md': ('📝', 'TEXT', 'Markdown を表示し、見出し・リンク・コードを数える（markdown.py）', ('/md # 見出し\n\n- [x] **太字** と `code`',)),
     'table': ('📊', 'CSV', 'CSV を Markdown の表と罫線の表に（markdown.py・ascii_artist）', ('/table 道具,行数;markdown,7284;cli_args,1288',)),
     'ascii': ('🎨', 'TEXT', '大きな文字（ascii_artist の banner）', ('/ascii HELLO',)),
@@ -109,7 +110,7 @@ FAMILIES = {'wikipedia': ('fetch_wikipedia_article', 'fetch_wikipedia_section', 
             'pokeapi': ('fetch_pokemon',), 'ironmate': ('find', 'show', 'fetch_github_repo'), 'none': ()}
 TYPOS = ('/flwo a > b', '/find --kidn onto', '/find --kind ont')    # ⌨️ what cli_args answers with "maybe you meant"
 _STATE = {'index': None, 'base': '', 'fetch': None, 'talkcompress': None, 'concepts': None, 'guess': None, 'triage': None, 'calls': [],
-          'lab': None, 'route': None, 'trace': [], 'mcp_id': 0, 'mcp_ready': False}
+          'lab': None, 'route': None, 'trace': [], 'mcp_id': 0, 'mcp_ready': False, 'place': None}
 
 
 def configure(index=None, base: str = '', fetch=None) -> None:
@@ -181,6 +182,24 @@ def help_reply() -> str:
     rows = [[icon, f'`/{name}{" " + args if args else ""}`', what] for name, (icon, args, what, _) in COMMANDS.items()]
     return '\n\n'.join(['## 💬 コマンド', md.table([' ', 'コマンド', 'すること'], rows),
                         '🔎 `/` なしの文は横断検索（例: `onto`、`Aoi jsonl`、`TaxOntOy relations`）· ⌨️ 打ち間違いは cli_args が「もしかして」']).strip()
+
+
+def _place(place=None) -> dict:
+    """📍 What is open beside the chat, as the page tells it with a message (JSON text or a dict: ``title``, ``about`` (what the tool
+    says of itself, a sentence each), ``sections`` ([label, href] of its headings)); the last one told stays."""
+    if place is not None:
+        _STATE['place'] = json.loads(place) if isinstance(place, str) else place
+    return _STATE['place'] or {}
+
+
+def here_reply() -> str:
+    place = _place()
+    if not place.get('title'):
+        return '📍 横で開いている道具が分からない（チャットのページで、道具を開いたまま `/here`）'
+    plain = lambda text: re.sub(r'[\[\]<>]', ' ', str(text)).strip()
+    sections = ' · '.join(f'[{plain(label)}]({href})' for label, href in place.get('sections', []) if str(href).startswith('#'))
+    return '\n\n'.join(part for part in [f'## 📍 {plain(place["title"])}', *map(plain, place.get('about', [])), '☰ ' + sections if sections else '',
+                                         '🤖 `/ask この道具の使い方は？` は、この説明を踏まえて答える'] if part)
 
 
 def md_reply(text: str) -> str:
@@ -1091,17 +1110,19 @@ def grounding(question: str, index: dict | None = None, fetch=None, *, repos: in
             'files': [f'{n}/{p}' for n, p in hits], 'names': sorted(summaries or index.get('commits', {}), key=str.casefold)}
 
 
-def ask_messages(text: str, index: dict | None = None, fetch=None) -> str:
+def ask_messages(text: str, index: dict | None = None, fetch=None, place=None) -> str:
     """🤖 The chat messages /ask sends to the model (JSON): who it is, the commands, what ``grounding`` finds for the question and
     the last 🧯 triage. A new question starts a new 🔧 trail (``ask_call``) and asks ⚖️ Jev which tools to offer (``ask_route``)."""
     question = re.sub(r'^/ask\s*', '', text.strip(), flags=re.I) or 'こんにちは'
-    found = grounding(question, index, fetch)
+    found, here = grounding(question, index, fetch), _place(place)
     _STATE['calls'] = []
     offered = ask_route(question, fetch)['offered']
     lines = lambda title, rows: f'\n{title}:\n' + '\n'.join(f'- {row}' for row in rows) if rows else ''
     system = ('あなたは myon-bioinformatics のポートフォリオにある横断チャットの案内役。日本語で、短く、Markdown で答える。'
               '下の資料にあることを根拠にし、分からないことは分からないと言う。索引にない情報の有無は断定しない。道具はコマンドで: '
               + ' '.join(f'/{n}' for n in COMMANDS if n != 'ask') + '（概念は /onto 名前、ファイルは /show リポジトリ/パス）。'
+              + ('\nいま横で開いている道具（「これ」「この道具」はこれのこと）: ' + ' '.join([str(here['title']), *map(str, here.get('about', []))])
+                 + ''.join('\n- 見出し: ' + str(label) for label, _ in here.get('sections', [])[:8]) if here.get('title') else '')
               + ('\nリポジトリ: ' + ', '.join(found['names']) if found['names'] else '')
               + lines('関係しそうなリポジトリ（README の要約）', found['repos'])
               + lines('台帳の概念（OnTautoLogy）', found['concepts'])
@@ -1186,9 +1207,10 @@ def ask_html(output: str, tokens: int, seconds: float, *, threads: int = 1, webg
     return md.markdown_to_html(answer + f'\n\n---\n\n🤖 {model} · {where} · {tokens} tokens · {speed}')
 
 
-def respond(text: str, *, index: dict | None = None, fetch=None) -> str:
-    """💬 One reply in Markdown for one message."""
+def respond(text: str, *, index: dict | None = None, fetch=None, place=None) -> str:
+    """💬 One reply in Markdown for one message (``place``: what the page has open beside the chat, ``_place``)."""
     index = _STATE['index'] if index is None else index
+    _place(place)
     text = (text or '').strip()
     if not text.startswith('/'):
         if _STATE['guess'] and text.lower() in _YES | _NO | _SKIP | {'stop', 'やめる'}:   # 🎯 a game is on: y / n / ? answer it
@@ -1201,6 +1223,8 @@ def respond(text: str, *, index: dict | None = None, fetch=None) -> str:
         return '\n\n'.join(part for part in [f'❓ `/{head}`: {problem}', _maybe(problem), '`/help` で一覧'] if part)
     if name == 'help':
         return help_reply()
+    if name == 'here':
+        return here_reply()
     if name == 'find':
         return find_reply(index, args.words, args.repo, args.kind)
     if name == 'show':

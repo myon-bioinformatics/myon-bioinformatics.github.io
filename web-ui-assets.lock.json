@@ -15,14 +15,14 @@
     "tools/worlds/world.js": "19636c8714672ea6c4733f63f89fe7d6de515ed9c48c6fb3b98aa65355c8160f",
     "tools/worlds/london-dragon.json": "96f1b4efbd5a900459688403900cd385bf600987e8f76023f2a7d538f9ed133b",
     "tools/worlds/london-dragon.png": "2478a91c5d1c6cb04255b8247ca879f08f6a9ba30051bdb743f14a8a4a6429a9",
-    "tools/chat/sources.json": "ffb9d4614f768cb0d024ce0f44a5269cabe2295b280ac79c6bd6c77058e10a48"
+    "tools/chat/sources.json": "3af1bbda1eec962d5db24f6fe40aba090d15a2c1054ef35df2538178d3b24a97"
   },
   "pages": {
     "tools/html-import/#html-import": "85510c2844c80a36ef1f54467c957d89434ba78d0cefd2c7476410c6ca82d52b",
     "tools/#maps": "9589badccc5cd1326bf9120d40a5dc418b519d1480010561d9bb64524e8d80fc",
     "tools/#worlds": "4c9b89c8406be8662922f2022aa73628f92f1e6850d455277bbdeaf885d22a4e",
     "tools/#test-report": "694c1012e15b2f33eea02b8a0c45b4185e5f6450c961b5789a95ab7f22780ac6",
-    "tools/#chat": "d905a63f15d3274b59a36911e2a338b74a88fd97a37bad1e5b74f24095767100",
+    "tools/#chat": "d897a8ed4602b4867b7e98a331f4fd17c6e2ecf841b45279690eec312203d7b5",
     "tools/#gif": "469aca8e9994aff0841d56e1545a3cbb4707c193f45840109a051e10b44df728"
   }
 }
