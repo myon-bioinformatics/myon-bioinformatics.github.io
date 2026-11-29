@@ -48,7 +48,7 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           touch .nojekyll
-          python scripts/repos_catalog.py --owner myon-bioinformatics --output api/repos.json --weekly docs/weekly-view.md
+          uv run --locked --only-group catalog python scripts/repos_catalog.py --owner myon-bioinformatics --output api/repos.json --weekly docs/weekly-view.md
 
       - name: Commit the refreshed API when it changed
         env:

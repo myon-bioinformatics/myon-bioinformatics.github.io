@@ -2,14 +2,12 @@
 
 import hashlib
 import importlib.util
-import io
 import json
 import re
 import shutil
 import subprocess
 import sys
 import unittest
-import urllib.error
 from pathlib import Path
 
 import pytest
@@ -349,13 +347,14 @@ spec_repos_catalog_timeout.loader.exec_module(api)
 def test_every_api_read_has_a_timeout(monkeypatch):
     seen = []
 
-    def fake_urlopen(request, timeout=None):
+    def fake_request(method, path, *, transport, timeout):
+        assert method == "GET" and transport == "urllib"
         seen.append(timeout)
-        if request.full_url.endswith("/readme"):
-            raise urllib.error.HTTPError(request.full_url, 404, "nf", {}, io.BytesIO(b""))
-        return io.BytesIO(json.dumps([]).encode())
+        if path.endswith("/readme"):
+            raise api.gh_identity.Error("not_found_or_inaccessible")
+        return []
 
-    monkeypatch.setattr(api.urllib.request, "urlopen", fake_urlopen)
+    monkeypatch.setattr(api.gh_identity, "request", fake_request)
     assert api.fetch_all_repos("o") == []
     assert api.fetch_readme("o", "r") == (None, None)
     assert seen == [api.TIMEOUT_SECONDS, api.TIMEOUT_SECONDS] and api.TIMEOUT_SECONDS > 0
@@ -370,17 +369,18 @@ def test_the_weekly_note_is_last_weeks_merged_pull_requests_as_markdown(monkeypa
     assert api.last_week(datetime(2026, 11, 29, 14, 59, tzinfo=timezone.utc)) == date(2026, 11, 16)     # Sunday 23:59 JST: not yet
     seen = []
 
-    def fake_urlopen(request, timeout=None):
-        seen.append((request.full_url, timeout))
-        page = int(re.search(r"&page=(\d+)$", request.full_url)[1])
+    def fake_request(method, path, *, transport, timeout):
+        assert method == "GET" and transport == "urllib"
+        seen.append((path, timeout))
+        page = int(re.search(r"&page=(\d+)$", path)[1])
         items = [{"number": n, "title": f"t{n}", "html_url": f"https://github.com/o/r/pull/{n}", "labels": [{"name": "bug"}] * (n % 2),
                   "pull_request": {"merged_at": "2026-11-16T02:00:00Z"}} for n in range(1, 101 if page == 1 else 4)]
-        return io.BytesIO(json.dumps({"items": items}).encode())
+        return {"items": items}
 
-    monkeypatch.setattr(api.urllib.request, "urlopen", fake_urlopen)
+    monkeypatch.setattr(api.gh_identity, "request", fake_request)
     pulls = api.fetch_merged("o/r", date(2026, 11, 16))
     assert len(pulls) == 103 and len(seen) == 2 and all(timeout == api.TIMEOUT_SECONDS for _, timeout in seen)
-    assert "graphql" not in seen[0][0] and seen[0][0].startswith("https://api.github.com/search/issues?q=repo%3Ao%2Fr%20is%3Apr%20is%3Amerged%20"
+    assert "graphql" not in seen[0][0] and seen[0][0].startswith("search/issues?q=repo%3Ao%2Fr%20is%3Apr%20is%3Amerged%20"
                                                                  "merged%3A2026-11-16T00%3A00%3A00%2B09%3A00..2026-11-22T23%3A59%3A59%2B09%3A00&per_page=100&page=1")
     week = [{"number": 7, "title": "late  on | Sunday [x](javascript:alert(1))", "url": "https://github.com/o/r/pull/7", "merged": "2026-11-22T14:59:59Z", "labels": ["bug", "a|b"]},
             {"number": 5, "title": "early on Monday", "url": "https://github.com/o/r/pull/5", "merged": "2026-11-15T15:00:00Z", "labels": []},

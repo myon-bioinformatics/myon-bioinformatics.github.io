@@ -861,16 +861,20 @@ OWNER = 'myon-bioinformatics'
 
 
 def _ls_remote(repository: str) -> str:
-    out = subprocess.run(['git', 'ls-remote', f'https://github.com/{repository}', 'HEAD'], check=True, capture_output=True,
-                         text=True, timeout=60).stdout.split()
-    return out[0]
+    from cli_args import ls_remote
+    commit = ls_remote(repository)
+    if commit is None:
+        raise OSError(f'could not resolve HEAD for {repository}')
+    return commit
 
 
 def _raw(repository: str, commit: str, path: str) -> bytes | None:
     import urllib.error
     import urllib.request
+    from cli_args import github_links
+    url = github_links(repository, ref=commit, path=path)['raw']
     try:
-        with urllib.request.urlopen(f'https://raw.githubusercontent.com/{repository}/{commit}/{path}', timeout=30) as response:
+        with urllib.request.urlopen(url, timeout=30) as response:
             return response.read()
     except urllib.error.HTTPError as exc:
         if exc.code == 404:
@@ -1153,7 +1157,7 @@ def chat_panel(ui) -> dict[str, bytes | str]:
 def _tree(repository: str, commit: str) -> tuple[list[tuple[str, int]], bool]:
     """Return the API's blob paths and sizes at ``commit``, plus its truncation flag."""
     github = load_module('repos_catalog', 'scripts/repos_catalog.py')
-    data = github._get_json(f'{github.API_ROOT}/repos/{repository}/git/trees/{commit}?recursive=1')
+    data = github.get_json(f'repos/{repository}/git/trees/{commit}?recursive=1')
     if not isinstance(data, dict) or not isinstance(data.get('tree'), list) or type(data.get('truncated')) is not bool:
         raise ValueError('invalid tree response')
     blobs = [(item['path'], item.get('size', 0)) for item in data['tree'] if item.get('type') == 'blob']
