@@ -1,0 +1,264 @@
+"""🌊 flow_lab.py（流れの実験室の 🐍）を CPython で: FFSS の moniac_engine と DRAgoWing の graph_figure の隣で、ページと同じ呼び方。
+
+🏛️ 実験台も 🧠 概念も同じ槽と管: 総量は ⚖️ ±0、🎛 つまみで変えても、2D / 3D でも同じ。CI は .test-deps/flow/ に checkout する。
+"""
+import importlib
+import json
+import random
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+DEPS = [ROOT / ".test-deps" / "flow" / name for name in ("FluidFullSpeedSimulation", "DRAgoWing")]   # flow/: not a tool to stage
+pytestmark = pytest.mark.skipif(not all((d / ".git").exists() for d in DEPS),
+                                reason="🌊 needs the FFSS and DRAgoWing checkouts CI makes in .test-deps/flow")
+FIXTURE = Path(__file__).parent / "fixtures" / "onto_knowledge_flow.ttl"
+
+
+@pytest.fixture()
+def lab(monkeypatch):
+    for path in (ROOT / "scripts", *DEPS):
+        monkeypatch.syspath_prepend(str(path))
+    for name in ("flow_lab", "moniac_engine", "fixedq", "fluids", "dragowing"):
+        sys.modules.pop(name, None)
+    return importlib.import_module("flow_lab")
+
+
+def presets():
+    """The page's own presets, as render_flow writes them into the page."""
+    import pysaiyanweboo as ui
+    sys.path.insert(0, str(ROOT / "scripts"))
+    import project_pages as pages
+    page = pages.render_flow(ui)["tools/#flow"].decode()
+    config = page.partition('<script type="application/json" id="flow-config">')[2].partition("</script>")[0]
+    return json.loads(config)
+
+
+def tries(seed, n=3):
+    """試す値は A×10^-N（A・N は乱数）。"""
+    rng = random.Random(seed)
+    return [round(rng.uniform(1, 9.9), 2) * 10 ** -rng.randint(-1, 1) for _ in range(n)]
+
+
+def test_the_bench_keeps_every_drop(lab):
+    bench = presets()["presets"][0]
+    assert bench["label"] == "💧 水"
+    view = json.loads(lab.load(bench["ttl"]))
+    assert view["labels"] == ["供給槽", "観察槽", "回収槽"] and view["status"].endswith("⚖️ ±0")
+    assert [(k["label"], k["value"]) for k in view["knobs"]] == [("入口 rate", 5), ("出口 rate", 2)]
+    for _ in range(3):
+        view = json.loads(lab.tick())
+    assert "⏱ 3 " in view["status"] and "Σ 100 L" in view["status"]
+    assert view["graph"]["data"][1]["customdata"] == [85.0, 11.0, 4.0]   # 🚰 出口はステップの初めの観察槽から（FFSS のポンプ）
+    for rate in tries(1):                                                           # 🎛 流しながら変えても ⚖️ ±0
+        view = json.loads(lab.retune(view["knobs"][1]["index"], rate))
+        view = json.loads(lab.tick(5))
+        assert view["status"].endswith("⚖️ ±0") and "Σ 100 L" in view["status"]
+    view = json.loads(lab.stimulate("観察槽"))
+    assert "Σ 101 L" in view["status"] and view["status"].endswith("⚖️ ±0")          # ⚡ 足した分だけ
+    assert "f:rate" in view["ttl"] and json.loads(lab.reset())["status"].startswith("⏱ 0 ")
+
+
+def test_concepts_diffuse_in_2d_and_3d(lab):
+    concepts = next(p for p in presets()["presets"] if p["label"] == "🧠 概念")
+    view = json.loads(lab.load(concepts["ttl"]))
+    assert view["labels"] == ["雨", "川", "海", "田", "雲"] and [k["label"] for k in view["knobs"]] == ["関連 tau"]
+    flat = view["graph"]["data"][1]
+    deep = json.loads(lab.view(3))["graph"]["data"][1]
+    assert flat["type"] == "scatter" and deep["type"] == "scatter3d"
+    view = json.loads(lab.tick(30))
+    assert json.loads(lab.view())["graph"]["data"][1]["type"] == "scatter3d"        # 👀 3D のまま
+    values = view["graph"]["data"][1]["customdata"]
+    assert abs(sum(values) - 1) < 1e-12 and max(values) - min(values) < 0.05 and view["status"].endswith("⚖️ ±0")
+    assert json.loads(lab.pick(7)) == json.loads(lab.pick(7))
+    assert "📌 label = あめ" in json.loads(lab.view(2, "urn:example:雨"))["details"]
+
+
+def test_onto_turtle_as_it_is(lab):
+    """A semantic predicate only carries volume after an explicit declaration."""
+    text = FIXTURE.read_text(encoding="utf-8")
+    inert = json.loads(lab.load(text))
+    assert inert["labels"] == ["A"] and "0 管" in inert["status"]
+    assert "urn:example:related" in inert["details"]
+    view = json.loads(lab.load(text + '\nex:related f:direction "forward" ; f:tau 2 .'))
+    assert view["labels"] == ["A", "B", "C"] and "3 管" in view["status"]
+    details = view["details"]
+    assert "概念A@ja" in details and "二行の\nノート" in details
+    assert "12.5^^<http://www.w3.org/2001/XMLSchema#decimal>" in details
+    view = json.loads(lab.tick(40))
+    assert view["status"].endswith("⚖️ ±0")
+    assert view["graph"]["data"][1]["customdata"][2] > 3.9
+
+
+def test_onto_exchange_roundtrip(lab, monkeypatch, tmp_path):
+    """Replay ONTO's named RDF data through its own reader and the published lab API."""
+    onto = ROOT / ".test-deps/flow/ONTO"
+    if not onto.is_dir():
+        pytest.skip("requires ONTO exchange checkout")
+    rdf = pytest.importorskip("rdflib")
+    monkeypatch.syspath_prepend(str(onto))
+    import ontology
+
+    corpus = json.loads((onto / "examples/rdf-statements.json").read_text(encoding="utf-8"))["triples"]
+    ttl = tmp_path / "corpus.ttl"
+    ttl.write_text("\n".join(" ".join(row) + " ." for row in corpus) + """
+<urn:a> a <urn:Class> ; <urn:ffss:field:volume> 3 .
+<urn:ffss:link> <urn:ffss:field:tau> "2.0"^^<http://www.w3.org/2001/XMLSchema#decimal> .
+<urn:forward> <urn:ffss:field:direction> "forward" .
+<urn:a> <urn:forward> <urn:c> .
+""", encoding="utf-8")
+    graph = ontology.read_graph(ttl)
+    view = json.loads(lab.load(graph.serialize(format="turtle")))
+    assert set(view["nodes"]) == {"urn:a", "urn:c"} and "1 管" in view["status"]
+    assert ontology.statements(rdf.Graph().parse(data=view["ttl"], format="turtle")) == ontology.statements(graph)
+    tuned = json.loads(lab.retune(view["knobs"][0]["index"], .25))
+    saved = rdf.Graph().parse(data=tuned["ttl"], format="turtle")
+    tau = saved.value(rdf.URIRef("urn:ffss:link"), rdf.URIRef("urn:ffss:field:tau"))
+    assert tau.datatype == rdf.XSD.decimal and float(tau) == .25
+    for dims in (2, 3):
+        assert json.loads(lab.view(dims))["graph"]["data"][0]["type"] == ("scatter" if dims == 2 else "scatter3d")
+    net = lab._lab["net"]
+    total = net.total_q()
+    for _ in range(20):
+        lab.tick()
+        assert net.total_q() == total
+    assert net.nodes["urn:c"]["v"] > 0
+    lab.stimulate("urn:c")
+    upstream = net.nodes["urn:a"]["v"]
+    lab.tick()
+    assert lab._lab["net"].nodes["urn:a"]["v"] <= upstream
+
+
+def test_procedure_preset_uses_only_declared_flow(lab):
+    path = ROOT / ".test-deps/flow/ONTO/examples/procedure-guide/housing-contract.json"
+    if not path.exists():
+        pytest.skip("requires ONTO procedure-guide checkout")
+    case = json.loads(path.read_text(encoding="utf-8"))
+    result = subprocess.run([sys.executable, "-S", str(ROOT / "scripts/onto_flow.py"), str(DEPS[0]), str(path)],
+                            check=True, capture_output=True, text=True)
+    view = json.loads(lab.load(result.stdout))
+    net = lab._lab["net"]
+    base = "urn:onto:procedure:" + case["case_id"] + ":"
+    edges = [(base + e["source"], base + e["target"]) for e in case["edges"] if e["relation"] == "precedes"]
+    assert [(link["src"], link["dst"]) for link in net.links] == edges
+    assert set(view["nodes"]) == {endpoint for edge in edges for endpoint in edge}
+    assert "@ja" in view["details"] and "supported_by" in view["details"]
+    assert "⚖️ ±0" in json.loads(lab.tick(40))["status"]
+
+
+def test_unreadable_definitions_say_why(lab):
+    for text, why in (("<urn:a> <urn:r> [ <urn:p> 1 ] .", "空白ノード"), ("ex:A ex:r ex:B .", "未定義の接頭辞"),
+                      ("<urn:ffss:link:x> <urn:ffss:field:law> \"pump\" .", "law・src・dst")):
+        with pytest.raises(ValueError, match=why):
+            lab.load(text)
+
+
+def test_lab_in_chromium_with_pyodide_and_a_gif(tmp_path):
+    """🌊 In Chromium, Pyodide runs flow_lab.py beside FFSS's engine and DRAgoWing (as the page does at deploy): ⏭ the bench,
+    🎛 a knob while it flows, ⚡, 🧊 3D, then 🧠 concepts flowing on ▶️. Pyodide and plotly.js come from jsDelivr; CHAT_MIRROR=DIR
+    serves them from DIR/pyodide/ and DIR/plotly/plotly.min.js. Frames go to test-results/flow/flow-lab-<UTC>.gif."""
+    sync_api = pytest.importorskip("playwright.sync_api")
+    ui = pytest.importorskip("pysaiyanweboo")
+    import base64, functools, os, threading
+    from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+    sys.path.insert(0, str(ROOT / "scripts"))
+    import project_pages as pages
+
+    site = tmp_path / "site"
+    (site / "tools").mkdir(parents=True)
+    (site / pages.FLOW).mkdir(parents=True)
+    python = {name: (DEPS[0] / name).read_text(encoding="utf-8") for name in ("moniac_engine.py", "fixedq.py", "fluids.py")}
+    python |= {"dragowing.py": (DEPS[1] / "dragowing.py").read_text(encoding="utf-8"),
+               "flow_lab.py": (ROOT / "scripts/flow_lab.py").read_text(encoding="utf-8")}
+    (site / pages.FLOW / pages.FLOW_PYTHON).write_text(json.dumps(python, ensure_ascii=False), encoding="utf-8")
+    (site / pages.FLOW / "receipt.json").write_text(json.dumps({"schema": "flow-lab/3", "python": sorted(python)}), encoding="utf-8")
+    (site / "tools/flow.html").write_bytes(pages.render_flow(ui, site)["tools/#flow"])
+    config = presets()
+    mirror = Path(os.environ["CHAT_MIRROR"]) if os.environ.get("CHAT_MIRROR") else None
+    kinds = {".mjs": "text/javascript", ".js": "text/javascript", ".wasm": "application/wasm", ".json": "application/json"}
+
+    def route(r):
+        url = r.request.url
+        if not mirror:
+            return r.continue_()
+        if url.startswith(config["pyodide"]):
+            name = url[len(config["pyodide"]):].split("?")[0]
+            return r.fulfill(path=str(mirror / "pyodide" / name), headers={"content-type": kinds.get(Path(name).suffix, "application/octet-stream")})
+        if url == config["plotly"]:
+            return r.fulfill(path=str(mirror / "plotly" / "plotly.min.js"), headers={"content-type": "text/javascript"})
+        return r.abort()
+
+    class Quiet(SimpleHTTPRequestHandler):
+        def log_message(self, *args):
+            pass
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=str(site)))
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    frames, errors = [], []
+    try:
+        with sync_api.sync_playwright() as playwright:
+            try:
+                browser = ui.launch_chromium(playwright)
+            except Exception as exc:  # noqa: BLE001 - no browser on this machine
+                pytest.skip(f"Chromium is not installed: {exc}")
+            context = browser.new_context(viewport={"width": 640, "height": 960})
+            context.route(lambda url: url.startswith("https://"), route)
+            page = context.new_page()
+            page.on("pageerror", lambda error: errors.append(str(error)))
+            page.goto(f"http://127.0.0.1:{server.server_port}/tools/flow.html")
+            page.wait_for_function('() => document.documentElement.dataset.flowReady === "true"', timeout=180_000)
+            status = lambda: page.locator("#flow-status").text_content()
+            shot = lambda caption: frames.append((page.locator("#workbench").screenshot(), caption))
+            assert status().startswith("⏱ 0 ") and "Σ 100 L" in status() and status().endswith("⚖️ ±0"), status()
+            shot("🏛️ 💧 " + status())
+            for _ in range(3):
+                page.click("#flow-step")
+            assert status().startswith("⏱ 3 "), status()
+            shot("⏭ ×3 · " + status())
+            knob = page.locator("#flow-knobs input").nth(1)                       # 🎛 出口 rate
+            knob.fill("4")
+            knob.dispatch_event("change")
+            page.click("#flow-step")
+            assert status().startswith("⏱ 4 ") and "Σ 100 L" in status() and status().endswith("⚖️ ±0"), status()
+            assert "f:rate 4" in page.input_value("#flow-ttl")                     # 📜 the definition follows the knob
+            shot("🎛 出口 rate 4 · " + status())
+            page.select_option("#flow-target", label="観察槽")
+            page.click("#flow-stimulate")
+            assert "Σ 101 L" in status(), status()
+            page.click("#flow-dims")
+            page.wait_for_function('() => document.getElementById("flow-graph").data?.[1]?.type === "scatter3d"')
+            shot("⚡ 観察槽 · 🧊 3D · " + status())
+            page.select_option("#flow-medium", label="🧠 概念")
+            page.wait_for_function('() => document.getElementById("flow-status").textContent.includes("5 槽")')
+            page.click("#flow-run")
+            page.wait_for_function('() => document.getElementById("flow-status").textContent.startsWith("⏱ 2 ")', timeout=10_000)
+            page.click("#flow-run")
+            assert status().endswith("⚖️ ±0") and page.locator("#flow-run").text_content() == "▶️ 開始", status()
+            shot("🧠 ▶️ · " + status())
+            page.click("#flow-dims")
+            page.wait_for_function('() => document.getElementById("flow-graph").data?.[1]?.type === "scatter"')
+            shot("🧠 🗺 2D · " + status())
+            ttl = FIXTURE.read_text(encoding="utf-8") + '\nex:related f:direction "forward" ; f:tau 2 .'
+            page.locator("details").filter(has=page.locator("#flow-ttl")).locator("summary").click()
+            page.fill("#flow-ttl", ttl)
+            page.click("#flow-load")
+            assert "3 管" in status()
+            assert "@ja" in page.input_value("#flow-ttl")
+            page.click("#flow-step")
+            assert status().endswith("⚖️ ±0")
+            assert errors == [], errors
+            recorder = browser.new_page()
+            recorder.set_content(ui.gif_recorder_document())
+            recorder.evaluate("o => { window.rec = new UiGif.Recorder(o); }", {"width": 640, "height": 960, "caption": 32})
+            recorder.evaluate("items => rec.add(items)", [{"png": base64.b64encode(png).decode("ascii"), "caption": caption,
+                                                           "ok": True, "delay": 1200} for png, caption in frames])
+            gif = base64.b64decode(recorder.evaluate("() => rec.encodeBase64({})")["gif"])
+            browser.close()
+    finally:
+        server.shutdown()
+    target = ui.gif_targets(ROOT / "test-results" / "flow", ["flow-lab"], run_details=["timestamp"])
+    target["flow-lab"].write_bytes(gif)
+    assert gif[:6] == b"GIF89a"
