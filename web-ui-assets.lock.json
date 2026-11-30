@@ -1,14 +1,14 @@
 {
   "schema": "web-ui-generated/3",
   "generator": "pysaiyanweboo (pyproject.toml pages group)",
-  "commit": "fb3b136272cff6f9f4772e38b47971ec9d3f1c20",
+  "commit": "a22faebfb993da5100b5716c1f1f1cf717192666",
   "outputs": {
     "tools/vendor/web-ui/js/navigation.js": "08b156548fc08182439fa6430550204789aaa400d4443308967235c7db557aa1",
     "tools/vendor/web-ui/js/ui.js": "142caf0cd4ca73cd04399b87cd81ff2851c84382448c98f163ba8a2f75c0b761",
     "tools/vendor/web-ui/js/records.js": "f8072016140d9e94f5cede975e371d15755070047241849d5b1255913e13e94f",
     "tools/vendor/web-ui/js/coordinates.js": "ec1f4d5d696d6691e388c273fd7cc59a3f0a2ab8a8648415a497e9fc8eed188d",
     "tools/vendor/web-ui/js/async-task.js": "1f56f1937971305f1ca9833af27e4f805b9f84cd7cd39af89fbda8493caf98b0",
-    "tools/vendor/web-ui/css/bundle.css": "abc7a2508e48acf2b6b548fa0a0d6319385ff9d19219a01f9a2a9b3118452ec0",
+    "tools/vendor/web-ui/css/bundle.css": "906aea1c6420f389cf4d7fa98d7fa5cd27e4a217432a816c328bcbe0bc65fbf5",
     "tools/vendor/web-ui/css/core.css": "f0d3fdc57e18d86bf6bd848a6cee6aac4acc497151036c27c9168833a896a3a9"
   }
 }

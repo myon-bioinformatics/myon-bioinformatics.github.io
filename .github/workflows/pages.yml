@@ -123,9 +123,6 @@ jobs:
       - name: Install npm dependencies
         run: npm ci --ignore-scripts
 
-      - name: Install Chromium
-        run: npx playwright install --with-deps --only-shell chromium
-
       - name: Verify the flow inputs recorded for this publication
         if: github.event_name != 'pull_request'
         run: |
@@ -141,6 +138,13 @@ jobs:
               raise SystemExit('Publication requires passing Flow checks, including the real Pyodide browser test; skips are not accepted.')
           PY
           fi
+
+      # Keep the Node browser path separate until Python's recorded-flow check has finished.
+      - name: Install Chromium for the Node browser checks
+        uses: myon-bioinformatics/myon-bioinformatics/.github/actions/setup-chromium@105f14c58285757b8e70d849a15c8ecbe4108261
+        with:
+          cli: node node_modules/playwright/cli.js
+          cache: "true"
 
       - name: Serve built site
         run: python3 -m http.server 8000 --directory _site > /tmp/github-io-pages-http.log 2>&1 &
