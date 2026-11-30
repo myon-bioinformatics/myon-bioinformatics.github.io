@@ -478,6 +478,12 @@ def test_ironmate_publication_relocates_the_unified_editor_and_brand_assets(tmp_
     (provider / "tools/index.html").write_text(
         '<header><a class="brand" href="../"><img src="../brand/heatmap.svg" /> IRONMATE</a>'
         '<nav><a href="../">Image Studio ↗</a> <a href="../slides/">Slides</a> <a href="#brand">ロゴ素材</a></nav></header>'
+        '<a href="#digest">画像一覧</a\n><a href="#composition">音楽工房</a>'
+        '<p id="message" role="status" aria-live="polite"></p>'
+        '<section id="digest"><input id="images"><div id="image-list"></div></section>'
+        '<section id="composition">作曲する</section>'
+        '<table><tr><td>画像一覧・比較</td><td><a href="#digest">一覧作成</a></td><td>image_digest.py</td></tr>'
+        '<tr><td>PPTX</td></tr></table>'
         '<section id="brand"><a href="../brand/heatmap.svg" download>Logo</a></section>', encoding="utf-8"
     )
     (provider / "brand/heatmap.svg").write_text("<svg/>")
@@ -509,6 +515,8 @@ def test_ironmate_publication_relocates_the_unified_editor_and_brand_assets(tmp_
     rendered = html.unescape(PAGES.render_shell(ui, panels).decode())
     assert 'heatmap.svg" download' in rendered and 'class="brand"' not in rendered
     assert "📽️ 工房で編集 ↗" in rendered
+    assert all(marker not in rendered for marker in ('id="digest"', '#digest', 'id="image-list"', 'id="message"', '画像一覧', '一覧作成'))
+    assert '作曲する' in rendered and '<tr><td>PPTX</td></tr>' in rendered
     assert "tools/#image-studio" not in rendered and "data-slide-handoff" not in rendered
     assert 'href="#slide-studio">heat' in rendered
     out = tmp_path / "site"                                              # 🧩 a build that no longer makes one card's page: that card only is ⏸

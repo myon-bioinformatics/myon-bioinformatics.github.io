@@ -1362,6 +1362,10 @@ def render_shell(ui, panels: dict[str, tuple[bytes | None, str | None]], samples
         if page and repository == 'myon-bioinformatics/Ironmate':
             page = _ironmate_frame_csp(page)
         if page and source == 'tools/browser-tools/index.html':
+            # Omit the standalone contact sheet before views discovers the frame's hash routes.
+            page = re.sub(r'(?:<p id="message"[^>]*></p>\s*)?<section id="digest">.*?</section>', '', page, count=1, flags=re.S)
+            page = re.sub(r'<tr>\s*<td>[^<]*</td>\s*<td><a href="#digest">[^<]*</a></td>\s*<td>[^<]*</td>\s*</tr>', '', page)
+            page = re.sub(r'<a href="#digest">[^<]*</a\s*>', '', page)
             page = _IRONMATE_WORDMARK.sub(r'\g<1>', page, count=1)
             page = re.sub(r'(<a href="\.\./slide-studio/">)Image Studio ↗(?=</a\s*>)',
                           r'\g<1>📽️ 工房で編集 ↗', page, count=1)
