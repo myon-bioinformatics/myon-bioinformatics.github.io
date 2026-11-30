@@ -645,8 +645,8 @@ def test_door_to_door_in_chromium_with_a_gif():
                     assert visible == ['LABEL', 'SPAN', 'SELECT'], visible                 # 🚪 and the pull-down (compact): no panel
                     assert page.evaluate('document.documentElement.scrollWidth - document.documentElement.clientWidth') == 0
                     assert page.evaluate(rows)[:2] == [['📍📍 地図URL・座標ピン留め', '#maps'], ['地点', '#maps-part-1']]   # ☰ the open tool, then its sections
-                    names = page.evaluate(whole)                                  # 📱 a phone: the place leads (🪐 › 🗼 …), 📦 leaves its room,
-                    assert names['size'] == (width > 600) and not names['cut'], names   # and every tool's and area's name is whole in the closed row
+                    names = page.evaluate(whole)
+                    assert names['size'] and not names['cut'], names   # and every tool's and area's name is whole in the closed row
                     assert ('🪐 › 🗼 パラレル東京' in names['rows']) == (width <= 600) and ('🪐 仮想・拡張エリア › 🗼 パラレル東京' in names['rows']) == (width > 600)
                     page.goto(base + 'tools/#gif')                                # a tool shorter than the window: the foot stays at the window's foot,
                     page.wait_for_function(shown + " === '🎞 GIF工房'")
