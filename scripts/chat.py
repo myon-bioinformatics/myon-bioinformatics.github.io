@@ -119,6 +119,17 @@ def configure(index=None, base: str = '', fetch=None) -> None:
     _STATE.update(index=json.loads(index) if isinstance(index, str) else index, base=base, fetch=fetch)
 
 
+def configure_url(index_url: str, base: str) -> str:
+    """Prepare the new shared browser Python room; an unavailable index does not stop local commands."""
+    try:
+        index = json.loads(_fetch(index_url))
+    except Exception:  # Pyodide's XMLHttpRequest may raise JsException; the index is optional.
+        index = None
+    configure(index if isinstance(index, dict) else None, base)
+    files = index.get('files') if isinstance(index, dict) else None
+    return f'🔎 {len(files)} files' if isinstance(files, list) else '⏸ 索引なし'
+
+
 def _fetch(url: str) -> str:
     """Text at ``url``; an HTTP error raises OSError. In the page a synchronous XMLHttpRequest (Pyodide), else urllib."""
     if 'pyodide' in sys.modules:

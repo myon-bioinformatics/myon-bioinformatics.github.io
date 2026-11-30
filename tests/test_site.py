@@ -764,7 +764,7 @@ globalThis.Worker = class extends EventTarget {
     this.messages.push(data);
     const [id, name, args] = data;
     if (name === "boot") queueMicrotask(() => this.dispatchEvent(new MessageEvent("message", {data: workers.length === 1
-      ? [id, "first boot failed"] : [id, null, {python: "test", files: 1}]})));
+      ? [id, "first boot failed"] : [id, null, {python: "test", setup: "🔎 1 files"}]})));
     else if (args[0] !== "pending") queueMicrotask(() => this.dispatchEvent(new MessageEvent("message", {data: [id, null, args[0]]})));
   }
   terminate() { this.terminated++; }
@@ -790,6 +790,7 @@ assert.equal(await chat.respond("next command"), "next command");
 assert.equal(workers.length, 2); assert.equal(urls.size, 0);
 assert.equal(document.documentElement.dataset.chatReady, "true");
 assert.deepEqual(workers[1].messages.map(data => data[1]), ["boot", "reply_html"]);
+assert.deepEqual(workers[1].messages[0][2][3], ["configure_url", "https://portfolio.test/media/chat/index.json", "https://portfolio.test/media/chat/"]);
 const lost = chat.respond("pending"), rejected = assert.rejects(lost, /Worker communication failed/);
 await settled(); workers[1].dispatchEvent(new Event("messageerror")); await rejected;
 assert.equal(workers[1].terminated, 1); assert.equal(document.documentElement.dataset.chatReady, undefined);
@@ -819,7 +820,7 @@ def test_chat_in_chromium_is_shared_by_the_front_page_header():
         'runtime': CHAT.RUNTIME, 'index': 'media/chat/index.json', 'base': 'media/chat/', 'sources': PAGES.CHAT_SOURCES,
         'nli': PAGES.ASSET_BASE + 'js/nli-judge.js'}
     client = f'./{PAGES.ASSET_BASE}js/async-task.js'
-    assert f'import {{workerClient}} from "{client}"' in front and (SITE / client).is_file()
+    assert f'import {{pythonRoom}} from "{client}"' in front and (SITE / client).is_file()
     assert front.count(PAGES.CHAT_JS.partition('\n')[2] + '</script></body>') == 1                    # the screen's script, but for that address
 
     class Quiet(SimpleHTTPRequestHandler):
@@ -1570,6 +1571,17 @@ def mcp_session(monkeypatch):
     """🔌 A new MCP session (no trace, no route); the server loads the lab through the fetch, as the page does."""
     for key, value in {'lab': None, 'route': None, 'trace': [], 'mcp_id': 0, 'mcp_ready': False, 'calls': []}.items():
         monkeypatch.setitem(CHAT._STATE, key, value)
+
+
+def test_shared_python_room_setup_survives_an_unavailable_or_invalid_index(monkeypatch):
+    for key in ('index', 'base', 'fetch'):
+        monkeypatch.setitem(CHAT._STATE, key, None)
+    monkeypatch.setattr(CHAT, '_fetch', lambda url: '{"files": [["Test", "record.json", 1]]}')
+    assert CHAT.configure_url('https://site.test/index.json', 'https://site.test/') == '🔎 1 files'
+    assert CHAT._STATE['index']['files'][0][0] == 'Test'
+    monkeypatch.setattr(CHAT, '_fetch', lambda url: (_ for _ in ()).throw(OSError('offline')))
+    assert CHAT.configure_url('https://site.test/index.json', 'https://site.test/') == '⏸ 索引なし'
+    assert CHAT._STATE['index'] is None and CHAT._STATE['base'] == 'https://site.test/'
 
 
 def test_chat_answers_every_command_from_the_fleets_modules():
