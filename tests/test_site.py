@@ -973,7 +973,7 @@ def test_chat_in_chromium_loads_model_only_after_submit(width):
                 drawer = page.locator('.ui-chrome [data-menu=chat]')
                 assert len(pyodide) == 1 and not drawer.evaluate('el => el.open')
                 assert page.evaluate("performance.getEntriesByType('resource').every(e => !e.name.includes('pyodide'))")
-                page.locator('#home a[href$="#chat"]').click()
+                page.evaluate("location.hash = 'chat'")
                 box = drawer.locator('[data-chat-input]')
                 sync_api.expect(box).to_be_visible()
                 assert models == []

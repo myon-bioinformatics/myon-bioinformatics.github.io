@@ -852,15 +852,20 @@ async function judgeAsk(text,reply){
  const hypotheses = JSON.parse(await python("ask_nli_hypotheses",[text]));
  if (!hypotheses) return {failed:true};
  if (!Object.keys(hypotheses).length) return {};
+ const current = room;
  const label = "⏳ ⚖️ 判定モデル（初回 約470 MB）…";
  reply.text(label);status({model:label,gauge:{}});
  try {
    if (!nliJudge) {
      const {createNliJudge} = await import(new URL(cfg.nli, location.href).href);
+     if (current.closed) throw new DOMException("Chat closed", "AbortError");
      nliJudge = createNliJudge();
    }
-   return {scores:JSON.stringify(await nliJudge.score(text.replace(/^\s*\/ask\s*/i,"").trim(),hypotheses))};
- } catch {
+   const scores = await nliJudge.score(text.replace(/^\s*\/ask\s*/i,"").trim(),hypotheses);
+   if (current.closed) throw new DOMException("Chat closed", "AbortError");
+   return {scores:JSON.stringify(scores)};
+ } catch (error) {
+   if (current.closed) throw error;
    return {failed:true};
  } finally {
    status({model:""});
