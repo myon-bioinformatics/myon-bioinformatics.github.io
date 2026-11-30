@@ -2070,6 +2070,64 @@ class ReverseLondonRpgBrowserTests(unittest.TestCase):
         target["world-spell"].write_bytes(gif)
         self.assertEqual(gif[:6], b"GIF89a")
 
+    def test_a_spell_from_before_the_one_layout_comes_back_once_with_a_gif(self):
+        """📜 A spell of v1 … v6 (main wrote them until the adventure was kept: this one is a village of Lv.6) and an old save line
+        ({version, world, data}, with a flag of a quiz no one asks) are read from ⚙️ 🔮; the adventure is then kept in the one layout
+        (ui-world-rpg:), so a reload and a spell of today carry it on. Recorded to test-results/world-spell/world-old-spell-<UTC>.gif."""
+        old = "じにすいじ もびりうごすあ あいれむあ\nあちちまあ せちおぞさちの あああああ\nあああああ ああああああい ゆあああつ\nあすあきち あああああうち"
+        hud = "() => document.querySelector('[data-world-space]:not([hidden]) .ui-rpg-hud').textContent.replace(/\\s+/g, ' ').trim()"
+        def world(context):
+            page = context.new_page()
+            page.goto(self.server_url + "/tools/#world")
+            page.wait_for_function("() => document.querySelector('[data-world-space]:not([hidden]) .ui-rpg-hud')")
+            page.evaluate("() => document.querySelector('[data-world-space]:not([hidden]) .ui-world-pick button')?.click()")
+            return page
+        def cast(page, text):                       # ⚙️ 🔮 (the panel scrolls on a phone: its controls are driven, not pointed at)
+            page.evaluate("""(text) => { const m = document.querySelector('.ui-chrome [data-menu=settings]'); m.open = true;
+              m.querySelector('[data-spell-said]').textContent = ''; m.querySelector('[data-spell-text]').value = text;
+              m.querySelector('[data-spell="cast"]').click(); }""", text)
+            page.wait_for_function("() => document.querySelector('.ui-chrome [data-spell-said]').textContent")
+            said = page.locator(".ui-chrome [data-spell-said]").text_content()
+            page.evaluate("() => { document.querySelector('.ui-chrome [data-menu=settings]').open = false; }")
+            return said
+        context = self.browser.new_context(viewport={"width": 392, "height": 800})
+        self.addCleanup(context.close)
+        page = world(context)
+        cam = W.Camera(page)
+        cam.hold(500)
+        self.assertEqual(cast(page, old), "🔮 ✅")
+        cam.hold(800)
+        shown = page.evaluate(hud)
+        for part in ("Lv.6", "422/500", "65G"):
+            self.assertIn(part, shown)
+        page.reload()
+        page.wait_for_function(f"() => ({hud})() === {json.dumps(shown)}")    # kept, in the one layout
+        kept = page.evaluate("() => localStorage.getItem('ui-world-rpg:overworld-map')")
+        self.assertEqual(sorted(ui.save_state(kept)), ["data", "world"])
+        cam.hold(700)
+        page.evaluate("() => document.querySelector('[data-world-space]:not([hidden]) [data-rpg-journal-btn]').click()")
+        page.get_by_role("button", name="💾 セーブ").click()
+        page.get_by_role("button", name="復活の呪文を作る").click()
+        today = page.locator(".ui-rpg-overlay textarea").input_value()
+        page.keyboard.press("Escape")
+        prompt = json.loads(page.evaluate("() => document.querySelector('#overworld-map .ui-rpg-data').textContent"))["oldQuizPrompts"][0]
+        line = ui.save_text({"version": 1, "world": "overworld", "data": {"stamina": 50, "exp": 120, "gold": 90, "hp": 30, "mp": 10, "seed": 7,
+                                                                          "quizIdx": 2, "boughtCount": 0, "healedCount": 0, "quizSolved:" + prompt: 1}})
+        for text, parts in ((today, ("Lv.6", "422/500", "65G")), (line, ("120/", "90G"))):
+            with self.subTest(text=text[:12]):
+                other = self.browser.new_context(viewport={"width": 392, "height": 800})
+                self.addCleanup(other.close)
+                there = world(other)
+                self.assertEqual(cast(there, text), "🔮 ✅")
+                for part in parts:
+                    self.assertIn(part, there.evaluate(hud))
+        self.assertTrue(cast(page, "じにすいじ もびりうごすあ").startswith("⚠️"))
+        cam.hold(500)
+        target = W.gif_targets(W.ROOT / "test-results" / "world-spell", ["world-old-spell"], run_details=["timestamp"])
+        gif = W.encode(cam.shots, width=392)
+        target["world-old-spell"].write_bytes(gif)
+        self.assertEqual(gif[:6], b"GIF89a")
+
     def test_school_learning_uses_shared_player_without_changing_spell_catalogue(self):
         context = self.browser.new_context(viewport={"width": 1280, "height": 800})
         self.addCleanup(context.close)

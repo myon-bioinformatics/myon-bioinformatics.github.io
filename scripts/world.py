@@ -2927,7 +2927,8 @@ def _map_html(world: dict[str, Any], *, embedded: bool = False) -> str:
     rescue_attr = f' data-rescue="{rescue["floor"]}"' if rescue else ""
     detective_attr = f' data-detective="{detective["floor"]}"' if detective else ""
     if rpg and rpg["quizzes"] and not any(n.get("quiz") for n in rpg["npcs"].values()):
-        rpg = {**rpg, "quizzes": []}                                       # no one asks them: none to solve, none to save
+        rpg = {**rpg, "quizzes": [], "oldQuizPrompts": [q["prompt"] for q in rpg["quizzes"]]}   # no one asks them: none to solve, none to save
+                                                                           # (📜 a spell of v1 … v6 still has their flags: oldSpell reads them)
     rpg_json = ('<script type="application/json" class="ui-rpg-data">' + json.dumps(rpg, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c") + '</script>') if rpg else ""
     rescue_json = ('<script type="application/json" class="ui-rescue-data">' + json.dumps(rescue, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c") + '</script>') if rescue else ""
     detective_json = ('<script type="application/json" class="ui-detective-data">' + json.dumps(detective, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c") + '</script>') if detective else ""
@@ -4560,16 +4561,44 @@ export function bindWorldRpg(el){
  };
  // 💾 A save of this world, as a spell (kana: its layout and catalogue bound to this world) or a save line, restores it; anything
  // else throws. ⚙️'s 📜 復活の呪文 (the site's header) hands it every spell that is not the site's own: one world takes it.
+ // 📜 A spell or a save line from before the one layout (v1 … v6, the version first; main wrote them until the adventure was kept):
+ // read once, so an adventure from then comes back, and kept in the one layout from then on (ui-world-rpg:). Each version added its
+ // fields at the end, so the old layouts are rebuilt from the same names, with the quiz prompts no one asks any more (oldQuizPrompts).
+ const oldSpell=async bytes=>{
+  const oldGroups={...groups,quizSolved:rpg.oldQuizPrompts||groups.quizSolved};   // the same order, the old prompts in their place
+  const oldFlags=Object.entries(oldGroups).flatMap(([group,ids])=>[...new Set(ids)].sort().map(id=>group+":"+id));
+  const v1=[["version",8],["catalogue",32],...Object.entries(scalarWidths),...oldFlags.map(key=>[key,1]),
+   ...[...stock.keys()].filter(key=>key!==herbKey).sort().map(key=>[key,key.startsWith("spot:")?1:12])];   // the herb came in v5
+  const old=[null,v1];
+  old.push([...old[1],...Object.entries(extraWidths)]);
+  old.push([...old[2],["dragonHue",2],["dragonFill",25]]);
+  old.push([...old[3],["dragonScroll",1],...memoryKeys.map(key=>[key,8])]);
+  old.push([...old[4],[herbKey,12]]);
+  if(rpgProgressFields.length)old.push([...old[5],...rpgProgressFields]);
+  const fields=old[bytes[0]];
+  if(!fields)return null;
+  const {version,catalogue:tag,...data}=bitsUnpack(fields,bytes);
+  const was=new DataView(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(JSON.stringify([wid,fields])))).getUint32(0);
+  return tag===was?oldData(data):null;
+ };
+ const oldData=data=>{                                                   // what the one layout has no place for: the quizzes no one asks
+  const kept=Object.fromEntries(Object.entries(data).filter(([key])=>!key.startsWith("quizSolved:")||groups.quizSolved.includes(key.slice(11))));
+  if(kept.quizIdx>=Math.max(1,groups.quizSolved.length))kept.quizIdx=0;
+  return kept;
+ };
  const castSpell=async raw=>{
   const text=String(raw).trim();
   if(/[ぁ-ヶ]/u.test(text)){
-   const {catalogue:tag,...data}=bitsUnpack(layout,spellBytes(text));
-   if(tag!==await catalogue())throw new Error("not this world's spell");
+   const bytes=spellBytes(text);
+   let data=null;
+   try{const {catalogue:tag,...now}=bitsUnpack(layout,bytes);if(tag===await catalogue())data=now}catch{}
+   data??=await oldSpell(bytes).catch(()=>null);
+   if(!data)throw new Error("not this world's spell");
    restore(data);
   }else{
    const save=saveState(text);
    if(save.world!==wid)throw new Error("not this world's save");
-   restore(save.data);
+   restore("version" in save?oldData(save.data):save.data);
   }
  };
  el.ownerDocument?.addEventListener("ui-spell",e=>e.detail.take(castSpell(e.detail.text)));
