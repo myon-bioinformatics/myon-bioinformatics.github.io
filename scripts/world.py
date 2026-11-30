@@ -3158,7 +3158,7 @@ _WORLD_RPG_CSS = (
     ".ui-spot[data-scroll-found]{outline:3px solid var(--ui-accent);outline-offset:2px;animation:scroll-glow 1s ease-in-out 3}"
     "@keyframes scroll-glow{50%{box-shadow:0 0 12px 5px gold}}"
     "@media(prefers-reduced-motion:reduce){.ui-spot[data-scroll-found]{animation:none}}"
-    "@media(max-width:640px){.ui-rpg-hud{padding:5px 8px;gap:4px 8px;font-size:.75rem}.ui-rpg-meter{width:42px}.ui-rpg-cmd-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.ui-rpg-card{padding:10px 11px}}"
+    "@media(max-width:600px){.ui-rpg-hud{padding:5px 8px;gap:4px 8px;font-size:.75rem}.ui-rpg-meter{width:42px}.ui-rpg-cmd-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.ui-rpg-card{padding:10px 11px}}"
     "@media(max-height:440px){.ui-world[data-shell][data-rpg-active]{--ui-world-h:min(44vh,190px)}}"
     "@media(prefers-reduced-motion:reduce){.ui-rpg-orb,.ui-rpg-meter>i{animation:none!important;transition:none!important}}"
 )
@@ -3184,7 +3184,7 @@ _WORLD_RESCUE_CSS = (
     ".ui-rescue-cell{display:flex;align-items:center;justify-content:center;aspect-ratio:1/1;font-size:1.05rem;background:var(--ui-bg);border:1px solid var(--ui-border);border-radius:4px;line-height:1}"
     ".ui-rescue-rewards{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:6px 8px;border:1px solid var(--ui-border);border-radius:var(--ui-radius);background:var(--ui-panel);font-size:.82rem}"
     "@media(max-height:450px){.ui-rescue-hud{padding:2px 6px;gap:2px 6px;font-size:.70rem}}"
-    "@media(max-width:420px){.ui-rescue-hud{padding:2px 4px;gap:2px 4px;font-size:.68rem}}"
+    "@media(max-width:600px){.ui-rescue-hud{padding:2px 4px;gap:2px 4px;font-size:.68rem}}"
     "@media(prefers-reduced-motion:reduce){.ui-floor[data-floor=\"paris\"] .ui-prop[data-kind=\"fire\"][data-fire-tier=\"3\"]{animation:none!important}}"
 )
 
@@ -3209,7 +3209,7 @@ _WORLD_DETECTIVE_CSS = (
     ".ui-detective-cell{display:flex;align-items:center;justify-content:center;aspect-ratio:1/1;font-size:1.05rem;background:var(--ui-bg);border:1px solid var(--ui-border);border-radius:4px;line-height:1}"
     ".ui-detective-rewards{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:6px 8px;border:1px solid var(--ui-border);border-radius:var(--ui-radius);background:var(--ui-panel);font-size:.82rem}"
     "@media(max-height:450px){.ui-detective-hud{padding:2px 6px;gap:2px 6px;font-size:.70rem}}"
-    "@media(max-width:420px){.ui-detective-hud{padding:2px 4px;gap:2px 4px;font-size:.68rem}}"
+    "@media(max-width:600px){.ui-detective-hud{padding:2px 4px;gap:2px 4px;font-size:.68rem}}"
     "@media(prefers-reduced-motion:reduce){.ui-floor[data-floor=\"osaka\"] .ui-prop[data-kind=\"shadow\"][data-shadow-tier=\"3\"]{animation:none!important}}"
 )
 

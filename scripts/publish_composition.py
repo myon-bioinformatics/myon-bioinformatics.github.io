@@ -8,6 +8,28 @@ import shutil
 _FRAME = re.compile(r'(<section id="browser-tools"[^>]*><template><iframe[^>]*\bsrcdoc=")([^"]*)(")')
 
 
+_LISTEN = re.compile(r'(<section id="listen"[^>]*><template>)(.*?)(</template></section>)', re.DOTALL)
+_LISTEN_ENTRY = ('<main class="ui-page"><a href="#composition">🎵 作曲する・試聴する</a></main>'
+                 '<script>if (location.hash.split("?")[0] === "#listen") location.replace("#composition");</script>')
+
+
+def join_listen(shell):
+    """Put one listen panel after the existing Studio iframe, not in another copy of the Studio."""
+    frame, listen = _FRAME.search(shell), _LISTEN.search(shell)
+    if not frame or not listen or 'id="listen-lab"' not in listen[2]:
+        raise ValueError("The staged Studio needs the generated listen panel")
+    end = frame.end()
+    close = "></iframe></template></section>"
+    if not shell.startswith(close, end):
+        raise ValueError("Unexpected staged Studio frame shape")
+    insert = end + len("></iframe>")
+    # The outer document owns the player and its relative URLs. The Studio's srcdoc and CSP stay untouched.
+    edits = [(insert, insert, listen[2]), (listen.start(2), listen.end(2), _LISTEN_ENTRY)]
+    for start, stop, replacement in sorted(edits, reverse=True):
+        shell = shell[:start] + replacement + shell[stop:]
+    return shell
+
+
 def publish(site):
     """🎵 Returns True when the player was attached. ⏸ Until Ironmate's default branch has the arrangement editor (a pull
     request preview stages it from its branch), there is nothing to attach: the deploy goes on without audio. The editor is
@@ -23,7 +45,8 @@ def publish(site):
         raise ValueError("The staged Ironmate tools must include async-task.js")
     shutil.copyfile(Path(__file__).with_name("audition.mjs"), directory / "audition.mjs")
     page = page.replace("</body>", '<script type="module" src="/tools/browser-tools/audition.mjs"></script></body>', 1)
-    shell.write_text(html[:frame.start(2)] + escape(page) + html[frame.end(2):], encoding="utf-8")
+    attached = html[:frame.start(2)] + escape(page) + html[frame.end(2):]
+    shell.write_text(join_listen(attached), encoding="utf-8")
     return True
 
 

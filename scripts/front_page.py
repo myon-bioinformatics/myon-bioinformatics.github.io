@@ -958,7 +958,7 @@ body[data-view-mode="github-like"] .card:hover {
   .card:hover { transform: none; }
 }
 
-@media (max-width: 720px) {
+@media(max-width:960px) {
   .container { padding: 1.25rem; }
   body[data-view-mode="json"] .container { padding-left: 1rem; }
   .site-header .container { grid-template-columns:1fr; }
@@ -989,7 +989,7 @@ body[data-view-mode="github-like"] .card:hover {
   .card { padding: 14px; }
 }
 
-@media (max-width: 520px) {
+@media(max-width:600px) {
   .container { padding: 1rem; }
   .site-header h1 { font-size: 1.1rem; }
   .grid { grid-template-columns: 1fr; }
@@ -1135,7 +1135,7 @@ body[data-view-mode="modern"] #projects .section-sub { color: var(--terminal-mut
   text-underline-offset: 2px;
 }
 
-@media (max-width: 520px) {
+@media(max-width:600px) {
   .xml-line,
   .json-line {
     padding-left: calc(var(--indent, 0) * .75rem);

@@ -295,7 +295,7 @@ def test_flow_lab_shows_every_ffss_scene_and_every_dragowing_figure(tmp_path):
     assert 'id="workbench"' in page and "/flow/rig.mjs" not in page and "knowledge-" not in page   # 🏛️ one lab, no JS file of its own
     assert 'href="#records"' in page and 'href="./flow/records.md"' in page and "⏸" not in page
     config = json.loads(page.partition('data-pylab-config>')[2].partition("</script>")[0])      # 🐍 PySaiyanWeBoo's pylab desk
-    assert config["module"] == "flow_lab" and "data-ui-pylab" in page and "bindPylab(root, {workerClient})" in page
+    assert config["module"] == "flow_lab" and "data-ui-pylab" in page and "bindPylab(root, {pythonRoom})" in page
     assert config["sources"] == "../media/flow/python.json" and config["pyodide"] == PAGES._chat().RUNTIME["pyodide"]
     assert [p["label"] for p in config["presets"]] == ["💧 水", "🪙 金", "💴 通貨", "🍜 そうめん", "🧠 概念", "🏛️ 🪙 gold"]
     assert set(rendered) == {"tools/#flow", PAGES.FLOW_MARKDOWN}                        # 📜 one page: the records are its #records
@@ -817,7 +817,8 @@ def test_chat_in_chromium_is_shared_by_the_front_page_header():
     front = (SITE / 'index.html').read_text(encoding='utf-8')
     assert front.count('data-menu="chat"') == 1 and '<section class="ui-chat" id="tools-chat" data-ui-chat' in front
     assert json.loads(re.search(r'id="chat-config">(.*?)</script>', front).group(1)) == {
-        'runtime': CHAT.RUNTIME, 'index': 'media/chat/index.json', 'base': 'media/chat/', 'sources': PAGES.CHAT_SOURCES}
+        'runtime': CHAT.RUNTIME, 'index': 'media/chat/index.json', 'base': 'media/chat/', 'sources': PAGES.CHAT_SOURCES,
+        'nli': PAGES.ASSET_BASE + 'js/nli-judge.js'}
     client = f'./{PAGES.ASSET_BASE}js/async-task.js'
     assert f'import {{workerClient}} from "{client}"' in front and (SITE / client).is_file()
     assert front.count(PAGES.CHAT_JS.partition('\n')[2] + '</script></body>') == 1                    # the screen's script, but for that address
@@ -941,8 +942,11 @@ def test_chat_in_chromium_loads_model_only_after_submit(width):
 
     python = """export const loadPyodide = async () => ({
       FS: {mkdirTree(){}, writeFile(){}}, runPython(){return '3.test'},
-      pyimport(){return {configure(){}, ask_messages: {callKwargs(){return '[]'}}, ask_tools(){return '[]'},
-        ask_html: {callKwargs(){return '<p>Model answered</p>'}},
+      pyimport(){let judged=false;return {configure(){},
+        ask_nli_hypotheses(text){return text.includes("keyword hit") ? '{}' : '{"none":"No tool is required"}'},
+        ask_messages: {callKwargs(text, {nli_scores}){judged=!!nli_scores && JSON.parse(nli_scores).none === 0.9;return '[]'}},
+        ask_tools(){return '[]'},
+        ask_html: {callKwargs(output,tokens,seconds,{nli_failed}){return '<p>'+(nli_failed?'Judge failed':judged?'Judge answered':'Model answered')+'</p>'}},
         reply_html: {callKwargs(){return '<p>Python answered</p>'}}}}   // 📍 a message goes with what is open beside the chat (kwargs)
     });"""
     engine = """export class Wllama {
@@ -961,7 +965,7 @@ def test_chat_in_chromium_loads_model_only_after_submit(width):
                 context = browser.new_context(viewport={'width': width, 'height': 740})
                 context.add_init_script(f"""localStorage.setItem('portfolio-llm', {json.dumps(CHAT.RUNTIME['model'])});
                   navigator.storage.estimate = async () => ({{usage: 6e8, quota: 1e10}});""")
-                page, models, pyodide = context.new_page(), [], []
+                page, models, pyodide, judges = context.new_page(), [], [], []
                 cors = {'Access-Control-Allow-Origin': '*'}
                 page.route(lambda u: u.startswith(CHAT.RUNTIME['pyodide']), lambda r: (
                     pyodide.append(r.request.url), r.fulfill(content_type='text/javascript', headers=cors, body=python)))
@@ -970,12 +974,20 @@ def test_chat_in_chromium_loads_model_only_after_submit(width):
                     headers=cors, body=engine if r.request.url.endswith('.js') else ''))
                 page.route(CHAT.RUNTIME['model'], lambda r: (
                     models.append(r.request.url), r.fulfill(content_type='application/octet-stream', headers=cors, body=b'x')))
+                page.route('**/nli-judge.js', lambda r: (
+                    judges.append(r.request.url), r.fulfill(content_type='text/javascript', body='''
+                        export const createNliJudge = () => ({close(){}, async score(text, hypotheses){
+                            if (text === 'judge fails') throw new Error('offline');
+                            if (text === 'empty candidate' && hypotheses.none) return {none:0.9};
+                            throw new Error('unexpected input');
+                        }});
+                    ''')))
                 page.goto(base)
                 page.wait_for_function("document.documentElement.dataset.chatReady === 'true'")
                 drawer = page.locator('.ui-chrome [data-menu=chat]')
                 assert len(pyodide) == 1 and not drawer.evaluate('el => el.open')
                 assert page.evaluate("performance.getEntriesByType('resource').every(e => !e.name.includes('pyodide'))")
-                page.locator('#home a[href$="#chat"]').click()
+                page.evaluate("location.hash = 'chat'")
                 box = drawer.locator('[data-chat-input]')
                 sync_api.expect(box).to_be_visible()
                 assert models == []
@@ -998,6 +1010,19 @@ def test_chat_in_chromium_loads_model_only_after_submit(width):
                 box.press('Enter')
                 sync_api.expect(answer).to_have_count(2)
                 assert models == [CHAT.RUNTIME['model']] and len(pyodide) == 1
+                assert judges == []
+                box.fill('/ask --nli keyword hit')
+                box.press('Enter')
+                sync_api.expect(answer).to_have_count(3)
+                assert judges == []
+                box.fill('/ask --nli empty candidate')
+                box.press('Enter')
+                sync_api.expect(page.get_by_text('Judge answered', exact=True)).to_be_visible()
+                assert len(judges) == 1
+                box.fill('/ask --nli judge fails')
+                box.press('Enter')
+                sync_api.expect(page.get_by_text('Judge failed', exact=True)).to_be_visible()
+                assert len(judges) == 1
             finally:
                 browser.close()
     finally:
@@ -1951,6 +1976,23 @@ def test_chat_ask_offers_what_jev_picks_and_calls_through_mcp(mcp_session, monke
     assert '⚖️ Jev ⏸ no_lab' in CHAT.ask_html('答え', 3, 1.0)
 
 
+@needs_lab
+def test_chat_optional_nli_judge_shares_the_mcp_tool_contract(mcp_session):
+    assert json.loads(CHAT.ask_nli_hypotheses('/ask ポケモンのタイプ', _lab_fetch)) == {}
+    question = '/ask ピカチュウのタイプは？'
+    prompts = json.loads(CHAT.ask_nli_hypotheses(question, _lab_fetch))
+    assert {'wikipedia', 'pokeapi', 'ironmate', 'oembed', 'uniprot', 'none'} == prompts.keys()
+    assert CHAT._STATE['route'] is None and not CHAT._STATE['trace']
+    scores = dict.fromkeys(prompts, 0.1) | {'pokeapi': 0.8}
+    messages = json.loads(CHAT.ask_messages(question, CHAT_INDEX, _lab_fetch, nli_scores=json.dumps(scores)))
+    assert '道具（fetch_pokemon）' in messages[0]['content']
+    assert [tool['function']['name'] for tool in json.loads(CHAT.ask_tools(CHAT_INDEX, _lab_fetch))] == ['fetch_pokemon']
+    assert '⚖️ NLI pokeapi' in CHAT.ask_html('答え', 3, 1.0)
+    assert not json.loads(CHAT.ask_call('find', '{}', CHAT_INDEX, _lab_fetch))['ok']
+    CHAT.ask_messages(question, CHAT_INDEX, _lab_fetch)
+    assert json.loads(CHAT.ask_tools(CHAT_INDEX, _lab_fetch)) == []
+
+
 def test_the_test_report_hands_its_run_to_the_chats_triage():
     """🧾 → 🧯: the report panel's 🧯 button puts the pasted run in the chat's inbox; the header's chat opens beside the report and takes it when ready."""
     report = shell_panel('test-report')
@@ -2040,7 +2082,8 @@ def test_chat_record_indexes_every_repository_and_the_page_runs_the_pinned_modul
     assert 'data-ui-chat' not in page and '<a class="ui-button" href="#tools-chat">💬 チャットを開く</a>' in page   # 📇 the panel is the index, and the way to the chat
     assert '<section class="ui-chat" id="tools-chat" data-ui-chat' in screen.split('<div class="ui-world-side">', 1)[1].split('<section id="home"', 1)[0]
     config = json.loads(re.search(r'id="chat-config">(.*?)</script>', screen).group(1))
-    assert config == {'runtime': CHAT.RUNTIME, 'index': '../media/chat/index.json', 'base': '../media/chat/', 'sources': 'chat/sources.json'}
+    assert config == {'runtime': CHAT.RUNTIME, 'index': '../media/chat/index.json', 'base': '../media/chat/',
+                      'sources': 'chat/sources.json', 'nli': 'vendor/web-ui/js/nli-judge.js'}
     assert 'id="chat-sources"' not in page
     assert all(html_escape(example) in page for _, _, _, examples in CHAT.COMMANDS.values() for example in examples)
     assert page.count('class="ui-card ui-step"') == sum(len(c[3]) for c in CHAT.COMMANDS.values()) + len(CHAT.TYPOS)

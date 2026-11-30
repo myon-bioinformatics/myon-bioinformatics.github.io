@@ -405,7 +405,7 @@ def test_world_shell_routes_and_shared_favorites(site, browser, width):
         door = page.locator('[data-door-select]')
         expect(door.locator('option[value$="#camera"]')).to_have_count(0)
         expect(door.locator('option[value$="#overworld-spot-real-gate"]')).to_have_count(1)
-        page.evaluate("location.hash = '#camera'")
+        page.evaluate("location.hash = '#overworld-spot-real-gate'")        # 📷 the camera is the village's real floor (#camera is gone)
         expect(page).to_have_url(path + '#overworld-spot-real-gate')
         expect(space).to_have_attribute('data-world-route', 'world')
         expect(page.locator('#overworld-map .ui-world-goto')).to_have_value('real')
@@ -427,7 +427,7 @@ def test_every_world_destination_is_reachable_from_every_other(site, browser):
     page = browser.new_page()
     base = site[1] + '/tools/'
     try:
-        page.goto(base + '#camera')
+        page.goto(base + '#overworld-spot-real-gate')
         expect(page).to_have_url(base + '#overworld-spot-real-gate')
         expect(page.locator('#overworld-map .ui-world-goto')).to_have_value('real')
         page.evaluate('window.originalWorldDocument = document')
