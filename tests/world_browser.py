@@ -567,7 +567,7 @@ class SchoolTests(unittest.TestCase):
         path.write_text(W.world_document(W.example_data("cities")), encoding="utf-8")
         page = self.open(path=path)
         self.start(page, "🧳")
-        # 🏯 Holy Nagoya is its own world now (example_data("nagoya"), its own 🛗 area in the shell), no longer a floor of the cities.
+        # 🏯 World of Owari is its own world now (example_data("nagoya"), its own 🛗 area in the shell), no longer a floor of the cities.
         self.assertEqual(page.eval_on_selector_all(".ui-world-goto option", "els => els.map(e => e.value)"), ["tokyo", "london", "paris", "osaka"])
         page.select_option(".ui-world-goto", "london")
         sign = '.ui-floor[data-floor="london"] .ui-spot[data-flip]'
@@ -2294,7 +2294,7 @@ class NagoyaRpgBrowserTests(unittest.TestCase):
         page.goto(self.server_url + "/tools/#nagoya", wait_until="networkidle")
 
         # 0. Check world switcher recognizes nagoya
-        self.assertEqual(page.locator("#world-space-name").inner_text().strip(), "🏯 聖地ナゴヤ")
+        self.assertEqual(page.locator("#world-space-name").inner_text().strip(), "🏯 世界の尾張")
         self.assertEqual(page.locator("#cities-map .ui-floor").evaluate_all("els => els.map(e => e.dataset.floor)"),
                          ["tokyo", "london", "paris", "osaka"])
         self.assertEqual(page.locator("#nagoya").get_attribute("data-world-space"), "nagoya")

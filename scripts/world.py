@@ -2522,6 +2522,7 @@ WORLD_TEXT = {
     "science_room": ("理科室", "Science room", "Salle de sciences", "Laboratorio de ciencias", "Sala de ciências", "غرفة العلوم", "理科教室", "Кабинет естествознания", "Ruang sains", "Naturkunderaum", "Chumba cha sayansi"),
     "library": ("図書室", "Library", "Bibliothèque", "Biblioteca", "Biblioteca", "المكتبة", "图书室", "Библиотека", "Perpustakaan", "Bibliothek", "Maktaba"),
     "computer_room": ("情報実習室", "Computer room", "Salle informatique", "Aula de informática", "Sala de informática", "غرفة الحاسوب", "计算机教室", "Компьютерный класс", "Ruang komputer", "Computerraum", "Chumba cha kompyuta"),
+    "holy_nagoya": ("聖地ナゴヤ", "Holy Nagoya", "Nagoya, terre sacrée", "Nagoya sagrada", "Nagoya sagrada", "ناغويا المقدسة", "圣地名古屋", "Священная Нагоя", "Nagoya Suci", "Heiliges Nagoya", "Nagoya Takatifu"),
     "nagoya_walk": ("名古屋の街歩き", "Nagoya city walk", "Balade à Nagoya", "Paseo por Nagoya", "Passeio por Nagoya", "جولة في ناغويا", "名古屋街头漫步", "Прогулка по Нагое", "Jalan-jalan di Nagoya", "Stadtbummel in Nagoya", "Matembezi ya Nagoya"),
     "real_space": ("実空間×仮想", "Real × virtual", "Réel × virtuel", "Real × virtual", "Real × virtual", "الواقع × الافتراضي", "实景×虚拟", "Реальность × виртуальность", "Nyata × virtual", "Real × virtuell", "Halisi × pepe"),
 }
@@ -4554,6 +4555,23 @@ export function bindWorldRpg(el){
    orbBox,logBox,subPanel,cmdBox);
   syncBattle();showCard(card);
  };
+ // 💾 A save of this world, as a spell (kana: its layout and catalogue bound to this world) or a save line, restores it; anything
+ // else throws. ⚙️'s 📜 復活の呪文 (the site's header) hands it every spell that is not the site's own: one world takes it.
+ const castSpell=async raw=>{
+  const text=String(raw).trim();
+  if(/[ぁ-ヶ]/u.test(text)){
+   const bytes=spellBytes(text),fields=layouts[bytes[0]];
+   if(!fields)throw new Error("incompatible spell");
+   const {version,catalogue:tag,...data}=bitsUnpack(fields,bytes);
+   if(tag!==await catalogue(fields))throw new Error("incompatible spell");
+   restore(data,version);
+  }else{
+   const save=saveState(text);
+   if(!layouts[save.version]||save.world!==wid)throw new Error("incompatible save");
+   restore(save.data,save.version);
+  }
+ };
+ el.ownerDocument?.addEventListener("ui-spell",e=>e.detail.take(castSpell(e.detail.text)));
  const openJournal=(activeTab="quests")=>{
   const tabs=[["quests","📋 クエスト"]];
   if(rpg.dragons)tabs.push(["dragons","🐉 竜の手帳"]);
@@ -4572,21 +4590,8 @@ export function bindWorldRpg(el){
       catch{message.textContent="呪文を作れません。セーブ文字列を使ってください"}
      }),
      button("読み込む",async()=>{
-      try{
-       const text=box.value.trim();
-       if(/[ぁ-ヶ]/u.test(text)){
-        const bytes=spellBytes(text),fields=layouts[bytes[0]];
-        if(!fields)throw new Error("incompatible spell");
-        const {version,catalogue:tag,...data}=bitsUnpack(fields,bytes);
-        if(tag!==await catalogue(fields))throw new Error("incompatible spell");
-        restore(data,version);
-       }else{
-        const save=saveState(text);
-        if(!layouts[save.version]||save.world!==wid)throw new Error("incompatible save");
-        restore(save.data,save.version);
-       }
-       message.textContent="冒険データを復元しました";
-      }catch{message.textContent="読み込めません。文字列とバージョンを確認してください"}
+      try{await castSpell(box.value);message.textContent="冒険データを復元しました"}
+      catch{message.textContent="読み込めません。文字列とバージョンを確認してください"}
      })),message);
    }else if(activeTab==="quests"){
     body.replaceChildren(rpgEl("ul",{className:"ui-rpg-list"},...rpg.quests.map(q=>{
@@ -7582,13 +7587,13 @@ def _nagoya_spec() -> dict[str, Any]:
     return {
         "schema": WORLD_SCHEMA,
         "id": "nagoya",
-        "title": "聖地ナゴヤ (World of Nagoya)",
+        "title": "世界の尾張 (World of Owari)",
         "zoom_max": 4,
         "names": "dots",
         "mark_scale": [1.5, 1.5],
         "avatars": ["🧢", "🙂", "🧳", "🚶", "🎒", "🐱", "🐶", "🦊", "🐼", "🐲", "⚾", "📣"],
         "tools": {
-            "🏯": {"label": "聖地ナゴヤ", "label_en": "Holy Nagoya", "spots": ["nagoya-dome", "nagoya-castle", "nagoya-station"]},
+            "🏯": {"label": "世界の尾張", "label_en": "World of Owari", "spots": ["nagoya-dome", "nagoya-castle", "nagoya-station"]},
             "⚾": {"label": "応援スポット", "label_en": "Cheer Spots", "spots": ["nagoya-farm-ballpark", "nagoya-aeon-mall", "nagoya-npc-ouendan", "nagoya-npc-boy"]},
         },
         "board": {
