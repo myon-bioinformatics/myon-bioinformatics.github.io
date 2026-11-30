@@ -2,6 +2,8 @@
 
 import unittest
 import importlib.util
+import json
+import runpy
 import tomllib
 from pathlib import Path
 
@@ -12,6 +14,7 @@ spec.loader.exec_module(fleet)
 ROOT = fleet.repo_root(__file__)
 # Local rollout contract; adopted vendor locks are deliberately independent.
 PARENT_WORKFLOW_PIN = "27dedd9651efc816fa88d8922adb5f242725df69"
+PARENT_SUITE_SELECTION_PIN = "f8625ec5b0dc3bd142dd1216aa47c209d662df78"
 PARENT_PARITY_PIN = "3436156b038bbd611d3f21332a7273b470968e87"
 ACCEPTED = {"vendor/fleet_check.py": "eee8c096fc753465a5d5a26264e64c12e555638f",   # 📜 check_no_vendor_package_imports (parent #414)
             "vendor/cli_args.py": "55d8d0bfe699869c2439ff9ca86abfd3aa879846",
@@ -26,9 +29,36 @@ def test_vendor_lock_matches_checked_in_bytes_and_accepted_commits():
 def test_parent_workflow_references_use_reviewed_rollout_commit():
     pins = fleet.parent_refs(ROOT, skip=(".vendor-sync-tools",))
     assert pins.count(PARENT_PARITY_PIN) == 1
-    assert set(pins) == {PARENT_WORKFLOW_PIN, PARENT_PARITY_PIN}
+    assert pins.count(PARENT_SUITE_SELECTION_PIN) == 1
+    assert set(pins) == {PARENT_WORKFLOW_PIN, PARENT_SUITE_SELECTION_PIN, PARENT_PARITY_PIN}
     compare = fleet.workflow_job(ROOT, "compare", "python-result-parity.yml")
     assert f"uses: {fleet.PARENT}/.github/actions/compare-python-results@{PARENT_PARITY_PIN}" in compare
+
+
+def test_portfolio_ci_selects_only_mapped_suites_and_keeps_the_python_baseline():
+    changes = fleet.workflow_job(ROOT, "changes")
+    assert f"uses: {fleet.PARENT}/.github/workflows/reusable-change-detection.yml@{PARENT_SUITE_SELECTION_PIN}" in changes
+    mapping = json.loads(changes.split("suite_paths: >-", 1)[1])
+    static = fleet.workflow_job(ROOT, "static", setup="astral-sh/setup-uv@", inputs=('python-version: "3.15"',))
+    assert "needs: changes" in static and "if: ${{ !cancelled() }}" in static
+    assert "--junitxml=reports/portal.xml" in static
+
+    plan = runpy.run_path(str(ROOT / ".github/scripts/test-plan.py"))
+    prepare = plan["test_plan"]
+    for suite, paths in mapping.items():
+        assert all((ROOT / path).is_file() for path in paths)
+        targets, browser, full = prepare("false", json.dumps([suite]))
+        assert not full and targets[0] == "tests/test_fleet.py"
+        assert all((ROOT / target.split("::", 1)[0]).is_file() for target in targets)
+        assert browser == ({suite} if suite in {"flow", "front", "studio", "world"} else set())
+
+    assert prepare("false", '["smoke"]') == (["tests/test_fleet.py"], set(), False)
+    assert prepare("false", '["flow","studio"]') == (
+        ["tests/test_fleet.py", "tests/test_flow_lab.py",
+         "tests/test_site.py::test_flow_lab_shows_every_ffss_scene_and_every_dragowing_figure"], {"flow", "studio"}, False,
+    )
+    for run_all, suites in (("true", '["flow"]'), ("", ""), ("false", ""), ("false", "[]"), ("false", '["unknown"]')):
+        assert prepare(run_all, suites) == (["tests"], {"flow", "front", "studio", "world"}, True)
 
 
 def test_browser_lane_installs_locked_python_playwright():
