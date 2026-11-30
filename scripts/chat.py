@@ -100,7 +100,7 @@ ASK_CALLS, ASK_RESULT = 2, 600   # 🔧 calls per question, characters of a resu
 # media/chat/lab/): its Wikipedia tools with their FastMCP catalog, its PokéAPI reader, its keyless API readers and Jev's router.
 LAB = tuple(f'src/mcp_toolcall_lab/{name}' for name in (
     '__init__.py', 'catalog.py', 'wikipedia_tool.py', 'pixiv_dictionary_tool.py', 'pixiv_markup_normalize.py', 'markdown_lib.py',
-    'jev_router.py', 'jev_backend.py', 'jev_shim.py', 'jev_typesafe.py', 'fixture_selection.py', 'mock/__init__.py', 'mock/common.py',
+    'jev_router.py', 'jev_backend.py', 'jev_shim.py', 'jev_typesafe.py', 'mcp_inprocess.py', 'fixture_selection.py', 'mock/__init__.py', 'mock/common.py',
     'adapters/__init__.py', 'adapters/pokeapi.py', 'adapters/keyless.py')) + ('fixtures/jev_router/keywords.json',
                                                                       'deploy/wikipedia-mcp/catalog.generated.json')
 MCP_PROTOCOL = '2025-06-18'
@@ -313,7 +313,7 @@ def _lab(fetch=None, base: str | None = None):
                     (root / name).write_text(text, encoding='utf-8')
                 sys.path.insert(0, str(root / 'src'))
             os.environ.setdefault('MARKDOWN_PY', md.__file__)       # 📝 its vendored markdown.py: the one this chat runs
-            from mcp_toolcall_lab import catalog, jev_router, wikipedia_tool
+            from mcp_toolcall_lab import catalog, jev_router, mcp_inprocess, wikipedia_tool
             from mcp_toolcall_lab.adapters import keyless, pokeapi
             from mcp_toolcall_lab.jev_backend import KeywordBackend
         except Exception:
@@ -329,7 +329,7 @@ def _lab(fetch=None, base: str | None = None):
                 raise wikipedia_tool.WikipediaFetchError(f'could not fetch {title!r} from {lang}.wikipedia.org: {exc}') from exc
         wikipedia_tool._fetch_extract_payload = mediawiki
         tree = Path(wikipedia_tool.__file__).resolve().parents[2]
-        _STATE['lab'] = {'catalog': catalog, 'pokeapi': pokeapi, 'keyless': keyless, 'router': KeywordBackend.from_path(), 'decide': jev_router.decide_route, 'jev': jev_router,
+        _STATE['lab'] = {'catalog': catalog, 'pokeapi': pokeapi, 'keyless': keyless, 'router': KeywordBackend.from_path(), 'decide': jev_router.decide_route, 'jev': jev_router, 'mcp': mcp_inprocess,
                          'tools': json.loads((tree / 'deploy/wikipedia-mcp/catalog.generated.json').read_text(encoding='utf-8'))['tools']}
     return _STATE['lab']
 
@@ -385,12 +385,25 @@ def _trace(event: str, **row) -> None:
     del _STATE['trace'][:-TRACE_ROWS]
 
 
+def _server_info(index: dict | None) -> dict[str, str]:
+    version = ((index or {}).get('commits', {}).get('mcp-toolcall-lab') or '-')[:7]
+    return {'name': 'myon-bioinformatics chat', 'version': version}
+
+
 def mcp_rpc(message, index: dict | None = None, fetch=None) -> dict | None:
     """🔌 The page's MCP server: one JSON-RPC 2.0 message (a dict or its JSON text) in, its response out (None for a notification) —
     initialize, ping, tools/list and tools/call, the messages the lab's Streamable HTTP /mcp answers, here without HTTP. tools/call
     runs a tool only when it is listed and its arguments pass its inputSchema (``_check``): an unknown tool or bad arguments are
     errors (-32602), a tool that fails is a result with ``isError``. Both directions join the 🧾 trace."""
     index = _STATE['index'] if index is None else index
+    if lab := _lab(fetch):
+        session = lab['mcp'].Session(
+            lambda: server_tools(fetch), lambda name, args: _run_tool(name, args, index, fetch),
+            info=_server_info(index), rows=TRACE_ROWS,
+        )
+        session.trace = _STATE['trace']
+        return session.rpc(message)
+    # Offline builds without the Lab still expose the Portfolio's own read-only tools.
     try:
         request = json.loads(message) if isinstance(message, str) else message
     except json.JSONDecodeError:
@@ -410,7 +423,7 @@ def mcp_rpc(message, index: dict | None = None, fetch=None) -> dict | None:
         return None
     if method == 'initialize':
         return reply({'protocolVersion': MCP_PROTOCOL, 'capabilities': {'tools': {'listChanged': False}},
-                      'serverInfo': {'name': 'myon-bioinformatics chat', 'version': ((index or {}).get('commits', {}).get('mcp-toolcall-lab') or '-')[:7]}})
+                      'serverInfo': _server_info(index)})
     if method == 'ping':
         return reply({})
     tools = server_tools(fetch)
