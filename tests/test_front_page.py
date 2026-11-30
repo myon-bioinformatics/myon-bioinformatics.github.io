@@ -386,6 +386,7 @@ def test_tools_chrome_overlay_through_resize_and_navigation(site, browser):
     assert duration > 0, "PORTFOLIO_OVERLAY_MS must be positive"
     folder = ROOT / "test-results" / "overlay"
     import pysaiyanweboo as ui
+    from evidence_gif import layout_evidence
 
     folder.mkdir(parents=True, exist_ok=True)
     context = browser.new_context(base_url=site[1])
@@ -393,57 +394,60 @@ def test_tools_chrome_overlay_through_resize_and_navigation(site, browser):
     encoder = context.new_page()
     encoder.set_content(ui.gif_recorder_document())
     encoder.evaluate("window.rec = new UiGif.Recorder({width: 848, height: 736, caption: 24}); void 0")
-    sample = """async ({selectors, duration, reference}) => {
-      let first;
-      const until = performance.now() + duration;
-      do {
-        await new Promise(requestAnimationFrame);
-        const boxes = [];
-        for (const selector of selectors) {
-          const element = document.querySelector(selector);
-          if (!element) return {missing: selector};
-          const {x, y, width, height} = element.getBoundingClientRect();
-          boxes.push([x, y, width, height]);
-          for (const fx of [.15, .5, .85]) for (const fy of [.25, .75]) {
-            const point = [x + width * fx, y + height * fy];
-            const top = document.elementFromPoint(...point);
-            if (!element.contains(top)) return {selector, point, blocker: top?.outerHTML.slice(0, 180)};
-          }
-        }
-        first ??= boxes;
-        const expected = reference ?? first;
-        if (boxes.some((box, i) => box.some((n, j) => Math.abs(n - expected[i][j]) > 1)))
-          return {expected, boxes};
-      } while (performance.now() < until);
-      return {boxes: first};
-    }"""
+    checks = []
     try:
         door = page.locator(selectors[1])
         for width, height in ((608, 736), (600, 736), (360, 640), (848, 392)):
             page.set_viewport_size({"width": width, "height": height})
             reference = None
-            for route in ("home", "maps", "gif"):
+            cases = [("home", False), ("maps", False), ("gif", False)]
+            if width == 848:
+                cases.append(("gif", True))
+            for route, inject in cases:
                 passed = False
+                note = "navigation"
                 try:
                     if route == "home":
                         page.goto("/tools/#home")
-                    else:
+                    elif not inject:
                         door.select_option(value=f"../tools/#{route}")
                     expect(page.locator(f"section[data-ui-view][id='{route}']")).to_be_visible()
                     page.wait_for_selector("#door[data-door_ready]")
                     page.evaluate("window.scrollTo({top: 0, behavior: 'instant'})")
-                    result = page.evaluate(sample, dict(selectors=selectors, duration=duration, reference=reference))
-                    assert set(result) == {"boxes"}, (width, height, route, result)
-                    if reference is None:
-                        reference = result["boxes"]
-                    passed = True
+                    if inject:
+                        page.evaluate("""selector => {
+                          const target = document.querySelector(selector);
+                          setTimeout(() => {
+                            const r = target.getBoundingClientRect(), mask = document.createElement('div');
+                            mask.id = 'test-partial-cover';
+                            Object.assign(mask.style, {position:'fixed', left:r.x+'px', top:r.y+'px',
+                              width:r.width*.30+'px', height:r.height+'px', zIndex:'2147483647'});
+                            document.body.append(mask);
+                            setTimeout(() => mask.remove(), 100);
+                          }, 64);
+                        }""", selectors[0])
+                    result, note = layout_evidence(page, selectors, duration_ms=max(350, duration) if inject else duration,
+                                                   reference=reference)
+                    checks.append({"viewport": [width, height], "route": route, "injected_ms": 100 if inject else 0, **result})
+                    passed = result["ok"]
+                    if inject:
+                        assert result["failed"] == ["occluded:" + selectors[0]], result
+                        event, = result["events"]
+                        assert event["last_frame"] < result["frames"]
+                        blocked = event["occlusions"][0]["blocked"]
+                        assert len(blocked) == 2 and all(p["blocker"] == "#test-partial-cover" for p in blocked)
+                    else:
+                        assert passed, (width, height, route, result["events"])
+                        if reference is None:
+                            reference = result["boxes"]
                 finally:
                     encoder.evaluate("item => rec.add([item])", {
                         "png": base64.b64encode(page.screenshot()).decode("ascii"),
-                        "caption": f"{width}×{height} · {route}", "ok": passed, "delay": 400,
+                        "caption": f"{width}×{height} · {route} · {note}", "ok": passed, "delay": 400,
                     })
     finally:
         try:
+            (folder / "tools-chrome-resize.json").write_text(json.dumps(checks, indent=2), encoding="utf-8")
             encoded = encoder.evaluate("() => rec.encodeBase64()")
             (folder / "tools-chrome-resize.gif").write_bytes(base64.b64decode(encoded["gif"]))
         finally:

@@ -16,13 +16,14 @@ docker-test = ["pytest>=9.1.1", { include-group = "pages" }]
 test = [{ include-group = "docker-test" }, "stagehand>=4.2.1"]
 # 🎥 project_pages.py --record-samples and 🌍 world.py record: the generator, Playwright and Pillow (the GIF encoder).
 samples = [{ include-group = "pages" }, "playwright>=1.64.0", "pillow>=13.0.0"]
-browser = [{ include-group = "test" }, { include-group = "samples" }]
+browser = ["browser-test-kit-tools", { include-group = "test" }, { include-group = "samples" }]
 
 [tool.uv]
 package = false
 default-groups = ["test"]
 
 [tool.uv.sources]
+browser-test-kit-tools = { git = "https://github.com/myon-bioinformatics/BrowserTestKit", rev = "ddc52ed6213ade70ea1793576da9802d6ffc2e42" }
 pysaiyanweboo = { git = "https://github.com/myon-bioinformatics/PySaiyanWeBoo", rev = "b2c4f0dd7bc4815db8b515d0cf3b1948a12fba0b" }
 md-market = { git = "https://github.com/myon-bioinformatics/markdown", rev = "f454c175972890aa9d66f63952b5054cac4b726d" }
 ascii-artist-dev = { git = "https://github.com/myon-bioinformatics/ascii_artist", rev = "0cfb23d2c6a5663c2e7fd76652422be690bbf072" }
