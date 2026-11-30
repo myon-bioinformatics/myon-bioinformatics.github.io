@@ -308,7 +308,6 @@ def dialogue_graph(world):
     source = "https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/88954d2a64d4776a6291ddf6ef9796531c01c7ac/scripts/world.py"
     scrolls = "https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/831cf43785329c799966775153147b82ddc28638/scripts/world.py"
     reusable = "https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/2f27ccdf682ad02d717b894889f1dc225d894925/scripts/world.py"
-    pswb = "https://github.com/myon-bioinformatics/PySaiyanWeBoo/blob/e249a7c33071a5e70ff4866492506ebfd7719875/pysaiyanweboo.py"
     scroll = world.EXPLORATION_SCROLL
     scroll_text = world.exploration_scroll_text()
     field_target, battle_target = (scroll[mode]["target"] for mode in ("field", "battle"))
@@ -319,7 +318,7 @@ def dialogue_graph(world):
         "火": ("地形", ["炎", "🔥"]), "パリ": ("場所", ["Paris"]), "MP": ("能力", ["魔力"]),
         "竜の巻物": ("道具", ["竜のまきもの"]), scroll["label"]: ("道具", ["探索のまきもの"]), "敵": ("相手", ["魔物"]),
         field_target: ("道具", ["未取得のアイテム"]), battle_target: ("道具", ["薬草"]),
-        "冒険手帳": ("道具", ["手帳"]), "復活の呪文": ("形式", ["呪文", "じゅもん"]),
+        "設定": ("道具", ["⚙️", "歯車", "セーブ"]), "復活の呪文": ("形式", ["呪文", "じゅもん"]),
     }
     vocabulary = {"産物": (["場所"], "道具"), "好物": (["住人"], "道具"), "現れる": (["住人"], "目印"),
                   "所在地": (["目印", "地形"], "場所"), "消す": (["道具"], "地形"), "回復": (["道具"], "能力"),
@@ -337,7 +336,9 @@ def dialogue_graph(world):
         ("癒しの水", "消す", "火", "癒しの水は正面の火を一つ消す。", source + "#L2540"),
         ("火", "所在地", "パリ", "パリでは村で拾った水を火に使える。", source + "#L2540"),
         ("癒しの水", "回復", "MP", "人に使うとMPを10回復する。", source + "#L3482"),
-        ("冒険手帳", "保存形式", "復活の呪文", "冒険手帳はPSWBのかなの呪文で進捗を保存できる。", source + "#L2838", pswb + "#L86"),
+        ("設定", "保存形式", "復活の呪文", "冒険はこのブラウザに残る。⚙️ の 📜 復活の呪文がサイトの設定ごと写し、別のブラウザで 🔮 すると戻る。",
+         "https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/7281ec3ceae27c079ebb955291759074fed9997e/scripts/project_pages.py#L246",
+         "https://github.com/myon-bioinformatics/PySaiyanWeBoo/blob/ad51b03abfd44420babfee87e83bf33178278269/pysaiyanweboo.py#L20476"),
     ]
     edges = [{"source": a, "relation": r, "target": b} for a, r, b, *_ in facts]
     findings = violations({"nodes": [{"id": n, "type": t} for n, (t, _) in nodes.items()], "edges": edges}, vocabulary)
