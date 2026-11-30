@@ -20,7 +20,6 @@ from __future__ import annotations
 
 import argparse
 import contextlib
-import dataclasses
 import difflib
 import io
 import json
@@ -30,7 +29,7 @@ import sys
 import tempfile
 import unicodedata
 from pathlib import Path
-from urllib.parse import quote, urlencode
+from urllib.parse import quote
 
 import ascii_artist as aa
 import cli_args
@@ -100,7 +99,7 @@ ASK_CALLS, ASK_RESULT = 2, 600   # 🔧 calls per question, characters of a resu
 # media/chat/lab/): its Wikipedia tools with their FastMCP catalog, its PokéAPI reader, its keyless API readers and Jev's router.
 LAB = tuple(f'src/mcp_toolcall_lab/{name}' for name in (
     '__init__.py', 'catalog.py', 'wikipedia_tool.py', 'pixiv_dictionary_tool.py', 'pixiv_markup_normalize.py', 'markdown_lib.py',
-    'jev_router.py', 'jev_backend.py', 'jev_shim.py', 'jev_typesafe.py', 'fixture_selection.py', 'mock/__init__.py', 'mock/common.py',
+    'jev_router.py', 'jev_backend.py', 'jev_shim.py', 'jev_typesafe.py', 'mcp_inprocess.py', 'fixture_selection.py', 'mock/__init__.py', 'mock/common.py',
     'adapters/__init__.py', 'adapters/pokeapi.py', 'adapters/keyless.py')) + ('fixtures/jev_router/keywords.json',
                                                                       'deploy/wikipedia-mcp/catalog.generated.json')
 MCP_PROTOCOL = '2025-06-18'
@@ -313,24 +312,16 @@ def _lab(fetch=None, base: str | None = None):
                     (root / name).write_text(text, encoding='utf-8')
                 sys.path.insert(0, str(root / 'src'))
             os.environ.setdefault('MARKDOWN_PY', md.__file__)       # 📝 its vendored markdown.py: the one this chat runs
-            from mcp_toolcall_lab import catalog, jev_router, wikipedia_tool
-            from mcp_toolcall_lab.adapters import keyless, pokeapi
+            from mcp_toolcall_lab import mcp_inprocess
+            from mcp_toolcall_lab.adapters import keyless
             from mcp_toolcall_lab.jev_backend import KeywordBackend
+            def get(url: str) -> str:
+                return (_STATE.get('get') or _STATE['fetch'] or _fetch)(url)
+
+            readers = mcp_inprocess.browser_tools(get)
+            _STATE['lab'] = {'mcp': mcp_inprocess, 'keyless': keyless, 'readers': readers, 'router': KeywordBackend.from_path()}
         except Exception:
             _STATE['lab'] = False
-            return False
-
-        def mediawiki(title: str, lang: str) -> dict:     # 🌐 the request wikipedia_tool makes, through the page
-            query = urlencode({'action': 'query', 'format': 'json', 'prop': 'extracts', 'explaintext': 1, 'exsectionformat': 'wiki',
-                               'redirects': 1, 'titles': title, 'origin': '*'})
-            try:
-                return json.loads(_STATE['get'](f'{wikipedia_tool.WIKIPEDIA_API.format(lang=lang)}?{query}'))
-            except (OSError, ValueError) as exc:
-                raise wikipedia_tool.WikipediaFetchError(f'could not fetch {title!r} from {lang}.wikipedia.org: {exc}') from exc
-        wikipedia_tool._fetch_extract_payload = mediawiki
-        tree = Path(wikipedia_tool.__file__).resolve().parents[2]
-        _STATE['lab'] = {'catalog': catalog, 'pokeapi': pokeapi, 'keyless': keyless, 'router': KeywordBackend.from_path(), 'decide': jev_router.decide_route, 'jev': jev_router,
-                         'tools': json.loads((tree / 'deploy/wikipedia-mcp/catalog.generated.json').read_text(encoding='utf-8'))['tools']}
     return _STATE['lab']
 
 
@@ -339,14 +330,8 @@ def server_tools(fetch=None) -> dict:
     catalog), its PokéAPI reader and keyless API readers (``adapters/keyless.py``: oEmbed, Wikidata, UniProt, GitHub; the
     page fetches them itself, they answer with CORS) and this bot's find · show · onto (without the lab, only these). The lab's
     ``BROWSER_BLOCKED`` providers (Niconico, pixiv) are not listed: a browser cannot read them."""
-    tools = {}
     lab = _lab(fetch)
-    if lab:
-        tools = {t['name']: {key: t[key] for key in ('name', 'description', 'inputSchema')} for t in lab['tools']}
-        tools['fetch_pokemon'] = {'name': 'fetch_pokemon', 'description': 'PokéAPI の pokemon（タイプ・種族値・特性）。名前は英語の小文字（pikachu）か図鑑番号（25）',
-                                  'inputSchema': {'type': 'object', 'properties': {'name': {'type': 'string'}}, 'required': ['name'],
-                                                  'additionalProperties': False}}
-        tools |= {name: {'name': name, 'description': what, 'inputSchema': schema} for name, (_, what, schema, _) in lab['keyless'].TOOLS.items()}
+    tools = lab['readers']['tools'] if lab else {}
     return {**tools, **{name: {'name': name, 'description': what, 'inputSchema': {
         'type': 'object', 'properties': props, 'required': required, 'additionalProperties': False}} for name, (what, props, required) in CHAT_TOOLS.items()}}
 
@@ -361,20 +346,7 @@ def _run_tool(name: str, args: dict, index: dict | None, fetch) -> tuple[str, di
     if name == 'onto':
         return onto_reply(args['word'], index, fetch), None
     lab, _STATE['get'] = _lab(fetch), fetch or _STATE['fetch'] or _fetch
-    if name in lab['keyless'].TOOLS:                      # 🌐 the lab's reader of what this page fetched
-        record = lab['keyless'].read(name, args, _STATE['get'])
-        return lab['keyless'].markdown(name, record), record
-    if name == 'fetch_pokemon':                           # 🐾 the lab's reader of the JSON this page fetched
-        url = POKEAPI.format(name=quote(args['name'].strip().lower(), safe=''))
-        record = lab['pokeapi'].pokemon_source(_STATE['get'](url), url)
-        return record.pop('markdown', '') or json.dumps(record, ensure_ascii=False), record
-    result = lab['catalog'].dispatch_tool(name, args)     # 📚 the lab's dispatch (Wikipedia)
-    if name == 'fetch_wikipedia_article':                 # 📚 the heading tree, then the start of the extract
-        tree = '\n'.join('  ' * (h.get('level', 1) - 1) + f'- {h["heading"]}' for h in result['headings'][:16])
-        return f'### 📚 {result["canonical_title"]} ({result["lang"]})\n\n{tree}\n\n{result["extract"][:800]}', result
-    if any('body' in row for row in result):              # 📑 a section: its heading and body
-        return '\n\n'.join(f'{row["heading_markdown"]}\n\n{row["body"][:800]}' for row in result), {'sections': result}
-    return md.bullet_list([row['heading'] for row in result]).strip() or '0 件', {'sections': result}   # 📑 the headings to pick from
+    return lab['readers']['run'](name, args)
 
 
 TRACE_ROWS = 400   # 🧾 the trace keeps its last rows
@@ -385,12 +357,41 @@ def _trace(event: str, **row) -> None:
     del _STATE['trace'][:-TRACE_ROWS]
 
 
+def _server_info(index: dict | None) -> dict[str, str]:
+    version = ((index or {}).get('commits', {}).get('mcp-toolcall-lab') or '-')[:7]
+    return {'name': 'myon-bioinformatics chat', 'version': version}
+
+
+def _shared_session(index=None, fetch=None):
+    """Reuse the Lab session; the host owns the current request's input and callbacks."""
+    lab = _lab(fetch)
+    if not lab:
+        return None
+    lab['context'] = (_STATE['index'] if index is None else index, fetch)
+    if 'session' not in lab:
+        readers = lab['readers']
+        lab['session'] = lab['mcp'].Session(
+            lambda: server_tools(lab['context'][1]),
+            lambda name, args: _run_tool(name, args, *lab['context']),
+            info=lambda: _server_info(lab['context'][0]), rows=TRACE_ROWS, calls=ASK_CALLS, clip=ASK_RESULT,
+            families=readers['families'] | FAMILIES, cues=readers['cues'], backend=lab['router'],
+        )
+    session = lab['session']
+    session.trace = _STATE['trace']
+    session.route = _STATE['route']
+    session.trail = _STATE['calls']
+    return session
+
+
 def mcp_rpc(message, index: dict | None = None, fetch=None) -> dict | None:
     """🔌 The page's MCP server: one JSON-RPC 2.0 message (a dict or its JSON text) in, its response out (None for a notification) —
     initialize, ping, tools/list and tools/call, the messages the lab's Streamable HTTP /mcp answers, here without HTTP. tools/call
     runs a tool only when it is listed and its arguments pass its inputSchema (``_check``): an unknown tool or bad arguments are
     errors (-32602), a tool that fails is a result with ``isError``. Both directions join the 🧾 trace."""
     index = _STATE['index'] if index is None else index
+    if session := _shared_session(index, fetch):
+        return session.rpc(message)
+    # Offline builds without the Lab still expose the Portfolio's own read-only tools.
     try:
         request = json.loads(message) if isinstance(message, str) else message
     except json.JSONDecodeError:
@@ -410,7 +411,7 @@ def mcp_rpc(message, index: dict | None = None, fetch=None) -> dict | None:
         return None
     if method == 'initialize':
         return reply({'protocolVersion': MCP_PROTOCOL, 'capabilities': {'tools': {'listChanged': False}},
-                      'serverInfo': {'name': 'myon-bioinformatics chat', 'version': ((index or {}).get('commits', {}).get('mcp-toolcall-lab') or '-')[:7]}})
+                      'serverInfo': _server_info(index)})
     if method == 'ping':
         return reply({})
     tools = server_tools(fetch)
@@ -434,6 +435,8 @@ def mcp_rpc(message, index: dict | None = None, fetch=None) -> dict | None:
 
 def _rpc(method: str, params: dict | None = None, *, index: dict | None = None, fetch=None, notify: bool = False) -> dict | None:
     """🔌 The client's side: one message to the page's server; the session starts with initialize → notifications/initialized."""
+    if session := _shared_session(index, fetch):
+        return session.request(method, params, notify=notify)
     if not _STATE['mcp_ready'] and method != 'initialize':
         _STATE['mcp_ready'] = True
         _rpc('initialize', {'protocolVersion': MCP_PROTOCOL, 'capabilities': {}, 'clientInfo': {'name': 'chat', 'version': '1'}},
@@ -471,7 +474,9 @@ def mcp_reply(text: str, index: dict | None, fetch=None) -> str:
     tools, said = server_tools(fetch), []
     if name in tools or '_' in name or raw.lstrip().startswith('{'):   # 🔧 a tool's name (or a typo of one), then its arguments
         try:
-            arguments = _loose_args(tools[name]['inputSchema'] if name in tools else {}, raw)
+            lab = _lab(fetch)
+            loose = lab['mcp'].loose_arguments if lab else _loose_args
+            arguments = loose(tools[name]['inputSchema'] if name in tools else {}, raw)
         except json.JSONDecodeError as exc:
             return f'❌ 引数が JSON ではない（{exc.msg}, {exc.pos} 文字目）'
     else:                                                 # 🗣️ a sentence: the tool and its arguments from its words
@@ -531,11 +536,12 @@ def _from_words(sentence: str, tools: dict, fetch=None) -> tuple[str, dict, str]
     (tool names, the keyless APIs' cues, ⚖️ Jev's keywords) and the particles around them go. The tool the sentence names
     (🏷️) wins, then the ones Jev offers (⚖️, ``ask_route``, which joins the trace), then more shaped arguments (🧩), then the
     server's order. None when no tool fits."""
-    lab, saved = _lab(fetch), _STATE['route']
+    if session := _shared_session(fetch=fetch):
+        return session.from_words(sentence)
+    saved = _STATE['route']
     route, _STATE['route'] = ask_route(sentence, fetch), saved            # ⚖️ /ask's route stays as it was
     parts = {t: {p for p in t.split('_') if p not in ('fetch', 'search')} for t in tools}
-    naming = {p for ps in parts.values() for p in ps} | ({cue for *_, cues in lab['keyless'].TOOLS.values() for cue in cues if '://' not in cue}
-                                                         | {cue for cues in lab['router'].weights.values() for cue in cues} if lab else set())
+    naming = {p for ps in parts.values() for p in ps}
     runs = [w.rstrip('.,;:!?)]') for w in re.findall(r'[!-~]+', sentence)]
     named = set(route['cued']) | {t for t, ps in parts.items() if ps & {w.casefold() for w in runs}}
     best = None
@@ -1115,13 +1121,10 @@ def _ask_question(text: str) -> str:
 
 def ask_nli_hypotheses(text: str, fetch=None) -> str:
     """Request local inference only after keyword routing returned an empty list."""
-    lab = _lab(fetch)
-    jev = lab and lab['jev']
-    if not hasattr(jev, 'nli_hypotheses'):
+    session = _shared_session(fetch=fetch)
+    if session is None:
         return 'null'
-    if ask_route(_ask_question(text), fetch, trace=False)['offered']:
-        return '{}'
-    return json.dumps(jev.nli_hypotheses(FAMILIES | jev.NLI_KEYLESS_FAMILIES, server_tools(fetch)), ensure_ascii=False)
+    return json.dumps(session.nli_hypotheses(_ask_question(text)), ensure_ascii=False)
 
 
 def ask_messages(text: str, index: dict | None = None, fetch=None, place=None, nli_scores=None) -> str:
@@ -1153,29 +1156,22 @@ def ask_route(question: str, fetch=None, *, nli_scores=None, trace: bool = True)
     when it is confident, none when it is confident no tool is needed, else every tool. A keyless API whose ``cues`` (the lab's
     ``keyless.TOOLS``) the question names joins them, and alone stands in for none or every tool (Jev has no family for it). The
     decision joins the 🧾 trace."""
-    tools, lab = list(server_tools(fetch)), _lab(fetch)
-    text = question.casefold()
-    cued = [name for name, (*_, cues) in (lab['keyless'].TOOLS.items() if lab else ()) if any(cue in text for cue in cues)]
-    if not lab:
-        row = {'needs_tool': None, 'tool_family': None, 'fallback_reason': 'no_lab', 'offered': cued or tools}
+    if session := _shared_session(fetch=fetch):
+        row = session.decide(question, nli_scores=nli_scores, trace=trace)
     else:
-        decision = dataclasses.asdict(lab['decide'](lab['router'], question))
-        family = decision['tool_family'] if not decision['fallback_reason'] else None
-        chosen = [t for t in tools if t in FAMILIES[family]] if family in FAMILIES and family != 'none' else None
-        row = {**decision, 'offered': list(dict.fromkeys([*(chosen or []), *cued])) if chosen or cued else [] if family == 'none' else tools}
-    row['cued'] = cued
-    if lab and nli_scores is not None and not row['offered']:
-        jev = lab['jev']
-        if hasattr(jev, 'apply_nli'):
-            row = jev.apply_nli(row, nli_scores, FAMILIES | jev.NLI_KEYLESS_FAMILIES, tools)
+        row = {'needs_tool': None, 'tool_family': None, 'fallback_reason': 'no_lab',
+               'offered': list(server_tools(fetch)), 'cued': []}
+        if trace:
+            _trace('jev/route_decision', question=question, **row)
     if trace:
-        _trace('jev/route_decision', question=question, **row)
         _STATE['route'] = row
     return row
 
 
 def ask_tools(index: dict | None = None, fetch=None) -> str:
     """🔧 The tools /ask offers (``ask_route``) from the server's tools/list, as the OpenAI-style ``tools`` (JSON) wllama takes."""
+    if session := _shared_session(index, fetch):
+        return json.dumps(session.openai_tools(), ensure_ascii=False)
     listed = _rpc('tools/list', index=index, fetch=fetch)['result']['tools']
     offered = (_STATE['route'] or {}).get('offered')
     return json.dumps([{'type': 'function', 'function': {'name': t['name'], 'description': t['description'], 'parameters': t['inputSchema']}}
@@ -1187,6 +1183,8 @@ def ask_call(name: str, arguments, index: dict | None = None, fetch=None) -> str
     sends it as tools/call only when the tool was offered, the question has calls left (``ASK_CALLS``) and the arguments are
     JSON; the server then checks them against the tool's inputSchema. ``result`` says why not when it did not run (the model reads
     it either way); each call joins the 🔧 trail ``ask_html`` shows."""
+    if session := _shared_session(index, fetch):
+        return json.dumps(session.call(name, arguments), ensure_ascii=False)
     offered = (_STATE['route'] or {}).get('offered')
     problems, args = [], arguments
     if offered is not None and name not in offered:
