@@ -12,6 +12,7 @@ on:
       - "_src/audio/**"
       - "scripts/audition.mjs"
       - "scripts/publish_composition.py"
+      - "scripts/front_page.py"
       - "scripts/listen_lab.py"
       - "vendor/sakanalytics.py"
       - "vendor/dragowing/**"
@@ -281,6 +282,7 @@ jobs:
 
       # 🎧 The listen card's #panel (scripts/listen_lab.py listen_panel, built with the site): its WAV, clips.json and the light / dark
       # spectra are in the artifact, nothing plays until ▶ is clicked, one sound at a time, and a sound that cannot load gives ▶ back.
+      # 🌗 The spectra follow ⚙️ 🎨 (pswb-theme), else the OS colour scheme.
       - name: Exercise the listen panel from the staged Pages artifact
         run: |
           node --input-type=module <<'JS'
@@ -330,18 +332,40 @@ jobs:
             await page.waitForFunction(() => document.querySelector('#listen-lab [data-clip="noise-bandpass"] audio').error !== null, null, { timeout: 5000 });
             await pressed('noise-bandpass', 'false');
             assert.equal(await button('noise-bandpass').innerText(), '▶ 再生');
-            await page.evaluate(() => {
-              const image = document.querySelector('#listen-lab [data-clip="sine"] img');
-              image.loading = 'eager';
-              image.scrollIntoView();
-            });
-            for (const colorScheme of ['light', 'dark']) {                           // 🌗 the spectrum follows the colour scheme
+            const image = lab.locator('[data-clip="sine"] img');
+            await image.evaluate(element => { element.loading = 'eager'; element.scrollIntoView(); });
+            const spectrum = (scheme, follows) => page.waitForFunction(([scheme, follows]) => {
+              const element = document.querySelector('#listen-lab [data-clip="sine"] img');
+              return document.getElementById('listen-lab').dataset.spectrumScheme === follows && element.complete && element.naturalWidth > 0
+                && element.currentSrc.endsWith(`/media/listen/spectrum/sine-${scheme}.svg`);
+            }, [scheme, follows], { timeout: 5000 });
+            for (const colorScheme of ['light', 'dark']) {                           // 🌗 no pswb-theme: the OS colour scheme decides
               await page.emulateMedia({ colorScheme });
-              await page.waitForFunction(scheme => {
-                const image = document.querySelector('#listen-lab [data-clip="sine"] img');
-                return image.complete && image.naturalWidth > 0 && image.currentSrc.endsWith(`/media/listen/spectrum/sine-${scheme}.svg`);
-              }, colorScheme, { timeout: 5000 });
+              await spectrum(colorScheme, 'system');
             }
+            // 🎨 a theme chosen in ⚙️ (pswb-theme) wins over the OS: on reload, and when it changes on the page
+            await page.evaluate(() => localStorage.setItem('pswb-theme', 'github-like'));
+            await page.reload();
+            await lab.waitFor();
+            await image.evaluate(element => { element.loading = 'eager'; element.scrollIntoView(); });
+            await spectrum('light', 'light');                                         // a white page, the OS still dark
+            await page.emulateMedia({ colorScheme: 'light' });
+            await page.locator('[data-ui-theme-switch]').first().evaluate(select => {
+              select.value = 'terminal';
+              select.dispatchEvent(new Event('change'));
+            });
+            await spectrum('dark', 'dark');                                           // a dark page, the OS light
+            assert.equal(await page.evaluate(() => localStorage.getItem('pswb-theme')), 'terminal');
+            await page.evaluate(() => { document.body.style.backgroundColor = 'transparent'; });
+            await spectrum('light', 'system');                                        // no readable background: the OS again
+            await page.evaluate(() => { document.body.style.backgroundColor = ''; });
+            await spectrum('dark', 'dark');
+            await page.locator('[data-ui-theme-switch]').first().evaluate(select => {
+              select.value = '';
+              select.dispatchEvent(new Event('change'));
+            });
+            await spectrum('light', 'system');                                        // 🎨 back to the page's own: the OS decides
+            assert.equal(await page.evaluate(() => localStorage.getItem('pswb-theme')), null);
           } finally {
             await browser.close();
           }

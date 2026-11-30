@@ -537,6 +537,17 @@ class ListenPanelTests(unittest.TestCase):
         self.assertNotIn("autoplay", script)
         self.assertNotIn("<audio", page[page.index("</main>"):])
 
+    def test_spectra_follow_the_site_theme_else_the_os(self):
+        script = lab.LISTEN_SCRIPT
+        self.assertEqual(lab.DARK_MEDIA, "(prefers-color-scheme: dark)")
+        sources = re.findall(r"<source [^>]*>", self.page)
+        self.assertEqual(len(sources), 16)
+        self.assertTrue(all(f'media="{lab.DARK_MEDIA}"' in tag and "-dark.svg" in tag for tag in sources))   # no JavaScript: the OS
+        self.assertIn("body.dataset.uiThemeChosen", script)                     # 🎨 bindTheme's mark of a pswb-theme choice
+        self.assertIn("scheme === 'dark' ? 'all' : scheme === 'light' ? 'not all' : '" + lab.DARK_MEDIA + "'", script)
+        self.assertIn("attributeFilter: ['data-ui-theme', 'data-ui-theme-chosen', 'style']", script)
+        self.assertLess(script.index("followTheme();"), script.index("const clips"))
+
     def test_panel_reads_its_numbers_from_clips_json(self):
         for clip in self.doc["clips"]:
             start = self.page.index(f'data-clip="{clip["id"]}"')

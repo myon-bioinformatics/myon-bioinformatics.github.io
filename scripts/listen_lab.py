@@ -10,7 +10,7 @@ y は窓付き DFT 振幅 |X[k]| の 20*log10（単位 dB）。-120 dB 未満（
 NaN や inf は出さない（json.dumps(..., allow_nan=False) で書き出す）。
 
 スペクトルの静止画は vendor/dragowing/dragowing.py（DRAgoWing、vendor.lock.json でピン）の series_figure を
-plotly_min の SVG にして spectrum/<id>-light.svg と spectrum/<id>-dark.svg に書く。文字・線と背景のコントラストは 4.5 以上。
+plotly_min の SVG にして spectrum/<id>-light.svg と spectrum/<id>-dark.svg に書く（パネルはサイトのテーマ、なければ OS に合わせる）。文字・線と背景のコントラストは 4.5 以上。
 null の y は線を切る（null をはさむ区間ごとに別の線にする）。🧰 Tools の 🎧 カード（listen_panel）はビルド時に同じものを作る。
 
 計算は vendor/sakanalytics.py に任せ、NumPy は使わない。_src/audio の作曲スタジオとは別物。
@@ -407,7 +407,7 @@ def clip_html(clip, rate, base):
             f'<audio preload="none" src="{html.escape(base + clip["wav"], quote=True)}"></audio>'
             f'<button type="button" class="ui-button" data-play aria-pressed="false">▶ 再生</button>'
             f'<dl>{facts}</dl>'
-            f'<picture><source media="(prefers-color-scheme: dark)" srcset="{dark}">'
+            f'<picture><source media="{DARK_MEDIA}" srcset="{dark}">'
             f'<img src="{light}" alt="{key} のスペクトル（Hz と dB）" width="{SVG_WIDTH}" height="{SVG_HEIGHT}" loading="lazy"></picture>'
             '</article>')
 
@@ -416,9 +416,29 @@ LISTEN_CSS = (".listen-grid{display:grid;grid-template-columns:repeat(auto-fit,m
               ".listen-clip img{max-width:100%;height:auto}.listen-clip dl{display:grid;grid-template-columns:auto 1fr;gap:0 .75rem}"
               ".listen-clip dd{margin:0}")
 # ▶ only on a click: nothing plays by itself (no autoplay, preload="none"); one sound at a time, from its start.
+# 🌗 The spectra follow the site's ⚙️ 🎨 (pswb-theme: bindTheme marks body data-ui-theme-chosen): a dark background shows the dark
+# SVG, a light one the light SVG (WCAG luminance of the body's background, below 0.18 is dark). With no theme chosen, or a
+# background that cannot be read, <source media> stays prefers-color-scheme (also what a page without JavaScript gets).
+DARK_MEDIA = "(prefers-color-scheme: dark)"
 LISTEN_SCRIPT = """const root = document.getElementById('listen-lab');
 if (root && !root.dataset.bound) {
   root.dataset.bound = 'true';
+  const chosenScheme = () => {
+    const body = document.body;
+    if (!body.dataset.uiThemeChosen) return '';
+    const rgba = (getComputedStyle(body).backgroundColor.match(/[\\d.]+/g) || []).map(Number);
+    if (rgba.length < 3 || rgba[3] === 0) return '';
+    const [r, g, b] = rgba.slice(0, 3).map(v => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b < 0.18 ? 'dark' : 'light';
+  };
+  const followTheme = () => {
+    const scheme = chosenScheme();
+    const media = scheme === 'dark' ? 'all' : scheme === 'light' ? 'not all' : '""" + DARK_MEDIA + """';
+    for (const source of root.querySelectorAll('picture source')) if (source.media !== media) source.media = media;
+    root.dataset.spectrumScheme = scheme || 'system';
+  };
+  followTheme();
+  new MutationObserver(followTheme).observe(document.body, { attributes: true, attributeFilter: ['data-ui-theme', 'data-ui-theme-chosen', 'style'] });
   const clips = [...root.querySelectorAll('[data-clip]')].map(clip => [clip.querySelector('audio'), clip.querySelector('[data-play]')]);
   for (const [audio, button] of clips) {
     const idle = () => { button.textContent = '▶ 再生'; button.setAttribute('aria-pressed', 'false'); };
