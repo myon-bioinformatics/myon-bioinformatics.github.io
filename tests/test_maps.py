@@ -716,7 +716,7 @@ def test_the_header_spell_carries_the_site_and_casts_a_world_spell(site, browser
         recipient.close()
 
 
-def test_the_header_spell_restores_pre_rename_settings(site, browser):
+def test_the_header_spell_restores_only_current_settings(site, browser):
     import pysaiyanweboo as ui
 
     pins = 'portfolio-map-pins/1'
@@ -740,13 +740,13 @@ def test_the_header_spell_restores_pre_rename_settings(site, browser):
 
         open_spell()
         original = storage()
-        for values, spell_scope in (({**legacy, 'unregistered': 'ignore'}, scope),
-                                    ({**legacy, 'pswb-theme': 'red'}, scope), (legacy, 'another-site')):
+        for values, spell_scope in (({**kept, 'unregistered': 'ignore'}, scope),
+                                    (legacy, scope), (kept, 'another-site')):
             box.fill(ui.save_text({'📜': values, 'scope': spell_scope}, 64))
             cast.click()
             expect(status).to_contain_text('⚠️')
             assert storage() == original
-        box.fill(ui.save_text({'📜': legacy, 'scope': scope}, 64))
+        box.fill(ui.save_text({'📜': kept, 'scope': scope}, 64))
         with page.expect_navigation():
             cast.click()
         expect(header).to_be_visible()
