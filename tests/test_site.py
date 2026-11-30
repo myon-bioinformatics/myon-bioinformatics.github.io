@@ -1582,6 +1582,11 @@ def test_chat_answers_every_command_from_the_fleets_modules():
     table = say('/table 道具,行数;markdown,7284')
     assert '| markdown | 7284 |' in table and '╭' in table
     assert '#   #' in say('/ascii HI') and '╭────╮' in say('/box hi')
+    assert say('/box Format') == '```text\n╭────────╮\n│ Format │\n╰────────╯\n```'
+    assert CHAT.reply_html('/BOX\t例えば\n<em>Format</em>') == (
+        CHAT.aa.box_html('例えば\n<em>Format</em>')
+    )
+    assert CHAT.reply_html('/box') == CHAT.aa.box_html('💬')
     assert '🧭 見出し 1 · 🔗 リンク 1' in say('/md # A\n\n[x](https://example.com)')
     asked = CHAT.ask_html('<think>台帳を探す</think>**TaxOntOy**', 8, 2.0)        # 🤖 reasoning, when there is any, is quoted as 💭
     assert '<blockquote>' in asked and '💭 台帳を探す' in asked and '<strong>TaxOntOy</strong>' in asked and '4.0 tok/s' in asked
@@ -2265,7 +2270,12 @@ def test_chat_in_chromium_with_pyodide_and_a_gif():
             page.click('.ui-chrome [data-chat-shut]')                      # a step's 💬 button opens the chat again and sends
             page.select_option('select[data-ui-choice]', '1')               # 🎨 ASCII art
             frames.append((page.screenshot(), '📇 索引 · 🎨 ASCII art'))
-            say('', '╭', tap='.ui-step [data-chat-say^="/box"]')
+            say('', 'cross-repo chat', tap='.ui-step [data-chat-say^="/box"]')
+            for label in ('Format', '例えば'):
+                say(f'/box {label}', label)
+                box = bot.last.locator('.ascii-artist-box')
+                assert box.inner_text() == label
+                assert box.evaluate("(box) => getComputedStyle(box).borderStyle") == 'solid'
             assert page.evaluate("document.querySelector('.ui-chrome [data-menu=chat]').open") and errors == [], errors
             tooled = context.new_page()                                            # 🔧 an engine that answers with tool calls
             tooled.route(lambda url: url.startswith(CHAT.RUNTIME['wllama'] + 'index.js'), lambda r: r.fulfill(

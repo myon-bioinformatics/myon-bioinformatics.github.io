@@ -25,7 +25,7 @@ default-groups = ["test"]
 [tool.uv.sources]
 pysaiyanweboo = { git = "https://github.com/myon-bioinformatics/PySaiyanWeBoo", rev = "6714244348af69e45802aea3b519231cafbffa06" }
 md-market = { git = "https://github.com/myon-bioinformatics/markdown", rev = "f454c175972890aa9d66f63952b5054cac4b726d" }
-ascii-artist-dev = { git = "https://github.com/myon-bioinformatics/ascii_artist", rev = "8942ebde6e449c09ff23a8e8fccde3e778e4e809" }
+ascii-artist-dev = { git = "https://github.com/myon-bioinformatics/ascii_artist", rev = "0cfb23d2c6a5663c2e7fd76652422be690bbf072" }
 cli-args-dev = { git = "https://github.com/myon-bioinformatics/cli_args", rev = "3d491cecbc43e97002b832c28fdaa81461256a02" }
 gh-identity-dev = { git = "https://github.com/myon-bioinformatics/gh_identity", rev = "3111c17213baa0f469500a765d0a59f6de8e1d41" }
 ontautology = { git = "https://github.com/myon-bioinformatics/OnTautoLogy", rev = "c99c36ff572083df75be5476e84f489198288725" }
