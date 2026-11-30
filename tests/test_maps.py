@@ -716,6 +716,53 @@ def test_the_header_spell_carries_the_site_and_casts_a_world_spell(site, browser
         recipient.close()
 
 
+def test_the_header_spell_restores_only_current_settings(site, browser):
+    import pysaiyanweboo as ui
+
+    pins = 'portfolio-map-pins/1'
+    kept = {pins: '[{"lat":35.681,"lon":139.767,"label":"Tokyo"}]', 'pswb-theme': 'green', 'pswb-labels': 'words'}
+    legacy = {pins: kept[pins], 'web-ui-theme': 'green', 'web-ui-labels': 'words'}
+    scope = 'myon-portfolio'
+    page = browser.new_page()
+    try:
+        page.goto(site[1] + '/tools/')
+        header = page.locator('#tools-chrome[data-js]')
+        box = header.locator('[data-spell-text]')
+        cast = header.locator('[data-spell="cast"]')
+        status = header.locator('[data-spell-said]')
+
+        def open_spell():
+            header.locator('[data-menu="settings"] > summary').click()
+            header.locator('.ui-chrome-spell > summary').click()
+
+        def storage():
+            return page.evaluate("() => Object.fromEntries(Object.entries(localStorage))")
+
+        open_spell()
+        original = storage()
+        for values, spell_scope in (({**kept, 'unregistered': 'ignore'}, scope),
+                                    (legacy, scope), (kept, 'another-site')):
+            box.fill(ui.save_text({'📜': values, 'scope': spell_scope}, 64))
+            cast.click()
+            expect(status).to_contain_text('⚠️')
+            assert storage() == original
+        box.fill(ui.save_text({'📜': kept, 'scope': scope}, 64))
+        with page.expect_navigation():
+            cast.click()
+        expect(header).to_be_visible()
+        assert {k: storage().get(k) for k in kept} == kept
+        assert not {'web-ui-theme', 'web-ui-labels'} & storage().keys()
+        open_spell()
+        header.locator('[data-spell-kinds]').select_option('64')
+        header.locator('[data-spell="write"]').click()
+        expect(status).to_contain_text('📜')
+        exported = ui.save_state(box.input_value(), 64)
+        assert exported['scope'] == scope and kept.items() <= exported['📜'].items()
+        assert not {'web-ui-theme', 'web-ui-labels'} & exported['📜'].keys()
+    finally:
+        page.close()
+
+
 def test_village_items_work_in_cities_and_on_hero(site, browser):
     import pysaiyanweboo as ui
 
