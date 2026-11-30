@@ -142,7 +142,11 @@ jobs:
       - name: Install locked Python Playwright
         run: uv sync --locked --only-group browser
       - name: Install Chromium
-        run: python -m playwright install --with-deps chromium
+        uses: myon-bioinformatics/myon-bioinformatics/.github/actions/setup-chromium@105f14c58285757b8e70d849a15c8ecbe4108261
+        with:
+          cli: python -m playwright
+          profile: full
+          cache: "true"
       # 🧬 Catalog, search and topics, display modes, colour themes, AI highlights, brand.
       - name: Check the front page in Chromium
         if: needs.static.outputs.front == 'true'
