@@ -2227,6 +2227,19 @@ def test_chat_in_chromium_with_pyodide_and_a_gif():
             context = browser.new_context(viewport={'width': 640, 'height': 800})
             context.route(lambda url: url.startswith('https://'), route)      # (a 'https://**' glob misses the dynamic import)
             context.route(lambda url: '/media/chat/' in url, local_media)      # the context's routes reach wllama's workers too
+            # Capture only the proposed handoff at the Worker boundary, not other conversation traffic.
+            context.add_init_script(r'''
+                globalThis.sharedReportPayloads = [];
+                const post = Worker.prototype.postMessage;
+                Worker.prototype.postMessage = function (message, ...args) {
+                    if (Array.isArray(message) && message[1] === "attach_test_report")
+                        globalThis.sharedReportPayloads.push(JSON.parse(message[2][0]));
+                    return post.call(this, message, ...args);
+                };
+            ''')
+            model_requests = []
+            context.on('request', lambda request: model_requests.append(request.url)
+                       if request.url.startswith(CHAT.RUNTIME['model']) else None)
             page = context.new_page()
             page.on('pageerror', lambda error: errors.append(str(error)))
             page.goto(base + 'tools/#chat')                                   # 🧰 the one screen's chat panel
@@ -2288,6 +2301,32 @@ def test_chat_in_chromium_with_pyodide_and_a_gif():
             say('/compress As soon as possible, please send me the report.', 'ASAP' if compress else '⏸ TalkCompress')
             say('/md <img src=x onerror="window.pwned=1"> **ok**', '<img src=x')
             assert page.evaluate('() => window.pwned') is None and bot.last.locator('img').count() == 0
+            # 🧾 A real pasted JUnit report is only shared after an explicit click, and without
+            # raw input, failure text or hashes. No model is needed for either lookup.
+            page.goto(base + 'tools/#test-report')
+            header = page.locator('.ui-chrome [data-menu=chat]')
+            page.click('.ui-chrome [data-chat-shut]')
+            report_xml = ('<?xml version="1.0"?><testsuite name="RAW_SUITE_SENTINEL" tests="3" failures="2">'
+                          '<testcase classname="tests.chat" name="TestTimeout"><failure message="MESSAGE_SENTINEL">'
+                          'STACK_SENTINEL</failure></testcase><testcase classname="tests.chat" name="UnrelatedFailure">'
+                          '<failure message="OTHER_SENTINEL"/></testcase><testcase name="TestPassed"/></testsuite>')
+            page.locator('[data-report-input]').fill(report_xml)
+            assert page.evaluate('globalThis.sharedReportPayloads') == []
+            assert not header.evaluate('(e) => e.open')
+            header.locator(':scope > summary').click()
+            say('/test-results timeout', 'まだテスト結果を共有していません')
+            assert page.evaluate('globalThis.sharedReportPayloads') == []
+            page.click('.ui-chrome [data-chat-shut]')
+            say('', '共有したテスト結果', tap='[data-report-chat-share]')
+            reply = say('/test-results TIMEOUT', 'TestTimeout')
+            assert '1 件一致' in reply and 'UnrelatedFailure' not in reply
+            assert page.evaluate('globalThis.sharedReportPayloads') == [{
+                'counts': {'passed': 1, 'failed': 2, 'skipped': 0, 'xfailed': 0, 'xpassed': 0, 'error': 0},
+                'failures': [['tests.chat', 'TestTimeout', 'failure'], ['tests.chat', 'UnrelatedFailure', 'failure']],
+                'failure_count': 2,
+            }]
+            assert page.evaluate('location.hash') == '#test-report' and model_requests == []
+            page.goto(base + 'tools/#chat')
             asked = say('/ask TaxOntOy って何？', 'tok/s', done='tok/s')                 # 🤖 llama.cpp answered in the page
             assert '🤖 ' + CHAT.RUNTIME['model'].rsplit('/', 1)[-1] in asked and ' tokens · ' in asked, asked
             count = bot.count()                                                  # 🧾 → 🧯: the report's run to /triage
