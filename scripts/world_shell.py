@@ -144,6 +144,7 @@ function showPlayer(){
  const g=growth();
  output.textContent=`経験値 ${player.exp}　HP ${player.hp}　MP ${player.mp}　基礎攻撃 ${base.atk+g.bonus_atk}　基礎防御 ${base.def+g.bonus_def}　スタミナ ${player.stamina}　かしこさ ${wisdom()}`;
  if(school)school.textContent=`正解 ${player.schoolSolved.size}/${lessons.length}`;
+ shell.dispatchEvent(new Event('world-player'));   // 🧙 each world keeps its adventure with this hero (ui-world-rpg:)
 }
 shell.player={
  growth,wisdom,lessons,stations,

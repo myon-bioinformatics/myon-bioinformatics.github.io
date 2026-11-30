@@ -2001,10 +2001,13 @@ class OverworldRpgTests(unittest.TestCase):
                     self.assertEqual(rows[sy][sx], "0")
                     self.assertIn((sx, sy), reach)
 
-    def test_world_rpg_script_has_no_network_storage_or_inner_html_and_non_rpg_is_untouched(self):
+    def test_world_rpg_script_has_no_network_or_inner_html_keeps_one_key_and_non_rpg_is_untouched(self):
         for forbidden in ("innerHTML", "outerHTML", "insertAdjacentHTML", "document.write", "fetch(",
-                          "XMLHttpRequest", "WebSocket", "sendBeacon", "localStorage", "sessionStorage", "indexedDB", "document.cookie", "<canvas"):
+                          "XMLHttpRequest", "WebSocket", "sendBeacon", "sessionStorage", "indexedDB", "document.cookie", "<canvas"):
             self.assertNotIn(forbidden, W.WORLD_RPG_JS)
+        # 🧙 the adventure's one key per world (the journal's save line): read once where the world starts, written when it changes
+        self.assertIn('const keep="ui-world-rpg:"+el.id', W.WORLD_RPG_JS)
+        self.assertEqual(re.findall(r"localStorage\.\w+\(\w+", W.WORLD_RPG_JS), ["localStorage.setItem(keep", "localStorage.getItem(keep"])
         school_doc = W.world_document(W.example_data("school"))
         self.assertNotIn("ui-rpg-", school_doc)
         self.assertNotIn("bindWorldRpg", school_doc)

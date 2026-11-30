@@ -1998,6 +1998,78 @@ class ReverseLondonRpgBrowserTests(unittest.TestCase):
         import shutil
         shutil.rmtree(cls.tmp_dir, ignore_errors=True)
 
+    def test_the_adventure_stays_and_travels_by_spell_with_a_gif(self):
+        """🧙 The adventure stays in this browser (ui-world-rpg:, every world with the shell's one hero): a reload keeps it. ⚙️ 📜 writes it
+        with the site's other keys as one spell, and 🔮 in an empty browser brings it back; the journal's own spell is read there too
+        (ui-spell), and a spell of nothing is refused. Recorded to test-results/world-spell/world-spell-<UTC>.gif."""
+        hud = "() => document.querySelector('[data-world-space]:not([hidden]) .ui-rpg-hud').textContent.replace(/\\s+/g, ' ').trim()"
+        def world(context):
+            page = context.new_page()
+            page.goto(self.server_url + "/tools/#world")
+            page.wait_for_function("() => document.querySelector('[data-world-space]:not([hidden]) .ui-rpg-hud')")
+            page.evaluate("() => document.querySelector('[data-world-space]:not([hidden]) .ui-world-pick button')?.click()")
+            return page
+        def gear(page, act, text=None, kinds=None):   # ⚙️ 📜 (the panel scrolls on a phone: its controls are driven, not pointed at)
+            said = page.locator(".ui-chrome [data-spell-said]")
+            page.evaluate("""([act, text, kinds]) => { const m = document.querySelector('.ui-chrome [data-menu=settings]'); m.open = true;
+              for (const d of m.querySelectorAll('details')) if (d.querySelector('[data-spell-text]')) d.open = true;
+              if (kinds) m.querySelector('[data-spell-kinds]').value = String(kinds);
+              if (text !== null) m.querySelector('[data-spell-text]').value = text;
+              m.querySelector('[data-spell-said]').textContent = ''; m.querySelector(`[data-spell="${act}"]`).click(); }""", [act, text, kinds])
+            page.wait_for_function("() => document.querySelector('.ui-chrome [data-spell-said]').textContent")
+            got = page.locator(".ui-chrome [data-spell-text]").input_value(), said.text_content()
+            page.evaluate("() => { document.querySelector('.ui-chrome [data-menu=settings]').open = false; }")
+            return got
+        context = self.browser.new_context(viewport={"width": 392, "height": 800})
+        self.addCleanup(context.close)
+        page = world(context)
+        cam = W.Camera(page)
+        cam.hold(600)
+        start = page.evaluate(hud)
+        page.evaluate("() => document.querySelector('[data-world-space]:not([hidden]) [data-rpg-journal-btn]').click()")
+        page.get_by_role("button", name="👾 図鑑").click()
+        page.get_by_role("button", name="⚔️ 戦ってみる").first.click()
+        while page.get_by_role("button", name="⚔️ こうげき").count():
+            page.get_by_role("button", name="⚔️ こうげき").first.click()
+        page.keyboard.press("Escape")
+        cam.hold(700)
+        played = page.evaluate(hud)
+        self.assertNotEqual(played, start)
+        page.reload()
+        page.wait_for_function(f"() => ({hud})() === {json.dumps(played)}")    # where this browser left it
+        cam.hold(700)
+        spell, said = gear(page, "write", kinds=64)
+        self.assertRegex(spell, r"^[\u3041-\u3096 \n]+$")
+        self.assertTrue(said.startswith("📜 "))
+        cam.hold(900)
+        page.evaluate("() => document.querySelector('[data-world-space]:not([hidden]) [data-rpg-journal-btn]').click()")
+        page.get_by_role("button", name="💾 セーブ").click()
+        page.get_by_role("button", name="復活の呪文を作る").click()
+        own = page.locator(".ui-rpg-overlay textarea").input_value()
+        page.keyboard.press("Escape")
+        for text, reloads in ((spell, True), (own, False)):
+            with self.subTest(spell="site" if reloads else "world"):
+                other = self.browser.new_context(viewport={"width": 392, "height": 800})
+                self.addCleanup(other.close)
+                there = world(other)
+                self.assertEqual(there.evaluate(hud), start)
+                if reloads:
+                    with there.expect_navigation():
+                        there.evaluate("""(text) => { const m = document.querySelector('.ui-chrome [data-menu=settings]'); m.open = true;
+                          m.querySelector('[data-spell-text]').value = text; m.querySelector('[data-spell="cast"]').click(); }""", text)
+                    there.wait_for_function(f"() => ({hud})() === {json.dumps(played)}")
+                else:
+                    self.assertEqual(gear(there, "cast", text)[1], "🔮 ✅")
+                    self.assertEqual(there.evaluate(hud), played)
+                    there.reload()
+                    there.wait_for_function(f"() => ({hud})() === {json.dumps(played)}")
+                    self.assertTrue(gear(there, "cast", "じにすいじ もびりうごすあ")[1].startswith("⚠️"))
+        cam.hold(600)
+        target = W.gif_targets(W.ROOT / "test-results" / "world-spell", ["world-spell"], run_details=["timestamp"])
+        gif = W.encode(cam.shots, width=392)
+        target["world-spell"].write_bytes(gif)
+        self.assertEqual(gif[:6], b"GIF89a")
+
     def test_school_learning_uses_shared_player_without_changing_spell_catalogue(self):
         context = self.browser.new_context(viewport={"width": 1280, "height": 800})
         self.addCleanup(context.close)
