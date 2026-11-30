@@ -557,7 +557,11 @@ def test_copy_source_rejects_a_symlink_in_the_public_list(tmp_path):
     assert not output.exists()
 
 
-def test_composition_audio_waits_for_ironmates_editor_instead_of_failing_the_deploy(tmp_path):
+@pytest.mark.parametrize("provider", [
+    '<div id="song-audio"></div>',
+    '<section id="composition" data-ironmate-composition><a href="#listen">音楽工房</a></section>',
+])
+def test_composition_editor_accepts_legacy_ui_and_model_only_provider(tmp_path, provider):
     spec = importlib.util.spec_from_file_location('publish_composition', ROOT / 'scripts/publish_composition.py')
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
@@ -569,8 +573,13 @@ def test_composition_audio_waits_for_ironmates_editor_instead_of_failing_the_dep
     shell.write_text(screen('<body>no editor yet</body>'), encoding='utf-8')
     assert publish(tmp_path) is False and shell.read_text(encoding='utf-8') == screen('<body>no editor yet</body>')   # ⏸
     listen = '<section id="listen" data-ui-view hidden><template><main id="listen-lab"></main></template></section>'
-    shell.write_text(screen('<body><div id="song-audio"></div></body>') + listen, encoding='utf-8')
+    shell.write_text(screen(f'<body>{provider}</body>') + listen, encoding='utf-8')
     (tools / 'async-task.js').write_text('', encoding='utf-8')
     assert publish(tmp_path) is True                                       # 🖼️ into the framed #browser-tools of the one screen
     assert '<script type="module" src="/tools/browser-tools/audition.mjs"></script></body>' in unescape(shell.read_text(encoding='utf-8'))
     assert (tools / 'audition.mjs').is_file()
+    published = unescape(shell.read_text(encoding='utf-8'))
+    assert published.count('id="song-audio"') == 1
+    if 'data-ironmate-composition' in provider:
+        assert 'data-music-editor' in published
+        assert 'data-ui-draft="ironmate-song-lyrics"' in published

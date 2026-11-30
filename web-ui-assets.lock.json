@@ -6,6 +6,7 @@
     "tools/vendor/web-ui/js/navigation.js": "2025e256ee029e10535b2f90db6b0e66c7d83a0a45f952e2e39a2b01edeecfeb",
     "tools/vendor/web-ui/js/ui.js": "a619c8a06bd88428dafe150c4fb56b941b29dfa74142749cdd8e5e57964d1b68",
     "tools/vendor/web-ui/js/records.js": "7273cc774a241c5b0272261ff354780490369824ca48da141b486f426a441408",
+    "tools/vendor/web-ui/js/current-item.js": "f95cc3836549c952f515a0ca1f71dc578c8c7ded02d5ec9587b32b479cc7b17e",
     "tools/vendor/web-ui/js/coordinates.js": "78c6f2ddb5edd0b839ae45f4916ed710deeeecdce5f90bcc5b69feda1d9c3a5b",
     "tools/vendor/web-ui/js/async-task.js": "f6b386a2a4f35987bc119fba44c59bae5bee428302c97def023b861c26c26cf4",
     "tools/vendor/web-ui/js/nli-judge.js": "0dd2bdfacf127b7e18e15ecbdaed6ff118242f477745a21171897eabb82411b9",

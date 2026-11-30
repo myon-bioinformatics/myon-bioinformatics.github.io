@@ -1,4 +1,4 @@
-"""Attach Portfolio's local Tone.js player to Ironmate's arrangement editor (the one screen's framed #browser-tools)."""
+"""Publish the music editor and Tone.js player around Ironmate’s composition model."""
 import argparse
 from html import escape, unescape
 from pathlib import Path
@@ -7,6 +7,24 @@ import shutil
 
 _FRAME = re.compile(r'(<section id="browser-tools"[^>]*><template><iframe[^>]*\bsrcdoc=")([^"]*)(")')
 
+
+EDITOR_HTML = """<section id="composition" data-music-editor data-ui-records>
+        <h2>🎵 音楽工房</h2>
+
+        <label>歌詞<textarea id="song-lyrics" data-ui-draft="ironmate-song-lyrics" rows="4"></textarea></label>
+        <label>パート別コード進行（パート名 = ローマ数字）<textarea id="song-parts" data-ui-draft="ironmate-song-parts" rows="3">Aメロ = I V vi IV
+サビ = IV V I I</textarea></label>
+        <label>曲順（空白区切り）<input id="song-order" data-ui-draft="ironmate-song-order" value="Aメロ サビ サビ"></label>
+        <button id="song-arrange">曲順に展開</button>
+        <ol class="ui-current-items" id="song-sections" aria-label="曲順"></ol>
+        <label>曲全体のコード進行<textarea id="song-progression" rows="2" readonly></textarea></label>
+        <fieldset id="song-audio" hidden><legend>曲を試聴</legend>
+          <label>キー<select id="song-key" data-ui-draft="ironmate-song-key"><option>C</option><option>D</option><option>E</option><option>F</option><option>G</option><option>A</option><option>B</option></select></label>
+          <label>BPM<input type="number" id="song-bpm" data-ui-draft="ironmate-song-bpm" value="120" min="30" max="300" required></label>
+          <button id="song-play">▶ 曲順で試聴</button><button id="song-stop">■ 停止</button>
+        </fieldset>
+        <p id="song-status" role="status"></p>
+      </section>"""
 
 _LISTEN = re.compile(r'(<section id="listen"[^>]*><template>)(.*?)(</template></section>)', re.DOTALL)
 _LISTEN_ENTRY = ('<main class="ui-page"><a href="#composition">🎵 作曲する・試聴する</a></main>'
@@ -38,6 +56,9 @@ def publish(site):
     html = shell.read_text(encoding="utf-8") if shell.is_file() else ""
     frame = _FRAME.search(html)
     page = unescape(frame[2]) if frame else ""
+    # The standalone provider links to the hosted editor from this section.
+    page = re.sub(r'<section id="composition" data-ironmate-composition>.*?</section>',
+                  lambda _: EDITOR_HTML, page, count=1, flags=re.DOTALL)
     if 'id="song-audio"' not in page:
         print("⏸ 🎵 Ironmate's arrangement editor is not staged yet: no audition player")
         return False
