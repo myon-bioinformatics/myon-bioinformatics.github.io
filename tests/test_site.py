@@ -1791,6 +1791,7 @@ def test_chat_mcp_server_speaks_json_rpc_with_the_labs_tools(mcp_session, monkey
     assert rpc('{nope')['error']['code'] == -32700 and rpc({'id': 6})['error']['code'] == -32600
     trace = CHAT._STATE['trace']
     assert len(delegated) == 15
+    assert CHAT._shared_session(CHAT_INDEX, _lab_fetch) is lab['session']
     assert [row['event'] for row in trace].count('mcp/request') == 15 and [row['event'] for row in trace].count('mcp/response') == 14
 
 
