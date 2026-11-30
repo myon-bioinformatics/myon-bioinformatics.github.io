@@ -548,6 +548,25 @@ class ListenPanelTests(unittest.TestCase):
         self.assertIn("attributeFilter: ['data-ui-theme', 'data-ui-theme-chosen', 'style']", script)
         self.assertLess(script.index("followTheme();"), script.index("const clips"))
 
+    def test_compose_opens_the_studio_only_when_it_is_staged(self):
+        page, script = self.page, lab.LISTEN_SCRIPT
+        publish = (ROOT / "scripts" / "publish_composition.py").read_text(encoding="utf-8")
+        self.assertIn(f'src="{lab.STUDIO_PLAYER}"', publish)                 # 🎵 the player publish_composition.py attaches
+        self.assertIn(f'site / "tools/{lab.STUDIO_VIEW}"', publish)
+        self.assertEqual(page.count(lab.COMPOSE_HTML), 1)
+        self.assertIn('<button type="button" class="ui-button" data-compose hidden>🎵 作曲する</button>', page)   # hidden until found
+        self.assertIn("<p data-compose-wait>⏸ 準備中", page)
+        self.assertNotIn('href="#composition"', page)                       # no link that could lead nowhere
+        self.assertNotIn("tone-studio", page)                                # 🎧 the panel never names Tone.js
+        self.assertIn(f"document.getElementById('{lab.STUDIO_VIEW}')", script)
+        self.assertIn(f".includes('{lab.STUDIO_ROUTE}')", script)
+        self.assertIn(f".includes('{lab.STUDIO_PLAYER}')", script)
+        self.assertIn("compose.hidden = !staged;", script)
+        self.assertIn("wait.hidden = staged;", script)
+        click = script.index("compose.addEventListener('click'")
+        self.assertLess(click, script.index(f"location.hash = '{lab.STUDIO_ROUTE}'"))
+        self.assertNotIn("import(", script)                                  # nothing is loaded from the panel itself
+
     def test_panel_reads_its_numbers_from_clips_json(self):
         for clip in self.doc["clips"]:
             start = self.page.index(f'data-clip="{clip["id"]}"')

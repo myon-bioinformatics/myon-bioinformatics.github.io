@@ -13,7 +13,6 @@ SPACES = {
     'paris': ('cities', '🥖 Fake Paris'),
     'osaka': ('cities', '🐙 せやかて大阪'),
     'nagoya': ('nagoya', '🏯 世界の尾張'),
-    'camera': ('world', '🎬 カメラ'),
 }
 
 TOKYO_TEAM_WISDOM = (8, 10, 14)
@@ -38,11 +37,10 @@ def places(world) -> list[dict]:
     return tree
 
 
-def lift_options(tree: list[dict], spec: str | None) -> str:
+def lift_options(tree: list[dict], spec: str) -> str:
     """🛗 The one pull-down every area carries: each area, then its floors (``🌍 村 › 🌲 森``). In the section of ``spec`` its own
     floors keep the map engine's values (a floor's id: the engine moves there); another area's are ``#route`` or ``#route:floor``,
-    which the shell follows (JS: the area's section opens, then its floor). ``spec=None``: a section whose world has no pull-down
-    of its own (the camera's): every row is the shell's."""
+    which the shell follows (JS: the area's section opens, then its floor)."""
     rows = []
     for place in tree:
         own, area = place['spec'] == spec, escape(place['label'])
@@ -61,7 +59,6 @@ CSS = """
 #tokyo-survey label{display:inline-grid;gap:.25rem;margin:.35rem}
 #tokyo-survey select,#tokyo-survey button{min-height:44px}
 [data-world-shell]>header{position:sticky;top:0;z-index:10;background:var(--ui-bg)}
-[data-world-space]>.ui-world-foot .ui-world-goto-wrap{display:flex}
 [data-world-space]{position:relative;isolation:isolate;scroll-margin-top:5rem}
 .world-switcher .ui-world-tools{flex-wrap:wrap;gap:.35rem}
 .world-switcher details{position:relative}
@@ -182,24 +179,19 @@ function route(){
    if(radio&&!radio.checked){radio.checked=true;select.value=name;radio.dispatchEvent(new Event('change',{bubbles:true}));}
  }
  shell.querySelector('#world-space-name').textContent=entry.label;
- here();
  for(const controller of controllers.values())if(controller.route===name)controller.refresh();
  showPlayer();
 }
 // 🛗 another area (#route) or a floor of it (#route:floor): its section opens, then its floor (the radio every world moves by)
-const here=()=>{const panel=panels.find(panel=>!panel.hidden),lift=panel?.querySelector('[data-world-lift]');if(!lift)return;   // a lift the shell made says where it is
- const at='#'+shell.dataset.worldRoute,floor=panel.querySelector('input[type=radio][name$="-floor"]:checked')?.value;
- lift.value=[...lift.options].some(o=>o.value===at+':'+floor)?at+':'+floor:at;};
 shell.addEventListener('change',e=>{
  const lift=e.target,pull=lift.matches?.('.ui-world-goto');
  const to=!pull?null:lift.value[0]==='#'?lift.value.slice(1):cities.contains(lift)&&cityFloors.includes(lift.value)?lift.value:null;   // a city is an area: its row moves the route too
- if(to===null){queueMicrotask(here);return}
+ if(to===null)return;
  e.stopImmediatePropagation();
  const [name,floor]=to.split(':');
  if(shell.dataset.worldRoute!==name){location.hash='#'+name;route();}   // the hash: 🚪 (the screen's) follows it too
  const radio=floor&&panels.find(panel=>!panel.hidden)?.querySelector('input[type=radio][name$="-floor"][value="'+CSS.escape(floor)+'"]');
  if(radio&&!radio.checked){radio.checked=true;radio.dispatchEvent(new Event('change',{bubbles:true}));}
- here();
 },true);
 // World saves own the stars. The header displays them and reports explicit removals by pathname and fragment.
 const told=new Map(),head=document.querySelector('[data-ui-chrome]'),worldFavs='.ui-world-favs a';
@@ -414,10 +406,8 @@ def document(ui, world, maps, css_href, js_href, dialogue="", *, dragon_png, dra
         if spec == 'cities':
             points = maps.tokyo_points(data)
             body = tokyo_survey(points) + maps.tokyo_links(ui, body, points)
-        body, lifts = re.subn(r'(<select class="ui-world-goto"[^>]*>).*?(</select>)', lambda m: m[1] + lift_options(tree, spec) + m[2], body, flags=re.S)
-        if not lifts:                                                      # 🛗 every area carries the one list: a world without a pull-down gets the shell's
-            body += ('<footer class="ui-world-foot"><label class="ui-world-goto-wrap">🛗 <select class="ui-world-goto" data-world-lift aria-label="フロアを移動">'
-                     + lift_options(tree, None) + '</select></label></footer>')
+        options = lift_options(tree, spec)
+        body = re.sub(r'(<select class="ui-world-goto"[^>]*>).*?(</select>)', lambda m: m[1] + options + m[2], body, flags=re.S)
         body = ''.join(f'<span id="{alias}"></span>' for alias in aliases) + body
         sections.append(f'<section id="{route}" data-world-space="{spec}" aria-label="{escape(SPACES[route][1])}">{body}</section>')
     spaces = escape(json.dumps([[route, scene, label] for route, (scene, label) in SPACES.items()], ensure_ascii=False, separators=(",", ":")), quote=True)

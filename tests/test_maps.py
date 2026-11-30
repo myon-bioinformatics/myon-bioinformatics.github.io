@@ -318,7 +318,7 @@ def test_the_world_shows_one_board_its_own_in_the_header(site, browser, width):
     world = runpy.run_path(str(ROOT / 'scripts/world.py'))
     spaces = runpy.run_path(str(ROOT / 'scripts/world_shell.py'))['SPACES']
     titles = {route: world['world_validate'](world['example_data'](spaces[route][0]))['board']['title']
-              for route in ('world', 'school', 'tokyo', 'camera')}
+              for route in ('world', 'school', 'tokyo', 'nagoya')}
     titles['gif'] = 'TOOLS'
     context = browser.new_context(viewport={'width': width, 'height': 844}, is_mobile=width == 390, has_touch=width == 390)
     page = context.new_page()
@@ -438,8 +438,15 @@ def test_world_shell_routes_and_shared_favorites(site, browser, width):
         expect(page.locator('#school-map .ui-world-favs a')).to_have_count(0)  # … and in the school
         assert page.locator('#world-switcher summary').all_text_contents() == ['🧑 主人公', '🐉 竜と秘宝 0/14', '📖 攻略ガイド']   # no ☰, 🧰 or ⭐ of its own: 🛗, 🚪 and the header's ⭐
         assert page.locator('[data-world-space]:not([hidden]) .ui-world-goto option').all_text_contents()[:3] == ['🌍 村 › 🌱 草原', '🌍 村 › 🌲 森', '🌍 村 › ⛰️ 山']
-        choose('camera')
-        expect(page.locator('#demo-shots')).to_be_visible()
+        door = page.locator('[data-door-select]')
+        expect(door.locator('option[value$="#camera"]')).to_have_count(0)
+        expect(door.locator('option[value$="#overworld-spot-real-gate"]')).to_have_count(1)
+        page.evaluate("location.hash = '#camera'")
+        expect(page).to_have_url(path + '#overworld-spot-real-gate')
+        expect(space).to_have_attribute('data-world-route', 'world')
+        expect(page.locator('#overworld-map .ui-world-goto')).to_have_value('real')
+        page.go_back()
+        expect(space).to_have_attribute('data-world-route', 'tokyo')
         choose('world')
         page.locator('#overworld-map .ui-world-pick-grid [data-emoji]').first.click()
         expect(page.locator('#overworld-map .ui-rpg-hud')).to_be_visible()
@@ -457,11 +464,15 @@ def test_every_world_destination_is_reachable_from_every_other(site, browser):
     base = site[1] + '/tools/'
     try:
         page.goto(base + '#camera')
+        expect(page).to_have_url(base + '#overworld-spot-real-gate')
+        expect(page.locator('#overworld-map .ui-world-goto')).to_have_value('real')
         page.evaluate('window.originalWorldDocument = document')
         scenes = {name: scene for name, scene, _ in json.loads(page.locator('[data-world-shell]').get_attribute('data-world-spaces'))}
-        assert set(scenes) >= {'camera', 'world', 'school', 'tokyo', 'nagoya', 'osaka', 'paris', 'london'}
+        assert set(scenes) == {'world', 'school', 'tokyo', 'nagoya', 'osaka', 'paris', 'london'}
 
         def ride(route):                                                  # 🛗 the one list moves between areas (a city of the open map: its own value)
+            if page.locator('[data-world-shell]').get_attribute('data-world-route') == route:
+                return
             lift = page.locator('[data-world-space]:not([hidden]) .ui-world-goto')
             lift.select_option(route if lift.locator(f'option[value="{route}"]').count()
                                else lift.locator(f'option[value="#{route}"], option[value^="#{route}:"]').first.get_attribute('value'))
@@ -1092,7 +1103,7 @@ def test_shared_player_spends_stamina_and_keeps_school_progress_across_routes(si
         before = stats.text_content()
         answer.locator('summary').click()
         answer.locator('summary').click()
-        for route in ('camera', 'tokyo', 'nagoya', 'london'):
+        for route in ('world', 'tokyo', 'nagoya', 'london'):
             page.goto(url + route)
             expect(stats).to_have_text(before)
         page.goto(url + 'overworld-spot-meadow-enemy-slime')
@@ -1306,7 +1317,7 @@ def test_nagoya_ticket_with_optional_recovery(site, browser, hp, stamina, gold, 
             action.click()
             expect(scene.locator('[data-rpg-gold]')).to_contain_text(f'{before - 30}G')
             expect(scene.locator('[data-rpg-fame-text]')).to_contain_text('知名度 50pt')
-        page.goto(url + 'camera')
+        page.goto(url + 'world')
         expect(stats).to_contain_text(f'スタミナ {stamina - (3 if opt_in else 0)}')
         expect(stats).to_contain_text(f'HP {min(94, hp + (16 if opt_in else 0))}')
     finally:
@@ -1335,7 +1346,7 @@ def test_nagoya_purchase_deed_survives_save_and_restore(site, browser):
         token = spell(page)
         # a new visit: nothing is done yet, then the spell brings the deed (and its fame) back
         page.evaluate('localStorage.clear()')
-        page.goto(url + 'camera')
+        page.goto(url + 'world')
         page.reload()
         page.goto(url + 'nagoya')
         expect(scene.locator('[data-rpg-fame-text]')).to_contain_text('知名度 0pt')
