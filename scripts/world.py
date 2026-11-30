@@ -3477,9 +3477,6 @@ const takeItem=(id,on=!bag.has(id))=>{
  if(!el.dispatchEvent(new CustomEvent('world-before-take',{cancelable:true,detail:{id,on}})))return false;
  if(on)bag.add(id);else bag.delete(id);showBag();save({bag:[...bag]});return true;};
 if(bagList){for(const b of takeBtns())b.hidden=false;
- el.addEventListener("world-restore-bag",e=>{
-  bag.clear();for(const id of e.detail)bag.add(id);showBag();save({bag:[...bag]});
- });
  el.addEventListener('click',e=>{const b=e.target.closest('.ui-world-take');if(!b)return;takeItem(b.dataset.itemId)})}
 const kept=load();
 bindFavs(el,say,kept,save);
@@ -3726,22 +3723,15 @@ export function bindWorldRpg(el){
  // Every id that can enter state.helpedDeeds: an NPC's help action (npc.help.deed_id) or a purchase deed that only rpg.deeds declares (on_purchase).
  const deedIds=[...new Set([...Object.values(rpg.npcs).flatMap(npc=>npc.help?[npc.help.deed_id]:[]),...(rpg.deeds||[]).map(d=>d.id)])].sort();
  const bonded=sid=>Boolean(dragons[sid])&&(state.dragonBond.get(sid)||0)>=dragons[sid].bond_max;
- // 💾 The save line and the spell carry the same named fields. Zero flags are omitted from JSON.
- const scalarWidths={stamina:12,exp:24,gold:24,hp:12,mp:12,seed:32,quizIdx:8,boughtCount:16,healedCount:16};
- const mapBagButtons=[...el.querySelectorAll(".ui-sheet-item .ui-world-take")];
+ // 🧙 The kept line names its fields (zero flags are left out). The bag is the map's own (ui-world:), carried beside it.
+ const scalars=["stamina","exp","gold","hp","mp","seed","quizIdx","boughtCount","healedCount"];
  // RPG-owned controls include its loot outside the configured floors, where those controls must stay disabled.
- const rpgBagButtons=mapBagButtons.filter(b=>{const prefix=wid+"-spot-",id=b.dataset.itemId;
+ const rpgBagButtons=[...el.querySelectorAll(".ui-sheet-item .ui-world-take")].filter(b=>{const prefix=wid+"-spot-",id=b.dataset.itemId;
   return id.startsWith(prefix)&&(rpg.loot[id.slice(prefix.length)]||dragons[id.slice(prefix.length)]);});
- // Save fields come from the RPG's own floors (an educational floor beside them adds none).
- const gameSpotIds=new Set([...el.querySelectorAll('.ui-floor')].filter(f=>!rpg.floors||rpg.floors.includes(f.dataset.floor))
-  .flatMap(f=>[...f.querySelectorAll('.ui-spot,.ui-actor')].map(a=>a.getAttribute('href').slice(1))));
- const bagButtons=mapBagButtons.filter(b=>b.dataset.itemId.startsWith(wid+"-spot-")&&gameSpotIds.has(b.dataset.itemId));
- const savedBagIds=new Set(bagButtons.map(b=>b.dataset.itemId));
  const groups={
   surveyed:shared?.stations??[],schoolSolved:shared?.lessons??[],talked:Object.keys(rpg.npcs),looted:Object.keys(rpg.loot),defeated:Object.keys(rpg.enemies),
   quizSolved:rpg.quizzes.map(q=>q.prompt),visitedFloors:[...el.querySelectorAll("input[name$='-floor']")].map(b=>b.value),
-  completedQuests:rpg.quests.map(q=>q.id),badges:rpg.badges.map(b=>b.id),
-  bag:bagButtons.map(b=>b.dataset.itemId)
+  completedQuests:rpg.quests.map(q=>q.id),badges:rpg.badges.map(b=>b.id)
  };
  const stock=new Map();
  // Consumables, the shop and the reusable exploration scroll keep a count in the save.
@@ -3751,32 +3741,21 @@ export function bindWorldRpg(el){
  }
  for(const it of rpg.shop)stock.set("shop:"+it.id,{...it,atk:0});
  const flags=Object.entries(groups).flatMap(([group,ids])=>[...new Set(ids)].sort().map(id=>[group,id,group+":"+id]));
- const extraWidths={dragonExp:16,fireX:16,fireY:16};
  // Slot 1 is the most recent exchange.
- const topics=["","昼ヶ丘","サツマイモ","ドラゴン","木の看板","リバースロンドン","癒しの水","火","パリ","MP","冒険手帳","復活の呪文","竜の巻物","探索の巻物","敵","未取得のどうぐ","やくそう"];
+ const topics=["","昼ヶ丘","サツマイモ","ドラゴン","木の看板","リバースロンドン","癒しの水","火","パリ","MP","設定","復活の呪文","竜の巻物","探索の巻物","敵","未取得のどうぐ","やくそう"];
  const memoryKeys=["topic1","topic2","topic3"];
- const remember=name=>{
-  state.topic3=state.topic2;state.topic2=state.topic1;state.topic1=Math.max(0,topics.indexOf(name));
+ const remember=name=>{   // 🧙 kept at once: what the talk remembers travels in ⚙️ 📜 like the rest
+  state.topic3=state.topic2;state.topic2=state.topic1;state.topic1=Math.max(0,topics.indexOf(name));keepAdventure();
  };
  const scrollKey="spot:"+explorationScroll.id,herbKey="found:herb";
  const herb=stock.get("spot:"+explorationScroll.battle.item_id);
  if(herb)stock.set(herbKey,{...herb,spotId:null});
- const rpgProgressFields=[
-  ...dragonIds.flatMap(id=>[["dragonSeen:"+id,1],["dragonBond:"+id,Math.ceil(Math.log2(dragons[id].bond_max+1))]]),
-  ...(rpg.fame?[["fanFame",24]]:[]),...deedIds.map(id=>["deed:"+id,1])
- ];
- // 📜 The spell's one layout: the catalogue first (a hash of this world and these fields: a spell of another world, or of these
- // fields before they changed, is not this one's), then every field the adventure keeps.
- const layout=[["catalogue",32],...Object.entries(scalarWidths),
-  ...flags.map(([,,key])=>[key,1]),...[...stock.keys()].sort().map(key=>[key,key.startsWith("spot:")?1:12]),
-  ...Object.entries(extraWidths),["dragonHue",2],["dragonFill",25],["dragonScroll",1],...memoryKeys.map(key=>[key,8]),...rpgProgressFields];
- const optionalKeys=[...Object.keys(extraWidths),"dragonHue","dragonFill","dragonScroll",...memoryKeys];
- const catalogue=async()=>new DataView(await crypto.subtle.digest("SHA-256",
-  new TextEncoder().encode(JSON.stringify([wid,layout])))).getUint32(0);
+ const optionalKeys=["dragonExp","fireX","fireY","dragonHue","dragonFill","dragonScroll",...memoryKeys];
+ const fields=new Set([...scalars,...flags.map(([,,key])=>key),...stock.keys(),...optionalKeys,
+  ...dragonIds.flatMap(id=>["dragonSeen:"+id,"dragonBond:"+id]),...(rpg.fame?["fanFame"]:[]),...deedIds.map(id=>"deed:"+id)]);
  const snapshot=()=>{
-  const data=Object.fromEntries(Object.keys(scalarWidths).map(k=>[k,state[k]]));
-  const bag=new Set(bagButtons.filter(b=>b.getAttribute("aria-pressed")==="true").map(b=>b.dataset.itemId));
-  for(const [group,id,key] of flags)if((group==="bag"?bag:state[group]).has(id))data[key]=1;
+  const data=Object.fromEntries(scalars.map(k=>[k,state[k]]));
+  for(const [group,id,key] of flags)if(state[group].has(id))data[key]=1;
   for(const [key,it] of state.consumables)data[key]=it.count;
   for(const key of optionalKeys)if(state[key])data[key]=state[key];
   for(const id of state.discoveredDragons)data["dragonSeen:"+id]=1;
@@ -3785,14 +3764,13 @@ export function bindWorldRpg(el){
   if(rpg.fame)data.fanFame=state.fanFame;
   return data;
  };
- const restore=(data,withBag=true)=>{   // withBag false: where this browser left it (the map's slot keeps its own bag)
+ const restore=data=>{   // where this browser left it, or what ⚙️ 📜 brought: anything else throws before it changes a thing
   const invalid=()=>{throw new Error("invalid save")};
   if(!data||typeof data!=="object"||Array.isArray(data))invalid();
-  const known=new Set(layout.slice(1).map(([key])=>key));
-  for(const [key,n] of Object.entries(data))if(!known.has(key)||!Number.isSafeInteger(n)||n<0)invalid();
+  for(const [key,n] of Object.entries(data))if(!fields.has(key)||!Number.isSafeInteger(n)||n<0)invalid();
   const next={consumables:new Map(),equipment:new Set(),dragonBond:new Map(),discoveredDragons:new Set(),
    fanFame:data.fanFame??rpg.fame?.initial??0,helpedDeeds:new Set()};
-  for(const key of Object.keys(scalarWidths)){
+  for(const key of scalars){
    if(!Object.hasOwn(data,key))invalid();
    next[key]=data[key];
   }
@@ -3812,7 +3790,6 @@ export function bindWorldRpg(el){
    if(seen>1||bond>dragons[id].bond_max)invalid();
    if(seen)next.discoveredDragons.add(id);
    if(bond)next.dragonBond.set(id,bond);
-   if(bond<dragons[id].bond_max)next.bag.delete(wid+"-spot-"+id);
   }
   for(const id of deedIds){
    const done=data["deed:"+id]??0;
@@ -3827,19 +3804,13 @@ export function bindWorldRpg(el){
   if(explorationScroll.reusable&&stock.has(scrollKey)&&next.looted.has(explorationScroll.id)){
    const key=scrollKey,item=stock.get(key);
    next.consumables.set(key,{...item,key,count:1});
-   next.bag.add(wid+"-spot-"+item.spotId);
   }
-  const {bag,...adventure}=next;
-  Object.assign(state,adventure);
+  Object.assign(state,next);
   syncCityItems();syncDragon?.();
-  if(withBag){
-   for(const button of mapBagButtons)if(!savedBagIds.has(button.dataset.itemId)&&button.getAttribute("aria-pressed")==="true")bag.add(button.dataset.itemId);
-   el.dispatchEvent(new CustomEvent("world-restore-bag",{detail:bag}));
-  }
   renderHud();
  };
- // 🧙 The adventure stays in this browser, one key per world (the journal's save line): a reload keeps it, and ⚙️ 📜 carries it. The
- // hero is the shell's, one for every world, so each world keeps it again when it changes anywhere (world-player).
+ // 🧙 The adventure stays in this browser, one key per world: a reload keeps it, and ⚙️ 📜 (the site's header) is the one way to
+ // carry it. The hero is the shell's, one for every world, so each world keeps it again when it changes anywhere (world-player).
  const keep="ui-world-rpg:"+el.id;let kept="",keeping=false;
  const keepAdventure=()=>{if(!keeping)return;try{const line=saveText({world:wid,data:snapshot()});
   if(line!==kept){localStorage.setItem(keep,line);kept=line}}catch{}};
@@ -4558,42 +4529,14 @@ export function bindWorldRpg(el){
    orbBox,logBox,subPanel,cmdBox);
   syncBattle();showCard(card);
  };
- // 💾 A save of this world, as a spell (kana: its layout and catalogue bound to this world) or a save line, restores it; anything
- // else throws. ⚙️'s 📜 復活の呪文 (the site's header) hands it every spell that is not the site's own: one world takes it.
- const castSpell=async raw=>{
-  const text=String(raw).trim();
-  if(/[ぁ-ヶ]/u.test(text)){
-   const {catalogue:tag,...data}=bitsUnpack(layout,spellBytes(text));
-   if(tag!==await catalogue())throw new Error("not this world's spell");
-   restore(data);
-  }else{
-   const save=saveState(text);
-   if(save.world!==wid)throw new Error("not this world's save");
-   restore(save.data);
-  }
- };
- el.ownerDocument?.addEventListener("ui-spell",e=>e.detail.take(castSpell(e.detail.text)));
  const openJournal=(activeTab="quests")=>{
   const tabs=[["quests","📋 クエスト"]];
   if(rpg.dragons)tabs.push(["dragons","🐉 竜の手帳"]);
   if(rpg.fame)tabs.push(["fame","📣 ファンの鑑"]);
-  tabs.push(["badges","🏅 実績"],["status","🧙 ステータス"],["bestiary","👾 図鑑"],["save","💾 セーブ"]);
+  tabs.push(["badges","🏅 実績"],["status","🧙 ステータス"],["bestiary","👾 図鑑"]);
   const body=rpgEl("div"),tabBtns=[];
   const drawBody=()=>{
-   if(activeTab==="save"){
-    const box=rpgEl("textarea",{"aria-label":"冒険データ",rows:5}),message=rpgEl("p",{role:"status"});
-    const button=(label,run)=>rpgEl("button",{type:"button",className:"ui-rpg-btn",textContent:label,onclick:run});
-    body.replaceChildren(box,rpgEl("div",{className:"ui-rpg-actions"},
-     button("セーブ文字列を作る",()=>{box.value=saveText({world:wid,data:snapshot()});box.select();message.textContent="別の端末にコピーできます"}),
-     button("復活の呪文を作る",async()=>{
-      try{box.value=spellText(bitsPack(layout,{catalogue:await catalogue(),...snapshot()}));box.select();message.textContent="空白・改行を含めてコピーできます"}
-      catch{message.textContent="呪文を作れません。セーブ文字列を使ってください"}
-     }),
-     button("読み込む",async()=>{
-      try{await castSpell(box.value);message.textContent="冒険データを復元しました"}
-      catch{message.textContent="読み込めません。文字列とバージョンを確認してください"}
-     })),message);
-   }else if(activeTab==="quests"){
+   if(activeTab==="quests"){
     body.replaceChildren(rpgEl("ul",{className:"ui-rpg-list"},...rpg.quests.map(q=>{
      const done=state.completedQuests.has(q.id),p=done?q.count:Math.min(q.count,questProgress(q));
      return rpgEl("li",{className:"ui-rpg-row"},
@@ -4844,7 +4787,7 @@ export function bindWorldRpg(el){
   setTimeout(()=>requestAnimationFrame(watch),110);
  };
  try{const line=localStorage.getItem(keep),save=line&&saveState(line);   // 🧙 where this browser left it
-  if(save&&save.world===wid){restore(save.data,false);kept=line}}catch{}
+  if(save&&save.world===wid){restore(save.data);kept=line}}catch{}
  keeping=true;
  syncActive();checkQuests();renderHud();requestAnimationFrame(watch);
  return el;
@@ -4856,7 +4799,7 @@ bindRpgWorlds();
 
 
 def rpg_module(records_url: str) -> str:
-    return (f'import {{saveText,saveState,spellText,spellBytes,bitsPack,bitsUnpack}} from {json.dumps(records_url)};\n'
+    return (f'import {{saveText,saveState}} from {json.dumps(records_url)};\n'
             + f'const explorationScroll = {json.dumps(EXPLORATION_SCROLL, ensure_ascii=False)};\n'
             + WORLD_RPG_JS)
 
@@ -6763,8 +6706,7 @@ _YODO = {
 POTATO_RUMOR = "昼ヶ丘のいもを焼くと、リバースロンドンの木の看板の陰から鼻先がのぞくんだって。ドラゴンもあの甘い匂いが好きみたいだよ。"
 
 
-# The classroom owns these lessons. The first three banks retain their original
-# prompt order for the v1 RPG save layout (including previously solved questions).
+# The classroom owns these lessons.
 SCHOOL_LESSONS = {
     "村の研究室": [
         {"repo": "PySaiyanWeBoo", "prompt": "PySaiyanWeBoo（PSWB）が戦闘や回復ゲージ表現に採用している最大6個のモチーフは何？",

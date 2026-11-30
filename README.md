@@ -89,7 +89,7 @@ proxy. The link target remains the stable `/evidence/latest/desktop.png` URL.
 | 📄 HTML文書取込 | HTML を貼るかファイルを選び、本文・見出し・リンクを端末の中で抽出。 | このサイト | [開く](https://myon-bioinformatics.github.io/tools/#html-import) |
 | 🗃️ 形式変換・検証 | ファイルや貼った原文を静的検査し、Base64 の復元差分と検証記録を確認。CaChereCyCle の資産は SHA-256 も照合。 | myon-bioinformatics | [開く](https://myon-bioinformatics.github.io/tools/#format-lab) |
 | 📍 地図URL・座標ピン留め | 実在の緯度・経度から Apple Maps と Google Maps の URL を作り、地点をピン留め・共有。 | このサイト | [開く](https://myon-bioinformatics.github.io/tools/#maps) |
-| 🪐 仮想・拡張エリア | 緯度・経度ではなく、歩いて回る空間。🌍 🏫 🗼 🎡 🥖 🐙 🏯 🎬 📷 | このサイト | [開く](https://myon-bioinformatics.github.io/tools/#worlds) · [🏫 学校](https://myon-bioinformatics.github.io/tools/#school) · [🗼 パラレル東京](https://myon-bioinformatics.github.io/tools/#tokyo) · [🎡 Reverse London](https://myon-bioinformatics.github.io/tools/#london) · [🥖 Fake Paris](https://myon-bioinformatics.github.io/tools/#paris) · [🐙 せやかて大阪](https://myon-bioinformatics.github.io/tools/#osaka) · [🏯 世界の尾張](https://myon-bioinformatics.github.io/tools/#nagoya) · [🎬 カメラ](https://myon-bioinformatics.github.io/tools/#camera) · [📷 実空間×仮想](https://myon-bioinformatics.github.io/tools/#overworld-spot-real-gate) |
+| 🪐 仮想・拡張エリア | 緯度・経度ではなく、歩いて回る空間。🌍 🏫 🗼 🎡 🥖 🐙 🏯 📷 | このサイト | [開く](https://myon-bioinformatics.github.io/tools/#worlds) · [🏫 学校](https://myon-bioinformatics.github.io/tools/#school) · [🗼 パラレル東京](https://myon-bioinformatics.github.io/tools/#tokyo) · [🎡 Reverse London](https://myon-bioinformatics.github.io/tools/#london) · [🥖 Fake Paris](https://myon-bioinformatics.github.io/tools/#paris) · [🐙 せやかて大阪](https://myon-bioinformatics.github.io/tools/#osaka) · [🏯 世界の尾張](https://myon-bioinformatics.github.io/tools/#nagoya) · [📷 実空間×仮想](https://myon-bioinformatics.github.io/tools/#overworld-spot-real-gate) |
 | 📽️ 画像・スライド工房 | 画像とスライドを1画面で編集。ヒートマップのシーン JSON を取り込み、PNG・SVG・PPTX に出力。 | Ironmate | [開く](https://myon-bioinformatics.github.io/tools/#slide-studio) |
 | 🎨 ブラウザ道具 | ドット絵・比較用の一枚・容量確認を、ブラウザだけで。 | Ironmate | [開く](https://myon-bioinformatics.github.io/tools/#browser-tools) |
 | 🌡️ ヒートマップ | 数値行列か Plotly の heatmap を貼って描き、SVG・PNG・シーン JSON に。シーンは工房で編集できる。 | DRAgoWing | [開く](https://myon-bioinformatics.github.io/tools/#heatmap) · [📽️ 工房で編集](https://myon-bioinformatics.github.io/tools/#slide-studio) |
@@ -285,7 +285,7 @@ uvx --from git+https://github.com/myon-bioinformatics/BrowserTestKit evidence-gi
 | 📟 🪐 | ワールドを開いている間は、その空間の掲示板（`TRAVEL`・`INFO`・`PARALLEL`：時計・「あと N 分」・ゲージごと）がこの位置に入り、掲示板は画面に 1 つ（`scripts/world_shell.py` の `HEADER_JS`） |
 | 🏠 | 🧰 Tools のカードへもどる |
 | ⭐ | ☰ で ☆ を付けた場所（ページや見出し）の一覧。このブラウザに保存し、どの道具のページからでも開ける |
-| ⚙️ | ⏯️ 掲示板を止める ・ 🌐 アイコンの言葉（11 言語。保存。ワールドもこの 🌐 に従い、ワールド自身の 🌐 は 🧰 Tools の中では出さない） ・ 📜 復活の呪文（このサイトの設定を 1 つの呪文に：🎨 💻⇄📱 🌐 ⭐ 表示モード 📍 ピンと各ワールドの ⭐ 🌐 🏷️ 🫥 🎒。🔮 で戻して再読み込み。冒険手帳の 💾 の呪文・セーブ文字列もここから唱えられる。キーは `project_pages.py` の `spell_keys`、チェックリストの下書きは含めない） |
+| ⚙️ | ⏯️ 掲示板を止める ・ 🌐 アイコンの言葉（11 言語。保存。ワールドもこの 🌐 に従い、ワールド自身の 🌐 は 🧰 Tools の中では出さない） ・ 📜 復活の呪文（このサイトの設定を 1 つの呪文に：🎨 💻⇄📱 🌐 ⭐ 表示モード 📍 ピンと各ワールドの ⭐ 🌐 🏷️ 🫥 🎒 🧙 冒険。🔮 で戻して再読み込み。冒険を移すのはここだけ。キーは `project_pages.py` の `spell_keys`、チェックリストの下書きは含めない） |
 | ☰ | そのページ固有：このページ自身（📍）と見出し（`h2`）、ページが足した行。ほかの道具は並べない（移動は 🚪） |
 | ⋯ | この画面の操作：⬆️ 先頭へ ・ ⬇️ 末尾へ |
 | 🚪 | ドア to ドア：フッターのプルダウンで、トップページから 1 遷移で行ける全ページへ（🏠 でカードへ）。行はトップページのリンクそのものを読んで作る（PySaiyanWeBoo の `page_doors`）ので、カード・カードのリンク・プロジェクトを足せば増える。名前はリンクの上の見出しで付く（例：`🧰 Tools` の下に `🪐 仮想・拡張エリア › 🗼 パラレル東京`、`🚀 Projects` の下に `Aoi › 🌐 Pages`）。ヘッダーとは別の部品で、PySaiyanWeBoo の共通機能 Door-to-Door のプルダウンだけの形（`door_html(compact=True)` / door.css / door.js）をそのまま使っている（「戻る」で戻っても今のページの表示に戻る）。何も保存しない |
@@ -386,22 +386,17 @@ uv run --locked --only-group browser python -m pytest tests/test_flow_lab.py -k 
 
 ### 🌍 ワールド
 
-**🌍 ワールド**は [1 つの画面のパネル](https://myon-bioinformatics.github.io/tools/#worlds) です。フッターの 🛗 1 つで、エリアも階も移動します。一覧は「エリア › 階」で、どのエリアにいても同じです（例：`🌍 村 › 🌲 森`、`🏫 学校 › 校庭`、`🗼 パラレル東京`）。🌐 を切り替えると一覧も 11 言語で読めます（`🌍 Village › 🌲 Forest`。階の名前は `scripts/world.py` の `WORLD_TEXT`）。エリアは村（`#world`）、学校（`#school`）、パラレル東京（`#tokyo`）、Reverse London（`#london`）、Fake Paris（`#paris`）、せやかて大阪（`#osaka`）、世界の尾張（`#nagoya`）、カメラ（`#camera`）です。この一覧は `scripts/world_shell.py` の `places()` 1 か所（`SPACES` と各ワールドの階）から作り、🪐 のカードのリンクも同じ一覧なので、🚪 にも同じ名前で並びます。ワールドの上部には、エリアや道具の一覧を別に持ちません。ページを読み直さず、直リンクやブラウザの「戻る」でも空間を切り替えられます。⭐ はヘッダーの 1 つだけです。各空間の ☰ で ☆ を付けた場所は「エリア › 場所」（例：`🗼 パラレル東京 › 神田`）として道具や見出しと同じ ⭐ に並び、そこで ★ を外せば空間の ☆ も外れます（PySaiyanWeBoo の `ui-chrome-fav`）。村のRPGや街の範囲指定、フェイクパリの消防ヒーロー活動（定型会話・ドロップ/宝箱・消火ミッション・緑化）、せやかて大阪の西の名探偵調査（定型会話・ドロップ/宝箱・シャドウ現場検証・ロジックバースト・緑化）など、その場の操作は各空間に残しています。
+**🌍 ワールド**は [1 つの画面のパネル](https://myon-bioinformatics.github.io/tools/#worlds) です。フッターの 🛗 1 つで、エリアも階も移動します。一覧は「エリア › 階」で、どのエリアにいても同じです（例：`🌍 村 › 🌲 森`、`🏫 学校 › 校庭`、`🗼 パラレル東京`）。🌐 を切り替えると一覧も 11 言語で読めます（`🌍 Village › 🌲 Forest`。階の名前は `scripts/world.py` の `WORLD_TEXT`）。エリアは村（`#world`）、学校（`#school`）、パラレル東京（`#tokyo`）、Reverse London（`#london`）、Fake Paris（`#paris`）、せやかて大阪（`#osaka`）、世界の尾張（`#nagoya`）です。この一覧は `scripts/world_shell.py` の `places()` 1 か所（`SPACES` と各ワールドの階）から作り、🪐 のカードのリンクも同じ一覧なので、🚪 にも同じ名前で並びます。ワールドの上部には、エリアや道具の一覧を別に持ちません。ページを読み直さず、直リンクやブラウザの「戻る」でも空間を切り替えられます。⭐ はヘッダーの 1 つだけです。各空間の ☰ で ☆ を付けた場所は「エリア › 場所」（例：`🗼 パラレル東京 › 神田`）として道具や見出しと同じ ⭐ に並び、そこで ★ を外せば空間の ☆ も外れます（PySaiyanWeBoo の `ui-chrome-fav`）。村のRPGや街の範囲指定、フェイクパリの消防ヒーロー活動（定型会話・ドロップ/宝箱・消火ミッション・緑化）、せやかて大阪の西の名探偵調査（定型会話・ドロップ/宝箱・シャドウ現場検証・ロジックバースト・緑化）など、その場の操作は各空間に残しています。
 
 **🐉 竜と秘宝**で、竜のいるフロアの宝箱と竜からもらえる秘宝の場所、取得条件、収集状況を確認できます。宝箱を開けたり竜との絆を最大まで深めたりすると、取得済みになります。世界の尾張では 🛗 から名古屋の街歩きへ移動できます。[ワールド探索ガイド](docs/world-guide.md)
 
-村・リバースロンドン・世界の尾張の冒険は、このブラウザに自動で残ります（ワールドごとに `ui-world-rpg:<id>`。主人公の経験値・HP・MP は 3 つで共通）。読み直しても続きから遊べ、ヘッダーの ⚙️ 📜 復活の呪文にも入ります。ワールドを 1 つだけ移すときは、それぞれの **冒険手帳 → 💾 セーブ** で文字列を作り、移行先の同じ画面に貼り付けて「読み込む」を選びます。経験値、装備、バッグ、討伐やクエストなどの進捗を引き継ぎます。リバースロンドンと世界の尾張では、宝箱の開封と竜の発見・絆も保存します。現在位置と戦闘途中の状態は保存対象外です。
-
-| 形式 | 用途 |
-|---|---|
-| セーブ文字列 | コピー・保管用。ワールドIDと項目名を含むPSWBのBase64url JSON。別のワールドのものや未知の項目は読み込み時に拒否します。 |
-| 復活の呪文 | 書き写し用。同じ進捗をPSWBのビット列に詰め、かなで表示します。形式は 1 つで、ワールドと項目の識別値（カタログ）が一致する場合に復元できます（項目が変わる前の呪文は読めません）。数値が割り当て幅を超えるときは通常のセーブ文字列を使います。ヘッダーの ⚙️ 📜 に貼って 🔮 でも復元できます。 |
+村・リバースロンドン・世界の尾張の冒険は、このブラウザに自動で残ります（ワールドごとに `ui-world-rpg:<id>`。主人公の経験値・HP・MP は 3 つで共通）。読み直しても続きから遊べます。別のブラウザへ移すのは **ヘッダーの ⚙️ 📜 復活の呪文** 1 つだけで、色・言葉・ピンなどサイトの設定と全ワールドの冒険（経験値、装備、討伐やクエストの進捗、リバースロンドンと世界の尾張の宝箱と竜の発見・絆）が 1 つの呪文に入ります。バッグは各ワールドの `ui-world:<id>` が持ち、同じ呪文で一緒に移ります。現在位置と戦闘途中の状態は入りません。ワールドは読めない冒険（項目が変わる前のものや別のワールドのもの）を読まず、はじめから始めます。
 
 村で拾った癒しの水は、人に使うとMPが10回復します。パリでは火に向き合って「💧 目の前の火を消す」を押すと、正面1マスの火が一つ消えます。大阪では不審な痕跡（シャドウ）に向き合って現場検証やロジックバーストで解明を進められます。昼ヶ丘のサツマイモは、人が食べると経験値が20増えます。ロンドンでは、nogardの木の看板を2回めくって「🍠 ドラゴンにあげる」を押すと、ドラゴン経験値が20増えます。いずれも同じ村のバッグから1個を使います。
 
-探索の巻物は何度でも使えます。移動中は近くの未取得のどうぐを光らせ、戦闘中はやくそうを探します。範囲・成功率・消費ターンは、ゲーム内の説明と会話が共通の道具定義を参照します。拾ったやくそうの個数はセーブv5で引き継ぎます。「💡 ヒント」はターンを使わず、残りHP・MP、手持ちの回復薬、敵の予告や弱点に応じて次の一手を示します。竜の巻物はリバースロンドンで初めてドラゴンをなでると受け取り、共通メニューから何度でも同じドラゴンを呼べます。戦闘中に使うとドラゴンが敵1体を攻撃し、1ターン進みます。
+探索の巻物は何度でも使えます。移動中は近くの未取得のどうぐを光らせ、戦闘中はやくそうを探します。範囲・成功率・消費ターンは、ゲーム内の説明と会話が共通の道具定義を参照します。拾ったやくそうの個数も冒険に残ります。「💡 ヒント」はターンを使わず、残りHP・MP、手持ちの回復薬、敵の予告や弱点に応じて次の一手を示します。竜の巻物はリバースロンドンで初めてドラゴンをなでると受け取り、共通メニューから何度でも同じドラゴンを呼べます。戦闘中に使うとドラゴンが敵1体を攻撃し、1ターン進みます。
 
-話題を尋ねた定型会話と「もっと話す」の応答は、冒険全体で直近3回の話題を順番に保持します。「さっきの話」「2回前の話」「3回前の話」で同じ概念の根拠を引き直せます。セーブv4には竜の巻物の入手状態と話題IDが入り、質問や返答の全文は保存しません。
+話題を尋ねた定型会話と「もっと話す」の応答は、冒険全体で直近3回の話題を順番に保持します。「さっきの話」「2回前の話」「3回前の話」で同じ概念の根拠を引き直せます。冒険には竜の巻物の入手状態と話題IDが残り、質問や返答の全文は保存しません。
 
 村人に接触するとその場で定型台詞が出ます。道具屋ではサツマイモの贈り先を尋ねられます。村人やドラゴンの「もっと話す」から自由文を送るときだけ、横断チャットと共通のwllamaで端末内生成を使います。質問に含まれる名前・別名から、ワールドの知識グラフを最大2段、5関係までたどり、会話欄の「GitHubの根拠」に該当する実装を表示します。公開時に固定済みのONTO語彙検査とOnTautoLogyの探索を使うため、質問ごとのGitHub API呼び出しはありません。
 
