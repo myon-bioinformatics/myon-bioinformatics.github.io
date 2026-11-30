@@ -84,6 +84,26 @@ REPORT_TRIAGE_JS = ("document.querySelector('[data-report-triage]')?.addEventLis
                     "(globalThis.chatInbox??=[]).push('/triage '+text);dispatchEvent(new Event('chat-inbox'))})")   # 💬 the header's chat opens beside the report
 
 
+REPORT_SHARE_JS = r"""
+const button = document.querySelector('[data-report-chat-share]');
+const status = document.querySelector('[data-report-chat-status]');
+button?.addEventListener('click', () => {
+  try {
+    const input = document.querySelector('[data-report-input]')?.value.trim();
+    const report = globalThis.pswbReport.junitReport(input, false);
+    const short = value => Array.from(String(value ?? '').replace(/[\x00-\x1f\x7f]/g, ' ')).slice(0, 120).join('');
+    const failures = report.failures.slice(0, 100).map(row => [short(row.class), short(row.name), row.kind]);
+    dispatchEvent(new CustomEvent('chat-share-test-report', {detail: {
+      counts: report.counts, failures, failure_count: report.failures.length
+    }}));
+    status.textContent = 'チャットを開いています。';
+  } catch {
+    status.textContent = '有効なJUnit XMLを貼り付けてください。共有していません。';
+  }
+});
+"""
+
+
 def report_page(ui) -> str:
     """🧾 PySaiyanWeBoo's test report with a 🧯 button beside "Copy summary": the pasted run goes to the chat's /triage, and the
     header's chat opens beside the report."""
@@ -91,7 +111,10 @@ def report_page(ui) -> str:
     if page.count(copy) != 1 or page.count('</main>') != 1:
         raise ValueError('the test report has no single Copy summary button')
     page = page.replace(copy, copy + ' <button class="ui-button" type="button" data-report-triage>🧯 /triage</button>', 1)
-    return page.replace('</main>', '</main>' + ui.module_script(REPORT_TRIAGE_JS), 1)
+    share = (' <button class="ui-button" type="button" data-report-chat-share>🧾 チャットに共有</button>'
+             '<span role="status" data-report-chat-status>集計と先頭100件の失敗名のみ。原文は共有しません。</span>')
+    page = page.replace(copy, copy + share, 1)
+    return page.replace('</main>', '</main>' + ui.module_script(REPORT_TRIAGE_JS + '\n' + REPORT_SHARE_JS), 1)
 @functools.lru_cache(maxsize=None)
 def _world() -> ModuleType:
     """🌍 scripts/world.py (the world engine and its specs), loaded once."""
@@ -912,7 +935,18 @@ if (document.readyState === "complete") idle(); else addEventListener("load", id
 const opened = () => { if (talk.open) boot().catch(() => {}); };
 document.addEventListener("ui-chrome-chat", opened);
 const inbox = () => { if (ready) for (const text of (globalThis.chatInbox ??= []).splice(0)) chat.say(text); };   // 🧾 → 🧯: what another panel hands over
-addEventListener("chat-inbox", () => { talk.open = true; opened(); inbox(); });   // … the chat opens beside that panel, and takes it when 🐍 is in
+addEventListener("chat-inbox", () => { talk.open = true; opened(); inbox(); });
+addEventListener("chat-share-test-report", async event => {
+  talk.open = true;
+  const note = document.querySelector('[data-report-chat-status]');
+  try {
+    if (!await python("attach_test_report", [JSON.stringify(event.detail)])) throw new Error("Invalid report");
+    if (note) note.textContent = "集計と失敗名をチャットに共有しました。";
+    chat.say("/test-results");
+  } catch {
+    if (note) note.textContent = "チャットに共有できませんでした。";
+  }
+});   // … the chat opens beside that panel, and takes it when 🐍 is in
 // 📇 #chat, the index of what it answers, opens the chat beside it; each step there can be sent as it is. 🧯 #chat?triage: ready for a paste.
 const index = (view) => { talk.open = true;
   for (const step of view.querySelectorAll(".ui-step")) { if (step.querySelector("[data-chat-say]")) continue;
@@ -978,7 +1012,7 @@ def chat_books() -> list[dict]:
     chat = _chat()
     groups = [('📝 Markdown', ('md', 'table', 'help', 'here')), ('🎨 ASCII art', ('ascii', 'box', 'flow')), ('🗂 圧縮 · 🔌 MCP', ('compress', 'mcp')),
               ('🔎 JSON / JSONL', ('find', 'show')), ('🧬 オントロジー', ('onto', 'guess')), ('🧷 OLNM', ('olnm',)),
-              ('🧯 失敗 · 🤖 LLM', ('triage', 'ask')), ('⌨️ もしかして', ())]           # (a runbook holds 1..8 books)
+              ('🧯 失敗 · 🤖 LLM', ('triage', 'test-results', 'ask')), ('⌨️ もしかして', ())]           # (a runbook holds 1..8 books)
     recorded = {'compress': '🗂 TalkCompress の短い文と 📏 文字数（TalkCompress は公開時に記録）',
                 'mcp': '🔌 ページの中の MCP サーバーが答える（✅ tools/call・⚠️ isError・❌ JSON-RPC のエラー。mcp-toolcall-lab のコードは公開時に記録）',
                 'find': '🔎 公開時に取得できた JSON / JSONL の索引から検索', 'show': '👀 そのコミットの raw を読んで表に',
