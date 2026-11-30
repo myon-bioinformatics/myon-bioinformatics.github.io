@@ -44,7 +44,7 @@ from urllib.parse import urljoin, urlsplit, urlunsplit
 ROOT = Path(__file__).resolve().parents[1]
 ASSET_BASE = 'tools/vendor/web-ui/'
 # 📄 HTML import now shares core.css through the pinned provider's html_import_files contract.
-ASSETS = ('js/navigation.js', 'js/ui.js', 'js/records.js', 'js/coordinates.js', 'js/async-task.js')   # 📜 the modules a page or a tool imports
+ASSETS = ('js/navigation.js', 'js/ui.js', 'js/records.js', 'js/coordinates.js', 'js/async-task.js', 'js/nli-judge.js')   # 📜 the modules a page or a tool imports
 # 🎨 one sheet per page: the top's core.css (tokens, base, components, modern), the Tools screen's bundle.css (every sheet)
 STYLESHEET_BUNDLES = {'css/bundle.css': 'bundled_css', 'css/core.css': 'core_css'}
 DISTRIBUTION = 'pysaiyanweboo'
@@ -847,13 +847,35 @@ const python = async (name, args = [], kwargs) => {
   catch (error) { if (current.closed) failed(error); throw error; }
 };
 const generateAnswer=localModel(cfg.runtime);
+let nliJudge;
+async function judgeAsk(text,reply){
+ const hypotheses = JSON.parse(await python("ask_nli_hypotheses",[text]));
+ if (!hypotheses) return {failed:true};
+ if (!Object.keys(hypotheses).length) return {};
+ const label = "⏳ ⚖️ 判定モデル（初回 約470 MB）…";
+ reply.text(label);status({model:label,gauge:{}});
+ try {
+   if (!nliJudge) {
+     const {createNliJudge} = await import(new URL(cfg.nli, location.href).href);
+     nliJudge = createNliJudge();
+   }
+   return {scores:JSON.stringify(await nliJudge.score(text.replace(/^\s*\/ask\s*/i,"").trim(),hypotheses))};
+ } catch {
+   return {failed:true};
+ } finally {
+   status({model:""});
+ }
+}
 async function ask(text,reply){
- const messages=JSON.parse(await python("ask_messages",[text],{place:place()}));    // ⚖️ Jev picks the 🔌 MCP tools the model may call
+ const useNli = /^\s*\/ask\s+--nli(?=\s|$)/i.test(text);
+ const question = useNli ? text.replace(/^\s*\/ask\s+--nli/i,"/ask") : text;
+ const nli = useNli && question.trim().toLowerCase() !== "/ask" ? await judgeAsk(question,reply) : {};
+ const messages=JSON.parse(await python("ask_messages",[question],{place:place(),...(nli.scores ? {nli_scores:nli.scores} : {})}));    // ⚖️ Jev picks the 🔌 MCP tools the model may call
  const tools={list:JSON.parse(await python("ask_tools")),call:async(name,args)=>{reply.text(`🔧 /${name} …`);return JSON.parse(await python("ask_call",[name,args]))}};
  const {output,tokens,seconds,llm}=await generateAnswer(messages,(s,gauge)=>{reply.text(s);   // 🤖 while the model loads, the status line and its gauge say how far too
    if(gauge||said.model)status({model:gauge?s:"",gauge})},256,tools).finally(()=>{if(said.model)status({model:""})});
  return python("ask_html",[output,tokens,seconds],
-     {threads:llm.isMultithread()?navigator.hardwareConcurrency:1,webgpu:llm.isSupportWebGPU()});
+     {threads:llm.isMultithread()?navigator.hardwareConcurrency:1,webgpu:llm.isSupportWebGPU(),nli_failed:!!nli.failed});
 }
 // 📍 what is open beside the chat goes with each message: the view's name and what it says of itself (the home list's), ☰'s sections
 const place = () => { const view = globalThis.uiViews && document.getElementById(uiViews.current || "home");   // (a page with no views: the page itself)
@@ -910,7 +932,7 @@ function boot() {
   }).catch((error) => { room?.close(error); failed(error); throw error; }).finally(() => { releaseUrl(); booting = undefined; });
   return booting;
 }
-addEventListener("pagehide", () => { ready = false; room?.close(); releaseUrl(); delete document.documentElement.dataset.chatReady; });
+addEventListener("pagehide", () => { ready = false; room?.close(); nliJudge?.close(); releaseUrl(); delete document.documentElement.dataset.chatReady; });
 addEventListener("pageshow", (event) => { if (event.persisted && started) boot().catch(() => {}); });
 if (globalThis.uiViews?.current === "chat") index(document.getElementById("chat"));   // the screen opened on #chat, before this script ran
 opened();
@@ -953,6 +975,7 @@ def chat_books() -> list[dict]:
                 # argparse's error text varies by Python release; the live chat still shows its suggestions.
                 'typo': '⌨️ もしかして: 入力ミスに近いコマンドや引数を提案する',
                 'ask': '🤖 質問を送ると初回だけ約 560 MB のモデルを読み、端末の中で答える（⚡ WebGPU があれば GPU、なければ 🧮 CPU 1 スレッド）。'
+                       '`/ask --nli 質問` は候補が空のときに判定モデルを端末内に読み込む（初回のみ約 470 MB）。'
                        '⚖️ Jev が渡した道具と 🔧 モデルが呼んだ道具（✅ 実行・❌ 渡していない／型が合わない）を答えの上に並べる'}
     books = []
     for label, names in groups:
@@ -998,7 +1021,8 @@ def chat_script(ui, page: str, path: str = 'tools/index.html') -> str:
     """💬 What answers in the header's chat, on both pages of the site (``path``: the screen, or ``index.html``): where 🐍 chat.py, its
     index and the shared worker client are from there, and CHAT_JS."""
     at = lambda target: posixpath.relpath(target, posixpath.dirname(path) or '.')
-    config = {'runtime': _chat().RUNTIME, 'index': at(CHAT + 'index.json'), 'base': at(CHAT) + '/', 'sources': at(CHAT_SOURCES)}
+    config = {'runtime': _chat().RUNTIME, 'index': at(CHAT + 'index.json'), 'base': at(CHAT) + '/', 'sources': at(CHAT_SOURCES),
+              'nli': at(ASSET_BASE + 'js/nli-judge.js')}
     data = json.dumps(config, ensure_ascii=False).replace('<', '\\u003c')
     wide = '@media(min-width:960px){.ui-chrome [data-menu=chat] .ui-world-panel{width:min(560px,calc(100vw - 88px))}}'   # 📐 room for a table or a diagram
     client = '"./vendor/web-ui/js/async-task.js"'                                   # CHAT_JS is written for the screen (tools/)
