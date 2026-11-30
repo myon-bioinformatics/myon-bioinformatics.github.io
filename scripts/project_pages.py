@@ -251,7 +251,7 @@ def spell_keys() -> tuple[str, ...]:
     checklists keep their own 📤 JSON."""
     shell = load_module('world_shell', 'scripts/world_shell.py')
     areas = [_world().example_data(spec) for spec in dict.fromkeys(spec for spec, _ in shell.SPACES.values())]
-    return ('web-ui-theme', 'web-ui-labels', 'ui-chrome:tools-chrome', 'site:view-mode', 'site:view-mode-base', 'portfolio-map-pins/1',
+    return ('pswb-theme', 'pswb-labels', 'ui-chrome:tools-chrome', 'site:view-mode', 'site:view-mode-base', 'portfolio-map-pins/1',
             'portfolio-world:favorites/1', *(f'ui-world:{area["id"]}-map' for area in areas), *(f'ui-world-rpg:{area["id"]}-map' for area in areas if area.get('rpg')))
 
 
@@ -362,11 +362,17 @@ def tools_samples() -> dict[str, tuple[list[str], str]]:
     return {f'tools/{card["id"]}': ([urljoin(front._site_url, href) for _, href in card['links']], card['title']) for card in front.PORTAL}
 
 
+def shipped_modules() -> str:
+    """🔗 ``module_base`` for a 🧰 panel (a part of tools/index.html): the shipped modules (ASSETS under ASSET_BASE), as seen from the
+    screen, so a runbook or a lab imports them instead of carrying its own copy (PySaiyanWeBoo's page_document / component_parts)."""
+    return './' + posixpath.relpath(ASSET_BASE.rstrip('/'), posixpath.dirname(SHELL_PAGE))
+
+
 def sample_stand_in(title: str) -> str:
     """🖼 What a 🧰 Tools card's picture shows when its page could not be recorded: the page's name and ⏳, in the site's look,
     so the cards stay alike (``record_samples(stand_ins=…)``)."""
     import pysaiyanweboo as ui
-    return ui.page_document({'schema': 'web-ui-page/1', 'title': title, 'theme': 'modern', 'blocks': [
+    return ui.page_document({'schema': 'pswb-page/1', 'title': title, 'theme': 'modern', 'blocks': [
         {'type': 'heading', 'text': '🎥 ⏳', 'level': 2}, {'type': 'text', 'text': 'このページはまだ撮れていません。次の公開で撮り直します。', 'muted': True}]})
 
 
@@ -609,7 +615,7 @@ def render_flow(ui, output: Path | None = None) -> dict[str, bytes]:
     if not demos and not figures:
         blocks.append({'type': 'text', 'text': '⏸ このビルドでは記録していない'})
     blocks.append({'type': 'section', 'title': '📜 実験記録', 'blocks': [{'type': 'text', 'text': 'FLOW_RECORDS_SLOT'}]})   # #records, one page
-    page = ui.page_document({'schema': 'web-ui-page/1', 'title': '🌊 流れの実験室', 'blocks': blocks})
+    page = ui.page_document({'schema': 'pswb-page/1', 'title': '🌊 流れの実験室', 'blocks': blocks}, module_base=shipped_modules())
     slot = '<p>FLOW_RIG_SLOT</p>'
     if page.count(slot) != 1:
         raise ValueError('flow workbench placeholder missing')
@@ -617,7 +623,7 @@ def render_flow(ui, output: Path | None = None) -> dict[str, bytes]:
                for icon, title, unit in (('💧', '水', 'L'), ('🪙', '金', 'g'), ('💴', '通貨', '円'), ('🍜', 'そうめん', '束'))]
     presets += [{'label': '🧠 概念', 'text': FLOW_CONCEPTS},                        # 🏛️ FFSS's own circuits, recorded at deploy
                 *({'label': p['label'], 'text': p['ttl']} for p in receipt.get('presets', []))]
-    desk = ui.component_parts('pylab', sources=f'../{FLOW}{FLOW_PYTHON}' if receipt.get('python') else '', module='flow_lab',   # 🧰 from tools/
+    desk = ui.component_parts('pylab', module_base=shipped_modules(), sources=f'../{FLOW}{FLOW_PYTHON}' if receipt.get('python') else '', module='flow_lab',   # 🧰 from tools/
                               pyodide=_chat().RUNTIME['pyodide'], presets=presets, title='', item_label='🎯 槽',
                               text_label='📜 TTL（定義）', accept='.ttl,text/turtle')
     lab = (f'<section id="workbench" aria-labelledby="flow-heading"><h2 id="flow-heading">🏛️ モニアック式の実験台</h2>'
@@ -748,7 +754,7 @@ def render_map(ui, output: Path | None = None) -> dict[str, bytes]:
                        for name in sorted(set(users) | set(uses), key=str.lower)]}]}]
     else:
         blocks.append({'type': 'text', 'text': '⏸ このビルドでは記録していない'})
-    page = ui.page_document({'schema': 'web-ui-page/1', 'title': '🧠 リポジトリ地図', 'blocks': blocks}).replace(
+    page = ui.page_document({'schema': 'pswb-page/1', 'title': '🧠 リポジトリ地図', 'blocks': blocks}, module_base=shipped_modules()).replace(
         '</head>', '<style>.ui-page img{max-width:100%;height:auto}.ui-kv dd{overflow-wrap:anywhere}</style></head>', 1)
     return {'tools/#repo-map': page.encode('utf-8')}   # 🧰 a #panel of the one screen (render_shell), built for tools/
 
@@ -758,7 +764,7 @@ def render_map(ui, output: Path | None = None) -> dict[str, bytes]:
 CHAT = 'media/chat/'
 _CHAT_SLOT = '💬chat-slot'
 CHAT_CSS = '.ui-step [data-chat-say]{margin-top:8px}'    # 📇 the index's "💬 送る"; the chat itself is PySaiyanWeBoo's (chat.css)
-# 💬 the page's part of the chat: the bubbles, Enter, chips and 😀 reactions are PySaiyanWeBoo's chat component (chat.js, webUiChat);
+# 💬 the page's part of the chat: the bubbles, Enter, chips and 😀 reactions are PySaiyanWeBoo's chat component (chat.js, pswbChat);
 # here are only the bot (chat.py in Pyodide), 🤖 /ask (wllama) and the index's buttons
 WLLAMA_JS = r"""
 function localModel(runtime){
@@ -810,7 +816,7 @@ function localModel(runtime){
 CHAT_JS = 'import {workerClient} from "./vendor/web-ui/js/async-task.js";\n' + WLLAMA_JS + r"""const $ = (s) => document.querySelector(s);
 const cfg = JSON.parse($("#chat-config").textContent);
 // 💬 The chat is the header's (PySaiyanWeBoo's chrome, a tool of kind chat): it opens beside whichever tool is in view, and stays open.
-const talk = $(".ui-chrome [data-menu=chat]"), [chat] = webUiChat.bindChat(talk);
+const talk = $(".ui-chrome [data-menu=chat]"), [chat] = pswbChat.bindChat(talk);
 // 🐍 Python has a room of its own (a worker): the page never stands still while it comes up, or while it answers. The room below is
 // sent as it is written; a call is a message [n, name, args, kwargs], its answer [n, error, value].
 const workerSource = "(" + (() => { let bot; onmessage = async ({data: [n, name, args, kwargs]}) => { try {
@@ -963,13 +969,13 @@ def chat_books() -> list[dict]:
 def chat_document(ui) -> str:
     """💬 The chat page: 💬 the conversation (Pyodide runs chat.py in the page) and 📇 the index of what it answers."""
     chat = _chat()
-    page = ui.page_document({'schema': 'web-ui-page/1', 'title': '💬 横断チャット', 'description':
+    page = ui.page_document({'schema': 'pswb-page/1', 'title': '💬 横断チャット', 'description':
                              'markdown.py・ascii_artist・cli_args・TalkCompress・mcp-toolcall-lab・OnTautoLogy・OLNM・Err-o-RoadRunner をページの中の Python で。'
                              '公開リポジトリの JSON / JSONL を索引から検索できる。🔌 /mcp はページの中の MCP サーバー（Wikipedia・PokéAPI・oEmbed・Wikidata・UniProt・GitHub・索引・台帳）、'
                              '🤖 /ask は llama.cpp が端末の中で答え、⚖️ Jev が選んだその道具を呼ぶ。'
                              '送った文はどこにも送らない（/show は GitHub の raw を、/ask はモデルを読むだけ。🔌 API の道具だけは、その引数をその API へ）。',
                              'blocks': [{'type': 'text', 'text': _CHAT_SLOT},
-                                        {'type': 'runbook', 'id': 'chat-index', 'choice': '📇 道具', 'books': chat_books()}]})
+                                        {'type': 'runbook', 'id': 'chat-index', 'choice': '📇 道具', 'books': chat_books()}]}, module_base=shipped_modules())
     body = ('<p><a class="ui-button" href="#tools-chat">💬 チャットを開く</a>（ヘッダーの 💬。どの道具の横でも開いたまま使える）</p>'
             '<noscript><p>⏸ このチャットは JavaScript と Pyodide で動く。📇 索引のコマンドは scripts/chat.py でも試せる。</p></noscript>')
     slot = f'<p>{_CHAT_SLOT}</p>'
@@ -1334,8 +1340,6 @@ def render_shell(ui, panels: dict[str, tuple[bytes | None, str | None]], samples
     hosted = {ui.view_name(view['source'], SHELL_PAGE): view['document'] for view in views if view['document']}   # ⚙️ ⋯ what each view declares (Ironmate's 📋 💻)
     page = add_site_chrome(page, SHELL_PAGE, chat_tool(), views=hosted, samples=samples).replace(mark, screen['html'], 1)   # 💬 the one emoji of its own: 🚪 lists every place
     page = chat_script(ui, page)                                           # after the chrome's module: the chat is bound to its box
-    page = ui.shared_modules(page, posixpath.relpath(ASSET_BASE, posixpath.dirname(SHELL_PAGE)),   # 🔗 one copy of each shipped module:
-                             tuple(posixpath.basename(a) for a in ASSETS if a.startswith('js/')))   # a view's inline copy imports the file
     icons = {'icon': '../assets/brand/favicon-32x32.png', 'touch_icon': '../assets/brand/myon-profile-icon.png'}   # 📱 the home-screen shortcut
     return ui.stamp_page_size(ui.home_label(page, '🧰 道具', **icons)).encode('utf-8')
 

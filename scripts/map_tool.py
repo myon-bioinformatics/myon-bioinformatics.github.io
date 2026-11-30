@@ -39,7 +39,7 @@ const query=new URLSearchParams(location.search),banner=document.getElementById(
 try{const radius=readRadius(query.get('radius_m')??'100');
  for(const link of document.querySelectorAll('.map-point-link')){const url=new URL(link.href);url.searchParams.set('radius_m',String(radius));link.href=url.href}
  if(query.has('lat')||query.has('lon')){
-  const [lat,lon]=globalThis.webUiCoordinates.parseCoordinate(query.get('lat')||'',query.get('lon')||'');
+  const [lat,lon]=globalThis.pswbCoordinates.parseCoordinate(query.get('lat')||'',query.get('lon')||'');
   const back=new URL('./',location.href);back.search=new URLSearchParams({lat:lat.toFixed(6),lon:lon.toFixed(6),name:(query.get('name')||'').slice(0,80),radius_m:String(radius)});back.hash='maps';
   document.getElementById('area-return').href=back.href;document.getElementById('area-return').hidden=false;
  }
@@ -70,7 +70,7 @@ def map_document(ui, points):
               '範囲URLは表示範囲の指定で、地図上に円・矩形を描くものではありません。</p>'
               '<noscript><p>座標の入力・ピン留めにはJavaScriptが必要です。<a href="./#tokyo">パラレル東京を開く</a></p></noscript></main>')
     # 🧰 The screen shows this panel when asked for: the world may have loaded the module first, so the part is bound here (once).
-    bind = ui.module_script('globalThis.webUiCoordinates.bindCoordinates();')
+    bind = ui.module_script('globalThis.pswbCoordinates.bindCoordinates();')
     return ui.render_document(title='📍 地図URL・座標ピン留め', trusted_html=body + COORDINATES_MODULE + bind, css=ui.bundled_css())
 
 

@@ -1235,7 +1235,7 @@ async function readConfiguredViewMode() {
 function getFilteredProjects() {
   const facets = {};
   if (currentTagFilter !== 'all') facets.topic = currentTagFilter;
-  return WebUICollections.filterItems(PROJECTS, {
+  return pswbCollections.filterItems(PROJECTS, {
     query: currentSearchQuery,
     text: project => [project.name, project.desc, ...(project.topics || [])],
     facets,

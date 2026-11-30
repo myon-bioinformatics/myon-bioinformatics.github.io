@@ -4966,7 +4966,7 @@ export function rescueGarden(seed,actions){
  }
  let mask=0n;
  for(const c of cells.keys())mask|=1n<<BigInt(c);
- return{schema:"web-ui-play/1",seed:s,value,history,cells:[...cells.entries()].sort((a,b)=>a[0]-b[0]),
+ return{schema:"pswb-play/1",seed:s,value,history,cells:[...cells.entries()].sort((a,b)=>a[0]-b[0]),
         mask:mask.toString(16).padStart(16,"0"),rewards:RESCUE_GARDEN_REWARDS.slice(0,Math.floor(cells.size/8)),
         actions:[...(actions||[])]};
 }
@@ -5696,7 +5696,7 @@ export function detectiveGarden(seed,actions){
  }
  let mask=0n;
  for(const c of cells.keys())mask|=1n<<BigInt(c);
- return{schema:"web-ui-play/1",seed:s,value,history,cells:[...cells.entries()].sort((a,b)=>a[0]-b[0]),
+ return{schema:"pswb-play/1",seed:s,value,history,cells:[...cells.entries()].sort((a,b)=>a[0]-b[0]),
         mask:mask.toString(16).padStart(16,"0"),rewards:DETECTIVE_GARDEN_REWARDS.slice(0,Math.floor(cells.size/8)),
         actions:[...(actions||[])]};
 }

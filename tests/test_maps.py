@@ -668,7 +668,7 @@ def test_the_header_spell_carries_the_site_and_casts_a_world_spell(site, browser
         source.evaluate("localStorage.setItem('ui-world:overworld-map', JSON.stringify({names: 'dot'}));"
                         "localStorage.setItem('portfolio/chat/elsewhere', 'kept out')")
         kept = {k: v for k, v in source.evaluate(stored).items() if k != 'portfolio/chat/elsewhere'}
-        assert {'web-ui-theme', 'ui-chrome:tools-chrome', 'ui-world:overworld-map'} <= set(kept)
+        assert {'pswb-theme', 'ui-chrome:tools-chrome', 'ui-world:overworld-map'} <= set(kept)
         source.locator(spell + ' > summary').click()
         source.select_option('#tools-chrome [data-spell-kinds]', '64')
         source.locator('#tools-chrome [data-spell="write"]').click()

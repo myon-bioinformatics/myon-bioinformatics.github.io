@@ -278,7 +278,7 @@ def test_the_full_catalog_and_expanded_topics_fit_a_phone(page):
 
 def test_the_shared_collection_filter_is_loaded_before_projects_render(page):
     page.goto("/")
-    names = page.evaluate("""() => window.WebUICollections.filterItems([
+    names = page.evaluate("""() => window.pswbCollections.filterItems([
         { name: 'Aoi', topics: ['python'], archived: false },
         { name: 'Legacy', topics: ['python'], archived: true },
         { name: 'Other', topics: ['javascript'], archived: false },
