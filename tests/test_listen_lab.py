@@ -430,11 +430,12 @@ class ListenPanelTests(unittest.TestCase):
         front = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(front)
         card = next(card for card in front.PORTAL if card["id"] == "listen")
-        self.assertEqual(card["title"], "🎧 聴き比べ")
+        self.assertEqual(card["title"], "🎵 音楽工房")
+        self.assertIn(f'<h1>{card["title"]}</h1>', self.page)
         self.assertEqual(card["make"], "listen_lab:listen_panel")
         self.assertEqual(card["links"][0], ("開く →", "./tools/#listen"))
         self.assertLessEqual(len(card["text"]), 70)
-        self.assertEqual(len(card["words"]["聴き比べ"]), 10)
+        self.assertEqual(len(card["words"]["音楽工房"]), 10)
         self.assertEqual(card["from"], ("SakAnalytics", "DRAgoWing"))
 
     def test_contrast_ratio_and_themes(self):

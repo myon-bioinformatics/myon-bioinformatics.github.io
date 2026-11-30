@@ -1,3 +1,5 @@
+import {setCurrentItem} from "../vendor/web-ui/js/current-item.js";
+import "../vendor/web-ui/js/records.js";
 import {startTask} from "./async-task.js";
 
 // Synthesize the notes supplied by the editor. Load Tone on the first play gesture.
@@ -60,3 +62,64 @@ document.addEventListener("studio-audio-play", async ({detail: {notes, report, p
   }
 });
 document.getElementById("song-audio").hidden = false;
+
+// Older Ironmate builds already bind their own editor.
+if (document.querySelector("[data-music-editor]")) {
+  const model = globalThis.IronmateComposition;
+  const $ = id => document.getElementById(id);
+  const heading = document.querySelector("main > h1");
+  const toolsHeading = heading.textContent;
+  const toolsTitle = document.title;
+  const musicTitle = $("composition").querySelector("h2").textContent;
+  function updateTitle() {
+    const music = location.hash.split("?")[0] === "#composition";
+    document.title = music ? musicTitle : toolsTitle;
+    heading.textContent = music ? musicTitle : toolsHeading;
+  }
+  window.addEventListener("hashchange", updateTitle);
+  updateTitle();
+  const songSections = $("song-sections");
+  function updateArrangement() {
+    setCurrentItem(songSections, null);
+    try {
+      const parts = model.arrangeSong($("song-parts").value, $("song-order").value);
+      songSections.replaceChildren(...parts.map(({name}) => {
+        const item = document.createElement("li");
+        item.textContent = name;
+        return item;
+      }));
+      $("song-progression").value = parts.flatMap(part => part.chords).join(" ");
+      $("song-status").textContent = "曲順に展開しました。";
+      return parts;
+    } catch (err) {
+      songSections.replaceChildren();
+      $("song-progression").value = "";
+      $("song-status").textContent = err.message;
+      return null;
+    }
+  }
+  $("song-arrange").onclick = () => {
+    $("song-stop").click();
+    updateArrangement();
+  };
+  $("song-stop").onclick = () => {
+    document.dispatchEvent(new Event("studio-audio-stop"));
+    setCurrentItem(songSections, null);
+    $("song-status").textContent = "停止しました。";
+  };
+  $("song-play").onclick = () => {
+    $("song-stop").click();
+    const parts = updateArrangement();
+    if (!parts || !$("song-bpm").reportValidity()) return;
+    try {
+      const key = $("song-key").value;
+      const bpm = Number($("song-bpm").value);
+      const {notes, starts} = model.planSong(parts, key, bpm);
+      document.dispatchEvent(new CustomEvent("studio-audio-play", { detail: {
+        notes,
+        report: text => { $("song-status").textContent = text; },
+        position: elapsed => setCurrentItem(songSections, elapsed === null ? null : starts.findLastIndex(start => start <= elapsed)),
+      } }));
+    } catch (err) { $("song-status").textContent = err.message; }
+  };
+}
