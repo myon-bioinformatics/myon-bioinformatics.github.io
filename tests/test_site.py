@@ -2003,9 +2003,28 @@ def test_chat_optional_nli_judge_shares_the_mcp_tool_contract(mcp_session):
     assert json.loads(CHAT.ask_tools(CHAT_INDEX, _lab_fetch)) == []
 
 
+def test_shared_junit_summary_search_is_deterministic_and_never_exposes_payload(monkeypatch):
+    monkeypatch.setitem(CHAT._STATE, 'test_report', None)
+    monkeypatch.setitem(CHAT._STATE, 'lab', False)
+    assert 'まだテスト結果を共有していません' in CHAT.respond('/test-results timeout')
+    assert 'test_results' not in CHAT.server_tools()
+    counts = dict.fromkeys(CHAT._REPORT_COUNTS, 0) | {'passed': 7, 'failed': 2, 'error': 1}
+    failures = [['suite', 'TestTimeout', 'failure'], ['suite', 'test_null', 'failure'], ['suite', 'Boundary', 'error']]
+    report = {'counts': counts, 'failures': failures, 'failure_count': 3, 'raw_xml': 'UNSHARED_RAW_XML'}
+    assert CHAT.attach_test_report(json.dumps(report))
+    answer = CHAT.respond('/test-results TIMEOUT')
+    assert '成功 7' in answer and 'TestTimeout' in answer and 'test_null' not in answer and 'UNSHARED_RAW_XML' not in answer
+    assert '0 件一致' in CHAT.respond('/test-results missing')
+    assert CHAT._STATE['test_report'] == {'counts': counts, 'failures': failures, 'failure_count': 3}
+    assert 'test_results' in CHAT.server_tools()
+    assert 'TestTimeout' in CHAT._run_tool('test_results', {'query': 'timeout'}, None, None)[0]
+    assert not CHAT.attach_test_report(json.dumps({'counts': counts, 'failures': [row + ['raw'] for row in failures], 'failure_count': 3}))
+
+
 def test_the_test_report_hands_its_run_to_the_chats_triage():
     """🧾 → 🧯: the report panel's 🧯 button puts the pasted run in the chat's inbox; the header's chat opens beside the report and takes it when ready."""
     report = shell_panel('test-report')
+    assert 'data-report-chat-share' in report and '原文は共有しません' in report
     assert report.count('data-report-triage') == 2 and PAGES.REPORT_TRIAGE_JS in report        # the button and its script
     assert "'/triage '+text" in PAGES.REPORT_TRIAGE_JS and "location.hash" not in PAGES.REPORT_TRIAGE_JS   # the report stays in view
     assert 'addEventListener("chat-inbox", () => { talk.open = true; opened(); inbox(); })' in PAGES.CHAT_JS and 'inbox();' in PAGES.CHAT_JS
