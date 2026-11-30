@@ -373,6 +373,13 @@ def number_text(value):
     return repr(value)
 
 
+def value_text(value, unit):
+    """A metric with its unit; ``null`` in clips.json (a silent clip's peak / rms) says so."""
+    if value is None:
+        return "—（null）"
+    return f"{number_text(value)} {unit}"
+
+
 def silence_text(silence, rate):
     if not silence:
         return "なし"
@@ -390,9 +397,9 @@ def filter_text(clip):
 def clip_html(clip, rate, base):
     key = html.escape(clip["id"], quote=True)
     label = html.escape(filter_text(clip), quote=False)
-    rows = (("主周波数", f"{number_text(clip['dominant_frequency_hz'])} Hz"),
-            ("peak", f"{number_text(clip['peak_dbfs'])} dBFS"),
-            ("rms", f"{number_text(clip['rms_dbfs'])} dBFS"),
+    rows = (("主周波数", value_text(clip["dominant_frequency_hz"], "Hz")),
+            ("peak", value_text(clip["peak_dbfs"], "dBFS")),
+            ("rms", value_text(clip["rms_dbfs"], "dBFS")),
             ("無音区間", silence_text(clip["silence"], rate)))
     facts = "".join(f"<dt>{name}</dt><dd>{html.escape(text, quote=False)}</dd>" for name, text in rows)
     dark, light = (html.escape(base + spectrum_name(clip["id"], theme), quote=True) for theme in ("dark", "light"))

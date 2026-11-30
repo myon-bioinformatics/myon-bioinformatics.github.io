@@ -542,20 +542,30 @@ class ListenPanelTests(unittest.TestCase):
             start = self.page.index(f'data-clip="{clip["id"]}"')
             block = self.page[start:self.page.index("</article>", start)]
             self.assertIn(f'src="../media/listen/{clip["wav"]}"', block)
-            self.assertIn(f"{lab.number_text(clip['dominant_frequency_hz'])} Hz", block)
-            self.assertIn(f"<dd>{lab.number_text(clip['peak_dbfs'])} dBFS</dd>", block)
-            self.assertIn(f"<dd>{lab.number_text(clip['rms_dbfs'])} dBFS</dd>", block)
+            self.assertIn(f"<dd>{lab.value_text(clip['dominant_frequency_hz'], 'Hz')}</dd>", block)
+            self.assertIn(f"<dd>{lab.value_text(clip['peak_dbfs'], 'dBFS')}</dd>", block)
+            self.assertIn(f"<dd>{lab.value_text(clip['rms_dbfs'], 'dBFS')}</dd>", block)
             self.assertIn(f"<dd>{lab.silence_text(clip['silence'], self.doc['rate'])}</dd>", block)
             for theme in ("light", "dark"):
                 self.assertIn(f'../media/listen/{lab.spectrum_name(clip["id"], theme)}', block)
         for source, label in lab.SOURCE_LABELS.items():
             self.assertIn(f'<h3 id="listen-{source}">{label}</h3>', self.page)
 
+    def test_a_silent_clip_reads_null(self):
+        import pysaiyanweboo as ui
+
+        clip = dict(self.doc["clips"][0], id="hush", wav="hush.wav", peak_dbfs=None, rms_dbfs=None, dominant_frequency_hz=None)
+        page = lab.listen_document(ui, dict(self.doc, clips=[clip]))
+        self.assertEqual(page.count("<dd>—（null）</dd>"), 3)
+        self.assertNotIn("None", page)
+
     def test_number_silence_and_filter_text(self):
         self.assertEqual(lab.number_text(440.4296875), "440.4296875")
         self.assertEqual(lab.number_text(800.0), "800")
         self.assertEqual(lab.number_text(-9.029486673168376), "-9.029486673168376")
         self.assertEqual(lab.number_text(3), "3")
+        self.assertEqual(lab.value_text(-6.020599913279624, "dBFS"), "-6.020599913279624 dBFS")
+        self.assertEqual(lab.value_text(None, "dBFS"), "—（null）")
         self.assertEqual(lab.silence_text([], 8000), "なし")
         self.assertEqual(lab.silence_text([{"start": 0, "end": 1600}, {"start": 4809, "end": 6400}], 8000),
                          "0–1600 フレーム（0–0.2 s）、4809–6400 フレーム（0.601125–0.8 s）")
