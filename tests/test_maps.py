@@ -630,7 +630,7 @@ def test_adventure_transfer_on_unified_world(site, browser, record_property):
             bag = world.locator('.ui-world-bag')
             assert 'はじまりの剣' in bag.text_content() and 'やくそう' in bag.text_content()
             assert len(recipient.evaluate('JSON.parse(localStorage["ui-world:overworld-map"]).bag')) == 3
-            for bad in (token[:-2], ui.save_text({**saved, 'version': 99}),
+            for bad in (token[:-2], ui.save_text({**saved, 'data': {**saved['data'], 'unknown': 1}}),
                         ui.save_text({**saved, 'world': 'school'}),
                         ui.save_text({**saved, 'data': {**saved['data'], 'hp': -1}})):
                 box.fill(bad)
@@ -644,13 +644,6 @@ def test_adventure_transfer_on_unified_world(site, browser, record_property):
             assert 'はじまりの剣' in bag.text_content()
         finally:
             recipient.close()
-
-
-# 🧙 A spell written in the village's 💾 セーブ (Lv.6, HP 120/125, MP 53/53, 65G, EXP 422), kept as it was given.
-VILLAGE_SPELL = """じにすいじ もびりうごすあ あいれむあ
-あちちまあ せちおぞさちの あああああ
-あああああ ああああああい ゆあああつ
-あすあきち あああああうち"""
 
 
 def test_the_header_spell_carries_the_site_and_casts_a_world_spell(site, browser):
@@ -682,6 +675,20 @@ def test_the_header_spell_carries_the_site_and_casts_a_world_spell(site, browser
         expect(source.locator('#tools-chrome [data-spell-said]')).to_have_text(f'📜 {len(kept)}')
         text = source.input_value('#tools-chrome [data-spell-text]')
         assert ui.save_state(text, 64) == {'📜': kept, 'scope': 'myon-portfolio'}
+        world = source.locator('#overworld-map')                                   # 🧙 then the village's own 💾 spell, further on
+        world.locator('[data-emoji="🧙"]').click()
+        world.locator('[data-rpg-journal-btn]').click()
+        world.get_by_role('button', name='💾 セーブ').click()
+        box = world.get_by_role('textbox', name='冒険データ')
+        world.get_by_text('セーブ文字列を作る', exact=True).click()
+        save = ui.save_state(box.input_value())
+        box.fill(ui.save_text({**save, 'data': {**save['data'], 'exp': 422, 'gold': 65}}))
+        world.get_by_role('button', name='読み込む').click()
+        expect(world.get_by_text('冒険データを復元しました')).to_be_visible()
+        world.get_by_text('復活の呪文を作る', exact=True).click()
+        expect(world.get_by_text('空白・改行を含めてコピーできます')).to_be_visible()
+        village, hud = box.input_value(), world.locator('.ui-rpg-hud').text_content()
+        assert '65G' in hud and '422/' in hud
     finally:
         source.close()
 
@@ -701,29 +708,12 @@ def test_the_header_spell_carries_the_site_and_casts_a_world_spell(site, browser
         world = recipient.locator('#overworld-map')
         world.locator('[data-emoji="🧙"]').click()
         open_spell(recipient)
-        recipient.fill('#tools-chrome [data-spell-text]', VILLAGE_SPELL)
+        recipient.fill('#tools-chrome [data-spell-text]', village)
         recipient.locator('#tools-chrome [data-spell="cast"]').click()
         expect(recipient.locator('#tools-chrome [data-spell-said]')).to_have_text('🔮 ✅')
-        hud = world.locator('.ui-rpg-hud')
-        for said in ('Lv.6', '422/', '65G'):                                       # what the spell carries
-            expect(hud).to_contain_text(said)
-        cast = hud.inner_text()
+        expect(world.locator('.ui-rpg-hud')).to_have_text(hud)                    # the village's adventure, as it was
     finally:
         recipient.close()
-
-    journal = browser.new_page()                                                    # the same spell in the world's own 💾: the same adventure
-    try:
-        journal.goto(site[1] + '/tools/#world')
-        world = journal.locator('#overworld-map')
-        world.locator('[data-emoji="🧙"]').click()
-        world.locator('[data-rpg-journal-btn]').click()
-        world.get_by_role('button', name='💾 セーブ').click()
-        world.get_by_role('textbox', name='冒険データ').fill(VILLAGE_SPELL)
-        world.get_by_role('button', name='読み込む').click()
-        expect(world.get_by_text('冒険データを復元しました')).to_be_visible()
-        assert world.locator('.ui-rpg-hud').inner_text() == cast
-    finally:
-        journal.close()
 
 
 def test_village_items_work_in_cities_and_on_hero(site, browser):
@@ -810,7 +800,7 @@ def test_village_items_work_in_cities_and_on_hero(site, browser):
         tab.click()
         export.click()
         progress = ui.save_state(box.input_value())
-        assert progress['version'] == 2 and progress['data']['dragonExp'] == 20
+        assert progress['data']['dragonExp'] == 20
         assert 'spot:meadow-hirugaoka' not in progress['data'] and 'spot:meadow-drop-mana' not in progress['data']
         village.get_by_text('復活の呪文を作る', exact=True).click()
         expect(village.get_by_text('空白・改行を含めてコピーできます')).to_be_visible()
@@ -870,12 +860,12 @@ def test_london_dragon_care_and_colors(site, browser):
         export.tap()
         save = ui.save_state(box.input_value())
         assert save['data']['dragonScroll'] == 1
-        assert (save['version'], save['data']['dragonHue'], save['data']['dragonFill']) == (4, 2, 1)
+        assert (save['data']['dragonHue'], save['data']['dragonFill']) == (2, 1)
         village.get_by_text('復活の呪文を作る', exact=True).tap()
         expect(village.get_by_text('空白・改行を含めてコピーできます')).to_be_visible()
         spell = box.input_value()
         old = {k: v for k, v in save['data'].items() if k not in ('dragonHue', 'dragonFill', 'dragonScroll')}
-        box.fill(ui.save_text({**save, 'version': 1, 'data': old}))
+        box.fill(ui.save_text({**save, 'data': old}))                     # a save without them: the colors go back
         load = village.get_by_role('button', name='読み込む')
         load.tap()
         expect(hue).to_have_value('0')
@@ -984,7 +974,6 @@ def test_shop_rumor_and_optional_world_dialogue(site, browser):
         village.get_by_text('セーブ文字列を作る', exact=True).click()
         import pysaiyanweboo as ui
         saved = ui.save_state(village.get_by_label('冒険データ').input_value())
-        assert saved['version'] == 4
         assert [saved['data'][f'topic{i}'] for i in (1, 2, 3)] == [13, 13, 11]
         assert len(loads) == 1
     finally:
@@ -1012,8 +1001,7 @@ def test_reusable_scrolls_in_field_and_battle(site, browser):
         world.get_by_text('セーブ文字列を作る', exact=True).click()
         box = world.get_by_label('冒険データ')
         saved = ui.save_state(box.input_value())
-        # A pre-change save collected and spent the exploration scroll.
-        saved.update(version=4)
+        # A save that looted the exploration scroll (and spent the dragon's) gets the reusable scroll back.
         saved['data'].update({'looted:meadow-drop-scroll': 1, 'dragonScroll': 1, 'dragonExp': 20, 'seed': 1})
         box.fill(ui.save_text(saved))
         world.get_by_role('button', name='読み込む').click()
@@ -1050,7 +1038,7 @@ def test_reusable_scrolls_in_field_and_battle(site, browser):
         world.get_by_role('button', name='💾 セーブ').click()
         world.get_by_text('セーブ文字列を作る', exact=True).click()
         data = ui.save_state(box.input_value())
-        assert data['version'] == 5 and data['data']['found:herb'] == 1
+        assert data['data']['found:herb'] == 1
         world.get_by_text('復活の呪文を作る', exact=True).click()
         expect(box).to_have_value(re.compile('[ぁ-ヶ]'))
         world.get_by_role('button', name='読み込む').click()
@@ -1174,15 +1162,40 @@ def test_shared_school_progress_counts_repeated_questions_once_and_reaches_full_
 
 
 @pytest.mark.parametrize('form', ['json', 'spell'])
-def test_legacy_school_save_restores_paid_answers_without_awarding_them_twice(site, browser, form):
-    """Real exports from the pre-education shell must seed the education ledger without paying a known answer again."""
-    fixture = json.loads((ROOT / 'tests/fixtures/legacy-school-save.json').read_text(encoding='utf-8'))
+def test_a_school_answer_travels_in_a_save_without_being_paid_twice(site, browser, form):
+    """🏫 An answer made at school travels in a save from London (its line or its spell): a fresh browser counts it, seeds the
+    education ledger with it, and answering it again pays nothing."""
     lessons = runpy.run_path(str(ROOT / 'scripts/world.py'))['SCHOOL_LESSONS']
     total = len({lesson['prompt'] for rows in lessons.values() for lesson in rows})
+    url = site[1] + '/tools/#'
+
+    def answer(board, prompt=None):
+        answers = board.locator('[data-school-answer]')
+        prompts = answers.evaluate_all('(nodes) => nodes.map(n => n.dataset.schoolAnswer)')
+        one = answers.nth(prompts.index(prompt) if prompt else 0)
+        one.evaluate("(el) => { for(let p=el.parentElement;p;p=p.parentElement)if(p.tagName==='DETAILS')p.open=true }")
+        one.locator(':scope > summary').click()
+        return prompt or prompts[0]
+
+    source = browser.new_page(reduced_motion='reduce')
+    try:
+        source.goto(url + 'school-spot-classroom-board')
+        source.locator('#school-map .ui-world-pick-grid [data-emoji]').first.click()
+        lesson = answer(source.locator('[aria-label="黒板の練習問題"]'))
+        expect(source.locator('[data-player-stats]')).to_contain_text('経験値 1　')
+        source.goto(url + 'london')
+        city = source.locator('#cities-map')
+        city.locator('.ui-world-pick-grid [data-emoji]').first.click()
+        city.locator('[data-rpg-journal-btn]').click()
+        city.get_by_role('button', name='💾 セーブ', exact=True).click()
+        city.get_by_text('セーブ文字列を作る' if form == 'json' else '復活の呪文を作る', exact=True).click()
+        expect(city.get_by_text('別の端末にコピーできます' if form == 'json' else '空白・改行を含めてコピーできます')).to_be_visible()
+        token = city.get_by_label('冒険データ').input_value()
+    finally:
+        source.close()
     page = browser.new_page(reduced_motion='reduce')
     errors = []
     page.on('pageerror', lambda error: errors.append(str(error)))
-    url = site[1] + '/tools/#'
     stats = page.locator('[data-player-stats]')
     try:
         page.goto(url + 'london')
@@ -1190,7 +1203,7 @@ def test_legacy_school_save_restores_paid_answers_without_awarding_them_twice(si
         city.locator('.ui-world-pick-grid [data-emoji]').first.click()
         city.locator('[data-rpg-journal-btn]').click()
         city.get_by_role('button', name='💾 セーブ', exact=True).click()
-        city.get_by_label('冒険データ').fill(fixture['tokens'][form])
+        city.get_by_label('冒険データ').fill(token)
         city.get_by_role('button', name='読み込む', exact=True).click()
         expect(city.get_by_text('冒険データを復元しました', exact=True)).to_be_visible()
         city.locator('.ui-rpg-overlay .ui-rpg-close:visible').click()
@@ -1200,19 +1213,15 @@ def test_legacy_school_save_restores_paid_answers_without_awarding_them_twice(si
         board = school.locator('[aria-label="黒板の練習問題"]')
         expect(board.locator('[data-school-progress]')).to_have_text(f'正解 1/{total}')
         expect(stats).to_contain_text('経験値 1　')
-        assert school.evaluate('(el) => el.world.load().education.lessons') == [fixture['lesson']]
-        answers = board.locator('[data-school-answer]')
-        prompts = answers.evaluate_all('(nodes) => nodes.map(n => n.dataset.schoolAnswer)')
-        answer = answers.nth(prompts.index(fixture['lesson']))
-        answer.evaluate("(el) => { for(let p=el.parentElement;p;p=p.parentElement)if(p.tagName==='DETAILS')p.open=true }")
-        answer.locator(':scope > summary').click()
+        assert school.evaluate('(el) => el.world.load().education.lessons') == [lesson]
+        answer(board, lesson)
         expect(stats).to_contain_text('経験値 1　')
         expect(board.locator('[data-school-progress]')).to_have_text(f'正解 1/{total}')
         page.reload()
         expect(stats).to_contain_text('経験値 1　')
         expect(board.locator('[data-school-progress]')).to_have_text(f'正解 1/{total}')
-        assert school.evaluate('(el) => [...el.education.state.schoolSolved]') == [fixture['lesson']]
-        assert school.evaluate('(el) => el.world.load().education.lessons') == [fixture['lesson']]
+        assert school.evaluate('(el) => [...el.education.state.schoolSolved]') == [lesson]
+        assert school.evaluate('(el) => el.world.load().education.lessons') == [lesson]
         assert not errors
     finally:
         page.close()
