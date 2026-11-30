@@ -105,7 +105,11 @@ PORTAL = [
  {'title': '🧠 リポジトリ地図', 'id': 'repo-map',
   'text': 'どのリポジトリがどのファイルを写して使うか。vendor.lock.json と Aoi の subtree から公開ごとに描き直す。',
   'words': {'リポジトリ地図': ['Repository map', 'Carte des dépôts', 'Mapa de repositorios', 'Mapa de repositórios', 'خريطة المستودعات', '仓库地图', 'Карта репозиториев', 'Peta repositori', 'Repository-Karte', 'Ramani ya hazina']},
-  'make': 'render_map', 'record': 'record_map'}]
+  'make': 'render_map', 'record': 'record_map'},
+ {'title': '🎧 聴き比べ', 'id': 'listen',
+  'text': '4 種の試験音を無加工・LPF・HPF・BPF で。▶ で鳴らし、主周波数・peak/rms・無音区間・スペクトルを読む。',
+  'words': {'聴き比べ': ['Listening comparison', 'Écoute comparée', 'Comparación auditiva', 'Comparação auditiva', 'مقارنة سمعية', '试听对比', 'Сравнение на слух', 'Perbandingan dengar', 'Hörvergleich', 'Ulinganisho wa kusikiliza']},
+  'from': ('SakAnalytics', 'DRAgoWing'), 'make': 'listen_lab:listen_panel'}]
 PORTAL = [{'links': [('開く →', f"./tools/#{card['id']}")], **card} for card in PORTAL]   # 🔗 開く → its #panel, unless it says
 
 

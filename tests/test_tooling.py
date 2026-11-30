@@ -351,6 +351,8 @@ def test_refresh_and_cli_output_are_reproducible(tmp_path):
         'api/repos.json', 'docs/weekly-view.md',
         'scripts/project_pages.py', 'scripts/front_page.py', 'scripts/map_tool.py',
         'scripts/london-dragon.json', 'scripts/chat.py',
+        'scripts/listen_lab.py', 'vendor/sakanalytics.py', 'vendor/dragowing/dragowing.py',   # 🎧 the listen card's maker and what it loads
+        'vendor/dragowing/vendor/tools/stdlib_min/plotly_min.py',
         *(source.relative_to(ROOT) for source in sorted((ROOT / 'scripts').glob('world*.py'))),
     ):
         directory = (root / relative).parent

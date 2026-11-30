@@ -9,21 +9,32 @@ WAV と clips.json は --output（省略時は media/listen/）へ。WAV は git
 y は窓付き DFT 振幅 |X[k]| の 20*log10（単位 dB）。-120 dB 未満（無音のビンを含む）は null。
 NaN や inf は出さない（json.dumps(..., allow_nan=False) で書き出す）。
 
+スペクトルの静止画は vendor/dragowing/dragowing.py（DRAgoWing、vendor.lock.json でピン）の series_figure を
+plotly_min の SVG にして spectrum/<id>-light.svg と spectrum/<id>-dark.svg に書く。文字・線と背景のコントラストは 4.5 以上。
+null の y は線を切る（null をはさむ区間ごとに別の線にする）。🧰 Tools の 🎧 カード（listen_panel）はビルド時に同じものを作る。
+
 計算は vendor/sakanalytics.py に任せ、NumPy は使わない。_src/audio の作曲スタジオとは別物。
 """
 from __future__ import annotations
 
 import argparse
+import functools
+import html
 import importlib.util
 import json
 import math
 import random
+import tempfile
 from pathlib import Path
 
 _ROOT = Path(__file__).resolve().parents[1]
 _SPEC = importlib.util.spec_from_file_location("portfolio_sakanalytics", _ROOT / "vendor" / "sakanalytics.py")
 sak = importlib.util.module_from_spec(_SPEC)
 _SPEC.loader.exec_module(sak)
+# 🐉 DRAgoWing の図（series_figure → figure_svg / write_svg）。plotly_min はその隣の vendor/tools/stdlib_min/ から読む。
+_DW_SPEC = importlib.util.spec_from_file_location("portfolio_dragowing", _ROOT / "vendor" / "dragowing" / "dragowing.py")
+dw = importlib.util.module_from_spec(_DW_SPEC)
+_DW_SPEC.loader.exec_module(dw)
 
 RATE = 8000
 SAMPWIDTH = 2
@@ -55,6 +66,26 @@ SPECTRUM_Y_UNIT = "dB"
 SPECTRUM_Y_FLOOR = -120.0
 DEFAULT_OUTPUT = Path("media/listen")
 MANIFEST_NAME = "clips.json"
+SPECTRUM_DIR = "spectrum"
+SVG_WIDTH = 480
+SVG_HEIGHT = 320
+SVG_FONT_SIZE = 15
+# 🌗 ライトとダーク。文字（ink）と線（line）は背景に対して WCAG のコントラスト比 4.5 以上（テストで確かめる）。
+# グリッドとゼロ線は描かない（背景に近い色の線を残さない）。
+THEMES = {
+    "light": {"background": "#ffffff", "ink": "#1f2328", "line": "#0550ae"},
+    "dark": {"background": "#0d1117", "ink": "#e6edf3", "line": "#58a6ff"},
+}
+MIN_CONTRAST = 4.5
+SITE_FOLDER = "media/listen/"   # the site's copy, beside tools/ (the panel is built for tools/)
+PANEL = "tools/#listen"
+SOURCE_LABELS = {
+    "sine": "〰️ 正弦波（440 Hz）",
+    "chord": "🎹 A メジャーコード",
+    "noise": "🌫️ ノイズ（シード固定）",
+    "padded": "🔇 前後が無音の 440 Hz",
+}
+FILTER_LABELS = {"none": "無加工", "lowpass": "LPF", "highpass": "HPF", "bandpass": "BPF"}
 
 
 def _cosine(frames, freq, amplitude, rate=RATE):
@@ -249,8 +280,75 @@ def collect_clips():
     return clips
 
 
+def _luminance(color):
+    """WCAG 2 relative luminance of ``#rrggbb``."""
+    channels = [int(color[index:index + 2], 16) / 255.0 for index in (1, 3, 5)]
+    linear = [value / 12.92 if value <= 0.04045 else ((value + 0.055) / 1.055) ** 2.4 for value in channels]
+    return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2]
+
+
+def contrast_ratio(first, second):
+    """WCAG 2 contrast ratio of two ``#rrggbb`` colours (1 to 21)."""
+    light, dark = sorted((_luminance(first), _luminance(second)), reverse=True)
+    return (light + 0.05) / (dark + 0.05)
+
+
+def _runs(x, y):
+    """Split aligned x / y at every None in y: the stretches that are drawn, each as its own (x, y)."""
+    runs, xs, ys = [], [], []
+    for x_value, y_value in zip(x, y):
+        if y_value is None:
+            if ys:
+                runs.append((xs, ys))
+            xs, ys = [], []
+            continue
+        xs.append(x_value)
+        ys.append(y_value)
+    if ys:
+        runs.append((xs, ys))
+    return runs
+
+
+def spectrum_figure(x, y, *, theme, title):
+    """DRAgoWing's series_figure, coloured for ``theme``; a None in y breaks the line.
+
+    plotly_min joins the points on either side of a None, so each stretch between Nones is its own trace (same colour, no
+    legend; a stretch of one point is a dot). With no point at all, the axes are still drawn from x alone (y is empty)."""
+    colors = THEMES[theme]
+    spec = dw.series_figure(x, y, name=title, title=title, x_title="周波数（Hz）", y_title="振幅（dB）", mode="lines")
+    trace = spec["data"][0]
+    runs = _runs(trace["x"], trace["y"]) or [(list(trace["x"]), [])]
+    spec["data"] = [dict(trace, x=xs, y=ys, mode="lines" if len(ys) != 1 else "markers", line={"color": colors["line"], "width": 2},
+                         marker={"color": colors["line"], "size": 4}, showlegend=False) for xs, ys in runs]   # a lone point: a dot
+    layout = spec["layout"]
+    layout.update(width=SVG_WIDTH, height=SVG_HEIGHT, showlegend=False,
+                  paper_bgcolor=colors["background"], plot_bgcolor=colors["background"],
+                  margin={"l": 88, "r": 24, "t": 56, "b": 72})
+    layout["font"] = dict(layout["font"], color=colors["ink"], size=SVG_FONT_SIZE)
+    for axis in ("xaxis", "yaxis"):
+        layout[axis].update(showgrid=False, zeroline=False)
+    return spec
+
+
+def spectrum_name(clip_id, theme):
+    return f"{SPECTRUM_DIR}/{clip_id}-{theme}.svg"
+
+
+def write_spectra(output, document):
+    """Write every clip's spectrum for every theme with DRAgoWing's write_svg. Return the paths."""
+    output = Path(output)
+    x = document["spectrum"]["x"]
+    paths = []
+    for clip in document["clips"]:
+        for theme in THEMES:
+            path = output / spectrum_name(clip["id"], theme)
+            dw.write_svg(spectrum_figure(x, clip["spectrum_y"], theme=theme, title=clip["id"]), path)
+            paths.append(path)
+    return paths
+
+
 def write_clips(output=DEFAULT_OUTPUT):
-    """Write 16 WAV files and clips.json under ``output``. Return the JSON path."""
+    """Write 16 WAV files, clips.json and the spectra (spectrum/) under ``output``. Return the JSON path."""
     output = Path(output)
     output.mkdir(parents=True, exist_ok=True)
     clips = collect_clips()
@@ -259,9 +357,108 @@ def write_clips(output=DEFAULT_OUTPUT):
         samples = entry.pop("_samples")
         sak.write_wav(output / entry["wav"], samples, rate=RATE, sampwidth=SAMPWIDTH)
         public.append(entry)
+    document = build_document(public)
     path = output / MANIFEST_NAME
-    path.write_text(render_json(build_document(public)), encoding="utf-8")
+    path.write_text(render_json(document), encoding="utf-8")
+    write_spectra(output, document)
     return path
+
+
+# ── 🎧 The 🧰 Tools card's #panel (front_page.py PORTAL ``listen``): built with the site, from the files above ──
+
+def number_text(value):
+    """A number as it is (no rounding): whole floats without ``.0``, others by repr."""
+    if isinstance(value, float) and value.is_integer():
+        return str(int(value))
+    return repr(value)
+
+
+def silence_text(silence, rate):
+    if not silence:
+        return "なし"
+    return "、".join(f"{item['start']}–{item['end']} フレーム（{number_text(item['start'] / rate)}–{number_text(item['end'] / rate)} s）"
+                    for item in silence)
+
+
+def filter_text(clip):
+    label = FILTER_LABELS[clip["filter"]]
+    if clip["filter_cutoff_hz"] is None:
+        return label
+    return f"{label}（{number_text(clip['filter_cutoff_hz'])} Hz）"
+
+
+def clip_html(clip, rate, base):
+    key = html.escape(clip["id"], quote=True)
+    label = html.escape(filter_text(clip), quote=False)
+    rows = (("主周波数", f"{number_text(clip['dominant_frequency_hz'])} Hz"),
+            ("peak", f"{number_text(clip['peak_dbfs'])} dBFS"),
+            ("rms", f"{number_text(clip['rms_dbfs'])} dBFS"),
+            ("無音区間", silence_text(clip["silence"], rate)))
+    facts = "".join(f"<dt>{name}</dt><dd>{html.escape(text, quote=False)}</dd>" for name, text in rows)
+    dark, light = (html.escape(base + spectrum_name(clip["id"], theme), quote=True) for theme in ("dark", "light"))
+    return (f'<article class="listen-clip" data-clip="{key}"><h4>{label}</h4>'
+            f'<audio preload="none" src="{html.escape(base + clip["wav"], quote=True)}"></audio>'
+            f'<button type="button" class="ui-button" data-play aria-pressed="false">▶ 再生</button>'
+            f'<dl>{facts}</dl>'
+            f'<picture><source media="(prefers-color-scheme: dark)" srcset="{dark}">'
+            f'<img src="{light}" alt="{key} のスペクトル（Hz と dB）" width="{SVG_WIDTH}" height="{SVG_HEIGHT}" loading="lazy"></picture>'
+            '</article>')
+
+
+LISTEN_CSS = (".listen-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(18rem,1fr));gap:1rem}"
+              ".listen-clip img{max-width:100%;height:auto}.listen-clip dl{display:grid;grid-template-columns:auto 1fr;gap:0 .75rem}"
+              ".listen-clip dd{margin:0}")
+# ▶ only on a click: nothing plays by itself (no autoplay, preload="none"); one sound at a time, from its start.
+LISTEN_SCRIPT = """const root = document.getElementById('listen-lab');
+if (root && !root.dataset.bound) {
+  root.dataset.bound = 'true';
+  const clips = [...root.querySelectorAll('[data-clip]')].map(clip => [clip.querySelector('audio'), clip.querySelector('[data-play]')]);
+  for (const [audio, button] of clips) {
+    const idle = () => { button.textContent = '▶ 再生'; button.setAttribute('aria-pressed', 'false'); };
+    audio.addEventListener('pause', idle);
+    audio.addEventListener('ended', idle);
+    audio.addEventListener('play', () => { button.textContent = '⏹ 停止'; button.setAttribute('aria-pressed', 'true'); });
+    button.addEventListener('click', () => {
+      if (!audio.paused) { audio.pause(); return; }
+      for (const [other] of clips) if (other !== audio) other.pause();
+      audio.currentTime = 0;
+      audio.play().catch(idle);
+    });
+  }
+}
+"""
+
+
+def listen_document(ui, document, base="../" + SITE_FOLDER):
+    """The panel: each source, its four versions with ▶ (a click plays it), what clips.json says of it and its spectrum."""
+    rate = document["rate"]
+    sections = []
+    for source in SOURCES:
+        clips = "".join(clip_html(clip, rate, base) for clip in document["clips"] if clip["source"] == source)
+        sections.append(f'<section aria-labelledby="listen-{source}"><h3 id="listen-{source}">'
+                        f'{html.escape(SOURCE_LABELS[source], quote=False)}</h3><div class="listen-grid">{clips}</div></section>')
+    intro = (f"<p>{rate} Hz・16 bit・モノラルの短い試験音を、無加工と LPF・HPF・BPF で聴き比べます。"
+             "▶ を押したときだけ鳴ります。数値は clips.json（SakAnalytics で計算）のまま、スペクトルは DRAgoWing の図です。</p>")
+    body = (f'<main class="ui-page" id="listen-lab"><h1>🎧 聴き比べ</h1>{intro}{"".join(sections)}'
+            '<noscript><p>▶ の再生には JavaScript が必要です。</p></noscript></main>')
+    return ui.render_document(title="🎧 聴き比べ", trusted_html=body + ui.module_script(LISTEN_SCRIPT), css=ui.bundled_css() + LISTEN_CSS)
+
+
+@functools.lru_cache(maxsize=1)
+def site_files():
+    """What write_clips writes, as ``{site path: bytes}`` under media/listen/ (made once per process)."""
+    with tempfile.TemporaryDirectory() as tmp:
+        write_clips(tmp)
+        root = Path(tmp)
+        return {SITE_FOLDER + path.relative_to(root).as_posix(): path.read_bytes()
+                for path in sorted(root.rglob("*")) if path.is_file()}
+
+
+def listen_panel(ui):
+    """🧰 The 🎧 card's maker (project_pages.py card_parts): its #panel and the files it brings, built with the site."""
+    files = site_files()
+    document = json.loads(files[SITE_FOLDER + MANIFEST_NAME].decode("utf-8"))
+    return {PANEL: listen_document(ui, document), **files}
 
 
 def main(argv=None):
