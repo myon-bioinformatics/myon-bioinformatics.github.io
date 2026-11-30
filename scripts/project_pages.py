@@ -239,8 +239,7 @@ def tools_site(prefix: str = '../', tools: dict | None = None, *, home: bool = T
             'door': [{'emoji': '🏠', 'label': 'Tools', 'href': prefix + 'index.html#tools'},         # 🌐 the names are the chrome's words (data-words)
                      *({**door, 'href': prefix + door['href'][2:] if door['href'].startswith('./') else door['href']} for door in front_doors(frozenset(samples)))],
             'foot': [{'emoji': '🐦', 'label': f'X (Twitter) @{X_URL.rpartition("/")[2]}', 'href': X_URL}],
-            'spell': {'scope': 'myon-portfolio', 'keys': spell_keys(),
-                      'aliases': {'web-ui-theme': 'pswb-theme', 'web-ui-labels': 'pswb-labels'}}}
+            'spell': {'scope': 'myon-portfolio', 'keys': spell_keys()}}
 
 
 @functools.lru_cache(maxsize=None)
