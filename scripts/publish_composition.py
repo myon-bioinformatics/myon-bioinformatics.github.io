@@ -45,6 +45,9 @@ def publish(site):
         raise ValueError("The staged Ironmate tools must include async-task.js")
     shutil.copyfile(Path(__file__).with_name("audition.mjs"), directory / "audition.mjs")
     page = page.replace("</body>", '<script type="module" src="/tools/browser-tools/audition.mjs"></script></body>', 1)
+    # Keep the shared screen's title and listening panel in sync with in-frame navigation.
+    page = re.sub(r'<a href="#(composition|digest|features|brand)">',
+                  r'<a target="_top" href="/tools/#\1">', page)
     attached = html[:frame.start(2)] + escape(page) + html[frame.end(2):]
     shell.write_text(join_listen(attached), encoding="utf-8")
     return True

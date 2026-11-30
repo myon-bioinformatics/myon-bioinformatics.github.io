@@ -99,7 +99,7 @@ proxy. The link target remains the stable `/evidence/latest/desktop.png` URL.
 | 🎞 GIF工房 | 手持ちの画像を並べて GIF に。端末の中で完結し、画像はどこにも送らず保存もしない。 | このサイト | [開く](https://myon-bioinformatics.github.io/tools/#gif) |
 | 🌊 流れの実験室 | 📜 TTL の槽と管を 🐍 FFSS が流す実験台（💧🪙💴🍜🧠・2D / 3D）と、FFSS の全場面・DRAgoWing の全図。 | このサイト | [開く](https://myon-bioinformatics.github.io/tools/#flow) |
 | 🧠 リポジトリ地図 | どのリポジトリがどのファイルを写して使うか。vendor.lock.json と Aoi の subtree から公開ごとに描き直す。 | このサイト | [開く](https://myon-bioinformatics.github.io/tools/#repo-map) |
-| 🎧 聴き比べ | 4 種の試験音を無加工・LPF・HPF・BPF で。▶ で鳴らし、主周波数・peak/rms・無音区間・スペクトルを読む。 | このサイト | [開く](https://myon-bioinformatics.github.io/tools/#listen) |
+| 🎵 音楽工房 | 歌詞・コード進行・曲順を組んで作曲。4 種の試験音を無加工・LPF・HPF・BPF で聴き比べる。 | このサイト | [開く](https://myon-bioinformatics.github.io/tools/#listen) |
 <!-- /🧰 tools -->
 
 1 つの道具に 1 枚のカード（`scripts/front_page.py` の `PORTAL`）です。カードの題名（絵文字 ＋ 日本語）が、カード・🚪・道具の画面の 🏠 一覧・タブの名前です。説明は 70 字以内で、開いている間は画面の掲示板にも出ます。最初のリンクは「開く →」で、書かなければその道具の `#パネル` です。ほかのリンクは関連する場所へ行き、自分の絵文字と名前を持ちます。🌐 のほかの言語の名前は `words` に書きます。道具の作り方もカードに書きます。
@@ -368,7 +368,7 @@ uv run --locked --only-group test python -m pytest tests/test_flow_lab.py       
 uv run --locked --only-group browser python -m pytest tests/test_flow_lab.py -k chromium          # 🎞 test-results/flow/flow-lab-<UTC>.gif（CHAT_MIRROR=DIR で通信なし）
 ```
 
-### 🎧 聴き比べ
+### 🎵 音楽工房
 
 [`tools/#listen`](https://myon-bioinformatics.github.io/tools/#listen) は、`scripts/listen_lab.py` が作る 16 個の試験音（〰️ 正弦波 440 Hz・🎹 A メジャーコード・🌫️ シード固定のノイズ・🔇 前後が無音の 440 Hz の 4 音 × 無加工・LPF 800 Hz・HPF 2000 Hz・BPF 440 Hz）を `<audio>` と ▶ ボタンで聴き比べるパネルです。自動再生はしません。▶ を押したときだけ、一度に 1 音だけ鳴ります。主周波数・peak / rms（dBFS）・無音区間は `clips.json` の値を丸めずに表示します。
 
@@ -376,7 +376,7 @@ uv run --locked --only-group browser python -m pytest tests/test_flow_lab.py -k 
 - SVG はライト（`spectrum/<id>-light.svg`）とダーク（`spectrum/<id>-dark.svg`）の 2 種です。⚙️ 🎨 でテーマを選んでいれば（`pswb-theme`）、そのテーマの背景が暗いか明るいかで切り替わります。選んでいないとき（JavaScript なしも）は `prefers-color-scheme` に従います。文字・線と背景のコントラスト比は 4.5 以上です。グリッドとゼロ線は描きません。y が `null` のところで線を切ります。
 - WAV・`clips.json`・SVG は git に入れません。カードの `make`（`listen_lab:listen_panel`）が、サイトのビルド（`--output` / `--stage`）のたびに `media/listen/` に置きます。手元では `python scripts/listen_lab.py --output media/listen` で同じものを書けます。Pages のワークフローは、置いたパネルを Chromium で鳴らして確かめます。
 
-- 🎵 「作曲する」を押すと、同じ画面の 🎨 ブラウザ道具の 🎵 Composition Studio（`#composition`）が開きます。押すまでは Studio の枠も Tone.js も読み込みません（Tone.js は Studio の ▶ で初めて読みます）。`scripts/publish_composition.py` が Studio に再生器（`audition.mjs`）を付けていないビルドでは、ボタンの代わりに「⏸ 準備中」と出ます。Studio には外から値を渡す入口がないので、`clips.json` の値は渡しません。
+- 音楽工房を開くと Ironmate の作曲画面（`#composition`）が表示されます。「🎧 試聴する」を開くと、同じ画面で試験音を聴き比べられます。Tone.js は作った曲を初めて再生するときに読み込みます。作曲画面を含まないビルドでは試聴パネルだけを表示します。
 
 カードの文言や DRAgoWing のピンを変えるときの手順:
 
