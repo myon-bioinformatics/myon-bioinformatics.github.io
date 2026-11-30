@@ -1390,6 +1390,17 @@ _IRONMATE_WORDMARK = re.compile(
 )
 
 
+def _ironmate_frame_csp(page: str) -> str:
+    # Firefox evaluates a srcdoc document's self against about:srcdoc. Trust the
+    # exact asset origin in these frames while preserving the provider's CSP.
+    origin = urlsplit(os.environ.get('PORTFOLIO_STUDIO_PREVIEW_ORIGIN') or _site_url())
+    if origin.scheme not in {'http', 'https'} or not origin.netloc or origin.username is not None:
+        raise ValueError('Invalid studio asset origin')
+    asset_origin = f'{origin.scheme}://{origin.netloc}'
+    return re.sub(r"(?<![\w-])(script-src|style-src|img-src|font-src|manifest-src) 'self'(?=[ ;])",
+                  lambda match: f"{match[0]} {asset_origin}", page)
+
+
 def render_shell(ui, panels: dict[str, tuple[bytes | None, str | None]], samples: frozenset = frozenset()) -> bytes:
     """🧰 tools/index.html: the screen every tool is a view of (``#gif``, ``#maps``, …; 🏠 ``#home`` lists them), built with
     PySaiyanWeBoo's ``views`` (``component_parts("views", …)``). ``panels`` maps the path a tool's document was built for to
@@ -1403,10 +1414,15 @@ def render_shell(ui, panels: dict[str, tuple[bytes | None, str | None]], samples
     for source in sorted(panels, key=lambda source: rank.get(ui.view_name(source, SHELL_PAGE), len(rank))):
         data, repository = panels[source]
         page, place = data and data.decode('utf-8'), places.get(f'../tools/#{ui.view_name(source, SHELL_PAGE)}', {})
+        if page and repository == 'myon-bioinformatics/Ironmate':
+            page = _ironmate_frame_csp(page)
         if page and source == 'tools/browser-tools/index.html':
             page = _IRONMATE_WORDMARK.sub(r'\g<1>', page, count=1)
             page = re.sub(r'(<a href="\.\./slide-studio/">)Image Studio ↗(?=</a\s*>)',
                           r'\g<1>📽️ 工房で編集 ↗', page, count=1)
+            if '📽️ 工房で編集 ↗' not in page:
+                page = page.replace('<div class="jump">', '<div class="jump">'
+                                    '<a target="_top" href="/tools/#slide-studio">📽️ 工房で編集 ↗</a>', 1)
         if page and source == 'tools/heatmap/index.html':
             page = page.replace('href="https://myon-bioinformatics.github.io/tools/#image-studio"',
                                 'href="#slide-studio"')                 # the same screen's view (a link that also works off the site's root)
