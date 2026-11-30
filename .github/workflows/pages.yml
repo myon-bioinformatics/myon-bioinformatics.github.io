@@ -99,12 +99,14 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/Ironmate
-          ref: 01173be46a4aaf36972ac5a66c996cc9a5d33658
+          ref: 4382b25b909743374647ececb90ba53fee980a63
           path: .test-deps/Ironmate
           persist-credentials: false
 
       - name: Stage the Portfolio preview
         if: github.event_name == 'pull_request'
+        env:
+          PORTFOLIO_STUDIO_PREVIEW_ORIGIN: http://127.0.0.1:8000
         run: uv run --locked --only-group pages python scripts/project_pages.py --stage _site
 
       - name: Require both Ironmate panels in the Pages artifact

@@ -122,7 +122,7 @@ def test_studio_csp_admits_the_tools_chrome(browser, studio_origin, mobile):
         blocked = []
         page.on("console", lambda message: blocked.append(message.text) if "Content Security Policy" in message.text else None)
         studio = _studio(page, studio_origin, "slide-studio")
-        assert "script-src 'self';" in studio.evaluate("document.querySelector('meta[http-equiv=Content-Security-Policy]').content")
+        assert "script-src 'self' https://myon-bioinformatics.github.io;" in studio.evaluate("document.querySelector('meta[http-equiv=Content-Security-Policy]').content")
         expect(page.locator(".ui-chrome [data-clock]")).to_have_text(re.compile(r"^\d\d:\d\d:\d\d$"))
         box = page.locator('.ui-chrome [data-menu="spots"] > summary').bounding_box()
         assert (box["width"], box["height"]) == ((40, 40) if mobile else (48, 48)), box
