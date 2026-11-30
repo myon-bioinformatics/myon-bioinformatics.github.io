@@ -12,6 +12,7 @@ on:
       - "_src/audio/**"
       - "scripts/audition.mjs"
       - "scripts/publish_composition.py"
+      - "tests/studio_clipboard.cjs"
       - "scripts/front_page.py"
       - "scripts/listen_lab.py"
       - "vendor/sakanalytics.py"
@@ -98,7 +99,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/Ironmate
-          ref: e9d9d5588ddbb1f67d40474cccb00f6d7cb31b0e
+          ref: 01173be46a4aaf36972ac5a66c996cc9a5d33658
           path: .test-deps/Ironmate
           persist-credentials: false
 
@@ -171,6 +172,15 @@ jobs:
                   time.sleep(0.1)
           PY
 
+      - name: Install Firefox and WebKit for studio preview checks
+        if: github.event_name == 'pull_request'
+        run: node node_modules/playwright/cli.js install --with-deps firefox webkit
+
+      - name: Verify clipboard import in the hosted slide editor
+        env:
+          STUDIO_BROWSERS: ${{ github.event_name == 'pull_request' && 'chromium,firefox,webkit' || 'chromium' }}
+        run: node tests/studio_clipboard.cjs
+
       - name: Exercise audio and map clipboard from the staged Pages artifact
         run: |
           node --input-type=module <<'JS'
@@ -192,17 +202,15 @@ jobs:
             });
             // 🖼️ Browser Tools is a framed #panel of the one screen: the editor lives in its frame.
             const studioOf = async page => {
-              await page.goto('http://127.0.0.1:8000/tools/#browser-tools');
+              await page.goto('http://127.0.0.1:8000/tools/#composition');
               await page.waitForFunction(() => document.querySelector('#browser-tools iframe')?.dataset.ready);
               const studio = await (await page.locator('#browser-tools iframe').elementHandle()).contentFrame();
-              await studio.evaluate(() => { location.hash = 'composition'; });
               return studio;
             };
             const studio = await studioOf(page);
-            // ⏸ Until Ironmate's default branch has the arrangement editor, there is no audio to exercise (publish_composition.py waits too).
-            const editor = await studio.locator('#song-parts').count() > 0;
-            if (!editor) console.log("⏸ 🎵 Ironmate's arrangement editor is not staged yet: audio not exercised");
-            if (editor) {
+            await studio.locator('[data-music-editor]').waitFor();
+            await page.waitForFunction(() => document.title === '🎵 音楽工房');
+            assert.equal(await studio.locator('main > h1').innerText(), '🎵 音楽工房');
             await studio.locator('#song-parts').fill('A = I\nB = V');
             await studio.locator('#song-order').fill('B A B');
             const response = page.waitForResponse(r => r.url().endsWith('/tools/vendor/tone-studio.min.js'));
@@ -267,7 +275,6 @@ jobs:
             await stalledStudio.locator('#song-play').click();
             await stalledStudio.locator('#song-stop').click();
             assert.equal(await stalledStudio.locator('#song-status').innerText(), '停止しました。');
-            }
 
             const map = await browser.newPage({permissions: ['clipboard-read', 'clipboard-write']});
             await map.goto('http://127.0.0.1:8000/tools/?lat=0&lon=0#maps');   // 🧰 the one screen's map panel
