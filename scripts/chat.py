@@ -220,8 +220,12 @@ def ascii_reply(text: str) -> str:
     return _code(aa.banner(text.strip() or 'HI', fallback='?'))
 
 
+def _box_text(text: str) -> str:
+    return text.strip() or '💬'
+
+
 def box_reply(text: str) -> str:
-    return _code(aa.generate_box(text.strip() or '💬', style='rounded'))
+    return _code(aa.generate_box(_box_text(text), style='rounded'))
 
 
 def flow_reply(text: str) -> str:
@@ -1228,6 +1232,11 @@ def ask_html(output: str, tokens: int, seconds: float, *, threads: int = 1, webg
     return md.markdown_to_html(answer + f'\n\n---\n\n🤖 {model} · {where} · {tokens} tokens · {speed}')
 
 
+def _split_command(text: str) -> tuple[str, str]:
+    head, rest = (re.split(r'\s', text[1:], maxsplit=1) + [''])[:2]
+    return head, rest
+
+
 def respond(text: str, *, index: dict | None = None, fetch=None, place=None) -> str:
     """💬 One reply in Markdown for one message (``place``: what the page has open beside the chat, ``_place``)."""
     index = _STATE['index'] if index is None else index
@@ -1237,7 +1246,7 @@ def respond(text: str, *, index: dict | None = None, fetch=None, place=None) -> 
         if _STATE['guess'] and text.lower() in _YES | _NO | _SKIP | {'stop', 'やめる'}:   # 🎯 a game is on: y / n / ? answer it
             return guess_reply(text, index, fetch)
         return chat_reply(text, index)
-    head, rest = (re.split(r'\s', text[1:], maxsplit=1) + [''])[:2]
+    head, rest = _split_command(text)
     name = head.lower()
     args, problem = _parse([name, *(rest.split() if name == 'find' else [])])
     if args is None:
@@ -1280,6 +1289,12 @@ def _maybe(problem: str) -> str:
 
 def reply_html(text: str, **kwargs) -> str:
     """💬 One reply as HTML (markdown.py's renderer, raw HTML escaped)."""
+    message = (text or '').strip()
+    if message.startswith('/'):
+        head, rest = _split_command(message)
+        if head.lower() == 'box':
+            _place(kwargs.get('place'))
+            return aa.box_html(_box_text(rest))
     return md.markdown_to_html(respond(text, **kwargs))
 
 
