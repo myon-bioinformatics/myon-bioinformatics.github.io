@@ -462,11 +462,23 @@ jobs:
               await lab.waitFor();
               assert.equal(await frame.count(), 1);
               assert.equal(await play.isHidden(), true);
+              const mobile = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+              await mobile.goto('http://127.0.0.1:8000/tools/#composition');
+              const mobileStudio = mobile.locator('#browser-tools iframe').contentFrame().locator('#composition');
+              await mobileStudio.waitFor();
+              const mobileLab = mobile.locator('#browser-tools > #listen-lab');
+              const mobilePlay = mobileLab.locator('[data-clip="sine"] [data-play]');
+              assert.equal(await mobilePlay.isHidden(), true);
+              await mobileLab.locator('[data-listen-preview] > summary').tap();
+              await mobilePlay.waitFor();
+              assert.equal(await mobileStudio.isVisible(), true);
+              assert.equal(new URL(mobile.url()).hash, '#composition');
+              console.log('🎵 Staged Studio and same-screen preview on desktop and mobile: ok');
             }
           } finally {
             await browser.close();
           }
-          console.log('🎵 Composition default and inline preview: ok');
+          if (!staged) console.log('🎧 Standalone preview fallback: ok');
           JS
 
       - name: Capture latest successful screenshots
