@@ -46,6 +46,19 @@ def test_stage_serves_published_static_files_verbatim():
         assert (SITE / name).read_bytes() == (ROOT / name).read_bytes(), name
 
 
+def test_format_lab_builds_the_markdown_workbench_with_its_relative_files():
+    if 'format-lab' not in MADE:
+        pytest.skip('Format Lab provider checkout is required')
+
+    shell = (SITE / 'tools/index.html').read_text(encoding='utf-8')
+    panel = re.search(r'<section id="format-lab"[^>]*><template>(.*?)</template>', shell, re.S)[1]
+    assert '<h1>Markdown 検証ノート</h1>' in panel
+    for relative in ('verification.md', 'docs/guide.md'):
+        assert f'href="./format-lab/{relative}"' in panel
+        assert (SITE / 'tools/format-lab' / relative).read_bytes() == (ROOT / 'docs/format-lab' / relative).read_bytes()
+    assert not (SITE / 'tools/format-lab/index.html').exists()
+
+
 # ═══ 🔗 portal links ══════════════════════════════════════════════════════════════════════════════════════
 
 EXPECTED_PAGES = {
@@ -68,6 +81,25 @@ class LinkParser(HTMLParser):
             self.ids.add(values["id"])
         if tag == "a" and values.get("href"):
             self.links.append(values["href"])
+
+def test_the_restore_spell_of_both_pages_carries_this_sites_settings_and_nothing_else():
+    """📜 ⚙️'s 復活の呪文 is the same on the front page and the 🧰 screen (one scope, one list), so a spell from either is cast on the
+    other: 🎨 💻⇄📱 🌐 ⭐ the view, 📍 the pins and every area of the world (each ``data-ui-world="map"`` the screen carries), read
+    from what the pages write; the checklists' drafts stay out (their own 📤 JSON)."""
+    found = {}
+    for name in ("index.html", "tools/index.html"):
+        page = (SITE / name).read_text(encoding="utf-8")
+        config = re.findall(r'data-spell-config="([^"]+)"', page)
+        assert len(config) == 1, name
+        found[name] = json.loads(config[0].replace("&quot;", '"'))
+    spell, screen = found["index.html"], (SITE / "tools/index.html").read_text(encoding="utf-8")
+    assert found["tools/index.html"] == spell and spell["scope"] == "myon-portfolio" and len(set(spell["keys"])) == len(spell["keys"])
+    areas = re.findall(r'<section class="ui-world ui-world-map" id="([a-z-]+)" data-ui-world="map"', screen)
+    pins = re.findall(r'data-pins="([^"]+)"', screen)
+    assert areas and pins and {f"ui-world:{area}" for area in areas} | set(pins) <= set(spell["keys"])
+    assert {"web-ui-theme", "web-ui-labels", "ui-chrome:tools-chrome", "site:view-mode", "portfolio-world:favorites/1"} <= set(spell["keys"])
+    assert not any(key.startswith("portfolio/chat/") for key in spell["keys"])
+
 
 def test_portal_exposes_expected_pages():
     parser = LinkParser()
@@ -182,7 +214,7 @@ def test_a_tools_card_shows_its_moving_sample_and_the_picture_opens_the_tool(tmp
     assert area['text'].endswith(' '.join(label.split(' ')[0] for label in places.values()))               # its emoji are the places'
     names = PAGES._world().WORLD_TEXT.values()                                                              # 🌐 and their names world.py's
     assert all(area['words'][ja] == list(row) for ja, *row in names if ja in {'学校', 'パラレル東京', 'カメラ', '実空間×仮想'})
-    assert area['words']['せやかて大阪'] == ['Seyakate Osaka'] * 10 and area['words']['聖地ナゴヤ'] == ['Holy Nagoya'] * 10   # a city's: its own world's (label_en)
+    assert area['words']['せやかて大阪'] == ['Seyakate Osaka'] * 10 and area['words']['世界の尾張'] == ['World of Owari'] * 10   # a city's: its own world's (label_en)
     said, written = PAGES.tools_words(), re.compile(r'[\u3040-\u30ff\u4e00-\u9fff]')                       # 🚪 no row or heading is left in Japanese
     assert not {name for door in PAGES.front_doors() for name in (*(h.partition(' ')[2] for h in door.get('path', [])), door['label'])
                 if written.search(name) and name not in said}

@@ -213,8 +213,9 @@ def tools_words() -> dict[str, list[str]]:
     word every card's first link says), as PySaiyanWeBoo's chrome takes them: wherever a page shows one
     (the board, ☰, 🚪, a card), it reads in the visitor's language."""
     opens = {'開く': ['Open', 'Ouvrir', 'Abrir', 'Abrir', 'افتح', '打开', 'Открыть', 'Buka', 'Öffnen', 'Fungua'],
-             # 🚪 a heading of the front page that groups its rows: the weekly note's (repos_catalog.py)
-             'マージした PR': ['Merged PRs', 'PR fusionnées', 'PR fusionados', 'PRs mesclados', 'طلبات السحب المدمجة', '已合并的 PR', 'Слитые PR', 'PR yang digabung', 'Gemergte PRs', 'PR zilizounganishwa']}
+             # 🚪 a heading of the front page that groups its rows, and the link to the rest of them: the weekly note's (repos_catalog.py)
+             'マージした PR': ['Merged PRs', 'PR fusionnées', 'PR fusionados', 'PRs mesclados', 'طلبات السحب المدمجة', '已合并的 PR', 'Слитые PR', 'PR yang digabung', 'Gemergte PRs', 'PR zilizounganishwa'],
+             'GitHub の一覧': ['The list on GitHub', 'La liste sur GitHub', 'La lista en GitHub', 'A lista no GitHub', 'القائمة على GitHub', 'GitHub 上的列表', 'Список на GitHub', 'Daftar di GitHub', 'Die Liste auf GitHub', 'Orodha kwenye GitHub']}
     return {**opens, **{ja: row for card in _front_module().PORTAL for ja, row in card.get('words', {}).items()}}
 
 
@@ -237,7 +238,20 @@ def tools_site(prefix: str = '../', tools: dict | None = None, *, home: bool = T
             'items': [{'text': card['title']} for card in _front_module().PORTAL], 'words': tools_words(),
             'door': [{'emoji': '🏠', 'label': 'Tools', 'href': prefix + 'index.html#tools'},         # 🌐 the names are the chrome's words (data-words)
                      *({**door, 'href': prefix + door['href'][2:] if door['href'].startswith('./') else door['href']} for door in front_doors(frozenset(samples)))],
-            'foot': [{'emoji': '🐦', 'label': f'X (Twitter) @{X_URL.rpartition("/")[2]}', 'href': X_URL}]}
+            'foot': [{'emoji': '🐦', 'label': f'X (Twitter) @{X_URL.rpartition("/")[2]}', 'href': X_URL}],
+            'spell': {'scope': 'myon-portfolio', 'keys': spell_keys()}}
+
+
+@functools.lru_cache(maxsize=None)
+def spell_keys() -> tuple[str, ...]:
+    """📜 What ⚙️'s 復活の呪文 carries on this site (PySaiyanWeBoo's ``spell``: these exact keys, nothing else this origin keeps):
+    🎨 the colors and 💻 ⇄ 📱 of every page, 🌐 ⭐ of the shared chrome, the front page's view, 📍 the map's pins, and each area of
+    the world (``ui-world:<id>-map``: its ⭐ 🌐 🏷️ 🫥 🎒) with the ⭐ they share. A world's own 💾 spell is cast from the same box (it
+    goes to the world as ``ui-spell``); the checklists keep their own 📤 JSON."""
+    shell = load_module('world_shell', 'scripts/world_shell.py')
+    areas = (_world().example_data(spec)['id'] for spec in dict.fromkeys(spec for spec, _ in shell.SPACES.values()))
+    return ('web-ui-theme', 'web-ui-labels', 'ui-chrome:tools-chrome', 'site:view-mode', 'site:view-mode-base', 'portfolio-map-pins/1',
+            'portfolio-world:favorites/1', *(f'ui-world:{area}-map' for area in areas))
 
 
 X_URL = 'https://twitter.com/myonitbusiness'
@@ -1219,7 +1233,7 @@ def stage_tools(output: Path, root: Path = ROOT) -> dict | None:
     return collect_tools(output, checkouts, {repository: _checkout_commit(path) for repository, path in checkouts.items()})
 
 
-def tool_panels(output: Path | None = None) -> dict[str, tuple[bytes | None, str]]:
+def tool_panels(output: Path | None = None, root: Path = ROOT) -> dict[str, tuple[bytes | None, str]]:
     """🧰 The tools the cards build from other repositories as #panels of the screen (none has a page of its own): each page
     ``--record`` placed at tools/<id>/, taken out of the tree (its files stay), else None (the screen shows ⏸);
     ``{source: (document, repository)}`` for ``render_shell``."""
@@ -1233,6 +1247,20 @@ def tool_panels(output: Path | None = None) -> dict[str, tuple[bytes | None, str
         built = Path(output) / source if output else None
         if card['id'] in made and built.is_file():
             data = built.read_bytes()
+            if card['id'] == 'format-lab':
+                notes = root / 'docs/format-lab'
+                sample = _front_module().markdown_fragment(notes, 'verification.md')
+                workbench = ('<details class="ui-panel"><summary>Markdown 検証の見本</summary>'
+                             '<p><a href="verification.md" download>Markdown原本を保存</a></p>'
+                             f'{sample}</details>').encode('utf-8')
+                body, closing, tail = data.rpartition(b'</body>')
+                if not closing:
+                    raise ValueError('Format Lab document has no closing body')
+                data = body + workbench + closing + tail
+                for relative in ('verification.md', 'docs/guide.md'):
+                    target = built.parent / relative
+                    target.parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copyfile(notes / relative, target)
             panels[source] = data, repository
             built.unlink()
             if not any(built.parent.iterdir()):        # 🌡️ a one-page tool leaves no folder behind
@@ -1361,7 +1389,7 @@ def build(output: Path, root: Path = ROOT) -> None:
     samples = recorded_samples(output)
     payload = {**generate(root), **render_front(root, samples), **card_parts(ui, output, recorded=True)}  # Fail closed first.
     own = {key: (payload.pop(key), None) for key in [key for key in payload if '#' in key]}   # 🧰 every #name is a panel
-    payload[SHELL_PAGE] = render_shell(ui, {**own, **tool_panels(output)}, samples)
+    payload[SHELL_PAGE] = render_shell(ui, {**own, **tool_panels(output, root)}, samples)
     for name, data in payload.items():
         path = output / name
         path.parent.mkdir(parents=True, exist_ok=True)

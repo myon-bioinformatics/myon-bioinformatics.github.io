@@ -15,13 +15,32 @@ jobs:
   changes:
     permissions:
       contents: read
-    uses: myon-bioinformatics/myon-bioinformatics/.github/workflows/reusable-change-detection.yml@27dedd9651efc816fa88d8922adb5f242725df69
+    uses: myon-bioinformatics/myon-bioinformatics/.github/workflows/reusable-change-detection.yml@f8625ec5b0dc3bd142dd1216aa47c209d662df78
+    with:
+      suite_paths: >-
+        {
+          "assets": ["tests/test_assets.py"],
+          "flow": ["scripts/flow_lab.py", "scripts/onto_flow.py", "tests/test_flow_lab.py"],
+          "front": ["tests/test_front_page.py", "tests/test_maps.py"],
+          "guides": ["tests/test_osaka_guide.py", "tests/test_world_education.py", "tests/test_world_tokyo.py"],
+          "smoke": ["AGENTS.md", "CLAUDE.md", "tests/test_fleet.py"],
+          "studio": ["tests/studio_routes_browser.py"],
+          "tooling": ["scripts/stagehand_tooling_meta.py", "tests/test_tooling.py"],
+          "world": ["tests/test_world.py", "tests/world_browser.py"]
+        }
 
   static:
     timeout-minutes: 30
-    if: needs.changes.outputs.product_changed == 'true'
+    if: ${{ !cancelled() }}
     needs: changes
     runs-on: ubuntu-latest
+    outputs:
+      full: ${{ steps.plan.outputs.full }}
+      browser: ${{ steps.plan.outputs.browser }}
+      flow: ${{ steps.plan.outputs.flow }}
+      front: ${{ steps.plan.outputs.front }}
+      studio: ${{ steps.plan.outputs.studio }}
+      world: ${{ steps.plan.outputs.world }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
@@ -33,8 +52,15 @@ jobs:
           # Pull requests restore the cache and never write it; only main saves it.
           save-cache: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
           prune-cache: true
+      - name: Select test targets on Python 3.15
+        id: plan
+        env:
+          RUN_ALL: ${{ needs.changes.outputs.run_all }}
+          SELECTED_SUITES: ${{ needs.changes.outputs.selected_suites }}
+        run: python -S .github/scripts/test-plan.py
       # 🔌 The lab whose code the chat's MCP server runs (tests read it here as the page reads media/chat/lab/; one pin for both jobs).
       - name: Checkout the verified mcp-toolcall-lab source
+        if: steps.plan.outputs.full == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/mcp-toolcall-lab
@@ -44,6 +70,7 @@ jobs:
       # 🌊 The flow lab's Python (tests/test_flow_lab.py reads them here as the page reads media/flow/python.json at deploy;
       # under flow/; --stage builds DRAgoWing's own tool from it too, so the link tests cover that page).
       - name: Checkout FFSS
+        if: steps.plan.outputs.flow == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/FluidFullSpeedSimulation
@@ -51,6 +78,7 @@ jobs:
           path: .test-deps/flow/FluidFullSpeedSimulation
           persist-credentials: false
       - name: Checkout DRAgoWing
+        if: steps.plan.outputs.flow == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/DRAgoWing
@@ -58,6 +86,7 @@ jobs:
           path: .test-deps/flow/DRAgoWing
           persist-credentials: false
       - name: Checkout ONTO exchange data
+        if: steps.plan.outputs.flow == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/ONTO
@@ -65,9 +94,14 @@ jobs:
           path: .test-deps/flow/ONTO
           persist-credentials: false
       - name: Check the flow lab against the RDF exchange reader
+        if: steps.plan.outputs.flow == 'true'
         run: uv run --locked --only-group test --with 'rdflib==7.6.0' python -m pytest tests/test_flow_lab.py::test_onto_exchange_roundtrip
       - name: Validate portal links
-        run: uv run --locked --only-group test python -m pytest tests --junitxml=reports/portal.xml
+        env:
+          PYTEST_TARGETS: ${{ steps.plan.outputs.targets }}
+        run: |
+          read -r -a targets <<< "$PYTEST_TARGETS"
+          uv run --locked --only-group test python -m pytest "${targets[@]}" --junitxml=reports/portal.xml
 
       - name: Preserve raw pytest JUnit
         if: always()
@@ -81,6 +115,7 @@ jobs:
   browser:
     timeout-minutes: 30
     needs: static
+    if: needs.static.outputs.browser == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -97,6 +132,7 @@ jobs:
       # The HTML import spec runs in the Docker contract (html-import.yml), on Chromium and WebKit.
       # 🔌 The lab whose code the chat's MCP server runs (tests read it here as the page reads media/chat/lab/; one pin for both jobs).
       - name: Checkout the verified mcp-toolcall-lab source
+        if: needs.static.outputs.full == 'true' || needs.static.outputs.front == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/mcp-toolcall-lab
@@ -106,24 +142,28 @@ jobs:
       - name: Install locked Python Playwright
         run: uv sync --locked --only-group browser
       - name: Install Chromium
-        uses: myon-bioinformatics/myon-bioinformatics/.github/actions/setup-chromium@main
+        uses: myon-bioinformatics/myon-bioinformatics/.github/actions/setup-chromium@105f14c58285757b8e70d849a15c8ecbe4108261
         with:
           cli: python -m playwright
           profile: full
           cache: "true"
       # 🧬 Catalog, search and topics, display modes, colour themes, AI highlights, brand.
       - name: Check the front page in Chromium
+        if: needs.static.outputs.front == 'true'
         run: python -m pytest tests/test_front_page.py tests/test_maps.py -q
       # 📱 Manifest, icons, start_url, tool-page shortcuts.
       # Writes test-results/home-screen/home-screen-shortcut-<UTC>.gif, uploaded with the evidence below.
       - name: Check home-screen shortcuts in Chromium
+        if: needs.static.outputs.full == 'true'
         run: python -m pytest tests/test_site.py -k home_screen -q
       # 💬 Pyodide (jsDelivr) runs scripts/chat.py with the pinned modules; writes test-results/chat/chat-conversation-<UTC>.gif.
       - name: Check the cross-repo chat in Chromium
+        if: needs.static.outputs.full == 'true'
         run: python -m pytest tests/test_site.py -k chat_in_chromium -q
       # 🌊 The flow lab's Python (tests/test_flow_lab.py reads them here as the page reads media/flow/python.json at deploy;
       # under flow/; --stage builds DRAgoWing's own tool from it too, so the link tests cover that page).
       - name: Checkout FFSS
+        if: needs.static.outputs.flow == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/FluidFullSpeedSimulation
@@ -131,6 +171,7 @@ jobs:
           path: .test-deps/flow/FluidFullSpeedSimulation
           persist-credentials: false
       - name: Checkout DRAgoWing
+        if: needs.static.outputs.flow == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/DRAgoWing
@@ -138,6 +179,7 @@ jobs:
           path: .test-deps/flow/DRAgoWing
           persist-credentials: false
       - name: Checkout ONTO registered variables
+        if: needs.static.outputs.flow == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/ONTO
@@ -147,8 +189,10 @@ jobs:
       # 🌊 Pyodide (jsDelivr) runs flow_lab.py beside FFSS's engine and DRAgoWing; writes test-results/flow/flow-lab-<UTC>.gif.
       # 🎚 With ONTO's registered ε: its knob keeps the range (the browser refuses above it, Python the open end).
       - name: Check the flow lab in Chromium
+        if: needs.static.outputs.flow == 'true'
         run: python -m pytest tests/test_flow_lab.py -q
       - name: Checkout the verified Ironmate Studio source
+        if: needs.static.outputs.studio == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/Ironmate
@@ -156,27 +200,31 @@ jobs:
           path: .test-deps/ironmate-studio
           persist-credentials: false
       - name: Check routed Image and Slide Studio file operations in Chromium
+        if: needs.static.outputs.studio == 'true'
         run: python -m pytest tests/studio_routes_browser.py -q
       # 🌍 scripts/world.py: Node 26 runs the world.js harnesses the Python tests hold; the browser contract walks every world.
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        if: needs.static.outputs.world == 'true'
         with:
           node-version: "26"
       - name: Check the world with Node 26
+        if: needs.static.outputs.world == 'true'
         run: python -m pytest tests/test_world.py -q
       - name: Check the world in Chromium
+        if: needs.static.outputs.world == 'true'
         run: python tests/world_browser.py -v
       - name: Preserve screenshots and generated evidence
-        if: always()
+        if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: portfolio-browser-evidence
           path: test-results/
-          if-no-files-found: error
+          if-no-files-found: ${{ needs.static.outputs.full == 'true' && 'error' || 'ignore' }}
           retention-days: 14
 
   failure-identity:
-    needs: [changes, static]
-    if: ${{ !cancelled() && needs.changes.outputs.product_changed == 'true' }}
+    needs: static
+    if: ${{ !cancelled() }}
     permissions:
       contents: read
       actions: read

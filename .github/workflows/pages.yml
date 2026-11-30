@@ -141,7 +141,7 @@ jobs:
 
       # Keep the Node browser path separate until Python's recorded-flow check has finished.
       - name: Install Chromium for the Node browser checks
-        uses: myon-bioinformatics/myon-bioinformatics/.github/actions/setup-chromium@main
+        uses: myon-bioinformatics/myon-bioinformatics/.github/actions/setup-chromium@105f14c58285757b8e70d849a15c8ecbe4108261
         with:
           cli: node node_modules/playwright/cli.js
           cache: "true"
