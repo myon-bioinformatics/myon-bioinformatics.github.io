@@ -197,7 +197,7 @@ def publish(site):
     (directory / "audition.mjs").write_text(audition_js(), encoding="utf-8")         # 🎵 the player, written from here
     page = page.replace("</body>", '<script type="module" src="/tools/browser-tools/audition.mjs"></script></body>', 1)
     # Keep the shared screen's title and listening panel in sync with in-frame navigation.
-    page = re.sub(r'<a href="#(composition|digest|features|brand)">',
+    page = re.sub(r'<a href="#(composition|features|brand)">',
                   r'<a target="_top" href="/tools/#\1">', page)
     attached = html[:frame.start(2)] + escape(page) + html[frame.end(2):]
     shell.write_text(join_listen(attached), encoding="utf-8")
