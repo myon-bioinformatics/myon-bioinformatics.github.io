@@ -844,38 +844,25 @@ function localModel(runtime){
 }
 """
 
-CHAT_JS = 'import {workerClient} from "./vendor/web-ui/js/async-task.js";\n' + WLLAMA_JS + r"""const $ = (s) => document.querySelector(s);
+CHAT_JS = 'import {pythonRoom} from "./vendor/web-ui/js/async-task.js";\n' + WLLAMA_JS + r"""const $ = (s) => document.querySelector(s);
 const cfg = JSON.parse($("#chat-config").textContent);
 // 💬 The chat is the header's (PySaiyanWeBoo's chrome, a tool of kind chat): it opens beside whichever tool is in view, and stays open.
 const talk = $(".ui-chrome [data-menu=chat]"), [chat] = pswbChat.bindChat(talk);
-// 🐍 Python has a room of its own (a worker): the page never stands still while it comes up, or while it answers. The room below is
-// sent as it is written; a call is a message [n, name, args, kwargs], its answer [n, error, value].
-const workerSource = "(" + (() => { let bot; onmessage = async ({data: [n, name, args, kwargs]}) => { try {
-  if (name !== "boot") return postMessage([n, null, kwargs ? bot[name].callKwargs(...args, kwargs) : bot[name](...args)]);
-  const [runtime, sources, index, base] = args, {loadPyodide} = await import(runtime + "pyodide.mjs"), py = await loadPyodide({indexURL: runtime});
-  py.FS.mkdirTree("/chat");
-  for (const [file, text] of Object.entries(await (await fetch(sources)).json())) {   // 📦 a package's modules under its folder (errlib/)
-    if (file.includes("/")) py.FS.mkdirTree("/chat/" + file.split("/").slice(0, -1).join("/"));
-    py.FS.writeFile("/chat/" + file, text);
-  }
-  let found = null;
-  try { const response = await fetch(index); if (response.ok) found = await response.text(); } catch {}
-  py.runPython("import sys; sys.path.insert(0, '/chat')");
-  bot = py.pyimport("chat");
-  bot.configure(found, base);
-  postMessage([n, null, {python: py.runPython("import sys; sys.version.split()[0]"), files: found ? JSON.parse(found).files?.length : undefined}]);
-} catch (error) { postMessage([n, String(error?.message ?? error)]); } }; }) + ")()";
-let room, booting, roomUrl, ready = false;
-const releaseUrl = () => { if (roomUrl) URL.revokeObjectURL(roomUrl); roomUrl = undefined; };
-const failed = (error) => {
-  ready = false; delete document.documentElement.dataset.chatReady;
+// 🐍 The shared PSWB room owns the worker, its source bundle, and teardown; this page owns status and command wiring.
+let booting, ready = false, generation = 0;
+const here = path => new URL(path, location.href).href;
+const room = pythonRoom({
+  runtime: cfg.runtime.pyodide, sources: cfg.sources, module: "chat",
+  setup: ["configure_url", here(cfg.index), here(cfg.base)], onLost: failed
+});
+function failed(error) {
+  generation++; ready = false; delete document.documentElement.dataset.chatReady;
   status({python: "⚠️ Python: " + (error?.message ?? error) + " · 送信で再試行"});
   chat.ready(); // a later submission may initialise a fresh worker; never replay a failed command
-};
+}
 const python = async (name, args = [], kwargs) => {
-  const current = await boot();
-  try { return await current.request([name, args, kwargs]).promise; }
-  catch (error) { if (current.closed) failed(error); throw error; }
+  await boot();
+  return room.call(name, args, kwargs);
 };
 const generateAnswer=localModel(cfg.runtime);
 let nliJudge;
@@ -883,20 +870,21 @@ async function judgeAsk(text,reply){
  const hypotheses = JSON.parse(await python("ask_nli_hypotheses",[text]));
  if (!hypotheses) return {failed:true};
  if (!Object.keys(hypotheses).length) return {};
- const current = room;
+ const epoch = generation;
+ const closed = () => epoch !== generation || !room.ready;
  const label = "⏳ ⚖️ 判定モデル（初回 約470 MB）…";
  reply.text(label);status({model:label,gauge:{}});
  try {
    if (!nliJudge) {
      const {createNliJudge} = await import(new URL(cfg.nli, location.href).href);
-     if (current.closed) throw new DOMException("Chat closed", "AbortError");
+     if (closed()) throw new DOMException("Chat closed", "AbortError");
      nliJudge = createNliJudge();
    }
    const scores = await nliJudge.score(text.replace(/^\s*\/ask\s*/i,"").trim(),hypotheses);
-   if (current.closed) throw new DOMException("Chat closed", "AbortError");
+   if (closed()) throw new DOMException("Chat closed", "AbortError");
    return {scores:JSON.stringify(scores)};
  } catch (error) {
-   if (current.closed) throw error;
+   if (closed()) throw error;
    return {failed:true};
  } finally {
    status({model:""});
@@ -962,24 +950,24 @@ document.addEventListener("click", (event) => {
 });
 let started = false;
 function boot() {
-  if (ready && room && !room.closed) return Promise.resolve(room);
+  if (ready && room.ready) return Promise.resolve();
   if (booting) return booting;
   started = true;
+  const epoch = generation;
   ready = false; chat.ready(false); delete document.documentElement.dataset.chatReady;
   status({python: "⏳ 🐍 Python（Pyodide）を読み込み中…"});
-  booting = Promise.resolve().then(async () => {
-    const here = (path) => new URL(path, location.href).href; // the worker receives absolute addresses
-    roomUrl = URL.createObjectURL(new Blob([workerSource], {type: "text/javascript"}));
-    room = workerClient(new Worker(roomUrl, {type: "module"}));
-    const {python: version, files} = await room.request(["boot", [cfg.runtime.pyodide, here(cfg.sources), here(cfg.index), here(cfg.base)]], {timeoutMs: 180000}).promise;
-    status({python: `✅ 🐍 ${version} · ` + (files === undefined ? "⏸ 索引なし" : `🔎 ${files} files`)});
+  booting = room.boot().then(({python: version, setup}) => {
+    if (epoch !== generation || !room.ready) throw new DOMException("Chat closed", "AbortError");
+    status({python: `✅ 🐍 ${version} · ${setup ?? "⏸ 索引なし"}`});
     ready = true; chat.ready(); document.documentElement.dataset.chatReady = "true";
     inbox();
-    return room;
-  }).catch((error) => { room?.close(error); failed(error); throw error; }).finally(() => { releaseUrl(); booting = undefined; });
+  }).catch(error => {
+    if (epoch === generation) { room.close(error); failed(error); }
+    throw error;
+  }).finally(() => { booting = undefined; });
   return booting;
 }
-addEventListener("pagehide", () => { ready = false; room?.close(); nliJudge?.close(); releaseUrl(); delete document.documentElement.dataset.chatReady; });
+addEventListener("pagehide", () => { generation++; ready = false; room.close(); nliJudge?.close(); delete document.documentElement.dataset.chatReady; });
 addEventListener("pageshow", (event) => { if (event.persisted && started) boot().catch(() => {}); });
 if (globalThis.uiViews?.current === "chat") index(document.getElementById("chat"));   // the screen opened on #chat, before this script ran
 opened();
