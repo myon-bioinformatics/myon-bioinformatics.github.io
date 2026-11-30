@@ -63,9 +63,8 @@ def test_format_lab_builds_the_markdown_workbench_with_its_relative_files():
 
 EXPECTED_PAGES = {
     "https://myon-bioinformatics.github.io/PySaiyanWeBoo/",
-    # Other repositories' Pages (each checked to load on 2026-11-13): the operations dashboard, usage guides.
+    # Other repositories' Pages (each checked to load on 2026-11-13): usage guides.
     "https://myon-bioinformatics.github.io/markdown/",
-    "https://myon-bioinformatics.github.io/myon-bioinformatics/",
     *(f"https://myon-bioinformatics.github.io/{name}/" for name in
       ("Aoi", "NagoyAction", "FluidFullSpeedSimulation", "xprobe", "gh_identity", "yourself", "cli_args", "ascii_artist")),
 }
@@ -208,14 +207,14 @@ def test_a_tools_card_shows_its_moving_sample_and_the_picture_opens_the_tool(tmp
     assert '<a class="project-sample" href="./tools/#maps">' in cards and '<a href="./tools/#maps">' not in cards   # 📍 real coordinates: one page
     worlds = front.portal_cards(frozenset({"tools/worlds"}))                                               # 🪐 walked places: relatives stay side by side
     spaces = PAGES.load_module('world_shell', 'scripts/world_shell.py').SPACES                             # every space of the world, as it names them
-    assert {'world', 'school', 'tokyo', 'london', 'paris', 'camera'} <= set(spaces) and next(iter(spaces)) == 'world'   # 🌍 where its panel opens
+    assert {'world', 'school', 'tokyo', 'london', 'paris', 'osaka', 'nagoya'} == set(spaces) and next(iter(spaces)) == 'world'
     places = {name: label for name, (_, label) in spaces.items()} | {'overworld-spot-real-gate': '📷 実空間×仮想'}   # 📷 the camera floor, by its first spot
     assert ('<a class="project-sample" href="./tools/#worlds"><img src="./media/pages/tools/worlds.gif"' in worlds and '<a href="./tools/#worlds">開く →</a>'
             + ''.join(f'<a href="./tools/#{name}">{label} →</a>' for name, label in list(places.items())[1:]) + '</article>' in worlds)
     area = next(card for card in front.PORTAL if card['id'] == 'worlds')                                    # nothing of it is written by hand:
     assert area['text'].endswith(' '.join(label.split(' ')[0] for label in places.values()))               # its emoji are the places'
     names = PAGES._world().WORLD_TEXT.values()                                                              # 🌐 and their names world.py's
-    assert all(area['words'][ja] == list(row) for ja, *row in names if ja in {'学校', 'パラレル東京', 'カメラ', '実空間×仮想'})
+    assert all(area['words'][ja] == list(row) for ja, *row in names if ja in {'学校', 'パラレル東京', '実空間×仮想'})
     assert area['words']['せやかて大阪'] == ['Seyakate Osaka'] * 10 and area['words']['世界の尾張'] == ['World of Owari'] * 10   # a city's: its own world's (label_en)
     said, written = PAGES.tools_words(), re.compile(r'[\u3040-\u30ff\u4e00-\u9fff]')                       # 🚪 no row or heading is left in Japanese
     assert not {name for door in PAGES.front_doors() for name in (*(h.partition(' ')[2] for h in door.get('path', [])), door['label'])
@@ -225,6 +224,7 @@ def test_a_tools_card_shows_its_moving_sample_and_the_picture_opens_the_tool(tmp
     assert not {name for name in lift_names if written.search(name) and name not in world_said}
     doors = {place['id']: place['label'] for place in PAGES.tools_places()}                                # 🚪 a row each, under the place's own emoji
     assert doors['worlds'] == '🪐 仮想・拡張エリア' and all(doors[name] == label for name, label in list(places.items())[1:])
+    assert 'camera' not in doors and './tools/#camera' not in worlds
     assert all(len(card["text"]) <= 70 and card["links"][0][0] == "開く →" for card in front.PORTAL)   # 📝 short; the first link opens it
     titles = [card["title"] for card in front.PORTAL]                          # 🏷️ one name each: an emoji, then its words
     assert len(set(titles)) == len(titles) and all(re.fullmatch(r"\S+ \S.*", title) and not title[0].isalnum() for title in titles)
@@ -234,7 +234,7 @@ def test_a_tools_card_shows_its_moving_sample_and_the_picture_opens_the_tool(tmp
     assert everything.count("<a href=") == sum(len(card["links"]) for card in several)
     assert ('<h3 id="gif">🎞 GIF工房</h3><a class="project-sample" href="./tools/#gif"><img src="./media/pages/tools/gif.gif" '
             'alt="🎥 🎞 GIF工房" loading="lazy" width="240" height="456"></a><p>') in cards
-    assert '<a class="project-sample" href="https://myon-bioinformatics.github.io/myon-bioinformatics/"><img src="./media/pages/tools/operations.gif"' in cards
+    assert '<a class="project-sample" href="./tools/#operations"><img src="./media/pages/tools/operations.gif"' in cards
     samples = PAGES.tools_samples()                                              # what --record-samples opens: every page of the card, on the site
     assert list(samples) == [f"tools/{key}" for key in ids] and samples["tools/gif"] == (["https://myon-bioinformatics.github.io/tools/#gif"], "🎞 GIF工房")
     assert all(url.startswith("https://myon-bioinformatics.github.io/") for urls, _ in samples.values() for url in urls)
@@ -570,9 +570,6 @@ def test_the_screen_carries_the_site_chrome_once_and_every_door_is_a_panel():
         rows = [(place['href'], place['id']) for place in PAGES.tools_places(prefix)]                      # 🚪 every tool
         assert len(rows) == len({fav for _, fav in rows}) >= len(cards), name
         for href, fav in rows:
-            if href.startswith('https://'):
-                assert href == 'https://myon-bioinformatics.github.io/myon-bioinformatics/', href      # 🧭 another repository's Pages
-                continue
             path = urlparse(href).path
             target = (SITE / name).parent / path
             assert (target / 'index.html' if path.endswith('/') else target).resolve().is_file(), (name, href)
@@ -648,8 +645,8 @@ def test_door_to_door_in_chromium_with_a_gif():
                     assert visible == ['LABEL', 'SPAN', 'SELECT'], visible                 # 🚪 and the pull-down (compact): no panel
                     assert page.evaluate('document.documentElement.scrollWidth - document.documentElement.clientWidth') == 0
                     assert page.evaluate(rows)[:2] == [['📍📍 地図URL・座標ピン留め', '#maps'], ['地点', '#maps-part-1']]   # ☰ the open tool, then its sections
-                    names = page.evaluate(whole)                                  # 📱 a phone: the place leads (🪐 › 🗼 …), 📦 leaves its room,
-                    assert names['size'] == (width > 600) and not names['cut'], names   # and every tool's and area's name is whole in the closed row
+                    names = page.evaluate(whole)
+                    assert names['size'] and not names['cut'], names   # and every tool's and area's name is whole in the closed row
                     assert ('🪐 › 🗼 パラレル東京' in names['rows']) == (width <= 600) and ('🪐 仮想・拡張エリア › 🗼 パラレル東京' in names['rows']) == (width > 600)
                     page.goto(base + 'tools/#gif')                                # a tool shorter than the window: the foot stays at the window's foot,
                     page.wait_for_function(shown + " === '🎞 GIF工房'")
@@ -764,7 +761,7 @@ globalThis.Worker = class extends EventTarget {
     this.messages.push(data);
     const [id, name, args] = data;
     if (name === "boot") queueMicrotask(() => this.dispatchEvent(new MessageEvent("message", {data: workers.length === 1
-      ? [id, "first boot failed"] : [id, null, {python: "test", files: 1}]})));
+      ? [id, "first boot failed"] : [id, null, {python: "test", setup: "🔎 1 files"}]})));
     else if (args[0] !== "pending") queueMicrotask(() => this.dispatchEvent(new MessageEvent("message", {data: [id, null, args[0]]})));
   }
   terminate() { this.terminated++; }
@@ -790,6 +787,7 @@ assert.equal(await chat.respond("next command"), "next command");
 assert.equal(workers.length, 2); assert.equal(urls.size, 0);
 assert.equal(document.documentElement.dataset.chatReady, "true");
 assert.deepEqual(workers[1].messages.map(data => data[1]), ["boot", "reply_html"]);
+assert.deepEqual(workers[1].messages[0][2][3], ["configure_url", "https://portfolio.test/media/chat/index.json", "https://portfolio.test/media/chat/"]);
 const lost = chat.respond("pending"), rejected = assert.rejects(lost, /Worker communication failed/);
 await settled(); workers[1].dispatchEvent(new Event("messageerror")); await rejected;
 assert.equal(workers[1].terminated, 1); assert.equal(document.documentElement.dataset.chatReady, undefined);
@@ -819,7 +817,7 @@ def test_chat_in_chromium_is_shared_by_the_front_page_header():
         'runtime': CHAT.RUNTIME, 'index': 'media/chat/index.json', 'base': 'media/chat/', 'sources': PAGES.CHAT_SOURCES,
         'nli': PAGES.ASSET_BASE + 'js/nli-judge.js'}
     client = f'./{PAGES.ASSET_BASE}js/async-task.js'
-    assert f'import {{workerClient}} from "{client}"' in front and (SITE / client).is_file()
+    assert f'import {{pythonRoom}} from "{client}"' in front and (SITE / client).is_file()
     assert front.count(PAGES.CHAT_JS.partition('\n')[2] + '</script></body>') == 1                    # the screen's script, but for that address
 
     class Quiet(SimpleHTTPRequestHandler):
@@ -870,7 +868,11 @@ def test_chat_in_chromium_shows_what_it_is_preparing():
 
     python = """export const loadPyodide = async () => ({
       FS: {mkdirTree(){}, writeFile(){}}, runPython(){return '3.test'},
-      pyimport(){return {configure(){}, ask_messages: {callKwargs(){return '[]'}}, ask_tools(){return '[]'},
+      pyimport(){return {configure_url(index, base){
+        if (new URL(index).pathname !== '/media/chat/index.json' || new URL(base).pathname !== '/media/chat/')
+          throw Error('chat setup did not receive absolute index and base URLs');
+        return '🔎 1 files';
+      }, ask_messages: {callKwargs(){return '[]'}}, ask_tools(){return '[]'},
         ask_html: {callKwargs(){return '<p>Model answered</p>'}}, reply_html: {callKwargs(){return '<p>Python answered</p>'}}}}
     });"""
     engine = """export class Wllama {
@@ -941,7 +943,11 @@ def test_chat_in_chromium_loads_model_only_after_submit(width):
 
     python = """export const loadPyodide = async () => ({
       FS: {mkdirTree(){}, writeFile(){}}, runPython(){return '3.test'},
-      pyimport(){let judged=false;return {configure(){},
+      pyimport(){let judged=false;return {configure_url(index, base){
+        if (new URL(index).pathname !== '/media/chat/index.json' || new URL(base).pathname !== '/media/chat/')
+          throw Error('chat setup did not receive absolute index and base URLs');
+        return '🔎 1 files';
+      },
         ask_nli_hypotheses(text){return text.includes("keyword hit") ? '{}' : '{"none":"No tool is required"}'},
         ask_messages: {callKwargs(text, {nli_scores}){judged=!!nli_scores && JSON.parse(nli_scores).none === 0.9;return '[]'}},
         ask_tools(){return '[]'},
@@ -1572,6 +1578,17 @@ def mcp_session(monkeypatch):
         monkeypatch.setitem(CHAT._STATE, key, value)
 
 
+def test_shared_python_room_setup_survives_an_unavailable_or_invalid_index(monkeypatch):
+    for key in ('index', 'base', 'fetch'):
+        monkeypatch.setitem(CHAT._STATE, key, None)
+    monkeypatch.setattr(CHAT, '_fetch', lambda url: '{"files": [["Test", "record.json", 1]]}')
+    assert CHAT.configure_url('https://site.test/index.json', 'https://site.test/') == '🔎 1 files'
+    assert CHAT._STATE['index']['files'][0][0] == 'Test'
+    monkeypatch.setattr(CHAT, '_fetch', lambda url: (_ for _ in ()).throw(OSError('offline')))
+    assert CHAT.configure_url('https://site.test/index.json', 'https://site.test/') == '⏸ 索引なし'
+    assert CHAT._STATE['index'] is None and CHAT._STATE['base'] == 'https://site.test/'
+
+
 def test_chat_answers_every_command_from_the_fleets_modules():
     """💬 Each command is one Markdown reply built by markdown.py, ascii_artist or cli_args; /help lists them all."""
     say = lambda text: CHAT.respond(text, index={})
@@ -2008,9 +2025,28 @@ def test_chat_optional_nli_judge_shares_the_mcp_tool_contract(mcp_session):
     assert json.loads(CHAT.ask_tools(CHAT_INDEX, _lab_fetch)) == []
 
 
+def test_shared_junit_summary_search_is_deterministic_and_never_exposes_payload(monkeypatch):
+    monkeypatch.setitem(CHAT._STATE, 'test_report', None)
+    monkeypatch.setitem(CHAT._STATE, 'lab', False)
+    assert 'まだテスト結果を共有していません' in CHAT.respond('/test-results timeout')
+    assert 'test_results' not in CHAT.server_tools()
+    counts = dict.fromkeys(CHAT._REPORT_COUNTS, 0) | {'passed': 7, 'failed': 2, 'error': 1}
+    failures = [['suite', 'TestTimeout', 'failure'], ['suite', 'test_null', 'failure'], ['suite', 'Boundary', 'error']]
+    report = {'counts': counts, 'failures': failures, 'failure_count': 3, 'raw_xml': 'UNSHARED_RAW_XML'}
+    assert CHAT.attach_test_report(json.dumps(report))
+    answer = CHAT.respond('/test-results TIMEOUT')
+    assert '成功 7' in answer and 'TestTimeout' in answer and 'test_null' not in answer and 'UNSHARED_RAW_XML' not in answer
+    assert '0 件一致' in CHAT.respond('/test-results missing')
+    assert CHAT._STATE['test_report'] == {'counts': counts, 'failures': failures, 'failure_count': 3}
+    assert 'test_results' in CHAT.server_tools()
+    assert 'TestTimeout' in CHAT._run_tool('test_results', {'query': 'timeout'}, None, None)[0]
+    assert not CHAT.attach_test_report(json.dumps({'counts': counts, 'failures': [row + ['raw'] for row in failures], 'failure_count': 3}))
+
+
 def test_the_test_report_hands_its_run_to_the_chats_triage():
     """🧾 → 🧯: the report panel's 🧯 button puts the pasted run in the chat's inbox; the header's chat opens beside the report and takes it when ready."""
     report = shell_panel('test-report')
+    assert 'data-report-chat-share' in report and '原文は共有しません' in report
     assert report.count('data-report-triage') == 2 and PAGES.REPORT_TRIAGE_JS in report        # the button and its script
     assert "'/triage '+text" in PAGES.REPORT_TRIAGE_JS and "location.hash" not in PAGES.REPORT_TRIAGE_JS   # the report stays in view
     assert 'addEventListener("chat-inbox", () => { talk.open = true; opened(); inbox(); })' in PAGES.CHAT_JS and 'inbox();' in PAGES.CHAT_JS
@@ -2201,6 +2237,19 @@ def test_chat_in_chromium_with_pyodide_and_a_gif():
             context = browser.new_context(viewport={'width': 640, 'height': 800})
             context.route(lambda url: url.startswith('https://'), route)      # (a 'https://**' glob misses the dynamic import)
             context.route(lambda url: '/media/chat/' in url, local_media)      # the context's routes reach wllama's workers too
+            # Capture only the proposed handoff at the Worker boundary, not other conversation traffic.
+            context.add_init_script(r'''
+                globalThis.sharedReportPayloads = [];
+                const post = Worker.prototype.postMessage;
+                Worker.prototype.postMessage = function (message, ...args) {
+                    if (Array.isArray(message) && message[1] === "attach_test_report")
+                        globalThis.sharedReportPayloads.push(JSON.parse(message[2][0]));
+                    return post.call(this, message, ...args);
+                };
+            ''')
+            model_requests = []
+            context.on('request', lambda request: model_requests.append(request.url)
+                       if request.url.startswith(CHAT.RUNTIME['model']) else None)
             page = context.new_page()
             page.on('pageerror', lambda error: errors.append(str(error)))
             page.goto(base + 'tools/#chat')                                   # 🧰 the one screen's chat panel
@@ -2262,6 +2311,32 @@ def test_chat_in_chromium_with_pyodide_and_a_gif():
             say('/compress As soon as possible, please send me the report.', 'ASAP' if compress else '⏸ TalkCompress')
             say('/md <img src=x onerror="window.pwned=1"> **ok**', '<img src=x')
             assert page.evaluate('() => window.pwned') is None and bot.last.locator('img').count() == 0
+            # 🧾 A real pasted JUnit report is only shared after an explicit click, and without
+            # raw input, failure text or hashes. No model is needed for either lookup.
+            page.goto(base + 'tools/#test-report')
+            header = page.locator('.ui-chrome [data-menu=chat]')
+            page.click('.ui-chrome [data-chat-shut]')
+            report_xml = ('<?xml version="1.0"?><testsuite name="RAW_SUITE_SENTINEL" tests="3" failures="2">'
+                          '<testcase classname="tests.chat" name="TestTimeout"><failure message="MESSAGE_SENTINEL">'
+                          'STACK_SENTINEL</failure></testcase><testcase classname="tests.chat" name="UnrelatedFailure">'
+                          '<failure message="OTHER_SENTINEL"/></testcase><testcase name="TestPassed"/></testsuite>')
+            page.locator('[data-report-input]').fill(report_xml)
+            assert page.evaluate('globalThis.sharedReportPayloads') == []
+            assert not header.evaluate('(e) => e.open')
+            header.locator(':scope > summary').click()
+            say('/test-results timeout', 'まだテスト結果を共有していません')
+            assert page.evaluate('globalThis.sharedReportPayloads') == []
+            page.click('.ui-chrome [data-chat-shut]')
+            say('', '共有したテスト結果', tap='[data-report-chat-share]')
+            reply = say('/test-results TIMEOUT', 'TestTimeout')
+            assert '1 件一致' in reply and 'UnrelatedFailure' not in reply
+            assert page.evaluate('globalThis.sharedReportPayloads') == [{
+                'counts': {'passed': 1, 'failed': 2, 'skipped': 0, 'xfailed': 0, 'xpassed': 0, 'error': 0},
+                'failures': [['tests.chat', 'TestTimeout', 'failure'], ['tests.chat', 'UnrelatedFailure', 'failure']],
+                'failure_count': 2,
+            }]
+            assert page.evaluate('location.hash') == '#test-report' and model_requests == []
+            page.goto(base + 'tools/#chat')
             asked = say('/ask TaxOntOy って何？', 'tok/s', done='tok/s')                 # 🤖 llama.cpp answered in the page
             assert '🤖 ' + CHAT.RUNTIME['model'].rsplit('/', 1)[-1] in asked and ' tokens · ' in asked, asked
             count = bot.count()                                                  # 🧾 → 🧯: the report's run to /triage
@@ -2420,7 +2495,7 @@ def test_portfolio_worlds_share_one_engine_and_standalone_stays_self_contained()
     assert (SITE / css).read_text(encoding='utf-8') == '@layer components{' + world.world_base_css() + '}'
     css_link = '<link rel="stylesheet" href="./worlds/world.css">'                # 📁 under the panel's own name
     js_link = '<script type="module" src="./worlds/world.js"></script>'
-    page = shell_panel('worlds')                                     # 🌍 a #panel of the one screen; the scenes are its #school, #tokyo, #camera
+    page = shell_panel('worlds')                                     # 🌍 a #panel of the one screen
     assert not (SITE / 'tools/demos').exists() and not (SITE / 'tools/worlds.html').exists()
     assert page.count(css_link) == page.count(js_link) == 1
     screen = (SITE / PAGES.SHELL_PAGE).read_text(encoding='utf-8')
@@ -2430,8 +2505,10 @@ def test_portfolio_worlds_share_one_engine_and_standalone_stays_self_contained()
     assert page.index('js/coordinates.js') < page.index("getElementById('tokyo-range')")
     assert page.count('class="ui-button map-point-link"') == 21
     assert page.count('id="world-switcher"') == 1 and 'id="world-favorites"' not in page and "'ui-chrome-fav'" in page   # ⭐ the header's
-    for route in ('world', 'school', 'tokyo', 'london', 'paris', 'camera'):     # 🛗 every area's pull-down lists them all; the header has no list
+    for route in ('world', 'school', 'tokyo', 'london', 'paris', 'osaka', 'nagoya'):
         assert f'<option value="#{route}' in page and f'id="{route}"' in page
+    assert 'id="camera"' not in page and '<option value="#camera' not in page
+    assert 'id="demo-shots"' not in page
     assert 'data-world-nav' not in page and '🧰 道具' not in page
     shell = PAGES.load_module('world_shell', 'scripts/world_shell.py')     # 🛗 🚪 one list of the world's places (SPACES and their specs' floors)
     tree = shell.places(world)
@@ -2439,10 +2516,9 @@ def test_portfolio_worlds_share_one_engine_and_standalone_stays_self_contained()
     assert not any(place['floors'] for place in tree if place['spec'] == 'cities')                        # a city is an area: a floor of the shared map
     lift = shell.lift_options(tree, 'school')
     for row in ('<option value="#world:forest">🌍 村 › 🌲 森</option>', '<option value="classroom">🏫 学校 › 教室</option>',     # its own floors: the engine's values
-                '<option value="#tokyo">🗼 パラレル東京</option>', '<option value="#camera:2f">🎬 カメラ › 2F</option>'):
+                '<option value="#tokyo">🗼 パラレル東京</option>', '<option value="#world:real">🌍 村 › 📷 実空間×仮想</option>'):
         assert row in lift and page.count(row) >= 1, row
     assert '<option value="london">🎡 Reverse London</option>' in shell.lift_options(tree, 'cities')
-    assert set(re.findall(r'value="(.)', shell.lift_options(tree, None))) == {'#'} and page.count('<select class="ui-world-goto" data-world-lift') == 1   # 🎬 the camera's world has no pull-down: the shell's
     front = PAGES._front_module()
     assert front._places == {place['route']: place['label'] for place in tree} | {'overworld-spot-real-gate': '📷 実空間×仮想'}   # 🪐 the card links the same places
     for name in ('school', 'overworld', 'cities'):

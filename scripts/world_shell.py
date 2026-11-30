@@ -13,7 +13,6 @@ SPACES = {
     'paris': ('cities', '🥖 Fake Paris'),
     'osaka': ('cities', '🐙 せやかて大阪'),
     'nagoya': ('nagoya', '🏯 世界の尾張'),
-    'camera': ('world', '🎬 カメラ'),
 }
 
 TOKYO_TEAM_WISDOM = (8, 10, 14)
@@ -38,11 +37,10 @@ def places(world) -> list[dict]:
     return tree
 
 
-def lift_options(tree: list[dict], spec: str | None) -> str:
+def lift_options(tree: list[dict], spec: str) -> str:
     """🛗 The one pull-down every area carries: each area, then its floors (``🌍 村 › 🌲 森``). In the section of ``spec`` its own
     floors keep the map engine's values (a floor's id: the engine moves there); another area's are ``#route`` or ``#route:floor``,
-    which the shell follows (JS: the area's section opens, then its floor). ``spec=None``: a section whose world has no pull-down
-    of its own (the camera's): every row is the shell's."""
+    which the shell follows (JS: the area's section opens, then its floor)."""
     rows = []
     for place in tree:
         own, area = place['spec'] == spec, escape(place['label'])
@@ -61,7 +59,6 @@ CSS = """
 #tokyo-survey label{display:inline-grid;gap:.25rem;margin:.35rem}
 #tokyo-survey select,#tokyo-survey button{min-height:44px}
 [data-world-shell]>header{position:sticky;top:0;z-index:10;background:var(--ui-bg)}
-[data-world-space]>.ui-world-foot .ui-world-goto-wrap{display:flex}
 [data-world-space]{position:relative;isolation:isolate;scroll-margin-top:5rem}
 .world-switcher .ui-world-tools{flex-wrap:wrap;gap:.35rem}
 .world-switcher details{position:relative}
@@ -182,24 +179,19 @@ function route(){
    if(radio&&!radio.checked){radio.checked=true;select.value=name;radio.dispatchEvent(new Event('change',{bubbles:true}));}
  }
  shell.querySelector('#world-space-name').textContent=entry.label;
- here();
  for(const controller of controllers.values())if(controller.route===name)controller.refresh();
  showPlayer();
 }
 // 🛗 another area (#route) or a floor of it (#route:floor): its section opens, then its floor (the radio every world moves by)
-const here=()=>{const panel=panels.find(panel=>!panel.hidden),lift=panel?.querySelector('[data-world-lift]');if(!lift)return;   // a lift the shell made says where it is
- const at='#'+shell.dataset.worldRoute,floor=panel.querySelector('input[type=radio][name$="-floor"]:checked')?.value;
- lift.value=[...lift.options].some(o=>o.value===at+':'+floor)?at+':'+floor:at;};
 shell.addEventListener('change',e=>{
  const lift=e.target,pull=lift.matches?.('.ui-world-goto');
  const to=!pull?null:lift.value[0]==='#'?lift.value.slice(1):cities.contains(lift)&&cityFloors.includes(lift.value)?lift.value:null;   // a city is an area: its row moves the route too
- if(to===null){queueMicrotask(here);return}
+ if(to===null)return;
  e.stopImmediatePropagation();
  const [name,floor]=to.split(':');
  if(shell.dataset.worldRoute!==name){location.hash='#'+name;route();}   // the hash: 🚪 (the screen's) follows it too
  const radio=floor&&panels.find(panel=>!panel.hidden)?.querySelector('input[type=radio][name$="-floor"][value="'+CSS.escape(floor)+'"]');
  if(radio&&!radio.checked){radio.checked=true;radio.dispatchEvent(new Event('change',{bubbles:true}));}
- here();
 },true);
 // World saves own the stars. The header displays them and reports explicit removals by pathname and fragment.
 const told=new Map(),head=document.querySelector('[data-ui-chrome]'),worldFavs='.ui-world-favs a';
@@ -308,7 +300,6 @@ def dialogue_graph(world):
     source = "https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/88954d2a64d4776a6291ddf6ef9796531c01c7ac/scripts/world.py"
     scrolls = "https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/831cf43785329c799966775153147b82ddc28638/scripts/world.py"
     reusable = "https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/2f27ccdf682ad02d717b894889f1dc225d894925/scripts/world.py"
-    pswb = "https://github.com/myon-bioinformatics/PySaiyanWeBoo/blob/e249a7c33071a5e70ff4866492506ebfd7719875/pysaiyanweboo.py"
     scroll = world.EXPLORATION_SCROLL
     scroll_text = world.exploration_scroll_text()
     field_target, battle_target = (scroll[mode]["target"] for mode in ("field", "battle"))
@@ -319,7 +310,7 @@ def dialogue_graph(world):
         "火": ("地形", ["炎", "🔥"]), "パリ": ("場所", ["Paris"]), "MP": ("能力", ["魔力"]),
         "竜の巻物": ("道具", ["竜のまきもの"]), scroll["label"]: ("道具", ["探索のまきもの"]), "敵": ("相手", ["魔物"]),
         field_target: ("道具", ["未取得のアイテム"]), battle_target: ("道具", ["薬草"]),
-        "冒険手帳": ("道具", ["手帳"]), "復活の呪文": ("形式", ["呪文", "じゅもん"]),
+        "設定": ("道具", ["⚙️", "歯車", "セーブ"]), "復活の呪文": ("形式", ["呪文", "じゅもん"]),
     }
     vocabulary = {"産物": (["場所"], "道具"), "好物": (["住人"], "道具"), "現れる": (["住人"], "目印"),
                   "所在地": (["目印", "地形"], "場所"), "消す": (["道具"], "地形"), "回復": (["道具"], "能力"),
@@ -337,7 +328,9 @@ def dialogue_graph(world):
         ("癒しの水", "消す", "火", "癒しの水は正面の火を一つ消す。", source + "#L2540"),
         ("火", "所在地", "パリ", "パリでは村で拾った水を火に使える。", source + "#L2540"),
         ("癒しの水", "回復", "MP", "人に使うとMPを10回復する。", source + "#L3482"),
-        ("冒険手帳", "保存形式", "復活の呪文", "冒険手帳はPSWBのかなの呪文で進捗を保存できる。", source + "#L2838", pswb + "#L86"),
+        ("設定", "保存形式", "復活の呪文", "冒険はこのブラウザに残る。⚙️ の 📜 復活の呪文がサイトの設定ごと写し、別のブラウザで 🔮 すると戻る。",
+         "https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/7281ec3ceae27c079ebb955291759074fed9997e/scripts/project_pages.py#L246",
+         "https://github.com/myon-bioinformatics/PySaiyanWeBoo/blob/ad51b03abfd44420babfee87e83bf33178278269/pysaiyanweboo.py#L20476"),
     ]
     edges = [{"source": a, "relation": r, "target": b} for a, r, b, *_ in facts]
     findings = violations({"nodes": [{"id": n, "type": t} for n, (t, _) in nodes.items()], "edges": edges}, vocabulary)
@@ -413,10 +406,8 @@ def document(ui, world, maps, css_href, js_href, dialogue="", *, dragon_png, dra
         if spec == 'cities':
             points = maps.tokyo_points(data)
             body = tokyo_survey(points) + maps.tokyo_links(ui, body, points)
-        body, lifts = re.subn(r'(<select class="ui-world-goto"[^>]*>).*?(</select>)', lambda m: m[1] + lift_options(tree, spec) + m[2], body, flags=re.S)
-        if not lifts:                                                      # 🛗 every area carries the one list: a world without a pull-down gets the shell's
-            body += ('<footer class="ui-world-foot"><label class="ui-world-goto-wrap">🛗 <select class="ui-world-goto" data-world-lift aria-label="フロアを移動">'
-                     + lift_options(tree, None) + '</select></label></footer>')
+        options = lift_options(tree, spec)
+        body = re.sub(r'(<select class="ui-world-goto"[^>]*>).*?(</select>)', lambda m: m[1] + options + m[2], body, flags=re.S)
         body = ''.join(f'<span id="{alias}"></span>' for alias in aliases) + body
         sections.append(f'<section id="{route}" data-world-space="{spec}" aria-label="{escape(SPACES[route][1])}">{body}</section>')
     spaces = escape(json.dumps([[route, scene, label] for route, (scene, label) in SPACES.items()], ensure_ascii=False, separators=(",", ":")), quote=True)

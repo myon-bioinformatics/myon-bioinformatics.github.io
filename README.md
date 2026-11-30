@@ -89,17 +89,17 @@ proxy. The link target remains the stable `/evidence/latest/desktop.png` URL.
 | 📄 HTML文書取込 | HTML を貼るかファイルを選び、本文・見出し・リンクを端末の中で抽出。 | このサイト | [開く](https://myon-bioinformatics.github.io/tools/#html-import) |
 | 🗃️ 形式変換・検証 | ファイルや貼った原文を静的検査し、Base64 の復元差分と検証記録を確認。CaChereCyCle の資産は SHA-256 も照合。 | myon-bioinformatics | [開く](https://myon-bioinformatics.github.io/tools/#format-lab) |
 | 📍 地図URL・座標ピン留め | 実在の緯度・経度から Apple Maps と Google Maps の URL を作り、地点をピン留め・共有。 | このサイト | [開く](https://myon-bioinformatics.github.io/tools/#maps) |
-| 🪐 仮想・拡張エリア | 緯度・経度ではなく、歩いて回る空間。🌍 🏫 🗼 🎡 🥖 🐙 🏯 🎬 📷 | このサイト | [開く](https://myon-bioinformatics.github.io/tools/#worlds) · [🏫 学校](https://myon-bioinformatics.github.io/tools/#school) · [🗼 パラレル東京](https://myon-bioinformatics.github.io/tools/#tokyo) · [🎡 Reverse London](https://myon-bioinformatics.github.io/tools/#london) · [🥖 Fake Paris](https://myon-bioinformatics.github.io/tools/#paris) · [🐙 せやかて大阪](https://myon-bioinformatics.github.io/tools/#osaka) · [🏯 世界の尾張](https://myon-bioinformatics.github.io/tools/#nagoya) · [🎬 カメラ](https://myon-bioinformatics.github.io/tools/#camera) · [📷 実空間×仮想](https://myon-bioinformatics.github.io/tools/#overworld-spot-real-gate) |
+| 🪐 仮想・拡張エリア | 緯度・経度ではなく、歩いて回る空間。🌍 🏫 🗼 🎡 🥖 🐙 🏯 📷 | このサイト | [開く](https://myon-bioinformatics.github.io/tools/#worlds) · [🏫 学校](https://myon-bioinformatics.github.io/tools/#school) · [🗼 パラレル東京](https://myon-bioinformatics.github.io/tools/#tokyo) · [🎡 Reverse London](https://myon-bioinformatics.github.io/tools/#london) · [🥖 Fake Paris](https://myon-bioinformatics.github.io/tools/#paris) · [🐙 せやかて大阪](https://myon-bioinformatics.github.io/tools/#osaka) · [🏯 世界の尾張](https://myon-bioinformatics.github.io/tools/#nagoya) · [📷 実空間×仮想](https://myon-bioinformatics.github.io/tools/#overworld-spot-real-gate) |
 | 📽️ 画像・スライド工房 | 画像とスライドを1画面で編集。ヒートマップのシーン JSON を取り込み、PNG・SVG・PPTX に出力。 | Ironmate | [開く](https://myon-bioinformatics.github.io/tools/#slide-studio) |
 | 🎨 ブラウザ道具 | ドット絵・比較用の一枚・容量確認を、ブラウザだけで。 | Ironmate | [開く](https://myon-bioinformatics.github.io/tools/#browser-tools) |
 | 🌡️ ヒートマップ | 数値行列か Plotly の heatmap を貼って描き、SVG・PNG・シーン JSON に。シーンは工房で編集できる。 | DRAgoWing | [開く](https://myon-bioinformatics.github.io/tools/#heatmap) · [📽️ 工房で編集](https://myon-bioinformatics.github.io/tools/#slide-studio) |
 | 🧾 テスト結果 | JUnit の結果を読み、前回と比べて新規・再発・解消を分ける。🧯 で失敗をチャットの /triage へ。結果は送らない。 | このサイト | [開く](https://myon-bioinformatics.github.io/tools/#test-report) |
 | 💬 横断チャット | Markdown・ASCII アート・圧縮・JSON 索引・🧯 triage・🔌 MCP を Python で。🤖 LLM も呼ぶ。 | このサイト | [開く](https://myon-bioinformatics.github.io/tools/#chat) |
-| 🧭 統合運用 | リポジトリ横断の運用ダッシュボード：CI の失敗・競合・未解決レビュー、監査と依存、実行手順、記録と差分。 | myon-bioinformatics | [開く](https://myon-bioinformatics.github.io/myon-bioinformatics/) |
+| 🧭 統合運用 | CI の優先確認から依存・実行手順、公開後の差分まで、スライドで確認。 | このサイト | [開く](https://myon-bioinformatics.github.io/tools/#operations) |
 | 🎞 GIF工房 | 手持ちの画像を並べて GIF に。端末の中で完結し、画像はどこにも送らず保存もしない。 | このサイト | [開く](https://myon-bioinformatics.github.io/tools/#gif) |
 | 🌊 流れの実験室 | 📜 TTL の槽と管を 🐍 FFSS が流す実験台（💧🪙💴🍜🧠・2D / 3D）と、FFSS の全場面・DRAgoWing の全図。 | このサイト | [開く](https://myon-bioinformatics.github.io/tools/#flow) |
 | 🧠 リポジトリ地図 | どのリポジトリがどのファイルを写して使うか。vendor.lock.json と Aoi の subtree から公開ごとに描き直す。 | このサイト | [開く](https://myon-bioinformatics.github.io/tools/#repo-map) |
-| 🎧 聴き比べ | 4 種の試験音を無加工・LPF・HPF・BPF で。▶ で鳴らし、主周波数・peak/rms・無音区間・スペクトルを読む。 | このサイト | [開く](https://myon-bioinformatics.github.io/tools/#listen) |
+| 🎵 音楽工房 | 歌詞・コード進行・曲順を組んで作曲。4 種の試験音を無加工・LPF・HPF・BPF で聴き比べる。 | このサイト | [開く](https://myon-bioinformatics.github.io/tools/#listen) |
 <!-- /🧰 tools -->
 
 1 つの道具に 1 枚のカード（`scripts/front_page.py` の `PORTAL`）です。カードの題名（絵文字 ＋ 日本語）が、カード・🚪・道具の画面の 🏠 一覧・タブの名前です。説明は 70 字以内で、開いている間は画面の掲示板にも出ます。最初のリンクは「開く →」で、書かなければその道具の `#パネル` です。ほかのリンクは関連する場所へ行き、自分の絵文字と名前を持ちます。🌐 のほかの言語の名前は `words` に書きます。道具の作り方もカードに書きます。
@@ -285,7 +285,7 @@ uvx --from git+https://github.com/myon-bioinformatics/BrowserTestKit evidence-gi
 | 📟 🪐 | ワールドを開いている間は、その空間の掲示板（`TRAVEL`・`INFO`・`PARALLEL`：時計・「あと N 分」・ゲージごと）がこの位置に入り、掲示板は画面に 1 つ（`scripts/world_shell.py` の `HEADER_JS`） |
 | 🏠 | 🧰 Tools のカードへもどる |
 | ⭐ | ☰ で ☆ を付けた場所（ページや見出し）の一覧。このブラウザに保存し、どの道具のページからでも開ける |
-| ⚙️ | ⏯️ 掲示板を止める ・ 🌐 アイコンの言葉（11 言語。保存。ワールドもこの 🌐 に従い、ワールド自身の 🌐 は 🧰 Tools の中では出さない） ・ 📜 復活の呪文（このサイトの設定を 1 つの呪文に：🎨 💻⇄📱 🌐 ⭐ 表示モード 📍 ピンと各ワールドの ⭐ 🌐 🏷️ 🫥 🎒。🔮 で戻して再読み込み。冒険手帳の 💾 の呪文・セーブ文字列もここから唱えられる。キーは `project_pages.py` の `spell_keys`、チェックリストの下書きは含めない） |
+| ⚙️ | ⏯️ 掲示板を止める ・ 🌐 アイコンの言葉（11 言語。保存。ワールドもこの 🌐 に従い、ワールド自身の 🌐 は 🧰 Tools の中では出さない） ・ 📜 復活の呪文（このサイトの設定を 1 つの呪文に：🎨 💻⇄📱 🌐 ⭐ 表示モード 📍 ピンと各ワールドの ⭐ 🌐 🏷️ 🫥 🎒 🧙 冒険。🔮 で戻して再読み込み。冒険を移すのはここだけ。キーは `project_pages.py` の `spell_keys`、チェックリストの下書きは含めない） |
 | ☰ | そのページ固有：このページ自身（📍）と見出し（`h2`）、ページが足した行。ほかの道具は並べない（移動は 🚪） |
 | ⋯ | この画面の操作：⬆️ 先頭へ ・ ⬇️ 末尾へ |
 | 🚪 | ドア to ドア：フッターのプルダウンで、トップページから 1 遷移で行ける全ページへ（🏠 でカードへ）。行はトップページのリンクそのものを読んで作る（PySaiyanWeBoo の `page_doors`）ので、カード・カードのリンク・プロジェクトを足せば増える。名前はリンクの上の見出しで付く（例：`🧰 Tools` の下に `🪐 仮想・拡張エリア › 🗼 パラレル東京`、`🚀 Projects` の下に `Aoi › 🌐 Pages`）。ヘッダーとは別の部品で、PySaiyanWeBoo の共通機能 Door-to-Door のプルダウンだけの形（`door_html(compact=True)` / door.css / door.js）をそのまま使っている（「戻る」で戻っても今のページの表示に戻る）。何も保存しない |
@@ -307,7 +307,8 @@ add_site_chrome(page, 'index.html', {'🔗': {'label': 'リンク', 'label_en': 
 
 ### 🎥 Tools カードの動く見本と 🗓️ 週次ノート
 
-- 🎥 🧰 Tools の各カードにも、🚀 Projects のカードと同じ動く見本（GIF）が付きます。絵を押すと、その道具が開きます（🧭 統合運用のような別リポジトリのページも同じ）。絵があるカードでは、文字のリンクは開き先が複数ある（似た道具が並ぶ）カードにだけ残します。公開のたびに `--record-samples` が、いま公開中の道具のページを撮ります（`media/pages/tools/<id>.gif`）。開き先が複数あるカードは、開き先ごとに 1 コマです。🪐 仮想・拡張エリアは手書きの一覧を持ちません。開き先は `scripts/world_shell.py` の `SPACES`（「開く」が最初の空間＝村）と、`scripts/world.py` で `real` の付いた階（📷 カメラの映像を背景にする AR。村の「実空間×仮想」）で、説明の絵文字も 🌐 の訳語（`WORLD_TEXT`）もそこから取ります。空間や階を足せば、カードのリンク・🚪 の行・見本のコマも増えます。最初に選択を求めるページは、カードの `tap` に書いた場所を押してから撮ります（ワールドの絵文字選び）。ページを開けなかったカードには、名前と 🎥 ⏳ のかわりの絵を付け、どのカードも同じ形にそろえます。
+- 🎥 🧰 Tools の各カードにも、🚀 Projects のカードと同じ動く見本（GIF）が付きます。絵を押すと、その道具が開きます。絵があるカードでは、文字のリンクは開き先が複数ある（似た道具が並ぶ）カードにだけ残します。公開のたびに `--record-samples` が、いま公開中の道具のページを撮ります（`media/pages/tools/<id>.gif`）。開き先が複数あるカードは、開き先ごとに 1 コマです。🪐 仮想・拡張エリアは手書きの一覧を持ちません。開き先は `scripts/world_shell.py` の `SPACES`（「開く」が最初の空間＝村）と、`scripts/world.py` で `real` の付いた階（📷 カメラの映像を背景にする AR。村の「実空間×仮想」）で、説明の絵文字も 🌐 の訳語（`WORLD_TEXT`）もそこから取ります。空間や階を足せば、カードのリンク・🚪 の行・見本のコマも増えます。最初に選択を求めるページは、カードの `tap` に書いた場所を押してから撮ります（ワールドの絵文字選び）。ページを開けなかったカードには、名前と 🎥 ⏳ のかわりの絵を付け、どのカードも同じ形にそろえます。
+- 🧭 統合運用は `docs/operations.md` の各見出しを 1 枚のスライドとして `tools/#operations` に表示します。
 - 🗓️ 週次ノートは `docs/weekly-view.md`（ふつうの Markdown）です。前の週（月〜日、日本時間）にマージした PR を、毎日の Update repos API が月曜に書き直します（`scripts/repos_catalog.py --weekly`、GitHub の REST 検索）。
 - 📊 ビルド時に markdown.py で HTML にし、表の数値だけの列は棒にします（`table_bars`、JS なし）。別の `.md` を載せるときは `site.config.json` の `documents` に 1 行足します。
 
@@ -368,7 +369,7 @@ uv run --locked --only-group test python -m pytest tests/test_flow_lab.py       
 uv run --locked --only-group browser python -m pytest tests/test_flow_lab.py -k chromium          # 🎞 test-results/flow/flow-lab-<UTC>.gif（CHAT_MIRROR=DIR で通信なし）
 ```
 
-### 🎧 聴き比べ
+### 🎵 音楽工房
 
 [`tools/#listen`](https://myon-bioinformatics.github.io/tools/#listen) は、`scripts/listen_lab.py` が作る 16 個の試験音（〰️ 正弦波 440 Hz・🎹 A メジャーコード・🌫️ シード固定のノイズ・🔇 前後が無音の 440 Hz の 4 音 × 無加工・LPF 800 Hz・HPF 2000 Hz・BPF 440 Hz）を `<audio>` と ▶ ボタンで聴き比べるパネルです。自動再生はしません。▶ を押したときだけ、一度に 1 音だけ鳴ります。主周波数・peak / rms（dBFS）・無音区間は `clips.json` の値を丸めずに表示します。
 
@@ -376,7 +377,7 @@ uv run --locked --only-group browser python -m pytest tests/test_flow_lab.py -k 
 - SVG はライト（`spectrum/<id>-light.svg`）とダーク（`spectrum/<id>-dark.svg`）の 2 種です。⚙️ 🎨 でテーマを選んでいれば（`pswb-theme`）、そのテーマの背景が暗いか明るいかで切り替わります。選んでいないとき（JavaScript なしも）は `prefers-color-scheme` に従います。文字・線と背景のコントラスト比は 4.5 以上です。グリッドとゼロ線は描きません。y が `null` のところで線を切ります。
 - WAV・`clips.json`・SVG は git に入れません。カードの `make`（`listen_lab:listen_panel`）が、サイトのビルド（`--output` / `--stage`）のたびに `media/listen/` に置きます。手元では `python scripts/listen_lab.py --output media/listen` で同じものを書けます。Pages のワークフローは、置いたパネルを Chromium で鳴らして確かめます。
 
-- 🎵 「作曲する」を押すと、同じ画面の 🎨 ブラウザ道具の 🎵 Composition Studio（`#composition`）が開きます。押すまでは Studio の枠も Tone.js も読み込みません（Tone.js は Studio の ▶ で初めて読みます）。`scripts/publish_composition.py` が Studio に再生器（`audition.mjs`）を付けていないビルドでは、ボタンの代わりに「⏸ 準備中」と出ます。Studio には外から値を渡す入口がないので、`clips.json` の値は渡しません。
+- 音楽工房を開くと Portfolio の作曲画面（`#composition`）が表示されます。「🎧 試聴する」を開くと、同じ画面で試験音を聴き比べられます。曲順の展開とコードの構成音は Ironmate が計算し、入力欄・操作・下書き保存は Portfolio が担当します。Tone.js は作った曲を初めて再生するときに読み込みます。作曲画面を含まないビルドでは試聴パネルだけを表示します。
 
 カードの文言や DRAgoWing のピンを変えるときの手順:
 
@@ -386,22 +387,17 @@ uv run --locked --only-group browser python -m pytest tests/test_flow_lab.py -k 
 
 ### 🌍 ワールド
 
-**🌍 ワールド**は [1 つの画面のパネル](https://myon-bioinformatics.github.io/tools/#worlds) です。フッターの 🛗 1 つで、エリアも階も移動します。一覧は「エリア › 階」で、どのエリアにいても同じです（例：`🌍 村 › 🌲 森`、`🏫 学校 › 校庭`、`🗼 パラレル東京`）。🌐 を切り替えると一覧も 11 言語で読めます（`🌍 Village › 🌲 Forest`。階の名前は `scripts/world.py` の `WORLD_TEXT`）。エリアは村（`#world`）、学校（`#school`）、パラレル東京（`#tokyo`）、Reverse London（`#london`）、Fake Paris（`#paris`）、せやかて大阪（`#osaka`）、世界の尾張（`#nagoya`）、カメラ（`#camera`）です。この一覧は `scripts/world_shell.py` の `places()` 1 か所（`SPACES` と各ワールドの階）から作り、🪐 のカードのリンクも同じ一覧なので、🚪 にも同じ名前で並びます。ワールドの上部には、エリアや道具の一覧を別に持ちません。ページを読み直さず、直リンクやブラウザの「戻る」でも空間を切り替えられます。⭐ はヘッダーの 1 つだけです。各空間の ☰ で ☆ を付けた場所は「エリア › 場所」（例：`🗼 パラレル東京 › 神田`）として道具や見出しと同じ ⭐ に並び、そこで ★ を外せば空間の ☆ も外れます（PySaiyanWeBoo の `ui-chrome-fav`）。村のRPGや街の範囲指定、フェイクパリの消防ヒーロー活動（定型会話・ドロップ/宝箱・消火ミッション・緑化）、せやかて大阪の西の名探偵調査（定型会話・ドロップ/宝箱・シャドウ現場検証・ロジックバースト・緑化）など、その場の操作は各空間に残しています。
+**🌍 ワールド**は [1 つの画面のパネル](https://myon-bioinformatics.github.io/tools/#worlds) です。フッターの 🛗 1 つで、エリアも階も移動します。一覧は「エリア › 階」で、どのエリアにいても同じです（例：`🌍 村 › 🌲 森`、`🏫 学校 › 校庭`、`🗼 パラレル東京`）。🌐 を切り替えると一覧も 11 言語で読めます（`🌍 Village › 🌲 Forest`。階の名前は `scripts/world.py` の `WORLD_TEXT`）。エリアは村（`#world`）、学校（`#school`）、パラレル東京（`#tokyo`）、Reverse London（`#london`）、Fake Paris（`#paris`）、せやかて大阪（`#osaka`）、世界の尾張（`#nagoya`）です。この一覧は `scripts/world_shell.py` の `places()` 1 か所（`SPACES` と各ワールドの階）から作り、🪐 のカードのリンクも同じ一覧なので、🚪 にも同じ名前で並びます。ワールドの上部には、エリアや道具の一覧を別に持ちません。ページを読み直さず、直リンクやブラウザの「戻る」でも空間を切り替えられます。⭐ はヘッダーの 1 つだけです。各空間の ☰ で ☆ を付けた場所は「エリア › 場所」（例：`🗼 パラレル東京 › 神田`）として道具や見出しと同じ ⭐ に並び、そこで ★ を外せば空間の ☆ も外れます（PySaiyanWeBoo の `ui-chrome-fav`）。村のRPGや街の範囲指定、フェイクパリの消防ヒーロー活動（定型会話・ドロップ/宝箱・消火ミッション・緑化）、せやかて大阪の西の名探偵調査（定型会話・ドロップ/宝箱・シャドウ現場検証・ロジックバースト・緑化）など、その場の操作は各空間に残しています。
 
 **🐉 竜と秘宝**で、竜のいるフロアの宝箱と竜からもらえる秘宝の場所、取得条件、収集状況を確認できます。宝箱を開けたり竜との絆を最大まで深めたりすると、取得済みになります。世界の尾張では 🛗 から名古屋の街歩きへ移動できます。[ワールド探索ガイド](docs/world-guide.md)
 
-村・リバースロンドン・世界の尾張の冒険は、このブラウザに自動で残ります（ワールドごとに `ui-world-rpg:<id>`。主人公の経験値・HP・MP は 3 つで共通）。読み直しても続きから遊べ、ヘッダーの ⚙️ 📜 復活の呪文にも入ります。ワールドを 1 つだけ移すときは、それぞれの **冒険手帳 → 💾 セーブ** で文字列を作り、移行先の同じ画面に貼り付けて「読み込む」を選びます。経験値、装備、バッグ、討伐やクエストなどの進捗を引き継ぎます。リバースロンドンと世界の尾張では、宝箱の開封と竜の発見・絆も保存します。現在位置と戦闘途中の状態は保存対象外です。
-
-| 形式 | 用途 |
-|---|---|
-| セーブ文字列 | コピー・保管用。ワールドIDと項目名を含むPSWBのBase64url JSON。別のワールドのものや未知の項目は読み込み時に拒否します。 |
-| 復活の呪文 | 書き写し用。同じ進捗をPSWBのビット列に詰め、かなで表示します。形式は 1 つで、ワールドと項目の識別値（カタログ）が一致する場合に復元できます（項目が変わる前の呪文は読めません）。数値が割り当て幅を超えるときは通常のセーブ文字列を使います。ヘッダーの ⚙️ 📜 に貼って 🔮 でも復元できます。 |
+村・リバースロンドン・世界の尾張の冒険は、このブラウザに自動で残ります（ワールドごとに `ui-world-rpg:<id>`。主人公の経験値・HP・MP は 3 つで共通）。読み直しても続きから遊べます。別のブラウザへ移すのは **ヘッダーの ⚙️ 📜 復活の呪文** 1 つだけで、色・言葉・ピンなどサイトの設定と全ワールドの冒険（経験値、装備、討伐やクエストの進捗、リバースロンドンと世界の尾張の宝箱と竜の発見・絆）が 1 つの呪文に入ります。バッグは各ワールドの `ui-world:<id>` が持ち、同じ呪文で一緒に移ります。現在位置と戦闘途中の状態は入りません。ワールドは読めない冒険（項目が変わる前のものや別のワールドのもの）を読まず、はじめから始めます。
 
 村で拾った癒しの水は、人に使うとMPが10回復します。パリでは火に向き合って「💧 目の前の火を消す」を押すと、正面1マスの火が一つ消えます。大阪では不審な痕跡（シャドウ）に向き合って現場検証やロジックバーストで解明を進められます。昼ヶ丘のサツマイモは、人が食べると経験値が20増えます。ロンドンでは、nogardの木の看板を2回めくって「🍠 ドラゴンにあげる」を押すと、ドラゴン経験値が20増えます。いずれも同じ村のバッグから1個を使います。
 
-探索の巻物は何度でも使えます。移動中は近くの未取得のどうぐを光らせ、戦闘中はやくそうを探します。範囲・成功率・消費ターンは、ゲーム内の説明と会話が共通の道具定義を参照します。拾ったやくそうの個数はセーブv5で引き継ぎます。「💡 ヒント」はターンを使わず、残りHP・MP、手持ちの回復薬、敵の予告や弱点に応じて次の一手を示します。竜の巻物はリバースロンドンで初めてドラゴンをなでると受け取り、共通メニューから何度でも同じドラゴンを呼べます。戦闘中に使うとドラゴンが敵1体を攻撃し、1ターン進みます。
+探索の巻物は何度でも使えます。移動中は近くの未取得のどうぐを光らせ、戦闘中はやくそうを探します。範囲・成功率・消費ターンは、ゲーム内の説明と会話が共通の道具定義を参照します。拾ったやくそうの個数も冒険に残ります。「💡 ヒント」はターンを使わず、残りHP・MP、手持ちの回復薬、敵の予告や弱点に応じて次の一手を示します。竜の巻物はリバースロンドンで初めてドラゴンをなでると受け取り、共通メニューから何度でも同じドラゴンを呼べます。戦闘中に使うとドラゴンが敵1体を攻撃し、1ターン進みます。
 
-話題を尋ねた定型会話と「もっと話す」の応答は、冒険全体で直近3回の話題を順番に保持します。「さっきの話」「2回前の話」「3回前の話」で同じ概念の根拠を引き直せます。セーブv4には竜の巻物の入手状態と話題IDが入り、質問や返答の全文は保存しません。
+話題を尋ねた定型会話と「もっと話す」の応答は、冒険全体で直近3回の話題を順番に保持します。「さっきの話」「2回前の話」「3回前の話」で同じ概念の根拠を引き直せます。冒険には竜の巻物の入手状態と話題IDが残り、質問や返答の全文は保存しません。
 
 村人に接触するとその場で定型台詞が出ます。道具屋ではサツマイモの贈り先を尋ねられます。村人やドラゴンの「もっと話す」から自由文を送るときだけ、横断チャットと共通のwllamaで端末内生成を使います。質問に含まれる名前・別名から、ワールドの知識グラフを最大2段、5関係までたどり、会話欄の「GitHubの根拠」に該当する実装を表示します。公開時に固定済みのONTO語彙検査とOnTautoLogyの探索を使うため、質問ごとのGitHub API呼び出しはありません。
 

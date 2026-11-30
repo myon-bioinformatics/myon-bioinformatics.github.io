@@ -10,8 +10,8 @@ and ``--refresh-lock`` rewrites the lock after the pin moves.
 The 🧰 Tools cards (scripts/front_page.py ``PORTAL``) list the practical pages, each one working on what the visitor brings:
 the 💬 cross-repo chat (scripts/chat.py, run by Pyodide in the page; its card's ``record`` indexes the other repositories at deploy
 time, ``--record``) and PySaiyanWeBoo's own tool documents (🧾 the JUnit reader, whose 🧯 hands a run to the chat's /triage), published with
-the portfolio's shortcut label and icons, and 🪐 the world (scripts/world.py: the travel world, 🏫 the school, 🗼 the parallel
-cities, 🎬 the camera: the screen's #worlds panel). Each repository's own Pages carry its 🧩 機能一覧 / 🔬 検証ガイド / 🎞 GIF デモ; nothing here copies them.
+the portfolio's shortcut label and icons, and 🪐 the world (scripts/world.py: the village, 🏫 the school, 🗼 the parallel
+cities and the other areas in the screen's #worlds panel). Each repository's own Pages carry its 🧩 機能一覧 / 🔬 検証ガイド / 🎞 GIF デモ; nothing here copies them.
 
 🧰 Every tool, built here or in another repository, is a #panel of one screen, ``tools/index.html`` (``render_shell``): this
 site's own are made by the function each card names (``make``: ``card_parts``, hash-locked, keyed ``folder/#name``), the others'
@@ -44,11 +44,10 @@ from urllib.parse import urljoin, urlsplit, urlunsplit
 ROOT = Path(__file__).resolve().parents[1]
 ASSET_BASE = 'tools/vendor/web-ui/'
 # 📄 HTML import now shares core.css through the pinned provider's html_import_files contract.
-ASSETS = ('js/navigation.js', 'js/ui.js', 'js/records.js', 'js/coordinates.js', 'js/async-task.js', 'js/nli-judge.js')   # 📜 the modules a page or a tool imports
+ASSETS = ('js/navigation.js', 'js/ui.js', 'js/records.js', 'js/current-item.js', 'js/coordinates.js', 'js/async-task.js', 'js/nli-judge.js')   # 📜 the modules a page or a tool imports
 # 🎨 one sheet per page: the top's core.css (tokens, base, components, modern), the Tools screen's bundle.css (every sheet)
 STYLESHEET_BUNDLES = {'css/bundle.css': 'bundled_css', 'css/core.css': 'core_css'}
 DISTRIBUTION = 'pysaiyanweboo'
-# 🌍 One document: the school, the cities and the camera are its #school, #tokyo and #camera (no forwarding pages).
 HTML_IMPORT_MODULE = 'tools/html-import/extract.mjs'
 WORLD_CSS_ASSET = 'tools/worlds/world.css'
 WORLD_JS_ASSET = 'tools/worlds/world.js'
@@ -85,6 +84,26 @@ REPORT_TRIAGE_JS = ("document.querySelector('[data-report-triage]')?.addEventLis
                     "(globalThis.chatInbox??=[]).push('/triage '+text);dispatchEvent(new Event('chat-inbox'))})")   # 💬 the header's chat opens beside the report
 
 
+REPORT_SHARE_JS = r"""
+const button = document.querySelector('[data-report-chat-share]');
+const status = document.querySelector('[data-report-chat-status]');
+button?.addEventListener('click', () => {
+  try {
+    const input = document.querySelector('[data-report-input]')?.value.trim();
+    const report = globalThis.pswbReport.junitReport(input, false);
+    const short = value => Array.from(String(value ?? '').replace(/[\x00-\x1f\x7f]/g, ' ')).slice(0, 120).join('');
+    const failures = report.failures.slice(0, 100).map(row => [short(row.class), short(row.name), row.kind]);
+    dispatchEvent(new CustomEvent('chat-share-test-report', {detail: {
+      counts: report.counts, failures, failure_count: report.failures.length
+    }}));
+    status.textContent = 'チャットを開いています。';
+  } catch {
+    status.textContent = '有効なJUnit XMLを貼り付けてください。共有していません。';
+  }
+});
+"""
+
+
 def report_page(ui) -> str:
     """🧾 PySaiyanWeBoo's test report with a 🧯 button beside "Copy summary": the pasted run goes to the chat's /triage, and the
     header's chat opens beside the report."""
@@ -92,7 +111,10 @@ def report_page(ui) -> str:
     if page.count(copy) != 1 or page.count('</main>') != 1:
         raise ValueError('the test report has no single Copy summary button')
     page = page.replace(copy, copy + ' <button class="ui-button" type="button" data-report-triage>🧯 /triage</button>', 1)
-    return page.replace('</main>', '</main>' + ui.module_script(REPORT_TRIAGE_JS), 1)
+    share = (' <button class="ui-button" type="button" data-report-chat-share>🧾 チャットに共有</button>'
+             '<span role="status" data-report-chat-status>集計と先頭100件の失敗名のみ。原文は共有しません。</span>')
+    page = page.replace(copy, copy + share, 1)
+    return page.replace('</main>', '</main>' + ui.module_script(REPORT_TRIAGE_JS + '\n' + REPORT_SHARE_JS), 1)
 @functools.lru_cache(maxsize=None)
 def _world() -> ModuleType:
     """🌍 scripts/world.py (the world engine and its specs), loaded once."""
@@ -247,8 +269,7 @@ def spell_keys() -> tuple[str, ...]:
     """📜 What ⚙️'s 復活の呪文 carries on this site (PySaiyanWeBoo's ``spell``: these exact keys, nothing else this origin keeps):
     🎨 the colors and 💻 ⇄ 📱 of every page, 🌐 ⭐ of the shared chrome, the front page's view, 📍 the map's pins, and each area of
     the world (``ui-world:<id>-map``: its ⭐ 🌐 🏷️ 🫥 🎒) with the ⭐ they share, and 🧙 the adventure of each that has one
-    (``ui-world-rpg:<id>-map``). A world's own 💾 spell is cast from the same box (it goes to the world as ``ui-spell``); the
-    checklists keep their own 📤 JSON."""
+    (``ui-world-rpg:<id>-map``): the one way an adventure travels. The checklists keep their own 📤 JSON."""
     shell = load_module('world_shell', 'scripts/world_shell.py')
     areas = [_world().example_data(spec) for spec in dict.fromkeys(spec for spec, _ in shell.SPACES.values())]
     return ('pswb-theme', 'pswb-labels', 'ui-chrome:tools-chrome', 'site:view-mode', 'site:view-mode-base', 'portfolio-map-pins/1',
@@ -333,6 +354,16 @@ def maps_panel(ui) -> str:
     """📍 The map tool, with the parallel cities' Tokyo as its first points."""
     map_tool = load_module('map_tool', 'scripts/map_tool.py')
     return map_tool.map_document(ui, map_tool.tokyo_points(_world().example_data('cities')))
+
+
+def operations_panel(ui) -> str:
+    """Render the sections of the portfolio's operations guide as one slide deck."""
+    import markdown
+
+    source = (ROOT / 'docs/operations.md').read_text(encoding='utf-8')
+    slides = [(section['title'], markdown.markdown_to_html(section['content']))
+              for section in markdown.split_sections(source)]
+    return ui.component_document('tabs', slides, id='operations', document_title='🧭 統合運用')
 
 
 def gif_panel(ui) -> str:
@@ -813,38 +844,25 @@ function localModel(runtime){
 }
 """
 
-CHAT_JS = 'import {workerClient} from "./vendor/web-ui/js/async-task.js";\n' + WLLAMA_JS + r"""const $ = (s) => document.querySelector(s);
+CHAT_JS = 'import {pythonRoom} from "./vendor/web-ui/js/async-task.js";\n' + WLLAMA_JS + r"""const $ = (s) => document.querySelector(s);
 const cfg = JSON.parse($("#chat-config").textContent);
 // 💬 The chat is the header's (PySaiyanWeBoo's chrome, a tool of kind chat): it opens beside whichever tool is in view, and stays open.
 const talk = $(".ui-chrome [data-menu=chat]"), [chat] = pswbChat.bindChat(talk);
-// 🐍 Python has a room of its own (a worker): the page never stands still while it comes up, or while it answers. The room below is
-// sent as it is written; a call is a message [n, name, args, kwargs], its answer [n, error, value].
-const workerSource = "(" + (() => { let bot; onmessage = async ({data: [n, name, args, kwargs]}) => { try {
-  if (name !== "boot") return postMessage([n, null, kwargs ? bot[name].callKwargs(...args, kwargs) : bot[name](...args)]);
-  const [runtime, sources, index, base] = args, {loadPyodide} = await import(runtime + "pyodide.mjs"), py = await loadPyodide({indexURL: runtime});
-  py.FS.mkdirTree("/chat");
-  for (const [file, text] of Object.entries(await (await fetch(sources)).json())) {   // 📦 a package's modules under its folder (errlib/)
-    if (file.includes("/")) py.FS.mkdirTree("/chat/" + file.split("/").slice(0, -1).join("/"));
-    py.FS.writeFile("/chat/" + file, text);
-  }
-  let found = null;
-  try { const response = await fetch(index); if (response.ok) found = await response.text(); } catch {}
-  py.runPython("import sys; sys.path.insert(0, '/chat')");
-  bot = py.pyimport("chat");
-  bot.configure(found, base);
-  postMessage([n, null, {python: py.runPython("import sys; sys.version.split()[0]"), files: found ? JSON.parse(found).files?.length : undefined}]);
-} catch (error) { postMessage([n, String(error?.message ?? error)]); } }; }) + ")()";
-let room, booting, roomUrl, ready = false;
-const releaseUrl = () => { if (roomUrl) URL.revokeObjectURL(roomUrl); roomUrl = undefined; };
-const failed = (error) => {
-  ready = false; delete document.documentElement.dataset.chatReady;
+// 🐍 The shared PSWB room owns the worker, its source bundle, and teardown; this page owns status and command wiring.
+let booting, ready = false, generation = 0;
+const here = path => new URL(path, location.href).href;
+const room = pythonRoom({
+  runtime: cfg.runtime.pyodide, sources: cfg.sources, module: "chat",
+  setup: ["configure_url", here(cfg.index), here(cfg.base)], onLost: failed
+});
+function failed(error) {
+  generation++; ready = false; delete document.documentElement.dataset.chatReady;
   status({python: "⚠️ Python: " + (error?.message ?? error) + " · 送信で再試行"});
   chat.ready(); // a later submission may initialise a fresh worker; never replay a failed command
-};
+}
 const python = async (name, args = [], kwargs) => {
-  const current = await boot();
-  try { return await current.request([name, args, kwargs]).promise; }
-  catch (error) { if (current.closed) failed(error); throw error; }
+  await boot();
+  return room.call(name, args, kwargs);
 };
 const generateAnswer=localModel(cfg.runtime);
 let nliJudge;
@@ -852,20 +870,21 @@ async function judgeAsk(text,reply){
  const hypotheses = JSON.parse(await python("ask_nli_hypotheses",[text]));
  if (!hypotheses) return {failed:true};
  if (!Object.keys(hypotheses).length) return {};
- const current = room;
+ const epoch = generation;
+ const closed = () => epoch !== generation || !room.ready;
  const label = "⏳ ⚖️ 判定モデル（初回 約470 MB）…";
  reply.text(label);status({model:label,gauge:{}});
  try {
    if (!nliJudge) {
      const {createNliJudge} = await import(new URL(cfg.nli, location.href).href);
-     if (current.closed) throw new DOMException("Chat closed", "AbortError");
+     if (closed()) throw new DOMException("Chat closed", "AbortError");
      nliJudge = createNliJudge();
    }
    const scores = await nliJudge.score(text.replace(/^\s*\/ask\s*/i,"").trim(),hypotheses);
-   if (current.closed) throw new DOMException("Chat closed", "AbortError");
+   if (closed()) throw new DOMException("Chat closed", "AbortError");
    return {scores:JSON.stringify(scores)};
  } catch (error) {
-   if (current.closed) throw error;
+   if (closed()) throw error;
    return {failed:true};
  } finally {
    status({model:""});
@@ -904,7 +923,18 @@ if (document.readyState === "complete") idle(); else addEventListener("load", id
 const opened = () => { if (talk.open) boot().catch(() => {}); };
 document.addEventListener("ui-chrome-chat", opened);
 const inbox = () => { if (ready) for (const text of (globalThis.chatInbox ??= []).splice(0)) chat.say(text); };   // 🧾 → 🧯: what another panel hands over
-addEventListener("chat-inbox", () => { talk.open = true; opened(); inbox(); });   // … the chat opens beside that panel, and takes it when 🐍 is in
+addEventListener("chat-inbox", () => { talk.open = true; opened(); inbox(); });
+addEventListener("chat-share-test-report", async event => {
+  talk.open = true;
+  const note = document.querySelector('[data-report-chat-status]');
+  try {
+    if (!await python("attach_test_report", [JSON.stringify(event.detail)])) throw new Error("Invalid report");
+    if (note) note.textContent = "集計と失敗名をチャットに共有しました。";
+    chat.say("/test-results");
+  } catch {
+    if (note) note.textContent = "チャットに共有できませんでした。";
+  }
+});   // … the chat opens beside that panel, and takes it when 🐍 is in
 // 📇 #chat, the index of what it answers, opens the chat beside it; each step there can be sent as it is. 🧯 #chat?triage: ready for a paste.
 const index = (view) => { talk.open = true;
   for (const step of view.querySelectorAll(".ui-step")) { if (step.querySelector("[data-chat-say]")) continue;
@@ -920,24 +950,24 @@ document.addEventListener("click", (event) => {
 });
 let started = false;
 function boot() {
-  if (ready && room && !room.closed) return Promise.resolve(room);
+  if (ready && room.ready) return Promise.resolve();
   if (booting) return booting;
   started = true;
+  const epoch = generation;
   ready = false; chat.ready(false); delete document.documentElement.dataset.chatReady;
   status({python: "⏳ 🐍 Python（Pyodide）を読み込み中…"});
-  booting = Promise.resolve().then(async () => {
-    const here = (path) => new URL(path, location.href).href; // the worker receives absolute addresses
-    roomUrl = URL.createObjectURL(new Blob([workerSource], {type: "text/javascript"}));
-    room = workerClient(new Worker(roomUrl, {type: "module"}));
-    const {python: version, files} = await room.request(["boot", [cfg.runtime.pyodide, here(cfg.sources), here(cfg.index), here(cfg.base)]], {timeoutMs: 180000}).promise;
-    status({python: `✅ 🐍 ${version} · ` + (files === undefined ? "⏸ 索引なし" : `🔎 ${files} files`)});
+  booting = room.boot().then(({python: version, setup}) => {
+    if (epoch !== generation || !room.ready) throw new DOMException("Chat closed", "AbortError");
+    status({python: `✅ 🐍 ${version} · ${setup ?? "⏸ 索引なし"}`});
     ready = true; chat.ready(); document.documentElement.dataset.chatReady = "true";
     inbox();
-    return room;
-  }).catch((error) => { room?.close(error); failed(error); throw error; }).finally(() => { releaseUrl(); booting = undefined; });
+  }).catch(error => {
+    if (epoch === generation) { room.close(error); failed(error); }
+    throw error;
+  }).finally(() => { booting = undefined; });
   return booting;
 }
-addEventListener("pagehide", () => { ready = false; room?.close(); nliJudge?.close(); releaseUrl(); delete document.documentElement.dataset.chatReady; });
+addEventListener("pagehide", () => { generation++; ready = false; room.close(); nliJudge?.close(); delete document.documentElement.dataset.chatReady; });
 addEventListener("pageshow", (event) => { if (event.persisted && started) boot().catch(() => {}); });
 if (globalThis.uiViews?.current === "chat") index(document.getElementById("chat"));   // the screen opened on #chat, before this script ran
 opened();
@@ -970,7 +1000,7 @@ def chat_books() -> list[dict]:
     chat = _chat()
     groups = [('📝 Markdown', ('md', 'table', 'help', 'here')), ('🎨 ASCII art', ('ascii', 'box', 'flow')), ('🗂 圧縮 · 🔌 MCP', ('compress', 'mcp')),
               ('🔎 JSON / JSONL', ('find', 'show')), ('🧬 オントロジー', ('onto', 'guess')), ('🧷 OLNM', ('olnm',)),
-              ('🧯 失敗 · 🤖 LLM', ('triage', 'ask')), ('⌨️ もしかして', ())]           # (a runbook holds 1..8 books)
+              ('🧯 失敗 · 🤖 LLM', ('triage', 'test-results', 'ask')), ('⌨️ もしかして', ())]           # (a runbook holds 1..8 books)
     recorded = {'compress': '🗂 TalkCompress の短い文と 📏 文字数（TalkCompress は公開時に記録）',
                 'mcp': '🔌 ページの中の MCP サーバーが答える（✅ tools/call・⚠️ isError・❌ JSON-RPC のエラー。mcp-toolcall-lab のコードは公開時に記録）',
                 'find': '🔎 公開時に取得できた JSON / JSONL の索引から検索', 'show': '👀 そのコミットの raw を読んで表に',
@@ -1348,6 +1378,17 @@ _IRONMATE_WORDMARK = re.compile(
 )
 
 
+def _ironmate_frame_csp(page: str) -> str:
+    # Firefox evaluates a srcdoc document's self against about:srcdoc. Trust the
+    # exact asset origin in these frames while preserving the provider's CSP.
+    origin = urlsplit(os.environ.get('PORTFOLIO_STUDIO_PREVIEW_ORIGIN') or _site_url())
+    if origin.scheme not in {'http', 'https'} or not origin.netloc or origin.username is not None:
+        raise ValueError('Invalid studio asset origin')
+    asset_origin = f'{origin.scheme}://{origin.netloc}'
+    return re.sub(r"(?<![\w-])(script-src|style-src|img-src|font-src|manifest-src) 'self'(?=[ ;])",
+                  lambda match: f"{match[0]} {asset_origin}", page)
+
+
 def render_shell(ui, panels: dict[str, tuple[bytes | None, str | None]], samples: frozenset = frozenset()) -> bytes:
     """🧰 tools/index.html: the screen every tool is a view of (``#gif``, ``#maps``, …; 🏠 ``#home`` lists them), built with
     PySaiyanWeBoo's ``views`` (``component_parts("views", …)``). ``panels`` maps the path a tool's document was built for to
@@ -1361,10 +1402,15 @@ def render_shell(ui, panels: dict[str, tuple[bytes | None, str | None]], samples
     for source in sorted(panels, key=lambda source: rank.get(ui.view_name(source, SHELL_PAGE), len(rank))):
         data, repository = panels[source]
         page, place = data and data.decode('utf-8'), places.get(f'../tools/#{ui.view_name(source, SHELL_PAGE)}', {})
+        if page and repository == 'myon-bioinformatics/Ironmate':
+            page = _ironmate_frame_csp(page)
         if page and source == 'tools/browser-tools/index.html':
             page = _IRONMATE_WORDMARK.sub(r'\g<1>', page, count=1)
             page = re.sub(r'(<a href="\.\./slide-studio/">)Image Studio ↗(?=</a\s*>)',
                           r'\g<1>📽️ 工房で編集 ↗', page, count=1)
+            if '📽️ 工房で編集 ↗' not in page:
+                page = page.replace('<div class="jump">', '<div class="jump">'
+                                    '<a target="_top" href="/tools/#slide-studio">📽️ 工房で編集 ↗</a>', 1)
         if page and source == 'tools/heatmap/index.html':
             page = page.replace('href="https://myon-bioinformatics.github.io/tools/#image-studio"',
                                 'href="#slide-studio"')                 # the same screen's view (a link that also works off the site's root)

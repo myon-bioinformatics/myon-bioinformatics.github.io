@@ -82,6 +82,8 @@ COMMANDS = {
     'triage': ('🧯', 'LOG', '失敗のログを Err-o-RoadRunner の triage で調べる（✅ FOUND・❔ NOT FOUND・💡 HINT。ページの中で）。JUnit は 🧾 テスト結果で前回と比べられる',
                ('/triage Traceback (most recent call last):\n  File "app.py", line 3, in <module>\n    import numpy\n'
                 "ModuleNotFoundError: No module named 'numpy'",)),
+    'test-results': ('🧾', '[WORDS]', '明示的に共有したJUnitの集計と失敗名を、この画面で部分検索する',
+                     ('/test-results', '/test-results timeout')),
     'ask': ('🤖', '[--nli] TEXT', '小さな LLM に聞く（llama.cpp をページの中で。初回だけモデルを読む）。質問が名指すリポジトリの要約・台帳の概念と直前の 🧯 を添え、'
                           '⚖️ Jev が選んだ 🔌 MCP の道具をモデルが呼ぶ。--nli で候補がないときだけ端末内の判定モデルを使う（初回約 470 MB）。', ('/ask オントロジーの台帳はどのリポジトリにある？',)),
 }
@@ -109,12 +111,23 @@ FAMILIES = {'wikipedia': ('fetch_wikipedia_article', 'fetch_wikipedia_section', 
             'pokeapi': ('fetch_pokemon',), 'ironmate': ('find', 'show', 'fetch_github_repo'), 'none': ()}
 TYPOS = ('/flwo a > b', '/find --kidn onto', '/find --kind ont')    # ⌨️ what cli_args answers with "maybe you meant"
 _STATE = {'index': None, 'base': '', 'fetch': None, 'talkcompress': None, 'concepts': None, 'guess': None, 'triage': None, 'calls': [],
-          'lab': None, 'route': None, 'trace': [], 'mcp_id': 0, 'mcp_ready': False, 'place': None}
+          'lab': None, 'route': None, 'trace': [], 'mcp_id': 0, 'mcp_ready': False, 'place': None, 'test_report': None}
 
 
 def configure(index=None, base: str = '', fetch=None) -> None:
     """For the page: the recorded index (dict or JSON text), the URL of media/chat/ and an optional fetch(url) -> text."""
     _STATE.update(index=json.loads(index) if isinstance(index, str) else index, base=base, fetch=fetch)
+
+
+def configure_url(index_url: str, base: str) -> str:
+    """Prepare the new shared browser Python room; an unavailable index does not stop local commands."""
+    try:
+        index = json.loads(_fetch(index_url))
+    except Exception:  # Pyodide's XMLHttpRequest may raise JsException; the index is optional.
+        index = None
+    configure(index if isinstance(index, dict) else None, base)
+    files = index.get('files') if isinstance(index, dict) else None
+    return f'🔎 {len(files)} files' if isinstance(files, list) else '⏸ 索引なし'
 
 
 def _fetch(url: str) -> str:
@@ -329,6 +342,52 @@ def _lab(fetch=None, base: str | None = None):
     return _STATE['lab']
 
 
+_REPORT_COUNTS = ('passed', 'failed', 'skipped', 'xfailed', 'xpassed', 'error')
+_REPORT_LIMIT, _REPORT_HITS = 100, 8
+
+
+def attach_test_report(data: str) -> bool:
+    """Keep only a bounded projection of the last report shared by the current page."""
+    if not isinstance(data, str) or len(data) > 250_000:
+        return False
+    try:
+        obj = json.loads(data)
+    except ValueError:
+        return False
+    if not isinstance(obj, dict) or not isinstance(counts := obj.get('counts'), dict) or not isinstance(rows := obj.get('failures'), list):
+        return False
+    if any(type(counts.get(k)) is not int or not 0 <= counts[k] <= 50_000 for k in _REPORT_COUNTS):
+        return False
+    total = obj.get('failure_count')
+    if type(total) is not int or not 0 <= total <= sum(counts.values()):
+        return False
+    if len(rows) > _REPORT_LIMIT or any(not isinstance(row, list) or len(row) != 3 or
+                                      not all(isinstance(v, str) and len(v) <= 120 for v in row) or
+                                      row[2] not in ('failure', 'error') or not row[1] for row in rows):
+        return False
+    if sum(counts.values()) <= 0 or len(rows) != min(_REPORT_LIMIT, total):
+        return False
+    _STATE['test_report'] = {'counts': {k: counts[k] for k in _REPORT_COUNTS}, 'failures': rows, 'failure_count': total}
+    return True
+
+
+def test_results_reply(query: str = '') -> str:
+    report = _STATE['test_report']
+    if report is None:
+        return '🧾 まだテスト結果を共有していません。[テスト結果](#test-report)で「チャットに共有」を押すと、実行中の画面だけで検索できます。'
+    if len(query) > 160:
+        return '🧾 検索語は160文字までです。'
+    terms = query.casefold().split()
+    counts = report['counts']
+    matches = [row for row in report['failures'] if all(term in ' '.join(row).casefold() for term in terms)]
+    labels = dict(zip(_REPORT_COUNTS, ('成功', '失敗', 'スキップ', '予想された失敗', '予想外の成功', 'エラー'), strict=True))
+    rows = [dict(zip(('class', 'name', 'kind'), row, strict=True)) for row in matches[:_REPORT_HITS]]
+    scope = f'失敗・エラー {report["failure_count"]} 件中、共有された先頭 {len(report["failures"])} 件を検索'
+    summary = ' ／ '.join(f'{label} {counts[key]}' for key, label in labels.items())
+    msg = f'### 🧾 共有したテスト結果\n\n{summary}\n\n{scope}：{len(matches)} 件一致（最大 {_REPORT_HITS} 件表示）。'
+    return msg + ('\n\n' + _code(json.dumps(rows, ensure_ascii=False), 'json') if rows else '')
+
+
 def server_tools(fetch=None) -> dict:
     """🔌 What the page's MCP server lists (name → MCP tool: name, description, inputSchema): the lab's Wikipedia tools (its FastMCP
     catalog), its PokéAPI reader and keyless API readers (``adapters/keyless.py``: oEmbed, Wikidata, UniProt, GitHub; the
@@ -336,8 +395,12 @@ def server_tools(fetch=None) -> dict:
     ``BROWSER_BLOCKED`` providers (Niconico, pixiv) are not listed: a browser cannot read them."""
     lab = _lab(fetch)
     tools = lab['readers']['tools'] if lab else {}
+    local = CHAT_TOOLS
+    if _STATE['test_report'] is not None:
+        local = CHAT_TOOLS | {'test_results': ('この画面で共有したJUnitの集計と失敗名を部分検索する',
+                                               {'query': {'type': 'string', 'description': 'テスト名またはクラス名の部分一致'}}, [])}
     return {**tools, **{name: {'name': name, 'description': what, 'inputSchema': {
-        'type': 'object', 'properties': props, 'required': required, 'additionalProperties': False}} for name, (what, props, required) in CHAT_TOOLS.items()}}
+        'type': 'object', 'properties': props, 'required': required, 'additionalProperties': False}} for name, (what, props, required) in local.items()}}
 
 
 def _run_tool(name: str, args: dict, index: dict | None, fetch) -> tuple[str, dict | None]:
@@ -349,6 +412,8 @@ def _run_tool(name: str, args: dict, index: dict | None, fetch) -> tuple[str, di
         return show_reply(index, args['target'], fetch), None
     if name == 'onto':
         return onto_reply(args['word'], index, fetch), None
+    if name == 'test_results':
+        return test_results_reply(args.get('query', '')), None
     lab, _STATE['get'] = _lab(fetch), fetch or _STATE['fetch'] or _fetch
     return lab['readers']['run'](name, args)
 
@@ -378,7 +443,8 @@ def _shared_session(index=None, fetch=None):
             lambda: server_tools(lab['context'][1]),
             lambda name, args: _run_tool(name, args, *lab['context']),
             info=lambda: _server_info(lab['context'][0]), rows=TRACE_ROWS, calls=ASK_CALLS, clip=ASK_RESULT,
-            families=readers['families'] | FAMILIES, cues=readers['cues'], backend=lab['router'],
+            families=readers['families'] | FAMILIES,
+            cues=readers['cues'] | {'test_results': ('テスト結果', 'test results', 'junit')}, backend=lab['router'],
         )
     session = lab['session']
     session.trace = _STATE['trace']
@@ -1269,6 +1335,8 @@ def respond(text: str, *, index: dict | None = None, fetch=None, place=None) -> 
         return olnm_reply(rest, index)
     if name == 'compress':
         return compress_reply(rest, fetch, commit=(index or {}).get('commits', {}).get('TalkCompress'))
+    if name == 'test-results':
+        return test_results_reply(rest)
     if name == 'triage':
         return triage_reply(text.strip()[len('/triage'):])
     if name == 'ask':                                   # the page answers it with wllama; here there is no model

@@ -457,10 +457,27 @@ if (root && !root.dataset.bound) {
   const pauseClips = () => { for (const [audio] of clips) audio.pause(); };
   const preview = root.querySelector('[data-listen-preview]');
   preview.addEventListener('toggle', () => { if (!preview.open) pauseClips(); });
-  if (root.closest('#browser-tools')) {
+  const tools = root.closest('#browser-tools');
+  if (tools) {
+    const studio = tools.querySelector('iframe');
+    const music = document.getElementById('listen');
+    const toolsTitle = studio.title;
+    const door = document.querySelector('[data-door-select]');
+    const entry = door && [...door.options].find(option => option.value.endsWith('#listen'));
+    if (entry) entry.value = entry.value.replace(/#listen$/, '#composition');
     const route = () => {
       root.hidden = location.hash.slice(1).split('?')[0] !== 'composition';
-      if (root.hidden) { pauseClips(); preview.open = false; }
+      studio.title = root.hidden ? toolsTitle : music.dataset.title;
+      if (root.hidden) {
+        pauseClips();
+        preview.open = false;
+        if (location.hash === '#browser-tools' && studio.contentWindow.location.hash === '#composition') {
+          studio.contentWindow.location.replace('about:srcdoc#');
+        }
+      } else {
+        document.title = music.dataset.title;
+        if (entry) door.value = entry.value;
+      }
     };
     addEventListener('hashchange', route);
     route();
@@ -479,10 +496,10 @@ def listen_document(ui, document, base="../" + SITE_FOLDER):
                         f'{html.escape(SOURCE_LABELS[source], quote=False)}</h3><div class="listen-grid">{clips}</div></section>')
     intro = (f"<p>{rate} Hz・16 bit・モノラルの短い試験音を、無加工と LPF・HPF・BPF で聴き比べます。"
              "▶ を押したときだけ鳴ります。数値は clips.json（SakAnalytics で計算）のまま、スペクトルは DRAgoWing の図です。</p>")
-    body = (f'<main class="ui-page" id="listen-lab"><h1>🎧 聴き比べ</h1>'
+    body = (f'<main class="ui-page" id="listen-lab"><h1>🎵 音楽工房</h1>'
             '<details class="ui-panel listen-preview" data-listen-preview><summary>🎧 試聴する</summary>'
             f'{intro}{"".join(sections)}<noscript><p>▶ の再生には JavaScript が必要です。</p></noscript></details></main>')
-    return ui.render_document(title="🎧 聴き比べ", trusted_html=body + ui.module_script(LISTEN_SCRIPT), css=ui.bundled_css() + LISTEN_CSS)
+    return ui.render_document(title="🎵 音楽工房", trusted_html=body + ui.module_script(LISTEN_SCRIPT), css=ui.bundled_css() + LISTEN_CSS)
 
 
 @functools.lru_cache(maxsize=1)

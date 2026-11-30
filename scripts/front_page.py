@@ -90,10 +90,10 @@ PORTAL = [
   'from': ('markdown', 'ascii_artist', 'cli_args', 'TalkCompress', 'mcp-toolcall-lab', 'Err-o-RoadRunner'),
   'make': 'chat_panel', 'record': 'record_chat'},
  {'title': '🧭 統合運用', 'id': 'operations',
-  'text': 'リポジトリ横断の運用ダッシュボード：CI の失敗・競合・未解決レビュー、監査と依存、実行手順、記録と差分。',
+  'text': 'CI の優先確認から依存・実行手順、公開後の差分まで、スライドで確認。',
   'words': {'統合運用': ['Operations', 'Opérations', 'Operaciones', 'Operações', 'العمليات', '综合运维', 'Эксплуатация', 'Operasi', 'Betrieb', 'Uendeshaji']},
   'from': ('myon-bioinformatics',),
-  'links': [('開く →', 'https://myon-bioinformatics.github.io/myon-bioinformatics/')]},
+  'make': 'operations_panel'},
  {'title': '🎞 GIF工房', 'id': 'gif',
   'text': '手持ちの画像を並べて GIF に。端末の中で完結し、画像はどこにも送らず保存もしない。',
   'words': {'GIF工房': ['GIF studio', 'Atelier GIF', 'Taller GIF', 'Oficina GIF', 'استوديو GIF', 'GIF 工坊', 'Студия GIF', 'Studio GIF', 'GIF-Werkstatt', 'Studio ya GIF']},
@@ -106,9 +106,9 @@ PORTAL = [
   'text': 'どのリポジトリがどのファイルを写して使うか。vendor.lock.json と Aoi の subtree から公開ごとに描き直す。',
   'words': {'リポジトリ地図': ['Repository map', 'Carte des dépôts', 'Mapa de repositorios', 'Mapa de repositórios', 'خريطة المستودعات', '仓库地图', 'Карта репозиториев', 'Peta repositori', 'Repository-Karte', 'Ramani ya hazina']},
   'make': 'render_map', 'record': 'record_map'},
- {'title': '🎧 聴き比べ', 'id': 'listen',
-  'text': '4 種の試験音を無加工・LPF・HPF・BPF で。▶ で鳴らし、主周波数・peak/rms・無音区間・スペクトルを読む。',
-  'words': {'聴き比べ': ['Listening comparison', 'Écoute comparée', 'Comparación auditiva', 'Comparação auditiva', 'مقارنة سمعية', '试听对比', 'Сравнение на слух', 'Perbandingan dengar', 'Hörvergleich', 'Ulinganisho wa kusikiliza']},
+ {'title': '🎵 音楽工房', 'id': 'listen',
+  'text': '歌詞・コード進行・曲順を組んで作曲。4 種の試験音を無加工・LPF・HPF・BPF で聴き比べる。',
+  'words': {'音楽工房': ['Music studio', 'Studio de musique', 'Estudio de música', 'Estúdio de música', 'استوديو الموسيقى', '音乐工坊', 'Музыкальная студия', 'Studio musik', 'Musikstudio', 'Studio ya muziki']},
   'from': ('SakAnalytics', 'DRAgoWing'), 'make': 'listen_lab:listen_panel'}]
 PORTAL = [{'links': [('開く →', f"./tools/#{card['id']}")], **card} for card in PORTAL]   # 🔗 開く → its #panel, unless it says
 
