@@ -46,6 +46,19 @@ def test_stage_serves_published_static_files_verbatim():
         assert (SITE / name).read_bytes() == (ROOT / name).read_bytes(), name
 
 
+def test_format_lab_builds_the_markdown_workbench_with_its_relative_files():
+    if 'format-lab' not in MADE:
+        pytest.skip('Format Lab provider checkout is required')
+
+    shell = (SITE / 'tools/index.html').read_text(encoding='utf-8')
+    panel = re.search(r'<section id="format-lab"[^>]*><template>(.*?)</template>', shell, re.S)[1]
+    assert '<h1>Markdown 検証ノート</h1>' in panel
+    for relative in ('verification.md', 'docs/guide.md'):
+        assert f'href="./format-lab/{relative}"' in panel
+        assert (SITE / 'tools/format-lab' / relative).read_bytes() == (ROOT / 'docs/format-lab' / relative).read_bytes()
+    assert not (SITE / 'tools/format-lab/index.html').exists()
+
+
 # ═══ 🔗 portal links ══════════════════════════════════════════════════════════════════════════════════════
 
 EXPECTED_PAGES = {
