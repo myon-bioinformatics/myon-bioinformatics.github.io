@@ -12,7 +12,8 @@ NaN や inf は出さない（json.dumps(..., allow_nan=False) で書き出す�
 スペクトルの静止画は vendor/dragowing/dragowing.py（DRAgoWing、vendor.lock.json でピン）の series_figure を
 plotly_min の SVG にして spectrum/<id>-light.svg と spectrum/<id>-dark.svg に書く（パネルはサイトのテーマ、なければ OS に合わせる）。文字・線と背景のコントラストは 4.5 以上。
 null の y は線を切る（null をはさむ区間ごとに別の線にする）。🧰 Tools の 🎧 カード（listen_panel）はビルド時に同じものを作る。
-🎵 「作曲する」は、押したときだけ同じ画面の Composition Studio（#composition）を開く（Studio が無いビルドでは ⏸ 準備中）。
+🎵 本番では既存の作曲スタジオを先に表示し、その下に試聴欄を置く。
+🎧 「試聴する」は同じ画面でプレイヤーを展開し、閉じると再生を停止する。
 
 計算は vendor/sakanalytics.py に任せ、NumPy は使わない。_src/audio の作曲スタジオとは別物。
 """
@@ -413,20 +414,9 @@ def clip_html(clip, rate, base):
             '</article>')
 
 
-LISTEN_CSS = (".listen-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(18rem,1fr));gap:1rem}"
+LISTEN_CSS = (".listen-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(18rem,100%),1fr));gap:1rem}"
               ".listen-clip img{max-width:100%;height:auto}.listen-clip dl{display:grid;grid-template-columns:auto 1fr;gap:0 .75rem}"
-              ".listen-clip dd{margin:0}")
-# 🎵 「作曲する」: the one screen's 🎨 ブラウザ道具 view (Ironmate's editor, framed in a <template> until it is opened) routes
-# #composition to its Composition Studio, and publish_composition.py attaches the Tone.js player there (Tone.js loads on the
-# studio's own ▶). The panel shows the button only when that player is in this build's screen; otherwise ⏸ 準備中, no link.
-STUDIO_VIEW = "browser-tools"
-STUDIO_ROUTE = "composition"
-STUDIO_PLAYER = "/tools/browser-tools/audition.mjs"
-COMPOSE_HTML = ('<section id="listen-compose" aria-labelledby="listen-compose-heading"><h2 id="listen-compose-heading">🎵 作曲する</h2>'
-                '<p>聴き比べた音から曲を作るときは、🎨 ブラウザ道具の 🎵 Composition Studio を開きます。押すまでは Studio も Tone.js も'
-                '読み込みません。Studio の音も、その ▶ を押したときだけ鳴ります。</p>'
-                '<button type="button" class="ui-button" data-compose hidden>🎵 作曲する</button>'
-                '<p data-compose-wait>⏸ 準備中：このビルドには作曲スタジオがまだ入っていません（開くには JavaScript も必要です）。</p></section>')
+              ".listen-clip dd{margin:0}.listen-preview summary{cursor:pointer;font-weight:600}")
 # ▶ only on a click: nothing plays by itself (no autoplay, preload="none"); one sound at a time, from its start.
 # 🌗 The spectra follow the site's ⚙️ 🎨 (pswb-theme: bindTheme marks body data-ui-theme-chosen): a dark background shows the dark
 # SVG, a light one the light SVG (WCAG luminance of the body's background, below 0.18 is dark). With no theme chosen, or a
@@ -464,18 +454,17 @@ if (root && !root.dataset.bound) {
       audio.play().catch(idle);
     });
   }
-  const compose = root.querySelector('[data-compose]');
-  const wait = root.querySelector('[data-compose-wait]');
-  const studio = document.getElementById('""" + STUDIO_VIEW + """');
-  const frame = studio && (studio.querySelector('iframe') || studio.querySelector('template')?.content.querySelector('iframe'));
-  const staged = Boolean(frame) && (studio.dataset.routes || '').split(' ').includes('""" + STUDIO_ROUTE + """')
-    && (frame.getAttribute('srcdoc') || '').includes('""" + STUDIO_PLAYER + """');
-  compose.hidden = !staged;
-  wait.hidden = staged;
-  compose.addEventListener('click', () => {
-    for (const [audio] of clips) audio.pause();
-    location.hash = '""" + STUDIO_ROUTE + """';
-  });
+  const pauseClips = () => { for (const [audio] of clips) audio.pause(); };
+  const preview = root.querySelector('[data-listen-preview]');
+  preview.addEventListener('toggle', () => { if (!preview.open) pauseClips(); });
+  if (root.closest('#browser-tools')) {
+    const route = () => {
+      root.hidden = location.hash.slice(1).split('?')[0] !== 'composition';
+      if (root.hidden) { pauseClips(); preview.open = false; }
+    };
+    addEventListener('hashchange', route);
+    route();
+  }
 }
 """
 
@@ -490,8 +479,9 @@ def listen_document(ui, document, base="../" + SITE_FOLDER):
                         f'{html.escape(SOURCE_LABELS[source], quote=False)}</h3><div class="listen-grid">{clips}</div></section>')
     intro = (f"<p>{rate} Hz・16 bit・モノラルの短い試験音を、無加工と LPF・HPF・BPF で聴き比べます。"
              "▶ を押したときだけ鳴ります。数値は clips.json（SakAnalytics で計算）のまま、スペクトルは DRAgoWing の図です。</p>")
-    body = (f'<main class="ui-page" id="listen-lab"><h1>🎧 聴き比べ</h1>{intro}{COMPOSE_HTML}{"".join(sections)}'
-            '<noscript><p>▶ の再生には JavaScript が必要です。</p></noscript></main>')
+    body = (f'<main class="ui-page" id="listen-lab"><h1>🎧 聴き比べ</h1>'
+            '<details class="ui-panel listen-preview" data-listen-preview><summary>🎧 試聴する</summary>'
+            f'{intro}{"".join(sections)}<noscript><p>▶ の再生には JavaScript が必要です。</p></noscript></details></main>')
     return ui.render_document(title="🎧 聴き比べ", trusted_html=body + ui.module_script(LISTEN_SCRIPT), css=ui.bundled_css() + LISTEN_CSS)
 
 

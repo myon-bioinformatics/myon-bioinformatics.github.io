@@ -304,6 +304,9 @@ jobs:
             await page.goto('http://127.0.0.1:8000/tools/#listen');
             const lab = page.locator('#listen-lab');
             await lab.waitFor();
+            const initialHash = new URL(page.url()).hash;
+            assert.ok(['#composition', '#listen'].includes(initialHash));
+            const summary = lab.locator('[data-listen-preview] > summary');
             const playing = () => page.evaluate(() =>
               [...document.querySelectorAll('#listen-lab audio')].filter(audio => !audio.paused).map(audio => new URL(audio.src).pathname));
             const pressed = (id, state) => page.waitForFunction(([id, state]) =>
@@ -313,6 +316,13 @@ jobs:
             assert.equal(await lab.locator('audio[autoplay]').count(), 0);
             await page.waitForTimeout(500);
             assert.deepEqual(await playing(), []);                                    // ▶ nothing plays by itself
+            assert.equal(await button('sine').isHidden(), true);                    // closed by default
+            assert.match(await summary.innerText(), /試聴する/);
+            await summary.focus();
+            await summary.press('Enter');                                             // native keyboard disclosure
+            await button('sine').waitFor();
+            assert.equal(new URL(page.url()).hash, initialHash);
+            assert.deepEqual(await playing(), []);                                    // opening the panel never plays
             await button('sine').click();
             await pressed('sine', 'true');
             assert.deepEqual(await playing(), ['/media/listen/sine.wav']);
@@ -324,6 +334,15 @@ jobs:
             await button('chord').click();                                            // ⏹ stops it
             await pressed('chord', 'false');
             assert.deepEqual(await playing(), []);
+            await button('sine').click();
+            await pressed('sine', 'true');
+            await summary.click();                                                   // closing stops audio and hides clips
+            await pressed('sine', 'false');
+            assert.equal(await button('sine').isHidden(), true);
+            assert.deepEqual(await playing(), []);
+            await summary.click();                                                   // reopening stays silent
+            await button('sine').waitFor();
+            assert.deepEqual(await playing(), []);
             await button('padded').click();                                           // 0.8 s: ends by itself, ▶ again
             await pressed('padded', 'true');
             await pressed('padded', 'false');
@@ -332,6 +351,17 @@ jobs:
             await page.waitForFunction(() => document.querySelector('#listen-lab [data-clip="noise-bandpass"] audio').error !== null, null, { timeout: 5000 });
             await pressed('noise-bandpass', 'false');
             assert.equal(await button('noise-bandpass').innerText(), '▶ 再生');
+            const mobile = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+            await mobile.goto('http://127.0.0.1:8000/tools/#listen');
+            const mobileLab = mobile.locator('#listen-lab');
+            const mobilePlay = mobileLab.locator('[data-clip="sine"] [data-play]');
+            await mobileLab.waitFor();
+            assert.equal(await mobilePlay.isHidden(), true);
+            await mobileLab.locator('[data-listen-preview] > summary').tap();
+            await mobilePlay.waitFor();
+            assert.equal(new URL(mobile.url()).hash, initialHash);
+            assert.equal(await mobilePlay.getAttribute('aria-pressed'), 'false');
+            await mobile.close();
             const image = lab.locator('[data-clip="sine"] img');
             await image.evaluate(element => { element.loading = 'eager'; element.scrollIntoView(); });
             const spectrum = (scheme, follows) => page.waitForFunction(([scheme, follows]) => {
@@ -347,6 +377,8 @@ jobs:
             await page.evaluate(() => localStorage.setItem('pswb-theme', 'github-like'));
             await page.reload();
             await lab.waitFor();
+            assert.equal(await button('sine').isHidden(), true);
+            await summary.click();
             await image.evaluate(element => { element.loading = 'eager'; element.scrollIntoView(); });
             await spectrum('light', 'light');                                         // a white page, the OS still dark
             await page.emulateMedia({ colorScheme: 'light' });
@@ -372,9 +404,7 @@ jobs:
           console.log('🎧 listen panel: ok');
           JS
 
-      # 🎵 The listen panel's 作曲する: listening never requests Tone.js (nor the studio's frame); the click opens the screen's
-      # Composition Studio, whose own ▶ loads Tone.js. A build without the studio shows ⏸ 準備中 and no button.
-      - name: Exercise the listen panel's compose button from the staged Pages artifact
+      - name: Verify the default Composition Studio and inline listening disclosure
         run: |
           node --input-type=module <<'JS'
           import { chromium } from 'playwright';
@@ -382,54 +412,61 @@ jobs:
           import { readFileSync } from 'node:fs';
           const player = '/tools/browser-tools/audition.mjs';
           const shell = readFileSync('_site/tools/index.html', 'utf8');
-          const attached = `src=&quot;${player}&quot;`;                            // in the studio frame's srcdoc (escaped), not the panel's script
-          const staged = shell.includes(attached);                                  // publish_composition.py attached the Tone.js player
-          const tone = url => /tone-studio|audition\.mjs/.test(url);
+          const staged = shell.includes(`src=&quot;${player}&quot;`);
           const browser = await chromium.launch();
           try {
-            // ⏸ a build without the studio: the same screen without its player shows ⏸ 準備中 and no button
-            const bare = await browser.newPage();
-            await bare.route('**/tools/', route => route.fulfill({ contentType: 'text/html', body: shell.replaceAll(attached, 'src=&quot;/tools/browser-tools/none.mjs&quot;') }));
-            await bare.goto('http://127.0.0.1:8000/tools/#listen');
-            await bare.locator('#listen-lab').waitFor();
-            assert.equal(await bare.locator('#listen-lab [data-compose]').isHidden(), true);
-            assert.equal(await bare.locator('#listen-lab [data-compose-wait]').isVisible(), true);
-            assert.equal(await bare.locator('#listen-lab a[href="#composition"]').count(), 0);
-
             const page = await browser.newPage();
             const requests = [];
             page.on('request', request => requests.push(request.url()));
             await page.goto('http://127.0.0.1:8000/tools/#listen');
             const lab = page.locator('#listen-lab');
             await lab.waitFor();
+            const summary = lab.locator('[data-listen-preview] > summary');
             const play = lab.locator('[data-clip="sine"] [data-play]');
-            await play.click();                                                      // 🎧 listening alone never asks for Tone.js
-            await page.waitForFunction(() => document.querySelector('#listen-lab [data-clip="sine"] [data-play]').getAttribute('aria-pressed') === 'true');
-            await page.waitForTimeout(300);
-            assert.deepEqual(requests.filter(tone), []);
-            assert.equal(await page.locator('#browser-tools iframe').count(), 0);   // the studio's frame is not even made
+            assert.equal(await play.isHidden(), true);
             if (!staged) {
-              console.log("⏸ 🎵 the composition studio is not staged: 作曲する shows ⏸ 準備中");
-              assert.equal(await lab.locator('[data-compose]').isHidden(), true);
-              assert.equal(await lab.locator('[data-compose-wait]').isVisible(), true);
+              assert.equal(new URL(page.url()).hash, '#listen');
+              await summary.click();
+              await play.waitFor();
             } else {
-              assert.equal(await lab.locator('[data-compose-wait]').isHidden(), true);
-              await lab.locator('[data-compose]').click();
-              await page.waitForFunction(() => location.hash === '#composition' && document.querySelector('#browser-tools iframe')?.dataset.ready);
-              assert.equal(await play.getAttribute('aria-pressed'), 'false');      // the clip stops when the studio opens
-              const studio = await (await page.locator('#browser-tools iframe').elementHandle()).contentFrame();
+              const frame = page.locator('#browser-tools iframe');
+              const studio = frame.contentFrame();
               await studio.locator('#composition').waitFor();
-              assert.ok(requests.some(url => url.endsWith(player)));                 // the studio and its player load on the click …
-              assert.deepEqual(requests.filter(url => /tone-studio/.test(url)), []); // … and Tone.js only on the studio's own ▶
+              assert.equal(new URL(page.url()).hash, '#composition');
+              assert.equal(await frame.count(), 1);
+              assert.equal(await page.locator('#browser-tools > #listen-lab').count(), 1);
+              assert.equal(await page.evaluate(() => {
+                const studio = document.querySelector('#browser-tools iframe');
+                const preview = document.querySelector('#listen-lab');
+                return Boolean(studio.compareDocumentPosition(preview) & Node.DOCUMENT_POSITION_FOLLOWING);
+              }), true);
+              assert.equal(await summary.isVisible(), true);
+              assert.ok(requests.some(url => url.endsWith(player)));
+              assert.deepEqual(requests.filter(url => /tone-studio/.test(url)), []);
+              await summary.click();
+              await play.waitFor();
+              assert.equal(new URL(page.url()).hash, '#composition');
+              assert.equal(await studio.locator('#composition').isVisible(), true);
+              await play.click();
+              await page.waitForFunction(() => document.querySelector('#listen-lab [data-play]').getAttribute('aria-pressed') === 'true');
+              await summary.click();
+              await page.waitForFunction(() => document.querySelector('#listen-lab [data-play]').getAttribute('aria-pressed') === 'false');
+              assert.deepEqual(requests.filter(url => /tone-studio/.test(url)), []);
               const response = page.waitForResponse(r => r.url().endsWith('/tools/vendor/tone-studio.min.js'));
               await studio.locator('#song-play').click();
               assert.ok((await response).ok());
               await studio.locator('#song-stop').click();
+              await page.evaluate(() => { location.hash = 'browser-tools'; });
+              await lab.waitFor({ state: 'hidden' });
+              await page.evaluate(() => { location.hash = 'composition'; });
+              await lab.waitFor();
+              assert.equal(await frame.count(), 1);
+              assert.equal(await play.isHidden(), true);
             }
           } finally {
             await browser.close();
           }
-          console.log('🎵 listen 作曲する: ok');
+          console.log('🎵 Composition default and inline preview: ok');
           JS
 
       - name: Capture latest successful screenshots
