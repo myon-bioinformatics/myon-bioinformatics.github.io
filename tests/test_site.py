@@ -99,7 +99,7 @@ def test_the_restore_spell_of_both_pages_carries_this_sites_settings_and_nothing
     assert areas and pins and {f"ui-world:{area}" for area in areas} | set(pins) <= set(spell["keys"])
     adventures = re.findall(r'<section class="ui-world ui-world-map" id="([a-z-]+)" data-ui-world="map"[^>]*\sdata-rpg[\s>]', screen)
     assert adventures and {f"ui-world-rpg:{area}" for area in adventures} <= set(spell["keys"])   # 🧙 each adventure too
-    assert {"web-ui-theme", "web-ui-labels", "ui-chrome:tools-chrome", "site:view-mode", "portfolio-world:favorites/1"} <= set(spell["keys"])
+    assert {"pswb-theme", "pswb-labels", "ui-chrome:tools-chrome", "site:view-mode", "portfolio-world:favorites/1"} <= set(spell["keys"])
     assert not any(key.startswith("portfolio/chat/") for key in spell["keys"])
 
 
@@ -544,7 +544,7 @@ def test_the_screen_carries_the_site_chrome_once_and_every_door_is_a_panel():
     for name in (PAGES.SHELL_PAGE,):
         page = full = (SITE / name).read_text(encoding='utf-8')
         first = page.index('data-ui-view', page.index('<section id="home"') + 32)   # 🧰 the screen's own chrome, not what its panels hold
-        page = page[:page.rindex('<section id="', 0, first)] + page[page.index('<script type="module">/* web-ui views:'):]   # up to the screen's own script
+        page = page[:page.rindex('<section id="', 0, first)] + page[page.index('<script type="module">/* PSWB views:'):]   # up to the screen's own script
         prefix = '../' * name.count('/')
         body = re.search(r'<body[^>]*>', page)
         assert '<div class="ui-board"' in page and page.count('<div class="ui-door-foot">') == 1, name   # 📟 🚪
@@ -772,7 +772,7 @@ globalThis.Worker = class extends EventTarget {
 const input = new EventTarget(), status = {textContent: "loading"};
 const chat = {box: {id: "tools-chat"}, ready(value = true) { this.canSend = value; }, status(value) { status.textContent = value; }};
 const talk = {open: true, querySelector: selector => selector === "[data-chat-input]" ? input : status};   // 💬 the header's chat, open as the script runs
-globalThis.webUiChat = {bindChat: () => [chat]};
+globalThis.pswbChat = {bindChat: () => [chat]};
 globalThis.uiViews = {current: "home"};
 globalThis.location = {href: "https://portfolio.test/tools/", hash: "", search: ""};
 const config = {runtime: {pyodide: "https://runtime.test/", wllama: "https://model.test/", model: "model"}, sources: "chat/sources.json", index: "../media/chat/index.json", base: "../media/chat/"};

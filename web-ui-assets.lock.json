@@ -1,14 +1,14 @@
 {
   "schema": "web-ui-generated/3",
   "generator": "pysaiyanweboo (pyproject.toml pages group)",
-  "commit": "c2bcb0f44543268c15b226accb6b80af06a30b1c",
+  "commit": "a22faebfb993da5100b5716c1f1f1cf717192666",
   "outputs": {
-    "tools/vendor/web-ui/js/navigation.js": "b748512a224685c732db837ebe0738c647c5a8c512f238d75fbc954c1c0a5f35",
-    "tools/vendor/web-ui/js/ui.js": "ea6be1679a9798e968ad4eeca4883aedbbbddc82acd8ae15b9059a6617edd371",
-    "tools/vendor/web-ui/js/records.js": "020ff635abf05a4096a63d2e43423027f1812dda6d09d7a3de2e2a99f87d1785",
-    "tools/vendor/web-ui/js/coordinates.js": "bccdb17d745eabe3d843f646078f63a342b26e20c016377a7d6bf2466085c900",
+    "tools/vendor/web-ui/js/navigation.js": "08b156548fc08182439fa6430550204789aaa400d4443308967235c7db557aa1",
+    "tools/vendor/web-ui/js/ui.js": "142caf0cd4ca73cd04399b87cd81ff2851c84382448c98f163ba8a2f75c0b761",
+    "tools/vendor/web-ui/js/records.js": "f8072016140d9e94f5cede975e371d15755070047241849d5b1255913e13e94f",
+    "tools/vendor/web-ui/js/coordinates.js": "ec1f4d5d696d6691e388c273fd7cc59a3f0a2ab8a8648415a497e9fc8eed188d",
     "tools/vendor/web-ui/js/async-task.js": "1f56f1937971305f1ca9833af27e4f805b9f84cd7cd39af89fbda8493caf98b0",
-    "tools/vendor/web-ui/css/bundle.css": "7b6bd4905649bfb6641c48fbc4e9710b6444e33a454b4df82f2708370a9069ca",
-    "tools/vendor/web-ui/css/core.css": "81ea7537174e19e967a7984be3f28e745bb93a0a69fd6a16f971be5b1b289116"
+    "tools/vendor/web-ui/css/bundle.css": "906aea1c6420f389cf4d7fa98d7fa5cd27e4a217432a816c328bcbe0bc65fbf5",
+    "tools/vendor/web-ui/css/core.css": "f0d3fdc57e18d86bf6bd848a6cee6aac4acc497151036c27c9168833a896a3a9"
   }
 }
