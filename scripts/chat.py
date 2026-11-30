@@ -83,8 +83,8 @@ COMMANDS = {
     'triage': ('🧯', 'LOG', '失敗のログを Err-o-RoadRunner の triage で調べる（✅ FOUND・❔ NOT FOUND・💡 HINT。ページの中で）。JUnit は 🧾 テスト結果で前回と比べられる',
                ('/triage Traceback (most recent call last):\n  File "app.py", line 3, in <module>\n    import numpy\n'
                 "ModuleNotFoundError: No module named 'numpy'",)),
-    'ask': ('🤖', 'TEXT', '小さな LLM に聞く（llama.cpp をページの中で。初回だけモデルを読む）。質問が名指すリポジトリの要約・台帳の概念と直前の 🧯 を添え、'
-                          '⚖️ Jev が選んだ 🔌 MCP の道具をモデルが呼ぶ（渡した道具と型の合う引数だけ）', ('/ask オントロジーの台帳はどのリポジトリにある？',)),
+    'ask': ('🤖', '[--nli] TEXT', '小さな LLM に聞く（llama.cpp をページの中で。初回だけモデルを読む）。質問が名指すリポジトリの要約・台帳の概念と直前の 🧯 を添え、'
+                          '⚖️ Jev が選んだ 🔌 MCP の道具をモデルが呼ぶ。--nli で候補がないときだけ端末内の判定モデルを使う（初回約 470 MB）。', ('/ask オントロジーの台帳はどのリポジトリにある？',)),
 }
 # 🔧 This bot's read-only commands as tools of the page's MCP server (name → description, properties, required)
 CHAT_TOOLS = {
@@ -313,10 +313,9 @@ def _lab(fetch=None, base: str | None = None):
                     (root / name).write_text(text, encoding='utf-8')
                 sys.path.insert(0, str(root / 'src'))
             os.environ.setdefault('MARKDOWN_PY', md.__file__)       # 📝 its vendored markdown.py: the one this chat runs
-            from mcp_toolcall_lab import catalog, wikipedia_tool
+            from mcp_toolcall_lab import catalog, jev_router, wikipedia_tool
             from mcp_toolcall_lab.adapters import keyless, pokeapi
             from mcp_toolcall_lab.jev_backend import KeywordBackend
-            from mcp_toolcall_lab.jev_router import decide_route
         except Exception:
             _STATE['lab'] = False
             return False
@@ -330,7 +329,7 @@ def _lab(fetch=None, base: str | None = None):
                 raise wikipedia_tool.WikipediaFetchError(f'could not fetch {title!r} from {lang}.wikipedia.org: {exc}') from exc
         wikipedia_tool._fetch_extract_payload = mediawiki
         tree = Path(wikipedia_tool.__file__).resolve().parents[2]
-        _STATE['lab'] = {'catalog': catalog, 'pokeapi': pokeapi, 'keyless': keyless, 'router': KeywordBackend.from_path(), 'decide': decide_route,
+        _STATE['lab'] = {'catalog': catalog, 'pokeapi': pokeapi, 'keyless': keyless, 'router': KeywordBackend.from_path(), 'decide': jev_router.decide_route, 'jev': jev_router,
                          'tools': json.loads((tree / 'deploy/wikipedia-mcp/catalog.generated.json').read_text(encoding='utf-8'))['tools']}
     return _STATE['lab']
 
@@ -1110,13 +1109,29 @@ def grounding(question: str, index: dict | None = None, fetch=None, *, repos: in
             'files': [f'{n}/{p}' for n, p in hits], 'names': sorted(summaries or index.get('commits', {}), key=str.casefold)}
 
 
-def ask_messages(text: str, index: dict | None = None, fetch=None, place=None) -> str:
+def _ask_question(text: str) -> str:
+    return re.sub(r'^/ask\s*', '', text.strip(), flags=re.I) or 'こんにちは'
+
+
+def ask_nli_hypotheses(text: str, fetch=None) -> str:
+    """Request local inference only after keyword routing returned an empty list."""
+    lab = _lab(fetch)
+    jev = lab and lab['jev']
+    if not hasattr(jev, 'nli_hypotheses'):
+        return 'null'
+    if ask_route(_ask_question(text), fetch, trace=False)['offered']:
+        return '{}'
+    return json.dumps(jev.nli_hypotheses(FAMILIES | jev.NLI_KEYLESS_FAMILIES, server_tools(fetch)), ensure_ascii=False)
+
+
+def ask_messages(text: str, index: dict | None = None, fetch=None, place=None, nli_scores=None) -> str:
     """🤖 The chat messages /ask sends to the model (JSON): who it is, the commands, what ``grounding`` finds for the question and
     the last 🧯 triage. A new question starts a new 🔧 trail (``ask_call``) and asks ⚖️ Jev which tools to offer (``ask_route``)."""
-    question = re.sub(r'^/ask\s*', '', text.strip(), flags=re.I) or 'こんにちは'
+    question = _ask_question(text)
     found, here = grounding(question, index, fetch), _place(place)
     _STATE['calls'] = []
-    offered = ask_route(question, fetch)['offered']
+    scores = json.loads(nli_scores) if nli_scores else None
+    offered = ask_route(question, fetch, nli_scores=scores)['offered']
     lines = lambda title, rows: f'\n{title}:\n' + '\n'.join(f'- {row}' for row in rows) if rows else ''
     system = ('あなたは myon-bioinformatics のポートフォリオにある横断チャットの案内役。日本語で、短く、Markdown で答える。'
               '下の資料にあることを根拠にし、分からないことは分からないと言う。索引にない情報の有無は断定しない。道具はコマンドで: '
@@ -1133,7 +1148,7 @@ def ask_messages(text: str, index: dict | None = None, fetch=None, place=None) -
     return json.dumps([{'role': 'system', 'content': system}, {'role': 'user', 'content': question}], ensure_ascii=False)
 
 
-def ask_route(question: str, fetch=None) -> dict:
+def ask_route(question: str, fetch=None, *, nli_scores=None, trace: bool = True) -> dict:
     """⚖️ Jev (the lab's keyword router, ``decide_route``) on the question: which of the server's tools /ask offers — one family's
     when it is confident, none when it is confident no tool is needed, else every tool. A keyless API whose ``cues`` (the lab's
     ``keyless.TOOLS``) the question names joins them, and alone stands in for none or every tool (Jev has no family for it). The
@@ -1149,8 +1164,13 @@ def ask_route(question: str, fetch=None) -> dict:
         chosen = [t for t in tools if t in FAMILIES[family]] if family in FAMILIES and family != 'none' else None
         row = {**decision, 'offered': list(dict.fromkeys([*(chosen or []), *cued])) if chosen or cued else [] if family == 'none' else tools}
     row['cued'] = cued
-    _trace('jev/route_decision', question=question, **row)
-    _STATE['route'] = row
+    if lab and nli_scores is not None and not row['offered']:
+        jev = lab['jev']
+        if hasattr(jev, 'apply_nli'):
+            row = jev.apply_nli(row, nli_scores, FAMILIES | jev.NLI_KEYLESS_FAMILIES, tools)
+    if trace:
+        _trace('jev/route_decision', question=question, **row)
+        _STATE['route'] = row
     return row
 
 
@@ -1191,14 +1211,17 @@ def ask_call(name: str, arguments, index: dict | None = None, fetch=None) -> str
                       ensure_ascii=False)
 
 
-def ask_html(output: str, tokens: int, seconds: float, *, threads: int = 1, webgpu: bool = False) -> str:
+def ask_html(output: str, tokens: int, seconds: float, *, threads: int = 1, webgpu: bool = False, nli_failed: bool = False) -> str:
     """🤖 The model's answer as HTML: ⚖️ the tools Jev offered, the 🔧 calls the model made (✅ ran, ❌ refused), its reasoning (if
     it wrote any) quoted as 💭, the answer, what produced it and how fast."""
     parts = md.split_reasoning(output)
     thought = '\n'.join(parts['reasoning']).strip()
     route = _STATE['route'] or {}
-    trail = (f'⚖️ Jev {route.get("tool_family") if not route.get("fallback_reason") else "⏸ " + route["fallback_reason"]} → '
+    judge = 'NLI' if route.get('prob_source') == 'nli' else 'Jev'
+    trail = (f'⚖️ {judge} {route.get("tool_family") if not route.get("fallback_reason") else "⏸ " + route["fallback_reason"]} → '
              + (' · '.join(f'`{t}`' for t in route['offered']) or '道具なし') + '  \n' if route else '')
+    if nli_failed:
+        trail += '⚠️ 判定モデルを使えなかったため、通常の道具選択で続けました。  \n'
     trail += ''.join(f'🔧 {"✅" if c["ok"] else "❌"} `{c["call"]}`  \n' for c in _STATE['calls'])
     answer = (trail + '\n' if trail else '') + ('> 💭 ' + thought.replace('\n', '\n> ') + '\n\n' if thought else '') + (parts['answer'].strip() or '…')
     speed = f'{tokens / seconds:.1f} tok/s' if seconds > 0 else ''
