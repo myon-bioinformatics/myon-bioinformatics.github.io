@@ -1029,7 +1029,7 @@ def chat_script(ui, page: str, path: str = 'tools/index.html') -> str:
     config = {'runtime': _chat().RUNTIME, 'index': at(CHAT + 'index.json'), 'base': at(CHAT) + '/', 'sources': at(CHAT_SOURCES),
               'nli': at(ASSET_BASE + 'js/nli-judge.js')}
     data = json.dumps(config, ensure_ascii=False).replace('<', '\\u003c')
-    wide = '@media(min-width:960px){.ui-chrome [data-menu=chat] .ui-world-panel{width:min(560px,calc(100vw - 88px))}}'   # 📐 room for a table or a diagram
+    wide = '@media not all and (max-width:960px){.ui-chrome [data-menu=chat] .ui-world-panel{width:min(560px,calc(100vw - 88px))}}'   # 📐 room for a table or a diagram
     client = '"./vendor/web-ui/js/async-task.js"'                                   # CHAT_JS is written for the screen (tools/)
     if CHAT_JS.count(client) != 1:
         raise ValueError('the chat script imports the worker client once')

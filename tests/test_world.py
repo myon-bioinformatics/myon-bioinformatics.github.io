@@ -575,7 +575,8 @@ def test_the_shell_asks_the_network_for_nothing():
     module = W.SHELL_JS
     for word in ("fetch(", "XMLHttpRequest", "sendBeacon", "WebSocket", "sessionStorage", "indexedDB", "cookie", "navigator.", "import("):
         assert word not in module, word
-    assert sorted(set(re.findall(r"localStorage\.(\w+)", module))) == ["getItem", "setItem"]
+    keep = re.search(r"function keeper\(key\)\{.*?\]\}", W.WORLD_JS, re.S)       # 💾 it keeps through PSWB's keeper, the one way to
+    assert keep and "keeper(" in module and not re.search(r"localStorage|\b(?:get|set|remove)Item\(", module.replace(keep[0], ""))   # keep a value
     assert W.WORLD_JS.count(module) == 1                                       # every world runs the very same shell
 
 
@@ -1793,7 +1794,9 @@ class WorldPageTests(unittest.TestCase):
         self.assertEqual(W.WORLD_JS.count("getUserMedia"), 1)
         for word in ("canvas", "drawImage", "FileReader", "ImageCapture", "MediaRecorder", "toDataURL", "toBlob", "createImageBitmap", "arrayBuffer", "readAsDataURL"):
             self.assertTrue(word not in W.WORLD_JS, word)
-        self.assertEqual(sorted(re.findall(r"localStorage\.(\w+)", W.WORLD_JS)), ["getItem", "setItem"])
+        keep = re.search(r"function keeper\(key\)\{.*?\]\}", W.WORLD_JS, re.S)   # 💾 only through PSWB's keeper (one copy of it)
+        self.assertEqual(len(re.findall(r"function keeper\(key\)", W.WORLD_JS)), 1)
+        self.assertFalse(re.search(r"localStorage\.|\b(?:get|set|remove)Item\(", W.WORLD_JS.replace(keep[0], "").replace(W.WORLD_RPG_JS, "")))
         self.assertEqual(sorted(set(re.findall(r"save\(\{(\w+)", W.WORLD_JS))), ["alpha", "bag", "fav", "lang", "names"])  # only these five fields are written
         self.assertIn("'ui-world:'+el.id", W.WORLD_JS)
         self.assertEqual(W.WORLD_JS.count("fetch("), 1)
