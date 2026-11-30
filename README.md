@@ -95,7 +95,7 @@ proxy. The link target remains the stable `/evidence/latest/desktop.png` URL.
 | 🌡️ ヒートマップ | 数値行列か Plotly の heatmap を貼って描き、SVG・PNG・シーン JSON に。シーンは工房で編集できる。 | DRAgoWing | [開く](https://myon-bioinformatics.github.io/tools/#heatmap) · [📽️ 工房で編集](https://myon-bioinformatics.github.io/tools/#slide-studio) |
 | 🧾 テスト結果 | JUnit の結果を読み、前回と比べて新規・再発・解消を分ける。🧯 で失敗をチャットの /triage へ。結果は送らない。 | このサイト | [開く](https://myon-bioinformatics.github.io/tools/#test-report) |
 | 💬 横断チャット | Markdown・ASCII アート・圧縮・JSON 索引・🧯 triage・🔌 MCP を Python で。🤖 LLM も呼ぶ。 | このサイト | [開く](https://myon-bioinformatics.github.io/tools/#chat) |
-| 🧭 統合運用 | リポジトリ横断の運用ダッシュボード：CI の失敗・競合・未解決レビュー、監査と依存、実行手順、記録と差分。 | myon-bioinformatics | [開く](https://myon-bioinformatics.github.io/myon-bioinformatics/) |
+| 🧭 統合運用 | CI の優先確認から依存・実行手順、公開後の差分まで、スライドで確認。 | このサイト | [開く](https://myon-bioinformatics.github.io/tools/#operations) |
 | 🎞 GIF工房 | 手持ちの画像を並べて GIF に。端末の中で完結し、画像はどこにも送らず保存もしない。 | このサイト | [開く](https://myon-bioinformatics.github.io/tools/#gif) |
 | 🌊 流れの実験室 | 📜 TTL の槽と管を 🐍 FFSS が流す実験台（💧🪙💴🍜🧠・2D / 3D）と、FFSS の全場面・DRAgoWing の全図。 | このサイト | [開く](https://myon-bioinformatics.github.io/tools/#flow) |
 | 🧠 リポジトリ地図 | どのリポジトリがどのファイルを写して使うか。vendor.lock.json と Aoi の subtree から公開ごとに描き直す。 | このサイト | [開く](https://myon-bioinformatics.github.io/tools/#repo-map) |
@@ -307,7 +307,8 @@ add_site_chrome(page, 'index.html', {'🔗': {'label': 'リンク', 'label_en': 
 
 ### 🎥 Tools カードの動く見本と 🗓️ 週次ノート
 
-- 🎥 🧰 Tools の各カードにも、🚀 Projects のカードと同じ動く見本（GIF）が付きます。絵を押すと、その道具が開きます（🧭 統合運用のような別リポジトリのページも同じ）。絵があるカードでは、文字のリンクは開き先が複数ある（似た道具が並ぶ）カードにだけ残します。公開のたびに `--record-samples` が、いま公開中の道具のページを撮ります（`media/pages/tools/<id>.gif`）。開き先が複数あるカードは、開き先ごとに 1 コマです。🪐 仮想・拡張エリアは手書きの一覧を持ちません。開き先は `scripts/world_shell.py` の `SPACES`（「開く」が最初の空間＝村）と、`scripts/world.py` で `real` の付いた階（📷 カメラの映像を背景にする AR。村の「実空間×仮想」）で、説明の絵文字も 🌐 の訳語（`WORLD_TEXT`）もそこから取ります。空間や階を足せば、カードのリンク・🚪 の行・見本のコマも増えます。最初に選択を求めるページは、カードの `tap` に書いた場所を押してから撮ります（ワールドの絵文字選び）。ページを開けなかったカードには、名前と 🎥 ⏳ のかわりの絵を付け、どのカードも同じ形にそろえます。
+- 🎥 🧰 Tools の各カードにも、🚀 Projects のカードと同じ動く見本（GIF）が付きます。絵を押すと、その道具が開きます。絵があるカードでは、文字のリンクは開き先が複数ある（似た道具が並ぶ）カードにだけ残します。公開のたびに `--record-samples` が、いま公開中の道具のページを撮ります（`media/pages/tools/<id>.gif`）。開き先が複数あるカードは、開き先ごとに 1 コマです。🪐 仮想・拡張エリアは手書きの一覧を持ちません。開き先は `scripts/world_shell.py` の `SPACES`（「開く」が最初の空間＝村）と、`scripts/world.py` で `real` の付いた階（📷 カメラの映像を背景にする AR。村の「実空間×仮想」）で、説明の絵文字も 🌐 の訳語（`WORLD_TEXT`）もそこから取ります。空間や階を足せば、カードのリンク・🚪 の行・見本のコマも増えます。最初に選択を求めるページは、カードの `tap` に書いた場所を押してから撮ります（ワールドの絵文字選び）。ページを開けなかったカードには、名前と 🎥 ⏳ のかわりの絵を付け、どのカードも同じ形にそろえます。
+- 🧭 統合運用は `docs/operations.md` の各見出しを 1 枚のスライドとして `tools/#operations` に表示します。
 - 🗓️ 週次ノートは `docs/weekly-view.md`（ふつうの Markdown）です。前の週（月〜日、日本時間）にマージした PR を、毎日の Update repos API が月曜に書き直します（`scripts/repos_catalog.py --weekly`、GitHub の REST 検索）。
 - 📊 ビルド時に markdown.py で HTML にし、表の数値だけの列は棒にします（`table_bars`、JS なし）。別の `.md` を載せるときは `site.config.json` の `documents` に 1 行足します。
 

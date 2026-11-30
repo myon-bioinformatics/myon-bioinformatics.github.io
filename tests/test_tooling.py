@@ -348,7 +348,7 @@ def test_refresh_and_cli_output_are_reproducible(tmp_path):
     root = tmp_path / 'source'
     for relative in (
         'pyproject.toml', 'profile.json', 'site.config.json', 'services.json', 'projects.json',
-        'api/repos.json', 'docs/weekly-view.md',
+        'api/repos.json', 'docs/weekly-view.md', 'docs/operations.md',                         # 🧭 the operations deck's source
         'scripts/project_pages.py', 'scripts/front_page.py', 'scripts/map_tool.py',
         'scripts/london-dragon.json', 'scripts/chat.py',
         'scripts/listen_lab.py', 'vendor/sakanalytics.py', 'vendor/dragowing/dragowing.py',   # 🎧 the listen card's maker and what it loads

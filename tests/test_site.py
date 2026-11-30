@@ -63,9 +63,8 @@ def test_format_lab_builds_the_markdown_workbench_with_its_relative_files():
 
 EXPECTED_PAGES = {
     "https://myon-bioinformatics.github.io/PySaiyanWeBoo/",
-    # Other repositories' Pages (each checked to load on 2026-11-13): the operations dashboard, usage guides.
+    # Other repositories' Pages (each checked to load on 2026-11-13): usage guides.
     "https://myon-bioinformatics.github.io/markdown/",
-    "https://myon-bioinformatics.github.io/myon-bioinformatics/",
     *(f"https://myon-bioinformatics.github.io/{name}/" for name in
       ("Aoi", "NagoyAction", "FluidFullSpeedSimulation", "xprobe", "gh_identity", "yourself", "cli_args", "ascii_artist")),
 }
@@ -235,7 +234,7 @@ def test_a_tools_card_shows_its_moving_sample_and_the_picture_opens_the_tool(tmp
     assert everything.count("<a href=") == sum(len(card["links"]) for card in several)
     assert ('<h3 id="gif">🎞 GIF工房</h3><a class="project-sample" href="./tools/#gif"><img src="./media/pages/tools/gif.gif" '
             'alt="🎥 🎞 GIF工房" loading="lazy" width="240" height="456"></a><p>') in cards
-    assert '<a class="project-sample" href="https://myon-bioinformatics.github.io/myon-bioinformatics/"><img src="./media/pages/tools/operations.gif"' in cards
+    assert '<a class="project-sample" href="./tools/#operations"><img src="./media/pages/tools/operations.gif"' in cards
     samples = PAGES.tools_samples()                                              # what --record-samples opens: every page of the card, on the site
     assert list(samples) == [f"tools/{key}" for key in ids] and samples["tools/gif"] == (["https://myon-bioinformatics.github.io/tools/#gif"], "🎞 GIF工房")
     assert all(url.startswith("https://myon-bioinformatics.github.io/") for urls, _ in samples.values() for url in urls)
@@ -571,9 +570,6 @@ def test_the_screen_carries_the_site_chrome_once_and_every_door_is_a_panel():
         rows = [(place['href'], place['id']) for place in PAGES.tools_places(prefix)]                      # 🚪 every tool
         assert len(rows) == len({fav for _, fav in rows}) >= len(cards), name
         for href, fav in rows:
-            if href.startswith('https://'):
-                assert href == 'https://myon-bioinformatics.github.io/myon-bioinformatics/', href      # 🧭 another repository's Pages
-                continue
             path = urlparse(href).path
             target = (SITE / name).parent / path
             assert (target / 'index.html' if path.endswith('/') else target).resolve().is_file(), (name, href)
