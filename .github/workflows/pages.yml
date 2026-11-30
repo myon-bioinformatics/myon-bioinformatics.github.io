@@ -181,7 +181,8 @@ jobs:
           STUDIO_ORIGIN: http://127.0.0.1:8000
           STUDIO_CLIPBOARD_EVIDENCE: build/studio-clipboard
         run: |
-          uv run --locked --only-group docker-test --only-group samples python -m playwright install --with-deps ${STUDIO_BROWSERS//,/ }
+          IFS=, read -ra engines <<< "$STUDIO_BROWSERS"
+          uv run --locked --only-group docker-test --only-group samples python -m playwright install --with-deps "${engines[@]}"
           uv run --locked --only-group docker-test --only-group samples python -m pytest tests/studio_routes_browser.py -q -rs -k takes_the_clipboard
 
       - name: Preserve studio clipboard browser evidence
