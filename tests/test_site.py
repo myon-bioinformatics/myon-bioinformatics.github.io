@@ -745,7 +745,8 @@ def test_chat_worker_recovers_after_failure_and_releases_page_resources(tmp_path
         pytest.skip("Node is required for the worker lifecycle contract")
     shared = tmp_path / "vendor/web-ui/js"
     shared.mkdir(parents=True)
-    shutil.copyfile(SITE / PAGES.ASSET_BASE / "js/async-task.js", shared / "async-task.js")
+    for filename in ("async-task.js", "local-model.js"):
+        shutil.copyfile(SITE / PAGES.ASSET_BASE / "js" / filename, shared / filename)
     (tmp_path / "chat.mjs").write_text(PAGES.CHAT_JS, encoding="utf-8")
     script = tmp_path / "check.mjs"
     script.write_text(r'''
@@ -818,6 +819,12 @@ def test_chat_in_chromium_is_shared_by_the_front_page_header():
         'nli': PAGES.ASSET_BASE + 'js/nli-judge.js'}
     client = f'./{PAGES.ASSET_BASE}js/async-task.js'
     assert f'import {{pythonRoom}} from "{client}"' in front and (SITE / client).is_file()
+    model_module = f'./{PAGES.ASSET_BASE}js/local-model.js'
+    assert front.count(f'import {{createLocalModel}} from "{model_module}";') == 1
+    assert (SITE / model_module).is_file()
+    screen = (SITE / 'tools/index.html').read_text(encoding='utf-8')
+    assert screen.count(PAGES.MODEL_IMPORT) == 2  # header chat and the world use the same generated module
+    assert 'function localModel(' not in front and 'function localModel(' not in screen
     assert front.count(PAGES.CHAT_JS.partition('\n')[2] + '</script></body>') == 1                    # the screen's script, but for that address
 
     class Quiet(SimpleHTTPRequestHandler):

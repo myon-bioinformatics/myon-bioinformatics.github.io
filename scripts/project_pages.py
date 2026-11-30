@@ -44,7 +44,7 @@ from urllib.parse import urljoin, urlsplit, urlunsplit
 ROOT = Path(__file__).resolve().parents[1]
 ASSET_BASE = 'tools/vendor/web-ui/'
 # 📄 HTML import now shares core.css through the pinned provider's html_import_files contract.
-ASSETS = ('js/navigation.js', 'js/ui.js', 'js/records.js', 'js/current-item.js', 'js/coordinates.js', 'js/async-task.js', 'js/nli-judge.js')   # 📜 the modules a page or a tool imports
+ASSETS = ('js/navigation.js', 'js/ui.js', 'js/records.js', 'js/current-item.js', 'js/coordinates.js', 'js/async-task.js', 'js/nli-judge.js', 'js/local-model.js')   # 📜 the modules a page or a tool imports
 # 🎨 one sheet per page: the top's core.css (tokens, base, components, modern), the Tools screen's bundle.css (every sheet)
 STYLESHEET_BUNDLES = {'css/bundle.css': 'bundled_css', 'css/core.css': 'core_css'}
 DISTRIBUTION = 'pysaiyanweboo'
@@ -136,7 +136,7 @@ def world_page(ui) -> str:
     # Focus may warm the runtime, but only a submitted question may load the model.
     warm = ("document.addEventListener('focusin',e=>{"
             "if(e.target.matches?.('input[aria-label=\"話しかける\"]'))worldAnswer.warmRuntime()});\n")
-    dialogue = WLLAMA_JS + f'\nconst worldAnswer = localModel({json.dumps(runtime)});\n' + warm
+    dialogue = MODEL_IMPORT + f'\nconst worldAnswer = createLocalModel({json.dumps(runtime)});\n' + warm
     dragon_png, dragon_grid = ('./' + path.removeprefix('tools/') for path in DRAGON_ASSETS)
     page = shell.document(ui, _world(), maps, css, js, dialogue,
                           dragon_png=dragon_png, dragon_grid=dragon_grid, site_words=tools_words())
@@ -797,54 +797,9 @@ _CHAT_SLOT = '💬chat-slot'
 CHAT_CSS = '.ui-step [data-chat-say]{margin-top:8px}'    # 📇 the index's "💬 送る"; the chat itself is PySaiyanWeBoo's (chat.css)
 # 💬 the page's part of the chat: the bubbles, Enter, chips and 😀 reactions are PySaiyanWeBoo's chat component (chat.js, pswbChat);
 # here are only the bot (chat.py in Pyodide), 🤖 /ask (wllama) and the index's buttons
-WLLAMA_JS = r"""
-function localModel(runtime){
- let llm=null,busy=false;
- // Only an actual question loads the model; concurrent generation is already guarded by busy.
- const wasm=runtime.wllama+"wasm/wllama.wasm",lib=()=>import(runtime.wllama+"index.js"),
-  load=async show=>{
-    show("⏳ 🤖 llama.cpp…",{});             // show(text, gauge): {} at work, {value, max} how far — only while it loads
-    const {Wllama}=await lib(),engine=new Wllama({default:wasm});
-    try{
-     await engine.loadModelFromUrl(runtime.model,{n_ctx:2048,progressCallback:({loaded,total})=>
-      show(`⏳ 🤖 ${total?Math.round(100*loaded/total):0}% · ${Math.round(loaded/2**20)} / ${Math.round(total/2**20)} MB`,{value:loaded,max:total})});
-    }catch(error){await engine.exit?.();throw error}
-    return llm=engine;
-  };
- // 🔧 tools {list, call}: first the model may call the advertised tools (call(name, arguments) → {result}); their results join the talk
- const generate=async(messages,show,limit=256,tools=null)=>{
-  if(busy)throw new Error("生成中です");
-  busy=true;
-  try{
-   if(!llm)await load(show);
-   let output="",tokens=0;
-   const start=performance.now(),quiet={temperature:0.3,chat_template_kwargs:{enable_thinking:false}};
-   const info=llm.getLoadedContextInfo?.()??{};
-   if(tools?.list.length&&Math.min(info.n_ctx??0,info.n_ctx_train||info.n_ctx||0)>=2048){   // 🔧 tools need the room; a small model answers as before
-    let message={};
-    try{const first=await llm.createChatCompletion({messages,tools:tools.list,tool_choice:"auto",max_tokens:limit,...quiet});
-     message=first.choices?.[0]?.message??{};tokens+=first.usage?.completion_tokens??0}catch{}   // ⏸ no tool pass: answer as before
-    const calls=message.tool_calls??[];
-    if(!calls.length&&message.content){output=message.content;show(output);return {output,tokens,seconds:(performance.now()-start)/1000,llm}}
-    if(calls.length){messages=[...messages,{role:"assistant",content:message.content??"",tool_calls:calls}];
-     for(const call of calls)messages.push({role:"tool",tool_call_id:call.id,content:(await tools.call(call.function.name,call.function.arguments)).result});
-     Object.assign(quiet,{tools:tools.list,tool_choice:"none"})}
-   }
-   await llm.createChatCompletion({messages,max_tokens:limit,...quiet,stream:true,onData:chunk=>{
-     output+=chunk.choices?.[0]?.delta?.content??"";tokens++;show(output);
-    }});
-   return {output,tokens,seconds:(performance.now()-start)/1000,llm};
-  }finally{busy=false}
- };
- // Warming the runtime cannot invoke loadModelFromUrl, even when the browser has cached a model.
- const frugal=()=>{const line=navigator.connection;return !!line&&(line.saveData||/(^|-)[23]g$/.test(line.effectiveType||""))};
- generate.warmRuntime=()=>{if(!llm&&!busy&&!frugal()){lib().catch(()=>{});fetch(wasm).catch(()=>{})}};
- generate.frugal=frugal;
- return generate;
-}
-"""
+MODEL_IMPORT = 'import {createLocalModel} from "./vendor/web-ui/js/local-model.js";'
 
-CHAT_JS = 'import {pythonRoom} from "./vendor/web-ui/js/async-task.js";\n' + WLLAMA_JS + r"""const $ = (s) => document.querySelector(s);
+CHAT_JS = ('import {pythonRoom} from "./vendor/web-ui/js/async-task.js"; ' + MODEL_IMPORT + '\n') + r"""const $ = (s) => document.querySelector(s);
 const cfg = JSON.parse($("#chat-config").textContent);
 // 💬 The chat is the header's (PySaiyanWeBoo's chrome, a tool of kind chat): it opens beside whichever tool is in view, and stays open.
 const talk = $(".ui-chrome [data-menu=chat]"), [chat] = pswbChat.bindChat(talk);
@@ -864,7 +819,7 @@ const python = async (name, args = [], kwargs) => {
   await boot();
   return room.call(name, args, kwargs);
 };
-const generateAnswer=localModel(cfg.runtime);
+const generateAnswer=createLocalModel(cfg.runtime);
 let nliJudge;
 async function judgeAsk(text,reply){
  const hypotheses = JSON.parse(await python("ask_nli_hypotheses",[text]));
@@ -1054,16 +1009,18 @@ def chat_tool() -> dict:
 
 def chat_script(ui, page: str, path: str = 'tools/index.html') -> str:
     """💬 What answers in the header's chat, on both pages of the site (``path``: the screen, or ``index.html``): where 🐍 chat.py, its
-    index and the shared worker client are from there, and CHAT_JS."""
+    index, shared Python room and the browser model factory are from there, and CHAT_JS."""
     at = lambda target: posixpath.relpath(target, posixpath.dirname(path) or '.')
     config = {'runtime': _chat().RUNTIME, 'index': at(CHAT + 'index.json'), 'base': at(CHAT) + '/', 'sources': at(CHAT_SOURCES),
               'nli': at(ASSET_BASE + 'js/nli-judge.js')}
     data = json.dumps(config, ensure_ascii=False).replace('<', '\\u003c')
     wide = '@media not all and (max-width:960px){.ui-chrome [data-menu=chat] .ui-world-panel{width:min(560px,calc(100vw - 88px))}}'   # 📐 room for a table or a diagram
-    client = '"./vendor/web-ui/js/async-task.js"'                                   # CHAT_JS is written for the screen (tools/)
-    if CHAT_JS.count(client) != 1:
-        raise ValueError('the chat script imports the worker client once')
-    script = CHAT_JS.replace(client, f'"./{at(ASSET_BASE + "js/async-task.js")}"', 1)
+    script = CHAT_JS
+    for module in ('js/async-task.js', 'js/local-model.js'):
+        marker = f'"./vendor/web-ui/{module}"'    # CHAT_JS starts from the Tools page
+        if script.count(marker) != 1:
+            raise ValueError(f'the chat script must import {module} exactly once')
+        script = script.replace(marker, f'"./{at(ASSET_BASE + module)}"', 1)
     return ui.add_part(page, {'html': f'<script type="application/json" id="chat-config">{data}</script>', 'css': wide, 'js': script})
 
 

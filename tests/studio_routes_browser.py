@@ -1,13 +1,17 @@
 """Chromium smoke for Ironmate's generated studios as the one screen's framed panels (tools/#slide-studio and #browser-tools)."""
+import base64
 import functools
+import importlib.metadata
 import importlib.util
 import json
+import os
 import re
 import struct
 import subprocess
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 import threading
+from urllib.parse import urlsplit
 import zipfile
 import zlib
 from xml.etree import ElementTree
@@ -45,11 +49,16 @@ def studio_origin(tmp_path_factory):
 
 
 @pytest.fixture(scope="module")
-def browser():
-    with sync_playwright() as playwright:
-        browser = playwright.chromium.launch(channel="chromium")
-        yield browser
-        browser.close()
+def playwright():
+    with sync_playwright() as running:                                               # one Playwright for the file: Chromium and the engines below
+        yield running
+
+
+@pytest.fixture(scope="module")
+def browser(playwright):
+    browser = playwright.chromium.launch(channel="chromium")
+    yield browser
+    browser.close()
 
 
 def _page(browser, origin, *, mobile=False):
@@ -62,16 +71,28 @@ def _page(browser, origin, *, mobile=False):
     return page
 
 
-def _fixture_png():
-    def chunk(kind, data):
-        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+def _chunk(kind, data):
+    return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
 
+
+def _fixture_png():
     row = b"\x00" + b"\xff\x00\x00" * 9 + b"\x00\x00\xff" * 10
     return (
         b"\x89PNG\r\n\x1a\n"
-        + chunk(b"IHDR", struct.pack(">IIBBBBB", 19, 13, 8, 2, 0, 0, 0))
-        + chunk(b"IDAT", zlib.compress(row * 13))
-        + chunk(b"IEND", b"")
+        + _chunk(b"IHDR", struct.pack(">IIBBBBB", 19, 13, 8, 2, 0, 0, 0))
+        + _chunk(b"IDAT", zlib.compress(row * 13))
+        + _chunk(b"IEND", b"")
+    )
+
+
+def _rgba_png(width, height, rgba=(255, 0, 0, 255)):
+    """🖼️ An RGBA PNG written here, not by a browser: one row repeated, its pixels taking the colours in turn (alpha included)."""
+    row = b"\x00" + bytes(rgba[i % len(rgba)] for i in range(width * 4))
+    return (
+        b"\x89PNG\r\n\x1a\n"
+        + _chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 6, 0, 0, 0))
+        + _chunk(b"IDAT", zlib.compress(row * height))
+        + _chunk(b"IEND", b"")
     )
 
 
@@ -279,3 +300,272 @@ def test_the_screens_header_carries_the_studio_switch_and_colours(browser, studi
         expect(rows).to_have_count(0)
     finally:
         page.context.close()
+
+
+_PIXELS = [255, 0, 0, 255, 0, 255, 0, 128, 0, 0, 0, 0]   # red, half-alpha green, transparent
+# 📋 A Clipboard API double the page is given: readText / read / getType fail with the DOMException a config names, or hand back
+# the items it lists (a format may claim to be over 32 MiB); clipboardCalls counts every call.
+_CLIPBOARD_DOUBLE = """config => {
+  window.clipboardCalls = { read: 0, readText: 0, getType: 0, arrayBuffer: 0 };
+  const fail = name => { throw new DOMException("injected clipboard failure", name); };
+  const clipboard = {};
+  if (!config.noText) clipboard.readText = async () => {
+    clipboardCalls.readText++; if (config.textError) fail(config.textError); return config.text || "";
+  };
+  if (!config.noRead) clipboard.read = async () => {
+    clipboardCalls.read++; if (config.readError) fail(config.readError);
+    return (config.items || []).map(item => ({
+      types: item.formats.map(f => f.type),
+      getType: async type => {
+        clipboardCalls.getType++;
+        const format = item.formats.find(f => f.type === type);
+        if (format.error) fail(format.error);
+        const blob = new Blob([Uint8Array.from(atob(format.base64 || ""), c => c.charCodeAt(0))], { type });
+        if (format.oversized) Object.defineProperty(blob, "size", { value: 32 * 1024 * 1024 + 1 });
+        const read = blob.arrayBuffer.bind(blob);
+        blob.arrayBuffer = () => { clipboardCalls.arrayBuffer++; return read(); };
+        return blob;
+      },
+    }));
+  };
+  Object.defineProperty(navigator, "clipboard", { configurable: true, value: config.absent ? undefined : clipboard });
+}"""
+_LAST_PICTURE = """async () => {
+  const layer = IronmateSlideStudio.deck.slides[IronmateSlideStudio.active].layers.at(-1);
+  const img = new Image(); img.src = layer.src; await img.decode();
+  const cv = document.createElement("canvas"); cv.width = img.width; cv.height = img.height;
+  const ctx = cv.getContext("2d"); ctx.drawImage(img, 0, 0);
+  return { width: img.width, height: img.height, pixels: [...ctx.getImageData(0, 0, cv.width, cv.height).data] };
+}"""
+_DROP = """({types, image}) => {
+  const transfer = new DataTransfer();
+  const bytes = Uint8Array.from(atob(image), c => c.charCodeAt(0));
+  for (const type of types) transfer.items.add(new File([bytes], "drop.png", {type}));
+  const event = new Event("drop", {bubbles: true, cancelable: true});
+  Object.defineProperty(event, "dataTransfer", {value: transfer});
+  document.querySelector("#slides-stage").dispatchEvent(event);
+  if (!event.defaultPrevented) throw Error("file drop was not handled");
+}"""
+
+
+@pytest.mark.parametrize("engine", os.environ.get("STUDIO_BROWSERS", "chromium").split(","))
+def test_the_slide_editor_takes_the_clipboard_files_and_pictures(engine, playwright, request, tmp_path):
+    """📋 The hosted slide editor's ways in (📥 クリップボード, a dropped file, 📥 画像 / カメラ): each either imports the picture,
+    pixel for pixel, or keeps the deck as it was and says why (data-error, data-code) or opens the manual paste. The Clipboard API is
+    a double (above) over the real UI and codecs; Chromium also writes and reads the real one. No phone, OS picker or camera.
+    On Pages (pages.yml) STUDIO_ORIGIN is the staged site and STUDIO_BROWSERS adds Firefox and WebKit; otherwise this file's site.
+    Evidence (a screenshot and a JSON of the checks per engine) goes to STUDIO_CLIPBOARD_EVIDENCE."""
+    assert engine in {"chromium", "firefox", "webkit"}, engine
+    origin = os.environ.get("STUDIO_ORIGIN") or request.getfixturevalue("studio_origin")
+    output = Path(os.environ.get("STUDIO_CLIPBOARD_EVIDENCE") or tmp_path)
+    output.mkdir(parents=True, exist_ok=True)
+    image = base64.b64encode(_rgba_png(3, 1, _PIXELS)).decode()
+    green = base64.b64encode(_rgba_png(1, 1, (0, 255, 0, 255))).decode()
+    uri = "data:image/png;base64," + image
+
+    def binary(data=image, kind="image/png"):
+        return {"formats": [{"type": kind, "base64": data}]}
+
+    own = {"channel": "chromium"} if engine == "chromium" else {}
+    if engine == "chromium" and os.environ.get("STUDIO_CHROME"):
+        own = {"executable_path": os.environ["STUDIO_CHROME"]}
+    browser = getattr(playwright, engine).launch(**own)
+    try:
+        host = browser.new_page()
+        host.set_default_timeout(10000)
+        errors, remote, checks = [], [], []
+        host.on("pageerror", lambda error: errors.append(error.message))
+        host.on("dialog", lambda dialog: dialog.accept())
+        page = _studio(host, origin, "slide-studio")
+        here = urlsplit(origin)[:2]
+        host.on("request", lambda sent: remote.append(sent.url) if sent.frame == page
+                and not re.match(r"(blob|data):", sent.url) and urlsplit(sent.url)[:2] != here else None)
+        page.wait_for_function("() => !!window.IronmateSlideStudio")
+
+        def layers():
+            return page.evaluate("() => IronmateSlideStudio.deck.slides[IronmateSlideStudio.active].layers.length")
+
+        def failed():
+            return page.evaluate("() => ({...document.querySelector('#slides-status').dataset})")   # {error, code}
+
+        def snapshot():
+            return page.evaluate("() => JSON.stringify(IronmateSlideStudio.deck)")
+
+        def reset():
+            page.evaluate("() => IronmateSlideStudio.act('new')")                 # 🆕 one blank page, the status cleared
+            assert layers() == 0
+
+        def scenario(name, config, code=None, expected=_PIXELS):
+            reset()
+            before = snapshot()
+            page.evaluate(_CLIPBOARD_DOUBLE, config)
+            page.evaluate("() => IronmateSlideStudio.act('clipboard')")           # 📥 クリップボード, awaited
+            dialog = page.locator("#slides-paste")
+            if code == "paste-dialog":
+                assert dialog.is_visible(), name + " opens the manual paste"
+                assert page.locator("#slides-paste-text").evaluate("el => el === document.activeElement"), name
+                assert snapshot() == before, name + " keeps the deck"
+                assert failed() == {"error": "false", "code": ""}, name
+                dialog.get_by_role("button", name="キャンセル").click()
+                assert not dialog.is_visible(), name
+                assert snapshot() == before, name + " cancel keeps the deck"
+            elif code:
+                assert failed() == {"error": "true", "code": code}, name
+                assert snapshot() == before, name + " keeps the deck"
+            else:
+                assert failed()["code"] == "", name
+                assert layers() == 1, name
+                if expected:
+                    assert page.evaluate(_LAST_PICTURE)["pixels"] == expected, name
+            checks.append(name)
+            return page.evaluate("() => clipboardCalls")
+
+        calls = scenario("ordinary-text-and-PNG", {"text": "これは普通のメモです", "items": [binary()]})
+        assert (calls["read"], calls["readText"]) == (1, 1)
+        scenario("base64-of-nonimage-and-PNG", {"text": base64.b64encode(b"ordinary text").decode(), "items": [binary()]})
+        assert scenario("image-Base64-wins-over-binary", {"text": uri, "items": [binary(green)]})["read"] == 0
+        scenario("raw-image-Base64", {"text": image, "noRead": True})
+        scenario("BOM-case-parameters-and-wrapping", {"text": "﻿ DATA:IMAGE/PNG;charset=utf-8;BASE64,\n" + image + "\n"})
+        calls = scenario("invalid-image-data-URI-does-not-import-stale-PNG", {"text": "data:image/png;base64,!!!", "items": [binary()]},
+                         "clipboard-invalid-image")
+        assert calls["read"] == 0
+        for name, text in (("truncated-raw-PNG-signature", "iVBORw0KGg"), ("truncated-PNG-URI-payload", "data:image/png;base64,iVBORw0KGg")):
+            calls = scenario(name + "-does-not-import-stale-PNG", {"text": text, "items": [binary(green)]}, "clipboard-invalid-image")
+            assert calls["read"] == 0, name
+        assert scenario("near-magic-note-falls-back-to-binary", {"text": "iVBORw0KG ordinary note", "items": [binary()]})["read"] == 1
+        scenario("invalid-image-URI-header", {"text": "data:image/png,abc", "items": [binary()]}, "clipboard-invalid-image")
+        scenario("MIME-mismatch-text", {"text": uri.replace("image/png", "image/jpeg"), "items": [binary()]}, "clipboard-invalid-image")
+        scenario("unsupported-image-URI", {"text": "data:image/gif;base64,R0lGODlh", "items": [binary()]}, "clipboard-invalid-image")
+        scenario("recognized-raw-image-with-invalid-padding", {"text": image + "=", "items": [binary()]}, "clipboard-invalid-image")
+        scenario("undecodable-image-text", {"text": "data:image/png;base64," + base64.b64encode(bytes.fromhex("89504e470d0a1a0a000000000000")).decode(),
+                                            "items": [binary()]}, "clipboard-invalid-image")
+        scenario("text-denied-image-readable", {"textError": "NotAllowedError", "items": [binary()]})
+        scenario("text-failed-image-readable", {"textError": "UnknownError", "items": [binary()]})
+        scenario("text-unsupported-image-readable", {"textError": "NotSupportedError", "items": [binary()]})
+        scenario("binary-only-API", {"noText": True, "items": [binary()]})
+        scenario("both-APIs-denied", {"textError": "NotAllowedError", "readError": "NotAllowedError"}, "paste-dialog")
+        scenario("normal-text-image-denied", {"text": "memo", "readError": "NotAllowedError"}, "paste-dialog")
+        scenario("security-error", {"noText": True, "readError": "SecurityError"}, "paste-dialog")
+        scenario("API-absent", {"absent": True}, "paste-dialog")
+        scenario("read-methods-absent", {"noText": True, "noRead": True}, "paste-dialog")
+        scenario("API-NotSupportedError", {"noText": True, "readError": "NotSupportedError"}, "paste-dialog")
+        scenario("API-other-failure", {"noText": True, "readError": "UnknownError"}, "paste-dialog")
+        scenario("text-only-no-image", {"text": "memo", "noRead": True}, "clipboard-no-image")
+        assert scenario("empty-clipboard", {}, "paste-dialog")["readText"] == 1, "readText is not asked twice"
+        scenario("nonimage-items", {"items": [{"formats": [{"type": "text/html"}]}]}, "paste-dialog")
+
+        reset()                                                                     # ✍️ the manual paste
+        page.evaluate("() => Object.defineProperty(navigator, 'clipboard', {configurable: true, value: undefined})")
+        page.evaluate("() => IronmateSlideStudio.act('clipboard')")
+        paste = page.locator("#slides-paste")
+        assert paste.evaluate("""async dialog => {                                  // a close event comes later, after it may be open again
+            const closed = new Promise(resolve => dialog.addEventListener("close", resolve, { once: true }));
+            dialog.close(); dialog.showModal();
+            const draft = dialog.querySelector("textarea"); draft.value = "new paste draft";
+            await closed;
+            return draft.value === "new paste draft";
+        }"""), "a queued close event must not clear the reopened dialog"
+        markdown = "# 東京 🧪\n\n本文\n\n ---\n\n---\n\n## 2枚目"                      # split_slides keeps an empty middle page
+        paste.locator("textarea").fill("data:text/markdown;charset=utf-8;base64," + base64.b64encode(markdown.encode()).decode())
+        paste.get_by_role("button", name="読み込む").click()
+        try:
+            paste.wait_for(state="hidden")
+        except Exception as cause:
+            diagnostic = page.evaluate("""() => ({app: document.querySelector("#slides-status").textContent,
+                dialog: document.querySelector("#slides-paste-status").textContent,
+                textareaLength: document.querySelector("#slides-paste-text").value.length,
+                pages: IronmateSlideStudio.deck.slides.length, focused: document.activeElement?.id})""")
+            raise AssertionError(f"the manual Markdown paste did not finish: {diagnostic} {errors}") from cause
+        assert page.evaluate("() => IronmateSlideStudio.deck.slides.map(slide => slide.layers[0]?.text || '')") == ["東京 🧪", "", "2枚目"]
+        checks.append("manual-clipboard-Markdown-empty-middle-slide")
+
+        scenario("later-item-after-getType-denial", {"items": [{"formats": [{"type": "image/png", "error": "NotAllowedError"}]}, binary()]})
+        scenario("later-format-after-corrupt-image", {"items": [{"formats": [{"type": "image/jpeg", "base64": image}, {"type": "image/png", "base64": image}]}]})
+        scenario("binary-MIME-mismatch", {"items": [binary(image, "image/jpeg")]}, "clipboard-invalid-image")
+        calls = scenario("binary-over-32MiB-before-arrayBuffer", {"items": [{"formats": [{"type": "image/png", "base64": image, "oversized": True}]}]},
+                         "clipboard-invalid-image")
+        assert calls["arrayBuffer"] == 0
+        limit = bytearray(32 * 1024 * 1024)                                         # the real decoded-byte ceiling: 32 MiB and +1
+        raw = base64.b64decode(image)
+        limit[:len(raw)] = raw
+        at_limit = base64.b64encode(limit).decode()
+        scenario("binary-exactly-32MiB", {"items": [binary(at_limit)]})
+        scenario("raw-Base64-exactly-32MiB", {"text": at_limit})
+        over = base64.b64encode(bytes(limit) + b"\0").decode()
+        scenario("raw-Base64-over-32MiB", {"text": over, "items": [binary()]}, "clipboard-invalid-image")
+        scenario("URI-Base64-over-32MiB", {"text": "data:image/png;base64," + over}, "clipboard-invalid-image")
+
+        reset()                                                                     # 🫳 a dropped file
+        page.evaluate(_DROP, {"types": ["image/png"], "image": image})
+        page.wait_for_function("() => IronmateSlideStudio.deck.slides[0].layers.length === 1")
+        assert page.evaluate(_LAST_PICTURE) == {"width": 3, "height": 1, "pixels": _PIXELS}
+        checks.append("drop-file-RGBA-dimensions")
+        before = snapshot()
+        page.evaluate(_DROP, {"types": ["image/jpeg"], "image": image})              # PNG bytes said to be JPEG
+        page.wait_for_function("() => document.querySelector('#slides-status').dataset.error === 'true'")
+        assert snapshot() == before
+        reset()
+        page.evaluate(_DROP, {"types": ["image/png", "image/png"], "image": image})  # two files: the first comes in
+        page.wait_for_function("() => IronmateSlideStudio.deck.slides[0].layers.length === 1")
+        checks.append("drop-rejects-wrong-MIME-and-takes-the-first-file")
+
+        for act, check in (("image", "image"), ("camera", "camera-image")):         # 📥 画像 / カメラ: the same strict import
+            chooser = f'#slides-toolbar [data-ui-file="{act}"]'
+            reset()
+            page.locator(chooser).set_input_files({"name": "rgba.png", "mimeType": "image/png", "buffer": raw})
+            page.wait_for_function("() => IronmateSlideStudio.deck.slides[0].layers.length === 1")
+            assert page.evaluate(_LAST_PICTURE) == {"width": 3, "height": 1, "pixels": _PIXELS}
+            checks.append(check + "-file-input-RGBA-dimensions")
+            before = snapshot()
+            page.evaluate("""chooser => { const input = document.querySelector(chooser);
+                Object.defineProperty(input, "files", { configurable: true, value: [] }); input.dispatchEvent(new Event("change")); }""", chooser)
+            assert snapshot() == before
+            checks.append(check + "-cancel-keeps-deck")
+            page.evaluate("chooser => delete document.querySelector(chooser).files", chooser)
+
+        for kind in ("image/jpeg", "image/webp"):                                   # the browser's own encoders and decoders
+            encoded = page.evaluate("""kind => { const cv = document.createElement("canvas"); cv.width = 3; cv.height = 2;
+                const ctx = cv.getContext("2d"); ctx.fillStyle = "#20a060"; ctx.fillRect(0, 0, 3, 2); return cv.toDataURL(kind); }""", kind)
+            assert encoded.startswith(f"data:{kind};base64,"), "the browser encodes " + kind
+            scenario(kind + "-binary", {"items": [binary(encoded.split(",")[1], kind)]}, None, None)
+            result = page.evaluate(_LAST_PICTURE)
+            assert (result["width"], result["height"]) == (3, 2), kind
+
+        def sides():                                                                # 🖼️ never refused for its size: fitted to 4 MP / 1920
+            return page.evaluate("""async () => { const img = new Image();
+                img.src = IronmateSlideStudio.deck.slides[0].layers.at(-1).src; await img.decode(); return [img.width, img.height]; }""")
+        scenario("1920-long-side-accepted-without-resize", {"items": [binary(base64.b64encode(_rgba_png(1920, 1080)).decode())]}, None, None)
+        assert sides() == [1920, 1080]
+        scenario("over-4MP-shrunk-to-1920", {"items": [binary(base64.b64encode(_rgba_png(4096, 3072)).decode())]}, None, None)
+        width, height = sides()
+        assert width == 1920 and abs(width / height - 4 / 3) < 0.01, (width, height)
+
+        native = "not exercised"                                                    # 📋 the real clipboard: Chromium only
+        if engine == "chromium":
+            reset()
+            page.evaluate("() => delete navigator.clipboard")
+            host.context.grant_permissions(["clipboard-read", "clipboard-write"])
+            page.evaluate("""async ({image}) => {
+                const bytes = Uint8Array.from(atob(image), c => c.charCodeAt(0));
+                await navigator.clipboard.write([new ClipboardItem({
+                    "text/plain": new Blob(["ordinary memo"], { type: "text/plain" }),
+                    "image/png": new Blob([bytes], { type: "image/png" }) })]); }""", {"image": image})
+            page.click('#slides-toolbar [data-act="import"]')                      # 📥 どの形式から？ → クリップボード
+            page.click('#slides-candidates button:text-is("クリップボード")')
+            page.wait_for_function("""() => IronmateSlideStudio.deck.slides[0].layers.length === 1
+                || document.querySelector("#slides-status").dataset.error === "true" """)
+            assert failed()["error"] == "false"
+            assert page.evaluate(_LAST_PICTURE)["pixels"] == _PIXELS
+            checks.append("native-Chromium-mixed-text-PNG")
+            native = "ClipboardItem write + button read, mixed text/plain and image/png"
+
+        assert errors == [] and remote == [], (errors, remote)
+        host.screenshot(path=str(output / f"{engine}.png"))
+        (output / f"{engine}.json").write_text(json.dumps({
+            "engine": engine, "version": browser.version, "playwright": importlib.metadata.version("playwright"),
+            "hosting": "Portfolio /tools/#slide-studio", "clipboardMatrix": "injected API boundary, real UI/codec",
+            "nativeClipboard": native, "checks": checks, "pageErrors": errors, "externalRequests": remote,
+            "physicalAndroidIOS": "not tested",
+        }, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    finally:
+        browser.close()

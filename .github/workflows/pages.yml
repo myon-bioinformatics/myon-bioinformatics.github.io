@@ -12,7 +12,7 @@ on:
       - "_src/audio/**"
       - "scripts/audition.mjs"
       - "scripts/publish_composition.py"
-      - "tests/studio_clipboard.cjs"
+      - "tests/studio_routes_browser.py"
       - "scripts/front_page.py"
       - "scripts/listen_lab.py"
       - "vendor/sakanalytics.py"
@@ -174,14 +174,16 @@ jobs:
                   time.sleep(0.1)
           PY
 
-      - name: Install Firefox and WebKit for studio preview checks
-        if: github.event_name == 'pull_request'
-        run: node node_modules/playwright/cli.js install --with-deps firefox webkit
-
+      # 📋 tests/studio_routes_browser.py on the staged site (Python Playwright): Chromium, and Firefox and WebKit on a pull request
       - name: Verify clipboard import in the hosted slide editor
         env:
           STUDIO_BROWSERS: ${{ github.event_name == 'pull_request' && 'chromium,firefox,webkit' || 'chromium' }}
-        run: node tests/studio_clipboard.cjs
+          STUDIO_ORIGIN: http://127.0.0.1:8000
+          STUDIO_CLIPBOARD_EVIDENCE: build/studio-clipboard
+        run: |
+          IFS=, read -ra engines <<< "$STUDIO_BROWSERS"
+          uv run --locked --only-group docker-test --only-group samples python -m playwright install --with-deps "${engines[@]}"
+          uv run --locked --only-group docker-test --only-group samples python -m pytest tests/studio_routes_browser.py -q -rs -k takes_the_clipboard
 
       - name: Preserve studio clipboard browser evidence
         if: always()

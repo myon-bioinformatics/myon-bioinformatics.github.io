@@ -5,9 +5,11 @@ tests/test_site.py. These tests drive Chromium (Python Playwright, the ``browser
 site, the source tree plus the generated files, exactly as Pages serves it.
 """
 
+import base64
 import functools
 import importlib.util
 import json
+import os
 import re
 import shutil
 import tempfile
@@ -376,6 +378,77 @@ def test_combined_search_and_topic_persist_through_every_display_mode(filters):
 
 
 # ═══ 🎨 shared UI and colour themes ════════════════════════════════════════════════════════════════════════════
+
+def test_tools_chrome_overlay_through_resize_and_navigation(site, browser):
+    """Compare against the Tools home at each size, checking pointer coverage on animation frames."""
+    selectors = ['.ui-chrome [data-menu="spots"] > summary', '.ui-door-foot [data-door-select]']
+    duration = int(os.environ.get("PORTFOLIO_OVERLAY_MS", "250"))
+    assert duration > 0, "PORTFOLIO_OVERLAY_MS must be positive"
+    folder = ROOT / "test-results" / "overlay"
+    import pysaiyanweboo as ui
+
+    folder.mkdir(parents=True, exist_ok=True)
+    context = browser.new_context(base_url=site[1])
+    page = context.new_page()
+    encoder = context.new_page()
+    encoder.set_content(ui.gif_recorder_document())
+    encoder.evaluate("window.rec = new UiGif.Recorder({width: 848, height: 736, caption: 24}); void 0")
+    sample = """async ({selectors, duration, reference}) => {
+      let first;
+      const until = performance.now() + duration;
+      do {
+        await new Promise(requestAnimationFrame);
+        const boxes = [];
+        for (const selector of selectors) {
+          const element = document.querySelector(selector);
+          if (!element) return {missing: selector};
+          const {x, y, width, height} = element.getBoundingClientRect();
+          boxes.push([x, y, width, height]);
+          for (const fx of [.15, .5, .85]) for (const fy of [.25, .75]) {
+            const point = [x + width * fx, y + height * fy];
+            const top = document.elementFromPoint(...point);
+            if (!element.contains(top)) return {selector, point, blocker: top?.outerHTML.slice(0, 180)};
+          }
+        }
+        first ??= boxes;
+        const expected = reference ?? first;
+        if (boxes.some((box, i) => box.some((n, j) => Math.abs(n - expected[i][j]) > 1)))
+          return {expected, boxes};
+      } while (performance.now() < until);
+      return {boxes: first};
+    }"""
+    try:
+        door = page.locator(selectors[1])
+        for width, height in ((608, 736), (600, 736), (360, 640), (848, 392)):
+            page.set_viewport_size({"width": width, "height": height})
+            reference = None
+            for route in ("home", "maps", "gif"):
+                passed = False
+                try:
+                    if route == "home":
+                        page.goto("/tools/#home")
+                    else:
+                        door.select_option(value=f"../tools/#{route}")
+                    expect(page.locator(f"section[data-ui-view][id='{route}']")).to_be_visible()
+                    page.wait_for_selector("#door[data-door_ready]")
+                    page.evaluate("window.scrollTo({top: 0, behavior: 'instant'})")
+                    result = page.evaluate(sample, dict(selectors=selectors, duration=duration, reference=reference))
+                    assert set(result) == {"boxes"}, (width, height, route, result)
+                    if reference is None:
+                        reference = result["boxes"]
+                    passed = True
+                finally:
+                    encoder.evaluate("item => rec.add([item])", {
+                        "png": base64.b64encode(page.screenshot()).decode("ascii"),
+                        "caption": f"{width}×{height} · {route}", "ok": passed, "delay": 400,
+                    })
+    finally:
+        try:
+            encoded = encoder.evaluate("() => rec.encodeBase64()")
+            (folder / "tools-chrome-resize.gif").write_bytes(base64.b64decode(encoded["gif"]))
+        finally:
+            context.close()
+
 
 def test_cards_and_controls_use_the_pinned_shared_ui(page):
     page.goto("/")
