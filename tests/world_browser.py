@@ -1999,9 +1999,9 @@ class ReverseLondonRpgBrowserTests(unittest.TestCase):
         shutil.rmtree(cls.tmp_dir, ignore_errors=True)
 
     def test_the_adventure_stays_and_travels_by_spell_with_a_gif(self):
-        """🧙 The adventure stays in this browser (ui-world-rpg:, every world with the shell's one hero): a reload keeps it. ⚙️ 📜 writes it
-        with the site's other keys as one spell, and 🔮 in an empty browser brings it back; the journal's own spell is read there too
-        (ui-spell), and a spell of nothing is refused. Recorded to test-results/world-spell/world-spell-<UTC>.gif."""
+        """🧙 The adventure stays in this browser (ui-world-rpg:, every world with the shell's one hero): a reload keeps it. ⚙️ 📜 is the
+        one way it travels: it writes it with the site's other keys as one spell, 🔮 in an empty browser brings it back, and a spell of
+        nothing is refused there. Recorded to test-results/world-spell/world-spell-<UTC>.gif."""
         hud = "() => document.querySelector('[data-world-space]:not([hidden]) .ui-rpg-hud').textContent.replace(/\\s+/g, ' ').trim()"
         def world(context):
             page = context.new_page()
@@ -2042,35 +2042,23 @@ class ReverseLondonRpgBrowserTests(unittest.TestCase):
         self.assertRegex(spell, r"^[\u3041-\u3096 \n]+$")
         self.assertTrue(said.startswith("📜 "))
         cam.hold(900)
-        page.evaluate("() => document.querySelector('[data-world-space]:not([hidden]) [data-rpg-journal-btn]').click()")
-        page.get_by_role("button", name="💾 セーブ").click()
-        page.get_by_role("button", name="復活の呪文を作る").click()
-        own = page.locator(".ui-rpg-overlay textarea").input_value()
-        page.keyboard.press("Escape")
-        for text, reloads in ((spell, True), (own, False)):
-            with self.subTest(spell="site" if reloads else "world"):
-                other = self.browser.new_context(viewport={"width": 392, "height": 800})
-                self.addCleanup(other.close)
-                there = world(other)
-                self.assertEqual(there.evaluate(hud), start)
-                if reloads:
-                    with there.expect_navigation():
-                        there.evaluate("""(text) => { const m = document.querySelector('.ui-chrome [data-menu=settings]'); m.open = true;
-                          m.querySelector('[data-spell-text]').value = text; m.querySelector('[data-spell="cast"]').click(); }""", text)
-                    there.wait_for_function(f"() => ({hud})() === {json.dumps(played)}")
-                else:
-                    self.assertEqual(gear(there, "cast", text)[1], "🔮 ✅")
-                    self.assertEqual(there.evaluate(hud), played)
-                    there.reload()
-                    there.wait_for_function(f"() => ({hud})() === {json.dumps(played)}")
-                    self.assertTrue(gear(there, "cast", "じにすいじ もびりうごすあ")[1].startswith("⚠️"))
+        other = self.browser.new_context(viewport={"width": 392, "height": 800})
+        self.addCleanup(other.close)
+        there = world(other)
+        self.assertEqual(there.evaluate(hud), start)
+        with there.expect_navigation():
+            there.evaluate("""(text) => { const m = document.querySelector('.ui-chrome [data-menu=settings]'); m.open = true;
+              m.querySelector('[data-spell-text]').value = text; m.querySelector('[data-spell="cast"]').click(); }""", spell)
+        there.wait_for_function(f"() => ({hud})() === {json.dumps(played)}")
+        self.assertTrue(gear(there, "cast", "じにすいじ もびりうごすあ")[1].startswith("⚠️"))   # nothing takes a spell of nothing
+        self.assertEqual(there.evaluate(hud), played)
         cam.hold(600)
         target = W.gif_targets(W.ROOT / "test-results" / "world-spell", ["world-spell"], run_details=["timestamp"])
         gif = W.encode(cam.shots, width=392)
         target["world-spell"].write_bytes(gif)
         self.assertEqual(gif[:6], b"GIF89a")
 
-    def test_school_learning_uses_shared_player_without_changing_spell_catalogue(self):
+    def test_school_learning_uses_shared_player(self):
         context = self.browser.new_context(viewport={"width": 1280, "height": 800})
         self.addCleanup(context.close)
         page = context.new_page()
@@ -2116,8 +2104,8 @@ class ReverseLondonRpgBrowserTests(unittest.TestCase):
         self.assertEqual(school.evaluate('e => e.education.state.schoolSolved.size'), 1)
         self.assertEqual(errors, [])
 
-    def test_london_spell_catalogue_ignores_education_items_and_restore_keeps_them(self):
-        """A new floor's bag cannot invalidate the existing London spell or be erased by its restore."""
+    def test_london_adventure_ignores_education_items_and_restore_keeps_them(self):
+        """A new floor's bag neither changes London's kept adventure nor is erased when that adventure comes back (the bag is the map's)."""
         baseline = W.world_validate(W.example_data("cities"))
         augmented = copy.deepcopy(baseline)
         augmented["education"] = {"floors": ["tokyo"]}
@@ -2143,16 +2131,12 @@ class ReverseLondonRpgBrowserTests(unittest.TestCase):
                 page.locator('.ui-sheet-close:visible').click()
             page.select_option('.ui-world-goto', 'london')
             page.keyboard.press('Escape')
-            page.locator('[data-rpg-journal-btn]').click()
-            page.get_by_role('button', name='💾 セーブ', exact=True).click()
-            page.get_by_role('button', name='復活の呪文を作る', exact=True).click()
-            page.wait_for_function("document.querySelector('.ui-rpg-overlay textarea').value.length > 0")
-            pages.append((page, page.get_by_label('冒険データ').input_value()))
-        self.assertEqual(pages[0][1], pages[1][1])
+            pages.append((page, page.evaluate("localStorage.getItem('ui-world-rpg:cities-map')")))
+        self.assertEqual(ui.save_state(pages[0][1]), ui.save_state(pages[1][1]))
         page = pages[1][0]
-        page.get_by_label('冒険データ').fill(pages[0][1])
-        page.get_by_role('button', name='読み込む', exact=True).click()
-        page.get_by_text('冒険データを復元しました', exact=True).wait_for()
+        page.evaluate("(line) => localStorage.setItem('ui-world-rpg:cities-map', line)", pages[0][1])
+        page.reload()
+        page.wait_for_selector('[data-rpg-bound]')
         self.assertEqual(page.locator('#' + fragment + ' .ui-world-take').get_attribute('aria-pressed'), 'true')
         self.assertEqual(errors, [])
 
@@ -2190,12 +2174,7 @@ class ReverseLondonRpgBrowserTests(unittest.TestCase):
                 page.goto(base + "london")
                 self.assertEqual(city.get_attribute("data-rpg-active"), "")
                 self.assertTrue(hud.is_visible())
-                hud.locator('[data-rpg-journal-btn]').click()
-                journal = city.locator('.ui-rpg-journal-card')
-                journal.get_by_role("button", name="💾 セーブ").click()
-                journal.get_by_text("セーブ文字列を作る", exact=True).click()
-                data = ui.save_state(journal.get_by_label("冒険データ").input_value())["data"]
-                page.keyboard.press("Escape")
+                data = ui.save_state(page.evaluate("localStorage.getItem('ui-world-rpg:cities-map')"))["data"]   # 🧙 as this browser keeps it
                 return data.get("dragonBond:london-rl-dragon-nogard", 0)
 
             turn_sign("tokyo", '.ui-floor[data-floor="tokyo"] .ui-spot[data-sign="led"]')

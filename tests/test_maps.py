@@ -23,6 +23,42 @@ def radio(page, value):
     return page.locator(f'{MAP}input[type="radio"][value="{value}"]')
 
 
+def adventures(page):
+    """🧙 Each world's adventure this browser keeps ({world: data}): the ``ui-world-rpg:`` lines ⚙️ 📜 carries, read as PSWB does."""
+    import pysaiyanweboo as ui
+    lines = page.evaluate("() => Object.entries(localStorage).filter(([key]) => key.startsWith('ui-world-rpg:')).map(([, line]) => line)")
+    return {save['world']: save['data'] for save in map(ui.save_state, lines)}
+
+
+def spell_of(kept):
+    """📜 A spell of ⚙️'s 復活の呪文 holding these adventures ({world: data}, each under its world's key) and nothing else."""
+    import pysaiyanweboo as ui
+    return ui.save_text({'📜': {f'ui-world-rpg:{world}-map': ui.save_text({'world': world, 'data': data}) for world, data in kept.items()},
+                         'scope': 'myon-portfolio'}, 64)
+
+
+def spell(page):
+    """📜 The spell ⚙️'s 復活の呪文 writes now: every key of the site this browser keeps (🎒 in ``ui-world:``, 🧙 in ``ui-world-rpg:``)."""
+    page.wait_for_selector('#tools-chrome[data-js]')
+    page.evaluate("() => { const box = document.querySelector('#tools-chrome [data-spell-config]');"
+                  " box.querySelector('[data-spell-said]').textContent = ''; box.querySelector('[data-spell=\"write\"]').click(); }")
+    page.wait_for_function("() => document.querySelector('#tools-chrome [data-spell-said]').textContent.startsWith('📜')")
+    return page.input_value('#tools-chrome [data-spell-text]')
+
+
+def cast(page, text):
+    """🔮 ⚙️'s 復活の呪文 casts a spell: the keys it holds are kept in this browser and the page reloads into them (the world on screen
+    asks for 🙂 again, as after any reload: its first one is picked)."""
+    page.wait_for_selector('#tools-chrome[data-js]')
+    with page.expect_navigation():
+        page.evaluate("(text) => { const box = document.querySelector('#tools-chrome [data-spell-config]');"
+                      " box.querySelector('[data-spell-text]').value = text; box.querySelector('[data-spell=\"cast\"]').click(); }", text)
+    page.wait_for_selector('#tools-chrome[data-js]')
+    page.wait_for_function("() => [...document.querySelectorAll('[data-ui-world][data-rpg]')].every(w => w.hasAttribute('data-rpg-bound'))")
+    page.evaluate("() => { for (const pick of document.querySelectorAll('.ui-world-pick:not(.ui-world-ask)'))"
+                  " if (pick.checkVisibility()) pick.querySelector('[data-emoji]').click(); }")
+
+
 def test_map_links_pins_share_and_tokyo_with_gif(site, browser):
     import pysaiyanweboo as ui
 
@@ -282,7 +318,7 @@ def test_the_world_shows_one_board_its_own_in_the_header(site, browser, width):
     world = runpy.run_path(str(ROOT / 'scripts/world.py'))
     spaces = runpy.run_path(str(ROOT / 'scripts/world_shell.py'))['SPACES']
     titles = {route: world['world_validate'](world['example_data'](spaces[route][0]))['board']['title']
-              for route in ('world', 'school', 'tokyo', 'camera')}
+              for route in ('world', 'school', 'tokyo', 'nagoya')}
     titles['gif'] = 'TOOLS'
     context = browser.new_context(viewport={'width': width, 'height': 844}, is_mobile=width == 390, has_touch=width == 390)
     page = context.new_page()
@@ -402,8 +438,15 @@ def test_world_shell_routes_and_shared_favorites(site, browser, width):
         expect(page.locator('#school-map .ui-world-favs a')).to_have_count(0)  # … and in the school
         assert page.locator('#world-switcher summary').all_text_contents() == ['🧑 主人公', '🐉 竜と秘宝 0/14', '📖 攻略ガイド']   # no ☰, 🧰 or ⭐ of its own: 🛗, 🚪 and the header's ⭐
         assert page.locator('[data-world-space]:not([hidden]) .ui-world-goto option').all_text_contents()[:3] == ['🌍 村 › 🌱 草原', '🌍 村 › 🌲 森', '🌍 村 › ⛰️ 山']
-        choose('camera')
-        expect(page.locator('#demo-shots')).to_be_visible()
+        door = page.locator('[data-door-select]')
+        expect(door.locator('option[value$="#camera"]')).to_have_count(0)
+        expect(door.locator('option[value$="#overworld-spot-real-gate"]')).to_have_count(1)
+        page.evaluate("location.hash = '#overworld-spot-real-gate'")        # 📷 the camera is the village's real floor (#camera is gone)
+        expect(page).to_have_url(path + '#overworld-spot-real-gate')
+        expect(space).to_have_attribute('data-world-route', 'world')
+        expect(page.locator('#overworld-map .ui-world-goto')).to_have_value('real')
+        page.go_back()
+        expect(space).to_have_attribute('data-world-route', 'tokyo')
         choose('world')
         page.locator('#overworld-map .ui-world-pick-grid [data-emoji]').first.click()
         expect(page.locator('#overworld-map .ui-rpg-hud')).to_be_visible()
@@ -420,12 +463,16 @@ def test_every_world_destination_is_reachable_from_every_other(site, browser):
     page = browser.new_page()
     base = site[1] + '/tools/'
     try:
-        page.goto(base + '#camera')
+        page.goto(base + '#overworld-spot-real-gate')
+        expect(page).to_have_url(base + '#overworld-spot-real-gate')
+        expect(page.locator('#overworld-map .ui-world-goto')).to_have_value('real')
         page.evaluate('window.originalWorldDocument = document')
         scenes = {name: scene for name, scene, _ in json.loads(page.locator('[data-world-shell]').get_attribute('data-world-spaces'))}
-        assert set(scenes) >= {'camera', 'world', 'school', 'tokyo', 'nagoya', 'osaka', 'paris', 'london'}
+        assert set(scenes) == {'world', 'school', 'tokyo', 'nagoya', 'osaka', 'paris', 'london'}
 
         def ride(route):                                                  # 🛗 the one list moves between areas (a city of the open map: its own value)
+            if page.locator('[data-world-shell]').get_attribute('data-world-route') == route:
+                return
             lift = page.locator('[data-world-space]:not([hidden]) .ui-world-goto')
             lift.select_option(route if lift.locator(f'option[value="{route}"]').count()
                                else lift.locator(f'option[value="#{route}"], option[value^="#{route}:"]').first.get_attribute('value'))
@@ -472,8 +519,7 @@ def test_every_relic_link_opens_its_world_floor_and_spot(site, browser):
         page.close()
 
 
-@pytest.mark.parametrize('export_button', ['セーブ文字列を作る', '復活の呪文を作る'])
-def test_relic_collection_survives_loading_into_a_fresh_browser(site, browser, export_button):
+def test_relic_collection_survives_loading_into_a_fresh_browser(site, browser):
     url = site[1] + '/tools/'
     page = browser.new_page(reduced_motion='reduce')
     restored = browser.new_page(reduced_motion='reduce')
@@ -493,12 +539,6 @@ def test_relic_collection_survives_loading_into_a_fresh_browser(site, browser, e
         tab.goto(url + fragment)
         tab.locator(fragment).locator(action).click()
 
-    def save_tab(scene):
-        scene.locator('[data-rpg-journal-btn]').click()
-        journal = scene.locator('.ui-rpg-journal-card')
-        journal.get_by_role('button', name='💾 セーブ').click()
-        return journal, journal.get_by_role('textbox', name='冒険データ')
-
     count = page.locator('#world-relics-count')
     unlocked = []
     try:
@@ -508,7 +548,6 @@ def test_relic_collection_survives_loading_into_a_fresh_browser(site, browser, e
         page.get_by_role('button', name='やったね！').click()
         expect(count).to_have_text(f'0/{total}')
 
-        tokens = []
         for route, map_id, chest, dragon in (
             ('london', '#cities-map', '#cities-spot-london-rl-chest-potion', '#cities-spot-london-rl-dragon-dragoon'),
             ('nagoya', '#nagoya-map', '#nagoya-spot-nagoya-chest-flag', None),
@@ -534,27 +573,19 @@ def test_relic_collection_survives_loading_into_a_fresh_browser(site, browser, e
                 unlocked.append(dragon)
                 expect(count).to_have_text(f'{len(unlocked)}/{total}')
 
-            journal, box = save_tab(scene)
             if route == 'london':
+                scene.locator('[data-rpg-journal-btn]').click()
+                journal = scene.locator('.ui-rpg-journal-card')
                 journal.get_by_role('button', name='🧙 ステータス').click()
                 journal.get_by_role('button', name='女王の万能エリクサー', exact=False).click()
                 expect(journal.get_by_role('button', name='女王の万能エリクサー', exact=False)).to_have_count(0)
                 expect(count).to_have_text(f'{len(unlocked)}/{total}')
-                journal.get_by_role('button', name='💾 セーブ').click()
-            journal.get_by_role('button', name=export_button).click()
-            expect(journal.get_by_role('status')).to_have_text(
-                '空白・改行を含めてコピーできます' if export_button == '復活の呪文を作る' else '別の端末にコピーできます')
-            tokens.append((route, map_id, box.input_value()))
-            journal.locator('.ui-rpg-close').click()
+                journal.locator('.ui-rpg-close').click()
 
-        for i, (route, map_id, token) in enumerate(tokens, start=1):
-            scene = enter(restored, route, map_id)
-            journal, box = save_tab(scene)
-            box.fill(token)
-            journal.get_by_role('button', name='読み込む').click()
-            expect(journal.get_by_role('status')).to_have_text('冒険データを復元しました')
-            expect(restored.locator('#world-relics-count')).to_have_text(f'{i + 1}/{total}')
-            journal.locator('.ui-rpg-close').click()
+        text = spell(page)                                     # 📜 every world at once, with the site's other keys
+        restored.goto(url + '#world')
+        cast(restored, text)
+        expect(restored.locator('#world-relics-count')).to_have_text(f'{len(unlocked)}/{total}')
         for href in unlocked:
             status = restored.locator('#world-relics-list li').filter(has=restored.locator(f'a[href="{href}"]'))
             expect(status.locator('[data-relic-status]')).to_have_text('✅ 取得済み', use_inner_text=False)
@@ -587,11 +618,6 @@ def test_adventure_transfer_on_unified_world(site, browser, record_property):
         world.locator('[data-emoji="🧙"]').click()
         return world
 
-    def journal(world):
-        world.locator('[data-rpg-journal-btn]').click()
-        world.get_by_role('button', name='💾 セーブ').click()
-        return world.get_by_role('textbox', name='冒険データ')
-
     source = browser.new_page()
     try:
         world = enter(source)
@@ -601,54 +627,47 @@ def test_adventure_transfer_on_unified_world(site, browser, record_property):
             world.locator(f'[data-rpg-spot="{item}"]').click()
             world.get_by_role('button', name='やったね！').click()
         gear = world.locator('[data-rpg-gear]').inner_text()
-        box = journal(world)
-        world.get_by_text('セーブ文字列を作る', exact=True).click()
-        normal = box.input_value()
-        saved = ui.save_state(normal)
-        assert saved['data']['exp'] > 0
-        assert any(k.startswith('completedQuests:') for k in saved['data'])
-        world.get_by_text('復活の呪文を作る', exact=True).click()
-        expect(world.get_by_role('status').filter(has_text='空白・改行')).to_be_visible()
-        spell = box.input_value()
-        kana = len(''.join(spell.split()))
-        record_property('save_characters', len(normal))
-        record_property('spell_kana', kana)
-        assert kana < len(normal)
+        saved = adventures(source)['overworld']
+        assert saved['exp'] > 0
+        assert any(k.startswith('completedQuests:') for k in saved)
+        text = spell(source)
+        record_property('spell_characters', len(''.join(text.split())))
     finally:
         source.close()
 
-    for token in (normal, spell):
-        recipient = browser.new_page()  # isolated context with no source storage
+    recipient = browser.new_page()  # isolated context with no source storage
+    try:
+        world = enter(recipient)
+        for _ in range(2):  # casting twice cannot re-award loot or quests
+            cast(recipient, text)
+        expect(world.locator('[data-rpg-gear]')).to_have_text(gear)
+        assert adventures(recipient)['overworld'] == saved
+        bag = world.locator('.ui-world-bag')
+        assert 'はじまりの剣' in bag.text_content() and 'やくそう' in bag.text_content()
+        assert len(recipient.evaluate('JSON.parse(localStorage["ui-world:overworld-map"]).bag')) == 3
+        world.locator('[data-rpg-journal-btn]').click()
+        world.get_by_role('button', name='🧙 ステータス').click()
+        world.get_by_role('button', name='やくそう', exact=False).click()
+        assert 'やくそう' not in bag.text_content()
+        assert 'はじまりの剣' in bag.text_content()
+    finally:
+        recipient.close()
+
+    for bad in ({**saved, 'unknown': 1}, {**saved, 'hp': -1}, 'school'):   # 🧙 not this world's: it starts over, and keeps that
+        recipient = browser.new_page()
         try:
             world = enter(recipient)
-            box = journal(world)
-            for value in (token, token):  # importing twice cannot re-award loot or quests
-                box.fill(value)
-                world.get_by_role('button', name='読み込む').click()
-                expect(world.get_by_text('冒険データを復元しました')).to_be_visible()
-            expect(world.locator('[data-rpg-gear]')).to_have_text(gear)
-            bag = world.locator('.ui-world-bag')
-            assert 'はじまりの剣' in bag.text_content() and 'やくそう' in bag.text_content()
-            assert len(recipient.evaluate('JSON.parse(localStorage["ui-world:overworld-map"]).bag')) == 3
-            for bad in (token[:-2], ui.save_text({**saved, 'data': {**saved['data'], 'unknown': 1}}),
-                        ui.save_text({**saved, 'world': 'school'}),
-                        ui.save_text({**saved, 'data': {**saved['data'], 'hp': -1}})):
-                box.fill(bad)
-                world.get_by_role('button', name='読み込む').click()
-                expect(world.get_by_text('読み込めません', exact=False)).to_be_visible()
-                world.get_by_text('セーブ文字列を作る', exact=True).click()
-                assert ui.save_state(box.input_value()) == saved
-            world.get_by_role('button', name='🧙 ステータス').click()
-            world.get_by_role('button', name='やくそう', exact=False).click()
-            assert 'やくそう' not in bag.text_content()
-            assert 'はじまりの剣' in bag.text_content()
+            line = ui.save_text({'world': 'school', 'data': saved} if bad == 'school' else {'world': 'overworld', 'data': bad})
+            cast(recipient, ui.save_text({'📜': {'ui-world-rpg:overworld-map': line}, 'scope': 'myon-portfolio'}, 64))
+            expect(world.locator('[data-rpg-gear]')).not_to_have_text(gear)
+            assert 'looted:meadow-chest-sword' not in adventures(recipient)['overworld']
         finally:
             recipient.close()
 
 
-def test_the_header_spell_carries_the_site_and_casts_a_world_spell(site, browser):
-    """📜 ⚙️'s 復活の呪文 on the 🧰 screen: 📜 writes 🎨 🌐 and a world's cache (and only the site's keys) as one spell that Python
-    reads; 🔮 in a fresh browser sets them back and reloads; a world's own 💾 spell typed there goes to the world, which takes it."""
+def test_the_header_spell_carries_the_site_and_the_adventure(site, browser):
+    """📜 ⚙️'s 復活の呪文 on the 🧰 screen: 📜 writes 🎨 🌐, a world's cache and 🧙 its adventure (and only the site's keys) as one spell
+    that Python reads; 🔮 in a fresh browser sets them back and reloads, and the village goes on as it was."""
     import pysaiyanweboo as ui
 
     settings, spell = '#tools-chrome [data-menu="settings"] > summary', '#tools-chrome .ui-chrome-spell'
@@ -665,30 +684,26 @@ def test_the_header_spell_carries_the_site_and_casts_a_world_spell(site, browser
         source.locator(settings).click()
         source.select_option('#tools-chrome [data-ui-theme-switch]', 'green')
         source.select_option('#tools-chrome [data-lang]', 'fr')
-        source.evaluate("localStorage.setItem('ui-world:overworld-map', JSON.stringify({names: 'dot'}));"
-                        "localStorage.setItem('portfolio/chat/elsewhere', 'kept out')")
+        source.evaluate("localStorage.setItem('ui-world:overworld-map', JSON.stringify({names: 'dot'}))")
+        world = source.locator('#overworld-map')                                   # 🧙 the village, further on
+        world.locator('[data-emoji="🧙"]').click()
+        kept = adventures(source)
+        for data in kept.values():
+            data['exp'] = 422                                                      # the hero is one for every world
+        kept['overworld']['gold'] = 65
+        cast(source, spell_of(kept))
+        expect(world.locator('.ui-rpg-hud')).to_contain_text('65G')
+        expect(world.locator('.ui-rpg-hud')).to_contain_text('422/')
+        hud = world.locator('.ui-rpg-hud').text_content()
+        source.evaluate("localStorage.setItem('portfolio/chat/elsewhere', 'kept out')")
         kept = {k: v for k, v in source.evaluate(stored).items() if k != 'portfolio/chat/elsewhere'}
-        assert {'pswb-theme', 'ui-chrome:tools-chrome', 'ui-world:overworld-map'} <= set(kept)
-        source.locator(spell + ' > summary').click()
+        assert {'pswb-theme', 'ui-chrome:tools-chrome', 'ui-world:overworld-map', 'ui-world-rpg:overworld-map'} <= set(kept)
+        open_spell(source)
         source.select_option('#tools-chrome [data-spell-kinds]', '64')
         source.locator('#tools-chrome [data-spell="write"]').click()
         expect(source.locator('#tools-chrome [data-spell-said]')).to_have_text(f'📜 {len(kept)}')
         text = source.input_value('#tools-chrome [data-spell-text]')
         assert ui.save_state(text, 64) == {'📜': kept, 'scope': 'myon-portfolio'}
-        world = source.locator('#overworld-map')                                   # 🧙 then the village's own 💾 spell, further on
-        world.locator('[data-emoji="🧙"]').click()
-        world.locator('[data-rpg-journal-btn]').click()
-        world.get_by_role('button', name='💾 セーブ').click()
-        box = world.get_by_role('textbox', name='冒険データ')
-        world.get_by_text('セーブ文字列を作る', exact=True).click()
-        save = ui.save_state(box.input_value())
-        box.fill(ui.save_text({**save, 'data': {**save['data'], 'exp': 422, 'gold': 65}}))
-        world.get_by_role('button', name='読み込む').click()
-        expect(world.get_by_text('冒険データを復元しました')).to_be_visible()
-        world.get_by_text('復活の呪文を作る', exact=True).click()
-        expect(world.get_by_text('空白・改行を含めてコピーできます')).to_be_visible()
-        village, hud = box.input_value(), world.locator('.ui-rpg-hud').text_content()
-        assert '65G' in hud and '422/' in hud
     finally:
         source.close()
 
@@ -701,17 +716,11 @@ def test_the_header_spell_carries_the_site_and_casts_a_world_spell(site, browser
         with recipient.expect_navigation():
             recipient.locator('#tools-chrome [data-spell="cast"]').click()
         recipient.wait_for_selector('#tools-chrome[data-js]')
-        restored = recipient.evaluate(stored)                                    # 🌍 the world adds 🌐 to its own cache as it binds
+        restored = recipient.evaluate(stored)                                    # 🌍 a world keeps its own again as it binds
         assert set(restored) == set(kept) and json.loads(restored['ui-world:overworld-map'])['names'] == 'dot'
-        assert {k: v for k, v in restored.items() if not k.startswith('ui-world:')} == {k: v for k, v in kept.items() if not k.startswith('ui-world:')}
+        assert {k: v for k, v in restored.items() if not k.startswith('ui-world')} == {k: v for k, v in kept.items() if not k.startswith('ui-world')}
         assert recipient.evaluate('[document.body.dataset.uiTheme, document.querySelector("#tools-chrome").lang]') == ['green', 'fr']
-        world = recipient.locator('#overworld-map')
-        world.locator('[data-emoji="🧙"]').click()
-        open_spell(recipient)
-        recipient.fill('#tools-chrome [data-spell-text]', village)
-        recipient.locator('#tools-chrome [data-spell="cast"]').click()
-        expect(recipient.locator('#tools-chrome [data-spell-said]')).to_have_text('🔮 ✅')
-        expect(world.locator('.ui-rpg-hud')).to_have_text(hud)                    # the village's adventure, as it was
+        expect(recipient.locator('#overworld-map .ui-rpg-hud')).to_have_text(hud)   # the village's adventure, as it was
     finally:
         recipient.close()
 
@@ -764,8 +773,6 @@ def test_the_header_spell_restores_only_current_settings(site, browser):
 
 
 def test_village_items_work_in_cities_and_on_hero(site, browser):
-    import pysaiyanweboo as ui
-
     page = browser.new_page(reduced_motion='reduce')
     try:
         page.goto(site[1] + '/tools/#world')
@@ -776,31 +783,18 @@ def test_village_items_work_in_cities_and_on_hero(site, browser):
             village.locator(f'.ui-world-spots a[href="#overworld-spot-{item}"]').click()
             village.locator(f'[data-rpg-spot="{item}"]').click()
             village.get_by_role('button', name='やったね！').click()
+        kept = adventures(page)
+        for data in kept.values():
+            data['mp'] = 0                                                          # the hero is one for every world
+        cast(page, spell_of(kept))
+        token = spell(page)                                                         # 📜 with the bag (ui-world:) beside it
         village.locator('[data-rpg-journal-btn]').click()
-        tab = village.get_by_role('button', name='💾 セーブ')
-        tab.click()
-        box = village.get_by_role('textbox', name='冒険データ')
-        export = village.get_by_text('セーブ文字列を作る', exact=True)
-        export.click()
-        original = ui.save_state(box.input_value())
-        original['data']['mp'] = 0
-        token = ui.save_text(original)
-
-        def load(value):
-            box.fill(value)
-            village.get_by_role('button', name='読み込む').click()
-            expect(village.get_by_text('冒険データを復元しました')).to_be_visible()
-
-        load(token)
         village.get_by_role('button', name='🧙 ステータス').click()
         for label in ('癒しの水', 'サツマイモ'):
             village.get_by_role('button', name=label, exact=False).click()
-        tab.click()
-        export.click()
-        used = ui.save_state(box.input_value())['data']
-        assert (used['mp'], used['exp']) == (10, original['data']['exp'] + 20)
-        load(token)
-        village.locator('.ui-rpg-close').click()
+        used = adventures(page)['overworld']
+        assert (used['mp'], used['exp']) == (10, kept['overworld']['exp'] + 20)
+        cast(page, token)
         cities = page.locator('#cities-map')
 
         def travel(route):
@@ -843,30 +837,24 @@ def test_village_items_work_in_cities_and_on_hero(site, browser):
         hud = cities.locator('[data-rescue-fires]')
         expect(hud).to_contain_text(f'鎮火 1/{count}')
         travel('world')
-        village.locator('[data-rpg-journal-btn]').click()
-        tab.click()
-        export.click()
-        progress = ui.save_state(box.input_value())
-        assert progress['data']['dragonExp'] == 20
-        assert 'spot:meadow-hirugaoka' not in progress['data'] and 'spot:meadow-drop-mana' not in progress['data']
-        village.get_by_text('復活の呪文を作る', exact=True).click()
-        expect(village.get_by_text('空白・改行を含めてコピーできます')).to_be_visible()
-        spell = box.input_value()
-        load(token)
+        progress = adventures(page)['overworld']
+        assert progress['dragonExp'] == 20
+        assert 'spot:meadow-hirugaoka' not in progress and 'spot:meadow-drop-mana' not in progress
+        later = spell(page)
+        cast(page, token)
         expect(fires).to_have_count(count)
         expect(hud).to_contain_text(f'鎮火 0/{count}')
-        load(spell)
+        cast(page, later)
         expect(fires).to_have_count(count - 1)
         expect(hud).to_contain_text(f'鎮火 1/{count}')
-        export.click()
-        assert ui.save_state(box.input_value()) == progress
+        back = adventures(page)['overworld']                     # (a quest met before the reload pays as the world binds)
+        assert {k: back.get(k) for k in ('dragonExp', 'fireX', 'fireY')} == {k: progress.get(k) for k in ('dragonExp', 'fireX', 'fireY')}
+        assert 'spot:meadow-hirugaoka' not in back and 'spot:meadow-drop-mana' not in back
     finally:
         page.close()
 
 
 def test_london_dragon_care_and_colors(site, browser):
-    import pysaiyanweboo as ui
-
     page = browser.new_page(viewport={'width': 390, 'height': 844}, has_touch=True)
     try:
         page.goto(site[1] + '/tools/#london')
@@ -900,28 +888,17 @@ def test_london_dragon_care_and_colors(site, browser):
         page.evaluate("location.hash='world'")
         village = page.locator('#overworld-map')
         village.locator('[data-emoji="🧙"]').tap()
-        village.locator('[data-rpg-journal-btn]').tap()
-        village.get_by_role('button', name='💾 セーブ').tap()
-        box = village.get_by_role('textbox', name='冒険データ')
-        export = village.get_by_text('セーブ文字列を作る', exact=True)
-        export.tap()
-        save = ui.save_state(box.input_value())
-        assert save['data']['dragonScroll'] == 1
-        assert (save['data']['dragonHue'], save['data']['dragonFill']) == (2, 1)
-        village.get_by_text('復活の呪文を作る', exact=True).tap()
-        expect(village.get_by_text('空白・改行を含めてコピーできます')).to_be_visible()
-        spell = box.input_value()
-        old = {k: v for k, v in save['data'].items() if k not in ('dragonHue', 'dragonFill', 'dragonScroll')}
-        box.fill(ui.save_text({**save, 'data': old}))                     # a save without them: the colors go back
-        load = village.get_by_role('button', name='読み込む')
-        load.tap()
+        kept = adventures(page)
+        assert kept['overworld']['dragonScroll'] == 1
+        assert (kept['overworld']['dragonHue'], kept['overworld']['dragonFill']) == (2, 1)
+        token = spell(page)
+        cast(page, spell_of({world: {k: v for k, v in data.items() if k not in ('dragonHue', 'dragonFill', 'dragonScroll')}
+                             for world, data in kept.items()}))                  # an adventure without them: the colors go back
         expect(hue).to_have_value('0')
         expect(summon).to_be_hidden()
-        box.fill(spell)
-        load.tap()
+        cast(page, token)
         expect(hue).to_have_value('2')
         expect(fill).to_have_value('#000000')
-        village.locator('.ui-rpg-close').tap()
         page.evaluate("location.hash='london'")
         page.evaluate("location.hash='school'")
         summon.tap()
@@ -932,8 +909,9 @@ def test_london_dragon_care_and_colors(site, browser):
         expect(visiting).to_contain_text('サツマイモがありません')
         visiting.get_by_role('button', name='閉じる').tap()
         page.evaluate("location.hash='london'")
-        # Reopen the sheet if the scene switch closed it.
-        cities.locator('.ui-world-spots a[href="#cities-spot-london-nogard"]').evaluate('a=>a.click()')
+        cities.locator('.ui-world-pick-grid [data-emoji]').first.tap()            # 🙂 London asks again after the reload,
+        for _ in range(2):                                                         # and its sign shows the dragon again
+            sign.evaluate('e=>e.click()')
         care.get_by_role('button', name='元の色に戻す').tap()
         expect(hue).to_have_value('0')
         expect(fill).to_have_value('#ffffff')
@@ -1016,21 +994,14 @@ def test_shop_rumor_and_optional_world_dialogue(site, browser):
         grounding = page.evaluate('window.dialogueMessages[0].content')
         assert '30%' in grounding and '1ターン' in grounding and '未取得のどうぐ' not in grounding
         card.locator('.ui-rpg-close').click()
-        village.locator('[data-rpg-journal-btn]').click()
-        village.get_by_role('button', name='💾 セーブ').click()
-        village.get_by_text('セーブ文字列を作る', exact=True).click()
-        import pysaiyanweboo as ui
-        saved = ui.save_state(village.get_by_label('冒険データ').input_value())
-        assert [saved['data'][f'topic{i}'] for i in (1, 2, 3)] == [13, 13, 11]
+        saved = adventures(page)['overworld']
+        assert [saved[f'topic{i}'] for i in (1, 2, 3)] == [13, 13, 11]
         assert len(loads) == 1
     finally:
         page.close()
 
 
 def test_reusable_scrolls_in_field_and_battle(site, browser):
-    import re
-    import pysaiyanweboo as ui
-
     page = browser.new_page(reduced_motion='reduce')
     try:
         page.goto(site[1] + '/tools/#world')
@@ -1043,17 +1014,10 @@ def test_reusable_scrolls_in_field_and_battle(site, browser):
         page.get_by_text('📖 攻略ガイド', exact=True).click()
         world = page.locator('#overworld-map')
         world.locator('[data-emoji="🧙"]').click()
-        world.locator('[data-rpg-journal-btn]').click()
-        world.get_by_role('button', name='💾 セーブ').click()
-        world.get_by_text('セーブ文字列を作る', exact=True).click()
-        box = world.get_by_label('冒険データ')
-        saved = ui.save_state(box.input_value())
-        # A save that looted the exploration scroll (and spent the dragon's) gets the reusable scroll back.
-        saved['data'].update({'looted:meadow-drop-scroll': 1, 'dragonScroll': 1, 'dragonExp': 20, 'seed': 1})
-        box.fill(ui.save_text(saved))
-        world.get_by_role('button', name='読み込む').click()
-        expect(world.get_by_text('冒険データを復元しました')).to_be_visible()
-        world.locator('.ui-rpg-close').click()
+        kept = adventures(page)
+        # An adventure that looted the exploration scroll (and spent the dragon's) gets the reusable scroll back.
+        kept['overworld'].update({'looted:meadow-drop-scroll': 1, 'dragonScroll': 1, 'dragonExp': 20, 'seed': 1})
+        cast(page, spell_of(kept))
         menu = page.locator('#world-switcher')
         herb = world.locator('.ui-spot[href="#overworld-spot-meadow-drop-herb"]')
         for _ in range(2):
@@ -1081,15 +1045,9 @@ def test_reusable_scrolls_in_field_and_battle(site, browser):
         menu.get_by_role('button', name='📜 竜の巻物').click()
         expect(page.get_by_role('dialog', name='竜の巻物')).to_be_visible()
         page.get_by_role('dialog', name='竜の巻物').get_by_role('button', name='閉じる').click()
-        world.locator('[data-rpg-journal-btn]').click()
-        world.get_by_role('button', name='💾 セーブ').click()
-        world.get_by_text('セーブ文字列を作る', exact=True).click()
-        data = ui.save_state(box.input_value())
-        assert data['data']['found:herb'] == 1
-        world.get_by_text('復活の呪文を作る', exact=True).click()
-        expect(box).to_have_value(re.compile('[ぁ-ヶ]'))
-        world.get_by_role('button', name='読み込む').click()
-        expect(world.get_by_text('冒険データを復元しました')).to_be_visible()
+        assert adventures(page)['overworld']['found:herb'] == 1
+        cast(page, spell(page))
+        assert adventures(page)['overworld']['found:herb'] == 1
     finally:
         page.close()
 
@@ -1145,7 +1103,7 @@ def test_shared_player_spends_stamina_and_keeps_school_progress_across_routes(si
         before = stats.text_content()
         answer.locator('summary').click()
         answer.locator('summary').click()
-        for route in ('camera', 'tokyo', 'nagoya', 'london'):
+        for route in ('world', 'tokyo', 'nagoya', 'london'):
             page.goto(url + route)
             expect(stats).to_have_text(before)
         page.goto(url + 'overworld-spot-meadow-enemy-slime')
@@ -1208,10 +1166,9 @@ def test_shared_school_progress_counts_repeated_questions_once_and_reaches_full_
         page.close()
 
 
-@pytest.mark.parametrize('form', ['json', 'spell'])
-def test_a_school_answer_travels_in_a_save_without_being_paid_twice(site, browser, form):
-    """🏫 An answer made at school travels in a save from London (its line or its spell): a fresh browser counts it, seeds the
-    education ledger with it, and answering it again pays nothing."""
+def test_a_school_answer_travels_in_a_save_without_being_paid_twice(site, browser):
+    """🏫 An answer made at school travels in ⚙️'s 📜 spell (the hero's, in every world's adventure): a fresh browser counts it,
+    the education ledger has it, and answering it again pays nothing."""
     lessons = runpy.run_path(str(ROOT / 'scripts/world.py'))['SCHOOL_LESSONS']
     total = len({lesson['prompt'] for rows in lessons.values() for lesson in rows})
     url = site[1] + '/tools/#'
@@ -1233,11 +1190,7 @@ def test_a_school_answer_travels_in_a_save_without_being_paid_twice(site, browse
         source.goto(url + 'london')
         city = source.locator('#cities-map')
         city.locator('.ui-world-pick-grid [data-emoji]').first.click()
-        city.locator('[data-rpg-journal-btn]').click()
-        city.get_by_role('button', name='💾 セーブ', exact=True).click()
-        city.get_by_text('セーブ文字列を作る' if form == 'json' else '復活の呪文を作る', exact=True).click()
-        expect(city.get_by_text('別の端末にコピーできます' if form == 'json' else '空白・改行を含めてコピーできます')).to_be_visible()
-        token = city.get_by_label('冒険データ').input_value()
+        token = spell(source)
     finally:
         source.close()
     page = browser.new_page(reduced_motion='reduce')
@@ -1246,14 +1199,7 @@ def test_a_school_answer_travels_in_a_save_without_being_paid_twice(site, browse
     stats = page.locator('[data-player-stats]')
     try:
         page.goto(url + 'london')
-        city = page.locator('#cities-map')
-        city.locator('.ui-world-pick-grid [data-emoji]').first.click()
-        city.locator('[data-rpg-journal-btn]').click()
-        city.get_by_role('button', name='💾 セーブ', exact=True).click()
-        city.get_by_label('冒険データ').fill(token)
-        city.get_by_role('button', name='読み込む', exact=True).click()
-        expect(city.get_by_text('冒険データを復元しました', exact=True)).to_be_visible()
-        city.locator('.ui-rpg-overlay .ui-rpg-close:visible').click()
+        cast(page, token)
         page.goto(url + 'school-spot-classroom-board')
         school = page.locator('#school-map')
         school.locator('.ui-world-pick-grid [data-emoji]').first.click()
@@ -1321,17 +1267,10 @@ def test_tokyo_field_reports_unlock_village_magic_and_a_second_squad(site, brows
         healing.click()
         expect(village.locator('.ui-rpg-log')).to_contain_text('PSWBヒーリング！')
         village.get_by_role('button', name='💨 にげる').click()
-        village.locator('[data-rpg-journal-btn]').click()
-        village.get_by_role('button', name='💾 セーブ').click()
-        village.get_by_text('セーブ文字列を作る', exact=True).click()
-        token = village.get_by_role('textbox', name='冒険データ').input_value()
+        token = spell(page)
+        page.evaluate('localStorage.clear()')                     # 🧹 an empty browser, then the spell
         page.reload()
-        village.locator('.ui-world-pick-grid [data-emoji]').first.click()
-        village.locator('[data-rpg-journal-btn]').click()
-        village.get_by_role('button', name='💾 セーブ').click()
-        village.get_by_role('textbox', name='冒険データ').fill(token)
-        village.get_by_role('button', name='読み込む').click()
-        expect(village.get_by_role('status').filter(has_text='冒険データを復元しました')).to_be_visible()
+        cast(page, token)
         page.goto(url + 'tokyo')
         expect(survey.locator('li')).to_have_count(8)
         expect(teams.nth(1)).to_be_enabled()
@@ -1344,25 +1283,18 @@ def test_tokyo_field_reports_unlock_village_magic_and_a_second_squad(site, brows
     (20, 3, 30, True), (92, 3, 30, True), (20, 3, 29, False),
 ])
 def test_nagoya_ticket_with_optional_recovery(site, browser, hp, stamina, gold, opt_in):
-    import pysaiyanweboo as ui
-
     page = browser.new_page()
     url = site[1] + '/tools/#'
     scene = page.locator('#nagoya-map')
     try:
         page.goto(url + 'nagoya')
         scene.locator('.ui-world-pick-grid [data-emoji]').first.click()
-        scene.locator('[data-rpg-journal-btn]').click()
-        scene.get_by_role('button', name='💾 セーブ').click()
-        box = scene.get_by_role('textbox', name='冒険データ')
-        scene.get_by_text('セーブ文字列を作る', exact=True).click()
-        saved = ui.save_state(box.input_value())
+        kept = adventures(page)
         # A veteran avoids the separate full heal from leveling up.
-        saved['data'].update(exp=1250, hp=hp, stamina=stamina, gold=gold)
-        box.fill(ui.save_text(saved))
-        scene.get_by_role('button', name='読み込む').click()
-        expect(scene.get_by_role('status').filter(has_text='冒険データを復元しました')).to_be_visible()
-        scene.locator('.ui-rpg-journal-card .ui-rpg-close').click()
+        for data in kept.values():
+            data.update(exp=1250, hp=hp, stamina=stamina)          # the hero is one for every world
+        kept['nagoya']['gold'] = gold
+        cast(page, spell_of(kept))
         page.goto(url + 'nagoya-spot-nagoya-farm-ballpark')
         scene.locator('#nagoya-spot-nagoya-farm-ballpark .ui-rpg-sheet-btn').click()
         action = scene.locator('[data-rpg-deed-btn]')
@@ -1385,37 +1317,24 @@ def test_nagoya_ticket_with_optional_recovery(site, browser, hp, stamina, gold, 
             action.click()
             expect(scene.locator('[data-rpg-gold]')).to_contain_text(f'{before - 30}G')
             expect(scene.locator('[data-rpg-fame-text]')).to_contain_text('知名度 50pt')
-        page.goto(url + 'camera')
+        page.goto(url + 'world')
         expect(stats).to_contain_text(f'スタミナ {stamina - (3 if opt_in else 0)}')
         expect(stats).to_contain_text(f'HP {min(94, hp + (16 if opt_in else 0))}')
     finally:
         page.close()
 
 
-def _open_nagoya_save_tab(page, scene):
-    scene.locator('[data-rpg-journal-btn]').click()
-    scene.get_by_role('button', name='💾 セーブ').click()
-    return scene.get_by_role('textbox', name='冒険データ')
-
-
 def test_nagoya_purchase_deed_survives_save_and_restore(site, browser):
-    """The mall deed is only in rpg.deeds (on_purchase), not in any npc.help: a save made after the purchase must still be accepted."""
-    import pysaiyanweboo as ui
-
+    """The mall deed is only in rpg.deeds (on_purchase), not in any npc.help: an adventure kept after the purchase must still be read."""
     page = browser.new_page(reduced_motion='reduce')
     url = site[1] + '/tools/#'
     scene = page.locator('#nagoya-map')
     try:
         page.goto(url + 'nagoya')
         scene.locator('.ui-world-pick-grid [data-emoji]').first.click()
-        box = _open_nagoya_save_tab(page, scene)
-        scene.get_by_text('セーブ文字列を作る', exact=True).click()
-        start = ui.save_state(box.input_value())
-        start['data']['gold'] = 500                                   # enough for the shop
-        box.fill(ui.save_text(start))
-        scene.get_by_role('button', name='読み込む').click()
-        expect(scene.get_by_role('status').filter(has_text='冒険データを復元しました')).to_be_visible()
-        scene.locator('.ui-rpg-journal-card .ui-rpg-close').click()
+        kept = adventures(page)
+        kept['nagoya']['gold'] = 500                                   # enough for the shop
+        cast(page, spell_of(kept))
         page.goto(url + 'nagoya-spot-nagoya-aeon-mall')
         scene.locator('#nagoya-spot-nagoya-aeon-mall .ui-rpg-sheet-btn').click()
         scene.locator('.ui-rpg-card').get_by_role('button', name='🛒 おみせ').click()
@@ -1423,36 +1342,23 @@ def test_nagoya_purchase_deed_survives_save_and_restore(site, browser):
         shop.locator('.ui-rpg-row:has-text("ナゴヤエナジースカッシュ") button:has-text("かう")').click()
         expect(scene.locator('[data-rpg-fame-text]')).to_contain_text('知名度 15pt')
         shop.get_by_role('button', name='とじる', exact=True).click()
-        box = _open_nagoya_save_tab(page, scene)
-        scene.get_by_text('セーブ文字列を作る', exact=True).click()
-        saved = ui.save_state(box.input_value())
-        assert saved['data']['deed:mall-shopping'] == 1
-        token = box.input_value()
-        # a new visit: nothing is done yet, then the saved string brings the deed (and its fame) back
-        page.goto(url + 'camera')
+        assert adventures(page)['nagoya']['deed:mall-shopping'] == 1
+        token = spell(page)
+        # a new visit: nothing is done yet, then the spell brings the deed (and its fame) back
+        page.evaluate('localStorage.clear()')
+        page.goto(url + 'world')
         page.reload()
         page.goto(url + 'nagoya')
-        picker = scene.locator('.ui-world-pick-grid [data-emoji]').first
-        if picker.is_visible():
-            picker.click()
-        box = _open_nagoya_save_tab(page, scene)
-        box.fill(token)
-        scene.get_by_role('button', name='読み込む').click()
-        expect(scene.get_by_role('status').filter(has_text='冒険データを復元しました')).to_be_visible()
-        expect(scene.get_by_role('status').filter(has_text='復元できません')).to_have_count(0)
-        scene.locator('.ui-rpg-journal-card .ui-rpg-close').click()
+        expect(scene.locator('[data-rpg-fame-text]')).to_contain_text('知名度 0pt')
+        cast(page, token)
         expect(scene.locator('[data-rpg-fame-text]')).to_contain_text('知名度 15pt')
-        box = _open_nagoya_save_tab(page, scene)
-        scene.get_by_text('セーブ文字列を作る', exact=True).click()
-        assert ui.save_state(box.input_value())['data']['deed:mall-shopping'] == 1
+        assert adventures(page)['nagoya']['deed:mall-shopping'] == 1
     finally:
         page.close()
 
 
 def test_nagoya_save_accepts_every_declared_deed(site, browser):
     """Every id in rpg.deeds (help actions and purchase deeds alike) is a field of the save, so a save with all of them is restored."""
-    import pysaiyanweboo as ui
-
     import importlib.util
     spec = importlib.util.spec_from_file_location('portfolio_world', ROOT / 'scripts/world.py')
     world = importlib.util.module_from_spec(spec)
@@ -1465,16 +1371,11 @@ def test_nagoya_save_accepts_every_declared_deed(site, browser):
     try:
         page.goto(url + 'nagoya')
         scene.locator('.ui-world-pick-grid [data-emoji]').first.click()
-        box = _open_nagoya_save_tab(page, scene)
-        scene.get_by_text('セーブ文字列を作る', exact=True).click()
-        saved = ui.save_state(box.input_value())
+        kept = adventures(page)
         for deed in deed_ids:
-            saved['data']['deed:' + deed] = 1
-        box.fill(ui.save_text(saved))
-        scene.get_by_role('button', name='読み込む').click()
-        expect(scene.get_by_role('status').filter(has_text='冒険データを復元しました')).to_be_visible()
-        scene.get_by_text('セーブ文字列を作る', exact=True).click()
-        again = ui.save_state(box.input_value())['data']
+            kept['nagoya']['deed:' + deed] = 1
+        cast(page, spell_of(kept))
+        again = adventures(page)['nagoya']
         assert [d for d in deed_ids if again.get('deed:' + d) == 1] == deed_ids
     finally:
         page.close()
