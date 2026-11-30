@@ -44,7 +44,7 @@ from urllib.parse import urljoin, urlsplit, urlunsplit
 ROOT = Path(__file__).resolve().parents[1]
 ASSET_BASE = 'tools/vendor/web-ui/'
 # 📄 HTML import now shares core.css through the pinned provider's html_import_files contract.
-ASSETS = ('js/navigation.js', 'js/ui.js', 'js/records.js', 'js/coordinates.js', 'js/async-task.js', 'js/nli-judge.js', 'js/local-model.js')   # 📜 the modules a page or a tool imports
+ASSETS = ('js/navigation.js', 'js/ui.js', 'js/records.js', 'js/current-item.js', 'js/coordinates.js', 'js/async-task.js', 'js/nli-judge.js', 'js/local-model.js')   # 📜 the modules a page or a tool imports
 # 🎨 one sheet per page: the top's core.css (tokens, base, components, modern), the Tools screen's bundle.css (every sheet)
 STYLESHEET_BUNDLES = {'css/bundle.css': 'bundled_css', 'css/core.css': 'core_css'}
 DISTRIBUTION = 'pysaiyanweboo'
@@ -354,6 +354,16 @@ def maps_panel(ui) -> str:
     """📍 The map tool, with the parallel cities' Tokyo as its first points."""
     map_tool = load_module('map_tool', 'scripts/map_tool.py')
     return map_tool.map_document(ui, map_tool.tokyo_points(_world().example_data('cities')))
+
+
+def operations_panel(ui) -> str:
+    """Render the sections of the portfolio's operations guide as one slide deck."""
+    import markdown
+
+    source = (ROOT / 'docs/operations.md').read_text(encoding='utf-8')
+    slides = [(section['title'], markdown.markdown_to_html(section['content']))
+              for section in markdown.split_sections(source)]
+    return ui.component_document('tabs', slides, id='operations', document_title='🧭 統合運用')
 
 
 def gif_panel(ui) -> str:
@@ -1325,6 +1335,17 @@ _IRONMATE_WORDMARK = re.compile(
 )
 
 
+def _ironmate_frame_csp(page: str) -> str:
+    # Firefox evaluates a srcdoc document's self against about:srcdoc. Trust the
+    # exact asset origin in these frames while preserving the provider's CSP.
+    origin = urlsplit(os.environ.get('PORTFOLIO_STUDIO_PREVIEW_ORIGIN') or _site_url())
+    if origin.scheme not in {'http', 'https'} or not origin.netloc or origin.username is not None:
+        raise ValueError('Invalid studio asset origin')
+    asset_origin = f'{origin.scheme}://{origin.netloc}'
+    return re.sub(r"(?<![\w-])(script-src|style-src|img-src|font-src|manifest-src) 'self'(?=[ ;])",
+                  lambda match: f"{match[0]} {asset_origin}", page)
+
+
 def render_shell(ui, panels: dict[str, tuple[bytes | None, str | None]], samples: frozenset = frozenset()) -> bytes:
     """🧰 tools/index.html: the screen every tool is a view of (``#gif``, ``#maps``, …; 🏠 ``#home`` lists them), built with
     PySaiyanWeBoo's ``views`` (``component_parts("views", …)``). ``panels`` maps the path a tool's document was built for to
@@ -1338,10 +1359,15 @@ def render_shell(ui, panels: dict[str, tuple[bytes | None, str | None]], samples
     for source in sorted(panels, key=lambda source: rank.get(ui.view_name(source, SHELL_PAGE), len(rank))):
         data, repository = panels[source]
         page, place = data and data.decode('utf-8'), places.get(f'../tools/#{ui.view_name(source, SHELL_PAGE)}', {})
+        if page and repository == 'myon-bioinformatics/Ironmate':
+            page = _ironmate_frame_csp(page)
         if page and source == 'tools/browser-tools/index.html':
             page = _IRONMATE_WORDMARK.sub(r'\g<1>', page, count=1)
             page = re.sub(r'(<a href="\.\./slide-studio/">)Image Studio ↗(?=</a\s*>)',
                           r'\g<1>📽️ 工房で編集 ↗', page, count=1)
+            if '📽️ 工房で編集 ↗' not in page:
+                page = page.replace('<div class="jump">', '<div class="jump">'
+                                    '<a target="_top" href="/tools/#slide-studio">📽️ 工房で編集 ↗</a>', 1)
         if page and source == 'tools/heatmap/index.html':
             page = page.replace('href="https://myon-bioinformatics.github.io/tools/#image-studio"',
                                 'href="#slide-studio"')                 # the same screen's view (a link that also works off the site's root)
