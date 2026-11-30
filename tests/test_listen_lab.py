@@ -537,6 +537,14 @@ class ListenPanelTests(unittest.TestCase):
         self.assertNotIn("autoplay", script)
         self.assertNotIn("<audio", page[page.index("</main>"):])
 
+    def test_preview_is_closed_and_pauses_when_closed(self):
+        page = self.page
+        disclosure = '<details class="ui-panel listen-preview" data-listen-preview><summary>🎧 試聴する</summary>'
+        self.assertEqual(page.count(disclosure), 1)
+        start = page.index(disclosure)
+        self.assertEqual(page[start:page.index("</details>", start)].count("<audio"), 16)
+        self.assertIn("if (!preview.open) pauseClips();", lab.LISTEN_SCRIPT)
+
     def test_spectra_follow_the_site_theme_else_the_os(self):
         script = lab.LISTEN_SCRIPT
         self.assertEqual(lab.DARK_MEDIA, "(prefers-color-scheme: dark)")
@@ -548,24 +556,25 @@ class ListenPanelTests(unittest.TestCase):
         self.assertIn("attributeFilter: ['data-ui-theme', 'data-ui-theme-chosen', 'style']", script)
         self.assertLess(script.index("followTheme();"), script.index("const clips"))
 
-    def test_compose_opens_the_studio_only_when_it_is_staged(self):
-        page, script = self.page, lab.LISTEN_SCRIPT
-        publish = (ROOT / "scripts" / "publish_composition.py").read_text(encoding="utf-8")
-        self.assertIn(f'src="{lab.STUDIO_PLAYER}"', publish)                 # 🎵 the player publish_composition.py attaches
-        self.assertIn(f'site / "tools/{lab.STUDIO_VIEW}"', publish)
-        self.assertEqual(page.count(lab.COMPOSE_HTML), 1)
-        self.assertIn('<button type="button" class="ui-button" data-compose hidden>🎵 作曲する</button>', page)   # hidden until found
-        self.assertIn("<p data-compose-wait>⏸ 準備中", page)
-        self.assertNotIn('href="#composition"', page)                       # no link that could lead nowhere
-        self.assertNotIn("tone-studio", page)                                # 🎧 the panel never names Tone.js
-        self.assertIn(f"document.getElementById('{lab.STUDIO_VIEW}')", script)
-        self.assertIn(f".includes('{lab.STUDIO_ROUTE}')", script)
-        self.assertIn(f".includes('{lab.STUDIO_PLAYER}')", script)
-        self.assertIn("compose.hidden = !staged;", script)
-        self.assertIn("wait.hidden = staged;", script)
-        click = script.index("compose.addEventListener('click'")
-        self.assertLess(click, script.index(f"location.hash = '{lab.STUDIO_ROUTE}'"))
-        self.assertNotIn("import(", script)                                  # nothing is loaded from the panel itself
+    def test_staged_composition_reuses_one_studio_frame_and_one_listen_panel(self):
+        from scripts.publish_composition import join_listen
+
+        import pysaiyanweboo as ui
+
+        views = [
+            {"source": "tools/browser-tools/index.html", "framed": True,
+             "document": '<html><head></head><body><main id="composition">Studio</main></body></html>'},
+            {"source": lab.PANEL, "document": self.page},
+        ]
+        for order in (views, views[::-1]):
+            shell = ui.views_html(order)
+            joined = join_listen(shell)
+            self.assertEqual(joined.count("<iframe"), 1)
+            self.assertEqual(joined.count('id="listen-lab"'), 1)
+            self.assertLess(joined.index("</iframe>"), joined.index('id="listen-lab"'))
+            self.assertIn('location.replace("#composition")', joined)
+            self.assertNotIn('location.replace("#composition")', shell)
+            self.assertIn('href="#listen"', joined)
 
     def test_panel_reads_its_numbers_from_clips_json(self):
         for clip in self.doc["clips"]:
