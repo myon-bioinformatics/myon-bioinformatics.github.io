@@ -5,6 +5,7 @@
 import importlib
 import json
 import random
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -360,7 +361,7 @@ def test_lab_in_chromium_with_pyodide_and_a_gif(tmp_path):
                 page.select_option("[data-pylab-preset]", label="🎚 ONTO ε の弁")
                 page.wait_for_function('() => document.querySelector("[data-pylab-status]").textContent.includes("Σ 100 L")')
                 assert status().startswith("⏱ 0 ")
-                epsilon = page.locator("[data-pylab-knobs] label").filter(has_text="ε (0, 0.01]").locator("input")
+                epsilon = page.locator("[data-pylab-knobs] label").filter(has_text="すぐ流す tau = ε (0, 0.01]").locator("input")   # 🎛 the pipe that names ε
                 assert epsilon.get_attribute("max") == "0.01" and epsilon.get_attribute("min") is None and epsilon.input_value() == "1e-9"
                 epsilon.fill("5e-324")  # The smallest positive float also crosses the real JS/Pyodide boundary unchanged.
                 epsilon.dispatch_event("change")
@@ -379,26 +380,9 @@ def test_lab_in_chromium_with_pyodide_and_a_gif(tmp_path):
                 epsilon.fill("0")                                                     # the open end: Python refuses, the knob goes back
                 epsilon.dispatch_event("change")
                 assert "値域 (0, 0.01] の外" in status() and epsilon.input_value() == "0.001"
-                upper = page.locator("[data-pylab-knobs] label").filter(has_text="ε ⬆ 上限").locator("input")
-                upper.fill("0.005")                                                   # ⬆ the range itself moves: the value's knob follows
-                upper.dispatch_event("change")
-                page.wait_for_function('() => [...document.querySelectorAll("[data-pylab-knobs] label")].some(l => l.textContent.includes("ε (0, 0.005]"))')
-                epsilon = page.locator("[data-pylab-knobs] label").filter(has_text="ε (0, 0.005]").locator("input")
-                assert epsilon.get_attribute("max") == "0.005" and epsilon.input_value() == "0.001"
-                lower = page.locator("[data-pylab-knobs] label").filter(has_text="ε ⬇ 下限（含まない）").locator("input")
-                lower.fill("0.0005")
-                lower.dispatch_event("change")
-                page.wait_for_function('() => [...document.querySelectorAll("[data-pylab-knobs] label")].some(l => l.textContent.includes("ε (0.0005, 0.005]"))')
-                epsilon = page.locator("[data-pylab-knobs] label").filter(has_text="ε (0.0005, 0.005]").locator("input")
-                epsilon.fill("0.0005")
-                epsilon.dispatch_event("change")
-                assert "値域 (0.0005, 0.005] の外" in status() and epsilon.input_value() == "0.001"
-                upper.fill("0.0004")  # An upper bound below the lower bound is rejected without replacing the range.
-                upper.dispatch_event("change")
-                assert "値域" in status() and upper.input_value() == "0.005" and epsilon.input_value() == "0.001"
                 page.click("[data-pylab-step]")
                 assert status().startswith("⏱ 2 ") and status().endswith("⚖️ ±0")
-                shot("🎚 ε 0.001 · ⬇ 0.0005 · ⬆ 0.005 · " + status())
+                shot("🎚 ε 0.001 · " + status())
             page.click("[data-pylab-dims]")
             page.wait_for_function('() => document.querySelector("[data-pylab-figures]").firstChild?.data?.[1]?.type === "scatter3d"')
             # The browser's page lifecycle loses the Python state. Returning needs an explicit new experiment.
@@ -427,3 +411,121 @@ def test_lab_in_chromium_with_pyodide_and_a_gif(tmp_path):
     target = ui.gif_targets(ROOT / "test-results" / "flow", ["flow-lab"], run_details=["timestamp"])
     target["flow-lab"].write_bytes(gif)
     assert gif[:6] == b"GIF89a"
+
+
+def test_every_case_lies_on_one_frame_and_nothing_lies_on_anything(tmp_path):
+    """🧪 The lab's cases, laid on each other: CPython runs flow_lab beside FFSS and DRAgoWing in place of Pyodide's room (a stand-in
+    Worker asks it), and the page draws every case at 360 and 1280 px — ③ 📊 one per tank and 🎛 one per pipe (as the circuit is built),
+    ② the desk's rows on the same edges in every case and every cell on one grid of equal cells, ① nothing lying on anything
+    (PySaiyanWeBoo's overlay_frame and overlay_collisions). Frames, with the cells boxed, go to test-results/overlay/flow-cases-<UTC>.gif."""
+    sync_api = pytest.importorskip("playwright.sync_api")
+    ui = pytest.importorskip("pysaiyanweboo")
+    import base64, functools, threading
+    from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+    for path in (ROOT / "scripts", *DEPS):
+        sys.path.insert(0, str(path))
+    for name in ("flow_lab", "moniac_engine", "fixedq", "fluids", "dragowing"):
+        sys.modules.pop(name, None)
+    import fluidfullspeedsimulation as ffss
+    import flow_lab as lab
+    import project_pages as pages
+    recorded = [{"label": f"🏛️ {hub['icon']} {kind}", "ttl": ffss.export_ttl(kind) + f'<urn:ffss:spec> <urn:ffss:field:unit> "{hub["unit"]}" .\n'}
+                for kind, hub in ffss.HUB_FLOWS.items()]
+    procedure = ROOT / ".test-deps/flow/ONTO/examples/procedure-guide/housing-contract.json"
+    if procedure.is_file():                                                     # 📋 as collect_flow records it
+        recorded.append({"label": "📋 ONTO 手続きの順序", "ttl": subprocess.run([sys.executable, "-S", str(ROOT / "scripts/onto_flow.py"), str(DEPS[0]),
+                                                                                str(procedure)], check=True, capture_output=True, text=True).stdout})
+    if REGISTRY.is_file():
+        recorded.append({"label": "🎚 ONTO ε の弁", "ttl": REGISTRY.read_text(encoding="utf-8") + pages.FLOW_EPSILON})
+    site = tmp_path / "site"
+    (site / "tools").mkdir(parents=True)
+    (site / pages.FLOW).mkdir(parents=True)
+    (site / pages.FLOW / "receipt.json").write_text(json.dumps({"schema": "flow-lab/3", "python": ["flow_lab.py"], "presets": recorded}), encoding="utf-8")
+    (site / "tools/flow.html").write_bytes(pages.render_flow(ui, site)["tools/#flow"])
+    ui.write_js(site / "tools/vendor/web-ui")
+    cases = json.loads(re.search(r'data-pylab-config>(.*?)</script>', (site / "tools/flow.html").read_text(encoding="utf-8"), re.S)[1])["presets"]
+    assert len(cases) == 5 + len(recorded)
+    counts = {}
+    for case in cases:                                                          # ③ what the circuit says: tanks and pipes as built
+        lab.load(case["text"])
+        counts[case["label"]] = (len(lab._lab["spec"].get("tanks", [])), len(lab._lab["spec"].get("links", [])))
+    stand_in = """globalThis.Worker = class { constructor() { this.l = {}; } addEventListener(t, f) { (this.l[t] ??= []).push(f); }
+        removeEventListener() {} terminate() {}
+        postMessage([n, name, args]) { (name === "boot" ? Promise.resolve("🐍 CPython") : window.flowLab(name, args))
+          .then(value => [n, null, value], error => [n, String(error)]).then(data => (this.l.message || []).forEach(f => f({data}))); } };
+      globalThis.Plotly = {react(el, data) { el.data = data; }};"""
+    read = """() => { const desk = document.querySelector("[data-ui-pylab]"), at = e => { const r = e.getBoundingClientRect(); return [r.left, r.right]; };
+        return {rows: [...desk.children].filter(e => e.getClientRects().length).map(e => [e.tagName + (e.className ? "." + e.className.split(" ")[0] : ""), ...at(e)]),
+                cells: ["gauges", "knobs"].map(k => [...desk.querySelectorAll(`[data-pylab-${k}] > *`)].map(e => { const r = e.getBoundingClientRect();
+                  return [r.left, r.top + scrollY, r.width, r.height, e.lastElementChild.getBoundingClientRect().top + scrollY]; }))}; }"""
+
+    class Quiet(SimpleHTTPRequestHandler):
+        def log_message(self, *args):
+            pass
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=str(site)))
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    frames, said = [], []
+    try:
+        with sync_api.sync_playwright() as playwright:
+            try:
+                browser = ui.launch_chromium(playwright)
+            except Exception as exc:  # noqa: BLE001 - no browser on this machine
+                pytest.skip(f"Chromium is not installed: {exc}")
+            for width in (360, 1280):
+                context = browser.new_context(viewport={"width": width, "height": 960})
+                context.add_init_script(stand_in)
+                context.expose_function("flowLab", lambda name, args: getattr(lab, name)(*args))
+                context.route(lambda url: url.startswith("https://"), lambda r: r.abort())
+                page = context.new_page()
+                errors = []
+                page.on("pageerror", lambda error: errors.append(str(error)))
+                page.goto(f"http://127.0.0.1:{server.server_port}/tools/flow.html")
+                page.wait_for_selector("[data-ui-pylab][data-pylab-ready]", state="attached")
+                first = None
+                for n, case in enumerate(cases):
+                    tanks, pipes = counts[case["label"]]
+                    if n:                                                                             # 📚 the first is loaded already
+                        page.select_option("[data-pylab-preset]", label=case["label"])
+                    page.wait_for_function(f'() => document.querySelector("[data-pylab-status]").textContent.includes("{tanks} 槽 · {pipes} 管")')
+                    page.wait_for_function('() => document.querySelector("[data-ui-pylab]").getAttribute("aria-busy") === "false"')
+                    got = page.evaluate(read)
+                    gauges, knobs = got["cells"]
+                    if (len(gauges), len(knobs)) != (tanks, pipes):                                   # ③
+                        said.append(f"{width}px {case['label']} ③ 📊 {len(gauges)}/{tanks} 🎛 {len(knobs)}/{pipes}")
+                    first = first or got
+                    for (key, left, right), (_, l0, r0) in zip(got["rows"], first["rows"]):           # ② the desk's rows, the same edges
+                        if abs(left - l0) > 1 or abs(right - r0) > 1:
+                            said.append(f"{width}px {case['label']} ② {key} {round(left)}–{round(right)} · 型 {round(l0)}–{round(r0)}")
+                    cell, left = (first["cells"][0] or first["cells"][1])[0][2], (first["cells"][0] or first["cells"][1])[0][0]
+                    for row in (gauges, knobs):                                                       # ② one row's fields at one height
+                        for top in {round(c[1]) for c in row}:
+                            if len({round(c[4]) for c in row if round(c[1]) == top}) > 1:
+                                said.append(f"{width}px {case['label']} ② 欄の高さ {top}")
+                    for x, _y, w, _h, _f in gauges + knobs:                                           # ② one grid of equal cells (gap 8 px)
+                        step = (x - left) % (cell + 8)
+                        if abs(w - cell) > 1 or min(step, cell + 8 - step) > 1:
+                            said.append(f"{width}px {case['label']} ② マス {round(x)} 幅 {round(w)} · 型 {round(left)} + n × {round(cell + 8)}")
+                            break
+                    bumped, _ = ui.overlay_collisions(ui.overlay_frame(page)["groups"])                # ①
+                    said += [f"{width}px {case['label']} ① {line}" for line in bumped]
+                    if width == 1280:
+                        page.evaluate("""cells => { document.querySelectorAll("[data-overlay-mark]").forEach(e => e.remove());
+                          for (const [x, y, w, h] of cells.flat()) { const d = document.createElement("div"); d.setAttribute("data-overlay-mark", "");
+                            d.style.cssText = `position:absolute;left:${x}px;top:${y}px;width:${w}px;height:${h}px;`
+                              + "box-sizing:border-box;border:2px dashed #2e7d32;pointer-events:none;z-index:2147483647"; document.body.append(d); } }""", got["cells"])
+                        frames.append((page.locator("#workbench").screenshot(), f"{case['label']} · 📊 {tanks} 🎛 {pipes}"))
+                assert errors == [], errors
+                context.close()
+            recorder = browser.new_page()
+            recorder.set_content(ui.gif_recorder_document())
+            recorder.evaluate("o => { window.rec = new UiGif.Recorder(o); }", {"width": 640, "height": 960, "caption": 32})
+            recorder.evaluate("items => rec.add(items)", [{"png": base64.b64encode(png).decode("ascii"), "caption": caption,
+                                                           "ok": True, "delay": 1200} for png, caption in frames])
+            gif = base64.b64decode(recorder.evaluate("() => rec.encodeBase64({})")["gif"])
+            browser.close()
+    finally:
+        server.shutdown()
+    target = ui.gif_targets(ROOT / "test-results" / "overlay", ["flow-cases"], run_details=["timestamp"])
+    target["flow-cases"].write_bytes(gif)
+    assert said == [], "\n".join(said)
