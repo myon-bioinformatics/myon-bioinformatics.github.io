@@ -376,6 +376,8 @@ uv run --locked --only-group browser python -m pytest tests/test_flow_lab.py -k 
 - SVG はライト（`spectrum/<id>-light.svg`）とダーク（`spectrum/<id>-dark.svg`）の 2 種です。⚙️ 🎨 でテーマを選んでいれば（`pswb-theme`）、そのテーマの背景が暗いか明るいかで切り替わります。選んでいないとき（JavaScript なしも）は `prefers-color-scheme` に従います。文字・線と背景のコントラスト比は 4.5 以上です。グリッドとゼロ線は描きません。y が `null` のところで線を切ります。
 - WAV・`clips.json`・SVG は git に入れません。カードの `make`（`listen_lab:listen_panel`）が、サイトのビルド（`--output` / `--stage`）のたびに `media/listen/` に置きます。手元では `python scripts/listen_lab.py --output media/listen` で同じものを書けます。Pages のワークフローは、置いたパネルを Chromium で鳴らして確かめます。
 
+- 🎵 「作曲する」を押すと、同じ画面の 🎨 ブラウザ道具の 🎵 Composition Studio（`#composition`）が開きます。押すまでは Studio の枠も Tone.js も読み込みません（Tone.js は Studio の ▶ で初めて読みます）。`scripts/publish_composition.py` が Studio に再生器（`audition.mjs`）を付けていないビルドでは、ボタンの代わりに「⏸ 準備中」と出ます。Studio には外から値を渡す入口がないので、`clips.json` の値は渡しません。
+
 カードの文言や DRAgoWing のピンを変えるときの手順:
 
 1. DRAgoWing のピンを動かすときは、`vendor.lock.json` の DRAgoWing の 3 行の `ref` と `commit` を新しいコミットのフル SHA にします。そのコミットのファイルを `vendor/dragowing/` に置き直し、`blob_sha` と `sha256` を書き直します。CI の Vendor lock と同じ `python -S vendor_sync.py check --manifest vendor.lock.json` で確かめられます。
