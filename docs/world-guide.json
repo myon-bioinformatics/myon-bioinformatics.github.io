@@ -48,12 +48,6 @@
    "scene": "nagoya"
   },
   {
-   "id": "#camera",
-   "type": "Guide",
-   "name": "🎬 カメラ",
-   "scene": "world"
-  },
-  {
    "id": "overworld/meadow",
    "type": "State",
    "name": "🌱 草原"
@@ -3685,118 +3679,6 @@
    "name": "18G以上"
   },
   {
-   "id": "shot/world/gate",
-   "type": "Task",
-   "name": "Arrive",
-   "detail": "One page, no page changes. Scroll to move the camera through the shots."
-  },
-  {
-   "id": "shot/world/hall",
-   "type": "Task",
-   "name": "Look around",
-   "detail": "Each shot is data: a label, a title, a text and a color. Python writes the HTML and CSS."
-  },
-  {
-   "id": "shot/world/deck",
-   "type": "Task",
-   "name": "Zoom in",
-   "detail": "The only JavaScript marks what is on screen; CSS reacts to that mark."
-  },
-  {
-   "id": "shot/world/exit",
-   "type": "Task",
-   "name": "Find it",
-   "detail": "Scrolling reaches the information you came for."
-  },
-  {
-   "id": "world/1f",
-   "type": "State",
-   "name": "1F"
-  },
-  {
-   "id": "actor/world/1f/farmer",
-   "type": "Actor",
-   "name": "🧑‍🌾 Farmer",
-   "detail": "Walks at a steady pace and stops to look around. Tap to ask."
-  },
-  {
-   "id": "actor/world/1f/cat",
-   "type": "Actor",
-   "name": "🐈 Cat",
-   "detail": "Wanders; no destination."
-  },
-  {
-   "id": "actor/world/1f/duck",
-   "type": "Actor",
-   "name": "🦆 Duck",
-   "detail": "Slow and sure."
-  },
-  {
-   "id": "actor/world/1f/robot",
-   "type": "Actor",
-   "name": "🤖 Robot",
-   "detail": "Moves in straight lines at constant speed."
-  },
-  {
-   "id": "world/1f/gate",
-   "type": "Task",
-   "name": "Gate",
-   "detail": "Entrance and help desk.",
-   "x": 120,
-   "y": 320
-  },
-  {
-   "id": "world/1f/hall",
-   "type": "Task",
-   "name": "Hall",
-   "detail": "The central hall connects every area.",
-   "x": 480,
-   "y": 320
-  },
-  {
-   "id": "world/1f/cafe",
-   "type": "Task",
-   "name": "Cafe",
-   "detail": "Drinks and light meals.",
-   "x": 800,
-   "y": 160
-  },
-  {
-   "id": "world/1f/shop",
-   "type": "Task",
-   "name": "Shop",
-   "detail": "Snacks and souvenirs.",
-   "x": 800,
-   "y": 480
-  },
-  {
-   "id": "world/2f",
-   "type": "State",
-   "name": "2F"
-  },
-  {
-   "id": "actor/world/2f/owl",
-   "type": "Actor",
-   "name": "🦉 Owl",
-   "detail": "Keeps the deck company."
-  },
-  {
-   "id": "world/2f/deck",
-   "type": "Task",
-   "name": "Deck",
-   "detail": "Open-air deck with a view of the hall.",
-   "x": 240,
-   "y": 160
-  },
-  {
-   "id": "world/2f/lab",
-   "type": "Task",
-   "name": "Lab",
-   "detail": "Hands-on corner for the curious.",
-   "x": 720,
-   "y": 400
-  },
-  {
    "id": "fact/0",
    "type": "Claim",
    "name": "竜の巻物 → 呼べる → ドラゴン",
@@ -3915,18 +3797,18 @@
   {
    "id": "fact/11",
    "type": "Claim",
-   "name": "冒険手帳 → 保存形式 → 復活の呪文",
-   "detail": "冒険手帳はPSWBのかなの呪文で進捗を保存できる。"
+   "name": "設定 → 保存形式 → 復活の呪文",
+   "detail": "冒険はこのブラウザに残る。⚙️ の 📜 復活の呪文がサイトの設定ごと写し、別のブラウザで 🔮 すると戻る。"
   },
   {
-   "id": "https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/88954d2a64d4776a6291ddf6ef9796531c01c7ac/scripts/world.py#L2838",
+   "id": "https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/7281ec3ceae27c079ebb955291759074fed9997e/scripts/project_pages.py#L246",
    "type": "Evidence",
-   "name": "https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/88954d2a64d4776a6291ddf6ef9796531c01c7ac/scripts/world.py#L2838"
+   "name": "https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/7281ec3ceae27c079ebb955291759074fed9997e/scripts/project_pages.py#L246"
   },
   {
-   "id": "https://github.com/myon-bioinformatics/PySaiyanWeBoo/blob/e249a7c33071a5e70ff4866492506ebfd7719875/pysaiyanweboo.py#L86",
+   "id": "https://github.com/myon-bioinformatics/PySaiyanWeBoo/blob/ad51b03abfd44420babfee87e83bf33178278269/pysaiyanweboo.py#L20476",
    "type": "Evidence",
-   "name": "https://github.com/myon-bioinformatics/PySaiyanWeBoo/blob/e249a7c33071a5e70ff4866492506ebfd7719875/pysaiyanweboo.py#L86"
+   "name": "https://github.com/myon-bioinformatics/PySaiyanWeBoo/blob/ad51b03abfd44420babfee87e83bf33178278269/pysaiyanweboo.py#L20476"
   }
  ],
  "edges": [
@@ -3964,11 +3846,6 @@
    "source": "guide",
    "kind": "explains",
    "target": "#nagoya"
-  },
-  {
-   "source": "guide",
-   "kind": "explains",
-   "target": "#camera"
   },
   {
    "source": "#world",
@@ -6501,91 +6378,6 @@
    "target": "price/buy/aeon-tenmusu"
   },
   {
-   "source": "#camera",
-   "kind": "offers",
-   "target": "shot/world/gate"
-  },
-  {
-   "source": "#camera",
-   "kind": "offers",
-   "target": "shot/world/hall"
-  },
-  {
-   "source": "#camera",
-   "kind": "offers",
-   "target": "shot/world/deck"
-  },
-  {
-   "source": "#camera",
-   "kind": "offers",
-   "target": "shot/world/exit"
-  },
-  {
-   "source": "#camera",
-   "kind": "contains",
-   "target": "world/1f"
-  },
-  {
-   "source": "world/1f",
-   "kind": "offers",
-   "target": "actor/world/1f/farmer"
-  },
-  {
-   "source": "world/1f",
-   "kind": "offers",
-   "target": "actor/world/1f/cat"
-  },
-  {
-   "source": "world/1f",
-   "kind": "offers",
-   "target": "actor/world/1f/duck"
-  },
-  {
-   "source": "world/1f",
-   "kind": "offers",
-   "target": "actor/world/1f/robot"
-  },
-  {
-   "source": "world/1f",
-   "kind": "offers",
-   "target": "world/1f/gate"
-  },
-  {
-   "source": "world/1f",
-   "kind": "offers",
-   "target": "world/1f/hall"
-  },
-  {
-   "source": "world/1f",
-   "kind": "offers",
-   "target": "world/1f/cafe"
-  },
-  {
-   "source": "world/1f",
-   "kind": "offers",
-   "target": "world/1f/shop"
-  },
-  {
-   "source": "#camera",
-   "kind": "contains",
-   "target": "world/2f"
-  },
-  {
-   "source": "world/2f",
-   "kind": "offers",
-   "target": "actor/world/2f/owl"
-  },
-  {
-   "source": "world/2f",
-   "kind": "offers",
-   "target": "world/2f/deck"
-  },
-  {
-   "source": "world/2f",
-   "kind": "offers",
-   "target": "world/2f/lab"
-  },
-  {
    "source": "guide",
    "kind": "explains",
    "target": "fact/0"
@@ -6708,12 +6500,12 @@
   {
    "source": "fact/11",
    "kind": "supported_by",
-   "target": "https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/88954d2a64d4776a6291ddf6ef9796531c01c7ac/scripts/world.py#L2838"
+   "target": "https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/7281ec3ceae27c079ebb955291759074fed9997e/scripts/project_pages.py#L246"
   },
   {
    "source": "fact/11",
    "kind": "supported_by",
-   "target": "https://github.com/myon-bioinformatics/PySaiyanWeBoo/blob/e249a7c33071a5e70ff4866492506ebfd7719875/pysaiyanweboo.py#L86"
+   "target": "https://github.com/myon-bioinformatics/PySaiyanWeBoo/blob/ad51b03abfd44420babfee87e83bf33178278269/pysaiyanweboo.py#L20476"
   }
  ]
 }

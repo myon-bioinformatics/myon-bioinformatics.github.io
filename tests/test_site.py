@@ -207,14 +207,14 @@ def test_a_tools_card_shows_its_moving_sample_and_the_picture_opens_the_tool(tmp
     assert '<a class="project-sample" href="./tools/#maps">' in cards and '<a href="./tools/#maps">' not in cards   # 📍 real coordinates: one page
     worlds = front.portal_cards(frozenset({"tools/worlds"}))                                               # 🪐 walked places: relatives stay side by side
     spaces = PAGES.load_module('world_shell', 'scripts/world_shell.py').SPACES                             # every space of the world, as it names them
-    assert {'world', 'school', 'tokyo', 'london', 'paris', 'camera'} <= set(spaces) and next(iter(spaces)) == 'world'   # 🌍 where its panel opens
+    assert {'world', 'school', 'tokyo', 'london', 'paris', 'osaka', 'nagoya'} == set(spaces) and next(iter(spaces)) == 'world'
     places = {name: label for name, (_, label) in spaces.items()} | {'overworld-spot-real-gate': '📷 実空間×仮想'}   # 📷 the camera floor, by its first spot
     assert ('<a class="project-sample" href="./tools/#worlds"><img src="./media/pages/tools/worlds.gif"' in worlds and '<a href="./tools/#worlds">開く →</a>'
             + ''.join(f'<a href="./tools/#{name}">{label} →</a>' for name, label in list(places.items())[1:]) + '</article>' in worlds)
     area = next(card for card in front.PORTAL if card['id'] == 'worlds')                                    # nothing of it is written by hand:
     assert area['text'].endswith(' '.join(label.split(' ')[0] for label in places.values()))               # its emoji are the places'
     names = PAGES._world().WORLD_TEXT.values()                                                              # 🌐 and their names world.py's
-    assert all(area['words'][ja] == list(row) for ja, *row in names if ja in {'学校', 'パラレル東京', 'カメラ', '実空間×仮想'})
+    assert all(area['words'][ja] == list(row) for ja, *row in names if ja in {'学校', 'パラレル東京', '実空間×仮想'})
     assert area['words']['せやかて大阪'] == ['Seyakate Osaka'] * 10 and area['words']['世界の尾張'] == ['World of Owari'] * 10   # a city's: its own world's (label_en)
     said, written = PAGES.tools_words(), re.compile(r'[\u3040-\u30ff\u4e00-\u9fff]')                       # 🚪 no row or heading is left in Japanese
     assert not {name for door in PAGES.front_doors() for name in (*(h.partition(' ')[2] for h in door.get('path', [])), door['label'])
@@ -224,6 +224,7 @@ def test_a_tools_card_shows_its_moving_sample_and_the_picture_opens_the_tool(tmp
     assert not {name for name in lift_names if written.search(name) and name not in world_said}
     doors = {place['id']: place['label'] for place in PAGES.tools_places()}                                # 🚪 a row each, under the place's own emoji
     assert doors['worlds'] == '🪐 仮想・拡張エリア' and all(doors[name] == label for name, label in list(places.items())[1:])
+    assert 'camera' not in doors and './tools/#camera' not in worlds
     assert all(len(card["text"]) <= 70 and card["links"][0][0] == "開く →" for card in front.PORTAL)   # 📝 short; the first link opens it
     titles = [card["title"] for card in front.PORTAL]                          # 🏷️ one name each: an emoji, then its words
     assert len(set(titles)) == len(titles) and all(re.fullmatch(r"\S+ \S.*", title) and not title[0].isalnum() for title in titles)
@@ -1578,6 +1579,11 @@ def test_chat_answers_every_command_from_the_fleets_modules():
     table = say('/table 道具,行数;markdown,7284')
     assert '| markdown | 7284 |' in table and '╭' in table
     assert '#   #' in say('/ascii HI') and '╭────╮' in say('/box hi')
+    assert say('/box Format') == '```text\n╭────────╮\n│ Format │\n╰────────╯\n```'
+    assert CHAT.reply_html('/BOX\t例えば\n<em>Format</em>') == (
+        CHAT.aa.box_html('例えば\n<em>Format</em>')
+    )
+    assert CHAT.reply_html('/box') == CHAT.aa.box_html('💬')
     assert '🧭 見出し 1 · 🔗 リンク 1' in say('/md # A\n\n[x](https://example.com)')
     asked = CHAT.ask_html('<think>台帳を探す</think>**TaxOntOy**', 8, 2.0)        # 🤖 reasoning, when there is any, is quoted as 💭
     assert '<blockquote>' in asked and '💭 台帳を探す' in asked and '<strong>TaxOntOy</strong>' in asked and '4.0 tok/s' in asked
@@ -1741,10 +1747,19 @@ def test_chat_empty_search_distinguishes_index_coverage(errors, note):
 
 
 @needs_lab
-def test_chat_mcp_server_speaks_json_rpc_with_the_labs_tools(mcp_session):
+def test_chat_mcp_server_speaks_json_rpc_with_the_labs_tools(mcp_session, monkeypatch):
     """🔌 The page's MCP server answers JSON-RPC 2.0 as the lab's /mcp does: initialize, the initialized notification (no reply),
     ping, tools/list (the lab's FastMCP Wikipedia catalog, its PokéAPI reader, this chat's find · show · onto) and tools/call — an
     unknown tool or arguments against the inputSchema are -32602 errors, a tool that fails is a result with isError."""
+    lab = CHAT._lab(_lab_fetch)
+    assert lab and lab['mcp'].__name__ == 'mcp_toolcall_lab.mcp_inprocess'
+    shared_rpc, delegated = lab['mcp'].Session.rpc, []
+
+    def observe(session, message):
+        delegated.append(message)
+        return shared_rpc(session, message)
+
+    monkeypatch.setattr(lab['mcp'].Session, 'rpc', observe)
     rpc = lambda message: CHAT.mcp_rpc(message, CHAT_INDEX, _lab_fetch)
     init = rpc({'jsonrpc': '2.0', 'id': 1, 'method': 'initialize',
                 'params': {'protocolVersion': CHAT.MCP_PROTOCOL, 'capabilities': {}, 'clientInfo': {'name': 'test', 'version': '1'}}})
@@ -1777,6 +1792,8 @@ def test_chat_mcp_server_speaks_json_rpc_with_the_labs_tools(mcp_session):
     assert rpc({'jsonrpc': '2.0', 'id': 5, 'method': 'resources/list'})['error']['code'] == -32601
     assert rpc('{nope')['error']['code'] == -32700 and rpc({'id': 6})['error']['code'] == -32600
     trace = CHAT._STATE['trace']
+    assert len(delegated) == 15
+    assert CHAT._shared_session(CHAT_INDEX, _lab_fetch) is lab['session']
     assert [row['event'] for row in trace].count('mcp/request') == 15 and [row['event'] for row in trace].count('mcp/response') == 14
 
 
@@ -2261,7 +2278,12 @@ def test_chat_in_chromium_with_pyodide_and_a_gif():
             page.click('.ui-chrome [data-chat-shut]')                      # a step's 💬 button opens the chat again and sends
             page.select_option('select[data-ui-choice]', '1')               # 🎨 ASCII art
             frames.append((page.screenshot(), '📇 索引 · 🎨 ASCII art'))
-            say('', '╭', tap='.ui-step [data-chat-say^="/box"]')
+            say('', 'cross-repo chat', tap='.ui-step [data-chat-say^="/box"]')
+            for label in ('Format', '例えば'):
+                say(f'/box {label}', label)
+                box = bot.last.locator('.ascii-artist-box')
+                assert box.inner_text() == label
+                assert box.evaluate("(box) => getComputedStyle(box).borderStyle") == 'solid'
             assert page.evaluate("document.querySelector('.ui-chrome [data-menu=chat]').open") and errors == [], errors
             tooled = context.new_page()                                            # 🔧 an engine that answers with tool calls
             tooled.route(lambda url: url.startswith(CHAT.RUNTIME['wllama'] + 'index.js'), lambda r: r.fulfill(
@@ -2395,7 +2417,7 @@ def test_portfolio_worlds_share_one_engine_and_standalone_stays_self_contained()
     assert (SITE / css).read_text(encoding='utf-8') == '@layer components{' + world.world_base_css() + '}'
     css_link = '<link rel="stylesheet" href="./worlds/world.css">'                # 📁 under the panel's own name
     js_link = '<script type="module" src="./worlds/world.js"></script>'
-    page = shell_panel('worlds')                                     # 🌍 a #panel of the one screen; the scenes are its #school, #tokyo, #camera
+    page = shell_panel('worlds')                                     # 🌍 a #panel of the one screen
     assert not (SITE / 'tools/demos').exists() and not (SITE / 'tools/worlds.html').exists()
     assert page.count(css_link) == page.count(js_link) == 1
     screen = (SITE / PAGES.SHELL_PAGE).read_text(encoding='utf-8')
@@ -2405,8 +2427,10 @@ def test_portfolio_worlds_share_one_engine_and_standalone_stays_self_contained()
     assert page.index('js/coordinates.js') < page.index("getElementById('tokyo-range')")
     assert page.count('class="ui-button map-point-link"') == 21
     assert page.count('id="world-switcher"') == 1 and 'id="world-favorites"' not in page and "'ui-chrome-fav'" in page   # ⭐ the header's
-    for route in ('world', 'school', 'tokyo', 'london', 'paris', 'camera'):     # 🛗 every area's pull-down lists them all; the header has no list
+    for route in ('world', 'school', 'tokyo', 'london', 'paris', 'osaka', 'nagoya'):
         assert f'<option value="#{route}' in page and f'id="{route}"' in page
+    assert 'id="camera"' not in page and '<option value="#camera' not in page
+    assert 'id="demo-shots"' not in page
     assert 'data-world-nav' not in page and '🧰 道具' not in page
     shell = PAGES.load_module('world_shell', 'scripts/world_shell.py')     # 🛗 🚪 one list of the world's places (SPACES and their specs' floors)
     tree = shell.places(world)
@@ -2414,10 +2438,9 @@ def test_portfolio_worlds_share_one_engine_and_standalone_stays_self_contained()
     assert not any(place['floors'] for place in tree if place['spec'] == 'cities')                        # a city is an area: a floor of the shared map
     lift = shell.lift_options(tree, 'school')
     for row in ('<option value="#world:forest">🌍 村 › 🌲 森</option>', '<option value="classroom">🏫 学校 › 教室</option>',     # its own floors: the engine's values
-                '<option value="#tokyo">🗼 パラレル東京</option>', '<option value="#camera:2f">🎬 カメラ › 2F</option>'):
+                '<option value="#tokyo">🗼 パラレル東京</option>', '<option value="#world:real">🌍 村 › 📷 実空間×仮想</option>'):
         assert row in lift and page.count(row) >= 1, row
     assert '<option value="london">🎡 Reverse London</option>' in shell.lift_options(tree, 'cities')
-    assert set(re.findall(r'value="(.)', shell.lift_options(tree, None))) == {'#'} and page.count('<select class="ui-world-goto" data-world-lift') == 1   # 🎬 the camera's world has no pull-down: the shell's
     front = PAGES._front_module()
     assert front._places == {place['route']: place['label'] for place in tree} | {'overworld-spot-real-gate': '📷 実空間×仮想'}   # 🪐 the card links the same places
     for name in ('school', 'overworld', 'cities'):
