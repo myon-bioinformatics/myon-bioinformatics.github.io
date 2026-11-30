@@ -10,8 +10,8 @@ and ``--refresh-lock`` rewrites the lock after the pin moves.
 The 🧰 Tools cards (scripts/front_page.py ``PORTAL``) list the practical pages, each one working on what the visitor brings:
 the 💬 cross-repo chat (scripts/chat.py, run by Pyodide in the page; its card's ``record`` indexes the other repositories at deploy
 time, ``--record``) and PySaiyanWeBoo's own tool documents (🧾 the JUnit reader, whose 🧯 hands a run to the chat's /triage), published with
-the portfolio's shortcut label and icons, and 🪐 the world (scripts/world.py: the travel world, 🏫 the school, 🗼 the parallel
-cities, 🎬 the camera: the screen's #worlds panel). Each repository's own Pages carry its 🧩 機能一覧 / 🔬 検証ガイド / 🎞 GIF デモ; nothing here copies them.
+the portfolio's shortcut label and icons, and 🪐 the world (scripts/world.py: the village, 🏫 the school, 🗼 the parallel
+cities and the other areas in the screen's #worlds panel). Each repository's own Pages carry its 🧩 機能一覧 / 🔬 検証ガイド / 🎞 GIF デモ; nothing here copies them.
 
 🧰 Every tool, built here or in another repository, is a #panel of one screen, ``tools/index.html`` (``render_shell``): this
 site's own are made by the function each card names (``make``: ``card_parts``, hash-locked, keyed ``folder/#name``), the others'
@@ -48,7 +48,6 @@ ASSETS = ('js/navigation.js', 'js/ui.js', 'js/records.js', 'js/coordinates.js', 
 # 🎨 one sheet per page: the top's core.css (tokens, base, components, modern), the Tools screen's bundle.css (every sheet)
 STYLESHEET_BUNDLES = {'css/bundle.css': 'bundled_css', 'css/core.css': 'core_css'}
 DISTRIBUTION = 'pysaiyanweboo'
-# 🌍 One document: the school, the cities and the camera are its #school, #tokyo and #camera (no forwarding pages).
 HTML_IMPORT_MODULE = 'tools/html-import/extract.mjs'
 WORLD_CSS_ASSET = 'tools/worlds/world.css'
 WORLD_JS_ASSET = 'tools/worlds/world.js'
@@ -1317,6 +1316,13 @@ _IRONMATE_WORDMARK = re.compile(
     r'(<header>\s*)<a class="brand" href="\.\./slide-studio/"><img src="\.\./slide-studio/brand/heatmap\.svg"[^>]*>'
     r'\s*IRONMATE\s*</a>\s*'
 )
+_WORLD_CAMERA_BOOKMARK_JS = r"""
+function resolveCameraBookmark(){
+ if(/^#camera(?:[:?].*)?$/.test(location.hash))history.replaceState(history.state,'','#overworld-spot-real-gate');
+}
+resolveCameraBookmark();
+addEventListener('hashchange',resolveCameraBookmark);
+"""
 
 
 def render_shell(ui, panels: dict[str, tuple[bytes | None, str | None]], samples: frozenset = frozenset()) -> bytes:
@@ -1350,7 +1356,8 @@ def render_shell(ui, panels: dict[str, tuple[bytes | None, str | None]], samples
     sheet = posixpath.relpath(ASSET_BASE + 'css/bundle.css', posixpath.dirname(SHELL_PAGE))          # 🎨 the shared sheet, one file for both
     page = ui.render_document(title='🧰 Tools', theme='modern', trusted_html=mark, css=screen['css'])
     page = page.replace('<html lang="en">', '<html lang="ja">', 1).replace('<head>', f'<head><meta name="description" content="{description}">', 1).replace('<style>', f'<link rel="stylesheet" href="{sheet}"><style>', 1)
-    page = ui.add_part(page, {'js': screen['js']})                         # a module: it binds once the views below are parsed
+    # Resolve the former area URL before the view router reads the fragment.
+    page = ui.add_part(page, {'js': _WORLD_CAMERA_BOOKMARK_JS + screen['js']})
     hosted = {ui.view_name(view['source'], SHELL_PAGE): view['document'] for view in views if view['document']}   # ⚙️ ⋯ what each view declares (Ironmate's 📋 💻)
     page = add_site_chrome(page, SHELL_PAGE, chat_tool(), views=hosted, samples=samples).replace(mark, screen['html'], 1)   # 💬 the one emoji of its own: 🚪 lists every place
     page = chat_script(ui, page)                                           # after the chrome's module: the chat is bound to its box

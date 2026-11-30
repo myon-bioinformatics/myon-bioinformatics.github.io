@@ -404,30 +404,6 @@
 - **ドラ竜マスコットぬいぐるみを購入**　ふわふわ可愛い守護竜のマスコット。癒やしでHPとMPを25回復する　必要 35G以上
 - **一口名物天むすパックを購入**　ぷりぷり海老天のひとくちおむすび。手軽にHPを35回復する　必要 18G以上
 
-## 🎬 カメラ
-
-### 1F
-
-- 🧑‍🌾 Farmer　Walks at a steady pace and stops to look around. Tap to ask.
-- 🐈 Cat　Wanders; no destination.
-- 🦆 Duck　Slow and sure.
-- 🤖 Robot　Moves in straight lines at constant speed.
-- Gate　Entrance and help desk.
-- Hall　The central hall connects every area.
-- Cafe　Drinks and light meals.
-- Shop　Snacks and souvenirs.
-
-### 2F
-
-- 🦉 Owl　Keeps the deck company.
-- Deck　Open-air deck with a view of the hall.
-- Lab　Hands-on corner for the curious.
-
-- **Arrive**　One page, no page changes. Scroll to move the camera through the shots.
-- **Look around**　Each shot is data: a label, a title, a text and a color. Python writes the HTML and CSS.
-- **Zoom in**　The only JavaScript marks what is on screen; CSS reacts to that mark.
-- **Find it**　Scrolling reaches the information you came for.
-
 ## 世界をまたぐ道具と手掛かり
 
 - ロンドンで初めてドラゴンをなでると竜の巻物を受け取る。旅先でも同じドラゴンを呼べる。
