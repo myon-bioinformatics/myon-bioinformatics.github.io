@@ -1,7 +1,7 @@
 {
   "schema": "web-ui-generated/3",
   "generator": "pysaiyanweboo (pyproject.toml pages group)",
-  "commit": "a22faebfb993da5100b5716c1f1f1cf717192666",
+  "commit": "f21ee178044e8c8bda14a822db2fe374b796e445",
   "outputs": {
     "tools/vendor/web-ui/js/navigation.js": "08b156548fc08182439fa6430550204789aaa400d4443308967235c7db557aa1",
     "tools/vendor/web-ui/js/ui.js": "142caf0cd4ca73cd04399b87cd81ff2851c84382448c98f163ba8a2f75c0b761",
