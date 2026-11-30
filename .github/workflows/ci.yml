@@ -23,6 +23,7 @@ jobs:
           "flow": ["scripts/flow_lab.py", "scripts/onto_flow.py", "tests/test_flow_lab.py"],
           "front": ["tests/test_front_page.py", "tests/test_maps.py"],
           "guides": ["tests/test_osaka_guide.py", "tests/test_world_education.py", "tests/test_world_tokyo.py"],
+          "listen": ["scripts/listen_lab.py", "tests/test_listen_lab.py"],
           "smoke": ["AGENTS.md", "CLAUDE.md", "tests/test_fleet.py"],
           "studio": ["tests/studio_routes_browser.py"],
           "tooling": ["scripts/stagehand_tooling_meta.py", "tests/test_tooling.py"],
