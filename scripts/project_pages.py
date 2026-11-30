@@ -586,6 +586,7 @@ FLOW_NOTES = """
 <details><summary>📜 TTL の書き方</summary>
 <p>🏛️ 槽 <code>&lt;urn:ffss:tank:名前&gt;</code> · 🚰 管 <code>&lt;urn:ffss:link:名前&gt;</code>（<code>f:law</code>・<code>f:src</code>・<code>f:dst</code>・<code>f:rate</code>・<code>f:tau</code>…）· 🌐 全体 <code>&lt;urn:ffss:spec&gt;</code>（<code>f:dt</code>・<code>f:unit</code>）。
 🧠 <code>ex:関連 f:tau 2</code> は双方向の弁。片方向は同じ述語に <code>f:direction "forward"</code> を指定します。意味的な関係は詳細に表示します。<code>ex:A f:volume 1</code> が初めの量。
+🎛 つまみは管 1 本に 1 つ、📊 は槽 1 つに 1 つ。述語の管のつまみを動かすと、その管だけの <code>&lt;urn:ffss:link:A→B&gt; f:src ex:A ; f:dst ex:B ; f:tau …</code> が足されます（ほかの管は述語の係数のまま）。🎚 変数を名指す管のつまみは変数を動かし、値域は TTL で書きます。
 ONTO から取り込めるのは名前付き IRI を使った FFSS 対応の Turtle 構文です。<code>f:</code> は <code>&lt;urn:ffss:field:&gt;</code>。
 🎚 数の <code>rdf:value</code> を持つ主語は変数（ε に限らず <code>ex:x</code> など何でも）で、値域は <code>sh:minExclusive</code>・<code>sh:maxInclusive</code> など。係数にその IRI を書くと（<code>f:tau &lt;urn:onto:variable:epsilon&gt;</code>）つまみ 1 つで動き、値域の外は断ります。⬇ 下限・⬆ 上限もつまみで動かせます。</p>
 </details>

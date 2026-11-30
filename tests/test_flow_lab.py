@@ -47,8 +47,9 @@ def test_the_bench_keeps_every_drop(lab):
     bench = presets()["presets"][0]
     assert bench["label"] == "💧 水"
     view = json.loads(lab.load(bench["text"]))
-    assert [label for _, label in view["items"]] == ["供給槽", "観察槽", "回収槽"] and view["status"].endswith("⚖️ ±0")
-    assert [(k["label"], k["value"]) for k in view["knobs"]] == [("入口 rate", 5), ("出口 rate", 2)]
+    assert view["items"] == [[n, n, held] for n, held in (("供給槽", "100 L"), ("観察槽", "0 L"), ("回収槽", "0 L"))]   # 📊 槽 1 つに 1 つ
+    assert view["status"].endswith("⚖️ ±0")
+    assert [(k["label"], k["value"]) for k in view["knobs"]] == [("入口 rate", 5), ("出口 rate", 2)]                 # 🎛 管 1 本に 1 つ
     for _ in range(3):
         view = json.loads(lab.tick())
     assert "⏱ 3 " in view["status"] and "Σ 100 L" in view["status"]
@@ -65,7 +66,15 @@ def test_the_bench_keeps_every_drop(lab):
 def test_concepts_diffuse_in_2d_and_3d(lab):
     concepts = next(p for p in presets()["presets"] if p["label"] == "🧠 概念")
     view = json.loads(lab.load(concepts["text"]))
-    assert [label for _, label in view["items"]] == ["雨", "川", "海", "田", "雲"] and [k["label"] for k in view["knobs"]] == ["関連 tau"]
+    assert [label for _, label, _held in view["items"]] == ["雨", "川", "海", "田", "雲"]
+    pipes = [(lab._short(ln["src"]), lab._short(ln["dst"])) for ln in lab._lab["spec"]["links"]]
+    assert [(k["label"], k["value"]) for k in view["knobs"]] == [(f"{a}→{b} tau", 2) for a, b in pipes] and len(pipes) == 10   # 🎛 管 1 本に 1 つ
+    for tau in tries(4):                                                            # 🎛 雨→川 だけ: その管だけの文が TTL に足される
+        view = json.loads(lab.retune(view["knobs"][0]["index"], tau))
+        assert [k["value"] for k in view["knobs"]] == [tau] + [2] * 9 and view["text"].count("<urn:ffss:link:雨→川> f:tau ") == 1
+        assert view["status"].endswith("⚖️ ±0")
+    assert json.loads(lab.load(view["text"]))["knobs"][0]["value"] == tau           # 📜 書き出した TTL を読み直しても同じ
+    view = json.loads(lab.load(concepts["text"]))
     flat = view["figures"][0]["data"][1]
     deep = json.loads(lab.view(3))["figures"][0]["data"][1]
     assert flat["type"] == "scatter" and deep["type"] == "scatter3d"
@@ -81,10 +90,10 @@ def test_onto_turtle_as_it_is(lab):
     """A semantic predicate only carries volume after an explicit declaration."""
     text = FIXTURE.read_text(encoding="utf-8")
     inert = json.loads(lab.load(text))
-    assert [label for _, label in inert["items"]] == ["A"] and "0 管" in inert["status"]
+    assert [label for _, label, _held in inert["items"]] == ["A"] and "0 管" in inert["status"] and inert["knobs"] == []
     assert "urn:example:related" in inert["details"]
     view = json.loads(lab.load(text + '\nex:related f:direction "forward" ; f:tau 2 .'))
-    assert [label for _, label in view["items"]] == ["A", "B", "C"] and "3 管" in view["status"]
+    assert [label for _, label, _held in view["items"]] == ["A", "B", "C"] and "3 管" in view["status"] and len(view["knobs"]) == 3
     details = view["details"]
     assert "概念A@ja" in details and "二行の\nノート" in details
     assert "12.5^^<http://www.w3.org/2001/XMLSchema#decimal>" in details
@@ -112,12 +121,13 @@ def test_onto_exchange_roundtrip(lab, monkeypatch, tmp_path):
 """, encoding="utf-8")
     graph = ontology.read_graph(ttl)
     view = json.loads(lab.load(graph.serialize(format="turtle")))
-    assert {value for value, _ in view["items"]} == {"urn:a", "urn:c"} and "1 管" in view["status"]
+    assert {value for value, *_ in view["items"]} == {"urn:a", "urn:c"} and "1 管" in view["status"]
     assert ontology.statements(rdf.Graph().parse(data=view["text"], format="turtle")) == ontology.statements(graph)
-    tuned = json.loads(lab.retune(view["knobs"][0]["index"], .25))
+    tuned = json.loads(lab.retune(view["knobs"][0]["index"], .25))                    # 🎛 a→c の管だけ: 既定の τ はそのまま
     saved = rdf.Graph().parse(data=tuned["text"], format="turtle")
-    tau = saved.value(rdf.URIRef("urn:ffss:link"), rdf.URIRef("urn:ffss:field:tau"))
+    tau = saved.value(rdf.URIRef("urn:ffss:link:a→c"), rdf.URIRef("urn:ffss:field:tau"))
     assert tau.datatype == rdf.XSD.decimal and float(tau) == .25
+    assert float(saved.value(rdf.URIRef("urn:ffss:link"), rdf.URIRef("urn:ffss:field:tau"))) == 2.0
     for dims in (2, 3):
         assert json.loads(lab.view(dims))["figures"][0]["data"][0]["type"] == ("scatter" if dims == 2 else "scatter3d")
     net = lab._lab["net"]
@@ -144,7 +154,7 @@ def test_procedure_preset_uses_only_declared_flow(lab):
     base = "urn:onto:procedure:" + case["case_id"] + ":"
     edges = [(base + e["source"], base + e["target"]) for e in case["edges"] if e["relation"] == "precedes"]
     assert [(link["src"], link["dst"]) for link in net.links] == edges
-    assert {value for value, _ in view["items"]} == {endpoint for edge in edges for endpoint in edge}
+    assert {value for value, *_ in view["items"]} == {endpoint for edge in edges for endpoint in edge} and len(view["knobs"]) == len(edges)
     assert "@ja" in view["details"] and "supported_by" in view["details"]
     assert "⚖️ ±0" in json.loads(lab.tick(40))["status"]
 
@@ -156,6 +166,7 @@ def test_ffss_circuits_as_recorded(lab):
         view = json.loads(lab.load(ffss.export_ttl(kind) + f'<urn:ffss:spec> <urn:ffss:field:unit> "{hub["unit"]}" .\n'))
         labels = [k["label"] for k in view["knobs"]]
         assert labels and all("→" in label for label in labels) and len(set(labels)) == len(labels), labels
+        assert len(labels) == len(lab._lab["spec"]["links"]) and len(view["items"]) == len(lab._lab["spec"]["tanks"])   # 🎛 管ごと・📊 槽ごと
         for value in tries(5):
             view = json.loads(lab.retune(view["knobs"][1]["index"], value))
             view = json.loads(lab.tick(2))
@@ -166,16 +177,17 @@ REGISTRY = ROOT / ".test-deps/flow/ONTO/examples/variables.ttl"   # 🎚 ONTO's 
 
 
 def test_onto_epsilon_moves_inside_its_range(lab):
-    """🎚 ONTO に登録した ε をそのまま読み、弁の τ に名指しする。つまみ 1 つで値域の中を動かせ、外は断る。中継に残る量 = 入口 × ε。"""
+    """🎚 ONTO に登録した ε をそのまま読み、弁の τ に名指しする。その管のつまみが ε を値域の中で動かし、外は断る。中継に残る量 = 入口 × ε。
+    値域そのものは TTL で書く（管ではないのでつまみはない）。"""
     if not REGISTRY.is_file():
         pytest.skip("requires ONTO's registered variables")
     sys.path.insert(0, str(ROOT / "scripts"))
     import project_pages as pages
     view = json.loads(lab.load(REGISTRY.read_text(encoding="utf-8") + pages.FLOW_EPSILON))
-    knob, low, high = view["knobs"][-3:]                                              # 🎚 値・下限・上限
-    assert (knob["label"], knob["value"], knob["max"]) == ("ε (0, 0.01]", 1e-9, 0.01) and "min" not in knob   # 0 は含まない: Python が断る
-    assert [(k["label"], k["value"]) for k in (low, high)] == [("ε ⬇ 下限（含まない）", 0), ("ε ⬆ 上限", 0.01)]
-    assert [label for _, label in view["items"]] == ["供給槽", "中継", "回収槽"]
+    assert [k["label"] for k in view["knobs"]] == ["入口 rate", "すぐ流す tau = ε (0, 0.01]"]           # 🎛 管 2 本に 2 つ
+    knob = view["knobs"][-1]
+    assert (knob["value"], knob["max"]) == (1e-9, 0.01) and "min" not in knob                          # 0 は含まない: Python が断る
+    assert [label for _, label, _held in view["items"]] == ["供給槽", "中継", "回収槽"]
     rng = random.Random(7)
     for eps in [round(rng.uniform(1, 9.99), 2) * 10.0 ** -rng.randint(3, 307) for _ in range(5)] + [5e-324, 1e-2]:   # A×10^-N、最小の正数、上の端
         view = json.loads(lab.retune(knob["index"], eps))
@@ -184,47 +196,39 @@ def test_onto_epsilon_moves_inside_its_range(lab):
         view = json.loads(lab.tick(3))
         relay = view["figures"][0]["data"][1]["customdata"][1]
         assert abs(relay - 5 * eps) <= 1e-13 + 5e-6 * eps, (eps, relay)                 # ⏳ 滞留 = 流量 × τ
-        assert view["status"].endswith("⚖️ ±0") and "Σ 100 L" in view["status"] and view["knobs"][-3]["value"] == eps
+        assert view["status"].endswith("⚖️ ±0") and "Σ 100 L" in view["status"] and view["knobs"][-1]["value"] == eps
     for outside in (0, 0.5, -1e-3):
         with pytest.raises(ValueError, match="値域"):
             lab.retune(knob["index"], outside)
-    assert json.loads(lab.view())["knobs"][-3]["value"] == 1e-2                         # 断られた値は入らない
+    assert json.loads(lab.view())["knobs"][-1]["value"] == 1e-2                         # 断られた値は入らない
     assert '"0.01"^^<http://www.w3.org/2001/XMLSchema#double>' in json.loads(lab.view())["text"]
-    with pytest.raises(ValueError, match=r"値域 \(0, 0\.001\] の外"):                    # ⬆ 上限を下げると今の値（0.01）が外に出る: 断る
-        lab.retune(high["index"], 1e-3)
-    json.loads(lab.retune(knob["index"], 2e-4))
-    view = json.loads(lab.retune(high["index"], 1e-3))                                  # 🎚 値域そのものも動かせる: 上限、下限
-    view = json.loads(lab.retune(low["index"], 1e-6))
-    assert [(k["label"], k["value"]) for k in view["knobs"][-3:]] == [("ε (1e-06, 0.001]", 2e-4), ("ε ⬇ 下限（含まない）", 1e-6), ("ε ⬆ 上限", 1e-3)]
-    assert view["knobs"][-3]["max"] == 1e-3 and view["status"].endswith("⚖️ ±0")
-    for outside in (1e-6, 5e-3):
-        with pytest.raises(ValueError, match="値域"):
-            lab.retune(knob["index"], outside)
-
+    narrow = json.loads(lab.load(json.loads(lab.view())["text"].replace("0.01", "2e-4", 1)))   # 📜 値域は TTL で: 上限 → 値ごと
+    assert narrow["knobs"][-1]["label"].startswith("すぐ流す tau = ε ") and narrow["knobs"][-1]["value"] <= narrow["knobs"][-1]["max"]
 
 def test_any_variable_is_a_symbol_the_coefficients_share(lab):
-    """🎚 ε に限らない: 任意の変数 x を下限・上限つきで宣言し、2 本の管の rate が名指しすると、つまみ 1 つで両方が動く。"""
+    """🎚 ε に限らない: 任意の変数 x を下限・上限つきで宣言し、2 本の管の rate が名指しする。つまみは管 1 本に 1 つで、どちらを動かしても
+    x が動き、名指している 2 本とも変わる。"""
     view = json.loads(lab.load(
         "@prefix f: <urn:ffss:field:> .\n@prefix sh: <http://www.w3.org/ns/shacl#> .\n@prefix ex: <urn:example:> .\n"
         "@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .\n@prefix tank: <urn:ffss:tank:> .\n@prefix link: <urn:ffss:link:> .\n"
         "ex:x rdf:value 2 ; sh:minInclusive 1 ; sh:maxInclusive 8 .\n<urn:ffss:spec> f:dt 1 ; f:unit \"L\" .\ntank:源 f:volume 100 .\n"
         "link:左 f:law \"pump\" ; f:src tank:源 ; f:dst tank:左槽 ; f:rate ex:x .\n"
         "link:右 f:law \"pump\" ; f:src tank:源 ; f:dst tank:右槽 ; f:rate ex:x .\n"))
-    assert view["knobs"] == [{"index": view["knobs"][0]["index"], "label": "x [1, 8]", "value": 2, "min": 1, "max": 8},
-                             {"index": view["knobs"][1]["index"], "label": "x ⬇ 下限", "value": 1},
-                             {"index": view["knobs"][2]["index"], "label": "x ⬆ 上限", "value": 8}]      # 管の rate は変数の名指しなので、つまみは x だけ
+    assert view["knobs"] == [{"index": 0, "label": "左 rate = x [1, 8]", "value": 2, "min": 1, "max": 8},
+                             {"index": 1, "label": "右 rate = x [1, 8]", "value": 2, "min": 1, "max": 8}]
     assert json.loads(lab.tick(3))["figures"][0]["data"][1]["customdata"] == [88.0, 6.0, 6.0]
-    json.loads(lab.retune(view["knobs"][0]["index"], 4.5))                               # 1 か所を動かすと、名指ししている 2 本とも
+    view = json.loads(lab.retune(view["knobs"][1]["index"], 4.5))                     # 右を動かしても x: 名指している 2 本とも
+    assert [k["value"] for k in view["knobs"]] == [4.5, 4.5]
     view = json.loads(lab.tick(2))
     assert view["figures"][0]["data"][1]["customdata"] == [70.0, 15.0, 15.0] and view["status"].endswith("⚖️ ±0")
     for outside in (0.5, 9):
         with pytest.raises(ValueError, match=r"値域 \[1, 8\] の外"):
             lab.retune(view["knobs"][0]["index"], outside)
 
-
 @pytest.mark.parametrize("used", [True, False])
 def test_invalid_registered_variable_edits_preserve_the_experiment(lab, used):
-    """An invalid edit keeps the definition, knobs, time and conserved volumes, even for an unused registered variable."""
+    """An invalid knob keeps the definition, knobs, time and conserved volumes: a non-finite value on any pipe, and a value outside
+    the registered variable's range on the pipe that names it (an unused registered variable names no pipe: no knob of its own)."""
     if not REGISTRY.is_file():
         pytest.skip("requires ONTO's registered variables")
     sys.path.insert(0, str(ROOT / "scripts"))
@@ -232,19 +236,21 @@ def test_invalid_registered_variable_edits_preserve_the_experiment(lab, used):
     circuit = pages.FLOW_EPSILON if used else presets()["presets"][0]["text"]
     lab.load(REGISTRY.read_text(encoding="utf-8") + circuit)
     before = json.loads(lab.tick(3))
-    value, lower, upper = before["knobs"][-3:]
-    for knob in (value, lower, upper):
+    assert len(before["knobs"]) == len(lab._lab["spec"]["links"]) == 2
+    for knob in before["knobs"]:
         for nonfinite in (float("nan"), float("inf"), -float("inf")):
             with pytest.raises(ValueError, match="有限"):
                 lab.retune(knob["index"], nonfinite)
             assert json.loads(lab.view()) == before
-    for knob, outside in ((value, 0), (lower, 0.02), (upper, 0), (upper, -1)):
-        with pytest.raises(ValueError, match="値域"):
-            lab.retune(knob["index"], outside)
-        assert json.loads(lab.view()) == before
+    if used:
+        for outside in (0, 0.02, -1):
+            with pytest.raises(ValueError, match="値域"):
+                lab.retune(before["knobs"][-1]["index"], outside)
+            assert json.loads(lab.view()) == before
+    else:
+        assert all("=" not in knob["label"] for knob in before["knobs"])
     after = json.loads(lab.tick())
     assert after["status"].startswith("⏱ 4 ") and after["status"].endswith("⚖️ ±0")
-
 
 def test_unreadable_definitions_say_why(lab):
     for text, why in (("<urn:a> <urn:r> [ <urn:p> 1 ] .", "空白ノード"), ("ex:A ex:r ex:B .", "未定義の接頭辞"),
