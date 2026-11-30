@@ -480,7 +480,7 @@ HTML Import exposes an explicit HTTP(S) source link in a new tab; pasting or cha
 - Project text search and topic filters work together in each view mode.
 - AI & Tech Highlights displays public GitHub search results, or explicitly labelled curated examples when the API is unavailable. Curated examples do not claim current star counts.
 
-Verification: `uv run --locked pytest tests` (includes the canonical-data check of `docs/ssot.md`) and, in a browser, `uv run --locked --group browser python -m pytest tests/test_front_page.py` (the front page, Python Playwright) plus `npx playwright test --config playwright/html-import.config.js` (HTML import; the Docker contract runs it on Chromium and WebKit). Python test dependencies are the `test` and `browser` groups of `pyproject.toml`, pinned in `uv.lock`; the brand-asset tests read images with the vendored `pillow_min` module from the parent repository's `tools/stdlib_min/` (`vendor/pillow_min.py`, recorded in `vendor.lock.json`). Animated evidence is the GIF recorded with BrowserTestKit's `tools/evidence_gif.py` (see Re-record above). The portal workflow preserves browser evidence as an Actions artifact.
+Verification: `uv run --locked pytest tests` (includes the canonical-data check of `docs/ssot.md`) and, in a browser, `uv run --locked --group browser python -m pytest tests/test_front_page.py` (the front page, Python Playwright) plus `uv run --locked --group browser python -m pytest tests/test_site.py -k html_import_in_a_browser` (HTML import; `HTML_IMPORT_BROWSERS=chromium,webkit` as the Docker contract runs it). Python test dependencies are the `test` and `browser` groups of `pyproject.toml`, pinned in `uv.lock`; the brand-asset tests read images with the vendored `pillow_min` module from the parent repository's `tools/stdlib_min/` (`vendor/pillow_min.py`, recorded in `vendor.lock.json`). Animated evidence is the GIF recorded with BrowserTestKit's `tools/evidence_gif.py` (see Re-record above). The portal workflow preserves browser evidence as an Actions artifact.
 
 ## Browser suite without a Playwright install
 
@@ -490,9 +490,8 @@ The lockfile pins Playwright and its browser builds, so dependency changes rebui
 The first build or an evicted cache downloads browsers again. Source edits reuse dependency layers;
 local `.venv` and `.generated-site` directories are excluded from the Docker context.
 
-Without Playwright's own Chromium installed, run the browser suite with a browser already on disk through
-BrowserTestKit: `python ../BrowserTestKit/tools/btk.py pw-test --root . --config playwright/html-import.config.js tests/html-import.spec.js` (the portable
-runner that used to live here).
+The HTML import's browser tests are Python (`tests/test_site.py`, `-k html_import_in_a_browser`): the image installs Chromium and
+WebKit through Python Playwright, and `HTML_TOOL_BASE_URL` points the same tests at the published site.
 
 ### Shared asset generator entry points
 
