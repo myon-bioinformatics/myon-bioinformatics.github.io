@@ -3440,8 +3440,8 @@ const aim=p=>{near(p);for(const a of el.querySelectorAll(rows)){if(!a.offsetPare
 const lift=()=>sheetInset()/(2*z);
 let follow=false,lx,ly;const walk=bindPlayer(el,floor,p=>{if(follow&&(p[0]!==lx||p[1]!==ly)){lx=p[0];ly=p[1];go(p[0],p[1]+lift(),z)}aim(p)});
 view.addEventListener('pointerdown',shut);
-// ⭐ favourites, 🌐 language and 🏷️ the name layer are all a world keeps, as a small cache in this browser (one key per world, nothing else is written):
-// the emoji you pick and the board messages you post stay in the page.
+// ⭐ favourites, 🌐 language and 🏷️ the name layer are all a world's map keeps, as a small cache in this browser (one key per world; a world's
+// 🧙 adventure keeps its own, ui-world-rpg:): the emoji you pick and the board messages you post stay in the page.
 const slot='ui-world:'+el.id,[loadLocal,saveLocal]=stored(slot),unified=el.closest('[data-world-shell]');
 const [readStars,saveStars]=stored('portfolio-world:favorites/1');
 const load=()=>{const state=loadLocal(),all=unified&&readStars();
@@ -3790,7 +3790,7 @@ export function bindWorldRpg(el){
   }
   return data;
  };
- const restore=(data,version)=>{
+ const restore=(data,version,withBag=true)=>{   // withBag false: where this browser left it (the map's slot keeps its own bag)
   const invalid=()=>{throw new Error("invalid save")};
   if(!data||typeof data!=="object"||Array.isArray(data))invalid();
   const known=new Set(layouts[version].slice(2).map(([key])=>key));
@@ -3837,10 +3837,19 @@ export function bindWorldRpg(el){
   const {bag,...adventure}=next;
   Object.assign(state,adventure);
   syncCityItems();syncDragon?.();
-  for(const button of mapBagButtons)if(!savedBagIds.has(button.dataset.itemId)&&button.getAttribute("aria-pressed")==="true")bag.add(button.dataset.itemId);
-  el.dispatchEvent(new CustomEvent("world-restore-bag",{detail:bag}));
+  if(withBag){
+   for(const button of mapBagButtons)if(!savedBagIds.has(button.dataset.itemId)&&button.getAttribute("aria-pressed")==="true")bag.add(button.dataset.itemId);
+   el.dispatchEvent(new CustomEvent("world-restore-bag",{detail:bag}));
+  }
   renderHud();
  };
+ const saveVersion=()=>rpgProgressFields.length?6:state.consumables.has(herbKey)?5:state.dragonScroll||memoryKeys.some(k=>state[k])?4:state.dragonHue||state.dragonFill?3:Object.keys(extraWidths).some(k=>state[k])?2:1;
+ // 🧙 The adventure stays in this browser, one key per world (the journal's save line): a reload keeps it, and ⚙️ 📜 carries it. The
+ // hero is the shell's, one for every world, so each world keeps it again when it changes anywhere (world-player).
+ const keep="ui-world-rpg:"+el.id;let kept="",keeping=false;
+ const keepAdventure=()=>{if(!keeping)return;try{const version=saveVersion(),line=saveText({version,world:wid,data:snapshot(version)});
+  if(line!==kept){localStorage.setItem(keep,line);kept=line}}catch{}};
+ el.closest("[data-world-shell]")?.addEventListener("world-player",keepAdventure);
  const syncSpotMarks=()=>{
   for(const[sid,it]of Object.entries(rpg.loot)){
    const node=spotNode(sid);if(!node)continue;
@@ -3862,7 +3871,7 @@ export function bindWorldRpg(el){
  };
  const renderHud=()=>{
   if(searchButton)searchButton.hidden=!state.consumables.has(scrollKey);
-  clampVitals();if(!hud)return;
+  clampVitals();keepAdventure();if(!hud)return;
   const st=stats(),heroGlyph=el.querySelector(".ui-player span")?.textContent||"🧙";
   const qDone=state.completedQuests.size,qTotal=rpg.quests.length;
   hud.querySelector("[data-rpg-hero]").textContent=`${heroGlyph} Lv.${st.lv.level}`;
@@ -4580,7 +4589,6 @@ export function bindWorldRpg(el){
   const body=rpgEl("div"),tabBtns=[];
   const drawBody=()=>{
    if(activeTab==="save"){
-    const saveVersion=()=>rpgProgressFields.length?6:state.consumables.has(herbKey)?5:state.dragonScroll||memoryKeys.some(k=>state[k])?4:state.dragonHue||state.dragonFill?3:Object.keys(extraWidths).some(k=>state[k])?2:1;
     const box=rpgEl("textarea",{"aria-label":"冒険データ",rows:5}),message=rpgEl("p",{role:"status"});
     const button=(label,run)=>rpgEl("button",{type:"button",className:"ui-rpg-btn",textContent:label,onclick:run});
     body.replaceChildren(box,rpgEl("div",{className:"ui-rpg-actions"},
@@ -4843,6 +4851,9 @@ export function bindWorldRpg(el){
   }
   setTimeout(()=>requestAnimationFrame(watch),110);
  };
+ try{const line=localStorage.getItem(keep),save=line&&saveState(line);   // 🧙 where this browser left it
+  if(save&&save.world===wid&&layouts[save.version]){restore(save.data,save.version,false);kept=line}}catch{}
+ keeping=true;
  syncActive();checkQuests();renderHud();requestAnimationFrame(watch);
  return el;
 }

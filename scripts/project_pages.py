@@ -245,12 +245,13 @@ def tools_site(prefix: str = '../', tools: dict | None = None, *, home: bool = T
 def spell_keys() -> tuple[str, ...]:
     """📜 What ⚙️'s 復活の呪文 carries on this site (PySaiyanWeBoo's ``spell``: these exact keys, nothing else this origin keeps):
     🎨 the colors and 💻 ⇄ 📱 of every page, 🌐 ⭐ of the shared chrome, the front page's view, 📍 the map's pins, and each area of
-    the world (``ui-world:<id>-map``: its ⭐ 🌐 🏷️ 🫥 🎒) with the ⭐ they share. A world's own 💾 spell is cast from the same box (it
-    goes to the world as ``ui-spell``); the checklists keep their own 📤 JSON."""
+    the world (``ui-world:<id>-map``: its ⭐ 🌐 🏷️ 🫥 🎒) with the ⭐ they share, and 🧙 the adventure of each that has one
+    (``ui-world-rpg:<id>-map``). A world's own 💾 spell is cast from the same box (it goes to the world as ``ui-spell``); the
+    checklists keep their own 📤 JSON."""
     shell = load_module('world_shell', 'scripts/world_shell.py')
-    areas = (_world().example_data(spec)['id'] for spec in dict.fromkeys(spec for spec, _ in shell.SPACES.values()))
+    areas = [_world().example_data(spec) for spec in dict.fromkeys(spec for spec, _ in shell.SPACES.values())]
     return ('web-ui-theme', 'web-ui-labels', 'ui-chrome:tools-chrome', 'site:view-mode', 'site:view-mode-base', 'portfolio-map-pins/1',
-            'portfolio-world:favorites/1', *(f'ui-world:{area}-map' for area in areas))
+            'portfolio-world:favorites/1', *(f'ui-world:{area["id"]}-map' for area in areas), *(f'ui-world-rpg:{area["id"]}-map' for area in areas if area.get('rpg')))
 
 
 X_URL = 'https://twitter.com/myonitbusiness'

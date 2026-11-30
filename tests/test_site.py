@@ -84,6 +84,8 @@ def test_the_restore_spell_of_both_pages_carries_this_sites_settings_and_nothing
     areas = re.findall(r'<section class="ui-world ui-world-map" id="([a-z-]+)" data-ui-world="map"', screen)
     pins = re.findall(r'data-pins="([^"]+)"', screen)
     assert areas and pins and {f"ui-world:{area}" for area in areas} | set(pins) <= set(spell["keys"])
+    adventures = re.findall(r'<section class="ui-world ui-world-map" id="([a-z-]+)" data-ui-world="map"[^>]*\sdata-rpg[\s>]', screen)
+    assert adventures and {f"ui-world-rpg:{area}" for area in adventures} <= set(spell["keys"])   # 🧙 each adventure too
     assert {"web-ui-theme", "web-ui-labels", "ui-chrome:tools-chrome", "site:view-mode", "portfolio-world:favorites/1"} <= set(spell["keys"])
     assert not any(key.startswith("portfolio/chat/") for key in spell["keys"])
 
@@ -700,7 +702,7 @@ def test_door_to_door_in_chromium_with_a_gif():
                 page.locator('.ui-door-foot [data-door-select]').select_option(label='🏠 Tools')
                 page.wait_for_url(base + 'index.html#tools')
                 cam.hold(700)
-                assert page.evaluate('[localStorage.length, sessionStorage.length]') == [0, 0]            # the door keeps nothing
+                assert page.evaluate("[Object.keys(localStorage).filter(k => !k.startsWith('ui-world-rpg:')), sessionStorage.length]") == [[], 0]   # the door keeps nothing (🧙 the worlds walked through keep their adventure)
                 gif = world.encode(cam.shots, width=392)
                 page = browser.new_page(viewport={'width': 392, 'height': 848})   # 🌐 in another language (🌐 keeps the choice, so apart from the above):
                 page.on('pageerror', lambda error: errors.append(str(error)))
