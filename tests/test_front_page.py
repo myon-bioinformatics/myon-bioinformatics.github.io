@@ -5,6 +5,7 @@ tests/test_site.py. These tests drive Chromium (Python Playwright, the ``browser
 site, the source tree plus the generated files, exactly as Pages serves it.
 """
 
+import base64
 import functools
 import importlib.util
 import json
@@ -384,9 +385,14 @@ def test_tools_chrome_overlay_through_resize_and_navigation(site, browser):
     duration = int(os.environ.get("PORTFOLIO_OVERLAY_MS", "250"))
     assert duration > 0, "PORTFOLIO_OVERLAY_MS must be positive"
     folder = ROOT / "test-results" / "overlay"
-    context = browser.new_context(base_url=site[1], record_video_dir=folder, record_video_size={"width": 844, "height": 740},
-                                  viewport={"width": 601, "height": 740})
+    import pysaiyanweboo as ui
+
+    folder.mkdir(parents=True, exist_ok=True)
+    context = browser.new_context(base_url=site[1])
     page = context.new_page()
+    encoder = context.new_page()
+    encoder.set_content(ui.gif_recorder_document())
+    encoder.evaluate("window.rec = new UiGif.Recorder({width: 848, height: 736, caption: 24}); void 0")
     sample = """async ({selectors, duration, reference}) => {
       let first;
       const until = performance.now() + duration;
@@ -413,26 +419,35 @@ def test_tools_chrome_overlay_through_resize_and_navigation(site, browser):
     }"""
     try:
         door = page.locator(selectors[1])
-        for width, height in ((601, 740), (600, 740), (360, 640), (844, 390)):
+        for width, height in ((608, 736), (600, 736), (360, 640), (848, 392)):
             page.set_viewport_size({"width": width, "height": height})
             reference = None
             for route in ("home", "maps", "gif"):
-                if route == "home":
-                    page.goto("/tools/#home")
-                else:
-                    door.select_option(value=f"../tools/#{route}")
-                expect(page.locator(f"section[data-ui-view][id='{route}']")).to_be_visible()
-                page.wait_for_selector("#door[data-door_ready]")
-                page.evaluate("window.scrollTo({top: 0, behavior: 'instant'})")
-                result = page.evaluate(sample, dict(selectors=selectors, duration=duration, reference=reference))
-                assert set(result) == {"boxes"}, (width, height, route, result)
-                if reference is None:
-                    reference = result["boxes"]
+                passed = False
+                try:
+                    if route == "home":
+                        page.goto("/tools/#home")
+                    else:
+                        door.select_option(value=f"../tools/#{route}")
+                    expect(page.locator(f"section[data-ui-view][id='{route}']")).to_be_visible()
+                    page.wait_for_selector("#door[data-door_ready]")
+                    page.evaluate("window.scrollTo({top: 0, behavior: 'instant'})")
+                    result = page.evaluate(sample, dict(selectors=selectors, duration=duration, reference=reference))
+                    assert set(result) == {"boxes"}, (width, height, route, result)
+                    if reference is None:
+                        reference = result["boxes"]
+                    passed = True
+                finally:
+                    encoder.evaluate("item => rec.add([item])", {
+                        "png": base64.b64encode(page.screenshot()).decode("ascii"),
+                        "caption": f"{width}×{height} · {route}", "ok": passed, "delay": 400,
+                    })
     finally:
-        context.close()  # Finalize the video on failure too.
-        page.video.save_as(folder / "tools-chrome-resize.webm")
-        page.video.delete()
-    assert (folder / "tools-chrome-resize.webm").stat().st_size > 0
+        try:
+            encoded = encoder.evaluate("() => rec.encodeBase64()")
+            (folder / "tools-chrome-resize.gif").write_bytes(base64.b64decode(encoded["gif"]))
+        finally:
+            context.close()
 
 
 def test_cards_and_controls_use_the_pinned_shared_ui(page):
