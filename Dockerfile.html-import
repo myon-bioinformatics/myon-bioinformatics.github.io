@@ -14,20 +14,20 @@ COPY pyproject.toml uv.lock ./
 # Standalone 3.15.2 under /opt/python so the acceptance stage can copy it with the venv.
 ENV UV_PYTHON_INSTALL_DIR=/opt/python
 RUN uv python install 3.15.2 \
- && UV_PROJECT_ENVIRONMENT=/opt/tests uv sync --locked --only-group docker-test --python 3.15.2 --no-cache
+ && UV_PROJECT_ENVIRONMENT=/opt/tests uv sync --locked --only-group docker-test --only-group samples --python 3.15.2 --no-cache
 
-FROM base AS browser-env
+FROM base AS acceptance
 WORKDIR /app
-COPY package.json package-lock.json ./
-RUN npm ci --ignore-scripts && npx playwright install --with-deps --only-shell chromium webkit
-
-FROM browser-env AS acceptance
 # git reads the commit of the pinned checkouts under .test-deps/ that --stage builds the tools from.
 RUN apt-get update && apt-get install -y --no-install-recommends git && rm -rf /var/lib/apt/lists/*
 COPY --from=tests-venv /opt/python /opt/python
 COPY --from=tests-venv /opt/tests /opt/tests
-COPY . .
 ENV PATH="/opt/tests/bin:${PATH}"
+# 🌐 the browsers come from Python Playwright (the samples group), before the sources so the layer survives their changes
+RUN python -m playwright install --with-deps --only-shell chromium webkit
+COPY . .
+ENV HTML_IMPORT_BROWSERS=chromium,webkit HTML_IMPORT_EVIDENCE=/app/test-results/html-import
 RUN /opt/tests/bin/python -c "import sys; assert sys.version_info[:3] == (3, 15, 2), sys.version"
 RUN /opt/tests/bin/python scripts/project_pages.py --stage .generated-site
-CMD ["sh", "-c", "python -m pytest tests/test_site.py --junitxml=reports/html-import-python.xml && npx playwright test --config playwright/html-import.config.js"]
+# 🧪 the site's checks, then the HTML import in Chromium and WebKit on a desktop and a phone (its own JUnit report)
+CMD ["sh", "-c", "python -m pytest tests/test_site.py -k 'not in_chromium and not in_a_browser' --junitxml=reports/html-import-python.xml && python -m pytest tests/test_site.py -k html_import_in_a_browser --junitxml=reports/html-import-browser.xml"]

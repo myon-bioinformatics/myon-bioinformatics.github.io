@@ -38,10 +38,10 @@ uv run --locked python -c "from scripts.project_pages import main; main(['--outp
 uv run --locked pytest tests
 uv run --locked --group browser python -m pytest tests/test_front_page.py
 uv run --locked python scripts/project_pages.py --stage .generated-site
-npx playwright test --config playwright/html-import.config.js
+HTML_IMPORT_BROWSERS=chromium,webkit uv run --locked --group browser python -m pytest tests/test_site.py -k html_import_in_a_browser
 ```
 
-The front page tests stage the site themselves. Stage `.generated-site` before running the Node specs for HTML import and MCP lab.
+The front page tests stage the site themselves. The HTML import's browser tests serve the staged site themselves; stage `.generated-site` before running the MCP lab's Node specs.
 Use a fresh output directory to reproduce a deployment.
 
 `--copy-source` copies the files in `PUBLIC_SOURCE_FILES` from `scripts/project_pages.py`. Add a path there when a new
