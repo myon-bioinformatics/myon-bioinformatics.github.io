@@ -13,6 +13,7 @@ ROOT = fleet.repo_root(__file__)
 # Local rollout contract; adopted vendor locks are deliberately independent.
 PARENT_WORKFLOW_PIN = "27dedd9651efc816fa88d8922adb5f242725df69"
 PARENT_PARITY_PIN = "3436156b038bbd611d3f21332a7273b470968e87"
+PARENT_CHROMIUM_PIN = "105f14c58285757b8e70d849a15c8ecbe4108261"   # 🧪 setup-chromium as it was shared (unchanged since)
 ACCEPTED = {"vendor/fleet_check.py": "eee8c096fc753465a5d5a26264e64c12e555638f",   # 📜 check_no_vendor_package_imports (parent #414)
             "vendor/cli_args.py": "55d8d0bfe699869c2439ff9ca86abfd3aa879846",
             "vendor/cli_args-LICENSE": "55d8d0bfe699869c2439ff9ca86abfd3aa879846"}
@@ -25,8 +26,10 @@ def test_vendor_lock_matches_checked_in_bytes_and_accepted_commits():
 
 def test_parent_workflow_references_use_reviewed_rollout_commit():
     pins = fleet.parent_refs(ROOT, skip=(".vendor-sync-tools",))
-    assert pins.count(PARENT_PARITY_PIN) == 1
-    assert set(pins) == {PARENT_WORKFLOW_PIN, PARENT_PARITY_PIN}
+    assert pins.count(PARENT_PARITY_PIN) == 1 and pins.count(PARENT_CHROMIUM_PIN) == 2           # 🧪 the browser lane and Pages
+    assert set(pins) == {PARENT_WORKFLOW_PIN, PARENT_PARITY_PIN, PARENT_CHROMIUM_PIN}
+    for job, workflow in (("browser", "ci.yml"), ("build", "pages.yml")):
+        assert f"uses: {fleet.PARENT}/.github/actions/setup-chromium@{PARENT_CHROMIUM_PIN}" in fleet.workflow_job(ROOT, job, workflow)
     compare = fleet.workflow_job(ROOT, "compare", "python-result-parity.yml")
     assert f"uses: {fleet.PARENT}/.github/actions/compare-python-results@{PARENT_PARITY_PIN}" in compare
 

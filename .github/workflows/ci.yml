@@ -106,7 +106,7 @@ jobs:
       - name: Install locked Python Playwright
         run: uv sync --locked --only-group browser
       - name: Install Chromium
-        uses: myon-bioinformatics/myon-bioinformatics/.github/actions/setup-chromium@main
+        uses: myon-bioinformatics/myon-bioinformatics/.github/actions/setup-chromium@105f14c58285757b8e70d849a15c8ecbe4108261
         with:
           cli: python -m playwright
           profile: full
