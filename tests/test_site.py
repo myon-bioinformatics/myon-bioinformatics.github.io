@@ -871,7 +871,11 @@ def test_chat_in_chromium_shows_what_it_is_preparing():
 
     python = """export const loadPyodide = async () => ({
       FS: {mkdirTree(){}, writeFile(){}}, runPython(){return '3.test'},
-      pyimport(){return {configure(){}, ask_messages: {callKwargs(){return '[]'}}, ask_tools(){return '[]'},
+      pyimport(){return {configure_url(index, base){
+        if (new URL(index).pathname !== '/media/chat/index.json' || new URL(base).pathname !== '/media/chat/')
+          throw Error('chat setup did not receive absolute index and base URLs');
+        return '🔎 1 files';
+      }, ask_messages: {callKwargs(){return '[]'}}, ask_tools(){return '[]'},
         ask_html: {callKwargs(){return '<p>Model answered</p>'}}, reply_html: {callKwargs(){return '<p>Python answered</p>'}}}}
     });"""
     engine = """export class Wllama {
@@ -942,7 +946,11 @@ def test_chat_in_chromium_loads_model_only_after_submit(width):
 
     python = """export const loadPyodide = async () => ({
       FS: {mkdirTree(){}, writeFile(){}}, runPython(){return '3.test'},
-      pyimport(){let judged=false;return {configure(){},
+      pyimport(){let judged=false;return {configure_url(index, base){
+        if (new URL(index).pathname !== '/media/chat/index.json' || new URL(base).pathname !== '/media/chat/')
+          throw Error('chat setup did not receive absolute index and base URLs');
+        return '🔎 1 files';
+      },
         ask_nli_hypotheses(text){return text.includes("keyword hit") ? '{}' : '{"none":"No tool is required"}'},
         ask_messages: {callKwargs(text, {nli_scores}){judged=!!nli_scores && JSON.parse(nli_scores).none === 0.9;return '[]'}},
         ask_tools(){return '[]'},
