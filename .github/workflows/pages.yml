@@ -183,6 +183,15 @@ jobs:
           STUDIO_BROWSERS: ${{ github.event_name == 'pull_request' && 'chromium,firefox,webkit' || 'chromium' }}
         run: node tests/studio_clipboard.cjs
 
+      - name: Preserve studio clipboard browser evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: studio-clipboard-evidence
+          path: build/studio-clipboard/
+          if-no-files-found: ignore
+          retention-days: 14
+
       - name: Exercise audio and map clipboard from the staged Pages artifact
         run: |
           node --input-type=module <<'JS'

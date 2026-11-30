@@ -1353,7 +1353,7 @@ def _ironmate_frame_csp(page: str) -> str:
     if origin.scheme not in {'http', 'https'} or not origin.netloc or origin.username is not None:
         raise ValueError('Invalid studio asset origin')
     asset_origin = f'{origin.scheme}://{origin.netloc}'
-    return re.sub(r"(script-src|style-src|img-src) 'self'(?=[ ;])",
+    return re.sub(r"(?<![\w-])(script-src|style-src|img-src|font-src|manifest-src) 'self'(?=[ ;])",
                   lambda match: f"{match[0]} {asset_origin}", page)
 
 
