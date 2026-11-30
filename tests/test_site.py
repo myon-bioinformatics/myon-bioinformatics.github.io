@@ -294,7 +294,7 @@ def test_flow_lab_shows_every_ffss_scene_and_every_dragowing_figure(tmp_path):
     assert 'id="workbench"' in page and "/flow/rig.mjs" not in page and "knowledge-" not in page   # 🏛️ one lab, no JS file of its own
     assert 'href="#records"' in page and 'href="./flow/records.md"' in page and "⏸" not in page
     config = json.loads(page.partition('data-pylab-config>')[2].partition("</script>")[0])      # 🐍 PySaiyanWeBoo's pylab desk
-    assert config["module"] == "flow_lab" and "data-ui-pylab" in page and "bindPylab(root, {workerClient})" in page
+    assert config["module"] == "flow_lab" and "data-ui-pylab" in page and "bindPylab(root, {pythonRoom})" in page
     assert config["sources"] == "../media/flow/python.json" and config["pyodide"] == PAGES._chat().RUNTIME["pyodide"]
     assert [p["label"] for p in config["presets"]] == ["💧 水", "🪙 金", "💴 通貨", "🍜 そうめん", "🧠 概念", "🏛️ 🪙 gold"]
     assert set(rendered) == {"tools/#flow", PAGES.FLOW_MARKDOWN}                        # 📜 one page: the records are its #records
