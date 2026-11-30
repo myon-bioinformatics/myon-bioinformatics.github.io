@@ -10,8 +10,8 @@ and ``--refresh-lock`` rewrites the lock after the pin moves.
 The 🧰 Tools cards (scripts/front_page.py ``PORTAL``) list the practical pages, each one working on what the visitor brings:
 the 💬 cross-repo chat (scripts/chat.py, run by Pyodide in the page; its card's ``record`` indexes the other repositories at deploy
 time, ``--record``) and PySaiyanWeBoo's own tool documents (🧾 the JUnit reader, whose 🧯 hands a run to the chat's /triage), published with
-the portfolio's shortcut label and icons, and 🪐 the world (scripts/world.py: the travel world, 🏫 the school, 🗼 the parallel
-cities, 🎬 the camera: the screen's #worlds panel). Each repository's own Pages carry its 🧩 機能一覧 / 🔬 検証ガイド / 🎞 GIF デモ; nothing here copies them.
+the portfolio's shortcut label and icons, and 🪐 the world (scripts/world.py: the village, 🏫 the school, 🗼 the parallel
+cities and the other areas in the screen's #worlds panel). Each repository's own Pages carry its 🧩 機能一覧 / 🔬 検証ガイド / 🎞 GIF デモ; nothing here copies them.
 
 🧰 Every tool, built here or in another repository, is a #panel of one screen, ``tools/index.html`` (``render_shell``): this
 site's own are made by the function each card names (``make``: ``card_parts``, hash-locked, keyed ``folder/#name``), the others'
@@ -48,7 +48,6 @@ ASSETS = ('js/navigation.js', 'js/ui.js', 'js/records.js', 'js/coordinates.js', 
 # 🎨 one sheet per page: the top's core.css (tokens, base, components, modern), the Tools screen's bundle.css (every sheet)
 STYLESHEET_BUNDLES = {'css/bundle.css': 'bundled_css', 'css/core.css': 'core_css'}
 DISTRIBUTION = 'pysaiyanweboo'
-# 🌍 One document: the school, the cities and the camera are its #school, #tokyo and #camera (no forwarding pages).
 HTML_IMPORT_MODULE = 'tools/html-import/extract.mjs'
 WORLD_CSS_ASSET = 'tools/worlds/world.css'
 WORLD_JS_ASSET = 'tools/worlds/world.js'
@@ -270,8 +269,7 @@ def spell_keys() -> tuple[str, ...]:
     """📜 What ⚙️'s 復活の呪文 carries on this site (PySaiyanWeBoo's ``spell``: these exact keys, nothing else this origin keeps):
     🎨 the colors and 💻 ⇄ 📱 of every page, 🌐 ⭐ of the shared chrome, the front page's view, 📍 the map's pins, and each area of
     the world (``ui-world:<id>-map``: its ⭐ 🌐 🏷️ 🫥 🎒) with the ⭐ they share, and 🧙 the adventure of each that has one
-    (``ui-world-rpg:<id>-map``). A world's own 💾 spell is cast from the same box (it goes to the world as ``ui-spell``); the
-    checklists keep their own 📤 JSON."""
+    (``ui-world-rpg:<id>-map``): the one way an adventure travels. The checklists keep their own 📤 JSON."""
     shell = load_module('world_shell', 'scripts/world_shell.py')
     areas = [_world().example_data(spec) for spec in dict.fromkeys(spec for spec, _ in shell.SPACES.values())]
     return ('pswb-theme', 'pswb-labels', 'ui-chrome:tools-chrome', 'site:view-mode', 'site:view-mode-base', 'portfolio-map-pins/1',
