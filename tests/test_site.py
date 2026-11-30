@@ -1746,10 +1746,19 @@ def test_chat_empty_search_distinguishes_index_coverage(errors, note):
 
 
 @needs_lab
-def test_chat_mcp_server_speaks_json_rpc_with_the_labs_tools(mcp_session):
+def test_chat_mcp_server_speaks_json_rpc_with_the_labs_tools(mcp_session, monkeypatch):
     """🔌 The page's MCP server answers JSON-RPC 2.0 as the lab's /mcp does: initialize, the initialized notification (no reply),
     ping, tools/list (the lab's FastMCP Wikipedia catalog, its PokéAPI reader, this chat's find · show · onto) and tools/call — an
     unknown tool or arguments against the inputSchema are -32602 errors, a tool that fails is a result with isError."""
+    lab = CHAT._lab(_lab_fetch)
+    assert lab and lab['mcp'].__name__ == 'mcp_toolcall_lab.mcp_inprocess'
+    shared_rpc, delegated = lab['mcp'].Session.rpc, []
+
+    def observe(session, message):
+        delegated.append(message)
+        return shared_rpc(session, message)
+
+    monkeypatch.setattr(lab['mcp'].Session, 'rpc', observe)
     rpc = lambda message: CHAT.mcp_rpc(message, CHAT_INDEX, _lab_fetch)
     init = rpc({'jsonrpc': '2.0', 'id': 1, 'method': 'initialize',
                 'params': {'protocolVersion': CHAT.MCP_PROTOCOL, 'capabilities': {}, 'clientInfo': {'name': 'test', 'version': '1'}}})
@@ -1782,6 +1791,8 @@ def test_chat_mcp_server_speaks_json_rpc_with_the_labs_tools(mcp_session):
     assert rpc({'jsonrpc': '2.0', 'id': 5, 'method': 'resources/list'})['error']['code'] == -32601
     assert rpc('{nope')['error']['code'] == -32700 and rpc({'id': 6})['error']['code'] == -32600
     trace = CHAT._STATE['trace']
+    assert len(delegated) == 15
+    assert CHAT._shared_session(CHAT_INDEX, _lab_fetch) is lab['session']
     assert [row['event'] for row in trace].count('mcp/request') == 15 and [row['event'] for row in trace].count('mcp/response') == 14
 
 
