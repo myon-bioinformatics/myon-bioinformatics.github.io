@@ -62,8 +62,8 @@ def test_recorder_uses_existing_cccc_get_and_records_sha(tmp_path, monkeypatch):
         raw_calls.append((repository, commit, path))
         return b'fake executable; replaced at subprocess boundary' if path == 'cacherecycle.py' else b'{"id":"test"}\n'
     def run(command, **options):
-        assert command[1] == '-S' and command[4] == '--store'
-        assert command[6] == 'get' and command[7] == 'Err-o-RoadRunner.error-guide'
+        assert command[1] == '-S' and command[3] == '--store'
+        assert command[5] == 'get' and command[6] == 'Err-o-RoadRunner.error-guide'
         Path(command[-1]).write_text(GUIDE, encoding='utf-8')
         return SimpleNamespace(returncode=0)
     monkeypatch.setattr(assets.subprocess, 'run', run)
