@@ -380,75 +380,295 @@ def test_combined_search_and_topic_persist_through_every_display_mode(filters):
 # ═══ 🎨 shared UI and colour themes ════════════════════════════════════════════════════════════════════════════
 
 def test_tools_chrome_overlay_through_resize_and_navigation(site, browser):
-    """Compare against the Tools home at each size, checking pointer coverage on animation frames."""
+    """Keep measured layout and test expectations separate, including when evidence capture fails."""
     selectors = ['.ui-chrome [data-menu="spots"] > summary', '.ui-door-foot [data-door-select]']
     duration = int(os.environ.get("PORTFOLIO_OVERLAY_MS", "250"))
     assert duration > 0, "PORTFOLIO_OVERLAY_MS must be positive"
     folder = ROOT / "test-results" / "overlay"
     import pysaiyanweboo as ui
+    from evidence_gif import clear_frame, layout_evidence
 
     folder.mkdir(parents=True, exist_ok=True)
-    context = browser.new_context(base_url=site[1])
-    page = context.new_page()
-    encoder = context.new_page()
-    encoder.set_content(ui.gif_recorder_document())
-    encoder.evaluate("window.rec = new UiGif.Recorder({width: 848, height: 736, caption: 24}); void 0")
-    sample = """async ({selectors, duration, reference}) => {
-      let first;
-      const until = performance.now() + duration;
-      do {
-        await new Promise(requestAnimationFrame);
-        const boxes = [];
-        for (const selector of selectors) {
-          const element = document.querySelector(selector);
-          if (!element) return {missing: selector};
-          const {x, y, width, height} = element.getBoundingClientRect();
-          boxes.push([x, y, width, height]);
-          for (const fx of [.15, .5, .85]) for (const fy of [.25, .75]) {
-            const point = [x + width * fx, y + height * fy];
-            const top = document.elementFromPoint(...point);
-            if (!element.contains(top)) return {selector, point, blocker: top?.outerHTML.slice(0, 180)};
-          }
-        }
-        first ??= boxes;
-        const expected = reference ?? first;
-        if (boxes.some((box, i) => box.some((n, j) => Math.abs(n - expected[i][j]) > 1)))
-          return {expected, boxes};
-      } while (performance.now() < until);
-      return {boxes: first};
-    }"""
+    checks = []
+    for width, height in ((608, 736), (600, 736), (360, 640), (848, 392)):
+        cases = [("home", False), ("maps", False), ("gif", False)]
+        if width == 848:
+            cases.append(("gif", True))
+        checks.extend({"viewport": [width, height], "route": route, "injected_ms": 100 if inject else 0,
+                       "expected_failure": "occluded:" + selectors[0] if inject else None,
+                       "status": "not_run", "assertion_ok": False, "layout": None, "capture": "not_run"}
+                      for route, inject in cases)
+    gif = folder / "tools-chrome-resize.gif"
+    receipt = folder / "tools-chrome-resize.json"
+    report = {"schema": "portfolio-chrome-layout/1", "ok": False, "checks": checks, "evidence_errors": [],
+              "gif": {"file": gif.name, "status": "not_written"}}
+    gif.unlink(missing_ok=True)                               # a failed encode must not leave an older successful GIF
+    receipt.write_text(json.dumps(report, indent=2), encoding="utf-8")
+    context = encoder = None
+    recorder_ready = False
+    failure = None
+    describe = lambda exc: f"{type(exc).__name__}: {exc}".splitlines()[0][:300]
     try:
+        context = browser.new_context(base_url=site[1])
+        page = context.new_page()
+        encoder = context.new_page()
+        encoder.set_content(ui.gif_recorder_document())
+        encoder.evaluate("window.rec = new UiGif.Recorder({width: 848, height: 736, caption: 24}); void 0")
+        recorder_ready = True
+        page.bring_to_front()                                 # 🎞 a page behind the encoder gets throttled frames
         door = page.locator(selectors[1])
-        for width, height in ((608, 736), (600, 736), (360, 640), (848, 392)):
-            page.set_viewport_size({"width": width, "height": height})
-            reference = None
-            for route in ("home", "maps", "gif"):
-                passed = False
-                try:
-                    if route == "home":
-                        page.goto("/tools/#home")
-                    else:
-                        door.select_option(value=f"../tools/#{route}")
-                    expect(page.locator(f"section[data-ui-view][id='{route}']")).to_be_visible()
-                    page.wait_for_selector("#door[data-door_ready]")
-                    page.evaluate("window.scrollTo({top: 0, behavior: 'instant'})")
-                    result = page.evaluate(sample, dict(selectors=selectors, duration=duration, reference=reference))
-                    assert set(result) == {"boxes"}, (width, height, route, result)
+        for row in checks:
+            width, height = row["viewport"]
+            route, inject = row["route"], bool(row["injected_ms"])
+            row["status"] = "running"
+            case_error = None
+            note = "navigation"
+            try:
+                if route == "home":
+                    reference = None
+                    page.set_viewport_size({"width": width, "height": height})
+                    page.goto("/tools/#home")
+                elif not inject:
+                    door.select_option(value=f"../tools/#{route}")
+                expect(page.locator(f"section[data-ui-view][id='{route}']")).to_be_visible()
+                page.wait_for_selector("#door[data-door_ready]")
+                page.evaluate("window.scrollTo({top: 0, behavior: 'instant'})")
+                clear_frame(page)
+                if inject:
+                    page.evaluate("""selector => {
+                      const native = window.requestAnimationFrame;
+                      const pulse = window.__portfolioLayoutPulse = {requested: null, started: null, finished: null};
+                      let frames = 0, timer, mask;
+                      const restore = () => {
+                        if (window.requestAnimationFrame === wrapped) window.requestAnimationFrame = native;
+                      };
+                      const wrapped = callback => {
+                        pulse.requested ??= performance.now();
+                        return native.call(window, now => {
+                          if (++frames === 3) {
+                            restore();
+                            const target = document.querySelector(selector), r = target.getBoundingClientRect();
+                            mask = document.createElement('div');
+                            mask.id = 'test-partial-cover';
+                            Object.assign(mask.style, {position:'fixed', left:r.x+'px', top:r.y+'px',
+                              width:r.width*.30+'px', height:r.height+'px', zIndex:'2147483647'});
+                            document.body.append(mask);
+                            pulse.started = performance.now();
+                            pulse.centre_reachable = target.contains(document.elementFromPoint(r.x+r.width/2, r.y+r.height/2));
+                            timer = setTimeout(() => { mask.remove(); pulse.finished = performance.now(); }, 100);
+                          }
+                          callback(now);
+                        });
+                      };
+                      window.requestAnimationFrame = wrapped;
+                      window.__portfolioLayoutPulseCleanup = () => { restore(); clearTimeout(timer); mask?.remove(); };
+                    }""", selectors[0])
+                result, note = layout_evidence(page, selectors, duration_ms=max(350, duration) if inject else duration,
+                                               reference=reference)
+                row["layout"] = result
+                if inject:
+                    pulse = row["pulse"] = page.evaluate("() => window.__portfolioLayoutPulse")
+                    assert not result["ok"] and result["failed"] == [row["expected_failure"]], "expected 100ms partial occlusion was not the sole failure"
+                    event, = result["events"]
+                    assert 1 < event["frame"] <= event["last_frame"] < result["frames"], "cover must start and recover during observation"
+                    blocked = event["occlusions"][0]["blocked"]
+                    assert len(blocked) == 2 and all(p["blocker"] == "#test-partial-cover" for p in blocked)
+                    assert pulse["centre_reachable"] and pulse["finished"] is not None, "the partial cover must recover"
+                    assert 90 <= pulse["finished"] - pulse["started"], "cover duration was shorter than 100ms"
+                    assert 0 < pulse["started"] - pulse["requested"] < pulse["finished"] - pulse["requested"] <= result["elapsed_ms"]
+                    note = "expected negative · " + note
+                else:
+                    assert result["ok"], (width, height, route, result["events"])
                     if reference is None:
                         reference = result["boxes"]
-                    passed = True
-                finally:
+                row.update(status="pass", assertion_ok=True)
+            except Exception as exc:
+                case_error = exc
+                row.update(status="fail", error=describe(exc))
+                note = "check failed · " + describe(exc)
+                raise
+            finally:
+                try:
+                    if inject:
+                        page.evaluate("() => window.__portfolioLayoutPulseCleanup?.()")
                     encoder.evaluate("item => rec.add([item])", {
                         "png": base64.b64encode(page.screenshot()).decode("ascii"),
-                        "caption": f"{width}×{height} · {route}", "ok": passed, "delay": 400,
+                        "caption": f"{width}×{height} · {route} · {note}",
+                        "ok": row["assertion_ok"] and row["layout"]["ok"], "delay": 400,
                     })
+                    row["capture"] = "saved"
+                except Exception as exc:
+                    row.update(status="fail", capture="failed", capture_error=describe(exc))
+                    report["evidence_errors"].append({"stage": "capture", "viewport": row["viewport"], "route": route,
+                                                       "error": describe(exc)})
+                    if case_error is None:
+                        raise
+    except Exception as exc:
+        failure = exc
     finally:
+        if recorder_ready:
+            try:
+                encoded = encoder.evaluate("() => rec.encodeBase64()")
+                gif.write_bytes(base64.b64decode(encoded["gif"]))
+                report["gif"]["status"] = "saved"
+            except Exception as exc:
+                report["gif"].update(status="failed", error=describe(exc))
+                report["evidence_errors"].append({"stage": "encode", "error": describe(exc)})
+                if failure is None:
+                    failure = exc
+        if context is not None:
+            try:
+                context.close()
+            except Exception as exc:
+                report["evidence_errors"].append({"stage": "close", "error": describe(exc)})
+                if failure is None:
+                    failure = exc
+        report["ok"] = failure is None and all(row["assertion_ok"] for row in checks)
+        report["error"] = describe(failure) if failure is not None else None
         try:
-            encoded = encoder.evaluate("() => rec.encodeBase64()")
-            (folder / "tools-chrome-resize.gif").write_bytes(base64.b64decode(encoded["gif"]))
-        finally:
-            context.close()
+            receipt.write_text(json.dumps(report, indent=2), encoding="utf-8")
+        except Exception as exc:
+            if failure is None:
+                failure = exc
+            else:
+                failure.add_note("Saving layout JSON also failed: " + describe(exc))
+    if failure is not None:
+        raise failure
 
+
+@pytest.mark.parametrize("problem", [None, "missed_negative", "navigation", "capture", "encode"])
+def test_tools_chrome_evidence_preserves_failures(tmp_path, monkeypatch, problem):
+    """Faults in the test or recorder must not turn incomplete/missed-negative evidence green."""
+    import sys
+    from types import SimpleNamespace
+
+    frames = []
+    observations = []
+    navigation_error = RuntimeError("navigation stopped before inspection")
+    closed = []
+
+    class Page:
+        def locator(self, selector):
+            return SimpleNamespace(select_option=lambda **_: None)
+
+        def goto(self, url):
+            if problem == "navigation":
+                raise navigation_error
+
+        def set_viewport_size(self, size): pass
+        def wait_for_selector(self, selector): pass
+        def bring_to_front(self): pass
+
+        def evaluate(self, expression, arg=None):
+            if expression == "() => window.__portfolioLayoutPulse":
+                return {"requested": 0, "started": 32, "finished": 132, "centre_reachable": True}
+
+        def screenshot(self):
+            if problem == "navigation":
+                raise OSError("screenshot also failed")
+            return b"png"
+
+    class Encoder:
+        def set_content(self, html): pass
+
+        def evaluate(self, expression, arg=None):
+            if "rec.add" in expression:
+                if problem == "capture":
+                    raise OSError("recorder rejected frame")
+                frames.append(arg)
+            elif "encodeBase64" in expression:
+                if problem in ("navigation", "encode"):
+                    raise OSError("GIF encoding also failed")
+                return {"gif": base64.b64encode(b"GIF89a").decode("ascii")}
+
+    def inspect(page, selectors, **options):
+        result = {"ok": True, "failed": [], "events": [], "boxes": [], "frames": 24, "elapsed_ms": 350}
+        observations.append(result)
+        if len(observations) == 13 and problem != "missed_negative":
+            result.update(ok=False, failed=["occluded:" + selectors[0]], events=[{
+                "frame": 3, "last_frame": 9,
+                "occlusions": [{"blocked": [{"blocker": "#test-partial-cover"}] * 2}],
+            }])
+        return result, "layout: pass" if result["ok"] else "layout history: occluded"
+
+    pages = iter((Page(), Encoder()))
+    context = SimpleNamespace(new_page=lambda: next(pages), close=lambda: closed.append(True))
+    monkeypatch.setattr(sys.modules[__name__], "ROOT", tmp_path)
+    monkeypatch.setattr(sys.modules[__name__], "expect", lambda _: SimpleNamespace(to_be_visible=lambda: None))
+    monkeypatch.setitem(sys.modules, "pysaiyanweboo", SimpleNamespace(gif_recorder_document=lambda: "recorder"))
+    monkeypatch.setitem(sys.modules, "evidence_gif", SimpleNamespace(layout_evidence=inspect, clear_frame=lambda _: None))
+    folder = tmp_path / "test-results" / "overlay"
+    folder.mkdir(parents=True)
+    (folder / "tools-chrome-resize.gif").write_bytes(b"old successful evidence")
+    fake_browser = SimpleNamespace(new_context=lambda **_: context)
+    if problem is None:
+        test_tools_chrome_overlay_through_resize_and_navigation((None, "http://example.invalid"), fake_browser)
+    else:
+        error_type = AssertionError if problem == "missed_negative" else RuntimeError if problem == "navigation" else OSError
+        with pytest.raises(error_type) as raised:
+            test_tools_chrome_overlay_through_resize_and_navigation((None, "http://example.invalid"), fake_browser)
+        if problem == "navigation":
+            assert raised.value is navigation_error          # screenshot/encode failures do not replace the original exception
+    report = json.loads((folder / "tools-chrome-resize.json").read_text(encoding="utf-8"))
+    assert report["ok"] is (problem is None) and len(report["checks"]) == 13 and closed == [True]
+    if problem in (None, "missed_negative"):
+        last = report["checks"][-1]
+        assert last["layout"]["ok"] is (problem == "missed_negative")
+        assert last["assertion_ok"] is (problem is None)
+        assert frames[-1]["ok"] is False
+        assert ("check failed" if problem else "expected negative") in frames[-1]["caption"]
+    if problem in ("navigation", "capture"):
+        first, *unrun = report["checks"]
+        assert first["status"] == "fail" and first["capture"] == "failed"
+        assert all(row["status"] == "not_run" and row["layout"] is None for row in unrun)
+        if problem == "navigation":
+            assert first["layout"] is None
+        else:
+            assert first["layout"]["ok"]
+    if problem in ("navigation", "encode"):
+        assert report["gif"]["status"] == "failed" and not (folder / "tools-chrome-resize.gif").exists()
+        assert any(error["stage"] == "encode" for error in report["evidence_errors"])
+
+
+def test_every_tools_card_names_its_panel_and_nothing_lies_on_anything(site, browser):
+    """🧰 Each card opened at 360 and 1280 px: 🏷 its panel's title and heading are the card's one name (PySaiyanWeBoo name_overlay)
+    and 💥 no two parts of the panel lie on each other (overlay_frame → overlay_collisions; a framed panel is read in its frame).
+    Frames, marked, go to test-results/overlay/tools-panels-<UTC>.gif."""
+    import pysaiyanweboo as ui
+    from html import escape
+    spec = importlib.util.spec_from_file_location("front_page", ROOT / "scripts/front_page.py")
+    front = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(front)
+    said, frames = [], []
+    for width, height in ((360, 640), (1280, 800)):
+        context = browser.new_context(base_url=site[1], viewport={"width": width, "height": height})
+        page = context.new_page()
+        for card in front.PORTAL:
+            page.goto(f"/tools/#{card['id']}")
+            panel = page.locator(f"section[data-ui-view][id='{card['id']}']")
+            expect(panel).to_be_visible()
+            page.wait_for_selector("#door[data-door_ready]")
+            framed = panel.locator("iframe")
+            frame = framed.first.element_handle().content_frame() if framed.count() else None
+            if frame:
+                frame.wait_for_load_state()
+            title = page.title()
+            inner = frame.content() if frame else panel.inner_html()
+            said += [f"{width}px {card['title']} {line}" for line in ui.name_overlay(card["title"], f"<title>{escape(title)}</title>{inner}")]
+            bumped, marks = ui.overlay_collisions(ui.overlay_frame(frame or page)["groups"])
+            said += [f"{width}px {card['title']} {line}" for line in bumped]
+            frames.append((page.screenshot(), f"{width}px {card['title']} · {'✅' if not bumped else '💥 ' + str(len(bumped))}", not bumped))
+        context.close()
+    encoder = browser.new_page()
+    encoder.set_content(ui.gif_recorder_document())
+    encoder.evaluate("o => { window.rec = new UiGif.Recorder(o); }", {"width": 640, "height": 800, "caption": 32})
+    encoder.evaluate("items => rec.add(items)", [{"png": base64.b64encode(png).decode("ascii"), "caption": caption, "ok": ok, "delay": 800}
+                                                 for png, caption, ok in frames])
+    gif = base64.b64decode(encoder.evaluate("() => rec.encodeBase64({})")["gif"])
+    encoder.close()
+    target = ui.gif_targets(ROOT / "test-results" / "overlay", ["tools-panels"], run_details=["timestamp"])
+    target["tools-panels"].write_bytes(gif)
+    assert said == [], "\n".join(said)
 
 def test_cards_and_controls_use_the_pinned_shared_ui(page):
     page.goto("/")

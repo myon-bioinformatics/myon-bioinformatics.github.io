@@ -6,19 +6,21 @@
 動かす（media/flow/python.json）。テストでは CPython が FFSS と DRAgoWing の checkout の隣で同じものを動かす。
 
 ``load(ttl)`` → 図と状態の JSON。あとは ``tick()``・``reset()``・``stimulate(槽)``・``retune(番号, 値)``・``pick(seed)``・
-``view(dims, focus)``。どれも PySaiyanWeBoo の pylab の約束の JSON（figures・status・details・items・focus・knobs・text）を返し、
+``view(dims, focus)``。どれも PySaiyanWeBoo の pylab の約束の JSON（figures・status・details・items・focus・knobs・text）を返す。
+数は回路から機械的に決まる: 🎛 knobs は管 1 本に 1 つ（``_pipes``）、📊 items は槽 1 つに 1 つ（[値, 名前, 今の量]）。
 ページはそれを描くだけ（実験台の HTML・JS・CSS は pylab の部品）。
 """
 from __future__ import annotations
 
 import json
+import math
 import random
 import re
 from decimal import Decimal
 
 from dragowing import graph_figure, series_figure
 from fixedq import ONE, from_q, to_q
-from moniac_engine import FFSS, FIELD, RDF_VALUE, SHACL, SPEC_KEYS, Iri, Literal, field_value, build, read_ttl, ttl_spec, ttl_variables, write_ttl
+from moniac_engine import FFSS, FIELD, RDF_VALUE, SPEC_KEYS, Iri, Literal, field_value, build, read_ttl, ttl_spec, ttl_variables, write_ttl
 
 _lab: dict = {}
 _seen = {"dims": 2, "focus": None}   # 👀 what the page shows: 2D / 3D and the chosen tank (kept across loads)
@@ -82,48 +84,79 @@ def stimulate(name: str, amount: float = 1.0) -> str:
     return view(focus=name)
 
 
-def knobs() -> list[dict]:
-    """🎛 動かせる係数: 管・道（述語）・全部の道の既定の数（槽の量・断面、全体の dt、遅れの段は除く）と、🎚 変数の値・下限・上限。"""
-    ends: dict[str, dict] = {}                                 # 🚰 番号だけの管（FFSS の spec_ttl）は 槽→槽 で名乗る
-    for s, p, o in _lab["triples"]:
-        if p in (FIELD + "src", FIELD + "dst"):
-            ends.setdefault(s, {})[p[len(FIELD):]] = _short(str(o))
+def _pipes() -> list[dict]:
+    """🚰 組んだ回路の管ごとに 1 つ: 🎛 つまみが動かす係数（ポンプは rate、弁は tau、ほかはその管の最初の数）と、TTL のどこにあるか。
+    自前の管（f:law のある <urn:ffss:link:…>）はその文。述語の管は、その管だけの 🎛 文（f:law なしの <urn:ffss:link:…>）、なければ述語の文を
+    もとに足す（``at`` は None）。係数が 🎚 変数（ONTO の ε など）の名指しなら、変数の rdf:value（同じ変数の管はみな動く）。"""
+    triples, links = _lab["triples"], _lab["spec"].get("links", [])
+    said = {(s, p): (i, o) for i, (s, p, o) in enumerate(triples)}
+    law = {s for s, p, _o in triples if p == FIELD + "law"}
+    own = [s for s in dict.fromkeys(s for s, p, _o in triples if p.startswith(FIELD)) if s.startswith(FFSS + "link:") and s in law]   # 📜 ttl_spec の順
+    tuned = {(said.get((s, FIELD + "src"), (0, None))[1], said.get((s, FIELD + "dst"), (0, None))[1]): s
+             for s in dict.fromkeys(s for s, _p, _o in triples) if s.startswith(FFSS + "link:") and s not in law}
+    variables = ttl_variables(triples)
     rows = []
-    for i, (s, p, o) in enumerate(_lab["triples"]):
-        o = field_value(o) if p.startswith(FIELD) else o
-        key = p[len(FIELD):] if p.startswith(FIELD) else ""
-        if (key and type(o) in (int, float) and key not in ("delay", "stages", "volume", "area", "head")
-                and not s.startswith((FFSS + "tank:", FFSS + "spec"))):
-            name = _short(s)
-            if name.isdigit() and len(ends.get(s, {})) == 2:
-                name = f"{ends[s]['src']}→{ends[s]['dst']}"
-            rows.append({"index": i, "label": f"{name} {key}", "value": o})
-    for name, variable in ttl_variables(_lab["triples"]).items():      # 🎚 値域つきの変数（ONTO の ε など）: 値・下限・上限を 1 か所で動かす
-        at = {p: i for i, (s, p, _o) in enumerate(_lab["triples"]) if s == name}
-        label = next((o.lexical for s, p, o in _lab["triples"] if s == name and p.endswith("rdf-schema#label") and isinstance(o, Literal)),
-                     _short(name))                                          # 🏷 登録した名前（ε）があればそれで
-        rows.append({"index": at[RDF_VALUE], "label": f"{label} {variable['range']}", "value": variable["value"],
-                     **{key: variable[bound] for key, bound in (("min", "minInclusive"), ("max", "maxInclusive")) if bound in variable}})
-        rows += [{"index": at[SHACL + bound], "label": f"{label} {words}", "value": variable[bound]}
-                 for bound, words in (("minInclusive", "⬇ 下限"), ("minExclusive", "⬇ 下限（含まない）"),
-                                      ("maxInclusive", "⬆ 上限"), ("maxExclusive", "⬆ 上限（含まない）")) if bound in variable]
+    for n, link in enumerate(links):
+        key = next((k for k in (("rate",) if link["law"] == "pump" else ("tau",)) + tuple(link) if k not in
+                    ("law", "src", "dst", "sensor", "delay", "stages", "volume", "area", "head") and type(link.get(k)) in (int, float)), None)
+        if key is None:
+            continue
+        src, dst = link["src"], link["dst"]
+        if n < len(own):                                                    # 🚰 自前の管: 名前（番号だけなら 槽→槽）
+            subject, name = own[n], _short(own[n])
+            name = f"{_short(src)}→{_short(dst)}" if name.isdigit() else name
+        else:                                                               # 🧠 述語の管: その管だけの文、なければ述語（か既定）の文
+            subject, name = tuned.get((src, dst)), f"{_short(src)}→{_short(dst)}"
+        if subject is None or (subject, FIELD + key) not in said:
+            template = next((said[(q, FIELD + key)] for q in [p for s, p, o in triples if (s, o) in ((src, dst), (dst, src))] + [FFSS + "link"]
+                             if (q, FIELD + key) in said), None)
+            at, value = None, template[1] if template else None
+        else:
+            at, value = said[(subject, FIELD + key)]
+        row = {"src": src, "dst": dst, "key": key, "at": at, "template": value, "label": f"{name} {key}", "value": link[key]}
+        if isinstance(value, Iri) and value in variables:                 # 🎚 変数の名指し: 変数の値を動かす（値域つき）
+            variable = variables[value]
+            word = next((o.lexical for s, p, o in triples if s == value and p.endswith("rdf-schema#label") and isinstance(o, Literal)),
+                        _short(value))
+            row.update(at=said[(value, RDF_VALUE)][0], label=f"{name} {key} = {word} {variable['range']}", value=variable["value"],
+                       **{lim: variable[bound] for lim, bound in (("min", "minInclusive"), ("max", "maxInclusive")) if bound in variable})
+        rows.append(row)
     return rows
 
 
+def knobs() -> list[dict]:
+    """🎛 管 1 本に 1 つ（組んだ回路の管の順）: 名前（槽→槽）と係数の今の値。🎚 変数を名指す管は、その変数の値と値域。"""
+    return [{"index": n, "label": row["label"], "value": row["value"], **{k: row[k] for k in ("min", "max") if k in row}}
+            for n, row in enumerate(_pipes())]
+
+
 def retune(index: int, value: float) -> str:
-    """🎛 つまみ（knobs の index）を value に。中身は 📦 carry で引き継ぐので、流しながら変えても総量は変わらない。"""
-    s, p, o = _lab["triples"][index]
-    value = int(value) if type(field_value(o)) is int and float(value).is_integer() else float(value)
+    """🎛 つまみ（knobs の index）を value に。述語の管ははじめてなら、その管だけの文を足す（述語の係数はほかの管のまま）。
+    中身は 📦 carry で引き継ぐので、流しながら変えても総量は変わらない。"""
+    if type(value) not in (int, float) or not math.isfinite(value):
+        raise ValueError("つまみの値は有限の数で")
+    row = _pipes()[index]
     triples = _lab["triples"].copy()
-    if isinstance(o, Literal):
-        datatype = o.datatype
-        if type(field_value(o)) is int and type(value) is float:
-            if p.startswith(FIELD):
-                raise ValueError("整数の係数には整数を指定してください")
-            datatype = "http://www.w3.org/2001/XMLSchema#double"       # 🎚 変数の値・値域（0 と書いた下限など）は小数にしてよい
-        lexical = format(Decimal(str(value)), "f") if datatype == "http://www.w3.org/2001/XMLSchema#decimal" else str(value)
-        value = Literal(lexical, datatype=datatype)
-    triples[index] = (s, p, value)
+    if row["at"] is None:                                                   # 🧠 述語の管: <urn:ffss:link:src→dst> を足す
+        subject = Iri(f"{FFSS}link:{_short(row['src'])}→{_short(row['dst'])}")
+        old = row["template"] if isinstance(row["template"], Literal) else Literal(str(row["value"]), datatype="http://www.w3.org/2001/XMLSchema#decimal")
+        integer = float(value).is_integer() and type(field_value(old)) is int
+        lexical = str(int(value)) if integer else format(Decimal(str(float(value))), "f")
+        datatype = old.datatype if integer or type(field_value(old)) is not int else "http://www.w3.org/2001/XMLSchema#decimal"
+        triples += [(subject, FIELD + "src", Iri(row["src"])), (subject, FIELD + "dst", Iri(row["dst"])),
+                    (subject, FIELD + row["key"], Literal(lexical, datatype=datatype))]
+    else:
+        s, p, o = triples[row["at"]]
+        value = int(value) if type(field_value(o)) is int and float(value).is_integer() else float(value)
+        if isinstance(o, Literal):
+            datatype = o.datatype
+            if type(field_value(o)) is int and type(value) is float:
+                if p.startswith(FIELD):
+                    raise ValueError("整数の係数には整数を指定してください")
+                datatype = "http://www.w3.org/2001/XMLSchema#double"       # 🎚 変数の値（0 と書いたものなど）は小数にしてよい
+            lexical = format(Decimal(str(value)), "f") if datatype == "http://www.w3.org/2001/XMLSchema#decimal" else str(value)
+            value = Literal(lexical, datatype=datatype)
+        triples[row["at"]] = (s, p, value)
     spec, marks = _spec(triples)
     _lab["net"] = build(spec).carry(_lab["net"])
     _lab.update(spec=spec, marks=marks, triples=triples)
@@ -183,7 +216,8 @@ def view(dims: int | None = None, focus: str | None = None) -> str:
     status = (f"⏱ {_lab['n'] * net.dt:g} · {len(names)} 槽 · {len(net.links)} 管 · Σ {from_q(net.total_q()):.6g} {unit} · "
               + ("⚖️ ±0" if error == 0 else f"⚠️ {error:+d} ulp"))
     focus = _seen["focus"] if _seen["focus"] in net.nodes else names[0]
-    return json.dumps({"figures": [graph, chart], "status": status, "items": [[n, shown] for n, shown in zip(names, label)],   # 🐍 PSWB pylab
+    amounts = [f"{v:.6g} {unit}".strip() for v in volumes]                              # 📊 槽 1 つに 1 つ: 今の量
+    return json.dumps({"figures": [graph, chart], "status": status, "items": [[n, shown, held] for n, shown, held in zip(names, label, amounts)],   # 🐍 PSWB pylab
                        "focus": focus, "details": _details(focus), "knobs": knobs(), "text": write_ttl(_lab["triples"])}, ensure_ascii=False)
 
 
