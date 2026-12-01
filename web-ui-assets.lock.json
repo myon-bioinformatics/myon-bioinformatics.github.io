@@ -1,7 +1,7 @@
 {
   "schema": "web-ui-generated/3",
   "generator": "pysaiyanweboo (pyproject.toml pages group)",
-  "commit": "ee281ec3f57b29c1344ab94bc70f3dc610f248ba",
+  "commit": "9fc31c12581d465098e136c90f9bae5530fad301",
   "outputs": {
     "tools/vendor/web-ui/js/navigation.js": "2025e256ee029e10535b2f90db6b0e66c7d83a0a45f952e2e39a2b01edeecfeb",
     "tools/vendor/web-ui/js/ui.js": "a619c8a06bd88428dafe150c4fb56b941b29dfa74142749cdd8e5e57964d1b68",
@@ -9,7 +9,7 @@
     "tools/vendor/web-ui/js/current-item.js": "f95cc3836549c952f515a0ca1f71dc578c8c7ded02d5ec9587b32b479cc7b17e",
     "tools/vendor/web-ui/js/coordinates.js": "78c6f2ddb5edd0b839ae45f4916ed710deeeecdce5f90bcc5b69feda1d9c3a5b",
     "tools/vendor/web-ui/js/async-task.js": "8ec45edc960f4e8e47d6cc919117e299f6c12b4f73d6530aba9e63e09d0fc7bb",
-    "tools/vendor/web-ui/js/studio-audio.js": "f55e45788ab6b69b06541d1f6ff17ba078456e4096dafe605ee513cd7c7e866c",
+    "tools/vendor/web-ui/js/studio-audio.js": "7dfeccc04d4a4bdd75d149e6ff66cdb5e894bda93a965be7124b58962bcb3a83",
     "tools/vendor/web-ui/js/nli-judge.js": "0dd2bdfacf127b7e18e15ecbdaed6ff118242f477745a21171897eabb82411b9",
     "tools/vendor/web-ui/js/local-model.js": "a7d2d634276873e93d1dd0a5fb629c1c063a1431e2519525fe668d66c35f48ba",
     "tools/vendor/web-ui/css/bundle.css": "772cdb9cd0f4921c3038a640b1f7c87757d239ae8f618d57bad14b125d8c9a92",
