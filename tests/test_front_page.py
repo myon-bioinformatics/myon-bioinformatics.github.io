@@ -9,7 +9,6 @@ import base64
 import functools
 import importlib.util
 import json
-import os
 import re
 import shutil
 import tempfile
@@ -382,8 +381,7 @@ def test_combined_search_and_topic_persist_through_every_display_mode(filters):
 def test_tools_chrome_overlay_through_resize_and_navigation(site, browser):
     """Keep measured layout and test expectations separate, including when evidence capture fails."""
     selectors = ['.ui-chrome [data-menu="spots"] > summary', '.ui-door-foot [data-door-select]']
-    duration = int(os.environ.get("PORTFOLIO_OVERLAY_MS", "250"))
-    assert duration > 0, "PORTFOLIO_OVERLAY_MS must be positive"
+    duration = 250                                            # ⏱ ms each sample watches the page
     folder = ROOT / "test-results" / "overlay"
     import pysaiyanweboo as ui
     from evidence_gif import clear_frame, layout_evidence
