@@ -1,8 +1,8 @@
 [
   {
-    "name": "search_seq_including_spaces",
+    "name": "SciSeqInfSuites",
     "desc": "Standard-library Python CLI for DNA and protein sequences: finds patterns whose front and back are fixed while the spacer in between varies, and writes CSV/JSONL. Also reads FASTA/FASTQ/GenBank, compares and translates sequences, gives RNA-fold and protein hints, and fetches from NCBI/PDB. CI-tested on Python 3.10–3.14.",
-    "url": "https://github.com/myon-bioinformatics/search_seq_including_spaces",
+    "url": "https://github.com/myon-bioinformatics/SciSeqInfSuites",
     "topics": [
       "bioinformatics",
       "dna",
