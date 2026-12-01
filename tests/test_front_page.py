@@ -394,6 +394,7 @@ def test_tools_chrome_overlay_through_resize_and_navigation(site, browser):
     encoder = context.new_page()
     encoder.set_content(ui.gif_recorder_document())
     encoder.evaluate("window.rec = new UiGif.Recorder({width: 848, height: 736, caption: 24}); void 0")
+    page.bring_to_front()                                     # 🎞 a page behind the encoder gets throttled frames
     checks = []
     try:
         door = page.locator(selectors[1])
