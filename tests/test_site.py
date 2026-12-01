@@ -1,5 +1,7 @@
 """🌐 The published site: portal links, HTML import and the lab publication (the set Dockerfile.html-import runs)."""
 
+import base64
+import hashlib
 import importlib.util
 import json
 import re
@@ -2055,7 +2057,36 @@ def test_shared_junit_summary_search_is_deterministic_and_never_exposes_payload(
     assert CHAT._STATE['test_report'] == {'counts': counts, 'failures': failures, 'failure_count': 3}
     assert 'test_results' in CHAT.server_tools()
     assert 'TestTimeout' in CHAT._run_tool('test_results', {'query': 'timeout'}, None, None)[0]
+    assert '💡' not in CHAT.respond('/test-results missing') and '⏱️' in CHAT.respond('/test-results timeout')   # 💡 the guide's kinds
     assert not CHAT.attach_test_report(json.dumps({'counts': counts, 'failures': [row + ['raw'] for row in failures], 'failure_count': 3}))
+
+
+def test_the_error_guide_says_what_to_do_in_test_results_and_triage(monkeypatch):
+    """💡 /test-results WORDS and /triage LOG add Err-o-RoadRunner's error guide: the kind the words or the pasted line point to,
+    its steps with what the line named, and — from the guide recorded at deploy — the fleet's CI cases (offline: the kinds alone)."""
+    from errlib import guide as error_guide
+    monkeypatch.setitem(CHAT._STATE, 'test_report', None)
+    monkeypatch.setitem(CHAT._STATE, 'guide', None)
+    monkeypatch.setitem(CHAT._STATE, 'base', '')
+    word = CHAT.respond('/test-results ImportError')
+    assert 'まだテスト結果を共有していません' in word and '🚫 import できない' in word and '`ImportError`' in word
+    assert 'uv add PyYAML' in CHAT.respond("/test-results No module named 'yaml'")
+    log = CHAT.respond('/triage Traceback (most recent call last):\n  File "app.py", line 3, in <module>\n    import yaml\n'
+                       "ModuleNotFoundError: No module named 'yaml'")
+    assert log.index('💡 HINT') < log.index('📦 外部パッケージが入っていない') < log.index('🤖 `/ask')
+    recorded = error_guide.build() | {'cases': {'import.third_party': {'count': 5, 'repos': {'Aoi': 5}, 'examples': [
+        {'repo': 'Aoi', 'date': '2026-11-30', 'line': "No module named 'yaml'", 'run': 'https://github.com/x/Aoi/actions/runs/1'}]}}}
+    asked = []
+    CHAT.configure(None, 'https://site.test/media/chat/', lambda url: asked.append(url) or json.dumps(recorded))
+    monkeypatch.setitem(CHAT._STATE, 'guide', None)
+    assert '🧾 実際の CI で 5 件（Aoi 5）' in CHAT.respond("/test-results No module named 'yaml'")
+    assert asked == [f'https://site.test/media/chat/{CHAT.GUIDE}.json']                 # 💡 fetched once, then kept
+    CHAT.respond('/test-results ImportError')
+    assert len(asked) == 1
+    monkeypatch.setitem(CHAT._STATE, 'guide', None)                                     # ⏸ no record: the kinds alone
+    CHAT.configure(None, 'https://site.test/media/chat/', lambda url: (_ for _ in ()).throw(OSError(url)))
+    assert 'uv add PyYAML' in CHAT.respond("/test-results No module named 'yaml'") and '🧾 実際の CI' not in CHAT.respond('/test-results yaml')
+    CHAT.configure(None, '', None)
 
 
 def test_the_test_report_hands_its_run_to_the_chats_triage():
@@ -2086,10 +2117,11 @@ def test_chat_record_indexes_every_repository_and_the_page_runs_the_pinned_modul
 
     root = tmp_path / 'root'
     (root / 'api').mkdir(parents=True)
-    names = ('TalkCompress', 'mcp-toolcall-lab', 'onto', 'Empty', 'BrokenHead', 'BrokenTree', 'InvalidTree')
+    names = ('TalkCompress', 'mcp-toolcall-lab', 'onto', 'Empty', 'CaChereCyCle', 'BrokenHead', 'BrokenTree', 'InvalidTree')
     (root / 'api/repos.json').write_text(json.dumps({'repos': [{'name': n, **({'description': '', 'readmeSummary': '📘 [Guide](https://x.test/)  for  ' + 'x' * 200} if n == 'onto' else {})} for n in names] + [{'name': 'Old', 'archived': True}]}))
     trees = {'onto': [('docs/graph.json', 120), ('README.md', 9)], 'TalkCompress': [('x.jsonl', 3)],
-             'mcp-toolcall-lab': [('fixtures/prompt_experiments/a.json', 50), ('fixtures/other.json', 2)], 'Empty': []}
+             'mcp-toolcall-lab': [('fixtures/prompt_experiments/a.json', 50), ('fixtures/other.json', 2)], 'Empty': [],
+             'CaChereCyCle': []}
     requests = []
 
     def head(repository):
@@ -2109,15 +2141,25 @@ def test_chat_record_indexes_every_repository_and_the_page_runs_the_pinned_modul
                 'truncated': name == 'onto'}
 
     monkeypatch.setattr(gh_identity, 'request', open_tree)
-    raw = lambda repository, commit, path: f'# {path}'.encode()
+    from errlib import guide as error_guide
+    guide = json.dumps(error_guide.build(), ensure_ascii=False).encode()                # 💡 CaChereCyCle's store: one row per asset
+    row = lambda body, digest=None: json.dumps({'id': CHAT.GUIDE, 'sha256': digest or hashlib.sha256(body).hexdigest(),
+                                                'mime': 'application/json', 'b64': base64.b64encode(body).decode()}).encode()
+    store = b'{"id":"A.icon","sha256":"0","mime":"image/png","b64":""}\n' + row(guide) + b'\n'
+    raw = lambda repository, commit, path: store if path == 'store.jsonl' else f'# {path}'.encode()
     lines = PAGES.record_chat(tmp_path / 'site', root, head=head, raw=raw)
     assert requests == [name for name in names if name != 'BrokenHead']
-    assert lines == ['💬 4 repositories · 4 JSON/JSONL · 🔌 mcp-toolcall-lab ✅ eeeeeee · 🗂 TalkCompress ✅ eeeeeee', '⚠️ onto: truncated_tree',
-                     '⏸ BrokenHead: OSError', '⏸ BrokenTree: Error', '⏸ InvalidTree: ValueError']
+    assert lines == ['💬 5 repositories · 4 JSON/JSONL · 🔌 mcp-toolcall-lab ✅ eeeeeee · 🗂 TalkCompress ✅ eeeeeee · 💡 error-guide ✅ eeeeeee',
+                     '⚠️ onto: truncated_tree', '⏸ BrokenHead: OSError', '⏸ BrokenTree: Error', '⏸ InvalidTree: ValueError']
+    assert (tmp_path / f'site/media/chat/{CHAT.GUIDE}.json').read_bytes() == guide
+    for bad in (row(guide, '0' * 64), b''):                                             # 🔒 not its sha256, or not there: not recorded
+        store = bad
+        assert '⏸ CaChereCyCle: ValueError' in PAGES.record_chat(tmp_path / 'bad', root, head=head, raw=raw)
+        assert not (tmp_path / f'bad/media/chat/{CHAT.GUIDE}.json').exists()
     index = json.loads((tmp_path / 'site/media/chat/index.json').read_text())
     assert [row[:2] for row in index['files']] == [['TalkCompress', 'x.jsonl'], ['mcp-toolcall-lab', 'fixtures/prompt_experiments/a.json'],
                                                    ['mcp-toolcall-lab', 'fixtures/other.json'], ['onto', 'docs/graph.json']]
-    assert 'tools' not in index and set(index['commits']) == set(names[:4])
+    assert 'tools' not in index and set(index['commits']) == set(names[:5])
     lab = tmp_path / 'site/media/chat/lab'                                  # 🔌 the code the page's MCP server runs, at that commit
     assert sorted(str(f.relative_to(lab)) for f in lab.rglob('*') if f.is_file()) == sorted(CHAT.LAB)
     assert (lab / 'src/mcp_toolcall_lab/jev_router.py').read_text() == '# src/mcp_toolcall_lab/jev_router.py'

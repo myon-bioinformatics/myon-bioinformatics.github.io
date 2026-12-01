@@ -24,6 +24,7 @@ each page's own ☰ ⋯, and 🚪 its Door-to-Door, every page one step from the
 from __future__ import annotations
 
 import argparse
+import base64
 import functools
 import hashlib
 import html
@@ -1044,11 +1045,12 @@ def _tree(repository: str, commit: str) -> tuple[list[tuple[str, int]], bool]:
 def record_chat(output: Path, root: Path = ROOT, *, head=_ls_remote, raw=_raw, tree=_tree) -> list[str]:
     """💬 What the chat knows of the other repositories, at their current commits, under ``output/media/chat/``: index.json
     (observed JSON / JSONL paths and sizes, repository scan errors and README summaries from api/repos.json), TalkCompress's
-    shorthand compressor (talkcompress/) and the mcp-toolcall-lab code the page's MCP server runs (lab/: ``chat.LAB``).
+    shorthand compressor (talkcompress/), the mcp-toolcall-lab code the page's MCP server runs (lab/: ``chat.LAB``) and 💡
+    Err-o-RoadRunner's error guide from CaChereCyCle's store (``chat.GUIDE``, its SHA-256 checked) as ``<id>.json``.
     Repositories in commits without a scan error were fully listed."""
     catalog = json.loads((root / 'api/repos.json').read_text(encoding='utf-8'))
     folder = Path(output) / CHAT
-    commits, files, scan_errors, missed, compressor, lab = {}, [], {}, [], '⏸', '⏸'
+    commits, files, scan_errors, missed, compressor, lab, guide = {}, [], {}, [], '⏸', '⏸', '⏸'
     for name in [repo['name'] for repo in catalog['repos'] if not repo.get('archived')]:
         try:
             commit = head(f'{OWNER}/{name}')
@@ -1079,6 +1081,15 @@ def record_chat(output: Path, root: Path = ROOT, *, head=_ls_remote, raw=_raw, t
                     (folder / 'talkcompress' / path).parent.mkdir(parents=True, exist_ok=True)
                     (folder / 'talkcompress' / path).write_bytes(data)
                 compressor = f'✅ {commit[:7]}'
+            if name == 'CaChereCyCle':                    # 💡 one row of the store: {"id", "sha256", "mime", "b64"}
+                store = raw(f'{OWNER}/{name}', commit, 'store.jsonl') or b''
+                row = next((json.loads(line) for line in store.splitlines() if f'"{_chat().GUIDE}"'.encode() in line), None)
+                body = base64.b64decode(row['b64']) if row and row.get('id') == _chat().GUIDE else b''
+                if not body or hashlib.sha256(body).hexdigest() != row['sha256']:
+                    raise ValueError(f'{_chat().GUIDE}: missing or not its sha256')
+                folder.mkdir(parents=True, exist_ok=True)
+                (folder / f'{_chat().GUIDE}.json').write_bytes(body)
+                guide = f'✅ {commit[:7]}'
         except Exception as exc:
             missed.append(f'⏸ {name}: {type(exc).__name__}')
     folder.mkdir(parents=True, exist_ok=True)
@@ -1090,7 +1101,8 @@ def record_chat(output: Path, root: Path = ROOT, *, head=_ls_remote, raw=_raw, t
             summaries[repo['name']] = text if len(text) <= 160 else text[:159] + '…'
     index = {'schema': 'chat-index/1', 'owner': OWNER, 'commits': commits, 'files': files, 'repos': summaries, 'scan_errors': scan_errors}
     (folder / 'index.json').write_text(json.dumps(index, ensure_ascii=False, separators=(',', ':')) + '\n', encoding='utf-8')
-    return [f'💬 {len(commits)} repositories · {len(files)} JSON/JSONL · 🔌 mcp-toolcall-lab {lab} · 🗂 TalkCompress {compressor}', *missed]
+    return [f'💬 {len(commits)} repositories · {len(files)} JSON/JSONL · 🔌 mcp-toolcall-lab {lab} · 🗂 TalkCompress {compressor}'
+            f' · 💡 error-guide {guide}', *missed]
 
 
 # ── 🧰 道具 from other repositories (each card's ``build``: Ironmate's studios, the format lab, DRAgoWing's heatmap), built

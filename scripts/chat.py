@@ -3,7 +3,8 @@
 
 The same file runs in CPython (tests, ``python scripts/chat.py "/flow 入力 > 圧縮 > 出力"``) and in the chat page
 (tools/chat/), where Pyodide loads it next to markdown.py (md-market), ascii_artist.py, cli_args.py,
-ontautology.py (🧬 /onto, 🎯 /guess), olnm.py (🧷 /olnm) and Err-o-RoadRunner's triage.py + errlib (🧯 /triage) — the commits
+ontautology.py (🧬 /onto, 🎯 /guess), olnm.py (🧷 /olnm) and Err-o-RoadRunner's triage.py + errlib (🧯 /triage, 💡 its error
+guide in 🧾 /test-results and 🧯) — the commits
 pinned in pyproject.toml's pages group — and mcp-toolcall-lab's Wikipedia tools, PokéAPI reader and Jev router (🔌 /mcp, 🤖 /ask),
 at the commit the index recorded. What it knows about the other repositories is ``media/chat/index.json``,
 written at deploy time by ``project_pages.py --record`` (the chat card's ``record``): every JSON / JSONL file of every active repository at its
@@ -44,6 +45,7 @@ RUNTIME = {'pyodide': 'https://cdn.jsdelivr.net/npm/pyodide@314.0.8/',
            'wllama': 'https://cdn.jsdelivr.net/npm/@wllama/wllama@4.0.0/esm/',
            'model': 'https://huggingface.co/ggml-org/Qwen3.5-0.8B-GGUF/resolve/main/Qwen3.5-0.8B-Q4_0.gguf'}
 SHOW_MAX = 2 * 1024 ** 2   # 👀 bytes /show reads
+GUIDE = 'Err-o-RoadRunner.error-guide'   # 💡 CaChereCyCle's id; recorded as media/chat/<id>.json (the name CCCC.sync gives it)
 FIND_ROWS = 20
 # 🗂 TalkCompress's shorthand compressor (layer 3) and the files it imports or reads, in the repository's layout
 TALKCOMPRESS = ('shared/__init__.py', 'shared/ledger.py', 'shared/lex_policy.py', 'shared/romance_gate.py',
@@ -79,11 +81,12 @@ COMMANDS = {
               ('/guess',)),
     'olnm': ('🧷', '[ls | grep | like | show | calc | sections] …', '端末のワンライナー集 OLNM を動かす（探す・読む・もしかして・電卓）',
              ('/olnm like uvtets', '/olnm show gp', '/olnm calc 6 mul 7', '/olnm grep json')),
-    'triage': ('🧯', 'LOG', '失敗のログを Err-o-RoadRunner の triage で調べる（✅ FOUND・❔ NOT FOUND・💡 HINT。ページの中で）。JUnit は 🧾 テスト結果で前回と比べられる',
+    'triage': ('🧯', 'LOG', '失敗のログを Err-o-RoadRunner の triage で調べる（✅ FOUND・❔ NOT FOUND・💡 HINT・💡 やること。ページの中で）。JUnit は 🧾 テスト結果で前回と比べられる',
                ('/triage Traceback (most recent call last):\n  File "app.py", line 3, in <module>\n    import numpy\n'
                 "ModuleNotFoundError: No module named 'numpy'",)),
-    'test-results': ('🧾', '[WORDS]', '明示的に共有したJUnitの集計と失敗名を、この画面で部分検索する',
-                     ('/test-results', '/test-results timeout')),
+    'test-results': ('🧾', '[WORDS]', '明示的に共有したJUnitの集計と失敗名を、この画面で部分検索する。'
+                     '失敗の型（ImportError・No module named …）なら 💡 やることと、横断 CI の実例も',
+                     ('/test-results', '/test-results timeout', '/test-results ImportError')),
     'ask': ('🤖', '[--nli] TEXT', '小さな LLM に聞く（llama.cpp をページの中で。初回だけモデルを読む）。質問が名指すリポジトリの要約・台帳の概念と直前の 🧯 を添え、'
                           '⚖️ Jev が選んだ 🔌 MCP の道具をモデルが呼ぶ。--nli で候補がないときだけ端末内の判定モデルを使う（初回約 470 MB）。', ('/ask オントロジーの台帳はどのリポジトリにある？',)),
 }
@@ -111,7 +114,7 @@ FAMILIES = {'wikipedia': ('fetch_wikipedia_article', 'fetch_wikipedia_section', 
             'pokeapi': ('fetch_pokemon',), 'ironmate': ('find', 'show', 'fetch_github_repo'), 'none': ()}
 TYPOS = ('/flwo a > b', '/find --kidn onto', '/find --kind ont')    # ⌨️ what cli_args answers with "maybe you meant"
 _STATE = {'index': None, 'base': '', 'fetch': None, 'talkcompress': None, 'concepts': None, 'guess': None, 'triage': None, 'calls': [],
-          'lab': None, 'route': None, 'trace': [], 'mcp_id': 0, 'mcp_ready': False, 'place': None, 'test_report': None}
+          'lab': None, 'route': None, 'trace': [], 'mcp_id': 0, 'mcp_ready': False, 'place': None, 'test_report': None, 'guide': None}
 
 
 def configure(index=None, base: str = '', fetch=None) -> None:
@@ -371,12 +374,36 @@ def attach_test_report(data: str) -> bool:
     return True
 
 
+def _guide() -> dict:
+    """💡 Err-o-RoadRunner's error guide: the one recorded at deploy (``GUIDE``, with the fleet's CI cases), else one built here
+    from its kinds alone (no cases), so the hints work without the record too."""
+    if _STATE['guide'] is None:
+        from errlib import guide
+        data = None
+        if _STATE['base']:
+            try:
+                data = json.loads((_STATE['fetch'] or _fetch)(f"{_STATE['base']}{GUIDE}.json"))
+            except Exception:                      # Pyodide's XMLHttpRequest may raise JsException; the record is optional
+                data = None
+        _STATE['guide'] = data if isinstance(data, dict) and data.get('schema') == guide.SCHEMA else guide.build()
+    return _STATE['guide']
+
+
+def guide_reply(text: str) -> str:
+    """💡 What to do about ``text`` (a word, a pasted line or a log): the best kind of the error guide, '' when none fits."""
+    from errlib import guide
+    hits = guide.explain(text, _guide(), k=3) if text.strip() else []
+    return '#' + guide.markdown(hits, limit=1).replace('\n### ', '\n#### ') if hits else ''
+
+
 def test_results_reply(query: str = '') -> str:
     report = _STATE['test_report']
-    if report is None:
-        return '🧾 まだテスト結果を共有していません。[テスト結果](#test-report)で「チャットに共有」を押すと、実行中の画面だけで検索できます。'
     if len(query) > 160:
         return '🧾 検索語は160文字までです。'
+    hint = guide_reply(query)
+    if report is None:
+        return '\n\n'.join(part for part in ['🧾 まだテスト結果を共有していません。[テスト結果](#test-report)で「チャットに共有」を押すと、'
+                                               '実行中の画面だけで検索できます。', hint] if part)
     terms = query.casefold().split()
     counts = report['counts']
     matches = [row for row in report['failures'] if all(term in ' '.join(row).casefold() for term in terms)]
@@ -385,7 +412,7 @@ def test_results_reply(query: str = '') -> str:
     scope = f'失敗・エラー {report["failure_count"]} 件中、共有された先頭 {len(report["failures"])} 件を検索'
     summary = ' ／ '.join(f'{label} {counts[key]}' for key, label in labels.items())
     msg = f'### 🧾 共有したテスト結果\n\n{summary}\n\n{scope}：{len(matches)} 件一致（最大 {_REPORT_HITS} 件表示）。'
-    return msg + ('\n\n' + _code(json.dumps(rows, ensure_ascii=False), 'json') if rows else '')
+    return msg + ('\n\n' + _code(json.dumps(rows, ensure_ascii=False), 'json') if rows else '') + (f'\n\n{hint}' if hint else '')
 
 
 def server_tools(fetch=None) -> dict:
@@ -1135,9 +1162,10 @@ def triage_reply(text: str) -> str:
     _STATE['triage'] = [line for line in tidy(report.lines()) if not line.startswith('NOT FOUND')]   # 🤖 for /ask: facts and hints
     groups = [('✅ FOUND', tidy(report.found)), ('❔ NOT FOUND', tidy(report.not_found)), ('💡 HINT', tidy(report.hints))]
     out = ['### 🧯 Err-o-RoadRunner triage'] + [f'**{label}**\n\n' + md.bullet_list(lines).strip() for label, lines in groups if lines]
+    hint = guide_reply('\n'.join(report.lines()[:40]) if junit or actions else text)   # 💡 the guide reads the evidence's lines
     if junit:
         out.append('🧾 前回の実行と比べる（新規・継続・解消）→ [🧾 テスト結果](#test-report)')
-    return '\n\n'.join(out + ['🤖 `/ask この失敗は？` で 💡 を説明（推測）'])
+    return '\n\n'.join(out + ([hint] if hint else []) + ['🤖 `/ask この失敗は？` で 💡 を説明（推測）'])
 
 
 def abbr(name: str) -> str:

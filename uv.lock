@@ -90,7 +90,7 @@ wheels = [
 [[package]]
 name = "err-o-roadrunner"
 version = "0.6.0"
-source = { git = "https://github.com/myon-bioinformatics/Err-o-RoadRunner?rev=0ebad9f5c1bca2335ff4e45ba9e37b750d1086b1#0ebad9f5c1bca2335ff4e45ba9e37b750d1086b1" }
+source = { git = "https://github.com/myon-bioinformatics/Err-o-RoadRunner?rev=71a3dd9ca9686381ec982709b6f8beb6e9d4b5c0#71a3dd9ca9686381ec982709b6f8beb6e9d4b5c0" }
 
 [[package]]
 name = "gh-identity-dev"
@@ -314,7 +314,7 @@ browser = [
     { name = "ascii-artist-dev", git = "https://github.com/myon-bioinformatics/ascii_artist?rev=0cfb23d2c6a5663c2e7fd76652422be690bbf072" },
     { name = "browser-test-kit-tools", git = "https://github.com/myon-bioinformatics/BrowserTestKit?rev=61bd4720647d5902738f84c300c3930e79f2c46f" },
     { name = "cli-args-dev", git = "https://github.com/myon-bioinformatics/cli_args?rev=3d491cecbc43e97002b832c28fdaa81461256a02" },
-    { name = "err-o-roadrunner", git = "https://github.com/myon-bioinformatics/Err-o-RoadRunner?rev=0ebad9f5c1bca2335ff4e45ba9e37b750d1086b1" },
+    { name = "err-o-roadrunner", git = "https://github.com/myon-bioinformatics/Err-o-RoadRunner?rev=71a3dd9ca9686381ec982709b6f8beb6e9d4b5c0" },
     { name = "gh-identity-dev", git = "https://github.com/myon-bioinformatics/gh_identity?rev=3111c17213baa0f469500a765d0a59f6de8e1d41" },
     { name = "md-market", git = "https://github.com/myon-bioinformatics/markdown?rev=f454c175972890aa9d66f63952b5054cac4b726d" },
     { name = "one-launch-numerous-modules", git = "https://github.com/myon-bioinformatics/OneLaunchNumerousModules?rev=ceade2335042462dc2f22d0af308b27b32039023" },
@@ -332,7 +332,7 @@ catalog = [
 docker-test = [
     { name = "ascii-artist-dev", git = "https://github.com/myon-bioinformatics/ascii_artist?rev=0cfb23d2c6a5663c2e7fd76652422be690bbf072" },
     { name = "cli-args-dev", git = "https://github.com/myon-bioinformatics/cli_args?rev=3d491cecbc43e97002b832c28fdaa81461256a02" },
-    { name = "err-o-roadrunner", git = "https://github.com/myon-bioinformatics/Err-o-RoadRunner?rev=0ebad9f5c1bca2335ff4e45ba9e37b750d1086b1" },
+    { name = "err-o-roadrunner", git = "https://github.com/myon-bioinformatics/Err-o-RoadRunner?rev=71a3dd9ca9686381ec982709b6f8beb6e9d4b5c0" },
     { name = "gh-identity-dev", git = "https://github.com/myon-bioinformatics/gh_identity?rev=3111c17213baa0f469500a765d0a59f6de8e1d41" },
     { name = "md-market", git = "https://github.com/myon-bioinformatics/markdown?rev=f454c175972890aa9d66f63952b5054cac4b726d" },
     { name = "one-launch-numerous-modules", git = "https://github.com/myon-bioinformatics/OneLaunchNumerousModules?rev=ceade2335042462dc2f22d0af308b27b32039023" },
@@ -343,7 +343,7 @@ docker-test = [
 pages = [
     { name = "ascii-artist-dev", git = "https://github.com/myon-bioinformatics/ascii_artist?rev=0cfb23d2c6a5663c2e7fd76652422be690bbf072" },
     { name = "cli-args-dev", git = "https://github.com/myon-bioinformatics/cli_args?rev=3d491cecbc43e97002b832c28fdaa81461256a02" },
-    { name = "err-o-roadrunner", git = "https://github.com/myon-bioinformatics/Err-o-RoadRunner?rev=0ebad9f5c1bca2335ff4e45ba9e37b750d1086b1" },
+    { name = "err-o-roadrunner", git = "https://github.com/myon-bioinformatics/Err-o-RoadRunner?rev=71a3dd9ca9686381ec982709b6f8beb6e9d4b5c0" },
     { name = "gh-identity-dev", git = "https://github.com/myon-bioinformatics/gh_identity?rev=3111c17213baa0f469500a765d0a59f6de8e1d41" },
     { name = "md-market", git = "https://github.com/myon-bioinformatics/markdown?rev=f454c175972890aa9d66f63952b5054cac4b726d" },
     { name = "one-launch-numerous-modules", git = "https://github.com/myon-bioinformatics/OneLaunchNumerousModules?rev=ceade2335042462dc2f22d0af308b27b32039023" },
@@ -354,7 +354,7 @@ samples = [
     { name = "ascii-artist-dev", git = "https://github.com/myon-bioinformatics/ascii_artist?rev=0cfb23d2c6a5663c2e7fd76652422be690bbf072" },
     { name = "browser-test-kit-tools", git = "https://github.com/myon-bioinformatics/BrowserTestKit?rev=61bd4720647d5902738f84c300c3930e79f2c46f" },
     { name = "cli-args-dev", git = "https://github.com/myon-bioinformatics/cli_args?rev=3d491cecbc43e97002b832c28fdaa81461256a02" },
-    { name = "err-o-roadrunner", git = "https://github.com/myon-bioinformatics/Err-o-RoadRunner?rev=0ebad9f5c1bca2335ff4e45ba9e37b750d1086b1" },
+    { name = "err-o-roadrunner", git = "https://github.com/myon-bioinformatics/Err-o-RoadRunner?rev=71a3dd9ca9686381ec982709b6f8beb6e9d4b5c0" },
     { name = "gh-identity-dev", git = "https://github.com/myon-bioinformatics/gh_identity?rev=3111c17213baa0f469500a765d0a59f6de8e1d41" },
     { name = "md-market", git = "https://github.com/myon-bioinformatics/markdown?rev=f454c175972890aa9d66f63952b5054cac4b726d" },
     { name = "one-launch-numerous-modules", git = "https://github.com/myon-bioinformatics/OneLaunchNumerousModules?rev=ceade2335042462dc2f22d0af308b27b32039023" },
@@ -366,7 +366,7 @@ samples = [
 test = [
     { name = "ascii-artist-dev", git = "https://github.com/myon-bioinformatics/ascii_artist?rev=0cfb23d2c6a5663c2e7fd76652422be690bbf072" },
     { name = "cli-args-dev", git = "https://github.com/myon-bioinformatics/cli_args?rev=3d491cecbc43e97002b832c28fdaa81461256a02" },
-    { name = "err-o-roadrunner", git = "https://github.com/myon-bioinformatics/Err-o-RoadRunner?rev=0ebad9f5c1bca2335ff4e45ba9e37b750d1086b1" },
+    { name = "err-o-roadrunner", git = "https://github.com/myon-bioinformatics/Err-o-RoadRunner?rev=71a3dd9ca9686381ec982709b6f8beb6e9d4b5c0" },
     { name = "gh-identity-dev", git = "https://github.com/myon-bioinformatics/gh_identity?rev=3111c17213baa0f469500a765d0a59f6de8e1d41" },
     { name = "md-market", git = "https://github.com/myon-bioinformatics/markdown?rev=f454c175972890aa9d66f63952b5054cac4b726d" },
     { name = "one-launch-numerous-modules", git = "https://github.com/myon-bioinformatics/OneLaunchNumerousModules?rev=ceade2335042462dc2f22d0af308b27b32039023" },
