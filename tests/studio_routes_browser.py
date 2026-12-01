@@ -259,7 +259,7 @@ def test_heatmap_scene_opens_in_unified_editor_and_browser_tools_remain(browser,
         expect(tools.locator("header a.brand")).to_have_count(0)
         expect(tools.locator('#digest, #image-list, #images, a[href$="#digest"]')).to_have_count(0)
         assert tools.locator("#brand a[download]").count() > 0
-        tools.get_by_role("link", name="📽️ 工房で編集 ↗").click()
+        tools.get_by_role("link", name="📽️ 画像・スライド工房で編集 ↗").click()
         page.wait_for_url("**/tools/#slide-studio")
         page.wait_for_function("() => document.querySelector('#slide-studio iframe')?.dataset.ready")
         studio = page.locator("#slide-studio iframe").element_handle().content_frame()
