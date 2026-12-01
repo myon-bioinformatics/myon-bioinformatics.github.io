@@ -75,6 +75,6 @@
     "Question-driven baseball data analysis (Aoi and its subprojects)",
     "Cross-browser and Flutter Web verification with Playwright and CI evidence (BrowserTestKit, flutter_navigation_basic)",
     "LLM / MCP tool-call experiments (mcp-toolcall-lab) and document conversion (Ironmate)",
-    "DNA / protein sequence search and analysis (search_seq_including_spaces)"
+    "DNA / protein sequence search and analysis (SciSeqInfSuites)"
   ]
 }

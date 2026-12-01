@@ -6715,7 +6715,7 @@ SCHOOL_LESSONS = {
         {"repo": "Ironmate", "prompt": "Ironmate（テスト・検査系プロジェクト）が大切にする設計原則として正しいものは？",
          "choices": ["表示用UIと計算結果が常に一致（見かけも中身も同じ）", "常にクラウドへ自動アップロード", "乱数で毎回UIレイアウトを変える"], "correct": 0,
          "explanation": "画面に見えている数値・文字とバックエンドや検証オラクルの計算がズレない設計を重視しています。"},
-        {"repo": "search_seq_including_spaces", "prompt": "バイオインフォマティクスツール search_seq_including_spaces が解決する課題は？",
+        {"repo": "SciSeqInfSuites", "prompt": "バイオインフォマティクスツール SciSeqInfSuites が解決する課題は？",
          "choices": ["空白や改行を含む塩基配列テキストの検索", "PNG画像の圧縮率向上", "音声ファイルのノイズ除去"], "correct": 0,
          "explanation": "論文やコピー＆ペースト由来の空白入り配列文字列から、柔軟に部分配列を検索できるよう設計されたツールです。"},
         {"repo": "Aoi", "prompt": "ポートフォリオやツール群における Aoi / myon-bioinformatics の連携方針は？",
