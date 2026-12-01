@@ -194,16 +194,16 @@ def test_the_old_world_is_unchanged_by_the_new_fields():
     value = W.world_validate(W.example_data("world"))
     assert "avatars" not in value and all("tile" not in f and "props" not in f for f in value["floors"])
     html = W.world_html(W.example_data("world"))
-    for marker in ("ui-prop", "data-blocked", "data-grid", "ui-world-pick", "data-step", "data-me", "ui-world-grid-only"):
+    for marker in ("ui-prop", "data-blocked", "data-grid", "ui-world-pick", "data-me", "ui-world-grid-only"):
         assert marker not in html
 
 
-def test_school_html_has_props_grid_pad_and_picker_and_escapes_text():
+def test_school_html_has_props_grid_and_picker_and_escapes_text():
     school = W.example_data("school")
     school["floors"][0]["spots"][0]["label"] = "<b>黒板</b>"
     html = W.world_html(school)
     assert html.count('class="ui-prop"') == sum(len(f.get("props", [])) for f in W.world_validate(school)["floors"])
-    assert 'data-grid' in html and html.count('data-step="') == 4 and 'data-me' in html and 'data-pick-open' in html
+    assert 'data-grid' in html and 'ui-world-dpad' not in html and 'data-step' not in html and 'data-me' in html and 'data-pick-open' in html
     assert html.count('data-emoji="') == len(school["avatars"]) and 'name="emoji"' in html and 'maxlength="32"' in html
     assert "<b>黒板</b>" not in html and "&lt;b&gt;" in html
     rows = html.split('data-blocked="')[1].split('"')[0].split(",")

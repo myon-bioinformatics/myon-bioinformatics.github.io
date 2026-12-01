@@ -282,7 +282,7 @@ class SchoolTests(unittest.TestCase):
     def test_without_javascript_the_static_map_stays_and_nothing_interactive_shows(self):
         page = self.open(js=False)
         self.assertFalse(page.is_visible(".ui-world-pick"))
-        self.assertFalse(page.is_visible(".ui-world-dpad"))
+        self.assertEqual(page.locator(".ui-world-dpad").count(), 0)
         self.assertTrue(page.is_visible(f"{CLASSROOM} .ui-spot"))
 
     def test_arrow_keys_wasd_and_walls(self):
@@ -342,22 +342,17 @@ class SchoolTests(unittest.TestCase):
         x, y = page.evaluate(POS)
         self.assertLess(abs(x - 80) + abs(y - 176), 64)
 
-    def test_on_screen_pad_on_a_phone(self):
+    def test_tap_to_walk_on_a_phone(self):
         page = self.open(390, 844, touch=True)
         self.start(page)
-        self.assertTrue(page.is_visible(".ui-world-dpad"))
+        self.assertEqual(page.locator(".ui-world-dpad").count(), 0)          # no on-screen pad: the tap is the way
         start = self.cell(page)
-        page.dispatch_event('[data-step="0,-1"]', "pointerdown")             # press and hold the up button
-        page.wait_for_timeout(700)
-        page.dispatch_event('[data-step="0,-1"]', "pointerup")
+        self.tap_map(page, 80, 176)                                         # on a desk (tile 2,5)
         self.settle(page)
-        self.assertLessEqual(self.cell(page)[1], start[1] - 2)
         self.assert_free(page, page.evaluate(POS))
-        before = self.cell(page)
-        page.dispatch_event('[data-step="-1,0"]', "pointerdown")
-        page.dispatch_event('[data-step="-1,0"]', "pointerup")
-        self.settle(page)
-        self.assertNotEqual(self.cell(page), before)
+        x, y = page.evaluate(POS)
+        self.assertLess(abs(x - 80) + abs(y - 176), 64)
+        self.assertNotEqual(self.cell(page), start)
         self.assertEqual(self.errors, [])
 
     def test_side_menus_footer_pulldown_and_arrows(self):
@@ -448,15 +443,15 @@ class SchoolTests(unittest.TestCase):
         page.click(f"{head} .ui-world-pause")
         self.assertEqual(page.text_content(f"{head} .ui-world-pause"), "⏸️")
         page.select_option(f"{head} [data-lang]", "fr")
-        self.assertEqual([label(f"{head} .ui-world-home"), label(f'{menu("favorites")} summary'), label('.ui-world-dpad [data-step="0,-1"]'), label(".ui-world-goto")],
-                         ["Accueil", "Favoris", "Haut", "Aller à l'étage"])
+        self.assertEqual([label(f"{head} .ui-world-home"), label(f'{menu("favorites")} summary'), label(".ui-world-goto")],
+                         ["Accueil", "Favoris", "Aller à l'étage"])
         self.assertEqual(page.get_attribute(f"{head} .ui-world-home", "title"), "Accueil")
         self.assertEqual(page.evaluate("document.querySelector('.ui-world').lang"), "fr")
         page.select_option(f"{head} [data-lang]", "ar")
         self.assertEqual(label(f"{head} .ui-world-home"), "الرئيسية")
         page.select_option(f"{head} [data-lang]", "en")
-        self.assertEqual([label(f"{head} .ui-world-home"), label(f'{menu("favorites")} summary'), label('.ui-world-dpad [data-step="0,-1"]'), label(".ui-world-goto")],
-                         ["Home", "Favorites", "Up", "Go to floor"])
+        self.assertEqual([label(f"{head} .ui-world-home"), label(f'{menu("favorites")} summary'), label(".ui-world-goto")],
+                         ["Home", "Favorites", "Go to floor"])
         page.select_option(f"{head} [data-lang]", "ja")
         self.assertEqual(label(f"{head} .ui-world-home"), "ホーム")
         # the emoji tools of the school example: 🗺️ lists places with arrows, 🏫 shows a note; one menu at a time
@@ -707,11 +702,11 @@ class SchoolTests(unittest.TestCase):
         self.assertTrue(page.is_visible('.ui-world-spots[data-floor="yard"]'))
         self.assertFalse(page.is_visible('.ui-world-spots[data-floor="classroom"]'))
 
-    def test_open_floor_has_no_grid_pad_and_keeps_free_walking(self):
+    def test_open_floor_keeps_free_walking(self):
         page = self.open()
         self.start(page)
         page.select_option(".ui-world-goto", "yard")                        # the footer pulldown moves to the other floor
-        page.wait_for_selector(".ui-world-dpad", state="hidden")
+        self.assertEqual(page.locator(".ui-world-dpad").count(), 0)
         page.keyboard.press("ArrowUp")                                      # no grid here: the key is left to the page
         self.assertEqual(self.errors, [])
 
@@ -720,7 +715,7 @@ class SchoolTests(unittest.TestCase):
             page = self.open(width, height, touch)
             self.start(page)
             self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth - innerWidth"), 0, f"overflow at {width}")
-            self.assertTrue(page.is_visible(".ui-world-dpad"), f"pad at {width}")
+            self.assertEqual(page.locator(".ui-world-dpad").count(), 0, f"pad at {width}")
             box = page.evaluate(f"() => {{ const r = document.querySelector('{CLASSROOM} .ui-player').getBoundingClientRect(); return [r.left, r.right]; }}")
             self.assertGreaterEqual(box[0], 0)
             self.assertLessEqual(box[1], width)
@@ -808,7 +803,7 @@ CITY_WALK = ("fl => new Promise(done => { const p = document.querySelector(`.ui-
              " else requestAnimationFrame(step) }; requestAnimationFrame(step) })")      # every frame of the walk, until the player stands at its target
 CITY_TOP = ("sel => { const a = document.querySelector(sel), r = a.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2,"
             " e = document.elementFromPoint(x, y); return {self: !!e && (e === a || a.contains(e)), sheet: !!e?.closest('.ui-sheet'),"
-            " what: (e?.closest('.ui-spot,.ui-sheet-item,.ui-world-dpad,.ui-world-side,.ui-player')?.textContent || e?.className || '').trim().slice(0, 24), x, y} }")
+            " what: (e?.closest('.ui-spot,.ui-sheet-item,.ui-world-side,.ui-player')?.textContent || e?.className || '').trim().slice(0, 24), x, y} }")
 
 
 def city_cell(point, tile):
@@ -1146,8 +1141,8 @@ class CitiesTests(unittest.TestCase):
                     page.keyboard.press("Escape")
             self.assertEqual(self.errors, [])
 
-    def test_keys_pad_and_water_at_the_real_speed(self):
-        """Arrow keys (desktop) and the pad (phone) step one tile; a step into the Thames or the Seine is refused. Normal speed, no FAST."""
+    def test_keys_and_water_at_the_real_speed(self):
+        """Arrow keys step one tile; a step into the Thames or the Seine is refused. Normal speed, no FAST."""
         for size in SIZES:
             page = self.open(size, path=self.page_path)
             self.start(page)
@@ -1165,11 +1160,7 @@ class CitiesTests(unittest.TestCase):
                         cx, cy = city_cell(page.evaluate(CITY_POS, fl), tile)
                         n = (cx + dx, cy + dy)
                         free = 0 <= n[0] < len(blocked[0]) and 0 <= n[1] < len(blocked) and blocked[n[1]][n[0]] == "0"
-                        if page.touch:
-                            page.dispatch_event(f'[data-step="{dx},{dy}"]', "pointerdown")
-                            page.dispatch_event(f'[data-step="{dx},{dy}"]', "pointerup")
-                        else:
-                            page.keyboard.press(key)
+                        page.keyboard.press(key)
                         page.wait_for_timeout(100)
                         page.evaluate(CITY_WALK, fl)
                         # A contact conversation can take the next key before walking starts. Dismiss that known NPC once,
@@ -1181,11 +1172,7 @@ class CitiesTests(unittest.TestCase):
                             page.keyboard.press("Escape")
                             self.assertFalse(dialog.count())
                             page.focus(".ui-world-view")
-                            if page.touch:
-                                page.dispatch_event(f'[data-step="{dx},{dy}"]', "pointerdown")
-                                page.dispatch_event(f'[data-step="{dx},{dy}"]', "pointerup")
-                            else:
-                                page.keyboard.press(key)
+                            page.keyboard.press(key)
                             page.wait_for_timeout(100)
                             page.evaluate(CITY_WALK, fl)
                         self.assertEqual(city_cell(page.evaluate(CITY_POS, fl), tile), n if free else (cx, cy))
@@ -1203,11 +1190,7 @@ class CitiesTests(unittest.TestCase):
                     at = city_cell(page.evaluate(CITY_POS, fl), tile)
                     if blocked[at[1] + 1][at[0]] == "1":                                             # the tap landed on that shore: step into the river
                         self.assertFalse(page.locator('.ui-rpg-overlay:not([hidden])').count(), "the map, not a dialog, must reject entry into water")
-                        if page.touch:
-                            page.dispatch_event('[data-step="0,1"]', "pointerdown")
-                            page.dispatch_event('[data-step="0,1"]', "pointerup")
-                        else:
-                            page.keyboard.press("ArrowDown")
+                        page.keyboard.press("ArrowDown")
                         page.wait_for_timeout(400)
                         self.assertEqual(city_cell(page.evaluate(CITY_POS, fl), tile), at)
                     self.shot(page, "key", fl, "shore", f"{f['label']}: 🌊 refused at {at}")
@@ -1285,7 +1268,7 @@ class CitiesTests(unittest.TestCase):
                     self.assertEqual(page.is_visible(".ui-rpg-hud"), f["id"] in CITIES["rpg"]["floors"])
                     self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth - innerWidth"), 0)
                     self.assertTrue(page.is_visible(f"{CITY_FLOOR.format(f['id'])} .ui-player"))
-                    self.assertTrue(page.is_visible(".ui-world-dpad"))                                # every city is a grid
+                    self.assertEqual(page.locator(".ui-world-dpad").count(), 0)                     # no pad, even though every city is a grid
                     notes = []
                     tall = page.evaluate("document.documentElement.scrollHeight - innerHeight")
                     if tall > 0:
@@ -1495,15 +1478,14 @@ class CitiesTests(unittest.TestCase):
             self.assertAlmostEqual(v2, v1 - .05, delta=.001)                                       # the range's own keys
             self.assertAlmostEqual(z2, v2, delta=.01)
             page.keyboard.press("Escape")
-            self.assertEqual(page.eval_on_selector(".ui-world-dpad", "e => getComputedStyle(e).opacity"), "0.9")
             self.menu(page, "settings")
             page.locator("[data-alpha]").fill("0.3")
-            self.assertEqual(page.eval_on_selector(".ui-world-dpad", "e => getComputedStyle(e).opacity"), "0.3")
+            self.assertEqual(page.eval_on_selector(".ui-world", "e => e.style.getPropertyValue('--ui-overlay-alpha')"), "0.3")
             page.keyboard.press("Escape")
-            self.shot(page, "tool", "tokyo", "overlay-alpha", "🫥 .3: the pad lets the map through")
+            self.shot(page, "tool", "tokyo", "overlay-alpha", "🫥 .3: the controls let the map through")
             page.reload()
             self.start(page)
-            self.assertEqual(page.eval_on_selector(".ui-world-dpad", "e => getComputedStyle(e).opacity"), "0.3")   # kept with the language
+            self.assertEqual(page.eval_on_selector(".ui-world", "e => e.style.getPropertyValue('--ui-overlay-alpha')"), "0.3")   # kept with the language
             self.assertEqual(page.input_value("[data-alpha]"), "0.3")
             self.assertEqual(self.errors, [])
 
