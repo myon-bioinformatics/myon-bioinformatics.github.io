@@ -91,7 +91,7 @@ proxy. The link target remains the stable `/evidence/latest/desktop.png` URL.
 | 📍 地図URL・座標ピン留め | 実在の緯度・経度から Apple Maps と Google Maps の URL を作り、地点をピン留め・共有。 | このサイト | [開く](https://myon-bioinformatics.github.io/tools/#maps) |
 | 🪐 仮想・拡張エリア | 緯度・経度ではなく、歩いて回る空間。🌍 🏫 🗼 🎡 🥖 🐙 🏯 📷 | このサイト | [開く](https://myon-bioinformatics.github.io/tools/#worlds) · [🏫 学校](https://myon-bioinformatics.github.io/tools/#school) · [🗼 パラレル東京](https://myon-bioinformatics.github.io/tools/#tokyo) · [🎡 Reverse London](https://myon-bioinformatics.github.io/tools/#london) · [🥖 Fake Paris](https://myon-bioinformatics.github.io/tools/#paris) · [🐙 せやかて大阪](https://myon-bioinformatics.github.io/tools/#osaka) · [🏯 世界の尾張](https://myon-bioinformatics.github.io/tools/#nagoya) · [📷 実空間×仮想](https://myon-bioinformatics.github.io/tools/#overworld-spot-real-gate) |
 | 📽️ 画像・スライド工房 | 画像とスライドを1画面で編集。ヒートマップのシーン JSON を取り込み、PNG・SVG・PPTX に出力。 | Ironmate | [開く](https://myon-bioinformatics.github.io/tools/#slide-studio) |
-| 🎨 ブラウザ道具 | ドット絵・比較用の一枚・容量確認を、ブラウザだけで。 | Ironmate | [開く](https://myon-bioinformatics.github.io/tools/#browser-tools) |
+| 🎨 ブラウザ道具 | 画像・スライド工房への入口、CLI対応表、ロゴ素材。 | Ironmate | [開く](https://myon-bioinformatics.github.io/tools/#browser-tools) |
 | 🌡️ ヒートマップ | 数値行列か Plotly の heatmap を貼って描き、SVG・PNG・シーン JSON に。シーンは工房で編集できる。 | DRAgoWing | [開く](https://myon-bioinformatics.github.io/tools/#heatmap) · [📽️ 工房で編集](https://myon-bioinformatics.github.io/tools/#slide-studio) |
 | 🧾 テスト結果 | JUnit の結果を読み、前回と比べて新規・再発・解消を分ける。🧯 で失敗をチャットの /triage へ。結果は送らない。 | このサイト | [開く](https://myon-bioinformatics.github.io/tools/#test-report) |
 | 💬 横断チャット | Markdown・ASCII アート・圧縮・JSON 索引・🧯 triage・🔌 MCP を Python で。🤖 LLM も呼ぶ。 | このサイト | [開く](https://myon-bioinformatics.github.io/tools/#chat) |
@@ -480,7 +480,7 @@ HTML Import exposes an explicit HTTP(S) source link in a new tab; pasting or cha
 - Project text search and topic filters work together in each view mode.
 - AI & Tech Highlights displays public GitHub search results, or explicitly labelled curated examples when the API is unavailable. Curated examples do not claim current star counts.
 
-Verification: `uv run --locked pytest tests` (includes the canonical-data check of `docs/ssot.md`) and, in a browser, `uv run --locked --group browser python -m pytest tests/test_front_page.py` (the front page, Python Playwright) plus `npx playwright test --config playwright/html-import.config.js` (HTML import; the Docker contract runs it on Chromium and WebKit). Python test dependencies are the `test` and `browser` groups of `pyproject.toml`, pinned in `uv.lock`; the brand-asset tests read images with the vendored `pillow_min` module from the parent repository's `tools/stdlib_min/` (`vendor/pillow_min.py`, recorded in `vendor.lock.json`). Animated evidence is the GIF recorded with BrowserTestKit's `tools/evidence_gif.py` (see Re-record above). The portal workflow preserves browser evidence as an Actions artifact.
+Verification: `uv run --locked pytest tests` (includes the canonical-data check of `docs/ssot.md`) and, in a browser, `uv run --locked --group browser python -m pytest tests/test_front_page.py` (the front page, Python Playwright) plus `uv run --locked --group browser python -m pytest tests/test_site.py -k html_import_in_a_browser` (HTML import; `HTML_IMPORT_BROWSERS=chromium,webkit` as the Docker contract runs it). Python test dependencies are the `test` and `browser` groups of `pyproject.toml`, pinned in `uv.lock`; the brand-asset tests read images with the vendored `pillow_min` module from the parent repository's `tools/stdlib_min/` (`vendor/pillow_min.py`, recorded in `vendor.lock.json`). Animated evidence is the GIF recorded with BrowserTestKit's `tools/evidence_gif.py` (see Re-record above). The portal workflow preserves browser evidence as an Actions artifact.
 
 ## Browser suite without a Playwright install
 
@@ -490,9 +490,8 @@ The lockfile pins Playwright and its browser builds, so dependency changes rebui
 The first build or an evicted cache downloads browsers again. Source edits reuse dependency layers;
 local `.venv` and `.generated-site` directories are excluded from the Docker context.
 
-Without Playwright's own Chromium installed, run the browser suite with a browser already on disk through
-BrowserTestKit: `python ../BrowserTestKit/tools/btk.py pw-test --root . --config playwright/html-import.config.js tests/html-import.spec.js` (the portable
-runner that used to live here).
+The HTML import's browser tests are Python (`tests/test_site.py`, `-k html_import_in_a_browser`): the image installs Chromium and
+WebKit through Python Playwright, and `HTML_TOOL_BASE_URL` points the same tests at the published site.
 
 ### Shared asset generator entry points
 

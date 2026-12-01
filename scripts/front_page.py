@@ -70,7 +70,7 @@ PORTAL = [
   'from': ('Ironmate',),
   'build': {**_IRONMATE, 'page': ''}},
  {'title': '🎨 ブラウザ道具', 'id': 'browser-tools',
-  'text': 'ドット絵・比較用の一枚・容量確認を、ブラウザだけで。',
+  'text': '画像・スライド工房への入口、CLI対応表、ロゴ素材。',
   'words': {'ブラウザ道具': ['Browser tools', 'Outils du navigateur', 'Herramientas del navegador', 'Ferramentas do navegador', 'أدوات المتصفح', '浏览器工具', 'Инструменты браузера', 'Alat peramban', 'Browser-Werkzeuge', 'Zana za kivinjari']},
   'from': ('Ironmate',),
   'build': {**_IRONMATE, 'page': 'tools/'}},

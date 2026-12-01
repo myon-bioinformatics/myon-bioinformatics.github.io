@@ -257,6 +257,7 @@ def test_heatmap_scene_opens_in_unified_editor_and_browser_tools_remain(browser,
     try:
         tools = _studio(page, studio_origin, "browser-tools")
         expect(tools.locator("header a.brand")).to_have_count(0)
+        expect(tools.locator('#digest, #image-list, #images, a[href$="#digest"]')).to_have_count(0)
         assert tools.locator("#brand a[download]").count() > 0
         tools.get_by_role("link", name="📽️ 工房で編集 ↗").click()
         page.wait_for_url("**/tools/#slide-studio")

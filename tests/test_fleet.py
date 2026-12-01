@@ -96,6 +96,15 @@ class ScriptsDescribeThemselves(unittest.TestCase):
     def test_every_script_has_a_description_and_declared_arguments(self):
         fleet.check_scripts(fleet.repo_root(__file__))
 
+    def test_scripts_are_python(self):
+        # 🐍 HTML / CSS / JS are built from Python: the repository keeps no .js / .mjs / .cjs of its own (a page's script is a
+        # Python string written out when the site is staged, as publish_composition.audition_js is)
+        import subprocess
+        listed = subprocess.run(['git', 'ls-files', '--cached', '--', '*.js', '*.mjs', '*.cjs'], cwd=ROOT, capture_output=True, text=True)
+        if listed.returncode:
+            self.skipTest('needs the git checkout')
+        self.assertEqual(listed.stdout.split(), [])
+
     def test_no_top_level_vendor_package_imports(self):
         # 📦 vendored modules load by path under a repo-unique name (cli_args README: Loading a vendored copy)
         self.assertEqual(fleet.check_no_vendor_package_imports(ROOT), [])
