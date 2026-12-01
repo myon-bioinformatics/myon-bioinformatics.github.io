@@ -42,7 +42,8 @@ jobs:
   build:
     outputs:
       pages_artifact: ${{ steps.pages-artifact.outputs.name }}
-    timeout-minutes: ${{ github.event_name == 'pull_request' && 15 || 60 }}
+    # Keep the three-engine staged regression running even on slow apt mirrors.
+    timeout-minutes: ${{ github.event_name == 'pull_request' && 30 || 60 }}
     if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-24.04
     steps:
