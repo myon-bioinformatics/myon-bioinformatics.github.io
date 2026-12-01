@@ -776,7 +776,8 @@ globalThis.Worker = class extends EventTarget {
   terminate() { this.terminated++; }
 };
 const input = new EventTarget(), status = {textContent: "loading"};
-const chat = {box: {id: "tools-chat"}, ready(value = true) { this.canSend = value; }, status(value) { status.textContent = value; }};
+const chat = {box: {id: "tools-chat"}, ready(value = true) { this.canSend = value; }, status(value) { status.textContent = value; },
+  warm(offer) { this.offer = offer; }};   // 🔥 offered, never taken here
 const talk = {open: true, querySelector: selector => selector === "[data-chat-input]" ? input : status};   // 💬 the header's chat, open as the script runs
 globalThis.pswbChat = {bindChat: () => [chat]};
 globalThis.uiViews = {current: "home"};
@@ -871,7 +872,9 @@ def test_chat_in_chromium_is_shared_by_the_front_page_header():
 def test_chat_in_chromium_shows_what_it_is_preparing():
     """⏳ What the chat is doing can be seen: 💬 itself wears the first sign of the status line (💤 → ⏳ → ✅), shut or open, and a
     gauge runs under the line — with no number while 🐍 starts (how far is not known), with the model's own numbers while 🤖 loads
-    after a question is sent — and goes when the wait is over. Stand-ins hold each load until the test lets it go. A GIF is kept."""
+    — and goes when the wait is over. 🔥 The chat offers the model when it opens: on 🔥 温める the weights load before any question
+    and the start of an /ask is read once (one token); the first /ask then answers from them, with no second download. Stand-ins
+    hold each load until the test lets it go. A GIF is kept."""
     sync_api = pytest.importorskip('playwright.sync_api')
     import functools, threading
     import pysaiyanweboo as ui
@@ -892,13 +895,15 @@ def test_chat_in_chromium_shows_what_it_is_preparing():
     });"""
     engine = """export class Wllama {
       async loadModelFromUrl(url, {progressCallback}){progressCallback({loaded: 280 * 2 ** 20, total: 560 * 2 ** 20}); await (await fetch(url)).arrayBuffer()}
-      async createChatCompletion({onData}){onData({choices:[{delta:{content:'Model answered'}}]})}
+      async createChatCompletion({onData, max_tokens}){(window.tokens ??= []).push(max_tokens);
+        if (!onData) return {choices: [{message: {content: ''}}]}; onData({choices:[{delta:{content:'Model answered'}}]})}
       isMultithread(){return false}
       isSupportWebGPU(){return false}
     }"""
     server = ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Quiet, directory=str(SITE)))
     threading.Thread(target=server.serve_forever, daemon=True).start()
     line = "document.querySelector('.ui-chrome [data-chat-status]').textContent"
+    offer = '.ui-chrome [data-chat-warm] button'
     mark = "getComputedStyle(document.querySelector('.ui-chrome [data-menu=chat] > summary'), '::after').content"
     gauge = "(b => b && !b.hidden ? [b.hasAttribute('value'), b.value / b.max] : null)(document.querySelector('.ui-chrome [data-chat-progress]'))"
     try:
@@ -910,7 +915,8 @@ def test_chat_in_chromium_shows_what_it_is_preparing():
                 page.route(lambda u: u.startswith(CHAT.RUNTIME['wllama']), lambda r: r.fulfill(
                     content_type='text/javascript' if r.request.url.endswith('.js') else 'application/wasm',
                     headers=cors, body=engine if r.request.url.endswith('.js') else ''))
-                page.route(CHAT.RUNTIME['model'], lambda r: held.__setitem__('model', r))
+                models = []
+                page.route(CHAT.RUNTIME['model'], lambda r: (models.append(r.request.url), held.__setitem__('model', r)))
                 page.goto(f'http://127.0.0.1:{server.server_port}/tools/#maps')
                 page.wait_for_selector('.ui-chrome[data-js]')
                 cam = ui.GifCamera(page)
@@ -923,16 +929,22 @@ def test_chat_in_chromium_shows_what_it_is_preparing():
                 held['python'].fulfill(content_type='text/javascript', headers=cors, body=python)
                 page.wait_for_function(f"() => {line}.startsWith('✅ 🐍')")
                 assert page.evaluate(mark) == '"✅"' and page.evaluate(gauge) is None             # ✅ ready: the gauge goes
-                cam.hold(700)
-                page.fill('.ui-chrome [data-chat-input]', '/ask この道具の使い方は？')
-                page.keyboard.press('Enter')                                                       # 🤖 a question is sent: the model loads
+                sync_api.expect(page.locator(offer)).to_have_count(2)                              # 🔥 the chat offers the model …
+                assert models == []                                                                # … and has not fetched it
+                cam.hold(900)
+                page.click(offer + ':text-is("🔥 温める")')                                        # 🔥 yes: the model loads before a question
                 page.wait_for_function(f"() => {line} === '⏳ 🤖 50% · 280 / 560 MB'")
                 assert page.evaluate(mark) == '"⏳"' and page.evaluate(gauge) == [True, 0.5]       # … and the gauge says how far
                 cam.hold(1100)
                 held['model'].fulfill(content_type='application/octet-stream', headers=cors, body=b'x')
+                page.wait_for_function(f"() => {line}.endsWith(' · 🔥 🤖')")                       # ✅ warm: the start of an /ask read once
+                assert page.evaluate(mark) == '"✅"' and page.evaluate(gauge) is None and page.evaluate('window.tokens') == [1]
+                cam.hold(700)
+                page.fill('.ui-chrome [data-chat-input]', '/ask この道具の使い方は？')
+                page.keyboard.press('Enter')                                                       # 🤖 the first question: no wait for weights
                 sync_api.expect(page.get_by_text('Model answered', exact=True)).to_have_count(1)
                 page.wait_for_function(f"() => {line}.startsWith('✅ 🐍')")
-                assert page.evaluate(mark) == '"✅"' and page.evaluate(gauge) is None
+                assert page.evaluate(mark) == '"✅"' and page.evaluate(gauge) is None and models == [CHAT.RUNTIME['model']]
                 cam.hold(900)
                 gif = ui.encode_gif(cam.shots)
             finally:
@@ -1010,6 +1022,7 @@ def test_chat_in_chromium_loads_model_only_after_submit(width):
                 page.evaluate("location.hash = 'chat'")
                 box = drawer.locator('[data-chat-input]')
                 sync_api.expect(box).to_be_visible()
+                sync_api.expect(drawer.locator('[data-chat-warm] button')).to_have_count(2)    # 🔥 offered, not taken: nothing loads
                 assert models == []
                 box.fill('/a')
                 example = page.locator('[data-chat-say^="/ask"]').first
@@ -2014,6 +2027,9 @@ def test_chat_ask_offers_what_jev_picks_and_calls_through_mcp(mcp_session, monke
     CHAT.ask_messages('/ask ditto の種族値は？', CHAT_INDEX, _lab_fetch)
     ditto = call('fetch_pokemon', {'name': 'ditto'})
     assert ditto['ok'] and len(ditto['result']) <= CHAT.ASK_RESULT and ditto['result'].startswith('# ditto (#132)')
+    kept = lambda: (list(CHAT._STATE['trace']), CHAT._STATE['route'], list(CHAT._STATE['calls']))
+    before = kept()                                                       # 🔥 the page reads an /ask's start ahead: nothing of it is kept
+    assert json.loads(CHAT.ask_messages('/ask', CHAT_INDEX, _lab_fetch, trace=False))[0]['role'] == 'system' and kept() == before
     routes = [row for row in CHAT._STATE['trace'] if row['event'] == 'jev/route_decision']
     assert {row['prob_source'] for row in routes} == {'keyword'} and routes[0]['tool_family'] == 'pokeapi'
     assert [row['question'] for row in routes if row['fallback_reason'] == 'low_confidence'] == ['調べて']
