@@ -630,6 +630,46 @@ def test_tools_chrome_evidence_preserves_failures(tmp_path, monkeypatch, problem
         assert any(error["stage"] == "encode" for error in report["evidence_errors"])
 
 
+def test_every_tools_card_names_its_panel_and_nothing_lies_on_anything(site, browser):
+    """🧰 Each card opened at 360 and 1280 px: 🏷 its panel's title and heading are the card's one name (PySaiyanWeBoo name_overlay)
+    and 💥 no two parts of the panel lie on each other (overlay_frame → overlay_collisions; a framed panel is read in its frame).
+    Frames, marked, go to test-results/overlay/tools-panels-<UTC>.gif."""
+    import pysaiyanweboo as ui
+    from html import escape
+    spec = importlib.util.spec_from_file_location("front_page", ROOT / "scripts/front_page.py")
+    front = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(front)
+    said, frames = [], []
+    for width, height in ((360, 640), (1280, 800)):
+        context = browser.new_context(base_url=site[1], viewport={"width": width, "height": height})
+        page = context.new_page()
+        for card in front.PORTAL:
+            page.goto(f"/tools/#{card['id']}")
+            panel = page.locator(f"section[data-ui-view][id='{card['id']}']")
+            expect(panel).to_be_visible()
+            page.wait_for_selector("#door[data-door_ready]")
+            framed = panel.locator("iframe")
+            frame = framed.first.element_handle().content_frame() if framed.count() else None
+            if frame:
+                frame.wait_for_load_state()
+            title = page.title()
+            inner = frame.content() if frame else panel.inner_html()
+            said += [f"{width}px {card['title']} {line}" for line in ui.name_overlay(card["title"], f"<title>{escape(title)}</title>{inner}")]
+            bumped, marks = ui.overlay_collisions(ui.overlay_frame(frame or page)["groups"])
+            said += [f"{width}px {card['title']} {line}" for line in bumped]
+            frames.append((page.screenshot(), f"{width}px {card['title']} · {'✅' if not bumped else '💥 ' + str(len(bumped))}", not bumped))
+        context.close()
+    encoder = browser.new_page()
+    encoder.set_content(ui.gif_recorder_document())
+    encoder.evaluate("o => { window.rec = new UiGif.Recorder(o); }", {"width": 640, "height": 800, "caption": 32})
+    encoder.evaluate("items => rec.add(items)", [{"png": base64.b64encode(png).decode("ascii"), "caption": caption, "ok": ok, "delay": 800}
+                                                 for png, caption, ok in frames])
+    gif = base64.b64decode(encoder.evaluate("() => rec.encodeBase64({})")["gif"])
+    encoder.close()
+    target = ui.gif_targets(ROOT / "test-results" / "overlay", ["tools-panels"], run_details=["timestamp"])
+    target["tools-panels"].write_bytes(gif)
+    assert said == [], "\n".join(said)
+
 def test_cards_and_controls_use_the_pinned_shared_ui(page):
     page.goto("/")
     expect(page.locator(CARDS).first).to_be_visible()

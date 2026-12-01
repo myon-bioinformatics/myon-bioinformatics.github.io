@@ -107,7 +107,7 @@ button?.addEventListener('click', () => {
 def report_page(ui) -> str:
     """🧾 PySaiyanWeBoo's test report with a 🧯 button beside "Copy summary": the pasted run goes to the chat's /triage, and the
     header's chat opens beside the report."""
-    page, copy = ui.component_document('report', document_title='Test report'), '<button class="ui-button" type="button" data-report-copy>Copy summary</button>'
+    page, copy = ui.component_document('report', document_title='🧾 テスト結果'), '<button class="ui-button" type="button" data-report-copy>Copy summary</button>'
     if page.count(copy) != 1 or page.count('</main>') != 1:
         raise ValueError('the test report has no single Copy summary button')
     page = page.replace(copy, copy + ' <button class="ui-button" type="button" data-report-triage>🧯 /triage</button>', 1)
