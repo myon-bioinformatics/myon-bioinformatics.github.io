@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-01T00:55:20Z",
+  "generatedAt": "2026-12-01T15:40:52Z",
   "owner": "myon-bioinformatics",
   "count": 49,
   "repos": [
@@ -1037,8 +1037,8 @@
       "archived": true
     },
     {
-      "name": "search_seq_including_spaces",
-      "url": "https://github.com/myon-bioinformatics/search_seq_including_spaces",
+      "name": "SciSeqInfSuites",
+      "url": "https://github.com/myon-bioinformatics/SciSeqInfSuites",
       "description": "Standard-library Python CLI that finds DNA/protein sequences with variable spacers between fixed front and back anchors, writing CSV/JSONL. CI-tested on Python 3.10–3.14.",
       "language": "Python",
       "topics": [
@@ -1054,12 +1054,12 @@
         "string-search"
       ],
       "stars": 1,
-      "updatedAt": "2026-11-23T08:51:33Z",
-      "homepage": "https://myon-bioinformatics.github.io/search_seq_including_spaces/",
-      "pages": "https://myon-bioinformatics.github.io/search_seq_including_spaces/",
-      "readmeHeading": "search_seq_including_spaces",
-      "readmeSummary": "🌐 [GitHub Pages](https://myon-bioinformatics.github.io/search_seq_including_spaces/) · 🏠 [Portfolio](https://myon-bioinformatics.github.io/)",
-      "readmeUrl": "https://raw.githubusercontent.com/myon-bioinformatics/search_seq_including_spaces/main/README.md"
+      "updatedAt": "2026-12-01T13:47:29Z",
+      "homepage": "https://myon-bioinformatics.github.io/SciSeqInfSuites/",
+      "pages": "https://myon-bioinformatics.github.io/SciSeqInfSuites/",
+      "readmeHeading": "SciSeqInfSuites (SSIS)",
+      "readmeSummary": "**Scientific Sequence Informatics Suites**",
+      "readmeUrl": "https://raw.githubusercontent.com/myon-bioinformatics/SciSeqInfSuites/main/README.md"
     },
     {
       "name": "TalkCompress",
@@ -1089,7 +1089,7 @@
         "tokenizer"
       ],
       "stars": 1,
-      "updatedAt": "2026-11-23T12:23:47Z",
+      "updatedAt": "2026-12-01T10:13:16Z",
       "homepage": "https://myon-bioinformatics.github.io/TalkCompress/",
       "pages": "https://myon-bioinformatics.github.io/TalkCompress/",
       "readmeHeading": "TalkCompress",
