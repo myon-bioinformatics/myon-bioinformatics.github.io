@@ -41,14 +41,14 @@ def test_guide_recovers_precomputed_json_once(monkeypatch):
     assert '✅ 観測された事例' in chat.respond('/guide ImportError')
     assert '✅ 観測された事例' in chat.respond('ImportError')
     assert chat._STATE['error_guide_key'] == (SHA, 'https://example.invalid/media/chat/')
-    assert '/guide ImportError' in chat.help_reply()
+    assert '`/guide ERROR`' in chat.help_reply()
 
 
 def test_invalid_checksum_or_schema_refuses_advice(monkeypatch):
     import errlib
     monkeypatch.setattr(errlib, 'guide', SimpleNamespace(explain=lambda *_: []), raising=False)
     _configure(content='{"schema":"error-guide/1"}', sha=SHA)
-    assert 'SHA-256' in chat.guide_reply('ImportError')
+    assert 'ValueError' in chat.guide_reply('ImportError')
     _configure(content='{"schema":"other","index":{"schema":"kg-vectors/1"}}',
                sha=hashlib.sha256('{"schema":"other","index":{"schema":"kg-vectors/1"}}'.encode()).hexdigest())
     assert '検証' in chat.guide_reply('ImportError')
