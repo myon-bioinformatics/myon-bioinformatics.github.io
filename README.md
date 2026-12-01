@@ -83,6 +83,8 @@ proxy. The link target remains the stable `/evidence/latest/desktop.png` URL.
 
 `#records` のような道具の中の見出しへのリンクは、その道具を開いてそこへ移ります。Pyodide に渡すチャットの Python は開いたときに `tools/chat/sources.json` から読みます。
 
+🧭 エラー指南: ヘッダーの 💬 横断チャットに `/guide ImportError` または `No module named 'yaml'` のような一部の文を入れると、Err-o-RoadRunner の `error-guide/1` ナレッジグラフから、確かめること・直し方の候補・実際の CI 事例を表示します。`/triage` にログを貼ったときも補足します。公開時に CaChereCyCle の `Err-o-RoadRunner.error-guide` を CCCC 自身の `get` でSHA-256検証して取り出し、チャットには検索用の JSON だけを配布します（モデルの追加ダウンロードなし）。キャッシュが欠落・不一致のときは指南だけを表示せず、既存の `/triage` はそのまま使用できます。字面の n-gram TF-IDF は意味埋め込みとは区別し、修正候補を根本原因の確定とは扱いません。
+
 <!-- 🧰 tools: --refresh-lock writes this table from the cards (front_page.py PORTAL) -->
 | 🏷️ 道具 | 📝 説明 | 🛠️ 作るところ | 🔗 開く |
 | --- | --- | --- | --- |
@@ -94,7 +96,7 @@ proxy. The link target remains the stable `/evidence/latest/desktop.png` URL.
 | 🎨 ブラウザ道具 | 画像・スライド工房への入口、CLI対応表、ロゴ素材。 | Ironmate | [開く](https://myon-bioinformatics.github.io/tools/#browser-tools) |
 | 🌡️ ヒートマップ | 数値行列か Plotly の heatmap を貼って描き、SVG・PNG・シーン JSON に。シーンは画像・スライド工房で編集できる。 | DRAgoWing | [開く](https://myon-bioinformatics.github.io/tools/#heatmap) · [📽️ 画像・スライド工房で編集](https://myon-bioinformatics.github.io/tools/#slide-studio) |
 | 🧾 テスト結果 | JUnit の結果を読み、前回と比べて新規・再発・解消を分ける。🧯 で失敗をチャットの /triage へ。結果は送らない。 | このサイト | [開く](https://myon-bioinformatics.github.io/tools/#test-report) |
-| 💬 横断チャット | Markdown・ASCII アート・圧縮・JSON 索引・🧯 失敗の診断と💡指南・🔌 MCP を Python で。🤖 LLM も呼ぶ。 | このサイト | [開く](https://myon-bioinformatics.github.io/tools/#chat) |
+| 💬 横断チャット | Markdown・ASCII アート・圧縮・JSON 索引・🧯 triage・🔌 MCP を Python で。🤖 LLM も呼ぶ。 | このサイト | [開く](https://myon-bioinformatics.github.io/tools/#chat) |
 | 🧭 統合運用 | CI の優先確認から依存・実行手順、公開後の差分まで、スライドで確認。 | このサイト | [開く](https://myon-bioinformatics.github.io/tools/#operations) |
 | 🎞 GIF工房 | 手持ちの画像を並べて GIF に。端末の中で完結し、画像はどこにも送らず保存もしない。 | このサイト | [開く](https://myon-bioinformatics.github.io/tools/#gif) |
 | 🌊 流れの実験室 | 📜 TTL の槽と管を 🐍 FFSS が流す実験台（💧🪙💴🍜🧠・2D / 3D）と、FFSS の全場面・DRAgoWing の全図。 | このサイト | [開く](https://myon-bioinformatics.github.io/tools/#flow) |

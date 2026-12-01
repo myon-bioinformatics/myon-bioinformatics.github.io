@@ -1,7 +1,5 @@
 """🌐 The published site: portal links, HTML import and the lab publication (the set Dockerfile.html-import runs)."""
 
-import base64
-import hashlib
 import importlib.util
 import json
 import re
@@ -913,10 +911,12 @@ def test_chat_in_chromium_shows_what_it_is_preparing():
             browser = playwright.chromium.launch(channel='chromium')
             try:
                 page, held, cors = browser.new_page(viewport={'width': 560, 'height': 480}), {}, {'Access-Control-Allow-Origin': '*'}
+                model_runtime = []
                 page.route(lambda u: u.startswith(CHAT.RUNTIME['pyodide']), lambda r: held.__setitem__('python', r))     # each load waits for the test
                 page.route(lambda u: u.startswith(CHAT.RUNTIME['wllama']), lambda r: r.fulfill(
                     content_type='text/javascript' if r.request.url.endswith('.js') else 'application/wasm',
                     headers=cors, body=engine if r.request.url.endswith('.js') else ''))
+                page.on('request', lambda r: model_runtime.append(r.url) if r.url.startswith(CHAT.RUNTIME['wllama']) else None)
                 models = []
                 page.route(CHAT.RUNTIME['model'], lambda r: (models.append(r.request.url), held.__setitem__('model', r)))
                 page.goto(f'http://127.0.0.1:{server.server_port}/tools/#maps')
@@ -932,13 +932,14 @@ def test_chat_in_chromium_shows_what_it_is_preparing():
                 page.wait_for_function(f"() => {line}.startsWith('✅ 🐍')")
                 assert page.evaluate(mark) == '"✅"' and page.evaluate(gauge) is None             # ✅ ready: the gauge goes
                 sync_api.expect(page.locator(offer)).to_have_count(2)                              # 🔥 the chat offers the model …
-                assert models == []                                                                # … and has not fetched it
+                assert models == model_runtime == []                                               # … and fetched neither weights nor runtime
                 cam.hold(900)
                 page.click(offer + ':text-is("🔥 温める")')                                        # 🔥 yes: the model loads before a question
                 page.wait_for_function(f"() => {line} === '⏳ 🤖 50% · 280 / 560 MB'")
                 assert page.evaluate(mark) == '"⏳"' and page.evaluate(gauge) == [True, 0.5]       # … and the gauge says how far
                 cam.hold(1100)
                 held['model'].fulfill(content_type='application/octet-stream', headers=cors, body=b'x')
+                assert model_runtime
                 page.wait_for_function(f"() => {line}.endsWith(' · 🔥 🤖')")                       # ✅ warm: the start of an /ask read once
                 assert page.evaluate(mark) == '"✅"' and page.evaluate(gauge) is None and page.evaluate('window.tokens') == [1]
                 cam.hold(700)
@@ -999,7 +1000,8 @@ def test_chat_in_chromium_loads_model_only_after_submit(width):
                 context = browser.new_context(viewport={'width': width, 'height': 740})
                 context.add_init_script(f"""localStorage.setItem('portfolio-llm', {json.dumps(CHAT.RUNTIME['model'])});
                   navigator.storage.estimate = async () => ({{usage: 6e8, quota: 1e10}});""")
-                page, models, pyodide, judges = context.new_page(), [], [], []
+                page, models, pyodide, judges, model_runtime = context.new_page(), [], [], [], []
+                page.on('request', lambda r: model_runtime.append(r.url) if r.url.startswith(CHAT.RUNTIME['wllama']) else None)
                 cors = {'Access-Control-Allow-Origin': '*'}
                 page.route(lambda u: u.startswith(CHAT.RUNTIME['pyodide']), lambda r: (
                     pyodide.append(r.request.url), r.fulfill(content_type='text/javascript', headers=cors, body=python)))
@@ -1025,22 +1027,23 @@ def test_chat_in_chromium_loads_model_only_after_submit(width):
                 box = drawer.locator('[data-chat-input]')
                 sync_api.expect(box).to_be_visible()
                 sync_api.expect(drawer.locator('[data-chat-warm] button')).to_have_count(2)    # 🔥 offered, not taken: nothing loads
-                assert models == []
+                assert models == model_runtime == []
                 box.fill('/a')
                 example = page.locator('[data-chat-say^="/ask"]').first
                 example.hover()
                 example.dispatch_event('touchstart')
                 example.focus()
+                drawer.locator('[data-chat-warm] button').filter(has_text='あとで').click()
                 # Complete a plain Python request to flush UI events without asking for a model.
                 box.fill('ordinary text')
                 box.press('Enter')
                 sync_api.expect(page.get_by_text('Python answered', exact=True)).to_be_visible()
-                assert models == []
+                assert models == model_runtime == []
                 box.fill('/ask first question')
                 box.press('Enter')
                 answer = page.get_by_text('Model answered', exact=True)
                 sync_api.expect(answer).to_have_count(1)
-                assert models == [CHAT.RUNTIME['model']]
+                assert models == [CHAT.RUNTIME['model']] and model_runtime
                 box.fill('/ask another question')
                 box.press('Enter')
                 sync_api.expect(answer).to_have_count(2)
@@ -2073,36 +2076,7 @@ def test_shared_junit_summary_search_is_deterministic_and_never_exposes_payload(
     assert CHAT._STATE['test_report'] == {'counts': counts, 'failures': failures, 'failure_count': 3}
     assert 'test_results' in CHAT.server_tools()
     assert 'TestTimeout' in CHAT._run_tool('test_results', {'query': 'timeout'}, None, None)[0]
-    assert '💡' not in CHAT.respond('/test-results missing') and '⏱️' in CHAT.respond('/test-results timeout')   # 💡 the guide's kinds
     assert not CHAT.attach_test_report(json.dumps({'counts': counts, 'failures': [row + ['raw'] for row in failures], 'failure_count': 3}))
-
-
-def test_the_error_guide_says_what_to_do_in_test_results_and_triage(monkeypatch):
-    """💡 /test-results WORDS and /triage LOG add Err-o-RoadRunner's error guide: the kind the words or the pasted line point to,
-    its steps with what the line named, and — from the guide recorded at deploy — the fleet's CI cases (offline: the kinds alone)."""
-    from errlib import guide as error_guide
-    monkeypatch.setitem(CHAT._STATE, 'test_report', None)
-    monkeypatch.setitem(CHAT._STATE, 'guide', None)
-    monkeypatch.setitem(CHAT._STATE, 'base', '')
-    word = CHAT.respond('/test-results ImportError')
-    assert 'まだテスト結果を共有していません' in word and '🚫 import できない' in word and '`ImportError`' in word
-    assert 'uv add PyYAML' in CHAT.respond("/test-results No module named 'yaml'")
-    log = CHAT.respond('/triage Traceback (most recent call last):\n  File "app.py", line 3, in <module>\n    import yaml\n'
-                       "ModuleNotFoundError: No module named 'yaml'")
-    assert log.index('💡 HINT') < log.index('📦 外部パッケージが入っていない') < log.index('🤖 `/ask')
-    recorded = error_guide.build() | {'cases': {'import.third_party': {'count': 5, 'repos': {'Aoi': 5}, 'examples': [
-        {'repo': 'Aoi', 'date': '2026-11-30', 'line': "No module named 'yaml'", 'run': 'https://github.com/x/Aoi/actions/runs/1'}]}}}
-    asked = []
-    CHAT.configure(None, 'https://site.test/media/chat/', lambda url: asked.append(url) or json.dumps(recorded))
-    monkeypatch.setitem(CHAT._STATE, 'guide', None)
-    assert '🧾 実際の CI で 5 件（Aoi 5）' in CHAT.respond("/test-results No module named 'yaml'")
-    assert asked == [f'https://site.test/media/chat/{CHAT.GUIDE}.json']                 # 💡 fetched once, then kept
-    CHAT.respond('/test-results ImportError')
-    assert len(asked) == 1
-    monkeypatch.setitem(CHAT._STATE, 'guide', None)                                     # ⏸ no record: the kinds alone
-    CHAT.configure(None, 'https://site.test/media/chat/', lambda url: (_ for _ in ()).throw(OSError(url)))
-    assert 'uv add PyYAML' in CHAT.respond("/test-results No module named 'yaml'") and '🧾 実際の CI' not in CHAT.respond('/test-results yaml')
-    CHAT.configure(None, '', None)
 
 
 def test_the_test_report_hands_its_run_to_the_chats_triage():
@@ -2133,11 +2107,10 @@ def test_chat_record_indexes_every_repository_and_the_page_runs_the_pinned_modul
 
     root = tmp_path / 'root'
     (root / 'api').mkdir(parents=True)
-    names = ('TalkCompress', 'mcp-toolcall-lab', 'onto', 'Empty', 'CaChereCyCle', 'BrokenHead', 'BrokenTree', 'InvalidTree')
+    names = ('TalkCompress', 'mcp-toolcall-lab', 'onto', 'Empty', 'BrokenHead', 'BrokenTree', 'InvalidTree')
     (root / 'api/repos.json').write_text(json.dumps({'repos': [{'name': n, **({'description': '', 'readmeSummary': '📘 [Guide](https://x.test/)  for  ' + 'x' * 200} if n == 'onto' else {})} for n in names] + [{'name': 'Old', 'archived': True}]}))
     trees = {'onto': [('docs/graph.json', 120), ('README.md', 9)], 'TalkCompress': [('x.jsonl', 3)],
-             'mcp-toolcall-lab': [('fixtures/prompt_experiments/a.json', 50), ('fixtures/other.json', 2)], 'Empty': [],
-             'CaChereCyCle': []}
+             'mcp-toolcall-lab': [('fixtures/prompt_experiments/a.json', 50), ('fixtures/other.json', 2)], 'Empty': []}
     requests = []
 
     def head(repository):
@@ -2157,25 +2130,15 @@ def test_chat_record_indexes_every_repository_and_the_page_runs_the_pinned_modul
                 'truncated': name == 'onto'}
 
     monkeypatch.setattr(gh_identity, 'request', open_tree)
-    from errlib import guide as error_guide
-    guide = json.dumps(error_guide.build(), ensure_ascii=False).encode()                # 💡 CaChereCyCle's store: one row per asset
-    row = lambda body, digest=None: json.dumps({'id': CHAT.GUIDE, 'sha256': digest or hashlib.sha256(body).hexdigest(),
-                                                'mime': 'application/json', 'b64': base64.b64encode(body).decode()}).encode()
-    store = b'{"id":"A.icon","sha256":"0","mime":"image/png","b64":""}\n' + row(guide) + b'\n'
-    raw = lambda repository, commit, path: store if path == 'store.jsonl' else f'# {path}'.encode()
+    raw = lambda repository, commit, path: f'# {path}'.encode()
     lines = PAGES.record_chat(tmp_path / 'site', root, head=head, raw=raw)
     assert requests == [name for name in names if name != 'BrokenHead']
-    assert lines == ['💬 5 repositories · 4 JSON/JSONL · 🔌 mcp-toolcall-lab ✅ eeeeeee · 🗂 TalkCompress ✅ eeeeeee · 💡 error-guide ✅ eeeeeee',
-                     '⚠️ onto: truncated_tree', '⏸ BrokenHead: OSError', '⏸ BrokenTree: Error', '⏸ InvalidTree: ValueError']
-    assert (tmp_path / f'site/media/chat/{CHAT.GUIDE}.json').read_bytes() == guide
-    for bad in (row(guide, '0' * 64), b''):                                             # 🔒 not its sha256, or not there: not recorded
-        store = bad
-        assert '⏸ CaChereCyCle: ValueError' in PAGES.record_chat(tmp_path / 'bad', root, head=head, raw=raw)
-        assert not (tmp_path / f'bad/media/chat/{CHAT.GUIDE}.json').exists()
+    assert lines == ['💬 4 repositories · 4 JSON/JSONL · 🔌 mcp-toolcall-lab ✅ eeeeeee · 🗂 TalkCompress ✅ eeeeeee', '⚠️ onto: truncated_tree',
+                     '⏸ BrokenHead: OSError', '⏸ BrokenTree: Error', '⏸ InvalidTree: ValueError']
     index = json.loads((tmp_path / 'site/media/chat/index.json').read_text())
     assert [row[:2] for row in index['files']] == [['TalkCompress', 'x.jsonl'], ['mcp-toolcall-lab', 'fixtures/prompt_experiments/a.json'],
                                                    ['mcp-toolcall-lab', 'fixtures/other.json'], ['onto', 'docs/graph.json']]
-    assert 'tools' not in index and set(index['commits']) == set(names[:5])
+    assert 'tools' not in index and set(index['commits']) == set(names[:4])
     lab = tmp_path / 'site/media/chat/lab'                                  # 🔌 the code the page's MCP server runs, at that commit
     assert sorted(str(f.relative_to(lab)) for f in lab.rglob('*') if f.is_file()) == sorted(CHAT.LAB)
     assert (lab / 'src/mcp_toolcall_lab/jev_router.py').read_text() == '# src/mcp_toolcall_lab/jev_router.py'

@@ -24,7 +24,6 @@ each page's own ☰ ⋯, and 🚪 its Door-to-Door, every page one step from the
 from __future__ import annotations
 
 import argparse
-import base64
 import functools
 import hashlib
 import html
@@ -870,10 +869,10 @@ const said = {python: talk.querySelector("[data-chat-status]").textContent, mode
 const status = (part) => { Object.assign(said, part);
   chat.status(said.model || said.python, said.model ? said.gauge : said.python.startsWith("⏳") ? {} : undefined); };
 const box = talk.querySelector("[data-chat-input]");
-// A hand near 💬 (or the chat opening) starts the Python worker and fetches 🤖 llama.cpp's code (both wait on a data saver); never the weights.
+// A hand near 💬 (or the chat opening) may start the Python worker, never the model runtime or weights.
 const ahead = () => { if (!generateAnswer.frugal()) boot().catch(() => {}); };
 for (const type of ["pointerover", "focusin", "touchstart"]) document.addEventListener(type, (event) => {
-  if (event.target.closest?.('[data-menu=chat]>summary,a[href$="#chat"],a[href$="#' + chat.box.id + '"]')) { ahead(); generateAnswer.warmRuntime(); } }, {passive: true});
+  if (event.target.closest?.('[data-menu=chat]>summary,a[href$="#chat"],a[href$="#' + chat.box.id + '"]')) ahead(); }, {passive: true});
 // 🔥 The weights only on a yes: the first time the chat opens, a bubble offers to read them now and then the start of an /ask (who it is,
 // the commands, the repositories, the tools) once, so the first /ask reads only its question. A question asked meanwhile waits for it.
 chat.warm({ask: "🔥 /ask の 🤖 llama.cpp を先に温めますか？ 📦 約 560 MB（初回だけ・あとはブラウザが保持）· 📶 Wi-Fi 推奨"
@@ -885,7 +884,7 @@ chat.warm({ask: "🔥 /ask の 🤖 llama.cpp を先に温めますか？ 📦 �
   } catch (error) { status({model: "⚠️ 🤖 " + (error?.message ?? error)}); } }});
 const idle = () => (globalThis.requestIdleCallback || setTimeout)(() => { if (globalThis.uiViews?.current === "home") ahead(); });   // the screen's 🏠 only: the front page waits for a hand on 💬
 if (document.readyState === "complete") idle(); else addEventListener("load", idle);
-const opened = () => { if (talk.open) { boot().catch(() => {}); generateAnswer.warmRuntime(); } };
+const opened = () => { if (talk.open) boot().catch(() => {}); };
 document.addEventListener("ui-chrome-chat", opened);
 const inbox = () => { if (ready) for (const text of (globalThis.chatInbox ??= []).splice(0)) chat.say(text); };   // 🧾 → 🧯: what another panel hands over
 addEventListener("chat-inbox", () => { talk.open = true; opened(); inbox(); });
@@ -965,13 +964,14 @@ def chat_books() -> list[dict]:
     chat = _chat()
     groups = [('📝 Markdown', ('md', 'table', 'help', 'here')), ('🎨 ASCII art', ('ascii', 'box', 'flow')), ('🗂 圧縮 · 🔌 MCP', ('compress', 'mcp')),
               ('🔎 JSON / JSONL', ('find', 'show')), ('🧬 オントロジー', ('onto', 'guess')), ('🧷 OLNM', ('olnm',)),
-              ('🧯 失敗 · 🤖 LLM', ('triage', 'test-results', 'ask')), ('⌨️ もしかして', ())]           # (a runbook holds 1..8 books)
+              ('🧯 失敗 · 🤖 LLM', ('guide', 'triage', 'test-results', 'ask')), ('⌨️ もしかして', ())]           # (a runbook holds 1..8 books)
     recorded = {'compress': '🗂 TalkCompress の短い文と 📏 文字数（TalkCompress は公開時に記録）',
                 'mcp': '🔌 ページの中の MCP サーバーが答える（✅ tools/call・⚠️ isError・❌ JSON-RPC のエラー。mcp-toolcall-lab のコードは公開時に記録）',
                 'find': '🔎 公開時に取得できた JSON / JSONL の索引から検索', 'show': '👀 そのコミットの raw を読んで表に',
                 'here': '📍 いま横で開いている道具の名前・自己紹介・見出し（画面がメッセージと一緒に教える）',
                 'onto': '🧬 OnTautoLogy の概念の台帳（concepts-*.json、索引のコミットの raw）から、属（似たものと共通）と種差（決め手）',
                 'guess': '🎯 台帳の概念を 1 つ思い浮かべて y / n / ? で回答。最後に候補名を確認する',
+                'guide': '🧭 CCCCに事前保存されたエラー型のグラフと部分検索索引。CI事例と原因候補・確認手順を表示（公開時に記録）',
                 # argparse's error text varies by Python release; the live chat still shows its suggestions.
                 'typo': '⌨️ もしかして: 入力ミスに近いコマンドや引数を提案する',
                 'ask': '🤖 質問を送ると初回だけ約 560 MB のモデルを読み、端末の中で答える（⚡ WebGPU があれば GPU、なければ 🧮 CPU 1 スレッド）。'
@@ -1050,15 +1050,46 @@ def _tree(repository: str, commit: str) -> tuple[list[tuple[str, int]], bool]:
     return blobs, data['truncated']
 
 
+def record_error_guide(folder: Path, commit: str, *, raw=_raw) -> dict:
+    """♻️ Extract one checked CCCC asset at the observed commit, with CCCC's own CLI.
+
+    Don't vendor another decoder or embed the 6 MiB store in the page: only the
+    hash-checked JSON asset is published. Missing evidence is not a valid guide.
+    """
+    with tempfile.TemporaryDirectory() as temp:
+        checkout = Path(temp)
+        for path in ('cacherecycle.py', 'store.jsonl'):
+            data = raw(f'{OWNER}/CaChereCyCle', commit, path)
+            if not isinstance(data, bytes) or len(data) > (8 << 20):
+                raise ValueError(f'CCCC {path} is unavailable or oversized')
+            (checkout / path).write_bytes(data)
+        target = checkout / 'error-guide.json'
+        subprocess.run([sys.executable, '-S', str(checkout / 'cacherecycle.py'),
+                        '--store', str(checkout / 'store.jsonl'), 'get',
+                        'Err-o-RoadRunner.error-guide', '--out', str(target)],
+                       check=True, capture_output=True, timeout=90, env=_their_env())
+        data = target.read_bytes()
+        if len(data) > (512 << 10):
+            raise ValueError('the cached error guide exceeds 512 KiB')
+        graph = json.loads(data)
+        if graph.get('schema') != 'error-guide/1' or graph.get('index', {}).get('schema') != 'kg-vectors/1':
+            raise ValueError('the cached error guide has an unsupported schema')
+        folder.mkdir(parents=True, exist_ok=True)
+        published = folder / 'error-guide.json'
+        if not published.exists() or published.read_bytes() != data:
+            published.write_bytes(data)
+        return {'path': 'error-guide.json', 'sha256': hashlib.sha256(data).hexdigest(),
+                'bytes': len(data), 'repository': 'CaChereCyCle', 'commit': commit}
+
+
 def record_chat(output: Path, root: Path = ROOT, *, head=_ls_remote, raw=_raw, tree=_tree) -> list[str]:
     """💬 What the chat knows of the other repositories, at their current commits, under ``output/media/chat/``: index.json
     (observed JSON / JSONL paths and sizes, repository scan errors and README summaries from api/repos.json), TalkCompress's
-    shorthand compressor (talkcompress/), the mcp-toolcall-lab code the page's MCP server runs (lab/: ``chat.LAB``) and 💡
-    Err-o-RoadRunner's error guide from CaChereCyCle's store (``chat.GUIDE``, its SHA-256 checked) as ``<id>.json``.
+    shorthand compressor (talkcompress/) and the mcp-toolcall-lab code the page's MCP server runs (lab/: ``chat.LAB``).
     Repositories in commits without a scan error were fully listed."""
     catalog = json.loads((root / 'api/repos.json').read_text(encoding='utf-8'))
     folder = Path(output) / CHAT
-    commits, files, scan_errors, missed, compressor, lab, guide = {}, [], {}, [], '⏸', '⏸', '⏸'
+    commits, files, scan_errors, missed, compressor, lab = {}, [], {}, [], '⏸', '⏸'
     for name in [repo['name'] for repo in catalog['repos'] if not repo.get('archived')]:
         try:
             commit = head(f'{OWNER}/{name}')
@@ -1089,17 +1120,14 @@ def record_chat(output: Path, root: Path = ROOT, *, head=_ls_remote, raw=_raw, t
                     (folder / 'talkcompress' / path).parent.mkdir(parents=True, exist_ok=True)
                     (folder / 'talkcompress' / path).write_bytes(data)
                 compressor = f'✅ {commit[:7]}'
-            if name == 'CaChereCyCle':                    # 💡 one row of the store: {"id", "sha256", "mime", "b64"}
-                store = raw(f'{OWNER}/{name}', commit, 'store.jsonl') or b''
-                row = next((json.loads(line) for line in store.splitlines() if f'"{_chat().GUIDE}"'.encode() in line), None)
-                body = base64.b64decode(row['b64']) if row and row.get('id') == _chat().GUIDE else b''
-                if not body or hashlib.sha256(body).hexdigest() != row['sha256']:
-                    raise ValueError(f'{_chat().GUIDE}: missing or not its sha256')
-                folder.mkdir(parents=True, exist_ok=True)
-                (folder / f'{_chat().GUIDE}.json').write_bytes(body)
-                guide = f'✅ {commit[:7]}'
         except Exception as exc:
             missed.append(f'⏸ {name}: {type(exc).__name__}')
+    guide = None
+    if 'CaChereCyCle' in commits:
+        try:
+            guide = record_error_guide(folder, commits['CaChereCyCle'], raw=raw)
+        except (OSError, ValueError, json.JSONDecodeError, subprocess.SubprocessError) as exc:
+            missed.append(f'⏸ error-guide: {type(exc).__name__}')
     folder.mkdir(parents=True, exist_ok=True)
     summaries = {}                                          # 🤖 what /ask tells the model of each one: its README summary
     for repo in catalog['repos']:
@@ -1108,9 +1136,10 @@ def record_chat(output: Path, root: Path = ROOT, *, head=_ls_remote, raw=_raw, t
         if text and not repo.get('archived'):
             summaries[repo['name']] = text if len(text) <= 160 else text[:159] + '…'
     index = {'schema': 'chat-index/1', 'owner': OWNER, 'commits': commits, 'files': files, 'repos': summaries, 'scan_errors': scan_errors}
+    if guide:
+        index['error_guide'] = guide
     (folder / 'index.json').write_text(json.dumps(index, ensure_ascii=False, separators=(',', ':')) + '\n', encoding='utf-8')
-    return [f'💬 {len(commits)} repositories · {len(files)} JSON/JSONL · 🔌 mcp-toolcall-lab {lab} · 🗂 TalkCompress {compressor}'
-            f' · 💡 error-guide {guide}', *missed]
+    return [f'💬 {len(commits)} repositories · {len(files)} JSON/JSONL · 🔌 mcp-toolcall-lab {lab} · 🗂 TalkCompress {compressor}', *missed]
 
 
 # ── 🧰 道具 from other repositories (each card's ``build``: Ironmate's studios, the format lab, DRAgoWing's heatmap), built

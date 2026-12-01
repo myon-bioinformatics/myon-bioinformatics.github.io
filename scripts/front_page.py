@@ -85,7 +85,7 @@ PORTAL = [
   'words': {'テスト結果': ['Test results', 'Résultats de tests', 'Resultados de pruebas', 'Resultados de testes', 'نتائج الاختبار', '测试结果', 'Результаты тестов', 'Hasil pengujian', 'Testergebnisse', 'Matokeo ya majaribio']},
   'from': ('PySaiyanWeBoo',), 'make': 'report_page'},
  {'title': '💬 横断チャット', 'id': 'chat',
-  'text': 'Markdown・ASCII アート・圧縮・JSON 索引・🧯 失敗の診断と💡指南・🔌 MCP を Python で。🤖 LLM も呼ぶ。',
+  'text': 'Markdown・ASCII アート・圧縮・JSON 索引・🧯 triage・🔌 MCP を Python で。🤖 LLM も呼ぶ。',
   'words': {'横断チャット': ['Cross-repo chat', 'Chat inter-dépôts', 'Chat entre repositorios', 'Chat entre repositórios', 'دردشة عبر المستودعات', '跨仓库聊天', 'Чат по всем репозиториям', 'Obrolan lintas repo', 'Repo-übergreifender Chat', 'Gumzo la hazina zote']},
   'from': ('markdown', 'ascii_artist', 'cli_args', 'TalkCompress', 'mcp-toolcall-lab', 'Err-o-RoadRunner'),
   'make': 'chat_panel', 'record': 'record_chat'},

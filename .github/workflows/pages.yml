@@ -44,7 +44,7 @@ jobs:
       pages_artifact: ${{ steps.pages-artifact.outputs.name }}
     timeout-minutes: ${{ github.event_name == 'pull_request' && 15 || 60 }}
     if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - name: Checkout
         id: checkout
