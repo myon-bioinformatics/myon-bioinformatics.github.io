@@ -285,9 +285,15 @@ def test_lab_in_chromium_with_pyodide_and_a_gif(tmp_path):
     config = presets()
     mirror = Path(os.environ["CHAT_MIRROR"]) if os.environ.get("CHAT_MIRROR") else None
     kinds = {".mjs": "text/javascript", ".js": "text/javascript", ".wasm": "application/wasm", ".json": "application/json"}
+    plotly_requests = 0
 
     def route(r):
+        nonlocal plotly_requests
         url = r.request.url
+        if url == config["plotly"]:
+            plotly_requests += 1
+            if plotly_requests == 1:
+                return r.abort("failed")  # First load fails before Pyodide starts. Explicit Apply must fetch again.
         if not mirror:
             return r.continue_()
         if url.startswith(config["pyodide"]):
@@ -313,10 +319,26 @@ def test_lab_in_chromium_with_pyodide_and_a_gif(tmp_path):
                 pytest.skip(f"Chromium is not installed: {exc}")
             context = browser.new_context(viewport={"width": 640, "height": 960})
             context.route(lambda url: url.startswith("https://"), route)
+            context.route(f"**/{pages.FLOW_PYTHON}", lambda r: r.abort("failed"), times=1)
             page = context.new_page()
             page.on("pageerror", lambda error: errors.append(str(error)))
             page.goto(f"http://127.0.0.1:{server.server_port}/tools/flow.html")
+            root = page.locator("[data-ui-pylab]")
+            apply = page.locator("[data-pylab-load]")
+            notice = page.locator("[data-pylab-status]")
+            sync_api.expect(notice).to_contain_text("plotly.js")
+            assert root.get_attribute("data-pylab-ready") is None and not page.workers
+            page.locator("details").filter(has=page.locator("[data-pylab-text]")).locator("summary").click()
+            sync_api.expect(apply).to_be_enabled()
+            apply.click()
+            # The first Python source fetch fails inside a real Worker. No controls may advance that experiment.
+            sync_api.expect(notice).to_contain_text("Failed to fetch", timeout=60_000)
+            assert root.get_attribute("data-pylab-ready") is None
+            sync_api.expect(page.locator("[data-pylab-step]")).to_be_disabled()
+            apply.click()
             page.wait_for_selector("[data-ui-pylab][data-pylab-ready]", state="attached", timeout=180_000)
+            assert plotly_requests == 2
+            page.locator("details").filter(has=page.locator("[data-pylab-text]")).locator("summary").click()
             idle = lambda: page.wait_for_selector('[data-ui-pylab][aria-busy="false"]', state="attached", timeout=30_000)
             status = lambda: idle() and page.locator("[data-pylab-status]").text_content()           # 🧵 after the worker answered
             shot = lambda caption: frames.append((page.locator("#workbench").screenshot(), caption))
