@@ -208,7 +208,12 @@ def attach_music_view(panels):
     panel = b'<details class="ui-panel listen-preview"'
     if panel not in lab:
         raise ValueError("The staged music view needs the listening disclosure")
-    modules = (b'<script src="/tools/slide-studio/model.js"></script>'
+    # The provider's combined model reads its inert package metadata at initialization.
+    # Keep that contract even when only its composition API is used in this document.
+    metadata = re.search(rb'<script type="application/json" id="workbench-shell">[^<]*</script>', page)
+    if not metadata:
+        raise ValueError("The staged Ironmate model needs its workbench-shell metadata")
+    modules = (metadata[0] + b'<script src="/tools/slide-studio/model.js"></script>'
                b'<script type="module" src="/tools/browser-tools/audition.mjs"></script>')
     lab = lab.replace(panel, EDITOR_HTML.encode() + panel, 1).replace(b"</body>", modules + b"</body>", 1)
     panels[tools], panels[music] = (page, repo), (lab, owner)

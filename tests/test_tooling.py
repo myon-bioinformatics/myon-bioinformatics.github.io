@@ -586,7 +586,8 @@ def test_model_only_provider_routes_composition_to_the_music_view():
     tools, music = "tools/browser-tools/index.html", "tools/#listen"
     panel = b'<details class="ui-panel listen-preview"></details>'
     panels = {
-        tools: (b'<a href="#composition">Music</a><section id="composition" data-ironmate-composition></section>', 'Ironmate'),
+        tools: (b'<script type="application/json" id="workbench-shell">{"fixture":"package"}</script>'
+                b'<a href="#composition">Music</a><section id="composition" data-ironmate-composition></section>', 'Ironmate'),
         music: (b'<body>' + panel + b'</body>', None),
     }
     assert attach_music_view(panels)
@@ -594,6 +595,7 @@ def test_model_only_provider_routes_composition_to_the_music_view():
     assert b'id="composition"' not in panels[tools][0]
     lab = panels[music][0]
     assert lab.index(b'id="song-melody"') < lab.index(panel)
+    assert lab.index(b'workbench-shell') < lab.index(b'/slide-studio/model.js')
     assert lab.index(b'/slide-studio/model.js') < lab.index(b'/browser-tools/audition.mjs')
     assert b'data-ui-draft="ironmate-song-lyrics"' in lab
     assert not attach_music_view(panels)
