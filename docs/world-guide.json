@@ -875,7 +875,7 @@
    "id": "item/school/lab/lab-dna-card",
    "type": "Resource",
    "name": "DNA塩基カード",
-   "detail": "塩基対 A-T / G-C と可変スペーサー探索のメモ（search_seq_including_spaces）。",
+   "detail": "塩基対 A-T / G-C と可変スペーサー探索のメモ（SciSeqInfSuites）。",
    "usage": "取得"
   },
   {

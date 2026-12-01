@@ -143,7 +143,7 @@ proxy. The link target remains the stable `/evidence/latest/desktop.png` URL.
 
 | リポジトリ | 一言 | 🌐 Pages |
 | --- | --- | --- |
-| [search_seq_including_spaces](https://github.com/myon-bioinformatics/search_seq_including_spaces) | DNA / タンパク質配列向けの、標準ライブラリだけの Python CLI | https://myon-bioinformatics.github.io/search_seq_including_spaces/ |
+| [SciSeqInfSuites](https://github.com/myon-bioinformatics/SciSeqInfSuites) | DNA / タンパク質配列向けの、標準ライブラリだけの Python CLI | https://myon-bioinformatics.github.io/SciSeqInfSuites/ |
 
 ### 単一ファイルのツール
 
