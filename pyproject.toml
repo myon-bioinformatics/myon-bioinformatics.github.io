@@ -31,4 +31,4 @@ cli-args-dev = { git = "https://github.com/myon-bioinformatics/cli_args", rev = 
 gh-identity-dev = { git = "https://github.com/myon-bioinformatics/gh_identity", rev = "3111c17213baa0f469500a765d0a59f6de8e1d41" }
 ontautology = { git = "https://github.com/myon-bioinformatics/OnTautoLogy", rev = "c99c36ff572083df75be5476e84f489198288725" }
 one-launch-numerous-modules = { git = "https://github.com/myon-bioinformatics/OneLaunchNumerousModules", rev = "ceade2335042462dc2f22d0af308b27b32039023" }
-err-o-roadrunner = { git = "https://github.com/myon-bioinformatics/Err-o-RoadRunner", rev = "0ebad9f5c1bca2335ff4e45ba9e37b750d1086b1" }
+err-o-roadrunner = { git = "https://github.com/myon-bioinformatics/Err-o-RoadRunner", rev = "71a3dd9ca9686381ec982709b6f8beb6e9d4b5c0" }
