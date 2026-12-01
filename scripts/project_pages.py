@@ -588,7 +588,7 @@ FLOW_NOTES = """
 🧠 <code>ex:関連 f:tau 2</code> は双方向の弁。片方向は同じ述語に <code>f:direction "forward"</code> を指定します。意味的な関係は詳細に表示します。<code>ex:A f:volume 1</code> が初めの量。
 🎛 つまみは管 1 本に 1 つ、📊 は槽 1 つに 1 つ。述語の管のつまみを動かすと、その管だけの <code>&lt;urn:ffss:link:A→B&gt; f:src ex:A ; f:dst ex:B ; f:tau …</code> が足されます（ほかの管は述語の係数のまま）。🎚 変数を名指す管のつまみは変数を動かし、値域は TTL で書きます。
 ONTO から取り込めるのは名前付き IRI を使った FFSS 対応の Turtle 構文です。<code>f:</code> は <code>&lt;urn:ffss:field:&gt;</code>。
-🎚 数の <code>rdf:value</code> を持つ主語は変数（ε に限らず <code>ex:x</code> など何でも）で、値域は <code>sh:minExclusive</code>・<code>sh:maxInclusive</code> など。係数にその IRI を書くと（<code>f:tau &lt;urn:onto:variable:epsilon&gt;</code>）つまみ 1 つで動き、値域の外は断ります。⬇ 下限・⬆ 上限もつまみで動かせます。</p>
+🎚 数の <code>rdf:value</code> を持つ主語は変数（ε に限らず <code>ex:x</code> など何でも）で、値域は <code>sh:minExclusive</code>・<code>sh:maxInclusive</code> など。係数にその IRI を書くと（<code>f:tau &lt;urn:onto:variable:epsilon&gt;</code>）つまみ 1 つで動き、値域の外は断ります。</p>
 </details>
 <details><summary>⚖️ 保存則</summary>
 <p>FFSS は量を 2<sup>−48</sup> 刻みの整数で持ち、管が引いた整数をそのまま足すので、流しても総量は 1 ulp も変わりません（状態の ⚖️ ±0）。
