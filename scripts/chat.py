@@ -21,6 +21,7 @@ from __future__ import annotations
 import argparse
 import contextlib
 import difflib
+import hashlib
 import io
 import json
 import os
@@ -82,6 +83,8 @@ COMMANDS = {
     'triage': ('🧯', 'LOG', '失敗のログを Err-o-RoadRunner の triage で調べる（✅ FOUND・❔ NOT FOUND・💡 HINT。ページの中で）。JUnit は 🧾 テスト結果で前回と比べられる',
                ('/triage Traceback (most recent call last):\n  File "app.py", line 3, in <module>\n    import numpy\n'
                 "ModuleNotFoundError: No module named 'numpy'",)),
+    'guide': ('🧭', 'ERROR', 'エラー名の一部やログから、事前生成したナレッジグラフの対処候補と横断CI事例を探す（モデル・通信なし）',
+              ('/guide ImportError', '/guide No module named yaml', '/guide モジュールが見つからない')),
     'test-results': ('🧾', '[WORDS]', '明示的に共有したJUnitの集計と失敗名を、この画面で部分検索する',
                      ('/test-results', '/test-results timeout')),
     'ask': ('🤖', '[--nli] TEXT', '小さな LLM に聞く（llama.cpp をページの中で。初回だけモデルを読む）。質問が名指すリポジトリの要約・台帳の概念と直前の 🧯 を添え、'
@@ -111,12 +114,13 @@ FAMILIES = {'wikipedia': ('fetch_wikipedia_article', 'fetch_wikipedia_section', 
             'pokeapi': ('fetch_pokemon',), 'ironmate': ('find', 'show', 'fetch_github_repo'), 'none': ()}
 TYPOS = ('/flwo a > b', '/find --kidn onto', '/find --kind ont')    # ⌨️ what cli_args answers with "maybe you meant"
 _STATE = {'index': None, 'base': '', 'fetch': None, 'talkcompress': None, 'concepts': None, 'guess': None, 'triage': None, 'calls': [],
-          'lab': None, 'route': None, 'trace': [], 'mcp_id': 0, 'mcp_ready': False, 'place': None, 'test_report': None}
+          'lab': None, 'route': None, 'trace': [], 'mcp_id': 0, 'mcp_ready': False, 'place': None, 'test_report': None, 'error_guide': None, 'error_guide_key': None}
 
 
 def configure(index=None, base: str = '', fetch=None) -> None:
     """For the page: the recorded index (dict or JSON text), the URL of media/chat/ and an optional fetch(url) -> text."""
-    _STATE.update(index=json.loads(index) if isinstance(index, str) else index, base=base, fetch=fetch)
+    _STATE.update(index=json.loads(index) if isinstance(index, str) else index, base=base, fetch=fetch,
+                  error_guide=None, error_guide_key=None)
 
 
 def configure_url(index_url: str, base: str) -> str:
@@ -1110,6 +1114,45 @@ def olnm_reply(text: str, index: dict | None = None) -> str:
     return '\n\n'.join(part for part in [f'🧷 `olnm {" ".join([sub, *rest])}`', _code(shown, 'sh' if sub == 'show' else 'text'), tail] if part)
 
 
+def _saved_error_guide():
+    """♻️ The SHA-checked, prebuilt CCCC asset; never embed or run an embedding model here."""
+    meta = ((_STATE.get('index') or {}).get('error_guide') or {})
+    if not isinstance(meta, dict) or meta.get('path') != 'error-guide.json':
+        return None
+    wanted = meta.get('sha256')
+    if not isinstance(wanted, str) or not re.fullmatch(r'[0-9a-f]{64}', wanted):
+        raise ValueError('error-guide SHA-256 is missing')
+    key = (wanted, _STATE['base'])
+    if _STATE['error_guide_key'] == key:
+        return _STATE['error_guide']
+    reader = _STATE.get('fetch') or _fetch
+    serialized = reader(_STATE['base'] + 'error-guide.json')
+    if not isinstance(serialized, str) or len(serialized.encode('utf-8')) > (512 << 10):
+        raise ValueError('error-guide response is invalid or oversized')
+    if hashlib.sha256(serialized.encode('utf-8')).hexdigest() != wanted:
+        raise ValueError('error-guide SHA-256 mismatch')
+    guide = json.loads(serialized)
+    if guide.get('schema') != 'error-guide/1' or guide.get('index', {}).get('schema') != 'kg-vectors/1':
+        raise ValueError('error-guide schema mismatch')
+    _STATE['error_guide'], _STATE['error_guide_key'] = guide, key
+    return guide
+
+
+def guide_reply(text: str) -> str:
+    """🧭 Partial-word lookup, advice, and links to observed CI cases; hypotheses remain suggestions."""
+    if not text.strip():
+        return '🧭 例: `/guide ImportError` · `/guide No module named yaml`'
+    try:
+        graph = _saved_error_guide()
+        if graph is None:
+            return '⏸ 事前生成したエラーガイドが未公開です。/triage は引き続き利用できます。'
+        from errlib import guide as guide_api
+        hits = guide_api.explain(text[:4000], graph)
+        return '🧭 **以下は原因候補です。修正前に確認してください。**\n\n' + guide_api.markdown(hits)
+    except (OSError, ImportError, ValueError, KeyError, TypeError, json.JSONDecodeError) as exc:
+        return f'⏸ エラーガイドの検証または読み込みができません（{type(exc).__name__}）。/triage は引き続き利用できます。'
+
+
 def triage_reply(text: str) -> str:
     """🧯 Err-o-RoadRunner's triage on a pasted log: JUnit XML, a GitHub Actions log or stderr (a traceback, a Node stack, …).
 
@@ -1137,6 +1180,9 @@ def triage_reply(text: str) -> str:
     out = ['### 🧯 Err-o-RoadRunner triage'] + [f'**{label}**\n\n' + md.bullet_list(lines).strip() for label, lines in groups if lines]
     if junit:
         out.append('🧾 前回の実行と比べる（新規・継続・解消）→ [🧾 テスト結果](#test-report)')
+    advice = guide_reply(text)
+    if not advice.startswith('⏸'):
+        out.append(advice)
     return '\n\n'.join(out + ['🤖 `/ask この失敗は？` で 💡 を説明（推測）'])
 
 
@@ -1311,6 +1357,10 @@ def respond(text: str, *, index: dict | None = None, fetch=None, place=None) -> 
     if not text.startswith('/'):
         if _STATE['guess'] and text.lower() in _YES | _NO | _SKIP | {'stop', 'やめる'}:   # 🎯 a game is on: y / n / ? answer it
             return guess_reply(text, index, fetch)
+        if re.search(r'(?i)\b(?:[a-z_]+(?:Error|Exception)|No module named|cannot import name)\b|モジュールが見つからない', text):
+            answer = guide_reply(text)
+            if not answer.startswith('⏸'):
+                return answer
         return chat_reply(text, index)
     head, rest = _split_command(text)
     name = head.lower()
@@ -1339,6 +1389,8 @@ def respond(text: str, *, index: dict | None = None, fetch=None, place=None) -> 
         return test_results_reply(rest)
     if name == 'triage':
         return triage_reply(text.strip()[len('/triage'):])
+    if name == 'guide':
+        return guide_reply(rest)
     if name == 'ask':                                   # the page answers it with wllama; here there is no model
         return '🤖 `/ask` はチャットのページで、ブラウザの中の llama.cpp（wllama）が答える'
     return {'md': md_reply, 'table': table_reply, 'ascii': ascii_reply, 'box': box_reply, 'flow': flow_reply}[name](rest)

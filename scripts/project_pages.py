@@ -956,13 +956,14 @@ def chat_books() -> list[dict]:
     chat = _chat()
     groups = [('📝 Markdown', ('md', 'table', 'help', 'here')), ('🎨 ASCII art', ('ascii', 'box', 'flow')), ('🗂 圧縮 · 🔌 MCP', ('compress', 'mcp')),
               ('🔎 JSON / JSONL', ('find', 'show')), ('🧬 オントロジー', ('onto', 'guess')), ('🧷 OLNM', ('olnm',)),
-              ('🧯 失敗 · 🤖 LLM', ('triage', 'test-results', 'ask')), ('⌨️ もしかして', ())]           # (a runbook holds 1..8 books)
+              ('🧯 失敗 · 🤖 LLM', ('guide', 'triage', 'test-results', 'ask')), ('⌨️ もしかして', ())]           # (a runbook holds 1..8 books)
     recorded = {'compress': '🗂 TalkCompress の短い文と 📏 文字数（TalkCompress は公開時に記録）',
                 'mcp': '🔌 ページの中の MCP サーバーが答える（✅ tools/call・⚠️ isError・❌ JSON-RPC のエラー。mcp-toolcall-lab のコードは公開時に記録）',
                 'find': '🔎 公開時に取得できた JSON / JSONL の索引から検索', 'show': '👀 そのコミットの raw を読んで表に',
                 'here': '📍 いま横で開いている道具の名前・自己紹介・見出し（画面がメッセージと一緒に教える）',
                 'onto': '🧬 OnTautoLogy の概念の台帳（concepts-*.json、索引のコミットの raw）から、属（似たものと共通）と種差（決め手）',
                 'guess': '🎯 台帳の概念を 1 つ思い浮かべて y / n / ? で回答。最後に候補名を確認する',
+                'guide': '🧭 CCCCに事前保存されたエラー型のグラフと部分検索索引。CI事例と原因候補・確認手順を表示（公開時に記録）',
                 # argparse's error text varies by Python release; the live chat still shows its suggestions.
                 'typo': '⌨️ もしかして: 入力ミスに近いコマンドや引数を提案する',
                 'ask': '🤖 質問を送ると初回だけ約 560 MB のモデルを読み、端末の中で答える（⚡ WebGPU があれば GPU、なければ 🧮 CPU 1 スレッド）。'
@@ -1041,6 +1042,38 @@ def _tree(repository: str, commit: str) -> tuple[list[tuple[str, int]], bool]:
     return blobs, data['truncated']
 
 
+def record_error_guide(folder: Path, commit: str, *, raw=_raw) -> dict:
+    """♻️ Extract one checked CCCC asset at the observed commit, with CCCC's own CLI.
+
+    Don't vendor another decoder or embed the 6 MiB store in the page: only the
+    hash-checked JSON asset is published. Missing evidence is not a valid guide.
+    """
+    with tempfile.TemporaryDirectory() as temp:
+        checkout = Path(temp)
+        for path in ('cacherecycle.py', 'store.jsonl'):
+            data = raw(f'{OWNER}/CaChereCyCle', commit, path)
+            if not isinstance(data, bytes) or len(data) > (8 << 20):
+                raise ValueError(f'CCCC {path} is unavailable or oversized')
+            (checkout / path).write_bytes(data)
+        target = checkout / 'error-guide.json'
+        subprocess.run([sys.executable, '-S', str(checkout / 'cacherecycle.py'),
+                        '--store', str(checkout / 'store.jsonl'), 'get',
+                        'Err-o-RoadRunner.error-guide', '--out', str(target)],
+                       check=True, capture_output=True, timeout=90, env=_their_env())
+        data = target.read_bytes()
+        if len(data) > (512 << 10):
+            raise ValueError('the cached error guide exceeds 512 KiB')
+        graph = json.loads(data)
+        if graph.get('schema') != 'error-guide/1' or graph.get('index', {}).get('schema') != 'kg-vectors/1':
+            raise ValueError('the cached error guide has an unsupported schema')
+        folder.mkdir(parents=True, exist_ok=True)
+        published = folder / 'error-guide.json'
+        if not published.exists() or published.read_bytes() != data:
+            published.write_bytes(data)
+        return {'path': 'error-guide.json', 'sha256': hashlib.sha256(data).hexdigest(),
+                'bytes': len(data), 'repository': 'CaChereCyCle', 'commit': commit}
+
+
 def record_chat(output: Path, root: Path = ROOT, *, head=_ls_remote, raw=_raw, tree=_tree) -> list[str]:
     """💬 What the chat knows of the other repositories, at their current commits, under ``output/media/chat/``: index.json
     (observed JSON / JSONL paths and sizes, repository scan errors and README summaries from api/repos.json), TalkCompress's
@@ -1081,6 +1114,12 @@ def record_chat(output: Path, root: Path = ROOT, *, head=_ls_remote, raw=_raw, t
                 compressor = f'✅ {commit[:7]}'
         except Exception as exc:
             missed.append(f'⏸ {name}: {type(exc).__name__}')
+    guide = None
+    if 'CaChereCyCle' in commits:
+        try:
+            guide = record_error_guide(folder, commits['CaChereCyCle'], raw=raw)
+        except (OSError, ValueError, json.JSONDecodeError, subprocess.SubprocessError) as exc:
+            missed.append(f'⏸ error-guide: {type(exc).__name__}')
     folder.mkdir(parents=True, exist_ok=True)
     summaries = {}                                          # 🤖 what /ask tells the model of each one: its README summary
     for repo in catalog['repos']:
@@ -1089,6 +1128,8 @@ def record_chat(output: Path, root: Path = ROOT, *, head=_ls_remote, raw=_raw, t
         if text and not repo.get('archived'):
             summaries[repo['name']] = text if len(text) <= 160 else text[:159] + '…'
     index = {'schema': 'chat-index/1', 'owner': OWNER, 'commits': commits, 'files': files, 'repos': summaries, 'scan_errors': scan_errors}
+    if guide:
+        index['error_guide'] = guide
     (folder / 'index.json').write_text(json.dumps(index, ensure_ascii=False, separators=(',', ':')) + '\n', encoding='utf-8')
     return [f'💬 {len(commits)} repositories · {len(files)} JSON/JSONL · 🔌 mcp-toolcall-lab {lab} · 🗂 TalkCompress {compressor}', *missed]
 
