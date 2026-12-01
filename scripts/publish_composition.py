@@ -64,65 +64,33 @@ def audition_js() -> str:
     the first play gesture. Written here, in Python, as the site's other scripts are (no .mjs in the repository)."""
     return r"""import {setCurrentItem} from "../vendor/web-ui/js/current-item.js";
 import "../vendor/web-ui/js/records.js";
-import {audioPlan} from "../vendor/web-ui/js/studio-audio.js";
-import {startTask} from "../vendor/web-ui/js/async-task.js";
+import {audioPlan, createAudioPlayer} from "../vendor/web-ui/js/studio-audio.js";
 
-// Synthesize the notes supplied by the editor. Load Tone on the first play gesture.
-let generation = 0;
-let voice;
-let frame;
-let clearPosition;
-let startup;
-function stop() {
-  generation++;
-  startup?.cancel();
-  startup = undefined;
-  cancelAnimationFrame(frame);
-  voice?.dispose();
-  voice = undefined;
-  clearPosition?.();
-  clearPosition = undefined;
-}
+// PSWB's one player plays the notes the editor hands it (seconds), loads Tone on the first play gesture, and says
+// where it is and when the last note ends; this page only turns that into words and the lit part.
+let report = () => {};
+let position;
+const player = createAudioPlayer(() => import("../vendor/tone-studio.min.js"), undefined, 4000, {
+  position: elapsed => position?.(elapsed),
+  end: () => report("試聴が終わりました。"),
+});
+const stop = () => player.stop();
 document.addEventListener("studio-audio-stop", stop);
 window.addEventListener("pagehide", stop);
-document.addEventListener("studio-audio-play", async ({detail: {notes, report, position}}) => {
+document.addEventListener("studio-audio-play", async ({detail}) => {
   stop();
-  const current = generation;
+  ({report, position} = detail);
+  const said = report;
   try {
-    startup = startTask(async signal => {
-      const tone = await import("../vendor/tone-studio.min.js");
-      signal.throwIfAborted();
-      await tone.start();
-      return tone;
-    }, {timeoutMs: 4000});
-    const tone = await startup.promise;
-    if (current !== generation) return;
-    startup = undefined;
-    voice = new tone.Synth({volume: -18, oscillator: {type: "sine"}}).toDestination();
-    const start = tone.now() + 0.05;
-    const context = tone.getContext().rawContext;
-    const end = Math.max(...notes.map(note => note.start + note.duration));
-    for (const note of notes) voice.triggerAttackRelease(note.pitch ?? note.hz, note.duration, start + note.start);
-    clearPosition = () => position?.(null);
-    function update() {
-      const elapsed = context.currentTime - start;
-      if (elapsed >= end) {
-        stop();
-        report("試聴が終わりました。");
-        return;
-      }
-      if (elapsed >= 0) position?.(elapsed);
-      frame = requestAnimationFrame(update);
-    }
-    frame = requestAnimationFrame(update);
-    report(notes.length + "音を再生します。");
+    const count = await player.play(detail.notes.map(note => ({
+      note: note.pitch ?? note.hz, start_us: note.start * 1e6, duration_us: note.duration * 1e6,
+    })));
+    if (count) said(count + "音を再生します。");
   } catch (error) {
-    if (current === generation) {
-      stop();
-      report(error.name === "TimeoutError"
-        ? "音源の起動がタイムアウトしました。"
-        : "試聴できません: " + error.message);
-    }
+    stop();
+    said(error.message === "audio start timeout"
+      ? "音源の起動がタイムアウトしました。"
+      : "試聴できません: " + error.message);
   }
 });
 document.getElementById("song-audio").hidden = false;
@@ -233,8 +201,6 @@ def publish(site):
     if 'id="song-audio"' not in page:
         print("⏸ 🎵 Ironmate's arrangement editor is not staged yet: no audition player")
         return False
-    if not (directory / "async-task.js").is_file():
-        raise ValueError("The staged Ironmate tools must include async-task.js")
     (directory / "audition.mjs").write_text(audition_js(), encoding="utf-8")         # 🎵 the player, written from here
     page = page.replace("</body>", '<script type="module" src="/tools/browser-tools/audition.mjs"></script></body>', 1)
     # Keep the shared screen's title and listening panel in sync with in-frame navigation.
