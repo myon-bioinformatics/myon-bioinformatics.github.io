@@ -73,7 +73,7 @@ let position;
 const player = createAudioPlayer(() => import("../vendor/tone-studio.min.js"), undefined, 4000, {
   position: elapsed => position?.(elapsed),
   end: () => report("試聴が終わりました。"),
-});
+}, {gateRatio: 1}); // The editor's duration already includes its articulation; keep it unchanged.
 const stop = () => player.stop();
 document.addEventListener("studio-audio-stop", stop);
 window.addEventListener("pagehide", stop);

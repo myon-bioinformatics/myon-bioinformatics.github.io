@@ -618,6 +618,128 @@ def test_tone_composer_and_listening_share_one_scrollable_view(playwright, width
         browser.close()
 
 
+def test_tone_composer_preserves_note_gates_rests_and_audio_clock():
+    """Both music entries use the shared player without shortening an already prepared note again."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    origin = os.environ.get("STUDIO_ORIGIN")
+    if not origin:
+        pytest.skip("Requires the staged Pages artifact with the licensed Tone.js build")
+    from browser_parity import compare_pages
+
+    def exercise(page, url):
+        page.goto(url)
+        editor = page.locator("#listen [data-music-editor]")
+        expect(editor.locator("#song-melody")).to_be_enabled()
+        page.evaluate("""async () => {
+          const tone = await import('/tools/vendor/tone-studio.min.js');
+          const observed = window.audioTiming = {calls: [], positions: [], reports: [], samples: []};
+          const trigger = tone.Synth.prototype.triggerAttackRelease;
+          tone.Synth.prototype.triggerAttackRelease = function(note, duration, time, ...rest) {
+            observed.calls.push({note, duration, time});
+            return trigger.call(this, note, duration, time, ...rest);
+          };
+          const connect = tone.Synth.prototype.toDestination;
+          tone.Synth.prototype.toDestination = function(...args) {
+            const voice = connect.apply(this, args);
+            observed.clock = tone.getContext().rawContext;
+            observed.tap = observed.clock.createAnalyser();
+            observed.tap.fftSize = 2048;
+            const mute = observed.clock.createGain();
+            mute.gain.value = 0;
+            voice.connect(observed.tap);
+            observed.tap.connect(mute);
+            mute.connect(observed.clock.destination);
+            return voice;
+          };
+        }""")
+        editor.locator("#song-notes").fill("A4 C5")
+        editor.locator("#song-unit").select_option("8")
+        editor.locator("#song-bpm").fill("120")
+        editor.locator("#song-melody").click()
+        expect(editor.locator("#song-status")).to_have_text("2音を再生します。")
+        melody = page.evaluate("audioTiming.calls")
+        assert [call["duration"] for call in melody] == [0.25, 0.25]
+        assert melody[1]["time"] - melody[0]["time"] == pytest.approx(0.25)
+        editor.locator("#song-stop").click()
+
+        page.evaluate("audioTiming.calls = []")
+        editor.locator("#song-parts").fill("A = I\nB = V")
+        editor.locator("#song-order").fill("B A B")
+        editor.locator("#song-play").click()
+        expect(editor.locator("#song-status")).to_have_text("9音を再生します。")
+        arrangement = page.evaluate("audioTiming.calls")
+        assert [call["duration"] for call in arrangement] == pytest.approx([0.2125] * 9)
+        assert [call["time"] - arrangement[0]["time"] for call in arrangement] == pytest.approx(
+            [index * 0.25 for index in range(9)])
+        editor.locator("#song-stop").click()
+        expect(editor.locator("#song-sections [aria-current]")).to_have_count(0)
+
+        # Rests are unoccupied timeline intervals, not note tokens. The 1.5 s gap also
+        # leaves room for Tone's release envelope before checking actual silence.
+        notes = [{"pitch": "A4", "start": 0.25, "duration": 0.25},
+                 {"hz": 523.251, "start": 2, "duration": 0.2125}]
+        page.evaluate("""notes => {
+          const o = audioTiming;
+          o.calls = []; o.positions = []; o.reports = []; o.samples = [];
+          document.dispatchEvent(new CustomEvent('studio-audio-play', {detail: {
+            notes,
+            report: text => o.reports.push({text, time: o.clock.currentTime}),
+            position: elapsed => {
+              o.positions.push({elapsed, time: o.clock.currentTime});
+              if (elapsed === null) return;
+              const signal = new Float32Array(o.tap.fftSize);
+              o.tap.getFloatTimeDomainData(signal);
+              o.samples.push({elapsed, rms: Math.sqrt(signal.reduce((sum, x) => sum + x*x, 0) / signal.length)});
+            },
+          }}));
+        }""", notes)
+        page.wait_for_function("audioTiming.reports.some(x => x.text === '試聴が終わりました。')", timeout=6000)
+        # Let another two paint frames run: completion must remain a single notification.
+        page.evaluate("() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))")
+        observed = page.evaluate("""() => {
+          const {calls, positions, reports, samples} = audioTiming;
+          return {calls, positions, reports, samples};
+        }""")
+        assert [call["note"] for call in observed["calls"]] == ["A4", 523.251]
+        assert [call["duration"] for call in observed["calls"]] == pytest.approx([0.25, 0.2125])
+        start = observed["calls"][0]["time"] - notes[0]["start"]
+        assert [call["time"] - start for call in observed["calls"]] == pytest.approx([0.25, 2])
+        positions = observed["positions"]
+        assert positions and positions[-1]["elapsed"] is None
+        assert sum(position["elapsed"] is None for position in positions) == 1
+        elapsed = [position["elapsed"] for position in positions[:-1]]
+        assert elapsed == sorted(elapsed)
+        assert all(0 <= value < 2.2125 for value in elapsed)
+        assert any(0 <= value < 0.2 for value in elapsed)  # leading rest keeps timeline zero
+        assert any(0.6 <= value < 1.9 for value in elapsed)  # cursor advances through the gap
+        assert all(abs(position["time"] - start - position["elapsed"]) < 0.025 for position in positions[:-1])
+        ended = [report for report in observed["reports"] if report["text"] == "試聴が終わりました。"]
+        assert len(ended) == 1 and 2.2125 <= ended[0]["time"] - start < 2.7125
+        sounding = [sample["rms"] for sample in observed["samples"] if 0.35 <= sample["elapsed"] < 0.47]
+        silent = [sample["rms"] for sample in observed["samples"] if 1.65 <= sample["elapsed"] < 1.9]
+        assert sounding and max(sounding) > 0.001, observed["samples"]
+        assert silent and max(silent) < 0.0001, observed["samples"]
+        # Compare stable contract values between the two entries, not frame count or
+        # wall-clock timestamps, which legitimately depend on browser scheduling.
+        return {"melody_durations": [call["duration"] for call in melody],
+                "arrangement_durations": [round(call["duration"], 6) for call in arrangement],
+                "notes": [call["note"] for call in observed["calls"]],
+                "durations": [round(call["duration"], 6) for call in observed["calls"]],
+                "starts": [round(call["time"] - start, 6) for call in observed["calls"]],
+                "end_notifications": len(ended), "cleared": positions[-1]["elapsed"] is None}
+
+    # BTK owns its Playwright runtime; the file's other tests keep a module-scoped
+    # runtime alive, so run the comparison on its own thread instead of nesting loops.
+    with ThreadPoolExecutor(max_workers=1) as comparison:
+        reference, candidate = comparison.submit(
+            compare_pages, f"{origin}/tools/#listen", f"{origin}/tools/#composition", exercise).result()
+    for observation in (reference, candidate):
+        assert not observation.page_errors
+        assert [url for url in observation.requests if url.endswith("/tone-studio.min.js")] == [
+            f"{origin}/tools/vendor/tone-studio.min.js"]
+
+
 def test_world_styles_leave_the_mobile_chat_sheet_inside_the_viewport(playwright, request):
     origin = os.environ.get("STUDIO_ORIGIN") or request.getfixturevalue("studio_origin")
     browser = playwright.chromium.launch(executable_path=os.environ.get("STUDIO_CHROME"))

@@ -14,9 +14,9 @@ catalog = ["cli-args-dev", "gh-identity-dev"]
 pages = ["pysaiyanweboo", "md-market", "ascii-artist-dev", { include-group = "catalog" }, "ontautology", "one-launch-numerous-modules", "err-o-roadrunner"]
 docker-test = ["pytest>=9.1.1", { include-group = "pages" }]
 test = [{ include-group = "docker-test" }, "stagehand>=4.2.1"]
-# 🎥 project_pages.py --record-samples and 🌍 world.py record: the generator, Playwright and Pillow (the GIF encoder).
-samples = [{ include-group = "pages" }, "playwright>=1.64.0", "pillow>=13.0.0"]
-browser = ["browser-test-kit-tools", { include-group = "test" }, { include-group = "samples" }]
+# 🎥 Recording and staged-page checks share the existing BrowserTestKit, Playwright and Pillow (the GIF encoder).
+samples = ["browser-test-kit-tools", { include-group = "pages" }, "playwright>=1.64.0", "pillow>=13.0.0"]
+browser = [{ include-group = "test" }, { include-group = "samples" }]
 
 [tool.uv]
 package = false
@@ -24,7 +24,7 @@ default-groups = ["test"]
 
 [tool.uv.sources]
 browser-test-kit-tools = { git = "https://github.com/myon-bioinformatics/BrowserTestKit", rev = "61bd4720647d5902738f84c300c3930e79f2c46f" }
-pysaiyanweboo = { git = "https://github.com/myon-bioinformatics/PySaiyanWeBoo", rev = "9fc31c12581d465098e136c90f9bae5530fad301" }
+pysaiyanweboo = { git = "https://github.com/myon-bioinformatics/PySaiyanWeBoo", rev = "3dd6a19e3b24f4c7ab13aec90ad65f7f17940ff9" }
 md-market = { git = "https://github.com/myon-bioinformatics/markdown", rev = "f454c175972890aa9d66f63952b5054cac4b726d" }
 ascii-artist-dev = { git = "https://github.com/myon-bioinformatics/ascii_artist", rev = "0cfb23d2c6a5663c2e7fd76652422be690bbf072" }
 cli-args-dev = { git = "https://github.com/myon-bioinformatics/cli_args", rev = "3d491cecbc43e97002b832c28fdaa81461256a02" }
