@@ -1225,14 +1225,16 @@ def ask_nli_hypotheses(text: str, fetch=None) -> str:
     return json.dumps(session.nli_hypotheses(_ask_question(text)), ensure_ascii=False)
 
 
-def ask_messages(text: str, index: dict | None = None, fetch=None, place=None, nli_scores=None) -> str:
+def ask_messages(text: str, index: dict | None = None, fetch=None, place=None, nli_scores=None, trace: bool = True) -> str:
     """🤖 The chat messages /ask sends to the model (JSON): who it is, the commands, what ``grounding`` finds for the question and
-    the last 🧯 triage. A new question starts a new 🔧 trail (``ask_call``) and asks ⚖️ Jev which tools to offer (``ask_route``)."""
+    the last 🧯 triage. A new question starts a new 🔧 trail (``ask_call``) and asks ⚖️ Jev which tools to offer (``ask_route``).
+    ``trace=False`` (🔥 the page reading an /ask's start ahead) leaves the trail, the route and the 🧾 trace as they were."""
     question = _ask_question(text)
     found, here = grounding(question, index, fetch), _place(place)
-    _STATE['calls'] = []
+    if trace:
+        _STATE['calls'] = []
     scores = json.loads(nli_scores) if nli_scores else None
-    offered = ask_route(question, fetch, nli_scores=scores)['offered']
+    offered = ask_route(question, fetch, nli_scores=scores, trace=trace)['offered']
     lines = lambda title, rows: f'\n{title}:\n' + '\n'.join(f'- {row}' for row in rows) if rows else ''
     system = ('あなたは myon-bioinformatics のポートフォリオにある横断チャットの案内役。日本語で、短く、Markdown で答える。'
               '下の資料にあることを根拠にし、分からないことは分からないと言う。索引にない情報の有無は断定しない。道具はコマンドで: '
