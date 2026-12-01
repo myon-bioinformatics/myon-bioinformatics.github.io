@@ -350,7 +350,7 @@ def test_refresh_and_cli_output_are_reproducible(tmp_path):
         'pyproject.toml', 'profile.json', 'site.config.json', 'services.json', 'projects.json',
         'api/repos.json', 'docs/weekly-view.md', 'docs/operations.md',                         # 🧭 the operations deck's source
         'scripts/project_pages.py', 'scripts/front_page.py', 'scripts/map_tool.py',
-        'scripts/london-dragon.json', 'scripts/chat.py',
+        'scripts/london-dragon.json', 'scripts/chat.py', 'scripts/publish_composition.py',
         'scripts/listen_lab.py', 'vendor/sakanalytics.py', 'vendor/dragowing/dragowing.py',   # 🎧 the listen card's maker and what it loads
         'vendor/dragowing/vendor/tools/stdlib_min/plotly_min.py',
         *(source.relative_to(ROOT) for source in sorted((ROOT / 'scripts').glob('world*.py'))),
@@ -557,11 +557,8 @@ def test_copy_source_rejects_a_symlink_in_the_public_list(tmp_path):
     assert not output.exists()
 
 
-@pytest.mark.parametrize("provider", [
-    '<div id="song-audio"></div>',
-    '<section id="composition" data-ironmate-composition><a href="#listen">音楽工房</a></section>',
-])
-def test_composition_editor_accepts_legacy_ui_and_model_only_provider(tmp_path, provider):
+def test_composition_editor_accepts_legacy_ui(tmp_path):
+    provider = '<div id="song-audio"></div>'
     spec = importlib.util.spec_from_file_location('publish_composition', ROOT / 'scripts/publish_composition.py')
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
@@ -580,6 +577,23 @@ def test_composition_editor_accepts_legacy_ui_and_model_only_provider(tmp_path, 
     assert (tools / 'audition.mjs').is_file()
     published = unescape(shell.read_text(encoding='utf-8'))
     assert published.count('id="song-audio"') == 1
-    if 'data-ironmate-composition' in provider:
-        assert 'data-music-editor' in published
-        assert 'data-ui-draft="ironmate-song-lyrics"' in published
+
+
+
+def test_model_only_provider_routes_composition_to_the_music_view():
+    from scripts.publish_composition import attach_music_view
+
+    tools, music = "tools/browser-tools/index.html", "tools/#listen"
+    panel = b'<details class="ui-panel listen-preview"></details>'
+    panels = {
+        tools: (b'<a href="#composition">Music</a><section id="composition" data-ironmate-composition></section>', 'Ironmate'),
+        music: (b'<body>' + panel + b'</body>', None),
+    }
+    assert attach_music_view(panels)
+    assert b'target="_top" href="/tools/#composition"' in panels[tools][0]
+    assert b'id="composition"' not in panels[tools][0]
+    lab = panels[music][0]
+    assert lab.index(b'id="song-melody"') < lab.index(panel)
+    assert lab.index(b'/slide-studio/model.js') < lab.index(b'/browser-tools/audition.mjs')
+    assert b'data-ui-draft="ironmate-song-lyrics"' in lab
+    assert not attach_music_view(panels)
