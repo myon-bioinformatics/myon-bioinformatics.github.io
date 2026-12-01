@@ -514,7 +514,7 @@ def test_ironmate_publication_relocates_the_unified_editor_and_brand_assets(tmp_
     }
     rendered = html.unescape(PAGES.render_shell(ui, panels).decode())
     assert 'heatmap.svg" download' in rendered and 'class="brand"' not in rendered
-    assert "📽️ 工房で編集 ↗" in rendered
+    assert "📽️ 画像・スライド工房で編集 ↗" in rendered
     assert all(marker not in rendered for marker in ('id="digest"', '#digest', 'id="image-list"', 'id="message"', '画像一覧', '一覧作成'))
     assert '作曲する' in rendered and '<tr><td>PPTX</td></tr>' in rendered
     assert "tools/#image-studio" not in rendered and "data-slide-handoff" not in rendered

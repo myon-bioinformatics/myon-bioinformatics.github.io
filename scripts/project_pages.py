@@ -44,7 +44,7 @@ from urllib.parse import urljoin, urlsplit, urlunsplit
 ROOT = Path(__file__).resolve().parents[1]
 ASSET_BASE = 'tools/vendor/web-ui/'
 # 📄 HTML import now shares core.css through the pinned provider's html_import_files contract.
-ASSETS = ('js/navigation.js', 'js/ui.js', 'js/records.js', 'js/current-item.js', 'js/coordinates.js', 'js/async-task.js', 'js/nli-judge.js', 'js/local-model.js')   # 📜 the modules a page or a tool imports
+ASSETS = ('js/navigation.js', 'js/ui.js', 'js/records.js', 'js/current-item.js', 'js/coordinates.js', 'js/async-task.js', 'js/studio-audio.js', 'js/nli-judge.js', 'js/local-model.js')   # 📜 the modules a page or a tool imports
 # 🎨 one sheet per page: the top's core.css (tokens, base, components, modern), the Tools screen's bundle.css (every sheet)
 STYLESHEET_BUNDLES = {'css/bundle.css': 'bundled_css', 'css/core.css': 'core_css'}
 DISTRIBUTION = 'pysaiyanweboo'
@@ -1369,15 +1369,15 @@ def render_shell(ui, panels: dict[str, tuple[bytes | None, str | None]], samples
             page = re.sub(r'<a href="#digest">[^<]*</a\s*>', '', page)
             page = _IRONMATE_WORDMARK.sub(r'\g<1>', page, count=1)
             page = re.sub(r'(<a href="\.\./slide-studio/">)Image Studio ↗(?=</a\s*>)',
-                          r'\g<1>📽️ 工房で編集 ↗', page, count=1)
-            if '📽️ 工房で編集 ↗' not in page:
+                          r'\g<1>📽️ 画像・スライド工房で編集 ↗', page, count=1)
+            if '📽️ 画像・スライド工房で編集 ↗' not in page:
                 page = page.replace('<div class="jump">', '<div class="jump">'
-                                    '<a target="_top" href="/tools/#slide-studio">📽️ 工房で編集 ↗</a>', 1)
+                                    '<a target="_top" href="/tools/#slide-studio">📽️ 画像・スライド工房で編集 ↗</a>', 1)
         if page and source == 'tools/heatmap/index.html':
             page = page.replace('href="https://myon-bioinformatics.github.io/tools/#image-studio"',
                                 'href="#slide-studio"')                 # the same screen's view (a link that also works off the site's root)
-            page = page.replace('🖼️ シーン JSON を Image Studio で開く ↗', '📽️ シーン JSON を工房で開く ↗')
-            page = page.replace('Image Studio の「開く」で読み込み', '工房の「インポート → JSON」で読み込み')
+            page = page.replace('🖼️ シーン JSON を Image Studio で開く ↗', '📽️ シーン JSON を画像・スライド工房で開く ↗')
+            page = page.replace('Image Studio の「開く」で読み込み', '画像・スライド工房の「インポート → JSON」で読み込み')
         views.append({'source': source, 'document': page, 'title': place.get('label', ''), 'about': place.get('text', ''),
                       'repository': repository})
     description = 'myon-bioinformatics の道具を 1 つの画面で。🚪 で道具を選び、🏠 で一覧へ。'   # 📟 the board's first items while 🏠 is open
@@ -1431,7 +1431,11 @@ def build(output: Path, root: Path = ROOT) -> None:
     samples = recorded_samples(output)
     payload = {**generate(root), **render_front(root, samples), **card_parts(ui, output, recorded=True)}  # Fail closed first.
     own = {key: (payload.pop(key), None) for key in [key for key in payload if '#' in key]}   # 🧰 every #name is a panel
-    payload[SHELL_PAGE] = render_shell(ui, {**own, **tool_panels(output, root)}, samples)
+    panels = {**own, **tool_panels(output, root)}
+    music = load_module("publish_composition", "scripts/publish_composition.py")
+    if music.attach_music_view(panels):
+        payload["tools/browser-tools/audition.mjs"] = music.audition_js().encode()
+    payload[SHELL_PAGE] = render_shell(ui, panels, samples)
     for name, data in payload.items():
         path = output / name
         path.parent.mkdir(parents=True, exist_ok=True)

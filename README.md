@@ -92,7 +92,7 @@ proxy. The link target remains the stable `/evidence/latest/desktop.png` URL.
 | 🪐 仮想・拡張エリア | 緯度・経度ではなく、歩いて回る空間。🌍 🏫 🗼 🎡 🥖 🐙 🏯 📷 | このサイト | [開く](https://myon-bioinformatics.github.io/tools/#worlds) · [🏫 学校](https://myon-bioinformatics.github.io/tools/#school) · [🗼 パラレル東京](https://myon-bioinformatics.github.io/tools/#tokyo) · [🎡 Reverse London](https://myon-bioinformatics.github.io/tools/#london) · [🥖 Fake Paris](https://myon-bioinformatics.github.io/tools/#paris) · [🐙 せやかて大阪](https://myon-bioinformatics.github.io/tools/#osaka) · [🏯 世界の尾張](https://myon-bioinformatics.github.io/tools/#nagoya) · [📷 実空間×仮想](https://myon-bioinformatics.github.io/tools/#overworld-spot-real-gate) |
 | 📽️ 画像・スライド工房 | 画像とスライドを1画面で編集。ヒートマップのシーン JSON を取り込み、PNG・SVG・PPTX に出力。 | Ironmate | [開く](https://myon-bioinformatics.github.io/tools/#slide-studio) |
 | 🎨 ブラウザ道具 | 画像・スライド工房への入口、CLI対応表、ロゴ素材。 | Ironmate | [開く](https://myon-bioinformatics.github.io/tools/#browser-tools) |
-| 🌡️ ヒートマップ | 数値行列か Plotly の heatmap を貼って描き、SVG・PNG・シーン JSON に。シーンは工房で編集できる。 | DRAgoWing | [開く](https://myon-bioinformatics.github.io/tools/#heatmap) · [📽️ 工房で編集](https://myon-bioinformatics.github.io/tools/#slide-studio) |
+| 🌡️ ヒートマップ | 数値行列か Plotly の heatmap を貼って描き、SVG・PNG・シーン JSON に。シーンは画像・スライド工房で編集できる。 | DRAgoWing | [開く](https://myon-bioinformatics.github.io/tools/#heatmap) · [📽️ 画像・スライド工房で編集](https://myon-bioinformatics.github.io/tools/#slide-studio) |
 | 🧾 テスト結果 | JUnit の結果を読み、前回と比べて新規・再発・解消を分ける。🧯 で失敗をチャットの /triage へ。結果は送らない。 | このサイト | [開く](https://myon-bioinformatics.github.io/tools/#test-report) |
 | 💬 横断チャット | Markdown・ASCII アート・圧縮・JSON 索引・🧯 triage・🔌 MCP を Python で。🤖 LLM も呼ぶ。 | このサイト | [開く](https://myon-bioinformatics.github.io/tools/#chat) |
 | 🧭 統合運用 | CI の優先確認から依存・実行手順、公開後の差分まで、スライドで確認。 | このサイト | [開く](https://myon-bioinformatics.github.io/tools/#operations) |
@@ -377,7 +377,7 @@ uv run --locked --only-group browser python -m pytest tests/test_flow_lab.py -k 
 - SVG はライト（`spectrum/<id>-light.svg`）とダーク（`spectrum/<id>-dark.svg`）の 2 種です。⚙️ 🎨 でテーマを選んでいれば（`pswb-theme`）、そのテーマの背景が暗いか明るいかで切り替わります。選んでいないとき（JavaScript なしも）は `prefers-color-scheme` に従います。文字・線と背景のコントラスト比は 4.5 以上です。グリッドとゼロ線は描きません。y が `null` のところで線を切ります。
 - WAV・`clips.json`・SVG は git に入れません。カードの `make`（`listen_lab:listen_panel`）が、サイトのビルド（`--output` / `--stage`）のたびに `media/listen/` に置きます。手元では `python scripts/listen_lab.py --output media/listen` で同じものを書けます。Pages のワークフローは、置いたパネルを Chromium で鳴らして確かめます。
 
-- 音楽工房を開くと Portfolio の作曲画面（`#composition`）が表示されます。「🎧 試聴する」を開くと、同じ画面で試験音を聴き比べられます。曲順の展開とコードの構成音は Ironmate が計算し、入力欄・操作・下書き保存は Portfolio が担当します。Tone.js は作った曲を初めて再生するときに読み込みます。作曲画面を含まないビルドでは試聴パネルだけを表示します。
+- 音楽工房を開くと Portfolio の作曲画面（`#composition`）が表示されます。「Tone.js で作曲する」で音名・音の長さ・BPMを指定してメロディを再生できます。「🎧 試聴する」を開くと、同じ画面で試験音を聴き比べられます。曲順の展開とコードの構成音は Ironmate が計算し、入力欄・操作・下書き保存は Portfolio が担当します。Tone.js は作った曲を初めて再生するときに読み込みます。作曲画面を含まないビルドでは試聴パネルだけを表示します。
 
 カードの文言や DRAgoWing のピンを変えるときの手順:
 

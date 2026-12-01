@@ -259,7 +259,7 @@ def test_heatmap_scene_opens_in_unified_editor_and_browser_tools_remain(browser,
         expect(tools.locator("header a.brand")).to_have_count(0)
         expect(tools.locator('#digest, #image-list, #images, a[href$="#digest"]')).to_have_count(0)
         assert tools.locator("#brand a[download]").count() > 0
-        tools.get_by_role("link", name="📽️ 工房で編集 ↗").click()
+        tools.get_by_role("link", name="📽️ 画像・スライド工房で編集 ↗").click()
         page.wait_for_url("**/tools/#slide-studio")
         page.wait_for_function("() => document.querySelector('#slide-studio iframe')?.dataset.ready")
         studio = page.locator("#slide-studio iframe").element_handle().content_frame()
@@ -568,5 +568,70 @@ def test_the_slide_editor_takes_the_clipboard_files_and_pictures(engine, playwri
             "nativeClipboard": native, "checks": checks, "pageErrors": errors, "externalRequests": remote,
             "physicalAndroidIOS": "not tested",
         }, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    finally:
+        browser.close()
+
+
+@pytest.mark.parametrize("width,entry", [(320, "listen"), (390, "composition"), (1200, "listen")])
+def test_tone_composer_and_listening_share_one_scrollable_view(playwright, width, entry):
+    origin = os.environ.get("STUDIO_ORIGIN")
+    if not origin:
+        pytest.skip("Requires the staged Pages artifact with the licensed Tone.js build")
+    executable = os.environ.get("STUDIO_CHROME")
+    browser = playwright.chromium.launch(executable_path=executable)
+    try:
+        page = browser.new_page(viewport={"width": width, "height": 800})
+        tone_requests = []
+        page.on("request", lambda request: tone_requests.append(request.url)
+                if request.url.endswith("/tone-studio.min.js") else None)
+        page.goto(f"{origin}/tools/#{entry}")
+        editor = page.locator("#listen [data-music-editor]")
+        melody = editor.get_by_role("button", name="メロディを再生")
+        expect(melody).to_be_in_viewport()
+        expect(page.locator("iframe:visible")).to_have_count(0)
+        assert not tone_requests
+        editor.locator("#song-notes").fill("A4 C5 E5")
+        melody.click()
+        expect(editor.get_by_role("status")).to_have_text("3音を再生します。")
+        editor.locator("#song-stop").click()
+        expect(editor.get_by_role("status")).to_have_text("停止しました。")
+        assert len(tone_requests) == 1
+
+        editor.locator("#song-notes").fill("H4")
+        melody.click()
+        expect(editor.get_by_role("status")).to_contain_text("音名を確認")
+        summary = page.locator("[data-listen-preview] > summary")
+        summary.click()
+        last_clip = page.locator("[data-clip] [data-play]").last
+        for control in (last_clip, summary, editor.locator("#song-play"), melody):
+            control.evaluate("el => el.scrollIntoView({block: 'center'})")
+            control.click(trial=True)
+            assert page.evaluate("document.documentElement.scrollWidth === document.documentElement.clientWidth")
+        page.evaluate("location.hash = 'browser-tools'")
+        expect(editor).to_be_hidden()
+        page.evaluate("location.hash = 'listen'")
+        expect(melody).to_be_visible()
+        expect(last_clip).to_be_hidden()
+        page.reload()
+        expect(editor.locator("#song-notes")).to_have_value("H4")
+    finally:
+        browser.close()
+
+
+def test_world_styles_leave_the_mobile_chat_sheet_inside_the_viewport(playwright, request):
+    origin = os.environ.get("STUDIO_ORIGIN") or request.getfixturevalue("studio_origin")
+    browser = playwright.chromium.launch(executable_path=os.environ.get("STUDIO_CHROME"))
+    try:
+        page = browser.new_page(viewport={"width": 320, "height": 800})
+        page.goto(origin + "/tools/#worlds")
+        expect(page.locator("#worlds")).to_be_visible()
+        page.evaluate("location.hash = 'chat'")
+        sheet = page.locator("#tools-chat-sheet")
+        expect(sheet).to_be_visible()
+        box = sheet.bounding_box()
+        assert 0 <= box["x"] and box["x"] + box["width"] <= 320
+        assert page.evaluate("document.documentElement.scrollWidth === 320")
+        sheet.locator(".ui-sheet-close").click()
+        expect(sheet).to_be_hidden()
     finally:
         browser.close()
