@@ -84,7 +84,7 @@ COMMANDS = {
                ('/triage Traceback (most recent call last):\n  File "app.py", line 3, in <module>\n    import numpy\n'
                 "ModuleNotFoundError: No module named 'numpy'",)),
     'guide': ('🧭', 'ERROR', 'エラー名の一部やログから、事前生成したナレッジグラフの対処候補と横断CI事例を探す（モデル・通信なし）',
-              ('/guide ImportError', "/guide No module named 'yaml'", '/guide モジュールが見つからない')),
+              ('/guide ImportError', '/guide No module named yaml', '/guide モジュールが見つからない')),
     'test-results': ('🧾', '[WORDS]', '明示的に共有したJUnitの集計と失敗名を、この画面で部分検索する',
                      ('/test-results', '/test-results timeout')),
     'ask': ('🤖', '[--nli] TEXT', '小さな LLM に聞く（llama.cpp をページの中で。初回だけモデルを読む）。質問が名指すリポジトリの要約・台帳の概念と直前の 🧯 を添え、'
