@@ -7,23 +7,34 @@ import re
 _FRAME = re.compile(r'(<section id="browser-tools"[^>]*><template><iframe[^>]*\bsrcdoc=")([^"]*)(")')
 
 
-EDITOR_HTML = """<section id="composition" data-music-editor data-ui-records>
-        <h2>🎵 音楽工房</h2>
-
-        <label>歌詞<textarea id="song-lyrics" data-ui-draft="ironmate-song-lyrics" rows="4"></textarea></label>
-        <label>パート別コード進行（パート名 = ローマ数字）<textarea id="song-parts" data-ui-draft="ironmate-song-parts" rows="3">Aメロ = I V vi IV
+EDITOR_HTML = """<section id="composition" class="ui-panel" data-music-editor data-ui-records>
+  <h2>Tone.js で作曲する</h2>
+  <label class="ui-field">メロディ（空白区切りの音名）
+    <textarea class="ui-input" id="song-notes" data-ui-draft="portfolio-song-notes" rows="2">C4 E4 G4 C5</textarea>
+  </label>
+  <div class="ui-studio-row">
+    <label>音の長さ <select class="ui-input" id="song-unit" data-ui-draft="portfolio-song-unit"><option value="4">四分音符</option><option value="8" selected>八分音符</option></select></label>
+    <label>BPM <input class="ui-input" type="number" id="song-bpm" data-ui-draft="ironmate-song-bpm" value="120" min="30" max="300" required></label>
+  </div>
+  <div class="ui-studio-row">
+    <button class="ui-button" id="song-melody" disabled>▶ メロディを再生</button>
+    <button class="ui-button" id="song-stop">■ 停止</button>
+  </div>
+  <p class="ui-status" id="song-status" role="status"></p>
+  <h3>曲順とコード進行</h3>
+  <label class="ui-field">歌詞<textarea class="ui-input" id="song-lyrics" data-ui-draft="ironmate-song-lyrics" rows="4"></textarea></label>
+  <label class="ui-field">パート別コード進行（パート名 = ローマ数字）<textarea class="ui-input" id="song-parts" data-ui-draft="ironmate-song-parts" rows="3">Aメロ = I V vi IV
 サビ = IV V I I</textarea></label>
-        <label>曲順（空白区切り）<input id="song-order" data-ui-draft="ironmate-song-order" value="Aメロ サビ サビ"></label>
-        <button id="song-arrange">曲順に展開</button>
-        <ol class="ui-current-items" id="song-sections" aria-label="曲順"></ol>
-        <label>曲全体のコード進行<textarea id="song-progression" rows="2" readonly></textarea></label>
-        <fieldset id="song-audio" hidden><legend>曲を試聴</legend>
-          <label>キー<select id="song-key" data-ui-draft="ironmate-song-key"><option>C</option><option>D</option><option>E</option><option>F</option><option>G</option><option>A</option><option>B</option></select></label>
-          <label>BPM<input type="number" id="song-bpm" data-ui-draft="ironmate-song-bpm" value="120" min="30" max="300" required></label>
-          <button id="song-play">▶ 曲順で試聴</button><button id="song-stop">■ 停止</button>
-        </fieldset>
-        <p id="song-status" role="status"></p>
-      </section>"""
+  <label class="ui-field">曲順（空白区切り）<input class="ui-input" id="song-order" data-ui-draft="ironmate-song-order" value="Aメロ サビ サビ"></label>
+  <button class="ui-button" id="song-arrange">曲順に展開</button>
+  <ol class="ui-current-items" id="song-sections" aria-label="曲順"></ol>
+  <label class="ui-field">曲全体のコード進行<textarea class="ui-input" id="song-progression" rows="2" readonly></textarea></label>
+  <div id="song-audio" class="ui-studio-row" hidden>
+    <label>キー <select class="ui-input" id="song-key" data-ui-draft="ironmate-song-key"><option>C</option><option>D</option><option>E</option><option>F</option><option>G</option><option>A</option><option>B</option></select></label>
+    <button class="ui-button" id="song-play">▶ 曲順で試聴</button>
+    <button class="ui-button" id="song-arrangement-stop">■ 停止</button>
+  </div>
+</section>"""
 
 _LISTEN = re.compile(r'(<section id="listen"[^>]*><template>)(.*?)(</template></section>)', re.DOTALL)
 _LISTEN_ENTRY = ('<main class="ui-page"><a href="#composition">🎵 作曲する・試聴する</a></main>'
@@ -53,7 +64,8 @@ def audition_js() -> str:
     the first play gesture. Written here, in Python, as the site's other scripts are (no .mjs in the repository)."""
     return r"""import {setCurrentItem} from "../vendor/web-ui/js/current-item.js";
 import "../vendor/web-ui/js/records.js";
-import {startTask} from "./async-task.js";
+import {audioPlan} from "../vendor/web-ui/js/studio-audio.js";
+import {startTask} from "../vendor/web-ui/js/async-task.js";
 
 // Synthesize the notes supplied by the editor. Load Tone on the first play gesture.
 let generation = 0;
@@ -90,13 +102,12 @@ document.addEventListener("studio-audio-play", async ({detail: {notes, report, p
     const start = tone.now() + 0.05;
     const context = tone.getContext().rawContext;
     const end = Math.max(...notes.map(note => note.start + note.duration));
-    for (const note of notes) voice.triggerAttackRelease(note.hz, note.duration, start + note.start);
+    for (const note of notes) voice.triggerAttackRelease(note.pitch ?? note.hz, note.duration, start + note.start);
     clearPosition = () => position?.(null);
     function update() {
       const elapsed = context.currentTime - start;
       if (elapsed >= end) {
-        clearPosition();
-        clearPosition = undefined;
+        stop();
         report("試聴が終わりました。");
         return;
       }
@@ -120,17 +131,20 @@ document.getElementById("song-audio").hidden = false;
 if (document.querySelector("[data-music-editor]")) {
   const model = globalThis.IronmateComposition;
   const $ = id => document.getElementById(id);
-  const heading = document.querySelector("main > h1");
-  const toolsHeading = heading.textContent;
-  const toolsTitle = document.title;
-  const musicTitle = $("composition").querySelector("h2").textContent;
-  function updateTitle() {
-    const music = location.hash.split("?")[0] === "#composition";
-    document.title = music ? musicTitle : toolsTitle;
-    heading.textContent = music ? musicTitle : toolsHeading;
-  }
-  window.addEventListener("hashchange", updateTitle);
-  updateTitle();
+  $("song-melody").onclick = () => {
+    stop();
+    if (!$("song-bpm").reportValidity()) return;
+    const report = text => { $("song-status").textContent = text; };
+    try {
+      const plan = audioPlan($("song-notes").value, Number($("song-bpm").value), Number($("song-unit").value));
+      const notes = plan.map(note => ({
+        pitch: note.note, start: note.start_us / 1e6, duration: note.duration_us / 1e6,
+      }));
+      document.dispatchEvent(new CustomEvent("studio-audio-play", {detail: {notes, report}}));
+    } catch (error) { report("音名を確認してください（例 C4 E4 G4）。" + error.message); }
+  };
+  $("song-melody").disabled = false;
+  $("song-arrangement-stop").onclick = () => $("song-stop").click();
   const songSections = $("song-sections");
   function updateArrangement() {
     setCurrentItem(songSections, null);
@@ -178,17 +192,44 @@ if (document.querySelector("[data-music-editor]")) {
 }
 """
 
+def attach_music_view(panels):
+    """Move the hosted editor into the listening view before PSWB indexes the hash routes."""
+    tools, music = "tools/browser-tools/index.html", "tools/#listen"
+    page, repo = panels.get(tools, (None, None))
+    lab, owner = panels.get(music, (None, None))
+    if not page or not lab:
+        return False
+    marker = rb'<section id="composition" data-ironmate-composition>.*?</section>'
+    # Browser Tools keeps its navigation link. PSWB discovers #composition in the music view.
+    page, count = re.subn(marker, b"", page, count=1, flags=re.S)
+    if not count:
+        return False
+    page = page.replace(b'<a href="#composition">', b'<a target="_top" href="/tools/#composition">')
+    panel = b'<details class="ui-panel listen-preview"'
+    if panel not in lab:
+        raise ValueError("The staged music view needs the listening disclosure")
+    # The provider's combined model reads its inert package metadata at initialization.
+    # Keep that contract even when only its composition API is used in this document.
+    metadata = re.search(rb'<script type="application/json" id="workbench-shell">[^<]*</script>', page)
+    if not metadata:
+        raise ValueError("The staged Ironmate model needs its workbench-shell metadata")
+    modules = (metadata[0] + b'<script src="/tools/slide-studio/model.js"></script>'
+               b'<script type="module" src="/tools/browser-tools/audition.mjs"></script>')
+    lab = lab.replace(panel, EDITOR_HTML.encode() + panel, 1).replace(b"</body>", modules + b"</body>", 1)
+    panels[tools], panels[music] = (page, repo), (lab, owner)
+    return True
+
+
 def publish(site):
-    """🎵 Returns True when the player was attached. ⏸ Until Ironmate's default branch has the arrangement editor (a pull
-    request preview stages it from its branch), there is nothing to attach: the deploy goes on without audio. The editor is
-    Browser Tools, framed in tools/index.html; the player loads from its folder (``/tools/browser-tools/audition.mjs``)."""
+    """Attach audio to a legacy framed editor, or verify the assets of the native music view."""
     directory, shell = site / "tools/browser-tools", site / "tools/index.html"
     html = shell.read_text(encoding="utf-8") if shell.is_file() else ""
+    if 'data-music-editor data-ui-records>' in html:
+        if not (site / "tools/slide-studio/model.js").is_file() or not (directory / "audition.mjs").is_file():
+            raise ValueError("The staged music view needs its model and player")
+        return True
     frame = _FRAME.search(html)
     page = unescape(frame[2]) if frame else ""
-    # The standalone provider links to the hosted editor from this section.
-    page = re.sub(r'<section id="composition" data-ironmate-composition>.*?</section>',
-                  lambda _: EDITOR_HTML, page, count=1, flags=re.DOTALL)
     if 'id="song-audio"' not in page:
         print("⏸ 🎵 Ironmate's arrangement editor is not staged yet: no audition player")
         return False

@@ -15,7 +15,7 @@ null の y は線を切る（null をはさむ区間ごとに別の線にする�
 🎵 本番では既存の作曲スタジオを先に表示し、その下に試聴欄を置く。
 🎧 「試聴する」は同じ画面でプレイヤーを展開し、閉じると再生を停止する。
 
-計算は vendor/sakanalytics.py に任せ、NumPy は使わない。_src/audio の作曲スタジオとは別物。
+計算は vendor/sakanalytics.py に任せ、NumPy は使わない。
 """
 from __future__ import annotations
 
@@ -458,6 +458,14 @@ if (root && !root.dataset.bound) {
   const preview = root.querySelector('[data-listen-preview]');
   preview.addEventListener('toggle', () => { if (!preview.open) pauseClips(); });
   const tools = root.closest('#browser-tools');
+  const view = root.closest('[data-ui-view]');
+  if (view) new MutationObserver(() => {
+    if (view.hidden) {
+      pauseClips();
+      preview.open = false;
+      document.dispatchEvent(new Event('studio-audio-stop'));
+    }
+  }).observe(view, {attributes: true, attributeFilter: ['hidden']});
   if (tools) {
     const studio = tools.querySelector('iframe');
     const music = document.getElementById('listen');
