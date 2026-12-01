@@ -200,7 +200,7 @@ jobs:
         run: |
           IFS=, read -ra engines <<< "$STUDIO_BROWSERS"
           uv run --locked --only-group docker-test --only-group samples python -m playwright install --with-deps "${engines[@]}"
-          uv run --locked --only-group docker-test --only-group samples python -m pytest tests/studio_routes_browser.py -q -rs -k 'takes_the_clipboard or tone_composer or world_styles'
+          uv run --locked --only-group docker-test --only-group browser python -m pytest tests/studio_routes_browser.py -q -rs -k 'takes_the_clipboard or tone_composer or world_styles'
 
       - name: Preserve studio clipboard browser evidence
         if: always()
