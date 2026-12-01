@@ -869,10 +869,10 @@ const said = {python: talk.querySelector("[data-chat-status]").textContent, mode
 const status = (part) => { Object.assign(said, part);
   chat.status(said.model || said.python, said.model ? said.gauge : said.python.startsWith("⏳") ? {} : undefined); };
 const box = talk.querySelector("[data-chat-input]");
-// A hand near 💬 (or the chat opening) starts the Python worker and fetches 🤖 llama.cpp's code (both wait on a data saver); never the weights.
+// A hand near 💬 (or the chat opening) may start the Python worker, never the model runtime or weights.
 const ahead = () => { if (!generateAnswer.frugal()) boot().catch(() => {}); };
 for (const type of ["pointerover", "focusin", "touchstart"]) document.addEventListener(type, (event) => {
-  if (event.target.closest?.('[data-menu=chat]>summary,a[href$="#chat"],a[href$="#' + chat.box.id + '"]')) { ahead(); generateAnswer.warmRuntime(); } }, {passive: true});
+  if (event.target.closest?.('[data-menu=chat]>summary,a[href$="#chat"],a[href$="#' + chat.box.id + '"]')) ahead(); }, {passive: true});
 // 🔥 The weights only on a yes: the first time the chat opens, a bubble offers to read them now and then the start of an /ask (who it is,
 // the commands, the repositories, the tools) once, so the first /ask reads only its question. A question asked meanwhile waits for it.
 chat.warm({ask: "🔥 /ask の 🤖 llama.cpp を先に温めますか？ 📦 約 560 MB（初回だけ・あとはブラウザが保持）· 📶 Wi-Fi 推奨"
@@ -884,7 +884,7 @@ chat.warm({ask: "🔥 /ask の 🤖 llama.cpp を先に温めますか？ 📦 �
   } catch (error) { status({model: "⚠️ 🤖 " + (error?.message ?? error)}); } }});
 const idle = () => (globalThis.requestIdleCallback || setTimeout)(() => { if (globalThis.uiViews?.current === "home") ahead(); });   // the screen's 🏠 only: the front page waits for a hand on 💬
 if (document.readyState === "complete") idle(); else addEventListener("load", idle);
-const opened = () => { if (talk.open) { boot().catch(() => {}); generateAnswer.warmRuntime(); } };
+const opened = () => { if (talk.open) boot().catch(() => {}); };
 document.addEventListener("ui-chrome-chat", opened);
 const inbox = () => { if (ready) for (const text of (globalThis.chatInbox ??= []).splice(0)) chat.say(text); };   // 🧾 → 🧯: what another panel hands over
 addEventListener("chat-inbox", () => { talk.open = true; opened(); inbox(); });

@@ -911,10 +911,12 @@ def test_chat_in_chromium_shows_what_it_is_preparing():
             browser = playwright.chromium.launch(channel='chromium')
             try:
                 page, held, cors = browser.new_page(viewport={'width': 560, 'height': 480}), {}, {'Access-Control-Allow-Origin': '*'}
+                model_runtime = []
                 page.route(lambda u: u.startswith(CHAT.RUNTIME['pyodide']), lambda r: held.__setitem__('python', r))     # each load waits for the test
                 page.route(lambda u: u.startswith(CHAT.RUNTIME['wllama']), lambda r: r.fulfill(
                     content_type='text/javascript' if r.request.url.endswith('.js') else 'application/wasm',
                     headers=cors, body=engine if r.request.url.endswith('.js') else ''))
+                page.on('request', lambda r: model_runtime.append(r.url) if r.url.startswith(CHAT.RUNTIME['wllama']) else None)
                 models = []
                 page.route(CHAT.RUNTIME['model'], lambda r: (models.append(r.request.url), held.__setitem__('model', r)))
                 page.goto(f'http://127.0.0.1:{server.server_port}/tools/#maps')
@@ -930,13 +932,14 @@ def test_chat_in_chromium_shows_what_it_is_preparing():
                 page.wait_for_function(f"() => {line}.startsWith('✅ 🐍')")
                 assert page.evaluate(mark) == '"✅"' and page.evaluate(gauge) is None             # ✅ ready: the gauge goes
                 sync_api.expect(page.locator(offer)).to_have_count(2)                              # 🔥 the chat offers the model …
-                assert models == []                                                                # … and has not fetched it
+                assert models == model_runtime == []                                               # … and fetched neither weights nor runtime
                 cam.hold(900)
                 page.click(offer + ':text-is("🔥 温める")')                                        # 🔥 yes: the model loads before a question
                 page.wait_for_function(f"() => {line} === '⏳ 🤖 50% · 280 / 560 MB'")
                 assert page.evaluate(mark) == '"⏳"' and page.evaluate(gauge) == [True, 0.5]       # … and the gauge says how far
                 cam.hold(1100)
                 held['model'].fulfill(content_type='application/octet-stream', headers=cors, body=b'x')
+                assert model_runtime
                 page.wait_for_function(f"() => {line}.endsWith(' · 🔥 🤖')")                       # ✅ warm: the start of an /ask read once
                 assert page.evaluate(mark) == '"✅"' and page.evaluate(gauge) is None and page.evaluate('window.tokens') == [1]
                 cam.hold(700)
@@ -997,7 +1000,8 @@ def test_chat_in_chromium_loads_model_only_after_submit(width):
                 context = browser.new_context(viewport={'width': width, 'height': 740})
                 context.add_init_script(f"""localStorage.setItem('portfolio-llm', {json.dumps(CHAT.RUNTIME['model'])});
                   navigator.storage.estimate = async () => ({{usage: 6e8, quota: 1e10}});""")
-                page, models, pyodide, judges = context.new_page(), [], [], []
+                page, models, pyodide, judges, model_runtime = context.new_page(), [], [], [], []
+                page.on('request', lambda r: model_runtime.append(r.url) if r.url.startswith(CHAT.RUNTIME['wllama']) else None)
                 cors = {'Access-Control-Allow-Origin': '*'}
                 page.route(lambda u: u.startswith(CHAT.RUNTIME['pyodide']), lambda r: (
                     pyodide.append(r.request.url), r.fulfill(content_type='text/javascript', headers=cors, body=python)))
@@ -1023,22 +1027,23 @@ def test_chat_in_chromium_loads_model_only_after_submit(width):
                 box = drawer.locator('[data-chat-input]')
                 sync_api.expect(box).to_be_visible()
                 sync_api.expect(drawer.locator('[data-chat-warm] button')).to_have_count(2)    # 🔥 offered, not taken: nothing loads
-                assert models == []
+                assert models == model_runtime == []
                 box.fill('/a')
                 example = page.locator('[data-chat-say^="/ask"]').first
                 example.hover()
                 example.dispatch_event('touchstart')
                 example.focus()
+                drawer.locator('[data-chat-warm] button').filter(has_text='あとで').click()
                 # Complete a plain Python request to flush UI events without asking for a model.
                 box.fill('ordinary text')
                 box.press('Enter')
                 sync_api.expect(page.get_by_text('Python answered', exact=True)).to_be_visible()
-                assert models == []
+                assert models == model_runtime == []
                 box.fill('/ask first question')
                 box.press('Enter')
                 answer = page.get_by_text('Model answered', exact=True)
                 sync_api.expect(answer).to_have_count(1)
-                assert models == [CHAT.RUNTIME['model']]
+                assert models == [CHAT.RUNTIME['model']] and model_runtime
                 box.fill('/ask another question')
                 box.press('Enter')
                 sync_api.expect(answer).to_have_count(2)
