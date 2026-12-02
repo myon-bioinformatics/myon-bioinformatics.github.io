@@ -37,17 +37,17 @@ in the dialogue, gate or rank rules.
 | Field | Owner | Contract |
 | --- | --- | --- |
 | `talk` | Spot or actor | `lines` (1–8), optional `speaker`; `if_item` and `has_lines` together select an inventory-aware reply; `after_quiz` requires a quiz on that spot; `contact: false` disables automatic dialogue. |
-| `quiz` | Spot | `question`, `choices` (2–4), zero-based `answer`, `explain`; optional `hint` and `xp` (default 25). A wrong answer allows retry. |
+| `quiz` | Spot | `question`, `choices` (2–4), zero-based `answer`, `explain`; optional `hint` and `xp` (default 25). PSWB `study_html` and `study.js` provide input, hints, grading, retry and no-JS reading. |
 | `item.kind` | Existing spot item | `take`, `drop`, or `chest`. A nearby drop enters the same bag; a chest waits for its conditions. |
 | `item.need` | Existing spot item | The ID of another spot with an item, including one on another floor. The item must currently be in the bag. |
 | `item.xp` | Existing spot item | Experience for its first acquisition. Removing and taking it again does not grant more XP. |
 | `link` | Spot | `{label, href}` checked by the existing World URL validator; related tools use their current `/tools/#…` views. |
 
-Both the ordinary bag button and contact pickup go through the same key/quiz gate. A correct answer opens a quiz chest
+Both the ordinary bag button and contact pickup go through the same key/quiz gate. PSWB emits the bubbling `ui-study-graded` event upon an explicit **採点** click; the result describes only that attempt (`correct`, `wrong`, `unanswered`, indexed `answers`). World recognizes first correct grades, persists `education.done`, credits quiz XP once and opens a quiz chest
 when the required key is present. If the answer is known before finding the key, the chest stays locked until the key is acquired.
 Talk is a nonmodal region: Space/Enter advances, Escape closes, and walking away or changing floors dismisses it.
 Moving actors use the same actor positions and floor coordinates as the map. Without JavaScript, ordinary details expose the
-speaker, conversation, question, choices, answer and explanation; they do not claim to record completion.
+speaker, conversation, question, native radio choices, answer and explanation; they do not claim to record completion. Even mastered quizzes remain answerable for review without extra rewards.
 
 The 🏆 study log keeps a cross-floor checklist and arrows, rank, XP, drops, chests and quizzes. It disappears outside the
 profile's floors. In the unified screen, education binds to `shell.player` and contributes experience to that same protagonist.
@@ -68,8 +68,8 @@ The map's small `el.world` controller owns `floor()`, `where()`, `open(fragment)
 `world-move` supplies positions to the opt-in behavior. Education has no second movement timer or inventory. The current
 RPG, rescue and detective modules keep their own rules and active floors.
 
-Validation covers bounded choices, references, opt-in floors, content escaping and reachability of every school item.
-The required Chromium suite covers contact movement, conditional replies, both chest gates, retries, no repeat XP, reload,
+Validation covers bounded/distinct choices (PSWB `study_validate`), references, opt-in floors, content escaping and reachability of every school item.
+The required Chromium suite covers contact movement, conditional replies, both chest gates, graded retries, no repeat XP, reload,
 moving actors, no-JS reading and experience shared with the existing RPG protagonist.
 
 ## From another repository (one line)
