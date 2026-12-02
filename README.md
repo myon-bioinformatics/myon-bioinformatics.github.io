@@ -46,6 +46,8 @@ Latest successful render — GitHub Pages のデプロイが成功したとき�
 - [Mobile 390×844](https://myon-bioinformatics.github.io/evidence/latest/mobile.png)
 - [Evidence metadata (SHA / timestamp / viewport)](https://myon-bioinformatics.github.io/evidence/latest/meta.json)
 
+見たい変更が公開されたかを調べるときは、まず上の metadata の SHA を確認します。対象と一致したら、同じ記録の画面サイズを見て画像を開いてください。異なる SHA の画像しかない場合、その変更の表示はまだこの記録からは判断できません。
+
 [![Latest desktop render](https://myon-bioinformatics.github.io/evidence/latest/desktop.png?v=25e9697c)](https://myon-bioinformatics.github.io/evidence/latest/desktop.png)
 
 The inline README preview uses a cache-busting query only for GitHub's image
