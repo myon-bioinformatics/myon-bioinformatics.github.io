@@ -1,4 +1,4 @@
-"""The music mount follows the retained Slide Studio; no other tool's page is read or changed."""
+"""The music mount needs the listen panel alone; no other tool's page is read or changed."""
 import importlib.util
 from pathlib import Path
 import unittest
@@ -11,7 +11,6 @@ _SPEC.loader.exec_module(music)
 
 SLIDES = "tools/slide-studio/index.html"
 LISTEN = "tools/#listen"
-OTHER = "tools/heatmap/index.html"
 METADATA = b'<script type="application/json" id="workbench-shell">{"origin":"slides"}</script>'
 
 
@@ -19,29 +18,30 @@ class CompositionMountTests(unittest.TestCase):
     def setUp(self):
         self.panels = {
             LISTEN: (b'<body><details class="ui-panel listen-preview"></details></body>', None),
-            SLIDES: (b"<body>" + METADATA + b"</body>", "Ironmate"),
-            OTHER: (b'<body><a href="#composition">Another tool</a>' + METADATA.replace(b'"slides"', b'"other"') + b"</body>", "DRAgoWing"),
+            SLIDES: (b'<body><a href="#composition">Slides</a>' + METADATA + b"</body>", "Ironmate"),
         }
 
     def test_the_music_view_keeps_one_composer_and_player(self):
-        untouched = {name: self.panels[name] for name in (SLIDES, OTHER)}
+        slides = self.panels[SLIDES]
         self.assertTrue(music.attach_music_view(self.panels))
-        self.assertEqual({name: self.panels[name] for name in (SLIDES, OTHER)}, untouched)
+        self.assertEqual(self.panels[SLIDES], slides)
         doc, owner = self.panels[LISTEN]
         self.assertIsNone(owner)
         self.assertEqual(doc.count(b'data-music-editor'), 1)
         self.assertLess(doc.index(b'data-music-editor'), doc.index(b'listen-preview'))
-        model = doc.index(b'/tools/slide-studio/model.js')
-        audio = doc.index(b'/' + music.PLAYER.encode())
-        self.assertLess(doc.index(METADATA), model)
-        self.assertLess(model, audio)
-        self.assertLess(audio, doc.index(b'</body>'))
-        self.assertNotIn(b'"other"', doc)
+        self.assertLess(doc.index(b'/' + music.PLAYER.encode()), doc.index(b'</body>'))
+        self.assertNotIn(b'workbench-shell', doc)                               # nothing of the Slide Studio is read
+        self.assertNotIn(b'model.js', doc)
         self.assertFalse(music.attach_music_view(self.panels))                 # mounted once
 
-    def test_missing_metadata_in_staged_slides_fails_before_mutation(self):
-        self.panels[SLIDES] = b"<body>Incomplete Slides</body>", "Ironmate"
+    def test_the_composer_mounts_without_a_slide_studio(self):
+        del self.panels[SLIDES]
+        self.assertTrue(music.attach_music_view(self.panels))
+        self.assertIn(b'data-music-editor', self.panels[LISTEN][0])
+
+    def test_a_listen_panel_without_its_disclosure_fails_before_mutation(self):
+        self.panels[LISTEN] = b"<body>Incomplete listen panel</body>", None
         original = self.panels.copy()
-        with self.assertRaisesRegex(ValueError, "Slide Studio model"):
+        with self.assertRaisesRegex(ValueError, "listening disclosure"):
             music.attach_music_view(self.panels)
         self.assertEqual(self.panels, original)

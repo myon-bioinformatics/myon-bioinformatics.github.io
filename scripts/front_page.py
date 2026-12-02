@@ -102,7 +102,7 @@ PORTAL = [
  {'title': '🎵 音楽スタジオ', 'id': 'listen',
   'text': '歌詞・コード進行・曲順を組んで作曲。4 種の試験音を無加工・LPF・HPF・BPF で聴き比べる。',
   'words': {'音楽スタジオ': ['Music studio', 'Studio de musique', 'Estudio de música', 'Estúdio de música', 'استوديو الموسيقى', '音乐工作室', 'Музыкальная студия', 'Studio musik', 'Musikstudio', 'Studio ya muziki']},
-  'from': ('SakAnalytics', 'DRAgoWing'), 'make': 'listen_lab:listen_panel'}]
+  'from': ('SakAnalytics', 'DRAgoWing', 'PySaiyanWeBoo'), 'make': 'listen_lab:listen_panel'}]
 PORTAL = [{'links': [('開く →', f"./tools/#{card['id']}")], **card} for card in PORTAL]   # 🔗 開く → its #panel, unless it says
 
 

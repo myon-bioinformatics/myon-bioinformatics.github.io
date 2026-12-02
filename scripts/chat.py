@@ -111,7 +111,7 @@ MCP_PROTOCOL = '2025-06-18'
 POKEAPI = 'https://pokeapi.co/api/v2/pokemon/{name}'
 # ⚖️ Jev's tool families → the server's tools /ask offers ('none': no tool; another family or a low confidence: every tool)
 FAMILIES = {'wikipedia': ('fetch_wikipedia_article', 'fetch_wikipedia_section', 'search_wikidata', 'fetch_wikidata_entity'),
-            'pokeapi': ('fetch_pokemon',), 'ironmate': ('find', 'show', 'fetch_github_repo'), 'none': ()}
+            'pokeapi': ('fetch_pokemon',), 'github': ('find', 'show', 'fetch_github_repo'), 'none': ()}
 TYPOS = ('/flwo a > b', '/find --kidn onto', '/find --kind ont')    # ⌨️ what cli_args answers with "maybe you meant"
 _STATE = {'index': None, 'base': '', 'fetch': None, 'talkcompress': None, 'concepts': None, 'guess': None, 'triage': None, 'calls': [],
           'lab': None, 'route': None, 'trace': [], 'mcp_id': 0, 'mcp_ready': False, 'place': None, 'test_report': None, 'error_guide': None, 'error_guide_key': None}

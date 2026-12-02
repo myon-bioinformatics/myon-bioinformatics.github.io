@@ -1925,7 +1925,7 @@ def test_chat_mcp_command_lists_calls_and_logs(mcp_session, monkeypatch):
     say = lambda text: CHAT.respond(text, index=CHAT_INDEX, fetch=_lab_fetch)
     assert '🧾 まだ記録がない' in say('/mcp log')
     listed = say('/mcp')
-    assert '| `fetch_pokemon` | pokeapi | name |' in listed and '| `find` | ironmate | — |' in listed and '| `onto` | — | word |' in listed
+    assert '| `fetch_pokemon` | pokeapi | name |' in listed and '| `find` | github | — |' in listed and '| `onto` | — | word |' in listed
     ok = say('/mcp fetch_pokemon {"name": "ditto"}')
     assert ok.startswith('### 🔌 ✅ tools/call') and '"method": "tools/call"' in ok and '| hp | 48 |' in ok
     assert 'string ではない' in say('/mcp fetch_wikipedia_article {"title": 3}') and '❌' in say('/mcp fetch_wikipedia_article {}')
@@ -1997,7 +1997,7 @@ def test_chat_triages_a_pasted_failure_and_hands_it_to_ask(monkeypatch):
 
 @needs_lab
 def test_chat_ask_offers_what_jev_picks_and_calls_through_mcp(mcp_session, monkeypatch):
-    """⚖️ /ask asks the lab's Jev router which tools to offer — one family's when it is confident (wikipedia, pokeapi, ironmate →
+    """⚖️ /ask asks the lab's Jev router which tools to offer — one family's when it is confident (wikipedia, pokeapi, github →
     find · show), none for a confident no-tool, every tool on a low confidence — and offers them from tools/list. A call runs as
     tools/call only when offered, within ASK_CALLS, with JSON arguments the server's schema check passes; ⚖️ and the 🔧 trail
     stand above the answer and every decision joins the trace."""
@@ -2018,7 +2018,7 @@ def test_chat_ask_offers_what_jev_picks_and_calls_through_mcp(mcp_session, monke
     assert call('fetch_pokemon', '{"name": "ditto"}')['result'] == '❌ 渡していない道具'
     assert '1 つの質問につき 2 回まで' in call('show', '{"target": "onto/docs/graph.json"}')['result']
     page = CHAT.ask_html('答え', 3, 1.0)
-    assert '⚖️ Jev ironmate → <code>fetch_github_repo</code> · <code>find</code> · <code>show</code>' in page
+    assert '⚖️ Jev github → <code>fetch_github_repo</code> · <code>find</code> · <code>show</code>' in page
     assert page.index('🔧 ✅ <code>find {"kind": "onto"}</code>') < page.index('🔧 ❌ <code>fetch_pokemon {"name": "ditto"}</code>') < page.index('答え')
     CHAT.ask_messages('/ask ditto の種族値は？', CHAT_INDEX, _lab_fetch)
     assert 'string ではない' in call('fetch_pokemon', '{"name": 3}')['result'] and 'JSON ではない' in call('fetch_pokemon', '{name}')['result']
@@ -2031,7 +2031,7 @@ def test_chat_ask_offers_what_jev_picks_and_calls_through_mcp(mcp_session, monke
     routes = [row for row in CHAT._STATE['trace'] if row['event'] == 'jev/route_decision']
     assert {row['prob_source'] for row in routes} == {'keyword'} and routes[0]['tool_family'] == 'pokeapi'
     assert [row['question'] for row in routes if row['fallback_reason'] == 'low_confidence'] == ['調べて']
-    assert '⚖️ **pokeapi 3 · wikipedia 1 · none 4 · ⏸ low_confidence 1 · ironmate 2**' in CHAT.respond('/mcp log', index=CHAT_INDEX)
+    assert '⚖️ **pokeapi 3 · wikipedia 1 · none 4 · ⏸ low_confidence 1 · github 2**' in CHAT.respond('/mcp log', index=CHAT_INDEX)
     monkeypatch.setitem(CHAT._STATE, 'lab', False)                        # ⏸ no lab: this chat's own tools, Jev not asked
     assert offered('/ask ditto の種族値は？') == ['find', 'show', 'onto'] and CHAT._STATE['route']['fallback_reason'] == 'no_lab'
     assert '⚖️ Jev ⏸ no_lab' in CHAT.ask_html('答え', 3, 1.0)
@@ -2042,7 +2042,7 @@ def test_chat_optional_nli_judge_shares_the_mcp_tool_contract(mcp_session):
     assert json.loads(CHAT.ask_nli_hypotheses('/ask ポケモンのタイプ', _lab_fetch)) == {}
     question = '/ask ピカチュウのタイプは？'
     prompts = json.loads(CHAT.ask_nli_hypotheses(question, _lab_fetch))
-    assert {'wikipedia', 'pokeapi', 'ironmate', 'oembed', 'uniprot', 'none'} == prompts.keys()
+    assert {'wikipedia', 'pokeapi', 'github', 'oembed', 'uniprot', 'none'} == prompts.keys()
     assert CHAT._STATE['route'] is None and not CHAT._STATE['trace']
     scores = dict.fromkeys(prompts, 0.1) | {'pokeapi': 0.8}
     messages = json.loads(CHAT.ask_messages(question, CHAT_INDEX, _lab_fetch, nli_scores=json.dumps(scores)))
@@ -2052,6 +2052,13 @@ def test_chat_optional_nli_judge_shares_the_mcp_tool_contract(mcp_session):
     assert not json.loads(CHAT.ask_call('find', '{}', CHAT_INDEX, _lab_fetch))['ok']
     CHAT.ask_messages(question, CHAT_INDEX, _lab_fetch)
     assert json.loads(CHAT.ask_tools(CHAT_INDEX, _lab_fetch)) == []
+    scores = dict.fromkeys(prompts, 0.1) | {'github': 0.8}
+    CHAT.ask_messages('/ask TaxOntOy って何？', CHAT_INDEX, _lab_fetch,
+                      nli_scores=json.dumps(scores))
+    assert [tool['function']['name'] for tool in json.loads(CHAT.ask_tools(CHAT_INDEX, _lab_fetch))] == [
+        'fetch_github_repo', 'find', 'show',
+    ]
+    assert '⚖️ NLI github' in CHAT.ask_html('答え', 3, 1.0)
 
 
 def test_shared_junit_summary_search_is_deterministic_and_never_exposes_payload(monkeypatch):
@@ -2398,12 +2405,12 @@ def test_chat_in_chromium_with_pyodide_and_a_gif():
             tooled.on('pageerror', lambda error: errors.append(str(error)))
             tooled.goto(base + 'tools/#chat')
             tooled.wait_for_function('() => document.documentElement.dataset.chatReady === "true"', timeout=180_000)
-            tooled.fill('[data-chat-input]', '/ask オントロジーの台帳はどのリポジトリ？')         # ⚖️ Jev: ironmate → find · show
+            tooled.fill('[data-chat-input]', '/ask オントロジーの台帳はどのリポジトリ？')         # ⚖️ Jev: github → find · show
             tooled.press('[data-chat-input]', 'Enter')
             tooled.wait_for_function('() => document.querySelector("[data-chat-who=bot]:last-child")?.textContent.includes("tok/s")',
                                      timeout=300_000)
             answer = tooled.locator('[data-chat-who="bot"]').last.inner_text()
-            assert '⚖️ Jev ironmate → fetch_github_repo · find · show' in answer and '🔧 ✅ find {"kind": "onto"}' in answer, answer
+            assert '⚖️ Jev github → fetch_github_repo · find · show' in answer and '🔧 ✅ find {"kind": "onto"}' in answer, answer
             assert '🔧 ❌ delete_repo {}' in answer and '台帳は onto' in answer, answer
             first, final = tooled.evaluate('globalThis.engineCalls')
             assert first['tools'] == ['fetch_github_repo', 'find', 'show'] and first['choice'] == 'auto' and not first['stream']
