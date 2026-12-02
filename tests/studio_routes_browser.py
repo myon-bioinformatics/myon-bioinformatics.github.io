@@ -1,4 +1,4 @@
-"""Chromium smoke for Ironmate's generated Slide Studio as the one screen's framed panel (tools/#slide-studio) and the 🎵 music
+"""Chromium smoke for the PSWB editor and Ironmate Office model as the one screen's framed panel (tools/#slide-studio) and the 🎵 music
 studio's composer beside it (tools/#listen)."""
 import base64
 import functools

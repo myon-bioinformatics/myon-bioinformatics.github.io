@@ -65,8 +65,8 @@ PORTAL = [
  {'title': '📽️ 画像・スライド工房', 'id': 'slide-studio',
   'text': '画像とスライドを1画面で編集。ヒートマップのシーン JSON を取り込み、PNG・SVG・PPTX に出力。',
   'words': {'画像・スライド工房': ['Image & slide studio', 'Atelier image et diapositive', 'Taller de imágenes y diapositivas', 'Estúdio de imagens e slides', 'استوديو الصور والشرائح', '图像和幻灯片工坊', 'Студия изображений и слайдов', 'Studio gambar dan slide', 'Bild- und Folienstudio', 'Studio ya picha na slaidi']},
-  'from': ('Ironmate',),      # 🧰 its editor only: the build's tools/ page is no card (🎵 the music studio took its place)
-  'build': {'repository': 'myon-bioinformatics/Ironmate', 'run': ('image_studio.py', '--build-site', '{out}')}},
+  'from': ('PySaiyanWeBoo', 'Ironmate'),
+  'build': {'repository': 'myon-bioinformatics/Ironmate', 'run': ('portfolio:slide-studio',)}},
  {'title': '🌡️ ヒートマップ', 'id': 'heatmap',
   'text': '数値行列か Plotly の heatmap を貼って描き、SVG・PNG・シーン JSON に。シーンは画像・スライド工房で編集できる。',
   'words': {'ヒートマップ': ['Heatmap', 'Carte de chaleur', 'Mapa de calor', 'Mapa de calor', 'خريطة حرارية', '热图', 'Тепловая карта', 'Peta panas', 'Heatmap', 'Ramani ya joto'], '画像・スライド工房で編集': ['Edit in the image & slide studio', 'Modifier dans l’atelier image et diapositive', 'Editar en el taller de imágenes y diapositivas', 'Editar no estúdio de imagens e slides', 'حرّر في استوديو الصور والشرائح', '在图像和幻灯片工坊中编辑', 'Редактировать в студии изображений и слайдов', 'Edit di studio gambar dan slide', 'Im Bild- und Folienstudio bearbeiten', 'Hariri katika studio ya picha na slaidi']},

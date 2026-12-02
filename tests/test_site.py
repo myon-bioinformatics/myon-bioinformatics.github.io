@@ -491,7 +491,7 @@ def test_ironmate_publication_places_the_editor_alone_with_its_brand_assets(tmp_
     (provider / "brand/heatmap.svg").write_text("<svg/>")
     (provider / "brand/manifest.webmanifest").write_text('{"shortcuts":[{"url":"../"}]}')
     routes = {"": "tools/slide-studio/"}                                     # 🧰 one card: the editor. The build's tools/ is no card
-    assert PAGES.tool_builds()[("myon-bioinformatics/Ironmate", ("image_studio.py", "--build-site", "{out}"))] == {"": "slide-studio"}
+    assert PAGES.tool_builds()[("myon-bioinformatics/Ironmate", ("portfolio:slide-studio",))] == {"": "slide-studio"}
     assert PAGES.place_built(provider, routes, mapped) == set()
     studio = mapped / "tools/slide-studio/index.html"
     assert 'href="./"' in studio.read_text() and 'src="studio.js"' in studio.read_text()     # a link to tools/ leads to the card's page
@@ -515,13 +515,19 @@ def test_ironmate_publication_places_the_editor_alone_with_its_brand_assets(tmp_
     out = tmp_path / "site"                                              # 🧩 a build with the editor alone is the whole card
     checkout = tmp_path / "checkout"
     checkout.mkdir()
-    (checkout / "image_studio.py").write_text(
-        "import pathlib,sys\nroot = pathlib.Path(sys.argv[2])\n"
-        "root.mkdir(parents=True, exist_ok=True)\n"
-        "(root / 'index.html').write_text('<main>one editor</main>')\n", encoding="utf-8")
+    office = checkout / "ironlib"
+    office.mkdir()
+    (office / "slide_shell.json").write_text('{"ppt/presentation.xml":"office shell"}', encoding="utf-8")
+    (office / "studio_model.cjs").write_text("/* current Office model */", encoding="utf-8")
     receipt = PAGES.collect_tools(out, {"myon-bioinformatics/Ironmate": checkout}, {"myon-bioinformatics/Ironmate": "0" * 40})
     assert receipt["made"] == ["slide-studio"] and receipt["failed"] == {}
-    assert "one editor" in (out / "tools/slide-studio/index.html").read_text()
+    package = out / "tools/slide-studio"
+    document = (package / "index.html").read_text(encoding="utf-8")
+    assert '<title>画像・スライド工房</title>' in document and 'office shell' in document
+    assert 'id="workbench-presets"' in document and 'id="pixel-editor"' in document
+    assert 'brand/' not in document
+    assert {p.name for p in package.iterdir()} == {"index.html", "model.js", "studio.js", "style.css"}
+    assert (package / "model.js").read_bytes() == (office / "studio_model.cjs").read_bytes()
 
 
 def test_the_screen_carries_the_site_chrome_once_and_every_door_is_a_panel():
