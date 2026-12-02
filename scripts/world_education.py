@@ -4,9 +4,10 @@ The map owns movement, sheets, routing and the bag. This module owns dialogue,
 quiz gates and durable first-completion rewards; it does not add another player.
 """
 from html import escape
+import hashlib
 import json
 
-from pysaiyanweboo import badge, status_html
+from pysaiyanweboo import badge, js_source, status_html, study_css, study_html
 
 
 DEFAULT_RANKS = ["🌱 見学中", "🌱 探検スタート", "🎒 学園探検家", "🔬 バイオ＆データ研究員",
@@ -33,16 +34,13 @@ def education_sheet(wid, node):
         parts.append(badge("🔐 鍵付き宝箱" if item.get("need") else "🎁 宝箱"))
     if quiz := node.get("quiz"):
         fragment = f'{wid}-spot-{node["id"]}'
-        choices = "".join(f'<button type="button" data-quiz-choice="{i}">{escape(choice)}</button>'
-                          for i, choice in enumerate(quiz["choices"]))
-        hint = (f'<details class="ui-quiz-hint"><summary>💡 ヒント</summary><p>{escape(quiz["hint"])}</p></details>'
-                if quiz.get("hint") else "")
-        fallback = "".join(f'<li>{escape(choice)}</li>' for choice in quiz["choices"])
-        parts.append(f'<section class="ui-quiz" data-quiz-id="{fragment}" data-school-lesson="{fragment}" aria-label="クイズ" data-t="quiz">'
-                     f'<h4>{escape(quiz["question"])}</h4>{hint}<div class="ui-quiz-choices" hidden>{choices}</div>'
-                     '<p class="ui-quiz-result" role="status"></p>'
-                     f'<details class="ui-quiz-static"><summary>選択肢と解説</summary><ol>{fallback}</ol>'
-                     f'<p>正解: {escape(quiz["choices"][quiz["answer"]])}。{escape(quiz["explain"])}</p></details></section>')
+        # PSWB grades the attempt; World owns durable mastery, rewards and the bag.
+        study_id = "world-" + hashlib.sha256(fragment.encode("utf-8")).hexdigest()[:24]
+        spec = {"id": study_id, "title": "🧩 クイズ", "questions": [
+            {key: quiz[key] for key in ("question", "choices", "answer", "explain", "hint") if key in quiz}
+        ]}
+        parts.append(f'<div class="ui-world-quiz" data-world-quiz-id="{fragment}">'
+                     + study_html(spec) + '<p class="ui-world-quiz-mastery" role="status"></p></div>')
     if link := node.get("link"):
         parts.append(f'<p class="ui-study-link"><a href="{escape(link["href"], quote=True)}">{escape(link["label"])}</a></p>')
     if talk := node.get("talk"):
@@ -91,15 +89,19 @@ EDUCATION_CSS = r"""
 .ui-talk{position:absolute;inset:auto 8px 60px;z-index:8;max-width:42rem;margin-inline:auto;padding:10px 12px;border:2px solid var(--ui-accent);border-radius:var(--ui-radius);background:var(--ui-panel);color:var(--ui-fg);box-shadow:0 2px 12px #0004;max-height:min(42vh,260px);overflow:auto}
 .ui-talk[hidden],.ui-study-toast[hidden]{display:none}
 .ui-talk p{margin:.4rem 0;line-height:1.5}.ui-talk-page{float:right;font-size:.8rem}.ui-talk-buttons{display:flex;gap:.5rem;flex-wrap:wrap}
-.ui-talk button,.ui-quiz button,[data-study-talk]{min-height:44px;white-space:normal;text-align:start}
+.ui-talk button,[data-study-talk]{min-height:44px;white-space:normal;text-align:start}
 .ui-talk button{padding:.35rem .7rem}.ui-study-toast{position:absolute;inset:8px 56px auto 8px;z-index:7;pointer-events:none;padding:8px 12px;border:1px solid var(--ui-border);border-radius:var(--ui-radius);background:var(--ui-panel);color:var(--ui-fg);font-size:.9rem;line-height:1.5}
 .ui-world:has(.ui-sheet-item[data-open],.ui-world-menu[open]) .ui-study-toast{display:none}
 .ui-world-progress{min-width:0}.ui-world-progress h3{margin:.3rem 0}.ui-world-rank{font-weight:bold}.ui-world-quests a[data-done]{opacity:.8}
-.ui-quiz{padding:.5rem 0}.ui-quiz h4{margin:.35rem 0}.ui-quiz-choices{display:grid;gap:.35rem}.ui-quiz-choices[hidden]{display:none}
-.ui-quiz-result{margin:.4rem 0}.ui-quiz[data-solved] .ui-quiz-result{border-inline-start:3px solid var(--ui-accent);padding-inline-start:.5rem}
+.ui-world-quiz{min-width:0;padding:.25rem 0}.ui-world-quiz-mastery{margin:.35rem 0}
+.ui-world-quiz[data-solved] .ui-world-quiz-mastery{border-inline-start:3px solid var(--ui-accent);padding-inline-start:.5rem}
 .ui-spot[data-collected]{opacity:.45}.ui-spot[data-opened]{outline:2px solid var(--ui-accent)}
 @media(max-height:450px){.ui-talk{bottom:48px;padding:6px;max-height:45vh}}
-"""
+""" + study_css()
+
+
+# Shared PSWB modules are included once per document, before the World behavior.
+STUDY_JS = js_source("busy.js") + "\n" + js_source("study.js")
 
 
 EDUCATION_JS = r"""
@@ -153,10 +155,10 @@ export function bindWorldEducation(el){
   }
   if(node.talk?.contact!==false&&node.talk)showTalk(id,null,details(id));
  };
- const quizBox=id=>el.querySelector('.ui-quiz[data-quiz-id="'+CSS.escape(id)+'"]');
- const paintQuiz=id=>{const box=quizBox(id);if(!box)return;const solved=done.has(id);box.toggleAttribute('data-solved',solved);
-  for(const button of box.querySelectorAll('[data-quiz-choice]'))button.disabled=solved;
-  if(solved)box.querySelector('.ui-quiz-result').textContent='✅ 正解。'+nodes[id].quiz.explain;};
+ const quizBox=id=>el.querySelector('.ui-world-quiz[data-world-quiz-id="'+CSS.escape(id)+'"]');
+ const paintQuiz=id=>{const box=quizBox(id);if(!box)return;
+  const solved=done.has(id);box.toggleAttribute('data-solved',solved);
+  box.querySelector('.ui-world-quiz-mastery').textContent=solved?'✅ 達成済み。再挑戦しても経験値は増えません。':'';};
  function render(){
   credit();syncScope();const value=points(),percent=maximum?Math.floor(value*100/maximum):0;
   const rank=percent>=100?5:percent>=75?4:percent>=50?3:percent>=25?2:value>0?1:0;
@@ -173,11 +175,23 @@ export function bindWorldEducation(el){
  el.education={state,claimed,done,lessons,active};
  el.addEventListener('world-before-take',event=>{if(!event.detail.on||!items.has(event.detail.id))return;const reason=gate(event.detail.id),notice=document.getElementById(event.detail.id)?.querySelector('.ui-study-notice');if(notice)notice.textContent=reason;if(reason){event.preventDefault();toast(reason)}});
  el.addEventListener('world-bag-change',()=>{let changed=false;for(const id of items)if(api.bag.has(id)&&!claimed.has(id)){claimed.add(id);changed=true;}if(changed)persist();render();});
+ // An attempt is not mastery; only a correct PSWB grade can enter World's ledger.
+ el.addEventListener('ui-study-graded',event=>{
+  if(!active())return;
+  const set=event.target;if(!set.matches?.('[data-ui-study]'))return;
+  const box=set.closest('.ui-world-quiz');if(!box||!el.contains(box))return;
+  const id=box.dataset.worldQuizId,quiz=nodes[id]?.quiz,grade=event.detail;
+  if(!quiz||!quizzes.has(id)||done.has(id)||!grade||grade.id!==set.id.slice('ui-study-'.length)||
+     grade.correct!==1||grade.wrong!==0||grade.unanswered!==0||!Array.isArray(grade.answers)||grade.answers.length!==1)return;
+  const answer=grade.answers[0];
+  if(answer.index!==0||answer.choice!==quiz.answer||answer.state!=='correct')return;
+  done.add(id);persist();
+  if(nodes[id].item?.kind==='chest'&&!gate(id))api.bag.take(id,true);
+  render();toast('🧩 正解！ +'+(quiz.xp??25)+' EXP');
+ });
  el.addEventListener('click',event=>{
-  const button=event.target.closest('[data-quiz-choice]');if(button){if(!active())return;const box=button.closest('.ui-quiz'),id=box.dataset.quizId,quiz=nodes[id]?.quiz;if(!quiz||done.has(id))return;
-   if(Number(button.dataset.quizChoice)!==quiz.answer){box.querySelector('.ui-quiz-result').textContent='もう一度考えてみよう。'+(quiz.hint||'');return;}
-   done.add(id);persist();if(nodes[id].item?.kind==='chest'&&!gate(id))api.bag.take(id,true);render();toast('🧩 正解！ +'+(quiz.xp??25)+' EXP');return;}
-  const buttonTalk=event.target.closest('[data-study-talk]');if(buttonTalk&&active()){api.close();showTalk(buttonTalk.dataset.studyTalk);}
+  const buttonTalk=event.target.closest('[data-study-talk]');
+  if(buttonTalk&&active()){api.close();showTalk(buttonTalk.dataset.studyTalk);}
  });
  el.addEventListener('toggle',event=>{const answer=event.target;if(!answer.open||!answer.hasAttribute('data-school-answer')||!active())return;
   const id=answer.dataset.schoolAnswer;if(!lessons.has(id)){lessons.add(id);persist();render();}},true);
@@ -206,7 +220,6 @@ export function bindWorldEducation(el){
   if(blocked){lastContact=hit;hideTalk();return;}
   if(hit!==lastContact){hideTalk();lastContact=hit;if(hit)contact(hit);}
  });
- for(const box of el.querySelectorAll('.ui-quiz')){box.querySelector('.ui-quiz-static').hidden=true;box.querySelector('.ui-quiz-choices').hidden=false;}
  for(const button of el.querySelectorAll('[data-study-talk]'))button.hidden=false;
  render();return el;
 }
