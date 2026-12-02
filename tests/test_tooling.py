@@ -586,8 +586,10 @@ def test_model_only_provider_routes_composition_to_the_music_view():
     tools, music = "tools/browser-tools/index.html", "tools/#listen"
     panel = b'<details class="ui-panel listen-preview"></details>'
     panels = {
-        tools: (b'<script type="application/json" id="workbench-shell">{"fixture":"package"}</script>'
-                b'<a href="#composition">Music</a><section id="composition" data-ironmate-composition></section>', 'Ironmate'),
+        "tools/slide-studio/index.html": (
+            b'<script type="application/json" id="workbench-shell">{"fixture":"package"}</script>', 'Ironmate'),
+        tools: (b'<a href="#composition">Music</a>'
+                b'<section id="composition" data-ironmate-composition></section>', 'Ironmate'),
         music: (b'<body>' + panel + b'</body>', None),
     }
     assert attach_music_view(panels)
