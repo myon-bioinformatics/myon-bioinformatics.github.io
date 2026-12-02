@@ -1454,6 +1454,7 @@ def generate(root: Path = ROOT, ui=None, commit: str | None = None) -> dict[str,
     if ui is None:
         import pysaiyanweboo as ui
     result = render(ui)                         # 🔒 what the pinned generator writes: locked by hash
+    print('TEMP-PSWB-ASSET-DIGEST', json.dumps({key: hashlib.sha256(data).hexdigest() for key, data in result.items()}, sort_keys=True), flush=True)
     if set(lock['outputs']) != set(result):
         raise ValueError('generated output paths differ from the shared assets')
     for target, data in result.items():
