@@ -831,7 +831,11 @@ def test_village_items_work_in_cities_and_on_hero(site, browser):
           form.elements.y.value=parseInt(fire.style.top)+0.5*t;
           form.requestSubmit();
         }""")
-        cities.locator('[data-step="1,0"]').evaluate('b=>b.click()')
+        floor.evaluate("""f=>{
+          const t=+f.dataset.tile,form=f.closest('[data-ui-world]').querySelector('.ui-world-walk');
+          form.elements.x.value=parseFloat(form.elements.x.value)+t;
+          form.requestSubmit();
+        }""")
         water.click()
         expect(fires).to_have_count(count - 1)
         hud = cities.locator('[data-rescue-fires]')

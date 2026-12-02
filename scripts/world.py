@@ -2888,9 +2888,6 @@ def _shell_html(world: dict[str, Any], *, head: str, radios: str, view: str, tai
                     bag +
                     (icon("progress", "🏆", _wt("progress"), education_progress(world), hidden=True) if world.get("education") else "") +
                     icon("settings", "⚙️", _wt("settings"), settings, hidden=True))
-    steps = "".join(f'<button type="button" data-step="{d}" {_wt(k)}>{g}</button>'
-                    for d, k, g in (("0,-1", "up", "▲"), ("-1,0", "left", "◀"), ("1,0", "right", "▶"), ("0,1", "down", "▼")))
-    dpad = f'<div class="ui-world-dpad ui-world-grid-only" role="group" data-overlay {_wt("move")} hidden>{steps}</div>' if tiled and playable else ""
     foot = (f'<footer class="ui-world-foot"><nav class="ui-world-bar">{floor_labels}</nav>'
             f'<label class="ui-world-goto-wrap">🛗 <select class="ui-world-goto" {_wt("floor")}>' +
             "".join(f'<option value="{f["id"]}"{" selected" if i == 0 else ""}>{escape(f["label"])}</option>' for i, f in enumerate(floors)) +
@@ -2900,7 +2897,7 @@ def _shell_html(world: dict[str, Any], *, head: str, radios: str, view: str, tai
     detective_hud = _detective_hud_html(world.get("detective"), floors)
     toolbar = "div" if embedded else "header"
     return (f'{head}{radios}<{toolbar} class="ui-world-head">{_board_html(world["board"])}<nav class="ui-world-tools">{header_tools}</nav></{toolbar}>'
-            f'{rpg_hud}{rescue_hud}{detective_hud}<div class="ui-world-body">{view}{dpad}<div class="ui-world-side">{side}</div></div>{foot}{tail}')
+            f'{rpg_hud}{rescue_hud}{detective_hud}<div class="ui-world-body">{view}<div class="ui-world-side">{side}</div></div>{foot}{tail}')
 
 
 def _map_html(world: dict[str, Any], *, embedded: bool = False) -> str:
@@ -3077,14 +3074,9 @@ _WORLD_CSS = (
     ".ui-world-goto-wrap{display:none;align-items:center;gap:8px;flex:1}.ui-world[data-js] .ui-world-goto-wrap{display:flex}.ui-world[data-js] .ui-world-foot .ui-world-bar{display:none}"
     ".ui-world-goto{flex:1;min-width:0;max-width:384px;min-height:40px;font:inherit;color:var(--ui-fg);background:var(--ui-bg);border:1px solid var(--ui-border);border-radius:var(--ui-radius)}"
     ".ui-world[data-shell] .ui-sheet{z-index:3;right:80px;bottom:calc(var(--ui-world-foot) + 8px)}.ui-world[data-shell]:not(:has(.ui-world-foot)) .ui-sheet{bottom:8px}"
-    # Controls drawn over the map (data-overlay: the pad) share one opacity, --ui-overlay-alpha, that 🫥 in ⚙️ sets from .2 to 1.
-    ".ui-world-body>.ui-world-dpad{position:absolute;left:8px;bottom:8px;z-index:1}.ui-world [data-overlay]{opacity:var(--ui-overlay-alpha,.9)}.ui-world-dpad[hidden]{display:none}"
+    # Controls drawn over the map (data-overlay) share one opacity, --ui-overlay-alpha, that 🫥 in ⚙️ sets from .2 to 1.
+    ".ui-world [data-overlay]{opacity:var(--ui-overlay-alpha,.9)}"
     ".ui-world-zoom,.ui-world-alpha{display:inline-flex;align-items:center;gap:8px}.ui-world-alpha input{width:96px;accent-color:var(--ui-accent)}"
-    ".ui-world-dpad{display:grid;grid-template-columns:repeat(3,48px);grid-auto-rows:48px;gap:8px}"
-    ".ui-world-dpad button{min-width:48px;min-height:48px;font-size:1.25rem;line-height:1;border:1px solid var(--ui-border);background:var(--ui-panel);"
-    "color:var(--ui-fg);border-radius:var(--ui-radius);cursor:pointer;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:none}"
-    ".ui-world-dpad [data-step=\"0,-1\"]{grid-column:2}.ui-world-dpad [data-step=\"-1,0\"]{grid-column:1;grid-row:2}"
-    ".ui-world-dpad [data-step=\"1,0\"]{grid-column:3;grid-row:2}.ui-world-dpad [data-step=\"0,1\"]{grid-column:2;grid-row:3}"
     ".ui-world-pick{position:absolute;inset:0;z-index:3;display:flex;padding:16px;overflow:auto;background:color-mix(in srgb,var(--ui-bg) 90%,transparent)}"
     ".ui-world-pick[hidden]{display:none}"
     ".ui-world-pick>div{margin:auto;max-width:384px;width:100%;box-sizing:border-box;text-align:center;border:1px solid var(--ui-border);"
@@ -3314,13 +3306,9 @@ function bindPlayer(el,floor,onMove){
   if(dx||dy)s.player.dataset.facing=Math.abs(dx)>Math.abs(dy)?(dx>0?'east':'west'):(dy>0?'south':'north');
   s.player.style.setProperty('--px',p[0]);s.player.style.setProperty('--py',p[1]);return p};
  const walk=(x,y)=>{const s=states.get(floor());if(!s||![x,y].every(Number.isFinite))return;const t=time(),a=routeSample(s.own,t);s.own=motionRoute(s.grid?gridRoute(s.grid.rows,s.grid.tile,a,[x,y]):[a,[x,y]],t,s.speed,s.w,s.h);const end=s.own[s.own.length-1].to;if(reduced.matches)s.own=motionRoute([end,end],t,s.speed,s.w,s.h);s.player.style.setProperty('--walk',s.own.reduce((n,g)=>n+g.duration,0)+'s');s.player.dataset.targetX=end[0];s.player.dataset.targetY=end[1];place(s,t);};
- // One tile in a direction (arrow keys, WASD, the on-screen pad); false on a floor without a grid, true otherwise (a wall just stops).
+ // One tile in a direction (arrow keys, WASD); false on a floor without a grid, true otherwise (a wall just stops).
  walk.step=(dx,dy)=>{const s=states.get(floor());if(!s||!s.grid)return false;const{rows,tile}=s.grid,p=routeSample(s.own,time()),cx=Math.floor(p[0]/tile)+dx,cy=Math.floor(p[1]/tile)+dy;if(rows[cy]?.[cx]==="0")walk((cx+.5)*tile,(cy+.5)*tile);return true};
  walk.where=()=>{const s=states.get(floor());return s&&routeSample(s.own,time())};
- for(const b of el.querySelectorAll('[data-step]')){const[dx,dy]=b.dataset.step.split(',').map(Number);let timer=0;const stop=()=>{clearInterval(timer);timer=0};
-  b.addEventListener('pointerdown',e=>{e.preventDefault();walk.step(dx,dy);stop();const s=states.get(floor());timer=setInterval(()=>walk.step(dx,dy),s&&s.grid?Math.max(40,500*s.grid.tile/s.speed):160)});
-  for(const n of['pointerup','pointercancel','pointerleave'])b.addEventListener(n,stop);
-  b.addEventListener('click',e=>{if(e.detail===0)walk.step(dx,dy)})}
  button.addEventListener('click',()=>{freeze();paused=!paused;el.toggleAttribute('data-motion-paused',paused);button.setAttribute('aria-pressed',String(paused));button.textContent=paused?(button.dataset.resume||'動きを再開'):(button.dataset.pause||'動きを停止');});
  let wasReduced=reduced.matches;
  reduced.addEventListener('change',()=>{if(!wasReduced&&!paused)elapsed=Math.min(1e9,elapsed+(performance.now()-base)/1000);base=performance.now();wasReduced=reduced.matches;for(const s of states.values())place(s,time());});
@@ -4706,7 +4694,6 @@ export function bindWorldRpg(el){
   }
   if(["ArrowUp","ArrowDown","ArrowLeft","ArrowRight","w","a","s","d"].includes(e.key.length>1?e.key:e.key.toLowerCase()))goTarget=null;
  },true);
- el.addEventListener("pointerdown",e=>{if(e.target.closest("[data-step]"))goTarget=null},true);
  el.addEventListener("change",e=>{
   // A card met on one floor does not follow the hero to another (🛗, a link or the shell's route moved the floor under it).
   if(e.target.name&&e.target.name.endsWith("-floor")){if(!overlay.hidden)closeModal();syncActive();if(active())state.visitedFloors.add(e.target.value);lastContactId="";checkQuests()}
@@ -5480,7 +5467,7 @@ export function bindWorldRescue(el){
  let lastContact="",prevPx=null,prevPy=null,spotWalk=false;
  el.addEventListener("click",e=>{
   if(e.target.closest(".ui-spot,.ui-world-spots a"))spotWalk=true;
-  if(e.target.closest(".ui-world-go,[data-step]"))spotWalk=false;
+  if(e.target.closest(".ui-world-go"))spotWalk=false;
  },true);
  el.addEventListener("keydown",e=>{
   if(["ArrowUp","ArrowDown","ArrowLeft","ArrowRight","w","a","s","d"].includes(e.key.length>1?e.key:e.key.toLowerCase()))spotWalk=false;
@@ -6932,7 +6919,7 @@ def _overworld_spec() -> dict[str, Any]:
                     "speaker": "案内猫ミョン", "emoji": "🐱", "on_contact": True,
                     "greeting": "にゃーん！ ようこそ『はじまりの村』へ！ まずは基本の歩き方をお伝えしますにゃ。",
                     "lines": [
-                        "矢印キー / WASD / 画面下の十字ボタンで歩けます。村人(🐱👴🔬)や落ちもの(🌿💧)、宝箱(🎁)、魔物(🟢🦇👾)に近づくとイベントが始まるにゃ！",
+                        "矢印キー / WASD で歩けます。村人(🐱👴🔬)や落ちもの(🌿💧)、宝箱(🎁)、魔物(🟢🦇👾)はクリックでも近づけます。近づくとイベントが始まるにゃ！",
                         "上の『📜』ボタンでクエスト・実績・図鑑・装備を確認できますにゃ。まずは道ばたの🌿やくそうや🎁はじまりの剣を探してみよう！",
                     ],
                 },
@@ -8016,14 +8003,6 @@ def key(page, cam, name, repeat_ms=0):
     cam.hold(300)
 
 
-def pad(page, cam, step, ms):
-    """The on-screen pad: press and hold one arrow button."""
-    page.dispatch_event(f'[data-step="{step}"]', "pointerdown")
-    cam.hold(ms)
-    page.dispatch_event(f'[data-step="{step}"]', "pointerup")
-    cam.hold(300)
-
-
 def more(page, cam, name="more", ms=700):
     """Open a menu: ``settings`` is the header's ⚙️ (pause, change emoji, language), ``favorites`` the header's ⭐, ``spots`` the side's ☰
     list of places and ``more`` the side's ⋯ (walk to X/Y, find myself)."""
@@ -8088,15 +8067,15 @@ def _tap(page, cam, tmp):
 
 @scene("phone", width=360, height=640, touch=True)
 def _phone(page, cam, tmp):
-    """A phone: tap a character, walk with the on-screen pad, drag the map away and come back with 自分の場所."""
+    """A phone: tap a character, walk with the arrow keys, drag the map away and come back with 自分の場所."""
     cam.hold(900)
     page.tap('[data-emoji="🐶"]')
     cam.until(PICKED)
     cam.hold(700)
-    pad(page, cam, "0,-1", 1400)
-    pad(page, cam, "-1,0", 400)
-    pad(page, cam, "0,-1", 2400)
-    pad(page, cam, "1,0", 700)
+    key(page, cam, "ArrowUp", 1400)
+    key(page, cam, "ArrowLeft", 400)
+    key(page, cam, "ArrowUp", 2400)
+    key(page, cam, "ArrowRight", 700)
     left, top, width, height = page.eval_on_selector(".ui-world-view", "e => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.width, r.height] }")
     page.mouse.move(left + width / 2, top + height / 2)
     page.mouse.down()
@@ -8115,7 +8094,7 @@ def _menu(page, cam, tmp):
     """The side menu: the ☰ list shows an arrow from you to each place; tap one and the arrow turns to 📍 as you arrive."""
     choose(page, "🐱")
     cam.hold(500)
-    pad(page, cam, "0,-1", 900)
+    key(page, cam, "ArrowUp", 900)
     more(page, cam, "spots", 1800)
     page.click('.ui-world-spots a[href="#school-spot-classroom-board"]')
     cam.until(SETTLED)
