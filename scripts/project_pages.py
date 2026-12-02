@@ -1152,7 +1152,7 @@ _FORWARD_ONLY = re.compile(r'<meta\s+http-equiv=["\']?refresh', re.IGNORECASE)  
 
 def tool_builds() -> dict[tuple[str, tuple[str, ...]], dict[str, str]]:
     """🧰 What the 🧰 Tools cards build from other repositories (each card's ``build``): (repository, run) → {page: card id}, one
-    build for the cards that share one (Ironmate's editor and browser tools), each placed at tools/<id>/."""
+    build for the cards that share one, each placed at tools/<id>/."""
     builds = {}
     for card in _front_module().PORTAL:
         if 'build' in card:
@@ -1163,10 +1163,10 @@ def tool_builds() -> dict[tuple[str, tuple[str, ...]], dict[str, str]]:
 
 def place_built(built: Path, routes: dict[str, str], mapped: Path) -> set[str]:
     """🧰 Place a repository's built site under ``mapped``: each file goes to the folder of the longest ``routes`` prefix it is under
-    (``{'': 'tools/slide-studio/', 'tools/': 'tools/browser-tools/'}``), and the links between them, a web manifest's shortcuts and
+    (``{'': 'tools/slide-studio/', 'tools/': 'tools/other/'}``), and the links between them, a web manifest's shortcuts and
     scope follow the move. Returns the routes the build has no page (index.html) for: their files stay with the route above, so the
     others are placed (⏸ for that card only); a page that only forwards (meta refresh) is left out, and so is a page no card names
-    (a second address of the same tool: Ironmate's slides/): the site publishes two pages, so a link to it leads to its card's."""
+    (a second address of the same tool, or one no card took: Ironmate's slides/ and tools/): a link to it leads to its card's."""
     if '' not in routes:
         raise ValueError('a build places its root somewhere (routes has "")')
     missing = {page for page in routes if not (built / page / 'index.html').is_file()}
@@ -1377,12 +1377,6 @@ def render_pages(ui, root: Path = ROOT) -> dict[str, bytes]:
 
 # ── 🧰 One screen: every tool is a #panel of tools/index.html, under one header, one foot and one ⚙️ ──
 SHELL_PAGE = 'tools/index.html'
-# The heading comes from the functional card. This provider wordmark duplicates
-# the adjacent link to the editor; the downloadable logo assets are retained.
-_IRONMATE_WORDMARK = re.compile(
-    r'(<header>\s*)<a class="brand" href="\.\./slide-studio/"><img src="\.\./slide-studio/brand/heatmap\.svg"[^>]*>'
-    r'\s*IRONMATE\s*</a>\s*'
-)
 
 
 def _ironmate_frame_csp(page: str) -> str:
@@ -1411,17 +1405,6 @@ def render_shell(ui, panels: dict[str, tuple[bytes | None, str | None]], samples
         page, place = data and data.decode('utf-8'), places.get(f'../tools/#{ui.view_name(source, SHELL_PAGE)}', {})
         if page and repository == 'myon-bioinformatics/Ironmate':
             page = _ironmate_frame_csp(page)
-        if page and source == 'tools/browser-tools/index.html':
-            # Omit the standalone contact sheet before views discovers the frame's hash routes.
-            page = re.sub(r'(?:<p id="message"[^>]*></p>\s*)?<section id="digest">.*?</section>', '', page, count=1, flags=re.S)
-            page = re.sub(r'<tr>\s*<td>[^<]*</td>\s*<td><a href="#digest">[^<]*</a></td>\s*<td>[^<]*</td>\s*</tr>', '', page)
-            page = re.sub(r'<a href="#digest">[^<]*</a\s*>', '', page)
-            page = _IRONMATE_WORDMARK.sub(r'\g<1>', page, count=1)
-            page = re.sub(r'(<a href="\.\./slide-studio/">)Image Studio ↗(?=</a\s*>)',
-                          r'\g<1>📽️ 画像・スライド工房で編集 ↗', page, count=1)
-            if '📽️ 画像・スライド工房で編集 ↗' not in page:
-                page = page.replace('<div class="jump">', '<div class="jump">'
-                                    '<a target="_top" href="/tools/#slide-studio">📽️ 画像・スライド工房で編集 ↗</a>', 1)
         if page and source == 'tools/heatmap/index.html':
             page = page.replace('href="https://myon-bioinformatics.github.io/tools/#image-studio"',
                                 'href="#slide-studio"')                 # the same screen's view (a link that also works off the site's root)
@@ -1483,7 +1466,7 @@ def build(output: Path, root: Path = ROOT) -> None:
     panels = {**own, **tool_panels(output, root)}
     music = load_module("publish_composition", "scripts/publish_composition.py")
     if music.attach_music_view(panels):
-        payload["tools/browser-tools/audition.mjs"] = music.audition_js().encode()
+        payload[music.PLAYER] = music.audition_js().encode()
     payload[SHELL_PAGE] = render_shell(ui, panels, samples)
     for name, data in payload.items():
         path = output / name

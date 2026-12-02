@@ -111,16 +111,14 @@ jobs:
           PORTFOLIO_STUDIO_PREVIEW_ORIGIN: http://127.0.0.1:8000
         run: uv run --locked --only-group pages python scripts/project_pages.py --stage _site
 
-      - name: Require both Ironmate panels in the Pages artifact
+      - name: Require the Ironmate Slide Studio in the Pages artifact
         run: |
           python3 -S - <<'PY_GATE'
           import json
           from pathlib import Path
           receipt = json.loads(Path('_site/media/tools/receipt.json').read_text())
-          needed = {'slide-studio', 'browser-tools'}
-          missing = needed - set(receipt['made'])
-          if missing:
-              raise SystemExit(f'Ironmate tools were not generated: {sorted(missing)} ({receipt["failed"]})')
+          if 'slide-studio' not in receipt['made']:
+              raise SystemExit(f'Ironmate Slide Studio was not generated ({receipt["failed"]})')
           PY_GATE
 
       - name: Read the pinned PSWB build revision
@@ -237,8 +235,8 @@ jobs:
               return page;
             };
             const studio = await studioOf(page);
-            await page.waitForFunction(() => document.title === '🎵 音楽工房');
-            assert.equal(await studio.locator('#listen-lab > h1').innerText(), '🎵 音楽工房');
+            await page.waitForFunction(() => document.title === '🎵 音楽スタジオ');
+            assert.equal(await studio.locator('#listen-lab > h1').innerText(), '🎵 音楽スタジオ');
             await studio.locator('#song-parts').fill('A = I\nB = V');
             await studio.locator('#song-order').fill('B A B');
             const response = page.waitForResponse(r => r.url().endsWith('/tools/vendor/tone-studio.min.js'));

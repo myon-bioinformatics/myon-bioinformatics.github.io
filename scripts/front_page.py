@@ -19,8 +19,6 @@ _services = json.loads((Path(__file__).resolve().parents[1] / 'services.json').r
 _site_url = _services['portfolio']['pages']['url']
 
 
-# 🧰 Ironmate builds its three studios at once (``image_studio.py --build-site``): each card is the page under its own folder.
-_IRONMATE = {'repository': 'myon-bioinformatics/Ironmate', 'run': ('image_studio.py', '--build-site', '{out}')}
 # 🧰 Tools: one card per tool (a #panel of tools/index.html, or a page elsewhere), practical tools only. Its ``title`` (emoji, then
 # Japanese) is the tool's one name: the card, 🚪, the screen's 🏠 list and its tab. ``text`` (70 characters at most) says what it does,
 # on the card and on the screen's board while it is open. ``links``: the first opens it (without ``links``, 開く → its #panel,
@@ -67,13 +65,8 @@ PORTAL = [
  {'title': '📽️ 画像・スライド工房', 'id': 'slide-studio',
   'text': '画像とスライドを1画面で編集。ヒートマップのシーン JSON を取り込み、PNG・SVG・PPTX に出力。',
   'words': {'画像・スライド工房': ['Image & slide studio', 'Atelier image et diapositive', 'Taller de imágenes y diapositivas', 'Estúdio de imagens e slides', 'استوديو الصور والشرائح', '图像和幻灯片工坊', 'Студия изображений и слайдов', 'Studio gambar dan slide', 'Bild- und Folienstudio', 'Studio ya picha na slaidi']},
-  'from': ('Ironmate',),
-  'build': {**_IRONMATE, 'page': ''}},
- {'title': '🎨 ブラウザ道具', 'id': 'browser-tools',
-  'text': '画像・スライド工房への入口、CLI対応表、ロゴ素材。',
-  'words': {'ブラウザ道具': ['Browser tools', 'Outils du navigateur', 'Herramientas del navegador', 'Ferramentas do navegador', 'أدوات المتصفح', '浏览器工具', 'Инструменты браузера', 'Alat peramban', 'Browser-Werkzeuge', 'Zana za kivinjari']},
-  'from': ('Ironmate',),
-  'build': {**_IRONMATE, 'page': 'tools/'}},
+  'from': ('Ironmate',),      # 🧰 its editor only: the build's tools/ page is no card (🎵 the music studio took its place)
+  'build': {'repository': 'myon-bioinformatics/Ironmate', 'run': ('image_studio.py', '--build-site', '{out}')}},
  {'title': '🌡️ ヒートマップ', 'id': 'heatmap',
   'text': '数値行列か Plotly の heatmap を貼って描き、SVG・PNG・シーン JSON に。シーンは画像・スライド工房で編集できる。',
   'words': {'ヒートマップ': ['Heatmap', 'Carte de chaleur', 'Mapa de calor', 'Mapa de calor', 'خريطة حرارية', '热图', 'Тепловая карта', 'Peta panas', 'Heatmap', 'Ramani ya joto'], '画像・スライド工房で編集': ['Edit in the image & slide studio', 'Modifier dans l’atelier image et diapositive', 'Editar en el taller de imágenes y diapositivas', 'Editar no estúdio de imagens e slides', 'حرّر في استوديو الصور والشرائح', '在图像和幻灯片工坊中编辑', 'Редактировать в студии изображений и слайдов', 'Edit di studio gambar dan slide', 'Im Bild- und Folienstudio bearbeiten', 'Hariri katika studio ya picha na slaidi']},
@@ -106,9 +99,9 @@ PORTAL = [
   'text': 'どのリポジトリがどのファイルを写して使うか。vendor.lock.json と Aoi の subtree から公開ごとに描き直す。',
   'words': {'リポジトリ地図': ['Repository map', 'Carte des dépôts', 'Mapa de repositorios', 'Mapa de repositórios', 'خريطة المستودعات', '仓库地图', 'Карта репозиториев', 'Peta repositori', 'Repository-Karte', 'Ramani ya hazina']},
   'make': 'render_map', 'record': 'record_map'},
- {'title': '🎵 音楽工房', 'id': 'listen',
+ {'title': '🎵 音楽スタジオ', 'id': 'listen',
   'text': '歌詞・コード進行・曲順を組んで作曲。4 種の試験音を無加工・LPF・HPF・BPF で聴き比べる。',
-  'words': {'音楽工房': ['Music studio', 'Studio de musique', 'Estudio de música', 'Estúdio de música', 'استوديو الموسيقى', '音乐工坊', 'Музыкальная студия', 'Studio musik', 'Musikstudio', 'Studio ya muziki']},
+  'words': {'音楽スタジオ': ['Music studio', 'Studio de musique', 'Estudio de música', 'Estúdio de música', 'استوديو الموسيقى', '音乐工作室', 'Музыкальная студия', 'Studio musik', 'Musikstudio', 'Studio ya muziki']},
   'from': ('SakAnalytics', 'DRAgoWing'), 'make': 'listen_lab:listen_panel'}]
 PORTAL = [{'links': [('開く →', f"./tools/#{card['id']}")], **card} for card in PORTAL]   # 🔗 開く → its #panel, unless it says
 

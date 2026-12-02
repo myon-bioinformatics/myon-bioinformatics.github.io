@@ -1,11 +1,10 @@
-"""Publish the music editor and Tone.js player around Ironmate’s composition model."""
+"""🎵 The music studio's composer: its editor and Tone.js player, mounted in the listen panel (tools/#listen, #composition)
+around the composition model the retained Slide Studio ships (model.js)."""
 import argparse
-from html import escape, unescape
 from pathlib import Path
 import re
 
-_FRAME = re.compile(r'(<section id="browser-tools"[^>]*><template><iframe[^>]*\bsrcdoc=")([^"]*)(")')
-
+PLAYER = "tools/listen/audition.mjs"   # 🎵 the player beside the card's folder: its ../vendor/ is the screen's tools/vendor/
 
 EDITOR_HTML = """<section id="composition" class="ui-panel" data-music-editor data-ui-records>
   <h2>Tone.js で作曲する</h2>
@@ -35,29 +34,6 @@ EDITOR_HTML = """<section id="composition" class="ui-panel" data-music-editor da
     <button class="ui-button" id="song-arrangement-stop">■ 停止</button>
   </div>
 </section>"""
-
-_LISTEN = re.compile(r'(<section id="listen"[^>]*><template>)(.*?)(</template></section>)', re.DOTALL)
-_LISTEN_ENTRY = ('<main class="ui-page"><a href="#composition">🎵 作曲する・試聴する</a></main>'
-                 '<script>if (location.hash.split("?")[0] === "#listen") location.replace("#composition");</script>')
-
-
-def join_listen(shell):
-    """Put one listen panel after the existing Studio iframe, not in another copy of the Studio."""
-    frame, listen = _FRAME.search(shell), _LISTEN.search(shell)
-    if not frame or not listen or 'id="listen-lab"' not in listen[2]:
-        raise ValueError("The staged Studio needs the generated listen panel")
-    end = frame.end()
-    close = "></iframe></template></section>"
-    if not shell.startswith(close, end):
-        raise ValueError("Unexpected staged Studio frame shape")
-    insert = end + len("></iframe>")
-    # The outer document owns the player and its relative URLs. The Studio's srcdoc and CSP stay untouched.
-    edits = [(insert, insert, listen[2]), (listen.start(2), listen.end(2), _LISTEN_ENTRY)]
-    for start, stop, replacement in sorted(edits, reverse=True):
-        shell = shell[:start] + replacement + shell[stop:]
-    return shell
-
-
 
 def audition_js() -> str:
     """🎵 The audition player (an ES module the editor's page loads): it plays the notes the editor hands it and loads Tone on
@@ -95,7 +71,6 @@ document.addEventListener("studio-audio-play", async ({detail}) => {
 });
 document.getElementById("song-audio").hidden = false;
 
-// Older Ironmate builds already bind their own editor.
 if (document.querySelector("[data-music-editor]")) {
   const model = globalThis.IronmateComposition;
   const $ = id => document.getElementById(id);
@@ -161,8 +136,9 @@ if (document.querySelector("[data-music-editor]")) {
 """
 
 def attach_music_view(panels):
-    """Mount music from the retained Slide Studio model, independent of Browser Tools."""
-    tools, slides, music = "tools/browser-tools/index.html", "tools/slide-studio/index.html", "tools/#listen"
+    """Mount the composer in the music view (``tools/#listen``) from the retained Slide Studio's model; False when either is
+    not staged or the composer is already there."""
+    slides, music = "tools/slide-studio/index.html", "tools/#listen"
     slide, _ = panels.get(slides, (None, None))
     lab, owner = panels.get(music, (None, None))
     # The original listen panel remains after mounting; use the mounted editor as the repeat-call guard.
@@ -176,40 +152,20 @@ def attach_music_view(panels):
     if not metadata:
         raise ValueError("The staged Slide Studio model needs its workbench-shell metadata")
     modules = (metadata[0] + b'<script src="/tools/slide-studio/model.js"></script>'
-               b'<script type="module" src="/tools/browser-tools/audition.mjs"></script>')
-    lab = lab.replace(panel, EDITOR_HTML.encode() + panel, 1).replace(b"</body>", modules + b"</body>", 1)
-    panels[music] = (lab, owner)
-
-    page, repo = panels.get(tools, (None, None))
-    if page:
-        # Ironmate's outgoing page still has an editor. Remove only that duplicate during migration.
-        marker = rb'<section id="composition" data-ironmate-composition>.*?</section>'
-        page = re.sub(marker, b"", page, count=1, flags=re.S)
-        page = page.replace(b'<a href="#composition">', b'<a target="_top" href="/tools/#composition">')
-        panels[tools] = (page, repo)
+               + f'<script type="module" src="/{PLAYER}"></script>'.encode())
+    panels[music] = (lab.replace(panel, EDITOR_HTML.encode() + panel, 1).replace(b"</body>", modules + b"</body>", 1), owner)
     return True
 
 
 def publish(site):
-    """Attach audio to a legacy framed editor, or verify the assets of the native music view."""
-    directory, shell = site / "tools/browser-tools", site / "tools/index.html"
-    html = shell.read_text(encoding="utf-8") if shell.is_file() else ""
-    if 'data-music-editor data-ui-records>' in html:
-        if not (site / "tools/slide-studio/model.js").is_file() or not (directory / "audition.mjs").is_file():
-            raise ValueError("The staged music view needs its model and player")
-        return True
-    frame = _FRAME.search(html)
-    page = unescape(frame[2]) if frame else ""
-    if 'id="song-audio"' not in page:
-        print("⏸ 🎵 Ironmate's arrangement editor is not staged yet: no audition player")
+    """Check the staged music view has what it loads (the Slide Studio's model and the player); ⏸ False when the composer is
+    not mounted (no Slide Studio in this build)."""
+    shell = site / "tools/index.html"
+    if 'data-music-editor data-ui-records>' not in (shell.read_text(encoding="utf-8") if shell.is_file() else ""):
+        print("⏸ 🎵 the composer is not staged (no Slide Studio model in this build)")
         return False
-    (directory / "audition.mjs").write_text(audition_js(), encoding="utf-8")         # 🎵 the player, written from here
-    page = page.replace("</body>", '<script type="module" src="/tools/browser-tools/audition.mjs"></script></body>', 1)
-    # Keep the shared screen's title and listening panel in sync with in-frame navigation.
-    page = re.sub(r'<a href="#(composition|features|brand)">',
-                  r'<a target="_top" href="/tools/#\1">', page)
-    attached = html[:frame.start(2)] + escape(page) + html[frame.end(2):]
-    shell.write_text(join_listen(attached), encoding="utf-8")
+    if not (site / "tools/slide-studio/model.js").is_file() or not (site / PLAYER).is_file():
+        raise ValueError("The staged music view needs its model and player")
     return True
 
 

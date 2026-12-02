@@ -107,7 +107,8 @@ def test_portal_exposes_expected_pages():
     parser.feed((SITE / "index.html").read_text(encoding="utf-8"))
     assert "tools" in parser.ids
     assert EXPECTED_PAGES <= set(parser.links)
-    assert {"./tools/#browser-tools", "./tools/#slide-studio"} <= set(parser.links)   # 🧰 framed #panels, from the site
+    assert {"./tools/#listen", "./tools/#slide-studio"} <= set(parser.links)   # 🧰 #panels of the one screen, from the site
+    assert "./tools/#browser-tools" not in parser.links                          # 🎵 the music studio took that page's place
 
 
 def test_readme_lists_every_card_as_the_cards_say():
@@ -149,7 +150,8 @@ def test_the_service_catalog_names_where_the_cards_place_their_tools():
     """🧰 A card is where its tool is (tools/#<id>, a #panel of the screen); services.json, which other repositories read, names the
     same places, and a relative's shortcut (the heatmap's to 🖼️) is no second door."""
     services = json.loads((ROOT / 'services.json').read_text(encoding='utf-8'))['services']['projects']
-    for project, endpoint, card in (('Ironmate', 'pages', 'slide-studio'), ('Ironmate', 'browserTools', 'browser-tools'), ('Ironmate', 'slides', 'slide-studio')):
+    assert 'browserTools' not in services['Ironmate']                           # 🎵 no card of its own any more
+    for project, endpoint, card in (('Ironmate', 'pages', 'slide-studio'), ('Ironmate', 'slides', 'slide-studio')):
         assert services[project][endpoint]['url'] == f'https://myon-bioinformatics.github.io/tools/#{card}', (project, endpoint)
         assert any(c['id'] == card and c['links'][0][1] == f'./tools/#{card}' for c in PAGES._front_module().PORTAL), card
     doors = [place['href'] for place in PAGES.tools_places('../../')]
@@ -467,7 +469,7 @@ def test_tools_built_from_other_repositories_never_404():
         assert receipt['made'] == [] and 'slide-studio' in receipt['failed'] and kept.read_text(encoding='utf-8') == 'kept'
 
 
-def test_ironmate_publication_relocates_the_unified_editor_and_brand_assets(tmp_path):
+def test_ironmate_publication_places_the_editor_alone_with_its_brand_assets(tmp_path):
     provider, mapped = tmp_path / "provider", tmp_path / "mapped"
     (provider / "tools").mkdir(parents=True)
     (provider / "brand").mkdir()
@@ -488,19 +490,14 @@ def test_ironmate_publication_relocates_the_unified_editor_and_brand_assets(tmp_
     )
     (provider / "brand/heatmap.svg").write_text("<svg/>")
     (provider / "brand/manifest.webmanifest").write_text('{"shortcuts":[{"url":"../"}]}')
-    routes = {"": "tools/slide-studio/", "tools/": "tools/browser-tools/"}
-    assert PAGES.tool_builds()[("myon-bioinformatics/Ironmate", ("image_studio.py", "--build-site", "{out}"))] == {
-        "": "slide-studio", "tools/": "browser-tools",
-    }
-    PAGES.place_built(provider, routes, mapped)
-    studio, browser = (mapped / folder / "index.html" for folder in routes.values())
-    assert 'href="../browser-tools/"' in studio.read_text()
-    assert 'src="studio.js"' in studio.read_text()
-    assert 'href="../slide-studio/"' in browser.read_text(encoding="utf-8")
-    assert not (mapped / "tools/image-studio").exists()
-    assert sorted(p.relative_to(mapped).as_posix() for p in mapped.rglob("*.html")) == [     # is not published: the cards' pages only,
-        "tools/browser-tools/index.html", "tools/slide-studio/index.html"]
-    assert 'href="../slide-studio/">Slides' in browser.read_text(encoding="utf-8")           # and a link to it leads to the card's page
+    routes = {"": "tools/slide-studio/"}                                     # 🧰 one card: the editor. The build's tools/ is no card
+    assert PAGES.tool_builds()[("myon-bioinformatics/Ironmate", ("image_studio.py", "--build-site", "{out}"))] == {"": "slide-studio"}
+    assert PAGES.place_built(provider, routes, mapped) == set()
+    studio = mapped / "tools/slide-studio/index.html"
+    assert 'href="./"' in studio.read_text() and 'src="studio.js"' in studio.read_text()     # a link to tools/ leads to the card's page
+    assert not (mapped / "tools/image-studio").exists() and not (mapped / "tools/browser-tools").exists()
+    assert sorted(p.relative_to(mapped).as_posix() for p in mapped.rglob("*.html")) == [     # the card's page only
+        "tools/slide-studio/index.html"]
     assert (studio.parent / "brand/heatmap.svg").read_text() == "<svg/>"
     assert json.loads((studio.parent / "brand/manifest.webmanifest").read_text()) == {
         "shortcuts": [{"url": "../"}], "scope": "../../",
@@ -508,18 +505,14 @@ def test_ironmate_publication_relocates_the_unified_editor_and_brand_assets(tmp_
     import html
     import pysaiyanweboo as ui
     panels = {
-        "tools/browser-tools/index.html": (browser.read_bytes(), "myon-bioinformatics/Ironmate"),
         "tools/slide-studio/index.html": (studio.read_bytes(), "myon-bioinformatics/Ironmate"),
         "tools/heatmap/index.html": (b'<a href="https://myon-bioinformatics.github.io/tools/#image-studio">heat</a>', None),
     }
     rendered = html.unescape(PAGES.render_shell(ui, panels).decode())
-    assert 'heatmap.svg" download' in rendered and 'class="brand"' not in rendered
-    assert "📽️ 画像・スライド工房で編集 ↗" in rendered
-    assert all(marker not in rendered for marker in ('id="digest"', '#digest', 'id="image-list"', 'id="message"', '画像一覧', '一覧作成'))
-    assert '作曲する' in rendered and '<tr><td>PPTX</td></tr>' in rendered
+    assert 'id="browser-tools"' not in rendered and all(marker not in rendered for marker in ('id="digest"', '#digest', '画像一覧'))
     assert "tools/#image-studio" not in rendered and "data-slide-handoff" not in rendered
     assert 'href="#slide-studio">heat' in rendered
-    out = tmp_path / "site"                                              # 🧩 a build that no longer makes one card's page: that card only is ⏸
+    out = tmp_path / "site"                                              # 🧩 a build with the editor alone is the whole card
     checkout = tmp_path / "checkout"
     checkout.mkdir()
     (checkout / "image_studio.py").write_text(
@@ -527,7 +520,7 @@ def test_ironmate_publication_relocates_the_unified_editor_and_brand_assets(tmp_
         "root.mkdir(parents=True, exist_ok=True)\n"
         "(root / 'index.html').write_text('<main>one editor</main>')\n", encoding="utf-8")
     receipt = PAGES.collect_tools(out, {"myon-bioinformatics/Ironmate": checkout}, {"myon-bioinformatics/Ironmate": "0" * 40})
-    assert receipt["made"] == ["slide-studio"] and receipt["failed"] == {"browser-tools": "no page"}
+    assert receipt["made"] == ["slide-studio"] and receipt["failed"] == {}
     assert "one editor" in (out / "tools/slide-studio/index.html").read_text()
 
 
