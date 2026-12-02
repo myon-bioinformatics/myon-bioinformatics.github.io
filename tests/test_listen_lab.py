@@ -436,7 +436,7 @@ class ListenPanelTests(unittest.TestCase):
         self.assertEqual(card["links"][0], ("開く →", "./tools/#listen"))
         self.assertLessEqual(len(card["text"]), 70)
         self.assertEqual(len(card["words"]["音楽スタジオ"]), 10)
-        self.assertEqual(card["from"], ("SakAnalytics", "DRAgoWing"))
+        self.assertEqual(card["from"], ("SakAnalytics", "DRAgoWing", "PySaiyanWeBoo"))
 
     def test_contrast_ratio_and_themes(self):
         self.assertAlmostEqual(lab.contrast_ratio("#ffffff", "#000000"), 21.0)

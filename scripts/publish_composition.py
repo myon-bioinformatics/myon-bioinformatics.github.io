@@ -1,8 +1,7 @@
-"""🎵 The music studio's composer: its editor and Tone.js player, mounted in the listen panel (tools/#listen, #composition)
-around the composition model the retained Slide Studio ships (model.js)."""
+"""🎵 The music studio's composer: its editor and Tone.js player, mounted in the listen panel (tools/#listen, #composition).
+The song model (parts → order → notes) and the player are PySaiyanWeBoo's studio-audio.js."""
 import argparse
 from pathlib import Path
-import re
 
 PLAYER = "tools/listen/audition.mjs"   # 🎵 the player beside the card's folder: its ../vendor/ is the screen's tools/vendor/
 
@@ -40,7 +39,7 @@ def audition_js() -> str:
     the first play gesture. Written here, in Python, as the site's other scripts are (no .mjs in the repository)."""
     return r"""import {setCurrentItem} from "../vendor/web-ui/js/current-item.js";
 import "../vendor/web-ui/js/records.js";
-import {audioPlan, createAudioPlayer} from "../vendor/web-ui/js/studio-audio.js";
+import {arrangeSong, audioPlan, createAudioPlayer, planSong} from "../vendor/web-ui/js/studio-audio.js";
 
 // PSWB's one player plays the notes the editor hands it (seconds), loads Tone on the first play gesture, and says
 // where it is and when the last note ends; this page only turns that into words and the lit part.
@@ -72,7 +71,6 @@ document.addEventListener("studio-audio-play", async ({detail}) => {
 document.getElementById("song-audio").hidden = false;
 
 if (document.querySelector("[data-music-editor]")) {
-  const model = globalThis.IronmateComposition;
   const $ = id => document.getElementById(id);
   $("song-melody").onclick = () => {
     stop();
@@ -92,7 +90,7 @@ if (document.querySelector("[data-music-editor]")) {
   function updateArrangement() {
     setCurrentItem(songSections, null);
     try {
-      const parts = model.arrangeSong($("song-parts").value, $("song-order").value);
+      const parts = arrangeSong($("song-parts").value, $("song-order").value);
       songSections.replaceChildren(...parts.map(({name}) => {
         const item = document.createElement("li");
         item.textContent = name;
@@ -124,7 +122,7 @@ if (document.querySelector("[data-music-editor]")) {
     try {
       const key = $("song-key").value;
       const bpm = Number($("song-bpm").value);
-      const {notes, starts} = model.planSong(parts, key, bpm);
+      const {notes, starts} = planSong(parts, key, bpm);
       document.dispatchEvent(new CustomEvent("studio-audio-play", { detail: {
         notes,
         report: text => { $("song-status").textContent = text; },
@@ -136,36 +134,29 @@ if (document.querySelector("[data-music-editor]")) {
 """
 
 def attach_music_view(panels):
-    """Mount the composer in the music view (``tools/#listen``) from the retained Slide Studio's model; False when either is
-    not staged or the composer is already there."""
-    slides, music = "tools/slide-studio/index.html", "tools/#listen"
-    slide, _ = panels.get(slides, (None, None))
+    """Mount the composer in the music view (``tools/#listen``); False when that view is not staged or the composer is already
+    there. No other tool's page is read: the model and the player come with PySaiyanWeBoo's modules."""
+    music = "tools/#listen"
     lab, owner = panels.get(music, (None, None))
     # The original listen panel remains after mounting; use the mounted editor as the repeat-call guard.
-    if not slide or not lab or b"data-music-editor data-ui-records>" in lab:
+    if not lab or b"data-music-editor data-ui-records>" in lab:
         return False
     panel = b'<details class="ui-panel listen-preview"'
     if panel not in lab or b"</body>" not in lab:
         raise ValueError("The staged music view needs the listening disclosure and closing body")
-    # The retained Slide Studio model loads its inert package metadata during initialization.
-    metadata = re.search(rb'<script type="application/json" id="workbench-shell">[^<]*</script>', slide)
-    if not metadata:
-        raise ValueError("The staged Slide Studio model needs its workbench-shell metadata")
-    modules = (metadata[0] + b'<script src="/tools/slide-studio/model.js"></script>'
-               + f'<script type="module" src="/{PLAYER}"></script>'.encode())
-    panels[music] = (lab.replace(panel, EDITOR_HTML.encode() + panel, 1).replace(b"</body>", modules + b"</body>", 1), owner)
+    player = f'<script type="module" src="/{PLAYER}"></script>'.encode()
+    panels[music] = (lab.replace(panel, EDITOR_HTML.encode() + panel, 1).replace(b"</body>", player + b"</body>", 1), owner)
     return True
 
 
 def publish(site):
-    """Check the staged music view has what it loads (the Slide Studio's model and the player); ⏸ False when the composer is
-    not mounted (no Slide Studio in this build)."""
+    """Check the staged music view has the player it loads; ⏸ False when the composer is not mounted (no listen panel)."""
     shell = site / "tools/index.html"
     if 'data-music-editor data-ui-records>' not in (shell.read_text(encoding="utf-8") if shell.is_file() else ""):
-        print("⏸ 🎵 the composer is not staged (no Slide Studio model in this build)")
+        print("⏸ 🎵 the composer is not staged (no listen panel in this build)")
         return False
-    if not (site / "tools/slide-studio/model.js").is_file() or not (site / PLAYER).is_file():
-        raise ValueError("The staged music view needs its model and player")
+    if not (site / PLAYER).is_file() or not (site / "tools/vendor/web-ui/js/studio-audio.js").is_file():
+        raise ValueError("The staged music view needs its player and PySaiyanWeBoo's studio-audio.js")
     return True
 
 

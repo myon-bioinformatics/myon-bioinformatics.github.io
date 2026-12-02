@@ -557,36 +557,38 @@ def test_copy_source_rejects_a_symlink_in_the_public_list(tmp_path):
     assert not output.exists()
 
 
-def test_publish_checks_the_staged_music_view_has_its_model_and_player(tmp_path, capsys):
+def test_publish_checks_the_staged_music_view_has_its_player_and_song_model(tmp_path, capsys):
     from scripts.publish_composition import PLAYER, publish
     shell = tmp_path / 'tools/index.html'
     shell.parent.mkdir(parents=True)
     shell.write_text('<section id="listen"><main id="listen-lab"></main></section>', encoding='utf-8')
     assert publish(tmp_path) is False and '⏸' in capsys.readouterr().out          # ⏸ no composer in this build
     shell.write_text('<section id="composition" class="ui-panel" data-music-editor data-ui-records></section>', encoding='utf-8')
-    with pytest.raises(ValueError, match='model and player'):
+    with pytest.raises(ValueError, match='player'):
         publish(tmp_path)
-    for name in ('tools/slide-studio/model.js', PLAYER):
+    for name in ('tools/vendor/web-ui/js/studio-audio.js', PLAYER):
         (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
         (tmp_path / name).write_text('', encoding='utf-8')
     assert PLAYER == 'tools/listen/audition.mjs' and publish(tmp_path) is True
 
 
-def test_the_composer_mounts_in_the_music_view_from_the_slide_studio_model():
-    from scripts.publish_composition import attach_music_view
+def test_the_composer_mounts_in_the_music_view_with_pswbs_song_model():
+    """🎵 The song model is PySaiyanWeBoo's (studio-audio.js arrangeSong / planSong, in the pinned build): the player imports it,
+    and no Slide Studio page is needed."""
+    import pysaiyanweboo as ui
+    from scripts.publish_composition import attach_music_view, audition_js
 
     music = "tools/#listen"
     panel = b'<details class="ui-panel listen-preview"></details>'
-    panels = {
-        "tools/slide-studio/index.html": (
-            b'<script type="application/json" id="workbench-shell">{"fixture":"package"}</script>', 'Ironmate'),
-        music: (b'<body>' + panel + b'</body>', None),
-    }
-    assert attach_music_view(panels) and set(panels) == {"tools/slide-studio/index.html", music}
+    panels = {music: (b'<body>' + panel + b'</body>', None)}
+    assert attach_music_view(panels) and set(panels) == {music}
     lab = panels[music][0]
-    assert lab.index(b'id="song-melody"') < lab.index(panel)
-    assert lab.index(b'workbench-shell') < lab.index(b'/slide-studio/model.js')
-    assert lab.index(b'/slide-studio/model.js') < lab.index(b'/tools/listen/audition.mjs')
-    assert b'data-ui-draft="ironmate-song-lyrics"' in lab
+    assert lab.index(b'id="song-melody"') < lab.index(panel) < lab.index(b'/tools/listen/audition.mjs') < lab.index(b'</body>')
+    assert b'model.js' not in lab and b'workbench-shell' not in lab and b'data-ui-draft="ironmate-song-lyrics"' in lab
     assert not attach_music_view(panels)
-    assert not attach_music_view({music: (b'<body>' + panel + b'</body>', None)})       # ⏸ no Slide Studio: the listen panel alone
+    player = audition_js()
+    assert 'import {arrangeSong, audioPlan, createAudioPlayer, planSong} from "../vendor/web-ui/js/studio-audio.js";' in player
+    assert 'IronmateComposition' not in player
+    source = ui.js_source('studio-audio.js')
+    assert all(f'export function {name}(' in source for name in ('arrangeSong', 'planSong', 'audioPlan', 'createAudioPlayer'))
+    assert [part['name'] for part in ui.song_arrangement('A = I\nB = V', 'B A B')] == ['B', 'A', 'B']
