@@ -46,6 +46,9 @@ jobs:
     timeout-minutes: ${{ github.event_name == 'pull_request' && 30 || 60 }}
     if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
+    env:
+      # Until the standalone Slide Studio producer replaces image_studio.py --build-site.
+      IRONMATE_STUDIO_REV: 4382b25b909743374647ececb90ba53fee980a63
     steps:
       - name: Checkout
         id: checkout
@@ -81,6 +84,14 @@ jobs:
         with:
           node-version: "26"
 
+      - name: Checkout the Ironmate Slide Studio producer
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: myon-bioinformatics/Ironmate
+          ref: ${{ env.IRONMATE_STUDIO_REV }}
+          path: .test-deps/Ironmate
+          persist-credentials: false
+
       # 📼 What each 🧰 Tools card records (its record: 🌊 the flow lab from FFSS and DRAgoWing, 🧠 every vendor.lock.json, 💬 every
       # JSON / JSONL for the chat) and 🧰 the tools the cards build from other repositories (their build), from the default branches,
       # not kept in git. Each is best effort: one that fails says ⏸ (the build below writes its ⏸ panel) and the others still record.
@@ -96,15 +107,6 @@ jobs:
         if: github.event_name != 'pull_request'
         run: uv run --locked --only-group pages python scripts/project_pages.py --output _site
 
-      - name: Checkout the Ironmate preview revision
-        if: github.event_name == 'pull_request'
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: myon-bioinformatics/Ironmate
-          ref: 4382b25b909743374647ececb90ba53fee980a63
-          path: .test-deps/Ironmate
-          persist-credentials: false
-
       - name: Stage the Portfolio preview
         if: github.event_name == 'pull_request'
         env:
@@ -115,10 +117,15 @@ jobs:
         run: |
           python3 -S - <<'PY_GATE'
           import json
+          import os
           from pathlib import Path
           receipt = json.loads(Path('_site/media/tools/receipt.json').read_text())
           if 'slide-studio' not in receipt['made']:
               raise SystemExit(f'Ironmate Slide Studio was not generated ({receipt["failed"]})')
+          actual = receipt['commits'].get('myon-bioinformatics/Ironmate')
+          expected = os.environ['IRONMATE_STUDIO_REV']
+          if actual != expected:
+              raise SystemExit(f'Unexpected Ironmate Slide Studio source: {actual!r}; expected {expected}')
           PY_GATE
 
       - name: Read the pinned PSWB build revision
