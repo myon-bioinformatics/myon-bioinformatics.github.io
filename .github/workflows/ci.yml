@@ -25,7 +25,7 @@ jobs:
           "guides": ["tests/test_osaka_guide.py", "tests/test_world_education.py", "tests/test_world_tokyo.py"],
           "listen": ["scripts/listen_lab.py", "tests/test_listen_lab.py", "vendor/dragowing/dragowing.py", "vendor/dragowing/vendor/tools/stdlib_min/plotly_min.py"],
           "smoke": ["AGENTS.md", "CLAUDE.md", "tests/test_fleet.py"],
-          "studio": ["tests/studio_routes_browser.py"],
+          "studio": ["scripts/publish_slide_studio.py", "tests/studio_routes_browser.py"],
           "tooling": ["scripts/stagehand_tooling_meta.py", "tests/test_tooling.py"],
           "world": ["tests/test_world.py", "tests/world_browser.py"]
         }
@@ -192,12 +192,12 @@ jobs:
       - name: Check the flow lab in Chromium
         if: needs.static.outputs.flow == 'true'
         run: python -m pytest tests/test_flow_lab.py -q
-      - name: Checkout the verified Ironmate Studio source
+      - name: Checkout current Ironmate Office inputs
         if: needs.static.outputs.studio == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/Ironmate
-          ref: 4382b25b909743374647ececb90ba53fee980a63
+          ref: d11316a5d7e9409cb43e3107bcacd3672c5d0f9f
           path: .test-deps/ironmate-studio
           persist-credentials: false
       - name: Check routed Image and Slide Studio file operations in Chromium

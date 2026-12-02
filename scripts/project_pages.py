@@ -1221,11 +1221,15 @@ def collect_tools(output: Path, checkouts: dict[str, Path], commits: dict[str, s
         try:
             with tempfile.TemporaryDirectory() as tmp:       # build aside; what was there stays for a card the build did not make
                 built, mapped = Path(tmp) / 'site', Path(tmp) / 'mapped'
-                done = subprocess.run([sys.executable, *(str(built) if arg == '{out}' else arg for arg in run)], cwd=checkouts[repository],
-                                      check=True, capture_output=True, timeout=900, env=_their_env())
-                if '{out}' not in run:                       # 🌡️ one page on stdout
-                    built.mkdir()
-                    (built / 'index.html').write_bytes(done.stdout)
+                if run == ('portfolio:slide-studio',):
+                    # Only the Office model and shell come from Ironmate. No historical site builder is executed.
+                    load_module('publish_slide_studio', 'scripts/publish_slide_studio.py').publish(checkouts[repository], built)
+                else:
+                    done = subprocess.run([sys.executable, *(str(built) if arg == '{out}' else arg for arg in run)], cwd=checkouts[repository],
+                                          check=True, capture_output=True, timeout=900, env=_their_env())
+                    if '{out}' not in run:                   # 🌡️ one page on stdout
+                        built.mkdir()
+                        (built / 'index.html').write_bytes(done.stdout)
                 missing = place_built(built, {page: f'tools/{card}/' for page, card in pages.items()}, mapped)
                 failed.update({card: 'no page' for page, card in pages.items() if page in missing})   # ⏸ that card only
                 for card in (card for page, card in pages.items() if page not in missing):

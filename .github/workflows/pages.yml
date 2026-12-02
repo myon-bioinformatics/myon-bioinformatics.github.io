@@ -11,6 +11,7 @@ on:
       - ".github/workflows/pages.yml"
       - "pyproject.toml"
       - "scripts/publish_composition.py"
+      - "scripts/publish_slide_studio.py"
       - "scripts/project_pages.py"
       - "scripts/world.py"
       - "tests/studio_routes_browser.py"
@@ -81,6 +82,14 @@ jobs:
         with:
           node-version: "26"
 
+      - name: Checkout current Ironmate Office inputs
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: myon-bioinformatics/Ironmate
+          ref: d11316a5d7e9409cb43e3107bcacd3672c5d0f9f
+          path: .test-deps/Ironmate
+          persist-credentials: false
+
       # 📼 What each 🧰 Tools card records (its record: 🌊 the flow lab from FFSS and DRAgoWing, 🧠 every vendor.lock.json, 💬 every
       # JSON / JSONL for the chat) and 🧰 the tools the cards build from other repositories (their build), from the default branches,
       # not kept in git. Each is best effort: one that fails says ⏸ (the build below writes its ⏸ panel) and the others still record.
@@ -96,22 +105,13 @@ jobs:
         if: github.event_name != 'pull_request'
         run: uv run --locked --only-group pages python scripts/project_pages.py --output _site
 
-      - name: Checkout the Ironmate preview revision
-        if: github.event_name == 'pull_request'
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: myon-bioinformatics/Ironmate
-          ref: 4382b25b909743374647ececb90ba53fee980a63
-          path: .test-deps/Ironmate
-          persist-credentials: false
-
       - name: Stage the Portfolio preview
         if: github.event_name == 'pull_request'
         env:
           PORTFOLIO_STUDIO_PREVIEW_ORIGIN: http://127.0.0.1:8000
         run: uv run --locked --only-group pages python scripts/project_pages.py --stage _site
 
-      - name: Require the Ironmate Slide Studio in the Pages artifact
+      - name: Require the Slide Studio in the Pages artifact
         run: |
           python3 -S - <<'PY_GATE'
           import json
