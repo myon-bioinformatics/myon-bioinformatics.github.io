@@ -7,7 +7,7 @@
   "pptx": {
     "status": "prototype",
     "markdown_to_pptx": {
-      "cli": "pptx_pipeline.py",
+      "cli": "ironmate.py",
       "input_modes": [
         "Markdown file",
         "inline --text",
@@ -23,10 +23,13 @@
       "limitations": [
         "Marp-generated slides may not have editable text",
         "visual fidelity is not guaranteed"
+      ],
+      "args": [
+        "pipeline"
       ]
     },
     "existing_pptx_editing": {
-      "cli": "pptx_replace.py",
+      "cli": "ironmate.py",
       "supported": [
         "text replacement within each text run",
         "explicit RGB run text color",
@@ -40,6 +43,9 @@
         "theme/inherited text colors and slide backgrounds",
         "grouped shapes, tables, notes, and masters",
         "arrow attributes and advanced formatting"
+      ],
+      "args": [
+        "replace"
       ]
     }
   },
