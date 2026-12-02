@@ -427,6 +427,26 @@ def test_every_api_read_has_a_timeout(monkeypatch):
     assert seen == [api.TIMEOUT_SECONDS, api.TIMEOUT_SECONDS] and api.TIMEOUT_SECONDS > 0
 
 
+def test_catalog_archived_projects_keep_metadata_but_not_pages(monkeypatch):
+    owner = "myon-bioinformatics"
+    repos = [
+        {"name": "Active", "has_pages": True},
+        {"name": "Legacy", "has_pages": True, "archived": True},
+        {"name": "NoPages", "has_pages": False},
+    ]
+    monkeypatch.setattr(api, "fetch_all_repos", lambda _: repos)
+    monkeypatch.setattr(api, "fetch_readme", lambda *_: ("# Title\n\nSummary", None))
+    result = {row["name"]: row for row in api.build(owner)["repos"]}
+    assert result["Active"]["pages"] == f"https://{owner}.github.io/Active/"
+    assert result["Legacy"]["archived"] is True
+    assert result["Legacy"]["readmeHeading"] == "Title"
+    assert result["Legacy"]["pages"] is None
+    assert result["NoPages"]["pages"] is None
+
+    snapshot = json.loads((ROOT / "api/repos.json").read_text(encoding="utf-8"))
+    assert all(row["pages"] is None for row in snapshot["repos"] if row.get("archived"))
+
+
 def test_the_weekly_note_is_last_weeks_merged_pull_requests_as_markdown(monkeypatch):
     """🗓️ repos_catalog.py --weekly: the last complete week (Monday to Sunday, Japan time) from GitHub's REST search, as plain Markdown
     with a table of numbers per day and per label; the note in the repository is that generator's own output."""

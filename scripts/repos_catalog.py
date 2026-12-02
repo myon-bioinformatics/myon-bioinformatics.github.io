@@ -102,8 +102,8 @@ def extract_heading_and_summary(readme_text):
 
 
 def pages_url(owner, repo):
-    """The repository's GitHub Pages root when it has one (``has_pages``); the user site is the owner's root."""
-    if not repo.get("has_pages"):
+    """The active repository's Pages root; archived projects keep their repository metadata, not a public Pages link."""
+    if repo.get("archived") or not repo.get("has_pages"):
         return None
     return github_links(f"{owner}/{repo['name']}")["pages"]
 
