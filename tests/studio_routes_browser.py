@@ -1,4 +1,5 @@
-"""Chromium smoke for Ironmate's generated studios as the one screen's framed panels (tools/#slide-studio and #browser-tools)."""
+"""Chromium smoke for Ironmate's generated Slide Studio as the one screen's framed panel (tools/#slide-studio) and the 🎵 music
+studio's composer beside it (tools/#listen)."""
 import base64
 import functools
 import importlib.metadata
@@ -31,7 +32,7 @@ def studio_origin(tmp_path_factory):
     sha = subprocess.check_output(["git", "-C", str(ironmate), "rev-parse", "HEAD"], text=True).strip()
     repository = "myon-bioinformatics/Ironmate"
     receipt = pages.collect_tools(site, {repository: ironmate}, {repository: sha})   # 🧰 the tools first: the screen takes them in
-    assert receipt["made"] == ["slide-studio", "browser-tools"] and not receipt["failed"], receipt
+    assert receipt["made"] == ["slide-studio"] and not receipt["failed"], receipt
     pages.build(site)
     assert sorted(file.relative_to(site).as_posix() for file in site.rglob("*.html")) == [
         "index.html", "tools/index.html",
@@ -230,7 +231,7 @@ def test_the_old_slide_addresses_are_gone(browser, studio_origin):
 
 
 @pytest.mark.parametrize("mobile", [False, True], ids=["desktop", "touch-390"])
-@pytest.mark.parametrize("route", ["home", "slide-studio/", "browser-tools/"])
+@pytest.mark.parametrize("route", ["home", "slide-studio/"])
 def test_studio_has_one_tools_destination(browser, studio_origin, mobile, route):
     page = _page(browser, studio_origin, mobile=mobile)
     try:
@@ -252,17 +253,11 @@ def test_studio_has_one_tools_destination(browser, studio_origin, mobile, route)
 
 
 @pytest.mark.parametrize("mobile", [False, True], ids=["desktop", "touch-390"])
-def test_heatmap_scene_opens_in_unified_editor_and_browser_tools_remain(browser, studio_origin, mobile):
+def test_heatmap_scene_opens_in_unified_editor_and_no_browser_tools_panel_remains(browser, studio_origin, mobile):
     page = _page(browser, studio_origin, mobile=mobile)
     try:
-        tools = _studio(page, studio_origin, "browser-tools")
-        expect(tools.locator("header a.brand")).to_have_count(0)
-        expect(tools.locator('#digest, #image-list, #images, a[href$="#digest"]')).to_have_count(0)
-        assert tools.locator("#brand a[download]").count() > 0
-        tools.get_by_role("link", name="📽️ 画像・スライド工房で編集 ↗").click()
-        page.wait_for_url("**/tools/#slide-studio")
-        page.wait_for_function("() => document.querySelector('#slide-studio iframe')?.dataset.ready")
-        studio = page.locator("#slide-studio iframe").element_handle().content_frame()
+        studio = _studio(page, studio_origin, "slide-studio")
+        assert page.locator("#browser-tools").count() == 0                 # 🎵 the music studio took that page's place
         scene = {"schema": "ironmate-image-studio/1", "width": 640, "height": 480, "background": "#FFFFFF", "layers": [
             {"id": "heat", "kind": "heatmap", "name": "heat", "x": 40, "y": 40, "w": 560, "h": 400,
              "rotation": 0, "opacity": 1, "z": [[1, 2], [3, 4]], "xlabels": ["a", "b"], "ylabels": ["c", "d"],
@@ -607,7 +602,7 @@ def test_tone_composer_and_listening_share_one_scrollable_view(playwright, width
             control.evaluate("el => el.scrollIntoView({block: 'center'})")
             control.click(trial=True)
             assert page.evaluate("document.documentElement.scrollWidth === document.documentElement.clientWidth")
-        page.evaluate("location.hash = 'browser-tools'")
+        page.evaluate("location.hash = 'slide-studio'")
         expect(editor).to_be_hidden()
         page.evaluate("location.hash = 'listen'")
         expect(melody).to_be_visible()

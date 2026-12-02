@@ -57,7 +57,7 @@ jobs:
         if: github.event_name != 'pull_request'
         uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
 
-      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
         with:
           version: "latest"
           python-version: "3.15"
@@ -77,7 +77,7 @@ jobs:
           uv run --locked --only-group samples python -m playwright install --with-deps chromium
           uv run --locked --only-group samples python scripts/project_pages.py --record-samples _site | tee -a "$GITHUB_STEP_SUMMARY"
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "26"
 
@@ -111,16 +111,14 @@ jobs:
           PORTFOLIO_STUDIO_PREVIEW_ORIGIN: http://127.0.0.1:8000
         run: uv run --locked --only-group pages python scripts/project_pages.py --stage _site
 
-      - name: Require both Ironmate panels in the Pages artifact
+      - name: Require the Ironmate Slide Studio in the Pages artifact
         run: |
           python3 -S - <<'PY_GATE'
           import json
           from pathlib import Path
           receipt = json.loads(Path('_site/media/tools/receipt.json').read_text())
-          needed = {'slide-studio', 'browser-tools'}
-          missing = needed - set(receipt['made'])
-          if missing:
-              raise SystemExit(f'Ironmate tools were not generated: {sorted(missing)} ({receipt["failed"]})')
+          if 'slide-studio' not in receipt['made']:
+              raise SystemExit(f'Ironmate Slide Studio was not generated ({receipt["failed"]})')
           PY_GATE
 
       - name: Read the pinned PSWB build revision
@@ -237,8 +235,8 @@ jobs:
               return page;
             };
             const studio = await studioOf(page);
-            await page.waitForFunction(() => document.title === '🎵 音楽工房');
-            assert.equal(await studio.locator('#listen-lab > h1').innerText(), '🎵 音楽工房');
+            await page.waitForFunction(() => document.title === '🎵 音楽スタジオ');
+            assert.equal(await studio.locator('#listen-lab > h1').innerText(), '🎵 音楽スタジオ');
             await studio.locator('#song-parts').fill('A = I\nB = V');
             await studio.locator('#song-order').fill('B A B');
             const response = page.waitForResponse(r => r.url().endsWith('/tools/vendor/tone-studio.min.js'));

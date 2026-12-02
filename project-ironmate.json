@@ -48,7 +48,6 @@
   "adapter_transfer": "https://github.com/myon-bioinformatics/mcp-toolcall-lab/pull/108",
   "browser_tools": {
     "studio": "https://myon-bioinformatics.github.io/tools/#slide-studio",
-    "workbench": "https://myon-bioinformatics.github.io/tools/#browser-tools",
     "processing": "browser-local",
     "features": [
       "image composition and heatmap/mosaic",

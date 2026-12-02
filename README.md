@@ -93,7 +93,6 @@ proxy. The link target remains the stable `/evidence/latest/desktop.png` URL.
 | 📍 地図URL・座標ピン留め | 実在の緯度・経度から Apple Maps と Google Maps の URL を作り、地点をピン留め・共有。 | このサイト | [開く](https://myon-bioinformatics.github.io/tools/#maps) |
 | 🪐 仮想・拡張エリア | 緯度・経度ではなく、歩いて回る空間。🌍 🏫 🗼 🎡 🥖 🐙 🏯 📷 | このサイト | [開く](https://myon-bioinformatics.github.io/tools/#worlds) · [🏫 学校](https://myon-bioinformatics.github.io/tools/#school) · [🗼 パラレル東京](https://myon-bioinformatics.github.io/tools/#tokyo) · [🎡 Reverse London](https://myon-bioinformatics.github.io/tools/#london) · [🥖 Fake Paris](https://myon-bioinformatics.github.io/tools/#paris) · [🐙 せやかて大阪](https://myon-bioinformatics.github.io/tools/#osaka) · [🏯 世界の尾張](https://myon-bioinformatics.github.io/tools/#nagoya) · [📷 実空間×仮想](https://myon-bioinformatics.github.io/tools/#overworld-spot-real-gate) |
 | 📽️ 画像・スライド工房 | 画像とスライドを1画面で編集。ヒートマップのシーン JSON を取り込み、PNG・SVG・PPTX に出力。 | Ironmate | [開く](https://myon-bioinformatics.github.io/tools/#slide-studio) |
-| 🎨 ブラウザ道具 | 画像・スライド工房への入口、CLI対応表、ロゴ素材。 | Ironmate | [開く](https://myon-bioinformatics.github.io/tools/#browser-tools) |
 | 🌡️ ヒートマップ | 数値行列か Plotly の heatmap を貼って描き、SVG・PNG・シーン JSON に。シーンは画像・スライド工房で編集できる。 | DRAgoWing | [開く](https://myon-bioinformatics.github.io/tools/#heatmap) · [📽️ 画像・スライド工房で編集](https://myon-bioinformatics.github.io/tools/#slide-studio) |
 | 🧾 テスト結果 | JUnit の結果を読み、前回と比べて新規・再発・解消を分ける。🧯 で失敗をチャットの /triage へ。結果は送らない。 | このサイト | [開く](https://myon-bioinformatics.github.io/tools/#test-report) |
 | 💬 横断チャット | Markdown・ASCII アート・圧縮・JSON 索引・🧯 triage・🔌 MCP を Python で。🤖 LLM も呼ぶ。 | このサイト | [開く](https://myon-bioinformatics.github.io/tools/#chat) |
@@ -101,7 +100,7 @@ proxy. The link target remains the stable `/evidence/latest/desktop.png` URL.
 | 🎞 GIF工房 | 手持ちの画像を並べて GIF に。端末の中で完結し、画像はどこにも送らず保存もしない。 | このサイト | [開く](https://myon-bioinformatics.github.io/tools/#gif) |
 | 🌊 流れの実験室 | 📜 TTL の槽と管を 🐍 FFSS が流す実験台（💧🪙💴🍜🧠・2D / 3D）と、FFSS の全場面・DRAgoWing の全図。 | このサイト | [開く](https://myon-bioinformatics.github.io/tools/#flow) |
 | 🧠 リポジトリ地図 | どのリポジトリがどのファイルを写して使うか。vendor.lock.json と Aoi の subtree から公開ごとに描き直す。 | このサイト | [開く](https://myon-bioinformatics.github.io/tools/#repo-map) |
-| 🎵 音楽工房 | 歌詞・コード進行・曲順を組んで作曲。4 種の試験音を無加工・LPF・HPF・BPF で聴き比べる。 | このサイト | [開く](https://myon-bioinformatics.github.io/tools/#listen) |
+| 🎵 音楽スタジオ | 歌詞・コード進行・曲順を組んで作曲。4 種の試験音を無加工・LPF・HPF・BPF で聴き比べる。 | このサイト | [開く](https://myon-bioinformatics.github.io/tools/#listen) |
 <!-- /🧰 tools -->
 
 1 つの道具に 1 枚のカード（`scripts/front_page.py` の `PORTAL`）です。カードの題名（絵文字 ＋ 日本語）が、カード・🚪・道具の画面の 🏠 一覧・タブの名前です。説明は 70 字以内で、開いている間は画面の掲示板にも出ます。最初のリンクは「開く →」で、書かなければその道具の `#パネル` です。ほかのリンクは関連する場所へ行き、自分の絵文字と名前を持ちます。🌐 のほかの言語の名前は `words` に書きます。道具の作り方もカードに書きます。
@@ -114,7 +113,7 @@ proxy. The link target remains the stable `/evidence/latest/desktop.png` URL.
 
 どれを書いても、パネル・🚪・🏠・タブ・掲示板・この表まで自動でそろいます。新しい道具を足すときは、カードを 1 件足して `python scripts/project_pages.py --refresh-lock` で表と lock を書き直します。
 
-🧰 The tools other repositories make (each card's `build`: Ironmate's 📽️ 画像・スライド工房 and 🎨 ブラウザ道具 from one build, DRAgoWing's 🌡️ heatmap, the parent's 🗃️ format lab) are built here at deploy time from each repository's default branch (`scripts/project_pages.py --record`; the code stays in those repositories) and placed at `tools/<card id>/`, the links between the folders of one build following the move (`place_built`). A build that could not record one leaves a ⏸ panel in its place. Ironmate has a local metadata card (`project-ironmate.json`); it still owns the generated editor and data formats.
+🧰 The tools other repositories make (each card's `build`: Ironmate's 📽️ 画像・スライド工房, DRAgoWing's 🌡️ heatmap, the parent's 🗃️ format lab) are built here at deploy time from each repository's default branch (`scripts/project_pages.py --record`; the code stays in those repositories) and placed at `tools/<card id>/`, the links between the folders of one build following the move (`place_built`). A build that could not record one leaves a ⏸ panel in its place. Ironmate has a local metadata card (`project-ironmate.json`); it still owns the generated editor and data formats.
 
 ## 🚀 公開リポジトリ
 
@@ -371,7 +370,7 @@ uv run --locked --only-group test python -m pytest tests/test_flow_lab.py       
 uv run --locked --only-group browser python -m pytest tests/test_flow_lab.py -k chromium          # 🎞 test-results/flow/flow-lab-<UTC>.gif（CHAT_MIRROR=DIR で通信なし）
 ```
 
-### 🎵 音楽工房
+### 🎵 音楽スタジオ
 
 [`tools/#listen`](https://myon-bioinformatics.github.io/tools/#listen) は、`scripts/listen_lab.py` が作る 16 個の試験音（〰️ 正弦波 440 Hz・🎹 A メジャーコード・🌫️ シード固定のノイズ・🔇 前後が無音の 440 Hz の 4 音 × 無加工・LPF 800 Hz・HPF 2000 Hz・BPF 440 Hz）を `<audio>` と ▶ ボタンで聴き比べるパネルです。自動再生はしません。▶ を押したときだけ、一度に 1 音だけ鳴ります。主周波数・peak / rms（dBFS）・無音区間は `clips.json` の値を丸めずに表示します。
 
@@ -379,7 +378,7 @@ uv run --locked --only-group browser python -m pytest tests/test_flow_lab.py -k 
 - SVG はライト（`spectrum/<id>-light.svg`）とダーク（`spectrum/<id>-dark.svg`）の 2 種です。⚙️ 🎨 でテーマを選んでいれば（`pswb-theme`）、そのテーマの背景が暗いか明るいかで切り替わります。選んでいないとき（JavaScript なしも）は `prefers-color-scheme` に従います。文字・線と背景のコントラスト比は 4.5 以上です。グリッドとゼロ線は描きません。y が `null` のところで線を切ります。
 - WAV・`clips.json`・SVG は git に入れません。カードの `make`（`listen_lab:listen_panel`）が、サイトのビルド（`--output` / `--stage`）のたびに `media/listen/` に置きます。手元では `python scripts/listen_lab.py --output media/listen` で同じものを書けます。Pages のワークフローは、置いたパネルを Chromium で鳴らして確かめます。
 
-- 音楽工房を開くと Portfolio の作曲画面（`#composition`）が表示されます。「Tone.js で作曲する」で音名・音の長さ・BPMを指定してメロディを再生できます。「🎧 試聴する」を開くと、同じ画面で試験音を聴き比べられます。曲順の展開とコードの構成音は Ironmate が計算し、入力欄・操作・下書き保存は Portfolio が担当します。Tone.js は作った曲を初めて再生するときに読み込みます。作曲画面を含まないビルドでは試聴パネルだけを表示します。
+- 音楽スタジオを開くと Portfolio の作曲画面（`#composition`）が表示されます。「Tone.js で作曲する」で音名・音の長さ・BPMを指定してメロディを再生できます。「🎧 試聴する」を開くと、同じ画面で試験音を聴き比べられます。曲順の展開とコードの構成音は Ironmate が計算し、入力欄・操作・下書き保存は Portfolio が担当します。Tone.js は作った曲を初めて再生するときに読み込みます。作曲画面を含まないビルドでは試聴パネルだけを表示します。
 
 カードの文言や DRAgoWing のピンを変えるときの手順:
 

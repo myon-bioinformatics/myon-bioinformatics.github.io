@@ -557,47 +557,36 @@ def test_copy_source_rejects_a_symlink_in_the_public_list(tmp_path):
     assert not output.exists()
 
 
-def test_composition_editor_accepts_legacy_ui(tmp_path):
-    provider = '<div id="song-audio"></div>'
-    spec = importlib.util.spec_from_file_location('publish_composition', ROOT / 'scripts/publish_composition.py')
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    publish = module.publish
-    from html import escape, unescape
-    tools, shell = tmp_path / 'tools/browser-tools', tmp_path / 'tools/index.html'
-    tools.mkdir(parents=True)
-    screen = lambda page: f'<section id="browser-tools" data-ui-view hidden><template><iframe srcdoc="{escape(page)}"></iframe></template></section>'
-    shell.write_text(screen('<body>no editor yet</body>'), encoding='utf-8')
-    assert publish(tmp_path) is False and shell.read_text(encoding='utf-8') == screen('<body>no editor yet</body>')   # ⏸
-    listen = '<section id="listen" data-ui-view hidden><template><main id="listen-lab"></main></template></section>'
-    shell.write_text(screen(f'<body>{provider}</body>') + listen, encoding='utf-8')
-    (tools / 'async-task.js').write_text('', encoding='utf-8')
-    assert publish(tmp_path) is True                                       # 🖼️ into the framed #browser-tools of the one screen
-    assert '<script type="module" src="/tools/browser-tools/audition.mjs"></script></body>' in unescape(shell.read_text(encoding='utf-8'))
-    assert (tools / 'audition.mjs').is_file()
-    published = unescape(shell.read_text(encoding='utf-8'))
-    assert published.count('id="song-audio"') == 1
+def test_publish_checks_the_staged_music_view_has_its_model_and_player(tmp_path, capsys):
+    from scripts.publish_composition import PLAYER, publish
+    shell = tmp_path / 'tools/index.html'
+    shell.parent.mkdir(parents=True)
+    shell.write_text('<section id="listen"><main id="listen-lab"></main></section>', encoding='utf-8')
+    assert publish(tmp_path) is False and '⏸' in capsys.readouterr().out          # ⏸ no composer in this build
+    shell.write_text('<section id="composition" class="ui-panel" data-music-editor data-ui-records></section>', encoding='utf-8')
+    with pytest.raises(ValueError, match='model and player'):
+        publish(tmp_path)
+    for name in ('tools/slide-studio/model.js', PLAYER):
+        (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / name).write_text('', encoding='utf-8')
+    assert PLAYER == 'tools/listen/audition.mjs' and publish(tmp_path) is True
 
 
-
-def test_model_only_provider_routes_composition_to_the_music_view():
+def test_the_composer_mounts_in_the_music_view_from_the_slide_studio_model():
     from scripts.publish_composition import attach_music_view
 
-    tools, music = "tools/browser-tools/index.html", "tools/#listen"
+    music = "tools/#listen"
     panel = b'<details class="ui-panel listen-preview"></details>'
     panels = {
         "tools/slide-studio/index.html": (
             b'<script type="application/json" id="workbench-shell">{"fixture":"package"}</script>', 'Ironmate'),
-        tools: (b'<a href="#composition">Music</a>'
-                b'<section id="composition" data-ironmate-composition></section>', 'Ironmate'),
         music: (b'<body>' + panel + b'</body>', None),
     }
-    assert attach_music_view(panels)
-    assert b'target="_top" href="/tools/#composition"' in panels[tools][0]
-    assert b'id="composition"' not in panels[tools][0]
+    assert attach_music_view(panels) and set(panels) == {"tools/slide-studio/index.html", music}
     lab = panels[music][0]
     assert lab.index(b'id="song-melody"') < lab.index(panel)
     assert lab.index(b'workbench-shell') < lab.index(b'/slide-studio/model.js')
-    assert lab.index(b'/slide-studio/model.js') < lab.index(b'/browser-tools/audition.mjs')
+    assert lab.index(b'/slide-studio/model.js') < lab.index(b'/tools/listen/audition.mjs')
     assert b'data-ui-draft="ironmate-song-lyrics"' in lab
     assert not attach_music_view(panels)
+    assert not attach_music_view({music: (b'<body>' + panel + b'</body>', None)})       # ⏸ no Slide Studio: the listen panel alone

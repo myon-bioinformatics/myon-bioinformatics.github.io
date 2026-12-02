@@ -430,12 +430,12 @@ class ListenPanelTests(unittest.TestCase):
         front = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(front)
         card = next(card for card in front.PORTAL if card["id"] == "listen")
-        self.assertEqual(card["title"], "🎵 音楽工房")
+        self.assertEqual(card["title"], "🎵 音楽スタジオ")
         self.assertIn(f'<h1>{card["title"]}</h1>', self.page)
         self.assertEqual(card["make"], "listen_lab:listen_panel")
         self.assertEqual(card["links"][0], ("開く →", "./tools/#listen"))
         self.assertLessEqual(len(card["text"]), 70)
-        self.assertEqual(len(card["words"]["音楽工房"]), 10)
+        self.assertEqual(len(card["words"]["音楽スタジオ"]), 10)
         self.assertEqual(card["from"], ("SakAnalytics", "DRAgoWing"))
 
     def test_contrast_ratio_and_themes(self):
@@ -556,26 +556,6 @@ class ListenPanelTests(unittest.TestCase):
         self.assertIn("scheme === 'dark' ? 'all' : scheme === 'light' ? 'not all' : '" + lab.DARK_MEDIA + "'", script)
         self.assertIn("attributeFilter: ['data-ui-theme', 'data-ui-theme-chosen', 'style']", script)
         self.assertLess(script.index("followTheme();"), script.index("const clips"))
-
-    def test_staged_composition_reuses_one_studio_frame_and_one_listen_panel(self):
-        from scripts.publish_composition import join_listen
-
-        import pysaiyanweboo as ui
-
-        views = [
-            {"source": "tools/browser-tools/index.html", "framed": True,
-             "document": '<html><head></head><body><main id="composition">Studio</main></body></html>'},
-            {"source": lab.PANEL, "document": self.page},
-        ]
-        for order in (views, views[::-1]):
-            shell = ui.views_html(order)
-            joined = join_listen(shell)
-            self.assertEqual(joined.count("<iframe"), 1)
-            self.assertEqual(joined.count('id="listen-lab"'), 1)
-            self.assertLess(joined.index("</iframe>"), joined.index('id="listen-lab"'))
-            self.assertIn('location.replace("#composition")', joined)
-            self.assertNotIn('location.replace("#composition")', shell)
-            self.assertIn('href="#listen"', joined)
 
     def test_panel_reads_its_numbers_from_clips_json(self):
         for clip in self.doc["clips"]:
