@@ -12,7 +12,7 @@ EDITOR_HTML = """<section id="composition" class="ui-panel" data-music-editor da
   </label>
   <div class="ui-studio-row">
     <label>音の長さ <select class="ui-input" id="song-unit" data-ui-draft="portfolio-song-unit"><option value="4">四分音符</option><option value="8" selected>八分音符</option></select></label>
-    <label>BPM <input class="ui-input" type="number" id="song-bpm" data-ui-draft="ironmate-song-bpm" value="120" min="30" max="300" required></label>
+    <label>BPM <input class="ui-input" type="number" id="song-bpm" data-ui-draft="portfolio-song-bpm" value="120" min="30" max="300" required></label>
   </div>
   <div class="ui-studio-row">
     <button class="ui-button" id="song-melody" disabled>▶ メロディを再生</button>
@@ -20,15 +20,15 @@ EDITOR_HTML = """<section id="composition" class="ui-panel" data-music-editor da
   </div>
   <p class="ui-status" id="song-status" role="status"></p>
   <h3>曲順とコード進行</h3>
-  <label class="ui-field">歌詞<textarea class="ui-input" id="song-lyrics" data-ui-draft="ironmate-song-lyrics" rows="4"></textarea></label>
-  <label class="ui-field">パート別コード進行（パート名 = ローマ数字）<textarea class="ui-input" id="song-parts" data-ui-draft="ironmate-song-parts" rows="3">Aメロ = I V vi IV
+  <label class="ui-field">歌詞<textarea class="ui-input" id="song-lyrics" data-ui-draft="portfolio-song-lyrics" rows="4"></textarea></label>
+  <label class="ui-field">パート別コード進行（パート名 = ローマ数字）<textarea class="ui-input" id="song-parts" data-ui-draft="portfolio-song-parts" rows="3">Aメロ = I V vi IV
 サビ = IV V I I</textarea></label>
-  <label class="ui-field">曲順（空白区切り）<input class="ui-input" id="song-order" data-ui-draft="ironmate-song-order" value="Aメロ サビ サビ"></label>
+  <label class="ui-field">曲順（空白区切り）<input class="ui-input" id="song-order" data-ui-draft="portfolio-song-order" value="Aメロ サビ サビ"></label>
   <button class="ui-button" id="song-arrange">曲順に展開</button>
   <ol class="ui-current-items" id="song-sections" aria-label="曲順"></ol>
   <label class="ui-field">曲全体のコード進行<textarea class="ui-input" id="song-progression" rows="2" readonly></textarea></label>
   <div id="song-audio" class="ui-studio-row" hidden>
-    <label>キー <select class="ui-input" id="song-key" data-ui-draft="ironmate-song-key"><option>C</option><option>D</option><option>E</option><option>F</option><option>G</option><option>A</option><option>B</option></select></label>
+    <label>キー <select class="ui-input" id="song-key" data-ui-draft="portfolio-song-key"><option>C</option><option>D</option><option>E</option><option>F</option><option>G</option><option>A</option><option>B</option></select></label>
     <button class="ui-button" id="song-play">▶ 曲順で試聴</button>
     <button class="ui-button" id="song-arrangement-stop">■ 停止</button>
   </div>
