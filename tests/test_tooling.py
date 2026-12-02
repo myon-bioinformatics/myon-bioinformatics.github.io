@@ -584,7 +584,7 @@ def test_the_composer_mounts_in_the_music_view_with_pswbs_song_model():
     assert attach_music_view(panels) and set(panels) == {music}
     lab = panels[music][0]
     assert lab.index(b'id="song-melody"') < lab.index(panel) < lab.index(b'/tools/listen/audition.mjs') < lab.index(b'</body>')
-    assert b'model.js' not in lab and b'workbench-shell' not in lab and b'data-ui-draft="ironmate-song-lyrics"' in lab
+    assert b'model.js' not in lab and b'workbench-shell' not in lab and b'data-ui-draft="portfolio-song-lyrics"' in lab
     assert not attach_music_view(panels)
     player = audition_js()
     assert 'import {arrangeSong, audioPlan, createAudioPlayer, planSong} from "../vendor/web-ui/js/studio-audio.js";' in player
