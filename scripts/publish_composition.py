@@ -165,7 +165,8 @@ def attach_music_view(panels):
     tools, slides, music = "tools/browser-tools/index.html", "tools/slide-studio/index.html", "tools/#listen"
     slide, _ = panels.get(slides, (None, None))
     lab, owner = panels.get(music, (None, None))
-    if not slide or not lab:
+    # The original listen panel remains after mounting; use the mounted editor as the repeat-call guard.
+    if not slide or not lab or b"data-music-editor data-ui-records>" in lab:
         return False
     panel = b'<details class="ui-panel listen-preview"'
     if panel not in lab or b"</body>" not in lab:
