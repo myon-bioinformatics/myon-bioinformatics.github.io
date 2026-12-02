@@ -398,11 +398,13 @@ def test_ironmate_pptx_status_is_prototype_not_product_ready():
     assert metadata["pptx"]["status"] == "prototype"
     conversion = metadata["pptx"]["markdown_to_pptx"]
     editing = metadata["pptx"]["existing_pptx_editing"]
-    assert conversion["cli"] == "pptx_pipeline.py"
+    assert conversion["cli"] == "ironmate.py"
+    assert conversion["args"] == ["pipeline"]
     assert conversion["input_modes"] == ["Markdown file", "inline --text", "stdin -"]
     assert "preinstalled Marp CLI" in conversion["requires"]
     assert "Marp-generated slides may not have editable text" in conversion["limitations"]
-    assert editing["cli"] == "pptx_replace.py"
+    assert editing["cli"] == "ironmate.py"
+    assert editing["args"] == ["replace"]
     assert "text replacement within each text run" in editing["supported"]
     assert "explicit solid RGB slide background" in editing["supported"]
     assert "theme/inherited text colors and slide backgrounds" in editing["unsupported"]
