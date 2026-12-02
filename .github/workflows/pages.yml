@@ -45,7 +45,7 @@ jobs:
     # Keep the three-engine staged regression running even on slow apt mirrors.
     timeout-minutes: ${{ github.event_name == 'pull_request' && 30 || 60 }}
     if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     steps:
       - name: Checkout
         id: checkout
