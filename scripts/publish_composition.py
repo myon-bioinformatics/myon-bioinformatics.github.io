@@ -161,30 +161,31 @@ if (document.querySelector("[data-music-editor]")) {
 """
 
 def attach_music_view(panels):
-    """Move the hosted editor into the listening view before PSWB indexes the hash routes."""
-    tools, music = "tools/browser-tools/index.html", "tools/#listen"
-    page, repo = panels.get(tools, (None, None))
+    """Mount music from the retained Slide Studio model, independent of Browser Tools."""
+    tools, slides, music = "tools/browser-tools/index.html", "tools/slide-studio/index.html", "tools/#listen"
+    slide, _ = panels.get(slides, (None, None))
     lab, owner = panels.get(music, (None, None))
-    if not page or not lab:
+    if not slide or not lab:
         return False
-    marker = rb'<section id="composition" data-ironmate-composition>.*?</section>'
-    # Browser Tools keeps its navigation link. PSWB discovers #composition in the music view.
-    page, count = re.subn(marker, b"", page, count=1, flags=re.S)
-    if not count:
-        return False
-    page = page.replace(b'<a href="#composition">', b'<a target="_top" href="/tools/#composition">')
     panel = b'<details class="ui-panel listen-preview"'
-    if panel not in lab:
-        raise ValueError("The staged music view needs the listening disclosure")
-    # The provider's combined model reads its inert package metadata at initialization.
-    # Keep that contract even when only its composition API is used in this document.
-    metadata = re.search(rb'<script type="application/json" id="workbench-shell">[^<]*</script>', page)
+    if panel not in lab or b"</body>" not in lab:
+        raise ValueError("The staged music view needs the listening disclosure and closing body")
+    # The retained Slide Studio model loads its inert package metadata during initialization.
+    metadata = re.search(rb'<script type="application/json" id="workbench-shell">[^<]*</script>', slide)
     if not metadata:
-        raise ValueError("The staged Ironmate model needs its workbench-shell metadata")
+        raise ValueError("The staged Slide Studio model needs its workbench-shell metadata")
     modules = (metadata[0] + b'<script src="/tools/slide-studio/model.js"></script>'
                b'<script type="module" src="/tools/browser-tools/audition.mjs"></script>')
     lab = lab.replace(panel, EDITOR_HTML.encode() + panel, 1).replace(b"</body>", modules + b"</body>", 1)
-    panels[tools], panels[music] = (page, repo), (lab, owner)
+    panels[music] = (lab, owner)
+
+    page, repo = panels.get(tools, (None, None))
+    if page:
+        # Ironmate's outgoing page still has an editor. Remove only that duplicate during migration.
+        marker = rb'<section id="composition" data-ironmate-composition>.*?</section>'
+        page = re.sub(marker, b"", page, count=1, flags=re.S)
+        page = page.replace(b'<a href="#composition">', b'<a target="_top" href="/tools/#composition">')
+        panels[tools] = (page, repo)
     return True
 
 
