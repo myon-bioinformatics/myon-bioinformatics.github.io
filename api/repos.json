@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-02T06:27:58Z",
+  "generatedAt": "2026-12-02T09:05:20Z",
   "owner": "myon-bioinformatics",
   "count": 49,
   "repos": [
@@ -532,7 +532,7 @@
       "homepage": "https://myon-bioinformatics.github.io/Ironmate/",
       "pages": "https://myon-bioinformatics.github.io/Ironmate/",
       "readmeHeading": "Ironmate",
-      "readmeSummary": "The logo is **I’m with a 🔰 apostrophe**. The 6 variants are used by purpose; for now the favicon uses dark green, the README the Famicom style, the web UI the heatmap palette and the home-screen icon Pixel 3D, provisionally. The final version is undecided. Each variant can be saved from the [6-varia…",
+      "readmeSummary": "Python-first utilities for inspecting and editing PPTX, OOXML and related document formats.",
       "readmeUrl": "https://raw.githubusercontent.com/myon-bioinformatics/Ironmate/main/README.md"
     },
     {
