@@ -12,7 +12,7 @@
     "tools/vendor/web-ui/js/studio-audio.js": "9038e24c644865e6525d231d099326ca81f3e4bc59b05fc694d012c1e298fafb",
     "tools/vendor/web-ui/js/nli-judge.js": "0dd2bdfacf127b7e18e15ecbdaed6ff118242f477745a21171897eabb82411b9",
     "tools/vendor/web-ui/js/local-model.js": "4ca2a8fb6f93ee4fe1279b42eec25a082d14ae6e66a64d95b82bb8fa82de4b35",
-    "tools/vendor/web-ui/css/bundle.css": "772cdb9cd0f4921c3038a640b1f7c87757d239ae8f618d57bad14b125d8c9a92",
+    "tools/vendor/web-ui/css/bundle.css": "bc0239186ce58065eeb5b50bb143bec57818de943b606f820a81d41b76ebe860",
     "tools/vendor/web-ui/css/core.css": "0729c775f2b58d29c5e91bba10e2aa7996ee78bf021af56926c88bd01fec8d6d"
   }
 }
