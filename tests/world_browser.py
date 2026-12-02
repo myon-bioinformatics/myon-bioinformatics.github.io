@@ -19,6 +19,8 @@ import unittest
 
 from playwright.sync_api import TimeoutError as PlaywrightTimeoutError, sync_playwright
 
+from platform_adapter import layout_checkpoint  # BrowserTestKit's pinned six-point hit/layout check
+
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 import world as W  # noqa: E402  (scripts/world.py: the engine, the specs and the demo recorder)
@@ -189,6 +191,22 @@ class SchoolTests(unittest.TestCase):
         teacher = plain.locator('#school-spot-classroom-teacher .ui-talk-static')
         teacher.locator('summary').click()
         self.assertIn("ポートフォリオ学園", teacher.inner_text())
+
+    def test_study_grade_controls_have_browser_test_kit_layout(self):
+        """The pinned BrowserTestKit checks six hit points on narrow and wide screens."""
+        for width, height in ((390, 844), (1280, 800)):
+            with self.subTest(viewport=width):
+                page = self.open(width=width, height=height, touch=width < 500)
+                self.start(page)
+                self.menu(page, "spots")
+                page.click('.ui-world-spots a[href="#school-spot-classroom-chest"]')
+                grade = "#school-spot-classroom-chest [data-study-grade]"
+                wrong = "#school-spot-classroom-chest [data-study-wrong]"
+                page.locator(wrong).scroll_into_view_if_needed()
+                report = layout_checkpoint(page, [grade, wrong], duration_ms=48)
+                self.assertTrue(report["ok"], report)
+                self.assertTrue(report["complete"], report)
+                self.assertEqual(self.errors, [])
 
     def test_education_rank_waits_for_the_last_experience_point(self):
         spec = {"schema": W.WORLD_SCHEMA, "id": "rank", "education": {"floors": ["room"]},
