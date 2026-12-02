@@ -23,7 +23,7 @@ FIXTURE = Path(__file__).parent / "fixtures" / "onto_knowledge_flow.ttl"
 def lab(monkeypatch):
     for path in (ROOT / "scripts", *DEPS):
         monkeypatch.syspath_prepend(str(path))
-    for name in ("flow_lab", "moniac_engine", "fixedq", "fluids", "dragowing"):
+    for name in ("flow_lab", "fluidlib.moniac_engine", "fluidlib.fixedq", "fluidlib.fluids", "fluidlib", "dragowing"):
         sys.modules.pop(name, None)
     return importlib.import_module("flow_lab")
 
@@ -274,11 +274,16 @@ def test_lab_in_chromium_with_pyodide_and_a_gif(tmp_path):
     site = tmp_path / "site"
     (site / "tools").mkdir(parents=True)
     (site / pages.FLOW).mkdir(parents=True)
-    python = {name: (DEPS[0] / name).read_text(encoding="utf-8") for name in ("moniac_engine.py", "fixedq.py", "fluids.py")}
-    python |= {"dragowing.py": (DEPS[1] / "dragowing.py").read_text(encoding="utf-8"),
-               "flow_lab.py": (ROOT / "scripts/flow_lab.py").read_text(encoding="utf-8")}
+    python = pages.flow_python_sources(*DEPS)
     (site / pages.FLOW / pages.FLOW_PYTHON).write_text(json.dumps(python, ensure_ascii=False), encoding="utf-8")
-    recorded = [{"label": "🎚 ONTO ε の弁", "ttl": REGISTRY.read_text(encoding="utf-8") + pages.FLOW_EPSILON}] if REGISTRY.is_file() else []
+    procedure = REGISTRY.parent / "procedure-guide/housing-contract.json"
+    recorded = []
+    if procedure.is_file():
+        result = subprocess.run([sys.executable, "-S", str(ROOT / "scripts/onto_flow.py"), str(DEPS[0]), str(procedure)],
+                                check=True, capture_output=True, text=True)
+        recorded.append({"label": "📋 ONTO 手続きの順序", "ttl": result.stdout})
+    if REGISTRY.is_file():
+        recorded.append({"label": "🎚 ONTO ε の弁", "ttl": REGISTRY.read_text(encoding="utf-8") + pages.FLOW_EPSILON})
     (site / pages.FLOW / "receipt.json").write_text(json.dumps({"schema": "flow-lab/3", "python": sorted(python), "presets": recorded}), encoding="utf-8")
     (site / "tools/flow.html").write_bytes(pages.render_flow(ui, site)["tools/#flow"])
     ui.write_js(site / "tools/vendor/web-ui")                                  # 🧵 workerClient, as the shell serves it
@@ -379,7 +384,13 @@ def test_lab_in_chromium_with_pyodide_and_a_gif(tmp_path):
             assert "@ja" in page.input_value("[data-pylab-text]")
             page.click("[data-pylab-step]")
             assert status().endswith("⚖️ ±0")
-            if recorded:                                                              # 🎚 ε: a knob with a range
+            if procedure.is_file():
+                page.select_option("[data-pylab-preset]", label="📋 ONTO 手続きの順序")
+                sync_api.expect(notice).to_contain_text("⏱ 0 · 9 槽")
+                assert "@ja" in page.input_value("[data-pylab-text]")
+                page.click("[data-pylab-step]")
+                assert status().startswith("⏱ 1 ") and status().endswith("⚖️ ±0")
+            if REGISTRY.is_file():                                                     # 🎚 ε: a knob with a range
                 page.select_option("[data-pylab-preset]", label="🎚 ONTO ε の弁")
                 page.wait_for_function('() => document.querySelector("[data-pylab-status]").textContent.includes("Σ 100 L")')
                 assert status().startswith("⏱ 0 ")
@@ -446,7 +457,7 @@ def test_every_case_lies_on_one_frame_and_nothing_lies_on_anything(tmp_path):
     from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
     for path in (ROOT / "scripts", *DEPS):
         sys.path.insert(0, str(path))
-    for name in ("flow_lab", "moniac_engine", "fixedq", "fluids", "dragowing"):
+    for name in ("flow_lab", "fluidlib.moniac_engine", "fluidlib.fixedq", "fluidlib.fluids", "fluidlib", "dragowing"):
         sys.modules.pop(name, None)
     import fluidfullspeedsimulation as ffss
     import flow_lab as lab

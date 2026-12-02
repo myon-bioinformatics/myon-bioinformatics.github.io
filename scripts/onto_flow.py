@@ -7,7 +7,7 @@ from urllib.parse import quote
 
 
 def procedure_ttl(case):
-    from moniac_engine import FIELD, Iri, Literal, write_ttl
+    from fluidlib.moniac_engine import FIELD, Iri, Literal, write_ttl
 
     base = "urn:onto:procedure:" + quote(case["case_id"], safe="") + ":"
     iri = lambda name: Iri(base + quote(name, safe=""))
@@ -29,7 +29,7 @@ def procedure_ttl(case):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("ffss", type=Path, help="FFSS checkout containing moniac_engine.py")
+    parser.add_argument("ffss", type=Path, help="FFSS checkout containing fluidlib/moniac_engine.py")
     parser.add_argument("case", type=Path, help="ONTO procedure-guide JSON file")
     args = parser.parse_args(argv)
     sys.path.insert(0, str(args.ffss.resolve()))

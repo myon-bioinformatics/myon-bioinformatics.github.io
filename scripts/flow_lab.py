@@ -2,7 +2,7 @@
 """🌊 流れの実験室の 🐍: 📜 TTL → 🏛️ FFSS の moniac_engine が流す → 📊 DRAgoWing の graph_figure が描く。
 
 🏛️ モニアック式の実験台も 🧠 知識の流れも同じ回路: 槽（節点）と管（辺）、値・係数は TTL。流路の指定は述語ごと。
-ページ（tools/#flow）では別室（Web Worker）の Pyodide が、その公開時に記録した moniac_engine.py・fixedq.py・fluids.py・dragowing.py の隣で
+ページ（tools/#flow）では別室（Web Worker）の Pyodide が、その公開時に記録した FFSS の fluidlib/ と DRAgoWing の dragowing.py の隣で
 動かす（media/flow/python.json）。テストでは CPython が FFSS と DRAgoWing の checkout の隣で同じものを動かす。
 
 ``load(ttl)`` → 図と状態の JSON。あとは ``tick()``・``reset()``・``stimulate(槽)``・``retune(番号, 値)``・``pick(seed)``・
@@ -19,8 +19,8 @@ import re
 from decimal import Decimal
 
 from dragowing import graph_figure, series_figure
-from fixedq import ONE, from_q, to_q
-from moniac_engine import FFSS, FIELD, RDF_VALUE, SPEC_KEYS, Iri, Literal, field_value, build, read_ttl, ttl_spec, ttl_variables, write_ttl
+from fluidlib.fixedq import ONE, from_q, to_q
+from fluidlib.moniac_engine import FFSS, FIELD, RDF_VALUE, SPEC_KEYS, Iri, Literal, field_value, build, read_ttl, ttl_spec, ttl_variables, write_ttl
 
 _lab: dict = {}
 _seen = {"dims": 2, "focus": None}   # 👀 what the page shows: 2D / 3D and the chosen tank (kept across loads)

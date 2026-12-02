@@ -488,6 +488,15 @@ FLOW_FIGURES = {'circulation': ('blood-flow',), 'coal-power': ('energy-coal',), 
                 'heat-pump': ('balance-point',), 'hrsg-loop': ('pinch-tq',), 'startup': ('startup',), 'metal': ('rate-window',)}
 
 
+def flow_python_sources(ffss: Path, dragowing: Path) -> dict[str, str]:
+    """Read the exact package paths written into the browser's Python filesystem."""
+    package = ('__init__.py', 'fixedq.py', 'fluids.py', 'moniac_engine.py')
+    sources = {f'fluidlib/{name}': (ffss / 'fluidlib' / name).read_text(encoding='utf-8') for name in package}
+    sources['dragowing.py'] = (dragowing / 'dragowing.py').read_text(encoding='utf-8')
+    sources['flow_lab.py'] = (ROOT / 'scripts/flow_lab.py').read_text(encoding='utf-8')
+    return sources
+
+
 def collect_flow(output: Path, ffss: Path, dragowing: Path, commits: dict[str, str], onto: Path | None = None) -> dict:
     """Run FFSS's experiments and every demo in ``ffss`` and DRAgoWing's figures from those same records in ``dragowing``
     (both ``python -S``, standard library only), copy each GIF and SVG to ``output/media/flow/`` and write the receipt
@@ -518,9 +527,7 @@ def collect_flow(output: Path, ffss: Path, dragowing: Path, commits: dict[str, s
                    "line = lambda key, value: f'<urn:ffss:spec> <urn:ffss:field:{key}> {json.dumps(value, ensure_ascii=False)} .\\n'\n"
                    "print(json.dumps([{'label': f\"🏛️ {h['icon']} {k}\", 'ttl': F.export_ttl(k) + line('icon', h['icon']) + line('title', k)"
                    " + line('unit', h['unit'])} for k, h in F.HUB_FLOWS.items()]))")
-    python = {name: (Path(ffss) / name).read_text(encoding='utf-8') for name in ('moniac_engine.py', 'fixedq.py', 'fluids.py')}
-    python |= {'dragowing.py': (Path(dragowing) / 'dragowing.py').read_text(encoding='utf-8'),
-               'flow_lab.py': (ROOT / 'scripts/flow_lab.py').read_text(encoding='utf-8')}
+    python = flow_python_sources(ffss, dragowing)
     (folder / FLOW_PYTHON).write_text(json.dumps(python, ensure_ascii=False), encoding='utf-8')
     presets = json.loads(circuits.stdout)
     if onto is not None:

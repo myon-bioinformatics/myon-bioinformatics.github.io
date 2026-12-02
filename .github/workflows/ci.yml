@@ -75,7 +75,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/FluidFullSpeedSimulation
-          ref: 2e4cd63df73d4fc49af91f2b7cd7019af2822c67
+          ref: f09e779e15e533711923e417fa0d6df982b41287
           path: .test-deps/flow/FluidFullSpeedSimulation
           persist-credentials: false
       - name: Checkout DRAgoWing
@@ -168,7 +168,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/FluidFullSpeedSimulation
-          ref: 2e4cd63df73d4fc49af91f2b7cd7019af2822c67
+          ref: f09e779e15e533711923e417fa0d6df982b41287
           path: .test-deps/flow/FluidFullSpeedSimulation
           persist-credentials: false
       - name: Checkout DRAgoWing

@@ -279,14 +279,18 @@ def test_flow_lab_shows_every_ffss_scene_and_every_dragowing_figure(tmp_path):
         "assert pathlib.Path(a[a.index('--ffss') + 1]).read_text().count('\\n') == 3   # E30, E31 and E32 records\n"
         "svg = pathlib.Path(a[a.index('--out') + 1]) / 'svg'; svg.mkdir(parents=True)\n"
         "for f in ('F03_losses', 'F09_blood-flow'): (svg / (f + '.svg')).write_text('<svg/>')\n", encoding="utf-8")
-    for name in ("moniac_engine.py", "fixedq.py", "fluids.py"):
-        (ffss / name).write_text(f"# {name}\n", encoding="utf-8")
+    (ffss / "fluidlib").mkdir()
+    for name in ("__init__.py", "moniac_engine.py", "fixedq.py", "fluids.py"):
+        (ffss / "fluidlib" / name).write_text(f"# {name}\n", encoding="utf-8")
     receipt = PAGES.collect_flow(tmp_path / "site", ffss, dragowing, {"ffss": "a" * 40, "dragowing": "b" * 40})
     assert receipt["presets"] == [{"label": "🏛️ 🪙 gold", "ttl": '<urn:ffss:tank:vault> <urn:ffss:field:volume> 128.0 .\n'
                                    '<urn:ffss:spec> <urn:ffss:field:icon> "🪙" .\n<urn:ffss:spec> <urn:ffss:field:title> "gold" .\n'
                                    '<urn:ffss:spec> <urn:ffss:field:unit> "t" .\n'}]
     python = json.loads((tmp_path / "site/media/flow/python.json").read_text(encoding="utf-8"))
-    assert receipt["python"] == sorted(python) == ["dragowing.py", "fixedq.py", "flow_lab.py", "fluids.py", "moniac_engine.py"]
+    assert receipt["python"] == sorted(python) == [
+        "dragowing.py", "flow_lab.py", "fluidlib/__init__.py", "fluidlib/fixedq.py", "fluidlib/fluids.py", "fluidlib/moniac_engine.py",
+    ]
+    assert python["fluidlib/moniac_engine.py"] == "# moniac_engine.py\n"
     assert python["flow_lab.py"] == (ROOT / "scripts/flow_lab.py").read_text(encoding="utf-8")   # 🐍 the page runs this file
     assert [d["id"] for d in receipt["demos"]] == ["D01", "D13", "D24"] and receipt["figures"] == ["F03_losses", "F09_blood-flow"]
     assert (tmp_path / "site/media/flow/D13.gif").read_bytes() == b"GIF89aD13"

@@ -90,8 +90,18 @@ jobs:
           path: .test-deps/Ironmate
           persist-credentials: false
 
+      # Use the same FFSS package as the real Chromium test, not a moving layout.
+      - name: Checkout the verified FFSS package for production recording
+        if: github.event_name != 'pull_request'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: myon-bioinformatics/FluidFullSpeedSimulation
+          ref: f09e779e15e533711923e417fa0d6df982b41287
+          path: .test-deps/flow/FluidFullSpeedSimulation
+          persist-credentials: false
+
       # 📼 What each 🧰 Tools card records (its record: 🌊 the flow lab from FFSS and DRAgoWing, 🧠 every vendor.lock.json, 💬 every
-      # JSON / JSONL for the chat) and 🧰 the tools the cards build from other repositories (their build), from the default branches,
+      # JSON / JSONL for the chat) and 🧰 the tools the cards build from other repositories (their build), from the checkouts above or their default branches,
       # not kept in git. Each is best effort: one that fails says ⏸ (the build below writes its ⏸ panel) and the others still record.
       - name: Record what the cards record (best effort)
         if: github.event_name != 'pull_request'
@@ -149,18 +159,19 @@ jobs:
       - name: Verify the flow inputs recorded for this publication
         if: github.event_name != 'pull_request'
         run: |
-          if [[ -f _site/media/flow/receipt.json ]]; then
-            # Recording retained these exact checkouts. Reuse the Python browser installed for the moving samples.
-            report="$RUNNER_TEMP/recorded-flow.xml"
-            uv run --locked --only-group docker-test --only-group samples --with 'rdflib==7.6.0' python -m pytest tests/test_flow_lab.py -q -rs --junitxml="$report"
-            python3 - "$report" <<'PY'
+          # The best-effort recorder must not silently ship an empty Flow Lab.
+          test -s _site/media/flow/receipt.json
+          test -s _site/media/flow/python.json
+          # Recording retained these exact checkouts. Reuse the Python browser installed for the moving samples.
+          report="$RUNNER_TEMP/recorded-flow.xml"
+          uv run --locked --only-group docker-test --only-group samples --with 'rdflib==7.6.0' python -m pytest tests/test_flow_lab.py -q -rs --junitxml="$report"
+          python3 - "$report" <<'PY'
           import sys
           import xml.etree.ElementTree as ET
           cases = ET.parse(sys.argv[1]).getroot().findall('.//testcase')
           if not cases or any(case.find(tag) is not None for case in cases for tag in ('skipped', 'failure', 'error')):
               raise SystemExit('Publication requires passing Flow checks, including the real Pyodide browser test; skips are not accepted.')
           PY
-          fi
 
       # Keep the Node browser path separate until Python's recorded-flow check has finished.
       - name: Install Chromium for the Node browser checks
