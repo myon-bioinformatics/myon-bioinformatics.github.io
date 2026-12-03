@@ -132,9 +132,16 @@ def test_operation_graph_reuses_shared_colored_routes(providers, monkeypatch):
     def record(*a, **kw):
         calls.append((a, kw))
         return original(*a, **kw)
+    lane_calls = []
+    lane_positions = drawing.graph_lane_positions
+    def record_lanes(lanes, **kwargs):
+        lane_calls.append(lanes)
+        return lane_positions(lanes, **kwargs)
+    monkeypatch.setattr(drawing, "graph_lane_positions", record_lanes)
     monkeypatch.setattr(drawing, "graph_figure", record)
     spec = op.operation_graph_spec(graph, ontology, drawing)
     assert len(calls) == 1
+    assert lane_calls == [[["w"], ["j"], ["r"], [], [], [], []]]
     assert json.loads(json.dumps(spec, allow_nan=False)) == spec
     marks = next(t for t in spec["data"] if t.get("ids"))
     assert marks["ids"] == ["w", "j", "r"]
