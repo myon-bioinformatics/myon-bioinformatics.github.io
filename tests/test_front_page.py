@@ -125,6 +125,24 @@ def test_moving_sample_is_recorded_for_a_pages_url(site, browser, tmp_path):
     assert (tmp_path / "media/pages/tools/worlds.gif").read_bytes() != question
 
 
+def test_parallel_samples_keep_order_and_failure_isolation(site, tmp_path):
+    spec = importlib.util.spec_from_file_location("project_pages_parallel_samples", ROOT / "scripts/project_pages.py")
+    pages = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(pages)
+    urls = {"First": site[1] + "/index.html",
+            "Missing": site[1] + "/no-such-page/",
+            "tools/gif": site[1] + "/tools/#gif"}
+    # Exercise the production path: each worker launches its own browser.
+    lines = pages.record_samples(tmp_path, urls, workers=2)
+    assert lines[0].startswith("🎥 First: ")
+    assert lines[1] == "⏸ Missing: RuntimeError: HTTP 404"
+    assert lines[2].startswith("🎥 tools/gif: ")
+    assert (tmp_path / "media/pages/first.gif").read_bytes()[:6] == b"GIF89a"
+    assert (tmp_path / "media/pages/tools/gif.gif").read_bytes()[:6] == b"GIF89a"
+    assert not (tmp_path / "media/pages/missing.gif").exists()
+    assert pages.recorded_samples(tmp_path) == {"first", "tools/gif"}
+
+
 def test_a_tools_card_picture_opens_the_tool_and_the_weekly_note_draws_its_bars_with_a_gif(site, browser, page):
     """🎥 A 🧰 Tools card's moving sample is a link to the tool, and 🗓️ the weekly note (docs/weekly-view.md) draws its table's numbers
     as bars. Frames go to test-results/front-page/front-page-tools-sample-weekly-bars-<UTC>.gif."""

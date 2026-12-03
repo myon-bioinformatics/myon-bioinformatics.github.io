@@ -150,3 +150,45 @@ def test_receipt_digest_mismatch():
     record["text"] += " "
     with pytest.raises(ValueError, match="digest mismatch"):
         op.verified_handoff(record, {"run_id": 12, "attempt": 2, "head_sha": A}, [], REPO)
+
+
+def test_parallel_source_reads_keep_order_caps_and_failures(providers):
+    import threading
+
+    nagoya, yaml, onto, _ = providers
+    paths = [CI, ".github/workflows/a.yml", ".github/workflows/b.yml",
+             ".github/workflows/c.yml", ".github/workflows/z.yml"]
+    doc = b"name: CI\non: [push]\njobs:\n  check:\n    runs-on: ubuntu-24.04\n"
+    calling = b"name: CI\non: [push]\njobs:\n  collect:\n    uses: ./.github/workflows/z.yml\n"
+    def tree(*_):
+        return [(path, len(doc)) for path in reversed(paths)], False
+
+    def run(workers):
+        barrier = threading.Barrier(op.SOURCE_BATCH) if workers > 1 else None
+        seen = []
+        lock = threading.Lock()
+        def raw(repo, commit, path):
+            assert (repo, commit) == (REPO, A)
+            with lock:
+                seen.append(path)
+            if barrier is not None:
+                barrier.wait(timeout=10)
+            if path == paths[2]:
+                raise OSError("unavailable fixture")
+            return calling if path == CI else doc
+        graph = op.collect({REPO.split("/")[1]: A}, tree=tree, raw=raw,
+                           nagoya=nagoya, load_yaml=yaml, ontology=onto,
+                           fleet=lambda: None, max_workflows=4, source_workers=workers)
+        assert sorted(seen) == sorted(paths[:4])
+        assert len(graph["declarations"]) == 3
+        assert any(g["path"] == paths[2] and g["reason"] == "OSError" for g in graph["gaps"])
+        assert any(g["path"] == paths[4] and g["reason"] == "workflow_limit" for g in graph["gaps"])
+        assert not any(e["relation"] == "calls" for e in graph["edges"])
+        return graph
+
+    serial, parallel = run(1), run(op.SOURCE_BATCH)
+    for key in ("nodes", "edges", "declarations", "gaps"):
+        assert serial[key] == parallel[key]
+    with pytest.raises(ValueError, match="worker"):
+        op.collect({}, tree=tree, raw=lambda *_: doc, nagoya=nagoya,
+                   load_yaml=yaml, ontology=onto, source_workers=5)

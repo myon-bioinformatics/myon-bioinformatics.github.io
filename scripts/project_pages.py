@@ -24,6 +24,7 @@ each page's own ☰ ⋯, and 🚪 its Door-to-Door, every page one step from the
 from __future__ import annotations
 
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 import functools
 import hashlib
 import html
@@ -410,15 +411,38 @@ def sample_stand_in(title: str) -> str:
 
 def record_samples(output: Path, pages: dict[str, str | list[str]], *, viewport=(392, 704), size=(240, 432), max_bytes=300_000,
                    browser=None, captions: dict[str, str] | None = None, stand_ins: dict[str, str] | None = None,
-                   taps: dict[str, str] | None = None) -> list[str]:
+                   taps: dict[str, str] | None = None, workers=2) -> list[str]:
     """🎥 Open each page in Chromium at phone size, keep the top and one screen further down, and write a two-frame GIF
     per name as ``output/media/pages/<name>.gif`` with gif.js (a name may hold a folder: ``tools/gif``). A name with several
     pages (a list: a card's relatives) keeps the top of each instead, a frame per page. The caption is
     ``captions[name]``, else ``🌐 name``. Best effort: one line per name (🎥 / ⏸). A name in ``stand_ins`` (name → HTML) whose
     page cannot be opened gets that HTML as its picture instead (⏸ … 🖼), so it is never left without one. ``taps[name]``: what
     to tap first on a page that opens with a choice (a selector; the first one shown), so the picture is the page behind it.
-    ``browser``: a launched Playwright browser to use (a caller already inside Playwright); otherwise Chromium is started."""
+    ``browser``: a launched Playwright browser to use (a caller already inside Playwright); otherwise Chromium is started.
+    Independent cards use at most two browser workers by default, each owning its Playwright instance and encoder.
+    Summaries retain input order; an injected browser and colliding output names stay serial.
+    """
+    if type(workers) is not int or not 1 <= workers <= 4:
+        raise ValueError("sample workers must be between 1 and 4")
     if browser is None:
+        items = list(pages.items())
+        count = min(workers, len(items))
+        if count > 1 and len({name.lower() for name in pages}) == len(items):
+            def batch(group):
+                # Never share a synchronous Playwright object between threads.
+                try:
+                    return record_samples(output, dict(group), viewport=viewport, size=size,
+                                          max_bytes=max_bytes, captions=captions, stand_ins=stand_ins,
+                                          taps=taps, workers=1)
+                except Exception as exc:
+                    return [f'⏸ {name}: {type(exc).__name__}' for name, _ in group]
+
+            groups = [items[i::count] for i in range(count)]
+            with ThreadPoolExecutor(max_workers=count) as pool:
+                batches = list(pool.map(batch, groups))
+            by_name = {name: line for group, lines in zip(groups, batches, strict=True)
+                       for (name, _), line in zip(group, lines, strict=True)}
+            return [by_name[name] for name, _ in items]
         from playwright.sync_api import sync_playwright
         with sync_playwright() as playwright:
             chromium = playwright.chromium.launch()

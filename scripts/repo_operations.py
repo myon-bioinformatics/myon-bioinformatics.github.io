@@ -4,6 +4,7 @@ The parent owns fleet records, NagoyAction owns policy, xprobe owns YAML,
 gh_identity owns Actions observations, ONTO owns graph validation and
 DRAgoWing owns figures. The adapter only selects public identity fields.
 """
+from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import importlib.util
 import json
@@ -29,6 +30,7 @@ OUTCOMES = {"success", "failure", "cancelled", "skipped", "neutral", "timed_out"
             "completed", "requested", "waiting", "pending"}
 MAX_WORKFLOWS = 240
 MAX_RUNS = 24
+SOURCE_BATCH = 4
 
 
 def provider(root, repo, filename):
@@ -153,12 +155,17 @@ def verified_handoff(artifact, run, jobs, repo):
 
 
 def collect(commits, *, tree, raw, nagoya, load_yaml, ontology, gh=None, fleet=_fleet_document,
-            max_workflows=MAX_WORKFLOWS, max_runs=MAX_RUNS):
+            max_workflows=MAX_WORKFLOWS, max_runs=MAX_RUNS, source_workers=SOURCE_BATCH):
     """Read declarations at exact commits; sample latest main/push run per selected workflow.
 
     Limits and failures are coverage records, never evidence of no run or success.
     All executable provider code was independently pinned by the caller.
+    Exact-SHA raw source reads are batched independently of worker count.
+    Discovered calls are prioritized for the next batch; no speculative reads
+    exceed the workflow limit. YAML parsing and Actions API observations stay serial.
     """
+    if type(source_workers) is not int or not 1 <= source_workers <= SOURCE_BATCH:
+        raise ValueError("invalid source worker count")
     nodes = {PLATFORM: {"id": PLATFORM, "name": "GitHub Actions", "kind": "platform"}}
     edges, gaps, declarations, observations = [], [], [], []
     docs, pending, attempted, inventories = {}, [], set(), {}
@@ -192,36 +199,50 @@ def collect(commits, *, tree, raw, nagoya, load_yaml, ontology, gh=None, fleet=_
 
     pending.sort(key=lambda k: (k[2] != ".github/workflows/ci.yml", k[0] != PORTFOLIO, k[0], k[2]))
 
-    # Queue direct declarations, then verified calls at exact revisions, including
-    # historical reusable workflow definitions. No tag/branch is silently resolved.
-    index = 0
-    while index < len(pending) and len(attempted) < max_workflows:
-        repo, commit, path = key = pending[index]
-        index += 1
-        if key in attempted:
-            continue
-        attempted.add(key)
+    # Direct declarations and discovered pinned calls share one bounded queue.
+    # The batch width is independent of worker count so serial and parallel
+    # execution select exactly the same sources, even at the coverage limit.
+    def fetch_source(key):
         try:
-            data = raw(repo, commit, path)
-            if not isinstance(data, bytes) or len(data) > 500_000:
-                raise ValueError("source unavailable")
-            text = data.decode("utf-8")
-            doc = load_yaml(text)
-            if not isinstance(doc, dict) or not isinstance(doc.get("jobs"), dict):
-                raise ValueError("invalid jobs mapping")
-            if not doc["jobs"] or any(not isinstance(j, str) or not JOB.fullmatch(j)
-                                     or not isinstance(v, dict) for j, v in doc["jobs"].items()):
-                raise ValueError("invalid job declaration")
-            docs[key] = (data, text, doc)
+            return raw(*key), None
         except Exception as exc:
-            gap(repo, path, type(exc).__name__, "declaration")
-            continue
-        for job in doc["jobs"].values():
-            uses = job.get("uses")
-            if isinstance(uses, str) and uses.startswith("./") and WORKFLOW.fullmatch(uses[2:]):
-                pending.insert(index, (repo, commit, uses[2:]))
-            elif isinstance(uses, str) and (m := CALL.fullmatch(uses)) and m[1] in repos:
-                pending.insert(index, (m[1], m[3], m[2]))
+            return None, exc
+
+    index = 0
+    with ThreadPoolExecutor(max_workers=source_workers) as pool:
+        while index < len(pending) and len(attempted) < max_workflows:
+            batch = []
+            while (index < len(pending) and len(batch) < SOURCE_BATCH
+                   and len(attempted) < max_workflows):
+                key = pending[index]
+                index += 1
+                if key not in attempted:
+                    attempted.add(key)
+                    batch.append(key)
+            for key, (data, error) in zip(batch, pool.map(fetch_source, batch), strict=True):
+                repo, commit, path = key
+                try:
+                    if error is not None:
+                        raise error
+                    if not isinstance(data, bytes) or len(data) > 500_000:
+                        raise ValueError("source unavailable")
+                    text = data.decode("utf-8")
+                    doc = load_yaml(text)
+                    if not isinstance(doc, dict) or not isinstance(doc.get("jobs"), dict):
+                        raise ValueError("invalid jobs mapping")
+                    if not doc["jobs"] or any(not isinstance(j, str) or not JOB.fullmatch(j)
+                                             or not isinstance(v, dict) for j, v in doc["jobs"].items()):
+                        raise ValueError("invalid job declaration")
+                    docs[key] = (data, text, doc)
+                except Exception as exc:
+                    gap(repo, path, type(exc).__name__, "declaration")
+                    continue
+                for job in doc["jobs"].values():
+                    uses = job.get("uses")
+                    if isinstance(uses, str) and uses.startswith("./") and WORKFLOW.fullmatch(uses[2:]):
+                        pending.insert(index, (repo, commit, uses[2:]))
+                    elif isinstance(uses, str) and (m := CALL.fullmatch(uses)) and m[1] in repos:
+                        pending.insert(index, (m[1], m[3], m[2]))
     for repo, commit, path in dict.fromkeys(pending[index:]):
         if (repo, commit, path) not in attempted:
             gap(repo, path, "workflow_limit", "declaration")
