@@ -523,7 +523,7 @@ def collect(commits, *, tree, raw, nagoya, load_yaml, ontology, gh=None, fleet=_
     return graph
 
 
-def figure(graph, ontology, drawing):
+def operation_graph_spec(graph, ontology, drawing):
     """A bounded, explicitly labelled focus view; all statements remain in JSON."""
     declarations = graph["declarations"]
     if not declarations:
@@ -536,32 +536,39 @@ def figure(graph, ontology, drawing):
                    "contains_receipt", "failed_job_handoff"])
     kinds = ("workflow", "job_definition", "run", "attempt", "observed_job", "artifact", "handoff")
     colors = ("#8245c4", "#8763c4", "#299bbd", "#299bbd", "#299bbd", "#d0923b", "#d0923b")
-    names, positions, traces = {}, {}, []
+    names, positions, node_colors = {}, {}, []
     columns = [[n for n in view["nodes"] if n["kind"] == kind] for kind in kinds]
-    for x, column in enumerate(columns):
+    for x, (column, color) in enumerate(zip(columns, colors)):
         for i, n in enumerate(column):
             positions[n["id"]] = (x, 1 - (i + .5) / len(column))
             names[n["id"]] = n["name"]
-    for e in view["edges"]:
-        a, b = positions[e["source"]], positions[e["target"]]
-        trace = drawing.series_figure([a[0], b[0]], [a[1], b[1]], mode="lines")["data"][0]
-        trace.update(line={"color": {"declaration": "#ad91d9", "execution": "#79bed5",
-                                    "evidence": "#d0923b"}[e["layer"]], "width": 1},
-                     meta={"relation": e["relation"], "layer": e["layer"]})
-        traces.append(trace)
-    for color, column in zip(colors, columns):
-        members = [n["id"] for n in column]
-        if members:
-            markers = drawing.graph_figure(members, [], positions=positions,
-                node_labels={m: names[m] for m in members})["data"][1]
-            markers["marker"].update(color=color, size=9)
-            traces.append(markers)
-    layout = drawing.graph_figure(list(positions), [], positions=positions,
-                                  title="GitHub Actions | " + names[target["workflow"]])["layout"]
-    layout.update(width=1440, height=max(540, 34 * max(map(len, columns)) + 100),
-                  xaxis={"visible": False, "range": [-.5, 6.5]},
-                  yaxis={"visible": False, "range": [-.04, 1.04]})
-    return drawing.figure_svg({"data": traces, "layout": layout})
+            node_colors.append(color)
+    palette = {"declaration": "#ad91d9", "execution": "#79bed5", "evidence": "#d0923b"}
+    edges = [(e["source"], e["target"]) for e in view["edges"]]
+    spec = drawing.graph_figure(list(positions), edges, positions=positions,
+                                node_labels=names, node_colors=node_colors,
+                                edge_colors=[palette[e["layer"]] for e in view["edges"]],
+                                title="GitHub Actions | " + names[target["workflow"]])
+    # Reattach each observed relation to the canonical route index; color
+    # grouping is presentation, not a new assertion or a deduplication.
+    for trace in spec["data"]:
+        if trace.get("ids"):
+            trace["marker"]["size"] = 9
+        elif trace.get("mode") == "lines":
+            trace["line"]["width"] = 1
+            meta = trace["meta"]
+            meta["observations"] = [
+                {"relation": view["edges"][i]["relation"], "layer": view["edges"][i]["layer"]}
+                for i in meta.get("edge_indices", [])]
+    spec["layout"].update(width=1440, height=max(540, 34 * max(map(len, columns)) + 100),
+                          xaxis={"visible": False, "range": [-.5, 6.5]},
+                          yaxis={"visible": False, "range": [-.04, 1.04]})
+    return spec
+
+
+def figure(graph, ontology, drawing):
+    spec = operation_graph_spec(graph, ontology, drawing)
+    return None if spec is None else drawing.figure_svg(spec)
 
 
 def timing_figure(graph, drawing):
