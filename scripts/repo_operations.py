@@ -536,13 +536,11 @@ def operation_graph_spec(graph, ontology, drawing):
                    "contains_receipt", "failed_job_handoff"])
     kinds = ("workflow", "job_definition", "run", "attempt", "observed_job", "artifact", "handoff")
     colors = ("#8245c4", "#8763c4", "#299bbd", "#299bbd", "#299bbd", "#d0923b", "#d0923b")
-    names, positions, node_colors = {}, {}, []
     columns = [[n for n in view["nodes"] if n["kind"] == kind] for kind in kinds]
-    for x, (column, color) in enumerate(zip(columns, colors)):
-        for i, n in enumerate(column):
-            positions[n["id"]] = (x, 1 - (i + .5) / len(column))
-            names[n["id"]] = n["name"]
-            node_colors.append(color)
+    lanes = [[n["id"] for n in column] for column in columns]
+    positions = drawing.graph_lane_positions(lanes)
+    names = {n["id"]: n["name"] for column in columns for n in column}
+    node_colors = [color for column, color in zip(columns, colors) for n in column]
     palette = {"declaration": "#ad91d9", "execution": "#79bed5", "evidence": "#d0923b"}
     edges = [(e["source"], e["target"]) for e in view["edges"]]
     spec = drawing.graph_figure(list(positions), edges, positions=positions,
