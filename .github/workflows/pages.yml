@@ -19,7 +19,7 @@ on:
       - "tests/studio_routes_browser.py"
       - "scripts/front_page.py"
       - "scripts/listen_lab.py"
-      - "vendor/sakanalytics.py"
+      - "vendor/seqlib/**"
       - "vendor/dragowing/**"
 
   # GITHUB_TOKEN catalog commits do not trigger push workflows.

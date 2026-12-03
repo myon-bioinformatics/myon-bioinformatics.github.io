@@ -61,7 +61,7 @@ class ListenLabTests(unittest.TestCase):
             for filt in ALL_FILTERS:
                 clip = self.clips[lab._clip_id(source, filt)]
                 self.assertEqual(clip["nframes"], 5120)
-                wav = lab.sak.read_wav(self.out / clip["wav"])
+                wav = lab.signal.read_wav(self.out / clip["wav"])
                 self.assertEqual(wav["rate"], lab.RATE)
                 self.assertEqual(wav["sampwidth"], lab.SAMPWIDTH)
                 self.assertEqual(len(wav["samples"]), 1)
@@ -71,7 +71,7 @@ class ListenLabTests(unittest.TestCase):
         for filt in ALL_FILTERS:
             clip = self.clips[lab._clip_id("padded", filt)]
             self.assertEqual(clip["nframes"], 6400)
-            wav = lab.sak.read_wav(self.out / clip["wav"])
+            wav = lab.signal.read_wav(self.out / clip["wav"])
             self.assertEqual(len(wav["samples"][0]), PADDED_FRAMES)
             self.assertEqual((self.out / clip["wav"]).stat().st_size, header + PADDED_FRAMES * lab.SAMPWIDTH)
 
@@ -142,18 +142,18 @@ class ListenLabTests(unittest.TestCase):
 
     def test_dbfs_math(self):
         samples = lab.sine_samples()
-        peak = lab.sak.peak_amplitude(samples)
-        rms = lab.sak.rms_amplitude(samples)
+        peak = lab.signal.peak_amplitude(samples)
+        rms = lab.signal.rms_amplitude(samples)
         self.assertAlmostEqual(peak, 0.5)
         self.assertEqual(self.clips["sine"]["peak_dbfs"], 20 * math.log10(self.clips["sine"]["peak_amplitude"]))
         self.assertEqual(self.clips["sine"]["rms_dbfs"], 20 * math.log10(self.clips["sine"]["rms_amplitude"]))
         self.assertAlmostEqual(self.clips["sine"]["peak_dbfs"], 20 * math.log10(peak))
         self.assertAlmostEqual(self.clips["sine"]["rms_dbfs"], 20 * math.log10(rms))
         silent = [[0.0] * 16]
-        self.assertEqual(lab.sak.peak_amplitude(silent), 0.0)
-        self.assertEqual(lab.sak.rms_amplitude(silent), 0.0)
-        self.assertIsNone(lab.sak.peak_dbfs(silent))
-        self.assertIsNone(lab.sak.rms_dbfs(silent))
+        self.assertEqual(lab.signal.peak_amplitude(silent), 0.0)
+        self.assertEqual(lab.signal.rms_amplitude(silent), 0.0)
+        self.assertIsNone(lab.signal.peak_dbfs(silent))
+        self.assertIsNone(lab.signal.rms_dbfs(silent))
 
     def test_padded_silence_edges(self):
         clip = self.clips["padded"]
@@ -198,6 +198,14 @@ class ListenLabTests(unittest.TestCase):
         peak_bin = max((index for index, value in enumerate(sine_y) if value is not None), key=lambda i: sine_y[i])
         self.assertAlmostEqual(freqs[peak_bin], 440.0, delta=8000 / 256)
 
+    def test_pinned_ssis_provider_is_used(self):
+        self.assertEqual(Path(lab.signal.__file__).resolve(), ROOT / 'vendor/seqlib/signal.py')
+        self.assertEqual(lab.sample_wave.__module__, 'seqlib.wave')
+        self.assertFalse((ROOT / 'vendor/sakanalytics.py').exists())
+        self.assertFalse(hasattr(lab, '_cosine'))
+        expected = lab.sample_wave([{'frequency_hz': lab.SINE_HZ, 'amplitude': lab.TONE_AMPLITUDE, 'phase_rad': math.pi / 2}], sample_rate_hz=lab.RATE, samples=lab.TONE_FRAMES)
+        self.assertEqual(lab.sine_samples(), [expected['values']])
+
     def test_stdlib_only_imports(self):
         tree = ast.parse((ROOT / "scripts" / "listen_lab.py").read_text(encoding="utf-8"))
         names = set()
@@ -206,56 +214,58 @@ class ListenLabTests(unittest.TestCase):
                 names.update(alias.name.split(".")[0] for alias in node.names)
             elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
                 names.add(node.module.split(".")[0])
-        self.assertTrue(names <= set(sys.stdlib_module_names))
+        self.assertTrue(names <= set(sys.stdlib_module_names) | {"seqlib"})
         self.assertNotIn("numpy", names)
         self.assertNotIn("audioop", names)
         self.assertNotIn("sakanalytics", names)
-        sak_tree = ast.parse((ROOT / "vendor" / "sakanalytics.py").read_text(encoding="utf-8"))
-        sak_names = set()
-        for node in ast.walk(sak_tree):
+        signal_tree = ast.parse((ROOT / "vendor" / "seqlib" / "signal.py").read_text(encoding="utf-8"))
+        signal_names = set()
+        for node in ast.walk(signal_tree):
             if isinstance(node, ast.Import):
-                sak_names.update(alias.name.split(".")[0] for alias in node.names)
+                signal_names.update(alias.name.split(".")[0] for alias in node.names)
             elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
-                sak_names.add(node.module.split(".")[0])
-        self.assertTrue(sak_names <= set(sys.stdlib_module_names))
+                signal_names.add(node.module.split(".")[0])
+        self.assertTrue(signal_names <= set(sys.stdlib_module_names))
 
     def test_fit_pcm_normalizes_only_when_needed(self):
         quiet = [[0.25, -0.5, 0.25]]
-        fitted = lab._fit_pcm(quiet)
+        fitted = lab.signal.fit_pcm(quiet)
         self.assertEqual(fitted, [[0.25, -0.5, 0.25]])
         self.assertIsNot(fitted[0], quiet[0])
         loud = [[0.5, 2.0, -2.0]]
-        normalized = lab._fit_pcm(loud)
-        self.assertAlmostEqual(lab.sak.peak_amplitude(normalized), 1.0)
+        normalized = lab.signal.fit_pcm(loud)
+        self.assertAlmostEqual(lab.signal.peak_amplitude(normalized), 1.0)
         self.assertLessEqual(max(abs(value) for value in normalized[0]), 1.0)
 
     def test_compact_spectrum_short_and_silent(self):
         short = lab.sine_samples(frames=64)
-        y = lab.compact_spectrum(short)
+        y = lab.signal.compact_spectrum(short, rate=lab.RATE, n_fft=lab.SPECTRUM_NFFT)
         self.assertEqual(len(y), 129)
         self.assertTrue(any(value is not None and value >= lab.SPECTRUM_Y_FLOOR for value in y))
         silent = [[0.0] * 512]
-        silent_y = lab.compact_spectrum(silent)
+        silent_y = lab.signal.compact_spectrum(silent, rate=lab.RATE, n_fft=lab.SPECTRUM_NFFT)
         self.assertEqual(len(silent_y), 129)
         self.assertTrue(all(value is None for value in silent_y))
 
     def test_db_or_null_floor_and_nonfinite(self):
-        self.assertIsNone(lab._db_or_null(0.0))
-        self.assertIsNone(lab._db_or_null(-1.0))
+        def db_or_null(magnitude):
+            return lab.signal.db_or_null(magnitude, lab.SPECTRUM_Y_FLOOR)
+        self.assertIsNone(db_or_null(0.0))
+        self.assertIsNone(db_or_null(-1.0))
         # 20*log10(1e-6) == -120, which is not strictly below the floor.
-        self.assertEqual(lab._db_or_null(1e-6), -120.0)
-        self.assertIsNone(lab._db_or_null(10 ** (-120.0 / 20.0 - 0.5)))
-        self.assertEqual(lab._db_or_null(1.0), 0.0)
-        self.assertIsNone(lab._db_or_null(float("inf")))
-        self.assertIsNone(lab._db_or_null(float("nan")))
+        self.assertEqual(db_or_null(1e-6), -120.0)
+        self.assertIsNone(db_or_null(10 ** (-120.0 / 20.0 - 0.5)))
+        self.assertEqual(db_or_null(1.0), 0.0)
+        self.assertIsNone(db_or_null(float("inf")))
+        self.assertIsNone(db_or_null(float("nan")))
 
     def test_sounding_spans(self):
-        self.assertEqual(lab._sounding_spans(10, []), [{"start": 0, "end": 10}])
+        self.assertEqual(lab.signal.sounding_spans(10, []), [{"start": 0, "end": 10}])
         self.assertEqual(
-            lab._sounding_spans(10, [{"start": 0, "end": 3}, {"start": 8, "end": 10}]),
+            lab.signal.sounding_spans(10, [{"start": 0, "end": 3}, {"start": 8, "end": 10}]),
             [{"start": 3, "end": 8}],
         )
-        self.assertEqual(lab._sounding_spans(10, [{"start": 0, "end": 10}]), [])
+        self.assertEqual(lab.signal.sounding_spans(10, [{"start": 0, "end": 10}]), [])
 
     def test_unknown_source_and_filter(self):
         with self.assertRaises(ValueError):
@@ -328,17 +338,17 @@ class ListenLabTests(unittest.TestCase):
         self.assertLessEqual(max(abs(value) for value in got), 0.4)
 
     def test_hann_periodic_matches_the_formula(self):
-        window = lab._hann_periodic(4)
+        window = lab.signal.hann_periodic(4)
         expected = [0.5 - 0.5 * math.cos(2.0 * math.pi * index / 4) for index in range(4)]
         self.assertEqual(window, expected)
         self.assertEqual(window[0], 0.0)
-        self.assertEqual(lab._hann_periodic(256)[0], 0.0)
+        self.assertEqual(lab.signal.hann_periodic(256)[0], 0.0)
 
     def test_fit_pcm_keeps_unit_peak(self):
         edge = [[1.0, -1.0, 0.25]]
-        self.assertEqual(lab._fit_pcm(edge), [[1.0, -1.0, 0.25]])
+        self.assertEqual(lab.signal.fit_pcm(edge), [[1.0, -1.0, 0.25]])
         under = [[0.75, -0.75]]
-        self.assertEqual(lab._fit_pcm(under), [[0.75, -0.75]])
+        self.assertEqual(lab.signal.fit_pcm(under), [[0.75, -0.75]])
 
     def test_spectrum_chunk_window_and_threshold(self):
         def ramp(n, start=0.25):
@@ -347,29 +357,29 @@ class ListenLabTests(unittest.TestCase):
         # Longest sounding span of 300 unique frames starting at 10; mid = 10 + (300-256)//2 = 32.
         body = ramp(300)
         mono = [0.0] * 10 + body + [0.0] * 10
-        self.assertEqual(lab._spectrum_chunk(mono, rate=8000, n_fft=256), mono[32:288])
-        self.assertEqual(lab._spectrum_chunk(mono, rate=8000, n_fft=256), body[22:278])
+        self.assertEqual(lab.signal.spectrum_chunk(mono, rate=8000, n_fft=256), mono[32:288])
+        self.assertEqual(lab.signal.spectrum_chunk(mono, rate=8000, n_fft=256), body[22:278])
         # An exact n_fft-length span is kept in full (>=, not strictly >).
         exact_body = ramp(256)
         exact = [0.0] * 8 + exact_body + [0.0] * 8
-        self.assertEqual(lab._spectrum_chunk(exact, rate=8000, n_fft=256), exact_body)
+        self.assertEqual(lab.signal.spectrum_chunk(exact, rate=8000, n_fft=256), exact_body)
         # Pick duration, not start+end: a short late span must lose to a long early one.
         early_body = ramp(300)
         early = early_body + [0.0] * 100 + ramp(50, 0.6)
-        self.assertEqual(lab._spectrum_chunk(early, rate=8000, n_fft=256), early_body[22:278])
+        self.assertEqual(lab.signal.spectrum_chunk(early, rate=8000, n_fft=256), early_body[22:278])
         # All-below-threshold but not identical: window starts at 0, not 1 (no padding).
         quiet = [0.0] + [0.001] * 255
-        self.assertEqual(lab._spectrum_chunk(quiet, rate=8000, n_fft=256), quiet)
+        self.assertEqual(lab.signal.spectrum_chunk(quiet, rate=8000, n_fft=256), quiet)
         # Short span is zero-padded to n_fft.
         short = [0.5] * 64
-        padded = lab._spectrum_chunk(short, rate=8000, n_fft=256)
+        padded = lab.signal.spectrum_chunk(short, rate=8000, n_fft=256)
         self.assertEqual(padded, short + [0.0] * 192)
         # threshold=-40: a constant -60 dBFS prefix is ignored; the 0.5 tail is used.
         mixed = [0.001] * 256 + [0.5] * 256
-        self.assertEqual(lab._spectrum_chunk(mixed, rate=8000, n_fft=256), [0.5] * 256)
+        self.assertEqual(lab.signal.spectrum_chunk(mixed, rate=8000, n_fft=256), [0.5] * 256)
         # min_duration=0 keeps a 1-frame gap, so the longer right-hand span is chosen.
         split = [0.5] * 80 + [0.0] + [0.5] * 300
-        self.assertEqual(lab._spectrum_chunk(split, rate=8000, n_fft=256), split[81 + 22:81 + 22 + 256])
+        self.assertEqual(lab.signal.spectrum_chunk(split, rate=8000, n_fft=256), split[81 + 22:81 + 22 + 256])
 
     def test_write_clips_creates_nested_and_is_idempotent(self):
         nested = Path(self.tmpdir.name) / "a" / "b" / "c"
@@ -436,7 +446,7 @@ class ListenPanelTests(unittest.TestCase):
         self.assertEqual(card["links"][0], ("開く →", "./tools/#listen"))
         self.assertLessEqual(len(card["text"]), 70)
         self.assertEqual(len(card["words"]["音楽スタジオ"]), 10)
-        self.assertEqual(card["from"], ("SakAnalytics", "DRAgoWing", "PySaiyanWeBoo"))
+        self.assertEqual(card["from"], ("SciSeqInfSuites", "DRAgoWing", "PySaiyanWeBoo"))
 
     def test_contrast_ratio_and_themes(self):
         self.assertAlmostEqual(lab.contrast_ratio("#ffffff", "#000000"), 21.0)

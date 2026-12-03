@@ -74,24 +74,6 @@
       "sha256": "15f66204c4a6a1ce0c94f0ed4319ff9400f872e85fd32c95f21695c2f231af59"
     },
     {
-      "repository": "myon-bioinformatics/SakAnalytics",
-      "ref": "399a0b24bcf147724ad9606aedec4573e8d1bc3a",
-      "commit": "399a0b24bcf147724ad9606aedec4573e8d1bc3a",
-      "source": "sakanalytics.py",
-      "destination": "vendor/sakanalytics.py",
-      "blob_sha": "50071c40d108b2c83ff9b47c7a55191bebec3491",
-      "sha256": "a20af2b3527b0cdb4d202777f526e0c82ae319a04bd52fca4983cb0f68ac599b"
-    },
-    {
-      "repository": "myon-bioinformatics/SakAnalytics",
-      "ref": "399a0b24bcf147724ad9606aedec4573e8d1bc3a",
-      "commit": "399a0b24bcf147724ad9606aedec4573e8d1bc3a",
-      "source": "LICENSE",
-      "destination": "vendor/sakanalytics-LICENSE",
-      "blob_sha": "4ec4989b801bf1a3df6184d21f79e6e7ed5931f6",
-      "sha256": "15f66204c4a6a1ce0c94f0ed4319ff9400f872e85fd32c95f21695c2f231af59"
-    },
-    {
       "repository": "myon-bioinformatics/DRAgoWing",
       "ref": "154b0fbc4b85a8ed174ef5936af8f10116e12600",
       "commit": "154b0fbc4b85a8ed174ef5936af8f10116e12600",
@@ -117,6 +99,60 @@
       "destination": "vendor/dragowing/vendor/tools/stdlib_min/plotly_min.py",
       "blob_sha": "9ee1f06c0125a45a493497cb2ad075c936a7c5ce",
       "sha256": "6fa2875a275ec7104cc73fa73fbaf78946266736d3bba7b1153e79c5f4fb0bed"
+    },
+    {
+      "repository": "myon-bioinformatics/SciSeqInfSuites",
+      "ref": "55ec2002a8ea2c59282d3fa39873c1f1f7fb3a64",
+      "commit": "55ec2002a8ea2c59282d3fa39873c1f1f7fb3a64",
+      "source": "seqlib/__init__.py",
+      "destination": "vendor/seqlib/__init__.py",
+      "blob_sha": "5fbc105ba85289f373b9117db4c8517deb244e54",
+      "sha256": "311c8824e79840b4dce440e7da475c5a4a55db8fc03daeae6c92021c396ce80d"
+    },
+    {
+      "repository": "myon-bioinformatics/SciSeqInfSuites",
+      "ref": "55ec2002a8ea2c59282d3fa39873c1f1f7fb3a64",
+      "commit": "55ec2002a8ea2c59282d3fa39873c1f1f7fb3a64",
+      "source": "seqlib/wave.py",
+      "destination": "vendor/seqlib/wave.py",
+      "blob_sha": "63fe163f3c9ac33daaaa0060ecb64d29814c4123",
+      "sha256": "0ab5dcdce34b4e47c9709143a3d84147ceb828669708e4e278a95aa0b300c9a3"
+    },
+    {
+      "repository": "myon-bioinformatics/SciSeqInfSuites",
+      "ref": "55ec2002a8ea2c59282d3fa39873c1f1f7fb3a64",
+      "commit": "55ec2002a8ea2c59282d3fa39873c1f1f7fb3a64",
+      "source": "seqlib/result_summary.py",
+      "destination": "vendor/seqlib/result_summary.py",
+      "blob_sha": "fb533e999debe1244cd11c14490681455cc7ff32",
+      "sha256": "b388f9ad23b2884d4c68fe0499a132e2b36067ae361793a9f150bea8bc27f39e"
+    },
+    {
+      "repository": "myon-bioinformatics/SciSeqInfSuites",
+      "ref": "55ec2002a8ea2c59282d3fa39873c1f1f7fb3a64",
+      "commit": "55ec2002a8ea2c59282d3fa39873c1f1f7fb3a64",
+      "source": "seqlib/signal.py",
+      "destination": "vendor/seqlib/signal.py",
+      "blob_sha": "2116ee61db968660af89f100840889a54b5d3ecf",
+      "sha256": "e33eb1646b227d0c364d47fb4861250ed52368449cca318ac6f0d0313e73f9d3"
+    },
+    {
+      "repository": "myon-bioinformatics/SciSeqInfSuites",
+      "ref": "55ec2002a8ea2c59282d3fa39873c1f1f7fb3a64",
+      "commit": "55ec2002a8ea2c59282d3fa39873c1f1f7fb3a64",
+      "source": "LICENSE",
+      "destination": "vendor/ssis-LICENSE",
+      "blob_sha": "f288702d2fa16d3cdf0035b15a9fcbc552cd88e7",
+      "sha256": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986"
+    },
+    {
+      "repository": "myon-bioinformatics/SciSeqInfSuites",
+      "ref": "55ec2002a8ea2c59282d3fa39873c1f1f7fb3a64",
+      "commit": "55ec2002a8ea2c59282d3fa39873c1f1f7fb3a64",
+      "source": "seqlib/LICENSE.signal-MIT",
+      "destination": "vendor/seqlib/LICENSE.signal-MIT",
+      "blob_sha": "4ec4989b801bf1a3df6184d21f79e6e7ed5931f6",
+      "sha256": "15f66204c4a6a1ce0c94f0ed4319ff9400f872e85fd32c95f21695c2f231af59"
     }
   ]
 }

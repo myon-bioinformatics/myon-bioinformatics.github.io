@@ -15,7 +15,7 @@ null の y は線を切る（null をはさむ区間ごとに別の線にする�
 🎵 本番では既存の作曲スタジオを先に表示し、その下に試聴欄を置く。
 🎧 「試聴する」は同じ画面でプレイヤーを展開し、閉じると再生を停止する。
 
-計算は vendor/sakanalytics.py に任せ、NumPy は使わない。
+波形と信号処理は SSIS（vendor/seqlib）、NumPy は使わない。
 """
 from __future__ import annotations
 
@@ -25,14 +25,15 @@ import html
 import importlib.util
 import json
 import math
-import random
+import sys
 import tempfile
 from pathlib import Path
 
 _ROOT = Path(__file__).resolve().parents[1]
-_SPEC = importlib.util.spec_from_file_location("portfolio_sakanalytics", _ROOT / "vendor" / "sakanalytics.py")
-sak = importlib.util.module_from_spec(_SPEC)
-_SPEC.loader.exec_module(sak)
+# The lock-pinned SSIS package is the canonical provider.
+sys.path.insert(0, str(_ROOT / "vendor"))
+from seqlib import signal
+from seqlib.wave import sample_wave
 # 🐉 DRAgoWing の図（series_figure → figure_svg / write_svg）。plotly_min はその隣の vendor/tools/stdlib_min/ から読む。
 _DW_SPEC = importlib.util.spec_from_file_location("portfolio_dragowing", _ROOT / "vendor" / "dragowing" / "dragowing.py")
 dw = importlib.util.module_from_spec(_DW_SPEC)
@@ -90,31 +91,26 @@ SOURCE_LABELS = {
 FILTER_LABELS = {"none": "無加工", "lowpass": "LPF", "highpass": "HPF", "bandpass": "BPF"}
 
 
-def _cosine(frames, freq, amplitude, rate=RATE):
-    """Phase is cosine so the first frame is nonzero (a sine would start at 0 and look silent)."""
-    return [amplitude * math.cos(2.0 * math.pi * freq * index / rate) for index in range(frames)]
-
-
 def sine_samples(frames=TONE_FRAMES, freq=SINE_HZ, amplitude=TONE_AMPLITUDE):
-    """One mono channel of a cosine tone. Returns channel × frame."""
-    return [_cosine(frames, freq, amplitude)]
+    """One mono channel of a cosine-phase tone (audio preset)."""
+    return [sample_wave([{"frequency_hz": freq, "amplitude": amplitude,
+                          "phase_rad": math.pi / 2}],
+                        sample_rate_hz=RATE, samples=frames)["values"]]
 
 
 def chord_samples(frames=TONE_FRAMES):
-    """A major triad; the root is the strongest partial. Returns channel × frame."""
-    partials = [_cosine(frames, freq, amp) for freq, amp in zip(CHORD_HZ, CHORD_AMPS)]
-    return [[sum(partial[index] for partial in partials) for index in range(frames)]]
+    """A major triad; the root is the strongest partial."""
+    components = [{"frequency_hz": freq, "amplitude": amp, "phase_rad": math.pi / 2}
+                  for freq, amp in zip(CHORD_HZ, CHORD_AMPS)]
+    return [sample_wave(components, sample_rate_hz=RATE, samples=frames)["values"]]
 
 
 def noise_samples(frames=TONE_FRAMES, seed=NOISE_SEED, amplitude=NOISE_AMPLITUDE):
-    """Deterministic uniform noise in [-amplitude, amplitude]. Returns channel × frame."""
-    rng = random.Random(seed)
-    return [[rng.uniform(-amplitude, amplitude) for _ in range(frames)]]
+    return [signal.uniform_noise(samples=frames, seed=seed, amplitude=amplitude)]
 
 
 def padded_samples():
-    """Silence, a 440 Hz cosine, silence. Returns channel × frame."""
-    tone = _cosine(PAD_TONE, SINE_HZ, TONE_AMPLITUDE)
+    tone = sine_samples(frames=PAD_TONE)[0]
     return [[0.0] * PAD_LEADING + tone + [0.0] * PAD_TRAILING]
 
 
@@ -130,103 +126,29 @@ def source_samples(name):
     raise ValueError("unknown source: " + name)
 
 
-def _fit_pcm(samples):
-    """Keep values inside [-1, 1] so write_wav accepts them. Louder peaks are normalized to 1."""
-    peak = sak.peak_amplitude(samples)
-    if peak > 1.0:
-        return sak.normalize(samples, peak=1.0)
-    return [channel[:] for channel in samples]
-
-
-def _sounding_spans(nframes, silence):
-    """Half-open frame ranges that are not in detect_silence's intervals."""
-    spans = []
-    cursor = 0
-    for interval in silence:
-        start, end = interval["start"], interval["end"]
-        if start > cursor:
-            spans.append({"start": cursor, "end": start})
-        cursor = max(cursor, end)
-    if cursor < nframes:
-        spans.append({"start": cursor, "end": nframes})
-    return spans
-
-
-def _hann_periodic(length):
-    return [0.5 - 0.5 * math.cos(2.0 * math.pi * index / length) for index in range(length)]
-
-
-def spectrum_frequencies(rate=RATE, n_fft=SPECTRUM_NFFT):
-    """Bin centre frequencies in Hz, DC through Nyquist inclusive (k * rate / n_fft)."""
-    return [index * rate / n_fft for index in range(n_fft // 2 + 1)]
-
-
-def _db_or_null(magnitude, floor=SPECTRUM_Y_FLOOR):
-    if magnitude <= 0.0:
-        return None
-    value = 20.0 * math.log10(magnitude)
-    if not math.isfinite(value) or value < floor:
-        return None
-    return value
-
-
-
-def _spectrum_chunk(mono, *, rate, n_fft):
-    """n_fft samples from the middle of the longest non-silent span (zero-padded if shorter)."""
-    nframes = len(mono)
-    silence = sak.detect_silence([mono], rate=rate, threshold=-40.0, min_duration=0)
-    sounding = _sounding_spans(nframes, silence)
-    if sounding:
-        span = max(sounding, key=lambda item: item["end"] - item["start"])
-        start, end = span["start"], span["end"]
-    else:
-        start, end = 0, nframes
-    length = end - start
-    if length >= n_fft:
-        mid = start + (length - n_fft) // 2
-        return mono[mid:mid + n_fft]
-    return mono[start:end] + [0.0] * (n_fft - length)
-
-
-def compact_spectrum(samples, *, rate=RATE, n_fft=SPECTRUM_NFFT):
-    """One Hann-windowed n_fft spectrum of the loudest-sounding region.
-
-    A 256-frame window is taken from the middle of the longest non-silent span
-    (the whole clip if it is silent). A shorter span is zero-padded. y is
-    ``20 * log10(|X[k]|)`` in dB, or ``None`` below SPECTRUM_Y_FLOOR (including
-    a bin whose magnitude is 0).
-    """
-    mono = sak.mix_mono(samples)[0]
-    chunk = _spectrum_chunk(mono, rate=rate, n_fft=n_fft)
-    taper = _hann_periodic(n_fft)
-    windowed = [value * weight for value, weight in zip(chunk, taper)]
-    magnitudes = sak.magnitude_spectrum([windowed])[0]
-    return [_db_or_null(magnitude) for magnitude in magnitudes]
-
-
 def analyze(samples, *, rate=RATE):
     channels, nframes = samples, len(samples[0])
-    peak = sak.peak_amplitude(channels)
-    rms = sak.rms_amplitude(channels)
+    peak = signal.peak_amplitude(channels)
+    rms = signal.rms_amplitude(channels)
     return {
-        "dominant_frequency_hz": sak.dominant_frequency(channels, rate=rate),
+        "dominant_frequency_hz": signal.dominant_frequency(channels, rate=rate),
         "nframes": nframes,
         "peak_amplitude": peak,
-        "peak_dbfs": sak.peak_dbfs(channels),
+        "peak_dbfs": signal.peak_dbfs(channels),
         "rms_amplitude": rms,
-        "rms_dbfs": sak.rms_dbfs(channels),
-        "silence": sak.detect_silence(channels, rate=rate),
-        "spectrum_y": compact_spectrum(channels, rate=rate),
+        "rms_dbfs": signal.rms_dbfs(channels),
+        "silence": signal.detect_silence(channels, rate=rate),
+        "spectrum_y": signal.compact_spectrum(channels, rate=rate, n_fft=SPECTRUM_NFFT, floor=SPECTRUM_Y_FLOOR),
     }
 
 
 def apply_filter(samples, name, cutoff, *, rate=RATE):
     if name == "lowpass":
-        return sak.lowpass(samples, rate=rate, cutoff=cutoff)
+        return signal.lowpass(samples, rate=rate, cutoff=cutoff)
     if name == "highpass":
-        return sak.highpass(samples, rate=rate, cutoff=cutoff)
+        return signal.highpass(samples, rate=rate, cutoff=cutoff)
     if name == "bandpass":
-        return sak.bandpass(samples, rate=rate, cutoff=cutoff)
+        return signal.bandpass(samples, rate=rate, cutoff=cutoff)
     raise ValueError("unknown filter: " + name)
 
 
@@ -247,7 +169,7 @@ def build_document(clips):
         "sampwidth": SAMPWIDTH,
         "spectrum": {
             "n_fft": SPECTRUM_NFFT,
-            "x": spectrum_frequencies(),
+            "x": signal.spectrum_frequencies(rate=RATE, n_fft=SPECTRUM_NFFT),
             "x_unit": SPECTRUM_X_UNIT,
             "y_floor": SPECTRUM_Y_FLOOR,
             "y_unit": SPECTRUM_Y_UNIT,
@@ -266,7 +188,7 @@ def collect_clips():
         raw = source_samples(source)
         variants = [("none", raw, None)]
         for name, cutoff in FILTERS:
-            variants.append((name, _fit_pcm(apply_filter(raw, name, cutoff)), cutoff))
+            variants.append((name, signal.fit_pcm(apply_filter(raw, name, cutoff)), cutoff))
         for filt, frames, cutoff in variants:
             clip_id = _clip_id(source, filt)
             entry = {
@@ -357,7 +279,7 @@ def write_clips(output=DEFAULT_OUTPUT):
     public = []
     for entry in clips:
         samples = entry.pop("_samples")
-        sak.write_wav(output / entry["wav"], samples, rate=RATE, sampwidth=SAMPWIDTH)
+        signal.write_wav(output / entry["wav"], samples, rate=RATE, sampwidth=SAMPWIDTH)
         public.append(entry)
     document = build_document(public)
     path = output / MANIFEST_NAME
@@ -478,7 +400,7 @@ def listen_document(ui, document, base="../" + SITE_FOLDER):
         sections.append(f'<section aria-labelledby="listen-{source}"><h3 id="listen-{source}">'
                         f'{html.escape(SOURCE_LABELS[source], quote=False)}</h3><div class="listen-grid">{clips}</div></section>')
     intro = (f"<p>{rate} Hz・16 bit・モノラルの短い試験音を、無加工と LPF・HPF・BPF で聴き比べます。"
-             "▶ を押したときだけ鳴ります。数値は clips.json（SakAnalytics で計算）のまま、スペクトルは DRAgoWing の図です。</p>")
+             "▶ を押したときだけ鳴ります。数値は clips.json（SSIS で計算）のまま、スペクトルは DRAgoWing の図です。</p>")
     body = (f'<main class="ui-page" id="listen-lab"><h1>🎵 音楽スタジオ</h1>'
             '<details class="ui-panel listen-preview" data-listen-preview><summary>🎧 試聴する</summary>'
             f'{intro}{"".join(sections)}<noscript><p>▶ の再生には JavaScript が必要です。</p></noscript></details></main>')
