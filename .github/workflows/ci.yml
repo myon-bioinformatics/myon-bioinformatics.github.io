@@ -20,7 +20,7 @@ jobs:
       suite_paths: >-
         {
           "assets": ["tests/test_assets.py"],
-          "flow": ["scripts/flow_lab.py", "scripts/onto_flow.py", "tests/test_flow_lab.py"],
+          "flow": ["scripts/flow_lab.py", "scripts/onto_flow.py", "scripts/repo_operations.py", "tests/test_repo_operations.py", "tests/test_flow_lab.py"],
           "front": ["tests/test_front_page.py", "tests/test_maps.py"],
           "guides": ["tests/test_osaka_guide.py", "tests/test_world_education.py", "tests/test_world_tokyo.py"],
           "listen": ["scripts/listen_lab.py", "tests/test_listen_lab.py", "vendor/dragowing/dragowing.py", "vendor/dragowing/vendor/tools/stdlib_min/plotly_min.py"],
@@ -83,7 +83,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/DRAgoWing
-          ref: 44d49a864b8e3709bec195a5b36223a8904a08d0
+          ref: c58a90ca1952c7989b10ab5b8c186d94a28167cc
           path: .test-deps/flow/DRAgoWing
           persist-credentials: false
       - name: Checkout ONTO exchange data
@@ -91,14 +91,39 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/ONTO
-          ref: 3e4d2ddd149777260bbd1cb4f53e8f3bdf787e31
+          ref: 1a6f99068a5e78c3918c25d04bb96d9b62bf0ed9
           path: .test-deps/flow/ONTO
           persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        if: steps.plan.outputs.flow == 'true'
+        with:
+          node-version: "26"
+      - name: Checkout NagoyAction for operations map
+        if: steps.plan.outputs.flow == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: myon-bioinformatics/NagoyAction
+          ref: 99766d087f9d77e26f5c8b1db628a867212547d8
+          path: .test-deps/operations/NagoyAction
+          persist-credentials: false
+      - name: Checkout xprobe for operations map
+        if: steps.plan.outputs.flow == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: myon-bioinformatics/xprobe
+          ref: e1f2601e3bfd0abce3f22a26f2facf7ed06aa364
+          path: .test-deps/operations/xprobe
+          persist-credentials: false
+      - name: Prepare xprobe's existing locked YAML backend
+        if: steps.plan.outputs.flow == 'true'
+        run: npm ci --ignore-scripts --prefix .test-deps/operations/xprobe/tests/js
+
       - name: Check the flow lab against the RDF exchange reader
         if: steps.plan.outputs.flow == 'true'
         run: uv run --locked --only-group test --with 'rdflib==7.6.0' python -m pytest tests/test_flow_lab.py::test_onto_exchange_roundtrip
       - name: Validate portal links
         env:
+          NODE_PATH: ${{ github.workspace }}/.test-deps/operations/xprobe/tests/js/node_modules
           PYTEST_TARGETS: ${{ steps.plan.outputs.targets }}
         run: |
           read -r -a targets <<< "$PYTEST_TARGETS"
@@ -176,7 +201,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/DRAgoWing
-          ref: 44d49a864b8e3709bec195a5b36223a8904a08d0
+          ref: c58a90ca1952c7989b10ab5b8c186d94a28167cc
           path: .test-deps/flow/DRAgoWing
           persist-credentials: false
       - name: Checkout ONTO registered variables
@@ -184,7 +209,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/ONTO
-          ref: 3e4d2ddd149777260bbd1cb4f53e8f3bdf787e31
+          ref: 1a6f99068a5e78c3918c25d04bb96d9b62bf0ed9
           path: .test-deps/flow/ONTO
           persist-credentials: false
       # 🌊 Pyodide (jsDelivr) runs flow_lab.py beside FFSS's engine and DRAgoWing; writes test-results/flow/flow-lab-<UTC>.gif.
