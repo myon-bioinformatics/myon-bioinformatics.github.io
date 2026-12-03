@@ -460,7 +460,7 @@ GIFは操作確認用です。テストの成否はpytestのアサーション�
 The published site is static and does not need Python. The development and
 test environment declares Python 3.11 or newer. Implementation and the main
 suite follow the newest Python 3.x (3.15 today), which is also recommended.
-The [result parity workflow](.github/workflows/python-result-parity.yml)
+The [main CI result parity job](.github/workflows/ci.yml)
 checks a representative result on Python 3.12 by SHA-256 comparison against 3.15.
 
 The catalog refresh keeps its latest-Python-3 lane using setup-uv's `"3"`
