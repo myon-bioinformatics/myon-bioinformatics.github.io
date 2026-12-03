@@ -332,7 +332,7 @@ def test_repository_map_reads_each_lock_and_aois_subtrees(tmp_path):
         return "c" * 40
     raw = lambda repository, commit, path: (json.dumps(files[(repository.split("/")[1], path)]).encode()
                                             if (repository.split("/")[1], path) in files else None)
-    lines = PAGES.record_map(tmp_path / "site", root, head=head, raw=raw)
+    lines = PAGES.record_map(tmp_path / "site", root, head=head, raw=raw, operations=False)
     assert lines == ["🧠 3 repositories · 3 edges · 4 files", "⏸ Broken: OSError", "⏸ concept view: FileNotFoundError"]
     graph = json.loads((tmp_path / "site/media/map/graph.json").read_text())
     assert [(e["from"], e["to"], e["kind"], len(e["files"])) for e in graph["edges"]] == [

@@ -600,7 +600,7 @@ def test_repo_map_uses_real_onto_memberships_and_dragowing_layers(tmp_path, monk
     # Reuse the exact production provider directories; fixture contains only observed inputs.
     (tmp_path / ".test-deps").symlink_to(ROOT / ".test-deps", target_is_directory=True)
     out = tmp_path / "site"
-    lines = pages.record_map(out, tmp_path, head=head, raw=raw)
+    lines = pages.record_map(out, tmp_path, head=head, raw=raw, operations=False)
     graph = json.loads((out / pages.MAP / "graph.json").read_text())
     assert graph["concept_status"] == "recorded", lines
     assert graph["concept_providers"] == {
@@ -647,6 +647,6 @@ def test_repo_map_uses_real_onto_memberships_and_dragowing_layers(tmp_path, monk
     assert "取得不能: Broken" in page and "観測・概念・根拠のJSON" in page
     # A missing provider never leaves a previously generated picture looking current.
     (tmp_path / ".test-deps").unlink()
-    pages.record_map(out, tmp_path, head=head, raw=raw)
+    pages.record_map(out, tmp_path, head=head, raw=raw, operations=False)
     assert not (out / pages.MAP / "map.svg").exists()
     assert json.loads((out / pages.MAP / "graph.json").read_text())["concept_status"] == "unavailable"
