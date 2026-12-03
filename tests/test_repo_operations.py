@@ -117,6 +117,49 @@ def test_operational_graph_real_yaml_onto_svg_and_handoff(providers, tmp_path):
     assert "観測済みの直接関係はありません。" in body
 
 
+def test_operation_graph_reuses_shared_colored_routes(providers, monkeypatch):
+    _, _, ontology, drawing = providers
+    nodes = [{"id": "w", "kind": "workflow", "name": "CI"},
+             {"id": "j", "kind": "job_definition", "name": "Test"},
+             {"id": "r", "kind": "run", "name": "Run"}]
+    edges = [{"source": "w", "target": "j", "relation": "declares_job", "layer": "declaration"},
+             {"source": "w", "target": "j", "relation": "calls", "layer": "declaration"},
+             {"source": "w", "target": "r", "relation": "observed_run", "layer": "execution"}]
+    graph = {"declarations": [{"source": {"repository": REPO, "path": CI}, "workflow": "w"}]}
+    monkeypatch.setattr(ontology, "slice_graph", lambda *a, **kw: {"nodes": nodes, "edges": edges})
+    original = drawing.graph_figure
+    calls = []
+    def record(*a, **kw):
+        calls.append((a, kw))
+        return original(*a, **kw)
+    lane_calls = []
+    lane_positions = drawing.graph_lane_positions
+    def record_lanes(lanes, **kwargs):
+        lane_calls.append(lanes)
+        return lane_positions(lanes, **kwargs)
+    monkeypatch.setattr(drawing, "graph_lane_positions", record_lanes)
+    monkeypatch.setattr(drawing, "graph_figure", record)
+    spec = op.operation_graph_spec(graph, ontology, drawing)
+    assert len(calls) == 1
+    assert lane_calls == [[["w"], ["j"], ["r"], [], [], [], []]]
+    assert json.loads(json.dumps(spec, allow_nan=False)) == spec
+    marks = next(t for t in spec["data"] if t.get("ids"))
+    assert marks["ids"] == ["w", "j", "r"]
+    assert marks["marker"]["color"] == ["#8245c4", "#8763c4", "#299bbd"]
+    assert list(zip(marks["x"], marks["y"])) == [(0, .5), (1, .5), (2, .5)]
+    lines = [t for t in spec["data"] if t.get("mode") == "lines"]
+    assert len(lines) == 2
+    records = {}
+    for trace in lines:
+        meta = trace["meta"]
+        for i, endpoints, observation in zip(meta["edge_indices"], meta["edges"], meta["observations"], strict=True):
+            records[i] = dict(source=endpoints[0], target=endpoints[1], **observation)
+    assert [records[i] for i in range(len(edges))] == edges
+    assert lines[0]["x"].count(None) == 2
+    assert ET.fromstring(drawing.figure_svg(spec)).tag.endswith("svg")
+    assert op.operation_graph_spec({"declarations": []}, ontology, drawing) is None
+
+
 def test_unverified_attempt_and_missing_sources_never_become_success(providers):
     nagoya, yaml, onto, _ = providers
     doc = b"name: CI\non: [push]\njobs:\n  check:\n    needs: missing\n    runs-on: ubuntu-24.04\n"

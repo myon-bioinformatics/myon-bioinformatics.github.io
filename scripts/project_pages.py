@@ -924,15 +924,12 @@ def map_membership_figure(view: dict, drawing) -> dict:
     columns = [('source', sides['source'], -1, '#8763c4', 9),
                ('topic', view['spine'], 0, '#8245c4', 18),
                ('target', sides['target'], 1, '#299bbd', 9)]
-    positions, names, lanes = {}, {}, {}
-    for role, members, x, color, size in columns:
-        lanes[role] = []
-        for i, member in enumerate(members):
-            # These positions are a view choice, not a graph traversal.
-            identity = role + ':' + member
-            positions[identity] = (x, 1 - (i + .5) / len(members))
-            names[identity] = labels[member]
-            lanes[role].append(identity)
+    lanes = {role: [role + ':' + member for member in members]
+             for role, members, _, _, _ in columns}
+    names = {role + ':' + member: labels[member]
+             for role, members, _, _, _ in columns for member in members}
+    positions = drawing.graph_lane_positions(
+        list(lanes.values()), x_coordinates=[x for _, _, x, _, _ in columns])
     # Ask DRAgoWing to route all memberships together, preserving their order.
     # ONTO compacts statement IDs per (topic, participant, role); no new links.
     memberships = [(edge, role, color) for edge in view['edges']
