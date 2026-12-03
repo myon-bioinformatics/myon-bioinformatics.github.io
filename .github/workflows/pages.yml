@@ -100,6 +100,24 @@ jobs:
           path: .test-deps/flow/FluidFullSpeedSimulation
           persist-credentials: false
 
+      # The concept map and Flow Lab share these exact checked revisions.
+      - name: Checkout the verified DRAgoWing provider for production recording
+        if: github.event_name != 'pull_request'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: myon-bioinformatics/DRAgoWing
+          ref: c58a90ca1952c7989b10ab5b8c186d94a28167cc
+          path: .test-deps/flow/DRAgoWing
+          persist-credentials: false
+      - name: Checkout the verified ONTO provider for production recording
+        if: github.event_name != 'pull_request'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: myon-bioinformatics/ONTO
+          ref: 1a6f99068a5e78c3918c25d04bb96d9b62bf0ed9
+          path: .test-deps/flow/ONTO
+          persist-credentials: false
+
       # 📼 What each 🧰 Tools card records (its record: 🌊 the flow lab from FFSS and DRAgoWing, 🧠 every vendor.lock.json, 💬 every
       # JSON / JSONL for the chat) and 🧰 the tools the cards build from other repositories (their build), from the checkouts above or their default branches,
       # not kept in git. Each is best effort: one that fails says ⏸ (the build below writes its ⏸ panel) and the others still record.
