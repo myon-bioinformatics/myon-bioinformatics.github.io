@@ -14,6 +14,7 @@ spec.loader.exec_module(fleet)
 ROOT = fleet.repo_root(__file__)
 # Local rollout contract; adopted vendor locks are deliberately independent.
 PARENT_WORKFLOW_PIN = "27dedd9651efc816fa88d8922adb5f242725df69"
+PARENT_HANDOFF_PIN = "df52cf77fe7ec3b94d6a2511f882dce8d2acc00a"  # Parent #487: pre-JUnit failure handoff.
 PARENT_SUITE_SELECTION_PIN = "f8625ec5b0dc3bd142dd1216aa47c209d662df78"
 PARENT_PARITY_PIN = "3436156b038bbd611d3f21332a7273b470968e87"
 PARENT_CHROMIUM_PIN = "105f14c58285757b8e70d849a15c8ecbe4108261"
@@ -32,7 +33,8 @@ def test_parent_workflow_references_use_reviewed_rollout_commit():
     assert pins.count(PARENT_PARITY_PIN) == 1
     assert pins.count(PARENT_SUITE_SELECTION_PIN) == 1
     assert pins.count(PARENT_CHROMIUM_PIN) == 2
-    assert set(pins) == {PARENT_WORKFLOW_PIN, PARENT_SUITE_SELECTION_PIN, PARENT_PARITY_PIN, PARENT_CHROMIUM_PIN}
+    assert pins.count(PARENT_HANDOFF_PIN) == 2
+    assert set(pins) == {PARENT_WORKFLOW_PIN, PARENT_HANDOFF_PIN, PARENT_SUITE_SELECTION_PIN, PARENT_PARITY_PIN, PARENT_CHROMIUM_PIN}
     for job, workflow in (("browser", "ci.yml"), ("build", "pages.yml")):
         assert f"uses: {fleet.PARENT}/.github/actions/setup-chromium@{PARENT_CHROMIUM_PIN}" in fleet.workflow_job(ROOT, job, workflow)
     compare = fleet.workflow_job(ROOT, "compare", "python-result-parity.yml")
@@ -112,3 +114,17 @@ class ScriptsDescribeThemselves(unittest.TestCase):
     def test_pull_request_ci_stays_quick(self):
         # ⏱ push limited to branches, superseded PR runs cancelled, every job timed (fleet_check.check_ci)
         fleet.check_ci(fleet.repo_root(__file__))
+
+
+def test_shared_failure_handoff_preserves_pin_and_producer_outcomes():
+    for workflow, needs, gate in (
+        ("ci.yml", "[changes, static, browser]", "${{ !cancelled() }}"),
+        ("stagehand-v4-reference.yml", "[changes, node, python, metadata, screenshots]", "${{ !cancelled() && (needs.changes.outputs.product_changed == 'true' || contains(needs.*.result, 'failure')) }}"),
+    ):
+        collector = fleet.workflow_job(ROOT, "failure-identity", workflow)
+        assert f"needs: {needs}" in collector
+        assert f"if: {gate}" in collector
+        assert "producer-failed: ${{ contains(needs.*.result, 'failure') }}" in collector
+        assert f"uses: {fleet.PARENT}/.github/workflows/reusable-junit-identity.yml@{PARENT_HANDOFF_PIN}" in collector
+        assert "contents: read" in collector and "actions: read" in collector
+        assert ": write" not in collector
