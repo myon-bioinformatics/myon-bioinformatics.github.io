@@ -517,7 +517,7 @@ rendering or provenance failures leave the previous lock and checked-in assets i
 
 ### 🧠 リポジトリ地図の概念枢軸
 
-既存の `tools/#repo-map` は配置の観測を1件ずつ保持し、流れの実験室と同じ固定SHAの ONTO `knowledgegraph.concept_memberships` と DRAgoWing `graph_figure(positions=…)` / `series_figure` / `figure_svg` を再利用し、提供元・独立した概念・利用先の3列を描画します。`media/map/graph.json` (`repo-map/2`) に元の配置記録、観測元commit、取得不能、表示用の概念グラフ、提供元SHAを保存します。既知の機能名は明示的な複数選択の表示分類です。未分類の元ファイルも元の観測に保持します。同じリポジトリは提供側と利用側の両方に現れます。線は概念への参加を示し、左右全組合せの依存は作りません。概念を共有しても直接依存・API実行・利用候補の成立は推論しません。図を作れないときは古いSVGを残さず、観測済みの直接関係だけ表示します。新しい公開HTMLや実行依存はありません。
+既存の `tools/#repo-map` は配置の観測を1件ずつ保持し、流れの実験室と同じ固定SHAの ONTO `knowledgegraph.concept_memberships` と DRAgoWing `graph_figure(positions=…)` / `figure_svg` を再利用し、提供元・独立した概念・利用先の3列を描画します。全ての実在する役割別の参加関係を一度に `graph_figure` に渡し、そのPlotly線分の区切りに沿って色とstatement IDを付けます。Portfolioでは辺の経路を計算しません。`media/map/graph.json` (`repo-map/2`) に元の配置記録、観測元commit、取得不能、表示用の概念グラフ、提供元SHAを保存します。既知の機能名は明示的な複数選択の表示分類です。未分類の元ファイルも元の観測に保持します。同じリポジトリは提供側と利用側の両方に現れます。線は概念への参加を示し、左右全組合せの依存は作りません。概念を共有しても直接依存・API実行・利用候補の成立は推論しません。図を作れないときは古いSVGを残さず、観測済みの直接関係だけ表示します。新しい公開HTMLや実行依存はありません。
 
 ### GitHub Actions の運用ビュー
 
