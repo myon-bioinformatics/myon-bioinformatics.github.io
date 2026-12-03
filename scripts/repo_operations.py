@@ -523,6 +523,33 @@ def collect(commits, *, tree, raw, nagoya, load_yaml, ontology, gh=None, fleet=_
     return graph
 
 
+def spine_concept_figure(drawing):
+    """Illustrative role exchange, not observed workflow dependencies."""
+    rows = (
+        ("cli_args — 実行", "NagoyAction — 計画・制御"),
+        ("QueRyu / CCCC — 取得・保持", "gh_identity — 実行・ソース証跡"),
+        ("xprobe / BlueProbe — 検査・観測", "Err-o-RoadRunner — 障害・修正伝達"),
+        ("ONTO / PythDRagoras — 関係・条件・推論", "DRAgoWing / PSWB — 可視化・操作"),
+    )
+    positions, names, edges = {}, {}, []
+    for i, (left, right) in enumerate(rows):
+        ids = (f"left:{i}", f"ci:{i}", f"right:{i}")
+        for node, x, label in zip(ids, (-1.4, 0, 1.4), (left, "CI", right), strict=True):
+            positions[node] = (x, -i)
+            names[node] = label
+        for tool in (ids[0], ids[2]):
+            edges.extend(((tool, ids[1]), (ids[1], tool)))
+    spec = drawing.graph_figure(list(positions), edges, positions=positions,
+                                node_labels=names, directed=True,
+                                node_colors=["#64748b" if n.startswith("ci:") else "#7794a0"
+                                             for n in positions],
+                                title="GitHub Actions — CIを脊椎とした双方向の構成（概念図）")
+    spec["layout"].update(width=1280, height=600,
+                          xaxis={"visible": False, "range": [-2.7, 2.7]},
+                          yaxis={"visible": False, "range": [-3.65, .65]})
+    return drawing.figure_svg(spec)
+
+
 def operation_graph_spec(graph, ontology, drawing):
     """A bounded, explicitly labelled focus view; all statements remain in JSON."""
     declarations = graph["declarations"]
@@ -643,13 +670,21 @@ def timing_blocks(graph, image=False):
     return [{"type": "section", "title": "CI性能 — 計測証跡・長時間処理", "blocks": blocks}]
 
 
-def blocks(graph, image=False, timing_image=False):
+def blocks(graph, image=False, timing_image=False, spine_image=False):
+    result = []
+    if spine_image:
+        result.append({"type": "section", "title": "CIを脊椎とした双方向の構成（概念図）",
+                       "blocks": [
+                           {"type": "image", "src": "../media/map/operations-spine.svg",
+                            "alt": "CIを中央に並べた各ツールの双方向の役割"},
+                           {"type": "text", "text": "GitHub Actionsが実行基盤。各ツールは必要に応じて処理や証跡を相互に受け渡す。"
+                            "固定的な上下関係ではない。矢印は概念上の受け渡しで、観測済みの依存・実行を意味しない。"}]})
     if not graph or not graph.get("declarations"):
-        return [{"type": "text", "text": "⏸ 運用ビューは未取得・検証不能。実行停止や成功を意味しない。"}]
-    result = [{"type": "text", "text": "GitHub Actions が実行基盤。紫＝YAML宣言、青＝実行観測、橙＝証跡・申し送り。"
+        return result + [{"type": "text", "text": "⏸ 運用ビューは未取得・検証不能。実行停止や成功を意味しない。"}]
+    result.append({"type": "text", "text": "GitHub Actions が実行基盤。紫＝YAML宣言、青＝実行観測、橙＝証跡・申し送り。"
                "needsは先行ジョブ→待機ジョブ。実行ジョブ名と宣言IDの推測結合はしない。"
                "NagoyActionはRFP検査を提供し、親は共通workflow・fleet証跡を提供する。診断はErr-o-RoadRunnerの申し送りを参照する。"
-               "実行は現行HEADのmain/pushの限定サンプルで、未取得は成功でも停止確定でもない。"}]
+               "実行は現行HEADのmain/pushの限定サンプルで、未取得は成功でも停止確定でもない。"})
     if image:
         result.append({"type": "image", "src": "../media/map/operations.svg",
                        "alt": "GitHub Actions の運用ビュー（1ワークフロー周辺、全件はJSON）"})
