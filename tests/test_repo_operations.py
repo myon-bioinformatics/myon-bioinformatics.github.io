@@ -160,13 +160,21 @@ class TimedObservations(Observations):
 
     def jobs(self, repo, run, *, attempt, **kwargs):
         obs = super().jobs(repo, run, attempt=attempt, **kwargs)
-        obs.update(schema="gh-identity-jobs/1", count=1)
+        obs.update(schema="gh-identity-jobs/1", count=2)
         row = obs["jobs"][0]
         row.update(status="completed", created_at="2026-12-03T00:00:00Z",
                    started_at="2026-12-03T00:00:02Z", completed_at="2026-12-03T00:00:12Z",
-                   steps=[{"number": 1, "name": "pytest", "status": "completed",
+                   steps=[{"number": 1, "name": "Set up job", "status": "completed",
+                           "conclusion": "success", "started_at": "2026-12-03T00:00:02Z",
+                           "completed_at": "2026-12-03T00:00:03Z"},
+                          {"number": 2, "name": "pytest", "status": "completed",
                            "conclusion": "failure", "started_at": "2026-12-03T00:00:03Z",
                            "completed_at": "2026-12-03T00:00:11Z"}])
+        obs["jobs"].append(dict(row, job_id=16, name="parallel", conclusion="success",
+            created_at="2026-12-03T00:00:01Z", started_at="2026-12-03T00:00:04Z",
+            steps=[{"number": 1, "name": "lint", "status": "completed",
+                    "conclusion": "success", "started_at": "2026-12-03T00:00:04Z",
+                    "completed_at": "2026-12-03T00:00:11Z"}]))
         return obs
 
     def artifacts(self, repo, run, **kwargs):
@@ -200,6 +208,7 @@ def test_real_fleet_timing_provider_and_existing_view(providers, tmp_path):
         gh=TimedObservations(), fleet=lambda: None, timing=timing)
     obs = graph["observations"][0]
     assert obs["timing"]["job_span_seconds"] == 10
+    assert obs["timing"]["sum_measured_job_seconds"] == 18
     assert obs["timing"]["jobs"][0]["created_to_start_seconds"] == 2
     assert obs["timing_status"] == "observed" and obs["junit_timing_status"] == "recorded"
     assert obs["junit_timing"][0]["reports"][0]["case_seconds"] == 6.25
@@ -215,6 +224,13 @@ def test_real_fleet_timing_provider_and_existing_view(providers, tmp_path):
     (folder / "graph.json").write_text(json.dumps({"edges": [], "commits": {}, "operations": graph}))
     html = pages.render_map(ui, tmp_path)["tools/#repo-map"].decode()
     assert "CI性能" in html and "operations-timing.svg" in html and "6.25" in html
+    assert "ジョブ実経過区間 10.00 秒" in html and "計測済みジョブ合計 18.00 秒" in html
+    assert "作成→開始 2.00 秒" in html and "作成→開始 3.00 秒" in html
+    assert "依存待機・割当待機の内訳 未計測" in html
+    assert "runner環境準備 (Set up job) 1.00 秒" in html
+    assert "runner環境準備 (Set up job) 未計測" in html
+    assert "個別テスト時間の原本" in html and "/actions/runs/12/artifacts/15" in html
+    assert "PRIVATE CASE LABEL" not in html
 
 
 def test_timing_receipt_wrong_attempt_and_download_cap_are_not_success(providers, monkeypatch):
@@ -257,3 +273,16 @@ def test_tree_projection_uses_canonical_bulk_api(monkeypatch):
     monkeypatch.setattr(ghi, "tree", lambda *a, **k: {"repository": REPO, "commit_sha": B, "truncated": False})
     with pytest.raises(ValueError, match="unverified tree"):
         pages._tree(REPO, A)
+
+
+def test_timing_view_does_not_turn_missing_durations_into_zero():
+    graph = {"observations": [{"repository": REPO, "run_id": 12, "attempt": 2,
+        "timing_status": "partial", "timing": {"job_span_seconds": None,
+        "sum_measured_job_seconds": None, "jobs": [{"job_id": 13,
+        "execution_seconds": None, "created_to_start_seconds": None, "steps": []}]}}]}
+    rendered = json.dumps(op.timing_blocks(graph), ensure_ascii=False)
+    assert "ジョブ実経過区間 未計測" in rendered
+    assert "計測済みジョブ合計 未計測" in rendered
+    assert "作成→開始 未計測" in rendered
+    assert "runner環境準備 (Set up job) 未計測" in rendered
+    assert "0.00 秒" not in rendered
