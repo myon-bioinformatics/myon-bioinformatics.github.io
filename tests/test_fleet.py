@@ -18,6 +18,7 @@ PARENT_HANDOFF_PIN = "df52cf77fe7ec3b94d6a2511f882dce8d2acc00a"  # Parent #487: 
 PARENT_SUITE_SELECTION_PIN = "f8625ec5b0dc3bd142dd1216aa47c209d662df78"
 PARENT_PARITY_PIN = "3436156b038bbd611d3f21332a7273b470968e87"
 PARENT_CHROMIUM_PIN = "105f14c58285757b8e70d849a15c8ecbe4108261"
+PARENT_TIMING_PROVIDER_PIN = "7006d9b82560d8fb3b0870cdeb42d7099de2d0b9"  # Parent #507: fleet timing evidence.
 ACCEPTED = {"vendor/fleet_check.py": "eee8c096fc753465a5d5a26264e64c12e555638f",   # 📜 check_no_vendor_package_imports (parent #414)
             "vendor/cli_args.py": "55d8d0bfe699869c2439ff9ca86abfd3aa879846",
             "vendor/cli_args-LICENSE": "55d8d0bfe699869c2439ff9ca86abfd3aa879846"}
@@ -34,7 +35,13 @@ def test_parent_workflow_references_use_reviewed_rollout_commit():
     assert pins.count(PARENT_SUITE_SELECTION_PIN) == 1
     assert pins.count(PARENT_CHROMIUM_PIN) == 2
     assert pins.count(PARENT_HANDOFF_PIN) == 2
-    assert set(pins) == {PARENT_WORKFLOW_PIN, PARENT_HANDOFF_PIN, PARENT_SUITE_SELECTION_PIN, PARENT_PARITY_PIN, PARENT_CHROMIUM_PIN}
+    assert pins.count(PARENT_TIMING_PROVIDER_PIN) == 2
+    assert set(pins) == {PARENT_WORKFLOW_PIN, PARENT_HANDOFF_PIN, PARENT_SUITE_SELECTION_PIN, PARENT_PARITY_PIN, PARENT_CHROMIUM_PIN, PARENT_TIMING_PROVIDER_PIN}
+    for job, workflow in (("static", "ci.yml"), ("build", "pages.yml")):
+        source = fleet.workflow_job(ROOT, job, workflow)
+        assert f"repository: {fleet.PARENT}" in source
+        assert f"ref: {PARENT_TIMING_PROVIDER_PIN}" in source
+        assert "sparse-checkout: fleet_records.py" in source
     for job, workflow in (("browser", "ci.yml"), ("build", "pages.yml")):
         assert f"uses: {fleet.PARENT}/.github/actions/setup-chromium@{PARENT_CHROMIUM_PIN}" in fleet.workflow_job(ROOT, job, workflow)
     compare = fleet.workflow_job(ROOT, "compare", "python-result-parity.yml")
