@@ -743,15 +743,29 @@ def map_edges(observations: list[dict]) -> list[dict]:
     return [{'from': a, 'to': b, 'kind': kind, 'files': sorted(files)} for (a, b, kind), files in sorted(edges.items())]
 
 
-# Display vocabulary explicitly requested for these canonical source files.
-# A matching lock row proves a recorded placement, NOT use of any individual API.
-# Unknown artifacts get their own exact source identity instead of fuzzy classification.
-MAP_TOPIC_LABELS = {
-    ('myon-bioinformatics/cli_args', 'cli_args.py'): ('command', 'コマンド実行'),
-    ('myon-bioinformatics/yourself', 'yourself.py'): ('environment', '環境観測'),
-    ('myon-bioinformatics/xprobe', 'xprobe.py'): ('negative-tests', '異常系・境界値'),
-    ('myon-bioinformatics/BlueProbe', 'blueprobe.py'): ('html-dom', 'HTML・DOM'),
-    ('myon-bioinformatics/CaChereCyCle', 'cacherecycle.py'): ('integrity', '完全性検証'),
+# Explicit, non-exclusive presentation vocabulary for canonical files. The
+# labels describe reviewed capabilities, not a claim about which API a
+# historical consumer actually calls. Unclassified source paths remain in
+# the original observation and are not guessed from their filenames.
+MAP_TOPICS = {
+    'command': 'コマンド実行', 'environment': '環境観測', 'validation': '検証',
+    'data': 'データ', 'search': '検索・抽出', 'html-dom': 'HTML・DOM',
+    'integrity': '完全性検証', 'visualization': '描画',
+    'license': 'ライセンス', 'subtree': 'Aoi の subtree',
+}
+MAP_SOURCE_TOPICS = {
+    ('myon-bioinformatics/cli_args', 'cli_args.py'): ('command',),
+    ('myon-bioinformatics/yourself', 'yourself.py'): ('environment',),
+    ('myon-bioinformatics/xprobe', 'xprobe.py'): ('validation', 'environment', 'search'),
+    ('myon-bioinformatics/BlueProbe', 'blueprobe.py'): ('html-dom', 'validation', 'search'),
+    ('myon-bioinformatics/CaChereCyCle', 'cacherecycle.py'): ('data', 'integrity', 'validation'),
+    ('myon-bioinformatics/QueRyu', 'queryu.py'): ('data', 'search', 'integrity'),
+    ('myon-bioinformatics/markdown', 'markdown.py'): ('data', 'html-dom', 'search'),
+    ('myon-bioinformatics/NagoyAction', 'nagoyaction.py'): ('command', 'environment'),
+    ('myon-bioinformatics/OneLaunchNumerousModules', 'olnm.py'): ('command',),
+    ('myon-bioinformatics/PySaiyanWeBoo', 'pysaiyanweboo.py'): ('html-dom', 'visualization'),
+    ('myon-bioinformatics/DRAgoWing', 'dragowing.py'): ('visualization',),
+    ('myon-bioinformatics/Err-o-RoadRunner', 'erroroadrunner.py'): ('command', 'validation'),
 }
 
 
@@ -772,19 +786,15 @@ def map_concept_input(graph: dict) -> dict:
         source, target = repository(row['from']), repository(row['to'])
         path = row.get('source_path')
         if row['kind'] == 'subtree':
-            key, label = 'subtree', 'Aoi の subtree'
+            keys = ('subtree',)
         elif path in ('LICENSE', 'LICENSE.md', 'LICENSE.txt'):
-            key, label = 'license', 'ライセンス'
-        elif (row['from'], path) in MAP_TOPIC_LABELS:
-            key, label = MAP_TOPIC_LABELS[row['from'], path]
-        elif path:
-            key, label = 'artifact:' + row['from'] + '/' + path, _map_name(row['from']) + ' / ' + path
+            keys = ('license',)
         else:
-            key, label = None, None
+            keys = MAP_SOURCE_TOPICS.get((row['from'], path), ())
         topics = []
-        if key is not None:
+        for key in keys:
             topic = 'topic:' + key
-            nodes.setdefault(topic, {'id': topic, 'name': label, 'view_role': 'concept'})
+            nodes.setdefault(topic, {'id': topic, 'name': MAP_TOPICS[key], 'view_role': 'concept'})
             topics.append(topic)
         edges.append({'source': source, 'target': target, 'relation': row['kind'],
                       'topics': topics, 'observation': row})
@@ -817,23 +827,67 @@ def map_concept_view(graph: dict, root: Path = ROOT) -> tuple[dict, bytes | None
         commits[key], paths[key] = commit, checkout / files[0]
     ontology = load_module('portfolio_map_knowledgegraph', paths['onto'])
     drawing = load_module('portfolio_map_dragowing', paths['dragowing'])
-    view = ontology.concept_view(map_concept_input(graph))
+    view = ontology.concept_memberships(map_concept_input(graph))
     if not view['spine']:
         return view, None, commits
-    ids = [node['id'] for node in view['nodes']]
+    return view, drawing.figure_svg(map_membership_figure(view, drawing)), commits
+
+
+def map_membership_figure(view: dict, drawing) -> dict:
+    """Three display lanes for the same membership graph, without new assertions.
+
+    A participant can occur in both outer lanes. The display IDs are role
+    aliases only; ONTO retains the canonical ID and original statement IDs.
+    DRAgoWing owns all figure construction and SVG rendering.
+    """
     labels = {node['id']: node['name'] for node in view['nodes']}
-    pairs = [(edge['source'], edge['target']) for edge in view['edges']]
-    anchors = set(view['spine'])
-    spec = drawing.graph_figure(ids, pairs, [3 if n in anchors else 1 for n in ids],
-                                spine=view['spine'], labels='spine', node_labels=labels,
-                                title='関連する概念（観測された配置）')
-    # The axis is a layout, not an edge. Fit its long vertical extent into a
-    # responsive SVG; the exact statements remain in the downloadable JSON.
-    spec['layout'].update(width=960, height=max(560, min(3600, 60 * len(anchors))))
-    spec['layout']['yaxis'] = {'visible': False}
-    spec['data'][0]['line'].update(color='#9370c9', width=1)
-    spec['data'][1]['marker']['size'] = 6
-    return view, drawing.figure_svg(spec), commits
+    sides = {role: sorted({edge['target'] for edge in view['edges'] if edge['roles'][role]},
+                          key=lambda node: (labels[node].casefold(), node))
+             for role in ('source', 'target')}
+    columns = [('source', sides['source'], -1, '#8763c4', 9),
+               ('topic', view['spine'], 0, '#8245c4', 18),
+               ('target', sides['target'], 1, '#299bbd', 9)]
+    positions, names, lanes = {}, {}, {}
+    for role, members, x, color, size in columns:
+        lanes[role] = []
+        for i, member in enumerate(members):
+            # These positions are a view choice, not a graph traversal.
+            identity = role + ':' + member
+            positions[identity] = (x, 1 - (i + .5) / len(members))
+            names[identity] = labels[member]
+            lanes[role].append(identity)
+    traces = []
+    for edge in view['edges']:
+        for role, color in (('source', '#ad91d9'), ('target', '#79bed5')):
+            if not edge['roles'][role]:
+                continue
+            start = positions[role + ':' + edge['target']]
+            end = positions['topic:' + edge['source']]
+            # One real series per membership role. Do not join unrelated
+            # segments in the offline renderer, or create a line along the axis.
+            trace = drawing.series_figure([start[0], end[0]], [start[1], end[1]],
+                                          mode='lines')['data'][0]
+            trace.update(line={'color': color, 'width': 1}, hoverinfo='skip',
+                         meta={'topic': edge['source'], 'participant': edge['target'],
+                               'role': role, 'statements': edge['roles'][role]})
+            traces.append(trace)
+    for role, _, _, color, size in columns:
+        members = lanes[role]
+        if not members:
+            continue
+        marker = drawing.graph_figure(members, [], positions=positions,
+                                      node_labels={member: names[member] for member in members})['data'][1]
+        marker['marker'].update(color=color, size=size)
+        marker['meta'] = {'role': role, 'display_ids': members}
+        traces.append(marker)
+    # Use the existing Plotly layout contract. Width/height only determine the
+    # publication's image, never how many relations exist.
+    layout = drawing.graph_figure(list(positions), [], positions=positions,
+                                  title='提供元 — 関連する概念 — 利用先')['layout']
+    layout.update(width=1280, height=max(560, 48 * max(len(m) for _, m, _, _, _ in columns) + 100),
+                  xaxis={'visible': False, 'range': [-1.38, 1.38]},
+                  yaxis={'visible': False, 'range': [-.04, 1.04]})
+    return {'data': traces, 'layout': layout}
 
 
 def record_map(output: Path, root: Path = ROOT, *, head=_ls_remote, raw=_raw) -> list[str]:
@@ -896,13 +950,13 @@ def render_map(ui, output: Path | None = None) -> dict[str, bytes]:
             nodes = {node['id']: node for node in view['nodes']}
             rows = []
             for topic in view['spine']:
-                statements = [nodes[edge['target']]['statement'] for edge in view['edges']
-                              if edge['source'] == topic and edge['relation'] == 'view:about']
-                sources = sorted({_map_name(st['observation']['from']) for st in statements})
-                targets = sorted({_map_name(st['observation']['to']) for st in statements})
+                memberships = [edge for edge in view['edges'] if edge['source'] == topic]
+                sources = sorted({nodes[edge['target']]['name'] for edge in memberships if edge['roles']['source']})
+                targets = sorted({nodes[edge['target']]['name'] for edge in memberships if edge['roles']['target']})
+                statements = {identity for edge in memberships for refs in edge['roles'].values() for identity in refs}
                 rows.append([nodes[topic]['name'], f"{len(statements)} 記録 · 📤 {', '.join(sources)} · 📥 {', '.join(targets)}"])
-            blocks += [{'type': 'image', 'src': f'../{MAP}map.svg', 'alt': '🧠 関連概念を枢軸としたニューロン状の観測地図'},
-                       {'type': 'text', 'text': '線は観測ごとの接続。中央軸の順序・距離は描画上の配置のみ。機能名は表示上の分類。'},
+            blocks += [{'type': 'image', 'src': f'../{MAP}map.svg', 'alt': '🧠 提供元・独立した概念・利用先の多対多ネットワーク'},
+                       {'type': 'text', 'text': '左は提供元、中央は互いに独立した概念、右は利用先。同じリポジトリも両側に現れる。線は概念への参加（配置記録に基づく表示分類）であり、左右の全組合せの依存やAPI実行を示さない。未分類の元ファイルもJSONに残す。'},
                        {'type': 'section', 'title': '📋 概念ごと（提供元・利用先は別々の集合）',
                         'blocks': [{'type': 'kv', 'rows': rows}]}]
         else:

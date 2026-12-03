@@ -114,7 +114,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/ONTO
-          ref: 6f10a993866599d4c29adeb279a92648676e6701
+          ref: 1a6f99068a5e78c3918c25d04bb96d9b62bf0ed9
           path: .test-deps/flow/ONTO
           persist-credentials: false
 
