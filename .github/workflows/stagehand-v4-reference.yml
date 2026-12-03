@@ -146,13 +146,14 @@ jobs:
           retention-days: 14
 
   failure-identity:
-    needs: [changes, python]
-    if: ${{ !cancelled() && needs.changes.outputs.product_changed == 'true' }}
+    needs: [changes, node, python, metadata, screenshots]
+    if: ${{ !cancelled() && (needs.changes.outputs.product_changed == 'true' || contains(needs.*.result, 'failure')) }}
     permissions:
       contents: read
       actions: read
-    uses: myon-bioinformatics/myon-bioinformatics/.github/workflows/reusable-junit-identity.yml@27dedd9651efc816fa88d8922adb5f242725df69
+    uses: myon-bioinformatics/myon-bioinformatics/.github/workflows/reusable-junit-identity.yml@df52cf77fe7ec3b94d6a2511f882dce8d2acc00a
     with:
+      producer-failed: ${{ contains(needs.*.result, 'failure') }}
       expected-reports: '["junit-stagehand-python-py3.15/stagehand-python.xml"]'
       commit-sha: ${{ github.event.pull_request.head.sha || github.sha }}
       output-artifact: stagehand-python-failure-identity
