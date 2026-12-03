@@ -114,6 +114,7 @@ def test_operational_graph_real_yaml_onto_svg_and_handoff(providers, tmp_path):
     assert set(page) == {"tools/#repo-map"}
     body = page["tools/#repo-map"].decode()
     assert "運用ビュー" in body and "operations.svg" in body and "申し送り" in body
+    assert "観測済みの直接関係はありません。" in body
 
 
 def test_unverified_attempt_and_missing_sources_never_become_success(providers):

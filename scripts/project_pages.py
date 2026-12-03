@@ -986,11 +986,15 @@ def render_map(ui, output: Path | None = None) -> dict[str, bytes]:
                        {'type': 'section', 'title': '📋 概念ごと（提供元・利用先は別々の集合）',
                         'blocks': [{'type': 'kv', 'rows': rows}]}]
         else:
-            blocks.append({'type': 'text', 'text': '⏸ 概念図は未生成（取得不能または観測なし）。以下は観測済みの直接関係。'})
-        blocks += [{'type': 'section', 'title': '📋 リポジトリごと（直接関係）', 'blocks': [{'type': 'kv', 'rows': [
-                       [name, ' · '.join(part for part in (('📥 ' + ', '.join(sorted(uses[name]))) if name in uses else '',
-                                                          ('📤 ' + ', '.join(sorted(users[name]))) if name in users else '') if part)]
-                       for name in sorted(set(users) | set(uses), key=str.lower)]}]}]
+            blocks.append({'type': 'text', 'text': '⏸ 概念図は未生成（取得不能または観測なし）。'
+                           + ('以下は観測済みの直接関係。' if graph['edges'] else '')})
+        direct_rows = [
+            [name, ' · '.join(part for part in (('📥 ' + ', '.join(sorted(uses[name]))) if name in uses else '',
+                                               ('📤 ' + ', '.join(sorted(users[name]))) if name in users else '') if part)]
+            for name in sorted(set(users) | set(uses), key=str.lower)]
+        blocks.append({'type': 'section', 'title': '📋 リポジトリごと（直接関係）',
+                       'blocks': [{'type': 'kv', 'rows': direct_rows}] if direct_rows else
+                                 [{'type': 'text', 'text': '観測済みの直接関係はありません。'}]})
     else:
         blocks.append({'type': 'text', 'text': '⏸ このビルドでは記録していない'})
     adapter = load_module('portfolio_repo_operations', 'scripts/repo_operations.py')

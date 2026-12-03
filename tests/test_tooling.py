@@ -350,6 +350,7 @@ def test_refresh_and_cli_output_are_reproducible(tmp_path):
         'pyproject.toml', 'profile.json', 'site.config.json', 'services.json', 'projects.json',
         'api/repos.json', 'docs/weekly-view.md', 'docs/operations.md',                         # 🧭 the operations deck's source
         'scripts/project_pages.py', 'scripts/front_page.py', 'scripts/map_tool.py',
+        'scripts/repo_operations.py',
         'scripts/london-dragon.json', 'scripts/chat.py', 'scripts/publish_composition.py',
         'scripts/listen_lab.py', 'vendor/sakanalytics.py', 'vendor/dragowing/dragowing.py',   # 🎧 the listen card's maker and what it loads
         'vendor/dragowing/vendor/tools/stdlib_min/plotly_min.py',
