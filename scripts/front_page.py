@@ -96,7 +96,7 @@ PORTAL = [
   'words': {'流れの実験室': ['Flow lab', 'Labo des flux', 'Laboratorio de flujos', 'Laboratório de fluxos', 'مختبر التدفق', '流动实验室', 'Лаборатория потоков', 'Lab aliran', 'Strömungslabor', 'Maabara ya mtiririko']},
   'from': ('FluidFullSpeedSimulation', 'DRAgoWing'), 'make': 'render_flow', 'record': 'record_flow'},
  {'title': '🧠 リポジトリ地図', 'id': 'repo-map',
-  'text': 'どのリポジトリがどのファイルを写して使うか。vendor.lock.json と Aoi の subtree から公開ごとに描き直す。',
+  'text': 'ファイルの直接参照と、親の公開グラフの概念・関係を N:N で表示する。観測時点と証跡を区別する。',
   'words': {'リポジトリ地図': ['Repository map', 'Carte des dépôts', 'Mapa de repositorios', 'Mapa de repositórios', 'خريطة المستودعات', '仓库地图', 'Карта репозиториев', 'Peta repositori', 'Repository-Karte', 'Ramani ya hazina']},
   'make': 'render_map', 'record': 'record_map'},
  {'title': '🎵 音楽スタジオ', 'id': 'listen',

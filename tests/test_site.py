@@ -341,7 +341,7 @@ def test_repository_map_reads_each_lock_and_aois_subtrees(tmp_path):
     assert svg.startswith("<svg") and svg.count("<path") == 3 and "Meiryo" in svg
     assert "🗄 Old" in PAGES.map_svg([{"from": "Old", "to": "Aoi", "kind": "vendor", "files": ["LICENSE"]}], {"Old"})   # archived is marked
     page = PAGES.render_map(ui, tmp_path / "site")["tools/#repo-map"].decode()          # 🧰 a #panel, built for tools/
-    assert 'src="../media/map/map.svg"' in page and "📥 xprobe" in page and "⏸" not in page
+    assert 'src="../media/map/map.svg"' in page and "📥 xprobe" in page and "概念ビュー未収集" in page
     assert "⏸" in shell_panel("repo-map")                                                # nothing recorded in the staged site
 
 

@@ -101,7 +101,7 @@ proxy. The link target remains the stable `/evidence/latest/desktop.png` URL.
 | 🧭 統合運用 | CI の優先確認から依存・実行手順、公開後の差分まで、スライドで確認。 | このサイト | [開く](https://myon-bioinformatics.github.io/tools/#operations) |
 | 🎞 GIF工房 | 手持ちの画像を並べて GIF に。端末の中で完結し、画像はどこにも送らず保存もしない。 | このサイト | [開く](https://myon-bioinformatics.github.io/tools/#gif) |
 | 🌊 流れの実験室 | 📜 TTL の槽と管を 🐍 FFSS が流す実験台（💧🪙💴🍜🧠・2D / 3D）と、FFSS の全場面・DRAgoWing の全図。 | このサイト | [開く](https://myon-bioinformatics.github.io/tools/#flow) |
-| 🧠 リポジトリ地図 | どのリポジトリがどのファイルを写して使うか。vendor.lock.json と Aoi の subtree から公開ごとに描き直す。 | このサイト | [開く](https://myon-bioinformatics.github.io/tools/#repo-map) |
+| 🧠 リポジトリ地図 | ファイルの直接参照と、親の公開グラフの概念・関係を N:N で表示する。観測時点と証跡を区別する。 | このサイト | [開く](https://myon-bioinformatics.github.io/tools/#repo-map) |
 | 🎵 音楽スタジオ | 歌詞・コード進行・曲順を組んで作曲。4 種の試験音を無加工・LPF・HPF・BPF で聴き比べる。 | このサイト | [開く](https://myon-bioinformatics.github.io/tools/#listen) |
 <!-- /🧰 tools -->
 
@@ -514,3 +514,7 @@ rendering or provenance failures leave the previous lock and checked-in assets i
 ## 📄 License
 
 [MIT](license)（Copyright (c) 2023 myon）.
+
+### リポジトリ地図の概念ビュー
+
+既存の `tools/#repo-map` に、親の公開済み `fleet.jsonld` の全 Dependency / Evidence 記録を概念（参照元のファイル・記録、既存関係語彙）と参加リポジトリの N:N として追加する。ONTO の `concept-memberships` で元の記録・方向・状態を保持し、DRAgoWing の既存図を利用。概要図は最大24概念に絞るが、全所属・元の記録と全収録リポジトリは `media/map/concepts.json` に保存する。親の観測日時・SHA・入力ハッシュ・描画元SHAを明示し、直接ロック地図の観測時点と混同しない。概念の共有は直接依存・実行確認の証明ではない。自然言語による抽象的な能力分類はまだ行わない。取得または描画が失敗した場合は未収集と表示し、既存の直接参照地図を維持する。
