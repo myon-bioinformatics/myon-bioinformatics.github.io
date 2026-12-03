@@ -498,6 +498,23 @@ def flow_python_sources(ffss: Path, dragowing: Path) -> dict[str, str]:
     return sources
 
 
+WAVE_PRESET = '{"schema":"wave-lab/1","frequency_hz":2,"amplitude":0.9,"phase_deg":0}'
+
+
+def wave_python_sources(ssis: Path, dragowing: Path) -> tuple[dict[str, str], dict[str, str]]:
+    """Verified source bundle for the existing pylab Worker."""
+    sources, commits = {}, {}
+    for key, checkout, names in (
+        ('ssis', ssis, ('seqlib/__init__.py', 'seqlib/wave.py', 'seqlib/result_summary.py')),
+        ('dragowing', dragowing, ('dragowing.py',)),
+    ):
+        commit, verified = _verified_provider_files(checkout, names, key)
+        commits[key] = commit
+        sources.update({name: content.decode('utf-8') for name, content in verified.items()})
+    sources['wave_lab.py'] = (ROOT / 'scripts/wave_lab.py').read_text(encoding='utf-8')
+    return sources, commits
+
+
 def collect_flow(output: Path, ffss: Path, dragowing: Path, commits: dict[str, str], onto: Path | None = None) -> dict:
     """Run FFSS's experiments and every demo in ``ffss`` and DRAgoWing's figures from those same records in ``dragowing``
     (both ``python -S``, standard library only), copy each GIF and SVG to ``output/media/flow/`` and write the receipt
@@ -802,6 +819,23 @@ def map_concept_input(graph: dict) -> dict:
     return {'schema': 'repo-map-observations/1', 'nodes': list(nodes.values()), 'edges': edges}
 
 
+def _verified_provider_files(checkout: Path, files, key: str) -> tuple[str, dict[str, bytes]]:
+    """Read retained provider source only when it matches the recorded Git revision."""
+    if not (checkout / '.git').exists():
+        raise FileNotFoundError('missing shared flow checkout: ' + key)
+    commit = _checkout_commit(checkout)
+    if not re.fullmatch(r'[0-9a-f]{40}', commit):
+        raise ValueError('invalid provider revision')
+    verified = {}
+    for name in files:
+        expected = subprocess.run(['git', '-C', str(checkout), 'show', f'{commit}:{name}'],
+                                  check=True, capture_output=True, timeout=30).stdout
+        if (checkout / name).read_bytes() != expected:
+            raise ValueError('provider source differs from recorded commit: ' + key + '/' + name)
+        verified[name] = expected
+    return commit, verified
+
+
 def map_providers(root: Path = ROOT):
     """Reuse the checked-out ONTO and DRAgoWing already shared with the flow lab.
 
@@ -814,17 +848,7 @@ def map_providers(root: Path = ROOT):
         ('dragowing', ('dragowing.py', 'vendor/tools/stdlib_min/plotly_min.py')),
     ):
         checkout = root / CHECKOUTS / 'flow' / FLOW_REPOSITORIES[key].split('/')[1]
-        if not (checkout / '.git').exists():
-            raise FileNotFoundError('missing shared flow checkout: ' + key)
-        commit = _checkout_commit(checkout)
-        if not re.fullmatch(r'[0-9a-f]{40}', commit):
-            raise ValueError('invalid provider revision')
-        for name in files:
-            path = checkout / name
-            expected = subprocess.run(['git', '-C', str(checkout), 'show', f'{commit}:{name}'],
-                                      check=True, capture_output=True, timeout=30).stdout
-            if path.read_bytes() != expected:
-                raise ValueError('provider source differs from recorded commit: ' + key + '/' + name)
+        commit, _verified = _verified_provider_files(checkout, files, key)
         commits[key], paths[key] = commit, checkout / files[0]
     ontology = load_module('portfolio_map_knowledgegraph', paths['onto'])
     drawing = load_module('portfolio_map_dragowing', paths['dragowing'])

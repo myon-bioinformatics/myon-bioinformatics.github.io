@@ -111,6 +111,15 @@ jobs:
           path: .test-deps/flow/DRAgoWing
           persist-credentials: false
 
+      - name: Checkout SSIS wave sampler
+        if: github.event_name != 'pull_request'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: myon-bioinformatics/SciSeqInfSuites
+          ref: 62df4e2aed578b94c8f405ebfbd5fbddd2003707
+          path: .test-deps/flow/SciSeqInfSuites
+          persist-credentials: false
+
       - name: Checkout verified ONTO for flow and repository map
         if: github.event_name != 'pull_request'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

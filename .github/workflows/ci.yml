@@ -20,7 +20,7 @@ jobs:
       suite_paths: >-
         {
           "assets": ["tests/test_assets.py"],
-          "flow": ["scripts/flow_lab.py", "scripts/onto_flow.py", "scripts/repo_operations.py", "tests/test_repo_operations.py", "tests/test_flow_lab.py"],
+          "flow": ["scripts/flow_lab.py", "scripts/wave_lab.py", "scripts/onto_flow.py", "scripts/repo_operations.py", "tests/test_repo_operations.py", "tests/test_flow_lab.py"],
           "front": ["tests/test_front_page.py", "tests/test_maps.py"],
           "guides": ["tests/test_osaka_guide.py", "tests/test_world_education.py", "tests/test_world_tokyo.py"],
           "listen": ["scripts/listen_lab.py", "tests/test_listen_lab.py", "vendor/dragowing/dragowing.py", "vendor/dragowing/vendor/tools/stdlib_min/plotly_min.py"],
@@ -85,6 +85,14 @@ jobs:
           repository: myon-bioinformatics/DRAgoWing
           ref: 9d01a000504328256d339e4008f7132ec4bb07f4
           path: .test-deps/flow/DRAgoWing
+          persist-credentials: false
+      - name: Checkout SSIS wave sampler
+        if: steps.plan.outputs.flow == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: myon-bioinformatics/SciSeqInfSuites
+          ref: 62df4e2aed578b94c8f405ebfbd5fbddd2003707
+          path: .test-deps/flow/SciSeqInfSuites
           persist-credentials: false
       - name: Checkout ONTO exchange data
         if: steps.plan.outputs.flow == 'true'
@@ -203,6 +211,14 @@ jobs:
           repository: myon-bioinformatics/DRAgoWing
           ref: 9d01a000504328256d339e4008f7132ec4bb07f4
           path: .test-deps/flow/DRAgoWing
+          persist-credentials: false
+      - name: Checkout SSIS wave sampler
+        if: needs.static.outputs.flow == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: myon-bioinformatics/SciSeqInfSuites
+          ref: 62df4e2aed578b94c8f405ebfbd5fbddd2003707
+          path: .test-deps/flow/SciSeqInfSuites
           persist-credentials: false
       - name: Checkout ONTO registered variables
         if: needs.static.outputs.flow == 'true'
