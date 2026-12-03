@@ -1,7 +1,7 @@
 {
   "schema": "web-ui-generated/3",
   "generator": "pysaiyanweboo (pyproject.toml pages group)",
-  "commit": "707cbdd895c263890f523a00081bc31a83586fde",
+  "commit": "c4fd230e6aa70687638994ec5d043f788b7314cb",
   "outputs": {
     "tools/vendor/web-ui/js/navigation.js": "2025e256ee029e10535b2f90db6b0e66c7d83a0a45f952e2e39a2b01edeecfeb",
     "tools/vendor/web-ui/js/ui.js": "a619c8a06bd88428dafe150c4fb56b941b29dfa74142749cdd8e5e57964d1b68",
@@ -12,7 +12,7 @@
     "tools/vendor/web-ui/js/studio-audio.js": "9038e24c644865e6525d231d099326ca81f3e4bc59b05fc694d012c1e298fafb",
     "tools/vendor/web-ui/js/nli-judge.js": "0dd2bdfacf127b7e18e15ecbdaed6ff118242f477745a21171897eabb82411b9",
     "tools/vendor/web-ui/js/local-model.js": "4ca2a8fb6f93ee4fe1279b42eec25a082d14ae6e66a64d95b82bb8fa82de4b35",
-    "tools/vendor/web-ui/css/bundle.css": "bc0239186ce58065eeb5b50bb143bec57818de943b606f820a81d41b76ebe860",
+    "tools/vendor/web-ui/css/bundle.css": "ef8ca4d805eff4d3413bbdd93b6a34e4d5f7b4eb6a4e81900dfc03c523057162",
     "tools/vendor/web-ui/css/core.css": "0729c775f2b58d29c5e91bba10e2aa7996ee78bf021af56926c88bd01fec8d6d"
   }
 }

@@ -541,6 +541,11 @@ def test_ironmate_publication_places_the_editor_alone_with_its_brand_assets(tmp_
     assert 'brand/' not in document
     assert {p.name for p in package.iterdir()} == {"index.html", "model.js", "studio.js", "style.css"}
     assert (package / "model.js").read_bytes() == (office / "studio_model.cjs").read_bytes()
+    script = (package / "studio.js").read_text(encoding="utf-8")
+    assert script.count("function pixelGridRGBA(") == 1
+    assert "const C = WorkbenchPixelGrid;" in script
+    assert "const C = IronmateTools;" not in script
+    assert "data.data.set(C.rgba(grid));" in script
 
 
 def test_the_screen_carries_the_site_chrome_once_and_every_door_is_a_panel():

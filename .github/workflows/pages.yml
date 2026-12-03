@@ -166,17 +166,6 @@ jobs:
         if: github.event_name != 'pull_request'
         run: uv run --locked --only-group pages python scripts/project_pages.py --output _site
 
-      # TEMP: emit actual generated asset hashes from the new installed provider.
-      - name: Generate candidate asset lock for review
-        if: github.event_name == 'pull_request'
-        run: |
-          uv lock --check
-          uv run --locked --only-group pages python scripts/project_pages.py --refresh-lock
-          echo 'GENERATED_ASSET_LOCK_BEGIN'
-          cat web-ui-assets.lock.json
-          echo 'GENERATED_ASSET_LOCK_END'
-          git restore -- web-ui-assets.lock.json README.md
-
       - name: Stage the Portfolio preview
         if: github.event_name == 'pull_request'
         env:

@@ -5,7 +5,7 @@ series_figure、ブラウザの Worker・Plotly・操作部は PSWB の pylab。
 Portfolio の scripts/wave_lab.py は実験定義、操作範囲、状態と単位換算だけを担当する。
 
 - SSIS: 音楽スタジオと同じ `vendor/seqlib`（`vendor.lock.json` の固定 commit・blob・SHA256 を照合）。別 checkout は作らない。
-- DRAgoWing: 既存 flow checkout 35f672969406e3dd985ec931dd88639f9b35dcda
+- DRAgoWing: 既存 flow checkout 177e49f51ba8930cc04dc290e315f30a5aaabc93
 - PSWB: 既存固定 pin。範囲スライダーは PSWB #360 の統合・検証と正規 pin 更新が前提。
 
 1 秒間を 200 Hz で 201 点（両端込み）サンプリングする。周波数 0–10 Hz、
