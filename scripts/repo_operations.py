@@ -128,7 +128,10 @@ def verified_handoff(artifact, run, jobs, repo):
             or not isinstance(artifact.get("sha256"), str)
             or not re.fullmatch(r"[0-9a-f]{64}", artifact["sha256"])):
         raise ValueError("unverified artifact")
-    doc = json.loads(artifact["text"])
+    text = artifact.get("text")
+    if not isinstance(text, str) or hashlib.sha256(text.encode("utf-8")).hexdigest() != artifact["sha256"]:
+        raise ValueError("handoff digest mismatch")
+    doc = json.loads(text)
     if (not isinstance(doc, dict) or doc.get("schema") != "ci-failure-handoff/1"
             or doc.get("repository") != repo or doc.get("run_id") != str(run["run_id"])
             or doc.get("attempt") != str(run["attempt"]) or doc.get("event_sha") != run["head_sha"]
@@ -178,12 +181,16 @@ def collect(commits, *, tree, raw, nagoya, load_yaml, ontology, gh=None, fleet=_
             paths = sorted({p for p, size in entries if WORKFLOW.fullmatch(p)
                             and type(size) is int and 0 <= size <= 500_000},
                            key=lambda p: (p != ".github/workflows/ci.yml", p))
-            inventories[(repo, commit)] = not truncated
+            inventories[(repo, commit)] = not truncated and not any(
+                WORKFLOW.fullmatch(p) and (type(size) is not int or not 0 <= size <= 500_000)
+                for p, size in entries)
             if truncated:
                 gap(repo, "", "tree_truncated", "declaration")
             pending.extend((repo, commit, path) for path in paths)
         except Exception as exc:
             gap(repo, "", type(exc).__name__, "declaration")
+
+    pending.sort(key=lambda k: (k[2] != ".github/workflows/ci.yml", k[0] != PORTFOLIO, k[0], k[2]))
 
     # Queue direct declarations, then verified calls at exact revisions, including
     # historical reusable workflow definitions. No tag/branch is silently resolved.
@@ -212,9 +219,9 @@ def collect(commits, *, tree, raw, nagoya, load_yaml, ontology, gh=None, fleet=_
         for job in doc["jobs"].values():
             uses = job.get("uses")
             if isinstance(uses, str) and uses.startswith("./") and WORKFLOW.fullmatch(uses[2:]):
-                pending.append((repo, commit, uses[2:]))
+                pending.insert(index, (repo, commit, uses[2:]))
             elif isinstance(uses, str) and (m := CALL.fullmatch(uses)) and m[1] in repos:
-                pending.append((m[1], m[3], m[2]))
+                pending.insert(index, (m[1], m[3], m[2]))
     for repo, commit, path in dict.fromkeys(pending[index:]):
         if (repo, commit, path) not in attempted:
             gap(repo, path, "workflow_limit", "declaration")
@@ -231,7 +238,7 @@ def collect(commits, *, tree, raw, nagoya, load_yaml, ontology, gh=None, fleet=_
                 target = root / path
                 target.parent.mkdir(parents=True, exist_ok=True)
                 target.write_bytes(data)
-                parsed[text] = doc
+                parsed[target.read_text(encoding="utf-8")] = doc
             rows = nagoya.rfp_workflow_check(root, load_yaml=lambda text: parsed[text],
                                              paths=sorted(group))
             for row in rows:
@@ -296,7 +303,9 @@ def collect(commits, *, tree, raw, nagoya, load_yaml, ontology, gh=None, fleet=_
                 record["calls"].append({"job": job, "target": target_id, "status": "verified_definition"})
             else:
                 # Record a candidate only; no graph edge or inferred provider.
-                record["calls"].append({"job": job, "status": "unverifiable"})
+                candidate = uses if isinstance(uses, str) and re.fullmatch(r"[A-Za-z0-9_./@-]{1,400}", uses) else None
+                record["calls"].append({"job": job, "status": "unverifiable", "reference": candidate})
+                gap(repo, path, "unverified_call:" + job, "declaration")
         declarations.append(record)
 
     def observe(row):
@@ -425,7 +434,8 @@ def collect(commits, *, tree, raw, nagoya, load_yaml, ontology, gh=None, fleet=_
         parent = {"status": "unavailable", "url": FLEET_URL, "reason": type(exc).__name__,
                   "statements": []}
     graph = ontology.build_graph(list(nodes.values()), edges, schema="repo-operations/1")
-    graph.update(declarations=declarations, observations=observations, gaps=gaps, fleet=parent,
+    graph.update(status="recorded" if declarations else "not_collected",
+                 declarations=declarations, observations=observations, gaps=gaps, fleet=parent,
                  limits={"workflows": max_workflows, "run_samples": max_runs},
                  providers=PINS.copy())
     return graph
@@ -477,6 +487,7 @@ def blocks(graph, image=False):
         return [{"type": "text", "text": "⏸ 運用ビューは未取得・検証不能。実行停止や成功を意味しない。"}]
     result = [{"type": "text", "text": "GitHub Actions が実行基盤。紫＝YAML宣言、青＝実行観測、橙＝証跡・申し送り。"
                "needsは先行ジョブ→待機ジョブ。実行ジョブ名と宣言IDの推測結合はしない。"
+               "NagoyActionはRFP検査を提供し、親は共通workflow・fleet証跡を提供する。診断はErr-o-RoadRunnerの申し送りを参照する。"
                "実行は現行HEADのmain/pushの限定サンプルで、未取得は成功でも停止確定でもない。"}]
     if image:
         result.append({"type": "image", "src": "../media/map/operations.svg",
@@ -487,13 +498,17 @@ def blocks(graph, image=False):
         ["未取得・候補", str(len(graph["gaps"]))],
         ["親の別時点の証跡", f"{graph['fleet']['status']} · {graph['fleet'].get('generatedAt') or '未取得'} · {len(graph['fleet']['statements'])} relations"]]})
     result.append({"type": "links", "items": [{"label": "親のfleet証跡（別時点の原本）", "href": FLEET_URL}]})
+    if graph["fleet"]["statements"]:
+        from collections import Counter
+        counts = Counter(row["relation"] for row in graph["fleet"]["statements"])
+        result.append({"type": "kv", "rows": [[relation, str(count)] for relation, count in sorted(counts.items())]})
     result.append({"type": "section", "title": "宣言されたworkflow・job・needs・共通workflow",
         "blocks": [{"type": "kv", "rows": [
             [d["source"]["repository"].split("/")[1] + "/" + Path(d["source"]["path"]).name
              + "@" + d["source"]["revision"][:8],
              "jobs: " + ", ".join(d["jobs"]) + " · needs: " +
              (", ".join(a + " → " + b for a, b in d["needs"]) or "なし") +
-             " · calls: " + (", ".join(c["job"] + " → " + c.get("target", "検証不能")
+             " · calls: " + (", ".join(c["job"] + " → " + c.get("target", "検証不能" + (" (" + c["reference"] + ")" if c.get("reference") else ""))
                                        for c in d["calls"]) or "なし") +
              f" · RFP指摘 {len(d['rfp_findings'])} · 実行 {d['execution']}"]
             for d in graph["declarations"]]}]})

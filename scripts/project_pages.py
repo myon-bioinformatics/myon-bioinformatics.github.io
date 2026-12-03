@@ -944,10 +944,12 @@ def record_map(output: Path, root: Path = ROOT, *, head=_ls_remote, raw=_raw, op
             operational['providers'].update(providers)
             graph['operations'] = operational
             svg = adapter.figure(operational, ontology, drawing)
+            operational['figure_status'] = 'recorded' if svg is not None else 'no_observations'
             if svg is not None:
                 operational_image.write_bytes(svg)
         except Exception as exc:
-            graph.setdefault('operations', {'status': 'unavailable', 'reason': type(exc).__name__})
+            state = graph.setdefault('operations', {'status': 'unavailable', 'reason': type(exc).__name__})
+            state.update(figure_status='unavailable', figure_error=type(exc).__name__)
             missed.append(f'⏸ operational view: {type(exc).__name__}')
     (folder / 'graph.json').write_text(json.dumps(graph, indent=2, ensure_ascii=False) + '\n', encoding='utf-8')
     return [f'🧠 {len(commits)} repositories · {len(edges)} edges · {len(observations)} files', *missed]

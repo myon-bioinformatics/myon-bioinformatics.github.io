@@ -1,5 +1,6 @@
 """Real pinned provider integration; network observations use explicit offline fixtures."""
 import contextlib
+import hashlib
 import json
 import sys
 import xml.etree.ElementTree as ET
@@ -51,12 +52,13 @@ class Observations:
                                "expired": False}]}
 
     def artifact_file(self, repo, artifact, member, **kwargs):
-        return {"repository": repo, "artifact_id": artifact, "member": member, "run_id": 12,
-                "head_sha": A, "complete": True, "sha256": "f" * 64,
-                "text": json.dumps({"schema": "ci-failure-handoff/1", "repository": repo,
+        text = json.dumps({"schema": "ci-failure-handoff/1", "repository": repo,
                     "run_id": "12", "attempt": "2", "event_sha": A, "status": "partial",
                     "collection_complete": False, "failed_jobs": [{"job_id": 13}, {"job_id": 999}],
-                    "next_action": "PRIVATE FIX TEXT"})}
+                    "next_action": "PRIVATE FIX TEXT"})
+        return {"repository": repo, "artifact_id": artifact, "member": member, "run_id": 12,
+                "head_sha": A, "complete": True, "sha256": hashlib.sha256(text.encode()).hexdigest(),
+                "text": text}
 
 
 def test_operational_graph_real_yaml_onto_svg_and_handoff(providers, tmp_path):
@@ -123,6 +125,7 @@ def test_unverified_attempt_and_missing_sources_never_become_success(providers):
             value = json.loads(record["text"])
             value["attempt"] = "1"
             record["text"] = json.dumps(value)
+            record["sha256"] = hashlib.sha256(record["text"].encode()).hexdigest()
             return record
     graph = op.collect({REPO.split("/")[1]: A}, tree=lambda *_: ([(CI, len(doc))], True),
         raw=lambda *_: doc, nagoya=nagoya, load_yaml=yaml, ontology=onto,
@@ -138,3 +141,11 @@ def test_unverified_attempt_and_missing_sources_never_become_success(providers):
     assert not missing["declarations"] and not missing["observations"]
     assert not missing["edges"]
     assert missing["gaps"]
+
+
+def test_receipt_digest_mismatch():
+    gh = Observations()
+    record = gh.artifact_file(REPO, 14, "handoff.json")
+    record["text"] += " "
+    with pytest.raises(ValueError, match="digest mismatch"):
+        op.verified_handoff(record, {"run_id": 12, "attempt": 2, "head_sha": A}, [], REPO)
