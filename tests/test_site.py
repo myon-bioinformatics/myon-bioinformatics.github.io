@@ -2166,8 +2166,8 @@ def test_chat_record_indexes_every_repository_and_the_page_runs_the_pinned_modul
     assert lines == ['💬 4 repositories · 4 JSON/JSONL · 🔌 mcp-toolcall-lab ✅ eeeeeee · 🗂 TalkCompress ✅ eeeeeee', '⚠️ onto: truncated_tree',
                      '⏸ BrokenHead: OSError', '⏸ BrokenTree: Error', '⏸ InvalidTree: Error']
     index = json.loads((tmp_path / 'site/media/chat/index.json').read_text())
-    assert [row[:2] for row in index['files']] == [['TalkCompress', 'x.jsonl'], ['mcp-toolcall-lab', 'fixtures/prompt_experiments/a.json'],
-                                                   ['mcp-toolcall-lab', 'fixtures/other.json'], ['onto', 'docs/graph.json']]
+    assert [row[:2] for row in index['files']] == [['TalkCompress', 'x.jsonl'], ['mcp-toolcall-lab', 'fixtures/other.json'],
+                                                   ['mcp-toolcall-lab', 'fixtures/prompt_experiments/a.json'], ['onto', 'docs/graph.json']]
     assert 'tools' not in index and set(index['commits']) == set(names[:4])
     lab = tmp_path / 'site/media/chat/lab'                                  # 🔌 the code the page's MCP server runs, at that commit
     assert sorted(str(f.relative_to(lab)) for f in lab.rglob('*') if f.is_file()) == sorted(CHAT.LAB)
