@@ -262,7 +262,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/Ironmate
-          ref: d11316a5d7e9409cb43e3107bcacd3672c5d0f9f
+          ref: 56d7fd6cfd31d0ad93ec61420d5544b932c0e882
           path: .test-deps/ironmate-studio
           persist-credentials: false
       - name: Check routed Image and Slide Studio file operations in Chromium
