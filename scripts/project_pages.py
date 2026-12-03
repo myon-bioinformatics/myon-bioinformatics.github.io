@@ -708,52 +708,195 @@ def _raw(repository: str, commit: str, path: str) -> bytes | None:
         raise
 
 
-def map_edges(locks: dict[str, dict | None], subtrees: dict | None) -> list[dict]:
-    """📤 → 📥 edges: one per (source repository, consumer) from the locks' rows, and Aoi → each subtree child."""
-    edges = {}
-    for consumer, lock in locks.items():
+def _map_name(repository: str) -> str:
+    return repository.removeprefix(OWNER + '/')
+
+
+def map_observations(locks: dict[str, dict | None], subtrees: dict | None, commits: dict) -> list[dict]:
+    """One statement per recorded placement, not a claim that the code was executed."""
+    observations = []
+    for consumer, lock in sorted(locks.items()):
+        target = f'{OWNER}/{consumer}'
         for row in (lock or {}).get('files', []):
-            source = row['repository'].split('/')[-1]
-            if source != consumer:
-                edges.setdefault((source, consumer, 'vendor'), []).append(row['destination'])
-    for child, head in ((subtrees or {}).get('heads') or {}).items():
-        edges[('Aoi', child.split('/')[-1], 'subtree')] = [head.get('optional', {}).get('subtree_prefix', '') + '/']
+            source = row['repository']
+            if source == target:
+                continue
+            observations.append({'from': source, 'to': target, 'kind': 'vendor',
+                                 'file': row['destination'], 'source_path': row.get('source'),
+                                 'source_commit': row.get('commit'), 'blob_sha': row.get('blob_sha'),
+                                 'sha256': row.get('sha256'), 'record_repository': target,
+                                 'record_commit': commits[consumer], 'record_path': 'vendor.lock.json'})
+    for child, head in sorted(((subtrees or {}).get('heads') or {}).items()):
+        observations.append({'from': f'{OWNER}/Aoi', 'to': child, 'kind': 'subtree',
+                             'file': head.get('optional', {}).get('subtree_prefix', '') + '/',
+                             'child_head': head, 'record_repository': f'{OWNER}/Aoi',
+                             'record_commit': commits['Aoi'], 'record_path': 'child-heads.json'})
+    return sorted(observations, key=lambda r: (r['from'], r['to'], r['kind'], r['file']))
+
+
+def map_edges(observations: list[dict]) -> list[dict]:
+    """The precise original repository relationships, grouped for the textual overview."""
+    edges = {}
+    for row in observations:
+        key = (_map_name(row['from']), _map_name(row['to']), row['kind'])
+        edges.setdefault(key, []).append(row['file'])
     return [{'from': a, 'to': b, 'kind': kind, 'files': sorted(files)} for (a, b, kind), files in sorted(edges.items())]
 
 
-def map_svg(edges: list[dict], archived=frozenset()) -> str:
-    """The edges as one SVG: suppliers on the left, users on the right (most connected first), Meiryo, sizes in 8s;
-    an ``archived`` repository is marked 🗄."""
-    out_deg, in_deg = {}, {}
-    for e in edges:
-        out_deg[e['from']] = out_deg.get(e['from'], 0) + 1
-        in_deg[e['to']] = in_deg.get(e['to'], 0) + 1
-    left = sorted(out_deg, key=lambda n: (-out_deg[n], n.lower()))
-    right = sorted(in_deg, key=lambda n: (-in_deg[n], n.lower()))
-    row, top, width = 24, 48, 720
-    height = top + row * max(len(left), len(right), 1) + 16
-    y = lambda side, name: top + row * side.index(name) + row // 2
-    esc = lambda text: html.escape(text, quote=True)
-    mark = lambda name: ('🗄 ' if name in archived else '') + name
-    color = {'vendor': '#19d3f3', 'subtree': '#00cc96'}
-    paths = ''.join(f'<path d="M232 {y(left, e["from"])} C360 {y(left, e["from"])} 360 {y(right, e["to"])} 488 {y(right, e["to"])}" '
-                    f'stroke="{color[e["kind"]]}" stroke-width="{1 + min(4, len(e["files"]))}" fill="none" opacity=".55">'
-                    f'<title>{esc(e["from"])} → {esc(e["to"])}: {esc(", ".join(e["files"]))}</title></path>' for e in edges)
-    labels = (''.join(f'<text x="224" y="{y(left, n) + 4}" text-anchor="end">{esc(mark(n))} ({out_deg[n]})</text>' for n in left)
-              + ''.join(f'<text x="496" y="{y(right, n) + 4}">{esc(mark(n))} ({in_deg[n]})</text>' for n in right))
-    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}" '
-            'font-family="Meiryo, \'メイリオ\', sans-serif" font-size="13" fill="#e6edf3">'
-            f'<rect width="{width}" height="{height}" fill="#0d1117"/>'
-            '<text x="224" y="24" text-anchor="end" font-size="15">📤 写す元</text><text x="496" y="24" font-size="15">📥 写す先</text>'
-            f'{paths}{labels}</svg>')
+# Explicit, non-exclusive presentation vocabulary for canonical files. The
+# labels describe reviewed capabilities, not a claim about which API a
+# historical consumer actually calls. Unclassified source paths remain in
+# the original observation and are not guessed from their filenames.
+MAP_TOPICS = {
+    'command': 'コマンド実行', 'environment': '環境観測', 'validation': '検証',
+    'data': 'データ', 'search': '検索・抽出', 'html-dom': 'HTML・DOM',
+    'integrity': '完全性検証', 'visualization': '描画',
+    'license': 'ライセンス', 'subtree': 'Aoi の subtree',
+}
+MAP_SOURCE_TOPICS = {
+    ('myon-bioinformatics/cli_args', 'cli_args.py'): ('command',),
+    ('myon-bioinformatics/yourself', 'yourself.py'): ('environment',),
+    ('myon-bioinformatics/xprobe', 'xprobe.py'): ('validation', 'environment', 'search'),
+    ('myon-bioinformatics/BlueProbe', 'blueprobe.py'): ('html-dom', 'validation', 'search'),
+    ('myon-bioinformatics/CaChereCyCle', 'cacherecycle.py'): ('data', 'integrity', 'validation'),
+    ('myon-bioinformatics/QueRyu', 'queryu.py'): ('data', 'search', 'integrity'),
+    ('myon-bioinformatics/markdown', 'markdown.py'): ('data', 'html-dom', 'search'),
+    ('myon-bioinformatics/NagoyAction', 'nagoyaction.py'): ('command', 'environment'),
+    ('myon-bioinformatics/OneLaunchNumerousModules', 'olnm.py'): ('command',),
+    ('myon-bioinformatics/PySaiyanWeBoo', 'pysaiyanweboo.py'): ('html-dom', 'visualization'),
+    ('myon-bioinformatics/DRAgoWing', 'dragowing.py'): ('visualization',),
+    ('myon-bioinformatics/Err-o-RoadRunner', 'erroroadrunner.py'): ('command', 'validation'),
+}
+
+
+def map_concept_input(graph: dict) -> dict:
+    """Adapt recorded observations to ONTO's existing explicit-topic graph contract."""
+    archived = set(graph['archived'])
+    nodes, edges = {}, []
+
+    def repository(full):
+        identity = 'repo:' + full
+        nodes.setdefault(identity, {'id': identity, 'name': ('🗄 ' if _map_name(full) in archived else '') + _map_name(full),
+                                    'view_role': 'repository'})
+        return identity
+
+    for name in graph['repositories']:
+        repository(f'{OWNER}/{name}')
+    for row in graph['observations']:
+        source, target = repository(row['from']), repository(row['to'])
+        path = row.get('source_path')
+        if row['kind'] == 'subtree':
+            keys = ('subtree',)
+        elif path in ('LICENSE', 'LICENSE.md', 'LICENSE.txt'):
+            keys = ('license',)
+        else:
+            keys = MAP_SOURCE_TOPICS.get((row['from'], path), ())
+        topics = []
+        for key in keys:
+            topic = 'topic:' + key
+            nodes.setdefault(topic, {'id': topic, 'name': MAP_TOPICS[key], 'view_role': 'concept'})
+            topics.append(topic)
+        edges.append({'source': source, 'target': target, 'relation': row['kind'],
+                      'topics': topics, 'observation': row})
+    return {'schema': 'repo-map-observations/1', 'nodes': list(nodes.values()), 'edges': edges}
+
+
+def map_concept_view(graph: dict, root: Path = ROOT) -> tuple[dict, bytes | None, dict]:
+    """Reuse the checked-out ONTO and DRAgoWing already shared with the flow lab.
+
+    Resolve the retained checkout SHA and verify the exact three source files
+    before loading them. Do not fetch arbitrary providers from observed locks.
+    """
+    commits, paths = {}, {}
+    for key, files in (
+        ('onto', ('knowledgegraph.py',)),
+        ('dragowing', ('dragowing.py', 'vendor/tools/stdlib_min/plotly_min.py')),
+    ):
+        checkout = root / CHECKOUTS / 'flow' / FLOW_REPOSITORIES[key].split('/')[1]
+        if not (checkout / '.git').exists():
+            raise FileNotFoundError('missing shared flow checkout: ' + key)
+        commit = _checkout_commit(checkout)
+        if not re.fullmatch(r'[0-9a-f]{40}', commit):
+            raise ValueError('invalid provider revision')
+        for name in files:
+            path = checkout / name
+            expected = subprocess.run(['git', '-C', str(checkout), 'show', f'{commit}:{name}'],
+                                      check=True, capture_output=True, timeout=30).stdout
+            if path.read_bytes() != expected:
+                raise ValueError('provider source differs from recorded commit: ' + key + '/' + name)
+        commits[key], paths[key] = commit, checkout / files[0]
+    ontology = load_module('portfolio_map_knowledgegraph', paths['onto'])
+    drawing = load_module('portfolio_map_dragowing', paths['dragowing'])
+    view = ontology.concept_memberships(map_concept_input(graph))
+    if not view['spine']:
+        return view, None, commits
+    return view, drawing.figure_svg(map_membership_figure(view, drawing)), commits
+
+
+def map_membership_figure(view: dict, drawing) -> dict:
+    """Three display lanes for the same membership graph, without new assertions.
+
+    A participant can occur in both outer lanes. The display IDs are role
+    aliases only; ONTO retains the canonical ID and original statement IDs.
+    DRAgoWing owns all figure construction and SVG rendering.
+    """
+    labels = {node['id']: node['name'] for node in view['nodes']}
+    sides = {role: sorted({edge['target'] for edge in view['edges'] if edge['roles'][role]},
+                          key=lambda node: (labels[node].casefold(), node))
+             for role in ('source', 'target')}
+    columns = [('source', sides['source'], -1, '#8763c4', 9),
+               ('topic', view['spine'], 0, '#8245c4', 18),
+               ('target', sides['target'], 1, '#299bbd', 9)]
+    positions, names, lanes = {}, {}, {}
+    for role, members, x, color, size in columns:
+        lanes[role] = []
+        for i, member in enumerate(members):
+            # These positions are a view choice, not a graph traversal.
+            identity = role + ':' + member
+            positions[identity] = (x, 1 - (i + .5) / len(members))
+            names[identity] = labels[member]
+            lanes[role].append(identity)
+    traces = []
+    for edge in view['edges']:
+        for role, color in (('source', '#ad91d9'), ('target', '#79bed5')):
+            if not edge['roles'][role]:
+                continue
+            start = positions[role + ':' + edge['target']]
+            end = positions['topic:' + edge['source']]
+            # One real series per membership role. Do not join unrelated
+            # segments in the offline renderer, or create a line along the axis.
+            trace = drawing.series_figure([start[0], end[0]], [start[1], end[1]],
+                                          mode='lines')['data'][0]
+            trace.update(line={'color': color, 'width': 1}, hoverinfo='skip',
+                         meta={'topic': edge['source'], 'participant': edge['target'],
+                               'role': role, 'statements': edge['roles'][role]})
+            traces.append(trace)
+    for role, _, _, color, size in columns:
+        members = lanes[role]
+        if not members:
+            continue
+        marker = drawing.graph_figure(members, [], positions=positions,
+                                      node_labels={member: names[member] for member in members})['data'][1]
+        marker['marker'].update(color=color, size=size)
+        marker['meta'] = {'role': role, 'display_ids': members}
+        traces.append(marker)
+    # Use the existing Plotly layout contract. Width/height only determine the
+    # publication's image, never how many relations exist.
+    layout = drawing.graph_figure(list(positions), [], positions=positions,
+                                  title='提供元 — 関連する概念 — 利用先')['layout']
+    layout.update(width=1280, height=max(560, 48 * max(len(m) for _, m, _, _, _ in columns) + 100),
+                  xaxis={'visible': False, 'range': [-1.38, 1.38]},
+                  yaxis={'visible': False, 'range': [-.04, 1.04]})
+    return {'data': traces, 'layout': layout}
 
 
 def record_map(output: Path, root: Path = ROOT, *, head=_ls_remote, raw=_raw) -> list[str]:
     """🧠 Read every active repository's vendor.lock.json (and Aoi's child-heads.json) at its current commit and write
-    ``output/media/map/graph.json`` and ``map.svg``. Best effort: a repository that cannot be read is listed and skipped."""
+    ``output/media/map/graph.json`` and the ONTO/DRAgoWing ``map.svg`` when providers are available.
+    Best effort: a repository that cannot be read is listed and is not treated as an empty lock."""
     catalog = json.loads((root / 'api/repos.json').read_text(encoding='utf-8'))
     names = [repo['name'] for repo in catalog['repos'] if not repo.get('archived')]
-    commits, locks, missed, subtrees = {}, {}, [], None
+    commits, locks, missed, unavailable, subtrees = {}, {}, [], [], None
     for name in names:
         try:
             commits[name] = head(f'{OWNER}/{name}')
@@ -763,31 +906,62 @@ def record_map(output: Path, root: Path = ROOT, *, head=_ls_remote, raw=_raw) ->
                 subtrees = json.loads(heads)
         except Exception as exc:
             missed.append(f'⏸ {name}: {type(exc).__name__}')
-    edges = map_edges(locks, subtrees)
+            unavailable.append({'repository': name, 'reason': type(exc).__name__})
+    observations = map_observations(locks, subtrees, commits)
+    edges = map_edges(observations)
     folder = Path(output) / MAP
     folder.mkdir(parents=True, exist_ok=True)
-    (folder / 'graph.json').write_text(json.dumps({'schema': 'repo-map/1', 'commits': commits, 'edges': edges},
-                                                  indent=2, ensure_ascii=False) + '\n', encoding='utf-8')
-    archived = frozenset(repo['name'] for repo in catalog['repos'] if repo.get('archived'))
-    (folder / 'map.svg').write_text(map_svg(edges, archived), encoding='utf-8')
-    return [f'🧠 {len(commits)} repositories · {len(edges)} edges · {sum(len(e["files"]) for e in edges)} files', *missed]
+    image = folder / 'map.svg'
+    image.unlink(missing_ok=True)
+    graph = {'schema': 'repo-map/2', 'commits': commits, 'repositories': sorted(names),
+             'archived': sorted(repo['name'] for repo in catalog['repos'] if repo.get('archived')),
+             'unavailable': unavailable, 'edges': edges, 'observations': observations}
+    try:
+        view, svg, providers = map_concept_view(graph, root)
+        graph.update(concept_view=view, concept_providers=providers,
+                     concept_status='recorded' if svg is not None else 'no_observations')
+        if svg is not None:
+            image.write_bytes(svg)
+    except (OSError, ValueError, ImportError, AttributeError, subprocess.SubprocessError) as exc:
+        graph.update(concept_status='unavailable', concept_error=type(exc).__name__)
+        missed.append(f'⏸ concept view: {type(exc).__name__}')
+    (folder / 'graph.json').write_text(json.dumps(graph, indent=2, ensure_ascii=False) + '\n', encoding='utf-8')
+    return [f'🧠 {len(commits)} repositories · {len(edges)} edges · {len(observations)} files', *missed]
 
 
 def render_map(ui, output: Path | None = None) -> dict[str, bytes]:
     """The 🧠 map page from this build's graph.json (not in the lock, like the front page); ⏸ when nothing was read."""
     path = Path(output) / MAP / 'graph.json' if output else None
     graph = json.loads(path.read_text(encoding='utf-8')) if path and path.is_file() else None
-    blocks = [{'type': 'text', 'text': 'どのリポジトリが、どのリポジトリのファイルを写して使っているか。各リポジトリの vendor.lock.json と、'
-                                       'Aoi の subtree（child-heads.json）を、公開のたびにそのときのコミットで読む。線の太さはファイルの数。'}]
+    blocks = [{'type': 'text', 'text': '各リポジトリの vendor.lock.json と Aoi の subtree を公開時のコミットで観測し、関連する概念を中央に並べる。'
+                                       '同じ概念に結び付いていても、別のリポジトリ間の依存やAPIの実行を意味しない。'}]
     if graph:
         users, uses = {}, {}
         for e in graph['edges']:
             users.setdefault(e['from'], []).append(e['to'])
             uses.setdefault(e['to'], []).append(e['from'])
-        blocks += [{'type': 'kv', 'rows': [['🔗', f"{len(graph['edges'])} 本"], ['📦', f"{len(graph['commits'])} リポジトリ"],
-                                           ['🟦', 'vendor（ファイルを写す）'], ['🟩', 'subtree（Aoi の子）']]},
-                   {'type': 'image', 'src': f'../{MAP}map.svg', 'alt': '🧠 写す元 → 写す先の地図'},
-                   {'type': 'section', 'title': '📋 リポジトリごと', 'blocks': [{'type': 'kv', 'rows': [
+        blocks += [{'type': 'kv', 'rows': [['🔗', f"{len(graph['edges'])} 本"], ['📦', f"{len(graph['commits'])} HEAD取得"],
+                                           ['観測', 'vendor（配置の記録）・subtree（Aoi の子）']]},
+                   {'type': 'links', 'items': [{'label': '観測・概念・根拠のJSON', 'href': f'../{MAP}graph.json'}]}]
+        if graph.get('unavailable'):
+            blocks.append({'type': 'text', 'text': '⏸ 取得不能: ' + ', '.join(row['repository'] for row in graph['unavailable'])})
+        if graph.get('concept_status') == 'recorded' and (Path(output) / MAP / 'map.svg').is_file():
+            view = graph['concept_view']
+            nodes = {node['id']: node for node in view['nodes']}
+            rows = []
+            for topic in view['spine']:
+                memberships = [edge for edge in view['edges'] if edge['source'] == topic]
+                sources = sorted({nodes[edge['target']]['name'] for edge in memberships if edge['roles']['source']})
+                targets = sorted({nodes[edge['target']]['name'] for edge in memberships if edge['roles']['target']})
+                statements = {identity for edge in memberships for refs in edge['roles'].values() for identity in refs}
+                rows.append([nodes[topic]['name'], f"{len(statements)} 記録 · 📤 {', '.join(sources)} · 📥 {', '.join(targets)}"])
+            blocks += [{'type': 'image', 'src': f'../{MAP}map.svg', 'alt': '🧠 提供元・独立した概念・利用先の多対多ネットワーク'},
+                       {'type': 'text', 'text': '左は提供元、中央は互いに独立した概念、右は利用先。同じリポジトリも両側に現れる。線は概念への参加（配置記録に基づく表示分類）であり、左右の全組合せの依存やAPI実行を示さない。未分類の元ファイルもJSONに残す。'},
+                       {'type': 'section', 'title': '📋 概念ごと（提供元・利用先は別々の集合）',
+                        'blocks': [{'type': 'kv', 'rows': rows}]}]
+        else:
+            blocks.append({'type': 'text', 'text': '⏸ 概念図は未生成（取得不能または観測なし）。以下は観測済みの直接関係。'})
+        blocks += [{'type': 'section', 'title': '📋 リポジトリごと（直接関係）', 'blocks': [{'type': 'kv', 'rows': [
                        [name, ' · '.join(part for part in (('📥 ' + ', '.join(sorted(uses[name]))) if name in uses else '',
                                                           ('📤 ' + ', '.join(sorted(users[name]))) if name in users else '') if part)]
                        for name in sorted(set(users) | set(uses), key=str.lower)]}]}]
