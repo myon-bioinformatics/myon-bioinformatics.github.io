@@ -57,6 +57,17 @@ proxy. The link target remains the stable `/evidence/latest/desktop.png` URL.
 
 ## 🔄 サイトの作り方と更新
 
+公開リポジトリ一覧の通常更新（`repos-api.yml`）では、変更をGitへ保存した後だけ
+[TalkCompress](https://github.com/myon-bioinformatics/TalkCompress) の固定SHAの
+公開API `talkcompress.py` を利用する（差分モードに必要な2ファイルのみ取得）。前版を持つ利用者向けのオプション
+`repos-api-delta` は、復元検証に成功し、メタデータを含む全体が元JSONより
+UTF-8バイト数・zlib圧縮バイト数の両方で小さいときだけActions成果物として保存する。
+変更なし・費用悪化・上限超過の場合は発行しない。元の `api/repos.json` は引き続き正本であり、
+Pagesや通常のGitHub取得は変更しない。成果物には前後のcommit SHA、パス、
+codec commit、前版/復元後SHA-256付き差分を含む。
+`scripts/repos_catalog_delta.py --mode decode` で正しい前版・前後commit SHA・`--talkcompress-root` で固定チェックアウトを指定すると
+元のUTF-8バイト列を復元できる。zlibは比較条件であり、実際のGitHub ZIPサイズやCI時間の短縮を保証しない。
+
 トップページの `index.html` は git に置かず、公開のたびに Python が書きます。`scripts/front_page.py` が `profile.json`・`api/repos.json`・`projects.json` からページを組み立て、`scripts/project_pages.py` がピン留めした [PySaiyanWeBoo](https://github.com/myon-bioinformatics/PySaiyanWeBoo) で共有 UI や道具ページを生成します。正本の役割は [docs/ssot.md](docs/ssot.md) を参照してください。
 
 | 正本 | 役割 |
