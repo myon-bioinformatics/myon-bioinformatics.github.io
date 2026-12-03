@@ -14,7 +14,7 @@ STATIC = {
     "guides": ("tests/test_osaka_guide.py", "tests/test_world_education.py", "tests/test_world_tokyo.py"),
     "listen": ("tests/test_listen_lab.py",),
     "smoke": (),
-    "studio": (),
+    "studio": ("tests/test_publish_composition.py",),
     "tooling": ("tests/test_tooling.py",),
     "world": ("tests/test_world.py",),
 }

@@ -590,6 +590,9 @@ def test_publish_checks_the_staged_music_view_has_its_player_and_song_model(tmp_
     for name in ('tools/vendor/web-ui/js/studio-audio.js', PLAYER):
         (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
         (tmp_path / name).write_text('', encoding='utf-8')
+    with pytest.raises(ValueError, match=r'media-timeline\.js'):
+        publish(tmp_path)
+    (tmp_path / 'tools/vendor/web-ui/js/media-timeline.js').write_text('', encoding='utf-8')
     assert PLAYER == 'tools/listen/audition.mjs' and publish(tmp_path) is True
 
 

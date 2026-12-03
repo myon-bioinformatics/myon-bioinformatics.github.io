@@ -77,7 +77,8 @@ def test_portfolio_ci_selects_only_mapped_suites_and_keeps_the_python_baseline()
     assert prepare("false", '["smoke"]') == (["tests/test_fleet.py"], set(), False)
     assert prepare("false", '["flow","studio"]') == (
         ["tests/test_fleet.py", "tests/test_flow_lab.py", "tests/test_repo_operations.py",
-         "tests/test_site.py::test_flow_lab_shows_every_ffss_scene_and_every_dragowing_figure"], {"flow", "studio"}, False,
+         "tests/test_site.py::test_flow_lab_shows_every_ffss_scene_and_every_dragowing_figure",
+         "tests/test_publish_composition.py"], {"flow", "studio"}, False,
     )
     for run_all, suites in (("true", '["flow"]'), ("", ""), ("false", ""), ("false", "[]"), ("false", '["unknown"]')):
         assert prepare(run_all, suites) == (["tests"], {"flow", "front", "studio", "world"}, True)
