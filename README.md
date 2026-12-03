@@ -514,3 +514,7 @@ rendering or provenance failures leave the previous lock and checked-in assets i
 ## 📄 License
 
 [MIT](license)（Copyright (c) 2023 myon）.
+
+### 🧠 リポジトリ地図の概念枢軸
+
+既存の `tools/#repo-map` は配置の観測を1件ずつ保持し、流れの実験室と同じ固定SHAの ONTO `knowledgegraph.concept_view` と DRAgoWing `graph_figure(spine=…)` / `figure_svg` を再利用して描画します。`media/map/graph.json` (`repo-map/2`) に元の配置記録、観測元commit、取得不能、表示用の概念グラフ、提供元SHAを保存します。既知の機能名は明示的な表示分類、その他は元リポジトリとファイルの組で分類します。概念を共有しても直接依存・API実行・利用候補の成立は推論しません。図を作れないときは古いSVGを残さず、観測済みの直接関係だけ表示します。新しい公開HTMLや実行依存はありません。

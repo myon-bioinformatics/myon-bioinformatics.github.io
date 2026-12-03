@@ -562,3 +562,67 @@ def test_every_case_lies_on_one_frame_and_nothing_lies_on_anything(tmp_path):
     target = ui.gif_targets(ROOT / "test-results" / "overlay", ["flow-cases"], run_details=["timestamp"])
     target["flow-cases"].write_bytes(gif)
     assert said == [], "\n".join(said)
+
+
+
+def test_repo_map_uses_real_onto_concept_view_and_dragowing_spine(tmp_path, monkeypatch):
+    """The exact retained checkouts produce the same view as Pages; no mocked graph renderer."""
+    import xml.etree.ElementTree as ET
+    import pysaiyanweboo as ui
+    monkeypatch.syspath_prepend(str(ROOT / "scripts"))
+    import project_pages as pages
+    catalog = tmp_path / "api"
+    catalog.mkdir()
+    (catalog / "repos.json").write_text(json.dumps({"repos": [
+        {"name": name} for name in ("cli_args", "Aoi", "PSWB", "xprobe", "QueRyu", "Broken")
+    ]}))
+    # Share a concept between two different providers without inventing a
+    # Cartesian product of dependencies (the license topic is explicitly common).
+    def row(repo, source, destination):
+        return {"repository": f"myon-bioinformatics/{repo}", "source": source,
+                "destination": destination, "commit": "b" * 40}
+    locks = {
+        "Aoi": {"files": [row("cli_args", "cli_args.py", "vendor/cli_args.py"),
+                          row("cli_args", "LICENSE", "vendor/cli-LICENSE")]},
+        "PSWB": {"files": [row("cli_args", "cli_args.py", "vendor/cli_args.py"),
+                           row("xprobe", "LICENSE", "vendor/xprobe-LICENSE")]},
+        "QueRyu": {"files": [row("xprobe", "xprobe.py", "vendor/xprobe.py")]},
+    }
+    def head(repository):
+        if repository.endswith("/Broken"):
+            raise OSError("offline fixture")
+        return "a" * 40
+    def raw(repository, commit, path):
+        if path == "vendor.lock.json" and repository.rsplit("/", 1)[-1] in locks:
+            return json.dumps(locks[repository.rsplit("/", 1)[-1]]).encode()
+        return None
+    # Reuse the exact production provider directories; fixture contains only observed inputs.
+    (tmp_path / ".test-deps").symlink_to(ROOT / ".test-deps", target_is_directory=True)
+    out = tmp_path / "site"
+    lines = pages.record_map(out, tmp_path, head=head, raw=raw)
+    graph = json.loads((out / pages.MAP / "graph.json").read_text())
+    assert graph["concept_status"] == "recorded", lines
+    assert graph["concept_providers"] == {
+        key: pages._checkout_commit(ROOT / pages.CHECKOUTS / "flow" / pages.FLOW_REPOSITORIES[key].split("/")[1])
+        for key in ("onto", "dragowing")
+    }
+    view = graph["concept_view"]
+    assert view["view_only"] and view["schema"] == "onto-concept-view/1"
+    assert {"topic:command", "topic:negative-tests", "topic:license"} <= set(view["spine"])
+    statements = [n["statement"] for n in view["nodes"] if n.get("view_role") == "statement"]
+    assert [s["observation"] for s in statements] == graph["observations"]
+    assert len(statements) == 5 and len(view["edges"]) == 15
+    assert not any(s["source"] == "repo:myon-bioinformatics/xprobe" and s["target"] == "repo:myon-bioinformatics/Aoi"
+                   for s in statements)
+    assert not any(e["source"] in view["spine"] and e["target"] in view["spine"] for e in view["edges"])
+    assert not any("Broken" in e["source"] or "Broken" in e["target"] for e in view["edges"])
+    svg = (out / pages.MAP / "map.svg").read_bytes()
+    assert ET.fromstring(svg).tag.endswith("svg")
+    page = pages.render_map(ui, out)["tools/#repo-map"].decode()
+    assert 'src="../media/map/map.svg"' in page and "コマンド実行" in page
+    assert "取得不能: Broken" in page and "観測・概念・根拠のJSON" in page
+    # A missing provider never leaves a previously generated picture looking current.
+    (tmp_path / ".test-deps").unlink()
+    pages.record_map(out, tmp_path, head=head, raw=raw)
+    assert not (out / pages.MAP / "map.svg").exists()
+    assert json.loads((out / pages.MAP / "graph.json").read_text())["concept_status"] == "unavailable"
