@@ -1,6 +1,7 @@
 """Education is an opt-in behavior of the current map, including its persisted contract."""
 import copy
 import sys
+from html.parser import HTMLParser
 from pathlib import Path
 
 import pytest
@@ -83,7 +84,19 @@ def test_education_fallback_escapes_content_and_does_not_load_combat():
     html = W.world_document(spec)
     assert '<img src=x' not in html and '&lt;img src=x' in html
     assert html.count(' data-ui-study data-study-page-size=') == 8
-    assert html.count('data-world-quiz-id=') == 8
+    class QuizContainers(HTMLParser):
+        def __init__(self):
+            super().__init__()
+            self.ids = []
+
+        def handle_starttag(self, tag, attrs):
+            attrs = dict(attrs)
+            if tag == "div" and "data-world-quiz-id" in attrs:
+                self.ids.append(attrs["data-world-quiz-id"])
+
+    containers = QuizContainers()
+    containers.feed(html)
+    assert len(containers.ids) == len(set(containers.ids)) == 8
     assert html.count('<details data-study-solution>') == 8
     assert 'data-quiz-choice' not in html
     assert 'data-study-grade' in html and 'ui-study-graded' in html
