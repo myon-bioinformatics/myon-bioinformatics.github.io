@@ -735,8 +735,16 @@ def test_repo_map_uses_real_onto_memberships_and_dragowing_layers(tmp_path, monk
             graph_calls.append((edges, figure["data"][0]))
         return figure
 
+    lane_calls = []
+    lane_positions = draw.graph_lane_positions
+    def record_lanes(lanes, **kwargs):
+        lane_calls.append((lanes, kwargs))
+        return lane_positions(lanes, **kwargs)
+    monkeypatch.setattr(draw, "graph_lane_positions", record_lanes)
     monkeypatch.setattr(draw, "graph_figure", record_graph)
     spec = pages.map_membership_figure(view, draw)
+    assert len(lane_calls) == 1
+    assert lane_calls[0][1] == {"x_coordinates": [-1, 0, 1]}
     expected_edges = [(role + ":" + edge["target"], "topic:" + edge["source"])
                       for edge in view["edges"] for role in ("source", "target")
                       if edge["roles"][role]]
