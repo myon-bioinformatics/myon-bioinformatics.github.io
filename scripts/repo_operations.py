@@ -562,21 +562,36 @@ def timing_blocks(graph, image=False):
         return f"{value:.2f} 秒" if type(value) in (int, float) else "未計測"
 
     blocks = [{"type": "text", "text":
-               "実測のジョブ区間・合計処理時間・作成→開始の待機は別の量。"
-               "同一実行内の並列ジョブの合計を経過時間とは扱わない。"
-               "JUnitは収集attemptの証跡であり、producer attemptは未検証。"}]
+               "ジョブ実経過区間（最初の開始→最後の完了）と並列ジョブの合計処理時間は別の量。"
+               "workflow全体の経過時間とは区別する。作成→開始には依存待機・割当待機が含まれ得るが、"
+               "依存準備完了の時刻が未証明なので内訳は未計測。"
+               "環境準備は観測された Set up job の時間だけを明示し、その他の準備はステップ名で確認する。"
+               "JUnitは収集attemptの証跡であり、producer attemptは未検証。"
+               "個別テスト時間は検証済みartifactの原本で確認する（公開ビューは集計のみ）。"}]
     if image:
         blocks.append({"type": "image", "src": "../media/map/operations-timing.svg",
                        "alt": "観測済みの長時間ジョブ（秒・最大8件）"})
-    rows = []
+    rows, jobs, receipts = [], [], []
     for o in graph.get("observations", []):
         name = f"{o['repository'].split('/')[1]} / {o['run_id']} #{o['attempt']}"
         report = o.get("timing", {})
         rows.append([name, f"計測 {o.get('timing_status', 'not_collected')} · "
-                     f"ジョブ区間 {secs(report.get('job_span_seconds'))} · "
+                     f"ジョブ実経過区間 {secs(report.get('job_span_seconds'))} · "
                      f"計測済みジョブ合計 {secs(report.get('sum_measured_job_seconds'))} · "
+                     f"計測ジョブ {report.get('measured_jobs', '不明')}/{report.get('actual_jobs', '不明')} · "
                      f"JUnit証跡 {o.get('junit_timing_status', 'not_collected')}"])
+        for job in report.get("jobs", []):
+            setup = [step.get("execution_seconds") for step in job.get("steps", [])
+                     if step.get("name") == "Set up job"]
+            setup_seconds = setup[0] if len(setup) == 1 else None
+            jobs.append([f"{name} / job {job['job_id']}",
+                         f"実行 {secs(job.get('execution_seconds'))} · "
+                         f"作成→開始 {secs(job.get('created_to_start_seconds'))} · "
+                         f"依存待機・割当待機の内訳 未計測 · "
+                         f"runner環境準備 (Set up job) {secs(setup_seconds)}"])
         for receipt in o.get("junit_timing", []):
+            receipts.append({"label": f"{name} / artifact {receipt['artifact_id']} — 個別テスト時間の原本",
+                             "href": f"https://github.com/{o['repository']}/actions/runs/{o['run_id']}/artifacts/{receipt['artifact_id']}"})
             for item in receipt["reports"]:
                 rows.append([f"artifact {receipt['artifact_id']} / {item['report_id'][-12:]}",
                              f"{item['timed_cases']}/{item['cases']} 件計測 · "
@@ -584,12 +599,17 @@ def timing_blocks(graph, image=False):
                              f"欠落 {item['missing_duration']} · 不正 {item['invalid_duration']}"])
     if rows:
         blocks.append({"type": "kv", "rows": rows})
+    if jobs:
+        blocks.append({"type": "section", "title": "ジョブ実行・待機・runner環境準備",
+                       "blocks": [{"type": "kv", "rows": jobs}]})
+    if receipts:
+        blocks.append({"type": "links", "items": receipts})
     review = graph.get("timing_review", {})
     steps = review.get("step_candidates", [])[:8]
     if steps:
         blocks.append({"type": "kv", "rows": [
             [f"{s['repository'].split('/')[1]} / {s['run_id']}#{s['attempt']} / "
-             f"{s['job_id']} step {s['step_number']}",
+             f"{s['job_id']} step {s['step_number']} / {s.get('step_name') or '名称不明'}",
              f"{secs(s['execution_seconds'])} · {s.get('conclusion') or '不明'}"] for s in steps]})
     return [{"type": "section", "title": "CI性能 — 計測証跡・長時間処理", "blocks": blocks}]
 
