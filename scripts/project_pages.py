@@ -801,7 +801,7 @@ def map_concept_input(graph: dict) -> dict:
     return {'schema': 'repo-map-observations/1', 'nodes': list(nodes.values()), 'edges': edges}
 
 
-def map_concept_view(graph: dict, root: Path = ROOT) -> tuple[dict, bytes | None, dict]:
+def map_providers(root: Path = ROOT):
     """Reuse the checked-out ONTO and DRAgoWing already shared with the flow lab.
 
     Resolve the retained checkout SHA and verify the exact three source files
@@ -827,6 +827,11 @@ def map_concept_view(graph: dict, root: Path = ROOT) -> tuple[dict, bytes | None
         commits[key], paths[key] = commit, checkout / files[0]
     ontology = load_module('portfolio_map_knowledgegraph', paths['onto'])
     drawing = load_module('portfolio_map_dragowing', paths['dragowing'])
+    return ontology, drawing, commits
+
+
+def map_concept_view(graph: dict, root: Path = ROOT) -> tuple[dict, bytes | None, dict]:
+    ontology, drawing, commits = map_providers(root)
     view = ontology.concept_memberships(map_concept_input(graph))
     if not view['spine']:
         return view, None, commits
@@ -890,7 +895,7 @@ def map_membership_figure(view: dict, drawing) -> dict:
     return {'data': traces, 'layout': layout}
 
 
-def record_map(output: Path, root: Path = ROOT, *, head=_ls_remote, raw=_raw) -> list[str]:
+def record_map(output: Path, root: Path = ROOT, *, head=_ls_remote, raw=_raw, operations=True) -> list[str]:
     """🧠 Read every active repository's vendor.lock.json (and Aoi's child-heads.json) at its current commit and write
     ``output/media/map/graph.json`` and the ONTO/DRAgoWing ``map.svg`` when providers are available.
     Best effort: a repository that cannot be read is listed and is not treated as an empty lock."""
@@ -925,6 +930,27 @@ def record_map(output: Path, root: Path = ROOT, *, head=_ls_remote, raw=_raw) ->
     except (OSError, ValueError, ImportError, AttributeError, subprocess.SubprocessError) as exc:
         graph.update(concept_status='unavailable', concept_error=type(exc).__name__)
         missed.append(f'⏸ concept view: {type(exc).__name__}')
+    operational_image = folder / 'operations.svg'
+    operational_image.unlink(missing_ok=True)
+    if operations:
+        try:
+            import gh_identity
+            adapter = load_module('portfolio_repo_operations', 'scripts/repo_operations.py')
+            nagoya = adapter.provider(root, 'NagoyAction', 'nagoyaction.py')
+            xprobe = adapter.provider(root, 'xprobe', 'xprobe.py')
+            ontology, drawing, providers = map_providers(root)
+            operational = adapter.collect(commits, tree=_tree, raw=raw, nagoya=nagoya,
+                                          load_yaml=xprobe.load_yaml, ontology=ontology, gh=gh_identity)
+            operational['providers'].update(providers)
+            graph['operations'] = operational
+            svg = adapter.figure(operational, ontology, drawing)
+            operational['figure_status'] = 'recorded' if svg is not None else 'no_observations'
+            if svg is not None:
+                operational_image.write_bytes(svg)
+        except Exception as exc:
+            state = graph.setdefault('operations', {'status': 'unavailable', 'reason': type(exc).__name__})
+            state.update(figure_status='unavailable', figure_error=type(exc).__name__)
+            missed.append(f'⏸ operational view: {type(exc).__name__}')
     (folder / 'graph.json').write_text(json.dumps(graph, indent=2, ensure_ascii=False) + '\n', encoding='utf-8')
     return [f'🧠 {len(commits)} repositories · {len(edges)} edges · {len(observations)} files', *missed]
 
@@ -960,13 +986,21 @@ def render_map(ui, output: Path | None = None) -> dict[str, bytes]:
                        {'type': 'section', 'title': '📋 概念ごと（提供元・利用先は別々の集合）',
                         'blocks': [{'type': 'kv', 'rows': rows}]}]
         else:
-            blocks.append({'type': 'text', 'text': '⏸ 概念図は未生成（取得不能または観測なし）。以下は観測済みの直接関係。'})
-        blocks += [{'type': 'section', 'title': '📋 リポジトリごと（直接関係）', 'blocks': [{'type': 'kv', 'rows': [
-                       [name, ' · '.join(part for part in (('📥 ' + ', '.join(sorted(uses[name]))) if name in uses else '',
-                                                          ('📤 ' + ', '.join(sorted(users[name]))) if name in users else '') if part)]
-                       for name in sorted(set(users) | set(uses), key=str.lower)]}]}]
+            blocks.append({'type': 'text', 'text': '⏸ 概念図は未生成（取得不能または観測なし）。'
+                           + ('以下は観測済みの直接関係。' if graph['edges'] else '')})
+        direct_rows = [
+            [name, ' · '.join(part for part in (('📥 ' + ', '.join(sorted(uses[name]))) if name in uses else '',
+                                               ('📤 ' + ', '.join(sorted(users[name]))) if name in users else '') if part)]
+            for name in sorted(set(users) | set(uses), key=str.lower)]
+        blocks.append({'type': 'section', 'title': '📋 リポジトリごと（直接関係）',
+                       'blocks': [{'type': 'kv', 'rows': direct_rows}] if direct_rows else
+                                 [{'type': 'text', 'text': '観測済みの直接関係はありません。'}]})
     else:
         blocks.append({'type': 'text', 'text': '⏸ このビルドでは記録していない'})
+    adapter = load_module('portfolio_repo_operations', 'scripts/repo_operations.py')
+    blocks.append({'type': 'section', 'title': '⚙️ 運用ビュー — GitHub Actions の脊椎',
+                   'blocks': adapter.blocks((graph or {}).get('operations'),
+                       image=bool(output and (Path(output) / MAP / 'operations.svg').is_file()))})
     page = ui.page_document({'schema': 'pswb-page/1', 'title': '🧠 リポジトリ地図', 'blocks': blocks}, module_base=shipped_modules()).replace(
         '</head>', '<style>.ui-page img{max-width:100%;height:auto}.ui-kv dd{overflow-wrap:anywhere}</style></head>', 1)
     return {'tools/#repo-map': page.encode('utf-8')}   # 🧰 a #panel of the one screen (render_shell), built for tools/
