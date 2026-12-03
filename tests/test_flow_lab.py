@@ -17,7 +17,6 @@ DEPS = [ROOT / ".test-deps" / "flow" / name for name in ("FluidFullSpeedSimulati
 pytestmark = pytest.mark.skipif(not all((d / ".git").exists() for d in DEPS),
                                 reason="🌊 needs the FFSS and DRAgoWing checkouts CI makes in .test-deps/flow")
 FIXTURE = Path(__file__).parent / "fixtures" / "onto_knowledge_flow.ttl"
-SSIS = ROOT / ".test-deps/flow/SciSeqInfSuites"
 
 
 @pytest.fixture()
@@ -261,15 +260,31 @@ def test_unreadable_definitions_say_why(lab):
             lab.load(text)
 
 
-def test_wave_lab_uses_exact_provider_bundle(tmp_path, monkeypatch):
-    if not (SSIS / ".git").exists():
-        pytest.skip("requires the SSIS wave checkout")
+def test_wave_vendor_rejects_tampered_bytes(tmp_path, monkeypatch):
     monkeypatch.syspath_prepend(str(ROOT / "scripts"))
     import project_pages as pages
-    sources, commits = pages.wave_python_sources(SSIS, DEPS[1])
+    lock = ROOT / "vendor.lock.json"
+    (tmp_path / "vendor.lock.json").write_bytes(lock.read_bytes())
+    for name in ("__init__.py", "wave.py", "result_summary.py"):
+        rel = Path("vendor/seqlib") / name
+        path = tmp_path / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes((ROOT / rel).read_bytes())
+    pages._locked_wave_sources(tmp_path)
+    (tmp_path / "vendor/seqlib/wave.py").write_text("# tampered", encoding="utf-8")
+    with pytest.raises(ValueError, match="wave vendor bytes differ"):
+        pages._locked_wave_sources(tmp_path)
+
+
+def test_wave_lab_uses_exact_provider_bundle(tmp_path, monkeypatch):
+    monkeypatch.syspath_prepend(str(ROOT / "scripts"))
+    import project_pages as pages
+    sources, commits = pages.wave_python_sources(DEPS[1])
     assert set(sources) == {"seqlib/__init__.py", "seqlib/wave.py",
                             "seqlib/result_summary.py", "dragowing.py", "wave_lab.py"}
-    assert commits == {"ssis": pages._checkout_commit(SSIS),
+    lock = json.loads((ROOT / "vendor.lock.json").read_text(encoding="utf-8"))
+    pin = next(row["commit"] for row in lock["files"] if row["destination"] == "vendor/seqlib/wave.py")
+    assert commits == {"ssis": pin,
                        "dragowing": pages._checkout_commit(DEPS[1])}
     for name, source in sources.items():
         path = tmp_path / name
@@ -344,15 +359,13 @@ def test_lab_in_chromium_with_pyodide_and_a_gif(tmp_path):
         recorded.append({"label": "🎚 ONTO ε の弁", "ttl": REGISTRY.read_text(encoding="utf-8") + pages.FLOW_EPSILON})
     (site / pages.FLOW / "receipt.json").write_text(json.dumps({"schema": "flow-lab/3", "python": sorted(python), "presets": recorded}), encoding="utf-8")
     (site / "tools/flow.html").write_bytes(pages.render_flow(ui, site)["tools/#flow"])
-    wave_ready = (SSIS / ".git").exists()
-    if wave_ready:
-        wave_sources, _wave_commits = pages.wave_python_sources(SSIS, DEPS[1])
-        (site / pages.FLOW / "wave-python.json").write_text(json.dumps(wave_sources, ensure_ascii=False), encoding="utf-8")
-        (site / "tools/wave-test.html").write_text(ui.component_document(
-            "pylab", sources="../media/flow/wave-python.json", module="wave_lab",
-            pyodide=pages._chat().RUNTIME["pyodide"], actions=("reset",),
-            presets=[{"label": "正弦波", "text": pages.WAVE_PRESET}],
-        ), encoding="utf-8")
+    wave_sources, _wave_commits = pages.wave_python_sources(DEPS[1])
+    (site / pages.FLOW / "wave-python.json").write_text(json.dumps(wave_sources, ensure_ascii=False), encoding="utf-8")
+    (site / "tools/wave-test.html").write_text(ui.component_document(
+        "pylab", sources="../media/flow/wave-python.json", module="wave_lab",
+        pyodide=pages._chat().RUNTIME["pyodide"], actions=("reset",),
+        presets=[{"label": "正弦波", "text": pages.WAVE_PRESET}],
+    ), encoding="utf-8")
     ui.write_js(site / "tools/vendor/web-ui")                                  # 🧵 workerClient, as the shell serves it
     config = presets()
     mirror = Path(os.environ["CHAT_MIRROR"]) if os.environ.get("CHAT_MIRROR") else None
@@ -507,25 +520,24 @@ def test_lab_in_chromium_with_pyodide_and_a_gif(tmp_path):
             gif = base64.b64decode(recorder.evaluate("() => rec.encodeBase64({})")["gif"])
             recorder.close()
             page.close()
-            if wave_ready:
-                # Same Worker/Plotly contract; no public page or eager second lab.
-                wave_page = context.new_page()
-                wave_page.on("pageerror", lambda error: errors.append(str(error)))
-                wave_page.goto(f"http://127.0.0.1:{server.server_port}/tools/wave-test.html")
-                wave_page.wait_for_selector("[data-ui-pylab][data-pylab-ready]", state="attached", timeout=180_000)
-                controls = wave_page.locator("[data-pylab-knobs] input")
-                sync_api.expect(controls).to_have_count(3)
-                wave_plot = wave_page.locator("[data-pylab-figures] > div")
-                wave_page.wait_for_function('() => document.querySelector("[data-pylab-figures] > div")?.data?.[0]?.y?.length === 201')
-                assert abs(wave_plot.evaluate("el => el.data[0].y[25]") - .9) < 1e-12
-                controls.nth(2).evaluate("(el) => {el.value='90';el.dispatchEvent(new Event('change',{bubbles:true}));}")
-                sync_api.expect(wave_page.locator("[data-pylab-status]")).to_contain_text("φ=90°")
-                wave_page.wait_for_function('() => Math.abs(document.querySelector("[data-pylab-figures] > div").data[0].y[0] - .9) < 1e-12')
-                assert len(wave_page.workers) == 1
-                wave_page.locator("[data-pylab-reset]").click()
-                sync_api.expect(wave_page.locator("[data-pylab-status]")).to_contain_text("φ=0°")
-                wave_page.close()
-                assert errors == [], errors
+            # Same Worker/Plotly contract; no public page or eager second lab.
+            wave_page = context.new_page()
+            wave_page.on("pageerror", lambda error: errors.append(str(error)))
+            wave_page.goto(f"http://127.0.0.1:{server.server_port}/tools/wave-test.html")
+            wave_page.wait_for_selector("[data-ui-pylab][data-pylab-ready]", state="attached", timeout=180_000)
+            controls = wave_page.locator("[data-pylab-knobs] input")
+            sync_api.expect(controls).to_have_count(3)
+            wave_plot = wave_page.locator("[data-pylab-figures] > div")
+            wave_page.wait_for_function('() => document.querySelector("[data-pylab-figures] > div")?.data?.[0]?.y?.length === 201')
+            assert abs(wave_plot.evaluate("el => el.data[0].y[25]") - .9) < 1e-12
+            controls.nth(2).evaluate("(el) => {el.value='90';el.dispatchEvent(new Event('change',{bubbles:true}));}")
+            sync_api.expect(wave_page.locator("[data-pylab-status]")).to_contain_text("φ=90°")
+            wave_page.wait_for_function('() => Math.abs(document.querySelector("[data-pylab-figures] > div").data[0].y[0] - .9) < 1e-12')
+            assert len(wave_page.workers) == 1
+            wave_page.locator("[data-pylab-reset]").click()
+            sync_api.expect(wave_page.locator("[data-pylab-status]")).to_contain_text("φ=0°")
+            wave_page.close()
+            assert errors == [], errors
             browser.close()
     finally:
         server.shutdown()

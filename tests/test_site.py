@@ -2139,24 +2139,35 @@ def test_chat_record_indexes_every_repository_and_the_page_runs_the_pinned_modul
 
     def open_tree(method, path, *, timeout, transport):
         name = path.split('/')[2]
-        assert method == 'GET' and path == f'repos/{PAGES.OWNER}/{name}/git/trees/{"e" * 40}?recursive=1'
-        requests.append(name)
+        assert method == 'GET' and transport == 'urllib'
+        if path == f'repos/{PAGES.OWNER}/{name}/commits/{"e" * 40}':
+            requests.append((name, 'commit'))
+            return {'sha': 'e' * 40, 'commit': {'tree': {'sha': 'b' * 40}}}
+        assert path == f'repos/{PAGES.OWNER}/{name}/git/trees/{"b" * 40}?recursive=1'
+        requests.append((name, 'tree'))
         if name == 'BrokenTree':
             raise gh_identity.Error('transport_error')
         if name == 'InvalidTree':
-            return {'tree': []}
-        return {'tree': [{'type': 'blob', 'path': path, 'size': size} for path, size in trees[name]],
+            return {'sha': 'b' * 40, 'tree': []}  # no completeness claim
+        directories = { '/'.join(path.split('/')[:i])
+                        for path, _ in trees[name] for i in range(1, len(path.split('/'))) }
+        return {'sha': 'b' * 40,
+                'tree': [{'type': 'tree', 'mode': '040000', 'sha': 'c' * 40, 'path': path}
+                         for path in sorted(directories)] +
+                        [{'type': 'blob', 'mode': '100644', 'sha': 'd' * 40, 'path': path, 'size': size}
+                         for path, size in trees[name]],
                 'truncated': name == 'onto'}
 
     monkeypatch.setattr(gh_identity, 'request', open_tree)
     raw = lambda repository, commit, path: f'# {path}'.encode()
     lines = PAGES.record_chat(tmp_path / 'site', root, head=head, raw=raw)
-    assert requests == [name for name in names if name != 'BrokenHead']
+    assert requests == [(name, phase) for name in names if name != 'BrokenHead'
+                        for phase in ('commit', 'tree')]
     assert lines == ['💬 4 repositories · 4 JSON/JSONL · 🔌 mcp-toolcall-lab ✅ eeeeeee · 🗂 TalkCompress ✅ eeeeeee', '⚠️ onto: truncated_tree',
-                     '⏸ BrokenHead: OSError', '⏸ BrokenTree: Error', '⏸ InvalidTree: ValueError']
+                     '⏸ BrokenHead: OSError', '⏸ BrokenTree: Error', '⏸ InvalidTree: Error']
     index = json.loads((tmp_path / 'site/media/chat/index.json').read_text())
-    assert [row[:2] for row in index['files']] == [['TalkCompress', 'x.jsonl'], ['mcp-toolcall-lab', 'fixtures/prompt_experiments/a.json'],
-                                                   ['mcp-toolcall-lab', 'fixtures/other.json'], ['onto', 'docs/graph.json']]
+    assert [row[:2] for row in index['files']] == [['TalkCompress', 'x.jsonl'], ['mcp-toolcall-lab', 'fixtures/other.json'],
+                                                   ['mcp-toolcall-lab', 'fixtures/prompt_experiments/a.json'], ['onto', 'docs/graph.json']]
     assert 'tools' not in index and set(index['commits']) == set(names[:4])
     lab = tmp_path / 'site/media/chat/lab'                                  # 🔌 the code the page's MCP server runs, at that commit
     assert sorted(str(f.relative_to(lab)) for f in lab.rglob('*') if f.is_file()) == sorted(CHAT.LAB)

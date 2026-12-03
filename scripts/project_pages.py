@@ -24,6 +24,7 @@ each page's own ☰ ⋯, and 🚪 its Door-to-Door, every page one step from the
 from __future__ import annotations
 
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 import functools
 import hashlib
 import html
@@ -410,15 +411,38 @@ def sample_stand_in(title: str) -> str:
 
 def record_samples(output: Path, pages: dict[str, str | list[str]], *, viewport=(392, 704), size=(240, 432), max_bytes=300_000,
                    browser=None, captions: dict[str, str] | None = None, stand_ins: dict[str, str] | None = None,
-                   taps: dict[str, str] | None = None) -> list[str]:
+                   taps: dict[str, str] | None = None, workers=2) -> list[str]:
     """🎥 Open each page in Chromium at phone size, keep the top and one screen further down, and write a two-frame GIF
     per name as ``output/media/pages/<name>.gif`` with gif.js (a name may hold a folder: ``tools/gif``). A name with several
     pages (a list: a card's relatives) keeps the top of each instead, a frame per page. The caption is
     ``captions[name]``, else ``🌐 name``. Best effort: one line per name (🎥 / ⏸). A name in ``stand_ins`` (name → HTML) whose
     page cannot be opened gets that HTML as its picture instead (⏸ … 🖼), so it is never left without one. ``taps[name]``: what
     to tap first on a page that opens with a choice (a selector; the first one shown), so the picture is the page behind it.
-    ``browser``: a launched Playwright browser to use (a caller already inside Playwright); otherwise Chromium is started."""
+    ``browser``: a launched Playwright browser to use (a caller already inside Playwright); otherwise Chromium is started.
+    Independent cards use at most two browser workers by default, each owning its Playwright instance and encoder.
+    Summaries retain input order; an injected browser and colliding output names stay serial.
+    """
+    if type(workers) is not int or not 1 <= workers <= 4:
+        raise ValueError("sample workers must be between 1 and 4")
     if browser is None:
+        items = list(pages.items())
+        count = min(workers, len(items))
+        if count > 1 and len({name.lower() for name in pages}) == len(items):
+            def batch(group):
+                # Never share a synchronous Playwright object between threads.
+                try:
+                    return record_samples(output, dict(group), viewport=viewport, size=size,
+                                          max_bytes=max_bytes, captions=captions, stand_ins=stand_ins,
+                                          taps=taps, workers=1)
+                except Exception as exc:
+                    return [f'⏸ {name}: {type(exc).__name__}' for name, _ in group]
+
+            groups = [items[i::count] for i in range(count)]
+            with ThreadPoolExecutor(max_workers=count) as pool:
+                batches = list(pool.map(batch, groups))
+            by_name = {name: line for group, lines in zip(groups, batches, strict=True)
+                       for (name, _), line in zip(group, lines, strict=True)}
+            return [by_name[name] for name, _ in items]
         from playwright.sync_api import sync_playwright
         with sync_playwright() as playwright:
             chromium = playwright.chromium.launch()
@@ -501,18 +525,41 @@ def flow_python_sources(ffss: Path, dragowing: Path) -> dict[str, str]:
 WAVE_PRESET = '{"schema":"wave-lab/1","frequency_hz":2,"amplitude":0.9,"phase_deg":0}'
 
 
-def wave_python_sources(ssis: Path, dragowing: Path) -> tuple[dict[str, str], dict[str, str]]:
-    """Verified source bundle for the existing pylab Worker."""
-    sources, commits = {}, {}
-    for key, checkout, names in (
-        ('ssis', ssis, ('seqlib/__init__.py', 'seqlib/wave.py', 'seqlib/result_summary.py')),
-        ('dragowing', dragowing, ('dragowing.py',)),
-    ):
-        commit, verified = _verified_provider_files(checkout, names, key)
-        commits[key] = commit
-        sources.update({name: content.decode('utf-8') for name, content in verified.items()})
-    sources['wave_lab.py'] = (ROOT / 'scripts/wave_lab.py').read_text(encoding='utf-8')
-    return sources, commits
+def _locked_wave_sources(root: Path = ROOT):
+    """Read the same SSIS wave sampler already vendored for the music studio."""
+    manifest = json.loads((root / 'vendor.lock.json').read_text(encoding='utf-8'))
+    if manifest['schema'] != 'vendor-lock/1':
+        raise ValueError('invalid wave vendor lock')
+    sources, commits = {}, set()
+    for name in ('seqlib/__init__.py', 'seqlib/wave.py', 'seqlib/result_summary.py'):
+        destination = 'vendor/' + name
+        rows = [r for r in manifest['files'] if r['destination'] == destination]
+        if len(rows) != 1:
+            raise ValueError('missing or ambiguous wave vendor entry: ' + name)
+        row = rows[0]
+        commit = row['commit']
+        if (row['repository'] != 'myon-bioinformatics/SciSeqInfSuites'
+                or row['source'] != name or row['ref'] != commit
+                or not re.fullmatch(r'[0-9a-f]{40}', commit)):
+            raise ValueError('invalid wave provider pin: ' + name)
+        content = (root / destination).read_bytes()
+        blob = hashlib.sha1(f'blob {len(content)}\0'.encode() + content, usedforsecurity=False).hexdigest()
+        if hashlib.sha256(content).hexdigest() != row['sha256'] or blob != row['blob_sha']:
+            raise ValueError('wave vendor bytes differ from lock: ' + name)
+        sources[name] = content.decode('utf-8')
+        commits.add(commit)
+    if len(commits) != 1:
+        raise ValueError('inconsistent wave provider pins')
+    return sources, commits.pop()
+
+
+def wave_python_sources(dragowing: Path, root: Path = ROOT) -> tuple[dict[str, str], dict[str, str]]:
+    """Reuse the music studio's locked SSIS source and existing flow checkout."""
+    sources, ssis_commit = _locked_wave_sources(root)
+    commit, verified = _verified_provider_files(dragowing, ('dragowing.py',), 'dragowing')
+    sources.update({name: content.decode('utf-8') for name, content in verified.items()})
+    sources['wave_lab.py'] = (root / 'scripts/wave_lab.py').read_text(encoding='utf-8')
+    return sources, {'ssis': ssis_commit, 'dragowing': commit}
 
 
 def collect_flow(output: Path, ffss: Path, dragowing: Path, commits: dict[str, str], onto: Path | None = None) -> dict:
@@ -962,21 +1009,33 @@ def record_map(output: Path, root: Path = ROOT, *, head=_ls_remote, raw=_raw, op
         missed.append(f'⏸ concept view: {type(exc).__name__}')
     operational_image = folder / 'operations.svg'
     operational_image.unlink(missing_ok=True)
+    timing_image = folder / 'operations-timing.svg'
+    timing_image.unlink(missing_ok=True)
     if operations:
         try:
             import gh_identity
             adapter = load_module('portfolio_repo_operations', 'scripts/repo_operations.py')
             nagoya = adapter.provider(root, 'NagoyAction', 'nagoyaction.py')
             xprobe = adapter.provider(root, 'xprobe', 'xprobe.py')
+            timing = adapter.provider(root, 'myon-bioinformatics', 'fleet_records.py')
             ontology, drawing, providers = map_providers(root)
             operational = adapter.collect(commits, tree=_tree, raw=raw, nagoya=nagoya,
-                                          load_yaml=xprobe.load_yaml, ontology=ontology, gh=gh_identity)
+                                          load_yaml=xprobe.load_yaml, ontology=ontology, gh=gh_identity,
+                                          timing=timing)
             operational['providers'].update(providers)
             graph['operations'] = operational
             svg = adapter.figure(operational, ontology, drawing)
             operational['figure_status'] = 'recorded' if svg is not None else 'no_observations'
             if svg is not None:
                 operational_image.write_bytes(svg)
+            try:
+                timing_svg = adapter.timing_figure(operational, drawing)
+                operational['timing_figure_status'] = 'recorded' if timing_svg is not None else 'no_observations'
+                if timing_svg is not None:
+                    timing_image.write_bytes(timing_svg)
+            except (ValueError, TypeError, OSError, AttributeError) as exc:
+                operational['timing_figure_status'] = 'unavailable'
+                operational['timing_figure_error'] = type(exc).__name__
         except Exception as exc:
             state = graph.setdefault('operations', {'status': 'unavailable', 'reason': type(exc).__name__})
             state.update(figure_status='unavailable', figure_error=type(exc).__name__)
@@ -1030,7 +1089,8 @@ def render_map(ui, output: Path | None = None) -> dict[str, bytes]:
     adapter = load_module('portfolio_repo_operations', 'scripts/repo_operations.py')
     blocks.append({'type': 'section', 'title': '⚙️ 運用ビュー — GitHub Actions の脊椎',
                    'blocks': adapter.blocks((graph or {}).get('operations'),
-                       image=bool(output and (Path(output) / MAP / 'operations.svg').is_file()))})
+                       image=bool(output and (Path(output) / MAP / 'operations.svg').is_file()),
+                       timing_image=bool(output and (Path(output) / MAP / 'operations-timing.svg').is_file()))})
     page = ui.page_document({'schema': 'pswb-page/1', 'title': '🧠 リポジトリ地図', 'blocks': blocks}, module_base=shipped_modules()).replace(
         '</head>', '<style>.ui-page img{max-width:100%;height:auto}.ui-kv dd{overflow-wrap:anywhere}</style></head>', 1)
     return {'tools/#repo-map': page.encode('utf-8')}   # 🧰 a #panel of the one screen (render_shell), built for tools/
@@ -1286,12 +1346,15 @@ def chat_panel(ui) -> dict[str, bytes | str]:
     """💬 The chat's panel (``chat_document``) and 🐍 the sources it fetches when it opens."""
     return {'tools/#chat': chat_document(ui), CHAT_SOURCES: json.dumps(chat_sources(), ensure_ascii=False)}
 def _tree(repository: str, commit: str) -> tuple[list[tuple[str, int]], bool]:
-    """Return the API's blob paths and sizes at ``commit``, plus its truncation flag."""
-    github = load_module('repos_catalog', 'scripts/repos_catalog.py')
-    data = github.get_json(f'repos/{repository}/git/trees/{commit}?recursive=1')
-    if not isinstance(data, dict) or not isinstance(data.get('tree'), list) or type(data.get('truncated')) is not bool:
-        raise ValueError('invalid tree response')
-    blobs = [(item['path'], item.get('size', 0)) for item in data['tree'] if item.get('type') == 'blob']
+    """Use gh_identity's verified full-tree inventory at the exact commit."""
+    import gh_identity
+    with gh_identity.operation(timeout=30, max_pages=2, max_items=100_000, max_bytes=32_000_000):
+        data = gh_identity.tree(repository, ref=commit, depth=None, bulk=True, transport='urllib')
+    if (data.get('repository') != repository or data.get('commit_sha') != commit
+            or type(data.get('truncated')) is not bool
+            or data.get('complete') is not (not data['truncated'])):
+        raise ValueError('unverified tree identity')
+    blobs = [(item['path'], item.get('size', 0)) for item in data['entries'] if item['type'] == 'blob']
     return blobs, data['truncated']
 
 

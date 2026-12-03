@@ -4,7 +4,7 @@
 series_figure、ブラウザの Worker・Plotly・操作部は PSWB の pylab。
 Portfolio の scripts/wave_lab.py は実験定義、操作範囲、状態と単位換算だけを担当する。
 
-- SSIS: 62df4e2aed578b94c8f405ebfbd5fbddd2003707（#141 を含む）
+- SSIS: 音楽スタジオと同じ `vendor/seqlib`（`vendor.lock.json` の固定 commit・blob・SHA256 を照合）。別 checkout は作らない。
 - DRAgoWing: 既存 flow checkout 9d01a000504328256d339e4008f7132ec4bb07f4
 - PSWB: 既存固定 pin。範囲スライダーは PSWB #360 の統合・検証と正規 pin 更新が前提。
 
@@ -13,7 +13,7 @@ Portfolio の scripts/wave_lab.py は実験定義、操作範囲、状態と単�
 不正値を拒否し、状態を保持する。reset は load 時の定義へ戻る。
 
 project_pages.wave_python_sources は既存の provider Git 照合を共通化し、
-固定 checkout のソースと commit を返す。CPython の最小ソース束と
+既存の SSIS vendor と DRAgoWing checkout のソース・commit を返す。CPython の最小ソース束と
 既存 flow Chromium テストで実際の SSIS/DRAgoWing/PSWB Worker の接続を検証する。
 現時点ではテスト専用の一時 HTML のみで公開ページや第2 Workerの常時起動は追加しない。
 PSWB #360 の承認済み版の asset/uv lock 更新後に既存画面内の配置と

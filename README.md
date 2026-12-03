@@ -376,7 +376,7 @@ uv run --locked --only-group browser python -m pytest tests/test_flow_lab.py -k 
 
 [`tools/#listen`](https://myon-bioinformatics.github.io/tools/#listen) は、`scripts/listen_lab.py` が作る 16 個の試験音（〰️ 正弦波 440 Hz・🎹 A メジャーコード・🌫️ シード固定のノイズ・🔇 前後が無音の 440 Hz の 4 音 × 無加工・LPF 800 Hz・HPF 2000 Hz・BPF 440 Hz）を `<audio>` と ▶ ボタンで聴き比べるパネルです。自動再生はしません。▶ を押したときだけ、一度に 1 音だけ鳴ります。主周波数・peak / rms（dBFS）・無音区間は `clips.json` の値を丸めずに表示します。
 
-- 計算は `vendor/sakanalytics.py`（SakAnalytics）です。スペクトルの図は `vendor/dragowing/dragowing.py`（DRAgoWing）の `series_figure` を、`figure_svg` / `write_svg`（`vendor/dragowing/vendor/tools/stdlib_min/plotly_min.py`）で SVG にしたものです。DRAgoWing の `dragowing.py`・`plotly_min.py`・`LICENSE` は `vendor.lock.json` でピンしています。
+- 計算は `vendor/seqlib`（SciSeqInfSuites）の `wave.sample_wave` と `signal`（固定SHA）です。スペクトルの図は `vendor/dragowing/dragowing.py`（DRAgoWing）の `series_figure` を、`figure_svg` / `write_svg`（`vendor/dragowing/vendor/tools/stdlib_min/plotly_min.py`）で SVG にしたものです。DRAgoWing の `dragowing.py`・`plotly_min.py`・`LICENSE` は `vendor.lock.json` でピンしています。
 - SVG はライト（`spectrum/<id>-light.svg`）とダーク（`spectrum/<id>-dark.svg`）の 2 種です。⚙️ 🎨 でテーマを選んでいれば（`pswb-theme`）、そのテーマの背景が暗いか明るいかで切り替わります。選んでいないとき（JavaScript なしも）は `prefers-color-scheme` に従います。文字・線と背景のコントラスト比は 4.5 以上です。グリッドとゼロ線は描きません。y が `null` のところで線を切ります。
 - WAV・`clips.json`・SVG は git に入れません。カードの `make`（`listen_lab:listen_panel`）が、サイトのビルド（`--output` / `--stage`）のたびに `media/listen/` に置きます。手元では `python scripts/listen_lab.py --output media/listen` で同じものを書けます。Pages のワークフローは、置いたパネルを Chromium で鳴らして確かめます。
 

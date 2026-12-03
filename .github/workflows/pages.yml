@@ -19,7 +19,7 @@ on:
       - "tests/studio_routes_browser.py"
       - "scripts/front_page.py"
       - "scripts/listen_lab.py"
-      - "vendor/sakanalytics.py"
+      - "vendor/seqlib/**"
       - "vendor/dragowing/**"
 
   # GITHUB_TOKEN catalog commits do not trigger push workflows.
@@ -111,15 +111,6 @@ jobs:
           path: .test-deps/flow/DRAgoWing
           persist-credentials: false
 
-      - name: Checkout SSIS wave sampler
-        if: github.event_name != 'pull_request'
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: myon-bioinformatics/SciSeqInfSuites
-          ref: 62df4e2aed578b94c8f405ebfbd5fbddd2003707
-          path: .test-deps/flow/SciSeqInfSuites
-          persist-credentials: false
-
       - name: Checkout verified ONTO for flow and repository map
         if: github.event_name != 'pull_request'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -145,6 +136,16 @@ jobs:
           ref: e1f2601e3bfd0abce3f22a26f2facf7ed06aa364
           path: .test-deps/operations/xprobe
           persist-credentials: false
+      - name: Checkout parent fleet timing provider
+        if: github.event_name != 'pull_request'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: myon-bioinformatics/myon-bioinformatics
+          ref: 7006d9b82560d8fb3b0870cdeb42d7099de2d0b9
+          path: .test-deps/operations/myon-bioinformatics
+          persist-credentials: false
+          sparse-checkout: fleet_records.py
+          sparse-checkout-cone-mode: false
       - name: Prepare xprobe's existing locked YAML backend
         if: github.event_name != 'pull_request'
         run: npm ci --ignore-scripts --prefix .test-deps/operations/xprobe/tests/js
