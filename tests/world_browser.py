@@ -1602,6 +1602,8 @@ class CitiesTests(unittest.TestCase):
         self.menu(page, "progress")
         self.assertEqual(page.text_content(".ui-world-xp"), xp)
         self.assertEqual(page.get_attribute(f"{kanda} .ui-world-take", "aria-pressed"), "true")
+        page.keyboard.press("Escape")
+        page.locator('.ui-world-menu[data-menu="progress"][open]').wait_for(state="hidden")
         self.show(page, "tokyo")
         self.menu(page, "spots")
         page.click(f'.ui-world-spots[data-floor="tokyo"] a[href="{kanda}"]')
