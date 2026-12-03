@@ -153,6 +153,24 @@
       "destination": "vendor/seqlib/LICENSE.signal-MIT",
       "blob_sha": "4ec4989b801bf1a3df6184d21f79e6e7ed5931f6",
       "sha256": "15f66204c4a6a1ce0c94f0ed4319ff9400f872e85fd32c95f21695c2f231af59"
+    },
+    {
+      "repository": "myon-bioinformatics/Ironmate",
+      "ref": "a62cbbc1ea694f1ab2850d37579a0ceb5d7f31ca",
+      "commit": "a62cbbc1ea694f1ab2850d37579a0ceb5d7f31ca",
+      "source": "ironlib/music_plan.mjs",
+      "destination": "tools/vendor/ironmate/music_plan.mjs",
+      "blob_sha": "a3311d10cec92ec435310e3741fa478d9e498cfa",
+      "sha256": "aefda4a0c0a80e1cfc0c1eb33961ccfa2a49dfa70ea4e4a714889f11e65d097e"
+    },
+    {
+      "repository": "myon-bioinformatics/Ironmate",
+      "ref": "a62cbbc1ea694f1ab2850d37579a0ceb5d7f31ca",
+      "commit": "a62cbbc1ea694f1ab2850d37579a0ceb5d7f31ca",
+      "source": "LICENSE",
+      "destination": "tools/vendor/ironmate/LICENSE",
+      "blob_sha": "4ec4989b801bf1a3df6184d21f79e6e7ed5931f6",
+      "sha256": "15f66204c4a6a1ce0c94f0ed4319ff9400f872e85fd32c95f21695c2f231af59"
     }
   ]
 }

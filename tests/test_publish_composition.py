@@ -36,6 +36,7 @@ class CompositionMountTests(unittest.TestCase):
         self.assertEqual(doc.count(b'id="song-timeline"'), 1)
         self.assertIn(b'id="song-timeline" hidden', doc)
         self.assertIn('web-ui/js/media-timeline.js', music.audition_js())
+        self.assertIn('from "../vendor/ironmate/music_plan.mjs"', music.audition_js())
         self.assertEqual(music.audition_js().count('createAudioPlayer('), 1)
         self.assertNotIn('requestAnimationFrame(', music.audition_js())
 

@@ -78,6 +78,8 @@ PUBLIC_SOURCE_FILES = (
     'projects.json',
     'site.config.json',
     'tools/vendor/web-ui/LICENSE',
+    'tools/vendor/ironmate/music_plan.mjs',
+    'tools/vendor/ironmate/LICENSE',
 )
 
 # 🧯 the report's current run to the 💬 chat's /triage (Err-o-RoadRunner), on the same screen: the chat takes it from its inbox

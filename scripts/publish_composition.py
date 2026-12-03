@@ -1,5 +1,5 @@
 """🎵 The music studio's composer: its editor and Tone.js player, mounted in the listen panel (tools/#listen, #composition).
-The song model (parts → order → notes) and the player are PySaiyanWeBoo's studio-audio.js."""
+The song model (parts → order → notes) is Ironmate's music_plan.mjs; playback and timeline are PySaiyanWeBoo's."""
 import argparse
 from pathlib import Path
 
@@ -41,7 +41,8 @@ def audition_js() -> str:
     the first play gesture. Written here, in Python, as the site's other scripts are (no .mjs in the repository)."""
     return r"""import {setCurrentItem} from "../vendor/web-ui/js/current-item.js";
 import "../vendor/web-ui/js/records.js";
-import {arrangeSong, audioPlan, createAudioPlayer, planSong} from "../vendor/web-ui/js/studio-audio.js";
+import {arrangeSong, audioPlan, planSong} from "../vendor/ironmate/music_plan.mjs";
+import {createAudioPlayer} from "../vendor/web-ui/js/studio-audio.js";
 import {createMediaTimeline, mediaAudioTrack, mediaDurationUs, mediaSpanTrack, secondsToMediaUs} from "../vendor/web-ui/js/media-timeline.js";
 
 // PSWB's one player plays the notes the editor hands it (seconds), loads Tone on the first play gesture, and says
@@ -173,7 +174,7 @@ if (document.querySelector("[data-music-editor]")) {
 
 def attach_music_view(panels):
     """Mount the composer in the music view (``tools/#listen``); False when that view is not staged or the composer is already
-    there. No other tool's page is read: the model and the player come with PySaiyanWeBoo's modules."""
+    there. No other tool's page is read: the model comes from Ironmate and the player from PySaiyanWeBoo."""
     music = "tools/#listen"
     lab, owner = panels.get(music, (None, None))
     # The original listen panel remains after mounting; use the mounted editor as the repeat-call guard.
@@ -193,7 +194,8 @@ def publish(site):
     if 'data-music-editor data-ui-records>' not in (shell.read_text(encoding="utf-8") if shell.is_file() else ""):
         print("⏸ 🎵 the composer is not staged (no listen panel in this build)")
         return False
-    required = (PLAYER, "tools/vendor/web-ui/js/studio-audio.js", "tools/vendor/web-ui/js/media-timeline.js")
+    required = (PLAYER, "tools/vendor/web-ui/js/studio-audio.js", "tools/vendor/web-ui/js/media-timeline.js",
+                "tools/vendor/ironmate/music_plan.mjs", "tools/vendor/ironmate/LICENSE")
     for asset in required:
         if not (site / asset).is_file():
             raise ValueError(f"The staged music view needs its player asset: {asset}")
