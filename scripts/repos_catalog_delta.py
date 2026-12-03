@@ -7,30 +7,53 @@ from __future__ import annotations
 
 import argparse
 import hashlib
-import importlib.util
+import importlib
 import json
 from pathlib import Path
 import re
+import sys
 import zlib
 
-CODEC_COMMIT = "c1ce2d57a800583cb0e6b30c58fa0cca615c28f5"
-CODEC_BLOB = "1df981b9ea2dafcacb790cd71ace910c3110173f"
+CODEC_COMMIT = "32bd9cf4a80c2eb48e80c24ff8c8e5945ccd93cb"
+CODEC_BLOBS = {
+    "talkcompress.py": "d0d025997f0ac6c4d22e1059d3cf8348edd28e07",
+    "RulePeerCodec/snapshot_delta.py": "6433d66659e249bfcd93d3713d90e6bd7d72c1a4",
+}
 CATALOG_PATH = "api/repos.json"
 SCHEMA = "repos-catalog-delta/1"
 _SHA = re.compile(r"[0-9a-f]{40}")
 _REPO = re.compile(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+")
 
 
-def load_codec(path):
-    raw = path.read_bytes()
-    if hashlib.sha1(b"blob " + str(len(raw)).encode() + b"\0" + raw).hexdigest() != CODEC_BLOB:
-        raise ValueError("TalkCompress codec blob does not match the reviewed pin")
-    spec = importlib.util.spec_from_file_location("portfolio_snapshot_delta", path)
-    if spec is None or spec.loader is None:
-        raise ValueError("explicit TalkCompress snapshot_delta.py is required")
-    codec = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(codec)
-    return codec
+def load_codec(root):
+    """Validate the pinned two-file checkout and use only the public API."""
+    root = root.resolve()
+    for name, expected in CODEC_BLOBS.items():
+        raw = (root / name).read_bytes()
+        if hashlib.sha1(b"blob " + str(len(raw)).encode() + b"\0" + raw).hexdigest() != expected:
+            raise ValueError("TalkCompress source does not match the reviewed pin: " + name)
+    # Ordinary module imports, not aliases or a direct internal-codec loader.
+    # Refuse a previously loaded provider from a different checkout.
+    modules = {"talkcompress": root / "talkcompress.py",
+               "RulePeerCodec.snapshot_delta": root / "RulePeerCodec/snapshot_delta.py"}
+
+    def check_origin(name, path):
+        module = sys.modules.get(name)
+        if module is not None:
+            origin = getattr(module, "__file__", None)
+            if origin is None or Path(origin).resolve() != path:
+                raise ValueError("unexpected TalkCompress module origin: " + name)
+
+    for name, path in modules.items():
+        check_origin(name, path)
+    sys.path.insert(0, str(root))
+    try:
+        provider = importlib.import_module("talkcompress")
+        for name, path in modules.items():
+            check_origin(name, path)
+        return provider
+    finally:
+        sys.path.remove(str(root))
 
 
 def _identity(repository, base_sha, target_sha):
@@ -110,7 +133,7 @@ def _read(path, limit):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--mode", required=True, choices=("encode", "decode"))
-    parser.add_argument("--codec", required=True, type=Path)
+    parser.add_argument("--talkcompress-root", required=True, type=Path)
     parser.add_argument("--repository", required=True)
     parser.add_argument("--base-sha", required=True)
     parser.add_argument("--target-sha", required=True)
@@ -121,7 +144,7 @@ def main(argv=None):
     try:
         if args.output.exists():
             raise FileExistsError("output already exists")
-        codec = load_codec(args.codec)
+        codec = load_codec(args.talkcompress_root)
         before = _read(args.before, codec.MAX_SNAPSHOT_BYTES)
         identity = dict(repository=args.repository, base_sha=args.base_sha,
                         target_sha=args.target_sha, codec=codec)

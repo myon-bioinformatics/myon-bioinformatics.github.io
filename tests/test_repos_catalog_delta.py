@@ -8,19 +8,19 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 delta = runpy.run_path(str(ROOT / "scripts/repos_catalog_delta.py"))
-CODEC = ROOT / ".test-deps/TalkCompress/RulePeerCodec/snapshot_delta.py"
+PROVIDER = ROOT / ".test-deps/TalkCompress"
 REPOSITORY = "myon-bioinformatics/myon-bioinformatics.github.io"
 BASE, TARGET = "a" * 40, "b" * 40
 
 
 @pytest.fixture
 def identity():
-    if not CODEC.is_file():
+    if not (PROVIDER / "talkcompress.py").is_file():
         if os.getenv("GITHUB_ACTIONS") == "true":
             pytest.fail("CI must provide the pinned TalkCompress checkout")
         pytest.skip("explicit pinned TalkCompress checkout required")
     return {"repository": REPOSITORY, "base_sha": BASE, "target_sha": TARGET,
-            "codec": delta["load_codec"](CODEC)}
+            "codec": delta["load_codec"](PROVIDER)}
 
 
 def test_catalog_update_is_smaller_even_after_envelope_and_zlib(identity):
@@ -61,7 +61,7 @@ def test_cli_exact_restore_and_no_overwrite(tmp_path, identity, capsys):
     before.write_bytes(raw)
     target = raw + b"\r\n"
     after.write_bytes(target)
-    common = ["--codec", str(CODEC), "--repository", REPOSITORY, "--base-sha", BASE,
+    common = ["--talkcompress-root", str(PROVIDER), "--repository", REPOSITORY, "--base-sha", BASE,
               "--target-sha", TARGET, "--before", str(before)]
     main = delta["main"]
     assert main(common + ["--mode", "encode", "--input", str(after), "--output", str(packet)]) == 0
@@ -74,10 +74,9 @@ def test_cli_exact_restore_and_no_overwrite(tmp_path, identity, capsys):
 
 
 def test_reject_wrong_codec_bytes(tmp_path):
-    wrong = tmp_path / "snapshot_delta.py"
-    wrong.write_text("raise RuntimeError('must not execute')", encoding="utf-8")
+    (tmp_path / "talkcompress.py").write_text("raise RuntimeError('must not execute')", encoding="utf-8")
     with pytest.raises(ValueError, match="reviewed pin"):
-        delta["load_codec"](wrong)
+        delta["load_codec"](tmp_path)
 
 
 def test_workflows_pin_the_same_codec_and_preserve_original_publication():
@@ -85,7 +84,7 @@ def test_workflows_pin_the_same_codec_and_preserve_original_publication():
     ci = (ROOT / ".github/workflows/ci.yml").read_text()
     for text in (workflow, ci):
         assert "ref: " + delta["CODEC_COMMIT"] in text
-        assert "sparse-checkout: RulePeerCodec/snapshot_delta.py" in text
+        assert "sparse-checkout: |\n            talkcompress.py\n            RulePeerCodec/snapshot_delta.py" in text
         assert "repository: myon-bioinformatics/TalkCompress" in text
     assert workflow.index("git push") < workflow.index("Prepare verified catalog delta")
     assert "steps.refresh.outputs.api_changed == 'true'" in workflow
@@ -94,3 +93,12 @@ def test_workflows_pin_the_same_codec_and_preserve_original_publication():
     assert "repos-api-update.json" in workflow
     assert "workflow_dispatch:" not in workflow
     assert "scripts/repos_catalog_delta.py" in ci
+
+
+
+def test_provider_is_the_public_entry(identity):
+    provider = identity["codec"]
+    assert Path(provider.__file__).resolve() == (PROVIDER / "talkcompress.py").resolve()
+    assert provider.__name__ == "talkcompress"
+    assert callable(provider.make_update)
+    assert callable(provider.apply_update)

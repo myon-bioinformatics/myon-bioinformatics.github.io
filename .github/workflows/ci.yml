@@ -60,15 +60,17 @@ jobs:
           RUN_ALL: ${{ needs.changes.outputs.run_all }}
           SELECTED_SUITES: ${{ needs.changes.outputs.selected_suites }}
         run: python -S .github/scripts/test-plan.py
-      - name: Checkout pinned TalkCompress snapshot codec for catalog tests
+      - name: Checkout pinned TalkCompress public entry for catalog tests
         if: steps.plan.outputs.full == 'true' || steps.plan.outputs.catalog == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/TalkCompress
-          ref: c1ce2d57a800583cb0e6b30c58fa0cca615c28f5
+          ref: 32bd9cf4a80c2eb48e80c24ff8c8e5945ccd93cb
           path: .test-deps/TalkCompress
           persist-credentials: false
-          sparse-checkout: RulePeerCodec/snapshot_delta.py
+          sparse-checkout: |
+            talkcompress.py
+            RulePeerCodec/snapshot_delta.py
           sparse-checkout-cone-mode: false
       # 🔌 The lab whose code the chat's MCP server runs (tests read it here as the page reads media/chat/lab/; one pin for both jobs).
       - name: Checkout the verified mcp-toolcall-lab source

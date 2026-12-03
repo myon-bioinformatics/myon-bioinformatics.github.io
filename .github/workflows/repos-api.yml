@@ -72,7 +72,7 @@ jobs:
           printf 'api_changed=%s\nbase_sha=%s\ntarget_sha=%s\n' "$api_changed" "$base_sha" "$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
       # Optional cached-consumer transport. The published full catalog is unchanged.
-      - name: Checkout pinned TalkCompress snapshot codec
+      - name: Checkout pinned TalkCompress public entry
         id: talkcompress
         if: steps.refresh.outputs.api_changed == 'true'
         continue-on-error: true
@@ -80,10 +80,12 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/TalkCompress
-          ref: c1ce2d57a800583cb0e6b30c58fa0cca615c28f5
+          ref: 32bd9cf4a80c2eb48e80c24ff8c8e5945ccd93cb
           path: .test-deps/TalkCompress
           persist-credentials: false
-          sparse-checkout: RulePeerCodec/snapshot_delta.py
+          sparse-checkout: |
+            talkcompress.py
+            RulePeerCodec/snapshot_delta.py
           sparse-checkout-cone-mode: false
       - name: Prepare verified catalog delta when beneficial
         id: delta
@@ -96,7 +98,7 @@ jobs:
         run: |
           git show "$BASE_SHA:api/repos.json" > "$RUNNER_TEMP/repos-before.json"
           python -S scripts/repos_catalog_delta.py --mode encode \
-            --codec .test-deps/TalkCompress/RulePeerCodec/snapshot_delta.py \
+            --talkcompress-root .test-deps/TalkCompress \
             --repository "$GITHUB_REPOSITORY" --base-sha "$BASE_SHA" --target-sha "$TARGET_SHA" \
             --before "$RUNNER_TEMP/repos-before.json" --input api/repos.json \
             --output "$RUNNER_TEMP/repos-api-update.json" >> "$GITHUB_STEP_SUMMARY"
