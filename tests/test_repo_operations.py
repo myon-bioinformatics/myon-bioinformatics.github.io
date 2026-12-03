@@ -152,6 +152,155 @@ def test_receipt_digest_mismatch():
         op.verified_handoff(record, {"run_id": 12, "attempt": 2, "head_sha": A}, [], REPO)
 
 
+class TimedObservations(Observations):
+    def workflow_run_discovery(self, repo, path, **kwargs):
+        row = super().workflow_run_discovery(repo, path, **kwargs)
+        return dict(row, schema="gh-identity-workflow-runs/1", count=1, complete=False,
+                    filters={"head_sha": A, "branch": "main", "event": "push"})
+
+    def jobs(self, repo, run, *, attempt, **kwargs):
+        obs = super().jobs(repo, run, attempt=attempt, **kwargs)
+        obs.update(schema="gh-identity-jobs/1", count=2)
+        row = obs["jobs"][0]
+        row.update(status="completed", created_at="2026-12-03T00:00:00Z",
+                   started_at="2026-12-03T00:00:02Z", completed_at="2026-12-03T00:00:12Z",
+                   steps=[{"number": 1, "name": "Set up job", "status": "completed",
+                           "conclusion": "success", "started_at": "2026-12-03T00:00:02Z",
+                           "completed_at": "2026-12-03T00:00:03Z"},
+                          {"number": 2, "name": "pytest", "status": "completed",
+                           "conclusion": "failure", "started_at": "2026-12-03T00:00:03Z",
+                           "completed_at": "2026-12-03T00:00:11Z"}])
+        obs["jobs"].append(dict(row, job_id=16, name="parallel", conclusion="success",
+            created_at="2026-12-03T00:00:01Z", started_at="2026-12-03T00:00:04Z",
+            steps=[{"number": 1, "name": "lint", "status": "completed",
+                    "conclusion": "success", "started_at": "2026-12-03T00:00:04Z",
+                    "completed_at": "2026-12-03T00:00:11Z"}]))
+        return obs
+
+    def artifacts(self, repo, run, **kwargs):
+        obs = super().artifacts(repo, run, **kwargs)
+        obs["artifacts"].append({"artifact_id": 15, "head_sha": A, "name": "failure-identity", "expired": False})
+        return obs
+
+    def artifact_file(self, repo, artifact, member, **kwargs):
+        if member == "handoff.json":
+            return super().artifact_file(repo, artifact, member, **kwargs)
+        text = json.dumps({"schema": "erroroadrunner-junit-timing/1", "unit": "seconds",
+            "scope": "reported_testcase_durations_not_wall_clock", "repository": repo,
+            "commit_sha": A, "run_id": "12", "collection_attempt": "2",
+            "complete": True, "provider_available": True, "collection_complete": True,
+            "producer_attempts_verified": False, "errors": [], "missing_reports": [],
+            "reports": [{"report_id": "junit-" + "f" * 64, "cases": 2, "timed_cases": 2,
+                         "missing_duration": 0, "invalid_duration": 0, "under_10ms": 1,
+                         "case_seconds": 6.25, "complete": True,
+                         "slow_cases": [{"case": "PRIVATE CASE LABEL"}]}]})
+        return {"repository": repo, "artifact_id": artifact, "member": member, "run_id": 12,
+                "head_sha": A, "complete": True, "sha256": hashlib.sha256(text.encode()).hexdigest(),
+                "text": text}
+
+
+def test_real_fleet_timing_provider_and_existing_view(providers, tmp_path):
+    nagoya, yaml, onto, drawing = providers
+    timing = op.provider(ROOT, "myon-bioinformatics", "fleet_records.py")
+    doc = b"name: CI\non: [push]\njobs:\n  check:\n    runs-on: ubuntu-24.04\n"
+    graph = op.collect({REPO.split("/")[1]: A}, tree=lambda *_: ([(CI, len(doc))], False),
+        raw=lambda *_: doc, nagoya=nagoya, load_yaml=yaml, ontology=onto,
+        gh=TimedObservations(), fleet=lambda: None, timing=timing)
+    obs = graph["observations"][0]
+    assert obs["timing"]["job_span_seconds"] == 10
+    assert obs["timing"]["sum_measured_job_seconds"] == 18
+    assert obs["timing"]["jobs"][0]["created_to_start_seconds"] == 2
+    assert obs["timing_status"] == "observed" and obs["junit_timing_status"] == "recorded"
+    assert obs["junit_timing"][0]["reports"][0]["case_seconds"] == 6.25
+    assert obs["junit_timing"][0]["producer_attempts_verified"] is False
+    assert graph["timing_review"]["step_candidates"][0]["execution_seconds"] == 8
+    assert "PRIVATE" not in json.dumps(graph)
+    assert ET.fromstring(op.timing_figure(graph, drawing)).tag.endswith("svg")
+    assert "operations-timing.svg" in json.dumps(op.blocks(graph, timing_image=True))
+    import pysaiyanweboo as ui
+    folder = tmp_path / pages.MAP
+    folder.mkdir(parents=True)
+    (folder / "operations-timing.svg").write_bytes(op.timing_figure(graph, drawing))
+    (folder / "graph.json").write_text(json.dumps({"edges": [], "commits": {}, "operations": graph}))
+    html = pages.render_map(ui, tmp_path)["tools/#repo-map"].decode()
+    assert "CI性能" in html and "operations-timing.svg" in html and "6.25" in html
+    assert "ジョブ実経過区間 10.00 秒" in html and "計測済みジョブ合計 18.00 秒" in html
+    assert "作成→開始 2.00 秒" in html and "作成→開始 3.00 秒" in html
+    assert "依存待機・割当待機の内訳 未計測" in html
+    assert "runner環境準備 (Set up job) 1.00 秒" in html
+    assert "runner環境準備 (Set up job) 未計測" in html
+    assert "個別テスト時間の原本" in html and "/actions/runs/12/artifacts/15" in html
+    assert "PRIVATE CASE LABEL" not in html
+
+
+def test_timing_receipt_wrong_attempt_and_download_cap_are_not_success(providers, monkeypatch):
+    nagoya, yaml, onto, _ = providers
+    timing = op.provider(ROOT, "myon-bioinformatics", "fleet_records.py")
+    doc = b"name: CI\non: [push]\njobs:\n  check:\n    runs-on: ubuntu-24.04\n"
+    class WrongTiming(TimedObservations):
+        def artifact_file(self, repo, artifact, member, **kwargs):
+            obs = super().artifact_file(repo, artifact, member, **kwargs)
+            if member == "timing.json":
+                value = json.loads(obs["text"])
+                value["collection_attempt"] = "1"
+                obs["text"] = json.dumps(value)
+                obs["sha256"] = hashlib.sha256(obs["text"].encode()).hexdigest()
+            return obs
+    def collect():
+        return op.collect({REPO.split("/")[1]: A}, tree=lambda *_: ([(CI, len(doc))], False),
+            raw=lambda *_: doc, nagoya=nagoya, load_yaml=yaml, ontology=onto,
+            gh=WrongTiming(), fleet=lambda: None, timing=timing)
+    graph = collect()
+    assert graph["observations"][0]["junit_timing"] == []
+    assert graph["observations"][0]["junit_timing_status"] == "unverifiable"
+    monkeypatch.setattr(op, "MAX_TIMING_RECEIPTS", 0)
+    graph = collect()
+    assert graph["timing_receipts_attempted"] == 0
+    assert graph["observations"][0]["junit_timing_omitted"] == 1
+
+
+def test_tree_projection_uses_canonical_bulk_api(monkeypatch):
+    import gh_identity as ghi
+    calls = []
+    def tree(repo, **kwargs):
+        calls.append((repo, kwargs))
+        return {"repository": repo, "commit_sha": A, "complete": False, "truncated": True,
+                "entries": [{"type": "tree", "path": "docs"},
+                            {"type": "blob", "path": "docs/a.json", "size": 7}]}
+    monkeypatch.setattr(ghi, "tree", tree)
+    assert pages._tree(REPO, A) == ([("docs/a.json", 7)], True)
+    assert calls == [(REPO, {"ref": A, "depth": None, "bulk": True, "transport": "urllib"})]
+    monkeypatch.setattr(ghi, "tree", lambda *a, **k: {"repository": REPO, "commit_sha": B, "truncated": False})
+    with pytest.raises(ValueError, match="unverified tree"):
+        pages._tree(REPO, A)
+
+
+def test_timing_view_does_not_turn_missing_durations_into_zero():
+    graph = {"observations": [{"repository": REPO, "run_id": 12, "attempt": 2,
+        "timing_status": "partial", "timing": {"job_span_seconds": None,
+        "sum_measured_job_seconds": None, "jobs": [{"job_id": 13,
+        "execution_seconds": None, "created_to_start_seconds": None, "steps": []}]}}]}
+    rendered = json.dumps(op.timing_blocks(graph), ensure_ascii=False)
+    assert "ジョブ実経過区間 未計測" in rendered
+    assert "計測済みジョブ合計 未計測" in rendered
+    assert "作成→開始 未計測" in rendered
+    assert "runner環境準備 (Set up job) 未計測" in rendered
+    assert "0.00 秒" not in rendered
+
+
+def test_timing_view_keeps_every_job_when_pswb_kv_limit_is_exceeded():
+    graph = {"observations": [{"repository": REPO, "run_id": run, "attempt": 1,
+        "timing": {"jobs": [{"job_id": run * 1000 + j} for j in range(count)]}}
+        for run, count in ((12, 250), (13, 251))]}
+    section = next(b for b in op.timing_blocks(graph)[0]["blocks"] if b["type"] == "section")
+    assert "501件" in section["title"]
+    assert [len(b["rows"]) for b in section["blocks"]] == [500, 1]
+    labels = [label for b in section["blocks"] for label, _ in b["rows"]]
+    assert len(set(labels)) == 501
+    assert labels[0].endswith("job 12000") and labels[-1].endswith("job 13250")
+
+
+
 def test_parallel_source_reads_keep_order_caps_and_failures(providers):
     import threading
 

@@ -19,7 +19,8 @@ OWNER = "myon-bioinformatics"
 PORTFOLIO = OWNER + "/" + OWNER + ".github.io"
 PLATFORM = "platform:github-actions"
 PINS = {"NagoyAction": "99766d087f9d77e26f5c8b1db628a867212547d8",
-        "xprobe": "e1f2601e3bfd0abce3f22a26f2facf7ed06aa364"}
+        "xprobe": "e1f2601e3bfd0abce3f22a26f2facf7ed06aa364",
+        "myon-bioinformatics": "7006d9b82560d8fb3b0870cdeb42d7099de2d0b9"}
 FLEET_URL = "https://myon-bioinformatics.github.io/myon-bioinformatics/fleet.jsonld"
 SHA = re.compile(r"[0-9a-f]{40}")
 WORKFLOW = re.compile(r"\.github/workflows/[A-Za-z0-9_.-]+\.ya?ml")
@@ -31,6 +32,7 @@ OUTCOMES = {"success", "failure", "cancelled", "skipped", "neutral", "timed_out"
 MAX_WORKFLOWS = 240
 MAX_RUNS = 24
 SOURCE_BATCH = 4
+MAX_TIMING_RECEIPTS = 12
 
 
 def provider(root, repo, filename):
@@ -155,7 +157,7 @@ def verified_handoff(artifact, run, jobs, repo):
 
 
 def collect(commits, *, tree, raw, nagoya, load_yaml, ontology, gh=None, fleet=_fleet_document,
-            max_workflows=MAX_WORKFLOWS, max_runs=MAX_RUNS, source_workers=SOURCE_BATCH):
+            max_workflows=MAX_WORKFLOWS, max_runs=MAX_RUNS, source_workers=SOURCE_BATCH, timing=None):
     """Read declarations at exact commits; sample latest main/push run per selected workflow.
 
     Limits and failures are coverage records, never evidence of no run or success.
@@ -329,7 +331,10 @@ def collect(commits, *, tree, raw, nagoya, load_yaml, ontology, gh=None, fleet=_
                 gap(repo, path, "unverified_call:" + job, "declaration")
         declarations.append(record)
 
+    timing_reads = 0
+
     def observe(row):
+        nonlocal timing_reads
         source = row["source"]
         repo, commit, path = source["repository"], source["revision"], source["path"]
         with gh.operation(timeout=20):
@@ -364,7 +369,8 @@ def collect(commits, *, tree, raw, nagoya, load_yaml, ontology, gh=None, fleet=_
                "status": _outcome(run.get("status")), "conclusion": _outcome(run.get("conclusion")),
                "created_at": run.get("created_at"), "jobs": [], "artifacts": [], "handoffs": [],
                "jobs_status": "not_collected", "artifacts_status": "not_collected",
-               "handoff_status": "not_collected"}
+               "handoff_status": "not_collected", "timing_status": "not_collected",
+               "junit_timing_status": "not_collected", "junit_timing": []}
         observations.append(obs)
         try:
             with gh.operation(timeout=20):
@@ -389,6 +395,16 @@ def collect(commits, *, tree, raw, nagoya, load_yaml, ontology, gh=None, fleet=_
                 edge(aid, n, "observed_job", "execution")
             obs["jobs_status"] = "recorded"
             obs["jobs_observed_at"] = info.get("observed_at")
+            if timing is not None:
+                try:
+                    report = timing.ci_timing(repo, commit, "push", run_id, attempt, result, info)
+                    obs["timing"] = report
+                    obs["timing_status"] = report["state"]
+                    if report["state"] != "observed":
+                        gap(repo, path, report.get("reason") or "timing_incomplete", "timing")
+                except Exception as exc:
+                    obs["timing_status"] = "unverifiable"
+                    gap(repo, path, type(exc).__name__, "timing")
         except Exception as exc:
             gap(repo, path, type(exc).__name__, "jobs")
         try:
@@ -430,6 +446,42 @@ def collect(commits, *, tree, raw, nagoya, load_yaml, ontology, gh=None, fleet=_
                     obs["handoff_status"] = "recorded"
                 except Exception as exc:
                     gap(repo, path, type(exc).__name__, "handoff")
+            if timing is not None:
+                # Names only select candidates. The parent verifies the actual
+                # receipt, including its collection attempt and source digest.
+                # Reuse this listing; bound extra downloads across the whole build.
+                candidates = [a for a in listing["artifacts"] if _id(a.get("artifact_id"))
+                              and a.get("head_sha") == commit and isinstance(a.get("name"), str)
+                              and a["name"].endswith("-identity")]
+                candidates.sort(key=lambda a: (a["name"] != "failure-identity", a["artifact_id"]))
+                attempted, omitted = 0, 0
+                for a in candidates:
+                    if a.get("expired") is not False or attempted >= 2 or timing_reads >= MAX_TIMING_RECEIPTS:
+                        omitted += 1
+                        continue
+                    attempted += 1
+                    timing_reads += 1
+                    try:
+                        with gh.operation(timeout=20):
+                            artifact = gh.artifact_file(repo, a["artifact_id"], "timing.json",
+                                max_bytes=512_000, transport="urllib", timeout=12)
+                        if artifact.get("artifact_id") != a["artifact_id"]:
+                            raise ValueError("artifact identity mismatch")
+                        receipt = timing.ci_junit_timing_receipt(
+                            artifact, repository=repo, head_sha=commit, run_id=run_id, attempt=attempt)
+                        obs["junit_timing"].append(receipt)
+                    except Exception as exc:
+                        gap(repo, path, type(exc).__name__, "junit_timing")
+                obs["junit_timing_candidates"] = len(candidates)
+                obs["junit_timing_omitted"] = omitted
+                if candidates:
+                    obs["junit_timing_status"] = (
+                        "recorded" if listing.get("complete") is True and not omitted
+                        and len(obs["junit_timing"]) == len(candidates)
+                        and all(r["state"] == "recorded" for r in obs["junit_timing"])
+                        else "partial" if obs["junit_timing"] else "unverifiable")
+                if omitted:
+                    gap(repo, path, "timing_receipt_limit_or_expiry", "junit_timing")
         except Exception as exc:
             gap(repo, path, type(exc).__name__, "artifacts")
 
@@ -459,6 +511,15 @@ def collect(commits, *, tree, raw, nagoya, load_yaml, ontology, gh=None, fleet=_
                  declarations=declarations, observations=observations, gaps=gaps, fleet=parent,
                  limits={"workflows": max_workflows, "run_samples": max_runs},
                  providers=PINS.copy())
+    if timing is not None:
+        try:
+            graph["timing_review"] = timing.parallel_review(
+                [o["timing"] for o in observations if "timing" in o],
+                allowed_repositories=set(repos), min_seconds=1)
+        except (ValueError, TypeError, KeyError, AttributeError) as exc:
+            graph["timing_review"] = {"state": "unverifiable", "reason": type(exc).__name__}
+    graph["limits"]["junit_timing_receipts"] = MAX_TIMING_RECEIPTS
+    graph["timing_receipts_attempted"] = timing_reads
     return graph
 
 
@@ -503,7 +564,81 @@ def figure(graph, ontology, drawing):
     return drawing.figure_svg({"data": traces, "layout": layout})
 
 
-def blocks(graph, image=False):
+def timing_figure(graph, drawing):
+    """Display only ranked observed durations using the shared DRAgoWing bar."""
+    rows = graph.get("timing_review", {}).get("job_candidates", [])[:8]
+    if not rows:
+        return None
+    labels = [f"{r['repository'].split('/')[1]} {r['run_id']}#{r['attempt']} / {r['job_id']}"
+              for r in reversed(rows)]
+    values = [r["execution_seconds"] for r in reversed(rows)]
+    spec = drawing.bar_figure(labels, values, title="Observed long jobs (seconds)",
+                              x_title="seconds", value_suffix=" s", value_format=".1f", orientation="h")
+    spec["layout"].update(width=1100, height=420)
+    return drawing.figure_svg(spec)
+
+
+def timing_blocks(graph, image=False):
+    def secs(value):
+        return f"{value:.2f} 秒" if type(value) in (int, float) else "未計測"
+
+    blocks = [{"type": "text", "text":
+               "ジョブ実経過区間（最初の開始→最後の完了）と並列ジョブの合計処理時間は別の量。"
+               "workflow全体の経過時間とは区別する。作成→開始には依存待機・割当待機が含まれ得るが、"
+               "依存準備完了の時刻が未証明なので内訳は未計測。"
+               "環境準備は観測された Set up job の時間だけを明示し、その他の準備はステップ名で確認する。"
+               "JUnitは収集attemptの証跡であり、producer attemptは未検証。"
+               "個別テスト時間は検証済みartifactの原本で確認する（公開ビューは集計のみ）。"}]
+    if image:
+        blocks.append({"type": "image", "src": "../media/map/operations-timing.svg",
+                       "alt": "観測済みの長時間ジョブ（秒・最大8件）"})
+    rows, jobs, receipts = [], [], []
+    for o in graph.get("observations", []):
+        name = f"{o['repository'].split('/')[1]} / {o['run_id']} #{o['attempt']}"
+        report = o.get("timing", {})
+        rows.append([name, f"計測 {o.get('timing_status', 'not_collected')} · "
+                     f"ジョブ実経過区間 {secs(report.get('job_span_seconds'))} · "
+                     f"計測済みジョブ合計 {secs(report.get('sum_measured_job_seconds'))} · "
+                     f"計測ジョブ {report.get('measured_jobs', '不明')}/{report.get('actual_jobs', '不明')} · "
+                     f"JUnit証跡 {o.get('junit_timing_status', 'not_collected')}"])
+        for job in report.get("jobs", []):
+            setup = [step.get("execution_seconds") for step in job.get("steps", [])
+                     if step.get("name") == "Set up job"]
+            setup_seconds = setup[0] if len(setup) == 1 else None
+            jobs.append([f"{name} / job {job['job_id']}",
+                         f"実行 {secs(job.get('execution_seconds'))} · "
+                         f"作成→開始 {secs(job.get('created_to_start_seconds'))} · "
+                         f"依存待機・割当待機の内訳 未計測 · "
+                         f"runner環境準備 (Set up job) {secs(setup_seconds)}"])
+        for receipt in o.get("junit_timing", []):
+            receipts.append({"label": f"{name} / artifact {receipt['artifact_id']} — 個別テスト時間の原本",
+                             "href": f"https://github.com/{o['repository']}/actions/runs/{o['run_id']}/artifacts/{receipt['artifact_id']}"})
+            for item in receipt["reports"]:
+                rows.append([f"artifact {receipt['artifact_id']} / {item['report_id'][-12:]}",
+                             f"{item['timed_cases']}/{item['cases']} 件計測 · "
+                             f"テスト時間合計 {secs(item['case_seconds'])} · "
+                             f"欠落 {item['missing_duration']} · 不正 {item['invalid_duration']}"])
+    # PSWB accepts at most 500 rows per kv block. Retain every verified row.
+    def kv_blocks(values):
+        return [{"type": "kv", "rows": values[i:i + 500]} for i in range(0, len(values), 500)]
+
+    blocks.extend(kv_blocks(rows))
+    if jobs:
+        blocks.append({"type": "section", "title": f"ジョブ実行・待機・runner環境準備（{len(jobs)}件）",
+                       "blocks": kv_blocks(jobs)})
+    if receipts:
+        blocks.append({"type": "links", "items": receipts})
+    review = graph.get("timing_review", {})
+    steps = review.get("step_candidates", [])[:8]
+    if steps:
+        blocks.append({"type": "kv", "rows": [
+            [f"{s['repository'].split('/')[1]} / {s['run_id']}#{s['attempt']} / "
+             f"{s['job_id']} step {s['step_number']} / {s.get('step_name') or '名称不明'}",
+             f"{secs(s['execution_seconds'])} · {s.get('conclusion') or '不明'}"] for s in steps]})
+    return [{"type": "section", "title": "CI性能 — 計測証跡・長時間処理", "blocks": blocks}]
+
+
+def blocks(graph, image=False, timing_image=False):
     if not graph or not graph.get("declarations"):
         return [{"type": "text", "text": "⏸ 運用ビューは未取得・検証不能。実行停止や成功を意味しない。"}]
     result = [{"type": "text", "text": "GitHub Actions が実行基盤。紫＝YAML宣言、青＝実行観測、橙＝証跡・申し送り。"
@@ -548,6 +683,8 @@ def blocks(graph, image=False):
             {"label": f"{o['repository'].split('/')[1]} run {o['run_id']} #{o['attempt']}",
              "href": f"https://github.com/{o['repository']}/actions/runs/{o['run_id']}/attempts/{o['attempt']}"}
             for o in graph["observations"]]})
+    if graph["observations"]:
+        result.extend(timing_blocks(graph, image=timing_image))
     if graph["gaps"]:
         result.append({"type": "section", "title": "未取得・検証不能（理由はJSONに全件）",
                        "blocks": [{"type": "text", "text": "取得範囲の不足を成功・停止とは扱わない。"}]})

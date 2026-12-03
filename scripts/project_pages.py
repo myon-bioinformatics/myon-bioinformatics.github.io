@@ -962,21 +962,33 @@ def record_map(output: Path, root: Path = ROOT, *, head=_ls_remote, raw=_raw, op
         missed.append(f'⏸ concept view: {type(exc).__name__}')
     operational_image = folder / 'operations.svg'
     operational_image.unlink(missing_ok=True)
+    timing_image = folder / 'operations-timing.svg'
+    timing_image.unlink(missing_ok=True)
     if operations:
         try:
             import gh_identity
             adapter = load_module('portfolio_repo_operations', 'scripts/repo_operations.py')
             nagoya = adapter.provider(root, 'NagoyAction', 'nagoyaction.py')
             xprobe = adapter.provider(root, 'xprobe', 'xprobe.py')
+            timing = adapter.provider(root, 'myon-bioinformatics', 'fleet_records.py')
             ontology, drawing, providers = map_providers(root)
             operational = adapter.collect(commits, tree=_tree, raw=raw, nagoya=nagoya,
-                                          load_yaml=xprobe.load_yaml, ontology=ontology, gh=gh_identity)
+                                          load_yaml=xprobe.load_yaml, ontology=ontology, gh=gh_identity,
+                                          timing=timing)
             operational['providers'].update(providers)
             graph['operations'] = operational
             svg = adapter.figure(operational, ontology, drawing)
             operational['figure_status'] = 'recorded' if svg is not None else 'no_observations'
             if svg is not None:
                 operational_image.write_bytes(svg)
+            try:
+                timing_svg = adapter.timing_figure(operational, drawing)
+                operational['timing_figure_status'] = 'recorded' if timing_svg is not None else 'no_observations'
+                if timing_svg is not None:
+                    timing_image.write_bytes(timing_svg)
+            except (ValueError, TypeError, OSError, AttributeError) as exc:
+                operational['timing_figure_status'] = 'unavailable'
+                operational['timing_figure_error'] = type(exc).__name__
         except Exception as exc:
             state = graph.setdefault('operations', {'status': 'unavailable', 'reason': type(exc).__name__})
             state.update(figure_status='unavailable', figure_error=type(exc).__name__)
@@ -1030,7 +1042,8 @@ def render_map(ui, output: Path | None = None) -> dict[str, bytes]:
     adapter = load_module('portfolio_repo_operations', 'scripts/repo_operations.py')
     blocks.append({'type': 'section', 'title': '⚙️ 運用ビュー — GitHub Actions の脊椎',
                    'blocks': adapter.blocks((graph or {}).get('operations'),
-                       image=bool(output and (Path(output) / MAP / 'operations.svg').is_file()))})
+                       image=bool(output and (Path(output) / MAP / 'operations.svg').is_file()),
+                       timing_image=bool(output and (Path(output) / MAP / 'operations-timing.svg').is_file()))})
     page = ui.page_document({'schema': 'pswb-page/1', 'title': '🧠 リポジトリ地図', 'blocks': blocks}, module_base=shipped_modules()).replace(
         '</head>', '<style>.ui-page img{max-width:100%;height:auto}.ui-kv dd{overflow-wrap:anywhere}</style></head>', 1)
     return {'tools/#repo-map': page.encode('utf-8')}   # 🧰 a #panel of the one screen (render_shell), built for tools/
@@ -1286,12 +1299,15 @@ def chat_panel(ui) -> dict[str, bytes | str]:
     """💬 The chat's panel (``chat_document``) and 🐍 the sources it fetches when it opens."""
     return {'tools/#chat': chat_document(ui), CHAT_SOURCES: json.dumps(chat_sources(), ensure_ascii=False)}
 def _tree(repository: str, commit: str) -> tuple[list[tuple[str, int]], bool]:
-    """Return the API's blob paths and sizes at ``commit``, plus its truncation flag."""
-    github = load_module('repos_catalog', 'scripts/repos_catalog.py')
-    data = github.get_json(f'repos/{repository}/git/trees/{commit}?recursive=1')
-    if not isinstance(data, dict) or not isinstance(data.get('tree'), list) or type(data.get('truncated')) is not bool:
-        raise ValueError('invalid tree response')
-    blobs = [(item['path'], item.get('size', 0)) for item in data['tree'] if item.get('type') == 'blob']
+    """Use gh_identity's verified full-tree inventory at the exact commit."""
+    import gh_identity
+    with gh_identity.operation(timeout=30, max_pages=2, max_items=100_000, max_bytes=32_000_000):
+        data = gh_identity.tree(repository, ref=commit, depth=None, bulk=True, transport='urllib')
+    if (data.get('repository') != repository or data.get('commit_sha') != commit
+            or type(data.get('truncated')) is not bool
+            or data.get('complete') is not (not data['truncated'])):
+        raise ValueError('unverified tree identity')
+    blobs = [(item['path'], item.get('size', 0)) for item in data['entries'] if item['type'] == 'blob']
     return blobs, data['truncated']
 
 
