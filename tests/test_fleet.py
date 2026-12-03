@@ -14,7 +14,7 @@ spec.loader.exec_module(fleet)
 ROOT = fleet.repo_root(__file__)
 # Local rollout contract; adopted vendor locks are deliberately independent.
 PARENT_WORKFLOW_PIN = "27dedd9651efc816fa88d8922adb5f242725df69"
-PARENT_HANDOFF_PIN = "df52cf77fe7ec3b94d6a2511f882dce8d2acc00a"  # Parent #487: pre-JUnit failure handoff.
+PARENT_HANDOFF_PIN = "c46a7458fb002ed1967c1f8941bee2e673567d79"  # Parent #515: verified TalkCompress transport.
 PARENT_SUITE_SELECTION_PIN = "f8625ec5b0dc3bd142dd1216aa47c209d662df78"
 PARENT_PARITY_PIN = "3436156b038bbd611d3f21332a7273b470968e87"
 PARENT_CHROMIUM_PIN = "105f14c58285757b8e70d849a15c8ecbe4108261"
