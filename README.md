@@ -101,7 +101,7 @@ proxy. The link target remains the stable `/evidence/latest/desktop.png` URL.
 | 🧭 統合運用 | CI の優先確認から依存・実行手順、公開後の差分まで、スライドで確認。 | このサイト | [開く](https://myon-bioinformatics.github.io/tools/#operations) |
 | 🎞 GIF工房 | 手持ちの画像を並べて GIF に。端末の中で完結し、画像はどこにも送らず保存もしない。 | このサイト | [開く](https://myon-bioinformatics.github.io/tools/#gif) |
 | 🌊 流れの実験室 | 📜 TTL の槽と管を 🐍 FFSS が流す実験台（💧🪙💴🍜🧠・2D / 3D）と、FFSS の全場面・DRAgoWing の全図。 | このサイト | [開く](https://myon-bioinformatics.github.io/tools/#flow) |
-| 🧠 リポジトリ地図 | ファイルの直接参照と、親の公開グラフの概念・関係を N:N で表示する。観測時点と証跡を区別する。 | このサイト | [開く](https://myon-bioinformatics.github.io/tools/#repo-map) |
+| 🧠 リポジトリ地図 | どのリポジトリがどのファイルを写して使うか。vendor.lock.json と Aoi の subtree から公開ごとに描き直す。 | このサイト | [開く](https://myon-bioinformatics.github.io/tools/#repo-map) |
 | 🎵 音楽スタジオ | 歌詞・コード進行・曲順を組んで作曲。4 種の試験音を無加工・LPF・HPF・BPF で聴き比べる。 | このサイト | [開く](https://myon-bioinformatics.github.io/tools/#listen) |
 <!-- /🧰 tools -->
 
@@ -515,6 +515,10 @@ rendering or provenance failures leave the previous lock and checked-in assets i
 
 [MIT](license)（Copyright (c) 2023 myon）.
 
-### リポジトリ地図の概念ビュー
+### 🧠 リポジトリ地図の概念枢軸
 
-既存の `tools/#repo-map` に、親の公開済み `fleet.jsonld` の全 Dependency / Evidence 記録を概念（参照元のファイル・記録、既存関係語彙）と参加リポジトリの N:N として追加する。ONTO の `concept-memberships` で元の記録・方向・状態を保持し、DRAgoWing の既存図を利用。概要図は最大24概念に絞るが、全所属・元の記録と全収録リポジトリは `media/map/concepts.json` に保存する。親の観測日時・SHA・入力ハッシュ・描画元SHAを明示し、直接ロック地図の観測時点と混同しない。概念の共有は直接依存・実行確認の証明ではない。自然言語による抽象的な能力分類はまだ行わない。取得または描画が失敗した場合は未収集と表示し、既存の直接参照地図を維持する。
+既存の `tools/#repo-map` は配置の観測を1件ずつ保持し、流れの実験室と同じ固定SHAの ONTO `knowledgegraph.concept_memberships` と DRAgoWing `graph_figure(positions=…)` / `series_figure` / `figure_svg` を再利用し、提供元・独立した概念・利用先の3列を描画します。`media/map/graph.json` (`repo-map/2`) に元の配置記録、観測元commit、取得不能、表示用の概念グラフ、提供元SHAを保存します。既知の機能名は明示的な複数選択の表示分類です。未分類の元ファイルも元の観測に保持します。同じリポジトリは提供側と利用側の両方に現れます。線は概念への参加を示し、左右全組合せの依存は作りません。概念を共有しても直接依存・API実行・利用候補の成立は推論しません。図を作れないときは古いSVGを残さず、観測済みの直接関係だけ表示します。新しい公開HTMLや実行依存はありません。
+
+### GitHub Actions の運用ビュー
+
+既存の `tools/#repo-map` に概念（配置記録）と別の運用ビューを表示する。Workflow/job/needs と SHA で確認した reusable workflow 呼出しは宣言であり、実行結果ではない。親の [fleet records](https://github.com/myon-bioinformatics/myon-bioinformatics/blob/main/docs/fleet-records.md) は別時点の証跡として元の statement ID と時刻を保持する。現行 HEAD の main/push の限定観測（最大24 workflow、各1 run/attempt）だけを gh_identity で取得し、job ID は宣言の job 名から推定しない。親の ci-failure-handoff/1 は一致する run/attempt/SHA と artifact の SHA-256 を確認してから表示する。未取得・候補・取消等は成功や停止確定としない。NagoyAction の rfp_workflow_check と xprobe の既存ロック済み YAML backend、#349 の ONTO/DRAgoWing を再利用する。公開するのは識別子・状態・ハッシュで、ログや診断本文は公開しない。全件は既存の media/map/graph.json の operations に入り、図は1 workflow周辺のみ。新規HTMLなし。

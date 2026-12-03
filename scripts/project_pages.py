@@ -708,52 +708,200 @@ def _raw(repository: str, commit: str, path: str) -> bytes | None:
         raise
 
 
-def map_edges(locks: dict[str, dict | None], subtrees: dict | None) -> list[dict]:
-    """📤 → 📥 edges: one per (source repository, consumer) from the locks' rows, and Aoi → each subtree child."""
-    edges = {}
-    for consumer, lock in locks.items():
+def _map_name(repository: str) -> str:
+    return repository.removeprefix(OWNER + '/')
+
+
+def map_observations(locks: dict[str, dict | None], subtrees: dict | None, commits: dict) -> list[dict]:
+    """One statement per recorded placement, not a claim that the code was executed."""
+    observations = []
+    for consumer, lock in sorted(locks.items()):
+        target = f'{OWNER}/{consumer}'
         for row in (lock or {}).get('files', []):
-            source = row['repository'].split('/')[-1]
-            if source != consumer:
-                edges.setdefault((source, consumer, 'vendor'), []).append(row['destination'])
-    for child, head in ((subtrees or {}).get('heads') or {}).items():
-        edges[('Aoi', child.split('/')[-1], 'subtree')] = [head.get('optional', {}).get('subtree_prefix', '') + '/']
+            source = row['repository']
+            if source == target:
+                continue
+            observations.append({'from': source, 'to': target, 'kind': 'vendor',
+                                 'file': row['destination'], 'source_path': row.get('source'),
+                                 'source_commit': row.get('commit'), 'blob_sha': row.get('blob_sha'),
+                                 'sha256': row.get('sha256'), 'record_repository': target,
+                                 'record_commit': commits[consumer], 'record_path': 'vendor.lock.json'})
+    for child, head in sorted(((subtrees or {}).get('heads') or {}).items()):
+        observations.append({'from': f'{OWNER}/Aoi', 'to': child, 'kind': 'subtree',
+                             'file': head.get('optional', {}).get('subtree_prefix', '') + '/',
+                             'child_head': head, 'record_repository': f'{OWNER}/Aoi',
+                             'record_commit': commits['Aoi'], 'record_path': 'child-heads.json'})
+    return sorted(observations, key=lambda r: (r['from'], r['to'], r['kind'], r['file']))
+
+
+def map_edges(observations: list[dict]) -> list[dict]:
+    """The precise original repository relationships, grouped for the textual overview."""
+    edges = {}
+    for row in observations:
+        key = (_map_name(row['from']), _map_name(row['to']), row['kind'])
+        edges.setdefault(key, []).append(row['file'])
     return [{'from': a, 'to': b, 'kind': kind, 'files': sorted(files)} for (a, b, kind), files in sorted(edges.items())]
 
 
-def map_svg(edges: list[dict], archived=frozenset()) -> str:
-    """The edges as one SVG: suppliers on the left, users on the right (most connected first), Meiryo, sizes in 8s;
-    an ``archived`` repository is marked 🗄."""
-    out_deg, in_deg = {}, {}
-    for e in edges:
-        out_deg[e['from']] = out_deg.get(e['from'], 0) + 1
-        in_deg[e['to']] = in_deg.get(e['to'], 0) + 1
-    left = sorted(out_deg, key=lambda n: (-out_deg[n], n.lower()))
-    right = sorted(in_deg, key=lambda n: (-in_deg[n], n.lower()))
-    row, top, width = 24, 48, 720
-    height = top + row * max(len(left), len(right), 1) + 16
-    y = lambda side, name: top + row * side.index(name) + row // 2
-    esc = lambda text: html.escape(text, quote=True)
-    mark = lambda name: ('🗄 ' if name in archived else '') + name
-    color = {'vendor': '#19d3f3', 'subtree': '#00cc96'}
-    paths = ''.join(f'<path d="M232 {y(left, e["from"])} C360 {y(left, e["from"])} 360 {y(right, e["to"])} 488 {y(right, e["to"])}" '
-                    f'stroke="{color[e["kind"]]}" stroke-width="{1 + min(4, len(e["files"]))}" fill="none" opacity=".55">'
-                    f'<title>{esc(e["from"])} → {esc(e["to"])}: {esc(", ".join(e["files"]))}</title></path>' for e in edges)
-    labels = (''.join(f'<text x="224" y="{y(left, n) + 4}" text-anchor="end">{esc(mark(n))} ({out_deg[n]})</text>' for n in left)
-              + ''.join(f'<text x="496" y="{y(right, n) + 4}">{esc(mark(n))} ({in_deg[n]})</text>' for n in right))
-    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}" '
-            'font-family="Meiryo, \'メイリオ\', sans-serif" font-size="13" fill="#e6edf3">'
-            f'<rect width="{width}" height="{height}" fill="#0d1117"/>'
-            '<text x="224" y="24" text-anchor="end" font-size="15">📤 写す元</text><text x="496" y="24" font-size="15">📥 写す先</text>'
-            f'{paths}{labels}</svg>')
+# Explicit, non-exclusive presentation vocabulary for canonical files. The
+# labels describe reviewed capabilities, not a claim about which API a
+# historical consumer actually calls. Unclassified source paths remain in
+# the original observation and are not guessed from their filenames.
+MAP_TOPICS = {
+    'command': 'コマンド実行', 'environment': '環境観測', 'validation': '検証',
+    'data': 'データ', 'search': '検索・抽出', 'html-dom': 'HTML・DOM',
+    'integrity': '完全性検証', 'visualization': '描画',
+    'license': 'ライセンス', 'subtree': 'Aoi の subtree',
+}
+MAP_SOURCE_TOPICS = {
+    ('myon-bioinformatics/cli_args', 'cli_args.py'): ('command',),
+    ('myon-bioinformatics/yourself', 'yourself.py'): ('environment',),
+    ('myon-bioinformatics/xprobe', 'xprobe.py'): ('validation', 'environment', 'search'),
+    ('myon-bioinformatics/BlueProbe', 'blueprobe.py'): ('html-dom', 'validation', 'search'),
+    ('myon-bioinformatics/CaChereCyCle', 'cacherecycle.py'): ('data', 'integrity', 'validation'),
+    ('myon-bioinformatics/QueRyu', 'queryu.py'): ('data', 'search', 'integrity'),
+    ('myon-bioinformatics/markdown', 'markdown.py'): ('data', 'html-dom', 'search'),
+    ('myon-bioinformatics/NagoyAction', 'nagoyaction.py'): ('command', 'environment'),
+    ('myon-bioinformatics/OneLaunchNumerousModules', 'olnm.py'): ('command',),
+    ('myon-bioinformatics/PySaiyanWeBoo', 'pysaiyanweboo.py'): ('html-dom', 'visualization'),
+    ('myon-bioinformatics/DRAgoWing', 'dragowing.py'): ('visualization',),
+    ('myon-bioinformatics/Err-o-RoadRunner', 'erroroadrunner.py'): ('command', 'validation'),
+}
 
 
-def record_map(output: Path, root: Path = ROOT, *, head=_ls_remote, raw=_raw) -> list[str]:
+def map_concept_input(graph: dict) -> dict:
+    """Adapt recorded observations to ONTO's existing explicit-topic graph contract."""
+    archived = set(graph['archived'])
+    nodes, edges = {}, []
+
+    def repository(full):
+        identity = 'repo:' + full
+        nodes.setdefault(identity, {'id': identity, 'name': ('🗄 ' if _map_name(full) in archived else '') + _map_name(full),
+                                    'view_role': 'repository'})
+        return identity
+
+    for name in graph['repositories']:
+        repository(f'{OWNER}/{name}')
+    for row in graph['observations']:
+        source, target = repository(row['from']), repository(row['to'])
+        path = row.get('source_path')
+        if row['kind'] == 'subtree':
+            keys = ('subtree',)
+        elif path in ('LICENSE', 'LICENSE.md', 'LICENSE.txt'):
+            keys = ('license',)
+        else:
+            keys = MAP_SOURCE_TOPICS.get((row['from'], path), ())
+        topics = []
+        for key in keys:
+            topic = 'topic:' + key
+            nodes.setdefault(topic, {'id': topic, 'name': MAP_TOPICS[key], 'view_role': 'concept'})
+            topics.append(topic)
+        edges.append({'source': source, 'target': target, 'relation': row['kind'],
+                      'topics': topics, 'observation': row})
+    return {'schema': 'repo-map-observations/1', 'nodes': list(nodes.values()), 'edges': edges}
+
+
+def map_providers(root: Path = ROOT):
+    """Reuse the checked-out ONTO and DRAgoWing already shared with the flow lab.
+
+    Resolve the retained checkout SHA and verify the exact three source files
+    before loading them. Do not fetch arbitrary providers from observed locks.
+    """
+    commits, paths = {}, {}
+    for key, files in (
+        ('onto', ('knowledgegraph.py',)),
+        ('dragowing', ('dragowing.py', 'vendor/tools/stdlib_min/plotly_min.py')),
+    ):
+        checkout = root / CHECKOUTS / 'flow' / FLOW_REPOSITORIES[key].split('/')[1]
+        if not (checkout / '.git').exists():
+            raise FileNotFoundError('missing shared flow checkout: ' + key)
+        commit = _checkout_commit(checkout)
+        if not re.fullmatch(r'[0-9a-f]{40}', commit):
+            raise ValueError('invalid provider revision')
+        for name in files:
+            path = checkout / name
+            expected = subprocess.run(['git', '-C', str(checkout), 'show', f'{commit}:{name}'],
+                                      check=True, capture_output=True, timeout=30).stdout
+            if path.read_bytes() != expected:
+                raise ValueError('provider source differs from recorded commit: ' + key + '/' + name)
+        commits[key], paths[key] = commit, checkout / files[0]
+    ontology = load_module('portfolio_map_knowledgegraph', paths['onto'])
+    drawing = load_module('portfolio_map_dragowing', paths['dragowing'])
+    return ontology, drawing, commits
+
+
+def map_concept_view(graph: dict, root: Path = ROOT) -> tuple[dict, bytes | None, dict]:
+    ontology, drawing, commits = map_providers(root)
+    view = ontology.concept_memberships(map_concept_input(graph))
+    if not view['spine']:
+        return view, None, commits
+    return view, drawing.figure_svg(map_membership_figure(view, drawing)), commits
+
+
+def map_membership_figure(view: dict, drawing) -> dict:
+    """Three display lanes for the same membership graph, without new assertions.
+
+    A participant can occur in both outer lanes. The display IDs are role
+    aliases only; ONTO retains the canonical ID and original statement IDs.
+    DRAgoWing owns all figure construction and SVG rendering.
+    """
+    labels = {node['id']: node['name'] for node in view['nodes']}
+    sides = {role: sorted({edge['target'] for edge in view['edges'] if edge['roles'][role]},
+                          key=lambda node: (labels[node].casefold(), node))
+             for role in ('source', 'target')}
+    columns = [('source', sides['source'], -1, '#8763c4', 9),
+               ('topic', view['spine'], 0, '#8245c4', 18),
+               ('target', sides['target'], 1, '#299bbd', 9)]
+    positions, names, lanes = {}, {}, {}
+    for role, members, x, color, size in columns:
+        lanes[role] = []
+        for i, member in enumerate(members):
+            # These positions are a view choice, not a graph traversal.
+            identity = role + ':' + member
+            positions[identity] = (x, 1 - (i + .5) / len(members))
+            names[identity] = labels[member]
+            lanes[role].append(identity)
+    traces = []
+    for edge in view['edges']:
+        for role, color in (('source', '#ad91d9'), ('target', '#79bed5')):
+            if not edge['roles'][role]:
+                continue
+            start = positions[role + ':' + edge['target']]
+            end = positions['topic:' + edge['source']]
+            # One real series per membership role. Do not join unrelated
+            # segments in the offline renderer, or create a line along the axis.
+            trace = drawing.series_figure([start[0], end[0]], [start[1], end[1]],
+                                          mode='lines')['data'][0]
+            trace.update(line={'color': color, 'width': 1}, hoverinfo='skip',
+                         meta={'topic': edge['source'], 'participant': edge['target'],
+                               'role': role, 'statements': edge['roles'][role]})
+            traces.append(trace)
+    for role, _, _, color, size in columns:
+        members = lanes[role]
+        if not members:
+            continue
+        marker = drawing.graph_figure(members, [], positions=positions,
+                                      node_labels={member: names[member] for member in members})['data'][1]
+        marker['marker'].update(color=color, size=size)
+        marker['meta'] = {'role': role, 'display_ids': members}
+        traces.append(marker)
+    # Use the existing Plotly layout contract. Width/height only determine the
+    # publication's image, never how many relations exist.
+    layout = drawing.graph_figure(list(positions), [], positions=positions,
+                                  title='提供元 — 関連する概念 — 利用先')['layout']
+    layout.update(width=1280, height=max(560, 48 * max(len(m) for _, m, _, _, _ in columns) + 100),
+                  xaxis={'visible': False, 'range': [-1.38, 1.38]},
+                  yaxis={'visible': False, 'range': [-.04, 1.04]})
+    return {'data': traces, 'layout': layout}
+
+
+def record_map(output: Path, root: Path = ROOT, *, head=_ls_remote, raw=_raw, operations=True) -> list[str]:
     """🧠 Read every active repository's vendor.lock.json (and Aoi's child-heads.json) at its current commit and write
-    ``output/media/map/graph.json`` and ``map.svg``. Best effort: a repository that cannot be read is listed and skipped."""
+    ``output/media/map/graph.json`` and the ONTO/DRAgoWing ``map.svg`` when providers are available.
+    Best effort: a repository that cannot be read is listed and is not treated as an empty lock."""
     catalog = json.loads((root / 'api/repos.json').read_text(encoding='utf-8'))
     names = [repo['name'] for repo in catalog['repos'] if not repo.get('archived')]
-    commits, locks, missed, subtrees = {}, {}, [], None
+    commits, locks, missed, unavailable, subtrees = {}, {}, [], [], None
     for name in names:
         try:
             commits[name] = head(f'{OWNER}/{name}')
@@ -763,243 +911,96 @@ def record_map(output: Path, root: Path = ROOT, *, head=_ls_remote, raw=_raw) ->
                 subtrees = json.loads(heads)
         except Exception as exc:
             missed.append(f'⏸ {name}: {type(exc).__name__}')
-    edges = map_edges(locks, subtrees)
+            unavailable.append({'repository': name, 'reason': type(exc).__name__})
+    observations = map_observations(locks, subtrees, commits)
+    edges = map_edges(observations)
     folder = Path(output) / MAP
     folder.mkdir(parents=True, exist_ok=True)
-    (folder / 'graph.json').write_text(json.dumps({'schema': 'repo-map/1', 'commits': commits, 'edges': edges},
-                                                  indent=2, ensure_ascii=False) + '\n', encoding='utf-8')
-    archived = frozenset(repo['name'] for repo in catalog['repos'] if repo.get('archived'))
-    (folder / 'map.svg').write_text(map_svg(edges, archived), encoding='utf-8')
-    return [f'🧠 {len(commits)} repositories · {len(edges)} edges · {sum(len(e["files"]) for e in edges)} files', *missed]
-
-
-
-# The parent publishes the relation vocabulary and recorded statements. This
-# adapter merely selects repository endpoints and explicit topic identities
-# for the existing ONTO graph operation; it is not a second fleet registry.
-FLEET_MAP_URL = 'https://myon-bioinformatics.github.io/myon-bioinformatics/fleet.jsonld'
-FLEET_MAP_MAX = 32 * 1024 * 1024
-
-
-def concept_map_input(document: dict) -> dict:
-    """One input edge per parent statement; exact artifacts and relation kinds are topics.
-
-    Repository-level endpoints are an explicit projection. The complete
-    original statement, including exact file/run endpoints, is kept in record.
-    Source artifacts and vocabulary topics are not inferred capability claims.
-    """
-    if (not isinstance(document, dict) or document.get('@id') != 'fleet'
-            or not isinstance(document.get('@graph'), list)
-            or not re.fullmatch(r'[0-9a-f]{40}', str(document.get('parentRevision')))
-            or not isinstance(document.get('generatedAt'), str) or not document['generatedAt']):
-        raise ValueError('invalid fleet snapshot identity')
-    by_id, vocabulary = {}, {}
-    for row in document['@graph']:
-        if not isinstance(row, dict) or not isinstance(row.get('@id'), str) or row['@id'] in by_id:
-            raise ValueError('invalid or duplicate fleet graph ID')
-        by_id[row['@id']] = row
-        if row.get('@type') == 'rdf:Property' and isinstance(row.get('code'), str):
-            if row['code'] in vocabulary:
-                raise ValueError('duplicate fleet relation code')
-            vocabulary[row['code']] = row
-    nodes, edges = {}, []
-    def repository(name):
-        if not isinstance(name, str) or not re.fullmatch(r'[A-Za-z0-9_.-]+', name):
-            raise ValueError('invalid repository identity')
-        identity = 'repo:' + name
-        nodes.setdefault(identity, {'id': identity, 'name': name, 'role': 'repository'})
-        return identity
-    def topic(identity, label, kind, **metadata):
-        nodes.setdefault(identity, {'id': identity, 'name': label, 'role': 'topic',
-                                    'topic_kind': kind, **metadata})
-        return identity
-    for row in by_id.values():
-        if row.get('@type') == 'Repository':
-            node = nodes[repository(row['repository'])]
-            node.update({k: row[k] for k in ('category', 'revision', 'repositoryId', 'previousNames') if k in row})
-    for row in by_id.values():
-        if row.get('@type') not in ('Dependency', 'Evidence'):
-            continue
-        source, target, code = row['source'], row['target'], row['relation']
-        if source not in by_id or target not in by_id or code not in vocabulary:
-            raise ValueError('fleet statement has unknown endpoint or relation')
-        rule = vocabulary[code]
-        # A record's exact source is itself a shared "about X" anchor.
-        # A separate relation-kind topic uses the parent's vocabulary.
-        relation_name = rule['@id'].rsplit('#', 1)[-1]
-        relation_topic = topic('topic:relation:' + code, relation_name, 'relation',
-                               code=code, group=rule.get('group'), description=rule.get('label'))
-        artifact_topic = topic('topic:artifact:' + source, source, 'artifact', artifact=source)
-        edges.append({'source': repository(by_id[source]['repository']),
-                      'target': repository(by_id[target]['repository']),
-                      'relation': relation_name, 'topics': [relation_topic, artifact_topic],
-                      'record': row})
-    return {'schema': 'portfolio-fleet-concepts/1', 'nodes': list(nodes.values()), 'edges': edges}
-
-
-def concept_map_overview(view: dict, *, limit: int = 24) -> dict:
-    """A bounded drawing selection, not a replacement for the full membership graph."""
-    if type(limit) is not int or limit < 1:
-        raise ValueError('overview limit must be positive')
-    nodes = {n['id']: n for n in view['nodes']}
-    members = {}
-    for e in view['edges']:
-        members.setdefault(e['source'], []).append(e)
-    # Prefer relation vocabulary, then highly shared exact source artifacts.
-    ordered = sorted(view['spine'], key=lambda t: (
-        nodes[t].get('topic_kind') != 'relation', -len(members.get(t, ())), t))
-    selected = ordered[:limit]
-    links = [e for t in selected for e in members.get(t, ())]
-    identities = set(selected) | {e['target'] for e in links}
-    rows = []
-    for t in selected:
-        rows.append({'topic': nodes[t]['name'],
-                     'repositories': sorted(nodes[e['target']]['name'] for e in members.get(t, ())),
-                     'kind': nodes[t].get('topic_kind')})
-    return {'topics': selected, 'total_topics': len(ordered), 'rows': rows,
-            'nodes': [n for n in view['nodes'] if n['id'] in identities], 'edges': links}
-
-
-def collect_concept_map(output: Path, snapshot: bytes, onto: Path, dragowing: Path,
-                        commits: dict[str, str]) -> dict:
-    """Reuse the actual ONTO and DRAgoWing checkouts, with exact source identities."""
-    from cli_args import Command, run_command
-    import xml.etree.ElementTree as ET
-
-    if not snapshot or len(snapshot) > FLEET_MAP_MAX:
-        raise ValueError('fleet snapshot outside byte budget')
-    document = json.loads(snapshot.decode('utf-8'))
-    graph = concept_map_input(document)
-    if not graph['edges']:
-        raise ValueError('fleet snapshot has no recorded statements')
-    env = {k: v for k, v in _their_env().items()
-           if k not in ('PYTHONPATH', 'PYTHONHOME', 'PYTHONSTARTUP', 'PYTHONSAFEPATH')}
-    for name, checkout in (('onto', onto), ('dragowing', dragowing)):
-        if not re.fullmatch(r'[0-9a-f]{40}', commits[name]) or _checkout_commit(checkout) != commits[name]:
-            raise ValueError('concept provider revision mismatch: ' + name)
-        status = run_command(Command(('git', 'status', '--porcelain', '--untracked-files=no')),
-                             cwd=checkout, env=env, timeout=30)
-        if status.returncode != 0 or status.stdout.strip():
-            raise ValueError('concept provider has modified tracked files: ' + name)
-    result = run_command(Command((sys.executable, '-S', 'onto.py', 'concept-memberships', '-')),
-                         cwd=onto, env=env, timeout=120,
-                         stdin=json.dumps(graph, ensure_ascii=False), max_output_bytes=FLEET_MAP_MAX * 2)
-    if result.returncode != 0 or result.timed_out or result.output_limited:
-        raise ValueError('ONTO concept-memberships failed')
-    view = json.loads(result.stdout)
-    if (view.get('schema') != 'onto-concept-memberships/1'
-            or not view.get('view_only')
-            or [n['statement'] for n in view['statements']] != graph['edges']):
-        raise ValueError('concept projection lost original statements')
-    overview = concept_map_overview(view)
-    # Existing figure constructor/renderer only. The compact graph is an
-    # undirected affiliation picture, never a directed dependency diagram.
-    code = '''
-import json, sys
-from pathlib import Path
-sys.path.insert(0, str(Path.cwd()))
-import dragowing as dw
-data = json.load(sys.stdin)
-nodes = [n["id"] for n in data["nodes"]]
-spec = dw.graph_figure(nodes, [(e["source"], e["target"]) for e in data["edges"]],
-                       [float(n["role"] == "topic") for n in data["nodes"]],
-                       spine=data["topics"], labels="all",
-                       node_labels={n["id"]: n["name"] for n in data["nodes"]},
-                       directed=False, title="N:N 概念とリポジトリ")
-spec["layout"].update(width=1000, height=max(640, min(2800, 34 * len(nodes))))
-sys.stdout.buffer.write(dw.figure_svg(spec))
-'''
-    draw = run_command(Command((sys.executable, '-I', '-S', '-c', code)),
-                       cwd=dragowing, env=env, timeout=120,
-                       stdin=json.dumps(overview, ensure_ascii=False), max_output_bytes=FLEET_MAP_MAX)
-    if draw.returncode != 0 or draw.timed_out or draw.output_limited:
-        raise ValueError('DRAgoWing concept graph rendering failed')
-    svg = draw.stdout.encode('utf-8')
-    if ET.fromstring(svg).tag != '{http://www.w3.org/2000/svg}svg':
-        raise ValueError('concept renderer did not emit SVG')
-    receipt = {'schema': 'repo-map-concepts/1', 'source': FLEET_MAP_URL,
-               'parent_revision': document['parentRevision'], 'generated_at': document['generatedAt'],
-               'source_sha256': hashlib.sha256(snapshot).hexdigest(), 'providers': commits,
-               'repositories': [n for n in graph['nodes'] if n['role'] == 'repository'],
-               'statements': len(graph['edges']), 'overview': overview,
-               'memberships': view, 'svg_sha256': hashlib.sha256(svg).hexdigest()}
-    folder = Path(output) / MAP
-    folder.mkdir(parents=True, exist_ok=True)
-    (folder / 'concepts.svg').write_bytes(svg)
-    (folder / 'concepts.json').write_text(json.dumps(receipt, ensure_ascii=False, separators=(',', ':')) + '\n',
-                                         encoding='utf-8')
-    return receipt
-
-
-def record_concept_map(output: Path, root: Path = ROOT) -> list[str]:
-    """Record the parent's published snapshot separately from the live lock map.
-
-    Reuse flow's provider checkouts. A missing/failed observation must never
-    be shown as a complete concept graph, nor replace the direct lock map.
-    """
-    from urllib.request import Request, urlopen
-    folder = Path(output) / MAP
-    for name in ('concepts.json', 'concepts.svg'):
-        (folder / name).unlink(missing_ok=True)
-    request = Request(FLEET_MAP_URL, headers={'Accept': 'application/ld+json, application/json',
-                                             'User-Agent': 'Portfolio repository map'})
-    with urlopen(request, timeout=30) as response:
-        snapshot = response.read(FLEET_MAP_MAX + 1)
-    dirs, commits = {}, {}
-    for key in ('onto', 'dragowing'):
-        repo = FLOW_REPOSITORIES[key]
-        dirs[key], commits[key] = _recording_checkout(
-            root / CHECKOUTS / 'flow' / repo.split('/')[1], repo, 'https://github.com/')
-    receipt = collect_concept_map(output, snapshot, dirs['onto'], dirs['dragowing'], commits)
-    return [f"🧠 N:N · {receipt['statements']} recorded relations · "
-            f"{receipt['overview']['total_topics']} topics · parent {receipt['parent_revision'][:8]}"]
+    image = folder / 'map.svg'
+    image.unlink(missing_ok=True)
+    graph = {'schema': 'repo-map/2', 'commits': commits, 'repositories': sorted(names),
+             'archived': sorted(repo['name'] for repo in catalog['repos'] if repo.get('archived')),
+             'unavailable': unavailable, 'edges': edges, 'observations': observations}
+    try:
+        view, svg, providers = map_concept_view(graph, root)
+        graph.update(concept_view=view, concept_providers=providers,
+                     concept_status='recorded' if svg is not None else 'no_observations')
+        if svg is not None:
+            image.write_bytes(svg)
+    except (OSError, ValueError, ImportError, AttributeError, subprocess.SubprocessError) as exc:
+        graph.update(concept_status='unavailable', concept_error=type(exc).__name__)
+        missed.append(f'⏸ concept view: {type(exc).__name__}')
+    operational_image = folder / 'operations.svg'
+    operational_image.unlink(missing_ok=True)
+    if operations:
+        try:
+            import gh_identity
+            adapter = load_module('portfolio_repo_operations', 'scripts/repo_operations.py')
+            nagoya = adapter.provider(root, 'NagoyAction', 'nagoyaction.py')
+            xprobe = adapter.provider(root, 'xprobe', 'xprobe.py')
+            ontology, drawing, providers = map_providers(root)
+            operational = adapter.collect(commits, tree=_tree, raw=raw, nagoya=nagoya,
+                                          load_yaml=xprobe.load_yaml, ontology=ontology, gh=gh_identity)
+            operational['providers'].update(providers)
+            graph['operations'] = operational
+            svg = adapter.figure(operational, ontology, drawing)
+            operational['figure_status'] = 'recorded' if svg is not None else 'no_observations'
+            if svg is not None:
+                operational_image.write_bytes(svg)
+        except Exception as exc:
+            state = graph.setdefault('operations', {'status': 'unavailable', 'reason': type(exc).__name__})
+            state.update(figure_status='unavailable', figure_error=type(exc).__name__)
+            missed.append(f'⏸ operational view: {type(exc).__name__}')
+    (folder / 'graph.json').write_text(json.dumps(graph, indent=2, ensure_ascii=False) + '\n', encoding='utf-8')
+    return [f'🧠 {len(commits)} repositories · {len(edges)} edges · {len(observations)} files', *missed]
 
 
 def render_map(ui, output: Path | None = None) -> dict[str, bytes]:
     """The 🧠 map page from this build's graph.json (not in the lock, like the front page); ⏸ when nothing was read."""
     path = Path(output) / MAP / 'graph.json' if output else None
     graph = json.loads(path.read_text(encoding='utf-8')) if path and path.is_file() else None
-    concept = None
-    if output:
-        folder = Path(output) / MAP
-        receipt, picture = folder / 'concepts.json', folder / 'concepts.svg'
-        if receipt.is_file() and picture.is_file():
-            candidate = json.loads(receipt.read_text(encoding='utf-8'))
-            if (candidate.get('schema') == 'repo-map-concepts/1'
-                    and candidate.get('svg_sha256') == hashlib.sha256(picture.read_bytes()).hexdigest()):
-                concept = candidate
-    blocks = []
-    if concept:
-        overview = concept['overview']
-        blocks.append({'type': 'section', 'title': '🧠 概念からたどる（N:N）', 'blocks': [
-            {'type': 'text', 'text': '親リポジトリの公開済み関係グラフを読む。中央は関係の種類と参照元のファイル・記録。'
-                                     '同じ概念への所属は直接依存を意味しない。現在のロック観測とは別の時点の記録。'},
-            {'type': 'kv', 'rows': [['観測元', concept['parent_revision'][:12] + ' · ' + concept['generated_at']],
-                                    ['関係記録', str(concept['statements'])],
-                                    ['概念（図 / 全記録）', f"{len(overview['topics'])} / {overview['total_topics']}"]]},
-            {'type': 'image', 'src': f'../{MAP}concepts.svg', 'alt': '概念とリポジトリの多対多所属図'},
-            {'type': 'links', 'items': [{'label': '全概念・元の関係・証跡（JSON）', 'href': f'../{MAP}concepts.json'},
-                                        {'label': '親の公開グラフ', 'href': FLEET_MAP_URL}]},
-            {'type': 'kv', 'rows': [[r['topic'], ' · '.join(r['repositories'])] for r in overview['rows']]},
-        ]})
-    elif graph:
-        blocks.append({'type': 'text', 'text': '⏸ 概念ビュー未収集。下の直接参照地図は独立した記録です。'})
-    blocks.append({'type': 'text', 'text': 'どのリポジトリが、どのリポジトリのファイルを写して使っているか。各リポジトリの vendor.lock.json と、'
-                                       'Aoi の subtree（child-heads.json）を、公開のたびにそのときのコミットで読む。線の太さはファイルの数。'})
+    blocks = [{'type': 'text', 'text': '各リポジトリの vendor.lock.json と Aoi の subtree を公開時のコミットで観測し、関連する概念を中央に並べる。'
+                                       '同じ概念に結び付いていても、別のリポジトリ間の依存やAPIの実行を意味しない。'}]
     if graph:
         users, uses = {}, {}
         for e in graph['edges']:
             users.setdefault(e['from'], []).append(e['to'])
             uses.setdefault(e['to'], []).append(e['from'])
-        blocks += [{'type': 'kv', 'rows': [['🔗', f"{len(graph['edges'])} 本"], ['📦', f"{len(graph['commits'])} リポジトリ"],
-                                           ['🟦', 'vendor（ファイルを写す）'], ['🟩', 'subtree（Aoi の子）']]},
-                   {'type': 'image', 'src': f'../{MAP}map.svg', 'alt': '🧠 写す元 → 写す先の地図'},
-                   {'type': 'section', 'title': '📋 リポジトリごと', 'blocks': [{'type': 'kv', 'rows': [
-                       [name, ' · '.join(part for part in (('📥 ' + ', '.join(sorted(uses[name]))) if name in uses else '',
-                                                          ('📤 ' + ', '.join(sorted(users[name]))) if name in users else '') if part)]
-                       for name in sorted(set(users) | set(uses), key=str.lower)]}]}]
+        blocks += [{'type': 'kv', 'rows': [['🔗', f"{len(graph['edges'])} 本"], ['📦', f"{len(graph['commits'])} HEAD取得"],
+                                           ['観測', 'vendor（配置の記録）・subtree（Aoi の子）']]},
+                   {'type': 'links', 'items': [{'label': '観測・概念・根拠のJSON', 'href': f'../{MAP}graph.json'}]}]
+        if graph.get('unavailable'):
+            blocks.append({'type': 'text', 'text': '⏸ 取得不能: ' + ', '.join(row['repository'] for row in graph['unavailable'])})
+        if graph.get('concept_status') == 'recorded' and (Path(output) / MAP / 'map.svg').is_file():
+            view = graph['concept_view']
+            nodes = {node['id']: node for node in view['nodes']}
+            rows = []
+            for topic in view['spine']:
+                memberships = [edge for edge in view['edges'] if edge['source'] == topic]
+                sources = sorted({nodes[edge['target']]['name'] for edge in memberships if edge['roles']['source']})
+                targets = sorted({nodes[edge['target']]['name'] for edge in memberships if edge['roles']['target']})
+                statements = {identity for edge in memberships for refs in edge['roles'].values() for identity in refs}
+                rows.append([nodes[topic]['name'], f"{len(statements)} 記録 · 📤 {', '.join(sources)} · 📥 {', '.join(targets)}"])
+            blocks += [{'type': 'image', 'src': f'../{MAP}map.svg', 'alt': '🧠 提供元・独立した概念・利用先の多対多ネットワーク'},
+                       {'type': 'text', 'text': '左は提供元、中央は互いに独立した概念、右は利用先。同じリポジトリも両側に現れる。線は概念への参加（配置記録に基づく表示分類）であり、左右の全組合せの依存やAPI実行を示さない。未分類の元ファイルもJSONに残す。'},
+                       {'type': 'section', 'title': '📋 概念ごと（提供元・利用先は別々の集合）',
+                        'blocks': [{'type': 'kv', 'rows': rows}]}]
+        else:
+            blocks.append({'type': 'text', 'text': '⏸ 概念図は未生成（取得不能または観測なし）。'
+                           + ('以下は観測済みの直接関係。' if graph['edges'] else '')})
+        direct_rows = [
+            [name, ' · '.join(part for part in (('📥 ' + ', '.join(sorted(uses[name]))) if name in uses else '',
+                                               ('📤 ' + ', '.join(sorted(users[name]))) if name in users else '') if part)]
+            for name in sorted(set(users) | set(uses), key=str.lower)]
+        blocks.append({'type': 'section', 'title': '📋 リポジトリごと（直接関係）',
+                       'blocks': [{'type': 'kv', 'rows': direct_rows}] if direct_rows else
+                                 [{'type': 'text', 'text': '観測済みの直接関係はありません。'}]})
     else:
         blocks.append({'type': 'text', 'text': '⏸ このビルドでは記録していない'})
+    adapter = load_module('portfolio_repo_operations', 'scripts/repo_operations.py')
+    blocks.append({'type': 'section', 'title': '⚙️ 運用ビュー — GitHub Actions の脊椎',
+                   'blocks': adapter.blocks((graph or {}).get('operations'),
+                       image=bool(output and (Path(output) / MAP / 'operations.svg').is_file()))})
     page = ui.page_document({'schema': 'pswb-page/1', 'title': '🧠 リポジトリ地図', 'blocks': blocks}, module_base=shipped_modules()).replace(
         '</head>', '<style>.ui-page img{max-width:100%;height:auto}.ui-kv dd{overflow-wrap:anywhere}</style></head>', 1)
     return {'tools/#repo-map': page.encode('utf-8')}   # 🧰 a #panel of the one screen (render_shell), built for tools/
@@ -1489,10 +1490,7 @@ def record(output: Path) -> list[str]:
     """📼 At deploy time, under ``output``: what each card records (its ``record``), then the tools other repositories build
     (``record_tools``), each best effort: one that fails says ⏸ and the others still record."""
     lines = []
-    jobs = [*(card['record'] for card in _front_module().PORTAL if 'record' in card), 'record_tools']
-    if 'record_map' in jobs:
-        jobs.insert(jobs.index('record_map') + 1, 'record_concept_map')
-    for job in jobs:
+    for job in [*(card['record'] for card in _front_module().PORTAL if 'record' in card), 'record_tools']:
         try:
             lines += _named(job)(output)
         except Exception as exc:                                          # noqa: BLE001 — a recording never stops the deploy

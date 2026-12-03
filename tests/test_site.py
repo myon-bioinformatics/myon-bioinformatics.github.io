@@ -332,16 +332,23 @@ def test_repository_map_reads_each_lock_and_aois_subtrees(tmp_path):
         return "c" * 40
     raw = lambda repository, commit, path: (json.dumps(files[(repository.split("/")[1], path)]).encode()
                                             if (repository.split("/")[1], path) in files else None)
-    lines = PAGES.record_map(tmp_path / "site", root, head=head, raw=raw)
-    assert lines == ["🧠 3 repositories · 3 edges · 4 files", "⏸ Broken: OSError"]
+    lines = PAGES.record_map(tmp_path / "site", root, head=head, raw=raw, operations=False)
+    assert lines == ["🧠 3 repositories · 3 edges · 4 files", "⏸ Broken: OSError", "⏸ concept view: FileNotFoundError"]
     graph = json.loads((tmp_path / "site/media/map/graph.json").read_text())
     assert [(e["from"], e["to"], e["kind"], len(e["files"])) for e in graph["edges"]] == [
         ("Aoi", "QueRyu", "subtree", 1), ("markdown", "Aoi", "vendor", 1), ("xprobe", "markdown", "vendor", 2)]   # no self-edge
-    svg = (tmp_path / "site/media/map/map.svg").read_text()
-    assert svg.startswith("<svg") and svg.count("<path") == 3 and "Meiryo" in svg
-    assert "🗄 Old" in PAGES.map_svg([{"from": "Old", "to": "Aoi", "kind": "vendor", "files": ["LICENSE"]}], {"Old"})   # archived is marked
-    page = PAGES.render_map(ui, tmp_path / "site")["tools/#repo-map"].decode()          # 🧰 a #panel, built for tools/
-    assert 'src="../media/map/map.svg"' in page and "📥 xprobe" in page and "概念ビュー未収集" in page
+    assert graph["schema"] == "repo-map/2"
+    assert graph["unavailable"] == [{"repository": "Broken", "reason": "OSError"}]
+    assert graph["concept_status"] == "unavailable"
+    assert not (tmp_path / "site/media/map/map.svg").exists()
+    assert len(graph["observations"]) == 4
+    assert all(row["record_commit"] == "c" * 40 for row in graph["observations"])
+    source = PAGES.map_concept_input(graph)
+    assert len(source["edges"]) == 4 and all("observation" in edge for edge in source["edges"])
+    assert any(node["id"] == "repo:myon-bioinformatics/Broken" for node in source["nodes"])
+    assert not any("Broken" in edge["source"] or "Broken" in edge["target"] for edge in source["edges"])
+    page = PAGES.render_map(ui, tmp_path / "site")["tools/#repo-map"].decode()
+    assert 'src="../media/map/map.svg"' not in page and "📥 xprobe" in page and "⏸" in page
     assert "⏸" in shell_panel("repo-map")                                                # nothing recorded in the staged site
 
 

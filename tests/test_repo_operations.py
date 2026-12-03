@@ -1,0 +1,152 @@
+"""Real pinned provider integration; network observations use explicit offline fixtures."""
+import contextlib
+import hashlib
+import json
+import sys
+import xml.etree.ElementTree as ET
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+import project_pages as pages
+import repo_operations as op
+
+REPO = op.PORTFOLIO
+PARENT = op.OWNER + "/" + op.OWNER
+A, B = "a" * 40, "b" * 40
+CI = ".github/workflows/ci.yml"
+COMMON = ".github/workflows/reusable-junit-identity.yml"
+
+
+@pytest.fixture
+def providers():
+    nagoya = op.provider(ROOT, "NagoyAction", "nagoyaction.py")
+    xprobe = op.provider(ROOT, "xprobe", "xprobe.py")
+    ontology, drawing, _ = pages.map_providers(ROOT)
+    return nagoya, xprobe.load_yaml, ontology, drawing
+
+
+class Observations:
+    @contextlib.contextmanager
+    def operation(self, **kwargs):
+        yield
+
+    def workflow_run_discovery(self, repo, path, **kwargs):
+        assert kwargs["head_sha"] == A and kwargs["branch"] == "main"
+        return {"repository": repo, "workflow_path": CI, "workflow_id": 11,
+                "runs": [{"run_id": 12, "attempt": 2, "workflow_id": 11,
+                          "head_sha": A, "head_branch": "main", "event": "push",
+                          "status": "completed", "conclusion": "failure"}]}
+
+    def jobs(self, repo, run, *, attempt, **kwargs):
+        assert (run, attempt) == (12, 2)
+        return {"repository": repo, "run_id": run, "attempt": attempt, "complete": True,
+                "jobs": [{"job_id": 13, "run_id": run, "attempt": attempt,
+                          "head_sha": A, "name": "matrix display name", "conclusion": "failure"}]}
+
+    def artifacts(self, repo, run, **kwargs):
+        return {"repository": repo, "run_id": run, "complete": True,
+                "artifacts": [{"artifact_id": 14, "head_sha": A, "name": "failure-identity-handoff",
+                               "expired": False}]}
+
+    def artifact_file(self, repo, artifact, member, **kwargs):
+        text = json.dumps({"schema": "ci-failure-handoff/1", "repository": repo,
+                    "run_id": "12", "attempt": "2", "event_sha": A, "status": "partial",
+                    "collection_complete": False, "failed_jobs": [{"job_id": 13}, {"job_id": 999}],
+                    "next_action": "PRIVATE FIX TEXT"})
+        return {"repository": repo, "artifact_id": artifact, "member": member, "run_id": 12,
+                "head_sha": A, "complete": True, "sha256": hashlib.sha256(text.encode()).hexdigest(),
+                "text": text}
+
+
+def test_operational_graph_real_yaml_onto_svg_and_handoff(providers, tmp_path):
+    nagoya, yaml, onto, drawing = providers
+    docs = {(REPO, A, CI): (f"name: CI\non: [push]\njobs:\n"
+        "  prepare:\n    runs-on: ubuntu-24.04\n"
+        "  test:\n    needs: prepare\n    runs-on: ubuntu-24.04\n"
+        "  collect:\n    needs: [test, unknown]\n"
+        f"    uses: {PARENT}/{COMMON}@{B}\n"
+        "  moving:\n" + f"    uses: {PARENT}/{COMMON}@main\n").encode(),
+        (PARENT, B, COMMON): b"name: Shared\non: workflow_call\njobs:\n  collect:\n    runs-on: ubuntu-24.04\n"}
+    def tree(repo, commit):
+        return [(p, len(v)) for (r, c, p), v in docs.items() if (repo, commit) == (r, c)], False
+    def raw(repo, commit, path):
+        return docs.get((repo, commit, path))
+    def fleet():
+        return {"parentRevision": B, "generatedAt": "snapshot-time",
+                "@context": {"wp": {"@id": "urn:test#workflow-pin"}},
+                "@graph": [{"@id": "edge/1", "@type": "Dependency", "relation": "wp",
+                             "source": "parent/workflow", "target": "child/ci",
+                             "assertedBy": "child/ci", "value": "PRIVATE LOG"}]}
+    graph = op.collect({REPO.split("/")[1]: A, PARENT.split("/")[1]: B},
+                       tree=tree, raw=raw, nagoya=nagoya, load_yaml=yaml, ontology=onto,
+                       gh=Observations(), fleet=fleet, max_runs=1)
+    wf = op.workflow_id(REPO, A, CI)
+    target = op.workflow_id(PARENT, B, COMMON)
+    edges = graph["edges"]
+    assert graph["schema"] == "repo-operations/1"
+    assert {(e["source"], e["target"]) for e in edges if e["relation"] == "needs"} == {
+        (wf + "#prepare", wf + "#test"), (wf + "#test", wf + "#collect")}
+    assert [(e["source"], e["target"]) for e in edges if e["relation"] == "calls"] == [
+        (wf + "#collect", target)]
+    assert all(e["layer"] == "declaration" for e in edges if e["relation"] in ("needs", "calls"))
+    assert any(g["reason"] == "unknown_needs:collect" for g in graph["gaps"])
+    assert any(f["code"] == "producer-failed" for f in graph["declarations"][0]["rfp_findings"])
+    assert any(c["status"] == "unverifiable" for c in graph["declarations"][0]["calls"])
+    obs = graph["observations"][0]
+    assert obs["attempt"] == 2 and obs["jobs"][0]["job_id"] == 13
+    assert obs["handoffs"][0]["failed_job_ids"] == [13]
+    assert len([e for e in edges if e["relation"] == "failed_job_handoff"]) == 1
+    assert all("/attempts/" not in e["source"] for e in edges if e["relation"] == "listed_artifact")
+    assert graph["fleet"]["statements"][0]["relation"] == "workflow-pin"
+    assert not any(e["relation"] == "workflow-pin" for e in edges)
+    assert "PRIVATE" not in json.dumps(graph)
+    svg = op.figure(graph, onto, drawing)
+    assert ET.fromstring(svg).tag.endswith("svg")
+    import pysaiyanweboo as ui
+    folder = tmp_path / pages.MAP
+    folder.mkdir(parents=True)
+    (folder / "operations.svg").write_bytes(svg)
+    (folder / "graph.json").write_text(json.dumps({"edges": [], "commits": {}, "operations": graph}))
+    page = pages.render_map(ui, tmp_path)
+    assert set(page) == {"tools/#repo-map"}
+    body = page["tools/#repo-map"].decode()
+    assert "運用ビュー" in body and "operations.svg" in body and "申し送り" in body
+    assert "観測済みの直接関係はありません。" in body
+
+
+def test_unverified_attempt_and_missing_sources_never_become_success(providers):
+    nagoya, yaml, onto, _ = providers
+    doc = b"name: CI\non: [push]\njobs:\n  check:\n    needs: missing\n    runs-on: ubuntu-24.04\n"
+    class WrongAttempt(Observations):
+        def artifact_file(self, repo, artifact, member, **kwargs):
+            record = super().artifact_file(repo, artifact, member, **kwargs)
+            value = json.loads(record["text"])
+            value["attempt"] = "1"
+            record["text"] = json.dumps(value)
+            record["sha256"] = hashlib.sha256(record["text"].encode()).hexdigest()
+            return record
+    graph = op.collect({REPO.split("/")[1]: A}, tree=lambda *_: ([(CI, len(doc))], True),
+        raw=lambda *_: doc, nagoya=nagoya, load_yaml=yaml, ontology=onto,
+        gh=WrongAttempt(), fleet=lambda: None)
+    assert graph["observations"][0]["handoffs"] == []
+    assert not any(e["relation"] in ("needs", "handoff_receipt", "failed_job_handoff") for e in graph["edges"])
+    assert graph["fleet"]["status"] == "unavailable"
+    assert any(g["reason"] == "tree_truncated" for g in graph["gaps"])
+    assert any(g["layer"] == "handoff" for g in graph["gaps"])
+    missing = op.collect({REPO.split("/")[1]: A}, tree=lambda *_: ([(CI, 10)], False),
+        raw=lambda *_: None, nagoya=nagoya, load_yaml=yaml, ontology=onto,
+        gh=Observations(), fleet=lambda: None)
+    assert not missing["declarations"] and not missing["observations"]
+    assert not missing["edges"]
+    assert missing["gaps"]
+
+
+def test_receipt_digest_mismatch():
+    gh = Observations()
+    record = gh.artifact_file(REPO, 14, "handoff.json")
+    record["text"] += " "
+    with pytest.raises(ValueError, match="digest mismatch"):
+        op.verified_handoff(record, {"run_id": 12, "attempt": 2, "head_sha": A}, [], REPO)
