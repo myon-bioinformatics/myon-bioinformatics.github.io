@@ -32,7 +32,7 @@ from urllib.parse import quote, urlsplit
 
 from pysaiyanweboo import (CHROME_LANGS, COUNTER_ATTACK_ORBS, COUNTER_HEAL_ORBS, COUNTER_MAX_ORBS, DIAL_CSS, DIAL_JS, EARTH_RADIUS_M, GARDEN_GLYPHS, GARDEN_REWARDS, bundled_css,
                            chrome_word, counter_effect, counter_garden, counter_label, dial_html, js_source, module_script, parse_coordinate, play_random,
-                           render_document, shell_js, tolerance_area, try_parse_maps_url)
+                           render_document, shell_js, study_validate, tolerance_area, try_parse_maps_url)
 
 def _support_module(stem):
     """Load this script's supporting module by path, including when the caller uses a file loader."""
@@ -1794,6 +1794,11 @@ def _world_quiz(quiz_in: Any) -> dict[str, Any]:
         out["hint"] = _world_text(quiz_in["hint"], "hint", 200)
     if "xp" in quiz_in:
         out["xp"] = _bounded_int(quiz_in["xp"], "xp", 5, 100)
+    # Apply the component's generic constraints (distinct options, valid answer)
+    # instead of maintaining a second quiz validator for those rules.
+    study_validate({"id": "world-quiz", "questions": [
+        {k: out[k] for k in ("question", "choices", "answer", "explain", "hint") if k in out}
+    ]})
     return out
 
 
@@ -6293,7 +6298,7 @@ def world_game_modules(specs, records_url: str) -> str:
     enabled = {key for spec in specs for key in ("rpg", "rescue", "detective", "education") if spec.get(key)}
     modules = []
     if "education" in enabled:
-        modules.append(EDUCATION_JS)
+        modules.extend((_education.STUDY_JS, EDUCATION_JS))
     if "rpg" in enabled:
         modules.append(rpg_module(records_url))
     if enabled & {"rescue", "detective"}:
@@ -8172,7 +8177,8 @@ def _quest(page, cam, tmp):
     cam.hold(800)
     page.click(".ui-talk-act:visible")
     cam.hold(800)
-    page.click('#school-spot-classroom-chest [data-quiz-choice="0"]')
+    page.locator('#school-spot-classroom-chest [data-ui-study] input[value="0"]').check()
+    page.click('#school-spot-classroom-chest [data-study-grade]')
     cam.hold(1100)
     page.click(".ui-sheet-close:visible")
     cam.hold(400)
@@ -8287,7 +8293,8 @@ def _patrol(page, cam, tmp):
     cam.hold(600)
     page.click(".ui-talk-act")
     cam.hold(700)
-    page.click('#cities-spot-tokyo-kanda [data-quiz-choice="0"]')
+    page.locator('#cities-spot-tokyo-kanda [data-ui-study] input[value="0"]').check()
+    page.click('#cities-spot-tokyo-kanda [data-study-grade]')
     cam.hold(900)
     page.click(".ui-sheet-close:visible")
     more(page, cam, "progress", 1400)

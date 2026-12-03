@@ -1,6 +1,7 @@
 """Education is an opt-in behavior of the current map, including its persisted contract."""
 import copy
 import sys
+from html.parser import HTMLParser
 from pathlib import Path
 
 import pytest
@@ -54,6 +55,7 @@ def test_school_has_five_reachable_learning_floors_and_shared_tools_links():
     lambda s: spot(s, "classroom-teacher")["talk"].update(after_quiz=["no quiz"]),
     lambda s: spot(s, "classroom-chest")["quiz"].update(choices=["one"]),
     lambda s: spot(s, "classroom-chest")["quiz"].update(choices=["a"] * 5),
+    lambda s: spot(s, "classroom-chest")["quiz"].update(choices=["duplicate", "duplicate"]),
     lambda s: spot(s, "classroom-chest")["quiz"].update(answer=3),
     lambda s: spot(s, "classroom-chest")["link"].update(href="javascript:alert(1)"),
 ])
@@ -81,8 +83,42 @@ def test_education_fallback_escapes_content_and_does_not_load_combat():
     question["question"] = '<img src=x onerror=alert(1)>'
     html = W.world_document(spec)
     assert '<img src=x' not in html and '&lt;img src=x' in html
-    assert html.count('class="ui-quiz-static"') == 8
+    assert html.count(' data-ui-study data-study-page-size=') == 8
+    class QuizContainers(HTMLParser):
+        def __init__(self):
+            super().__init__()
+            self.ids = []
+
+        def handle_starttag(self, tag, attrs):
+            attrs = dict(attrs)
+            if tag == "div" and "data-world-quiz-id" in attrs:
+                self.ids.append(attrs["data-world-quiz-id"])
+
+    containers = QuizContainers()
+    containers.feed(html)
+    assert len(containers.ids) == len(set(containers.ids)) == 8
+    assert html.count('<details data-study-solution>') == 8
+    assert 'data-quiz-choice' not in html
+    assert 'data-study-grade' in html and 'ui-study-graded' in html
     assert 'bindWorldEducation' in html and 'bindWorldRpg' not in html
     assert 'ui-rpg-hud' not in html and 'ui-rescue-hud' not in html
     assert 'bindWorldEducation' not in W.world_document(W.example_data("world"))
-    assert W.world_game_modules([spec, copy.deepcopy(spec)], "").count('function bindWorldEducation(') == 1
+    modules = W.world_game_modules([spec, copy.deepcopy(spec)], "")
+    assert modules.count('function bindWorldEducation(') == 1
+    assert modules.count('function bindStudy(') == 1
+    assert modules.count('function setProgress(') == 1
+
+
+def test_long_world_and_spot_ids_map_to_bounded_unique_study_ids():
+    """PSWB IDs are bounded independently of a World's fragment lengths."""
+    spec = {"schema": W.WORLD_SCHEMA, "id": "w" * 32,
+            "education": {"floors": ["room"]},
+            "floors": [{"id": "room", "label": "Room", "width": 128, "height": 128,
+                        "spots": [{"id": "s" * 32, "label": "Q", "x": 64, "y": 64,
+                                   "quiz": {"question": "2+2?", "choices": ["3", "4"],
+                                            "answer": 1, "explain": "4"}}]}]}
+    html = W.world_document(spec)
+    assert 'data-world-quiz-id="' + spec["id"] + '-spot-' + 's' * 32 + '"' in html
+    assert 'id="ui-study-world-' in html
+    assert html.count('function bindStudy(') == 1
+    assert 'data-ui-study' not in W.world_document(W.example_data("world"))
