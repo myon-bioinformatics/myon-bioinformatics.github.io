@@ -597,11 +597,14 @@ def timing_blocks(graph, image=False):
                              f"{item['timed_cases']}/{item['cases']} 件計測 · "
                              f"テスト時間合計 {secs(item['case_seconds'])} · "
                              f"欠落 {item['missing_duration']} · 不正 {item['invalid_duration']}"])
-    if rows:
-        blocks.append({"type": "kv", "rows": rows})
+    # PSWB accepts at most 500 rows per kv block. Retain every verified row.
+    def kv_blocks(values):
+        return [{"type": "kv", "rows": values[i:i + 500]} for i in range(0, len(values), 500)]
+
+    blocks.extend(kv_blocks(rows))
     if jobs:
-        blocks.append({"type": "section", "title": "ジョブ実行・待機・runner環境準備",
-                       "blocks": [{"type": "kv", "rows": jobs}]})
+        blocks.append({"type": "section", "title": f"ジョブ実行・待機・runner環境準備（{len(jobs)}件）",
+                       "blocks": kv_blocks(jobs)})
     if receipts:
         blocks.append({"type": "links", "items": receipts})
     review = graph.get("timing_review", {})

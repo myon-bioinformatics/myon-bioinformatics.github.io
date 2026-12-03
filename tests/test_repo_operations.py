@@ -286,3 +286,15 @@ def test_timing_view_does_not_turn_missing_durations_into_zero():
     assert "作成→開始 未計測" in rendered
     assert "runner環境準備 (Set up job) 未計測" in rendered
     assert "0.00 秒" not in rendered
+
+
+def test_timing_view_keeps_every_job_when_pswb_kv_limit_is_exceeded():
+    graph = {"observations": [{"repository": REPO, "run_id": run, "attempt": 1,
+        "timing": {"jobs": [{"job_id": run * 1000 + j} for j in range(count)]}}
+        for run, count in ((12, 250), (13, 251))]}
+    section = next(b for b in op.timing_blocks(graph)[0]["blocks"] if b["type"] == "section")
+    assert "501件" in section["title"]
+    assert [len(b["rows"]) for b in section["blocks"]] == [500, 1]
+    labels = [label for b in section["blocks"] for label, _ in b["rows"]]
+    assert len(set(labels)) == 501
+    assert labels[0].endswith("job 12000") and labels[-1].endswith("job 13250")
