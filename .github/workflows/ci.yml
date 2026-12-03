@@ -113,7 +113,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/DRAgoWing
-          ref: 35f672969406e3dd985ec931dd88639f9b35dcda
+          ref: 177e49f51ba8930cc04dc290e315f30a5aaabc93
           path: .test-deps/flow/DRAgoWing
           persist-credentials: false
       - name: Checkout ONTO exchange data
@@ -241,7 +241,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/DRAgoWing
-          ref: 35f672969406e3dd985ec931dd88639f9b35dcda
+          ref: 177e49f51ba8930cc04dc290e315f30a5aaabc93
           path: .test-deps/flow/DRAgoWing
           persist-credentials: false
       - name: Checkout ONTO registered variables
