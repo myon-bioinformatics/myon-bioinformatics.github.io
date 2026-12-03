@@ -522,6 +522,46 @@ def flow_python_sources(ffss: Path, dragowing: Path) -> dict[str, str]:
     return sources
 
 
+WAVE_PRESET = '{"schema":"wave-lab/1","frequency_hz":2,"amplitude":0.9,"phase_deg":0}'
+
+
+def _locked_wave_sources(root: Path = ROOT):
+    """Read the same SSIS wave sampler already vendored for the music studio."""
+    manifest = json.loads((root / 'vendor.lock.json').read_text(encoding='utf-8'))
+    if manifest['schema'] != 'vendor-lock/1':
+        raise ValueError('invalid wave vendor lock')
+    sources, commits = {}, set()
+    for name in ('seqlib/__init__.py', 'seqlib/wave.py', 'seqlib/result_summary.py'):
+        destination = 'vendor/' + name
+        rows = [r for r in manifest['files'] if r['destination'] == destination]
+        if len(rows) != 1:
+            raise ValueError('missing or ambiguous wave vendor entry: ' + name)
+        row = rows[0]
+        commit = row['commit']
+        if (row['repository'] != 'myon-bioinformatics/SciSeqInfSuites'
+                or row['source'] != name or row['ref'] != commit
+                or not re.fullmatch(r'[0-9a-f]{40}', commit)):
+            raise ValueError('invalid wave provider pin: ' + name)
+        content = (root / destination).read_bytes()
+        blob = hashlib.sha1(f'blob {len(content)}\0'.encode() + content, usedforsecurity=False).hexdigest()
+        if hashlib.sha256(content).hexdigest() != row['sha256'] or blob != row['blob_sha']:
+            raise ValueError('wave vendor bytes differ from lock: ' + name)
+        sources[name] = content.decode('utf-8')
+        commits.add(commit)
+    if len(commits) != 1:
+        raise ValueError('inconsistent wave provider pins')
+    return sources, commits.pop()
+
+
+def wave_python_sources(dragowing: Path, root: Path = ROOT) -> tuple[dict[str, str], dict[str, str]]:
+    """Reuse the music studio's locked SSIS source and existing flow checkout."""
+    sources, ssis_commit = _locked_wave_sources(root)
+    commit, verified = _verified_provider_files(dragowing, ('dragowing.py',), 'dragowing')
+    sources.update({name: content.decode('utf-8') for name, content in verified.items()})
+    sources['wave_lab.py'] = (root / 'scripts/wave_lab.py').read_text(encoding='utf-8')
+    return sources, {'ssis': ssis_commit, 'dragowing': commit}
+
+
 def collect_flow(output: Path, ffss: Path, dragowing: Path, commits: dict[str, str], onto: Path | None = None) -> dict:
     """Run FFSS's experiments and every demo in ``ffss`` and DRAgoWing's figures from those same records in ``dragowing``
     (both ``python -S``, standard library only), copy each GIF and SVG to ``output/media/flow/`` and write the receipt
@@ -826,6 +866,23 @@ def map_concept_input(graph: dict) -> dict:
     return {'schema': 'repo-map-observations/1', 'nodes': list(nodes.values()), 'edges': edges}
 
 
+def _verified_provider_files(checkout: Path, files, key: str) -> tuple[str, dict[str, bytes]]:
+    """Read retained provider source only when it matches the recorded Git revision."""
+    if not (checkout / '.git').exists():
+        raise FileNotFoundError('missing shared flow checkout: ' + key)
+    commit = _checkout_commit(checkout)
+    if not re.fullmatch(r'[0-9a-f]{40}', commit):
+        raise ValueError('invalid provider revision')
+    verified = {}
+    for name in files:
+        expected = subprocess.run(['git', '-C', str(checkout), 'show', f'{commit}:{name}'],
+                                  check=True, capture_output=True, timeout=30).stdout
+        if (checkout / name).read_bytes() != expected:
+            raise ValueError('provider source differs from recorded commit: ' + key + '/' + name)
+        verified[name] = expected
+    return commit, verified
+
+
 def map_providers(root: Path = ROOT):
     """Reuse the checked-out ONTO and DRAgoWing already shared with the flow lab.
 
@@ -838,17 +895,7 @@ def map_providers(root: Path = ROOT):
         ('dragowing', ('dragowing.py', 'vendor/tools/stdlib_min/plotly_min.py')),
     ):
         checkout = root / CHECKOUTS / 'flow' / FLOW_REPOSITORIES[key].split('/')[1]
-        if not (checkout / '.git').exists():
-            raise FileNotFoundError('missing shared flow checkout: ' + key)
-        commit = _checkout_commit(checkout)
-        if not re.fullmatch(r'[0-9a-f]{40}', commit):
-            raise ValueError('invalid provider revision')
-        for name in files:
-            path = checkout / name
-            expected = subprocess.run(['git', '-C', str(checkout), 'show', f'{commit}:{name}'],
-                                      check=True, capture_output=True, timeout=30).stdout
-            if path.read_bytes() != expected:
-                raise ValueError('provider source differs from recorded commit: ' + key + '/' + name)
+        commit, _verified = _verified_provider_files(checkout, files, key)
         commits[key], paths[key] = commit, checkout / files[0]
     ontology = load_module('portfolio_map_knowledgegraph', paths['onto'])
     drawing = load_module('portfolio_map_dragowing', paths['dragowing'])
