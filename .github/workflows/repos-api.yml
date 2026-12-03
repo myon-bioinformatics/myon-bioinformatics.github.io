@@ -9,6 +9,7 @@ on:
     branches: [main]
     paths:
       - scripts/repos_catalog.py
+      - scripts/repos_catalog_delta.py
       - .github/workflows/repos-api.yml
       # Exercise the refresh-to-publication handoff when its configuration changes.
       - .github/workflows/pages.yml
@@ -51,6 +52,7 @@ jobs:
           uv run --locked --only-group catalog python scripts/repos_catalog.py --owner myon-bioinformatics --output api/repos.json --weekly docs/weekly-view.md
 
       - name: Commit the refreshed API when it changed
+        id: refresh
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -58,9 +60,56 @@ jobs:
           if [ -z "$(git status --porcelain -- "${files[@]}")" ]; then
             exit 0
           fi
+          base_sha="$(git rev-parse HEAD)"
+          api_changed=false
+          if ! git diff --quiet -- api/repos.json; then api_changed=true; fi
           message="chore: refresh repos API"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add "${files[@]}"
           git commit -m "$message"
           git push "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:main
+          printf 'api_changed=%s\nbase_sha=%s\ntarget_sha=%s\n' "$api_changed" "$base_sha" "$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      # Optional cached-consumer transport. The published full catalog is unchanged.
+      - name: Checkout pinned TalkCompress snapshot codec
+        id: talkcompress
+        if: steps.refresh.outputs.api_changed == 'true'
+        continue-on-error: true
+        timeout-minutes: 1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: myon-bioinformatics/TalkCompress
+          ref: c1ce2d57a800583cb0e6b30c58fa0cca615c28f5
+          path: .test-deps/TalkCompress
+          persist-credentials: false
+          sparse-checkout: RulePeerCodec/snapshot_delta.py
+          sparse-checkout-cone-mode: false
+      - name: Prepare verified catalog delta when beneficial
+        id: delta
+        if: steps.talkcompress.outcome == 'success' && steps.refresh.outputs.api_changed == 'true'
+        continue-on-error: true
+        timeout-minutes: 1
+        env:
+          BASE_SHA: ${{ steps.refresh.outputs.base_sha }}
+          TARGET_SHA: ${{ steps.refresh.outputs.target_sha }}
+        run: |
+          git show "$BASE_SHA:api/repos.json" > "$RUNNER_TEMP/repos-before.json"
+          python -S scripts/repos_catalog_delta.py --mode encode \
+            --codec .test-deps/TalkCompress/RulePeerCodec/snapshot_delta.py \
+            --repository "$GITHUB_REPOSITORY" --base-sha "$BASE_SHA" --target-sha "$TARGET_SHA" \
+            --before "$RUNNER_TEMP/repos-before.json" --input api/repos.json \
+            --output "$RUNNER_TEMP/repos-api-update.json" >> "$GITHUB_STEP_SUMMARY"
+          if [ -f "$RUNNER_TEMP/repos-api-update.json" ]; then
+            echo 'available=true' >> "$GITHUB_OUTPUT"
+          fi
+      - name: Preserve optional catalog delta
+        if: steps.delta.outcome == 'success' && steps.delta.outputs.available == 'true'
+        continue-on-error: true
+        timeout-minutes: 1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: repos-api-delta
+          path: ${{ runner.temp }}/repos-api-update.json
+          if-no-files-found: error
+          retention-days: 14
