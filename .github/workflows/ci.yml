@@ -12,6 +12,23 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
+  python-result-parity:
+    name: Python result parity
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Compare Python 3.15 and 3.12 results
+        uses: myon-bioinformatics/myon-bioinformatics/.github/actions/compare-python-results@3436156b038bbd611d3f21332a7273b470968e87
+        with:
+          candidate-versions: "3.12"
+          case: >-
+            {"script":"scripts/project_pages.py","args":["--copy-source","{output}"],"output_tree":true}
+
   changes:
     permissions:
       contents: read
@@ -271,8 +288,15 @@ jobs:
           if-no-files-found: ${{ needs.static.outputs.full == 'true' && 'error' || 'ignore' }}
           retention-days: 14
 
+  actionlint:
+    needs: changes
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.workflow_changed != 'false') }}
+    permissions:
+      contents: read
+    uses: myon-bioinformatics/myon-bioinformatics/.github/workflows/reusable-actionlint.yml@99c5bf05fd8c042a047f4533780ec9b55207e9f9
+
   failure-identity:
-    needs: [changes, static, browser]
+    needs: [changes, static, browser, actionlint, python-result-parity]
     if: ${{ !cancelled() }}
     permissions:
       contents: read

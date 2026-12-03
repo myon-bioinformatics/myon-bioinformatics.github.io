@@ -14,6 +14,7 @@ spec.loader.exec_module(fleet)
 ROOT = fleet.repo_root(__file__)
 # Local rollout contract; adopted vendor locks are deliberately independent.
 PARENT_WORKFLOW_PIN = "27dedd9651efc816fa88d8922adb5f242725df69"
+PARENT_ACTIONLINT_PIN = "99c5bf05fd8c042a047f4533780ec9b55207e9f9"  # Parent #517: RFP findings transport.
 PARENT_HANDOFF_PIN = "c46a7458fb002ed1967c1f8941bee2e673567d79"  # Parent #515: verified TalkCompress transport.
 PARENT_SUITE_SELECTION_PIN = "f8625ec5b0dc3bd142dd1216aa47c209d662df78"
 PARENT_PARITY_PIN = "3436156b038bbd611d3f21332a7273b470968e87"
@@ -35,8 +36,10 @@ def test_parent_workflow_references_use_reviewed_rollout_commit():
     assert pins.count(PARENT_SUITE_SELECTION_PIN) == 1
     assert pins.count(PARENT_CHROMIUM_PIN) == 2
     assert pins.count(PARENT_HANDOFF_PIN) == 2
+    assert pins.count(PARENT_ACTIONLINT_PIN) == 1
+    assert f"uses: {fleet.PARENT}/.github/workflows/reusable-actionlint.yml@{PARENT_ACTIONLINT_PIN}" in fleet.workflow_job(ROOT, "actionlint", "ci.yml")
     assert pins.count(PARENT_TIMING_PROVIDER_PIN) == 2
-    assert set(pins) == {PARENT_WORKFLOW_PIN, PARENT_HANDOFF_PIN, PARENT_SUITE_SELECTION_PIN, PARENT_PARITY_PIN, PARENT_CHROMIUM_PIN, PARENT_TIMING_PROVIDER_PIN}
+    assert set(pins) == {PARENT_WORKFLOW_PIN, PARENT_ACTIONLINT_PIN, PARENT_HANDOFF_PIN, PARENT_SUITE_SELECTION_PIN, PARENT_PARITY_PIN, PARENT_CHROMIUM_PIN, PARENT_TIMING_PROVIDER_PIN}
     for job, workflow in (("static", "ci.yml"), ("build", "pages.yml")):
         source = fleet.workflow_job(ROOT, job, workflow)
         assert f"repository: {fleet.PARENT}" in source
@@ -44,8 +47,14 @@ def test_parent_workflow_references_use_reviewed_rollout_commit():
         assert "sparse-checkout: fleet_records.py" in source
     for job, workflow in (("browser", "ci.yml"), ("build", "pages.yml")):
         assert f"uses: {fleet.PARENT}/.github/actions/setup-chromium@{PARENT_CHROMIUM_PIN}" in fleet.workflow_job(ROOT, job, workflow)
-    compare = fleet.workflow_job(ROOT, "compare", "python-result-parity.yml")
+    compare = fleet.workflow_job(ROOT, "python-result-parity", "ci.yml")
     assert f"uses: {fleet.PARENT}/.github/actions/compare-python-results@{PARENT_PARITY_PIN}" in compare
+    assert 'candidate-versions: "3.12"' in compare
+    assert not (ROOT / ".github/workflows/python-result-parity.yml").exists()
+    assert not (ROOT / ".github/workflows/actionlint.yml").exists()
+    lint = fleet.workflow_job(ROOT, "actionlint", "ci.yml")
+    assert "needs.changes.result != 'success'" in lint
+    assert "needs.changes.outputs.workflow_changed != 'false'" in lint
 
 
 def test_portfolio_ci_selects_only_mapped_suites_and_keeps_the_python_baseline():
@@ -125,7 +134,7 @@ class ScriptsDescribeThemselves(unittest.TestCase):
 
 def test_shared_failure_handoff_preserves_pin_and_producer_outcomes():
     for workflow, needs, gate in (
-        ("ci.yml", "[changes, static, browser]", "${{ !cancelled() }}"),
+        ("ci.yml", "[changes, static, browser, actionlint, python-result-parity]", "${{ !cancelled() }}"),
         ("stagehand-v4-reference.yml", "[changes, node, python, metadata, screenshots]", "${{ !cancelled() && (needs.changes.outputs.product_changed == 'true' || contains(needs.*.result, 'failure')) }}"),
     ):
         collector = fleet.workflow_job(ROOT, "failure-identity", workflow)
