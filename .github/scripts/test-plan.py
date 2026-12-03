@@ -8,6 +8,7 @@ from pathlib import Path
 SMOKE = "tests/test_fleet.py"
 STATIC = {
     "assets": ("tests/test_assets.py",),
+    "catalog": ("tests/test_repos_catalog_delta.py",),
     "flow": ("tests/test_flow_lab.py", "tests/test_repo_operations.py", "tests/test_site.py::test_flow_lab_shows_every_ffss_scene_and_every_dragowing_figure"),
     "front": (),  # These modules need the browser environment.
     "guides": ("tests/test_osaka_guide.py", "tests/test_world_education.py", "tests/test_world_tokyo.py"),
@@ -37,6 +38,7 @@ def main():
     outputs = {
         "targets": " ".join(targets),
         "full": str(full).lower(),
+        "catalog": str(full or "tests/test_repos_catalog_delta.py" in targets).lower(),
         "browser": str(bool(browser)).lower(),
         **{name: str(name in browser).lower() for name in sorted(BROWSER)},
     }

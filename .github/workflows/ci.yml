@@ -20,6 +20,7 @@ jobs:
       suite_paths: >-
         {
           "assets": ["tests/test_assets.py"],
+          "catalog": ["scripts/repos_catalog_delta.py", "tests/test_repos_catalog_delta.py", ".github/workflows/repos-api.yml"],
           "flow": ["scripts/flow_lab.py", "scripts/onto_flow.py", "scripts/repo_operations.py", "tests/test_repo_operations.py", "tests/test_flow_lab.py"],
           "front": ["tests/test_front_page.py", "tests/test_maps.py"],
           "guides": ["tests/test_osaka_guide.py", "tests/test_world_education.py", "tests/test_world_tokyo.py"],
@@ -59,6 +60,18 @@ jobs:
           RUN_ALL: ${{ needs.changes.outputs.run_all }}
           SELECTED_SUITES: ${{ needs.changes.outputs.selected_suites }}
         run: python -S .github/scripts/test-plan.py
+      - name: Checkout pinned TalkCompress public entry for catalog tests
+        if: steps.plan.outputs.full == 'true' || steps.plan.outputs.catalog == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: myon-bioinformatics/TalkCompress
+          ref: 32bd9cf4a80c2eb48e80c24ff8c8e5945ccd93cb
+          path: .test-deps/TalkCompress
+          persist-credentials: false
+          sparse-checkout: |
+            talkcompress.py
+            RulePeerCodec/snapshot_delta.py
+          sparse-checkout-cone-mode: false
       # 🔌 The lab whose code the chat's MCP server runs (tests read it here as the page reads media/chat/lab/; one pin for both jobs).
       - name: Checkout the verified mcp-toolcall-lab source
         if: steps.plan.outputs.full == 'true'
