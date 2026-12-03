@@ -624,7 +624,25 @@ def test_repo_map_uses_real_onto_memberships_and_dragowing_layers(tmp_path, monk
     assert ("topic:command", "repo:myon-bioinformatics/xprobe") not in by_topic
     assert ("topic:validation", "repo:myon-bioinformatics/Aoi") not in by_topic
     draw = pages.load_module("map_test_drawing", ROOT / ".test-deps/flow/DRAgoWing/dragowing.py")
+    # Observe the real shared constructor rather than mock its geometry.
+    graph_calls = []
+    graph_figure = draw.graph_figure
+
+    def record_graph(nodes, edges, *args, **kwargs):
+        edges = list(edges)
+        figure = graph_figure(nodes, edges, *args, **kwargs)
+        if edges:
+            graph_calls.append((edges, figure["data"][0]))
+        return figure
+
+    monkeypatch.setattr(draw, "graph_figure", record_graph)
     spec = pages.map_membership_figure(view, draw)
+    expected_edges = [(role + ":" + edge["target"], "topic:" + edge["source"])
+                      for edge in view["edges"] for role in ("source", "target")
+                      if edge["roles"][role]]
+    assert len(graph_calls) == 1
+    assert graph_calls[0][0] == expected_edges
+    routed = graph_calls[0][1]
     lines = [tr for tr in spec["data"] if tr["mode"] == "lines"]
     marks = {tr["meta"]["role"]: tr for tr in spec["data"] if tr["mode"] == "markers+text"}
     assert len(lines) == sum(bool(refs) for e in view["edges"] for refs in e["roles"].values())
@@ -634,9 +652,23 @@ def test_repo_map_uses_real_onto_memberships_and_dragowing_layers(tmp_path, monk
         assert set(marks[role]["x"]) == {x}
     assert "source:" + cli in marks["source"]["meta"]["display_ids"]
     assert "target:" + cli in marks["target"]["meta"]["display_ids"]
-    for tr in lines:
+    positions = {node: (x, y) for tr in marks.values()
+                 for node, x, y in zip(tr["meta"]["display_ids"], tr["x"], tr["y"], strict=True)}
+    cursor = 0
+    for tr, (source, target) in zip(lines, expected_edges, strict=True):
         meta = tr["meta"]
         assert meta["statements"] == by_topic[(meta["topic"], meta["participant"])]["roles"][meta["role"]]
+        assert source == meta["role"] + ":" + meta["participant"]
+        assert target == "topic:" + meta["topic"]
+        assert (tr["x"][0], tr["y"][0]) == positions[source]
+        assert (tr["x"][-1], tr["y"][-1]) == positions[target]
+        assert tr["line"]["color"] == {"source": "#ad91d9", "target": "#79bed5"}[meta["role"]]
+        end = routed["x"].index(None, cursor)
+        assert routed["y"][end] is None
+        assert tr["x"] == routed["x"][cursor:end]
+        assert tr["y"] == routed["y"][cursor:end]
+        cursor = end + 1
+    assert cursor == len(routed["x"]) == len(routed["y"])
     svg = ET.fromstring((out / pages.MAP / "map.svg").read_bytes())
     assert svg.tag.endswith("svg")
     ns = "{http://www.w3.org/2000/svg}"

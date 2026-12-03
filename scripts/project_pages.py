@@ -36,6 +36,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from itertools import groupby
 from pathlib import Path
 from types import ModuleType
 import posixpath
@@ -861,21 +862,27 @@ def map_membership_figure(view: dict, drawing) -> dict:
             positions[identity] = (x, 1 - (i + .5) / len(members))
             names[identity] = labels[member]
             lanes[role].append(identity)
+    # Ask DRAgoWing to route all memberships together, preserving their order.
+    # ONTO compacts statement IDs per (topic, participant, role); no new links.
+    memberships = [(edge, role, color) for edge in view['edges']
+                   for role, color in (('source', '#ad91d9'), ('target', '#79bed5'))
+                   if edge['roles'][role]]
+    edges = [(role + ':' + edge['target'], 'topic:' + edge['source'])
+             for edge, role, _ in memberships]
+    figure = drawing.graph_figure(list(positions), edges, positions=positions,
+                                  title='提供元 — 関連する概念 — 利用先')
+    line = figure['data'][0]
+    # The Plotly gap contract separates paths. Only package the returned
+    # coordinates for per-membership color and provenance; never route here.
+    segments = (list(points) for gap, points in groupby(
+        zip(line['x'], line['y'], strict=True), key=lambda p: p == (None, None))
+        if not gap)
     traces = []
-    for edge in view['edges']:
-        for role, color in (('source', '#ad91d9'), ('target', '#79bed5')):
-            if not edge['roles'][role]:
-                continue
-            start = positions[role + ':' + edge['target']]
-            end = positions['topic:' + edge['source']]
-            # One real series per membership role. Do not join unrelated
-            # segments in the offline renderer, or create a line along the axis.
-            trace = drawing.series_figure([start[0], end[0]], [start[1], end[1]],
-                                          mode='lines')['data'][0]
-            trace.update(line={'color': color, 'width': 1}, hoverinfo='skip',
-                         meta={'topic': edge['source'], 'participant': edge['target'],
-                               'role': role, 'statements': edge['roles'][role]})
-            traces.append(trace)
+    for (edge, role, color), segment in zip(memberships, segments, strict=True):
+        x, y = map(list, zip(*segment, strict=True))
+        traces.append({**line, 'x': x, 'y': y, 'line': {'color': color, 'width': 1},
+                       'meta': {'topic': edge['source'], 'participant': edge['target'],
+                                'role': role, 'statements': edge['roles'][role]}})
     for role, _, _, color, size in columns:
         members = lanes[role]
         if not members:
@@ -887,8 +894,7 @@ def map_membership_figure(view: dict, drawing) -> dict:
         traces.append(marker)
     # Use the existing Plotly layout contract. Width/height only determine the
     # publication's image, never how many relations exist.
-    layout = drawing.graph_figure(list(positions), [], positions=positions,
-                                  title='提供元 — 関連する概念 — 利用先')['layout']
+    layout = figure['layout']
     layout.update(width=1280, height=max(560, 48 * max(len(m) for _, m, _, _, _ in columns) + 100),
                   xaxis={'visible': False, 'range': [-1.38, 1.38]},
                   yaxis={'visible': False, 'range': [-.04, 1.04]})
