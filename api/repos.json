@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-04T08:21:45Z",
+  "generatedAt": "2026-12-04T12:22:39Z",
   "owner": "myon-bioinformatics",
   "count": 49,
   "repos": [
@@ -168,7 +168,7 @@
       "homepage": "https://myon-bioinformatics.github.io/BrowserTestKit/",
       "pages": "https://myon-bioinformatics.github.io/BrowserTestKit/",
       "readmeHeading": "BrowserTestKit",
-      "readmeSummary": "🌐 [GitHub Pages](https://myon-bioinformatics.github.io/BrowserTestKit/) · 🏠 [Portfolio](https://myon-bioinformatics.github.io/)",
+      "readmeSummary": "**Canonical layout:** `btk.py` at the repository root is the copyable standard-library tool. Specialized modules and browser assets live in `btklib/`, invoked as `python -m btklib.<module>`. There are no former `tools/` entrypoint shims.",
       "readmeUrl": "https://raw.githubusercontent.com/myon-bioinformatics/BrowserTestKit/main/README.md"
     },
     {
