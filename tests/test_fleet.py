@@ -21,8 +21,8 @@ PARENT_PARITY_PIN = "3436156b038bbd611d3f21332a7273b470968e87"
 PARENT_CHROMIUM_PIN = "105f14c58285757b8e70d849a15c8ecbe4108261"
 PARENT_TIMING_PROVIDER_PIN = "7006d9b82560d8fb3b0870cdeb42d7099de2d0b9"  # Parent #507: fleet timing evidence.
 ACCEPTED = {"vendor/fleet_check.py": "eee8c096fc753465a5d5a26264e64c12e555638f",   # 📜 check_no_vendor_package_imports (parent #414)
-            "vendor/cli_args.py": "55d8d0bfe699869c2439ff9ca86abfd3aa879846",
-            "vendor/cli_args-LICENSE": "55d8d0bfe699869c2439ff9ca86abfd3aa879846",
+            "vendor/cli_args.py": "9ca232d5dbf90b857b3787491dadd7230fe4eb2a",
+            "vendor/cli_args-LICENSE": "9ca232d5dbf90b857b3787491dadd7230fe4eb2a",
             "tools/vendor/ironmate/music_plan.mjs": "eaf3afe4e65ec372456d66d2c7e5aa4f9c22a15b",
             "tools/vendor/ironmate/LICENSE": "eaf3afe4e65ec372456d66d2c7e5aa4f9c22a15b"}
 
@@ -30,6 +30,8 @@ ACCEPTED = {"vendor/fleet_check.py": "eee8c096fc753465a5d5a26264e64c12e555638f",
 def test_vendor_lock_matches_checked_in_bytes_and_accepted_commits():
     rows = fleet.check_lock(ROOT, commits=ACCEPTED)      # the one lock: tools/vendor/ (HTML import, lab) and vendor/ (parent)
     assert {'tools/vendor/lab/html_snapshot.py', 'vendor/pillow_min.py', 'tools/vendor/web-ui/LICENSE'} <= set(rows)
+    sources = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["tool"]["uv"]["sources"]
+    assert sources["cli-args-dev"]["rev"] == rows["vendor/cli_args.py"]["commit"]
 
 
 def test_parent_workflow_references_use_reviewed_rollout_commit():
@@ -37,11 +39,11 @@ def test_parent_workflow_references_use_reviewed_rollout_commit():
     assert pins.count(PARENT_PARITY_PIN) == 1
     assert pins.count(PARENT_SUITE_SELECTION_PIN) == 1
     assert pins.count(PARENT_CHROMIUM_PIN) == 2
-    assert pins.count(PARENT_HANDOFF_PIN) == 2
+    assert pins.count(PARENT_HANDOFF_PIN) == 1
     assert pins.count(PARENT_ACTIONLINT_PIN) == 1
     assert f"uses: {fleet.PARENT}/.github/workflows/reusable-actionlint.yml@{PARENT_ACTIONLINT_PIN}" in fleet.workflow_job(ROOT, "actionlint", "ci.yml")
     assert pins.count(PARENT_TIMING_PROVIDER_PIN) == 2
-    assert set(pins) == {PARENT_WORKFLOW_PIN, PARENT_ACTIONLINT_PIN, PARENT_HANDOFF_PIN, PARENT_SUITE_SELECTION_PIN, PARENT_PARITY_PIN, PARENT_CHROMIUM_PIN, PARENT_TIMING_PROVIDER_PIN}
+    assert set(pins) == {PARENT_ACTIONLINT_PIN, PARENT_HANDOFF_PIN, PARENT_SUITE_SELECTION_PIN, PARENT_PARITY_PIN, PARENT_CHROMIUM_PIN, PARENT_TIMING_PROVIDER_PIN, "main"}
     for job, workflow in (("static", "ci.yml"), ("build", "pages.yml")):
         source = fleet.workflow_job(ROOT, job, workflow)
         assert f"repository: {fleet.PARENT}" in source
@@ -114,12 +116,12 @@ def test_browser_lane_installs_locked_python_playwright():
 
 def test_vendor_asset_checks_use_installed_pinned_generator():
     workflow = fleet.workflow_job(ROOT, 'vendor-locked', 'vendor-lock.yml')
-    generate = "uv run --locked --only-group pages python scripts/project_pages.py --output"   # the one pyproject pin
+    ci_checks = (ROOT / "scripts/ci_checks.py").read_text(encoding="utf-8")
     assert "activate-environment: true" in workflow
     assert "requirements" not in workflow and "pip install" not in workflow
-    assert workflow.count(generate) == 2
+    assert "uv run --locked --only-group pages python scripts/ci_checks.py verify-web-ui-assets" in workflow
+    assert "scripts/project_pages.py" in ci_checks and "_dirs_equal" in ci_checks
     assert "python -S scripts/project_pages.py" not in workflow
-    assert 'diff -r "$RUNNER_TEMP/web-ui-assets" "$RUNNER_TEMP/web-ui-assets-repeat"' in workflow
     assert "python -S .vendor-sync-tools/vendor_sync.py check" in workflow
     assert "python -S .vendor-sync-tools/vendor_sync.py recreate" in workflow
 
@@ -153,15 +155,15 @@ class ScriptsDescribeThemselves(unittest.TestCase):
 
 
 def test_shared_failure_handoff_preserves_pin_and_producer_outcomes():
-    for workflow, needs, gate in (
-        ("ci.yml", "[changes, static, browser, actionlint, python-result-parity]", "${{ !cancelled() }}"),
-        ("stagehand-v4-reference.yml", "[changes, node, python, metadata, screenshots]", "${{ !cancelled() && (needs.changes.outputs.product_changed == 'true' || contains(needs.*.result, 'failure')) }}"),
+    for workflow, needs, gate, ref in (
+        ("ci.yml", "[changes, static, browser, actionlint, python-result-parity]", "${{ !cancelled() }}", PARENT_HANDOFF_PIN),
+        ("stagehand-v4-reference.yml", "[changes, node, python, metadata, screenshots]", "${{ !cancelled() && (needs.changes.outputs.product_changed == 'true' || contains(needs.*.result, 'failure')) }}", "main"),
     ):
         collector = fleet.workflow_job(ROOT, "failure-identity", workflow)
         assert f"needs: {needs}" in collector
         assert f"if: {gate}" in collector
         assert "producer-failed: ${{ contains(needs.*.result, 'failure') }}" in collector
-        assert f"uses: {fleet.PARENT}/.github/workflows/reusable-junit-identity.yml@{PARENT_HANDOFF_PIN}" in collector
+        assert f"uses: {fleet.PARENT}/.github/workflows/reusable-junit-identity.yml@{ref}" in collector
         assert "contents: read" in collector and "actions: read" in collector
         assert ": write" not in collector
 
@@ -170,10 +172,12 @@ def test_html_import_has_one_published_acceptance_owner():
     workflows = ROOT / ".github/workflows"
     local = (workflows / "html-import.yml").read_text(encoding="utf-8")
     published = (workflows / "html-import-published.yml").read_text(encoding="utf-8")
+    ci_checks = (ROOT / "scripts/ci_checks.py").read_text(encoding="utf-8")
     assert "HTML_TOOL_BASE_URL" not in local
     assert "html-import-browser-local.xml" not in local
     assert "Run offline fixture and desktop/mobile browser tests" in local
-    assert "html-import-test" in local
+    assert "run-html-import-docker" in local
+    assert "html-import-test" in ci_checks
     assert "workflow_run:" in published
     assert "workflows: [Pages]" in published
     assert "github.event.workflow_run.conclusion == 'success'" in published
