@@ -86,7 +86,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/Ironmate
-          ref: d11316a5d7e9409cb43e3107bcacd3672c5d0f9f
+          ref: e0fadf75365444edc615152f6b8cc1f83782f5bb
           path: .test-deps/Ironmate
           persist-credentials: false
 
@@ -105,7 +105,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/DRAgoWing
-          ref: 35f672969406e3dd985ec931dd88639f9b35dcda
+          ref: b734877db5416a1889963015126945b14cebf119
           path: .test-deps/flow/DRAgoWing
           persist-credentials: false
 
