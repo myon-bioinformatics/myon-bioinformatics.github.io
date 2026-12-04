@@ -39,6 +39,9 @@ class CompositionMountTests(unittest.TestCase):
         self.assertIn('from "../vendor/ironmate/music_plan.mjs"', music.audition_js())
         self.assertEqual(music.audition_js().count('createAudioPlayer('), 1)
         self.assertNotIn('requestAnimationFrame(', music.audition_js())
+        self.assertNotIn('detail.notes.map(', music.audition_js())
+        self.assertNotIn('note.start_us / 1e6', music.audition_js())
+        self.assertNotIn('note.pitch ?? note.hz', music.audition_js())
 
     def test_the_composer_mounts_without_a_slide_studio(self):
         del self.panels[SLIDES]
