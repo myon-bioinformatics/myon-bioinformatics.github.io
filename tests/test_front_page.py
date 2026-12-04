@@ -150,7 +150,7 @@ def test_a_tools_card_picture_opens_the_tool_and_the_weekly_note_draws_its_bars_
     pages = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(pages)
     import pysaiyanweboo as ui
-    world, copy = pages._world(), site[0] / "with-samples.html"
+    copy = site[0] / "with-samples.html"
     try:
         lines = pages.record_samples(site[0], {"tools/gif": site[1] + "/tools/#gif"}, browser=browser, captions={"tools/gif": "🎞 GIF工房"})
         assert lines[0].startswith("🎥 tools/gif: ")
@@ -162,7 +162,7 @@ def test_a_tools_card_picture_opens_the_tool_and_the_weekly_note_draws_its_bars_
         expect(page.locator(".portal-card", has=page.locator('a.project-sample[href="./tools/#gif"]')).locator("a")).to_have_count(1)   # one page: the picture, no words
         picture.scroll_into_view_if_needed()
         page.wait_for_function("img => img.complete && img.naturalWidth === 240 && img.naturalHeight === 456", arg=picture.element_handle())
-        cam = world.Camera(page)
+        cam = ui.GifCamera(page)
         cam.hold(1200)
         picture.click()                                                                         # 🎥 the picture is the way in
         page.wait_for_url(site[1] + "/tools/#gif")
@@ -177,7 +177,7 @@ def test_a_tools_card_picture_opens_the_tool_and_the_weekly_note_draws_its_bars_
             return track.width >= 96 && Math.abs(bar.width / track.width - counts[at] / Math.max(...counts)) < 0.02; })""", arg=counts)
         assert page.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth") == 0
         cam.hold(1200)
-        gif = world.encode(cam.shots, width=392)
+        gif = ui.encode_gif(cam.shots, width=392)
     finally:
         copy.unlink(missing_ok=True)
         shutil.rmtree(site[0] / "media/pages", ignore_errors=True)
