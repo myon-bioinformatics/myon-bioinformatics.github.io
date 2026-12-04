@@ -154,10 +154,7 @@ def _cmd_commit_repos_api(_args: argparse.Namespace) -> int:
     repo = os.environ["GITHUB_REPOSITORY"]
     _run(["git", "push", f"https://x-access-token:{token}@github.com/{repo}.git", "HEAD:main"], cwd=ROOT)
     target_sha = _run(["git", "rev-parse", "HEAD"], cwd=ROOT, capture=True).stdout.strip()
-    gh_out = os.environ.get("GITHUB_OUTPUT")
-    if gh_out:
-        with Path(gh_out).open("a", encoding="utf-8") as fh:
-            fh.write(f"api_changed={api_changed}\nbase_sha={base_sha}\ntarget_sha={target_sha}\n")
+    _append_file("GITHUB_OUTPUT", f"api_changed={api_changed}\nbase_sha={base_sha}\ntarget_sha={target_sha}\n")
     return 0
 
 
@@ -181,15 +178,10 @@ def _cmd_prepare_catalog_delta(_args: argparse.Namespace) -> int:
         cwd=ROOT,
         capture=True,
     )
-    summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
-    if summary_path and delta_res.stdout:
-        with Path(summary_path).open("a", encoding="utf-8") as fh:
-            fh.write(delta_res.stdout)
+    if delta_res.stdout:
+        _append_file("GITHUB_STEP_SUMMARY", delta_res.stdout)
     if out_path.is_file():
-        gh_out = os.environ.get("GITHUB_OUTPUT")
-        if gh_out:
-            with Path(gh_out).open("a", encoding="utf-8") as fh:
-                fh.write("available=true\n")
+        _append_file("GITHUB_OUTPUT", "available=true\n")
     return 0
 
 
@@ -197,6 +189,21 @@ def _cmd_write_stagehand_meta(_args: argparse.Namespace) -> int:
     res = _run([sys.executable, "scripts/stagehand_tooling_meta.py"], cwd=ROOT, capture=True)
     (ROOT / "stagehand-v4-tooling-meta.json").write_text(res.stdout, encoding="utf-8")
     return 0
+
+
+def _wait_for_site(url: str) -> None:
+    """Require HTTP 200 before running browser checks, with the same bounded retry for every staged site."""
+    for attempt in range(50):
+        try:
+            with urllib.request.urlopen(url, timeout=1) as response:
+                if response.status == 200:
+                    return
+        except OSError:
+            if attempt == 49:
+                raise
+        if attempt < 49:
+            time.sleep(0.1)
+    raise RuntimeError(f"site did not return HTTP 200: {url}")
 
 
 def _cmd_capture_stagehand_screenshots(_args: argparse.Namespace) -> int:
@@ -208,15 +215,7 @@ def _cmd_capture_stagehand_screenshots(_args: argparse.Namespace) -> int:
     )
     try:
         url = "http://127.0.0.1:8000/index.html"
-        for attempt in range(50):
-            try:
-                with urllib.request.urlopen(url, timeout=1) as response:
-                    if response.status == 200:
-                        break
-            except Exception:
-                if attempt == 49:
-                    raise
-                time.sleep(0.1)
+        _wait_for_site(url)
         for viewport, filename in (("1440,900", "github-io-desktop-1440x900.png"), ("390,844", "github-io-mobile-390x844.png")):
             _run(["npx", "playwright", "screenshot", "--browser=chromium", f"--viewport-size={viewport}", url, filename], cwd=ROOT)
     finally:
@@ -307,17 +306,8 @@ def cmd_pages_serve(args: argparse.Namespace) -> int:
         [sys.executable, "-m", "http.server", str(args.port), "--directory", str(args.site)],
         cwd=ROOT, stdout=log, stderr=subprocess.STDOUT, start_new_session=True,
     )
-    url = f"http://127.0.0.1:{args.port}/index.html"
-    for attempt in range(50):
-        try:
-            with urllib.request.urlopen(url, timeout=1) as response:
-                if response.status == 200:
-                    return 0
-        except Exception:
-            if attempt == 49:
-                raise
-            time.sleep(0.1)
-    return 1
+    _wait_for_site(f"http://127.0.0.1:{args.port}/index.html")
+    return 0
 
 
 def cmd_pages_clipboard(_args: argparse.Namespace) -> int:

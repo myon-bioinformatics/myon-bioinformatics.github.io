@@ -23,8 +23,8 @@ PARENT_TIMING_PROVIDER_PIN = "7006d9b82560d8fb3b0870cdeb42d7099de2d0b9"  # Paren
 ACCEPTED = {"vendor/fleet_check.py": "eee8c096fc753465a5d5a26264e64c12e555638f",   # 📜 check_no_vendor_package_imports (parent #414)
             "vendor/cli_args.py": "9ca232d5dbf90b857b3787491dadd7230fe4eb2a",
             "vendor/cli_args-LICENSE": "9ca232d5dbf90b857b3787491dadd7230fe4eb2a",
-            "tools/vendor/ironmate/music_plan.mjs": "a62cbbc1ea694f1ab2850d37579a0ceb5d7f31ca",
-            "tools/vendor/ironmate/LICENSE": "a62cbbc1ea694f1ab2850d37579a0ceb5d7f31ca"}
+            "tools/vendor/ironmate/music_plan.mjs": "eaf3afe4e65ec372456d66d2c7e5aa4f9c22a15b",
+            "tools/vendor/ironmate/LICENSE": "eaf3afe4e65ec372456d66d2c7e5aa4f9c22a15b"}
 
 
 def test_vendor_lock_matches_checked_in_bytes_and_accepted_commits():
@@ -186,3 +186,30 @@ def test_html_import_has_one_published_acceptance_owner():
     for workflow in (local, published):
         assert "runs-on: ubuntu-24.04" in workflow
         assert "uses: ./.github/actions/html-import-image" in workflow
+
+
+def test_staged_site_readiness_retries_and_fails_closed():
+    from unittest.mock import MagicMock, patch
+
+    checks = runpy.run_path(str(ROOT / "scripts/ci_checks.py"))
+    wait = checks["_wait_for_site"]
+    url = "http://127.0.0.1:8000/index.html"
+    ready, not_ready = MagicMock(), MagicMock()
+    ready.__enter__.return_value.status = 200
+    not_ready.__enter__.return_value.status = 204
+    with patch.object(checks["urllib"].request, "urlopen", side_effect=[OSError("not ready"), not_ready, ready]) as request, \
+         patch.object(checks["time"], "sleep") as sleep:
+        wait(url)
+        assert request.call_count == 3
+        assert sleep.call_count == 2
+    with patch.object(checks["urllib"].request, "urlopen", return_value=not_ready) as request, \
+         patch.object(checks["time"], "sleep") as sleep:
+        with unittest.TestCase().assertRaises(RuntimeError):
+            wait(url)
+        assert request.call_count == 50
+        assert sleep.call_count == 49
+    with patch.object(checks["urllib"].request, "urlopen", side_effect=OSError("unreachable")) as request, \
+         patch.object(checks["time"], "sleep"):
+        with unittest.TestCase().assertRaises(OSError):
+            wait(url)
+        assert request.call_count == 50

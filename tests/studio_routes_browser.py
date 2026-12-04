@@ -665,6 +665,16 @@ def test_tone_composer_preserves_note_gates_rests_and_audio_clock():
         editor.locator("#song-stop").click()
         expect(timeline).to_have_attribute("data-position-us", "0")
 
+        # Non-integral BPM uses the provider's exact integer plan, not a seconds round trip.
+        editor.locator("#song-bpm").fill("137")
+        page.evaluate("audioTiming.calls = []")
+        editor.locator("#song-melody").click()
+        expect(editor.locator("#song-status")).to_have_text("2音を再生します。")
+        expect(timeline).to_have_attribute("data-duration-us", "437956")
+        assert timeline.locator("[data-track=audio] .ui-media-clip").nth(1).get_attribute("data-start-us") == "218978"
+        assert [call["duration"] for call in page.evaluate("audioTiming.calls")] == pytest.approx([0.218978] * 2)
+        editor.locator("#song-stop").click()
+        editor.locator("#song-bpm").fill("120")
         page.evaluate("audioTiming.calls = []")
         editor.locator("#song-parts").fill("A = I\nB = V")
         editor.locator("#song-order").fill("B A B")
@@ -710,18 +720,31 @@ def test_tone_composer_preserves_note_gates_rests_and_audio_clock():
         expect(timeline).to_have_attribute("data-position-us", "0")
         expect(editor.locator("#song-sections [aria-current]")).to_have_count(0)
 
+        # 256 BPM has an exact half-microsecond boundary; the provider rounds the absolute start.
+        editor.locator("#song-bpm").fill("256")
+        page.evaluate("audioTiming.calls = []")
+        editor.locator("#song-play").click()
+        expect(editor.locator("#song-status")).to_have_text("9音を再生します。")
+        expect(timeline).to_have_attribute("data-duration-us", "1037109")
+        assert sections.evaluate_all("nodes => nodes.map(n => [n.textContent, n.dataset.startUs])") == [
+            ["A", "0"], ["B", "351563"], ["A", "703125"]]
+        assert [call["duration"] for call in page.evaluate("audioTiming.calls")] == pytest.approx([0.099609] * 9)
+        editor.locator("#song-stop").click()
+        expect(timeline).to_have_attribute("data-position-us", "0")
+
         # Rests are unoccupied timeline intervals, not note tokens. The 1.5 s gap also
         # leaves room for Tone's release envelope before checking actual silence.
-        notes = [{"pitch": "A4", "start": 0.25, "duration": 0.25},
-                 {"hz": 523.251, "start": 2, "duration": 0.2125}]
+        notes = [{"note": "A4", "start_us": 250000, "duration_us": 250000},
+                 {"note": 523.251, "start_us": 2000000, "duration_us": 212500}]
         page.evaluate("""notes => {
           const o = audioTiming;
           o.calls = []; o.positions = []; o.reports = []; o.samples = [];
           document.dispatchEvent(new CustomEvent('studio-audio-play', {detail: {
             notes,
             report: text => o.reports.push({text, time: o.clock.currentTime}),
-            position: elapsed => {
-              o.positions.push({elapsed, time: o.clock.currentTime});
+            position: positionUs => {
+              const elapsed = positionUs === null ? null : positionUs / 1e6;
+              o.positions.push({positionUs, elapsed, time: o.clock.currentTime});
               if (elapsed === null) return;
               const signal = new Float32Array(o.tap.fftSize);
               o.tap.getFloatTimeDomainData(signal);
@@ -744,11 +767,12 @@ def test_tone_composer_preserves_note_gates_rests_and_audio_clock():
         }""")
         assert [call["note"] for call in observed["calls"]] == ["A4", 523.251]
         assert [call["duration"] for call in observed["calls"]] == pytest.approx([0.25, 0.2125])
-        start = observed["calls"][0]["time"] - notes[0]["start"]
+        start = observed["calls"][0]["time"] - notes[0]["start_us"] / 1e6
         assert [call["time"] - start for call in observed["calls"]] == pytest.approx([0.25, 2])
         positions = observed["positions"]
         assert positions and positions[-1]["elapsed"] is None
         assert sum(position["elapsed"] is None for position in positions) == 1
+        assert all(type(position["positionUs"]) is int for position in positions[:-1])
         elapsed = [position["elapsed"] for position in positions[:-1]]
         assert elapsed == sorted(elapsed)
         assert all(0 <= value < 2.2125 for value in elapsed)
