@@ -114,14 +114,16 @@ def test_browser_lane_installs_locked_python_playwright():
 
 def test_vendor_asset_checks_use_installed_pinned_generator():
     workflow = fleet.workflow_job(ROOT, 'vendor-locked', 'vendor-lock.yml')
-    generate = "uv run --locked --only-group pages python scripts/project_pages.py --output"   # the one pyproject pin
+    ci_checks = (ROOT / "scripts/ci_checks.py").read_text(encoding="utf-8")
     assert "activate-environment: true" in workflow
     assert "requirements" not in workflow and "pip install" not in workflow
-    assert workflow.count(generate) == 2
-    assert "python -S scripts/project_pages.py" not in workflow
-    assert 'diff -r "$RUNNER_TEMP/web-ui-assets" "$RUNNER_TEMP/web-ui-assets-repeat"' in workflow
-    assert "python -S .vendor-sync-tools/vendor_sync.py check" in workflow
-    assert "python -S .vendor-sync-tools/vendor_sync.py recreate" in workflow
+    assert "scripts/ci_checks.py verify-vendor" in workflow
+    assert "scripts/ci_checks.py verify-assets" in workflow
+    assert ci_checks.count('"scripts/project_pages.py", "--output"') == 2
+    assert '"-S", "scripts/project_pages.py"' not in ci_checks
+    assert '"diff", "-r", str(first), str(second)' in ci_checks
+    assert '".vendor-sync-tools/vendor_sync.py", "check"' in ci_checks
+    assert '".vendor-sync-tools/vendor_sync.py", "recreate"' in ci_checks
 
 
 # 🧰 Scripts: 📝 each one describes itself and ⌨️ one that reads sys.argv declares its arguments (argparse /

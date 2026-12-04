@@ -86,7 +86,9 @@ def test_workflows_pin_the_same_codec_and_preserve_original_publication():
         assert "ref: " + delta["CODEC_COMMIT"] in text
         assert "sparse-checkout: |\n            talkcompress.py\n            RulePeerCodec/snapshot_delta.py" in text
         assert "repository: myon-bioinformatics/TalkCompress" in text
-    assert workflow.index("git push") < workflow.index("Prepare verified catalog delta")
+    ci_checks = (ROOT / "scripts/ci_checks.py").read_text(encoding="utf-8")
+    assert workflow.index("repos-api-commit") < workflow.index("Prepare verified catalog delta")
+    assert '"git", "push"' in ci_checks
     assert "steps.refresh.outputs.api_changed == 'true'" in workflow
     assert "steps.delta.outputs.available == 'true'" in workflow
     assert "name: repos-api-delta" in workflow

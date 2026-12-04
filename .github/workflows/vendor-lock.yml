@@ -38,13 +38,6 @@ jobs:
           path: .vendor-sync-tools
           persist-credentials: false
       - name: Verify and recreate locked vendor snapshot
-        shell: bash
-        run: |
-          set -euo pipefail
-          python -S .vendor-sync-tools/vendor_sync.py check --manifest vendor.lock.json
-          python -S .vendor-sync-tools/vendor_sync.py recreate --manifest vendor.lock.json
+        run: python3 -S scripts/ci_checks.py verify-vendor
       - name: Verify generated browser asset hashes with the pinned generator
-        run: |
-          uv run --locked --only-group pages python scripts/project_pages.py --output "$RUNNER_TEMP/web-ui-assets"
-          uv run --locked --only-group pages python scripts/project_pages.py --output "$RUNNER_TEMP/web-ui-assets-repeat"
-          diff -r "$RUNNER_TEMP/web-ui-assets" "$RUNNER_TEMP/web-ui-assets-repeat"
+        run: python3 -S scripts/ci_checks.py verify-assets

@@ -485,7 +485,9 @@ def test_the_weekly_note_is_last_weeks_merged_pull_requests_as_markdown(monkeypa
     assert monday.weekday() == 0 and committed.startswith(api.weekly_note([], monday, "o/r").split("\n")[0] + "\n")
     assert committed.endswith(empty.rstrip("\n").split("\n")[-1] + "\n")
     workflow = (ROOT / ".github/workflows/repos-api.yml").read_text(encoding="utf-8")
-    assert "--weekly docs/weekly-view.md\n" in workflow and "files=(api/repos.json .nojekyll docs/weekly-view.md)\n" in workflow
+    ci_checks = (ROOT / "scripts/ci_checks.py").read_text(encoding="utf-8")
+    assert "scripts/ci_checks.py repos-api-build" in workflow and "scripts/ci_checks.py repos-api-commit" in workflow
+    assert '"--weekly", "docs/weekly-view.md"' in ci_checks and 'files = ["api/repos.json", ".nojekyll", "docs/weekly-view.md"]' in ci_checks
 
 
 # ═══ 🐍 repos API python selection ════════════════════════════════════════════════════════════════════════
@@ -505,7 +507,7 @@ def check_latest_python_setup(workflow):
         "managed-only selection must apply while setup-uv creates the venv"
     )
     assert re.search(r"(?m)^          activate-environment: true$", setup), "activate plain Python"
-    consumer = next(step for step in steps if "python scripts/repos_catalog.py" in step)
+    consumer = next(step for step in steps if "scripts/ci_checks.py repos-api-build" in step)
     assert steps.index(setup) < steps.index(consumer), "set up Python before catalog refresh"
 
 
