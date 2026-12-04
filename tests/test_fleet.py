@@ -55,6 +55,7 @@ def test_parent_workflow_references_use_reviewed_rollout_commit():
     lint = fleet.workflow_job(ROOT, "actionlint", "ci.yml")
     assert "needs.changes.result != 'success'" in lint
     assert "needs.changes.outputs.workflow_changed != 'false'" in lint
+    assert "enforce-rfp: true" in lint
 
 
 def test_portfolio_ci_selects_only_mapped_suites_and_keeps_the_python_baseline():
@@ -63,10 +64,23 @@ def test_portfolio_ci_selects_only_mapped_suites_and_keeps_the_python_baseline()
     mapping = json.loads(changes.split("suite_paths: >-", 1)[1])
     static = fleet.workflow_job(ROOT, "static", setup="astral-sh/setup-uv@", inputs=('python-version: "3.15"',))
     assert "needs: changes" in static and "if: ${{ !cancelled() }}" in static
-    assert "--junitxml=reports/portal.xml" in static
+    assert "python -S .github/scripts/test-plan.py --run-static --junitxml=reports/portal.xml" in static
 
     plan = runpy.run_path(str(ROOT / ".github/scripts/test-plan.py"))
     prepare = plan["test_plan"]
+    from unittest.mock import patch
+    from types import SimpleNamespace
+
+    with patch.object(plan["subprocess"], "run", return_value=SimpleNamespace(returncode=7)) as run:
+        targets, _, _ = prepare("false", '["smoke"]')
+        assert plan["run_static"](targets, "reports/portal.xml") == 7
+        run.assert_called_once_with(
+            ["uv", "run", "--locked", "--only-group", "test", "python", "-m", "pytest",
+             "tests/test_fleet.py", "--junitxml=reports/portal.xml"], check=False)
+        for invalid in ([], ["--collect-only"], ["tests", "tests/test_fleet.py"]):
+            with unittest.TestCase().assertRaises(ValueError):
+                plan["run_static"](invalid, "reports/portal.xml")
+        assert run.call_count == 1
     for suite, paths in mapping.items():
         assert all((ROOT / path).is_file() for path in paths)
         targets, browser, full = prepare("false", json.dumps([suite]))
