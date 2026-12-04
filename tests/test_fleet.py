@@ -144,3 +144,21 @@ def test_shared_failure_handoff_preserves_pin_and_producer_outcomes():
         assert f"uses: {fleet.PARENT}/.github/workflows/reusable-junit-identity.yml@{PARENT_HANDOFF_PIN}" in collector
         assert "contents: read" in collector and "actions: read" in collector
         assert ": write" not in collector
+
+
+def test_html_import_has_one_published_acceptance_owner():
+    workflows = ROOT / ".github/workflows"
+    local = (workflows / "html-import.yml").read_text(encoding="utf-8")
+    published = (workflows / "html-import-published.yml").read_text(encoding="utf-8")
+    assert "HTML_TOOL_BASE_URL" not in local
+    assert "html-import-browser-local.xml" not in local
+    assert "Run offline fixture and desktop/mobile browser tests" in local
+    assert "html-import-test" in local
+    assert "workflow_run:" in published
+    assert "workflows: [Pages]" in published
+    assert "github.event.workflow_run.conclusion == 'success'" in published
+    assert "HTML_TOOL_BASE_URL: https://myon-bioinformatics.github.io" in published
+    assert "reports/html-import-browser.xml" in published
+    for workflow in (local, published):
+        assert "runs-on: ubuntu-24.04" in workflow
+        assert "uses: ./.github/actions/html-import-image" in workflow
