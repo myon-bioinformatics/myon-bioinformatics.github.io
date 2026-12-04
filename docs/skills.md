@@ -67,4 +67,4 @@ TypeScript の現行 79 KB のうち約 52 KB は mcp-toolcall-lab の deploy、
 
 Tools の Flutter / Dart は、この Languages の再計算対象ではありません。Dart の Linguist バイトはほぼアーカイブ済みリポジトリにあります。
 
-数値が古くなったら、同じ範囲で Linguist を取り直し、この規則で `profile.json` を更新します。親 README の Skills ブロックは生成結果なので、手では直しません（`scripts/sync-readme.mjs` が `profile.json` を読みます）。
+数値が古くなったら、同じ範囲で Linguist を取り直し、この規則で `profile.json` を更新します。親 README の Skills ブロックは生成結果なので、手では直しません（親リポジトリの `scripts/sync_readme.py` が `profile.json` を読みます）。

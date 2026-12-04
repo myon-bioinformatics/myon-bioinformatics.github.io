@@ -6,10 +6,9 @@ Opt in with `board.shared_issue = "OWNER/REPOSITORY/NUMBER"` in an existing
 secret token, OAuth handler, network POST, or new runtime dependency is added.
 The default world example connects to [public board #110](https://github.com/myon-bioinformatics/PySaiyanWeBoo/issues/110). It still sends no API request until the visitor clicks refresh.
 
-The bulletin is a reusable PSWB component, not a World requirement. A page
-builder can append `issue_bulletin_html("OWNER/REPOSITORY/NUMBER")`, load
-`js/issue-bulletin.js` from `write_site()`, and call `bindIssueBulletin(panel)`
-on its returned `<details>` element. The validated issue identifier constructs
+The bulletin is not a World requirement. A page can append
+`issue_bulletin_html("OWNER/REPOSITORY/NUMBER")` from `scripts/world.py` and call
+`bindIssueBulletin(panel)` (in the generated `world.js`) on its returned `<details>` element. The validated issue identifier constructs
 both GitHub URLs; no arbitrary feed URL or credentials are accepted. A second
 public Issue with the same contract needs only a new identifier. World remains
 one caller via its existing `board.shared_issue` field.

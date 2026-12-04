@@ -85,7 +85,7 @@ python -c "import sys;sys.path.insert(0,'scripts');import world as u;sys.stdout.
 ```
 
 A bad spec exits with status 2 and one `error:` line on stderr (no traceback, nothing on stdout). Add `--theme NAME` for another theme.
-Python, the CLI and `py_launch.cjs` return identical bytes; `tests/test_worlds.py` checks that.
+Python and the CLI return identical bytes; `tests/test_world.py` checks that.
 
 ## Who does what
 
@@ -163,7 +163,7 @@ so the thing you walked to stays in the view above the sheet.
 `dial_html(name, minimum=, maximum=, step=, value=, label=, attrs=)` is a rotary dial over an ordinary `<input type="range">`: `DIAL_CSS` draws the knob and its
 pointer (`--ui-dial-angle`, −135° to 135°), `bindDial(root)` from `dial.js` turns it by a drag around its centre or the wheel, and the input keeps the value, the keys,
 the form and the aria-label, so a listener on `input`/`change` sees a dial and a slider the same way. The map's 🔍 is its first use; `dialAngle` and `dialValue` are the
-pure maps between a value and an angle (`tests/test_pages.py` checks them in Node).
+pure maps between a value and an angle (PySaiyanWeBoo's `tests/test_pages.py` checks them in Node).
 
 ### Languages (🌐)
 
@@ -235,7 +235,7 @@ the metro beside them and the Seine, with a 🔥 in each block. The cities are t
 * Two points on one tile: the earlier keeps it and the other goes to the nearest free tile (never into water). Roads and water are merged into rectangles, so a
   place stays far below the 512-prop limit.
 * The coordinates in `EXAMPLES["cities"]` are approximate (about 100 m, read off public maps): a miniature shows where things stand relative to each other, not exact positions.
-  There are no facility names in TOKYO, only stations and exits, and no religious buildings in any of the three cities (`tests/test_worlds.py` keeps it so).
+  There are no facility names in TOKYO, only stations and exits, and no religious buildings in any of the three cities (`tests/test_world.py` keeps it so).
 * Evidence: `tests/world_browser.py` (`CitiesTests`) walks to every spot of the three cities on a phone and a desktop, touches every sign, and checks the
   tools, keys, categories, favourites, six widths, eleven languages and the page without JavaScript. With `WORLD_SHOTS=DIR` it also keeps a WebP of each check with
   a `manifest.json` and an `index.html`; the reviewed set lives in PySaiyanWeBoo's [`docs/evidence/cities-<date>/`](https://github.com/myon-bioinformatics/PySaiyanWeBoo/tree/3af5ef36a9b44de1481b520e15c2b063c7848c47/docs/evidence) (kept there). The three `cities-*.gif` demos are the same operations in motion.
@@ -286,7 +286,7 @@ complete just because the final chest was collected.
 
 `"real": true` on a floor (also beside a `land` or `classroom`) lets the visitor put **a photo they choose or their camera** behind that floor's props, spots and
 player. It is shown in the page and nothing else: a photo is an object URL on an `<img>`, the camera a stream on a `<video>`; neither is drawn, read back,
-recorded, stored (not even in the ⭐/🌐 cache) or sent, and the guard test in `tests/test_pages.py` pins that. The camera is released by 🧹, by
+recorded, stored (not even in the ⭐/🌐 cache) or sent, and the guard test in `tests/test_world.py` pins that. The camera is released by 🧹, by
 leaving the floor, or by closing the page; a refused or missing camera says ⚠️ and the floor stays plain.
 
 * On a real floor the ⋯ menu has one button, 🖼️📷. It opens the shared dialog (below) with 📷 camera, 🖼️ photo, 🧹 clear (only once something is shown) and ✖️.
