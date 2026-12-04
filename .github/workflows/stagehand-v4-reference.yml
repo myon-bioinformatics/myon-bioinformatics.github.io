@@ -12,7 +12,7 @@ jobs:
   changes:
     permissions:
       contents: read
-    uses: myon-bioinformatics/myon-bioinformatics/.github/workflows/reusable-change-detection.yml@27dedd9651efc816fa88d8922adb5f242725df69
+    uses: myon-bioinformatics/myon-bioinformatics/.github/workflows/reusable-change-detection.yml@main
 
   node:
     timeout-minutes: 30
@@ -21,6 +21,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "26"
@@ -34,6 +36,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
         with:
           version: "latest"
@@ -61,6 +65,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
         with:
           version: "latest"
@@ -75,7 +81,7 @@ jobs:
           node-version: "26"
       # Metadata reads Python distributions and executable versions only.
       # Node SDK imports are checked in the node job; no node_modules needed here.
-      - run: uv run --locked --only-group test python scripts/stagehand_tooling_meta.py > stagehand-v4-tooling-meta.json
+      - run: uv run --locked --only-group test python scripts/ci_checks.py write-stagehand-meta
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: stagehand-v4-tooling-meta
@@ -90,6 +96,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -110,34 +118,8 @@ jobs:
       - name: Stage the site
         run: uv run --locked --only-group test python scripts/project_pages.py --stage .generated-site
 
-      - name: Serve site locally
-        run: python3 -m http.server 8000 --directory .generated-site > /tmp/github-io-http.log 2>&1 &
-
-      - name: Wait for server
-        run: |
-          python3 - <<'PY'
-          import time
-          import urllib.request
-
-          url = "http://127.0.0.1:8000/index.html"
-          for attempt in range(50):
-              try:
-                  with urllib.request.urlopen(url, timeout=1) as response:
-                      if response.status == 200:
-                          break
-              except Exception:
-                  if attempt == 49:
-                      raise
-                  time.sleep(0.1)
-          PY
-
-      - name: Capture desktop screenshot
-        run: |
-          npx playwright screenshot             --browser=chromium             --viewport-size="1440,900"             http://127.0.0.1:8000/index.html             github-io-desktop-1440x900.png
-
-      - name: Capture mobile screenshot
-        run: |
-          npx playwright screenshot             --browser=chromium             --viewport-size="390,844"             http://127.0.0.1:8000/index.html             github-io-mobile-390x844.png
+      - name: Serve site and capture desktop/mobile screenshots
+        run: python3 -S scripts/ci_checks.py capture-stagehand-screenshots
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -151,7 +133,7 @@ jobs:
     permissions:
       contents: read
       actions: read
-    uses: myon-bioinformatics/myon-bioinformatics/.github/workflows/reusable-junit-identity.yml@c46a7458fb002ed1967c1f8941bee2e673567d79
+    uses: myon-bioinformatics/myon-bioinformatics/.github/workflows/reusable-junit-identity.yml@main
     with:
       producer-failed: ${{ contains(needs.*.result, 'failure') }}
       expected-reports: '["junit-stagehand-python-py3.15/stagehand-python.xml"]'

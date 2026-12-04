@@ -12,7 +12,7 @@ jobs:
   changes:
     permissions:
       contents: read
-    uses: myon-bioinformatics/myon-bioinformatics/.github/workflows/reusable-change-detection.yml@27dedd9651efc816fa88d8922adb5f242725df69
+    uses: myon-bioinformatics/myon-bioinformatics/.github/workflows/reusable-change-detection.yml@main
 
   docker-contract:
     if: needs.changes.outputs.product_changed == 'true'
@@ -21,64 +21,16 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Build reusable Python and browser environment
         uses: ./.github/actions/html-import-image
       - name: Run offline fixture and desktop/mobile browser tests
-        run: |
-          mkdir -p reports test-results
-          docker run --rm --ipc=host -v "$PWD/reports:/app/reports" -v "$PWD/test-results:/app/test-results" html-import-test
+        run: python3 -S scripts/ci_checks.py run-html-import-docker
       - name: Record apt packages, loaded libraries and image size for a Docker-free setup
         if: always()
         continue-on-error: true
-        run: |
-          mkdir -p reports
-          docker image inspect html-import-test --format '{{.Size}}' > reports/html-import-image-size.txt
-          docker history --no-trunc --format '{{.Size}} {{.CreatedBy}}' html-import-test > reports/html-import-image-layers.txt
-          echo "image size (bytes): $(cat reports/html-import-image-size.txt)"
-          cat reports/html-import-image-layers.txt
-          docker run --rm -i --entrypoint sh -v "$PWD/reports:/app/reports" html-import-test -s <<'SCRIPT'
-          set -eu
-          out="${OUT:-/app/reports}"
-          roots="${ROOTS:-$(ls -d /root/.cache/ms-playwright/*/ 2>/dev/null | tr '\n' ' ')/usr/local/bin/node /opt/tests/bin/python}"
-          mkdir -p "$out"
-          dpkg-query -W -f='${Package}\t${Architecture}\t${Version}\t${Installed-Size}\n' | sort > "$out/html-import-apt-installed.tsv"
-          apt-mark showmanual | sort > "$out/html-import-apt-manual.txt"
-          {
-            echo "node $(node --version)"
-            echo "npm $(npm --version)"
-            echo "python $(python --version 2>&1)"
-            ls /root/.cache/ms-playwright 2>/dev/null || true
-          } > "$out/html-import-runtime.txt"
-          # Shared libraries that node, python and the Playwright browsers load, and the package that owns each file.
-          raw="$out/html-import-apt-linked.raw"
-          : > "$raw"
-          # A Playwright bundle carries its own libraries and its launcher puts their directories on LD_LIBRARY_PATH.
-          # Do the same per bundle, so only libraries that really come from apt are attributed to a package.
-          for unit in $roots; do
-            libs=$(find -L "$unit" -name '*.so*' -type f 2>/dev/null | sed 's#/[^/]*$##' | sort -u | tr '\n' ':')
-            find -L "$unit" -type f 2>/dev/null | while read -r f; do
-              [ "$(od -An -tx1 -N4 "$f" 2>/dev/null | tr -d ' \n')" = 7f454c46 ] || continue
-              LD_LIBRARY_PATH="$libs$(dirname "$f")" ldd "$f" 2>/dev/null | awk -v f="$f" '/=> not found/ {print "NOTFOUND\t" f "\t" $1; next} /=> \// {print "LIB\t" $3}' >> "$raw"
-            done
-          done
-          grep '^NOTFOUND' "$raw" | cut -f2- | sort -u > "$out/html-import-apt-notfound.tsv" || true
-          grep '^LIB' "$raw" | cut -f2 | sort -u | while read -r lib; do
-            path=$(readlink -f "$lib")
-            pkg=$(dpkg-query -S "$path" 2>/dev/null | head -1 | cut -d: -f1)
-            [ -n "$pkg" ] || pkg=$(dpkg-query -S "${path#/usr}" 2>/dev/null | head -1 | cut -d: -f1)
-            printf '%s\t%s\n' "${pkg:-(not from apt)}" "$lib"
-          done | sort > "$out/html-import-apt-linked.tsv"
-          rm -f "$raw"
-          echo "installed packages: $(wc -l < "$out/html-import-apt-installed.tsv")"
-          echo "manually installed: $(wc -l < "$out/html-import-apt-manual.txt")"
-          echo "libraries not found: $(wc -l < "$out/html-import-apt-notfound.tsv")"
-          echo "apt packages that provide a loaded library: $(cut -f1 "$out/html-import-apt-linked.tsv" | sort -u | wc -l)"
-          cut -f1 "$out/html-import-apt-linked.tsv" | sort -u
-          echo "--- manually installed (apt-mark showmanual) ---"
-          cat "$out/html-import-apt-manual.txt"
-          echo "--- libraries ldd could not resolve (binary, library) ---"
-          cat "$out/html-import-apt-notfound.tsv"
-          SCRIPT
+        run: python3 -S scripts/ci_checks.py inspect-html-import-image
       - name: Preserve JUnit and browser screenshots
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

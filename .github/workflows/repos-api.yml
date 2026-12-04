@@ -44,32 +44,18 @@ jobs:
           save-cache: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
           prune-cache: true
 
+      - name: Ensure .nojekyll marker
+        run: touch .nojekyll
       - name: Build api/repos.json
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          touch .nojekyll
-          uv run --locked --only-group catalog python scripts/repos_catalog.py --owner myon-bioinformatics --output api/repos.json --weekly docs/weekly-view.md
+        run: uv run --locked --only-group catalog python scripts/repos_catalog.py --owner myon-bioinformatics --output api/repos.json --weekly docs/weekly-view.md
 
       - name: Commit the refreshed API when it changed
         id: refresh
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          files=(api/repos.json .nojekyll docs/weekly-view.md)
-          if [ -z "$(git status --porcelain -- "${files[@]}")" ]; then
-            exit 0
-          fi
-          base_sha="$(git rev-parse HEAD)"
-          api_changed=false
-          if ! git diff --quiet -- api/repos.json; then api_changed=true; fi
-          message="chore: refresh repos API"
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add "${files[@]}"
-          git commit -m "$message"
-          git push "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:main
-          printf 'api_changed=%s\nbase_sha=%s\ntarget_sha=%s\n' "$api_changed" "$base_sha" "$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+        run: python3 -S scripts/ci_checks.py commit-repos-api
 
       # Optional cached-consumer transport. The published full catalog is unchanged.
       - name: Checkout pinned TalkCompress public entry
@@ -95,16 +81,7 @@ jobs:
         env:
           BASE_SHA: ${{ steps.refresh.outputs.base_sha }}
           TARGET_SHA: ${{ steps.refresh.outputs.target_sha }}
-        run: |
-          git show "$BASE_SHA:api/repos.json" > "$RUNNER_TEMP/repos-before.json"
-          python -S scripts/repos_catalog_delta.py --mode encode \
-            --talkcompress-root .test-deps/TalkCompress \
-            --repository "$GITHUB_REPOSITORY" --base-sha "$BASE_SHA" --target-sha "$TARGET_SHA" \
-            --before "$RUNNER_TEMP/repos-before.json" --input api/repos.json \
-            --output "$RUNNER_TEMP/repos-api-update.json" >> "$GITHUB_STEP_SUMMARY"
-          if [ -f "$RUNNER_TEMP/repos-api-update.json" ]; then
-            echo 'available=true' >> "$GITHUB_OUTPUT"
-          fi
+        run: python3 -S scripts/ci_checks.py prepare-catalog-delta
       - name: Preserve optional catalog delta
         if: steps.delta.outcome == 'success' && steps.delta.outputs.available == 'true'
         continue-on-error: true
