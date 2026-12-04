@@ -9,7 +9,7 @@ This repository owns canonical public data that is shared across the myon-bioinf
 | Person / skills / career | `profile.json` | Human profile facts and curated profile text. Language bars follow [docs/skills.md](skills.md); Domain and Tools & Infra stay self-assessed |
 | Repository facts | `api/repos.json` | Generated GitHub repository metadata, including `pages` (the GitHub Pages root, from `has_pages`); do not hand-edit |
 | Portfolio curation | `projects.json` | Optional descriptions and extra topics for repository presentation (each repository's own Pages carry its guide, verification and GIF demo) |
-| Public service endpoints | `services.json` | GitHub Pages, API/static data, MCP stub, repository and other public URLs |
+| Public service endpoints | `services.json` | Non-derivable public endpoints, including API/static data and tool routes |
 
 ## Ownership rules
 
@@ -29,14 +29,13 @@ Services are grouped by responsibility rather than encoded into flat compound ke
 
 - `services.account`: account/external profile endpoints.
 - `services.portfolio`: endpoints owned by the portfolio repository itself.
-- `services.projects.<repository-name>`: repository-specific endpoints such as repository, Pages, or MCP stub URLs.
+- `services.projects.<repository-name>`: repository-specific non-derivable tool or MCP stub endpoints. Empty groups, repository URLs, repository Pages roots, and duplicate endpoint aliases are not retained.
 
 Allowed `kind` values:
 
 - `external-profile`: an external public profile/account URL.
 - `static-data`: a static JSON/data endpoint published by GitHub Pages.
-- `repository`: the canonical GitHub repository URL; it must match `api/repos.json`.
-- `pages`: a GitHub Pages site for the corresponding repository.
+- `pages`: a distinct published feature route, not the repository's Pages root.
 - `mcp-stub`: a browser-accessible MCP stub/demo endpoint under the corresponding project's Pages path.
 
 Project `pages` and `mcp-stub` entries must map to a repository that exists in `api/repos.json`. The validator also enforces the expected GitHub Pages path prefix so repository renames/removals cannot silently drift.
