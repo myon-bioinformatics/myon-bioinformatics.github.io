@@ -45,7 +45,7 @@ from urllib.parse import urljoin, urlsplit, urlunsplit
 ROOT = Path(__file__).resolve().parents[1]
 ASSET_BASE = 'tools/vendor/web-ui/'
 # 📄 HTML import now shares core.css through the pinned provider's html_import_files contract.
-ASSETS = ('js/navigation.js', 'js/ui.js', 'js/records.js', 'js/current-item.js', 'js/coordinates.js', 'js/async-task.js', 'js/studio-audio.js', 'js/nli-judge.js', 'js/local-model.js')   # 📜 the modules a page or a tool imports
+ASSETS = ('js/navigation.js', 'js/ui.js', 'js/records.js', 'js/current-item.js', 'js/coordinates.js', 'js/async-task.js', 'js/studio-audio.js', 'js/media-timeline.js', 'js/nli-judge.js', 'js/local-model.js')   # 📜 the modules a page or a tool imports
 # 🎨 one sheet per page: the top's core.css (tokens, base, components, modern), the Tools screen's bundle.css (every sheet)
 STYLESHEET_BUNDLES = {'css/bundle.css': 'bundled_css', 'css/core.css': 'core_css'}
 DISTRIBUTION = 'pysaiyanweboo'
@@ -77,6 +77,8 @@ PUBLIC_SOURCE_FILES = (
     'projects.json',
     'site.config.json',
     'tools/vendor/web-ui/LICENSE',
+    'tools/vendor/ironmate/music_plan.mjs',
+    'tools/vendor/ironmate/LICENSE',
 )
 
 # 🧯 the report's current run to the 💬 chat's /triage (Err-o-RoadRunner), on the same screen: the chat takes it from its inbox

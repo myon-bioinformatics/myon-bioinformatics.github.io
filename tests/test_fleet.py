@@ -22,7 +22,9 @@ PARENT_CHROMIUM_PIN = "105f14c58285757b8e70d849a15c8ecbe4108261"
 PARENT_TIMING_PROVIDER_PIN = "7006d9b82560d8fb3b0870cdeb42d7099de2d0b9"  # Parent #507: fleet timing evidence.
 ACCEPTED = {"vendor/fleet_check.py": "eee8c096fc753465a5d5a26264e64c12e555638f",   # 📜 check_no_vendor_package_imports (parent #414)
             "vendor/cli_args.py": "55d8d0bfe699869c2439ff9ca86abfd3aa879846",
-            "vendor/cli_args-LICENSE": "55d8d0bfe699869c2439ff9ca86abfd3aa879846"}
+            "vendor/cli_args-LICENSE": "55d8d0bfe699869c2439ff9ca86abfd3aa879846",
+            "tools/vendor/ironmate/music_plan.mjs": "a62cbbc1ea694f1ab2850d37579a0ceb5d7f31ca",
+            "tools/vendor/ironmate/LICENSE": "a62cbbc1ea694f1ab2850d37579a0ceb5d7f31ca"}
 
 
 def test_vendor_lock_matches_checked_in_bytes_and_accepted_commits():
@@ -91,7 +93,8 @@ def test_portfolio_ci_selects_only_mapped_suites_and_keeps_the_python_baseline()
     assert prepare("false", '["smoke"]') == (["tests/test_fleet.py"], set(), False)
     assert prepare("false", '["flow","studio"]') == (
         ["tests/test_fleet.py", "tests/test_flow_lab.py", "tests/test_repo_operations.py",
-         "tests/test_site.py::test_flow_lab_shows_every_ffss_scene_and_every_dragowing_figure"], {"flow", "studio"}, False,
+         "tests/test_site.py::test_flow_lab_shows_every_ffss_scene_and_every_dragowing_figure",
+         "tests/test_publish_composition.py"], {"flow", "studio"}, False,
     )
     for run_all, suites in (("true", '["flow"]'), ("", ""), ("false", ""), ("false", "[]"), ("false", '["unknown"]')):
         assert prepare(run_all, suites) == (["tests"], {"flow", "front", "studio", "world"}, True)
@@ -135,7 +138,10 @@ class ScriptsDescribeThemselves(unittest.TestCase):
         listed = subprocess.run(['git', 'ls-files', '--cached', '--', '*.js', '*.mjs', '*.cjs'], cwd=ROOT, capture_output=True, text=True)
         if listed.returncode:
             self.skipTest('needs the git checkout')
-        self.assertEqual(listed.stdout.split(), [])
+        # Only the exact vendor-locked Ironmate module is exempt; no Portfolio-authored JS.
+        rows = fleet.check_lock(ROOT, commits=ACCEPTED)
+        self.assertIn('tools/vendor/ironmate/music_plan.mjs', rows)
+        self.assertEqual(listed.stdout.split(), ['tools/vendor/ironmate/music_plan.mjs'])
 
     def test_no_top_level_vendor_package_imports(self):
         # 📦 vendored modules load by path under a repo-unique name (cli_args README: Loading a vendored copy)

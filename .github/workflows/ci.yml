@@ -43,7 +43,7 @@ jobs:
           "guides": ["tests/test_osaka_guide.py", "tests/test_world_education.py", "tests/test_world_tokyo.py"],
           "listen": ["scripts/listen_lab.py", "vendor/seqlib/__init__.py", "vendor/seqlib/wave.py", "vendor/seqlib/result_summary.py", "vendor/seqlib/signal.py", "tests/test_listen_lab.py", "vendor/dragowing/dragowing.py", "vendor/dragowing/vendor/tools/stdlib_min/plotly_min.py"],
           "smoke": ["AGENTS.md", "CLAUDE.md", "tests/test_fleet.py"],
-          "studio": ["scripts/publish_slide_studio.py", "tests/studio_routes_browser.py"],
+          "studio": ["scripts/publish_slide_studio.py", "scripts/publish_composition.py", "tests/test_publish_composition.py", "tests/studio_routes_browser.py"],
           "tooling": ["scripts/stagehand_tooling_meta.py", "tests/test_tooling.py"],
           "world": ["tests/test_world.py", "tests/world_browser.py"]
         }

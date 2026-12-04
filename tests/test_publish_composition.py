@@ -33,6 +33,12 @@ class CompositionMountTests(unittest.TestCase):
         self.assertNotIn(b'workbench-shell', doc)                               # nothing of the Slide Studio is read
         self.assertNotIn(b'model.js', doc)
         self.assertFalse(music.attach_music_view(self.panels))                 # mounted once
+        self.assertEqual(doc.count(b'id="song-timeline"'), 1)
+        self.assertIn(b'id="song-timeline" hidden', doc)
+        self.assertIn('web-ui/js/media-timeline.js', music.audition_js())
+        self.assertIn('from "../vendor/ironmate/music_plan.mjs"', music.audition_js())
+        self.assertEqual(music.audition_js().count('createAudioPlayer('), 1)
+        self.assertNotIn('requestAnimationFrame(', music.audition_js())
 
     def test_the_composer_mounts_without_a_slide_studio(self):
         del self.panels[SLIDES]
