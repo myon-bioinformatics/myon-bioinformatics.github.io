@@ -590,12 +590,19 @@ def test_publish_checks_the_staged_music_view_has_its_player_and_song_model(tmp_
     for name in ('tools/vendor/web-ui/js/studio-audio.js', PLAYER):
         (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
         (tmp_path / name).write_text('', encoding='utf-8')
+    with pytest.raises(ValueError, match=r'media-timeline\.js'):
+        publish(tmp_path)
+    (tmp_path / 'tools/vendor/web-ui/js/media-timeline.js').write_text('', encoding='utf-8')
+    with pytest.raises(ValueError, match=r'music_plan\.mjs'):
+        publish(tmp_path)
+    for name in ('tools/vendor/ironmate/music_plan.mjs', 'tools/vendor/ironmate/LICENSE'):
+        (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / name).write_text('', encoding='utf-8')
     assert PLAYER == 'tools/listen/audition.mjs' and publish(tmp_path) is True
 
 
-def test_the_composer_mounts_in_the_music_view_with_pswbs_song_model():
-    """🎵 The song model is PySaiyanWeBoo's (studio-audio.js arrangeSong / planSong, in the pinned build): the player imports it,
-    and no Slide Studio page is needed."""
+def test_the_composer_mounts_with_ironmate_plan_and_pswb_player():
+    """🎵 Ironmate owns note planning; PSWB owns playback. No Slide Studio page is needed."""
     import pysaiyanweboo as ui
     from scripts.publish_composition import attach_music_view, audition_js
 
@@ -608,8 +615,9 @@ def test_the_composer_mounts_in_the_music_view_with_pswbs_song_model():
     assert b'model.js' not in lab and b'workbench-shell' not in lab and b'data-ui-draft="portfolio-song-lyrics"' in lab
     assert not attach_music_view(panels)
     player = audition_js()
-    assert 'import {arrangeSong, audioPlan, createAudioPlayer, planSong} from "../vendor/web-ui/js/studio-audio.js";' in player
+    assert 'import {arrangeSong, audioPlan, planSong} from "../vendor/ironmate/music_plan.mjs";' in player
+    assert 'import {createAudioPlayer} from "../vendor/web-ui/js/studio-audio.js";' in player
     assert 'IronmateComposition' not in player
-    source = ui.js_source('studio-audio.js')
-    assert all(f'export function {name}(' in source for name in ('arrangeSong', 'planSong', 'audioPlan', 'createAudioPlayer'))
-    assert [part['name'] for part in ui.song_arrangement('A = I\nB = V', 'B A B')] == ['B', 'A', 'B']
+    source = (ROOT / 'tools/vendor/ironmate/music_plan.mjs').read_text(encoding='utf-8')
+    assert all(f'export function {name}(' in source for name in ('arrangeSong', 'planSong', 'audioPlan'))
+    assert 'export function createAudioPlayer(' in ui.js_source('studio-audio.js')

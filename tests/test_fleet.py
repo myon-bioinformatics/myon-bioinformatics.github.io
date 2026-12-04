@@ -22,7 +22,9 @@ PARENT_CHROMIUM_PIN = "105f14c58285757b8e70d849a15c8ecbe4108261"
 PARENT_TIMING_PROVIDER_PIN = "7006d9b82560d8fb3b0870cdeb42d7099de2d0b9"  # Parent #507: fleet timing evidence.
 ACCEPTED = {"vendor/fleet_check.py": "eee8c096fc753465a5d5a26264e64c12e555638f",   # 📜 check_no_vendor_package_imports (parent #414)
             "vendor/cli_args.py": "55d8d0bfe699869c2439ff9ca86abfd3aa879846",
-            "vendor/cli_args-LICENSE": "55d8d0bfe699869c2439ff9ca86abfd3aa879846"}
+            "vendor/cli_args-LICENSE": "55d8d0bfe699869c2439ff9ca86abfd3aa879846",
+            "tools/vendor/ironmate/music_plan.mjs": "a62cbbc1ea694f1ab2850d37579a0ceb5d7f31ca",
+            "tools/vendor/ironmate/LICENSE": "a62cbbc1ea694f1ab2850d37579a0ceb5d7f31ca"}
 
 
 def test_vendor_lock_matches_checked_in_bytes_and_accepted_commits():
@@ -55,6 +57,7 @@ def test_parent_workflow_references_use_reviewed_rollout_commit():
     lint = fleet.workflow_job(ROOT, "actionlint", "ci.yml")
     assert "needs.changes.result != 'success'" in lint
     assert "needs.changes.outputs.workflow_changed != 'false'" in lint
+    assert "enforce-rfp: true" in lint
 
 
 def test_portfolio_ci_selects_only_mapped_suites_and_keeps_the_python_baseline():
@@ -63,10 +66,23 @@ def test_portfolio_ci_selects_only_mapped_suites_and_keeps_the_python_baseline()
     mapping = json.loads(changes.split("suite_paths: >-", 1)[1])
     static = fleet.workflow_job(ROOT, "static", setup="astral-sh/setup-uv@", inputs=('python-version: "3.15"',))
     assert "needs: changes" in static and "if: ${{ !cancelled() }}" in static
-    assert "--junitxml=reports/portal.xml" in static
+    assert "python -S .github/scripts/test-plan.py --run-static --junitxml=reports/portal.xml" in static
 
     plan = runpy.run_path(str(ROOT / ".github/scripts/test-plan.py"))
     prepare = plan["test_plan"]
+    from unittest.mock import patch
+    from types import SimpleNamespace
+
+    with patch.object(plan["subprocess"], "run", return_value=SimpleNamespace(returncode=7)) as run:
+        targets, _, _ = prepare("false", '["smoke"]')
+        assert plan["run_static"](targets, "reports/portal.xml") == 7
+        run.assert_called_once_with(
+            ["uv", "run", "--locked", "--only-group", "test", "python", "-m", "pytest",
+             "tests/test_fleet.py", "--junitxml=reports/portal.xml"], check=False)
+        for invalid in ([], ["--collect-only"], ["tests", "tests/test_fleet.py"]):
+            with unittest.TestCase().assertRaises(ValueError):
+                plan["run_static"](invalid, "reports/portal.xml")
+        assert run.call_count == 1
     for suite, paths in mapping.items():
         assert all((ROOT / path).is_file() for path in paths)
         targets, browser, full = prepare("false", json.dumps([suite]))
@@ -77,7 +93,8 @@ def test_portfolio_ci_selects_only_mapped_suites_and_keeps_the_python_baseline()
     assert prepare("false", '["smoke"]') == (["tests/test_fleet.py"], set(), False)
     assert prepare("false", '["flow","studio"]') == (
         ["tests/test_fleet.py", "tests/test_flow_lab.py", "tests/test_repo_operations.py",
-         "tests/test_site.py::test_flow_lab_shows_every_ffss_scene_and_every_dragowing_figure"], {"flow", "studio"}, False,
+         "tests/test_site.py::test_flow_lab_shows_every_ffss_scene_and_every_dragowing_figure",
+         "tests/test_publish_composition.py"], {"flow", "studio"}, False,
     )
     for run_all, suites in (("true", '["flow"]'), ("", ""), ("false", ""), ("false", "[]"), ("false", '["unknown"]')):
         assert prepare(run_all, suites) == (["tests"], {"flow", "front", "studio", "world"}, True)
@@ -121,7 +138,10 @@ class ScriptsDescribeThemselves(unittest.TestCase):
         listed = subprocess.run(['git', 'ls-files', '--cached', '--', '*.js', '*.mjs', '*.cjs'], cwd=ROOT, capture_output=True, text=True)
         if listed.returncode:
             self.skipTest('needs the git checkout')
-        self.assertEqual(listed.stdout.split(), [])
+        # Only the exact vendor-locked Ironmate module is exempt; no Portfolio-authored JS.
+        rows = fleet.check_lock(ROOT, commits=ACCEPTED)
+        self.assertIn('tools/vendor/ironmate/music_plan.mjs', rows)
+        self.assertEqual(listed.stdout.split(), ['tools/vendor/ironmate/music_plan.mjs'])
 
     def test_no_top_level_vendor_package_imports(self):
         # 📦 vendored modules load by path under a repo-unique name (cli_args README: Loading a vendored copy)
@@ -144,3 +164,21 @@ def test_shared_failure_handoff_preserves_pin_and_producer_outcomes():
         assert f"uses: {fleet.PARENT}/.github/workflows/reusable-junit-identity.yml@{PARENT_HANDOFF_PIN}" in collector
         assert "contents: read" in collector and "actions: read" in collector
         assert ": write" not in collector
+
+
+def test_html_import_has_one_published_acceptance_owner():
+    workflows = ROOT / ".github/workflows"
+    local = (workflows / "html-import.yml").read_text(encoding="utf-8")
+    published = (workflows / "html-import-published.yml").read_text(encoding="utf-8")
+    assert "HTML_TOOL_BASE_URL" not in local
+    assert "html-import-browser-local.xml" not in local
+    assert "Run offline fixture and desktop/mobile browser tests" in local
+    assert "html-import-test" in local
+    assert "workflow_run:" in published
+    assert "workflows: [Pages]" in published
+    assert "github.event.workflow_run.conclusion == 'success'" in published
+    assert "HTML_TOOL_BASE_URL: https://myon-bioinformatics.github.io" in published
+    assert "reports/html-import-browser.xml" in published
+    for workflow in (local, published):
+        assert "runs-on: ubuntu-24.04" in workflow
+        assert "uses: ./.github/actions/html-import-image" in workflow

@@ -37,7 +37,6 @@ import shutil
 import subprocess
 import sys
 import tempfile
-from itertools import groupby
 from pathlib import Path
 from types import ModuleType
 import posixpath
@@ -46,7 +45,7 @@ from urllib.parse import urljoin, urlsplit, urlunsplit
 ROOT = Path(__file__).resolve().parents[1]
 ASSET_BASE = 'tools/vendor/web-ui/'
 # 📄 HTML import now shares core.css through the pinned provider's html_import_files contract.
-ASSETS = ('js/navigation.js', 'js/ui.js', 'js/records.js', 'js/current-item.js', 'js/coordinates.js', 'js/async-task.js', 'js/studio-audio.js', 'js/nli-judge.js', 'js/local-model.js')   # 📜 the modules a page or a tool imports
+ASSETS = ('js/navigation.js', 'js/ui.js', 'js/records.js', 'js/current-item.js', 'js/coordinates.js', 'js/async-task.js', 'js/studio-audio.js', 'js/media-timeline.js', 'js/nli-judge.js', 'js/local-model.js')   # 📜 the modules a page or a tool imports
 # 🎨 one sheet per page: the top's core.css (tokens, base, components, modern), the Tools screen's bundle.css (every sheet)
 STYLESHEET_BUNDLES = {'css/bundle.css': 'bundled_css', 'css/core.css': 'core_css'}
 DISTRIBUTION = 'pysaiyanweboo'
@@ -78,6 +77,8 @@ PUBLIC_SOURCE_FILES = (
     'projects.json',
     'site.config.json',
     'tools/vendor/web-ui/LICENSE',
+    'tools/vendor/ironmate/music_plan.mjs',
+    'tools/vendor/ironmate/LICENSE',
 )
 
 # 🧯 the report's current run to the 💬 chat's /triage (Err-o-RoadRunner), on the same screen: the chat takes it from its inbox
@@ -921,15 +922,15 @@ def map_membership_figure(view: dict, drawing) -> dict:
     sides = {role: sorted({edge['target'] for edge in view['edges'] if edge['roles'][role]},
                           key=lambda node: (labels[node].casefold(), node))
              for role in ('source', 'target')}
-    columns = [('source', sides['source'], -1, '#8763c4', 9),
-               ('topic', view['spine'], 0, '#8245c4', 18),
-               ('target', sides['target'], 1, '#299bbd', 9)]
+    columns = [('source', sides['source'], -1, '#8763c4'),
+               ('topic', view['spine'], 0, '#8245c4'),
+               ('target', sides['target'], 1, '#299bbd')]
     lanes = {role: [role + ':' + member for member in members]
-             for role, members, _, _, _ in columns}
+             for role, members, _, _ in columns}
     names = {role + ':' + member: labels[member]
-             for role, members, _, _, _ in columns for member in members}
+             for role, members, _, _ in columns for member in members}
     positions = drawing.graph_lane_positions(
-        list(lanes.values()), x_coordinates=[x for _, _, x, _, _ in columns])
+        list(lanes.values()), x_coordinates=[x for _, _, x, _ in columns])
     # Ask DRAgoWing to route all memberships together, preserving their order.
     # ONTO compacts statement IDs per (topic, participant, role); no new links.
     memberships = [(edge, role, color) for edge in view['edges']
@@ -937,36 +938,29 @@ def map_membership_figure(view: dict, drawing) -> dict:
                    if edge['roles'][role]]
     edges = [(role + ':' + edge['target'], 'topic:' + edge['source'])
              for edge, role, _ in memberships]
-    figure = drawing.graph_figure(list(positions), edges, positions=positions,
-                                  title='提供元 — 関連する概念 — 利用先')
-    line = figure['data'][0]
-    # The Plotly gap contract separates paths. Only package the returned
-    # coordinates for per-membership color and provenance; never route here.
-    segments = (list(points) for gap, points in groupby(
-        zip(line['x'], line['y'], strict=True), key=lambda p: p == (None, None))
-        if not gap)
-    traces = []
-    for (edge, role, color), segment in zip(memberships, segments, strict=True):
-        x, y = map(list, zip(*segment, strict=True))
-        traces.append({**line, 'x': x, 'y': y, 'line': {'color': color, 'width': 1},
-                       'meta': {'topic': edge['source'], 'participant': edge['target'],
-                                'role': role, 'statements': edge['roles'][role]}})
-    for role, _, _, color, size in columns:
-        members = lanes[role]
-        if not members:
-            continue
-        marker = drawing.graph_figure(members, [], positions=positions,
-                                      node_labels={member: names[member] for member in members})['data'][1]
-        marker['marker'].update(color=color, size=size)
-        marker['meta'] = {'role': role, 'display_ids': members}
-        traces.append(marker)
+    figure = drawing.graph_figure(
+        list(positions), edges, positions=positions, node_labels=names,
+        node_colors=[color for _, members, _, color in columns for _ in members],
+        edge_colors=[color for _, _, color in memberships],
+        title='提供元 — 関連する概念 — 利用先')
+    for trace in figure['data']:
+        if trace.get('ids'):
+            trace['marker']['size'] = 12
+        elif trace.get('mode') == 'lines':
+            trace['line']['width'] = 1
+            meta = trace['meta']
+            meta['memberships'] = [
+                {'topic': edge['source'], 'participant': edge['target'],
+                 'role': role, 'statements': edge['roles'][role]}
+                for i in meta.get('edge_indices', [])
+                for edge, role, _ in (memberships[i],)]
     # Use the existing Plotly layout contract. Width/height only determine the
     # publication's image, never how many relations exist.
     layout = figure['layout']
-    layout.update(width=1280, height=max(560, 48 * max(len(m) for _, m, _, _, _ in columns) + 100),
+    layout.update(width=1280, height=max(560, 48 * max(len(m) for _, m, _, _ in columns) + 100),
                   xaxis={'visible': False, 'range': [-1.38, 1.38]},
                   yaxis={'visible': False, 'range': [-.04, 1.04]})
-    return {'data': traces, 'layout': layout}
+    return figure
 
 
 def record_map(output: Path, root: Path = ROOT, *, head=_ls_remote, raw=_raw, operations=True) -> list[str]:

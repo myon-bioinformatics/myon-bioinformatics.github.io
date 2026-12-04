@@ -1,5 +1,5 @@
 """🎵 The music studio's composer: its editor and Tone.js player, mounted in the listen panel (tools/#listen, #composition).
-The song model (parts → order → notes) and the player are PySaiyanWeBoo's studio-audio.js."""
+The song model (parts → order → notes) is Ironmate's music_plan.mjs; playback and timeline are PySaiyanWeBoo's."""
 import argparse
 from pathlib import Path
 
@@ -19,6 +19,8 @@ EDITOR_HTML = """<section id="composition" class="ui-panel" data-music-editor da
     <button class="ui-button" id="song-stop">■ 停止</button>
   </div>
   <p class="ui-status" id="song-status" role="status"></p>
+  <div id="song-timeline" hidden></div>
+  <p class="ui-status" id="song-timeline-status" hidden></p>
   <h3>曲順とコード進行</h3>
   <label class="ui-field">歌詞<textarea class="ui-input" id="song-lyrics" data-ui-draft="portfolio-song-lyrics" rows="4"></textarea></label>
   <label class="ui-field">パート別コード進行（パート名 = ローマ数字）<textarea class="ui-input" id="song-parts" data-ui-draft="portfolio-song-parts" rows="3">Aメロ = I V vi IV
@@ -39,29 +41,64 @@ def audition_js() -> str:
     the first play gesture. Written here, in Python, as the site's other scripts are (no .mjs in the repository)."""
     return r"""import {setCurrentItem} from "../vendor/web-ui/js/current-item.js";
 import "../vendor/web-ui/js/records.js";
-import {arrangeSong, audioPlan, createAudioPlayer, planSong} from "../vendor/web-ui/js/studio-audio.js";
+import {arrangeSong, audioPlan, planSong} from "../vendor/ironmate/music_plan.mjs";
+import {createAudioPlayer} from "../vendor/web-ui/js/studio-audio.js";
+import {createMediaTimeline, mediaAudioTrack, mediaDurationUs, mediaSpanTrack, secondsToMediaUs} from "../vendor/web-ui/js/media-timeline.js";
 
 // PSWB's one player plays the notes the editor hands it (seconds), loads Tone on the first play gesture, and says
 // where it is and when the last note ends; this page only turns that into words and the lit part.
 let report = () => {};
-let position;
+let position, active;
+const timelineHost = document.getElementById("song-timeline");
+const timelineStatus = document.getElementById("song-timeline-status");
+const timeline = timelineHost && createMediaTimeline(timelineHost);
 const player = createAudioPlayer(() => import("../vendor/tone-studio.min.js"), undefined, 4000, {
-  position: elapsed => position?.(elapsed),
+  position: elapsed => {
+    timeline?.position(elapsed === null ? null : secondsToMediaUs(elapsed));
+    position?.(elapsed);
+  },
   end: () => report("試聴が終わりました。"),
 }, {gateRatio: 1}); // The editor's duration already includes its articulation; keep it unchanged.
-const stop = () => player.stop();
+const stop = () => {
+  player.stop();
+  timeline?.position(null); // also resets a play cancelled before the player starts watching
+  active = null;
+  position = undefined;
+};
 document.addEventListener("studio-audio-stop", stop);
 window.addEventListener("pagehide", stop);
 document.addEventListener("studio-audio-play", async ({detail}) => {
   stop();
   ({report, position} = detail);
-  const said = report;
+  const said = report, request = {};
+  active = request;
+  timeline?.clear();
+  if (timelineStatus) timelineStatus.hidden = true;
   try {
-    const count = await player.play(detail.notes.map(note => ({
-      note: note.pitch ?? note.hz, start_us: note.start * 1e6, duration_us: note.duration * 1e6,
-    })));
-    if (count) said(count + "音を再生します。");
+    // Both the player and the display consume this one integer-microsecond plan.
+    const plan = detail.notes.map(note => ({
+      note: note.pitch ?? note.hz, start_us: secondsToMediaUs(note.start), duration_us: secondsToMediaUs(note.duration),
+    }));
+    if (timeline) {
+      try {
+        const tracks = [mediaAudioTrack(plan)];
+        const duration = mediaDurationUs(tracks);
+        if (detail.sections) tracks.unshift(mediaSpanTrack(detail.sections.labels, detail.sections.starts_us,
+          duration, {label: "曲順"}));
+        timeline.render(tracks, duration, {label: "試聴タイムライン"});
+      } catch (error) {
+        // A display-only bound (e.g. overlap or a long section label) must not prevent an existing playable score.
+        timeline.clear();
+        if (timelineStatus) {
+          timelineStatus.textContent = "タイムラインを表示できません: " + error.message;
+          timelineStatus.hidden = false;
+        }
+      }
+    }
+    const count = await player.play(plan);
+    if (active === request && count) said(count + "音を再生します。");
   } catch (error) {
+    if (active !== request) return; // a cancelled audition cannot overwrite its successor's status
     stop();
     said(error.message === "audio start timeout"
       ? "音源の起動がタイムアウトしました。"
@@ -123,10 +160,12 @@ if (document.querySelector("[data-music-editor]")) {
       const key = $("song-key").value;
       const bpm = Number($("song-bpm").value);
       const {notes, starts} = planSong(parts, key, bpm);
+      const starts_us = starts.map(secondsToMediaUs);
       document.dispatchEvent(new CustomEvent("studio-audio-play", { detail: {
         notes,
+        sections: {labels: parts.map(part => part.name), starts_us},
         report: text => { $("song-status").textContent = text; },
-        position: elapsed => setCurrentItem(songSections, elapsed === null ? null : starts.findLastIndex(start => start <= elapsed)),
+        position: elapsed => setCurrentItem(songSections, elapsed === null ? null : starts_us.findLastIndex(start => start <= secondsToMediaUs(elapsed))),
       } }));
     } catch (err) { $("song-status").textContent = err.message; }
   };
@@ -135,7 +174,7 @@ if (document.querySelector("[data-music-editor]")) {
 
 def attach_music_view(panels):
     """Mount the composer in the music view (``tools/#listen``); False when that view is not staged or the composer is already
-    there. No other tool's page is read: the model and the player come with PySaiyanWeBoo's modules."""
+    there. No other tool's page is read: the model comes from Ironmate and the player from PySaiyanWeBoo."""
     music = "tools/#listen"
     lab, owner = panels.get(music, (None, None))
     # The original listen panel remains after mounting; use the mounted editor as the repeat-call guard.
@@ -155,8 +194,11 @@ def publish(site):
     if 'data-music-editor data-ui-records>' not in (shell.read_text(encoding="utf-8") if shell.is_file() else ""):
         print("⏸ 🎵 the composer is not staged (no listen panel in this build)")
         return False
-    if not (site / PLAYER).is_file() or not (site / "tools/vendor/web-ui/js/studio-audio.js").is_file():
-        raise ValueError("The staged music view needs its player and PySaiyanWeBoo's studio-audio.js")
+    required = (PLAYER, "tools/vendor/web-ui/js/studio-audio.js", "tools/vendor/web-ui/js/media-timeline.js",
+                "tools/vendor/ironmate/music_plan.mjs", "tools/vendor/ironmate/LICENSE")
+    for asset in required:
+        if not (site / asset).is_file():
+            raise ValueError(f"The staged music view needs its player asset: {asset}")
     return True
 
 

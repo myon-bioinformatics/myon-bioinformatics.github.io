@@ -656,7 +656,14 @@ def test_tone_composer_preserves_note_gates_rests_and_audio_clock():
         melody = page.evaluate("audioTiming.calls")
         assert [call["duration"] for call in melody] == [0.25, 0.25]
         assert melody[1]["time"] - melody[0]["time"] == pytest.approx(0.25)
+        timeline = editor.locator("[data-ui-media-timeline]")
+        expect(timeline).to_have_attribute("data-duration-us", "500000")
+        assert timeline.locator("[data-track=audio] .ui-media-clip").evaluate_all(
+            "nodes => nodes.map(n => [n.textContent, n.dataset.startUs, n.dataset.durationUs])") == [
+                ["A4", "0", "250000"], ["C5", "250000", "250000"]]
+        assert timeline.locator("[data-track=audio] .ui-media-lane").evaluate("el => getComputedStyle(el).position") == "relative"
         editor.locator("#song-stop").click()
+        expect(timeline).to_have_attribute("data-position-us", "0")
 
         page.evaluate("audioTiming.calls = []")
         editor.locator("#song-parts").fill("A = I\nB = V")
@@ -667,7 +674,40 @@ def test_tone_composer_preserves_note_gates_rests_and_audio_clock():
         assert [call["duration"] for call in arrangement] == pytest.approx([0.2125] * 9)
         assert [call["time"] - arrangement[0]["time"] for call in arrangement] == pytest.approx(
             [index * 0.25 for index in range(9)])
+        sections = timeline.locator("[data-track=sections] .ui-media-clip")
+        assert sections.evaluate_all("nodes => nodes.map(n => [n.textContent, n.dataset.startUs])") == [
+            ["B", "0"], ["A", "750000"], ["B", "1500000"]]
+        expect(timeline).to_have_attribute("data-duration-us", "2212500")
         editor.locator("#song-stop").click()
+        expect(editor.locator("#song-sections [aria-current]")).to_have_count(0)
+        expect(timeline).to_have_attribute("data-position-us", "0")
+
+        # A new audition takes the current BPM and order; no stale clip or position survives.
+        editor.locator("#song-bpm").fill("90")
+        editor.locator("#song-order").fill("A B A")
+        page.evaluate("audioTiming.calls = []")
+        page.evaluate("""() => {
+          const host = document.getElementById('song-timeline');
+          window.timelinePositions = [];
+          const observer = new MutationObserver(records => {
+            for (const r of records) if (r.target.matches('[data-ui-media-timeline]'))
+              window.timelinePositions.push(Number(r.target.dataset.positionUs));
+          });
+          observer.observe(host, {subtree:true, attributes:true, attributeFilter:['data-position-us']});
+        }""")
+        editor.locator("#song-play").click()
+        expect(editor.locator("#song-status")).to_have_text("9音を再生します。")
+        expect(timeline).to_have_attribute("data-duration-us", "2950000")
+        assert sections.evaluate_all("nodes => nodes.map(n => [n.textContent, n.dataset.startUs])") == [
+            ["A", "0"], ["B", "1000000"], ["A", "2000000"]]
+        assert timeline.locator("[data-track=audio] .ui-media-clip").nth(1).get_attribute("data-start-us") == "333333"
+        assert timeline.locator("[data-track=audio] .ui-media-clip").nth(1).get_attribute("data-duration-us") == "283333"
+        calls = page.evaluate("audioTiming.calls")
+        assert [c["duration"] for c in calls] == pytest.approx([0.283333] * 9)
+        assert calls[1]["time"] - calls[0]["time"] == pytest.approx(0.333333)
+        page.wait_for_function("timelinePositions.some(p => p > 0)")
+        editor.locator("#song-stop").click()
+        expect(timeline).to_have_attribute("data-position-us", "0")
         expect(editor.locator("#song-sections [aria-current]")).to_have_count(0)
 
         # Rests are unoccupied timeline intervals, not note tokens. The 1.5 s gap also
@@ -690,6 +730,12 @@ def test_tone_composer_preserves_note_gates_rests_and_audio_clock():
           }}));
         }""", notes)
         page.wait_for_function("audioTiming.reports.some(x => x.text === '試聴が終わりました。')", timeout=6000)
+        expect(timeline).to_have_attribute("data-duration-us", "2212500")
+        expect(timeline).to_have_attribute("data-position-us", "0")
+        assert timeline.locator("[data-track=audio] .ui-media-clip").evaluate_all(
+            "nodes => nodes.map(n => [n.dataset.startUs, n.dataset.durationUs])") == [
+                ["250000", "250000"], ["2000000", "212500"]]
+        expect(timeline.locator("[data-track=sections]")).to_have_count(0)
         # Let another two paint frames run: completion must remain a single notification.
         page.evaluate("() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))")
         observed = page.evaluate("""() => {
