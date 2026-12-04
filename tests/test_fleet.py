@@ -23,8 +23,8 @@ PARENT_TIMING_PROVIDER_PIN = "7006d9b82560d8fb3b0870cdeb42d7099de2d0b9"  # Paren
 ACCEPTED = {"vendor/fleet_check.py": "eee8c096fc753465a5d5a26264e64c12e555638f",   # 📜 check_no_vendor_package_imports (parent #414)
             "vendor/cli_args.py": "55d8d0bfe699869c2439ff9ca86abfd3aa879846",
             "vendor/cli_args-LICENSE": "55d8d0bfe699869c2439ff9ca86abfd3aa879846",
-            "tools/vendor/ironmate/music_plan.mjs": "a62cbbc1ea694f1ab2850d37579a0ceb5d7f31ca",
-            "tools/vendor/ironmate/LICENSE": "a62cbbc1ea694f1ab2850d37579a0ceb5d7f31ca"}
+            "tools/vendor/ironmate/music_plan.mjs": "eaf3afe4e65ec372456d66d2c7e5aa4f9c22a15b",
+            "tools/vendor/ironmate/LICENSE": "eaf3afe4e65ec372456d66d2c7e5aa4f9c22a15b"}
 
 
 def test_vendor_lock_matches_checked_in_bytes_and_accepted_commits():

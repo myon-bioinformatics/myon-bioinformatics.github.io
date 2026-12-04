@@ -720,6 +720,18 @@ def test_tone_composer_preserves_note_gates_rests_and_audio_clock():
         expect(timeline).to_have_attribute("data-position-us", "0")
         expect(editor.locator("#song-sections [aria-current]")).to_have_count(0)
 
+        # 256 BPM has an exact half-microsecond boundary; the provider rounds the absolute start.
+        editor.locator("#song-bpm").fill("256")
+        page.evaluate("audioTiming.calls = []")
+        editor.locator("#song-play").click()
+        expect(editor.locator("#song-status")).to_have_text("9音を再生します。")
+        expect(timeline).to_have_attribute("data-duration-us", "1037109")
+        assert sections.evaluate_all("nodes => nodes.map(n => [n.textContent, n.dataset.startUs])") == [
+            ["A", "0"], ["B", "351563"], ["A", "703125"]]
+        assert [call["duration"] for call in page.evaluate("audioTiming.calls")] == pytest.approx([0.099609] * 9)
+        editor.locator("#song-stop").click()
+        expect(timeline).to_have_attribute("data-position-us", "0")
+
         # Rests are unoccupied timeline intervals, not note tokens. The 1.5 s gap also
         # leaves room for Tone's release envelope before checking actual silence.
         notes = [{"note": "A4", "start_us": 250000, "duration_us": 250000},

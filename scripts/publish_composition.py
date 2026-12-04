@@ -155,11 +155,7 @@ if (document.querySelector("[data-music-editor]")) {
     try {
       const key = $("song-key").value;
       const bpm = Number($("song-bpm").value);
-      const {notes: score, starts} = planSong(parts, key, bpm);
-      const notes = score.map(note => ({
-        note: note.hz, start_us: secondsToMediaUs(note.start), duration_us: secondsToMediaUs(note.duration),
-      }));
-      const starts_us = starts.map(secondsToMediaUs);
+      const {notes, starts_us} = planSong(parts, key, bpm);
       document.dispatchEvent(new CustomEvent("studio-audio-play", { detail: {
         notes,
         sections: {labels: parts.map(part => part.name), starts_us},
