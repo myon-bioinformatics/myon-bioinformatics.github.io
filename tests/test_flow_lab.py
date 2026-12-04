@@ -731,8 +731,7 @@ def test_repo_map_uses_real_onto_memberships_and_dragowing_layers(tmp_path, monk
     def record_graph(nodes, edges, *args, **kwargs):
         edges = list(edges)
         figure = graph_figure(nodes, edges, *args, **kwargs)
-        if edges:
-            graph_calls.append((edges, figure["data"][0]))
+        graph_calls.append((edges, figure))
         return figure
 
     lane_calls = []
@@ -751,37 +750,35 @@ def test_repo_map_uses_real_onto_memberships_and_dragowing_layers(tmp_path, monk
     assert len(graph_calls) == 1
     assert graph_calls[0][0] == expected_edges
     routed = graph_calls[0][1]
+    assert spec is routed
     lines = [tr for tr in spec["data"] if tr["mode"] == "lines"]
-    marks = {tr["meta"]["role"]: tr for tr in spec["data"] if tr["mode"] == "markers+text"}
-    assert len(lines) == sum(bool(refs) for e in view["edges"] for refs in e["roles"].values())
-    assert all(tr["x"] in ([-1, 0], [1, 0]) and len(tr["y"]) == 2 for tr in lines)
-    assert set(marks) == {"source", "topic", "target"}
-    for role, x in (("source", -1), ("topic", 0), ("target", 1)):
-        assert set(marks[role]["x"]) == {x}
-    assert "source:" + cli in marks["source"]["meta"]["display_ids"]
-    assert "target:" + cli in marks["target"]["meta"]["display_ids"]
-    positions = {node: (x, y) for tr in marks.values()
-                 for node, x, y in zip(tr["meta"]["display_ids"], tr["x"], tr["y"], strict=True)}
-    cursor = 0
-    for tr, (source, target) in zip(lines, expected_edges, strict=True):
+    marks = next(tr for tr in spec["data"] if tr["mode"] == "markers+text")
+    assert len(lines) == 2
+    positions = dict(zip(marks["ids"], zip(marks["x"], marks["y"], strict=True), strict=True))
+    assert "source:" + cli in positions and "target:" + cli in positions
+    assert {role: {xy[0] for node, xy in positions.items() if node.startswith(role + ":")}
+            for role in ("source", "topic", "target")} == {"source": {-1}, "topic": {0}, "target": {1}}
+    assert marks["marker"]["color"] == [
+        {"source": "#8763c4", "topic": "#8245c4", "target": "#299bbd"}[node.split(":", 1)[0]]
+        for node in marks["ids"]]
+    seen = {}
+    for tr in lines:
         meta = tr["meta"]
-        assert meta["statements"] == by_topic[(meta["topic"], meta["participant"])]["roles"][meta["role"]]
-        assert source == meta["role"] + ":" + meta["participant"]
-        assert target == "topic:" + meta["topic"]
-        assert (tr["x"][0], tr["y"][0]) == positions[source]
-        assert (tr["x"][-1], tr["y"][-1]) == positions[target]
-        assert tr["line"]["color"] == {"source": "#ad91d9", "target": "#79bed5"}[meta["role"]]
-        end = routed["x"].index(None, cursor)
-        assert routed["y"][end] is None
-        assert tr["x"] == routed["x"][cursor:end]
-        assert tr["y"] == routed["y"][cursor:end]
-        cursor = end + 1
-    assert cursor == len(routed["x"]) == len(routed["y"])
+        for i, endpoints, membership in zip(meta["edge_indices"], meta["edges"],
+                                            meta["memberships"], strict=True):
+            assert i not in seen
+            seen[i] = tuple(endpoints)
+            role, participant, topic = membership["role"], membership["participant"], membership["topic"]
+            assert tuple(endpoints) == (role + ":" + participant, "topic:" + topic)
+            assert membership["statements"] == by_topic[(topic, participant)]["roles"][role]
+            assert tr["line"]["color"] == {"source": "#ad91d9", "target": "#79bed5"}[role]
+        assert tr["x"].count(None) == len(meta["edge_indices"])
+    assert [seen[i] for i in range(len(expected_edges))] == expected_edges
     svg = ET.fromstring((out / pages.MAP / "map.svg").read_bytes())
     assert svg.tag.endswith("svg")
     ns = "{http://www.w3.org/2000/svg}"
     paths = [el for el in svg.iter(ns + "path") if el.get("stroke") in ("#ad91d9", "#79bed5")]
-    assert len(paths) == len(lines) and all(path.get("d", "").count(" L") == 1 for path in paths)
+    assert len(paths) == len(expected_edges) and all(path.get("d", "").count(" L") == 1 for path in paths)
     page = pages.render_map(ui, out)["tools/#repo-map"].decode()
     assert 'src="../media/map/map.svg"' in page and "コマンド実行" in page
     assert "取得不能: Broken" in page and "観測・概念・根拠のJSON" in page
