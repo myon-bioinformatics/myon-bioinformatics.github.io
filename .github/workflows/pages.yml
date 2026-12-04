@@ -76,9 +76,7 @@ jobs:
         if: github.event_name != 'pull_request'
         continue-on-error: true
         timeout-minutes: 10
-        run: |
-          uv run --locked --only-group samples python -m playwright install --with-deps chromium
-          uv run --locked --only-group samples python scripts/project_pages.py --record-samples _site | tee -a "$GITHUB_STEP_SUMMARY"
+        run: python3 -S scripts/ci_checks.py pages-record-samples
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -160,7 +158,7 @@ jobs:
         env:
           NODE_PATH: ${{ github.workspace }}/.test-deps/operations/xprobe/tests/js/node_modules
           GITHUB_TOKEN: ${{ github.token }}
-        run: uv run --locked --only-group pages python scripts/project_pages.py --record _site | tee -a "$GITHUB_STEP_SUMMARY"
+        run: python3 -S scripts/ci_checks.py pages-record-cards
 
       - name: Generate verified shared browser assets with the pinned generator (PySaiyanWeBoo)
         if: github.event_name != 'pull_request'
@@ -173,19 +171,11 @@ jobs:
         run: uv run --locked --only-group pages python scripts/project_pages.py --stage _site
 
       - name: Require the Slide Studio in the Pages artifact
-        run: |
-          python3 -S - <<'PY_GATE'
-          import json
-          from pathlib import Path
-          receipt = json.loads(Path('_site/media/tools/receipt.json').read_text())
-          if 'slide-studio' not in receipt['made']:
-              raise SystemExit(f'Ironmate Slide Studio was not generated ({receipt["failed"]})')
-          PY_GATE
+        run: python3 -S scripts/ci_checks.py pages-require-slide-studio
 
       - name: Read the pinned PSWB build revision
         id: pswb
-        run: |
-          python -c "from scripts.project_pages import pinned_commit; print('rev=' + pinned_commit())" >> "$GITHUB_OUTPUT"
+        run: python3 -S scripts/ci_checks.py pages-pswb-rev
 
       - name: Check out the shared Tone.js builder
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -198,11 +188,7 @@ jobs:
             tools/build/studio-audio
 
       - name: Build Composition Studio and its licensed Tone.js subset
-        run: |
-          builder=.test-deps/pswb/tools/build/studio-audio
-          npm ci --prefix "$builder" --ignore-scripts
-          python3 -S "$builder/build.py" _site/tools/vendor
-          python3 -S scripts/publish_composition.py _site
+        run: python3 -S scripts/ci_checks.py pages-build-composition-studio
 
       - name: Install npm dependencies
         run: npm ci --ignore-scripts
@@ -211,20 +197,7 @@ jobs:
         if: github.event_name != 'pull_request'
         env:
           NODE_PATH: ${{ github.workspace }}/.test-deps/operations/xprobe/tests/js/node_modules
-        run: |
-          # The best-effort recorder must not silently ship an empty Flow Lab.
-          test -s _site/media/flow/receipt.json
-          test -s _site/media/flow/python.json
-          # Recording retained these exact checkouts. Reuse the Python browser installed for the moving samples.
-          report="$RUNNER_TEMP/recorded-flow.xml"
-          uv run --locked --only-group docker-test --only-group samples --with 'rdflib==7.6.0' python -m pytest tests/test_flow_lab.py tests/test_repo_operations.py -q -rs --junitxml="$report"
-          python3 - "$report" <<'PY'
-          import sys
-          import xml.etree.ElementTree as ET
-          cases = ET.parse(sys.argv[1]).getroot().findall('.//testcase')
-          if not cases or any(case.find(tag) is not None for case in cases for tag in ('skipped', 'failure', 'error')):
-              raise SystemExit('Publication requires passing Flow checks, including the real Pyodide browser test; skips are not accepted.')
-          PY
+        run: python3 -S scripts/ci_checks.py pages-verify-flow
 
       # Keep the Node browser path separate until Python's recorded-flow check has finished.
       - name: Install Chromium for the Node browser checks
@@ -233,26 +206,8 @@ jobs:
           cli: node node_modules/playwright/cli.js
           cache: "true"
 
-      - name: Serve built site
-        run: python3 -m http.server 8000 --directory _site > /tmp/github-io-pages-http.log 2>&1 &
-
-      - name: Wait for built site
-        run: |
-          python3 - <<'PY'
-          import time
-          import urllib.request
-
-          url = "http://127.0.0.1:8000/index.html"
-          for attempt in range(50):
-              try:
-                  with urllib.request.urlopen(url, timeout=1) as response:
-                      if response.status == 200:
-                          break
-              except Exception:
-                  if attempt == 49:
-                      raise
-                  time.sleep(0.1)
-          PY
+      - name: Serve built site and wait until ready
+        run: python3 -S scripts/ci_checks.py pages-serve --site _site --port 8000
 
       # 📋 tests/studio_routes_browser.py on the staged site (Python Playwright): Chromium, and Firefox and WebKit on a pull request
       - name: Verify clipboard import and the music editor on the staged site
@@ -260,10 +215,7 @@ jobs:
           STUDIO_BROWSERS: ${{ github.event_name == 'pull_request' && 'chromium,firefox,webkit' || 'chromium' }}
           STUDIO_ORIGIN: http://127.0.0.1:8000
           STUDIO_CLIPBOARD_EVIDENCE: build/studio-clipboard
-        run: |
-          IFS=, read -ra engines <<< "$STUDIO_BROWSERS"
-          uv run --locked --only-group docker-test --only-group samples python -m playwright install --with-deps "${engines[@]}"
-          uv run --locked --only-group docker-test --only-group browser python -m pytest tests/studio_routes_browser.py -q -rs -k 'takes_the_clipboard or tone_composer or world_styles'
+        run: python3 -S scripts/ci_checks.py pages-clipboard
 
       - name: Preserve studio clipboard browser evidence
         if: always()
@@ -275,268 +227,28 @@ jobs:
           retention-days: 14
 
       - name: Exercise audio and map clipboard from the staged Pages artifact
-        run: |
-          node --input-type=module <<'JS'
-          import { chromium } from 'playwright';
-          import assert from 'node:assert/strict';
-          import { readFileSync } from 'node:fs';
-          import { createHash } from 'node:crypto';
-          const dir = '_site/tools/vendor/';
-          const receipt = JSON.parse(readFileSync(dir + 'tone-studio.build.json'));
-          assert.equal(createHash('sha256').update(readFileSync(dir + 'tone-studio.min.js')).digest('hex'), receipt.subset.sha256);
-          assert.ok(readFileSync(dir + 'tone-studio.LICENSE.txt', 'utf8').includes('tone@'));
-          const browser = await chromium.launch();
-          try {
-            const page = await browser.newPage();
-            await page.addInitScript(() => {
-              window.compositionPolicyViolations = [];
-              document.addEventListener('securitypolicyviolation', event =>
-                window.compositionPolicyViolations.push(event.effectiveDirective + ': ' + event.blockedURI));
-            });
-            const studioOf = async page => {
-              await page.goto('http://127.0.0.1:8000/tools/#composition');
-              await page.locator('#listen [data-music-editor]').waitFor();
-              return page;
-            };
-            const studio = await studioOf(page);
-            await page.waitForFunction(() => document.title === '🎵 音楽スタジオ');
-            assert.equal(await studio.locator('#listen-lab > h1').innerText(), '🎵 音楽スタジオ');
-            await studio.locator('#song-parts').fill('A = I\nB = V');
-            await studio.locator('#song-order').fill('B A B');
-            const response = page.waitForResponse(r => r.url().endsWith('/tools/vendor/tone-studio.min.js'));
-            await studio.locator('#song-play').click();
-            assert.ok((await response).ok());
-            assert.equal(await studio.locator("#song-progression").inputValue(), "V I V");
-            await studio.waitForFunction(() => document.querySelector('#song-status')?.textContent === '9音を再生します。');
-            const parts = studio.locator('#song-sections li');
-            assert.deepEqual(await parts.allTextContents(), ['B', 'A', 'B']);
-            await studio.waitForFunction(() => document.querySelector('#song-sections li:first-child[aria-current="step"]'));
-            await studio.waitForFunction(() => document.querySelector('#song-sections li:last-child[aria-current="step"]'));
-            await studio.locator('#song-stop').click();
-            assert.equal(await studio.locator('#song-sections [aria-current]').count(), 0);
-            assert.equal(await studio.locator('#song-status').innerText(), '停止しました。');
-            await studio.evaluate(async () => {
-              const { Synth } = await import('/tools/vendor/tone-studio.min.js');
-              const toDestination = Synth.prototype.toDestination;
-              Synth.prototype.toDestination = function () {
-                const voice = toDestination.call(this);
-                const ctx = voice.context.rawContext;
-                const tap = ctx.createAnalyser();
-                tap.fftSize = 4096;
-                const mute = ctx.createGain();
-                mute.gain.value = 0;
-                voice.connect(tap);
-                tap.connect(mute);
-                mute.connect(ctx.destination);
-                window.songSignal = tap;
-                return voice;
-              };
-            });
-            await studio.locator('#song-parts').fill('A = I');
-            await studio.locator('#song-order').fill('A');
-            await studio.locator('#song-key').selectOption('D');
-            await studio.locator('#song-bpm').fill('30');
-            await studio.locator('#song-play').click();
-            await studio.waitForFunction(() => {
-              const tap = window.songSignal;
-              if (!tap) return false;
-              const signal = new Float32Array(tap.fftSize);
-              tap.getFloatTimeDomainData(signal);
-              if (!signal.some(sample => Math.abs(sample) > 0.0001)) return false;
-              let risingEdges = 0;
-              for (let i = 1; i < signal.length; i++)
-                if (signal[i - 1] <= 0 && signal[i] > 0) risingEdges++;
-              const hz = risingEdges * tap.context.sampleRate / signal.length;
-              return Math.abs(hz - 293.665) < 15;
-            }, null, { timeout: 6000 });
-            await studio.locator('#song-stop').click();
-            assert.deepEqual(await studio.evaluate(() => window.compositionPolicyViolations), []);
-
-            const stalled = await browser.newPage();
-            await stalled.route('**/tone-studio.min.js', route => route.fulfill({
-              contentType: 'text/javascript',
-              body: 'export const start = () => new Promise(() => {});',
-            }));
-            const stalledStudio = await studioOf(stalled);
-            await stalledStudio.locator('#song-play').click();
-            await stalledStudio.waitForFunction(() =>
-              document.querySelector('#song-status')?.textContent.includes('タイムアウト'),
-              null, { timeout: 7000 });
-            await stalledStudio.locator('#song-play').click();
-            await stalledStudio.locator('#song-stop').click();
-            assert.equal(await stalledStudio.locator('#song-status').innerText(), '停止しました。');
-
-            const map = await browser.newPage({permissions: ['clipboard-read', 'clipboard-write']});
-            await map.goto('http://127.0.0.1:8000/tools/?lat=0&lon=0#maps');   // 🧰 the one screen's map panel
-            await map.locator('#map [data-copy="apple"]').click();
-            await map.waitForFunction(() => document.querySelector('#map [data-note]')?.textContent === 'コピーしました。');
-            assert.equal(await map.evaluate(() => navigator.clipboard.readText()),
-              await map.locator('#map [data-open="apple"]').getAttribute('href'));
-          } finally {
-            await browser.close();
-          }
-          JS
+        run: python3 -S scripts/ci_checks.py pages-audio-clipboard
 
       # 🎧 The listen card's #panel (scripts/listen_lab.py listen_panel, built with the site): its WAV, clips.json and the light / dark
       # spectra are in the artifact, nothing plays until ▶ is clicked, one sound at a time, and a sound that cannot load gives ▶ back.
       # 🌗 The spectra follow ⚙️ 🎨 (pswb-theme), else the OS colour scheme.
       - name: Exercise the listen panel from the staged Pages artifact
-        run: |
-          node --input-type=module <<'JS'
-          import { chromium } from 'playwright';
-          import assert from 'node:assert/strict';
-          import { existsSync, readFileSync } from 'node:fs';
-          const dir = '_site/media/listen/';
-          const doc = JSON.parse(readFileSync(dir + 'clips.json'));
-          assert.equal(doc.clips.length, 16);
-          for (const clip of doc.clips) {
-            assert.ok(existsSync(dir + clip.wav), clip.wav);
-            for (const scheme of ['light', 'dark']) assert.ok(existsSync(`${dir}spectrum/${clip.id}-${scheme}.svg`), clip.id + scheme);
-          }
-          const browser = await chromium.launch();
-          try {
-            const page = await browser.newPage();
-            // 🔇 a sound that cannot load: play() rejects and its button is ▶ again
-            await page.route('**/media/listen/noise-bandpass.wav', route => route.fulfill({ status: 404, body: '' }));
-            await page.goto('http://127.0.0.1:8000/tools/#listen');
-            const lab = page.locator('#listen-lab');
-            await lab.waitFor();
-            const initialHash = new URL(page.url()).hash;
-            assert.ok(['#composition', '#listen'].includes(initialHash));
-            const summary = lab.locator('[data-listen-preview] > summary');
-            const playing = () => page.evaluate(() =>
-              [...document.querySelectorAll('#listen-lab audio')].filter(audio => !audio.paused).map(audio => new URL(audio.src).pathname));
-            const pressed = (id, state) => page.waitForFunction(([id, state]) =>
-              document.querySelector(`#listen-lab [data-clip="${id}"] [data-play]`)?.getAttribute('aria-pressed') === state, [id, state], { timeout: 5000 });
-            const button = id => lab.locator(`[data-clip="${id}"] [data-play]`);
-            assert.equal(await lab.locator('audio').count(), 16);
-            assert.equal(await lab.locator('audio[autoplay]').count(), 0);
-            await page.waitForTimeout(500);
-            assert.deepEqual(await playing(), []);                                    // ▶ nothing plays by itself
-            assert.equal(await button('sine').isHidden(), true);                    // closed by default
-            assert.match(await summary.innerText(), /試聴する/);
-            await summary.focus();
-            await summary.press('Enter');                                             // native keyboard disclosure
-            await button('sine').waitFor();
-            assert.equal(new URL(page.url()).hash, initialHash);
-            assert.deepEqual(await playing(), []);                                    // opening the panel never plays
-            await button('sine').click();
-            await pressed('sine', 'true');
-            assert.deepEqual(await playing(), ['/media/listen/sine.wav']);
-            assert.equal(await button('sine').innerText(), '⏹ 停止');
-            await button('chord').click();                                            // one sound at a time
-            await pressed('chord', 'true');
-            await pressed('sine', 'false');
-            assert.deepEqual(await playing(), ['/media/listen/chord.wav']);
-            await button('chord').click();                                            // ⏹ stops it
-            await pressed('chord', 'false');
-            assert.deepEqual(await playing(), []);
-            await button('sine').click();
-            await pressed('sine', 'true');
-            await summary.click();                                                   // closing stops audio and hides clips
-            await pressed('sine', 'false');
-            assert.equal(await button('sine').isHidden(), true);
-            assert.deepEqual(await playing(), []);
-            await summary.click();                                                   // reopening stays silent
-            await button('sine').waitFor();
-            assert.deepEqual(await playing(), []);
-            await button('padded').click();                                           // 0.8 s: ends by itself, ▶ again
-            await pressed('padded', 'true');
-            await pressed('padded', 'false');
-            assert.equal(await button('padded').innerText(), '▶ 再生');
-            await button('noise-bandpass').click();
-            await page.waitForFunction(() => document.querySelector('#listen-lab [data-clip="noise-bandpass"] audio').error !== null, null, { timeout: 5000 });
-            await pressed('noise-bandpass', 'false');
-            assert.equal(await button('noise-bandpass').innerText(), '▶ 再生');
-            const mobile = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
-            await mobile.goto('http://127.0.0.1:8000/tools/#listen');
-            const mobileLab = mobile.locator('#listen-lab');
-            const mobilePlay = mobileLab.locator('[data-clip="sine"] [data-play]');
-            await mobileLab.waitFor();
-            assert.equal(await mobilePlay.isHidden(), true);
-            await mobileLab.locator('[data-listen-preview] > summary').tap();
-            await mobilePlay.waitFor();
-            assert.equal(new URL(mobile.url()).hash, initialHash);
-            assert.equal(await mobilePlay.getAttribute('aria-pressed'), 'false');
-            await mobile.close();
-            const image = lab.locator('[data-clip="sine"] img');
-            await image.evaluate(element => { element.loading = 'eager'; element.scrollIntoView(); });
-            const spectrum = (scheme, follows) => page.waitForFunction(([scheme, follows]) => {
-              const element = document.querySelector('#listen-lab [data-clip="sine"] img');
-              return document.getElementById('listen-lab').dataset.spectrumScheme === follows && element.complete && element.naturalWidth > 0
-                && element.currentSrc.endsWith(`/media/listen/spectrum/sine-${scheme}.svg`);
-            }, [scheme, follows], { timeout: 5000 });
-            for (const colorScheme of ['light', 'dark']) {                           // 🌗 no pswb-theme: the OS colour scheme decides
-              await page.emulateMedia({ colorScheme });
-              await spectrum(colorScheme, 'system');
-            }
-            // 🎨 a theme chosen in ⚙️ (pswb-theme) wins over the OS: on reload, and when it changes on the page
-            await page.evaluate(() => localStorage.setItem('pswb-theme', 'github-like'));
-            await page.reload();
-            await lab.waitFor();
-            assert.equal(await button('sine').isHidden(), true);
-            await summary.click();
-            await image.evaluate(element => { element.loading = 'eager'; element.scrollIntoView(); });
-            await spectrum('light', 'light');                                         // a white page, the OS still dark
-            await page.emulateMedia({ colorScheme: 'light' });
-            await page.locator('[data-ui-theme-switch]').first().evaluate(select => {
-              select.value = 'terminal';
-              select.dispatchEvent(new Event('change'));
-            });
-            await spectrum('dark', 'dark');                                           // a dark page, the OS light
-            assert.equal(await page.evaluate(() => localStorage.getItem('pswb-theme')), 'terminal');
-            await page.evaluate(() => { document.body.style.backgroundColor = 'transparent'; });
-            await spectrum('light', 'system');                                        // no readable background: the OS again
-            await page.evaluate(() => { document.body.style.backgroundColor = ''; });
-            await spectrum('dark', 'dark');
-            await page.locator('[data-ui-theme-switch]').first().evaluate(select => {
-              select.value = '';
-              select.dispatchEvent(new Event('change'));
-            });
-            await spectrum('light', 'system');                                        // 🎨 back to the page's own: the OS decides
-            assert.equal(await page.evaluate(() => localStorage.getItem('pswb-theme')), null);
-          } finally {
-            await browser.close();
-          }
-          console.log('🎧 listen panel: ok');
-          JS
+        run: python3 -S scripts/ci_checks.py pages-listen-panel
 
       - name: Capture latest successful screenshots
         if: github.event_name != 'pull_request'
-        run: |
-          mkdir -p _site/evidence/latest
-          npx playwright screenshot             --browser=chromium             --viewport-size="1440,900"             http://127.0.0.1:8000/index.html             _site/evidence/latest/desktop.png
-
-          npx playwright screenshot             --browser=chromium             --viewport-size="390,844"             http://127.0.0.1:8000/index.html             _site/evidence/latest/mobile.png
+        run: python3 -S scripts/ci_checks.py pages-screenshots
 
       - name: Write latest evidence metadata
         if: github.event_name != 'pull_request'
         env:
           PUBLISHED_SHA: ${{ steps.checkout.outputs.commit }}
-        run: |
-          python3 - <<'PY'
-          import json
-          import os
-          from datetime import datetime, timezone
-          from pathlib import Path
-
-          data = {
-              "sha": os.environ["PUBLISHED_SHA"],
-              "generated_at_utc": datetime.now(timezone.utc).isoformat(),
-              "desktop": {"path": "desktop.png", "viewport": "1440x900"},
-              "mobile": {"path": "mobile.png", "viewport": "390x844"},
-              "source": "GitHub Pages deployment",
-          }
-          Path("_site/evidence/latest/meta.json").write_text(
-              json.dumps(data, indent=2) + "\n",
-              encoding="utf-8",
-          )
-          PY
+        run: python3 -S scripts/ci_checks.py pages-evidence-meta
 
       - name: Name the Pages artifact for this build attempt
         id: pages-artifact
         if: github.event_name != 'pull_request'
-        run: echo "name=github-pages-${GITHUB_RUN_ATTEMPT}" >> "$GITHUB_OUTPUT"
+        run: python3 -S scripts/ci_checks.py pages-artifact-name
 
       - name: Upload artifact
         if: github.event_name != 'pull_request'

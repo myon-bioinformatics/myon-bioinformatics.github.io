@@ -22,15 +22,24 @@ sys.modules[_cli_spec.name] = _cli_args
 _cli_spec.loader.exec_module(_cli_args)
 
 
-def _run(argv: list[str], *, cwd: Path, check: bool = True, capture: bool = False,
+def _run(argv: list[str], *, cwd: Path | None = None, env: dict[str, str] | None = None,
+         check: bool = True, capture: bool = False,
          stdin: str | None = None) -> _cli_args.CommandResult:
-    return _cli_args.run_command(
+    res = _cli_args.run_command(
         _cli_args.Command(argv),
-        cwd=cwd,
-        check=check,
-        capture=capture,
+        cwd=cwd or ROOT,
+        env=env,
+        capture=True if stdin is not None else capture,
         stdin=stdin,
     )
+    if check and res.returncode != 0:
+        raise subprocess.CalledProcessError(
+            res.returncode if res.returncode is not None else 1,
+            argv,
+            res.stdout,
+            res.stderr,
+        )
+    return res
 
 
 def _cmd_run_html_import_published(_args: argparse.Namespace) -> int:
@@ -97,6 +106,18 @@ grep '^LIB' "$raw" | cut -f2 | sort -u | while read -r lib; do
 done | sort > "$out/html-import-apt-linked.tsv"
 rm -f "$raw"
 """
+
+
+_PAGES_AUDIO_CLIPBOARD_JS = 'import { chromium } from \'playwright\';\nimport assert from \'node:assert/strict\';\nimport { readFileSync } from \'node:fs\';\nimport { createHash } from \'node:crypto\';\nconst dir = \'_site/tools/vendor/\';\nconst receipt = JSON.parse(readFileSync(dir + \'tone-studio.build.json\'));\nassert.equal(createHash(\'sha256\').update(readFileSync(dir + \'tone-studio.min.js\')).digest(\'hex\'), receipt.subset.sha256);\nassert.ok(readFileSync(dir + \'tone-studio.LICENSE.txt\', \'utf8\').includes(\'tone@\'));\nconst browser = await chromium.launch();\ntry {\n  const page = await browser.newPage();\n  await page.addInitScript(() => {\n    window.compositionPolicyViolations = [];\n    document.addEventListener(\'securitypolicyviolation\', event =>\n      window.compositionPolicyViolations.push(event.effectiveDirective + \': \' + event.blockedURI));\n  });\n  const studioOf = async page => {\n    await page.goto(\'http://127.0.0.1:8000/tools/#composition\');\n    await page.locator(\'#listen [data-music-editor]\').waitFor();\n    return page;\n  };\n  const studio = await studioOf(page);\n  await page.waitForFunction(() => document.title === \'🎵 音楽スタジオ\');\n  assert.equal(await studio.locator(\'#listen-lab > h1\').innerText(), \'🎵 音楽スタジオ\');\n  await studio.locator(\'#song-parts\').fill(\'A = I\\nB = V\');\n  await studio.locator(\'#song-order\').fill(\'B A B\');\n  const response = page.waitForResponse(r => r.url().endsWith(\'/tools/vendor/tone-studio.min.js\'));\n  await studio.locator(\'#song-play\').click();\n  assert.ok((await response).ok());\n  assert.equal(await studio.locator("#song-progression").inputValue(), "V I V");\n  await studio.waitForFunction(() => document.querySelector(\'#song-status\')?.textContent === \'9音を再生します。\');\n  const parts = studio.locator(\'#song-sections li\');\n  assert.deepEqual(await parts.allTextContents(), [\'B\', \'A\', \'B\']);\n  await studio.waitForFunction(() => document.querySelector(\'#song-sections li:first-child[aria-current="step"]\'));\n  await studio.waitForFunction(() => document.querySelector(\'#song-sections li:last-child[aria-current="step"]\'));\n  await studio.locator(\'#song-stop\').click();\n  assert.equal(await studio.locator(\'#song-sections [aria-current]\').count(), 0);\n  assert.equal(await studio.locator(\'#song-status\').innerText(), \'停止しました。\');\n  await studio.evaluate(async () => {\n    const { Synth } = await import(\'/tools/vendor/tone-studio.min.js\');\n    const toDestination = Synth.prototype.toDestination;\n    Synth.prototype.toDestination = function () {\n      const voice = toDestination.call(this);\n      const ctx = voice.context.rawContext;\n      const tap = ctx.createAnalyser();\n      tap.fftSize = 4096;\n      const mute = ctx.createGain();\n      mute.gain.value = 0;\n      voice.connect(tap);\n      tap.connect(mute);\n      mute.connect(ctx.destination);\n      window.songSignal = tap;\n      return voice;\n    };\n  });\n  await studio.locator(\'#song-parts\').fill(\'A = I\');\n  await studio.locator(\'#song-order\').fill(\'A\');\n  await studio.locator(\'#song-key\').selectOption(\'D\');\n  await studio.locator(\'#song-bpm\').fill(\'30\');\n  await studio.locator(\'#song-play\').click();\n  await studio.waitForFunction(() => {\n    const tap = window.songSignal;\n    if (!tap) return false;\n    const signal = new Float32Array(tap.fftSize);\n    tap.getFloatTimeDomainData(signal);\n    if (!signal.some(sample => Math.abs(sample) > 0.0001)) return false;\n    let risingEdges = 0;\n    for (let i = 1; i < signal.length; i++)\n      if (signal[i - 1] <= 0 && signal[i] > 0) risingEdges++;\n    const hz = risingEdges * tap.context.sampleRate / signal.length;\n    return Math.abs(hz - 293.665) < 15;\n  }, null, { timeout: 6000 });\n  await studio.locator(\'#song-stop\').click();\n  assert.deepEqual(await studio.evaluate(() => window.compositionPolicyViolations), []);\n\n  const stalled = await browser.newPage();\n  await stalled.route(\'**/tone-studio.min.js\', route => route.fulfill({\n    contentType: \'text/javascript\',\n    body: \'export const start = () => new Promise(() => {});\',\n  }));\n  const stalledStudio = await studioOf(stalled);\n  await stalledStudio.locator(\'#song-play\').click();\n  await stalledStudio.waitForFunction(() =>\n    document.querySelector(\'#song-status\')?.textContent.includes(\'タイムアウト\'),\n    null, { timeout: 7000 });\n  await stalledStudio.locator(\'#song-play\').click();\n  await stalledStudio.locator(\'#song-stop\').click();\n  assert.equal(await stalledStudio.locator(\'#song-status\').innerText(), \'停止しました。\');\n\n  const map = await browser.newPage({permissions: [\'clipboard-read\', \'clipboard-write\']});\n  await map.goto(\'http://127.0.0.1:8000/tools/?lat=0&lon=0#maps\');   // 🧰 the one screen\'s map panel\n  await map.locator(\'#map [data-copy="apple"]\').click();\n  await map.waitForFunction(() => document.querySelector(\'#map [data-note]\')?.textContent === \'コピーしました。\');\n  assert.equal(await map.evaluate(() => navigator.clipboard.readText()),\n    await map.locator(\'#map [data-open="apple"]\').getAttribute(\'href\'));\n} finally {\n  await browser.close();\n}'
+
+_PAGES_LISTEN_PANEL_JS = 'import { chromium } from \'playwright\';\nimport assert from \'node:assert/strict\';\nimport { existsSync, readFileSync } from \'node:fs\';\nconst dir = \'_site/media/listen/\';\nconst doc = JSON.parse(readFileSync(dir + \'clips.json\'));\nassert.equal(doc.clips.length, 16);\nfor (const clip of doc.clips) {\n  assert.ok(existsSync(dir + clip.wav), clip.wav);\n  for (const scheme of [\'light\', \'dark\']) assert.ok(existsSync(`${dir}spectrum/${clip.id}-${scheme}.svg`), clip.id + scheme);\n}\nconst browser = await chromium.launch();\ntry {\n  const page = await browser.newPage();\n  // 🔇 a sound that cannot load: play() rejects and its button is ▶ again\n  await page.route(\'**/media/listen/noise-bandpass.wav\', route => route.fulfill({ status: 404, body: \'\' }));\n  await page.goto(\'http://127.0.0.1:8000/tools/#listen\');\n  const lab = page.locator(\'#listen-lab\');\n  await lab.waitFor();\n  const initialHash = new URL(page.url()).hash;\n  assert.ok([\'#composition\', \'#listen\'].includes(initialHash));\n  const summary = lab.locator(\'[data-listen-preview] > summary\');\n  const playing = () => page.evaluate(() =>\n    [...document.querySelectorAll(\'#listen-lab audio\')].filter(audio => !audio.paused).map(audio => new URL(audio.src).pathname));\n  const pressed = (id, state) => page.waitForFunction(([id, state]) =>\n    document.querySelector(`#listen-lab [data-clip="${id}"] [data-play]`)?.getAttribute(\'aria-pressed\') === state, [id, state], { timeout: 5000 });\n  const button = id => lab.locator(`[data-clip="${id}"] [data-play]`);\n  assert.equal(await lab.locator(\'audio\').count(), 16);\n  assert.equal(await lab.locator(\'audio[autoplay]\').count(), 0);\n  await page.waitForTimeout(500);\n  assert.deepEqual(await playing(), []);                                    // ▶ nothing plays by itself\n  assert.equal(await button(\'sine\').isHidden(), true);                    // closed by default\n  assert.match(await summary.innerText(), /試聴する/);\n  await summary.focus();\n  await summary.press(\'Enter\');                                             // native keyboard disclosure\n  await button(\'sine\').waitFor();\n  assert.equal(new URL(page.url()).hash, initialHash);\n  assert.deepEqual(await playing(), []);                                    // opening the panel never plays\n  await button(\'sine\').click();\n  await pressed(\'sine\', \'true\');\n  assert.deepEqual(await playing(), [\'/media/listen/sine.wav\']);\n  assert.equal(await button(\'sine\').innerText(), \'⏹ 停止\');\n  await button(\'chord\').click();                                            // one sound at a time\n  await pressed(\'chord\', \'true\');\n  await pressed(\'sine\', \'false\');\n  assert.deepEqual(await playing(), [\'/media/listen/chord.wav\']);\n  await button(\'chord\').click();                                            // ⏹ stops it\n  await pressed(\'chord\', \'false\');\n  assert.deepEqual(await playing(), []);\n  await button(\'sine\').click();\n  await pressed(\'sine\', \'true\');\n  await summary.click();                                                   // closing stops audio and hides clips\n  await pressed(\'sine\', \'false\');\n  assert.equal(await button(\'sine\').isHidden(), true);\n  assert.deepEqual(await playing(), []);\n  await summary.click();                                                   // reopening stays silent\n  await button(\'sine\').waitFor();\n  assert.deepEqual(await playing(), []);\n  await button(\'padded\').click();                                           // 0.8 s: ends by itself, ▶ again\n  await pressed(\'padded\', \'true\');\n  await pressed(\'padded\', \'false\');\n  assert.equal(await button(\'padded\').innerText(), \'▶ 再生\');\n  await button(\'noise-bandpass\').click();\n  await page.waitForFunction(() => document.querySelector(\'#listen-lab [data-clip="noise-bandpass"] audio\').error !== null, null, { timeout: 5000 });\n  await pressed(\'noise-bandpass\', \'false\');\n  assert.equal(await button(\'noise-bandpass\').innerText(), \'▶ 再生\');\n  const mobile = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });\n  await mobile.goto(\'http://127.0.0.1:8000/tools/#listen\');\n  const mobileLab = mobile.locator(\'#listen-lab\');\n  const mobilePlay = mobileLab.locator(\'[data-clip="sine"] [data-play]\');\n  await mobileLab.waitFor();\n  assert.equal(await mobilePlay.isHidden(), true);\n  await mobileLab.locator(\'[data-listen-preview] > summary\').tap();\n  await mobilePlay.waitFor();\n  assert.equal(new URL(mobile.url()).hash, initialHash);\n  assert.equal(await mobilePlay.getAttribute(\'aria-pressed\'), \'false\');\n  await mobile.close();\n  const image = lab.locator(\'[data-clip="sine"] img\');\n  await image.evaluate(element => { element.loading = \'eager\'; element.scrollIntoView(); });\n  const spectrum = (scheme, follows) => page.waitForFunction(([scheme, follows]) => {\n    const element = document.querySelector(\'#listen-lab [data-clip="sine"] img\');\n    return document.getElementById(\'listen-lab\').dataset.spectrumScheme === follows && element.complete && element.naturalWidth > 0\n      && element.currentSrc.endsWith(`/media/listen/spectrum/sine-${scheme}.svg`);\n  }, [scheme, follows], { timeout: 5000 });\n  for (const colorScheme of [\'light\', \'dark\']) {                           // 🌗 no pswb-theme: the OS colour scheme decides\n    await page.emulateMedia({ colorScheme });\n    await spectrum(colorScheme, \'system\');\n  }\n  // 🎨 a theme chosen in ⚙️ (pswb-theme) wins over the OS: on reload, and when it changes on the page\n  await page.evaluate(() => localStorage.setItem(\'pswb-theme\', \'github-like\'));\n  await page.reload();\n  await lab.waitFor();\n  assert.equal(await button(\'sine\').isHidden(), true);\n  await summary.click();\n  await image.evaluate(element => { element.loading = \'eager\'; element.scrollIntoView(); });\n  await spectrum(\'light\', \'light\');                                         // a white page, the OS still dark\n  await page.emulateMedia({ colorScheme: \'light\' });\n  await page.locator(\'[data-ui-theme-switch]\').first().evaluate(select => {\n    select.value = \'terminal\';\n    select.dispatchEvent(new Event(\'change\'));\n  });\n  await spectrum(\'dark\', \'dark\');                                           // a dark page, the OS light\n  assert.equal(await page.evaluate(() => localStorage.getItem(\'pswb-theme\')), \'terminal\');\n  await page.evaluate(() => { document.body.style.backgroundColor = \'transparent\'; });\n  await spectrum(\'light\', \'system\');                                        // no readable background: the OS again\n  await page.evaluate(() => { document.body.style.backgroundColor = \'\'; });\n  await spectrum(\'dark\', \'dark\');\n  await page.locator(\'[data-ui-theme-switch]\').first().evaluate(select => {\n    select.value = \'\';\n    select.dispatchEvent(new Event(\'change\'));\n  });\n  await spectrum(\'light\', \'system\');                                        // 🎨 back to the page\'s own: the OS decides\n  assert.equal(await page.evaluate(() => localStorage.getItem(\'pswb-theme\')), null);\n} finally {\n  await browser.close();\n}\nconsole.log(\'🎧 listen panel: ok\');'
+
+
+def _append_file(env_name: str, text: str) -> None:
+    target = os.environ.get(env_name)
+    if target:
+        with open(target, "a", encoding="utf-8") as fh:
+            fh.write(text)
 
 
 def _cmd_inspect_html_import_image(_args: argparse.Namespace) -> int:
@@ -224,6 +245,131 @@ def _cmd_verify_web_ui_assets(_args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_pages_record_samples(_args: argparse.Namespace) -> int:
+    _run(["uv", "run", "--locked", "--only-group", "samples", "python", "-m", "playwright", "install", "--with-deps", "chromium"])
+    res = _run(["uv", "run", "--locked", "--only-group", "samples", "python", "scripts/project_pages.py", "--record-samples", "_site"], capture=True)
+    print(res.stdout, end="")
+    _append_file("GITHUB_STEP_SUMMARY", res.stdout)
+    return 0
+
+
+def cmd_pages_record_cards(_args: argparse.Namespace) -> int:
+    res = _run(["uv", "run", "--locked", "--only-group", "pages", "python", "scripts/project_pages.py", "--record", "_site"], capture=True)
+    print(res.stdout, end="")
+    _append_file("GITHUB_STEP_SUMMARY", res.stdout)
+    return 0
+
+
+def cmd_pages_require_slide_studio(_args: argparse.Namespace) -> int:
+    import json
+    receipt = json.loads((ROOT / "_site/media/tools/receipt.json").read_text(encoding="utf-8"))
+    if "slide-studio" not in receipt["made"]:
+        raise SystemExit(f'Ironmate Slide Studio was not generated ({receipt["failed"]})')
+    return 0
+
+
+def cmd_pages_pswb_rev(_args: argparse.Namespace) -> int:
+    res = _run([sys.executable, "-c", "from scripts.project_pages import pinned_commit; print('rev=' + pinned_commit())"], capture=True)
+    _append_file("GITHUB_OUTPUT", res.stdout)
+    return 0
+
+
+def cmd_pages_build_composition_studio(_args: argparse.Namespace) -> int:
+    builder = ROOT / ".test-deps/pswb/tools/build/studio-audio"
+    _run(["npm", "ci", "--prefix", str(builder), "--ignore-scripts"])
+    _run([sys.executable, "-S", str(builder / "build.py"), "_site/tools/vendor"])
+    _run([sys.executable, "-S", "scripts/publish_composition.py", "_site"])
+    return 0
+
+
+def cmd_pages_verify_flow(args: argparse.Namespace) -> int:
+    import xml.etree.ElementTree as ET
+    for req in ("_site/media/flow/receipt.json", "_site/media/flow/python.json"):
+        path = ROOT / req
+        if not path.is_file() or path.stat().st_size == 0:
+            raise SystemExit(f"missing or empty {req}")
+    report = args.runner_temp / "recorded-flow.xml"
+    _run([
+        "uv", "run", "--locked", "--only-group", "docker-test", "--only-group", "samples",
+        "--with", "rdflib==7.6.0",
+        "python", "-m", "pytest", "tests/test_flow_lab.py", "tests/test_repo_operations.py",
+        "-q", "-rs", f"--junitxml={report}",
+    ])
+    cases = ET.parse(report).getroot().findall(".//testcase")
+    if not cases or any(case.find(tag) is not None for case in cases for tag in ("skipped", "failure", "error")):
+        raise SystemExit("Publication requires passing Flow checks, including the real Pyodide browser test; skips are not accepted.")
+    return 0
+
+
+def cmd_pages_serve(args: argparse.Namespace) -> int:
+    log = Path("/tmp/github-io-pages-http.log").open("w", encoding="utf-8")
+    subprocess.Popen(
+        [sys.executable, "-m", "http.server", str(args.port), "--directory", str(args.site)],
+        cwd=ROOT, stdout=log, stderr=subprocess.STDOUT, start_new_session=True,
+    )
+    url = f"http://127.0.0.1:{args.port}/index.html"
+    for attempt in range(50):
+        try:
+            with urllib.request.urlopen(url, timeout=1) as response:
+                if response.status == 200:
+                    return 0
+        except Exception:
+            if attempt == 49:
+                raise
+            time.sleep(0.1)
+    return 1
+
+
+def cmd_pages_clipboard(_args: argparse.Namespace) -> int:
+    browsers = [b for b in os.environ.get("STUDIO_BROWSERS", "chromium").split(",") if b]
+    _run(["uv", "run", "--locked", "--only-group", "docker-test", "--only-group", "samples",
+          "python", "-m", "playwright", "install", "--with-deps", *browsers])
+    _run(["uv", "run", "--locked", "--only-group", "docker-test", "--only-group", "browser",
+          "python", "-m", "pytest", "tests/studio_routes_browser.py", "-q", "-rs",
+          "-k", "takes_the_clipboard or tone_composer or world_styles"])
+    return 0
+
+
+def cmd_pages_audio_clipboard(_args: argparse.Namespace) -> int:
+    _run(["node", "--input-type=module"], stdin=_PAGES_AUDIO_CLIPBOARD_JS)
+    return 0
+
+
+def cmd_pages_listen_panel(_args: argparse.Namespace) -> int:
+    _run(["node", "--input-type=module"], stdin=_PAGES_LISTEN_PANEL_JS)
+    return 0
+
+
+def cmd_pages_screenshots(_args: argparse.Namespace) -> int:
+    (ROOT / "_site/evidence/latest").mkdir(parents=True, exist_ok=True)
+    for viewport, out in (("1440,900", "_site/evidence/latest/desktop.png"),
+                          ("390,844", "_site/evidence/latest/mobile.png")):
+        _run(["npx", "playwright", "screenshot", "--browser=chromium", f"--viewport-size={viewport}",
+              "http://127.0.0.1:8000/index.html", out])
+    return 0
+
+
+def cmd_pages_evidence_meta(_args: argparse.Namespace) -> int:
+    import json
+    from datetime import datetime, timezone
+    data = {
+        "sha": os.environ["PUBLISHED_SHA"],
+        "generated_at_utc": datetime.now(timezone.utc).isoformat(),
+        "desktop": {"path": "desktop.png", "viewport": "1440x900"},
+        "mobile": {"path": "mobile.png", "viewport": "390x844"},
+        "source": "GitHub Pages deployment",
+    }
+    (ROOT / "_site/evidence/latest/meta.json").write_text(
+        json.dumps(data, indent=2) + "\n", encoding="utf-8",
+    )
+    return 0
+
+
+def cmd_pages_artifact_name(_args: argparse.Namespace) -> int:
+    _append_file("GITHUB_OUTPUT", f"name=github-pages-{os.environ['GITHUB_RUN_ATTEMPT']}\n")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
@@ -235,6 +381,27 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_parser("write-stagehand-meta").set_defaults(func=_cmd_write_stagehand_meta)
     sub.add_parser("capture-stagehand-screenshots").set_defaults(func=_cmd_capture_stagehand_screenshots)
     sub.add_parser("verify-web-ui-assets").set_defaults(func=_cmd_verify_web_ui_assets)
+    for name, fn, h in (
+        ("pages-record-samples", cmd_pages_record_samples, "Record moving sample GIFs of repository Pages."),
+        ("pages-record-cards", cmd_pages_record_cards, "Record card metadata for Pages."),
+        ("pages-require-slide-studio", cmd_pages_require_slide_studio, "Require Slide Studio in the Pages receipt."),
+        ("pages-pswb-rev", cmd_pages_pswb_rev, "Write pinned PSWB revision to GITHUB_OUTPUT."),
+        ("pages-build-composition-studio", cmd_pages_build_composition_studio, "Build Composition Studio and Tone.js subset."),
+        ("pages-clipboard", cmd_pages_clipboard, "Install Playwright engines and run studio clipboard pytest."),
+        ("pages-audio-clipboard", cmd_pages_audio_clipboard, "Exercise audio and map clipboard in Chromium."),
+        ("pages-listen-panel", cmd_pages_listen_panel, "Exercise listen panel in Chromium."),
+        ("pages-screenshots", cmd_pages_screenshots, "Capture latest desktop and mobile screenshots."),
+        ("pages-evidence-meta", cmd_pages_evidence_meta, "Write _site/evidence/latest/meta.json."),
+        ("pages-artifact-name", cmd_pages_artifact_name, "Write Pages artifact name to GITHUB_OUTPUT."),
+    ):
+        sub.add_parser(name, help=h).set_defaults(func=fn)
+    pflow = sub.add_parser("pages-verify-flow", help="Verify recorded flow inputs via pytest.")
+    pflow.add_argument("--runner-temp", type=Path, default=Path(os.environ.get("RUNNER_TEMP", "/tmp")))
+    pflow.set_defaults(func=cmd_pages_verify_flow)
+    pserve = sub.add_parser("pages-serve", help="Serve _site in background and wait until HTTP 200.")
+    pserve.add_argument("--site", type=Path, default=ROOT / "_site")
+    pserve.add_argument("--port", type=int, default=8000)
+    pserve.set_defaults(func=cmd_pages_serve)
     return parser
 
 
