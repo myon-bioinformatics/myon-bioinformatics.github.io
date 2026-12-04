@@ -296,7 +296,7 @@ class SchoolTests(unittest.TestCase):
         self.assertEqual(self.errors, [])
 
     def test_every_demo_scene_records_a_gif(self):
-        """The README demos (tools/W.py) are real operations; a UI change that breaks one fails here, not in the next README."""
+        """Record every demo scene from scripts/world.py through the shared GIF tools."""
         with tempfile.TemporaryDirectory() as out:
             paths = W.record(out, browser=self.browser)
             self.assertEqual({p.name for p in paths}, {f"{sc.world}-{name}.gif" for name, sc in W.SCENES.items()})
