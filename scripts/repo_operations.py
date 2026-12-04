@@ -19,7 +19,7 @@ OWNER = "myon-bioinformatics"
 PORTFOLIO = OWNER + "/" + OWNER + ".github.io"
 PLATFORM = "platform:github-actions"
 PINS = {"NagoyAction": "99766d087f9d77e26f5c8b1db628a867212547d8",
-        "xprobe": "e1f2601e3bfd0abce3f22a26f2facf7ed06aa364",
+        "xprobe": "55e81c175632582aaffcaf53cb1caeb3edc6d716",
         "myon-bioinformatics": "7006d9b82560d8fb3b0870cdeb42d7099de2d0b9"}
 FLEET_URL = "https://myon-bioinformatics.github.io/myon-bioinformatics/fleet.jsonld"
 SHA = re.compile(r"[0-9a-f]{40}")

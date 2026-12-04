@@ -133,7 +133,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: myon-bioinformatics/xprobe
-          ref: e1f2601e3bfd0abce3f22a26f2facf7ed06aa364
+          ref: 55e81c175632582aaffcaf53cb1caeb3edc6d716
           path: .test-deps/operations/xprobe
           persist-credentials: false
       - name: Checkout parent fleet timing provider

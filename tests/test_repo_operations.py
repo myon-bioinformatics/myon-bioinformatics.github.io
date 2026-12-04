@@ -24,6 +24,14 @@ COMMON = ".github/workflows/reusable-junit-identity.yml"
 def providers():
     nagoya = op.provider(ROOT, "NagoyAction", "nagoyaction.py")
     xprobe = op.provider(ROOT, "xprobe", "xprobe.py")
+    # YAML execution now uses the canonical launcher from this same fixed checkout.
+    checkout = ROOT / ".test-deps" / "operations" / "xprobe"
+    helper = checkout / "vendor" / "njs_launch.py"
+    lock = json.loads((checkout / "vendor.lock.json").read_text(encoding="utf-8"))
+    entry = next(row for row in lock["files"] if row["destination"] == "vendor/njs_launch.py")
+    assert entry["repository"] == PARENT and entry["source"] == "njs_launch.py"
+    assert hashlib.sha256(helper.read_bytes()).hexdigest() == entry["sha256"]
+    assert Path(xprobe._njs_launch_module().__file__).resolve() == helper.resolve()
     ontology, drawing, _ = pages.map_providers(ROOT)
     return nagoya, xprobe.load_yaml, ontology, drawing
 
