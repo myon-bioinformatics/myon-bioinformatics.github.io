@@ -125,6 +125,50 @@ def test_operational_graph_real_yaml_onto_svg_and_handoff(providers, tmp_path):
     assert "観測済みの直接関係はありません。" in body
 
 
+def test_spine_concept_reuses_graph_and_is_separate_from_observations(providers, monkeypatch, tmp_path):
+    _, _, _, drawing = providers
+    graph_figure = drawing.graph_figure
+    calls = []
+    def record(*args, **kwargs):
+        calls.append((args, kwargs))
+        return graph_figure(*args, **kwargs)
+    monkeypatch.setattr(drawing, "graph_figure", record)
+    svg = op.spine_concept_figure(drawing)
+    assert ET.fromstring(svg).tag.endswith("svg")
+    assert len(calls) == 1
+    (nodes, edges), options = calls[0]
+    assert len(nodes) == 12 and len(set(nodes)) == 12
+    assert options["directed"] is True
+    assert set(edges) == {(f"{a}:{i}", f"{b}:{i}") for i in range(4)
+                          for a, b in (("left", "ci"), ("ci", "left"),
+                                       ("right", "ci"), ("ci", "right"))}
+    assert len(edges) == 16
+    assert all(options["positions"][f"ci:{i}"] == (0, -i) for i in range(4))
+    assert all(options["node_labels"][f"ci:{i}"] == "CI" for i in range(4))
+    assert b"NagoyAction" in svg and b"Err-o-RoadRunner" in svg
+    role_svg = op.drawing_concept_figure(drawing)
+    assert ET.fromstring(role_svg).tag.endswith("svg")
+    assert len(calls) == 2
+    (roles, links), options = calls[1]
+    expected = {"ascii_artist", "DRAgoWing", "PySaiyanWeBoo", "Ironmate", "FluidFullSpeedSimulation"}
+    assert set(roles) == expected | {"data"}
+    assert set(links) == {(a, b) for name in expected for a, b in ((name, "data"), ("data", name))}
+    assert len(links) == 10 and options["directed"] is True
+    assert all(name.encode() in role_svg for name in expected)
+    import pysaiyanweboo as ui
+    folder = tmp_path / pages.MAP
+    folder.mkdir(parents=True)
+    (folder / "operations-spine.svg").write_bytes(svg)
+    (folder / "operations-drawing.svg").write_bytes(role_svg)
+    page = pages.render_map(ui, tmp_path)["tools/#repo-map"].decode()
+    assert "operations-spine.svg" in page and "概念図" in page
+    assert "operations-drawing.svg" in page and "描画の責務" in page
+    assert "観測済みの依存・実行を意味しない" in page
+    assert "運用ビューは未取得" in page
+    unpublished = pages.render_map(ui)["tools/#repo-map"].decode()
+    assert "operations-spine.svg" not in unpublished and "operations-drawing.svg" not in unpublished
+
+
 def test_operation_graph_reuses_shared_colored_routes(providers, monkeypatch):
     _, _, ontology, drawing = providers
     nodes = [{"id": "w", "kind": "workflow", "name": "CI"},
