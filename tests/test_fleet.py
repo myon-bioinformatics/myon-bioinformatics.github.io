@@ -213,3 +213,31 @@ def test_staged_site_readiness_retries_and_fails_closed():
         with unittest.TestCase().assertRaises(OSError):
             wait(url)
         assert request.call_count == 50
+
+
+def test_screenshot_lanes_share_capture_policy(tmp_path):
+    from unittest.mock import MagicMock, patch, call
+
+    checks = runpy.run_path(str(ROOT / "scripts/ci_checks.py"))
+    stagehand = checks["_cmd_capture_stagehand_screenshots"]
+    pages = checks["cmd_pages_screenshots"]
+    assert pages.__globals__ is stagehand.__globals__
+    run, wait, proc = MagicMock(), MagicMock(), MagicMock()
+    url = "http://127.0.0.1:8000/index.html"
+    def expected(desktop, mobile):
+        return [
+            call(["npx", "playwright", "screenshot", "--browser=chromium",
+                  f"--viewport-size={viewport}", url, output], cwd=tmp_path)
+            for viewport, output in (("1440,900", desktop), ("390,844", mobile))
+        ]
+    with patch.dict(stagehand.__globals__, {"ROOT": tmp_path, "_run": run, "_wait_for_site": wait}), \
+         patch.object(checks["subprocess"], "Popen", return_value=proc):
+        assert stagehand(None) == 0
+        wait.assert_called_once_with(url)
+        assert run.call_args_list == expected("github-io-desktop-1440x900.png", "github-io-mobile-390x844.png")
+        proc.terminate.assert_called_once_with()
+        proc.wait.assert_called_once_with(timeout=10)
+        run.reset_mock()
+        assert pages(None) == 0
+        assert run.call_args_list == expected("_site/evidence/latest/desktop.png", "_site/evidence/latest/mobile.png")
+        assert (tmp_path / "_site/evidence/latest").is_dir()

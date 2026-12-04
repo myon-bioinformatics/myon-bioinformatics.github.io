@@ -206,6 +206,12 @@ def _wait_for_site(url: str) -> None:
     raise RuntimeError(f"site did not return HTTP 200: {url}")
 
 
+def _capture_site_screenshots(url: str, desktop: str, mobile: str) -> None:
+    """Capture the Portfolio's standard desktop and mobile viewports."""
+    for viewport, filename in (("1440,900", desktop), ("390,844", mobile)):
+        _run(["npx", "playwright", "screenshot", "--browser=chromium", f"--viewport-size={viewport}", url, filename], cwd=ROOT)
+
+
 def _cmd_capture_stagehand_screenshots(_args: argparse.Namespace) -> int:
     proc = subprocess.Popen(
         [sys.executable, "-m", "http.server", "8000", "--directory", ".generated-site"],
@@ -216,8 +222,7 @@ def _cmd_capture_stagehand_screenshots(_args: argparse.Namespace) -> int:
     try:
         url = "http://127.0.0.1:8000/index.html"
         _wait_for_site(url)
-        for viewport, filename in (("1440,900", "github-io-desktop-1440x900.png"), ("390,844", "github-io-mobile-390x844.png")):
-            _run(["npx", "playwright", "screenshot", "--browser=chromium", f"--viewport-size={viewport}", url, filename], cwd=ROOT)
+        _capture_site_screenshots(url, "github-io-desktop-1440x900.png", "github-io-mobile-390x844.png")
     finally:
         proc.terminate()
         proc.wait(timeout=10)
@@ -332,10 +337,10 @@ def cmd_pages_listen_panel(_args: argparse.Namespace) -> int:
 
 def cmd_pages_screenshots(_args: argparse.Namespace) -> int:
     (ROOT / "_site/evidence/latest").mkdir(parents=True, exist_ok=True)
-    for viewport, out in (("1440,900", "_site/evidence/latest/desktop.png"),
-                          ("390,844", "_site/evidence/latest/mobile.png")):
-        _run(["npx", "playwright", "screenshot", "--browser=chromium", f"--viewport-size={viewport}",
-              "http://127.0.0.1:8000/index.html", out])
+    _capture_site_screenshots(
+        "http://127.0.0.1:8000/index.html",
+        "_site/evidence/latest/desktop.png", "_site/evidence/latest/mobile.png",
+    )
     return 0
 
 
