@@ -45,8 +45,8 @@ import {arrangeSong, audioPlan, planSong} from "../vendor/ironmate/music_plan.mj
 import {createAudioPlayer} from "../vendor/web-ui/js/studio-audio.js";
 import {createMediaTimeline, mediaAudioTrack, mediaDurationUs, mediaSpanTrack, secondsToMediaUs} from "../vendor/web-ui/js/media-timeline.js";
 
-// PSWB's one player plays the notes the editor hands it (seconds), loads Tone on the first play gesture, and says
-// where it is and when the last note ends; this page only turns that into words and the lit part.
+// PSWB plays the editor's integer-microsecond note plan. Its observed clock reports seconds;
+// convert that position once for both the timeline and current section.
 let report = () => {};
 let position, active;
 const timelineHost = document.getElementById("song-timeline");
@@ -54,8 +54,9 @@ const timelineStatus = document.getElementById("song-timeline-status");
 const timeline = timelineHost && createMediaTimeline(timelineHost);
 const player = createAudioPlayer(() => import("../vendor/tone-studio.min.js"), undefined, 4000, {
   position: elapsed => {
-    timeline?.position(elapsed === null ? null : secondsToMediaUs(elapsed));
-    position?.(elapsed);
+    const positionUs = elapsed === null ? null : secondsToMediaUs(elapsed);
+    timeline?.position(positionUs);
+    position?.(positionUs);
   },
   end: () => report("試聴が終わりました。"),
 }, {gateRatio: 1}); // The editor's duration already includes its articulation; keep it unchanged.
@@ -76,9 +77,7 @@ document.addEventListener("studio-audio-play", async ({detail}) => {
   if (timelineStatus) timelineStatus.hidden = true;
   try {
     // Both the player and the display consume this one integer-microsecond plan.
-    const plan = detail.notes.map(note => ({
-      note: note.pitch ?? note.hz, start_us: secondsToMediaUs(note.start), duration_us: secondsToMediaUs(note.duration),
-    }));
+    const plan = detail.notes;
     if (timeline) {
       try {
         const tracks = [mediaAudioTrack(plan)];
@@ -114,10 +113,7 @@ if (document.querySelector("[data-music-editor]")) {
     if (!$("song-bpm").reportValidity()) return;
     const report = text => { $("song-status").textContent = text; };
     try {
-      const plan = audioPlan($("song-notes").value, Number($("song-bpm").value), Number($("song-unit").value));
-      const notes = plan.map(note => ({
-        pitch: note.note, start: note.start_us / 1e6, duration: note.duration_us / 1e6,
-      }));
+      const notes = audioPlan($("song-notes").value, Number($("song-bpm").value), Number($("song-unit").value));
       document.dispatchEvent(new CustomEvent("studio-audio-play", {detail: {notes, report}}));
     } catch (error) { report("音名を確認してください（例 C4 E4 G4）。" + error.message); }
   };
@@ -159,13 +155,12 @@ if (document.querySelector("[data-music-editor]")) {
     try {
       const key = $("song-key").value;
       const bpm = Number($("song-bpm").value);
-      const {notes, starts} = planSong(parts, key, bpm);
-      const starts_us = starts.map(secondsToMediaUs);
+      const {notes, starts_us} = planSong(parts, key, bpm);
       document.dispatchEvent(new CustomEvent("studio-audio-play", { detail: {
         notes,
         sections: {labels: parts.map(part => part.name), starts_us},
         report: text => { $("song-status").textContent = text; },
-        position: elapsed => setCurrentItem(songSections, elapsed === null ? null : starts_us.findLastIndex(start => start <= secondsToMediaUs(elapsed))),
+        position: positionUs => setCurrentItem(songSections, positionUs === null ? null : starts_us.findLastIndex(start => start <= positionUs)),
       } }));
     } catch (err) { $("song-status").textContent = err.message; }
   };
