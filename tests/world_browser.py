@@ -19,7 +19,7 @@ import unittest
 
 from playwright.sync_api import TimeoutError as PlaywrightTimeoutError, sync_playwright
 
-from platform_adapter import layout_checkpoint  # BrowserTestKit's pinned six-point hit/layout check
+from btklib.platform_adapter import layout_checkpoint  # BrowserTestKit's pinned six-point hit/layout check
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))

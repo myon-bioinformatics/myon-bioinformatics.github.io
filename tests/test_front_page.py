@@ -402,7 +402,7 @@ def test_tools_chrome_overlay_through_resize_and_navigation(site, browser):
     duration = 250                                            # ⏱ ms each sample watches the page
     folder = ROOT / "test-results" / "overlay"
     import pysaiyanweboo as ui
-    from evidence_gif import clear_frame, layout_evidence
+    from btklib.evidence_gif import clear_frame, layout_evidence
 
     folder.mkdir(parents=True, exist_ok=True)
     checks = []
@@ -612,7 +612,7 @@ def test_tools_chrome_evidence_preserves_failures(tmp_path, monkeypatch, problem
     monkeypatch.setattr(sys.modules[__name__], "ROOT", tmp_path)
     monkeypatch.setattr(sys.modules[__name__], "expect", lambda _: SimpleNamespace(to_be_visible=lambda: None))
     monkeypatch.setitem(sys.modules, "pysaiyanweboo", SimpleNamespace(gif_recorder_document=lambda: "recorder"))
-    monkeypatch.setitem(sys.modules, "evidence_gif", SimpleNamespace(layout_evidence=inspect, clear_frame=lambda _: None))
+    monkeypatch.setitem(sys.modules, "btklib.evidence_gif", SimpleNamespace(layout_evidence=inspect, clear_frame=lambda _: None))
     folder = tmp_path / "test-results" / "overlay"
     folder.mkdir(parents=True)
     (folder / "tools-chrome-resize.gif").write_bytes(b"old successful evidence")
