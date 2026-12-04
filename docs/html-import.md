@@ -59,6 +59,8 @@ CSPはconnect/img/frame/objectを禁止し、実行scriptは同梱モジュー�
 
 ## Docker、CI、公開後検証
 
+PR/push の Docker 検査は checkout から構築したローカル版のみを対象とする。公開版の検査は Pages 成功後の `html-import-published.yml` に集約し、同一の公開 URL を二重に検査しない。
+
 ```sh
 docker build -f Dockerfile.html-import -t html-import-test .
 docker run --rm --ipc=host html-import-test
