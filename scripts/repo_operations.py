@@ -539,14 +539,37 @@ def spine_concept_figure(drawing):
             names[node] = label
         for tool in (ids[0], ids[2]):
             edges.extend(((tool, ids[1]), (ids[1], tool)))
+    return _concept_svg(drawing, positions, names, edges,
+                        "GitHub Actions — CIを脊椎とした双方向の構成（概念図）",
+                        [n for n in positions if n.startswith("ci:")])
+
+
+def drawing_concept_figure(drawing):
+    """Shared exchange of data, not a new data format or execution engine."""
+    roles = {
+        "ascii_artist": "文字・模式図・構造化カード",
+        "DRAgoWing": "グラフ・行列・2D / 3D",
+        "PySaiyanWeBoo": "画面・操作・表示部品",
+        "Ironmate": "Office形式固有の描画・出力",
+        "FluidFullSpeedSimulation": "流体・温度などの固有表現",
+    }
+    hub = "data"
+    positions = {node: (-1.4, -i) for i, node in enumerate(roles)}
+    positions[hub] = (1.4, -2)
+    names = {node: f"{node} — {role}" for node, role in roles.items()}
+    names[hub] = "共通データ — 変換・連携・CIで検証"
+    edges = [(a, b) for node in roles for a, b in ((node, hub), (hub, node))]
+    return _concept_svg(drawing, positions, names, edges, "描画の責務（概念図）", [hub])
+
+
+def _concept_svg(drawing, positions, names, edges, title, hubs):
     spec = drawing.graph_figure(list(positions), edges, positions=positions,
                                 node_labels=names, directed=True,
-                                node_colors=["#64748b" if n.startswith("ci:") else "#7794a0"
-                                             for n in positions],
-                                title="GitHub Actions — CIを脊椎とした双方向の構成（概念図）")
+                                node_colors=["#64748b" if n in hubs else "#7794a0"
+                                             for n in positions], title=title)
     spec["layout"].update(width=1280, height=600,
-                          xaxis={"visible": False, "range": [-2.7, 2.7]},
-                          yaxis={"visible": False, "range": [-3.65, .65]})
+                          xaxis={"visible": False, "range": [-3.2, 3.2]},
+                          yaxis={"visible": False, "range": [min(y for _, y in positions.values()) - .65, .65]})
     return drawing.figure_svg(spec)
 
 
@@ -670,7 +693,7 @@ def timing_blocks(graph, image=False):
     return [{"type": "section", "title": "CI性能 — 計測証跡・長時間処理", "blocks": blocks}]
 
 
-def blocks(graph, image=False, timing_image=False, spine_image=False):
+def blocks(graph, image=False, timing_image=False, spine_image=False, drawing_image=False):
     result = []
     if spine_image:
         result.append({"type": "section", "title": "CIを脊椎とした双方向の構成（概念図）",
@@ -679,6 +702,14 @@ def blocks(graph, image=False, timing_image=False, spine_image=False):
                             "alt": "CIを中央に並べた各ツールの双方向の役割"},
                            {"type": "text", "text": "GitHub Actionsが実行基盤。各ツールは必要に応じて処理や証跡を相互に受け渡す。"
                             "固定的な上下関係ではない。矢印は概念上の受け渡しで、観測済みの依存・実行を意味しない。"}]})
+    if drawing_image:
+        result.append({"type": "section", "title": "描画の責務（概念図）",
+                       "blocks": [
+                           {"type": "image", "src": "../media/map/operations-drawing.svg",
+                            "alt": "5つの描画責務と共通データの双方向の受け渡し"},
+                           {"type": "text", "text": "出力形式が違っても、共通化可能な計算・変換処理は共有する。"
+                            "既存の形式を利用し、新しい共通基盤・互換層は作らない。"
+                            "概念上の連携であり、観測済みの依存・実行を意味しない。"}]})
     if not graph or not graph.get("declarations"):
         return result + [{"type": "text", "text": "⏸ 運用ビューは未取得・検証不能。実行停止や成功を意味しない。"}]
     result.append({"type": "text", "text": "GitHub Actions が実行基盤。紫＝YAML宣言、青＝実行観測、橙＝証跡・申し送り。"
