@@ -2,7 +2,6 @@
   {
     "name": "SciSeqInfSuites",
     "desc": "Standard-library Python CLI for DNA and protein sequences: finds patterns whose front and back are fixed while the spacer in between varies, and writes CSV/JSONL. Also reads FASTA/FASTQ/GenBank, compares and translates sequences, gives RNA-fold and protein hints, and fetches from NCBI/PDB. CI-tested on Python 3.10–3.14.",
-    "url": "https://github.com/myon-bioinformatics/SciSeqInfSuites",
     "topics": [
       "bioinformatics",
       "dna",
@@ -13,7 +12,6 @@
   {
     "name": "Aoi",
     "desc": "Baseball (NPB) research framework that looks for better questions rather than answers: starting from unexplained long-term outcomes, it observes, measures and tests the limits of models, metrics and evaluation. Parent of the six research subprojects below (git subtree).",
-    "url": "https://github.com/myon-bioinformatics/Aoi",
     "topics": [
       "baseball",
       "research",
@@ -23,7 +21,6 @@
   {
     "name": "QueRyu",
     "desc": "Reproducible, polite fetching of NPB pages with conditional-GET caching and provenance, used to build observation datasets for Aoi.",
-    "url": "https://github.com/myon-bioinformatics/QueRyu",
     "topics": [
       "baseball",
       "data-acquisition",
@@ -33,7 +30,6 @@
   {
     "name": "BlueProbe",
     "desc": "Observes and extracts the HTML/CSS/DOM structure of NPB pages before any interpretation (observe first, interpret later).",
-    "url": "https://github.com/myon-bioinformatics/BlueProbe",
     "topics": [
       "baseball",
       "html",
@@ -43,7 +39,6 @@
   {
     "name": "SakAnalytics",
     "desc": "Team-season metrics, remaining-game and clinch magic-number simulation, and synthetic-league experiments from NPB game records.",
-    "url": "https://github.com/myon-bioinformatics/SakAnalytics",
     "topics": [
       "baseball",
       "simulation",
@@ -53,7 +48,6 @@
   {
     "name": "PythDRagoras",
     "desc": "Treats explanations as propositions and tests them against counterexamples, with rule search and sensitivity analysis for NPB outcomes.",
-    "url": "https://github.com/myon-bioinformatics/PythDRagoras",
     "topics": [
       "baseball",
       "hypothesis-testing",
@@ -63,7 +57,6 @@
   {
     "name": "DRAgoWing",
     "desc": "Renders research records as Plotly.js HTML reports and proposition tables from one standard-library file, with optional SVG drawn by the parent's standard-library plotly_min (no browser) and no Python plotting libraries.",
-    "url": "https://github.com/myon-bioinformatics/DRAgoWing",
     "topics": [
       "baseball",
       "visualization",
@@ -73,7 +66,6 @@
   {
     "name": "NagoyAction",
     "desc": "Defines a research pipeline once in TOML and runs it with the same standard-library command locally and on GitHub Actions, with run receipts, Markdown link checks and publication gates.",
-    "url": "https://github.com/myon-bioinformatics/NagoyAction",
     "topics": [
       "pipeline",
       "github-actions",
@@ -83,7 +75,6 @@
   {
     "name": "gh_identity",
     "desc": "Single-file, standard-library Python interface over the GitHub CLI for observing repositories, pull requests, checks and workflow runs, with explicit identity and bounded output.",
-    "url": "https://github.com/myon-bioinformatics/gh_identity",
     "topics": [
       "github",
       "cli",
@@ -93,7 +84,6 @@
   {
     "name": "xprobe",
     "desc": "Single-file, standard-library toolkit for text search, boundary-case probing and failure-oriented test support, including convention-driven discovery of files and production symbols.",
-    "url": "https://github.com/myon-bioinformatics/xprobe",
     "topics": [
       "testing",
       "cli",
@@ -103,7 +93,6 @@
   {
     "name": "yourself",
     "desc": "Single-file, standard-library tool that reports host, OS and runtime facts read-only, as concise copyable text for troubleshooting and AI context.",
-    "url": "https://github.com/myon-bioinformatics/yourself",
     "topics": [
       "diagnostics",
       "cli",
@@ -113,7 +102,6 @@
   {
     "name": "cli_args",
     "desc": "Single-file, standard-library toolkit for reusable CLI argument definitions, validation, command construction, execution and JSON/text output.",
-    "url": "https://github.com/myon-bioinformatics/cli_args",
     "topics": [
       "cli",
       "validation",
@@ -123,7 +111,6 @@
   {
     "name": "markdown",
     "desc": "Lightweight, function-focused Markdown utilities built with the Python standard library only.",
-    "url": "https://github.com/myon-bioinformatics/markdown",
     "topics": [
       "markdown",
       "library",
@@ -133,7 +120,6 @@
   {
     "name": "ascii_artist",
     "desc": "Python utilities for ASCII art generation, conversion, layout and text-based diagrams. CI-tested on Python 3.11–3.14.",
-    "url": "https://github.com/myon-bioinformatics/ascii_artist",
     "topics": [
       "ascii-art",
       "diagram",
@@ -143,7 +129,6 @@
   {
     "name": "Err-o-RoadRunner",
     "desc": "Error-triggered triage for Python, Node and CI failures: does nothing until something fails, then prints FOUND / NOT FOUND / HINT reports. Python standard library only.",
-    "url": "https://github.com/myon-bioinformatics/Err-o-RoadRunner",
     "topics": [
       "debugging",
       "ci",
@@ -153,7 +138,6 @@
   {
     "name": "nvd_nist_known_vulns",
     "desc": "Single-file, standard-library client for the NVD CVE API 2.0: fetches known vulnerabilities for CPE 2.3 names and emits deterministic JSON Lines. CI-tested on Python 3.11–3.14.",
-    "url": "https://github.com/myon-bioinformatics/nvd_nist_known_vulns",
     "topics": [
       "security",
       "cve",
@@ -163,7 +147,6 @@
   {
     "name": "BrowserTestKit",
     "desc": "Cross-browser testing reference kit: Playwright Node and Python lanes on Chromium, Firefox and WebKit (desktop and mobile), screenshot evidence and OS/browser matrices on GitHub Actions, plus standard-library engineering utilities.",
-    "url": "https://github.com/myon-bioinformatics/BrowserTestKit",
     "topics": [
       "playwright",
       "cross-browser",
@@ -173,7 +156,6 @@
   {
     "name": "PySaiyanWeBoo",
     "desc": "One standard-library Python module that builds the shared CSS themes, UI components and small browser modules for the static pages of these projects (all kept as Python data, build-free), including layout presets that switch without reloading.",
-    "url": "https://github.com/myon-bioinformatics/PySaiyanWeBoo",
     "topics": [
       "css",
       "ui-components",
@@ -183,7 +165,6 @@
   {
     "name": "mcp-toolcall-lab",
     "desc": "Reproducible experiments on how LLMs discover and call MCP tools: a FastMCP server with deterministic mock tools, Open WebUI and LibreChat as clients under test, protocol tests and an anti-pattern catalog.",
-    "url": "https://github.com/myon-bioinformatics/mcp-toolcall-lab",
     "topics": [
       "llm",
       "mcp",
@@ -193,7 +174,6 @@
   {
     "name": "Ironmate",
     "desc": "Python toolkit for converting documents and images: a Markdown-to-PPTX pipeline, text and color editing of existing PPTX, browser-based Image Studio and Slide Studio, and pixel-grid art prototypes.",
-    "url": "https://github.com/myon-bioinformatics/Ironmate",
     "topics": [
       "pptx",
       "markdown",
@@ -203,7 +183,6 @@
   {
     "name": "TalkCompress",
     "desc": "Experiments in short expressions that keep their meaning for a given reader: which shared knowledge or rules make them understandable. Measures characters, UTF-8 bytes and LLM tokens across shared machine-to-machine rulebooks, human-readable shorthand and multilingual layers.",
-    "url": "https://github.com/myon-bioinformatics/TalkCompress",
     "topics": [
       "llm",
       "compression",

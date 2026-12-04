@@ -1139,8 +1139,13 @@ def test_front_page_catalog_shows_active_repositories_and_curation_cannot_overri
     repo = lambda name, **more: {'name': name, 'url': f'https://github.com/myon-bioinformatics/{name}', **more}
     catalog = {'repos': [repo('Kept', description='From GitHub', topics=['python', 'cli']), repo('Legacy', archived=True, topics=['legacy-topic']),
                          repo('Future', description=None, readmeSummary='New README summary', topics=['future-topic']), repo('Bare')]}
-    curated = [{'name': 'Kept', 'url': 'https://example.com/stale', 'desc': 'Curated text', 'topics': ['curated-topic', 'python']},
-               {'name': 'Removed-repository', 'url': 'https://example.com/removed', 'desc': 'Stale entry'}]
+    curated = [{'name': 'Kept', 'desc': 'Curated text', 'topics': ['curated-topic', 'python']},
+               {'name': 'Removed-repository', 'desc': 'Stale entry'}]
+    for url in ('https://example.com/stale', catalog['repos'][0]['url']):
+        with pytest.raises(ValueError, match='Unsupported project curation fields: url'):
+            front.project_catalog(catalog, [dict(curated[0], url=url)])
+    with pytest.raises(ValueError, match='Duplicate project curation'):
+        front.project_catalog(catalog, [curated[0], curated[0]])
     projects = {p['name']: p for p in front.project_catalog(catalog, curated)}
     assert list(projects) == ['Kept', 'Future', 'Bare']                                  # archived and stale curated entries never show
     assert projects['Kept'] == {'name': 'Kept', 'desc': 'Curated text', 'url': 'https://github.com/myon-bioinformatics/Kept',
@@ -1215,8 +1220,9 @@ def canonical_data_errors(profile: dict, projects: list, catalog: dict, registry
         repo = repos.get(project['name'])
         if repo is None:
             errors.append(f"projects.json references unknown repository: {project['name']}")
-        elif project.get('url') and project['url'] != repo['url']:  # url is a compatibility field only
-            errors.append(f"project URL drift for {project['name']}: {project['url']} != {repo['url']}")
+        unknown = set(project) - {'name', 'desc', 'topics'}
+        if unknown:
+            errors.append(f"unsupported project curation fields for {project['name']}: {', '.join(sorted(unknown))}")
 
     def url(*path):
         entry = services
@@ -1286,9 +1292,12 @@ def test_canonical_data_check_reports_drift():
     name = next(iter(registry['services']['projects']))
     registry['services']['projects'][name]['pages'] = {'kind': 'pages', 'url': 'https://example.test/elsewhere/'}
     projects = projects + [{'name': 'no-such-repository'}]
+    existing = projects[0]['name']
+    projects[0]['url'] = next(repo['url'] for repo in catalog['repos'] if repo['name'] == existing)
     registry['services']['portfolio']['broken'] = {'kind': 'unknown-kind', 'url': ''}
     errors = canonical_data_errors(profile, projects, catalog, registry)
     assert 'projects.json references unknown repository: no-such-repository' in errors
+    assert f'unsupported project curation fields for {existing}: url' in errors
     assert f'pages URL for {name} must be under https://myon-bioinformatics.github.io/{name}/' in errors
     assert 'unknown service kind at services.portfolio.broken: unknown-kind' in errors
     assert 'missing URL at services.portfolio.broken' in errors

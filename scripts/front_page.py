@@ -161,7 +161,14 @@ def project_catalog(catalog: dict, curated: list, samples=frozenset()) -> list[d
     Pages was recorded for this build (``media/pages/<name>.gif``, project_pages.py --record-samples)."""
     if not isinstance(catalog.get('repos'), list):
         raise ValueError('Invalid repository catalog')
-    overrides = {project['name']: project for project in curated}
+    overrides = {}
+    for project in curated:
+        unknown = set(project) - {'name', 'desc', 'topics'}
+        if unknown:
+            raise ValueError(f"Unsupported project curation fields: {', '.join(sorted(unknown))}")
+        if project['name'] in overrides:
+            raise ValueError(f"Duplicate project curation: {project['name']}")
+        overrides[project['name']] = project
     projects = []
     for repo in catalog['repos']:
         if repo.get('archived') is True:
