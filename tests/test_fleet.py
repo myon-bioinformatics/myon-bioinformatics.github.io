@@ -186,3 +186,30 @@ def test_html_import_has_one_published_acceptance_owner():
     for workflow in (local, published):
         assert "runs-on: ubuntu-24.04" in workflow
         assert "uses: ./.github/actions/html-import-image" in workflow
+
+
+def test_staged_site_readiness_retries_and_fails_closed():
+    from unittest.mock import MagicMock, patch
+
+    checks = runpy.run_path(str(ROOT / "scripts/ci_checks.py"))
+    wait = checks["_wait_for_site"]
+    url = "http://127.0.0.1:8000/index.html"
+    ready, not_ready = MagicMock(), MagicMock()
+    ready.__enter__.return_value.status = 200
+    not_ready.__enter__.return_value.status = 204
+    with patch.object(checks["urllib"].request, "urlopen", side_effect=[OSError("not ready"), not_ready, ready]) as request, \
+         patch.object(checks["time"], "sleep") as sleep:
+        wait(url)
+        assert request.call_count == 3
+        assert sleep.call_count == 2
+    with patch.object(checks["urllib"].request, "urlopen", return_value=not_ready) as request, \
+         patch.object(checks["time"], "sleep") as sleep:
+        with unittest.TestCase().assertRaises(RuntimeError):
+            wait(url)
+        assert request.call_count == 50
+        assert sleep.call_count == 49
+    with patch.object(checks["urllib"].request, "urlopen", side_effect=OSError("unreachable")) as request, \
+         patch.object(checks["time"], "sleep"):
+        with unittest.TestCase().assertRaises(OSError):
+            wait(url)
+        assert request.call_count == 50
