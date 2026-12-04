@@ -29,7 +29,7 @@ from typing import Any, Callable, NamedTuple
 from urllib.parse import quote, urlsplit
 
 from pysaiyanweboo import (CHROME_LANGS, COUNTER_ATTACK_ORBS, COUNTER_HEAL_ORBS, COUNTER_MAX_ORBS, DIAL_CSS, DIAL_JS, EARTH_RADIUS_M, GARDEN_GLYPHS, GARDEN_REWARDS, GifCamera, bundled_css,
-                           chrome_word, counter_effect, counter_garden, counter_label, dial_html, encode_gif, js_source, launch_chromium, module_script, parse_coordinate, play_random,
+                           chrome_word, contrast_ratio, counter_effect, counter_garden, counter_label, dial_html, encode_gif, js_source, launch_chromium, module_script, parse_coordinate, play_random,
                            render_document, shell_js, study_validate, tolerance_area, try_parse_maps_url)
 
 def _support_module(stem):
@@ -55,18 +55,6 @@ WORLD_SCHEMA = "web-ui-world/1"
 _WORLD_ID = re.compile(r"[a-z][a-z0-9-]{0,31}")  # the world itself: it prefixes element ids, so it starts with a letter
 _WORLD_TOKEN = re.compile(r"[a-z0-9][a-z0-9-]{0,31}")  # floors, shots, spots, categories (1f is fine)
 _WORLD_HEX = re.compile(r"#[0-9a-fA-F]{6}")
-
-
-def _luminance(color: str) -> float:
-    channels = [int(color[i:i + 2], 16) / 255 for i in (1, 3, 5)]
-    linear = [c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in channels]
-    return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2]
-
-
-def contrast_ratio(foreground: str, background: str) -> float:
-    """WCAG contrast ratio of two #rrggbb colors."""
-    light, dark = sorted((_luminance(foreground), _luminance(background)), reverse=True)
-    return (light + 0.05) / (dark + 0.05)
 
 
 def ink_for(background: str) -> str:
@@ -3368,16 +3356,12 @@ export function bindIssueBulletin(panel){
 
 """
 
-# Backward-compatible exports for existing world.js consumers.
-WORLD_SHARED_JS = ISSUE_BULLETIN_JS + r"""
-export function bindSharedBoard(board){bindIssueBulletin(board.querySelector(".ui-board-shared"))}
-"""
 # ── The shell: a world's header and side, PySaiyanWeBoo's (shell_js: the catalogue with the world's own words, 🌐, the board, the
 # menus, the cache), the one a tool page's chrome is made of; then the site's names a world page carries (data-words) join the catalogue.
 SHELL_JS = shell_js(WORLD_TEXT, page="") + r"""
 if(typeof document!=="undefined")for(const n of document.querySelectorAll('.ui-world-head[data-words]'))addWords(JSON.parse(n.dataset.words),true);
 """
-WORLD_JS = WORLD_MOTION_JS + WORLD_SHARED_JS + SHELL_JS + DIAL_JS + r"""/* web-ui world: one page, a camera. Shots: scroll marks light up (data-lit). Map: drag, wheel and pinch move a camera; spots open a sheet. No page changes. */
+WORLD_JS = WORLD_MOTION_JS + ISSUE_BULLETIN_JS + SHELL_JS + DIAL_JS + r"""/* web-ui world: one page, a camera. Shots: scroll marks light up (data-lit). Map: drag, wheel and pinch move a camera; spots open a sheet. No page changes. */
 const clamp=(v,lo,hi)=>Math.min(hi,Math.max(lo,v));
 export function fitZoom(w,h,vw,vh){return Math.min(vw/w,vh/h)}
 export function travelSeconds(x0,y0,x1,y1,speed){return Math.hypot(x1-x0,y1-y0)/speed}
@@ -3498,7 +3482,7 @@ addEventListener('pagehide',unback);onFloor=syncReal;syncReal();
 el.querySelector('[data-me]')?.addEventListener('click',()=>{const p=walk.where?.();if(p){follow=true;lx=ly=undefined;go(p[0],p[1],Math.max(z,2))}});
 
 // A world's board also takes the lines a visitor posts (kept in the page) and, opted in, the shared section.
-const board=el.querySelector(".ui-board");if(board){const{tick,clockNow}=bindBoard(board);bindSharedBoard(board);const form=board.querySelector(".ui-board-post");if(form){
+const board=el.querySelector(".ui-board");if(board){const{tick,clockNow}=bindBoard(board);bindIssueBulletin(board.querySelector(".ui-board-shared"));const form=board.querySelector(".ui-board-post");if(form){
 const run=board.querySelector(".ui-board-run"),items=[...run.querySelectorAll(".ui-board-item")],base=items.slice(0,items.length/2).map(n=>n.cloneNode(true)),baseChars=Number(board.dataset.chars),notes=[];
 form.addEventListener("submit",e=>{e.preventDefault();const input=form.elements.message,text=cleanMessage(input.value);if(!text)return;input.value="";notes.unshift({text,at:clockNow().clock.slice(0,5)});notes.splice(5);run.replaceChildren();
 for(const hidden of [false,true]){for(const note of notes){const span=document.createElement("span");span.className="ui-board-item ui-board-note";if(hidden)span.setAttribute("aria-hidden","true");const stamp=document.createElement("span");stamp.className="ui-board-stamp";stamp.textContent=note.at;span.append(stamp,document.createTextNode(" "+note.text));run.append(span)}for(const item of base){const copy=item.cloneNode(true);if(hidden)copy.setAttribute("aria-hidden","true");run.append(copy)}}

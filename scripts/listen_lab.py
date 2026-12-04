@@ -204,19 +204,6 @@ def collect_clips():
     return clips
 
 
-def _luminance(color):
-    """WCAG 2 relative luminance of ``#rrggbb``."""
-    channels = [int(color[index:index + 2], 16) / 255.0 for index in (1, 3, 5)]
-    linear = [value / 12.92 if value <= 0.04045 else ((value + 0.055) / 1.055) ** 2.4 for value in channels]
-    return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2]
-
-
-def contrast_ratio(first, second):
-    """WCAG 2 contrast ratio of two ``#rrggbb`` colours (1 to 21)."""
-    light, dark = sorted((_luminance(first), _luminance(second)), reverse=True)
-    return (light + 0.05) / (dark + 0.05)
-
-
 def _runs(x, y):
     """Split aligned x / y at every None in y: the stretches that are drawn, each as its own (x, y)."""
     runs, xs, ys = [], [], []

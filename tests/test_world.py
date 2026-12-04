@@ -532,7 +532,7 @@ def test_the_chrome_speaks_the_eleven_languages_of_flutter_navigation_basic():
         path.read_text(encoding="utf-8") for path in (ROOT / "scripts").glob("*.py"))
     assert all(W.WORLD_TEXT[k][0] in scenes for k in by_words), [k for k in by_words if W.WORLD_TEXT[k][0] not in scenes]
     assert all(f"'{k}'" in W.WORLD_JS for k in runtime)
-    assert W.WORLD_JS.startswith(W.WORLD_MOTION_JS + W.WORLD_SHARED_JS + ui.shell_js(W.WORLD_TEXT, page=""))   # the shell a tool page's chrome is made of
+    assert W.WORLD_JS.startswith(W.WORLD_MOTION_JS + W.ISSUE_BULLETIN_JS + ui.shell_js(W.WORLD_TEXT, page=""))   # the shell a tool page's chrome is made of
     assert "sayAround(to,around)" in W.WORLD_JS and "WORLD_TEXT" not in W.WORLD_JS                # the site's foot and 🚪 follow, the way a chrome does it
     assert 'lang="ar">العربية</option>' in W.world_html(_world())
 
@@ -1313,7 +1313,7 @@ def test_invalid_target(bad):
 
 
 def test_shared_node():
-    # Appended to world.js: sharedLines, sharedWait and bindSharedBoard with a fake fetch, clock and panel.
+    # Appended to world.js: sharedLines, sharedWait and bindIssueBulletin with a fake fetch, clock and panel.
     shared_harness = r"""const assert = (await import('node:assert/strict')).default;
 assert.equal(sharedLines([{body:'<img src=x onerror=alert(1)>',user:{login:'alice'},created_at:'today'}])[0].text,'<img src=x onerror=alert(1)>');
 assert.throws(()=>sharedLines({}));
@@ -1328,7 +1328,7 @@ Date.now=()=>now;
 const status={},list={replaceChildren(...nodes){this.nodes=nodes}},button={addEventListener(type,cb){listener=cb}},panel={isConnected:true,dataset:{api:'https://api.github.com/repos/a/b/issues/1/comments?per_page=100'},querySelector(s){return s.includes('refresh')?button:s.includes('status')?status:list}};
 globalThis.document={createElement(){return {}}};
 globalThis.fetch=async(url,options)=>{calls++;assert.equal(options.credentials,'omit');assert.equal(options.method,'GET');if(fail)throw Error('offline');return {ok:true,headers:new Headers(),json:async()=>[{body:'hello',user:{login:'alice'},created_at:'today'}]}};
-bindSharedBoard({querySelector(){return panel}});
+bindIssueBulletin(panel);
 assert.equal(calls,0);
 await listener();assert.equal(calls,1);assert.match(list.nodes[0].textContent,/alice.*hello/);
 await listener();assert.equal(calls,1);assert.match(status.textContent,/待機/);
@@ -1526,7 +1526,7 @@ class WorldPageTests(unittest.TestCase):
                          '.ui-shot-mark[data-i="3"][data-lit])'):
             self.assertIn(fragment, css)
         for shot in WORLD["shots"]:
-            self.assertGreaterEqual(W.contrast_ratio(W.ink_for(shot["bg"]), shot["bg"]), 4.5)
+            self.assertGreaterEqual(ui.contrast_ratio(W.ink_for(shot["bg"]), shot["bg"]), 4.5)
             self.assertIn(shot["bg"], css)
 
     def test_single_file_world_page(self):
@@ -1723,8 +1723,8 @@ class WorldPageTests(unittest.TestCase):
         self.assertIn("'ui-world:'+el.id", W.WORLD_JS)
         self.assertEqual(W.WORLD_JS.count("fetch("), 1)
         for needle in ('method:"GET"', 'credentials:"omit"', 'cache:"no-store"', 'referrerPolicy:"no-referrer"'):
-            self.assertIn(needle, W.WORLD_SHARED_JS)
-        self.assertIn("fetch(", W.WORLD_SHARED_JS)
+            self.assertIn(needle, W.ISSUE_BULLETIN_JS)
+        self.assertIn("fetch(", W.ISSUE_BULLETIN_JS)
         plain = {**WORLD, "board": {**WORLD["board"], "shared_issue": None}}
         for needle in ("api.github.com", "data-shared-refresh", "ui-board-shared"):
             self.assertNotIn(needle, W.world_html(plain))

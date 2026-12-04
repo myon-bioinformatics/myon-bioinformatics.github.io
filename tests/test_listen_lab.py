@@ -12,6 +12,8 @@ import unittest
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
+from pysaiyanweboo import contrast_ratio
+
 ROOT = Path(__file__).resolve().parents[1]
 _SPEC = importlib.util.spec_from_file_location("portfolio_listen_lab", ROOT / "scripts" / "listen_lab.py")
 lab = importlib.util.module_from_spec(_SPEC)
@@ -448,15 +450,12 @@ class ListenPanelTests(unittest.TestCase):
         self.assertEqual(len(card["words"]["音楽スタジオ"]), 10)
         self.assertEqual(card["from"], ("SciSeqInfSuites", "DRAgoWing", "PySaiyanWeBoo"))
 
-    def test_contrast_ratio_and_themes(self):
-        self.assertAlmostEqual(lab.contrast_ratio("#ffffff", "#000000"), 21.0)
-        self.assertEqual(lab.contrast_ratio("#0550ae", "#ffffff"), lab.contrast_ratio("#ffffff", "#0550ae"))
-        self.assertEqual(lab.contrast_ratio("#777777", "#777777"), 1.0)
+    def test_theme_colors_meet_contrast_floor(self):
         self.assertEqual(lab.MIN_CONTRAST, 4.5)
         self.assertEqual(set(lab.THEMES), {"light", "dark"})
         for colors in lab.THEMES.values():
             for role in ("ink", "line"):
-                self.assertGreaterEqual(lab.contrast_ratio(colors[role], colors["background"]), lab.MIN_CONTRAST)
+                self.assertGreaterEqual(contrast_ratio(colors[role], colors["background"]), lab.MIN_CONTRAST)
 
     def test_every_spectrum_is_written_for_both_themes(self):
         names = sorted(path.relative_to(self.out).as_posix() for path in (self.out / lab.SPECTRUM_DIR).iterdir())
@@ -478,7 +477,7 @@ class ListenPanelTests(unittest.TestCase):
                         if value is None or value == "none" or (tag == "rect" and attr == "fill"):
                             continue
                         seen.add(value)
-                        self.assertGreaterEqual(lab.contrast_ratio(value, background), lab.MIN_CONTRAST, (theme, clip["id"], tag, value))
+                        self.assertGreaterEqual(contrast_ratio(value, background), lab.MIN_CONTRAST, (theme, clip["id"], tag, value))
                     if tag == "rect" and element.get("fill") is not None:
                         self.assertEqual(element.get("fill"), background)   # 🎨 every filled box is the background
                 self.assertEqual(seen, {colors["ink"], colors["line"]}, (theme, clip["id"]))
