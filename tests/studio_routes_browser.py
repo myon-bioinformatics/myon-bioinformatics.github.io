@@ -620,7 +620,7 @@ def test_tone_composer_preserves_note_gates_rests_and_audio_clock():
     origin = os.environ.get("STUDIO_ORIGIN")
     if not origin:
         pytest.skip("Requires the staged Pages artifact with the licensed Tone.js build")
-    from browser_parity import compare_pages
+    from btklib.browser_parity import compare_pages
 
     def exercise(page, url):
         page.goto(url)

@@ -13,10 +13,8 @@ import bisect
 import contextlib
 import functools
 import importlib.util
-import io
 import json
 import math
-import os
 import random
 import re
 import subprocess
@@ -30,8 +28,8 @@ from pathlib import Path
 from typing import Any, Callable, NamedTuple
 from urllib.parse import quote, urlsplit
 
-from pysaiyanweboo import (CHROME_LANGS, COUNTER_ATTACK_ORBS, COUNTER_HEAL_ORBS, COUNTER_MAX_ORBS, DIAL_CSS, DIAL_JS, EARTH_RADIUS_M, GARDEN_GLYPHS, GARDEN_REWARDS, bundled_css,
-                           chrome_word, counter_effect, counter_garden, counter_label, dial_html, js_source, module_script, parse_coordinate, play_random,
+from pysaiyanweboo import (CHROME_LANGS, COUNTER_ATTACK_ORBS, COUNTER_HEAL_ORBS, COUNTER_MAX_ORBS, DIAL_CSS, DIAL_JS, EARTH_RADIUS_M, GARDEN_GLYPHS, GARDEN_REWARDS, GifCamera, bundled_css,
+                           chrome_word, counter_effect, counter_garden, counter_label, dial_html, encode_gif, js_source, launch_chromium, module_script, parse_coordinate, play_random,
                            render_document, shell_js, study_validate, tolerance_area, try_parse_maps_url)
 
 def _support_module(stem):
@@ -397,9 +395,6 @@ WORLD_ANCHORS = {"center": (.5, .5), "left": (0, .5), "right": (1, .5), "top": (
                  "top-left": (0, 0), "top-right": (1, 0), "bottom-left": (0, 1), "bottom-right": (1, 1)}
 WORLD_HERE = "📍"
 _WORLD_ARROWS = {(1, 0): "➡️", (1, 1): "↘️", (0, 1): "⬇️", (-1, 1): "↙️", (-1, 0): "⬅️", (-1, -1): "↖️", (0, -1): "⬆️", (1, -1): "↗️"}
-# Plain, text and emoji forms of an arrow name the same anchor, as in Ironmate's focus arrows; 🎯 and 📍 mean the centre.
-_WORLD_ARROW_ANCHORS = {"←": "left", "⬅": "left", "→": "right", "➡": "right", "↑": "top", "⬆": "top", "↓": "bottom", "⬇": "bottom",
-                        "↖": "top-left", "↗": "top-right", "↙": "bottom-left", "↘": "bottom-right", "🎯": "center", "📍": "center"}
 
 
 def world_point(rect: Any, at: str = "center") -> tuple[float, float]:
@@ -426,14 +421,6 @@ def world_direction(a: Any, b: Any, eps: float = 8) -> str:
     else:
         key = (1 if dx > 0 else -1, 1 if dy > 0 else -1)
     return _WORLD_ARROWS[key]
-
-
-def world_arrow_anchor(arrow: str) -> str:
-    """The anchor an arrow emoji names (``↘️`` is ``bottom-right``, ``⬅`` is ``left``, ``🎯`` is ``center``); variation selectors are ignored."""
-    name = arrow.replace("︎", "").replace("️", "")
-    if name not in _WORLD_ARROW_ANCHORS:
-        raise ValueError(f"not an arrow: {arrow!r}")
-    return _WORLD_ARROW_ANCHORS[name]
 
 
 def _world_emoji(value: Any) -> str:
@@ -7848,30 +7835,11 @@ def example_data(name: str) -> Any:
     except KeyError:
         raise ValueError(f"unknown example: {name} (one of {', '.join(EXAMPLES)})") from None
 
-# --- 🎞 Demo GIFs: the world's operations from real Chrome (was PySaiyanWeBoo's tools/record_demo.py) ----------------------------------------
-# Record the school world's (and the overworld's) operations as demo GIFs (for the README).
-#
-#     python tools/record_demo.py docs/demo [--only pick keys ...] [--chrome PATH] [--width 480] [--force]
-#     python tools/record_demo.py runs --prefix ci- --suffix=-chrome --timestamp --git-commit   # runs/ci-school-pick-chrome-20261108T113412Z-288cbed.gif
-#
-# Playwright drives a real Chrome through each scene. The ``Camera`` keeps a screenshot with its real timestamp whenever a scene waits,
-# so a GIF plays at the speed the page really moved. Encoding follows Ironmate's ``png_zoom_gif.py``: one shared palette (no dither,
-# so frames never flicker), delays in 10 ms units (never below 20 ms, which browsers stretch), the animation loops, and an existing
-# output is refused unless ``--force``. File names are ``<prefix><world>-<scene><suffix>`` (the suffix right after the base name), then
-# the run's details in the order their options were given, left to right: ``--timestamp`` adds when the run started (UTC, ISO 8601 basic:
-# ``-20261108T113412Z``), ``--git-commit`` the git commit the pages came from (``-288cbed``, ``-288cbed-dirty`` with uncommitted changes),
-# so ``--git-commit --timestamp`` writes ``…-288cbed-20261108T113412Z.gif``. Repeated runs, by hand or by an agent, keep every GIF without
-# ``--force`` and each name says when and from which code it was recorded. ``add_gif_arguments``, ``gif_targets`` and ``gif_targets_from``
-# are those rules as functions, so the browser tests name their GIFs the same way from
-# ``PSWB_GIFS="DIR [--prefix P] [--suffix S] [--timestamp] [--git-commit] [--force]"``. Unlike that zoom (every pixel changes), a walking player changes few pixels, so frames are
-# written as deltas (``optimize=True``): about a third of the size, decoding to exactly the same pictures. The zoom step
-# (``cam.zoom``) is Ironmate's smooth zoom-in, kept to what the demos need and run through this same encoder, not a second copy of
-# that tool; this repository is the canonical home of both. Needs Playwright and Pillow, like the browser tests. Scenes are ordinary functions, so a new
-# operation is one ``@scene`` below; ``tests/integration/worlds_browser.py`` records every scene to keep them from rotting.
+# --- 🎞 World-specific demo scenes, recorded with PySaiyanWeBoo's shared GIF tools ---
+# python scripts/world.py record media/world --only pick keys --width 480
 
 ROOT = Path(__file__).resolve().parents[1]
 FRAME_MS = 80                                   # at most one screenshot per 80 ms while a scene waits
-MIN_MS, MAX_MS, TAIL_MS = 20, 2000, 1500        # delay limits, and how long the last frame stays
 SPEC = example_data("school")
 FLOOR = world_validate(SPEC)["floors"][0]
 W, H, T = FLOOR["width"], FLOOR["height"], FLOOR["tile"]
@@ -7893,83 +7861,6 @@ class Scene(NamedTuple):
 
 
 SCENES: dict[str, Scene] = {}
-
-
-class Camera:
-    """Screenshots with their real times; scenes call hold/until where the GIF should show time passing."""
-
-    def __init__(self, page, crop=None):
-        self.page, self.crop, self.shots = page, crop, []
-
-    def png(self):
-        """One screenshot; with ``crop`` (a selector) only that element's box, so the GIF is the world and not the empty page around it."""
-        if not self.crop:
-            return self.page.screenshot(type="png")
-        box = self.page.eval_on_selector(self.crop, "e => { const r = e.getBoundingClientRect(); return {x: r.x, y: r.y, width: r.width, height: r.height} }")
-        return self.page.screenshot(type="png", clip={k: round(v) for k, v in box.items()})
-
-    def snap(self):
-        self.shots.append((time.monotonic(), self.png()))
-
-    def hold(self, ms):
-        end = time.monotonic() + ms / 1000
-        while time.monotonic() < end:
-            began = time.monotonic()
-            self.snap()
-            self.page.wait_for_timeout(max(0, FRAME_MS - (time.monotonic() - began) * 1000))
-
-    def zoom(self, anchor=(0.5, 0.5), factor=2.5, steps=6, hold_ms=1500):
-        """Zoom into what is on screen toward ``anchor`` and stay there: the demos are shown small in the README.
-        ``anchor`` is (x, y) from 0 to 1, an anchor name (``"bottom-right"``) or an arrow emoji (``↘️``, ``⬅``, ``🎯`` for the centre), the
-        same table pysaiyanweboo uses for directions. Every pixel changes in a zoom, so it costs a few frames of GIF size; it does not zoom back."""
-        from PIL import Image
-        if isinstance(anchor, str):
-            anchor = WORLD_ANCHORS[anchor if anchor in WORLD_ANCHORS else world_arrow_anchor(anchor)]
-        source = Image.open(io.BytesIO(self.png())).convert("RGB")
-        width, height = source.size
-        forward = []
-        for i in range(1, steps + 1):
-            t = i / steps
-            scale = 1 + (factor - 1) * t * t * (3 - 2 * t)          # smoothstep, as in png_zoom_gif
-            w, h = max(1, round(width / scale)), max(1, round(height / scale))
-            left, top = round((width - w) * anchor[0]), round((height - h) * anchor[1])
-            forward.append(source.crop((left, top, left + w, top + h)).resize(source.size, Image.Resampling.LANCZOS))
-        path = [(f, 60) for f in forward[:-1]] + [(forward[-1], hold_ms)]
-        t = time.monotonic()
-        for frame, ms in path:
-            png = io.BytesIO()
-            frame.save(png, format="PNG")
-            self.shots.append((t, png.getvalue()))
-            t += ms / 1000
-        time.sleep(max(0, t - time.monotonic()))                  # the clock catches up with the frames just added
-
-    def until(self, script, ms=20000):
-        end = time.monotonic() + ms / 1000
-        while not self.page.evaluate(script):
-            if time.monotonic() > end:
-                raise TimeoutError(script)
-            self.hold(FRAME_MS)
-        self.snap()
-
-
-def encode(shots, *, width=None, tail_ms=TAIL_MS):
-    """One GIF from (time, png) shots: shared palette, 10 ms delays, looping forever."""
-    from PIL import Image
-    frames = [Image.open(io.BytesIO(png)).convert("RGB") for _, png in shots]
-    if width and width != frames[0].width:
-        frames = [f.resize((width, round(f.height * width / f.width)), Image.Resampling.LANCZOS) for f in frames]
-    sample = frames[::max(1, len(frames) // 16)]                # the palette comes from frames across the whole scene
-    sheet = Image.new("RGB", (sample[0].width, sample[0].height * len(sample)))
-    for i, frame in enumerate(sample):
-        sheet.paste(frame, (0, i * frame.height))
-    palette = sheet.quantize(colors=255)                        # one slot stays free for Pillow's "unchanged pixel" transparency
-    encoded = [f.quantize(palette=palette, dither=Image.Dither.NONE) for f in frames]
-    times = [t for t, _ in shots]
-    delays = [min(MAX_MS, max(MIN_MS, round((b - a) * 100) * 10)) for a, b in zip(times, times[1:])] + [tail_ms]
-    out = io.BytesIO()
-    # optimize=True writes each frame as a delta: unchanged pixels become transparent, so a walking player costs a few KiB, not a screenful
-    encoded[0].save(out, format="GIF", save_all=True, append_images=encoded[1:], duration=delays, loop=0, optimize=True)
-    return out.getvalue()
 
 
 def scene(name, width=560, height=720, touch=False, crop=".ui-world", world="school"):
@@ -8353,13 +8244,6 @@ def _oneliner(page, cam, tmp):
     cam.hold(1400)
 
 
-def launch(pw, chrome=None, extra=()):
-    """Chromium for the recorder and the browser tests: ``WEB_UI_CHROME`` (or ``chrome``) names an installed Chrome (then run without its sandbox); ``extra`` are more flags."""
-    chrome = chrome or os.environ.get("WEB_UI_CHROME")
-    args = ["--no-sandbox", *extra] if chrome else list(extra)
-    return pw.chromium.launch(executable_path=chrome, args=args) if chrome else pw.chromium.launch(args=args)
-
-
 # The output-name rules (``--prefix`` / ``--suffix`` / ``--timestamp`` / ``--git-commit`` / ``--force``) are PySaiyanWeBoo's: every recorder shares them.
 from pysaiyanweboo import PATTERN_MAX_INPUT, add_gif_arguments, gif_targets  # noqa: E402
 
@@ -8384,7 +8268,7 @@ def record(out, names=None, *, chrome=None, width=None, force=False, browser=Non
             (tmp / f"{world}.html").write_text(world_document(WORLDS[world]), encoding="utf-8")
         if browser is None:
             from playwright.sync_api import sync_playwright
-            browser = launch(stack.enter_context(sync_playwright()), chrome)
+            browser = launch_chromium(stack.enter_context(sync_playwright()), chrome)
             stack.callback(browser.close)
         for name in names:
             sc = SCENES[name]
@@ -8392,9 +8276,9 @@ def record(out, names=None, *, chrome=None, width=None, force=False, browser=Non
             try:
                 page = context.new_page()
                 page.goto((tmp / f"{sc.world}.html").as_uri())
-                cam = Camera(page, sc.crop)
+                cam = GifCamera(page, sc.crop, frame_ms=FRAME_MS)
                 sc.fn(page, cam, tmp)
-                targets[name].write_bytes(encode(cam.shots, width=width))
+                targets[name].write_bytes(encode_gif(cam.shots, width=width))
             finally:
                 context.close()
     return list(targets.values())
@@ -8411,7 +8295,7 @@ def main(argv=None):
     example.add_argument("name", choices=tuple(EXAMPLES))
     rec = add_gif_arguments(commands.add_parser("record", help="🎞 record the demo GIFs from real Chrome"))
     rec.add_argument("--only", nargs="+", metavar="SCENE", choices=tuple(SCENES), help="scenes to record: " + ", ".join(SCENES))
-    rec.add_argument("--chrome", help="Chrome/Chromium executable (default: WEB_UI_CHROME or Playwright's)")
+    rec.add_argument("--chrome", help="Chrome/Chromium executable (default: PSWB_CHROME or Playwright's)")
     rec.add_argument("--width", type=int, help="shrink every GIF to this width in pixels")
     args = parser.parse_args(argv)
     if args.command == "example":

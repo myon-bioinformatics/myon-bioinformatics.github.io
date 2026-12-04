@@ -485,7 +485,8 @@ def test_the_weekly_note_is_last_weeks_merged_pull_requests_as_markdown(monkeypa
     assert monday.weekday() == 0 and committed.startswith(api.weekly_note([], monday, "o/r").split("\n")[0] + "\n")
     assert committed.endswith(empty.rstrip("\n").split("\n")[-1] + "\n")
     workflow = (ROOT / ".github/workflows/repos-api.yml").read_text(encoding="utf-8")
-    assert "--weekly docs/weekly-view.md\n" in workflow and "files=(api/repos.json .nojekyll docs/weekly-view.md)\n" in workflow
+    ci_checks = (ROOT / "scripts/ci_checks.py").read_text(encoding="utf-8")
+    assert "--weekly docs/weekly-view.md\n" in workflow and '["api/repos.json", ".nojekyll", "docs/weekly-view.md"]' in ci_checks
 
 
 # ═══ 🐍 repos API python selection ════════════════════════════════════════════════════════════════════════

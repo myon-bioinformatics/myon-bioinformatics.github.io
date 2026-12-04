@@ -1002,14 +1002,23 @@ def record_map(output: Path, root: Path = ROOT, *, head=_ls_remote, raw=_raw, op
     operational_image.unlink(missing_ok=True)
     timing_image = folder / 'operations-timing.svg'
     timing_image.unlink(missing_ok=True)
+    concept_images = ('spine', 'drawing')
+    for name in concept_images:
+        (folder / f'operations-{name}.svg').unlink(missing_ok=True)
     if operations:
         try:
-            import gh_identity
             adapter = load_module('portfolio_repo_operations', 'scripts/repo_operations.py')
+            ontology, drawing, providers = map_providers(root)
+            for name, render in zip(concept_images, (adapter.spine_concept_figure,
+                                                      adapter.drawing_concept_figure), strict=True):
+                try:
+                    (folder / f'operations-{name}.svg').write_bytes(render(drawing))
+                except (ValueError, TypeError, OSError, AttributeError) as exc:
+                    missed.append(f'⏸ {name} concept: {type(exc).__name__}')
+            import gh_identity
             nagoya = adapter.provider(root, 'NagoyAction', 'nagoyaction.py')
             xprobe = adapter.provider(root, 'xprobe', 'xprobe.py')
             timing = adapter.provider(root, 'myon-bioinformatics', 'fleet_records.py')
-            ontology, drawing, providers = map_providers(root)
             operational = adapter.collect(commits, tree=_tree, raw=raw, nagoya=nagoya,
                                           load_yaml=xprobe.load_yaml, ontology=ontology, gh=gh_identity,
                                           timing=timing)
@@ -1081,7 +1090,9 @@ def render_map(ui, output: Path | None = None) -> dict[str, bytes]:
     blocks.append({'type': 'section', 'title': '⚙️ 運用ビュー — GitHub Actions の脊椎',
                    'blocks': adapter.blocks((graph or {}).get('operations'),
                        image=bool(output and (Path(output) / MAP / 'operations.svg').is_file()),
-                       timing_image=bool(output and (Path(output) / MAP / 'operations-timing.svg').is_file()))})
+                       timing_image=bool(output and (Path(output) / MAP / 'operations-timing.svg').is_file()),
+                        spine_image=bool(output and (Path(output) / MAP / 'operations-spine.svg').is_file()),
+                        drawing_image=bool(output and (Path(output) / MAP / 'operations-drawing.svg').is_file()))})
     page = ui.page_document({'schema': 'pswb-page/1', 'title': '🧠 リポジトリ地図', 'blocks': blocks}, module_base=shipped_modules()).replace(
         '</head>', '<style>.ui-page img{max-width:100%;height:auto}.ui-kv dd{overflow-wrap:anywhere}</style></head>', 1)
     return {'tools/#repo-map': page.encode('utf-8')}   # 🧰 a #panel of the one screen (render_shell), built for tools/

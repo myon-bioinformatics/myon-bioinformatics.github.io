@@ -313,8 +313,8 @@ A second direction is not built: depth instead of one flat plane, layers at diff
 `world_point(rect, at)` takes the centre (`center`), the middle of an edge (`left` `right` `top` `bottom`) or a corner (`top-left` ...) of an object;
 a spot or a person is a rect with no size. `world_direction(a, b, eps=8)` returns the arrow from `a` towards `b` (screen y grows downward, so a target above and to
 the right is ↗️), or 📍 when both axes are within `eps`. It uses an integer slope (5/12, about 22.6°) instead of trigonometry, so Python and the page's `direction`
-agree on every input (a Node test compares them on random points). `world_arrow_anchor("↘️")` goes the other way: an arrow, plain or emoji form (`↘`, `⬅`, `←`),
-names an anchor (`bottom-right`); `🎯` and `📍` mean the centre. The recorder's `cam.zoom("↘️")` uses the same table.
+agree on every input (a Node test compares them on random points). The recorder's
+`cam.zoom("↘️")` uses PySaiyanWeBoo's zoom anchors.
 
 ## Moving (phone and PC)
 
@@ -385,11 +385,11 @@ Worlds that set optional `"detective"` (`EXAMPLES["cities"]`, active on the Seya
 
 ## Demos
 
-Each GIF (`<world>-<scene>.gif`) is a real run of the generated page in Chrome, recorded by `scripts/world.py record` (Playwright keeps a screenshot with its real
-time whenever a scene waits; Pillow writes one shared palette and delta frames). They are regenerated, never edited by hand:
+Each GIF (`<world>-<scene>.gif`) is a real run of the generated page in Chrome, recorded by `scripts/world.py record` using PySaiyanWeBoo's
+`GifCamera`, `encode_gif`, and `launch_chromium`. They are regenerated, never edited by hand:
 
 ```sh
-WEB_UI_CHROME=/path/to/chrome python scripts/world.py record media/world --force            # all scenes
+PSWB_CHROME=/path/to/chrome python scripts/world.py record media/world --force            # all scenes
 python scripts/world.py record media/world --only keys tap --force --width 400               # some, smaller
 python scripts/world.py record runs --prefix ci- --suffix=-chrome --timestamp --git-commit # runs/ci-school-pick-chrome-20261108T113412Z-288cbed.gif …
 python scripts/world.py record runs --git-commit --timestamp                               # runs/school-pick-288cbed-20261108T113412Z.gif …
@@ -438,5 +438,5 @@ deliberately does not have. The shared GitHub board (`docs/world-shared-board.md
 ```
 PYTHONPATH=. python -m pytest -q tests/test_worlds.py          # oracle, validation, generator, HTML, Node 26 parity
 PYTHONPATH=. python -m pytest -q tests/test_worlds.py             # projection, bridges, nudging, scatter, flip, the three cities
-WEB_UI_CHROME=/path/to/chrome python tests/world_browser.py -v   # real browser: picker, keys, pad, taps, no desk crossing, 320..1280px
+PSWB_CHROME=/path/to/chrome python tests/world_browser.py -v   # real browser: picker, keys, pad, taps, no desk crossing, 320..1280px
 ```

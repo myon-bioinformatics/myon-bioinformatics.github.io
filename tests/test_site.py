@@ -151,7 +151,8 @@ def test_the_service_catalog_names_where_the_cards_place_their_tools():
     same places, and a relative's shortcut (the heatmap's to 🖼️) is no second door."""
     services = json.loads((ROOT / 'services.json').read_text(encoding='utf-8'))['services']['projects']
     assert 'browserTools' not in services['Ironmate']                           # 🎵 no card of its own any more
-    for project, endpoint, card in (('Ironmate', 'pages', 'slide-studio'), ('Ironmate', 'slides', 'slide-studio')):
+    assert set(services['Ironmate']) == {'slides'}
+    for project, endpoint, card in (('Ironmate', 'slides', 'slide-studio'),):
         assert services[project][endpoint]['url'] == f'https://myon-bioinformatics.github.io/tools/#{card}', (project, endpoint)
         assert any(c['id'] == card and c['links'][0][1] == f'./tools/#{card}' for c in PAGES._front_module().PORTAL), card
     doors = [place['href'] for place in PAGES.tools_places('../../')]
@@ -638,7 +639,6 @@ def test_door_to_door_in_chromium_with_a_gif():
         def log_message(self, *args):
             pass
 
-    world = PAGES._world()
     server = ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Quiet, directory=str(SITE)))
     threading.Thread(target=server.serve_forever, daemon=True).start()
     base, errors = f'http://127.0.0.1:{server.server_port}/', []
@@ -697,7 +697,7 @@ def test_door_to_door_in_chromium_with_a_gif():
                 page.on('pageerror', lambda error: errors.append(str(error)))
                 page.goto(base + 'tools/#gif')
                 page.wait_for_selector('#door[data-door_ready]')
-                cam = world.Camera(page)
+                cam = ui.GifCamera(page)
                 page.wait_for_function(shown + " === '🎞 GIF工房'")             # 🧰 the screen's panel: the pull-down shows where you are
                 cam.hold(900)
                 page.locator('.ui-door-foot [data-door-select]').select_option(label='🌊 流れの実験室')
@@ -738,7 +738,7 @@ def test_door_to_door_in_chromium_with_a_gif():
                 page.wait_for_url(base + 'index.html#tools')
                 cam.hold(700)
                 assert page.evaluate("[Object.keys(localStorage).filter(k => !k.startsWith('ui-world-rpg:')), sessionStorage.length]") == [[], 0]   # the door keeps nothing (🧙 the worlds walked through keep their adventure)
-                gif = world.encode(cam.shots, width=392)
+                gif = ui.encode_gif(cam.shots, width=392)
                 page = browser.new_page(viewport={'width': 392, 'height': 848})   # 🌐 in another language (🌐 keeps the choice, so apart from the above):
                 page.on('pageerror', lambda error: errors.append(str(error)))
                 page.goto(base + 'tools/#school')
@@ -1144,8 +1144,13 @@ def test_front_page_catalog_shows_active_repositories_and_curation_cannot_overri
     repo = lambda name, **more: {'name': name, 'url': f'https://github.com/myon-bioinformatics/{name}', **more}
     catalog = {'repos': [repo('Kept', description='From GitHub', topics=['python', 'cli']), repo('Legacy', archived=True, topics=['legacy-topic']),
                          repo('Future', description=None, readmeSummary='New README summary', topics=['future-topic']), repo('Bare')]}
-    curated = [{'name': 'Kept', 'url': 'https://example.com/stale', 'desc': 'Curated text', 'topics': ['curated-topic', 'python']},
-               {'name': 'Removed-repository', 'url': 'https://example.com/removed', 'desc': 'Stale entry'}]
+    curated = [{'name': 'Kept', 'desc': 'Curated text', 'topics': ['curated-topic', 'python']},
+               {'name': 'Removed-repository', 'desc': 'Stale entry'}]
+    for url in ('https://example.com/stale', catalog['repos'][0]['url']):
+        with pytest.raises(ValueError, match='Unsupported project curation fields: url'):
+            front.project_catalog(catalog, [dict(curated[0], url=url)])
+    with pytest.raises(ValueError, match='Duplicate project curation'):
+        front.project_catalog(catalog, [curated[0], curated[0]])
     projects = {p['name']: p for p in front.project_catalog(catalog, curated)}
     assert list(projects) == ['Kept', 'Future', 'Bare']                                  # archived and stale curated entries never show
     assert projects['Kept'] == {'name': 'Kept', 'desc': 'Curated text', 'url': 'https://github.com/myon-bioinformatics/Kept',
@@ -1209,7 +1214,7 @@ def test_front_page_offers_the_shared_colour_themes_and_embeds_no_unsafe_json():
 # One owner per fact: api/repos.json (repository facts), projects.json (curation), services.json (endpoints),
 # profile.json (person). These are the relationships between them.
 
-SERVICE_KINDS = {'external-profile', 'static-data', 'repository', 'pages', 'mcp-stub'}
+SERVICE_KINDS = {'external-profile', 'static-data', 'pages', 'mcp-stub'}
 
 
 def canonical_data_errors(profile: dict, projects: list, catalog: dict, registry: dict) -> list[str]:
@@ -1220,8 +1225,9 @@ def canonical_data_errors(profile: dict, projects: list, catalog: dict, registry
         repo = repos.get(project['name'])
         if repo is None:
             errors.append(f"projects.json references unknown repository: {project['name']}")
-        elif project.get('url') and project['url'] != repo['url']:  # url is a compatibility field only
-            errors.append(f"project URL drift for {project['name']}: {project['url']} != {repo['url']}")
+        unknown = set(project) - {'name', 'desc', 'topics'}
+        if unknown:
+            errors.append(f"unsupported project curation fields for {project['name']}: {', '.join(sorted(unknown))}")
 
     def url(*path):
         entry = services
@@ -1262,9 +1268,21 @@ def canonical_data_errors(profile: dict, projects: list, catalog: dict, registry
         if repo is None:
             errors.append(f'services.json references unknown repository: {name}')
             continue
-        repository_url = (group.get('repository') or {}).get('url') if isinstance(group.get('repository'), dict) else None
-        if repository_url and repository_url != repo['url']:
-            errors.append(f"repository service URL drift for {name}: {repository_url} != {repo['url']}")
+        if not group:
+            errors.append(f'empty project service group for {name}')
+        seen_urls = set()
+        repository_urls = {repo.get('url'), repo.get('pages')}
+        for service_name, service in group.items():
+            if not isinstance(service, dict):
+                continue
+            endpoint = service.get('url')
+            if not endpoint:
+                continue
+            if endpoint in repository_urls or service_name == 'repository':
+                errors.append(f'redundant repository endpoint for {name}.{service_name}')
+            if endpoint in seen_urls:
+                errors.append(f'duplicate project service URL for {name}.{service_name}')
+            seen_urls.add(endpoint)
         prefix = f'https://myon-bioinformatics.github.io/{name}/'
         # 🧰 a tool built here from this repository lives at its feature route (TOOL_SOURCES), not at the repository's name
         built_here = tuple(f'https://myon-bioinformatics.github.io/tools/#{card["id"]}' for card in PAGES._front_module().PORTAL
@@ -1289,12 +1307,20 @@ def test_canonical_data_relationships_hold():
 def test_canonical_data_check_reports_drift():
     profile, projects, catalog, registry = _canonical_data()
     name = next(iter(registry['services']['projects']))
-    registry['services']['projects'][name]['pages'] = {'kind': 'pages', 'url': 'https://example.test/elsewhere/'}
+    group = registry['services']['projects'][name]
+    group['alias'] = dict(group['slides'])
+    group['repository'] = {'kind': 'repository', 'url': next(repo['url'] for repo in catalog['repos'] if repo['name'] == name)}
+    group['pages'] = {'kind': 'pages', 'url': 'https://example.test/elsewhere/'}
     projects = projects + [{'name': 'no-such-repository'}]
+    existing = projects[0]['name']
+    projects[0]['url'] = next(repo['url'] for repo in catalog['repos'] if repo['name'] == existing)
     registry['services']['portfolio']['broken'] = {'kind': 'unknown-kind', 'url': ''}
     errors = canonical_data_errors(profile, projects, catalog, registry)
     assert 'projects.json references unknown repository: no-such-repository' in errors
+    assert f'unsupported project curation fields for {existing}: url' in errors
     assert f'pages URL for {name} must be under https://myon-bioinformatics.github.io/{name}/' in errors
+    assert f'duplicate project service URL for {name}.alias' in errors
+    assert f'redundant repository endpoint for {name}.repository' in errors
     assert 'unknown service kind at services.portfolio.broken: unknown-kind' in errors
     assert 'missing URL at services.portfolio.broken' in errors
 

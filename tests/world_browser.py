@@ -2,7 +2,7 @@
 
 The emoji picker comes first, then the player walks by tap, arrow keys / WASD and the on-screen pad.
 Solid props (desks, board, shelves) are never entered, whichever way the player moves.
-Invoked explicitly by the browser CI job; missing Playwright/browser is an error. WEB_UI_CHROME may name a local Chrome.
+Invoked explicitly by the browser CI job; missing Playwright/browser is an error. PSWB_CHROME may name a local Chrome.
 ``SharedBoardTests`` checks the opt-in shared board against a mocked GitHub API. ``CitiesTests`` sweeps the three cities (every spot, sign, tool, width and language); with WORLD_SHOTS=DIR it also keeps a
 screenshot of each check, a manifest.json and one index.html in DIR (Pillow writes them as WebP).
 """
@@ -19,7 +19,7 @@ import unittest
 
 from playwright.sync_api import TimeoutError as PlaywrightTimeoutError, sync_playwright
 
-from platform_adapter import layout_checkpoint  # BrowserTestKit's pinned six-point hit/layout check
+from btklib.platform_adapter import layout_checkpoint  # BrowserTestKit's pinned six-point hit/layout check
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -38,7 +38,7 @@ class SchoolTests(unittest.TestCase):
         cls.page_path = Path(cls.tmp.name) / "school.html"
         cls.page_path.write_text(W.world_document(SPEC), encoding="utf-8")
         cls.pw = sync_playwright().start()
-        cls.browser = W.launch(cls.pw)
+        cls.browser = ui.launch_chromium(cls.pw)
 
     @classmethod
     def tearDownClass(cls):
@@ -296,7 +296,7 @@ class SchoolTests(unittest.TestCase):
         self.assertEqual(self.errors, [])
 
     def test_every_demo_scene_records_a_gif(self):
-        """The README demos (tools/W.py) are real operations; a UI change that breaks one fails here, not in the next README."""
+        """Record every demo scene from scripts/world.py through the shared GIF tools."""
         with tempfile.TemporaryDirectory() as out:
             paths = W.record(out, browser=self.browser)
             self.assertEqual({p.name for p in paths}, {f"{sc.world}-{name}.gif" for name, sc in W.SCENES.items()})
@@ -627,7 +627,7 @@ class SchoolTests(unittest.TestCase):
         picture = io.BytesIO()
         Image.new("RGB", (64, 48), (200, 80, 40)).save(picture, format="PNG")
         photo.write_bytes(picture.getvalue())
-        browser = W.launch(self.pw, extra=["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"])
+        browser = ui.launch_chromium(self.pw, extra=["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"])
         self.addCleanup(browser.close)
         context = browser.new_context(viewport={"width": 1280, "height": 800}, permissions=["camera"])
         page = context.new_page()
@@ -758,7 +758,7 @@ class SharedBoardTests(unittest.TestCase):
         spec["board"]["shared_issue"] = "myon-bioinformatics/PySaiyanWeBoo/123"
         cls.html = W.world_document(spec)
         cls.pw = sync_playwright().start()
-        cls.browser = W.launch(cls.pw)
+        cls.browser = ui.launch_chromium(cls.pw)
 
     @classmethod
     def tearDownClass(cls):
@@ -909,7 +909,7 @@ class CitiesTests(unittest.TestCase):
         cls.page_path.write_text(W.world_document(CITIES), encoding="utf-8")
         cls.fast_path.write_text(W.world_document(FAST), encoding="utf-8")
         cls.pw = sync_playwright().start()
-        cls.browser = W.launch(cls.pw)
+        cls.browser = ui.launch_chromium(cls.pw)
         cls.out = Path(SHOTS) if SHOTS else None
         if cls.out:
             (cls.out / "shots").mkdir(parents=True, exist_ok=True)
@@ -1663,7 +1663,7 @@ class ToolChromeTests(unittest.TestCase):
             return ui.add_part(W.render_document(trusted_html=body, title=title, css=W.bundled_css()), ui.component_parts("chrome", cls.SPEC), at="top")
         cls.pages = {"/tools/gif/": tool("🎞 GIF工房", ["えらぶ", "ならべる", "つくる"]), "/tools/flow/index.html": tool("🌊 流れの実験室", [])}
         cls.pw = sync_playwright().start()
-        cls.browser = W.launch(cls.pw)
+        cls.browser = ui.launch_chromium(cls.pw)
 
     @classmethod
     def tearDownClass(cls):
@@ -1745,7 +1745,7 @@ class ToolChromeTests(unittest.TestCase):
 
     def test_star_and_language_follow_to_the_next_tool_with_a_gif(self):
         page = self.open(width=560, height=480)
-        cam = W.Camera(page)
+        cam = ui.GifCamera(page)
         cam.hold(600)
         self.assertEqual(page.evaluate("Object.keys(localStorage)"), [])                                          # nothing is kept until asked
         rows = self.menu(page, "spots")
@@ -1787,8 +1787,8 @@ class ToolChromeTests(unittest.TestCase):
         cam.hold(600)
         self.assertEqual([url for url in self.requests if not url.startswith("http://tools.test/tools/")], [])    # the chrome asks for nothing
         self.assertEqual(self.errors, [])
-        target = W.gif_targets(W.ROOT / "test-results" / "tools-chrome", ["tools-chrome-star-and-language"], run_details=["timestamp"])
-        gif = W.encode(cam.shots, width=392)
+        target = ui.gif_targets(W.ROOT / "test-results" / "tools-chrome", ["tools-chrome-star-and-language"], run_details=["timestamp"])
+        gif = ui.encode_gif(cam.shots, width=392)
         target["tools-chrome-star-and-language"].write_bytes(gif)
         self.assertEqual(gif[:6], b"GIF89a")
 
@@ -1829,7 +1829,7 @@ class OverworldRpgTests(unittest.TestCase):
         cls.page_path = Path(cls.tmp.name) / "overworld.html"
         cls.page_path.write_text(W.world_document(W.example_data("overworld")), encoding="utf-8")
         cls.pw = sync_playwright().start()
-        cls.browser = W.launch(cls.pw)
+        cls.browser = ui.launch_chromium(cls.pw)
 
     @classmethod
     def tearDownClass(cls):
@@ -2013,7 +2013,7 @@ class ReverseLondonRpgBrowserTests(unittest.TestCase):
         cls.server_url = f"http://127.0.0.1:{cls.server.server_port}"
 
         cls.pw = sync_playwright().start()
-        cls.browser = W.launch(cls.pw)
+        cls.browser = ui.launch_chromium(cls.pw)
 
     @classmethod
     def tearDownClass(cls):
@@ -2049,7 +2049,7 @@ class ReverseLondonRpgBrowserTests(unittest.TestCase):
         context = self.browser.new_context(viewport={"width": 392, "height": 800})
         self.addCleanup(context.close)
         page = world(context)
-        cam = W.Camera(page)
+        cam = ui.GifCamera(page)
         cam.hold(600)
         start = page.evaluate(hud)
         page.evaluate("() => document.querySelector('[data-world-space]:not([hidden]) [data-rpg-journal-btn]').click()")
@@ -2079,8 +2079,8 @@ class ReverseLondonRpgBrowserTests(unittest.TestCase):
         self.assertTrue(gear(there, "cast", "じにすいじ もびりうごすあ")[1].startswith("⚠️"))   # nothing takes a spell of nothing
         self.assertEqual(there.evaluate(hud), played)
         cam.hold(600)
-        target = W.gif_targets(W.ROOT / "test-results" / "world-spell", ["world-spell"], run_details=["timestamp"])
-        gif = W.encode(cam.shots, width=392)
+        target = ui.gif_targets(W.ROOT / "test-results" / "world-spell", ["world-spell"], run_details=["timestamp"])
+        gif = ui.encode_gif(cam.shots, width=392)
         target["world-spell"].write_bytes(gif)
         self.assertEqual(gif[:6], b"GIF89a")
 
@@ -2352,7 +2352,7 @@ class NagoyaRpgBrowserTests(unittest.TestCase):
         cls.server_url = f"http://127.0.0.1:{cls.server.server_port}"
 
         cls.pw = sync_playwright().start()
-        cls.browser = W.launch(cls.pw)
+        cls.browser = ui.launch_chromium(cls.pw)
 
     @classmethod
     def tearDownClass(cls):
@@ -2502,7 +2502,7 @@ class FakeParisHeroTests(unittest.TestCase):
         cls.cities_path = Path(cls.tmp.name) / "cities.html"
         cls.cities_path.write_text(W.world_document(CITIES), encoding="utf-8")
         cls.pw = sync_playwright().start()
-        cls.browser = W.launch(cls.pw)
+        cls.browser = ui.launch_chromium(cls.pw)
 
     @classmethod
     def tearDownClass(cls):
@@ -2711,7 +2711,7 @@ class OsakaDetectiveBrowserTests(unittest.TestCase):
         cls.cities_path = Path(cls.tmp.name) / "cities.html"
         cls.cities_path.write_text(W.world_document(CITIES), encoding="utf-8")
         cls.pw = sync_playwright().start()
-        cls.browser = W.launch(cls.pw)
+        cls.browser = ui.launch_chromium(cls.pw)
 
     @classmethod
     def tearDownClass(cls):

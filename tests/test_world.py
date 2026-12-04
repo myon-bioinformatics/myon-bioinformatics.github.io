@@ -2,7 +2,6 @@
 
 import copy
 import importlib.util
-import io
 import json
 import math
 import random
@@ -71,18 +70,6 @@ def node_value(source, expression, data=None, *, timeout=60):
 def world_js():
     """world.js without ``bindWorlds();``: its inner functions (gridRoute, motionSample, ...) for node_value and node_js."""
     return W.WORLD_JS.removesuffix("bindWorlds();\n")
-
-
-def rgb_png(width, height, color, rectangles=()):
-    """A PNG of ``color`` with filled ``rectangles`` (``((x0, y0, x1, y1), rgb)``), for the GIF encoder tests."""
-    from PIL import Image, ImageDraw
-    image = Image.new("RGB", (width, height), color)
-    draw = ImageDraw.Draw(image)
-    for (x0, y0, x1, y1), fill in rectangles:
-        draw.rectangle((x0, y0, x1 - 1, y1 - 1), fill=fill)
-    out = io.BytesIO()
-    image.save(out, format="PNG")
-    return out.getvalue()
 
 
 # ═══ 🏫 classroom ═════════════════════════════════════════════════════════════════════════════════════════
@@ -325,15 +312,6 @@ def test_points_come_from_the_centre_or_an_edge_of_each_object():
     assert W.world_direction(W.world_point(chair), W.world_point(desk)) == "⬆️"
 
 
-def test_arrow_names_an_anchor_in_any_form():
-    assert [W.world_arrow_anchor(a) for a in ("↘️", "↘", "↘\ufe0e", "⬅", "⬅️", "←", "→", "➡️", "↑", "⬆️", "↓", "⬇", "↖", "↗️", "↙", "🎯", "📍")] == \
-        ["bottom-right"] * 3 + ["left"] * 3 + ["right"] * 2 + ["top"] * 2 + ["bottom"] * 2 + ["top-left", "top-right", "bottom-left", "center", "center"]
-    assert all(W.world_arrow_anchor(a) in W.WORLD_ANCHORS for a in "←→↑↓↖↗↙↘🎯")
-    for bad in ("", "x", "➕", "↘️↘️"):
-        with pytest.raises(ValueError):
-            W.world_arrow_anchor(bad)
-
-
 def test_node26_direction_matches_python_oracle():
     _node26()
     rng = random.Random(23)
@@ -468,38 +446,6 @@ def test_world_from_stdin_is_bounded():
     assert result.returncode == 2 and b"larger than" in result.stderr
 
 
-def _png(color, mark=None, size=(64, 48)):
-    if isinstance(color, str):
-        color = {"black": (0, 0, 0), "white": (255, 255, 255)}[color]
-    rectangles = [((8, 8, 24, 24), mark)] if mark else []
-    return rgb_png(*size, color, rectangles=rectangles)
-
-
-def test_demo_gif_keeps_real_timing_and_decodes_to_the_same_pictures():
-    pytest.importorskip("PIL")
-    from PIL import Image, ImageChops
-    shots = [(10.0, _png((13, 17, 23))), (10.003, _png((13, 17, 23), (255, 0, 0))), (10.5, _png((13, 17, 23), (0, 255, 0))), (11.0, _png((0, 0, 255)))]
-    gif = W.encode(shots, tail_ms=700)
-    image = Image.open(io.BytesIO(gif))
-    assert gif[:6] == b"GIF89a" and image.n_frames == 4 and image.info["loop"] == 0
-    delays = []
-    for index in range(image.n_frames):
-        image.seek(index)
-        delays.append(image.info["duration"])
-    assert delays == [20, 500, 500, 700]                       # 3 ms is lifted to 20 ms; real gaps round to 10 ms; the tail is the last frame
-    for index, (_, png) in enumerate(shots):                   # delta frames still show exactly what was on screen
-        image.seek(index)
-        assert ImageChops.difference(image.convert("RGB"), Image.open(io.BytesIO(png)).convert("RGB")).getbbox() is None
-
-
-def test_demo_gif_merges_still_frames_and_can_shrink():
-    pytest.importorskip("PIL")
-    from PIL import Image
-    shots = [(0.0, _png("black")), (0.1, _png("black")), (0.2, _png("black")), (0.3, _png("white"))]
-    image = Image.open(io.BytesIO(W.encode(shots, width=32)))
-    assert image.size == (32, 24) and image.n_frames == 2
-
-
 def test_demo_recorder_refuses_before_it_opens_a_browser(tmp_path, capsys):
     assert set(W.SCENES) >= {"pick", "avatar-text", "keys", "tap", "phone", "menu", "header", "floors", "oneliner", "lands", "real", "tokyo", "london", "paris"}
     assert {W.SCENES[n].world for n in ("tokyo", "london", "paris")} == {"cities"}
@@ -534,30 +480,6 @@ def test_demo_recorder_cli_checks_before_a_browser(tmp_path):
         monkeypatch.undo()
     assert seen == {"out": tmp_path, "names": ["pick"], "chrome": None, "width": None, "force": False, "prefix": "ci-", "suffix": "-chrome",
                     "run_details": ["git-commit", "timestamp"]}
-
-
-def test_demo_zoom_goes_in_toward_the_anchor_and_stays_on_the_real_clock():
-    pytest.importorskip("PIL")
-    from PIL import Image
-
-    class Page:                                                 # a screenshot of a red corner (bottom left) on blue
-        def screenshot(self, type):
-            return rgb_png(40, 40, (0, 0, 255), rectangles=[((0, 20, 20, 40), (255, 0, 0))])
-
-    camera = W.Camera(Page())
-    camera.zoom(anchor=(0, 1), factor=2, steps=4, hold_ms=300)
-    assert len(camera.shots) == 4                               # three steps in, then the peak
-    times = [t for t, _ in camera.shots]
-    assert times == sorted(times) and round((times[-1] - times[-2]) * 1000) == 60 and round((times[1] - times[0]) * 1000) == 60
-    frames = [Image.open(io.BytesIO(png)).convert("RGB") for _, png in camera.shots]
-    assert frames[3].getpixel((20, 20)) == (255, 0, 0)          # at the peak the bottom-left corner fills the picture
-    assert W.time.monotonic() >= times[-1] + 0.3      # the real clock was let catch up (the peak is held 300 ms)
-    for anchor in ("↙️", "↙", "bottom-left", (0, 1)):          # an arrow emoji, an anchor name or a fraction: the same corner
-        camera = W.Camera(Page())
-        camera.zoom(anchor=anchor, factor=2, steps=2, hold_ms=20)
-        assert Image.open(io.BytesIO(camera.shots[-1][1])).convert("RGB").getpixel((20, 20)) == (255, 0, 0), anchor
-    with pytest.raises(ValueError):
-        W.Camera(Page()).zoom(anchor="x")
 
 
 def test_a_world_takes_link_tools_too():
@@ -1595,8 +1517,8 @@ class WorldPageTests(unittest.TestCase):
         css = W.world_css(WORLD)
         world_only = W.world_css(WORLD, base=False)
         layer = "@layer components{"
-        self.assertStartsWith(world_only, layer)
-        self.assertEndsWith(world_only, "}}")  # close the final rule and the layer
+        assert world_only.startswith(layer)
+        assert world_only.endswith("}}")  # close the final rule and the layer
         self.assertNotIn(W.world_base_css(), world_only)
         self.assertEqual(css, layer + W.world_base_css() + world_only.removeprefix(layer))
         for fragment in ('#demo-floor-2f:checked) .ui-floor[data-floor="2f"]{display:block}',
