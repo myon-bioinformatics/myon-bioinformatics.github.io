@@ -21,8 +21,8 @@ PARENT_PARITY_PIN = "3436156b038bbd611d3f21332a7273b470968e87"
 PARENT_CHROMIUM_PIN = "105f14c58285757b8e70d849a15c8ecbe4108261"
 PARENT_TIMING_PROVIDER_PIN = "7006d9b82560d8fb3b0870cdeb42d7099de2d0b9"  # Parent #507: fleet timing evidence.
 ACCEPTED = {"vendor/fleet_check.py": "eee8c096fc753465a5d5a26264e64c12e555638f",   # 📜 check_no_vendor_package_imports (parent #414)
-            "vendor/cli_args.py": "55d8d0bfe699869c2439ff9ca86abfd3aa879846",
-            "vendor/cli_args-LICENSE": "55d8d0bfe699869c2439ff9ca86abfd3aa879846",
+            "vendor/cli_args.py": "9ca232d5dbf90b857b3787491dadd7230fe4eb2a",
+            "vendor/cli_args-LICENSE": "9ca232d5dbf90b857b3787491dadd7230fe4eb2a",
             "tools/vendor/ironmate/music_plan.mjs": "a62cbbc1ea694f1ab2850d37579a0ceb5d7f31ca",
             "tools/vendor/ironmate/LICENSE": "a62cbbc1ea694f1ab2850d37579a0ceb5d7f31ca"}
 
@@ -30,6 +30,8 @@ ACCEPTED = {"vendor/fleet_check.py": "eee8c096fc753465a5d5a26264e64c12e555638f",
 def test_vendor_lock_matches_checked_in_bytes_and_accepted_commits():
     rows = fleet.check_lock(ROOT, commits=ACCEPTED)      # the one lock: tools/vendor/ (HTML import, lab) and vendor/ (parent)
     assert {'tools/vendor/lab/html_snapshot.py', 'vendor/pillow_min.py', 'tools/vendor/web-ui/LICENSE'} <= set(rows)
+    sources = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["tool"]["uv"]["sources"]
+    assert sources["cli-args-dev"]["rev"] == rows["vendor/cli_args.py"]["commit"]
 
 
 def test_parent_workflow_references_use_reviewed_rollout_commit():

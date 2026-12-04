@@ -22,22 +22,15 @@ sys.modules[_cli_spec.name] = _cli_args
 _cli_spec.loader.exec_module(_cli_args)
 
 
-def _run(argv: list[str], *, cwd: Path | None = None, env: dict[str, str] | None = None,
-         check: bool = True, capture: bool = False) -> _cli_args.CommandResult:
-    res = _cli_args.run_command(
+def _run(argv: list[str], *, cwd: Path, check: bool = True, capture: bool = False,
+         stdin: str | None = None) -> _cli_args.CommandResult:
+    return _cli_args.run_command(
         _cli_args.Command(argv),
         cwd=cwd,
-        env=env,
+        check=check,
         capture=capture,
+        stdin=stdin,
     )
-    if check and res.returncode != 0:
-        raise subprocess.CalledProcessError(
-            res.returncode if res.returncode is not None else 1,
-            argv,
-            res.stdout,
-            res.stderr,
-        )
-    return res
 
 
 def _cmd_run_html_import_published(_args: argparse.Namespace) -> int:
@@ -115,8 +108,8 @@ def _cmd_inspect_html_import_image(_args: argparse.Namespace) -> int:
     (reports / "html-import-image-layers.txt").write_text(layers_res.stdout, encoding="utf-8")
     print(f"image size (bytes): {size_res.stdout.strip()}")
     print(layers_res.stdout)
-    _cli_args.run_command(
-        _cli_args.Command(["docker", "run", "--rm", "-i", "--entrypoint", "sh", "-v", f"{reports}:/app/reports", "html-import-test", "-s"]),
+    _run(
+        ["docker", "run", "--rm", "-i", "--entrypoint", "sh", "-v", f"{reports}:/app/reports", "html-import-test", "-s"],
         cwd=ROOT,
         stdin=_INSPECT_CONTAINER_SH,
         capture=True,

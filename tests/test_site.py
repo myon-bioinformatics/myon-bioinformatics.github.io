@@ -634,7 +634,6 @@ def test_door_to_door_in_chromium_with_a_gif():
         def log_message(self, *args):
             pass
 
-    world = PAGES._world()
     server = ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Quiet, directory=str(SITE)))
     threading.Thread(target=server.serve_forever, daemon=True).start()
     base, errors = f'http://127.0.0.1:{server.server_port}/', []
@@ -693,7 +692,7 @@ def test_door_to_door_in_chromium_with_a_gif():
                 page.on('pageerror', lambda error: errors.append(str(error)))
                 page.goto(base + 'tools/#gif')
                 page.wait_for_selector('#door[data-door_ready]')
-                cam = world.Camera(page)
+                cam = ui.GifCamera(page)
                 page.wait_for_function(shown + " === '🎞 GIF工房'")             # 🧰 the screen's panel: the pull-down shows where you are
                 cam.hold(900)
                 page.locator('.ui-door-foot [data-door-select]').select_option(label='🌊 流れの実験室')
@@ -734,7 +733,7 @@ def test_door_to_door_in_chromium_with_a_gif():
                 page.wait_for_url(base + 'index.html#tools')
                 cam.hold(700)
                 assert page.evaluate("[Object.keys(localStorage).filter(k => !k.startsWith('ui-world-rpg:')), sessionStorage.length]") == [[], 0]   # the door keeps nothing (🧙 the worlds walked through keep their adventure)
-                gif = world.encode(cam.shots, width=392)
+                gif = ui.encode_gif(cam.shots, width=392)
                 page = browser.new_page(viewport={'width': 392, 'height': 848})   # 🌐 in another language (🌐 keeps the choice, so apart from the above):
                 page.on('pageerror', lambda error: errors.append(str(error)))
                 page.goto(base + 'tools/#school')
