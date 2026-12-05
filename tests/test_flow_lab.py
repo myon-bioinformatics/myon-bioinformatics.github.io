@@ -110,7 +110,8 @@ def test_onto_exchange_roundtrip(lab, monkeypatch, tmp_path):
         pytest.skip("requires ONTO exchange checkout")
     rdf = pytest.importorskip("rdflib")
     monkeypatch.syspath_prepend(str(onto))
-    import ontology
+    from ontolib import ontology
+    assert Path(ontology.__file__).resolve() == (onto / "ontolib/ontology.py").resolve()
 
     corpus = json.loads((onto / "examples/rdf-statements.json").read_text(encoding="utf-8"))["triples"]
     ttl = tmp_path / "corpus.ttl"
