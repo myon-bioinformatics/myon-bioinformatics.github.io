@@ -1,15 +1,14 @@
 """🚢 Fleet contracts through the parent's shared checks (vendor/fleet_check.py): vendor lock, parent workflow pins and CI job order."""
 
 import unittest
-import importlib.util
 import json
 import runpy
 import tomllib
 from pathlib import Path
 
-spec = importlib.util.spec_from_file_location('portfolio_fleet_check', Path(__file__).resolve().parents[1] / 'vendor/fleet_check.py')
-fleet = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(fleet)
+from scripts.cli_support import cli_args
+
+fleet = cli_args.load_vendored("portfolio_fleet_check", Path(__file__).resolve().parents[1] / "vendor/fleet_check.py")
 
 ROOT = fleet.repo_root(__file__)
 # Local rollout contract; adopted vendor locks are deliberately independent.
@@ -119,7 +118,7 @@ def test_vendor_asset_checks_use_installed_pinned_generator():
     ci_checks = (ROOT / "scripts/ci_checks.py").read_text(encoding="utf-8")
     assert "activate-environment: true" in workflow
     assert "requirements" not in workflow and "pip install" not in workflow
-    assert "uv run --locked --only-group pages python scripts/ci_checks.py verify-web-ui-assets" in workflow
+    assert "uv run --locked --only-group pages python -m scripts.ci_checks verify-web-ui-assets" in workflow
     assert "scripts/project_pages.py" in ci_checks and "_dirs_equal" in ci_checks
     assert "python -S scripts/project_pages.py" not in workflow
     assert "python -S .vendor-sync-tools/vendor_sync.py check" in workflow
@@ -191,7 +190,7 @@ def test_html_import_has_one_published_acceptance_owner():
 def test_staged_site_readiness_retries_and_fails_closed():
     from unittest.mock import MagicMock, patch
 
-    checks = runpy.run_path(str(ROOT / "scripts/ci_checks.py"))
+    checks = runpy.run_module("scripts.ci_checks")
     wait = checks["_wait_for_site"]
     url = "http://127.0.0.1:8000/index.html"
     ready, not_ready = MagicMock(), MagicMock()
@@ -218,7 +217,7 @@ def test_staged_site_readiness_retries_and_fails_closed():
 def test_screenshot_lanes_share_capture_policy(tmp_path):
     from unittest.mock import MagicMock, patch, call
 
-    checks = runpy.run_path(str(ROOT / "scripts/ci_checks.py"))
+    checks = runpy.run_module("scripts.ci_checks")
     stagehand = checks["_cmd_capture_stagehand_screenshots"]
     pages = checks["cmd_pages_screenshots"]
     assert pages.__globals__ is stagehand.__globals__
@@ -241,3 +240,37 @@ def test_screenshot_lanes_share_capture_policy(tmp_path):
         assert pages(None) == 0
         assert run.call_args_list == expected("_site/evidence/latest/desktop.png", "_site/evidence/latest/mobile.png")
         assert (tmp_path / "_site/evidence/latest").is_dir()
+
+
+class SharedCLIProviderTests(unittest.TestCase):
+    def test_ci_reuses_the_locked_provider_and_rejects_foreign_source(self):
+        import sys
+        from unittest.mock import patch, Mock
+        from scripts import ci_checks
+
+        self.assertIs(ci_checks._cli_args, cli_args)
+        self.assertIs(cli_args.load_vendored("portfolio_cli_args", ROOT / "vendor/cli_args.py"), cli_args)
+        with patch.dict(sys.modules, {"portfolio_foreign_probe": Mock(__file__=__file__)}):
+            with self.assertRaises(ImportError):
+                cli_args.load_vendored("portfolio_foreign_probe", ROOT / "vendor/cli_args.py")
+
+    def test_checked_runner_refuses_nonzero_and_preserves_unchecked_exit(self):
+        import subprocess
+        import sys
+        from scripts import ci_checks
+
+        command = [sys.executable, "-S", "-c", "import sys; print('receipt'); sys.exit(7)"]
+        result = ci_checks._run(command, capture=True, check=False)
+        self.assertEqual((result.returncode, result.stdout.strip()), (7, "receipt"))
+        with self.assertRaises(subprocess.CalledProcessError) as caught:
+            ci_checks._run(command, capture=True)
+        self.assertEqual(caught.exception.returncode, 7)
+        self.assertEqual(caught.exception.output.strip(), "receipt")
+
+    def test_canonical_module_entry(self):
+        import sys
+        result = cli_args.run_command(
+            cli_args.Command([sys.executable, "-S", "-m", "scripts.ci_checks", "--help"]),
+            cwd=ROOT, check=True,
+        )
+        self.assertIn("verify-web-ui-assets", result.stdout)

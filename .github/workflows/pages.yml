@@ -76,7 +76,7 @@ jobs:
         if: github.event_name != 'pull_request'
         continue-on-error: true
         timeout-minutes: 10
-        run: python3 -S scripts/ci_checks.py pages-record-samples
+        run: python3 -S -m scripts.ci_checks pages-record-samples
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -158,7 +158,7 @@ jobs:
         env:
           NODE_PATH: ${{ github.workspace }}/.test-deps/operations/xprobe/tests/js/node_modules
           GITHUB_TOKEN: ${{ github.token }}
-        run: python3 -S scripts/ci_checks.py pages-record-cards
+        run: python3 -S -m scripts.ci_checks pages-record-cards
 
       - name: Generate verified shared browser assets with the pinned generator (PySaiyanWeBoo)
         if: github.event_name != 'pull_request'
@@ -171,11 +171,11 @@ jobs:
         run: uv run --locked --only-group pages python scripts/project_pages.py --stage _site
 
       - name: Require the Slide Studio in the Pages artifact
-        run: python3 -S scripts/ci_checks.py pages-require-slide-studio
+        run: python3 -S -m scripts.ci_checks pages-require-slide-studio
 
       - name: Read the pinned PSWB build revision
         id: pswb
-        run: python3 -S scripts/ci_checks.py pages-pswb-rev
+        run: python3 -S -m scripts.ci_checks pages-pswb-rev
 
       - name: Check out the shared Tone.js builder
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -188,7 +188,7 @@ jobs:
             tools/build/studio-audio
 
       - name: Build Composition Studio and its licensed Tone.js subset
-        run: python3 -S scripts/ci_checks.py pages-build-composition-studio
+        run: python3 -S -m scripts.ci_checks pages-build-composition-studio
 
       - name: Install npm dependencies
         run: npm ci --ignore-scripts
@@ -197,7 +197,7 @@ jobs:
         if: github.event_name != 'pull_request'
         env:
           NODE_PATH: ${{ github.workspace }}/.test-deps/operations/xprobe/tests/js/node_modules
-        run: python3 -S scripts/ci_checks.py pages-verify-flow
+        run: python3 -S -m scripts.ci_checks pages-verify-flow
 
       # Keep the Node browser path separate until Python's recorded-flow check has finished.
       - name: Install Chromium for the Node browser checks
@@ -207,7 +207,7 @@ jobs:
           cache: "true"
 
       - name: Serve built site and wait until ready
-        run: python3 -S scripts/ci_checks.py pages-serve --site _site --port 8000
+        run: python3 -S -m scripts.ci_checks pages-serve --site _site --port 8000
 
       # 📋 tests/studio_routes_browser.py on the staged site (Python Playwright): Chromium, and Firefox and WebKit on a pull request
       - name: Verify clipboard import and the music editor on the staged site
@@ -215,7 +215,7 @@ jobs:
           STUDIO_BROWSERS: ${{ github.event_name == 'pull_request' && 'chromium,firefox,webkit' || 'chromium' }}
           STUDIO_ORIGIN: http://127.0.0.1:8000
           STUDIO_CLIPBOARD_EVIDENCE: build/studio-clipboard
-        run: python3 -S scripts/ci_checks.py pages-clipboard
+        run: python3 -S -m scripts.ci_checks pages-clipboard
 
       - name: Preserve studio clipboard browser evidence
         if: always()
@@ -227,28 +227,28 @@ jobs:
           retention-days: 14
 
       - name: Exercise audio and map clipboard from the staged Pages artifact
-        run: python3 -S scripts/ci_checks.py pages-audio-clipboard
+        run: python3 -S -m scripts.ci_checks pages-audio-clipboard
 
       # 🎧 The listen card's #panel (scripts/listen_lab.py listen_panel, built with the site): its WAV, clips.json and the light / dark
       # spectra are in the artifact, nothing plays until ▶ is clicked, one sound at a time, and a sound that cannot load gives ▶ back.
       # 🌗 The spectra follow ⚙️ 🎨 (pswb-theme), else the OS colour scheme.
       - name: Exercise the listen panel from the staged Pages artifact
-        run: python3 -S scripts/ci_checks.py pages-listen-panel
+        run: python3 -S -m scripts.ci_checks pages-listen-panel
 
       - name: Capture latest successful screenshots
         if: github.event_name != 'pull_request'
-        run: python3 -S scripts/ci_checks.py pages-screenshots
+        run: python3 -S -m scripts.ci_checks pages-screenshots
 
       - name: Write latest evidence metadata
         if: github.event_name != 'pull_request'
         env:
           PUBLISHED_SHA: ${{ steps.checkout.outputs.commit }}
-        run: python3 -S scripts/ci_checks.py pages-evidence-meta
+        run: python3 -S -m scripts.ci_checks pages-evidence-meta
 
       - name: Name the Pages artifact for this build attempt
         id: pages-artifact
         if: github.event_name != 'pull_request'
-        run: python3 -S scripts/ci_checks.py pages-artifact-name
+        run: python3 -S -m scripts.ci_checks pages-artifact-name
 
       - name: Upload artifact
         if: github.event_name != 'pull_request'

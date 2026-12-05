@@ -1,7 +1,6 @@
 """🌍 Worlds (scripts/world.py): the classroom, motion, real places, the shared board and the demo GIFs (browser behaviour: ``tests/world_browser.py``)."""
 
 import copy
-import importlib.util
 import json
 import math
 import random
@@ -19,32 +18,18 @@ import pysaiyanweboo as ui
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def load_vendored(name, relpath):
-    """Load a vendored file by path under a repo-unique name (cli_args README: Loading a vendored copy)."""
-    if name not in sys.modules:
-        spec = importlib.util.spec_from_file_location(name, ROOT / relpath)
-        module = importlib.util.module_from_spec(spec)
-        sys.modules[name] = module  # before exec: dataclasses and pickling look the module up here
-        spec.loader.exec_module(module)
-    return sys.modules[name]
+from scripts.cli_support import cli_args
 
 
-run_cli = load_vendored("portfolio_cli_args", "vendor/cli_args.py").run_cli
+run_cli = cli_args.run_cli
 
 sys.path.insert(0, str(ROOT / "scripts"))
 import world as W  # noqa: E402  (scripts/world.py: the engine, the specs and the demo recorder)
 
 
-def _vendored(name):
-    spec = importlib.util.spec_from_file_location(f"_vendored_{name}", ROOT / "vendor" / f"{name}.py")
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
-
-
 def node26():
     """An existing Node 26 or newer, else None (the fleet's one lookup: ``$NODE``, then PATH); nothing is installed."""
-    return _vendored("fleet_check").node()
+    return cli_args.load_vendored("portfolio_fleet_check", ROOT / "vendor/fleet_check.py").node()
 
 
 def node_js(source, *argv, timeout=60):

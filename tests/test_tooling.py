@@ -14,17 +14,10 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def load_vendored(name, relpath):
-    """Load a vendored file by path under a repo-unique name (cli_args README: Loading a vendored copy)."""
-    if name not in sys.modules:
-        spec = importlib.util.spec_from_file_location(name, ROOT / relpath)
-        module = importlib.util.module_from_spec(spec)
-        sys.modules[name] = module  # before exec: dataclasses and pickling look the module up here
-        spec.loader.exec_module(module)
-    return sys.modules[name]
+from scripts.cli_support import cli_args
 
 
-run_cli = load_vendored("portfolio_cli_args", "vendor/cli_args.py").run_cli
+run_cli = cli_args.run_cli
 
 
 # ═══ 🟢 Node version message ═══════════════════════════════════════════════════════════════════════════════════════
@@ -54,9 +47,7 @@ def test_pinned_web_ui_reports_rejected_node_version(monkeypatch, major, explici
 # ═══ 📦 module loader ═════════════════════════════════════════════════════════════════════════════════════
 
 # One bootstrap: the site builder is loaded by path; every other repository file goes through its load_module().
-spec = importlib.util.spec_from_file_location('build_assets', ROOT / 'scripts/project_pages.py')
-assets = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(assets)
+assets = cli_args.load_vendored('portfolio_build_assets', ROOT / 'scripts/project_pages.py')
 load_module = assets.load_module
 
 
@@ -154,6 +145,7 @@ PARSERS = [
 
 
 def load(path):
+    # Deliberately fresh module for the import-side-effect and callable-main checks.
     spec = importlib.util.spec_from_file_location('entrypoint_under_test', ROOT / path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
@@ -407,9 +399,7 @@ def test_invalid_output_does_not_refresh(monkeypatch):
 # ═══ ⏱️ repos API timeout ════════════════════════════════════════════════════════════════════════════════
 # fetch-guard: GitHub API reads in scripts/repos_catalog.py always pass a timeout.
 
-spec_repos_catalog_timeout = importlib.util.spec_from_file_location("repos_catalog", ROOT / "scripts" / "repos_catalog.py")
-api = importlib.util.module_from_spec(spec_repos_catalog_timeout)
-spec_repos_catalog_timeout.loader.exec_module(api)
+api = cli_args.load_vendored("portfolio_repos_catalog", ROOT / "scripts/repos_catalog.py")
 
 
 def test_every_api_read_has_a_timeout(monkeypatch):

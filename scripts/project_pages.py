@@ -209,7 +209,6 @@ def load_module(name: str, relative_path: str | Path) -> ModuleType:
 
 
 @functools.cache
-@functools.lru_cache(maxsize=None)
 def _front_module():
     """🧰 scripts/front_page.py, loaded once: its ``PORTAL`` is the cards every part of the site is placed from."""
     return load_module('front_page', 'scripts/front_page.py')

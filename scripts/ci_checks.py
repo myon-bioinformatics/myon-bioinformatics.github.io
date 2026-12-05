@@ -5,7 +5,6 @@ from __future__ import annotations
 
 import argparse
 import filecmp
-import importlib.util
 import os
 from pathlib import Path
 import shutil
@@ -14,32 +13,24 @@ import sys
 import time
 import urllib.request
 
+from scripts.cli_support import cli_args as _cli_args
+
 ROOT = Path(__file__).resolve().parents[1]
 
-_cli_spec = importlib.util.spec_from_file_location("ghio_ci_cli_args", ROOT / "vendor" / "cli_args.py")
-_cli_args = importlib.util.module_from_spec(_cli_spec)
-sys.modules[_cli_spec.name] = _cli_args
-_cli_spec.loader.exec_module(_cli_args)
+
 
 
 def _run(argv: list[str], *, cwd: Path | None = None, env: dict[str, str] | None = None,
          check: bool = True, capture: bool = False,
          stdin: str | None = None) -> _cli_args.CommandResult:
-    res = _cli_args.run_command(
+    return _cli_args.run_command(
         _cli_args.Command(argv),
         cwd=cwd or ROOT,
         env=env,
         capture=True if stdin is not None else capture,
         stdin=stdin,
+        check=check,
     )
-    if check and res.returncode != 0:
-        raise subprocess.CalledProcessError(
-            res.returncode if res.returncode is not None else 1,
-            argv,
-            res.stdout,
-            res.stderr,
-        )
-    return res
 
 
 def _cmd_run_html_import_published(_args: argparse.Namespace) -> int:

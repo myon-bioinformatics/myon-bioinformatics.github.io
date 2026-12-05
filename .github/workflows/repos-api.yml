@@ -55,7 +55,7 @@ jobs:
         id: refresh
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: python3 -S scripts/ci_checks.py commit-repos-api
+        run: python3 -S -m scripts.ci_checks commit-repos-api
 
       # Optional cached-consumer transport. The published full catalog is unchanged.
       - name: Checkout pinned TalkCompress public entry
@@ -81,7 +81,7 @@ jobs:
         env:
           BASE_SHA: ${{ steps.refresh.outputs.base_sha }}
           TARGET_SHA: ${{ steps.refresh.outputs.target_sha }}
-        run: python3 -S scripts/ci_checks.py prepare-catalog-delta
+        run: python3 -S -m scripts.ci_checks prepare-catalog-delta
       - name: Preserve optional catalog delta
         if: steps.delta.outcome == 'success' && steps.delta.outputs.available == 'true'
         continue-on-error: true

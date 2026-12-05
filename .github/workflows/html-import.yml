@@ -26,11 +26,11 @@ jobs:
       - name: Build reusable Python and browser environment
         uses: ./.github/actions/html-import-image
       - name: Run offline fixture and desktop/mobile browser tests
-        run: python3 -S scripts/ci_checks.py run-html-import-docker
+        run: python3 -S -m scripts.ci_checks run-html-import-docker
       - name: Record apt packages, loaded libraries and image size for a Docker-free setup
         if: always()
         continue-on-error: true
-        run: python3 -S scripts/ci_checks.py inspect-html-import-image
+        run: python3 -S -m scripts.ci_checks inspect-html-import-image
       - name: Preserve JUnit and browser screenshots
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
