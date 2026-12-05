@@ -891,7 +891,7 @@ def map_providers(root: Path = ROOT):
     """
     commits, paths = {}, {}
     for key, files in (
-        ('onto', ('knowledgegraph.py',)),
+        ('onto', ('ontolib/knowledgegraph.py',)),
         ('dragowing', ('dragowing.py', 'vendor/tools/stdlib_min/plotly_min.py')),
     ):
         checkout = root / CHECKOUTS / 'flow' / FLOW_REPOSITORIES[key].split('/')[1]

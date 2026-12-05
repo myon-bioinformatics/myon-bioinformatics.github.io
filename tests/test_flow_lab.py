@@ -707,6 +707,11 @@ def test_repo_map_uses_real_onto_memberships_and_dragowing_layers(tmp_path, monk
         key: pages._checkout_commit(ROOT / pages.CHECKOUTS / "flow" / pages.FLOW_REPOSITORIES[key].split("/")[1])
         for key in ("onto", "dragowing")
     }
+    ontology, _, providers = pages.map_providers(ROOT)
+    expected_source = ROOT / ".test-deps/flow/ONTO/ontolib/knowledgegraph.py"
+    assert Path(ontology.__file__).resolve() == expected_source.resolve()
+    assert not (expected_source.parents[1] / "knowledgegraph.py").exists()
+    assert providers == graph["concept_providers"]
     view = graph["concept_view"]
     assert view["view_only"] and view["schema"] == "onto-concept-memberships/1"
     assert {"topic:command", "topic:validation", "topic:environment", "topic:search", "topic:license"} == set(view["spine"])

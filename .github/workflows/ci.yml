@@ -121,7 +121,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/ONTO
-          ref: 1a6f99068a5e78c3918c25d04bb96d9b62bf0ed9
+          ref: 9f867d692146c008012ca06365d6a18b735f7730
           path: .test-deps/flow/ONTO
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
@@ -247,7 +247,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/ONTO
-          ref: 1a6f99068a5e78c3918c25d04bb96d9b62bf0ed9
+          ref: 9f867d692146c008012ca06365d6a18b735f7730
           path: .test-deps/flow/ONTO
           persist-credentials: false
       # 🌊 Pyodide (jsDelivr) runs flow_lab.py beside FFSS's engine and DRAgoWing; writes test-results/flow/flow-lab-<UTC>.gif.
