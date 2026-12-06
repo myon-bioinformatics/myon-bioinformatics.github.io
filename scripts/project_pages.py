@@ -539,7 +539,7 @@ def _locked_wave_sources(root: Path = ROOT):
         row = rows[0]
         commit = row['commit']
         if (row['repository'] != 'myon-bioinformatics/SciSeqInfSuites'
-                or row['source'] != name or row['ref'] != commit
+                or row['source'] != name or row['ref'] not in ('main', commit)
                 or not re.fullmatch(r'[0-9a-f]{40}', commit)):
             raise ValueError('invalid wave provider pin: ' + name)
         content = (root / destination).read_bytes()
