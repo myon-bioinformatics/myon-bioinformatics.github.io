@@ -41,7 +41,7 @@
 - [#269](https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/pull/269) 🎚 流れの実験室: ONTO に登録した ε を値域つきの変数として動かす（値・下限・上限）
 - [#265](https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/pull/265) 💬 横断チャットをヘッダーへ（どの道具の横でも開いたまま使える）
 - [#268](https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/pull/268) 🏠 ⚙️ ワールドのボタンは「このワールドの」と名乗る（ヘッダーの 🏠 ⚙️ と区別、11 言語）
-- [#270](https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/pull/270) 🔓 ロックは生成器の共通部品だけに：道具を触る PR 同士が pswb-assets.lock.json で衝突しない
+- [#270](https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/pull/270) 🔓 ロックは生成器の共通部品だけに：道具を触る PR 同士が web-ui-assets.lock.json で衝突しない
 - [#273](https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/pull/273) Simplify favicon directory and asset digest tests
 - [#271](https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/pull/271) Preserve world favorites outside the header display limit
 - [#223](https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/pull/223) feat: Add Reverse London exploration & Holy Nagoya RPG with Vantelin Dome and Aeon Mall
