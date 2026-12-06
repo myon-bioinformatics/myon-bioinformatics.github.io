@@ -1830,6 +1830,8 @@ def tools_readme() -> str:
     for card in front.PORTAL:
         maker = (card['build']['repository'].split('/')[1] if 'build' in card else 'このサイト' if card['links'][0][1].startswith('./')
                  else ' · '.join(card.get('from', ())) or '—')                 # 🧭 a page elsewhere: its own repository
+        if card.get('build', {}).get('run') == ('portfolio:slide-studio',):
+            maker = 'このサイト'
         providers = ' · '.join(card.get('from', ())) or '—'
         links = ' · '.join(f'[{label.removesuffix(" →")}]({urljoin(front._site_url, href)})' for label, href in card['links'])
         rows.append(f"| {card['title']} | {card['text']} | {maker} | {providers} | {links} |")
