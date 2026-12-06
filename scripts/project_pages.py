@@ -1026,7 +1026,7 @@ def record_map(output: Path, root: Path = ROOT, *, head=_ls_remote, raw=_raw, op
             timing = adapter.provider(root, 'myon-bioinformatics', 'fleet_records.py')
             operational = adapter.collect(commits, tree=_tree, raw=raw, nagoya=nagoya,
                                           load_yaml=xprobe.load_yaml, ontology=ontology, gh=gh_identity,
-                                          timing=timing)
+                                          timing=timing, provider_root=root)
             operational['providers'].update(providers)
             graph['operations'] = operational
             svg = adapter.figure(operational, ontology, drawing)

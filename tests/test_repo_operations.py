@@ -90,11 +90,14 @@ def test_operational_graph_real_yaml_onto_svg_and_handoff(providers, tmp_path):
                              "assertedBy": "child/ci", "value": "PRIVATE LOG"}]}
     graph = op.collect({REPO.split("/")[1]: A, PARENT.split("/")[1]: B},
                        tree=tree, raw=raw, nagoya=nagoya, load_yaml=yaml, ontology=onto,
-                       gh=Observations(), fleet=fleet, max_runs=1)
+                       gh=Observations(), fleet=fleet, max_runs=1, provider_root=ROOT)
     wf = op.workflow_id(REPO, A, CI)
     target = op.workflow_id(PARENT, B, COMMON)
     edges = graph["edges"]
     assert graph["schema"] == "repo-operations/1"
+    assert graph["providers"] == {
+        repo: pages._checkout_commit(ROOT / ".test-deps" / "operations" / repo)
+        for repo in op.PROVIDERS}
     assert {(e["source"], e["target"]) for e in edges if e["relation"] == "needs"} == {
         (wf + "#prepare", wf + "#test"), (wf + "#test", wf + "#collect")}
     assert [(e["source"], e["target"]) for e in edges if e["relation"] == "calls"] == [
