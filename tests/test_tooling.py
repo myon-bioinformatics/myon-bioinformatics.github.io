@@ -247,14 +247,14 @@ def test_stagehand_v4_python_surface():
 
 
 def test_installed_generator_is_the_pinned_commit():
-    lock = json.loads((ROOT / 'web-ui-assets.lock.json').read_text())
-    assert lock['schema'] == 'web-ui-generated/3' and set(lock) == {'schema', 'generator', 'commit', 'outputs'}
+    lock = json.loads((ROOT / 'pswb-assets.lock.json').read_text())
+    assert lock['schema'] == 'pswb-generated/3' and set(lock) == {'schema', 'generator', 'commit', 'outputs'}
     assert assets.installed_commit() == lock['commit'] == assets.pinned_commit()
 
 
 def test_generated_files_match_the_lock_and_are_not_committed(tmp_path):
     payload = assets.generate()
-    lock = json.loads((ROOT / 'web-ui-assets.lock.json').read_text())
+    lock = json.loads((ROOT / 'pswb-assets.lock.json').read_text())
     ignored = [line for line in (ROOT / '.gitignore').read_text().splitlines() if line.startswith('tools/')]
     assert set(lock['outputs']) == {name for name in payload if name.startswith(assets.ASSET_BASE)}   # 🔒 the generator's assets only
     for name, data in payload.items():
@@ -275,7 +275,7 @@ def test_generated_files_match_the_lock_and_are_not_committed(tmp_path):
 def test_tampering_fails_before_writing(tmp_path, tamper, monkeypatch):
     root = tmp_path / 'source'
     root.mkdir()
-    lock_path = (ROOT / 'web-ui-assets.lock.json').copy_into(root)
+    lock_path = (ROOT / 'pswb-assets.lock.json').copy_into(root)
     (ROOT / 'pyproject.toml').copy_into(root)
     lock = json.loads(lock_path.read_text())
     if tamper == 'output':
@@ -287,7 +287,7 @@ def test_tampering_fails_before_writing(tmp_path, tamper, monkeypatch):
     elif tamper == 'installed':
         monkeypatch.setattr(assets, 'installed_commit', lambda distribution=assets.DISTRIBUTION: '1' * 40)
     else:
-        lock['schema'] = 'web-ui-generated/1'
+        lock['schema'] = 'pswb-generated/2'
     lock_path.write_text(json.dumps(lock))
     output = tmp_path / 'built'
     with pytest.raises(ValueError):
@@ -355,7 +355,7 @@ def test_refresh_and_cli_output_are_reproducible(tmp_path):
     result = run_cli(root / 'scripts/project_pages.py',
                      '--refresh-lock', '--output', str(output))
     assert result.returncode == 0, result.stderr
-    assert json.loads(result.stdout) == json.loads((ROOT / 'web-ui-assets.lock.json').read_text())
+    assert json.loads(result.stdout) == json.loads((ROOT / 'pswb-assets.lock.json').read_text())
     assets.build(tmp_path / 'function-output', root)
     for name, data in assets.generate(root).items():
         assert not (root / name).exists()                         # refresh rewrites the lock only
@@ -375,8 +375,8 @@ def test_failed_refresh_preserves_previous_snapshot(tmp_path, monkeypatch, failu
     root = tmp_path / 'source'
     vendor = root / 'tools/vendor'
     vendor.mkdir(parents=True)
-    (ROOT / 'tools/vendor/web-ui').copy_into(vendor)
-    for name in ('pyproject.toml', 'web-ui-assets.lock.json'):
+    (ROOT / 'tools/vendor/pswb').copy_into(vendor)
+    for name in ('pyproject.toml', 'pswb-assets.lock.json'):
         (ROOT / name).copy_into(root)
     before = {p.relative_to(root): p.read_bytes() for p in root.rglob('*') if p.is_file()}
     if failure == 'commit':
@@ -578,12 +578,12 @@ def test_publish_checks_the_staged_music_view_has_its_player_and_song_model(tmp_
     shell.write_text('<section id="composition" class="ui-panel" data-music-editor data-ui-records></section>', encoding='utf-8')
     with pytest.raises(ValueError, match='player'):
         publish(tmp_path)
-    for name in ('tools/vendor/web-ui/js/studio-audio.js', PLAYER):
+    for name in ('tools/vendor/pswb/js/studio-audio.js', PLAYER):
         (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
         (tmp_path / name).write_text('', encoding='utf-8')
     with pytest.raises(ValueError, match=r'media-timeline\.js'):
         publish(tmp_path)
-    (tmp_path / 'tools/vendor/web-ui/js/media-timeline.js').write_text('', encoding='utf-8')
+    (tmp_path / 'tools/vendor/pswb/js/media-timeline.js').write_text('', encoding='utf-8')
     with pytest.raises(ValueError, match=r'music_plan\.mjs'):
         publish(tmp_path)
     for name in ('tools/vendor/ironmate/music_plan.mjs', 'tools/vendor/ironmate/LICENSE'):
@@ -607,7 +607,7 @@ def test_the_composer_mounts_with_ironmate_plan_and_pswb_player():
     assert not attach_music_view(panels)
     player = audition_js()
     assert 'import {arrangeSong, audioPlan, planSong} from "../vendor/ironmate/music_plan.mjs";' in player
-    assert 'import {createAudioPlayer} from "../vendor/web-ui/js/studio-audio.js";' in player
+    assert 'import {createAudioPlayer} from "../vendor/pswb/js/studio-audio.js";' in player
     assert 'IronmateComposition' not in player
     source = (ROOT / 'tools/vendor/ironmate/music_plan.mjs').read_text(encoding='utf-8')
     assert all(f'export function {name}(' in source for name in ('arrangeSong', 'planSong', 'audioPlan'))

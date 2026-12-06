@@ -3361,7 +3361,7 @@ export function bindIssueBulletin(panel){
 SHELL_JS = shell_js(WORLD_TEXT, page="") + r"""
 if(typeof document!=="undefined")for(const n of document.querySelectorAll('.ui-world-head[data-words]'))addWords(JSON.parse(n.dataset.words),true);
 """
-WORLD_JS = WORLD_MOTION_JS + ISSUE_BULLETIN_JS + SHELL_JS + DIAL_JS + r"""/* web-ui world: one page, a camera. Shots: scroll marks light up (data-lit). Map: drag, wheel and pinch move a camera; spots open a sheet. No page changes. */
+WORLD_JS = WORLD_MOTION_JS + ISSUE_BULLETIN_JS + SHELL_JS + DIAL_JS + r"""/* World: one page, a camera. Shots: scroll marks light up (data-lit). Map: drag, wheel and pinch move a camera; spots open a sheet. No page changes. */
 const clamp=(v,lo,hi)=>Math.min(hi,Math.max(lo,v));
 export function fitZoom(w,h,vw,vh){return Math.min(vw/w,vh/h)}
 export function travelSeconds(x0,y0,x1,y1,speed){return Math.hypot(x1-x0,y1-y0)/speed}
@@ -6340,7 +6340,7 @@ def catalogue_world(items: Any, *, id: str = "catalogue", title: str = "Catalogu
 EXAMPLES: dict[str, Any] = {
     'world': {'schema': 'web-ui-world/1',
            'id': 'demo',
-           'title': 'web-ui world (prototype)',
+           'title': 'World (prototype)',
            'zoom_max': 4,
            'shots': [{'id': 'gate',
                       'label': 'SHOT 01',

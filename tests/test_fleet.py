@@ -28,7 +28,7 @@ ACCEPTED = {"vendor/fleet_check.py": "eee8c096fc753465a5d5a26264e64c12e555638f",
 
 def test_vendor_lock_matches_checked_in_bytes_and_accepted_commits():
     rows = fleet.check_lock(ROOT, commits=ACCEPTED)      # the one lock: tools/vendor/ (HTML import, lab) and vendor/ (parent)
-    assert {'tools/vendor/lab/html_snapshot.py', 'vendor/pillow_min.py', 'tools/vendor/web-ui/LICENSE'} <= set(rows)
+    assert {'tools/vendor/lab/html_snapshot.py', 'vendor/pillow_min.py', 'tools/vendor/pswb/LICENSE'} <= set(rows)
     sources = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["tool"]["uv"]["sources"]
     assert sources["cli-args-dev"]["rev"] == rows["vendor/cli_args.py"]["commit"]
 
@@ -118,7 +118,7 @@ def test_vendor_asset_checks_use_installed_pinned_generator():
     ci_checks = (ROOT / "scripts/ci_checks.py").read_text(encoding="utf-8")
     assert "activate-environment: true" in workflow
     assert "requirements" not in workflow and "pip install" not in workflow
-    assert "uv run --locked --only-group pages python -m scripts.ci_checks verify-web-ui-assets" in workflow
+    assert "uv run --locked --only-group pages python -m scripts.ci_checks verify-pswb-assets" in workflow
     assert "scripts/project_pages.py" in ci_checks and "_dirs_equal" in ci_checks
     assert "python -S scripts/project_pages.py" not in workflow
     assert "python -S .vendor-sync-tools/vendor_sync.py check" in workflow
@@ -273,4 +273,4 @@ class SharedCLIProviderTests(unittest.TestCase):
             cli_args.Command([sys.executable, "-S", "-m", "scripts.ci_checks", "--help"]),
             cwd=ROOT, check=True,
         )
-        self.assertIn("verify-web-ui-assets", result.stdout)
+        self.assertIn("verify-pswb-assets", result.stdout)

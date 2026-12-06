@@ -461,7 +461,7 @@ SHELL = '''<!doctype html>
   <link rel="apple-touch-icon" sizes="170x170" href="./assets/brand/myon-profile-icon.png">
   <meta name="apple-mobile-web-app-title" content="🧬 myon">
   <meta name="application-name" content="🧬 myon">
-  <link rel="stylesheet" href="./tools/vendor/web-ui/css/core.css">
+  <link rel="stylesheet" href="./tools/vendor/pswb/css/core.css">
   <style>@@STYLE@@</style>
 </head>
 <body data-ui-theme="modern">
@@ -996,7 +996,7 @@ body[data-view-mode="github-like"] .card:hover {
 }
 
 
-/* Projects extends the pinned web-ui components used by the tool pages. */
+/* Projects extends the pinned PSWB components used by the tool pages. */
 body[data-ui-theme="modern"] {
   --terminal-bg: var(--ui-bg);
   --terminal-panel: var(--ui-panel);
@@ -1155,7 +1155,7 @@ body[data-ui-theme-chosen]:not([data-ui-theme-chosen="modern"], [data-ui-theme-c
 
 SCRIPT = '''// The page script. What each notation looks like is decided in Python (scripts/front_page.py) and arrives as <template>
 // elements; this script shows one, drops the projects a search hides, and fills the AI highlight slots.
-import { copyText, pageTheme } from './tools/vendor/web-ui/js/ui.js';
+import { copyText, pageTheme } from './tools/vendor/pswb/js/ui.js';
 
 const DEFAULT_VIEW_MODE = 'modern';
 const VIEW_MODE_KEY = 'site:view-mode';

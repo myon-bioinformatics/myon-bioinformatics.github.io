@@ -274,7 +274,7 @@ I like building **GUI/CLI tools** for security & backend.
 | 🎞️ evidence GIF shots | 10 | | 🌊 流れの実験室 needs the recorded FFSS / DRAgoWing build, so it is not in the local GIF |
 
 🌐 Avatars and badges are external and were refused (listed per shot in the receipt).
-📦 The shared Web UI is one pinned git dependency (the `pages` group in `pyproject.toml` → PySaiyanWeBoo; `uv run --locked --only-group pages` installs it); `web-ui-assets.lock.json` records the commit and the SHA-256 of what that generator writes (`tools/vendor/web-ui/`); the 🧰 panels are built from this repository's own source and are not in it, so a change to a tool no longer touches the lock. The front page (`index.html`) is built by `scripts/front_page.py` from `profile.json`, `api/repos.json` and `projects.json`: the profile and projects in each display mode (cards, XML-like, JSON, Markdown) are rendered in Python, and the colour themes are PySaiyanWeBoo's palettes. It is not in the lock, because the repository catalog is refreshed by a workflow. None of these files are kept in git: the Pages build writes them, `uv run --locked python scripts/project_pages.py --stage .generated-site` writes the whole site for tests and local previews, and `--refresh-lock` rewrites the lock after the pin moves. To move the pin, change the full commit in `[tool.uv.sources]` in `pyproject.toml`, run `uv lock`, and refresh. The three vendored copies of `web_ui.py` (two generators and a 92 KB adapter) are gone.
+📦 The shared Web UI is one pinned git dependency (the `pages` group in `pyproject.toml` → PySaiyanWeBoo; `uv run --locked --only-group pages` installs it); `pswb-assets.lock.json` records the commit and the SHA-256 of what that generator writes (`tools/vendor/pswb/`); the 🧰 panels are built from this repository's own source and are not in it, so a change to a tool no longer touches the lock. The front page (`index.html`) is built by `scripts/front_page.py` from `profile.json`, `api/repos.json` and `projects.json`: the profile and projects in each display mode (cards, XML-like, JSON, Markdown) are rendered in Python, and the colour themes are PySaiyanWeBoo's palettes. It is not in the lock, because the repository catalog is refreshed by a workflow. None of these files are kept in git: the Pages build writes them, `uv run --locked python scripts/project_pages.py --stage .generated-site` writes the whole site for tests and local previews, and `--refresh-lock` rewrites the lock after the pin moves. To move the pin, change the full commit in `[tool.uv.sources]` in `pyproject.toml`, run `uv lock`, and refresh. The three vendored copies of `web_ui.py` (two generators and a 92 KB adapter) are gone.
 
 🔁 Re-record (the site as CI builds it; 🧾 the plan is the receipt's):
 
@@ -396,7 +396,7 @@ uv run --locked --only-group browser python -m pytest tests/test_flow_lab.py -k 
 カードの文言や DRAgoWing のピンを変えるときの手順:
 
 1. DRAgoWing のピンを動かすときは、`vendor.lock.json` の DRAgoWing の 3 行の `ref` と `commit` を新しいコミットのフル SHA にします。そのコミットのファイルを `vendor/dragowing/` に置き直し、`blob_sha` と `sha256` を書き直します。CI の Vendor lock と同じ `python -S vendor_sync.py check --manifest vendor.lock.json` で確かめられます。
-2. `uv run --locked python scripts/project_pages.py --refresh-lock` で、README の道具の表と `web-ui-assets.lock.json` を書き直します。カードの題名や説明を変えたときも同じです。
+2. `uv run --locked python scripts/project_pages.py --refresh-lock` で、README の道具の表と `pswb-assets.lock.json` を書き直します。カードの題名や説明を変えたときも同じです。
 3. `uv run --locked python -m pytest tests/test_listen_lab.py tests/test_fleet.py tests/test_site.py` で確かめます。
 
 ### 🌍 ワールド
@@ -487,7 +487,7 @@ stable `evidence/latest/` screenshots described above.
 
 ### Shared browser controls
 
-HTML Import exposes an explicit HTTP(S) source link in a new tab; pasting or changing extraction options stays local. `web-ui` owns `source_link`, `view_tabs`, `adopt_document`, and `navigation.js`. The portfolio vendors the pinned implementation. See [HTML Import contract](docs/html-import.md).
+HTML Import exposes an explicit HTTP(S) source link in a new tab; pasting or changing extraction options stays local. PSWB owns `source_link`, `view_tabs`, `adopt_document`, and `navigation.js`. The portfolio vendors the pinned implementation. See [HTML Import contract](docs/html-import.md).
 
 ### Portfolio search, highlights and image evidence
 

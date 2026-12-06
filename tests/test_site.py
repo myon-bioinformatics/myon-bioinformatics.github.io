@@ -42,7 +42,7 @@ def test_stage_serves_published_static_files_verbatim():
     for name in ('api/repos.json', 'profile.json', 'projects.json', 'site.config.json',
                  'docs/html-import.md', 'docs/evidence/browser.gif', 'docs/evidence/browser.json',
                  'docs/evidence/chat.gif', 'docs/evidence/home-screen.gif',
-                 'tools/vendor/web-ui/LICENSE'):
+                 'tools/vendor/pswb/LICENSE'):
         assert (SITE / name).read_bytes() == (ROOT / name).read_bytes(), name
 
 
@@ -768,7 +768,7 @@ def test_chat_worker_recovers_after_failure_and_releases_page_resources(tmp_path
     node = shutil.which("node")
     if node is None:
         pytest.skip("Node is required for the worker lifecycle contract")
-    shared = tmp_path / "vendor/web-ui/js"
+    shared = tmp_path / "vendor/pswb/js"
     shared.mkdir(parents=True)
     for filename in ("async-task.js", "local-model.js"):
         shutil.copyfile(SITE / PAGES.ASSET_BASE / "js" / filename, shared / filename)
@@ -1559,7 +1559,7 @@ def test_shared_contract(case, monkeypatch):
 def test_generated_page_is_current():
     # Built by the site builder from this repository's source (not kept in git, not in the lock: only the generator's assets are).
     import pysaiyanweboo as ui
-    lock = json.loads((ROOT / 'web-ui-assets.lock.json').read_text(encoding='utf-8'))
+    lock = json.loads((ROOT / 'pswb-assets.lock.json').read_text(encoding='utf-8'))
     built = PAGES.render_pages(ui)[PAGES.HTML_IMPORT].decode('utf-8')
     mounted = shell_frame('html-import')
     assert mounted is not None
@@ -2231,7 +2231,7 @@ def test_chat_record_indexes_every_repository_and_the_page_runs_the_pinned_modul
     assert '<section class="ui-chat" id="tools-chat" data-ui-chat' in screen.split('<div class="ui-world-side">', 1)[1].split('<section id="home"', 1)[0]
     config = json.loads(re.search(r'id="chat-config">(.*?)</script>', screen).group(1))
     assert config == {'runtime': CHAT.RUNTIME, 'index': '../media/chat/index.json', 'base': '../media/chat/',
-                      'sources': 'chat/sources.json', 'nli': 'vendor/web-ui/js/nli-judge.js'}
+                      'sources': 'chat/sources.json', 'nli': 'vendor/pswb/js/nli-judge.js'}
     assert 'id="chat-sources"' not in page
     assert all(html_escape(example) in page for _, _, _, examples in CHAT.COMMANDS.values() for example in examples)
     assert page.count('class="ui-card ui-step"') == sum(len(c[3]) for c in CHAT.COMMANDS.values()) + len(CHAT.TYPOS)
@@ -2625,7 +2625,7 @@ def test_portfolio_worlds_share_one_engine_and_standalone_stays_self_contained()
         games = world.world_game_modules([world_data], records_url)
         module = world.WORLD_JS + ('\n' + games if games else '')                # a world with no game module adds no empty line
         assert world.world_base_css() in standalone and ui.module_script(module) in standalone
-        assert 'worlds/' not in standalone and './vendor/web-ui/' not in standalone
+        assert 'worlds/' not in standalone and './vendor/pswb/' not in standalone
 
 
 def test_each_panel_brings_the_rows_it_declares_to_the_screens_header():

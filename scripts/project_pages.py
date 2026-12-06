@@ -1,7 +1,7 @@
 """Generate the shared browser assets from the pinned PySaiyanWeBoo dependency.
 
 The generator is the ``pysaiyanweboo`` module from the ``pages`` dependency group (a git dependency
-pinned by commit in ``pyproject.toml``; ``uv run --locked --only-group pages`` installs it). ``web-ui-assets.lock.json`` records that commit and the
+pinned by commit in ``pyproject.toml``; ``uv run --locked --only-group pages`` installs it). ``pswb-assets.lock.json`` records that commit and the
 SHA-256 of every output, so a build fails closed when the installed module is not the
 pinned commit or when its output drifted from the lock. The generated files are not kept in git: ``--output DIR``
 writes them (Pages overlays them on its build), ``--stage DIR`` writes the whole site for tests and local previews,
@@ -43,7 +43,7 @@ import posixpath
 from urllib.parse import urljoin, urlsplit, urlunsplit
 
 ROOT = Path(__file__).resolve().parents[1]
-ASSET_BASE = 'tools/vendor/web-ui/'
+ASSET_BASE = 'tools/vendor/pswb/'
 # 📄 HTML import now shares core.css through the pinned provider's html_import_files contract.
 ASSETS = ('js/navigation.js', 'js/ui.js', 'js/records.js', 'js/current-item.js', 'js/coordinates.js', 'js/async-task.js', 'js/studio-audio.js', 'js/media-timeline.js', 'js/nli-judge.js', 'js/local-model.js')   # 📜 the modules a page or a tool imports
 # 🎨 one sheet per page: the top's core.css (tokens, base, components, modern), the Tools screen's bundle.css (every sheet)
@@ -76,7 +76,7 @@ PUBLIC_SOURCE_FILES = (
     'profile.json',
     'projects.json',
     'site.config.json',
-    'tools/vendor/web-ui/LICENSE',
+    'tools/vendor/pswb/LICENSE',
     'tools/vendor/ironmate/music_plan.mjs',
     'tools/vendor/ironmate/LICENSE',
 )
@@ -178,7 +178,7 @@ def verify_pin(commit: str, root: Path = ROOT) -> None:
 
 
 def render(ui) -> dict[str, bytes]:
-    """PySaiyanWeBoo's shared assets (tools/vendor/web-ui/), keyed by their published paths; a tool's own files come with its card
+    """PySaiyanWeBoo's shared assets (tools/vendor/pswb/), keyed by their published paths; a tool's own files come with its card
     (``card_parts``)."""
     result = {}
     for name in ASSETS:
@@ -343,7 +343,7 @@ HTML_IMPORT = posixpath.dirname(HTML_IMPORT_MODULE) + '/#html-import'   # 📄 i
 
 
 def html_import_files(ui):
-    return ui.html_import_files(shared_base="../vendor/web-ui", docs_href="../../docs/html-import.md")
+    return ui.html_import_files(shared_base="../vendor/pswb", docs_href="../../docs/html-import.md")
 
 
 def html_import_panel(ui) -> dict[str, bytes]:
@@ -1104,9 +1104,9 @@ _CHAT_SLOT = '💬chat-slot'
 CHAT_CSS = '.ui-step [data-chat-say]{margin-top:8px}'    # 📇 the index's "💬 送る"; the chat itself is PySaiyanWeBoo's (chat.css)
 # 💬 the page's part of the chat: the bubbles, Enter, chips and 😀 reactions are PySaiyanWeBoo's chat component (chat.js, pswbChat);
 # here are only the bot (chat.py in Pyodide), 🤖 /ask (wllama) and the index's buttons
-MODEL_IMPORT = 'import {createLocalModel} from "./vendor/web-ui/js/local-model.js";'
+MODEL_IMPORT = 'import {createLocalModel} from "./vendor/pswb/js/local-model.js";'
 
-CHAT_JS = ('import {pythonRoom} from "./vendor/web-ui/js/async-task.js"; ' + MODEL_IMPORT + '\n') + r"""const $ = (s) => document.querySelector(s);
+CHAT_JS = ('import {pythonRoom} from "./vendor/pswb/js/async-task.js"; ' + MODEL_IMPORT + '\n') + r"""const $ = (s) => document.querySelector(s);
 const cfg = JSON.parse($("#chat-config").textContent);
 // 💬 The chat is the header's (PySaiyanWeBoo's chrome, a tool of kind chat): it opens beside whichever tool is in view, and stays open.
 const talk = $(".ui-chrome [data-menu=chat]"), [chat] = pswbChat.bindChat(talk);
@@ -1333,7 +1333,7 @@ def chat_script(ui, page: str, path: str = 'tools/index.html') -> str:
     wide = '@media not all and (max-width:960px){.ui-chrome [data-menu=chat] .ui-world-panel{width:min(560px,calc(100vw - 88px))}}'   # 📐 room for a table or a diagram
     script = CHAT_JS
     for module in ('js/async-task.js', 'js/local-model.js'):
-        marker = f'"./vendor/web-ui/{module}"'    # CHAT_JS starts from the Tools page
+        marker = f'"./vendor/pswb/{module}"'    # CHAT_JS starts from the Tools page
         if script.count(marker) != 1:
             raise ValueError(f'the chat script must import {module} exactly once')
         script = script.replace(marker, f'"./{at(ASSET_BASE + module)}"', 1)
@@ -1746,8 +1746,8 @@ def _site_url() -> str:
 
 
 def generate(root: Path = ROOT, ui=None, commit: str | None = None) -> dict[str, bytes]:
-    lock = json.loads((root / 'web-ui-assets.lock.json').read_text(encoding='utf-8'))
-    if lock['schema'] != 'web-ui-generated/3':
+    lock = json.loads((root / 'pswb-assets.lock.json').read_text(encoding='utf-8'))
+    if lock['schema'] != 'pswb-generated/3':
         raise ValueError('unsupported generated asset lock')
     commit = commit or installed_commit()
     verify_pin(commit, root)
@@ -1787,7 +1787,7 @@ def build(output: Path, root: Path = ROOT) -> None:
         path.write_bytes(data)
     # Publish the active asset provenance beside the generated files.
     (output / ASSET_BASE / 'generated.lock.json').write_bytes(
-        (root / 'web-ui-assets.lock.json').read_bytes())
+        (root / 'pswb-assets.lock.json').read_bytes())
 
 
 def copy_source(output: Path, root: Path = ROOT) -> None:
@@ -1837,12 +1837,12 @@ def refresh_lock(root: Path = ROOT) -> dict:
     commit = installed_commit()
     verify_pin(commit, root)
     lock = {
-        'schema': 'web-ui-generated/3',
+        'schema': 'pswb-generated/3',
         'generator': 'pysaiyanweboo (pyproject.toml pages group)',
         'commit': commit,
         'outputs': {target: hashlib.sha256(data).hexdigest() for target, data in render(ui).items()},
     }
-    (root / 'web-ui-assets.lock.json').write_text(json.dumps(lock, indent=2) + '\n', encoding='utf-8')
+    (root / 'pswb-assets.lock.json').write_text(json.dumps(lock, indent=2) + '\n', encoding='utf-8')
     readme = root / 'README.md'
     if readme.is_file():                                                  # 🧰 the table between its marks, nothing else
         text = readme.read_text(encoding='utf-8')
@@ -1857,7 +1857,7 @@ def main(argv=None):
     parser.add_argument('--copy-source', type=Path, metavar='DIR', help='copy the static files served verbatim by Pages')
     parser.add_argument('--stage', type=Path, help='write the whole site (source tree plus generated assets) under this directory')
     parser.add_argument('--refresh-lock', action='store_true',
-                        help="rewrite web-ui-assets.lock.json from the installed generator, and the README's 🧰 table from the cards")
+                        help="rewrite pswb-assets.lock.json from the installed generator, and the README's 🧰 table from the cards")
     parser.add_argument('--record-samples', type=Path, metavar='DIR',
                         help="🎥 record a moving sample of every repository's Pages and of every 🧰 Tools card's page under DIR/media/pages/ (Chromium; best effort)")
     parser.add_argument('--record', type=Path, metavar='DIR',

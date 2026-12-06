@@ -39,11 +39,11 @@ EDITOR_HTML = """<section id="composition" class="ui-panel" data-music-editor da
 def audition_js() -> str:
     """🎵 The audition player (an ES module the editor's page loads): it plays the notes the editor hands it and loads Tone on
     the first play gesture. Written here, in Python, as the site's other scripts are (no .mjs in the repository)."""
-    return r"""import {setCurrentItem} from "../vendor/web-ui/js/current-item.js";
-import "../vendor/web-ui/js/records.js";
+    return r"""import {setCurrentItem} from "../vendor/pswb/js/current-item.js";
+import "../vendor/pswb/js/records.js";
 import {arrangeSong, audioPlan, planSong} from "../vendor/ironmate/music_plan.mjs";
-import {createAudioPlayer} from "../vendor/web-ui/js/studio-audio.js";
-import {createMediaTimeline, mediaAudioTrack, mediaDurationUs, mediaSpanTrack, secondsToMediaUs} from "../vendor/web-ui/js/media-timeline.js";
+import {createAudioPlayer} from "../vendor/pswb/js/studio-audio.js";
+import {createMediaTimeline, mediaAudioTrack, mediaDurationUs, mediaSpanTrack, secondsToMediaUs} from "../vendor/pswb/js/media-timeline.js";
 
 // PSWB plays the editor's integer-microsecond note plan. Its observed clock reports seconds;
 // convert that position once for both the timeline and current section.
@@ -189,7 +189,7 @@ def publish(site):
     if 'data-music-editor data-ui-records>' not in (shell.read_text(encoding="utf-8") if shell.is_file() else ""):
         print("⏸ 🎵 the composer is not staged (no listen panel in this build)")
         return False
-    required = (PLAYER, "tools/vendor/web-ui/js/studio-audio.js", "tools/vendor/web-ui/js/media-timeline.js",
+    required = (PLAYER, "tools/vendor/pswb/js/studio-audio.js", "tools/vendor/pswb/js/media-timeline.js",
                 "tools/vendor/ironmate/music_plan.mjs", "tools/vendor/ironmate/LICENSE")
     for asset in required:
         if not (site / asset).is_file():

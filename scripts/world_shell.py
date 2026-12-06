@@ -425,7 +425,7 @@ def document(ui, world, maps, css_href, js_href, dialogue="", *, dragon_png, dra
     base = escape(json.dumps(world.PLAYER_BASE), quote=True)
     body = (f'<main><div data-world-shell data-world-spaces="{spaces}" data-player-base="{base}">' + sprite + header + ''.join(sections) + '</div></main>'
             + ui.module_script(JS) + f'<script type="module" src="{js_href}"></script>'
-            + ui.module_script(f'import "{js_href}";\n' + dialogue + world.world_game_modules(specs.values(), "./vendor/web-ui/js/records.js")) + maps.tokyo_modules(ui) + ui.module_script(HEADER_JS))
+            + ui.module_script(f'import "{js_href}";\n' + dialogue + world.world_game_modules(specs.values(), "./vendor/pswb/js/records.js")) + maps.tokyo_modules(ui) + ui.module_script(HEADER_JS))
     css = ''.join(world.world_css(data, base=False) for data in specs.values()) + f'@layer components{{{CSS}}}'
     page = ui.render_document(title='🌍 ワールド', theme='modern', trusted_html=body, css=ui.bundled_css())
     return page.replace('</head>', f'<link rel="stylesheet" href="{css_href}"><style>{css}</style></head>', 1)

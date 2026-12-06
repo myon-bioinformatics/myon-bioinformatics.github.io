@@ -42,4 +42,4 @@ jobs:
       - name: Recreate locked vendor snapshot
         run: python -S .vendor-sync-tools/vendor_sync.py recreate --manifest vendor.lock.json
       - name: Verify generated browser asset hashes with the pinned generator
-        run: uv run --locked --only-group pages python -m scripts.ci_checks verify-web-ui-assets
+        run: uv run --locked --only-group pages python -m scripts.ci_checks verify-pswb-assets

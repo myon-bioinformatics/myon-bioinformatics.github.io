@@ -10,7 +10,7 @@ PythonサーバーはPagesの実行基盤ではなく、生成・検証に限る
   最新契約には複数articleと小さいselector集合も含まれる。
 - PSWBのPython API `html_import_files()` が画面とブラウザ用抽出モジュールを生成する。
   ポートフォリオは共有CSS・JSの配置先、説明リンク、戻る導線、ホーム画面アイコンを指定する。
-  使用するPSWBのコミットは `pyproject.toml` の `[tool.uv.sources]`、PSWB が書く共通部品（`tools/vendor/web-ui/`）のハッシュは `web-ui-assets.lock.json` に記録する（この道具のページ自体はリポジトリの原本から組むのでロックには入れない）。
+  使用するPSWBのコミットは `pyproject.toml` の `[tool.uv.sources]`、PSWB が書く共通部品（`tools/vendor/pswb/`）のハッシュは `pswb-assets.lock.json` に記録する（この道具のページ自体はリポジトリの原本から組むのでロックには入れない）。
   ブラウザから利用する抽出関数は従来どおり `extract.mjs` が公開する。
 
 ## 入出力と再利用
@@ -50,7 +50,7 @@ PDF、外部アクセス、文字コードの自動判定。通常の保存HTML�
 
 ## 安全性
 
-入力のDOMノードをlive文書へ挿入しない。表示はweb-ui `setText` によるtextContentのみ。
+入力のDOMノードをlive文書へ挿入しない。表示はPSWB `setText` によるtextContentのみ。
 CSPはconnect/img/frame/objectを禁止し、実行scriptは同梱モジュールだけ。
 入力に含まれるscript、onerror、iframe、stylesheet、CSS importを含む攻撃fixtureで
 実行なし・取込後の通信なし・local/session storageなしをブラウザ検証する。
@@ -86,5 +86,5 @@ JUnitとscreenshotsをartifactとして残す。合成ケースのみで実利�
 
 取得元URLの入力だけでは通信しない。有効なHTTP(S) URLのときだけ「取得元サイトを新しいタブで開く」リンクを表示し、クリックで通常のサイト表示へ移動する。新規タブはnoopener/noreferrer、元HTML・抽出結果は送らない。開いたサイトで保存したHTMLやコピーしたソースを利用者が取り込む。cross-origin fetchや運営proxyの機能ではない。
 
-ボタンのHTML生成はweb-ui `source_link("source-url")`、URL検証と更新は `navigation.js`。独自のURL導線処理をconsumerに複製しない。
+ボタンのHTML生成はPSWB `source_link("source-url")`、URL検証と更新は `navigation.js`。独自のURL導線処理をconsumerに複製しない。
 

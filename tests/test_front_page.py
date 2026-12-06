@@ -691,7 +691,7 @@ def test_cards_and_controls_use_the_pinned_shared_ui(page):
     expect(page.locator(CARDS).first).to_be_visible()
     sheets = page.locator('link[rel="stylesheet"]')                    # 🎨 one shared sheet: tokens, base, components and modern
     expect(sheets).to_have_count(1)
-    expect(sheets).to_have_attribute("href", "./tools/vendor/web-ui/css/core.css")
+    expect(sheets).to_have_attribute("href", "./tools/vendor/pswb/css/core.css")
     assert sheets.evaluate("link => !!link.sheet") is True
     expect(page.locator("body")).to_have_attribute("data-ui-theme", "modern")
     page.evaluate("document.body.style.setProperty('--ui-border', 'rgb(1, 2, 3)')")

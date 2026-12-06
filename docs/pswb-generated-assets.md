@@ -5,14 +5,14 @@ pinned once, in `[tool.uv.sources]` in `pyproject.toml`.
 `uv.lock` records the same source. The front page (`index.html`, from `scripts/front_page.py`: shell, 🧰 Tools
 cards, the profile and projects rendered in every display mode, stylesheet and script in one file; outside the
 lock because it follows the refreshed `api/repos.json`), the generated CSS/JS and the pages are not kept in git
-(`.gitignore`); only the license under `tools/vendor/web-ui/` is. `--output DIR` writes the
+(`.gitignore`); only the license under `tools/vendor/pswb/` is. `--output DIR` writes the
 generated files, `--stage DIR` writes the whole site (public static files plus generated files).
 
-`web-ui-assets.lock.json` (`web-ui-generated/3`) records the commit and SHA-256
-of what the pinned generator writes: PySaiyanWeBoo's shared assets under `tools/vendor/web-ui/`. Normal generation
+`pswb-assets.lock.json` (`pswb-generated/3`) records the commit and SHA-256
+of what the pinned generator writes: PySaiyanWeBoo's shared assets under `tools/vendor/pswb/`. Normal generation
 checks the installed git provenance, dependency pin, lock schema, public paths and every output hash before writing.
 A mismatch fails the build before upload; there is no fallback to stale assets. The lock changes only when the pin moves.
-`tools/vendor/web-ui/generated.lock.json` publishes this provenance beside the assets.
+`tools/vendor/pswb/generated.lock.json` publishes this provenance beside the assets.
 The lab's `publication.json` separately identifies the imported report source.
 
 🧰 The same generator also builds this site's own panels of the one screen: each 🧰 Tools card that names its maker (`make` in
@@ -33,8 +33,8 @@ every tool as a pull-down, then 🐦 X and 📦 the page's own size: `tools_door
 
 ```sh
 uv sync --locked --only-group browser
-uv run --locked python scripts/project_pages.py --output /tmp/generated-web-ui
-uv run --locked python -c "from scripts.project_pages import main; main(['--output', '/tmp/generated-web-ui'])"
+uv run --locked python scripts/project_pages.py --output /tmp/generated-pswb
+uv run --locked python -c "from scripts.project_pages import main; main(['--output', '/tmp/generated-pswb'])"
 uv run --locked pytest tests
 uv run --locked --group browser python -m pytest tests/test_front_page.py
 uv run --locked python scripts/project_pages.py --stage .generated-site

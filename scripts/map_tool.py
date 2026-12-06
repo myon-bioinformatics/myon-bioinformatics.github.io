@@ -48,7 +48,7 @@ try{const radius=readRadius(query.get('radius_m')??'100');
 '''
 
 
-COORDINATES_MODULE = '<script type="module" src="./vendor/web-ui/js/coordinates.js"></script>'   # 🧰 from tools/ (the screen)
+COORDINATES_MODULE = '<script type="module" src="./vendor/pswb/js/coordinates.js"></script>'   # 🧰 from tools/ (the screen)
 
 
 def tokyo_points(cities):

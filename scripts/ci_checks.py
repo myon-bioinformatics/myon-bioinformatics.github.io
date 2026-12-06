@@ -227,16 +227,16 @@ def _dirs_equal(a: Path, b: Path) -> bool:
     return all(_dirs_equal(a / sub, b / sub) for sub in cmp.common_dirs)
 
 
-def _cmd_verify_web_ui_assets(_args: argparse.Namespace) -> int:
+def _cmd_verify_pswb_assets(_args: argparse.Namespace) -> int:
     runner_temp = Path(os.environ["RUNNER_TEMP"])
-    first = runner_temp / "web-ui-assets"
-    second = runner_temp / "web-ui-assets-repeat"
+    first = runner_temp / "pswb-assets"
+    second = runner_temp / "pswb-assets-repeat"
     for target in (first, second):
         if target.exists():
             shutil.rmtree(target)
         _run([sys.executable, "scripts/project_pages.py", "--output", str(target)], cwd=ROOT)
     if not _dirs_equal(first, second):
-        raise SystemExit("generated web-ui assets are not deterministic")
+        raise SystemExit("generated PSWB assets are not deterministic")
     return 0
 
 
@@ -366,7 +366,7 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_parser("prepare-catalog-delta").set_defaults(func=_cmd_prepare_catalog_delta)
     sub.add_parser("write-stagehand-meta").set_defaults(func=_cmd_write_stagehand_meta)
     sub.add_parser("capture-stagehand-screenshots").set_defaults(func=_cmd_capture_stagehand_screenshots)
-    sub.add_parser("verify-web-ui-assets").set_defaults(func=_cmd_verify_web_ui_assets)
+    sub.add_parser("verify-pswb-assets").set_defaults(func=_cmd_verify_pswb_assets)
     for name, fn, h in (
         ("pages-record-samples", cmd_pages_record_samples, "Record moving sample GIFs of repository Pages."),
         ("pages-record-cards", cmd_pages_record_cards, "Record card metadata for Pages."),

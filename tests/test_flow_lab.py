@@ -367,7 +367,7 @@ def test_lab_in_chromium_with_pyodide_and_a_gif(tmp_path):
         pyodide=pages._chat().RUNTIME["pyodide"], actions=("reset",),
         presets=[{"label": "正弦波", "text": pages.WAVE_PRESET}],
     ), encoding="utf-8")
-    ui.write_js(site / "tools/vendor/web-ui")                                  # 🧵 workerClient, as the shell serves it
+    ui.write_js(site / "tools/vendor/pswb")                                  # 🧵 workerClient, as the shell serves it
     config = presets()
     mirror = Path(os.environ["CHAT_MIRROR"]) if os.environ.get("CHAT_MIRROR") else None
     kinds = {".mjs": "text/javascript", ".js": "text/javascript", ".wasm": "application/wasm", ".json": "application/json"}
@@ -576,7 +576,7 @@ def test_every_case_lies_on_one_frame_and_nothing_lies_on_anything(tmp_path):
     (site / pages.FLOW).mkdir(parents=True)
     (site / pages.FLOW / "receipt.json").write_text(json.dumps({"schema": "flow-lab/3", "python": ["flow_lab.py"], "presets": recorded}), encoding="utf-8")
     (site / "tools/flow.html").write_bytes(pages.render_flow(ui, site)["tools/#flow"])
-    ui.write_js(site / "tools/vendor/web-ui")
+    ui.write_js(site / "tools/vendor/pswb")
     cases = json.loads(re.search(r'data-pylab-config>(.*?)</script>', (site / "tools/flow.html").read_text(encoding="utf-8"), re.S)[1])["presets"]
     assert len(cases) == 5 + len(recorded)
     counts = {}

@@ -1415,7 +1415,7 @@ def test_fake_paris_rescue_in_the_tools_shell(site, browser, width):
         expect(page.locator('[data-world-shell]')).to_have_attribute('data-world-route', 'tokyo')
         expect(world.locator('[data-rescue-hero]')).to_be_hidden()
         assert module_responses['/tools/worlds/world.js'] == 200
-        assert module_responses['/tools/vendor/web-ui/js/records.js'] == 200
+        assert module_responses['/tools/vendor/pswb/js/records.js'] == 200
         assert not errors
     finally:
         context.close()
