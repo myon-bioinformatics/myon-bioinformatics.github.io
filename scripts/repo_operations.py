@@ -518,7 +518,7 @@ def collect(commits, *, tree, raw, nagoya, load_yaml, ontology, gh=None, fleet=_
     graph.update(status="recorded" if declarations else "not_collected",
                  declarations=declarations, observations=observations, gaps=gaps, fleet=parent,
                  limits={"workflows": max_workflows, "run_samples": max_runs},
-                 providers={repo: _provider_head(root, repo) for repo in PROVIDERS})
+                 providers={repo: _provider_head(Path(__file__).resolve().parents[1], repo) for repo in PROVIDERS})
     if timing is not None:
         try:
             graph["timing_review"] = timing.parallel_review(
