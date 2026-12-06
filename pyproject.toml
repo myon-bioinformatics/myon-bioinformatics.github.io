@@ -14,9 +14,10 @@ catalog = ["cli-args-dev", "gh-identity-dev"]
 pages = ["pysaiyanweboo", "md-market", "ascii-artist-dev", { include-group = "catalog" }, "ontautology", "one-launch-numerous-modules", "err-o-roadrunner"]
 docker-test = ["pytest>=9.1.1", { include-group = "pages" }]
 test = [{ include-group = "docker-test" }, "stagehand>=4.2.1"]
-# 🎥 project_pages.py --record-samples and 🌍 world.py record: the generator, Playwright and Pillow (the GIF encoder).
-samples = [{ include-group = "pages" }, "playwright>=1.64.0", "pillow>=13.0.0"]
-browser = ["browser-test-kit-tools", { include-group = "test" }, { include-group = "samples" }]
+# 🎥 project_pages.py --record-samples and 🌍 world.py record: the generator, Playwright, Pillow (the GIF encoder) and
+# BrowserTestKit (overlay_collisions for the recorded frames).
+samples = [{ include-group = "pages" }, "browser-test-kit-tools", "playwright>=1.64.0", "pillow>=13.0.0"]
+browser = [{ include-group = "test" }, { include-group = "samples" }]
 
 [tool.uv]
 package = false
