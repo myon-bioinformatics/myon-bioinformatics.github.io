@@ -261,18 +261,19 @@ def test_unreadable_definitions_say_why(lab):
             lab.load(text)
 
 
-def test_wave_vendor_rejects_tampered_bytes(tmp_path, monkeypatch):
+@pytest.mark.parametrize('changed', ('vendor/ssislib/wave.py', 'tools/vendor/lab/wave_lab.py'))
+def test_wave_vendor_rejects_tampered_bytes(tmp_path, monkeypatch, changed):
     monkeypatch.syspath_prepend(str(ROOT / "scripts"))
     import project_pages as pages
     lock = ROOT / "vendor.lock.json"
     (tmp_path / "vendor.lock.json").write_bytes(lock.read_bytes())
-    for name in ("__init__.py", "wave.py", "result_summary.py"):
-        rel = Path("vendor/ssislib") / name
+    for rel in [*(Path('vendor/ssislib') / name for name in ('__init__.py', 'wave.py', 'result_summary.py')),
+                Path('tools/vendor/lab/wave_lab.py')]:
         path = tmp_path / rel
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes((ROOT / rel).read_bytes())
     pages._locked_wave_sources(tmp_path)
-    (tmp_path / "vendor/ssislib/wave.py").write_text("# tampered", encoding="utf-8")
+    (tmp_path / changed).write_text("# tampered", encoding="utf-8")
     with pytest.raises(ValueError, match="wave vendor bytes differ"):
         pages._locked_wave_sources(tmp_path)
 
@@ -285,8 +286,12 @@ def test_wave_lab_uses_exact_provider_bundle(tmp_path, monkeypatch):
                             "ssislib/result_summary.py", "dragowing.py", "wave_lab.py"}
     lock = json.loads((ROOT / "vendor.lock.json").read_text(encoding="utf-8"))
     pin = next(row["commit"] for row in lock["files"] if row["destination"] == "vendor/ssislib/wave.py")
+    tools_pin = next(row["commit"] for row in lock["files"] if row["destination"] == "tools/vendor/lab/wave_lab.py")
     assert commits == {"ssis": pin,
+                       "tools": tools_pin,
                        "dragowing": pages._checkout_commit(DEPS[1])}
+    assert sources['wave_lab.py'] == (ROOT / 'tools/vendor/lab/wave_lab.py').read_text(encoding='utf-8')
+    assert not (ROOT / 'scripts/wave_lab.py').exists()
     for name, source in sources.items():
         path = tmp_path / name
         path.parent.mkdir(parents=True, exist_ok=True)

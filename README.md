@@ -88,7 +88,7 @@ codec commit、前版/復元後SHA-256付き差分を含む。
 
 ## 🧰 Tools
 
-トップの **🧰 Tools** は、実用の道具だけを置く棚です（リポジトリカードとは別に手で管理）。各リポジトリの使い方・検証・GIF は、そのリポジトリの Pages（🧩 機能一覧 / 🔬 検証ガイド / 🎞 GIF デモ）にあり、ここでは写しません。組み立ての要るもの（ビルド）だけをここで作ります。カード名は用途、🧩 出どころはその部品のリポジトリです。公開時に他リポジトリの default branch から組むもの（mcp-toolcall-lab、DRAgoWing のヒートマップなど）は、組み立てに失敗すると ⏸ ページになります。コード本体は各リポジトリに残します。
+トップの **🧰 Tools** は、実用の道具だけを置く棚です（リポジトリカードとは別に手で管理）。各リポジトリの使い方・検証・GIF は、そのリポジトリの Pages（🧩 機能一覧 / 🔬 検証ガイド / 🎞 GIF デモ）にあり、ここでは写しません。組み立ての要るもの（ビルド）だけをここで作ります。カード名は用途、🧩 出どころはその部品のリポジトリです。公開時に他リポジトリの default branch から組むもの（mcp-toolcall-lab、DRAgoWing のヒートマップなど）は、組み立てに失敗すると ⏸ ページになります。コード本体は各リポジトリに残します。「組み立てる場所」は公開用の画面を作る場所、「部品の提供元」は機能の正規提供元です。「このサイト」は独自実装を意味しません。
 
 🧰 道具は全部 **1 つの画面** `tools/` のパネルです（公開する HTML はトップの `index.html` と `tools/index.html` の 2 枚だけ。`scripts/project_pages.py` の `render_shell`）。ヘッダー・フッター・⚙️ 設定は画面に 1 つで、道具はリロードなしで切り替わり、開いたときに初めて読み込まれます（それまでは `<template>` の中で眠っている。スクリプトは元のページと同じ順に 1 つずつ動く）。
 
@@ -99,21 +99,21 @@ codec commit、前版/復元後SHA-256付き差分を含む。
 🧭 エラー指南: ヘッダーの 💬 横断チャットに `/guide ImportError` または `No module named 'yaml'` のような一部の文を入れると、Err-o-RoadRunner の `error-guide/1` ナレッジグラフから、確かめること・直し方の候補・実際の CI 事例を表示します。`/triage` にログを貼ったときも補足します。公開時に CaChereCyCle の `Err-o-RoadRunner.error-guide` を CCCC 自身の `get` でSHA-256検証して取り出し、チャットには検索用の JSON だけを配布します（モデルの追加ダウンロードなし）。キャッシュが欠落・不一致のときは指南だけを表示せず、既存の `/triage` はそのまま使用できます。字面の n-gram TF-IDF は意味埋め込みとは区別し、修正候補を根本原因の確定とは扱いません。
 
 <!-- 🧰 tools: --refresh-lock writes this table from the cards (front_page.py PORTAL) -->
-| 🏷️ 道具 | 📝 説明 | 🛠️ 作るところ | 🔗 開く |
-| --- | --- | --- | --- |
-| 📄 HTML文書取込 | HTML を貼るかファイルを選び、本文・見出し・リンクを端末の中で抽出。 | このサイト | [開く](https://myon-bioinformatics.github.io/tools/#html-import) |
-| 🗃️ 形式変換・検証 | ファイルや貼った原文を静的検査し、Base64 の復元差分と検証記録を確認。CaChereCyCle の資産は SHA-256 も照合。 | myon-bioinformatics | [開く](https://myon-bioinformatics.github.io/tools/#format-lab) |
-| 📍 地図URL・座標ピン留め | 実在の緯度・経度から Apple Maps と Google Maps の URL を作り、地点をピン留め・共有。 | このサイト | [開く](https://myon-bioinformatics.github.io/tools/#maps) |
-| 🪐 仮想・拡張エリア | 緯度・経度ではなく、歩いて回る空間。🌍 🏫 🗼 🎡 🥖 🐙 🏯 📷 | このサイト | [開く](https://myon-bioinformatics.github.io/tools/#worlds) · [🏫 学校](https://myon-bioinformatics.github.io/tools/#school) · [🗼 パラレル東京](https://myon-bioinformatics.github.io/tools/#tokyo) · [🎡 Reverse London](https://myon-bioinformatics.github.io/tools/#london) · [🥖 Fake Paris](https://myon-bioinformatics.github.io/tools/#paris) · [🐙 せやかて大阪](https://myon-bioinformatics.github.io/tools/#osaka) · [🏯 世界の尾張](https://myon-bioinformatics.github.io/tools/#nagoya) · [📷 実空間×仮想](https://myon-bioinformatics.github.io/tools/#overworld-spot-real-gate) |
-| 📽️ 画像・スライド工房 | 画像とスライドを1画面で編集。ヒートマップのシーン JSON を取り込み、PNG・SVG・PPTX に出力。 | Ironmate | [開く](https://myon-bioinformatics.github.io/tools/#slide-studio) |
-| 🌡️ ヒートマップ | 数値行列か Plotly の heatmap を貼って描き、SVG・PNG・シーン JSON に。シーンは画像・スライド工房で編集できる。 | DRAgoWing | [開く](https://myon-bioinformatics.github.io/tools/#heatmap) · [📽️ 画像・スライド工房で編集](https://myon-bioinformatics.github.io/tools/#slide-studio) |
-| 🧾 テスト結果 | JUnit の結果を読み、前回と比べて新規・再発・解消を分ける。🧯 で失敗をチャットの /triage へ。結果は送らない。 | このサイト | [開く](https://myon-bioinformatics.github.io/tools/#test-report) |
-| 💬 横断チャット | Markdown・ASCII アート・圧縮・JSON 索引・🧯 triage・🔌 MCP を Python で。🤖 LLM も呼ぶ。 | このサイト | [開く](https://myon-bioinformatics.github.io/tools/#chat) |
-| 🧭 統合運用 | CI の優先確認から依存・実行手順、公開後の差分まで、スライドで確認。 | このサイト | [開く](https://myon-bioinformatics.github.io/tools/#operations) |
-| 🎞 GIF工房 | 手持ちの画像を並べて GIF に。端末の中で完結し、画像はどこにも送らず保存もしない。 | このサイト | [開く](https://myon-bioinformatics.github.io/tools/#gif) |
-| 🌊 流れの実験室 | 📜 TTL の槽と管を 🐍 FFSS が流す実験台（💧🪙💴🍜🧠・2D / 3D）と、FFSS の全場面・DRAgoWing の全図。 | このサイト | [開く](https://myon-bioinformatics.github.io/tools/#flow) |
-| 🧠 リポジトリ地図 | どのリポジトリがどのファイルを写して使うか。vendor.lock.json と Aoi の subtree から公開ごとに描き直す。 | このサイト | [開く](https://myon-bioinformatics.github.io/tools/#repo-map) |
-| 🎵 音楽スタジオ | 歌詞・コード進行・曲順を組んで作曲。4 種の試験音を無加工・LPF・HPF・BPF で聴き比べる。 | このサイト | [開く](https://myon-bioinformatics.github.io/tools/#listen) |
+| 🏷️ 道具 | 📝 説明 | 🛠️ 組み立てる場所 | 🧩 部品の提供元 | 🔗 開く |
+| --- | --- | --- | --- | --- |
+| 📄 HTML文書取込 | HTML を貼るかファイルを選び、本文・見出し・リンクを端末の中で抽出。 | このサイト | PySaiyanWeBoo | [開く](https://myon-bioinformatics.github.io/tools/#html-import) |
+| 🗃️ 形式変換・検証 | ファイルや貼った原文を静的検査し、Base64 の復元差分と検証記録を確認。CaChereCyCle の資産は SHA-256 も照合。 | myon-bioinformatics | myon-bioinformatics · PySaiyanWeBoo | [開く](https://myon-bioinformatics.github.io/tools/#format-lab) |
+| 📍 地図URL・座標ピン留め | 実在の緯度・経度から Apple Maps と Google Maps の URL を作り、地点をピン留め・共有。 | このサイト | PySaiyanWeBoo | [開く](https://myon-bioinformatics.github.io/tools/#maps) |
+| 🪐 仮想・拡張エリア | 緯度・経度ではなく、歩いて回る空間。🌍 🏫 🗼 🎡 🥖 🐙 🏯 📷 | このサイト | PySaiyanWeBoo · OnTautoLogy | [開く](https://myon-bioinformatics.github.io/tools/#worlds) · [🏫 学校](https://myon-bioinformatics.github.io/tools/#school) · [🗼 パラレル東京](https://myon-bioinformatics.github.io/tools/#tokyo) · [🎡 Reverse London](https://myon-bioinformatics.github.io/tools/#london) · [🥖 Fake Paris](https://myon-bioinformatics.github.io/tools/#paris) · [🐙 せやかて大阪](https://myon-bioinformatics.github.io/tools/#osaka) · [🏯 世界の尾張](https://myon-bioinformatics.github.io/tools/#nagoya) · [📷 実空間×仮想](https://myon-bioinformatics.github.io/tools/#overworld-spot-real-gate) |
+| 📽️ 画像・スライド工房 | 画像とスライドを1画面で編集。ヒートマップのシーン JSON を取り込み、PNG・SVG・PPTX に出力。 | Ironmate | PySaiyanWeBoo · Ironmate | [開く](https://myon-bioinformatics.github.io/tools/#slide-studio) |
+| 🌡️ ヒートマップ | 数値行列か Plotly の heatmap を貼って描き、SVG・PNG・シーン JSON に。シーンは画像・スライド工房で編集できる。 | DRAgoWing | DRAgoWing · Ironmate | [開く](https://myon-bioinformatics.github.io/tools/#heatmap) · [📽️ 画像・スライド工房で編集](https://myon-bioinformatics.github.io/tools/#slide-studio) |
+| 🧾 テスト結果 | JUnit の結果を読み、前回と比べて新規・再発・解消を分ける。🧯 で失敗をチャットの /triage へ。結果は送らない。 | このサイト | PySaiyanWeBoo | [開く](https://myon-bioinformatics.github.io/tools/#test-report) |
+| 💬 横断チャット | Markdown・ASCII アート・圧縮・JSON 索引・🧯 triage・🔌 MCP を Python で。🤖 LLM も呼ぶ。 | このサイト | markdown · ascii_artist · cli_args · TalkCompress · mcp-toolcall-lab · Err-o-RoadRunner | [開く](https://myon-bioinformatics.github.io/tools/#chat) |
+| 🧭 統合運用 | CI の優先確認から依存・実行手順、公開後の差分まで、スライドで確認。 | このサイト | myon-bioinformatics | [開く](https://myon-bioinformatics.github.io/tools/#operations) |
+| 🎞 GIF工房 | 手持ちの画像を並べて GIF に。端末の中で完結し、画像はどこにも送らず保存もしない。 | このサイト | PySaiyanWeBoo | [開く](https://myon-bioinformatics.github.io/tools/#gif) |
+| 🌊 流れの実験室 | 📜 TTL の槽と管を 🐍 FFSS が流す実験台（💧🪙💴🍜🧠・2D / 3D）と、FFSS の全場面・DRAgoWing の全図。 | このサイト | FluidFullSpeedSimulation · DRAgoWing | [開く](https://myon-bioinformatics.github.io/tools/#flow) |
+| 🧠 リポジトリ地図 | どのリポジトリがどのファイルを写して使うか。vendor.lock.json と Aoi の subtree から公開ごとに描き直す。 | このサイト | ONTO · DRAgoWing · PySaiyanWeBoo | [開く](https://myon-bioinformatics.github.io/tools/#repo-map) |
+| 🎵 音楽スタジオ | 歌詞・コード進行・曲順を組んで作曲。4 種の試験音を無加工・LPF・HPF・BPF で聴き比べる。 | このサイト | SciSeqInfSuites · DRAgoWing · PySaiyanWeBoo | [開く](https://myon-bioinformatics.github.io/tools/#listen) |
 <!-- /🧰 tools -->
 
 1 つの道具に 1 枚のカード（`scripts/front_page.py` の `PORTAL`）です。カードの題名（絵文字 ＋ 日本語）が、カード・🚪・道具の画面の 🏠 一覧・タブの名前です。説明は 70 字以内で、開いている間は画面の掲示板にも出ます。最初のリンクは「開く →」で、書かなければその道具の `#パネル` です。ほかのリンクは関連する場所へ行き、自分の絵文字と名前を持ちます。🌐 のほかの言語の名前は `words` に書きます。道具の作り方もカードに書きます。

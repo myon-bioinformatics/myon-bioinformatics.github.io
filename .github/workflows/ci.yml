@@ -38,7 +38,7 @@ jobs:
         {
           "assets": ["tests/test_assets.py"],
           "catalog": ["scripts/repos_catalog_delta.py", "tests/test_repos_catalog_delta.py", ".github/workflows/repos-api.yml"],
-          "flow": ["scripts/flow_lab.py", "scripts/wave_lab.py", "vendor/ssislib/__init__.py", "vendor/ssislib/wave.py", "vendor/ssislib/result_summary.py", "scripts/onto_flow.py", "scripts/repo_operations.py", "tests/test_repo_operations.py", "tests/test_flow_lab.py"],
+          "flow": ["scripts/flow_lab.py", "tools/vendor/lab/wave_lab.py", "vendor/ssislib/__init__.py", "vendor/ssislib/wave.py", "vendor/ssislib/result_summary.py", "scripts/onto_flow.py", "scripts/repo_operations.py", "tests/test_repo_operations.py", "tests/test_flow_lab.py"],
           "front": ["tests/test_front_page.py", "tests/test_maps.py"],
           "guides": ["tests/test_osaka_guide.py", "tests/test_world_education.py", "tests/test_world_tokyo.py"],
           "listen": ["scripts/listen_lab.py", "vendor/ssislib/__init__.py", "vendor/ssislib/wave.py", "vendor/ssislib/result_summary.py", "vendor/ssislib/signal.py", "tests/test_listen_lab.py", "vendor/dragowing/dragowing.py", "vendor/dragowing/vendor/tools/stdlib_min/plotly_min.py"],
@@ -95,7 +95,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/mcp-toolcall-lab
-          ref: 9a2b4cbd90cd1dc93492a167871d64b6c185fc22
+          ref: c6564b7e8ebcc32554192dc02816abdc65c75cd0
           path: .test-deps/mcp-toolcall-lab
           persist-credentials: false
       # 🌊 The flow lab's Python (tests/test_flow_lab.py reads them here as the page reads media/flow/python.json at deploy;
@@ -200,7 +200,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/mcp-toolcall-lab
-          ref: 9a2b4cbd90cd1dc93492a167871d64b6c185fc22
+          ref: c6564b7e8ebcc32554192dc02816abdc65c75cd0
           path: .test-deps/mcp-toolcall-lab
           persist-credentials: false
       - name: Install locked Python Playwright

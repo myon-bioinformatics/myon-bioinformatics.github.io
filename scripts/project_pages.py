@@ -526,20 +526,23 @@ WAVE_PRESET = '{"schema":"wave-lab/1","frequency_hz":2,"amplitude":0.9,"phase_de
 
 
 def _locked_wave_sources(root: Path = ROOT):
-    """Read the same SSIS wave sampler already vendored for the music studio."""
+    """Read the existing SSIS sampler and the shared wave tool from their retained locks."""
     manifest = json.loads((root / 'vendor.lock.json').read_text(encoding='utf-8'))
     if manifest['schema'] != 'vendor-lock/1':
         raise ValueError('invalid wave vendor lock')
-    sources, commits = {}, set()
-    for name in ('ssislib/__init__.py', 'ssislib/wave.py', 'ssislib/result_summary.py'):
-        destination = 'vendor/' + name
+    sources, commits = {}, {}
+    files = [('ssis', name, 'myon-bioinformatics/SciSeqInfSuites', name, 'vendor/' + name)
+             for name in ('ssislib/__init__.py', 'ssislib/wave.py', 'ssislib/result_summary.py')]
+    files.append(('tools', 'wave_lab.py', 'myon-bioinformatics/mcp-toolcall-lab',
+                  'src/mcp_toolcall_lab/wave_lab.py', 'tools/vendor/lab/wave_lab.py'))
+    for provider, name, repository, source, destination in files:
         rows = [r for r in manifest['files'] if r['destination'] == destination]
         if len(rows) != 1:
             raise ValueError('missing or ambiguous wave vendor entry: ' + name)
         row = rows[0]
         commit = row['commit']
-        if (row['repository'] != 'myon-bioinformatics/SciSeqInfSuites'
-                or row['source'] != name or row['ref'] != commit
+        if (row['repository'] != repository
+                or row['source'] != source or row['ref'] != commit
                 or not re.fullmatch(r'[0-9a-f]{40}', commit)):
             raise ValueError('invalid wave provider pin: ' + name)
         content = (root / destination).read_bytes()
@@ -547,19 +550,18 @@ def _locked_wave_sources(root: Path = ROOT):
         if hashlib.sha256(content).hexdigest() != row['sha256'] or blob != row['blob_sha']:
             raise ValueError('wave vendor bytes differ from lock: ' + name)
         sources[name] = content.decode('utf-8')
-        commits.add(commit)
-    if len(commits) != 1:
+        commits.setdefault(provider, set()).add(commit)
+    if any(len(revisions) != 1 for revisions in commits.values()):
         raise ValueError('inconsistent wave provider pins')
-    return sources, commits.pop()
+    return sources, {provider: revisions.pop() for provider, revisions in commits.items()}
 
 
 def wave_python_sources(dragowing: Path, root: Path = ROOT) -> tuple[dict[str, str], dict[str, str]]:
     """Reuse the music studio's locked SSIS source and existing flow checkout."""
-    sources, ssis_commit = _locked_wave_sources(root)
+    sources, commits = _locked_wave_sources(root)
     commit, verified = _verified_provider_files(dragowing, ('dragowing.py',), 'dragowing')
     sources.update({name: content.decode('utf-8') for name, content in verified.items()})
-    sources['wave_lab.py'] = (root / 'scripts/wave_lab.py').read_text(encoding='utf-8')
-    return sources, {'ssis': ssis_commit, 'dragowing': commit}
+    return sources, {**commits, 'dragowing': commit}
 
 
 def collect_flow(output: Path, ffss: Path, dragowing: Path, commits: dict[str, str], onto: Path | None = None) -> dict:
@@ -1820,15 +1822,15 @@ README_TOOLS = ('<!-- 🧰 tools: --refresh-lock writes this table from the card
 
 
 def tools_readme() -> str:
-    """🧰 README's table of the 🧰 Tools cards, one row each: the name, what it does, who makes it (this site, or the repository a
-    card's ``build`` names) and its links on the site. ``refresh_lock`` writes it between README_TOOLS."""
+    """One row per tool: purpose, assembly location, declared providers and links from the same PORTAL card."""
     front = _front_module()
-    rows = ['| 🏷️ 道具 | 📝 説明 | 🛠️ 作るところ | 🔗 開く |', '| --- | --- | --- | --- |']
+    rows = ['| 🏷️ 道具 | 📝 説明 | 🛠️ 組み立てる場所 | 🧩 部品の提供元 | 🔗 開く |', '| --- | --- | --- | --- | --- |']
     for card in front.PORTAL:
         maker = (card['build']['repository'].split('/')[1] if 'build' in card else 'このサイト' if card['links'][0][1].startswith('./')
                  else ' · '.join(card.get('from', ())) or '—')                 # 🧭 a page elsewhere: its own repository
+        providers = ' · '.join(card.get('from', ())) or '—'
         links = ' · '.join(f'[{label.removesuffix(" →")}]({urljoin(front._site_url, href)})' for label, href in card['links'])
-        rows.append(f"| {card['title']} | {card['text']} | {maker} | {links} |")
+        rows.append(f"| {card['title']} | {card['text']} | {maker} | {providers} | {links} |")
     return '\n'.join(rows)
 
 
