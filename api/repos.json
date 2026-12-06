@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-06T07:11:24Z",
+  "generatedAt": "2026-12-06T15:09:15Z",
   "owner": "myon-bioinformatics",
   "count": 49,
   "repos": [
@@ -607,7 +607,7 @@
       "homepage": "https://myon-bioinformatics.github.io/mcp-toolcall-lab/",
       "pages": "https://myon-bioinformatics.github.io/mcp-toolcall-lab/",
       "readmeHeading": "mcp-toolcall-lab",
-      "readmeSummary": "**Explore what needs to run, what can be reused, and how to verify the difference.**",
+      "readmeSummary": "**Working name: Tool Workbench — reusable tools assembled from their canonical providers.**",
       "readmeUrl": "https://raw.githubusercontent.com/myon-bioinformatics/mcp-toolcall-lab/main/README.md"
     },
     {
