@@ -1,10 +1,10 @@
 # 波形実験台の接続契約
 
-科学計算は SSIS の seqlib.wave.sample_wave、図の構築は DRAgoWing の
+科学計算は SSIS の ssislib.wave.sample_wave、図の構築は DRAgoWing の
 series_figure、ブラウザの Worker・Plotly・操作部は PSWB の pylab。
 Portfolio の scripts/wave_lab.py は実験定義、操作範囲、状態と単位換算だけを担当する。
 
-- SSIS: 音楽スタジオと同じ `vendor/seqlib`（`vendor.lock.json` の固定 commit・blob・SHA256 を照合）。別 checkout は作らない。
+- SSIS: 音楽スタジオと同じ `vendor/ssislib`（`vendor.lock.json` の固定 commit・blob・SHA256 を照合）。別 checkout は作らない。
 - DRAgoWing: 既存 flow checkout b734877db5416a1889963015126945b14cebf119
 - PSWB: 既存固定 pin。範囲スライダーは PSWB #360 の統合・検証と正規 pin 更新が前提。
 

@@ -201,8 +201,8 @@ class ListenLabTests(unittest.TestCase):
         self.assertAlmostEqual(freqs[peak_bin], 440.0, delta=8000 / 256)
 
     def test_pinned_ssis_provider_is_used(self):
-        self.assertEqual(Path(lab.signal.__file__).resolve(), ROOT / 'vendor/seqlib/signal.py')
-        self.assertEqual(lab.sample_wave.__module__, 'seqlib.wave')
+        self.assertEqual(Path(lab.signal.__file__).resolve(), ROOT / 'vendor/ssislib/signal.py')
+        self.assertEqual(lab.sample_wave.__module__, 'ssislib.wave')
         self.assertFalse(hasattr(lab, '_cosine'))
         expected = lab.sample_wave([{'frequency_hz': lab.SINE_HZ, 'amplitude': lab.TONE_AMPLITUDE, 'phase_rad': math.pi / 2}], sample_rate_hz=lab.RATE, samples=lab.TONE_FRAMES)
         self.assertEqual(lab.sine_samples(), [expected['values']])
@@ -215,11 +215,11 @@ class ListenLabTests(unittest.TestCase):
                 names.update(alias.name.split(".")[0] for alias in node.names)
             elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
                 names.add(node.module.split(".")[0])
-        self.assertTrue(names <= set(sys.stdlib_module_names) | {"seqlib"})
+        self.assertTrue(names <= set(sys.stdlib_module_names) | {"ssislib"})
         self.assertNotIn("numpy", names)
         self.assertNotIn("audioop", names)
         self.assertNotIn("sakanalytics", names)
-        signal_tree = ast.parse((ROOT / "vendor" / "seqlib" / "signal.py").read_text(encoding="utf-8"))
+        signal_tree = ast.parse((ROOT / "vendor" / "ssislib" / "signal.py").read_text(encoding="utf-8"))
         signal_names = set()
         for node in ast.walk(signal_tree):
             if isinstance(node, ast.Import):

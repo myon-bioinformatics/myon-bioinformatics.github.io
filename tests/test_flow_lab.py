@@ -267,12 +267,12 @@ def test_wave_vendor_rejects_tampered_bytes(tmp_path, monkeypatch):
     lock = ROOT / "vendor.lock.json"
     (tmp_path / "vendor.lock.json").write_bytes(lock.read_bytes())
     for name in ("__init__.py", "wave.py", "result_summary.py"):
-        rel = Path("vendor/seqlib") / name
+        rel = Path("vendor/ssislib") / name
         path = tmp_path / rel
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes((ROOT / rel).read_bytes())
     pages._locked_wave_sources(tmp_path)
-    (tmp_path / "vendor/seqlib/wave.py").write_text("# tampered", encoding="utf-8")
+    (tmp_path / "vendor/ssislib/wave.py").write_text("# tampered", encoding="utf-8")
     with pytest.raises(ValueError, match="wave vendor bytes differ"):
         pages._locked_wave_sources(tmp_path)
 
@@ -281,10 +281,10 @@ def test_wave_lab_uses_exact_provider_bundle(tmp_path, monkeypatch):
     monkeypatch.syspath_prepend(str(ROOT / "scripts"))
     import project_pages as pages
     sources, commits = pages.wave_python_sources(DEPS[1])
-    assert set(sources) == {"seqlib/__init__.py", "seqlib/wave.py",
-                            "seqlib/result_summary.py", "dragowing.py", "wave_lab.py"}
+    assert set(sources) == {"ssislib/__init__.py", "ssislib/wave.py",
+                            "ssislib/result_summary.py", "dragowing.py", "wave_lab.py"}
     lock = json.loads((ROOT / "vendor.lock.json").read_text(encoding="utf-8"))
-    pin = next(row["commit"] for row in lock["files"] if row["destination"] == "vendor/seqlib/wave.py")
+    pin = next(row["commit"] for row in lock["files"] if row["destination"] == "vendor/ssislib/wave.py")
     assert commits == {"ssis": pin,
                        "dragowing": pages._checkout_commit(DEPS[1])}
     for name, source in sources.items():
@@ -296,7 +296,7 @@ import json
 import math
 import sys
 from wave_lab import load, retune, reset, view
-from seqlib.wave import sample_wave
+from ssislib.wave import sample_wave
 from dragowing import series_figure
 
 initial = json.loads(load(sys.argv[1]))
