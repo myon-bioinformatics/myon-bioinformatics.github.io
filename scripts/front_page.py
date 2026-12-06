@@ -112,27 +112,27 @@ LINKS = {'🔗': {'label': 'リンク', 'label_en': 'Links', 'links': [
     {'label': '🌳 Linktree', 'href': 'https://linktr.ee/myon123'}, {'label': '🐦 X (Twitter)', 'href': 'https://twitter.com/myonitbusiness'}]}}
 
 
-def portal_cards(samples=frozenset()) -> str:
-    """The 🧰 Tools cards (each repository's own Pages are linked from its 🚀 Projects card). 🎥 A card whose moving sample this
-    build recorded (``tools/<id>`` in ``samples``: media/pages/tools/<id>.gif) shows it, and the picture opens the card's first
-    link, as a 🚀 Projects card's does. The picture is the way in: the links in words stay only where a card opens several pages
-    of a kind (its relatives, side by side), or where no picture was recorded."""
-    out = []
-    for card in PORTAL:
-        key = html.escape(card['id'], quote=True)
-        parts = [f'<h3 id="{key}">' + html.escape(card['title'], quote=False) + '</h3>']
-        shown = f'tools/{card["id"]}' in samples
-        if shown:
-            parts.append(f'<a class="project-sample" href="{html.escape(card["links"][0][1], quote=True)}"><img src="./media/pages/tools/{key}.gif" '
-                         f'alt="🎥 {html.escape(card["title"], quote=True)}" loading="lazy" width="240" height="456"></a>')
-        parts.append('<p>' + html.escape(card['text'], quote=False) + '</p>')
-        if 'from' in card:
-            parts.append('<p class="portal-from">🧩 出どころ: ' + ' · '.join(html.escape(name, quote=False) for name in card['from']) + '</p>')
-        if not shown or len(card['links']) > 1:
-            parts += [f'<a href="{html.escape(href, quote=True)}">{html.escape(label, quote=False)}</a>' for label, href in card['links']]
-        out.append('        <article class="card portal-card">' + ''.join(parts) + '</article>\n')
-    return '      <div class="portal-grid">\n' + ''.join(out)
+def portal_card_html(card, samples=frozenset()) -> str:
+    """One complete Tools card, with its optional recorded sample and links."""
+    key = html.escape(card['id'], quote=True)
+    parts = [f'<h3 id="{key}">' + html.escape(card['title'], quote=False) + '</h3>']
+    shown = f'tools/{card["id"]}' in samples
+    if shown:
+        parts.append(f'<a class="project-sample" href="{html.escape(card["links"][0][1], quote=True)}"><img src="./media/pages/tools/{key}.gif" '
+                     f'alt="🎥 {html.escape(card["title"], quote=True)}" loading="lazy" width="240" height="456"></a>')
+    parts.append('<p>' + html.escape(card['text'], quote=False) + '</p>')
+    if 'from' in card:
+        parts.append('<p class="portal-from">🧩 出どころ: ' + ' · '.join(html.escape(name, quote=False) for name in card['from']) + '</p>')
+    if not shown or len(card['links']) > 1:
+        parts += [f'<a href="{html.escape(href, quote=True)}">{html.escape(label, quote=False)}</a>' for label, href in card['links']]
+    return '        <article class="card portal-card">' + ''.join(parts) + '</article>\n'
 
+
+def portal_cards(samples=frozenset()) -> str:
+    """The complete Tools grid; each recorded sample links to its tool."""
+    return ('      <div class="portal-grid">\n'
+            + ''.join(portal_card_html(card, samples) for card in PORTAL)
+            + '      </div>\n')
 
 # ── data ────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -434,21 +434,29 @@ def document(root: Path | None = None, ui=None, samples=frozenset()) -> str:
     data = (f'<script type="application/json" id="projects-data">{_inline_json([{k: p[k] for k in ("name", "desc", "topics")} for p in projects])}</script>\n'
             f'<script type="application/json" id="page-data">{_inline_json({"modes": MODES, "fallback": AI_FALLBACK})}</script>\n')
     script = ui.module_script('\n'.join((ui.js_source('collection.js'), SCRIPT)))
-    page = SHELL
+    views = views_html(profile, projects)
     documents = documents_html(root, read('site.config.json').get('documents', []))
-    for mark, value in (('@@PORTAL@@', portal_cards(samples)), ('@@TOPICS@@', topic_buttons(projects)),
-                        *((f'@@VIEWS:{section}@@', views) for section, views in views_html(profile, projects).items()),
-                        ('@@VIEWS@@', data + rows(ui)), ('@@STYLE@@', '\n' + palettes + '\n' + ui.tabs_css() + '\n' + STYLE + '\n  '),
-                        ('@@DOCUMENTS@@', documents), ('@@SCRIPT@@', script)):
-        assert page.count(mark) == 1, mark
-        page = page.replace(mark, value)
-    return page
+    style = '\n' + palettes + '\n' + ui.tabs_css() + '\n' + STYLE + '\n  '
+    return ''.join((
+        '<!doctype html>\n<html lang="en">\n',
+        head_html(style),
+        '<body data-ui-theme="modern">\n',
+        header_html(),
+        '  <main>\n',
+        intro_section_html(),
+        profile_section_html(views['profile']),
+        projects_section_html(views['projects'], topic_buttons(projects)),
+        highlights_section_html(views['highlights']),
+        tools_section_html(samples),
+        documents,
+        '  </main>\n\n',
+        data + rows(ui),
+        '  ', script, '\n</body>\n</html>\n\n',
+    ))
 
 
-
-SHELL = '''<!doctype html>
-<html lang="en">
-<head>
+def head_html(style) -> str:
+    return f'''<head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>myon-bioinformatics — Portfolio</title>
@@ -462,28 +470,42 @@ SHELL = '''<!doctype html>
   <meta name="apple-mobile-web-app-title" content="🧬 myon">
   <meta name="application-name" content="🧬 myon">
   <link rel="stylesheet" href="./tools/vendor/pswb/css/core.css">
-  <style>@@STYLE@@</style>
+  <style>{style}</style>
 </head>
-<body data-ui-theme="modern">
-  <header class="site-header">
+'''
+
+
+def header_html() -> str:
+    return '''  <header class="site-header">
     <div class="container">
       <h1><img class="brand-icon" src="./assets/brand/myon-profile-icon.png" alt="" width="40" height="40">myon-bioinformatics</h1>
     </div>
   </header>
 
-  <main>
-    <section class="container intro">
+'''
+
+
+def intro_section_html() -> str:
+    return '''    <section class="container intro">
       <h2>👋 Hello</h2>
       <p>Bioinformatics → Security/Backend engineer. I build practical CLI and browser tools in Python, plus Node.js and Dart/Flutter.</p>
     </section>
 
-    <section id="profile" class="container">
+'''
+
+
+def profile_section_html(view) -> str:
+    return f'''    <section id="profile" class="container">
       <h2>🧑‍💻 Profile</h2>
       <div id="profile-render-root"></div>
-@@VIEWS:profile@@
+{view}
     </section>
 
-    <section id="projects" class="container">
+'''
+
+
+def projects_section_html(view, topics) -> str:
+    return f'''    <section id="projects" class="container">
       <h2>🚀 Projects</h2>
       <p class="section-sub">Each card is a public repository: the title opens GitHub, 🌐 Pages opens the live site when there is one, and 📄 opens a recorded example on this portfolio.</p>
       <div class="projects-controls" id="projects-controls">
@@ -493,38 +515,39 @@ SHELL = '''<!doctype html>
         </div>
         <details class="project-topic-controls">
           <summary>Filter by topic</summary>
-          <div class="project-tags-filter" id="project-tags-filter" role="group" aria-label="Filter projects by topic">@@TOPICS@@</div>
+          <div class="project-tags-filter" id="project-tags-filter" role="group" aria-label="Filter projects by topic">{topics}</div>
         </details>
       </div>
       <div id="projects-count" class="projects-count" aria-live="polite"></div>
       <div id="projects-render-root"></div>
-@@VIEWS:projects@@
+{view}
       <p class="more">
         More on <a href="https://github.com/myon-bioinformatics" target="_blank" rel="noopener noreferrer">GitHub</a>
       </p>
     </section>
 
-    <section id="ai-highlights" class="container">
+'''
+
+
+def highlights_section_html(view) -> str:
+    return f'''    <section id="ai-highlights" class="container">
       <div class="section-header-wrap">
         <h2>🤖 AI &amp; Tech Highlights</h2>
         <button type="button" id="ai-highlights-refresh" class="btn-refresh" aria-label="Refresh AI highlights">🎲 Shuffle</button>
       </div>
       <p id="ai-highlights-status" class="section-sub" role="status">Curated examples — checking live GitHub data.</p>
       <div id="ai-highlights-render-root"></div>
-@@VIEWS:highlights@@
+{view}
     </section>
 
-    <section id="tools" class="container">
+'''
+
+
+def tools_section_html(samples=frozenset()) -> str:
+    return f'''    <section id="tools" class="container">
       <h2>🧰 Tools</h2>
       <p>ブラウザで使う道具。🧩 は作りに使ったリポジトリ（それぞれの使い方・検証・GIF は 🚀 Projects の 🌐 Pages）。</p>
-@@PORTAL@@      </div>
-    </section>
-
-@@DOCUMENTS@@  </main>
-
-@@VIEWS@@  @@SCRIPT@@
-</body>
-</html>
+{portal_cards(samples)}    </section>
 
 '''
 

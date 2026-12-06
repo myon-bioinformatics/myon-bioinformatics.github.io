@@ -1141,6 +1141,55 @@ def _read(fragment):
     return ''.join(parser.text), parser.links, parser.units
 
 
+def test_front_page_components_have_complete_tag_boundaries():
+    """Every component can be rendered independently; user text is not a shell placeholder."""
+    front = _front()
+
+    class Boundary(HTMLParser):
+        void = {'area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'param', 'source', 'track', 'wbr'}
+
+        def __init__(self):
+            super().__init__()
+            self.stack, self.roots = [], []
+
+        def handle_starttag(self, tag, attrs):
+            if not self.stack:
+                self.roots.append(tag)
+            if tag not in self.void:
+                self.stack.append(tag)
+
+        def handle_endtag(self, tag):
+            assert self.stack and self.stack.pop() == tag
+
+    card = {'id': 'sample', 'title': 'A < B & @@TOPICS@@', 'text': 'x & y',
+            'from': ('A & B',), 'links': [('Open < now', './tools/#sample')]}
+    sample = front.portal_card_html(card, frozenset({'tools/sample'}))
+    assert 'A &lt; B &amp; @@TOPICS@@' in sample
+    assert 'alt="🎥 A &lt; B &amp; @@TOPICS@@"' in sample
+    assert 'x &amp; y' in sample
+    components = (
+        ('head', front.head_html('body{color:red}')),
+        ('header', front.header_html()),
+        ('section', front.intro_section_html()),
+        ('section', front.profile_section_html('<template id="profile-test"></template>')),
+        ('section', front.projects_section_html('<template id="projects-test"></template>', '<button>All</button>')),
+        ('section', front.highlights_section_html('<template id="highlight-test"></template>')),
+        ('article', sample),
+        ('div', front.portal_cards()),
+        ('section', front.tools_section_html()),
+    )
+    for root, fragment in components:
+        reader = Boundary()
+        reader.feed(fragment)
+        reader.close()
+        assert reader.roots == [root]
+        assert reader.stack == []
+    assert front.portal_cards().count('<article class="card portal-card">') == len(front.PORTAL)
+    assert front.portal_cards().strip().endswith('</div>')
+    assert '@@TOPICS@@' in front.projects_section_html('<template>@@TOPICS@@</template>', '<button>All</button>')
+    assert '@@VIEWS:profile@@' in front.profile_section_html('<template>@@VIEWS:profile@@</template>')
+
+
 def test_front_page_catalog_shows_active_repositories_and_curation_cannot_override_them():
     front = _front()
     repo = lambda name, **more: {'name': name, 'url': f'https://github.com/myon-bioinformatics/{name}', **more}
