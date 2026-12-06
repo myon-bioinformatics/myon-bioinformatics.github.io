@@ -552,11 +552,13 @@ def drawing_concept_figure(drawing):
         "PySaiyanWeBoo": "画面・操作・表示部品",
         "Ironmate": "Office形式固有の描画・出力",
         "FluidFullSpeedSimulation": "流体・温度などの固有表現",
+        "SciSeqInfSuites": "波形・信号データ",
     }
     hub = "data"
     positions = {node: (-1.4, -i) for i, node in enumerate(roles)}
-    positions[hub] = (1.4, -2)
+    positions[hub] = (1.4, -(len(roles) - 1) / 2)
     names = {node: f"{node} — {role}" for node, role in roles.items()}
+    names["SciSeqInfSuites"] = f"SciSeqInfSuites (SSIS) — {roles['SciSeqInfSuites']}"
     names[hub] = "共通データ — 変換・連携・CIで検証"
     edges = [(a, b) for node in roles for a, b in ((node, hub), (hub, node))]
     return _concept_svg(drawing, positions, names, edges, "描画の責務（概念図）", [hub])
