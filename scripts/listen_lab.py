@@ -15,7 +15,7 @@ null の y は線を切る（null をはさむ区間ごとに別の線にする�
 🎵 本番では既存の作曲スタジオを先に表示し、その下に試聴欄を置く。
 🎧 「試聴する」は同じ画面でプレイヤーを展開し、閉じると再生を停止する。
 
-波形と信号処理は SSIS（vendor/seqlib）、NumPy は使わない。
+波形と信号処理は SSIS（vendor/ssislib）、NumPy は使わない。
 """
 from __future__ import annotations
 
@@ -32,8 +32,8 @@ from pathlib import Path
 _ROOT = Path(__file__).resolve().parents[1]
 # The lock-pinned SSIS package is the canonical provider.
 sys.path.insert(0, str(_ROOT / "vendor"))
-from seqlib import signal
-from seqlib.wave import sample_wave
+from ssislib import signal
+from ssislib.wave import sample_wave
 # 🐉 DRAgoWing の図（series_figure → figure_svg / write_svg）。plotly_min はその隣の vendor/tools/stdlib_min/ から読む。
 _DW_SPEC = importlib.util.spec_from_file_location("portfolio_dragowing", _ROOT / "vendor" / "dragowing" / "dragowing.py")
 dw = importlib.util.module_from_spec(_DW_SPEC)

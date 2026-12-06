@@ -344,7 +344,7 @@ def test_refresh_and_cli_output_are_reproducible(tmp_path):
         'scripts/project_pages.py', 'scripts/front_page.py', 'scripts/map_tool.py',
         'scripts/repo_operations.py',
         'scripts/london-dragon.json', 'scripts/chat.py', 'scripts/publish_composition.py',
-        'scripts/listen_lab.py', 'vendor/seqlib/__init__.py', 'vendor/seqlib/wave.py', 'vendor/seqlib/result_summary.py', 'vendor/seqlib/signal.py', 'vendor/dragowing/dragowing.py',   # 🎧 the listen card's maker and what it loads
+        'scripts/listen_lab.py', 'vendor/ssislib/__init__.py', 'vendor/ssislib/wave.py', 'vendor/ssislib/result_summary.py', 'vendor/ssislib/signal.py', 'vendor/dragowing/dragowing.py',   # 🎧 the listen card's maker and what it loads
         'vendor/dragowing/vendor/tools/stdlib_min/plotly_min.py',
         *(source.relative_to(ROOT) for source in sorted((ROOT / 'scripts').glob('world*.py'))),
     ):

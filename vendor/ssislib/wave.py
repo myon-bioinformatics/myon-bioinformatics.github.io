@@ -4,7 +4,7 @@ from __future__ import annotations
 import math
 from itertools import islice
 
-from seqlib.result_summary import integer
+from ssislib.result_summary import integer
 
 MAX_COMPONENTS = 32
 MAX_SAMPLES = 100_000

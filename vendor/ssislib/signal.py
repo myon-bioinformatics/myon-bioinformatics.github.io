@@ -2,7 +2,7 @@
 stft, dominant_frequency, lowpass, highpass, bandpass and silence detection.
 
 Transferred from SakAnalytics a7ed28d5b632de62377c6b9a951ca1c80b79bcf1 (MIT). Channel × frame;
-standard library only. Numerical sampling of sinusoids stays in seqlib.wave.
+standard library only. Numerical sampling of sinusoids stays in ssislib.wave.
 """
 from __future__ import annotations
 

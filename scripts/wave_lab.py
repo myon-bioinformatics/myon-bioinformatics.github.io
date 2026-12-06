@@ -5,7 +5,7 @@ import json
 import math
 
 from dragowing import series_figure
-from seqlib.wave import sample_wave
+from ssislib.wave import sample_wave
 
 # Presentation policy, not general scientific limits.
 KNOBS = (

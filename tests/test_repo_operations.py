@@ -174,7 +174,7 @@ def test_spine_concept_reuses_graph_and_is_separate_from_observations(providers,
 def test_map_classifies_locked_ssis_sources_as_signal():
     lock = json.loads((ROOT / 'vendor.lock.json').read_text(encoding='utf-8'))
     ssis = op.OWNER + '/SciSeqInfSuites'
-    sources = {'seqlib/wave.py', 'seqlib/signal.py'}
+    sources = {'ssislib/wave.py', 'ssislib/signal.py'}
     rows = [row for row in lock['files'] if row['repository'] == ssis and row['source'] in sources]
     assert {row['source'] for row in rows} == sources
     consumer = REPO.split('/')[1]

@@ -102,44 +102,44 @@
     },
     {
       "repository": "myon-bioinformatics/SciSeqInfSuites",
-      "ref": "2b34a686cc97775653ec22128d85908396fb4480",
-      "commit": "2b34a686cc97775653ec22128d85908396fb4480",
-      "source": "seqlib/__init__.py",
-      "destination": "vendor/seqlib/__init__.py",
-      "blob_sha": "5fbc105ba85289f373b9117db4c8517deb244e54",
-      "sha256": "311c8824e79840b4dce440e7da475c5a4a55db8fc03daeae6c92021c396ce80d"
+      "ref": "9c62c773021081e010cd8fe1c8301431d7dc2667",
+      "commit": "9c62c773021081e010cd8fe1c8301431d7dc2667",
+      "source": "ssislib/__init__.py",
+      "destination": "vendor/ssislib/__init__.py",
+      "blob_sha": "597b517ab5ef1c32ce5c34fdfd9cdcedbb588f82",
+      "sha256": "1fdcb60d0d896046dd754dad4a0156e522840523c06ad01fd2f0275eedffa945"
     },
     {
       "repository": "myon-bioinformatics/SciSeqInfSuites",
-      "ref": "2b34a686cc97775653ec22128d85908396fb4480",
-      "commit": "2b34a686cc97775653ec22128d85908396fb4480",
-      "source": "seqlib/wave.py",
-      "destination": "vendor/seqlib/wave.py",
-      "blob_sha": "63fe163f3c9ac33daaaa0060ecb64d29814c4123",
-      "sha256": "0ab5dcdce34b4e47c9709143a3d84147ceb828669708e4e278a95aa0b300c9a3"
+      "ref": "9c62c773021081e010cd8fe1c8301431d7dc2667",
+      "commit": "9c62c773021081e010cd8fe1c8301431d7dc2667",
+      "source": "ssislib/wave.py",
+      "destination": "vendor/ssislib/wave.py",
+      "blob_sha": "14c7960a1dddad40f509f40a7de1d65d0ffb2a43",
+      "sha256": "b07c0828055e5323fe8b8d4e8b426e1fb9705a199e3e0d876f51b936e6f4fd3e"
     },
     {
       "repository": "myon-bioinformatics/SciSeqInfSuites",
-      "ref": "2b34a686cc97775653ec22128d85908396fb4480",
-      "commit": "2b34a686cc97775653ec22128d85908396fb4480",
-      "source": "seqlib/result_summary.py",
-      "destination": "vendor/seqlib/result_summary.py",
+      "ref": "9c62c773021081e010cd8fe1c8301431d7dc2667",
+      "commit": "9c62c773021081e010cd8fe1c8301431d7dc2667",
+      "source": "ssislib/result_summary.py",
+      "destination": "vendor/ssislib/result_summary.py",
       "blob_sha": "fb533e999debe1244cd11c14490681455cc7ff32",
       "sha256": "b388f9ad23b2884d4c68fe0499a132e2b36067ae361793a9f150bea8bc27f39e"
     },
     {
       "repository": "myon-bioinformatics/SciSeqInfSuites",
-      "ref": "2b34a686cc97775653ec22128d85908396fb4480",
-      "commit": "2b34a686cc97775653ec22128d85908396fb4480",
-      "source": "seqlib/signal.py",
-      "destination": "vendor/seqlib/signal.py",
-      "blob_sha": "2116ee61db968660af89f100840889a54b5d3ecf",
-      "sha256": "e33eb1646b227d0c364d47fb4861250ed52368449cca318ac6f0d0313e73f9d3"
+      "ref": "9c62c773021081e010cd8fe1c8301431d7dc2667",
+      "commit": "9c62c773021081e010cd8fe1c8301431d7dc2667",
+      "source": "ssislib/signal.py",
+      "destination": "vendor/ssislib/signal.py",
+      "blob_sha": "900dfdbce93d5ae0b69597a585fc269e83510703",
+      "sha256": "ebf4fe558f7dd99aa733e69a6ea2405ce0d3c144704762471818feb595a59873"
     },
     {
       "repository": "myon-bioinformatics/SciSeqInfSuites",
-      "ref": "2b34a686cc97775653ec22128d85908396fb4480",
-      "commit": "2b34a686cc97775653ec22128d85908396fb4480",
+      "ref": "9c62c773021081e010cd8fe1c8301431d7dc2667",
+      "commit": "9c62c773021081e010cd8fe1c8301431d7dc2667",
       "source": "LICENSE",
       "destination": "vendor/ssis-LICENSE",
       "blob_sha": "f288702d2fa16d3cdf0035b15a9fcbc552cd88e7",
@@ -147,10 +147,10 @@
     },
     {
       "repository": "myon-bioinformatics/SciSeqInfSuites",
-      "ref": "2b34a686cc97775653ec22128d85908396fb4480",
-      "commit": "2b34a686cc97775653ec22128d85908396fb4480",
-      "source": "seqlib/LICENSE.signal-MIT",
-      "destination": "vendor/seqlib/LICENSE.signal-MIT",
+      "ref": "9c62c773021081e010cd8fe1c8301431d7dc2667",
+      "commit": "9c62c773021081e010cd8fe1c8301431d7dc2667",
+      "source": "ssislib/LICENSE.signal-MIT",
+      "destination": "vendor/ssislib/LICENSE.signal-MIT",
       "blob_sha": "4ec4989b801bf1a3df6184d21f79e6e7ed5931f6",
       "sha256": "15f66204c4a6a1ce0c94f0ed4319ff9400f872e85fd32c95f21695c2f231af59"
     },

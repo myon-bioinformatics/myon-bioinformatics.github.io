@@ -531,7 +531,7 @@ def _locked_wave_sources(root: Path = ROOT):
     if manifest['schema'] != 'vendor-lock/1':
         raise ValueError('invalid wave vendor lock')
     sources, commits = {}, set()
-    for name in ('seqlib/__init__.py', 'seqlib/wave.py', 'seqlib/result_summary.py'):
+    for name in ('ssislib/__init__.py', 'ssislib/wave.py', 'ssislib/result_summary.py'):
         destination = 'vendor/' + name
         rows = [r for r in manifest['files'] if r['destination'] == destination]
         if len(rows) != 1:
@@ -830,8 +830,8 @@ MAP_SOURCE_TOPICS = {
     ('myon-bioinformatics/OneLaunchNumerousModules', 'olnm.py'): ('command',),
     ('myon-bioinformatics/PySaiyanWeBoo', 'pysaiyanweboo.py'): ('html-dom', 'visualization'),
     ('myon-bioinformatics/DRAgoWing', 'dragowing.py'): ('visualization',),
-    ('myon-bioinformatics/SciSeqInfSuites', 'seqlib/wave.py'): ('signal',),
-    ('myon-bioinformatics/SciSeqInfSuites', 'seqlib/signal.py'): ('signal',),
+    ('myon-bioinformatics/SciSeqInfSuites', 'ssislib/wave.py'): ('signal',),
+    ('myon-bioinformatics/SciSeqInfSuites', 'ssislib/signal.py'): ('signal',),
     ('myon-bioinformatics/Err-o-RoadRunner', 'erroroadrunner.py'): ('command', 'validation'),
 }
 
