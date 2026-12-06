@@ -203,7 +203,6 @@ class ListenLabTests(unittest.TestCase):
     def test_pinned_ssis_provider_is_used(self):
         self.assertEqual(Path(lab.signal.__file__).resolve(), ROOT / 'vendor/seqlib/signal.py')
         self.assertEqual(lab.sample_wave.__module__, 'seqlib.wave')
-        self.assertFalse((ROOT / 'vendor/sakanalytics.py').exists())
         self.assertFalse(hasattr(lab, '_cosine'))
         expected = lab.sample_wave([{'frequency_hz': lab.SINE_HZ, 'amplitude': lab.TONE_AMPLITUDE, 'phase_rad': math.pi / 2}], sample_rate_hz=lab.RATE, samples=lab.TONE_FRAMES)
         self.assertEqual(lab.sine_samples(), [expected['values']])

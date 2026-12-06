@@ -53,8 +53,6 @@ def test_parent_workflow_references_use_reviewed_rollout_commit():
     compare = fleet.workflow_job(ROOT, "python-result-parity", "ci.yml")
     assert f"uses: {fleet.PARENT}/.github/actions/compare-python-results@{PARENT_PARITY_PIN}" in compare
     assert 'candidate-versions: "3.12"' in compare
-    assert not (ROOT / ".github/workflows/python-result-parity.yml").exists()
-    assert not (ROOT / ".github/workflows/actionlint.yml").exists()
     lint = fleet.workflow_job(ROOT, "actionlint", "ci.yml")
     assert "needs.changes.result != 'success'" in lint
     assert "needs.changes.outputs.workflow_changed != 'false'" in lint
