@@ -1,7 +1,7 @@
 # World motion and clock ownership
 
 All runtime source remains in `scripts/world.py` (stdlib only, on PySaiyanWeBoo's web UI). The existing
-`web-ui-world/1` `actors`, `player`, and `board` fields remain supported.
+`world/1` `actors`, `player`, and `board` fields remain supported.
 No Rust/C, browser Python interpreter, new server, dependency or persistent
 storage is added.
 

@@ -1,6 +1,6 @@
 # School world: five floors on the shared World engine
 
-An extension of the existing `web-ui-world/1` map, not a new engine. A floor may carry a **tile grid**
+An extension of the existing `world/1` map, not a new engine. A floor may carry a **tile grid**
 and **props**; the world may offer **avatars**. The engine stays in `scripts/world.py` on PySaiyanWeBoo's web UI (no server or new runtime dependency).
 The school data lives once in `scripts/world_school.py`; the opt-in learning behavior lives in `scripts/world_education.py`.
 Only the browser's existing World cache stores learning progress. Maps without an education profile do not load its behavior.
@@ -78,7 +78,7 @@ A consuming repository keeps only JSON; Python makes the page (a Node script can
 `page -` reads the spec from stdin (at most 2 MB), so no temporary file is needed:
 
 ```
-echo '{"schema":"web-ui-world/1","avatars":["🙂","🐱","🦊"],"floors":[{"id":"room","label":"教室","classroom":{"rows":5,"groups":3}}]}' \
+echo '{"schema":"world/1","avatars":["🙂","🐱","🦊"],"floors":[{"id":"room","label":"教室","classroom":{"rows":5,"groups":3}}]}' \
   | python scripts/world.py page - > school.html
 python scripts/world.py example school | python scripts/world.py page - > school.html          # the bundled example, as is
 python -c "import sys;sys.path.insert(0,'scripts');import world as u;sys.stdout.write(u.world_document({'schema':u.WORLD_SCHEMA,'avatars':['🙂'],'floors':[{'classroom':{}}]}))"   # in-process
@@ -179,7 +179,7 @@ A land is a floor made of terrain instead of furniture, so a world can be a Drag
 six lands, a few lines of JSON) and the footer's 🛗 pulldown moves between them. Nothing links one land to another.
 
 ```json
-{"schema": "web-ui-world/1", "id": "trip", "floors": [
+{"schema": "world/1", "id": "trip", "floors": [
   {"id": "north", "label": "北", "land": {"theme": "castle"}},
   {"id": "sea", "land": {"theme": "coast", "cols": 24, "rows": 16, "seed": 5, "tile": 32}}]}
 ```
@@ -210,7 +210,7 @@ stations beside them, the Thames and a wooden `nogard` sign (dragon, backwards) 
 the metro beside them and the Seine, with a 🔥 in each block. The cities are their transport only (no sights, no institutions), so every name fits on the map. Nothing is drawn to look like the place: ground, roads, water and bridges are the same kinds as a land.
 
 ```json
-{"schema": "web-ui-world/1", "id": "trip", "floors": [{"id": "tokyo", "label": "TOKYO", "place": {"meters": 32, "points": [
+{"schema": "world/1", "id": "trip", "floors": [{"id": "tokyo", "label": "TOKYO", "place": {"meters": 32, "points": [
   {"id": "marunouchi-c", "label": "丸の内中央口", "lat": 35.68134, "lon": 139.7665, "category": "exit", "body": "…"},
   {"id": "yurakucho", "label": "有楽町", "maps": "https://www.google.com/maps/@35.6751,139.763,17z", "category": "station"}],
   "links": [["marunouchi-c", "yurakucho"]]}}]}

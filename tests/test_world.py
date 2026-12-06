@@ -608,7 +608,7 @@ def test_the_overworld_example_swaps_objects_and_ships_only_the_kinds_it_uses():
 def test_a_real_floor_asks_for_a_photo_or_camera_and_other_worlds_do_not():
     floor = {"id": "r", "label": "R", "width": 128, "height": 128, "tile": 32, "real": True, "player": {"emoji": "🙂", "x": 48, "y": 48},
              "spots": [{"id": "a", "label": "A", "x": 64, "y": 64, "body": "b"}]}
-    spec = {"schema": "web-ui-world/1", "id": "w", "floors": [floor]}
+    spec = {"schema": "world/1", "id": "w", "floors": [floor]}
     world = W.world_validate(spec)
     assert world["floors"][0]["real"] is True and W.world_validate(world) == world
     assert "real" not in W.world_validate({**spec, "floors": [{k: v for k, v in floor.items() if k != "real"}]})["floors"][0]
@@ -616,7 +616,7 @@ def test_a_real_floor_asks_for_a_photo_or_camera_and_other_worlds_do_not():
     assert 'data-real style="width:128px' in html and 'class="ui-world-real" data-real hidden' in html and 'data-t="backdrop"' in html
     plain = W.world_html({**spec, "floors": [{k: v for k, v in floor.items() if k != "real"}]})
     assert 'data-real style=' not in plain and 'class="ui-world-real"' not in plain                 # no button where no floor is real
-    land = W.world_validate({"schema": "web-ui-world/1", "id": "l", "floors": [{"id": "x", "land": {"theme": "meadow"}, "real": True}]})
+    land = W.world_validate({"schema": "world/1", "id": "l", "floors": [{"id": "x", "land": {"theme": "meadow"}, "real": True}]})
     assert land["floors"][0]["real"] is True and land["floors"][0]["props"]                          # a land can be real too: props over the picture
     for bad in ("yes", 1, None, []):
         with pytest.raises(ValueError):
@@ -1830,7 +1830,7 @@ class WorldRepairTests(unittest.TestCase):
 
 
 def test_shot_color_rules_are_scoped_to_each_world():
-    one = {'schema': 'web-ui-world/1', 'id': 'one', 'shots': [{'id': 'a', 'label': 'A', 'title': 'A', 'bg': '#112233'}]}
+    one = {'schema': 'world/1', 'id': 'one', 'shots': [{'id': 'a', 'label': 'A', 'title': 'A', 'bg': '#112233'}]}
     two = {**one, 'id': 'two', 'shots': [{**one['shots'][0], 'bg': '#334455'}]}
     css_one, css_two = W.world_css(one), W.world_css(two)
     assert '#one-shots:has' in css_one

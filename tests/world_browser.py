@@ -848,13 +848,13 @@ def write_city_gallery(out, records, meta):
     kinds = ["overview", "sheet", "map", "sign", "layer", "tool", "category", "favorite", "key", "fire", "width", "lang", "nojs", "pick"]
     records = sorted(records, key=lambda r: (kinds.index(r["kind"]) if r["kind"] in kinds else len(kinds), r["viewport"], r["floor"], r["order"]))
     ok = sum(1 for r in records if not r["notes"])
-    (out / "manifest.json").write_text(json.dumps({"schema": "web-ui-cities-evidence/1", **meta, "shots": len(records), "clean": ok,
+    (out / "manifest.json").write_text(json.dumps({"schema": "world-cities-evidence/1", **meta, "shots": len(records), "clean": ok,
                                                    "noted": len(records) - ok, "records": records}, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     write_city_gallery_page(out)
 
 
 def city_gallery(manifest) -> str:
-    """The review page of a cities sweep (``web-ui-cities-evidence/1``, written here with WORLD_SHOTS): one figure per record,
+    """The review page of a cities sweep (``world-cities-evidence/1``, written here with WORLD_SHOTS): one figure per record,
     no JavaScript, opens from file://. The page is not committed."""
     records, meta = manifest["records"], manifest
     ok = sum(1 for r in records if not r["notes"])

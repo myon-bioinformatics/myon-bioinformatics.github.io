@@ -1,7 +1,7 @@
 """🌍 World · 🗼 Parallel cities · 🏫 School: one page, a camera, no page changes (moved from PySaiyanWeBoo).
 
 ``world_validate(spec)`` / ``world_html(spec)`` / ``world_css(spec)`` / ``WORLD_JS`` / ``world_document(spec)`` draw a
-``web-ui-world/1`` spec: scrolling shots, a pan/zoom map, a tile grid to walk (``classroom_floor``, ``land_floor``,
+``world/1`` spec: scrolling shots, a pan/zoom map, a tile grid to walk (``classroom_floor``, ``land_floor``,
 ``place_floor`` from latitude/longitude). ``EXAMPLES`` / ``example_data(name)`` hold the world, the school, the overworld
 and the three cities. The CSS, the themes, the dial and the coordinates come from PySaiyanWeBoo (the pinned web UI).
 
@@ -51,7 +51,7 @@ tokyo_actors, tokyo_points, tokyo_profile = _tokyo_content.tokyo_actors, _tokyo_
 # Everything is built here in memory: Python validates the data, does the arithmetic, and emits the HTML,
 # the CSS and a thin JavaScript module. JS only applies state (data-lit, camera variables); CSS does the rest.
 
-WORLD_SCHEMA = "web-ui-world/1"
+WORLD_SCHEMA = "world/1"
 _WORLD_ID = re.compile(r"[a-z][a-z0-9-]{0,31}")  # the world itself: it prefixes element ids, so it starts with a letter
 _WORLD_TOKEN = re.compile(r"[a-z0-9][a-z0-9-]{0,31}")  # floors, shots, spots, categories (1f is fine)
 _WORLD_HEX = re.compile(r"#[0-9a-fA-F]{6}")
@@ -1785,7 +1785,7 @@ def _world_link(link_in: Any) -> dict[str, str]:
 
 
 def world_validate(spec: Any) -> dict[str, Any]:
-    """Checked copy of a ``web-ui-world/1`` spec: optional ``shots`` (scroll scenes) and ``floors`` (maps with spots)."""
+    """Checked copy of a ``world/1`` spec: optional ``shots`` (scroll scenes) and ``floors`` (maps with spots)."""
     if not isinstance(spec, dict) or spec.get("schema") != WORLD_SCHEMA:
         raise ValueError(f"expected schema {WORLD_SCHEMA}")
     if set(spec) - {"schema", "id", "title", "shots", "floors", "zoom_max", "board", "avatars", "shell", "tools", "names", "mark_scale", "move", "rpg", "rescue", "detective", "education"}:
@@ -6295,11 +6295,11 @@ def world_document(spec: Any, *, theme: str = "modern") -> str:
 def catalogue_world(items: Any, *, id: str = "catalogue", title: str = "Catalogue", columns: int = 8,
                     cell: tuple[int, int] = (160, 64), margin: int = 64, shell: bool = False,
                     tools: dict[str, Any] | None = None) -> dict[str, Any]:
-    """A ``web-ui-world/1`` map from a flat catalogue, one floor per ``group`` (more than 64 in a group continue on another floor).
+    """A ``world/1`` map from a flat catalogue, one floor per ``group`` (more than 64 in a group continue on another floor).
 
     Each item is ``{"id", "label", "group"}`` plus optional ``"emoji"``, ``"category"`` (a filter chip) and ``"body"`` (the info sheet).
     The page never changes: tap a spot, read its sheet. ``shell=True`` gives it the header / side / footer layout (🏠 ⭐ ⚙️, ☰ the places, a
-    floor pulldown) so a long catalogue needs no scrolling and no page change; ``tools`` adds emoji of your own (see ``web-ui-world/1``). Spots sit on a grid whose sizes default to multiples of 8. For a list of screens like
+    floor pulldown) so a long catalogue needs no scrolling and no page change; ``tools`` adds emoji of your own (see ``world/1``). Spots sit on a grid whose sizes default to multiples of 8. For a list of screens like
     flutter_navigation_basic's ``screens.json`` map the fields first, e.g. ``{"id": s["name"], "label": s["title"], "emoji": s["emoji"],
     "group": s["category"], "category": s["domainKey"], "body": s["description"]}``; the data itself stays with its owner."""
     if not isinstance(items, list) or not 1 <= len(items) <= 512:
@@ -6338,7 +6338,7 @@ def catalogue_world(items: Any, *, id: str = "catalogue", title: str = "Catalogu
 
 
 EXAMPLES: dict[str, Any] = {
-    'world': {'schema': 'web-ui-world/1',
+    'world': {'schema': 'world/1',
            'id': 'demo',
            'title': 'World (prototype)',
            'zoom_max': 4,
@@ -8201,7 +8201,7 @@ def _paris(page, cam, tmp):
 @scene("oneliner", crop=None)
 def _oneliner(page, cam, tmp):
     """From another repository: one command writes the school page. The output shown is the real output of that run."""
-    spec = '{"schema":"web-ui-world/1","avatars":["🙂","先生"],"floors":[{"classroom":{"rows":5,"groups":3}}]}'
+    spec = '{"schema":"world/1","avatars":["🙂","先生"],"floors":[{"classroom":{"rows":5,"groups":3}}]}'
     command = f"echo '{spec}' | python scripts/world.py page - > school.html"
     began = time.monotonic()
     done = subprocess.run([sys.executable, str(ROOT / "scripts/world.py"), "page", "-"], input=spec, text=True, capture_output=True,
@@ -8272,7 +8272,7 @@ def main(argv=None):
     """🌍 ``page SPEC|-`` prints a world page · ``example NAME`` prints a spec as JSON · 🎞 ``record OUT`` records the demo GIFs."""
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter, allow_abbrev=False)
     commands = parser.add_subparsers(dest="command", required=True)
-    page = commands.add_parser("page", help="🌍 print a single-file page for a web-ui-world/1 JSON spec (`-` reads stdin)")
+    page = commands.add_parser("page", help="🌍 print a single-file page for a world/1 JSON spec (`-` reads stdin)")
     page.add_argument("spec", metavar="SPEC", help="a JSON file, or - for stdin")
     page.add_argument("--theme", default="modern", help="PySaiyanWeBoo theme (default %(default)s)")
     example = commands.add_parser("example", help="📄 print a world spec as JSON")
