@@ -295,7 +295,7 @@ def exploration_scroll_guide(world):
 def dialogue_graph(world):
     """Compile the GitHub-backed world facts into bounded paths using the pinned ONTO / OTL APIs."""
     from ontautology import reach
-    from ontautology_shared.ontology import violations
+    from ontautology_shared._onto.ontology import violations
 
     source = "https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/88954d2a64d4776a6291ddf6ef9796531c01c7ac/scripts/world.py"
     scrolls = "https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/831cf43785329c799966775153147b82ddc28638/scripts/world.py"

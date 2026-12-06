@@ -23,7 +23,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Compare Python 3.15 and 3.12 results
-        uses: myon-bioinformatics/myon-bioinformatics/.github/actions/compare-python-results@3436156b038bbd611d3f21332a7273b470968e87
+        uses: myon-bioinformatics/myon-bioinformatics/.github/actions/compare-python-results@main
         with:
           candidate-versions: "3.12"
           case: >-
@@ -32,7 +32,7 @@ jobs:
   changes:
     permissions:
       contents: read
-    uses: myon-bioinformatics/myon-bioinformatics/.github/workflows/reusable-change-detection.yml@f8625ec5b0dc3bd142dd1216aa47c209d662df78
+    uses: myon-bioinformatics/myon-bioinformatics/.github/workflows/reusable-change-detection.yml@main
     with:
       suite_paths: >-
         {
@@ -82,7 +82,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/TalkCompress
-          ref: 32bd9cf4a80c2eb48e80c24ff8c8e5945ccd93cb
+          ref: 32bd9cf4a80c2eb48e80c24ff8c8e5945ccd93cb  # 📌 CODEC_COMMIT: published catalog deltas must decode with this codec
           path: .test-deps/TalkCompress
           persist-credentials: false
           sparse-checkout: |
@@ -95,7 +95,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/mcp-toolcall-lab
-          ref: 9a2b4cbd90cd1dc93492a167871d64b6c185fc22
+          ref: main
           path: .test-deps/mcp-toolcall-lab
           persist-credentials: false
       # 🌊 The flow lab's Python (tests/test_flow_lab.py reads them here as the page reads media/flow/python.json at deploy;
@@ -105,7 +105,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/FluidFullSpeedSimulation
-          ref: f09e779e15e533711923e417fa0d6df982b41287
+          ref: main
           path: .test-deps/flow/FluidFullSpeedSimulation
           persist-credentials: false
       - name: Checkout DRAgoWing
@@ -113,7 +113,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/DRAgoWing
-          ref: b734877db5416a1889963015126945b14cebf119
+          ref: main
           path: .test-deps/flow/DRAgoWing
           persist-credentials: false
       - name: Checkout ONTO exchange data
@@ -121,7 +121,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/ONTO
-          ref: 9f867d692146c008012ca06365d6a18b735f7730
+          ref: main
           path: .test-deps/flow/ONTO
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
@@ -133,7 +133,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: myon-bioinformatics/NagoyAction
-          ref: 99766d087f9d77e26f5c8b1db628a867212547d8
+          ref: main
           path: .test-deps/operations/NagoyAction
           persist-credentials: false
       - name: Checkout xprobe for operations map
@@ -141,7 +141,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: myon-bioinformatics/xprobe
-          ref: 55e81c175632582aaffcaf53cb1caeb3edc6d716
+          ref: main
           path: .test-deps/operations/xprobe
           persist-credentials: false
       - name: Checkout parent fleet timing provider
@@ -149,7 +149,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: myon-bioinformatics/myon-bioinformatics
-          ref: 7006d9b82560d8fb3b0870cdeb42d7099de2d0b9
+          ref: main
           path: .test-deps/operations/myon-bioinformatics
           persist-credentials: false
           sparse-checkout: fleet_records.py
@@ -200,13 +200,13 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/mcp-toolcall-lab
-          ref: 9a2b4cbd90cd1dc93492a167871d64b6c185fc22
+          ref: main
           path: .test-deps/mcp-toolcall-lab
           persist-credentials: false
       - name: Install locked Python Playwright
         run: uv sync --locked --only-group browser
       - name: Install Chromium
-        uses: myon-bioinformatics/myon-bioinformatics/.github/actions/setup-chromium@105f14c58285757b8e70d849a15c8ecbe4108261
+        uses: myon-bioinformatics/myon-bioinformatics/.github/actions/setup-chromium@main
         with:
           cli: python -m playwright
           profile: full
@@ -231,7 +231,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/FluidFullSpeedSimulation
-          ref: f09e779e15e533711923e417fa0d6df982b41287
+          ref: main
           path: .test-deps/flow/FluidFullSpeedSimulation
           persist-credentials: false
       - name: Checkout DRAgoWing
@@ -239,7 +239,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/DRAgoWing
-          ref: b734877db5416a1889963015126945b14cebf119
+          ref: main
           path: .test-deps/flow/DRAgoWing
           persist-credentials: false
       - name: Checkout ONTO registered variables
@@ -247,7 +247,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/ONTO
-          ref: 9f867d692146c008012ca06365d6a18b735f7730
+          ref: main
           path: .test-deps/flow/ONTO
           persist-credentials: false
       # 🌊 Pyodide (jsDelivr) runs flow_lab.py beside FFSS's engine and DRAgoWing; writes test-results/flow/flow-lab-<UTC>.gif.
@@ -260,7 +260,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/Ironmate
-          ref: e0fadf75365444edc615152f6b8cc1f83782f5bb
+          ref: main
           path: .test-deps/ironmate-studio
           persist-credentials: false
       - name: Check routed Image and Slide Studio file operations in Chromium
@@ -291,7 +291,7 @@ jobs:
     if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.workflow_changed != 'false') }}
     permissions:
       contents: read
-    uses: myon-bioinformatics/myon-bioinformatics/.github/workflows/reusable-actionlint.yml@99c5bf05fd8c042a047f4533780ec9b55207e9f9
+    uses: myon-bioinformatics/myon-bioinformatics/.github/workflows/reusable-actionlint.yml@main
     with:
       enforce-rfp: true
 
@@ -301,7 +301,7 @@ jobs:
     permissions:
       contents: read
       actions: read
-    uses: myon-bioinformatics/myon-bioinformatics/.github/workflows/reusable-junit-identity.yml@c46a7458fb002ed1967c1f8941bee2e673567d79
+    uses: myon-bioinformatics/myon-bioinformatics/.github/workflows/reusable-junit-identity.yml@main
     with:
       producer-failed: ${{ contains(needs.*.result, 'failure') }}
       expected-reports: '["junit-portal-py3.15/portal.xml"]'

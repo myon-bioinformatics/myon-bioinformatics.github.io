@@ -3,7 +3,7 @@
 
 The same file runs in CPython (tests, ``python scripts/chat.py "/flow 入力 > 圧縮 > 出力"``) and in the chat page
 (tools/chat/), where Pyodide loads it next to markdown.py (md-market), ascii_artist.py, cli_args.py,
-ontautology.py (🧬 /onto, 🎯 /guess), olnm.py (🧷 /olnm) and Err-o-RoadRunner's triage.py + errlib (🧯 /triage) — the commits
+ontautology.py (🧬 /onto, 🎯 /guess), olnm.py (🧷 /olnm) and Err-o-RoadRunner's errlib (triage) (🧯 /triage) — the commits
 pinned in pyproject.toml's pages group — and mcp-toolcall-lab's Wikipedia tools, PokéAPI reader and Jev router (🔌 /mcp, 🤖 /ask),
 at the commit the index recorded. What it knows about the other repositories is ``media/chat/index.json``,
 written at deploy time by ``project_pages.py --record`` (the chat card's ``record``): every JSON / JSONL file of every active repository at its
@@ -38,7 +38,7 @@ import markdown as md
 import ontautology as otl
 
 OWNER = 'myon-bioinformatics'
-MODULES = ('markdown', 'ascii_artist', 'cli_args', 'ontautology', 'olnm', 'triage', 'errlib')   # 📦 the page writes these next to this file in Pyodide
+MODULES = ('markdown', 'ascii_artist', 'cli_args', 'ontautology', 'olnm', 'errlib')   # 📦 the page writes these next to this file in Pyodide
 # 🐍 the page's Python (Pyodide, CPython 3.14, stdlib only), 🤖 llama.cpp in WebAssembly (wllama; WebGPU when the browser has it)
 # and the GGUF /ask loads once (then the browser keeps it): GitHub Pages sends no COOP/COEP, so the CPU runs one thread
 RUNTIME = {'pyodide': 'https://cdn.jsdelivr.net/npm/pyodide@314.0.8/',
@@ -1159,7 +1159,7 @@ def triage_reply(text: str) -> str:
     Its facts about the machine that runs it (Python, environment, node / gh, lock files) would describe this page, not the
     failure, so they are left out. The lines are kept for /ask, which may explain them — as a guess, beside the facts. A JUnit
     report also points to 🧾 テスト結果 (#test-report), which compares it with the previous run."""
-    import triage
+    from errlib import triage
     text = text.strip('\n')
     if not text.strip():
         return '🧯 `/triage` の後に失敗のログ（traceback・Node のスタック・JUnit XML・Actions のログ）を貼る'

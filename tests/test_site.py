@@ -1591,10 +1591,10 @@ def test_fixture_oracles_are_explicit():
 
 # ═══ 💬 chat ═══════════════════════════════════════════════════════════════════════════════════════════
 
-def test_lab_pin_is_one_commit_for_both_ci_jobs():
-    """🔌 ci.yml's static and browser jobs check out the same lab commit: the code the chat's MCP server runs in the tests."""
-    refs = re.findall(r'repository: myon-bioinformatics/mcp-toolcall-lab\n\s+ref: ([0-9a-f]{40})', (ROOT / '.github/workflows/ci.yml').read_text())
-    assert len(refs) == 2 and len(set(refs)) == 1, refs
+def test_lab_ref_is_main_for_both_ci_jobs():
+    """🔌 ci.yml's static and browser jobs check out lab main: the code the chat's MCP server runs in the tests."""
+    refs = re.findall(r'repository: myon-bioinformatics/mcp-toolcall-lab\n\s+ref: (\S+)', (ROOT / '.github/workflows/ci.yml').read_text())
+    assert refs == ["main", "main"], refs
     assert 'mcp-toolcall-lab' not in (ROOT / '.github/workflows/html-import.yml').read_text()     # 🐳 the Docker contract builds no lab
 
 
@@ -2224,7 +2224,7 @@ def test_chat_record_indexes_every_repository_and_the_page_runs_the_pinned_modul
                        if util.find_spec(n).submodule_search_locations else {f'{n}.py': Path(util.find_spec(n).origin)})
     assert sources == {'chat.py': (ROOT / 'scripts/chat.py').read_text(encoding='utf-8'),
                        **{name: f.read_text(encoding='utf-8') for n in CHAT.MODULES for name, f in files(n).items()}}
-    assert {'triage.py', 'errlib/__init__.py', 'errlib/junit_redact.py'} <= set(sources)
+    assert {'errlib/triage.py', 'errlib/__init__.py', 'errlib/junit_redact.py'} <= set(sources)
     screen = (SITE / PAGES.SHELL_PAGE).read_text(encoding='utf-8')                   # 💬 the chat is the header's: what answers is the screen's, once
     assert screen.count('id="chat-config"') == 1 and screen.rstrip().endswith(PAGES.CHAT_JS + '</script></body></html>')
     assert 'data-ui-chat' not in page and '<a class="ui-button" href="#tools-chat">💬 チャットを開く</a>' in page   # 📇 the panel is the index, and the way to the chat

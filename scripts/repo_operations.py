@@ -18,9 +18,7 @@ from urllib.request import urlopen
 OWNER = "myon-bioinformatics"
 PORTFOLIO = OWNER + "/" + OWNER + ".github.io"
 PLATFORM = "platform:github-actions"
-PINS = {"NagoyAction": "99766d087f9d77e26f5c8b1db628a867212547d8",
-        "xprobe": "55e81c175632582aaffcaf53cb1caeb3edc6d716",
-        "myon-bioinformatics": "7006d9b82560d8fb3b0870cdeb42d7099de2d0b9"}
+PROVIDERS = ("NagoyAction", "xprobe", "myon-bioinformatics")  # checked out at main by CI
 FLEET_URL = "https://myon-bioinformatics.github.io/myon-bioinformatics/fleet.jsonld"
 SHA = re.compile(r"[0-9a-f]{40}")
 WORKFLOW = re.compile(r"\.github/workflows/[A-Za-z0-9_.-]+\.ya?ml")
@@ -35,14 +33,24 @@ SOURCE_BATCH = 4
 MAX_TIMING_RECEIPTS = 12
 
 
+def _provider_head(root, repo):
+    """Commit of the provider checkout that actually ran (None when absent)."""
+    directory = Path(root) / ".test-deps" / "operations" / repo
+    try:
+        return subprocess.run(["git", "-C", str(directory), "rev-parse", "HEAD"], check=True,
+                              capture_output=True, timeout=30).stdout.decode().strip()
+    except (OSError, subprocess.SubprocessError):
+        return None
+
+
 def provider(root, repo, filename):
     """Load only the explicitly reviewed checkout, not arbitrary referenced code."""
     directory = Path(root) / ".test-deps" / "operations" / repo
     def git(*args):
         return subprocess.run(["git", "-C", str(directory), *args], check=True,
                               capture_output=True, timeout=30).stdout
-    if git("rev-parse", "HEAD").decode().strip() != PINS[repo]:
-        raise ValueError("wrong operations provider revision")
+    if repo not in PROVIDERS:
+        raise ValueError("unknown operations provider")
     if git("status", "--porcelain", "--untracked-files=no"):
         raise ValueError("modified operations provider")
     path = directory / filename
@@ -510,7 +518,7 @@ def collect(commits, *, tree, raw, nagoya, load_yaml, ontology, gh=None, fleet=_
     graph.update(status="recorded" if declarations else "not_collected",
                  declarations=declarations, observations=observations, gaps=gaps, fleet=parent,
                  limits={"workflows": max_workflows, "run_samples": max_runs},
-                 providers=PINS.copy())
+                 providers={repo: _provider_head(root, repo) for repo in PROVIDERS})
     if timing is not None:
         try:
             graph["timing_review"] = timing.parallel_review(
