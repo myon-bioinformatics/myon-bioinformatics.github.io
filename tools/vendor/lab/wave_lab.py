@@ -1,8 +1,12 @@
-"""Portfolio's pylab adapter: SSIS samples, DRAgoWing builds the figure."""
+"""Reusable wave-control tool: SSIS samples, DRAgoWing builds the figure.
+
+The caller supplies those provider modules and a UI for the existing pylab JSON
+contract. This module owns only input controls and load/view/retune/reset state;
+it does not implement waveform sampling, plotting, a browser runtime, or MCP.
+"""
 from __future__ import annotations
 
-import json
-import math
+import json, math
 
 from dragowing import series_figure
 from ssislib.wave import sample_wave

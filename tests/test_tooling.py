@@ -347,6 +347,7 @@ def test_refresh_and_cli_output_are_reproducible(tmp_path):
         'scripts/project_pages.py', 'scripts/front_page.py', 'scripts/map_tool.py',
         'scripts/repo_operations.py',
         'scripts/london-dragon.json', 'scripts/chat.py', 'scripts/publish_composition.py',
+        'tools/vendor/lab/mcp_inprocess.py', 'tools/vendor/lab/LICENSE',                    # the chat's required stdlib provider
         'scripts/listen_lab.py', 'vendor/ssislib/__init__.py', 'vendor/ssislib/wave.py', 'vendor/ssislib/result_summary.py', 'vendor/ssislib/signal.py', 'vendor/dragowing/dragowing.py',   # 🎧 the listen card's maker and what it loads
         'vendor/dragowing/vendor/tools/stdlib_min/plotly_min.py',
         *(source.relative_to(ROOT) for source in sorted((ROOT / 'scripts').glob('world*.py'))),
@@ -358,6 +359,8 @@ def test_refresh_and_cli_output_are_reproducible(tmp_path):
     result = run_cli(root / 'scripts/project_pages.py',
                      '--refresh-lock', '--output', str(output))
     assert result.returncode == 0, result.stderr
+    chat_sources = json.loads((output / assets.CHAT_SOURCES).read_text(encoding='utf-8'))
+    assert chat_sources['mcp_inprocess.py'] == (root / 'tools/vendor/lab/mcp_inprocess.py').read_text(encoding='utf-8')
     assert json.loads(result.stdout) == json.loads((ROOT / 'pswb-assets.lock.json').read_text())
     assets.build(tmp_path / 'function-output', root)
     for name, data in assets.generate(root).items():
@@ -537,7 +540,7 @@ def test_copy_source_copies_only_public_files_verbatim(tmp_path):
     root = tmp_path / 'checkout'
     development = ('AGENTS.md', 'README.md', '.coverage', 'pyproject.toml', 'uv.lock', '.git/HEAD',
                    '.github/workflows/pages.yml', 'tests/test_sample.py', 'scripts/chat.py',
-                   '_src/tools/panel.js', 'vendor/pillow_min.py', 'tools/vendor/lab/html_snapshot.py',
+                   '_src/tools/panel.js', 'vendor/pillow_min.py', 'tools/vendor/lab/html_snapshot.py', 'tools/vendor/lab/mcp_inprocess.py',
                    'docs/weekly-view.md', 'docs/evidence/scratch.gif', 'api/private.json',
                    'assets/brand/.cache/preview.png', 'tools/niconico/__pycache__/sample.pyc')
     for name in (*assets.PUBLIC_SOURCE_FILES, *development):

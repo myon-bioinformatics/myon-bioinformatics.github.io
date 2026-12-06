@@ -165,7 +165,8 @@ def verified_handoff(artifact, run, jobs, repo):
 
 
 def collect(commits, *, tree, raw, nagoya, load_yaml, ontology, gh=None, fleet=_fleet_document,
-            max_workflows=MAX_WORKFLOWS, max_runs=MAX_RUNS, source_workers=SOURCE_BATCH, timing=None):
+            max_workflows=MAX_WORKFLOWS, max_runs=MAX_RUNS, source_workers=SOURCE_BATCH, timing=None,
+            provider_root=Path(__file__).resolve().parents[1]):
     """Read declarations at exact commits; sample latest main/push run per selected workflow.
 
     Limits and failures are coverage records, never evidence of no run or success.
@@ -518,7 +519,7 @@ def collect(commits, *, tree, raw, nagoya, load_yaml, ontology, gh=None, fleet=_
     graph.update(status="recorded" if declarations else "not_collected",
                  declarations=declarations, observations=observations, gaps=gaps, fleet=parent,
                  limits={"workflows": max_workflows, "run_samples": max_runs},
-                 providers={repo: _provider_head(Path(__file__).resolve().parents[1], repo) for repo in PROVIDERS})
+                 providers={repo: _provider_head(provider_root, repo) for repo in PROVIDERS})
     if timing is not None:
         try:
             graph["timing_review"] = timing.parallel_review(

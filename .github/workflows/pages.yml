@@ -146,6 +146,8 @@ jobs:
             fleet_records.py
             vendor/onto_ontology.py
             vendor/onto_knowledgegraph.py
+            vendor.lock.json
+            vendor/ONTO-LICENSE
           sparse-checkout-cone-mode: false
       - name: Prepare xprobe's existing locked YAML backend
         if: github.event_name != 'pull_request'

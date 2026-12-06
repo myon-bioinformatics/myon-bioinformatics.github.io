@@ -138,7 +138,9 @@ def test_one_card_places_a_tool_everywhere(monkeypatch):
     assert PAGES.card_parts(ui, Path('out'), recorded=True) == {'tools/#late': page('📼 out').encode()}      # 📼 made at build
     assert PAGES.record(Path('out')) == ['🧪 recorded', '⏸ broken_record: ZeroDivisionError', '🧰 built']
     assert [place['href'] for place in PAGES.tools_places()] == ['../tools/#trial', '../tools/#late']       # 🚪
-    assert '| 🧪 試し | 一枚で置かれる。 | このサイト | [開く](https://myon-bioinformatics.github.io/tools/#trial) |' in PAGES.tools_readme()
+    assert '| 🧪 試し | 一枚で置かれる。 | このサイト | — | [開く](https://myon-bioinformatics.github.io/tools/#trial) |' in PAGES.tools_readme()
+    cards[0]['from'] = ['CanonicalCore', 'DomainTool']
+    assert '| 🧪 試し | 一枚で置かれる。 | このサイト | CanonicalCore · DomainTool | [開く](https://myon-bioinformatics.github.io/tools/#trial) |' in PAGES.tools_readme()
     shell = PAGES.render_shell(ui, {'tools/#trial': (page('🧪').encode(), None)}).decode()
     assert '<section id="trial" data-ui-view data-title="🧪 試し"' in shell and 'href="#trial"' in shell        # 🏠 and its view
     monkeypatch.setitem(vars(PAGES), 'trial_panel', lambda ui: {'tools/#other': page('🧪')})
@@ -1599,6 +1601,62 @@ def test_lab_ref_is_main_for_both_ci_jobs():
 
 
 CHAT = PAGES._chat()
+
+
+@pytest.mark.parametrize(('layout', 'preload'), [
+    ('repository', 'foreign'), ('bundle', 'foreign'), ('bundle', 'same'), ('bundle', 'none'),
+])
+def test_chat_session_source_identity_in_fresh_python(tmp_path, layout, preload):
+    """A preloaded name cannot replace the selected provider; the actual Worker source bundle remains usable."""
+    bundle = tmp_path / 'bundle'
+    for name, source in PAGES.chat_sources().items():
+        path = bundle / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(source, encoding='utf-8')
+    source = ROOT / 'scripts/chat.py' if layout == 'repository' else bundle / 'chat.py'
+    provider = ROOT / 'tools/vendor/lab/mcp_inprocess.py' if layout == 'repository' else bundle / 'mcp_inprocess.py'
+    foreign = tmp_path / 'unrelated.py'
+    foreign.write_text('unrelated = True\n', encoding='utf-8')
+    code = '''
+import importlib.util, sys
+from pathlib import Path
+bundle, source, provider, foreign = map(Path, sys.argv[1:5])
+mode = sys.argv[5]
+assert sys.flags.no_site
+sys.path.insert(0, str(bundle))
+if mode != 'none':
+    path = foreign if mode == 'foreign' else provider
+    spec = importlib.util.spec_from_file_location('mcp_inprocess', path)
+    preloaded = importlib.util.module_from_spec(spec)
+    sys.modules['mcp_inprocess'] = preloaded
+    spec.loader.exec_module(preloaded)
+spec = importlib.util.spec_from_file_location('chat', source)
+chat = importlib.util.module_from_spec(spec)
+try:
+    spec.loader.exec_module(chat)
+except ImportError as exc:
+    assert mode == 'foreign', str(exc)
+    assert str(exc) == 'module name already bound to another source: mcp_inprocess'
+    assert sys.modules['mcp_inprocess'] is preloaded
+    print('rejected')
+else:
+    assert mode != 'foreign'
+    assert Path(chat.mcp_inprocess.__file__).resolve() == provider.resolve()
+    if mode == 'same':
+        assert chat.mcp_inprocess is preloaded
+    chat._STATE['lab'] = False
+    result = chat.mcp_rpc({'jsonrpc': '2.0', 'id': 1, 'method': 'tools/call',
+                          'params': {'name': 'find', 'arguments': {}}},
+                         {'files': [['Example', 'data.json', 10]], 'commits': {'Example': 'a' * 40}})['result']
+    assert not result['isError'] and 'data.json' in result['content'][0]['text']
+    print('accepted')
+'''
+    command = CHAT.cli_args.Command((sys.executable, '-S', '-c', code, str(bundle), str(source), str(provider), str(foreign), preload))
+    result = CHAT.cli_args.run_command(command, cwd=tmp_path, timeout=15, max_output_bytes=16_384)
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.strip() == ('rejected' if preload == 'foreign' else 'accepted')
+
+
 CHAT_INDEX = {'schema': 'chat-index/1', 'owner': 'myon-bioinformatics',
               'commits': {'onto': 'a' * 40, 'Aoi': 'b' * 40, 'TaxOntOy': 'c' * 40, 'OnTautoLogy': 'd' * 40},
               'files': [['onto', 'docs/graph.json', 120], ['Aoi', 'cycles/c001/outputs/allocation.jsonl', 80],
@@ -1649,9 +1707,45 @@ def _lab_fetch(url):
 
 @pytest.fixture
 def mcp_session(monkeypatch):
-    """🔌 A new MCP session (no trace, no route); the server loads the lab through the fetch, as the page does."""
-    for key, value in {'lab': None, 'route': None, 'trace': [], 'mcp_id': 0, 'mcp_ready': False, 'calls': []}.items():
+    """A new shared MCP session and optional readers, with no trace or route."""
+    for key, value in {'lab': None, 'session': None, 'context': None, 'route': None, 'trace': [], 'calls': []}.items():
         monkeypatch.setitem(CHAT._STATE, key, value)
+
+
+def test_chat_local_tools_use_shared_session_when_optional_lab_cannot_load(mcp_session, monkeypatch):
+    """Missing readers leave local tools callable through the same protocol and argument checks."""
+    monkeypatch.setitem(sys.modules, 'mcp_toolcall_lab.jev_router', None)
+    monkeypatch.setitem(CHAT._STATE, 'test_report', None)
+    fetched, ran = [], []
+
+    def offline(url):
+        fetched.append(url)
+        raise OSError('offline')
+
+    run = CHAT._run_tool
+
+    def observe(name, arguments, index, fetch):
+        ran.append((name, arguments))
+        return run(name, arguments, index, fetch)
+
+    monkeypatch.setattr(CHAT, '_run_tool', observe)
+    rpc = lambda message: CHAT.mcp_rpc(message, CHAT_INDEX, offline)
+    listed = rpc({'jsonrpc': '2.0', 'id': 101, 'method': 'tools/list'})['result']['tools']
+    assert fetched and CHAT._STATE['lab'] is False
+    assert type(CHAT._STATE['session']) is CHAT.mcp_inprocess.Session
+    assert [tool['name'] for tool in listed] == ['find', 'show', 'onto']
+    call = lambda arguments: rpc({'jsonrpc': '2.0', 'id': 102, 'method': 'tools/call',
+                                 'params': {'name': 'find', 'arguments': arguments}})
+    result = call({'kind': 'onto'})['result']
+    assert not result['isError'] and 'docs/graph.json' in result['content'][0]['text']
+    assert call({'words': 'not an array'})['error']['code'] == -32602
+    assert ran == [('find', {'kind': 'onto'})]
+    route = CHAT.ask_route('find the files', offline)
+    assert route['offered'] == ['find', 'show', 'onto'] and route['fallback_reason'] == 'no_backend'
+    assert [tool['function']['name'] for tool in json.loads(CHAT.ask_tools(CHAT_INDEX, offline))] == route['offered']
+    assert json.loads(CHAT.ask_call('find', '{"kind":"onto"}', CHAT_INDEX, offline))['ok']
+    assert CHAT.ask_nli_hypotheses('/ask missing readers', offline) == 'null'
+    assert '✅ 2 · ⚠️ 0 · ❌ 1' in CHAT.mcp_log()
 
 
 def test_shared_python_room_setup_survives_an_unavailable_or_invalid_index(monkeypatch):
@@ -1848,18 +1942,18 @@ def test_chat_mcp_server_speaks_json_rpc_with_the_labs_tools(mcp_session, monkey
     ping, tools/list (the lab's FastMCP Wikipedia catalog, its PokéAPI reader, this chat's find · show · onto) and tools/call — an
     unknown tool or arguments against the inputSchema are -32602 errors, a tool that fails is a result with isError."""
     lab = CHAT._lab(_lab_fetch)
-    assert lab and lab['mcp'].__name__ == 'mcp_toolcall_lab.mcp_inprocess'
-    shared_rpc, delegated = lab['mcp'].Session.rpc, []
+    assert lab and CHAT.mcp_inprocess.__name__ == 'mcp_inprocess'
+    shared_rpc, delegated = CHAT.mcp_inprocess.Session.rpc, []
 
     def observe(session, message):
         delegated.append(message)
         return shared_rpc(session, message)
 
-    monkeypatch.setattr(lab['mcp'].Session, 'rpc', observe)
+    monkeypatch.setattr(CHAT.mcp_inprocess.Session, 'rpc', observe)
     rpc = lambda message: CHAT.mcp_rpc(message, CHAT_INDEX, _lab_fetch)
     init = rpc({'jsonrpc': '2.0', 'id': 1, 'method': 'initialize',
-                'params': {'protocolVersion': CHAT.MCP_PROTOCOL, 'capabilities': {}, 'clientInfo': {'name': 'test', 'version': '1'}}})
-    assert init['result']['protocolVersion'] == CHAT.MCP_PROTOCOL and init['result']['capabilities'] == {'tools': {'listChanged': False}}
+                'params': {'protocolVersion': CHAT.mcp_inprocess.PROTOCOL, 'capabilities': {}, 'clientInfo': {'name': 'test', 'version': '1'}}})
+    assert init['result']['protocolVersion'] == CHAT.mcp_inprocess.PROTOCOL and init['result']['capabilities'] == {'tools': {'listChanged': False}}
     assert rpc('{"jsonrpc": "2.0", "method": "notifications/initialized"}') is None
     assert rpc({'jsonrpc': '2.0', 'id': 2, 'method': 'ping'})['result'] == {}
     listed = rpc({'jsonrpc': '2.0', 'id': 3, 'method': 'tools/list'})['result']['tools']
@@ -1889,7 +1983,7 @@ def test_chat_mcp_server_speaks_json_rpc_with_the_labs_tools(mcp_session, monkey
     assert rpc('{nope')['error']['code'] == -32700 and rpc({'id': 6})['error']['code'] == -32600
     trace = CHAT._STATE['trace']
     assert len(delegated) == 15
-    assert CHAT._shared_session(CHAT_INDEX, _lab_fetch) is lab['session']
+    assert CHAT._shared_session(CHAT_INDEX, _lab_fetch) is CHAT._STATE['session']
     assert [row['event'] for row in trace].count('mcp/request') == 15 and [row['event'] for row in trace].count('mcp/response') == 14
 
 
@@ -1986,7 +2080,7 @@ def test_chat_mcp_command_lists_calls_and_logs(mcp_session, monkeypatch):
     assert 'initialize 1 · notifications/initialized 1 · tools/list 1 · tools/call 5' in log and '✅ 1 · ⚠️ 1 · ❌ 3' in log, log
     assert '```jsonl\n{"event": "mcp/' in log and log.count('\n{"event"') == 8                # 🧾 the last 8 rows
     monkeypatch.setitem(CHAT._STATE, 'lab', False)                        # ⏸ no lab: this chat's own tools
-    assert '`fetch_pokemon`' not in say('/mcp') and '⏸ mcp-toolcall-lab を読めない' in say('/mcp') and '`onto`' in say('/mcp')
+    assert '`fetch_pokemon`' not in say('/mcp') and '⏸ mcp-toolcall-lab の追加ツールを読めない' in say('/mcp') and '`onto`' in say('/mcp')
 
 
 WORDS = {   # 🗣️ /mcp in words → the tool and its arguments (🏷️ named, ⚖️ Jev, 🧩 a shaped argument)
@@ -2010,14 +2104,14 @@ def test_chat_mcp_takes_words_without_json_or_quotes(mcp_session):
     reply says which and shows the JSON-RPC it sent; /ask's route stays."""
     say = lambda text: CHAT.respond(text, index=CHAT_INDEX, fetch=_lab_fetch)
     tools = CHAT.server_tools(_lab_fetch)
-    loose = lambda name, raw: CHAT._loose_args(tools[name]['inputSchema'], raw)
+    loose = lambda name, raw: CHAT.mcp_inprocess.loose_arguments(tools[name]['inputSchema'], raw)
     assert loose('fetch_wikipedia_article', 'New York lang=en') == {'title': 'New York', 'lang': 'en'}
     assert loose('fetch_wikipedia_section', '「東京タワー」 heading＝歴史') == {'title': '東京タワー', 'heading': '歴史'}
     assert loose('search_uniprot', 'hemoglobin size=3') == {'query': 'hemoglobin', 'size': 3}
     assert loose('find', 'onto') == {'kind': 'onto'} and loose('find', 'otl json repo=Aoi') == {'repo': 'Aoi', 'words': ['otl', 'json']}
     CHAT._STATE['route'] = {'offered': ['find']}
-    assert {sentence: CHAT._from_words(sentence, tools, _lab_fetch) for sentence in WORDS} == WORDS
-    assert CHAT._STATE['route'] == {'offered': ['find']} and CHAT._from_words('ポケモン', tools, _lab_fetch) is None
+    assert {sentence: CHAT._shared_session(fetch=_lab_fetch).from_words(sentence) for sentence in WORDS} == WORDS
+    assert CHAT._STATE['route'] == {'offered': ['find']} and CHAT._shared_session(fetch=_lab_fetch).from_words('ポケモン') is None
     ok = say('/mcp ditto のポケモン')
     assert ok.startswith('### 🔌 ✅ tools/call\n\n🗣️ → `fetch_pokemon`（⚖️ Jev）') and '"arguments": {"name": "ditto"}' in ok and '| hp | 48 |' in ok
     assert '"arguments": {"title": "東京タワー", "lang": "ja"}' in say('/mcp fetch_wikipedia_article 東京タワー')
@@ -2083,8 +2177,8 @@ def test_chat_ask_offers_what_jev_picks_and_calls_through_mcp(mcp_session, monke
     assert [row['question'] for row in routes if row['fallback_reason'] == 'low_confidence'] == ['調べて']
     assert '⚖️ **pokeapi 3 · wikipedia 1 · none 4 · ⏸ low_confidence 1 · github 2**' in CHAT.respond('/mcp log', index=CHAT_INDEX)
     monkeypatch.setitem(CHAT._STATE, 'lab', False)                        # ⏸ no lab: this chat's own tools, Jev not asked
-    assert offered('/ask ditto の種族値は？') == ['find', 'show', 'onto'] and CHAT._STATE['route']['fallback_reason'] == 'no_lab'
-    assert '⚖️ Jev ⏸ no_lab' in CHAT.ask_html('答え', 3, 1.0)
+    assert offered('/ask ditto の種族値は？') == ['find', 'show', 'onto'] and CHAT._STATE['route']['fallback_reason'] == 'no_backend'
+    assert '⚖️ Jev ⏸ no_backend' in CHAT.ask_html('答え', 3, 1.0)
 
 
 @needs_lab
