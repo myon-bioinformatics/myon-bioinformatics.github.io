@@ -1,7 +1,7 @@
 [
   {
     "name": "SciSeqInfSuites",
-    "desc": "Standard-library Python CLI for DNA and protein sequences: finds patterns whose front and back are fixed while the spacer in between varies, and writes CSV/JSONL. Also reads FASTA/FASTQ/GenBank, compares and translates sequences, gives RNA-fold and protein hints, and fetches from NCBI/PDB. CI-tested on Python 3.10–3.14.",
+    "desc": "Standard-library Python CLI for DNA and protein sequences: finds patterns whose front and back are fixed while the spacer in between varies, and writes CSV/JSONL. Also reads FASTA/FASTQ/GenBank, compares and translates sequences, gives RNA-fold and protein hints, and fetches from NCBI/PDB. CI-tested on Python 3.12–3.14.",
     "topics": [
       "bioinformatics",
       "dna",
@@ -119,7 +119,7 @@
   },
   {
     "name": "ascii_artist",
-    "desc": "Python utilities for ASCII art generation, conversion, layout and text-based diagrams. CI-tested on Python 3.11–3.14.",
+    "desc": "Python utilities for ASCII art generation, conversion, layout and text-based diagrams. CI-tested on Python 3.12–3.14.",
     "topics": [
       "ascii-art",
       "diagram",
@@ -137,7 +137,7 @@
   },
   {
     "name": "nvd_nist_known_vulns",
-    "desc": "Single-file, standard-library client for the NVD CVE API 2.0: fetches known vulnerabilities for CPE 2.3 names and emits deterministic JSON Lines. CI-tested on Python 3.11–3.14.",
+    "desc": "Single-file, standard-library client for the NVD CVE API 2.0: fetches known vulnerabilities for CPE 2.3 names and emits deterministic JSON Lines. CI-tested on Python 3.12–3.14.",
     "topics": [
       "security",
       "cve",
