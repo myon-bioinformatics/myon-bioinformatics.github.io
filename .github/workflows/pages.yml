@@ -86,7 +86,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/Ironmate
-          ref: e0fadf75365444edc615152f6b8cc1f83782f5bb
+          ref: main
           path: .test-deps/Ironmate
           persist-credentials: false
 
@@ -96,7 +96,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/FluidFullSpeedSimulation
-          ref: f09e779e15e533711923e417fa0d6df982b41287
+          ref: main
           path: .test-deps/flow/FluidFullSpeedSimulation
           persist-credentials: false
 
@@ -105,7 +105,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/DRAgoWing
-          ref: b734877db5416a1889963015126945b14cebf119
+          ref: main
           path: .test-deps/flow/DRAgoWing
           persist-credentials: false
 
@@ -114,7 +114,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/ONTO
-          ref: 9f867d692146c008012ca06365d6a18b735f7730
+          ref: main
           path: .test-deps/flow/ONTO
           persist-credentials: false
 
@@ -123,7 +123,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: myon-bioinformatics/NagoyAction
-          ref: 99766d087f9d77e26f5c8b1db628a867212547d8
+          ref: main
           path: .test-deps/operations/NagoyAction
           persist-credentials: false
       - name: Checkout xprobe for operations map
@@ -131,7 +131,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: myon-bioinformatics/xprobe
-          ref: 55e81c175632582aaffcaf53cb1caeb3edc6d716
+          ref: main
           path: .test-deps/operations/xprobe
           persist-credentials: false
       - name: Checkout parent fleet timing provider
@@ -139,7 +139,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: myon-bioinformatics/myon-bioinformatics
-          ref: 7006d9b82560d8fb3b0870cdeb42d7099de2d0b9
+          ref: main
           path: .test-deps/operations/myon-bioinformatics
           persist-credentials: false
           sparse-checkout: fleet_records.py
@@ -201,7 +201,7 @@ jobs:
 
       # Keep the Node browser path separate until Python's recorded-flow check has finished.
       - name: Install Chromium for the Node browser checks
-        uses: myon-bioinformatics/myon-bioinformatics/.github/actions/setup-chromium@105f14c58285757b8e70d849a15c8ecbe4108261
+        uses: myon-bioinformatics/myon-bioinformatics/.github/actions/setup-chromium@main
         with:
           cli: node node_modules/playwright/cli.js
           cache: "true"

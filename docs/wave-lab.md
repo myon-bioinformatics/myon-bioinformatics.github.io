@@ -8,8 +8,11 @@ Portfolio に同じ実装は置かず、既存の source bundle に正規ソー�
 
 - SSIS: 音楽スタジオと同じ `vendor/ssislib`（`vendor.lock.json` の固定 commit・blob・SHA256 を照合）。別 checkout は作らない。
 - 操作ツール: `tools/vendor/lab/wave_lab.py`（同じ lock で正規提供元の commit・blob・SHA256 を照合）。
-- DRAgoWing: 既存 flow checkout b734877db5416a1889963015126945b14cebf119
+- DRAgoWing: 既存の flow checkout。実際に使用した commit を source bundle の記録に残す。
 - PSWB: 既存固定 pin。範囲スライダーは PSWB #360 の統合・検証と正規 pin 更新が前提。
+
+lock の ref は更新先（main または固定 SHA）を表す。採用した実体は commit・blob・SHA256 で特定し、
+照合時に現在の main の内容へ読み替えない。
 
 1 秒間を 200 Hz で 201 点（両端込み）サンプリングする。周波数 0–10 Hz、
 振幅 0–2、位相 0–360° は UI の例示用範囲であり SSIS の計算限界ではない。

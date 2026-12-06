@@ -12,37 +12,26 @@ fleet = cli_args.load_vendored("portfolio_fleet_check", Path(__file__).resolve()
 
 ROOT = fleet.repo_root(__file__)
 # Local rollout contract; adopted vendor locks are deliberately independent.
-PARENT_WORKFLOW_PIN = "27dedd9651efc816fa88d8922adb5f242725df69"
-PARENT_ACTIONLINT_PIN = "99c5bf05fd8c042a047f4533780ec9b55207e9f9"  # Parent #517: RFP findings transport.
-PARENT_HANDOFF_PIN = "c46a7458fb002ed1967c1f8941bee2e673567d79"  # Parent #515: verified TalkCompress transport.
-PARENT_SUITE_SELECTION_PIN = "f8625ec5b0dc3bd142dd1216aa47c209d662df78"
-PARENT_PARITY_PIN = "3436156b038bbd611d3f21332a7273b470968e87"
-PARENT_CHROMIUM_PIN = "105f14c58285757b8e70d849a15c8ecbe4108261"
-PARENT_TIMING_PROVIDER_PIN = "7006d9b82560d8fb3b0870cdeb42d7099de2d0b9"  # Parent #507: fleet timing evidence.
-ACCEPTED = {"vendor/fleet_check.py": "eee8c096fc753465a5d5a26264e64c12e555638f",   # 📜 check_no_vendor_package_imports (parent #414)
-            "vendor/cli_args.py": "9ca232d5dbf90b857b3787491dadd7230fe4eb2a",
-            "vendor/cli_args-LICENSE": "9ca232d5dbf90b857b3787491dadd7230fe4eb2a",
-            "tools/vendor/ironmate/music_plan.mjs": "eaf3afe4e65ec372456d66d2c7e5aa4f9c22a15b",
-            "tools/vendor/ironmate/LICENSE": "eaf3afe4e65ec372456d66d2c7e5aa4f9c22a15b"}
+PARENT_WORKFLOW_PIN = "main"  # 🔁 own sources follow main
+PARENT_ACTIONLINT_PIN = "main"  # 🔁 own sources follow main
+PARENT_HANDOFF_PIN = "main"  # 🔁 own sources follow main
+PARENT_SUITE_SELECTION_PIN = "main"  # 🔁 own sources follow main
+PARENT_PARITY_PIN = "main"  # 🔁 own sources follow main
+PARENT_CHROMIUM_PIN = "main"  # 🔁 own sources follow main
+PARENT_TIMING_PROVIDER_PIN = "main"  # 🔁 own sources follow main
 
 
 def test_vendor_lock_matches_checked_in_bytes_and_accepted_commits():
-    rows = fleet.check_lock(ROOT, commits=ACCEPTED)      # the one lock: tools/vendor/ (HTML import, lab) and vendor/ (parent)
+    rows = fleet.check_lock(ROOT)      # the one lock: tools/vendor/ (HTML import, lab) and vendor/ (parent)
     assert {'tools/vendor/lab/html_snapshot.py', 'vendor/pillow_min.py', 'tools/vendor/pswb/LICENSE'} <= set(rows)
     sources = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["tool"]["uv"]["sources"]
-    assert sources["cli-args-dev"]["rev"] == rows["vendor/cli_args.py"]["commit"]
+    assert sources["cli-args-dev"]["branch"] == "main"
 
 
 def test_parent_workflow_references_use_reviewed_rollout_commit():
     pins = fleet.parent_refs(ROOT, skip=(".vendor-sync-tools",))
-    assert pins.count(PARENT_PARITY_PIN) == 1
-    assert pins.count(PARENT_SUITE_SELECTION_PIN) == 1
-    assert pins.count(PARENT_CHROMIUM_PIN) == 2
-    assert pins.count(PARENT_HANDOFF_PIN) == 1
-    assert pins.count(PARENT_ACTIONLINT_PIN) == 1
+    assert set(pins) == {"main"}, pins  # 🔁 every parent reference follows main
     assert f"uses: {fleet.PARENT}/.github/workflows/reusable-actionlint.yml@{PARENT_ACTIONLINT_PIN}" in fleet.workflow_job(ROOT, "actionlint", "ci.yml")
-    assert pins.count(PARENT_TIMING_PROVIDER_PIN) == 2
-    assert set(pins) == {PARENT_ACTIONLINT_PIN, PARENT_HANDOFF_PIN, PARENT_SUITE_SELECTION_PIN, PARENT_PARITY_PIN, PARENT_CHROMIUM_PIN, PARENT_TIMING_PROVIDER_PIN, "main"}
     for job, workflow in (("static", "ci.yml"), ("build", "pages.yml")):
         source = fleet.workflow_job(ROOT, job, workflow)
         assert f"repository: {fleet.PARENT}" in source
@@ -138,7 +127,7 @@ class ScriptsDescribeThemselves(unittest.TestCase):
         if listed.returncode:
             self.skipTest('needs the git checkout')
         # Only the exact vendor-locked Ironmate module is exempt; no Portfolio-authored JS.
-        rows = fleet.check_lock(ROOT, commits=ACCEPTED)
+        rows = fleet.check_lock(ROOT)
         self.assertIn('tools/vendor/ironmate/music_plan.mjs', rows)
         self.assertEqual(listed.stdout.split(), ['tools/vendor/ironmate/music_plan.mjs'])
 

@@ -1,4 +1,4 @@
-"""Reusable CLI building blocks. Python 3.11+, standard library only.
+"""Reusable CLI building blocks. Python 3.12+, standard library only.
 
 Importing this module never parses argv or starts a subprocess.
 External tools keep their own option semantics; pass their argv unchanged.
@@ -6,7 +6,7 @@ External tools keep their own option semantics; pass their argv unchanged.
 from __future__ import annotations
 
 import argparse, base64, fnmatch, json, math, os, re, shutil, subprocess, sys, tempfile
-from collections import deque; from collections.abc import Sequence as SequenceABC; from dataclasses import asdict, dataclass, field; from difflib import get_close_matches; from pathlib import Path; from threading import Event, Lock, RLock, Thread; from typing import Any, Callable, Iterable, Mapping, Sequence, TextIO
+from collections import deque; from collections.abc import Sequence as SequenceABC; from dataclasses import asdict, dataclass, field; from difflib import get_close_matches; from pathlib import Path; from threading import Event, Lock, RLock, Thread; from typing import Any, BinaryIO, Callable, Iterable, Mapping, Sequence, TextIO
 
 
 __version__ = "0.0.0"
@@ -18,7 +18,7 @@ __all__ = [
     "named_path", "int_range", "positive_seconds", "requested_format", "write_error",
     "EXIT_OK", "EXIT_FAILURE", "EXIT_USAGE", "EXIT_PARTIAL",
     "Command", "CommandResult", "run_command", "CliResult", "run_cli", "uv_python_command",
-    "render_output", "write_output", "pytest_command", "trim_output",
+    "render_output", "write_output", "pytest_command", "suite_paths", "trim_output",
     "pytest_summary", "build_env", "NodeNotFoundError", "is_node_target",
     "resolve_node", "node_command", "run_node", "node_or_command",
     "remote_repository", "github_file_urls", "github_links", "ls_remote", "load_vendored",
@@ -600,7 +600,8 @@ def run_command(command: Command, *, cwd: str | os.PathLike[str] | None = None,
                 env: Mapping[str, str] | None = None,
                 stdin: str | bytes | None = None,
                 max_output_bytes: int | None = None,
-                encoding: str = "utf-8", capture: bool = True, check: bool = False) -> CommandResult:
+                encoding: str = "utf-8", capture: bool = True, check: bool = False,
+                stdout_file: BinaryIO | None = None, merge_stderr: bool = False) -> CommandResult:
     """Run a command without a shell; capture text by default.
 
     Nonzero exits are results unless check=True, which raises standard subprocess
@@ -608,12 +609,15 @@ def run_command(command: Command, *, cwd: str | os.PathLike[str] | None = None,
     are invalid. Launch failures raise OSError. Unchecked timeout returns partial
     output and no exit code. env, if provided, replaces the environment.
     Input accepts text (encoded with ``encoding``) or raw bytes (including NUL
-    records). No newline is appended. Output is buffered; streaming, binary
-    output and process-tree cleanup are outside this contract. When
-    max_output_bytes is set, stdout/stderr share a byte cap and the child is
-    stopped on overflow. With capture=False, inherit all three process streams
-    instead (for a live CLI); stdout/stderr in the result are empty, and stdin
-    payloads and output caps are not allowed. Exit and timeout reporting is the same.
+    records). No newline is appended. When max_output_bytes is set, captured
+    stdout/stderr share a byte cap and the child is stopped on overflow.
+    With capture=False, inherit the process streams; optionally redirect stdout
+    to a caller-owned writable regular binary file and merge stderr there
+    with merge_stderr=True. Direct output is not captured in the result;
+    stdin payloads and output caps are not allowed in this mode. The caller
+    owns the file, including its size, lifetime and partial output on failure.
+    No file is opened, truncated or closed by this API. Exit and timeout
+    reporting is the same; process-tree cleanup is outside this contract.
     """
     if type(check) is not bool:
         raise TypeError("check must be bool")
@@ -622,6 +626,7 @@ def run_command(command: Command, *, cwd: str | os.PathLike[str] | None = None,
     result, _, _ = _run_command_with_bytes(
         command, cwd=cwd, timeout=timeout, dry_run=dry_run, env=env,
         stdin=stdin, max_output_bytes=max_output_bytes, encoding=encoding, capture=capture,
+        stdout_file=stdout_file, merge_stderr=merge_stderr,
     )
     if check:
         _require_command_exit(result, timeout, result.stdout, result.stderr, (0,))
@@ -670,12 +675,28 @@ def _run_command_with_bytes(command: Command, *, cwd: str | os.PathLike[str] | N
                             env: Mapping[str, str] | None = None,
                             stdin: str | bytes | None = None,
                             max_output_bytes: int | None = None,
-                            encoding: str = "utf-8", capture: bool = True) -> tuple[CommandResult, bytes, bytes]:
+                            encoding: str = "utf-8", capture: bool = True,
+                            stdout_file: BinaryIO | None = None,
+                            merge_stderr: bool = False) -> tuple[CommandResult, bytes, bytes]:
     """Like run_command, but also return captured stdout/stderr as raw bytes for the CLI."""
     if type(dry_run) is not bool:
         raise TypeError("dry_run must be bool")
     if type(capture) is not bool:
         raise TypeError("capture must be bool")
+    if type(merge_stderr) is not bool:
+        raise TypeError("merge_stderr must be bool")
+    if stdout_file is not None and capture:
+        raise ValueError("stdout_file requires capture=False")
+    if merge_stderr and stdout_file is None:
+        raise ValueError("merge_stderr requires stdout_file")
+    if stdout_file is not None:
+        import io
+        import stat
+
+        if not isinstance(stdout_file, (io.BufferedIOBase, io.RawIOBase)):
+            raise TypeError("stdout_file must be an open binary file")
+        if not stdout_file.writable() or not stat.S_ISREG(os.fstat(stdout_file.fileno()).st_mode):
+            raise ValueError("stdout_file must be a writable regular file")
     if not capture and (stdin is not None or max_output_bytes is not None):
         raise ValueError("inherited streams cannot use stdin payload or max_output_bytes")
     if timeout is not None and (not math.isfinite(timeout) or timeout <= 0):
@@ -695,9 +716,16 @@ def _run_command_with_bytes(command: Command, *, cwd: str | os.PathLike[str] | N
             command, data, cwd=cwd, timeout=timeout, env=env, limit=max_output_bytes,
             encoding=encoding,
         )
+    redirect = {}
+    if stdout_file is not None:
+        stdout_file.flush()
+        redirect["stdout"] = stdout_file
+        if merge_stderr:
+            redirect["stderr"] = subprocess.STDOUT
     try:
         completed = subprocess.run(command.argv, cwd=cwd, timeout=timeout, env=env,
-                                   input=data, capture_output=capture, shell=False, check=False)
+                                   input=data, capture_output=capture, shell=False, check=False,
+                                   **redirect)
     except subprocess.TimeoutExpired as exc:
         return _command_result_with_bytes(command, None, exc.stdout, exc.stderr, True,
                                           timed_out=True, encoding=encoding)
@@ -962,6 +990,26 @@ def pytest_command(paths: Sequence[str] = (), *, quiet: bool = False,
     return (Command((sys.executable if python is None else python, "-m", "pytest"))
             .flag("-q", quiet).option("--tb", tb).flag("-ra", summary)
             .passthrough(extra).positional(*path_tokens))
+
+
+def suite_paths(root: str | os.PathLike[str], run_all: str | None, selected_suites: str | None,
+                pattern: str = "tests/{}.py") -> list[str]:
+    """Test files for the shared change detection's outputs; [] means run the whole suite.
+
+    Only ``run_all == "false"`` with a JSON list of plain names ([a-z0-9_]) narrows the
+    run, and only when every ``pattern.format(name)`` file exists under ``root``.
+    """
+    if run_all != "false":
+        return []
+    try:
+        names = json.loads(selected_suites or "")
+    except ValueError:
+        return []
+    if not isinstance(names, list) or not names or not all(
+            isinstance(name, str) and re.fullmatch(r"[a-z0-9_]+", name) for name in names):
+        return []
+    paths = list(dict.fromkeys(pattern.format(name) for name in names))
+    return paths if all((Path(root) / path).is_file() for path in paths) else []
 
 
 def trim_output(text: str, *, head: int = 40, tail: int = 40, bounded_memory: bool = False) -> str:

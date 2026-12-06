@@ -542,8 +542,9 @@ def _locked_wave_sources(root: Path = ROOT):
             raise ValueError('missing or ambiguous wave vendor entry: ' + name)
         row = rows[0]
         commit = row['commit']
+        # The update target may follow main; the retained commit and hashes identify these bytes.
         if (row['repository'] != repository
-                or row['source'] != source or row['ref'] != commit
+                or row['source'] != source or row['ref'] not in ('main', commit)
                 or not re.fullmatch(r'[0-9a-f]{40}', commit)):
             raise ValueError('invalid wave provider pin: ' + name)
         content = (root / destination).read_bytes()

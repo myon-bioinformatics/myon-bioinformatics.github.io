@@ -230,7 +230,10 @@ def test_tooling_metadata_source_and_license():
     source = tomllib.loads((ROOT / "pyproject.toml").read_text())["tool"]["uv"]["sources"]["gh-identity-dev"]
     installed = json.loads(dist.read_text("direct_url.json"))
     assert installed["url"] == source["git"]
-    assert installed["vcs_info"]["commit_id"] == source["rev"]
+    assert source["branch"] == "main"
+    lock = tomllib.loads((ROOT / "uv.lock").read_text())
+    locked, = [p for p in lock["package"] if p["name"] == "gh-identity-dev"]
+    assert locked["source"]["git"].endswith("#" + installed["vcs_info"]["commit_id"])
     license_file, = [f for f in dist.files if f.parts[-2:] == ("licenses", "LICENSE")]
     assert hashlib.sha256(license_file.locate().read_bytes()).hexdigest() == (
         "15f66204c4a6a1ce0c94f0ed4319ff9400f872e85fd32c95f21695c2f231af59")
