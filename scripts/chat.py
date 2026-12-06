@@ -103,10 +103,10 @@ ASK_CALLS, ASK_RESULT = 2, 600   # 🔧 calls per question, characters of a resu
 # 🔌 mcp-toolcall-lab's code the page's MCP server runs, in the repository's layout (record_chat copies it at the lab's commit into
 # media/chat/lab/): its Wikipedia tools with their FastMCP catalog, its PokéAPI reader, its keyless API readers and Jev's router.
 LAB = tuple(f'src/mcp_toolcall_lab/{name}' for name in (
-    '__init__.py', 'catalog.py', 'wikipedia_tool.py', 'pixiv_dictionary_tool.py', 'pixiv_markup_normalize.py', 'markdown_lib.py',
+    '__init__.py', 'vendor_support.py', 'catalog.py', 'wikipedia_tool.py', 'pixiv_dictionary_tool.py', 'pixiv_markup_normalize.py', 'markdown_lib.py',
     'jev_router.py', 'jev_backend.py', 'jev_shim.py', 'jev_typesafe.py', 'mcp_inprocess.py', 'fixture_selection.py', 'mock/__init__.py', 'mock/common.py',
-    'adapters/__init__.py', 'adapters/pokeapi.py', 'adapters/keyless.py')) + ('fixtures/jev_router/keywords.json',
-                                                                      'deploy/wikipedia-mcp/catalog.generated.json')
+    'adapters/__init__.py', 'adapters/pokeapi.py', 'adapters/keyless.py')) + ('deploy/wikipedia-mcp/catalog.generated.json',
+                                                                      'vendor/cli_args.py', 'vendor/markdown.py')
 MCP_PROTOCOL = '2025-06-18'
 POKEAPI = 'https://pokeapi.co/api/v2/pokemon/{name}'
 # ⚖️ Jev's tool families → the server's tools /ask offers ('none': no tool; another family or a low confidence: every tool)
@@ -332,7 +332,6 @@ def _lab(fetch=None, base: str | None = None):
                     (root / name).parent.mkdir(parents=True, exist_ok=True)
                     (root / name).write_text(text, encoding='utf-8')
                 sys.path.insert(0, str(root / 'src'))
-            os.environ.setdefault('MARKDOWN_PY', md.__file__)       # 📝 its vendored markdown.py: the one this chat runs
             from mcp_toolcall_lab import mcp_inprocess
             from mcp_toolcall_lab.adapters import keyless
             from mcp_toolcall_lab.jev_backend import KeywordBackend
@@ -340,7 +339,7 @@ def _lab(fetch=None, base: str | None = None):
                 return (_STATE.get('get') or _STATE['fetch'] or _fetch)(url)
 
             readers = mcp_inprocess.browser_tools(get)
-            _STATE['lab'] = {'mcp': mcp_inprocess, 'keyless': keyless, 'readers': readers, 'router': KeywordBackend.from_path()}
+            _STATE['lab'] = {'mcp': mcp_inprocess, 'keyless': keyless, 'readers': readers, 'router': KeywordBackend()}
         except Exception:
             _STATE['lab'] = False
     return _STATE['lab']

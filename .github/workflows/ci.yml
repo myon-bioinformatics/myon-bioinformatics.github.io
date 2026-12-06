@@ -152,7 +152,10 @@ jobs:
           ref: main
           path: .test-deps/operations/myon-bioinformatics
           persist-credentials: false
-          sparse-checkout: fleet_records.py
+          sparse-checkout: |
+            fleet_records.py
+            vendor/onto_ontology.py
+            vendor/onto_knowledgegraph.py
           sparse-checkout-cone-mode: false
       - name: Prepare xprobe's existing locked YAML backend
         if: steps.plan.outputs.flow == 'true'
