@@ -551,9 +551,10 @@ def test_every_case_lies_on_one_frame_and_nothing_lies_on_anything(tmp_path):
     """🧪 The lab's cases, laid on each other: CPython runs flow_lab beside FFSS and DRAgoWing in place of Pyodide's room (a stand-in
     Worker asks it), and the page draws every case at 360 and 1280 px — ③ 📊 one per tank and 🎛 one per pipe (as the circuit is built),
     ② the desk's rows on the same edges in every case and every cell on one grid of equal cells, ① nothing lying on anything
-    (PySaiyanWeBoo's overlay_frame and overlay_collisions). Frames, with the cells boxed, go to test-results/overlay/flow-cases-<UTC>.gif."""
+    (PSWB's overlay_frame and BrowserTestKit's overlay_collisions). Frames, with the cells boxed, go to test-results/overlay/flow-cases-<UTC>.gif."""
     sync_api = pytest.importorskip("playwright.sync_api")
     ui = pytest.importorskip("pysaiyanweboo")
+    from btklib.element_overlay import overlay_collisions
     import base64, functools, threading
     from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
     for path in (ROOT / "scripts", *DEPS):
@@ -641,7 +642,7 @@ def test_every_case_lies_on_one_frame_and_nothing_lies_on_anything(tmp_path):
                         if abs(w - cell) > 1 or min(step, cell + 8 - step) > 1:
                             said.append(f"{width}px {case['label']} ② マス {round(x)} 幅 {round(w)} · 型 {round(left)} + n × {round(cell + 8)}")
                             break
-                    bumped, _ = ui.overlay_collisions(ui.overlay_frame(page)["groups"])                # ①
+                    bumped, _ = overlay_collisions(ui.overlay_frame(page)["groups"])                # ①
                     said += [f"{width}px {case['label']} ① {line}" for line in bumped]
                     if width == 1280:
                         page.evaluate("""cells => { document.querySelectorAll("[data-overlay-mark]").forEach(e => e.remove());

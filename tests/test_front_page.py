@@ -648,9 +648,10 @@ def test_tools_chrome_evidence_preserves_failures(tmp_path, monkeypatch, problem
 
 def test_every_tools_card_names_its_panel_and_nothing_lies_on_anything(site, browser):
     """🧰 Each card opened at 360 and 1280 px: 🏷 its panel's title and heading are the card's one name (PySaiyanWeBoo name_overlay)
-    and 💥 no two parts of the panel lie on each other (overlay_frame → overlay_collisions; a framed panel is read in its frame).
+    and 💥 no two parts of the panel lie on each other (PSWB overlay_frame → BrowserTestKit overlay_collisions; a framed panel is read in its frame).
     Frames, marked, go to test-results/overlay/tools-panels-<UTC>.gif."""
     import pysaiyanweboo as ui
+    from btklib.element_overlay import overlay_collisions
     from html import escape
     spec = importlib.util.spec_from_file_location("front_page", ROOT / "scripts/front_page.py")
     front = importlib.util.module_from_spec(spec)
@@ -671,7 +672,7 @@ def test_every_tools_card_names_its_panel_and_nothing_lies_on_anything(site, bro
             title = page.title()
             inner = frame.content() if frame else panel.inner_html()
             said += [f"{width}px {card['title']} {line}" for line in ui.name_overlay(card["title"], f"<title>{escape(title)}</title>{inner}")]
-            bumped, marks = ui.overlay_collisions(ui.overlay_frame(frame or page)["groups"])
+            bumped, marks = overlay_collisions(ui.overlay_frame(frame or page)["groups"])
             said += [f"{width}px {card['title']} {line}" for line in bumped]
             frames.append((page.screenshot(), f"{width}px {card['title']} · {'✅' if not bumped else '💥 ' + str(len(bumped))}", not bumped))
         context.close()
