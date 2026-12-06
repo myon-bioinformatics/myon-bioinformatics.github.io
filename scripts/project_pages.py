@@ -815,7 +815,7 @@ def map_edges(observations: list[dict]) -> list[dict]:
 MAP_TOPICS = {
     'command': 'コマンド実行', 'environment': '環境観測', 'validation': '検証',
     'data': 'データ', 'search': '検索・抽出', 'html-dom': 'HTML・DOM',
-    'integrity': '完全性検証', 'visualization': '描画',
+    'integrity': '完全性検証', 'visualization': '描画', 'signal': '波形・信号処理',
     'license': 'ライセンス', 'subtree': 'Aoi の subtree',
 }
 MAP_SOURCE_TOPICS = {
@@ -830,6 +830,8 @@ MAP_SOURCE_TOPICS = {
     ('myon-bioinformatics/OneLaunchNumerousModules', 'olnm.py'): ('command',),
     ('myon-bioinformatics/PySaiyanWeBoo', 'pysaiyanweboo.py'): ('html-dom', 'visualization'),
     ('myon-bioinformatics/DRAgoWing', 'dragowing.py'): ('visualization',),
+    ('myon-bioinformatics/SciSeqInfSuites', 'seqlib/wave.py'): ('signal',),
+    ('myon-bioinformatics/SciSeqInfSuites', 'seqlib/signal.py'): ('signal',),
     ('myon-bioinformatics/Err-o-RoadRunner', 'erroroadrunner.py'): ('command', 'validation'),
 }
 

@@ -150,10 +150,12 @@ def test_spine_concept_reuses_graph_and_is_separate_from_observations(providers,
     assert ET.fromstring(role_svg).tag.endswith("svg")
     assert len(calls) == 2
     (roles, links), options = calls[1]
-    expected = {"ascii_artist", "DRAgoWing", "PySaiyanWeBoo", "Ironmate", "FluidFullSpeedSimulation"}
+    expected = {"ascii_artist", "DRAgoWing", "PySaiyanWeBoo", "Ironmate", "FluidFullSpeedSimulation",
+                "SciSeqInfSuites"}
     assert set(roles) == expected | {"data"}
     assert set(links) == {(a, b) for name in expected for a, b in ((name, "data"), ("data", name))}
-    assert len(links) == 10 and options["directed"] is True
+    assert len(links) == 12 and options["directed"] is True
+    assert "SciSeqInfSuites (SSIS)" in options["node_labels"]["SciSeqInfSuites"]
     assert all(name.encode() in role_svg for name in expected)
     import pysaiyanweboo as ui
     folder = tmp_path / pages.MAP
@@ -167,6 +169,21 @@ def test_spine_concept_reuses_graph_and_is_separate_from_observations(providers,
     assert "運用ビューは未取得" in page
     unpublished = pages.render_map(ui)["tools/#repo-map"].decode()
     assert "operations-spine.svg" not in unpublished and "operations-drawing.svg" not in unpublished
+
+
+def test_map_classifies_locked_ssis_sources_as_signal():
+    lock = json.loads((ROOT / 'vendor.lock.json').read_text(encoding='utf-8'))
+    ssis = op.OWNER + '/SciSeqInfSuites'
+    sources = {'seqlib/wave.py', 'seqlib/signal.py'}
+    rows = [row for row in lock['files'] if row['repository'] == ssis and row['source'] in sources]
+    assert {row['source'] for row in rows} == sources
+    consumer = REPO.split('/')[1]
+    observations = pages.map_observations({consumer: {'files': rows}}, None, {consumer: A})
+    graph = pages.map_concept_input({'archived': [], 'repositories': [consumer, 'SciSeqInfSuites'],
+                                    'observations': observations})
+    assert {row['observation']['source_path'] for row in graph['edges']} == sources
+    assert all(row['source'] == 'repo:' + ssis and row['target'] == 'repo:' + REPO
+               and row['topics'] == ['topic:signal'] for row in graph['edges'])
 
 
 def test_operation_graph_reuses_shared_colored_routes(providers, monkeypatch):
