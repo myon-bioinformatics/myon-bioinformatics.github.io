@@ -76,6 +76,7 @@ PUBLIC_SOURCE_FILES = (
     'profile.json',
     'projects.json',
     'site.config.json',
+    'tools/vendor/lab/LICENSE',
     'tools/vendor/pswb/LICENSE',
     'tools/vendor/ironmate/music_plan.mjs',
     'tools/vendor/ironmate/LICENSE',
