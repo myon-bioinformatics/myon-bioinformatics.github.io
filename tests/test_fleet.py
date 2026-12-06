@@ -36,7 +36,9 @@ def test_parent_workflow_references_use_reviewed_rollout_commit():
         source = fleet.workflow_job(ROOT, job, workflow)
         assert f"repository: {fleet.PARENT}" in source
         assert f"ref: {PARENT_TIMING_PROVIDER_PIN}" in source
-        assert "sparse-checkout: fleet_records.py" in source
+        timing_sources = ("fleet_records.py", "vendor/onto_ontology.py", "vendor/onto_knowledgegraph.py",
+                          "vendor.lock.json", "vendor/ONTO-LICENSE")
+        assert "sparse-checkout: |\n" + "".join(f"            {path}\n" for path in timing_sources) in source
     for job, workflow in (("browser", "ci.yml"), ("build", "pages.yml")):
         assert f"uses: {fleet.PARENT}/.github/actions/setup-chromium@{PARENT_CHROMIUM_PIN}" in fleet.workflow_job(ROOT, job, workflow)
     compare = fleet.workflow_job(ROOT, "python-result-parity", "ci.yml")
