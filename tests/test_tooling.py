@@ -225,7 +225,7 @@ def test_stagehand_v4_python_surface():
 # ═══ 🐉 generated PySaiyanWeBoo assets ════════════════════════════════════════════════════════════════════
 
 
-def test_installed_generator_is_the_pinned_commit():
+def test_installed_generator_is_the_locked_commit():
     lock = json.loads((ROOT / 'pswb-assets.lock.json').read_text())
     assert lock['schema'] == 'pswb-generated/3' and set(lock) == {'schema', 'generator', 'commit', 'outputs'}
     assert assets.installed_commit() == lock['commit'] == assets.pinned_commit()
@@ -255,7 +255,7 @@ def test_tampering_fails_before_writing(tmp_path, tamper, monkeypatch):
     root = tmp_path / 'source'
     root.mkdir()
     lock_path = (ROOT / 'pswb-assets.lock.json').copy_into(root)
-    (ROOT / 'pyproject.toml').copy_into(root)
+    (ROOT / 'uv.lock').copy_into(root)
     lock = json.loads(lock_path.read_text())
     if tamper == 'output':
         lock['outputs'][assets.ASSET_BASE + 'css/base.css'] = '0' * 64
@@ -284,16 +284,16 @@ def test_source_output_is_rejected():
         assets.build(ROOT)
 
 
-def test_dependency_pins_agree():
+def test_generator_follows_main_through_uv_lock():
     import tomllib
-    lock = tomllib.loads((ROOT / 'uv.lock').read_text())
-    [package] = [p for p in lock['package'] if p['name'] == assets.DISTRIBUTION]
-    assert package['source']['git'].endswith('#' + assets.pinned_commit())   # uv.lock resolves the one pyproject pin
+    source = tomllib.loads((ROOT / 'pyproject.toml').read_text())['tool']['uv']['sources'][assets.DISTRIBUTION]
+    assert source == {'git': 'https://github.com/myon-bioinformatics/PySaiyanWeBoo', 'branch': 'main'}
+    assert re.fullmatch('[0-9a-f]{40}', assets.pinned_commit())   # 🔁 uv.lock resolves main to one commit
 
 
 def test_malformed_pin_is_rejected(tmp_path):
-    (tmp_path / 'pyproject.toml').write_text('[tool.uv.sources]\npysaiyanweboo = { git = "https://github.com/myon-bioinformatics/PySaiyanWeBoo", rev = "main" }\n')
-    with pytest.raises(ValueError, match='full PySaiyanWeBoo commit pin'):
+    (tmp_path / 'uv.lock').write_text('[[package]]\nname = "pysaiyanweboo"\nsource = { git = "https://github.com/myon-bioinformatics/PySaiyanWeBoo?branch=main#abc123" }\n')
+    with pytest.raises(ValueError, match='full PySaiyanWeBoo commit in uv.lock'):
         assets.pinned_commit(tmp_path)
 
 
@@ -318,7 +318,7 @@ def test_refresh_and_cli_output_are_reproducible(tmp_path):
     import sys
     root = tmp_path / 'source'
     for relative in (
-        'pyproject.toml', 'profile.json', 'site.config.json', 'services.json', 'projects.json',
+        'pyproject.toml', 'uv.lock', 'profile.json', 'site.config.json', 'services.json', 'projects.json',
         'api/repos.json', 'docs/weekly-view.md', 'docs/operations.md',                         # 🧭 the operations deck's source
         'scripts/project_pages.py', 'scripts/front_page.py', 'scripts/map_tool.py',
         'tools/rich_markdown.py', 'docs/rich-markdown.md',
@@ -359,7 +359,7 @@ def test_failed_refresh_preserves_previous_snapshot(tmp_path, monkeypatch, failu
     vendor = root / 'tools/vendor'
     vendor.mkdir(parents=True)
     (ROOT / 'tools/vendor/pswb').copy_into(vendor)
-    for name in ('pyproject.toml', 'pswb-assets.lock.json'):
+    for name in ('uv.lock', 'pswb-assets.lock.json'):
         (ROOT / name).copy_into(root)
     before = {p.relative_to(root): p.read_bytes() for p in root.rglob('*') if p.is_file()}
     if failure == 'commit':

@@ -25,7 +25,7 @@ default-groups = ["test"]
 
 [tool.uv.sources]
 browsertestkit = { git = "https://github.com/myon-bioinformatics/BrowserTestKit", branch = "main" }
-pysaiyanweboo = { git = "https://github.com/myon-bioinformatics/PySaiyanWeBoo", rev = "75adedcf2479dc70d0493a42c2cc2a9dbecec17d" }  # 📌 generator of pswb-assets.lock.json (scripts/project_pages.py pinned_commit)
+pysaiyanweboo = { git = "https://github.com/myon-bioinformatics/PySaiyanWeBoo", branch = "main" }  # generator of pswb-assets.lock.json (uv.lock holds its commit)
 md-market = { git = "https://github.com/myon-bioinformatics/markdown", branch = "main" }
 ascii-artist-dev = { git = "https://github.com/myon-bioinformatics/ascii_artist", branch = "main" }
 cli-args-dev = { git = "https://github.com/myon-bioinformatics/cli_args", branch = "main" }

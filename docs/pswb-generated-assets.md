@@ -1,17 +1,16 @@
 # Generated browser assets
 
-The generator is the installed `pysaiyanweboo` dependency (the `pages` group). Its full git commit is
-pinned once, in `[tool.uv.sources]` in `pyproject.toml`.
-`uv.lock` records the same source. The front page (`index.html`, from `scripts/front_page.py`: shell, 🧰 Tools
+The generator is the installed `pysaiyanweboo` dependency (the `pages` group). `[tool.uv.sources]` in
+`pyproject.toml` follows PySaiyanWeBoo main; `uv.lock` resolves it to one full commit. The front page (`index.html`, from `scripts/front_page.py`: shell, 🧰 Tools
 cards, the profile and projects rendered in every display mode, stylesheet and script in one file; outside the
 lock because it follows the refreshed `api/repos.json`), the generated CSS/JS and the pages are not kept in git
 (`.gitignore`); only the license under `tools/vendor/pswb/` is. `--output DIR` writes the
 generated files, `--stage DIR` writes the whole site (public static files plus generated files).
 
 `pswb-assets.lock.json` (`pswb-generated/3`) records the commit and SHA-256
-of what the pinned generator writes: PySaiyanWeBoo's shared assets under `tools/vendor/pswb/`. Normal generation
-checks the installed git provenance, dependency pin, lock schema, public paths and every output hash before writing.
-A mismatch fails the build before upload; there is no fallback to stale assets. The lock changes only when the pin moves.
+of what the locked generator writes: PySaiyanWeBoo's shared assets under `tools/vendor/pswb/`. Normal generation
+checks the installed git provenance, the uv.lock commit, lock schema, public paths and every output hash before writing.
+A mismatch fails the build before upload; there is no fallback to stale assets. The lock changes only when `uv lock --upgrade-package pysaiyanweboo` moves the commit; `--refresh-lock` then rewrites it.
 `tools/vendor/pswb/generated.lock.json` publishes this provenance beside the assets.
 The lab's `publication.json` separately identifies the imported report source.
 

@@ -1,11 +1,11 @@
-"""Generate the shared browser assets from the pinned PySaiyanWeBoo dependency.
+"""Generate the shared browser assets from the locked PySaiyanWeBoo dependency (main).
 
-The generator is the ``pysaiyanweboo`` module from the ``pages`` dependency group (a git dependency
-pinned by commit in ``pyproject.toml``; ``uv run --locked --only-group pages`` installs it). ``pswb-assets.lock.json`` records that commit and the
+The generator is the ``pysaiyanweboo`` module from the ``pages`` dependency group (a git dependency following main,
+resolved to one commit in ``uv.lock``; ``uv run --locked --only-group pages`` installs it). ``pswb-assets.lock.json`` records that commit and the
 SHA-256 of every output, so a build fails closed when the installed module is not the
 pinned commit or when its output drifted from the lock. The generated files are not kept in git: ``--output DIR``
 writes them (Pages overlays them on its build), ``--stage DIR`` writes the whole site for tests and local previews,
-and ``--refresh-lock`` rewrites the lock after the pin moves.
+and ``--refresh-lock`` rewrites the lock after ``uv lock --upgrade-package pysaiyanweboo``.
 
 The 🧰 Tools cards (scripts/front_page.py ``PORTAL``) list the practical pages, each one working on what the visitor brings:
 the 💬 cross-repo chat (scripts/chat.py, run by Pyodide in the page; its card's ``record`` indexes the other repositories at deploy
@@ -164,18 +164,20 @@ def installed_commit(distribution: str = DISTRIBUTION) -> str:
 
 
 def pinned_commit(root: Path = ROOT) -> str:
-    """Read the immutable dependency pin ([tool.uv.sources] in pyproject.toml); refresh must never adopt another install."""
+    """The PySaiyanWeBoo commit uv.lock resolved (pyproject.toml follows main); refresh must never adopt another install."""
     import tomllib
-    sources = tomllib.loads((root / 'pyproject.toml').read_text(encoding='utf-8')).get('tool', {}).get('uv', {}).get('sources', {})
-    source, rev = sources.get(DISTRIBUTION, {}), sources.get(DISTRIBUTION, {}).get('rev', '')
-    if source.get('git') != 'https://github.com/myon-bioinformatics/PySaiyanWeBoo' or not re.fullmatch(r'[0-9a-f]{40}', rev):
-        raise ValueError('expected one full PySaiyanWeBoo commit pin')
-    return rev
+    packages = tomllib.loads((root / 'uv.lock').read_text(encoding='utf-8')).get('package', [])
+    sources = [p.get('source', {}).get('git', '') for p in packages if p.get('name') == DISTRIBUTION]
+    match = len(sources) == 1 and re.fullmatch(
+        r'https://github\.com/myon-bioinformatics/PySaiyanWeBoo\?[a-z]+=[^#]+#([0-9a-f]{40})', sources[0])
+    if not match:
+        raise ValueError('expected one full PySaiyanWeBoo commit in uv.lock')
+    return match[1]
 
 
 def verify_pin(commit: str, root: Path = ROOT) -> None:
     if commit != pinned_commit(root):
-        raise ValueError('installed generator differs from the pyproject.toml pin')
+        raise ValueError('installed generator differs from the uv.lock commit')
 
 
 def render(ui) -> dict[str, bytes]:
@@ -1527,7 +1529,7 @@ def place_built(built: Path, routes: dict[str, str], mapped: Path) -> set[str]:
 
 def collect_tools(output: Path, checkouts: dict[str, Path], commits: dict[str, str]) -> dict:
     """Build each repository's tools (``tool_builds``) from its checkout (``checkouts``: repository → path) with this ``python``
-    (📦 its pages group carries the pinned PySaiyanWeBoo the tools render through) and place each at ``output/tools/<id>/`` (the 🧰
+    (📦 its pages group carries the locked PySaiyanWeBoo the tools render through) and place each at ``output/tools/<id>/`` (the 🧰
     screen takes its page in: ``tool_panels``), then write the receipt; a build that fails is left out, what was there stays."""
     made, failed = [], {}
     for (repository, run), pages in tool_builds().items():
@@ -1839,7 +1841,7 @@ def tools_readme() -> str:
 
 
 def refresh_lock(root: Path = ROOT) -> dict:
-    """After moving the pin: rewrite the lock from the installed generator (its shared assets; the generated files are not kept in
+    """After uv.lock moves PySaiyanWeBoo: rewrite the lock from the installed generator (its shared assets; the generated files are not kept in
     git) and README's table of the cards (``tools_readme``), which a new card also changes."""
     import pysaiyanweboo as ui
     commit = installed_commit()
