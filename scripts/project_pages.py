@@ -1663,9 +1663,9 @@ def tool_panels(output: Path | None = None, root: Path = ROOT) -> dict[str, tupl
 
 
 def _named(name: str):
-    """A card's ``make`` or ``record``: a function of this module, or ``module:function`` of scripts/module.py."""
-    module, _, function = name.rpartition(':')
-    return getattr(load_module(module, f'scripts/{module}.py'), function) if module else globals()[function]
+    """A card's ``make`` or ``record``: a local function, or ``path/to/module.py:function`` from the repository root."""
+    path, _, function = name.rpartition(':')
+    return getattr(load_module(Path(path).stem, path), function) if path else globals()[function]
 
 
 def card_parts(ui, output: Path | None = None, *, recorded: bool = False) -> dict[str, bytes]:

@@ -443,7 +443,7 @@ class ListenPanelTests(unittest.TestCase):
         card = next(card for card in front.PORTAL if card["id"] == "listen")
         self.assertEqual(card["title"], "🎵 音楽スタジオ")
         self.assertIn(f'<h1>{card["title"]}</h1>', self.page)
-        self.assertEqual(card["make"], "listen_lab:listen_panel")
+        self.assertEqual(card["make"], "scripts/listen_lab.py:listen_panel")
         self.assertEqual(card["links"][0], ("開く →", "./tools/#listen"))
         self.assertLessEqual(len(card["text"]), 70)
         self.assertEqual(len(card["words"]["音楽スタジオ"]), 10)

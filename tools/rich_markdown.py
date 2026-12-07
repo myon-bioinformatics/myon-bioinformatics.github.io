@@ -1,4 +1,4 @@
-"""Publish one authored Markdown document through the existing renderer owners."""
+"""The rich Markdown tool: publish one document through the existing renderer owners."""
 from __future__ import annotations
 
 import html
