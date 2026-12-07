@@ -1778,6 +1778,8 @@ CHAT_CONCEPTS = {'schema': 'ontautology-concepts/1',                    # 🧬 a
                            'マリオ': ['英名:Mario', '主役シリーズ:スーパーマリオ', '絵文字略称/似たもの:🍄', '絵文字略称/代用:👻', '絵文字略称:🎩'],
                            'ルイージ': ['同音語:類似', '絵文字略称/同じ:👻', '絵文字略称:🎩', '別名:マリオ']},   # マリオ stays マリオ
                  'name_basis': {'絵文字略称': ['同じ', '代用', '似たもの']}}
+
+
 def _concept_jsonl(*documents):
     return ''.join(json.dumps({'id': ident, 'document': doc}, ensure_ascii=False) + '\n'
                    for ident, doc in documents)

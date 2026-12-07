@@ -655,7 +655,7 @@ def chat_reply(text: str, index: dict | None) -> str:
     return reply
 
 
-# ── 🧬 /onto and 🎯 /guess: OnTautoLogy's concept ledgers (ontautology-concepts/1, from any repository) ──────────────────
+# ── 🧬 /onto and 🎯 /guess: OnTautoLogy's canonical concept ledger (ontautology-concepts/1) ──────────────────
 
 CONCEPT_LEDGER = ('OnTautoLogy', 'examples/concepts.jsonl')
 
