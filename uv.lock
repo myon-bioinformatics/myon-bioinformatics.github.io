@@ -27,7 +27,7 @@ wheels = [
 [[package]]
 name = "ascii-artist-dev"
 version = "0.0.0"
-source = { git = "https://github.com/myon-bioinformatics/ascii_artist?branch=main#4deb4860b808f146cb5d364386cbc919e9d0e01c" }
+source = { git = "https://github.com/myon-bioinformatics/ascii_artist?branch=main#0d2f74ad7cc7170b964012097e5f5ae7c03fc734" }
 
 [[package]]
 name = "browser-test-kit-tools"
@@ -218,7 +218,7 @@ wheels = [
 [[package]]
 name = "md-market"
 version = "0.0.0"
-source = { git = "https://github.com/myon-bioinformatics/markdown?branch=main#c0cab5feb6ea68f1c1b5442415572e2b9ad19ad5" }
+source = { git = "https://github.com/myon-bioinformatics/markdown?branch=main#f1f62dfe9fc2bca0ee52ae7db31d3b1206094742" }
 
 [[package]]
 name = "myon-bioinformatics-github-io-tests"

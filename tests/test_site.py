@@ -59,6 +59,21 @@ def test_format_lab_builds_the_markdown_workbench_with_its_relative_files():
     assert not (SITE / 'tools/format-lab/index.html').exists()
 
 
+def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view():
+    shell = (SITE / 'tools/index.html').read_text(encoding='utf-8')
+    panel = re.search(r'<section id="rich-markdown"[^>]*><template>(.*?)</template>', shell, re.S)[1]
+    article = re.search(r'<article[^>]*id="rich-markdown-document"[^>]*>(.*)</article>', panel, re.S)[1]
+    for rendered in ('<table', 'ascii-artist-checklist', 'dragowing-figure', 'ui-card', '<math'):
+        assert rendered in article, rendered
+    for fence in ('ascii-figure', 'dragowing-figure', 'pswb-blocks', 'mathml'):
+        assert f'language-{fence}' not in article, fence
+    assert 'href="./rich-markdown/source.md"' in panel
+    assert (SITE / 'tools/rich-markdown/source.md').read_bytes() == (ROOT / 'docs/rich-markdown.md').read_bytes()
+    assert not (SITE / 'tools/rich-markdown/index.html').exists()
+    for provider in ('markdown', 'ascii_artist', 'DRAgoWing', 'PySaiyanWeBoo'):
+        assert f'https://github.com/myon-bioinformatics/{provider}' in panel, provider
+
+
 # ═══ 🔗 portal links ══════════════════════════════════════════════════════════════════════════════════════
 
 EXPECTED_PAGES = {
@@ -1396,7 +1411,7 @@ class PageParser(HTMLParser):
         self.ids.update((values.get("data-routes") or "").split())           # 🖼️ the #sections a framed panel holds
         self.links += [values] if tag == "link" else []
         self.metas.update({values["name"]: values.get("content")} if tag == "meta" and "name" in values else {})
-        self.refs += [values[key] for key in ("href", "src") if values.get(key)]
+        self.refs += [(tag, key, values[key]) for key in ("href", "src") if values.get(key)]
         self._in_title = tag == "title"
     def handle_endtag(self, tag):
         self._in_title = False
@@ -1472,19 +1487,41 @@ def test_home_screen_tool_page_shortcuts_open_that_page_and_show_an_icon():
 
 
 def test_home_screen_every_local_link_and_asset_resolves():
+    import base64
+    import binascii
+    from xml.etree import ElementTree as ET
+
+    def check_reference(name, tag, attribute, ref):
+        url = urlparse(ref)
+        if url.scheme == "data":
+            # DRAgoWing embeds its static SVG as an image, never as an active document or link.
+            header, _, payload = ref.partition(",")
+            assert (tag, attribute, header) == ("img", "src", "data:image/svg+xml;base64"), (name, tag, attribute, header)
+            assert ET.fromstring(base64.b64decode(payload, validate=True)).tag == "{http://www.w3.org/2000/svg}svg"
+            return
+        if url.scheme:                                            # 🌐 other sites
+            assert url.scheme == "https", (name, ref)
+            return
+        base = SITE if url.path.startswith("/") else (SITE / name).parent
+        target = (base / url.path.lstrip("/")).resolve() if url.path else SITE / name
+        target = target / "index.html" if target.is_dir() else target
+        assert target.is_file(), (name, ref)
+        if url.fragment and target.suffix == ".html":
+            assert url.fragment in parse_page(target).ids, (name, ref)
+
     for name in ("index.html", PAGES.SHELL_PAGE):
         page = parse_page(SITE / name)
-        for ref in page.refs:
-            url = urlparse(ref)
-            if url.scheme:                                            # 🌐 other sites
-                assert url.scheme == "https", (name, ref)
-                continue
-            base = SITE if url.path.startswith("/") else (SITE / name).parent
-            target = (base / url.path.lstrip("/")).resolve() if url.path else SITE / name
-            target = target / "index.html" if target.is_dir() else target
-            assert target.is_file(), (name, ref)
-            if url.fragment and target.suffix == ".html":
-                assert url.fragment in parse_page(target).ids, (name, ref)
+        for tag, attribute, ref in page.refs:
+            check_reference(name, tag, attribute, ref)
+
+    prefix = "data:image/svg+xml;base64,"
+    svg = prefix + base64.b64encode(b'<svg xmlns="http://www.w3.org/2000/svg"/>').decode()
+    for markup in (f'<a href="{svg}">link</a>', f'<script src="{svg}"></script>',
+                   '<img src="data:text/html;base64,PGh0bWwvPg==">',
+                   f'<img src="{prefix}not-base64">', f'<img src="{prefix}PGh0bWwvPg==">',
+                   '<a href="http://example.test/">link</a>'):
+        with pytest.raises((AssertionError, binascii.Error, ET.ParseError)):
+            check_reference(PAGES.SHELL_PAGE, *PageParser.of(markup).refs[0])
 
 
 def test_home_screen_in_chromium_with_a_gif():
