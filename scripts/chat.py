@@ -655,29 +655,45 @@ def chat_reply(text: str, index: dict | None) -> str:
     return reply
 
 
-# ── 🧬 /onto and 🎯 /guess: OnTautoLogy's concept ledgers (ontautology-concepts/1, from any repository) ──────────────────
+# ── 🧬 /onto and 🎯 /guess: OnTautoLogy's canonical concept ledger (ontautology-concepts/1) ──────────────────
+
+CONCEPT_LEDGER = ('OnTautoLogy', 'examples/concepts.jsonl')
+
 
 def concepts(index: dict | None = None, fetch=None) -> dict:
-    """🧬 Every concept ledger the index records (``concepts-*.json`` with OnTautoLogy's schema, in any repository), merged
-    into one corpus and read once at the recorded commits: {'concepts': {...}, 'similar': [...], 'sources': [...]}."""
+    """Read the canonical concept ledger at the recorded commit, then assemble the chat's cross-corpus view.
+
+    OnTautoLogy validates the entire JSONL ledger; Portfolio only fetches it, combines the view and labels its sources.
+    """
     index = _STATE['index'] if index is None else index
-    if not index or not index.get('files'):
+    if not index:
         return {}
-    key = (json.dumps(index.get('commits', {}), sort_keys=True), id(fetch))
+    name, path = CONCEPT_LEDGER
+    commit = index.get('commits', {}).get(name)
+    if not commit or not any((repo, file) == CONCEPT_LEDGER and size <= SHOW_MAX
+                             for repo, file, size in index.get('files', [])):
+        return {}
+    reader = fetch or _STATE['fetch'] or _fetch
+    key = (index.get('owner', OWNER), commit, reader)
     if _STATE['concepts'] and _STATE['concepts'][0] == key:
         return _STATE['concepts'][1]
+    try:
+        raw = reader(_file_links(index, name, path)['raw'])
+    except Exception:  # The browser's XMLHttpRequest can raise a JsException.
+        return {}
+    try:
+        # The same public path-based reader works in CPython and Pyodide's virtual filesystem.
+        with tempfile.TemporaryDirectory() as directory:
+            ledger = Path(directory) / 'concepts.jsonl'
+            ledger.write_text(raw, encoding='utf-8')
+            corpora = otl.read_concept_corpora(ledger)
+    except (OSError, ValueError):
+        return {}
+    if any(not isinstance(data.get('concepts'), dict) for data in corpora.values()):
+        return {}
     corpus = {'schema': otl.CONCEPT_SCHEMA, 'concepts': {}, 'similar': [], 'sources': [],
               'names': {}, 'name_basis': {}, 'maybe': {}, 'broader': {}}
-    for name, path, size in index['files']:
-        if not re.search(r'(^|/)concepts[-_][^/]*\.json$', path) or size > SHOW_MAX:
-            continue
-        try:
-            data = json.loads((fetch or _STATE['fetch'] or _fetch)(
-                _file_links(index, name, path)["raw"]))
-        except Exception:
-            continue
-        if not isinstance(data, dict) or data.get('schema') != otl.CONCEPT_SCHEMA or not isinstance(data.get('concepts'), dict):
-            continue
+    for ident, data in corpora.items():
         maybe = data.get('maybe') or {}
         for concept, body in data['concepts'].items():
             if concept not in corpus['concepts']:
@@ -693,8 +709,7 @@ def concepts(index: dict | None = None, fetch=None) -> dict:
             corpus['names'].setdefault(concept, []).extend(c for c in called if isinstance(c, str))
         for kind, order in (data.get('name_basis') or {}).items():       # 絵文字略称: [同じ, 代用, …] — the strongest first
             corpus['name_basis'].setdefault(kind, [b for b in order if isinstance(b, str)])
-        commit = index['commits'].get(name, 'HEAD')
-        corpus['sources'].append(f'{name}/{path}@{commit[:7]}')
+        corpus['sources'].append(f'{name}/{path}@{commit[:7]}#{ident}')
     _STATE['concepts'] = (key, corpus)
     return corpus
 
@@ -746,7 +761,7 @@ def icon(corpus: dict, concept: str) -> str:
 
 
 def _ledger(corpus: dict) -> str:
-    return f'📚 台帳: {" · ".join(corpus["sources"])}（OnTautoLogy の concepts-*.json）'
+    return f'📚 台帳: {" · ".join(corpus["sources"])}（OnTautoLogy の concepts.jsonl）'
 
 
 def _few(items, n: int = 4) -> str:
@@ -774,7 +789,7 @@ def onto_reply(text: str, index: dict | None = None, fetch=None) -> str:
     like it; elements joined with + : which concepts have them all (roundtrip_elements); nothing: the ledger."""
     corpus = concepts(index, fetch)
     if not corpus.get('concepts'):
-        return '⏸ 概念の台帳（OnTautoLogy の concepts-*.json）をこのビルドの索引から読めない'
+        return '⏸ 概念の台帳（OnTautoLogy の concepts.jsonl）をこのビルドの索引から読めない'
     names = list(corpus['concepts'])
     text, said = text.strip(), ''
     called = aliases(corpus).get(_key(text), []) if text not in corpus['concepts'] else []
@@ -836,7 +851,7 @@ def guess_reply(text: str = '', index: dict | None = None, fetch=None) -> str:
         _STATE['guess'] = None
         corpus = concepts(index, fetch)
         if not corpus.get('concepts'):
-            return '⏸ 概念の台帳（OnTautoLogy の concepts-*.json）をこのビルドの索引から読めない'
+            return '⏸ 概念の台帳（OnTautoLogy の concepts.jsonl）をこのビルドの索引から読めない'
         try:
             game = otl.GuessGame(corpus, binary=True, confirm_name=True, lies=1)
         except ValueError:
@@ -1031,7 +1046,7 @@ def grounding(question: str, index: dict | None = None, fetch=None, *, repos: in
              + sum(w.casefold() in summary.casefold() for w in words) + sum(n == name for n, _ in hits)
              for name, summary in summaries.items()}
     near = sorted((n for n in score if score[n]), key=lambda n: (-score[n], n))[:repos]
-    corpus = concepts(index, fetch) if any(re.search(r'(^|/)concepts[-_]', p) for _, p, _ in index.get('files', [])) else {}
+    corpus = concepts(index, fetch)
     named, asked = {}, question.replace('\ufe0f', '')            # concept → where the question first names it
     for alias, called in aliases(corpus).items():
         for concept, _, _ in called:                                  # one letter only when it is the name or a symbol (🐯, not 中)

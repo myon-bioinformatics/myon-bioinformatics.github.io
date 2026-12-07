@@ -1763,7 +1763,7 @@ CHAT_INDEX = {'schema': 'chat-index/1', 'owner': 'myon-bioinformatics',
               'commits': {'onto': 'a' * 40, 'Aoi': 'b' * 40, 'TaxOntOy': 'c' * 40, 'OnTautoLogy': 'd' * 40},
               'files': [['onto', 'docs/graph.json', 120], ['Aoi', 'cycles/c001/outputs/allocation.jsonl', 80],
                         ['Aoi', 'cycles/c003/units.jsonl', 40 * 1024 ** 2], ['TaxOntOy', 'package.json', 30],
-                        ['TaxOntOy', 'otl-relations.json', 64], ['OnTautoLogy', 'examples/concepts-20261115.json', 900]],
+                        ['TaxOntOy', 'otl-relations.json', 64], ['OnTautoLogy', 'examples/concepts.jsonl', 900]],
               'scan_errors': {},
               'repos': {'onto': 'ONTO: an index linking ontology-related repositories', 'Aoi': 'Hypothesis-driven baseball analytics.',
                         'TaxOntOy': 'TaxOntOy: Taxonomy × Ontology', 'OnTautoLogy': 'Stdlib-only Python graphlib knowledge graph.'}}
@@ -1778,8 +1778,15 @@ CHAT_CONCEPTS = {'schema': 'ontautology-concepts/1',                    # 🧬 a
                            'マリオ': ['英名:Mario', '主役シリーズ:スーパーマリオ', '絵文字略称/似たもの:🍄', '絵文字略称/代用:👻', '絵文字略称:🎩'],
                            'ルイージ': ['同音語:類似', '絵文字略称/同じ:👻', '絵文字略称:🎩', '別名:マリオ']},   # マリオ stays マリオ
                  'name_basis': {'絵文字略称': ['同じ', '代用', '似たもの']}}
+
+
+def _concept_jsonl(*documents):
+    return ''.join(json.dumps({'id': ident, 'document': doc}, ensure_ascii=False) + '\n'
+                   for ident, doc in documents)
+
+
 CHAT_RAW = {'onto/docs/graph.json': json.dumps({'schema': 'graph/1', 'nodes': [{'id': 'a'}, {'id': 'b'}], 'edges': [['a', 'b']]}),
-            'OnTautoLogy/examples/concepts-20261115.json': json.dumps(CHAT_CONCEPTS, ensure_ascii=False),
+            'OnTautoLogy/examples/concepts.jsonl': _concept_jsonl(('concepts-20261115', CHAT_CONCEPTS)),
             'Aoi/cycles/c001/outputs/allocation.jsonl': '{"team": "d", "z": -0.7}\n{"team": "s", "z": 0.2}\n'}
 
 
@@ -1920,7 +1927,7 @@ def test_chat_finds_and_shows_json_and_jsonl_across_repositories():
     found = CHAT.respond('onto', index=CHAT_INDEX)
     assert 'docs/graph.json' in found and 'otl-relations.json' in found and '/blob/' + 'a' * 40 in found
     assert CHAT.kinds_of('TaxOntOy', 'package.json') == ['onto', 'config'] and CHAT.kinds_of('Aoi', 'x/units.jsonl') == ['jsonl']
-    assert [path for _, path, _ in CHAT.find(CHAT_INDEX, kind='jsonl')] == ['cycles/c003/units.jsonl', 'cycles/c001/outputs/allocation.jsonl']
+    assert [path for _, path, _ in CHAT.find(CHAT_INDEX, kind='jsonl')] == ['examples/concepts.jsonl', 'cycles/c003/units.jsonl', 'cycles/c001/outputs/allocation.jsonl']
     assert 'Aoi' in CHAT.respond('Aoi jsonl', index=CHAT_INDEX) and 'onto' not in CHAT.respond('/find --repo Aoi', index=CHAT_INDEX).split('|', 5)[-1]
     graph = CHAT.respond('/show onto/docs/graph.json', index=CHAT_INDEX, fetch=_chat_fetch)
     assert '🧬 nodes **2**' in graph and '🧬 edges **1**' in graph and '`schema`' in graph
@@ -1931,12 +1938,102 @@ def test_chat_finds_and_shows_json_and_jsonl_across_repositories():
     assert '⏸' in CHAT.respond('onto', index={}) and '⏸' in CHAT.respond('/mcp', index={})
 
 
+def test_chat_canonical_ledger_uses_provider_once_and_ignores_old_paths(monkeypatch):
+    monkeypatch.setitem(CHAT._STATE, 'concepts', None)
+    read = CHAT.otl.read_concept_corpora
+    requests, temporary_paths = [], []
+
+    def provider(path):
+        temporary_paths.append(path)
+        return read(path)
+
+    def fetch(url):
+        requests.append(url)
+        return _chat_fetch(url)
+
+    monkeypatch.setattr(CHAT.otl, 'read_concept_corpora', provider)
+    old = ['OnTautoLogy', 'examples/concepts-20261115.json', 900]
+    unrelated = ['Other', 'examples/concepts.jsonl', 100]
+    index = CHAT_INDEX | {'files': [old, unrelated, *CHAT_INDEX['files']]}
+    corpus = CHAT.concepts(index, fetch)
+    assert corpus['concepts'] == CHAT_CONCEPTS['concepts']
+    assert corpus['sources'] == ['OnTautoLogy/examples/concepts.jsonl@ddddddd#concepts-20261115']
+    assert CHAT.concepts(index, fetch) is corpus
+    assert requests == ['https://raw.githubusercontent.com/myon-bioinformatics/OnTautoLogy/' +
+                        'd' * 40 + '/examples/concepts.jsonl']
+    assert len(temporary_paths) == 1 and not temporary_paths[0].exists()
+    assert CHAT.concepts(index | {'files': [old, unrelated]}, fetch) == {}
+    assert CHAT.concepts(index | {'files': [['OnTautoLogy', 'examples/concepts.jsonl', CHAT.SHOW_MAX + 1]]}, fetch) == {}
+    assert len(requests) == 1
+    changed = index | {'commits': index['commits'] | {'OnTautoLogy': 'e' * 40}}
+    assert CHAT.concepts(changed, fetch)['sources'][0].endswith('@eeeeeee#concepts-20261115')
+    assert len(requests) == 2
+
+
+@pytest.mark.parametrize('bad', ['duplicate-id', 'duplicate-key', 'bad-schema', 'missing-concepts', 'invalid-json'])
+def test_chat_canonical_ledger_rejects_invalid_second_row_without_partial_cache(bad, monkeypatch):
+    monkeypatch.setitem(CHAT._STATE, 'concepts', None)
+    good = _concept_jsonl(('one', CHAT_CONCEPTS))
+    second = {
+        'duplicate-id': good,
+        'duplicate-key': '{"id":"two","id":"three","document":{}}\n',
+        'bad-schema': _concept_jsonl(('two', {'schema': 'unrelated/1', 'concepts': {}})),
+        'missing-concepts': _concept_jsonl(('two', {'schema': CHAT.otl.CONCEPT_SCHEMA})),
+        'invalid-json': '{\n',
+    }[bad]
+    raw = [good + second]
+
+    def fetch(_):
+        return raw[0]
+
+    assert CHAT.concepts(CHAT_INDEX, fetch) == {}
+    assert CHAT._STATE['concepts'] is None
+    raw[0] = good
+    assert len(CHAT.concepts(CHAT_INDEX, fetch)['concepts']) == 6
+
+
+def test_chat_public_ledger_preserves_all_85_concepts(monkeypatch):
+    # Immutable provider fixture, checked out by the existing full CI job, not copied into Portfolio.
+    ledger = ROOT / '.test-deps/OnTautoLogy/examples/concepts.jsonl'
+    if not ledger.is_file():
+        pytest.skip('requires the canonical OnTautoLogy #127 ledger checkout')
+    pin = 'dab9c71f650c7a855dc2edaff54c41e4cc758013'
+    monkeypatch.setitem(CHAT._STATE, 'concepts', None)
+    monkeypatch.setitem(CHAT._STATE, 'guess', None)
+    index = CHAT_INDEX | {'commits': CHAT_INDEX['commits'] | {'OnTautoLogy': pin},
+                          'files': [['OnTautoLogy', 'examples/concepts.jsonl', ledger.stat().st_size]]}
+    requests = []
+
+    def fetch(url):
+        requests.append(url)
+        return ledger.read_text(encoding='utf-8')
+
+    docs = CHAT.otl.read_concept_corpora(ledger)
+    assert [len(doc['concepts']) for doc in docs.values()] == [43, 11, 31]
+    corpus = CHAT.concepts(index, fetch)
+    assert len(corpus['concepts']) == 85
+    assert corpus['concepts'] == {name: body for doc in docs.values() for name, body in doc['concepts'].items()}
+    assert corpus['similar'] == [pair for doc in docs.values() for pair in doc['similar']]
+    assert corpus['names'] == {name: aliases for doc in docs.values() for name, aliases in doc.get('names', {}).items()}
+    assert corpus['sources'] == [f'OnTautoLogy/examples/concepts.jsonl@{pin[:7]}#{ident}' for ident in docs]
+    assert '🧬 **85** 概念' in CHAT.onto_reply('', index, fetch)
+    for alias, name in [('Guitar', 'ギター'), ('human', '人間'), ('ramen', 'ラーメン'), ('🦅', '東北楽天ゴールデンイーグルス')]:
+        reply = CHAT.onto_reply(alias, index, fetch)
+        assert f'→ **{name}**' in reply, reply
+    assert 'ギター' in ' '.join(CHAT.grounding('Guitar', index, fetch)['concepts'])
+    assert 'Q1' in CHAT.guess_reply('', index, fetch)
+    game, _ = CHAT._STATE['guess']
+    assert set(game.candidates) == {name for name, body in corpus['concepts'].items()
+                                     if (body.get('elements') if isinstance(body, dict) else body) is not None}
+    assert len(requests) == 1 and requests[0].endswith(f'/{pin}/examples/concepts.jsonl')
+
+
 def test_chat_onto_defines_concepts_and_looks_them_up_with_ontautology():
     """🧬 /onto: genus + differentia and the table against what is similar (OnTautoLogy's define_concepts), + for a reverse
     lookup (roundtrip_elements) with the element that would tell the rest apart, and "maybe" for a name the ledger lacks."""
     say = lambda text: CHAT.respond(text, index=CHAT_INDEX, fetch=_chat_fetch)
     listing = say('/onto')
-    assert '🧬 **6** 概念' in listing and 'ギター · ベース' in listing and 'OnTautoLogy/examples/concepts-20261115.json@ddddddd' in listing
+    assert '🧬 **6** 概念' in listing and 'ギター · ベース' in listing and 'OnTautoLogy/examples/concepts.jsonl@ddddddd#concepts-20261115' in listing
     guitar = say('/onto ギター')
     assert '### 🧬 ギター' in guitar and '**6弦標準** のもの' in guitar and '✅ これだけ' in guitar
     assert '| 🤝 ベース |' in guitar and '🔑 決め手（それだけで ギター）: 6弦標準' in guitar
@@ -1976,7 +2073,7 @@ def test_chat_guess_rejects_an_unknown_with_identical_features(final_answer):
               'broader': {'麺': ['食品']}, 'maybe': {'うどん': ['小麦']}}
 
     def fetch(_):
-        return json.dumps(corpus)
+        return _concept_jsonl(('one', corpus))
 
     say = lambda text: CHAT.respond(text, index=CHAT_INDEX, fetch=fetch)
     assert CHAT.concepts(CHAT_INDEX, fetch)['maybe'] == {'うどん': ['小麦']}
