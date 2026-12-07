@@ -59,6 +59,21 @@ def test_format_lab_builds_the_markdown_workbench_with_its_relative_files():
     assert not (SITE / 'tools/format-lab/index.html').exists()
 
 
+def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view():
+    shell = (SITE / 'tools/index.html').read_text(encoding='utf-8')
+    panel = re.search(r'<section id="rich-markdown"[^>]*><template>(.*?)</template>', shell, re.S)[1]
+    article = re.search(r'<article[^>]*id="rich-markdown-document"[^>]*>(.*)</article>', panel, re.S)[1]
+    for rendered in ('<table', 'ascii-artist-checklist', 'dragowing-figure', 'ui-card', '<math'):
+        assert rendered in article, rendered
+    for fence in ('ascii-figure', 'dragowing-figure', 'pswb-blocks', 'mathml'):
+        assert f'language-{fence}' not in article, fence
+    assert 'href="./rich-markdown/source.md"' in panel
+    assert (SITE / 'tools/rich-markdown/source.md').read_bytes() == (ROOT / 'docs/rich-markdown.md').read_bytes()
+    assert not (SITE / 'tools/rich-markdown/index.html').exists()
+    for provider in ('markdown', 'ascii_artist', 'DRAgoWing', 'PySaiyanWeBoo'):
+        assert f'https://github.com/myon-bioinformatics/{provider}' in panel, provider
+
+
 # ═══ 🔗 portal links ══════════════════════════════════════════════════════════════════════════════════════
 
 EXPECTED_PAGES = {

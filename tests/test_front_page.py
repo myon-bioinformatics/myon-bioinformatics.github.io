@@ -97,6 +97,63 @@ def test_gif_workshop_turns_picked_images_into_one_gif(page, tmp_path):
     assert all(url.startswith(page.url.split("/tools/")[0]) or url.startswith("blob:") for url in requests)   # nothing leaves the site
 
 
+@pytest.mark.parametrize("width", (320, 1280))
+@pytest.mark.parametrize("theme", ("github-like", "terminal"))
+def test_rich_markdown_preserves_source_and_native_figure_size(page, width, theme):
+    """The published view renders all providers, preserves native graph text and copies the exact author source."""
+    from xml.etree import ElementTree as ET
+
+    source = (ROOT / "docs/rich-markdown.md").read_text(encoding="utf-8")
+    errors = []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    # Only the host clipboard is replaced; PSWB's real copyText and the view's handler run.
+    page.add_init_script("""window.richMarkdownCopies = [];
+Object.defineProperty(navigator, 'clipboard', {value: {
+  writeText: async text => { window.richMarkdownCopies.push(text); }
+}});""")
+    page.set_viewport_size({"width": width, "height": 848})
+    page.goto("/tools/#rich-markdown")
+    article = page.locator("#rich-markdown-document")
+    expect(article).to_be_visible()
+    expect(page).to_have_title("📝 リッチMarkdown")
+    choose(page, COLOURS, theme)
+    expect(page.locator("body")).to_have_attribute("data-ui-theme", theme)
+    page.locator('.ui-chrome [data-menu="settings"] > summary').click()
+    for selector in ("table", ".ascii-artist-checklist", ".dragowing-figure img", ".ui-card", "math"):
+        assert article.locator(selector).count(), selector
+    for fence in ("ascii-figure", "dragowing-figure", "pswb-blocks", "mathml"):
+        assert not article.locator(f"code.language-{fence}").count(), fence
+    images = article.locator(".dragowing-figure img")
+    page.wait_for_function("""() => [...document.querySelectorAll('#rich-markdown-document .dragowing-figure img')]
+      .every(img => img.complete && img.naturalWidth > 0)""")
+    long_label = "申請状態ABC123長い日本語ラベル"
+    found_label = False
+    for image in images.all():
+        geometry = image.evaluate("img => ({width: img.getBoundingClientRect().width, native: img.naturalWidth})")
+        assert geometry["width"] == pytest.approx(geometry["native"], abs=1), geometry
+        svg = ET.fromstring(base64.b64decode(image.get_attribute("src").partition(",")[2]))
+        for node in svg.iter("{http://www.w3.org/2000/svg}text"):
+            if "".join(node.itertext()) == long_label:
+                found_label = True
+                assert float(node.attrib["font-size"]) >= 12
+    assert found_label
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+    disclosure = page.locator("#rich-markdown details").filter(has=page.locator("#rich-markdown-source"))
+    disclosure.locator("summary").click()
+    assert page.locator("#rich-markdown-source").text_content() == source
+    download = page.locator("#rich-markdown-download")
+    assert download.get_attribute("download") is not None
+    assert page.request.get(download.evaluate("a => a.href")).body() == source.encode("utf-8")
+    page.locator("#rich-markdown-copy").click()
+    expect(page.locator("#rich-markdown-status")).to_have_text("コピーしました。")
+    assert page.evaluate("window.richMarkdownCopies") == [source]
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+    assert not errors
+    evidence = ROOT / "test-results/rich-markdown"
+    evidence.mkdir(parents=True, exist_ok=True)
+    article.screenshot(path=str(evidence / f"{width}-{theme}.png"))
+
+
 def test_moving_sample_is_recorded_for_a_pages_url(site, browser, tmp_path):
     spec = importlib.util.spec_from_file_location("project_pages_samples", ROOT / "scripts/project_pages.py")
     pages = importlib.util.module_from_spec(spec)
