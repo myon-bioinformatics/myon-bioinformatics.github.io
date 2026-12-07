@@ -313,6 +313,28 @@ def test_invalid_main_arguments_do_not_write(flags, monkeypatch):
     assert error.value.code == 2
 
 
+def test_molecule_measure_runs_the_shipped_bundle_as_the_page_does(tmp_path):
+    """📏 tools/molecule/python.json is all the room needs: molecule_lab.py imports SSIS and DRAgoWing beside it (no vendor/ path)."""
+    for name, text in assets.molecule_python_sources().items():
+        (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / name).write_text(text, encoding='utf-8')
+    pdb = ('HETATM    1  C1  LIG A   1       0.125   1.250   2.500  1.00  0.00           C  \n'
+           'HETATM    2  O1  LIG B   1       1.375   1.250   2.500  1.00  0.00           O  \n')
+    run = lambda text, fmt: subprocess.run(
+        [sys.executable, '-S', '-c', "import sys; sys.modules['pyodide'] = sys; sys.path.insert(0, sys.argv[1]); import molecule_lab;"
+         " print(molecule_lab.measure(sys.argv[2], sys.argv[3]))", str(tmp_path), text, fmt], capture_output=True, text=True, timeout=120)
+    done = run(pdb, 'pdb')
+    assert done.returncode == 0, done.stderr
+    doc = json.loads(done.stdout)
+    assert doc['summary']['contact_count'] == 1 and doc['summary']['interfaces'] == [{'chains': ['A', 'B'], 'contacts': 1}]
+    distance, kinds = doc['figures']
+    assert distance.startswith('<svg') and 'currentColor' in distance and 'rgba(0,0,0,0)' in distance
+    assert [name in kinds for name in ('📏 すべて', '🧪 HETATM', '🤝 鎖間', '🔗 水素結合')] == [True, True, True, False]
+    for text, fmt, message in ((pdb, 'xyz', 'format must be cif or pdb'), (pdb.replace('C  \n', '   \n', 1), 'pdb', 'explicit element')):
+        failed = run(text, fmt)
+        assert failed.returncode != 0 and message in failed.stderr
+
+
 def test_refresh_and_cli_output_are_reproducible(tmp_path):
     import subprocess
     import sys
@@ -327,6 +349,7 @@ def test_refresh_and_cli_output_are_reproducible(tmp_path):
         'tools/vendor/lab/mcp_inprocess.py', 'tools/vendor/lab/LICENSE',                    # the chat's required stdlib provider
         'scripts/listen_lab.py', 'vendor/ssislib/__init__.py', 'vendor/ssislib/wave.py', 'vendor/ssislib/result_summary.py', 'vendor/ssislib/signal.py', 'vendor/dragowing/dragowing.py',   # 🎧 the listen card's maker and what it loads
         'vendor/dragowing/vendor/tools/stdlib_min/plotly_min.py',
+        'scripts/molecule_lab.py', 'vendor/ssislib/structure_tools.py',                        # 📏 the molecule viewer's Python (python.json)
         'vendor/browser_entry.py',                                                             # ⚛️ the molecule viewer's entry (MAKIMONO)
         *(source.relative_to(ROOT) for source in sorted((ROOT / 'scripts').glob('world*.py'))),
     ):

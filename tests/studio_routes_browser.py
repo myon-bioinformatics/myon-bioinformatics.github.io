@@ -615,7 +615,8 @@ def test_tone_composer_and_listening_share_one_scrollable_view(playwright, width
 
 @pytest.mark.parametrize("width", [320, 1200])
 def test_molecule_viewer_loads_3dmol_on_demand_and_turns_the_atoms(playwright, width):
-    """⚛️ tools/#molecule: no 3Dmol until a structure is opened; then MAKIMONO's delivered 3dmol.mjs draws exactly its atoms."""
+    """⚛️ tools/#molecule: no 3Dmol until a structure is opened; then MAKIMONO's delivered 3dmol.mjs draws exactly its atoms, and
+    📏 runs SSIS's geometry in MAKIMONO's Pyodide room (Pyodide from its CDN) and shows DRAgoWing's figures for exactly its contact."""
     origin = os.environ.get("STUDIO_ORIGIN")
     if not origin:
         pytest.skip("Requires the staged Pages artifact with MAKIMONO's 3dmol.mjs")
@@ -630,6 +631,7 @@ def test_molecule_viewer_loads_3dmol_on_demand_and_turns_the_atoms(playwright, w
         status = page.locator("#molecule-status")
         expect(status).to_be_visible()
         assert not modules                                                   # 🪶 the screen does not carry 3Dmol
+        expect(page.locator("#molecule-measure")).to_be_disabled()
         page.locator("#molecule-file").set_input_files(files=[{"name": "note.txt", "mimeType": "text/plain", "buffer": b"x"}])
         expect(status).to_contain_text("⚠️ 未対応の形式")
         page.locator("#molecule-id").fill("ABC!")
@@ -645,7 +647,7 @@ def test_molecule_viewer_loads_3dmol_on_demand_and_turns_the_atoms(playwright, w
         expect(canvas).to_be_visible()
         box = canvas.bounding_box()
         assert box and 0 < box["width"] <= width and box["height"] > 0
-        for value in ("sphere", "line", "ballstick"):
+        for value in ("stick", "sphere", "line"):
             page.locator("#molecule-style").select_option(value)
         page.locator("#molecule-color").select_option("element")
         page.locator("#molecule-spin").click()
@@ -653,6 +655,19 @@ def test_molecule_viewer_loads_3dmol_on_demand_and_turns_the_atoms(playwright, w
         with page.expect_download() as download:
             page.locator("#molecule-png").click()
         assert download.value.suggested_filename == "molecule.png"
+        measured = page.locator("#molecule-measured")
+        page.locator("#molecule-measure").click()
+        expect(measured).to_contain_text("📏 1 接触（≤ 4 Å）", timeout=180000)
+        expect(measured).to_contain_text("🤝 A–B 1")
+        figures = page.locator("#molecule-figures svg")
+        expect(figures).to_have_count(2)                                    # 📏 the distances · 🏷️ the candidate kinds
+        assert "📏 原子間の距離" in figures.nth(0).inner_html() and "🤝 鎖間" in figures.nth(1).inner_html()
+        assert all(figures.nth(i).bounding_box()["width"] <= width for i in range(2))
+        page.locator("#molecule-file").set_input_files(files=[{"name": "two.xyz", "mimeType": "text/plain",
+                                                               "buffer": b"2\nCO\nC 0 0 0\nO 1.13 0 0\n"}])
+        expect(status).to_have_text("⚛️ two.xyz · 2 原子 · 🧬 1 鎖")
+        expect(page.locator("#molecule-measure")).to_be_disabled()          # 📏 SSIS reads PDB / mmCIF only
+        expect(figures).to_have_count(0)
         assert page.evaluate("document.documentElement.scrollWidth === document.documentElement.clientWidth")
         assert len(modules) == 1 and not errors, (modules, errors)
     finally:
