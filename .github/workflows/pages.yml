@@ -182,7 +182,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/MAKIMONO
-          ref: cd7a07627787fd57957aef7364d4e87da3b1a608
+          ref: main
           path: .test-deps/makimono
           persist-credentials: false
           sparse-checkout: |
