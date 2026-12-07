@@ -98,6 +98,18 @@ jobs:
           ref: main
           path: .test-deps/MAKIMONO
           persist-credentials: false
+      # The original #127 public corpus is a fixed acceptance fixture, not a second checked-in ledger.
+      - name: Checkout canonical concept ledger for chat regressions
+        if: steps.plan.outputs.full == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: myon-bioinformatics/OnTautoLogy
+          ref: dab9c71f650c7a855dc2edaff54c41e4cc758013
+          path: .test-deps/OnTautoLogy
+          persist-credentials: false
+          sparse-checkout: |
+            examples/concepts.jsonl
+          sparse-checkout-cone-mode: false
       # 🌊 The flow lab's Python (tests/test_flow_lab.py reads them here as the page reads media/flow/python.json at deploy;
       # under flow/; --stage builds DRAgoWing's own tool from it too, so the link tests cover that page).
       - name: Checkout FFSS
