@@ -16,7 +16,7 @@ docker-test = ["pytest>=9.1.1", { include-group = "pages" }]
 test = [{ include-group = "docker-test" }, "stagehand>=4.2.1"]
 # 🎥 project_pages.py --record-samples and 🌍 world.py record: the generator, Playwright, Pillow (the GIF encoder) and
 # BrowserTestKit (overlay_collisions for the recorded frames).
-samples = [{ include-group = "pages" }, "browser-test-kit-tools", "playwright>=1.64.0", "pillow>=13.0.0"]
+samples = [{ include-group = "pages" }, "browsertestkit", "playwright>=1.64.0", "pillow>=13.0.0"]
 browser = [{ include-group = "test" }, { include-group = "samples" }]
 
 [tool.uv]
@@ -24,7 +24,7 @@ package = false
 default-groups = ["test"]
 
 [tool.uv.sources]
-browser-test-kit-tools = { git = "https://github.com/myon-bioinformatics/BrowserTestKit", branch = "main" }
+browsertestkit = { git = "https://github.com/myon-bioinformatics/BrowserTestKit", branch = "main" }
 pysaiyanweboo = { git = "https://github.com/myon-bioinformatics/PySaiyanWeBoo", rev = "75adedcf2479dc70d0493a42c2cc2a9dbecec17d" }  # 📌 generator of pswb-assets.lock.json (scripts/project_pages.py pinned_commit)
 md-market = { git = "https://github.com/myon-bioinformatics/markdown", branch = "main" }
 ascii-artist-dev = { git = "https://github.com/myon-bioinformatics/ascii_artist", branch = "main" }

@@ -30,11 +30,6 @@ version = "0.0.0"
 source = { git = "https://github.com/myon-bioinformatics/ascii_artist?branch=main#0d027488571792daeff80eca19fa5efcd5a60362" }
 
 [[package]]
-name = "browser-test-kit-tools"
-version = "0.1.0"
-source = { git = "https://github.com/myon-bioinformatics/BrowserTestKit?branch=main#2e6319380e8879d6df3331b8ca2026a250f6ebf8" }
-
-[[package]]
 name = "browserbase"
 version = "1.24.0"
 source = { registry = "https://pypi.org/simple" }
@@ -50,6 +45,11 @@ sdist = { url = "https://files.pythonhosted.org/packages/ed/81/b498033ff83cd22fb
 wheels = [
     { url = "https://files.pythonhosted.org/packages/70/39/c040ff5c1372f724591d9c081d4c2bb186eabc0d3d0a93d58401a3cbd7c9/browserbase-1.24.0-py3-none-any.whl", hash = "sha256:8693bd00f10ce60186c3071a069b76ace16e3ced8265c6cecd6c0a2c95c2dbfd", size = 179197, upload-time = "2026-11-04T00:18:22.483Z" },
 ]
+
+[[package]]
+name = "browsertestkit"
+version = "0.1.0"
+source = { git = "https://github.com/myon-bioinformatics/BrowserTestKit?branch=main#5362576bc483fb6aab0bf87d32af74efbcaba6a9" }
 
 [[package]]
 name = "certifi"
@@ -229,7 +229,7 @@ default-groups = ["test"]
 [package.dev-dependencies]
 browser = [
     { name = "ascii-artist-dev" },
-    { name = "browser-test-kit-tools" },
+    { name = "browsertestkit" },
     { name = "cli-args-dev" },
     { name = "err-o-roadrunner" },
     { name = "gh-identity-dev" },
@@ -269,7 +269,7 @@ pages = [
 ]
 samples = [
     { name = "ascii-artist-dev" },
-    { name = "browser-test-kit-tools" },
+    { name = "browsertestkit" },
     { name = "cli-args-dev" },
     { name = "err-o-roadrunner" },
     { name = "gh-identity-dev" },
@@ -298,7 +298,7 @@ test = [
 [package.metadata.requires-dev]
 browser = [
     { name = "ascii-artist-dev", git = "https://github.com/myon-bioinformatics/ascii_artist?branch=main" },
-    { name = "browser-test-kit-tools", git = "https://github.com/myon-bioinformatics/BrowserTestKit?branch=main" },
+    { name = "browsertestkit", git = "https://github.com/myon-bioinformatics/BrowserTestKit?branch=main" },
     { name = "cli-args-dev", git = "https://github.com/myon-bioinformatics/cli_args?branch=main" },
     { name = "err-o-roadrunner", git = "https://github.com/myon-bioinformatics/Err-o-RoadRunner?branch=main" },
     { name = "gh-identity-dev", git = "https://github.com/myon-bioinformatics/gh_identity?branch=main" },
@@ -338,7 +338,7 @@ pages = [
 ]
 samples = [
     { name = "ascii-artist-dev", git = "https://github.com/myon-bioinformatics/ascii_artist?branch=main" },
-    { name = "browser-test-kit-tools", git = "https://github.com/myon-bioinformatics/BrowserTestKit?branch=main" },
+    { name = "browsertestkit", git = "https://github.com/myon-bioinformatics/BrowserTestKit?branch=main" },
     { name = "cli-args-dev", git = "https://github.com/myon-bioinformatics/cli_args?branch=main" },
     { name = "err-o-roadrunner", git = "https://github.com/myon-bioinformatics/Err-o-RoadRunner?branch=main" },
     { name = "gh-identity-dev", git = "https://github.com/myon-bioinformatics/gh_identity?branch=main" },
