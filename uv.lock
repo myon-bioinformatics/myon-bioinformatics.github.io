@@ -218,7 +218,7 @@ wheels = [
 [[package]]
 name = "md-market"
 version = "0.0.0"
-source = { git = "https://github.com/myon-bioinformatics/markdown?branch=main#f1f62dfe9fc2bca0ee52ae7db31d3b1206094742" }
+source = { git = "https://github.com/myon-bioinformatics/markdown?branch=main#1836ca70631278bb2478dac4b6e2ee2d0d34c959" }
 
 [[package]]
 name = "myon-bioinformatics-github-io-tests"

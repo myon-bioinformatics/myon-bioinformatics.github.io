@@ -1,4 +1,4 @@
-"""Publish one authored Markdown document through the existing renderer owners."""
+"""The rich Markdown tool: publish one document through the existing renderer owners."""
 from __future__ import annotations
 
 import html
@@ -23,6 +23,11 @@ CSS = """
 #rich-markdown-document .dragowing-figure{max-width:100%;margin:16px 0;overflow-x:auto;border:1px solid var(--ui-border);border-radius:8px}
 #rich-markdown-document .dragowing-figure img{display:block;max-width:none!important}
 #rich-markdown-document math{max-width:100%;overflow-x:auto}
+#rich-markdown-document .rich-markdown-math-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+#rich-markdown-document .rich-markdown-math-grid>.ui-card{min-width:0;margin:0;display:grid;grid-template-rows:auto 1fr auto;gap:.75rem}
+#rich-markdown-document .rich-markdown-math-grid>.ui-card>h3,#rich-markdown-document .rich-markdown-math-grid>.ui-card>p{margin:0}
+#rich-markdown-document .rich-markdown-math-grid math{font-size:1.25rem;align-self:center}
+@media(max-width:560px){#rich-markdown-document .rich-markdown-math-grid{grid-template-columns:minmax(0,1fr)}}
 #rich-markdown-panel .rich-markdown-actions{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin:16px 0}
 #rich-markdown-panel button,#rich-markdown-panel summary,#rich-markdown-download{min-height:44px}
 #rich-markdown-panel summary{cursor:pointer;padding:12px 0}
@@ -56,8 +61,23 @@ def panel(ui):
     drawing = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(drawing)
     source = (ROOT / SOURCE).read_text(encoding="utf-8")
-    fragment = md.markdown_to_html(source, fence_renderers=market.fence_renderers(
-        ascii_artist=aa, dragowing=drawing))
+    renderers = market.fence_renderers(ascii_artist=aa, dragowing=drawing)
+    # This repository authors the containers; Markdown owns their structure and
+    # delegates only the specialist fences. PSWB hosts the resulting HTML.
+    fragment = md.markdown_to_html(source, raw_html=True, fence_renderers=renderers)
+    providers = md.markdown_to_html(
+        '<details markdown="1">\n<summary>この文書を描く部品</summary>\n\n'
+        + md.bullet_list(
+            md.make_link(name, f"https://github.com/myon-bioinformatics/{name}") + "：" + responsibility
+            for name, responsibility in (
+                ("markdown", "本文・表・見出し・補足の構成"),
+                ("ascii_artist", "状態の一覧"),
+                ("DRAgoWing", "関係図・余白・ラベル"),
+                ("PySaiyanWeBoo", "生成済み HTML の組み込み・画面の操作"),
+            )
+        ) + '\n</details>\n',
+        raw_html=True,
+    )
     body = (
         '<main id="rich-markdown-panel">'
         '<div class="rich-markdown-actions">'
@@ -67,12 +87,7 @@ def panel(ui):
         '<article id="rich-markdown-document">' + fragment + '</article>'
         '<details><summary>Markdown 原稿を見る</summary><pre><code id="rich-markdown-source">'
         + html.escape(source) + '</code></pre></details>'
-        '<details><summary>この文書を描く部品</summary><ul>'
-        '<li><a href="https://github.com/myon-bioinformatics/markdown">markdown</a>：本文・表・コードブロック</li>'
-        '<li><a href="https://github.com/myon-bioinformatics/ascii_artist">ascii_artist</a>：状態の一覧</li>'
-        '<li><a href="https://github.com/myon-bioinformatics/DRAgoWing">DRAgoWing</a>：関係図・余白・ラベル</li>'
-        '<li><a href="https://github.com/myon-bioinformatics/PySaiyanWeBoo">PySaiyanWeBoo</a>：カード・数式・画面の合成</li>'
-        '</ul></details></main>'
+        + providers + '</main>'
     )
     page = ui.render_document(title="📝 リッチMarkdown", theme="github-like", trusted_html=body,
                               css=ui.page_fragment_css(fragment) + aa.flow_fragment_css() + CSS)

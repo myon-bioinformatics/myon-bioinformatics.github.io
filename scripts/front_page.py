@@ -25,7 +25,7 @@ _site_url = _services['portfolio']['pages']['url']
 # ./tools/#id); any other leads to a relative, named by its own emoji and words. ``build``: a tool another repository makes, as
 # ``{'repository', 'run', 'page'}`` (run with python in its checkout; ``{out}`` is where it writes its site, else its page is stdout;
 # ``page``, the folder of that site the tool is); it is placed at tools/<id>/ and framed on the screen when it has its own CSP.
-# ``make``: a tool this site makes, the function (scripts/project_pages.py, or ``module:function`` of scripts/module.py) that
+# ``make``: a tool this site makes, the function (scripts/project_pages.py, or ``path/to/module.py:function`` from the repository root) that
 # returns its document, or ``{path: content}``: its one #panel and the files it brings (hash-locked); a maker that takes ``output``
 # is made when the site is built, from what ``record``, the function run at deploy time (``--record``), put there.
 # One card is one tool: its folder, its #panel, 🚪, 🏠 and README's table follow from it. ``words`` are the names in 🌐's other languages. ``from`` names the repositories a card is built from (🧩, plain
@@ -49,7 +49,7 @@ PORTAL = [
  {'title': '📝 リッチMarkdown', 'id': 'rich-markdown',
   'text': '文章・表・関係図・カード・数式を一つの原稿から表示。原稿をコピー・保存して再利用。',
   'words': {'リッチMarkdown': ['Rich Markdown', 'Markdown enrichi', 'Markdown enriquecido', 'Markdown enriquecido', 'ماركداون غني', '富 Markdown', 'Расширенный Markdown', 'Markdown kaya', 'Rich Markdown', 'Markdown tajiri']},
-  'from': ('markdown', 'ascii_artist', 'DRAgoWing', 'PySaiyanWeBoo'), 'make': 'rich_markdown:panel'},
+  'from': ('markdown', 'ascii_artist', 'DRAgoWing', 'PySaiyanWeBoo'), 'make': 'tools/rich_markdown.py:panel'},
  {'title': '🗃️ 形式変換・検証', 'id': 'format-lab',
   'text': 'ファイルや貼った原文を静的検査し、Base64 の復元差分と検証記録を確認。CaChereCyCle の資産は SHA-256 も照合。',
   'words': {'形式変換・検証': ['Format conversion & checks', 'Conversion et vérification de formats', 'Conversión y verificación de formatos', 'Conversão e verificação de formatos', 'تحويل الصيغ والتحقق منها', '格式转换与校验', 'Преобразование и проверка форматов', 'Konversi dan pemeriksaan format', 'Formatumwandlung und Prüfung', 'Ubadilishaji na ukaguzi wa miundo']},
@@ -106,7 +106,7 @@ PORTAL = [
  {'title': '🎵 音楽スタジオ', 'id': 'listen',
   'text': '歌詞・コード進行・曲順を組んで作曲。4 種の試験音を無加工・LPF・HPF・BPF で聴き比べる。',
   'words': {'音楽スタジオ': ['Music studio', 'Studio de musique', 'Estudio de música', 'Estúdio de música', 'استوديو الموسيقى', '音乐工作室', 'Музыкальная студия', 'Studio musik', 'Musikstudio', 'Studio ya muziki']},
-  'from': ('SciSeqInfSuites', 'DRAgoWing', 'PySaiyanWeBoo'), 'make': 'listen_lab:listen_panel'}]
+  'from': ('SciSeqInfSuites', 'DRAgoWing', 'PySaiyanWeBoo'), 'make': 'scripts/listen_lab.py:listen_panel'}]
 PORTAL = [{'links': [('開く →', f"./tools/#{card['id']}")], **card} for card in PORTAL]   # 🔗 開く → its #panel, unless it says
 
 

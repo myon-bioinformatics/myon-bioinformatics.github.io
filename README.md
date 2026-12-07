@@ -390,7 +390,7 @@ uv run --locked --only-group browser python -m pytest tests/test_flow_lab.py -k 
 
 - 計算は `vendor/ssislib`（SciSeqInfSuites）の `wave.sample_wave` と `signal`（固定SHA）です。スペクトルの図は `vendor/dragowing/dragowing.py`（DRAgoWing）の `series_figure` を、`figure_svg` / `write_svg`（`vendor/dragowing/vendor/tools/stdlib_min/plotly_min.py`）で SVG にしたものです。DRAgoWing の `dragowing.py`・`plotly_min.py`・`LICENSE` は `vendor.lock.json` でピンしています。
 - SVG はライト（`spectrum/<id>-light.svg`）とダーク（`spectrum/<id>-dark.svg`）の 2 種です。⚙️ 🎨 でテーマを選んでいれば（`pswb-theme`）、そのテーマの背景が暗いか明るいかで切り替わります。選んでいないとき（JavaScript なしも）は `prefers-color-scheme` に従います。文字・線と背景のコントラスト比は 4.5 以上です。グリッドとゼロ線は描きません。y が `null` のところで線を切ります。
-- WAV・`clips.json`・SVG は git に入れません。カードの `make`（`listen_lab:listen_panel`）が、サイトのビルド（`--output` / `--stage`）のたびに `media/listen/` に置きます。手元では `python scripts/listen_lab.py --output media/listen` で同じものを書けます。Pages のワークフローは、置いたパネルを Chromium で鳴らして確かめます。
+- WAV・`clips.json`・SVG は git に入れません。カードの `make`（`scripts/listen_lab.py:listen_panel`）が、サイトのビルド（`--output` / `--stage`）のたびに `media/listen/` に置きます。手元では `python scripts/listen_lab.py --output media/listen` で同じものを書けます。Pages のワークフローは、置いたパネルを Chromium で鳴らして確かめます。
 
 - 音楽スタジオを開くと Portfolio の作曲画面（`#composition`）が表示されます。「Tone.js で作曲する」で音名・音の長さ・BPMを指定してメロディを再生できます。「🎧 試聴する」を開くと、同じ画面で試験音を聴き比べられます。音符計画・曲順・コードの構成音は Ironmate（`music_plan.mjs` の `audioPlan` / `arrangeSong` / `planSong`）が計算し、再生とタイムラインは PySaiyanWeBoo、入力欄・操作・下書き保存は Portfolio が担当します。Tone.js は作った曲を初めて再生するときに読み込みます。
 

@@ -65,8 +65,12 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
     article = re.search(r'<article[^>]*id="rich-markdown-document"[^>]*>(.*)</article>', panel, re.S)[1]
     for rendered in ('<table', 'ascii-artist-checklist', 'dragowing-figure', 'ui-card', '<math'):
         assert rendered in article, rendered
-    for fence in ('ascii-figure', 'dragowing-figure', 'pswb-blocks', 'mathml'):
+    for fence in ('ascii-figure', 'dragowing-figure', 'mathml'):
         assert f'language-{fence}' not in article, fence
+    assert 'markdown="1"' not in article
+    assert 'class="ui-grid rich-markdown-math-grid"' in article
+    assert article.count("<math ") == 5
+    assert all(f"<h3>{title}</h3>" in article for title in ("分数", "上下添字", "長い数式", "行列"))
     assert 'href="./rich-markdown/source.md"' in panel
     assert (SITE / 'tools/rich-markdown/source.md').read_bytes() == (ROOT / 'docs/rich-markdown.md').read_bytes()
     assert not (SITE / 'tools/rich-markdown/index.html').exists()

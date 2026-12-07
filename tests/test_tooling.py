@@ -321,7 +321,7 @@ def test_refresh_and_cli_output_are_reproducible(tmp_path):
         'pyproject.toml', 'profile.json', 'site.config.json', 'services.json', 'projects.json',
         'api/repos.json', 'docs/weekly-view.md', 'docs/operations.md',                         # 🧭 the operations deck's source
         'scripts/project_pages.py', 'scripts/front_page.py', 'scripts/map_tool.py',
-        'scripts/rich_markdown.py', 'docs/rich-markdown.md',
+        'tools/rich_markdown.py', 'docs/rich-markdown.md',
         'scripts/repo_operations.py',
         'scripts/london-dragon.json', 'scripts/chat.py', 'scripts/publish_composition.py',
         'tools/vendor/lab/mcp_inprocess.py', 'tools/vendor/lab/LICENSE',                    # the chat's required stdlib provider
@@ -516,7 +516,7 @@ if __name__ == "__main__":
 def test_copy_source_copies_only_public_files_verbatim(tmp_path):
     root = tmp_path / 'checkout'
     development = ('AGENTS.md', 'README.md', '.coverage', 'pyproject.toml', 'uv.lock', '.git/HEAD',
-                   '.github/workflows/pages.yml', 'tests/test_sample.py', 'scripts/chat.py',
+                   '.github/workflows/pages.yml', 'tests/test_sample.py', 'scripts/chat.py', 'tools/rich_markdown.py',
                    '_src/tools/panel.js', 'vendor/pillow_min.py', 'tools/vendor/lab/html_snapshot.py', 'tools/vendor/lab/mcp_inprocess.py',
                    'docs/weekly-view.md', 'docs/evidence/scratch.gif', 'api/private.json',
                    'assets/brand/.cache/preview.png', 'tools/niconico/__pycache__/sample.pyc')
