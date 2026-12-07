@@ -121,7 +121,7 @@ Object.defineProperty(navigator, 'clipboard', {value: {
     page.locator('.ui-chrome [data-menu="settings"] > summary').click()
     for selector in ("table", ".ascii-artist-checklist", ".dragowing-figure img", ".ui-card", "math"):
         assert article.locator(selector).count(), selector
-    for fence in ("ascii-figure", "dragowing-figure", "pswb-blocks", "mathml"):
+    for fence in ("ascii-figure", "dragowing-figure", "mathml"):
         assert not article.locator(f"code.language-{fence}").count(), fence
     images = article.locator(".dragowing-figure img")
     page.wait_for_function("""() => [...document.querySelectorAll('#rich-markdown-document .dragowing-figure img')]

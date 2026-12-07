@@ -55,7 +55,6 @@ def panel(ui):
     import ascii_artist as aa
     import markdown as md
     from pswlib import render_market as market
-    from pswlib.html import tag, trusted_html
 
     path = ROOT / "vendor/dragowing/dragowing.py"
     spec = importlib.util.spec_from_file_location("rich_markdown_dragowing", path)
@@ -63,23 +62,22 @@ def panel(ui):
     spec.loader.exec_module(drawing)
     source = (ROOT / SOURCE).read_text(encoding="utf-8")
     renderers = market.fence_renderers(ascii_artist=aa, dragowing=drawing)
-
-    def render(text):
-        return md.markdown_to_html(text, fence_renderers=renderers)
-
-    # One authored Markdown source; the Markdown provider owns heading extraction.
-    # Only this publication's final example section is arranged as PSWB cards.
-    section = md.extract_section(source, "数式の表示例", level=2)
-    if not section or section not in source:
-        raise ValueError("missing authored math examples")
-    prefix, _, suffix = source.partition(section)
-    parts = md.split_sections(section)
-    if len(parts) != 5 or any(part["level"] != 3 for part in parts[1:]):
-        raise ValueError("expected four math example subsections")
-    cards = tag("div", *(trusted_html(ui.card(trusted_html=render(part["content"])))
-                         for part in parts[1:]),
-                attrs={"class": "ui-grid rich-markdown-math-grid"})
-    fragment = render(prefix) + render(parts[0]["content"]) + cards + render(suffix)
+    # This repository authors the containers; Markdown owns their structure and
+    # delegates only the specialist fences. PSWB hosts the resulting HTML.
+    fragment = md.markdown_to_html(source, raw_html=True, fence_renderers=renderers)
+    providers = md.markdown_to_html(
+        '<details markdown="1">\n<summary>この文書を描く部品</summary>\n\n'
+        + md.bullet_list(
+            md.make_link(name, f"https://github.com/myon-bioinformatics/{name}") + "：" + responsibility
+            for name, responsibility in (
+                ("markdown", "本文・表・見出し・補足の構成"),
+                ("ascii_artist", "状態の一覧"),
+                ("DRAgoWing", "関係図・余白・ラベル"),
+                ("PySaiyanWeBoo", "生成済み HTML の組み込み・画面の操作"),
+            )
+        ) + '\n</details>\n',
+        raw_html=True,
+    )
     body = (
         '<main id="rich-markdown-panel">'
         '<div class="rich-markdown-actions">'
@@ -89,12 +87,7 @@ def panel(ui):
         '<article id="rich-markdown-document">' + fragment + '</article>'
         '<details><summary>Markdown 原稿を見る</summary><pre><code id="rich-markdown-source">'
         + html.escape(source) + '</code></pre></details>'
-        '<details><summary>この文書を描く部品</summary><ul>'
-        '<li><a href="https://github.com/myon-bioinformatics/markdown">markdown</a>：本文・表・コードブロック</li>'
-        '<li><a href="https://github.com/myon-bioinformatics/ascii_artist">ascii_artist</a>：状態の一覧</li>'
-        '<li><a href="https://github.com/myon-bioinformatics/DRAgoWing">DRAgoWing</a>：関係図・余白・ラベル</li>'
-        '<li><a href="https://github.com/myon-bioinformatics/PySaiyanWeBoo">PySaiyanWeBoo</a>：カード・数式・画面の合成</li>'
-        '</ul></details></main>'
+        + providers + '</main>'
     )
     page = ui.render_document(title="📝 リッチMarkdown", theme="github-like", trusted_html=body,
                               css=ui.page_fragment_css(fragment) + aa.flow_fragment_css() + CSS)

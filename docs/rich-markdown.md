@@ -55,14 +55,17 @@
 | 関係 | 節点・辺・余白 | ラベル付きの図 |
 | 補足 | 見出し・説明 | カード |
 
-```pswb-blocks
-[
-  {"type": "card", "title": "原稿を持ち運ぶ", "text": "文章と図の入力を、一つの Markdown ファイルで保存できます。"},
-  {"type": "details", "summary": "表示に対応していない場所では？", "blocks": [
-    {"type": "text", "text": "通常の Markdown ビューアーでは、図やカードの入力がコードとして読めます。この画面では対応する描画部品が表示に変換します。"}
-  ]}
-]
-```
+<article class="ui-card" markdown="1">
+
+### 原稿を持ち運ぶ
+
+文章と図の入力を、一つの Markdown ファイルで保存できます。
+
+</article>
+
+:::details 表示に対応していない場所では？
+通常の Markdown ビューアーでは、図や数式の入力がコードとして読めます。この画面では対応する描画部品が表示に変換します。
+:::
 
 ## 数式を添える
 
@@ -76,6 +79,10 @@
 
 分数・上下添字・長い数式・行列を同じネイティブMathMLで表示します。幅の狭い画面では縦に並べます。以下は表示検査用の例であり、CIの実測結果ではありません。
 
+<div class="ui-grid rich-markdown-math-grid" markdown="1">
+
+<article class="ui-card" markdown="1">
+
 ### 分数
 
 ```mathml
@@ -83,6 +90,10 @@
 ```
 
 分子と分母の位置関係、文字の重なりを確認する例です。
+
+</article>
+
+<article class="ui-card" markdown="1">
 
 ### 上下添字
 
@@ -92,6 +103,10 @@
 
 添字の文字寸法と、基準文字に対する上下の配置を確認する例です。
 
+</article>
+
+<article class="ui-card" markdown="1">
+
 ### 長い数式
 
 ```mathml
@@ -100,6 +115,10 @@
 
 式を縮小せず、式の領域内を横にスクロールして両端まで読みます。
 
+</article>
+
+<article class="ui-card" markdown="1">
+
 ### 行列
 
 ```mathml
@@ -107,3 +126,7 @@
 ```
 
 セルの順序・行列の配置・重なりを確認する例です。
+
+</article>
+
+</div>
