@@ -178,6 +178,18 @@ jobs:
       - name: Require the Slide Studio in the Pages artifact
         run: python3 -S -m scripts.ci_checks pages-require-slide-studio
 
+      - name: Fetch the Meiryo checker (BrowserTestKit, stdlib only)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: myon-bioinformatics/BrowserTestKit
+          ref: main
+          path: .test-deps/btk-font
+          sparse-checkout: btklib/check_font_family.py
+          persist-credentials: false
+
+      - name: 🔤 Every page and Plotly figure asks for Meiryo first
+        run: python3 -S .test-deps/btk-font/btklib/check_font_family.py _site
+
       - name: Check out the canonical browser-module builder
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
