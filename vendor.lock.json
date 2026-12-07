@@ -2,7 +2,7 @@
   "schema": "vendor-lock/1",
   "files": [
     {
-      "repository": "myon-bioinformatics/mcp-toolcall-lab",
+      "repository": "myon-bioinformatics/MAKIMONO",
       "ref": "main",
       "commit": "c6564b7e8ebcc32554192dc02816abdc65c75cd0",
       "source": "LICENSE",
@@ -11,10 +11,10 @@
       "sha256": "15f66204c4a6a1ce0c94f0ed4319ff9400f872e85fd32c95f21695c2f231af59"
     },
     {
-      "repository": "myon-bioinformatics/mcp-toolcall-lab",
+      "repository": "myon-bioinformatics/MAKIMONO",
       "ref": "main",
       "commit": "c6564b7e8ebcc32554192dc02816abdc65c75cd0",
-      "source": "src/mcp_toolcall_lab/adapters/html_snapshot.py",
+      "source": "src/makimono/adapters/html_snapshot.py",
       "destination": "tools/vendor/lab/html_snapshot.py",
       "blob_sha": "8ea89374903b4dfd4eda12a88ed40afc96253187",
       "sha256": "024067808c11363321fccd71c46fec766a6cfe99315716e744ecb935c8a18c42"
@@ -173,19 +173,19 @@
       "sha256": "15f66204c4a6a1ce0c94f0ed4319ff9400f872e85fd32c95f21695c2f231af59"
     },
     {
-      "repository": "myon-bioinformatics/mcp-toolcall-lab",
-      "ref": "c6564b7e8ebcc32554192dc02816abdc65c75cd0",
-      "commit": "c6564b7e8ebcc32554192dc02816abdc65c75cd0",
-      "source": "src/mcp_toolcall_lab/mcp_inprocess.py",
+      "repository": "myon-bioinformatics/MAKIMONO",
+      "ref": "fcbabd06a3aff4f2294574fbebcccfbbe8442e6e",
+      "commit": "fcbabd06a3aff4f2294574fbebcccfbbe8442e6e",
+      "source": "src/makimono/mcp_inprocess.py",
       "destination": "tools/vendor/lab/mcp_inprocess.py",
-      "blob_sha": "8fb132875560183d25b14b66f43c441502bc5fbf",
-      "sha256": "72c648300bd0f9586ac498c7d5fd7d4edde207eb2aa98f335a0c9ac464dbee37"
+      "blob_sha": "939eaca2afab70b27feb443703853f9e1105cd67",
+      "sha256": "9990517e655ce48687bec37c6dca88c5456253424e3dd93bfa00d4e27eb29833"
     },
     {
-      "repository": "myon-bioinformatics/mcp-toolcall-lab",
+      "repository": "myon-bioinformatics/MAKIMONO",
       "ref": "c6564b7e8ebcc32554192dc02816abdc65c75cd0",
       "commit": "c6564b7e8ebcc32554192dc02816abdc65c75cd0",
-      "source": "src/mcp_toolcall_lab/wave_lab.py",
+      "source": "src/makimono/wave_lab.py",
       "destination": "tools/vendor/lab/wave_lab.py",
       "blob_sha": "0ef08da03a89989763ecb0d8a0cdd5d01f69644e",
       "sha256": "cc53521846203dba43ee6db5f9590b7470127960367e65fe61038f0d299598c3"

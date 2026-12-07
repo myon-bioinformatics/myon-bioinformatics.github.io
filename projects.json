@@ -163,8 +163,8 @@
     ]
   },
   {
-    "name": "mcp-toolcall-lab",
-    "desc": "Reproducible experiments on how LLMs discover and call MCP tools: a FastMCP server with deterministic mock tools, Open WebUI and LibreChat as clients under test, protocol tests and an anti-pattern catalog.",
+    "name": "MAKIMONO",
+    "desc": "Cross-runtime capability integration. Summon the tools you need.",
     "topics": [
       "llm",
       "mcp",

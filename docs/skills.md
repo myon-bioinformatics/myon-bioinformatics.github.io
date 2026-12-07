@@ -26,11 +26,11 @@ Domain と Tools & Infra は自己評価です（経験に基づく）。Languag
 | --- | ---: | ---: |
 | Python | 26,235,991 | 30 |
 | Node.js (JavaScript) | 500,501 | 8 |
-| TypeScript | 79,007 | 2（mcp-toolcall-lab の deploy、BrowserTestKit の Playwright 試験） |
+| TypeScript | 79,007 | 2（MAKIMONO の deploy、BrowserTestKit の Playwright 試験） |
 | Bash (Shell) | 12,707 | 2 |
 | Go | 0 | 0 |
 | HTML（数えるだけ） | 5,151,974 | 7（96% は Aoi の 44 ファイル） |
-| CSS（数えるだけ） | 1,755 | 2（mcp-toolcall-lab、OnTautoLogy） |
+| CSS（数えるだけ） | 1,755 | 2（MAKIMONO、OnTautoLogy） |
 
 HTML と CSS は Skills のバーに入れません。画面は PySaiyanWeBoo を通して Python から組むので、HTML・CSS・JS は「書いた量」より「ファイルが増えていないか」を見ます（下のファイル数）。
 
@@ -63,7 +63,7 @@ HTML と CSS は Skills のバーに入れません。画面は PySaiyanWeBoo �
 | TypeScript | 60 | 59.4 × 0.75 → 45 | 45 |
 | Go | 65 | 残差 | 35 |
 
-TypeScript の現行 79 KB のうち約 52 KB は mcp-toolcall-lab の deploy、約 27 KB は BrowserTestKit の試験です。主言語として触っている分量ではない、という自己評価と一致します。Go の公開現行バイトは 0 です。
+TypeScript の現行 79 KB のうち約 52 KB は MAKIMONO の deploy、約 27 KB は BrowserTestKit の試験です。主言語として触っている分量ではない、という自己評価と一致します。Go の公開現行バイトは 0 です。
 
 Tools の Flutter / Dart は、この Languages の再計算対象ではありません。Dart の Linguist バイトはほぼアーカイブ済みリポジトリにあります。
 

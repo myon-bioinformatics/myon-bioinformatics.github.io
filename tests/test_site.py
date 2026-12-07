@@ -1649,12 +1649,19 @@ def test_fixture_oracles_are_explicit():
 
 def test_lab_ref_is_main_for_both_ci_jobs():
     """🔌 ci.yml's static and browser jobs check out lab main: the code the chat's MCP server runs in the tests."""
-    refs = re.findall(r'repository: myon-bioinformatics/mcp-toolcall-lab\n\s+ref: (\S+)', (ROOT / '.github/workflows/ci.yml').read_text())
+    refs = re.findall(r'repository: myon-bioinformatics/MAKIMONO\n\s+ref: (\S+)', (ROOT / '.github/workflows/ci.yml').read_text())
     assert refs == ["main", "main"], refs
-    assert 'mcp-toolcall-lab' not in (ROOT / '.github/workflows/html-import.yml').read_text()     # 🐳 the Docker contract builds no lab
+    assert 'MAKIMONO' not in (ROOT / '.github/workflows/html-import.yml').read_text()     # 🐳 the Docker contract builds no lab
 
 
 CHAT = PAGES._chat()
+
+
+def test_server_info_version_is_the_recorded_makimono_commit():
+    """💬 The chat's MCP server reports the short commit recorded for the MAKIMONO repository, and '-' when it has none."""
+    assert CHAT._server_info({'commits': {'MAKIMONO': 'a1b2c3d4e5'}}) == {'name': 'myon-bioinformatics chat', 'version': 'a1b2c3d'}
+    assert CHAT._server_info({'commits': {'mcp-toolcall-lab': 'a1b2c3d4e5'}})['version'] == '-'
+    assert CHAT._server_info(None)['version'] == '-'
 
 
 @pytest.mark.parametrize(('layout', 'preload'), [
@@ -1741,8 +1748,8 @@ def _chat_fetch(url):
     return CHAT_RAW[f'{name}/{rest.split("/", 1)[1]}']
 
 
-LAB_CHECKOUT = ROOT / '.test-deps' / 'mcp-toolcall-lab'     # 🔌 where CI checks the lab out (ci.yml pins the commit)
-needs_lab = pytest.mark.skipif(not (LAB_CHECKOUT / '.git').exists(), reason='🔌 needs the mcp-toolcall-lab checkout CI makes in .test-deps')
+LAB_CHECKOUT = ROOT / '.test-deps' / 'MAKIMONO'     # 🔌 where CI checks the lab out (ci.yml pins the commit)
+needs_lab = pytest.mark.skipif(not (LAB_CHECKOUT / '.git').exists(), reason='🔌 needs the MAKIMONO checkout CI makes in .test-deps')
 
 
 def _lab_fetch(url):
@@ -1768,7 +1775,7 @@ def mcp_session(monkeypatch):
 
 def test_chat_local_tools_use_shared_session_when_optional_lab_cannot_load(mcp_session, monkeypatch):
     """Missing readers leave local tools callable through the same protocol and argument checks."""
-    monkeypatch.setitem(sys.modules, 'mcp_toolcall_lab.jev_router', None)
+    monkeypatch.setitem(sys.modules, 'makimono.jev_router', None)
     monkeypatch.setitem(CHAT._STATE, 'test_report', None)
     fetched, ran = [], []
 
@@ -2134,7 +2141,7 @@ def test_chat_mcp_command_lists_calls_and_logs(mcp_session, monkeypatch):
     assert 'initialize 1 · notifications/initialized 1 · tools/list 1 · tools/call 5' in log and '✅ 1 · ⚠️ 1 · ❌ 3' in log, log
     assert '```jsonl\n{"event": "mcp/' in log and log.count('\n{"event"') == 8                # 🧾 the last 8 rows
     monkeypatch.setitem(CHAT._STATE, 'lab', False)                        # ⏸ no lab: this chat's own tools
-    assert '`fetch_pokemon`' not in say('/mcp') and '⏸ mcp-toolcall-lab の追加ツールを読めない' in say('/mcp') and '`onto`' in say('/mcp')
+    assert '`fetch_pokemon`' not in say('/mcp') and '⏸ MAKIMONO の追加ツールを読めない' in say('/mcp') and '`onto`' in say('/mcp')
 
 
 WORDS = {   # 🗣️ /mcp in words → the tool and its arguments (🏷️ named, ⚖️ Jev, 🧩 a shaped argument)
@@ -2305,10 +2312,10 @@ def test_chat_record_indexes_every_repository_and_the_page_runs_the_pinned_modul
 
     root = tmp_path / 'root'
     (root / 'api').mkdir(parents=True)
-    names = ('TalkCompress', 'mcp-toolcall-lab', 'onto', 'Empty', 'BrokenHead', 'BrokenTree', 'InvalidTree')
+    names = ('TalkCompress', 'MAKIMONO', 'onto', 'Empty', 'BrokenHead', 'BrokenTree', 'InvalidTree')
     (root / 'api/repos.json').write_text(json.dumps({'repos': [{'name': n, **({'description': '', 'readmeSummary': '📘 [Guide](https://x.test/)  for  ' + 'x' * 200} if n == 'onto' else {})} for n in names] + [{'name': 'Old', 'archived': True}]}))
     trees = {'onto': [('docs/graph.json', 120), ('README.md', 9)], 'TalkCompress': [('x.jsonl', 3)],
-             'mcp-toolcall-lab': [('fixtures/prompt_experiments/a.json', 50), ('fixtures/other.json', 2)], 'Empty': []}
+             'MAKIMONO': [('fixtures/prompt_experiments/a.json', 50), ('fixtures/other.json', 2)], 'Empty': []}
     requests = []
 
     def head(repository):
@@ -2342,15 +2349,15 @@ def test_chat_record_indexes_every_repository_and_the_page_runs_the_pinned_modul
     lines = PAGES.record_chat(tmp_path / 'site', root, head=head, raw=raw)
     assert requests == [(name, phase) for name in names if name != 'BrokenHead'
                         for phase in ('commit', 'tree')]
-    assert lines == ['💬 4 repositories · 4 JSON/JSONL · 🔌 mcp-toolcall-lab ✅ eeeeeee · 🗂 TalkCompress ✅ eeeeeee', '⚠️ onto: truncated_tree',
+    assert lines == ['💬 4 repositories · 4 JSON/JSONL · 🔌 MAKIMONO ✅ eeeeeee · 🗂 TalkCompress ✅ eeeeeee', '⚠️ onto: truncated_tree',
                      '⏸ BrokenHead: OSError', '⏸ BrokenTree: Error', '⏸ InvalidTree: Error']
     index = json.loads((tmp_path / 'site/media/chat/index.json').read_text())
-    assert [row[:2] for row in index['files']] == [['TalkCompress', 'x.jsonl'], ['mcp-toolcall-lab', 'fixtures/other.json'],
-                                                   ['mcp-toolcall-lab', 'fixtures/prompt_experiments/a.json'], ['onto', 'docs/graph.json']]
+    assert [row[:2] for row in index['files']] == [['TalkCompress', 'x.jsonl'], ['MAKIMONO', 'fixtures/other.json'],
+                                                   ['MAKIMONO', 'fixtures/prompt_experiments/a.json'], ['onto', 'docs/graph.json']]
     assert 'tools' not in index and set(index['commits']) == set(names[:4])
     lab = tmp_path / 'site/media/chat/lab'                                  # 🔌 the code the page's MCP server runs, at that commit
     assert sorted(str(f.relative_to(lab)) for f in lab.rglob('*') if f.is_file()) == sorted(CHAT.LAB)
-    assert (lab / 'src/mcp_toolcall_lab/jev_router.py').read_text() == '# src/mcp_toolcall_lab/jev_router.py'
+    assert (lab / 'src/makimono/jev_router.py').read_text() == '# src/makimono/jev_router.py'
     assert index['repos'] == {'onto': ('📘 Guide for ' + 'x' * 200)[:159] + '…'}           # 🤖 README summaries for /ask, links as their text
     assert index['scan_errors'] == {'onto': 'truncated_tree', 'BrokenHead': 'unavailable', 'BrokenTree': 'unavailable',
                                     'InvalidTree': 'unavailable'}

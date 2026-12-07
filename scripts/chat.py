@@ -7,13 +7,13 @@ ontautology.py (🧬 /onto, 🎯 /guess), olnm.py (🧷 /olnm) and Err-o-RoadRun
 resolved in uv.lock for pyproject.toml's pages group. The pinned ``mcp_inprocess.py`` provides the local MCP session; optional Wikipedia tools,
 PokéAPI readers and Jev routing are loaded from the lab commit the index recorded. What it knows about the other repositories is ``media/chat/index.json``,
 written at deploy time by ``project_pages.py --record`` (the chat card's ``record``): every JSON / JSONL file of every active repository at its
-commit, and the mcp-toolcall-lab code the MCP server runs. TalkCompress's shorthand compressor is fetched on first use.
+commit, and the MAKIMONO code the MCP server runs. TalkCompress's shorthand compressor is fetched on first use.
 
 ``respond(text)`` → Markdown, ``reply_html(text)`` → HTML (markdown.py escapes raw HTML), ``configure(index, base)``
 for the page. 🔌 ``mcp_rpc`` is an MCP server in the page (JSON-RPC 2.0: initialize, ping, tools/list, tools/call); /mcp and 🤖 /ask
 are its clients. A tool wraps an API (the lab's readers; the page fetches the keyless ones itself) and shapes what it reads: Markdown
 for people and the model, and the record itself as ``structuredContent``, whether a model reads it or not. /ask: ``ask_messages`` (the context, and ⚖️ Jev's choice of the tools to offer), ``ask_tools`` (those tools, from
-tools/list) and ``ask_call`` (one call: offered, then the server's check of its arguments — mcp-toolcall-lab's rule). Every
+tools/list) and ``ask_call`` (one call: offered, then the server's check of its arguments — MAKIMONO's rule). Every
 message and decision joins the 🧾 trace (``/mcp log``, JSONL). Every command is a cli_args subparser, so a typo gets "maybe you meant".
 """
 from __future__ import annotations
@@ -72,7 +72,7 @@ COMMANDS = {
     'flow': ('🔀', 'A > B > C', '流れ図を ASCII と Mermaid に（A, B > C で合流）', ('/flow 入力, 履歴 > 圧縮 > 出力',)),
     'compress': ('🗂', 'TEXT', '会話を短く（TalkCompress の略語・合意台帳）と、LLM 出力の整理（markdown.py）',
                  ('/compress As soon as possible, please send me the report. Thank you very much!',)),
-    'mcp': ('🔌', '[言葉 | TOOL 値 | TOOL {JSON} | log]', 'ページの中の MCP サーバーと話す（tools/list・tools/call。mcp-toolcall-lab の Wikipedia・PokéAPI、'
+    'mcp': ('🔌', '[言葉 | TOOL 値 | TOOL {JSON} | log]', 'ページの中の MCP サーバーと話す（tools/list・tools/call。MAKIMONO の Wikipedia・PokéAPI、'
                                         'キー不要の 🔗 oEmbed（YouTube・Vimeo・SoundCloud・Spotify など URL の形で）・🕸️ Wikidata・🧬 UniProt・🐙 GitHub、このチャットの find・show・onto。'
                                         '結果は Markdown と structuredContent）。log は JSON-RPC と ⚖️ Jev の判定の記録（JSONL）',
             ('/mcp', '/mcp ditto のポケモン', '/mcp https://youtu.be/dQw4w9WgXcQ の題名', '/mcp Q6607 って何', '/mcp wikidata ギター',
@@ -106,9 +106,9 @@ CHAT_TOOLS = {
     'onto': ('オントロジーの台帳で概念を定義する（属と種差、似たもの）', {'word': {'type': 'string', 'description': '概念の名前'}}, ['word']),
 }
 ASK_CALLS, ASK_RESULT = 2, 600   # 🔧 calls per question, characters of a result the model reads (the context is 2048 tokens)
-# 🔌 mcp-toolcall-lab's code the page's MCP server runs, in the repository's layout (record_chat copies it at the lab's commit into
+# 🔌 MAKIMONO's code the page's MCP server runs, in the repository's layout (record_chat copies it at the lab's commit into
 # media/chat/lab/): its Wikipedia tools with their FastMCP catalog, its PokéAPI reader, its keyless API readers and Jev's router.
-LAB = tuple(f'src/mcp_toolcall_lab/{name}' for name in (
+LAB = tuple(f'src/makimono/{name}' for name in (
     '__init__.py', 'catalog.py', 'wikipedia_tool.py', 'pixiv_dictionary_tool.py', 'pixiv_markup_normalize.py', 'markdown_lib.py', 'vendor_support.py',
     'jev_router.py', 'jev_backend.py', 'jev_shim.py', 'jev_typesafe.py', 'record.py', 'mcp_inprocess.py', 'fixture_selection.py', 'mock/__init__.py', 'mock/common.py',
     'adapters/__init__.py', 'adapters/pokeapi.py', 'adapters/keyless.py')) + (
@@ -298,24 +298,24 @@ def compress_reply(text: str, fetch=None, base: str | None = None, commit: str |
 
 
 def _lab(fetch=None, base: str | None = None):
-    """🔌 mcp-toolcall-lab's modules (``LAB``): importable (a checkout's src/ on sys.path, ``--lab``) or fetched from ``base``lab/ (all
+    """🔌 MAKIMONO's modules (``LAB``): importable (a checkout's src/ on sys.path, ``--lab``) or fetched from ``base``lab/ (all
     files first); False when neither works (not recorded, offline). Its Wikipedia tool reads MediaWiki through ``_STATE['get']``
     (in the page the browser's XMLHttpRequest, with ``origin=*`` for CORS, in place of urllib); the rest runs as the lab wrote it."""
     if _STATE['lab'] is None:
         try:
             try:
-                import mcp_toolcall_lab.jev_router  # noqa: F401
+                import makimono.jev_router  # noqa: F401
             except ImportError:
                 get, base = fetch or _STATE['fetch'] or _fetch, _STATE['base'] if base is None else base
                 texts = {name: get(f'{base}lab/{name}') for name in LAB}
-                root = Path(tempfile.gettempdir()) / 'mcp-toolcall-lab'
+                root = Path(tempfile.gettempdir()) / 'MAKIMONO'
                 for name, text in texts.items():
                     (root / name).parent.mkdir(parents=True, exist_ok=True)
                     (root / name).write_text(text, encoding='utf-8')
                 sys.path.insert(0, str(root / 'src'))
-            from mcp_toolcall_lab.mcp_inprocess import browser_tools
-            from mcp_toolcall_lab.adapters import keyless
-            from mcp_toolcall_lab.jev_backend import KeywordBackend
+            from makimono.mcp_inprocess import browser_tools
+            from makimono.adapters import keyless
+            from makimono.jev_backend import KeywordBackend
             def get(url: str) -> str:
                 return (_STATE.get('get') or _STATE['fetch'] or _fetch)(url)
 
@@ -406,7 +406,7 @@ TRACE_ROWS = 400   # 🧾 the trace keeps its last rows
 
 
 def _server_info(index: dict | None) -> dict[str, str]:
-    version = ((index or {}).get('commits', {}).get('mcp-toolcall-lab') or '-')[:7]
+    version = ((index or {}).get('commits', {}).get('MAKIMONO') or '-')[:7]
     return {'name': 'myon-bioinformatics chat', 'version': version}
 
 
@@ -452,7 +452,7 @@ def mcp_reply(text: str, index: dict | None, fetch=None) -> str:
         rows = [[f'`{t["name"]}`', family.get(t['name'], '—'), ', '.join(t['inputSchema'].get('required', [])) or '—', _cell(t['description'])]
                 for t in listed]
         return ('## 🔌 ページの中の MCP サーバー（tools/list）\n\n' + md.table(['道具', '⚖️ Jev', '必須', '説明'], rows).strip()
-                + ('' if _lab(fetch) else '\n\n⏸ mcp-toolcall-lab の追加ツールを読めない（このビルドは記録していないか、オフライン）')
+                + ('' if _lab(fetch) else '\n\n⏸ MAKIMONO の追加ツールを読めない（このビルドは記録していないか、オフライン）')
                 + '\n\n🗣️ `/mcp ditto のポケモン`・`/mcp 道具 値`（key=値 も、JSON も）で tools/call、`/mcp log` で記録（JSONL）')
     tools, said = server_tools(fetch), []
     if name in tools or '_' in name or raw.lstrip().startswith('{'):   # 🔧 a tool's name (or a typo of one), then its arguments
@@ -1205,7 +1205,7 @@ def main(argv=None) -> int:
     cli.add_argument('message', nargs='+', help='the message, e.g. "/flow a > b"')
     cli.add_argument('--index', type=Path, help='a recorded media/chat/index.json (for /find, /show, /mcp)')
     cli.add_argument('--talkcompress', type=Path, help='a TalkCompress checkout (for /compress)')
-    cli.add_argument('--lab', type=Path, help='an mcp-toolcall-lab checkout (for /mcp and the tools of /ask)')
+    cli.add_argument('--lab', type=Path, help='an MAKIMONO checkout (for /mcp and the tools of /ask)')
     cli.add_argument('--html', action='store_true', help='print the HTML the page shows')
     args = cli.parse_args(argv)
     if args.talkcompress:

@@ -6690,7 +6690,7 @@ SCHOOL_LESSONS = {
         {"repo": "gh_identity / cli_args", "prompt": "gh_identity や cli_args が支えている開発基盤の特徴は？",
          "choices": ["再利用可能な認証・CLI引数パーサの安全で明快な扱い", "ブラウザ拡張の広告ブロック", "OSカーネルのスケジューラ改造"], "correct": 0,
          "explanation": "CLIツール間で共通する引数検証やGitHubアイデンティティ判定を小さな責務で安全に共有しています。"},
-        {"repo": "mcp-toolcall-lab", "prompt": "mcp-toolcall-lab で検証・実験されている技術領域はどれ？",
+        {"repo": "MAKIMONO", "prompt": "MAKIMONO で検証・実験されている技術領域はどれ？",
          "choices": ["Model Context Protocol（MCP）のツール呼び出し設計と検証", "WebGLのシェーダー最適化", "ブロックチェーンのマイニング"], "correct": 0,
          "explanation": "エージェントやLLMからのツール呼び出し契約・挙動を体系的に試すための実験ラボです。"},
         {"repo": "FluidFullSpeedSimulation", "prompt": "ポートフォリオ内の『流れの実験室』（FluidFullSpeedSimulation / DRAgoWing）の可視化テーマは？",
