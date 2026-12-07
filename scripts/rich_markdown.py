@@ -23,6 +23,11 @@ CSS = """
 #rich-markdown-document .dragowing-figure{max-width:100%;margin:16px 0;overflow-x:auto;border:1px solid var(--ui-border);border-radius:8px}
 #rich-markdown-document .dragowing-figure img{display:block;max-width:none!important}
 #rich-markdown-document math{max-width:100%;overflow-x:auto}
+#rich-markdown-document .rich-markdown-math-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+#rich-markdown-document .rich-markdown-math-grid>.ui-card{min-width:0;margin:0;display:grid;grid-template-rows:auto 1fr auto;gap:.75rem}
+#rich-markdown-document .rich-markdown-math-grid>.ui-card>h3,#rich-markdown-document .rich-markdown-math-grid>.ui-card>p{margin:0}
+#rich-markdown-document .rich-markdown-math-grid math{font-size:1.25rem;align-self:center}
+@media(max-width:560px){#rich-markdown-document .rich-markdown-math-grid{grid-template-columns:minmax(0,1fr)}}
 #rich-markdown-panel .rich-markdown-actions{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin:16px 0}
 #rich-markdown-panel button,#rich-markdown-panel summary,#rich-markdown-download{min-height:44px}
 #rich-markdown-panel summary{cursor:pointer;padding:12px 0}
@@ -50,14 +55,31 @@ def panel(ui):
     import ascii_artist as aa
     import markdown as md
     from pswlib import render_market as market
+    from pswlib.html import tag, trusted_html
 
     path = ROOT / "vendor/dragowing/dragowing.py"
     spec = importlib.util.spec_from_file_location("rich_markdown_dragowing", path)
     drawing = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(drawing)
     source = (ROOT / SOURCE).read_text(encoding="utf-8")
-    fragment = md.markdown_to_html(source, fence_renderers=market.fence_renderers(
-        ascii_artist=aa, dragowing=drawing))
+    renderers = market.fence_renderers(ascii_artist=aa, dragowing=drawing)
+
+    def render(text):
+        return md.markdown_to_html(text, fence_renderers=renderers)
+
+    # One authored Markdown source; the Markdown provider owns heading extraction.
+    # Only this publication's final example section is arranged as PSWB cards.
+    section = md.extract_section(source, "数式の表示例", level=2)
+    if not section or section not in source:
+        raise ValueError("missing authored math examples")
+    prefix, _, suffix = source.partition(section)
+    parts = md.split_sections(section)
+    if len(parts) != 5 or any(part["level"] != 3 for part in parts[1:]):
+        raise ValueError("expected four math example subsections")
+    cards = tag("div", *(trusted_html(ui.card(trusted_html=render(part["content"])))
+                         for part in parts[1:]),
+                attrs={"class": "ui-grid rich-markdown-math-grid"})
+    fragment = render(prefix) + render(parts[0]["content"]) + cards + render(suffix)
     body = (
         '<main id="rich-markdown-panel">'
         '<div class="rich-markdown-actions">'

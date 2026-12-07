@@ -138,6 +138,103 @@ Object.defineProperty(navigator, 'clipboard', {value: {
                 assert float(node.attrib["font-size"]) >= 12
     assert found_label
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+    # Real composed cards: the math itself stays native and the host owns only layout.
+    from btklib.platform_adapter import contains_box, layout_checkpoint
+
+    grid = article.locator(".rich-markdown-math-grid")
+    cards = grid.locator(":scope > .ui-card")
+    assert cards.count() == 4
+    assert cards.locator("h3").all_text_contents() == ["分数", "上下添字", "長い数式", "行列"]
+    assert cards.locator("math").count() == 4
+    assert article.locator("math").count() == 5  # retain the original cycle-count formula
+    page.evaluate("document.fonts.ready")
+    columns = grid.evaluate("e => getComputedStyle(e).gridTemplateColumns.split(' ').length")
+    assert columns == (1 if width == 320 else 2)
+    boxes = [card.bounding_box() for card in cards.all()]
+    for box in boxes:
+        assert box and box["width"] > 0 and box["x"] >= -1
+        assert box["x"] + box["width"] <= width + 1, box
+    if width == 320:
+        assert all(a["y"] + a["height"] <= b["y"] + 1 for a, b in zip(boxes, boxes[1:]))
+    else:
+        assert all(boxes[i]["x"] + boxes[i]["width"] <= boxes[i+1]["x"] + 1 for i in (0, 2))
+        assert all(boxes[i]["y"] + boxes[i]["height"] <= boxes[i+2]["y"] + 1 for i in (0, 1))
+
+    for index in (0, 1, 3):
+        formula = cards.nth(index).locator("math")
+        formula.scroll_into_view_if_needed()
+        assert formula.evaluate("e => e.namespaceURI") == "http://www.w3.org/1998/Math/MathML"
+        outer = formula.bounding_box()
+        tokens = formula.locator("mi,mn,mo,mtext").evaluate_all(r"""elements => elements.map(e => {
+            const r = e.getBoundingClientRect();
+            return {text:e.textContent, font:parseFloat(getComputedStyle(e).fontSize),
+                    script:!!e.closest('msub > :nth-child(2), msup > :nth-child(2)'),
+                    box:{x:r.x,y:r.y,width:r.width,height:r.height}};
+        })""")
+        assert tokens
+        for token in tokens:
+            assert token["font"] >= (9 if token["script"] else 12), token
+            assert contains_box(outer, token["box"], tolerance=1), token
+    fraction = cards.nth(0).locator("mfrac")
+    numerator, denominator = [node.bounding_box() for node in fraction.locator(":scope > *").all()]
+    assert numerator["y"] + numerator["height"] <= denominator["y"] + 1
+    for selector, sign in (("msub", 1), ("msup", -1)):
+        base, script = [node.bounding_box() for node in cards.nth(1).locator(selector + " > *").all()]
+        assert sign * ((script["y"] + script["height"]/2) - (base["y"] + base["height"]/2)) > 0
+
+    matrix = cards.nth(3).locator("math")
+    assert matrix.locator("mtd").all_text_contents() == list("123456")
+    matrix.scroll_into_view_if_needed()
+    selectors = [f"#rich-markdown-document .rich-markdown-math-grid mtr:nth-child({row}) > mtd:nth-child({col})"
+                 for row in (1, 2) for col in (1, 2, 3)]
+    matrix_layout = layout_checkpoint(page, selectors, duration_ms=100, targets=[])
+    assert matrix_layout["ok"], matrix_layout
+
+    long_math = cards.nth(2).locator("math")
+    long_math.scroll_into_view_if_needed()
+    assert long_math.locator("msub > mn").all_text_contents() == [str(i) for i in range(1, 33)]
+
+    def scroll_observation():
+        result = long_math.evaluate(r"""e => {
+            const box = n => {const r = n.getBoundingClientRect();
+                return {x:r.x,y:r.y,width:r.width,height:r.height};};
+            e.scrollLeft = 0;
+            const r = box(e), clip = {x:r.x+e.clientLeft,y:r.y+e.clientTop,
+                width:e.clientWidth,height:e.clientHeight};
+            const terms = [...e.querySelectorAll('msub')];
+            const first = box(terms[0]), extent = e.scrollWidth-e.clientWidth;
+            e.scrollLeft = extent;
+            const last = box(terms.at(-1)), moved = e.scrollLeft;
+            e.scrollLeft = 0;
+            return {clip, first, last, extent, moved, overflow:getComputedStyle(e).overflowX,
+                    documentWidth:document.documentElement.scrollWidth, viewport:document.documentElement.clientWidth,
+                    documentX:window.scrollX, font:Math.min(...terms.map(t=>parseFloat(getComputedStyle(t.firstElementChild).fontSize)))};
+        }""")
+        result["ok"] = (result["font"] >= 12 and result["documentWidth"] <= result["viewport"] + 1
+                        and result["documentX"] == 0 and result["extent"] > 1
+                        and result["overflow"] in ("auto", "scroll") and result["moved"] > 1
+                        and contains_box(result["clip"], result["first"], tolerance=1)
+                        and contains_box(result["clip"], result["last"], tolerance=1))
+        return result
+
+    normal = scroll_observation()
+    assert normal["ok"], normal
+    # Even overflow:hidden can be moved by JS; reject the policy, not just scrollLeft.
+    previous_style = long_math.get_attribute("style")
+    long_math.evaluate("e => e.style.setProperty('overflow-x', 'hidden', 'important')")
+    try:
+        broken = scroll_observation()
+        assert broken["overflow"] == "hidden" and not broken["ok"], broken
+    finally:
+        long_math.evaluate("(e, style) => style === null ? e.removeAttribute('style') : e.setAttribute('style', style)", previous_style)
+    assert scroll_observation()["ok"]
+    layout_evidence = ROOT / "test-results/rich-markdown"
+    layout_evidence.mkdir(parents=True, exist_ok=True)
+    (layout_evidence / f"{width}-{theme}-mathml.json").write_text(
+        json.dumps({"columns": columns, "card_boxes": boxes, "matrix": matrix_layout,
+                    "scroll": normal, "hidden_scroll": broken}, ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8")
+    grid.screenshot(path=str(layout_evidence / f"{width}-{theme}-mathml.png"))
     disclosure = page.locator("#rich-markdown details").filter(has=page.locator("#rich-markdown-source"))
     disclosure.locator("summary").click()
     assert page.locator("#rich-markdown-source").text_content() == source

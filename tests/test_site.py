@@ -67,6 +67,9 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
         assert rendered in article, rendered
     for fence in ('ascii-figure', 'dragowing-figure', 'pswb-blocks', 'mathml'):
         assert f'language-{fence}' not in article, fence
+    assert 'class="ui-grid rich-markdown-math-grid"' in article
+    assert article.count("<math ") == 5
+    assert all(f"<h3>{title}</h3>" in article for title in ("分数", "上下添字", "長い数式", "行列"))
     assert 'href="./rich-markdown/source.md"' in panel
     assert (SITE / 'tools/rich-markdown/source.md').read_bytes() == (ROOT / 'docs/rich-markdown.md').read_bytes()
     assert not (SITE / 'tools/rich-markdown/index.html').exists()
