@@ -108,9 +108,9 @@ PORTAL = [
   'words': {'音楽スタジオ': ['Music studio', 'Studio de musique', 'Estudio de música', 'Estúdio de música', 'استوديو الموسيقى', '音乐工作室', 'Музыкальная студия', 'Studio musik', 'Musikstudio', 'Studio ya muziki']},
   'from': ('SciSeqInfSuites', 'DRAgoWing', 'PySaiyanWeBoo'), 'make': 'scripts/listen_lab.py:listen_panel'},
  {'title': '⚛️ 分子ビューア', 'id': 'molecule',
-  'text': 'PDB・mmCIF・SDF・XYZ を開くか PDB ID で取り寄せ、原子を 3Dmol で回して見る。ファイルは端末の中だけ。',
+  'text': 'PDB・mmCIF・SDF・XYZ か PDB ID の原子を 3Dmol で回し、📏 SSIS が距離を数え図に。ファイルは端末の中だけ。',
   'words': {'分子ビューア': ['Molecule viewer', 'Visionneuse de molécules', 'Visor de moléculas', 'Visualizador de moléculas', 'عارض الجزيئات', '分子查看器', 'Просмотр молекул', 'Penampil molekul', 'Molekülbetrachter', 'Kitazamaji cha molekuli']},
-  'from': ('MAKIMONO', 'PySaiyanWeBoo'), 'make': 'molecule_panel'}]
+  'from': ('MAKIMONO', 'SciSeqInfSuites', 'DRAgoWing', 'PySaiyanWeBoo'), 'make': 'molecule_panel'}]
 PORTAL = [{'links': [('開く →', f"./tools/#{card['id']}")], **card} for card in PORTAL]   # 🔗 開く → its #panel, unless it says
 
 

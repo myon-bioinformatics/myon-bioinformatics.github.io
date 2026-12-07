@@ -378,12 +378,15 @@ def gif_panel(ui) -> str:
 
 # ⚛️ The molecule viewer: atoms are 3Dmol's (MAKIMONO's builder puts the pinned 3dmol.mjs in tools/vendor/ at deploy), the
 # entry is MAKIMONO's browser_entry (vendored), the page PySaiyanWeBoo's. 3Dmol loads on the first structure, not with the screen.
+# 📏 measuring is SSIS's geometry in MAKIMONO's Pyodide room (async-task.js's pythonRoom): scripts/molecule_lab.py beside the
+# vendored ssislib/ and DRAgoWing (tools/molecule/python.json), answering DRAgoWing figures as SVG; Pyodide loads on the first 📏.
 MOLECULE_FORMATS = {'pdb': 'pdb', 'ent': 'pdb', 'cif': 'cif', 'mmcif': 'cif', 'sdf': 'sdf', 'mol': 'sdf', 'mol2': 'mol2', 'xyz': 'xyz'}
 MOLECULE_SCRIPT = """
 const $ = id => document.getElementById("molecule-" + id);
 const view = $("view"), status = $("status");
-let viewer = null, spinning = false;
+let viewer = null, spinning = false, shown = null, room = null;
 const say = text => { status.textContent = text; };
+const tell = text => { $("measured").textContent = text; };
 const style = () => {
   const color = {colorscheme: $("color").value === "chain" ? "chain" : "Jmol"};
   return {stick: {stick: {...color, radius: 0.15}}, sphere: {sphere: {...color, scale: 0.9}},
@@ -402,6 +405,10 @@ async function show(text, format, name) {
   viewer.render();
   view.dataset.atoms = String(atoms.length);
   say(`⚛️ ${name} · ${atoms.length} 原子 · 🧬 ${new Set(atoms.map(a => a.chain)).size} 鎖`);
+  shown = {text, format, name};
+  $("figures").replaceChildren();
+  $("measure").disabled = !input.measured.includes(format);
+  tell(input.measured.includes(format) ? "📏 で SSIS が距離を数える（🐍 初回は Python を読み込む）" : "📏 SSIS の計測は PDB / mmCIF");
 }
 const guarded = task => task().catch(error => say("⚠️ " + (error && error.message || error)));
 $("file").addEventListener("change", () => guarded(async () => {
@@ -418,6 +425,26 @@ $("fetch").addEventListener("click", () => guarded(async () => {
   if (!response.ok) throw Error(`RCSB ${response.status}: ${id}`);
   await show(await response.text(), "cif", id);
 }));
+$("measure").addEventListener("click", () => {
+  const mine = shown;
+  if (!mine) return;
+  $("measure").disabled = true;
+  tell("⏳ 🐍 Python（Pyodide）と SSIS を準備中…");
+  (async () => {
+    room ??= (await import(input.modules + "/js/async-task.js")).pythonRoom(
+      {runtime: input.pyodide, sources: input.sources, module: "molecule_lab", onLost: () => { room = null; }});
+    await room.boot();
+    tell("⏳ 📏 " + mine.name);
+    const {figures, summary} = JSON.parse(await room.call("measure", [mine.text, mine.format]));
+    if (shown !== mine) return;
+    $("figures").innerHTML = figures.join("");
+    const pairs = summary.interfaces.map(i => i.chains.join("–") + " " + i.contacts).join(" · ");
+    tell(`📏 ${summary.contact_count} 接触（≤ ${summary.cutoff_angstrom} Å）· ⚛️ ${summary.atom_count} 原子 · 🧬 ${summary.chain_count} 鎖`
+         + (pairs ? ` · 🤝 ${pairs}` : "") + " · 幾何だけの候補（結合の証明ではない）");
+  })().catch(error => tell("⚠️ " + (error && error.message || error))).finally(() => {
+    $("measure").disabled = shown !== mine || !input.measured.includes(mine.format);
+  });
+});
 $("style").addEventListener("change", paint);
 $("color").addEventListener("change", paint);
 $("spin").addEventListener("click", () => {
@@ -435,27 +462,43 @@ $("png").addEventListener("click", () => {
 MOLECULE_CSS = ('#molecule-view{position:relative;width:100%;height:min(64vh,480px);min-height:280px;'
                 'border:1px solid var(--ui-border,#8888);border-radius:8px;overflow:hidden}'
                 '.molecule-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}'
-                '.molecule-bar input[type=text]{width:8em}')
+                '.molecule-bar input[type=text]{width:8em}'
+                '#molecule-figures{display:grid;gap:8px}#molecule-figures svg{width:100%;height:auto;max-width:640px;color:inherit}')
 
 
-def molecule_panel(ui) -> str:
-    """⚛️ Open a structure (or fetch one by PDB ID from RCSB) and turn its atoms with 3Dmol; the file stays on the device."""
+def molecule_python_sources(root: Path = ROOT) -> dict[str, str]:
+    """🐍 What the 📏 room writes under /py: molecule_lab.py beside the vendored SSIS ssislib/ and DRAgoWing (plotly_min beside it)."""
+    files = {'molecule_lab.py': 'scripts/molecule_lab.py', 'dragowing.py': 'vendor/dragowing/dragowing.py',
+             'vendor/tools/stdlib_min/plotly_min.py': 'vendor/dragowing/vendor/tools/stdlib_min/plotly_min.py',
+             **{f'ssislib/{name}': f'vendor/ssislib/{name}' for name in ('__init__.py', 'result_summary.py', 'structure_tools.py')}}
+    return {name: (root / path).read_text(encoding='utf-8') for name, path in files.items()}
+
+
+def molecule_panel(ui) -> dict[str, str]:
+    """⚛️ Open a structure (or fetch one by PDB ID from RCSB) and turn its atoms with 3Dmol; the file stays on the device.
+    📏 SSIS counts its contact distances in the page (Pyodide) and DRAgoWing draws them: the panel and tools/molecule/python.json."""
     entry = load_module('makimono_browser_entry', 'vendor/browser_entry.py').entry_module
     body = ('<main class="ui-page"><h1>⚛️ 分子ビューア</h1><div class="molecule-bar">'
             '<label class="ui-button">📂 開く<input type="file" id="molecule-file" hidden accept="'
             + ','.join('.' + extension for extension in MOLECULE_FORMATS) + '"></label>'
             '<input type="text" id="molecule-id" maxlength="4" placeholder="🔎 1CRN" aria-label="PDB ID">'
             '<button type="button" class="ui-button" id="molecule-fetch">⬇️ RCSB</button>'
-            '<select id="molecule-style" aria-label="表示"><option value="stick">🦯 棒</option>'
-            '<option value="ballstick">🍡 球棒</option><option value="sphere">⚪ 球</option><option value="line">〰️ 線</option></select>'
+            '<select id="molecule-style" aria-label="表示"><option value="ballstick">🍡 球棒</option>'   # 🍡 first: atoms without bonds still show
+            '<option value="stick">🦯 棒</option><option value="sphere">⚪ 球</option><option value="line">〰️ 線</option></select>'
             '<select id="molecule-color" aria-label="色"><option value="chain">🧬 鎖</option><option value="element">⚛️ 元素</option></select>'
             '<button type="button" class="ui-button" id="molecule-spin" aria-pressed="false" aria-label="回転">🔄</button>'
-            '<button type="button" class="ui-button" id="molecule-png">📷 PNG</button></div>'
+            '<button type="button" class="ui-button" id="molecule-png">📷 PNG</button>'
+            '<button type="button" class="ui-button" id="molecule-measure" disabled>📏 計測</button></div>'
             '<p id="molecule-status" class="ui-muted" role="status">📂 PDB・mmCIF・SDF・MOL2・XYZ か 🔎 PDB ID（📂 は端末の外へ出ない）</p>'
             '<div id="molecule-view" role="img" aria-label="分子の 3D 表示"></div>'
+            '<section aria-label="📏 計測（SSIS · DRAgoWing）"><p id="molecule-measured" class="ui-muted" role="status"></p>'
+            '<div id="molecule-figures"></div></section>'
             '<noscript><p>3D 表示には JavaScript が必要です。</p></noscript></main>')
-    source = entry('./vendor/3dmol.mjs', MOLECULE_SCRIPT, data={'formats': MOLECULE_FORMATS})
-    return ui.render_document(title='⚛️ 分子ビューア', trusted_html=body + ui.module_script(source), css=ui.bundled_css() + MOLECULE_CSS)
+    source = entry('./vendor/3dmol.mjs', MOLECULE_SCRIPT, data={
+        'formats': MOLECULE_FORMATS, 'measured': ['pdb', 'cif'], 'pyodide': _chat().RUNTIME['pyodide'],
+        'sources': './molecule/python.json', 'modules': shipped_modules()})   # 🧰 from tools/
+    page = ui.render_document(title='⚛️ 分子ビューア', trusted_html=body + ui.module_script(source), css=ui.bundled_css() + MOLECULE_CSS)
+    return {'tools/#molecule': page, 'tools/molecule/python.json': json.dumps(molecule_python_sources(), ensure_ascii=False)}
 
 
 def pages_urls(root: Path = ROOT) -> dict[str, str]:
