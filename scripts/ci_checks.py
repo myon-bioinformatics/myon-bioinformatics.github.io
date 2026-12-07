@@ -263,16 +263,10 @@ def cmd_pages_require_slide_studio(_args: argparse.Namespace) -> int:
     return 0
 
 
-def cmd_pages_pswb_rev(_args: argparse.Namespace) -> int:
-    res = _run([sys.executable, "-c", "from scripts.project_pages import pinned_commit; print('rev=' + pinned_commit())"], capture=True)
-    _append_file("GITHUB_OUTPUT", res.stdout)
-    return 0
-
-
 def cmd_pages_build_composition_studio(_args: argparse.Namespace) -> int:
-    builder = ROOT / ".test-deps/pswb/tools/build/studio-audio"
+    builder = ROOT / ".test-deps/makimono/tools/build/browser-modules"
     _run(["npm", "ci", "--prefix", str(builder), "--ignore-scripts"])
-    _run([sys.executable, "-S", str(builder / "build.py"), "_site/tools/vendor"])
+    _run([sys.executable, "-S", str(builder / "build.py"), "tone", "_site/tools/vendor"])
     _run([sys.executable, "-S", "scripts/publish_composition.py", "_site"])
     return 0
 
@@ -371,7 +365,6 @@ def build_parser() -> argparse.ArgumentParser:
         ("pages-record-samples", cmd_pages_record_samples, "Record moving sample GIFs of repository Pages."),
         ("pages-record-cards", cmd_pages_record_cards, "Record card metadata for Pages."),
         ("pages-require-slide-studio", cmd_pages_require_slide_studio, "Require Slide Studio in the Pages receipt."),
-        ("pages-pswb-rev", cmd_pages_pswb_rev, "Write pinned PSWB revision to GITHUB_OUTPUT."),
         ("pages-build-composition-studio", cmd_pages_build_composition_studio, "Build Composition Studio and Tone.js subset."),
         ("pages-clipboard", cmd_pages_clipboard, "Install Playwright engines and run studio clipboard pytest."),
         ("pages-audio-clipboard", cmd_pages_audio_clipboard, "Exercise audio and map clipboard in Chromium."),
