@@ -40,7 +40,7 @@ def node_js(source, *argv, timeout=60):
         script = Path(tmp) / "check.mjs"
         script.write_text('import {createRequire} from "node:module";const require=createRequire(import.meta.url);'
                           f"const REPO={json.dumps(str(ROOT))};\n" + source, encoding="utf-8")
-        done = ui.run_node(script, *argv, timeout=timeout)
+        done = cli_args.run_node(script, *argv, timeout=timeout)
     if done.returncode != 0:
         raise AssertionError(f"node exited with {done.returncode}\n{done.stderr}")
     return done

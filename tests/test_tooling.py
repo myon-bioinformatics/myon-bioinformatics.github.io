@@ -20,30 +20,6 @@ from scripts.cli_support import cli_args
 run_cli = cli_args.run_cli
 
 
-# ═══ 🟢 Node version message ═══════════════════════════════════════════════════════════════════════════════════════
-
-@pytest.mark.parametrize("major", [24, 25])
-@pytest.mark.parametrize("explicit", [False, True])
-def test_pinned_web_ui_reports_rejected_node_version(monkeypatch, major, explicit):
-    import pysaiyanweboo as ui  # the pinned PySaiyanWeBoo (pyproject.toml pages group)
-    launcher = ui._njs_launch_module()
-    launcher.clear_probe_cache()
-    node = "node-test" if explicit else None
-    monkeypatch.setattr(launcher.shutil, "which", lambda name: "node-test" if name == "node" else None)
-    calls = []
-
-    def report_old_version(argv, **kwargs):
-        calls.append(tuple(argv))
-        assert tuple(argv) == ("node-test", "--version"), "An unsupported Node must not run the script"
-        return launcher.subprocess.CompletedProcess(argv, 0, f"v{major}.0.0".encode(), b"")
-
-    monkeypatch.setattr(launcher.subprocess, "run", report_old_version)
-    expected = rf"version must be 26 or newer \(found {major}\)" if explicit else "node executable not found"
-    with pytest.raises(launcher.NodeNotFoundError, match=expected):
-        ui.run_node("unused.mjs", node=node)
-    assert calls == [("node-test", "--version")]
-
-
 # ═══ 📦 module loader ═════════════════════════════════════════════════════════════════════════════════════
 
 # One bootstrap: the site builder is loaded by path; every other repository file goes through its load_module().

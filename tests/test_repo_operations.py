@@ -24,14 +24,14 @@ COMMON = ".github/workflows/reusable-junit-identity.yml"
 def providers():
     nagoya = op.provider(ROOT, "NagoyAction", "nagoyaction.py")
     xprobe = op.provider(ROOT, "xprobe", "xprobe.py")
-    # YAML execution now uses the canonical launcher from this same fixed checkout.
+    # YAML execution starts Node through the locked cli_args of this same fixed checkout.
     checkout = ROOT / ".test-deps" / "operations" / "xprobe"
-    helper = checkout / "vendor" / "njs_launch.py"
+    helper = checkout / "vendor" / "cli_args.py"
     lock = json.loads((checkout / "vendor.lock.json").read_text(encoding="utf-8"))
-    entry = next(row for row in lock["files"] if row["destination"] == "vendor/njs_launch.py")
-    assert entry["repository"] == PARENT and entry["source"] == "njs_launch.py"
+    entry = next(row for row in lock["files"] if row["destination"] == "vendor/cli_args.py")
+    assert entry["repository"] == op.OWNER + "/cli_args" and entry["source"] == "cli_args.py"
     assert hashlib.sha256(helper.read_bytes()).hexdigest() == entry["sha256"]
-    assert Path(xprobe._njs_launch_module().__file__).resolve() == helper.resolve()
+    assert Path(xprobe._cli_args_module().__file__).resolve() == helper.resolve()
     ontology, drawing, _ = pages.map_providers(ROOT)
     return nagoya, xprobe.load_yaml, ontology, drawing
 
