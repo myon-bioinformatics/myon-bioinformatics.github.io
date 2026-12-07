@@ -193,9 +193,10 @@ Object.defineProperty(navigator, 'clipboard', {value: {
     long_math = cards.nth(2).locator("math")
     long_math.scroll_into_view_if_needed()
     assert long_math.locator("msub > mn").all_text_contents() == [str(i) for i in range(1, 33)]
+    scroller = cards.nth(2).locator(".ui-math-scroll")   # PSWB's render_market owns the local scroll around the math
 
     def scroll_observation():
-        result = long_math.evaluate(r"""e => {
+        result = scroller.evaluate(r"""e => {
             const box = n => {const r = n.getBoundingClientRect();
                 return {x:r.x,y:r.y,width:r.width,height:r.height};};
             e.scrollLeft = 0;
@@ -220,13 +221,13 @@ Object.defineProperty(navigator, 'clipboard', {value: {
     normal = scroll_observation()
     assert normal["ok"], normal
     # Even overflow:hidden can be moved by JS; reject the policy, not just scrollLeft.
-    previous_style = long_math.get_attribute("style")
-    long_math.evaluate("e => e.style.setProperty('overflow-x', 'hidden', 'important')")
+    previous_style = scroller.get_attribute("style")
+    scroller.evaluate("e => e.style.setProperty('overflow-x', 'hidden', 'important')")
     try:
         broken = scroll_observation()
         assert broken["overflow"] == "hidden" and not broken["ok"], broken
     finally:
-        long_math.evaluate("(e, style) => style === null ? e.removeAttribute('style') : e.setAttribute('style', style)", previous_style)
+        scroller.evaluate("(e, style) => style === null ? e.removeAttribute('style') : e.setAttribute('style', style)", previous_style)
     assert scroll_observation()["ok"]
     layout_evidence = ROOT / "test-results/rich-markdown"
     layout_evidence.mkdir(parents=True, exist_ok=True)
