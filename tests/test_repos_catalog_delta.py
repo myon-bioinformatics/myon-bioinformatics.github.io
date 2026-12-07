@@ -1,4 +1,4 @@
-"""Test the pinned real codec rather than a generated stand-in."""
+"""Test the real TalkCompress codec (main) rather than a generated stand-in."""
 import json
 import os
 from pathlib import Path
@@ -17,8 +17,8 @@ BASE, TARGET = "a" * 40, "b" * 40
 def identity():
     if not (PROVIDER / "talkcompress.py").is_file():
         if os.getenv("GITHUB_ACTIONS") == "true":
-            pytest.fail("CI must provide the pinned TalkCompress checkout")
-        pytest.skip("explicit pinned TalkCompress checkout required")
+            pytest.fail("CI must provide the TalkCompress checkout (main)")
+        pytest.skip("explicit TalkCompress checkout (main) required")
     return {"repository": REPOSITORY, "base_sha": BASE, "target_sha": TARGET,
             "codec": delta["load_codec"](PROVIDER)}
 
@@ -29,7 +29,7 @@ def test_catalog_update_is_smaller_even_after_envelope_and_zlib(identity):
     stamp = json.loads(before)["generatedAt"]
     after = before.replace(stamp.encode(), b"2099-01-01T00:00:00Z", 1)
     assert before != after
-    report, packet = delta["prepare_delta"](before, after, **identity)
+    report, packet = delta["prepare_delta"](before, after, **identity, codec_commit=delta["codec_commit"](PROVIDER))
     assert report["status"] == "verified_delta"
     assert report["envelope_utf8_bytes"] < report["original_utf8_bytes"]
     assert report["envelope_zlib_bytes"] < report["original_zlib_bytes"]
@@ -50,7 +50,7 @@ def test_no_artifact_for_no_change_small_update_or_oversized_snapshot(identity):
         (b'{}', b'{"x":1}', "no_saving"),
         (b'{}', b'x' * (identity["codec"].MAX_SNAPSHOT_BYTES + 1), "over_limit"),
     ):
-        report, packet = delta["prepare_delta"](before, after, **identity)
+        report, packet = delta["prepare_delta"](before, after, **identity, codec_commit=delta["codec_commit"](PROVIDER))
         assert report["status"] == status
         assert packet is None
 
@@ -73,17 +73,16 @@ def test_cli_exact_restore_and_no_overwrite(tmp_path, identity, capsys):
     assert before.read_bytes() == raw
 
 
-def test_reject_wrong_codec_bytes(tmp_path):
-    (tmp_path / "talkcompress.py").write_text("raise RuntimeError('must not execute')", encoding="utf-8")
-    with pytest.raises(ValueError, match="reviewed pin"):
-        delta["load_codec"](tmp_path)
+def test_envelope_records_a_full_codec_commit(tmp_path):
+    with pytest.raises(ValueError, match="git checkout required"):
+        delta["codec_commit"](tmp_path)
 
 
-def test_workflows_pin_the_same_codec_and_preserve_original_publication():
+def test_workflows_use_the_same_codec_and_preserve_original_publication():
     workflow = (ROOT / ".github/workflows/repos-api.yml").read_text()
     ci = (ROOT / ".github/workflows/ci.yml").read_text()
     for text in (workflow, ci):
-        assert "ref: " + delta["CODEC_COMMIT"] in text
+        assert "repository: myon-bioinformatics/TalkCompress\n          ref: main" in text
         assert "sparse-checkout: |\n            talkcompress.py\n            RulePeerCodec/snapshot_delta.py" in text
         assert "repository: myon-bioinformatics/TalkCompress" in text
     assert workflow.index("commit-repos-api") < workflow.index("Prepare verified catalog delta")

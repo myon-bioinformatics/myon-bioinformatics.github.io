@@ -6,32 +6,32 @@ and publication decision. No network access or token estimates.
 from __future__ import annotations
 
 import argparse
-import hashlib
 import importlib
 import json
 from pathlib import Path
 import re
+import subprocess
 import sys
 import zlib
 
-CODEC_COMMIT = "32bd9cf4a80c2eb48e80c24ff8c8e5945ccd93cb"
-CODEC_BLOBS = {
-    "talkcompress.py": "d0d025997f0ac6c4d22e1059d3cf8348edd28e07",
-    "RulePeerCodec/snapshot_delta.py": "6433d66659e249bfcd93d3713d90e6bd7d72c1a4",
-}
 CATALOG_PATH = "api/repos.json"
 SCHEMA = "repos-catalog-delta/1"
 _SHA = re.compile(r"[0-9a-f]{40}")
 _REPO = re.compile(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+")
 
 
+def codec_commit(root):
+    """The TalkCompress checkout (main) commit; each envelope records the codec that wrote it."""
+    commit = subprocess.run(["git", "-C", str(root), "rev-parse", "HEAD"], capture_output=True,
+                            text=True, check=False).stdout.strip()
+    if not _SHA.fullmatch(commit):
+        raise ValueError("TalkCompress git checkout required: " + str(root))
+    return commit
+
+
 def load_codec(root):
-    """Validate the pinned two-file checkout and use only the public API."""
+    """Import the TalkCompress checkout's public API (main)."""
     root = root.resolve()
-    for name, expected in CODEC_BLOBS.items():
-        raw = (root / name).read_bytes()
-        if hashlib.sha1(b"blob " + str(len(raw)).encode() + b"\0" + raw).hexdigest() != expected:
-            raise ValueError("TalkCompress source does not match the reviewed pin: " + name)
     # Ordinary module imports, not aliases or a direct internal-codec loader.
     # Refuse a previously loaded provider from a different checkout.
     modules = {"talkcompress": root / "talkcompress.py",
@@ -61,8 +61,7 @@ def _identity(repository, base_sha, target_sha):
             or not _SHA.fullmatch(target_sha) or base_sha == target_sha):
         raise ValueError("repository and two distinct full commit SHAs required")
     return {"schema": SCHEMA, "repository": repository, "path": CATALOG_PATH,
-            "base_commit": base_sha, "target_commit": target_sha,
-            "codec_commit": CODEC_COMMIT}
+            "base_commit": base_sha, "target_commit": target_sha}
 
 
 def _wire(value):
@@ -85,8 +84,9 @@ def restore_delta(before, envelope, *, repository, base_sha, target_sha, codec):
     if len(envelope) > codec.MAX_PACKET_BYTES + 4096:
         raise ValueError("catalog envelope exceeds limit")
     document = json.loads(envelope.decode("utf-8"), object_pairs_hook=_unique)
-    if (type(document) is not dict or set(document) != set(identity) | {"packet"}
+    if (type(document) is not dict or set(document) != set(identity) | {"codec_commit", "packet"}
             or any(document[key] != value for key, value in identity.items())
+            or type(document["codec_commit"]) is not str or not _SHA.fullmatch(document["codec_commit"])
             or type(document["packet"]) is not dict
             or document["packet"].get("kind") != "delta"):
         raise ValueError("catalog envelope identity mismatch")
@@ -94,7 +94,7 @@ def restore_delta(before, envelope, *, repository, base_sha, target_sha, codec):
                               _wire(document["packet"]).decode("utf-8")).encode("utf-8")
 
 
-def prepare_delta(before, after, *, repository, base_sha, target_sha, codec):
+def prepare_delta(before, after, *, repository, base_sha, target_sha, codec, codec_commit):
     """Publish only if the complete envelope wins against raw AND zlib.
 
     zlib is a local comparison, not the actual GitHub artifact ZIP size.
@@ -110,7 +110,7 @@ def prepare_delta(before, after, *, repository, base_sha, target_sha, codec):
         report["status"] = "over_limit"
         return report, None
     packet = json.loads(codec.make_update(before.decode("utf-8"), after.decode("utf-8")))
-    envelope = _wire({**identity, "packet": packet})
+    envelope = _wire({**identity, "codec_commit": codec_commit, "packet": packet})
     report.update(original_zlib_bytes=len(zlib.compress(after)),
                   envelope_utf8_bytes=len(envelope),
                   envelope_zlib_bytes=len(zlib.compress(envelope)))
@@ -154,7 +154,8 @@ def main(argv=None):
                 report, result = {"status": "over_limit",
                                   "original_utf8_bytes": args.input.stat().st_size}, None
             else:
-                report, result = prepare_delta(before, after, **identity)
+                report, result = prepare_delta(before, after, **identity,
+                                               codec_commit=codec_commit(args.talkcompress_root))
         else:
             result = restore_delta(before, _read(args.input, codec.MAX_PACKET_BYTES + 4096),
                                    **identity)

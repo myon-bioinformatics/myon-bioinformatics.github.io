@@ -58,7 +58,7 @@ jobs:
         run: python3 -S -m scripts.ci_checks commit-repos-api
 
       # Optional cached-consumer transport. The published full catalog is unchanged.
-      - name: Checkout pinned TalkCompress public entry
+      - name: Checkout TalkCompress public entry (main)
         id: talkcompress
         if: steps.refresh.outputs.api_changed == 'true'
         continue-on-error: true
@@ -66,7 +66,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/TalkCompress
-          ref: 32bd9cf4a80c2eb48e80c24ff8c8e5945ccd93cb  # 📌 CODEC_COMMIT: published catalog deltas must decode with this codec
+          ref: main
           path: .test-deps/TalkCompress
           persist-credentials: false
           sparse-checkout: |

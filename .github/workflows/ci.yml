@@ -77,12 +77,12 @@ jobs:
           RUN_ALL: ${{ needs.changes.outputs.run_all }}
           SELECTED_SUITES: ${{ needs.changes.outputs.selected_suites }}
         run: python -S .github/scripts/test-plan.py
-      - name: Checkout pinned TalkCompress public entry for catalog tests
+      - name: Checkout TalkCompress public entry for catalog tests (main)
         if: steps.plan.outputs.full == 'true' || steps.plan.outputs.catalog == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/TalkCompress
-          ref: 32bd9cf4a80c2eb48e80c24ff8c8e5945ccd93cb  # 📌 CODEC_COMMIT: published catalog deltas must decode with this codec
+          ref: main
           path: .test-deps/TalkCompress
           persist-credentials: false
           sparse-checkout: |
