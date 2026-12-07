@@ -90,13 +90,13 @@ jobs:
             RulePeerCodec/snapshot_delta.py
           sparse-checkout-cone-mode: false
       # 🔌 The lab whose code the chat's MCP server runs (tests read it here as the page reads media/chat/lab/; one pin for both jobs).
-      - name: Checkout the verified mcp-toolcall-lab source
+      - name: Checkout the verified MAKIMONO source
         if: steps.plan.outputs.full == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          repository: myon-bioinformatics/mcp-toolcall-lab
+          repository: myon-bioinformatics/MAKIMONO
           ref: main
-          path: .test-deps/mcp-toolcall-lab
+          path: .test-deps/MAKIMONO
           persist-credentials: false
       # 🌊 The flow lab's Python (tests/test_flow_lab.py reads them here as the page reads media/flow/python.json at deploy;
       # under flow/; --stage builds DRAgoWing's own tool from it too, so the link tests cover that page).
@@ -200,13 +200,13 @@ jobs:
       # Browser tests are Python Playwright in this active venv; each stages the site (source tree + generated files) itself.
       # The HTML import spec runs in the Docker contract (html-import.yml), on Chromium and WebKit.
       # 🔌 The lab whose code the chat's MCP server runs (tests read it here as the page reads media/chat/lab/; one pin for both jobs).
-      - name: Checkout the verified mcp-toolcall-lab source
+      - name: Checkout the verified MAKIMONO source
         if: needs.static.outputs.full == 'true' || needs.static.outputs.front == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          repository: myon-bioinformatics/mcp-toolcall-lab
+          repository: myon-bioinformatics/MAKIMONO
           ref: main
-          path: .test-deps/mcp-toolcall-lab
+          path: .test-deps/MAKIMONO
           persist-credentials: false
       - name: Install locked Python Playwright
         run: uv sync --locked --only-group browser

@@ -559,6 +559,33 @@
       "archived": true
     },
     {
+      "name": "MAKIMONO",
+      "url": "https://github.com/myon-bioinformatics/MAKIMONO",
+      "description": "Cross-runtime capability integration. Summon the tools you need.",
+      "language": "Python",
+      "topics": [
+        "docker",
+        "docker-compose",
+        "fastmcp",
+        "github-actions",
+        "llama-cpp",
+        "llm",
+        "mcp",
+        "model-context-protocol",
+        "open-webui",
+        "python",
+        "python3",
+        "tool-calling"
+      ],
+      "stars": 1,
+      "updatedAt": "2026-12-07T00:43:22Z",
+      "homepage": "https://myon-bioinformatics.github.io/MAKIMONO/",
+      "pages": "https://myon-bioinformatics.github.io/MAKIMONO/",
+      "readmeHeading": "MAKIMONO (巻物)",
+      "readmeSummary": "**Cross-runtime capability integration — Summon the tools you need.**",
+      "readmeUrl": "https://raw.githubusercontent.com/myon-bioinformatics/MAKIMONO/main/README.md"
+    },
+    {
       "name": "markdown",
       "url": "https://github.com/myon-bioinformatics/markdown",
       "description": "A lightweight, function-focused Markdown utility library for Python, built with the standard library only and tested without a CLI entry point.",
@@ -582,33 +609,6 @@
       "readmeHeading": "markdown",
       "readmeSummary": "[Icon](https://myon-bioinformatics.github.io/markdown/icon.png) · [Favicon](https://myon-bioinformatics.github.io/markdown/favicon.png)",
       "readmeUrl": "https://raw.githubusercontent.com/myon-bioinformatics/markdown/main/README.md"
-    },
-    {
-      "name": "mcp-toolcall-lab",
-      "url": "https://github.com/myon-bioinformatics/mcp-toolcall-lab",
-      "description": "Reproducible experiments on LLM-to-MCP tool discovery and calls with FastMCP, plus adapter and observation-cache experiments.",
-      "language": "Python",
-      "topics": [
-        "docker",
-        "docker-compose",
-        "fastmcp",
-        "github-actions",
-        "llama-cpp",
-        "llm",
-        "mcp",
-        "model-context-protocol",
-        "open-webui",
-        "python",
-        "python3",
-        "tool-calling"
-      ],
-      "stars": 1,
-      "updatedAt": "2026-11-25T09:50:55Z",
-      "homepage": "https://myon-bioinformatics.github.io/mcp-toolcall-lab/",
-      "pages": "https://myon-bioinformatics.github.io/mcp-toolcall-lab/",
-      "readmeHeading": "mcp-toolcall-lab",
-      "readmeSummary": "**Working name: Tool Workbench — reusable tools assembled from their canonical providers.**",
-      "readmeUrl": "https://raw.githubusercontent.com/myon-bioinformatics/mcp-toolcall-lab/main/README.md"
     },
     {
       "name": "mock_server_JS",

@@ -114,7 +114,7 @@ class Session:
                  info: Mapping[str, str] | Callable[[], Mapping[str, str]] | None = None, families: Mapping[str, tuple] | None = None,
                  cues: Mapping[str, tuple] | None = None, backend: Any = None, calls: int = 2, clip: int = 600, rows: int = 400,
                  nli_prompts: Mapping[str, str] | None = None) -> None:
-        self._tools, self.run, self._info = tools, run, info or {'name': 'mcp-toolcall-lab', 'version': '-'}
+        self._tools, self.run, self._info = tools, run, info or {'name': 'makimono', 'version': '-'}
         self.families, self.cues, self.backend = dict(families or {}), dict(cues or {}), backend
         self.calls, self.clip, self.rows = calls, clip, rows
         self.nli_prompts = dict(nli_prompts or {})
@@ -193,14 +193,14 @@ class Session:
         if self.backend is None:
             row = {'needs_tool': None, 'tool_family': None, 'fallback_reason': 'no_backend', 'offered': cued or tools}
         else:
-            from mcp_toolcall_lab.jev_router import decide_route
+            from makimono.jev_router import decide_route
             decision = dataclasses.asdict(decide_route(self.backend, question))
             family = decision['tool_family'] if not decision['fallback_reason'] else None
             chosen = [t for t in tools if t in self.families[family]] if family in self.families and family != 'none' else None
             row = {**decision, 'offered': list(dict.fromkeys([*(chosen or []), *cued])) if chosen or cued else [] if family == 'none' else tools}
         row['cued'] = cued
         if nli_scores is not None and not row['offered']:
-            from mcp_toolcall_lab.jev_router import NLI_HYPOTHESES, apply_nli
+            from makimono.jev_router import NLI_HYPOTHESES, apply_nli
             row = apply_nli(row, nli_scores, self.families, tools, NLI_HYPOTHESES | self.nli_prompts)
         if trace:
             self.note('jev/route_decision', question=question, **row)
@@ -208,7 +208,7 @@ class Session:
 
     def nli_hypotheses(self, question: str) -> dict[str, str]:
         """Pairs for an optional NLI model in the host, after a keyword miss."""
-        from mcp_toolcall_lab.jev_router import NLI_HYPOTHESES, nli_hypotheses
+        from makimono.jev_router import NLI_HYPOTHESES, nli_hypotheses
         if self.decide(question, trace=False)['offered']:
             return {}
         return nli_hypotheses(self.families, self.tools(), NLI_HYPOTHESES | self.nli_prompts)
@@ -315,8 +315,8 @@ def browser_tools(get: Callable[[str], str]) -> dict:
     advertises them, the PokéAPI reader and the keyless API readers, ``adapters/keyless.py``), ``run``, ``families`` (which
     tools a judgment backend's family means) and ``cues``. ``get(url) -> text`` is the only transport (a page's XMLHttpRequest:
     MediaWiki is asked with ``origin=*`` for CORS). ``keyless.BROWSER_BLOCKED`` providers (Niconico, pixiv) are not listed."""
-    from mcp_toolcall_lab import catalog, wikipedia_tool
-    from mcp_toolcall_lab.adapters import keyless, pokeapi
+    from makimono import catalog, wikipedia_tool
+    from makimono.adapters import keyless, pokeapi
 
     def mediawiki(title: str, lang: str) -> dict:             # 🌐 the request wikipedia_tool makes, through ``get``
         query = urlencode({'action': 'query', 'format': 'json', 'prop': 'extracts', 'explaintext': 1, 'exsectionformat': 'wiki',
@@ -347,7 +347,7 @@ def browser_tools(get: Callable[[str], str]) -> dict:
         if any('body' in row for row in result):              # 📑 a section: its heading and body
             return '\n\n'.join(f'{row["heading_markdown"]}\n\n{row["body"][:800]}' for row in result), {'sections': result}
         return '\n'.join(f'- {row["heading"]}' for row in result) or '0 件', {'sections': result}   # 📑 the headings to pick from
-    from mcp_toolcall_lab.jev_router import NLI_KEYLESS_FAMILIES
+    from makimono.jev_router import NLI_KEYLESS_FAMILIES
 
     return {'tools': tools, 'run': run, 'cues': {name: cues for name, (*_, cues) in keyless.TOOLS.items()},
             'families': {'wikipedia': ('fetch_wikipedia_article', 'fetch_wikipedia_section', 'search_wikidata', 'fetch_wikidata_entity'),

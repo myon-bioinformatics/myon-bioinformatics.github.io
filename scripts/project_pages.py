@@ -534,8 +534,8 @@ def _locked_wave_sources(root: Path = ROOT):
     sources, commits = {}, {}
     files = [('ssis', name, 'myon-bioinformatics/SciSeqInfSuites', name, 'vendor/' + name)
              for name in ('ssislib/__init__.py', 'ssislib/wave.py', 'ssislib/result_summary.py')]
-    files.append(('tools', 'wave_lab.py', 'myon-bioinformatics/mcp-toolcall-lab',
-                  'src/mcp_toolcall_lab/wave_lab.py', 'tools/vendor/lab/wave_lab.py'))
+    files.append(('tools', 'wave_lab.py', 'myon-bioinformatics/MAKIMONO',
+                  'src/makimono/wave_lab.py', 'tools/vendor/lab/wave_lab.py'))
     for provider, name, repository, source, destination in files:
         rows = [r for r in manifest['files'] if r['destination'] == destination]
         if len(rows) != 1:
@@ -1278,7 +1278,7 @@ def chat_books() -> list[dict]:
               ('🔎 JSON / JSONL', ('find', 'show')), ('🧬 オントロジー', ('onto', 'guess')), ('🧷 OLNM', ('olnm',)),
               ('🧯 失敗 · 🤖 LLM', ('guide', 'triage', 'test-results', 'ask')), ('⌨️ もしかして', ())]           # (a runbook holds 1..8 books)
     recorded = {'compress': '🗂 TalkCompress の短い文と 📏 文字数（TalkCompress は公開時に記録）',
-                'mcp': '🔌 ページの中の MCP サーバーが答える（✅ tools/call・⚠️ isError・❌ JSON-RPC のエラー。mcp-toolcall-lab のコードは公開時に記録）',
+                'mcp': '🔌 ページの中の MCP サーバーが答える（✅ tools/call・⚠️ isError・❌ JSON-RPC のエラー。MAKIMONO のコードは公開時に記録）',
                 'find': '🔎 公開時に取得できた JSON / JSONL の索引から検索', 'show': '👀 そのコミットの raw を読んで表に',
                 'here': '📍 いま横で開いている道具の名前・自己紹介・見出し（画面がメッセージと一緒に教える）',
                 'onto': '🧬 OnTautoLogy の概念の台帳（concepts-*.json、索引のコミットの raw）から、属（似たものと共通）と種差（決め手）',
@@ -1305,7 +1305,7 @@ def chat_document(ui) -> str:
     """💬 The chat page: 💬 the conversation (Pyodide runs chat.py in the page) and 📇 the index of what it answers."""
     chat = _chat()
     page = ui.page_document({'schema': 'pswb-page/1', 'title': '💬 横断チャット', 'description':
-                             'markdown.py・ascii_artist・cli_args・TalkCompress・mcp-toolcall-lab・OnTautoLogy・OLNM・Err-o-RoadRunner をページの中の Python で。'
+                             'markdown.py・ascii_artist・cli_args・TalkCompress・MAKIMONO・OnTautoLogy・OLNM・Err-o-RoadRunner をページの中の Python で。'
                              '公開リポジトリの JSON / JSONL を索引から検索できる。🔌 /mcp はページの中の MCP サーバー（Wikipedia・PokéAPI・oEmbed・Wikidata・UniProt・GitHub・索引・台帳）、'
                              '🤖 /ask は llama.cpp が端末の中で答え、⚖️ Jev が選んだその道具を呼ぶ。'
                              '送った文はどこにも送らない（/show は GitHub の raw を、/ask はモデルを読むだけ。🔌 API の道具だけは、その引数をその API へ）。',
@@ -1400,7 +1400,7 @@ def record_error_guide(folder: Path, commit: str, *, raw=_raw) -> dict:
 def record_chat(output: Path, root: Path = ROOT, *, head=_ls_remote, raw=_raw, tree=_tree) -> list[str]:
     """💬 What the chat knows of the other repositories, at their current commits, under ``output/media/chat/``: index.json
     (observed JSON / JSONL paths and sizes, repository scan errors and README summaries from api/repos.json), TalkCompress's
-    shorthand compressor (talkcompress/) and the mcp-toolcall-lab code the page's MCP server runs (lab/: ``chat.LAB``).
+    shorthand compressor (talkcompress/) and the MAKIMONO code the page's MCP server runs (lab/: ``chat.LAB``).
     Repositories in commits without a scan error were fully listed."""
     catalog = json.loads((root / 'api/repos.json').read_text(encoding='utf-8'))
     folder = Path(output) / CHAT
@@ -1419,7 +1419,7 @@ def record_chat(output: Path, root: Path = ROOT, *, head=_ls_remote, raw=_raw, t
         commits[name] = commit
         files += [[name, path, size] for path, size in blobs if path.lower().endswith(('.json', '.jsonl', '.ndjson'))]
         try:
-            if name == 'mcp-toolcall-lab':                 # 🔌 the code the page's MCP server runs (chat.LAB), all or nothing
+            if name == 'MAKIMONO':                 # 🔌 the code the page's MCP server runs (chat.LAB), all or nothing
                 texts = {path: raw(f'{OWNER}/{name}', commit, path) for path in _chat().LAB}
                 if None in texts.values():
                     raise FileNotFoundError(next(path for path, data in texts.items() if data is None))
@@ -1454,7 +1454,7 @@ def record_chat(output: Path, root: Path = ROOT, *, head=_ls_remote, raw=_raw, t
     if guide:
         index['error_guide'] = guide
     (folder / 'index.json').write_text(json.dumps(index, ensure_ascii=False, separators=(',', ':')) + '\n', encoding='utf-8')
-    return [f'💬 {len(commits)} repositories · {len(files)} JSON/JSONL · 🔌 mcp-toolcall-lab {lab} · 🗂 TalkCompress {compressor}', *missed]
+    return [f'💬 {len(commits)} repositories · {len(files)} JSON/JSONL · 🔌 MAKIMONO {lab} · 🗂 TalkCompress {compressor}', *missed]
 
 
 # ── 🧰 道具 from other repositories (each card's ``build``: Ironmate's studios, the format lab, DRAgoWing's heatmap), built
