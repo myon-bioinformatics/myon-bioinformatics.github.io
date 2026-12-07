@@ -440,7 +440,7 @@ MOLECULE_CSS = ('#molecule-view{position:relative;width:100%;height:min(64vh,480
 
 def molecule_panel(ui) -> str:
     """⚛️ Open a structure (or fetch one by PDB ID from RCSB) and turn its atoms with 3Dmol; the file stays on the device."""
-    entry = load_module('makimono_browser_entry', 'vendor/makimono/browser_entry.py').entry_module
+    entry = load_module('makimono_browser_entry', 'vendor/browser_entry.py').entry_module
     body = ('<main class="ui-page"><h1>⚛️ 分子ビューア</h1><div class="molecule-bar">'
             '<label class="ui-button">📂 開く<input type="file" id="molecule-file" hidden accept="'
             + ','.join('.' + extension for extension in MOLECULE_FORMATS) + '"></label>'
