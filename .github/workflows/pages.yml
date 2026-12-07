@@ -178,19 +178,18 @@ jobs:
       - name: Require the Slide Studio in the Pages artifact
         run: python3 -S -m scripts.ci_checks pages-require-slide-studio
 
-      - name: Read the pinned PSWB build revision
-        id: pswb
-        run: python3 -S -m scripts.ci_checks pages-pswb-rev
-
-      - name: Check out the shared Tone.js builder
+      - name: Check out the canonical browser-module builder
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          repository: myon-bioinformatics/PySaiyanWeBoo
-          ref: ${{ steps.pswb.outputs.rev }}
-          path: .test-deps/pswb
+          repository: myon-bioinformatics/MAKIMONO
+          ref: cd7a07627787fd57957aef7364d4e87da3b1a608
+          path: .test-deps/makimono
           persist-credentials: false
           sparse-checkout: |
-            tools/build/studio-audio
+            tools/build/browser-modules
+            src/makimono/vendor_support.py
+            vendor/cli_args.py
+          sparse-checkout-cone-mode: false
 
       - name: Build Composition Studio and its licensed Tone.js subset
         run: python3 -S -m scripts.ci_checks pages-build-composition-studio
