@@ -27,21 +27,21 @@ run_cli = cli_args.run_cli
 def test_pinned_web_ui_reports_rejected_node_version(monkeypatch, major, explicit):
     import pysaiyanweboo as ui  # the pinned PySaiyanWeBoo (pyproject.toml pages group)
     launcher = ui._njs_launch_module()
-    message = f"node_launch: Node must be 26 or newer (found {major})"
-    if explicit:
-        error = launcher.NodeNotFoundError(message)
-        node = "node-test"
-    else:
-        error = launcher.NodeNotFoundError("node executable not found")
-        node = None
-        monkeypatch.setattr(ui.shutil, "which", lambda _: "node-test")
+    launcher.clear_probe_cache()
+    node = "node-test" if explicit else None
+    monkeypatch.setattr(launcher.shutil, "which", lambda name: "node-test" if name == "node" else None)
+    calls = []
 
-        def reject(*args):
-            raise launcher.NodeNotFoundError(message)
+    def report_old_version(argv, **kwargs):
+        calls.append(tuple(argv))
+        assert tuple(argv) == ("node-test", "--version"), "An unsupported Node must not run the script"
+        return launcher.subprocess.CompletedProcess(argv, 0, f"v{major}.0.0".encode(), b"")
 
-        monkeypatch.setattr(launcher, "_probe_node_once", reject)
-    with pytest.raises(RuntimeError, match=rf"Node 26 or newer; found Node {major}"):
-        ui._raise_node_not_found(error, node)
+    monkeypatch.setattr(launcher.subprocess, "run", report_old_version)
+    expected = rf"version must be 26 or newer \(found {major}\)" if explicit else "node executable not found"
+    with pytest.raises(launcher.NodeNotFoundError, match=expected):
+        ui.run_node("unused.mjs", node=node)
+    assert calls == [("node-test", "--version")]
 
 
 # ═══ 📦 module loader ═════════════════════════════════════════════════════════════════════════════════════

@@ -114,25 +114,27 @@ LINKS = {'🔗': {'label': 'リンク', 'label_en': 'Links', 'links': [
 
 def portal_card_html(card, samples=frozenset()) -> str:
     """One complete Tools card, with its optional recorded sample and links."""
-    key = html.escape(card['id'], quote=True)
-    parts = [f'<h3 id="{key}">' + html.escape(card['title'], quote=False) + '</h3>']
-    shown = f'tools/{card["id"]}' in samples
+    from pswlib import html as h
+    key = card['id']
+    parts = [h.tag('h3', card['title'], attrs={'id': key})]
+    shown = f'tools/{key}' in samples
     if shown:
-        parts.append(f'<a class="project-sample" href="{html.escape(card["links"][0][1], quote=True)}"><img src="./media/pages/tools/{key}.gif" '
-                     f'alt="🎥 {html.escape(card["title"], quote=True)}" loading="lazy" width="240" height="456"></a>')
-    parts.append('<p>' + html.escape(card['text'], quote=False) + '</p>')
+        parts.append(h.tag('a', h.tag('img', attrs={'src': f'./media/pages/tools/{key}.gif', 'alt': f'🎥 {card["title"]}',
+                         'loading': 'lazy', 'width': 240, 'height': 456}),
+                         attrs={'class': 'project-sample', 'href': card['links'][0][1]}))
+    parts.append(h.tag('p', card['text']))
     if 'from' in card:
-        parts.append('<p class="portal-from">🧩 出どころ: ' + ' · '.join(html.escape(name, quote=False) for name in card['from']) + '</p>')
+        parts.append(h.tag('p', '🧩 出どころ: ' + ' · '.join(card['from']), attrs={'class': 'portal-from'}))
     if not shown or len(card['links']) > 1:
-        parts += [f'<a href="{html.escape(href, quote=True)}">{html.escape(label, quote=False)}</a>' for label, href in card['links']]
-    return '        <article class="card portal-card">' + ''.join(parts) + '</article>\n'
+        parts += [h.tag('a', label, attrs={'href': href}) for label, href in card['links']]
+    return '        ' + h.tag('article', *parts, attrs={'class': 'card portal-card'}) + '\n'
 
 
 def portal_cards(samples=frozenset()) -> str:
     """The complete Tools grid; each recorded sample links to its tool."""
-    return ('      <div class="portal-grid">\n'
-            + ''.join(portal_card_html(card, samples) for card in PORTAL)
-            + '      </div>\n')
+    from pswlib import html as h
+    body = '\n' + ''.join(portal_card_html(card, samples) for card in PORTAL) + '      '
+    return '      ' + h.tag('div', h.trusted_html(body), attrs={'class': 'portal-grid'}) + '\n'
 
 # ── data ────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -198,12 +200,16 @@ def _a(text) -> str:
     return html.escape(str(text), quote=True)
 
 
-def _link(url: str, text: str | None = None, attrs: str = '') -> str:
-    return f'<a href="{_a(url)}" target="_blank" rel="noopener noreferrer"{attrs}>{_e(url if text is None else text)}</a>'
+def _link(url: str, text: str | None = None) -> str:
+    from pswlib import html as h
+    return h.tag('a', url if text is None else text,
+                 attrs={'href': url, 'target': '_blank', 'rel': 'noopener noreferrer'})
 
 
-def _xml(indent: int, *parts: str, attrs: str = '') -> str:
-    return f'<div class="xml-line" style="--indent: {indent}"{attrs}>{"".join(parts)}</div>'
+def _xml(indent: int, *parts: str, empty: bool = False) -> str:
+    from pswlib import html as h
+    return h.tag('div', h.trusted_html(''.join(parts)),
+                 attrs={'class': 'xml-line', 'style': f'--indent: {indent}', 'data-empty': empty})
 
 
 def _tag(text: str, slots: bool = False) -> str:
@@ -275,7 +281,9 @@ def profile_html(profile: dict, notation: str) -> str:
 
 def projects_html(projects: list[dict], notation: str) -> str:
     """Every project in ``notation``; each one is a ``data-project`` unit the page script can drop, ``data-empty`` shows when none is left."""
-    unit = lambda project, inner, tag='div', cls='': f'<{tag}{cls} data-project="{_a(project["name"])}">{inner}</{tag}>'
+    from pswlib import html as h
+    unit = lambda project, inner, name='div', cls=None: h.tag(
+        name, h.trusted_html(inner), attrs={'class': cls, 'data-project': project['name']})
     if notation == 'xml':
         body = ''.join(unit(p, ''.join([
             _xml(1, _tag(f'<Project name="{p["name"]}">')),
@@ -285,7 +293,7 @@ def projects_html(projects: list[dict], notation: str) -> str:
             *([_xml(2, _tag('<Pages>'), _link(p['pages']), _tag('</Pages>'))] if p.get('pages') else []),
             _xml(2, _tag('<Topics>')), *[_xml(3, _tag('<Topic>'), _e(topic), _tag('</Topic>')) for topic in p['topics']], _xml(2, _tag('</Topics>')),
             _xml(1, _tag('</Project>'))])) for p in projects)
-        return (_xml(0, _tag('<Projects>')) + _xml(1, _e('<!-- No projects match your filter -->'), attrs=' data-empty')
+        return (_xml(0, _tag('<Projects>')) + _xml(1, _e('<!-- No projects match your filter -->'), empty=True)
                 + body + _xml(0, _tag('</Projects>')))
     if notation == 'json':
         return ('<div class="json-line" style="--indent: 0"><span class="json-punctuation">[</span></div>'
@@ -309,7 +317,7 @@ def projects_html(projects: list[dict], notation: str) -> str:
         + '<img loading="lazy" alt="GitHub stars" '
           f'src="https://img.shields.io/github/stars/myon-bioinformatics/{_a(quote(p["name"], safe=""))}?style=social">'
           f'<button type="button" class="ui-button project-copy" data-copy="{_a(p["url"])}" aria-label="Copy repository URL for {_a(p["name"])}">Copy URL</button></div>'
-    ), 'article', ' class="ui-card"') for p in projects)
+    ), 'article', 'ui-card') for p in projects)
     return '<div class="empty-projects-msg" data-empty>No projects match your filter.</div>' + cards
 
 
@@ -344,20 +352,25 @@ def views_html(profile: dict, projects: list[dict]) -> dict[str, str]:
     """Every section in every notation, as inert ``<template>`` elements the page script mounts (``tpl-<section>-<notation>``),
     by section: each section's stand right after the place they are mounted in, so the page reads in its own order (🚪 reads
     what it links to under each heading: PySaiyanWeBoo's ``page_doors``)."""
+    from pswlib import html as h
     section_class = {'projects': {'web': 'ui-grid'}, 'highlights': {'web': 'grid'}}
     out = {}
     for notation in dict.fromkeys(MODES.values()):
         for section, body in (('profile', profile_html(profile, notation)), ('projects', projects_html(projects, notation)),
                               ('highlights', highlights_html(notation))):
             cls = section_class.get(section, {}).get(notation, NOTATION_CLASS[notation])
-            out[section] = out.get(section, '') + f'<template id="tpl-{section}-{notation}" data-class="{cls}">{body}</template>\n'
+            out[section] = out.get(section, '') + h.tag('template', h.trusted_html(body),
+                attrs={'id': f'tpl-{section}-{notation}', 'data-class': cls}) + '\n'
     return out
 
 
 def topic_buttons(projects: list[dict]) -> str:
+    from pswlib import html as h
     topics = sorted({topic for project in projects for topic in project['topics']})
-    return ''.join(f'<button type="button" class="tag-btn{" active" if tag == "all" else ""}" data-tag="{_a(tag)}" '
-                   f'aria-pressed="{str(tag == "all").lower()}">{_e("All" if tag == "all" else tag)}</button>' for tag in ['all', *topics])
+    return ''.join(h.tag('button', 'All' if topic == 'all' else topic,
+                         attrs={'type': 'button', 'class': 'tag-btn' + (' active' if topic == 'all' else ''),
+                                'data-tag': topic, 'aria-pressed': str(topic == 'all').lower()})
+                   for topic in ['all', *topics])
 
 
 def _inline_json(value) -> str:

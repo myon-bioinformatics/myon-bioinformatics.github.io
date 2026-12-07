@@ -1167,6 +1167,11 @@ def test_front_page_components_have_complete_tag_boundaries():
     assert 'A &lt; B &amp; @@TOPICS@@' in sample
     assert 'alt="🎥 A &lt; B &amp; @@TOPICS@@"' in sample
     assert 'x &amp; y' in sample
+    assert front._link('https://example.test/?a=1&b=2', 'A < B') == (
+        '<a href="https://example.test/?a=1&amp;b=2" target="_blank" rel="noopener noreferrer">A &lt; B</a>')
+    assert front.topic_buttons([{'topics': ['a"<&']}]) == (
+        '<button type="button" class="tag-btn active" data-tag="all" aria-pressed="true">All</button>'
+        '<button type="button" class="tag-btn" data-tag="a&quot;&lt;&amp;" aria-pressed="false">a"&lt;&amp;</button>')
     components = (
         ('head', front.head_html('body{color:red}')),
         ('header', front.header_html()),
