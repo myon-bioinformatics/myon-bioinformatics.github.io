@@ -1205,7 +1205,7 @@ def main(argv=None) -> int:
     cli.add_argument('message', nargs='+', help='the message, e.g. "/flow a > b"')
     cli.add_argument('--index', type=Path, help='a recorded media/chat/index.json (for /find, /show, /mcp)')
     cli.add_argument('--talkcompress', type=Path, help='a TalkCompress checkout (for /compress)')
-    cli.add_argument('--lab', type=Path, help='an MAKIMONO checkout (for /mcp and the tools of /ask)')
+    cli.add_argument('--lab', type=Path, help='a MAKIMONO checkout (for /mcp and the tools of /ask)')
     cli.add_argument('--html', action='store_true', help='print the HTML the page shows')
     args = cli.parse_args(argv)
     if args.talkcompress:

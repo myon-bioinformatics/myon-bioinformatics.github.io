@@ -3072,3 +3072,14 @@ def test_html_import_in_a_browser_opens_the_source_only_on_a_tap(engine, device)
             f.locator('#source-url').fill(invalid)
             expect(f.locator('#source-open')).to_be_hidden()
             assert f.locator('#source-open').get_attribute('href') is None, invalid
+
+
+def test_makimono_is_described_as_capability_integration_not_an_mcp_lab():
+    import runpy
+    profile = json.loads((ROOT / 'profile.json').read_text(encoding='utf-8'))
+    line = next(item for item in profile['currentFocus'] if 'MAKIMONO' in item)
+    assert 'Cross-runtime capability integration' in line and 'tool-call experiments' not in line
+    lessons = runpy.run_path(str(ROOT / 'scripts/world.py'))['SCHOOL_LESSONS']
+    lesson = next(row for rows in lessons.values() for row in rows if row['repo'] == 'MAKIMONO')
+    assert '機能統合' in lesson['choices'][lesson['correct']] and '機能統合' in lesson['explanation']
+    assert 'MCP' not in lesson['prompt'] + ''.join(lesson['choices'])
