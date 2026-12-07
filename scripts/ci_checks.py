@@ -271,6 +271,23 @@ def cmd_pages_build_composition_studio(_args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_pages_build_molecule(_args: argparse.Namespace) -> int:
+    """⚛️ 3Dmol for the molecule viewer: js_adopt fetches what MAKIMONO's builder declares, the builder delivers it to tools/vendor/."""
+    import runpy
+    import tempfile
+    builder = ROOT / ".test-deps/makimono/tools/build/browser-modules/build.py"
+    adopt = ROOT / ".test-deps/js-adopt/js_adopt.py"
+    provider = runpy.run_path(str(builder))["ADOPTED"]["3dmol"]
+    origin = provider["origin"]
+    with tempfile.TemporaryDirectory() as work:
+        for name, (member, destination) in provider["files"].items():
+            folder, _, target = destination.rpartition("/")
+            _run([sys.executable, "-S", str(adopt), "--root", work, "add-npm", origin["package"], origin["version"], member,
+                  "--name", name, "--as", target, "--dest", folder, "--license", origin["license"]])
+        _run([sys.executable, "-S", str(builder), "3dmol", "_site/tools/vendor", "--adopt-root", work, "--adopt-tool", str(adopt)])
+    return 0
+
+
 def cmd_pages_verify_flow(args: argparse.Namespace) -> int:
     import xml.etree.ElementTree as ET
     for req in ("_site/media/flow/receipt.json", "_site/media/flow/python.json"):
@@ -306,7 +323,7 @@ def cmd_pages_clipboard(_args: argparse.Namespace) -> int:
           "python", "-m", "playwright", "install", "--with-deps", *browsers])
     _run(["uv", "run", "--locked", "--only-group", "docker-test", "--only-group", "browser",
           "python", "-m", "pytest", "tests/studio_routes_browser.py", "-q", "-rs",
-          "-k", "takes_the_clipboard or tone_composer or world_styles"])
+          "-k", "takes_the_clipboard or tone_composer or world_styles or molecule"])
     return 0
 
 
@@ -366,6 +383,7 @@ def build_parser() -> argparse.ArgumentParser:
         ("pages-record-cards", cmd_pages_record_cards, "Record card metadata for Pages."),
         ("pages-require-slide-studio", cmd_pages_require_slide_studio, "Require Slide Studio in the Pages receipt."),
         ("pages-build-composition-studio", cmd_pages_build_composition_studio, "Build Composition Studio and Tone.js subset."),
+        ("pages-build-molecule", cmd_pages_build_molecule, "Deliver 3Dmol for the molecule viewer through MAKIMONO's builder."),
         ("pages-clipboard", cmd_pages_clipboard, "Install Playwright engines and run studio clipboard pytest."),
         ("pages-audio-clipboard", cmd_pages_audio_clipboard, "Exercise audio and map clipboard in Chromium."),
         ("pages-listen-panel", cmd_pages_listen_panel, "Exercise listen panel in Chromium."),

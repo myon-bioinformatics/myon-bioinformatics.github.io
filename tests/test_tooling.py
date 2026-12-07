@@ -327,6 +327,7 @@ def test_refresh_and_cli_output_are_reproducible(tmp_path):
         'tools/vendor/lab/mcp_inprocess.py', 'tools/vendor/lab/LICENSE',                    # the chat's required stdlib provider
         'scripts/listen_lab.py', 'vendor/ssislib/__init__.py', 'vendor/ssislib/wave.py', 'vendor/ssislib/result_summary.py', 'vendor/ssislib/signal.py', 'vendor/dragowing/dragowing.py',   # 🎧 the listen card's maker and what it loads
         'vendor/dragowing/vendor/tools/stdlib_min/plotly_min.py',
+        'vendor/makimono/browser_entry.py',                                                    # ⚛️ the molecule viewer's entry (MAKIMONO)
         *(source.relative_to(ROOT) for source in sorted((ROOT / 'scripts').glob('world*.py'))),
     ):
         directory = (root / relative).parent

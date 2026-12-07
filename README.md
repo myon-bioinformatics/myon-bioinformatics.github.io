@@ -115,6 +115,7 @@ codec commit、前版/復元後SHA-256付き差分を含む。
 | 🌊 流れの実験室 | 📜 TTL の槽と管を 🐍 FFSS が流す実験台（💧🪙💴🍜🧠・2D / 3D）と、FFSS の全場面・DRAgoWing の全図。 | このサイト | FluidFullSpeedSimulation · DRAgoWing | [開く](https://myon-bioinformatics.github.io/tools/#flow) |
 | 🧠 リポジトリ地図 | どのリポジトリがどのファイルを写して使うか。vendor.lock.json と Aoi の subtree から公開ごとに描き直す。 | このサイト | ONTO · DRAgoWing · PySaiyanWeBoo | [開く](https://myon-bioinformatics.github.io/tools/#repo-map) |
 | 🎵 音楽スタジオ | 歌詞・コード進行・曲順を組んで作曲。4 種の試験音を無加工・LPF・HPF・BPF で聴き比べる。 | このサイト | SciSeqInfSuites · DRAgoWing · PySaiyanWeBoo | [開く](https://myon-bioinformatics.github.io/tools/#listen) |
+| ⚛️ 分子ビューア | PDB・mmCIF・SDF・XYZ を開くか PDB ID で取り寄せ、原子を 3Dmol で回して見る。ファイルは端末の中だけ。 | このサイト | MAKIMONO · PySaiyanWeBoo | [開く](https://myon-bioinformatics.github.io/tools/#molecule) |
 <!-- /🧰 tools -->
 
 1 つの道具に 1 枚のカード（`scripts/front_page.py` の `PORTAL`）です。カードの題名（絵文字 ＋ 日本語）が、カード・🚪・道具の画面の 🏠 一覧・タブの名前です。説明は 70 字以内で、開いている間は画面の掲示板にも出ます。最初のリンクは「開く →」で、書かなければその道具の `#パネル` です。ほかのリンクは関連する場所へ行き、自分の絵文字と名前を持ちます。🌐 のほかの言語の名前は `words` に書きます。道具の作り方もカードに書きます。

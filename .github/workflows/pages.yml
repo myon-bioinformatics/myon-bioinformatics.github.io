@@ -194,6 +194,23 @@ jobs:
       - name: Build Composition Studio and its licensed Tone.js subset
         run: python3 -S -m scripts.ci_checks pages-build-composition-studio
 
+      # ⚛️ The molecule viewer's 3Dmol: MAKIMONO's builder declares and pins it, the parent's js_adopt fetches it from npm.
+      - name: Check out the canonical npm adoption tool
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: myon-bioinformatics/myon-bioinformatics
+          ref: main
+          path: .test-deps/js-adopt
+          persist-credentials: false
+          sparse-checkout: |
+            js_adopt.py
+            repo_cli.py
+            vendor/cli_args.py
+          sparse-checkout-cone-mode: false
+
+      - name: Deliver 3Dmol for the molecule viewer through MAKIMONO's builder
+        run: python3 -S -m scripts.ci_checks pages-build-molecule
+
       - name: Install npm dependencies
         run: npm ci --ignore-scripts
 

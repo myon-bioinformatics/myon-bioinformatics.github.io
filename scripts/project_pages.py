@@ -376,6 +376,88 @@ def gif_panel(ui) -> str:
     return ui.gif_maker_document(filename='gif-kobo.gif', css=ui.bundled_css())
 
 
+# ⚛️ The molecule viewer: atoms are 3Dmol's (MAKIMONO's builder puts the pinned 3dmol.mjs in tools/vendor/ at deploy), the
+# entry is MAKIMONO's browser_entry (vendored), the page PySaiyanWeBoo's. 3Dmol loads on the first structure, not with the screen.
+MOLECULE_FORMATS = {'pdb': 'pdb', 'ent': 'pdb', 'cif': 'cif', 'mmcif': 'cif', 'sdf': 'sdf', 'mol': 'sdf', 'mol2': 'mol2', 'xyz': 'xyz'}
+MOLECULE_SCRIPT = """
+const $ = id => document.getElementById("molecule-" + id);
+const view = $("view"), status = $("status");
+let viewer = null, spinning = false;
+const say = text => { status.textContent = text; };
+const style = () => {
+  const color = {colorscheme: $("color").value === "chain" ? "chain" : "Jmol"};
+  return {stick: {stick: {...color, radius: 0.15}}, sphere: {sphere: {...color, scale: 0.9}},
+          line: {line: {...color}}, ballstick: {stick: {...color, radius: 0.12}, sphere: {...color, scale: 0.25}}}[$("style").value];
+};
+const paint = () => { if (viewer) { viewer.setStyle({}, style()); viewer.render(); } };
+async function show(text, format, name) {
+  say("⏳ " + name);
+  const {createViewer} = await load();
+  viewer ??= createViewer(view, {backgroundColor: "white", backgroundAlpha: 0});
+  viewer.clear();
+  const atoms = viewer.addModel(text, format).selectedAtoms({});
+  if (!atoms.length) throw Error("原子がありません");
+  paint();
+  viewer.zoomTo();
+  viewer.render();
+  view.dataset.atoms = String(atoms.length);
+  say(`⚛️ ${name} · ${atoms.length} 原子 · 🧬 ${new Set(atoms.map(a => a.chain)).size} 鎖`);
+}
+const guarded = task => task().catch(error => say("⚠️ " + (error && error.message || error)));
+$("file").addEventListener("change", () => guarded(async () => {
+  const file = $("file").files[0];
+  if (!file) return;
+  const format = input.formats[file.name.split(".").pop().toLowerCase()];
+  if (!format) throw Error("未対応の形式: " + file.name);
+  await show(await file.text(), format, file.name);
+}));
+$("fetch").addEventListener("click", () => guarded(async () => {
+  const id = $("id").value.trim().toUpperCase();
+  if (!/^[0-9][A-Z0-9]{3}$/.test(id)) throw Error("PDB ID は 4 文字（例 1CRN）");
+  const response = await fetch(`https://files.rcsb.org/download/${id}.cif`);
+  if (!response.ok) throw Error(`RCSB ${response.status}: ${id}`);
+  await show(await response.text(), "cif", id);
+}));
+$("style").addEventListener("change", paint);
+$("color").addEventListener("change", paint);
+$("spin").addEventListener("click", () => {
+  if (!viewer) return;
+  spinning = !spinning;
+  viewer.spin(spinning ? "y" : false);
+  $("spin").setAttribute("aria-pressed", String(spinning));
+});
+$("png").addEventListener("click", () => {
+  if (!viewer) return;
+  const link = Object.assign(document.createElement("a"), {href: viewer.pngURI(), download: "molecule.png"});
+  link.click();
+});
+"""
+MOLECULE_CSS = ('#molecule-view{position:relative;width:100%;height:min(64vh,480px);min-height:280px;'
+                'border:1px solid var(--ui-border,#8888);border-radius:8px;overflow:hidden}'
+                '.molecule-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}'
+                '.molecule-bar input[type=text]{width:8em}')
+
+
+def molecule_panel(ui) -> str:
+    """⚛️ Open a structure (or fetch one by PDB ID from RCSB) and turn its atoms with 3Dmol; the file stays on the device."""
+    entry = load_module('makimono_browser_entry', 'vendor/makimono/browser_entry.py').entry_module
+    body = ('<main class="ui-page"><h1>⚛️ 分子ビューア</h1><div class="molecule-bar">'
+            '<label class="ui-button">📂 開く<input type="file" id="molecule-file" hidden accept="'
+            + ','.join('.' + extension for extension in MOLECULE_FORMATS) + '"></label>'
+            '<input type="text" id="molecule-id" maxlength="4" placeholder="🔎 1CRN" aria-label="PDB ID">'
+            '<button type="button" class="ui-button" id="molecule-fetch">⬇️ RCSB</button>'
+            '<select id="molecule-style" aria-label="表示"><option value="stick">🦯 棒</option>'
+            '<option value="ballstick">🍡 球棒</option><option value="sphere">⚪ 球</option><option value="line">〰️ 線</option></select>'
+            '<select id="molecule-color" aria-label="色"><option value="chain">🧬 鎖</option><option value="element">⚛️ 元素</option></select>'
+            '<button type="button" class="ui-button" id="molecule-spin" aria-pressed="false" aria-label="回転">🔄</button>'
+            '<button type="button" class="ui-button" id="molecule-png">📷 PNG</button></div>'
+            '<p id="molecule-status" class="ui-muted" role="status">📂 PDB・mmCIF・SDF・MOL2・XYZ か 🔎 PDB ID（📂 は端末の外へ出ない）</p>'
+            '<div id="molecule-view" role="img" aria-label="分子の 3D 表示"></div>'
+            '<noscript><p>3D 表示には JavaScript が必要です。</p></noscript></main>')
+    source = entry('./vendor/3dmol.mjs', MOLECULE_SCRIPT, data={'formats': MOLECULE_FORMATS})
+    return ui.render_document(title='⚛️ 分子ビューア', trusted_html=body + ui.module_script(source), css=ui.bundled_css() + MOLECULE_CSS)
+
+
 def pages_urls(root: Path = ROOT) -> dict[str, str]:
     """Repository name → its GitHub Pages root, from api/repos.json (generated from GitHub's ``has_pages``)."""
     path = root / 'api/repos.json'

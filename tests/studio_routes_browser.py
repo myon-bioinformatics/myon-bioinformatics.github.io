@@ -1,5 +1,5 @@
-"""Chromium smoke for the PSWB editor and Ironmate Office model as the one screen's framed panel (tools/#slide-studio) and the 🎵 music
-studio's composer beside it (tools/#listen)."""
+"""Chromium smoke for the PSWB editor and Ironmate Office model as the one screen's framed panel (tools/#slide-studio), the 🎵 music
+studio's composer beside it (tools/#listen) and the ⚛️ molecule viewer (tools/#molecule)."""
 import base64
 import functools
 import importlib.metadata
@@ -609,6 +609,52 @@ def test_tone_composer_and_listening_share_one_scrollable_view(playwright, width
         expect(last_clip).to_be_hidden()
         page.reload()
         expect(editor.locator("#song-notes")).to_have_value("H4")
+    finally:
+        browser.close()
+
+
+@pytest.mark.parametrize("width", [320, 1200])
+def test_molecule_viewer_loads_3dmol_on_demand_and_turns_the_atoms(playwright, width):
+    """⚛️ tools/#molecule: no 3Dmol until a structure is opened; then MAKIMONO's delivered 3dmol.mjs draws exactly its atoms."""
+    origin = os.environ.get("STUDIO_ORIGIN")
+    if not origin:
+        pytest.skip("Requires the staged Pages artifact with MAKIMONO's 3dmol.mjs")
+    browser = playwright.chromium.launch(executable_path=os.environ.get("STUDIO_CHROME"),
+                                         args=["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"])
+    try:
+        page = browser.new_page(viewport={"width": width, "height": 800})
+        errors, modules = [], []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.on("request", lambda request: modules.append(request.url) if request.url.endswith("/vendor/3dmol.mjs") else None)
+        page.goto(f"{origin}/tools/#molecule")
+        status = page.locator("#molecule-status")
+        expect(status).to_be_visible()
+        assert not modules                                                   # 🪶 the screen does not carry 3Dmol
+        page.locator("#molecule-file").set_input_files(files=[{"name": "note.txt", "mimeType": "text/plain", "buffer": b"x"}])
+        expect(status).to_contain_text("⚠️ 未対応の形式")
+        page.locator("#molecule-id").fill("ABC!")
+        page.locator("#molecule-fetch").click()
+        expect(status).to_contain_text("⚠️ PDB ID")
+        assert not modules
+        pdb = (b"HETATM    1  C1  LIG A   1       0.125   1.250   2.500  1.00  0.00           C  \n"
+               b"HETATM    2  O1  LIG B   1       1.375   1.250   2.500  1.00  0.00           O  \n"
+               b"CONECT    1    2\nCONECT    2    1\nEND\n")
+        page.locator("#molecule-file").set_input_files(files=[{"name": "two.pdb", "mimeType": "chemical/x-pdb", "buffer": pdb}])
+        expect(status).to_have_text("⚛️ two.pdb · 2 原子 · 🧬 2 鎖")
+        canvas = page.locator("#molecule-view canvas")
+        expect(canvas).to_be_visible()
+        box = canvas.bounding_box()
+        assert box and 0 < box["width"] <= width and box["height"] > 0
+        for value in ("sphere", "line", "ballstick"):
+            page.locator("#molecule-style").select_option(value)
+        page.locator("#molecule-color").select_option("element")
+        page.locator("#molecule-spin").click()
+        expect(page.locator("#molecule-spin")).to_have_attribute("aria-pressed", "true")
+        with page.expect_download() as download:
+            page.locator("#molecule-png").click()
+        assert download.value.suggested_filename == "molecule.png"
+        assert page.evaluate("document.documentElement.scrollWidth === document.documentElement.clientWidth")
+        assert len(modules) == 1 and not errors, (modules, errors)
     finally:
         browser.close()
 
