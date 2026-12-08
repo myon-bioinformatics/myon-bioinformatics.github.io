@@ -11,7 +11,7 @@ SPACES = {
     'tokyo': ('cities', '🗼 パラレル東京'),
     'london': ('cities', '🎡 Reverse London'),
     'paris': ('cities', '🥖 Fake Paris'),
-    'osaka': ('cities', '🐙 せやかて大阪'),
+    'osaka': ('cities', '🏮 せやかて大阪'),
     'nagoya': ('nagoya', '🏯 世界の尾張'),
 }
 
