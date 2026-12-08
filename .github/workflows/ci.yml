@@ -228,6 +228,44 @@ jobs:
           cli: python -m playwright
           profile: full
           cache: "true"
+      # 🎨🧮 📝 Rich Markdown colors code (Shiki) and writes TeX as MathML (Temml) while the site is staged, through
+      # MAKIMONO's builder and its Python → Node call: both must be here before the front page tests stage the site.
+      - name: Checkout canonical flow renderer builder
+        if: needs.static.outputs.flow == 'true' || needs.static.outputs.front == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: myon-bioinformatics/MAKIMONO
+          ref: main
+          path: .test-deps/makimono
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            tools/build/browser-modules
+            makimonolib/__init__.py
+            makimonolib/esm.py
+            makimonolib/vendor_support.py
+            vendor/cli_args.py
+      - name: Checkout canonical JavaScript adoption tool
+        if: needs.static.outputs.flow == 'true' || needs.static.outputs.front == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: myon-bioinformatics/myon-bioinformatics
+          ref: main
+          path: .test-deps/js-adopt
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            tools/js_adopt.py
+            tools/repo_cli.py
+            vendor/cli_args.py
+      - name: Prepare Node for the canonical renderer build
+        if: needs.static.outputs.flow == 'true' || needs.static.outputs.front == 'true'
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '26'
+      - name: Build Shiki and Temml for rich Markdown
+        if: needs.static.outputs.front == 'true'
+        run: python -S -m scripts.ci_checks pages-build-document-modules
       # 🧬 Catalog, search and topics, display modes, colour themes, AI highlights, brand.
       - name: Check the front page in Chromium
         if: needs.static.outputs.front == 'true'
@@ -267,37 +305,6 @@ jobs:
           ref: main
           path: .test-deps/flow/ONTO
           persist-credentials: false
-      - name: Checkout canonical flow renderer builder
-        if: needs.static.outputs.flow == 'true'
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          repository: myon-bioinformatics/MAKIMONO
-          ref: main
-          path: .test-deps/makimono
-          persist-credentials: false
-          sparse-checkout-cone-mode: false
-          sparse-checkout: |
-            tools/build/browser-modules
-            makimonolib/vendor_support.py
-            vendor/cli_args.py
-      - name: Checkout canonical JavaScript adoption tool
-        if: needs.static.outputs.flow == 'true'
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          repository: myon-bioinformatics/myon-bioinformatics
-          ref: main
-          path: .test-deps/js-adopt
-          persist-credentials: false
-          sparse-checkout-cone-mode: false
-          sparse-checkout: |
-            tools/js_adopt.py
-            tools/repo_cli.py
-            vendor/cli_args.py
-      - name: Prepare Node for the canonical renderer build
-        if: needs.static.outputs.flow == 'true'
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
-        with:
-          node-version: '26'
       - name: Prepare the flow renderer builder
         if: needs.static.outputs.flow == 'true'
         run: npm ci --prefix .test-deps/makimono/tools/build/browser-modules --ignore-scripts

@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import html
 import importlib.util
+import json
+import sys
 from pathlib import Path
 
 
@@ -49,6 +51,44 @@ button.addEventListener('click', async () => {
 """
 
 
+def summoned():
+    """🎨🧮 Fences this build can also draw: code colored by Shiki and TeX written as MathML by Temml.
+
+    Both run at build time through MAKIMONO (Python → Node), so the page gets no highlighter and no math JavaScript.
+    They need MAKIMONO's checkout (.test-deps/makimono) and the two modules its builder puts in <checkout>/modules
+    (``ci_checks pages-build-document-modules``; CI and Pages build them). Without them, these fences stay code blocks.
+    """
+    lab = ROOT / ".test-deps/makimono"
+    shiki, temml, receipt = (lab / "modules" / name for name in ("shiki.mjs", "temml.mjs", "shiki.build.json"))
+    package = lab / "makimonolib"
+    if not all(path.is_file() for path in (shiki, temml, receipt, package / "esm.py")):
+        return {}
+    if "makimonolib" not in sys.modules:                    # the checkout's package, by path: nothing is installed
+        spec = importlib.util.spec_from_file_location("makimonolib", package / "__init__.py",
+                                                      submodule_search_locations=[str(package)])
+        sys.modules["makimonolib"] = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(sys.modules["makimonolib"])
+    call_node = importlib.import_module("makimonolib.esm").call_node
+    spec = importlib.util.spec_from_file_location("rich_markdown_entry", ROOT / "vendor/browser_entry.py")
+    entry = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(entry)
+    bridge = temml.with_name("temml-bridge.mjs")            # Temml exports an object; the entry makes it one function
+    bridge.write_text(entry.entry_module({"./temml.mjs": {"default": "temml"}}, (
+        "export const mathml = tex => temml.renderToString(tex, {displayMode: true, throwOnError: true});")),
+        encoding="utf-8")
+
+    def tex(body):                                          # the same scrolling block PSWB gives its own mathml fence
+        return ('<div class="ui-math-scroll" tabindex="0" role="group" aria-label="数式" '
+                'style="min-width:0;max-width:100%;overflow-x:auto"><div style="min-width:max-content">'
+                + call_node(bridge, "mathml", [body.strip()]) + "</div></div>")
+
+    def code(language):
+        return lambda body: call_node(shiki, "codeToHtml", [body.rstrip("\n"), {"lang": language}])
+
+    languages = json.loads(receipt.read_text(encoding="utf-8"))["languages"]
+    return {"latex": tex, **{language: code(language) for language in languages}}
+
+
 def panel(ui):
     """A #view and its exact Markdown source, without another page or runtime."""
     import ascii_artist as aa
@@ -60,7 +100,8 @@ def panel(ui):
     drawing = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(drawing)
     source = (ROOT / SOURCE).read_text(encoding="utf-8")
-    renderers = market.fence_renderers(ascii_artist=aa, dragowing=drawing)
+    build_time = summoned()
+    renderers = market.fence_renderers(ascii_artist=aa, dragowing=drawing) | build_time
     # This repository authors the containers; Markdown owns their structure and
     # delegates only the specialist fences. PSWB hosts the resulting HTML.
     fragment = md.markdown_to_html(source, raw_html=True, fence_renderers=renderers)
@@ -72,6 +113,7 @@ def panel(ui):
                 ("markdown", "本文・表・見出し・補足の構成"),
                 ("ascii_artist", "状態の一覧"),
                 ("DRAgoWing", "関係図・余白・ラベル"),
+                *((("MAKIMONO", "コードの色付け（Shiki）と TeX の数式（Temml）をビルド時に呼ぶ"),) if build_time else ()),
                 ("PySaiyanWeBoo", "生成済み HTML の組み込み・画面の操作"),
             )
         ) + '\n</details>\n',

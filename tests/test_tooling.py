@@ -415,6 +415,9 @@ def test_refresh_and_cli_output_are_reproducible(tmp_path):
         directory = (root / relative).parent
         directory.mkdir(parents=True, exist_ok=True)
         shutil.copy2(ROOT / relative, directory)
+    if (ROOT / '.test-deps/makimono').is_dir():        # 🎨🧮 the same build-time renderers for both builds, when this checkout has them
+        (root / '.test-deps').mkdir()
+        (root / '.test-deps/makimono').symlink_to(ROOT / '.test-deps/makimono', target_is_directory=True)
     output = tmp_path / 'cli-output'
     result = run_cli(root / 'scripts/project_pages.py',
                      '--refresh-lock', '--output', str(output))

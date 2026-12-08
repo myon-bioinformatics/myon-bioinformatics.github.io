@@ -70,7 +70,12 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
         assert f'language-{fence}' not in article, fence
     assert 'markdown="1"' not in article
     assert 'class="ui-grid rich-markdown-math-grid"' in article
-    assert article.count("<math ") == 5
+    # 🎨🧮 with MAKIMONO's Shiki and Temml built (.test-deps/makimono/modules), code is colored and TeX is MathML; else code blocks
+    summoned = (ROOT / '.test-deps/makimono/modules/shiki.mjs').is_file()
+    assert article.count("<math ") == 5 + summoned
+    assert ('<pre class="shiki' in article, '<msqrt>' in article) == (summoned, summoned)
+    assert ('language-python' in article, 'language-latex' in article) == (not summoned, not summoned)
+    assert '&#x3C;/script>' in article if summoned else '&lt;/script&gt;' in article     # the sample's tag is text either way
     assert all(f"<h3>{title}</h3>" in article for title in ("分数", "上下添字", "長い数式", "行列"))
     assert 'href="./rich-markdown/source.md"' in panel
     assert (SITE / 'tools/rich-markdown/source.md').read_bytes() == (ROOT / 'docs/rich-markdown.md').read_bytes()

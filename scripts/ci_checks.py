@@ -281,6 +281,28 @@ def cmd_pages_build_scientific_modules(_args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_pages_build_document_modules(_args: argparse.Namespace) -> int:
+    """🎨🧮 Shiki and Temml for 📝 rich Markdown: built before the pages, because they color code and write MathML at build time."""
+    builder = ROOT / ".test-deps/makimono/tools/build/browser-modules"
+    out = ROOT / ".test-deps/makimono/modules"
+    _run(["npm", "ci", "--prefix", str(builder), "--ignore-scripts"])
+    _run([sys.executable, "-S", str(builder / "build.py"), "shiki", str(out)])
+    _run([sys.executable, "-S", str(builder / "build.py"), "temml", str(out),
+          "--adopt-tool", str(ROOT / ".test-deps/js-adopt/tools/js_adopt.py")])
+    return 0
+
+
+def cmd_pages_require_rich_markdown(_args: argparse.Namespace) -> int:
+    """The published 📝 rich Markdown really carries Shiki's colors and Temml's MathML (not the code-block fallback)."""
+    import re
+    shell = (ROOT / "_site/tools/index.html").read_text(encoding="utf-8")
+    panel = re.search(r'<section id="rich-markdown"[^>]*><template>(.*?)</template>', shell, re.S)[1]
+    missing = [name for name, mark in (("Shiki", '<pre class="shiki'), ("Temml", "<msqrt>")) if mark not in panel]
+    if missing or "language-latex" in panel or "language-python" in panel:
+        raise SystemExit(f"rich Markdown was published without {missing or 'its build-time renderers'}")
+    return 0
+
+
 def cmd_pages_verify_flow(args: argparse.Namespace) -> int:
     import xml.etree.ElementTree as ET
     for req in ("_site/media/flow/receipt.json", "_site/media/flow/python.json"):
@@ -377,6 +399,8 @@ def build_parser() -> argparse.ArgumentParser:
         ("pages-require-slide-studio", cmd_pages_require_slide_studio, "Require Slide Studio in the Pages receipt."),
         ("pages-build-composition-studio", cmd_pages_build_composition_studio, "Build Composition Studio and Tone.js subset."),
         ("pages-build-scientific-modules", cmd_pages_build_scientific_modules, "Deliver molecule and flow modules through MAKIMONO's builder."),
+        ("pages-build-document-modules", cmd_pages_build_document_modules, "Build Shiki and Temml for rich Markdown, before the pages."),
+        ("pages-require-rich-markdown", cmd_pages_require_rich_markdown, "Require Shiki and Temml output in the published rich Markdown."),
         ("pages-clipboard", cmd_pages_clipboard, "Install Playwright engines and run studio clipboard pytest."),
         ("pages-audio-clipboard", cmd_pages_audio_clipboard, "Exercise audio and map clipboard in Chromium."),
         ("pages-listen-panel", cmd_pages_listen_panel, "Exercise listen panel in Chromium."),
