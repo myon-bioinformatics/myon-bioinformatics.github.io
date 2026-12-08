@@ -1726,6 +1726,7 @@ def record_chat(output: Path, root: Path = ROOT, *, head=_ls_remote, raw=_raw, t
     catalog = json.loads((root / 'api/repos.json').read_text(encoding='utf-8'))
     folder = Path(output) / CHAT
     commits, files, scan_errors, missed, compressor, lab = {}, [], {}, [], '⏸', '⏸'
+    lab_commit = None
     for name in [repo['name'] for repo in catalog['repos'] if not repo.get('archived')]:
         try:
             commit = head(f'{OWNER}/{name}')
@@ -1741,13 +1742,15 @@ def record_chat(output: Path, root: Path = ROOT, *, head=_ls_remote, raw=_raw, t
         files += [[name, path, size] for path, size in blobs if path.lower().endswith(('.json', '.jsonl', '.ndjson'))]
         try:
             if name == 'MAKIMONO':                 # 🔌 the code the page's MCP server runs (chat.LAB), all or nothing
-                texts = {path: raw(f'{OWNER}/{name}', commit, path) for path in _chat().LAB}
+                provider = _chat()
+                texts = {path: raw(f'{OWNER}/{name}', provider.LAB_COMMIT, path) for path in provider.LAB}
                 if None in texts.values():
                     raise FileNotFoundError(next(path for path, data in texts.items() if data is None))
                 for path, data in texts.items():
                     (folder / 'lab' / path).parent.mkdir(parents=True, exist_ok=True)
                     (folder / 'lab' / path).write_bytes(data)
-                lab = f'✅ {commit[:7]}'
+                lab_commit = provider.LAB_COMMIT
+                lab = f'✅ {lab_commit[:7]}'
             if name == 'TalkCompress':
                 for path in _chat().TALKCOMPRESS:
                     data = raw(f'{OWNER}/{name}', commit, path)
@@ -1772,6 +1775,8 @@ def record_chat(output: Path, root: Path = ROOT, *, head=_ls_remote, raw=_raw, t
         if text and not repo.get('archived'):
             summaries[repo['name']] = text if len(text) <= 160 else text[:159] + '…'
     index = {'schema': 'chat-index/1', 'owner': OWNER, 'commits': commits, 'files': files, 'repos': summaries, 'scan_errors': scan_errors}
+    if lab_commit:
+        index['lab_commit'] = lab_commit
     if guide:
         index['error_guide'] = guide
     (folder / 'index.json').write_text(json.dumps(index, ensure_ascii=False, separators=(',', ':')) + '\n', encoding='utf-8')
