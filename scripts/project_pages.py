@@ -77,7 +77,6 @@ PUBLIC_SOURCE_FILES = (
     'projects.json',
     'tools/vendor/lab/LICENSE',
     'tools/vendor/pswb/LICENSE',
-    'tools/vendor/ironmate/music_plan.mjs',
     'tools/vendor/ironmate/LICENSE',
     'vendor/xprobe-LICENSE',
 )
@@ -2111,7 +2110,8 @@ def build(output: Path, root: Path = ROOT) -> None:
     panels = {**own, **tool_panels(output, root)}
     music = load_module("publish_composition", "scripts/publish_composition.py")
     if music.attach_music_view(panels):
-        payload[music.PLAYER] = music.audition_js().encode()
+        payload[music.PLAYER] = music.audition_js(_chat().RUNTIME['pyodide']).encode()
+        payload['tools/listen/python.json'] = json.dumps(music.python_sources(root), ensure_ascii=False).encode()
     payload[SHELL_PAGE] = render_shell(ui, panels, samples)
     for name, data in payload.items():
         path = output / name

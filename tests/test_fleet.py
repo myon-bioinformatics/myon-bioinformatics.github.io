@@ -142,10 +142,9 @@ class ScriptsDescribeThemselves(unittest.TestCase):
         listed = subprocess.run(['git', 'ls-files', '--cached', '--', '*.js', '*.mjs', '*.cjs'], cwd=ROOT, capture_output=True, text=True)
         if listed.returncode:
             self.skipTest('needs the git checkout')
-        # Only the exact vendor-locked Ironmate module is exempt; no Portfolio-authored JS.
-        rows = fleet.check_lock(ROOT)
-        self.assertIn('tools/vendor/ironmate/music_plan.mjs', rows)
-        self.assertEqual(listed.stdout.split(), ['tools/vendor/ironmate/music_plan.mjs'])
+        # None at all: the composer's song model is vendored Python too (Ironmate's arrangement, SSIS's score).
+        self.assertIn('vendor/ironmate/music_plan.py', fleet.check_lock(ROOT))
+        self.assertEqual(listed.stdout.split(), [])
 
     def test_no_top_level_vendor_package_imports(self):
         # 📦 vendored modules load by path under a repo-unique name (cli_args README: Loading a vendored copy)

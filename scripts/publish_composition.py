@@ -1,9 +1,11 @@
 """🎵 The music studio's composer: its editor and Tone.js player, mounted in the listen panel (tools/#listen, #composition).
-The song model (parts → order → notes) is Ironmate's music_plan.mjs; playback and timeline are PySaiyanWeBoo's; 🎛 the voices
-(〰️ … 🎸) are the ones MAKIMONO's Tone build registers (its receipt's ``voices``); 🎸 plays the OSS recordings MAKIMONO
-adopts — the 🎼 sampled ones play recordings MAKIMONO adopts (CC BY 3.0 edits of CC0 / unrestricted originals: the ©
-beside the select credits their source; each licence ships beside its folder)."""
+The song model is Python, run in the page (Pyodide): Ironmate's song_arrangement puts the parts in order, SciSeqInfSuites'
+note_plan / chord_plan give the notes their pitch and time. Playback and timeline are PySaiyanWeBoo's; 🎛 the voices
+(〰️ … 🎸) are the ones MAKIMONO's Tone build registers (its receipt's ``voices``); the 🎼 sampled ones play recordings
+MAKIMONO adopts (CC BY 3.0 edits of CC0 / unrestricted originals: the © beside the select credits their source; each
+licence ships beside its folder)."""
 import argparse
+import json
 from pathlib import Path
 
 PLAYER = "tools/listen/audition.mjs"   # 🎵 the player beside the card's folder: its ../vendor/ is the screen's tools/vendor/
@@ -43,12 +45,22 @@ EDITOR_HTML = """<section id="composition" class="ui-panel" data-music-editor da
   </div>
 </section>"""
 
-def audition_js() -> str:
+def python_sources(root: Path) -> dict[str, str]:
+    """🐍 What the composer's Pyodide room loads (``tools/listen/python.json``): MAKIMONO's room module, Ironmate's
+    arrangement and SSIS's note arithmetic, each as vendored."""
+    from importlib.resources import files
+    return {"makimono_pyodide.py": files("pswlib").joinpath("makimono_pyodide.py").read_text(encoding="utf-8"),
+            "ironlib/music_plan.py": (root / "vendor/ironmate/music_plan.py").read_text(encoding="utf-8"),
+            "ssislib/signal.py": (root / "vendor/ssislib/signal.py").read_text(encoding="utf-8")}
+
+
+def audition_js(pyodide: str) -> str:
     """🎵 The audition player (an ES module the editor's page loads): it plays the notes the editor hands it and loads Tone on
-    the first play gesture. Written here, in Python, as the site's other scripts are (no .mjs in the repository)."""
+    the first play gesture. 🐍 The song model is Python in a Pyodide room (``pyodide``: its runtime folder), booted when the
+    editor is first touched. Written here, in Python, as the site's other scripts are (no .mjs in the repository)."""
     return r"""import {setCurrentItem} from "../vendor/pswb/js/current-item.js";
 import "../vendor/pswb/js/records.js";
-import {arrangeSong, audioPlan, planSong} from "../vendor/ironmate/music_plan.mjs";
+import {pythonRoom} from "../vendor/pswb/js/async-task.js";
 import {createAudioPlayer} from "../vendor/pswb/js/studio-audio.js";
 import {createMediaTimeline, mediaAudioTrack, mediaDurationUs, mediaSpanTrack, secondsToMediaUs} from "../vendor/pswb/js/media-timeline.js";
 
@@ -121,19 +133,33 @@ document.addEventListener("studio-audio-play", async ({detail}) => {
 });
 document.getElementById("song-audio").hidden = false;
 
-if (document.querySelector("[data-music-editor]")) {
+const editor = document.querySelector("[data-music-editor]");
+if (editor) {
   const $ = id => document.getElementById(id);
-  $("song-melody").onclick = () => {
+  // 🐍 The song model is Python (MAKIMONO's Pyodide room): Ironmate puts the parts in order, SSIS gives notes their pitch
+  // and time. The room boots when the editor is first touched, so a play press seldom waits for it.
+  const room = pythonRoom({runtime: PYODIDE, sources: new URL("./python.json", import.meta.url).href, module: "makimono_pyodide"});
+  let booted, turn = 0;
+  const boot = () => booted ??= room.boot().catch(error => { booted = undefined; throw error; });
+  const told = error => String(error?.message ?? error).trim().split("\n").pop().replace(/^[\w.]+: /, "");   // Python's last line
+  const python = async (module, name, ...args) => {
+    try { await boot(); } catch (error) { throw Object.assign(new Error("⚠️ 🐍 Python を読み込めません: " + told(error)), {room: true}); }
+    return JSON.parse(await room.call("invoke_json", [module, name, JSON.stringify({args})]));
+  };
+  const say = (error, hint) => error.room ? error.message : hint + told(error);   // the room's trouble is not the input's
+  for (const touch of ["pointerdown", "focusin"]) editor.addEventListener(touch, () => boot().catch(() => {}), {once: true});
+  $("song-melody").onclick = async () => {
     stop();
     if (!$("song-bpm").reportValidity()) return;
-    const report = text => { $("song-status").textContent = text; };
+    const report = text => { $("song-status").textContent = text; }, mine = ++turn;
     try {
-      const notes = audioPlan($("song-notes").value, Number($("song-bpm").value), Number($("song-unit").value));
-      document.dispatchEvent(new CustomEvent("studio-audio-play", {detail: {notes, report}}));
-    } catch (error) { report("音名を確認してください（例 C4 E4 G4）。" + error.message); }
+      report("⏳ 🐍");
+      const notes = await python("ssislib.signal", "note_plan", $("song-notes").value, Number($("song-bpm").value), Number($("song-unit").value));
+      if (mine === turn) document.dispatchEvent(new CustomEvent("studio-audio-play", {detail: {notes, report}}));
+    } catch (error) { if (mine === turn) report(say(error, "音名を確認してください（例 C4 E4 G4）。")); }
   };
   $("song-melody").disabled = false;
-  // 🎹 One octave of keys: a press adds its note at the melody's end (audioPlan reads it as typed text), ⌫ takes the last off.
+  // 🎹 One octave of keys: a press adds its note at the melody's end (note_plan reads it as typed text), ⌫ takes the last off.
   $("song-keys").addEventListener("click", ({target}) => {
     const key = target.closest("button");
     if (!key) return;
@@ -144,10 +170,12 @@ if (document.querySelector("[data-music-editor]")) {
   });
   $("song-arrangement-stop").onclick = () => $("song-stop").click();
   const songSections = $("song-sections");
-  function updateArrangement() {
+  async function updateArrangement(mine) {
     setCurrentItem(songSections, null);
     try {
-      const parts = arrangeSong($("song-parts").value, $("song-order").value);
+      $("song-status").textContent = "⏳ 🐍";
+      const parts = await python("ironlib.music_plan", "song_arrangement", $("song-parts").value, $("song-order").value);
+      if (mine !== turn) return null;
       songSections.replaceChildren(...parts.map(({name}) => {
         const item = document.createElement("li");
         item.textContent = name;
@@ -157,43 +185,44 @@ if (document.querySelector("[data-music-editor]")) {
       $("song-status").textContent = "曲順に展開しました。";
       return parts;
     } catch (err) {
+      if (mine !== turn) return null;
       songSections.replaceChildren();
       $("song-progression").value = "";
-      $("song-status").textContent = err.message;
+      $("song-status").textContent = say(err, "");
       return null;
     }
   }
   $("song-arrange").onclick = () => {
     $("song-stop").click();
-    updateArrangement();
+    updateArrangement(turn);
   };
   $("song-stop").onclick = () => {
+    turn++;                               // an answer Python is still working on is no longer wanted
     document.dispatchEvent(new Event("studio-audio-stop"));
     setCurrentItem(songSections, null);
     $("song-status").textContent = "停止しました。";
   };
-  $("song-play").onclick = () => {
+  $("song-play").onclick = async () => {
     $("song-stop").click();
-    const parts = updateArrangement();
+    const mine = turn, parts = await updateArrangement(mine);
     if (!parts || !$("song-bpm").reportValidity()) return;
     try {
-      const key = $("song-key").value;
-      const bpm = Number($("song-bpm").value);
-      const {notes, starts_us} = planSong(parts, key, bpm);
+      const {notes, starts_us} = await python("ssislib.signal", "chord_plan", parts, $("song-key").value, Number($("song-bpm").value));
+      if (mine !== turn) return;
       document.dispatchEvent(new CustomEvent("studio-audio-play", { detail: {
         notes,
         sections: {labels: parts.map(part => part.name), starts_us},
         report: text => { $("song-status").textContent = text; },
         position: positionUs => setCurrentItem(songSections, positionUs === null ? null : starts_us.findLastIndex(start => start <= positionUs)),
       } }));
-    } catch (err) { $("song-status").textContent = err.message; }
+    } catch (err) { if (mine === turn) $("song-status").textContent = say(err, "コード・キー・BPM を確認してください。"); }
   };
 }
-"""
+""".replace("PYODIDE", json.dumps(pyodide))
 
 def attach_music_view(panels):
     """Mount the composer in the music view (``tools/#listen``); False when that view is not staged or the composer is already
-    there. No other tool's page is read: the model comes from Ironmate and the player from PySaiyanWeBoo."""
+    there. No other tool's page is read: the model comes from Ironmate and SSIS, the player from PySaiyanWeBoo."""
     music = "tools/#listen"
     lab, owner = panels.get(music, (None, None))
     # The original listen panel remains after mounting; use the mounted editor as the repeat-call guard.
@@ -214,7 +243,7 @@ def publish(site):
         print("⏸ 🎵 the composer is not staged (no listen panel in this build)")
         return False
     required = (PLAYER, "tools/vendor/pswb/js/studio-audio.js", "tools/vendor/pswb/js/media-timeline.js",
-                "tools/vendor/ironmate/music_plan.mjs", "tools/vendor/ironmate/LICENSE",
+                "tools/listen/python.json", "tools/vendor/ironmate/LICENSE",
                 "tools/vendor/guitar-acoustic.LICENSE.txt")   # 🎸 the recordings' licence (CC BY 3.0) travels with them
     for asset in required:
         if not (site / asset).is_file():

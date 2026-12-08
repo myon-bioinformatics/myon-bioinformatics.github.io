@@ -1,5 +1,7 @@
-"""Scientific sampled-signal processing: PCM WAV, levels, fft, magnitude_spectrum,
-stft, dominant_frequency, lowpass, highpass, bandpass and silence detection.
+"""Scientific sampled-signal processing: PCM WAV / AIFF, levels, fft, magnitude_spectrum,
+stft, dominant_frequency, fundamental_frequency (pitch), resample (transposition), note names ⇄ MIDI ⇄ Hz,
+note_plan / chord_plan (typed notes and chord degrees as a timed, pitched score), lowpass, highpass, bandpass and
+silence detection.
 
 Transferred from SakAnalytics a7ed28d5b632de62377c6b9a951ca1c80b79bcf1 (MIT). Channel × frame;
 standard library only. Numerical sampling of sinusoids stays in ssislib.wave.
@@ -249,6 +251,64 @@ def read_wav(path):
     Any other encoding or bit depth raises ValueError.
     """
     return _read_pcm_wav(path)
+
+
+def read_aiff(path):
+    """Read an AIFF or AIFF-C file as :func:`read_wav` does: ``{rate, sampwidth, channels, samples}``.
+
+    Only uncompressed integer PCM of 8, 16, 24 or 32 bits is accepted: AIFF (big-endian), and AIFF-C whose
+    compression type is ``NONE`` / ``twos`` (big-endian) or ``sowt`` (little-endian). ``samples`` is
+    channel × frame in ``[-1, 1]``. Anything else, or a truncated file, raises ValueError.
+    """
+    import os
+    import struct
+    with open(os.fspath(path), "rb") as handle:
+        head = handle.read(12)
+        if len(head) != 12 or head[:4] != b"FORM" or head[8:] not in (b"AIFF", b"AIFC"):
+            raise ValueError("unsupported or invalid AIFF: not a FORM AIFF/AIFC file")
+        common = sound = None
+        while (chunk := handle.read(8)):
+            if len(chunk) != 8:
+                raise ValueError("unsupported or invalid AIFF: unexpected end of file")
+            size = struct.unpack(">L", chunk[4:])[0]
+            if size > (_available_bytes(handle) or 0):
+                raise ValueError("unsupported or invalid AIFF: unexpected end of file")
+            if chunk[:4] == b"COMM" and common is None:
+                common = _read_stepped(handle, size)
+            elif chunk[:4] == b"SSND" and sound is None:
+                sound = _read_stepped(handle, size)
+            else:
+                _skip_stepped(handle, size)
+            if size % 2:
+                handle.read(1)
+    if common is None or sound is None or len(common) < 18 or len(sound) < 8:
+        raise ValueError("unsupported or invalid AIFF: COMM and SSND are required")
+    channels, nframes, bits = struct.unpack(">hLh", common[:8])
+    kind = common[18:22] if head[8:] == b"AIFC" else b"NONE"
+    if kind not in (b"NONE", b"twos", b"sowt") or bits not in _PCM_BITS or channels < 1:
+        raise ValueError("unsupported or invalid AIFF: only uncompressed 8/16/24/32-bit integer PCM")
+    exponent, mantissa = struct.unpack(">HQ", common[8:18])      # the rate: an 80-bit extended float
+    rate = math.ldexp(mantissa, (exponent & 0x7FFF) - 16383 - 63) if mantissa else 0.0
+    if exponent & 0x8000 or not math.isfinite(rate) or rate <= 0 or rate != int(rate):
+        raise ValueError("unsupported or invalid AIFF: sample rate must be a positive integer")
+    width = bits // 8
+    offset = struct.unpack(">L", sound[:4])[0]
+    raw = sound[8 + offset:8 + offset + nframes * channels * width]
+    if len(raw) != nframes * channels * width:
+        raise ValueError("unsupported or invalid AIFF: unexpected end of file")
+    if width == 1:                                               # AIFF's 8-bit is signed, WAV's unsigned
+        raw = bytes(value ^ 0x80 for value in raw)
+    elif kind != b"sowt":                                        # big-endian → the little-endian frames WAV holds
+        raw = b"".join(raw[index:index + width][::-1] for index in range(0, len(raw), width))
+    return {"rate": int(rate), "sampwidth": width, "channels": channels, "samples": _unpack_frames(raw, channels, width)}
+
+
+def read_audio(path):
+    """Read a PCM recording by what the file is (``FORM`` → :func:`read_aiff`, otherwise :func:`read_wav`)."""
+    import os
+    with open(os.fspath(path), "rb") as handle:
+        form = handle.read(4) == b"FORM"
+    return read_aiff(path) if form else read_wav(path)
 
 
 def write_wav(path, samples, *, rate, sampwidth=2):
@@ -560,6 +620,210 @@ def dominant_frequency(samples, *, rate):
     return peak_index * rate / length
 
 
+def fundamental_frequency(samples, *, rate, low=30.0, high=None, frames=32768):
+    """Pitch in Hz of a sustained note: the fundamental, even when an overtone is louder (unlike
+    :func:`dominant_frequency`, which answers with the loudest bin).
+
+    ``samples`` is channel × frame, mixed to mono. Up to ``frames`` (a power of 2) frames from the note's onset are
+    Hann-windowed; the period is the shortest lag in ``[rate/high, rate/low]`` whose autocorrelation is within 10 %
+    of the best one (raised to k times that pitch when only every k-th harmonic of it sounds), and the answer is
+    refined on the loudest of that pitch's first harmonics (its interpolated spectral peak ÷ its number). ``high``
+    defaults to 5000 Hz, or half the rate when that is lower. Silence returns ``None``. The result is a finite float
+    or ``None``.
+    """
+    rate = _require_rate(rate)
+    high = min(5000.0, rate / 2) if high is None else high
+    if not (isinstance(frames, int) and not isinstance(frames, bool) and frames >= 64 and _is_power_of_two(frames)):
+        raise ValueError("frames must be a power of 2, at least 64")
+    for name, value in (("low", low), ("high", high)):
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) or value <= 0:
+            raise ValueError(f"{name} must be a finite number greater than 0")
+    if not low < high <= rate / 2:
+        raise ValueError("low < high <= rate/2 is required")
+    mono, nframes = _require_samples(mix_mono(samples))
+    channel = mono[0]
+    peak = max((abs(value) for value in channel), default=0.0)
+    if peak == 0:
+        return None
+    onset = next(index for index, value in enumerate(channel) if abs(value) >= peak / 10)
+    note = channel[onset:onset + frames]
+    window = hann_periodic(len(note))
+    length = 2 * frames                                          # zero-padded: the autocorrelation does not wrap
+    real, imag = _fft_parts([value * weight for value, weight in zip(note, window)] + [0.0] * (length - len(note)),
+                            [0.0] * length)
+    power = [re * re + im * im for re, im in zip(real, imag)]
+    correlation, _ = _fft_parts(power[:], [0.0] * length)        # Wiener–Khinchin: FFT(power) is the autocorrelation
+    first, last = max(2, int(rate / high)), min(frames // 2, int(rate / low) + 1)
+    best = max(correlation[first:last + 1])
+    if best <= 0:
+        return None
+    lag = next(index for index in range(first, last + 1)
+               if correlation[index] >= 0.9 * best and correlation[index] >= correlation[index - 1]
+               and correlation[index] >= correlation[index + 1])
+    coarse = rate / lag
+    while True:                                                  # the loudest bin near each of the first harmonics
+        peaks = []
+        for harmonic in range(1, 11):
+            centre = harmonic * coarse * length / rate
+            reach = max(1, int(centre * max(0.03, 1 / lag)))     # a whole-frame lag is that coarse for a short period
+            if centre + reach >= length // 2 - 1:
+                break
+            index = max(range(max(1, round(centre) - reach), round(centre) + reach + 1), key=power.__getitem__)
+            peaks.append((power[index], harmonic, index))
+        total = sum(level for level, _, _ in peaks)
+        # a period of only a few frames lands between lags: if every harmonic that sounds is a multiple of k,
+        # the note is k times higher than the lag said
+        step = next((k for k in (5, 4, 3, 2) if sum(level for level, harmonic, _ in peaks if harmonic % k) < 1e-4 * total), 1)
+        if step == 1 or not peaks:
+            break
+        coarse *= step
+    _, harmonic, index = max(peaks, default=(0.0, 1, max(1, round(coarse * length / rate))))
+    below, here, above = (math.log(max(power[index + step], 1e-300)) for step in (-1, 0, 1))
+    bend = below - 2 * here + above
+    return (index + (0.5 * (below - above) / bend if bend else 0.0)) * rate / length / harmonic
+
+
+def pitch(frequency, *, a4=440.0):
+    """The equal-tempered note nearest a frequency: ``{frequency_hz, midi, note, note_hz, cents}``.
+
+    ``note`` is spelled with sharps and its octave (``A4``, ``C#4`` = D♭4); ``cents`` is how far ``frequency`` is
+    above (+) or below (−) ``note_hz``, within ±50. ``a4`` is the tuning of A4.
+    """
+    for name, value in (("frequency", frequency), ("a4", a4)):
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) or value <= 0:
+            raise ValueError(f"{name} must be a finite number greater than 0")
+    steps = 12 * math.log2(frequency / a4)
+    midi = round(steps) + 69
+    return {"frequency_hz": float(frequency), "midi": midi,
+            "note": ("C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B")[midi % 12] + str(midi // 12 - 1),
+            "note_hz": a4 * 2 ** ((midi - 69) / 12), "cents": 100 * (steps - round(steps))}
+
+
+def note_number(name):
+    """MIDI number of a note name, or pitch class 0–11 of a key name.
+
+    ``name`` is a letter A–G (either case), an optional ``#`` ``♯`` ``b`` ``♭``, and an octave −1…9: ``A4`` → 69,
+    ``C-1`` → 0, ``D♭4`` = ``C#4`` → 61 (MIDI 0…127). Without the octave it names a key: ``C`` → 0, ``B♭`` = ``A#`` → 10.
+    Anything else raises ValueError.
+    """
+    import re
+    match = re.fullmatch(r"([A-Ga-g])([#b♯♭]?)(-?[0-9])?", name) if isinstance(name, str) else None
+    if not match:
+        raise ValueError(f"invalid note: {name}")
+    step = {"C": 0, "D": 2, "E": 4, "F": 5, "G": 7, "A": 9, "B": 11}[match[1].upper()] \
+        + {"": 0, "#": 1, "♯": 1, "b": -1, "♭": -1}[match[2]]
+    if match[3] is None:
+        return step % 12
+    midi = (int(match[3]) + 1) * 12 + step
+    if not 0 <= midi <= 127:
+        raise ValueError(f"note outside MIDI 0..127: {name}")
+    return midi
+
+
+def note_frequency(note, *, a4=440.0):
+    """Equal-tempered frequency in Hz of a note name (``"B♭4"``) or MIDI number (69 → ``a4``)."""
+    if isinstance(a4, bool) or not isinstance(a4, (int, float)) or not math.isfinite(a4) or a4 <= 0:
+        raise ValueError("a4 must be a finite number greater than 0")
+    if isinstance(note, str):
+        if note[-1:] not in "0123456789":
+            raise ValueError(f"invalid note: {note}")
+        note = note_number(note)
+    if isinstance(note, bool) or not isinstance(note, (int, float)) or not math.isfinite(note):
+        raise ValueError("note must be a note name or a MIDI number")
+    return a4 * 2 ** ((note - 69) / 12)
+
+
+def _tempo(bpm):
+    if type(bpm) is not int or not 30 <= bpm <= 300:
+        raise ValueError("bpm must be an integer from 30 to 300")
+    return bpm
+
+
+def note_plan(text, bpm=120, note_unit=8):
+    """A melody typed as note names, as a timed score: ``[{note, midi, start_us, duration_us}]``.
+
+    ``text`` holds 1…256 note names (see :func:`note_number`) separated by spaces or commas, at most 8192 characters;
+    each lasts one ``note_unit``-th note (4 or 8) at ``bpm`` (30…300), in integer microseconds, back to back. ``note``
+    is spelled ``A4`` / ``C#4`` / ``Eb4``, as typed but for the letter's case and ``♯`` ``♭``.
+    """
+    import re
+    _tempo(bpm)
+    if type(note_unit) is not int or note_unit not in (4, 8):
+        raise ValueError("note_unit must be 4 or 8")
+    if not isinstance(text, str) or len(text) > 8192:
+        raise ValueError("notes must be at most 8192 characters")
+    names = [token for token in re.split(r"[ \t\r\n\f\v,]+", text) if token]
+    if not 1 <= len(names) <= 256:
+        raise ValueError("provide 1..256 notes")
+    duration = (240_000_000 + bpm * note_unit // 2) // (bpm * note_unit)
+    plan = []
+    for index, name in enumerate(names):
+        if name[-1:] not in "0123456789":
+            raise ValueError(f"invalid note: {name}")
+        plan.append({"note": name[0].upper() + name[1:].replace("♯", "#").replace("♭", "b"), "midi": note_number(name),
+                     "start_us": index * duration, "duration_us": duration})
+    return plan
+
+
+def chord_plan(parts, key, bpm):
+    """Chords named by degree, arpeggiated in a major key: ``{notes: [{note, start_us, duration_us}], starts_us}``.
+
+    ``parts`` is ``[{"chords": [...]}, ...]`` (other keys are ignored); a chord is a roman numeral ``I``…``VII``
+    (major) or ``i``…``vii`` (minor), then optionally ``dim`` / ``°`` and ``7``. ``key`` is a key name
+    (:func:`note_number`: ``C``, ``B♭``, ``F#`` …) and the chords sound from middle C upward. One chord tone lasts
+    an eighth note at ``bpm`` (30…300), played for 85 % of it. ``note`` is the frequency in Hz; times are integer
+    microseconds, rounded from the absolute beat index (not accumulated); ``starts_us`` is where each part begins.
+    """
+    import re
+    try:
+        if not isinstance(key, str) or key[-1:] in "0123456789":
+            raise ValueError
+        tonic = note_number(key)
+    except ValueError:
+        raise ValueError(f"invalid key: {key}") from None
+    _tempo(bpm)
+    scale, degrees = (0, 2, 4, 5, 7, 9, 11), ("I", "II", "III", "IV", "V", "VI", "VII")
+    notes, starts_us = [], []
+    duration_us = (25_500_000 + bpm // 2) // bpm
+
+    def start_us(index):
+        return (index * 30_000_000 + bpm // 2) // bpm
+    for part in parts:
+        starts_us.append(start_us(len(notes)))
+        for chord in part["chords"]:
+            match = re.fullmatch(r"([IViv]+)(dim|°)?(7)?", chord) if isinstance(chord, str) else None
+            roman = match[1] if match else ""
+            if roman.upper() not in degrees or roman not in (roman.upper(), roman.lower()):
+                raise ValueError(f"unsupported chord: {chord}")
+            diminished = bool(match[2])
+            intervals = [0, 3 if diminished or roman == roman.lower() else 4, 6 if diminished else 7]
+            if match[3]:
+                intervals.append(9 if diminished else 10)
+            for semitones in intervals:
+                midi = 60 + tonic + scale[degrees.index(roman.upper())] + semitones
+                notes.append({"note": note_frequency(midi), "start_us": start_us(len(notes)), "duration_us": duration_us})
+    return {"notes": notes, "starts_us": starts_us}
+
+
+def resample(samples, ratio):
+    """Play channel × frame ``ratio`` times as fast (linear interpolation): the pitch is multiplied by ``ratio`` and
+    the length divided by it — how a sampler transposes a recording by ``12·log2(ratio)`` semitones."""
+    if isinstance(ratio, bool) or not isinstance(ratio, (int, float)) or not math.isfinite(ratio) or ratio <= 0:
+        raise ValueError("ratio must be a finite number greater than 0")
+    channels, nframes = _require_samples(samples)
+    count = int((nframes - 1) / ratio) + 1 if nframes else 0
+    out = []
+    for channel in channels:
+        played = []
+        for index in range(count):
+            at = index * ratio
+            left = int(at)
+            right = min(left + 1, nframes - 1)
+            played.append(channel[left] + (channel[right] - channel[left]) * (at - left))
+        out.append(played)
+    return out
+
+
 def _rbj_biquad_coeffs(kind, rate, cutoff, q):
     """RBJ Audio EQ Cookbook biquad, returned as ``(b0, b1, b2, a1, a2)`` already divided by ``a0``.
 
@@ -842,23 +1106,37 @@ def compact_spectrum(samples, *, rate, n_fft, floor=-120.0, threshold=-40.0):
 def main(argv=None):
     import argparse
     import json
-    parser = argparse.ArgumentParser(description="Analyze integer PCM WAV signals.")
+    parser = argparse.ArgumentParser(description="Analyze integer PCM WAV / AIFF signals.")
     sub = parser.add_subparsers(dest="command", required=True)
     wav_info = sub.add_parser("wav-info", help="🔊 rate, width, channels, frames and duration of a PCM WAV")
-    wav_info.add_argument("path", help="path to a PCM WAV file")
+    wav_info.add_argument("path", help="path to a PCM WAV or AIFF file")
     levels = sub.add_parser("levels", help="🔊 peak and RMS amplitude and dBFS of a PCM WAV")
-    levels.add_argument("path", help="path to a PCM WAV file")
+    levels.add_argument("path", help="path to a PCM WAV or AIFF file")
     spectrum = sub.add_parser("spectrum", help="📡 dominant frequency and a short average spectrum of a PCM WAV")
-    spectrum.add_argument("path", help="path to a PCM WAV file")
+    spectrum.add_argument("path", help="path to a PCM WAV or AIFF file")
     spectrum.add_argument("--stft", action="store_true", help="include the full STFT (large JSON)")
     silence = sub.add_parser("silence", help="🤫 silent intervals and a trim summary of a PCM WAV")
-    silence.add_argument("path", help="path to a PCM WAV file")
+    silence.add_argument("path", help="path to a PCM WAV or AIFF file")
     silence.add_argument("--threshold", type=float, default=-40.0, help="silence threshold in dBFS (default -40)")
     silence.add_argument("--min-duration", dest="min_duration", type=float, default=0.1, help="shortest silence in seconds (default 0.1)")
+    note = sub.add_parser("pitch", help="🎼 the note a recording plays (its fundamental), and where a transposition lands")
+    note.add_argument("path", help="path to a PCM WAV or AIFF file")
+    note.add_argument("--transpose", type=float, default=0.0, help="semitones to play it higher (+) or lower (−), as a sampler would")
+    note.add_argument("--a4", type=float, default=440.0, help="tuning of A4 in Hz (default 440)")
     args = parser.parse_args(argv)
     try:
-        if args.command == "wav-info":
-            wav = read_wav(args.path)
+        if args.command == "pitch":
+            audio = read_audio(args.path)
+            heard = fundamental_frequency(audio["samples"], rate=audio["rate"])
+            result = {"rate": audio["rate"], "frames": len(audio["samples"][0]),
+                      "pitch": None if heard is None else pitch(heard, a4=args.a4)}
+            if args.transpose and heard is not None:      # play it faster / slower and listen again
+                ratio = 2 ** (args.transpose / 12)
+                moved = fundamental_frequency(resample(audio["samples"], ratio), rate=audio["rate"])
+                result["transposed"] = {"semitones": args.transpose, "expected_hz": heard * ratio,
+                                        "pitch": None if moved is None else pitch(moved, a4=args.a4)}
+        elif args.command == "wav-info":
+            wav = read_audio(args.path)
             nframes = len(wav["samples"][0])
             result = {
                 "rate": wav["rate"],
@@ -868,7 +1146,7 @@ def main(argv=None):
                 "duration": nframes / wav["rate"],
             }
         elif args.command == "levels":
-            wav = read_wav(args.path)
+            wav = read_audio(args.path)
             samples = wav["samples"]
             result = {
                 "peak_amplitude": peak_amplitude(samples),
@@ -877,7 +1155,7 @@ def main(argv=None):
                 "rms_dbfs": rms_dbfs(samples),
             }
         elif args.command == "spectrum":
-            wav = read_wav(args.path)
+            wav = read_audio(args.path)
             samples = wav["samples"]
             rate = wav["rate"]
             nframes = len(samples[0])
@@ -903,7 +1181,7 @@ def main(argv=None):
             if args.stft:
                 result["stft"] = stft(samples, rate=rate)
         elif args.command == "silence":
-            wav = read_wav(args.path)
+            wav = read_audio(args.path)
             samples = wav["samples"]
             rate = wav["rate"]
             nframes = len(samples[0])

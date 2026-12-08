@@ -587,7 +587,7 @@ def test_tone_composer_and_listening_share_one_scrollable_view(playwright, width
         assert not tone_requests
         editor.locator("#song-notes").fill("A4 C5 E5")
         melody.click()
-        expect(editor.get_by_role("status")).to_have_text("3音を再生します。")
+        expect(editor.get_by_role("status")).to_have_text("3音を再生します。", timeout=180000)   # 🐍 the first press may boot Pyodide
         editor.locator("#song-stop").click()
         expect(editor.get_by_role("status")).to_have_text("停止しました。")
         assert len(tone_requests) == 1
@@ -829,7 +829,7 @@ def test_tone_composer_preserves_note_gates_rests_and_audio_clock():
         editor.locator("#song-unit").select_option("8")
         editor.locator("#song-bpm").fill("120")
         editor.locator("#song-melody").click()
-        expect(editor.locator("#song-status")).to_have_text("2音を再生します。")
+        expect(editor.locator("#song-status")).to_have_text("2音を再生します。", timeout=180000)   # 🐍 the first press may boot Pyodide
         melody = page.evaluate("audioTiming.calls")
         assert [call["duration"] for call in melody] == [0.25, 0.25]
         assert melody[1]["time"] - melody[0]["time"] == pytest.approx(0.25)

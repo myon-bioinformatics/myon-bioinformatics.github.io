@@ -35,16 +35,16 @@ class CompositionMountTests(unittest.TestCase):
         self.assertFalse(music.attach_music_view(self.panels))                 # mounted once
         self.assertEqual(doc.count(b'id="song-timeline"'), 1)
         self.assertIn(b'id="song-timeline" hidden', doc)
-        self.assertIn('pswb/js/media-timeline.js', music.audition_js())
-        self.assertIn('from "../vendor/ironmate/music_plan.mjs"', music.audition_js())
-        self.assertEqual(music.audition_js().count('createAudioPlayer('), 1)
-        self.assertNotIn('requestAnimationFrame(', music.audition_js())
-        self.assertNotIn('detail.notes.map(', music.audition_js())
-        self.assertNotIn('note.start_us / 1e6', music.audition_js())
-        self.assertNotIn('note.pitch ?? note.hz', music.audition_js())
-        self.assertIn('const {notes, starts_us} = planSong(parts, key, bpm);', music.audition_js())
-        self.assertNotIn('starts.map(secondsToMediaUs)', music.audition_js())
-        self.assertNotIn('secondsToMediaUs(note.', music.audition_js())
+        self.assertIn('pswb/js/media-timeline.js', music.audition_js('https://runtime.example/pyodide/'))
+        self.assertIn('python("ironlib.music_plan", "song_arrangement", ', music.audition_js('https://runtime.example/pyodide/'))
+        self.assertEqual(music.audition_js('https://runtime.example/pyodide/').count('createAudioPlayer('), 1)
+        self.assertNotIn('requestAnimationFrame(', music.audition_js('https://runtime.example/pyodide/'))
+        self.assertNotIn('detail.notes.map(', music.audition_js('https://runtime.example/pyodide/'))
+        self.assertNotIn('note.start_us / 1e6', music.audition_js('https://runtime.example/pyodide/'))
+        self.assertNotIn('note.pitch ?? note.hz', music.audition_js('https://runtime.example/pyodide/'))
+        self.assertIn('const {notes, starts_us} = await python("ssislib.signal", "chord_plan", parts, ', music.audition_js('https://runtime.example/pyodide/'))
+        self.assertNotIn('starts.map(secondsToMediaUs)', music.audition_js('https://runtime.example/pyodide/'))
+        self.assertNotIn('secondsToMediaUs(note.', music.audition_js('https://runtime.example/pyodide/'))
 
     def test_the_composer_mounts_without_a_slide_studio(self):
         del self.panels[SLIDES]

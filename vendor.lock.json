@@ -139,11 +139,11 @@
     {
       "repository": "myon-bioinformatics/SciSeqInfSuites",
       "ref": "main",
-      "commit": "9c62c773021081e010cd8fe1c8301431d7dc2667",
+      "commit": "10d9ec717dda1bbb6a203ae451796cfd307ba4ad",
       "source": "ssislib/signal.py",
       "destination": "vendor/ssislib/signal.py",
-      "blob_sha": "900dfdbce93d5ae0b69597a585fc269e83510703",
-      "sha256": "ebf4fe558f7dd99aa733e69a6ea2405ce0d3c144704762471818feb595a59873"
+      "blob_sha": "98b37c39e8edc1703924d79524ccd86333f88210",
+      "sha256": "bb03e4e2bb504fb41d0eb2bf9d9aa8d224331526f1e428e6fc99f40680aa95b6"
     },
     {
       "repository": "myon-bioinformatics/SciSeqInfSuites",
@@ -166,16 +166,16 @@
     {
       "repository": "myon-bioinformatics/Ironmate",
       "ref": "main",
-      "commit": "d81d5231cfdc7265d246c0f250fa8fd279dc49ab",
-      "source": "ironlib/music_plan.mjs",
-      "destination": "tools/vendor/ironmate/music_plan.mjs",
-      "blob_sha": "fc35f5227714acec503d22ab442fe547d0ad43d8",
-      "sha256": "f651539e87f078215e87a88d46efc5e1ce32e4415fea445c2864a59f06cce409"
+      "commit": "19356fb77a84db6a600d0f64f10d4472b3eb92fc",
+      "source": "ironlib/music_plan.py",
+      "destination": "vendor/ironmate/music_plan.py",
+      "blob_sha": "54e34b4119f9f1e7d727687227162ea75e19273a",
+      "sha256": "7168bde03c6c3b33ff38e79b91cbdd624af5f970b0135f34859a6f918f5f1a0c"
     },
     {
       "repository": "myon-bioinformatics/Ironmate",
       "ref": "main",
-      "commit": "d81d5231cfdc7265d246c0f250fa8fd279dc49ab",
+      "commit": "19356fb77a84db6a600d0f64f10d4472b3eb92fc",
       "source": "LICENSE",
       "destination": "tools/vendor/ironmate/LICENSE",
       "blob_sha": "4ec4989b801bf1a3df6184d21f79e6e7ed5931f6",
