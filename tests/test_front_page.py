@@ -1121,12 +1121,213 @@ def test_brand_assets_resolve_when_the_page_is_served_below_a_subpath(page, site
         assert href.startswith(site[1] + "/preview/"), href
 
 
-@pytest.mark.parametrize("path", ["/", "/tools/#html-import", "/tools/#chat", "/tools/#test-report"])   # 🧰 the screen's panels
+@pytest.mark.parametrize("path", ["/", "/tools/#html-import", "/tools/#chat"])   # 🧰 the screen's panels
 def test_each_hosted_page_loads_and_draws(page, path):
     response = page.goto(path)
     assert response.status == 200
     page.wait_for_load_state("networkidle")
     assert len(page.screenshot(type="png")) > 1000
+
+
+@pytest.mark.parametrize("path", ("index.html", "tools/index.html#chat"))
+@pytest.mark.parametrize("prefix", ("", "/preview"))
+def test_chat_report_link_reaches_the_integrated_view(page, site, monkeypatch, path, prefix):
+    """Click Python's real reply link from each host, including deployment below a subpath."""
+    from scripts import chat
+
+    monkeypatch.setitem(chat._STATE, "test_report", None)
+    monkeypatch.setitem(chat._STATE, "place", None)
+    source = (site[0] / path.split("#")[0]).read_text(encoding="utf-8")
+    config = json.loads(re.search(r'id="chat-config">(.*?)</script>', source)[1])
+    answer = chat.reply_html("/test-results", index={}, place={"report": config["report"]})
+    python = """export const loadPyodide = async () => ({
+      FS: {mkdirTree(){}, writeFile(){}}, runPython(){return '3.report-test'},
+      pyimport(){return {configure_url(){return '🔎 0 files'}, reply_html: {callKwargs(text, {place}){
+        if (text !== '/test-results' || JSON.parse(place).report !== REPORT_TARGET)
+          throw Error('the page did not pass its configured report target');
+        return REPORT_ANSWER;
+      }}}}
+    });""".replace("REPORT_TARGET", json.dumps(config["report"])).replace("REPORT_ANSWER", json.dumps(answer))
+    page.context.route("https://**", lambda route: route.abort())
+    page.context.route(lambda url: url.startswith(config["runtime"]["pyodide"]), lambda route: route.fulfill(
+        content_type="text/javascript", headers={"Access-Control-Allow-Origin": "*"}, body=python))
+    if prefix:
+        page.context.route("**/preview/**", lambda route: route.fulfill(response=page.request.get(
+            route.request.url.replace(site[1] + prefix, site[1], 1))))
+    page.goto(prefix + "/" + path)
+    same_document = path.startswith("tools/")
+    report_xml = '<testsuite><testcase name="KeptWithoutSharing"/></testsuite>'
+    draft = "リンクを確認してから続ける未送信の質問"
+    if same_document:
+        page.locator("[data-report-input]").fill(report_xml)
+        page.evaluate("globalThis.reportLinkDocument = document")
+    drawer = page.locator('.ui-chrome [data-menu="chat"]')
+    drawer.locator(":scope > summary").click()
+    page.wait_for_function("document.documentElement.dataset.chatReady === 'true'")
+    box = drawer.locator("[data-chat-input]")
+    box.fill("/test-results")
+    box.press("Enter")
+    link = drawer.locator('[data-chat-who="bot"] a').filter(has_text="テスト結果")
+    expect(link).to_have_attribute("href", config["report"])
+    box.fill(draft)
+    link.click()
+    expect(page).to_have_url(site[1] + prefix + "/tools/index.html#report")
+    page.wait_for_function("globalThis.uiViews?.current === 'chat'")
+    if drawer.evaluate("node => node.open"):
+        drawer.locator("[data-chat-shut]").click()
+    expect(page.locator("#chat [data-report-input]")).to_be_visible()
+    if same_document:
+        assert page.evaluate("reportLinkDocument === document")
+        expect(page.locator("[data-report-input]")).to_have_value(report_xml)
+        expect(box).to_have_value(draft)
+
+
+@pytest.mark.parametrize("width", (320, 1280))
+@pytest.mark.parametrize("theme", ("github-like", "terminal"))
+def test_chat_report_view_preserves_explicit_bounded_sharing_and_drafts(page, site, width, theme):
+    """Real PSWB report/chat UI and Worker handoff; only the Python runtime is a stand-in."""
+    from scripts.cli_support import cli_args
+
+    evaluate = cli_args.load_vendored(
+        "portfolio_pythdragoras_conditions", ROOT / "vendor/pythdragoras_conditions.py"
+    ).compare_conditions
+    shell = (site[0] / "tools/index.html").read_text(encoding="utf-8")
+    config = json.loads(re.search(r'id="chat-config">(.*?)</script>', shell)[1])
+    runtime, models, sources, errors = config["runtime"], [], [], []
+    python = """export const loadPyodide = async () => ({
+      FS: {mkdirTree(){}, writeFile(){}}, runPython(){return '3.report-test'},
+      pyimport(){return {configure_url(){return '🔎 0 files'}, attach_test_report(){return true},
+        reply_html: {callKwargs(text){return '<p>'+(text === '/help' ? 'Help received' : 'Report summary received')+'</p>'}}}}
+    });"""
+    page.context.route("https://**", lambda route: route.abort())
+    page.context.route(lambda url: url.startswith(runtime["pyodide"]), lambda route: route.fulfill(
+        content_type="text/javascript", headers={"Access-Control-Allow-Origin": "*"}, body=python))
+    page.context.on("request", lambda request: (
+        models.append(request.url) if request.url.startswith((runtime["model"], runtime["wllama"]))
+        or request.url.endswith("/nli-judge.js") else None,
+        sources.append(request.url) if request.url.endswith("/tools/" + config["sources"]) else None,
+    ))
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    page.add_init_script("""
+      globalThis.reportCalls = [];
+      const post = Worker.prototype.postMessage;
+      Worker.prototype.postMessage = function(message, ...rest) {
+        if (Array.isArray(message) && ['attach_test_report', 'reply_html', 'ask_messages'].includes(message[1]))
+          globalThis.reportCalls.push(structuredClone(message.slice(1)));
+        return post.call(this, message, ...rest);
+      };
+    """)
+    page.set_viewport_size({"width": width, "height": 848})
+    page.goto("/tools/#chat")
+    report = page.locator("#chat [data-ui-report]")
+    expect(report).to_be_visible()
+    expect(report).to_have_attribute("data-report_ready", "")
+    choose(page, COLOURS, theme)
+    page.locator('.ui-chrome [data-menu="settings"] > summary').click()
+    drawer = page.locator('.ui-chrome [data-menu="chat"]')
+    box = drawer.locator("[data-chat-input]")
+    current, previous = report.locator("[data-report-input]"), report.locator("[data-report-previous]")
+    share, note = report.locator("[data-report-chat-share]"), page.locator("[data-report-chat-status]")
+    facts = {"initial_drawer": drawer.evaluate("node => node.open"), "initial_sources": len(sources),
+             "initial_width": page.evaluate("document.documentElement.scrollWidth")}
+    names = [f"Failure{i:03}" for i in range(102)]
+    report_xml = ('<?xml version="1.0"?><testsuite name="RAW_SUITE_SENTINEL" tests="103" failures="101" errors="1">'
+                  + ''.join(f'<testcase classname="tests.share" name="{name}"><{kind} message="MESSAGE_SENTINEL">'
+                            f'STACK_SENTINEL</{kind}></testcase>'
+                            for i, name in enumerate(names) for kind in ["failure" if i < 101 else "error"])
+                  + '<testcase name="Passed"/></testsuite>')
+    previous_xml = ('<testsuite><testcase classname="tests.share" name="Failure000">'
+                    '<failure message="PREVIOUS_SENTINEL"/></testcase></testsuite>')
+    current.click()
+    expect(current).to_be_focused()
+    current.fill(report_xml)
+    report.locator(".ui-report-more > summary").click()
+    previous.click()
+    expect(previous).to_be_focused()
+    previous.fill(previous_xml)
+    report.locator("[data-report-run]").click()
+    expect(report).to_have_attribute("data-report-state", "failing")
+    facts["read_shares"] = page.evaluate("reportCalls.length")
+    facts["read_sources"] = len(sources)
+    facts["read_width"] = page.evaluate("document.documentElement.scrollWidth")
+    # The first runbook command must survive cold Worker startup; no earlier action opened the chat.
+    page.locator('#chat .ui-step [data-chat-say="/help"]').click()
+    expect(box).to_be_visible()
+    page.wait_for_function("document.documentElement.dataset.chatReady === 'true'")
+    expect(page.get_by_text("Help received", exact=True)).to_have_count(1)
+    expect(drawer.locator("[data-chat-send]")).to_be_enabled()
+    draft = "/ask 修正案を比較したい。\n未送信の下書きです。"
+    box.click()
+    expect(box).to_be_focused()
+    box.fill(draft)
+    drawer.locator("[data-chat-shut]").click()
+    share.click()
+    expect(page.get_by_text("Report summary received", exact=True)).to_have_count(1)
+    expect(drawer.locator("[data-chat-send]")).to_be_enabled()
+    payloads = page.evaluate("reportCalls.filter(call => call[0] === 'attach_test_report').map(call => JSON.parse(call[1][0]))")
+    payload = payloads[0]
+    facts.update({
+        "first_share_count": len(payloads), "payload_keys": list(payload), "failure_count": payload["failure_count"],
+        "counts": list(payload["counts"].items()),
+        "failure_rows": [[i, *row] for i, row in enumerate(payload["failures"])],
+        "unshared_text": [text for text in ("RAW_SUITE_SENTINEL", "MESSAGE_SENTINEL", "STACK_SENTINEL", "PREVIOUS_SENTINEL", *names[100:])
+                          if text in json.dumps(payload)],
+        "draft_after_share": box.input_value(),
+    })
+    drawer.locator("[data-chat-shut]").click()
+    page.evaluate("globalThis.reportInputs = [...document.querySelectorAll('[data-report-input],[data-report-previous]')]; location.hash = 'gif'")
+    expect(page.locator("#gif")).to_be_visible()
+    page.evaluate("location.hash = 'chat'")
+    expect(report).to_be_visible()
+    facts.update({
+        "current_after_return": current.input_value(), "previous_after_return": previous.input_value(),
+        "draft_after_return": box.input_value(),
+        "same_inputs": page.evaluate("reportInputs.every(node => node.isConnected && node === document.getElementById(node.id))"),
+        "source_requests": len(sources),
+    })
+    # An empty draft gets an editable suggestion, never an automatic /ask or a model request.
+    page.locator('#chat a[href="#tools-chat"]').click()
+    box.fill("")
+    drawer.locator("[data-chat-shut]").click()
+    share.click()
+    expect(page.get_by_text("Report summary received", exact=True)).to_have_count(2)
+    suggestion = "/ask このテスト結果の不具合がわかる？"
+    expect(box).to_have_value(suggestion)
+    drawer.locator("[data-chat-shut]").click()
+    malformed = "<testsuite><testcase>"
+    current.fill(malformed)
+    share.click()
+    expect(note).to_contain_text("共有していません")
+    calls = page.evaluate("reportCalls")
+    facts.update({
+        "shares_after_invalid": sum(call[0] == "attach_test_report" for call in calls),
+        "commands": [[i, call[1][0]] for i, call in enumerate(call for call in calls if call[0] == "reply_html")],
+        "model_questions": sum(call[0] == "ask_messages" for call in calls),
+        "invalid_input": current.input_value(), "draft_after_invalid": box.input_value(),
+        "model_requests": len(models), "page_errors": len(errors),
+        "chat_panels": page.locator("#chat[data-ui-view]").count(),
+        "report_panels": page.locator("#test-report[data-ui-view]").count(),
+        "chat_instances": page.locator("[data-ui-chat]").count(),
+    })
+    expected = {
+        "initial_drawer": False, "initial_sources": 0, "read_shares": 0, "read_sources": 0,
+        "first_share_count": 1, "failure_count": 102,
+        "draft_after_share": draft, "draft_after_return": draft,
+        "current_after_return": report_xml, "previous_after_return": previous_xml, "same_inputs": True,
+        "source_requests": 1, "shares_after_invalid": 2, "model_questions": 0,
+        "invalid_input": malformed, "draft_after_invalid": suggestion,
+        "model_requests": 0, "page_errors": 0, "chat_panels": 1, "report_panels": 0, "chat_instances": 1,
+    }
+    rules = {name: {"col": name, "op": "==", "value": value} for name, value in expected.items()}
+    rules.update({name: {"col": name, "op": "set_equals", "value": value} for name, value in {
+        "payload_keys": ["counts", "failures", "failure_count"], "unshared_text": [],
+        "counts": [("passed", 1), ("failed", 101), ("skipped", 0), ("xfailed", 0), ("xpassed", 0), ("error", 1)],
+        "failure_rows": [[i, "tests.share", name, "failure"] for i, name in enumerate(names[:100])],
+        "commands": [[0, "/help"], [1, "/test-results"], [2, "/test-results"]],
+    }.items()})
+    rules.update({name: {"col": name, "op": "<=", "value": width} for name in ("initial_width", "read_width")})
+    verdict = evaluate(facts, rules)
+    assert verdict == dict.fromkeys(rules, True), (verdict, errors, models)
 
 
 @pytest.mark.parametrize("width", (320, 1280))

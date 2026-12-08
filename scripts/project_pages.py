@@ -103,15 +103,6 @@ button?.addEventListener('click', () => {
 """
 
 
-def report_page(ui) -> str:
-    """🧾 PySaiyanWeBoo's report: share only its bounded summary and open the existing chat for a question."""
-    page, copy = ui.component_document('report', document_title='🧾 テスト結果'), '<button class="ui-button" type="button" data-report-copy>Copy summary</button>'
-    if page.count(copy) != 1 or page.count('</main>') != 1:
-        raise ValueError('the test report has no single Copy summary button')
-    share = (' <button class="ui-button" type="button" data-report-chat-share>💬 不具合を相談</button>'
-             '<span role="status" data-report-chat-status>集計と先頭100件の失敗名のみ。原文は共有しません。</span>')
-    page = page.replace(copy, copy + share, 1)
-    return page.replace('</main>', '</main>' + ui.module_script(REPORT_SHARE_JS), 1)
 @functools.lru_cache(maxsize=None)
 def _world() -> ModuleType:
     """🌍 scripts/world.py (the world engine and its specs), loaded once."""
@@ -1425,7 +1416,6 @@ def render_map(ui, output: Path | None = None) -> dict[str, bytes]:
 # ── 💬 横断チャット: scripts/chat.py in Pyodide with the pinned markdown.py · ascii_artist.py · cli_args.py (pages group);
 # what it knows of the other repositories is recorded at deploy time (media/chat/, not kept in git) ──
 CHAT = 'media/chat/'
-_CHAT_SLOT = '💬chat-slot'
 CHAT_CSS = '.ui-step [data-chat-say]{margin-top:8px}'    # 📇 the index's "💬 送る"; the chat itself is PySaiyanWeBoo's (chat.css)
 # 💬 the page's part of the chat: the bubbles, Enter, chips and 😀 reactions are PySaiyanWeBoo's chat component (chat.js, pswbChat);
 # here are only the bot (chat.py in Pyodide), 🤖 /ask (wllama) and the index's buttons
@@ -1491,6 +1481,7 @@ async function ask(text,reply){
 // 📍 what is open beside the chat goes with each message: the view's name and what it says of itself (the home list's), ☰'s sections
 const place = () => { const view = globalThis.uiViews && document.getElementById(uiViews.current || "home");   // (a page with no views: the page itself)
   return JSON.stringify({name: view?.id, title: view ? view.dataset.title : document.title,
+    report: cfg.report,
     about: view ? JSON.parse(view.dataset.about || "[]") : [$('meta[name="description"]')?.content].filter(Boolean),
     sections: [...document.querySelectorAll(".ui-chrome .ui-world-spots [data-here] a[data-head]")].map((a) => [a.textContent, a.getAttribute("href")])}); };
 chat.respond = (text, reply) => /^\/ask(\s|$)/i.test(text.trim()) ? ask(text, reply) : python("reply_html",[text],{place:place()});
@@ -1531,19 +1522,20 @@ addEventListener("chat-share-test-report", async event => {
   } catch {
     if (note) note.textContent = "チャットに共有できませんでした。";
   }
-});   // … the chat opens beside that panel, and takes it when 🐍 is in
-// 📇 #chat, the index of what it answers, opens the chat beside it; each step there can be sent as it is. 🧯 #chat?triage: ready for a paste.
-const index = (view) => { talk.open = true;
+});   // The shared conversation opens beside the report, without replacing either input.
+// 📇 #chat holds the report and command index. Open the conversation only on an explicit action.
+const index = (view) => {
   for (const step of view.querySelectorAll(".ui-step")) { if (step.querySelector("[data-chat-say]")) continue;
     const button = Object.assign(document.createElement("button"), {type: "button", className: "ui-button", textContent: "💬 送る"});
     button.dataset.chatSay = step.querySelector("pre")?.textContent ?? "";
     step.querySelector(".ui-code")?.after(button); }
-  if (/[?&]triage\b/.test(location.hash + location.search)) { box.value = "/triage "; box.focus(); } };
+  if (/[?&]triage\b/.test(location.hash + location.search)) {
+    talk.open = true; if (!box.value.trim()) box.value = "/triage "; box.focus(); } };
 document.addEventListener("ui-chrome-view", (event) => { if (event.detail?.name === "chat") index(event.detail.root); });
 addEventListener("hashchange", () => { if (globalThis.uiViews?.current === "chat") index(document.getElementById("chat")); });
 document.addEventListener("click", (event) => {
   const chip = event.target.closest(".ui-step [data-chat-say]");
-  if (chip) { talk.open = true; chat.say(chip.dataset.chatSay); }
+  if (chip) { (globalThis.chatInbox ??= []).push(chip.dataset.chatSay); dispatchEvent(new Event("chat-inbox")); }
 });
 let started = false;
 function boot() {
@@ -1622,22 +1614,33 @@ def chat_books() -> list[dict]:
     return books
 
 
-def chat_document(ui) -> str:
-    """💬 The chat page: 💬 the conversation (Pyodide runs chat.py in the page) and 📇 the index of what it answers."""
-    chat = _chat()
-    page = ui.page_document({'schema': 'pswb-page/1', 'title': '💬 横断チャット', 'description':
-                             'markdown.py・ascii_artist・cli_args・TalkCompress・MAKIMONO・OnTautoLogy・OLNM・Err-o-RoadRunner をページの中の Python で。'
-                             '公開リポジトリの JSON / JSONL を索引から検索できる。🔌 /mcp はページの中の MCP サーバー（Wikipedia・PokéAPI・oEmbed・Wikidata・UniProt・GitHub・索引・台帳）、'
-                             '🤖 /ask は llama.cpp が端末の中で答え、⚖️ Jev が選んだその道具を呼ぶ。'
-                             '送った文はどこにも送らない（/show は GitHub の raw を、/ask はモデルを読むだけ。🔌 API の道具だけは、その引数をその API へ）。',
-                             'blocks': [{'type': 'text', 'text': _CHAT_SLOT},
-                                        {'type': 'runbook', 'id': 'chat-index', 'choice': '📇 道具', 'books': chat_books()}]}, module_base=shipped_modules())
-    body = ('<p><a class="ui-button" href="#tools-chat">💬 チャットを開く</a>（ヘッダーの 💬。どの道具の横でも開いたまま使える）</p>'
-            '<noscript><p>⏸ このチャットは JavaScript と Pyodide で動く。📇 索引のコマンドは scripts/chat.py でも試せる。</p></noscript>')
-    slot = f'<p>{_CHAT_SLOT}</p>'
-    if page.count(slot) != 1:
-        raise ValueError('chat page has no single slot')
-    return page.replace(slot, body, 1).replace('</head>', f'<style>{CHAT_CSS}</style></head>', 1)
+def chat_document(ui, root: Path = ROOT) -> str:
+    """One XML-ordered view of the canonical report, Markdown help and chat runbook."""
+    front = _front_module()
+    _mode, layout = front.site_layout(root, panel='chat')
+    report = ui.component_parts('report', module_base=shipped_modules())
+    copy = '<button class="ui-button" type="button" data-report-copy>Copy summary</button>'
+    if report['html'].count(copy) != 1:
+        raise ValueError('the test report has no single Copy summary button')
+    share = (' <button class="ui-button" type="button" data-report-chat-share>💬 不具合を相談</button>'
+             '<span role="status" data-report-chat-status>集計と先頭100件の失敗名のみ。原文は共有しません。</span>')
+    report['html'] = report['html'].replace(copy, copy + share, 1)
+    blocks, fragments = [], {}
+    for kind, entry in layout:
+        if kind == 'section' and entry['id'] == 'chat-index':
+            blocks.append({'type': 'runbook', 'id': 'chat-index', 'choice': '📇 道具', 'books': chat_books()})
+        else:
+            slot = f'portfolio-chat-{entry["id"]}'
+            blocks.append({'type': 'text', 'text': slot})
+            fragments[f'<p>{slot}</p>'] = (report['html'] if kind == 'section'
+                                          else front.documents_html(root, [entry]))
+    page = ui.page_document({'schema': 'pswb-page/1', 'title': '💬 横断チャット', 'blocks': blocks},
+                            module_base=shipped_modules())
+    for slot, fragment in fragments.items():
+        if page.count(slot) != 1:
+            raise ValueError('chat panel has no single component slot')
+        page = page.replace(slot, fragment, 1)
+    return ui.add_part(page, {'css': report['css'] + CHAT_CSS, 'js': report['js'] + '\n' + REPORT_SHARE_JS})
 
 
 def chat_tool() -> dict:
@@ -1655,7 +1658,7 @@ def chat_script(ui, page: str, path: str = 'tools/index.html') -> str:
     index, shared Python room and the browser model factory are from there, and CHAT_JS."""
     at = lambda target: posixpath.relpath(target, posixpath.dirname(path) or '.')
     config = {'runtime': _chat().RUNTIME, 'index': at(CHAT + 'index.json'), 'base': at(CHAT) + '/', 'sources': at(CHAT_SOURCES),
-              'nli': at(ASSET_BASE + 'js/nli-judge.js')}
+              'nli': at(ASSET_BASE + 'js/nli-judge.js'), 'report': '#report' if path == SHELL_PAGE else at(SHELL_PAGE) + '#report'}
     data = json.dumps(config, ensure_ascii=False).replace('<', '\\u003c')
     wide = '@media not all and (max-width:960px){.ui-chrome [data-menu=chat] .ui-world-panel{width:min(560px,calc(100vw - 88px))}}'   # 📐 room for a table or a diagram
     script = CHAT_JS
@@ -1671,7 +1674,7 @@ CHAT_SOURCES = 'tools/chat/sources.json'   # 🐍 chat_sources(), beside it: the
 
 
 def chat_panel(ui) -> dict[str, bytes | str]:
-    """💬 The chat's panel (``chat_document``) and 🐍 the sources it fetches when it opens."""
+    """💬 The report/chat panel and 🐍 the sources fetched only when the conversation starts."""
     return {'tools/#chat': chat_document(ui), CHAT_SOURCES: json.dumps(chat_sources(), ensure_ascii=False)}
 def _tree(repository: str, commit: str) -> tuple[list[tuple[str, int]], bool]:
     """Use gh_identity's verified full-tree inventory at the exact commit."""

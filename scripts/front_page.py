@@ -78,14 +78,10 @@ PORTAL = [
   'from': ('DRAgoWing', 'Ironmate'),
   'build': {'repository': 'myon-bioinformatics/DRAgoWing', 'run': ('scripts/build_heatmap_page.py',)},   # 🌡️ its page on stdout
   'links': [('開く →', './tools/#heatmap'), ('📽️ 画像・スライド工房で編集 →', './tools/#slide-studio')]},
- {'title': '🧾 テスト結果', 'id': 'test-report',
-  'text': 'JUnit の結果を前回と比べ、集計と失敗名を端末内のチャットで共有して不具合を相談。原文は共有しない。',
-  'words': {'テスト結果': ['Test results', 'Résultats de tests', 'Resultados de pruebas', 'Resultados de testes', 'نتائج الاختبار', '测试结果', 'Результаты тестов', 'Hasil pengujian', 'Testergebnisse', 'Matokeo ya majaribio']},
-  'from': ('PySaiyanWeBoo',), 'make': 'report_page'},
  {'title': '💬 横断チャット', 'id': 'chat',
-  'text': 'Markdown・ASCII アート・圧縮・JSON 索引・🧯 triage・🔌 MCP を Python で。🤖 LLM も呼ぶ。',
+  'text': 'JUnit の前回比較と横断チャットを一画面に。集計と失敗名を明示共有して相談。Markdown・JSON 索引・MCP も。',
   'words': {'横断チャット': ['Cross-repo chat', 'Chat inter-dépôts', 'Chat entre repositorios', 'Chat entre repositórios', 'دردشة عبر المستودعات', '跨仓库聊天', 'Чат по всем репозиториям', 'Obrolan lintas repo', 'Repo-übergreifender Chat', 'Gumzo la hazina zote']},
-  'from': ('markdown', 'ascii_artist', 'cli_args', 'xprobe', 'TalkCompress', 'MAKIMONO', 'Err-o-RoadRunner'),
+  'from': ('PySaiyanWeBoo', 'markdown', 'ascii_artist', 'cli_args', 'xprobe', 'TalkCompress', 'MAKIMONO', 'Err-o-RoadRunner'),
   'make': 'chat_panel', 'record': 'record_chat'},
  {'title': '🧭 統合運用', 'id': 'operations',
   'text': 'CI の優先確認から依存・実行手順、公開後の差分まで、スライドで確認。',
@@ -436,19 +432,12 @@ def documents_html(root: Path, documents) -> str:
     return ''.join(parts)
 
 
-def site_layout(root: Path) -> tuple[str, list]:
-    """Read this site's section order and Markdown references; no actions or executable expressions."""
-    source = (root / 'site.xml').read_text(encoding='utf-8')
-    if '<!DOCTYPE' in source or '<!ENTITY' in source:
-        raise ValueError('site.xml does not accept DTD or entity declarations')
-    layout = ET.fromstring(source)
-    if layout.tag != 'site' or set(layout.attrib) != {'defaultViewMode'} or layout.attrib['defaultViewMode'] not in MODES:
-        raise ValueError('site.xml requires a site with a supported defaultViewMode')
-    required = {'intro', 'profile', 'projects', 'ai-highlights', 'tools'}
-    if not 5 <= len(layout) <= 13 or (layout.text or '').strip():
-        raise ValueError('site.xml lists the five sections and up to eight Markdown documents')
+def _layout_entries(nodes, required: set[str]) -> list:
+    """The same bounded section/document vocabulary for the front page and the chat panel."""
+    if not len(required) <= len(nodes) <= len(required) + 8:
+        raise ValueError('site.xml lists its built-in sections and up to eight Markdown documents')
     seen, entries = set(), []
-    for node in layout:
+    for node in nodes:
         entry = dict(node.attrib)
         key = entry.get('id', '')
         if len(node) or (node.text or '').strip() or (node.tail or '').strip() or key in seen:
@@ -465,7 +454,31 @@ def site_layout(root: Path) -> tuple[str, list]:
         entries.append((node.tag, entry))
     if not required <= seen:
         raise ValueError('site.xml must include every built-in section once')
-    return layout.attrib['defaultViewMode'], entries
+    return entries
+
+
+def site_layout(root: Path, *, panel: str | None = None) -> tuple[str, list]:
+    """Read placement with ElementTree; existing PSWB components and Markdown own rendering."""
+    source = (root / 'site.xml').read_text(encoding='utf-8')
+    if '<!DOCTYPE' in source or '<!ENTITY' in source:
+        raise ValueError('site.xml does not accept DTD or entity declarations')
+    layout = ET.fromstring(source)
+    if layout.tag != 'site' or set(layout.attrib) != {'defaultViewMode'} or layout.attrib['defaultViewMode'] not in MODES:
+        raise ValueError('site.xml requires a site with a supported defaultViewMode')
+    panels = layout.findall('panel')
+    if len(panels) != 1 or panels[0].attrib != {'id': 'chat'}:
+        raise ValueError('site.xml requires exactly one chat panel layout')
+    chat = panels[0]
+    if any((text or '').strip() for text in (layout.text, chat.text, chat.tail)):
+        raise ValueError('site.xml contains placement and Markdown references, not inline text')
+    entries = {
+        None: _layout_entries([node for node in layout if node.tag != 'panel'],
+                              {'intro', 'profile', 'projects', 'ai-highlights', 'tools'}),
+        'chat': _layout_entries(chat, {'report', 'chat-index'}),
+    }
+    if panel not in entries:
+        raise ValueError('site.xml has no such panel layout')
+    return layout.attrib['defaultViewMode'], entries[panel]
 
 
 def rows(ui) -> str:

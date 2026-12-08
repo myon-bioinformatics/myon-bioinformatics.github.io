@@ -76,7 +76,7 @@ codec commit、前版/復元後SHA-256付き差分を含む。
 | `api/repos.json` | GitHub から生成した公開リポジトリの事実（URL・説明・トピック・⭐・Pages の有無）。手編集しない |
 | `projects.json` | 任意の説明の上書き・追加トピック。カタログにないリポジトリは足せない |
 | `services.json` | このサイトが持つ公開エンドポイント（サブページなど、カタログから導けない URL） |
-| `site.xml` | トップページの区画順と初期表示（`defaultViewMode`）。`section` は既存区画の `id`、`document` は Markdown の `id`・`title`・`source`・任意の `note`。要素を動かすと表示順も変わる |
+| `site.xml` | トップページと `panel id="chat"` の区画順、初期表示（`defaultViewMode`）。`section` は既存区画の `id`、`document` は Markdown の `id`・`title`・`source`・任意の `note`。要素を動かすと表示順も変わる |
 
 主な workflow（いずれもイベントまたは定期実行あり）:
 
@@ -108,8 +108,7 @@ codec commit、前版/復元後SHA-256付き差分を含む。
 | 🪐 仮想・拡張エリア | 緯度・経度ではなく、歩いて回る空間。🌍 🏫 🗼 🎡 🥖 🏮 🏯 📷 | このサイト | PySaiyanWeBoo · OnTautoLogy | [開く](https://myon-bioinformatics.github.io/tools/#worlds) · [🏫 学校](https://myon-bioinformatics.github.io/tools/#school) · [🗼 パラレル東京](https://myon-bioinformatics.github.io/tools/#tokyo) · [🎡 Reverse London](https://myon-bioinformatics.github.io/tools/#london) · [🥖 Fake Paris](https://myon-bioinformatics.github.io/tools/#paris) · [🏮 せやかて大阪](https://myon-bioinformatics.github.io/tools/#osaka) · [🏯 世界の尾張](https://myon-bioinformatics.github.io/tools/#nagoya) · [📷 実空間×仮想](https://myon-bioinformatics.github.io/tools/#overworld-spot-real-gate) |
 | 📽️ 画像・スライド工房 | 画像とスライドを1画面で編集。ヒートマップのシーン JSON を取り込み、PNG・SVG・PPTX に出力。 | このサイト | PySaiyanWeBoo · Ironmate | [開く](https://myon-bioinformatics.github.io/tools/#slide-studio) |
 | 🌡️ ヒートマップ | 数値行列か Plotly の heatmap を貼って描き、SVG・PNG・シーン JSON に。シーンは画像・スライド工房で編集できる。 | DRAgoWing | DRAgoWing · Ironmate | [開く](https://myon-bioinformatics.github.io/tools/#heatmap) · [📽️ 画像・スライド工房で編集](https://myon-bioinformatics.github.io/tools/#slide-studio) |
-| 🧾 テスト結果 | JUnit の結果を前回と比べ、集計と失敗名を端末内のチャットで共有して不具合を相談。原文は共有しない。 | このサイト | PySaiyanWeBoo | [開く](https://myon-bioinformatics.github.io/tools/#test-report) |
-| 💬 横断チャット | Markdown・ASCII アート・圧縮・JSON 索引・🧯 triage・🔌 MCP を Python で。🤖 LLM も呼ぶ。 | このサイト | markdown · ascii_artist · cli_args · xprobe · TalkCompress · MAKIMONO · Err-o-RoadRunner | [開く](https://myon-bioinformatics.github.io/tools/#chat) |
+| 💬 横断チャット | JUnit の前回比較と横断チャットを一画面に。集計と失敗名を明示共有して相談。Markdown・JSON 索引・MCP も。 | このサイト | PySaiyanWeBoo · markdown · ascii_artist · cli_args · xprobe · TalkCompress · MAKIMONO · Err-o-RoadRunner | [開く](https://myon-bioinformatics.github.io/tools/#chat) |
 | 🧭 統合運用 | CI の優先確認から依存・実行手順、公開後の差分まで、スライドで確認。 | このサイト | myon-bioinformatics | [開く](https://myon-bioinformatics.github.io/tools/#operations) |
 | 🎞 GIF工房 | 手持ちの画像を並べて GIF に。端末の中で完結し、画像はどこにも送らず保存もしない。 | このサイト | PySaiyanWeBoo | [開く](https://myon-bioinformatics.github.io/tools/#gif) |
 | 🌊 流れの実験室 | 📜 TTL の槽と管を 🐍 FFSS が流す実験台（💧🪙💴🍜🧠・2D / 3D）と、FFSS の全場面・DRAgoWing の全図。 | このサイト | FluidFullSpeedSimulation · DRAgoWing | [開く](https://myon-bioinformatics.github.io/tools/#flow) |
@@ -218,7 +217,7 @@ codec commit、前版/復元後SHA-256付き差分を含む。
 - Set `defaultViewMode` on the root of `site.xml` to `modern`, `xml-like`, `json`, `markdown`, or `github-like`. The build embeds it in the page; the browser needs no configuration request.
 - Users can switch mode from the page header, and their choice is saved in browser local storage.
 
-`site.xml` also determines the front page's section order. Keep each built-in section (`intro`, `profile`, `projects`, `ai-highlights`, `tools`) once, and place up to eight Markdown documents between them as needed. The build reads elements in source order; unknown sections, duplicate IDs, missing document fields and invalid defaults fail the build. Markdown stays in `.md` files and uses the pinned markdown.py renderer; PSWB supplies HTML components and assets. The XML contains placement and references, with no action expressions or additional rendering engine.
+`site.xml` determines the front page's section order. Keep each built-in section (`intro`, `profile`, `projects`, `ai-highlights`, `tools`) once, and place up to eight Markdown documents between them as needed. Its single `panel id="chat"` uses the same `section` / `document` vocabulary to order `report`, `chat-index` and the help in `docs/chat.md` within the existing `tools/#chat` view. Both built-in chat sections appear exactly once. The existing ElementTree loader reads placement in source order; unknown sections, duplicate IDs, missing document fields and invalid defaults fail the build. Markdown uses the pinned markdown.py renderer; PSWB supplies the report component, runbook, views and shared conversation. The XML contains placement and references, with no action expressions or additional rendering engine.
 
 ```xml
 <document id="weekly" title="🗓️ 週次ノート" source="docs/weekly-view.md" />
@@ -345,7 +344,11 @@ add_site_chrome(page, 'index.html', {'🔗': {'label': 'リンク', 'label_en': 
 
 ### 💬 横断チャット
 
-トップページと 🧰 Tools の画面のヘッダーにある **💬**（横断チャット）は、リポジトリ横断の道具に話しかける会話欄です（トップページでは、💬 に触れるまで 🐍 を起動しません）。PySaiyanWeBoo の共通ヘッダーの部品（`tools` の `chat`）で、どの道具を開いていても横で開いたまま使えます（幅 960px 未満では下から重なるシート。✕ で閉じても会話は残ります）。`tools/#chat` は 📇 索引のページで、開くと 💬 も開きます。🧾 テスト結果の「💬 不具合を相談」は、結果の画面のまま集計と先頭100件の失敗名だけを横の 💬 に共有し、編集できる質問を用意します。原文は共有せず、質問の送信でモデルに相談します。ページの中の Python（Pyodide）が `scripts/chat.py` を動かし、markdown.py・ascii_artist・cli_args・ontautology.py（OnTautoLogy）・olnm.py（OLNM）は `pyproject.toml` の pages グループで固定したコミットのものがそのまま動きます。
+トップページと 🧰 Tools の画面のヘッダーにある **💬**（横断チャット）は、リポジトリ横断の道具に話しかける会話欄です（トップページでは、💬 に触れるまで 🐍 を起動しません）。PySaiyanWeBoo の共通ヘッダーの部品（`tools` の `chat`）で、どの道具を開いていても横で開いたまま使えます（幅 960px 未満では下から重なるシート。✕ で閉じても会話は残ります）。`tools/#chat` は 🧾 テスト結果・前回比較と 📇 道具一覧をまとめた一つのパネルです。区画順は `site.xml`、説明は `docs/chat.md` で管理します。会話欄は「💬 チャットを開く」や共有操作で開くので、レポートを読む際に入力欄を覆いません。
+
+「💬 不具合を相談」を押すと、集計と先頭100件の失敗名だけを横の 💬 に共有します。原文 XML・失敗メッセージ・スタックは共有しません。入力中の質問を保持し、空欄なら編集できる質問を用意します。別の道具との画面内移動でも、現行／前回 XML と下書きは残ります。閲覧・集計・共有ではモデルを取得せず、`/ask` の送信または明示的なウォームアップで読み込みます。共有後の無関係な質問へレポート文脈を持ち越さず、MAKIMONO の既存の条件で質問に必要なときだけ使います。
+
+ページの中の Python（Pyodide）が `scripts/chat.py` を動かし、markdown.py・ascii_artist・cli_args・ontautology.py（OnTautoLogy）・olnm.py（OLNM）は `pyproject.toml` の pages グループで固定したコミットのものがそのまま動きます。回帰テストは実ブラウザの観測値を既存の PythDRagoras `compare_conditions` で評価します。
 
 | | コマンド | 出どころ |
 | --- | --- | --- |

@@ -213,7 +213,7 @@ def help_reply() -> str:
 
 def _place(place=None) -> dict:
     """📍 What is open beside the chat, as the page tells it with a message (JSON text or a dict: ``title``, ``about`` (what the tool
-    says of itself, a sentence each), ``sections`` ([label, href] of its headings)); the last one told stays."""
+    says of itself, a sentence each), ``sections`` ([label, href] of its headings), ``report`` (the host-relative report link)); the last one told stays."""
     if place is not None:
         _STATE['place'] = json.loads(place) if isinstance(place, str) else place
     return _STATE['place'] or {}
@@ -363,7 +363,8 @@ def attach_test_report(data: str) -> bool:
 def test_results_reply(query: str = '') -> str:
     report = _STATE['test_report']
     if report is None:
-        return '🧾 まだテスト結果を共有していません。[テスト結果](#test-report)で「不具合を相談」を押すと、実行中の画面だけで検索できます。'
+        return (f'🧾 まだテスト結果を共有していません。[テスト結果]({_place().get("report", "#report")})'
+                'で「不具合を相談」を押すと、実行中の画面だけで検索できます。')
     if len(query) > 160:
         return '🧾 検索語は160文字までです。'
     terms = query.casefold().split()
@@ -925,7 +926,7 @@ def triage_reply(text: str) -> str:
 
     Its facts about the machine that runs it (Python, environment, node / gh, lock files) would describe this page, not the
     failure, so they are left out. The lines are kept for /ask, which may explain them — as a guess, beside the facts. A JUnit
-    report also points to 🧾 テスト結果 (#test-report), which compares it with the previous run."""
+    report also points to 🧾 テスト結果 (#report) in the same chat view for comparison with the previous run."""
     from errlib import triage
     text = text.strip('\n')
     if not text.strip():
@@ -946,7 +947,7 @@ def triage_reply(text: str) -> str:
     groups = [('✅ FOUND', tidy(report.found)), ('❔ NOT FOUND', tidy(report.not_found)), ('💡 HINT', tidy(report.hints))]
     out = ['### 🧯 Err-o-RoadRunner triage'] + [f'**{label}**\n\n' + md.bullet_list(lines).strip() for label, lines in groups if lines]
     if junit:
-        out.append('🧾 前回の実行と比べる（新規・継続・解消）→ [🧾 テスト結果](#test-report)')
+        out.append(f'🧾 前回の実行と比べる（新規・継続・解消）→ [🧾 テスト結果]({_place().get("report", "#report")})')
     advice = guide_reply(text)
     if not advice.startswith('⏸'):
         out.append(advice)
@@ -1021,7 +1022,7 @@ def ask_messages(text: str, index: dict | None = None, fetch=None, place=None, n
     scores = json.loads(nli_scores) if nli_scores else None
     route = ask_route(question, fetch, nli_scores=scores, trace=trace)
     offered = route['offered']
-    report = _STATE['test_report'] if 'test_results' in route['cued'] or here.get('name') == 'test-report' else None
+    report = _STATE['test_report'] if 'test_results' in route['cued'] else None
     lines = lambda title, rows: f'\n{title}:\n' + '\n'.join(f'- {row}' for row in rows) if rows else ''
     system = ('あなたは myon-bioinformatics のポートフォリオにある横断チャットの案内役。日本語で、短く、Markdown で答える。'
               '下の資料にあることを根拠にし、分からないことは分からないと言う。索引にない情報の有無は断定しない。道具はコマンドで: '

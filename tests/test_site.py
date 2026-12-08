@@ -898,7 +898,7 @@ def test_chat_in_chromium_is_shared_by_the_front_page_header():
     assert front.count('data-menu="chat"') == 1 and '<section class="ui-chat" id="tools-chat" data-ui-chat' in front
     assert json.loads(re.search(r'id="chat-config">(.*?)</script>', front).group(1)) == {
         'runtime': CHAT.RUNTIME, 'index': 'media/chat/index.json', 'base': 'media/chat/', 'sources': PAGES.CHAT_SOURCES,
-        'nli': PAGES.ASSET_BASE + 'js/nli-judge.js'}
+        'nli': PAGES.ASSET_BASE + 'js/nli-judge.js', 'report': 'tools/index.html#report'}
     client = f'./{PAGES.ASSET_BASE}js/async-task.js'
     assert f'import {{pythonRoom}} from "{client}"' in front and (SITE / client).is_file()
     model_module = f'./{PAGES.ASSET_BASE}js/local-model.js'
@@ -1097,6 +1097,7 @@ def test_chat_in_chromium_loads_model_only_after_submit(width):
                 assert len(pyodide) == 1 and not drawer.evaluate('el => el.open')
                 assert page.evaluate("performance.getEntriesByType('resource').every(e => !e.name.includes('pyodide'))")
                 page.evaluate("location.hash = 'chat'")
+                page.locator('#chat a[href="#tools-chat"]').click()
                 box = drawer.locator('[data-chat-input]')
                 sync_api.expect(box).to_be_visible()
                 sync_api.expect(drawer.locator('[data-chat-warm] button')).to_have_count(2)    # 🔥 offered, not taken: nothing loads
@@ -2394,10 +2395,10 @@ def test_chat_triages_a_pasted_failure_and_hands_it_to_ask(monkeypatch):
                          "ModuleNotFoundError: No module named 'numpy'", index={})
     assert '- python exception type: ModuleNotFoundError' in reply and "web search keywords: ModuleNotFoundError No module named 'numpy'" in reply
     assert 'environment variable' not in reply and 'python version' not in reply and 'exit code' not in reply
-    assert '#test-report' not in reply                                               # 🧾 only for a JUnit report
+    assert '[🧾 テスト結果](#report)' not in reply                                   # 🧾 only for a JUnit report
     junit = CHAT.respond('/triage <?xml version="1.0"?><testsuite tests="1" failures="1"><testcase classname="tests.test_a" name="t">'
                          '<failure message="assert 1 == 2">E   assert 1 == 2</failure></testcase></testsuite>', index={})
-    assert '- junit failures: 1' in junit and 'junit.xml' not in junit and '[🧾 テスト結果](#test-report)' in junit
+    assert '- junit failures: 1' in junit and 'junit.xml' not in junit and '[🧾 テスト結果](#report)' in junit
     system = json.loads(CHAT.ask_messages('/ask この失敗は？', {}))[0]['content']
     assert 'FOUND: junit failures: 1' in system and 'HINT: junit framework guess: pytest/python' in system and 'NOT FOUND' not in system
     assert '❓' in CHAT.respond('/triaeg x', index={}) and '`/triage`' in CHAT.respond('/triaeg x', index={})
@@ -2511,8 +2512,27 @@ def test_shared_junit_summary_search_is_deterministic_and_never_exposes_payload(
     assert '160文字まで' in CHAT.test_results_reply('x' * 161)
 
 
-def test_the_test_report_shares_only_its_summary_for_chat_consultation():
-    report = shell_panel('test-report')
+def test_chat_report_projection_enforces_the_100_name_boundary(monkeypatch):
+    monkeypatch.setitem(CHAT._STATE, 'test_report', None)
+    counts = dict.fromkeys(CHAT._REPORT_COUNTS, 0) | {'failed': 101}
+    rows = [['suite', f'failure-{i}', 'failure'] for i in range(101)]
+    accepted = {'counts': counts, 'failures': rows[:100], 'failure_count': 101}
+    assert CHAT.attach_test_report(json.dumps(accepted))
+    for invalid in (accepted | {'failures': rows}, accepted | {'failures': rows[:99]},
+                    accepted | {'failure_count': 99}):
+        assert not CHAT.attach_test_report(json.dumps(invalid))
+        assert CHAT._STATE['test_report'] == accepted
+
+
+def test_the_chat_panel_combines_report_and_runbook_with_explicit_sharing():
+    report = shell_panel('chat')
+    screen = (SITE / PAGES.SHELL_PAGE).read_text(encoding='utf-8')
+    cards = [card['id'] for card in PAGES._front_module().PORTAL]
+    assert cards.count('chat') == 1 and 'test-report' not in cards
+    assert '<section id="test-report"' not in screen and 'href="#test-report"' not in screen
+    assert report.count('id="report-input"') == report.count('id="report-previous"') == 1
+    assert 'id="runbook-chat-index-choice"' in report and 'id="chat-guide"' in report
+    assert screen.count('<section class="ui-chat" id="tools-chat" data-ui-chat') == 1
     assert 'data-report-chat-share' in report and '原文は共有しません' in report and '不具合を相談' in report
     assert 'data-report-triage' not in report and PAGES.REPORT_SHARE_JS in report
     assert 'attach_test_report' in PAGES.CHAT_JS and 'await chat.say("/test-results")' in PAGES.CHAT_JS
@@ -2615,15 +2635,15 @@ def test_chat_record_indexes_every_repository_and_the_page_runs_the_pinned_modul
     assert sources['xprobe.py'] == (ROOT / 'vendor/xprobe.py').read_text(encoding='utf-8')
     screen = (SITE / PAGES.SHELL_PAGE).read_text(encoding='utf-8')                   # 💬 the chat is the header's: what answers is the screen's, once
     assert screen.count('id="chat-config"') == 1 and screen.rstrip().endswith(PAGES.CHAT_JS + '</script></body></html>')
-    assert 'data-ui-chat' not in page and '<a class="ui-button" href="#tools-chat">💬 チャットを開く</a>' in page   # 📇 the panel is the index, and the way to the chat
+    assert 'data-ui-chat' not in page and '<a href="#tools-chat">💬 チャットを開く</a>' in page   # one conversation in the shared header
     assert '<section class="ui-chat" id="tools-chat" data-ui-chat' in screen.split('<div class="ui-world-side">', 1)[1].split('<section id="home"', 1)[0]
     config = json.loads(re.search(r'id="chat-config">(.*?)</script>', screen).group(1))
     assert config == {'runtime': CHAT.RUNTIME, 'index': '../media/chat/index.json', 'base': '../media/chat/',
-                      'sources': 'chat/sources.json', 'nli': 'vendor/pswb/js/nli-judge.js'}
+                      'sources': 'chat/sources.json', 'nli': 'vendor/pswb/js/nli-judge.js', 'report': '#report'}
     assert 'id="chat-sources"' not in page
     assert all(html_escape(example) in page for _, _, _, examples in CHAT.COMMANDS.values() for example in examples)
     assert page.count('class="ui-card ui-step"') == sum(len(c[3]) for c in CHAT.COMMANDS.values()) + len(CHAT.TYPOS)
-    assert '💬chat-slot' not in page and not (SITE / 'tools/chat/index.html').exists()
+    assert not (SITE / 'tools/chat/index.html').exists()
     front = (SITE / 'index.html').read_text(encoding='utf-8')
     assert 'id="chat"' in front and './tools/#chat' in front and 'Markdown 道具箱' not in front
     assert not (SITE / 'tools/demos/chat.html').exists() and not (SITE / 'tools/demos/index.html').exists()   # 💬 one card, one address; no 🤖 stubs list
@@ -2738,6 +2758,7 @@ def test_chat_in_chromium_with_pyodide_and_a_gif():
             page = context.new_page()
             page.on('pageerror', lambda error: errors.append(str(error)))
             page.goto(base + 'tools/#chat')                                   # 🧰 the one screen's chat panel
+            page.locator('#chat a[href="#tools-chat"]').click()
             page.wait_for_function('() => document.documentElement.dataset.chatReady === "true"', timeout=180_000)
             status = page.locator('[data-chat-status]').text_content()
             assert status.startswith('✅ 🐍 3.') and '🔎 6 files' in status, status
@@ -2798,9 +2819,8 @@ def test_chat_in_chromium_with_pyodide_and_a_gif():
             assert page.evaluate('() => window.pwned') is None and bot.last.locator('img').count() == 0
             # 🧾 A real pasted JUnit report is only shared after an explicit click, and without
             # raw input, failure text or hashes. No model is needed for either lookup.
-            page.goto(base + 'tools/#test-report')
+            page.goto(base + 'tools/#report')
             header = page.locator('.ui-chrome [data-menu=chat]')
-            page.click('.ui-chrome [data-chat-shut]')
             report_xml = ('<?xml version="1.0"?><testsuite name="RAW_SUITE_SENTINEL" tests="3" failures="2">'
                           '<testcase classname="tests.chat" name="TestTimeout"><failure message="MESSAGE_SENTINEL">'
                           'STACK_SENTINEL</failure></testcase><testcase classname="tests.chat" name="UnrelatedFailure">'
@@ -2822,12 +2842,12 @@ def test_chat_in_chromium_with_pyodide_and_a_gif():
                 'failures': [['tests.chat', 'TestTimeout', 'failure'], ['tests.chat', 'UnrelatedFailure', 'failure']],
                 'failure_count': 2,
             }]
-            assert page.evaluate('location.hash') == '#test-report' and model_requests == []
+            assert page.evaluate('location.hash') == '#report' and page.evaluate('uiViews.current') == 'chat' and model_requests == []
             page.goto(base + 'tools/#chat')
+            page.locator('#chat a[href="#tools-chat"]').click()
             asked = say('/ask TaxOntOy って何？', 'tok/s', done='tok/s')                 # 🤖 llama.cpp answered in the page
             assert '🤖 ' + CHAT.RUNTIME['model'].rsplit('/', 1)[-1] in asked and ' tokens · ' in asked, asked
-            page.goto(base + 'tools/#chat')                                # 📇 the index: it is under the open chat on this narrow window, so ✕;
-            page.click('.ui-chrome [data-chat-shut]')                      # a step's 💬 button opens the chat again and sends
+            page.goto(base + 'tools/#chat')                                # 📇 a step's 💬 button opens the chat and sends
             page.select_option('select[data-ui-choice]', '1')               # 🎨 ASCII art
             frames.append((page.screenshot(), '📇 索引 · 🎨 ASCII art'))
             say('', 'cross-repo chat', tap='.ui-step [data-chat-say^="/box"]')
@@ -2842,6 +2862,7 @@ def test_chat_in_chromium_with_pyodide_and_a_gif():
                 content_type='text/javascript', headers=cors, body=TOOL_ENGINE))
             tooled.on('pageerror', lambda error: errors.append(str(error)))
             tooled.goto(base + 'tools/#chat')
+            tooled.locator('#chat a[href="#tools-chat"]').click()
             tooled.wait_for_function('() => document.documentElement.dataset.chatReady === "true"', timeout=180_000)
             tooled.fill('[data-chat-input]', '/ask オントロジーの台帳はどのリポジトリ？')         # ⚖️ Jev: github → find · show
             tooled.press('[data-chat-input]', 'Enter')
@@ -2887,7 +2908,9 @@ def test_documents_of_the_site_manifest_become_sections_of_the_front_page(tmp_pa
             front.documents_html(ROOT, bad)
     # Move the document before the built-in sections and intro after them, without changing Python.
     layout = ET.parse(ROOT / 'site.xml').getroot()
-    layout[:] = [layout[-1], *layout[1:-1], layout[0]]
+    document = layout.find('document')
+    layout.remove(document)
+    layout[:] = [document, *layout[1:], layout[0]]
     layout.set('defaultViewMode', 'markdown')
     (tmp_path / 'site.xml').write_text(ET.tostring(layout, encoding='unicode'), encoding='utf-8')
     for name in ('profile.json', 'projects.json', 'api/repos.json', 'docs/weekly-view.md'):
@@ -2895,7 +2918,7 @@ def test_documents_of_the_site_manifest_become_sections_of_the_front_page(tmp_pa
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes((ROOT / name).read_bytes())
     reordered = front.document(tmp_path)
-    ids = [node.attrib['id'] for node in layout]
+    ids = [node.attrib['id'] for node in layout if node.tag != 'panel']
     offsets = [reordered.index(f'<section id="{key}"') for key in ids]
     assert offsets == sorted(offsets)
     config = json.loads(re.search(r'id="page-data">(.*?)</script>', reordered, re.S)[1])
@@ -2913,9 +2936,9 @@ def test_site_manifest_rejects_invalid_sections(tmp_path, change):
     elif change == 'missing':
         layout.remove(layout[0])
     elif change == 'document-id':
-        layout[-1].set('id', 'projects')
+        layout.find('document').set('id', 'projects')
     elif change == 'source':
-        del layout[-1].attrib['source']
+        del layout.find('document').attrib['source']
     elif change == 'nested':
         ET.SubElement(layout[0], 'section', id='profile')
     elif change == 'mode':
@@ -2928,6 +2951,60 @@ def test_site_manifest_rejects_invalid_sections(tmp_path, change):
         front = _front()
         _mode, entries = front.site_layout(tmp_path)
         front.documents_html(ROOT, [entry for kind, entry in entries if kind == 'document'])
+
+
+def test_chat_composition_reuses_xml_order_and_markdown(tmp_path):
+    from xml.etree import ElementTree as ET
+    import pysaiyanweboo as ui
+
+    layout = ET.parse(ROOT / 'site.xml').getroot()
+    panel = layout.find('panel')
+    panel[:] = list(reversed(panel))
+    (tmp_path / 'site.xml').write_text(ET.tostring(layout, encoding='unicode'), encoding='utf-8')
+    (tmp_path / 'docs').mkdir()
+    (tmp_path / 'docs/chat.md').write_text('**Reviewed guidance**\n\n[Open chat](#tools-chat)\n', encoding='utf-8')
+    page = PAGES.chat_document(ui, tmp_path)
+    ids = ['runbook-chat-index-choice' if node.attrib['id'] == 'chat-index' else node.attrib['id'] for node in panel]
+    offsets = [page.index(f'id="{key}"') for key in ids]
+    assert offsets == sorted(offsets)
+    assert '<strong>Reviewed guidance</strong>' in page and '<a href="#tools-chat">Open chat</a>' in page
+    assert page.count('data-ui-report>') == 1 and page.count('id="runbook-chat-index-choice"') == 1
+    assert '<p>portfolio-chat-' not in page
+    with pytest.raises(ValueError, match='no such panel'):
+        _front().site_layout(tmp_path, panel='test-report')
+
+
+@pytest.mark.parametrize('change', ['missing-panel', 'duplicate-panel', 'unknown-panel', 'missing-section',
+                                  'duplicate-section', 'unknown-section', 'document-id', 'source', 'nested', 'text'])
+def test_chat_manifest_rejects_invalid_composition(tmp_path, change):
+    from xml.etree import ElementTree as ET
+    import pysaiyanweboo as ui
+
+    layout = ET.parse(ROOT / 'site.xml').getroot()
+    panel = layout.find('panel')
+    if change == 'missing-panel':
+        layout.remove(panel)
+    elif change == 'duplicate-panel':
+        layout.append(panel)
+    elif change == 'unknown-panel':
+        panel.set('id', 'test-report')
+    elif change == 'missing-section':
+        panel.remove(panel.find('section'))
+    elif change == 'duplicate-section':
+        ET.SubElement(panel, 'section', id='report')
+    elif change == 'unknown-section':
+        panel.find('section').set('id', 'unregistered-component')
+    elif change == 'document-id':
+        panel.find('document').set('id', 'report')
+    elif change == 'source':
+        del panel.find('document').attrib['source']
+    elif change == 'nested':
+        ET.SubElement(panel.find('section'), 'section', id='chat-index')
+    else:
+        panel.text = 'Inline actions are not a layout.'
+    (tmp_path / 'site.xml').write_text(ET.tostring(layout, encoding='unicode'), encoding='utf-8')
+    with pytest.raises(ValueError):
+        PAGES.chat_document(ui, tmp_path)
 
 
 def test_the_front_page_carries_the_shared_header_side_and_foot():

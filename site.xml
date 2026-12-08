@@ -6,4 +6,9 @@
   <section id="tools" />
   <document id="weekly" title="🗓️ 週次ノート" source="docs/weekly-view.md"
             note="前の週にマージした PR を、毎週月曜に Markdown（docs/weekly-view.md）へ書き出しています。表の数値の列は 📊 棒になります。" />
+  <panel id="chat">
+    <document id="chat-guide" title="💬 相談とテスト結果" source="docs/chat.md" />
+    <section id="report" />
+    <section id="chat-index" />
+  </panel>
 </site>
