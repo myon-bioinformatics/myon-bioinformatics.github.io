@@ -36,7 +36,7 @@ def test_parent_workflow_references_use_reviewed_rollout_commit():
         source = fleet.workflow_job(ROOT, job, workflow)
         assert f"repository: {fleet.PARENT}" in source
         assert f"ref: {PARENT_TIMING_PROVIDER_PIN}" in source
-        timing_sources = ("fleet_records.py", "vendor/onto_ontology.py", "vendor/onto_knowledgegraph.py",
+        timing_sources = ("tools/fleet_records.py", "vendor/onto_ontology.py", "vendor/onto_knowledgegraph.py",
                           "vendor.lock.json", "vendor/ONTO-LICENSE")
         assert "sparse-checkout: |\n" + "".join(f"            {path}\n" for path in timing_sources) in source
     for job, workflow in (("browser", "ci.yml"), ("build", "pages.yml")):
@@ -110,8 +110,8 @@ def test_vendor_asset_checks_use_installed_pinned_generator():
     assert "uv run --locked --only-group pages python -m scripts.ci_checks verify-pswb-assets" in workflow
     assert "scripts/project_pages.py" in ci_checks and "_dirs_equal" in ci_checks
     assert "python -S scripts/project_pages.py" not in workflow
-    assert "python -S .vendor-sync-tools/vendor_sync.py check" in workflow
-    assert "python -S .vendor-sync-tools/vendor_sync.py recreate" in workflow
+    assert "python -S .vendor-sync-tools/tools/vendor_sync.py check" in workflow
+    assert "python -S .vendor-sync-tools/tools/vendor_sync.py recreate" in workflow
 
 
 # 🧰 Scripts: 📝 each one describes itself and ⌨️ one that reads sys.argv declares its arguments (argparse /

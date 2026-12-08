@@ -143,7 +143,7 @@ jobs:
           path: .test-deps/operations/myon-bioinformatics
           persist-credentials: false
           sparse-checkout: |
-            fleet_records.py
+            tools/fleet_records.py
             vendor/onto_ontology.py
             vendor/onto_knowledgegraph.py
             vendor.lock.json
@@ -215,8 +215,8 @@ jobs:
           path: .test-deps/js-adopt
           persist-credentials: false
           sparse-checkout: |
-            js_adopt.py
-            repo_cli.py
+            tools/js_adopt.py
+            tools/repo_cli.py
             vendor/cli_args.py
           sparse-checkout-cone-mode: false
 

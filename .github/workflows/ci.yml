@@ -165,7 +165,7 @@ jobs:
           path: .test-deps/operations/myon-bioinformatics
           persist-credentials: false
           sparse-checkout: |
-            fleet_records.py
+            tools/fleet_records.py
             vendor/onto_ontology.py
             vendor/onto_knowledgegraph.py
             vendor.lock.json
