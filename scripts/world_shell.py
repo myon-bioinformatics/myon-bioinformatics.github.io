@@ -7,7 +7,7 @@ from html import escape
 # their floors, and everything that moves between them reads that one list.
 SPACES = {
     'world': ('overworld', '🌍 村'),
-    'school': ('school', '🏫 学校'),
+    'school': ('school', '🏫 Quiz School'),
     'tokyo': ('cities', '🗼 パラレル東京'),
     'london': ('cities', '🎡 Reverse London'),
     'paris': ('cities', '🥖 Fake Paris'),

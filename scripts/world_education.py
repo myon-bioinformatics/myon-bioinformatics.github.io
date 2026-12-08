@@ -11,7 +11,7 @@ from pysaiyanweboo import badge, js_source, status_html, study_css, study_html
 
 
 DEFAULT_RANKS = ["🌱 見学中", "🌱 探検スタート", "🎒 学園探検家", "🔬 バイオ＆データ研究員",
-                 "📚 知識グラフ案内人", "🎓 ポートフォリオ学園マスター"]
+                 "📚 知識グラフ案内人", "🎓 学習マスター"]
 
 
 def education_nodes(world):

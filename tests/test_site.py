@@ -298,11 +298,19 @@ def test_tool_route_emoji_are_unique_and_round_trip_without_browser():
     for target in pages[1:]:
         emoji = ui.emoji_key(target['emoji'])
         assert ui.emoji_path(f'🏠 ↔ {emoji}', pages) == [pages[0]['href'], target['href'], pages[0]['href']]
-    # The two representations of Osaka's public route and its standalone city agree.
+    # Distinct public world areas have distinct normalized marks. The village's
+    # panel entry is the 🪐 card; repeated decoration is not another route.
     shell = PAGES.load_module('world_shell', 'scripts/world_shell.py')
-    tools = PAGES._world().EXAMPLES['cities']['tools']
-    assert [ui.emoji_key(mark) for mark, tool in tools.items() if tool.get('floor') == 'osaka'] == [
-        ui.emoji_key(shell.SPACES['osaka'][1].partition(' ')[0])]
+    world = PAGES._world()
+    world_marks = [ui.emoji_key(label.partition(' ')[0]) for _, label in shell.SPACES.values()]
+    assert len(world_marks) == len(set(world_marks))
+    labels_by_href = {place['href']: place['label'] for place in places}
+    for route, (spec, label) in shell.SPACES.items():
+        if route != 'world':
+            assert labels_by_href[f'./tools/#{route}'] == label
+        if spec == 'cities':
+            assert [ui.emoji_key(mark) for mark, tool in world.EXAMPLES[spec]['tools'].items()
+                    if tool.get('floor') == route] == [ui.emoji_key(label.partition(' ')[0])]
 
 
 def test_flow_lab_shows_every_ffss_scene_and_every_dragowing_figure(tmp_path):
@@ -680,9 +688,9 @@ def test_html_import_keeps_its_own_csp_in_its_frame():
 
 def test_door_to_door_in_chromium_with_a_gif():
     """🚪 PySaiyanWeBoo's Door-to-Door on the tool pages, in Chromium: only its pull-down is drawn, in a 56px row at the window's foot;
-    it shows the page you are on, goes where you choose (a place under two headings too: 🪐 仮想・拡張エリア › 🏫 学校), follows the
+    it shows the page you are on, goes where you choose (a place under two headings too: 🪐 仮想・拡張エリア › 🏫 Quiz School), follows the
     browser's own way back and 🛗 the world's lift (one list: area › floor), and 🏠 leads to the cards. 📱 On a narrow window the
-    heading before a name is its emoji (🪐 › 🏫 学校) and 📦 leaves its room, so the closed row shows every tool and area whole.
+    heading before a name is its emoji (🪐 › 🏫 Quiz School) and 📦 leaves its room, so the closed row shows every tool and area whole.
     🌐 The lift's rows and 🚪 read in the language, and the row stays. Nothing is kept. On every
     view the header and the foot are the home view's (a joined tool's styles do not reach them).
     Frames go to test-results/door-to-door/door-to-door-pulldown-<UTC>.gif."""
@@ -773,12 +781,12 @@ def test_door_to_door_in_chromium_with_a_gif():
                 page.wait_for_url(base + 'tools/#flow')
                 page.wait_for_function(shown + " === '🌊 流れの実験室'")
                 cam.hold(600)
-                page.locator('.ui-door-foot [data-door-select]').select_option(label='🪐 › 🏫 学校')   # a place two headings down (a narrow window)
+                page.locator('.ui-door-foot [data-door-select]').select_option(label='🪐 › 🏫 Quiz School')   # a place two headings down (a narrow window)
                 page.wait_for_url(base + 'tools/#school')
-                page.wait_for_function(shown + " === '🪐 › 🏫 学校'")
+                page.wait_for_function(shown + " === '🪐 › 🏫 Quiz School'")
                 page.locator('#school-map .ui-world-pick-grid [data-emoji]').first.click()
                 page.locator(lift).scroll_into_view_if_needed()
-                assert page.locator(lift).evaluate('lift => lift.selectedOptions[0].textContent') == '🏫 学校 › 教室'
+                assert page.locator(lift).evaluate('lift => lift.selectedOptions[0].textContent') == '🏫 Quiz School › 教室'
                 cam.hold(900)
                 page.locator(lift).select_option(label='🌍 村 › 🌲 森')            # 🛗 one list: another area's floor
                 page.wait_for_url(base + 'tools/#world')
@@ -798,15 +806,15 @@ def test_door_to_door_in_chromium_with_a_gif():
                 page = browser.new_page(viewport={'width': 392, 'height': 848})   # 🌐 in another language (🌐 keeps the choice, so apart from the above):
                 page.on('pageerror', lambda error: errors.append(str(error)))
                 page.goto(base + 'tools/#school')
-                page.wait_for_function(shown + " === '🪐 › 🏫 学校'")
+                page.wait_for_function(shown + " === '🪐 › 🏫 Quiz School'")
                 page.locator('#school-map .ui-world-pick-grid [data-emoji]').first.click()
                 page.evaluate(speak, 'en')                                        # the lift's rows read name by name, and 🚪 keeps its row
-                page.wait_for_function(f"document.querySelector('{lift}').selectedOptions[0].textContent === '🏫 School › Classroom'")
-                assert page.evaluate(shown) == '🪐 › 🏫 School'
+                page.wait_for_function(f"document.querySelector('{lift}').selectedOptions[0].textContent === '🏫 Quiz School › Classroom'")
+                assert page.evaluate(shown) == '🪐 › 🏫 Quiz School'
                 assert page.locator(lift).evaluate("lift => [...lift.options].map(o => o.textContent).filter(t => /[\u3040-\u30ff\u4e00-\u9fff]/.test(t))") == []
                 page.evaluate(speak, 'ja')
-                page.wait_for_function(f"document.querySelector('{lift}').selectedOptions[0].textContent === '🏫 学校 › 教室'")
-                assert page.evaluate(shown) == '🪐 › 🏫 学校'
+                page.wait_for_function(f"document.querySelector('{lift}').selectedOptions[0].textContent === '🏫 Quiz School › 教室'")
+                assert page.evaluate(shown) == '🪐 › 🏫 Quiz School'
             finally:
                 browser.close()
     finally:
@@ -3032,8 +3040,11 @@ def test_portfolio_worlds_share_one_engine_and_standalone_stays_self_contained()
     tree = shell.places(world)
     assert [place['route'] for place in tree] == list(shell.SPACES) and [floor['label'] for floor in tree[0]['floors']][-1] == '📷 実空間×仮想'
     assert not any(place['floors'] for place in tree if place['spec'] == 'cities')                        # a city is an area: a floor of the shared map
+    for spec in dict.fromkeys(place['spec'] for place in tree):
+        options = re.findall(r'<option value="([^"]+)">([^<]*)</option>', shell.lift_options(tree, spec))
+        assert options and len(options) == len({value for value, _ in options}) == len({label for _, label in options}), spec
     lift = shell.lift_options(tree, 'school')
-    for row in ('<option value="#world:forest">🌍 村 › 🌲 森</option>', '<option value="classroom">🏫 学校 › 教室</option>',     # its own floors: the engine's values
+    for row in ('<option value="#world:forest">🌍 村 › 🌲 森</option>', '<option value="classroom">🏫 Quiz School › 教室</option>',     # its own floors: the engine's values
                 '<option value="#tokyo">🗼 パラレル東京</option>', '<option value="#world:real">🌍 村 › 📷 実空間×仮想</option>'):
         assert row in lift and page.count(row) >= 1, row
     assert '<option value="london">🎡 Reverse London</option>' in shell.lift_options(tree, 'cities')

@@ -1,4 +1,4 @@
-# School world: five floors on the shared World engine
+# Quiz School: five floors on the shared World engine
 
 An extension of the existing `world/1` map, not a new engine. A floor may carry a **tile grid**
 and **props**; the world may offer **avatars**. The engine stays in `scripts/world.py` on PySaiyanWeBoo's web UI (no server or new runtime dependency).
@@ -122,7 +122,7 @@ A catalogue can too: `catalogue_world(items, shell=True)` turns a long list into
 ```json
 "tools": {
   "🗺️": {"label": "見どころ", "label_en": "Highlights", "spots": ["classroom-board", "flowers"]},
-  "🏫": {"label": "学校", "body": "教室と校庭があります。"},
+  "🏫": {"label": "Quiz School", "body": "教室と校庭があります。"},
   "🛝": {"label": "校庭", "floor": "yard", "slot": "side"}
 }
 ```

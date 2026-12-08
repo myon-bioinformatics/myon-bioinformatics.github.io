@@ -1,4 +1,4 @@
-"""🌍 World · 🗼 Parallel cities · 🏫 School: one page, a camera, no page changes (moved from PySaiyanWeBoo).
+"""🌍 World · 🗼 Parallel cities · 🏫 Quiz School: one page, a camera, no page changes (moved from PySaiyanWeBoo).
 
 ``world_validate(spec)`` / ``world_html(spec)`` / ``world_css(spec)`` / ``WORLD_JS`` / ``world_document(spec)`` draw a
 ``world/1`` spec: scrolling shots, a pan/zoom map, a tile grid to walk (``classroom_floor``, ``land_floor``,
@@ -40,7 +40,8 @@ def _support_module(stem):
     return module
 
 
-school_example = _support_module("world_school").school_example
+_school = _support_module("world_school")
+school_example = _school.school_example
 _education = _support_module("world_education")
 DEFAULT_RANKS, EDUCATION_CSS, EDUCATION_JS = _education.DEFAULT_RANKS, _education.EDUCATION_CSS, _education.EDUCATION_JS
 education_progress, education_sheet, education_tail = _education.education_progress, _education.education_sheet, _education.education_tail
@@ -2488,7 +2489,7 @@ WORLD_TEXT = {
     "nothing": ("まだありません", "Nothing yet", "Rien pour l'instant", "Nada todavía", "Nada ainda", "لا شيء بعد", "还没有", "Пока ничего", "Belum ada", "Noch nichts", "Bado hakuna"),
     "effect": ("効果", "Effect", "Effet", "Efecto", "Efeito", "التأثير", "效果", "Эффект", "Efek", "Wirkung", "Athari"),
     "village": ("村", "Village", "Village", "Pueblo", "Vila", "القرية", "村庄", "Деревня", "Desa", "Dorf", "Kijiji"),
-    "school": ("学校", "School", "École", "Escuela", "Escola", "المدرسة", "学校", "Школа", "Sekolah", "Schule", "Shule"),
+    "school": (_school.QUIZ_SCHOOL,) * len(CHROME_LANGS),
     "tokyo": ("パラレル東京", "Parallel Tokyo", "Tokyo parallèle", "Tokio paralelo", "Tóquio paralela", "طوكيو الموازية", "平行东京", "Параллельный Токио", "Tokyo Paralel", "Paralleles Tokio", "Tokyo sambamba"),
     # 🛗 the floors' names (a land's, a school room's, a city walk's): the lift's rows and the floor bar read in the language
     "meadow": ("草原", "Meadow", "Prairie", "Pradera", "Prado", "المرج", "草原", "Луг", "Padang rumput", "Wiese", "Uwanda"),
@@ -6916,7 +6917,7 @@ def _overworld_spec() -> dict[str, Any]:
                 "meadow-npc-researcher": {
                     "speaker": "研究員", "emoji": "🔬", "on_contact": True,
                     "greeting": "こんにちは！ 草原で見かけた薬草や水を記録しています。",
-                    "lines": ["拾った薬草は戦闘に持っていけますよ。技術の練習問題は学校の黒板にあります。"],
+                    "lines": ["拾った薬草は戦闘に持っていけますよ。技術の練習問題はQuiz Schoolの黒板にあります。"],
                 },
                 "meadow-npc-fountain": {
                     "speaker": "回復の泉", "emoji": "⛲", "on_contact": True, "heal": True,
@@ -7309,7 +7310,7 @@ _NAGOYA_SPOTS = [
      "item": {"emoji": "🚩", "label": "歓喜のビクトリーフラッグ", "body": "スタジアムを青く染め上げる勝利の歓喜の大旗。"},
      "body": "スタジアムを青く染め上げる勝利の歓喜の大旗。"},
     {"id": "nagoya-portal", "x": 160, "y": 448, "label": "異世界広域ポータル", "category": "portal", "mark": "🌀",
-     "body": "広大なる表層界や東京、ロンドン、パリ、学校へと繋がる転移門。"},
+     "body": "広大なる表層界や東京、ロンドン、パリ、Quiz Schoolへと繋がる転移門。"},
 ]
 
 
