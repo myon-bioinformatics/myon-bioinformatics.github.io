@@ -20,6 +20,7 @@ Thumbs.db
 # --- end common ignores ---
 
 .generated-site/
+_site/
 # Generated at build time by scripts/project_pages.py (hashes in pswb-assets.lock.json); never committed.
 /index.html
 tools/projects/
