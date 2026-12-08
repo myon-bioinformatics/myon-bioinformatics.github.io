@@ -640,7 +640,8 @@ def test_molecule_viewer_loads_3dmol_on_demand_and_turns_the_atoms(playwright, w
         assert not modules
         pdb = (b"ATOM      1  NZ  LYS A   1       0.000   1.250   2.500  1.00  0.00           N  \n"   # ⚡ a salt-bridge pair (3.00 Å)
                b"ATOM      2  OD1 ASP B   2       3.000   1.250   2.500  1.00  0.00           O  \n"   # and, in the same 3.0–3.1 Å bin,
-               b"ATOM      3  CB  ALA A   3       0.000   4.300   2.500  1.00  0.00           C  \nEND\n")   # a plain contact (3.05 Å)
+               b"ATOM      3  CB  ALA A   3       0.000   4.300   2.500  1.00  0.00           C  \n" 
+               b"SSBOND  1 CYS A    1    CYS B    2\nEND\n")   # a plain contact (3.05 Å)
         page.locator("#molecule-file").set_input_files(files=[{"name": "salt.pdb", "mimeType": "chemical/x-pdb", "buffer": pdb}])
         expect(status).to_have_text("⚛️ salt.pdb · 3 原子 · 🧬 2 鎖")
         # Local files are not attributed to RCSB; official sources never require opening details.
@@ -688,6 +689,13 @@ def test_molecule_viewer_loads_3dmol_on_demand_and_turns_the_atoms(playwright, w
         assert page.evaluate("window.moleculeInvocations") == ["structure_analysis"]
         expect(page.locator("#molecule-source-elements")).to_contain_text("SSIS 原本 · 3 原子")
         expect(page.locator("#molecule-source-elements")).to_contain_text("C 1（33.33%）")
+        deposited = page.locator("#molecule-deposited-list li")
+        expect(page.locator("#molecule-deposited-count")).to_contain_text("1 件（全件・省略なし）")
+        expect(deposited).to_have_count(1)
+        expect(deposited.first).to_contain_text("SSBOND")
+        expect(deposited.first).to_contain_text("CYS B    2")
+        # Input-declared SSBOND is never relabeled as verified chemistry.
+        expect(page.locator("#molecule-official-source")).to_contain_text("公式登録由来とは未確認")
         expect(measured).to_contain_text("🤝 A–B 1 · 🔗 1 本")
         view, links = page.locator("#molecule-view"), page.locator("#molecule-links")
         expect(view).to_have_attribute("data-links", "1")                  # 🔗 SSIS's candidate, dashed in 3Dmol
