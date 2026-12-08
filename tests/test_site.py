@@ -1940,18 +1940,27 @@ def test_chat_finds_and_shows_json_and_jsonl_across_repositories():
 
 def test_chat_canonical_ledger_uses_provider_once_and_ignores_old_paths(monkeypatch):
     monkeypatch.setitem(CHAT._STATE, 'concepts', None)
-    read = CHAT.otl.read_concept_corpora
-    requests, temporary_paths = [], []
+    parse, view = CHAT.otl.parse_concept_corpora, CHAT.otl.concept_view
+    requests, parsed, views = [], [], []
 
-    def provider(path):
-        temporary_paths.append(path)
-        return read(path)
+    def provider(text):
+        parsed.append(text)
+        return parse(text)
+
+    def project(corpora):
+        views.append(list(corpora))
+        return view(corpora)
+
+    def unexpected_path(*args):
+        pytest.fail('chat must not write a temporary ledger or use the path reader')
 
     def fetch(url):
         requests.append(url)
         return _chat_fetch(url)
 
-    monkeypatch.setattr(CHAT.otl, 'read_concept_corpora', provider)
+    monkeypatch.setattr(CHAT.otl, 'parse_concept_corpora', provider)
+    monkeypatch.setattr(CHAT.otl, 'concept_view', project)
+    monkeypatch.setattr(CHAT.otl, 'read_concept_corpora', unexpected_path)
     old = ['OnTautoLogy', 'examples/concepts-20261115.json', 900]
     unrelated = ['Other', 'examples/concepts.jsonl', 100]
     index = CHAT_INDEX | {'files': [old, unrelated, *CHAT_INDEX['files']]}
@@ -1961,21 +1970,23 @@ def test_chat_canonical_ledger_uses_provider_once_and_ignores_old_paths(monkeypa
     assert CHAT.concepts(index, fetch) is corpus
     assert requests == ['https://raw.githubusercontent.com/myon-bioinformatics/OnTautoLogy/' +
                         'd' * 40 + '/examples/concepts.jsonl']
-    assert len(temporary_paths) == 1 and not temporary_paths[0].exists()
+    assert len(parsed) == 1 and isinstance(parsed[0], str)
+    assert views == [['concepts-20261115']]
     assert CHAT.concepts(index | {'files': [old, unrelated]}, fetch) == {}
     assert CHAT.concepts(index | {'files': [['OnTautoLogy', 'examples/concepts.jsonl', CHAT.SHOW_MAX + 1]]}, fetch) == {}
     assert len(requests) == 1
     changed = index | {'commits': index['commits'] | {'OnTautoLogy': 'e' * 40}}
     assert CHAT.concepts(changed, fetch)['sources'][0].endswith('@eeeeeee#concepts-20261115')
-    assert len(requests) == 2
+    assert len(requests) == len(parsed) == len(views) == 2
 
 
-@pytest.mark.parametrize('bad', ['duplicate-id', 'duplicate-key', 'bad-schema', 'missing-concepts', 'invalid-json'])
+@pytest.mark.parametrize('bad', ['duplicate-id', 'duplicate-key', 'bad-schema', 'missing-concepts', 'invalid-json', 'overlap'])
 def test_chat_canonical_ledger_rejects_invalid_second_row_without_partial_cache(bad, monkeypatch):
     monkeypatch.setitem(CHAT._STATE, 'concepts', None)
     good = _concept_jsonl(('one', CHAT_CONCEPTS))
     second = {
         'duplicate-id': good,
+        'overlap': _concept_jsonl(('two', CHAT_CONCEPTS)),
         'duplicate-key': '{"id":"two","id":"three","document":{}}\n',
         'bad-schema': _concept_jsonl(('two', {'schema': 'unrelated/1', 'concepts': {}})),
         'missing-concepts': _concept_jsonl(('two', {'schema': CHAT.otl.CONCEPT_SCHEMA})),
