@@ -1129,6 +1129,82 @@ def test_each_hosted_page_loads_and_draws(page, path):
     assert len(page.screenshot(type="png")) > 1000
 
 
+def test_emoji_round_trip_reuses_one_browser_receipt(page, site):
+    """One actual 🏠 ↔ 🏮 trail; named propositions and negative replays never navigate."""
+    import copy
+    import pysaiyanweboo as ui
+    from btklib.route_trail import load_registry, walk
+    from scripts.cli_support import cli_args
+
+    evaluate = cli_args.load_vendored(
+        "portfolio_pythdragoras_conditions", ROOT / "vendor/pythdragoras_conditions.py"
+    ).compare_conditions
+    home, osaka = "/index.html#tools", "/tools/#osaka"
+    destinations = ui.page_doors((site[0] / "index.html").read_text(encoding="utf-8"))
+    pages = [{"id": "home", "emoji": "🏠", "route": home, "ready": {"selector": "#tools"}}]
+    for entry in destinations:
+        href = entry["href"]
+        if not href.startswith("./tools/#"):
+            continue
+        ident = href.partition("#")[2]
+        row = {"id": ident, "emoji": entry["emoji"], "route": href[1:]}
+        if row["route"] == osaka:
+            row["ready"] = {"selector": '[data-world-shell][data-world-route="osaka"]'}
+        pages.append(row)
+    registry = load_registry(json.dumps({"schema": "route-trail/1", "pages": pages}))
+    visits = []
+
+    def navigate(tab, step):
+        visits.append(step["index"])
+        if step["index"] == 0:
+            response = tab.goto(step["url"], wait_until="domcontentloaded", timeout=10000)
+            assert response is not None and response.ok
+        elif step["index"] == 1:
+            tab.locator(f'.portal-card a[href=".{step["route"]}"]').click(timeout=10000)
+        else:
+            tab.locator('#tools-chrome a.ui-world-home').click(timeout=10000)
+
+    receipt = walk(page, "🏠 ↔ 🏮", registry, base=site[1], hash_routing=False, navigate=navigate)
+    expected = [site[1] + route for route in (home, osaka, home)]
+    rules = {name: {"col": col, "op": op, "value": value} for name, col, op, value in (
+        ("success", "ok", "==", True),
+        ("planned", "total", "==", 3),
+        ("completed", "completed", "==", 3),
+        ("count", "count", "==", 3),
+        ("arrival", "urls", "contains_all", [expected[1]]),
+        ("round_trip", "positions", "set_equals", [(i, i, url) for i, url in enumerate(expected)]),
+        ("verified", "verification", "set_equals", ["url+marker"]),
+        ("passed", "statuses", "set_equals", ["passed"]),
+    )}
+
+    def propositions(evidence):
+        rows = evidence["steps"]
+        return evaluate({
+            "ok": evidence.get("ok"), "total": evidence.get("total"),
+            "completed": evidence.get("completed"), "count": len(rows),
+            "urls": [row["observed_url"] for row in rows],
+            "positions": [(i, row["index"], row["observed_url"]) for i, row in enumerate(rows)],
+            "verification": [row["verification"] for row in rows],
+            "statuses": [row["status"] for row in rows],
+        }, rules)
+
+    original = copy.deepcopy(receipt)
+    assert propositions(receipt) == dict.fromkeys(rules, True)
+    first, middle, last = receipt["steps"]
+    for name, mutant, expected_value in (
+        ("round_trip", {**receipt, "steps": [middle, first, last]}, False),
+        ("round_trip", {**receipt, "steps": [first, middle, middle]}, False),
+        ("arrival", {**receipt, "steps": [first, last]}, False),
+        ("count", {**receipt, "steps": []}, False),
+        ("verified", {**receipt, "steps": [first, {**middle, "verification": "url"}, last]}, False),
+        ("completed", {**receipt, "completed": None}, None),
+        ("success", {**receipt, "ok": False}, False),
+    ):
+        result = propositions(mutant)
+        assert result[name] is expected_value and not all(v is True for v in result.values()), (name, result)
+    assert receipt == original and visits == [0, 1, 2]
+
+
 def test_keyboard_shortcut_reaches_current_content(browser, tmp_path):
     """Tab past the shared chrome without leaving the active route or loading another tool."""
     import pysaiyanweboo as ui
