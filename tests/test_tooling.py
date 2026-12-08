@@ -327,10 +327,10 @@ def test_molecule_measure_runs_the_shipped_bundle_as_the_page_does(tmp_path):
 sys.path.insert(0, sys.argv[1])
 from makimono_pyodide import invoke_json
 labels = json.loads(sys.argv[4])
-composition = json.loads(invoke_json('ssislib.structure_tools', 'element_composition', json.dumps({'args': [sys.argv[2]], 'kwargs': {'format': sys.argv[3]}})))
-report = json.loads(invoke_json('ssislib.structure_tools', 'geometry', json.dumps({
+analysis = json.loads(invoke_json('ssislib.structure_tools', 'structure_analysis', json.dumps({
     'args': [sys.argv[2]], 'kwargs': {'format': sys.argv[3], 'distance_bin': 0.1,
                                      'labels': [key for key, _, color in labels if color], 'top': 300}})))
+composition, report = analysis['composition'], analysis['geometry']
 figures = json.loads(invoke_json('dragowing', 'contact_report_svgs', json.dumps({
     'args': [{key: report[key] for key in ('schema', 'contact_count', 'distance_histogram', 'contact_types')}, labels]})))
 bins = [json.loads(invoke_json('ssislib.structure_tools', 'geometry', json.dumps({
@@ -346,6 +346,7 @@ print(json.dumps({'report': report, 'figures': figures, 'bins': bins, 'compositi
     doc = json.loads(done.stdout)
     assert doc['composition']['element_counts'] == {'C': 1, 'O': 1}
     assert doc['composition']['atom_count'] == 2
+    assert doc['composition']['source_sha256'] == doc['report']['source_sha256'] == hashlib.sha256(pdb.encode()).hexdigest()
     assert doc['report']['contact_count'] == 1 and doc['report']['interfaces'] == [{'chains': ['A', 'B'], 'contacts': 1}]
     distance, kinds = doc['figures']
     assert distance.startswith('<svg') and 'currentColor' in distance and 'rgba(0,0,0,0)' in distance
@@ -362,6 +363,8 @@ print(json.dumps({'report': report, 'figures': figures, 'bins': bins, 'compositi
     assert [[report['atom_references'][str(i)][axis] for axis in 'xyz'] for i in contact['atoms']] == [[0.0, 0.0, 0.0], [3.0, 0.0, 0.0]]
     assert '#db6d28' in doc['figures'][1] and 'tickvals' not in doc['figures'][0]
     hit, empty = doc['bins']
+    assert hit['source_sha256'] == empty['source_sha256'] == report['source_sha256'] == doc['composition']['source_sha256']
+    assert len(hit['contacts']) <= 300
     assert hit['listed_bin'] == [3.0, 3.1] and hit['listed_contacts'] == len(hit['contacts']) == 1
     assert [[atom[axis] for axis in 'xyz'] for atom in hit['atom_references'].values()] == [[0.0, 0.0, 0.0], [3.0, 0.0, 0.0]]
     assert empty['listed_bin'] == [0.5, 0.6] and empty['listed_contacts'] == 0 and empty['atom_references'] == {}

@@ -289,6 +289,17 @@ def geometry(structure, *, cutoff=4.0, top=100, max_contacts=100000, distance_bi
     return report
 
 
+def structure_analysis(structure, *, format=None, max_atoms=None, model=None, **geometry_options):
+    """Compute composition and geometry from one parse, returning only JSON-ready reports.
+
+    Model selection, limits, labels and bin semantics are those of the existing
+    public functions. No parsed coordinates or contact cache survive this call.
+    """
+    parsed = _select_structure(structure, format=format, max_atoms=max_atoms)
+    return {'composition': element_composition(parsed, model=model),
+            'geometry': geometry(parsed, model=model, **geometry_options)}
+
+
 def structure_graph(structure, *, model=None, cutoff=4.0, top=100, distance_bin=None):
     """One model's atoms and contact edges; ``distance_bin`` carries geometry's distance_histogram (every contact)."""
     atoms = structure['atoms']
