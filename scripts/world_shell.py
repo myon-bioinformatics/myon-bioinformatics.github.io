@@ -97,7 +97,6 @@ const base=JSON.parse(shell.dataset.playerBase);
 const player={exp:0,hp:base.hp,mp:base.mp,stamina:base.stamina,schoolSolved:new Set(),surveyed:new Set()};
 const controllers=new Map();
 const output=shell.querySelector('[data-player-stats]');
-const school=shell.querySelector('[data-school-progress]');
 const lessons=[...new Set([...shell.querySelectorAll('[data-school-answer]')].map(answer=>answer.dataset.schoolAnswer))];
 const growth=()=>globalThis.webUiWorld?.rpgLevelForExp?.(player.exp)??{level:1,bonus_hp:0,bonus_mp:0,bonus_atk:0,bonus_def:0};
 const wisdom=()=>base.wisdom+(growth().bonus_wisdom??0);
@@ -140,7 +139,6 @@ function showPlayer(){
  if(shell.dataset.worldRoute==="tokyo")syncSurvey();
  const g=growth();
  output.textContent=`経験値 ${player.exp}　HP ${player.hp}　MP ${player.mp}　基礎攻撃 ${base.atk+g.bonus_atk}　基礎防御 ${base.def+g.bonus_def}　スタミナ ${player.stamina}　かしこさ ${wisdom()}`;
- if(school)school.textContent=`正解 ${player.schoolSolved.size}/${lessons.length}`;
  shell.dispatchEvent(new Event('world-player'));   // 🧙 each world keeps its adventure with this hero (ui-world-rpg:)
 }
 shell.player={
@@ -155,12 +153,6 @@ shell.player={
  spend(){if(player.stamina<1)return false;player.stamina--;showPlayer();return true},
  rest(){player.stamina=Math.max(player.stamina,base.stamina);showPlayer()}
 };
-shell.addEventListener('toggle',event=>{
- const answer=event.target;
- if(!answer.open||!answer.hasAttribute('data-school-answer')||answer.closest('[data-education]')?.education)return;
- const lesson=answer.dataset.schoolAnswer;
- if(!player.schoolSolved.has(lesson)){player.schoolSolved.add(lesson);player.exp+=1;showPlayer()}
-},true);
 // 🧭 the area a #name is in (an area itself, a spot of a world, a point of a city) and, for a city, its point
 function where(hash){
  const inside=document.getElementById(hash)?.closest('[data-world-space]')?.dataset.worldSpace;

@@ -40,8 +40,7 @@ def _support_module(stem):
     return module
 
 
-_school = _support_module("world_school")
-school_example = _school.school_example
+school_example = _support_module("world_school").school_example
 _education = _support_module("world_education")
 DEFAULT_RANKS, EDUCATION_CSS, EDUCATION_JS = _education.DEFAULT_RANKS, _education.EDUCATION_CSS, _education.EDUCATION_JS
 education_progress, education_sheet, education_tail = _education.education_progress, _education.education_sheet, _education.education_tail
@@ -2489,7 +2488,6 @@ WORLD_TEXT = {
     "nothing": ("まだありません", "Nothing yet", "Rien pour l'instant", "Nada todavía", "Nada ainda", "لا شيء بعد", "还没有", "Пока ничего", "Belum ada", "Noch nichts", "Bado hakuna"),
     "effect": ("効果", "Effect", "Effet", "Efecto", "Efeito", "التأثير", "效果", "Эффект", "Efek", "Wirkung", "Athari"),
     "village": ("村", "Village", "Village", "Pueblo", "Vila", "القرية", "村庄", "Деревня", "Desa", "Dorf", "Kijiji"),
-    "school": (_school.QUIZ_SCHOOL,) * len(CHROME_LANGS),
     "tokyo": ("パラレル東京", "Parallel Tokyo", "Tokyo parallèle", "Tokio paralelo", "Tóquio paralela", "طوكيو الموازية", "平行东京", "Параллельный Токио", "Tokyo Paralel", "Paralleles Tokio", "Tokyo sambamba"),
     # 🛗 the floors' names (a land's, a school room's, a city walk's): the lift's rows and the floor bar read in the language
     "meadow": ("草原", "Meadow", "Prairie", "Pradera", "Prado", "المرج", "草原", "Луг", "Padang rumput", "Wiese", "Uwanda"),

@@ -1,4 +1,4 @@
-"""The school curriculum and five floors, shared by every World consumer.
+"""Quiz School's curriculum and five floors, shared by every World consumer.
 
 The map builders are supplied by world.py, so this data has no engine import.
 """
