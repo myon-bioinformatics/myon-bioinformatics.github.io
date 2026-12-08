@@ -8,7 +8,8 @@ SSIS の ssislib/ と DRAgoWing の dragowing.py（plotly_min は隣の vendor/t
 ``measure(text, format)`` → JSON ``{"figures": [SVG, …], "summary": {…}, "lines": [{kind, distance, ends}], "colors": {…}}``。
 距離分布は DRAgoWing の contact_distance_figure（SSIS の distance_histogram そのもの）。SVG の文字は currentColor・背景は透明で、
 ページのテーマ（☀️ / 🌙）にそのまま合う。🔗 ⚡ 🟡 🧲 の候補は SSIS の labels で最短から LINES 本まで、3Dmol が点線で重ねる。
-🎯 ``bin_atoms(index)``: 押した 📏 の棒が数えた接触の原子（SSIS の bin_index）を、3Dmol が光らせる座標で返す。
+🎯 ``contact_atoms(bin_index, label)``: 押した 📏 の棒（SSIS の bin_index）・🏷️ の種類（labels）に当てはまる接触の原子を、
+3Dmol が光らせる座標で返す（kinds は 🏷️ の棒の順の [label, 名前]）。
 接触は SSIS の幾何だけの候補（結合の証明ではない）。
 """
 from __future__ import annotations
@@ -25,7 +26,7 @@ LABELS = (('geometry-contact', '📏 すべて', None), ('hydrogen-bond-candidat
           ('hetero-contact', '🧪 HETATM', None), ('interface-contact', '🤝 鎖間', None))
 BAR = '#2f81f7'   # ☀️ / 🌙 どちらの背景でも 3:1 以上
 LINES = 300       # 🔗 3Dmol に重ねる候補・🎯 光らせる接触は、最短からこの件数まで（多すぎて原子が見えなくならないように）
-_SHOWN = {}       # 🗂 measure() が最後に読んだ構造（📏 の棒を押すと bin_atoms() がその接触を引く）
+_SHOWN = {}       # 🗂 measure() が最後に読んだ構造（📏 / 🏷️ の棒を押すと contact_atoms() がその接触を引く）
 
 
 def _svg(spec: dict, *, height: int) -> str:
@@ -46,10 +47,12 @@ def measure(text: str, format: str) -> str:
     _SHOWN['structure'] = structure = tools.parse_structure(text, format=format)
     report = tools.geometry(structure, distance_bin=0.1, labels=overlay, top=LINES)
     figures = [_svg(dw.contact_distance_figure(report), height=320)]
-    kinds = [(name, report['contact_types'][key], color or BAR) for key, name, color in LABELS if report['contact_types'].get(key)]
+    kinds = [(key, name, report['contact_types'][key], color or BAR) for key, name, color in LABELS
+             if report['contact_types'].get(key)]
     if kinds:
-        bars = dw.bar_figure([n for n, _, _ in kinds], [c for _, c, _ in kinds], title='🏷️ 候補の種類', x_title='件数', orientation='h')
-        bars['data'][0]['marker'] = {'color': [color for _, _, color in kinds]}
+        bars = dw.bar_figure([n for _, n, _, _ in kinds], [c for _, _, c, _ in kinds], title='🏷️ 候補の種類', x_title='件数',
+                             orientation='h')
+        bars['data'][0]['marker'] = {'color': [color for *_, color in kinds]}
         figures.append(_svg(bars, height=96 + 40 * len(kinds)))
     atoms = report['atom_references']
     lines = [{'kind': next(key for key in overlay if key in contact['labels']), 'distance': contact['distance_angstrom'],
@@ -57,12 +60,17 @@ def measure(text: str, format: str) -> str:
     summary = {key: report[key] for key in ('atom_count', 'residue_count', 'chain_count', 'contact_count', 'cutoff_angstrom')}
     summary.update(models=len(report['models']), interfaces=report['interfaces'], interpretation=report['interpretation'],
                    candidates=report['listed_contacts'])
-    return json.dumps({'figures': figures, 'summary': summary, 'lines': lines,
+    return json.dumps({'figures': figures, 'summary': summary, 'lines': lines, 'kinds': [[key, name] for key, name, *_ in kinds],
                        'colors': {key: color for key, _, color in LABELS if color}}, ensure_ascii=False)
 
 
-def bin_atoms(index: int) -> str:
-    """🎯 📏 の棒 ``index`` が数えた接触（SSIS の bin_index）の原子の座標。3Dmol が光らせる（最短から LINES 件の接触まで）。"""
-    report = tools.geometry(_SHOWN['structure'], distance_bin=0.1, bin_index=int(index), top=LINES)
-    return json.dumps({'bin': report['listed_bin'], 'contacts': report['listed_contacts'], 'listed': len(report['contacts']),
+def contact_atoms(bin_index: int | None = None, label: str | None = None) -> str:
+    """🎯 光らせる原子: 📏 の棒（SSIS の bin_index）と 🏷️ の種類（SSIS の labels）の、選んだほうに当てはまる接触の原子の座標。
+    両方なら両方に当てはまる接触だけ。3Dmol が光らせるのは最短から LINES 件の接触まで。"""
+    if bin_index is None and label is None:
+        raise ValueError('pick a 📏 bar or a 🏷️ kind')
+    report = tools.geometry(_SHOWN['structure'], distance_bin=0.1, top=LINES,
+                            bin_index=None if bin_index is None else int(bin_index), labels=None if label is None else (label,))
+    return json.dumps({'bin': report.get('listed_bin'), 'label': label, 'contacts': report['listed_contacts'],
+                       'listed': len(report['contacts']),
                        'atoms': [[atom[axis] for axis in 'xyz'] for atom in report['atom_references'].values()]})

@@ -386,7 +386,8 @@ MOLECULE_FORMATS = {'pdb': 'pdb', 'ent': 'pdb', 'cif': 'cif', 'mmcif': 'cif', 's
 MOLECULE_SCRIPT = """
 const $ = id => document.getElementById("molecule-" + id);
 const view = $("view"), status = $("status");
-let viewer = null, spinning = false, shown = null, room = null, links = [], colors = {}, linked = false, glow = [], picked = null;
+let viewer = null, spinning = false, shown = null, room = null, links = [], colors = {}, linked = false, glow = [];
+let bin = null, kind = null, kinds = [];
 const say = text => { status.textContent = text; };
 const tell = text => { $("measured").textContent = text; };
 const style = () => {
@@ -407,25 +408,35 @@ const draw = () => {                                     // 🔗 SSIS's candidat
   viewer.render();
 };
 const link = on => { linked = on; draw(); };
-const bars = () => $("figures").firstElementChild?.querySelectorAll("rect.point") ?? [];
-const pick = bar => {                                    // 🎯 a 📏 bar: light up the atoms of the contacts it counted
-  const index = bar === picked ? null : Number(bar.dataset.point), mine = shown;
-  for (const each of bars()) { each.removeAttribute("stroke"); each.setAttribute("aria-pressed", "false"); }
-  picked = index === null ? null : bar;
+const marks = n => $("figures").children[n]?.querySelectorAll("rect.point") ?? [];   // 0: 📏 bins · 1: 🏷️ kinds
+const light = () => {                     // 🎯 a 📏 bin and/or a 🏷️ kind: light up the atoms of the contacts in both
+  const chosen = [bin, kind === null ? null : kinds.findIndex(([key]) => key === kind)];
+  chosen.forEach((point, n) => {
+    for (const each of marks(n)) {
+      const on = Number(each.dataset.point) === point;
+      if (on) { each.setAttribute("stroke", "currentColor"); each.setAttribute("stroke-width", "2"); }
+      else each.removeAttribute("stroke");
+      each.setAttribute("aria-pressed", String(on));
+    }
+  });
   glow = [];
-  if (index === null) { $("picked").textContent = ""; draw(); return; }
-  bar.setAttribute("stroke", "currentColor");
-  bar.setAttribute("stroke-width", "2");
-  bar.setAttribute("aria-pressed", "true");
+  if (bin === null && kind === null) { $("picked").textContent = ""; draw(); return; }
+  const mine = shown, ask = {...(bin === null ? {} : {bin_index: bin}), ...(kind === null ? {} : {label: kind})};
   $("picked").textContent = "⏳ 🎯";
-  room.call("bin_atoms", [index]).then(answer => {
-    if (shown !== mine || picked !== bar) return;
-    const {bin: [low, high], contacts, listed, atoms} = JSON.parse(answer);
+  room.call("contact_atoms", [], ask).then(answer => {         // only the chosen filters: Python's defaults stay None
+    if (shown !== mine || ask.bin_index !== (bin ?? undefined) || ask.label !== (kind ?? undefined)) return;
+    const {bin: range, contacts, listed, atoms} = JSON.parse(answer);
     glow = atoms;
-    $("picked").textContent = `🎯 ${low}–${high} Å · ${contacts} 接触` + (listed < contacts ? `（最短 ${listed}）` : "")
-      + ` · ⚛️ ${atoms.length} 原子`;
+    $("picked").textContent = "🎯 " + [range && `${range[0]}–${range[1]} Å`, kind && kinds.find(([key]) => key === kind)[1],
+      `${contacts} 接触` + (listed < contacts ? `（最短 ${listed}）` : ""), `⚛️ ${atoms.length} 原子`].filter(Boolean).join(" · ");
     draw();
   }).catch(error => { $("picked").textContent = "⚠️ " + (error && error.message || error); });
+};
+const pick = mark => {                    // pressing the chosen bar again lets it go
+  const point = Number(mark.dataset.point);
+  if ([...marks(0)].includes(mark)) bin = bin === point ? null : point;
+  else kind = kind === kinds[point][0] ? null : kinds[point][0];
+  light();
 };
 async function show(text, format, name) {
   say("⏳ " + name);
@@ -442,7 +453,8 @@ async function show(text, format, name) {
   shown = {text, format, name};
   links = [];
   glow = [];
-  picked = null;
+  bin = kind = null;
+  kinds = [];
   linked = false;
   $("picked").textContent = "";
   view.dataset.links = "0";
@@ -479,18 +491,22 @@ $("measure").addEventListener("click", () => {
     await room.boot();
     if (shown !== mine) return;
     tell("⏳ 📏 " + mine.name);
-    const {figures, summary, lines, colors: palette} = JSON.parse(await room.call("measure", [mine.text, mine.format]));
+    const answer = JSON.parse(await room.call("measure", [mine.text, mine.format]));
+    const {figures, summary, lines, colors: palette} = answer;
     if (shown !== mine) return;
     $("figures").innerHTML = figures.join("");
-    for (const bar of bars()) {
-      bar.setAttribute("tabindex", "0");
-      bar.setAttribute("role", "button");
-      bar.setAttribute("aria-pressed", "false");
-      bar.setAttribute("aria-label", `🎯 ${bar.dataset.point / 10} Å〜`);
-    }
+    kinds = answer.kinds;
+    [0, 1].forEach(n => {
+      for (const each of marks(n)) {
+        each.setAttribute("tabindex", "0");
+        each.setAttribute("role", "button");
+        each.setAttribute("aria-pressed", "false");
+        each.setAttribute("aria-label", n ? kinds[each.dataset.point][1] : `🎯 ${each.dataset.point / 10} Å〜`);
+      }
+    });
     glow = [];
-    picked = null;
-    $("picked").textContent = "🎯 📏 の棒を押すと、その距離の原子が光る";
+    bin = kind = null;
+    $("picked").textContent = "🎯 📏 の棒で距離、🏷️ の棒で種類を選ぶと、その原子が光る（両方なら両方に当てはまるもの）";
     links = lines;
     colors = palette;
     $("links").disabled = !links.length;
@@ -506,10 +522,10 @@ $("measure").addEventListener("click", () => {
   });
 });
 $("links").addEventListener("click", () => link($("links").getAttribute("aria-pressed") !== "true"));
-const bar = event => [...bars()].find(each => each === event.target);
-$("figures").addEventListener("click", event => { const hit = bar(event); if (hit) pick(hit); });
+const mark = event => [...marks(0), ...marks(1)].find(each => each === event.target);
+$("figures").addEventListener("click", event => { const hit = mark(event); if (hit) pick(hit); });
 $("figures").addEventListener("keydown", event => {
-  const hit = bar(event);
+  const hit = mark(event);
   if (hit && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); pick(hit); }
 });
 $("style").addEventListener("change", paint);
@@ -531,7 +547,7 @@ MOLECULE_CSS = ('#molecule-view{position:relative;width:100%;height:min(64vh,480
                 '.molecule-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}'
                 '.molecule-bar input[type=text]{width:8em}'
                 '#molecule-figures{display:grid;gap:8px}#molecule-figures svg{width:100%;height:auto;max-width:640px;color:inherit}'
-                '#molecule-figures svg:first-child rect.point{cursor:pointer}')
+                '#molecule-figures rect.point{cursor:pointer}')
 
 
 def molecule_python_sources(root: Path = ROOT) -> dict[str, str]:

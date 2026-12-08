@@ -638,10 +638,11 @@ def test_molecule_viewer_loads_3dmol_on_demand_and_turns_the_atoms(playwright, w
         page.locator("#molecule-fetch").click()
         expect(status).to_contain_text("⚠️ PDB ID")
         assert not modules
-        pdb = (b"ATOM      1  NZ  LYS A   1       0.000   1.250   2.500  1.00  0.00           N  \n"   # ⚡ a salt-bridge pair
-               b"ATOM      2  OD1 ASP B   2       3.000   1.250   2.500  1.00  0.00           O  \nEND\n")
-        page.locator("#molecule-file").set_input_files(files=[{"name": "two.pdb", "mimeType": "chemical/x-pdb", "buffer": pdb}])
-        expect(status).to_have_text("⚛️ two.pdb · 2 原子 · 🧬 2 鎖")
+        pdb = (b"ATOM      1  NZ  LYS A   1       0.000   1.250   2.500  1.00  0.00           N  \n"   # ⚡ a salt-bridge pair (3.00 Å)
+               b"ATOM      2  OD1 ASP B   2       3.000   1.250   2.500  1.00  0.00           O  \n"   # and, in the same 3.0–3.1 Å bin,
+               b"ATOM      3  CB  ALA A   3       0.000   4.300   2.500  1.00  0.00           C  \nEND\n")   # a plain contact (3.05 Å)
+        page.locator("#molecule-file").set_input_files(files=[{"name": "salt.pdb", "mimeType": "chemical/x-pdb", "buffer": pdb}])
+        expect(status).to_have_text("⚛️ salt.pdb · 3 原子 · 🧬 2 鎖")
         canvas = page.locator("#molecule-view canvas")
         expect(canvas).to_be_visible()
         box = canvas.bounding_box()
@@ -656,7 +657,7 @@ def test_molecule_viewer_loads_3dmol_on_demand_and_turns_the_atoms(playwright, w
         assert download.value.suggested_filename == "molecule.png"
         measured = page.locator("#molecule-measured")
         page.locator("#molecule-measure").click()
-        expect(measured).to_contain_text("📏 1 接触（≤ 4 Å）", timeout=180000)
+        expect(measured).to_contain_text("📏 2 接触（≤ 4 Å）", timeout=180000)
         expect(measured).to_contain_text("🤝 A–B 1 · 🔗 1 本")
         view, links = page.locator("#molecule-view"), page.locator("#molecule-links")
         expect(view).to_have_attribute("data-links", "1")                  # 🔗 SSIS's candidate, dashed in 3Dmol
@@ -665,16 +666,25 @@ def test_molecule_viewer_loads_3dmol_on_demand_and_turns_the_atoms(playwright, w
         expect(view).to_have_attribute("data-links", "0")
         links.click()
         expect(view).to_have_attribute("data-links", "1")
+        picked = page.locator("#molecule-picked")
         bar = page.locator('#molecule-figures svg:first-child rect.point[data-point="30"]')   # 🎯 the 3.0–3.1 Å bar
+        salt = page.locator('#molecule-figures rect.point[aria-label="⚡ 塩橋"]')               # 🏷️ the ⚡ kind
         bar.click()
-        expect(page.locator("#molecule-picked")).to_have_text("🎯 3–3.1 Å · 1 接触 · ⚛️ 2 原子")
-        expect(view).to_have_attribute("data-glow", "2")
+        expect(picked).to_have_text("🎯 3–3.1 Å · 2 接触 · ⚛️ 3 原子")
+        expect(view).to_have_attribute("data-glow", "3")
         expect(bar).to_have_attribute("aria-pressed", "true")
-        bar.click()                                                                          # 🎯 again: off
+        salt.click()                                                                         # 📏 × 🏷️: both
+        expect(picked).to_have_text("🎯 3–3.1 Å · ⚡ 塩橋 · 1 接触 · ⚛️ 2 原子")
+        expect(view).to_have_attribute("data-glow", "2")
+        expect(salt).to_have_attribute("aria-pressed", "true")
+        bar.click()                                                                          # 🏷️ alone
+        expect(picked).to_have_text("🎯 ⚡ 塩橋 · 1 接触 · ⚛️ 2 原子")
+        salt.click()                                                                         # neither: off
         expect(view).to_have_attribute("data-glow", "0")
+        expect(picked).to_have_text("")
         bar.focus()
         page.keyboard.press("Enter")                                                         # ⌨️ the same with a key
-        expect(view).to_have_attribute("data-glow", "2")
+        expect(view).to_have_attribute("data-glow", "3")
         figures = page.locator("#molecule-figures svg")
         expect(figures).to_have_count(2)                                    # 📏 the distances · 🏷️ the candidate kinds
         assert "📏 原子間の距離" in figures.nth(0).inner_html() and "⚡ 塩橋" in figures.nth(1).inner_html()

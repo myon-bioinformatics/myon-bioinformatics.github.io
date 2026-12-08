@@ -336,14 +336,21 @@ def test_molecule_measure_runs_the_shipped_bundle_as_the_page_does(tmp_path):
     doc = json.loads(salt.stdout)
     assert doc['lines'] == [{'kind': 'salt-bridge-candidate', 'distance': 3.0, 'ends': [[0.0, 0.0, 0.0], [3.0, 0.0, 0.0]]}]
     assert doc['colors']['salt-bridge-candidate'] in doc['figures'][1] and 'tickvals' not in doc['figures'][0]
-    picked = subprocess.run([sys.executable, '-S', '-c', "import sys; sys.path.insert(0, sys.argv[1]);"
-                             " import molecule_lab as m; m.measure(sys.argv[2], 'pdb'); print(m.bin_atoms(30)); print(m.bin_atoms(5))",
+    picked = subprocess.run([sys.executable, '-S', '-c', "import sys; sys.path.insert(0, sys.argv[1]); import molecule_lab as m;"
+                             " print(m.measure(sys.argv[2], 'pdb')); [print(m.contact_atoms(**kw)) for kw in"
+                             " ({'bin_index': 30}, {'bin_index': 30, 'label': 'salt-bridge-candidate'},"
+                             " {'label': 'salt-bridge-candidate'}, {'bin_index': 5})]",
                              str(tmp_path), 'ATOM      1  NZ  LYS A   1       0.000   0.000   0.000  1.00  0.00           N  \n'
-                             'ATOM      2  OD1 ASP B   2       3.000   0.000   0.000  1.00  0.00           O  \n'],
+                             'ATOM      2  OD1 ASP B   2       3.000   0.000   0.000  1.00  0.00           O  \n'
+                             'ATOM      3  CB  ALA A   3       0.000   3.050   0.000  1.00  0.00           C  \n'],
                             capture_output=True, text=True, timeout=120)
-    hit, empty = map(json.loads, picked.stdout.splitlines())                           # 🎯 a 📏 bar's atoms, from SSIS's bin_index
-    assert hit == {'bin': [3.0, 3.1], 'contacts': 1, 'listed': 1, 'atoms': [[0.0, 0.0, 0.0], [3.0, 0.0, 0.0]]}
-    assert empty == {'bin': [0.5, 0.6], 'contacts': 0, 'listed': 0, 'atoms': []}
+    measured, both_in_bin, salt_in_bin, salt, empty = map(json.loads, picked.stdout.splitlines())
+    assert measured['kinds'] == [['geometry-contact', '📏 すべて'], ['salt-bridge-candidate', '⚡ 塩橋'],
+                                 ['interface-contact', '🤝 鎖間']]                        # the 🏷️ bars, in order
+    assert (both_in_bin['bin'], both_in_bin['contacts'], len(both_in_bin['atoms'])) == ([3.0, 3.1], 2, 3)   # 🎯 a 📏 bin
+    assert (salt_in_bin['contacts'], salt_in_bin['atoms']) == (1, [[0.0, 0.0, 0.0], [3.0, 0.0, 0.0]])       # 📏 × 🏷️
+    assert (salt['bin'], salt['label'], salt['contacts']) == (None, 'salt-bridge-candidate', 1)             # 🏷️ alone
+    assert (empty['bin'], empty['contacts'], empty['atoms']) == ([0.5, 0.6], 0, [])
     assert 'data-point="30"' in doc['figures'][0]                                      # 🖱 the bar knows its bin (plotly_min)
     for text, fmt, message in ((pdb, 'xyz', 'format must be cif or pdb'), (pdb.replace('C  \n', '   \n', 1), 'pdb', 'explicit element')):
         failed = run(text, fmt)
