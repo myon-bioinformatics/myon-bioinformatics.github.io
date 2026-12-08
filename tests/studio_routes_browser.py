@@ -684,7 +684,7 @@ def test_molecule_viewer_loads_3dmol_on_demand_and_turns_the_atoms(playwright, w
         page.evaluate("""() => {
           const post = Worker.prototype.postMessage;
           Worker.prototype.postMessage = function(message, ...args) {
-            if (message[1] !== 'measure') return post.call(this, message, ...args);
+            if (message[1] !== 'invoke_json' || message[2][0] !== 'ssislib.structure_tools') return post.call(this, message, ...args);
             Worker.prototype.postMessage = post;
             const worker = this;
             worker.addEventListener('message', function observe(event) {

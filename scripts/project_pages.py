@@ -378,15 +378,24 @@ def gif_panel(ui) -> str:
 
 # ⚛️ The molecule viewer: atoms are 3Dmol's (MAKIMONO's builder puts the pinned 3dmol.mjs in tools/vendor/ at deploy), the
 # entry is MAKIMONO's browser_entry (vendored), the page PySaiyanWeBoo's. 3Dmol loads on the first structure, not with the screen.
-# 📏 measuring is SSIS's geometry in MAKIMONO's Pyodide room (async-task.js's pythonRoom): scripts/molecule_lab.py beside the
-# vendored ssislib/ and DRAgoWing (tools/molecule/python.json), answering DRAgoWing figures as SVG and SSIS's 🔗 candidates,
-# which 3Dmol draws as dashed lines (toggle 🔗); a 📏 bar asks SSIS for that bin's atoms and 3Dmol makes them glow 🎯.
-# Pyodide loads on the first 📏.
+# 📏 MAKIMONO's room directly calls SSIS geometry and DRAgoWing contact_report_svgs from tools/molecule/python.json.
+# 3Dmol draws candidates and highlights atoms selected by SSIS's bin_index; Pyodide loads on the first measurement.
 MOLECULE_FORMATS = {'pdb': 'pdb', 'ent': 'pdb', 'cif': 'cif', 'mmcif': 'cif', 'sdf': 'sdf', 'mol': 'sdf', 'mol2': 'mol2', 'xyz': 'xyz'}
+# Display order, text and optional overlay colors; neither measurement nor figure implementation.
+MOLECULE_LABELS = (('geometry-contact', '📏 すべて', None), ('hydrogen-bond-candidate', '🔗 水素結合', '#2da44e'),
+                   ('salt-bridge-candidate', '⚡ 塩橋', '#db6d28'), ('disulfide-candidate', '🟡 S–S', '#bf8700'),
+                   ('metal-contact', '🧲 金属', '#8250df'), ('water-contact', '💧 水', None),
+                   ('hetero-contact', '🧪 HETATM', None), ('interface-contact', '🤝 鎖間', None))
+
 MOLECULE_SCRIPT = """
 const $ = id => document.getElementById("molecule-" + id);
 const view = $("view"), status = $("status");
-let viewer = null, spinning = false, shown = null, room = null, links = [], colors = {}, linked = false, glow = [], picked = null;
+let viewer = null, spinning = false, shown = null, room = null, links = [], linked = false, glow = [], picked = null;
+const colors = Object.fromEntries(input.labels.filter(row => row[2]).map(([key, , color]) => [key, color]));
+const overlay = Object.keys(colors);
+const invoke = async (module, name, args, kwargs = {}) =>
+  JSON.parse(await room.call("invoke_json", [module, name, JSON.stringify({args, kwargs})]));
+
 const say = text => { status.textContent = text; };
 const tell = text => { $("measured").textContent = text; };
 const style = () => {
@@ -418,14 +427,22 @@ const pick = bar => {                                    // 🎯 a 📏 bar: lig
   bar.setAttribute("stroke-width", "2");
   bar.setAttribute("aria-pressed", "true");
   $("picked").textContent = "⏳ 🎯";
-  room.call("bin_atoms", [index]).then(answer => {
-    if (shown !== mine || picked !== bar) return;
-    const {bin: [low, high], contacts, listed, atoms} = JSON.parse(answer);
-    glow = atoms;
+  draw();
+  room.boot().then(() => {
+    if (shown !== mine || picked !== bar) return null;
+    return invoke("ssislib.structure_tools", "geometry", [mine.text],
+                  {format: mine.format, distance_bin: 0.1, bin_index: index, top: 300});
+  }).then(report => {
+    if (!report || shown !== mine || picked !== bar) return;
+    const {listed_bin: [low, high], listed_contacts: contacts} = report;
+    const listed = report.contacts.length;
+    glow = Object.values(report.atom_references).map(atom => [atom.x, atom.y, atom.z]);
     $("picked").textContent = `🎯 ${low}–${high} Å · ${contacts} 接触` + (listed < contacts ? `（最短 ${listed}）` : "")
-      + ` · ⚛️ ${atoms.length} 原子`;
+      + ` · ⚛️ ${glow.length} 原子`;
     draw();
-  }).catch(error => { $("picked").textContent = "⚠️ " + (error && error.message || error); });
+  }).catch(error => {
+    if (shown === mine && picked === bar) $("picked").textContent = "⚠️ " + (error && error.message || error);
+  });
 };
 async function show(text, format, name) {
   say("⏳ " + name);
@@ -475,11 +492,16 @@ $("measure").addEventListener("click", () => {
   tell("⏳ 🐍 Python（Pyodide）と SSIS を準備中…");
   (async () => {
     const {pythonRoom} = await import(input.modules + "/js/async-task.js");
-    room ??= pythonRoom({runtime: input.pyodide, sources: input.sources, module: "molecule_lab"});
+    room ??= pythonRoom({runtime: input.pyodide, sources: input.sources, module: "makimono_pyodide"});
     await room.boot();
     if (shown !== mine) return;
     tell("⏳ 📏 " + mine.name);
-    const {figures, summary, lines, colors: palette} = JSON.parse(await room.call("measure", [mine.text, mine.format]));
+    const report = await invoke("ssislib.structure_tools", "geometry", [mine.text],
+                                {format: mine.format, distance_bin: 0.1, labels: overlay, top: 300});
+    if (shown !== mine) return;
+    const {schema, contact_count, distance_histogram, contact_types} = report;
+    const figures = await invoke("dragowing", "contact_report_svgs",
+                                 [{schema, contact_count, distance_histogram, contact_types}, input.labels]);
     if (shown !== mine) return;
     $("figures").innerHTML = figures.join("");
     for (const bar of bars()) {
@@ -491,13 +513,15 @@ $("measure").addEventListener("click", () => {
     glow = [];
     picked = null;
     $("picked").textContent = "🎯 📏 の棒を押すと、その距離の原子が光る";
-    links = lines;
-    colors = palette;
+    links = report.contacts.map(contact => ({
+      kind: overlay.find(key => contact.labels.includes(key)),
+      ends: contact.atoms.map(i => "xyz".split("").map(axis => report.atom_references[String(i)][axis]))
+    }));
     $("links").disabled = !links.length;
     link(links.length > 0);
-    const pairs = summary.interfaces.map(i => i.chains.join("–") + " " + i.contacts).join(" · ");
-    tell(`📏 ${summary.contact_count} 接触（≤ ${summary.cutoff_angstrom} Å）· ⚛️ ${summary.atom_count} 原子 · 🧬 ${summary.chain_count} 鎖`
-         + (pairs ? ` · 🤝 ${pairs}` : "") + ` · 🔗 ${links.length}` + (summary.candidates > links.length ? `／${summary.candidates} 本（最短から）` : " 本")
+    const pairs = report.interfaces.map(i => i.chains.join("–") + " " + i.contacts).join(" · ");
+    tell(`📏 ${report.contact_count} 接触（≤ ${report.cutoff_angstrom} Å）· ⚛️ ${report.atom_count} 原子 · 🧬 ${report.chain_count} 鎖`
+         + (pairs ? ` · 🤝 ${pairs}` : "") + ` · 🔗 ${links.length}` + (report.listed_contacts > links.length ? `／${report.listed_contacts} 本（最短から）` : " 本")
          + " · 幾何だけの候補（結合の証明ではない）");
   })().catch(error => {
     if (shown === mine) tell("⚠️ " + (error && error.message || error));
@@ -535,11 +559,14 @@ MOLECULE_CSS = ('#molecule-view{position:relative;width:100%;height:min(64vh,480
 
 
 def molecule_python_sources(root: Path = ROOT) -> dict[str, str]:
-    """🐍 What the 📏 room writes under /py: molecule_lab.py beside the vendored SSIS ssislib/ and DRAgoWing (plotly_min beside it)."""
-    files = {'molecule_lab.py': 'scripts/molecule_lab.py', 'dragowing.py': 'vendor/dragowing/dragowing.py',
+    """Bundle only canonical providers, including MAKIMONO from the pinned PSWB package."""
+    from importlib.resources import files as package_files
+    files = {'dragowing.py': 'vendor/dragowing/dragowing.py',
              'vendor/tools/stdlib_min/plotly_min.py': 'vendor/dragowing/vendor/tools/stdlib_min/plotly_min.py',
              **{f'ssislib/{name}': f'vendor/ssislib/{name}' for name in ('__init__.py', 'result_summary.py', 'structure_tools.py')}}
-    return {name: (root / path).read_text(encoding='utf-8') for name, path in files.items()}
+    runtime = package_files('pswlib').joinpath('makimono_pyodide.py').read_text(encoding='utf-8')
+    return {'makimono_pyodide.py': runtime,
+            **{name: (root / path).read_text(encoding='utf-8') for name, path in files.items()}}
 
 
 def molecule_panel(ui) -> dict[str, str]:
@@ -566,7 +593,7 @@ def molecule_panel(ui) -> dict[str, str]:
             '<div id="molecule-figures"></div></section>'
             '<noscript><p>3D 表示には JavaScript が必要です。</p></noscript></main>')
     source = entry('./vendor/3dmol.mjs', MOLECULE_SCRIPT, data={
-        'formats': MOLECULE_FORMATS, 'measured': ['pdb', 'cif'], 'pyodide': _chat().RUNTIME['pyodide'],
+        'formats': MOLECULE_FORMATS, 'labels': MOLECULE_LABELS, 'measured': ['pdb', 'cif'], 'pyodide': _chat().RUNTIME['pyodide'],
         'sources': './molecule/python.json', 'modules': shipped_modules()})   # 🧰 from tools/
     page = ui.render_document(title='⚛️ 分子ビューア', trusted_html=body + ui.module_script(source), css=ui.bundled_css() + MOLECULE_CSS)
     return {'tools/#molecule': page, 'tools/molecule/python.json': json.dumps(molecule_python_sources(), ensure_ascii=False)}

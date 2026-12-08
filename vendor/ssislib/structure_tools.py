@@ -142,14 +142,25 @@ CONTACT_LABELS = ('geometry-contact', 'hydrogen-bond-candidate', 'disulfide-cand
                   'water-contact', 'metal-contact', 'hetero-contact', 'interface-contact')
 
 
-def geometry(structure, *, cutoff=4.0, top=100, max_contacts=100000, distance_bin=None, labels=None, bin_index=None):
+def geometry(structure, *, cutoff=4.0, top=100, max_contacts=100000, distance_bin=None, labels=None, bin_index=None,
+             format=None, max_atoms=None, model=None):
     """Contact candidates within ``cutoff``; ``distance_bin`` (angstrom) adds ``distance_histogram``: every contact, before ``top``.
 
     ``counts[i]`` holds the contacts with ``i*bin <= d < (i+1)*bin``; the last bin also holds ``d == cutoff``.
     ``labels`` (from CONTACT_LABELS) lists only contacts carrying one of them (shortest first, then ``top``); the counts,
     ``contact_types``, interfaces and histogram still cover every contact. ``bin_index`` (with ``distance_bin``) lists only
     the contacts histogram bin ``bin_index`` counts, so ``listed_contacts == counts[bin_index]`` (when ``labels`` is unset).
+    Accept source text (PDB/mmCIF) or already parsed coordinates; ``model`` selects one coordinate model.
     """
+    if isinstance(structure,str):
+        structure=parse_structure(structure,format='cif' if format is None else format,
+                                  max_atoms=20000 if max_atoms is None else max_atoms)
+    elif format is not None or max_atoms is not None:
+        raise ValueError('format and max_atoms require structure text')
+    if model is not None:
+        atoms=[atom for atom in structure['atoms'] if atom.model==model]
+        if not atoms: raise ValueError('unknown coordinate model: '+str(model))
+        structure={**structure,'atoms':atoms}
     if isinstance(cutoff,bool) or not isinstance(cutoff,(int,float)) or not math.isfinite(cutoff) or not 0<cutoff<=20:
         raise ValueError('cutoff must be finite in (0,20] angstrom')
     integer(top,'top',1);integer(max_contacts,'max_contacts',1)

@@ -85,11 +85,11 @@
     {
       "repository": "myon-bioinformatics/DRAgoWing",
       "ref": "main",
-      "commit": "fe0a441930474a636c396d3678f482b0798542a5",
+      "commit": "4ea303bfeac3947f6460a08d5abaa82546cd72fd",
       "source": "dragowing.py",
       "destination": "vendor/dragowing/dragowing.py",
-      "blob_sha": "a8ec394e4f88e727c9986e92b6f0286cab7b3271",
-      "sha256": "573920d9e0dc0aab9247a18b37709eded044a88ea8e060a20ae48b55da28c748"
+      "blob_sha": "f8cb3feb4e74aac4f2ec96f14b710cb47c520133",
+      "sha256": "58354ace44925d3044520be8173b38e6a88e6ed0887f3568e6590a09b64de1ac"
     },
     {
       "repository": "myon-bioinformatics/DRAgoWing",
@@ -121,11 +121,11 @@
     {
       "repository": "myon-bioinformatics/SciSeqInfSuites",
       "ref": "main",
-      "commit": "8be824ea21a324786aa5b1480f1bdbdfc0e1ed9b",
+      "commit": "2b36d715b03da6f6d34e2ff21018d0bd20641343",
       "source": "ssislib/structure_tools.py",
       "destination": "vendor/ssislib/structure_tools.py",
-      "blob_sha": "24c7e21fd9aa4e55ca3fe2a829c189f559263e13",
-      "sha256": "df129a643805531e874740989314158c1aac887587e71b0485595e65007caaff"
+      "blob_sha": "02856003a4e210c9a4bfc36fae4d9292ad1be3af",
+      "sha256": "55e1e9b7b9afe51ae65172da0a82796306ce9e7c77ab31e92c71e4416d57d401"
     },
     {
       "repository": "myon-bioinformatics/SciSeqInfSuites",
