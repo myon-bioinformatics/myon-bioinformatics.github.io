@@ -499,6 +499,7 @@ async function show(text, format, name) {
   $("composition").hidden = true;
   $("element-bar").replaceChildren();
   $("elements").replaceChildren();
+  $("source-elements").textContent = "";
   $("measure").disabled = true;
   const atoms = viewer.addModel(text, format).selectedAtoms({});
   if (!atoms.length) throw Error("原子がありません");
@@ -549,6 +550,11 @@ $("measure").addEventListener("click", () => {
     await room.boot();
     if (shown !== mine) return;
     tell("⏳ 📏 " + mine.name);
+    const source = await invoke("ssislib.structure_tools", "element_composition", [mine.text], {format: mine.format});
+    if (shown !== mine) return;
+    $("source-elements").textContent = `SSIS 原本 · ${source.atom_count} 原子（全モデル・代替位置を含む）: ` +
+      Object.entries(source.element_counts).map(([symbol, count]) =>
+        `${symbol.length === 2 ? symbol[0] + symbol[1].toLowerCase() : symbol} ${count}（${(100 * count / source.atom_count).toFixed(2)}%）`).join(" · ");
     const report = await invoke("ssislib.structure_tools", "geometry", [mine.text],
                                 {format: mine.format, distance_bin: 0.1, labels: overlay, top: 300});
     if (shown !== mine) return;
@@ -653,7 +659,8 @@ def molecule_panel(ui) -> dict[str, str]:
             '<section id="molecule-composition" aria-label="構成元素" hidden><h2>⚛️ 構成元素</h2>'
             '<p id="molecule-element-total" class="ui-muted"></p>'
             '<div id="molecule-element-bar" aria-hidden="true"></div><ul id="molecule-elements"></ul>'
-            '<p class="ui-muted">表示モデルの原子数による割合（未表示・未記録の原子は含まない）。鎖色の場合も凡例は元素色。</p></section>'
+            '<p class="ui-muted">表示モデルの原子数による割合（未表示・未記録の原子は含まない）。鎖色の場合も凡例は元素色。</p>'
+            '<p id="molecule-source-elements" class="ui-muted" role="status"></p></section>'
             '<section aria-label="📏 計測（SSIS · DRAgoWing）"><p id="molecule-measured" class="ui-muted" role="status"></p>'
             '<p id="molecule-picked" class="ui-muted" role="status"></p>'
             '<div id="molecule-figures"></div></section>'

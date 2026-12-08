@@ -327,6 +327,7 @@ def test_molecule_measure_runs_the_shipped_bundle_as_the_page_does(tmp_path):
 sys.path.insert(0, sys.argv[1])
 from makimono_pyodide import invoke_json
 labels = json.loads(sys.argv[4])
+composition = json.loads(invoke_json('ssislib.structure_tools', 'element_composition', json.dumps({'args': [sys.argv[2]], 'kwargs': {'format': sys.argv[3]}})))
 report = json.loads(invoke_json('ssislib.structure_tools', 'geometry', json.dumps({
     'args': [sys.argv[2]], 'kwargs': {'format': sys.argv[3], 'distance_bin': 0.1,
                                      'labels': [key for key, _, color in labels if color], 'top': 300}})))
@@ -335,7 +336,7 @@ figures = json.loads(invoke_json('dragowing', 'contact_report_svgs', json.dumps(
 bins = [json.loads(invoke_json('ssislib.structure_tools', 'geometry', json.dumps({
     'args': [sys.argv[2]], 'kwargs': {'format': sys.argv[3], 'distance_bin': 0.1, 'bin_index': int(index), 'top': 300}})))
     for index in sys.argv[5:]]
-print(json.dumps({'report': report, 'figures': figures, 'bins': bins}))
+print(json.dumps({'report': report, 'figures': figures, 'bins': bins, 'composition': composition}))
 """
     run = lambda text, fmt, *bins: subprocess.run(
         [sys.executable, '-S', '-c', code, str(tmp_path), text, fmt, json.dumps(assets.MOLECULE_LABELS), *map(str, bins)],
@@ -343,6 +344,8 @@ print(json.dumps({'report': report, 'figures': figures, 'bins': bins}))
     done = run(pdb, 'pdb')
     assert done.returncode == 0, done.stderr
     doc = json.loads(done.stdout)
+    assert doc['composition']['element_counts'] == {'C': 1, 'O': 1}
+    assert doc['composition']['atom_count'] == 2
     assert doc['report']['contact_count'] == 1 and doc['report']['interfaces'] == [{'chains': ['A', 'B'], 'contacts': 1}]
     distance, kinds = doc['figures']
     assert distance.startswith('<svg') and 'currentColor' in distance and 'rgba(0,0,0,0)' in distance
@@ -364,9 +367,9 @@ print(json.dumps({'report': report, 'figures': figures, 'bins': bins}))
     assert empty['listed_bin'] == [0.5, 0.6] and empty['listed_contacts'] == 0 and empty['atom_references'] == {}
     assert 'data-point="30"' in doc['figures'][0]
     # Preserve the main branch's intersection of distance and contact kind.
-    mixed = ('ATOM      1  NZ  LYS A   1       0.000   0.000   0.000  1.00  0.00           N  \\n'
-             'ATOM      2  OD1 ASP B   2       3.000   0.000   0.000  1.00  0.00           O  \\n'
-             'ATOM      3  CB  ALA A   3       0.000   3.050   0.000  1.00  0.00           C  \\n')
+    mixed = ('ATOM      1  NZ  LYS A   1       0.000   0.000   0.000  1.00  0.00           N  \n'
+             'ATOM      2  OD1 ASP B   2       3.000   0.000   0.000  1.00  0.00           O  \n'
+             'ATOM      3  CB  ALA A   3       0.000   3.050   0.000  1.00  0.00           C  \n')
     filters = """import json,sys
 sys.path.insert(0,sys.argv[1])
 from makimono_pyodide import invoke_json

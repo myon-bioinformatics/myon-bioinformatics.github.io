@@ -670,6 +670,8 @@ def test_molecule_viewer_loads_3dmol_on_demand_and_turns_the_atoms(playwright, w
         measured = page.locator("#molecule-measured")
         page.locator("#molecule-measure").click()
         expect(measured).to_contain_text("📏 2 接触（≤ 4 Å）", timeout=180000)
+        expect(page.locator("#molecule-source-elements")).to_contain_text("SSIS 原本 · 3 原子")
+        expect(page.locator("#molecule-source-elements")).to_contain_text("C 1（33.33%）")
         expect(measured).to_contain_text("🤝 A–B 1 · 🔗 1 本")
         view, links = page.locator("#molecule-view"), page.locator("#molecule-links")
         expect(view).to_have_attribute("data-links", "1")                  # 🔗 SSIS's candidate, dashed in 3Dmol
@@ -733,6 +735,7 @@ def test_molecule_viewer_loads_3dmol_on_demand_and_turns_the_atoms(playwright, w
         page.locator("#molecule-file").set_input_files(files=[{"name": "two.xyz", "mimeType": "text/plain",
                                                                "buffer": b"2\nCO\nC 0 0 0\nO 1.13 0 0\n"}])
         expect(status).to_have_text("⚛️ two.xyz · 2 原子 · 🧬 1 鎖")
+        expect(page.locator("#molecule-source-elements")).to_have_text("")
         expect(elements).to_have_count(2)
         expect(page.locator("#molecule-element-total")).to_contain_text("2 原子")
         assert elements.evaluate_all("rows => Object.fromEntries(rows.map(row => [row.dataset.element, Number(row.dataset.count)]))") == {"C": 1, "O": 1}

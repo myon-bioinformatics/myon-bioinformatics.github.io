@@ -142,6 +142,33 @@ CONTACT_LABELS = ('geometry-contact', 'hydrogen-bond-candidate', 'disulfide-cand
                   'water-contact', 'metal-contact', 'hetero-contact', 'interface-contact')
 
 
+def _select_structure(structure, *, format=None, max_atoms=None, model=None):
+    if isinstance(structure,str):
+        structure=parse_structure(structure,format='cif' if format is None else format,
+                                  max_atoms=20000 if max_atoms is None else max_atoms)
+    elif format is not None or max_atoms is not None:
+        raise ValueError('format and max_atoms require structure text')
+    if model is not None:
+        atoms=[atom for atom in structure['atoms'] if atom.model==model]
+        if not atoms: raise ValueError('unknown coordinate model: '+str(model))
+        structure={**structure,'atoms':atoms}
+    return structure
+
+
+def element_composition(structure, *, format=None, max_atoms=None, model=None):
+    """Count explicit coordinate atom records, not inferred atoms or occupancies.
+
+    Like geometry(), accepts parsed structure or PDB/mmCIF text and an optional
+    model. Alternative positions and all models count as separate records
+    unless a model is selected. No hydrogens are inferred.
+    """
+    selected = _select_structure(structure, format=format, max_atoms=max_atoms, model=model)
+    counts = Counter(atom.element.upper() for atom in selected['atoms'])
+    return {'schema': 'structure-element-composition/1',
+            'atom_count': sum(counts.values()), 'element_counts': dict(sorted(counts.items())),
+            'model': model, 'source_sha256': selected['source_sha256']}
+
+
 def geometry(structure, *, cutoff=4.0, top=100, max_contacts=100000, distance_bin=None, labels=None, bin_index=None,
              format=None, max_atoms=None, model=None):
     """Contact candidates within ``cutoff``; ``distance_bin`` (angstrom) adds ``distance_histogram``: every contact, before ``top``.
@@ -152,15 +179,7 @@ def geometry(structure, *, cutoff=4.0, top=100, max_contacts=100000, distance_bi
     the contacts histogram bin ``bin_index`` counts, so ``listed_contacts == counts[bin_index]`` (when ``labels`` is unset).
     Accept source text (PDB/mmCIF) or already parsed coordinates; ``model`` selects one coordinate model.
     """
-    if isinstance(structure,str):
-        structure=parse_structure(structure,format='cif' if format is None else format,
-                                  max_atoms=20000 if max_atoms is None else max_atoms)
-    elif format is not None or max_atoms is not None:
-        raise ValueError('format and max_atoms require structure text')
-    if model is not None:
-        atoms=[atom for atom in structure['atoms'] if atom.model==model]
-        if not atoms: raise ValueError('unknown coordinate model: '+str(model))
-        structure={**structure,'atoms':atoms}
+    structure = _select_structure(structure, format=format, max_atoms=max_atoms, model=model)
     if isinstance(cutoff,bool) or not isinstance(cutoff,(int,float)) or not math.isfinite(cutoff) or not 0<cutoff<=20:
         raise ValueError('cutoff must be finite in (0,20] angstrom')
     integer(top,'top',1);integer(max_contacts,'max_contacts',1)
