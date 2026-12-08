@@ -143,7 +143,7 @@ jobs:
           path: .test-deps/operations/myon-bioinformatics
           persist-credentials: false
           sparse-checkout: |
-            fleet_records.py
+            tools/fleet_records.py
             vendor/onto_ontology.py
             vendor/onto_knowledgegraph.py
             vendor.lock.json
@@ -194,12 +194,12 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/MAKIMONO
-          ref: 8d84dda70dddc51dbacbecf68930e5b4dc7f7070
+          ref: main
           path: .test-deps/makimono
           persist-credentials: false
           sparse-checkout: |
             tools/build/browser-modules
-            src/makimono/vendor_support.py
+            makimonolib/vendor_support.py
             vendor/cli_args.py
           sparse-checkout-cone-mode: false
 
@@ -215,8 +215,8 @@ jobs:
           path: .test-deps/js-adopt
           persist-credentials: false
           sparse-checkout: |
-            js_adopt.py
-            repo_cli.py
+            tools/js_adopt.py
+            tools/repo_cli.py
             vendor/cli_args.py
           sparse-checkout-cone-mode: false
 

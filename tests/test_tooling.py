@@ -671,6 +671,8 @@ def test_the_composer_mounts_with_ironmate_plan_and_pswb_player():
     player = audition_js()
     assert 'import {arrangeSong, audioPlan, planSong} from "../vendor/ironmate/music_plan.mjs";' in player
     assert 'import {createAudioPlayer} from "../vendor/pswb/js/studio-audio.js";' in player
+    assert '<label hidden>🎛 音色 <select class="ui-input" id="song-voice"></select></label>'.encode() in lab   # 🎛 filled from the receipt
+    assert 'new URL("../vendor/tone-studio.build.json", import.meta.url)' in player and 'player.play(plan, voice?.value || undefined)' in player
     assert 'IronmateComposition' not in player
     source = (ROOT / 'tools/vendor/ironmate/music_plan.mjs').read_text(encoding='utf-8')
     assert all(f'export function {name}(' in source for name in ('arrangeSong', 'planSong', 'audioPlan'))

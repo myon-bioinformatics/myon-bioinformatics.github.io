@@ -842,6 +842,44 @@ def test_tone_composer_preserves_note_gates_rests_and_audio_clock():
         editor.locator("#song-stop").click()
         expect(timeline).to_have_attribute("data-position-us", "0")
 
+        # 🎛 MAKIMONO's registered voices (the receipt's list): 🎸 guitar plays the same notes on its MonoSynth, and sounds.
+        voice = editor.locator("#song-voice")
+        expect(voice).to_be_visible()
+        assert voice.locator("option").evaluate_all("nodes => nodes.map(n => [n.value, n.textContent])") == [
+            ["sine", "〰️ sine"], ["triangle", "🔺 triangle"], ["square", "🟥 square"], ["sawtooth", "🪚 sawtooth"],
+            ["guitar", "🎸 guitar"]]
+        page.evaluate("""async () => {
+          const tone = await import('/tools/vendor/tone-studio.min.js'), o = audioTiming;
+          o.plucks = [];
+          const trigger = tone.MonoSynth.prototype.triggerAttackRelease;
+          tone.MonoSynth.prototype.triggerAttackRelease = function(note, duration, time, ...rest) {
+            o.plucks.push({note, duration});
+            return trigger.call(this, note, duration, time, ...rest);
+          };
+          const connect = tone.MonoSynth.prototype.toDestination;
+          tone.MonoSynth.prototype.toDestination = function(...args) {
+            const voice = connect.apply(this, args), clock = tone.getContext().rawContext;
+            o.pluck = clock.createAnalyser();
+            const mute = clock.createGain();
+            mute.gain.value = 0;
+            voice.connect(o.pluck);
+            o.pluck.connect(mute);
+            mute.connect(clock.destination);
+            return voice;
+          };
+        }""")
+        voice.select_option("guitar")
+        editor.locator("#song-melody").click()
+        expect(editor.locator("#song-status")).to_have_text("2音を再生します。")
+        assert page.evaluate("audioTiming.plucks") == [{"note": "A4", "duration": 0.25}, {"note": "C5", "duration": 0.25}]
+        page.wait_for_function("""() => {
+          const signal = new Float32Array(audioTiming.pluck.fftSize);
+          audioTiming.pluck.getFloatTimeDomainData(signal);
+          return signal.some(sample => Math.abs(sample) > 0.001);
+        }""", timeout=3000)
+        editor.locator("#song-stop").click()
+        voice.select_option("sine")
+
         # Non-integral BPM uses the provider's exact integer plan, not a seconds round trip.
         editor.locator("#song-bpm").fill("137")
         page.evaluate("audioTiming.calls = []")

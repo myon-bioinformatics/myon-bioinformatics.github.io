@@ -38,8 +38,8 @@ jobs:
           path: .vendor-sync-tools
           persist-credentials: false
       - name: Verify locked vendor snapshot
-        run: python -S .vendor-sync-tools/vendor_sync.py check --manifest vendor.lock.json
+        run: python -S .vendor-sync-tools/tools/vendor_sync.py check --manifest vendor.lock.json
       - name: Recreate locked vendor snapshot
-        run: python -S .vendor-sync-tools/vendor_sync.py recreate --manifest vendor.lock.json
+        run: python -S .vendor-sync-tools/tools/vendor_sync.py recreate --manifest vendor.lock.json
       - name: Verify generated browser asset hashes with the pinned generator
         run: uv run --locked --only-group pages python -m scripts.ci_checks verify-pswb-assets

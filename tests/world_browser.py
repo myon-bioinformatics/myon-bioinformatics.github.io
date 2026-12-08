@@ -1733,14 +1733,14 @@ class ToolChromeTests(unittest.TestCase):
 
     def test_more_moves_this_screen_to_its_end_and_back(self):
         page = self.open(height=480)
-        self.menu(page, "more").locator('[data-scroll="bottom"]').click()                                        # ⋯ ⬇️
+        self.menu(page, "more").locator('[data-scroll="bottom"]').click()                                        # ⋯ 🔚
         page.wait_for_function("() => scrollY + innerHeight >= document.documentElement.scrollHeight - 1")
         self.assertEqual(page.locator(".ui-chrome .ui-world-menu[open]").count(), 0)
         self.assertGreater(page.evaluate("scrollY"), 480)
         page.evaluate("document.querySelector('.ui-chrome').scrollIntoView()")                                   # the chrome is at the page's top
-        self.menu(page, "more").locator('[data-scroll="top"]').click()                                           # ⋯ ⬆️
+        self.menu(page, "more").locator('[data-scroll="top"]').click()                                           # ⋯ 🔝
         page.wait_for_function("() => scrollY === 0")
-        self.assertEqual(page.locator('.ui-chrome [data-scroll]').all_text_contents(), ["⬆️", "⬇️"])
+        self.assertEqual(page.locator('.ui-chrome [data-scroll]').all_text_contents(), ["🔝", "🔚"])   # PSWB #407's top/end symbols
         self.assertEqual(self.errors, [])
 
     def test_star_and_language_follow_to_the_next_tool_with_a_gif(self):
