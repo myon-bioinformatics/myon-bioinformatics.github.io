@@ -4,7 +4,8 @@
 The same file runs in CPython (tests, ``python scripts/chat.py "/flow 入力 > 圧縮 > 出力"``) and in the chat page
 (tools/chat/), where Pyodide loads it next to markdown.py (md-market), ascii_artist.py, cli_args.py,
 ontautology.py (🧬 /onto, 🎯 /guess), olnm.py (🧷 /olnm) and Err-o-RoadRunner's errlib (triage) (🧯 /triage) — the commits
-resolved in uv.lock for pyproject.toml's pages group. The pinned ``mcp_inprocess.py`` provides the local MCP session; optional Wikipedia tools,
+resolved in uv.lock for pyproject.toml's pages group. The vendor-locked xprobe.py owns literal text matching, and
+``mcp_inprocess.py`` provides the local MCP session; optional Wikipedia tools,
 PokéAPI readers and Jev routing are loaded from the lab commit the index recorded. What it knows about the other repositories is ``media/chat/index.json``,
 written at deploy time by ``project_pages.py --record`` (the chat card's ``record``): every JSON / JSONL file of every active repository at its
 commit, and the MAKIMONO code the MCP server runs. TalkCompress's shorthand compressor is fetched on first use.
@@ -42,9 +43,12 @@ _CHAT_SOURCE = Path(__file__).resolve()
 _MCP_SOURCE = (_CHAT_SOURCE.parent.parent / 'tools/vendor/lab/mcp_inprocess.py'
                if _CHAT_SOURCE.parent.name == 'scripts' else _CHAT_SOURCE.with_name('mcp_inprocess.py'))
 mcp_inprocess = cli_args.load_vendored('mcp_inprocess', _MCP_SOURCE)
+_SEARCH_SOURCE = (_CHAT_SOURCE.parent.parent / 'vendor/xprobe.py'
+                  if _CHAT_SOURCE.parent.name == 'scripts' else _CHAT_SOURCE.with_name('xprobe.py'))
+xprobe = cli_args.load_vendored('xprobe', _SEARCH_SOURCE)
 
 OWNER = 'myon-bioinformatics'
-MODULES = ('markdown', 'ascii_artist', 'cli_args', 'ontautology', 'olnm', 'errlib', 'mcp_inprocess')   # 📦 the page writes these next to this file in Pyodide
+MODULES = ('markdown', 'ascii_artist', 'cli_args', 'ontautology', 'olnm', 'errlib', 'mcp_inprocess', 'xprobe')   # 📦 the page writes these next to this file in Pyodide
 # 🐍 the page's Python (Pyodide, CPython 3.14, stdlib only), 🤖 llama.cpp in WebAssembly (wllama; WebGPU when the browser has it)
 # and the GGUF /ask loads once (then the browser keeps it): GitHub Pages sends no COOP/COEP, so the CPU runs one thread
 RUNTIME = {'pyodide': 'https://cdn.jsdelivr.net/npm/pyodide@314.0.8/',
@@ -364,7 +368,8 @@ def test_results_reply(query: str = '') -> str:
         return '🧾 検索語は160文字までです。'
     terms = query.casefold().split()
     counts = report['counts']
-    matches = [row for row in report['failures'] if all(term in ' '.join(row).casefold() for term in terms)]
+    matches = [row for row in report['failures'] if all(
+        xprobe.search_text(' '.join(row), term, normalize=('casefold',), max_matches=1) for term in terms)]
     labels = dict(zip(_REPORT_COUNTS, ('成功', '失敗', 'スキップ', '予想された失敗', '予想外の成功', 'エラー'), strict=True))
     rows = [dict(zip(('class', 'name', 'kind'), row, strict=True)) for row in matches[:_REPORT_HITS]]
     scope = f'失敗・エラー {report["failure_count"]} 件中、共有された先頭 {len(report["failures"])} 件を検索'
@@ -424,7 +429,7 @@ def _shared_session(index=None, fetch=None):
     session = _STATE['session']
     readers = lab['readers'] if lab else {}
     session.families = readers.get('families', {}) | FAMILIES if lab else {}
-    session.cues = readers.get('cues', {}) | {'test_results': ('テスト結果', 'test results', 'junit')} if lab else {}
+    session.cues = readers.get('cues', {}) | {'test_results': ('テスト結果', 'test results', 'junit')}
     session.backend = lab['router'] if lab else None
     session.trace = _STATE['trace']
     session.route = _STATE['route']
@@ -520,10 +525,11 @@ def find(index: dict, words=(), repo: str | None = None, kind: str | None = None
         where = f'{name}/{path}'.lower()
         if repo and name.lower() != repo.lower():
             continue
-        if any(w not in where for w in words) or (kind and kind not in kinds_of(name, path)):
+        if any(not xprobe.search_text(where, w, max_matches=1, multiline=True) for w in words) or (kind and kind not in kinds_of(name, path)):
             continue
         base = path.rsplit('/', 1)[-1].lower()
-        score = (-sum(w in base for w in words), kinds_of(name, path) == ['config'], path.count('/'), where)
+        score = (-sum(bool(xprobe.search_text(base, w, max_matches=1, multiline=True)) for w in words),
+                 kinds_of(name, path) == ['config'], path.count('/'), where)
         hits.append((score, (name, path, size)))
     return [hit for _, hit in sorted(hits)]
 
@@ -1013,8 +1019,9 @@ def ask_messages(text: str, index: dict | None = None, fetch=None, place=None, n
     if trace:
         _STATE['calls'] = []
     scores = json.loads(nli_scores) if nli_scores else None
-    offered = ask_route(question, fetch, nli_scores=scores, trace=trace)['offered']
-    report = _STATE['test_report'] if 'test_results' in offered or here.get('name') == 'test-report' else None
+    route = ask_route(question, fetch, nli_scores=scores, trace=trace)
+    offered = route['offered']
+    report = _STATE['test_report'] if 'test_results' in route['cued'] or here.get('name') == 'test-report' else None
     lines = lambda title, rows: f'\n{title}:\n' + '\n'.join(f'- {row}' for row in rows) if rows else ''
     system = ('あなたは myon-bioinformatics のポートフォリオにある横断チャットの案内役。日本語で、短く、Markdown で答える。'
               '下の資料にあることを根拠にし、分からないことは分からないと言う。索引にない情報の有無は断定しない。道具はコマンドで: '

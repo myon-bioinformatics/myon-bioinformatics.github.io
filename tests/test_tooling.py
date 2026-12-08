@@ -4,6 +4,7 @@ import hashlib
 import importlib.util
 import json
 import re
+import shutil
 import subprocess
 import sys
 import unittest
@@ -254,8 +255,8 @@ def test_generated_files_match_the_lock_and_are_not_committed(tmp_path):
 def test_tampering_fails_before_writing(tmp_path, tamper, monkeypatch):
     root = tmp_path / 'source'
     root.mkdir()
-    lock_path = (ROOT / 'pswb-assets.lock.json').copy_into(root)
-    (ROOT / 'uv.lock').copy_into(root)
+    lock_path = Path(shutil.copy2(ROOT / 'pswb-assets.lock.json', root))
+    shutil.copy2(ROOT / 'uv.lock', root)
     lock = json.loads(lock_path.read_text())
     if tamper == 'output':
         lock['outputs'][assets.ASSET_BASE + 'css/base.css'] = '0' * 64
@@ -396,13 +397,14 @@ def test_refresh_and_cli_output_are_reproducible(tmp_path):
     import sys
     root = tmp_path / 'source'
     for relative in (
-        'pyproject.toml', 'uv.lock', 'profile.json', 'site.config.json', 'services.json', 'projects.json',
+        'pyproject.toml', 'uv.lock', 'profile.json', 'site.xml', 'services.json', 'projects.json',
         'api/repos.json', 'docs/weekly-view.md', 'docs/operations.md',                         # 🧭 the operations deck's source
         'scripts/project_pages.py', 'scripts/front_page.py', 'scripts/map_tool.py',
         'tools/rich_markdown.py', 'docs/rich-markdown.md',
         'scripts/repo_operations.py',
         'scripts/london-dragon.json', 'scripts/chat.py', 'scripts/publish_composition.py',
         'tools/vendor/lab/mcp_inprocess.py', 'tools/vendor/lab/LICENSE',                    # the chat's required stdlib provider
+        'vendor/xprobe.py', 'vendor/xprobe-LICENSE',                                      # the chat's canonical search provider
         'scripts/listen_lab.py', 'vendor/ssislib/__init__.py', 'vendor/ssislib/wave.py', 'vendor/ssislib/result_summary.py', 'vendor/ssislib/signal.py', 'vendor/dragowing/dragowing.py',   # 🎧 the listen card's maker and what it loads
         'vendor/dragowing/vendor/tools/stdlib_min/plotly_min.py',
         'vendor/ssislib/structure_tools.py',                        # 📏 the molecule viewer's Python (python.json)
@@ -411,7 +413,7 @@ def test_refresh_and_cli_output_are_reproducible(tmp_path):
     ):
         directory = (root / relative).parent
         directory.mkdir(parents=True, exist_ok=True)
-        (ROOT / relative).copy_into(directory)
+        shutil.copy2(ROOT / relative, directory)
     output = tmp_path / 'cli-output'
     result = run_cli(root / 'scripts/project_pages.py',
                      '--refresh-lock', '--output', str(output))
@@ -438,9 +440,9 @@ def test_failed_refresh_preserves_previous_snapshot(tmp_path, monkeypatch, failu
     root = tmp_path / 'source'
     vendor = root / 'tools/vendor'
     vendor.mkdir(parents=True)
-    (ROOT / 'tools/vendor/pswb').copy_into(vendor)
+    shutil.copytree(ROOT / 'tools/vendor/pswb', vendor / 'pswb')
     for name in ('uv.lock', 'pswb-assets.lock.json'):
-        (ROOT / name).copy_into(root)
+        shutil.copy2(ROOT / name, root)
     before = {p.relative_to(root): p.read_bytes() for p in root.rglob('*') if p.is_file()}
     if failure == 'commit':
         monkeypatch.setattr(assets, 'installed_commit', lambda: '0' * 40)

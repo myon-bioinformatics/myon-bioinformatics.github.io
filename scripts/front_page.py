@@ -13,6 +13,7 @@ import runpy
 import types
 from pathlib import Path
 from urllib.parse import quote
+from xml.etree import ElementTree as ET
 
 # 🌐 The site's address (services.json): a card's sample opens its tool there.
 _services = json.loads((Path(__file__).resolve().parents[1] / 'services.json').read_text(encoding='utf-8'))['services']
@@ -84,7 +85,7 @@ PORTAL = [
  {'title': '💬 横断チャット', 'id': 'chat',
   'text': 'Markdown・ASCII アート・圧縮・JSON 索引・🧯 triage・🔌 MCP を Python で。🤖 LLM も呼ぶ。',
   'words': {'横断チャット': ['Cross-repo chat', 'Chat inter-dépôts', 'Chat entre repositorios', 'Chat entre repositórios', 'دردشة عبر المستودعات', '跨仓库聊天', 'Чат по всем репозиториям', 'Obrolan lintas repo', 'Repo-übergreifender Chat', 'Gumzo la hazina zote']},
-  'from': ('markdown', 'ascii_artist', 'cli_args', 'TalkCompress', 'MAKIMONO', 'Err-o-RoadRunner'),
+  'from': ('markdown', 'ascii_artist', 'cli_args', 'xprobe', 'TalkCompress', 'MAKIMONO', 'Err-o-RoadRunner'),
   'make': 'chat_panel', 'record': 'record_chat'},
  {'title': '🧭 統合運用', 'id': 'operations',
   'text': 'CI の優先確認から依存・実行手順、公開後の差分まで、スライドで確認。',
@@ -416,7 +417,7 @@ def table_bars(fragment: str) -> str:
 
 
 def documents_html(root: Path, documents) -> str:
-    """📄 The reviewed .md files site.config.json lists (``documents``: ``[{"id", "title", "source", "note"?}]``), each one a section
+    """📄 The reviewed .md files site.xml lists (``document``: ``id``, ``title``, ``source``, optional ``note``), each one a section
     of this page at ``#id`` (so ☰ lists it), turned into HTML at build time. A new document is a new row there, not a new page.
     📊 A table's number columns are drawn as bars (``table_bars``)."""
     if not isinstance(documents, list) or len(documents) > 8:
@@ -435,6 +436,38 @@ def documents_html(root: Path, documents) -> str:
     return ''.join(parts)
 
 
+def site_layout(root: Path) -> tuple[str, list]:
+    """Read this site's section order and Markdown references; no actions or executable expressions."""
+    source = (root / 'site.xml').read_text(encoding='utf-8')
+    if '<!DOCTYPE' in source or '<!ENTITY' in source:
+        raise ValueError('site.xml does not accept DTD or entity declarations')
+    layout = ET.fromstring(source)
+    if layout.tag != 'site' or set(layout.attrib) != {'defaultViewMode'} or layout.attrib['defaultViewMode'] not in MODES:
+        raise ValueError('site.xml requires a site with a supported defaultViewMode')
+    required = {'intro', 'profile', 'projects', 'ai-highlights', 'tools'}
+    if not 5 <= len(layout) <= 13 or (layout.text or '').strip():
+        raise ValueError('site.xml lists the five sections and up to eight Markdown documents')
+    seen, entries = set(), []
+    for node in layout:
+        entry = dict(node.attrib)
+        key = entry.get('id', '')
+        if len(node) or (node.text or '').strip() or (node.tail or '').strip() or key in seen:
+            raise ValueError('site.xml entries are empty elements with unique ids')
+        if node.tag == 'section':
+            if set(entry) != {'id'} or key not in required:
+                raise ValueError('site.xml names an unknown section')
+        elif node.tag == 'document':
+            if key in required:
+                raise ValueError('a document id cannot name a built-in section')
+        else:
+            raise ValueError('site.xml accepts only section and document elements')
+        seen.add(key)
+        entries.append((node.tag, entry))
+    if not required <= seen:
+        raise ValueError('site.xml must include every built-in section once')
+    return layout.attrib['defaultViewMode'], entries
+
+
 def rows(ui) -> str:
     """⚙️ What this page asks the site's header for (PySaiyanWeBoo ``chrome_rows_script``; the header places it on its own): 🎛️ the
     notation the profile and projects are shown in, beside 🌐 and 🎨, its name in 🌐's languages."""
@@ -451,12 +484,16 @@ def document(root: Path | None = None, ui=None, samples=frozenset()) -> str:
         import pysaiyanweboo as ui
     read = lambda name: json.loads((root / name).read_text(encoding='utf-8'))
     profile, projects = read('profile.json'), project_catalog(read('api/repos.json'), read('projects.json'), samples)
+    mode, layout = site_layout(root)
     palettes = ''.join(ui.theme_css(name, tokens) for name, tokens in ui.theme_palettes().items())
     data = (f'<script type="application/json" id="projects-data">{_inline_json([{k: p[k] for k in ("name", "desc", "topics")} for p in projects])}</script>\n'
-            f'<script type="application/json" id="page-data">{_inline_json({"modes": MODES, "fallback": AI_FALLBACK})}</script>\n')
+            f'<script type="application/json" id="page-data">{_inline_json({"modes": MODES, "fallback": AI_FALLBACK, "defaultViewMode": mode})}</script>\n')
     script = ui.module_script('\n'.join((ui.js_source('collection.js'), SCRIPT)))
     views = views_html(profile, projects)
-    documents = documents_html(root, read('site.config.json').get('documents', []))
+    sections = {'intro': intro_section_html(), 'profile': profile_section_html(views['profile']),
+                'projects': projects_section_html(views['projects'], topic_buttons(projects)),
+                'ai-highlights': highlights_section_html(views['highlights']), 'tools': tools_section_html(samples)}
+    content = ''.join(sections[entry['id']] if kind == 'section' else documents_html(root, [entry]) for kind, entry in layout)
     style = '\n' + palettes + '\n' + ui.tabs_css() + '\n' + STYLE + '\n  '
     return ''.join((
         '<!doctype html>\n<html lang="en">\n',
@@ -464,12 +501,7 @@ def document(root: Path | None = None, ui=None, samples=frozenset()) -> str:
         '<body data-ui-theme="modern">\n',
         header_html(),
         '  <main>\n',
-        intro_section_html(),
-        profile_section_html(views['profile']),
-        projects_section_html(views['projects'], topic_buttons(projects)),
-        highlights_section_html(views['highlights']),
-        tools_section_html(samples),
-        documents,
+        content,
         '  </main>\n\n',
         data + rows(ui),
         '  ', script, '\n</body>\n</html>\n\n',
@@ -507,7 +539,7 @@ def header_html() -> str:
 
 
 def intro_section_html() -> str:
-    return '''    <section class="container intro">
+    return '''    <section id="intro" class="container intro">
       <h2>👋 Hello</h2>
       <p>Bioinformatics → Security/Backend engineer. I build practical CLI and browser tools in Python, plus Node.js and Dart/Flutter.</p>
     </section>
@@ -1207,7 +1239,7 @@ const VIEW_MODE_BASE_KEY = 'site:view-mode-base';
 const PAGE = JSON.parse(document.getElementById('page-data').textContent);
 const PROJECTS = JSON.parse(document.getElementById('projects-data').textContent);
 
-let configuredViewMode = DEFAULT_VIEW_MODE;
+const configuredViewMode = normalizeViewMode(PAGE.defaultViewMode);
 let currentTagFilter = 'all';
 let currentSearchQuery = '';
 let aiHighlightsPool = [];
@@ -1267,17 +1299,6 @@ function applyViewMode(mode) {
   const choice = document.querySelector('[data-chrome-choice="mode"]');   // ⚙️ 🎛️ says the mode in effect
   if (choice && choice.value !== normalized) choice.value = normalized;
   renderPortfolio();
-}
-
-async function readConfiguredViewMode() {
-  try {
-    const res = await fetch('./site.config.json', { cache: 'no-store' });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const config = await res.json();
-    return normalizeViewMode(config?.defaultViewMode);
-  } catch {
-    return DEFAULT_VIEW_MODE;
-  }
 }
 
 function getFilteredProjects() {
@@ -1456,8 +1477,7 @@ function bindControls() {
   });
 }
 
-(async () => {
-  configuredViewMode = await readConfiguredViewMode();
+(() => {
   const stored = readStored(VIEW_MODE_BASE_KEY) === configuredViewMode ? readStored(VIEW_MODE_KEY) : null;
   bindControls();
   pickRandomAiHighlights();

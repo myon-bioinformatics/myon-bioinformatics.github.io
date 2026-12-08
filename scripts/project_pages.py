@@ -9,7 +9,7 @@ and ``--refresh-lock`` rewrites the lock after ``uv lock --upgrade-package pysai
 
 The 🧰 Tools cards (scripts/front_page.py ``PORTAL``) list the practical pages, each one working on what the visitor brings:
 the 💬 cross-repo chat (scripts/chat.py, run by Pyodide in the page; its card's ``record`` indexes the other repositories at deploy
-time, ``--record``) and PySaiyanWeBoo's own tool documents (🧾 the JUnit reader, whose 🧯 hands a run to the chat's /triage), published with
+time, ``--record``) and PySaiyanWeBoo's own tool documents (🧾 the JUnit reader, which shares a bounded summary with the chat), published with
 the portfolio's shortcut label and icons, and 🪐 the world (scripts/world.py: the village, 🏫 the school, 🗼 the parallel
 cities and the other areas in the screen's #worlds panel). Each repository's own Pages carry its 🧩 機能一覧 / 🔬 検証ガイド / 🎞 GIF デモ; nothing here copies them.
 
@@ -75,11 +75,11 @@ PUBLIC_SOURCE_FILES = (
     'manifest.webmanifest',
     'profile.json',
     'projects.json',
-    'site.config.json',
     'tools/vendor/lab/LICENSE',
     'tools/vendor/pswb/LICENSE',
     'tools/vendor/ironmate/music_plan.mjs',
     'tools/vendor/ironmate/LICENSE',
+    'vendor/xprobe-LICENSE',
 )
 
 # Share a bounded JUnit projection with the existing chat/MCP session, never the XML.

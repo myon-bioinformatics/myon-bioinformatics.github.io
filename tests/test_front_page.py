@@ -341,14 +341,23 @@ def test_a_tools_card_picture_opens_the_tool_and_the_weekly_note_draws_its_bars_
     target["front-page-tools-sample-weekly-bars"].write_bytes(gif)
 
 
-def write_config(site, mode):
-    site[0].joinpath("site.config.json").write_text(json.dumps({"defaultViewMode": mode}), encoding="utf-8")
+def write_default_mode(site, mode):
+    """Exercise the browser with another build-time default; site.xml parsing is checked in test_site.py."""
+    path = site[0] / "index.html"
+    def replace(match):
+        data = json.loads(match[2])
+        data["defaultViewMode"] = mode
+        return match[1] + json.dumps(data, ensure_ascii=False).replace("<", "\\u003c") + match[3]
+    page, changed = re.subn(r'(<script type="application/json" id="page-data">)(.*?)(</script>)',
+                            replace, path.read_text(encoding="utf-8"), count=1, flags=re.S)
+    assert changed == 1
+    path.write_text(page, encoding="utf-8")
 
 
 @pytest.fixture
 def page(site, browser):
     """A fresh visitor (empty localStorage) with the default config; third-party hosts are answered locally."""
-    write_config(site, "modern")
+    write_default_mode(site, "modern")
     context = browser.new_context(base_url=site[1])
     tab = context.new_page()
     tab.route("https://img.shields.io/**", lambda route: route.fulfill(
@@ -358,11 +367,11 @@ def page(site, browser):
         yield tab
     finally:
         context.close()
-        write_config(site, "modern")
+        write_default_mode(site, "modern")
 
 
 def open_front(page, site, config_mode="modern"):
-    write_config(site, config_mode)
+    write_default_mode(site, config_mode)
     page.goto("/")
     page.wait_for_load_state("networkidle")
     return page.locator("body").get_attribute("data-view-mode")
@@ -428,13 +437,15 @@ def test_topic_and_search_combine_and_survive_mode_changes(page):
 
 
 def test_search_typed_while_the_page_starts_is_respected(page):
-    # The page script waits for site.config.json before its first render; hold it so the search is typed first.
+    # Delay the existing shared module so input can arrive before the page script binds its controls.
     held = []
-    page.route("**/site.config.json", lambda route: held.append(route))
-    page.goto("/")
+    page.route("**/tools/vendor/pswb/js/ui.js", lambda route: held.append(route))
+    page.goto("/", wait_until="commit")
     page.locator("#project-search-input").fill("nvd_nist")
     expect(page.locator("#profile-render-root")).to_be_empty()
-    held[0].fulfill(json={"defaultViewMode": "modern"})
+    assert held
+    for route in held:
+        route.continue_()
     expect(count(page)).to_have_text(ONE_OF)
     expect(page.locator("#projects-render-root")).to_contain_text("nvd_nist_known_vulns")
     expect(page.locator("#project-search-clear")).to_be_visible()
@@ -899,7 +910,10 @@ def test_the_colours_picked_here_are_the_tools_screens_and_back(page, site):
 
 @pytest.mark.parametrize("config_mode", MODES)
 def test_the_configured_default_mode_is_applied_on_a_first_visit(page, site, config_mode):
+    requests = []
+    page.on("request", lambda request: requests.append(request.url))
     assert open_front(page, site, config_mode) == config_mode
+    assert not any(url.endswith(("/site.config.json", "/site.xml")) for url in requests)
 
 
 def test_the_dropdown_changes_mode_and_notation_at_once(page, site):
@@ -925,7 +939,7 @@ def test_the_chosen_mode_is_stored_and_restored(page, site):
 def test_a_changed_config_overrides_a_stale_choice(page, site):
     open_front(page, site)
     choose(page, MODE, "xml-like")
-    write_config(site, "json")
+    write_default_mode(site, "json")
     page.reload()
     page.wait_for_load_state("networkidle")
     expect(page.locator("body")).to_have_attribute("data-view-mode", "json")

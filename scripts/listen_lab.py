@@ -4,6 +4,7 @@
 正弦波・メジャーコード・シード固定のノイズ・前後を無音で挟んだトーンの 4 種を、それぞれ
 無加工と lowpass（800 Hz）/ highpass（2000 Hz）/ bandpass（440 Hz）で書き出す（RBJ の biquad）。
 WAV と clips.json は --output（省略時は media/listen/）へ。WAV は git に入れない。
+指標とスペクトルは書き出した PCM WAV を再読して計算し、生成・分析条件も同じ clips.json に記録する。
 
 スペクトルは n_fft=256 の 1 枚（129 ビン）。x は Hz（k * rate / n_fft、0 からナイキストまで）。
 y は窓付き DFT 振幅 |X[k]| の 20*log10（単位 dB）。-120 dB 未満（無音のビンを含む）は null。
@@ -62,11 +63,25 @@ FILTERS = (
     ("highpass", HIGHPASS_CUTOFF),
     ("bandpass", BANDPASS_CUTOFF),
 )
-SOURCES = ("sine", "chord", "noise", "padded")
+FILTER_Q = {"lowpass": 1 / math.sqrt(2), "highpass": 1 / math.sqrt(2), "bandpass": 1.0}
+SOURCE_PARAMETERS = {
+    "sine": {"sample_wave": {"components": [{"frequency_hz": SINE_HZ, "amplitude": TONE_AMPLITUDE, "phase_rad": math.pi / 2}],
+                             "sample_rate_hz": RATE, "samples": TONE_FRAMES, "offset": 0.0}},
+    "chord": {"sample_wave": {"components": [{"frequency_hz": freq, "amplitude": amp, "phase_rad": math.pi / 2}
+                                             for freq, amp in zip(CHORD_HZ, CHORD_AMPS)],
+                              "sample_rate_hz": RATE, "samples": TONE_FRAMES, "offset": 0.0}},
+    "noise": {"uniform_noise": {"samples": TONE_FRAMES, "seed": NOISE_SEED, "amplitude": NOISE_AMPLITUDE}},
+    "padded": {"sample_wave": {"components": [{"frequency_hz": SINE_HZ, "amplitude": TONE_AMPLITUDE, "phase_rad": math.pi / 2}],
+                               "sample_rate_hz": RATE, "samples": PAD_TONE, "offset": 0.0},
+               "padding_frames": [PAD_LEADING, PAD_TRAILING]},
+}
+SOURCES = tuple(SOURCE_PARAMETERS)
+SILENCE_OPTIONS = {"threshold": -40.0, "min_duration": 0.1}
 SPECTRUM_NFFT = 256  # 129 bins (DC through Nyquist)
 SPECTRUM_X_UNIT = "Hz"
 SPECTRUM_Y_UNIT = "dB"
 SPECTRUM_Y_FLOOR = -120.0
+SPECTRUM_THRESHOLD = -40.0
 DEFAULT_OUTPUT = Path("media/listen")
 MANIFEST_NAME = "clips.json"
 SPECTRUM_DIR = "spectrum"
@@ -91,39 +106,16 @@ SOURCE_LABELS = {
 FILTER_LABELS = {"none": "無加工", "lowpass": "LPF", "highpass": "HPF", "bandpass": "BPF"}
 
 
-def sine_samples(frames=TONE_FRAMES, freq=SINE_HZ, amplitude=TONE_AMPLITUDE):
-    """One mono channel of a cosine-phase tone (audio preset)."""
-    return [sample_wave([{"frequency_hz": freq, "amplitude": amplitude,
-                          "phase_rad": math.pi / 2}],
-                        sample_rate_hz=RATE, samples=frames)["values"]]
-
-
-def chord_samples(frames=TONE_FRAMES):
-    """A major triad; the root is the strongest partial."""
-    components = [{"frequency_hz": freq, "amplitude": amp, "phase_rad": math.pi / 2}
-                  for freq, amp in zip(CHORD_HZ, CHORD_AMPS)]
-    return [sample_wave(components, sample_rate_hz=RATE, samples=frames)["values"]]
-
-
-def noise_samples(frames=TONE_FRAMES, seed=NOISE_SEED, amplitude=NOISE_AMPLITUDE):
-    return [signal.uniform_noise(samples=frames, seed=seed, amplitude=amplitude)]
-
-
-def padded_samples():
-    tone = sine_samples(frames=PAD_TONE)[0]
-    return [[0.0] * PAD_LEADING + tone + [0.0] * PAD_TRAILING]
-
-
 def source_samples(name):
-    if name == "sine":
-        return sine_samples()
-    if name == "chord":
-        return chord_samples()
-    if name == "noise":
-        return noise_samples()
-    if name == "padded":
-        return padded_samples()
-    raise ValueError("unknown source: " + name)
+    """Generate with the same SSIS arguments that clips.json records."""
+    if name not in SOURCE_PARAMETERS:
+        raise ValueError("unknown source: " + name)
+    parameters = SOURCE_PARAMETERS[name]
+    if "uniform_noise" in parameters:
+        return [signal.uniform_noise(**parameters["uniform_noise"])]
+    values = sample_wave(**parameters["sample_wave"])["values"]
+    leading, trailing = parameters.get("padding_frames", (0, 0))
+    return [[0.0] * leading + values + [0.0] * trailing]
 
 
 def analyze(samples, *, rate=RATE):
@@ -137,18 +129,19 @@ def analyze(samples, *, rate=RATE):
         "peak_dbfs": signal.peak_dbfs(channels),
         "rms_amplitude": rms,
         "rms_dbfs": signal.rms_dbfs(channels),
-        "silence": signal.detect_silence(channels, rate=rate),
-        "spectrum_y": signal.compact_spectrum(channels, rate=rate, n_fft=SPECTRUM_NFFT, floor=SPECTRUM_Y_FLOOR),
+        "silence": signal.detect_silence(channels, rate=rate, **SILENCE_OPTIONS),
+        "spectrum_y": signal.compact_spectrum(channels, rate=rate, n_fft=SPECTRUM_NFFT,
+                                             floor=SPECTRUM_Y_FLOOR, threshold=SPECTRUM_THRESHOLD),
     }
 
 
 def apply_filter(samples, name, cutoff, *, rate=RATE):
     if name == "lowpass":
-        return signal.lowpass(samples, rate=rate, cutoff=cutoff)
+        return signal.lowpass(samples, rate=rate, cutoff=cutoff, q=FILTER_Q[name])
     if name == "highpass":
-        return signal.highpass(samples, rate=rate, cutoff=cutoff)
+        return signal.highpass(samples, rate=rate, cutoff=cutoff, q=FILTER_Q[name])
     if name == "bandpass":
-        return signal.bandpass(samples, rate=rate, cutoff=cutoff)
+        return signal.bandpass(samples, rate=rate, cutoff=cutoff, q=FILTER_Q[name])
     raise ValueError("unknown filter: " + name)
 
 
@@ -167,8 +160,19 @@ def build_document(clips):
         },
         "rate": RATE,
         "sampwidth": SAMPWIDTH,
+        "source_parameters": SOURCE_PARAMETERS,
+        "processing": {
+            "analysis_source": "decoded_pcm_wav",
+            "filtered_pcm_fit": "ssislib.signal.fit_pcm",
+            "filter_q": FILTER_Q,
+            "silence": SILENCE_OPTIONS,
+        },
         "spectrum": {
             "n_fft": SPECTRUM_NFFT,
+            "window": "periodic_hann",
+            "normalization": "unnormalized_dft",
+            "segment": "middle_of_longest_non_silent_span",
+            "silence_threshold_dbfs": SPECTRUM_THRESHOLD,
             "x": signal.spectrum_frequencies(rate=RATE, n_fft=SPECTRUM_NFFT),
             "x_unit": SPECTRUM_X_UNIT,
             "y_floor": SPECTRUM_Y_FLOOR,
@@ -198,7 +202,6 @@ def collect_clips():
                 "source": source,
                 "wav": clip_id + ".wav",
             }
-            entry.update(analyze(frames))
             entry["_samples"] = frames
             clips.append(entry)
     return clips
@@ -266,7 +269,10 @@ def write_clips(output=DEFAULT_OUTPUT):
     public = []
     for entry in clips:
         samples = entry.pop("_samples")
-        signal.write_wav(output / entry["wav"], samples, rate=RATE, sampwidth=SAMPWIDTH)
+        wav_path = output / entry["wav"]
+        signal.write_wav(wav_path, samples, rate=RATE, sampwidth=SAMPWIDTH)
+        decoded = signal.read_wav(wav_path)
+        entry.update(analyze(decoded["samples"], rate=decoded["rate"]))
         public.append(entry)
     document = build_document(public)
     path = output / MANIFEST_NAME
