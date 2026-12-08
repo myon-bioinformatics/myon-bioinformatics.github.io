@@ -1129,7 +1129,9 @@ def test_each_hosted_page_loads_and_draws(page, path):
     assert len(page.screenshot(type="png")) > 1000
 
 
-def test_emoji_round_trip_reuses_one_browser_receipt(page, site):
+@pytest.mark.parametrize("width", (320, 1280))
+@pytest.mark.parametrize("theme", ("github-like", "terminal"))
+def test_emoji_round_trip_reuses_one_browser_receipt(page, site, width, theme):
     """One actual 🏠 ↔ 🏮 trail; named propositions and negative replays never navigate."""
     import copy
     import pysaiyanweboo as ui
@@ -1153,16 +1155,20 @@ def test_emoji_round_trip_reuses_one_browser_receipt(page, site):
         pages.append(row)
     registry = load_registry(json.dumps({"schema": "route-trail/1", "pages": pages}))
     visits = []
+    page.set_viewport_size({"width": width, "height": 848})
 
     def navigate(tab, step):
         visits.append(step["index"])
         if step["index"] == 0:
             response = tab.goto(step["url"], wait_until="domcontentloaded", timeout=10000)
             assert response is not None and response.ok
+            choose(tab, COLOURS, theme)
+            tab.locator('.ui-chrome [data-menu="settings"] > summary').click()
         elif step["index"] == 1:
             tab.locator(f'.portal-card a[href=".{step["route"]}"]').click(timeout=10000)
         else:
             tab.locator('#tools-chrome a.ui-world-home').click(timeout=10000)
+        expect(tab.locator("body")).to_have_attribute("data-ui-theme", theme)
 
     trail = "🏠 ↔ 🏮"
     plan = resolve(trail, registry, base=site[1], hash_routing=False)
@@ -1218,6 +1224,11 @@ def test_emoji_round_trip_reuses_one_browser_receipt(page, site):
         "success": True, "round_trip": True, "verified": False,
     }
     assert (plan, receipt) == original and visits == [0, 1, 2]
+    evidence = ROOT / "test-results" / "route-trail"
+    evidence.mkdir(parents=True, exist_ok=True)
+    (evidence / f"{width}-{theme}.json").write_text(json.dumps({
+        "width": width, "theme": theme, "plan": plan, "receipt": receipt, "navigations": visits,
+    }, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 
 def test_keyboard_shortcut_reaches_current_content(browser, tmp_path):
