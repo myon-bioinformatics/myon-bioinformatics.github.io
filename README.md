@@ -254,16 +254,15 @@ python -m http.server 8080 --directory .generated-site
 ```python
 pytest.param("🏠 ↔ 🏮", {
     "success": {"col": "ok", "op": "==", "value": True},
-    "arrival": {"col": "emojis", "op": "contains_all", "value": ["🏮"]},
-    "round_trip": {"col": "positions", "op": "set_equals",
-                   "value": [(0, "🏠"), (1, "🏮"), (2, "🏠")]},
+    "arrival": {"col": "emojis", "op": "covers_nonempty", "value": ["🏮"]},
+    "round_trip": {"col": "emojis", "op": "sequence_equals", "value": ["🏠", "🏮", "🏠"]},
     "verified": {"col": "verification", "op": "set_equals", "value": ["url+marker"]},
 }, id="osaka")
 ```
 
 同じアダプターで `🏠 → 🏮 → 🏯 → 🏫 → 🏠` も実行します。各宣言に URL・セレクター・クリック手順を書く必要はありません。アプリ固有の対応付けは `portfolio_trail` fixture に置き、生成済み HTML のリンクを PySaiyanWeBoo の `page_doors` で読み取ります。入口以降は実際のリンク・🚪・🏠 を操作し、テーマと画面の表示を確認します。
 
-BrowserTestKit が経路を解決・実行して証跡を検証し、PythDRagoras の `compare_conditions` が各命題を評価します。判定用の処理をこのサイトに複製しません。320/1280px × github-like/terminal の各条件で、経路ごとに一度だけ実行し、その証跡を命題評価と異常系の再検証に使います。元の計画・証跡・命題・判定は `test-results/route-trail/` に保存され、既存の browser evidence artifact に含まれます。
+BrowserTestKit が経路を解決・実行して証跡を検証し、PythDRagoras の `compare_conditions` が各命題を評価します。判定用の処理をこのサイトに複製しません。`sequence_equals` は再訪を含む順序をそのまま比較し、`covers_nonempty` は空の必須集合を合格にしません。320/1280px × github-like/terminal の各条件で、経路ごとに一度だけ実行し、その証跡を命題評価と異常系の再検証に使います。元の計画・証跡・命題・判定は `test-results/route-trail/` に保存され、既存の browser evidence artifact に含まれます。
 
 命題は上の構造化された条件として指定します。失敗した経路の完了済み部分も保存でき、証跡の不整合と命題が成立しないことを区別します。これは証跡の整合性検査であり、任意の JSON の真正性を証明するものではありません。
 
