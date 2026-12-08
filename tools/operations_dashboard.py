@@ -9,7 +9,6 @@ from __future__ import annotations
 import hashlib
 import json
 from pathlib import Path
-from urllib.parse import urlsplit
 from urllib.request import urlopen
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -41,7 +40,67 @@ DATASETS = (
         ('title', '件名'), ('github_state', '観測状態'),
         ('inventory_absent', '今回一覧に不在'), ('head_sha', '観測SHA'),
         ('metadata_checked', '観測時刻'), ('url', '証跡'))),
+    ('dependency-order', '🔗 依存順序', ('plan',), (
+        ('order', '順序'), ('id', '対象'), ('prerequisites', '前提'), ('waiting', '統合待ち'))),
+    ('dependency-blocked', '⚠️ ブロックされた対象', ('plan',), (
+        ('id', '対象'), ('missing', '欠損参照'), ('prerequisites', '前提'), ('cycle', '循環経路（全体）'))),
+    ('inspections', '📦 公開Artifact検査', ('pages_inspections',), (
+        ('repository', 'リポジトリ'), ('status', '検査報告'), ('head_sha', '対象SHA'),
+        ('current_main', '現main SHA'), ('workflow_status', 'CI'), ('browser_status', '公開後ブラウザ'),
+        ('report_url', '報告Artifact'), ('url', 'Actions'))),
+    ('links', '🔗 Pagesリンク検証', ('pages_links', 'findings'), (
+        ('status', '判定'), ('source_url', '参照元'), ('target_url', '参照先'))),
+    ('added', '➕ 前回公開から追加', ('comparison', 'added'), (
+        ('id', '対象'), ('title', '件名'), ('url', '証跡'))),
+    ('changed', '🆚 前回公開から変更', ('comparison', 'changed'), (
+        ('id', '対象'), ('changes', '前回 / 今回'), ('url', '証跡'))),
+    ('absent', '❔ 前回一覧に存在・今回不在', ('comparison', 'absent'), (
+        ('id', '対象'), ('title', '件名'), ('url', '証跡'))),
+    ('evidence-changes', '🧾 保存済み証跡との差分', ('changes',), (
+        ('id', '対象'), ('change', '差分'), ('before', '前回'), ('after', '今回'))),
+    ('weeks', '🗓️ 週次スナップショット', ('history', 'weeks'), (
+        ('week', '週'), ('at', '観測時刻'))),
+    ('operations', '▶️ プロジェクト別実行手順', ('operations',), (
+        ('repo', 'リポジトリ'), ('title', '手順'), ('execution', '実行環境'), ('input', '入力'),
+        ('output', '出力'), ('command', 'コマンド'), ('dep', '依存'), ('failure', '失敗時'),
+        ('source_sha', '提供元SHA'), ('checked_at', '観測時刻'), ('guide_url', '詳細ガイド'))),
 )
+
+# The existing tabs component supports at most eight tabs. Related datasets
+# share a tab but keep separate filters and row counts.
+GROUPS = (
+    ('🔗 依存・証跡', ('dependency-order', 'dependency-blocked', 'inspections', 'links')),
+    ('📝 履歴・差分', ('added', 'changed', 'absent', 'evidence-changes', 'weeks')),
+    ('📖 実行手順', ('operations',)),
+)
+
+
+def _lookup(document, path):
+    value = document
+    for part in path:
+        if value is None:
+            return None
+        if not isinstance(value, dict):
+            raise ValueError(f'invalid audit path: {path}')
+        value = value.get(part)
+    return value
+
+
+def _plan_rows(plan, key):
+    """Display the producer's order, blockers and edges without graph calculation."""
+    if plan is None:
+        return None
+    if not isinstance(plan, dict):
+        raise ValueError('invalid dependency plan')
+    nodes = plan.get('order' if key == 'dependency-order' else 'blocked')
+    if nodes is None:
+        return None
+    if not isinstance(nodes, list) or any(not isinstance(node, str) for node in nodes):
+        raise ValueError('invalid dependency identities')
+    return [{'id': node, 'order': i + 1, 'prerequisites': (plan.get('edges') or {}).get(node),
+             'waiting': (plan.get('waiting') or {}).get(node),
+             'missing': (plan.get('missing') or {}).get(node), 'cycle': plan.get('cycle')}
+            for i, node in enumerate(nodes)]
 
 
 def project(raw: bytes) -> dict:
@@ -55,26 +114,22 @@ def project(raw: bytes) -> dict:
         raise ValueError('invalid audit snapshot')
     datasets = {}
     for key, _, path, columns in DATASETS:
-        rows = document
-        for part in path:
-            if rows is None:
-                break
-            if not isinstance(rows, dict):
-                raise ValueError(f'invalid audit path: {key}')
-            rows = rows.get(part)
+        rows = _lookup(document, path)
+        if key in ('dependency-order', 'dependency-blocked'):
+            rows = _plan_rows(rows, key)
+        if path[0] == 'comparison' and _lookup(document, ('comparison', 'available')) is not True:
+            rows = None
         if rows is None:
             datasets[key] = None
             continue
         if not isinstance(rows, list) or any(not isinstance(row, dict) for row in rows):
             raise ValueError(f'invalid audit rows: {key}')
         projected = [[row.get(field) for field, _ in columns] for row in rows]
-        if any(type(value) not in (str, int, float, bool, type(None))
-               for row in projected for value in row):
-            raise ValueError(f'invalid audit cell: {key}')
         datasets[key] = projected
     return {'schema': 'portfolio-operations/1', 'source': SOURCE,
             'source_sha256': hashlib.sha256(raw).hexdigest(),
             'built_at': document['built_at'], 'coverage': document['coverage'],
+            'previous_at': _lookup(document, ('comparison', 'previous_at')),
             'datasets': datasets}
 
 
@@ -91,10 +146,11 @@ def record(output: Path, *, opener=urlopen) -> list[str]:
 
 
 def _cell(field, value):
-    if field == 'url' and isinstance(value, str):
-        url = urlsplit(value)
-        if url.scheme == 'https' and url.netloc == 'github.com':
+    if (field == 'url' or field.endswith('_url')) and isinstance(value, str):
+        if value.startswith('https://github.com/'):
             return {'text': 'GitHub', 'href': value}
+    if isinstance(value, (list, dict)):
+        return json.dumps(value, ensure_ascii=False, allow_nan=False)
     if isinstance(value, bool):
         return 'はい' if value else 'いいえ'
     return value
@@ -134,11 +190,23 @@ def panel(ui, output: Path) -> str:
         heading += ui.stat_tiles((('観測時刻', data['built_at']),))
         heading += ui.notice_html(data['coverage'] + ' / 原本 SHA-256: ' + data['source_sha256'],
                                   href=SOURCE, link_label='提供元の原本')
-    views = [(label, _table(ui, key, label, columns,
-                            data['datasets'][key] if data is not None else None))
-             for key, label, _, columns in DATASETS]
-    guide = (ROOT / 'docs/operations.md').read_text(encoding='utf-8')
-    views.append(('📖 実行手順', markdown.markdown_to_html(guide)))
+    tables = {key: (label, _table(ui, key, label, columns,
+                                 data['datasets'][key] if data is not None else None))
+              for key, label, _, columns in DATASETS}
+    grouped = {key for _, keys in GROUPS for key in keys}
+    views = [table for key, table in tables.items() if key not in grouped]
+    for label, keys in GROUPS:
+        content = ''
+        if keys[0] == 'dependency-order':
+            content += ui.notice_html('提供元の順序案。承認・CIの成功を意味しません。')
+        elif keys[0] == 'added':
+            previous = data.get('previous_at') if data is not None else None
+            content += ui.notice_html(f"比較元: {previous or '未取得'}。一覧からの不在をマージ・クローズとは判定しません。")
+        elif keys[0] == 'operations':
+            guide = (ROOT / 'docs/operations.md').read_text(encoding='utf-8')
+            content += markdown.markdown_to_html(guide)
+        content += ''.join(ui.page_heading(tables[key][0], level=2) + tables[key][1] for key in keys)
+        views.append((label, content))
     body = '<main class="ui-page">' + heading + ui.tabs_html(views, id='operations-datasets') + '</main>'
     return ui.render_document(title='🧭 統合運用', trusted_html=body, css=ui.bundled_css(),
                               scripts=ui.shared_scripts('./vendor/pswb', names=('records.js',)))

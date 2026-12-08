@@ -3377,6 +3377,14 @@ def _operations_snapshot():
             {'repository': 'SSIS', 'open_prs': None, 'ci': 'UNKNOWN'},
         ],
         'counts': [], 'pins': [],
+        'plan': {'order': ['Aoi#1', 'SSIS#2'], 'blocked': ['Aoi#3'],
+                 'edges': {'Aoi#1': [], 'SSIS#2': ['Aoi#1'], 'Aoi#3': ['missing#4']},
+                 'waiting': {'SSIS#2': ['Aoi#1']}, 'missing': {'Aoi#3': ['missing#4']}, 'cycle': []},
+        'comparison': {'available': True, 'previous_at': '2026-12-08T00:00:00Z',
+                       'added': [], 'changed': [{'id': 'Aoi#1', 'changes': {'ci': {'before': 'FAILED', 'after': 'SUCCESS'}}}],
+                       'absent': [{'id': 'Aoi#5', 'title': 'absence is not closure'}]},
+        'history': {'weeks': [{'week': '2026-W49', 'at': '2026-12-04T00:00:00Z'}]},
+        'pages_inspections': [{'repository': 'Aoi', 'current_main': False, 'status': 'partial'}],
         'main_workflows': {'runs': [{'repository': 'Aoi', 'run_id': 123, 'attempt': 2,
                                     'current_main': False, 'url': 'https://github.com/myon-bioinformatics/Aoi/actions/runs/123'}]},
         'records': [{'repository': 'Aoi', 'title': '<img src=x onerror=alert(1)>',
@@ -3406,11 +3414,22 @@ def test_operations_dashboard_reuses_recorded_snapshot(tmp_path):
     assert data['datasets']['integrations'][1][1] is None
     assert data['datasets']['runs'][0][6] is False
     assert data['datasets']['counts'] == []
+    assert data['datasets']['dependency-order'] == [[1, 'Aoi#1', [], None], [2, 'SSIS#2', ['Aoi#1'], ['Aoi#1']]]
+    assert data['datasets']['dependency-blocked'] == [['Aoi#3', ['missing#4'], ['missing#4'], []]]
+    assert data['datasets']['absent'][0][0] == 'Aoi#5'
+    assert data['datasets']['changed'][0][1]['ci']['before'] == 'FAILED'
+    assert data['datasets']['weeks'][0][0] == '2026-W49'
+    assert data['datasets']['links'] is None
+    assert data['datasets']['inspections'][0][3] is False
     absent = json.loads(raw)
+    absent['comparison']['available'] = False
+    assert dashboard.project(json.dumps(absent).encode())['datasets']['absent'] is None
     del absent['counts']
     assert dashboard.project(json.dumps(absent).encode())['datasets']['counts'] is None
     page = dashboard.panel(ui, tmp_path)
     assert 'operations-integrations-filter' in page and 'operations-runs-filter' in page
+    assert 'operations-dependency-order-filter' in page and 'operations-absent-filter' in page
+    assert '2026-12-08T00:00:00Z' in page and '一覧からの不在をマージ・クローズとは判定しません' in page
     assert '<td>0</td>' in page and 'data-missing' in page
     assert '観測済みの行: 0件' in page and data['source_sha256'] in page
     assert 'https://github.com/myon-bioinformatics/Aoi/actions/runs/123' in page
@@ -3464,8 +3483,13 @@ def test_operations_dashboard_browser(tmp_path):
                     page.locator('#operations-integrations-filter').fill('SSIS')
                     sync_api.expect(table.locator('tbody tr:visible')).to_have_count(1)
                     sync_api.expect(table.locator('tbody tr:visible')).to_contain_text('SSIS')
-                    page.get_by_text('🔁 CI', exact=True).click()
+                    page.locator('label[for="ui-tabs-operations-datasets-2"]').click()
                     sync_api.expect(page.locator('#operations-runs')).to_be_visible()
+                    page.locator('label[for="ui-tabs-operations-datasets-5"]').click()
+                    sync_api.expect(page.locator('#operations-dependency-order')).to_be_visible()
+                    sync_api.expect(page.locator('#operations-dependency-blocked')).to_contain_text('missing#4')
+                    page.locator('label[for="ui-tabs-operations-datasets-6"]').click()
+                    sync_api.expect(page.locator('#operations-absent')).to_contain_text('Aoi#5')
                     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
                     page.close()
         finally:
