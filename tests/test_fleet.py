@@ -93,9 +93,23 @@ def test_portfolio_ci_selects_only_mapped_suites_and_keeps_the_python_baseline()
 def test_browser_lane_installs_locked_python_playwright():
     browser = fleet.workflow_job(ROOT, 'browser')
     install = 'uv sync --locked --only-group browser'
+    front = 'python -m pytest tests/test_front_page.py'
     assert install in browser
-    assert browser.index(install) < browser.index('python -m pytest tests/test_front_page.py')
-    assert 'npm ci' not in browser and 'npx ' not in browser            # the front page lane needs no Node
+    assert browser.index(install) < browser.index(front)
+    assert 'npx ' not in browser
+    # Only flow's canonical renderer builder uses npm; front-page-only runs need no Node.
+    steps = browser.split('\n      - ')[1:]
+    node_steps = [step for step in steps if 'uses: actions/setup-node@' in step]
+    assert len(node_steps) == 2
+    for step, suite in zip(node_steps, ('flow', 'world')):
+        assert f"if: needs.static.outputs.{suite} == 'true'\n" in step
+    npm = 'npm ci --prefix .test-deps/makimono/tools/build/browser-modules --ignore-scripts'
+    npm_steps = [step for step in steps if 'npm ' in step]
+    assert len(npm_steps) == 1
+    assert [line.strip() for line in npm_steps[0].splitlines() if line.lstrip().startswith('run:')] == [f'run: {npm}']
+    assert "if: needs.static.outputs.flow == 'true'\n" in npm_steps[0]
+    build = 'python -S .test-deps/makimono/tools/build/browser-modules/build.py plotly _site/tools/vendor --adopt-tool .test-deps/js-adopt/tools/js_adopt.py'
+    assert browser.index(front) < browser.index(node_steps[0]) < browser.index(npm) < browser.index(build) < browser.index('python -m pytest tests/test_flow_lab.py')
     assert 'activate-environment: true' in browser
     groups = tomllib.loads((ROOT / 'pyproject.toml').read_text())['dependency-groups']
     assert {'include-group': 'samples'} in groups['browser']                         # Playwright comes with the 🎥 samples group
