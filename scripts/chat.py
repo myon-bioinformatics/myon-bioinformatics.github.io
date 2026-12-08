@@ -661,10 +661,7 @@ CONCEPT_LEDGER = ('OnTautoLogy', 'examples/concepts.jsonl')
 
 
 def concepts(index: dict | None = None, fetch=None) -> dict:
-    """Read the canonical concept ledger at the recorded commit, then assemble the chat's cross-corpus view.
-
-    OnTautoLogy validates the entire JSONL ledger; Portfolio only fetches it, combines the view and labels its sources.
-    """
+    """Fetch the canonical ledger at the recorded commit and label its sources."""
     index = _STATE['index'] if index is None else index
     if not index:
         return {}
@@ -682,81 +679,19 @@ def concepts(index: dict | None = None, fetch=None) -> dict:
     except Exception:  # The browser's XMLHttpRequest can raise a JsException.
         return {}
     try:
-        # The same public path-based reader works in CPython and Pyodide's virtual filesystem.
-        with tempfile.TemporaryDirectory() as directory:
-            ledger = Path(directory) / 'concepts.jsonl'
-            ledger.write_text(raw, encoding='utf-8')
-            corpora = otl.read_concept_corpora(ledger)
-    except (OSError, ValueError):
+        if not isinstance(raw, str) or len(raw.encode('utf-8')) > SHOW_MAX:
+            return {}
+        corpora = otl.parse_concept_corpora(raw)
+        corpus = otl.concept_view(corpora)
+    except ValueError:
         return {}
-    if any(not isinstance(data.get('concepts'), dict) for data in corpora.values()):
-        return {}
-    corpus = {'schema': otl.CONCEPT_SCHEMA, 'concepts': {}, 'similar': [], 'sources': [],
-              'names': {}, 'name_basis': {}, 'maybe': {}, 'broader': {}}
-    for ident, data in corpora.items():
-        maybe = data.get('maybe') or {}
-        for concept, body in data['concepts'].items():
-            if concept not in corpus['concepts']:
-                corpus['concepts'][concept] = body
-                if isinstance(maybe, dict) and concept in maybe:
-                    corpus['maybe'][concept] = maybe[concept]
-        broader = data.get('broader')
-        if isinstance(broader, dict):
-            for element, parents in broader.items():
-                corpus['broader'].setdefault(element, parents)
-        corpus['similar'] += data.get('similar', [])
-        for concept, called in (data.get('names') or {}).items():
-            corpus['names'].setdefault(concept, []).extend(c for c in called if isinstance(c, str))
-        for kind, order in (data.get('name_basis') or {}).items():       # 絵文字略称: [同じ, 代用, …] — the strongest first
-            corpus['name_basis'].setdefault(kind, [b for b in order if isinstance(b, str)])
-        corpus['sources'].append(f'{name}/{path}@{commit[:7]}#{ident}')
+    corpus['sources'] = [f'{name}/{path}@{commit[:7]}#{ident}' for ident in corpora]
     _STATE['concepts'] = (key, corpus)
     return corpus
 
 
-def _elements(body) -> list:
-    """A ledger entry's elements: the ledger writes {"id", "elements"} or the bare list; unobserved is []."""
-    elements = body.get('elements') if isinstance(body, dict) else body
-    return list(elements) if isinstance(elements, list) else []
-
-
-def _key(word: str) -> str:
-    """How a name is looked up: casefolded, without the emoji variation selector (❤️ is ❤)."""
-    return word.replace('\ufe0f', '').strip().casefold()
-
-
-def aliases(corpus: dict) -> dict[str, list[tuple[str, str, int]]]:
-    """🏷 What each concept is also called → (concept, basis, rank) for each concept called so, the strongest basis first: its
-    name and the ledger's names whose kind is a name or a reading (略称:中日, 英名:Guitar, 別名:ヒト, 読み:しゃけ, 絵文字略称/同じ:🐯 —
-    not 同音語 or 名前の由来). ``kind/basis`` ranks by the ledger's name_basis for that kind (🦅: 楽天 同じ before ソフトバンク 代用;
-    an unlisted basis after them, none before them); the same rank keeps the ledger's order. A concept's name is only ever itself."""
-    called = {_key(name): [(name, '', -1)] for name in corpus.get('concepts', {})}
-    own = set(called)
-    for concept, names in corpus.get('names', {}).items():
-        for full, _, alias in (n.partition(':') for n in names):
-            kind, _, basis = full.partition('/')
-            key, order = _key(alias), corpus.get('name_basis', {}).get(kind, [])
-            if concept in corpus['concepts'] and key and key not in own and (kind.endswith(('名', '称')) or kind == '読み') \
-                    and concept not in [c for c, _, _ in called.get(key, [])]:
-                rank = (order.index(basis) if basis in order else len(order)) if basis else -1
-                called.setdefault(key, []).append((concept, basis, rank))
-    return {key: sorted(claims, key=lambda claim: claim[2]) for key, claims in called.items()}
-
-
-def _wins(claims: list, concept: str) -> bool:
-    """``concept`` alone holds the strongest claim to a name (a tie wins for no one)."""
-    return [c for c, _, rank in claims if rank == claims[0][2]] == [concept]
-
-
-def icon(corpus: dict, concept: str) -> str:
-    """The concept's face in replies (🐯 阪神タイガース) and a space: its strongest 絵文字略称 that no one else holds more strongly
-    (ソフトバンク: 🦅 is 楽天's, so 🐶), else its strongest; '' without one."""
-    table = aliases(corpus)
-    marks = [(next(rank for c, _, rank in table[_key(alias)] if c == concept), _key(alias), alias.strip())
-             for kind, _, alias in (n.partition(':') for n in corpus.get('names', {}).get(concept, []))
-             if kind.partition('/')[0] == '絵文字略称' and concept in [c for c, _, _ in table.get(_key(alias), [])]]
-    marks.sort(key=lambda mark: mark[0])
-    face = next((alias for _, key, alias in marks if _wins(table[key], concept)), marks[0][2] if marks else '')
+def _concept_icon(names: otl.ConceptNames, concept: str) -> str:
+    face = names.preferred(concept, '絵文字略称')
     return f'{face} ' if face else ''
 
 
@@ -775,15 +710,6 @@ def _of(definition: dict, bold: str = '') -> str:
     return f'{genus}{bold}{_few(definition["differentia"], 4)}{bold} のもの'
 
 
-def _splitter(corpus: dict, names, asked=()) -> str | None:
-    """The element that halves ``names`` best (a yes/no question worth the most), skipping ``asked``; None when none splits."""
-    names = list(names)
-    elements = sorted({e for n in names for e in _elements(corpus['concepts'][n])} - set(asked))
-    has = {e: sum(e in _elements(corpus['concepts'][n]) for n in names) for e in elements}
-    useful = [e for e in elements if 0 < has[e] < len(names)]
-    return min(useful, key=lambda e: (abs(2 * has[e] - len(names)), e)) if useful else None
-
-
 def onto_reply(text: str, index: dict | None = None, fetch=None) -> str:
     """🧬 A concept: what makes it itself (genus + differentia, OnTautoLogy's define_concepts) and how it differs from what is
     like it; elements joined with + : which concepts have them all (roundtrip_elements); nothing: the ledger."""
@@ -792,9 +718,10 @@ def onto_reply(text: str, index: dict | None = None, fetch=None) -> str:
         return '⏸ 概念の台帳（OnTautoLogy の concepts.jsonl）をこのビルドの索引から読めない'
     names = list(corpus['concepts'])
     text, said = text.strip(), ''
-    called = aliases(corpus).get(_key(text), []) if text not in corpus['concepts'] else []
+    name_index = otl.ConceptNames(corpus)
+    called = name_index.lookup(text) if text not in corpus['concepts'] else []
     why = lambda basis: f'（{basis}）' if basis else ''
-    if len(called) > 1 and not _wins(called, called[0][0]):           # a tie: which one is meant is the user's to say
+    if len(called) > 1 and name_index.winner(called) is None:           # a tie: which one is meant is the user's to say
         return '\n\n'.join([f'🏷 **{text}** は {len(called)} つ: ' + ' · '.join(f'`/onto {c}`{why(b)}' for c, b, _ in called), _ledger(corpus)])
     if called:
         said = f'🏷 {text} → **{called[0][0]}**{why(called[0][1])}' + (
@@ -806,14 +733,14 @@ def onto_reply(text: str, index: dict | None = None, fetch=None) -> str:
                             _ledger(corpus)])
     if text not in corpus['concepts']:
         words = [w for w in re.split(r'\s*\+\s*|\s+', text) if w]
-        known = {e for body in corpus['concepts'].values() for e in _elements(body)}
+        known = set(otl.observed_elements(corpus))
         if all(w in known for w in words):
             found = otl.roundtrip_elements(corpus, words)
             matched = found['matched']
             head = f'🔁 **{" + ".join(found["query"])}** を全部もつもの: '
             if found['verdict'] == 'unique':
                 return head + f'✅ **{matched[0]}** だけ → `/onto {matched[0]}`'
-            more = _splitter(corpus, matched, words) if matched else None
+            more = otl.distinguishing_element(corpus, matched, words) if matched else None
             return '\n\n'.join(part for part in [
                 head + (f'⚠️ {len(matched)} つ（{_few(matched, 8)}）' if matched else '🫥 台帳にない'),
                 f'➕ 見分けるなら: `/onto {" + ".join(words)} + {more}`' if more else ''] if part)
@@ -822,14 +749,14 @@ def onto_reply(text: str, index: dict | None = None, fetch=None) -> str:
                                              '`/onto` で台帳の一覧（要素は + でつなぐと逆引き）'] if part)
     result = otl.define_concepts(corpus, [text])['concepts'][text]
     if not result['elements_observed']:
-        return f'### 🧬 {icon(corpus, text)}{text}\n\n⏸ 要素はまだ観測されていない（似たもの: {_few(result["similar"])}）'
+        return f'### 🧬 {_concept_icon(name_index, text)}{text}\n\n⏸ 要素はまだ観測されていない（似たもの: {_few(result["similar"])}）'
     definition, differ = result['definition'], result['differentia']
     verdict = definition['roundtrip']['verdict']
     rows = [[f'🤝 {other}', _few(result['genus']['by_similar'][other]['common']), _few(differ['vs_similar'][other]['only_target'], 3),
              _few(differ['vs_similar'][other]['only_similar'], 3)] for other in result['similar'] if other in differ['vs_similar']]
     keys = ' · '.join('＋'.join(k) for k in differ['minimal_keys'][:5])
     return '\n\n'.join(part for part in [
-        f'### 🧬 {icon(corpus, text)}{text}', said,
+        f'### 🧬 {_concept_icon(name_index, text)}{text}', said,
         f'📐 {_of(definition, "**")}'
         f'（🔁 逆引き {"✅ これだけ" if verdict == "unique" else "⚠️ " + _few(definition["roundtrip"]["matched"])}）',
         md.table(['似たもの', '🤝 共通', f'🆚 {text}だけ', '🆚 相手だけ'], rows).strip() if rows else '🤝 似たものはまだない',
@@ -870,16 +797,17 @@ def guess_reply(text: str = '', index: dict | None = None, fetch=None) -> str:
             intro = f'{mark} {question}'
         else:
             intro = '🎯 `y`（はい）・`n`（いいえ）・`?`（わからない）で答えて（やめるなら `/guess stop`）'
+    name_index = otl.ConceptNames(corpus)
     if game.question is not None:
         kind, question = game.question
-        prompt = (f'候補は **{icon(corpus, question)}{question}**。思い浮かべたものと同じ？' if kind == 'name'
+        prompt = (f'候補は **{_concept_icon(name_index, question)}{question}**。思い浮かべたものと同じ？' if kind == 'name'
                   else f'『**{question}**』？（のこり {len(game.candidates)}）')
         return '\n\n'.join([intro, f'❓ Q{len(game.log) + 1}: {prompt}', '`y` / `n` / `?`'])
 
     _STATE['guess'] = None
     if game.guess is not None:
         name = game.guess
-        return '\n\n'.join([intro, f'🎯 それは **{icon(corpus, name)}{name}**！ {len(game.log)} 問で',
+        return '\n\n'.join([intro, f'🎯 それは **{_concept_icon(name_index, name)}{name}**！ {len(game.log)} 問で',
                             f'🧬 `/onto {name}` で、何が {name} を {name} にしているか'])
     if game.log and game.log[-1].get('identity'):
         result = '🫥 台帳の候補を確認できなかった（`/guess` でもう一度）'
@@ -1048,16 +976,17 @@ def grounding(question: str, index: dict | None = None, fetch=None, *, repos: in
     near = sorted((n for n in score if score[n]), key=lambda n: (-score[n], n))[:repos]
     corpus = concepts(index, fetch)
     named, asked = {}, question.replace('\ufe0f', '')            # concept → where the question first names it
-    for alias, called in aliases(corpus).items():
+    name_index = otl.ConceptNames(corpus)
+    for alias, called in name_index.claims.items():
         for concept, _, _ in called:                                  # one letter only when it is the name or a symbol (🐯, not 中)
-            if (len(alias) > 1 or alias == _key(concept) or unicodedata.category(alias)[0] == 'S') and _said(alias, asked):
+            if (len(alias) > 1 or alias == name_index.key(concept) or unicodedata.category(alias)[0] == 'S') and _said(alias, asked):
                 named[concept] = min(named.get(concept, len(asked)), asked.casefold().find(alias))
     defined = []
     for concept in sorted(named, key=named.get)[:ideas]:
         result = otl.define_concepts(corpus, [concept])['concepts'][concept]
         if result['elements_observed']:
             definition = result['definition']
-            defined.append(f'{icon(corpus, concept)}{concept}: {_of(definition)}'
+            defined.append(f'{_concept_icon(name_index, concept)}{concept}: {_of(definition)}'
                            + (f'（似たもの: {_few(result["similar"], 3)}）' if result['similar'] else ''))
     return {'repos': [f'{n}{f"（{abbr(n)}）" if abbr(n) else ""}: {summaries[n]}' for n in near], 'concepts': defined,
             'files': [f'{n}/{p}' for n, p in hits], 'names': sorted(summaries or index.get('commits', {}), key=str.casefold)}
