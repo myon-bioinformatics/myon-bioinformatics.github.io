@@ -330,6 +330,12 @@ def test_molecule_measure_runs_the_shipped_bundle_as_the_page_does(tmp_path):
     distance, kinds = doc['figures']
     assert distance.startswith('<svg') and 'currentColor' in distance and 'rgba(0,0,0,0)' in distance
     assert [name in kinds for name in ('📏 すべて', '🧪 HETATM', '🤝 鎖間', '🔗 水素結合')] == [True, True, True, False]
+    assert doc['lines'] == [] and doc['summary']['candidates'] == 0                     # no 🔗 ⚡ 🟡 🧲 candidate here
+    salt = run('ATOM      1  NZ  LYS A   1       0.000   0.000   0.000  1.00  0.00           N  \n'
+               'ATOM      2  OD1 ASP B   2       3.000   0.000   0.000  1.00  0.00           O  \n', 'pdb')
+    doc = json.loads(salt.stdout)
+    assert doc['lines'] == [{'kind': 'salt-bridge-candidate', 'distance': 3.0, 'ends': [[0.0, 0.0, 0.0], [3.0, 0.0, 0.0]]}]
+    assert doc['colors']['salt-bridge-candidate'] in doc['figures'][1] and 'tickvals' not in doc['figures'][0]
     for text, fmt, message in ((pdb, 'xyz', 'format must be cif or pdb'), (pdb.replace('C  \n', '   \n', 1), 'pdb', 'explicit element')):
         failed = run(text, fmt)
         assert failed.returncode != 0 and message in failed.stderr

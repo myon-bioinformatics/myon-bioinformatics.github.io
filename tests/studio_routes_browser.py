@@ -638,9 +638,8 @@ def test_molecule_viewer_loads_3dmol_on_demand_and_turns_the_atoms(playwright, w
         page.locator("#molecule-fetch").click()
         expect(status).to_contain_text("⚠️ PDB ID")
         assert not modules
-        pdb = (b"HETATM    1  C1  LIG A   1       0.125   1.250   2.500  1.00  0.00           C  \n"
-               b"HETATM    2  O1  LIG B   1       1.375   1.250   2.500  1.00  0.00           O  \n"
-               b"CONECT    1    2\nCONECT    2    1\nEND\n")
+        pdb = (b"ATOM      1  NZ  LYS A   1       0.000   1.250   2.500  1.00  0.00           N  \n"   # ⚡ a salt-bridge pair
+               b"ATOM      2  OD1 ASP B   2       3.000   1.250   2.500  1.00  0.00           O  \nEND\n")
         page.locator("#molecule-file").set_input_files(files=[{"name": "two.pdb", "mimeType": "chemical/x-pdb", "buffer": pdb}])
         expect(status).to_have_text("⚛️ two.pdb · 2 原子 · 🧬 2 鎖")
         canvas = page.locator("#molecule-view canvas")
@@ -658,16 +657,26 @@ def test_molecule_viewer_loads_3dmol_on_demand_and_turns_the_atoms(playwright, w
         measured = page.locator("#molecule-measured")
         page.locator("#molecule-measure").click()
         expect(measured).to_contain_text("📏 1 接触（≤ 4 Å）", timeout=180000)
-        expect(measured).to_contain_text("🤝 A–B 1")
+        expect(measured).to_contain_text("🤝 A–B 1 · 🔗 1 本")
+        view, links = page.locator("#molecule-view"), page.locator("#molecule-links")
+        expect(view).to_have_attribute("data-links", "1")                  # 🔗 SSIS's candidate, dashed in 3Dmol
+        expect(links).to_have_attribute("aria-pressed", "true")
+        links.click()
+        expect(view).to_have_attribute("data-links", "0")
+        links.click()
+        expect(view).to_have_attribute("data-links", "1")
         figures = page.locator("#molecule-figures svg")
         expect(figures).to_have_count(2)                                    # 📏 the distances · 🏷️ the candidate kinds
-        assert "📏 原子間の距離" in figures.nth(0).inner_html() and "🤝 鎖間" in figures.nth(1).inner_html()
+        assert "📏 原子間の距離" in figures.nth(0).inner_html() and "⚡ 塩橋" in figures.nth(1).inner_html()
+        assert "#db6d28" in figures.nth(1).inner_html()                    # the ⚡ bar has the ⚡ line's colour
         assert all(figures.nth(i).bounding_box()["width"] <= width for i in range(2))
         page.locator("#molecule-file").set_input_files(files=[{"name": "two.xyz", "mimeType": "text/plain",
                                                                "buffer": b"2\nCO\nC 0 0 0\nO 1.13 0 0\n"}])
         expect(status).to_have_text("⚛️ two.xyz · 2 原子 · 🧬 1 鎖")
         expect(page.locator("#molecule-measure")).to_be_disabled()          # 📏 SSIS reads PDB / mmCIF only
         expect(figures).to_have_count(0)
+        expect(links).to_be_disabled()
+        expect(view).to_have_attribute("data-links", "0")
         assert page.evaluate("document.documentElement.scrollWidth === document.documentElement.clientWidth")
         assert len(modules) == 1 and not errors, (modules, errors)
     finally:

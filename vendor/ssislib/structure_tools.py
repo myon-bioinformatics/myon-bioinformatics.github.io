@@ -138,10 +138,16 @@ def parse_structure(text, *, format='cif', max_atoms=20000):
             'atoms':atoms,'subset':'coordinate atom records only; no full dictionary/biological assembly reconstruction'}
 
 
-def geometry(structure, *, cutoff=4.0, top=100, max_contacts=100000, distance_bin=None):
+CONTACT_LABELS = ('geometry-contact', 'hydrogen-bond-candidate', 'disulfide-candidate', 'salt-bridge-candidate',
+                  'water-contact', 'metal-contact', 'hetero-contact', 'interface-contact')
+
+
+def geometry(structure, *, cutoff=4.0, top=100, max_contacts=100000, distance_bin=None, labels=None):
     """Contact candidates within ``cutoff``; ``distance_bin`` (angstrom) adds ``distance_histogram``: every contact, before ``top``.
 
     ``counts[i]`` holds the contacts with ``i*bin <= d < (i+1)*bin``; the last bin also holds ``d == cutoff``.
+    ``labels`` (from CONTACT_LABELS) lists only contacts carrying one of them (shortest first, then ``top``); the counts,
+    ``contact_types``, interfaces and histogram still cover every contact.
     """
     if isinstance(cutoff,bool) or not isinstance(cutoff,(int,float)) or not math.isfinite(cutoff) or not 0<cutoff<=20:
         raise ValueError('cutoff must be finite in (0,20] angstrom')
@@ -150,6 +156,10 @@ def geometry(structure, *, cutoff=4.0, top=100, max_contacts=100000, distance_bi
         if (isinstance(distance_bin,bool) or not isinstance(distance_bin,(int,float)) or not math.isfinite(distance_bin)
                 or not 0<distance_bin<=cutoff or math.ceil(round(cutoff/distance_bin,9))>1000):
             raise ValueError('distance_bin must be finite in (0,cutoff] angstrom, at most 1000 bins')
+    wanted=None if labels is None else tuple(labels)
+    if wanted is not None:
+        if not wanted or any(label not in CONTACT_LABELS for label in wanted):
+            raise ValueError('labels must be a non-empty subset of: ' + ', '.join(CONTACT_LABELS))
     atoms=structure['atoms'];cells=defaultdict(list)
     contacts=[];types=Counter();interfaces=Counter();residue_pairs=set();nearest={}
     by_residue=defaultdict(list)
@@ -215,15 +225,16 @@ def geometry(structure, *, cutoff=4.0, top=100, max_contacts=100000, distance_bi
         for contact in contacts:
             counts[min(bins-1,math.floor(round(contact['distance_angstrom']/distance_bin,9)))]+=1
         histogram={'bin_angstrom':distance_bin,'counts':counts,'scope':'every contact within cutoff, before top'}
-    contacts.sort(key=lambda c:(c['distance_angstrom'],c['atoms']))
-    selected=contacts[:top]
+    listed=contacts if wanted is None else [c for c in contacts if any(label in c['labels'] for label in wanted)]
+    listed.sort(key=lambda c:(c['distance_angstrom'],c['atoms']))
+    selected=listed[:top]
     referenced=sorted({i for contact in selected for i in contact['atoms']})
     report={'schema':'structure-geometry/1','source_sha256':structure['source_sha256'],
             'atom_count':len(atoms),'residue_count':len({a.residue_key for a in atoms}),
             'chain_count':len({(a.model,a.chain) for a in atoms}),'models':models,
             'cutoff_angstrom':cutoff,'contact_count':len(contacts),'contacts':selected,
             'atom_references':{str(i):asdict(atoms[i]) for i in referenced},
-            'omitted_contacts':max(0,len(contacts)-top),'contact_types':dict(types),
+            'omitted_contacts':max(0,len(listed)-top),'contact_types':dict(types),
             'residue_contact_pairs':len(residue_pairs),
             'interfaces':[{'chains':list(pair),'contacts':count} for pair,count in sorted(interfaces.items())],
             'alternate_location_atoms':sum(bool(a.altloc) for a in atoms),
@@ -231,10 +242,13 @@ def geometry(structure, *, cutoff=4.0, top=100, max_contacts=100000, distance_bi
             'interpretation':'geometry-based candidates only; hydrogen subset uses explicit H on N/O and oxygen acceptors; no proven bonds'}
     if histogram is not None:
         report['distance_histogram']=histogram
+    if wanted is not None:
+        report['listed_labels']=list(wanted);report['listed_contacts']=len(listed)
     return report
 
 
-def structure_graph(structure, *, model=None, cutoff=4.0, top=100):
+def structure_graph(structure, *, model=None, cutoff=4.0, top=100, distance_bin=None):
+    """One model's atoms and contact edges; ``distance_bin`` carries geometry's distance_histogram (every contact)."""
     atoms = structure['atoms']
     models = sorted({atom.model for atom in atoms})
     if model is None and len(models) != 1:
@@ -243,7 +257,7 @@ def structure_graph(structure, *, model=None, cutoff=4.0, top=100):
     selected = [atom for atom in atoms if atom.model == model]
     if not selected:
         raise ValueError('unknown coordinate model: ' + model)
-    report = geometry({**structure, 'atoms': selected}, cutoff=cutoff, top=top)
+    report = geometry({**structure, 'atoms': selected}, cutoff=cutoff, top=top, distance_bin=distance_bin)
     nodes = [{'id': 'm', 'type': 'Model', 'name': model}]
     edges = []
     residues = {}
@@ -261,9 +275,12 @@ def structure_graph(structure, *, model=None, cutoff=4.0, top=100):
         a, b = contact['atoms']
         edges.append({'source': f'a{a}', 'relation': 'nearAtom', 'target': f'a{b}', 'symmetric': True,
                       'distance_angstrom': contact['distance_angstrom'], 'labels': contact['labels']})
-    return {'schema': 'structure-graph/1', 'source_sha256': structure['source_sha256'], 'model': model,
-            'unit': 'angstrom', 'cutoff_angstrom': cutoff, 'contact_count': report['contact_count'],
-            'omitted_contacts': report['omitted_contacts'], 'nodes': nodes, 'edges': edges}
+    graph = {'schema': 'structure-graph/1', 'source_sha256': structure['source_sha256'], 'model': model,
+             'unit': 'angstrom', 'cutoff_angstrom': cutoff, 'contact_count': report['contact_count'],
+             'omitted_contacts': report['omitted_contacts'], 'nodes': nodes, 'edges': edges}
+    if distance_bin is not None:
+        graph['distance_histogram'] = report['distance_histogram']
+    return graph
 
 
 def structure_backbone_paths(graph):

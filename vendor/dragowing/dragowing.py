@@ -2094,6 +2094,30 @@ def xyz_figure(text, columns=("x", "y", "z"), *, delimiter=",", label=None):
     return {"data": [trace], "layout": {"scene": {**scene, "aspectmode": "data"}, "height": 570}}
 
 
+def contact_distance_figure(geometry):
+    """📏 SSIS の distance_histogram（全接触の距離分布）を棒に。名前は各ビンの下端、目盛りは約 0.5 Å ごと。
+
+    structure-geometry/1（geometry）でも structure-graph/1（その 1 モデル）でもよい。どちらも distance_bin を渡したもの。
+    """
+    ssis = geometry.get("schema") in ("structure-geometry/1", "structure-graph/1")
+    histogram = geometry.get("distance_histogram") if ssis else None
+    if not isinstance(histogram, dict):
+        raise ValueError("expected SSIS structure-geometry/1 or structure-graph/1 with distance_histogram (distance_bin)")
+    width, counts = histogram.get("bin_angstrom"), histogram.get("counts")
+    if (type(width) not in (int, float) or not math.isfinite(width) or width <= 0 or not isinstance(counts, list) or not counts
+            or any(type(c) is not int or c < 0 for c in counts) or sum(counts) != geometry.get("contact_count")):
+        raise ValueError("distance_histogram must count every contact in positive-width bins")
+    bins = [f"{round(i * width, 6):g}" for i in range(len(counts))]
+    figure = bar_figure(bins, counts, title="📏 原子間の距離（接触候補）", x_title=f"Å（{width:g} Å ごとの下端）", y_title="件数")
+    trace = figure["data"][0]
+    del trace["text"], trace["textposition"]                       # 棒に数字は載せない（ホバーで出す）
+    trace["hovertemplate"] = "%{x} Å〜 · %{y} 件<extra></extra>"
+    figure["layout"]["xaxis"]["tickvals"] = bins[::max(1, round(0.5 / width))]
+    if max(counts) <= 6:
+        figure["layout"]["yaxis"]["dtick"] = 1                      # 少ない件数で 0.5 の目盛りを出さない
+    return figure
+
+
 def structure_figure(graph, *, group_by="element", backbone_paths=None):
     """Display measured XYZ and supplied contact/guide paths; never infer bonds."""
     if graph.get("schema") != "structure-graph/1" or graph.get("unit") != "angstrom":
