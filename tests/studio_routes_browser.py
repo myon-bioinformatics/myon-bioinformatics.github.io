@@ -669,17 +669,21 @@ def test_molecule_viewer_loads_3dmol_on_demand_and_turns_the_atoms(playwright, w
         picked = page.locator("#molecule-picked")
         bar = page.locator('#molecule-figures svg:first-child rect.point[data-point="30"]')   # 🎯 the 3.0–3.1 Å bar
         salt = page.locator('#molecule-figures rect.point[aria-label="⚡ 塩橋"]')               # 🏷️ the ⚡ kind
-        bar.click()
+
+        def press(each):                                             # 🚪 clear of the fixed Door footer, then click
+            each.evaluate("el => el.scrollIntoView({block: 'center'})")
+            each.click()
+        press(bar)
         expect(picked).to_have_text("🎯 3–3.1 Å · 2 接触 · ⚛️ 3 原子")
         expect(view).to_have_attribute("data-glow", "3")
         expect(bar).to_have_attribute("aria-pressed", "true")
-        salt.click()                                                                         # 📏 × 🏷️: both
+        press(salt)                                                                          # 📏 × 🏷️: both
         expect(picked).to_have_text("🎯 3–3.1 Å · ⚡ 塩橋 · 1 接触 · ⚛️ 2 原子")
         expect(view).to_have_attribute("data-glow", "2")
         expect(salt).to_have_attribute("aria-pressed", "true")
-        bar.click()                                                                          # 🏷️ alone
+        press(bar)                                                                           # 🏷️ alone
         expect(picked).to_have_text("🎯 ⚡ 塩橋 · 1 接触 · ⚛️ 2 原子")
-        salt.click()                                                                         # neither: off
+        press(salt)                                                                          # neither: off
         expect(view).to_have_attribute("data-glow", "0")
         expect(picked).to_have_text("")
         bar.focus()
