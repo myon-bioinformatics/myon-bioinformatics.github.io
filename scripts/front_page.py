@@ -78,7 +78,7 @@ PORTAL = [
   'build': {'repository': 'myon-bioinformatics/DRAgoWing', 'run': ('scripts/build_heatmap_page.py',)},   # 🌡️ its page on stdout
   'links': [('開く →', './tools/#heatmap'), ('📽️ 画像・スライド工房で編集 →', './tools/#slide-studio')]},
  {'title': '🧾 テスト結果', 'id': 'test-report',
-  'text': 'JUnit の結果を読み、前回と比べて新規・再発・解消を分ける。🧯 で失敗をチャットの /triage へ。結果は送らない。',
+  'text': 'JUnit の結果を前回と比べ、集計と失敗名を端末内のチャットで共有して不具合を相談。原文は共有しない。',
   'words': {'テスト結果': ['Test results', 'Résultats de tests', 'Resultados de pruebas', 'Resultados de testes', 'نتائج الاختبار', '测试结果', 'Результаты тестов', 'Hasil pengujian', 'Testergebnisse', 'Matokeo ya majaribio']},
   'from': ('PySaiyanWeBoo',), 'make': 'report_page'},
  {'title': '💬 横断チャット', 'id': 'chat',

@@ -82,12 +82,7 @@ PUBLIC_SOURCE_FILES = (
     'tools/vendor/ironmate/LICENSE',
 )
 
-# 🧯 the report's current run to the 💬 chat's /triage (Err-o-RoadRunner), on the same screen: the chat takes it from its inbox
-REPORT_TRIAGE_JS = ("document.querySelector('[data-report-triage]')?.addEventListener('click',()=>{"
-                    "const text=document.querySelector('[data-report-input]')?.value.trim();if(!text)return;"
-                    "(globalThis.chatInbox??=[]).push('/triage '+text);dispatchEvent(new Event('chat-inbox'))})")   # 💬 the header's chat opens beside the report
-
-
+# Share a bounded JUnit projection with the existing chat/MCP session, never the XML.
 REPORT_SHARE_JS = r"""
 const button = document.querySelector('[data-report-chat-share]');
 const status = document.querySelector('[data-report-chat-status]');
@@ -109,16 +104,14 @@ button?.addEventListener('click', () => {
 
 
 def report_page(ui) -> str:
-    """🧾 PySaiyanWeBoo's test report with a 🧯 button beside "Copy summary": the pasted run goes to the chat's /triage, and the
-    header's chat opens beside the report."""
+    """🧾 PySaiyanWeBoo's report: share only its bounded summary and open the existing chat for a question."""
     page, copy = ui.component_document('report', document_title='🧾 テスト結果'), '<button class="ui-button" type="button" data-report-copy>Copy summary</button>'
     if page.count(copy) != 1 or page.count('</main>') != 1:
         raise ValueError('the test report has no single Copy summary button')
-    page = page.replace(copy, copy + ' <button class="ui-button" type="button" data-report-triage>🧯 /triage</button>', 1)
-    share = (' <button class="ui-button" type="button" data-report-chat-share>🧾 チャットに共有</button>'
+    share = (' <button class="ui-button" type="button" data-report-chat-share>💬 不具合を相談</button>'
              '<span role="status" data-report-chat-status>集計と先頭100件の失敗名のみ。原文は共有しません。</span>')
     page = page.replace(copy, copy + share, 1)
-    return page.replace('</main>', '</main>' + ui.module_script(REPORT_TRIAGE_JS + '\n' + REPORT_SHARE_JS), 1)
+    return page.replace('</main>', '</main>' + ui.module_script(REPORT_SHARE_JS), 1)
 @functools.lru_cache(maxsize=None)
 def _world() -> ModuleType:
     """🌍 scripts/world.py (the world engine and its specs), loaded once."""
@@ -1519,15 +1512,17 @@ const idle = () => (globalThis.requestIdleCallback || setTimeout)(() => { if (gl
 if (document.readyState === "complete") idle(); else addEventListener("load", idle);
 const opened = () => { if (talk.open) boot().catch(() => {}); };
 document.addEventListener("ui-chrome-chat", opened);
-const inbox = () => { if (ready) for (const text of (globalThis.chatInbox ??= []).splice(0)) chat.say(text); };   // 🧾 → 🧯: what another panel hands over
+const inbox = () => { if (ready) for (const text of (globalThis.chatInbox ??= []).splice(0)) chat.say(text); };   // Other panels may hand a message to the shared chat.
 addEventListener("chat-inbox", () => { talk.open = true; opened(); inbox(); });
 addEventListener("chat-share-test-report", async event => {
   talk.open = true;
   const note = document.querySelector('[data-report-chat-status]');
   try {
     if (!await python("attach_test_report", [JSON.stringify(event.detail)])) throw new Error("Invalid report");
-    if (note) note.textContent = "集計と失敗名をチャットに共有しました。";
-    chat.say("/test-results");
+    if (note) note.textContent = "集計と失敗名をチャットに共有しました。質問を編集して送信できます。";
+    await chat.say("/test-results");
+    if (!box.value.trim()) box.value = "/ask このテスト結果の不具合がわかる？";
+    box.focus();
   } catch {
     if (note) note.textContent = "チャットに共有できませんでした。";
   }

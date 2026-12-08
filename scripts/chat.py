@@ -359,7 +359,7 @@ def attach_test_report(data: str) -> bool:
 def test_results_reply(query: str = '') -> str:
     report = _STATE['test_report']
     if report is None:
-        return '🧾 まだテスト結果を共有していません。[テスト結果](#test-report)で「チャットに共有」を押すと、実行中の画面だけで検索できます。'
+        return '🧾 まだテスト結果を共有していません。[テスト結果](#test-report)で「不具合を相談」を押すと、実行中の画面だけで検索できます。'
     if len(query) > 160:
         return '🧾 検索語は160文字までです。'
     terms = query.casefold().split()
@@ -1014,6 +1014,7 @@ def ask_messages(text: str, index: dict | None = None, fetch=None, place=None, n
         _STATE['calls'] = []
     scores = json.loads(nli_scores) if nli_scores else None
     offered = ask_route(question, fetch, nli_scores=scores, trace=trace)['offered']
+    report = _STATE['test_report'] if 'test_results' in offered or here.get('name') == 'test-report' else None
     lines = lambda title, rows: f'\n{title}:\n' + '\n'.join(f'- {row}' for row in rows) if rows else ''
     system = ('あなたは myon-bioinformatics のポートフォリオにある横断チャットの案内役。日本語で、短く、Markdown で答える。'
               '下の資料にあることを根拠にし、分からないことは分からないと言う。索引にない情報の有無は断定しない。道具はコマンドで: '
@@ -1025,8 +1026,11 @@ def ask_messages(text: str, index: dict | None = None, fetch=None, place=None, n
               + lines('台帳の概念（OnTautoLogy）', found['concepts'])
               + ('\n記録にあるファイル: ' + ', '.join(found['files']) if found['files'] else '')
               + ('\n資料が足りなければ道具（' + '・'.join(offered) + '）を呼んでよい。道具の結果は事実として使う。' if offered else '')
+              + ('\n共有済みJUnit: 失敗・エラー ' + str(report['failure_count']) + '件、共有された失敗名 '
+                 + str(len(report['failures'])) + '件。原文・例外メッセージ・スタックは未共有。原因は断定せず、必要な証拠を尋ねる。'
+                 + (' 名前と集計は test_results で確認できる。' if 'test_results' in offered else '') if report is not None else '')
               + ('\n直前の 🧯 triage（FOUND は事実、HINT は推測。説明は推測として書く）:\n' + '\n'.join(_STATE['triage'][:16])
-                 if _STATE['triage'] else ''))
+                 if _STATE['triage'] and report is None else ''))
     return json.dumps([{'role': 'system', 'content': system}, {'role': 'user', 'content': question}], ensure_ascii=False)
 
 
