@@ -3,7 +3,7 @@
 
 ページ（tools/#molecule）では MAKIMONO の Pyodide 別室（PySaiyanWeBoo の async-task.js の ``pythonRoom``）が、このファイルを
 SSIS の ssislib/ と DRAgoWing の dragowing.py（plotly_min は隣の vendor/tools/stdlib_min/）の隣で動かす
-（tools/molecule/python.json、project_pages.molecule_python_sources）。テストでは CPython が vendor/ の同じものを動かす。
+（tools/molecule/python.json、project_pages.molecule_python_sources）。テストでも同じソース束を CPython に渡す。
 
 ``measure(text, format)`` → JSON ``{"figures": [SVG, …], "summary": {…}, "lines": [{kind, distance, ends}], "colors": {…}}``。
 距離分布は DRAgoWing の contact_distance_figure（SSIS の distance_histogram そのもの）。SVG の文字は currentColor・背景は透明で、
@@ -13,8 +13,9 @@ SSIS の ssislib/ と DRAgoWing の dragowing.py（plotly_min は隣の vendor/t
 from __future__ import annotations
 
 import json
-import sys
-from pathlib import Path
+
+import dragowing as dw
+from ssislib import structure_tools as tools
 
 # 🏷 SSIS の contact_types を図の行に（この順、0 件は出さない）。色つきは 3Dmol に点線でも重ねる候補（同じ色）。
 LABELS = (('geometry-contact', '📏 すべて', None), ('hydrogen-bond-candidate', '🔗 水素結合', '#2da44e'),
@@ -25,17 +26,7 @@ BAR = '#2f81f7'   # ☀️ / 🌙 どちらの背景でも 3:1 以上
 LINES = 300       # 🔗 3Dmol に重ねる候補は最短からこの本数まで（多すぎる線で原子が見えなくならないように）
 
 
-def _providers():
-    """(SSIS structure_tools, DRAgoWing): beside this file in Pyodide (/py), from vendor/ in a checkout."""
-    if 'pyodide' not in sys.modules:
-        vendor = Path(__file__).resolve().parents[1] / 'vendor'
-        sys.path[:0] = [p for p in (str(vendor / 'dragowing'), str(vendor)) if p not in sys.path]
-    import dragowing
-    from ssislib import structure_tools
-    return structure_tools, dragowing
-
-
-def _svg(dw, spec: dict, *, height: int) -> str:
+def _svg(spec: dict, *, height: int) -> str:
     """DRAgoWing の図を、テーマに従う SVG に（文字 currentColor・背景透明・薄い格子）。"""
     layout = spec['layout']
     layout.update(paper_bgcolor='rgba(0,0,0,0)', plot_bgcolor='rgba(0,0,0,0)', width=480, height=height)
@@ -49,15 +40,14 @@ def _svg(dw, spec: dict, *, height: int) -> str:
 
 def measure(text: str, format: str) -> str:
     """📏 SSIS の geometry（0.1 Å ごとの全接触の距離分布つき）→ DRAgoWing の図 2 枚と、3Dmol に重ねる 🔗 候補の線。"""
-    tools, dw = _providers()
     overlay = tuple(key for key, _, color in LABELS if color)
     report = tools.geometry(tools.parse_structure(text, format=format), distance_bin=0.1, labels=overlay, top=LINES)
-    figures = [_svg(dw, dw.contact_distance_figure(report), height=320)]
+    figures = [_svg(dw.contact_distance_figure(report), height=320)]
     kinds = [(name, report['contact_types'][key], color or BAR) for key, name, color in LABELS if report['contact_types'].get(key)]
     if kinds:
         bars = dw.bar_figure([n for n, _, _ in kinds], [c for _, c, _ in kinds], title='🏷️ 候補の種類', x_title='件数', orientation='h')
         bars['data'][0]['marker'] = {'color': [color for _, _, color in kinds]}
-        figures.append(_svg(dw, bars, height=96 + 40 * len(kinds)))
+        figures.append(_svg(bars, height=96 + 40 * len(kinds)))
     atoms = report['atom_references']
     lines = [{'kind': next(key for key in overlay if key in contact['labels']), 'distance': contact['distance_angstrom'],
               'ends': [[atoms[str(i)][axis] for axis in 'xyz'] for i in contact['atoms']]} for contact in report['contacts']]

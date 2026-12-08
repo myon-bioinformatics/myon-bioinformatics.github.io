@@ -445,9 +445,10 @@ $("measure").addEventListener("click", () => {
   $("measure").disabled = true;
   tell("⏳ 🐍 Python（Pyodide）と SSIS を準備中…");
   (async () => {
-    room ??= (await import(input.modules + "/js/async-task.js")).pythonRoom(
-      {runtime: input.pyodide, sources: input.sources, module: "molecule_lab", onLost: () => { room = null; }});
+    const {pythonRoom} = await import(input.modules + "/js/async-task.js");
+    room ??= pythonRoom({runtime: input.pyodide, sources: input.sources, module: "molecule_lab"});
     await room.boot();
+    if (shown !== mine) return;
     tell("⏳ 📏 " + mine.name);
     const {figures, summary, lines, colors: palette} = JSON.parse(await room.call("measure", [mine.text, mine.format]));
     if (shown !== mine) return;
@@ -460,8 +461,10 @@ $("measure").addEventListener("click", () => {
     tell(`📏 ${summary.contact_count} 接触（≤ ${summary.cutoff_angstrom} Å）· ⚛️ ${summary.atom_count} 原子 · 🧬 ${summary.chain_count} 鎖`
          + (pairs ? ` · 🤝 ${pairs}` : "") + ` · 🔗 ${links.length}` + (summary.candidates > links.length ? `／${summary.candidates} 本（最短から）` : " 本")
          + " · 幾何だけの候補（結合の証明ではない）");
-  })().catch(error => tell("⚠️ " + (error && error.message || error))).finally(() => {
-    $("measure").disabled = shown !== mine || !input.measured.includes(mine.format);
+  })().catch(error => {
+    if (shown === mine) tell("⚠️ " + (error && error.message || error));
+  }).finally(() => {
+    if (shown === mine) $("measure").disabled = !input.measured.includes(mine.format);
   });
 });
 $("links").addEventListener("click", () => link($("links").getAttribute("aria-pressed") !== "true"));
