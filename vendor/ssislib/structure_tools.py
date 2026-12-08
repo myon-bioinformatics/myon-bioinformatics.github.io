@@ -475,3 +475,36 @@ def structure_observations(text, *, format='cif'):
             'zero_occupancy_atoms': zero, 'unknown_occupancy_atoms': unknown,
             'seqres_records': seqres,
             'scope': 'all deposited models; coordinate completeness not inferred'}
+
+
+def structure_connections(text, *, format='cif'):
+    """Expose deposited connection declarations separately from geometry candidates.
+
+    mmCIF struct_conn and struct_conn_type loop rows retain all deposited
+    fields and their order, without inferring missing links or bond
+    identities. Legacy PDB SSBOND/LINK/CONECT records remain verbatim: CONECT
+    does not by itself establish a chemical bond type. No top-N truncation.
+    """
+    if format not in ('cif', 'pdb'):
+        raise ValueError('format must be cif or pdb')
+    if not isinstance(text, str):
+        raise TypeError('text must be a string')
+    records = []
+    counts = Counter()
+    if format == 'pdb':
+        for number, line in enumerate(text.splitlines(), 1):
+            record = line[:6].strip()
+            if record not in ('SSBOND', 'LINK', 'CONECT'):
+                continue
+            records.append({'record': record, 'line': number, 'raw': line})
+            counts[record] += 1
+    else:
+        for row in _cif_rows(text, ('_struct_conn.', '_struct_conn_type.')):
+            first = next(iter(row))
+            category = first.split('.', 1)[0]
+            records.append({'record': category, 'fields': row})
+            counts[category] += 1
+    return {'schema': 'structure-deposited-connections/1', 'format': format,
+            'source_sha256': hashlib.sha256(text.encode()).hexdigest(),
+            'record_counts': dict(sorted(counts.items())), 'records': records,
+            'interpretation': 'deposited annotations only; not proof of bond chemistry or a geometry measurement'}
