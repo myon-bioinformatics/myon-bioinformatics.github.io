@@ -701,7 +701,7 @@ def test_molecule_viewer_loads_3dmol_on_demand_and_turns_the_atoms(playwright, w
         expect(view).to_have_attribute("data-links", "1")                  # 🔗 SSIS's candidate, dashed in 3Dmol
         expect(links).to_have_attribute("aria-pressed", "true")
         relations = page.locator("#molecule-relationships")
-        rows = page.locator("#molecule-relationship-list li")
+        rows = page.locator("#molecule-candidate-list li, #molecule-other-contact-list li")
         expect(relations).to_be_visible()
         expect(page.locator("#molecule-candidate-list li")).to_have_count(1)
         expect(page.locator("#molecule-candidate-list li").first).to_contain_text("3 Å")
