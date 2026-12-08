@@ -409,7 +409,7 @@ def test_refresh_and_cli_output_are_reproducible(tmp_path):
         'vendor/dragowing/vendor/tools/stdlib_min/plotly_min.py',
         'vendor/ssislib/structure_tools.py',                        # 📏 the molecule viewer's Python (python.json)
         'vendor/browser_entry.py',                                                             # ⚛️ the molecule viewer's entry (MAKIMONO)
-        'vendor/ironmate/music_plan.py',                                                       # 🎵 the composer's arrangement (python.json)
+        'vendor/queryu.py',                                                                    # 🎵 the composer's row ordering (python.json)
         *(source.relative_to(ROOT) for source in sorted((ROOT / 'scripts').glob('world*.py'))),
     ):
         directory = (root / relative).parent
@@ -652,9 +652,7 @@ def test_publish_checks_the_staged_music_view_has_its_player_and_song_model(tmp_
     (tmp_path / 'tools/vendor/pswb/js/media-timeline.js').write_text('', encoding='utf-8')
     with pytest.raises(ValueError, match=r'listen/python\.json'):                             # 🐍 no song model for the room
         publish(tmp_path)
-    for name in ('tools/listen/python.json', 'tools/vendor/ironmate/LICENSE'):
-        (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
-        (tmp_path / name).write_text('', encoding='utf-8')
+    (tmp_path / 'tools/listen/python.json').write_text('', encoding='utf-8')
     with pytest.raises(ValueError, match=r'guitar-acoustic\.LICENSE\.txt'):                  # 🎸 no recordings' credit
         publish(tmp_path)
     (tmp_path / 'tools/vendor/guitar-acoustic.LICENSE.txt').write_text('', encoding='utf-8')
@@ -662,7 +660,7 @@ def test_publish_checks_the_staged_music_view_has_its_player_and_song_model(tmp_
 
 
 def test_the_composer_mounts_with_the_python_song_model_and_pswb_player(tmp_path):
-    """🎵 Ironmate arranges, SSIS gives pitch and time (Python, in a Pyodide room); PSWB owns playback. No Slide Studio page."""
+    """🎵 QueRyu orders the parts, SSIS gives pitch and time (Python, in a Pyodide room); PSWB owns playback. No Slide Studio page."""
     import pysaiyanweboo as ui
     from scripts.publish_composition import attach_music_view, audition_js, python_sources
 
@@ -677,21 +675,23 @@ def test_the_composer_mounts_with_the_python_song_model_and_pswb_player(tmp_path
     player = audition_js('https://runtime.example/pyodide/')
     assert 'import {pythonRoom} from "../vendor/pswb/js/async-task.js";' in player and '.mjs"' not in player.replace('audition.mjs', '')
     assert 'pythonRoom({runtime: "https://runtime.example/pyodide/", sources: new URL("./python.json", import.meta.url).href' in player
-    assert [call in player for call in ('python("ssislib.signal", "note_plan", ', 'python("ironlib.music_plan", "song_arrangement", ',
+    assert [call in player for call in ('python("ssislib.signal", "note_plan", ', 'python("queryu", "arrange_text", ',
                                         'python("ssislib.signal", "chord_plan", parts, ')] == [True] * 3
-    # 🐍 the room's bundle runs as shipped: the generic entry calls Ironmate's arrangement, then SSIS's score for those rows
+    # 🐍 the room's bundle runs as shipped: the generic entry calls QueRyu's ordering, then SSIS's score for those rows
     sources = python_sources(ROOT)
-    assert set(sources) == {'makimono_pyodide.py', 'ironlib/music_plan.py', 'ssislib/signal.py'}
+    assert set(sources) == {'makimono_pyodide.py', 'queryu.py', 'ssislib/signal.py'}
     for name, text in sources.items():
         (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
         (tmp_path / name).write_text(text, encoding='utf-8')
     asked = ("import sys, json; sys.path.insert(0, sys.argv[1]); import makimono_pyodide as room;"
-             " parts = room.invoke_json('ironlib.music_plan', 'song_arrangement', json.dumps({'args': ['A = I', 'A']}));"
-             " print(parts); print(room.invoke_json('ssislib.signal', 'chord_plan', json.dumps({'args': [json.loads(parts), 'B♭', 120]})));"
+             " rows = room.invoke_json('queryu', 'arrange_text', json.dumps({'args': ['A = I V\\nB = vi', 'B A']}));"
+             " print(rows); parts = [{'name': name, 'chords': chords} for name, *chords in json.loads(rows)];"
+             " print(room.invoke_json('ssislib.signal', 'chord_plan', json.dumps({'args': [parts, 'B♭', 120]})));"
              " print(room.invoke_json('ssislib.signal', 'note_plan', json.dumps({'args': ['C4 E♭4', 120, 8]})))")
     ran = subprocess.run([sys.executable, '-S', '-c', asked, str(tmp_path)], capture_output=True, text=True, timeout=120)
     parts, song, melody = map(json.loads, ran.stdout.splitlines())
-    assert parts == [{'name': 'A', 'chords': ['I']}] and song['notes'][0]['note'] == pytest.approx(440 * 2 ** (1 / 12))
+    assert parts == [['B', 'vi'], ['A', 'I', 'V']] and song['starts_us'] == [0, 750000]
+    assert song['notes'][3]['note'] == pytest.approx(440 * 2 ** (1 / 12))                  # A's I in B♭ starts on B♭4
     assert [(note['note'], note['start_us']) for note in melody] == [('C4', 0), ('Eb4', 250000)]
     assert 'import {createAudioPlayer} from "../vendor/pswb/js/studio-audio.js";' in player
     assert '<label hidden>🎛 音色 <select class="ui-input" id="song-voice"></select> <a href="https://github.com/nbrosowsky/tonejs-instruments"'.encode() in lab

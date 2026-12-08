@@ -36,7 +36,7 @@ class CompositionMountTests(unittest.TestCase):
         self.assertEqual(doc.count(b'id="song-timeline"'), 1)
         self.assertIn(b'id="song-timeline" hidden', doc)
         self.assertIn('pswb/js/media-timeline.js', music.audition_js('https://runtime.example/pyodide/'))
-        self.assertIn('python("ironlib.music_plan", "song_arrangement", ', music.audition_js('https://runtime.example/pyodide/'))
+        self.assertIn('python("queryu", "arrange_text", ', music.audition_js('https://runtime.example/pyodide/'))
         self.assertEqual(music.audition_js('https://runtime.example/pyodide/').count('createAudioPlayer('), 1)
         self.assertNotIn('requestAnimationFrame(', music.audition_js('https://runtime.example/pyodide/'))
         self.assertNotIn('detail.notes.map(', music.audition_js('https://runtime.example/pyodide/'))

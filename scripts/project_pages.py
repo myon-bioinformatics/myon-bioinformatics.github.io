@@ -77,7 +77,6 @@ PUBLIC_SOURCE_FILES = (
     'projects.json',
     'tools/vendor/lab/LICENSE',
     'tools/vendor/pswb/LICENSE',
-    'tools/vendor/ironmate/LICENSE',
     'vendor/xprobe-LICENSE',
 )
 

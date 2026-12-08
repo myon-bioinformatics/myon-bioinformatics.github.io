@@ -142,8 +142,8 @@ class ScriptsDescribeThemselves(unittest.TestCase):
         listed = subprocess.run(['git', 'ls-files', '--cached', '--', '*.js', '*.mjs', '*.cjs'], cwd=ROOT, capture_output=True, text=True)
         if listed.returncode:
             self.skipTest('needs the git checkout')
-        # None at all: the composer's song model is vendored Python too (Ironmate's arrangement, SSIS's score).
-        self.assertIn('vendor/ironmate/music_plan.py', fleet.check_lock(ROOT))
+        # None at all: the composer's song model is vendored Python too (QueRyu's row ordering, SSIS's score).
+        self.assertIn('vendor/queryu.py', fleet.check_lock(ROOT))
         self.assertEqual(listed.stdout.split(), [])
 
     def test_no_top_level_vendor_package_imports(self):

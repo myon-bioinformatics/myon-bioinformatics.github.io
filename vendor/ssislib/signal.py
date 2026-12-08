@@ -768,7 +768,7 @@ def note_plan(text, bpm=120, note_unit=8):
 def chord_plan(parts, key, bpm):
     """Chords named by degree, arpeggiated in a major key: ``{notes: [{note, start_us, duration_us}], starts_us}``.
 
-    ``parts`` is ``[{"chords": [...]}, ...]`` (other keys are ignored); a chord is a roman numeral ``I``…``VII``
+    ``parts`` is ``[{"chords": [...]}, ...]`` (other keys are ignored; 1…32 chords in all); a chord is a roman numeral ``I``…``VII``
     (major) or ``i``…``vii`` (minor), then optionally ``dim`` / ``°`` and ``7``. ``key`` is a key name
     (:func:`note_number`: ``C``, ``B♭``, ``F#`` …) and the chords sound from middle C upward. One chord tone lasts
     an eighth note at ``bpm`` (30…300), played for 85 % of it. ``note`` is the frequency in Hz; times are integer
@@ -782,6 +782,8 @@ def chord_plan(parts, key, bpm):
     except ValueError:
         raise ValueError(f"invalid key: {key}") from None
     _tempo(bpm)
+    if not 1 <= sum(len(part["chords"]) for part in parts) <= 32:
+        raise ValueError("provide 1..32 chords")
     scale, degrees = (0, 2, 4, 5, 7, 9, 11), ("I", "II", "III", "IV", "V", "VI", "VII")
     notes, starts_us = [], []
     duration_us = (25_500_000 + bpm // 2) // bpm

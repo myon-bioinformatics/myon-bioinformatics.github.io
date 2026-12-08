@@ -139,11 +139,11 @@
     {
       "repository": "myon-bioinformatics/SciSeqInfSuites",
       "ref": "main",
-      "commit": "10d9ec717dda1bbb6a203ae451796cfd307ba4ad",
+      "commit": "57af91a5f87103e121c76d2ec359c3e16bf99381",
       "source": "ssislib/signal.py",
       "destination": "vendor/ssislib/signal.py",
-      "blob_sha": "98b37c39e8edc1703924d79524ccd86333f88210",
-      "sha256": "bb03e4e2bb504fb41d0eb2bf9d9aa8d224331526f1e428e6fc99f40680aa95b6"
+      "blob_sha": "290d0f454c759ca2feb6c425338a517f4b909666",
+      "sha256": "07f695c13240a9e9d702bd82b0aa50eb8a43e0fadd4e242e5daeb1bff9ef7353"
     },
     {
       "repository": "myon-bioinformatics/SciSeqInfSuites",
@@ -164,20 +164,20 @@
       "sha256": "15f66204c4a6a1ce0c94f0ed4319ff9400f872e85fd32c95f21695c2f231af59"
     },
     {
-      "repository": "myon-bioinformatics/Ironmate",
+      "repository": "myon-bioinformatics/QueRyu",
       "ref": "main",
-      "commit": "19356fb77a84db6a600d0f64f10d4472b3eb92fc",
-      "source": "ironlib/music_plan.py",
-      "destination": "vendor/ironmate/music_plan.py",
-      "blob_sha": "54e34b4119f9f1e7d727687227162ea75e19273a",
-      "sha256": "7168bde03c6c3b33ff38e79b91cbdd624af5f970b0135f34859a6f918f5f1a0c"
+      "commit": "f6b53daf4b1a7fdd370ac25606cbd8df5b4255f2",
+      "source": "queryu.py",
+      "destination": "vendor/queryu.py",
+      "blob_sha": "3bb3549bbc612eeebee2a560a5979bcacb282be2",
+      "sha256": "9c1242064d11038f69a754d79710dbb0ac0fa38c2d22351a0a1228b673412a82"
     },
     {
-      "repository": "myon-bioinformatics/Ironmate",
+      "repository": "myon-bioinformatics/QueRyu",
       "ref": "main",
-      "commit": "19356fb77a84db6a600d0f64f10d4472b3eb92fc",
+      "commit": "f6b53daf4b1a7fdd370ac25606cbd8df5b4255f2",
       "source": "LICENSE",
-      "destination": "tools/vendor/ironmate/LICENSE",
+      "destination": "vendor/queryu-LICENSE",
       "blob_sha": "4ec4989b801bf1a3df6184d21f79e6e7ed5931f6",
       "sha256": "15f66204c4a6a1ce0c94f0ed4319ff9400f872e85fd32c95f21695c2f231af59"
     },

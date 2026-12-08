@@ -1,5 +1,5 @@
 """🎵 The music studio's composer: its editor and Tone.js player, mounted in the listen panel (tools/#listen, #composition).
-The song model is Python, run in the page (Pyodide): Ironmate's song_arrangement puts the parts in order, SciSeqInfSuites'
+The song model is Python, run in the page (Pyodide): QueRyu's arrange_text puts the parts in the song's order, SciSeqInfSuites'
 note_plan / chord_plan give the notes their pitch and time. Playback and timeline are PySaiyanWeBoo's; 🎛 the voices
 (〰️ … 🎸) are the ones MAKIMONO's Tone build registers (its receipt's ``voices``); the 🎼 sampled ones play recordings
 MAKIMONO adopts (CC BY 3.0 edits of CC0 / unrestricted originals: the © beside the select credits their source; each
@@ -46,11 +46,11 @@ EDITOR_HTML = """<section id="composition" class="ui-panel" data-music-editor da
 </section>"""
 
 def python_sources(root: Path) -> dict[str, str]:
-    """🐍 What the composer's Pyodide room loads (``tools/listen/python.json``): MAKIMONO's room module, Ironmate's
-    arrangement and SSIS's note arithmetic, each as vendored."""
+    """🐍 What the composer's Pyodide room loads (``tools/listen/python.json``): MAKIMONO's room module, QueRyu's row
+    ordering and SSIS's note arithmetic, each as vendored."""
     from importlib.resources import files
     return {"makimono_pyodide.py": files("pswlib").joinpath("makimono_pyodide.py").read_text(encoding="utf-8"),
-            "ironlib/music_plan.py": (root / "vendor/ironmate/music_plan.py").read_text(encoding="utf-8"),
+            "queryu.py": (root / "vendor/queryu.py").read_text(encoding="utf-8"),
             "ssislib/signal.py": (root / "vendor/ssislib/signal.py").read_text(encoding="utf-8")}
 
 
@@ -136,8 +136,8 @@ document.getElementById("song-audio").hidden = false;
 const editor = document.querySelector("[data-music-editor]");
 if (editor) {
   const $ = id => document.getElementById(id);
-  // 🐍 The song model is Python (MAKIMONO's Pyodide room): Ironmate puts the parts in order, SSIS gives notes their pitch
-  // and time. The room boots when the editor is first touched, so a play press seldom waits for it.
+  // 🐍 The song model is Python (MAKIMONO's Pyodide room): QueRyu puts the parts in the song's order, SSIS gives notes
+  // their pitch and time. The room boots when the editor is first touched, so a play press seldom waits for it.
   const room = pythonRoom({runtime: PYODIDE, sources: new URL("./python.json", import.meta.url).href, module: "makimono_pyodide"});
   let booted, turn = 0;
   const boot = () => booted ??= room.boot().catch(error => { booted = undefined; throw error; });
@@ -174,8 +174,9 @@ if (editor) {
     setCurrentItem(songSections, null);
     try {
       $("song-status").textContent = "⏳ 🐍";
-      const parts = await python("ironlib.music_plan", "song_arrangement", $("song-parts").value, $("song-order").value);
+      const rows = await python("queryu", "arrange_text", $("song-parts").value, $("song-order").value);
       if (mine !== turn) return null;
+      const parts = rows.map(([name, ...chords]) => ({name, chords}));   // a row: the part's name, then its chords
       songSections.replaceChildren(...parts.map(({name}) => {
         const item = document.createElement("li");
         item.textContent = name;
@@ -188,7 +189,7 @@ if (editor) {
       if (mine !== turn) return null;
       songSections.replaceChildren();
       $("song-progression").value = "";
-      $("song-status").textContent = say(err, "");
+      $("song-status").textContent = say(err, "パートと曲順を確認してください。");
       return null;
     }
   }
@@ -222,7 +223,7 @@ if (editor) {
 
 def attach_music_view(panels):
     """Mount the composer in the music view (``tools/#listen``); False when that view is not staged or the composer is already
-    there. No other tool's page is read: the model comes from Ironmate and SSIS, the player from PySaiyanWeBoo."""
+    there. No other tool's page is read: the model comes from QueRyu and SSIS, the player from PySaiyanWeBoo."""
     music = "tools/#listen"
     lab, owner = panels.get(music, (None, None))
     # The original listen panel remains after mounting; use the mounted editor as the repeat-call guard.
@@ -243,7 +244,7 @@ def publish(site):
         print("⏸ 🎵 the composer is not staged (no listen panel in this build)")
         return False
     required = (PLAYER, "tools/vendor/pswb/js/studio-audio.js", "tools/vendor/pswb/js/media-timeline.js",
-                "tools/listen/python.json", "tools/vendor/ironmate/LICENSE",
+                "tools/listen/python.json",
                 "tools/vendor/guitar-acoustic.LICENSE.txt")   # 🎸 the recordings' licence (CC BY 3.0) travels with them
     for asset in required:
         if not (site / asset).is_file():
