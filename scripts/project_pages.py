@@ -1344,7 +1344,7 @@ def record_map(output: Path, root: Path = ROOT, *, head=_ls_remote, raw=_raw, op
             import gh_identity
             nagoya = adapter.provider(root, 'NagoyAction', 'nagoyaction.py')
             xprobe = adapter.provider(root, 'xprobe', 'xprobe.py')
-            timing = adapter.provider(root, 'myon-bioinformatics', 'fleet_records.py')
+            timing = adapter.provider(root, 'myon-bioinformatics', 'tools/fleet_records.py')
             operational = adapter.collect(commits, tree=_tree, raw=raw, nagoya=nagoya,
                                           load_yaml=xprobe.load_yaml, ontology=ontology, gh=gh_identity,
                                           timing=timing, provider_root=root)
