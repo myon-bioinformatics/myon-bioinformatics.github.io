@@ -491,13 +491,6 @@ const renderDeposited = report => {
 const atomDescription = atom => `モデル ${atom.model} / ${atom.chain || "–"}鎖 ${atom.residue}${atom.residue_id} / ${atom.element} ${atom.name}${atom.altloc ? " (" + atom.altloc + ")" : ""} #${atom.id} · (${[atom.x, atom.y, atom.z].join(", ")}) Å`;
 const renderRelationships = pairs => {
   const labels = Object.fromEntries(input.labels.map(([key, name]) => [key, name]));
-  const rows = pairs.map(pair => {
-    const row = document.createElement("li");
-    const names = pair.labels.filter(key => key !== "geometry-contact").map(key => labels[key] || key);
-    row.textContent = pair.ends.map(atomDescription).join(" ↔ ") + ` ｜ ${pair.distance_angstrom} Å ｜ ${names.join(" · ") || "近接"}`;
-    return row;
-  });
-  $("relationship-list").replaceChildren(...rows);
   $("relationship-count").textContent = `原子間の関係（候補） · ${pairs.length} 件`;
   const specific = new Set(["hydrogen-bond-candidate", "salt-bridge-candidate",
                             "disulfide-candidate", "metal-contact"]);
@@ -604,7 +597,6 @@ async function show(text, format, name, pdbId = null) {
   $("links").setAttribute("aria-pressed", "false");
   $("figures").replaceChildren();
   $("relationships").hidden = true;
-  $("relationship-list").replaceChildren();
   $("candidate-list").replaceChildren();
   $("other-contact-list").replaceChildren();
   $("candidate-count").textContent = "種類別の推定候補";
@@ -709,7 +701,7 @@ MOLECULE_CSS = ('#molecule-view{position:relative;width:100%;height:min(64vh,480
                 '.molecule-bar input[type=text]{width:8em}'
                 '#molecule-figures{display:grid;gap:8px}#molecule-figures svg{width:100%;height:auto;max-width:640px;color:inherit}'
                 '#molecule-figures rect.point{cursor:pointer}'
-                '#molecule-relationship-list,#molecule-candidate-list,#molecule-other-contact-list{overflow-wrap:anywhere}' 
+                '#molecule-candidate-list,#molecule-other-contact-list{overflow-wrap:anywhere}' 
                 '#molecule-official-links{display:flex;flex-wrap:wrap;gap:8px 16px}'
                 '#molecule-deposited-list{overflow-wrap:anywhere}'
                 '#molecule-deposited-list li{margin-block:8px;padding-block:4px;border-block-end:1px solid var(--ui-border,#8888)}'
@@ -774,12 +766,11 @@ def molecule_panel(ui) -> dict[str, str]:
             '<div id="molecule-figures"></div>'
             '<details id="molecule-relationships" hidden><summary id="molecule-relationship-count">原子間の関係（候補）</summary>'
             '<p class="ui-muted">SSIS の原本座標・候補の最短300件まで。表示モデルに限らず、結合の証明ではない。</p>'
-            '<ol id="molecule-relationship-list"></ol></details>'
             '<section aria-label="接触の分類"><h3 id="molecule-candidate-count">種類別の推定候補</h3>'
             '<p class="ui-muted">塩橋・S–S・水素結合・金属接触はSSISの距離等による候補で、確定した結合ではありません。'
             'グラフで種類を選ぶと、その分類の原子対を再取得します。座標と距離の単位はÅです。</p>'
             '<ol id="molecule-candidate-list"></ol><h3 id="molecule-other-contact-count">その他の接触</h3>'
-            '<ol id="molecule-other-contact-list"></ol></section></section>'
+            '<ol id="molecule-other-contact-list"></ol></section></details></section>'
             '<noscript><p>3D 表示には JavaScript が必要です。</p></noscript></main>')
     source = entry('./vendor/3dmol.mjs', MOLECULE_SCRIPT, data={
         'formats': MOLECULE_FORMATS, 'labels': MOLECULE_LABELS, 'measured': ['pdb', 'cif'], 'pyodide': _chat().RUNTIME['pyodide'],
