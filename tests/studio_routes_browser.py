@@ -846,9 +846,10 @@ def test_tone_composer_preserves_note_gates_rests_and_audio_clock():
         # recordings beside the module (loaded before the first note), and sounds.
         voice = editor.locator("#song-voice")
         expect(voice).to_be_visible()
-        assert voice.locator("option").evaluate_all("nodes => nodes.map(n => [n.value, n.textContent])") == [
-            ["sine", "〰️ sine"], ["triangle", "🔺 triangle"], ["square", "🟥 square"], ["sawtooth", "🪚 sawtooth"],
-            ["guitar", "🎸 guitar"]]
+        offered = voice.locator("option").evaluate_all("nodes => nodes.map(n => [n.value, n.textContent])")
+        assert offered[:5] == [["sine", "〰️ sine"], ["triangle", "🔺 triangle"], ["square", "🟥 square"],
+                               ["sawtooth", "🪚 sawtooth"], ["guitar", "🎸 guitar"]]
+        assert ["piano", "🎹 piano"] in offered and len(offered) >= 18      # 🎼 whatever MAKIMONO registers
         page.evaluate("""async () => {
           const tone = await import('/tools/vendor/tone-studio.min.js'), o = audioTiming;
           o.plucks = [];
