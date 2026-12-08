@@ -368,7 +368,7 @@ def open_front(page, site, config_mode="modern"):
     return page.locator("body").get_attribute("data-view-mode")
 
 
-MODE, COLOURS = '[data-chrome-choice="mode"]', "[data-ui-theme-switch]"   # ⚙️ 🧾 the display mode, 🎨 the colours (the site chrome's)
+MODE, COLOURS = '[data-chrome-choice="mode"]', "[data-ui-theme-switch]"   # ⚙️ 🎛️ the display mode, 🎨 the colours (the site chrome's)
 
 
 def choose(page, control, value):

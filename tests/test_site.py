@@ -272,6 +272,38 @@ def test_a_tools_card_shows_its_moving_sample_and_the_picture_opens_the_tool(tmp
     assert page.count('<img src="./media/pages/tools/') == 1 and '<img src="./media/pages/tools/gif.gif"' in page
 
 
+def test_tool_route_emoji_are_unique_and_round_trip_without_browser():
+    import pysaiyanweboo as ui
+
+    front = _front()
+    places = PAGES.tools_places('./')
+    doors = {door['href']: door for door in PAGES.front_doors()}
+    pages = [{'emoji': '🏠', 'href': './index.html#tools'}]
+    for place in places:
+        emoji = place['label'].partition(' ')[0]
+        assert ui.emoji_key(doors[place['href']]['emoji']) == ui.emoji_key(emoji), place
+        pages.append({'emoji': emoji, 'href': place['href']})
+
+    # A route is named by one normalized emoji, not a generic external-link icon.
+    # Repeated decoration or the same destination elsewhere is not a new route.
+    settings = ui.chrome_rows_of(front.rows(ui))['settings']
+    marks = [page['emoji'] for page in pages]
+    marks += list(front.LINKS)
+    marks += [row['label'].partition(' ')[0] for menu in front.LINKS.values() for row in menu['links']]
+    marks += [row['label'].partition(' ')[0] for row in settings]
+    keys = [ui.emoji_key(mark) for mark in marks]
+    assert len(keys) == len(set(keys)), {key: [mark for mark in marks if ui.emoji_key(mark) == key]
+                                        for key in keys if keys.count(key) > 1}
+    for target in pages[1:]:
+        emoji = ui.emoji_key(target['emoji'])
+        assert ui.emoji_path(f'🏠 ↔ {emoji}', pages) == [pages[0]['href'], target['href'], pages[0]['href']]
+    # The two representations of Osaka's public route and its standalone city agree.
+    shell = PAGES.load_module('world_shell', 'scripts/world_shell.py')
+    tools = PAGES._world().EXAMPLES['cities']['tools']
+    assert [ui.emoji_key(mark) for mark, tool in tools.items() if tool.get('floor') == 'osaka'] == [
+        ui.emoji_key(shell.SPACES['osaka'][1].partition(' ')[0])]
+
+
 def test_flow_lab_shows_every_ffss_scene_and_every_dragowing_figure(tmp_path):
     """🌊 collect_flow keeps every demo FFSS lists (whose GIF was made) and every figure; render_flow puts each figure
     with its scene and the rest after the scenes, so nothing that was made is left out."""
@@ -1270,7 +1302,7 @@ def test_front_page_ai_highlight_templates_have_the_same_slots_in_every_notation
 
 
 def test_front_page_offers_the_shared_colour_themes_and_embeds_no_unsafe_json():
-    """⚙️ holds both: 🎨 the site's colours (the chrome's, so tools/ shares the choice) and 🧾 this page's display mode; the header has neither."""
+    """⚙️ holds both: 🎨 the site's colours (the chrome's, so tools/ shares the choice) and 🎛️ this page's display mode; the header has neither."""
     front = _front()
     ui = pytest.importorskip('pysaiyanweboo')
     page = PAGES.render_front()['index.html'].decode('utf-8')
@@ -2952,7 +2984,7 @@ def test_each_panel_brings_the_rows_it_declares_to_the_screens_header():
     assert '<template data-chrome-view="app" data-replaces="#studio-head">' in shell and 'data-chrome-view="a"' not in shell
     assert shell.index('<template data-chrome-view="app"') < shell.index('<section id="app"')               # the header's, not the panel's
     assert "document.dispatchEvent(new CustomEvent('ui-chrome-view',{detail:{name:view.id,root:frame?frame.contentDocument:view}}))" in shell   # PySaiyanWeBoo views
-    front = PAGES.render_front()['index.html'].decode('utf-8')                                              # 🧾 the front page declares its own
+    front = PAGES.render_front()['index.html'].decode('utf-8')                                              # 🎛️ the front page declares its own
     assert ui.chrome_rows_of(_front().document())['settings'][0]['key'] == 'mode' and front.count('data-chrome-choice="mode"') >= 1
 
 

@@ -3,7 +3,7 @@
 ``document()`` returns the one page that ``scripts/project_pages.py`` writes at build time. Everything a visitor reads is
 made here from ``profile.json``, ``api/repos.json`` and ``projects.json``: the page shell, the 🧰 Tools cards
 (``PORTAL``), and the profile and projects in each notation (cards, XML-like, JSON, Markdown). The colour themes are
-PySaiyanWeBoo's palettes, picked in the site chrome's ⚙️ 🎨, beside 🧾 the display mode (the row the page declares: ``rows()``). The page script only switches between what Python built, filters projects and fills the AI
+PySaiyanWeBoo's palettes, picked in the site chrome's ⚙️ 🎨, beside 🎛️ the display mode (the row the page declares: ``rows()``). The page script only switches between what Python built, filters projects and fills the AI
 highlight slots with what the public GitHub API returns in the browser.
 """
 import html
@@ -436,11 +436,11 @@ def documents_html(root: Path, documents) -> str:
 
 
 def rows(ui) -> str:
-    """⚙️ What this page asks the site's header for (PySaiyanWeBoo ``chrome_rows_script``; the header places it on its own): 🧾 the
+    """⚙️ What this page asks the site's header for (PySaiyanWeBoo ``chrome_rows_script``; the header places it on its own): 🎛️ the
     notation the profile and projects are shown in, beside 🌐 and 🎨, its name in 🌐's languages."""
     names = ('Modern', 'XML-like', 'JSON', 'Markdown', 'GitHub-like')
     return ui.chrome_rows_script({
-        'settings': [{'label': '🧾 Display mode', 'key': 'mode', 'options': [{'label': label, 'value': mode} for mode, label in zip(MODES, names)]}],
+        'settings': [{'label': '🎛️ Display mode', 'key': 'mode', 'options': [{'label': label, 'value': mode} for mode, label in zip(MODES, names)]}],
         'words': {'表示形式': ['Display mode', "Mode d'affichage", 'Modo de visualización', 'Modo de exibição', 'وضع العرض', '显示模式',
                               'Режим отображения', 'Mode tampilan', 'Anzeigemodus', 'Hali ya kuonyesha']}})
 
@@ -1264,7 +1264,7 @@ function applyViewMode(mode) {
   // 🎨 is ⚙️'s (PySaiyanWeBoo's bindTheme: one choice for every page of the site, so tools/ has it too); "this page's own" is the
   // display mode's look, which PySaiyanWeBoo's pageTheme tells it.
   pageTheme(normalized === 'modern' || normalized === 'github-like' ? normalized : 'plain');
-  const choice = document.querySelector('[data-chrome-choice="mode"]');   // ⚙️ 🧾 says the mode in effect
+  const choice = document.querySelector('[data-chrome-choice="mode"]');   // ⚙️ 🎛️ says the mode in effect
   if (choice && choice.value !== normalized) choice.value = normalized;
   renderPortfolio();
 }
@@ -1443,7 +1443,7 @@ function bindControls() {
     if (topic) setTagFilter(topic.dataset.topic);
     else if (copy) void copyUrl(copy);
   });
-  document.addEventListener('ui-chrome-action', (event) => {              // ⚙️ 🧾: the chrome tells the mode picked
+  document.addEventListener('ui-chrome-action', (event) => {              // ⚙️ 🎛️: the chrome tells the mode picked
     if (event.detail.key !== 'mode') return;
     const nextMode = normalizeViewMode(event.detail.value);
     applyViewMode(nextMode);
