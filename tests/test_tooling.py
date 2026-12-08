@@ -363,6 +363,23 @@ print(json.dumps({'report': report, 'figures': figures, 'bins': bins}))
     assert [[atom[axis] for axis in 'xyz'] for atom in hit['atom_references'].values()] == [[0.0, 0.0, 0.0], [3.0, 0.0, 0.0]]
     assert empty['listed_bin'] == [0.5, 0.6] and empty['listed_contacts'] == 0 and empty['atom_references'] == {}
     assert 'data-point="30"' in doc['figures'][0]
+    # Preserve the main branch's intersection of distance and contact kind.
+    mixed = ('ATOM      1  NZ  LYS A   1       0.000   0.000   0.000  1.00  0.00           N  \\n'
+             'ATOM      2  OD1 ASP B   2       3.000   0.000   0.000  1.00  0.00           O  \\n'
+             'ATOM      3  CB  ALA A   3       0.000   3.050   0.000  1.00  0.00           C  \\n')
+    filters = """import json,sys
+sys.path.insert(0,sys.argv[1])
+from makimono_pyodide import invoke_json
+for kwargs in ({'bin_index':30},{'bin_index':30,'labels':['salt-bridge-candidate']},{'labels':['salt-bridge-candidate']},{'bin_index':5}):
+    kwargs.update(format='pdb',distance_bin=0.1,top=300)
+    print(invoke_json('ssislib.structure_tools','geometry',json.dumps({'args':[sys.argv[2]],'kwargs':kwargs})))
+"""
+    result = subprocess.run([sys.executable, '-S', '-c', filters, str(tmp_path), mixed], capture_output=True, text=True, timeout=120)
+    assert result.returncode == 0, result.stderr
+    both, intersection, label, empty = map(json.loads, result.stdout.splitlines())
+    assert [item['listed_contacts'] for item in (both,intersection,label,empty)] == [2,1,1,0]
+    assert [len(item['atom_references']) for item in (both,intersection,label,empty)] == [3,2,2,0]
+
     for text, fmt, message in ((pdb, 'xyz', 'format must be cif or pdb'), (pdb.replace('C  \n', '   \n', 1), 'pdb', 'explicit element')):
         failed = run(text, fmt)
         assert failed.returncode != 0 and message in failed.stderr

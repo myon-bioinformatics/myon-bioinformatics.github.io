@@ -390,18 +390,53 @@ MOLECULE_LABELS = (('geometry-contact', '📏 すべて', None), ('hydrogen-bond
 MOLECULE_SCRIPT = """
 const $ = id => document.getElementById("molecule-" + id);
 const view = $("view"), status = $("status");
-let viewer = null, spinning = false, shown = null, room = null, links = [], linked = false, glow = [], picked = null;
+let viewer = null, spinning = false, shown = null, room = null, links = [], linked = false, glow = [];
+let bin = null, kind = null, kinds = [];
 const colors = Object.fromEntries(input.labels.filter(row => row[2]).map(([key, , color]) => [key, color]));
 const overlay = Object.keys(colors);
 const invoke = async (module, name, args, kwargs = {}) =>
   JSON.parse(await room.call("invoke_json", [module, name, JSON.stringify({args, kwargs})]));
-
 const say = text => { status.textContent = text; };
 const tell = text => { $("measured").textContent = text; };
 const style = () => {
   const color = {colorscheme: $("color").value === "chain" ? "chain" : "Jmol"};
   return {stick: {stick: {...color, radius: 0.15}}, sphere: {sphere: {...color, scale: 0.9}},
           line: {line: {...color}}, ballstick: {stick: {...color, radius: 0.12}, sphere: {...color, scale: 0.25}}}[$("style").value];
+};
+const composition = (atoms, getColorFromStyle) => {
+  const counts = new Map();
+  for (const atom of atoms) {
+    const symbol = String(atom.elem ?? "").trim().toUpperCase() || "?";
+    if (!counts.has(symbol)) counts.set(symbol, {
+      count: 0, color: "#" + getColorFromStyle(atom, {colorscheme: "Jmol"}).getHex().toString(16).padStart(6, "0")
+    });
+    counts.get(symbol).count++;
+  }
+  const items = [...counts].sort(([a], [b]) => a.localeCompare(b));
+  const bar = $("element-bar"), list = $("elements");
+  bar.replaceChildren();
+  list.replaceChildren();
+  for (const [symbol, {count, color}] of items) {
+    const segment = document.createElement("span");
+    segment.style.backgroundColor = color;
+    segment.style.flexGrow = String(count);
+    bar.append(segment);
+    const row = document.createElement("li");
+    row.dataset.element = symbol;
+    row.dataset.count = String(count);
+    const chip = document.createElement("span");
+    chip.className = "molecule-swatch";
+    chip.style.backgroundColor = color;
+    chip.setAttribute("aria-hidden", "true");
+    const label = document.createElement("span");
+    label.textContent = symbol.length === 2 ? symbol[0] + symbol[1].toLowerCase() : symbol;
+    const value = document.createElement("span");
+    value.textContent = `${count} 原子 · ${(100 * count / atoms.length).toFixed(2)}%`;
+    row.append(chip, label, value);
+    list.append(row);
+  }
+  $("composition").hidden = !atoms.length;
+  $("element-total").textContent = `表示モデル · ${atoms.length} 原子（Jmol 元素色）`;
 };
 const paint = () => { if (viewer) { viewer.setStyle({}, style()); viewer.render(); } };
 const draw = () => {                                     // 🔗 SSIS's candidates (dashed, 🏷️ colours) and 🎯 the picked bin's atoms
@@ -416,50 +451,68 @@ const draw = () => {                                     // 🔗 SSIS's candidat
   viewer.render();
 };
 const link = on => { linked = on; draw(); };
-const bars = () => $("figures").firstElementChild?.querySelectorAll("rect.point") ?? [];
-const pick = bar => {                                    // 🎯 a 📏 bar: light up the atoms of the contacts it counted
-  const index = bar === picked ? null : Number(bar.dataset.point), mine = shown;
-  for (const each of bars()) { each.removeAttribute("stroke"); each.setAttribute("aria-pressed", "false"); }
-  picked = index === null ? null : bar;
+const marks = n => $("figures").children[n]?.querySelectorAll("rect.point") ?? [];   // 0: 📏 bins · 1: 🏷️ kinds
+const light = () => {                     // 🎯 a 📏 bin and/or a 🏷️ kind: light up the atoms of the contacts in both
+  const chosen = [bin, kind === null ? null : kinds.findIndex(([key]) => key === kind)];
+  chosen.forEach((point, n) => {
+    for (const each of marks(n)) {
+      const on = Number(each.dataset.point) === point;
+      if (on) { each.setAttribute("stroke", "currentColor"); each.setAttribute("stroke-width", "2"); }
+      else each.removeAttribute("stroke");
+      each.setAttribute("aria-pressed", String(on));
+    }
+  });
   glow = [];
-  if (index === null) { $("picked").textContent = ""; draw(); return; }
-  bar.setAttribute("stroke", "currentColor");
-  bar.setAttribute("stroke-width", "2");
-  bar.setAttribute("aria-pressed", "true");
+  if (bin === null && kind === null) { $("picked").textContent = ""; draw(); return; }
+  const mine = shown, ask = {...(bin === null ? {} : {bin_index: bin}), ...(kind === null ? {} : {label: kind})};
   $("picked").textContent = "⏳ 🎯";
   draw();
-  room.boot().then(() => {
-    if (shown !== mine || picked !== bar) return null;
-    return invoke("ssislib.structure_tools", "geometry", [mine.text],
-                  {format: mine.format, distance_bin: 0.1, bin_index: index, top: 300});
+  invoke("ssislib.structure_tools", "geometry", [mine.text], {
+    format: mine.format, distance_bin: 0.1, top: 300,
+    ...(bin === null ? {} : {bin_index: bin}), ...(kind === null ? {} : {labels: [kind]})
   }).then(report => {
-    if (!report || shown !== mine || picked !== bar) return;
-    const {listed_bin: [low, high], listed_contacts: contacts} = report;
+    if (shown !== mine || ask.bin_index !== (bin ?? undefined) || ask.label !== (kind ?? undefined)) return;
+    const {listed_bin: range, listed_contacts: contacts} = report;
     const listed = report.contacts.length;
-    glow = Object.values(report.atom_references).map(atom => [atom.x, atom.y, atom.z]);
-    $("picked").textContent = `🎯 ${low}–${high} Å · ${contacts} 接触` + (listed < contacts ? `（最短 ${listed}）` : "")
-      + ` · ⚛️ ${glow.length} 原子`;
+    const atoms = Object.values(report.atom_references).map(atom => [atom.x, atom.y, atom.z]);
+    glow = atoms;
+    $("picked").textContent = "🎯 " + [range && `${range[0]}–${range[1]} Å`, kind && kinds.find(([key]) => key === kind)[1],
+      `${contacts} 接触` + (listed < contacts ? `（最短 ${listed}）` : ""), `⚛️ ${atoms.length} 原子`].filter(Boolean).join(" · ");
     draw();
   }).catch(error => {
-    if (shown === mine && picked === bar) $("picked").textContent = "⚠️ " + (error && error.message || error);
+    if (shown === mine && ask.bin_index === (bin ?? undefined) && ask.label === (kind ?? undefined))
+      $("picked").textContent = "⚠️ " + (error && error.message || error);
   });
+};
+const pick = mark => {                    // pressing the chosen bar again lets it go
+  const point = Number(mark.dataset.point);
+  if ([...marks(0)].includes(mark)) bin = bin === point ? null : point;
+  else kind = kind === kinds[point][0] ? null : kinds[point][0];
+  light();
 };
 async function show(text, format, name) {
   say("⏳ " + name);
-  const {createViewer} = await load();
+  const {createViewer, getColorFromStyle} = await load();
   viewer ??= createViewer(view, {backgroundColor: "white", backgroundAlpha: 0});
   viewer.clear();
+  shown = null;
+  $("composition").hidden = true;
+  $("element-bar").replaceChildren();
+  $("elements").replaceChildren();
+  $("measure").disabled = true;
   const atoms = viewer.addModel(text, format).selectedAtoms({});
   if (!atoms.length) throw Error("原子がありません");
   paint();
   viewer.zoomTo();
   viewer.render();
   view.dataset.atoms = String(atoms.length);
+  composition(atoms, getColorFromStyle);
   say(`⚛️ ${name} · ${atoms.length} 原子 · 🧬 ${new Set(atoms.map(a => a.chain)).size} 鎖`);
   shown = {text, format, name};
   links = [];
   glow = [];
-  picked = null;
+  bin = kind = null;
+  kinds = [];
   linked = false;
   $("picked").textContent = "";
   view.dataset.links = "0";
@@ -504,15 +557,18 @@ $("measure").addEventListener("click", () => {
                                  [{schema, contact_count, distance_histogram, contact_types}, input.labels]);
     if (shown !== mine) return;
     $("figures").innerHTML = figures.join("");
-    for (const bar of bars()) {
-      bar.setAttribute("tabindex", "0");
-      bar.setAttribute("role", "button");
-      bar.setAttribute("aria-pressed", "false");
-      bar.setAttribute("aria-label", `🎯 ${bar.dataset.point / 10} Å〜`);
-    }
+    kinds = input.labels.filter(([key]) => contact_types[key]).map(([key, name]) => [key, name]);
+    [0, 1].forEach(n => {
+      for (const each of marks(n)) {
+        each.setAttribute("tabindex", "0");
+        each.setAttribute("role", "button");
+        each.setAttribute("aria-pressed", "false");
+        each.setAttribute("aria-label", n ? kinds[each.dataset.point][1] : `🎯 ${each.dataset.point / 10} Å〜`);
+      }
+    });
     glow = [];
-    picked = null;
-    $("picked").textContent = "🎯 📏 の棒を押すと、その距離の原子が光る";
+    bin = kind = null;
+    $("picked").textContent = "🎯 📏 の棒で距離、🏷️ の棒で種類を選ぶと、その原子が光る（両方なら両方に当てはまるもの）";
     links = report.contacts.map(contact => ({
       kind: overlay.find(key => contact.labels.includes(key)),
       ends: contact.atoms.map(i => "xyz".split("").map(axis => report.atom_references[String(i)][axis]))
@@ -530,10 +586,10 @@ $("measure").addEventListener("click", () => {
   });
 });
 $("links").addEventListener("click", () => link($("links").getAttribute("aria-pressed") !== "true"));
-const bar = event => [...bars()].find(each => each === event.target);
-$("figures").addEventListener("click", event => { const hit = bar(event); if (hit) pick(hit); });
+const mark = event => [...marks(0), ...marks(1)].find(each => each === event.target);
+$("figures").addEventListener("click", event => { const hit = mark(event); if (hit) pick(hit); });
 $("figures").addEventListener("keydown", event => {
-  const hit = bar(event);
+  const hit = mark(event);
   if (hit && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); pick(hit); }
 });
 $("style").addEventListener("change", paint);
@@ -555,7 +611,13 @@ MOLECULE_CSS = ('#molecule-view{position:relative;width:100%;height:min(64vh,480
                 '.molecule-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}'
                 '.molecule-bar input[type=text]{width:8em}'
                 '#molecule-figures{display:grid;gap:8px}#molecule-figures svg{width:100%;height:auto;max-width:640px;color:inherit}'
-                '#molecule-figures svg:first-child rect.point{cursor:pointer}')
+                '#molecule-figures rect.point{cursor:pointer}'
+                '#molecule-element-bar{display:flex;height:12px;border:1px solid var(--ui-border,#888);border-radius:6px;overflow:hidden}'
+                '#molecule-element-bar span{flex-basis:0;min-width:0}'
+                '#molecule-elements{list-style:none;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:4px 12px}'
+                '#molecule-elements li{display:flex;align-items:center;gap:8px;min-width:0}'
+                '#molecule-elements li span:last-child{margin-inline-start:auto;font-variant-numeric:tabular-nums}'
+                '.molecule-swatch{width:14px;height:14px;flex:none;border:1px solid #888;border-radius:50%}')
 
 
 def molecule_python_sources(root: Path = ROOT) -> dict[str, str]:
@@ -580,7 +642,7 @@ def molecule_panel(ui) -> dict[str, str]:
             '<button type="button" class="ui-button" id="molecule-fetch">⬇️ RCSB</button>'
             '<select id="molecule-style" aria-label="表示"><option value="ballstick">🍡 球棒</option>'   # 🍡 first: atoms without bonds still show
             '<option value="stick">🦯 棒</option><option value="sphere">⚪ 球</option><option value="line">〰️ 線</option></select>'
-            '<select id="molecule-color" aria-label="色"><option value="chain">🧬 鎖</option><option value="element">⚛️ 元素</option></select>'
+            '<select id="molecule-color" aria-label="色"><option value="element">⚛️ 元素</option><option value="chain">🧬 鎖</option></select>'
             '<button type="button" class="ui-button" id="molecule-spin" aria-pressed="false" aria-label="回転">🔄</button>'
             '<button type="button" class="ui-button" id="molecule-png">📷 PNG</button>'
             '<button type="button" class="ui-button" id="molecule-measure" disabled>📏 計測</button>'
@@ -588,6 +650,10 @@ def molecule_panel(ui) -> dict[str, str]:
             ' aria-label="候補線（🔗 水素結合 ⚡ 塩橋 🟡 S–S 🧲 金属）">🔗</button></div>'
             '<p id="molecule-status" class="ui-muted" role="status">📂 PDB・mmCIF・SDF・MOL2・XYZ か 🔎 PDB ID（📂 は端末の外へ出ない）</p>'
             '<div id="molecule-view" role="img" aria-label="分子の 3D 表示"></div>'
+            '<section id="molecule-composition" aria-label="構成元素" hidden><h2>⚛️ 構成元素</h2>'
+            '<p id="molecule-element-total" class="ui-muted"></p>'
+            '<div id="molecule-element-bar" aria-hidden="true"></div><ul id="molecule-elements"></ul>'
+            '<p class="ui-muted">表示モデルの原子数による割合（未表示・未記録の原子は含まない）。鎖色の場合も凡例は元素色。</p></section>'
             '<section aria-label="📏 計測（SSIS · DRAgoWing）"><p id="molecule-measured" class="ui-muted" role="status"></p>'
             '<p id="molecule-picked" class="ui-muted" role="status"></p>'
             '<div id="molecule-figures"></div></section>'

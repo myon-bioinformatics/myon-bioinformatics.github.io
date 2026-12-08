@@ -638,10 +638,23 @@ def test_molecule_viewer_loads_3dmol_on_demand_and_turns_the_atoms(playwright, w
         page.locator("#molecule-fetch").click()
         expect(status).to_contain_text("⚠️ PDB ID")
         assert not modules
-        pdb = (b"ATOM      1  NZ  LYS A   1       0.000   1.250   2.500  1.00  0.00           N  \n"   # ⚡ a salt-bridge pair
-               b"ATOM      2  OD1 ASP B   2       3.000   1.250   2.500  1.00  0.00           O  \nEND\n")
-        page.locator("#molecule-file").set_input_files(files=[{"name": "two.pdb", "mimeType": "chemical/x-pdb", "buffer": pdb}])
-        expect(status).to_have_text("⚛️ two.pdb · 2 原子 · 🧬 2 鎖")
+        pdb = (b"ATOM      1  NZ  LYS A   1       0.000   1.250   2.500  1.00  0.00           N  \n"   # ⚡ a salt-bridge pair (3.00 Å)
+               b"ATOM      2  OD1 ASP B   2       3.000   1.250   2.500  1.00  0.00           O  \n"   # and, in the same 3.0–3.1 Å bin,
+               b"ATOM      3  CB  ALA A   3       0.000   4.300   2.500  1.00  0.00           C  \nEND\n")   # a plain contact (3.05 Å)
+        page.locator("#molecule-file").set_input_files(files=[{"name": "salt.pdb", "mimeType": "chemical/x-pdb", "buffer": pdb}])
+        expect(status).to_have_text("⚛️ salt.pdb · 3 原子 · 🧬 2 鎖")
+        expect(page.locator("#molecule-color")).to_have_value("element")
+        expect(page.locator("#molecule-element-total")).to_contain_text("3 原子")
+        elements = page.locator("#molecule-elements li")
+        expect(elements).to_have_count(3)
+        assert elements.evaluate_all("rows => Object.fromEntries(rows.map(row => [row.dataset.element, Number(row.dataset.count)]))") == {"C": 1, "N": 1, "O": 1}
+        assert elements.evaluate_all("rows => rows.map(row => row.querySelector('.molecule-swatch').style.backgroundColor)") == ["rgb(144, 144, 144)", "rgb(48, 80, 248)", "rgb(255, 13, 13)"]
+        expect(elements.first).to_contain_text("33.33%")
+        assert page.locator("#molecule-element-bar").locator("span").count() == 3
+        for scheme in ("light", "dark"):
+            page.emulate_media(color_scheme=scheme)
+            assert page.evaluate("document.documentElement.scrollWidth === document.documentElement.clientWidth")
+            assert elements.evaluate_all("rows => rows.every(row => row.getBoundingClientRect().width > 0 && row.scrollWidth <= row.clientWidth)")
         canvas = page.locator("#molecule-view canvas")
         expect(canvas).to_be_visible()
         box = canvas.bounding_box()
@@ -656,7 +669,7 @@ def test_molecule_viewer_loads_3dmol_on_demand_and_turns_the_atoms(playwright, w
         assert download.value.suggested_filename == "molecule.png"
         measured = page.locator("#molecule-measured")
         page.locator("#molecule-measure").click()
-        expect(measured).to_contain_text("📏 1 接触（≤ 4 Å）", timeout=180000)
+        expect(measured).to_contain_text("📏 2 接触（≤ 4 Å）", timeout=180000)
         expect(measured).to_contain_text("🤝 A–B 1 · 🔗 1 本")
         view, links = page.locator("#molecule-view"), page.locator("#molecule-links")
         expect(view).to_have_attribute("data-links", "1")                  # 🔗 SSIS's candidate, dashed in 3Dmol
@@ -665,16 +678,25 @@ def test_molecule_viewer_loads_3dmol_on_demand_and_turns_the_atoms(playwright, w
         expect(view).to_have_attribute("data-links", "0")
         links.click()
         expect(view).to_have_attribute("data-links", "1")
+        picked = page.locator("#molecule-picked")
         bar = page.locator('#molecule-figures svg:first-child rect.point[data-point="30"]')   # 🎯 the 3.0–3.1 Å bar
+        salt = page.locator('#molecule-figures rect.point[aria-label="⚡ 塩橋"]')               # 🏷️ the ⚡ kind
         bar.click()
-        expect(page.locator("#molecule-picked")).to_have_text("🎯 3–3.1 Å · 1 接触 · ⚛️ 2 原子")
-        expect(view).to_have_attribute("data-glow", "2")
+        expect(picked).to_have_text("🎯 3–3.1 Å · 2 接触 · ⚛️ 3 原子")
+        expect(view).to_have_attribute("data-glow", "3")
         expect(bar).to_have_attribute("aria-pressed", "true")
-        bar.click()                                                                          # 🎯 again: off
+        salt.click()                                                                         # 📏 × 🏷️: both
+        expect(picked).to_have_text("🎯 3–3.1 Å · ⚡ 塩橋 · 1 接触 · ⚛️ 2 原子")
+        expect(view).to_have_attribute("data-glow", "2")
+        expect(salt).to_have_attribute("aria-pressed", "true")
+        bar.click()                                                                          # 🏷️ alone
+        expect(picked).to_have_text("🎯 ⚡ 塩橋 · 1 接触 · ⚛️ 2 原子")
+        salt.click()                                                                         # neither: off
         expect(view).to_have_attribute("data-glow", "0")
+        expect(picked).to_have_text("")
         bar.focus()
         page.keyboard.press("Enter")                                                         # ⌨️ the same with a key
-        expect(view).to_have_attribute("data-glow", "2")
+        expect(view).to_have_attribute("data-glow", "3")
         figures = page.locator("#molecule-figures svg")
         expect(figures).to_have_count(2)                                    # 📏 the distances · 🏷️ the candidate kinds
         assert "📏 原子間の距離" in figures.nth(0).inner_html() and "⚡ 塩橋" in figures.nth(1).inner_html()
@@ -711,6 +733,10 @@ def test_molecule_viewer_loads_3dmol_on_demand_and_turns_the_atoms(playwright, w
         page.locator("#molecule-file").set_input_files(files=[{"name": "two.xyz", "mimeType": "text/plain",
                                                                "buffer": b"2\nCO\nC 0 0 0\nO 1.13 0 0\n"}])
         expect(status).to_have_text("⚛️ two.xyz · 2 原子 · 🧬 1 鎖")
+        expect(elements).to_have_count(2)
+        expect(page.locator("#molecule-element-total")).to_contain_text("2 原子")
+        assert elements.evaluate_all("rows => Object.fromEntries(rows.map(row => [row.dataset.element, Number(row.dataset.count)]))") == {"C": 1, "O": 1}
+        expect(elements.first).to_contain_text("50.00%")
         expect(page.locator("#molecule-measure")).to_be_disabled()          # 📏 SSIS reads PDB / mmCIF only
         expect(figures).to_have_count(0)
         expect(links).to_be_disabled()
