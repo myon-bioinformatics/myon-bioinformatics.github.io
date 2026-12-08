@@ -1133,7 +1133,7 @@ def test_emoji_round_trip_reuses_one_browser_receipt(page, site):
     """One actual 🏠 ↔ 🏮 trail; named propositions and negative replays never navigate."""
     import copy
     import pysaiyanweboo as ui
-    from btklib.route_trail import load_registry, walk
+    from btklib.route_trail import load_registry, resolve, validate_receipt, walk
     from scripts.cli_support import cli_args
 
     evaluate = cli_args.load_vendored(
@@ -1164,45 +1164,60 @@ def test_emoji_round_trip_reuses_one_browser_receipt(page, site):
         else:
             tab.locator('#tools-chrome a.ui-world-home').click(timeout=10000)
 
-    receipt = walk(page, "🏠 ↔ 🏮", registry, base=site[1], hash_routing=False, navigate=navigate)
+    trail = "🏠 ↔ 🏮"
+    plan = resolve(trail, registry, base=site[1], hash_routing=False)
+    receipt = walk(page, trail, registry, base=site[1], hash_routing=False, navigate=navigate)
     expected = [site[1] + route for route in (home, osaka, home)]
-    rules = {name: {"col": col, "op": op, "value": value} for name, col, op, value in (
-        ("success", "ok", "==", True),
-        ("planned", "total", "==", 3),
-        ("completed", "completed", "==", 3),
-        ("count", "count", "==", 3),
-        ("arrival", "urls", "contains_all", [expected[1]]),
-        ("round_trip", "positions", "set_equals", [(i, i, url) for i, url in enumerate(expected)]),
-        ("verified", "verification", "set_equals", ["url+marker"]),
-        ("passed", "statuses", "set_equals", ["passed"]),
-    )}
+    rules = {
+        "success": {"col": "ok", "op": "==", "value": True},
+        "round_trip": {"col": "positions", "op": "set_equals",
+                       "value": list(enumerate(expected))},
+        "verified": {"col": "verification", "op": "set_equals", "value": ["url+marker"]},
+    }
 
-    def propositions(evidence):
-        rows = evidence["steps"]
+    def propositions(evidence, execution_plan=plan):
+        rows = validate_receipt(execution_plan, evidence)["steps"]
         return evaluate({
-            "ok": evidence.get("ok"), "total": evidence.get("total"),
-            "completed": evidence.get("completed"), "count": len(rows),
-            "urls": [row["observed_url"] for row in rows],
-            "positions": [(i, row["index"], row["observed_url"]) for i, row in enumerate(rows)],
+            "ok": evidence["ok"],
+            "positions": [(i, row["observed_url"]) for i, row in enumerate(rows)],
             "verification": [row["verification"] for row in rows],
-            "statuses": [row["status"] for row in rows],
         }, rules)
 
-    original = copy.deepcopy(receipt)
+    original = copy.deepcopy((plan, receipt))
     assert propositions(receipt) == dict.fromkeys(rules, True)
     first, middle, last = receipt["steps"]
-    for name, mutant, expected_value in (
-        ("round_trip", {**receipt, "steps": [middle, first, last]}, False),
-        ("round_trip", {**receipt, "steps": [first, middle, middle]}, False),
-        ("arrival", {**receipt, "steps": [first, last]}, False),
-        ("count", {**receipt, "steps": []}, False),
-        ("verified", {**receipt, "steps": [first, {**middle, "verification": "url"}, last]}, False),
-        ("completed", {**receipt, "completed": None}, None),
-        ("success", {**receipt, "ok": False}, False),
+    # Malformed receipts belong to BTK, not to the domain evaluator.
+    for mutant in (
+        {**receipt, "steps": [middle, first, last]},
+        {**receipt, "steps": [first, middle, middle]},
+        {**receipt, "steps": [first, last]},
+        {**receipt, "steps": []},
+        {**receipt, "steps": [first, {**middle, "verification": "url"}, last]},
+        {**receipt, "completed": None},
+        {**receipt, "ok": False},
+        {**receipt, "steps": [first, {**middle, "id": "wrong"}, last]},
+        {**receipt, "steps": [{**first, "index": False}, middle, last]},
     ):
-        result = propositions(mutant)
-        assert result[name] is expected_value and not all(v is True for v in result.values()), (name, result)
-    assert receipt == original and visits == [0, 1, 2]
+        with pytest.raises(ValueError):
+            propositions(mutant)
+
+    # Structurally valid failure: the observed prefix is not a successful trip.
+    failed = {**receipt, "ok": False, "completed": 1, "steps": [first],
+              "error": {"phase": "ready", "message": "missing marker",
+                        "index": 1, "route": plan[1]["route"]}}
+    verdict = propositions(failed)
+    assert verdict["success"] is False and verdict["round_trip"] is False
+
+    # Even a consistent receipt and plan cannot replace the domain's marker requirement.
+    weaker_plan = copy.deepcopy(plan)
+    weaker_plan[1].pop("ready")
+    weaker = copy.deepcopy(receipt)
+    weaker["steps"][1].pop("ready")
+    weaker["steps"][1]["verification"] = "url"
+    assert propositions(weaker, weaker_plan) == {
+        "success": True, "round_trip": True, "verified": False,
+    }
+    assert (plan, receipt) == original and visits == [0, 1, 2]
 
 
 def test_keyboard_shortcut_reaches_current_content(browser, tmp_path):
