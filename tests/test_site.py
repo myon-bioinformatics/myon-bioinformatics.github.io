@@ -613,7 +613,7 @@ def test_the_screen_carries_the_site_chrome_once_and_every_door_is_a_panel():
         about = [item for item in items[:half] if item not in cards]          # 📝 what this page is: its description, a sentence per item
         assert 1 <= len(about) <= 3 and items[:half] == about + cards[:12 - len(about)], name
         assert '<ul class="ui-world-rows ui-world-spots"></ul>' in page and 'data-fav' not in page, name   # ☰ this page's own: the script lists it
-        assert page.count('data-scroll="top"') == page.count('data-scroll="bottom"') == 1, name            # ⋯ ⬆️ ⬇️
+        assert page.count('data-scroll="top"') == page.count('data-scroll="bottom"') == 1, name            # ⋯ 🔝 🔚
         rows = [(place['href'], place['id']) for place in PAGES.tools_places(prefix)]                      # 🚪 every tool
         assert len(rows) == len({fav for _, fav in rows}) >= len(cards), name
         for href, fav in rows:
