@@ -3366,3 +3366,107 @@ def test_makimono_is_described_as_capability_integration_not_an_mcp_lab():
     lesson = next(row for rows in lessons.values() for row in rows if row['repo'] == 'MAKIMONO')
     assert '機能統合' in lesson['choices'][lesson['correct']] and '機能統合' in lesson['explanation']
     assert 'MCP' not in lesson['prompt'] + ''.join(lesson['choices'])
+
+
+def _operations_snapshot():
+    return json.dumps({
+        'schema': 'integrated-operations/1', 'built_at': '2026-12-09T00:00:00Z',
+        'coverage': '取得範囲のみ',
+        'integrations': [
+            {'repository': 'Aoi', 'open_prs': 0, 'ci': 'FAILED', 'head_sha': 'a' * 40},
+            {'repository': 'SSIS', 'open_prs': None, 'ci': 'UNKNOWN'},
+        ],
+        'counts': [], 'pins': [],
+        'main_workflows': {'runs': [{'repository': 'Aoi', 'run_id': 123, 'attempt': 2,
+                                    'current_main': False, 'url': 'https://github.com/myon-bioinformatics/Aoi/actions/runs/123'}]},
+        'records': [{'repository': 'Aoi', 'title': '<img src=x onerror=alert(1)>',
+                     'inventory_absent': True, 'url': 'javascript:alert(1)'}],
+    }, ensure_ascii=False).encode()
+
+
+def test_operations_dashboard_reuses_recorded_snapshot(tmp_path):
+    import hashlib
+    import io
+    import pysaiyanweboo as ui
+
+    dashboard = PAGES.load_module('operations_dashboard', 'tools/operations_dashboard.py')
+    assert '未取得' in shell_panel('operations')
+    raw = _operations_snapshot()
+    calls = []
+
+    def read(url, *, timeout):
+        calls.append((url, timeout))
+        return io.BytesIO(raw)
+
+    dashboard.record(tmp_path, opener=read)
+    assert calls == [(dashboard.SOURCE, 30)]
+    data = json.loads((tmp_path / dashboard.RECORD).read_text(encoding='utf-8'))
+    assert data['source_sha256'] == hashlib.sha256(raw).hexdigest()
+    assert data['datasets']['integrations'][0][1] == 0
+    assert data['datasets']['integrations'][1][1] is None
+    assert data['datasets']['runs'][0][6] is False
+    assert data['datasets']['counts'] == []
+    absent = json.loads(raw)
+    del absent['counts']
+    assert dashboard.project(json.dumps(absent).encode())['datasets']['counts'] is None
+    page = dashboard.panel(ui, tmp_path)
+    assert 'operations-integrations-filter' in page and 'operations-runs-filter' in page
+    assert '<td>0</td>' in page and 'data-missing' in page
+    assert '観測済みの行: 0件' in page and data['source_sha256'] in page
+    assert 'https://github.com/myon-bioinformatics/Aoi/actions/runs/123' in page
+    assert '&lt;img src=x onerror=alert(1)&gt;' in page and '<img src=x onerror=alert(1)>' not in page
+    assert 'href="javascript:' not in page
+    panels = PAGES.card_parts(ui, tmp_path, recorded=True)
+    assert 'tools/#operations' in panels
+    assert 'operations-integrations-filter' in panels['tools/#operations'].decode()
+    with pytest.raises(ValueError, match='invalid audit snapshot'):
+        dashboard.record(tmp_path, opener=lambda *args, **kwargs: io.BytesIO(b'{}'))
+    assert not (tmp_path / dashboard.RECORD).exists()
+    assert 'このビルドでは監査データを取得していません' in dashboard.panel(ui, tmp_path)
+
+
+def test_operations_dashboard_browser(tmp_path):
+    import io
+    import pysaiyanweboo as ui
+
+    sync_api = pytest.importorskip('playwright.sync_api')
+    dashboard = PAGES.load_module('operations_dashboard', 'tools/operations_dashboard.py')
+    dashboard.record(tmp_path, opener=lambda *args, **kwargs: io.BytesIO(_operations_snapshot()))
+    document = dashboard.panel(ui, tmp_path).encode()
+    shell = PAGES.render_shell(ui, {'tools/#operations': (document, None)})
+    with sync_api.sync_playwright() as playwright:
+        try:
+            browser = playwright.chromium.launch(channel='chromium')
+        except Exception as exc:
+            pytest.skip(f'Chromium is not installed: {exc}')
+        try:
+            for width in (320, 1280):
+                for theme in ('light', 'dark'):
+                    page = browser.new_page(viewport={'width': width, 'height': 840}, color_scheme=theme)
+                    page.route('https://**', lambda route: route.abort())
+
+                    def serve(route):
+                        path = urlparse(route.request.url).path
+                        if path == '/tools/':
+                            route.fulfill(body=shell, content_type='text/html')
+                        else:
+                            local = SITE / path.lstrip('/')
+                            if local.is_file():
+                                route.fulfill(path=str(local))
+                            else:
+                                route.abort()
+
+                    page.route('http://portfolio.test/**', serve)
+                    page.goto('http://portfolio.test/tools/#operations')
+                    table = page.locator('#operations-integrations')
+                    sync_api.expect(table).to_be_visible()
+                    sync_api.expect(table.locator('tbody tr:visible')).to_have_count(2)
+                    page.locator('#operations-integrations-filter').fill('SSIS')
+                    sync_api.expect(table.locator('tbody tr:visible')).to_have_count(1)
+                    sync_api.expect(table.locator('tbody tr:visible')).to_contain_text('SSIS')
+                    page.get_by_text('🔁 CI', exact=True).click()
+                    sync_api.expect(page.locator('#operations-runs')).to_be_visible()
+                    assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+                    page.close()
+        finally:
+            browser.close()

@@ -236,7 +236,7 @@ jobs:
       # Writes test-results/home-screen/home-screen-shortcut-<UTC>.gif, uploaded with the evidence below.
       - name: Check home-screen shortcuts in Chromium
         if: needs.static.outputs.full == 'true'
-        run: python -m pytest tests/test_site.py -k home_screen -q
+        run: python -m pytest tests/test_site.py -k "home_screen or operations_dashboard_browser" -q
       # 💬 Pyodide (jsDelivr) runs scripts/chat.py with the pinned modules; writes test-results/chat/chat-conversation-<UTC>.gif.
       - name: Check the cross-repo chat in Chromium
         if: needs.static.outputs.full == 'true'
