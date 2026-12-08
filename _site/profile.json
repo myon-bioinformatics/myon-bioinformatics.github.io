@@ -1,0 +1,80 @@
+{
+  "name": "myon-bioinformatics",
+  "headline": "Security × Backend × Data • Python / Node.js / Dart (Flutter)",
+  "about": "Bioinformatics → Security / Backend engineer.\nI design and build practical CLI and browser tools: mostly single-file, standard-library Python, with Node.js for JavaScript libraries and Dart/Flutter for multi-platform apps. Each tool is verified in CI (cross-browser tests, JUnit evidence) and shared across repositories. My background spans genomic data pipelines, network security tooling, and developer productivity utilities.",
+  "motto": "I build practical tools and templates you can run today.",
+  "links": {
+    "github": "https://github.com/myon-bioinformatics",
+    "twitter": "https://twitter.com/myonitbusiness",
+    "litlink": "https://lit.link/myon123",
+    "linktree": "https://linktr.ee/myon123",
+    "portfolio": "https://myon-bioinformatics.github.io/"
+  },
+  "skills": [
+    {
+      "category": "Languages",
+      "items": [
+        { "name": "Python", "level": 90 },
+        { "name": "Node.js", "level": 70 },
+        { "name": "Bash", "level": 70 },
+        { "name": "TypeScript", "level": 45 },
+        { "name": "Go", "level": 35 }
+      ]
+    },
+    {
+      "category": "Domain",
+      "items": [
+        { "name": "Bioinformatics", "level": 85 },
+        { "name": "Network Security", "level": 75 },
+        { "name": "Backend / API", "level": 65 },
+        { "name": "GUI / Desktop", "level": 80 }
+      ]
+    },
+    {
+      "category": "Tools & Infra",
+      "items": [
+        { "name": "Linux / CLI", "level": 85 },
+        { "name": "Docker", "level": 60 },
+        { "name": "AWS", "level": 70 },
+        { "name": "Azure", "level": 70 },
+        { "name": "Git / GitHub", "level": 80 },
+        { "name": "Wireshark / Scapy / Ghidra", "level": 70 },
+        { "name": "Flutter / Dart", "level": 60 }
+      ]
+    }
+  ],
+  "career": [
+    {
+      "year": "2020",
+      "title": "Started Bioinformatics",
+      "desc": "Began working with genomic data pipelines and sequence analysis tools."
+    },
+    {
+      "year": "2021",
+      "title": "Python GUI Tooling",
+      "desc": "Built beginner-friendly GUI wrappers for network security tools (Nmap, Scapy)."
+    },
+    {
+      "year": "2022",
+      "title": "Security / Backend Focus",
+      "desc": "Shifted focus toward security tooling and backend service development."
+    },
+    {
+      "year": "2023",
+      "title": "Multi-language Engineering",
+      "desc": "Expanding into Go and TypeScript for backend APIs and developer tooling."
+    },
+    {
+      "year": "2026–",
+      "title": "Single-file Tools & Verified Workflows",
+      "desc": "Building standard-library Python tools shared across repositories, cross-browser and Flutter Web verification in CI, LLM/MCP tool-call experiments, and question-driven baseball data analysis."
+    }
+  ],
+  "currentFocus": [
+    "Single-file, standard-library Python tools shared across repositories (gh_identity, xprobe, yourself, cli_args, markdown)",
+    "Question-driven baseball data analysis (Aoi and its subprojects)",
+    "Cross-browser and Flutter Web verification with Playwright and CI evidence (BrowserTestKit, flutter_navigation_basic)",
+    "Cross-runtime capability integration, summoning the tools you need (MAKIMONO), and document conversion (Ironmate)",
+    "DNA / protein sequence search and analysis (SciSeqInfSuites)"
+  ]
+}

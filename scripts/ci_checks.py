@@ -272,19 +272,9 @@ def cmd_pages_build_composition_studio(_args: argparse.Namespace) -> int:
 
 
 def cmd_pages_build_molecule(_args: argparse.Namespace) -> int:
-    """⚛️ 3Dmol for the molecule viewer: js_adopt fetches what MAKIMONO's builder declares, the builder delivers it to tools/vendor/."""
-    import runpy
-    import tempfile
+    """⚛️ 3Dmol for the molecule viewer: MAKIMONO's builder stages what it declares with js_adopt and delivers it to tools/vendor/."""
     builder = ROOT / ".test-deps/makimono/tools/build/browser-modules/build.py"
-    adopt = ROOT / ".test-deps/js-adopt/js_adopt.py"
-    provider = runpy.run_path(str(builder))["ADOPTED"]["3dmol"]
-    origin = provider["origin"]
-    with tempfile.TemporaryDirectory() as work:
-        for name, (member, destination) in provider["files"].items():
-            folder, _, target = destination.rpartition("/")
-            _run([sys.executable, "-S", str(adopt), "--root", work, "add-npm", origin["package"], origin["version"], member,
-                  "--name", name, "--as", target, "--dest", folder, "--license", origin["license"]])
-        _run([sys.executable, "-S", str(builder), "3dmol", "_site/tools/vendor", "--adopt-root", work, "--adopt-tool", str(adopt)])
+    _run([sys.executable, "-S", str(builder), "3dmol", "_site/tools/vendor", "--adopt-tool", str(ROOT / ".test-deps/js-adopt/js_adopt.py")])
     return 0
 
 

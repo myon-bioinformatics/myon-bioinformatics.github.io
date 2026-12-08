@@ -1,0 +1,455 @@
+{
+  "schema": "btk-evidence-gif/2",
+  "gif": "browser.gif",
+  "bytes": 824330,
+  "sha256": "814d6b9f67bd703cd62859f2e8647de6f821e447d4e8cc2e313bbdd190afc56c",
+  "frames": 36,
+  "canvas": "720x512",
+  "browser": "chromium 158.0.8127.36",
+  "executable": {
+    "source": "playwright",
+    "path": null
+  },
+  "recorded": "2026-11-29",
+  "commit": null,
+  "stills": {
+    "dir": null,
+    "files": []
+  },
+  "encoder": {
+    "module": "PySaiyanWeBoo gif.js",
+    "web_ui": "143c0bdad82c968e7683c4be10b3c030f355ebe3",
+    "bytes": 824330,
+    "frames": 36,
+    "colors": 255,
+    "thin": 0,
+    "attempts": 1,
+    "stored": 36,
+    "merged": 0,
+    "buckets": 10786,
+    "overBudget": false,
+    "encodeMs": 450,
+    "images": 36,
+    "reused": 0,
+    "patches": 0,
+    "synthesized": 0,
+    "capture_s": 24.3
+  },
+  "limits": {
+    "colors": 255,
+    "max_bytes": null,
+    "max_frames": 300,
+    "last_hold_ms": 2000
+  },
+  "transfer": {
+    "screenshots": 36,
+    "png_bytes": 3574904,
+    "identical": 0,
+    "patches": 0,
+    "calls": 10,
+    "sent_bytes": 4766584,
+    "gif_bytes": 824330
+  },
+  "mapped": [],
+  "summary": {
+    "pass": 10,
+    "fail": 0
+  },
+  "shots": [
+    {
+      "label": "🏠 portfolio",
+      "url": "/index.html",
+      "viewport": "1280x800",
+      "steps": [
+        "fill #project-search-input",
+        "click #project-search-clear",
+        "click .project-topic-controls summary",
+        "click #project-tags-filter button[data-tag=\"nvd\"]"
+      ],
+      "status": "pass",
+      "errors": [],
+      "allowed": [],
+      "external": [
+        "https://api.github.com/search/repositories?q=topic:ai+stars:%3E1000&sort=updated&order=desc&per_page=12",
+        "https://img.shields.io/github/stars/myon-bioinformatics/Aoi?style=social",
+        "https://img.shields.io/github/stars/myon-bioinformatics/BlueProbe?style=social",
+        "https://img.shields.io/github/stars/myon-bioinformatics/BrowserTestKit?style=social",
+        "https://img.shields.io/github/stars/myon-bioinformatics/CaChereCyCle?style=social",
+        "https://img.shields.io/github/stars/myon-bioinformatics/DRAgoWing?style=social",
+        "https://img.shields.io/github/stars/myon-bioinformatics/Err-o-RoadRunner?style=social",
+        "https://img.shields.io/github/stars/myon-bioinformatics/FluidFullSpeedSimulation?style=social",
+        "https://img.shields.io/github/stars/myon-bioinformatics/Ironmate?style=social",
+        "https://img.shields.io/github/stars/myon-bioinformatics/NagoyAction?style=social",
+        "https://img.shields.io/github/stars/myon-bioinformatics/ONTO?style=social",
+        "https://img.shields.io/github/stars/myon-bioinformatics/PySaiyanWeBoo?style=social",
+        "https://img.shields.io/github/stars/myon-bioinformatics/PythDRagoras?style=social",
+        "https://img.shields.io/github/stars/myon-bioinformatics/QueRyu?style=social",
+        "https://img.shields.io/github/stars/myon-bioinformatics/TalkCompress?style=social",
+        "https://img.shields.io/github/stars/myon-bioinformatics/cli_args?style=social",
+        "https://img.shields.io/github/stars/myon-bioinformatics/gh_identity?style=social",
+        "https://img.shields.io/github/stars/myon-bioinformatics/mcp-toolcall-lab?style=social",
+        "https://img.shields.io/github/stars/myon-bioinformatics/myon-bioinformatics?style=social",
+        "https://img.shields.io/github/stars/myon-bioinformatics/nvd_nist_known_vulns?style=social",
+        "https://img.shields.io/github/stars/myon-bioinformatics/xprobe?style=social"
+      ],
+      "generator": null
+    },
+    {
+      "label": "🧾 表示形式",
+      "url": "/index.html",
+      "viewport": "1280x800",
+      "steps": [
+        "click #tools-chrome details.ui-world-menu:has(option[value='xml-like']) > summary",
+        "select select:has(option[value='xml-like']) → xml-like",
+        "select select:has(option[value='xml-like']) → json",
+        "select select:has(option[value='xml-like']) → markdown",
+        "select select:has(option[value='xml-like']) → github-like",
+        "select select:has(option[value='xml-like']) → modern",
+        "click #tools-chrome details.ui-world-menu:has(option[value='xml-like']) > summary"
+      ],
+      "status": "pass",
+      "errors": [],
+      "allowed": [],
+      "external": [
+        "https://api.github.com/search/repositories?q=topic:ai+stars:%3E1000&sort=updated&order=desc&per_page=12",
+        "https://img.shields.io/github/stars/myon-bioinformatics/Aoi?style=social",
+        "https://img.shields.io/github/stars/myon-bioinformatics/BlueProbe?style=social",
+        "https://img.shields.io/github/stars/myon-bioinformatics/BrowserTestKit?style=social",
+        "https://img.shields.io/github/stars/myon-bioinformatics/CaChereCyCle?style=social",
+        "https://img.shields.io/github/stars/myon-bioinformatics/DRAgoWing?style=social",
+        "https://img.shields.io/github/stars/myon-bioinformatics/FluidFullSpeedSimulation?style=social",
+        "https://img.shields.io/github/stars/myon-bioinformatics/NagoyAction?style=social",
+        "https://img.shields.io/github/stars/myon-bioinformatics/OneLaunchNumerousModules?style=social",
+        "https://img.shields.io/github/stars/myon-bioinformatics/PySaiyanWeBoo?style=social",
+        "https://img.shields.io/github/stars/myon-bioinformatics/QueRyu?style=social",
+        "https://img.shields.io/github/stars/myon-bioinformatics/SakAnalytics?style=social",
+        "https://img.shields.io/github/stars/myon-bioinformatics/cli_args?style=social",
+        "https://img.shields.io/github/stars/myon-bioinformatics/gh_identity?style=social",
+        "https://img.shields.io/github/stars/myon-bioinformatics/markdown?style=social",
+        "https://img.shields.io/github/stars/myon-bioinformatics/myon-bioinformatics.github.io?style=social",
+        "https://img.shields.io/github/stars/myon-bioinformatics/myon-bioinformatics?style=social",
+        "https://img.shields.io/github/stars/myon-bioinformatics/nvd_nist_known_vulns?style=social",
+        "https://img.shields.io/github/stars/myon-bioinformatics/search_seq_including_spaces?style=social"
+      ],
+      "generator": null
+    },
+    {
+      "label": "🎨 色",
+      "url": "/index.html",
+      "viewport": "1280x800",
+      "steps": [
+        "click #tools-chrome details.ui-world-menu:has(option[value='terminal']) > summary",
+        "select select:has(option[value='terminal']) → terminal",
+        "select select:has(option[value='terminal']) → blue",
+        "select select:has(option[value='terminal']) → purple",
+        "select select:has(option[value='terminal']) → ",
+        "click #tools-chrome details.ui-world-menu:has(option[value='terminal']) > summary"
+      ],
+      "status": "pass",
+      "errors": [],
+      "allowed": [],
+      "external": [
+        "https://api.github.com/search/repositories?q=topic:ai+stars:%3E1000&sort=updated&order=desc&per_page=12",
+        "https://img.shields.io/github/stars/myon-bioinformatics/DRAgoWing?style=social",
+        "https://img.shields.io/github/stars/myon-bioinformatics/Ironmate?style=social",
+        "https://img.shields.io/github/stars/myon-bioinformatics/NagoyAction?style=social",
+        "https://img.shields.io/github/stars/myon-bioinformatics/ONTO?style=social",
+        "https://img.shields.io/github/stars/myon-bioinformatics/OnTautoLogy?style=social",
+        "https://img.shields.io/github/stars/myon-bioinformatics/QueRyu?style=social",
+        "https://img.shields.io/github/stars/myon-bioinformatics/SakAnalytics?style=social",
+        "https://img.shields.io/github/stars/myon-bioinformatics/TopOntoLogy?style=social",
+        "https://img.shields.io/github/stars/myon-bioinformatics/cli_args?style=social",
+        "https://img.shields.io/github/stars/myon-bioinformatics/gh_identity?style=social",
+        "https://img.shields.io/github/stars/myon-bioinformatics/markdown?style=social",
+        "https://img.shields.io/github/stars/myon-bioinformatics/mcp-toolcall-lab?style=social",
+        "https://img.shields.io/github/stars/myon-bioinformatics/myon-bioinformatics?style=social",
+        "https://img.shields.io/github/stars/myon-bioinformatics/search_seq_including_spaces?style=social",
+        "https://img.shields.io/github/stars/myon-bioinformatics/xprobe?style=social"
+      ],
+      "generator": null
+    },
+    {
+      "label": "📱 portfolio",
+      "url": "/index.html",
+      "viewport": "392x848",
+      "steps": [
+        "scroll 900"
+      ],
+      "status": "pass",
+      "errors": [],
+      "allowed": [],
+      "external": [
+        "https://api.github.com/search/repositories?q=topic:ai+stars:%3E1000&sort=updated&order=desc&per_page=12",
+        "https://img.shields.io/github/stars/myon-bioinformatics/Aoi?style=social",
+        "https://img.shields.io/github/stars/myon-bioinformatics/BrowserTestKit?style=social",
+        "https://img.shields.io/github/stars/myon-bioinformatics/PythDRagoras?style=social",
+        "https://img.shields.io/github/stars/myon-bioinformatics/QueRyu?style=social",
+        "https://img.shields.io/github/stars/myon-bioinformatics/ascii_artist?style=social",
+        "https://img.shields.io/github/stars/myon-bioinformatics/gh_identity?style=social",
+        "https://img.shields.io/github/stars/myon-bioinformatics/search_seq_including_spaces?style=social",
+        "https://img.shields.io/github/stars/myon-bioinformatics/yourself?style=social"
+      ],
+      "generator": null
+    },
+    {
+      "label": "📍 地図URL・座標ピン留め",
+      "url": "/tools/index.html#maps",
+      "viewport": "1280x800",
+      "steps": [
+        "select #map-place → tokyo-kanda",
+        "click #maps input[name=map-preset][value='350']",
+        "click #maps button:has-text('ピン留め')",
+        "🔲 .ui-coord-pins"
+      ],
+      "status": "pass",
+      "errors": [],
+      "allowed": [],
+      "external": [],
+      "generator": "web_ui 4902279b3e07bca5c5376cc10c2e19bdc94260f4"
+    },
+    {
+      "label": "🧾 テスト結果",
+      "url": "/tools/index.html#test-report",
+      "viewport": "1280x800",
+      "steps": [
+        "fill #report-input",
+        "click #test-report button:has-text('Read the report')"
+      ],
+      "status": "pass",
+      "errors": [],
+      "allowed": [],
+      "external": [],
+      "generator": "web_ui 4902279b3e07bca5c5376cc10c2e19bdc94260f4"
+    },
+    {
+      "label": "🎞 GIF工房",
+      "url": "/tools/index.html#gif",
+      "viewport": "1280x800",
+      "steps": [],
+      "status": "pass",
+      "errors": [],
+      "allowed": [],
+      "external": [],
+      "generator": "web_ui 4902279b3e07bca5c5376cc10c2e19bdc94260f4"
+    },
+    {
+      "label": "📄 HTML文書取込",
+      "url": "/tools/index.html#html-import",
+      "viewport": "1280x800",
+      "steps": [],
+      "status": "pass",
+      "errors": [],
+      "allowed": [],
+      "external": [],
+      "generator": "web_ui 4902279b3e07bca5c5376cc10c2e19bdc94260f4"
+    },
+    {
+      "label": "🪐 仮想・拡張エリア",
+      "url": "/tools/index.html#worlds",
+      "viewport": "1280x800",
+      "steps": [],
+      "status": "pass",
+      "errors": [],
+      "allowed": [],
+      "external": [],
+      "generator": "web_ui 4902279b3e07bca5c5376cc10c2e19bdc94260f4"
+    },
+    {
+      "label": "📱 📍 地図",
+      "url": "/tools/index.html#maps",
+      "viewport": "392x848",
+      "steps": [
+        "select #map-place → tokyo-kanda",
+        "click #maps button:has-text('ピン留め')"
+      ],
+      "status": "pass",
+      "errors": [],
+      "allowed": [],
+      "external": [],
+      "generator": "web_ui 4902279b3e07bca5c5376cc10c2e19bdc94260f4"
+    }
+  ],
+  "plan": [
+    {
+      "label": "🏠 portfolio",
+      "url": "/index.html",
+      "viewport": "1280x800",
+      "steps": [
+        {
+          "fill": [
+            "#project-search-input",
+            "browser"
+          ]
+        },
+        {
+          "click": "#project-search-clear"
+        },
+        {
+          "click": ".project-topic-controls summary"
+        },
+        {
+          "click": "#project-tags-filter button[data-tag=\"nvd\"]"
+        }
+      ]
+    },
+    {
+      "label": "🧾 表示形式",
+      "url": "/index.html",
+      "viewport": "1280x800",
+      "steps": [
+        {
+          "click": "#tools-chrome details.ui-world-menu:has(option[value='xml-like']) > summary"
+        },
+        {
+          "select": [
+            "select:has(option[value='xml-like'])",
+            "xml-like"
+          ]
+        },
+        {
+          "select": [
+            "select:has(option[value='xml-like'])",
+            "json"
+          ]
+        },
+        {
+          "select": [
+            "select:has(option[value='xml-like'])",
+            "markdown"
+          ]
+        },
+        {
+          "select": [
+            "select:has(option[value='xml-like'])",
+            "github-like"
+          ]
+        },
+        {
+          "select": [
+            "select:has(option[value='xml-like'])",
+            "modern"
+          ]
+        },
+        {
+          "click": "#tools-chrome details.ui-world-menu:has(option[value='xml-like']) > summary"
+        }
+      ]
+    },
+    {
+      "label": "🎨 色",
+      "url": "/index.html",
+      "viewport": "1280x800",
+      "steps": [
+        {
+          "click": "#tools-chrome details.ui-world-menu:has(option[value='terminal']) > summary"
+        },
+        {
+          "select": [
+            "select:has(option[value='terminal'])",
+            "terminal"
+          ]
+        },
+        {
+          "select": [
+            "select:has(option[value='terminal'])",
+            "blue"
+          ]
+        },
+        {
+          "select": [
+            "select:has(option[value='terminal'])",
+            "purple"
+          ]
+        },
+        {
+          "select": [
+            "select:has(option[value='terminal'])",
+            ""
+          ]
+        },
+        {
+          "click": "#tools-chrome details.ui-world-menu:has(option[value='terminal']) > summary"
+        }
+      ]
+    },
+    {
+      "label": "📱 portfolio",
+      "url": "/index.html",
+      "viewport": "392x848",
+      "steps": [
+        {
+          "scroll": 900
+        }
+      ]
+    },
+    {
+      "label": "📍 地図URL・座標ピン留め",
+      "url": "/tools/index.html#maps",
+      "viewport": "1280x800",
+      "steps": [
+        {
+          "select": [
+            "#map-place",
+            "tokyo-kanda"
+          ]
+        },
+        {
+          "click": "#maps input[name=map-preset][value='350']"
+        },
+        {
+          "click": "#maps button:has-text('ピン留め')"
+        },
+        {
+          "frame": ".ui-coord-pins"
+        }
+      ]
+    },
+    {
+      "label": "🧾 テスト結果",
+      "url": "/tools/index.html#test-report",
+      "viewport": "1280x800",
+      "steps": [
+        {
+          "fill": [
+            "#report-input",
+            "<testsuite name=\"demo\" tests=\"3\" failures=\"1\"><testcase classname=\"t\" name=\"ok1\"/><testcase classname=\"t\" name=\"ok2\"/><testcase classname=\"t\" name=\"bad\"><failure message=\"boom\">boom</failure></testcase></testsuite>"
+          ]
+        },
+        {
+          "click": "#test-report button:has-text('Read the report')"
+        }
+      ]
+    },
+    {
+      "label": "🎞 GIF工房",
+      "url": "/tools/index.html#gif",
+      "viewport": "1280x800"
+    },
+    {
+      "label": "📄 HTML文書取込",
+      "url": "/tools/index.html#html-import",
+      "viewport": "1280x800"
+    },
+    {
+      "label": "🪐 仮想・拡張エリア",
+      "url": "/tools/index.html#worlds",
+      "viewport": "1280x800"
+    },
+    {
+      "label": "📱 📍 地図",
+      "url": "/tools/index.html#maps",
+      "viewport": "392x848",
+      "steps": [
+        {
+          "select": [
+            "#map-place",
+            "tokyo-kanda"
+          ]
+        },
+        {
+          "click": "#maps button:has-text('ピン留め')"
+        }
+      ]
+    }
+  ]
+}
