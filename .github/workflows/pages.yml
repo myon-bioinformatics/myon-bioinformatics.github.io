@@ -166,31 +166,8 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         run: python3 -S -m scripts.ci_checks pages-record-cards
 
-      - name: Generate verified shared browser assets with the pinned generator (PySaiyanWeBoo)
-        if: github.event_name != 'pull_request'
-        run: uv run --locked --only-group pages python scripts/project_pages.py --output _site
-
-      - name: Stage the Portfolio preview
-        if: github.event_name == 'pull_request'
-        env:
-          PORTFOLIO_STUDIO_PREVIEW_ORIGIN: http://127.0.0.1:8000
-        run: uv run --locked --only-group pages python scripts/project_pages.py --stage _site
-
-      - name: Require the Slide Studio in the Pages artifact
-        run: python3 -S -m scripts.ci_checks pages-require-slide-studio
-
-      - name: Fetch the Meiryo checker (BrowserTestKit, stdlib only)
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: myon-bioinformatics/BrowserTestKit
-          ref: main
-          path: .test-deps/btk-font
-          sparse-checkout: btklib/check_font_family.py
-          persist-credentials: false
-
-      - name: 🔤 Every page and Plotly figure asks for Meiryo first
-        run: python3 -S .test-deps/btk-font/btklib/check_font_family.py _site
-
+      # 🎨🧮 The builder comes before the pages now: 📝 rich Markdown colors code (Shiki) and writes TeX as MathML (Temml)
+      # while the pages are generated, through MAKIMONO's builder and its Python → Node call.
       - name: Check out the canonical browser-module builder
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -200,6 +177,8 @@ jobs:
           persist-credentials: false
           sparse-checkout: |
             tools/build/browser-modules
+            makimonolib/__init__.py
+            makimonolib/esm.py
             makimonolib/vendor_support.py
             vendor/cli_args.py
           sparse-checkout-cone-mode: false
@@ -218,6 +197,37 @@ jobs:
             tools/repo_cli.py
             vendor/cli_args.py
           sparse-checkout-cone-mode: false
+
+      - name: Build Shiki and Temml for rich Markdown
+        run: python3 -S -m scripts.ci_checks pages-build-document-modules
+
+      - name: Generate verified shared browser assets with the pinned generator (PySaiyanWeBoo)
+        if: github.event_name != 'pull_request'
+        run: uv run --locked --only-group pages python scripts/project_pages.py --output _site
+
+      - name: Stage the Portfolio preview
+        if: github.event_name == 'pull_request'
+        env:
+          PORTFOLIO_STUDIO_PREVIEW_ORIGIN: http://127.0.0.1:8000
+        run: uv run --locked --only-group pages python scripts/project_pages.py --stage _site
+
+      - name: Require the Slide Studio in the Pages artifact
+        run: python3 -S -m scripts.ci_checks pages-require-slide-studio
+
+      - name: Require Shiki and Temml output in the published rich Markdown
+        run: python3 -S -m scripts.ci_checks pages-require-rich-markdown
+
+      - name: Fetch the Meiryo checker (BrowserTestKit, stdlib only)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: myon-bioinformatics/BrowserTestKit
+          ref: main
+          path: .test-deps/btk-font
+          sparse-checkout: btklib/check_font_family.py
+          persist-credentials: false
+
+      - name: 🔤 Every page and Plotly figure asks for Meiryo first
+        run: python3 -S .test-deps/btk-font/btklib/check_font_family.py _site
 
       - name: Build Composition Studio, its licensed Tone.js subset and 🎼 instrument recordings
         run: python3 -S -m scripts.ci_checks pages-build-composition-studio

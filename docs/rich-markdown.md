@@ -75,6 +75,24 @@
 <math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><mrow><msub><mi>β</mi><mn>1</mn></msub><mo>=</mo><mi>E</mi><mo>−</mo><mi>V</mi><mo>+</mo><mi>C</mi></mrow></math>
 ```
 
+### TeX で書く
+
+同じ式を TeX で書くこともできます。ビルド時に MathML へ変換するので、ページに数式用の JavaScript は載りません。
+
+```latex
+\beta_1 = E - V + C, \qquad x = \frac{-b \pm \sqrt{b^2 - 4ac}}{2a}
+```
+
+## コードを色付きで載せる
+
+言語名を付けたコードは、ビルド時に色を付けます。色は明るい画面と暗い画面の両方をあらかじめ持っています。
+
+```python
+def 閉路数(辺: int, 節点: int, 成分: int = 1) -> int:
+    """グラフの独立な閉路数 β₁ = E − V + C。"""
+    return 辺 - 節点 + 成分  # </script> もそのまま文字として表示
+```
+
 ## 数式の表示例
 
 分数・上下添字・長い数式・行列を同じネイティブMathMLで表示します。幅の狭い画面では縦に並べます。以下は表示検査用の例であり、CIの実測結果ではありません。

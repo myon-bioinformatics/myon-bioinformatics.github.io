@@ -146,7 +146,27 @@ Object.defineProperty(navigator, 'clipboard', {value: {
     assert cards.count() == 4
     assert cards.locator("h3").all_text_contents() == ["分数", "上下添字", "長い数式", "行列"]
     assert cards.locator("math").count() == 4
-    assert article.locator("math").count() == 5  # retain the original cycle-count formula
+    # 🎨🧮 Code and TeX are drawn at build time by Shiki and Temml through MAKIMONO when this build has them
+    # (.test-deps/makimono/modules, ``ci_checks pages-build-document-modules``); otherwise both stay code blocks.
+    summoned = (ROOT / ".test-deps/makimono/modules/shiki.mjs").is_file()
+    assert article.locator("math").count() == 5 + summoned  # the original cycle-count formula, and its TeX twin
+    for fence in ("latex", "python"):
+        assert article.locator(f"code.language-{fence}").count() == (not summoned), fence
+    if summoned:
+        drawn = article.evaluate("""article => {
+            const code = article.querySelector('pre.shiki'), tex = [...article.querySelectorAll('.ui-math-scroll')][1];
+            const word = [...code.querySelectorAll('span')].find(span => span.textContent === 'def');
+            const [above, below] = [...tex.querySelector('mfrac').children].map(node => node.getBoundingClientRect());
+            const fits = node => node.getBoundingClientRect().right <= innerWidth + 1;
+            return {scheme: getComputedStyle(code).colorScheme, word: getComputedStyle(word).color,
+                    text: code.textContent, scripts: code.querySelectorAll('script').length,
+                    stacked: above.height > 0 && above.bottom <= below.top + 1, fits: fits(code) && fits(tex)};
+        }""")
+        # the keyword's colour is the theme's own: GitHub light #D73A49, GitHub dark #F97583 (CSS light-dark(), no JS)
+        assert drawn["word"] == ("rgb(249, 117, 131)" if "dark" in drawn["scheme"].split()[:1] else "rgb(215, 58, 73)"), drawn
+        assert "閉路数" in drawn["text"] and "</script>" in drawn["text"] and not drawn["scripts"]   # shown, not run
+        assert drawn["stacked"] and drawn["fits"], drawn       # a drawn fraction; both blocks scroll inside the page
+        assert not page.locator('script[src*="shiki"], script[src*="temml"]').count()
     page.evaluate("document.fonts.ready")
     columns = grid.evaluate("e => getComputedStyle(e).gridTemplateColumns.split(' ').length")
     assert columns == (1 if width == 320 else 2)
