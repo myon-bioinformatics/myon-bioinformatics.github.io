@@ -267,6 +267,9 @@ def cmd_pages_build_composition_studio(_args: argparse.Namespace) -> int:
     builder = ROOT / ".test-deps/makimono/tools/build/browser-modules"
     _run(["npm", "ci", "--prefix", str(builder), "--ignore-scripts"])
     _run([sys.executable, "-S", str(builder / "build.py"), "tone", "_site/tools/vendor"])
+    # 🎸 the guitar voice's recordings, beside the module that resolves them (MAKIMONO adopts them with js_adopt)
+    _run([sys.executable, "-S", str(builder / "build.py"), "guitar-acoustic", "_site/tools/vendor",
+          "--adopt-tool", str(ROOT / ".test-deps/js-adopt/tools/js_adopt.py")])
     _run([sys.executable, "-S", "scripts/publish_composition.py", "_site"])
     return 0
 

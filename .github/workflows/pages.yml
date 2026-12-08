@@ -203,10 +203,8 @@ jobs:
             vendor/cli_args.py
           sparse-checkout-cone-mode: false
 
-      - name: Build Composition Studio and its licensed Tone.js subset
-        run: python3 -S -m scripts.ci_checks pages-build-composition-studio
-
-      # ⚛️ The molecule viewer's 3Dmol: MAKIMONO's builder declares and pins it, the parent's js_adopt fetches it from npm.
+      # 🎸 The studio's guitar recordings and ⚛️ the molecule viewer's 3Dmol: MAKIMONO's builder declares and pins them,
+      # the parent's js_adopt fetches them (GitHub, npm).
       - name: Check out the canonical npm adoption tool
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -219,6 +217,9 @@ jobs:
             tools/repo_cli.py
             vendor/cli_args.py
           sparse-checkout-cone-mode: false
+
+      - name: Build Composition Studio, its licensed Tone.js subset and 🎸 guitar recordings
+        run: python3 -S -m scripts.ci_checks pages-build-composition-studio
 
       - name: Deliver 3Dmol for the molecule viewer through MAKIMONO's builder
         run: python3 -S -m scripts.ci_checks pages-build-molecule

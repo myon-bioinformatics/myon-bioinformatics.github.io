@@ -649,6 +649,9 @@ def test_publish_checks_the_staged_music_view_has_its_player_and_song_model(tmp_
     for name in ('tools/vendor/ironmate/music_plan.mjs', 'tools/vendor/ironmate/LICENSE'):
         (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
         (tmp_path / name).write_text('', encoding='utf-8')
+    with pytest.raises(ValueError, match=r'guitar-acoustic\.LICENSE\.txt'):                  # 🎸 no recordings' credit
+        publish(tmp_path)
+    (tmp_path / 'tools/vendor/guitar-acoustic.LICENSE.txt').write_text('', encoding='utf-8')
     assert PLAYER == 'tools/listen/audition.mjs' and publish(tmp_path) is True
 
 
@@ -668,7 +671,7 @@ def test_the_composer_mounts_with_ironmate_plan_and_pswb_player():
     player = audition_js()
     assert 'import {arrangeSong, audioPlan, planSong} from "../vendor/ironmate/music_plan.mjs";' in player
     assert 'import {createAudioPlayer} from "../vendor/pswb/js/studio-audio.js";' in player
-    assert '<label hidden>🎛 音色 <select class="ui-input" id="song-voice"></select></label>'.encode() in lab   # 🎛 filled from the receipt
+    assert '<label hidden>🎛 音色 <select class="ui-input" id="song-voice"></select> <a href="vendor/guitar-acoustic.LICENSE.txt"'.encode() in lab
     assert 'new URL("../vendor/tone-studio.build.json", import.meta.url)' in player and 'player.play(plan, voice?.value || undefined)' in player
     assert 'IronmateComposition' not in player
     source = (ROOT / 'tools/vendor/ironmate/music_plan.mjs').read_text(encoding='utf-8')

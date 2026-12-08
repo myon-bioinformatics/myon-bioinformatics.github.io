@@ -1,6 +1,7 @@
 """🎵 The music studio's composer: its editor and Tone.js player, mounted in the listen panel (tools/#listen, #composition).
 The song model (parts → order → notes) is Ironmate's music_plan.mjs; playback and timeline are PySaiyanWeBoo's; 🎛 the voices
-(〰️ … 🎸) are the ones MAKIMONO's Tone build registers (its receipt's ``voices``)."""
+(〰️ … 🎸) are the ones MAKIMONO's Tone build registers (its receipt's ``voices``); 🎸 plays the OSS recordings MAKIMONO
+adopts (guitar-acoustic, CC BY 3.0: the © beside the select links their credit)."""
 import argparse
 from pathlib import Path
 
@@ -14,7 +15,7 @@ EDITOR_HTML = """<section id="composition" class="ui-panel" data-music-editor da
   <div class="ui-studio-row">
     <label>音の長さ <select class="ui-input" id="song-unit" data-ui-draft="portfolio-song-unit"><option value="4">四分音符</option><option value="8" selected>八分音符</option></select></label>
     <label>BPM <input class="ui-input" type="number" id="song-bpm" data-ui-draft="portfolio-song-bpm" value="120" min="30" max="300" required></label>
-    <label hidden>🎛 音色 <select class="ui-input" id="song-voice"></select></label>
+    <label hidden>🎛 音色 <select class="ui-input" id="song-voice"></select> <a href="vendor/guitar-acoustic.LICENSE.txt" title="🎸 University of Iowa MIS · nbrosowsky/tonejs-instruments · CC BY 3.0">©</a></label>
   </div>
   <div class="ui-studio-row">
     <button class="ui-button" id="song-melody" disabled>▶ メロディを再生</button>
@@ -200,7 +201,8 @@ def publish(site):
         print("⏸ 🎵 the composer is not staged (no listen panel in this build)")
         return False
     required = (PLAYER, "tools/vendor/pswb/js/studio-audio.js", "tools/vendor/pswb/js/media-timeline.js",
-                "tools/vendor/ironmate/music_plan.mjs", "tools/vendor/ironmate/LICENSE")
+                "tools/vendor/ironmate/music_plan.mjs", "tools/vendor/ironmate/LICENSE",
+                "tools/vendor/guitar-acoustic.LICENSE.txt")   # 🎸 the recordings' credit (CC BY 3.0) the © links to
     for asset in required:
         if not (site / asset).is_file():
             raise ValueError(f"The staged music view needs its player asset: {asset}")

@@ -829,7 +829,8 @@ def test_tone_composer_preserves_note_gates_rests_and_audio_clock():
         editor.locator("#song-stop").click()
         expect(timeline).to_have_attribute("data-position-us", "0")
 
-        # 🎛 MAKIMONO's registered voices (the receipt's list): 🎸 guitar plays the same notes on its MonoSynth, and sounds.
+        # 🎛 MAKIMONO's registered voices (the receipt's list): 🎸 guitar plays the same notes on its Sampler of the OSS
+        # recordings beside the module (loaded before the first note), and sounds.
         voice = editor.locator("#song-voice")
         expect(voice).to_be_visible()
         assert voice.locator("option").evaluate_all("nodes => nodes.map(n => [n.value, n.textContent])") == [
@@ -838,13 +839,13 @@ def test_tone_composer_preserves_note_gates_rests_and_audio_clock():
         page.evaluate("""async () => {
           const tone = await import('/tools/vendor/tone-studio.min.js'), o = audioTiming;
           o.plucks = [];
-          const trigger = tone.MonoSynth.prototype.triggerAttackRelease;
-          tone.MonoSynth.prototype.triggerAttackRelease = function(note, duration, time, ...rest) {
+          const trigger = tone.Sampler.prototype.triggerAttackRelease;
+          tone.Sampler.prototype.triggerAttackRelease = function(note, duration, time, ...rest) {
             o.plucks.push({note, duration});
             return trigger.call(this, note, duration, time, ...rest);
           };
-          const connect = tone.MonoSynth.prototype.toDestination;
-          tone.MonoSynth.prototype.toDestination = function(...args) {
+          const connect = tone.Sampler.prototype.toDestination;
+          tone.Sampler.prototype.toDestination = function(...args) {
             const voice = connect.apply(this, args), clock = tone.getContext().rawContext;
             o.pluck = clock.createAnalyser();
             const mute = clock.createGain();
@@ -865,6 +866,9 @@ def test_tone_composer_preserves_note_gates_rests_and_audio_clock():
           return signal.some(sample => Math.abs(sample) > 0.001);
         }""", timeout=3000)
         editor.locator("#song-stop").click()
+        assert sorted(url.rsplit("/", 1)[1] for url in page.evaluate(
+            "performance.getEntriesByType('resource').map(e => e.name).filter(n => n.includes('/vendor/guitar-acoustic/'))")) == [
+                "A4.mp3", "C4.mp3", "D5.mp3", "F4.mp3", "G3.mp3"]
         voice.select_option("sine")
 
         # Non-integral BPM uses the provider's exact integer plan, not a seconds round trip.
