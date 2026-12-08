@@ -571,14 +571,12 @@ $("measure").addEventListener("click", () => {
     await room.boot();
     if (shown !== mine) return;
     tell("⏳ 📏 " + mine.name);
-    const source = await invoke("ssislib.structure_tools", "element_composition", [mine.text], {format: mine.format});
+    const {composition: source, geometry: report} = await invoke("ssislib.structure_tools", "structure_analysis", [mine.text],
+                                {format: mine.format, distance_bin: 0.1, labels: overlay, top: 300});
     if (shown !== mine) return;
     $("source-elements").textContent = `SSIS 原本 · ${source.atom_count} 原子（全モデル・代替位置を含む）: ` +
       Object.entries(source.element_counts).map(([symbol, count]) =>
         `${symbol.length === 2 ? symbol[0] + symbol[1].toLowerCase() : symbol} ${count}（${(100 * count / source.atom_count).toFixed(2)}%）`).join(" · ");
-    const report = await invoke("ssislib.structure_tools", "geometry", [mine.text],
-                                {format: mine.format, distance_bin: 0.1, labels: overlay, top: 300});
-    if (shown !== mine) return;
     const {schema, contact_count, distance_histogram, contact_types} = report;
     const figures = await invoke("dragowing", "contact_report_svgs",
                                  [{schema, contact_count, distance_histogram, contact_types}, input.labels]);

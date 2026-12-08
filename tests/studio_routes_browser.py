@@ -671,8 +671,18 @@ def test_molecule_viewer_loads_3dmol_on_demand_and_turns_the_atoms(playwright, w
         page.locator("#molecule-spin").click()
         expect(page.locator("#molecule-spin")).to_have_attribute("aria-pressed", "false")
         measured = page.locator("#molecule-measured")
+        page.evaluate("""() => {
+          window.moleculeInvocations = [];
+          const post = Worker.prototype.postMessage;
+          Worker.prototype.postMessage = function(message, ...args) {
+            if (message[1] === 'invoke_json' && message[2][0] === 'ssislib.structure_tools')
+              window.moleculeInvocations.push(message[2][1]);
+            return post.call(this, message, ...args);
+          };
+        }""")
         page.locator("#molecule-measure").click()
         expect(measured).to_contain_text("📏 2 接触（≤ 4 Å）", timeout=180000)
+        assert page.evaluate("window.moleculeInvocations") == ["structure_analysis"]
         expect(page.locator("#molecule-source-elements")).to_contain_text("SSIS 原本 · 3 原子")
         expect(page.locator("#molecule-source-elements")).to_contain_text("C 1（33.33%）")
         expect(measured).to_contain_text("🤝 A–B 1 · 🔗 1 本")
@@ -721,6 +731,9 @@ def test_molecule_viewer_loads_3dmol_on_demand_and_turns_the_atoms(playwright, w
         bar.focus()
         page.keyboard.press("Enter")                                                         # ⌨️ the same with a key
         expect(view).to_have_attribute("data-glow", "3")
+        invocations = page.evaluate("window.moleculeInvocations")
+        assert invocations[0] == "structure_analysis" and invocations[1:]
+        assert set(invocations[1:]) == {"geometry"}
         figures = page.locator("#molecule-figures svg")
         expect(figures).to_have_count(2)                                    # 📏 the distances · 🏷️ the candidate kinds
         assert "📏 原子間の距離" in figures.nth(0).inner_html() and "⚡ 塩橋" in figures.nth(1).inner_html()

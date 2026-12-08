@@ -121,11 +121,11 @@
     {
       "repository": "myon-bioinformatics/SciSeqInfSuites",
       "ref": "main",
-      "commit": "42a555e45c230cda03a4d1e8fcd3c224056ca2fe",
+      "commit": "eecf98d53478fc7bd516858092fa44bd4bc8a224",
       "source": "ssislib/structure_tools.py",
       "destination": "vendor/ssislib/structure_tools.py",
-      "blob_sha": "874c89df43ba0f4814fb751fd007190c8308e239",
-      "sha256": "9e5cb323e5541ab4c56a056b334b6db2e2fc1ee5345470d14f5cdbb83196a2bc"
+      "blob_sha": "e08e8d37276c2f2afc14f083571752d94deea496",
+      "sha256": "559376b2d8981c6b68514d34cbe4d18d9025f87c877c0aabe02ac4743b8c6732"
     },
     {
       "repository": "myon-bioinformatics/SciSeqInfSuites",
