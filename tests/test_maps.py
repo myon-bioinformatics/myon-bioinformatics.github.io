@@ -424,7 +424,7 @@ def test_world_shell_routes_and_shared_favorites(site, browser, width):
         stars = page.locator('.ui-chrome .ui-world-favs a')                  # ⭐ one ⭐: the worlds' stars under the header's, "area › place"
         page.locator('.ui-chrome [data-menu="favorites"] > summary').click()
         expect(stars).to_have_count(2)
-        assert stars.filter(has_text='🗼 パラレル東京 › ').count() == 1 and stars.filter(has_text='🏫 学校 › ').count() == 1
+        assert stars.filter(has_text='🗼 パラレル東京 › ').count() == 1 and stars.filter(has_text='🏫 Quiz School › ').count() == 1
         assert '🗼 パラレル東京 › 神田' in stars.all_inner_texts()               # the place, without the way to it (📍 ⬆️ …)
         stars.filter(has_text='🗼 パラレル東京 › ').click()
         expect(page.locator('#cities-spot-tokyo-kanda')).to_be_visible()
@@ -433,7 +433,7 @@ def test_world_shell_routes_and_shared_favorites(site, browser, width):
         page.reload()
         page.locator('.ui-chrome [data-menu="favorites"] > summary').click()
         expect(stars).to_have_count(2)
-        page.locator('.ui-chrome .ui-world-favs li', has=page.locator('a', has_text='🏫 学校 › ')).locator('.ui-world-star').click()   # ★ off in the header …
+        page.locator('.ui-chrome .ui-world-favs li', has=page.locator('a', has_text='🏫 Quiz School › ')).locator('.ui-world-star').click()   # ★ off in the header …
         expect(stars).to_have_count(1)
         expect(page.locator('#school-map .ui-world-favs a')).to_have_count(0)  # … and in the school
         assert page.locator('#world-switcher summary').all_text_contents() == ['🧑 主人公', '🐉 竜と秘宝 0/14', '📖 攻略ガイド']   # no ☰, 🧰 or ⭐ of its own: 🛗, 🚪 and the header's ⭐

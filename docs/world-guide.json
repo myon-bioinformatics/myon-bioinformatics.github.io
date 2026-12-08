@@ -14,7 +14,7 @@
   {
    "id": "#school",
    "type": "Guide",
-   "name": "🏫 学校",
+   "name": "🏫 Quiz School",
    "scene": "school"
   },
   {
@@ -1013,14 +1013,14 @@
    "id": "school/computer-lab/comp-grad-chest",
    "type": "Task",
    "name": "卒業認定の宝箱",
-   "detail": "ポートフォリオ学園の最終宝箱！教室の『🧭 探検コンパス』を持っていると開くことができます。",
+   "detail": "Quiz Schoolの最終宝箱！教室の『🧭 探検コンパス』を持っていると開くことができます。",
    "x": 400,
    "y": 112
   },
   {
    "id": "item/school/computer-lab/comp-grad-chest",
    "type": "Resource",
-   "name": "ポートフォリオ学園修了証",
+   "name": "Quiz School 修了証",
    "detail": "5つのエリアを巡り、観察・配列・知識グラフ・セキュリティを学んだ証！",
    "usage": "取得"
   },
@@ -3395,7 +3395,7 @@
    "id": "nagoya/nagoya-map/nagoya-portal",
    "type": "Task",
    "name": "異世界広域ポータル",
-   "detail": "広大なる表層界や東京、ロンドン、パリ、学校へと繋がる転移門。",
+   "detail": "広大なる表層界や東京、ロンドン、パリ、Quiz Schoolへと繋がる転移門。",
    "x": 160,
    "y": 448
   },

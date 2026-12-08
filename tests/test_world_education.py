@@ -19,6 +19,9 @@ def test_school_has_five_reachable_learning_floors_and_shared_tools_links():
     spec = W.example_data("school")
     world = W.world_validate(spec)
     assert world == W.world_validate(world)
+    assert world["id"] == "school" and world["title"] == "Quiz School"
+    assert world["tools"]["🏫"]["label"] == world["tools"]["🏫"]["label_en"] == world["title"]
+    assert front_page._places["school"] == "🏫 Quiz School"
     assert [f["id"] for f in world["floors"]] == ["classroom", "yard", "lab", "library", "computer-lab"]
     assert len([s for f in world["floors"] for s in f["spots"] if s.get("quiz")]) == 8
     assert sum(bool(s.get("item")) for f in world["floors"] for s in f["spots"]) == 14

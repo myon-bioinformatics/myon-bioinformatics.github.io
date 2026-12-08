@@ -1255,13 +1255,13 @@ def _assert_route_replays(plan, receipt):
                        "value": [(0, "🏠"), (1, "🏮"), (2, "🏠")]},
         "verified": {"col": "verification", "op": "set_equals", "value": ["url+marker"]},
     }, id="osaka"),
-    pytest.param("🏠 → 🏮 → 🏯 → 🏠", {
+    pytest.param("🏠 → 🏮 → 🏯 → 🏫 → 🏠", {
         "tour_completed": {"col": "ok", "op": "==", "value": True},
-        "both_cities": {"col": "emojis", "op": "contains_all", "value": ["🏮", "🏯"]},
+        "cities_and_school": {"col": "emojis", "op": "contains_all", "value": ["🏮", "🏯", "🏫"]},
         "tour_order": {"col": "positions", "op": "set_equals",
-                       "value": [(0, "🏠"), (1, "🏮"), (2, "🏯"), (3, "🏠")]},
+                       "value": [(0, "🏠"), (1, "🏮"), (2, "🏯"), (3, "🏫"), (4, "🏠")]},
         "all_screens": {"col": "verification", "op": "set_equals", "value": ["url+marker"]},
-    }, id="osaka-nagoya"),
+    }, id="osaka-nagoya-school"),
 ])
 def test_emoji_routes_reuse_one_browser_receipt(portfolio_trail, trail, rules, width, theme):
     """Declare a route and its propositions; evaluate and replay the same browser receipt."""

@@ -1,8 +1,10 @@
-# School world: five floors on the shared World engine
+# Quiz School: five floors on the shared World engine
 
 An extension of the existing `world/1` map, not a new engine. A floor may carry a **tile grid**
 and **props**; the world may offer **avatars**. The engine stays in `scripts/world.py` on PySaiyanWeBoo's web UI (no server or new runtime dependency).
-The school data lives once in `scripts/world_school.py`; the opt-in learning behavior lives in `scripts/world_education.py`.
+Quiz School's data lives once in `scripts/world_school.py`; the opt-in learning behavior lives in `scripts/world_education.py`.
+The display name is **🏫 Quiz School** in every interface language; room names retain their translations.
+The `school` route, map ID and stored progress IDs stay unchanged.
 Only the browser's existing World cache stores learning progress. Maps without an education profile do not load its behavior.
 
 ```python
@@ -52,8 +54,9 @@ speaker, conversation, question, native radio choices, answer and explanation; t
 The 🏆 study log keeps a cross-floor checklist and arrows, rank, XP, drops, chests and quizzes. It disappears outside the
 profile's floors. In the unified screen, education binds to `shell.player` and contributes experience to that same protagonist.
 The existing `SCHOOL_LESSONS` blackboard bank still uses `schoolSolved` and the existing lesson IDs. Its 29 displayed rows
-contain 27 distinct prompts: a repeated question under another topic earns experience once, and both shared and education
-progress can reach 27/27. The additional chest quizzes have their own completion IDs, so they do not change the RPG
+contain 27 distinct prompts: a repeated question under another topic earns experience once, and progress can reach 27/27.
+Education owns the progress display and first-answer credit; the shell shares the player and lesson IDs with saved games.
+The additional chest quizzes have their own completion IDs, so they do not change the RPG
 revival-spell catalogue.
 
 `ui-world:<map-id>` continues to own the bag and preferences. Its `education` value is `{version: 1, claimed: [], done: [],
@@ -122,7 +125,7 @@ A catalogue can too: `catalogue_world(items, shell=True)` turns a long list into
 ```json
 "tools": {
   "🗺️": {"label": "見どころ", "label_en": "Highlights", "spots": ["classroom-board", "flowers"]},
-  "🏫": {"label": "学校", "body": "教室と校庭があります。"},
+  "🏫": {"label": "Quiz School", "body": "教室と校庭があります。"},
   "🛝": {"label": "校庭", "floor": "yard", "slot": "side"}
 }
 ```

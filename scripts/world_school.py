@@ -1,13 +1,15 @@
-"""The school curriculum and five floors, shared by every World consumer.
+"""Quiz School's curriculum and five floors, shared by every World consumer.
 
 The map builders are supplied by world.py, so this data has no engine import.
 """
 
 from typing import Any
 
+QUIZ_SCHOOL = "Quiz School"
+
 
 def school_example(classroom_floor, _floor_kit, schema: str) -> dict:
-    """🏫 ポートフォリオ学園: 5 floors of educational content x gamification (contact dialogue, ground drops, key/quiz chests, repo & tool links)."""
+    """🏫 Quiz School: 5 floors of educational content x gamification (contact dialogue, ground drops, key/quiz chests, repo & tool links)."""
     tile = 32
     def room(fid: str, label: str, cols: int, rows: int, prop_list: list[tuple[Any, ...]], spots: list[dict[str, Any]],
              *, actors: list[dict[str, Any]] | None = None, start: tuple[float, float] | None = None) -> dict[str, Any]:
@@ -28,7 +30,7 @@ def school_example(classroom_floor, _floor_kit, schema: str) -> dict:
         {"id": "classroom-teacher", "x": 192, "y": 112, "label": "先生の机", "category": "npc", "mark": "👩‍🏫",
          "body": "担任の先生の席。学園探検のヒントを教えてくれます。",
          "talk": {"speaker": "👩‍🏫 担任の先生", "lines": [
-             "おはよう！ポートフォリオ学園へようこそ。実験と観察で学ぶ仮想の学校だよ。",
+             "おはよう！Quiz Schoolへようこそ。実験と観察で学ぶ仮想の学校だよ。",
              "まずは教室の右後ろで『📝 観察メモ』、左前で『🔑 理科室の鍵』を拾ってみよう！"],
              "if_item": "classroom-note",
              "has_lines": [
@@ -249,7 +251,7 @@ def school_example(classroom_floor, _floor_kit, schema: str) -> dict:
                  "落ちている『🧷 ワンライナー辞典』を拾って、右奥の『👑 卒業認定の宝箱』をめざそう！"],
                  "if_item": "comp-grad-chest",
                  "has_lines": [
-                     "おめでとう！ポートフォリオ学園の卒業認定をクリアしたね！右上の 🏆 学習手帳 で全コンプリートも確認してみよう！"]}},
+                     "おめでとう！Quiz Schoolの卒業認定をクリアしたね！右上の 🏆 学習手帳 で全コンプリートも確認してみよう！"]}},
             {"id": "comp-oneliner", "x": 48, "y": 272, "label": "ワンライナー辞典", "category": "drop", "mark": "🧷",
              "body": "PC端末のわきに置かれたポケット辞典。よく使う bash/zsh ワンライナーや標準ライブラリ起動コマンドがまとまっています。",
              "item": {"emoji": "🧷", "label": "ワンライナー辞典",
@@ -270,12 +272,12 @@ def school_example(classroom_floor, _floor_kit, schema: str) -> dict:
                       "body": "脆弱性トリアージと境界テストの盾（nvd_nist_known_vulns / xprobe）。", "kind": "chest", "xp": 20},
              "link": {"label": "🛡️ nvd_nist_known_vulns (GitHub)", "href": "https://github.com/myon-bioinformatics/nvd_nist_known_vulns"}},
             {"id": "comp-grad-chest", "x": 400, "y": 112, "label": "卒業認定の宝箱", "category": "chest", "mark": "👑",
-             "body": "ポートフォリオ学園の最終宝箱！教室の『🧭 探検コンパス』を持っていると開くことができます。",
+             "body": "Quiz Schoolの最終宝箱！教室の『🧭 探検コンパス』を持っていると開くことができます。",
              "talk": {"speaker": "👑 卒業認定の宝箱",
                       "lines": ["教室のオリエンテーション宝箱から『🧭 探検コンパス』を手に入れてから挑戦しよう！"],
                       "if_item": "classroom-chest",
                       "has_lines": ["『🧭 探検コンパス』が光っている！最後の総合クイズに答えて修了証を手に入れよう！"],
-                      "after_quiz": ["🎓 ポートフォリオ学園修了おめでとう！ポートフォリオの各種ツールでも冒険をつづけよう！"]},
+                      "after_quiz": ["🎓 Quiz School 修了おめでとう！ポートフォリオの各種ツールでも冒険をつづけよう！"]},
              "quiz": {"question": "LLMが外部ツールを呼ぶ MCP やブラウザ実行で、安全・確実に運用する基本はどれ？",
                       "choices": ["入力と権限を明示的に検証・制限し、結果をテストで記録する",
                                   "どんな引数でも確認せずそのままシェルに渡す",
@@ -284,20 +286,20 @@ def school_example(classroom_floor, _floor_kit, schema: str) -> dict:
                       "hint": "MAKIMONO や PySaiyanWeBoo の設計（検証・エスケープ・CI証拠）を思い出してみよう！",
                       "explain": "道具の入力スキーマや許可範囲を検証し、失敗や境界もテスト証拠として残すことで、LLM連携も静的ツールも安全に運用できます（MAKIMONO / BrowserTestKit / PySaiyanWeBoo）。",
                       "xp": 40},
-             "item": {"emoji": "🎓", "label": "ポートフォリオ学園修了証",
+             "item": {"emoji": "🎓", "label": "Quiz School 修了証",
                       "body": "5つのエリアを巡り、観察・配列・知識グラフ・セキュリティを学んだ証！", "kind": "chest", "need": "classroom-chest", "xp": 30},
              "link": {"label": "🔌 チャットの MCP 実験を開く", "href": "https://myon-bioinformatics.github.io/tools/#chat"}},
         ],
     )
 
     return {
-        "schema": schema, "id": "school", "title": "School (Portfolio Academy)", "zoom_max": 4,
+        "schema": schema, "id": "school", "title": QUIZ_SCHOOL, "zoom_max": 4,
         "education": {"floors": ["classroom", "yard", "lab", "library", "computer-lab"]},
         "avatars": ["🙂", "😎", "🤓", "🐱", "🐶", "🐰", "🦊", "🐼", "🐸", "🦄", "🐙", "🌸", "⭐", "🍎", "⚽", "🚀", "先生", "A"],
         "tools": {
             "🗺️": {"label": "見どころ", "label_en": "Highlights",
                    "spots": ["classroom-board", "flowers", "lab-scientist", "lib-owl", "comp-guide"]},
-            "🏫": {"label": "学校", "label_en": "School",
+            "🏫": {"label": QUIZ_SCHOOL, "label_en": QUIZ_SCHOOL,
                    "body": "教室・校庭・理科室・図書室・情報実習室の5エリアがあります。歩くと会話が始まり、落ちているどうぐや宝箱のクイズで学びながら集められます（フッターの🛗で移動）。"},
             "🧰": {"label": "関連ツール", "label_en": "Portfolio Tools", "links": [
                 {"label": "💬 横断チャット", "href": "https://myon-bioinformatics.github.io/tools/#chat"},
@@ -307,7 +309,7 @@ def school_example(classroom_floor, _floor_kit, schema: str) -> dict:
                 {"label": "🎞 GIF工房", "href": "https://myon-bioinformatics.github.io/tools/#gif"},
                 {"label": "🏠 Tools 一覧", "href": "https://myon-bioinformatics.github.io/tools/"}]},
         },
-        "board": {"title": "SCHOOL", "items": [
+        "board": {"title": QUIZ_SCHOOL, "items": [
             {"text": "朝の会", "at": "08:40"}, {"text": "1時間目", "at": "09:00"}, {"text": "給食", "at": "12:20"},
             {"text": "下校", "at": "15:30"}, {"text": "今日の授業", "gauge": {"from": "09:00", "to": "15:30"}},
             {"text": "歩いて話しかけ、落ちているどうぐ＆宝箱クイズを集めよう！"}]},
