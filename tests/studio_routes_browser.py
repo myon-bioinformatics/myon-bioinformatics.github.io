@@ -643,6 +643,9 @@ def test_molecule_viewer_loads_3dmol_on_demand_and_turns_the_atoms(playwright, w
                b"ATOM      3  CB  ALA A   3       0.000   4.300   2.500  1.00  0.00           C  \nEND\n")   # a plain contact (3.05 Å)
         page.locator("#molecule-file").set_input_files(files=[{"name": "salt.pdb", "mimeType": "chemical/x-pdb", "buffer": pdb}])
         expect(status).to_have_text("⚛️ salt.pdb · 3 原子 · 🧬 2 鎖")
+        # Local files are not attributed to RCSB; official sources never require opening details.
+        expect(page.locator("#molecule-official-source")).to_contain_text("端末から読み込んだ原本: salt.pdb")
+        expect(page.locator("#molecule-official-links a")).to_have_count(0)
         expect(page.locator("#molecule-color")).to_have_value("element")
         expect(page.locator("#molecule-element-total")).to_contain_text("3 原子")
         elements = page.locator("#molecule-elements li")
@@ -692,6 +695,10 @@ def test_molecule_viewer_loads_3dmol_on_demand_and_turns_the_atoms(playwright, w
         relations = page.locator("#molecule-relationships")
         rows = page.locator("#molecule-relationship-list li")
         expect(relations).to_be_visible()
+        expect(page.locator("#molecule-candidate-list li")).to_have_count(1)
+        expect(page.locator("#molecule-candidate-list li").first).to_contain_text("3 Å")
+        expect(page.locator("#molecule-candidate-list li").first).to_contain_text("未確定")
+        expect(page.locator("#molecule-other-contact-list li")).to_have_count(0)
         relations.locator("summary").evaluate("el => el.scrollIntoView({block: 'center'})")
         relations.locator("summary").click()
         expect(rows).to_have_count(1)
@@ -716,12 +723,16 @@ def test_molecule_viewer_loads_3dmol_on_demand_and_turns_the_atoms(playwright, w
         expect(bar).to_have_attribute("aria-pressed", "true")
         expect(rows).to_have_count(2)
         expect(rows.nth(1)).to_contain_text("C CB")
+        expect(page.locator("#molecule-other-contact-list li")).to_have_count(1)
+        expect(page.locator("#molecule-candidate-list li")).to_have_count(1)
         press(salt)                                                                          # 📏 × 🏷️: both
         expect(picked).to_have_text("🎯 3–3.1 Å · ⚡ 塩橋 · 1 接触 · ⚛️ 2 原子")
         expect(view).to_have_attribute("data-glow", "2")
         expect(salt).to_have_attribute("aria-pressed", "true")
         expect(rows).to_have_count(1)
         expect(rows.first).to_contain_text("塩橋")
+        expect(page.locator("#molecule-other-contact-list li")).to_have_count(0)
+        expect(page.locator("#molecule-candidate-list li")).to_have_count(1)
         press(bar)                                                                           # 🏷️ alone
         expect(picked).to_have_text("🎯 ⚡ 塩橋 · 1 接触 · ⚛️ 2 原子")
         press(salt)                                                                          # neither: off
