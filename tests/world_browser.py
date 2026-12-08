@@ -190,7 +190,7 @@ class SchoolTests(unittest.TestCase):
         plain.goto(self.page_path.as_uri() + '#school-spot-classroom-teacher')
         teacher = plain.locator('#school-spot-classroom-teacher .ui-talk-static')
         teacher.locator('summary').click()
-        self.assertIn("ポートフォリオ学園", teacher.inner_text())
+        self.assertIn("Quiz School", teacher.inner_text())
 
     def test_study_grade_controls_have_browser_test_kit_layout(self):
         """The pinned BrowserTestKit checks six hit points on narrow and wide screens."""
