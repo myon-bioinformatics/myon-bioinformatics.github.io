@@ -316,7 +316,7 @@ class TimedObservations(Observations):
 
 def test_real_fleet_timing_provider_and_existing_view(providers, tmp_path):
     nagoya, yaml, onto, drawing = providers
-    timing = op.provider(ROOT, "myon-bioinformatics", "fleet_records.py")
+    timing = op.provider(ROOT, "myon-bioinformatics", "tools/fleet_records.py")
     doc = b"name: CI\non: [push]\njobs:\n  check:\n    runs-on: ubuntu-24.04\n"
     graph = op.collect({REPO.split("/")[1]: A}, tree=lambda *_: ([(CI, len(doc))], False),
         raw=lambda *_: doc, nagoya=nagoya, load_yaml=yaml, ontology=onto,
@@ -350,7 +350,7 @@ def test_real_fleet_timing_provider_and_existing_view(providers, tmp_path):
 
 def test_timing_receipt_wrong_attempt_and_download_cap_are_not_success(providers, monkeypatch):
     nagoya, yaml, onto, _ = providers
-    timing = op.provider(ROOT, "myon-bioinformatics", "fleet_records.py")
+    timing = op.provider(ROOT, "myon-bioinformatics", "tools/fleet_records.py")
     doc = b"name: CI\non: [push]\njobs:\n  check:\n    runs-on: ubuntu-24.04\n"
     class WrongTiming(TimedObservations):
         def artifact_file(self, repo, artifact, member, **kwargs):
