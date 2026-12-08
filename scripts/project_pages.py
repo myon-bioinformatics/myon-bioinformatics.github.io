@@ -378,16 +378,24 @@ def gif_panel(ui) -> str:
 
 # ⚛️ The molecule viewer: atoms are 3Dmol's (MAKIMONO's builder puts the pinned 3dmol.mjs in tools/vendor/ at deploy), the
 # entry is MAKIMONO's browser_entry (vendored), the page PySaiyanWeBoo's. 3Dmol loads on the first structure, not with the screen.
-# 📏 measuring is SSIS's geometry in MAKIMONO's Pyodide room (async-task.js's pythonRoom): scripts/molecule_lab.py beside the
-# vendored ssislib/ and DRAgoWing (tools/molecule/python.json), answering DRAgoWing figures as SVG and SSIS's 🔗 candidates,
-# which 3Dmol draws as dashed lines (toggle 🔗); a 📏 bar asks SSIS for that bin's atoms and 3Dmol makes them glow 🎯.
-# Pyodide loads on the first 📏.
+# 📏 MAKIMONO's room directly calls SSIS geometry and DRAgoWing contact_report_svgs from tools/molecule/python.json.
+# 3Dmol draws candidates and highlights atoms selected by SSIS's bin_index; Pyodide loads on the first measurement.
 MOLECULE_FORMATS = {'pdb': 'pdb', 'ent': 'pdb', 'cif': 'cif', 'mmcif': 'cif', 'sdf': 'sdf', 'mol': 'sdf', 'mol2': 'mol2', 'xyz': 'xyz'}
+# Display order, text and optional overlay colors; neither measurement nor figure implementation.
+MOLECULE_LABELS = (('geometry-contact', '📏 すべて', None), ('hydrogen-bond-candidate', '🔗 水素結合', '#2da44e'),
+                   ('salt-bridge-candidate', '⚡ 塩橋', '#db6d28'), ('disulfide-candidate', '🟡 S–S', '#bf8700'),
+                   ('metal-contact', '🧲 金属', '#8250df'), ('water-contact', '💧 水', None),
+                   ('hetero-contact', '🧪 HETATM', None), ('interface-contact', '🤝 鎖間', None))
+
 MOLECULE_SCRIPT = """
 const $ = id => document.getElementById("molecule-" + id);
 const view = $("view"), status = $("status");
-let viewer = null, spinning = false, shown = null, room = null, links = [], colors = {}, linked = false, glow = [];
+let viewer = null, spinning = false, shown = null, room = null, links = [], linked = false, glow = [];
 let bin = null, kind = null, kinds = [];
+const colors = Object.fromEntries(input.labels.filter(row => row[2]).map(([key, , color]) => [key, color]));
+const overlay = Object.keys(colors);
+const invoke = async (module, name, args, kwargs = {}) =>
+  JSON.parse(await room.call("invoke_json", [module, name, JSON.stringify({args, kwargs})]));
 const say = text => { status.textContent = text; };
 const tell = text => { $("measured").textContent = text; };
 const style = () => {
@@ -395,12 +403,63 @@ const style = () => {
   return {stick: {stick: {...color, radius: 0.15}}, sphere: {sphere: {...color, scale: 0.9}},
           line: {line: {...color}}, ballstick: {stick: {...color, radius: 0.12}, sphere: {...color, scale: 0.25}}}[$("style").value];
 };
+const composition = (atoms, getColorFromStyle) => {
+  const counts = new Map();
+  for (const atom of atoms) {
+    const symbol = String(atom.elem ?? "").trim().toUpperCase() || "?";
+    if (!counts.has(symbol)) counts.set(symbol, {
+      count: 0, color: "#" + getColorFromStyle(atom, {colorscheme: "Jmol"}).getHex().toString(16).padStart(6, "0")
+    });
+    counts.get(symbol).count++;
+  }
+  const items = [...counts].sort(([a], [b]) => a.localeCompare(b));
+  const bar = $("element-bar"), list = $("elements");
+  bar.replaceChildren();
+  list.replaceChildren();
+  for (const [symbol, {count, color}] of items) {
+    const segment = document.createElement("span");
+    segment.style.backgroundColor = color;
+    segment.style.flexGrow = String(count);
+    bar.append(segment);
+    const row = document.createElement("li");
+    row.dataset.element = symbol;
+    row.dataset.count = String(count);
+    const chip = document.createElement("span");
+    chip.className = "molecule-swatch";
+    chip.style.backgroundColor = color;
+    chip.setAttribute("aria-hidden", "true");
+    const label = document.createElement("span");
+    label.textContent = symbol.length === 2 ? symbol[0] + symbol[1].toLowerCase() : symbol;
+    const value = document.createElement("span");
+    value.textContent = `${count} 原子 · ${(100 * count / atoms.length).toFixed(2)}%`;
+    row.append(chip, label, value);
+    list.append(row);
+  }
+  $("composition").hidden = !atoms.length;
+  $("element-total").textContent = `表示モデル · ${atoms.length} 原子（Jmol 元素色）`;
+};
 const paint = () => { if (viewer) { viewer.setStyle({}, style()); viewer.render(); } };
+const contactPairs = report => report.contacts.map(contact => ({
+  ...contact, ends: contact.atoms.map(i => report.atom_references[String(i)])
+}));
+const atomDescription = atom => `モデル ${atom.model} / ${atom.chain || "–"}鎖 ${atom.residue}${atom.residue_id} / ${atom.element} ${atom.name}${atom.altloc ? " (" + atom.altloc + ")" : ""} #${atom.id} · (${[atom.x, atom.y, atom.z].join(", ")}) Å`;
+const renderRelationships = pairs => {
+  const labels = Object.fromEntries(input.labels.map(([key, name]) => [key, name]));
+  const rows = pairs.map(pair => {
+    const row = document.createElement("li");
+    const names = pair.labels.filter(key => key !== "geometry-contact").map(key => labels[key] || key);
+    row.textContent = pair.ends.map(atomDescription).join(" ↔ ") + ` ｜ ${pair.distance_angstrom} Å ｜ ${names.join(" · ") || "近接"}`;
+    return row;
+  });
+  $("relationship-list").replaceChildren(...rows);
+  $("relationship-count").textContent = `原子間の関係（候補） · ${pairs.length} 件`;
+  $("relationships").hidden = false;
+};
 const draw = () => {                                     // 🔗 SSIS's candidates (dashed, 🏷️ colours) and 🎯 the picked bin's atoms
   viewer.removeAllShapes();
-  for (const {kind, ends: [a, b]} of linked ? links : [])
-    viewer.addCylinder({start: {x: a[0], y: a[1], z: a[2]}, end: {x: b[0], y: b[1], z: b[2]}, radius: 0.08,
-                        color: colors[kind], dashed: true, fromCap: 1, toCap: 1});
+  for (const {labels, ends: [a, b]} of linked ? links : [])
+    viewer.addCylinder({start: {x: a.x, y: a.y, z: a.z}, end: {x: b.x, y: b.y, z: b.z}, radius: 0.08,
+                        color: colors[overlay.find(key => labels.includes(key))], dashed: true, fromCap: 1, toCap: 1});
   for (const [x, y, z] of glow) viewer.addSphere({center: {x, y, z}, radius: 0.6, color: "#f778ba", alpha: 0.6});
   view.dataset.links = String(linked ? links.length : 0);
   view.dataset.glow = String(glow.length);
@@ -420,17 +479,28 @@ const light = () => {                     // 🎯 a 📏 bin and/or a 🏷️ ki
     }
   });
   glow = [];
-  if (bin === null && kind === null) { $("picked").textContent = ""; draw(); return; }
+  if (bin === null && kind === null) { $("picked").textContent = ""; renderRelationships(links); draw(); return; }
   const mine = shown, ask = {...(bin === null ? {} : {bin_index: bin}), ...(kind === null ? {} : {label: kind})};
   $("picked").textContent = "⏳ 🎯";
-  room.call("contact_atoms", [], ask).then(answer => {         // only the chosen filters: Python's defaults stay None
+  $("relationships").hidden = true;
+  draw();
+  invoke("ssislib.structure_tools", "geometry", [mine.text], {
+    format: mine.format, distance_bin: 0.1, top: 300,
+    ...(bin === null ? {} : {bin_index: bin}), ...(kind === null ? {} : {labels: [kind]})
+  }).then(report => {
     if (shown !== mine || ask.bin_index !== (bin ?? undefined) || ask.label !== (kind ?? undefined)) return;
-    const {bin: range, contacts, listed, atoms} = JSON.parse(answer);
+    const {listed_bin: range, listed_contacts: contacts} = report;
+    const listed = report.contacts.length;
+    const atoms = Object.values(report.atom_references).map(atom => [atom.x, atom.y, atom.z]);
     glow = atoms;
+    renderRelationships(contactPairs(report));
     $("picked").textContent = "🎯 " + [range && `${range[0]}–${range[1]} Å`, kind && kinds.find(([key]) => key === kind)[1],
       `${contacts} 接触` + (listed < contacts ? `（最短 ${listed}）` : ""), `⚛️ ${atoms.length} 原子`].filter(Boolean).join(" · ");
     draw();
-  }).catch(error => { $("picked").textContent = "⚠️ " + (error && error.message || error); });
+  }).catch(error => {
+    if (shown === mine && ask.bin_index === (bin ?? undefined) && ask.label === (kind ?? undefined))
+      $("picked").textContent = "⚠️ " + (error && error.message || error);
+  });
 };
 const pick = mark => {                    // pressing the chosen bar again lets it go
   const point = Number(mark.dataset.point);
@@ -440,15 +510,22 @@ const pick = mark => {                    // pressing the chosen bar again lets 
 };
 async function show(text, format, name) {
   say("⏳ " + name);
-  const {createViewer} = await load();
+  const {createViewer, getColorFromStyle} = await load();
   viewer ??= createViewer(view, {backgroundColor: "white", backgroundAlpha: 0});
   viewer.clear();
+  shown = null;
+  $("composition").hidden = true;
+  $("element-bar").replaceChildren();
+  $("elements").replaceChildren();
+  $("source-elements").textContent = "";
+  $("measure").disabled = true;
   const atoms = viewer.addModel(text, format).selectedAtoms({});
   if (!atoms.length) throw Error("原子がありません");
   paint();
   viewer.zoomTo();
   viewer.render();
   view.dataset.atoms = String(atoms.length);
+  composition(atoms, getColorFromStyle);
   say(`⚛️ ${name} · ${atoms.length} 原子 · 🧬 ${new Set(atoms.map(a => a.chain)).size} 鎖`);
   shown = {text, format, name};
   links = [];
@@ -462,6 +539,9 @@ async function show(text, format, name) {
   $("links").disabled = true;
   $("links").setAttribute("aria-pressed", "false");
   $("figures").replaceChildren();
+  $("relationships").hidden = true;
+  $("relationship-list").replaceChildren();
+  $("relationships").open = false;
   $("measure").disabled = !input.measured.includes(format);
   tell(input.measured.includes(format) ? "📏 で SSIS が距離を数える（🐍 初回は Python を読み込む）" : "📏 SSIS の計測は PDB / mmCIF");
 }
@@ -487,15 +567,24 @@ $("measure").addEventListener("click", () => {
   tell("⏳ 🐍 Python（Pyodide）と SSIS を準備中…");
   (async () => {
     const {pythonRoom} = await import(input.modules + "/js/async-task.js");
-    room ??= pythonRoom({runtime: input.pyodide, sources: input.sources, module: "molecule_lab"});
+    room ??= pythonRoom({runtime: input.pyodide, sources: input.sources, module: "makimono_pyodide"});
     await room.boot();
     if (shown !== mine) return;
     tell("⏳ 📏 " + mine.name);
-    const answer = JSON.parse(await room.call("measure", [mine.text, mine.format]));
-    const {figures, summary, lines, colors: palette} = answer;
+    const source = await invoke("ssislib.structure_tools", "element_composition", [mine.text], {format: mine.format});
+    if (shown !== mine) return;
+    $("source-elements").textContent = `SSIS 原本 · ${source.atom_count} 原子（全モデル・代替位置を含む）: ` +
+      Object.entries(source.element_counts).map(([symbol, count]) =>
+        `${symbol.length === 2 ? symbol[0] + symbol[1].toLowerCase() : symbol} ${count}（${(100 * count / source.atom_count).toFixed(2)}%）`).join(" · ");
+    const report = await invoke("ssislib.structure_tools", "geometry", [mine.text],
+                                {format: mine.format, distance_bin: 0.1, labels: overlay, top: 300});
+    if (shown !== mine) return;
+    const {schema, contact_count, distance_histogram, contact_types} = report;
+    const figures = await invoke("dragowing", "contact_report_svgs",
+                                 [{schema, contact_count, distance_histogram, contact_types}, input.labels]);
     if (shown !== mine) return;
     $("figures").innerHTML = figures.join("");
-    kinds = answer.kinds;
+    kinds = input.labels.filter(([key]) => contact_types[key]).map(([key, name]) => [key, name]);
     [0, 1].forEach(n => {
       for (const each of marks(n)) {
         each.setAttribute("tabindex", "0");
@@ -507,13 +596,13 @@ $("measure").addEventListener("click", () => {
     glow = [];
     bin = kind = null;
     $("picked").textContent = "🎯 📏 の棒で距離、🏷️ の棒で種類を選ぶと、その原子が光る（両方なら両方に当てはまるもの）";
-    links = lines;
-    colors = palette;
+    links = contactPairs(report);
+    renderRelationships(links);
     $("links").disabled = !links.length;
     link(links.length > 0);
-    const pairs = summary.interfaces.map(i => i.chains.join("–") + " " + i.contacts).join(" · ");
-    tell(`📏 ${summary.contact_count} 接触（≤ ${summary.cutoff_angstrom} Å）· ⚛️ ${summary.atom_count} 原子 · 🧬 ${summary.chain_count} 鎖`
-         + (pairs ? ` · 🤝 ${pairs}` : "") + ` · 🔗 ${links.length}` + (summary.candidates > links.length ? `／${summary.candidates} 本（最短から）` : " 本")
+    const pairs = report.interfaces.map(i => i.chains.join("–") + " " + i.contacts).join(" · ");
+    tell(`📏 ${report.contact_count} 接触（≤ ${report.cutoff_angstrom} Å）· ⚛️ ${report.atom_count} 原子 · 🧬 ${report.chain_count} 鎖`
+         + (pairs ? ` · 🤝 ${pairs}` : "") + ` · 🔗 ${links.length}` + (report.listed_contacts > links.length ? `／${report.listed_contacts} 本（最短から）` : " 本")
          + " · 幾何だけの候補（結合の証明ではない）");
   })().catch(error => {
     if (shown === mine) tell("⚠️ " + (error && error.message || error));
@@ -547,15 +636,25 @@ MOLECULE_CSS = ('#molecule-view{position:relative;width:100%;height:min(64vh,480
                 '.molecule-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}'
                 '.molecule-bar input[type=text]{width:8em}'
                 '#molecule-figures{display:grid;gap:8px}#molecule-figures svg{width:100%;height:auto;max-width:640px;color:inherit}'
-                '#molecule-figures rect.point{cursor:pointer}')
+                '#molecule-figures rect.point{cursor:pointer}'
+                '#molecule-relationship-list{overflow-wrap:anywhere}'
+                '#molecule-element-bar{display:flex;height:12px;border:1px solid var(--ui-border,#888);border-radius:6px;overflow:hidden}'
+                '#molecule-element-bar span{flex-basis:0;min-width:0}'
+                '#molecule-elements{list-style:none;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:4px 12px}'
+                '#molecule-elements li{display:flex;align-items:center;gap:8px;min-width:0}'
+                '#molecule-elements li span:last-child{margin-inline-start:auto;font-variant-numeric:tabular-nums}'
+                '.molecule-swatch{width:14px;height:14px;flex:none;border:1px solid #888;border-radius:50%}')
 
 
 def molecule_python_sources(root: Path = ROOT) -> dict[str, str]:
-    """🐍 What the 📏 room writes under /py: molecule_lab.py beside the vendored SSIS ssislib/ and DRAgoWing (plotly_min beside it)."""
-    files = {'molecule_lab.py': 'scripts/molecule_lab.py', 'dragowing.py': 'vendor/dragowing/dragowing.py',
+    """Bundle only canonical providers, including MAKIMONO from the pinned PSWB package."""
+    from importlib.resources import files as package_files
+    files = {'dragowing.py': 'vendor/dragowing/dragowing.py',
              'vendor/tools/stdlib_min/plotly_min.py': 'vendor/dragowing/vendor/tools/stdlib_min/plotly_min.py',
              **{f'ssislib/{name}': f'vendor/ssislib/{name}' for name in ('__init__.py', 'result_summary.py', 'structure_tools.py')}}
-    return {name: (root / path).read_text(encoding='utf-8') for name, path in files.items()}
+    runtime = package_files('pswlib').joinpath('makimono_pyodide.py').read_text(encoding='utf-8')
+    return {'makimono_pyodide.py': runtime,
+            **{name: (root / path).read_text(encoding='utf-8') for name, path in files.items()}}
 
 
 def molecule_panel(ui) -> dict[str, str]:
@@ -569,7 +668,7 @@ def molecule_panel(ui) -> dict[str, str]:
             '<button type="button" class="ui-button" id="molecule-fetch">⬇️ RCSB</button>'
             '<select id="molecule-style" aria-label="表示"><option value="ballstick">🍡 球棒</option>'   # 🍡 first: atoms without bonds still show
             '<option value="stick">🦯 棒</option><option value="sphere">⚪ 球</option><option value="line">〰️ 線</option></select>'
-            '<select id="molecule-color" aria-label="色"><option value="chain">🧬 鎖</option><option value="element">⚛️ 元素</option></select>'
+            '<select id="molecule-color" aria-label="色"><option value="element">⚛️ 元素</option><option value="chain">🧬 鎖</option></select>'
             '<button type="button" class="ui-button" id="molecule-spin" aria-pressed="false" aria-label="回転">🔄</button>'
             '<button type="button" class="ui-button" id="molecule-png">📷 PNG</button>'
             '<button type="button" class="ui-button" id="molecule-measure" disabled>📏 計測</button>'
@@ -577,12 +676,20 @@ def molecule_panel(ui) -> dict[str, str]:
             ' aria-label="候補線（🔗 水素結合 ⚡ 塩橋 🟡 S–S 🧲 金属）">🔗</button></div>'
             '<p id="molecule-status" class="ui-muted" role="status">📂 PDB・mmCIF・SDF・MOL2・XYZ か 🔎 PDB ID（📂 は端末の外へ出ない）</p>'
             '<div id="molecule-view" role="img" aria-label="分子の 3D 表示"></div>'
+            '<section id="molecule-composition" aria-label="構成元素" hidden><h2>⚛️ 構成元素</h2>'
+            '<p id="molecule-element-total" class="ui-muted"></p>'
+            '<div id="molecule-element-bar" aria-hidden="true"></div><ul id="molecule-elements"></ul>'
+            '<p class="ui-muted">表示モデルの原子数による割合（未表示・未記録の原子は含まない）。鎖色の場合も凡例は元素色。</p>'
+            '<p id="molecule-source-elements" class="ui-muted" role="status"></p></section>'
             '<section aria-label="📏 計測（SSIS · DRAgoWing）"><p id="molecule-measured" class="ui-muted" role="status"></p>'
             '<p id="molecule-picked" class="ui-muted" role="status"></p>'
-            '<div id="molecule-figures"></div></section>'
+            '<div id="molecule-figures"></div>'
+            '<details id="molecule-relationships" hidden><summary id="molecule-relationship-count">原子間の関係（候補）</summary>'
+            '<p class="ui-muted">SSIS の原本座標・候補の最短300件まで。表示モデルに限らず、結合の証明ではない。</p>'
+            '<ol id="molecule-relationship-list"></ol></details></section>'
             '<noscript><p>3D 表示には JavaScript が必要です。</p></noscript></main>')
     source = entry('./vendor/3dmol.mjs', MOLECULE_SCRIPT, data={
-        'formats': MOLECULE_FORMATS, 'measured': ['pdb', 'cif'], 'pyodide': _chat().RUNTIME['pyodide'],
+        'formats': MOLECULE_FORMATS, 'labels': MOLECULE_LABELS, 'measured': ['pdb', 'cif'], 'pyodide': _chat().RUNTIME['pyodide'],
         'sources': './molecule/python.json', 'modules': shipped_modules()})   # 🧰 from tools/
     page = ui.render_document(title='⚛️ 分子ビューア', trusted_html=body + ui.module_script(source), css=ui.bundled_css() + MOLECULE_CSS)
     return {'tools/#molecule': page, 'tools/molecule/python.json': json.dumps(molecule_python_sources(), ensure_ascii=False)}

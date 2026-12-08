@@ -2118,6 +2118,35 @@ def contact_distance_figure(geometry):
     return figure
 
 
+def contact_report_svgs(geometry, labels, *, bar_color="#2f81f7", width=480):
+    """Render existing contact counts as theme-neutral distance and type charts.
+
+    labels are ordered (report key, display label, optional color) triples.
+    Categories may overlap: no scientific count or contact is inferred here.
+    """
+    _figure_color(bar_color)
+    def svg(spec, height):
+        layout = spec["layout"]
+        layout.update(paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)", width=width, height=height)
+        layout["font"]["color"] = "currentColor"
+        for axis in ("xaxis", "yaxis"):
+            layout[axis]["gridcolor"] = "rgba(128,128,128,0.3)"
+        for trace in spec["data"]:
+            trace.setdefault("marker", {"color": bar_color})
+        return figure_svg(spec).decode("utf-8")
+
+    figures = [svg(contact_distance_figure(geometry), 320)]
+    counts = geometry["contact_types"]
+    kinds = [(name, counts[key], _figure_color(color) if color else bar_color)
+             for key, name, color in labels if counts.get(key)]
+    if kinds:
+        bars = bar_figure([name for name, _, _ in kinds], [count for _, count, _ in kinds],
+                          title="🏷️ 候補の種類", x_title="件数", orientation="h")
+        bars["data"][0]["marker"] = {"color": [color for _, _, color in kinds]}
+        figures.append(svg(bars, 96 + 40 * len(kinds)))
+    return figures
+
+
 def structure_figure(graph, *, group_by="element", backbone_paths=None):
     """Display measured XYZ and supplied contact/guide paths; never infer bonds."""
     if graph.get("schema") != "structure-graph/1" or graph.get("unit") != "angstrom":
