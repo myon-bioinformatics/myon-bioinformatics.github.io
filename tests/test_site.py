@@ -2432,16 +2432,22 @@ def test_shared_junit_summary_search_is_deterministic_and_never_exposes_payload(
     assert CHAT._STATE['test_report'] == {'counts': counts, 'failures': failures, 'failure_count': 3}
     assert 'test_results' in CHAT.server_tools()
     assert 'TestTimeout' in CHAT._run_tool('test_results', {'query': 'timeout'}, None, None)[0]
+    monkeypatch.setitem(CHAT._STATE, 'triage', ['UNRELATED_TRIAGE'])
+    messages = json.loads(CHAT.ask_messages('/ask このテスト結果の不具合がわかる？', index={}))
+    assert messages[-1]['content'] == 'このテスト結果の不具合がわかる？'
+    system = messages[0]['content']
+    assert '共有済みJUnit: 失敗・エラー 3件' in system and '原因は断定せず' in system
+    assert 'UNSHARED_RAW_XML' not in system and 'UNRELATED_TRIAGE' not in system
+    assert 'test_results' in {tool['function']['name'] for tool in json.loads(CHAT.ask_tools(index={}))}
     assert not CHAT.attach_test_report(json.dumps({'counts': counts, 'failures': [row + ['raw'] for row in failures], 'failure_count': 3}))
 
 
-def test_the_test_report_hands_its_run_to_the_chats_triage():
-    """🧾 → 🧯: the report panel's 🧯 button puts the pasted run in the chat's inbox; the header's chat opens beside the report and takes it when ready."""
+def test_the_test_report_shares_only_its_summary_for_chat_consultation():
     report = shell_panel('test-report')
-    assert 'data-report-chat-share' in report and '原文は共有しません' in report
-    assert report.count('data-report-triage') == 2 and PAGES.REPORT_TRIAGE_JS in report        # the button and its script
-    assert "'/triage '+text" in PAGES.REPORT_TRIAGE_JS and "location.hash" not in PAGES.REPORT_TRIAGE_JS   # the report stays in view
-    assert 'addEventListener("chat-inbox", () => { talk.open = true; opened(); inbox(); })' in PAGES.CHAT_JS and 'inbox();' in PAGES.CHAT_JS
+    assert 'data-report-chat-share' in report and '原文は共有しません' in report and '不具合を相談' in report
+    assert 'data-report-triage' not in report and PAGES.REPORT_SHARE_JS in report
+    assert 'attach_test_report' in PAGES.CHAT_JS and 'await chat.say("/test-results")' in PAGES.CHAT_JS
+    assert 'if (!box.value.trim()) box.value = "/ask このテスト結果の不具合がわかる？"' in PAGES.CHAT_JS
 
 
 def test_chat_compresses_with_talkcompress_and_markdown(monkeypatch):
@@ -2737,6 +2743,8 @@ def test_chat_in_chromium_with_pyodide_and_a_gif():
             assert page.evaluate('globalThis.sharedReportPayloads') == []
             page.click('.ui-chrome [data-chat-shut]')
             say('', '共有したテスト結果', tap='[data-report-chat-share]')
+            page.wait_for_function('() => document.querySelector("[data-chat-input]").value === "/ask このテスト結果の不具合がわかる？"')
+            assert not page.locator('[data-report-triage]').count() and model_requests == []
             reply = say('/test-results TIMEOUT', 'TestTimeout')
             assert '1 件一致' in reply and 'UnrelatedFailure' not in reply
             assert page.evaluate('globalThis.sharedReportPayloads') == [{
@@ -2748,19 +2756,6 @@ def test_chat_in_chromium_with_pyodide_and_a_gif():
             page.goto(base + 'tools/#chat')
             asked = say('/ask TaxOntOy って何？', 'tok/s', done='tok/s')                 # 🤖 llama.cpp answered in the page
             assert '🤖 ' + CHAT.RUNTIME['model'].rsplit('/', 1)[-1] in asked and ' tokens · ' in asked, asked
-            count = bot.count()                                                  # 🧾 → 🧯: the report's run to /triage
-            page.goto(base + 'tools/#test-report')                               # (the chat came along, still open: on this narrow window it is a sheet over the tool)
-            page.click('.ui-chrome [data-chat-shut]')
-            page.fill('[data-report-input]', '<?xml version="1.0"?><testsuite tests="1" failures="1"><testcase classname="tests.test_a"'
-                      ' name="t"><failure message="assert 1 == 2">E   assert 1 == 2</failure></testcase></testsuite>')
-            frames.append((page.screenshot(), '🧾 テスト結果 → 🧯 /triage'))
-            page.click('[data-report-triage]')
-            page.wait_for_function('n => document.querySelectorAll("[data-chat-who=bot]").length > n'
-                                   ' && !document.querySelector("[data-chat-send]").disabled', arg=count, timeout=300_000)
-            handed = bot.last.inner_text()
-            assert page.evaluate('location.hash') == '#test-report' and 'junit failures: 1' in handed and '🧾 テスト結果' in handed, handed   # 💬 beside the report
-            assert page.evaluate("document.querySelector('.ui-chrome [data-menu=chat]').open")
-            frames.append((page.screenshot(), '🧯 /triage ← 🧾'))
             page.goto(base + 'tools/#chat')                                # 📇 the index: it is under the open chat on this narrow window, so ✕;
             page.click('.ui-chrome [data-chat-shut]')                      # a step's 💬 button opens the chat again and sends
             page.select_option('select[data-ui-choice]', '1')               # 🎨 ASCII art
