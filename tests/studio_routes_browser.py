@@ -665,6 +665,16 @@ def test_molecule_viewer_loads_3dmol_on_demand_and_turns_the_atoms(playwright, w
         expect(view).to_have_attribute("data-links", "0")
         links.click()
         expect(view).to_have_attribute("data-links", "1")
+        bar = page.locator('#molecule-figures svg:first-child rect.point[data-point="30"]')   # 🎯 the 3.0–3.1 Å bar
+        bar.click()
+        expect(page.locator("#molecule-picked")).to_have_text("🎯 3–3.1 Å · 1 接触 · ⚛️ 2 原子")
+        expect(view).to_have_attribute("data-glow", "2")
+        expect(bar).to_have_attribute("aria-pressed", "true")
+        bar.click()                                                                          # 🎯 again: off
+        expect(view).to_have_attribute("data-glow", "0")
+        bar.focus()
+        page.keyboard.press("Enter")                                                         # ⌨️ the same with a key
+        expect(view).to_have_attribute("data-glow", "2")
         figures = page.locator("#molecule-figures svg")
         expect(figures).to_have_count(2)                                    # 📏 the distances · 🏷️ the candidate kinds
         assert "📏 原子間の距離" in figures.nth(0).inner_html() and "⚡ 塩橋" in figures.nth(1).inner_html()
@@ -705,6 +715,7 @@ def test_molecule_viewer_loads_3dmol_on_demand_and_turns_the_atoms(playwright, w
         expect(figures).to_have_count(0)
         expect(links).to_be_disabled()
         expect(view).to_have_attribute("data-links", "0")
+        expect(view).to_have_attribute("data-glow", "0")
         assert page.evaluate("document.documentElement.scrollWidth === document.documentElement.clientWidth")
         assert len(modules) == 1 and not errors, (modules, errors)
     finally:

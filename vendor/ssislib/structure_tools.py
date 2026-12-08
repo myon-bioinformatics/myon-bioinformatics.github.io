@@ -142,12 +142,13 @@ CONTACT_LABELS = ('geometry-contact', 'hydrogen-bond-candidate', 'disulfide-cand
                   'water-contact', 'metal-contact', 'hetero-contact', 'interface-contact')
 
 
-def geometry(structure, *, cutoff=4.0, top=100, max_contacts=100000, distance_bin=None, labels=None):
+def geometry(structure, *, cutoff=4.0, top=100, max_contacts=100000, distance_bin=None, labels=None, bin_index=None):
     """Contact candidates within ``cutoff``; ``distance_bin`` (angstrom) adds ``distance_histogram``: every contact, before ``top``.
 
     ``counts[i]`` holds the contacts with ``i*bin <= d < (i+1)*bin``; the last bin also holds ``d == cutoff``.
     ``labels`` (from CONTACT_LABELS) lists only contacts carrying one of them (shortest first, then ``top``); the counts,
-    ``contact_types``, interfaces and histogram still cover every contact.
+    ``contact_types``, interfaces and histogram still cover every contact. ``bin_index`` (with ``distance_bin``) lists only
+    the contacts histogram bin ``bin_index`` counts, so ``listed_contacts == counts[bin_index]`` (when ``labels`` is unset).
     """
     if isinstance(cutoff,bool) or not isinstance(cutoff,(int,float)) or not math.isfinite(cutoff) or not 0<cutoff<=20:
         raise ValueError('cutoff must be finite in (0,20] angstrom')
@@ -158,6 +159,10 @@ def geometry(structure, *, cutoff=4.0, top=100, max_contacts=100000, distance_bi
             raise ValueError('distance_bin must be finite in (0,cutoff] angstrom, at most 1000 bins')
     counts=None if distance_bin is None else [0]*math.ceil(round(cutoff/distance_bin,9))
     wanted=None if labels is None else tuple(labels)
+    if bin_index is not None:
+        if counts is None: raise ValueError('bin_index needs distance_bin')
+        integer(bin_index,'bin_index',0)
+        if bin_index>=len(counts): raise ValueError('bin_index beyond the last distance bin')
     if wanted is not None:
         if not wanted or any(label not in CONTACT_LABELS for label in wanted):
             raise ValueError('labels must be a non-empty subset of: ' + ', '.join(CONTACT_LABELS))
@@ -208,10 +213,10 @@ def geometry(structure, *, cutoff=4.0, top=100, max_contacts=100000, distance_bi
                     labels.append('interface-contact');interfaces[tuple(sorted((a.chain,b.chain)))]+=1
                 rounded=round(d,6)
                 if counts is not None:
-                    counts[min(len(counts)-1,math.floor(round(rounded/distance_bin,9)))]+=1
+                    place=min(len(counts)-1,math.floor(round(rounded/distance_bin,9)));counts[place]+=1
                 types.update(labels)
                 residue_pairs.add(tuple(sorted((a.residue_key,b.residue_key))))
-                if wanted is None or any(label in labels for label in wanted):
+                if (bin_index is None or place==bin_index) and (wanted is None or any(label in labels for label in wanted)):
                     listed_count+=1
                     # Negative keys retain only the shortest top contacts, including the original atom-index tie order.
                     key=(-rounded,-j,-i)
@@ -245,8 +250,12 @@ def geometry(structure, *, cutoff=4.0, top=100, max_contacts=100000, distance_bi
             'interpretation':'geometry-based candidates only; hydrogen subset uses explicit H on N/O and oxygen acceptors; no proven bonds'}
     if counts is not None:
         report['distance_histogram']={'bin_angstrom':distance_bin,'counts':counts,'scope':'every contact within cutoff, before top'}
+    if wanted is not None or bin_index is not None:
+        report['listed_contacts']=listed_count
     if wanted is not None:
-        report['listed_labels']=list(wanted);report['listed_contacts']=listed_count
+        report['listed_labels']=list(wanted)
+    if bin_index is not None:
+        report['listed_bin']=[round(bin_index*distance_bin,9),round((bin_index+1)*distance_bin,9)]
     return report
 
 

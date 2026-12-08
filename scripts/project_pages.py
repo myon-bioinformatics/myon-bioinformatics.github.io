@@ -380,12 +380,13 @@ def gif_panel(ui) -> str:
 # entry is MAKIMONO's browser_entry (vendored), the page PySaiyanWeBoo's. 3Dmol loads on the first structure, not with the screen.
 # 📏 measuring is SSIS's geometry in MAKIMONO's Pyodide room (async-task.js's pythonRoom): scripts/molecule_lab.py beside the
 # vendored ssislib/ and DRAgoWing (tools/molecule/python.json), answering DRAgoWing figures as SVG and SSIS's 🔗 candidates,
-# which 3Dmol draws as dashed lines (toggle 🔗); Pyodide loads on the first 📏.
+# which 3Dmol draws as dashed lines (toggle 🔗); a 📏 bar asks SSIS for that bin's atoms and 3Dmol makes them glow 🎯.
+# Pyodide loads on the first 📏.
 MOLECULE_FORMATS = {'pdb': 'pdb', 'ent': 'pdb', 'cif': 'cif', 'mmcif': 'cif', 'sdf': 'sdf', 'mol': 'sdf', 'mol2': 'mol2', 'xyz': 'xyz'}
 MOLECULE_SCRIPT = """
 const $ = id => document.getElementById("molecule-" + id);
 const view = $("view"), status = $("status");
-let viewer = null, spinning = false, shown = null, room = null, links = [], colors = {};
+let viewer = null, spinning = false, shown = null, room = null, links = [], colors = {}, linked = false, glow = [], picked = null;
 const say = text => { status.textContent = text; };
 const tell = text => { $("measured").textContent = text; };
 const style = () => {
@@ -394,14 +395,37 @@ const style = () => {
           line: {line: {...color}}, ballstick: {stick: {...color, radius: 0.12}, sphere: {...color, scale: 0.25}}}[$("style").value];
 };
 const paint = () => { if (viewer) { viewer.setStyle({}, style()); viewer.render(); } };
-const link = on => {                                     // 🔗 SSIS's candidates as dashed lines, in the 🏷️ colours
+const draw = () => {                                     // 🔗 SSIS's candidates (dashed, 🏷️ colours) and 🎯 the picked bin's atoms
   viewer.removeAllShapes();
-  for (const {kind, ends: [a, b]} of on ? links : [])
+  for (const {kind, ends: [a, b]} of linked ? links : [])
     viewer.addCylinder({start: {x: a[0], y: a[1], z: a[2]}, end: {x: b[0], y: b[1], z: b[2]}, radius: 0.08,
                         color: colors[kind], dashed: true, fromCap: 1, toCap: 1});
-  view.dataset.links = String(on ? links.length : 0);
-  $("links").setAttribute("aria-pressed", String(on));
+  for (const [x, y, z] of glow) viewer.addSphere({center: {x, y, z}, radius: 0.6, color: "#f778ba", alpha: 0.6});
+  view.dataset.links = String(linked ? links.length : 0);
+  view.dataset.glow = String(glow.length);
+  $("links").setAttribute("aria-pressed", String(linked));
   viewer.render();
+};
+const link = on => { linked = on; draw(); };
+const bars = () => $("figures").firstElementChild?.querySelectorAll("rect.point") ?? [];
+const pick = bar => {                                    // 🎯 a 📏 bar: light up the atoms of the contacts it counted
+  const index = bar === picked ? null : Number(bar.dataset.point), mine = shown;
+  for (const each of bars()) { each.removeAttribute("stroke"); each.setAttribute("aria-pressed", "false"); }
+  picked = index === null ? null : bar;
+  glow = [];
+  if (index === null) { $("picked").textContent = ""; draw(); return; }
+  bar.setAttribute("stroke", "currentColor");
+  bar.setAttribute("stroke-width", "2");
+  bar.setAttribute("aria-pressed", "true");
+  $("picked").textContent = "⏳ 🎯";
+  room.call("bin_atoms", [index]).then(answer => {
+    if (shown !== mine || picked !== bar) return;
+    const {bin: [low, high], contacts, listed, atoms} = JSON.parse(answer);
+    glow = atoms;
+    $("picked").textContent = `🎯 ${low}–${high} Å · ${contacts} 接触` + (listed < contacts ? `（最短 ${listed}）` : "")
+      + ` · ⚛️ ${atoms.length} 原子`;
+    draw();
+  }).catch(error => { $("picked").textContent = "⚠️ " + (error && error.message || error); });
 };
 async function show(text, format, name) {
   say("⏳ " + name);
@@ -417,7 +441,12 @@ async function show(text, format, name) {
   say(`⚛️ ${name} · ${atoms.length} 原子 · 🧬 ${new Set(atoms.map(a => a.chain)).size} 鎖`);
   shown = {text, format, name};
   links = [];
+  glow = [];
+  picked = null;
+  linked = false;
+  $("picked").textContent = "";
   view.dataset.links = "0";
+  view.dataset.glow = "0";
   $("links").disabled = true;
   $("links").setAttribute("aria-pressed", "false");
   $("figures").replaceChildren();
@@ -453,6 +482,15 @@ $("measure").addEventListener("click", () => {
     const {figures, summary, lines, colors: palette} = JSON.parse(await room.call("measure", [mine.text, mine.format]));
     if (shown !== mine) return;
     $("figures").innerHTML = figures.join("");
+    for (const bar of bars()) {
+      bar.setAttribute("tabindex", "0");
+      bar.setAttribute("role", "button");
+      bar.setAttribute("aria-pressed", "false");
+      bar.setAttribute("aria-label", `🎯 ${bar.dataset.point / 10} Å〜`);
+    }
+    glow = [];
+    picked = null;
+    $("picked").textContent = "🎯 📏 の棒を押すと、その距離の原子が光る";
     links = lines;
     colors = palette;
     $("links").disabled = !links.length;
@@ -468,6 +506,12 @@ $("measure").addEventListener("click", () => {
   });
 });
 $("links").addEventListener("click", () => link($("links").getAttribute("aria-pressed") !== "true"));
+const bar = event => [...bars()].find(each => each === event.target);
+$("figures").addEventListener("click", event => { const hit = bar(event); if (hit) pick(hit); });
+$("figures").addEventListener("keydown", event => {
+  const hit = bar(event);
+  if (hit && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); pick(hit); }
+});
 $("style").addEventListener("change", paint);
 $("color").addEventListener("change", paint);
 $("spin").addEventListener("click", () => {
@@ -486,7 +530,8 @@ MOLECULE_CSS = ('#molecule-view{position:relative;width:100%;height:min(64vh,480
                 'border:1px solid var(--ui-border,#8888);border-radius:8px;overflow:hidden}'
                 '.molecule-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}'
                 '.molecule-bar input[type=text]{width:8em}'
-                '#molecule-figures{display:grid;gap:8px}#molecule-figures svg{width:100%;height:auto;max-width:640px;color:inherit}')
+                '#molecule-figures{display:grid;gap:8px}#molecule-figures svg{width:100%;height:auto;max-width:640px;color:inherit}'
+                '#molecule-figures svg:first-child rect.point{cursor:pointer}')
 
 
 def molecule_python_sources(root: Path = ROOT) -> dict[str, str]:
@@ -517,6 +562,7 @@ def molecule_panel(ui) -> dict[str, str]:
             '<p id="molecule-status" class="ui-muted" role="status">📂 PDB・mmCIF・SDF・MOL2・XYZ か 🔎 PDB ID（📂 は端末の外へ出ない）</p>'
             '<div id="molecule-view" role="img" aria-label="分子の 3D 表示"></div>'
             '<section aria-label="📏 計測（SSIS · DRAgoWing）"><p id="molecule-measured" class="ui-muted" role="status"></p>'
+            '<p id="molecule-picked" class="ui-muted" role="status"></p>'
             '<div id="molecule-figures"></div></section>'
             '<noscript><p>3D 表示には JavaScript が必要です。</p></noscript></main>')
     source = entry('./vendor/3dmol.mjs', MOLECULE_SCRIPT, data={
