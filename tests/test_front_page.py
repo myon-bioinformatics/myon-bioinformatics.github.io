@@ -1194,7 +1194,6 @@ def _route_propositions(plan, receipt, rules):
     return evaluate({
         "ok": receipt["ok"],
         "emojis": [row["emoji"] for row in rows],
-        "positions": [(i, row["emoji"]) for i, row in enumerate(rows)],
         "verification": [row["verification"] for row in rows],
     }, rules)
 
@@ -1204,12 +1203,16 @@ def _assert_route_replays(plan, receipt):
     import copy
 
     # These regression probes do not constrain the names of a scenario's propositions.
+    expected = [step["emoji"] for step in plan]
     rules = {
         "success": {"col": "ok", "op": "==", "value": True},
-        "planned_order": {"col": "positions", "op": "set_equals",
-                          "value": [(i, step["emoji"]) for i, step in enumerate(plan)]},
+        "planned_order": {"col": "emojis", "op": "sequence_equals", "value": expected},
         "verified": {"col": "verification", "op": "set_equals", "value": ["url+marker"]},
     }
+    # A valid receipt must also fail an independently declared, reordered journey.
+    assert _route_propositions(plan, receipt, {"wrong_order": {
+        "col": "emojis", "op": "sequence_equals", "value": [expected[1], expected[0], *expected[2:]],
+    }}) == {"wrong_order": False}
     rows = receipt["steps"]
     first, middle = rows[:2]
     # Malformed receipts belong to BTK, not to the domain evaluator.
@@ -1250,16 +1253,14 @@ def _assert_route_replays(plan, receipt):
 @pytest.mark.parametrize("trail,rules", [
     pytest.param("🏠 ↔ 🏮", {
         "success": {"col": "ok", "op": "==", "value": True},
-        "arrival": {"col": "emojis", "op": "contains_all", "value": ["🏮"]},
-        "round_trip": {"col": "positions", "op": "set_equals",
-                       "value": [(0, "🏠"), (1, "🏮"), (2, "🏠")]},
+        "arrival": {"col": "emojis", "op": "covers_nonempty", "value": ["🏮"]},
+        "round_trip": {"col": "emojis", "op": "sequence_equals", "value": ["🏠", "🏮", "🏠"]},
         "verified": {"col": "verification", "op": "set_equals", "value": ["url+marker"]},
     }, id="osaka"),
     pytest.param("🏠 → 🏮 → 🏯 → 🏫 → 🏠", {
         "tour_completed": {"col": "ok", "op": "==", "value": True},
-        "cities_and_school": {"col": "emojis", "op": "contains_all", "value": ["🏮", "🏯", "🏫"]},
-        "tour_order": {"col": "positions", "op": "set_equals",
-                       "value": [(0, "🏠"), (1, "🏮"), (2, "🏯"), (3, "🏫"), (4, "🏠")]},
+        "cities_and_school": {"col": "emojis", "op": "covers_nonempty", "value": ["🏮", "🏯", "🏫"]},
+        "tour_order": {"col": "emojis", "op": "sequence_equals", "value": ["🏠", "🏮", "🏯", "🏫", "🏠"]},
         "all_screens": {"col": "verification", "op": "set_equals", "value": ["url+marker"]},
     }, id="osaka-nagoya-school"),
 ])
