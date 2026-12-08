@@ -1,5 +1,5 @@
 """Bounded PDB/mmCIF atom-site subsets and geometry-based contact candidates."""
-import hashlib, itertools, math, re
+import hashlib, heapq, itertools, math, re
 from collections import Counter, defaultdict; from dataclasses import asdict, dataclass
 
 from ssislib.result_summary import integer
@@ -156,12 +156,13 @@ def geometry(structure, *, cutoff=4.0, top=100, max_contacts=100000, distance_bi
         if (isinstance(distance_bin,bool) or not isinstance(distance_bin,(int,float)) or not math.isfinite(distance_bin)
                 or not 0<distance_bin<=cutoff or math.ceil(round(cutoff/distance_bin,9))>1000):
             raise ValueError('distance_bin must be finite in (0,cutoff] angstrom, at most 1000 bins')
+    counts=None if distance_bin is None else [0]*math.ceil(round(cutoff/distance_bin,9))
     wanted=None if labels is None else tuple(labels)
     if wanted is not None:
         if not wanted or any(label not in CONTACT_LABELS for label in wanted):
             raise ValueError('labels must be a non-empty subset of: ' + ', '.join(CONTACT_LABELS))
     atoms=structure['atoms'];cells=defaultdict(list)
-    contacts=[];types=Counter();interfaces=Counter();residue_pairs=set();nearest={}
+    closest=[];contact_count=listed_count=0;types=Counter();interfaces=Counter();residue_pairs=set()
     by_residue=defaultdict(list)
     for atom in atoms:
         by_residue[atom.residue_key].append(atom)
@@ -188,12 +189,13 @@ def geometry(structure, *, cutoff=4.0, top=100, max_contacts=100000, distance_bi
         cell=tuple(math.floor(v/cutoff) for v in (a.x,a.y,a.z))
         for delta in itertools.product((-1,0,1),repeat=3):
             neighbor=tuple(v+d for v,d in zip(cell,delta))
-            for j in cells[(a.model,*neighbor)]:
+            for j in cells.get((a.model,*neighbor),()):
                 b=atoms[j]
                 if a.residue_key==b.residue_key or (a.altloc and b.altloc and a.altloc!=b.altloc): continue
                 d=distance(a,b)
                 if d>cutoff: continue
-                if len(contacts)>=max_contacts: raise ValueError('contact limit exceeded; narrow cutoff/input')
+                if contact_count>=max_contacts: raise ValueError('contact limit exceeded; narrow cutoff/input')
+                contact_count+=1
                 labels=['geometry-contact']
                 angles=[angle for angle in (hydrogen_angle(a,b),hydrogen_angle(b,a)) if angle is not None] if d<=3.5 else []
                 if angles: labels.append('hydrogen-bond-candidate')
@@ -204,11 +206,20 @@ def geometry(structure, *, cutoff=4.0, top=100, max_contacts=100000, distance_bi
                 if a.hetero or b.hetero: labels.append('hetero-contact')
                 if a.chain!=b.chain:
                     labels.append('interface-contact');interfaces[tuple(sorted((a.chain,b.chain)))]+=1
-                contacts.append({'atoms':[j,i],'distance_angstrom':round(d,6),'labels':labels, 'hydrogen_angle_degrees':round(max(angles),6) if angles else None})
+                rounded=round(d,6)
+                if counts is not None:
+                    counts[min(len(counts)-1,math.floor(round(rounded/distance_bin,9)))]+=1
                 types.update(labels)
                 residue_pairs.add(tuple(sorted((a.residue_key,b.residue_key))))
-                for source,target in ((i,j),(j,i)):
-                    if source not in nearest or (d,target)<nearest[source]: nearest[source]=(d,target)
+                if wanted is None or any(label in labels for label in wanted):
+                    listed_count+=1
+                    # Negative keys retain only the shortest top contacts, including the original atom-index tie order.
+                    key=(-rounded,-j,-i)
+                    if len(closest)<top or key>closest[0][:3]:
+                        entry=(*key,{'atoms':[j,i],'distance_angstrom':rounded,'labels':labels,
+                                     'hydrogen_angle_degrees':round(max(angles),6) if angles else None})
+                        if len(closest)<top: heapq.heappush(closest,entry)
+                        else: heapq.heapreplace(closest,entry)
         cells[(a.model,*cell)].append(i)
     # Centroid/extent must not mix independent models.
     models={}
@@ -219,31 +230,23 @@ def geometry(structure, *, cutoff=4.0, top=100, max_contacts=100000, distance_bi
         models[model]={'atoms':len(points),'centroid':centroid,
                        'bounds':[[min(p[k] for p in points),max(p[k] for p in points)] for k in range(3)],
                        'extent':max(math.dist(p,centroid) for p in points)}
-    histogram=None
-    if distance_bin is not None:
-        bins=math.ceil(round(cutoff/distance_bin,9));counts=[0]*bins
-        for contact in contacts:
-            counts[min(bins-1,math.floor(round(contact['distance_angstrom']/distance_bin,9)))]+=1
-        histogram={'bin_angstrom':distance_bin,'counts':counts,'scope':'every contact within cutoff, before top'}
-    listed=contacts if wanted is None else [c for c in contacts if any(label in c['labels'] for label in wanted)]
-    listed.sort(key=lambda c:(c['distance_angstrom'],c['atoms']))
-    selected=listed[:top]
+    selected=[entry[3] for entry in sorted(closest,reverse=True)]
     referenced=sorted({i for contact in selected for i in contact['atoms']})
     report={'schema':'structure-geometry/1','source_sha256':structure['source_sha256'],
             'atom_count':len(atoms),'residue_count':len({a.residue_key for a in atoms}),
             'chain_count':len({(a.model,a.chain) for a in atoms}),'models':models,
-            'cutoff_angstrom':cutoff,'contact_count':len(contacts),'contacts':selected,
+            'cutoff_angstrom':cutoff,'contact_count':contact_count,'contacts':selected,
             'atom_references':{str(i):asdict(atoms[i]) for i in referenced},
-            'omitted_contacts':max(0,len(listed)-top),'contact_types':dict(types),
+            'omitted_contacts':listed_count-len(selected),'contact_types':dict(types),
             'residue_contact_pairs':len(residue_pairs),
             'interfaces':[{'chains':list(pair),'contacts':count} for pair,count in sorted(interfaces.items())],
             'alternate_location_atoms':sum(bool(a.altloc) for a in atoms),
             'missing_coordinates':'not inferred from absent records',
             'interpretation':'geometry-based candidates only; hydrogen subset uses explicit H on N/O and oxygen acceptors; no proven bonds'}
-    if histogram is not None:
-        report['distance_histogram']=histogram
+    if counts is not None:
+        report['distance_histogram']={'bin_angstrom':distance_bin,'counts':counts,'scope':'every contact within cutoff, before top'}
     if wanted is not None:
-        report['listed_labels']=list(wanted);report['listed_contacts']=len(listed)
+        report['listed_labels']=list(wanted);report['listed_contacts']=listed_count
     return report
 
 

@@ -321,7 +321,7 @@ def test_molecule_measure_runs_the_shipped_bundle_as_the_page_does(tmp_path):
     pdb = ('HETATM    1  C1  LIG A   1       0.125   1.250   2.500  1.00  0.00           C  \n'
            'HETATM    2  O1  LIG B   1       1.375   1.250   2.500  1.00  0.00           O  \n')
     run = lambda text, fmt: subprocess.run(
-        [sys.executable, '-S', '-c', "import sys; sys.modules['pyodide'] = sys; sys.path.insert(0, sys.argv[1]); import molecule_lab;"
+        [sys.executable, '-S', '-c', "import sys; sys.path.insert(0, sys.argv[1]); import molecule_lab;"
          " print(molecule_lab.measure(sys.argv[2], sys.argv[3]))", str(tmp_path), text, fmt], capture_output=True, text=True, timeout=120)
     done = run(pdb, 'pdb')
     assert done.returncode == 0, done.stderr

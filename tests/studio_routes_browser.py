@@ -613,7 +613,7 @@ def test_tone_composer_and_listening_share_one_scrollable_view(playwright, width
         browser.close()
 
 
-@pytest.mark.parametrize("width", [320, 1200])
+@pytest.mark.parametrize("width", [320, 1280])
 def test_molecule_viewer_loads_3dmol_on_demand_and_turns_the_atoms(playwright, width):
     """⚛️ tools/#molecule: no 3Dmol until a structure is opened; then MAKIMONO's delivered 3dmol.mjs draws exactly its atoms, and
     📏 runs SSIS's geometry in MAKIMONO's Pyodide room (Pyodide from its CDN) and shows DRAgoWing's figures for exactly its contact."""
@@ -670,6 +670,34 @@ def test_molecule_viewer_loads_3dmol_on_demand_and_turns_the_atoms(playwright, w
         assert "📏 原子間の距離" in figures.nth(0).inner_html() and "⚡ 塩橋" in figures.nth(1).inner_html()
         assert "#db6d28" in figures.nth(1).inner_html()                    # the ⚡ bar has the ⚡ line's colour
         assert all(figures.nth(i).bounding_box()["width"] <= width for i in range(2))
+        # Hold one real worker request until a replacement structure has loaded.
+        page.evaluate("""() => {
+          const post = Worker.prototype.postMessage;
+          Worker.prototype.postMessage = function(message, ...args) {
+            if (message[1] !== 'measure') return post.call(this, message, ...args);
+            Worker.prototype.postMessage = post;
+            const worker = this;
+            worker.addEventListener('message', function observe(event) {
+              if (event.data[0] !== message[0]) return;
+              worker.removeEventListener('message', observe);
+              window.moleculeOldReply = true;
+            });
+            window.releaseMoleculeMeasure = () => post.call(worker, message, ...args);
+          };
+        }""")
+        page.locator("#molecule-measure").click()
+        page.wait_for_function("typeof window.releaseMoleculeMeasure === 'function'")
+        page.locator("#molecule-file").set_input_files(files=[{"name": "replacement.pdb", "mimeType": "chemical/x-pdb", "buffer": pdb}])
+        expect(status).to_contain_text("replacement.pdb")
+        page.evaluate("window.releaseMoleculeMeasure()")
+        page.wait_for_function("window.moleculeOldReply === true")
+        expect(page.locator("#molecule-measure")).to_be_enabled()
+        expect(measured).to_contain_text("📏 で SSIS")
+        expect(figures).to_have_count(0)
+        expect(links).to_be_disabled()
+        page.locator("#molecule-measure").click()
+        expect(measured).to_contain_text("🤝 A–B 1 · 🔗 1 本")
+        expect(figures).to_have_count(2)
         page.locator("#molecule-file").set_input_files(files=[{"name": "two.xyz", "mimeType": "text/plain",
                                                                "buffer": b"2\nCO\nC 0 0 0\nO 1.13 0 0\n"}])
         expect(status).to_have_text("⚛️ two.xyz · 2 原子 · 🧬 1 鎖")
