@@ -439,11 +439,27 @@ const composition = (atoms, getColorFromStyle) => {
   $("element-total").textContent = `表示モデル · ${atoms.length} 原子（Jmol 元素色）`;
 };
 const paint = () => { if (viewer) { viewer.setStyle({}, style()); viewer.render(); } };
+const contactPairs = report => report.contacts.map(contact => ({
+  ...contact, ends: contact.atoms.map(i => report.atom_references[String(i)])
+}));
+const atomDescription = atom => `モデル ${atom.model} / ${atom.chain || "–"}鎖 ${atom.residue}${atom.residue_id} / ${atom.element} ${atom.name}${atom.altloc ? " (" + atom.altloc + ")" : ""} #${atom.id} · (${[atom.x, atom.y, atom.z].join(", ")}) Å`;
+const renderRelationships = pairs => {
+  const labels = Object.fromEntries(input.labels.map(([key, name]) => [key, name]));
+  const rows = pairs.map(pair => {
+    const row = document.createElement("li");
+    const names = pair.labels.filter(key => key !== "geometry-contact").map(key => labels[key] || key);
+    row.textContent = pair.ends.map(atomDescription).join(" ↔ ") + ` ｜ ${pair.distance_angstrom} Å ｜ ${names.join(" · ") || "近接"}`;
+    return row;
+  });
+  $("relationship-list").replaceChildren(...rows);
+  $("relationship-count").textContent = `原子間の関係（候補） · ${pairs.length} 件`;
+  $("relationships").hidden = false;
+};
 const draw = () => {                                     // 🔗 SSIS's candidates (dashed, 🏷️ colours) and 🎯 the picked bin's atoms
   viewer.removeAllShapes();
-  for (const {kind, ends: [a, b]} of linked ? links : [])
-    viewer.addCylinder({start: {x: a[0], y: a[1], z: a[2]}, end: {x: b[0], y: b[1], z: b[2]}, radius: 0.08,
-                        color: colors[kind], dashed: true, fromCap: 1, toCap: 1});
+  for (const {labels, ends: [a, b]} of linked ? links : [])
+    viewer.addCylinder({start: {x: a.x, y: a.y, z: a.z}, end: {x: b.x, y: b.y, z: b.z}, radius: 0.08,
+                        color: colors[overlay.find(key => labels.includes(key))], dashed: true, fromCap: 1, toCap: 1});
   for (const [x, y, z] of glow) viewer.addSphere({center: {x, y, z}, radius: 0.6, color: "#f778ba", alpha: 0.6});
   view.dataset.links = String(linked ? links.length : 0);
   view.dataset.glow = String(glow.length);
@@ -463,9 +479,10 @@ const light = () => {                     // 🎯 a 📏 bin and/or a 🏷️ ki
     }
   });
   glow = [];
-  if (bin === null && kind === null) { $("picked").textContent = ""; draw(); return; }
+  if (bin === null && kind === null) { $("picked").textContent = ""; renderRelationships(links); draw(); return; }
   const mine = shown, ask = {...(bin === null ? {} : {bin_index: bin}), ...(kind === null ? {} : {label: kind})};
   $("picked").textContent = "⏳ 🎯";
+  $("relationships").hidden = true;
   draw();
   invoke("ssislib.structure_tools", "geometry", [mine.text], {
     format: mine.format, distance_bin: 0.1, top: 300,
@@ -476,6 +493,7 @@ const light = () => {                     // 🎯 a 📏 bin and/or a 🏷️ ki
     const listed = report.contacts.length;
     const atoms = Object.values(report.atom_references).map(atom => [atom.x, atom.y, atom.z]);
     glow = atoms;
+    renderRelationships(contactPairs(report));
     $("picked").textContent = "🎯 " + [range && `${range[0]}–${range[1]} Å`, kind && kinds.find(([key]) => key === kind)[1],
       `${contacts} 接触` + (listed < contacts ? `（最短 ${listed}）` : ""), `⚛️ ${atoms.length} 原子`].filter(Boolean).join(" · ");
     draw();
@@ -521,6 +539,9 @@ async function show(text, format, name) {
   $("links").disabled = true;
   $("links").setAttribute("aria-pressed", "false");
   $("figures").replaceChildren();
+  $("relationships").hidden = true;
+  $("relationship-list").replaceChildren();
+  $("relationships").open = false;
   $("measure").disabled = !input.measured.includes(format);
   tell(input.measured.includes(format) ? "📏 で SSIS が距離を数える（🐍 初回は Python を読み込む）" : "📏 SSIS の計測は PDB / mmCIF");
 }
@@ -575,10 +596,8 @@ $("measure").addEventListener("click", () => {
     glow = [];
     bin = kind = null;
     $("picked").textContent = "🎯 📏 の棒で距離、🏷️ の棒で種類を選ぶと、その原子が光る（両方なら両方に当てはまるもの）";
-    links = report.contacts.map(contact => ({
-      kind: overlay.find(key => contact.labels.includes(key)),
-      ends: contact.atoms.map(i => "xyz".split("").map(axis => report.atom_references[String(i)][axis]))
-    }));
+    links = contactPairs(report);
+    renderRelationships(links);
     $("links").disabled = !links.length;
     link(links.length > 0);
     const pairs = report.interfaces.map(i => i.chains.join("–") + " " + i.contacts).join(" · ");
@@ -618,6 +637,7 @@ MOLECULE_CSS = ('#molecule-view{position:relative;width:100%;height:min(64vh,480
                 '.molecule-bar input[type=text]{width:8em}'
                 '#molecule-figures{display:grid;gap:8px}#molecule-figures svg{width:100%;height:auto;max-width:640px;color:inherit}'
                 '#molecule-figures rect.point{cursor:pointer}'
+                '#molecule-relationship-list{overflow-wrap:anywhere}'
                 '#molecule-element-bar{display:flex;height:12px;border:1px solid var(--ui-border,#888);border-radius:6px;overflow:hidden}'
                 '#molecule-element-bar span{flex-basis:0;min-width:0}'
                 '#molecule-elements{list-style:none;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:4px 12px}'
@@ -663,7 +683,10 @@ def molecule_panel(ui) -> dict[str, str]:
             '<p id="molecule-source-elements" class="ui-muted" role="status"></p></section>'
             '<section aria-label="📏 計測（SSIS · DRAgoWing）"><p id="molecule-measured" class="ui-muted" role="status"></p>'
             '<p id="molecule-picked" class="ui-muted" role="status"></p>'
-            '<div id="molecule-figures"></div></section>'
+            '<div id="molecule-figures"></div>'
+            '<details id="molecule-relationships" hidden><summary id="molecule-relationship-count">原子間の関係（候補）</summary>'
+            '<p class="ui-muted">SSIS の原本座標・候補の最短300件まで。表示モデルに限らず、結合の証明ではない。</p>'
+            '<ol id="molecule-relationship-list"></ol></details></section>'
             '<noscript><p>3D 表示には JavaScript が必要です。</p></noscript></main>')
     source = entry('./vendor/3dmol.mjs', MOLECULE_SCRIPT, data={
         'formats': MOLECULE_FORMATS, 'labels': MOLECULE_LABELS, 'measured': ['pdb', 'cif'], 'pyodide': _chat().RUNTIME['pyodide'],

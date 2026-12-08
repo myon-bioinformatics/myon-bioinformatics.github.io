@@ -676,6 +676,16 @@ def test_molecule_viewer_loads_3dmol_on_demand_and_turns_the_atoms(playwright, w
         view, links = page.locator("#molecule-view"), page.locator("#molecule-links")
         expect(view).to_have_attribute("data-links", "1")                  # 🔗 SSIS's candidate, dashed in 3Dmol
         expect(links).to_have_attribute("aria-pressed", "true")
+        relations = page.locator("#molecule-relationships")
+        rows = page.locator("#molecule-relationship-list li")
+        expect(relations).to_be_visible()
+        relations.locator("summary").evaluate("el => el.scrollIntoView({block: 'center'})")
+        relations.locator("summary").click()
+        expect(rows).to_have_count(1)
+        for value in ("A鎖 LYS1", "N NZ", "B鎖 ASP2", "O OD1", "(0, 1.25, 2.5) Å", "(3, 1.25, 2.5) Å", "｜ 3 Å", "塩橋"):
+            expect(rows.first).to_contain_text(value)
+        assert page.evaluate("document.documentElement.scrollWidth === document.documentElement.clientWidth")
+        links.evaluate("el => el.scrollIntoView({block: 'center'})")
         links.click()
         expect(view).to_have_attribute("data-links", "0")
         links.click()
@@ -691,15 +701,20 @@ def test_molecule_viewer_loads_3dmol_on_demand_and_turns_the_atoms(playwright, w
         expect(picked).to_have_text("🎯 3–3.1 Å · 2 接触 · ⚛️ 3 原子")
         expect(view).to_have_attribute("data-glow", "3")
         expect(bar).to_have_attribute("aria-pressed", "true")
+        expect(rows).to_have_count(2)
+        expect(rows.nth(1)).to_contain_text("C CB")
         press(salt)                                                                          # 📏 × 🏷️: both
         expect(picked).to_have_text("🎯 3–3.1 Å · ⚡ 塩橋 · 1 接触 · ⚛️ 2 原子")
         expect(view).to_have_attribute("data-glow", "2")
         expect(salt).to_have_attribute("aria-pressed", "true")
+        expect(rows).to_have_count(1)
+        expect(rows.first).to_contain_text("塩橋")
         press(bar)                                                                           # 🏷️ alone
         expect(picked).to_have_text("🎯 ⚡ 塩橋 · 1 接触 · ⚛️ 2 原子")
         press(salt)                                                                          # neither: off
         expect(view).to_have_attribute("data-glow", "0")
         expect(picked).to_have_text("")
+        expect(rows).to_have_count(1)
         bar.focus()
         page.keyboard.press("Enter")                                                         # ⌨️ the same with a key
         expect(view).to_have_attribute("data-glow", "3")
@@ -732,6 +747,8 @@ def test_molecule_viewer_loads_3dmol_on_demand_and_turns_the_atoms(playwright, w
         expect(page.locator("#molecule-measure")).to_be_enabled()
         expect(measured).to_contain_text("📏 で SSIS")
         expect(figures).to_have_count(0)
+        expect(relations).to_be_hidden()
+        expect(rows).to_have_count(0)
         expect(links).to_be_disabled()
         page.locator("#molecule-measure").click()
         expect(measured).to_contain_text("🤝 A–B 1 · 🔗 1 本")
@@ -740,6 +757,8 @@ def test_molecule_viewer_loads_3dmol_on_demand_and_turns_the_atoms(playwright, w
                                                                "buffer": b"2\nCO\nC 0 0 0\nO 1.13 0 0\n"}])
         expect(status).to_have_text("⚛️ two.xyz · 2 原子 · 🧬 1 鎖")
         expect(page.locator("#molecule-source-elements")).to_have_text("")
+        expect(relations).to_be_hidden()
+        expect(rows).to_have_count(0)
         expect(elements).to_have_count(2)
         expect(page.locator("#molecule-element-total")).to_contain_text("2 原子")
         assert elements.evaluate_all("rows => Object.fromEntries(rows.map(row => [row.dataset.element, Number(row.dataset.count)]))") == {"C": 1, "O": 1}
