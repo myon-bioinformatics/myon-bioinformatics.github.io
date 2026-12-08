@@ -274,10 +274,11 @@ def cmd_pages_build_composition_studio(_args: argparse.Namespace) -> int:
     return 0
 
 
-def cmd_pages_build_molecule(_args: argparse.Namespace) -> int:
-    """⚛️ 3Dmol for the molecule viewer: MAKIMONO's builder stages what it declares with js_adopt and delivers it to tools/vendor/."""
+def cmd_pages_build_scientific_modules(_args: argparse.Namespace) -> int:
+    """Deliver the molecule viewer and flow lab modules through MAKIMONO's canonical builder."""
     builder = ROOT / ".test-deps/makimono/tools/build/browser-modules/build.py"
-    _run([sys.executable, "-S", str(builder), "3dmol", "_site/tools/vendor", "--adopt-tool", str(ROOT / ".test-deps/js-adopt/tools/js_adopt.py")])
+    for name in ("3dmol", "plotly"):
+        _run([sys.executable, "-S", str(builder), name, "_site/tools/vendor", "--adopt-tool", str(ROOT / ".test-deps/js-adopt/tools/js_adopt.py")])
     return 0
 
 
@@ -376,7 +377,7 @@ def build_parser() -> argparse.ArgumentParser:
         ("pages-record-cards", cmd_pages_record_cards, "Record card metadata for Pages."),
         ("pages-require-slide-studio", cmd_pages_require_slide_studio, "Require Slide Studio in the Pages receipt."),
         ("pages-build-composition-studio", cmd_pages_build_composition_studio, "Build Composition Studio and Tone.js subset."),
-        ("pages-build-molecule", cmd_pages_build_molecule, "Deliver 3Dmol for the molecule viewer through MAKIMONO's builder."),
+        ("pages-build-scientific-modules", cmd_pages_build_scientific_modules, "Deliver molecule and flow modules through MAKIMONO's builder."),
         ("pages-clipboard", cmd_pages_clipboard, "Install Playwright engines and run studio clipboard pytest."),
         ("pages-audio-clipboard", cmd_pages_audio_clipboard, "Exercise audio and map clipboard in Chromium."),
         ("pages-listen-panel", cmd_pages_listen_panel, "Exercise listen panel in Chromium."),

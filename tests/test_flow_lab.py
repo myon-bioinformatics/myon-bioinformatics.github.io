@@ -2,13 +2,16 @@
 
 🏛️ 実験台も 🧠 概念も同じ槽と管: 総量は ⚖️ ±0、🎛 つまみで変えても、2D / 3D でも同じ。CI は .test-deps/flow/ に checkout する。
 """
+import hashlib
 import importlib
 import json
 import random
 import re
+import shutil
 import subprocess
 import sys
 from pathlib import Path
+from urllib.parse import urlsplit
 
 import pytest
 
@@ -341,8 +344,8 @@ assert json.loads(reset()) == initial
 
 def test_lab_in_chromium_with_pyodide_and_a_gif(tmp_path):
     """🌊 In Chromium, Pyodide runs flow_lab.py beside FFSS's engine and DRAgoWing (as the page does at deploy): ⏭ the bench,
-    🎛 a knob while it flows, ⚡, 🧊 3D, then 🧠 concepts flowing on ▶️. Pyodide and plotly.js come from jsDelivr; CHAT_MIRROR=DIR
-    serves them from DIR/pyodide/ and DIR/plotly/plotly.min.js. Frames go to test-results/flow/flow-lab-<UTC>.gif."""
+    🎛 a knob while it flows, ⚡, 🧊 3D, then 🧠 concepts flowing on ▶️. Plotly is the verified local MAKIMONO module.
+    CHAT_MIRROR=DIR serves Pyodide from DIR/pyodide/. Frames go to test-results/flow/flow-lab-<UTC>.gif."""
     sync_api = pytest.importorskip("playwright.sync_api")
     ui = pytest.importorskip("pysaiyanweboo")
     import base64, functools, os, threading
@@ -353,6 +356,14 @@ def test_lab_in_chromium_with_pyodide_and_a_gif(tmp_path):
     site = tmp_path / "site"
     (site / "tools").mkdir(parents=True)
     (site / pages.FLOW).mkdir(parents=True)
+    assets = ROOT / "_site/tools/vendor"
+    built = json.loads((assets / "plotly.build.json").read_text(encoding="utf-8"))
+    module_bytes = (assets / "plotly.min.mjs").read_bytes()
+    assert built["bundle"]["sha256"] == hashlib.sha256(module_bytes).hexdigest()
+    assert built["bundle"]["bytes"] == len(module_bytes) and "renderFigure" in built["exports"]
+    (site / "tools/vendor").mkdir()
+    for name in ("plotly.min.mjs", "plotly.build.json", "plotly.LICENSE.txt"):
+        shutil.copyfile(assets / name, site / "tools/vendor" / name)
     python = pages.flow_python_sources(*DEPS)
     (site / pages.FLOW / pages.FLOW_PYTHON).write_text(json.dumps(python, ensure_ascii=False), encoding="utf-8")
     procedure = REGISTRY.parent / "procedure-guide/housing-contract.json"
@@ -370,6 +381,7 @@ def test_lab_in_chromium_with_pyodide_and_a_gif(tmp_path):
     (site / "tools/wave-test.html").write_text(ui.component_document(
         "pylab", sources="../media/flow/wave-python.json", module="wave_lab",
         pyodide=pages._chat().RUNTIME["pyodide"], actions=("reset",),
+        renderer=pages.FLOW_RENDERER, renderer_options=pages.FLOW_RENDERER_OPTIONS,
         presets=[{"label": "正弦波", "text": pages.WAVE_PRESET}],
     ), encoding="utf-8")
     ui.write_js(site / "tools/vendor/pswb")                                  # 🧵 workerClient, as the shell serves it
@@ -381,18 +393,17 @@ def test_lab_in_chromium_with_pyodide_and_a_gif(tmp_path):
     def route(r):
         nonlocal plotly_requests
         url = r.request.url
-        if url == config["plotly"]:
+        if urlsplit(url).path.endswith("/vendor/plotly.min.mjs"):
             plotly_requests += 1
             if plotly_requests == 1:
                 return r.abort("failed")  # First load fails before Pyodide starts. Explicit Apply must fetch again.
+            return r.continue_()
         if not mirror:
             return r.continue_()
         if url.startswith(config["pyodide"]):
             name = url[len(config["pyodide"]):].split("?")[0]
             return r.fulfill(path=str(mirror / "pyodide" / name), headers={"content-type": kinds.get(Path(name).suffix, "application/octet-stream"),
                                                                            "access-control-allow-origin": "*"})   # 🧵 fetched from the worker
-        if url == config["plotly"]:
-            return r.fulfill(path=str(mirror / "plotly" / "plotly.min.js"), headers={"content-type": "text/javascript"})
         return r.abort()
 
     class Quiet(SimpleHTTPRequestHandler):
@@ -410,6 +421,7 @@ def test_lab_in_chromium_with_pyodide_and_a_gif(tmp_path):
                 pytest.skip(f"Chromium is not installed: {exc}")
             context = browser.new_context(viewport={"width": 640, "height": 960})
             context.route(lambda url: url.startswith("https://"), route)
+            context.route("**/vendor/plotly.min.mjs*", route)
             context.route(f"**/{pages.FLOW_PYTHON}", lambda r: r.abort("failed"), times=1)
             page = context.new_page()
             page.on("pageerror", lambda error: errors.append(str(error)))
@@ -417,18 +429,20 @@ def test_lab_in_chromium_with_pyodide_and_a_gif(tmp_path):
             root = page.locator("[data-ui-pylab]")
             apply = page.locator("[data-pylab-load]")
             notice = page.locator("[data-pylab-status]")
-            sync_api.expect(notice).to_contain_text("plotly.js")
+            sync_api.expect(notice).to_contain_text("plotly.min.mjs")
             assert root.get_attribute("data-pylab-ready") is None and not page.workers
             page.locator("details").filter(has=page.locator("[data-pylab-text]")).locator("summary").click()
             sync_api.expect(apply).to_be_enabled()
             apply.click()
             # The first Python source fetch fails inside a real Worker. No controls may advance that experiment.
-            sync_api.expect(notice).to_contain_text("Failed to fetch", timeout=60_000)
+            # The previous ESM error also starts with "Failed to fetch"; wait for the Python fetch failure itself.
+            sync_api.expect(notice).to_contain_text("Failed to fetch。", timeout=60_000)
             assert root.get_attribute("data-pylab-ready") is None
             sync_api.expect(page.locator("[data-pylab-step]")).to_be_disabled()
             apply.click()
             page.wait_for_selector("[data-ui-pylab][data-pylab-ready]", state="attached", timeout=180_000)
             assert plotly_requests == 2
+            assert page.evaluate("typeof globalThis.Plotly") == "undefined"
             page.locator("details").filter(has=page.locator("[data-pylab-text]")).locator("summary").click()
             idle = lambda: page.wait_for_selector('[data-ui-pylab][aria-busy="false"]', state="attached", timeout=30_000)
             status = lambda: idle() and page.locator("[data-pylab-status]").text_content()           # 🧵 after the worker answered
@@ -554,7 +568,8 @@ def test_lab_in_chromium_with_pyodide_and_a_gif(tmp_path):
 
 def test_every_case_lies_on_one_frame_and_nothing_lies_on_anything(tmp_path):
     """🧪 The lab's cases, laid on each other: CPython runs flow_lab beside FFSS and DRAgoWing in place of Pyodide's room (a stand-in
-    Worker asks it), and the page draws every case at 360 and 1280 px — ③ 📊 one per tank and 🎛 one per pipe (as the circuit is built),
+    Worker asks it); a served renderer stub retains figure data while this test measures the desk, not Plotly. At 360 and 1280 px:
+    ③ 📊 one per tank and 🎛 one per pipe (as the circuit is built),
     ② the desk's rows on the same edges in every case and every cell on one grid of equal cells, ① nothing lying on anything
     (PSWB's overlay_frame and BrowserTestKit's overlay_collisions). Frames, with the cells boxed, go to test-results/overlay/flow-cases-<UTC>.gif."""
     sync_api = pytest.importorskip("playwright.sync_api")
@@ -581,7 +596,10 @@ def test_every_case_lies_on_one_frame_and_nothing_lies_on_anything(tmp_path):
     (site / "tools").mkdir(parents=True)
     (site / pages.FLOW).mkdir(parents=True)
     (site / pages.FLOW / "receipt.json").write_text(json.dumps({"schema": "flow-lab/3", "python": ["flow_lab.py"], "presets": recorded}), encoding="utf-8")
-    (site / "tools/flow.html").write_bytes(pages.render_flow(ui, site)["tools/#flow"])
+    (site / "tools/flow.html").write_text(pages.render_flow(ui, site)["tools/#flow"].decode().replace(
+        pages.FLOW_RENDERER, "./layout-renderer.mjs"), encoding="utf-8")
+    (site / "tools/layout-renderer.mjs").write_text(
+        "export function renderFigure(el, figure) { el.data = figure.data; }\n", encoding="utf-8")
     ui.write_js(site / "tools/vendor/pswb")
     cases = json.loads(re.search(r'data-pylab-config>(.*?)</script>', (site / "tools/flow.html").read_text(encoding="utf-8"), re.S)[1])["presets"]
     assert len(cases) == 5 + len(recorded)
@@ -592,8 +610,7 @@ def test_every_case_lies_on_one_frame_and_nothing_lies_on_anything(tmp_path):
     stand_in = """globalThis.Worker = class { constructor() { this.l = {}; } addEventListener(t, f) { (this.l[t] ??= []).push(f); }
         removeEventListener() {} terminate() {}
         postMessage([n, name, args]) { (name === "boot" ? Promise.resolve("🐍 CPython") : window.flowLab(name, args))
-          .then(value => [n, null, value], error => [n, String(error)]).then(data => (this.l.message || []).forEach(f => f({data}))); } };
-      globalThis.Plotly = {react(el, data) { el.data = data; }};"""
+          .then(value => [n, null, value], error => [n, String(error)]).then(data => (this.l.message || []).forEach(f => f({data}))); } };"""
     read = """() => { const desk = document.querySelector("[data-ui-pylab]"), at = e => { const r = e.getBoundingClientRect(); return [r.left, r.right]; };
         return {rows: [...desk.children].filter(e => e.getClientRects().length).map(e => [e.tagName + (e.className ? "." + e.className.split(" ")[0] : ""), ...at(e)]),
                 cells: ["gauges", "knobs"].map(k => [...desk.querySelectorAll(`[data-pylab-${k}] > *`)].map(e => { const r = e.getBoundingClientRect();

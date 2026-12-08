@@ -940,6 +940,12 @@ def record_flow(output: Path, remote: str = 'https://github.com/', *, root: Path
 
 FLOW_MARKDOWN = 'tools/flow/records.md'
 FLOW_PYTHON = 'python.json'           # 🐍 media/flow/: the lab's Python (flow_lab.py beside FFSS's engine and DRAgoWing), at deploy time
+FLOW_RENDERER = './vendor/plotly.min.mjs'
+FLOW_RENDERER_OPTIONS = {
+    'inheritTheme': True,
+    'layout': {'autosize': True, 'margin': {'t': 48, 'l': 48, 'r': 16, 'b': 40}},
+    'config': {'responsive': True, 'displaylogo': False},
+}
 # 📜 the lab's own definitions: 🏛️ the bench (one per material: icon, name, unit) and 🧠 concepts; FFSS's verified circuits join at deploy
 FLOW_BENCH = """@prefix f: <urn:ffss:field:> .
 @prefix tank: <urn:ffss:tank:> .
@@ -1044,7 +1050,8 @@ def render_flow(ui, output: Path | None = None) -> dict[str, bytes]:
     presets += [{'label': '🧠 概念', 'text': FLOW_CONCEPTS},                        # 🏛️ FFSS's own circuits, recorded at deploy
                 *({'label': p['label'], 'text': p['ttl']} for p in receipt.get('presets', []))]
     desk = ui.component_parts('pylab', module_base=shipped_modules(), sources=f'../{FLOW}{FLOW_PYTHON}' if receipt.get('python') else '', module='flow_lab',   # 🧰 from tools/
-                              pyodide=_chat().RUNTIME['pyodide'], presets=presets, title='', item_label='🎯 槽',
+                              pyodide=_chat().RUNTIME['pyodide'], renderer=FLOW_RENDERER, renderer_options=FLOW_RENDERER_OPTIONS,
+                              presets=presets, title='', item_label='🎯 槽',
                               text_label='📜 TTL（定義）', accept='.ttl,text/turtle')
     lab = (f'<section id="workbench" aria-labelledby="flow-heading"><h2 id="flow-heading">🏛️ モニアック式の実験台</h2>'
            '<p>📜 TTL で書いた槽と管を、🐍 FFSS の moniac_engine がそのまま流します（Pyodide の別室）。🧠 述語に指定した流路を矢印で表示します。</p>'
