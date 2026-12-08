@@ -95,7 +95,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/MAKIMONO
-          ref: main
+          ref: 8d84dda70dddc51dbacbecf68930e5b4dc7f7070
           path: .test-deps/MAKIMONO
           persist-credentials: false
       # The original #127 public corpus is a fixed acceptance fixture, not a second checked-in ledger.
@@ -217,7 +217,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/MAKIMONO
-          ref: main
+          ref: 8d84dda70dddc51dbacbecf68930e5b4dc7f7070
           path: .test-deps/MAKIMONO
           persist-credentials: false
       - name: Install locked Python Playwright

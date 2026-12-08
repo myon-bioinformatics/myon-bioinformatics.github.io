@@ -667,6 +667,9 @@ def test_molecule_viewer_loads_3dmol_on_demand_and_turns_the_atoms(playwright, w
         with page.expect_download() as download:
             page.locator("#molecule-png").click()
         assert download.value.suggested_filename == "molecule.png"
+        # Stop the verified rotation before the independent geometry/selection checks.
+        page.locator("#molecule-spin").click()
+        expect(page.locator("#molecule-spin")).to_have_attribute("aria-pressed", "false")
         measured = page.locator("#molecule-measured")
         page.locator("#molecule-measure").click()
         expect(measured).to_contain_text("📏 2 接触（≤ 4 Å）", timeout=180000)

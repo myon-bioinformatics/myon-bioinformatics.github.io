@@ -1688,10 +1688,11 @@ def test_fixture_oracles_are_explicit():
 
 # ═══ 💬 chat ═══════════════════════════════════════════════════════════════════════════════════════════
 
-def test_lab_ref_is_main_for_both_ci_jobs():
-    """🔌 ci.yml's static and browser jobs check out lab main: the code the chat's MCP server runs in the tests."""
+def test_lab_ref_matches_published_source_for_both_ci_jobs():
+    """Static and browser jobs test the exact source revision published by record_chat."""
     refs = re.findall(r'repository: myon-bioinformatics/MAKIMONO\n\s+ref: (\S+)', (ROOT / '.github/workflows/ci.yml').read_text())
-    assert refs == ["main", "main"], refs
+    assert re.fullmatch(r"[0-9a-f]{40}", CHAT.LAB_COMMIT)
+    assert refs == [CHAT.LAB_COMMIT, CHAT.LAB_COMMIT], refs
     assert 'MAKIMONO' not in (ROOT / '.github/workflows/html-import.yml').read_text()     # 🐳 the Docker contract builds no lab
 
 
@@ -1700,7 +1701,8 @@ CHAT = PAGES._chat()
 
 def test_server_info_version_is_the_recorded_makimono_commit():
     """💬 The chat's MCP server reports the short commit recorded for the MAKIMONO repository, and '-' when it has none."""
-    assert CHAT._server_info({'commits': {'MAKIMONO': 'a1b2c3d4e5'}}) == {'name': 'myon-bioinformatics chat', 'version': 'a1b2c3d'}
+    assert CHAT._server_info({'lab_commit': 'a1b2c3d4e5', 'commits': {'MAKIMONO': 'fffffff'}}) == {'name': 'myon-bioinformatics chat', 'version': 'a1b2c3d'}
+    assert CHAT._server_info({'commits': {'MAKIMONO': 'fffffff'}})['version'] == '-'
     assert CHAT._server_info({'commits': {'mcp-toolcall-lab': 'a1b2c3d4e5'}})['version'] == '-'
     assert CHAT._server_info(None)['version'] == '-'
 
@@ -2494,16 +2496,22 @@ def test_chat_record_indexes_every_repository_and_the_page_runs_the_pinned_modul
                 'truncated': name == 'onto'}
 
     monkeypatch.setattr(gh_identity, 'request', open_tree)
-    raw = lambda repository, commit, path: f'# {path}'.encode()
+    raw_calls = []
+    def raw(repository, commit, path):
+        raw_calls.append((repository, commit, path))
+        return f'# {path}'.encode()
     lines = PAGES.record_chat(tmp_path / 'site', root, head=head, raw=raw)
     assert requests == [(name, phase) for name in names if name != 'BrokenHead'
                         for phase in ('commit', 'tree')]
-    assert lines == ['💬 4 repositories · 4 JSON/JSONL · 🔌 MAKIMONO ✅ eeeeeee · 🗂 TalkCompress ✅ eeeeeee', '⚠️ onto: truncated_tree',
+    assert lines == [f'💬 4 repositories · 4 JSON/JSONL · 🔌 MAKIMONO ✅ {CHAT.LAB_COMMIT[:7]} · 🗂 TalkCompress ✅ eeeeeee', '⚠️ onto: truncated_tree',
                      '⏸ BrokenHead: OSError', '⏸ BrokenTree: Error', '⏸ InvalidTree: Error']
     index = json.loads((tmp_path / 'site/media/chat/index.json').read_text())
     assert [row[:2] for row in index['files']] == [['TalkCompress', 'x.jsonl'], ['MAKIMONO', 'fixtures/other.json'],
                                                    ['MAKIMONO', 'fixtures/prompt_experiments/a.json'], ['onto', 'docs/graph.json']]
     assert 'tools' not in index and set(index['commits']) == set(names[:4])
+    assert index['lab_commit'] == CHAT.LAB_COMMIT
+    assert index['commits']['MAKIMONO'] != index['lab_commit']
+    assert [(commit, path) for repository, commit, path in raw_calls if repository == 'myon-bioinformatics/MAKIMONO'] == [(CHAT.LAB_COMMIT, path) for path in CHAT.LAB]
     lab = tmp_path / 'site/media/chat/lab'                                  # 🔌 the code the page's MCP server runs, at that commit
     assert sorted(str(f.relative_to(lab)) for f in lab.rglob('*') if f.is_file()) == sorted(CHAT.LAB)
     assert (lab / 'src/makimono/jev_router.py').read_text() == '# src/makimono/jev_router.py'
