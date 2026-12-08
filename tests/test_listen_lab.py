@@ -143,7 +143,7 @@ class ListenLabTests(unittest.TestCase):
         self.assertGreater(band, raw * 0.2)
 
     def test_dbfs_math(self):
-        samples = lab.sine_samples()
+        samples = lab.signal.read_wav(self.out / self.clips["sine"]["wav"])["samples"]
         peak = lab.signal.peak_amplitude(samples)
         rms = lab.signal.rms_amplitude(samples)
         self.assertAlmostEqual(peak, 0.5)
@@ -156,6 +156,46 @@ class ListenLabTests(unittest.TestCase):
         self.assertEqual(lab.signal.rms_amplitude(silent), 0.0)
         self.assertIsNone(lab.signal.peak_dbfs(silent))
         self.assertIsNone(lab.signal.rms_dbfs(silent))
+
+    def test_metrics_describe_the_published_pcm_not_the_source_floats(self):
+        for clip in self.doc["clips"]:
+            decoded = lab.signal.read_wav(self.out / clip["wav"])
+            expected = lab.analyze(decoded["samples"], rate=decoded["rate"])
+            self.assertEqual({name: clip[name] for name in expected}, expected, clip["id"])
+        source_rms = lab.signal.rms_amplitude(lab.source_samples("sine"))
+        self.assertNotEqual(self.clips["sine"]["rms_amplitude"], source_rms)
+        decoded_chord = lab.signal.read_wav(self.out / self.clips["chord"]["wav"])["samples"]
+        self.assertEqual(lab.source_samples("chord")[0][0], 1.0)
+        self.assertEqual(decoded_chord[0][0], 32767 / 32768)
+
+    def test_recorded_ssis_arguments_reproduce_wav_and_spectrum(self):
+        processing, spectrum = self.doc["processing"], self.doc["spectrum"]
+        self.assertEqual(processing["analysis_source"], "decoded_pcm_wav")
+        self.assertEqual(processing["filtered_pcm_fit"], "ssislib.signal.fit_pcm")
+        self.assertEqual(spectrum["window"], "periodic_hann")
+        self.assertEqual(spectrum["normalization"], "unnormalized_dft")
+        self.assertEqual(spectrum["segment"], "middle_of_longest_non_silent_span")
+        replay = Path(self.tmpdir.name) / "replay.wav"
+        for clip in self.doc["clips"]:
+            parameters = self.doc["source_parameters"][clip["source"]]
+            if "sample_wave" in parameters:
+                values = lab.sample_wave(**parameters["sample_wave"])["values"]
+                leading, trailing = parameters.get("padding_frames", (0, 0))
+                samples = [[0.0] * leading + values + [0.0] * trailing]
+            else:
+                samples = [lab.signal.uniform_noise(**parameters["uniform_noise"])]
+            if clip["filter"] != "none":
+                samples = getattr(lab.signal, clip["filter"])(samples, rate=self.doc["rate"],
+                              cutoff=clip["filter_cutoff_hz"], q=processing["filter_q"][clip["filter"]])
+                samples = lab.signal.fit_pcm(samples)
+            lab.signal.write_wav(replay, samples, rate=self.doc["rate"], sampwidth=self.doc["sampwidth"])
+            self.assertEqual(replay.read_bytes(), (self.out / clip["wav"]).read_bytes(), clip["id"])
+            decoded = lab.signal.read_wav(replay)
+            self.assertEqual(clip["spectrum_y"], lab.signal.compact_spectrum(decoded["samples"],
+                             rate=decoded["rate"], n_fft=spectrum["n_fft"], floor=spectrum["y_floor"],
+                             threshold=spectrum["silence_threshold_dbfs"]), clip["id"])
+            self.assertEqual(clip["silence"], lab.signal.detect_silence(decoded["samples"],
+                             rate=decoded["rate"], **processing["silence"]), clip["id"])
 
     def test_padded_silence_edges(self):
         clip = self.clips["padded"]
@@ -205,7 +245,7 @@ class ListenLabTests(unittest.TestCase):
         self.assertEqual(lab.sample_wave.__module__, 'ssislib.wave')
         self.assertFalse(hasattr(lab, '_cosine'))
         expected = lab.sample_wave([{'frequency_hz': lab.SINE_HZ, 'amplitude': lab.TONE_AMPLITUDE, 'phase_rad': math.pi / 2}], sample_rate_hz=lab.RATE, samples=lab.TONE_FRAMES)
-        self.assertEqual(lab.sine_samples(), [expected['values']])
+        self.assertEqual(lab.source_samples("sine"), [expected['values']])
 
     def test_stdlib_only_imports(self):
         tree = ast.parse((ROOT / "scripts" / "listen_lab.py").read_text(encoding="utf-8"))
@@ -239,7 +279,7 @@ class ListenLabTests(unittest.TestCase):
         self.assertLessEqual(max(abs(value) for value in normalized[0]), 1.0)
 
     def test_compact_spectrum_short_and_silent(self):
-        short = lab.sine_samples(frames=64)
+        short = [lab.source_samples("sine")[0][:64]]
         y = lab.signal.compact_spectrum(short, rate=lab.RATE, n_fft=lab.SPECTRUM_NFFT)
         self.assertEqual(len(y), 129)
         self.assertTrue(any(value is not None and value >= lab.SPECTRUM_Y_FLOOR for value in y))
@@ -272,7 +312,7 @@ class ListenLabTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             lab.source_samples("triangle")
         with self.assertRaises(ValueError):
-            lab.apply_filter(lab.sine_samples(), "notch", 1000.0)
+            lab.apply_filter(lab.source_samples("sine"), "notch", 1000.0)
 
     def test_cli_writes_default_layout(self):
         target = Path(self.tmpdir.name) / "cli"
@@ -326,13 +366,13 @@ class ListenLabTests(unittest.TestCase):
         self.assertEqual(lab.SPECTRUM_X_UNIT, "Hz")
         self.assertEqual(lab.SPECTRUM_Y_UNIT, "dB")
         # Cosines start at 1, so the chord's first frame is the sum of the amplitudes.
-        self.assertEqual(lab.chord_samples()[0][0], 1.0)
+        self.assertEqual(lab.source_samples("chord")[0][0], 1.0)
 
     def test_noise_is_seeded_and_bipolar(self):
         import random
         rng = random.Random(20261130)
         expected = [rng.uniform(-0.4, 0.4) for _ in range(5120)]
-        got = lab.noise_samples()[0]
+        got = lab.source_samples("noise")[0]
         self.assertEqual(got, expected)
         self.assertLess(min(got), 0.0)
         self.assertGreater(max(got), 0.0)

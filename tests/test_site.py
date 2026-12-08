@@ -39,11 +39,12 @@ MADE = json.loads(_RECEIPT.read_text(encoding='utf-8'))['made'] if _RECEIPT.is_f
 
 
 def test_stage_serves_published_static_files_verbatim():
-    for name in ('api/repos.json', 'profile.json', 'projects.json', 'site.config.json',
+    for name in ('api/repos.json', 'profile.json', 'projects.json',
                  'docs/html-import.md', 'docs/evidence/browser.gif', 'docs/evidence/browser.json',
                  'docs/evidence/chat.gif', 'docs/evidence/home-screen.gif',
-                 'tools/vendor/pswb/LICENSE'):
+                 'tools/vendor/pswb/LICENSE', 'vendor/xprobe-LICENSE'):
         assert (SITE / name).read_bytes() == (ROOT / name).read_bytes(), name
+    assert not (SITE / 'site.xml').exists() and not (SITE / 'site.config.json').exists()
 
 
 def test_format_lab_builds_the_markdown_workbench_with_its_relative_files():
@@ -1742,7 +1743,8 @@ def test_server_info_version_is_the_recorded_makimono_commit():
 @pytest.mark.parametrize(('layout', 'preload'), [
     ('repository', 'foreign'), ('bundle', 'foreign'), ('bundle', 'same'), ('bundle', 'none'),
 ])
-def test_chat_session_source_identity_in_fresh_python(tmp_path, layout, preload):
+@pytest.mark.parametrize('provider_name', ['mcp_inprocess', 'xprobe'])
+def test_chat_session_source_identity_in_fresh_python(tmp_path, layout, preload, provider_name):
     """A preloaded name cannot replace the selected provider; the actual Worker source bundle remains usable."""
     bundle = tmp_path / 'bundle'
     for name, source in PAGES.chat_sources().items():
@@ -1750,7 +1752,8 @@ def test_chat_session_source_identity_in_fresh_python(tmp_path, layout, preload)
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(source, encoding='utf-8')
     source = ROOT / 'scripts/chat.py' if layout == 'repository' else bundle / 'chat.py'
-    provider = ROOT / 'tools/vendor/lab/mcp_inprocess.py' if layout == 'repository' else bundle / 'mcp_inprocess.py'
+    provider_path = {'mcp_inprocess': 'tools/vendor/lab/mcp_inprocess.py', 'xprobe': 'vendor/xprobe.py'}[provider_name]
+    provider = ROOT / provider_path if layout == 'repository' else bundle / f'{provider_name}.py'
     foreign = tmp_path / 'unrelated.py'
     foreign.write_text('unrelated = True\n', encoding='utf-8')
     code = '''
@@ -1758,13 +1761,14 @@ import importlib.util, sys
 from pathlib import Path
 bundle, source, provider, foreign = map(Path, sys.argv[1:5])
 mode = sys.argv[5]
+provider_name = sys.argv[6]
 assert sys.flags.no_site
 sys.path.insert(0, str(bundle))
 if mode != 'none':
     path = foreign if mode == 'foreign' else provider
-    spec = importlib.util.spec_from_file_location('mcp_inprocess', path)
+    spec = importlib.util.spec_from_file_location(provider_name, path)
     preloaded = importlib.util.module_from_spec(spec)
-    sys.modules['mcp_inprocess'] = preloaded
+    sys.modules[provider_name] = preloaded
     spec.loader.exec_module(preloaded)
 spec = importlib.util.spec_from_file_location('chat', source)
 chat = importlib.util.module_from_spec(spec)
@@ -1772,14 +1776,15 @@ try:
     spec.loader.exec_module(chat)
 except ImportError as exc:
     assert mode == 'foreign', str(exc)
-    assert str(exc) == 'module name already bound to another source: mcp_inprocess'
-    assert sys.modules['mcp_inprocess'] is preloaded
+    assert str(exc) == f'module name already bound to another source: {provider_name}'
+    assert sys.modules[provider_name] is preloaded
     print('rejected')
 else:
     assert mode != 'foreign'
-    assert Path(chat.mcp_inprocess.__file__).resolve() == provider.resolve()
+    loaded = getattr(chat, provider_name)
+    assert Path(loaded.__file__).resolve() == provider.resolve()
     if mode == 'same':
-        assert chat.mcp_inprocess is preloaded
+        assert loaded is preloaded
     chat._STATE['lab'] = False
     result = chat.mcp_rpc({'jsonrpc': '2.0', 'id': 1, 'method': 'tools/call',
                           'params': {'name': 'find', 'arguments': {}}},
@@ -1787,7 +1792,7 @@ else:
     assert not result['isError'] and 'data.json' in result['content'][0]['text']
     print('accepted')
 '''
-    command = CHAT.cli_args.Command((sys.executable, '-S', '-c', code, str(bundle), str(source), str(provider), str(foreign), preload))
+    command = CHAT.cli_args.Command((sys.executable, '-S', '-c', code, str(bundle), str(source), str(provider), str(foreign), preload, provider_name))
     result = CHAT.cli_args.run_command(command, cwd=tmp_path, timeout=15, max_output_bytes=16_384)
     assert result.returncode == 0, result.stderr
     assert result.stdout.strip() == ('rejected' if preload == 'foreign' else 'accepted')
@@ -1970,6 +1975,20 @@ def test_chat_finds_and_shows_json_and_jsonl_across_repositories():
     assert '🐘' in CHAT.respond('/show Aoi/cycles/c003/units.jsonl', index=CHAT_INDEX, fetch=lambda url: pytest.fail(url))
     assert '❓ 記録にない' in CHAT.respond('/show Aoi/nope.json', index=CHAT_INDEX)
     assert '⏸' in CHAT.respond('onto', index={}) and '⏸' in CHAT.respond('/mcp', index={})
+    files = [['Fleet', 'deep/example.json', 10], ['Fleet', 'example.json', 20],
+             ['Fleet', 'docs/EXAMPLE.JSON', 30], ['Other', 'example.json', 40],
+             ['Fleet', 'data/例題[1].json', 50], ['Fleet', 'data/Straße.json', 60],
+             ['Fleet', 'with space.json', 70], ['Fleet', 'data/line\nbreak.json', 80]]
+    index = {'files': files}
+    assert CHAT.find(index, ['FLEET', 'example']) == [tuple(files[i]) for i in (1, 0, 2)]
+    assert CHAT.find(index, ['[1]'], repo='fLEEt', kind='data') == [tuple(files[4])]
+    assert CHAT.find(index, ['例題']) == [tuple(files[4])]
+    assert CHAT.find(index, ['.*']) == []
+    assert CHAT.find(index, ['STRASSE']) == []  # /find preserves lower(), unlike JUnit's casefold().
+    assert CHAT.find(index, ['straße']) == [tuple(files[5])]
+    assert CHAT.find(index, [' ']) == [tuple(files[6])]
+    assert CHAT.find(index, ['line\nbreak']) == [tuple(files[7])]
+    assert CHAT.find(index, ['']) == CHAT.find(index)
 
 
 def test_chat_canonical_ledger_uses_provider_once_and_ignores_old_paths(monkeypatch):
@@ -2449,9 +2468,10 @@ def test_chat_optional_nli_judge_shares_the_mcp_tool_contract(mcp_session):
     assert '⚖️ NLI github' in CHAT.ask_html('答え', 3, 1.0)
 
 
-def test_shared_junit_summary_search_is_deterministic_and_never_exposes_payload(monkeypatch):
+def test_shared_junit_summary_search_is_deterministic_and_never_exposes_payload(monkeypatch, mcp_session):
     monkeypatch.setitem(CHAT._STATE, 'test_report', None)
     monkeypatch.setitem(CHAT._STATE, 'lab', False)
+    monkeypatch.setitem(CHAT._STATE, 'place', None)
     assert 'まだテスト結果を共有していません' in CHAT.respond('/test-results timeout')
     assert 'test_results' not in CHAT.server_tools()
     counts = dict.fromkeys(CHAT._REPORT_COUNTS, 0) | {'passed': 7, 'failed': 2, 'error': 1}
@@ -2471,7 +2491,20 @@ def test_shared_junit_summary_search_is_deterministic_and_never_exposes_payload(
     assert '共有済みJUnit: 失敗・エラー 3件' in system and '原因は断定せず' in system
     assert 'UNSHARED_RAW_XML' not in system and 'UNRELATED_TRIAGE' not in system
     assert 'test_results' in {tool['function']['name'] for tool in json.loads(CHAT.ask_tools(index={}))}
+    # An offline fallback offers all tools; that alone must not replace an unrelated log with the saved report.
+    other = json.loads(CHAT.ask_messages('/ask この例外を説明して', index={}, place={'name': 'chat'}))[0]['content']
+    assert '共有済みJUnit' not in other and 'UNRELATED_TRIAGE' in other
     assert not CHAT.attach_test_report(json.dumps({'counts': counts, 'failures': [row + ['raw'] for row in failures], 'failure_count': 3}))
+    failures = [['Straße', '例題[1]', 'failure'], ['other', '例題[1]', 'error']]
+    counts = dict.fromkeys(CHAT._REPORT_COUNTS, 0) | {'failed': 1, 'error': 1}
+    assert CHAT.attach_test_report(json.dumps({'counts': counts, 'failures': failures, 'failure_count': 2}))
+    assert '1 件一致' in CHAT.test_results_reply('  STRASSE\t[1]  ')
+    assert 'Straße' in CHAT.test_results_reply('  STRASSE\t[1]  ')
+    assert 'other' not in CHAT.test_results_reply('  STRASSE\t[1]  ')
+    assert '2 件一致' in CHAT.test_results_reply('例題')
+    assert '0 件一致' in CHAT.test_results_reply('.*')
+    assert '2 件一致' in CHAT.test_results_reply(' \t\n ')
+    assert '160文字まで' in CHAT.test_results_reply('x' * 161)
 
 
 def test_the_test_report_shares_only_its_summary_for_chat_consultation():
@@ -2575,6 +2608,7 @@ def test_chat_record_indexes_every_repository_and_the_page_runs_the_pinned_modul
     assert sources == {'chat.py': (ROOT / 'scripts/chat.py').read_text(encoding='utf-8'),
                        **{name: f.read_text(encoding='utf-8') for n in CHAT.MODULES for name, f in files(n).items()}}
     assert {'errlib/triage.py', 'errlib/__init__.py', 'errlib/junit_redact.py'} <= set(sources)
+    assert sources['xprobe.py'] == (ROOT / 'vendor/xprobe.py').read_text(encoding='utf-8')
     screen = (SITE / PAGES.SHELL_PAGE).read_text(encoding='utf-8')                   # 💬 the chat is the header's: what answers is the screen's, once
     assert screen.count('id="chat-config"') == 1 and screen.rstrip().endswith(PAGES.CHAT_JS + '</script></body></html>')
     assert 'data-ui-chat' not in page and '<a class="ui-button" href="#tools-chat">💬 チャットを開く</a>' in page   # 📇 the panel is the index, and the way to the chat
@@ -2616,7 +2650,7 @@ TOOL_ENGINE = """export class Wllama {
 
 def test_chat_in_chromium_with_pyodide_and_a_gif():
     """💬 In Chromium, Pyodide runs chat.py: typed and tapped commands, a typo, MCP, the cross-repo index, /show, 🧯 /triage
-    (Err-o-RoadRunner), 🧾 → 🧯 (the test report hands its run to the chat), the 📇 index's 💬 button, raw HTML stays text, and
+    (Err-o-RoadRunner), 🧾 → 💬 (the test report shares only its summary with the chat), the 📇 index's 💬 button, raw HTML stays text, and
     🤖 /ask runs llama.cpp (wllama) in the page — on a 1.2 MB model in place of the real one; 🔌 /mcp talks to the page's MCP
     server (the lab's code; PokéAPI from its fixture), and ⚖️ Jev narrows what /ask offers, the calls a model makes going through
     it (an engine that answers with tool calls stands in for the model there).
@@ -2831,8 +2865,9 @@ def test_chat_in_chromium_with_pyodide_and_a_gif():
     target['chat-conversation'].write_bytes(gif)
     assert gif[:6] == b'GIF89a'
 
-def test_documents_of_the_site_config_become_sections_of_the_front_page():
-    """📄 site.config.json ``documents``: each reviewed .md is a section at ``#id`` (☰ lists it); a new document is a new row, not a new page."""
+def test_documents_of_the_site_manifest_become_sections_of_the_front_page(tmp_path):
+    """📄 site.xml orders built-in sections and reviewed Markdown on the same page."""
+    from xml.etree import ElementTree as ET
     front = _front()
     page = front.document()
     assert '<section id="weekly" class="container document" aria-label="🗓️ 週次ノート">' in page and '<h2>🗓️ 週次ノート</h2>' in page
@@ -2846,6 +2881,49 @@ def test_documents_of_the_site_config_become_sections_of_the_front_page():
                 [{'id': 'a', 'title': 't', 'source': 'docs/ssot.md'}] * 2, [{'id': 'a', 'title': '', 'source': 'docs/ssot.md'}]):
         with pytest.raises(ValueError):
             front.documents_html(ROOT, bad)
+    # Move the document before the built-in sections and intro after them, without changing Python.
+    layout = ET.parse(ROOT / 'site.xml').getroot()
+    layout[:] = [layout[-1], *layout[1:-1], layout[0]]
+    layout.set('defaultViewMode', 'markdown')
+    (tmp_path / 'site.xml').write_text(ET.tostring(layout, encoding='unicode'), encoding='utf-8')
+    for name in ('profile.json', 'projects.json', 'api/repos.json', 'docs/weekly-view.md'):
+        path = tmp_path / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes((ROOT / name).read_bytes())
+    reordered = front.document(tmp_path)
+    ids = [node.attrib['id'] for node in layout]
+    offsets = [reordered.index(f'<section id="{key}"') for key in ids]
+    assert offsets == sorted(offsets)
+    config = json.loads(re.search(r'id="page-data">(.*?)</script>', reordered, re.S)[1])
+    assert config['defaultViewMode'] == 'markdown'
+
+
+@pytest.mark.parametrize('change', ['duplicate', 'unknown', 'missing', 'document-id', 'source', 'nested', 'mode', 'too-many'])
+def test_site_manifest_rejects_invalid_sections(tmp_path, change):
+    from xml.etree import ElementTree as ET
+    layout = ET.parse(ROOT / 'site.xml').getroot()
+    if change == 'duplicate':
+        layout.append(ET.Element('section', id='profile'))
+    elif change == 'unknown':
+        layout[0].set('id', 'missing-renderer')
+    elif change == 'missing':
+        layout.remove(layout[0])
+    elif change == 'document-id':
+        layout[-1].set('id', 'projects')
+    elif change == 'source':
+        del layout[-1].attrib['source']
+    elif change == 'nested':
+        ET.SubElement(layout[0], 'section', id='profile')
+    elif change == 'mode':
+        layout.set('defaultViewMode', 'unknown')
+    else:
+        for i in range(8):
+            layout.append(ET.Element('document', id=f'extra-{i}', title='Extra', source='docs/weekly-view.md'))
+    (tmp_path / 'site.xml').write_text(ET.tostring(layout, encoding='unicode'), encoding='utf-8')
+    with pytest.raises(ValueError):
+        front = _front()
+        _mode, entries = front.site_layout(tmp_path)
+        front.documents_html(ROOT, [entry for kind, entry in entries if kind == 'document'])
 
 
 def test_the_front_page_carries_the_shared_header_side_and_foot():

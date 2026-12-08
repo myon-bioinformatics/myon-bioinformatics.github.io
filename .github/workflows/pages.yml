@@ -10,6 +10,7 @@ on:
     paths:
       - ".github/workflows/pages.yml"
       - "pyproject.toml"
+      - "site.xml"
       - "scripts/publish_composition.py"
       - "scripts/publish_slide_studio.py"
       - "scripts/project_pages.py"

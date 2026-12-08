@@ -76,7 +76,7 @@ codec commit、前版/復元後SHA-256付き差分を含む。
 | `api/repos.json` | GitHub から生成した公開リポジトリの事実（URL・説明・トピック・⭐・Pages の有無）。手編集しない |
 | `projects.json` | 任意の説明の上書き・追加トピック。カタログにないリポジトリは足せない |
 | `services.json` | このサイトが持つ公開エンドポイント（サブページなど、カタログから導けない URL） |
-| `site.config.json` | プロジェクト一覧の初期表示（`defaultViewMode`）と、トップページに区画として載せる Markdown の一覧（`documents`: `id`・`title`・`source`・任意の `note`。1 行足すと `#id` の区画が 1 つ増える） |
+| `site.xml` | トップページの区画順と初期表示（`defaultViewMode`）。`section` は既存区画の `id`、`document` は Markdown の `id`・`title`・`source`・任意の `note`。要素を動かすと表示順も変わる |
 
 主な workflow（いずれもイベントまたは定期実行あり）:
 
@@ -109,7 +109,7 @@ codec commit、前版/復元後SHA-256付き差分を含む。
 | 📽️ 画像・スライド工房 | 画像とスライドを1画面で編集。ヒートマップのシーン JSON を取り込み、PNG・SVG・PPTX に出力。 | このサイト | PySaiyanWeBoo · Ironmate | [開く](https://myon-bioinformatics.github.io/tools/#slide-studio) |
 | 🌡️ ヒートマップ | 数値行列か Plotly の heatmap を貼って描き、SVG・PNG・シーン JSON に。シーンは画像・スライド工房で編集できる。 | DRAgoWing | DRAgoWing · Ironmate | [開く](https://myon-bioinformatics.github.io/tools/#heatmap) · [📽️ 画像・スライド工房で編集](https://myon-bioinformatics.github.io/tools/#slide-studio) |
 | 🧾 テスト結果 | JUnit の結果を前回と比べ、集計と失敗名を端末内のチャットで共有して不具合を相談。原文は共有しない。 | このサイト | PySaiyanWeBoo | [開く](https://myon-bioinformatics.github.io/tools/#test-report) |
-| 💬 横断チャット | Markdown・ASCII アート・圧縮・JSON 索引・🧯 triage・🔌 MCP を Python で。🤖 LLM も呼ぶ。 | このサイト | markdown · ascii_artist · cli_args · TalkCompress · MAKIMONO · Err-o-RoadRunner | [開く](https://myon-bioinformatics.github.io/tools/#chat) |
+| 💬 横断チャット | Markdown・ASCII アート・圧縮・JSON 索引・🧯 triage・🔌 MCP を Python で。🤖 LLM も呼ぶ。 | このサイト | markdown · ascii_artist · cli_args · xprobe · TalkCompress · MAKIMONO · Err-o-RoadRunner | [開く](https://myon-bioinformatics.github.io/tools/#chat) |
 | 🧭 統合運用 | CI の優先確認から依存・実行手順、公開後の差分まで、スライドで確認。 | このサイト | myon-bioinformatics | [開く](https://myon-bioinformatics.github.io/tools/#operations) |
 | 🎞 GIF工房 | 手持ちの画像を並べて GIF に。端末の中で完結し、画像はどこにも送らず保存もしない。 | このサイト | PySaiyanWeBoo | [開く](https://myon-bioinformatics.github.io/tools/#gif) |
 | 🌊 流れの実験室 | 📜 TTL の槽と管を 🐍 FFSS が流す実験台（💧🪙💴🍜🧠・2D / 3D）と、FFSS の全場面・DRAgoWing の全図。 | このサイト | FluidFullSpeedSimulation · DRAgoWing | [開く](https://myon-bioinformatics.github.io/tools/#flow) |
@@ -206,7 +206,7 @@ codec commit、前版/復元後SHA-256付き差分を含む。
 
 ## 🎨 見た目とブランド
 
-ツールページの見た目は、ピン留めした PySaiyanWeBoo の CSS 層（`tokens → base → components → themes/modern`）と `ui-*` クラスでそろえています。プロジェクト一覧の初期表示も `modern`（`site.config.json`）で、ヘッダーから `xml-like` / `json` / `markdown` / `github-like` に切り替えでき、選択はブラウザの local storage に残ります。色テーマも PySaiyanWeBoo のパレットです。
+ツールページの見た目は、ピン留めした PySaiyanWeBoo の CSS 層（`tokens → base → components → themes/modern`）と `ui-*` クラスでそろえています。プロジェクト一覧の初期表示も `modern`（`site.xml`）で、ヘッダーから `xml-like` / `json` / `markdown` / `github-like` に切り替えでき、選択はブラウザの local storage に残ります。色テーマも PySaiyanWeBoo のパレットです。
 
 このサイト自身のアイコンとファビコンは `assets/brand/` です（プロフィールアイコン、16 / 32 / 48 の PNG、`favicon.ico`、`manifest.webmanifest`）。記録と切り出しの注記は [docs/brand-assets.md](docs/brand-assets.md) にあります。
 
@@ -215,9 +215,16 @@ codec commit、前版/復元後SHA-256付き差分を含む。
 ## 🎛️ Display mode
 
 - Default mode is **modern**
-- Repository default can be changed via `site.config.json`:
-  - `defaultViewMode`: `modern`, `xml-like`, `json`, `markdown`, or `github-like`
+- Set `defaultViewMode` on the root of `site.xml` to `modern`, `xml-like`, `json`, `markdown`, or `github-like`. The build embeds it in the page; the browser needs no configuration request.
 - Users can switch mode from the page header, and their choice is saved in browser local storage.
+
+`site.xml` also determines the front page's section order. Keep each built-in section (`intro`, `profile`, `projects`, `ai-highlights`, `tools`) once, and place up to eight Markdown documents between them as needed. The build reads elements in source order; unknown sections, duplicate IDs, missing document fields and invalid defaults fail the build. Markdown stays in `.md` files and uses the pinned markdown.py renderer; PSWB supplies HTML components and assets. The XML contains placement and references, with no action expressions or additional rendering engine.
+
+```xml
+<document id="weekly" title="🗓️ 週次ノート" source="docs/weekly-view.md" />
+```
+
+Move that element before `<section id="tools" />` to put the weekly note above Tools. The manifest is a build input and is not published as a runtime resource.
 
 Every page’s shared header (`add_site_chrome()`) gets its animated face from PSWB’s Python `component_parts("gaze-avatar")` API. Project URL buttons use the same pinned PSWB release’s `copyText` helper. Reusable interaction changes belong in PSWB; the portfolio owns placement, labels and project data.
 
@@ -276,7 +283,7 @@ I like building **GUI/CLI tools** for security & backend.
 | 🎞️ evidence GIF shots | 10 | | 🌊 流れの実験室 needs the recorded FFSS / DRAgoWing build, so it is not in the local GIF |
 
 🌐 Avatars and badges are external and were refused (listed per shot in the receipt).
-📦 The shared Web UI is one git dependency following main (the `pages` group in `pyproject.toml` → PySaiyanWeBoo, resolved to one commit in `uv.lock`; `uv run --locked --only-group pages` installs it); `pswb-assets.lock.json` records that commit and the SHA-256 of what that generator writes (`tools/vendor/pswb/`); the 🧰 panels are built from this repository's own source and are not in it, so a change to a tool no longer touches the lock. The front page (`index.html`) is built by `scripts/front_page.py` from `profile.json`, `api/repos.json` and `projects.json`: the profile and projects in each display mode (cards, XML-like, JSON, Markdown) are rendered in Python, and the colour themes are PySaiyanWeBoo's palettes. It is not in the lock, because the repository catalog is refreshed by a workflow. None of these files are kept in git: the Pages build writes them, `uv run --locked python scripts/project_pages.py --stage .generated-site` writes the whole site for tests and local previews, and `--refresh-lock` rewrites the lock after the pin moves. To move the pin, change the full commit in `[tool.uv.sources]` in `pyproject.toml`, run `uv lock`, and refresh. The three vendored copies of `web_ui.py` (two generators and a 92 KB adapter) are gone.
+📦 The shared Web UI is one git dependency following main (the `pages` group in `pyproject.toml` → PySaiyanWeBoo, resolved to one commit in `uv.lock`; `uv run --locked --only-group pages` installs it); `pswb-assets.lock.json` records that commit and the SHA-256 of what that generator writes (`tools/vendor/pswb/`); the 🧰 panels are built from this repository's own source and are not in it, so a change to a tool no longer touches the lock. The front page (`index.html`) is built by `scripts/front_page.py` from `profile.json`, `api/repos.json` and `projects.json`: the profile and projects in each display mode (cards, XML-like, JSON, Markdown) are rendered in Python, and the colour themes are PySaiyanWeBoo's palettes. It is not in the lock, because the repository catalog is refreshed by a workflow. None of these files are kept in git: the Pages build writes them, `uv run --locked python scripts/project_pages.py --stage .generated-site` writes the whole site for tests and local previews, and `--refresh-lock` rewrites the lock after the pin moves. To move the pin, run `uv lock --upgrade-package pysaiyanweboo`, review the resolved commit in `uv.lock`, and refresh. The three vendored copies of `web_ui.py` (two generators and a 92 KB adapter) are gone.
 
 🔁 Re-record (the site as CI builds it; 🧾 the plan is the receipt's):
 
@@ -326,7 +333,7 @@ add_site_chrome(page, 'index.html', {'🔗': {'label': 'リンク', 'label_en': 
 - 🎥 🧰 Tools の各カードにも、🚀 Projects のカードと同じ動く見本（GIF）が付きます。絵を押すと、その道具が開きます。絵があるカードでは、文字のリンクは開き先が複数ある（似た道具が並ぶ）カードにだけ残します。公開のたびに `--record-samples` が、いま公開中の道具のページを撮ります（`media/pages/tools/<id>.gif`）。開き先が複数あるカードは、開き先ごとに 1 コマです。🪐 仮想・拡張エリアは手書きの一覧を持ちません。開き先は `scripts/world_shell.py` の `SPACES`（「開く」が最初の空間＝村）と、`scripts/world.py` で `real` の付いた階（📷 カメラの映像を背景にする AR。村の「実空間×仮想」）で、説明の絵文字も 🌐 の訳語（`WORLD_TEXT`）もそこから取ります。空間や階を足せば、カードのリンク・🚪 の行・見本のコマも増えます。最初に選択を求めるページは、カードの `tap` に書いた場所を押してから撮ります（ワールドの絵文字選び）。ページを開けなかったカードには、名前と 🎥 ⏳ のかわりの絵を付け、どのカードも同じ形にそろえます。
 - 🧭 統合運用は `docs/operations.md` の各見出しを 1 枚のスライドとして `tools/#operations` に表示します。
 - 🗓️ 週次ノートは `docs/weekly-view.md`（ふつうの Markdown）です。前の週（月〜日、日本時間）にマージした PR を、毎日の Update repos API が月曜に書き直します（`scripts/repos_catalog.py --weekly`、GitHub の REST 検索）。
-- 📊 ビルド時に markdown.py で HTML にし、表の数値だけの列は棒にします（`table_bars`、JS なし）。別の `.md` を載せるときは `site.config.json` の `documents` に 1 行足します。
+- 📊 ビルド時に markdown.py で HTML にし、表の数値だけの列は棒にします（`table_bars`、JS なし）。別の `.md` を載せるときは `site.xml` の表示したい位置に `document` 要素を足します。
 
 📍 地図（実在の緯度・経度）と 🪐 仮想・拡張エリア（歩いて回る空間）は別のカードです。下は 🪐 のカードの見本そのもの（Chromium 392×704 を 240×456 に）。
 
@@ -338,7 +345,7 @@ add_site_chrome(page, 'index.html', {'🔗': {'label': 'リンク', 'label_en': 
 
 ### 💬 横断チャット
 
-トップページと 🧰 Tools の画面のヘッダーにある **💬**（横断チャット）は、リポジトリ横断の道具に話しかける会話欄です（トップページでは、💬 に触れるまで 🐍 を起動しません）。PySaiyanWeBoo の共通ヘッダーの部品（`tools` の `chat`）で、どの道具を開いていても横で開いたまま使えます（幅 960px 未満では下から重なるシート。✕ で閉じても会話は残ります）。`tools/#chat` は 📇 索引のページで、開くと 💬 も開きます。🧾 テスト結果の 🧯 は、結果の画面のまま横の 💬 に渡します。ページの中の Python（Pyodide）が `scripts/chat.py` を動かし、markdown.py・ascii_artist・cli_args・ontautology.py（OnTautoLogy）・olnm.py（OLNM）は `pyproject.toml` の pages グループで固定したコミットのものがそのまま動きます。
+トップページと 🧰 Tools の画面のヘッダーにある **💬**（横断チャット）は、リポジトリ横断の道具に話しかける会話欄です（トップページでは、💬 に触れるまで 🐍 を起動しません）。PySaiyanWeBoo の共通ヘッダーの部品（`tools` の `chat`）で、どの道具を開いていても横で開いたまま使えます（幅 960px 未満では下から重なるシート。✕ で閉じても会話は残ります）。`tools/#chat` は 📇 索引のページで、開くと 💬 も開きます。🧾 テスト結果の「💬 不具合を相談」は、結果の画面のまま集計と先頭100件の失敗名だけを横の 💬 に共有し、編集できる質問を用意します。原文は共有せず、質問の送信でモデルに相談します。ページの中の Python（Pyodide）が `scripts/chat.py` を動かし、markdown.py・ascii_artist・cli_args・ontautology.py（OnTautoLogy）・olnm.py（OLNM）は `pyproject.toml` の pages グループで固定したコミットのものがそのまま動きます。
 
 | | コマンド | 出どころ |
 | --- | --- | --- |
@@ -391,6 +398,7 @@ uv run --locked --only-group browser python -m pytest tests/test_flow_lab.py -k 
 
 - 計算は `vendor/ssislib`（SciSeqInfSuites）の `wave.sample_wave` と `signal`（固定SHA）です。スペクトルの図は `vendor/dragowing/dragowing.py`（DRAgoWing）の `series_figure` を、`figure_svg` / `write_svg`（`vendor/dragowing/vendor/tools/stdlib_min/plotly_min.py`）で SVG にしたものです。DRAgoWing の `dragowing.py`・`plotly_min.py`・`LICENSE` は `vendor.lock.json` でピンしています。
 - SVG はライト（`spectrum/<id>-light.svg`）とダーク（`spectrum/<id>-dark.svg`）の 2 種です。⚙️ 🎨 でテーマを選んでいれば（`pswb-theme`）、そのテーマの背景が暗いか明るいかで切り替わります。選んでいないとき（JavaScript なしも）は `prefers-color-scheme` に従います。文字・線と背景のコントラスト比は 4.5 以上です。グリッドとゼロ線は描きません。y が `null` のところで線を切ります。
+- 指標とスペクトルは、書き出したPCM WAVをSSISの `read_wav` で再読して計算します。`clips.json` に音源の生成引数・乱数seed・フィルタQ・無音判定・窓とDFTの条件を残すので、同じ `vendor.lock.json` の実装と実行環境で音と解析値を再生成できます。振幅スペクトルだけから元の波形を復元する機能ではありません。
 - WAV・`clips.json`・SVG は git に入れません。カードの `make`（`scripts/listen_lab.py:listen_panel`）が、サイトのビルド（`--output` / `--stage`）のたびに `media/listen/` に置きます。手元では `python scripts/listen_lab.py --output media/listen` で同じものを書けます。Pages のワークフローは、置いたパネルを Chromium で鳴らして確かめます。
 
 - 音楽スタジオを開くと Portfolio の作曲画面（`#composition`）が表示されます。「Tone.js で作曲する」で音名・音の長さ・BPMを指定してメロディを再生できます。「🎧 試聴する」を開くと、同じ画面で試験音を聴き比べられます。音符計画・曲順・コードの構成音は Ironmate（`music_plan.mjs` の `audioPlan` / `arrangeSong` / `planSong`）が計算し、再生とタイムラインは PySaiyanWeBoo、入力欄・操作・下書き保存は Portfolio が担当します。Tone.js は作った曲を初めて再生するときに読み込みます。🎛 音色（〰️ sine・🔺 triangle・🟥 square・🪚 sawtooth・🎸 guitar）は MAKIMONO の Tone ビルドが登録したもの（`tone-studio.build.json` の `voices`）を選べます。🎸 は MAKIMONO が取り込んだ OSS の録音（University of Iowa MIS のアコースティックギター、[nbrosowsky/tonejs-instruments](https://github.com/nbrosowsky/tonejs-instruments) 経由、CC BY 3.0）を Tone の Sampler で鳴らします。音色の横の © が出どころへのクレジットで、ライセンスは録音と一緒に `tools/vendor/guitar-acoustic.LICENSE.txt` に置かれます。
