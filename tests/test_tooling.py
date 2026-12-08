@@ -314,44 +314,75 @@ def test_invalid_main_arguments_do_not_write(flags, monkeypatch):
 
 
 def test_molecule_measure_runs_the_shipped_bundle_as_the_page_does(tmp_path):
-    """📏 tools/molecule/python.json is all the room needs: molecule_lab.py imports SSIS and DRAgoWing beside it (no vendor/ path)."""
-    for name, text in assets.molecule_python_sources().items():
+    """The shipped bundle runs the canonical provider calls with no consumer adapter."""
+    sources = assets.molecule_python_sources()
+    assert set(sources) == {'makimono_pyodide.py', 'dragowing.py', 'vendor/tools/stdlib_min/plotly_min.py',
+                            'ssislib/__init__.py', 'ssislib/result_summary.py', 'ssislib/structure_tools.py'}
+    for name, text in sources.items():
         (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
         (tmp_path / name).write_text(text, encoding='utf-8')
     pdb = ('HETATM    1  C1  LIG A   1       0.125   1.250   2.500  1.00  0.00           C  \n'
            'HETATM    2  O1  LIG B   1       1.375   1.250   2.500  1.00  0.00           O  \n')
-    run = lambda text, fmt: subprocess.run(
-        [sys.executable, '-S', '-c', "import sys; sys.path.insert(0, sys.argv[1]); import molecule_lab;"
-         " print(molecule_lab.measure(sys.argv[2], sys.argv[3]))", str(tmp_path), text, fmt], capture_output=True, text=True, timeout=120)
+    code = """import json, sys
+sys.path.insert(0, sys.argv[1])
+from makimono_pyodide import invoke_json
+labels = json.loads(sys.argv[4])
+composition = json.loads(invoke_json('ssislib.structure_tools', 'element_composition', json.dumps({'args': [sys.argv[2]], 'kwargs': {'format': sys.argv[3]}})))
+report = json.loads(invoke_json('ssislib.structure_tools', 'geometry', json.dumps({
+    'args': [sys.argv[2]], 'kwargs': {'format': sys.argv[3], 'distance_bin': 0.1,
+                                     'labels': [key for key, _, color in labels if color], 'top': 300}})))
+figures = json.loads(invoke_json('dragowing', 'contact_report_svgs', json.dumps({
+    'args': [{key: report[key] for key in ('schema', 'contact_count', 'distance_histogram', 'contact_types')}, labels]})))
+bins = [json.loads(invoke_json('ssislib.structure_tools', 'geometry', json.dumps({
+    'args': [sys.argv[2]], 'kwargs': {'format': sys.argv[3], 'distance_bin': 0.1, 'bin_index': int(index), 'top': 300}})))
+    for index in sys.argv[5:]]
+print(json.dumps({'report': report, 'figures': figures, 'bins': bins, 'composition': composition}))
+"""
+    run = lambda text, fmt, *bins: subprocess.run(
+        [sys.executable, '-S', '-c', code, str(tmp_path), text, fmt, json.dumps(assets.MOLECULE_LABELS), *map(str, bins)],
+        capture_output=True, text=True, timeout=120)
     done = run(pdb, 'pdb')
     assert done.returncode == 0, done.stderr
     doc = json.loads(done.stdout)
-    assert doc['summary']['contact_count'] == 1 and doc['summary']['interfaces'] == [{'chains': ['A', 'B'], 'contacts': 1}]
+    assert doc['composition']['element_counts'] == {'C': 1, 'O': 1}
+    assert doc['composition']['atom_count'] == 2
+    assert doc['report']['contact_count'] == 1 and doc['report']['interfaces'] == [{'chains': ['A', 'B'], 'contacts': 1}]
     distance, kinds = doc['figures']
     assert distance.startswith('<svg') and 'currentColor' in distance and 'rgba(0,0,0,0)' in distance
     assert [name in kinds for name in ('📏 すべて', '🧪 HETATM', '🤝 鎖間', '🔗 水素結合')] == [True, True, True, False]
-    assert doc['lines'] == [] and doc['summary']['candidates'] == 0                     # no 🔗 ⚡ 🟡 🧲 candidate here
+    assert doc['report']['contacts'] == [] and doc['report']['listed_contacts'] == 0                     # no 🔗 ⚡ 🟡 🧲 candidate here
     salt = run('ATOM      1  NZ  LYS A   1       0.000   0.000   0.000  1.00  0.00           N  \n'
-               'ATOM      2  OD1 ASP B   2       3.000   0.000   0.000  1.00  0.00           O  \n', 'pdb')
+               'ATOM      2  OD1 ASP B   2       3.000   0.000   0.000  1.00  0.00           O  \n', 'pdb', 30, 5)
+    assert salt.returncode == 0, salt.stderr
     doc = json.loads(salt.stdout)
-    assert doc['lines'] == [{'kind': 'salt-bridge-candidate', 'distance': 3.0, 'ends': [[0.0, 0.0, 0.0], [3.0, 0.0, 0.0]]}]
-    assert doc['colors']['salt-bridge-candidate'] in doc['figures'][1] and 'tickvals' not in doc['figures'][0]
-    picked = subprocess.run([sys.executable, '-S', '-c', "import sys; sys.path.insert(0, sys.argv[1]); import molecule_lab as m;"
-                             " print(m.measure(sys.argv[2], 'pdb')); [print(m.contact_atoms(**kw)) for kw in"
-                             " ({'bin_index': 30}, {'bin_index': 30, 'label': 'salt-bridge-candidate'},"
-                             " {'label': 'salt-bridge-candidate'}, {'bin_index': 5})]",
-                             str(tmp_path), 'ATOM      1  NZ  LYS A   1       0.000   0.000   0.000  1.00  0.00           N  \n'
-                             'ATOM      2  OD1 ASP B   2       3.000   0.000   0.000  1.00  0.00           O  \n'
-                             'ATOM      3  CB  ALA A   3       0.000   3.050   0.000  1.00  0.00           C  \n'],
-                            capture_output=True, text=True, timeout=120)
-    measured, both_in_bin, salt_in_bin, salt, empty = map(json.loads, picked.stdout.splitlines())
-    assert measured['kinds'] == [['geometry-contact', '📏 すべて'], ['salt-bridge-candidate', '⚡ 塩橋'],
-                                 ['interface-contact', '🤝 鎖間']]                        # the 🏷️ bars, in order
-    assert (both_in_bin['bin'], both_in_bin['contacts'], len(both_in_bin['atoms'])) == ([3.0, 3.1], 2, 3)   # 🎯 a 📏 bin
-    assert (salt_in_bin['contacts'], salt_in_bin['atoms']) == (1, [[0.0, 0.0, 0.0], [3.0, 0.0, 0.0]])       # 📏 × 🏷️
-    assert (salt['bin'], salt['label'], salt['contacts']) == (None, 'salt-bridge-candidate', 1)             # 🏷️ alone
-    assert (empty['bin'], empty['contacts'], empty['atoms']) == ([0.5, 0.6], 0, [])
-    assert 'data-point="30"' in doc['figures'][0]                                      # 🖱 the bar knows its bin (plotly_min)
+    report = doc['report']
+    assert report['listed_contacts'] == 1
+    contact, = report['contacts']
+    assert 'salt-bridge-candidate' in contact['labels'] and contact['distance_angstrom'] == 3.0
+    assert [[report['atom_references'][str(i)][axis] for axis in 'xyz'] for i in contact['atoms']] == [[0.0, 0.0, 0.0], [3.0, 0.0, 0.0]]
+    assert '#db6d28' in doc['figures'][1] and 'tickvals' not in doc['figures'][0]
+    hit, empty = doc['bins']
+    assert hit['listed_bin'] == [3.0, 3.1] and hit['listed_contacts'] == len(hit['contacts']) == 1
+    assert [[atom[axis] for axis in 'xyz'] for atom in hit['atom_references'].values()] == [[0.0, 0.0, 0.0], [3.0, 0.0, 0.0]]
+    assert empty['listed_bin'] == [0.5, 0.6] and empty['listed_contacts'] == 0 and empty['atom_references'] == {}
+    assert 'data-point="30"' in doc['figures'][0]
+    # Preserve the main branch's intersection of distance and contact kind.
+    mixed = ('ATOM      1  NZ  LYS A   1       0.000   0.000   0.000  1.00  0.00           N  \n'
+             'ATOM      2  OD1 ASP B   2       3.000   0.000   0.000  1.00  0.00           O  \n'
+             'ATOM      3  CB  ALA A   3       0.000   3.050   0.000  1.00  0.00           C  \n')
+    filters = """import json,sys
+sys.path.insert(0,sys.argv[1])
+from makimono_pyodide import invoke_json
+for kwargs in ({'bin_index':30},{'bin_index':30,'labels':['salt-bridge-candidate']},{'labels':['salt-bridge-candidate']},{'bin_index':5}):
+    kwargs.update(format='pdb',distance_bin=0.1,top=300)
+    print(invoke_json('ssislib.structure_tools','geometry',json.dumps({'args':[sys.argv[2]],'kwargs':kwargs})))
+"""
+    result = subprocess.run([sys.executable, '-S', '-c', filters, str(tmp_path), mixed], capture_output=True, text=True, timeout=120)
+    assert result.returncode == 0, result.stderr
+    both, intersection, label, empty = map(json.loads, result.stdout.splitlines())
+    assert [item['listed_contacts'] for item in (both,intersection,label,empty)] == [2,1,1,0]
+    assert [len(item['atom_references']) for item in (both,intersection,label,empty)] == [3,2,2,0]
+
     for text, fmt, message in ((pdb, 'xyz', 'format must be cif or pdb'), (pdb.replace('C  \n', '   \n', 1), 'pdb', 'explicit element')):
         failed = run(text, fmt)
         assert failed.returncode != 0 and message in failed.stderr
@@ -371,7 +402,7 @@ def test_refresh_and_cli_output_are_reproducible(tmp_path):
         'tools/vendor/lab/mcp_inprocess.py', 'tools/vendor/lab/LICENSE',                    # the chat's required stdlib provider
         'scripts/listen_lab.py', 'vendor/ssislib/__init__.py', 'vendor/ssislib/wave.py', 'vendor/ssislib/result_summary.py', 'vendor/ssislib/signal.py', 'vendor/dragowing/dragowing.py',   # 🎧 the listen card's maker and what it loads
         'vendor/dragowing/vendor/tools/stdlib_min/plotly_min.py',
-        'scripts/molecule_lab.py', 'vendor/ssislib/structure_tools.py',                        # 📏 the molecule viewer's Python (python.json)
+        'vendor/ssislib/structure_tools.py',                        # 📏 the molecule viewer's Python (python.json)
         'vendor/browser_entry.py',                                                             # ⚛️ the molecule viewer's entry (MAKIMONO)
         *(source.relative_to(ROOT) for source in sorted((ROOT / 'scripts').glob('world*.py'))),
     ):
