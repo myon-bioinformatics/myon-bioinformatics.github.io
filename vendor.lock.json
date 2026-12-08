@@ -166,16 +166,16 @@
     {
       "repository": "myon-bioinformatics/Ironmate",
       "ref": "main",
-      "commit": "eaf3afe4e65ec372456d66d2c7e5aa4f9c22a15b",
+      "commit": "d81d5231cfdc7265d246c0f250fa8fd279dc49ab",
       "source": "ironlib/music_plan.mjs",
       "destination": "tools/vendor/ironmate/music_plan.mjs",
-      "blob_sha": "b01f9444867b515006ee7b8962d79b8307fe7bcf",
-      "sha256": "2b1bf4d1ef30ef893b7c5a670459fbaed88d70bcb8a7f06c750168905c2db08c"
+      "blob_sha": "fc35f5227714acec503d22ab442fe547d0ad43d8",
+      "sha256": "f651539e87f078215e87a88d46efc5e1ce32e4415fea445c2864a59f06cce409"
     },
     {
       "repository": "myon-bioinformatics/Ironmate",
       "ref": "main",
-      "commit": "eaf3afe4e65ec372456d66d2c7e5aa4f9c22a15b",
+      "commit": "d81d5231cfdc7265d246c0f250fa8fd279dc49ab",
       "source": "LICENSE",
       "destination": "tools/vendor/ironmate/LICENSE",
       "blob_sha": "4ec4989b801bf1a3df6184d21f79e6e7ed5931f6",

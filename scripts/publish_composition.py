@@ -6,12 +6,15 @@ import argparse
 from pathlib import Path
 
 PLAYER = "tools/listen/audition.mjs"   # 🎵 the player beside the card's folder: its ../vendor/ is the screen's tools/vendor/
+OCTAVE = "C D♭ D E♭ E F G♭ G A♭ A B♭ B".split()   # 🎹 one octave with its ♭ keys: the keypad (octave 4) and the song's key
 
 EDITOR_HTML = """<section id="composition" class="ui-panel" data-music-editor data-ui-records>
   <h2>Tone.js で作曲する</h2>
   <label class="ui-field">メロディ（空白区切りの音名）
     <textarea class="ui-input" id="song-notes" data-ui-draft="portfolio-song-notes" rows="2">C4 E4 G4 C5</textarea>
   </label>
+  <div class="ui-studio-row" id="song-keys" role="group" aria-label="🎹 押した音をメロディの最後に足す">""" + "".join(
+    f'<button class="ui-button" type="button" data-note="{name}4">{name}</button>' for name in OCTAVE) + """<button class="ui-button" type="button" aria-label="⌫ 最後の音を消す">⌫</button></div>
   <div class="ui-studio-row">
     <label>音の長さ <select class="ui-input" id="song-unit" data-ui-draft="portfolio-song-unit"><option value="4">四分音符</option><option value="8" selected>八分音符</option></select></label>
     <label>BPM <input class="ui-input" type="number" id="song-bpm" data-ui-draft="portfolio-song-bpm" value="120" min="30" max="300" required></label>
@@ -33,7 +36,7 @@ EDITOR_HTML = """<section id="composition" class="ui-panel" data-music-editor da
   <ol class="ui-current-items" id="song-sections" aria-label="曲順"></ol>
   <label class="ui-field">曲全体のコード進行<textarea class="ui-input" id="song-progression" rows="2" readonly></textarea></label>
   <div id="song-audio" class="ui-studio-row" hidden>
-    <label>キー <select class="ui-input" id="song-key" data-ui-draft="portfolio-song-key"><option>C</option><option>D</option><option>E</option><option>F</option><option>G</option><option>A</option><option>B</option></select></label>
+    <label>キー <select class="ui-input" id="song-key" data-ui-draft="portfolio-song-key">""" + "".join(f"<option>{name}</option>" for name in OCTAVE) + """</select></label>
     <button class="ui-button" id="song-play">▶ 曲順で試聴</button>
     <button class="ui-button" id="song-arrangement-stop">■ 停止</button>
   </div>
@@ -129,6 +132,15 @@ if (document.querySelector("[data-music-editor]")) {
     } catch (error) { report("音名を確認してください（例 C4 E4 G4）。" + error.message); }
   };
   $("song-melody").disabled = false;
+  // 🎹 One octave of keys: a press adds its note at the melody's end (audioPlan reads it as typed text), ⌫ takes the last off.
+  $("song-keys").addEventListener("click", ({target}) => {
+    const key = target.closest("button");
+    if (!key) return;
+    const notes = $("song-notes").value.split(/[\s,]+/).filter(Boolean);
+    if (key.dataset.note) notes.push(key.dataset.note); else notes.pop();
+    $("song-notes").value = notes.join(" ");
+    $("song-notes").dispatchEvent(new Event("input", {bubbles: true}));   // the draft keeps it, as a typed change
+  });
   $("song-arrangement-stop").onclick = () => $("song-stop").click();
   const songSections = $("song-sections");
   function updateArrangement() {

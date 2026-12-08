@@ -880,9 +880,35 @@ def test_tone_composer_preserves_note_gates_rests_and_audio_clock():
         }""", timeout=3000)
         editor.locator("#song-stop").click()
         assert sorted(url.rsplit("/", 1)[1] for url in page.evaluate(
-            "performance.getEntriesByType('resource').map(e => e.name).filter(n => n.includes('/vendor/guitar-acoustic/'))")) == [
-                "A4.mp3", "C4.mp3", "D5.mp3", "F4.mp3", "G3.mp3"]
+            "performance.getEntriesByType('resource').map(e => e.name).filter(n => n.includes('/vendor/guitar-acoustic/'))")) == sorted(
+                f"{note}4.mp3" for note in ("C", "Cs", "D", "Ds", "E", "F", "Fs", "G", "Gs", "A", "As", "B"))   # 🎹 one octave
         voice.select_option("sine")
+
+        # 🎹 The keypad adds its octave's notes (♭ too) at the melody's end and ⌫ takes the last off; the song's key is any of
+        # the twelve (B♭'s I starts on B♭4).
+        song = editor.locator("#song-notes")
+        song.fill("")
+        for note in ("C4", "E♭4", "G4", "B♭4"):
+            editor.locator(f'#song-keys [data-note="{note}"]').click()
+        editor.locator("#song-keys button:not([data-note])").click()
+        expect(song).to_have_value("C4 E♭4 G4")
+        page.evaluate("audioTiming.calls = []")
+        editor.locator("#song-melody").click()
+        expect(editor.locator("#song-status")).to_have_text("3音を再生します。")
+        assert [call["note"] for call in page.evaluate("audioTiming.calls")] == ["C4", "Eb4", "G4"]
+        editor.locator("#song-stop").click()
+        assert editor.locator("#song-key option").all_text_contents() == [
+            "C", "D♭", "D", "E♭", "E", "F", "G♭", "G", "A♭", "A", "B♭", "B"]
+        editor.locator("#song-parts").fill("A = I")
+        editor.locator("#song-order").fill("A")
+        editor.locator("#song-key").select_option("B♭")
+        page.evaluate("audioTiming.calls = []")
+        editor.locator("#song-play").click()
+        expect(editor.locator("#song-status")).to_have_text("3音を再生します。")
+        assert page.evaluate("audioTiming.calls[0].note") == pytest.approx(440 * 2 ** (1 / 12))
+        editor.locator("#song-stop").click()
+        editor.locator("#song-key").select_option("C")
+        song.fill("A4 C5")
 
         # Non-integral BPM uses the provider's exact integer plan, not a seconds round trip.
         editor.locator("#song-bpm").fill("137")

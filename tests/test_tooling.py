@@ -675,6 +675,8 @@ def test_the_composer_mounts_with_ironmate_plan_and_pswb_player():
     assert 'import {arrangeSong, audioPlan, planSong} from "../vendor/ironmate/music_plan.mjs";' in player
     assert 'import {createAudioPlayer} from "../vendor/pswb/js/studio-audio.js";' in player
     assert '<label hidden>🎛 音色 <select class="ui-input" id="song-voice"></select> <a href="https://github.com/nbrosowsky/tonejs-instruments"'.encode() in lab
+    assert lab.count(b' data-note="') == 12 and 'data-note="B♭4">B♭</button>'.encode() in lab        # 🎹 one octave, ♭ keys too
+    assert '<option>D♭</option>'.encode() in lab and lab.count(b'<option>') >= 12
     assert 'new URL("../vendor/tone-studio.build.json", import.meta.url)' in player and 'player.play(plan, voice?.value || undefined)' in player
     assert 'IronmateComposition' not in player
     source = (ROOT / 'tools/vendor/ironmate/music_plan.mjs').read_text(encoding='utf-8')
