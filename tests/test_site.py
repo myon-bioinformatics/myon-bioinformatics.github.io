@@ -355,8 +355,10 @@ def test_flow_lab_shows_every_ffss_scene_and_every_dragowing_figure(tmp_path):
     assert 'id="workbench"' in page and "/flow/rig.mjs" not in page and "knowledge-" not in page   # 🏛️ one lab, no JS file of its own
     assert 'href="#records"' in page and 'href="./flow/records.md"' in page and "⏸" not in page
     config = json.loads(page.partition('data-pylab-config>')[2].partition("</script>")[0])      # 🐍 PySaiyanWeBoo's pylab desk
-    assert config["module"] == "flow_lab" and "data-ui-pylab" in page and "bindPylab(root, {pythonRoom})" in page
+    assert config["module"] == "flow_lab" and "data-ui-pylab" in page and "bindPylab(root, {pythonRoom, startTask})" in page
     assert config["sources"] == "../media/flow/python.json" and config["pyodide"] == PAGES._chat().RUNTIME["pyodide"]
+    assert config["renderer"] == PAGES.FLOW_RENDERER and config["renderer_options"] == PAGES.FLOW_RENDERER_OPTIONS
+    assert "plotly" not in config and "window.Plotly" not in page
     assert [p["label"] for p in config["presets"]] == ["💧 水", "🪙 金", "💴 通貨", "🍜 そうめん", "🧠 概念", "🏛️ 🪙 gold"]
     assert set(rendered) == {"tools/#flow", PAGES.FLOW_MARKDOWN}                        # 📜 one page: the records are its #records
     archive = page[page.index('<div id="records">'):]
@@ -1723,9 +1725,11 @@ def test_fixture_oracles_are_explicit():
 
 def test_lab_ref_matches_published_source_for_both_ci_jobs():
     """Static and browser jobs test the exact source revision published by record_chat."""
-    refs = re.findall(r'repository: myon-bioinformatics/MAKIMONO\n\s+ref: (\S+)', (ROOT / '.github/workflows/ci.yml').read_text())
+    workflow = (ROOT / '.github/workflows/ci.yml').read_text()
+    refs = re.findall(r'repository: myon-bioinformatics/MAKIMONO\n\s+ref: (\S+)\n\s+path: \.test-deps/MAKIMONO\n', workflow)
     assert re.fullmatch(r"[0-9a-f]{40}", CHAT.LAB_COMMIT)
     assert refs == [CHAT.LAB_COMMIT, CHAT.LAB_COMMIT], refs
+    assert re.findall(r'repository: myon-bioinformatics/MAKIMONO\n\s+ref: (\S+)\n\s+path: \.test-deps/makimono\n', workflow) == ['main']
     assert 'MAKIMONO' not in (ROOT / '.github/workflows/html-import.yml').read_text()     # 🐳 the Docker contract builds no lab
 
 

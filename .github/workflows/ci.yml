@@ -267,6 +267,43 @@ jobs:
           ref: main
           path: .test-deps/flow/ONTO
           persist-credentials: false
+      - name: Checkout canonical flow renderer builder
+        if: needs.static.outputs.flow == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: myon-bioinformatics/MAKIMONO
+          ref: main
+          path: .test-deps/makimono
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            tools/build/browser-modules
+            makimonolib/vendor_support.py
+            vendor/cli_args.py
+      - name: Checkout canonical JavaScript adoption tool
+        if: needs.static.outputs.flow == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: myon-bioinformatics/myon-bioinformatics
+          ref: main
+          path: .test-deps/js-adopt
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            tools/js_adopt.py
+            tools/repo_cli.py
+            vendor/cli_args.py
+      - name: Prepare Node for the canonical renderer build
+        if: needs.static.outputs.flow == 'true'
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '26'
+      - name: Prepare the flow renderer builder
+        if: needs.static.outputs.flow == 'true'
+        run: npm ci --prefix .test-deps/makimono/tools/build/browser-modules --ignore-scripts
+      - name: Build the flow renderer through MAKIMONO
+        if: needs.static.outputs.flow == 'true'
+        run: python -S .test-deps/makimono/tools/build/browser-modules/build.py plotly _site/tools/vendor --adopt-tool .test-deps/js-adopt/tools/js_adopt.py
       # 🌊 Pyodide (jsDelivr) runs flow_lab.py beside FFSS's engine and DRAgoWing; writes test-results/flow/flow-lab-<UTC>.gif.
       # 🎚 With ONTO's registered ε: its knob keeps the range (the browser refuses above it, Python the open end).
       - name: Check the flow lab in Chromium
