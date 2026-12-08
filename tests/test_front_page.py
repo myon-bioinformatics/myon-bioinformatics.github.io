@@ -1129,19 +1129,14 @@ def test_each_hosted_page_loads_and_draws(page, path):
     assert len(page.screenshot(type="png")) > 1000
 
 
-@pytest.mark.parametrize("width", (320, 1280))
-@pytest.mark.parametrize("theme", ("github-like", "terminal"))
-def test_emoji_round_trip_reuses_one_browser_receipt(page, site, width, theme):
-    """One actual 🏠 ↔ 🏮 trail; named propositions and negative replays never navigate."""
-    import copy
+@pytest.fixture
+def portfolio_trail(page, site, width, theme):
+    """Bind the site's existing doors and controls to BTK once for each browser case."""
     import pysaiyanweboo as ui
-    from btklib.route_trail import load_registry, resolve, validate_receipt, walk
-    from scripts.cli_support import cli_args
+    from btklib.route_trail import TrailExecutionError, load_registry, norm, resolve, walk
+    from scripts.world_shell import SPACES
 
-    evaluate = cli_args.load_vendored(
-        "portfolio_pythdragoras_conditions", ROOT / "vendor/pythdragoras_conditions.py"
-    ).compare_conditions
-    home, osaka = "/index.html#tools", "/tools/#osaka"
+    home = "/index.html#tools"
     destinations = ui.page_doors((site[0] / "index.html").read_text(encoding="utf-8"))
     pages = [{"id": "home", "emoji": "🏠", "route": home, "ready": {"selector": "#tools"}}]
     for entry in destinations:
@@ -1150,69 +1145,94 @@ def test_emoji_round_trip_reuses_one_browser_receipt(page, site, width, theme):
             continue
         ident = href.partition("#")[2]
         row = {"id": ident, "emoji": entry["emoji"], "route": href[1:]}
-        if row["route"] == osaka:
-            row["ready"] = {"selector": '[data-world-shell][data-world-route="osaka"]'}
+        if ident in SPACES:
+            assert norm(entry["emoji"]) == norm(SPACES[ident][1].partition(" ")[0]), entry
+            row["ready"] = {"selector": f'[data-world-shell][data-world-route="{ident}"]'}
         pages.append(row)
     registry = load_registry(json.dumps({"schema": "route-trail/1", "pages": pages}))
-    visits = []
     page.set_viewport_size({"width": width, "height": 848})
 
-    def navigate(tab, step):
-        visits.append(step["index"])
-        if step["index"] == 0:
-            response = tab.goto(step["url"], wait_until="domcontentloaded", timeout=10000)
-            assert response is not None and response.ok
-            choose(tab, COLOURS, theme)
-            tab.locator('.ui-chrome [data-menu="settings"] > summary').click()
-        elif step["index"] == 1:
-            tab.locator(f'.portal-card a[href=".{step["route"]}"]').click(timeout=10000)
-        else:
-            tab.locator('#tools-chrome a.ui-world-home').click(timeout=10000)
-        expect(tab.locator("body")).to_have_attribute("data-ui-theme", theme)
+    def run(trail):
+        visits = []
 
-    trail = "🏠 ↔ 🏮"
-    plan = resolve(trail, registry, base=site[1], hash_routing=False)
-    receipt = walk(page, trail, registry, base=site[1], hash_routing=False, navigate=navigate)
-    expected = [site[1] + route for route in (home, osaka, home)]
+        def navigate(tab, step):
+            visits.append(step["index"])
+            if step["index"] == 0:
+                response = tab.goto(step["url"], wait_until="domcontentloaded", timeout=10000)
+                assert response is not None and response.ok
+                choose(tab, COLOURS, theme)
+                tab.locator('.ui-chrome [data-menu="settings"] > summary').click()
+            elif step["id"] == "home":
+                tab.locator('#tools-chrome a.ui-world-home').click(timeout=10000)
+            elif tab.url == site[1] + home:
+                tab.locator(f'.portal-card a[href=".{step["route"]}"]').click(timeout=10000)
+            else:
+                tab.locator("#door[data-door_ready]").wait_for(state="attached", timeout=10000)
+                tab.locator('.ui-door-foot [data-door-select]').select_option(
+                    value=f'..{step["route"]}', timeout=10000)
+            expect(tab.locator("body")).to_have_attribute("data-ui-theme", theme)
+
+        plan = resolve(trail, registry, base=site[1], hash_routing=False)
+        try:
+            receipt = walk(page, trail, registry, base=site[1], hash_routing=False, navigate=navigate)
+        except TrailExecutionError as exc:
+            receipt = exc.receipt
+        return plan, receipt, visits
+
+    return run
+
+
+def _route_propositions(plan, receipt, rules):
+    """BTK binds symbols to observed URLs and markers before PythDRagoras evaluates claims."""
+    from btklib.route_trail import validate_receipt
+    from scripts.cli_support import cli_args
+
+    rows = validate_receipt(plan, receipt)["steps"]
+    evaluate = cli_args.load_vendored(
+        "portfolio_pythdragoras_conditions", ROOT / "vendor/pythdragoras_conditions.py"
+    ).compare_conditions
+    return evaluate({
+        "ok": receipt["ok"],
+        "emojis": [row["emoji"] for row in rows],
+        "positions": [(i, row["emoji"]) for i, row in enumerate(rows)],
+        "verification": [row["verification"] for row in rows],
+    }, rules)
+
+
+def _assert_route_replays(plan, receipt):
+    """Reuse a single observation to distinguish invalid evidence from false propositions."""
+    import copy
+
+    # These regression probes do not constrain the names of a scenario's propositions.
     rules = {
         "success": {"col": "ok", "op": "==", "value": True},
-        "round_trip": {"col": "positions", "op": "set_equals",
-                       "value": list(enumerate(expected))},
+        "planned_order": {"col": "positions", "op": "set_equals",
+                          "value": [(i, step["emoji"]) for i, step in enumerate(plan)]},
         "verified": {"col": "verification", "op": "set_equals", "value": ["url+marker"]},
     }
-
-    def propositions(evidence, execution_plan=plan):
-        rows = validate_receipt(execution_plan, evidence)["steps"]
-        return evaluate({
-            "ok": evidence["ok"],
-            "positions": [(i, row["observed_url"]) for i, row in enumerate(rows)],
-            "verification": [row["verification"] for row in rows],
-        }, rules)
-
-    original = copy.deepcopy((plan, receipt))
-    assert propositions(receipt) == dict.fromkeys(rules, True)
-    first, middle, last = receipt["steps"]
+    rows = receipt["steps"]
+    first, middle = rows[:2]
     # Malformed receipts belong to BTK, not to the domain evaluator.
     for mutant in (
-        {**receipt, "steps": [middle, first, last]},
-        {**receipt, "steps": [first, middle, middle]},
-        {**receipt, "steps": [first, last]},
+        {**receipt, "steps": [middle, first, *rows[2:]]},
+        {**receipt, "steps": [*rows[:-1], rows[-2]]},
+        {**receipt, "steps": [first, *rows[2:]]},
         {**receipt, "steps": []},
-        {**receipt, "steps": [first, {**middle, "verification": "url"}, last]},
+        {**receipt, "steps": [first, {**middle, "verification": "url"}, *rows[2:]]},
         {**receipt, "completed": None},
         {**receipt, "ok": False},
-        {**receipt, "steps": [first, {**middle, "id": "wrong"}, last]},
-        {**receipt, "steps": [{**first, "index": False}, middle, last]},
+        {**receipt, "steps": [first, {**middle, "id": "wrong"}, *rows[2:]]},
+        {**receipt, "steps": [{**first, "index": False}, *rows[1:]]},
     ):
         with pytest.raises(ValueError):
-            propositions(mutant)
+            _route_propositions(plan, mutant, rules)
 
     # Structurally valid failure: the observed prefix is not a successful trip.
     failed = {**receipt, "ok": False, "completed": 1, "steps": [first],
-              "error": {"phase": "ready", "message": "missing marker",
+              "error": {"phase": "ready", "message": "",
                         "index": 1, "route": plan[1]["route"]}}
-    verdict = propositions(failed)
-    assert verdict["success"] is False and verdict["round_trip"] is False
+    verdict = _route_propositions(plan, failed, rules)
+    assert verdict == {"success": False, "planned_order": False, "verified": True}
 
     # Even a consistent receipt and plan cannot replace the domain's marker requirement.
     weaker_plan = copy.deepcopy(plan)
@@ -1220,15 +1240,47 @@ def test_emoji_round_trip_reuses_one_browser_receipt(page, site, width, theme):
     weaker = copy.deepcopy(receipt)
     weaker["steps"][1].pop("ready")
     weaker["steps"][1]["verification"] = "url"
-    assert propositions(weaker, weaker_plan) == {
-        "success": True, "round_trip": True, "verified": False,
+    assert _route_propositions(weaker_plan, weaker, rules) == {
+        **dict.fromkeys(rules, True), "verified": False,
     }
-    assert (plan, receipt) == original and visits == [0, 1, 2]
+
+
+@pytest.mark.parametrize("width", (320, 1280))
+@pytest.mark.parametrize("theme", ("github-like", "terminal"))
+@pytest.mark.parametrize("trail,rules", [
+    pytest.param("🏠 ↔ 🏮", {
+        "success": {"col": "ok", "op": "==", "value": True},
+        "arrival": {"col": "emojis", "op": "contains_all", "value": ["🏮"]},
+        "round_trip": {"col": "positions", "op": "set_equals",
+                       "value": [(0, "🏠"), (1, "🏮"), (2, "🏠")]},
+        "verified": {"col": "verification", "op": "set_equals", "value": ["url+marker"]},
+    }, id="osaka"),
+    pytest.param("🏠 → 🏮 → 🏯 → 🏠", {
+        "tour_completed": {"col": "ok", "op": "==", "value": True},
+        "both_cities": {"col": "emojis", "op": "contains_all", "value": ["🏮", "🏯"]},
+        "tour_order": {"col": "positions", "op": "set_equals",
+                       "value": [(0, "🏠"), (1, "🏮"), (2, "🏯"), (3, "🏠")]},
+        "all_screens": {"col": "verification", "op": "set_equals", "value": ["url+marker"]},
+    }, id="osaka-nagoya"),
+])
+def test_emoji_routes_reuse_one_browser_receipt(portfolio_trail, trail, rules, width, theme):
+    """Declare a route and its propositions; evaluate and replay the same browser receipt."""
+    import copy
+
+    plan, receipt, visits = portfolio_trail(trail)
+    original = copy.deepcopy((plan, receipt, rules))
+    verdict = _route_propositions(plan, receipt, rules)
     evidence = ROOT / "test-results" / "route-trail"
     evidence.mkdir(parents=True, exist_ok=True)
-    (evidence / f"{width}-{theme}.json").write_text(json.dumps({
-        "width": width, "theme": theme, "plan": plan, "receipt": receipt, "navigations": visits,
+    name = "-".join(step["id"] for step in plan)
+    (evidence / f"{name}-{width}-{theme}.json").write_text(json.dumps({
+        "trail": trail, "width": width, "theme": theme,
+        "plan": plan, "receipt": receipt, "navigations": visits,
+        "propositions": rules, "verdict": verdict,
     }, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    assert verdict == dict.fromkeys(rules, True), receipt.get("error")
+    _assert_route_replays(plan, receipt)
+    assert (plan, receipt, rules) == original and visits == list(range(len(plan)))
 
 
 def test_keyboard_shortcut_reaches_current_content(browser, tmp_path):

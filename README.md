@@ -247,6 +247,26 @@ python -m http.server 8080 --directory .generated-site
 `--record` も取得済みの `.test-deps/<name>` と `.test-deps/flow/<name>` を使います。未取得なら既定ブランチを一度だけ clone して残し、実際のコミットを各 receipt に記録します。同じ実行中に参照先を取り直さず、流れの実験室とヒートマップが共有する DRAgoWing も再利用します。Pages は録画に使った同じソースで CPython・RDF・Pyodide の接続テストを通してから公開します。ローカルで別の版を試す場合は、対象の checkout を明示的にそのコミットへ切り替えてください。
 ローカルの未コミット編集は保持されます。receipt のコミット ID はその編集内容を識別しないため、公開と同じ再現性が必要な検証にはコミット済みの checkout を使います。
 
+### 🧭 絵文字の経路と命題を書く
+
+[`tests/test_front_page.py`](tests/test_front_page.py) の経路テストは、絵文字の操作経路と、成立させたい名前付き命題を組にして追加します。現在は 🏠 からワールドを訪れて戻る経路を対象にしています。たとえば `🏠 ↔ 🏮` の宣言は次の形です。
+
+```python
+pytest.param("🏠 ↔ 🏮", {
+    "success": {"col": "ok", "op": "==", "value": True},
+    "arrival": {"col": "emojis", "op": "contains_all", "value": ["🏮"]},
+    "round_trip": {"col": "positions", "op": "set_equals",
+                   "value": [(0, "🏠"), (1, "🏮"), (2, "🏠")]},
+    "verified": {"col": "verification", "op": "set_equals", "value": ["url+marker"]},
+}, id="osaka")
+```
+
+同じアダプターで `🏠 → 🏮 → 🏯 → 🏠` も実行します。各宣言に URL・セレクター・クリック手順を書く必要はありません。アプリ固有の対応付けは `portfolio_trail` fixture に置き、生成済み HTML のリンクを PySaiyanWeBoo の `page_doors` で読み取ります。入口以降は実際のリンク・🚪・🏠 を操作し、テーマと画面の表示を確認します。
+
+BrowserTestKit が経路を解決・実行して証跡を検証し、PythDRagoras の `compare_conditions` が各命題を評価します。判定用の処理をこのサイトに複製しません。320/1280px × github-like/terminal の各条件で、経路ごとに一度だけ実行し、その証跡を命題評価と異常系の再検証に使います。元の計画・証跡・命題・判定は `test-results/route-trail/` に保存され、既存の browser evidence artifact に含まれます。
+
+命題は上の構造化された条件として指定します。失敗した経路の完了済み部分も保存でき、証跡の不整合と命題が成立しないことを区別します。これは証跡の整合性検査であり、任意の JSON の真正性を証明するものではありません。
+
 ---
 
 ## 🧑‍🎤 About me (short)
