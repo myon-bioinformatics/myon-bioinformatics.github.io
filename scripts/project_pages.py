@@ -350,11 +350,15 @@ MOLECULE_SCRIPT = """
 const $ = id => document.getElementById("molecule-" + id);
 const view = $("view"), status = $("status");
 const official = $("official-source"), officialLinks = $("official-links");
-let viewer = null, spinning = false, shown = null, room = null, links = [], linked = false, glow = [];
+let viewer = null, spinning = false, shown = null, room = null, roomBoot = null, links = [], linked = false, glow = [];
 let bin = null, kind = null, kinds = [];
 const colors = Object.fromEntries(input.labels.filter(row => row[2]).map(([key, , color]) => [key, color]));
 const overlay = Object.keys(colors);
 const labelNames = Object.fromEntries(input.labels.map(([key, name]) => [key, name]));
+const ensureRoom = () => (roomBoot ??= import(input.modules + "/js/async-task.js").then(({pythonRoom}) => {
+  room ??= pythonRoom({runtime: input.pyodide, sources: input.sources, module: "makimono_pyodide"});
+  return room.boot().then(() => room);
+}).catch(error => { roomBoot = null; throw error; }));
 const invoke = async (module, name, args, kwargs = {}) =>
   JSON.parse(await room.call("invoke_json", [module, name, JSON.stringify({args, kwargs})]));
 const say = text => { status.textContent = text; };
@@ -450,10 +454,8 @@ const renderDeposited = report => {
     return li;
   });
   list.replaceChildren(...entries);
-  const types = Object.entries(report.record_counts).map(([kind, count]) => `${kind}: ${count}`).join(" · ");
-  $("deposited-count").textContent = entries.length
-    ? `原本の登録接続注釈 ${entries.length} 件（全件・省略なし） · ${types}`
-    : "原本に接続注釈の記録なし（結合が存在しないという意味ではありません）";
+  $("deposited-count").textContent = `登録された接続注釈（全文） · ${entries.length} 件`;
+  $("deposited").hidden = false;
 };
 const atomDescription = atom => `モデル ${atom.model} / ${atom.chain || "–"}鎖 ${atom.residue}${atom.residue_id} / ${atom.element} ${atom.name}${atom.altloc ? " (" + atom.altloc + ")" : ""} #${atom.id} · (${[atom.x, atom.y, atom.z].join(", ")}) Å`;
 const renderRelationships = pairs => {
@@ -546,7 +548,9 @@ async function show(text, format, name, pdbId = null) {
   say(`⚛️ ${name} · ${atoms.length} 原子 · 🧬 ${new Set(atoms.map(a => a.chain)).size} 鎖`);
   shown = {text, format, name, pdbId};
   recordSource(name, pdbId);
-  $("deposited-count").textContent = "📏 計測後、原本内の接続注釈を表示します";
+  $("deposited").hidden = true;
+  $("deposited").open = false;
+  $("deposited-count").textContent = "登録された接続注釈（全文）";
   $("deposited-list").replaceChildren();
   links = [];
   glow = [];
@@ -567,6 +571,21 @@ async function show(text, format, name, pdbId = null) {
   $("relationships").open = false;
   $("measure").disabled = !input.measured.includes(format);
   tell(input.measured.includes(format) ? "📏 で SSIS が距離を数える（🐍 初回は Python を読み込む）" : "📏 SSIS の計測は PDB / mmCIF");
+  if (input.measured.includes(format)) {
+    const mine = shown;
+    ensureRoom()
+      .then(() => invoke("ssislib.structure_tools", "structure_connections", [mine.text], {format: mine.format}))
+      .then(annotations => {
+        if (shown !== mine) return;
+        mine.connectionsSha256 = annotations.source_sha256;
+        renderDeposited(annotations);
+      })
+      .catch(error => {
+        if (shown !== mine) return;
+        $("deposited-count").textContent = `登録された接続注釈（全文） · ⚠️ ${error && error.message || error}`;
+        $("deposited").hidden = false;
+      });
+  }
 }
 const guarded = task => task().catch(error => say("⚠️ " + (error && error.message || error)));
 $("file").addEventListener("change", () => guarded(async () => {
@@ -589,18 +608,15 @@ $("measure").addEventListener("click", () => {
   $("measure").disabled = true;
   tell("⏳ 🐍 Python（Pyodide）と SSIS を準備中…");
   (async () => {
-    const {pythonRoom} = await import(input.modules + "/js/async-task.js");
-    room ??= pythonRoom({runtime: input.pyodide, sources: input.sources, module: "makimono_pyodide"});
-    await room.boot();
+    await ensureRoom();
     if (shown !== mine) return;
     tell("⏳ 📏 " + mine.name);
-    const {composition: source, geometry: report, connections: annotations} =
+    const {composition: source, geometry: report} =
       await invoke("ssislib.structure_tools", "structure_analysis", [mine.text],
-                   {format: mine.format, distance_bin: 0.1, labels: overlay, top: 300, include_connections: true});
+                   {format: mine.format, distance_bin: 0.1, labels: overlay, top: 300});
     if (shown !== mine) return;
-    if (annotations.source_sha256 !== source.source_sha256)
+    if (mine.connectionsSha256 && mine.connectionsSha256 !== source.source_sha256)
       throw Error("原本SHA-256が一致しません");
-    renderDeposited(annotations);
     $("source-elements").textContent = `SSIS 原本 · ${source.atom_count} 原子（全モデル・代替位置を含む）: ` +
       Object.entries(source.element_counts).map(([symbol, count]) =>
         `${symbol.length === 2 ? symbol[0] + symbol[1].toLowerCase() : symbol} ${count}（${(100 * count / source.atom_count).toFixed(2)}%）`).join(" · ");
@@ -715,11 +731,10 @@ def molecule_panel(ui) -> dict[str, str]:
             '<section aria-label="公式原本の出典"><h2>📖 原本と公式情報</h2>'
             '<p id="molecule-official-source" role="status">原本未選択</p>'
             '<nav id="molecule-official-links" aria-label="RCSB公式情報"></nav>'
-            '<h3>登録された接続注釈（全文）</h3>'
-            '<p id="molecule-deposited-count" role="status">📏 計測後、原本内の接続注釈を表示します</p>'
-            '<ol id="molecule-deposited-list" aria-label="原本の接続注釈全件"></ol>'
+            '<details id="molecule-deposited" hidden><summary id="molecule-deposited-count">登録された接続注釈（全文）</summary>'
             '<p class="ui-muted">注釈は原本に記録された値をSSISが転記します。原本にない結合は補完せず、'
-            '登録された接続種別も実験による結合の確定を意味しません。</p>'
+            '記録がなくても結合の不在を意味せず、登録された接続種別も実験による結合の確定を意味しません。</p>'
+            '<ol id="molecule-deposited-list" aria-label="原本の接続注釈全件"></ol></details>'
             '<p class="ui-muted">RCSBの公式記録と、SSISが座標から計算した候補は別情報です。'
             'ローカルファイルの公式登録や結合種は推定しません。</p></section>'
             '<section aria-label="📏 計測（SSIS · DRAgoWing）"><p id="molecule-measured" class="ui-muted" role="status"></p>'
