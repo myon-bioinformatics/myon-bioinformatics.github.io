@@ -3423,3 +3423,198 @@ def test_makimono_is_described_as_capability_integration_not_an_mcp_lab():
     lesson = next(row for rows in lessons.values() for row in rows if row['repo'] == 'MAKIMONO')
     assert '機能統合' in lesson['choices'][lesson['correct']] and '機能統合' in lesson['explanation']
     assert 'MCP' not in lesson['prompt'] + ''.join(lesson['choices'])
+
+
+def _operations_snapshot():
+    return json.dumps({
+        'schema': 'integrated-operations/1', 'built_at': '2026-12-09T00:00:00Z',
+        'coverage': '取得範囲のみ',
+        'integrations': [
+            {'repository': 'Aoi', 'open_prs': 0, 'ci': 'FAILED', 'head_sha': 'a' * 40},
+            {'repository': 'SSIS', 'open_prs': None, 'ci': 'UNKNOWN'},
+        ],
+        'counts': [], 'pins': [],
+        'queue': [{'id': 'Aoi#1', 'priority': 0, 'title': '観測されたPR', 'open': True,
+                   'ci': '失敗', 'flags': ['CI失敗'], 'state': 'ブロッカー', 'next': '証跡確認'}],
+        'operations': [{'id': 'ops:01:Aoi', 'repo': 'Aoi', 'title': '確認', 'state': '調査中', 'next': 'CI確認'}],
+        'research': {'observed_at': '2026-11-14T00:00:00Z', 'head_sha': 'd' * 40, 'main_sha': 'e' * 40,
+                     'scope': '保存済み研究監査。再実行なし。',
+                     'cases': [{'id': 'E10', 'registration_status': 'unknown', 'history': [{'at': '2026-11-14', 'state': '調査中'}]}],
+                     'sources': {'issue30': {'title': '台帳', 'url': 'https://github.com/myon-bioinformatics/Aoi/issues/30'}},
+                     'checks': [{'name': 'CI', 'conclusion': 'success'}]},
+        'development_tasks': {'captured_at': '2026-11-24', 'capacity': {'active': 12, 'limit': 15},
+                              'tasks': [{'title': '保存済み監査', 'state': '着手中'}],
+                              'pr_tracking': [{'repository': 'Aoi', 'number': 1, 'state': '保留'}]},
+        'plan': {'order': ['Aoi#1', 'SSIS#2'], 'blocked': ['Aoi#3'],
+                 'edges': {'Aoi#1': [], 'SSIS#2': ['Aoi#1'], 'Aoi#3': ['missing#4']},
+                 'waiting': {'SSIS#2': ['Aoi#1']}, 'missing': {'Aoi#3': ['missing#4']}, 'cycle': []},
+        'comparison': {'available': True, 'previous_at': '2026-12-08T00:00:00Z',
+                       'added': [], 'changed': [{'id': 'Aoi#1', 'changes': {'ci': {'before': 'FAILED', 'after': 'SUCCESS'}}}],
+                       'absent': [{'id': 'Aoi#5', 'title': 'absence is not closure'}]},
+        'history': {'weeks': [{'week': '2026-W49', 'at': '2026-12-04T00:00:00Z'}]},
+        'pages_inspections': [{'repository': 'Aoi', 'current_main': False, 'status': 'partial'}],
+        'main_workflows': {'runs': [{'repository': 'Aoi', 'run_id': 123, 'attempt': 2,
+                                    'current_main': False, 'url': 'https://github.com/myon-bioinformatics/Aoi/actions/runs/123',
+                                    'head_sha': 'a' * 40, 'jobs_complete': False,
+                                    'jobs': [{'id': 456, 'name': 'test', 'failed_steps': ['pytest']}],
+                                    'corpus_ref': {'key': 'myon-bioinformatics/aoi:123', 'exact_cases': []}}]},
+        'ci_failure_evidence': {'status': 'available', 'source_sha': 'b' * 40,
+                                'runs': {'myon-bioinformatics/aoi:123': {
+                                    'repository': 'myon-bioinformatics/Aoi', 'run_id': 123,
+                                    'url': 'https://github.com/myon-bioinformatics/Aoi/actions/runs/123',
+                                    'cases': [{'id': 'case:1', 'name': 'test_sample', 'attempt': 1,
+                                               'head_sha': 'c' * 40, 'historical': True,
+                                               'links': {'junit': 'https://github.com/myon-bioinformatics/Err-o-RoadRunner/blob/' + 'b' * 40 + '/case.xml'},
+                                               'findings': [{'kind': 'unavailable-endpoint', 'relation': 'has_triage'}]}]}}},
+        'records': [{'repository': 'Aoi', 'id': 'Aoi#1', 'title': '<img src=x onerror=alert(1)>',
+                     'inventory_absent': True, 'url': 'javascript:alert(1)',
+                     'events': [{'type': 'ci', 'run_id': 123, 'attempt': 2,
+                                 'corpus_ref': {'key': 'myon-bioinformatics/aoi:123', 'exact_cases': []}}]}],
+    }, ensure_ascii=False).encode()
+
+
+def test_operations_dashboard_reuses_recorded_snapshot(tmp_path):
+    import hashlib
+    import io
+    import pysaiyanweboo as ui
+
+    dashboard = PAGES.load_module('operations_dashboard', 'tools/operations_dashboard.py')
+    assert '未取得' in shell_panel('operations')
+    raw = _operations_snapshot()
+    calls = []
+
+    def read(url, *, timeout):
+        calls.append((url, timeout))
+        return io.BytesIO(raw)
+
+    dashboard.record(tmp_path, opener=read)
+    assert calls == [(dashboard.SOURCE, 30)]
+    data = json.loads((tmp_path / dashboard.RECORD).read_text(encoding='utf-8'))
+    assert data['source_sha256'] == hashlib.sha256(raw).hexdigest()
+    assert data['datasets']['integrations'][0][1] == 0
+    assert data['datasets']['integrations'][1][1] is None
+    assert data['datasets']['runs'][0][6] is False
+    assert data['datasets']['runs'][0][-1]['exact_cases'] == []
+    assert data['datasets']['run-jobs'][0][:6] == ['Aoi', 123, 2, 'a' * 40, False, 456]
+    assert data['datasets']['record-events'][0][1] == 'Aoi#1'
+    assert data['datasets']['record-events'][0][-2]['exact_cases'] == []
+    case, = data['datasets']['failure-cases']
+    assert case[:7] == ['myon-bioinformatics/Aoi', 123, 'myon-bioinformatics/aoi:123', 'case:1', 'test_sample', 1, 'c' * 40]
+    assert case[7] is True and case[10].endswith('/case.xml') and case[11] is None
+    assert case[-2] == 'b' * 40
+    unavailable = json.loads(raw)
+    unavailable['ci_failure_evidence']['status'] = 'unavailable'
+    assert dashboard.project(json.dumps(unavailable).encode())['datasets']['failure-cases'] is None
+    assert data['datasets']['counts'] == []
+    assert data['datasets']['queue'][0][1] == 0
+    assert data['datasets']['queue'][0][9:11] == ['ブロッカー', '証跡確認']
+    assert data['datasets']['research-cases'][0][3] == 'unknown'
+    assert data['datasets']['research-history'][0][:3] == ['E10', '2026-11-14', '調査中']
+    assert data['datasets']['research-sources'][0][0] == 'issue30'
+    assert data['tasks']['captured_at'] == '2026-11-24'
+    assert data['datasets']['development-tasks'][0][0] == '保存済み監査'
+    assert data['datasets']['dependency-order'] == [[1, 'Aoi#1', [], None], [2, 'SSIS#2', ['Aoi#1'], ['Aoi#1']]]
+    assert data['datasets']['dependency-blocked'] == [['Aoi#3', ['missing#4'], ['missing#4'], []]]
+    assert data['datasets']['absent'][0][0] == 'Aoi#5'
+    assert data['datasets']['changed'][0][1]['ci']['before'] == 'FAILED'
+    assert data['datasets']['weeks'][0][0] == '2026-W49'
+    assert data['datasets']['links'] is None
+    assert data['datasets']['inspections'][0][3] is False
+    absent = json.loads(raw)
+    absent['comparison']['available'] = False
+    assert dashboard.project(json.dumps(absent).encode())['datasets']['absent'] is None
+    del absent['counts']
+    assert dashboard.project(json.dumps(absent).encode())['datasets']['counts'] is None
+    page = dashboard.panel(ui, tmp_path)
+    assert 'operations-integrations-filter' in page and 'operations-runs-filter' in page
+    assert 'data-ui-draft="Aoi#1:state"' in page and 'data-ui-draft="Aoi#1:next"' in page
+    assert 'data-ui-draft="ops:01:Aoi:next"' in page and 'data-ui-export="ops-records.json"' in page
+    assert 'data-ui-export="queue-records.json"' in page and 'data-ui-import' in page
+    assert 'ライブ状態ではありません' in page and '2026-11-14T00:00:00Z' in page
+    assert 'operations-dependency-order-filter' in page and 'operations-absent-filter' in page
+    assert '2026-12-08T00:00:00Z' in page and '一覧からの不在をマージ・クローズとは判定しません' in page
+    assert '<td>0</td>' in page and 'data-missing' in page
+    assert '観測済みの行: 0件' in page and data['source_sha256'] in page
+    assert 'https://github.com/myon-bioinformatics/Aoi/actions/runs/123' in page
+    assert '&lt;img src=x onerror=alert(1)&gt;' in page and '<img src=x onerror=alert(1)>' not in page
+    assert 'href="javascript:' not in page
+    panels = PAGES.card_parts(ui, tmp_path, recorded=True)
+    assert 'tools/#operations' in panels
+    assert 'operations-integrations-filter' in panels['tools/#operations'].decode()
+    with pytest.raises(ValueError, match='invalid audit snapshot'):
+        dashboard.record(tmp_path, opener=lambda *args, **kwargs: io.BytesIO(b'{}'))
+    assert not (tmp_path / dashboard.RECORD).exists()
+    assert 'このビルドでは監査データを取得していません' in dashboard.panel(ui, tmp_path)
+
+
+def test_operations_dashboard_browser(tmp_path):
+    import io
+    import pysaiyanweboo as ui
+
+    sync_api = pytest.importorskip('playwright.sync_api')
+    dashboard = PAGES.load_module('operations_dashboard', 'tools/operations_dashboard.py')
+    dashboard.record(tmp_path, opener=lambda *args, **kwargs: io.BytesIO(_operations_snapshot()))
+    document = dashboard.panel(ui, tmp_path).encode()
+    shell = PAGES.render_shell(ui, {'tools/#operations': (document, None)})
+    with sync_api.sync_playwright() as playwright:
+        try:
+            browser = playwright.chromium.launch(channel='chromium')
+        except Exception as exc:
+            pytest.skip(f'Chromium is not installed: {exc}')
+        try:
+            for width in (320, 1280):
+                for theme in ('light', 'dark'):
+                    page = browser.new_page(viewport={'width': width, 'height': 840}, color_scheme=theme)
+                    page.route('https://**', lambda route: route.abort())
+
+                    def serve(route):
+                        path = urlparse(route.request.url).path
+                        if path == '/tools/':
+                            route.fulfill(body=shell, content_type='text/html')
+                        else:
+                            local = SITE / path.lstrip('/')
+                            if local.is_file():
+                                route.fulfill(path=str(local))
+                            else:
+                                route.abort()
+
+                    page.route('http://portfolio.test/**', serve)
+                    page.goto('http://portfolio.test/tools/#operations')
+                    table = page.locator('#operations-integrations')
+                    sync_api.expect(table).to_be_visible()
+                    sync_api.expect(table.locator('tbody tr:visible')).to_have_count(2)
+                    page.locator('#operations-integrations-filter').fill('SSIS')
+                    sync_api.expect(table.locator('tbody tr:visible')).to_have_count(1)
+                    sync_api.expect(table.locator('tbody tr:visible')).to_contain_text('SSIS')
+                    page.locator('label[for="ui-tabs-operations-datasets-2"]').click()
+                    sync_api.expect(page.locator('#operations-runs')).to_be_visible()
+                    sync_api.expect(page.locator('#operations-run-jobs')).to_contain_text('pytest')
+                    sync_api.expect(page.locator('#operations-failure-cases')).to_contain_text('test_sample')
+                    sync_api.expect(page.locator('#operations-failure-cases a[href$="/case.xml"]')).to_have_count(1)
+                    page.locator('label[for="ui-tabs-operations-datasets-5"]').click()
+                    sync_api.expect(page.locator('#operations-dependency-order')).to_be_visible()
+                    sync_api.expect(page.locator('#operations-dependency-blocked')).to_contain_text('missing#4')
+                    page.locator('label[for="ui-tabs-operations-datasets-6"]').click()
+                    sync_api.expect(page.locator('#operations-absent')).to_contain_text('Aoi#5')
+                    page.locator('label[for="ui-tabs-operations-datasets-4"]').click()
+                    sync_api.expect(page.locator('#operations-queue')).to_contain_text('CI失敗')
+                    state = page.locator('[data-ui-draft="Aoi#1:state"]')
+                    next_action = page.locator('[data-ui-draft="Aoi#1:next"]')
+                    sync_api.expect(state).to_have_value('block')
+                    next_action.fill('ブラウザ内の記録')
+                    next_action.press('Tab')
+                    state.select_option('hold')
+                    with page.expect_download() as download:
+                        page.locator('#operations-queue-drafts-board [data-ui-export]').click()
+                    assert download.value.suggested_filename == 'queue-records.json'
+                    page.reload()
+                    page.locator('label[for="ui-tabs-operations-datasets-4"]').click()
+                    sync_api.expect(next_action).to_have_value('ブラウザ内の記録')
+                    sync_api.expect(state).to_have_value('hold')
+                    page.locator('label[for="ui-tabs-operations-datasets-7"]').click()
+                    sync_api.expect(page.locator('#operations-research-cases')).to_contain_text('unknown')
+                    sync_api.expect(page.locator('#operations-development-tasks')).to_contain_text('保存済み監査')
+                    assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+                    page.close()
+        finally:
+            browser.close()

@@ -398,7 +398,7 @@ def test_refresh_and_cli_output_are_reproducible(tmp_path):
     root = tmp_path / 'source'
     for relative in (
         'pyproject.toml', 'uv.lock', 'profile.json', 'site.xml', 'services.json', 'projects.json',
-        'api/repos.json', 'docs/weekly-view.md', 'docs/operations.md',                         # 🧭 the operations deck's source
+        'api/repos.json', 'docs/weekly-view.md', 'docs/operations.md', 'tools/operations_dashboard.py',  # 🧭 the dashboard's source
         'scripts/project_pages.py', 'scripts/front_page.py', 'scripts/map_tool.py',
         'tools/rich_markdown.py', 'docs/rich-markdown.md',
         'scripts/repo_operations.py',
