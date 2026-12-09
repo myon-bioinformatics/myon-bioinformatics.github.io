@@ -53,7 +53,8 @@ jobs:
     permissions:
       contents: write
     with:
-      # The same gate as vendor-locked: placed bytes and the generated PSWB asset hashes.
+      # Placed bytes are checked by follow-main itself. Then vendor-locked's PSWB asset hashes and the suite
+      # (the composer runs the vendored QueRyu/SSIS); the operations map reads sibling checkouts, not vendored bytes.
       check: >-
-        python -S "$RUNNER_TEMP/vendor_sync.py" check --manifest vendor.lock.json &&
-        uv run --locked --only-group pages python -m scripts.ci_checks verify-pswb-assets
+        uv run --locked --only-group pages python -m scripts.ci_checks verify-pswb-assets &&
+        uv run --locked python -m pytest -q tests --ignore=tests/test_repo_operations.py
