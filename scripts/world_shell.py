@@ -1,6 +1,7 @@
 """The Portfolio's one published world. Individual specs and standalone exports stay in world.py."""
 import json
 import re
+from collections import Counter
 from html import escape
 
 # Public fragments are stable and independent of the map engine's internal IDs. 🛗 🚪 The areas, named once: ``places`` adds
@@ -24,17 +25,18 @@ def places(world) -> list[dict]:
     as ``{'route', 'label', 'spec', 'floors'}``, ``floors`` its spec's floors as ``{'id', 'label', 'href'}`` (📷 before a floor that
     shows the camera behind it; ``href``, the #name that opens it from outside: its first spot's, when it has one). Areas that
     share one spec are its floors themselves (the cities): they have none of their own. 🛗 lists them all (``lift_options``), the
-    🪐 card links the areas and the 📷 floors (front_page.py), and 🚪 reads the card."""
-    shared = [spec for spec, _ in SPACES.values()]
-    tree = []
-    for route, (spec, label) in SPACES.items():
+    🪐 card links the areas and the 📷 floors (front_page.py), and 🚪 reads the card.
+    Validate each distinct spec once per call; retain only its floor summaries, not the full spec."""
+    counts = Counter(spec for spec, _ in SPACES.values())
+    floors_by_spec = {}
+    for spec, count in counts.items():
         data = world.world_validate(world.example_data(spec))
-        floors = [] if shared.count(spec) > 1 else [
+        floors_by_spec[spec] = [] if count > 1 else [
             {'id': floor['id'], 'label': ('📷 ' if floor.get('real') else '') + floor['label'],
              'href': f'{data["id"]}-spot-{floor["spots"][0]["id"]}' if floor.get('spots') else None, 'real': bool(floor.get('real'))}
             for floor in data['floors']]
-        tree.append({'route': route, 'label': label, 'spec': spec, 'floors': floors})
-    return tree
+    return [{'route': route, 'label': label, 'spec': spec, 'floors': floors_by_spec[spec].copy()}
+            for route, (spec, label) in SPACES.items()]
 
 
 def lift_options(tree: list[dict], spec: str) -> str:

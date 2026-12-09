@@ -3043,7 +3043,22 @@ def test_portfolio_worlds_share_one_engine_and_standalone_stays_self_contained()
     assert 'id="demo-shots"' not in page
     assert 'data-world-nav' not in page and '🧰 道具' not in page
     shell = PAGES.load_module('world_shell', 'scripts/world_shell.py')     # 🛗 🚪 one list of the world's places (SPACES and their specs' floors)
-    tree = shell.places(world)
+    from types import SimpleNamespace
+
+    calls = []
+
+    def read_spec(name):
+        calls.append(('read', name))
+        return world.example_data(name)
+
+    def validate_spec(data):
+        calls.append(('validate', data['id']))
+        return world.world_validate(data)
+
+    tree = shell.places(SimpleNamespace(example_data=read_spec, world_validate=validate_spec))
+    specs = list(dict.fromkeys(spec for spec, _ in shell.SPACES.values()))
+    assert calls == [(action, spec) for spec in specs for action in ('read', 'validate')]
+    assert len({id(place['floors']) for place in tree}) == len(tree)
     assert [place['route'] for place in tree] == list(shell.SPACES) and [floor['label'] for floor in tree[0]['floors']][-1] == '📷 実空間×仮想'
     assert not any(place['floors'] for place in tree if place['spec'] == 'cities')                        # a city is an area: a floor of the shared map
     for spec in dict.fromkeys(place['spec'] for place in tree):
