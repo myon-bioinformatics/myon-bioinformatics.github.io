@@ -127,6 +127,11 @@ def test_vendor_asset_checks_use_installed_pinned_generator():
     assert "python -S .vendor-sync-tools/tools/vendor_sync.py check" in workflow
     assert "python -S .vendor-sync-tools/tools/vendor_sync.py recreate" in workflow
 
+    scheduled = fleet.workflow_job(ROOT, 'follow-main', 'vendor-lock.yml')
+    assert "python -E -S \"$RUNNER_TEMP/follow-main-tools/tools/vendor_sync.py\" check --manifest vendor.lock.json &&" in scheduled
+    assert "uv run --locked --only-group pages python -m scripts.ci_checks verify-pswb-assets" in scheduled
+    assert "$RUNNER_TEMP/vendor_sync.py" not in scheduled
+
 
 # 🧰 Scripts: 📝 each one describes itself and ⌨️ one that reads sys.argv declares its arguments (argparse /
 # cli_args). Read with ast, never run; the portfolio's script catalog reads the same facts.

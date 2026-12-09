@@ -55,5 +55,5 @@ jobs:
     with:
       # The same gate as vendor-locked: placed bytes and the generated PSWB asset hashes.
       check: >-
-        python -S "$RUNNER_TEMP/vendor_sync.py" check --manifest vendor.lock.json &&
+        python -E -S "$RUNNER_TEMP/follow-main-tools/tools/vendor_sync.py" check --manifest vendor.lock.json &&
         uv run --locked --only-group pages python -m scripts.ci_checks verify-pswb-assets
