@@ -116,6 +116,33 @@ def test_browser_lane_installs_locked_python_playwright():
     assert any(isinstance(item, str) and item.startswith('playwright>=') for item in groups['samples'])
 
 
+def test_pages_browser_modules_use_one_nagoyaction_pipeline():
+    plan = tomllib.loads((ROOT / "pipelines/pages-browser-modules.toml").read_text(encoding="utf-8"))
+    assert plan["root"] == ".."
+    steps = plan["step"]
+    assert [s["name"] for s in steps] == ["install-builder", "shiki", "temml", "tone", "publish-composition", "3dmol", "plotly"]
+    commands = [[arg.format(**plan["vars"]) for arg in s["run"]] for s in steps]
+    assert commands[0] == ["npm", "ci", "--prefix", ".test-deps/makimono/tools/build/browser-modules", "--ignore-scripts"]
+    assert sum(cmd[0] == "npm" for cmd in commands) == 1
+    assert [cmd[3] for cmd in commands[1:4]] == ["shiki", "temml", "tone"]
+    assert commands[4] == ["python3", "-S", "scripts/publish_composition.py", "_site"]
+    assert [cmd[3] for cmd in commands[5:]] == ["3dmol", "plotly"]
+    for index in (1, 2, 3, 5, 6):
+        assert commands[index][2] == ".test-deps/makimono/tools/build/browser-modules/build.py"
+        assert commands[index][4] == (".test-deps/makimono/modules" if index < 3 else "_site/tools/vendor")
+        assert commands[index][5:] == ([] if index == 1 else ["--adopt-tool", ".test-deps/js-adopt/tools/js_adopt.py"])
+    job = fleet.workflow_job(ROOT, "build", "pages.yml")
+    entry = "python3 -S .test-deps/operations/NagoyAction/nagoyaction.py run pipelines/pages-browser-modules.toml"
+    assert job.count("repository: myon-bioinformatics/NagoyAction") == 1
+    assert job.index(entry + " --until temml") < job.index("Stage the Portfolio preview") < job.index(entry + " --from tone")
+    assert "ref: dad5a12c45111c2682aedd03b8ea48929dc374e1" in job
+    assert 'pipelines/pages-browser-modules.toml' in (ROOT / ".github/workflows/pages.yml").read_text(encoding="utf-8")
+    from scripts import ci_checks
+    for command in ("pages-build-document-modules", "pages-build-composition-studio", "pages-build-scientific-modules"):
+        with unittest.TestCase().assertRaises(SystemExit):
+            ci_checks.build_parser().parse_args([command])
+
+
 def test_vendor_asset_checks_use_installed_pinned_generator():
     workflow = fleet.workflow_job(ROOT, 'vendor-locked', 'vendor-lock.yml')
     ci_checks = (ROOT / "scripts/ci_checks.py").read_text(encoding="utf-8")

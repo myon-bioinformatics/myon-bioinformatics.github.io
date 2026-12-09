@@ -147,7 +147,7 @@ Object.defineProperty(navigator, 'clipboard', {value: {
     assert cards.locator("h3").all_text_contents() == ["分数", "上下添字", "長い数式", "行列"]
     assert cards.locator("math").count() == 4
     # 🎨🧮 Code and TeX are drawn at build time by Shiki and Temml through MAKIMONO when this build has them
-    # (.test-deps/makimono/modules, ``ci_checks pages-build-document-modules``); otherwise both stay code blocks.
+    # (.test-deps/makimono/modules, ``pipelines/pages-browser-modules.toml``); otherwise both stay code blocks.
     summoned = (ROOT / ".test-deps/makimono/modules/shiki.mjs").is_file()
     assert article.locator("math").count() == 5 + summoned  # the original cycle-count formula, and its TeX twin
     for fence in ("latex", "python"):

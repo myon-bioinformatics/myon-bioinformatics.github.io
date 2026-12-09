@@ -270,35 +270,6 @@ def cmd_pages_require_slide_studio(_args: argparse.Namespace) -> int:
     return 0
 
 
-def cmd_pages_build_composition_studio(_args: argparse.Namespace) -> int:
-    builder = ROOT / ".test-deps/makimono/tools/build/browser-modules"
-    _run(["npm", "ci", "--prefix", str(builder), "--ignore-scripts"])
-    # 🎼 the Tone module and, beside it, every sampled voice's recordings (MAKIMONO adopts them with js_adopt)
-    _run([sys.executable, "-S", str(builder / "build.py"), "tone", "_site/tools/vendor",
-          "--adopt-tool", str(ROOT / ".test-deps/js-adopt/tools/js_adopt.py")])
-    _run([sys.executable, "-S", "scripts/publish_composition.py", "_site"])
-    return 0
-
-
-def cmd_pages_build_scientific_modules(_args: argparse.Namespace) -> int:
-    """Deliver the molecule viewer and flow lab modules through MAKIMONO's canonical builder."""
-    builder = ROOT / ".test-deps/makimono/tools/build/browser-modules/build.py"
-    for name in ("3dmol", "plotly"):
-        _run([sys.executable, "-S", str(builder), name, "_site/tools/vendor", "--adopt-tool", str(ROOT / ".test-deps/js-adopt/tools/js_adopt.py")])
-    return 0
-
-
-def cmd_pages_build_document_modules(_args: argparse.Namespace) -> int:
-    """🎨🧮 Shiki and Temml for 📝 rich Markdown: built before the pages, because they color code and write MathML at build time."""
-    builder = ROOT / ".test-deps/makimono/tools/build/browser-modules"
-    out = ROOT / ".test-deps/makimono/modules"
-    _run(["npm", "ci", "--prefix", str(builder), "--ignore-scripts"])
-    _run([sys.executable, "-S", str(builder / "build.py"), "shiki", str(out)])
-    _run([sys.executable, "-S", str(builder / "build.py"), "temml", str(out),
-          "--adopt-tool", str(ROOT / ".test-deps/js-adopt/tools/js_adopt.py")])
-    return 0
-
-
 def cmd_pages_require_rich_markdown(_args: argparse.Namespace) -> int:
     """The published 📝 rich Markdown really carries Shiki's colors and Temml's MathML (not the code-block fallback)."""
     import re
@@ -405,9 +376,6 @@ def build_parser() -> argparse.ArgumentParser:
         ("pages-record-samples", cmd_pages_record_samples, "Record moving sample GIFs of repository Pages."),
         ("pages-record-cards", cmd_pages_record_cards, "Record card metadata for Pages."),
         ("pages-require-slide-studio", cmd_pages_require_slide_studio, "Require Slide Studio in the Pages receipt."),
-        ("pages-build-composition-studio", cmd_pages_build_composition_studio, "Build Composition Studio and Tone.js subset."),
-        ("pages-build-scientific-modules", cmd_pages_build_scientific_modules, "Deliver molecule and flow modules through MAKIMONO's builder."),
-        ("pages-build-document-modules", cmd_pages_build_document_modules, "Build Shiki and Temml for rich Markdown, before the pages."),
         ("pages-require-rich-markdown", cmd_pages_require_rich_markdown, "Require Shiki and Temml output in the published rich Markdown."),
         ("pages-clipboard", cmd_pages_clipboard, "Install Playwright engines and run studio clipboard pytest."),
         ("pages-audio-clipboard", cmd_pages_audio_clipboard, "Exercise audio and map clipboard in Chromium."),
