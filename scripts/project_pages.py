@@ -928,7 +928,7 @@ def _locked_wave_sources(root: Path = ROOT):
     files = [('ssis', name, 'myon-bioinformatics/SciSeqInfSuites', name, 'vendor/' + name)
              for name in ('ssislib/__init__.py', 'ssislib/wave.py', 'ssislib/result_summary.py')]
     files.append(('tools', 'wave_lab.py', 'myon-bioinformatics/MAKIMONO',
-                  'src/makimono/wave_lab.py', 'tools/vendor/lab/wave_lab.py'))
+                  'makimonolib/wave_lab.py', 'tools/vendor/lab/wave_lab.py'))
     for provider, name, repository, source, destination in files:
         rows = [r for r in manifest['files'] if r['destination'] == destination]
         if len(rows) != 1:

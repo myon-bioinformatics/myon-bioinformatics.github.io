@@ -1880,7 +1880,7 @@ def mcp_session(monkeypatch):
 
 def test_chat_local_tools_use_shared_session_when_optional_lab_cannot_load(mcp_session, monkeypatch):
     """Missing readers leave local tools callable through the same protocol and argument checks."""
-    monkeypatch.setitem(sys.modules, 'makimono.jev_router', None)
+    monkeypatch.setitem(sys.modules, 'makimonolib.jev_router', None)
     monkeypatch.setitem(CHAT._STATE, 'test_report', None)
     fetched, ran = [], []
 
@@ -2603,7 +2603,7 @@ def test_chat_record_indexes_every_repository_and_the_page_runs_the_pinned_modul
     assert [(commit, path) for repository, commit, path in raw_calls if repository == 'myon-bioinformatics/MAKIMONO'] == [(CHAT.LAB_COMMIT, path) for path in CHAT.LAB]
     lab = tmp_path / 'site/media/chat/lab'                                  # 🔌 the code the page's MCP server runs, at that commit
     assert sorted(str(f.relative_to(lab)) for f in lab.rglob('*') if f.is_file()) == sorted(CHAT.LAB)
-    assert (lab / 'src/makimono/jev_router.py').read_text() == '# src/makimono/jev_router.py'
+    assert (lab / 'makimonolib/jev_router.py').read_text() == '# makimonolib/jev_router.py'
     assert index['repos'] == {'onto': ('📘 Guide for ' + 'x' * 200)[:159] + '…'}           # 🤖 README summaries for /ask, links as their text
     assert index['scan_errors'] == {'onto': 'truncated_tree', 'BrokenHead': 'unavailable', 'BrokenTree': 'unavailable',
                                     'InvalidTree': 'unavailable'}

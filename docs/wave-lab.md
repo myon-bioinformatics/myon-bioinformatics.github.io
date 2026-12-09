@@ -3,7 +3,7 @@
 科学計算は SSIS の ssislib.wave.sample_wave、図の構築は DRAgoWing の
 series_figure、ブラウザの Worker・Plotly・操作部は PSWB の pylab。
 実験定義、操作範囲、状態と単位換算は、MAKIMONO の
-`src/makimono/wave_lab.py` を使う。
+`makimonolib/wave_lab.py` を使う。
 Portfolio に同じ実装は置かず、既存の source bundle に正規ソースを渡す。
 
 - SSIS: 音楽スタジオと同じ `vendor/ssislib`（`vendor.lock.json` の固定 commit・blob・SHA256 を照合）。別 checkout は作らない。
