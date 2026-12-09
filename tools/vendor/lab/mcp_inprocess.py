@@ -193,14 +193,14 @@ class Session:
         if self.backend is None:
             row = {'needs_tool': None, 'tool_family': None, 'fallback_reason': 'no_backend', 'offered': cued or tools}
         else:
-            from makimonolib.jev_router import decide_route
+            from makimono.jev_router import decide_route
             decision = dataclasses.asdict(decide_route(self.backend, question))
             family = decision['tool_family'] if not decision['fallback_reason'] else None
             chosen = [t for t in tools if t in self.families[family]] if family in self.families and family != 'none' else None
             row = {**decision, 'offered': list(dict.fromkeys([*(chosen or []), *cued])) if chosen or cued else [] if family == 'none' else tools}
         row['cued'] = cued
         if nli_scores is not None and not row['offered']:
-            from makimonolib.jev_router import NLI_HYPOTHESES, apply_nli
+            from makimono.jev_router import NLI_HYPOTHESES, apply_nli
             row = apply_nli(row, nli_scores, self.families, tools, NLI_HYPOTHESES | self.nli_prompts)
         if trace:
             self.note('jev/route_decision', question=question, **row)
@@ -208,7 +208,7 @@ class Session:
 
     def nli_hypotheses(self, question: str) -> dict[str, str]:
         """Pairs for an optional NLI model in the host, after a keyword miss."""
-        from makimonolib.jev_router import NLI_HYPOTHESES, nli_hypotheses
+        from makimono.jev_router import NLI_HYPOTHESES, nli_hypotheses
         if self.decide(question, trace=False)['offered']:
             return {}
         return nli_hypotheses(self.families, self.tools(), NLI_HYPOTHESES | self.nli_prompts)
@@ -315,8 +315,8 @@ def browser_tools(get: Callable[[str], str]) -> dict:
     advertises them, the PokéAPI reader and the keyless API readers, ``adapters/keyless.py``), ``run``, ``families`` (which
     tools a judgment backend's family means) and ``cues``. ``get(url) -> text`` is the only transport (a page's XMLHttpRequest:
     MediaWiki is asked with ``origin=*`` for CORS). ``keyless.BROWSER_BLOCKED`` providers (Niconico, pixiv) are not listed."""
-    from makimonolib import catalog, wikipedia_tool
-    from makimonolib.adapters import keyless, pokeapi
+    from makimono import catalog, wikipedia_tool
+    from makimono.adapters import keyless, pokeapi
 
     def mediawiki(title: str, lang: str) -> dict:             # 🌐 the request wikipedia_tool makes, through ``get``
         query = urlencode({'action': 'query', 'format': 'json', 'prop': 'extracts', 'explaintext': 1, 'exsectionformat': 'wiki',
@@ -326,7 +326,7 @@ def browser_tools(get: Callable[[str], str]) -> dict:
         except (OSError, ValueError) as exc:
             raise wikipedia_tool.WikipediaFetchError(f'could not fetch {title!r} from {lang}.wikipedia.org: {exc}') from exc
     wikipedia_tool._fetch_extract_payload = mediawiki
-    listed = json.loads((Path(__file__).resolve().parents[1] / 'deploy/wikipedia-mcp/catalog.generated.json').read_text(encoding='utf-8'))['tools']
+    listed = json.loads((Path(__file__).resolve().parents[2] / 'deploy/wikipedia-mcp/catalog.generated.json').read_text(encoding='utf-8'))['tools']
     tools = {t['name']: {key: t[key] for key in ('name', 'description', 'inputSchema')} for t in listed}
     tools['fetch_pokemon'] = {'name': 'fetch_pokemon', 'description': 'PokéAPI の pokemon（タイプ・種族値・特性）。名前は英語の小文字（pikachu）か図鑑番号（25）',
                               'inputSchema': {'type': 'object', 'properties': {'name': {'type': 'string'}}, 'required': ['name'], 'additionalProperties': False}}
@@ -347,7 +347,7 @@ def browser_tools(get: Callable[[str], str]) -> dict:
         if any('body' in row for row in result):              # 📑 a section: its heading and body
             return '\n\n'.join(f'{row["heading_markdown"]}\n\n{row["body"][:800]}' for row in result), {'sections': result}
         return '\n'.join(f'- {row["heading"]}' for row in result) or '0 件', {'sections': result}   # 📑 the headings to pick from
-    from makimonolib.jev_router import NLI_KEYLESS_FAMILIES
+    from makimono.jev_router import NLI_KEYLESS_FAMILIES
 
     return {'tools': tools, 'run': run, 'cues': {name: cues for name, (*_, cues) in keyless.TOOLS.items()},
             'families': {'wikipedia': ('fetch_wikipedia_article', 'fetch_wikipedia_section', 'search_wikidata', 'fetch_wikidata_entity'),

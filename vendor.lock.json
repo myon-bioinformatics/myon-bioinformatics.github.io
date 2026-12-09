@@ -13,8 +13,8 @@
     {
       "repository": "myon-bioinformatics/MAKIMONO",
       "ref": "main",
-      "commit": "01fb1112cee11bdad0d75ebc1a8e29901d0ea1d1",
-      "source": "makimonolib/adapters/html_snapshot.py",
+      "commit": "fcbabd06a3aff4f2294574fbebcccfbbe8442e6e",
+      "source": "src/makimono/adapters/html_snapshot.py",
       "destination": "tools/vendor/lab/html_snapshot.py",
       "blob_sha": "8ea89374903b4dfd4eda12a88ed40afc96253187",
       "sha256": "024067808c11363321fccd71c46fec766a6cfe99315716e744ecb935c8a18c42"
@@ -184,17 +184,17 @@
     {
       "repository": "myon-bioinformatics/MAKIMONO",
       "ref": "main",
-      "commit": "9d926150beb0f421629a165ca06d0315a18a103c",
-      "source": "makimonolib/mcp_inprocess.py",
+      "commit": "fcbabd06a3aff4f2294574fbebcccfbbe8442e6e",
+      "source": "src/makimono/mcp_inprocess.py",
       "destination": "tools/vendor/lab/mcp_inprocess.py",
-      "blob_sha": "873609462e880bb4ae46ce4c472d2bfefc5396e7",
-      "sha256": "aa3dbbe9f8aefbefbf85a953caee2e2acf9b61e25e41c21877cb295d3df904e6"
+      "blob_sha": "939eaca2afab70b27feb443703853f9e1105cd67",
+      "sha256": "9990517e655ce48687bec37c6dca88c5456253424e3dd93bfa00d4e27eb29833"
     },
     {
       "repository": "myon-bioinformatics/MAKIMONO",
       "ref": "main",
-      "commit": "01fb1112cee11bdad0d75ebc1a8e29901d0ea1d1",
-      "source": "makimonolib/wave_lab.py",
+      "commit": "fcbabd06a3aff4f2294574fbebcccfbbe8442e6e",
+      "source": "src/makimono/wave_lab.py",
       "destination": "tools/vendor/lab/wave_lab.py",
       "blob_sha": "0ef08da03a89989763ecb0d8a0cdd5d01f69644e",
       "sha256": "cc53521846203dba43ee6db5f9590b7470127960367e65fe61038f0d299598c3"
@@ -202,8 +202,8 @@
     {
       "repository": "myon-bioinformatics/MAKIMONO",
       "ref": "main",
-      "commit": "01fb1112cee11bdad0d75ebc1a8e29901d0ea1d1",
-      "source": "makimonolib/browser_entry.py",
+      "commit": "11e235432428152536a97af83e3835b0e75d034f",
+      "source": "src/makimono/browser_entry.py",
       "destination": "vendor/browser_entry.py",
       "blob_sha": "c30c549bac433cea6e6dee75e8bdf88db344c169",
       "sha256": "ec251ba578d421a2f964c7816677bbbe7eee6917d4441581edf4e34f74cb1ebb"
