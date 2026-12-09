@@ -180,6 +180,7 @@ jobs:
             tools/build/browser-modules
             makimonolib/__init__.py
             makimonolib/esm.py
+            makimonolib/_cacherecycle.py
             makimonolib/vendor_support.py
             vendor/cli_args.py
           sparse-checkout-cone-mode: false
