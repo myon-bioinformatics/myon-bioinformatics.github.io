@@ -352,16 +352,6 @@ def maps_panel(ui) -> str:
     return map_tool.map_document(ui, map_tool.tokyo_points(_world().example_data('cities')))
 
 
-def operations_panel(ui) -> str:
-    """Render the sections of the portfolio's operations guide as one slide deck."""
-    import markdown
-
-    source = (ROOT / 'docs/operations.md').read_text(encoding='utf-8')
-    slides = [(section['title'], markdown.markdown_to_html(section['content']))
-              for section in markdown.split_sections(source)]
-    return ui.component_document('tabs', slides, id='operations', document_title='🧭 統合運用')
-
-
 def gif_panel(ui) -> str:
     """🎞 PySaiyanWeBoo's GIF maker."""
     return ui.gif_maker_document(filename='gif-kobo.gif', css=ui.bundled_css())
