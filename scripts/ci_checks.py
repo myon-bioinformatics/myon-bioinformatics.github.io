@@ -204,19 +204,11 @@ def _capture_site_screenshots(url: str, desktop: str, mobile: str) -> None:
 
 
 def _cmd_capture_stagehand_screenshots(_args: argparse.Namespace) -> int:
-    proc = subprocess.Popen(
-        [sys.executable, "-m", "http.server", "8000", "--directory", ".generated-site"],
-        cwd=ROOT,
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.DEVNULL,
-    )
-    try:
-        url = "http://127.0.0.1:8000/index.html"
+    btk = _cli_args.load_vendored("portfolio_ci_btk", ROOT / ".test-deps/btk-server/btk.py")
+    with btk.serve_static(ROOT / ".generated-site", port=8000) as origin:
+        url = origin + "/index.html"
         _wait_for_site(url)
         _capture_site_screenshots(url, "github-io-desktop-1440x900.png", "github-io-mobile-390x844.png")
-    finally:
-        proc.terminate()
-        proc.wait(timeout=10)
     return 0
 
 
@@ -264,35 +256,6 @@ def cmd_pages_require_slide_studio(_args: argparse.Namespace) -> int:
     receipt = json.loads((ROOT / "_site/media/tools/receipt.json").read_text(encoding="utf-8"))
     if "slide-studio" not in receipt["made"]:
         raise SystemExit(f'Ironmate Slide Studio was not generated ({receipt["failed"]})')
-    return 0
-
-
-def cmd_pages_build_composition_studio(_args: argparse.Namespace) -> int:
-    builder = ROOT / ".test-deps/makimono/tools/build/browser-modules"
-    _run(["npm", "ci", "--prefix", str(builder), "--ignore-scripts"])
-    # 🎼 the Tone module and, beside it, every sampled voice's recordings (MAKIMONO adopts them with js_adopt)
-    _run([sys.executable, "-S", str(builder / "build.py"), "tone", "_site/tools/vendor",
-          "--adopt-tool", str(ROOT / ".test-deps/js-adopt/tools/js_adopt.py")])
-    _run([sys.executable, "-S", "scripts/publish_composition.py", "_site"])
-    return 0
-
-
-def cmd_pages_build_scientific_modules(_args: argparse.Namespace) -> int:
-    """Deliver the molecule viewer and flow lab modules through MAKIMONO's canonical builder."""
-    builder = ROOT / ".test-deps/makimono/tools/build/browser-modules/build.py"
-    for name in ("3dmol", "plotly"):
-        _run([sys.executable, "-S", str(builder), name, "_site/tools/vendor", "--adopt-tool", str(ROOT / ".test-deps/js-adopt/tools/js_adopt.py")])
-    return 0
-
-
-def cmd_pages_build_document_modules(_args: argparse.Namespace) -> int:
-    """🎨🧮 Shiki and Temml for 📝 rich Markdown: built before the pages, because they color code and write MathML at build time."""
-    builder = ROOT / ".test-deps/makimono/tools/build/browser-modules"
-    out = ROOT / ".test-deps/makimono/modules"
-    _run(["npm", "ci", "--prefix", str(builder), "--ignore-scripts"])
-    _run([sys.executable, "-S", str(builder / "build.py"), "shiki", str(out)])
-    _run([sys.executable, "-S", str(builder / "build.py"), "temml", str(out),
-          "--adopt-tool", str(ROOT / ".test-deps/js-adopt/tools/js_adopt.py")])
     return 0
 
 
@@ -381,11 +344,6 @@ def cmd_pages_evidence_meta(_args: argparse.Namespace) -> int:
     return 0
 
 
-def cmd_pages_artifact_name(_args: argparse.Namespace) -> int:
-    _append_file("GITHUB_OUTPUT", f"name=github-pages-{os.environ['GITHUB_RUN_ATTEMPT']}\n")
-    return 0
-
-
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
@@ -403,16 +361,12 @@ def build_parser() -> argparse.ArgumentParser:
         ("pages-record-samples", cmd_pages_record_samples, "Record moving sample GIFs of repository Pages."),
         ("pages-record-cards", cmd_pages_record_cards, "Record card metadata for Pages."),
         ("pages-require-slide-studio", cmd_pages_require_slide_studio, "Require Slide Studio in the Pages receipt."),
-        ("pages-build-composition-studio", cmd_pages_build_composition_studio, "Build Composition Studio and Tone.js subset."),
-        ("pages-build-scientific-modules", cmd_pages_build_scientific_modules, "Deliver molecule and flow modules through MAKIMONO's builder."),
-        ("pages-build-document-modules", cmd_pages_build_document_modules, "Build Shiki and Temml for rich Markdown, before the pages."),
         ("pages-require-rich-markdown", cmd_pages_require_rich_markdown, "Require Shiki and Temml output in the published rich Markdown."),
         ("pages-clipboard", cmd_pages_clipboard, "Install Playwright engines and run studio clipboard pytest."),
         ("pages-audio-clipboard", cmd_pages_audio_clipboard, "Exercise audio and map clipboard in Chromium."),
         ("pages-listen-panel", cmd_pages_listen_panel, "Exercise listen panel in Chromium."),
         ("pages-screenshots", cmd_pages_screenshots, "Capture latest desktop and mobile screenshots."),
         ("pages-evidence-meta", cmd_pages_evidence_meta, "Write _site/evidence/latest/meta.json."),
-        ("pages-artifact-name", cmd_pages_artifact_name, "Write Pages artifact name to GITHUB_OUTPUT."),
     ):
         sub.add_parser(name, help=h).set_defaults(func=fn)
     pflow = sub.add_parser("pages-verify-flow", help="Verify recorded flow inputs via pytest.")

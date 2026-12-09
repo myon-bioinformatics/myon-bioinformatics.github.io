@@ -56,7 +56,7 @@ def summoned():
 
     Both run at build time through MAKIMONO (Python → Node), so the page gets no highlighter and no math JavaScript.
     They need MAKIMONO's checkout (.test-deps/makimono) and the two modules its builder puts in <checkout>/modules
-    (``ci_checks pages-build-document-modules``; CI and Pages build them). Without them, these fences stay code blocks.
+    (``pipelines/pages-browser-modules.toml``; Pages builds them). Without them, these fences stay code blocks.
     """
     lab = ROOT / ".test-deps/makimono"
     shiki, temml, receipt = (lab / "modules" / name for name in ("shiki.mjs", "temml.mjs", "shiki.build.json"))

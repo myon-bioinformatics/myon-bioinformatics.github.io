@@ -1,0 +1,38 @@
+# NagoyAction executes both phases from the same repository root.
+# Pages generation and its verification remain native Actions steps between phases.
+name = "portfolio-browser-modules"
+root = ".."
+
+[vars]
+builder = ".test-deps/makimono/tools/build/browser-modules"
+documents = ".test-deps/makimono/modules"
+assets = "_site/tools/vendor"
+adopt = ".test-deps/js-adopt/tools/js_adopt.py"
+
+[[step]]
+name = "install-builder"
+run = ["npm", "ci", "--prefix", "{builder}", "--ignore-scripts"]
+
+[[step]]
+name = "shiki"
+run = ["python3", "-S", "{builder}/build.py", "shiki", "{documents}"]
+
+[[step]]
+name = "temml"
+run = ["python3", "-S", "{builder}/build.py", "temml", "{documents}", "--adopt-tool", "{adopt}"]
+
+[[step]]
+name = "tone"
+run = ["python3", "-S", "{builder}/build.py", "tone", "{assets}", "--adopt-tool", "{adopt}"]
+
+[[step]]
+name = "publish-composition"
+run = ["python3", "-S", "scripts/publish_composition.py", "_site"]
+
+[[step]]
+name = "3dmol"
+run = ["python3", "-S", "{builder}/build.py", "3dmol", "{assets}", "--adopt-tool", "{adopt}"]
+
+[[step]]
+name = "plotly"
+run = ["python3", "-S", "{builder}/build.py", "plotly", "{assets}", "--adopt-tool", "{adopt}"]

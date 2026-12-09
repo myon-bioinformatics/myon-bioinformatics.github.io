@@ -348,8 +348,8 @@ def test_lab_in_chromium_with_pyodide_and_a_gif(tmp_path):
     CHAT_MIRROR=DIR serves Pyodide from DIR/pyodide/. Frames go to test-results/flow/flow-lab-<UTC>.gif."""
     sync_api = pytest.importorskip("playwright.sync_api")
     ui = pytest.importorskip("pysaiyanweboo")
-    import base64, functools, os, threading
-    from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+    import base64, os
+    from btk import serve_static
     sys.path.insert(0, str(ROOT / "scripts"))
     import project_pages as pages
 
@@ -406,14 +406,8 @@ def test_lab_in_chromium_with_pyodide_and_a_gif(tmp_path):
                                                                            "access-control-allow-origin": "*"})   # 🧵 fetched from the worker
         return r.abort()
 
-    class Quiet(SimpleHTTPRequestHandler):
-        def log_message(self, *args):
-            pass
-
-    server = ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=str(site)))
-    threading.Thread(target=server.serve_forever, daemon=True).start()
     frames, errors = [], []
-    try:
+    with serve_static(site) as origin:
         with sync_api.sync_playwright() as playwright:
             try:
                 browser = ui.launch_chromium(playwright)
@@ -425,7 +419,7 @@ def test_lab_in_chromium_with_pyodide_and_a_gif(tmp_path):
             context.route(f"**/{pages.FLOW_PYTHON}", lambda r: r.abort("failed"), times=1)
             page = context.new_page()
             page.on("pageerror", lambda error: errors.append(str(error)))
-            page.goto(f"http://127.0.0.1:{server.server_port}/tools/flow.html")
+            page.goto(f"{origin}/tools/flow.html")
             root = page.locator("[data-ui-pylab]")
             apply = page.locator("[data-pylab-load]")
             notice = page.locator("[data-pylab-status]")
@@ -543,7 +537,7 @@ def test_lab_in_chromium_with_pyodide_and_a_gif(tmp_path):
             # Same Worker/Plotly contract; no public page or eager second lab.
             wave_page = context.new_page()
             wave_page.on("pageerror", lambda error: errors.append(str(error)))
-            wave_page.goto(f"http://127.0.0.1:{server.server_port}/tools/wave-test.html")
+            wave_page.goto(f"{origin}/tools/wave-test.html")
             wave_page.wait_for_selector("[data-ui-pylab][data-pylab-ready]", state="attached", timeout=180_000)
             controls = wave_page.locator("[data-pylab-knobs] input")
             sync_api.expect(controls).to_have_count(3)
@@ -559,8 +553,6 @@ def test_lab_in_chromium_with_pyodide_and_a_gif(tmp_path):
             wave_page.close()
             assert errors == [], errors
             browser.close()
-    finally:
-        server.shutdown()
     target = ui.gif_targets(ROOT / "test-results" / "flow", ["flow-lab"], run_details=["timestamp"])
     target["flow-lab"].write_bytes(gif)
     assert gif[:6] == b"GIF89a"
@@ -575,8 +567,8 @@ def test_every_case_lies_on_one_frame_and_nothing_lies_on_anything(tmp_path):
     sync_api = pytest.importorskip("playwright.sync_api")
     ui = pytest.importorskip("pysaiyanweboo")
     from btklib.element_overlay import overlay_collisions
-    import base64, functools, threading
-    from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+    import base64
+    from btk import serve_static
     for path in (ROOT / "scripts", *DEPS):
         sys.path.insert(0, str(path))
     for name in ("flow_lab", "fluidlib.moniac_engine", "fluidlib.fixedq", "fluidlib.fluids", "fluidlib", "dragowing"):
@@ -616,14 +608,8 @@ def test_every_case_lies_on_one_frame_and_nothing_lies_on_anything(tmp_path):
                 cells: ["gauges", "knobs"].map(k => [...desk.querySelectorAll(`[data-pylab-${k}] > *`)].map(e => { const r = e.getBoundingClientRect();
                   return [r.left, r.top + scrollY, r.width, r.height, e.lastElementChild.getBoundingClientRect().top + scrollY]; }))}; }"""
 
-    class Quiet(SimpleHTTPRequestHandler):
-        def log_message(self, *args):
-            pass
-
-    server = ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=str(site)))
-    threading.Thread(target=server.serve_forever, daemon=True).start()
     frames, said = [], []
-    try:
+    with serve_static(site) as origin:
         with sync_api.sync_playwright() as playwright:
             try:
                 browser = ui.launch_chromium(playwright)
@@ -637,7 +623,7 @@ def test_every_case_lies_on_one_frame_and_nothing_lies_on_anything(tmp_path):
                 page = context.new_page()
                 errors = []
                 page.on("pageerror", lambda error: errors.append(str(error)))
-                page.goto(f"http://127.0.0.1:{server.server_port}/tools/flow.html")
+                page.goto(f"{origin}/tools/flow.html")
                 page.wait_for_selector("[data-ui-pylab][data-pylab-ready]", state="attached")
                 first = None
                 for n, case in enumerate(cases):
@@ -681,8 +667,6 @@ def test_every_case_lies_on_one_frame_and_nothing_lies_on_anything(tmp_path):
                                                            "ok": True, "delay": 1200} for png, caption in frames])
             gif = base64.b64decode(recorder.evaluate("() => rec.encodeBase64({})")["gif"])
             browser.close()
-    finally:
-        server.shutdown()
     target = ui.gif_targets(ROOT / "test-results" / "overlay", ["flow-cases"], run_details=["timestamp"])
     target["flow-cases"].write_bytes(gif)
     assert said == [], "\n".join(said)
