@@ -1,20 +1,52 @@
 """The Portfolio's one published world. Individual specs and standalone exports stay in world.py."""
 import json
 import re
-from collections import Counter
 from html import escape
 
-# Public fragments are stable and independent of the map engine's internal IDs. 🛗 🚪 The areas, named once: ``places`` adds
-# their floors, and everything that moves between them reads that one list.
-SPACES = {
-    'world': ('overworld', '🌍 村'),
-    'school': ('school', '🏫 Quiz School'),
-    'tokyo': ('cities', '🗼 パラレル東京'),
-    'london': ('cities', '🎡 Reverse London'),
-    'paris': ('cities', '🥖 Fake Paris'),
-    'osaka': ('cities', '🏮 せやかて大阪'),
-    'nagoya': ('nagoya', '🏯 世界の尾張'),
-}
+from pysaiyanweboo import emoji_key
+
+# One declaration per map spec. Public routes remain independent of internal map IDs.
+# (spec, expose each floor as an area, ((route, label), ...)).
+SPACE_GROUPS = (
+    ('overworld', False, (('world', '🌍 村'),)),
+    ('school', False, (('school', '🏫 Quiz School'),)),
+    ('cities', True, (
+        ('tokyo', '🗼 パラレル東京'),
+        ('london', '🎡 Reverse London'),
+        ('paris', '🥖 Fake Paris'),
+        ('osaka', '🏮 せやかて大阪'),
+    )),
+    ('nagoya', False, (('nagoya', '🏯 世界の尾張'),)),
+)
+
+
+def _space_index(groups):
+    """Build the route index; reject duplicates before a dict can hide them."""
+    specs, marks, names, spaces = set(), set(), set(), {}
+    if not groups:
+        raise ValueError("world catalog must not be empty")
+    for spec, by_floor, areas in groups:
+        if spec in specs:
+            raise ValueError(f"duplicate world spec: {spec}")
+        if not spec or type(by_floor) is not bool or not areas or (not by_floor and len(areas) != 1):
+            raise ValueError(f"invalid world group: {spec}")
+        specs.add(spec)
+        for route, label in areas:
+            mark, _, words = label.partition(' ')
+            mark, name = emoji_key(mark), ' '.join(words.split()).casefold()
+            if not route or route in spaces:
+                raise ValueError(f"missing or duplicate world route: {route}")
+            if not mark or mark in marks:
+                raise ValueError(f"missing or duplicate world emoji: {label}")
+            if not name or name in names:
+                raise ValueError(f"missing or duplicate world name: {label}")
+            marks.add(mark)
+            names.add(name)
+            spaces[route] = (spec, label)
+    return spaces
+
+
+SPACES = _space_index(SPACE_GROUPS)
 
 TOKYO_TEAM_WISDOM = (8, 10, 14)
 TOKYO_REPORT_EXP = 5
@@ -23,20 +55,24 @@ TOKYO_REPORT_EXP = 5
 def places(world) -> list[dict]:
     """🛗 🚪 The one list of the world's places, from ``SPACES`` and the floors of their specs (nothing is named twice): each area
     as ``{'route', 'label', 'spec', 'floors'}``, ``floors`` its spec's floors as ``{'id', 'label', 'href'}`` (📷 before a floor that
-    shows the camera behind it; ``href``, the #name that opens it from outside: its first spot's, when it has one). Areas that
-    share one spec are its floors themselves (the cities): they have none of their own. 🛗 lists them all (``lift_options``), the
+    shows the camera behind it; ``href``, the #name that opens it from outside: its first spot's, when it has one). Groups marked
+    by_floor expose exactly their spec's floor IDs as areas, with no nested floors. 🛗 lists them all (``lift_options``), the
     🪐 card links the areas and the 📷 floors (front_page.py), and 🚪 reads the card.
     Validate each distinct spec once per call; retain only its floor summaries, not the full spec."""
-    counts = Counter(spec for spec, _ in SPACES.values())
-    floors_by_spec = {}
-    for spec, count in counts.items():
+    tree = []
+    for spec, by_floor, areas in SPACE_GROUPS:
         data = world.world_validate(world.example_data(spec))
-        floors_by_spec[spec] = [] if count > 1 else [
+        if data['id'] != spec:
+            raise ValueError(f"world spec ID mismatch: {spec}")
+        if by_floor and {route for route, _ in areas} != {floor['id'] for floor in data['floors']}:
+            raise ValueError(f"world floor routes do not cover spec: {spec}")
+        floors = [] if by_floor else [
             {'id': floor['id'], 'label': ('📷 ' if floor.get('real') else '') + floor['label'],
              'href': f'{data["id"]}-spot-{floor["spots"][0]["id"]}' if floor.get('spots') else None, 'real': bool(floor.get('real'))}
             for floor in data['floors']]
-    return [{'route': route, 'label': label, 'spec': spec, 'floors': floors_by_spec[spec].copy()}
-            for route, (spec, label) in SPACES.items()]
+        tree.extend({'route': route, 'label': label, 'spec': spec, 'floors': floors.copy()}
+                    for route, label in areas)
+    return tree
 
 
 def lift_options(tree: list[dict], spec: str) -> str:
@@ -392,10 +428,11 @@ def own_words(ui, body: str) -> str:
 
 
 def document(ui, world, maps, css_href, js_href, dialogue="", *, dragon_png, dragon_grid, site_words=None):
-    specs = {name: world.example_data(name) for name in dict.fromkeys(spec for spec, _ in SPACES.values())}
+    specs = {name: world.example_data(name) for name, _, _ in SPACE_GROUPS}
     sections, tree = [], places(world)
-    for spec, data in specs.items():
-        route, *aliases = [key for key, (value, _) in SPACES.items() if value == spec]
+    for spec, _, areas in SPACE_GROUPS:
+        data = specs[spec]
+        route, *aliases = [key for key, _ in areas]
         body = own_words(ui, world.world_html(data, embedded=True))
         if spec == 'cities':
             points = maps.tokyo_points(data)
