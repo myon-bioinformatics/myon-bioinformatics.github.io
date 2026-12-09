@@ -96,7 +96,31 @@ def _cif_rows(text, categories=('_atom_site.',)):
             raise ValueError('CIF save/global frames unsupported')
 
 
+_PDB_CONNECTIONS = ('SSBOND', 'LINK', 'CONECT')
+_CIF_CONNECTIONS = ('_struct_conn.', '_struct_conn_type.')
+
+
+def _pdb_connection(number, line, record):
+    return {'record': record, 'line': number, 'raw': line}
+
+
+def _cif_connection(row):
+    return {'record': next(iter(row)).split('.', 1)[0], 'fields': row}
+
+
+def _connection_report(records, *, format, source_sha256):
+    return {'schema': 'structure-deposited-connections/1', 'format': format,
+            'source_sha256': source_sha256,
+            'record_counts': dict(sorted(Counter(record['record'] for record in records).items())),
+            'records': records,
+            'interpretation': 'deposited annotations only; not proof of bond chemistry or a geometry measurement'}
+
+
 def parse_structure(text, *, format='cif', max_atoms=20000):
+    return _parse_structure(text, format=format, max_atoms=max_atoms)
+
+
+def _parse_structure(text, *, format, max_atoms, connections=None):
     integer(max_atoms,'max_atoms',1)
     if format not in ('cif','pdb'): raise ValueError('format must be cif or pdb')
     atoms=[]
@@ -111,7 +135,11 @@ def parse_structure(text, *, format='cif', max_atoms=20000):
             if line.startswith('MODEL '):
                 model=line[10:14].strip()
                 if not model: raise ValueError('empty MODEL number')
-            if line[:6].strip() not in ('ATOM','HETATM'): continue
+            record=line[:6].strip()
+            if record not in ('ATOM','HETATM'):
+                if connections is not None and record in _PDB_CONNECTIONS:
+                    connections.append(_pdb_connection(number, line, record))
+                continue
             try:
                 if len(line)<54: raise ValueError('short atom line')
                 element=line[76:78].strip().upper()
@@ -121,7 +149,11 @@ def parse_structure(text, *, format='cif', max_atoms=20000):
                          float(line[30:38]),float(line[38:46]),float(line[46:54]),line.startswith('HETATM')))
             except ValueError as error: raise ValueError(f'PDB line {number}: {error}') from None
     else:
-        for row in _cif_rows(text):
+        categories=('_atom_site.',) + (_CIF_CONNECTIONS if connections is not None else ())
+        for row in _cif_rows(text, categories):
+            if connections is not None and not next(iter(row)).startswith('_atom_site.'):
+                connections.append(_cif_connection(row))
+                continue
             def get(*names,default=None):
                 for name in names:
                     value=row.get('_atom_site.'+name)
@@ -142,10 +174,12 @@ CONTACT_LABELS = ('geometry-contact', 'hydrogen-bond-candidate', 'disulfide-cand
                   'water-contact', 'metal-contact', 'hetero-contact', 'interface-contact')
 
 
-def _select_structure(structure, *, format=None, max_atoms=None, model=None):
+def _select_structure(structure, *, format=None, max_atoms=None, model=None, connections=None):
     if isinstance(structure,str):
-        structure=parse_structure(structure,format='cif' if format is None else format,
-                                  max_atoms=20000 if max_atoms is None else max_atoms)
+        options={'format': 'cif' if format is None else format,
+                 'max_atoms': 20000 if max_atoms is None else max_atoms}
+        structure=(parse_structure(structure, **options) if connections is None
+                   else _parse_structure(structure, connections=connections, **options))
     elif format is not None or max_atoms is not None:
         raise ValueError('format and max_atoms require structure text')
     if model is not None:
@@ -296,18 +330,21 @@ def structure_analysis(structure, *, format=None, max_atoms=None, model=None, in
 
     Opt-in deposited connections require original text: unlike geometry, the
     canonical annotations contain non-coordinate PDB/mmCIF records. They are
-    untruncated and are not inferred bonds or geometry candidates. Parsed
+    untruncated and are not inferred bonds or geometry candidates. The
+    combined text path shares one source traversal and SHA-256. Parsed
     coordinates and contact caches do not survive this call.
     """
     if type(include_connections) is not bool:
         raise ValueError('include_connections must be a boolean')
     if include_connections and not isinstance(structure, str):
         raise ValueError('deposited connections require original structure text')
-    parsed = _select_structure(structure, format=format, max_atoms=max_atoms)
+    records = [] if include_connections else None
+    parsed = _select_structure(structure, format=format, max_atoms=max_atoms, connections=records)
     report = {'composition': element_composition(parsed, model=model),
               'geometry': geometry(parsed, model=model, **geometry_options)}
-    if include_connections:
-        report['connections'] = structure_connections(structure, format=parsed['format'])
+    if records is not None:
+        report['connections'] = _connection_report(records, format=parsed['format'],
+                                                   source_sha256=parsed['source_sha256'])
     return report
 
 
@@ -500,22 +537,11 @@ def structure_connections(text, *, format='cif'):
         raise ValueError('format must be cif or pdb')
     if not isinstance(text, str):
         raise TypeError('text must be a string')
-    records = []
-    counts = Counter()
     if format == 'pdb':
-        for number, line in enumerate(text.splitlines(), 1):
-            record = line[:6].strip()
-            if record not in ('SSBOND', 'LINK', 'CONECT'):
-                continue
-            records.append({'record': record, 'line': number, 'raw': line})
-            counts[record] += 1
+        records = [_pdb_connection(number, line, record)
+                   for number, line in enumerate(text.splitlines(), 1)
+                   if (record := line[:6].strip()) in _PDB_CONNECTIONS]
     else:
-        for row in _cif_rows(text, ('_struct_conn.', '_struct_conn_type.')):
-            first = next(iter(row))
-            category = first.split('.', 1)[0]
-            records.append({'record': category, 'fields': row})
-            counts[category] += 1
-    return {'schema': 'structure-deposited-connections/1', 'format': format,
-            'source_sha256': hashlib.sha256(text.encode()).hexdigest(),
-            'record_counts': dict(sorted(counts.items())), 'records': records,
-            'interpretation': 'deposited annotations only; not proof of bond chemistry or a geometry measurement'}
+        records = [_cif_connection(row) for row in _cif_rows(text, _CIF_CONNECTIONS)]
+    return _connection_report(records, format=format,
+                              source_sha256=hashlib.sha256(text.encode()).hexdigest())
