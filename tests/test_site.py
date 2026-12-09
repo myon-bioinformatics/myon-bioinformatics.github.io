@@ -256,7 +256,22 @@ def test_a_tools_card_shows_its_moving_sample_and_the_picture_opens_the_tool(tmp
     doors = {place['id']: place['label'] for place in PAGES.tools_places()}                                # 🚪 a row each, under the place's own emoji
     assert doors['worlds'] == '🪐 仮想・拡張エリア' and all(doors[name] == label for name, label in list(places.items())[1:])
     assert 'camera' not in doors and './tools/#camera' not in worlds
-    assert all(len(card["text"]) <= 70 and card["links"][0][0] == "開く →" for card in front.PORTAL)   # 📝 short; the first link opens it
+    assert all(len(card["text"]) <= 70 for card in front.PORTAL)                # 📝 short
+    assert all(len(tool["text"]) <= 70 for tool in front.portal_tools())
+    holders = [card for card in front.PORTAL if "with" in card]                 # 🗂 a card may hold tools: one card on the shelf, a #panel each
+    assert [(card["id"], [tool["id"] for tool in card["with"]]) for card in holders] == [
+        ("documents", ["rich-markdown", "html-import", "format-lab"]), ("chat", ["test-report"])]
+    for card in front.PORTAL:                                                   # 🔗 開く → its own #panel first, then each tool it holds, by name
+        own = [("開く →", f"./tools/#{card['id']}")] if "make" in card or "build" in card else []
+        named = [(f"{tool['title']} →", f"./tools/#{tool['id']}") for tool in card.get("with", ())]
+        assert card["links"][:len(own + named)] == own + named and (own or named), card["id"]
+    tools = front.portal_tools()                                                # 🧰 every tool once, whoever shows it; no card is a tool twice
+    assert len({tool["id"] for tool in tools}) == len(tools) == 15 and len(front.PORTAL) == 12
+    assert "documents" not in {tool["id"] for tool in tools} and not any("with" in tool for card in holders for tool in card["with"])
+    assert set(holders[0]["words"]) >= {"文書整形", "リッチMarkdown", "HTML文書取込", "形式変換・検証"} and "テスト結果" in holders[1]["words"]
+    assert holders[0]["from"] == ("markdown", "ascii_artist", "DRAgoWing", "PySaiyanWeBoo", "myon-bioinformatics")
+    rows = {place["id"]: place for place in PAGES.tools_places()}               # 🚪 a held tool is a place under its own name and text
+    assert rows["html-import"]["label"] == "📄 HTML文書取込" and rows["test-report"]["text"].startswith("JUnit") and "documents" not in rows
     titles = [card["title"] for card in front.PORTAL]                          # 🏷️ one name each: an emoji, then its words
     assert len(set(titles)) == len(titles) and all(re.fullmatch(r"\S+ \S.*", title) and not title[0].isalnum() for title in titles)
     everything = front.portal_cards(frozenset(f"tools/{key}" for key in ids))
@@ -532,7 +547,7 @@ def test_tools_built_from_other_repositories_never_404():
     """🧰 Every tool a card builds from another repository is a #panel of the one screen, never a page of its own: framed when it
     carries its own CSP (an app that owns its document), else joined; without a recording (tests, a failed clone) a ⏸ joined panel.
     A failed rebuild keeps what was there."""
-    for card in (card for card in PAGES._front_module().PORTAL if 'build' in card):   # 🧰 a card that says how another repository builds it
+    for card in (card for card in PAGES._front_module().portal_tools() if 'build' in card):   # 🧰 a tool that says how another repository builds it
         name, repository = card['id'], card['build']['repository']
         assert not (SITE / f'tools/{name}/index.html').exists(), name
         if name in MADE:                                      # built from a pinned checkout: no ⏸
@@ -1369,7 +1384,7 @@ def canonical_data_errors(profile: dict, projects: list, catalog: dict, registry
             seen_urls.add(endpoint)
         prefix = f'https://myon-bioinformatics.github.io/{name}/'
         # 🧰 a tool built here from this repository lives at its feature route (TOOL_SOURCES), not at the repository's name
-        built_here = tuple(f'https://myon-bioinformatics.github.io/tools/#{card["id"]}' for card in PAGES._front_module().PORTAL
+        built_here = tuple(f'https://myon-bioinformatics.github.io/tools/#{card["id"]}' for card in PAGES._front_module().portal_tools()
                            if card.get('build', {}).get('repository') == f'myon-bioinformatics/{name}')
         for service_name, service in group.items():
             if not isinstance(service, dict):

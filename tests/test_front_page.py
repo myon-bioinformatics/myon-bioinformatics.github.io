@@ -833,7 +833,7 @@ def test_every_tools_card_names_its_panel_and_nothing_lies_on_anything(site, bro
     for width, height in ((360, 640), (1280, 800)):
         context = browser.new_context(base_url=site[1], viewport={"width": width, "height": height})
         page = context.new_page()
-        for card in front.PORTAL:
+        for card in front.portal_tools():                                    # 🧰 every tool, also one a card holds
             page.goto(f"/tools/#{card['id']}")
             panel = page.locator(f"section[data-ui-view][id='{card['id']}']")
             expect(panel).to_be_visible()
