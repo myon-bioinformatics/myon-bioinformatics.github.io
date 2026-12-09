@@ -137,7 +137,7 @@ jobs:
           path: .test-deps/flow/ONTO
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
-        if: steps.plan.outputs.flow == 'true'
+        if: steps.plan.outputs.flow == 'true' || steps.plan.outputs.world == 'true'
         with:
           node-version: "26"
       - name: Checkout NagoyAction for operations map
@@ -294,8 +294,8 @@ jobs:
             tools/js_adopt.py
             tools/repo_cli.py
             vendor/cli_args.py
-      - name: Prepare Node for flow and world
-        if: needs.static.outputs.flow == 'true' || needs.static.outputs.world == 'true'
+      - name: Prepare Node for flow
+        if: needs.static.outputs.flow == 'true'
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version: '26'
@@ -321,10 +321,7 @@ jobs:
       - name: Check routed Image and Slide Studio file operations in Chromium
         if: needs.static.outputs.studio == 'true'
         run: python -m pytest tests/studio_routes_browser.py -q
-      # 🌍 scripts/world.py: Node 26 runs the world.js harnesses the Python tests hold; the browser contract walks every world.
-      - name: Check the world with Node 26
-        if: needs.static.outputs.world == 'true'
-        run: python -m pytest tests/test_world.py -q
+      # 🌍 The static plan runs the Node 26 world.js harnesses; Chromium walks every world here.
       - name: Check the world in Chromium
         if: needs.static.outputs.world == 'true'
         run: python tests/world_browser.py -v
