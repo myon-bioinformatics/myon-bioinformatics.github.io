@@ -50,3 +50,11 @@
 ```mathml
 <math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><mrow><mi>ℓ</mi><msup><mi>θ</mi><mo>″</mo></msup><mo>=</mo><mi>g</mi><mi>θ</mi><mo>−</mo><mi>a</mi><mo>(</mo><mi>t</mi><mo>)</mo><mo>;</mo><msub><mi>θ</mi><mn>1</mn></msub><mo>=</mo><mfrac><msub><mi>θ</mi><mn>0</mn></msub><mn>2</mn></mfrac></mrow></math>
 ```
+
+## FFSS 離散積分・面積則の確認（`fluidlib/inverted_pendulum.py`）
+
+| 条件 | 終端角度 θ | 終端台車速度 v | 意味 |
+| --- | --- | --- | --- |
+| `θ1 = θ0 / 2` | `0` | `0` | 加速度面積の正負が相殺し同時停止 |
+| `θ1 = θ0` | `0` | `< 0` | 棒は立つが台車が左へ動き続ける |
+
