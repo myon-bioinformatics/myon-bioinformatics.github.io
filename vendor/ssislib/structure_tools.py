@@ -96,7 +96,31 @@ def _cif_rows(text, categories=('_atom_site.',)):
             raise ValueError('CIF save/global frames unsupported')
 
 
+_PDB_CONNECTIONS = ('SSBOND', 'LINK', 'CONECT')
+_CIF_CONNECTIONS = ('_struct_conn.', '_struct_conn_type.')
+
+
+def _pdb_connection(number, line, record):
+    return {'record': record, 'line': number, 'raw': line}
+
+
+def _cif_connection(row):
+    return {'record': next(iter(row)).split('.', 1)[0], 'fields': row}
+
+
+def _connection_report(records, *, format, source_sha256):
+    return {'schema': 'structure-deposited-connections/1', 'format': format,
+            'source_sha256': source_sha256,
+            'record_counts': dict(sorted(Counter(record['record'] for record in records).items())),
+            'records': records,
+            'interpretation': 'deposited annotations only; not proof of bond chemistry or a geometry measurement'}
+
+
 def parse_structure(text, *, format='cif', max_atoms=20000):
+    return _parse_structure(text, format=format, max_atoms=max_atoms)
+
+
+def _parse_structure(text, *, format, max_atoms, connections=None):
     integer(max_atoms,'max_atoms',1)
     if format not in ('cif','pdb'): raise ValueError('format must be cif or pdb')
     atoms=[]
@@ -111,7 +135,11 @@ def parse_structure(text, *, format='cif', max_atoms=20000):
             if line.startswith('MODEL '):
                 model=line[10:14].strip()
                 if not model: raise ValueError('empty MODEL number')
-            if line[:6].strip() not in ('ATOM','HETATM'): continue
+            record=line[:6].strip()
+            if record not in ('ATOM','HETATM'):
+                if connections is not None and record in _PDB_CONNECTIONS:
+                    connections.append(_pdb_connection(number, line, record))
+                continue
             try:
                 if len(line)<54: raise ValueError('short atom line')
                 element=line[76:78].strip().upper()
@@ -121,7 +149,11 @@ def parse_structure(text, *, format='cif', max_atoms=20000):
                          float(line[30:38]),float(line[38:46]),float(line[46:54]),line.startswith('HETATM')))
             except ValueError as error: raise ValueError(f'PDB line {number}: {error}') from None
     else:
-        for row in _cif_rows(text):
+        categories=('_atom_site.',) + (_CIF_CONNECTIONS if connections is not None else ())
+        for row in _cif_rows(text, categories):
+            if connections is not None and not next(iter(row)).startswith('_atom_site.'):
+                connections.append(_cif_connection(row))
+                continue
             def get(*names,default=None):
                 for name in names:
                     value=row.get('_atom_site.'+name)
@@ -139,13 +171,58 @@ def parse_structure(text, *, format='cif', max_atoms=20000):
 
 
 CONTACT_LABELS = ('geometry-contact', 'hydrogen-bond-candidate', 'disulfide-candidate', 'salt-bridge-candidate',
-                  'water-contact', 'metal-contact', 'hetero-contact', 'interface-contact')
+                  'ionic-contact-candidate', 'phosphate-contact-candidate', 'water-contact', 'metal-contact',
+                  'metal-coordination-candidate', 'rna-wc-edge-candidate', 'rna-wobble-edge-candidate',
+                  'hetero-contact', 'interface-contact')
+
+# Charge-site signs, not atomic partial charges or a protonation calculation.
+_RESIDUE_CHARGE_SITES = {('LYS','NZ','N'):1, ('ARG','NE','N'):1, ('ARG','NH1','N'):1,
+                         ('ARG','NH2','N'):1, ('ASP','OD1','O'):-1, ('ASP','OD2','O'):-1,
+                         ('GLU','OE1','O'):-1, ('GLU','OE2','O'):-1}
+# Canonical DNA/RNA component IDs; only nonbridging phosphate O sites.
+_NUCLEOTIDES = frozenset(('DA','DC','DG','DT','DI','A','C','G','U','I'))
+_PHOSPHATE_O = frozenset(('OP1','OP2','O1P','O2P'))
+# RCSB CCD monatomic component identities, including ZN and MN (nominal +2).
+_MONATOMIC_IONS = {'NA':1, 'K':1, 'MG':2, 'CA':2, 'ZN':2, 'MN':2, 'CL':-1}
+_METALS = frozenset(('ZN','FE','MG','MN','CA','CU','CO','NI','NA','K'))
+
+# Canonical RNA A-U/G-C and G-U wobble heavy-atom contact patterns.
+# https://rna.bgsu.edu/rna3dhub/pages/interactions
+# These are atom-pair screens, not Leontis-Westhof base-pair assignments.
+_RNA_EDGE_PARTNERS = defaultdict(dict)
+for _label, _pairs in (
+    ('rna-wc-edge-candidate', ((('A','N6'),('U','O4')), (('A','N1'),('U','N3')),
+                               (('G','O6'),('C','N4')), (('G','N1'),('C','N3')),
+                               (('G','N2'),('C','O2')))),
+    ('rna-wobble-edge-candidate', ((('G','O6'),('U','N3')), (('G','N1'),('U','O2')))),
+):
+    for _left, _right in _pairs:
+        _RNA_EDGE_PARTNERS[_left][_right] = _label
+        _RNA_EDGE_PARTNERS[_right][_left] = _label
 
 
-def _select_structure(structure, *, format=None, max_atoms=None, model=None):
+def _charge_site(atom):
+    """Return (charge-site proxy, kind), not a physical partial charge."""
+    charge = _RESIDUE_CHARGE_SITES.get((atom.residue,atom.name,atom.element))
+    if charge is not None:
+        return charge,'residue'
+    if (not atom.hetero and atom.residue in _NUCLEOTIDES and
+            atom.element=='O' and atom.name in _PHOSPHATE_O):
+        # Each oxygen marks a negative site; these signs must never be summed.
+        return -1,'phosphate'
+    if atom.hetero and atom.residue==atom.name==atom.element:
+        charge = _MONATOMIC_IONS.get(atom.element)
+        if charge is not None:
+            return charge,'ion'
+    return None
+
+
+def _select_structure(structure, *, format=None, max_atoms=None, model=None, connections=None):
     if isinstance(structure,str):
-        structure=parse_structure(structure,format='cif' if format is None else format,
-                                  max_atoms=20000 if max_atoms is None else max_atoms)
+        options={'format': 'cif' if format is None else format,
+                 'max_atoms': 20000 if max_atoms is None else max_atoms}
+        structure=(parse_structure(structure, **options) if connections is None
+                   else _parse_structure(structure, connections=connections, **options))
     elif format is not None or max_atoms is not None:
         raise ValueError('format and max_atoms require structure text')
     if model is not None:
@@ -178,6 +255,12 @@ def geometry(structure, *, cutoff=4.0, top=100, max_contacts=100000, distance_bi
     ``contact_types``, interfaces and histogram still cover every contact. ``bin_index`` (with ``distance_bin``) lists only
     the contacts histogram bin ``bin_index`` counts, so ``listed_contacts == counts[bin_index]`` (when ``labels`` is unset).
     Accept source text (PDB/mmCIF) or already parsed coordinates; ``model`` selects one coordinate model.
+    Salt bridges use standard residue charge-site proxies within 4 Å. Ionic contacts use the same
+    distance limit with a recognized monatomic ion or canonical nucleic-acid phosphate site.
+    Phosphate contacts are a separately filterable subset of those ionic contacts. Metal coordination candidates
+    are metal-to-N/O/S distances in (0,3] Å, not established coordination or oxidation states.
+    RNA edge candidates require complementary canonical RNA atom sites at 2.4–3.5 Å.
+    They identify individual heavy-atom contacts only, without base-plane or H-angle validation.
     """
     structure = _select_structure(structure, format=format, max_atoms=max_atoms, model=model)
     if isinstance(cutoff,bool) or not isinstance(cutoff,(int,float)) or not math.isfinite(cutoff) or not 0<cutoff<=20:
@@ -198,20 +281,23 @@ def geometry(structure, *, cutoff=4.0, top=100, max_contacts=100000, distance_bi
             raise ValueError('labels must be a non-empty subset of: ' + ', '.join(CONTACT_LABELS))
     atoms=structure['atoms'];cells=defaultdict(list)
     closest=[];contact_count=listed_count=0;types=Counter();interfaces=Counter();residue_pairs=set()
-    by_residue=defaultdict(list)
-    for atom in atoms:
-        by_residue[atom.residue_key].append(atom)
+    hydrogens=defaultdict(list);charge_sites={};metal_sites=set();rna_sites={}
+    for index,atom in enumerate(atoms):
+        if atom.element=='H':
+            hydrogens[atom.residue_key].append(atom)
+        site=_charge_site(atom)
+        if site is not None: charge_sites[index]=site
+        if atom.element in _METALS: metal_sites.add(index)
+        rna_site=(atom.residue,atom.name)
+        if not atom.hetero and rna_site in _RNA_EDGE_PARTNERS and atom.element==atom.name[:1]:
+            rna_sites[index]=rna_site
     def distance(a,b): return math.dist((a.x,a.y,a.z),(b.x,b.y,b.z))
-    def charged(a):
-        if (a.residue=='LYS' and a.name=='NZ') or (a.residue=='ARG' and a.name in ('NE','NH1','NH2')): return 1
-        if (a.residue=='ASP' and a.name in ('OD1','OD2')) or (a.residue=='GLU' and a.name in ('OE1','OE2')): return -1
-        return 0
     def hydrogen_angle(donor,acceptor):
         # Deliberately narrow typing: explicit H on N/O, oxygen acceptors only.
         if donor.element not in ('N','O') or acceptor.element!='O': return None
         angles=[]
-        for hydrogen in by_residue[donor.residue_key]:
-            if hydrogen.element!='H' or (hydrogen.altloc and donor.altloc and hydrogen.altloc!=donor.altloc): continue
+        for hydrogen in hydrogens.get(donor.residue_key,()):
+            if hydrogen.altloc and donor.altloc and hydrogen.altloc!=donor.altloc: continue
             if hydrogen.altloc and acceptor.altloc and hydrogen.altloc!=acceptor.altloc: continue
             dh=distance(donor,hydrogen);ha=distance(hydrogen,acceptor)
             if not 0.5<=dh<=1.3 or not 0<ha<=2.5: continue
@@ -224,6 +310,8 @@ def geometry(structure, *, cutoff=4.0, top=100, max_contacts=100000, distance_bi
     # for every atom. Keep itertools.product order: it defines contact tie order.
     offsets=tuple(itertools.product((-1,0,1),repeat=3))
     for i,a in enumerate(atoms):
+        site_a=charge_sites.get(i);metal_a=i in metal_sites
+        rna_partners=_RNA_EDGE_PARTNERS.get(rna_sites.get(i))
         cx,cy,cz=(math.floor(v/cutoff) for v in (a.x,a.y,a.z))
         for dx,dy,dz in offsets:
             for j in cells.get((a.model,cx+dx,cy+dy,cz+dz),()):
@@ -234,12 +322,28 @@ def geometry(structure, *, cutoff=4.0, top=100, max_contacts=100000, distance_bi
                 if contact_count>=max_contacts: raise ValueError('contact limit exceeded; narrow cutoff/input')
                 contact_count+=1
                 labels=['geometry-contact']
-                angles=[angle for angle in (hydrogen_angle(a,b),hydrogen_angle(b,a)) if angle is not None] if d<=3.5 else []
+                angles=[angle for angle in (hydrogen_angle(a,b),hydrogen_angle(b,a)) if angle is not None] if hydrogens and d<=3.5 else []
                 if angles: labels.append('hydrogen-bond-candidate')
+                if rna_partners and 2.4<=d<=3.5:
+                    rna_label=rna_partners.get(rna_sites.get(j))
+                    if rna_label is not None: labels.append(rna_label)
                 if a.name==b.name=='SG' and a.residue==b.residue=='CYS' and 1.8<=d<=2.3: labels.append('disulfide-candidate')
-                if charged(a)*charged(b)==-1 and d<=4.0: labels.append('salt-bridge-candidate')
+                if site_a is not None and d<=4.0:
+                    site_b=charge_sites.get(j)
+                    if site_b is not None and site_a[0]*site_b[0]<0:
+                        if site_a[1]==site_b[1]=='residue':
+                            labels.append('salt-bridge-candidate')
+                        elif d>0:
+                            labels.append('ionic-contact-candidate')
+                            if 'phosphate' in (site_a[1],site_b[1]):
+                                labels.append('phosphate-contact-candidate')
                 if a.residue in ('HOH','WAT') or b.residue in ('HOH','WAT'): labels.append('water-contact')
-                if a.element in ('ZN','FE','MG','MN','CA','CU','CO','NI') or b.element in ('ZN','FE','MG','MN','CA','CU','CO','NI'): labels.append('metal-contact')
+                metal_b=j in metal_sites
+                if metal_a or metal_b:
+                    labels.append('metal-contact')
+                    if 0<d<=3.0 and ((metal_a and b.element in ('N','O','S')) or
+                                     (metal_b and a.element in ('N','O','S'))):
+                        labels.append('metal-coordination-candidate')
                 if a.hetero or b.hetero: labels.append('hetero-contact')
                 if a.chain!=b.chain:
                     labels.append('interface-contact');interfaces[tuple(sorted((a.chain,b.chain)))]+=1
@@ -279,7 +383,10 @@ def geometry(structure, *, cutoff=4.0, top=100, max_contacts=100000, distance_bi
             'interfaces':[{'chains':list(pair),'contacts':count} for pair,count in sorted(interfaces.items())],
             'alternate_location_atoms':sum(bool(a.altloc) for a in atoms),
             'missing_coordinates':'not inferred from absent records',
-            'interpretation':'geometry-based candidates only; hydrogen subset uses explicit H on N/O and oxygen acceptors; no proven bonds'}
+            'interpretation':'geometry-based candidates only; hydrogen subset uses explicit H on N/O and oxygen acceptors; '
+                             'ionic candidates use nominal CCD ions, standard residue and nucleotide phosphate charge-site proxies; '
+                             'metal coordination uses N/O/S proximity; RNA edge labels use canonical heavy-atom pairs; '
+                             'no proven bonds or assigned base-pair orientations'}
     if counts is not None:
         report['distance_histogram']={'bin_angstrom':distance_bin,'counts':counts,'scope':'every contact within cutoff, before top'}
     if wanted is not None or bin_index is not None:
@@ -296,18 +403,21 @@ def structure_analysis(structure, *, format=None, max_atoms=None, model=None, in
 
     Opt-in deposited connections require original text: unlike geometry, the
     canonical annotations contain non-coordinate PDB/mmCIF records. They are
-    untruncated and are not inferred bonds or geometry candidates. Parsed
+    untruncated and are not inferred bonds or geometry candidates. The
+    combined text path shares one source traversal and SHA-256. Parsed
     coordinates and contact caches do not survive this call.
     """
     if type(include_connections) is not bool:
         raise ValueError('include_connections must be a boolean')
     if include_connections and not isinstance(structure, str):
         raise ValueError('deposited connections require original structure text')
-    parsed = _select_structure(structure, format=format, max_atoms=max_atoms)
+    records = [] if include_connections else None
+    parsed = _select_structure(structure, format=format, max_atoms=max_atoms, connections=records)
     report = {'composition': element_composition(parsed, model=model),
               'geometry': geometry(parsed, model=model, **geometry_options)}
-    if include_connections:
-        report['connections'] = structure_connections(structure, format=parsed['format'])
+    if records is not None:
+        report['connections'] = _connection_report(records, format=parsed['format'],
+                                                   source_sha256=parsed['source_sha256'])
     return report
 
 
@@ -500,22 +610,11 @@ def structure_connections(text, *, format='cif'):
         raise ValueError('format must be cif or pdb')
     if not isinstance(text, str):
         raise TypeError('text must be a string')
-    records = []
-    counts = Counter()
     if format == 'pdb':
-        for number, line in enumerate(text.splitlines(), 1):
-            record = line[:6].strip()
-            if record not in ('SSBOND', 'LINK', 'CONECT'):
-                continue
-            records.append({'record': record, 'line': number, 'raw': line})
-            counts[record] += 1
+        records = [_pdb_connection(number, line, record)
+                   for number, line in enumerate(text.splitlines(), 1)
+                   if (record := line[:6].strip()) in _PDB_CONNECTIONS]
     else:
-        for row in _cif_rows(text, ('_struct_conn.', '_struct_conn_type.')):
-            first = next(iter(row))
-            category = first.split('.', 1)[0]
-            records.append({'record': category, 'fields': row})
-            counts[category] += 1
-    return {'schema': 'structure-deposited-connections/1', 'format': format,
-            'source_sha256': hashlib.sha256(text.encode()).hexdigest(),
-            'record_counts': dict(sorted(counts.items())), 'records': records,
-            'interpretation': 'deposited annotations only; not proof of bond chemistry or a geometry measurement'}
+        records = [_cif_connection(row) for row in _cif_rows(text, _CIF_CONNECTIONS)]
+    return _connection_report(records, format=format,
+                              source_sha256=hashlib.sha256(text.encode()).hexdigest())

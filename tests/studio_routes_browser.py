@@ -846,6 +846,47 @@ def test_molecule_viewer_loads_3dmol_on_demand_and_turns_the_atoms(molecule_chro
         expect(page.locator("#molecule-source-elements")).to_contain_text("C 2（40.00%）")
         expect(page.locator("#molecule-source-elements")).to_contain_text("Zn 1（20.00%）")
         expect(page.locator("#molecule-element-total")).to_contain_text("表示モデル · 3 原子")
+        # Use a synthetic RNA/ion fixture: exercise only the existing renderer and
+        # Worker calls, not a consumer-side chemistry implementation.
+        rna = (b"HETATM    1   MG  MG A   1       0.000   0.000   0.000  1.00  0.00          MG  \n"
+               b"ATOM      2  OP1   G A   2       2.200   0.000   0.000  1.00  0.00           O  \n"
+               b"ATOM      3   N6   A A   3      10.000   0.000   0.000  1.00  0.00           N  \n"
+               b"ATOM      4   O4   U A   4      12.900   0.000   0.000  1.00  0.00           O  \n"
+               b"ATOM      5   N1   G A   5      20.000   0.000   0.000  1.00  0.00           N  \n"
+               b"ATOM      6   O2   U A   6      22.900   0.000   0.000  1.00  0.00           O  \n"
+               b"END\n")
+        page.locator("#molecule-file").set_input_files(files=[{"name": "rna-interactions.pdb", "mimeType": "chemical/x-pdb", "buffer": rna}])
+        expect(status).to_contain_text("rna-interactions.pdb")
+        page.locator("#molecule-measure").click()
+        expect(measured).to_contain_text("📏 3 接触（≤ 4 Å）", timeout=180000)
+        expect(view).to_have_attribute("data-links", "3")
+        expect(page.locator("#molecule-candidate-list li")).to_have_count(3)
+        expect(page.locator("#molecule-other-contact-list li")).to_have_count(0)
+        expect(page.locator("#molecule-deposited-count")).to_contain_text("原本に接続注釈の記録なし")
+        expect(figures).to_have_count(2)
+        for key, title, color in (
+                ("phosphate-contact-candidate", "⚡ リン酸基", "#0e7490"),
+                ("ionic-contact-candidate", "⚡ イオン性", "#c2410c"),
+                ("metal-coordination-candidate", "🧲 金属配位", "#6d28d9"),
+                ("rna-wc-edge-candidate", "🧬 WC型接触", "#2563eb"),
+                ("rna-wobble-edge-candidate", "🧬 G–U型接触", "#be185d"),
+        ):
+            mark = page.locator(f'#molecule-figures rect.point[aria-label="{title}"]')
+            expect(mark).to_have_count(1)
+            assert color in figures.nth(1).inner_html()
+            press(mark)
+            expect(picked).to_have_text(f"🎯 {title} · 1 接触 · ⚛️ 2 原子")
+            expect(view).to_have_attribute("data-glow", "2")
+            expect(page.locator("#molecule-candidate-list li")).to_have_count(1)
+            expect(page.locator("#molecule-candidate-list li").first).to_contain_text(title)
+            expect(page.locator("#molecule-candidate-list li").first).to_contain_text("未確定")
+            assert page.evaluate("window.moleculeOptions.at(-1).labels") == [key]
+            press(mark)
+            expect(picked).to_have_text("")
+        for scheme in ("light", "dark"):
+            page.emulate_media(color_scheme=scheme)
+            assert page.evaluate("document.documentElement.scrollWidth === document.documentElement.clientWidth")
+            assert all(figures.nth(i).bounding_box()["width"] <= width for i in range(2))
         assert len(modules) == 1 and not errors, (modules, errors)
 
 

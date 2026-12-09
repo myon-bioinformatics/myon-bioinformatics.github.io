@@ -120,15 +120,10 @@ def source_samples(name):
 
 def analyze(samples, *, rate=RATE):
     channels, nframes = samples, len(samples[0])
-    peak = signal.peak_amplitude(channels)
-    rms = signal.rms_amplitude(channels)
     return {
         "dominant_frequency_hz": signal.dominant_frequency(channels, rate=rate),
         "nframes": nframes,
-        "peak_amplitude": peak,
-        "peak_dbfs": signal.peak_dbfs(channels),
-        "rms_amplitude": rms,
-        "rms_dbfs": signal.rms_dbfs(channels),
+        **signal.amplitude_levels(channels),
         "silence": signal.detect_silence(channels, rate=rate, **SILENCE_OPTIONS),
         "spectrum_y": signal.compact_spectrum(channels, rate=rate, n_fft=SPECTRUM_NFFT,
                                              floor=SPECTRUM_Y_FLOOR, threshold=SPECTRUM_THRESHOLD),
