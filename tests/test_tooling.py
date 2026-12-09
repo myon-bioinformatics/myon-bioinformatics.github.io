@@ -328,6 +328,9 @@ def test_molecule_measure_runs_the_shipped_bundle_as_the_page_does(tmp_path):
 sys.path.insert(0, sys.argv[1])
 from makimono_pyodide import invoke_json
 labels = json.loads(sys.argv[4])
+from ssislib.structure_tools import CONTACT_LABELS
+assert len(labels) == len(CONTACT_LABELS)
+assert {key for key, _, _ in labels} == set(CONTACT_LABELS)
 analysis = json.loads(invoke_json('ssislib.structure_tools', 'structure_analysis', json.dumps({
     'args': [sys.argv[2]], 'kwargs': {'format': sys.argv[3], 'distance_bin': 0.1,
                                      'labels': [key for key, _, color in labels if color],
@@ -428,6 +431,29 @@ for kwargs in ({'bin_index':30},{'bin_index':30,'labels':['salt-bridge-candidate
     assert [[atom[axis] for axis in 'xyz'] for atom in later['atom_references'].values()] == [
         [3010.0, 1.25, 2.5], [3013.05, 1.25, 2.5]]
     assert {atom['model'] for atom in later['atom_references'].values()} == {'1'}
+
+    # Synthetic independent pairs: the canonical SSIS labels and DRAgoWing colors
+    # must all be present; no chemistry is inferred by the consumer.
+    rna = ("HETATM    1   MG  MG A   1       0.000   0.000   0.000  1.00  0.00          MG  \n"
+           "ATOM      2  OP1   G A   2       2.200   0.000   0.000  1.00  0.00           O  \n"
+           "ATOM      3   N6   A A   3      10.000   0.000   0.000  1.00  0.00           N  \n"
+           "ATOM      4   O4   U A   4      12.900   0.000   0.000  1.00  0.00           O  \n"
+           "ATOM      5   N1   G A   5      20.000   0.000   0.000  1.00  0.00           N  \n"
+           "ATOM      6   O2   U A   6      22.900   0.000   0.000  1.00  0.00           O  \n"
+           "END\n")
+    done = run(rna, 'pdb', 22, 29)
+    assert done.returncode == 0, done.stderr
+    doc = json.loads(done.stdout)
+    report = doc['report']
+    assert report['contact_count'] == report['listed_contacts'] == len(report['contacts']) == 3
+    assert report['source_sha256'] == doc['connections']['source_sha256'] == hashlib.sha256(rna.encode()).hexdigest()
+    assert doc['connections']['records'] == []
+    for key, label, color in assets.MOLECULE_LABELS:
+        if key in ("phosphate-contact-candidate", "ionic-contact-candidate", "metal-coordination-candidate", "rna-wc-edge-candidate", "rna-wobble-edge-candidate"):
+            assert report['contact_types'][key] == 1
+            assert label in doc['figures'][1] and color in doc['figures'][1]
+    assert [hit['listed_contacts'] for hit in doc['bins']] == [1, 2]
+    assert [len(hit['atom_references']) for hit in doc['bins']] == [2, 4]
 
     for text, fmt, message in ((pdb, 'xyz', 'format must be cif or pdb'), (pdb.replace('C  \n', '   \n', 1), 'pdb', 'explicit element')):
         failed = run(text, fmt)
