@@ -204,19 +204,11 @@ def _capture_site_screenshots(url: str, desktop: str, mobile: str) -> None:
 
 
 def _cmd_capture_stagehand_screenshots(_args: argparse.Namespace) -> int:
-    proc = subprocess.Popen(
-        [sys.executable, "-m", "http.server", "8000", "--directory", ".generated-site"],
-        cwd=ROOT,
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.DEVNULL,
-    )
-    try:
-        url = "http://127.0.0.1:8000/index.html"
+    btk = _cli_args.load_vendored("portfolio_ci_btk", ROOT / ".test-deps/btk-server/btk.py")
+    with btk.serve_static(ROOT / ".generated-site", port=8000) as origin:
+        url = origin + "/index.html"
         _wait_for_site(url)
         _capture_site_screenshots(url, "github-io-desktop-1440x900.png", "github-io-mobile-390x844.png")
-    finally:
-        proc.terminate()
-        proc.wait(timeout=10)
     return 0
 
 
@@ -352,11 +344,6 @@ def cmd_pages_evidence_meta(_args: argparse.Namespace) -> int:
     return 0
 
 
-def cmd_pages_artifact_name(_args: argparse.Namespace) -> int:
-    _append_file("GITHUB_OUTPUT", f"name=github-pages-{os.environ['GITHUB_RUN_ATTEMPT']}\n")
-    return 0
-
-
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
@@ -380,7 +367,6 @@ def build_parser() -> argparse.ArgumentParser:
         ("pages-listen-panel", cmd_pages_listen_panel, "Exercise listen panel in Chromium."),
         ("pages-screenshots", cmd_pages_screenshots, "Capture latest desktop and mobile screenshots."),
         ("pages-evidence-meta", cmd_pages_evidence_meta, "Write _site/evidence/latest/meta.json."),
-        ("pages-artifact-name", cmd_pages_artifact_name, "Write Pages artifact name to GITHUB_OUTPUT."),
     ):
         sub.add_parser(name, help=h).set_defaults(func=fn)
     pflow = sub.add_parser("pages-verify-flow", help="Verify recorded flow inputs via pytest.")

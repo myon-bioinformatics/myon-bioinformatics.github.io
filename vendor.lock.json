@@ -13,8 +13,8 @@
     {
       "repository": "myon-bioinformatics/MAKIMONO",
       "ref": "main",
-      "commit": "fcbabd06a3aff4f2294574fbebcccfbbe8442e6e",
-      "source": "src/makimono/adapters/html_snapshot.py",
+      "commit": "01fb1112cee11bdad0d75ebc1a8e29901d0ea1d1",
+      "source": "makimonolib/adapters/html_snapshot.py",
       "destination": "tools/vendor/lab/html_snapshot.py",
       "blob_sha": "8ea89374903b4dfd4eda12a88ed40afc96253187",
       "sha256": "024067808c11363321fccd71c46fec766a6cfe99315716e744ecb935c8a18c42"
@@ -121,11 +121,11 @@
     {
       "repository": "myon-bioinformatics/SciSeqInfSuites",
       "ref": "main",
-      "commit": "5f634fce93545970c5eb0be1b6cae41a680e5d82",
+      "commit": "a08b338609c2ee8ea337006349622c4e89c98747",
       "source": "ssislib/structure_tools.py",
       "destination": "vendor/ssislib/structure_tools.py",
-      "blob_sha": "116b9ef89241847dbf6b59a65d2cf547db2c72ae",
-      "sha256": "3fc5b98a36bf8e600cddd3a773274d02866809564aa812fb96329a16b7cbe2b7"
+      "blob_sha": "b64b93a2f3ae7097d3519a2473ed762a463a8052",
+      "sha256": "14a67a645dd1ade8223bcc9d5f81c8bb20b992f4903b6bb71e5d588ee241ec7f"
     },
     {
       "repository": "myon-bioinformatics/SciSeqInfSuites",
@@ -184,17 +184,17 @@
     {
       "repository": "myon-bioinformatics/MAKIMONO",
       "ref": "main",
-      "commit": "fcbabd06a3aff4f2294574fbebcccfbbe8442e6e",
-      "source": "src/makimono/mcp_inprocess.py",
+      "commit": "9d926150beb0f421629a165ca06d0315a18a103c",
+      "source": "makimonolib/mcp_inprocess.py",
       "destination": "tools/vendor/lab/mcp_inprocess.py",
-      "blob_sha": "939eaca2afab70b27feb443703853f9e1105cd67",
-      "sha256": "9990517e655ce48687bec37c6dca88c5456253424e3dd93bfa00d4e27eb29833"
+      "blob_sha": "873609462e880bb4ae46ce4c472d2bfefc5396e7",
+      "sha256": "aa3dbbe9f8aefbefbf85a953caee2e2acf9b61e25e41c21877cb295d3df904e6"
     },
     {
       "repository": "myon-bioinformatics/MAKIMONO",
       "ref": "main",
-      "commit": "fcbabd06a3aff4f2294574fbebcccfbbe8442e6e",
-      "source": "src/makimono/wave_lab.py",
+      "commit": "01fb1112cee11bdad0d75ebc1a8e29901d0ea1d1",
+      "source": "makimonolib/wave_lab.py",
       "destination": "tools/vendor/lab/wave_lab.py",
       "blob_sha": "0ef08da03a89989763ecb0d8a0cdd5d01f69644e",
       "sha256": "cc53521846203dba43ee6db5f9590b7470127960367e65fe61038f0d299598c3"
@@ -202,8 +202,8 @@
     {
       "repository": "myon-bioinformatics/MAKIMONO",
       "ref": "main",
-      "commit": "11e235432428152536a97af83e3835b0e75d034f",
-      "source": "src/makimono/browser_entry.py",
+      "commit": "01fb1112cee11bdad0d75ebc1a8e29901d0ea1d1",
+      "source": "makimonolib/browser_entry.py",
       "destination": "vendor/browser_entry.py",
       "blob_sha": "c30c549bac433cea6e6dee75e8bdf88db344c169",
       "sha256": "ec251ba578d421a2f964c7816677bbbe7eee6917d4441581edf4e34f74cb1ebb"

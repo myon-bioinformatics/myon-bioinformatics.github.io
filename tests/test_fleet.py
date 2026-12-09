@@ -138,7 +138,10 @@ def test_pages_browser_modules_use_one_nagoyaction_pipeline():
     assert "ref: dad5a12c45111c2682aedd03b8ea48929dc374e1" in job
     assert 'pipelines/pages-browser-modules.toml' in (ROOT / ".github/workflows/pages.yml").read_text(encoding="utf-8")
     from scripts import ci_checks
-    for command in ("pages-build-document-modules", "pages-build-composition-studio", "pages-build-scientific-modules"):
+    assert job.count("format('github-pages-{0}', github.run_attempt)") == 2
+    assert "pages-artifact.outputs" not in job and "id: pages-artifact" not in job
+    assert "artifact_name: ${{ needs.build.outputs.pages_artifact }}" in fleet.workflow_job(ROOT, "deploy", "pages.yml")
+    for command in ("pages-build-document-modules", "pages-build-composition-studio", "pages-build-scientific-modules", "pages-artifact-name"):
         with unittest.TestCase().assertRaises(SystemExit):
             ci_checks.build_parser().parse_args([command])
 
@@ -254,8 +257,12 @@ def test_screenshot_lanes_share_capture_policy(tmp_path):
     stagehand = checks["_cmd_capture_stagehand_screenshots"]
     pages = checks["cmd_pages_screenshots"]
     assert pages.__globals__ is stagehand.__globals__
-    run, wait, proc = MagicMock(), MagicMock(), MagicMock()
-    url = "http://127.0.0.1:8000/index.html"
+    run, wait, btk = MagicMock(), MagicMock(), MagicMock()
+    origin = "http://127.0.0.1:8000"
+    server = btk.serve_static.return_value
+    server.__enter__.return_value = origin
+    server.__exit__.return_value = False
+    url = origin + "/index.html"
     def expected(desktop, mobile):
         return [
             call(["npx", "playwright", "screenshot", "--browser=chromium",
@@ -263,16 +270,28 @@ def test_screenshot_lanes_share_capture_policy(tmp_path):
             for viewport, output in (("1440,900", desktop), ("390,844", mobile))
         ]
     with patch.dict(stagehand.__globals__, {"ROOT": tmp_path, "_run": run, "_wait_for_site": wait}), \
-         patch.object(checks["subprocess"], "Popen", return_value=proc):
+         patch.object(checks["_cli_args"], "load_vendored", return_value=btk) as load:
         assert stagehand(None) == 0
+        load.assert_called_once_with("portfolio_ci_btk", tmp_path / ".test-deps/btk-server/btk.py")
+        btk.serve_static.assert_called_once_with(tmp_path / ".generated-site", port=8000)
         wait.assert_called_once_with(url)
         assert run.call_args_list == expected("github-io-desktop-1440x900.png", "github-io-mobile-390x844.png")
-        proc.terminate.assert_called_once_with()
-        proc.wait.assert_called_once_with(timeout=10)
+        server.__exit__.assert_called_once_with(None, None, None)
+        run.reset_mock()
+        wait.side_effect = RuntimeError("not ready")
+        with unittest.TestCase().assertRaisesRegex(RuntimeError, "not ready"):
+            stagehand(None)
+        run.assert_not_called()
+        assert server.__exit__.call_count == 2
+        wait.side_effect = None
         run.reset_mock()
         assert pages(None) == 0
         assert run.call_args_list == expected("_site/evidence/latest/desktop.png", "_site/evidence/latest/mobile.png")
         assert (tmp_path / "_site/evidence/latest").is_dir()
+    job = fleet.workflow_job(ROOT, "screenshots", "stagehand-v4-reference.yml")
+    assert "ref: 1af2a9bb099f07c71e02d6865feb8d7a40283198" in job
+    assert "sparse-checkout: /btk.py" in job
+    assert "path: .test-deps/btk-server" in job
 
 
 class SharedCLIProviderTests(unittest.TestCase):
