@@ -13,6 +13,7 @@ import importlib.util
 import json
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -29,8 +30,6 @@ CSS = """
 #rich-markdown-document h2{margin-top:2rem}
 #rich-markdown-document table{width:100%;border-collapse:collapse;table-layout:fixed}
 #rich-markdown-document th,#rich-markdown-document td{padding:8px;text-align:left;vertical-align:top;border:1px solid var(--ui-border)}
-#rich-markdown-document .dragowing-figure{max-width:100%;margin:16px 0;overflow-x:auto;border:1px solid var(--ui-border);border-radius:8px}
-#rich-markdown-document .dragowing-figure img{display:block;max-width:none!important}
 #rich-markdown-document .rich-markdown-math-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
 #rich-markdown-document .rich-markdown-math-grid>.ui-card{min-width:0;margin:0;display:grid;grid-template-rows:auto 1fr auto;gap:.75rem}
 #rich-markdown-document .rich-markdown-math-grid>.ui-card>h3,#rich-markdown-document .rich-markdown-math-grid>.ui-card>p{margin:0}
@@ -197,47 +196,92 @@ def summoned():
     package = lab / "makimonolib"
     if not all(path.is_file() for path in (shiki, temml, receipt, package / "esm.py")):
         return {}
-    if "makimonolib" not in sys.modules:                    # the checkout's package, by path: nothing is installed
-        spec = importlib.util.spec_from_file_location("makimonolib", package / "__init__.py",
-                                                      submodule_search_locations=[str(package)])
-        sys.modules["makimonolib"] = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(sys.modules["makimonolib"])
-    call_node = importlib.import_module("makimonolib.esm").call_node
-    entry = _module("rich_markdown_entry", ROOT / "vendor/browser_entry.py")
-    bridge = temml.with_name("temml-bridge.mjs")            # Temml exports an object; the entry makes it one function
-    bridge.write_text(entry.entry_module({"./temml.mjs": {"default": "temml"}}, (
-        "export const mathml = tex => temml.renderToString(tex, {displayMode: true, throwOnError: true});")),
-        encoding="utf-8")
+    @functools.cache
+    def node():
+        if "makimonolib" not in sys.modules:
+            spec = importlib.util.spec_from_file_location(
+                "makimonolib", package / "__init__.py", submodule_search_locations=[str(package)]
+            )
+            sys.modules["makimonolib"] = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(sys.modules["makimonolib"])
+        return importlib.import_module("makimonolib.esm").call_node
+
+    @functools.cache
+    def math_bridge():
+        entry = _module("rich_markdown_entry", ROOT / "vendor/browser_entry.py")
+        bridge = temml.with_name("temml-bridge.mjs")
+        bridge.write_text(entry.entry_module({"./temml.mjs": {"default": "temml"}}, (
+            "export const mathml = tex => temml.renderToString(tex, {displayMode: true, throwOnError: true});")),
+            encoding="utf-8")
+        return bridge
 
     def tex(body):                                          # the same scrolling block PSWB gives its own mathml fence
         return ('<div class="ui-math-scroll" tabindex="0" role="group" aria-label="数式" '
                 'style="min-width:0;max-width:100%;overflow-x:auto"><div style="min-width:max-content">'
-                + call_node(bridge, "mathml", [body.strip()]) + "</div></div>")
+                + node()(math_bridge(), "mathml", [body.strip()]) + "</div></div>")
 
     def code(language):
-        return lambda body: call_node(shiki, "codeToHtml", [body.rstrip("\n"), {"lang": language}])
+        return lambda body: node()(shiki, "codeToHtml", [body.rstrip("\n"), {"lang": language}])
 
     languages = json.loads(receipt.read_text(encoding="utf-8"))["languages"]
     return {"latex": tex, **{language: code(language) for language in languages}}
 
 
-def panel(ui):
-    """A #view of the one screen: the document as the build draws it, its Markdown to type, and what the room loads."""
+def render_fragment(source: str, *, build_time: dict | None = None, raw_html: bool = False,
+                    drawn: dict | None = None) -> str:
+    """Render Markdown with the existing fence owners, optionally recording output for the live editor."""
     import ascii_artist as aa
     import markdown as md
-    from importlib.resources import files
     from pswlib import render_market as market
 
+    @functools.cache
+    def drawing():
+        return _module("rich_markdown_dragowing", ROOT / "vendor/dragowing/dragowing.py")
+
+    provider = SimpleNamespace(figure_fence_html=lambda body: drawing().figure_fence_html(body))
+    extras = summoned() if build_time is None else build_time
+    renderers = market.fence_renderers(ascii_artist=aa, dragowing=provider) | extras
+    if drawn is not None:
+        def record(language, render):
+            def draw(body):
+                key = f"{language}\n{body}"
+                if key not in drawn:
+                    drawn[key] = render(body)
+                return drawn[key]
+            return draw
+
+        renderers = {language: record(language, render) for language, render in renderers.items()}
+    return md.markdown_to_html(source, raw_html=raw_html, fence_renderers=renderers)
+
+
+def fragment_css(fragment: str, ui) -> str:
+    """Style the supported components in a generated Markdown fragment."""
+    import ascii_artist as aa
+
+    css = ui.page_fragment_css(fragment)
+    if "ui-flow" in fragment:
+        css += aa.flow_fragment_css()
+    if "dragowing-figure" in fragment:
+        css += (
+            ":is(.document-markdown,#rich-markdown-document) .dragowing-figure{max-width:100%;margin:16px 0;overflow-x:auto;"
+            "border:1px solid var(--ui-border);border-radius:8px}"
+            ":is(.document-markdown,#rich-markdown-document) .dragowing-figure img{display:block;max-width:none!important}"
+        )
+    return css
+
+
+def panel(ui):
+    """A #view of the one screen: the document as the build draws it, its Markdown to type, and what the room loads."""
+    from importlib.resources import files
+
+    import ascii_artist as aa
+    import markdown as md
+
     figures = ROOT / "vendor/dragowing/dragowing.py"
-    drawing = _module("rich_markdown_dragowing", figures)
     source = (ROOT / SOURCE).read_text(encoding="utf-8")
     build_time = summoned()
-    drawn = {}                                              # 🎨 every fence as it was drawn here, for the room to show again
-    renderers = {language: (lambda body, language=language, draw=draw: drawn.setdefault(f"{language}\n{body}", draw(body)))
-                 for language, draw in (market.fence_renderers(ascii_artist=aa, dragowing=drawing) | build_time).items()}
-    # This repository authors the containers; Markdown owns their structure and
-    # delegates only the specialist fences. PSWB hosts the resulting HTML.
-    fragment = md.markdown_to_html(source, raw_html=True, fence_renderers=renderers)
+    drawn = {}
+    fragment = render_fragment(source, build_time=build_time, raw_html=True, drawn=drawn)
     providers = md.markdown_to_html(
         '<details markdown="1">\n<summary>この文書を描く部品</summary>\n\n'
         + md.bullet_list(
@@ -271,7 +315,7 @@ def panel(ui):
         + ui.chrome_rows_script({"save": [{"label": label, "key": key} for key, label in saves.items()]}) + '</main>'
     )
     page = ui.render_document(title="📝 リッチMarkdown", theme="github-like", trusted_html=body,
-                              css=ui.page_fragment_css(fragment) + aa.flow_fragment_css() + CSS)
+                              css=fragment_css(fragment, ui) + CSS)
     page = ui.add_part(page, {"js": SCRIPT})
     room = {"makimono_pyodide.py": files("pswlib") / "makimono_pyodide.py", "pswlib/mathml.py": files("pswlib") / "mathml.py",
             "markdown.py": md.__file__, "ascii_artist.py": aa.__file__, "dragowing.py": figures, "rich_markdown.py": __file__,
