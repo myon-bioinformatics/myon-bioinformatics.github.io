@@ -2978,6 +2978,19 @@ def test_weekly_markdown_fragment_rejects_invalid_paths():
         front.markdown_fragment(ROOT, 'docs/not-found.md')
 
 
+def test_front_page_renders_intro_and_rich_markdown_documents(tmp_path):
+    import pysaiyanweboo as ui
+    front = _front()
+    intro = front.intro_section_html()
+    assert '<section id="intro" class="container intro">' in intro and '<h2>👋 Hello</h2>' in intro
+    (tmp_path / 'docs').mkdir()
+    (tmp_path / 'docs/rich.md').write_text((ROOT / 'docs/rich-markdown.md').read_text(encoding='utf-8'), encoding='utf-8')
+    rendered = front.documents_html(tmp_path, [{'id': 'rich', 'title': '📝 Rich', 'source': 'docs/rich.md'}])
+    assert '<details' in rendered and 'dragowing-figure' in rendered and '<article class="ui-card"' in rendered
+    css = front._rich_markdown().fragment_css(rendered, ui)
+    assert '.dragowing-figure' in css
+
+
 def test_portfolio_worlds_share_one_engine_and_standalone_stays_self_contained():
     import pysaiyanweboo as ui
     world = PAGES._world()

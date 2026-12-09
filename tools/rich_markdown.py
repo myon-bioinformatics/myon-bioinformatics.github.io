@@ -89,8 +89,8 @@ def summoned():
     return {"latex": tex, **{language: code(language) for language in languages}}
 
 
-def panel(ui):
-    """A #view and its exact Markdown source, without another page or runtime."""
+def render_fragment(source: str, *, build_time: dict | None = None) -> str:
+    """Render one rich Markdown document through markdown.py, render_market, ascii_artist and DRAgoWing."""
     import ascii_artist as aa
     import markdown as md
     from pswlib import render_market as market
@@ -99,12 +99,34 @@ def panel(ui):
     spec = importlib.util.spec_from_file_location("rich_markdown_dragowing", path)
     drawing = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(drawing)
+    extras = summoned() if build_time is None else build_time
+    renderers = market.fence_renderers(ascii_artist=aa, dragowing=drawing) | extras
+    return md.markdown_to_html(source, raw_html=True, fence_renderers=renderers)
+
+
+def fragment_css(fragment: str, ui) -> str:
+    """CSS needed by rendered rich Markdown fragments (PSWB components, ascii_artist flows, DRAgoWing figures)."""
+    import ascii_artist as aa
+
+    css = ui.page_fragment_css(fragment)
+    if "ui-flow" in fragment:
+        css += aa.flow_fragment_css()
+    if "dragowing-figure" in fragment:
+        css += (
+            ".document-markdown .dragowing-figure{max-width:100%;margin:16px 0;overflow-x:auto;"
+            "border:1px solid var(--ui-border);border-radius:8px}"
+            ".document-markdown .dragowing-figure img{display:block;max-width:none!important}"
+        )
+    return css
+
+
+def panel(ui):
+    """A #view and its exact Markdown source, without another page or runtime."""
+    import markdown as md
+
     source = (ROOT / SOURCE).read_text(encoding="utf-8")
     build_time = summoned()
-    renderers = market.fence_renderers(ascii_artist=aa, dragowing=drawing) | build_time
-    # This repository authors the containers; Markdown owns their structure and
-    # delegates only the specialist fences. PSWB hosts the resulting HTML.
-    fragment = md.markdown_to_html(source, raw_html=True, fence_renderers=renderers)
+    fragment = render_fragment(source, build_time=build_time)
     providers = md.markdown_to_html(
         '<details markdown="1">\n<summary>この文書を描く部品</summary>\n\n'
         + md.bullet_list(
@@ -131,6 +153,6 @@ def panel(ui):
         + providers + '</main>'
     )
     page = ui.render_document(title="📝 リッチMarkdown", theme="github-like", trusted_html=body,
-                              css=ui.page_fragment_css(fragment) + aa.flow_fragment_css() + CSS)
+                              css=fragment_css(fragment, ui) + CSS)
     page = ui.add_part(page, {"js": SCRIPT})
     return {"tools/#rich-markdown": page, DOWNLOAD: source}
