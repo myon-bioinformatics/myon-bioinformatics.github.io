@@ -3019,7 +3019,7 @@ def test_weekly_markdown_fragment_rejects_invalid_paths():
         front.markdown_fragment(ROOT, 'docs/not-found.md')
 
 
-def test_portfolio_worlds_share_one_engine_and_standalone_stays_self_contained(monkeypatch):
+def test_portfolio_worlds_share_one_engine_and_standalone_stays_self_contained():
     import pysaiyanweboo as ui
     world = PAGES._world()
     css, js = PAGES.WORLD_ASSETS
