@@ -294,8 +294,8 @@ jobs:
             tools/js_adopt.py
             tools/repo_cli.py
             vendor/cli_args.py
-      - name: Prepare Node for the canonical renderer build
-        if: needs.static.outputs.flow == 'true'
+      - name: Prepare Node for flow and world
+        if: needs.static.outputs.flow == 'true' || needs.static.outputs.world == 'true'
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version: '26'
@@ -322,10 +322,6 @@ jobs:
         if: needs.static.outputs.studio == 'true'
         run: python -m pytest tests/studio_routes_browser.py -q
       # 🌍 scripts/world.py: Node 26 runs the world.js harnesses the Python tests hold; the browser contract walks every world.
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        if: needs.static.outputs.world == 'true'
-        with:
-          node-version: "26"
       - name: Check the world with Node 26
         if: needs.static.outputs.world == 'true'
         run: python -m pytest tests/test_world.py -q
