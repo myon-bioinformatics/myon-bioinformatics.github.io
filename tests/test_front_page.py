@@ -74,11 +74,26 @@ def test_gif_workshop_turns_picked_images_into_one_gif(page, tmp_path):
     requests = []
     page.on("request", lambda request: requests.append(request.url))
     page.goto("/tools/#gif")
-    page.set_input_files("#gif-files", [str(tmp_path / "red.png"), str(tmp_path / "blue.png")])
+    page.wait_for_function("uiViews.current === 'gif' && document.querySelector('.ui-chrome[data-js]')")
+    opens, saves = '.ui-chrome [data-menu="open"]', '.ui-chrome [data-menu="save"]'
+    expect(page.locator("#gif-files")).to_be_hidden()                                           # 📂 the header takes the images, not the tool
+    expect(page.locator("#gif-pointer-file")).to_be_hidden()
+    page.click(opens + " > summary")
+    assert page.locator(opens + " [data-chrome-io-row] label").all_text_contents() == ["🖼 画像", "👆 ポインタ画像"]
+    with page.expect_file_chooser() as chooser:
+        page.click(opens + ' [data-chrome-io-row] label:has-text("🖼 画像")')
+    assert chooser.value.is_multiple()
+    chooser.value.set_files([str(tmp_path / "red.png"), str(tmp_path / "blue.png")])
     page.check("#gif-names")
     page.click("#gif-make")
     expect(page.locator("#gif-status")).to_contain_text("✅ 2枚")
     assert page.locator("#gif-save").get_attribute("href").startswith("blob:")
+    expect(page.locator("#gif-save")).to_be_hidden()                                            # 💾 and the header saves it, once there is one
+    page.click(saves + " > summary")
+    expect(page.locator(saves + " [data-chrome-io-row] a")).to_have_text(["🎞 GIF"])
+    with page.expect_download() as download:
+        page.click(saves + " [data-chrome-io-row] a")
+    assert Path(download.value.path()).read_bytes()[:6] == b"GIF89a" and download.value.suggested_filename.endswith(".gif")
     head = page.evaluate("async () => [...new Uint8Array(await (await fetch(document.getElementById('gif-preview').src)).arrayBuffer()).slice(0, 6)]")
     assert bytes(head) == b"GIF89a"
     assert all(url.startswith(page.url.split("/tools/")[0]) or url.startswith("blob:") for url in requests)   # nothing leaves the site
@@ -328,7 +343,7 @@ def test_a_tools_card_picture_opens_the_tool_and_the_weekly_note_draws_its_bars_
         cam.hold(1200)
         picture.click()                                                                         # 🎥 the picture is the way in
         page.wait_for_url(site[1] + "/tools/#gif")
-        expect(page.locator("#gif-files")).to_be_visible()
+        expect(page.locator("#gif-make")).to_be_visible()                                       # its file input is the header's 📂 now
         cam.hold(900)
         page.go_back()
         page.locator("#weekly table").first.scroll_into_view_if_needed()

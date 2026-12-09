@@ -123,7 +123,7 @@ def panel(ui):
         '<main id="rich-markdown-panel">'
         '<div class="rich-markdown-actions">'
         + ui.button("原稿をコピー", id="rich-markdown-copy")
-        + '<a id="rich-markdown-download" href="./rich-markdown/source.md" download="rich-markdown.md">原稿を保存</a>'
+        + '<a id="rich-markdown-download" href="./rich-markdown/source.md" download="rich-markdown.md" data-chrome-io="📝 原稿 (.md)">原稿を保存</a>'
         '</div><p id="rich-markdown-status" role="status" aria-live="polite"></p>'
         '<article id="rich-markdown-document">' + fragment + '</article>'
         '<details><summary>Markdown 原稿を見る</summary><pre><code id="rich-markdown-source">'
