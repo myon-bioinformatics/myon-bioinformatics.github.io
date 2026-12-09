@@ -50,19 +50,30 @@ import { copyText } from './vendor/pswb/js/ui.js';
 import { pythonRoom } from './vendor/pswb/js/async-task.js';
 const at = name => document.getElementById('rich-markdown-' + name), cfg = JSON.parse(at('config').textContent);
 const box = at('source'), article = at('document'), frame = at('live'), say = text => { at('status').textContent = text; };
-const failed = error => say('⚠️ ' + String(error?.message ?? error).trim().split('\n').pop());
+const failure = error => '⚠️ ' + String(error?.message ?? error).trim().split('\n').pop();
+let statusVersion = 0, activeAction = false;
+const action = () => {
+  const version = ++statusVersion;
+  activeAction = true;
+  return (text, done = true) => {
+    if (version !== statusVersion) return;
+    if (done) { activeAction = false; ++statusVersion; }
+    say(text);
+  };
+};
 at('copy').addEventListener('click', async () => {
+  const report = action();
   try {
     await copyText(box.value);
-    say('コピーしました。');
+    report('コピーしました。');
   } catch {
-    say('コピーできませんでした。原稿を保存するか、原文から選択してください。');
+    report('コピーできませんでした。原稿を保存するか、原文から選択してください。');
   }
 });
 let room, booting, asked = 0, later;
-const python = async (name, ...args) => {                       // 🐍 this tool's own module, in MAKIMONO's Pyodide room
+const python = async (progress, name, ...args) => {                       // 🐍 this tool's own module, in MAKIMONO's Pyodide room
   room ??= pythonRoom({runtime: cfg.pyodide, sources: new URL(cfg.sources, location.href).href, module: 'makimono_pyodide'});
-  if (!room.ready) { say('⏳ 🐍'); await (booting ??= room.boot().finally(() => { booting = null; })); }
+  if (!room.ready) { progress('⏳ 🐍'); await (booting ??= room.boot().finally(() => { booting = null; })); }
   return JSON.parse(await room.call('invoke_json', ['rich_markdown', name, JSON.stringify({args})]));
 };
 // ✍️ What is typed is shown in a frame that runs nothing (sandbox, no scripts): typed or opened HTML can only be looked at.
@@ -81,39 +92,55 @@ const framed = async () => {
   article.hidden = true; frame.hidden = false;
   return page;
 };
-const show = async () => {
+const show = async report => {
   const turn = ++asked;
   try {
-    const drawn = await python('preview', box.value);
+    const drawn = await python(report, 'preview', box.value);
     if (turn !== asked) return;                                 // a newer text is on its way
     const page = await framed();
+    if (turn !== asked) return;
     for (const [from, to] of [[document.documentElement, page.documentElement], [document.body, page.body]])
       for (const {name, value} of from.attributes) to.setAttribute(name, value);
     page.body.firstElementChild.innerHTML = drawn;
-    say('');
     return true;
-  } catch (error) { failed(error); }
+  } catch (error) {
+    if (turn === asked) throw error;
+  }
 };
-box.addEventListener('input', () => { clearTimeout(later); later = setTimeout(show, 400); });
+box.addEventListener('input', () => {
+  clearTimeout(later);
+  // A queued preview may finish after a file or clipboard action. Only the current owner may report status.
+  const version = statusVersion;
+  const report = text => { if (!activeAction && version === statusVersion) say(text); };
+  later = setTimeout(async () => {
+    try { if (await show(report)) report(''); }
+    catch (error) { report(failure(error)); }
+  }, 400);
+});
 at('file').addEventListener('change', async event => {          // 📂 Markdown is its text; a Word file is read in the room
   const file = event.target.files[0]; event.target.value = '';
   if (!file) return;
+  const report = action(), progress = text => report(text, false);
   try {
     if (file.size > 16 * 2 ** 20) throw new Error('16 MiB');
     const word = /\.docx$/i.test(file.name) && await new Promise((done, lost) => { const reader = new FileReader();
       reader.onload = () => done(reader.result.split(',')[1]); reader.onerror = () => lost(reader.error); reader.readAsDataURL(file); });
-    box.value = word ? await python('opened', word) : await file.text();
-    if (await show()) say('📂 ' + file.name);
-  } catch (error) { failed(error); }
+    const markdown = word ? await python(progress, 'opened', word) : await file.text();
+    clearTimeout(later);
+    box.value = markdown;
+    await show(progress);
+    report('📂 ' + file.name);
+  } catch (error) { report(failure(error)); }
 });
 document.addEventListener('ui-chrome-action', async event => {  // 💾 the header's rows of this view: Markdown, Word, PowerPoint, Excel
   const {key, saved} = event.detail || {};
   if (!cfg.saves.includes(key) || !event.target.contains?.(box)) return;
+  const report = action();
   try {
-    const made = await python('saved', key, box.value, saved), link = document.createElement('a');
+    const made = await python(text => report(text, false), 'saved', key, box.value, saved), link = document.createElement('a');
     link.href = URL.createObjectURL(new Blob([Uint8Array.from(atob(made.base64), c => c.charCodeAt(0))], {type: made.type}));
-    link.download = made.name; link.click(); setTimeout(() => URL.revokeObjectURL(link.href), 1000); say('💾 ' + made.name);
-  } catch (error) { failed(error); }
+    link.download = made.name; link.click(); setTimeout(() => URL.revokeObjectURL(link.href), 1000); report('💾 ' + made.name);
+  } catch (error) { report(failure(error)); }
 });
 """
 
