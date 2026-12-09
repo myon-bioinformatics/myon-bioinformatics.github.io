@@ -681,19 +681,24 @@ def test_molecule_viewer_loads_3dmol_on_demand_and_turns_the_atoms(playwright, w
         page.evaluate("""() => {
           window.moleculeInvocations = [];
           window.moleculeLimits = [];
+          window.moleculeOptions = [];
           const post = Worker.prototype.postMessage;
           Worker.prototype.postMessage = function(message, ...args) {
             if (message[1] === 'invoke_json' && message[2][0] === 'ssislib.structure_tools') {
               window.moleculeInvocations.push(message[2][1]);
-              if (['geometry', 'structure_analysis'].includes(message[2][1]))
-                window.moleculeLimits.push(JSON.parse(message[2][2]).kwargs.top);
+              if (['geometry', 'structure_analysis'].includes(message[2][1])) {
+                const options = JSON.parse(message[2][2]).kwargs;
+                window.moleculeLimits.push(options.top);
+                window.moleculeOptions.push(options);
+              }
             }
             return post.call(this, message, ...args);
           };
         }""")
         page.locator("#molecule-measure").click()
         expect(measured).to_contain_text("📏 2 接触（≤ 4 Å）", timeout=180000)
-        assert page.evaluate("window.moleculeInvocations") == ["structure_analysis", "structure_connections"]
+        assert page.evaluate("window.moleculeInvocations") == ["structure_analysis"]
+        assert page.evaluate("window.moleculeOptions[0].include_connections") is True
         expect(page.locator("#molecule-source-elements")).to_contain_text("SSIS 原本 · 3 原子")
         expect(page.locator("#molecule-source-elements")).to_contain_text("C 1（33.33%）")
         deposited = page.locator("#molecule-deposited-list li")
@@ -758,9 +763,10 @@ def test_molecule_viewer_loads_3dmol_on_demand_and_turns_the_atoms(playwright, w
         page.keyboard.press("Enter")                                                         # ⌨️ the same with a key
         expect(view).to_have_attribute("data-glow", "3")
         invocations = page.evaluate("window.moleculeInvocations")
-        assert invocations[:2] == ["structure_analysis", "structure_connections"] and invocations[2:]
-        assert set(invocations[2:]) == {"geometry"}
-        assert page.evaluate("window.moleculeLimits") == [300] * (len(invocations) - 1)
+        assert invocations[0] == "structure_analysis" and invocations[1:]
+        assert set(invocations[1:]) == {"geometry"}
+        assert page.evaluate("window.moleculeLimits") == [300] * len(invocations)
+        assert page.evaluate("window.moleculeOptions.slice(1).every(row => row.include_connections === undefined)")
         figures = page.locator("#molecule-figures svg")
         expect(figures).to_have_count(2)                                    # 📏 the distances · 🏷️ the candidate kinds
         assert "📏 原子間の距離" in figures.nth(0).inner_html() and "⚡ 塩橋" in figures.nth(1).inner_html()
