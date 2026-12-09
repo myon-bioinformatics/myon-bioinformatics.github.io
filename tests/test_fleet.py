@@ -56,9 +56,9 @@ def test_makimono_browser_builder_checkout_includes_canonical_cache_provider():
     for job, workflow in (("browser", "ci.yml"), ("build", "pages.yml")):
         source = fleet.workflow_job(ROOT, job, workflow)
         assert "repository: myon-bioinformatics/MAKIMONO" in source
-        assert "            tools/build/browser-modules\\n" in source
-        assert "            makimonolib/_cacherecycle.py\\n" in source
-        assert "            makimonolib/vendor_support.py\\n" in source
+        assert "            tools/build/browser-modules\n" in source
+        assert "            makimonolib/_cacherecycle.py\n" in source
+        assert "            makimonolib/vendor_support.py\n" in source
 
 
 def test_portfolio_ci_selects_only_mapped_suites_and_keeps_the_python_baseline():
