@@ -640,9 +640,27 @@ def test_lab_in_chromium_with_pyodide_and_a_gif(tmp_path):
                 page.set_viewport_size({"width": width, "height": 960})
                 plot.scroll_into_view_if_needed()
                 sync_api.expect(labels).to_have_text(BANK_LABELS)
+                # Plotly's responsive resize is asynchronous. Use the same
+                # renderer-ready condition as PSWB's pylab regression (#425).
+                # Do not classify the resize transition as a settled layout.
+                ready = True
+                try:
+                    page.wait_for_function("""selector => {
+                        const el = document.querySelector(selector);
+                        const svgs = el?.querySelectorAll('svg.main-svg');
+                        return svgs?.length > 0 && [...svgs].every(svg =>
+                            Math.abs(svg.getBoundingClientRect().width -
+                                     el.getBoundingClientRect().width) <= 2);
+                    }""", arg="[data-pylab-figures] > div:first-child", timeout=10_000)
+                except sync_api.TimeoutError:
+                    ready = False
+                # Even on a readiness timeout, preserve the actual geometry.
+                plot.scroll_into_view_if_needed()
                 receipt, result = record(width, "baseline")
-                checks.append((width, "baseline", result["ok"]))
-                if width != 1280 or not result["ok"]:
+                report["cases"][-1]["renderer_ready"] = ready
+                evidence.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+                checks.append((width, "baseline", ready and result["ok"]))
+                if width != 1280 or not (ready and result["ok"]):
                     continue
                 # One actual SVG fault, independent of the simulation data.
                 # Require both specific BTK witnesses, not just any failure.
