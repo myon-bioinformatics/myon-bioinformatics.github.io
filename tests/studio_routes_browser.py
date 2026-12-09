@@ -587,7 +587,7 @@ def test_tone_composer_and_listening_share_one_scrollable_view(playwright, width
 
         tracks.first.fill("H4")
         melody.click()
-        expect(editor.get_by_role("status")).to_have_text("入力を確認してください。🎵 メロディ: invalid note: H4")
+        expect(editor.get_by_role("status")).to_have_text("入力を確認してください。🎤 メロディ: invalid note: H4")
         summary = page.locator("[data-listen-preview] > summary")
         summary.click()
         last_clip = page.locator("[data-clip] [data-play]").last
@@ -947,10 +947,10 @@ def test_tone_composer_preserves_note_gates_rests_and_audio_clock():
 
         # 🥁 💿 Tracks play together, each on its voice: the drum kit and an effect are Samplers of CC0 / CC BY recordings
         # (FLAC and WAV decode, and sound); the melody's rest is time that passes.
-        text.first.fill("A4/4 -/4 C5/4")
+        text.first.fill("A4♩ -♩ C5♩")
         voice.first.select_option("sine")
         text.nth(2).fill("C2 F♯2 D2")
-        text.nth(3).fill("-/2 C4/4")
+        text.nth(3).fill("-🎵 C4♩")
         page.evaluate("audioTiming.calls = []; audioTiming.plucks = []")
         play.click()
         expect(status).to_have_text("6音を再生します。")
@@ -982,13 +982,13 @@ def test_tone_composer_preserves_note_gates_rests_and_audio_clock():
         editor.locator("#song-keys button:not([data-note]):not([data-token])").click()
         expect(text.first).to_have_value("C4 E♭4 G4")
         editor.locator("#song-octave").select_option("5")
-        editor.locator("#song-unit").select_option("4")
+        editor.locator("#song-unit").select_option("♩")
         for name in ("D", "-", "vi"):
             stamp(name)
-        expect(text.first).to_have_value("C4 E♭4 G4 D5/4 -/4 vi/4")
+        expect(text.first).to_have_value("C4 E♭4 G4 D5♩ -♩ vi♩")
         text.nth(1).focus()
         text.nth(1).fill("A =")
-        editor.locator("#song-unit").select_option("8")
+        editor.locator("#song-unit").select_option("♪")
         stamp("I")
         stamp("V")
         for _ in range(3):                                      # ⌫ stops at a part's "name ="
@@ -1002,11 +1002,28 @@ def test_tone_composer_preserves_note_gates_rests_and_audio_clock():
         assert [(call["note"], call["duration"]) for call in page.evaluate("audioTiming.calls")] == [
             ("C4", 0.25), ("Eb4", 0.25), ("G4", 0.25), ("D5", 0.5), ("A4", 0.5)]
         editor.locator("#song-stop").click()
-        assert editor.locator("#song-key option").all_text_contents() == [
-            "C", "D♭", "D", "E♭", "E", "F", "G♭", "G", "A♭", "A", "B♭", "B"]
-        only(1, "A = I")
+        # ⭕ the keys go round the circle of fifths, then the relative minors
+        assert editor.locator("#song-key option").all_text_contents() == (
+            "C G D A E B G♭ D♭ A♭ E♭ B♭ F Am Em Bm F♯m C♯m G♯m E♭m B♭m Fm Cm Gm Dm").split()
+        # 🎹 numbered chords as the Flutter studio read them: endings, ♭ degrees, a bass after "on" (it sounds first, under the root)
+        only(1, "A = I on ♭III, IV, ii, v")
         expect(editor.locator("[data-track-chords]").nth(1)).to_be_checked()
         editor.locator("#song-order").fill("A")
+        page.evaluate("audioTiming.calls = []")
+        play.click()
+        expect(status).to_have_text("13音を再生します。")
+        assert [call["note"] for call in page.evaluate("audioTiming.calls")] == [
+            "D#3", "C4", "E4", "G4", "F4", "A4", "C5", "D4", "F4", "A4", "G4", "A#4", "D5"]
+        editor.locator("#song-stop").click()
+        text.nth(1).fill("A = I7 Vm C/E")
+        editor.locator("#song-key").select_option("Am")          # a minor key: its own scale (I is A, the chord as typed)
+        page.evaluate("audioTiming.calls = []")
+        play.click()
+        expect(status).to_have_text("10音を再生します。")
+        assert [call["note"] for call in page.evaluate("audioTiming.calls")] == [
+            "A4", "C#5", "E5", "G5", "E5", "G5", "B5", "E3", "C4", "G4"]
+        editor.locator("#song-stop").click()
+        text.nth(1).fill("A = I")
         editor.locator("#song-key").select_option("B♭")
         page.evaluate("audioTiming.calls = []")
         play.click()
