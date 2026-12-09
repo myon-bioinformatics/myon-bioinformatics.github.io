@@ -781,7 +781,9 @@ def test_the_composer_mounts_with_the_python_song_model_and_pswb_player(tmp_path
     assert [(note['note'], note['value']) for note in opened['tracks'][0]['notes']] == [('C4', 4), (None, 8), ('Eb4', 8), ('F5', 8)]
     assert 'import {createAudioPlayer} from "../vendor/pswb/js/studio-audio.js";' in player
     # 🎚 four tracks to start with, each with its voice (MAKIMONO's name), transposition, 🎶 and text; one stamp pad for all
-    assert [lab.count(mark) for mark in (b'<fieldset class="ui-field" data-song-track="', b' data-track-transpose ', b' data-track-chords ', b' data-track-text ')] == [4] * 4
+    assert [lab.count(mark) for mark in (b'<fieldset class="ui-field" data-song-track="', b' data-track-transpose ', b' data-track-chords ', b' data-track-text ', b' data-track-loop ')] == [4] * 5
+    assert lab.count(b' data-track-loop data-ui-draft="portfolio-song-loop-') == 4 and lab.count(b'-2" checked aria-label="\xf0\x9f\xa5\x81') == 1   # 🔁 the rhythm loops to start with
+    assert 'Math.min(64, Math.ceil(length / end(row)))' in player and 'const again = text => times > 1 ? `(${text})*${times}` : text;' in player
     assert [voice.decode() in lab.decode() for voice in (b'data-track-voice="piano"', b'data-track-voice="guitar"', b'data-track-voice="drums"', b'data-track-voice="scratch"')] == [True] * 4
     assert lab.count(b' data-note="') == 12 and 'data-note="B♭">B♭</button>'.encode() in lab        # 🎹 one octave, ♭ keys too
     assert lab.count(b' data-token="') == 8 and b'data-token="vii">vii</button>' in lab and b'data-token="null">null</button>' in lab
@@ -793,7 +795,7 @@ def test_the_composer_mounts_with_the_python_song_model_and_pswb_player(tmp_path
         ('🎶', '1', ''), ('🎵', '2', ''), ('♩', '4', ''), ('♪', '8', ' selected'), ('♬', '16', '')]
     assert '<legend>🎤 メロディ</legend>'.encode() in lab and '<legend>🎹 コード</legend>'.encode() in lab
     # 🔁 "( … )*N" is QueRyu's to open (arrange_text opens it in parts and order); the 🔁 box plays the song again when it ends
-    assert 'await python("queryu", "repeat_text", track.text)' in player and b'<input type="checkbox" id="song-loop" data-ui-draft="portfolio-song-loop"' in lab
+    assert 'await python("queryu", "repeat_text", again(track.text))' in player and b'<input type="checkbox" id="song-loop" data-ui-draft="portfolio-song-loop"' in lab
     assert 'if (last && document.getElementById("song-loop")?.checked) document.dispatchEvent(new CustomEvent("studio-audio-play", {detail: last}));' in player
     assert b'id="song-save"' in lab and b'<input type="file" id="song-open" accept=".musicxml,.xml" hidden>' in lab
     assert 'sonic-pi-net/sonic-pi（CC0）'.encode() in lab and 'ESC-10（CC BY 3.0）'.encode() in lab

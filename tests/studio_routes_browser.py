@@ -992,8 +992,8 @@ def test_tone_composer_preserves_note_gates_rests_and_audio_clock():
           audioTiming.pluck.getFloatTimeDomainData(signal);
           return signal.some(sample => Math.abs(sample) > 0.001);
         }"""
-        recordings = lambda folder: sorted(url.rsplit("/", 1)[1] for url in page.evaluate(   # noqa: E731
-            "performance.getEntriesByType('resource').map(e => e.name)") if f"/vendor/{folder}/" in url)
+        recordings = lambda folder: sorted({url.rsplit("/", 1)[1] for url in page.evaluate(   # noqa: E731
+            "performance.getEntriesByType('resource').map(e => e.name)") if f"/vendor/{folder}/" in url})   # each file once, however often it played
         voice.first.select_option("guitar")
         play.click()
         expect(status).to_have_text("2音を再生します。")
@@ -1009,6 +1009,16 @@ def test_tone_composer_preserves_note_gates_rests_and_audio_clock():
         voice.first.select_option("sine")
         text.nth(2).fill("C2 F♯2 D2")
         text.nth(3).fill("null🎵 C4♩")
+        loops = editor.locator("[data-track-loop]")
+        assert [loops.nth(index).is_checked() for index in range(4)] == [False, False, True, False]   # 🔁 the rhythm loops to start with
+        page.evaluate("audioTiming.calls = []; audioTiming.plucks = []")
+        play.click()
+        # 🔁 the rhythm (three eighths) goes round twice, to the end of the longest track that does not loop (1.5 s)
+        expect(status).to_have_text("9音を再生します。")
+        assert [pluck["note"] for pluck in page.evaluate("audioTiming.plucks")] == ["C2", "F#2", "D2"] * 2 + ["C4"]
+        assert timeline.locator("[data-track=track-1] .ui-media-clip").count() == 6
+        editor.locator("#song-stop").click()
+        loops.nth(2).uncheck()
         page.evaluate("audioTiming.calls = []; audioTiming.plucks = []")
         play.click()
         expect(status).to_have_text("6音を再生します。")
@@ -1108,8 +1118,10 @@ def test_tone_composer_preserves_note_gates_rests_and_audio_clock():
         assert "<fifths>-2</fifths>" in score and "<transpose><chromatic>2</chromatic></transpose>" in score
         assert '<miscellaneous-field name="text">A = I</miscellaneous-field><miscellaneous-field name="chords">yes</miscellaneous-field>' in score
         assert "<instrument-name>drums</instrument-name>" in score and "<step>A</step><alter>1</alter><octave>4</octave>" in score   # I, as typed (A♯4)
+        assert '<miscellaneous-field name="loop">yes</miscellaneous-field>' not in score
         editor.locator("[data-track-transpose]").nth(1).fill("0")
         editor.locator("[data-track-chords]").nth(1).uncheck()
+        editor.locator("[data-track-loop]").nth(1).check()
         editor.locator("#song-key").select_option("C")
         editor.locator("#song-order").fill("?")
         text.nth(1).fill("")
@@ -1119,6 +1131,23 @@ def test_tone_composer_preserves_note_gates_rests_and_audio_clock():
         assert [text.nth(index).input_value() for index in range(4)] == ["C4", "A = I", "", ""]
         assert (editor.locator("#song-key").input_value(), editor.locator("#song-order").input_value(), voice.nth(1).input_value()) == ("B♭", "A", "sine")
         assert editor.locator("[data-track-transpose]").nth(1).input_value() == "2" and editor.locator("[data-track-chords]").nth(1).is_checked()
+        assert not editor.locator("[data-track-loop]").nth(1).is_checked()                     # as it was saved: not looping
+        # 🔁 a looping track is written out to the song's end, and opens looping
+        text.nth(2).fill("C2♩")
+        voice.nth(2).select_option("drums")
+        editor.locator("[data-track-loop]").nth(2).check()
+        with page.expect_download() as looped:
+            editor.locator("#song-save").click()
+        expect(status).to_have_text("💾 song.musicxml")
+        looping = Path(looped.value.path()).read_text(encoding="utf-8")
+        assert looping.count('<miscellaneous-field name="loop">yes</miscellaneous-field>') == 1
+        assert looping.split('<part id="P3">')[1].split("</part>")[0].count("<step>C</step><octave>2</octave>") == 2   # the chord track is three eighths long: C2♩ twice reaches its end
+        editor.locator("[data-track-loop]").nth(2).uncheck()
+        editor.locator("#song-open").set_input_files(looped.value.path())
+        expect(status).to_contain_text("（4 / 4 トラック）")
+        assert editor.locator("[data-track-loop]").nth(2).is_checked() and text.nth(2).input_value() == "C2♩"
+        editor.locator("[data-track-loop]").nth(2).uncheck()
+        text.nth(2).fill("")
         editor.locator("#song-open").set_input_files({"name": "broken.musicxml", "mimeType": "text/xml", "buffer": b"<score-partwise>"})
         expect(status).to_contain_text("開けません: invalid XML")
         editor.locator("[data-track-transpose]").nth(1).fill("0")
