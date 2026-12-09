@@ -278,6 +278,7 @@ jobs:
           sparse-checkout-cone-mode: false
           sparse-checkout: |
             tools/build/browser-modules
+            makimonolib/_cacherecycle.py
             makimonolib/vendor_support.py
             vendor/cli_args.py
       - name: Checkout canonical JavaScript adoption tool
