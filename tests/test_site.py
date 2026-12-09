@@ -2473,12 +2473,12 @@ def test_shared_junit_summary_search_is_deterministic_and_never_exposes_payload(
     messages = json.loads(CHAT.ask_messages('/ask このテスト結果の不具合がわかる？', index={}))
     assert messages[-1]['content'] == 'このテスト結果の不具合がわかる？'
     system = messages[0]['content']
-    assert '共有済みJUnit: 失敗・エラー 3件' in system and '原因は断定せず' in system
+    assert '共有済みテスト結果: 失敗・エラー 3件' in system and '原因は断定せず' in system
     assert 'UNSHARED_RAW_XML' not in system and 'UNRELATED_TRIAGE' not in system
     assert 'test_results' in {tool['function']['name'] for tool in json.loads(CHAT.ask_tools(index={}))}
     # An offline fallback offers all tools; that alone must not replace an unrelated log with the saved report.
     other = json.loads(CHAT.ask_messages('/ask この例外を説明して', index={}, place={'name': 'chat'}))[0]['content']
-    assert '共有済みJUnit' not in other and 'UNRELATED_TRIAGE' in other
+    assert '共有済みテスト結果' not in other and 'UNRELATED_TRIAGE' in other
     assert not CHAT.attach_test_report(json.dumps({'counts': counts, 'failures': [row + ['raw'] for row in failures], 'failure_count': 3}))
     failures = [['Straße', '例題[1]', 'failure'], ['other', '例題[1]', 'error']]
     counts = dict.fromkeys(CHAT._REPORT_COUNTS, 0) | {'failed': 1, 'error': 1}
@@ -2496,6 +2496,9 @@ def test_the_test_report_shares_only_its_summary_for_chat_consultation():
     report = shell_panel('test-report')
     assert 'data-report-chat-share' in report and '原文は共有しません' in report and '不具合を相談' in report
     assert 'data-report-triage' not in report and PAGES.REPORT_SHARE_JS in report
+    assert 'pswbReport.reportRead(input, null, false)' in PAGES.REPORT_SHARE_JS
+    assert 'pswbReport.junitReport(' not in PAGES.REPORT_SHARE_JS
+    assert '<p class="ui-report-status ui-muted" role="status" aria-live="polite" data-report-chat-status>' in report
     assert 'attach_test_report' in PAGES.CHAT_JS and 'await chat.say("/test-results")' in PAGES.CHAT_JS
     assert 'if (!box.value.trim()) box.value = "/ask このテスト結果の不具合がわかる？"' in PAGES.CHAT_JS
 
@@ -2798,6 +2801,39 @@ def test_chat_in_chromium_with_pyodide_and_a_gif():
                 'failure_count': 2,
             }]
             assert page.evaluate('location.hash') == '#test-report' and model_requests == []
+            page.click('.ui-chrome [data-chat-shut]')
+            # Incomplete Flutter JSONL must not overwrite the previous shared report.
+            incomplete = json.dumps({'type': 'testStart', 'test': {'id': 1, 'name': 'Incomplete'}})
+            page.locator('[data-report-input]').fill(incomplete)
+            page.locator('[data-report-chat-share]').click()
+            assert '共有していません' in page.locator('[data-report-chat-status]').inner_text()
+            assert page.locator('[data-report-input]').input_value() == incomplete
+            assert len(page.evaluate('globalThis.sharedReportPayloads')) == 1
+            assert not header.evaluate('(e) => e.open')
+            # The same existing PSWB reader accepts a completed Flutter report.
+            events = [
+                {'type': 'suite', 'suite': {'id': 1, 'path': 'test/report_test.dart'}},
+                {'type': 'testStart', 'test': {'id': 2, 'suiteID': 1, 'name': 'FlutterFailure'}},
+                {'type': 'error', 'testID': 2, 'error': 'FLUTTER_PRIVATE_MESSAGE',
+                 'stackTrace': 'FLUTTER_PRIVATE_STACK'},
+                {'type': 'testDone', 'testID': 2, 'result': 'failure'},
+                {'type': 'testStart', 'test': {'id': 3, 'suiteID': 1, 'name': 'FlutterPassed'}},
+                {'type': 'testDone', 'testID': 3, 'result': 'success'},
+                {'type': 'done', 'success': False},
+            ]
+            flutter = '\n'.join(json.dumps(event) for event in events)
+            page.locator('[data-report-input]').fill(flutter)
+            assert len(page.evaluate('globalThis.sharedReportPayloads')) == 1
+            say('', '共有したテスト結果', tap='[data-report-chat-share]')
+            assert page.locator('[data-report-input]').input_value() == flutter
+            payloads = page.evaluate('globalThis.sharedReportPayloads')
+            assert len(payloads) == 2 and payloads[-1] == {
+                'counts': {'passed': 1, 'failed': 1, 'skipped': 0, 'xfailed': 0, 'xpassed': 0, 'error': 0},
+                'failures': [['test/report_test.dart', 'FlutterFailure', 'failure']],
+                'failure_count': 1,
+            }
+            assert 'FlutterFailure' in say('/test-results FlutterFailure', 'FlutterFailure')
+            assert model_requests == [] and page.evaluate('location.hash') == '#test-report'
             page.goto(base + 'tools/#chat')
             asked = say('/ask TaxOntOy って何？', 'tok/s', done='tok/s')                 # 🤖 llama.cpp answered in the page
             assert '🤖 ' + CHAT.RUNTIME['model'].rsplit('/', 1)[-1] in asked and ' tokens · ' in asked, asked
