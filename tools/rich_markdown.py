@@ -2,7 +2,7 @@
 
 📝 The Markdown is the document. ✍️ typing shows it again (``preview``, in the page's Python room); 💾 keeps it as Markdown, or
 as a Word, PowerPoint or Excel file (``saved``: Ironmate writes Office XML from the Markdown library's blocks); 📂 takes a
-Markdown or a Word file back (``opened``). What Word has no words for (a figure, math, a colored fence, a footnote) stays
+Markdown or a Word file back (``opened``); both are the header's rows while this view shows. What Word has no words for (a figure, math, a colored fence, a footnote) stays
 in the file as the Markdown that was typed, so it opens again as it was. This file is also the room's module."""
 from __future__ import annotations
 
@@ -92,10 +92,10 @@ const show = async () => {
       for (const {name, value} of from.attributes) to.setAttribute(name, value);
     page.body.firstElementChild.innerHTML = drawn;
     say('');
+    return true;
   } catch (error) { failed(error); }
 };
 box.addEventListener('input', () => { clearTimeout(later); later = setTimeout(show, 400); });
-at('open').addEventListener('click', () => at('file').click());
 at('file').addEventListener('change', async event => {          // 📂 Markdown is its text; a Word file is read in the room
   const file = event.target.files[0]; event.target.value = '';
   if (!file) return;
@@ -104,7 +104,7 @@ at('file').addEventListener('change', async event => {          // 📂 Markdown
     const word = /\.docx$/i.test(file.name) && await new Promise((done, lost) => { const reader = new FileReader();
       reader.onload = () => done(reader.result.split(',')[1]); reader.onerror = () => lost(reader.error); reader.readAsDataURL(file); });
     box.value = word ? await python('opened', word) : await file.text();
-    await show(); say('📂 ' + file.name);
+    if (await show()) say('📂 ' + file.name);
   } catch (error) { failed(error); }
 });
 document.addEventListener('ui-chrome-action', async event => {  // 💾 the header's rows of this view: Markdown, Word, PowerPoint, Excel
@@ -258,11 +258,11 @@ def panel(ui):
                          "sources": "rich-markdown/python.json", "saves": list(saves)}).replace("<", "\\u003c")
     body = (
         '<main id="rich-markdown-panel">'
-        '<details open><summary>✍️ Markdown 原稿（💾 で Markdown・Word・PowerPoint・Excel に）</summary>'
+        '<details open><summary>✍️ Markdown 原稿（📂 で開く・💾 で Markdown・Word・PowerPoint・Excel に）</summary>'
         '<textarea id="rich-markdown-source" spellcheck="false" aria-label="Markdown 原稿">' + html.escape(source) + '</textarea>'
         '<div class="rich-markdown-actions">'
-        + ui.button("📂 開く（.md・.docx）", id="rich-markdown-open")
-        + '<input type="file" id="rich-markdown-file" hidden accept=".md,.markdown,.txt,.docx">'
+        + '<input class="ui-input" type="file" id="rich-markdown-file" data-chrome-io="📝 Markdown・Word" aria-label="Markdown か Word のファイルを開く"'
+        ' accept=".md,.markdown,.txt,.docx">'                # 📂 the header's while this view shows (PySaiyanWeBoo: data-chrome-io)
         + ui.button("原稿をコピー", id="rich-markdown-copy")
         + '</div></details><p id="rich-markdown-status" role="status" aria-live="polite"></p>'
         '<article id="rich-markdown-document">' + fragment + '</article>'

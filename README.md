@@ -92,7 +92,11 @@ codec commit、前版/復元後SHA-256付き差分を含む。
 
 🗂 似た道具は 1 枚のカードにまとめます（`scripts/front_page.py` の `PORTAL` で、カードの `with` に道具を書く）。📝 文書整形は 📝 リッチMarkdown・📄 HTML文書取込・🗃️ 形式変換・検証 を、💬 横断チャットは 🧾 テスト結果の取り込み・比較・相談を同じパネルに統合します。文書整形が持つ道具はパネルが 1 つずつで（`portal_tools`）、🚪 にはそれぞれの名前で並びます。
 
-💾 道具ごとの保存形式もカードに書きます（`saves`）。共通ヘッダーの 💾（Markdown・HTML・JSON）に、その道具を開いている間だけ行が増えます：📝 文書整形の 3 つは 📃 TXT と 📄 Word、🌡️ ヒートマップは 🧮 CSV と 📊 Excel。PySaiyanWeBoo が「見えている内容」をブロック（見出し・段落・表など）にして行へ渡し、TXT と CSV はその場で作ります（道具が自分の CSV を出していれば、それが表）。Word と Excel を書くのは Ironmate（`vendor/ironlib/page_ooxml.py`）で、初めて押したときに Pyodide の部屋で動きます（`scripts/project_pages.py` の `SAVES`・`save_rows`・`save_sources`）。ここでは Office XML を組み立てません。
+💾 道具ごとの保存形式もカードに書きます（`saves`）。共通ヘッダーの 💾（Markdown・HTML・JSON）に、その道具を開いている間だけ行が増えます：📄 HTML文書取込と 🗃️ 形式変換・検証は 📃 TXT と 📄 Word、🌡️ ヒートマップは 🧮 CSV と 📊 Excel。PySaiyanWeBoo が「見えている内容」をブロック（見出し・段落・表など）にして行へ渡し、TXT と CSV はその場で作ります（道具が自分の CSV を出していれば、それが表）。Word と Excel を書くのは Ironmate（`vendor/ironlib/page_ooxml.py`）で、初めて押したときに Pyodide の部屋で動きます（`scripts/project_pages.py` の `SAVES`・`save_rows`・`save_sources`）。ここでは Office XML を組み立てません。
+
+📝 リッチMarkdown は「打つ欄 + プレビュー」の文書づくりです（`tools/rich_markdown.py`）。Markdown が原本で、打つと Pyodide の部屋が描き直します（図は ascii_artist・DRAgoWing、数式は MathML。ビルド時に Shiki・Temml が描いた色付きコードと TeX は、そのフェンスを変えない間そのまま出ます）。打った HTML が動かないよう、プレビューはスクリプトを実行しない枠（`sandbox`）の中です。💾 は 📝 Markdown・📄 Word・📽 PowerPoint・📊 Excel（この道具が自分で宣言する行）、📂 は Markdown か Word。Markdown をブロックにするのは markdown（`markdown_to_blocks`・`blocks_to_markdown`）、Office を書いて Word を読むのは Ironmate（`page_ooxml.page_file`・`file_blocks`）で、ここは両者をつなぐだけです。Word に言葉のないもの（図・数式・色付きコード・脚注・`:::details`）は打った Markdown のまま Word に残り、開けば元の Markdown に戻ります。印刷の機能は持ちません。
+
+📂 入力はヘッダーの 📂、出力は 💾 に寄せます。道具が自分で持つファイル選択や保存ボタンに `data-chrome-io="ラベル"` を付けると、PySaiyanWeBoo のヘッダーがその道具を開いている間だけ行として並べ、道具側のボタンは隠します（行を押すと道具のボタンが働くので、道具のスクリプトは変えません）。いまは 🎞 GIF工房（画像・ポインタ画像・GIF）、📄 HTML文書取込（HTML・結果 JSON）、📝 リッチMarkdown（Markdown・Word を開く）がこの形です。「描画」「コピー」など出し入れ以外のボタンは道具の中に残します。
 
 🧰 道具は全部 **1 つの画面** `tools/` のパネルです（公開する HTML はトップの `index.html` と `tools/index.html` の 2 枚だけ。`scripts/project_pages.py` の `render_shell`）。ヘッダー・フッター・⚙️ 設定は画面に 1 つで、道具はリロードなしで切り替わり、開いたときに初めて読み込まれます（それまでは `<template>` の中で眠っている。スクリプトは元のページと同じ順に 1 つずつ動く）。
 

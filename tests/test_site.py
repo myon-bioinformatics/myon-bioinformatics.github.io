@@ -286,7 +286,7 @@ def test_a_tools_card_shows_its_moving_sample_and_the_picture_opens_the_tool(tmp
     assert len({tool["id"] for tool in tools}) == len(tools) == 14 and len(front.PORTAL) == 12
     assert "documents" not in {tool["id"] for tool in tools} and not any("with" in tool for card in holders for tool in card["with"])
     assert set(holders[0]["words"]) >= {"文書整形", "リッチMarkdown", "HTML文書取込", "形式変換・検証"} and "テスト結果" in next(card for card in front.PORTAL if card["id"] == "chat")["words"]
-    assert holders[0]["from"] == ("markdown", "ascii_artist", "DRAgoWing", "PySaiyanWeBoo", "myon-bioinformatics")
+    assert holders[0]["from"] == ("markdown", "ascii_artist", "DRAgoWing", "Ironmate", "PySaiyanWeBoo", "myon-bioinformatics")
     rows = {place["id"]: place for place in PAGES.tools_places()}               # 🚪 a held tool is a place under its own name and text
     assert rows["html-import"]["label"] == "📄 HTML文書取込" and "test-report" not in rows and "テスト結果" in rows["chat"]["text"] and "documents" not in rows
     titles = [card["title"] for card in front.PORTAL]                          # 🏷️ one name each: an emoji, then its words
@@ -3313,6 +3313,61 @@ def test_a_tools_own_formats_are_saved_from_the_header_in_chromium_and_a_gif():
     target['tool-saves-header'].write_bytes(gif)
 
 
+def test_a_tools_own_open_and_save_are_the_headers_in_chromium():
+    """📂 💾 A tool's own way in and out is the header's: 📝 リッチMarkdown takes its Markdown or Word file through 📂 (its own
+    input is out of sight) and declares its formats as rows of 💾, and 📄 HTML文書取込, a framed tool, takes its file through 📂
+    and gives its result through 💾. The tools' scripts are as they were: the header works their controls."""
+    sync_api = pytest.importorskip('playwright.sync_api')
+    ui = pytest.importorskip('pysaiyanweboo')
+    from btk import serve_static
+    opens, saves = '.ui-chrome [data-menu="open"]', '.ui-chrome [data-menu="save"]'
+    errors = []
+    with serve_static(SITE) as origin:
+        with sync_api.sync_playwright() as playwright:
+            try:
+                browser = ui.launch_chromium(playwright)
+            except Exception as exc:  # noqa: BLE001 - no browser on this machine
+                pytest.skip(f'Chromium is not installed: {exc}')
+            try:
+                page = browser.new_page(viewport={'width': 640, 'height': 800})
+                page.route(lambda url: not url.startswith(origin + '/'), lambda r: r.abort())
+                page.on('pageerror', lambda error: errors.append(str(error)))
+                page.goto(f'{origin}/tools/#rich-markdown')
+                page.wait_for_function("uiViews.current === 'rich-markdown' && document.querySelector('.ui-chrome[data-js]')")
+                sync_api.expect(page.locator('#rich-markdown-file')).to_be_hidden()                                 # 📂 its file is the header's to take
+                page.click(opens + ' > summary')
+                assert page.locator(opens + ' [data-chrome-io-row] label').all_text_contents() == ['📝 Markdown・Word']
+                with page.expect_file_chooser() as chooser:
+                    page.click(opens + ' [data-chrome-io-row] label')
+                chooser.value.set_files({'name': 'mine.md', 'mimeType': 'text/markdown', 'buffer': '# 巻物\n\nheader gave this file\n'.encode()})
+                sync_api.expect(page.locator('#rich-markdown-source')).to_have_value('# 巻物\n\nheader gave this file\n')
+                page.click(saves + ' > summary')                                                                   # 💾 its formats are rows it declares
+                assert page.locator(saves + ' [data-chrome-io-row]').count() == 0
+                assert page.locator(saves + ' [data-chrome-action]:visible').all_text_contents() == ['📝 Markdown', '📄 Word', '📽 PowerPoint', '📊 Excel']
+                page.goto(f'{origin}/tools/#html-import')                                                          # 🖼 a framed tool
+                page.wait_for_function("uiViews.current === 'html-import'")
+                frame = page.frame_locator('#html-import iframe')
+                frame.locator('#status').wait_for()
+                sync_api.expect(frame.locator('#file-input')).to_be_hidden()
+                sync_api.expect(frame.locator('label[for="file-input"]')).to_be_hidden()
+                page.click(opens + ' > summary')
+                assert page.locator(opens + ' [data-chrome-io-row] label').all_text_contents() == ['📄 HTML']
+                page.click(saves + ' > summary')                                                                   # the sample is loaded: its result can be saved
+                sync_api.expect(page.locator(saves + ' [data-chrome-io-row] a')).to_have_text(['🧾 結果 JSON'])
+                page.click(opens + ' > summary')
+                with page.expect_file_chooser() as chooser:
+                    page.click(opens + ' [data-chrome-io-row] label')
+                chooser.value.set_files({'name': 'mine.html', 'mimeType': 'text/html', 'buffer': '<main><h1>巻物</h1><p>header gave this file</p></main>'.encode()})
+                sync_api.expect(frame.locator('#body-result')).to_contain_text('header gave this file')
+                page.click(saves + ' > summary')
+                with page.expect_download() as download:
+                    page.click(saves + ' [data-chrome-io-row] a')
+                assert json.loads(Path(download.value.path()).read_text(encoding='utf-8'))['input'] == {'kind': 'file', 'name': 'mine.html'}
+            finally:
+                browser.close()
+    assert errors == []
+
+
 def test_the_one_screen_keeps_one_owner_per_id():
     """🆔 Two tools of the one screen never share an id (getElementById would hand one the other's element): the portfolio's own
     panels fail the build, a tool of another repository gets ⏸ in its place; a <body> class (ui-elements) holds for its panel."""
@@ -3411,8 +3466,14 @@ def _html_import_pasted(expect, f, html=HTML_IMPORT_INPUT):
 
 
 def _html_import_download(page, f):
+    """The result JSON, saved the way the page offers it: 💾 in the header (the tool's own button is out of sight there), or the
+    tool's button on a site that has not taken that header yet (HTML_TOOL_BASE_URL may name a site published before it)."""
     with page.expect_download() as downloaded:
-        f.locator('#download').click()
+        if f.locator('#download').is_visible():
+            f.locator('#download').click()
+        else:
+            page.click('.ui-chrome [data-menu="save"] > summary')
+            page.click('.ui-chrome [data-menu="save"] [data-chrome-io-row] a:has-text("結果 JSON")')
     return json.loads(Path(downloaded.value.path()).read_text(encoding='utf-8'))
 
 
