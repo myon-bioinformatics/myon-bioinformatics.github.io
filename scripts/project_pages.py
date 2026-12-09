@@ -619,11 +619,9 @@ $("measure").addEventListener("click", () => {
     await room.boot();
     if (shown !== mine) return;
     tell("⏳ 📏 " + mine.name);
-    const {composition: source, geometry: report} = await invoke("ssislib.structure_tools", "structure_analysis", [mine.text],
-                                {format: mine.format, distance_bin: 0.1, labels: overlay, top: 300});
-    if (shown !== mine) return;
-    const annotations = await invoke("ssislib.structure_tools", "structure_connections", [mine.text],
-                                     {format: mine.format});
+    const {composition: source, geometry: report, connections: annotations} =
+      await invoke("ssislib.structure_tools", "structure_analysis", [mine.text],
+                   {format: mine.format, distance_bin: 0.1, labels: overlay, top: 300, include_connections: true});
     if (shown !== mine) return;
     if (annotations.source_sha256 !== source.source_sha256)
       throw Error("原本SHA-256が一致しません");

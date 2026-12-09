@@ -330,14 +330,15 @@ from makimono_pyodide import invoke_json
 labels = json.loads(sys.argv[4])
 analysis = json.loads(invoke_json('ssislib.structure_tools', 'structure_analysis', json.dumps({
     'args': [sys.argv[2]], 'kwargs': {'format': sys.argv[3], 'distance_bin': 0.1,
-                                     'labels': [key for key, _, color in labels if color], 'top': 300}})))
-composition, report = analysis['composition'], analysis['geometry']
+                                     'labels': [key for key, _, color in labels if color],
+                                     'top': 300, 'include_connections': True}})))
+composition, report, connections = analysis['composition'], analysis['geometry'], analysis['connections']
 figures = json.loads(invoke_json('dragowing', 'contact_report_svgs', json.dumps({
     'args': [{key: report[key] for key in ('schema', 'contact_count', 'distance_histogram', 'contact_types')}, labels]})))
 bins = [json.loads(invoke_json('ssislib.structure_tools', 'geometry', json.dumps({
     'args': [sys.argv[2]], 'kwargs': {'format': sys.argv[3], 'distance_bin': 0.1, 'bin_index': int(index), 'top': 300}})))
     for index in sys.argv[5:]]
-print(json.dumps({'report': report, 'figures': figures, 'bins': bins, 'composition': composition}))
+print(json.dumps({'report': report, 'figures': figures, 'bins': bins, 'composition': composition, 'connections': connections}))
 """
     run = lambda text, fmt, *bins: subprocess.run(
         [sys.executable, '-S', '-c', code, str(tmp_path), text, fmt, json.dumps(assets.MOLECULE_LABELS), *map(str, bins)],
@@ -347,7 +348,18 @@ print(json.dumps({'report': report, 'figures': figures, 'bins': bins, 'compositi
     doc = json.loads(done.stdout)
     assert doc['composition']['element_counts'] == {'C': 1, 'O': 1}
     assert doc['composition']['atom_count'] == 2
-    assert doc['composition']['source_sha256'] == doc['report']['source_sha256'] == hashlib.sha256(pdb.encode()).hexdigest()
+    assert doc['composition']['source_sha256'] == doc['report']['source_sha256'] == doc['connections']['source_sha256'] == hashlib.sha256(pdb.encode()).hexdigest()
+    assert doc['connections']['records'] == []
+    deposited = pdb + 'SSBOND  1 CYS A    1    CYS B    2\nCONECT    1    2\n'
+    marked = run(deposited, 'pdb')
+    assert marked.returncode == 0, marked.stderr
+    checked = json.loads(marked.stdout)
+    assert checked['report']['contact_count'] == doc['report']['contact_count']
+    assert checked['composition']['element_counts'] == doc['composition']['element_counts']
+    assert checked['connections']['source_sha256'] == hashlib.sha256(deposited.encode()).hexdigest()
+    assert checked['connections']['record_counts'] == {'CONECT': 1, 'SSBOND': 1}
+    assert [record['raw'] for record in checked['connections']['records']] == [
+        'SSBOND  1 CYS A    1    CYS B    2', 'CONECT    1    2']
     assert doc['report']['contact_count'] == 1 and doc['report']['interfaces'] == [{'chains': ['A', 'B'], 'contacts': 1}]
     distance, kinds = doc['figures']
     assert distance.startswith('<svg') and 'currentColor' in distance and 'rgba(0,0,0,0)' in distance

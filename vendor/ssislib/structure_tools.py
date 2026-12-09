@@ -289,15 +289,24 @@ def geometry(structure, *, cutoff=4.0, top=100, max_contacts=100000, distance_bi
     return report
 
 
-def structure_analysis(structure, *, format=None, max_atoms=None, model=None, **geometry_options):
-    """Compute composition and geometry from one parse, returning only JSON-ready reports.
+def structure_analysis(structure, *, format=None, max_atoms=None, model=None, include_connections=False, **geometry_options):
+    """Compute reports from one coordinate parse, returning only JSON-ready values.
 
-    Model selection, limits, labels and bin semantics are those of the existing
-    public functions. No parsed coordinates or contact cache survive this call.
+    Opt-in deposited connections require original text: unlike geometry, the
+    canonical annotations contain non-coordinate PDB/mmCIF records. They are
+    untruncated and are not inferred bonds or geometry candidates. Parsed
+    coordinates and contact caches do not survive this call.
     """
+    if type(include_connections) is not bool:
+        raise ValueError('include_connections must be a boolean')
+    if include_connections and not isinstance(structure, str):
+        raise ValueError('deposited connections require original structure text')
     parsed = _select_structure(structure, format=format, max_atoms=max_atoms)
-    return {'composition': element_composition(parsed, model=model),
-            'geometry': geometry(parsed, model=model, **geometry_options)}
+    report = {'composition': element_composition(parsed, model=model),
+              'geometry': geometry(parsed, model=model, **geometry_options)}
+    if include_connections:
+        report['connections'] = structure_connections(structure, format=parsed['format'])
+    return report
 
 
 def structure_graph(structure, *, model=None, cutoff=4.0, top=100, distance_bin=None):
