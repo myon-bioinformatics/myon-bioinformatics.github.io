@@ -429,7 +429,7 @@ def _shared_session(index=None, fetch=None):
     session = _STATE['session']
     readers = lab['readers'] if lab else {}
     session.families = readers.get('families', {}) | FAMILIES if lab else {}
-    session.cues = readers.get('cues', {}) | {'test_results': ('テスト結果', 'test results', 'junit', 'flutter jsonl')}
+    session.cues = readers.get('cues', {}) | {'test_results': ('テスト結果', 'test results', 'junit')}
     session.backend = lab['router'] if lab else None
     session.trace = _STATE['trace']
     session.route = _STATE['route']
