@@ -3140,6 +3140,162 @@ def test_each_panel_brings_the_rows_it_declares_to_the_screens_header():
     assert ui.chrome_rows_of(_front().document())['settings'][0]['key'] == 'mode' and front.count('data-chrome-choice="mode"') >= 1
 
 
+def test_a_tools_own_formats_are_rows_of_the_headers_save_and_ironmate_writes_office():
+    """💾 A card says what its tool also leaves as a file (``saves``); the screen gives that tool those rows of the header's 💾 and
+    answers them: TXT and CSV from the blocks PySaiyanWeBoo hands over, Word and Excel by Ironmate's page writer (vendored), which
+    takes PySaiyanWeBoo's blocks as they are. No Office XML is written here."""
+    import base64, io, random, zipfile
+    import pysaiyanweboo as ui
+    front = PAGES._front_module()
+    saves = {tool['id']: tool['saves'] for tool in front.portal_tools() if 'saves' in tool}
+    assert saves == {'rich-markdown': ('txt', 'docx'), 'html-import': ('txt', 'docx'), 'format-lab': ('txt', 'docx'), 'heatmap': ('csv', 'xlsx')}
+    assert PAGES.SAVES == {'txt': '📃 TXT', 'docx': '📄 Word', 'csv': '🧮 CSV', 'xlsx': '📊 Excel'}
+    page = lambda body: f'<!doctype html><html><head><title>T</title></head><body><main>{body}</main></body></html>'
+    own = ui.chrome_rows_script({'save': [{'label': '📄 Word', 'key': 'docx'}], 'settings': [{'label': '🎚 x', 'key': 'x'}]})
+    documents, answered = PAGES.save_rows(ui, {'rich-markdown': page('<p>a</p>'), 'html-import': page('<p>b</p>' + own), 'gif': page('<p>c</p>')})
+    assert answered == {'rich-markdown': ['txt', 'docx'], 'html-import': ['txt', 'docx']} and documents['gif'] == page('<p>c</p>')   # ⏸ format-lab, heatmap: no rows
+    assert ui.chrome_rows_of(documents['rich-markdown'])['save'] == [{'label': '📃 TXT', 'key': 'txt'}, {'label': '📄 Word', 'key': 'docx'}]
+    kept = ui.chrome_rows_of(documents['html-import'])                         # a view's own declaration stays, and its own Word is not doubled
+    assert [row['key'] for row in kept['save']] == ['docx', 'txt'] and kept['settings'][0]['key'] == 'x'
+    shell = PAGES.render_shell(ui, {'tools/#rich-markdown': (page('<h1>原稿</h1>').encode(), None),
+                                    'tools/heatmap/index.html': (page('<p id="downloads"></p>').encode(), 'myon-bioinformatics/DRAgoWing'),
+                                    'tools/#gif': (page('<p>🎞</p>').encode(), None)}).decode()
+    config = json.loads(re.search(r'<script type="application/json" id="save-config">(.*?)</script>', shell)[1])
+    assert config == {'saves': {'rich-markdown': ['txt', 'docx'], 'heatmap': ['csv', 'xlsx']}, 'pyodide': CHAT.RUNTIME['pyodide'], 'sources': 'save/python.json'}
+    assert shell.count('const office = async (kind, blocks, title, saved)') == 1 and [shell.count(f'data-chrome-action="{key}"') for key in PAGES.SAVES] == [1, 1, 1, 1]
+    plain = PAGES.render_shell(ui, {'tools/#gif': (page('<p>🎞</p>').encode(), None)}).decode()
+    assert 'save-config' not in plain and 'ironlib.page_ooxml' not in plain     # a screen with no such tool carries none of it
+    assert not any(mark in PAGES.SAVE_JS for mark in ('w:document', 'worksheet', '[Content_Types]')) and '"ironlib.page_ooxml", "page_file"' in PAGES.SAVE_JS
+    sources = PAGES.save_sources()                                              # 🐍 the room's files are the vendored bytes
+    assert sorted(sources) == ['ironlib/page_ooxml.py', 'ironlib/xlsx_ooxml.py', 'ironlib/xlsx_spec.py', 'ironlib/xml_structure.py', 'makimono_pyodide.py']
+    assert all(sources[f'ironlib/{name}.py'] == (ROOT / 'vendor/ironlib' / f'{name}.py').read_text(encoding='utf-8') for name in ('page_ooxml', 'xlsx_ooxml', 'xlsx_spec'))
+    locked = {row['destination'] for row in json.loads((ROOT / 'vendor.lock.json').read_text(encoding='utf-8'))['files']}
+    assert {f'vendor/{name}' for name in sources if name.startswith('ironlib/')} <= locked
+    # 🧱 → 📄 the seam: what PySaiyanWeBoo reads out of its own Markdown is what Ironmate's writer takes, unchanged
+    sys.path.insert(0, str(ROOT / 'vendor'))
+    try:
+        from ironlib import page_ooxml
+    finally:
+        sys.path.remove(str(ROOT / 'vendor'))
+    rng = random.Random(20261209)
+    value = f'{rng.randint(1, 9) / 10 ** (digits := rng.randint(1, 9)):.{digits}f}'   # A×10^-N, as a cell shows it
+    blocks = ui.markdown_blocks('\n\n'.join(('> https://example.test/tools/#rich-markdown · 2026-12-09T10:00:00.000Z', '# 巻物 & *Scroll*', 'A **bold** word.',
+                                             '- one\n  - inner', f'| 名前 | 値 |\n| --- | --- |\n| a\\|b | {value} |', '```python\nprint(1)\n```')))
+    assert [block['kind'] for block in blocks] == ['quote', 'heading', 'text', 'item', 'item', 'table', 'code']
+    word = page_ooxml.page_file('docx', blocks, 'リッチMarkdown', '2026-12-09T10:00:00.000Z')
+    assert word['name'] == 'リッチMarkdown.docx' and word['type'].endswith('wordprocessingml.document')
+    with zipfile.ZipFile(io.BytesIO(base64.b64decode(word['base64']))) as package:
+        assert package.testzip() is None and '巻物 &amp; Scroll' in (document := package.read('word/document.xml').decode()) and 'a|b' in document
+    book = page_ooxml.page_file('xlsx', [{'kind': 'table', 'rows': [['', '0', '1'], ['0', value, 'x']]}], 'ヒートマップ')
+    with zipfile.ZipFile(io.BytesIO(base64.b64decode(book['base64']))) as package:
+        assert package.testzip() is None and f'<v>{float(value)!r}</v>' in package.read('xl/worksheets/sheet2.xml').decode()
+    with pytest.raises(ValueError):
+        page_ooxml.page_file('docx', [{'kind': 'picture'}], 't')
+
+
+def test_a_tools_own_formats_are_saved_from_the_header_in_chromium_and_a_gif():
+    """💾 In Chromium: a tool on the screen and a framed one save 📃 TXT from what they show; 📄 Word is written by Ironmate in a real
+    Pyodide room (the same parts CPython writes from the blocks the row heard); a tool that offers a CSV of its own saves that as
+    🧮 CSV and, through Ironmate, as 📊 Excel. Pyodide comes from jsDelivr; CHAT_MIRROR=DIR serves it from DIR/pyodide/.
+    Frames go to test-results/tool-saves/tool-saves-header-<UTC>.gif."""
+    sync_api = pytest.importorskip('playwright.sync_api')
+    ui = pytest.importorskip('pysaiyanweboo')
+    import io, os, zipfile
+    from btk import serve_static
+    sys.path.insert(0, str(ROOT / 'vendor'))
+    try:
+        from ironlib import page_ooxml
+    finally:
+        sys.path.remove(str(ROOT / 'vendor'))
+    mirror = Path(os.environ['CHAT_MIRROR']) if os.environ.get('CHAT_MIRROR') else None
+    kinds = {'.mjs': 'text/javascript', '.js': 'text/javascript', '.wasm': 'application/wasm', '.json': 'application/json'}
+
+    def outside(r):
+        url = r.request.url
+        if not url.startswith(CHAT.RUNTIME['pyodide']):
+            return r.abort()
+        if not mirror:
+            return r.continue_()
+        name = url[len(CHAT.RUNTIME['pyodide']):].split('?')[0]
+        return r.fulfill(path=str(mirror / 'pyodide' / name), headers={'content-type': kinds.get(Path(name).suffix, 'application/octet-stream'), 'access-control-allow-origin': '*'})
+
+    page_of = lambda body, head='': f'<!doctype html><html lang="ja"><head>{head}<title>T</title></head><body><main>{body}</main></body></html>'.encode()
+    csv = ',0,1\r\n0,0.5,"x,y"\r\n'
+    offer = ('<h1>🌡️</h1><p id="downloads"></p><script>{const a=document.createElement("a");a.download="heatmap.csv";a.textContent="heatmap.csv";'
+             f'a.href=URL.createObjectURL(new Blob([{json.dumps(csv)}],{{type:"text/csv"}}));document.getElementById("downloads").append(a)}}</script>')
+    csp = '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'">'
+    shell = PAGES.render_shell(ui, {
+        'tools/#rich-markdown': (page_of('<h1>巻物 &amp; <em>Scroll</em></h1><p>A <strong>bold</strong> word.</p><table><thead><tr><th>名前</th><th>値</th></tr></thead>'
+                                         '<tbody><tr><td>a|b</td><td>0.5</td></tr></tbody></table>'), None),
+        'tools/html-import/index.html': (page_of('<h1>枠の中</h1><p>framed words</p>', csp), None),
+        'tools/heatmap/index.html': (page_of(offer), 'myon-bioinformatics/DRAgoWing')})
+    assert shell.count(b'class="ui-view-frame"') == 1                           # html-import runs in a frame; the others are on the screen
+    saved, errors, gif = {}, [], b''
+    with serve_static(SITE) as origin:
+        with sync_api.sync_playwright() as playwright:
+            try:
+                browser = ui.launch_chromium(playwright)
+            except Exception as exc:  # noqa: BLE001 - no browser on this machine
+                pytest.skip(f'Chromium is not installed: {exc}')
+            try:
+                context = browser.new_context(viewport={'width': 640, 'height': 800})
+                context.route(lambda url: url.startswith('https://'), outside)
+                context.route(lambda url: url.split('#')[0].split('?')[0] == f'{origin}/tools/', lambda r: r.fulfill(body=shell, content_type='text/html; charset=utf-8'))
+                context.add_init_script("addEventListener('ui-chrome-action', e => (window.heard ??= {})[e.detail.key] = e.detail, true)")
+                page = context.new_page()
+                page.on('pageerror', lambda error: errors.append(str(error)))
+                menu, said = '.ui-chrome [data-menu="save"]', '.ui-chrome [data-save-said]'
+
+                def save(view, key, wait=15000):
+                    if page.evaluate("document.querySelector('.ui-chrome [data-menu=save]').open") is False:
+                        page.click(menu + ' > summary')
+                    with page.expect_download(timeout=wait) as download:
+                        page.click(f'{menu} [data-chrome-action="{key}"]:visible')
+                    saved[view, key] = (download.value.suggested_filename, Path(download.value.path()).read_bytes())
+                    assert page.locator(said).text_content() == '💾 ' + download.value.suggested_filename
+                    return saved[view, key][1]
+
+                page.goto(f'{origin}/tools/#rich-markdown')
+                page.wait_for_function("uiViews.current === 'rich-markdown' && document.querySelector('.ui-chrome[data-js]')")
+                cam = ui.GifCamera(page)
+                page.click(menu + ' > summary')
+                assert page.locator(f'{menu} [data-chrome-action]:visible').evaluate_all("rows => rows.map(row => row.textContent.trim())") == ['📃 TXT', '📄 Word']
+                cam.hold(500)
+                text = save('rich-markdown', 'txt').decode('utf-8')
+                assert saved['rich-markdown', 'txt'][0] == 'リッチMarkdown.txt' and '\n\n巻物 & Scroll\n\nA bold word.\n\n名前\t値\na|b\t0.5\n\n' in text and text.startswith(f'{origin}/tools/#rich-markdown · ')   # then 📜 the site's spell
+                cam.hold(500)
+                word = save('rich-markdown', 'docx', wait=180000)                # 🐍 the room starts here: Pyodide, then Ironmate's writer
+                heard = page.evaluate("window.heard.docx")
+                assert [block['kind'] for block in heard['blocks']][:4] == ['quote', 'heading', 'text', 'table'] and heard['blocks'][3]['rows'] == [['名前', '値'], ['a|b', '0.5']]
+                with zipfile.ZipFile(io.BytesIO(word)) as made, zipfile.ZipFile(io.BytesIO(page_ooxml.page_bytes('docx', heard['blocks'], 'リッチMarkdown', heard['saved']))) as wanted:
+                    assert made.testzip() is None and made.namelist() == wanted.namelist()
+                    assert all(made.read(name) == wanted.read(name) for name in wanted.namelist())   # Pyodide wrote what CPython writes
+                    assert '巻物 &amp; Scroll' in made.read('word/document.xml').decode('utf-8')
+                cam.hold(700)
+                page.goto(f'{origin}/tools/#html-import')                        # 🖼 a framed tool hears its row inside its frame
+                page.wait_for_function("uiViews.current === 'html-import'")
+                page.frame_locator('#html-import iframe').locator('h1').wait_for()
+                assert 'framed words' in save('html-import', 'txt').decode('utf-8') and saved['html-import', 'txt'][0] == 'HTML文書取込.txt'
+                page.goto(f'{origin}/tools/#heatmap')                            # 🧮 a tool with a CSV of its own
+                page.wait_for_function("uiViews.current === 'heatmap' && document.querySelector('#heatmap a[download]')")
+                page.click(menu + ' > summary') if not page.evaluate("document.querySelector('.ui-chrome [data-menu=save]').open") else None
+                assert page.locator(f'{menu} [data-chrome-action]:visible').evaluate_all("rows => rows.map(row => row.textContent.trim())") == ['🧮 CSV', '📊 Excel']
+                cam.hold(500)
+                assert save('heatmap', 'csv').decode('utf-8') == csv and saved['heatmap', 'csv'][0] == 'ヒートマップ.csv'
+                book = save('heatmap', 'xlsx', wait=60000)                       # the room is up: the CSV's rows, as a workbook
+                with zipfile.ZipFile(io.BytesIO(book)) as made:
+                    assert made.testzip() is None and saved['heatmap', 'xlsx'][0] == 'ヒートマップ.xlsx'
+                    sheet = made.read('xl/worksheets/sheet2.xml').decode('utf-8')
+                    assert '<v>0.5</v>' in sheet and '>x,y</t>' in sheet and '<f>' not in sheet
+                cam.hold(700)
+                gif = ui.encode_gif(cam.shots, width=392)
+            finally:
+                browser.close()
+    assert errors == [] and gif[:6] == b'GIF89a'
+    target = ui.gif_targets(ROOT / 'test-results' / 'tool-saves', ['tool-saves-header'], run_details=['timestamp'])
+    target['tool-saves-header'].write_bytes(gif)
+
+
 def test_the_one_screen_keeps_one_owner_per_id():
     """🆔 Two tools of the one screen never share an id (getElementById would hand one the other's element): the portfolio's own
     panels fail the build, a tool of another repository gets ⏸ in its place; a <body> class (ui-elements) holds for its panel."""
