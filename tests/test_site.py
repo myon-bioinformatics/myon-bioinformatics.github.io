@@ -77,10 +77,27 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
     assert ('language-python' in article, 'language-latex' in article) == (not summoned, not summoned)
     assert '&#x3C;/script>' in article if summoned else '&lt;/script&gt;' in article     # the sample's tag is text either way
     assert all(f"<h3>{title}</h3>" in article for title in ("分数", "上下添字", "長い数式", "行列"))
-    assert 'href="./rich-markdown/source.md"' in panel
-    assert (SITE / 'tools/rich-markdown/source.md').read_bytes() == (ROOT / 'docs/rich-markdown.md').read_bytes()
-    assert not (SITE / 'tools/rich-markdown/index.html').exists()
-    for provider in ('markdown', 'ascii_artist', 'DRAgoWing', 'PySaiyanWeBoo'):
+    # ✍️ the Markdown is typed here (the build's drawing shows until it is), 💾 its own rows, 📂 a Word file back; no file of the sample
+    import html
+    source = (ROOT / 'docs/rich-markdown.md').read_text(encoding='utf-8')
+    assert re.search(r'<textarea id="rich-markdown-source"[^>]*>(.*?)</textarea>', panel, re.S)[1] == html.escape(source)
+    assert '<iframe id="rich-markdown-live" title="プレビュー" sandbox="allow-same-origin" hidden></iframe>' in panel   # what is typed runs nothing
+    assert not (SITE / 'tools/rich-markdown/source.md').exists() and not (SITE / 'tools/rich-markdown/index.html').exists()
+    own = re.search(r'<template data-chrome-view="rich-markdown"[^>]*>(.*?)</template>', shell, re.S)[1]
+    assert re.findall(r'data-chrome-action="([a-z]+)">([^<]+)<', own) == [
+        ('markdown', '📝 Markdown'), ('docx', '📄 Word'), ('pptx', '📽 PowerPoint'), ('xlsx', '📊 Excel')]
+    config = json.loads(re.search(r'<script type="application/json" id="rich-markdown-config">(.*?)</script>', panel)[1])
+    assert config == {'pyodide': CHAT.RUNTIME['pyodide'], 'sources': 'rich-markdown/python.json', 'saves': ['markdown', 'docx', 'pptx', 'xlsx']}
+    room = json.loads((SITE / 'tools/rich-markdown/python.json').read_text(encoding='utf-8'))      # 🐍 the room: this tool's module and its owners' files
+    assert sorted(room) == ['ascii_artist.py', 'dragowing.py', 'ironlib/page_ooxml.py', 'ironlib/pptx_mapping.py', 'ironlib/slide_shell.json',
+                            'ironlib/xlsx_ooxml.py', 'ironlib/xlsx_spec.py', 'ironlib/xml_structure.py', 'makimono_pyodide.py', 'markdown.py',
+                            'pswlib/mathml.py', 'rich_markdown.py', 'rich_markdown_drawn.json']
+    assert room['rich_markdown.py'] == (ROOT / 'tools/rich_markdown.py').read_text(encoding='utf-8')
+    assert all(room[f'ironlib/{name}'] == (ROOT / 'vendor/ironlib' / name).read_text(encoding='utf-8') for name in ('page_ooxml.py', 'pptx_mapping.py', 'slide_shell.json'))
+    drawn = json.loads(room['rich_markdown_drawn.json'])                         # 🎨 every fence of the sample as the build drew it
+    assert {key.partition('\n')[0] for key in drawn} == {'ascii-figure', 'dragowing-figure', 'mathml', *(('latex', 'python') if summoned else ())}
+    assert all(value in article for value in drawn.values())
+    for provider in ('markdown', 'ascii_artist', 'DRAgoWing', 'Ironmate', 'PySaiyanWeBoo'):
         assert f'https://github.com/myon-bioinformatics/{provider}' in panel, provider
 
 
@@ -3148,20 +3165,20 @@ def test_a_tools_own_formats_are_rows_of_the_headers_save_and_ironmate_writes_of
     import pysaiyanweboo as ui
     front = PAGES._front_module()
     saves = {tool['id']: tool['saves'] for tool in front.portal_tools() if 'saves' in tool}
-    assert saves == {'rich-markdown': ('txt', 'docx'), 'html-import': ('txt', 'docx'), 'format-lab': ('txt', 'docx'), 'heatmap': ('csv', 'xlsx')}
+    assert saves == {'html-import': ('txt', 'docx'), 'format-lab': ('txt', 'docx'), 'heatmap': ('csv', 'xlsx')}   # 📝 rich-markdown brings its own rows
     assert PAGES.SAVES == {'txt': '📃 TXT', 'docx': '📄 Word', 'csv': '🧮 CSV', 'xlsx': '📊 Excel'}
     page = lambda body: f'<!doctype html><html><head><title>T</title></head><body><main>{body}</main></body></html>'
     own = ui.chrome_rows_script({'save': [{'label': '📄 Word', 'key': 'docx'}], 'settings': [{'label': '🎚 x', 'key': 'x'}]})
-    documents, answered = PAGES.save_rows(ui, {'rich-markdown': page('<p>a</p>'), 'html-import': page('<p>b</p>' + own), 'gif': page('<p>c</p>')})
-    assert answered == {'rich-markdown': ['txt', 'docx'], 'html-import': ['txt', 'docx']} and documents['gif'] == page('<p>c</p>')   # ⏸ format-lab, heatmap: no rows
-    assert ui.chrome_rows_of(documents['rich-markdown'])['save'] == [{'label': '📃 TXT', 'key': 'txt'}, {'label': '📄 Word', 'key': 'docx'}]
+    documents, answered = PAGES.save_rows(ui, {'format-lab': page('<p>a</p>'), 'html-import': page('<p>b</p>' + own), 'gif': page('<p>c</p>')})
+    assert answered == {'format-lab': ['txt', 'docx'], 'html-import': ['txt', 'docx']} and documents['gif'] == page('<p>c</p>')   # ⏸ heatmap: no rows
+    assert ui.chrome_rows_of(documents['format-lab'])['save'] == [{'label': '📃 TXT', 'key': 'txt'}, {'label': '📄 Word', 'key': 'docx'}]
     kept = ui.chrome_rows_of(documents['html-import'])                         # a view's own declaration stays, and its own Word is not doubled
     assert [row['key'] for row in kept['save']] == ['docx', 'txt'] and kept['settings'][0]['key'] == 'x'
-    shell = PAGES.render_shell(ui, {'tools/#rich-markdown': (page('<h1>原稿</h1>').encode(), None),
+    shell = PAGES.render_shell(ui, {'tools/#format-lab': (page('<h1>原稿</h1>').encode(), None),
                                     'tools/heatmap/index.html': (page('<p id="downloads"></p>').encode(), 'myon-bioinformatics/DRAgoWing'),
                                     'tools/#gif': (page('<p>🎞</p>').encode(), None)}).decode()
     config = json.loads(re.search(r'<script type="application/json" id="save-config">(.*?)</script>', shell)[1])
-    assert config == {'saves': {'rich-markdown': ['txt', 'docx'], 'heatmap': ['csv', 'xlsx']}, 'pyodide': CHAT.RUNTIME['pyodide'], 'sources': 'save/python.json'}
+    assert config == {'saves': {'format-lab': ['txt', 'docx'], 'heatmap': ['csv', 'xlsx']}, 'pyodide': CHAT.RUNTIME['pyodide'], 'sources': 'save/python.json'}
     assert shell.count('const office = async (kind, blocks, title, saved)') == 1 and [shell.count(f'data-chrome-action="{key}"') for key in PAGES.SAVES] == [1, 1, 1, 1]
     plain = PAGES.render_shell(ui, {'tools/#gif': (page('<p>🎞</p>').encode(), None)}).decode()
     assert 'save-config' not in plain and 'ironlib.page_ooxml' not in plain     # a screen with no such tool carries none of it
@@ -3179,11 +3196,11 @@ def test_a_tools_own_formats_are_rows_of_the_headers_save_and_ironmate_writes_of
         sys.path.remove(str(ROOT / 'vendor'))
     rng = random.Random(20261209)
     value = f'{rng.randint(1, 9) / 10 ** (digits := rng.randint(1, 9)):.{digits}f}'   # A×10^-N, as a cell shows it
-    blocks = ui.markdown_blocks('\n\n'.join(('> https://example.test/tools/#rich-markdown · 2026-12-09T10:00:00.000Z', '# 巻物 & *Scroll*', 'A **bold** word.',
+    blocks = ui.markdown_blocks('\n\n'.join(('> https://example.test/tools/#format-lab · 2026-12-09T10:00:00.000Z', '# 巻物 & *Scroll*', 'A **bold** word.',
                                              '- one\n  - inner', f'| 名前 | 値 |\n| --- | --- |\n| a\\|b | {value} |', '```python\nprint(1)\n```')))
     assert [block['kind'] for block in blocks] == ['quote', 'heading', 'text', 'item', 'item', 'table', 'code']
-    word = page_ooxml.page_file('docx', blocks, 'リッチMarkdown', '2026-12-09T10:00:00.000Z')
-    assert word['name'] == 'リッチMarkdown.docx' and word['type'].endswith('wordprocessingml.document')
+    word = page_ooxml.page_file('docx', blocks, '形式変換・検証', '2026-12-09T10:00:00.000Z')
+    assert word['name'] == '形式変換・検証.docx' and word['type'].endswith('wordprocessingml.document')
     with zipfile.ZipFile(io.BytesIO(base64.b64decode(word['base64']))) as package:
         assert package.testzip() is None and '巻物 &amp; Scroll' in (document := package.read('word/document.xml').decode()) and 'a|b' in document
     book = page_ooxml.page_file('xlsx', [{'kind': 'table', 'rows': [['', '0', '1'], ['0', value, 'x']]}], 'ヒートマップ')
@@ -3225,7 +3242,7 @@ def test_a_tools_own_formats_are_saved_from_the_header_in_chromium_and_a_gif():
              f'a.href=URL.createObjectURL(new Blob([{json.dumps(csv)}],{{type:"text/csv"}}));document.getElementById("downloads").append(a)}}</script>')
     csp = '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'">'
     shell = PAGES.render_shell(ui, {
-        'tools/#rich-markdown': (page_of('<h1>巻物 &amp; <em>Scroll</em></h1><p>A <strong>bold</strong> word.</p><table><thead><tr><th>名前</th><th>値</th></tr></thead>'
+        'tools/#format-lab': (page_of('<h1>巻物 &amp; <em>Scroll</em></h1><p>A <strong>bold</strong> word.</p><table><thead><tr><th>名前</th><th>値</th></tr></thead>'
                                          '<tbody><tr><td>a|b</td><td>0.5</td></tr></tbody></table>'), None),
         'tools/html-import/index.html': (page_of('<h1>枠の中</h1><p>framed words</p>', csp), None),
         'tools/heatmap/index.html': (page_of(offer), 'myon-bioinformatics/DRAgoWing')})
@@ -3255,19 +3272,19 @@ def test_a_tools_own_formats_are_saved_from_the_header_in_chromium_and_a_gif():
                     assert page.locator(said).text_content() == '💾 ' + download.value.suggested_filename
                     return saved[view, key][1]
 
-                page.goto(f'{origin}/tools/#rich-markdown')
-                page.wait_for_function("uiViews.current === 'rich-markdown' && document.querySelector('.ui-chrome[data-js]')")
+                page.goto(f'{origin}/tools/#format-lab')
+                page.wait_for_function("uiViews.current === 'format-lab' && document.querySelector('.ui-chrome[data-js]')")
                 cam = ui.GifCamera(page)
                 page.click(menu + ' > summary')
                 assert page.locator(f'{menu} [data-chrome-action]:visible').evaluate_all("rows => rows.map(row => row.textContent.trim())") == ['📃 TXT', '📄 Word']
                 cam.hold(500)
-                text = save('rich-markdown', 'txt').decode('utf-8')
-                assert saved['rich-markdown', 'txt'][0] == 'リッチMarkdown.txt' and '\n\n巻物 & Scroll\n\nA bold word.\n\n名前\t値\na|b\t0.5\n\n' in text and text.startswith(f'{origin}/tools/#rich-markdown · ')   # then 📜 the site's spell
+                text = save('format-lab', 'txt').decode('utf-8')
+                assert saved['format-lab', 'txt'][0] == '形式変換・検証.txt' and '\n\n巻物 & Scroll\n\nA bold word.\n\n名前\t値\na|b\t0.5\n\n' in text and text.startswith(f'{origin}/tools/#format-lab · ')   # then 📜 the site's spell
                 cam.hold(500)
-                word = save('rich-markdown', 'docx', wait=180000)                # 🐍 the room starts here: Pyodide, then Ironmate's writer
+                word = save('format-lab', 'docx', wait=180000)                # 🐍 the room starts here: Pyodide, then Ironmate's writer
                 heard = page.evaluate("window.heard.docx")
                 assert [block['kind'] for block in heard['blocks']][:4] == ['quote', 'heading', 'text', 'table'] and heard['blocks'][3]['rows'] == [['名前', '値'], ['a|b', '0.5']]
-                with zipfile.ZipFile(io.BytesIO(word)) as made, zipfile.ZipFile(io.BytesIO(page_ooxml.page_bytes('docx', heard['blocks'], 'リッチMarkdown', heard['saved']))) as wanted:
+                with zipfile.ZipFile(io.BytesIO(word)) as made, zipfile.ZipFile(io.BytesIO(page_ooxml.page_bytes('docx', heard['blocks'], '形式変換・検証', heard['saved']))) as wanted:
                     assert made.testzip() is None and made.namelist() == wanted.namelist()
                     assert all(made.read(name) == wanted.read(name) for name in wanted.namelist())   # Pyodide wrote what CPython writes
                     assert '巻物 &amp; Scroll' in made.read('word/document.xml').decode('utf-8')

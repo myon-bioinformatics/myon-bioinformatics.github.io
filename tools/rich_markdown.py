@@ -1,6 +1,13 @@
-"""The rich Markdown tool: publish one document through the existing renderer owners."""
+"""The rich Markdown tool: one document typed as Markdown, shown through the existing renderer owners, kept as a file.
+
+📝 The Markdown is the document. ✍️ typing shows it again (``preview``, in the page's Python room); 💾 keeps it as Markdown, or
+as a Word, PowerPoint or Excel file (``saved``: Ironmate writes Office XML from the Markdown library's blocks); 📂 takes a
+Markdown or a Word file back (``opened``). What Word has no words for (a figure, math, a colored fence, a footnote) stays
+in the file as the Markdown that was typed, so it opens again as it was. This file is also the room's module."""
 from __future__ import annotations
 
+import base64
+import functools
 import html
 import importlib.util
 import json
@@ -10,7 +17,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = "docs/rich-markdown.md"
-DOWNLOAD = "tools/rich-markdown/source.md"
+ROOM = "tools/rich-markdown/python.json"     # 🐍 what the page's room loads: this file, its renderers and Ironmate's writer
 
 # The host keeps static figures at their native size inside their own scroll
 # region. DRAgoWing still owns SVG layout, labels, margins and validation.
@@ -30,25 +37,152 @@ CSS = """
 #rich-markdown-document .rich-markdown-math-grid math{font-size:1.25rem;align-self:center}
 @media(max-width:560px){#rich-markdown-document .rich-markdown-math-grid{grid-template-columns:minmax(0,1fr)}}
 #rich-markdown-panel .rich-markdown-actions{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin:16px 0}
-#rich-markdown-panel button,#rich-markdown-panel summary,#rich-markdown-download{min-height:44px}
+#rich-markdown-panel button,#rich-markdown-panel summary{min-height:44px}
+#rich-markdown-source{display:block;width:100%;min-height:16rem;resize:vertical;padding:16px;font:inherit;font-family:ui-monospace,monospace;tab-size:2;color:inherit;background:transparent;border:1px solid var(--ui-border);border-radius:8px}
+#rich-markdown-live{width:100%;border:0}
+#rich-markdown-live:not([hidden]){display:block}
 #rich-markdown-panel summary{cursor:pointer;padding:12px 0}
 #rich-markdown-panel pre{overflow:auto;max-width:100%;padding:16px}
 #rich-markdown-status{min-height:1.5em}
 """
 
-SCRIPT = """
+SCRIPT = r"""
 import { copyText } from './vendor/pswb/js/ui.js';
-const button = document.getElementById('rich-markdown-copy');
-button.addEventListener('click', async () => {
-  const status = document.getElementById('rich-markdown-status');
+import { pythonRoom } from './vendor/pswb/js/async-task.js';
+const at = name => document.getElementById('rich-markdown-' + name), cfg = JSON.parse(at('config').textContent);
+const box = at('source'), article = at('document'), frame = at('live'), say = text => { at('status').textContent = text; };
+const failed = error => say('⚠️ ' + String(error?.message ?? error).trim().split('\n').pop());
+at('copy').addEventListener('click', async () => {
   try {
-    await copyText(document.getElementById('rich-markdown-source').textContent);
-    status.textContent = 'コピーしました。';
+    await copyText(box.value);
+    say('コピーしました。');
   } catch {
-    status.textContent = 'コピーできませんでした。原稿を保存するか、原文から選択してください。';
+    say('コピーできませんでした。原稿を保存するか、原文から選択してください。');
   }
 });
+let room, booting, asked = 0, later;
+const python = async (name, ...args) => {                       // 🐍 this tool's own module, in MAKIMONO's Pyodide room
+  room ??= pythonRoom({runtime: cfg.pyodide, sources: new URL(cfg.sources, location.href).href, module: 'makimono_pyodide'});
+  if (!room.ready) { say('⏳ 🐍'); await (booting ??= room.boot().finally(() => { booting = null; })); }
+  return JSON.parse(await room.call('invoke_json', ['rich_markdown', name, JSON.stringify({args})]));
+};
+// ✍️ What is typed is shown in a frame that runs nothing (sandbox, no scripts): typed or opened HTML can only be looked at.
+// The frame wears the screen's own sheets and theme, and is as tall as what it shows.
+const framed = async () => {
+  if (!frame.hidden) return frame.contentDocument;
+  await new Promise(done => { frame.addEventListener('load', done, {once: true}); frame.srcdoc = '<!doctype html>'; });
+  const page = frame.contentDocument, bare = page.createElement('style'), live = page.createElement('article');
+  bare.textContent = 'html,body{margin:0!important;padding:0!important;height:auto!important;min-height:0!important;'
+    + 'overflow:hidden!important}body{display:flow-root!important}';
+  live.id = article.id; page.head.append(bare); page.body.append(live);
+  for (const sheet of document.querySelectorAll('link[rel~="stylesheet"],style')) bare.before(page.importNode(sheet, true));
+  page.addEventListener('click', event => { const link = event.target.closest?.('a[href]'); if (!link) return;
+    event.preventDefault(); if (/^https?:/.test(link.href)) window.open(link.href, '_blank', 'noopener'); });
+  new ResizeObserver(() => { frame.style.height = Math.ceil(page.body.getBoundingClientRect().height) + 'px'; }).observe(page.body);
+  article.hidden = true; frame.hidden = false;
+  return page;
+};
+const show = async () => {
+  const turn = ++asked;
+  try {
+    const drawn = await python('preview', box.value);
+    if (turn !== asked) return;                                 // a newer text is on its way
+    const page = await framed();
+    for (const [from, to] of [[document.documentElement, page.documentElement], [document.body, page.body]])
+      for (const {name, value} of from.attributes) to.setAttribute(name, value);
+    page.body.firstElementChild.innerHTML = drawn;
+    say('');
+  } catch (error) { failed(error); }
+};
+box.addEventListener('input', () => { clearTimeout(later); later = setTimeout(show, 400); });
+at('open').addEventListener('click', () => at('file').click());
+at('file').addEventListener('change', async event => {          // 📂 Markdown is its text; a Word file is read in the room
+  const file = event.target.files[0]; event.target.value = '';
+  if (!file) return;
+  try {
+    if (file.size > 16 * 2 ** 20) throw new Error('16 MiB');
+    const word = /\.docx$/i.test(file.name) && await new Promise((done, lost) => { const reader = new FileReader();
+      reader.onload = () => done(reader.result.split(',')[1]); reader.onerror = () => lost(reader.error); reader.readAsDataURL(file); });
+    box.value = word ? await python('opened', word) : await file.text();
+    await show(); say('📂 ' + file.name);
+  } catch (error) { failed(error); }
+});
+document.addEventListener('ui-chrome-action', async event => {  // 💾 the header's rows of this view: Markdown, Word, PowerPoint, Excel
+  const {key, saved} = event.detail || {};
+  if (!cfg.saves.includes(key) || !event.target.contains?.(box)) return;
+  try {
+    const made = await python('saved', key, box.value, saved), link = document.createElement('a');
+    link.href = URL.createObjectURL(new Blob([Uint8Array.from(atob(made.base64), c => c.charCodeAt(0))], {type: made.type}));
+    link.download = made.name; link.click(); setTimeout(() => URL.revokeObjectURL(link.href), 1000); say('💾 ' + made.name);
+  } catch (error) { failed(error); }
+});
 """
+
+
+def _module(name, path):
+    """A module by its file: nothing is installed, and nothing is looked up by name."""
+    spec = importlib.util.spec_from_file_location(name, path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+@functools.cache
+def _drawn():
+    """🎨 What the build drew, by what was typed (``language\\nbody`` → HTML): beside this file in the room."""
+    return json.loads(Path(__file__).with_name("rich_markdown_drawn.json").read_text(encoding="utf-8"))
+
+
+def preview(text):
+    """✍️ In the room: the Markdown as HTML. A fence the build drew (🎨 Shiki's colors, 🧮 Temml's math, a figure) is shown as
+    it drew it while that fence is as it was; another is drawn by what the room has (ascii_artist, DRAgoWing, PySaiyanWeBoo's
+    MathML check), and one nobody here draws, or that its owner refuses, stays a code block. The page shows the result in a
+    frame that runs no script."""
+    import ascii_artist as aa
+    import dragowing
+    import markdown as md
+    from pswlib.mathml import mathml_fence_html
+
+    drawn, live = _drawn(), {"ascii-figure": aa.figure_fence_html, "dragowing-figure": dragowing.figure_fence_html, "mathml": mathml_fence_html}
+
+    def owner(language):
+        def draw(body):
+            key = f"{language}\n{body}"
+            if key not in drawn:
+                try:
+                    drawn[key] = live[language](body)
+                except Exception:                                # half typed, or not this owner's: the words themselves
+                    return md.markdown_to_html(md.code_block(body, language))
+            return drawn[key]
+        return draw
+    return md.markdown_to_html(text, raw_html=True, fence_renderers={language: owner(language) for language in {key.partition("\n")[0] for key in drawn} | set(live)})
+
+
+def saved(kind, text, when):
+    """💾 The Markdown as a file, ``{name, type, base64}``: ``markdown`` is its text; ``docx``, ``pptx`` and ``xlsx`` are Ironmate's
+    (``page_ooxml.page_file``) from the Markdown library's blocks. A first heading in plain words is the file's name and a Word
+    file's title line; without one the file is 文書 and Word starts with the text."""
+    import markdown as md
+    from ironlib import page_ooxml
+
+    blocks = md.markdown_to_blocks(text)
+    first = blocks[0] if blocks else {}
+    named = first.get("kind") == "heading" and first["level"] == 1 and len(first["text"]) <= 200 and all(set(run) == {"text"} for run in first["runs"])
+    title = first["text"].strip() if named else ""
+    if kind == "markdown":
+        return {"name": f"{title or '文書'}.md", "type": "text/markdown;charset=utf-8", "base64": base64.b64encode(text.encode("utf-8")).decode("ascii")}
+    made = page_ooxml.page_file(kind, blocks[1:] if title else blocks, title if title or kind == "docx" else "文書", when)
+    return made if title else {**made, "name": f"文書.{kind}"}
+
+
+def opened(data):
+    """📂 A Word file (its bytes as base64) as Markdown: Ironmate reads it into blocks (``page_ooxml.file_blocks``), the Markdown
+    library writes them. Its title line is the first heading, as ``saved`` wrote it."""
+    import markdown as md
+    from ironlib import page_ooxml
+
+    read = page_ooxml.file_blocks("docx", data)
+    return md.blocks_to_markdown([*([{"kind": "heading", "level": 1, "text": read["title"]}] if read["title"] else []), *read["blocks"]])
 
 
 def summoned():
@@ -69,9 +203,7 @@ def summoned():
         sys.modules["makimonolib"] = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(sys.modules["makimonolib"])
     call_node = importlib.import_module("makimonolib.esm").call_node
-    spec = importlib.util.spec_from_file_location("rich_markdown_entry", ROOT / "vendor/browser_entry.py")
-    entry = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(entry)
+    entry = _module("rich_markdown_entry", ROOT / "vendor/browser_entry.py")
     bridge = temml.with_name("temml-bridge.mjs")            # Temml exports an object; the entry makes it one function
     bridge.write_text(entry.entry_module({"./temml.mjs": {"default": "temml"}}, (
         "export const mathml = tex => temml.renderToString(tex, {displayMode: true, throwOnError: true});")),
@@ -90,18 +222,19 @@ def summoned():
 
 
 def panel(ui):
-    """A #view and its exact Markdown source, without another page or runtime."""
+    """A #view of the one screen: the document as the build draws it, its Markdown to type, and what the room loads."""
     import ascii_artist as aa
     import markdown as md
+    from importlib.resources import files
     from pswlib import render_market as market
 
-    path = ROOT / "vendor/dragowing/dragowing.py"
-    spec = importlib.util.spec_from_file_location("rich_markdown_dragowing", path)
-    drawing = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(drawing)
+    figures = ROOT / "vendor/dragowing/dragowing.py"
+    drawing = _module("rich_markdown_dragowing", figures)
     source = (ROOT / SOURCE).read_text(encoding="utf-8")
     build_time = summoned()
-    renderers = market.fence_renderers(ascii_artist=aa, dragowing=drawing) | build_time
+    drawn = {}                                              # 🎨 every fence as it was drawn here, for the room to show again
+    renderers = {language: (lambda body, language=language, draw=draw: drawn.setdefault(f"{language}\n{body}", draw(body)))
+                 for language, draw in (market.fence_renderers(ascii_artist=aa, dragowing=drawing) | build_time).items()}
     # This repository authors the containers; Markdown owns their structure and
     # delegates only the specialist fences. PSWB hosts the resulting HTML.
     fragment = md.markdown_to_html(source, raw_html=True, fence_renderers=renderers)
@@ -110,27 +243,40 @@ def panel(ui):
         + md.bullet_list(
             md.make_link(name, f"https://github.com/myon-bioinformatics/{name}") + "：" + responsibility
             for name, responsibility in (
-                ("markdown", "本文・表・見出し・補足の構成"),
+                ("markdown", "本文・表・見出し・補足の構成、Word などへ渡すブロック"),
                 ("ascii_artist", "状態の一覧"),
                 ("DRAgoWing", "関係図・余白・ラベル"),
                 *((("MAKIMONO", "コードの色付け（Shiki）と TeX の数式（Temml）をビルド時に呼ぶ"),) if build_time else ()),
+                ("Ironmate", "Word・PowerPoint・Excel の書き出しと Word の読み込み"),
                 ("PySaiyanWeBoo", "生成済み HTML の組み込み・画面の操作"),
             )
         ) + '\n</details>\n',
         raw_html=True,
     )
+    saves = {"markdown": "📝 Markdown", "docx": "📄 Word", "pptx": "📽 PowerPoint", "xlsx": "📊 Excel"}   # 💾 this view's rows in the header (📝 stands in for the header's own)
+    config = json.dumps({"pyodide": _module("rich_markdown_chat", ROOT / "scripts/chat.py").RUNTIME["pyodide"],
+                         "sources": "rich-markdown/python.json", "saves": list(saves)}).replace("<", "\\u003c")
     body = (
         '<main id="rich-markdown-panel">'
+        '<details open><summary>✍️ Markdown 原稿（💾 で Markdown・Word・PowerPoint・Excel に）</summary>'
+        '<textarea id="rich-markdown-source" spellcheck="false" aria-label="Markdown 原稿">' + html.escape(source) + '</textarea>'
         '<div class="rich-markdown-actions">'
+        + ui.button("📂 開く（.md・.docx）", id="rich-markdown-open")
+        + '<input type="file" id="rich-markdown-file" hidden accept=".md,.markdown,.txt,.docx">'
         + ui.button("原稿をコピー", id="rich-markdown-copy")
-        + '<a id="rich-markdown-download" href="./rich-markdown/source.md" download="rich-markdown.md">原稿を保存</a>'
-        '</div><p id="rich-markdown-status" role="status" aria-live="polite"></p>'
+        + '</div></details><p id="rich-markdown-status" role="status" aria-live="polite"></p>'
         '<article id="rich-markdown-document">' + fragment + '</article>'
-        '<details><summary>Markdown 原稿を見る</summary><pre><code id="rich-markdown-source">'
-        + html.escape(source) + '</code></pre></details>'
-        + providers + '</main>'
+        '<iframe id="rich-markdown-live" title="プレビュー" sandbox="allow-same-origin" hidden></iframe>'
+        + providers + f'<script type="application/json" id="rich-markdown-config">{config}</script>'
+        + ui.chrome_rows_script({"save": [{"label": label, "key": key} for key, label in saves.items()]}) + '</main>'
     )
     page = ui.render_document(title="📝 リッチMarkdown", theme="github-like", trusted_html=body,
                               css=ui.page_fragment_css(fragment) + aa.flow_fragment_css() + CSS)
     page = ui.add_part(page, {"js": SCRIPT})
-    return {"tools/#rich-markdown": page, DOWNLOAD: source}
+    room = {"makimono_pyodide.py": files("pswlib") / "makimono_pyodide.py", "pswlib/mathml.py": files("pswlib") / "mathml.py",
+            "markdown.py": md.__file__, "ascii_artist.py": aa.__file__, "dragowing.py": figures, "rich_markdown.py": __file__,
+            **{f"ironlib/{name}": ROOT / "vendor/ironlib" / name for name in (
+                "page_ooxml.py", "pptx_mapping.py", "slide_shell.json", "xlsx_ooxml.py", "xlsx_spec.py", "xml_structure.py")}}
+    return {"tools/#rich-markdown": page,
+            ROOM: json.dumps({name: Path(path).read_text(encoding="utf-8") for name, path in room.items()}
+                             | {"rich_markdown_drawn.json": json.dumps(drawn, ensure_ascii=False)}, ensure_ascii=False)}

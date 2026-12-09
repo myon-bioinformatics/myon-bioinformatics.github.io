@@ -244,11 +244,9 @@ Object.defineProperty(navigator, 'clipboard', {value: {
         encoding="utf-8")
     grid.screenshot(path=str(layout_evidence / f"{width}-{theme}-mathml.png"))
     disclosure = page.locator("#rich-markdown details").filter(has=page.locator("#rich-markdown-source"))
-    disclosure.locator("summary").click()
-    assert page.locator("#rich-markdown-source").text_content() == source
-    download = page.locator("#rich-markdown-download")
-    assert download.get_attribute("download") is not None
-    assert page.request.get(download.evaluate("a => a.href")).body() == source.encode("utf-8")
+    expect(disclosure).to_have_attribute("open", "")              # ✍️ the Markdown is there to type from the start
+    assert page.locator("#rich-markdown-source").text_content() == source == page.locator("#rich-markdown-source").input_value()
+    assert page.locator("#rich-markdown-live").is_hidden()        # nothing typed: the build's drawing, no frame, no room
     page.locator("#rich-markdown-copy").click()
     expect(page.locator("#rich-markdown-status")).to_have_text("コピーしました。")
     assert page.evaluate("window.richMarkdownCopies") == [source]
@@ -257,6 +255,87 @@ Object.defineProperty(navigator, 'clipboard', {value: {
     evidence = ROOT / "test-results/rich-markdown"
     evidence.mkdir(parents=True, exist_ok=True)
     article.screenshot(path=str(evidence / f"{width}-{theme}.png"))
+
+
+def test_rich_markdown_is_typed_kept_as_office_files_and_a_word_file_opens_again(page, tmp_path):
+    """✍️ 💾 📂 In Chromium with a real Pyodide room (jsDelivr): what is typed is drawn again in a frame that runs nothing (the
+    build's figures, math and cards with it); the header's 💾 keeps the Markdown itself and Ironmate's Word, PowerPoint and Excel
+    files; the Word file opens again as the Markdown that was typed. Frames go to
+    test-results/rich-markdown/rich-markdown-document-<UTC>.gif."""
+    import io
+    import zipfile
+    import pysaiyanweboo as ui
+
+    errors = []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    page.set_viewport_size({"width": 392, "height": 848})
+    page.goto("/tools/#rich-markdown")
+    page.wait_for_function("uiViews.current === 'rich-markdown' && document.querySelector('.ui-chrome[data-js]')")
+    box, live, said = page.locator("#rich-markdown-source"), page.locator("#rich-markdown-live"), page.locator("#rich-markdown-status")
+    cam = ui.GifCamera(page)
+    typed = (box.input_value() + "\n## 追記 **太字**\n\n<div id=\"trap\" onclick=\"parent.trapped = 1\">raw</div>\n\n"
+             "[外へ](https://example.com/)\n\n```mathml\n<math><mi>z</mi></math>\n```\n\n```dragowing-figure\n{half typed\n```\n")
+    box.fill(typed)
+    expect(live).to_be_visible(timeout=180000)                    # 🐍 the room starts on the first keystroke
+    frame = page.frame_locator("#rich-markdown-live")
+    expect(frame.locator("h2", has_text="追記").locator("strong")).to_have_text("太字")
+    expect(page.locator("#rich-markdown-document")).to_be_hidden()
+    for selector, count in ((".ascii-artist-checklist", 1), (".dragowing-figure img", 1), (".ui-card", 5), ("math", 6), ("code.language-dragowing-figure", 1)):
+        assert frame.locator(selector).count() == count, selector          # the build's drawings again, new math, a refused figure as its words
+    frame.locator("#trap").click()                                # typed HTML is shown and runs nothing
+    assert page.evaluate("[window.trapped === undefined, document.documentElement.scrollWidth <= innerWidth + 1]") == [True, True]
+    assert live.evaluate("f => [f.contentDocument.body.dataset.uiTheme, getComputedStyle(f.contentDocument.body).backgroundColor, f.getBoundingClientRect().height > 800]") == [
+        *page.evaluate("[document.body.dataset.uiTheme, getComputedStyle(document.body).backgroundColor]"), True]   # the screen's theme, as tall as what it shows
+    page.context.route("https://example.com/**", lambda route: route.fulfill(status=200, content_type="text/html", body="<title>outside</title>"))
+    with page.context.expect_page() as outside:                   # a link leaves in a tab of its own; the frame stays what it shows
+        frame.locator("a", has_text="外へ").click()
+    assert outside.value.url == "https://example.com/" and live.evaluate("f => f.contentDocument.location.href") == "about:srcdoc"
+    outside.value.close()
+    cam.hold(700)
+    menu, kept = '.ui-chrome [data-menu="save"]', {}
+    page.click(menu + " > summary")
+    assert page.locator(f"{menu} [data-chrome-action]:visible").evaluate_all("rows => rows.map(row => row.textContent.trim())") == [
+        "📝 Markdown", "📄 Word", "📽 PowerPoint", "📊 Excel"]
+    assert page.locator(f'{menu} [data-save="markdown"]').is_hidden()          # the header's own 📝 gives way to this view's
+    cam.hold(500)
+    for key, name in (("markdown", "📝 リッチMarkdown.md"), ("docx", "📝 リッチMarkdown.docx"), ("pptx", "📝 リッチMarkdown.pptx"), ("xlsx", "📝 リッチMarkdown.xlsx")):
+        if not page.evaluate("document.querySelector('.ui-chrome [data-menu=save]').open"):
+            page.click(menu + " > summary")
+        with page.expect_download(timeout=60000) as download:
+            page.click(f'{menu} [data-chrome-action="{key}"]:visible')
+        assert download.value.suggested_filename == name and said.text_content() == "💾 " + name
+        kept[key] = Path(download.value.path()).read_bytes()
+    assert kept["markdown"].decode("utf-8") == typed
+    for key, part in (("docx", "word/document.xml"), ("pptx", "ppt/presentation.xml"), ("xlsx", "xl/workbook.xml")):
+        with zipfile.ZipFile(io.BytesIO(kept[key])) as package:
+            assert package.testzip() is None and part in package.namelist(), key
+    with zipfile.ZipFile(io.BytesIO(kept["docx"])) as package:    # Word's own emphasis, and a fence as the Markdown that was typed
+        document = package.read("word/document.xml").decode("utf-8")
+        assert "<w:b/>" in document and "<w:vanish/>" in document and "dragowing-figure" in document and "追記" in document
+    word = tmp_path / "typed.docx"
+    word.write_bytes(kept["docx"])
+    box.fill("x")
+    with page.expect_file_chooser() as chooser:
+        page.locator("#rich-markdown-open").click()
+    chooser.value.set_files(str(word))
+    expect(said).to_have_text("📂 typed.docx", timeout=60000)
+    back = box.input_value()
+    for line in ("# 📝 リッチMarkdown", "## 追記 **太字**", '<div id="trap" onclick="parent.trapped = 1">raw</div>', "[外へ](https://example.com/)",
+                 "```mathml\n<math><mi>z</mi></math>\n```", "```dragowing-figure\n{half typed\n```", ":::details 表示に対応していない場所では？"):
+        assert line in back, line
+    assert sum(back.count(mark) for mark in ("```ascii-figure", "```dragowing-figure", "```mathml", "```latex", "```python")) == \
+        sum(typed.count(mark) for mark in ("```ascii-figure", "```dragowing-figure", "```mathml", "```latex", "```python"))
+    expect(frame.locator("h2", has_text="追記")).to_be_visible()    # and it is drawn as it was
+    assert frame.locator(".dragowing-figure img").count() == 1 and frame.locator("math").count() == 6
+    word.write_bytes(b"not a word file")                          # ⚠️ what is not a Word file says so and changes nothing
+    with page.expect_file_chooser() as chooser:
+        page.locator("#rich-markdown-open").click()
+    chooser.value.set_files(str(word))
+    expect(said).to_have_text("⚠️ ValueError: not a Word file (.docx)")
+    assert box.input_value() == back and not errors
+    cam.hold(700)
+    target = ui.gif_targets(ROOT / "test-results" / "rich-markdown", ["rich-markdown-document"], run_details=["timestamp"])
+    target["rich-markdown-document"].write_bytes(ui.encode_gif(cam.shots, width=392))
 
 
 def test_moving_sample_is_recorded_for_a_pages_url(site, browser, tmp_path):
