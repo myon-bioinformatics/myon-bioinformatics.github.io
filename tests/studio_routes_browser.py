@@ -640,9 +640,13 @@ def test_molecule_viewer_loads_3dmol_on_demand_and_turns_the_atoms(playwright, w
         assert not modules
         pdb = (b"ATOM      1  NZ  LYS A   1       0.000   1.250   2.500  1.00  0.00           N  \n"   # ⚡ a salt-bridge pair (3.00 Å)
                b"ATOM      2  OD1 ASP B   2       3.000   1.250   2.500  1.00  0.00           O  \n"   # and, in the same 3.0–3.1 Å bin,
-               b"ATOM      3  CB  ALA A   3       0.000   4.300   2.500  1.00  0.00           C  \nEND\n")   # a plain contact (3.05 Å)
+               b"ATOM      3  CB  ALA A   3       0.000   4.300   2.500  1.00  0.00           C  \n" 
+               b"SSBOND  1 CYS A    1    CYS B    2\nEND\n")   # a plain contact (3.05 Å)
         page.locator("#molecule-file").set_input_files(files=[{"name": "salt.pdb", "mimeType": "chemical/x-pdb", "buffer": pdb}])
         expect(status).to_have_text("⚛️ salt.pdb · 3 原子 · 🧬 2 鎖")
+        # Local files are not attributed to RCSB; official sources never require opening details.
+        expect(page.locator("#molecule-official-source")).to_contain_text("端末から読み込んだ原本: salt.pdb")
+        expect(page.locator("#molecule-official-links a")).to_have_count(0)
         expect(page.locator("#molecule-color")).to_have_value("element")
         expect(page.locator("#molecule-element-total")).to_contain_text("3 原子")
         elements = page.locator("#molecule-elements li")
@@ -682,16 +686,27 @@ def test_molecule_viewer_loads_3dmol_on_demand_and_turns_the_atoms(playwright, w
         }""")
         page.locator("#molecule-measure").click()
         expect(measured).to_contain_text("📏 2 接触（≤ 4 Å）", timeout=180000)
-        assert page.evaluate("window.moleculeInvocations") == ["structure_analysis"]
+        assert page.evaluate("window.moleculeInvocations") == ["structure_analysis", "structure_connections"]
         expect(page.locator("#molecule-source-elements")).to_contain_text("SSIS 原本 · 3 原子")
         expect(page.locator("#molecule-source-elements")).to_contain_text("C 1（33.33%）")
+        deposited = page.locator("#molecule-deposited-list li")
+        expect(page.locator("#molecule-deposited-count")).to_contain_text("1 件（全件・省略なし）")
+        expect(deposited).to_have_count(1)
+        expect(deposited.first).to_contain_text("SSBOND")
+        expect(deposited.first).to_contain_text("CYS B    2")
+        # Input-declared SSBOND is never relabeled as verified chemistry.
+        expect(page.locator("#molecule-official-source")).to_contain_text("公式登録由来とは未確認")
         expect(measured).to_contain_text("🤝 A–B 1 · 🔗 1 本")
         view, links = page.locator("#molecule-view"), page.locator("#molecule-links")
         expect(view).to_have_attribute("data-links", "1")                  # 🔗 SSIS's candidate, dashed in 3Dmol
         expect(links).to_have_attribute("aria-pressed", "true")
         relations = page.locator("#molecule-relationships")
-        rows = page.locator("#molecule-relationship-list li")
+        rows = page.locator("#molecule-candidate-list li, #molecule-other-contact-list li")
         expect(relations).to_be_visible()
+        expect(page.locator("#molecule-candidate-list li")).to_have_count(1)
+        expect(page.locator("#molecule-candidate-list li").first).to_contain_text("3 Å")
+        expect(page.locator("#molecule-candidate-list li").first).to_contain_text("未確定")
+        expect(page.locator("#molecule-other-contact-list li")).to_have_count(0)
         relations.locator("summary").evaluate("el => el.scrollIntoView({block: 'center'})")
         relations.locator("summary").click()
         expect(rows).to_have_count(1)
@@ -716,12 +731,16 @@ def test_molecule_viewer_loads_3dmol_on_demand_and_turns_the_atoms(playwright, w
         expect(bar).to_have_attribute("aria-pressed", "true")
         expect(rows).to_have_count(2)
         expect(rows.nth(1)).to_contain_text("C CB")
+        expect(page.locator("#molecule-other-contact-list li")).to_have_count(1)
+        expect(page.locator("#molecule-candidate-list li")).to_have_count(1)
         press(salt)                                                                          # 📏 × 🏷️: both
         expect(picked).to_have_text("🎯 3–3.1 Å · ⚡ 塩橋 · 1 接触 · ⚛️ 2 原子")
         expect(view).to_have_attribute("data-glow", "2")
         expect(salt).to_have_attribute("aria-pressed", "true")
         expect(rows).to_have_count(1)
         expect(rows.first).to_contain_text("塩橋")
+        expect(page.locator("#molecule-other-contact-list li")).to_have_count(0)
+        expect(page.locator("#molecule-candidate-list li")).to_have_count(1)
         press(bar)                                                                           # 🏷️ alone
         expect(picked).to_have_text("🎯 ⚡ 塩橋 · 1 接触 · ⚛️ 2 原子")
         press(salt)                                                                          # neither: off
@@ -732,8 +751,8 @@ def test_molecule_viewer_loads_3dmol_on_demand_and_turns_the_atoms(playwright, w
         page.keyboard.press("Enter")                                                         # ⌨️ the same with a key
         expect(view).to_have_attribute("data-glow", "3")
         invocations = page.evaluate("window.moleculeInvocations")
-        assert invocations[0] == "structure_analysis" and invocations[1:]
-        assert set(invocations[1:]) == {"geometry"}
+        assert invocations[:2] == ["structure_analysis", "structure_connections"] and invocations[2:]
+        assert set(invocations[2:]) == {"geometry"}
         figures = page.locator("#molecule-figures svg")
         expect(figures).to_have_count(2)                                    # 📏 the distances · 🏷️ the candidate kinds
         assert "📏 原子間の距離" in figures.nth(0).inner_html() and "⚡ 塩橋" in figures.nth(1).inner_html()

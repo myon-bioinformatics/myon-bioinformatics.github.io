@@ -7,6 +7,7 @@ verdicts; adding a table never requires another renderer or GitHub collector.
 from __future__ import annotations
 
 import hashlib
+from html import escape
 import json
 from pathlib import Path
 from urllib.request import urlopen
@@ -52,6 +53,11 @@ DATASETS = (
         ('source_repository', '提供元'), ('commit', '固定SHA'),
         ('main_sha', '比較main'), ('freshness', '比較結果'),
         ('compatibility', '互換性'))),
+    ('queue', '🔎 優先確認（提供元の判定）', ('queue',), (
+        ('id', '観測ID'), ('priority', '優先度'), ('title', '件名'), ('open', '観測上open'),
+        ('ci', 'CI'), ('approved', '現head承認'), ('changes_requested', '変更要求'),
+        ('flags', '判定根拠'), ('gaps', '不足証跡'), ('state', '提供元の作業状態'),
+        ('next', '次の確認'), ('head_sha', '対象SHA'), ('url', '証跡'))),
     ('records', '📋 PR / Issue', ('records',), (
         ('repository', 'リポジトリ'), ('kind', '種類'), ('number', '番号'),
         ('title', '件名'), ('github_state', '観測状態'),
@@ -84,9 +90,29 @@ DATASETS = (
     ('weeks', '🗓️ 週次スナップショット', ('history', 'weeks'), (
         ('week', '週'), ('at', '観測時刻'))),
     ('operations', '▶️ プロジェクト別実行手順', ('operations',), (
-        ('repo', 'リポジトリ'), ('title', '手順'), ('execution', '実行環境'), ('input', '入力'),
+        ('id', '手順ID'), ('repo', 'リポジトリ'), ('title', '手順'), ('execution', '実行環境'), ('input', '入力'),
         ('output', '出力'), ('command', 'コマンド'), ('dep', '依存'), ('failure', '失敗時'),
-        ('source_sha', '提供元SHA'), ('checked_at', '観測時刻'), ('guide_url', '詳細ガイド'))),
+        ('current', '現行'), ('target', '目標'), ('gap', '不足'), ('transfer', '移管'),
+        ('maintenance', '導入・更新・削除・確認'), ('note', '観測範囲'), ('state', '提供元の作業状態'),
+        ('next', '次の確認'), ('source_sha', '提供元SHA'), ('checked_at', '観測時刻'), ('guide_url', '詳細ガイド'))),
+    ('research-cases', '🧬 Aoi研究監査', ('research', 'cases'), (
+        ('id', 'Case ID'), ('title', '対象'), ('state', '状態'), ('registration_status', '登録判定'),
+        ('parse_status', '入力判定'), ('reason', '理由'), ('registration_evidence', '登録根拠'),
+        ('independently_confirmed', '独立確認'), ('contract', '契約'), ('input_contract', '入力契約'),
+        ('consistency', 'JSONL・表示・cache整合'), ('invariance', '成立率・判例不変'),
+        ('gaps', '不足証跡'), ('next', '次の確認'), ('steps', '確認手順'), ('source_ids', '証跡ID'))),
+    ('research-history', '🕰️ 研究監査の時系列', ('research', 'cases'), (
+        ('case_id', 'Case ID'), ('at', '時刻'), ('state', '状態'), ('summary', '要約'),
+        ('scope', '確認範囲'), ('head_sha', 'head SHA'), ('main_sha', 'main SHA'))),
+    ('research-sources', '🧾 研究監査の共通証跡', ('research', 'sources'), (
+        ('id', '証跡ID'), ('title', '証跡'), ('sha', '対象SHA'), ('result', '結果・限界'), ('url', '原本'))),
+    ('research-checks', '✅ 保存済み研究監査の個別checks', ('research', 'checks'), (
+        ('name', 'check'), ('status', '状態'), ('conclusion', '結果'), ('head_sha', '対象SHA'), ('url', '証跡'))),
+    ('development-tasks', '🗂️ 開発タスク（公開用手動記録）', ('development_tasks', 'tasks'), (
+        ('title', 'タスク'), ('schedule', '頻度'), ('state', '作業状態'), ('summary', '対象'), ('merged_from', '集約元'))),
+    ('task-prs', '👀 PR監視（公開用手動記録）', ('development_tasks', 'pr_tracking'), (
+        ('repository', 'リポジトリ'), ('number', 'PR'), ('state', '作業状態'),
+        ('expected_sha', '承認対象SHA'), ('next', '残る確認'), ('url', '証跡'))),
 )
 
 # The existing tabs component supports at most eight tabs. Related datasets
@@ -96,10 +122,11 @@ GROUPS = (
     ('📦 リポジトリ', ('counts',)),
     ('🔁 CI・失敗証跡', ('runs', 'run-jobs', 'failure-cases')),
     ('📌 固定SHA', ('pins',)),
-    ('📋 PR / Issue', ('records', 'record-events')),
+    ('📋 PR / Issue', ('queue', 'records', 'record-events')),
     ('🔗 依存・証跡', ('dependency-order', 'dependency-blocked', 'inspections', 'artifact-sites', 'links')),
     ('📝 履歴・差分', ('added', 'changed', 'absent', 'count-changes', 'evidence-changes', 'weeks')),
-    ('📖 実行手順', ('operations',)),
+    ('📖 手順・研究・タスク', ('operations', 'research-cases', 'research-history', 'research-sources',
+                                'research-checks', 'development-tasks', 'task-prs')),
 )
 
 
@@ -197,6 +224,12 @@ def project(raw: bytes) -> dict:
             rows = _children(rows, 'events', (('repository', 'repository'), ('record_id', 'id')))
         elif key == 'failure-cases':
             rows = _failure_rows(rows)
+        elif key == 'research-history':
+            rows = _children(rows, 'history', (('case_id', 'id'),))
+        elif key == 'research-sources' and rows is not None:
+            if not isinstance(rows, dict) or any(not isinstance(v, dict) for v in rows.values()):
+                raise ValueError('invalid research sources')
+            rows = [dict(v, id=k) for k, v in rows.items()]
         if path[0] == 'comparison' and _lookup(document, ('comparison', 'available')) is not True:
             rows = None
         if rows is None:
@@ -210,6 +243,8 @@ def project(raw: bytes) -> dict:
             'source_sha256': hashlib.sha256(raw).hexdigest(),
             'built_at': document['built_at'], 'coverage': document['coverage'],
             'previous_at': _lookup(document, ('comparison', 'previous_at')),
+            'research': {key: _lookup(document, ('research', key)) for key in ('observed_at', 'head_sha', 'main_sha', 'scope')},
+            'tasks': {key: _lookup(document, ('development_tasks', key)) for key in ('captured_at', 'capacity')},
             'datasets': datasets}
 
 
@@ -254,6 +289,40 @@ def _table(ui, key, label, columns, rows):
                             id=identity + '-board')
 
 
+def _draft_board(ui, key, columns, rows):
+    """Use the parent board's established PSWB draft keys, without another store."""
+    if not rows:
+        return ''
+    idx = {field: i for i, (field, _) in enumerate(columns)}
+    identity = f'operations-{key}-drafts'
+    tokens = {label: token for token, label in ui.STEP_STATUSES}
+    items, states, ids = [], [], []
+    for i, row in enumerate(rows):
+        record = row[idx['id']]
+        if not isinstance(record, str) or not record:
+            continue
+        state = tokens.get(row[idx['state']], 'todo')
+        next_action = row[idx['next']] or ''
+        slug = f'{identity}-{i}'
+        items.append((escape(record),
+                      ui.draft_select(ui.STEP_STATUSES, key=f'{record}:state', id=f'{slug}-state',
+                                      label='手入力状態', selected=state, status=True),
+                      ui.draft_input(key=f'{record}:next', id=f'{slug}-next',
+                                     label='次アクション', value=next_action)))
+        states.append(state)
+        ids.append(record)
+    if not items:
+        return ''
+    controls = ui.filter_input(identity, id=identity + '-filter', label='作業記録を検索')
+    controls += ui.status_filter(identity, id=identity + '-status', label='手入力状態')
+    controls += ui.records_io(filename='queue-records.json' if key == 'queue' else 'ops-records.json')
+    table = ui.table(('対象', '手入力状態', '次アクション'), items, id=identity, trusted_html=True,
+                     row_ids=ids, row_statuses=states)
+    return ui.page_heading('📍 作業記録（ブラウザ内）', level=2) + ui.records_board(
+        ui.notice_html('手入力の状態はGitHub観測・CI結論とは別です。') + controls
+        + ui.scroll_html(table, label='作業記録', kind='table'), id=identity + '-board')
+
+
 def panel(ui, output: Path) -> str:
     """Build only the existing #operations view; never fetch during tests/render."""
     import markdown
@@ -271,9 +340,13 @@ def panel(ui, output: Path) -> str:
         heading += ui.notice_html(data['coverage'] + ' / 原本 SHA-256: ' + data['source_sha256'],
                                   href=SOURCE, link_label='提供元の原本')
         heading += '<p><a href="../' + RECORD + '" download>↓ 表のJSON</a></p>'
-    tables = {key: (label, _table(ui, key, label, columns,
-                                 data['datasets'][key] if data is not None else None))
-              for key, label, _, columns in DATASETS}
+    tables = {}
+    for key, label, _, columns in DATASETS:
+        rows = data['datasets'][key] if data is not None else None
+        content = _table(ui, key, label, columns, rows)
+        if key in ('queue', 'operations'):
+            content += _draft_board(ui, key, columns, rows)
+        tables[key] = (label, content)
     views = []
     for label, keys in GROUPS:
         content = ''
@@ -287,7 +360,18 @@ def panel(ui, output: Path) -> str:
         elif keys[0] == 'operations':
             guide = (ROOT / 'docs/operations.md').read_text(encoding='utf-8')
             content += markdown.markdown_to_html(guide)
-        content += ''.join(ui.page_heading(tables[key][0], level=2) + tables[key][1] for key in keys)
+        for key in keys:
+            if data is not None and key == 'research-cases':
+                research = data['research']
+                content += ui.notice_html(
+                    f"研究監査時点: {research['observed_at'] or '未取得'} / head: {research['head_sha'] or '未取得'}"
+                    f" / main: {research['main_sha'] or '未取得'}。{research['scope'] or ''}")
+            if data is not None and key == 'development-tasks':
+                tasks = data['tasks']
+                content += ui.notice_html(
+                    f"手動記録: {tasks['captured_at'] or '未取得'} / 登録枠: "
+                    f"{tasks['capacity'] if tasks['capacity'] is not None else '未取得'}。ライブ状態ではありません。")
+            content += ui.page_heading(tables[key][0], level=2) + tables[key][1]
         views.append((label, content))
     body = '<main class="ui-page">' + heading + ui.tabs_html(views, id='operations-datasets') + '</main>'
     return ui.render_document(title='🧭 統合運用', trusted_html=body, css=ui.bundled_css(),

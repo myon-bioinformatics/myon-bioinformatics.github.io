@@ -4,6 +4,8 @@ on:
   pull_request:
   push:
     branches: [main]
+  schedule:
+    - cron: "41 20 * * *"  # 🔁 follow-main
 
 permissions:
   contents: read
@@ -43,3 +45,15 @@ jobs:
         run: python -S .vendor-sync-tools/tools/vendor_sync.py recreate --manifest vendor.lock.json
       - name: Verify generated browser asset hashes with the pinned generator
         run: uv run --locked --only-group pages python -m scripts.ci_checks verify-pswb-assets
+
+  # 🔁 own sources follow main: on schedule, take main of own repositories and push to main
+  follow-main:
+    if: github.event_name == 'schedule'
+    uses: myon-bioinformatics/myon-bioinformatics/.github/workflows/reusable-follow-main.yml@main
+    permissions:
+      contents: write
+    with:
+      # The same gate as vendor-locked: placed bytes and the generated PSWB asset hashes.
+      check: >-
+        python -S "$RUNNER_TEMP/vendor_sync.py" check --manifest vendor.lock.json &&
+        uv run --locked --only-group pages python -m scripts.ci_checks verify-pswb-assets

@@ -3377,6 +3377,17 @@ def _operations_snapshot():
             {'repository': 'SSIS', 'open_prs': None, 'ci': 'UNKNOWN'},
         ],
         'counts': [], 'pins': [],
+        'queue': [{'id': 'Aoi#1', 'priority': 0, 'title': '観測されたPR', 'open': True,
+                   'ci': '失敗', 'flags': ['CI失敗'], 'state': 'ブロッカー', 'next': '証跡確認'}],
+        'operations': [{'id': 'ops:01:Aoi', 'repo': 'Aoi', 'title': '確認', 'state': '調査中', 'next': 'CI確認'}],
+        'research': {'observed_at': '2026-11-14T00:00:00Z', 'head_sha': 'd' * 40, 'main_sha': 'e' * 40,
+                     'scope': '保存済み研究監査。再実行なし。',
+                     'cases': [{'id': 'E10', 'registration_status': 'unknown', 'history': [{'at': '2026-11-14', 'state': '調査中'}]}],
+                     'sources': {'issue30': {'title': '台帳', 'url': 'https://github.com/myon-bioinformatics/Aoi/issues/30'}},
+                     'checks': [{'name': 'CI', 'conclusion': 'success'}]},
+        'development_tasks': {'captured_at': '2026-11-24', 'capacity': {'active': 12, 'limit': 15},
+                              'tasks': [{'title': '保存済み監査', 'state': '着手中'}],
+                              'pr_tracking': [{'repository': 'Aoi', 'number': 1, 'state': '保留'}]},
         'plan': {'order': ['Aoi#1', 'SSIS#2'], 'blocked': ['Aoi#3'],
                  'edges': {'Aoi#1': [], 'SSIS#2': ['Aoi#1'], 'Aoi#3': ['missing#4']},
                  'waiting': {'SSIS#2': ['Aoi#1']}, 'missing': {'Aoi#3': ['missing#4']}, 'cycle': []},
@@ -3438,6 +3449,13 @@ def test_operations_dashboard_reuses_recorded_snapshot(tmp_path):
     unavailable['ci_failure_evidence']['status'] = 'unavailable'
     assert dashboard.project(json.dumps(unavailable).encode())['datasets']['failure-cases'] is None
     assert data['datasets']['counts'] == []
+    assert data['datasets']['queue'][0][1] == 0
+    assert data['datasets']['queue'][0][9:11] == ['ブロッカー', '証跡確認']
+    assert data['datasets']['research-cases'][0][3] == 'unknown'
+    assert data['datasets']['research-history'][0][:3] == ['E10', '2026-11-14', '調査中']
+    assert data['datasets']['research-sources'][0][0] == 'issue30'
+    assert data['tasks']['captured_at'] == '2026-11-24'
+    assert data['datasets']['development-tasks'][0][0] == '保存済み監査'
     assert data['datasets']['dependency-order'] == [[1, 'Aoi#1', [], None], [2, 'SSIS#2', ['Aoi#1'], ['Aoi#1']]]
     assert data['datasets']['dependency-blocked'] == [['Aoi#3', ['missing#4'], ['missing#4'], []]]
     assert data['datasets']['absent'][0][0] == 'Aoi#5'
@@ -3452,6 +3470,10 @@ def test_operations_dashboard_reuses_recorded_snapshot(tmp_path):
     assert dashboard.project(json.dumps(absent).encode())['datasets']['counts'] is None
     page = dashboard.panel(ui, tmp_path)
     assert 'operations-integrations-filter' in page and 'operations-runs-filter' in page
+    assert 'data-ui-draft="Aoi#1:state"' in page and 'data-ui-draft="Aoi#1:next"' in page
+    assert 'data-ui-draft="ops:01:Aoi:next"' in page and 'data-ui-export="ops-records.json"' in page
+    assert 'data-ui-export="queue-records.json"' in page and 'data-ui-import' in page
+    assert 'ライブ状態ではありません' in page and '2026-11-14T00:00:00Z' in page
     assert 'operations-dependency-order-filter' in page and 'operations-absent-filter' in page
     assert '2026-12-08T00:00:00Z' in page and '一覧からの不在をマージ・クローズとは判定しません' in page
     assert '<td>0</td>' in page and 'data-missing' in page
@@ -3517,6 +3539,24 @@ def test_operations_dashboard_browser(tmp_path):
                     sync_api.expect(page.locator('#operations-dependency-blocked')).to_contain_text('missing#4')
                     page.locator('label[for="ui-tabs-operations-datasets-6"]').click()
                     sync_api.expect(page.locator('#operations-absent')).to_contain_text('Aoi#5')
+                    page.locator('label[for="ui-tabs-operations-datasets-4"]').click()
+                    sync_api.expect(page.locator('#operations-queue')).to_contain_text('CI失敗')
+                    state = page.locator('[data-ui-draft="Aoi#1:state"]')
+                    next_action = page.locator('[data-ui-draft="Aoi#1:next"]')
+                    sync_api.expect(state).to_have_value('block')
+                    next_action.fill('ブラウザ内の記録')
+                    next_action.press('Tab')
+                    state.select_option('hold')
+                    with page.expect_download() as download:
+                        page.locator('#operations-queue-drafts-board [data-ui-export]').click()
+                    assert download.value.suggested_filename == 'queue-records.json'
+                    page.reload()
+                    page.locator('label[for="ui-tabs-operations-datasets-4"]').click()
+                    sync_api.expect(next_action).to_have_value('ブラウザ内の記録')
+                    sync_api.expect(state).to_have_value('hold')
+                    page.locator('label[for="ui-tabs-operations-datasets-7"]').click()
+                    sync_api.expect(page.locator('#operations-research-cases')).to_contain_text('unknown')
+                    sync_api.expect(page.locator('#operations-development-tasks')).to_contain_text('保存済み監査')
                     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
                     page.close()
         finally:
