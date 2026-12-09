@@ -301,10 +301,9 @@ def cmd_pages_serve(args: argparse.Namespace) -> int:
 
 def cmd_pages_clipboard(_args: argparse.Namespace) -> int:
     browsers = [b for b in os.environ.get("STUDIO_BROWSERS", "chromium").split(",") if b]
-    _run(["uv", "run", "--locked", "--only-group", "docker-test", "--only-group", "samples",
-          "python", "-m", "playwright", "install", "--with-deps", *browsers])
-    _run(["uv", "run", "--locked", "--only-group", "docker-test", "--only-group", "browser",
-          "python", "-m", "pytest", "tests/studio_routes_browser.py", "-q", "-rs",
+    environment = ["uv", "run", "--locked", "--only-group", "browser", "python", "-m"]
+    _run([*environment, "playwright", "install", "--with-deps", *browsers])
+    _run([*environment, "pytest", "tests/studio_routes_browser.py", "-q", "-rs", "--durations=10",
           "-k", "takes_the_clipboard or tone_composer or world_styles or molecule"])
     return 0
 
