@@ -80,40 +80,6 @@ PUBLIC_SOURCE_FILES = (
     'vendor/xprobe-LICENSE',
 )
 
-# Share a bounded test-report projection with the existing chat/MCP session, never the raw input.
-REPORT_SHARE_JS = r"""
-const button = document.querySelector('[data-report-chat-share]');
-const status = document.querySelector('[data-report-chat-status]');
-button?.addEventListener('click', () => {
-  try {
-    const input = document.querySelector('[data-report-input]')?.value.trim();
-    const report = globalThis.pswbReport.reportRead(input, null, false);
-    if (report.convert_error || !report.total || report.failures.length !== report.counts.failed + report.counts.error)
-      throw new Error('Incomplete test report');
-    const short = value => Array.from(String(value ?? '').replace(/[\x00-\x1f\x7f]/g, ' ')).slice(0, 120).join('');
-    const failures = report.failures.slice(0, 100).map(row => [short(row.class), short(row.name), row.kind]);
-    dispatchEvent(new CustomEvent('chat-share-test-report', {detail: {
-      counts: report.counts, failures, failure_count: report.failures.length
-    }}));
-    status.textContent = 'チャットを開いています。';
-  } catch {
-    status.textContent = '有効なJUnit XMLまたは完了したFlutter JSONLを貼り付けてください。共有していません。';
-  }
-});
-"""
-
-
-def report_page(ui) -> str:
-    """🧾 PySaiyanWeBoo's report: share only its bounded summary and open the existing chat for a question."""
-    page, copy = ui.component_document('report', document_title='🧾 テスト結果'), '<button class="ui-button" type="button" data-report-copy>Copy summary</button>'
-    status = '<p class="ui-report-status ui-muted" role="status" aria-live="polite" data-report-status>'
-    if any(page.count(part) != 1 for part in (copy, status, '</main>')):
-        raise ValueError('the test report must have a single copy button, status and main')
-    share = ' <button class="ui-button" type="button" data-report-chat-share>💬 不具合を相談</button>'
-    note = ('<p class="ui-report-status ui-muted" role="status" aria-live="polite" data-report-chat-status>'
-            '集計と先頭100件の失敗名のみ。原文は共有しません。</p>')
-    page = page.replace(copy, copy + share, 1).replace(status, note + status, 1)
-    return page.replace('</main>', '</main>' + ui.module_script(REPORT_SHARE_JS), 1)
 @functools.lru_cache(maxsize=None)
 def _world() -> ModuleType:
     """🌍 scripts/world.py (the world engine and its specs), loaded once."""
@@ -1609,19 +1575,40 @@ const opened = () => { if (talk.open) boot().catch(() => {}); };
 document.addEventListener("ui-chrome-chat", opened);
 const inbox = () => { if (ready) for (const text of (globalThis.chatInbox ??= []).splice(0)) chat.say(text); };   // Other panels may hand a message to the shared chat.
 addEventListener("chat-inbox", () => { talk.open = true; opened(); inbox(); });
-addEventListener("chat-share-test-report", async event => {
-  talk.open = true;
-  const note = document.querySelector('[data-report-chat-status]');
+// The chat owns report consultation. Its lazily mounted PSWB reader stays local.
+document.addEventListener("click", async event => {
+  const button = event.target.closest('[data-report-chat-share]');
+  if (!button || button.disabled) return;
+  const panel = button.closest('[data-ui-report]');
+  const note = panel.querySelector('[data-report-chat-status]');
+  let payload;
   try {
-    if (!await python("attach_test_report", [JSON.stringify(event.detail)])) throw new Error("Invalid report");
-    if (note) note.textContent = "集計と失敗名をチャットに共有しました。質問を編集して送信できます。";
+    const input = panel.querySelector('[data-report-input]').value.trim();
+    const report = globalThis.pswbReport.reportRead(input, null, false);
+    if (report.convert_error || !report.total || report.failures.length !== report.counts.failed + report.counts.error)
+      throw new Error('Incomplete test report');
+    const short = value => Array.from(String(value ?? '').replace(/[\x00-\x1f\x7f]/g, ' ')).slice(0, 120).join('');
+    payload = {counts: report.counts, failures: report.failures.slice(0, 100)
+      .map(row => [short(row.class), short(row.name), row.kind]), failure_count: report.failures.length};
+  } catch {
+    note.textContent = '有効なJUnit XMLまたは完了したFlutter JSONLを貼り付けてください。共有していません。';
+    return;
+  }
+  button.disabled = true;
+  talk.open = true;
+  note.textContent = "チャットを開いています。";
+  try {
+    if (!await python("attach_test_report", [JSON.stringify(payload)])) throw new Error("Invalid report");
+    note.textContent = "集計と失敗名をチャットに共有しました。質問を編集して送信できます。";
     await chat.say("/test-results");
     if (!box.value.trim()) box.value = "/ask このテスト結果の不具合がわかる？";
     box.focus();
   } catch {
-    if (note) note.textContent = "チャットに共有できませんでした。";
+    note.textContent = "チャットに共有できませんでした。";
+  } finally {
+    button.disabled = false;
   }
-});   // … the chat opens beside that panel, and takes it when 🐍 is in
+});
 // 📇 #chat, the index of what it answers, opens the chat beside it; each step there can be sent as it is. 🧯 #chat?triage: ready for a paste.
 const index = (view) => { talk.open = true;
   for (const step of view.querySelectorAll(".ui-step")) { if (step.querySelector("[data-chat-say]")) continue;
@@ -1713,8 +1700,7 @@ def chat_books() -> list[dict]:
 
 
 def chat_document(ui) -> str:
-    """💬 The chat page: 💬 the conversation (Pyodide runs chat.py in the page) and 📇 the index of what it answers."""
-    chat = _chat()
+    """💬 One chat view: conversation, test report consultation and command index."""
     page = ui.page_document({'schema': 'pswb-page/1', 'title': '💬 横断チャット', 'description':
                              'markdown.py・ascii_artist・cli_args・TalkCompress・MAKIMONO・OnTautoLogy・OLNM・Err-o-RoadRunner をページの中の Python で。'
                              '公開リポジトリの JSON / JSONL を索引から検索できる。🔌 /mcp はページの中の MCP サーバー（Wikipedia・PokéAPI・oEmbed・Wikidata・UniProt・GitHub・索引・台帳）、'
@@ -1722,12 +1708,24 @@ def chat_document(ui) -> str:
                              '送った文はどこにも送らない（/show は GitHub の raw を、/ask はモデルを読むだけ。🔌 API の道具だけは、その引数をその API へ）。',
                              'blocks': [{'type': 'text', 'text': _CHAT_SLOT},
                                         {'type': 'runbook', 'id': 'chat-index', 'choice': '📇 道具', 'books': chat_books()}]}, module_base=shipped_modules())
+    report = ui.component_parts('report', module_base=shipped_modules())
+    copy = '<button class="ui-button" type="button" data-report-copy>Copy summary</button>'
+    status = '<p class="ui-report-status ui-muted" role="status" aria-live="polite" data-report-status>'
+    if any(report['html'].count(part) != 1 for part in (copy, status)):
+        raise ValueError('the shared report must have a single copy button and status')
+    share = ' <button class="ui-button" type="button" data-report-chat-share>💬 不具合を相談</button>'
+    note = ('<p class="ui-report-status ui-muted" role="status" aria-live="polite" data-report-chat-status>'
+            '集計と先頭100件の失敗名のみ。原文は共有しません。</p>')
+    report_html = report['html'].replace(copy, copy + share, 1).replace(status, note + status, 1)
     body = ('<p><a class="ui-button" href="#tools-chat">💬 チャットを開く</a>（ヘッダーの 💬。どの道具の横でも開いたまま使える）</p>'
+            '<details data-chat-report><summary>🧾 テスト結果を取り込む（JUnit XML / Flutter JSONL）</summary>'
+            + report_html + '</details>'
             '<noscript><p>⏸ このチャットは JavaScript と Pyodide で動く。📇 索引のコマンドは scripts/chat.py でも試せる。</p></noscript>')
     slot = f'<p>{_CHAT_SLOT}</p>'
     if page.count(slot) != 1:
         raise ValueError('chat page has no single slot')
-    return page.replace(slot, body, 1).replace('</head>', f'<style>{CHAT_CSS}</style></head>', 1)
+    page = page.replace(slot, body, 1).replace('</head>', f'<style>{CHAT_CSS}</style></head>', 1)
+    return ui.add_part(page, {'css': report['css'], 'js': report['js']})
 
 
 def chat_tool() -> dict:
