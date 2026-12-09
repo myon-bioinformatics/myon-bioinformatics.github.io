@@ -80,14 +80,16 @@ PUBLIC_SOURCE_FILES = (
     'vendor/xprobe-LICENSE',
 )
 
-# Share a bounded JUnit projection with the existing chat/MCP session, never the XML.
+# Share a bounded test-report projection with the existing chat/MCP session, never the raw input.
 REPORT_SHARE_JS = r"""
 const button = document.querySelector('[data-report-chat-share]');
 const status = document.querySelector('[data-report-chat-status]');
 button?.addEventListener('click', () => {
   try {
     const input = document.querySelector('[data-report-input]')?.value.trim();
-    const report = globalThis.pswbReport.junitReport(input, false);
+    const report = globalThis.pswbReport.reportRead(input, null, false);
+    if (report.convert_error || !report.total || report.failures.length !== report.counts.failed + report.counts.error)
+      throw new Error('Incomplete test report');
     const short = value => Array.from(String(value ?? '').replace(/[\x00-\x1f\x7f]/g, ' ')).slice(0, 120).join('');
     const failures = report.failures.slice(0, 100).map(row => [short(row.class), short(row.name), row.kind]);
     dispatchEvent(new CustomEvent('chat-share-test-report', {detail: {
@@ -95,7 +97,7 @@ button?.addEventListener('click', () => {
     }}));
     status.textContent = 'チャットを開いています。';
   } catch {
-    status.textContent = '有効なJUnit XMLを貼り付けてください。共有していません。';
+    status.textContent = '有効なJUnit XMLまたは完了したFlutter JSONLを貼り付けてください。共有していません。';
   }
 });
 """
@@ -104,11 +106,13 @@ button?.addEventListener('click', () => {
 def report_page(ui) -> str:
     """🧾 PySaiyanWeBoo's report: share only its bounded summary and open the existing chat for a question."""
     page, copy = ui.component_document('report', document_title='🧾 テスト結果'), '<button class="ui-button" type="button" data-report-copy>Copy summary</button>'
-    if page.count(copy) != 1 or page.count('</main>') != 1:
-        raise ValueError('the test report has no single Copy summary button')
-    share = (' <button class="ui-button" type="button" data-report-chat-share>💬 不具合を相談</button>'
-             '<span role="status" data-report-chat-status>集計と先頭100件の失敗名のみ。原文は共有しません。</span>')
-    page = page.replace(copy, copy + share, 1)
+    status = '<p class="ui-report-status ui-muted" role="status" aria-live="polite" data-report-status>'
+    if any(page.count(part) != 1 for part in (copy, status, '</main>')):
+        raise ValueError('the test report must have a single copy button, status and main')
+    share = ' <button class="ui-button" type="button" data-report-chat-share>💬 不具合を相談</button>'
+    note = ('<p class="ui-report-status ui-muted" role="status" aria-live="polite" data-report-chat-status>'
+            '集計と先頭100件の失敗名のみ。原文は共有しません。</p>')
+    page = page.replace(copy, copy + share, 1).replace(status, note + status, 1)
     return page.replace('</main>', '</main>' + ui.module_script(REPORT_SHARE_JS), 1)
 @functools.lru_cache(maxsize=None)
 def _world() -> ModuleType:
