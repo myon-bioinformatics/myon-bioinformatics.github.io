@@ -738,8 +738,8 @@ def test_the_composer_mounts_with_the_python_song_model_and_pswb_player(tmp_path
              " rows = room.invoke_json('queryu', 'arrange_text', json.dumps({'args': ['A = I V\\nB = vi', 'B A']}));"
              " print(rows); parts = [' '.join(tokens) for _, *tokens in json.loads(rows)];"
              " song = room.invoke_json('ssislib.signal', 'note_plan', json.dumps({'args': [parts, 120, 8, 'B♭', 2, True]})); print(song);"
-             " melody = room.invoke_json('ssislib.signal', 'note_plan', json.dumps({'args': ['C4♩ - E♭4 V', 120, 8, 'B♭', 0, False]})); print(melody);"
-             " track = {'name': '🎤', 'voice': 'piano', 'transpose': 2, 'chords': False, 'text': 'C4♩ - E♭4 V', 'notes': json.loads(melody)};"
+             " melody = room.invoke_json('ssislib.signal', 'note_plan', json.dumps({'args': ['C4♩ null E♭4 V', 120, 8, 'B♭', 0, False]})); print(melody);"
+             " track = {'name': '🎤', 'voice': 'piano', 'transpose': 2, 'chords': False, 'text': 'C4♩ null E♭4 V', 'notes': json.loads(melody)};"
              " text = room.invoke_json('ironlib.music_xml', 'write_score', json.dumps({'args': [{'key': 'B♭', 'bpm': 120, 'order': 'B A', 'lyrics': '', 'tracks': [track]}]}));"
              " print(room.invoke_json('ironlib.music_xml', 'read_score', json.dumps({'args': [json.loads(text)]})))")
     ran = subprocess.run([sys.executable, '-S', '-c', asked, str(tmp_path)], capture_output=True, text=True, timeout=120)
@@ -749,14 +749,14 @@ def test_the_composer_mounts_with_the_python_song_model_and_pswb_player(tmp_path
     assert [(note['note'], note['start_us'], note['duration_us']) for note in melody] == [
         ('C4', 0, 500000), (None, 500000, 250000), ('Eb4', 750000, 250000), ('F5', 1000000, 250000)]
     assert (opened['key'], opened['bpm'], opened['order']) == ('B♭', 120, 'B A')
-    assert [(row['voice'], row['transpose'], row['chords'], row['text']) for row in opened['tracks']] == [('piano', 2, False, 'C4♩ - E♭4 V')]
+    assert [(row['voice'], row['transpose'], row['chords'], row['text']) for row in opened['tracks']] == [('piano', 2, False, 'C4♩ null E♭4 V')]
     assert [(note['note'], note['value']) for note in opened['tracks'][0]['notes']] == [('C4', 4), (None, 8), ('Eb4', 8), ('F5', 8)]
     assert 'import {createAudioPlayer} from "../vendor/pswb/js/studio-audio.js";' in player
     # 🎚 four tracks to start with, each with its voice (MAKIMONO's name), transposition, 🎶 and text; one stamp pad for all
     assert [lab.count(mark) for mark in (b'<fieldset class="ui-field" data-song-track="', b' data-track-transpose ', b' data-track-chords ', b' data-track-text ')] == [4] * 4
     assert [voice.decode() in lab.decode() for voice in (b'data-track-voice="piano"', b'data-track-voice="guitar"', b'data-track-voice="drums"', b'data-track-voice="scratch"')] == [True] * 4
     assert lab.count(b' data-note="') == 12 and 'data-note="B♭">B♭</button>'.encode() in lab        # 🎹 one octave, ♭ keys too
-    assert lab.count(b' data-token="') == 8 and b'data-token="vii">vii</button>' in lab and b'data-token="-">-</button>' in lab
+    assert lab.count(b' data-token="') == 8 and b'data-token="vii">vii</button>' in lab and b'data-token="null">null</button>' in lab
     assert '<option>D♭</option>'.encode() in lab and b'<option selected>4</option>' in lab
     # ⭕ the keys go round the circle of fifths (each beside its neighbours), then the relative minors; ♬ ♪ ♩ 🎵 🎶 are the note values
     keys = re.findall(r'<option>([A-G][♭♯]?m?)</option>', lab.decode())

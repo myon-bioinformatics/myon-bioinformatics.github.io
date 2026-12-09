@@ -761,7 +761,7 @@ def note_plan(text, bpm=120, note_unit=8, key="C", transpose=0, chords=False):
     optionally its note value as note marks that add up: ``♬`` a sixteenth, ``♪`` an eighth, ``♩`` a quarter, ``🎵`` a
     half, ``🎶`` a whole note (``C4♩♪`` is a dotted quarter); ``note_unit`` (1, 2, 4, 8 or 16) when there is none.
 
-    - ``-`` is a rest;
+    - ``null`` is a rest (``-`` is left to mean a flat, as in ``m7-5``);
     - a degree of the ``key``: a roman numeral ``I``…``VII`` (a major chord) or ``i``…``vii`` (a minor one), on the major
       scale of a major key (``C``, ``B♭``, ``F#`` …) or the natural minor scale of a minor one (``Am``, ``F♯m`` …), with
       ``♭`` / ``♯`` before it for a note off the scale (``♭III``), from middle C upward;
@@ -769,7 +769,7 @@ def note_plan(text, bpm=120, note_unit=8, key="C", transpose=0, chords=False):
       (``C``, ``Am``, ``G7`` — the dominant seventh, not a G in octave 7).
 
     A chord, degree or name, may end in ``m``, ``6``, ``m6``, ``7``, ``m7``, ``maj7`` (``M7``, ``△7``), ``m7♭5``
-    (``ø7``), ``sus2``, ``sus4``, ``add9``, ``add11``, ``dim`` (``°``), ``dim7`` (``°7``) or ``aug`` (``+``): ``6``,
+    (``m7-5``, ``ø7``), ``sus2``, ``sus4``, ``add9``, ``add11``, ``dim`` (``°``), ``dim7`` (``°7``) or ``aug`` (``+``): ``6``,
     ``7``, ``add9`` and ``add11`` keep the chord's own third (``ii7`` is a minor seventh, ``Vm`` is ``v``). ``/`` or
     `` on `` then names its bass, a degree or a key name: an inversion or any other bass (``I/III``, ``I on ♭III``,
     ``C/E``).
@@ -805,7 +805,7 @@ def note_plan(text, bpm=120, note_unit=8, key="C", transpose=0, chords=False):
     degrees, marks = ("I", "II", "III", "IV", "V", "VI", "VII"), {"♬": 1, "♪": 2, "♩": 4, "🎵": 8, "🎶": 16}
     names = ("C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B")
     step, shifts = r"([♭b♯#]?)([IViv]+)", {"": 0, "♭": -1, "b": -1, "♯": 1, "#": 1}
-    ending = r"(m7♭5|m7b5|maj7|add11|add9|sus2|sus4|dim7|dim|aug|m6|m7|M7|△7|ø7|°7|m|6|7|°|\+)?"
+    ending = r"(m7♭5|m7b5|m7-5|maj7|add11|add9|sus2|sus4|dim7|dim|aug|m6|m7|M7|△7|ø7|°7|m|6|7|°|\+)?"
     plan, ticks = [], 0                                       # a tick is a sixteenth note
 
     def at(tick):                                             # its time, rounded from the absolute position
@@ -823,14 +823,14 @@ def note_plan(text, bpm=120, note_unit=8, key="C", transpose=0, chords=False):
             head, slash, bass_text = pitch_text.partition("/")
             roman = re.fullmatch(step + ending, head)
             chord, spelled = roman if degree(roman) is not None else re.fullmatch(r"([A-G][#b♯♭]?)()" + ending, head) if chords else None, None
-            if pitch_text == "-":
+            if pitch_text == "null":
                 tones = [None]
             elif chord:
                 root = 60 + (note_number(chord[1]) if chord is not roman else degree(roman))
                 third = 3 if chord is roman and chord[2] == chord[2].lower() else 4
                 shape = {None: (0, third, 7), "m": (0, 3, 7), "6": (0, third, 7, 9), "m6": (0, 3, 7, 9), "7": (0, third, 7, 10),
                          "m7": (0, 3, 7, 10), "maj7": (0, 4, 7, 11), "M7": (0, 4, 7, 11), "△7": (0, 4, 7, 11),
-                         "m7♭5": (0, 3, 6, 10), "m7b5": (0, 3, 6, 10), "ø7": (0, 3, 6, 10), "sus2": (0, 2, 7), "sus4": (0, 5, 7),
+                         "m7♭5": (0, 3, 6, 10), "m7b5": (0, 3, 6, 10), "m7-5": (0, 3, 6, 10), "ø7": (0, 3, 6, 10), "sus2": (0, 2, 7), "sus4": (0, 5, 7),
                          "add9": (0, third, 7, 14), "add11": (0, third, 7, 17), "dim": (0, 3, 6), "°": (0, 3, 6),
                          "dim7": (0, 3, 6, 9), "°7": (0, 3, 6, 9), "aug": (0, 4, 8), "+": (0, 4, 8)}[chord[3]]
                 tones = [root + interval for interval in shape] if chords else [root]

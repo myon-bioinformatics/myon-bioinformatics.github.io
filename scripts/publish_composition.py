@@ -31,11 +31,11 @@ EDITOR_HTML = """<section id="composition" class="ui-panel" data-music-editor da
       <label title="トランスポーズ（半音）">🎚 <input class="ui-input" type="number" data-track-transpose data-ui-draft="portfolio-song-transpose-{index}" value="0" min="-24" max="24" step="1" required aria-label="{name} のトランスポーズ（半音）"></label>
       <label title="コードを1音ずつ鳴らす"><input type="checkbox" data-track-chords data-ui-draft="portfolio-song-chords-{index}"{" checked" if chords else ""} aria-label="{name} をコードとして鳴らす"> 🎹</label>
     </div>
-    <textarea class="ui-input" data-track-text data-ui-draft="portfolio-song-track-{index}" rows="2" aria-label="{name}（音名・I〜vii・- は休符、♩ などの音符で長さ、コードは I7・♭III・I on III。パート名 = … の行は曲順どおりに並びます）">{text}</textarea>
+    <textarea class="ui-input" data-track-text data-ui-draft="portfolio-song-track-{index}" rows="2" aria-label="{name}（音名・I〜vii・null は休符、♩ などの音符で長さ、コードは I7・♭III・I on III。パート名 = … の行は曲順どおりに並びます）">{text}</textarea>
   </fieldset>
 """ for index, (name, voice, chords, text) in enumerate(TRACKS)) + """  <div class="ui-studio-row" id="song-keys" role="group" aria-label="🎹 押した音を、最後に触れたトラックの終わりに足す">""" + "".join(
     f'<button class="ui-button" type="button" data-note="{name}">{name}</button>' for name in OCTAVE) + "".join(
-    f'<button class="ui-button" type="button" data-token="{name}">{name}</button>' for name in ("I", "II", "iii", "IV", "V", "vi", "vii", "-")) + """<button class="ui-button" type="button" aria-label="⌫ 最後の音を消す">⌫</button></div>
+    f'<button class="ui-button" type="button" data-token="{name}">{name}</button>' for name in ("I", "II", "iii", "IV", "V", "vi", "vii", "null")) + """<button class="ui-button" type="button" aria-label="⌫ 最後の音を消す">⌫</button></div>
   <div class="ui-studio-row">
     <label>オクターブ <select class="ui-input" id="song-octave" data-ui-draft="portfolio-song-octave">""" + "".join(f"<option{' selected' if octave == 4 else ''}>{octave}</option>" for octave in range(1, 7)) + """</select></label>
     <label>音の長さ <select class="ui-input" id="song-unit" data-ui-draft="portfolio-song-mark">""" + "".join(   # the mark a stamp adds; its note value for a score opened from notes
@@ -262,7 +262,7 @@ if (editor) {
         set(box.querySelector("[data-track-transpose]"), track.transpose);
         set(box.querySelector("[data-track-chords]"), track.chords);
         set(box.querySelector("[data-track-text]"), track.text ?? track.notes.map(({note, value}) =>
-          (note ?? "-") + (value === 8 ? "" : $("song-unit").querySelector(`[data-value="${value}"]`).value)).join(" "));
+          (note ?? "null") + (value === 8 ? "" : $("song-unit").querySelector(`[data-value="${value}"]`).value)).join(" "));
       });
       report(`📂 ${file.name}（${Math.min(song.tracks.length, boxes.length)} / ${song.tracks.length} トラック）`);
     } catch (error) { if (mine === turn) report(say(error, "開けません: ")); }

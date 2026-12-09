@@ -139,11 +139,11 @@
     {
       "repository": "myon-bioinformatics/SciSeqInfSuites",
       "ref": "main",
-      "commit": "c4bf15b7058e5d8a33272b8f76103c17d42f6132",
+      "commit": "197cfc9fe9ff29a64be6ae953124b6ce025a68a8",
       "source": "ssislib/signal.py",
       "destination": "vendor/ssislib/signal.py",
-      "blob_sha": "05d0ad29a31e9e0bf9d8dec3b5a7af63198546b5",
-      "sha256": "d9bffcb6c1c9250f418c61bb7ae73d3f2f173b2967409def584c0fc3d79bbf61"
+      "blob_sha": "b9007004ed692965f7a4823e91950a48bef54bf3",
+      "sha256": "da0642f27adea0ec7042bc877e0c34a1bcf663c81929fe373662297e6f9b7473"
     },
     {
       "repository": "myon-bioinformatics/SciSeqInfSuites",
