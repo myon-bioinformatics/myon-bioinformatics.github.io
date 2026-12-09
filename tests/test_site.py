@@ -260,18 +260,18 @@ def test_a_tools_card_shows_its_moving_sample_and_the_picture_opens_the_tool(tmp
     assert all(len(tool["text"]) <= 70 for tool in front.portal_tools())
     holders = [card for card in front.PORTAL if "with" in card]                 # 🗂 a card may hold tools: one card on the shelf, a #panel each
     assert [(card["id"], [tool["id"] for tool in card["with"]]) for card in holders] == [
-        ("documents", ["rich-markdown", "html-import", "format-lab"]), ("chat", ["test-report"])]
+        ("documents", ["rich-markdown", "html-import", "format-lab"])]
     for card in front.PORTAL:                                                   # 🔗 開く → its own #panel first, then each tool it holds, by name
         own = [("開く →", f"./tools/#{card['id']}")] if "make" in card or "build" in card else []
         named = [(f"{tool['title']} →", f"./tools/#{tool['id']}") for tool in card.get("with", ())]
         assert card["links"][:len(own + named)] == own + named and (own or named), card["id"]
     tools = front.portal_tools()                                                # 🧰 every tool once, whoever shows it; no card is a tool twice
-    assert len({tool["id"] for tool in tools}) == len(tools) == 15 and len(front.PORTAL) == 12
+    assert len({tool["id"] for tool in tools}) == len(tools) == 14 and len(front.PORTAL) == 12
     assert "documents" not in {tool["id"] for tool in tools} and not any("with" in tool for card in holders for tool in card["with"])
-    assert set(holders[0]["words"]) >= {"文書整形", "リッチMarkdown", "HTML文書取込", "形式変換・検証"} and "テスト結果" in holders[1]["words"]
+    assert set(holders[0]["words"]) >= {"文書整形", "リッチMarkdown", "HTML文書取込", "形式変換・検証"} and "テスト結果" in next(card for card in front.PORTAL if card["id"] == "chat")["words"]
     assert holders[0]["from"] == ("markdown", "ascii_artist", "DRAgoWing", "PySaiyanWeBoo", "myon-bioinformatics")
     rows = {place["id"]: place for place in PAGES.tools_places()}               # 🚪 a held tool is a place under its own name and text
-    assert rows["html-import"]["label"] == "📄 HTML文書取込" and rows["test-report"]["text"].startswith("JUnit") and "documents" not in rows
+    assert rows["html-import"]["label"] == "📄 HTML文書取込" and "test-report" not in rows and "テスト結果" in rows["chat"]["text"] and "documents" not in rows
     titles = [card["title"] for card in front.PORTAL]                          # 🏷️ one name each: an emoji, then its words
     assert len(set(titles)) == len(titles) and all(re.fullmatch(r"\S+ \S.*", title) and not title[0].isalnum() for title in titles)
     everything = front.portal_cards(frozenset(f"tools/{key}" for key in ids))
@@ -2375,10 +2375,10 @@ def test_chat_triages_a_pasted_failure_and_hands_it_to_ask(monkeypatch):
                          "ModuleNotFoundError: No module named 'numpy'", index={})
     assert '- python exception type: ModuleNotFoundError' in reply and "web search keywords: ModuleNotFoundError No module named 'numpy'" in reply
     assert 'environment variable' not in reply and 'python version' not in reply and 'exit code' not in reply
-    assert '#test-report' not in reply                                               # 🧾 only for a JUnit report
+    assert '[💬 横断チャット](#chat)' not in reply                                               # 🧾 only for a JUnit report
     junit = CHAT.respond('/triage <?xml version="1.0"?><testsuite tests="1" failures="1"><testcase classname="tests.test_a" name="t">'
                          '<failure message="assert 1 == 2">E   assert 1 == 2</failure></testcase></testsuite>', index={})
-    assert '- junit failures: 1' in junit and 'junit.xml' not in junit and '[🧾 テスト結果](#test-report)' in junit
+    assert '- junit failures: 1' in junit and 'junit.xml' not in junit and '[💬 横断チャット](#chat)' in junit
     system = json.loads(CHAT.ask_messages('/ask この失敗は？', {}))[0]['content']
     assert 'FOUND: junit failures: 1' in system and 'HINT: junit framework guess: pytest/python' in system and 'NOT FOUND' not in system
     assert '❓' in CHAT.respond('/triaeg x', index={}) and '`/triage`' in CHAT.respond('/triaeg x', index={})
@@ -2493,11 +2493,16 @@ def test_shared_junit_summary_search_is_deterministic_and_never_exposes_payload(
 
 
 def test_the_test_report_shares_only_its_summary_for_chat_consultation():
-    report = shell_panel('test-report')
+    report = shell_panel('chat')
+    screen = (SITE / PAGES.SHELL_PAGE).read_text(encoding="utf-8")
+    assert '<section id="test-report"' not in screen and '#test-report' not in screen
+    assert not hasattr(PAGES, 'report_page') and not hasattr(PAGES, 'REPORT_SHARE_JS')
+    assert 'chat-share-test-report' not in PAGES.CHAT_JS
+    assert report.count('data-chat-report>') == 1 and report.count('data-report-input ') == 1
     assert 'data-report-chat-share' in report and '原文は共有しません' in report and '不具合を相談' in report
-    assert 'data-report-triage' not in report and PAGES.REPORT_SHARE_JS in report
-    assert 'pswbReport.reportRead(input, null, false)' in PAGES.REPORT_SHARE_JS
-    assert 'pswbReport.junitReport(' not in PAGES.REPORT_SHARE_JS
+    assert 'data-report-triage' not in report
+    assert 'pswbReport.reportRead(input, null, false)' in PAGES.CHAT_JS
+    assert 'pswbReport.junitReport(' not in PAGES.CHAT_JS
     assert '<p class="ui-report-status ui-muted" role="status" aria-live="polite" data-report-chat-status>' in report
     assert 'attach_test_report' in PAGES.CHAT_JS and 'await chat.say("/test-results")' in PAGES.CHAT_JS
     assert 'if (!box.value.trim()) box.value = "/ask このテスト結果の不具合がわかる？"' in PAGES.CHAT_JS
@@ -2776,9 +2781,10 @@ def test_chat_in_chromium_with_pyodide_and_a_gif():
             assert page.evaluate('() => window.pwned') is None and bot.last.locator('img').count() == 0
             # 🧾 A real pasted JUnit report is only shared after an explicit click, and without
             # raw input, failure text or hashes. No model is needed for either lookup.
-            page.goto(base + 'tools/#test-report')
+            page.goto(base + 'tools/#chat')
             header = page.locator('.ui-chrome [data-menu=chat]')
             page.click('.ui-chrome [data-chat-shut]')
+            page.locator('[data-chat-report] > summary').click()
             report_xml = ('<?xml version="1.0"?><testsuite name="RAW_SUITE_SENTINEL" tests="3" failures="2">'
                           '<testcase classname="tests.chat" name="TestTimeout"><failure message="MESSAGE_SENTINEL">'
                           'STACK_SENTINEL</failure></testcase><testcase classname="tests.chat" name="UnrelatedFailure">'
@@ -2800,7 +2806,7 @@ def test_chat_in_chromium_with_pyodide_and_a_gif():
                 'failures': [['tests.chat', 'TestTimeout', 'failure'], ['tests.chat', 'UnrelatedFailure', 'failure']],
                 'failure_count': 2,
             }]
-            assert page.evaluate('location.hash') == '#test-report' and model_requests == []
+            assert page.evaluate('location.hash') == '#chat' and model_requests == []
             page.click('.ui-chrome [data-chat-shut]')
             # Incomplete Flutter JSONL must not overwrite the previous shared report.
             incomplete = json.dumps({'type': 'testStart', 'test': {'id': 1, 'name': 'Incomplete'}})
@@ -2833,7 +2839,7 @@ def test_chat_in_chromium_with_pyodide_and_a_gif():
                 'failure_count': 1,
             }
             assert 'FlutterFailure' in say('/test-results FlutterFailure', 'FlutterFailure')
-            assert model_requests == [] and page.evaluate('location.hash') == '#test-report'
+            assert model_requests == [] and page.evaluate('location.hash') == '#chat'
             page.goto(base + 'tools/#chat')
             asked = say('/ask TaxOntOy って何？', 'tok/s', done='tok/s')                 # 🤖 llama.cpp answered in the page
             assert '🤖 ' + CHAT.RUNTIME['model'].rsplit('/', 1)[-1] in asked and ' tokens · ' in asked, asked
