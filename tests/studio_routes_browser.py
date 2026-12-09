@@ -679,6 +679,20 @@ def test_molecule_viewer_loads_3dmol_on_demand_and_turns_the_atoms(molecule_chro
         # Stop the verified rotation before the independent geometry/selection checks.
         page.locator("#molecule-spin").click()
         expect(page.locator("#molecule-spin")).to_have_attribute("aria-pressed", "false")
+        deposited_details = page.locator("#molecule-deposited")
+        deposited = page.locator("#molecule-deposited-list li")
+        expect(deposited_details).to_be_visible(timeout=180000)
+        expect(deposited_details).not_to_have_attribute("open", "")
+        expect(page.locator("#molecule-deposited-count")).to_have_text("登録された接続注釈（全文） · 1 件")
+        expect(deposited).to_have_count(1)
+        expect(deposited.first).to_be_hidden()
+        deposited_details.locator("summary").evaluate("el => el.scrollIntoView({block: 'center'})")
+        deposited_details.locator("summary").click()
+        expect(deposited.first).to_be_visible()
+        expect(deposited.first).to_contain_text("SSBOND")
+        expect(deposited.first).to_contain_text("CYS B    2")
+        # Input-declared SSBOND is never relabeled as verified chemistry.
+        expect(page.locator("#molecule-official-source")).to_contain_text("公式登録由来とは未確認")
         measured = page.locator("#molecule-measured")
         page.evaluate("""() => {
           window.moleculeInvocations = [];
@@ -700,16 +714,9 @@ def test_molecule_viewer_loads_3dmol_on_demand_and_turns_the_atoms(molecule_chro
         page.locator("#molecule-measure").click()
         expect(measured).to_contain_text("📏 2 接触（≤ 4 Å）", timeout=180000)
         assert page.evaluate("window.moleculeInvocations") == ["structure_analysis"]
-        assert page.evaluate("window.moleculeOptions[0].include_connections") is True
+        assert page.evaluate("window.moleculeOptions[0].include_connections") is None
         expect(page.locator("#molecule-source-elements")).to_contain_text("SSIS 原本 · 3 原子")
         expect(page.locator("#molecule-source-elements")).to_contain_text("C 1（33.33%）")
-        deposited = page.locator("#molecule-deposited-list li")
-        expect(page.locator("#molecule-deposited-count")).to_contain_text("1 件（全件・省略なし）")
-        expect(deposited).to_have_count(1)
-        expect(deposited.first).to_contain_text("SSBOND")
-        expect(deposited.first).to_contain_text("CYS B    2")
-        # Input-declared SSBOND is never relabeled as verified chemistry.
-        expect(page.locator("#molecule-official-source")).to_contain_text("公式登録由来とは未確認")
         expect(measured).to_contain_text("🤝 A–B 1 · 🔗 1 本")
         view, links = page.locator("#molecule-view"), page.locator("#molecule-links")
         expect(view).to_have_attribute("data-links", "1")                  # 🔗 SSIS's candidate, dashed in 3Dmol
@@ -817,6 +824,7 @@ def test_molecule_viewer_loads_3dmol_on_demand_and_turns_the_atoms(molecule_chro
                                                                "buffer": b"2\nCO\nC 0 0 0\nO 1.13 0 0\n"}])
         expect(status).to_have_text("⚛️ two.xyz · 2 原子 · 🧬 1 鎖")
         expect(page.locator("#molecule-source-elements")).to_have_text("")
+        expect(page.locator("#molecule-deposited")).to_be_hidden()
         expect(relations).to_be_hidden()
         expect(rows).to_have_count(0)
         expect(elements).to_have_count(2)
@@ -862,7 +870,7 @@ def test_molecule_viewer_loads_3dmol_on_demand_and_turns_the_atoms(molecule_chro
         expect(view).to_have_attribute("data-links", "3")
         expect(page.locator("#molecule-candidate-list li")).to_have_count(3)
         expect(page.locator("#molecule-other-contact-list li")).to_have_count(0)
-        expect(page.locator("#molecule-deposited-count")).to_contain_text("原本に接続注釈の記録なし")
+        expect(page.locator("#molecule-deposited-count")).to_have_text("登録された接続注釈（全文） · 0 件")
         expect(figures).to_have_count(2)
         for key, title, color in (
                 ("phosphate-contact-candidate", "⚡ リン酸基", "#0e7490"),
