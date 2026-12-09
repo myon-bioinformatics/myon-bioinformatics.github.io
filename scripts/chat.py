@@ -95,7 +95,7 @@ COMMANDS = {
                 "ModuleNotFoundError: No module named 'numpy'",)),
     'guide': ('🧭', 'ERROR', 'エラー名の一部やログから、事前生成したナレッジグラフの対処候補と横断CI事例を探す（モデル・通信なし）',
               ('/guide ImportError', '/guide No module named yaml', '/guide モジュールが見つからない')),
-    'test-results': ('🧾', '[WORDS]', '明示的に共有したJUnitの集計と失敗名を、この画面で部分検索する',
+    'test-results': ('🧾', '[WORDS]', '明示的に共有したテスト結果の集計と失敗名を、この画面で部分検索する',
                      ('/test-results', '/test-results timeout')),
     'ask': ('🤖', '[--nli] TEXT', '小さな LLM に聞く（llama.cpp をページの中で。初回だけモデルを読む）。質問が名指すリポジトリの要約・台帳の概念と直前の 🧯 を添え、'
                           '⚖️ Jev が選んだ 🔌 MCP の道具をモデルが呼ぶ。--nli で候補がないときだけ端末内の判定モデルを使う（初回約 470 MB）。', ('/ask オントロジーの台帳はどのリポジトリにある？',)),
@@ -387,7 +387,7 @@ def server_tools(fetch=None) -> dict:
     tools = lab['readers']['tools'] if lab else {}
     local = CHAT_TOOLS
     if _STATE['test_report'] is not None:
-        local = CHAT_TOOLS | {'test_results': ('この画面で共有したJUnitの集計と失敗名を部分検索する',
+        local = CHAT_TOOLS | {'test_results': ('この画面で共有したテスト結果の集計と失敗名を部分検索する',
                                                {'query': {'type': 'string', 'description': 'テスト名またはクラス名の部分一致'}}, [])}
     return {**tools, **{name: {'name': name, 'description': what, 'inputSchema': {
         'type': 'object', 'properties': props, 'required': required, 'additionalProperties': False}} for name, (what, props, required) in local.items()}}
@@ -1033,7 +1033,7 @@ def ask_messages(text: str, index: dict | None = None, fetch=None, place=None, n
               + lines('台帳の概念（OnTautoLogy）', found['concepts'])
               + ('\n記録にあるファイル: ' + ', '.join(found['files']) if found['files'] else '')
               + ('\n資料が足りなければ道具（' + '・'.join(offered) + '）を呼んでよい。道具の結果は事実として使う。' if offered else '')
-              + ('\n共有済みJUnit: 失敗・エラー ' + str(report['failure_count']) + '件、共有された失敗名 '
+              + ('\n共有済みテスト結果: 失敗・エラー ' + str(report['failure_count']) + '件、共有された失敗名 '
                  + str(len(report['failures'])) + '件。原文・例外メッセージ・スタックは未共有。原因は断定せず、必要な証拠を尋ねる。'
                  + (' 名前と集計は test_results で確認できる。' if 'test_results' in offered else '') if report is not None else '')
               + ('\n直前の 🧯 triage（FOUND は事実、HINT は推測。説明は推測として書く）:\n' + '\n'.join(_STATE['triage'][:16])
