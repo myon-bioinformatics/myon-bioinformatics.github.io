@@ -261,6 +261,21 @@ def test_staged_site_readiness_retries_and_fails_closed():
         assert request.call_count == 50
 
 
+def test_pages_studio_install_and_tests_share_one_locked_environment():
+    from unittest.mock import call, patch
+    from scripts import ci_checks
+
+    environment = ["uv", "run", "--locked", "--only-group", "browser", "python", "-m"]
+    with patch.dict(ci_checks.os.environ, {"STUDIO_BROWSERS": "chromium,firefox,webkit"}), \
+         patch.object(ci_checks, "_run") as run:
+        assert ci_checks.cmd_pages_clipboard(None) == 0
+        assert run.call_args_list == [
+            call([*environment, "playwright", "install", "--with-deps", "chromium", "firefox", "webkit"]),
+            call([*environment, "pytest", "tests/studio_routes_browser.py", "-q", "-rs", "--durations=10",
+                  "-k", "takes_the_clipboard or tone_composer or world_styles or molecule"]),
+        ]
+
+
 def test_screenshot_lanes_share_capture_policy(tmp_path):
     from unittest.mock import MagicMock, patch, call
 
