@@ -702,16 +702,8 @@ def test_door_to_door_in_chromium_with_a_gif():
     Frames go to test-results/door-to-door/door-to-door-pulldown-<UTC>.gif."""
     sync_api = pytest.importorskip('playwright.sync_api')
     ui = pytest.importorskip('pysaiyanweboo')
-    import functools, threading
-    from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+    from btk import serve_static
 
-    class Quiet(SimpleHTTPRequestHandler):
-        def log_message(self, *args):
-            pass
-
-    server = ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Quiet, directory=str(SITE)))
-    threading.Thread(target=server.serve_forever, daemon=True).start()
-    base, errors = f'http://127.0.0.1:{server.server_port}/', []
     shown = "() => document.querySelector('.ui-door-foot [data-door-select]').selectedOptions[0].textContent"
     rows = "() => [...document.querySelectorAll('.ui-chrome .ui-world-spots a')].map(a => [a.textContent, a.getAttribute('href')])"
     reached = ("s => { const n = document.querySelector(s), r = n.getBoundingClientRect(), top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);"
@@ -724,7 +716,8 @@ def test_door_to_door_in_chromium_with_a_gif():
              " c.font = k.font; const room = s.clientWidth - parseFloat(k.paddingLeft) - parseFloat(k.paddingRight) - 20, rows = [...s.querySelector('optgroup[label^=🧰]').children].map(o => o.textContent);"   # 🧰 Tools: the views
              " return {rows, cut: rows.filter(t => c.measureText(t).width > room), size: !!document.querySelector('.ui-door-size').offsetParent} }")
     speak = "code => { const s = document.querySelector('.ui-chrome select[data-lang]'); s.value = code; s.dispatchEvent(new Event('change', {bubbles: true})) }"
-    try:
+    with serve_static(SITE) as origin:
+        base, errors = f'{origin}/', []
         with sync_api.sync_playwright() as playwright:
             browser = playwright.chromium.launch(channel='chromium')
             try:
@@ -823,9 +816,6 @@ def test_door_to_door_in_chromium_with_a_gif():
                 assert page.evaluate(shown) == '🪐 › 🏫 Quiz School'
             finally:
                 browser.close()
-    finally:
-        server.shutdown()
-        server.server_close()
     assert errors == [] and gif[:6] == b'GIF89a'
     target = ui.gif_targets(ROOT / 'test-results' / 'door-to-door', ['door-to-door-pulldown'], run_details=['timestamp'])
     target['door-to-door-pulldown'].write_bytes(gif)
@@ -905,8 +895,7 @@ def test_chat_in_chromium_is_shared_by_the_front_page_header():
     """💬 The front page's header holds the same chat as the screen's: what answers is told where things are from the root. 🐍 does
     not start while the front page is idle (only the screen's 🏠 does that); a hand on 💬 starts it."""
     sync_api = pytest.importorskip('playwright.sync_api')
-    import functools, threading
-    from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+    from btk import serve_static
 
     front = (SITE / 'index.html').read_text(encoding='utf-8')
     assert front.count('data-menu="chat"') == 1 and '<section class="ui-chat" id="tools-chat" data-ui-chat' in front
@@ -923,13 +912,7 @@ def test_chat_in_chromium_is_shared_by_the_front_page_header():
     assert 'function localModel(' not in front and 'function localModel(' not in screen
     assert front.count(PAGES.CHAT_JS.partition('\n')[2] + '</script></body>') == 1                    # the screen's script, but for that address
 
-    class Quiet(SimpleHTTPRequestHandler):
-        def log_message(self, *args):
-            pass
-
-    server = ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Quiet, directory=str(SITE)))
-    threading.Thread(target=server.serve_forever, daemon=True).start()
-    try:
+    with serve_static(SITE) as origin:
         with sync_api.sync_playwright() as playwright:
             browser = playwright.chromium.launch(channel='chromium')
             try:
@@ -937,7 +920,7 @@ def test_chat_in_chromium_is_shared_by_the_front_page_header():
                 page.route(lambda url: url.startswith('https://'), lambda r: r.abort())                # (badges and the like: not this test's)
                 page.route(lambda url: url.startswith(CHAT.RUNTIME['pyodide']), lambda r: (seen.append(r.request.url.rpartition('/')[2]), r.fulfill(
                     content_type='text/javascript', headers={'Access-Control-Allow-Origin': '*'}, body='export const loadPyodide = () => new Promise(() => {});')))
-                page.goto(f'http://127.0.0.1:{server.server_port}/index.html')
+                page.goto(f'{origin}/index.html')
                 page.wait_for_selector('.ui-chrome[data-js]')
                 page.wait_for_timeout(800)
                 status = "document.querySelector('.ui-chrome [data-chat-status]').textContent"
@@ -951,9 +934,6 @@ def test_chat_in_chromium_is_shared_by_the_front_page_header():
                 assert seen == ['pyodide.mjs'] and page.evaluate('location.hash') == ''
             finally:
                 browser.close()
-    finally:
-        server.shutdown()
-        server.server_close()
 
 
 def test_chat_in_chromium_shows_what_it_is_preparing():
@@ -963,13 +943,8 @@ def test_chat_in_chromium_shows_what_it_is_preparing():
     and the start of an /ask is read once (one token); the first /ask then answers from them, with no second download. Stand-ins
     hold each load until the test lets it go. A GIF is kept."""
     sync_api = pytest.importorskip('playwright.sync_api')
-    import functools, threading
     import pysaiyanweboo as ui
-    from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
-
-    class Quiet(SimpleHTTPRequestHandler):
-        def log_message(self, *args):
-            pass
+    from btk import serve_static
 
     python = """export const loadPyodide = async () => ({
       FS: {mkdirTree(){}, writeFile(){}}, runPython(){return '3.test'},
@@ -987,13 +962,11 @@ def test_chat_in_chromium_shows_what_it_is_preparing():
       isMultithread(){return false}
       isSupportWebGPU(){return false}
     }"""
-    server = ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Quiet, directory=str(SITE)))
-    threading.Thread(target=server.serve_forever, daemon=True).start()
     line = "document.querySelector('.ui-chrome [data-chat-status]').textContent"
     offer = '.ui-chrome [data-chat-warm] button'
     mark = "getComputedStyle(document.querySelector('.ui-chrome [data-menu=chat] > summary'), '::after').content"
     gauge = "(b => b && !b.hidden ? [b.hasAttribute('value'), b.value / b.max] : null)(document.querySelector('.ui-chrome [data-chat-progress]'))"
-    try:
+    with serve_static(SITE) as origin:
         with sync_api.sync_playwright() as playwright:
             browser = playwright.chromium.launch(channel='chromium')
             try:
@@ -1006,7 +979,7 @@ def test_chat_in_chromium_shows_what_it_is_preparing():
                 page.on('request', lambda r: model_runtime.append(r.url) if r.url.startswith(CHAT.RUNTIME['wllama']) else None)
                 models = []
                 page.route(CHAT.RUNTIME['model'], lambda r: (models.append(r.request.url), held.__setitem__('model', r)))
-                page.goto(f'http://127.0.0.1:{server.server_port}/tools/#maps')
+                page.goto(f'{origin}/tools/#maps')
                 page.wait_for_selector('.ui-chrome[data-js]')
                 cam = ui.GifCamera(page)
                 assert page.evaluate(mark) == '"💤"' and page.evaluate(gauge) is None             # 💤 nothing has started: 💬 says so, shut
@@ -1039,9 +1012,6 @@ def test_chat_in_chromium_shows_what_it_is_preparing():
                 gif = ui.encode_gif(cam.shots)
             finally:
                 browser.close()
-    finally:
-        server.shutdown()
-        server.server_close()
     target = ui.gif_targets(ROOT / 'test-results' / 'chat-gauge', ['chat-gauge'], run_details=['timestamp'])
     target['chat-gauge'].write_bytes(gif)
     assert gif[:6] == b'GIF89a'
@@ -1051,12 +1021,7 @@ def test_chat_in_chromium_shows_what_it_is_preparing():
 def test_chat_in_chromium_loads_model_only_after_submit(width):
     """Use a 1-byte model response to observe requests without downloading the real model."""
     sync_api = pytest.importorskip('playwright.sync_api')
-    import functools, threading
-    from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
-
-    class Quiet(SimpleHTTPRequestHandler):
-        def log_message(self, *args):
-            pass
+    from btk import serve_static
 
     python = """export const loadPyodide = async () => ({
       FS: {mkdirTree(){}, writeFile(){}}, runPython(){return '3.test'},
@@ -1077,10 +1042,8 @@ def test_chat_in_chromium_loads_model_only_after_submit(width):
       isMultithread(){return false}
       isSupportWebGPU(){return false}
     }"""
-    server = ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Quiet, directory=str(SITE)))
-    threading.Thread(target=server.serve_forever, daemon=True).start()
-    base = f'http://127.0.0.1:{server.server_port}/tools/'
-    try:
+    with serve_static(SITE) as origin:
+        base = f'{origin}/tools/'
         with sync_api.sync_playwright() as playwright:
             browser = playwright.chromium.launch(channel='chromium')
             try:
@@ -1150,9 +1113,6 @@ def test_chat_in_chromium_loads_model_only_after_submit(width):
                 assert len(judges) == 1
             finally:
                 browser.close()
-    finally:
-        server.shutdown()
-        server.server_close()
 
 
 def test_tools_shell_has_one_normalized_return_link():
@@ -1584,20 +1544,14 @@ def test_home_screen_in_chromium_with_a_gif():
     """
     sync_api = pytest.importorskip("playwright.sync_api")
     ui = pytest.importorskip("pysaiyanweboo")
-    import base64, functools, threading
+    import base64
     from html import escape
-    from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+    from btk import serve_static
 
-    class Quiet(SimpleHTTPRequestHandler):
-        def log_message(self, *args):
-            pass
-
-    server = ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=str(SITE)))
-    threading.Thread(target=server.serve_forever, daemon=True).start()
-    base, manifest, frames = f"http://127.0.0.1:{server.server_port}/", home_manifest(), []
     load = """hrefs => Promise.all(hrefs.map(href => new Promise(done => { const image = new Image();
         image.onload = () => done(image.naturalWidth + "x" + image.naturalHeight); image.onerror = () => done("error"); image.src = href; })))"""
-    try:
+    with serve_static(SITE) as origin:
+        base, manifest, frames = f"{origin}/", home_manifest(), []
         with sync_api.sync_playwright() as playwright:
             try:
                 browser = playwright.chromium.launch(channel="chromium")
@@ -1673,8 +1627,6 @@ def test_home_screen_in_chromium_with_a_gif():
                                                            "ok": True, "delay": 1200} for png, caption in frames])
             gif = base64.b64decode(recorder.evaluate("() => rec.encodeBase64({})")["gif"])
             browser.close()
-    finally:
-        server.shutdown()
     target = ui.gif_targets(ROOT / "test-results" / "home-screen", ["home-screen-shortcut"], run_details=["timestamp"])
     target["home-screen-shortcut"].write_bytes(gif)
     assert gif[:6] == b"GIF89a"
@@ -2677,17 +2629,10 @@ def test_chat_in_chromium_with_pyodide_and_a_gif():
     test-results/chat/chat-conversation-<UTC>.gif."""
     sync_api = pytest.importorskip('playwright.sync_api')
     ui = pytest.importorskip('pysaiyanweboo')
-    import base64, functools, os, threading
-    from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
-
-    class Quiet(SimpleHTTPRequestHandler):
-        def log_message(self, *args):
-            pass
+    import base64, os
+    from btk import serve_static
 
     mirror = Path(os.environ['CHAT_MIRROR']) if os.environ.get('CHAT_MIRROR') else None
-    server = ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Quiet, directory=str(SITE)))
-    threading.Thread(target=server.serve_forever, daemon=True).start()
-    base, frames, errors = f'http://127.0.0.1:{server.server_port}/', [], []
     cors = {'access-control-allow-origin': '*', 'access-control-expose-headers': 'content-length, content-range, etag'}
     kinds = {'.mjs': 'text/javascript', '.js': 'text/javascript', '.wasm': 'application/wasm', '.json': 'application/json'}
 
@@ -2727,7 +2672,8 @@ def test_chat_in_chromium_with_pyodide_and_a_gif():
             return r.fulfill(path=str(LAB_CHECKOUT / name[4:]))
         return r.fulfill(status=404, body='')
 
-    try:
+    with serve_static(SITE) as origin:
+        base, frames, errors = f'{origin}/', [], []
         with sync_api.sync_playwright() as playwright:
             try:
                 browser = ui.launch_chromium(playwright)
@@ -2877,8 +2823,6 @@ def test_chat_in_chromium_with_pyodide_and_a_gif():
                                                            'ok': True, 'delay': 1200} for png, caption in frames])
             gif = base64.b64decode(recorder.evaluate('() => rec.encodeBase64({})')['gif'])
             browser.close()
-    finally:
-        server.shutdown()
     target = ui.gif_targets(ROOT / 'test-results' / 'chat', ['chat-conversation'], run_details=['timestamp'])
     target['chat-conversation'].write_bytes(gif)
     assert gif[:6] == b'GIF89a'
@@ -3187,22 +3131,16 @@ HTML_IMPORT_DEVICES = {'desktop': {'viewport': {'width': 1440, 'height': 900}},
 def _html_import(engine, device='desktop'):
     """🧪 (base, context, page, expect, frame()) for one engine and device; frame() opens the import, where the published front
     page's link points (a move is published after it merges) or the screen's #html-import here, and fills the source URL."""
-    import contextlib, functools, os
-    from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+    import contextlib, os
     from urllib.parse import urljoin
     sync_api = pytest.importorskip('playwright.sync_api')
+    from btk import serve_static
 
     @contextlib.contextmanager
     def session():
-        base, server = os.environ.get('HTML_TOOL_BASE_URL', '').rstrip('/'), None
-        if not base:
-            class Quiet(SimpleHTTPRequestHandler):
-                def log_message(self, *args):
-                    pass
-            server = ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Quiet, directory=str(SITE)))
-            __import__('threading').Thread(target=server.serve_forever, daemon=True).start()
-            base = f'http://127.0.0.1:{server.server_port}'
-        try:
+        base = os.environ.get('HTML_TOOL_BASE_URL', '').rstrip('/')
+        with serve_static(None if base else SITE) as origin:
+            base = base or origin
             with sync_api.sync_playwright() as playwright:
                 kind = getattr(playwright, engine)
                 try:
@@ -3233,9 +3171,6 @@ def _html_import(engine, device='desktop'):
                     yield base, context, page, sync_api.expect, frame
                 finally:
                     browser.close()
-        finally:
-            if server:
-                server.shutdown()
     return session()
 
 

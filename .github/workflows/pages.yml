@@ -12,6 +12,8 @@ on:
       - "pyproject.toml"
       - "site.xml"
       - "scripts/publish_composition.py"
+      - "pipelines/pages-browser-modules.toml"
+      - "scripts/ci_checks.py"
       - "scripts/publish_slide_studio.py"
       - "scripts/project_pages.py"
       - "scripts/repo_operations.py"
@@ -45,7 +47,7 @@ jobs:
   # Build job
   build:
     outputs:
-      pages_artifact: ${{ steps.pages-artifact.outputs.name }}
+      pages_artifact: ${{ format('github-pages-{0}', github.run_attempt) }}
     # Keep the three-engine staged regression running even on slow apt mirrors.
     timeout-minutes: ${{ github.event_name == 'pull_request' && 30 || 60 }}
     if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
@@ -119,12 +121,11 @@ jobs:
           path: .test-deps/flow/ONTO
           persist-credentials: false
 
-      - name: Checkout NagoyAction for operations map
-        if: github.event_name != 'pull_request'
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Checkout verified NagoyAction for Pages pipeline and operations map
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/NagoyAction
-          ref: main
+          ref: dad5a12c45111c2682aedd03b8ea48929dc374e1 # 📌 verified provider push CI 48163748743
           path: .test-deps/operations/NagoyAction
           persist-credentials: false
       - name: Checkout xprobe for operations map
@@ -200,7 +201,7 @@ jobs:
           sparse-checkout-cone-mode: false
 
       - name: Build Shiki and Temml for rich Markdown
-        run: python3 -S -m scripts.ci_checks pages-build-document-modules
+        run: python3 -S .test-deps/operations/NagoyAction/nagoyaction.py run pipelines/pages-browser-modules.toml --until temml
 
       - name: Generate verified shared browser assets with the pinned generator (PySaiyanWeBoo)
         if: github.event_name != 'pull_request'
@@ -230,11 +231,8 @@ jobs:
       - name: 🔤 Every page and Plotly figure asks for Meiryo first
         run: python3 -S .test-deps/btk-font/btklib/check_font_family.py _site
 
-      - name: Build Composition Studio, its licensed Tone.js subset and 🎼 instrument recordings
-        run: python3 -S -m scripts.ci_checks pages-build-composition-studio
-
-      - name: Deliver molecule and flow modules through MAKIMONO's builder
-        run: python3 -S -m scripts.ci_checks pages-build-scientific-modules
+      - name: Build Composition Studio and deliver molecule and flow modules
+        run: python3 -S .test-deps/operations/NagoyAction/nagoyaction.py run pipelines/pages-browser-modules.toml --from tone
 
       - name: Install npm dependencies
         run: npm ci --ignore-scripts
@@ -291,16 +289,11 @@ jobs:
           PUBLISHED_SHA: ${{ steps.checkout.outputs.commit }}
         run: python3 -S -m scripts.ci_checks pages-evidence-meta
 
-      - name: Name the Pages artifact for this build attempt
-        id: pages-artifact
-        if: github.event_name != 'pull_request'
-        run: python3 -S -m scripts.ci_checks pages-artifact-name
-
       - name: Upload artifact
         if: github.event_name != 'pull_request'
         uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
-          name: ${{ steps.pages-artifact.outputs.name }}
+          name: ${{ format('github-pages-{0}', github.run_attempt) }}
 
   # Deployment job
   deploy:
