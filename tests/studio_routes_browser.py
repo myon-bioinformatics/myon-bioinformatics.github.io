@@ -677,10 +677,14 @@ def test_molecule_viewer_loads_3dmol_on_demand_and_turns_the_atoms(playwright, w
         measured = page.locator("#molecule-measured")
         page.evaluate("""() => {
           window.moleculeInvocations = [];
+          window.moleculeLimits = [];
           const post = Worker.prototype.postMessage;
           Worker.prototype.postMessage = function(message, ...args) {
-            if (message[1] === 'invoke_json' && message[2][0] === 'ssislib.structure_tools')
+            if (message[1] === 'invoke_json' && message[2][0] === 'ssislib.structure_tools') {
               window.moleculeInvocations.push(message[2][1]);
+              if (['geometry', 'structure_analysis'].includes(message[2][1]))
+                window.moleculeLimits.push(JSON.parse(message[2][2]).kwargs.top);
+            }
             return post.call(this, message, ...args);
           };
         }""")
@@ -753,41 +757,51 @@ def test_molecule_viewer_loads_3dmol_on_demand_and_turns_the_atoms(playwright, w
         invocations = page.evaluate("window.moleculeInvocations")
         assert invocations[:2] == ["structure_analysis", "structure_connections"] and invocations[2:]
         assert set(invocations[2:]) == {"geometry"}
+        assert page.evaluate("window.moleculeLimits") == [300] * (len(invocations) - 1)
         figures = page.locator("#molecule-figures svg")
         expect(figures).to_have_count(2)                                    # 📏 the distances · 🏷️ the candidate kinds
         assert "📏 原子間の距離" in figures.nth(0).inner_html() and "⚡ 塩橋" in figures.nth(1).inner_html()
         assert "#db6d28" in figures.nth(1).inner_html()                    # the ⚡ bar has the ⚡ line's colour
         assert all(figures.nth(i).bounding_box()["width"] <= width for i in range(2))
-        # Hold one real worker request until a replacement structure has loaded.
-        page.evaluate("""() => {
-          const post = Worker.prototype.postMessage;
-          Worker.prototype.postMessage = function(message, ...args) {
-            if (message[1] !== 'invoke_json' || message[2][0] !== 'ssislib.structure_tools') return post.call(this, message, ...args);
-            Worker.prototype.postMessage = post;
-            const worker = this;
-            worker.addEventListener('message', function observe(event) {
-              if (event.data[0] !== message[0]) return;
-              worker.removeEventListener('message', observe);
-              window.moleculeOldReply = true;
-            });
-            window.releaseMoleculeMeasure = () => post.call(worker, message, ...args);
-          };
-        }""")
-        page.locator("#molecule-measure").click()
-        page.wait_for_function("typeof window.releaseMoleculeMeasure === 'function'")
-        page.locator("#molecule-file").set_input_files(files=[{"name": "replacement.pdb", "mimeType": "chemical/x-pdb", "buffer": pdb}])
-        expect(status).to_contain_text("replacement.pdb")
-        page.evaluate("window.releaseMoleculeMeasure()")
-        page.wait_for_function("window.moleculeOldReply === true")
-        expect(page.locator("#molecule-measure")).to_be_enabled()
-        expect(measured).to_contain_text("📏 で SSIS")
-        expect(figures).to_have_count(0)
-        expect(relations).to_be_hidden()
-        expect(rows).to_have_count(0)
-        expect(links).to_be_disabled()
-        page.locator("#molecule-measure").click()
-        expect(measured).to_contain_text("🤝 A–B 1 · 🔗 1 本")
-        expect(figures).to_have_count(2)
+        # Delayed selection and measurement replies both belong to their original source.
+        for operation in ("selection", "measurement"):
+            page.evaluate("""() => {
+              window.moleculeOldReply = false;
+              delete window.releaseMoleculeRequest;
+              const post = Worker.prototype.postMessage;
+              Worker.prototype.postMessage = function(message, ...args) {
+                if (message[1] !== 'invoke_json' || message[2][0] !== 'ssislib.structure_tools') return post.call(this, message, ...args);
+                Worker.prototype.postMessage = post;
+                const worker = this;
+                worker.addEventListener('message', function observe(event) {
+                  if (event.data[0] !== message[0]) return;
+                  worker.removeEventListener('message', observe);
+                  window.moleculeOldReply = true;
+                });
+                window.releaseMoleculeRequest = () => post.call(worker, message, ...args);
+              };
+            }""")
+            if operation == "selection":
+                press(salt)
+            else:
+                page.locator("#molecule-measure").click()
+            page.wait_for_function("typeof window.releaseMoleculeRequest === 'function'")
+            name = f"replacement-{operation}.pdb"
+            page.locator("#molecule-file").set_input_files(files=[{"name": name, "mimeType": "chemical/x-pdb", "buffer": pdb}])
+            expect(status).to_contain_text(name)
+            page.evaluate("window.releaseMoleculeRequest()")
+            page.wait_for_function("window.moleculeOldReply === true")
+            expect(page.locator("#molecule-measure")).to_be_enabled()
+            expect(measured).to_contain_text("📏 で SSIS")
+            expect(figures).to_have_count(0)
+            expect(relations).to_be_hidden()
+            expect(rows).to_have_count(0)
+            expect(links).to_be_disabled()
+            expect(view).to_have_attribute("data-glow", "0")
+            expect(page.locator("#molecule-source-elements")).to_have_text("")
+            page.locator("#molecule-measure").click()
+            expect(measured).to_contain_text("🤝 A–B 1 · 🔗 1 本")
+            expect(figures).to_have_count(2)
         page.locator("#molecule-file").set_input_files(files=[{"name": "two.xyz", "mimeType": "text/plain",
                                                                "buffer": b"2\nCO\nC 0 0 0\nO 1.13 0 0\n"}])
         expect(status).to_have_text("⚛️ two.xyz · 2 原子 · 🧬 1 鎖")
@@ -804,6 +818,23 @@ def test_molecule_viewer_loads_3dmol_on_demand_and_turns_the_atoms(playwright, w
         expect(view).to_have_attribute("data-links", "0")
         expect(view).to_have_attribute("data-glow", "0")
         assert page.evaluate("document.documentElement.scrollWidth === document.documentElement.clientWidth")
+
+        # The display's first model is not SSIS's original all-model, all-altloc source.
+        multi = (b"MODEL        1\n"
+               b"ATOM      1  NZ  LYS A   1       0.000   1.250   2.500  1.00  0.00           N  \n"   # ⚡ a salt-bridge pair (3.00 Å)
+               b"ATOM      2  OD1 ASP B   2       3.000   1.250   2.500  1.00  0.00           O  \n"   # and, in the same 3.0–3.1 Å bin,
+               b"ATOM      3  CB  ALA A   3       0.000   4.300   2.500  1.00  0.00           C  \n"   # a plain contact (3.05 Å)
+               b"ATOM      4  CB BALA A   3     100.000   4.300   2.500  0.50  0.00           C  \n"
+               b"ENDMDL\nMODEL        2\n"
+               b"HETATM    5 ZN    ZN C   1       0.000   1.250   2.500  1.00  0.00          ZN  \nENDMDL\nEND\n")
+        page.locator("#molecule-file").set_input_files(files=[{"name": "alt-model.pdb", "mimeType": "chemical/x-pdb", "buffer": multi}])
+        expect(status).to_have_text("⚛️ alt-model.pdb · 3 原子 · 🧬 2 鎖")
+        expect(page.locator("#molecule-element-total")).to_contain_text("表示モデル · 3 原子")
+        page.locator("#molecule-measure").click()
+        expect(page.locator("#molecule-source-elements")).to_contain_text("SSIS 原本 · 5 原子", timeout=180000)
+        expect(page.locator("#molecule-source-elements")).to_contain_text("C 2（40.00%）")
+        expect(page.locator("#molecule-source-elements")).to_contain_text("Zn 1（20.00%）")
+        expect(page.locator("#molecule-element-total")).to_contain_text("表示モデル · 3 原子")
         assert len(modules) == 1 and not errors, (modules, errors)
     finally:
         browser.close()

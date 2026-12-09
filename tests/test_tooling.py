@@ -387,6 +387,36 @@ for kwargs in ({'bin_index':30},{'bin_index':30,'labels':['salt-bridge-candidate
     assert [item['listed_contacts'] for item in (both,intersection,label,empty)] == [2,1,1,0]
     assert [len(item['atom_references']) for item in (both,intersection,label,empty)] == [3,2,2,0]
 
+    # A graph pick must query the source: the initial 300 candidates omit a later bin.
+    pairs = []
+    for index in range(302):
+        x, distance = index * 10.0, 3.05 if index == 301 else 2.0
+        for serial, name, residue, chain, element, position in (
+                (2 * index + 1, 'NZ', 'LYS', 'A', 'N', x),
+                (2 * index + 2, 'OD1', 'ASP', 'B', 'O', x + distance)):
+            pairs.append(f'ATOM  {serial:5d} {name:>4} {residue} {chain}{index + 1:4d}    '
+                         f'{position:8.3f}{1.25:8.3f}{2.5:8.3f}  1.00  0.00          {element:>2}  \n')
+    bounded = ('MODEL        1\n' + ''.join(pairs) + 'ENDMDL\nMODEL        2\n'
+               'HETATM  605 ZN    ZN C   1       0.000   1.250   2.500  1.00  0.00          ZN  \nENDMDL\n')
+    done = run(bounded, 'pdb', 20, 30)
+    assert done.returncode == 0, done.stderr
+    doc = json.loads(done.stdout)
+    initial, crowded, later = doc['report'], *doc['bins']
+    assert doc['composition']['element_counts'] == {'N': 302, 'O': 302, 'ZN': 1}
+    assert doc['composition']['atom_count'] == 605
+    assert doc['composition']['source_sha256'] == hashlib.sha256(bounded.encode()).hexdigest()
+    assert [(item['listed_contacts'], len(item['contacts']), item['omitted_contacts'])
+            for item in (initial, crowded, later)] == [(302, 300, 2), (301, 300, 1), (1, 1, 0)]
+    for report in (initial, crowded, later):
+        assert report['source_sha256'] == doc['composition']['source_sha256']
+        assert report['atom_count'] == 605 and report['contact_count'] == 302
+        assert sum(report['distance_histogram']['counts']) == 302
+    assert later['contacts'][0]['atoms'] not in [contact['atoms'] for contact in initial['contacts']]
+    assert later['listed_bin'] == [3.0, 3.1]
+    assert [[atom[axis] for axis in 'xyz'] for atom in later['atom_references'].values()] == [
+        [3010.0, 1.25, 2.5], [3013.05, 1.25, 2.5]]
+    assert {atom['model'] for atom in later['atom_references'].values()} == {'1'}
+
     for text, fmt, message in ((pdb, 'xyz', 'format must be cif or pdb'), (pdb.replace('C  \n', '   \n', 1), 'pdb', 'explicit element')):
         failed = run(text, fmt)
         assert failed.returncode != 0 and message in failed.stderr
