@@ -820,6 +820,47 @@ def test_molecule_viewer_loads_3dmol_on_demand_and_turns_the_atoms(molecule_chro
             page.locator("#molecule-measure").click()
             expect(measured).to_contain_text("🤝 A–B 1 · 🔗 1 本")
             expect(figures).to_have_count(2)
+        # Fault the real Pyodide worker while an explicit SSIS request is pending.
+        page.locator("#molecule-file").set_input_files(files=[
+            {"name": "recover.pdb", "mimeType": "chemical/x-pdb", "buffer": pdb},
+        ])
+        expect(status).to_contain_text("recover.pdb")
+        expect(page.locator("#molecule-deposited-count")).to_have_text("登録された接続注釈（全文） · 1 件")
+        expect(figures).to_have_count(0)
+        assert len(page.workers) == 1
+        failed_worker = page.workers[0]
+        page.evaluate("""() => {
+          const post = Worker.prototype.postMessage;
+          window.moleculeRecoveryCalls = [];
+          Worker.prototype.postMessage = function(message, ...args) {
+            if (message[1] === 'invoke_json' && message[2][0] === 'ssislib.structure_tools'
+                && message[2][1] === 'structure_analysis') {
+              window.moleculeRecoveryCalls.push(this);
+              if (window.moleculeRecoveryCalls.length === 1) return;
+            }
+            return post.call(this, message, ...args);
+          };
+        }""")
+        measure = page.locator("#molecule-measure")
+        measure.click()
+        page.wait_for_function("window.moleculeRecoveryCalls.length === 1")
+        expect(measure).to_be_disabled()
+        fault = "EXPECTED_MOLECULE_WORKER_FAULT"
+        failed_worker.evaluate("(message) => { setTimeout(() => { throw Error(message); }, 100); }", fault)
+        expect(measured).to_contain_text(fault, timeout=30000)
+        expect(measure).to_be_enabled()
+        expect(figures).to_have_count(0)
+        assert page.evaluate("window.moleculeRecoveryCalls.length === 1")
+        assert failed_worker not in page.workers
+        measure.click()
+        expect(measured).to_contain_text("📏 2 接触（≤ 4 Å）", timeout=180000)
+        expect(figures).to_have_count(2)
+        expect(page.locator("#molecule-source-elements")).to_contain_text("SSIS 原本 · 3 原子")
+        assert page.evaluate("""window.moleculeRecoveryCalls.length === 2 &&
+                               window.moleculeRecoveryCalls[0] !== window.moleculeRecoveryCalls[1]""")
+        assert len(page.workers) == 1 and failed_worker not in page.workers
+        errors[:] = [error for error in errors if fault not in error]
+
         page.locator("#molecule-file").set_input_files(files=[{"name": "two.xyz", "mimeType": "text/plain",
                                                                "buffer": b"2\nCO\nC 0 0 0\nO 1.13 0 0\n"}])
         expect(status).to_have_text("⚛️ two.xyz · 2 原子 · 🧬 1 鎖")
