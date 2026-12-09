@@ -90,7 +90,7 @@ codec commit、前版/復元後SHA-256付き差分を含む。
 
 トップの **🧰 Tools** は、実用の道具だけを置く棚です（リポジトリカードとは別に手で管理）。各リポジトリの使い方・検証・GIF は、そのリポジトリの Pages（🧩 機能一覧 / 🔬 検証ガイド / 🎞 GIF デモ）にあり、ここでは写しません。組み立ての要るもの（ビルド）だけをここで作ります。カード名は用途、🧩 出どころはその部品のリポジトリです。公開時に他リポジトリの default branch から組むもの（MAKIMONO、DRAgoWing のヒートマップなど）は、組み立てに失敗すると ⏸ ページになります。コード本体は各リポジトリに残します。「組み立てる場所」は公開用の画面を作る場所、「部品の提供元」は機能の正規提供元です。「このサイト」は独自実装を意味しません。
 
-🗂 似た道具は 1 枚のカードにまとめます（`scripts/front_page.py` の `PORTAL` で、カードの `with` に道具を書く）。📝 文書整形は 📝 リッチMarkdown・📄 HTML文書取込・🗃️ 形式変換・検証 を、💬 横断チャットは 🧾 テスト結果を持ちます。持たれた道具もパネルは 1 つずつで（`portal_tools`）、🚪 にはそれぞれの名前で並びます。
+🗂 似た道具は 1 枚のカードにまとめます（`scripts/front_page.py` の `PORTAL` で、カードの `with` に道具を書く）。📝 文書整形は 📝 リッチMarkdown・📄 HTML文書取込・🗃️ 形式変換・検証 を、💬 横断チャットは 🧾 テスト結果の取り込み・比較・相談を同じパネルに統合します。文書整形が持つ道具はパネルが 1 つずつで（`portal_tools`）、🚪 にはそれぞれの名前で並びます。
 
 💾 道具ごとの保存形式もカードに書きます（`saves`）。共通ヘッダーの 💾（Markdown・HTML・JSON）に、その道具を開いている間だけ行が増えます：📝 文書整形の 3 つは 📃 TXT と 📄 Word、🌡️ ヒートマップは 🧮 CSV と 📊 Excel。PySaiyanWeBoo が「見えている内容」をブロック（見出し・段落・表など）にして行へ渡し、TXT と CSV はその場で作ります（道具が自分の CSV を出していれば、それが表）。Word と Excel を書くのは Ironmate（`vendor/ironlib/page_ooxml.py`）で、初めて押したときに Pyodide の部屋で動きます（`scripts/project_pages.py` の `SAVES`・`save_rows`・`save_sources`）。ここでは Office XML を組み立てません。
 
@@ -110,7 +110,7 @@ codec commit、前版/復元後SHA-256付き差分を含む。
 | 🪐 仮想・拡張エリア | 緯度・経度ではなく、歩いて回る空間。🌍 🏫 🗼 🎡 🥖 🏮 🏯 📷 | このサイト | PySaiyanWeBoo · OnTautoLogy | [開く](https://myon-bioinformatics.github.io/tools/#worlds) · [🏫 Quiz School](https://myon-bioinformatics.github.io/tools/#school) · [🗼 パラレル東京](https://myon-bioinformatics.github.io/tools/#tokyo) · [🎡 Reverse London](https://myon-bioinformatics.github.io/tools/#london) · [🥖 Fake Paris](https://myon-bioinformatics.github.io/tools/#paris) · [🏮 せやかて大阪](https://myon-bioinformatics.github.io/tools/#osaka) · [🏯 世界の尾張](https://myon-bioinformatics.github.io/tools/#nagoya) · [📷 実空間×仮想](https://myon-bioinformatics.github.io/tools/#overworld-spot-real-gate) |
 | 📽️ 画像・スライド工房 | 画像とスライドを1画面で編集。ヒートマップのシーン JSON を取り込み、PNG・SVG・PPTX に出力。 | このサイト | PySaiyanWeBoo · Ironmate | [開く](https://myon-bioinformatics.github.io/tools/#slide-studio) |
 | 🌡️ ヒートマップ | 数値行列か Plotly の heatmap を描き、SVG・PNG・CSV・Excel・シーン JSON に。工房で編集できる。 | DRAgoWing | DRAgoWing · Ironmate | [開く](https://myon-bioinformatics.github.io/tools/#heatmap) · [📽️ 画像・スライド工房で編集](https://myon-bioinformatics.github.io/tools/#slide-studio) |
-| 💬 横断チャット | Markdown・ASCII アート・圧縮・索引・🧯 triage・🔌 MCP・🧾 テスト結果の相談を Python と 🤖 LLM で。 | このサイト | markdown · ascii_artist · cli_args · xprobe · TalkCompress · MAKIMONO · Err-o-RoadRunner · PySaiyanWeBoo | [開く](https://myon-bioinformatics.github.io/tools/#chat) · [🧾 テスト結果](https://myon-bioinformatics.github.io/tools/#test-report) |
+| 💬 横断チャット | Markdown・ASCII アート・圧縮・索引・🧯 triage・🔌 MCP・🧾 テスト結果の相談を Python と 🤖 LLM で。 | このサイト | markdown · ascii_artist · cli_args · xprobe · TalkCompress · MAKIMONO · Err-o-RoadRunner · PySaiyanWeBoo | [開く](https://myon-bioinformatics.github.io/tools/#chat) |
 | 🧭 統合運用 | 親の公開観測から PR・Issue・CI・固定SHA を切り替え、検索して証跡を確認。 | このサイト | myon-bioinformatics · PySaiyanWeBoo | [開く](https://myon-bioinformatics.github.io/tools/#operations) |
 | 🎞 GIF工房 | 手持ちの画像を並べて GIF に。端末の中で完結し、画像はどこにも送らず保存もしない。 | このサイト | PySaiyanWeBoo | [開く](https://myon-bioinformatics.github.io/tools/#gif) |
 | 🌊 流れの実験室 | 📜 TTL の槽と管を 🐍 FFSS が流す実験台（💧🪙💴🍜🧠・2D / 3D）と、FFSS の全場面・DRAgoWing の全図。 | このサイト | FluidFullSpeedSimulation · DRAgoWing | [開く](https://myon-bioinformatics.github.io/tools/#flow) |
@@ -365,7 +365,7 @@ add_site_chrome(page, 'index.html', {'🔗': {'label': 'リンク', 'label_en': 
 
 ### 💬 横断チャット
 
-トップページと 🧰 Tools の画面のヘッダーにある **💬**（横断チャット）は、リポジトリ横断の道具に話しかける会話欄です（トップページでは、💬 に触れるまで 🐍 を起動しません）。PySaiyanWeBoo の共通ヘッダーの部品（`tools` の `chat`）で、どの道具を開いていても横で開いたまま使えます（幅 960px 未満では下から重なるシート。✕ で閉じても会話は残ります）。`tools/#chat` は 📇 索引のページで、開くと 💬 も開きます。🧾 テスト結果の「💬 不具合を相談」は、結果の画面のまま集計と先頭100件の失敗名だけを横の 💬 に共有し、編集できる質問を用意します。原文は共有せず、質問の送信でモデルに相談します。ページの中の Python（Pyodide）が `scripts/chat.py` を動かし、markdown.py・ascii_artist・cli_args・ontautology.py（OnTautoLogy）・olnm.py（OLNM）は `pyproject.toml` の pages グループで固定したコミットのものがそのまま動きます。
+トップページと 🧰 Tools の画面のヘッダーにある **💬**（横断チャット）は、リポジトリ横断の道具に話しかける会話欄です（トップページでは、💬 に触れるまで 🐍 を起動しません）。PySaiyanWeBoo の共通ヘッダーの部品（`tools` の `chat`）で、どの道具を開いていても横で開いたまま使えます（幅 960px 未満では下から重なるシート。✕ で閉じても会話は残ります）。`tools/#chat` は 📇 索引と 🧾 テスト結果の取り込み（JUnit XML / Flutter JSONL）をまとめたページで、開くと 💬 も開きます。「テスト結果を取り込む」の「💬 不具合を相談」は、集計と先頭100件の失敗名だけを同じ 💬 に共有し、編集できる質問を用意します。原文は共有せず、質問の送信でモデルに相談します。ページの中の Python（Pyodide）が `scripts/chat.py` を動かし、markdown.py・ascii_artist・cli_args・ontautology.py（OnTautoLogy）・olnm.py（OLNM）は `pyproject.toml` の pages グループで固定したコミットのものがそのまま動きます。
 
 | | コマンド | 出どころ |
 | --- | --- | --- |
