@@ -77,10 +77,27 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
     assert ('language-python' in article, 'language-latex' in article) == (not summoned, not summoned)
     assert '&#x3C;/script>' in article if summoned else '&lt;/script&gt;' in article     # the sample's tag is text either way
     assert all(f"<h3>{title}</h3>" in article for title in ("分数", "上下添字", "長い数式", "行列"))
-    assert 'href="./rich-markdown/source.md"' in panel
-    assert (SITE / 'tools/rich-markdown/source.md').read_bytes() == (ROOT / 'docs/rich-markdown.md').read_bytes()
-    assert not (SITE / 'tools/rich-markdown/index.html').exists()
-    for provider in ('markdown', 'ascii_artist', 'DRAgoWing', 'PySaiyanWeBoo'):
+    # ✍️ the Markdown is typed here (the build's drawing shows until it is), 💾 its own rows, 📂 a Word file back; no file of the sample
+    import html
+    source = (ROOT / 'docs/rich-markdown.md').read_text(encoding='utf-8')
+    assert re.search(r'<textarea id="rich-markdown-source"[^>]*>(.*?)</textarea>', panel, re.S)[1] == html.escape(source)
+    assert '<iframe id="rich-markdown-live" title="プレビュー" sandbox="allow-same-origin" hidden></iframe>' in panel   # what is typed runs nothing
+    assert not (SITE / 'tools/rich-markdown/source.md').exists() and not (SITE / 'tools/rich-markdown/index.html').exists()
+    own = re.search(r'<template data-chrome-view="rich-markdown"[^>]*>(.*?)</template>', shell, re.S)[1]
+    assert re.findall(r'data-chrome-action="([a-z]+)">([^<]+)<', own) == [
+        ('markdown', '📝 Markdown'), ('docx', '📄 Word'), ('pptx', '📽 PowerPoint'), ('xlsx', '📊 Excel')]
+    config = json.loads(re.search(r'<script type="application/json" id="rich-markdown-config">(.*?)</script>', panel)[1])
+    assert config == {'pyodide': CHAT.RUNTIME['pyodide'], 'sources': 'rich-markdown/python.json', 'saves': ['markdown', 'docx', 'pptx', 'xlsx']}
+    room = json.loads((SITE / 'tools/rich-markdown/python.json').read_text(encoding='utf-8'))      # 🐍 the room: this tool's module and its owners' files
+    assert sorted(room) == ['ascii_artist.py', 'dragowing.py', 'ironlib/page_ooxml.py', 'ironlib/pptx_mapping.py', 'ironlib/slide_shell.json',
+                            'ironlib/xlsx_ooxml.py', 'ironlib/xlsx_spec.py', 'ironlib/xml_structure.py', 'makimono_pyodide.py', 'markdown.py',
+                            'pswlib/mathml.py', 'rich_markdown.py', 'rich_markdown_drawn.json']
+    assert room['rich_markdown.py'] == (ROOT / 'tools/rich_markdown.py').read_text(encoding='utf-8')
+    assert all(room[f'ironlib/{name}'] == (ROOT / 'vendor/ironlib' / name).read_text(encoding='utf-8') for name in ('page_ooxml.py', 'pptx_mapping.py', 'slide_shell.json'))
+    drawn = json.loads(room['rich_markdown_drawn.json'])                         # 🎨 every fence of the sample as the build drew it
+    assert {key.partition('\n')[0] for key in drawn} == {'ascii-figure', 'dragowing-figure', 'mathml', *(('latex', 'python') if summoned else ())}
+    assert all(value in article for value in drawn.values())
+    for provider in ('markdown', 'ascii_artist', 'DRAgoWing', 'Ironmate', 'PySaiyanWeBoo'):
         assert f'https://github.com/myon-bioinformatics/{provider}' in panel, provider
 
 
@@ -260,18 +277,18 @@ def test_a_tools_card_shows_its_moving_sample_and_the_picture_opens_the_tool(tmp
     assert all(len(tool["text"]) <= 70 for tool in front.portal_tools())
     holders = [card for card in front.PORTAL if "with" in card]                 # 🗂 a card may hold tools: one card on the shelf, a #panel each
     assert [(card["id"], [tool["id"] for tool in card["with"]]) for card in holders] == [
-        ("documents", ["rich-markdown", "html-import", "format-lab"]), ("chat", ["test-report"])]
+        ("documents", ["rich-markdown", "html-import", "format-lab"])]
     for card in front.PORTAL:                                                   # 🔗 開く → its own #panel first, then each tool it holds, by name
         own = [("開く →", f"./tools/#{card['id']}")] if "make" in card or "build" in card else []
         named = [(f"{tool['title']} →", f"./tools/#{tool['id']}") for tool in card.get("with", ())]
         assert card["links"][:len(own + named)] == own + named and (own or named), card["id"]
     tools = front.portal_tools()                                                # 🧰 every tool once, whoever shows it; no card is a tool twice
-    assert len({tool["id"] for tool in tools}) == len(tools) == 15 and len(front.PORTAL) == 12
+    assert len({tool["id"] for tool in tools}) == len(tools) == 14 and len(front.PORTAL) == 12
     assert "documents" not in {tool["id"] for tool in tools} and not any("with" in tool for card in holders for tool in card["with"])
-    assert set(holders[0]["words"]) >= {"文書整形", "リッチMarkdown", "HTML文書取込", "形式変換・検証"} and "テスト結果" in holders[1]["words"]
-    assert holders[0]["from"] == ("markdown", "ascii_artist", "DRAgoWing", "PySaiyanWeBoo", "myon-bioinformatics")
+    assert set(holders[0]["words"]) >= {"文書整形", "リッチMarkdown", "HTML文書取込", "形式変換・検証"} and "テスト結果" in next(card for card in front.PORTAL if card["id"] == "chat")["words"]
+    assert holders[0]["from"] == ("markdown", "ascii_artist", "DRAgoWing", "Ironmate", "PySaiyanWeBoo", "myon-bioinformatics")
     rows = {place["id"]: place for place in PAGES.tools_places()}               # 🚪 a held tool is a place under its own name and text
-    assert rows["html-import"]["label"] == "📄 HTML文書取込" and rows["test-report"]["text"].startswith("JUnit") and "documents" not in rows
+    assert rows["html-import"]["label"] == "📄 HTML文書取込" and "test-report" not in rows and "テスト結果" in rows["chat"]["text"] and "documents" not in rows
     titles = [card["title"] for card in front.PORTAL]                          # 🏷️ one name each: an emoji, then its words
     assert len(set(titles)) == len(titles) and all(re.fullmatch(r"\S+ \S.*", title) and not title[0].isalnum() for title in titles)
     everything = front.portal_cards(frozenset(f"tools/{key}" for key in ids))
@@ -1519,6 +1536,10 @@ def test_home_screen_every_local_link_and_asset_resolves():
     import binascii
     from xml.etree import ElementTree as ET
 
+    # The generated site is immutable during this check; keep only fragment IDs for targets.
+    pages = {name: parse_page(SITE / name) for name in ("index.html", PAGES.SHELL_PAGE)}
+    ids_by_path = {(SITE / name).resolve(): page.ids for name, page in pages.items()}
+
     def check_reference(name, tag, attribute, ref):
         url = urlparse(ref)
         if url.scheme == "data":
@@ -1535,10 +1556,12 @@ def test_home_screen_every_local_link_and_asset_resolves():
         target = target / "index.html" if target.is_dir() else target
         assert target.is_file(), (name, ref)
         if url.fragment and target.suffix == ".html":
-            assert url.fragment in parse_page(target).ids, (name, ref)
+            key = target.resolve()
+            if key not in ids_by_path:
+                ids_by_path[key] = parse_page(target).ids
+            assert url.fragment in ids_by_path[key], (name, ref)
 
-    for name in ("index.html", PAGES.SHELL_PAGE):
-        page = parse_page(SITE / name)
+    for name, page in pages.items():
         for tag, attribute, ref in page.refs:
             check_reference(name, tag, attribute, ref)
 
@@ -1550,6 +1573,10 @@ def test_home_screen_every_local_link_and_asset_resolves():
                    '<a href="http://example.test/">link</a>'):
         with pytest.raises((AssertionError, binascii.Error, ET.ParseError)):
             check_reference(PAGES.SHELL_PAGE, *PageParser.of(markup).refs[0])
+    # A cached target still rejects missing fragments; missing paths are not hidden by the cache.
+    for ref in ("#__missing_home_screen_fragment__", "__missing_home_screen_page__.html#missing"):
+        with pytest.raises(AssertionError):
+            check_reference(PAGES.SHELL_PAGE, "a", "href", ref)
 
 
 def test_home_screen_in_chromium_with_a_gif():
@@ -2375,10 +2402,10 @@ def test_chat_triages_a_pasted_failure_and_hands_it_to_ask(monkeypatch):
                          "ModuleNotFoundError: No module named 'numpy'", index={})
     assert '- python exception type: ModuleNotFoundError' in reply and "web search keywords: ModuleNotFoundError No module named 'numpy'" in reply
     assert 'environment variable' not in reply and 'python version' not in reply and 'exit code' not in reply
-    assert '#test-report' not in reply                                               # 🧾 only for a JUnit report
+    assert '[💬 横断チャット](#chat)' not in reply                                               # 🧾 only for a JUnit report
     junit = CHAT.respond('/triage <?xml version="1.0"?><testsuite tests="1" failures="1"><testcase classname="tests.test_a" name="t">'
                          '<failure message="assert 1 == 2">E   assert 1 == 2</failure></testcase></testsuite>', index={})
-    assert '- junit failures: 1' in junit and 'junit.xml' not in junit and '[🧾 テスト結果](#test-report)' in junit
+    assert '- junit failures: 1' in junit and 'junit.xml' not in junit and '[💬 横断チャット](#chat)' in junit
     system = json.loads(CHAT.ask_messages('/ask この失敗は？', {}))[0]['content']
     assert 'FOUND: junit failures: 1' in system and 'HINT: junit framework guess: pytest/python' in system and 'NOT FOUND' not in system
     assert '❓' in CHAT.respond('/triaeg x', index={}) and '`/triage`' in CHAT.respond('/triaeg x', index={})
@@ -2473,12 +2500,12 @@ def test_shared_junit_summary_search_is_deterministic_and_never_exposes_payload(
     messages = json.loads(CHAT.ask_messages('/ask このテスト結果の不具合がわかる？', index={}))
     assert messages[-1]['content'] == 'このテスト結果の不具合がわかる？'
     system = messages[0]['content']
-    assert '共有済みJUnit: 失敗・エラー 3件' in system and '原因は断定せず' in system
+    assert '共有済みテスト結果: 失敗・エラー 3件' in system and '原因は断定せず' in system
     assert 'UNSHARED_RAW_XML' not in system and 'UNRELATED_TRIAGE' not in system
     assert 'test_results' in {tool['function']['name'] for tool in json.loads(CHAT.ask_tools(index={}))}
     # An offline fallback offers all tools; that alone must not replace an unrelated log with the saved report.
     other = json.loads(CHAT.ask_messages('/ask この例外を説明して', index={}, place={'name': 'chat'}))[0]['content']
-    assert '共有済みJUnit' not in other and 'UNRELATED_TRIAGE' in other
+    assert '共有済みテスト結果' not in other and 'UNRELATED_TRIAGE' in other
     assert not CHAT.attach_test_report(json.dumps({'counts': counts, 'failures': [row + ['raw'] for row in failures], 'failure_count': 3}))
     failures = [['Straße', '例題[1]', 'failure'], ['other', '例題[1]', 'error']]
     counts = dict.fromkeys(CHAT._REPORT_COUNTS, 0) | {'failed': 1, 'error': 1}
@@ -2493,9 +2520,17 @@ def test_shared_junit_summary_search_is_deterministic_and_never_exposes_payload(
 
 
 def test_the_test_report_shares_only_its_summary_for_chat_consultation():
-    report = shell_panel('test-report')
+    report = shell_panel('chat')
+    screen = (SITE / PAGES.SHELL_PAGE).read_text(encoding="utf-8")
+    assert '<section id="test-report"' not in screen and '#test-report' not in screen
+    assert not hasattr(PAGES, 'report_page') and not hasattr(PAGES, 'REPORT_SHARE_JS')
+    assert 'chat-share-test-report' not in PAGES.CHAT_JS
+    assert report.count('data-chat-report>') == 1 and report.count('data-report-input ') == 1
     assert 'data-report-chat-share' in report and '原文は共有しません' in report and '不具合を相談' in report
-    assert 'data-report-triage' not in report and PAGES.REPORT_SHARE_JS in report
+    assert 'data-report-triage' not in report
+    assert 'pswbReport.reportRead(input, null, false)' in PAGES.CHAT_JS
+    assert 'pswbReport.junitReport(' not in PAGES.CHAT_JS
+    assert '<p class="ui-report-status ui-muted" role="status" aria-live="polite" data-report-chat-status>' in report
     assert 'attach_test_report' in PAGES.CHAT_JS and 'await chat.say("/test-results")' in PAGES.CHAT_JS
     assert 'if (!box.value.trim()) box.value = "/ask このテスト結果の不具合がわかる？"' in PAGES.CHAT_JS
 
@@ -2773,9 +2808,10 @@ def test_chat_in_chromium_with_pyodide_and_a_gif():
             assert page.evaluate('() => window.pwned') is None and bot.last.locator('img').count() == 0
             # 🧾 A real pasted JUnit report is only shared after an explicit click, and without
             # raw input, failure text or hashes. No model is needed for either lookup.
-            page.goto(base + 'tools/#test-report')
+            page.goto(base + 'tools/#chat')
             header = page.locator('.ui-chrome [data-menu=chat]')
             page.click('.ui-chrome [data-chat-shut]')
+            page.locator('[data-chat-report] > summary').click()
             report_xml = ('<?xml version="1.0"?><testsuite name="RAW_SUITE_SENTINEL" tests="3" failures="2">'
                           '<testcase classname="tests.chat" name="TestTimeout"><failure message="MESSAGE_SENTINEL">'
                           'STACK_SENTINEL</failure></testcase><testcase classname="tests.chat" name="UnrelatedFailure">'
@@ -2797,7 +2833,40 @@ def test_chat_in_chromium_with_pyodide_and_a_gif():
                 'failures': [['tests.chat', 'TestTimeout', 'failure'], ['tests.chat', 'UnrelatedFailure', 'failure']],
                 'failure_count': 2,
             }]
-            assert page.evaluate('location.hash') == '#test-report' and model_requests == []
+            assert page.evaluate('location.hash') == '#chat' and model_requests == []
+            page.click('.ui-chrome [data-chat-shut]')
+            # Incomplete Flutter JSONL must not overwrite the previous shared report.
+            incomplete = json.dumps({'type': 'testStart', 'test': {'id': 1, 'name': 'Incomplete'}})
+            page.locator('[data-report-input]').fill(incomplete)
+            page.locator('[data-report-chat-share]').click()
+            assert '共有していません' in page.locator('[data-report-chat-status]').inner_text()
+            assert page.locator('[data-report-input]').input_value() == incomplete
+            assert len(page.evaluate('globalThis.sharedReportPayloads')) == 1
+            assert not header.evaluate('(e) => e.open')
+            # The same existing PSWB reader accepts a completed Flutter report.
+            events = [
+                {'type': 'suite', 'suite': {'id': 1, 'path': 'test/report_test.dart'}},
+                {'type': 'testStart', 'test': {'id': 2, 'suiteID': 1, 'name': 'FlutterFailure'}},
+                {'type': 'error', 'testID': 2, 'error': 'FLUTTER_PRIVATE_MESSAGE',
+                 'stackTrace': 'FLUTTER_PRIVATE_STACK'},
+                {'type': 'testDone', 'testID': 2, 'result': 'failure'},
+                {'type': 'testStart', 'test': {'id': 3, 'suiteID': 1, 'name': 'FlutterPassed'}},
+                {'type': 'testDone', 'testID': 3, 'result': 'success'},
+                {'type': 'done', 'success': False},
+            ]
+            flutter = '\n'.join(json.dumps(event) for event in events)
+            page.locator('[data-report-input]').fill(flutter)
+            assert len(page.evaluate('globalThis.sharedReportPayloads')) == 1
+            say('', '共有したテスト結果', tap='[data-report-chat-share]')
+            assert page.locator('[data-report-input]').input_value() == flutter
+            payloads = page.evaluate('globalThis.sharedReportPayloads')
+            assert len(payloads) == 2 and payloads[-1] == {
+                'counts': {'passed': 1, 'failed': 1, 'skipped': 0, 'xfailed': 0, 'xpassed': 0, 'error': 0},
+                'failures': [['test/report_test.dart', 'FlutterFailure', 'failure']],
+                'failure_count': 1,
+            }
+            assert 'FlutterFailure' in say('/test-results FlutterFailure', 'FlutterFailure')
+            assert model_requests == [] and page.evaluate('location.hash') == '#chat'
             page.goto(base + 'tools/#chat')
             asked = say('/ask TaxOntOy って何？', 'tok/s', done='tok/s')                 # 🤖 llama.cpp answered in the page
             assert '🤖 ' + CHAT.RUNTIME['model'].rsplit('/', 1)[-1] in asked and ' tokens · ' in asked, asked
@@ -2863,7 +2932,7 @@ def test_documents_of_the_site_manifest_become_sections_of_the_front_page(tmp_pa
     layout[:] = [layout[-1], *layout[1:-1], layout[0]]
     layout.set('defaultViewMode', 'markdown')
     (tmp_path / 'site.xml').write_text(ET.tostring(layout, encoding='unicode'), encoding='utf-8')
-    for name in ('profile.json', 'projects.json', 'api/repos.json', 'docs/weekly-view.md'):
+    for name in ('profile.json', 'projects.json', 'api/repos.json', 'docs/weekly-view.md', 'docs/intro.md'):
         path = tmp_path / name
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes((ROOT / name).read_bytes())
@@ -2976,6 +3045,58 @@ def test_weekly_markdown_fragment_rejects_invalid_paths():
         front.markdown_fragment(ROOT, '../README.md')
     with pytest.raises(ValueError):
         front.markdown_fragment(ROOT, 'docs/not-found.md')
+
+
+def test_front_page_renders_intro_and_rich_markdown_documents(tmp_path):
+    import pysaiyanweboo as ui
+    front = _front()
+    intro = front.intro_section_html()
+    assert '<section id="intro" class="container intro">' in intro and '<h2>👋 Hello</h2>' in intro
+    (tmp_path / 'docs').mkdir()
+    (tmp_path / 'docs/rich.md').write_text((ROOT / 'docs/rich-markdown.md').read_text(encoding='utf-8'), encoding='utf-8')
+    rendered = front.documents_html(tmp_path, [{'id': 'rich', 'title': '📝 Rich', 'source': 'docs/rich.md'}])
+    assert 'dragowing-figure' in rendered
+    # The top page is not sandboxed like the editor, so only Markdown and the existing fence owners can emit markup.
+    (tmp_path / 'docs/rich.md').write_text('<div data-raw-marker="front">plain</div>', encoding='utf-8')
+    assert '<div data-raw-marker="front">' not in front.markdown_fragment(tmp_path, 'docs/rich.md')
+    css = front._rich_markdown().fragment_css(rendered, ui)
+    assert css.count("max-width:none!important") >= 1
+    assert ":is(.document-markdown,#rich-markdown-document) .dragowing-figure" in css
+    with pytest.raises(ValueError, match="Markdown source"):
+        front.intro_section_html(tmp_path)
+
+
+def test_rich_markdown_initializes_only_selected_renderers(monkeypatch, tmp_path):
+    rich = _front()._rich_markdown()
+    original = rich.importlib.util.spec_from_file_location
+    loaded = []
+
+    def observe(name, *args, **kwargs):
+        if name in ("rich_markdown_dragowing", "rich_markdown_entry", "makimonolib"):
+            loaded.append(name)
+        return original(name, *args, **kwargs)
+
+    monkeypatch.setattr(rich.importlib.util, "spec_from_file_location", observe)
+    assert "<h1>Plain</h1>" in rich.render_fragment("# Plain", build_time={})
+    assert loaded == []
+    source = (ROOT / "docs/rich-markdown.md").read_text(encoding="utf-8")
+    fence = re.search(r"^```dragowing-figure\n.*?^```$", source, re.S | re.M)[0]
+    result = rich.render_fragment(fence + "\n\n" + fence, build_time={})
+    assert result.count('class="dragowing-figure"') == 2
+    assert loaded == ["rich_markdown_dragowing"]
+
+    lab = tmp_path / ".test-deps/makimono"
+    (lab / "modules").mkdir(parents=True)
+    (lab / "makimonolib").mkdir()
+    for name in ("shiki.mjs", "temml.mjs", "shiki.build.json"):
+        (lab / "modules" / name).write_text('{"languages":["python"]}', encoding="utf-8")
+    (lab / "makimonolib/esm.py").touch()
+    monkeypatch.setattr(rich, "ROOT", tmp_path)
+    extras = rich.summoned()
+    assert set(extras) == {"latex", "python"}
+    assert "<p>Plain</p>" in rich.render_fragment("Plain", build_time=extras)
+    assert loaded == ["rich_markdown_dragowing"]
+    assert not (lab / "modules/temml-bridge.mjs").exists()
 
 
 def test_portfolio_worlds_share_one_engine_and_standalone_stays_self_contained():
@@ -3098,6 +3219,217 @@ def test_each_panel_brings_the_rows_it_declares_to_the_screens_header():
     assert ui.chrome_rows_of(_front().document())['settings'][0]['key'] == 'mode' and front.count('data-chrome-choice="mode"') >= 1
 
 
+def test_a_tools_own_formats_are_rows_of_the_headers_save_and_ironmate_writes_office():
+    """💾 A card says what its tool also leaves as a file (``saves``); the screen gives that tool those rows of the header's 💾 and
+    answers them: TXT and CSV from the blocks PySaiyanWeBoo hands over, Word and Excel by Ironmate's page writer (vendored), which
+    takes PySaiyanWeBoo's blocks as they are. No Office XML is written here."""
+    import base64, io, random, zipfile
+    import pysaiyanweboo as ui
+    front = PAGES._front_module()
+    saves = {tool['id']: tool['saves'] for tool in front.portal_tools() if 'saves' in tool}
+    assert saves == {'html-import': ('txt', 'docx'), 'format-lab': ('txt', 'docx'), 'heatmap': ('csv', 'xlsx')}   # 📝 rich-markdown brings its own rows
+    assert PAGES.SAVES == {'txt': '📃 TXT', 'docx': '📄 Word', 'csv': '🧮 CSV', 'xlsx': '📊 Excel'}
+    page = lambda body: f'<!doctype html><html><head><title>T</title></head><body><main>{body}</main></body></html>'
+    own = ui.chrome_rows_script({'save': [{'label': '📄 Word', 'key': 'docx'}], 'settings': [{'label': '🎚 x', 'key': 'x'}]})
+    documents, answered = PAGES.save_rows(ui, {'format-lab': page('<p>a</p>'), 'html-import': page('<p>b</p>' + own), 'gif': page('<p>c</p>')})
+    assert answered == {'format-lab': ['txt', 'docx'], 'html-import': ['txt', 'docx']} and documents['gif'] == page('<p>c</p>')   # ⏸ heatmap: no rows
+    assert ui.chrome_rows_of(documents['format-lab'])['save'] == [{'label': '📃 TXT', 'key': 'txt'}, {'label': '📄 Word', 'key': 'docx'}]
+    kept = ui.chrome_rows_of(documents['html-import'])                         # a view's own declaration stays, and its own Word is not doubled
+    assert [row['key'] for row in kept['save']] == ['docx', 'txt'] and kept['settings'][0]['key'] == 'x'
+    shell = PAGES.render_shell(ui, {'tools/#format-lab': (page('<h1>原稿</h1>').encode(), None),
+                                    'tools/heatmap/index.html': (page('<p id="downloads"></p>').encode(), 'myon-bioinformatics/DRAgoWing'),
+                                    'tools/#gif': (page('<p>🎞</p>').encode(), None)}).decode()
+    config = json.loads(re.search(r'<script type="application/json" id="save-config">(.*?)</script>', shell)[1])
+    assert config == {'saves': {'format-lab': ['txt', 'docx'], 'heatmap': ['csv', 'xlsx']}, 'pyodide': CHAT.RUNTIME['pyodide'], 'sources': 'save/python.json'}
+    assert shell.count('const office = async (kind, blocks, title, saved)') == 1 and [shell.count(f'data-chrome-action="{key}"') for key in PAGES.SAVES] == [1, 1, 1, 1]
+    plain = PAGES.render_shell(ui, {'tools/#gif': (page('<p>🎞</p>').encode(), None)}).decode()
+    assert 'save-config' not in plain and 'ironlib.page_ooxml' not in plain     # a screen with no such tool carries none of it
+    assert not any(mark in PAGES.SAVE_JS for mark in ('w:document', 'worksheet', '[Content_Types]')) and '"ironlib.page_ooxml", "page_file"' in PAGES.SAVE_JS
+    sources = PAGES.save_sources()                                              # 🐍 the room's files are the vendored bytes
+    assert sorted(sources) == ['ironlib/page_ooxml.py', 'ironlib/xlsx_ooxml.py', 'ironlib/xlsx_spec.py', 'ironlib/xml_structure.py', 'makimono_pyodide.py']
+    assert all(sources[f'ironlib/{name}.py'] == (ROOT / 'vendor/ironlib' / f'{name}.py').read_text(encoding='utf-8') for name in ('page_ooxml', 'xlsx_ooxml', 'xlsx_spec'))
+    locked = {row['destination'] for row in json.loads((ROOT / 'vendor.lock.json').read_text(encoding='utf-8'))['files']}
+    assert {f'vendor/{name}' for name in sources if name.startswith('ironlib/')} <= locked
+    # 🧱 → 📄 the seam: what PySaiyanWeBoo reads out of its own Markdown is what Ironmate's writer takes, unchanged
+    sys.path.insert(0, str(ROOT / 'vendor'))
+    try:
+        from ironlib import page_ooxml
+    finally:
+        sys.path.remove(str(ROOT / 'vendor'))
+    rng = random.Random(20261209)
+    value = f'{rng.randint(1, 9) / 10 ** (digits := rng.randint(1, 9)):.{digits}f}'   # A×10^-N, as a cell shows it
+    blocks = ui.markdown_blocks('\n\n'.join(('> https://example.test/tools/#format-lab · 2026-12-09T10:00:00.000Z', '# 巻物 & *Scroll*', 'A **bold** word.',
+                                             '- one\n  - inner', f'| 名前 | 値 |\n| --- | --- |\n| a\\|b | {value} |', '```python\nprint(1)\n```')))
+    assert [block['kind'] for block in blocks] == ['quote', 'heading', 'text', 'item', 'item', 'table', 'code']
+    word = page_ooxml.page_file('docx', blocks, '形式変換・検証', '2026-12-09T10:00:00.000Z')
+    assert word['name'] == '形式変換・検証.docx' and word['type'].endswith('wordprocessingml.document')
+    with zipfile.ZipFile(io.BytesIO(base64.b64decode(word['base64']))) as package:
+        assert package.testzip() is None and '巻物 &amp; Scroll' in (document := package.read('word/document.xml').decode()) and 'a|b' in document
+    book = page_ooxml.page_file('xlsx', [{'kind': 'table', 'rows': [['', '0', '1'], ['0', value, 'x']]}], 'ヒートマップ')
+    with zipfile.ZipFile(io.BytesIO(base64.b64decode(book['base64']))) as package:
+        assert package.testzip() is None and f'<v>{float(value)!r}</v>' in package.read('xl/worksheets/sheet2.xml').decode()
+    with pytest.raises(ValueError):
+        page_ooxml.page_file('docx', [{'kind': 'picture'}], 't')
+
+
+def test_a_tools_own_formats_are_saved_from_the_header_in_chromium_and_a_gif():
+    """💾 In Chromium: a tool on the screen and a framed one save 📃 TXT from what they show; 📄 Word is written by Ironmate in a real
+    Pyodide room (the same parts CPython writes from the blocks the row heard); a tool that offers a CSV of its own saves that as
+    🧮 CSV and, through Ironmate, as 📊 Excel. Pyodide comes from jsDelivr; CHAT_MIRROR=DIR serves it from DIR/pyodide/.
+    Frames go to test-results/tool-saves/tool-saves-header-<UTC>.gif."""
+    sync_api = pytest.importorskip('playwright.sync_api')
+    ui = pytest.importorskip('pysaiyanweboo')
+    import io, os, zipfile
+    from btk import serve_static
+    sys.path.insert(0, str(ROOT / 'vendor'))
+    try:
+        from ironlib import page_ooxml
+    finally:
+        sys.path.remove(str(ROOT / 'vendor'))
+    mirror = Path(os.environ['CHAT_MIRROR']) if os.environ.get('CHAT_MIRROR') else None
+    kinds = {'.mjs': 'text/javascript', '.js': 'text/javascript', '.wasm': 'application/wasm', '.json': 'application/json'}
+
+    def outside(r):
+        url = r.request.url
+        if not url.startswith(CHAT.RUNTIME['pyodide']):
+            return r.abort()
+        if not mirror:
+            return r.continue_()
+        name = url[len(CHAT.RUNTIME['pyodide']):].split('?')[0]
+        return r.fulfill(path=str(mirror / 'pyodide' / name), headers={'content-type': kinds.get(Path(name).suffix, 'application/octet-stream'), 'access-control-allow-origin': '*'})
+
+    page_of = lambda body, head='': f'<!doctype html><html lang="ja"><head>{head}<title>T</title></head><body><main>{body}</main></body></html>'.encode()
+    csv = ',0,1\r\n0,0.5,"x,y"\r\n'
+    offer = ('<h1>🌡️</h1><p id="downloads"></p><script>{const a=document.createElement("a");a.download="heatmap.csv";a.textContent="heatmap.csv";'
+             f'a.href=URL.createObjectURL(new Blob([{json.dumps(csv)}],{{type:"text/csv"}}));document.getElementById("downloads").append(a)}}</script>')
+    csp = '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'">'
+    shell = PAGES.render_shell(ui, {
+        'tools/#format-lab': (page_of('<h1>巻物 &amp; <em>Scroll</em></h1><p>A <strong>bold</strong> word.</p><table><thead><tr><th>名前</th><th>値</th></tr></thead>'
+                                         '<tbody><tr><td>a|b</td><td>0.5</td></tr></tbody></table>'), None),
+        'tools/html-import/index.html': (page_of('<h1>枠の中</h1><p>framed words</p>', csp), None),
+        'tools/heatmap/index.html': (page_of(offer), 'myon-bioinformatics/DRAgoWing')})
+    assert shell.count(b'class="ui-view-frame"') == 1                           # html-import runs in a frame; the others are on the screen
+    saved, errors, gif = {}, [], b''
+    with serve_static(SITE) as origin:
+        with sync_api.sync_playwright() as playwright:
+            try:
+                browser = ui.launch_chromium(playwright)
+            except Exception as exc:  # noqa: BLE001 - no browser on this machine
+                pytest.skip(f'Chromium is not installed: {exc}')
+            try:
+                context = browser.new_context(viewport={'width': 640, 'height': 800})
+                context.route(lambda url: url.startswith('https://'), outside)
+                context.route(lambda url: url.split('#')[0].split('?')[0] == f'{origin}/tools/', lambda r: r.fulfill(body=shell, content_type='text/html; charset=utf-8'))
+                context.add_init_script("addEventListener('ui-chrome-action', e => (window.heard ??= {})[e.detail.key] = e.detail, true)")
+                page = context.new_page()
+                page.on('pageerror', lambda error: errors.append(str(error)))
+                menu, said = '.ui-chrome [data-menu="save"]', '.ui-chrome [data-save-said]'
+
+                def save(view, key, wait=15000):
+                    if page.evaluate("document.querySelector('.ui-chrome [data-menu=save]').open") is False:
+                        page.click(menu + ' > summary')
+                    with page.expect_download(timeout=wait) as download:
+                        page.click(f'{menu} [data-chrome-action="{key}"]:visible')
+                    saved[view, key] = (download.value.suggested_filename, Path(download.value.path()).read_bytes())
+                    assert page.locator(said).text_content() == '💾 ' + download.value.suggested_filename
+                    return saved[view, key][1]
+
+                page.goto(f'{origin}/tools/#format-lab')
+                page.wait_for_function("uiViews.current === 'format-lab' && document.querySelector('.ui-chrome[data-js]')")
+                cam = ui.GifCamera(page)
+                page.click(menu + ' > summary')
+                assert page.locator(f'{menu} [data-chrome-action]:visible').evaluate_all("rows => rows.map(row => row.textContent.trim())") == ['📃 TXT', '📄 Word']
+                cam.hold(500)
+                text = save('format-lab', 'txt').decode('utf-8')
+                assert saved['format-lab', 'txt'][0] == '形式変換・検証.txt' and '\n\n巻物 & Scroll\n\nA bold word.\n\n名前\t値\na|b\t0.5\n\n' in text and text.startswith(f'{origin}/tools/#format-lab · ')   # then 📜 the site's spell
+                cam.hold(500)
+                word = save('format-lab', 'docx', wait=180000)                # 🐍 the room starts here: Pyodide, then Ironmate's writer
+                heard = page.evaluate("window.heard.docx")
+                assert [block['kind'] for block in heard['blocks']][:4] == ['quote', 'heading', 'text', 'table'] and heard['blocks'][3]['rows'] == [['名前', '値'], ['a|b', '0.5']]
+                with zipfile.ZipFile(io.BytesIO(word)) as made, zipfile.ZipFile(io.BytesIO(page_ooxml.page_bytes('docx', heard['blocks'], '形式変換・検証', heard['saved']))) as wanted:
+                    assert made.testzip() is None and made.namelist() == wanted.namelist()
+                    assert all(made.read(name) == wanted.read(name) for name in wanted.namelist())   # Pyodide wrote what CPython writes
+                    assert '巻物 &amp; Scroll' in made.read('word/document.xml').decode('utf-8')
+                cam.hold(700)
+                page.goto(f'{origin}/tools/#html-import')                        # 🖼 a framed tool hears its row inside its frame
+                page.wait_for_function("uiViews.current === 'html-import'")
+                page.frame_locator('#html-import iframe').locator('h1').wait_for()
+                assert 'framed words' in save('html-import', 'txt').decode('utf-8') and saved['html-import', 'txt'][0] == 'HTML文書取込.txt'
+                page.goto(f'{origin}/tools/#heatmap')                            # 🧮 a tool with a CSV of its own
+                page.wait_for_function("uiViews.current === 'heatmap' && document.querySelector('#heatmap a[download]')")
+                page.click(menu + ' > summary') if not page.evaluate("document.querySelector('.ui-chrome [data-menu=save]').open") else None
+                assert page.locator(f'{menu} [data-chrome-action]:visible').evaluate_all("rows => rows.map(row => row.textContent.trim())") == ['🧮 CSV', '📊 Excel']
+                cam.hold(500)
+                assert save('heatmap', 'csv').decode('utf-8') == csv and saved['heatmap', 'csv'][0] == 'ヒートマップ.csv'
+                book = save('heatmap', 'xlsx', wait=60000)                       # the room is up: the CSV's rows, as a workbook
+                with zipfile.ZipFile(io.BytesIO(book)) as made:
+                    assert made.testzip() is None and saved['heatmap', 'xlsx'][0] == 'ヒートマップ.xlsx'
+                    sheet = made.read('xl/worksheets/sheet2.xml').decode('utf-8')
+                    assert '<v>0.5</v>' in sheet and '>x,y</t>' in sheet and '<f>' not in sheet
+                cam.hold(700)
+                gif = ui.encode_gif(cam.shots, width=392)
+            finally:
+                browser.close()
+    assert errors == [] and gif[:6] == b'GIF89a'
+    target = ui.gif_targets(ROOT / 'test-results' / 'tool-saves', ['tool-saves-header'], run_details=['timestamp'])
+    target['tool-saves-header'].write_bytes(gif)
+
+
+def test_a_tools_own_open_and_save_are_the_headers_in_chromium():
+    """📂 💾 A tool's own way in and out is the header's: 📝 リッチMarkdown takes its Markdown or Word file through 📂 (its own
+    input is out of sight) and declares its formats as rows of 💾, and 📄 HTML文書取込, a framed tool, takes its file through 📂
+    and gives its result through 💾. The tools' scripts are as they were: the header works their controls."""
+    sync_api = pytest.importorskip('playwright.sync_api')
+    ui = pytest.importorskip('pysaiyanweboo')
+    from btk import serve_static
+    opens, saves = '.ui-chrome [data-menu="open"]', '.ui-chrome [data-menu="save"]'
+    errors = []
+    with serve_static(SITE) as origin:
+        with sync_api.sync_playwright() as playwright:
+            try:
+                browser = ui.launch_chromium(playwright)
+            except Exception as exc:  # noqa: BLE001 - no browser on this machine
+                pytest.skip(f'Chromium is not installed: {exc}')
+            try:
+                page = browser.new_page(viewport={'width': 640, 'height': 800})
+                page.route(lambda url: not url.startswith(origin + '/'), lambda r: r.abort())
+                page.on('pageerror', lambda error: errors.append(str(error)))
+                page.goto(f'{origin}/tools/#rich-markdown')
+                page.wait_for_function("uiViews.current === 'rich-markdown' && document.querySelector('.ui-chrome[data-js]')")
+                sync_api.expect(page.locator('#rich-markdown-file')).to_be_hidden()                                 # 📂 its file is the header's to take
+                page.click(opens + ' > summary')
+                assert page.locator(opens + ' [data-chrome-io-row] label').all_text_contents() == ['📝 Markdown・Word']
+                with page.expect_file_chooser() as chooser:
+                    page.click(opens + ' [data-chrome-io-row] label')
+                chooser.value.set_files({'name': 'mine.md', 'mimeType': 'text/markdown', 'buffer': '# 巻物\n\nheader gave this file\n'.encode()})
+                sync_api.expect(page.locator('#rich-markdown-source')).to_have_value('# 巻物\n\nheader gave this file\n')
+                page.click(saves + ' > summary')                                                                   # 💾 its formats are rows it declares
+                assert page.locator(saves + ' [data-chrome-io-row]').count() == 0
+                assert page.locator(saves + ' [data-chrome-action]:visible').all_text_contents() == ['📝 Markdown', '📄 Word', '📽 PowerPoint', '📊 Excel']
+                page.goto(f'{origin}/tools/#html-import')                                                          # 🖼 a framed tool
+                page.wait_for_function("uiViews.current === 'html-import'")
+                frame = page.frame_locator('#html-import iframe')
+                frame.locator('#status').wait_for()
+                sync_api.expect(frame.locator('#file-input')).to_be_hidden()
+                sync_api.expect(frame.locator('label[for="file-input"]')).to_be_hidden()
+                page.click(opens + ' > summary')
+                assert page.locator(opens + ' [data-chrome-io-row] label').all_text_contents() == ['📄 HTML']
+                page.click(saves + ' > summary')                                                                   # the sample is loaded: its result can be saved
+                sync_api.expect(page.locator(saves + ' [data-chrome-io-row] a')).to_have_text(['🧾 結果 JSON'])
+                page.click(opens + ' > summary')
+                with page.expect_file_chooser() as chooser:
+                    page.click(opens + ' [data-chrome-io-row] label')
+                chooser.value.set_files({'name': 'mine.html', 'mimeType': 'text/html', 'buffer': '<main><h1>巻物</h1><p>header gave this file</p></main>'.encode()})
+                sync_api.expect(frame.locator('#body-result')).to_contain_text('header gave this file')
+                page.click(saves + ' > summary')
+                with page.expect_download() as download:
+                    page.click(saves + ' [data-chrome-io-row] a')
+                assert json.loads(Path(download.value.path()).read_text(encoding='utf-8'))['input'] == {'kind': 'file', 'name': 'mine.html'}
+            finally:
+                browser.close()
+    assert errors == []
+
+
 def test_the_one_screen_keeps_one_owner_per_id():
     """🆔 Two tools of the one screen never share an id (getElementById would hand one the other's element): the portfolio's own
     panels fail the build, a tool of another repository gets ⏸ in its place; a <body> class (ui-elements) holds for its panel."""
@@ -3196,8 +3528,14 @@ def _html_import_pasted(expect, f, html=HTML_IMPORT_INPUT):
 
 
 def _html_import_download(page, f):
+    """The result JSON, saved the way the page offers it: 💾 in the header (the tool's own button is out of sight there), or the
+    tool's button on a site that has not taken that header yet (HTML_TOOL_BASE_URL may name a site published before it)."""
     with page.expect_download() as downloaded:
-        f.locator('#download').click()
+        if f.locator('#download').is_visible():
+            f.locator('#download').click()
+        else:
+            page.click('.ui-chrome [data-menu="save"] > summary')
+            page.click('.ui-chrome [data-menu="save"] [data-chrome-io-row] a:has-text("結果 JSON")')
     return json.loads(Path(downloaded.value.path()).read_text(encoding='utf-8'))
 
 

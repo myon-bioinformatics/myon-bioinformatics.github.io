@@ -251,6 +251,42 @@ def test_generated_files_match_the_lock_and_are_not_committed(tmp_path):
     assert json.loads((tmp_path / assets.ASSET_BASE / 'generated.lock.json').read_text())['commit'] == lock['commit']
 
 
+def test_stage_reuses_verified_output_without_a_second_generation(tmp_path, monkeypatch):
+    root, output = tmp_path / 'source', tmp_path / 'staged'
+    payload = {'tools/#demo': b'<p>rendered once</p>'}
+    calls = []
+
+    def generate(source):
+        calls.append(('validate-and-generate', source))
+        return payload
+
+    def write_site(target, source, verified):
+        assert verified is payload
+        calls.append(('assemble', target, source))
+
+    monkeypatch.setattr(assets, 'generate', generate)
+    monkeypatch.setattr(assets, 'copy_source', lambda target, source: calls.append(('copy', target, source)))
+    monkeypatch.setattr(assets, 'stage_tools', lambda target, source: calls.append(('stage-tools', target, source)))
+    monkeypatch.setattr(assets, '_write_site', write_site)
+    assets.stage(output, root)
+    assert calls == [('validate-and-generate', root), ('copy', output, root), ('stage-tools', output, root),
+                     ('assemble', output, root)]
+
+
+def test_stage_does_not_copy_or_build_when_verification_fails(tmp_path, monkeypatch):
+    root, output = tmp_path / 'source', tmp_path / 'staged'
+
+    def reject(_source):
+        raise ValueError('asset hash mismatch')
+
+    monkeypatch.setattr(assets, 'generate', reject)
+    for name in ('copy_source', 'stage_tools', '_write_site'):
+        monkeypatch.setattr(assets, name, lambda *args: pytest.fail('writes started before verification'))
+    with pytest.raises(ValueError, match='asset hash mismatch'):
+        assets.stage(output, root)
+    assert not output.exists()
+
+
 @pytest.mark.parametrize('tamper', ['output', 'path', 'commit', 'installed', 'schema'])
 def test_tampering_fails_before_writing(tmp_path, tamper, monkeypatch):
     root = tmp_path / 'source'
@@ -468,7 +504,7 @@ def test_refresh_and_cli_output_are_reproducible(tmp_path):
         'pyproject.toml', 'uv.lock', 'profile.json', 'site.xml', 'services.json', 'projects.json',
         'api/repos.json', 'docs/weekly-view.md', 'docs/operations.md', 'tools/operations_dashboard.py',  # 🧭 the dashboard's source
         'scripts/project_pages.py', 'scripts/front_page.py', 'scripts/map_tool.py',
-        'tools/rich_markdown.py', 'docs/rich-markdown.md',
+        'tools/rich_markdown.py', 'docs/rich-markdown.md', 'docs/intro.md',
         'scripts/repo_operations.py',
         'scripts/london-dragon.json', 'scripts/chat.py', 'scripts/publish_composition.py',
         'tools/vendor/lab/mcp_inprocess.py', 'tools/vendor/lab/LICENSE',                    # the chat's required stdlib provider
@@ -478,6 +514,8 @@ def test_refresh_and_cli_output_are_reproducible(tmp_path):
         'vendor/ssislib/structure_tools.py',                        # 📏 the molecule viewer's Python (python.json)
         'vendor/browser_entry.py',                                                             # ⚛️ the molecule viewer's entry (MAKIMONO)
         'vendor/queryu.py', 'vendor/ironlib/music_xml.py', 'vendor/ironlib/xml_structure.py',  # 🎵 the composer's row ordering and MusicXML (python.json)
+        'vendor/ironlib/page_ooxml.py', 'vendor/ironlib/xlsx_ooxml.py', 'vendor/ironlib/xlsx_spec.py',   # 💾 Ironmate's page writer (tools/save/python.json)
+        'vendor/ironlib/pptx_mapping.py', 'vendor/ironlib/slide_shell.json',                  # 📝 and its slide writer (tools/rich-markdown/python.json)
         *(source.relative_to(ROOT) for source in sorted((ROOT / 'scripts').glob('world*.py'))),
     ):
         directory = (root / relative).parent
@@ -761,7 +799,8 @@ def test_the_composer_mounts_with_the_python_song_model_and_pswb_player(tmp_path
         (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
         (tmp_path / name).write_text(text, encoding='utf-8')
     asked = ("import sys, json; sys.path.insert(0, sys.argv[1]); import makimono_pyodide as room;"
-             " rows = room.invoke_json('queryu', 'arrange_text', json.dumps({'args': ['A = I V\\nB = vi', 'B A']}));"
+             " assert json.loads(room.invoke_json('queryu', 'repeat_text', json.dumps({'args': ['(C4 E4)*2 G4']}))) == 'C4 E4 C4 E4 G4';"
+             " rows = room.invoke_json('queryu', 'arrange_text', json.dumps({'args': ['A = I V\\nB = (vi)*1', '(B A)*1']}));"
              " print(rows); parts = [' '.join(tokens) for _, *tokens in json.loads(rows)];"
              " song = room.invoke_json('ssislib.signal', 'note_plan', json.dumps({'args': [parts, 120, 8, 'B♭', 2, True]})); print(song);"
              " melody = room.invoke_json('ssislib.signal', 'note_plan', json.dumps({'args': ['C4♩ null E♭4 V', 120, 8, 'B♭', 0, False]})); print(melody);"
@@ -779,7 +818,9 @@ def test_the_composer_mounts_with_the_python_song_model_and_pswb_player(tmp_path
     assert [(note['note'], note['value']) for note in opened['tracks'][0]['notes']] == [('C4', 4), (None, 8), ('Eb4', 8), ('F5', 8)]
     assert 'import {createAudioPlayer} from "../vendor/pswb/js/studio-audio.js";' in player
     # 🎚 four tracks to start with, each with its voice (MAKIMONO's name), transposition, 🎶 and text; one stamp pad for all
-    assert [lab.count(mark) for mark in (b'<fieldset class="ui-field" data-song-track="', b' data-track-transpose ', b' data-track-chords ', b' data-track-text ')] == [4] * 4
+    assert [lab.count(mark) for mark in (b'<fieldset class="ui-field" data-song-track="', b' data-track-transpose ', b' data-track-chords ', b' data-track-text ', b' data-track-loop ')] == [4] * 5
+    assert lab.count(b' data-track-loop data-ui-draft="portfolio-song-loop-') == 4 and lab.count(b'-2" checked aria-label="\xf0\x9f\xa5\x81') == 1   # 🔁 the rhythm loops to start with
+    assert 'Math.min(64, Math.ceil(length / end(row)))' in player and 'const again = text => times > 1 ? `(${text})*${times}` : text;' in player
     assert [voice.decode() in lab.decode() for voice in (b'data-track-voice="piano"', b'data-track-voice="guitar"', b'data-track-voice="drums"', b'data-track-voice="scratch"')] == [True] * 4
     assert lab.count(b' data-note="') == 12 and 'data-note="B♭">B♭</button>'.encode() in lab        # 🎹 one octave, ♭ keys too
     assert lab.count(b' data-token="') == 8 and b'data-token="vii">vii</button>' in lab and b'data-token="null">null</button>' in lab
@@ -790,6 +831,9 @@ def test_the_composer_mounts_with_the_python_song_model_and_pswb_player(tmp_path
     assert re.findall(r'<option value="(\S+)" data-value="(\d+)"( selected)?>', lab.decode()) == [
         ('🎶', '1', ''), ('🎵', '2', ''), ('♩', '4', ''), ('♪', '8', ' selected'), ('♬', '16', '')]
     assert '<legend>🎤 メロディ</legend>'.encode() in lab and '<legend>🎹 コード</legend>'.encode() in lab
+    # 🔁 "( … )*N" is QueRyu's to open (arrange_text opens it in parts and order); the 🔁 box plays the song again when it ends
+    assert 'await python("queryu", "repeat_text", again(track.text))' in player and b'<input type="checkbox" id="song-loop" data-ui-draft="portfolio-song-loop"' in lab
+    assert 'if (last && document.getElementById("song-loop")?.checked) document.dispatchEvent(new CustomEvent("studio-audio-play", {detail: last}));' in player
     assert b'id="song-save"' in lab and b'<input type="file" id="song-open" accept=".musicxml,.xml" hidden>' in lab
     assert 'sonic-pi-net/sonic-pi（CC0）'.encode() in lab and 'ESC-10（CC BY 3.0）'.encode() in lab
     assert 'new URL("../vendor/tone-studio.build.json", import.meta.url)' in player and 'await player.play(plan);' in player
