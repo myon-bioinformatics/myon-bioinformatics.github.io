@@ -327,7 +327,8 @@ def maps_panel(ui) -> str:
 
 def gif_panel(ui) -> str:
     """🎞 PySaiyanWeBoo's GIF maker."""
-    return ui.gif_maker_document(filename='gif-kobo.gif', css=ui.bundled_css())
+    return ui.gif_maker_document(filename='gif-kobo.gif', css=ui.bundled_css(),      # 📂 💾 its file inputs and its save are the header's here
+                                 intro='📂 で画像を選ぶ → ▶ つくる → 💾 で保存。端末の中だけで作り、画像はどこにも送らず、残しもしない。')
 
 
 # ⚛️ The molecule viewer: atoms are 3Dmol's (MAKIMONO's builder puts the pinned 3dmol.mjs in tools/vendor/ at deploy), the

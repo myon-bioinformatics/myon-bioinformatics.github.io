@@ -46,13 +46,13 @@ _english = {tool['label']: tool['label_en'] for spec in _world['EXAMPLES'].value
             for tool in (spec.get('tools') or {}).values() if tool.get('label_en')}        # the name its own world gives it (label_en)
 PORTAL = [
  {'title': '📝 文書整形', 'id': 'documents',       # 🗂 one card for what shapes a document: each tool below is a #panel of its own
-  'text': '原稿を整えて表示し、HTML から本文を取り出し、形式を検査。💾 で TXT・Word に保存。',
+  'text': 'Markdown を打って Word・PowerPoint・Excel に。HTML から本文を取り出し、形式を検査。',
   'words': {'文書整形': ['Document tools', 'Outils de documents', 'Herramientas de documentos', 'Ferramentas de documentos', 'أدوات المستندات', '文档工具', 'Инструменты для документов', 'Alat dokumen', 'Dokumentwerkzeuge', 'Zana za hati']},
   'with': [
-   {'title': '📝 リッチMarkdown', 'id': 'rich-markdown', 'saves': ('txt', 'docx'),
-    'text': '文章・表・関係図・カード・数式を一つの原稿から表示。原稿をコピー・保存して再利用。',
+   {'title': '📝 リッチMarkdown', 'id': 'rich-markdown',      # 💾 its own rows (Markdown・Word・PowerPoint・Excel): tools/rich_markdown.py
+    'text': '文章・表・図・数式を Markdown で打って表示。💾 Word・PowerPoint・Excel、📂 Word も開く。',
     'words': {'リッチMarkdown': ['Rich Markdown', 'Markdown enrichi', 'Markdown enriquecido', 'Markdown enriquecido', 'ماركداون غني', '富 Markdown', 'Расширенный Markdown', 'Markdown kaya', 'Rich Markdown', 'Markdown tajiri']},
-    'from': ('markdown', 'ascii_artist', 'DRAgoWing', 'PySaiyanWeBoo'), 'make': 'tools/rich_markdown.py:panel'},
+    'from': ('markdown', 'ascii_artist', 'DRAgoWing', 'Ironmate', 'PySaiyanWeBoo'), 'make': 'tools/rich_markdown.py:panel'},
    {'title': '📄 HTML文書取込', 'id': 'html-import', 'saves': ('txt', 'docx'),
     'text': 'HTML を貼るかファイルを選び、本文・見出し・リンクを端末の中で抽出。',
     'words': {'HTML文書取込': ['HTML import', 'Import HTML', 'Importar HTML', 'Importar HTML', 'استيراد HTML', 'HTML 导入', 'Импорт HTML', 'Impor HTML', 'HTML-Import', 'Kuingiza HTML']},
