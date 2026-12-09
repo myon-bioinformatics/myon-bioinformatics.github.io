@@ -53,6 +53,23 @@ def browser(playwright):
     browser.close()
 
 
+@pytest.fixture(scope="module")
+def staged_chromium(playwright):
+    # Match the existing staged-page launch options, not the channel-based studio fixture.
+    with playwright.chromium.launch(executable_path=os.environ.get("STUDIO_CHROME")) as launched:
+        yield launched
+        assert not launched.contexts, "a staged browser context leaked"
+
+
+@pytest.fixture(scope="module")
+def molecule_chromium(playwright):
+    # The software GPU flags are a distinct launch contract.
+    with playwright.chromium.launch(executable_path=os.environ.get("STUDIO_CHROME"),
+                                    args=["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"]) as launched:
+        yield launched
+        assert not launched.contexts, "a molecule browser context leaked"
+
+
 def _page(browser, origin, *, mobile=False):
     context = browser.new_context(
         viewport={"width": 390, "height": 844} if mobile else {"width": 1200, "height": 900},
@@ -558,15 +575,13 @@ def test_the_slide_editor_takes_the_clipboard_files_and_pictures(engine, playwri
         browser.close()
 
 
+@pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged Pages artifact with the licensed Tone.js build")
 @pytest.mark.parametrize("width,entry", [(320, "listen"), (390, "composition"), (1200, "listen")])
-def test_tone_composer_and_listening_share_one_scrollable_view(playwright, width, entry):
+def test_tone_composer_and_listening_share_one_scrollable_view(staged_chromium, width, entry):
     origin = os.environ.get("STUDIO_ORIGIN")
-    if not origin:
-        pytest.skip("Requires the staged Pages artifact with the licensed Tone.js build")
-    executable = os.environ.get("STUDIO_CHROME")
-    browser = playwright.chromium.launch(executable_path=executable)
-    try:
-        page = browser.new_page(viewport={"width": width, "height": 800})
+    assert not staged_chromium.contexts, "previous test retained a context"
+    with staged_chromium.new_context(viewport={"width": width, "height": 800}) as context:
+        page = context.new_page()
         tone_requests = []
         page.on("request", lambda request: tone_requests.append(request.url)
                 if request.url.endswith("/tone-studio.min.js") else None)
@@ -603,21 +618,17 @@ def test_tone_composer_and_listening_share_one_scrollable_view(playwright, width
         page.reload()
         expect(tracks.first).to_have_value("H4")
         expect(tracks.nth(2)).to_have_value("")                      # the drafts keep every track
-    finally:
-        browser.close()
 
 
+@pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged Pages artifact with MAKIMONO's 3dmol.mjs")
 @pytest.mark.parametrize("width", [320, 1280])
-def test_molecule_viewer_loads_3dmol_on_demand_and_turns_the_atoms(playwright, width):
+def test_molecule_viewer_loads_3dmol_on_demand_and_turns_the_atoms(molecule_chromium, width):
     """⚛️ tools/#molecule: no 3Dmol until a structure is opened; then MAKIMONO's delivered 3dmol.mjs draws exactly its atoms, and
     📏 runs SSIS's geometry in MAKIMONO's Pyodide room (Pyodide from its CDN) and shows DRAgoWing's figures for exactly its contact."""
     origin = os.environ.get("STUDIO_ORIGIN")
-    if not origin:
-        pytest.skip("Requires the staged Pages artifact with MAKIMONO's 3dmol.mjs")
-    browser = playwright.chromium.launch(executable_path=os.environ.get("STUDIO_CHROME"),
-                                         args=["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"])
-    try:
-        page = browser.new_page(viewport={"width": width, "height": 800})
+    assert not molecule_chromium.contexts, "previous test retained a context"
+    with molecule_chromium.new_context(viewport={"width": width, "height": 800}) as context:
+        page = context.new_page()
         errors, modules = [], []
         page.on("pageerror", lambda error: errors.append(str(error)))
         page.on("request", lambda request: modules.append(request.url) if request.url.endswith("/vendor/3dmol.mjs") else None)
@@ -877,8 +888,6 @@ def test_molecule_viewer_loads_3dmol_on_demand_and_turns_the_atoms(playwright, w
             assert page.evaluate("document.documentElement.scrollWidth === document.documentElement.clientWidth")
             assert all(figures.nth(i).bounding_box()["width"] <= width for i in range(2))
         assert len(modules) == 1 and not errors, (modules, errors)
-    finally:
-        browser.close()
 
 
 def test_tone_composer_preserves_note_gates_rests_and_audio_clock():
@@ -1248,11 +1257,11 @@ def test_tone_composer_preserves_note_gates_rests_and_audio_clock():
             f"{origin}/tools/vendor/tone-studio.min.js"]
 
 
-def test_world_styles_leave_the_mobile_chat_sheet_inside_the_viewport(playwright, request):
+def test_world_styles_leave_the_mobile_chat_sheet_inside_the_viewport(staged_chromium, request):
     origin = os.environ.get("STUDIO_ORIGIN") or request.getfixturevalue("studio_origin")
-    browser = playwright.chromium.launch(executable_path=os.environ.get("STUDIO_CHROME"))
-    try:
-        page = browser.new_page(viewport={"width": 320, "height": 800})
+    assert not staged_chromium.contexts, "previous test retained a context"
+    with staged_chromium.new_context(viewport={"width": 320, "height": 800}) as context:
+        page = context.new_page()
         page.goto(origin + "/tools/#worlds")
         expect(page.locator("#worlds")).to_be_visible()
         page.evaluate("location.hash = 'chat'")
@@ -1263,5 +1272,3 @@ def test_world_styles_leave_the_mobile_chat_sheet_inside_the_viewport(playwright
         assert page.evaluate("document.documentElement.scrollWidth === 320")
         sheet.locator(".ui-sheet-close").click()
         expect(sheet).to_be_hidden()
-    finally:
-        browser.close()

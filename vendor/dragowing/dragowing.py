@@ -1547,9 +1547,9 @@ def matrix_figure(x, y, z, *, title="", x_title="", y_title="", color_range=None
     return spec
 
 
-def figure_svg(spec: dict) -> bytes:
+def figure_svg(spec: dict, *, id_prefix: str = "") -> bytes:
     """🖼️ 図の JSON を SVG に。野球の図（サブプロット・積み上げ・マスの文字）も FFSS の図も同じ道。"""
-    return plotly_min().Figure(spec).to_image("svg")
+    return plotly_min().Figure(spec).to_image("svg", id_prefix=id_prefix)
 
 
 def write_ffss(records_path, out_dir, *, svg: bool = True) -> list[Path]:
@@ -2125,7 +2125,7 @@ def contact_report_svgs(geometry, labels, *, bar_color="#2f81f7", width=480):
     Categories may overlap: no scientific count or contact is inferred here.
     """
     _figure_color(bar_color)
-    def svg(spec, height):
+    def svg(spec, height, id_prefix):
         layout = spec["layout"]
         layout.update(paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)", width=width, height=height)
         layout["font"]["color"] = "currentColor"
@@ -2133,9 +2133,9 @@ def contact_report_svgs(geometry, labels, *, bar_color="#2f81f7", width=480):
             layout[axis]["gridcolor"] = "rgba(128,128,128,0.3)"
         for trace in spec["data"]:
             trace.setdefault("marker", {"color": bar_color})
-        return figure_svg(spec).decode("utf-8")
+        return figure_svg(spec, id_prefix=id_prefix).decode("utf-8")
 
-    figures = [svg(contact_distance_figure(geometry), 320)]
+    figures = [svg(contact_distance_figure(geometry), 320, "contact-distance")]
     counts = geometry["contact_types"]
     kinds = [(name, counts[key], _figure_color(color) if color else bar_color)
              for key, name, color in labels if counts.get(key)]
@@ -2143,7 +2143,7 @@ def contact_report_svgs(geometry, labels, *, bar_color="#2f81f7", width=480):
         bars = bar_figure([name for name, _, _ in kinds], [count for _, count, _ in kinds],
                           title="🏷️ 候補の種類", x_title="件数", orientation="h")
         bars["data"][0]["marker"] = {"color": [color for _, _, color in kinds]}
-        figures.append(svg(bars, 96 + 40 * len(kinds)))
+        figures.append(svg(bars, 96 + 40 * len(kinds), "contact-kind"))
     return figures
 
 
@@ -2449,7 +2449,9 @@ def graph_figure(nodes, edges, values=None, *, dims=2, title="", positions=None,
             path = [start] + [point(j / 24) for j in range(1, 24)] + [end]
             tangent = tuple(x - y for x, y in zip(point(.76), point(.74)))
             arrow_scale = 2 * radius
-            label = point(.5)
+            # Keep loop labels away from the node-label baseline. Nested loops
+            # retain their separate coordinates and paths; only text moves.
+            label = point(.25)
         else:
             reverse = counts[b, a]
             lane = seen[key] if reverse else seen[key] - (counts[key] + 1) / 2
