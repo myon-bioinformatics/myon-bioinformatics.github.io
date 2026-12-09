@@ -130,13 +130,13 @@ class _Cache:
         if entry.get("format") == "binary":
             raise CacheIntegrityError("binary assets have no HTML snapshot; use body_bytes")
         provenance = copy.deepcopy(entry)
-        content = self.body_bytes(provenance)
-        html = content.decode("utf-8", errors="strict")
+        html = self.body_bytes(provenance).decode("utf-8", errors="strict")
+        # The verified original bytes round-trip exactly under strict UTF-8.
+        digest = provenance["sha256"]
         return {
             "schema": "html-snapshot/1", "html": html,
             "url": provenance.get("url"), "fetched_at": provenance.get("fetched_at"),
-            "response_sha256": hashlib.sha256(content).hexdigest(),
-            "content_sha256": hashlib.sha256(html.encode("utf-8")).hexdigest(),
+            "response_sha256": digest, "content_sha256": digest,
             "encoding": "utf-8", "cache_entry": provenance,
         }
 
@@ -1225,21 +1225,42 @@ def arrange_table(rows: list[list[Any]], order: list[Any], *, column: int = 0, h
     return [*head, *arranged]
 
 
+def repeat_text(text: str, *, limit: int = 8192) -> str:
+    """``( … )*N`` を、中身を N 回（1〜64）空白区切りで並べた文字列に開く。入れ子は内側から開く。括弧のない文字列はそのまま返す。
+
+    開いた結果は limit 文字まで。回数のない括弧や閉じていない括弧は ValueError。
+    例: ``repeat_text("a (b c)*2")`` → ``"a b c b c"``、``repeat_text("((a)*2 b)*2")`` → ``"a a b a a b"``。
+    """
+    text = _post_require_text(text, "text")
+    while match := re.search(r"\(([^()]*)\)\s*\*\s*([0-9]+)", text):
+        if not 1 <= int(match[2]) <= 64:
+            raise ValueError(f"繰り返しは 1〜64 回です: {match[0]}")
+        pieces = (text[:match.start()].rstrip(" "), *[match[1].strip()] * int(match[2]), text[match.end():].lstrip(" "))
+        text = " ".join(piece for piece in pieces if piece)
+        if len(text) > limit:
+            raise ValueError(f"繰り返しを開くと {limit} 文字を超えます")
+    if "(" in text or ")" in text:
+        raise ValueError(f"「( … )*回数」の形で入力してください: {text.strip()[:40]}")
+    return text
+
+
 def arrange_text(definitions: str, order: str) -> list[list[str]]:
     """``名前 = 値 値 …`` の行（1 行に 1 つ、空行は読み飛ばす）を、order（空白区切りの名前）の順に並べる。
 
     返すのは ``[名前, 値, 値, …]`` の行（名前は = と空白を含まない、値は 1 つ以上で = を含まない）。並べ方は
     :func:`arrange_table` と同じ。例: ``arrange_text("A = 1 2\\nB = 3", "B A B")`` → ``[["B","3"],["A","1","2"],["B","3"]]``。
+    値の並びと order は :func:`repeat_text` で開いてから読む（``"A = (1 2)*2"``、order ``"(A B)*2"``）。
     """
     rows = []
     for line in _post_require_text(definitions, "definitions").split("\n"):
         if not line.strip():
             continue
         match = re.fullmatch(r"\s*([^\s=]+)\s*=\s*([^=]+)", line)
-        if not match or not match[2].strip():
+        values = repeat_text(match[2]).split() if match else []
+        if not values:
             raise ValueError(f"「名前 = 値 …」の形で入力してください: {line.strip()}")
-        rows.append([match[1], *match[2].split()])
-    return arrange_table(rows, _post_require_text(order, "order").split(), header=False)
+        rows.append([match[1], *values])
+    return arrange_table(rows, repeat_text(_post_require_text(order, "order")).split(), header=False)
 
 
 def _post_process(

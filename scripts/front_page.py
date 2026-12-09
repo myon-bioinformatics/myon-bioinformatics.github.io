@@ -30,7 +30,8 @@ _site_url = _services['portfolio']['pages']['url']
 # returns its document, or ``{path: content}``: its one #panel and the files it brings (hash-locked); a maker that takes ``output``
 # is made when the site is built, from what ``record``, the function run at deploy time (``--record``), put there.
 # One card is one tool: its folder, its #panel, 🚪, 🏠 and README's table follow from it. A card may hold more tools (``with``: each as a
-# card is written, a #panel of its own): the shelf shows one card, and its links open them (``_card``, ``portal_tools``). ``words`` are the names in 🌐's other languages. ``from`` names the repositories a card is built from (🧩, plain
+# card is written, a #panel of its own): the shelf shows one card, and its links open them (``_card``, ``portal_tools``).
+# 💾 ``saves`` is what a tool also leaves as a file, rows of the header's 💾 while it shows (project_pages.py SAVES: txt, docx, csv, xlsx). ``words`` are the names in 🌐's other languages. ``from`` names the repositories a card is built from (🧩, plain
 # text; 🚀 Projects links them): the card is a tool made of their parts, not those projects. Everything is escaped.
 # ``tap``: what the card's 🎥 sample taps first on its pages (project_pages.py ``record_samples(taps=…)``).
 # 🪐 The places of the one world, name → ``emoji words``, nothing written here: world_shell.py's one list (``places``: its areas, the
@@ -45,18 +46,18 @@ _english = {tool['label']: tool['label_en'] for spec in _world['EXAMPLES'].value
             for tool in (spec.get('tools') or {}).values() if tool.get('label_en')}        # the name its own world gives it (label_en)
 PORTAL = [
  {'title': '📝 文書整形', 'id': 'documents',       # 🗂 one card for what shapes a document: each tool below is a #panel of its own
-  'text': '原稿を整えて表示し、HTML から本文を取り出し、形式を検査。文書まわりの道具をここに。',
+  'text': '原稿を整えて表示し、HTML から本文を取り出し、形式を検査。💾 で TXT・Word に保存。',
   'words': {'文書整形': ['Document tools', 'Outils de documents', 'Herramientas de documentos', 'Ferramentas de documentos', 'أدوات المستندات', '文档工具', 'Инструменты для документов', 'Alat dokumen', 'Dokumentwerkzeuge', 'Zana za hati']},
   'with': [
-   {'title': '📝 リッチMarkdown', 'id': 'rich-markdown',
+   {'title': '📝 リッチMarkdown', 'id': 'rich-markdown', 'saves': ('txt', 'docx'),
     'text': '文章・表・関係図・カード・数式を一つの原稿から表示。原稿をコピー・保存して再利用。',
     'words': {'リッチMarkdown': ['Rich Markdown', 'Markdown enrichi', 'Markdown enriquecido', 'Markdown enriquecido', 'ماركداون غني', '富 Markdown', 'Расширенный Markdown', 'Markdown kaya', 'Rich Markdown', 'Markdown tajiri']},
     'from': ('markdown', 'ascii_artist', 'DRAgoWing', 'PySaiyanWeBoo'), 'make': 'tools/rich_markdown.py:panel'},
-   {'title': '📄 HTML文書取込', 'id': 'html-import',
+   {'title': '📄 HTML文書取込', 'id': 'html-import', 'saves': ('txt', 'docx'),
     'text': 'HTML を貼るかファイルを選び、本文・見出し・リンクを端末の中で抽出。',
     'words': {'HTML文書取込': ['HTML import', 'Import HTML', 'Importar HTML', 'Importar HTML', 'استيراد HTML', 'HTML 导入', 'Импорт HTML', 'Impor HTML', 'HTML-Import', 'Kuingiza HTML']},
     'from': ('PySaiyanWeBoo',), 'make': 'html_import_panel'},
-   {'title': '🗃️ 形式変換・検証', 'id': 'format-lab',
+   {'title': '🗃️ 形式変換・検証', 'id': 'format-lab', 'saves': ('txt', 'docx'),
     'text': 'ファイルや貼った原文を静的検査し、Base64 の復元差分と検証記録を確認。CaChereCyCle の資産は SHA-256 も照合。',
     'words': {'形式変換・検証': ['Format conversion & checks', 'Conversion et vérification de formats', 'Conversión y verificación de formatos', 'Conversão e verificação de formatos', 'تحويل الصيغ والتحقق منها', '格式转换与校验', 'Преобразование и проверка форматов', 'Konversi dan pemeriksaan format', 'Formatumwandlung und Prüfung', 'Ubadilishaji na ukaguzi wa miundo']},
     'from': ('myon-bioinformatics', 'PySaiyanWeBoo'),
@@ -77,22 +78,18 @@ PORTAL = [
   'words': {'画像・スライド工房': ['Image & slide studio', 'Atelier image et diapositive', 'Taller de imágenes y diapositivas', 'Estúdio de imagens e slides', 'استوديو الصور والشرائح', '图像和幻灯片工坊', 'Студия изображений и слайдов', 'Studio gambar dan slide', 'Bild- und Folienstudio', 'Studio ya picha na slaidi']},
   'from': ('PySaiyanWeBoo', 'Ironmate'),
   'build': {'repository': 'myon-bioinformatics/Ironmate', 'run': ('portfolio:slide-studio',)}},
- {'title': '🌡️ ヒートマップ', 'id': 'heatmap',
-  'text': '数値行列か Plotly の heatmap を貼って描き、SVG・PNG・シーン JSON に。シーンは画像・スライド工房で編集できる。',
+ {'title': '🌡️ ヒートマップ', 'id': 'heatmap', 'saves': ('csv', 'xlsx'),
+  'text': '数値行列か Plotly の heatmap を描き、SVG・PNG・CSV・Excel・シーン JSON に。工房で編集できる。',
   'words': {'ヒートマップ': ['Heatmap', 'Carte de chaleur', 'Mapa de calor', 'Mapa de calor', 'خريطة حرارية', '热图', 'Тепловая карта', 'Peta panas', 'Heatmap', 'Ramani ya joto'], '画像・スライド工房で編集': ['Edit in the image & slide studio', 'Modifier dans l’atelier image et diapositive', 'Editar en el taller de imágenes y diapositivas', 'Editar no estúdio de imagens e slides', 'حرّر في استوديو الصور والشرائح', '在图像和幻灯片工坊中编辑', 'Редактировать в студии изображений и слайдов', 'Edit di studio gambar dan slide', 'Im Bild- und Folienstudio bearbeiten', 'Hariri katika studio ya picha na slaidi']},
   'from': ('DRAgoWing', 'Ironmate'),
   'build': {'repository': 'myon-bioinformatics/DRAgoWing', 'run': ('scripts/build_heatmap_page.py',)},   # 🌡️ its page on stdout
   'links': [('開く →', './tools/#heatmap'), ('📽️ 画像・スライド工房で編集 →', './tools/#slide-studio')]},
  {'title': '💬 横断チャット', 'id': 'chat',
   'text': 'Markdown・ASCII アート・圧縮・索引・🧯 triage・🔌 MCP・🧾 テスト結果の相談を Python と 🤖 LLM で。',
-  'words': {'横断チャット': ['Cross-repo chat', 'Chat inter-dépôts', 'Chat entre repositorios', 'Chat entre repositórios', 'دردشة عبر المستودعات', '跨仓库聊天', 'Чат по всем репозиториям', 'Obrolan lintas repo', 'Repo-übergreifender Chat', 'Gumzo la hazina zote']},
-  'from': ('markdown', 'ascii_artist', 'cli_args', 'xprobe', 'TalkCompress', 'MAKIMONO', 'Err-o-RoadRunner'),
-  'make': 'chat_panel', 'record': 'record_chat',
-  'with': [                                             # 🧾 what is asked about goes through 💬: the results are its relative, not a card
-   {'title': '🧾 テスト結果', 'id': 'test-report',
-    'text': 'JUnit の結果を前回と比べ、集計と失敗名を端末内のチャットで共有して不具合を相談。原文は共有しない。',
-    'words': {'テスト結果': ['Test results', 'Résultats de tests', 'Resultados de pruebas', 'Resultados de testes', 'نتائج الاختبار', '测试结果', 'Результаты тестов', 'Hasil pengujian', 'Testergebnisse', 'Matokeo ya majaribio']},
-    'from': ('PySaiyanWeBoo',), 'make': 'report_page'}]},
+  'words': {'横断チャット': ['Cross-repo chat', 'Chat inter-dépôts', 'Chat entre repositorios', 'Chat entre repositórios', 'دردشة عبر المستودعات', '跨仓库聊天', 'Чат по всем репозиториям', 'Obrolan lintas repo', 'Repo-übergreifender Chat', 'Gumzo la hazina zote'],
+            'テスト結果': ['Test results', 'Résultats de tests', 'Resultados de pruebas', 'Resultados de testes', 'نتائج الاختبار', '测试结果', 'Результаты тестов', 'Hasil pengujian', 'Testergebnisse', 'Matokeo ya majaribio']},
+  'from': ('markdown', 'ascii_artist', 'cli_args', 'xprobe', 'TalkCompress', 'MAKIMONO', 'Err-o-RoadRunner', 'PySaiyanWeBoo'),
+  'make': 'chat_panel', 'record': 'record_chat'},
  {'title': '🧭 統合運用', 'id': 'operations',
   'text': '親の公開観測から PR・Issue・CI・固定SHA を切り替え、検索して証跡を確認。',
   'words': {'統合運用': ['Operations', 'Opérations', 'Operaciones', 'Operações', 'العمليات', '综合运维', 'Эксплуатация', 'Operasi', 'Betrieb', 'Uendeshaji']},
@@ -577,7 +574,7 @@ def header_html() -> str:
 
 def intro_section_html(root: Path | None = None) -> str:
     default_root = Path(__file__).resolve().parents[1]
-    base = default_root if root is None or not (Path(root) / 'docs/intro.md').is_file() else Path(root)
+    base = default_root if root is None else Path(root)
     body = markdown_fragment(base, 'docs/intro.md').strip()
     return f'    <section id="intro" class="container intro">\n      {body}\n    </section>\n\n'
 

@@ -5,7 +5,9 @@ import html
 import importlib.util
 import json
 import sys
+from functools import cache
 from pathlib import Path
+from types import SimpleNamespace
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -22,8 +24,6 @@ CSS = """
 #rich-markdown-document h2{margin-top:2rem}
 #rich-markdown-document table{width:100%;border-collapse:collapse;table-layout:fixed}
 #rich-markdown-document th,#rich-markdown-document td{padding:8px;text-align:left;vertical-align:top;border:1px solid var(--ui-border)}
-#rich-markdown-document .dragowing-figure{max-width:100%;margin:16px 0;overflow-x:auto;border:1px solid var(--ui-border);border-radius:8px}
-#rich-markdown-document .dragowing-figure img{display:block;max-width:none!important}
 #rich-markdown-document .rich-markdown-math-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
 #rich-markdown-document .rich-markdown-math-grid>.ui-card{min-width:0;margin:0;display:grid;grid-template-rows:auto 1fr auto;gap:.75rem}
 #rich-markdown-document .rich-markdown-math-grid>.ui-card>h3,#rich-markdown-document .rich-markdown-math-grid>.ui-card>p{margin:0}
@@ -63,27 +63,33 @@ def summoned():
     package = lab / "makimonolib"
     if not all(path.is_file() for path in (shiki, temml, receipt, package / "esm.py")):
         return {}
-    if "makimonolib" not in sys.modules:                    # the checkout's package, by path: nothing is installed
-        spec = importlib.util.spec_from_file_location("makimonolib", package / "__init__.py",
-                                                      submodule_search_locations=[str(package)])
-        sys.modules["makimonolib"] = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(sys.modules["makimonolib"])
-    call_node = importlib.import_module("makimonolib.esm").call_node
-    spec = importlib.util.spec_from_file_location("rich_markdown_entry", ROOT / "vendor/browser_entry.py")
-    entry = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(entry)
-    bridge = temml.with_name("temml-bridge.mjs")            # Temml exports an object; the entry makes it one function
-    bridge.write_text(entry.entry_module({"./temml.mjs": {"default": "temml"}}, (
-        "export const mathml = tex => temml.renderToString(tex, {displayMode: true, throwOnError: true});")),
-        encoding="utf-8")
+    @cache
+    def node():
+        if "makimonolib" not in sys.modules:                # the checkout's package, by path: nothing is installed
+            spec = importlib.util.spec_from_file_location("makimonolib", package / "__init__.py",
+                                                          submodule_search_locations=[str(package)])
+            sys.modules["makimonolib"] = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(sys.modules["makimonolib"])
+        return importlib.import_module("makimonolib.esm").call_node
+
+    @cache
+    def math_bridge():
+        spec = importlib.util.spec_from_file_location("rich_markdown_entry", ROOT / "vendor/browser_entry.py")
+        entry = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(entry)
+        bridge = temml.with_name("temml-bridge.mjs")
+        bridge.write_text(entry.entry_module({"./temml.mjs": {"default": "temml"}}, (
+            "export const mathml = tex => temml.renderToString(tex, {displayMode: true, throwOnError: true});")),
+            encoding="utf-8")
+        return bridge
 
     def tex(body):                                          # the same scrolling block PSWB gives its own mathml fence
         return ('<div class="ui-math-scroll" tabindex="0" role="group" aria-label="数式" '
                 'style="min-width:0;max-width:100%;overflow-x:auto"><div style="min-width:max-content">'
-                + call_node(bridge, "mathml", [body.strip()]) + "</div></div>")
+                + node()(math_bridge(), "mathml", [body.strip()]) + "</div></div>")
 
     def code(language):
-        return lambda body: call_node(shiki, "codeToHtml", [body.rstrip("\n"), {"lang": language}])
+        return lambda body: node()(shiki, "codeToHtml", [body.rstrip("\n"), {"lang": language}])
 
     languages = json.loads(receipt.read_text(encoding="utf-8"))["languages"]
     return {"latex": tex, **{language: code(language) for language in languages}}
@@ -95,12 +101,16 @@ def render_fragment(source: str, *, build_time: dict | None = None) -> str:
     import markdown as md
     from pswlib import render_market as market
 
-    path = ROOT / "vendor/dragowing/dragowing.py"
-    spec = importlib.util.spec_from_file_location("rich_markdown_dragowing", path)
-    drawing = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(drawing)
+    @cache
+    def drawing():
+        spec = importlib.util.spec_from_file_location("rich_markdown_dragowing", ROOT / "vendor/dragowing/dragowing.py")
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        return module
+
     extras = summoned() if build_time is None else build_time
-    renderers = market.fence_renderers(ascii_artist=aa, dragowing=drawing) | extras
+    provider = SimpleNamespace(figure_fence_html=lambda body: drawing().figure_fence_html(body))
+    renderers = market.fence_renderers(ascii_artist=aa, dragowing=provider) | extras
     return md.markdown_to_html(source, raw_html=True, fence_renderers=renderers)
 
 
@@ -113,9 +123,9 @@ def fragment_css(fragment: str, ui) -> str:
         css += aa.flow_fragment_css()
     if "dragowing-figure" in fragment:
         css += (
-            ".document-markdown .dragowing-figure{max-width:100%;margin:16px 0;overflow-x:auto;"
+            ":is(.document-markdown,#rich-markdown-document) .dragowing-figure{max-width:100%;margin:16px 0;overflow-x:auto;"
             "border:1px solid var(--ui-border);border-radius:8px}"
-            ".document-markdown .dragowing-figure img{display:block;max-width:none!important}"
+            ":is(.document-markdown,#rich-markdown-document) .dragowing-figure img{display:block;max-width:none!important}"
         )
     return css
 
