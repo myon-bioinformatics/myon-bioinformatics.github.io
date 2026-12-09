@@ -139,11 +139,11 @@
     {
       "repository": "myon-bioinformatics/SciSeqInfSuites",
       "ref": "main",
-      "commit": "57af91a5f87103e121c76d2ec359c3e16bf99381",
+      "commit": "53b191f574428a9bfa87af872184845b639501e7",
       "source": "ssislib/signal.py",
       "destination": "vendor/ssislib/signal.py",
-      "blob_sha": "290d0f454c759ca2feb6c425338a517f4b909666",
-      "sha256": "07f695c13240a9e9d702bd82b0aa50eb8a43e0fadd4e242e5daeb1bff9ef7353"
+      "blob_sha": "cdf528ca9438775ac6023b5a6c33c5018f1442c4",
+      "sha256": "e134aac63ab08544a4642cada0561edc0c3ab5e6c879855da6bcf7af46aa8104"
     },
     {
       "repository": "myon-bioinformatics/SciSeqInfSuites",
@@ -250,6 +250,33 @@
       "commit": "017e6679c511b6e87cf010bab830ef23d633d3ae",
       "source": "LICENSE",
       "destination": "vendor/pythdragoras-LICENSE",
+      "blob_sha": "4ec4989b801bf1a3df6184d21f79e6e7ed5931f6",
+      "sha256": "15f66204c4a6a1ce0c94f0ed4319ff9400f872e85fd32c95f21695c2f231af59"
+    },
+    {
+      "repository": "myon-bioinformatics/Ironmate",
+      "ref": "main",
+      "commit": "72f02470ec236d80d41aac1e8e3a5ee2db0efc51",
+      "source": "ironlib/music_xml.py",
+      "destination": "vendor/ironlib/music_xml.py",
+      "blob_sha": "9ab9a29ba86821755279b6aba10c4a09a1d1b8ec",
+      "sha256": "690b7b14a5fb2c3559b9f32785f2311f1d839f7ee025fef3a9803b6cef8a6979"
+    },
+    {
+      "repository": "myon-bioinformatics/Ironmate",
+      "ref": "main",
+      "commit": "72f02470ec236d80d41aac1e8e3a5ee2db0efc51",
+      "source": "ironlib/xml_structure.py",
+      "destination": "vendor/ironlib/xml_structure.py",
+      "blob_sha": "7ff0b42b982786b6a256ba6348429358bfa05763",
+      "sha256": "42df07581917556c6484f68acbac3cdf31a2d3cf6f37f4bd2018f39841c330a3"
+    },
+    {
+      "repository": "myon-bioinformatics/Ironmate",
+      "ref": "main",
+      "commit": "72f02470ec236d80d41aac1e8e3a5ee2db0efc51",
+      "source": "LICENSE",
+      "destination": "vendor/ironmate-LICENSE",
       "blob_sha": "4ec4989b801bf1a3df6184d21f79e6e7ed5931f6",
       "sha256": "15f66204c4a6a1ce0c94f0ed4319ff9400f872e85fd32c95f21695c2f231af59"
     }

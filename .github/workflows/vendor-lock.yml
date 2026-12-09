@@ -53,5 +53,5 @@ jobs:
     permissions:
       contents: write
     with:
-      # The same gate as vendor-locked: placed bytes and the generated PSWB asset hashes.
-      check: uv run --locked --only-group pages python -m scripts.ci_checks verify-follow-main
+      # Placed bytes are checked by follow-main itself; then vendor-locked's PSWB asset hashes and the suite.
+      check: uv run --locked python -m scripts.ci_checks verify-pswb-assets --with-suite

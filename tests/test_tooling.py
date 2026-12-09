@@ -387,6 +387,36 @@ for kwargs in ({'bin_index':30},{'bin_index':30,'labels':['salt-bridge-candidate
     assert [item['listed_contacts'] for item in (both,intersection,label,empty)] == [2,1,1,0]
     assert [len(item['atom_references']) for item in (both,intersection,label,empty)] == [3,2,2,0]
 
+    # A graph pick must query the source: the initial 300 candidates omit a later bin.
+    pairs = []
+    for index in range(302):
+        x, distance = index * 10.0, 3.05 if index == 301 else 2.0
+        for serial, name, residue, chain, element, position in (
+                (2 * index + 1, 'NZ', 'LYS', 'A', 'N', x),
+                (2 * index + 2, 'OD1', 'ASP', 'B', 'O', x + distance)):
+            pairs.append(f'ATOM  {serial:5d} {name:>4} {residue} {chain}{index + 1:4d}    '
+                         f'{position:8.3f}{1.25:8.3f}{2.5:8.3f}  1.00  0.00          {element:>2}  \n')
+    bounded = ('MODEL        1\n' + ''.join(pairs) + 'ENDMDL\nMODEL        2\n'
+               'HETATM  605 ZN    ZN C   1       0.000   1.250   2.500  1.00  0.00          ZN  \nENDMDL\n')
+    done = run(bounded, 'pdb', 20, 30)
+    assert done.returncode == 0, done.stderr
+    doc = json.loads(done.stdout)
+    initial, crowded, later = doc['report'], *doc['bins']
+    assert doc['composition']['element_counts'] == {'N': 302, 'O': 302, 'ZN': 1}
+    assert doc['composition']['atom_count'] == 605
+    assert doc['composition']['source_sha256'] == hashlib.sha256(bounded.encode()).hexdigest()
+    assert [(item['listed_contacts'], len(item['contacts']), item['omitted_contacts'])
+            for item in (initial, crowded, later)] == [(302, 300, 2), (301, 300, 1), (1, 1, 0)]
+    for report in (initial, crowded, later):
+        assert report['source_sha256'] == doc['composition']['source_sha256']
+        assert report['atom_count'] == 605 and report['contact_count'] == 302
+        assert sum(report['distance_histogram']['counts']) == 302
+    assert later['contacts'][0]['atoms'] not in [contact['atoms'] for contact in initial['contacts']]
+    assert later['listed_bin'] == [3.0, 3.1]
+    assert [[atom[axis] for axis in 'xyz'] for atom in later['atom_references'].values()] == [
+        [3010.0, 1.25, 2.5], [3013.05, 1.25, 2.5]]
+    assert {atom['model'] for atom in later['atom_references'].values()} == {'1'}
+
     for text, fmt, message in ((pdb, 'xyz', 'format must be cif or pdb'), (pdb.replace('C  \n', '   \n', 1), 'pdb', 'explicit element')):
         failed = run(text, fmt)
         assert failed.returncode != 0 and message in failed.stderr
@@ -409,7 +439,7 @@ def test_refresh_and_cli_output_are_reproducible(tmp_path):
         'vendor/dragowing/vendor/tools/stdlib_min/plotly_min.py',
         'vendor/ssislib/structure_tools.py',                        # 📏 the molecule viewer's Python (python.json)
         'vendor/browser_entry.py',                                                             # ⚛️ the molecule viewer's entry (MAKIMONO)
-        'vendor/queryu.py',                                                                    # 🎵 the composer's row ordering (python.json)
+        'vendor/queryu.py', 'vendor/ironlib/music_xml.py', 'vendor/ironlib/xml_structure.py',  # 🎵 the composer's row ordering and MusicXML (python.json)
         *(source.relative_to(ROOT) for source in sorted((ROOT / 'scripts').glob('world*.py'))),
     ):
         directory = (root / relative).parent
@@ -659,11 +689,16 @@ def test_publish_checks_the_staged_music_view_has_its_player_and_song_model(tmp_
     with pytest.raises(ValueError, match=r'guitar-acoustic\.LICENSE\.txt'):                  # 🎸 no recordings' credit
         publish(tmp_path)
     (tmp_path / 'tools/vendor/guitar-acoustic.LICENSE.txt').write_text('', encoding='utf-8')
+    for folder in ('sonic-pi', 'esc-10'):                                                     # 🥁 🐕 nor the kit's and the effects'
+        with pytest.raises(ValueError, match=folder + r'\.LICENSE\.txt'):
+            publish(tmp_path)
+        (tmp_path / f'tools/vendor/{folder}.LICENSE.txt').write_text('', encoding='utf-8')
     assert PLAYER == 'tools/listen/audition.mjs' and publish(tmp_path) is True
 
 
 def test_the_composer_mounts_with_the_python_song_model_and_pswb_player(tmp_path):
-    """🎵 QueRyu orders the parts, SSIS gives pitch and time (Python, in a Pyodide room); PSWB owns playback. No Slide Studio page."""
+    """🎵 Tracks play together: QueRyu orders a track's parts, SSIS gives pitch and time, Ironmate keeps the song as MusicXML
+    (Python, in a Pyodide room); PSWB owns playback. No Slide Studio page."""
     import pysaiyanweboo as ui
     from scripts.publish_composition import attach_music_view, audition_js, python_sources
 
@@ -672,34 +707,48 @@ def test_the_composer_mounts_with_the_python_song_model_and_pswb_player(tmp_path
     panels = {music: (b'<body>' + panel + b'</body>', None)}
     assert attach_music_view(panels) and set(panels) == {music}
     lab = panels[music][0]
-    assert lab.index(b'id="song-melody"') < lab.index(panel) < lab.index(b'/tools/listen/audition.mjs') < lab.index(b'</body>')
+    assert lab.index(b'id="song-play"') < lab.index(panel) < lab.index(b'/tools/listen/audition.mjs') < lab.index(b'</body>')
     assert b'model.js' not in lab and b'workbench-shell' not in lab and b'data-ui-draft="portfolio-song-lyrics"' in lab
     assert not attach_music_view(panels)
     player = audition_js('https://runtime.example/pyodide/')
     assert 'import {pythonRoom} from "../vendor/pswb/js/async-task.js";' in player and '.mjs"' not in player.replace('audition.mjs', '')
     assert 'pythonRoom({runtime: "https://runtime.example/pyodide/", sources: new URL("./python.json", import.meta.url).href' in player
-    assert [call in player for call in ('python("ssislib.signal", "note_plan", ', 'python("queryu", "arrange_text", ',
-                                        'python("ssislib.signal", "chord_plan", parts, ')] == [True] * 3
-    # 🐍 the room's bundle runs as shipped: the generic entry calls QueRyu's ordering, then SSIS's score for those rows
+    assert [call in player for call in ('python("ssislib.signal", "note_plan", ', 'python("queryu", "arrange_text", track.text, ',
+                                        'python("ironlib.music_xml", "write_score", ', 'python("ironlib.music_xml", "read_score", ')] == [True] * 4
+    # 🐍 the room's bundle runs as shipped: the generic entry calls QueRyu's ordering, SSIS's score for those rows (the
+    # track moved as a whole), then Ironmate's MusicXML, which opens as typed
     sources = python_sources(ROOT)
-    assert set(sources) == {'makimono_pyodide.py', 'queryu.py', 'ssislib/signal.py'}
+    assert set(sources) == {'makimono_pyodide.py', 'queryu.py', 'ssislib/signal.py', 'ironlib/music_xml.py', 'ironlib/xml_structure.py'}
     for name, text in sources.items():
         (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
         (tmp_path / name).write_text(text, encoding='utf-8')
     asked = ("import sys, json; sys.path.insert(0, sys.argv[1]); import makimono_pyodide as room;"
              " rows = room.invoke_json('queryu', 'arrange_text', json.dumps({'args': ['A = I V\\nB = vi', 'B A']}));"
-             " print(rows); parts = [{'name': name, 'chords': chords} for name, *chords in json.loads(rows)];"
-             " print(room.invoke_json('ssislib.signal', 'chord_plan', json.dumps({'args': [parts, 'B♭', 120]})));"
-             " print(room.invoke_json('ssislib.signal', 'note_plan', json.dumps({'args': ['C4 E♭4', 120, 8]})))")
+             " print(rows); parts = [' '.join(tokens) for _, *tokens in json.loads(rows)];"
+             " song = room.invoke_json('ssislib.signal', 'note_plan', json.dumps({'args': [parts, 120, 8, 'B♭', 2, True]})); print(song);"
+             " melody = room.invoke_json('ssislib.signal', 'note_plan', json.dumps({'args': ['C4/4 - E♭4 V', 120, 8, 'B♭', 0, False]})); print(melody);"
+             " track = {'name': '🎵', 'voice': 'piano', 'transpose': 2, 'chords': False, 'text': 'C4/4 - E♭4 V', 'notes': json.loads(melody)};"
+             " text = room.invoke_json('ironlib.music_xml', 'write_score', json.dumps({'args': [{'key': 'B♭', 'bpm': 120, 'order': 'B A', 'lyrics': '', 'tracks': [track]}]}));"
+             " print(room.invoke_json('ironlib.music_xml', 'read_score', json.dumps({'args': [json.loads(text)]})))")
     ran = subprocess.run([sys.executable, '-S', '-c', asked, str(tmp_path)], capture_output=True, text=True, timeout=120)
-    parts, song, melody = map(json.loads, ran.stdout.splitlines())
-    assert parts == [['B', 'vi'], ['A', 'I', 'V']] and song['starts_us'] == [0, 750000]
-    assert song['notes'][3]['note'] == pytest.approx(440 * 2 ** (1 / 12))                  # A's I in B♭ starts on B♭4
-    assert [(note['note'], note['start_us']) for note in melody] == [('C4', 0), ('Eb4', 250000)]
+    parts, song, melody, opened = map(json.loads, ran.stdout.splitlines())
+    assert parts == [['B', 'vi'], ['A', 'I', 'V']]
+    assert [(note['note'], note['part'], note['start_us']) for note in song][2:5] == [('E6', 0, 500000), ('C5', 1, 750000), ('E5', 1, 1000000)]   # A's I in B♭ (B♭4), the track up 2: C5
+    assert [(note['note'], note['start_us'], note['duration_us']) for note in melody] == [
+        ('C4', 0, 500000), (None, 500000, 250000), ('Eb4', 750000, 250000), ('F5', 1000000, 250000)]
+    assert (opened['key'], opened['bpm'], opened['order']) == ('B♭', 120, 'B A')
+    assert [(row['voice'], row['transpose'], row['chords'], row['text']) for row in opened['tracks']] == [('piano', 2, False, 'C4/4 - E♭4 V')]
+    assert [(note['note'], note['value']) for note in opened['tracks'][0]['notes']] == [('C4', 4), (None, 8), ('Eb4', 8), ('F5', 8)]
     assert 'import {createAudioPlayer} from "../vendor/pswb/js/studio-audio.js";' in player
-    assert '<label hidden>🎛 音色 <select class="ui-input" id="song-voice"></select> <a href="https://github.com/nbrosowsky/tonejs-instruments"'.encode() in lab
-    assert lab.count(b' data-note="') == 12 and 'data-note="B♭4">B♭</button>'.encode() in lab        # 🎹 one octave, ♭ keys too
-    assert '<option>D♭</option>'.encode() in lab and lab.count(b'<option>') >= 12
-    assert 'new URL("../vendor/tone-studio.build.json", import.meta.url)' in player and 'player.play(plan, voice?.value || undefined)' in player
+    # 🎚 four tracks to start with, each with its voice (MAKIMONO's name), transposition, 🎶 and text; one stamp pad for all
+    assert [lab.count(mark) for mark in (b'<fieldset class="ui-field" data-song-track="', b' data-track-transpose ', b' data-track-chords ', b' data-track-text ')] == [4] * 4
+    assert [voice.decode() in lab.decode() for voice in (b'data-track-voice="piano"', b'data-track-voice="guitar"', b'data-track-voice="drums"', b'data-track-voice="scratch"')] == [True] * 4
+    assert lab.count(b' data-note="') == 12 and 'data-note="B♭">B♭</button>'.encode() in lab        # 🎹 one octave, ♭ keys too
+    assert lab.count(b' data-token="') == 8 and b'data-token="vii">vii</button>' in lab and b'data-token="-">-</button>' in lab
+    assert '<option>D♭</option>'.encode() in lab and b'<option selected>4</option>' in lab and b'<option value="16">' in lab
+    assert b'id="song-save"' in lab and b'<input type="file" id="song-open" accept=".musicxml,.xml" hidden>' in lab
+    assert 'sonic-pi-net/sonic-pi（CC0）'.encode() in lab and 'ESC-10（CC BY 3.0）'.encode() in lab
+    assert 'new URL("../vendor/tone-studio.build.json", import.meta.url)' in player and 'await player.play(plan);' in player
+    assert '"[data-song-track]"' in player and '"[data-track]"' not in player             # the timeline owns data-track
     assert 'IronmateComposition' not in player
     assert 'export function createAudioPlayer(' in ui.js_source('studio-audio.js')

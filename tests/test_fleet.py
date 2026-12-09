@@ -154,33 +154,9 @@ def test_vendor_asset_checks_use_installed_pinned_generator():
     assert "python -S .vendor-sync-tools/tools/vendor_sync.py check" in workflow
     assert "python -S .vendor-sync-tools/tools/vendor_sync.py recreate" in workflow
 
-    scheduled = fleet.workflow_job(ROOT, 'follow-main', 'vendor-lock.yml')
-    assert "check: uv run --locked --only-group pages python -m scripts.ci_checks verify-follow-main" in scheduled
-    assert "&&" not in scheduled and "$RUNNER_TEMP/vendor_sync.py" not in scheduled
-
-
-def test_follow_main_uses_staged_lock_before_asset_gate(tmp_path):
-    import subprocess
-    import sys
-    from unittest.mock import Mock, call, patch
-    from scripts import ci_checks
-
-    command = [sys.executable, "-E", "-S", str(tmp_path / "follow-main-tools/tools/vendor_sync.py"),
-               "check", "--manifest", "vendor.lock.json"]
-    args = ci_checks.build_parser().parse_args(["verify-follow-main"])
-    order = Mock()
-    order.assets.return_value = 0
-    with patch.dict(ci_checks.os.environ, {"RUNNER_TEMP": str(tmp_path)}), \
-         patch.object(ci_checks, "_run", order.run), \
-         patch.object(ci_checks, "_cmd_verify_pswb_assets", order.assets):
-        assert args.func(args) == 0
-        assert order.mock_calls == [call.run(command, cwd=ROOT), call.assets(args)]
-        order.reset_mock()
-        order.run.side_effect = subprocess.CalledProcessError(7, command)
-        with unittest.TestCase().assertRaises(subprocess.CalledProcessError):
-            args.func(args)
-        order.run.assert_called_once_with(command, cwd=ROOT)
-        order.assets.assert_not_called()
+    scheduled = fleet.workflow_job(ROOT, "follow-main", "vendor-lock.yml")
+    assert "check: uv run --locked python -m scripts.ci_checks verify-pswb-assets --with-suite" in scheduled
+    assert "vendor_sync.py check" not in scheduled
 
 
 # 🧰 Scripts: 📝 each one describes itself and ⌨️ one that reads sys.argv declares its arguments (argparse /
@@ -331,3 +307,12 @@ class SharedCLIProviderTests(unittest.TestCase):
             cwd=ROOT, check=True,
         )
         self.assertIn("verify-pswb-assets", result.stdout)
+
+
+def test_page_builder_reads_its_locked_wave_sources(monkeypatch):
+    # 🚚 The page builder names the provider paths it reads; a re-pointed source (follow-main after an upstream move)
+    # fails here, without the flow lab's CI checkouts, so the candidate is not pushed until the consumer moves too.
+    monkeypatch.syspath_prepend(str(ROOT / "scripts"))
+    import project_pages as pages
+    sources, _ = pages._locked_wave_sources(ROOT)
+    assert set(sources) == {"ssislib/__init__.py", "ssislib/wave.py", "ssislib/result_summary.py", "wave_lab.py"}

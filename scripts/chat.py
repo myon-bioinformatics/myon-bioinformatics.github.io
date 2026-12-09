@@ -112,8 +112,8 @@ CHAT_TOOLS = {
 ASK_CALLS, ASK_RESULT = 2, 600   # 🔧 calls per question, characters of a result the model reads (the context is 2048 tokens)
 # 🔌 MAKIMONO's code the page's MCP server runs, in the repository's layout (record_chat copies it at the lab's commit into
 # media/chat/lab/): its Wikipedia tools with their FastMCP catalog, its PokéAPI reader, its keyless API readers and Jev's router.
-LAB_COMMIT = '8d84dda70dddc51dbacbecf68930e5b4dc7f7070'
-LAB = tuple(f'src/makimono/{name}' for name in (
+LAB_COMMIT = 'f34117f1d4521d844f8636d7d88a1b62e2d94cdf'
+LAB = tuple(f'makimonolib/{name}' for name in (
     '__init__.py', 'catalog.py', 'wikipedia_tool.py', 'pixiv_dictionary_tool.py', 'pixiv_markup_normalize.py', 'markdown_lib.py', 'vendor_support.py',
     'jev_router.py', 'jev_backend.py', 'jev_shim.py', 'jev_typesafe.py', 'record.py', 'mcp_inprocess.py', 'fixture_selection.py', 'mock/__init__.py', 'mock/common.py',
     'adapters/__init__.py', 'adapters/pokeapi.py', 'adapters/keyless.py')) + (
@@ -303,13 +303,13 @@ def compress_reply(text: str, fetch=None, base: str | None = None, commit: str |
 
 
 def _lab(fetch=None, base: str | None = None):
-    """🔌 MAKIMONO's modules (``LAB``): importable (a checkout's src/ on sys.path, ``--lab``) or fetched from ``base``lab/ (all
+    """🔌 MAKIMONO's modules (``LAB``): importable (a checkout on sys.path, ``--lab``) or fetched from ``base``lab/ (all
     files first); False when neither works (not recorded, offline). Its Wikipedia tool reads MediaWiki through ``_STATE['get']``
     (in the page the browser's XMLHttpRequest, with ``origin=*`` for CORS, in place of urllib); the rest runs as the lab wrote it."""
     if _STATE['lab'] is None:
         try:
             try:
-                import makimono.jev_router  # noqa: F401
+                import makimonolib.jev_router  # noqa: F401
             except ImportError:
                 get, base = fetch or _STATE['fetch'] or _fetch, _STATE['base'] if base is None else base
                 texts = {name: get(f'{base}lab/{name}') for name in LAB}
@@ -317,10 +317,10 @@ def _lab(fetch=None, base: str | None = None):
                 for name, text in texts.items():
                     (root / name).parent.mkdir(parents=True, exist_ok=True)
                     (root / name).write_text(text, encoding='utf-8')
-                sys.path.insert(0, str(root / 'src'))
-            from makimono.mcp_inprocess import browser_tools
-            from makimono.adapters import keyless
-            from makimono.jev_backend import KeywordBackend
+                sys.path.insert(0, str(root))
+            from makimonolib.mcp_inprocess import browser_tools
+            from makimonolib.adapters import keyless
+            from makimonolib.jev_backend import KeywordBackend
             def get(url: str) -> str:
                 return (_STATE.get('get') or _STATE['fetch'] or _fetch)(url)
 
@@ -1167,7 +1167,7 @@ def main(argv=None) -> int:
     if args.talkcompress:
         sys.path[:0] = [str(args.talkcompress), str(args.talkcompress / 'ShorthandSessionEdge')]
     if args.lab:
-        sys.path.insert(0, str(args.lab / 'src'))
+        sys.path.insert(0, str(args.lab))
     index = json.loads(args.index.read_text(encoding='utf-8')) if args.index else None
     text = ' '.join(args.message)
     print(reply_html(text, index=index) if args.html else respond(text, index=index))
