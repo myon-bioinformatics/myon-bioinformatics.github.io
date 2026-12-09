@@ -947,10 +947,10 @@ def test_tone_composer_preserves_note_gates_rests_and_audio_clock():
 
         # 🥁 💿 Tracks play together, each on its voice: the drum kit and an effect are Samplers of CC0 / CC BY recordings
         # (FLAC and WAV decode, and sound); the melody's rest is time that passes.
-        text.first.fill("A4♩ -♩ C5♩")
+        text.first.fill("A4♩ null♩ C5♩")
         voice.first.select_option("sine")
         text.nth(2).fill("C2 F♯2 D2")
-        text.nth(3).fill("-🎵 C4♩")
+        text.nth(3).fill("null🎵 C4♩")
         page.evaluate("audioTiming.calls = []; audioTiming.plucks = []")
         play.click()
         expect(status).to_have_text("6音を再生します。")
@@ -983,9 +983,9 @@ def test_tone_composer_preserves_note_gates_rests_and_audio_clock():
         expect(text.first).to_have_value("C4 E♭4 G4")
         editor.locator("#song-octave").select_option("5")
         editor.locator("#song-unit").select_option("♩")
-        for name in ("D", "-", "vi"):
+        for name in ("D", "null", "vi"):
             stamp(name)
-        expect(text.first).to_have_value("C4 E♭4 G4 D5♩ -♩ vi♩")
+        expect(text.first).to_have_value("C4 E♭4 G4 D5♩ null♩ vi♩")
         text.nth(1).focus()
         text.nth(1).fill("A =")
         editor.locator("#song-unit").select_option("♪")
