@@ -220,11 +220,13 @@ def geometry(structure, *, cutoff=4.0, top=100, max_contacts=100000, distance_bi
             angle=math.degrees(math.acos(max(-1,min(1,sum(x*y for x,y in zip(u,v))/(dh*ha)))))
             if angle>=120: angles.append(angle)
         return max(angles) if angles else None
+    # Reuse the 27 neighboring offsets rather than allocate generators and tuples
+    # for every atom. Keep itertools.product order: it defines contact tie order.
+    offsets=tuple(itertools.product((-1,0,1),repeat=3))
     for i,a in enumerate(atoms):
-        cell=tuple(math.floor(v/cutoff) for v in (a.x,a.y,a.z))
-        for delta in itertools.product((-1,0,1),repeat=3):
-            neighbor=tuple(v+d for v,d in zip(cell,delta))
-            for j in cells.get((a.model,*neighbor),()):
+        cx,cy,cz=(math.floor(v/cutoff) for v in (a.x,a.y,a.z))
+        for dx,dy,dz in offsets:
+            for j in cells.get((a.model,cx+dx,cy+dy,cz+dz),()):
                 b=atoms[j]
                 if a.residue_key==b.residue_key or (a.altloc and b.altloc and a.altloc!=b.altloc): continue
                 d=distance(a,b)
@@ -255,7 +257,7 @@ def geometry(structure, *, cutoff=4.0, top=100, max_contacts=100000, distance_bi
                                      'hydrogen_angle_degrees':round(max(angles),6) if angles else None})
                         if len(closest)<top: heapq.heappush(closest,entry)
                         else: heapq.heapreplace(closest,entry)
-        cells[(a.model,*cell)].append(i)
+        cells[(a.model,cx,cy,cz)].append(i)
     # Centroid/extent must not mix independent models.
     models={}
     for model in sorted({a.model for a in atoms}):
