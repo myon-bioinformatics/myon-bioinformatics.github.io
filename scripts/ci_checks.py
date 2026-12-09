@@ -227,7 +227,7 @@ def _dirs_equal(a: Path, b: Path) -> bool:
     return all(_dirs_equal(a / sub, b / sub) for sub in cmp.common_dirs)
 
 
-def _cmd_verify_pswb_assets(_args: argparse.Namespace) -> int:
+def _cmd_verify_pswb_assets(args: argparse.Namespace) -> int:
     runner_temp = Path(os.environ["RUNNER_TEMP"])
     first = runner_temp / "pswb-assets"
     second = runner_temp / "pswb-assets-repeat"
@@ -237,6 +237,10 @@ def _cmd_verify_pswb_assets(_args: argparse.Namespace) -> int:
         _run([sys.executable, "scripts/project_pages.py", "--output", str(target)], cwd=ROOT)
     if not _dirs_equal(first, second):
         raise SystemExit("generated PSWB assets are not deterministic")
+    if args.with_suite:  # 🔁 follow-main: the suite runs the vendored code (the composer runs QueRyu/SSIS);
+        # the operations map reads sibling checkouts (the static job's), not vendored bytes.
+        return _run([sys.executable, "-m", "pytest", "-q", "tests", "--ignore=tests/test_repo_operations.py"],
+                    cwd=ROOT, check=False).returncode
     return 0
 
 
@@ -392,7 +396,9 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_parser("prepare-catalog-delta").set_defaults(func=_cmd_prepare_catalog_delta)
     sub.add_parser("write-stagehand-meta").set_defaults(func=_cmd_write_stagehand_meta)
     sub.add_parser("capture-stagehand-screenshots").set_defaults(func=_cmd_capture_stagehand_screenshots)
-    sub.add_parser("verify-pswb-assets").set_defaults(func=_cmd_verify_pswb_assets)
+    pswb = sub.add_parser("verify-pswb-assets")
+    pswb.add_argument("--with-suite", action="store_true", help="Then run the test suite (the follow-main check).")
+    pswb.set_defaults(func=_cmd_verify_pswb_assets)
     for name, fn, h in (
         ("pages-record-samples", cmd_pages_record_samples, "Record moving sample GIFs of repository Pages."),
         ("pages-record-cards", cmd_pages_record_cards, "Record card metadata for Pages."),
