@@ -151,11 +151,15 @@ class ListenLabTests(unittest.TestCase):
         self.assertEqual(self.clips["sine"]["rms_dbfs"], 20 * math.log10(self.clips["sine"]["rms_amplitude"]))
         self.assertAlmostEqual(self.clips["sine"]["peak_dbfs"], 20 * math.log10(peak))
         self.assertAlmostEqual(self.clips["sine"]["rms_dbfs"], 20 * math.log10(rms))
+        from unittest.mock import patch
         silent = [[0.0] * 16]
-        self.assertEqual(lab.signal.peak_amplitude(silent), 0.0)
-        self.assertEqual(lab.signal.rms_amplitude(silent), 0.0)
-        self.assertIsNone(lab.signal.peak_dbfs(silent))
-        self.assertIsNone(lab.signal.rms_dbfs(silent))
+        with patch.object(lab.signal, "amplitude_levels", wraps=lab.signal.amplitude_levels) as levels:
+            analyzed = lab.analyze(silent)
+        levels.assert_called_once_with(silent)
+        self.assertEqual(analyzed["peak_amplitude"], 0.0)
+        self.assertEqual(analyzed["rms_amplitude"], 0.0)
+        self.assertIsNone(analyzed["peak_dbfs"])
+        self.assertIsNone(analyzed["rms_dbfs"])
 
     def test_metrics_describe_the_published_pcm_not_the_source_floats(self):
         for clip in self.doc["clips"]:

@@ -358,17 +358,16 @@ def normalize(samples, *, peak=1.0):
     return [[value * gain for value in channel] for channel in channels]
 
 
+def _peak_amplitude(channels, nframes):
+    return max(abs(value) for channel in channels for value in channel) if nframes else 0.0
+
+
 def peak_amplitude(samples):
     """Maximum absolute sample across every channel and frame. Empty is 0.0."""
-    channels, nframes = _require_samples(samples)
-    if nframes == 0:
-        return 0.0
-    return max(abs(value) for channel in channels for value in channel)
+    return _peak_amplitude(*_require_samples(samples))
 
 
-def rms_amplitude(samples):
-    """Root-mean-square over every channel and frame. Empty is 0.0."""
-    channels, nframes = _require_samples(samples)
+def _rms_amplitude(channels, nframes):
     if nframes == 0:
         return 0.0
     total = 0.0
@@ -380,21 +379,36 @@ def rms_amplitude(samples):
     return math.sqrt(total / count)
 
 
+def rms_amplitude(samples):
+    """Root-mean-square over every channel and frame. Empty is 0.0."""
+    return _rms_amplitude(*_require_samples(samples))
+
+
+def _amplitude_dbfs(amplitude):
+    return None if amplitude == 0 else 20 * math.log10(amplitude)
+
+
 def peak_dbfs(samples):
     """Peak level in dBFS (``20 * log10``). Silence returns ``None``, not ``-inf``."""
-    peak = peak_amplitude(samples)
-    if peak == 0:
-        return None
-    return 20 * math.log10(peak)
+    return _amplitude_dbfs(peak_amplitude(samples))
 
 
 def rms_dbfs(samples):
     """RMS level in dBFS (``20 * log10``). Silence returns ``None``, not ``-inf``."""
-    rms = rms_amplitude(samples)
-    if rms == 0:
-        return None
-    return 20 * math.log10(rms)
+    return _amplitude_dbfs(rms_amplitude(samples))
 
+
+def amplitude_levels(samples):
+    """Validate channels once and return peak and RMS in amplitude and dBFS."""
+    channels, nframes = _require_samples(samples)
+    peak = _peak_amplitude(channels, nframes)
+    rms = _rms_amplitude(channels, nframes)
+    return {
+        "peak_amplitude": peak,
+        "rms_amplitude": rms,
+        "peak_dbfs": _amplitude_dbfs(peak),
+        "rms_dbfs": _amplitude_dbfs(rms),
+    }
 
 
 def _is_power_of_two(length):
@@ -1162,13 +1176,7 @@ def main(argv=None):
             }
         elif args.command == "levels":
             wav = read_audio(args.path)
-            samples = wav["samples"]
-            result = {
-                "peak_amplitude": peak_amplitude(samples),
-                "rms_amplitude": rms_amplitude(samples),
-                "peak_dbfs": peak_dbfs(samples),
-                "rms_dbfs": rms_dbfs(samples),
-            }
+            result = amplitude_levels(wav["samples"])
         elif args.command == "spectrum":
             wav = read_audio(args.path)
             samples = wav["samples"]
