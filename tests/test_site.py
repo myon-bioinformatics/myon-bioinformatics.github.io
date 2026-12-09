@@ -308,8 +308,8 @@ def test_tool_route_emoji_are_unique_and_round_trip_without_browser():
     # panel entry is the 🪐 card; repeated decoration is not another route.
     shell = PAGES.load_module('world_shell', 'scripts/world_shell.py')
     world = PAGES._world()
-    world_marks = [ui.emoji_key(label.partition(' ')[0]) for _, label in shell.SPACES.values()]
-    assert len(world_marks) == len(set(world_marks))
+    assert shell._space_index(shell.SPACE_GROUPS) == shell.SPACES
+    assert list(shell.SPACES) == ['world', 'school', 'tokyo', 'london', 'paris', 'osaka', 'nagoya']
     labels_by_href = {place['href']: place['label'] for place in places}
     for route, (spec, label) in shell.SPACES.items():
         if route != 'world':
@@ -3043,7 +3043,23 @@ def test_portfolio_worlds_share_one_engine_and_standalone_stays_self_contained()
     assert 'id="demo-shots"' not in page
     assert 'data-world-nav' not in page and '🧰 道具' not in page
     shell = PAGES.load_module('world_shell', 'scripts/world_shell.py')     # 🛗 🚪 one list of the world's places (SPACES and their specs' floors)
-    tree = shell.places(world)
+    from types import SimpleNamespace
+
+    calls = []
+
+    def read_spec(name):
+        calls.append(('read', name))
+        return world.example_data(name)
+
+    def validate_spec(data):
+        calls.append(('validate', data['id']))
+        return world.world_validate(data)
+
+    tree = shell.places(SimpleNamespace(example_data=read_spec, world_validate=validate_spec))
+    specs = [spec for spec, _, _ in shell.SPACE_GROUPS]
+    assert specs == ['overworld', 'school', 'cities', 'nagoya']
+    assert calls == [(action, spec) for spec in specs for action in ('read', 'validate')]
+    assert len({id(place['floors']) for place in tree}) == len(tree)
     assert [place['route'] for place in tree] == list(shell.SPACES) and [floor['label'] for floor in tree[0]['floors']][-1] == '📷 実空間×仮想'
     assert not any(place['floors'] for place in tree if place['spec'] == 'cities')                        # a city is an area: a floor of the shared map
     for spec in dict.fromkeys(place['spec'] for place in tree):
@@ -3064,6 +3080,47 @@ def test_portfolio_worlds_share_one_engine_and_standalone_stays_self_contained()
         module = world.WORLD_JS + ('\n' + games if games else '')                # a world with no game module adds no empty line
         assert world.world_base_css() in standalone and ui.module_script(module) in standalone
         assert 'worlds/' not in standalone and './vendor/pswb/' not in standalone
+
+
+def test_world_catalog_rejects_duplicates_before_rendering(monkeypatch):
+    """All areas share one identity contract, including public floor routes."""
+    shell = PAGES.load_module('world_shell', 'scripts/world_shell.py')
+    groups = shell.SPACE_GROUPS
+    for extra, message in (
+        ((groups[0],), "duplicate world spec"),
+        ((('other', False, (('world', '🧪 Other'),)),), "duplicate world route"),
+        ((('other', False, (('other', '🏫️ Other'),)),), "duplicate world emoji"),
+        ((('other', False, (('other', '🧪 quiz  school'),)),), "duplicate world name"),
+        ((('other', False, (('other', '🧪 Other'), ('second', '🧩 Second'))),), "invalid world group"),
+        ((('other', True, ()),), "invalid world group"),
+    ):
+        with pytest.raises(ValueError, match=message):
+            shell._space_index(groups + extra)
+    with pytest.raises(ValueError, match="must not be empty"):
+        shell._space_index(())
+
+    # Use a small checked provider to isolate the routing contract, without
+    # rebuilding the world or launching a browser for these negative cases.
+    from types import SimpleNamespace
+
+    for spec, by_floor, areas in groups:
+        monkeypatch.setattr(shell, 'SPACE_GROUPS', ((spec, by_floor, areas),))
+        provider = SimpleNamespace(
+            example_data=lambda name: {'id': name + '-wrong', 'floors': []},
+            world_validate=lambda data: data,
+        )
+        with pytest.raises(ValueError, match="world spec ID mismatch"):
+            shell.places(provider)
+        if by_floor:
+            for floor_ids in (
+                [route for route, _ in areas[:-1]],
+                [route for route, _ in areas] + ['unregistered'],
+            ):
+                provider.example_data = lambda name: {
+                    'id': name, 'floors': [{'id': fid} for fid in floor_ids],
+                }
+                with pytest.raises(ValueError, match="world floor routes do not cover"):
+                    shell.places(provider)
 
 
 def test_each_panel_brings_the_rows_it_declares_to_the_screens_header():
