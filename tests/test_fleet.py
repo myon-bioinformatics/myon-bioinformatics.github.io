@@ -276,3 +276,12 @@ class SharedCLIProviderTests(unittest.TestCase):
             cwd=ROOT, check=True,
         )
         self.assertIn("verify-pswb-assets", result.stdout)
+
+
+def test_page_builder_reads_its_locked_wave_sources(monkeypatch):
+    # 🚚 The page builder names the provider paths it reads; a re-pointed source (follow-main after an upstream move)
+    # fails here, without the flow lab's CI checkouts, so the candidate is not pushed until the consumer moves too.
+    monkeypatch.syspath_prepend(str(ROOT / "scripts"))
+    import project_pages as pages
+    sources, _ = pages._locked_wave_sources(ROOT)
+    assert set(sources) == {"ssislib/__init__.py", "ssislib/wave.py", "ssislib/result_summary.py", "wave_lab.py"}
