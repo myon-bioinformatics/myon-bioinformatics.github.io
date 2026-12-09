@@ -232,9 +232,10 @@ def geometry(structure, *, cutoff=4.0, top=100, max_contacts=100000, distance_bi
             raise ValueError('labels must be a non-empty subset of: ' + ', '.join(CONTACT_LABELS))
     atoms=structure['atoms'];cells=defaultdict(list)
     closest=[];contact_count=listed_count=0;types=Counter();interfaces=Counter();residue_pairs=set()
-    by_residue=defaultdict(list)
+    hydrogens=defaultdict(list)
     for atom in atoms:
-        by_residue[atom.residue_key].append(atom)
+        if atom.element=='H':
+            hydrogens[atom.residue_key].append(atom)
     def distance(a,b): return math.dist((a.x,a.y,a.z),(b.x,b.y,b.z))
     def charged(a):
         if (a.residue=='LYS' and a.name=='NZ') or (a.residue=='ARG' and a.name in ('NE','NH1','NH2')): return 1
@@ -244,8 +245,8 @@ def geometry(structure, *, cutoff=4.0, top=100, max_contacts=100000, distance_bi
         # Deliberately narrow typing: explicit H on N/O, oxygen acceptors only.
         if donor.element not in ('N','O') or acceptor.element!='O': return None
         angles=[]
-        for hydrogen in by_residue[donor.residue_key]:
-            if hydrogen.element!='H' or (hydrogen.altloc and donor.altloc and hydrogen.altloc!=donor.altloc): continue
+        for hydrogen in hydrogens.get(donor.residue_key,()):
+            if hydrogen.altloc and donor.altloc and hydrogen.altloc!=donor.altloc: continue
             if hydrogen.altloc and acceptor.altloc and hydrogen.altloc!=acceptor.altloc: continue
             dh=distance(donor,hydrogen);ha=distance(hydrogen,acceptor)
             if not 0.5<=dh<=1.3 or not 0<ha<=2.5: continue
@@ -268,7 +269,7 @@ def geometry(structure, *, cutoff=4.0, top=100, max_contacts=100000, distance_bi
                 if contact_count>=max_contacts: raise ValueError('contact limit exceeded; narrow cutoff/input')
                 contact_count+=1
                 labels=['geometry-contact']
-                angles=[angle for angle in (hydrogen_angle(a,b),hydrogen_angle(b,a)) if angle is not None] if d<=3.5 else []
+                angles=[angle for angle in (hydrogen_angle(a,b),hydrogen_angle(b,a)) if angle is not None] if hydrogens and d<=3.5 else []
                 if angles: labels.append('hydrogen-bond-candidate')
                 if a.name==b.name=='SG' and a.residue==b.residue=='CYS' and 1.8<=d<=2.3: labels.append('disulfide-candidate')
                 if charged(a)*charged(b)==-1 and d<=4.0: labels.append('salt-bridge-candidate')
