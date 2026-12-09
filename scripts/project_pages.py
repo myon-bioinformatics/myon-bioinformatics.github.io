@@ -2121,6 +2121,75 @@ def _ironmate_frame_csp(page: str) -> str:
                   lambda match: f"{match[0]} {asset_origin}", page)
 
 
+# 💾 What a tool also leaves as a file (its card's ``saves``): rows of the header's 💾 while that tool shows. PySaiyanWeBoo hands a pressed
+# row what the tool shows, read into blocks (``ui-chrome-action``: key, title, saved, blocks). 📃 TXT and 🧮 CSV are those blocks as
+# plain text and as their tables; a tool that offers a CSV of its own (🌡️ heatmap.csv) is that table. 📄 Word and 📊 Excel are
+# Ironmate's to write (``ironlib.page_ooxml.page_file``, vendored), asked in MAKIMONO's Pyodide room, which starts on the first such save.
+SAVES = {'txt': '📃 TXT', 'docx': '📄 Word', 'csv': '🧮 CSV', 'xlsx': '📊 Excel'}
+SAVE_SOURCES = 'tools/save/python.json'   # 🐍 save_sources(): fetched when the room starts
+SAVE_JS = r"""import {pythonRoom} from "./vendor/pswb/js/async-task.js";
+const cfg = JSON.parse(document.querySelector("#save-config").textContent);
+const said = text => { const out = document.querySelector(".ui-chrome [data-save-said]"), menu = out?.closest("details");
+  if (out) { out.textContent = text; menu.open = true; } };   // 💾 stays open on what happened: a room takes a moment to start
+const named = (title, kind) => ((title || "").replace(/[\\/:*?"<>|\u0000-\u001f\s]+/g, " ").trim().slice(0, 80).trim() || "page") + "." + kind;
+const keep = (name, blob) => { const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000); said("💾 " + name); };
+const text = blocks => blocks.map(b => b.kind === "table" ? b.rows.map(row => row.join("\t")).join("\n") : b.kind === "rule" ? "――――"
+  : b.kind === "item" ? "  ".repeat(b.depth) + b.mark + " " + b.text : b.text).join("\n\n") + "\n";
+const cell = value => /[",\r\n]/.test(value) ? '"' + value.replaceAll('"', '""') + '"' : value;
+const sheet = rows => rows.map(row => row.map(cell).join(",")).join("\r\n") + "\r\n";
+const rowsOf = csv => { const rows = [[""]]; let quoted = false;                     // RFC 4180, as a spreadsheet writes it
+  for (let i = 0; i < csv.length; i++) { const c = csv[i], row = rows[rows.length - 1];
+    if (quoted) { if (c !== '"') row[row.length - 1] += c; else if (csv[i + 1] === '"') { row[row.length - 1] += '"'; i++; } else quoted = false; }
+    else if (c === '"') quoted = true; else if (c === ",") row.push(""); else if (c === "\n") rows.push([""]); else if (c !== "\r") row[row.length - 1] += c; }
+  if (rows[rows.length - 1].join("") === "") rows.pop(); return rows; };
+let room;
+const office = async (kind, blocks, title, saved) => {                               // 🐍 Ironmate writes Office XML; nothing here does
+  room ??= pythonRoom({runtime: cfg.pyodide, sources: new URL(cfg.sources, location.href).href, module: "makimono_pyodide"});
+  if (!room.ready) { said("⏳ 🐍"); await room.boot(); }
+  const made = JSON.parse(await room.call("invoke_json", ["ironlib.page_ooxml", "page_file", JSON.stringify({args: [kind, blocks, title, saved]})]));
+  return new Blob([Uint8Array.from(atob(made.base64), c => c.charCodeAt(0))], {type: made.type}); };
+async function answer(event) {
+  const d = event.detail || {}, scope = event.target, frame = scope.defaultView?.frameElement;
+  const view = (frame || scope).closest?.("[data-ui-view]")?.id;
+  if (!cfg.saves[view]?.includes(d.key) || !Array.isArray(d.blocks)) return;         // only a row this screen gave that tool
+  const name = named(document.querySelector("#" + CSS.escape(view))?.dataset.title?.replace(/^\S+\s+/, "") || d.title, d.key);
+  try {
+    const own = scope.querySelector('a[download$=".csv"][href]');                    // 🧮 a tool's own CSV is its table
+    const table = "csv,xlsx".includes(d.key) && own ? await (await (scope.defaultView || window).fetch(own.href)).text() : null;
+    if (d.key === "txt") keep(name, new Blob([text(d.blocks)], {type: "text/plain;charset=utf-8"}));
+    else if (d.key === "csv") keep(name, new Blob([table ?? d.blocks.filter(b => b.kind === "table").map(b => sheet(b.rows)).join("\r\n")], {type: "text/csv;charset=utf-8"}));
+    else keep(name, await office(d.key, table === null ? d.blocks : [{kind: "table", rows: rowsOf(table)}], name.slice(0, -d.key.length - 1), d.saved));
+  } catch (error) { said("⚠️ " + String(error?.message ?? error).trim().split("\n").pop()); }
+}
+const heard = new WeakSet(), hear = target => { if (target && !heard.has(target)) { heard.add(target); target.addEventListener("ui-chrome-action", answer); } };
+hear(document);                                                                      // a view on the screen: its event comes up to here
+const framed = frame => { try { hear(frame.contentDocument); } catch {} };           // a framed view hears its own: listen inside it
+document.querySelectorAll("iframe.ui-view-frame").forEach(framed);
+document.addEventListener("load", event => { if (event.target.matches?.("iframe.ui-view-frame")) framed(event.target); }, true);
+"""
+
+
+def save_sources(root: Path = ROOT) -> dict[str, str]:
+    """🐍 What the 💾 room loads (``tools/save/python.json``): MAKIMONO's room module and Ironmate's page writer with the workbook
+    writer it calls, each as vendored. The slide writer is not here: no tool of this screen saves a deck through it."""
+    from importlib.resources import files
+    return {'makimono_pyodide.py': files('pswlib').joinpath('makimono_pyodide.py').read_text(encoding='utf-8'),
+            **{f'ironlib/{name}.py': (root / 'vendor/ironlib' / f'{name}.py').read_text(encoding='utf-8')
+               for name in ('page_ooxml', 'xlsx_ooxml', 'xlsx_spec', 'xml_structure')}}
+
+
+def save_rows(ui, documents: dict[str, str]) -> tuple[dict[str, str], dict[str, list[str]]]:
+    """💾 ``documents`` (view → its document) with each tool's ``saves`` declared as rows of 💾 (what the screen's header reads; a view's
+    own declaration is kept), and view → the keys this screen answers. A tool that is not on the screen (⏸) declares nothing."""
+    saves = {tool['id']: list(tool['saves']) for tool in _front_module().portal_tools() if tool.get('saves') and tool['id'] in documents}
+    for view, keys in saves.items():
+        own = ui.chrome_rows_of(documents[view])
+        rows = [{'label': SAVES[key], 'key': key} for key in keys if key not in {row.get('key') for row in own.get('save', [])}]
+        documents = {**documents, view: ui.chrome_rows_script({**own, 'save': [*own.get('save', []), *rows]})}
+    return documents, saves
+
+
 def render_shell(ui, panels: dict[str, tuple[bytes | None, str | None]], samples: frozenset = frozenset()) -> bytes:
     """🧰 tools/index.html: the screen every tool is a view of (``#gif``, ``#maps``, …; 🏠 ``#home`` lists them), built with
     PySaiyanWeBoo's ``views`` (``component_parts("views", …)``). ``panels`` maps the path a tool's document was built for to
@@ -2152,6 +2221,11 @@ def render_shell(ui, panels: dict[str, tuple[bytes | None, str | None]], samples
     page = page.replace('<html lang="en">', '<html lang="ja">', 1).replace('<head>', f'<head><meta name="description" content="{description}">', 1).replace('<style>', f'<link rel="stylesheet" href="{sheet}"><style>', 1)
     page = ui.add_part(page, {'js': screen['js']})                         # a module: it binds once the views below are parsed
     hosted = {ui.view_name(view['source'], SHELL_PAGE): view['document'] for view in views if view['document']}   # ⚙️ ⋯ what each view declares (Ironmate's 📋 💻)
+    hosted, saves = save_rows(ui, hosted)                                  # 💾 a tool's own formats join the header's 💾 while it shows
+    if saves:                                                              # what answers them listens from the start; it looks for the header only when a row is pressed
+        config = json.dumps({'saves': saves, 'pyodide': _chat().RUNTIME['pyodide'], 'sources': posixpath.relpath(SAVE_SOURCES, posixpath.dirname(SHELL_PAGE))},
+                            ensure_ascii=False).replace('<', '\\u003c')
+        page = ui.add_part(page, {'html': f'<script type="application/json" id="save-config">{config}</script>', 'js': SAVE_JS})
     page = add_site_chrome(page, SHELL_PAGE, chat_tool(), views=hosted, samples=samples).replace(mark, screen['html'], 1)   # 💬 the one emoji of its own: 🚪 lists every place
     page = chat_script(ui, page)                                           # after the chrome's module: the chat is bound to its box
     icons = {'icon': '../assets/brand/favicon-32x32.png', 'touch_icon': '../assets/brand/myon-profile-icon.png'}   # 📱 the home-screen shortcut
@@ -2200,6 +2274,7 @@ def build(output: Path, root: Path = ROOT) -> None:
         payload[music.PLAYER] = music.audition_js(_chat().RUNTIME['pyodide']).encode()
         payload['tools/listen/python.json'] = json.dumps(music.python_sources(root), ensure_ascii=False).encode()
     payload[SHELL_PAGE] = render_shell(ui, panels, samples)
+    payload[SAVE_SOURCES] = json.dumps(save_sources(root), ensure_ascii=False).encode()   # 🐍 beside the screen: fetched on the first 📄 📊
     for name, data in payload.items():
         path = output / name
         path.parent.mkdir(parents=True, exist_ok=True)
