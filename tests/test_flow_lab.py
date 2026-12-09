@@ -97,6 +97,30 @@ def test_declared_bank_labels_and_actual_flow_are_independent(lab):
     assert node_trace(same)["ids"] == node_trace(initial)["ids"]
     assert node_trace(same)["text"].count("メガバンクA") == 2
     lab.view(2)
+    # Change the declared tank IRIs, including all known link references,
+    # without changing their labels, order, rates or initial quantities.
+    # This is a domain-specific fixture, not a generic mutation engine.
+    for renamed in (
+        {"central": "source_01"},
+        {"central": "source_01", "a": "bank_alpha", "b": "bank_beta", "c": "bank_gamma"},
+    ):
+        text = BANK_TTL
+        for old, new in renamed.items():
+            text = re.sub(r"\bt:" + re.escape(old) + r"\b", "t:" + new, text)
+        assert text != BANK_TTL
+        renamed_start = json.loads(lab.load(text))
+        expected_ids = [renamed.get(name, name) for name in node_trace(initial)["ids"]]
+        assert node_trace(renamed_start)["ids"] == expected_ids
+        assert node_trace(renamed_start)["text"] == BANK_LABELS
+        assert node_trace(renamed_start)["customdata"] == node_trace(initial)["customdata"]
+        assert edge_colors(renamed_start) == edge_colors(initial)
+        renamed_step = json.loads(lab.tick())
+        assert node_trace(renamed_step)["customdata"] == node_trace(moved)["customdata"]
+        assert edge_colors(renamed_step) == edge_colors(moved)
+        assert renamed_step["status"] == moved["status"]
+        assert [row[1] for row in renamed_step["items"]] == BANK_LABELS
+        chosen = expected_ids[1]
+        assert f"メガバンクA · {chosen}" in json.loads(lab.view(2, chosen))["details"]
 
 
 def test_the_bench_keeps_every_drop(lab):

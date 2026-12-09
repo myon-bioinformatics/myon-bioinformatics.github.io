@@ -679,6 +679,20 @@ def test_molecule_viewer_loads_3dmol_on_demand_and_turns_the_atoms(molecule_chro
         # Stop the verified rotation before the independent geometry/selection checks.
         page.locator("#molecule-spin").click()
         expect(page.locator("#molecule-spin")).to_have_attribute("aria-pressed", "false")
+        deposited_details = page.locator("#molecule-deposited")
+        deposited = page.locator("#molecule-deposited-list li")
+        expect(deposited_details).to_be_visible(timeout=180000)
+        expect(deposited_details).not_to_have_attribute("open", "")
+        expect(page.locator("#molecule-deposited-count")).to_have_text("登録された接続注釈（全文） · 1 件")
+        expect(deposited).to_have_count(1)
+        expect(deposited.first).to_be_hidden()
+        deposited_details.locator("summary").evaluate("el => el.scrollIntoView({block: 'center'})")
+        deposited_details.locator("summary").click()
+        expect(deposited.first).to_be_visible()
+        expect(deposited.first).to_contain_text("SSBOND")
+        expect(deposited.first).to_contain_text("CYS B    2")
+        # Input-declared SSBOND is never relabeled as verified chemistry.
+        expect(page.locator("#molecule-official-source")).to_contain_text("公式登録由来とは未確認")
         measured = page.locator("#molecule-measured")
         page.evaluate("""() => {
           window.moleculeInvocations = [];
@@ -700,16 +714,9 @@ def test_molecule_viewer_loads_3dmol_on_demand_and_turns_the_atoms(molecule_chro
         page.locator("#molecule-measure").click()
         expect(measured).to_contain_text("📏 2 接触（≤ 4 Å）", timeout=180000)
         assert page.evaluate("window.moleculeInvocations") == ["structure_analysis"]
-        assert page.evaluate("window.moleculeOptions[0].include_connections") is True
+        assert page.evaluate("window.moleculeOptions[0].include_connections") is None
         expect(page.locator("#molecule-source-elements")).to_contain_text("SSIS 原本 · 3 原子")
         expect(page.locator("#molecule-source-elements")).to_contain_text("C 1（33.33%）")
-        deposited = page.locator("#molecule-deposited-list li")
-        expect(page.locator("#molecule-deposited-count")).to_contain_text("1 件（全件・省略なし）")
-        expect(deposited).to_have_count(1)
-        expect(deposited.first).to_contain_text("SSBOND")
-        expect(deposited.first).to_contain_text("CYS B    2")
-        # Input-declared SSBOND is never relabeled as verified chemistry.
-        expect(page.locator("#molecule-official-source")).to_contain_text("公式登録由来とは未確認")
         expect(measured).to_contain_text("🤝 A–B 1 · 🔗 1 本")
         view, links = page.locator("#molecule-view"), page.locator("#molecule-links")
         expect(view).to_have_attribute("data-links", "1")                  # 🔗 SSIS's candidate, dashed in 3Dmol
@@ -813,10 +820,52 @@ def test_molecule_viewer_loads_3dmol_on_demand_and_turns_the_atoms(molecule_chro
             page.locator("#molecule-measure").click()
             expect(measured).to_contain_text("🤝 A–B 1 · 🔗 1 本")
             expect(figures).to_have_count(2)
+        # Fault the real Pyodide worker while an explicit SSIS request is pending.
+        page.locator("#molecule-file").set_input_files(files=[
+            {"name": "recover.pdb", "mimeType": "chemical/x-pdb", "buffer": pdb},
+        ])
+        expect(status).to_contain_text("recover.pdb")
+        expect(page.locator("#molecule-deposited-count")).to_have_text("登録された接続注釈（全文） · 1 件")
+        expect(figures).to_have_count(0)
+        assert len(page.workers) == 1
+        failed_worker = page.workers[0]
+        page.evaluate("""() => {
+          const post = Worker.prototype.postMessage;
+          window.moleculeRecoveryCalls = [];
+          Worker.prototype.postMessage = function(message, ...args) {
+            if (message[1] === 'invoke_json' && message[2][0] === 'ssislib.structure_tools'
+                && message[2][1] === 'structure_analysis') {
+              window.moleculeRecoveryCalls.push(this);
+              if (window.moleculeRecoveryCalls.length === 1) return;
+            }
+            return post.call(this, message, ...args);
+          };
+        }""")
+        measure = page.locator("#molecule-measure")
+        measure.click()
+        page.wait_for_function("window.moleculeRecoveryCalls.length === 1")
+        expect(measure).to_be_disabled()
+        fault = "EXPECTED_MOLECULE_WORKER_FAULT"
+        failed_worker.evaluate("(message) => { setTimeout(() => { throw Error(message); }, 100); }", fault)
+        expect(measured).to_contain_text(fault, timeout=30000)
+        expect(measure).to_be_enabled()
+        expect(figures).to_have_count(0)
+        assert page.evaluate("window.moleculeRecoveryCalls.length === 1")
+        assert failed_worker not in page.workers
+        measure.click()
+        expect(measured).to_contain_text("📏 2 接触（≤ 4 Å）", timeout=180000)
+        expect(figures).to_have_count(2)
+        expect(page.locator("#molecule-source-elements")).to_contain_text("SSIS 原本 · 3 原子")
+        assert page.evaluate("""window.moleculeRecoveryCalls.length === 2 &&
+                               window.moleculeRecoveryCalls[0] !== window.moleculeRecoveryCalls[1]""")
+        assert len(page.workers) == 1 and failed_worker not in page.workers
+        errors[:] = [error for error in errors if fault not in error]
+
         page.locator("#molecule-file").set_input_files(files=[{"name": "two.xyz", "mimeType": "text/plain",
                                                                "buffer": b"2\nCO\nC 0 0 0\nO 1.13 0 0\n"}])
         expect(status).to_have_text("⚛️ two.xyz · 2 原子 · 🧬 1 鎖")
         expect(page.locator("#molecule-source-elements")).to_have_text("")
+        expect(page.locator("#molecule-deposited")).to_be_hidden()
         expect(relations).to_be_hidden()
         expect(rows).to_have_count(0)
         expect(elements).to_have_count(2)
@@ -862,7 +911,7 @@ def test_molecule_viewer_loads_3dmol_on_demand_and_turns_the_atoms(molecule_chro
         expect(view).to_have_attribute("data-links", "3")
         expect(page.locator("#molecule-candidate-list li")).to_have_count(3)
         expect(page.locator("#molecule-other-contact-list li")).to_have_count(0)
-        expect(page.locator("#molecule-deposited-count")).to_contain_text("原本に接続注釈の記録なし")
+        expect(page.locator("#molecule-deposited-count")).to_have_text("登録された接続注釈（全文） · 0 件")
         expect(figures).to_have_count(2)
         for key, title, color in (
                 ("phosphate-contact-candidate", "⚡ リン酸基", "#0e7490"),
@@ -984,8 +1033,8 @@ def test_tone_composer_preserves_note_gates_rests_and_audio_clock():
           audioTiming.pluck.getFloatTimeDomainData(signal);
           return signal.some(sample => Math.abs(sample) > 0.001);
         }"""
-        recordings = lambda folder: sorted(url.rsplit("/", 1)[1] for url in page.evaluate(   # noqa: E731
-            "performance.getEntriesByType('resource').map(e => e.name)") if f"/vendor/{folder}/" in url)
+        recordings = lambda folder: sorted({url.rsplit("/", 1)[1] for url in page.evaluate(   # noqa: E731
+            "performance.getEntriesByType('resource').map(e => e.name)") if f"/vendor/{folder}/" in url})   # each file once, however often it played
         voice.first.select_option("guitar")
         play.click()
         expect(status).to_have_text("2音を再生します。")
@@ -1001,6 +1050,16 @@ def test_tone_composer_preserves_note_gates_rests_and_audio_clock():
         voice.first.select_option("sine")
         text.nth(2).fill("C2 F♯2 D2")
         text.nth(3).fill("null🎵 C4♩")
+        loops = editor.locator("[data-track-loop]")
+        assert [loops.nth(index).is_checked() for index in range(4)] == [False, False, True, False]   # 🔁 the rhythm loops to start with
+        page.evaluate("audioTiming.calls = []; audioTiming.plucks = []")
+        play.click()
+        # 🔁 the rhythm (three eighths) goes round twice, to the end of the longest track that does not loop (1.5 s)
+        expect(status).to_have_text("9音を再生します。")
+        assert [pluck["note"] for pluck in page.evaluate("audioTiming.plucks")] == ["C2", "F#2", "D2"] * 2 + ["C4"]
+        assert timeline.locator("[data-track=track-1] .ui-media-clip").count() == 6
+        editor.locator("#song-stop").click()
+        loops.nth(2).uncheck()
         page.evaluate("audioTiming.calls = []; audioTiming.plucks = []")
         play.click()
         expect(status).to_have_text("6音を再生します。")
@@ -1100,8 +1159,10 @@ def test_tone_composer_preserves_note_gates_rests_and_audio_clock():
         assert "<fifths>-2</fifths>" in score and "<transpose><chromatic>2</chromatic></transpose>" in score
         assert '<miscellaneous-field name="text">A = I</miscellaneous-field><miscellaneous-field name="chords">yes</miscellaneous-field>' in score
         assert "<instrument-name>drums</instrument-name>" in score and "<step>A</step><alter>1</alter><octave>4</octave>" in score   # I, as typed (A♯4)
+        assert '<miscellaneous-field name="loop">yes</miscellaneous-field>' not in score
         editor.locator("[data-track-transpose]").nth(1).fill("0")
         editor.locator("[data-track-chords]").nth(1).uncheck()
+        editor.locator("[data-track-loop]").nth(1).check()
         editor.locator("#song-key").select_option("C")
         editor.locator("#song-order").fill("?")
         text.nth(1).fill("")
@@ -1111,6 +1172,23 @@ def test_tone_composer_preserves_note_gates_rests_and_audio_clock():
         assert [text.nth(index).input_value() for index in range(4)] == ["C4", "A = I", "", ""]
         assert (editor.locator("#song-key").input_value(), editor.locator("#song-order").input_value(), voice.nth(1).input_value()) == ("B♭", "A", "sine")
         assert editor.locator("[data-track-transpose]").nth(1).input_value() == "2" and editor.locator("[data-track-chords]").nth(1).is_checked()
+        assert not editor.locator("[data-track-loop]").nth(1).is_checked()                     # as it was saved: not looping
+        # 🔁 a looping track is written out to the song's end, and opens looping
+        text.nth(2).fill("C2♩")
+        voice.nth(2).select_option("drums")
+        editor.locator("[data-track-loop]").nth(2).check()
+        with page.expect_download() as looped:
+            editor.locator("#song-save").click()
+        expect(status).to_have_text("💾 song.musicxml")
+        looping = Path(looped.value.path()).read_text(encoding="utf-8")
+        assert looping.count('<miscellaneous-field name="loop">yes</miscellaneous-field>') == 1
+        assert looping.split('<part id="P3">')[1].split("</part>")[0].count("<step>C</step><octave>2</octave>") == 2   # the chord track is three eighths long: C2♩ twice reaches its end
+        editor.locator("[data-track-loop]").nth(2).uncheck()
+        editor.locator("#song-open").set_input_files(looped.value.path())
+        expect(status).to_contain_text("（4 / 4 トラック）")
+        assert editor.locator("[data-track-loop]").nth(2).is_checked() and text.nth(2).input_value() == "C2♩"
+        editor.locator("[data-track-loop]").nth(2).uncheck()
+        text.nth(2).fill("")
         editor.locator("#song-open").set_input_files({"name": "broken.musicxml", "mimeType": "text/xml", "buffer": b"<score-partwise>"})
         expect(status).to_contain_text("開けません: invalid XML")
         editor.locator("[data-track-transpose]").nth(1).fill("0")
