@@ -1,6 +1,6 @@
 """Scientific sampled-signal processing: PCM WAV / AIFF, levels, fft, magnitude_spectrum,
 stft, dominant_frequency, fundamental_frequency (pitch), resample (transposition), note names ⇄ MIDI ⇄ Hz,
-note_plan / chord_plan (typed notes and chord degrees as a timed, pitched score), lowpass, highpass, bandpass and
+note_plan (typed notes, rests, degrees and chords as a timed, pitched score), lowpass, highpass, bandpass and
 silence detection.
 
 Transferred from SakAnalytics a7ed28d5b632de62377c6b9a951ca1c80b79bcf1 (MIT). Channel × frame;
@@ -739,72 +739,85 @@ def _tempo(bpm):
     return bpm
 
 
-def note_plan(text, bpm=120, note_unit=8):
-    """A melody typed as note names, as a timed score: ``[{note, midi, start_us, duration_us}]``.
+def note_plan(text, bpm=120, note_unit=8, key="C", transpose=0, chords=False):
+    """A track typed as tokens, as a timed score: ``[{note, midi, start_us, duration_us}]``; a rest has ``note`` None.
 
-    ``text`` holds 1…256 note names (see :func:`note_number`) separated by spaces or commas, at most 8192 characters;
-    each lasts one ``note_unit``-th note (4 or 8) at ``bpm`` (30…300), in integer microseconds, back to back. ``note``
-    is spelled ``A4`` / ``C#4`` / ``Eb4``, as typed but for the letter's case and ``♯`` ``♭``.
+    ``text`` holds tokens separated by spaces or commas (at most 8192 characters), or is a list of such texts: a song's
+    parts in order, whose entries then carry ``part`` (the index). 1…256 tokens in all. A token is a pitch, then
+    optionally ``/`` and its note value (1, 2, 4, 8 or 16: a whole … a sixteenth note; ``note_unit`` when left out):
+
+    - ``-`` is a rest;
+    - a degree of the major ``key`` (a key name of :func:`note_number`: ``C``, ``B♭``, ``F#`` …): a roman numeral
+      ``I``…``VII`` (major) or ``i``…``vii`` (minor), then optionally ``dim`` / ``°`` and ``7``, from middle C upward;
+    - typed directly: a note name with its octave (``C4``, ``D♭4``), or with ``chords`` a chord name: a key name,
+      then optionally ``m`` or ``dim`` / ``°`` and ``7`` (``C``, ``Am``, ``G7`` — the dominant seventh, not a G in octave 7).
+
+    A degree sounds its root; with ``chords`` every chord's tones sound one after another, each for the note value.
+    ``transpose`` moves the whole track by −24…24 semitones. Times are integer microseconds at ``bpm`` (30…300), each
+    rounded from the absolute position (not accumulated); a note ends exactly where the next one starts. ``note`` is spelled as typed but for the letter's
+    case and ``♯`` ``♭`` (``A4`` / ``C#4`` / ``Eb4``); a moved or derived one is spelled with sharps.
     """
     import re
     _tempo(bpm)
-    if type(note_unit) is not int or note_unit not in (4, 8):
-        raise ValueError("note_unit must be 4 or 8")
-    if not isinstance(text, str) or len(text) > 8192:
-        raise ValueError("notes must be at most 8192 characters")
-    names = [token for token in re.split(r"[ \t\r\n\f\v,]+", text) if token]
-    if not 1 <= len(names) <= 256:
-        raise ValueError("provide 1..256 notes")
-    duration = (240_000_000 + bpm * note_unit // 2) // (bpm * note_unit)
-    plan = []
-    for index, name in enumerate(names):
-        if name[-1:] not in "0123456789":
-            raise ValueError(f"invalid note: {name}")
-        plan.append({"note": name[0].upper() + name[1:].replace("♯", "#").replace("♭", "b"), "midi": note_number(name),
-                     "start_us": index * duration, "duration_us": duration})
-    return plan
-
-
-def chord_plan(parts, key, bpm):
-    """Chords named by degree, arpeggiated in a major key: ``{notes: [{note, start_us, duration_us}], starts_us}``.
-
-    ``parts`` is ``[{"chords": [...]}, ...]`` (other keys are ignored; 1…32 chords in all); a chord is a roman numeral ``I``…``VII``
-    (major) or ``i``…``vii`` (minor), then optionally ``dim`` / ``°`` and ``7``. ``key`` is a key name
-    (:func:`note_number`: ``C``, ``B♭``, ``F#`` …) and the chords sound from middle C upward. One chord tone lasts
-    an eighth note at ``bpm`` (30…300), played for 85 % of it. ``note`` is the frequency in Hz; times are integer
-    microseconds, rounded from the absolute beat index (not accumulated); ``starts_us`` is where each part begins.
-    """
-    import re
+    if type(note_unit) is not int or note_unit not in (1, 2, 4, 8, 16):
+        raise ValueError("note_unit must be 1, 2, 4, 8 or 16")
+    if type(transpose) is not int or not -24 <= transpose <= 24:
+        raise ValueError("transpose must be an integer from -24 to 24")
     try:
         if not isinstance(key, str) or key[-1:] in "0123456789":
             raise ValueError
         tonic = note_number(key)
     except ValueError:
         raise ValueError(f"invalid key: {key}") from None
-    _tempo(bpm)
-    if not 1 <= sum(len(part["chords"]) for part in parts) <= 32:
-        raise ValueError("provide 1..32 chords")
+    texts = [text] if isinstance(text, str) else text
+    if not isinstance(texts, list) or not all(isinstance(part, str) for part in texts) or sum(map(len, texts)) > 8192:
+        raise ValueError("notes must be at most 8192 characters")
+    parts = [[token for token in re.split(r"[ \t\r\n\f\v,]+", part) if token] for part in texts]
+    if not 1 <= sum(map(len, parts)) <= 256:
+        raise ValueError("provide 1..256 notes")
     scale, degrees = (0, 2, 4, 5, 7, 9, 11), ("I", "II", "III", "IV", "V", "VI", "VII")
-    notes, starts_us = [], []
-    duration_us = (25_500_000 + bpm // 2) // bpm
+    names = ("C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B")
+    plan, ticks = [], 0                                       # a tick is a sixteenth note
 
-    def start_us(index):
-        return (index * 30_000_000 + bpm // 2) // bpm
-    for part in parts:
-        starts_us.append(start_us(len(notes)))
-        for chord in part["chords"]:
-            match = re.fullmatch(r"([IViv]+)(dim|°)?(7)?", chord) if isinstance(chord, str) else None
-            roman = match[1] if match else ""
-            if roman.upper() not in degrees or roman not in (roman.upper(), roman.lower()):
-                raise ValueError(f"unsupported chord: {chord}")
-            diminished = bool(match[2])
-            intervals = [0, 3 if diminished or roman == roman.lower() else 4, 6 if diminished else 7]
-            if match[3]:
-                intervals.append(9 if diminished else 10)
-            for semitones in intervals:
-                midi = 60 + tonic + scale[degrees.index(roman.upper())] + semitones
-                notes.append({"note": note_frequency(midi), "start_us": start_us(len(notes)), "duration_us": duration_us})
-    return {"notes": notes, "starts_us": starts_us}
+    def at(tick):                                             # its time, rounded from the absolute position
+        return (tick * 15_000_000 + bpm // 2) // bpm
+
+    for index, tokens in enumerate(parts):
+        for token in tokens:
+            pitch_text, slash, value = token.partition("/")
+            if slash and value not in ("1", "2", "4", "8", "16"):
+                raise ValueError(f"invalid note value: {token}")
+            length = 16 // (int(value) if slash else note_unit)
+            degree = re.fullmatch(r"([IViv]+)(dim|°)?(7)?", pitch_text)
+            chord = re.fullmatch(r"([A-G][#b♯♭]?)(m|dim|°)?(7)?", pitch_text) if chords else None
+            spelled = None
+            if pitch_text == "-":
+                tones = [None]
+            elif degree and degree[1].upper() in degrees and degree[1] in (degree[1].upper(), degree[1].lower()):
+                root, minor = 60 + tonic + scale[degrees.index(degree[1].upper())], degree[1] == degree[1].lower()
+            elif chord:
+                root, minor, degree = 60 + note_number(chord[1]), chord[2] == "m", chord
+            elif chords:
+                raise ValueError(f"unsupported chord: {token}")
+            else:
+                if pitch_text[-1:] not in "0123456789":
+                    raise ValueError(f"invalid note: {token}")
+                tones, degree = [note_number(pitch_text)], None
+                spelled = pitch_text[0].upper() + pitch_text[1:].replace("♯", "#").replace("♭", "b")
+            if pitch_text != "-" and degree:
+                diminished = degree[2] in ("dim", "°")
+                tones = [root, root + (3 if diminished or minor else 4), root + (6 if diminished else 7),
+                         *([root + (9 if diminished else 10)] if degree[3] else [])] if chords else [root]
+            for midi in tones:
+                if midi is not None and not 0 <= midi + transpose <= 127:
+                    raise ValueError(f"note outside MIDI 0..127: {token}")
+                moved = None if midi is None else midi + transpose
+                plan.append({"note": None if midi is None else spelled if spelled and not transpose
+                             else names[moved % 12] + str(moved // 12 - 1), "midi": moved,
+                             "start_us": at(ticks), "duration_us": at(ticks + length) - at(ticks),
+                             **({} if isinstance(text, str) else {"part": index})})
+                ticks += length
+    return plan
 
 
 def resample(samples, ratio):

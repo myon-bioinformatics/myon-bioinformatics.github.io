@@ -581,24 +581,26 @@ def test_tone_composer_and_listening_share_one_scrollable_view(playwright, width
                 if request.url.endswith("/tone-studio.min.js") else None)
         page.goto(f"{origin}/tools/#{entry}")
         editor = page.locator("#listen [data-music-editor]")
-        melody = editor.get_by_role("button", name="メロディを再生")
-        expect(melody).to_be_in_viewport()
+        melody, tracks = editor.locator("#song-play"), editor.locator("[data-track-text]")
+        expect(editor.locator("#song-key")).to_be_in_viewport()
+        expect(tracks).to_have_count(4)                              # 🎵 🎶 🥁 💿
         expect(page.locator("iframe:visible")).to_have_count(0)
         assert not tone_requests
-        editor.locator("#song-notes").fill("A4 C5 E5")
+        for index, text in enumerate(("A4 C5 E5", "", "", "")):      # one track sounds; an empty one is silent
+            tracks.nth(index).fill(text)
         melody.click()
         expect(editor.get_by_role("status")).to_have_text("3音を再生します。", timeout=180000)   # 🐍 the first press may boot Pyodide
         editor.locator("#song-stop").click()
         expect(editor.get_by_role("status")).to_have_text("停止しました。")
         assert len(tone_requests) == 1
 
-        editor.locator("#song-notes").fill("H4")
+        tracks.first.fill("H4")
         melody.click()
-        expect(editor.get_by_role("status")).to_contain_text("音名を確認")
+        expect(editor.get_by_role("status")).to_have_text("入力を確認してください。🎵 メロディ: invalid note: H4")
         summary = page.locator("[data-listen-preview] > summary")
         summary.click()
         last_clip = page.locator("[data-clip] [data-play]").last
-        for control in (last_clip, summary, editor.locator("#song-play"), melody):
+        for control in (last_clip, summary, editor.locator("#song-save"), editor.locator('#song-keys [data-token="vii"]'), melody):
             control.evaluate("el => el.scrollIntoView({block: 'center'})")
             control.click(trial=True)
             assert page.evaluate("document.documentElement.scrollWidth === document.documentElement.clientWidth")
@@ -608,7 +610,8 @@ def test_tone_composer_and_listening_share_one_scrollable_view(playwright, width
         expect(melody).to_be_visible()
         expect(last_clip).to_be_hidden()
         page.reload()
-        expect(editor.locator("#song-notes")).to_have_value("H4")
+        expect(tracks.first).to_have_value("H4")
+        expect(tracks.nth(2)).to_have_value("")                      # the drafts keep every track
     finally:
         browser.close()
 
@@ -852,7 +855,7 @@ def test_tone_composer_preserves_note_gates_rests_and_audio_clock():
     def exercise(page, url):
         page.goto(url)
         editor = page.locator("#listen [data-music-editor]")
-        expect(editor.locator("#song-melody")).to_be_enabled()
+        expect(editor.locator("#song-play")).to_be_enabled()
         page.evaluate("""async () => {
           const tone = await import('/tools/vendor/tone-studio.min.js');
           const observed = window.audioTiming = {calls: [], positions: [], reports: [], samples: []};
@@ -875,31 +878,40 @@ def test_tone_composer_preserves_note_gates_rests_and_audio_clock():
             return voice;
           };
         }""")
-        editor.locator("#song-notes").fill("A4 C5")
-        editor.locator("#song-unit").select_option("8")
+        text, voice = editor.locator("[data-track-text]"), editor.locator("[data-track-voice]")
+        play, status, download = editor.locator("#song-play"), editor.locator("#song-status"), None
+
+        def only(index, typed, sound="sine"):
+            """One track sounds: its text and voice; the other tracks are emptied."""
+            for other in range(4):
+                text.nth(other).fill(typed if other == index else "")
+            voice.nth(index).select_option(sound)
+
+        expect(voice.first).to_be_visible()
+        only(0, "A4 C5")
         editor.locator("#song-bpm").fill("120")
-        editor.locator("#song-melody").click()
-        expect(editor.locator("#song-status")).to_have_text("2音を再生します。", timeout=180000)   # 🐍 the first press may boot Pyodide
+        play.click()
+        expect(status).to_have_text("2音を再生します。", timeout=180000)   # 🐍 the first press may boot Pyodide
         melody = page.evaluate("audioTiming.calls")
         assert [call["duration"] for call in melody] == [0.25, 0.25]
         assert melody[1]["time"] - melody[0]["time"] == pytest.approx(0.25)
         timeline = editor.locator("[data-ui-media-timeline]")
         expect(timeline).to_have_attribute("data-duration-us", "500000")
-        assert timeline.locator("[data-track=audio] .ui-media-clip").evaluate_all(
+        assert timeline.locator("[data-track=track-0] .ui-media-clip").evaluate_all(
             "nodes => nodes.map(n => [n.textContent, n.dataset.startUs, n.dataset.durationUs])") == [
                 ["A4", "0", "250000"], ["C5", "250000", "250000"]]
-        assert timeline.locator("[data-track=audio] .ui-media-lane").evaluate("el => getComputedStyle(el).position") == "relative"
+        assert timeline.locator("[data-track=track-0] .ui-media-lane").evaluate("el => getComputedStyle(el).position") == "relative"
         editor.locator("#song-stop").click()
         expect(timeline).to_have_attribute("data-position-us", "0")
 
-        # 🎛 MAKIMONO's registered voices (the receipt's list): 🎸 guitar plays the same notes on its Sampler of the OSS
-        # recordings beside the module (loaded before the first note), and sounds.
-        voice = editor.locator("#song-voice")
-        expect(voice).to_be_visible()
-        offered = voice.locator("option").evaluate_all("nodes => nodes.map(n => [n.value, n.textContent])")
+        # 🎛 MAKIMONO's registered voices (the receipt's list) on every track, each starting on its own: 🎸 guitar plays the
+        # same notes on its Sampler of the OSS recordings beside the module (loaded before the first note), and sounds.
+        offered = voice.first.locator("option").evaluate_all("nodes => nodes.map(n => [n.value, n.textContent])")
         assert offered[:5] == [["sine", "〰️ sine"], ["triangle", "🔺 triangle"], ["square", "🟥 square"],
                                ["sawtooth", "🪚 sawtooth"], ["guitar", "🎸 guitar"]]
-        assert ["piano", "🎹 piano"] in offered and len(offered) >= 18      # 🎼 whatever MAKIMONO registers
+        assert all(entry in offered for entry in (["piano", "🎹 piano"], ["drums", "🥁 drums"], ["scratch", "💿 scratch"],
+                                                  ["dog", "🐕 dog"], ["rooster", "🐓 rooster"])) and len(offered) >= 28
+        assert voice.evaluate_all("nodes => nodes.map(n => n.dataset.trackVoice)") == ["piano", "guitar", "drums", "scratch"]
         page.evaluate("""async () => {
           const tone = await import('/tools/vendor/tone-studio.min.js'), o = audioTiming;
           o.plucks = [];
@@ -920,70 +932,150 @@ def test_tone_composer_preserves_note_gates_rests_and_audio_clock():
             return voice;
           };
         }""")
-        voice.select_option("guitar")
-        editor.locator("#song-melody").click()
-        expect(editor.locator("#song-status")).to_have_text("2音を再生します。")
-        assert page.evaluate("audioTiming.plucks") == [{"note": "A4", "duration": 0.25}, {"note": "C5", "duration": 0.25}]
-        page.wait_for_function("""() => {
+        sounds = """() => {
           const signal = new Float32Array(audioTiming.pluck.fftSize);
           audioTiming.pluck.getFloatTimeDomainData(signal);
           return signal.some(sample => Math.abs(sample) > 0.001);
-        }""", timeout=3000)
+        }"""
+        recordings = lambda folder: sorted(url.rsplit("/", 1)[1] for url in page.evaluate(   # noqa: E731
+            "performance.getEntriesByType('resource').map(e => e.name)") if f"/vendor/{folder}/" in url)
+        voice.first.select_option("guitar")
+        play.click()
+        expect(status).to_have_text("2音を再生します。")
+        assert page.evaluate("audioTiming.plucks") == [{"note": "A4", "duration": 0.25}, {"note": "C5", "duration": 0.25}]
+        page.wait_for_function(sounds, timeout=3000)
         editor.locator("#song-stop").click()
-        assert sorted(url.rsplit("/", 1)[1] for url in page.evaluate(
-            "performance.getEntriesByType('resource').map(e => e.name).filter(n => n.includes('/vendor/guitar-acoustic/'))")) == sorted(
-                f"{note}4.mp3" for note in ("C", "Cs", "D", "Ds", "E", "F", "Fs", "G", "Gs", "A", "As", "B"))   # 🎹 one octave
-        voice.select_option("sine")
+        assert recordings("guitar-acoustic") == sorted(
+            f"{note}4.mp3" for note in ("C", "Cs", "D", "Ds", "E", "F", "Fs", "G", "Gs", "A", "As", "B"))   # 🎹 one octave
 
-        # 🎹 The keypad adds its octave's notes (♭ too) at the melody's end and ⌫ takes the last off; the song's key is any of
-        # the twelve (B♭'s I starts on B♭4).
-        song = editor.locator("#song-notes")
-        song.fill("")
-        for note in ("C4", "E♭4", "G4", "B♭4"):
-            editor.locator(f'#song-keys [data-note="{note}"]').click()
-        editor.locator("#song-keys button:not([data-note])").click()
-        expect(song).to_have_value("C4 E♭4 G4")
+        # 🥁 💿 Tracks play together, each on its voice: the drum kit and an effect are Samplers of CC0 / CC BY recordings
+        # (FLAC and WAV decode, and sound); the melody's rest is time that passes.
+        text.first.fill("A4/4 -/4 C5/4")
+        voice.first.select_option("sine")
+        text.nth(2).fill("C2 F♯2 D2")
+        text.nth(3).fill("-/2 C4/4")
+        page.evaluate("audioTiming.calls = []; audioTiming.plucks = []")
+        play.click()
+        expect(status).to_have_text("6音を再生します。")
+        together = page.evaluate("audioTiming.calls")
+        assert [(call["note"], call["duration"]) for call in together] == [("A4", 0.5), ("C5", 0.5)]
+        assert together[1]["time"] - together[0]["time"] == pytest.approx(1.0)
+        assert page.evaluate("audioTiming.plucks") == [{"note": "C2", "duration": 0.25}, {"note": "F#2", "duration": 0.25},
+                                                       {"note": "D2", "duration": 0.25}, {"note": "C4", "duration": 0.5}]
+        page.wait_for_function(sounds, timeout=3000)
+        assert timeline.locator("[data-track]").evaluate_all("nodes => nodes.map(n => [n.dataset.track, n.querySelectorAll('.ui-media-clip').length])") == [
+            ["track-0", 2], ["track-1", 3], ["track-2", 1]]
+        expect(timeline).to_have_attribute("data-duration-us", "1500000")
+        editor.locator("#song-stop").click()
+        assert len(recordings("sonic-pi")) == 10 and "vinyl_scratch.flac" in recordings("sonic-pi")   # the kit's nine drums, the scratch
+        voice.nth(3).select_option("dog")
+        play.click()
+        expect(status).to_have_text("6音を再生します。")
+        editor.locator("#song-stop").click()
+        assert recordings("esc-10") == ["5-231762-A-0.wav"]
+        voice.nth(3).select_option("scratch")
+
+        # 🎹 Stamps: a key (in the chosen octave), a degree or a rest, with the chosen note value, goes to the end of the track
+        # last touched; ⌫ takes that track's last token off. The song's key is any of the twelve (B♭'s I starts on B♭4).
+        only(0, "")
+        stamp = lambda name: editor.locator(f'#song-keys [data-note="{name}"], #song-keys [data-token="{name}"]').click()   # noqa: E731
+        text.first.focus()
+        for name in ("C", "E♭", "G", "B♭"):
+            stamp(name)
+        editor.locator("#song-keys button:not([data-note]):not([data-token])").click()
+        expect(text.first).to_have_value("C4 E♭4 G4")
+        editor.locator("#song-octave").select_option("5")
+        editor.locator("#song-unit").select_option("4")
+        for name in ("D", "-", "vi"):
+            stamp(name)
+        expect(text.first).to_have_value("C4 E♭4 G4 D5/4 -/4 vi/4")
+        text.nth(1).focus()
+        text.nth(1).fill("A =")
+        editor.locator("#song-unit").select_option("8")
+        stamp("I")
+        stamp("V")
+        for _ in range(3):                                      # ⌫ stops at a part's "name ="
+            editor.locator("#song-keys button:not([data-note]):not([data-token])").click()
+        expect(text.nth(1)).to_have_value("A =")
+        text.nth(1).fill("")
+        editor.locator("#song-octave").select_option("4")
         page.evaluate("audioTiming.calls = []")
-        editor.locator("#song-melody").click()
-        expect(editor.locator("#song-status")).to_have_text("3音を再生します。")
-        assert [call["note"] for call in page.evaluate("audioTiming.calls")] == ["C4", "Eb4", "G4"]
+        play.click()
+        expect(status).to_have_text("5音を再生します。")
+        assert [(call["note"], call["duration"]) for call in page.evaluate("audioTiming.calls")] == [
+            ("C4", 0.25), ("Eb4", 0.25), ("G4", 0.25), ("D5", 0.5), ("A4", 0.5)]
         editor.locator("#song-stop").click()
         assert editor.locator("#song-key option").all_text_contents() == [
             "C", "D♭", "D", "E♭", "E", "F", "G♭", "G", "A♭", "A", "B♭", "B"]
-        editor.locator("#song-parts").fill("A = I")
+        only(1, "A = I")
+        expect(editor.locator("[data-track-chords]").nth(1)).to_be_checked()
         editor.locator("#song-order").fill("A")
         editor.locator("#song-key").select_option("B♭")
         page.evaluate("audioTiming.calls = []")
-        editor.locator("#song-play").click()
-        expect(editor.locator("#song-status")).to_have_text("3音を再生します。")
-        assert page.evaluate("audioTiming.calls[0].note") == pytest.approx(440 * 2 ** (1 / 12))
+        play.click()
+        expect(status).to_have_text("3音を再生します。")
+        assert [call["note"] for call in page.evaluate("audioTiming.calls")] == ["A#4", "D5", "F5"]
         editor.locator("#song-stop").click()
+        # 🎚 a track moves as a whole (its degrees and its typed notes alike); the other tracks stay
+        editor.locator("[data-track-transpose]").nth(1).fill("2")
+        text.first.fill("C4")
+        voice.first.select_option("sine")
+        page.evaluate("audioTiming.calls = []")
+        play.click()
+        expect(status).to_have_text("4音を再生します。")
+        assert [call["note"] for call in page.evaluate("audioTiming.calls")] == ["C4", "C5", "E5", "G5"]
+        editor.locator("#song-stop").click()
+
+        # 💾 📂 The song as MusicXML (Ironmate, in the room): a part per track, written as typed; it opens as it was.
+        with page.expect_download() as saved:
+            editor.locator("#song-save").click()
+        expect(status).to_have_text("💾 song.musicxml")
+        download = saved.value.path()
+        score = Path(download).read_text(encoding="utf-8")
+        assert saved.value.suggested_filename == "song.musicxml" and score.count("<part id=") == 4
+        assert "<fifths>-2</fifths>" in score and "<transpose><chromatic>2</chromatic></transpose>" in score
+        assert '<miscellaneous-field name="text">A = I</miscellaneous-field><miscellaneous-field name="chords">yes</miscellaneous-field>' in score
+        assert "<instrument-name>drums</instrument-name>" in score and "<step>A</step><alter>1</alter><octave>4</octave>" in score   # I, as typed (A♯4)
+        editor.locator("[data-track-transpose]").nth(1).fill("0")
+        editor.locator("[data-track-chords]").nth(1).uncheck()
         editor.locator("#song-key").select_option("C")
-        song.fill("A4 C5")
+        editor.locator("#song-order").fill("?")
+        text.nth(1).fill("")
+        voice.nth(1).select_option("tuba")
+        editor.locator("#song-open").set_input_files(download)
+        expect(status).to_have_text(f"📂 {Path(download).name}（4 / 4 トラック）")
+        assert [text.nth(index).input_value() for index in range(4)] == ["C4", "A = I", "", ""]
+        assert (editor.locator("#song-key").input_value(), editor.locator("#song-order").input_value(), voice.nth(1).input_value()) == ("B♭", "A", "sine")
+        assert editor.locator("[data-track-transpose]").nth(1).input_value() == "2" and editor.locator("[data-track-chords]").nth(1).is_checked()
+        editor.locator("#song-open").set_input_files({"name": "broken.musicxml", "mimeType": "text/xml", "buffer": b"<score-partwise>"})
+        expect(status).to_contain_text("開けません: invalid XML")
+        editor.locator("[data-track-transpose]").nth(1).fill("0")
+        editor.locator("#song-key").select_option("C")
+        only(0, "A4 C5")
 
         # Non-integral BPM uses the provider's exact integer plan, not a seconds round trip.
         editor.locator("#song-bpm").fill("137")
         page.evaluate("audioTiming.calls = []")
-        editor.locator("#song-melody").click()
-        expect(editor.locator("#song-status")).to_have_text("2音を再生します。")
+        play.click()
+        expect(status).to_have_text("2音を再生します。")
         expect(timeline).to_have_attribute("data-duration-us", "437956")
-        assert timeline.locator("[data-track=audio] .ui-media-clip").nth(1).get_attribute("data-start-us") == "218978"
+        assert timeline.locator("[data-track=track-0] .ui-media-clip").nth(1).get_attribute("data-start-us") == "218978"
         assert [call["duration"] for call in page.evaluate("audioTiming.calls")] == pytest.approx([0.218978] * 2)
         editor.locator("#song-stop").click()
         editor.locator("#song-bpm").fill("120")
         page.evaluate("audioTiming.calls = []")
-        editor.locator("#song-parts").fill("A = I\nB = V")
+        only(1, "A = I\nB = V")
         editor.locator("#song-order").fill("B A B")
-        editor.locator("#song-play").click()
-        expect(editor.locator("#song-status")).to_have_text("9音を再生します。")
+        play.click()
+        expect(status).to_have_text("9音を再生します。")
         arrangement = page.evaluate("audioTiming.calls")
-        assert [call["duration"] for call in arrangement] == pytest.approx([0.2125] * 9)
+        assert [call["duration"] for call in arrangement] == pytest.approx([0.25] * 9)
         assert [call["time"] - arrangement[0]["time"] for call in arrangement] == pytest.approx(
             [index * 0.25 for index in range(9)])
         sections = timeline.locator("[data-track=sections] .ui-media-clip")
         assert sections.evaluate_all("nodes => nodes.map(n => [n.textContent, n.dataset.startUs])") == [
             ["B", "0"], ["A", "750000"], ["B", "1500000"]]
-        expect(timeline).to_have_attribute("data-duration-us", "2212500")
+        expect(timeline).to_have_attribute("data-duration-us", "2250000")
         editor.locator("#song-stop").click()
         expect(editor.locator("#song-sections [aria-current]")).to_have_count(0)
         expect(timeline).to_have_attribute("data-position-us", "0")
@@ -1001,15 +1093,15 @@ def test_tone_composer_preserves_note_gates_rests_and_audio_clock():
           });
           observer.observe(host, {subtree:true, attributes:true, attributeFilter:['data-position-us']});
         }""")
-        editor.locator("#song-play").click()
-        expect(editor.locator("#song-status")).to_have_text("9音を再生します。")
-        expect(timeline).to_have_attribute("data-duration-us", "2950000")
+        play.click()
+        expect(status).to_have_text("9音を再生します。")
+        expect(timeline).to_have_attribute("data-duration-us", "3000000")
         assert sections.evaluate_all("nodes => nodes.map(n => [n.textContent, n.dataset.startUs])") == [
             ["A", "0"], ["B", "1000000"], ["A", "2000000"]]
-        assert timeline.locator("[data-track=audio] .ui-media-clip").nth(1).get_attribute("data-start-us") == "333333"
-        assert timeline.locator("[data-track=audio] .ui-media-clip").nth(1).get_attribute("data-duration-us") == "283333"
+        assert timeline.locator("[data-track=track-0] .ui-media-clip").nth(1).get_attribute("data-start-us") == "333333"
+        assert timeline.locator("[data-track=track-0] .ui-media-clip").nth(1).get_attribute("data-duration-us") == "333334"   # ends at 666667, where the next starts
         calls = page.evaluate("audioTiming.calls")
-        assert [c["duration"] for c in calls] == pytest.approx([0.283333] * 9)
+        assert [c["duration"] for c in calls] == pytest.approx([0.333333, 0.333334, 0.333333] * 3)
         assert calls[1]["time"] - calls[0]["time"] == pytest.approx(0.333333)
         page.wait_for_function("timelinePositions.some(p => p > 0)")
         editor.locator("#song-stop").click()
@@ -1019,12 +1111,12 @@ def test_tone_composer_preserves_note_gates_rests_and_audio_clock():
         # 256 BPM has an exact half-microsecond boundary; the provider rounds the absolute start.
         editor.locator("#song-bpm").fill("256")
         page.evaluate("audioTiming.calls = []")
-        editor.locator("#song-play").click()
-        expect(editor.locator("#song-status")).to_have_text("9音を再生します。")
-        expect(timeline).to_have_attribute("data-duration-us", "1037109")
+        play.click()
+        expect(status).to_have_text("9音を再生します。")
+        expect(timeline).to_have_attribute("data-duration-us", "1054688")
         assert sections.evaluate_all("nodes => nodes.map(n => [n.textContent, n.dataset.startUs])") == [
             ["A", "0"], ["B", "351563"], ["A", "703125"]]
-        assert [call["duration"] for call in page.evaluate("audioTiming.calls")] == pytest.approx([0.099609] * 9)
+        assert [call["duration"] for call in page.evaluate("audioTiming.calls")] == pytest.approx([0.117188, 0.117187] * 4 + [0.117188])   # each ends where the next starts
         editor.locator("#song-stop").click()
         expect(timeline).to_have_attribute("data-position-us", "0")
 
@@ -1036,7 +1128,7 @@ def test_tone_composer_preserves_note_gates_rests_and_audio_clock():
           const o = audioTiming;
           o.calls = []; o.positions = []; o.reports = []; o.samples = [];
           document.dispatchEvent(new CustomEvent('studio-audio-play', {detail: {
-            notes,
+            tracks: [{name: "音符", notes}],
             report: text => o.reports.push({text, time: o.clock.currentTime}),
             position: positionUs => {
               const elapsed = positionUs === null ? null : positionUs / 1e6;
@@ -1051,7 +1143,7 @@ def test_tone_composer_preserves_note_gates_rests_and_audio_clock():
         page.wait_for_function("audioTiming.reports.some(x => x.text === '試聴が終わりました。')", timeout=6000)
         expect(timeline).to_have_attribute("data-duration-us", "2212500")
         expect(timeline).to_have_attribute("data-position-us", "0")
-        assert timeline.locator("[data-track=audio] .ui-media-clip").evaluate_all(
+        assert timeline.locator("[data-track=track-0] .ui-media-clip").evaluate_all(
             "nodes => nodes.map(n => [n.dataset.startUs, n.dataset.durationUs])") == [
                 ["250000", "250000"], ["2000000", "212500"]]
         expect(timeline.locator("[data-track=sections]")).to_have_count(0)
