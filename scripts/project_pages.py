@@ -368,7 +368,12 @@ MOLECULE_FORMATS = {'pdb': 'pdb', 'ent': 'pdb', 'cif': 'cif', 'mmcif': 'cif', 's
 # Display order, text and optional overlay colors; neither measurement nor figure implementation.
 MOLECULE_LABELS = (('geometry-contact', '📏 すべて', None), ('hydrogen-bond-candidate', '🔗 水素結合', '#2da44e'),
                    ('salt-bridge-candidate', '⚡ 塩橋', '#db6d28'), ('disulfide-candidate', '🟡 S–S', '#bf8700'),
-                   ('metal-contact', '🧲 金属', '#8250df'), ('water-contact', '💧 水', None),
+                   ('phosphate-contact-candidate', '⚡ リン酸基', '#0e7490'),
+                   ('ionic-contact-candidate', '⚡ イオン性', '#c2410c'),
+                   ('metal-coordination-candidate', '🧲 金属配位', '#6d28d9'),
+                   ('metal-contact', '🧲 金属', '#8250df'),
+                   ('rna-wc-edge-candidate', '🧬 WC型接触', '#2563eb'),
+                   ('rna-wobble-edge-candidate', '🧬 G–U型接触', '#be185d'), ('water-contact', '💧 水', None),
                    ('hetero-contact', '🧪 HETATM', None), ('interface-contact', '🤝 鎖間', None))
 
 MOLECULE_SCRIPT = """
@@ -379,6 +384,7 @@ let viewer = null, spinning = false, shown = null, room = null, links = [], link
 let bin = null, kind = null, kinds = [];
 const colors = Object.fromEntries(input.labels.filter(row => row[2]).map(([key, , color]) => [key, color]));
 const overlay = Object.keys(colors);
+const labelNames = Object.fromEntries(input.labels.map(([key, name]) => [key, name]));
 const invoke = async (module, name, args, kwargs = {}) =>
   JSON.parse(await room.call("invoke_json", [module, name, JSON.stringify({args, kwargs})]));
 const say = text => { status.textContent = text; };
@@ -481,21 +487,17 @@ const renderDeposited = report => {
 };
 const atomDescription = atom => `モデル ${atom.model} / ${atom.chain || "–"}鎖 ${atom.residue}${atom.residue_id} / ${atom.element} ${atom.name}${atom.altloc ? " (" + atom.altloc + ")" : ""} #${atom.id} · (${[atom.x, atom.y, atom.z].join(", ")}) Å`;
 const renderRelationships = pairs => {
-  const labels = Object.fromEntries(input.labels.map(([key, name]) => [key, name]));
   $("relationship-count").textContent = `原子間の関係（候補） · ${pairs.length} 件`;
-  const specific = new Set(["hydrogen-bond-candidate", "salt-bridge-candidate",
-                            "disulfide-candidate", "metal-contact"]);
-  const candidates = pairs.filter(pair => pair.labels.some(label => specific.has(label)));
-  const ordinary = pairs.filter(pair => !pair.labels.some(label => specific.has(label)));
-  const makeRow = pair => {
+  const candidates = [], ordinary = [];
+  for (const pair of pairs) {
     const row = document.createElement("li");
-    const names = pair.labels.filter(label => specific.has(label)).map(label => labels[label] || label);
+    const names = pair.labels.filter(label => Object.hasOwn(colors, label)).map(label => labelNames[label]);
     row.textContent = pair.ends.map(atomDescription).join(" ↔ ")
       + ` ｜ ${pair.distance_angstrom} Å ｜ ${names.join(" · ") || "📏 その他の接触候補"}（未確定）`;
-    return row;
-  };
-  $("candidate-list").replaceChildren(...candidates.map(makeRow));
-  $("other-contact-list").replaceChildren(...ordinary.map(makeRow));
+    (names.length ? candidates : ordinary).push(row);
+  }
+  $("candidate-list").replaceChildren(...candidates);
+  $("other-contact-list").replaceChildren(...ordinary);
   $("candidate-count").textContent = `種類別の推定候補（表示中 ${candidates.length} 件）`;
   $("other-contact-count").textContent = `その他の接触（表示中 ${ordinary.length} 件）`;
   $("relationships").hidden = false;
@@ -732,7 +734,7 @@ def molecule_panel(ui) -> dict[str, str]:
             '<button type="button" class="ui-button" id="molecule-png">📷 PNG</button>'
             '<button type="button" class="ui-button" id="molecule-measure" disabled>📏 計測</button>'
             '<button type="button" class="ui-button" id="molecule-links" aria-pressed="false" disabled'
-            ' aria-label="候補線（🔗 水素結合 ⚡ 塩橋 🟡 S–S 🧲 金属）">🔗</button></div>'
+            ' aria-label="候補線（推定相互作用）の表示切替">🔗</button></div>'
             '<p id="molecule-status" class="ui-muted" role="status">📂 PDB・mmCIF・SDF・MOL2・XYZ か 🔎 PDB ID（📂 は端末の外へ出ない）</p>'
             '<div id="molecule-view" role="img" aria-label="分子の 3D 表示"></div>'
             '<section id="molecule-composition" aria-label="構成元素" hidden><h2>⚛️ 構成元素</h2>'
@@ -756,7 +758,9 @@ def molecule_panel(ui) -> dict[str, str]:
             '<details id="molecule-relationships" hidden><summary id="molecule-relationship-count">原子間の関係（候補）</summary>'
             '<p class="ui-muted">SSIS の原本座標・候補の最短300件まで。表示モデルに限らず、結合の証明ではない。</p>'
             '<section aria-label="接触の分類"><h3 id="molecule-candidate-count">種類別の推定候補</h3>'
-            '<p class="ui-muted">塩橋・S–S・水素結合・金属接触はSSISの距離等による候補で、確定した結合ではありません。'
+            '<p class="ui-muted">各分類はSSISの座標・部位等による候補で、確定した結合ではありません。'
+            'RNAのWC型・G–U型は原子部位の近接候補で、塩基対の確定ではありません。'
+            '同じ原子対は複数の分類に属することがあります。'
             'グラフで種類を選ぶと、その分類の原子対を再取得します。座標と距離の単位はÅです。</p>'
             '<ol id="molecule-candidate-list"></ol><h3 id="molecule-other-contact-count">その他の接触</h3>'
             '<ol id="molecule-other-contact-list"></ol></section></details></section>'
