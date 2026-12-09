@@ -761,7 +761,8 @@ def test_the_composer_mounts_with_the_python_song_model_and_pswb_player(tmp_path
         (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
         (tmp_path / name).write_text(text, encoding='utf-8')
     asked = ("import sys, json; sys.path.insert(0, sys.argv[1]); import makimono_pyodide as room;"
-             " rows = room.invoke_json('queryu', 'arrange_text', json.dumps({'args': ['A = I V\\nB = vi', 'B A']}));"
+             " assert json.loads(room.invoke_json('queryu', 'repeat_text', json.dumps({'args': ['(C4 E4)*2 G4']}))) == 'C4 E4 C4 E4 G4';"
+             " rows = room.invoke_json('queryu', 'arrange_text', json.dumps({'args': ['A = I V\\nB = (vi)*1', '(B A)*1']}));"
              " print(rows); parts = [' '.join(tokens) for _, *tokens in json.loads(rows)];"
              " song = room.invoke_json('ssislib.signal', 'note_plan', json.dumps({'args': [parts, 120, 8, 'B♭', 2, True]})); print(song);"
              " melody = room.invoke_json('ssislib.signal', 'note_plan', json.dumps({'args': ['C4♩ null E♭4 V', 120, 8, 'B♭', 0, False]})); print(melody);"
@@ -790,6 +791,9 @@ def test_the_composer_mounts_with_the_python_song_model_and_pswb_player(tmp_path
     assert re.findall(r'<option value="(\S+)" data-value="(\d+)"( selected)?>', lab.decode()) == [
         ('🎶', '1', ''), ('🎵', '2', ''), ('♩', '4', ''), ('♪', '8', ' selected'), ('♬', '16', '')]
     assert '<legend>🎤 メロディ</legend>'.encode() in lab and '<legend>🎹 コード</legend>'.encode() in lab
+    # 🔁 "( … )*N" is QueRyu's to open (arrange_text opens it in parts and order); the 🔁 box plays the song again when it ends
+    assert 'await python("queryu", "repeat_text", track.text)' in player and b'<input type="checkbox" id="song-loop" data-ui-draft="portfolio-song-loop"' in lab
+    assert 'if (last && document.getElementById("song-loop")?.checked) document.dispatchEvent(new CustomEvent("studio-audio-play", {detail: last}));' in player
     assert b'id="song-save"' in lab and b'<input type="file" id="song-open" accept=".musicxml,.xml" hidden>' in lab
     assert 'sonic-pi-net/sonic-pi（CC0）'.encode() in lab and 'ESC-10（CC BY 3.0）'.encode() in lab
     assert 'new URL("../vendor/tone-studio.build.json", import.meta.url)' in player and 'await player.play(plan);' in player

@@ -1117,6 +1117,40 @@ def test_tone_composer_preserves_note_gates_rests_and_audio_clock():
         editor.locator("#song-key").select_option("C")
         only(0, "A4 C5")
 
+        # 🔁 "( … )*N" repeats what it holds: in a plain track, in a part's tokens and in the song's order (QueRyu opens it)
+        only(0, "(A4 C5)*2 E5")
+        page.evaluate("audioTiming.calls = []")
+        play.click()
+        expect(status).to_have_text("5音を再生します。")
+        assert [call["note"] for call in page.evaluate("audioTiming.calls")] == ["A4", "C5", "A4", "C5", "E5"]
+        editor.locator("#song-stop").click()
+        only(1, "A = (I)*2\nB = V")
+        editor.locator("#song-order").fill("(A B)*2")
+        page.evaluate("audioTiming.calls = []")
+        play.click()
+        expect(status).to_have_text("18音を再生します。")
+        assert [call["note"] for call in page.evaluate("audioTiming.calls")] == ["C4", "E4", "G4", "C4", "E4", "G4", "G4", "B4", "D5"] * 2
+        assert editor.locator("#song-sections li").all_text_contents() == ["A", "B", "A", "B"]
+        editor.locator("#song-stop").click()
+        only(0, "(A4 C5")
+        play.click()
+        expect(status).to_contain_text("🎤 メロディ: 「( … )*回数」の形で入力してください")
+        # 🔁 the whole song again when it ends, until it is stopped
+        only(0, "A4")
+        editor.locator("#song-bpm").fill("300")
+        editor.locator("#song-loop").check()
+        page.evaluate("audioTiming.calls = []")
+        play.click()
+        page.wait_for_function("audioTiming.calls.length >= 3", timeout=10000)
+        editor.locator("#song-stop").click()
+        expect(status).to_have_text("停止しました。")
+        rounds = page.evaluate("audioTiming.calls.length")
+        page.wait_for_timeout(600)
+        assert page.evaluate("audioTiming.calls.length") == rounds and {call["note"] for call in page.evaluate("audioTiming.calls")} == {"A4"}
+        editor.locator("#song-loop").uncheck()
+        editor.locator("#song-bpm").fill("120")
+        only(0, "A4 C5")
+
         # Non-integral BPM uses the provider's exact integer plan, not a seconds round trip.
         editor.locator("#song-bpm").fill("137")
         page.evaluate("audioTiming.calls = []")

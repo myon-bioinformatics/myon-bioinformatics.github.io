@@ -31,7 +31,7 @@ EDITOR_HTML = """<section id="composition" class="ui-panel" data-music-editor da
       <label title="トランスポーズ（半音）">🎚 <input class="ui-input" type="number" data-track-transpose data-ui-draft="portfolio-song-transpose-{index}" value="0" min="-24" max="24" step="1" required aria-label="{name} のトランスポーズ（半音）"></label>
       <label title="コードを1音ずつ鳴らす"><input type="checkbox" data-track-chords data-ui-draft="portfolio-song-chords-{index}"{" checked" if chords else ""} aria-label="{name} をコードとして鳴らす"> 🎹</label>
     </div>
-    <textarea class="ui-input" data-track-text data-ui-draft="portfolio-song-track-{index}" rows="2" aria-label="{name}（音名・I〜vii・null は休符、♩ などの音符で長さ、コードは I7・♭III・I on III。パート名 = … の行は曲順どおりに並びます）">{text}</textarea>
+    <textarea class="ui-input" data-track-text data-ui-draft="portfolio-song-track-{index}" rows="2" aria-label="{name}（音名・I〜vii・null は休符、♩ などの音符で長さ、コードは I7・♭III・I on III、( … )*2 で繰り返し。パート名 = … の行は曲順どおりに並びます）">{text}</textarea>
   </fieldset>
 """ for index, (name, voice, chords, text) in enumerate(TRACKS)) + """  <div class="ui-studio-row" id="song-keys" role="group" aria-label="🎹 押した音を、最後に触れたトラックの終わりに足す">""" + "".join(
     f'<button class="ui-button" type="button" data-note="{name}">{name}</button>' for name in OCTAVE) + "".join(
@@ -46,6 +46,7 @@ EDITOR_HTML = """<section id="composition" class="ui-panel" data-music-editor da
   <div id="song-audio" class="ui-studio-row" hidden>
     <button class="ui-button" id="song-play" disabled>▶ 再生</button>
     <button class="ui-button" id="song-stop">■ 停止</button>
+    <label class="ui-button" title="曲を繰り返し再生する"><input type="checkbox" id="song-loop" data-ui-draft="portfolio-song-loop" aria-label="曲を繰り返し再生する"> 🔁</label>
     <button class="ui-button" id="song-save" title="MusicXML で保存">💾</button>
     <label class="ui-button" title="MusicXML を開く">📂<input type="file" id="song-open" accept=".musicxml,.xml" hidden></label>
   </div>
@@ -78,7 +79,7 @@ import {createMediaTimeline, mediaAudioTrack, mediaDurationUs, mediaSpanTrack, s
 // PSWB plays the editor's integer-microsecond note plan. Its observed clock reports seconds;
 // convert that position once for both the timeline and current section.
 let report = () => {};
-let position, active;
+let position, active, last;
 const timelineHost = document.getElementById("song-timeline");
 const timelineStatus = document.getElementById("song-timeline-status");
 const timeline = timelineHost && createMediaTimeline(timelineHost);
@@ -88,7 +89,10 @@ const player = createAudioPlayer(() => import("../vendor/tone-studio.min.js"), u
     timeline?.position(positionUs);
     position?.(positionUs);
   },
-  end: () => report("試聴が終わりました。"),
+  end: () => {                          // 🔁 the song again, as it was played, until it is stopped
+    if (last && document.getElementById("song-loop")?.checked) document.dispatchEvent(new CustomEvent("studio-audio-play", {detail: last}));
+    else report("試聴が終わりました。");
+  },
 }, {gateRatio: 1}); // The editor's duration already includes its articulation; keep it unchanged.
 // 🎛 The voices MAKIMONO's Tone build registers: its receipt lists them, so every track offers them before Tone loads
 // (each starts on its own: data-track-voice).
@@ -106,11 +110,11 @@ const stop = () => {
   active = null;
   position = undefined;
 };
-document.addEventListener("studio-audio-stop", stop);
-window.addEventListener("pagehide", stop);
+document.addEventListener("studio-audio-stop", () => { last = null; stop(); });
+window.addEventListener("pagehide", () => { last = null; stop(); });
 document.addEventListener("studio-audio-play", async ({detail}) => {
   stop();
-  ({report, position} = detail);
+  ({report, position} = last = detail);
   const said = report, request = {};
   active = request;
   timeline?.clear();
@@ -168,8 +172,10 @@ if (editor) {
     transpose: Number(box.querySelector("[data-track-transpose]").value), text: box.querySelector("[data-track-text]").value}));
   const planned = async (track, transpose) => {
     try {
+      // 🔁 "( … )*N" repeats what it holds: QueRyu opens it, in a part's tokens, in the song's order, in a plain text
       const rows = track.text.includes("=") ? await python("queryu", "arrange_text", track.text, $("song-order").value) : null;
-      const notes = await python("ssislib.signal", "note_plan", rows ? rows.map(([, ...tokens]) => tokens.join(" ")) : track.text,
+      const typed = rows || !track.text.includes("(") ? track.text : await python("queryu", "repeat_text", track.text);
+      const notes = await python("ssislib.signal", "note_plan", rows ? rows.map(([, ...tokens]) => tokens.join(" ")) : typed,
         Number($("song-bpm").value), 8, $("song-key").value, transpose, track.chords);
       const starts = rows?.map((row, part) => notes.find(note => note.part === part)?.start_us);
       return {notes, sections: rows && {labels: rows.map(([name]) => name).filter((_, part) => starts[part] !== undefined),
