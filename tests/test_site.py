@@ -1536,6 +1536,10 @@ def test_home_screen_every_local_link_and_asset_resolves():
     import binascii
     from xml.etree import ElementTree as ET
 
+    # The generated site is immutable during this check; keep only fragment IDs for targets.
+    pages = {name: parse_page(SITE / name) for name in ("index.html", PAGES.SHELL_PAGE)}
+    ids_by_path = {(SITE / name).resolve(): page.ids for name, page in pages.items()}
+
     def check_reference(name, tag, attribute, ref):
         url = urlparse(ref)
         if url.scheme == "data":
@@ -1552,10 +1556,12 @@ def test_home_screen_every_local_link_and_asset_resolves():
         target = target / "index.html" if target.is_dir() else target
         assert target.is_file(), (name, ref)
         if url.fragment and target.suffix == ".html":
-            assert url.fragment in parse_page(target).ids, (name, ref)
+            key = target.resolve()
+            if key not in ids_by_path:
+                ids_by_path[key] = parse_page(target).ids
+            assert url.fragment in ids_by_path[key], (name, ref)
 
-    for name in ("index.html", PAGES.SHELL_PAGE):
-        page = parse_page(SITE / name)
+    for name, page in pages.items():
         for tag, attribute, ref in page.refs:
             check_reference(name, tag, attribute, ref)
 
@@ -1567,6 +1573,10 @@ def test_home_screen_every_local_link_and_asset_resolves():
                    '<a href="http://example.test/">link</a>'):
         with pytest.raises((AssertionError, binascii.Error, ET.ParseError)):
             check_reference(PAGES.SHELL_PAGE, *PageParser.of(markup).refs[0])
+    # A cached target still rejects missing fragments; missing paths are not hidden by the cache.
+    for ref in ("#__missing_home_screen_fragment__", "__missing_home_screen_page__.html#missing"):
+        with pytest.raises(AssertionError):
+            check_reference(PAGES.SHELL_PAGE, "a", "href", ref)
 
 
 def test_home_screen_in_chromium_with_a_gif():

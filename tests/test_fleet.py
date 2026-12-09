@@ -111,9 +111,10 @@ def test_browser_lane_installs_locked_python_playwright():
     # Only flow's canonical renderer builder uses npm; front-page-only runs need no Node.
     steps = browser.split('\n      - ')[1:]
     node_steps = [step for step in steps if 'uses: actions/setup-node@' in step]
-    assert len(node_steps) == 2
-    for step, suite in zip(node_steps, ('flow', 'world')):
-        assert f"if: needs.static.outputs.{suite} == 'true'\n" in step
+    assert len(node_steps) == 1
+    assert "if: needs.static.outputs.flow == 'true' || needs.static.outputs.world == 'true'\n" in node_steps[0]
+    assert "node-version: '26'" in node_steps[0]
+    assert browser.index(node_steps[0]) < browser.index('python -m pytest tests/test_world.py')
     npm = 'npm ci --prefix .test-deps/makimono/tools/build/browser-modules --ignore-scripts'
     npm_steps = [step for step in steps if 'npm ' in step]
     assert len(npm_steps) == 1
