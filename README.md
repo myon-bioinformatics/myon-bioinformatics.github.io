@@ -92,6 +92,8 @@ codec commit、前版/復元後SHA-256付き差分を含む。
 
 🗂 似た道具は 1 枚のカードにまとめます（`scripts/front_page.py` の `PORTAL` で、カードの `with` に道具を書く）。📝 文書整形は 📝 リッチMarkdown・📄 HTML文書取込・🗃️ 形式変換・検証 を、💬 横断チャットは 🧾 テスト結果を持ちます。持たれた道具もパネルは 1 つずつで（`portal_tools`）、🚪 にはそれぞれの名前で並びます。
 
+💾 道具ごとの保存形式もカードに書きます（`saves`）。共通ヘッダーの 💾（Markdown・HTML・JSON）に、その道具を開いている間だけ行が増えます：📝 文書整形の 3 つは 📃 TXT と 📄 Word、🌡️ ヒートマップは 🧮 CSV と 📊 Excel。PySaiyanWeBoo が「見えている内容」をブロック（見出し・段落・表など）にして行へ渡し、TXT と CSV はその場で作ります（道具が自分の CSV を出していれば、それが表）。Word と Excel を書くのは Ironmate（`vendor/ironlib/page_ooxml.py`）で、初めて押したときに Pyodide の部屋で動きます（`scripts/project_pages.py` の `SAVES`・`save_rows`・`save_sources`）。ここでは Office XML を組み立てません。
+
 🧰 道具は全部 **1 つの画面** `tools/` のパネルです（公開する HTML はトップの `index.html` と `tools/index.html` の 2 枚だけ。`scripts/project_pages.py` の `render_shell`）。ヘッダー・フッター・⚙️ 設定は画面に 1 つで、道具はリロードなしで切り替わり、開いたときに初めて読み込まれます（それまでは `<template>` の中で眠っている。スクリプトは元のページと同じ順に 1 つずつ動く）。
 
 🖼️ 自分の CSP を持つ文書（アプリ）は枠（`<iframe srcdoc>`）で、ほかは画面に入って動きます。ファイルはサイトの根から（`/tools/…`）読み、`#` リンクは枠の中に留まり、外へ出るリンクは画面で開きます。🆔 id がぶつかると、このサイトの道具ならビルドが止まり、ほかのリポジトリの道具なら ⏸ になります。
@@ -103,11 +105,11 @@ codec commit、前版/復元後SHA-256付き差分を含む。
 <!-- 🧰 tools: --refresh-lock writes this table from the cards (front_page.py PORTAL) -->
 | 🏷️ 道具 | 📝 説明 | 🛠️ 組み立てる場所 | 🧩 部品の提供元 | 🔗 開く |
 | --- | --- | --- | --- | --- |
-| 📝 文書整形 | 原稿を整えて表示し、HTML から本文を取り出し、形式を検査。文書まわりの道具をここに。 | このサイト · myon-bioinformatics | markdown · ascii_artist · DRAgoWing · PySaiyanWeBoo · myon-bioinformatics | [📝 リッチMarkdown](https://myon-bioinformatics.github.io/tools/#rich-markdown) · [📄 HTML文書取込](https://myon-bioinformatics.github.io/tools/#html-import) · [🗃️ 形式変換・検証](https://myon-bioinformatics.github.io/tools/#format-lab) |
+| 📝 文書整形 | 原稿を整えて表示し、HTML から本文を取り出し、形式を検査。💾 で TXT・Word に保存。 | このサイト · myon-bioinformatics | markdown · ascii_artist · DRAgoWing · PySaiyanWeBoo · myon-bioinformatics | [📝 リッチMarkdown](https://myon-bioinformatics.github.io/tools/#rich-markdown) · [📄 HTML文書取込](https://myon-bioinformatics.github.io/tools/#html-import) · [🗃️ 形式変換・検証](https://myon-bioinformatics.github.io/tools/#format-lab) |
 | 📍 地図URL・座標ピン留め | 実在の緯度・経度から Apple Maps と Google Maps の URL を作り、地点をピン留め・共有。 | このサイト | PySaiyanWeBoo | [開く](https://myon-bioinformatics.github.io/tools/#maps) |
 | 🪐 仮想・拡張エリア | 緯度・経度ではなく、歩いて回る空間。🌍 🏫 🗼 🎡 🥖 🏮 🏯 📷 | このサイト | PySaiyanWeBoo · OnTautoLogy | [開く](https://myon-bioinformatics.github.io/tools/#worlds) · [🏫 Quiz School](https://myon-bioinformatics.github.io/tools/#school) · [🗼 パラレル東京](https://myon-bioinformatics.github.io/tools/#tokyo) · [🎡 Reverse London](https://myon-bioinformatics.github.io/tools/#london) · [🥖 Fake Paris](https://myon-bioinformatics.github.io/tools/#paris) · [🏮 せやかて大阪](https://myon-bioinformatics.github.io/tools/#osaka) · [🏯 世界の尾張](https://myon-bioinformatics.github.io/tools/#nagoya) · [📷 実空間×仮想](https://myon-bioinformatics.github.io/tools/#overworld-spot-real-gate) |
 | 📽️ 画像・スライド工房 | 画像とスライドを1画面で編集。ヒートマップのシーン JSON を取り込み、PNG・SVG・PPTX に出力。 | このサイト | PySaiyanWeBoo · Ironmate | [開く](https://myon-bioinformatics.github.io/tools/#slide-studio) |
-| 🌡️ ヒートマップ | 数値行列か Plotly の heatmap を貼って描き、SVG・PNG・シーン JSON に。シーンは画像・スライド工房で編集できる。 | DRAgoWing | DRAgoWing · Ironmate | [開く](https://myon-bioinformatics.github.io/tools/#heatmap) · [📽️ 画像・スライド工房で編集](https://myon-bioinformatics.github.io/tools/#slide-studio) |
+| 🌡️ ヒートマップ | 数値行列か Plotly の heatmap を描き、SVG・PNG・CSV・Excel・シーン JSON に。工房で編集できる。 | DRAgoWing | DRAgoWing · Ironmate | [開く](https://myon-bioinformatics.github.io/tools/#heatmap) · [📽️ 画像・スライド工房で編集](https://myon-bioinformatics.github.io/tools/#slide-studio) |
 | 💬 横断チャット | Markdown・ASCII アート・圧縮・索引・🧯 triage・🔌 MCP・🧾 テスト結果の相談を Python と 🤖 LLM で。 | このサイト | markdown · ascii_artist · cli_args · xprobe · TalkCompress · MAKIMONO · Err-o-RoadRunner · PySaiyanWeBoo | [開く](https://myon-bioinformatics.github.io/tools/#chat) · [🧾 テスト結果](https://myon-bioinformatics.github.io/tools/#test-report) |
 | 🧭 統合運用 | 親の公開観測から PR・Issue・CI・固定SHA を切り替え、検索して証跡を確認。 | このサイト | myon-bioinformatics · PySaiyanWeBoo | [開く](https://myon-bioinformatics.github.io/tools/#operations) |
 | 🎞 GIF工房 | 手持ちの画像を並べて GIF に。端末の中で完結し、画像はどこにも送らず保存もしない。 | このサイト | PySaiyanWeBoo | [開く](https://myon-bioinformatics.github.io/tools/#gif) |
