@@ -1,7 +1,6 @@
 """Chromium smoke for the PSWB editor and Ironmate Office model as the one screen's framed panel (tools/#slide-studio), the 🎵 music
 studio's composer beside it (tools/#listen) and the ⚛️ molecule viewer (tools/#molecule)."""
 import base64
-import functools
 import importlib.metadata
 import importlib.util
 import json
@@ -9,9 +8,7 @@ import os
 import re
 import struct
 import subprocess
-from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-import threading
 from urllib.parse import urlsplit
 import zipfile
 import zlib
@@ -19,6 +16,7 @@ from xml.etree import ElementTree
 
 import pytest
 from playwright.sync_api import expect, sync_playwright
+from btk import serve_static
 
 
 @pytest.fixture(scope="module")
@@ -38,15 +36,8 @@ def studio_origin(tmp_path_factory):
         "index.html", "tools/index.html",
     ]  # Published HTML remains two pages; hosted Ironmate documents live in views.
     assert not (site / "tools/ironmate").exists() and not list((site / "tools").glob("*-studio/index.html"))
-    server = ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(SimpleHTTPRequestHandler, directory=site))
-    thread = threading.Thread(target=server.serve_forever, daemon=True)
-    thread.start()
-    try:
-        yield f"http://127.0.0.1:{server.server_port}"
-    finally:
-        server.shutdown()
-        server.server_close()
-        thread.join()
+    with serve_static(site) as origin:
+        yield origin
 
 
 @pytest.fixture(scope="module")

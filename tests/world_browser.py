@@ -19,6 +19,7 @@ import unittest
 
 from playwright.sync_api import TimeoutError as PlaywrightTimeoutError, sync_playwright
 
+from btk import serve_static
 from btklib.platform_adapter import layout_checkpoint  # BrowserTestKit's pinned six-point hit/layout check
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -1992,37 +1993,18 @@ class ReverseLondonRpgBrowserTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         import importlib.util
-        from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
-        import functools
-        import threading
-        import shutil
 
         spec = importlib.util.spec_from_file_location("project_pages", ROOT / "scripts/project_pages.py")
         pages = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(pages)
-        cls.tmp_dir = Path(tempfile.mkdtemp(prefix="portfolio-london-"))
+        cls.tmp_dir = Path(cls.enterClassContext(tempfile.TemporaryDirectory(prefix="portfolio-london-", ignore_cleanup_errors=True)))
         pages.stage(cls.tmp_dir)
 
-        class QuietHandler(SimpleHTTPRequestHandler):
-            def log_message(self, format, *args):
-                pass
+        cls.server_url = cls.enterClassContext(serve_static(cls.tmp_dir))
 
-        cls.server = ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(QuietHandler, directory=str(cls.tmp_dir)))
-        cls.server_thread = threading.Thread(target=cls.server.serve_forever, daemon=True)
-        cls.server_thread.start()
-        cls.server_url = f"http://127.0.0.1:{cls.server.server_port}"
-
-        cls.pw = sync_playwright().start()
+        cls.pw = cls.enterClassContext(sync_playwright())
         cls.browser = ui.launch_chromium(cls.pw)
-
-    @classmethod
-    def tearDownClass(cls):
-        cls.browser.close()
-        cls.pw.stop()
-        cls.server.shutdown()
-        cls.server.server_close()
-        import shutil
-        shutil.rmtree(cls.tmp_dir, ignore_errors=True)
+        cls.addClassCleanup(cls.browser.close)
 
     def test_the_adventure_stays_and_travels_by_spell_with_a_gif(self):
         """🧙 The adventure stays in this browser (ui-world-rpg:, every world with the shell's one hero): a reload keeps it. ⚙️ 📜 is the
@@ -2331,37 +2313,18 @@ class NagoyaRpgBrowserTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         import importlib.util
-        from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
-        import functools
-        import threading
-        import shutil
 
         spec = importlib.util.spec_from_file_location("project_pages", ROOT / "scripts/project_pages.py")
         pages = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(pages)
-        cls.tmp_dir = Path(tempfile.mkdtemp(prefix="portfolio-nagoya-"))
+        cls.tmp_dir = Path(cls.enterClassContext(tempfile.TemporaryDirectory(prefix="portfolio-nagoya-", ignore_cleanup_errors=True)))
         pages.stage(cls.tmp_dir)
 
-        class QuietHandler(SimpleHTTPRequestHandler):
-            def log_message(self, format, *args):
-                pass
+        cls.server_url = cls.enterClassContext(serve_static(cls.tmp_dir))
 
-        cls.server = ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(QuietHandler, directory=str(cls.tmp_dir)))
-        cls.server_thread = threading.Thread(target=cls.server.serve_forever, daemon=True)
-        cls.server_thread.start()
-        cls.server_url = f"http://127.0.0.1:{cls.server.server_port}"
-
-        cls.pw = sync_playwright().start()
+        cls.pw = cls.enterClassContext(sync_playwright())
         cls.browser = ui.launch_chromium(cls.pw)
-
-    @classmethod
-    def tearDownClass(cls):
-        cls.browser.close()
-        cls.pw.stop()
-        cls.server.shutdown()
-        cls.server.server_close()
-        import shutil
-        shutil.rmtree(cls.tmp_dir, ignore_errors=True)
+        cls.addClassCleanup(cls.browser.close)
 
     def test_nagoya_dialogues_deeds_fame_and_journal(self):
         context = self.browser.new_context(viewport={"width": 1280, "height": 800})

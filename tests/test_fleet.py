@@ -300,7 +300,10 @@ def test_screenshot_lanes_share_capture_policy(tmp_path):
         assert run.call_args_list == expected("_site/evidence/latest/desktop.png", "_site/evidence/latest/mobile.png")
         assert (tmp_path / "_site/evidence/latest").is_dir()
     job = fleet.workflow_job(ROOT, "screenshots", "stagehand-v4-reference.yml")
-    assert "ref: 1af2a9bb099f07c71e02d6865feb8d7a40283198" in job
+    lock = tomllib.loads((ROOT / "uv.lock").read_text(encoding="utf-8"))
+    btk_package, = [package for package in lock["package"] if package["name"] == "browsertestkit"]
+    btk_sha = btk_package["source"]["git"].rsplit("#", 1)[1]
+    assert "ref: " + btk_sha in job
     assert "sparse-checkout: /btk.py" in job
     assert "path: .test-deps/btk-server" in job
 

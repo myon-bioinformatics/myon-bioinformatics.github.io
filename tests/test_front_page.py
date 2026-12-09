@@ -6,20 +6,18 @@ site, the source tree plus the generated files, exactly as Pages serves it.
 """
 
 import base64
-import functools
 import importlib.util
 import json
 import re
 import shutil
 import tempfile
-import threading
-from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 import pytest
 
 sync_api = pytest.importorskip("playwright.sync_api")
 expect = sync_api.expect
+from btk import serve_static
 
 ROOT = Path(__file__).resolve().parents[1]
 MODES = ("modern", "github-like", "xml-like", "json", "markdown")
@@ -34,10 +32,6 @@ ONE_OF = f"Showing 1 of {COUNT} projects"
 NO_MATCH = "No matching projects found."
 
 
-class _Quiet(SimpleHTTPRequestHandler):
-    def log_message(self, *args):
-        pass
-
 
 @pytest.fixture(scope="module")
 def site():
@@ -48,15 +42,8 @@ def site():
     with tempfile.TemporaryDirectory(prefix="portfolio-front-", ignore_cleanup_errors=True) as temporary:
         directory = Path(temporary)
         pages.stage(directory)
-        handler = functools.partial(_Quiet, directory=str(directory))
-        with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server:
-            thread = threading.Thread(target=server.serve_forever, daemon=True)
-            thread.start()
-            try:
-                yield directory, f"http://127.0.0.1:{server.server_port}"
-            finally:
-                server.shutdown()
-                thread.join()
+        with serve_static(directory) as origin:
+            yield directory, origin
 
 
 @pytest.fixture(scope="module")
