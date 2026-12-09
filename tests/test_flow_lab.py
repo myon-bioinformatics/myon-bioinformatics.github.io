@@ -621,14 +621,53 @@ def test_lab_in_chromium_with_pyodide_and_a_gif(tmp_path):
             from btklib.platform_adapter import layout_checkpoint, evaluate_layout_checkpoint
             selectors = [f"[data-pylab-figures] > div:first-child .scatterlayer .textpoint:nth-of-type({i}) text"
                          for i in range(1, len(BANK_LABELS) + 1)]
-            for width in (320, 1280):
+            # Do not lose the wide-screen evidence when the narrow layout fails.
+            # The existing browser artifact upload preserves the complete receipts.
+            evidence = ROOT / "test-results" / "flow" / "bank-label-layout.json"
+            evidence.parent.mkdir(parents=True, exist_ok=True)
+            report = {"complete": False, "cases": []}
+
+            def record(width, phase):
+                receipt = layout_checkpoint(page, selectors, targets=[], duration_ms=100)
+                result = evaluate_layout_checkpoint(receipt)
+                report["cases"].append({"width": width, "phase": phase,
+                                        "receipt": receipt, "result": result})
+                evidence.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+                return receipt, result
+
+            checks = []
+            for width in (1280, 320):
                 page.set_viewport_size({"width": width, "height": 960})
                 plot.scroll_into_view_if_needed()
                 sync_api.expect(labels).to_have_text(BANK_LABELS)
-                for label in labels.all():
-                    sync_api.expect(label).to_be_visible()
-                receipt = layout_checkpoint(page, selectors, targets=[], duration_ms=100)
-                assert evaluate_layout_checkpoint(receipt)["ok"], receipt
+                receipt, result = record(width, "baseline")
+                checks.append((width, "baseline", result["ok"]))
+                if width != 1280 or not result["ok"]:
+                    continue
+                # One actual SVG fault, independent of the simulation data.
+                # Require both specific BTK witnesses, not just any failure.
+                label = labels.first
+                original = label.get_attribute("x")
+                owner_style = label.evaluate('e => e.ownerSVGElement.getAttribute("style")')
+                data = plot.evaluate("e => e.data")
+                try:
+                    label.evaluate('e => {e.ownerSVGElement.style.overflow="hidden";e.setAttribute("x","-10000")}')
+                    broken, failure = record(width, "clipped-outside")
+                    checks.append((width, "clipped-outside", broken["complete"] and not failure["ok"]
+                                   and {"outside:" + selectors[0], "clipped:" + selectors[0]}
+                                   <= set(broken["failed"])))
+                finally:
+                    label.evaluate('(e, a) => {const svg=e.ownerSVGElement;'
+                                   'a[0] === null ? e.removeAttribute("x") : e.setAttribute("x", a[0]);'
+                                   'a[1] === null ? svg.removeAttribute("style") : svg.setAttribute("style", a[1])}',
+                                   [original, owner_style])
+                _, restored = record(width, "restored")
+                checks.append((width, "restored", restored["ok"]))
+                checks.append((width, "data-preserved", plot.evaluate("e => e.data") == data))
+            report["complete"] = len(checks) == 5
+            report["checks"] = checks
+            evidence.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+            assert report["complete"] and all(ok for _, _, ok in checks), checks
             assert errors == [], errors
             recorder = browser.new_page()
             recorder.set_content(ui.gif_recorder_document())
