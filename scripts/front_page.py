@@ -408,13 +408,26 @@ def _inline_json(value) -> str:
     return json.dumps(value, ensure_ascii=False).replace('<', '\\u003c')
 
 
+def _rich_markdown():
+    import importlib.util
+    import sys
+
+    module = sys.modules.get('front_page_rich_markdown')
+    if module is None:
+        path = Path(__file__).resolve().parents[1] / 'tools/rich_markdown.py'
+        spec = importlib.util.spec_from_file_location('front_page_rich_markdown', path)
+        module = importlib.util.module_from_spec(spec)
+        sys.modules['front_page_rich_markdown'] = module
+        spec.loader.exec_module(module)
+    return module
+
+
 def markdown_fragment(root: Path, relative: str) -> str:
-    """📄 A reviewed repository .md file (never visitor-supplied HTML) as HTML at build time, by the pinned markdown.py."""
-    import markdown as md_market
+    """📄 A reviewed repository .md file (never visitor-supplied HTML) as rich HTML at build time, via tools/rich_markdown.py."""
     path = (root / relative).resolve()
     if not path.is_relative_to(root.resolve()) or not path.is_file() or path.suffix.lower() != '.md':
         raise ValueError('Markdown source must be an existing repository .md file')
-    return md_market.markdown_to_html(path.read_text(encoding='utf-8'))
+    return _rich_markdown().render_fragment(path.read_text(encoding='utf-8'))
 
 
 def table_bars(fragment: str) -> str:
@@ -511,11 +524,11 @@ def document(root: Path | None = None, ui=None, samples=frozenset()) -> str:
             f'<script type="application/json" id="page-data">{_inline_json({"modes": MODES, "fallback": AI_FALLBACK, "defaultViewMode": mode})}</script>\n')
     script = ui.module_script('\n'.join((ui.js_source('collection.js'), SCRIPT)))
     views = views_html(profile, projects)
-    sections = {'intro': intro_section_html(), 'profile': profile_section_html(views['profile']),
+    sections = {'intro': intro_section_html(root), 'profile': profile_section_html(views['profile']),
                 'projects': projects_section_html(views['projects'], topic_buttons(projects)),
                 'ai-highlights': highlights_section_html(views['highlights']), 'tools': tools_section_html(samples)}
     content = ''.join(sections[entry['id']] if kind == 'section' else documents_html(root, [entry]) for kind, entry in layout)
-    style = '\n' + palettes + '\n' + ui.tabs_css() + '\n' + STYLE + '\n  '
+    style = '\n' + palettes + '\n' + ui.tabs_css() + '\n' + _rich_markdown().fragment_css(content, ui) + '\n' + STYLE + '\n  '
     return ''.join((
         '<!doctype html>\n<html lang="en">\n',
         head_html(style),
@@ -559,13 +572,11 @@ def header_html() -> str:
 '''
 
 
-def intro_section_html() -> str:
-    return '''    <section id="intro" class="container intro">
-      <h2>👋 Hello</h2>
-      <p>Bioinformatics → Security/Backend engineer. I build practical CLI and browser tools in Python, plus Node.js and Dart/Flutter.</p>
-    </section>
-
-'''
+def intro_section_html(root: Path | None = None) -> str:
+    default_root = Path(__file__).resolve().parents[1]
+    base = default_root if root is None else Path(root)
+    body = markdown_fragment(base, 'docs/intro.md').strip()
+    return f'    <section id="intro" class="container intro">\n      {body}\n    </section>\n\n'
 
 
 def profile_section_html(view) -> str:

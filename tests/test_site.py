@@ -2922,7 +2922,7 @@ def test_documents_of_the_site_manifest_become_sections_of_the_front_page(tmp_pa
     layout[:] = [layout[-1], *layout[1:-1], layout[0]]
     layout.set('defaultViewMode', 'markdown')
     (tmp_path / 'site.xml').write_text(ET.tostring(layout, encoding='unicode'), encoding='utf-8')
-    for name in ('profile.json', 'projects.json', 'api/repos.json', 'docs/weekly-view.md'):
+    for name in ('profile.json', 'projects.json', 'api/repos.json', 'docs/weekly-view.md', 'docs/intro.md'):
         path = tmp_path / name
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes((ROOT / name).read_bytes())
@@ -3035,6 +3035,58 @@ def test_weekly_markdown_fragment_rejects_invalid_paths():
         front.markdown_fragment(ROOT, '../README.md')
     with pytest.raises(ValueError):
         front.markdown_fragment(ROOT, 'docs/not-found.md')
+
+
+def test_front_page_renders_intro_and_rich_markdown_documents(tmp_path):
+    import pysaiyanweboo as ui
+    front = _front()
+    intro = front.intro_section_html()
+    assert '<section id="intro" class="container intro">' in intro and '<h2>👋 Hello</h2>' in intro
+    (tmp_path / 'docs').mkdir()
+    (tmp_path / 'docs/rich.md').write_text((ROOT / 'docs/rich-markdown.md').read_text(encoding='utf-8'), encoding='utf-8')
+    rendered = front.documents_html(tmp_path, [{'id': 'rich', 'title': '📝 Rich', 'source': 'docs/rich.md'}])
+    assert 'dragowing-figure' in rendered
+    # The top page is not sandboxed like the editor, so only Markdown and the existing fence owners can emit markup.
+    (tmp_path / 'docs/rich.md').write_text('<div data-raw-marker="front">plain</div>', encoding='utf-8')
+    assert '<div data-raw-marker="front">' not in front.markdown_fragment(tmp_path, 'docs/rich.md')
+    css = front._rich_markdown().fragment_css(rendered, ui)
+    assert css.count("max-width:none!important") >= 1
+    assert ":is(.document-markdown,#rich-markdown-document) .dragowing-figure" in css
+    with pytest.raises(ValueError, match="Markdown source"):
+        front.intro_section_html(tmp_path)
+
+
+def test_rich_markdown_initializes_only_selected_renderers(monkeypatch, tmp_path):
+    rich = _front()._rich_markdown()
+    original = rich.importlib.util.spec_from_file_location
+    loaded = []
+
+    def observe(name, *args, **kwargs):
+        if name in ("rich_markdown_dragowing", "rich_markdown_entry", "makimonolib"):
+            loaded.append(name)
+        return original(name, *args, **kwargs)
+
+    monkeypatch.setattr(rich.importlib.util, "spec_from_file_location", observe)
+    assert "<h1>Plain</h1>" in rich.render_fragment("# Plain", build_time={})
+    assert loaded == []
+    source = (ROOT / "docs/rich-markdown.md").read_text(encoding="utf-8")
+    fence = re.search(r"^```dragowing-figure\n.*?^```$", source, re.S | re.M)[0]
+    result = rich.render_fragment(fence + "\n\n" + fence, build_time={})
+    assert result.count('class="dragowing-figure"') == 2
+    assert loaded == ["rich_markdown_dragowing"]
+
+    lab = tmp_path / ".test-deps/makimono"
+    (lab / "modules").mkdir(parents=True)
+    (lab / "makimonolib").mkdir()
+    for name in ("shiki.mjs", "temml.mjs", "shiki.build.json"):
+        (lab / "modules" / name).write_text('{"languages":["python"]}', encoding="utf-8")
+    (lab / "makimonolib/esm.py").touch()
+    monkeypatch.setattr(rich, "ROOT", tmp_path)
+    extras = rich.summoned()
+    assert set(extras) == {"latex", "python"}
+    assert "<p>Plain</p>" in rich.render_fragment("Plain", build_time=extras)
+    assert loaded == ["rich_markdown_dragowing"]
+    assert not (lab / "modules/temml-bridge.mjs").exists()
 
 
 def test_portfolio_worlds_share_one_engine_and_standalone_stays_self_contained():
