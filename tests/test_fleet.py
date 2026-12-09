@@ -128,9 +128,32 @@ def test_vendor_asset_checks_use_installed_pinned_generator():
     assert "python -S .vendor-sync-tools/tools/vendor_sync.py recreate" in workflow
 
     scheduled = fleet.workflow_job(ROOT, 'follow-main', 'vendor-lock.yml')
-    assert "python -E -S \"$RUNNER_TEMP/follow-main-tools/tools/vendor_sync.py\" check --manifest vendor.lock.json &&" in scheduled
-    assert "uv run --locked --only-group pages python -m scripts.ci_checks verify-pswb-assets" in scheduled
-    assert "$RUNNER_TEMP/vendor_sync.py" not in scheduled
+    assert "check: uv run --locked --only-group pages python -m scripts.ci_checks verify-follow-main" in scheduled
+    assert "&&" not in scheduled and "$RUNNER_TEMP/vendor_sync.py" not in scheduled
+
+
+def test_follow_main_uses_staged_lock_before_asset_gate(tmp_path):
+    import subprocess
+    import sys
+    from unittest.mock import Mock, call, patch
+    from scripts import ci_checks
+
+    command = [sys.executable, "-E", "-S", str(tmp_path / "follow-main-tools/tools/vendor_sync.py"),
+               "check", "--manifest", "vendor.lock.json"]
+    args = ci_checks.build_parser().parse_args(["verify-follow-main"])
+    order = Mock()
+    order.assets.return_value = 0
+    with patch.dict(ci_checks.os.environ, {"RUNNER_TEMP": str(tmp_path)}), \
+         patch.object(ci_checks, "_run", order.run), \
+         patch.object(ci_checks, "_cmd_verify_pswb_assets", order.assets):
+        assert args.func(args) == 0
+        assert order.mock_calls == [call.run(command, cwd=ROOT), call.assets(args)]
+        order.reset_mock()
+        order.run.side_effect = subprocess.CalledProcessError(7, command)
+        with unittest.TestCase().assertRaises(subprocess.CalledProcessError):
+            args.func(args)
+        order.run.assert_called_once_with(command, cwd=ROOT)
+        order.assets.assert_not_called()
 
 
 # 🧰 Scripts: 📝 each one describes itself and ⌨️ one that reads sys.argv declares its arguments (argparse /
