@@ -251,6 +251,42 @@ def test_generated_files_match_the_lock_and_are_not_committed(tmp_path):
     assert json.loads((tmp_path / assets.ASSET_BASE / 'generated.lock.json').read_text())['commit'] == lock['commit']
 
 
+def test_stage_reuses_verified_output_without_a_second_generation(tmp_path, monkeypatch):
+    root, output = tmp_path / 'source', tmp_path / 'staged'
+    payload = {'tools/#demo': b'<p>rendered once</p>'}
+    calls = []
+
+    def generate(source):
+        calls.append(('validate-and-generate', source))
+        return payload
+
+    def write_site(target, source, verified):
+        assert verified is payload
+        calls.append(('assemble', target, source))
+
+    monkeypatch.setattr(assets, 'generate', generate)
+    monkeypatch.setattr(assets, 'copy_source', lambda target, source: calls.append(('copy', target, source)))
+    monkeypatch.setattr(assets, 'stage_tools', lambda target, source: calls.append(('stage-tools', target, source)))
+    monkeypatch.setattr(assets, '_write_site', write_site)
+    assets.stage(output, root)
+    assert calls == [('validate-and-generate', root), ('copy', output, root), ('stage-tools', output, root),
+                     ('assemble', output, root)]
+
+
+def test_stage_does_not_copy_or_build_when_verification_fails(tmp_path, monkeypatch):
+    root, output = tmp_path / 'source', tmp_path / 'staged'
+
+    def reject(_source):
+        raise ValueError('asset hash mismatch')
+
+    monkeypatch.setattr(assets, 'generate', reject)
+    for name in ('copy_source', 'stage_tools', '_write_site'):
+        monkeypatch.setattr(assets, name, lambda *args: pytest.fail('writes started before verification'))
+    with pytest.raises(ValueError, match='asset hash mismatch'):
+        assets.stage(output, root)
+    assert not output.exists()
+
+
 @pytest.mark.parametrize('tamper', ['output', 'path', 'commit', 'installed', 'schema'])
 def test_tampering_fails_before_writing(tmp_path, tamper, monkeypatch):
     root = tmp_path / 'source'
@@ -479,6 +515,7 @@ def test_refresh_and_cli_output_are_reproducible(tmp_path):
         'vendor/browser_entry.py',                                                             # ⚛️ the molecule viewer's entry (MAKIMONO)
         'vendor/queryu.py', 'vendor/ironlib/music_xml.py', 'vendor/ironlib/xml_structure.py',  # 🎵 the composer's row ordering and MusicXML (python.json)
         'vendor/ironlib/page_ooxml.py', 'vendor/ironlib/xlsx_ooxml.py', 'vendor/ironlib/xlsx_spec.py',   # 💾 Ironmate's page writer (tools/save/python.json)
+        'vendor/ironlib/pptx_mapping.py', 'vendor/ironlib/slide_shell.json',                  # 📝 and its slide writer (tools/rich-markdown/python.json)
         *(source.relative_to(ROOT) for source in sorted((ROOT / 'scripts').glob('world*.py'))),
     ):
         directory = (root / relative).parent

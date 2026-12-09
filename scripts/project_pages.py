@@ -327,7 +327,8 @@ def maps_panel(ui) -> str:
 
 def gif_panel(ui) -> str:
     """🎞 PySaiyanWeBoo's GIF maker."""
-    return ui.gif_maker_document(filename='gif-kobo.gif', css=ui.bundled_css())
+    return ui.gif_maker_document(filename='gif-kobo.gif', css=ui.bundled_css(),      # 📂 💾 its file inputs and its save are the header's here
+                                 intro='📂 で画像を選ぶ → ▶ つくる → 💾 で保存。端末の中だけで作り、画像はどこにも送らず、残しもしない。')
 
 
 # ⚛️ The molecule viewer: atoms are 3Dmol's (MAKIMONO's builder puts the pinned 3dmol.mjs in tools/vendor/ at deploy), the
@@ -2285,9 +2286,14 @@ def validate_output(output: Path, root: Path = ROOT) -> None:
 
 def build(output: Path, root: Path = ROOT) -> None:
     validate_output(output, root)
+    _write_site(output, root, generate(root))
+
+
+def _write_site(output: Path, root: Path, generated: dict[str, bytes]) -> None:
+    """Assemble the site from the assets and local panels already verified in this build."""
     import pysaiyanweboo as ui
     samples = recorded_samples(output)
-    payload = {**generate(root), **render_front(root, samples), **card_parts(ui, output, recorded=True)}  # Fail closed first.
+    payload = {**generated, **render_front(root, samples), **card_parts(ui, output, recorded=True)}
     own = {key: (payload.pop(key), None) for key in [key for key in payload if '#' in key]}   # 🧰 every #name is a panel
     panels = {**own, **tool_panels(output, root)}
     music = load_module("publish_composition", "scripts/publish_composition.py")
@@ -2323,10 +2329,10 @@ def copy_source(output: Path, root: Path = ROOT) -> None:
 def stage(output: Path, root: Path = ROOT) -> None:
     """Stage the public static files and generated files for tests and local previews."""
     validate_output(output, root)
-    generate(root)  # Fail closed before copying anything.
+    generated = generate(root)  # Fail closed before copying anything; keep the exact verified bytes.
     copy_source(output, root)
-    stage_tools(output, root)   # 🧰 first: the screen (build) takes in the tools that are its panels
-    build(output, root)
+    stage_tools(output, root)   # 🧰 first: the screen takes in the tools that are its panels
+    _write_site(output, root, generated)
 
 
 README_TOOLS = ('<!-- 🧰 tools: --refresh-lock writes this table from the cards (front_page.py PORTAL) -->', '<!-- /🧰 tools -->')
