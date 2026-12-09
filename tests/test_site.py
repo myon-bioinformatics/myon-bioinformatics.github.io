@@ -3386,9 +3386,22 @@ def _operations_snapshot():
         'history': {'weeks': [{'week': '2026-W49', 'at': '2026-12-04T00:00:00Z'}]},
         'pages_inspections': [{'repository': 'Aoi', 'current_main': False, 'status': 'partial'}],
         'main_workflows': {'runs': [{'repository': 'Aoi', 'run_id': 123, 'attempt': 2,
-                                    'current_main': False, 'url': 'https://github.com/myon-bioinformatics/Aoi/actions/runs/123'}]},
-        'records': [{'repository': 'Aoi', 'title': '<img src=x onerror=alert(1)>',
-                     'inventory_absent': True, 'url': 'javascript:alert(1)'}],
+                                    'current_main': False, 'url': 'https://github.com/myon-bioinformatics/Aoi/actions/runs/123',
+                                    'head_sha': 'a' * 40, 'jobs_complete': False,
+                                    'jobs': [{'id': 456, 'name': 'test', 'failed_steps': ['pytest']}],
+                                    'corpus_ref': {'key': 'myon-bioinformatics/aoi:123', 'exact_cases': []}}]},
+        'ci_failure_evidence': {'status': 'available', 'source_sha': 'b' * 40,
+                                'runs': {'myon-bioinformatics/aoi:123': {
+                                    'repository': 'myon-bioinformatics/Aoi', 'run_id': 123,
+                                    'url': 'https://github.com/myon-bioinformatics/Aoi/actions/runs/123',
+                                    'cases': [{'id': 'case:1', 'name': 'test_sample', 'attempt': 1,
+                                               'head_sha': 'c' * 40, 'historical': True,
+                                               'links': {'junit': 'https://github.com/myon-bioinformatics/Err-o-RoadRunner/blob/' + 'b' * 40 + '/case.xml'},
+                                               'findings': [{'kind': 'unavailable-endpoint', 'relation': 'has_triage'}]}]}}},
+        'records': [{'repository': 'Aoi', 'id': 'Aoi#1', 'title': '<img src=x onerror=alert(1)>',
+                     'inventory_absent': True, 'url': 'javascript:alert(1)',
+                     'events': [{'type': 'ci', 'run_id': 123, 'attempt': 2,
+                                 'corpus_ref': {'key': 'myon-bioinformatics/aoi:123', 'exact_cases': []}}]}],
     }, ensure_ascii=False).encode()
 
 
@@ -3413,6 +3426,17 @@ def test_operations_dashboard_reuses_recorded_snapshot(tmp_path):
     assert data['datasets']['integrations'][0][1] == 0
     assert data['datasets']['integrations'][1][1] is None
     assert data['datasets']['runs'][0][6] is False
+    assert data['datasets']['runs'][0][-1]['exact_cases'] == []
+    assert data['datasets']['run-jobs'][0][:6] == ['Aoi', 123, 2, 'a' * 40, False, 456]
+    assert data['datasets']['record-events'][0][1] == 'Aoi#1'
+    assert data['datasets']['record-events'][0][-2]['exact_cases'] == []
+    case, = data['datasets']['failure-cases']
+    assert case[:7] == ['myon-bioinformatics/Aoi', 123, 'myon-bioinformatics/aoi:123', 'case:1', 'test_sample', 1, 'c' * 40]
+    assert case[7] is True and case[10].endswith('/case.xml') and case[11] is None
+    assert case[-2] == 'b' * 40
+    unavailable = json.loads(raw)
+    unavailable['ci_failure_evidence']['status'] = 'unavailable'
+    assert dashboard.project(json.dumps(unavailable).encode())['datasets']['failure-cases'] is None
     assert data['datasets']['counts'] == []
     assert data['datasets']['dependency-order'] == [[1, 'Aoi#1', [], None], [2, 'SSIS#2', ['Aoi#1'], ['Aoi#1']]]
     assert data['datasets']['dependency-blocked'] == [['Aoi#3', ['missing#4'], ['missing#4'], []]]
@@ -3485,6 +3509,9 @@ def test_operations_dashboard_browser(tmp_path):
                     sync_api.expect(table.locator('tbody tr:visible')).to_contain_text('SSIS')
                     page.locator('label[for="ui-tabs-operations-datasets-2"]').click()
                     sync_api.expect(page.locator('#operations-runs')).to_be_visible()
+                    sync_api.expect(page.locator('#operations-run-jobs')).to_contain_text('pytest')
+                    sync_api.expect(page.locator('#operations-failure-cases')).to_contain_text('test_sample')
+                    sync_api.expect(page.locator('#operations-failure-cases a[href$="/case.xml"]')).to_have_count(1)
                     page.locator('label[for="ui-tabs-operations-datasets-5"]').click()
                     sync_api.expect(page.locator('#operations-dependency-order')).to_be_visible()
                     sync_api.expect(page.locator('#operations-dependency-blocked')).to_contain_text('missing#4')

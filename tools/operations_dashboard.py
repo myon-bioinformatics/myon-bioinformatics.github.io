@@ -1,8 +1,8 @@
 """Read-only Portfolio dashboard: one recorded source and declarative table views.
 
 The parent owns observations and verdicts. PSWB owns tables, tabs, filters and
-scrolling. This module only selects public scalar fields from the published
-snapshot; adding a table never requires another renderer or GitHub collector.
+scrolling. This module projects published observations without recalculating
+verdicts; adding a table never requires another renderer or GitHub collector.
 """
 from __future__ import annotations
 
@@ -29,7 +29,24 @@ DATASETS = (
         ('repository', 'リポジトリ'), ('name', 'Workflow'), ('run_id', 'Run ID'),
         ('attempt', 'Attempt'), ('status', '状態'), ('conclusion', '結果'),
         ('current_main', '現main SHA'), ('head_sha', '実行SHA'),
-        ('checked', '観測時刻'), ('url', '証跡'))),
+        ('checked', '観測時刻'), ('jobs_complete', 'job取得完了'), ('jobs_error', 'job取得エラー'),
+        ('url', '証跡'), ('corpus_ref', '提供元の失敗証跡照合'))),
+    ('run-jobs', '🧪 main CIのjob証跡', ('main_workflows', 'runs'), (
+        ('repository', 'リポジトリ'), ('run_id', 'Run ID'), ('attempt', 'Attempt'),
+        ('head_sha', 'Run SHA'), ('current_main', '現main SHA'), ('id', 'Job ID'),
+        ('name', 'Job'), ('conclusion', '結果'), ('failed_steps', '失敗step'), ('url', '証跡'))),
+    ('record-events', '📋 PR / Issueのイベント証跡', ('records',), (
+        ('repository', 'リポジトリ'), ('record_id', '観測ID'), ('type', '種類'),
+        ('name', '名称'), ('run_id', 'Run ID'), ('attempt', 'Attempt'), ('job_id', 'Job ID'),
+        ('head_sha', '実行SHA'), ('review_sha', 'レビューSHA'),
+        ('historical', '過去の記録'), ('status', '状態'), ('conclusion', '結果'),
+        ('at', '時刻'), ('corpus_ref', '提供元の失敗証跡照合'), ('url', '証跡'))),
+    ('failure-cases', '🧯 失敗コーパス（保存済み）', ('ci_failure_evidence',), (
+        ('repository', 'リポジトリ'), ('run_id', 'Run ID'), ('run_key', '照合キー'),
+        ('id', 'Case ID'), ('name', 'ケース'), ('attempt', 'Attempt'),
+        ('head_sha', '実行SHA'), ('historical', '過去の記録'), ('assessment', '保存済み判定'),
+        ('findings', 'ONTO指摘'), ('junit_url', 'JUnit'), ('triage_url', 'トリアージ'),
+        ('ledger_url', '取得不能台帳'), ('source_sha', 'コーパスSHA'), ('url', 'Actions'))),
     ('pins', '📌 固定SHA', ('pins',), (
         ('repository', '利用側'), ('destination', '配置先'),
         ('source_repository', '提供元'), ('commit', '固定SHA'),
@@ -48,6 +65,10 @@ DATASETS = (
         ('repository', 'リポジトリ'), ('status', '検査報告'), ('head_sha', '対象SHA'),
         ('current_main', '現main SHA'), ('workflow_status', 'CI'), ('browser_status', '公開後ブラウザ'),
         ('report_url', '報告Artifact'), ('url', 'Actions'))),
+    ('artifact-sites', '📦 Pagesリンク検証の対象', ('pages_links', 'sites'), (
+        ('repository', 'リポジトリ'), ('base_url', 'サイト'), ('status', '取得範囲'),
+        ('file_count', 'ファイル数'), ('html_count', 'HTML数'), ('head_sha', '対象SHA'),
+        ('artifact_url', '証跡'))),
     ('links', '🔗 Pagesリンク検証', ('pages_links', 'findings'), (
         ('status', '判定'), ('source_url', '参照元'), ('target_url', '参照先'))),
     ('added', '➕ 前回公開から追加', ('comparison', 'added'), (
@@ -56,6 +77,8 @@ DATASETS = (
         ('id', '対象'), ('changes', '前回 / 今回'), ('url', '証跡'))),
     ('absent', '❔ 前回一覧に存在・今回不在', ('comparison', 'absent'), (
         ('id', '対象'), ('title', '件名'), ('url', '証跡'))),
+    ('count-changes', '🔢 件数の変化', ('comparison', 'counts'), (
+        ('repository', 'リポジトリ'), ('changes', '前回 / 今回'))),
     ('evidence-changes', '🧾 保存済み証跡との差分', ('changes',), (
         ('id', '対象'), ('change', '差分'), ('before', '前回'), ('after', '今回'))),
     ('weeks', '🗓️ 週次スナップショット', ('history', 'weeks'), (
@@ -69,8 +92,13 @@ DATASETS = (
 # The existing tabs component supports at most eight tabs. Related datasets
 # share a tab but keep separate filters and row counts.
 GROUPS = (
-    ('🔗 依存・証跡', ('dependency-order', 'dependency-blocked', 'inspections', 'links')),
-    ('📝 履歴・差分', ('added', 'changed', 'absent', 'evidence-changes', 'weeks')),
+    ('🔀 統合監査', ('integrations',)),
+    ('📦 リポジトリ', ('counts',)),
+    ('🔁 CI・失敗証跡', ('runs', 'run-jobs', 'failure-cases')),
+    ('📌 固定SHA', ('pins',)),
+    ('📋 PR / Issue', ('records', 'record-events')),
+    ('🔗 依存・証跡', ('dependency-order', 'dependency-blocked', 'inspections', 'artifact-sites', 'links')),
+    ('📝 履歴・差分', ('added', 'changed', 'absent', 'count-changes', 'evidence-changes', 'weeks')),
     ('📖 実行手順', ('operations',)),
 )
 
@@ -103,6 +131,51 @@ def _plan_rows(plan, key):
             for i, node in enumerate(nodes)]
 
 
+def _children(rows, key, fields):
+    """Flatten published child observations, retaining the parent's identity."""
+    if rows is None:
+        return None
+    if not isinstance(rows, list) or any(not isinstance(row, dict) for row in rows):
+        raise ValueError(f'invalid parent rows: {key}')
+    # If some parent observations omit children, that coverage is unknown.
+    # Parent rows (including their own coverage flags) remain visible separately.
+    result = []
+    observed = False
+    for row in rows:
+        children = row.get(key)
+        if children is None:
+            continue
+        if not isinstance(children, list) or any(not isinstance(child, dict) for child in children):
+            raise ValueError(f'invalid child rows: {key}')
+        observed = True
+        result.extend({**child, **{target: row.get(source) for target, source in fields}}
+                      for child in children)
+    return result if observed or not rows else None
+
+
+def _failure_rows(corpus):
+    """Display historical cases; exact matches are only the producer's references."""
+    if corpus is None:
+        return None
+    if not isinstance(corpus, dict):
+        raise ValueError('invalid failure corpus')
+    if corpus.get('status') != 'available':
+        return None
+    runs = corpus.get('runs')
+    if not isinstance(runs, dict) or any(not isinstance(run, dict) for run in runs.values()):
+        raise ValueError('invalid failure corpus runs')
+    rows = _children([dict(run, run_key=key, source_sha=corpus.get('source_sha'))
+                      for key, run in runs.items()], 'cases',
+                     tuple((field, field) for field in ('repository', 'run_id', 'run_key', 'source_sha', 'url')))
+    if rows is None:
+        return None
+    for row in rows:
+        links = row.get('links') or {}
+        for role in ('junit', 'triage', 'ledger'):
+            row[role + '_url'] = links.get(role)
+    return rows
+
+
 def project(raw: bytes) -> dict:
     """Project the exact source bytes; absent datasets remain absent, not empty."""
     if len(raw) > MAX_BYTES:
@@ -117,6 +190,13 @@ def project(raw: bytes) -> dict:
         rows = _lookup(document, path)
         if key in ('dependency-order', 'dependency-blocked'):
             rows = _plan_rows(rows, key)
+        elif key == 'run-jobs':
+            rows = _children(rows, 'jobs', tuple((field, field) for field in
+                             ('repository', 'run_id', 'attempt', 'head_sha', 'current_main')))
+        elif key == 'record-events':
+            rows = _children(rows, 'events', (('repository', 'repository'), ('record_id', 'id')))
+        elif key == 'failure-cases':
+            rows = _failure_rows(rows)
         if path[0] == 'comparison' and _lookup(document, ('comparison', 'available')) is not True:
             rows = None
         if rows is None:
@@ -190,14 +270,16 @@ def panel(ui, output: Path) -> str:
         heading += ui.stat_tiles((('観測時刻', data['built_at']),))
         heading += ui.notice_html(data['coverage'] + ' / 原本 SHA-256: ' + data['source_sha256'],
                                   href=SOURCE, link_label='提供元の原本')
+        heading += '<p><a href="../' + RECORD + '" download>↓ 表のJSON</a></p>'
     tables = {key: (label, _table(ui, key, label, columns,
                                  data['datasets'][key] if data is not None else None))
               for key, label, _, columns in DATASETS}
-    grouped = {key for _, keys in GROUPS for key in keys}
-    views = [table for key, table in tables.items() if key not in grouped]
+    views = []
     for label, keys in GROUPS:
         content = ''
-        if keys[0] == 'dependency-order':
+        if keys[0] == 'runs':
+            content += ui.notice_html('jobは取得分のみ。失敗コーパスは保存済みの事実であり、現行CIの結論を変更しません。Run ID・Attempt・SHAの一致は提供元の corpus_ref / exact_cases で確認します。')
+        elif keys[0] == 'dependency-order':
             content += ui.notice_html('提供元の順序案。承認・CIの成功を意味しません。')
         elif keys[0] == 'added':
             previous = data.get('previous_at') if data is not None else None
