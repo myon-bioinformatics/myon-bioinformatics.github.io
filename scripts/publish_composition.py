@@ -1,6 +1,6 @@
 """🎵 The music studio's composer: its editor and Tone.js player, mounted in the listen panel (tools/#listen, #composition).
 A song is tracks played together: each has a voice, a transposition and a text of stamped or typed tokens (a pitch and its
-note value). The song model is Python, run in the page (Pyodide): QueRyu's arrange_text puts a track's parts in the song's
+note value, as note marks ♬ ♪ ♩ 🎵 🎶). The song model is Python, run in the page (Pyodide): QueRyu's arrange_text puts a track's parts in the song's
 order, SciSeqInfSuites' note_plan gives the tokens their pitch and time, Ironmate's music_xml keeps the song as MusicXML.
 Playback and timeline are PySaiyanWeBoo's; 🎛 the voices (〰️ … 🎸 🥁 💿) are the ones MAKIMONO's Tone build registers (its
 receipt's ``voices``); the recorded ones are OSS recordings MAKIMONO adopts (the © beside the keypad credits their
@@ -11,14 +11,16 @@ from pathlib import Path
 
 PLAYER = "tools/listen/audition.mjs"   # 🎵 the player beside the card's folder: its ../vendor/ is the screen's tools/vendor/
 OCTAVE = "C D♭ D E♭ E F G♭ G A♭ A B♭ B".split()   # 🎹 one octave with its ♭ keys: the keypad and the song's key
-# 🎚 The tracks the editor starts with: (name, its voice in MAKIMONO's build, 🎶 chords, its text). One more row is one more track.
-TRACKS = (("🎵 メロディ", "piano", False, "C4 E4 G4 C5"), ("🎶 コード", "guitar", True, "Aメロ = I V vi IV\nサビ = IV V I I"),
-          ("🥁 リズム", "drums", False, "Aメロ = C2/4 F♯2/4 D2/4 F♯2/4\nサビ = C2 C2 F♯2/4 D2/4 A♯2/4"), ("💿 効果音", "scratch", False, ""))
+# 🎚 The tracks the editor starts with: (name, its voice in MAKIMONO's build, 🎹 chords, its text). One more row is one more track.
+TRACKS = (("🎤 メロディ", "piano", False, "C4 E4 G4 C5"), ("🎹 コード", "guitar", True, "Aメロ = I V vi IV\nサビ = IV V I I"),
+          ("🥁 リズム", "drums", False, "Aメロ = C2♩ F♯2♩ D2♩ F♯2♩\nサビ = C2 C2 F♯2♩ D2♩ A♯2♩"), ("💿 効果音", "scratch", False, ""))
 
 EDITOR_HTML = """<section id="composition" class="ui-panel" data-music-editor data-ui-records>
   <h2>Tone.js で作曲する</h2>
   <div class="ui-studio-row">
-    <label>キー <select class="ui-input" id="song-key" data-ui-draft="portfolio-song-key">""" + "".join(f"<option>{name}</option>" for name in OCTAVE) + """</select></label>
+    <label>キー <select class="ui-input" id="song-key" data-ui-draft="portfolio-song-key">""" + "".join(   # ⭕ the circle of fifths: each key beside its neighbours, the relative minors after
+        f'<optgroup label="{label}">' + "".join(f"<option>{name}</option>" for name in names.split()) + "</optgroup>" for label, names in (
+            ("長調（五度圏の順）", "C G D A E B G♭ D♭ A♭ E♭ B♭ F"), ("短調（平行調）", "Am Em Bm F♯m C♯m G♯m E♭m B♭m Fm Cm Gm Dm"))) + """</select></label>
     <label>BPM <input class="ui-input" type="number" id="song-bpm" data-ui-draft="portfolio-song-bpm" value="120" min="30" max="300" required></label>
     <label>曲順 <input class="ui-input" id="song-order" data-ui-draft="portfolio-song-order" value="Aメロ サビ サビ"></label>
   </div>
@@ -27,16 +29,18 @@ EDITOR_HTML = """<section id="composition" class="ui-panel" data-music-editor da
     <div class="ui-studio-row">
       <label hidden>🎛 <select class="ui-input" data-track-voice="{voice}" aria-label="{name} の音色"></select></label>
       <label title="トランスポーズ（半音）">🎚 <input class="ui-input" type="number" data-track-transpose data-ui-draft="portfolio-song-transpose-{index}" value="0" min="-24" max="24" step="1" required aria-label="{name} のトランスポーズ（半音）"></label>
-      <label title="コードを1音ずつ鳴らす"><input type="checkbox" data-track-chords data-ui-draft="portfolio-song-chords-{index}"{" checked" if chords else ""} aria-label="{name} をコードとして鳴らす"> 🎶</label>
+      <label title="コードを1音ずつ鳴らす"><input type="checkbox" data-track-chords data-ui-draft="portfolio-song-chords-{index}"{" checked" if chords else ""} aria-label="{name} をコードとして鳴らす"> 🎹</label>
     </div>
-    <textarea class="ui-input" data-track-text data-ui-draft="portfolio-song-track-{index}" rows="2" aria-label="{name}（音名・I〜vii・- は休符、/4 で音価。パート名 = … の行は曲順どおりに並びます）">{text}</textarea>
+    <textarea class="ui-input" data-track-text data-ui-draft="portfolio-song-track-{index}" rows="2" aria-label="{name}（音名・I〜vii・- は休符、♩ などの音符で長さ、コードは I7・♭III・I on III。パート名 = … の行は曲順どおりに並びます）">{text}</textarea>
   </fieldset>
 """ for index, (name, voice, chords, text) in enumerate(TRACKS)) + """  <div class="ui-studio-row" id="song-keys" role="group" aria-label="🎹 押した音を、最後に触れたトラックの終わりに足す">""" + "".join(
     f'<button class="ui-button" type="button" data-note="{name}">{name}</button>' for name in OCTAVE) + "".join(
     f'<button class="ui-button" type="button" data-token="{name}">{name}</button>' for name in ("I", "II", "iii", "IV", "V", "vi", "vii", "-")) + """<button class="ui-button" type="button" aria-label="⌫ 最後の音を消す">⌫</button></div>
   <div class="ui-studio-row">
     <label>オクターブ <select class="ui-input" id="song-octave" data-ui-draft="portfolio-song-octave">""" + "".join(f"<option{' selected' if octave == 4 else ''}>{octave}</option>" for octave in range(1, 7)) + """</select></label>
-    <label>音の長さ <select class="ui-input" id="song-unit" data-ui-draft="portfolio-song-unit"><option value="1">全音符</option><option value="2">二分音符</option><option value="4">四分音符</option><option value="8" selected>八分音符</option><option value="16">十六分音符</option></select></label>
+    <label>音の長さ <select class="ui-input" id="song-unit" data-ui-draft="portfolio-song-mark">""" + "".join(   # the mark a stamp adds; its note value for a score opened from notes
+        f'<option value="{mark}" data-value="{value}"{" selected" if value == 8 else ""}>{mark} {name}</option>' for mark, value, name in (
+            ("🎶", 1, "全音符"), ("🎵", 2, "二分音符"), ("♩", 4, "四分音符"), ("♪", 8, "八分音符"), ("♬", 16, "十六分音符"))) + """</select></label>
     <a href="https://github.com/myon-bioinformatics/MAKIMONO/blob/main/docs/browser-modules.md" title="🎼 録音: nbrosowsky/tonejs-instruments（CC BY 3.0）・sonic-pi-net/sonic-pi（CC0）・karolpiczak/ESC-50 の ESC-10（CC BY 3.0）">©</a>
   </div>
   <div id="song-audio" class="ui-studio-row" hidden>
@@ -202,7 +206,7 @@ if (editor) {
     $("song-status").textContent = "停止しました。";
   };
   // 🎹 Stamps: a press adds its pitch (a key in the chosen octave, a degree of the key, or a rest) with the chosen note
-  // value at the end of the track last touched; ⌫ takes that track's last token off. note_plan reads it as typed text.
+  // value (its mark: ♬ ♪ ♩ 🎵 🎶) at the end of the track last touched; ⌫ takes that track's last token off. note_plan reads it as typed text.
   let stamped = editor.querySelector("[data-track-text]");
   editor.addEventListener("focusin", ({target}) => { if (target.matches("[data-track-text]")) stamped = target; });
   $("song-keys").addEventListener("click", ({target}) => {
@@ -210,7 +214,7 @@ if (editor) {
     if (!key) return;
     const lines = stamped.value.split("\n"), tokens = lines.pop().split(/[ \t,]+/).filter(Boolean);
     const pitch = key.dataset.note ? key.dataset.note + $("song-octave").value : key.dataset.token;
-    if (pitch) tokens.push(pitch + ($("song-unit").value === "8" ? "" : "/" + $("song-unit").value));
+    if (pitch) tokens.push(pitch + ($("song-unit").value === "♪" ? "" : $("song-unit").value));   // an eighth needs no mark
     else if (tokens.at(-1) !== "=") tokens.pop();            // a part keeps its "name ="
     stamped.value = [...lines, tokens.join(" ")].join("\n");
     stamped.dispatchEvent(new Event("input", {bubbles: true}));   // the draft keeps it, as a typed change
@@ -257,7 +261,8 @@ if (editor) {
         set(box.querySelector("[data-track-voice]"), track.voice);
         set(box.querySelector("[data-track-transpose]"), track.transpose);
         set(box.querySelector("[data-track-chords]"), track.chords);
-        set(box.querySelector("[data-track-text]"), track.text ?? track.notes.map(({note, value}) => (note ?? "-") + "/" + value).join(" "));
+        set(box.querySelector("[data-track-text]"), track.text ?? track.notes.map(({note, value}) =>
+          (note ?? "-") + (value === 8 ? "" : $("song-unit").querySelector(`[data-value="${value}"]`).value)).join(" "));
       });
       report(`📂 ${file.name}（${Math.min(song.tracks.length, boxes.length)} / ${song.tracks.length} トラック）`);
     } catch (error) { if (mine === turn) report(say(error, "開けません: ")); }

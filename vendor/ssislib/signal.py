@@ -758,18 +758,27 @@ def note_plan(text, bpm=120, note_unit=8, key="C", transpose=0, chords=False):
 
     ``text`` holds tokens separated by spaces or commas (at most 8192 characters), or is a list of such texts: a song's
     parts in order, whose entries then carry ``part`` (the index). 1…256 tokens in all. A token is a pitch, then
-    optionally ``/`` and its note value (1, 2, 4, 8 or 16: a whole … a sixteenth note; ``note_unit`` when left out):
+    optionally its note value as note marks that add up: ``♬`` a sixteenth, ``♪`` an eighth, ``♩`` a quarter, ``🎵`` a
+    half, ``🎶`` a whole note (``C4♩♪`` is a dotted quarter); ``note_unit`` (1, 2, 4, 8 or 16) when there is none.
 
     - ``-`` is a rest;
-    - a degree of the major ``key`` (a key name of :func:`note_number`: ``C``, ``B♭``, ``F#`` …): a roman numeral
-      ``I``…``VII`` (major) or ``i``…``vii`` (minor), then optionally ``dim`` / ``°`` and ``7``, from middle C upward;
-    - typed directly: a note name with its octave (``C4``, ``D♭4``), or with ``chords`` a chord name: a key name,
-      then optionally ``m`` or ``dim`` / ``°`` and ``7`` (``C``, ``Am``, ``G7`` — the dominant seventh, not a G in octave 7).
+    - a degree of the ``key``: a roman numeral ``I``…``VII`` (a major chord) or ``i``…``vii`` (a minor one), on the major
+      scale of a major key (``C``, ``B♭``, ``F#`` …) or the natural minor scale of a minor one (``Am``, ``F♯m`` …), with
+      ``♭`` / ``♯`` before it for a note off the scale (``♭III``), from middle C upward;
+    - typed directly: a note name with its octave (``C4``, ``D♭4``), or with ``chords`` a chord name on a key name
+      (``C``, ``Am``, ``G7`` — the dominant seventh, not a G in octave 7).
 
-    A degree sounds its root; with ``chords`` every chord's tones sound one after another, each for the note value.
-    ``transpose`` moves the whole track by −24…24 semitones. Times are integer microseconds at ``bpm`` (30…300), each
-    rounded from the absolute position (not accumulated); a note ends exactly where the next one starts. ``note`` is spelled as typed but for the letter's
-    case and ``♯`` ``♭`` (``A4`` / ``C#4`` / ``Eb4``); a moved or derived one is spelled with sharps.
+    A chord, degree or name, may end in ``m``, ``6``, ``m6``, ``7``, ``m7``, ``maj7`` (``M7``, ``△7``), ``m7♭5``
+    (``ø7``), ``sus2``, ``sus4``, ``add9``, ``add11``, ``dim`` (``°``), ``dim7`` (``°7``) or ``aug`` (``+``): ``6``,
+    ``7``, ``add9`` and ``add11`` keep the chord's own third (``ii7`` is a minor seventh, ``Vm`` is ``v``). ``/`` or
+    `` on `` then names its bass, a degree or a key name: an inversion or any other bass (``I/III``, ``I on ♭III``,
+    ``C/E``).
+
+    A degree sounds its root; with ``chords`` every chord's tones sound one after another, each for the note value: the
+    bass first, under the root, then the tones that are not the bass. ``transpose`` moves the whole track by −24…24
+    semitones. Times are integer microseconds at ``bpm`` (30…300), each rounded from the absolute position (not
+    accumulated); a note ends exactly where the next one starts. ``note`` is spelled as typed but for the letter's case
+    and ``♯`` ``♭`` (``A4`` / ``C#4`` / ``Eb4``); a moved or derived one is spelled with sharps.
     """
     import re
     _tempo(bpm)
@@ -777,51 +786,69 @@ def note_plan(text, bpm=120, note_unit=8, key="C", transpose=0, chords=False):
         raise ValueError("note_unit must be 1, 2, 4, 8 or 16")
     if type(transpose) is not int or not -24 <= transpose <= 24:
         raise ValueError("transpose must be an integer from -24 to 24")
-    try:
-        if not isinstance(key, str) or key[-1:] in "0123456789":
-            raise ValueError
-        tonic = note_number(key)
-    except ValueError:
-        raise ValueError(f"invalid key: {key}") from None
+    named = re.fullmatch(r"([A-Ga-g][#b♯♭]?)(m?)", key) if isinstance(key, str) else None
+    if not named:
+        raise ValueError(f"invalid key: {key}")
+    tonic, scale = note_number(named[1]), (0, 2, 3, 5, 7, 8, 10) if named[2] else (0, 2, 4, 5, 7, 9, 11)
     texts = [text] if isinstance(text, str) else text
     if not isinstance(texts, list) or not all(isinstance(part, str) for part in texts) or sum(map(len, texts)) > 8192:
         raise ValueError("notes must be at most 8192 characters")
-    parts = [[token for token in re.split(r"[ \t\r\n\f\v,]+", part) if token] for part in texts]
+    parts = []
+    for part in texts:
+        tokens, typed = [], [token for token in re.split(r"[ \t\r\n\f\v,]+", part.replace("︎", "").replace("️", "")) if token]
+        while typed:
+            token = typed.pop(0)
+            tokens.append(f"{tokens.pop()}/{typed.pop(0)}" if token == "on" and tokens and typed else token)
+        parts.append(tokens)
     if not 1 <= sum(map(len, parts)) <= 256:
         raise ValueError("provide 1..256 notes")
-    scale, degrees = (0, 2, 4, 5, 7, 9, 11), ("I", "II", "III", "IV", "V", "VI", "VII")
+    degrees, marks = ("I", "II", "III", "IV", "V", "VI", "VII"), {"♬": 1, "♪": 2, "♩": 4, "🎵": 8, "🎶": 16}
     names = ("C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B")
+    step, shifts = r"([♭b♯#]?)([IViv]+)", {"": 0, "♭": -1, "b": -1, "♯": 1, "#": 1}
+    ending = r"(m7♭5|m7b5|maj7|add11|add9|sus2|sus4|dim7|dim|aug|m6|m7|M7|△7|ø7|°7|m|6|7|°|\+)?"
     plan, ticks = [], 0                                       # a tick is a sixteenth note
 
     def at(tick):                                             # its time, rounded from the absolute position
         return (tick * 15_000_000 + bpm // 2) // bpm
 
+    def degree(match):                                        # a roman numeral's semitones above C in the key, or None
+        if match and match[2].upper() in degrees and match[2] in (match[2].upper(), match[2].lower()):
+            return tonic + scale[degrees.index(match[2].upper())] + shifts[match[1]]
+        return None
+
     for index, tokens in enumerate(parts):
         for token in tokens:
-            pitch_text, slash, value = token.partition("/")
-            if slash and value not in ("1", "2", "4", "8", "16"):
-                raise ValueError(f"invalid note value: {token}")
-            length = 16 // (int(value) if slash else note_unit)
-            degree = re.fullmatch(r"([IViv]+)(dim|°)?(7)?", pitch_text)
-            chord = re.fullmatch(r"([A-G][#b♯♭]?)(m|dim|°)?(7)?", pitch_text) if chords else None
-            spelled = None
+            pitch_text, valued = re.fullmatch(r"(.*?)([♬♪♩🎵🎶]*)", token).groups()
+            length = sum(marks[mark] for mark in valued) or 16 // note_unit
+            head, slash, bass_text = pitch_text.partition("/")
+            roman = re.fullmatch(step + ending, head)
+            chord, spelled = roman if degree(roman) is not None else re.fullmatch(r"([A-G][#b♯♭]?)()" + ending, head) if chords else None, None
             if pitch_text == "-":
                 tones = [None]
-            elif degree and degree[1].upper() in degrees and degree[1] in (degree[1].upper(), degree[1].lower()):
-                root, minor = 60 + tonic + scale[degrees.index(degree[1].upper())], degree[1] == degree[1].lower()
             elif chord:
-                root, minor, degree = 60 + note_number(chord[1]), chord[2] == "m", chord
+                root = 60 + (note_number(chord[1]) if chord is not roman else degree(roman))
+                third = 3 if chord is roman and chord[2] == chord[2].lower() else 4
+                shape = {None: (0, third, 7), "m": (0, 3, 7), "6": (0, third, 7, 9), "m6": (0, 3, 7, 9), "7": (0, third, 7, 10),
+                         "m7": (0, 3, 7, 10), "maj7": (0, 4, 7, 11), "M7": (0, 4, 7, 11), "△7": (0, 4, 7, 11),
+                         "m7♭5": (0, 3, 6, 10), "m7b5": (0, 3, 6, 10), "ø7": (0, 3, 6, 10), "sus2": (0, 2, 7), "sus4": (0, 5, 7),
+                         "add9": (0, third, 7, 14), "add11": (0, third, 7, 17), "dim": (0, 3, 6), "°": (0, 3, 6),
+                         "dim7": (0, 3, 6, 9), "°7": (0, 3, 6, 9), "aug": (0, 4, 8), "+": (0, 4, 8)}[chord[3]]
+                tones = [root + interval for interval in shape] if chords else [root]
+                if slash:
+                    bass = degree(re.fullmatch(step, bass_text))
+                    if bass is None and re.fullmatch(r"[A-G][#b♯♭]?", bass_text):
+                        bass = note_number(bass_text)
+                    if bass is None:
+                        raise ValueError(f"{'unsupported chord' if chords else 'invalid note'}: {token}")
+                    if chords:
+                        tones = [root - ((root - bass) % 12 or 12), *(tone for tone in tones if (tone - bass) % 12)]
             elif chords:
                 raise ValueError(f"unsupported chord: {token}")
             else:
-                if pitch_text[-1:] not in "0123456789":
+                if slash or pitch_text[-1:] not in "0123456789":
                     raise ValueError(f"invalid note: {token}")
-                tones, degree = [note_number(pitch_text)], None
+                tones = [note_number(pitch_text)]
                 spelled = pitch_text[0].upper() + pitch_text[1:].replace("♯", "#").replace("♭", "b")
-            if pitch_text != "-" and degree:
-                diminished = degree[2] in ("dim", "°")
-                tones = [root, root + (3 if diminished or minor else 4), root + (6 if diminished else 7),
-                         *([root + (9 if diminished else 10)] if degree[3] else [])] if chords else [root]
             for midi in tones:
                 if midi is not None and not 0 <= midi + transpose <= 127:
                     raise ValueError(f"note outside MIDI 0..127: {token}")
