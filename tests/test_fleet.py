@@ -50,6 +50,17 @@ def test_parent_workflow_references_use_reviewed_rollout_commit():
     assert "enforce-rfp: true" in lint
 
 
+def test_makimono_browser_builder_checkout_includes_canonical_cache_provider():
+    # MAKIMONO's adopted npm assets call js_adopt with its pinned CCCC source.
+    # The sparse checkout must stage that exact provider in both build lanes.
+    for job, workflow in (("browser", "ci.yml"), ("build", "pages.yml")):
+        source = fleet.workflow_job(ROOT, job, workflow)
+        assert "repository: myon-bioinformatics/MAKIMONO" in source
+        assert "            tools/build/browser-modules\\n" in source
+        assert "            makimonolib/_cacherecycle.py\\n" in source
+        assert "            makimonolib/vendor_support.py\\n" in source
+
+
 def test_portfolio_ci_selects_only_mapped_suites_and_keeps_the_python_baseline():
     changes = fleet.workflow_job(ROOT, "changes")
     assert f"uses: {fleet.PARENT}/.github/workflows/reusable-change-detection.yml@{PARENT_SUITE_SELECTION_PIN}" in changes
