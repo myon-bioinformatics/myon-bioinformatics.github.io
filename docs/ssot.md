@@ -44,12 +44,12 @@ Project `pages` and `mcp-stub` entries must map to a repository that exists in `
 
 Cross-repository agent instructions and reusable GitHub Actions are maintained in the special profile repository:
 
-- `myon-bioinformatics/myon-bioinformatics/templates/AGENTS.md`
+- `myon-bioinformatics/myon-bioinformatics/templates/agents/<Repo>.md` (each repository's whole AGENTS.md: the parent's common head and its own 🎯 section; locked here as `AGENTS.md`)
 - `myon-bioinformatics/myon-bioinformatics/templates/CLAUDE.md`
 - `myon-bioinformatics/myon-bioinformatics/.github/workflows/reusable-actionlint.yml`
 - `myon-bioinformatics/myon-bioinformatics/.github/workflows/reusable-pages-static.yml`
 
-Individual repositories may keep local overrides when their requirements differ. Local files should document only the delta where practical.
+A repository's own agent rules are its 🎯 section, written in the parent; no local override. Other local files should document only the delta where practical.
 
 ## Intended dependency direction
 
