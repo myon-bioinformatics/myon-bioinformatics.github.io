@@ -350,15 +350,19 @@ MOLECULE_SCRIPT = """
 const $ = id => document.getElementById("molecule-" + id);
 const view = $("view"), status = $("status");
 const official = $("official-source"), officialLinks = $("official-links");
-let viewer = null, spinning = false, shown = null, room = null, roomBoot = null, links = [], linked = false, glow = [];
+let viewer = null, spinning = false, shown = null, room = null, links = [], linked = false, glow = [];
 let bin = null, kind = null, kinds = [];
 const colors = Object.fromEntries(input.labels.filter(row => row[2]).map(([key, , color]) => [key, color]));
 const overlay = Object.keys(colors);
 const labelNames = Object.fromEntries(input.labels.map(([key, name]) => [key, name]));
-const ensureRoom = () => (roomBoot ??= import(input.modules + "/js/async-task.js").then(({pythonRoom}) => {
-  room ??= pythonRoom({runtime: input.pyodide, sources: input.sources, module: "makimono_pyodide"});
-  return room.boot().then(() => room);
-}).catch(error => { roomBoot = null; throw error; }));
+const ensureRoom = async () => {
+  if (!room) {
+    const {pythonRoom} = await import(input.modules + "/js/async-task.js");
+    room ??= pythonRoom({runtime: input.pyodide, sources: input.sources, module: "makimono_pyodide"});
+  }
+  await room.boot();
+  return room;
+};
 const invoke = async (module, name, args, kwargs = {}) =>
   JSON.parse(await room.call("invoke_json", [module, name, JSON.stringify({args, kwargs})]));
 const say = text => { status.textContent = text; };
