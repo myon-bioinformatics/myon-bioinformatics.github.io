@@ -215,14 +215,17 @@ def tools_places(prefix: str = '../') -> list[dict]:
     leads to a relative, named by its own ``emoji words``, unless a card already names that place. 🌐 Its words in the other
     languages are the card's (``tools_words``): the chrome and a world carry them (``data-words``), so 🌐 finds them wherever the
     label is shown."""
-    site, places, cards = 'https://myon-bioinformatics.github.io/tools/', {}, _front_module().PORTAL
+    site, places, front = 'https://myon-bioinformatics.github.io/tools/', {}, _front_module()
+    tools = {f"./tools/#{tool['id']}": tool for tool in front.portal_tools()}   # 🗂 a tool a card holds is a tool: its own name and text
     for first in (True, False):                                           # the tools first: a relative's link never names a tool
-        for card in cards:
-            for label, href in card['links'][:1] if first else card['links'][1:]:
-                href = prefix + href[2:] if href.startswith('./') else prefix + 'tools/' + href[len(site):] if href.startswith(site) else href
+        for card in front.PORTAL:
+            for label, link in card['links']:
+                if (link in tools) != first:
+                    continue
+                href = prefix + link[2:] if link.startswith('./') else prefix + 'tools/' + link[len(site):] if link.startswith(site) else link
                 name = re.sub(r'[^a-z0-9]+', '-', href.partition('tools/')[2].removesuffix('.html').lower()).strip('-') or card['id']
-                mark, _, words = (card['title'] if first else label.removesuffix(' →')).partition(' ')
-                places.setdefault(href, {'id': name, 'href': href, 'label': f'{mark} {words}', **({'text': card['text']} if first else {})})
+                mark, _, words = (tools[link]['title'] if first else label.removesuffix(' →')).partition(' ')
+                places.setdefault(href, {'id': name, 'href': href, 'label': f'{mark} {words}', **({'text': tools[link]['text']} if first else {})})
     return list(places.values())
 
 
@@ -1874,7 +1877,7 @@ def tool_builds() -> dict[tuple[str, tuple[str, ...]], dict[str, str]]:
     """🧰 What the 🧰 Tools cards build from other repositories (each card's ``build``): (repository, run) → {page: card id}, one
     build for the cards that share one, each placed at tools/<id>/."""
     builds = {}
-    for card in _front_module().PORTAL:
+    for card in _front_module().portal_tools():
         if 'build' in card:
             build = card['build']
             builds.setdefault((build['repository'], tuple(build['run'])), {})[build.get('page', '')] = card['id']
@@ -1995,7 +1998,7 @@ def record(output: Path) -> list[str]:
     """📼 At deploy time, under ``output``: what each card records (its ``record``), then the tools other repositories build
     (``record_tools``), each best effort: one that fails says ⏸ and the others still record."""
     lines = []
-    for job in [*(card['record'] for card in _front_module().PORTAL if 'record' in card), 'record_tools']:
+    for job in [*(card['record'] for card in _front_module().portal_tools() if 'record' in card), 'record_tools']:
         try:
             lines += _named(job)(output)
         except Exception as exc:                                          # noqa: BLE001 — a recording never stops the deploy
@@ -2037,7 +2040,7 @@ def tool_panels(output: Path | None = None, root: Path = ROOT) -> dict[str, tupl
     path = Path(output) / TOOLS if output else None
     made = json.loads(path.read_text(encoding='utf-8'))['made'] if path and path.is_file() else []
     panels = {}
-    for card in _front_module().PORTAL:
+    for card in _front_module().portal_tools():
         if 'build' not in card:
             continue
         source, repository = f'tools/{card["id"]}/index.html', card['build']['repository']
@@ -2079,7 +2082,7 @@ def card_parts(ui, output: Path | None = None, *, recorded: bool = False) -> dic
     A maker returns its document, or ``{path: content}`` with its one #panel among them. ``recorded``: the makers that take
     ``output`` instead, made when the site is built from what their card's ``record`` put there (not in the lock)."""
     parts = {}
-    for card in _front_module().PORTAL:
+    for card in _front_module().portal_tools():
         if 'make' not in card:
             continue
         make = _named(card['make'])
@@ -2234,10 +2237,12 @@ def tools_readme() -> str:
     front = _front_module()
     rows = ['| 🏷️ 道具 | 📝 説明 | 🛠️ 組み立てる場所 | 🧩 部品の提供元 | 🔗 開く |', '| --- | --- | --- | --- | --- |']
     for card in front.PORTAL:
-        maker = (card['build']['repository'].split('/')[1] if 'build' in card else 'このサイト' if card['links'][0][1].startswith('./')
-                 else ' · '.join(card.get('from', ())) or '—')                 # 🧭 a page elsewhere: its own repository
-        if card.get('build', {}).get('run') == ('portfolio:slide-studio',):
-            maker = 'このサイト'
+        makers = []                                                         # 🗂 a card that holds tools: where each of them is put together
+        for tool in [tool for tool in front.portal_tools() if tool is card or tool in card.get('with', ())] or [card]:
+            maker = (tool['build']['repository'].split('/')[1] if 'build' in tool else 'このサイト' if card['links'][0][1].startswith('./')
+                     else ' · '.join(card.get('from', ())) or '—')             # 🧭 a page elsewhere: its own repository
+            makers.append('このサイト' if tool.get('build', {}).get('run') == ('portfolio:slide-studio',) else maker)
+        maker = ' · '.join(dict.fromkeys(makers))
         providers = ' · '.join(card.get('from', ())) or '—'
         links = ' · '.join(f'[{label.removesuffix(" →")}]({urljoin(front._site_url, href)})' for label, href in card['links'])
         rows.append(f"| {card['title']} | {card['text']} | {maker} | {providers} | {links} |")

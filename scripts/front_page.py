@@ -29,7 +29,8 @@ _site_url = _services['portfolio']['pages']['url']
 # ``make``: a tool this site makes, the function (scripts/project_pages.py, or ``path/to/module.py:function`` from the repository root) that
 # returns its document, or ``{path: content}``: its one #panel and the files it brings (hash-locked); a maker that takes ``output``
 # is made when the site is built, from what ``record``, the function run at deploy time (``--record``), put there.
-# One card is one tool: its folder, its #panel, 🚪, 🏠 and README's table follow from it. ``words`` are the names in 🌐's other languages. ``from`` names the repositories a card is built from (🧩, plain
+# One card is one tool: its folder, its #panel, 🚪, 🏠 and README's table follow from it. A card may hold more tools (``with``: each as a
+# card is written, a #panel of its own): the shelf shows one card, and its links open them (``_card``, ``portal_tools``). ``words`` are the names in 🌐's other languages. ``from`` names the repositories a card is built from (🧩, plain
 # text; 🚀 Projects links them): the card is a tool made of their parts, not those projects. Everything is escaped.
 # ``tap``: what the card's 🎥 sample taps first on its pages (project_pages.py ``record_samples(taps=…)``).
 # 🪐 The places of the one world, name → ``emoji words``, nothing written here: world_shell.py's one list (``places``: its areas, the
@@ -43,19 +44,23 @@ _named = {label.partition(' ')[2] for label in _places.values()}
 _english = {tool['label']: tool['label_en'] for spec in _world['EXAMPLES'].values()      # 🌐 a place the catalogue has no words for reads by
             for tool in (spec.get('tools') or {}).values() if tool.get('label_en')}        # the name its own world gives it (label_en)
 PORTAL = [
- {'title': '📄 HTML文書取込', 'id': 'html-import',
-  'text': 'HTML を貼るかファイルを選び、本文・見出し・リンクを端末の中で抽出。',
-  'words': {'HTML文書取込': ['HTML import', 'Import HTML', 'Importar HTML', 'Importar HTML', 'استيراد HTML', 'HTML 导入', 'Импорт HTML', 'Impor HTML', 'HTML-Import', 'Kuingiza HTML']},
-  'from': ('PySaiyanWeBoo',), 'make': 'html_import_panel'},
- {'title': '📝 リッチMarkdown', 'id': 'rich-markdown',
-  'text': '文章・表・関係図・カード・数式を一つの原稿から表示。原稿をコピー・保存して再利用。',
-  'words': {'リッチMarkdown': ['Rich Markdown', 'Markdown enrichi', 'Markdown enriquecido', 'Markdown enriquecido', 'ماركداون غني', '富 Markdown', 'Расширенный Markdown', 'Markdown kaya', 'Rich Markdown', 'Markdown tajiri']},
-  'from': ('markdown', 'ascii_artist', 'DRAgoWing', 'PySaiyanWeBoo'), 'make': 'tools/rich_markdown.py:panel'},
- {'title': '🗃️ 形式変換・検証', 'id': 'format-lab',
-  'text': 'ファイルや貼った原文を静的検査し、Base64 の復元差分と検証記録を確認。CaChereCyCle の資産は SHA-256 も照合。',
-  'words': {'形式変換・検証': ['Format conversion & checks', 'Conversion et vérification de formats', 'Conversión y verificación de formatos', 'Conversão e verificação de formatos', 'تحويل الصيغ والتحقق منها', '格式转换与校验', 'Преобразование и проверка форматов', 'Konversi dan pemeriksaan format', 'Formatumwandlung und Prüfung', 'Ubadilishaji na ukaguzi wa miundo']},
-  'from': ('myon-bioinformatics', 'PySaiyanWeBoo'),
-  'build': {'repository': 'myon-bioinformatics/myon-bioinformatics', 'run': ('tools/format-lab/build.py', '{out}')}},
+ {'title': '📝 文書整形', 'id': 'documents',       # 🗂 one card for what shapes a document: each tool below is a #panel of its own
+  'text': '原稿を整えて表示し、HTML から本文を取り出し、形式を検査。文書まわりの道具をここに。',
+  'words': {'文書整形': ['Document tools', 'Outils de documents', 'Herramientas de documentos', 'Ferramentas de documentos', 'أدوات المستندات', '文档工具', 'Инструменты для документов', 'Alat dokumen', 'Dokumentwerkzeuge', 'Zana za hati']},
+  'with': [
+   {'title': '📝 リッチMarkdown', 'id': 'rich-markdown',
+    'text': '文章・表・関係図・カード・数式を一つの原稿から表示。原稿をコピー・保存して再利用。',
+    'words': {'リッチMarkdown': ['Rich Markdown', 'Markdown enrichi', 'Markdown enriquecido', 'Markdown enriquecido', 'ماركداون غني', '富 Markdown', 'Расширенный Markdown', 'Markdown kaya', 'Rich Markdown', 'Markdown tajiri']},
+    'from': ('markdown', 'ascii_artist', 'DRAgoWing', 'PySaiyanWeBoo'), 'make': 'tools/rich_markdown.py:panel'},
+   {'title': '📄 HTML文書取込', 'id': 'html-import',
+    'text': 'HTML を貼るかファイルを選び、本文・見出し・リンクを端末の中で抽出。',
+    'words': {'HTML文書取込': ['HTML import', 'Import HTML', 'Importar HTML', 'Importar HTML', 'استيراد HTML', 'HTML 导入', 'Импорт HTML', 'Impor HTML', 'HTML-Import', 'Kuingiza HTML']},
+    'from': ('PySaiyanWeBoo',), 'make': 'html_import_panel'},
+   {'title': '🗃️ 形式変換・検証', 'id': 'format-lab',
+    'text': 'ファイルや貼った原文を静的検査し、Base64 の復元差分と検証記録を確認。CaChereCyCle の資産は SHA-256 も照合。',
+    'words': {'形式変換・検証': ['Format conversion & checks', 'Conversion et vérification de formats', 'Conversión y verificación de formatos', 'Conversão e verificação de formatos', 'تحويل الصيغ والتحقق منها', '格式转换与校验', 'Преобразование и проверка форматов', 'Konversi dan pemeriksaan format', 'Formatumwandlung und Prüfung', 'Ubadilishaji na ukaguzi wa miundo']},
+    'from': ('myon-bioinformatics', 'PySaiyanWeBoo'),
+    'build': {'repository': 'myon-bioinformatics/myon-bioinformatics', 'run': ('tools/format-lab/build.py', '{out}')}}]},
  {'title': '📍 地図URL・座標ピン留め', 'id': 'maps',
   'text': '実在の緯度・経度から Apple Maps と Google Maps の URL を作り、地点をピン留め・共有。',
   'words': {'地図URL・座標ピン留め': ['Map URLs & coordinate pins', 'URL de carte et épingles de coordonnées', 'URL de mapa y chinchetas de coordenadas', 'URL de mapa e alfinetes de coordenadas', 'روابط الخرائط ودبابيس الإحداثيات', '地图 URL 与坐标图钉', 'URL карт и метки координат', 'URL peta dan penanda koordinat', 'Karten-URLs und Koordinaten-Pins', 'URL za ramani na pini za kuratibu']},
@@ -78,15 +83,16 @@ PORTAL = [
   'from': ('DRAgoWing', 'Ironmate'),
   'build': {'repository': 'myon-bioinformatics/DRAgoWing', 'run': ('scripts/build_heatmap_page.py',)},   # 🌡️ its page on stdout
   'links': [('開く →', './tools/#heatmap'), ('📽️ 画像・スライド工房で編集 →', './tools/#slide-studio')]},
- {'title': '🧾 テスト結果', 'id': 'test-report',
-  'text': 'JUnit の結果を前回と比べ、集計と失敗名を端末内のチャットで共有して不具合を相談。原文は共有しない。',
-  'words': {'テスト結果': ['Test results', 'Résultats de tests', 'Resultados de pruebas', 'Resultados de testes', 'نتائج الاختبار', '测试结果', 'Результаты тестов', 'Hasil pengujian', 'Testergebnisse', 'Matokeo ya majaribio']},
-  'from': ('PySaiyanWeBoo',), 'make': 'report_page'},
  {'title': '💬 横断チャット', 'id': 'chat',
-  'text': 'Markdown・ASCII アート・圧縮・JSON 索引・🧯 triage・🔌 MCP を Python で。🤖 LLM も呼ぶ。',
+  'text': 'Markdown・ASCII アート・圧縮・索引・🧯 triage・🔌 MCP・🧾 テスト結果の相談を Python と 🤖 LLM で。',
   'words': {'横断チャット': ['Cross-repo chat', 'Chat inter-dépôts', 'Chat entre repositorios', 'Chat entre repositórios', 'دردشة عبر المستودعات', '跨仓库聊天', 'Чат по всем репозиториям', 'Obrolan lintas repo', 'Repo-übergreifender Chat', 'Gumzo la hazina zote']},
   'from': ('markdown', 'ascii_artist', 'cli_args', 'xprobe', 'TalkCompress', 'MAKIMONO', 'Err-o-RoadRunner'),
-  'make': 'chat_panel', 'record': 'record_chat'},
+  'make': 'chat_panel', 'record': 'record_chat',
+  'with': [                                             # 🧾 what is asked about goes through 💬: the results are its relative, not a card
+   {'title': '🧾 テスト結果', 'id': 'test-report',
+    'text': 'JUnit の結果を前回と比べ、集計と失敗名を端末内のチャットで共有して不具合を相談。原文は共有しない。',
+    'words': {'テスト結果': ['Test results', 'Résultats de tests', 'Resultados de pruebas', 'Resultados de testes', 'نتائج الاختبار', '测试结果', 'Результаты тестов', 'Hasil pengujian', 'Testergebnisse', 'Matokeo ya majaribio']},
+    'from': ('PySaiyanWeBoo',), 'make': 'report_page'}]},
  {'title': '🧭 統合運用', 'id': 'operations',
   'text': '親の公開観測から PR・Issue・CI・固定SHA を切り替え、検索して証跡を確認。',
   'words': {'統合運用': ['Operations', 'Opérations', 'Operaciones', 'Operações', 'العمليات', '综合运维', 'Эксплуатация', 'Operasi', 'Betrieb', 'Uendeshaji']},
@@ -112,7 +118,25 @@ PORTAL = [
   'text': 'PDB・mmCIF・SDF・XYZ か PDB ID の原子を 3Dmol で回し、📏 SSIS が距離を数え図に。ファイルは端末の中だけ。',
   'words': {'分子ビューア': ['Molecule viewer', 'Visionneuse de molécules', 'Visor de moléculas', 'Visualizador de moléculas', 'عارض الجزيئات', '分子查看器', 'Просмотр молекул', 'Penampil molekul', 'Molekülbetrachter', 'Kitazamaji cha molekuli']},
   'from': ('MAKIMONO', 'SciSeqInfSuites', 'DRAgoWing', 'PySaiyanWeBoo'), 'make': 'molecule_panel'}]
-PORTAL = [{'links': [('開く →', f"./tools/#{card['id']}")], **card} for card in PORTAL]   # 🔗 開く → its #panel, unless it says
+
+
+def _card(card: dict) -> dict:
+    """🔗 A card as the site reads it. Its links, unless it says: 開く → its own #panel (a card that makes one), then each tool it
+    holds (``with``) by that tool's name. Its ``words`` and ``from`` are its own and its tools' together, so 🌐 and 🧩 know them all."""
+    held = card.get('with', ())
+    own = [('開く →', f"./tools/#{card['id']}")] if 'make' in card or 'build' in card else []
+    return {'links': own + [(f"{tool['title']} →", f"./tools/#{tool['id']}") for tool in held], **card,
+            'words': {ja: row for part in (card, *held) for ja, row in part.get('words', {}).items()},
+            'from': tuple(dict.fromkeys(name for part in (card, *held) for name in part.get('from', ())))}
+
+
+PORTAL = [_card(card) for card in PORTAL]
+
+
+def portal_tools() -> list[dict]:
+    """🧰 Every tool of the shelf, in the cards' order: a card that makes a #panel of its own, and each tool a card holds (``with``).
+    One tool is one #panel (its ``id``), built by its ``make`` or ``build``; the cards are only how the shelf shows them."""
+    return [tool for card in PORTAL for tool in (*([card] if 'make' in card or 'build' in card else []), *card.get('with', ()))]
 
 
 # 🔗 The front page's own emoji in the shared header (scripts/project_pages.py ``add_site_chrome``): where else to find the author.

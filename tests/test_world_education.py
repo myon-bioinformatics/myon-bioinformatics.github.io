@@ -38,7 +38,7 @@ def test_school_has_five_reachable_learning_floors_and_shared_tools_links():
             target = node["x"] // tile, node["y"] // tile
             assert grid[target[1]][target[0]] == "0", node["id"]
             assert tuple(W.world_path(grid, start, target)[-1]) == target, node["id"]
-    routes = {card["id"] for card in front_page.PORTAL}
+    routes = {card["id"] for card in front_page.portal_tools()}
     links = [node["link"] for floor in world["floors"] for node in floor["spots"] if node.get("link")]
     links.extend(world["tools"]["🧰"]["links"])
     tool_links = [link["href"].split("#")[1] for link in links
