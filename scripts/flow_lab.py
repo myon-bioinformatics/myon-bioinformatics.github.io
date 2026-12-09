@@ -22,6 +22,10 @@ from dragowing import graph_figure, series_figure
 from fluidlib.fixedq import ONE, from_q, to_q
 from fluidlib.moniac_engine import FFSS, FIELD, RDF_VALUE, SPEC_KEYS, Iri, Literal, field_value, build, read_ttl, ttl_spec, ttl_variables, write_ttl
 
+RDFS_LABEL = "http://www.w3.org/2000/01/rdf-schema#label"
+FLOW_ACTIVE = "#2f81f7"
+FLOW_IDLE = "#64748b"
+
 _lab: dict = {}
 _seen = {"dims": 2, "focus": None}   # 👀 what the page shows: 2D / 3D and the chosen tank (kept across loads)
 
@@ -29,6 +33,34 @@ _seen = {"dims": 2, "focus": None}   # 👀 what the page shows: 2D / 3D and the
 def _short(name: str) -> str:
     """🏷 IRI の最後のひと区切り（urn:example:水 → 水）。"""
     return re.split(r"[#/:]", name.rstrip("#/:"))[-1] or name
+
+
+def _display_names(names: list[str], triples: list) -> dict[str, str]:
+    """Use explicit RDF labels without changing the FFSS tank identities."""
+    short = [_short(name) for name in names]
+    labels = dict(zip(names, short if len(set(short)) == len(short) else names))
+    chosen = {}
+    for subject, predicate, term in triples:
+        if predicate != RDFS_LABEL:
+            continue
+        name = subject.removeprefix(FFSS + "tank:")
+        if name not in labels:
+            continue
+        if isinstance(term, Literal):
+            if term.datatype not in (None, "http://www.w3.org/2001/XMLSchema#string"):
+                continue
+            value, language = term.lexical, (term.language or "").lower()
+        elif type(term) is str:
+            value, language = term, ""
+        else:
+            continue
+        if value.strip():
+            rank = 0 if language.split("-")[0] == "ja" else 1 if not language else 2
+            candidate = (rank, value)
+            if name not in chosen or candidate < chosen[name]:
+                chosen[name] = candidate
+    labels.update({name: value for name, (_, value) in chosen.items()})
+    return labels
 
 
 def _spec(triples: list) -> tuple[dict, dict]:
@@ -50,7 +82,7 @@ def load(text: str) -> str:
 def _start(spec: dict, marks: dict, triples: list) -> str:
     net = build(spec)
     _lab.update(triples=triples, spec=spec, marks=marks, net=net, n=0, history=[], expected=net.total_q(),
-                per=max(1, round(1 / net.dt)))
+                labels=_display_names(list(net.nodes), triples), per=max(1, round(1 / net.dt)))
     _record()
     return view()
 
@@ -88,7 +120,7 @@ def _pipes() -> list[dict]:
     """🚰 組んだ回路の管ごとに 1 つ: 🎛 つまみが動かす係数（ポンプは rate、弁は tau、ほかはその管の最初の数）と、TTL のどこにあるか。
     自前の管（f:law のある <urn:ffss:link:…>）はその文。述語の管は、その管だけの 🎛 文（f:law なしの <urn:ffss:link:…>）、なければ述語の文を
     もとに足す（``at`` は None）。係数が 🎚 変数（ONTO の ε など）の名指しなら、変数の rdf:value（同じ変数の管はみな動く）。"""
-    triples, links = _lab["triples"], _lab["spec"].get("links", [])
+    triples, links, labels = _lab["triples"], _lab["spec"].get("links", []), _lab["labels"]
     said = {(s, p): (i, o) for i, (s, p, o) in enumerate(triples)}
     law = {s for s, p, _o in triples if p == FIELD + "law"}
     own = [s for s in dict.fromkeys(s for s, p, _o in triples if p.startswith(FIELD)) if s.startswith(FFSS + "link:") and s in law]   # 📜 ttl_spec の順
@@ -104,9 +136,9 @@ def _pipes() -> list[dict]:
         src, dst = link["src"], link["dst"]
         if n < len(own):                                                    # 🚰 自前の管: 名前（番号だけなら 槽→槽）
             subject, name = own[n], _short(own[n])
-            name = f"{_short(src)}→{_short(dst)}" if name.isdigit() else name
+            name = f"{labels[src]}→{labels[dst]}" if name.isdigit() else name
         else:                                                               # 🧠 述語の管: その管だけの文、なければ述語（か既定）の文
-            subject, name = tuned.get((src, dst)), f"{_short(src)}→{_short(dst)}"
+            subject, name = tuned.get((src, dst)), f"{labels[src]}→{labels[dst]}"
         if subject is None or (subject, FIELD + key) not in said:
             template = next((said[(q, FIELD + key)] for q in [p for s, p, o in triples if (s, o) in ((src, dst), (dst, src))] + [FFSS + "link"]
                              if (q, FIELD + key) in said), None)
@@ -116,7 +148,7 @@ def _pipes() -> list[dict]:
         row = {"src": src, "dst": dst, "key": key, "at": at, "template": value, "label": f"{name} {key}", "value": link[key]}
         if isinstance(value, Iri) and value in variables:                 # 🎚 変数の名指し: 変数の値を動かす（値域つき）
             variable = variables[value]
-            word = next((o.lexical for s, p, o in triples if s == value and p.endswith("rdf-schema#label") and isinstance(o, Literal)),
+            word = next((o.lexical for s, p, o in triples if s == value and p == RDFS_LABEL and isinstance(o, Literal)),
                         _short(value))
             row.update(at=said[(value, RDF_VALUE)][0], label=f"{name} {key} = {word} {variable['range']}", value=variable["value"],
                        **{lim: variable[bound] for lim, bound in (("min", "minInclusive"), ("max", "maxInclusive")) if bound in variable})
@@ -171,7 +203,10 @@ def pick(seed: int) -> str:
 
 def _details(name: str) -> str:
     net, unit = _lab["net"], _lab["marks"].get("unit", "")
-    lines = [f"🏷 {_short(name)}" + (f" · {name}" if _short(name) != name else ""), f"💧 量 {from_q(net.nodes[name]['v']):.6g} {unit}"]
+    labels = _lab["labels"]
+    lines = [f"🏷 {labels[name]}" + (f" · {name}" if labels[name] != name else ""),
+             f"💧 量 {from_q(net.nodes[name]['v']):.6g} {unit}",
+             "🔵 青: 直近の計算ステップに移動 · 灰: 初期または移動なし"]
     def display(term):
         if isinstance(term, Literal):
             return term.lexical + ("@" + term.language if term.language else "^^<" + term.datatype + ">")
@@ -181,7 +216,7 @@ def _details(name: str) -> str:
               if name in (s, o) and isinstance(o, Iri) and not p.startswith(FIELD)]
     lines += [f"📌 {_short(p)} = {display(o)}" for s, p, o in _lab["triples"]
               if s == name and not p.startswith(FIELD) and not isinstance(o, Iri)]
-    lines += [f"{'→' if ln['src'] == name else '←'} {_short(ln['dst'] if ln['src'] == name else ln['src'])} · {ln['kind']}"
+    lines += [f"{'→' if ln['src'] == name else '←'} {labels[ln['dst'] if ln['src'] == name else ln['src']]} · {ln['kind']}"
               + "".join(f" {k} {ln[k]:g}" for k in ("rate", "tau") if isinstance(ln.get(k), (int, float)))
               for ln in net.links if name in (ln["src"], ln["dst"])]
     return "\n".join(lines)
@@ -197,13 +232,18 @@ def view(dims: int | None = None, focus: str | None = None) -> str:
         _seen["focus"] = focus
     net, marks = _lab["net"], _lab["marks"]
     names = list(net.nodes)
-    short = [_short(n) for n in names]
-    label = short if len(set(short)) == len(short) else names
-    labels = dict(zip(names, label))
-    edges = [(labels[ln["src"]], labels[ln["dst"]]) for ln in net.links]
+    labels = _lab["labels"]
+    label = [labels[name] for name in names]
+    edges = [(ln["src"], ln["dst"]) for ln in net.links]
+    # FFSS records actual moved fixed-point quantities, not requested rates.
+    # A fresh network has no previous step; a delayed transfer is not arrival.
+    flows = net.last_flow if net.last_flow else [0] * len(edges)
+    if len(flows) != len(edges):
+        raise ValueError("flow observation does not match the declared links")
     volumes = _lab["history"][-1][1]
     title = f"{marks.get('icon', '🌊')} {marks.get('title', '')}".strip()
-    graph = graph_figure(label, edges, volumes, dims=_seen["dims"], title=title, directed=True)
+    graph = graph_figure(names, edges, volumes, dims=_seen["dims"], title=title, directed=True,
+                         node_labels=labels, edge_colors=[FLOW_ACTIVE if amount else FLOW_IDLE for amount in flows])
     times = [t for t, _ in _lab["history"]]
     chart = {"data": [], "layout": None}
     for i, name in enumerate(label):

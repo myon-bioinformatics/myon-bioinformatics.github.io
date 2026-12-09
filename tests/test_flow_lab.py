@@ -47,6 +47,58 @@ def tries(seed, n=3):
     return [round(rng.uniform(1, 9.9), 2) * 10 ** -rng.randint(-1, 1) for _ in range(n)]
 
 
+BANK_TTL = """
+@prefix f: <urn:ffss:field:> .
+@prefix t: <urn:ffss:tank:> .
+@prefix l: <urn:ffss:link:> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+<urn:ffss:spec> f:dt 1 ; f:title "銀行" ; f:unit "円" .
+t:central f:volume 12 ; rdfs:label "Central bank"@en, "中央銀行"@ja .
+t:a f:volume 0 ; rdfs:label "メガバンクA" .
+t:b f:volume 0 ; rdfs:label "メガバンクB" .
+t:c f:volume 0 ; rdfs:label "メガバンクC" .
+l:1 f:law "pump" ; f:src t:central ; f:dst t:a ; f:rate 2 .
+l:2 f:law "pump" ; f:src t:central ; f:dst t:b ; f:rate 0 .
+l:3 f:law "pump" ; f:src t:b ; f:dst t:c ; f:rate 3 .
+"""
+BANK_LABELS = ["中央銀行", "メガバンクA", "メガバンクB", "メガバンクC"]
+
+
+def node_trace(view):
+    return next(trace for trace in view["figures"][0]["data"] if "ids" in trace)
+
+
+def edge_colors(view):
+    return {i: trace["line"]["color"]
+            for trace in view["figures"][0]["data"] if trace["mode"] == "lines"
+            for i in trace["meta"]["edge_indices"]}
+
+
+def test_declared_bank_labels_and_actual_flow_are_independent(lab):
+    initial = json.loads(lab.load(BANK_TTL))
+    assert node_trace(initial)["ids"] == ["central", "a", "b", "c"]
+    assert node_trace(initial)["text"] == BANK_LABELS
+    assert [row[1] for row in initial["items"]] == BANK_LABELS
+    assert edge_colors(initial) == {0: "#64748b", 1: "#64748b", 2: "#64748b"}
+    moved = json.loads(lab.tick())
+    assert node_trace(moved)["customdata"] == [10, 2, 0, 0]
+    assert edge_colors(moved) == {0: "#2f81f7", 1: "#64748b", 2: "#64748b"}
+    assert moved["status"].endswith("⚖️ ±0")
+    # Even the declared rate 3 cannot flow from the empty source.
+    assert "中央銀行→メガバンクA" in moved["knobs"][0]["label"]
+    deep = json.loads(lab.view(3, "a"))
+    assert node_trace(deep)["ids"] == node_trace(initial)["ids"]
+    assert edge_colors(deep) == edge_colors(moved)
+    assert "メガバンクA · a" in deep["details"]
+    assert "メガバンクB" in deep["text"]
+    assert edge_colors(json.loads(lab.reset())) == edge_colors(initial)
+    # Equal display names must not collapse two distinct tanks.
+    same = json.loads(lab.load(BANK_TTL.replace("メガバンクB", "メガバンクA")))
+    assert node_trace(same)["ids"] == node_trace(initial)["ids"]
+    assert node_trace(same)["text"].count("メガバンクA") == 2
+    lab.view(2)
+
+
 def test_the_bench_keeps_every_drop(lab):
     bench = presets()["presets"][0]
     assert bench["label"] == "💧 水"
@@ -57,7 +109,7 @@ def test_the_bench_keeps_every_drop(lab):
     for _ in range(3):
         view = json.loads(lab.tick())
     assert "⏱ 3 " in view["status"] and "Σ 100 L" in view["status"]
-    assert view["figures"][0]["data"][1]["customdata"] == [85.0, 11.0, 4.0]   # 🚰 出口はステップの初めの観察槽から（FFSS のポンプ）
+    assert node_trace(view)["customdata"] == [85.0, 11.0, 4.0]   # 🚰 出口はステップの初めの観察槽から（FFSS のポンプ）
     for rate in tries(1):                                                           # 🎛 流しながら変えても ⚖️ ±0
         view = json.loads(lab.retune(view["knobs"][1]["index"], rate))
         view = json.loads(lab.tick(5))
@@ -79,12 +131,12 @@ def test_concepts_diffuse_in_2d_and_3d(lab):
         assert view["status"].endswith("⚖️ ±0")
     assert json.loads(lab.load(view["text"]))["knobs"][0]["value"] == tau           # 📜 書き出した TTL を読み直しても同じ
     view = json.loads(lab.load(concepts["text"]))
-    flat = view["figures"][0]["data"][1]
-    deep = json.loads(lab.view(3))["figures"][0]["data"][1]
+    flat = node_trace(view)
+    deep = node_trace(json.loads(lab.view(3)))
     assert flat["type"] == "scatter" and deep["type"] == "scatter3d"
     view = json.loads(lab.tick(30))
-    assert json.loads(lab.view())["figures"][0]["data"][1]["type"] == "scatter3d"        # 👀 3D のまま
-    values = view["figures"][0]["data"][1]["customdata"]
+    assert node_trace(json.loads(lab.view()))["type"] == "scatter3d"        # 👀 3D のまま
+    values = node_trace(view)["customdata"]
     assert abs(sum(values) - 1) < 1e-12 and max(values) - min(values) < 0.05 and view["status"].endswith("⚖️ ±0")
     assert json.loads(lab.pick(7)) == json.loads(lab.pick(7))
     assert "📌 label = あめ" in json.loads(lab.view(2, "urn:example:雨"))["details"]
@@ -103,7 +155,7 @@ def test_onto_turtle_as_it_is(lab):
     assert "12.5^^<http://www.w3.org/2001/XMLSchema#decimal>" in details
     view = json.loads(lab.tick(40))
     assert view["status"].endswith("⚖️ ±0")
-    assert view["figures"][0]["data"][1]["customdata"][2] > 3.9
+    assert node_trace(view)["customdata"][2] > 3.9
 
 
 def test_onto_exchange_roundtrip(lab, monkeypatch, tmp_path):
@@ -199,7 +251,7 @@ def test_onto_epsilon_moves_inside_its_range(lab):
         assert view["status"].endswith("⚖️ ±0")
         lab.reset()  # Each steady-flow comparison needs a supply tank that has not run dry.
         view = json.loads(lab.tick(3))
-        relay = view["figures"][0]["data"][1]["customdata"][1]
+        relay = node_trace(view)["customdata"][1]
         assert abs(relay - 5 * eps) <= 1e-13 + 5e-6 * eps, (eps, relay)                 # ⏳ 滞留 = 流量 × τ
         assert view["status"].endswith("⚖️ ±0") and "Σ 100 L" in view["status"] and view["knobs"][-1]["value"] == eps
     for outside in (0, 0.5, -1e-3):
@@ -221,11 +273,11 @@ def test_any_variable_is_a_symbol_the_coefficients_share(lab):
         "link:右 f:law \"pump\" ; f:src tank:源 ; f:dst tank:右槽 ; f:rate ex:x .\n"))
     assert view["knobs"] == [{"index": 0, "label": "左 rate = x [1, 8]", "value": 2, "min": 1, "max": 8},
                              {"index": 1, "label": "右 rate = x [1, 8]", "value": 2, "min": 1, "max": 8}]
-    assert json.loads(lab.tick(3))["figures"][0]["data"][1]["customdata"] == [88.0, 6.0, 6.0]
+    assert node_trace(json.loads(lab.tick(3)))["customdata"] == [88.0, 6.0, 6.0]
     view = json.loads(lab.retune(view["knobs"][1]["index"], 4.5))                     # 右を動かしても x: 名指している 2 本とも
     assert [k["value"] for k in view["knobs"]] == [4.5, 4.5]
     view = json.loads(lab.tick(2))
-    assert view["figures"][0]["data"][1]["customdata"] == [70.0, 15.0, 15.0] and view["status"].endswith("⚖️ ±0")
+    assert node_trace(view)["customdata"] == [70.0, 15.0, 15.0] and view["status"].endswith("⚖️ ±0")
     for outside in (0.5, 9):
         with pytest.raises(ValueError, match=r"値域 \[1, 8\] の外"):
             lab.retune(view["knobs"][0]["index"], outside)
@@ -458,7 +510,7 @@ def test_lab_in_chromium_with_pyodide_and_a_gif(tmp_path):
             page.click("[data-pylab-stimulate]")
             assert "Σ 101 L" in status(), status()
             page.click("[data-pylab-dims]")
-            page.wait_for_function('() => document.querySelector("[data-pylab-figures]").firstChild?.data?.[1]?.type === "scatter3d"')
+            page.wait_for_function('() => document.querySelector("[data-pylab-figures]").firstChild?.data?.find(t => t.ids)?.type === "scatter3d"')
             shot("⚡ 観察槽 · 🧊 3D · " + status())
             page.select_option("[data-pylab-preset]", label="🧠 概念")
             page.wait_for_function('() => document.querySelector("[data-pylab-status]").textContent.includes("5 槽")')
@@ -468,7 +520,7 @@ def test_lab_in_chromium_with_pyodide_and_a_gif(tmp_path):
             assert status().endswith("⚖️ ±0") and page.locator("[data-pylab-run]").text_content() == "▶️ 開始", status()
             shot("🧠 ▶️ · " + status())
             page.click("[data-pylab-dims]")
-            page.wait_for_function('() => document.querySelector("[data-pylab-figures]").firstChild?.data?.[1]?.type === "scatter"')
+            page.wait_for_function('() => document.querySelector("[data-pylab-figures]").firstChild?.data?.find(t => t.ids)?.type === "scatter"')
             shot("🧠 🗺 2D · " + status())
             ttl = FIXTURE.read_text(encoding="utf-8") + '\nex:related f:direction "forward" ; f:tau 2 .'
             page.locator("details").filter(has=page.locator("[data-pylab-text]")).locator("summary").click()
@@ -511,7 +563,7 @@ def test_lab_in_chromium_with_pyodide_and_a_gif(tmp_path):
                 assert status().startswith("⏱ 2 ") and status().endswith("⚖️ ±0")
                 shot("🎚 ε 0.001 · " + status())
             page.click("[data-pylab-dims]")
-            page.wait_for_function('() => document.querySelector("[data-pylab-figures]").firstChild?.data?.[1]?.type === "scatter3d"')
+            page.wait_for_function('() => document.querySelector("[data-pylab-figures]").firstChild?.data?.find(t => t.ids)?.type === "scatter3d"')
             # The browser's page lifecycle loses the Python state. Returning needs an explicit new experiment.
             page.evaluate('dispatchEvent(new PageTransitionEvent("pagehide", {persisted: true}))')
             page.evaluate('dispatchEvent(new PageTransitionEvent("pageshow", {persisted: true}))')
@@ -522,9 +574,37 @@ def test_lab_in_chromium_with_pyodide_and_a_gif(tmp_path):
             page.click("[data-pylab-load]")
             page.wait_for_selector("[data-ui-pylab][data-pylab-ready]", state="attached", timeout=180_000)
             assert status().startswith("⏱ 0 ") and page.locator("[data-pylab-dims]").get_attribute("aria-pressed") == "false"
-            assert page.evaluate('document.querySelector("[data-pylab-figures]").firstChild.data[1].type') == "scatter"
+            assert page.evaluate('document.querySelector("[data-pylab-figures]").firstChild.data.find(t => t.ids).type') == "scatter"
             page.click("[data-pylab-step]")
             assert status().startswith("⏱ 1 ") and status().endswith("⚖️ ±0")
+            # Reuse the same real Worker and browser; no additional launch.
+            editor = page.locator("[data-pylab-text]")
+            if not editor.is_visible():
+                page.locator("details").filter(has=editor).locator("summary").click()
+            editor.fill(BANK_TTL)
+            apply.click()
+            sync_api.expect(notice).to_contain_text("⏱ 0 · 4 槽")
+            plot = page.locator("[data-pylab-figures] > div").first
+            text_selector = "[data-pylab-figures] > div:first-child .scatterlayer .textpoint text"
+            labels = page.locator(text_selector)
+            sync_api.expect(labels).to_have_text(BANK_LABELS)
+            page.click("[data-pylab-step]")
+            assert status().startswith("⏱ 1 ") and status().endswith("⚖️ ±0")
+            assert plot.evaluate("e => e.data.filter(t => t.mode === 'lines').map(t => t.line.color)") == [
+                "#2f81f7", "#64748b"]
+            # BTK checks the actual SVG label geometry, independently of the
+            # Plotly data and the semantic assertions above.
+            from btklib.platform_adapter import layout_checkpoint, evaluate_layout_checkpoint
+            selectors = [f"[data-pylab-figures] > div:first-child .scatterlayer .textpoint:nth-of-type({i}) text"
+                         for i in range(1, len(BANK_LABELS) + 1)]
+            for width in (320, 1280):
+                page.set_viewport_size({"width": width, "height": 960})
+                plot.scroll_into_view_if_needed()
+                sync_api.expect(labels).to_have_text(BANK_LABELS)
+                for label in labels.all():
+                    sync_api.expect(label).to_be_visible()
+                receipt = layout_checkpoint(page, selectors, targets=[], duration_ms=100)
+                assert evaluate_layout_checkpoint(receipt)["ok"], receipt
             assert errors == [], errors
             recorder = browser.new_page()
             recorder.set_content(ui.gif_recorder_document())
