@@ -1498,7 +1498,8 @@ def test_front_page_offers_the_shared_colour_themes_and_embeds_no_unsafe_json():
     for name in ui.theme_palettes():
         assert f'<option value="{name}">' in settings and f'body[data-ui-theme="{name}"]' in page, name
     assert set(front.MODES) == {'modern', 'xml-like', 'json', 'markdown', 'github-like'}
-    assert re.findall(r'<option value="([a-z-]+)">', settings[settings.index('data-chrome-choice="mode"'):]) == list(front.MODES)
+    mode_select = settings[settings.index('data-chrome-choice="mode"'):].split('</select>', 1)[0]
+    assert re.findall(r'<option value="([a-z-]+)">', mode_select) == list(front.MODES)
     assert 'id="theme-select"' not in page and 'id="view-mode-select"' not in page
     page = front.document()
     data = page[page.index('id="projects-data">') + len('id="projects-data">'):]
