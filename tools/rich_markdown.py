@@ -440,28 +440,13 @@ def render_fragment(source: str, *, build_time: dict | None = None, raw_html: bo
     return md.markdown_to_html(source, raw_html=raw_html, fence_renderers=renderers)
 
 
-def fragment_css(fragment: str, ui) -> str:
-    """Style the supported components in a generated Markdown fragment."""
-    import ascii_artist as aa
-
-    css = ui.page_fragment_css(fragment)
-    if "ui-flow" in fragment:
-        css += aa.flow_fragment_css()
-    if "dragowing-figure" in fragment:
-        css += (
-            ":is(.document-markdown,#rich-markdown-document) .dragowing-figure{max-width:100%;margin:16px 0;overflow-x:auto;"
-            "border:1px solid var(--ui-border);border-radius:8px}"
-            ":is(.document-markdown,#rich-markdown-document) .dragowing-figure img{display:block;max-width:none!important}"
-        )
-    return css
-
-
 def panel(ui):
     """A #view of the one screen: the document as the build draws it, its Markdown to type, and what the room loads."""
     from importlib.resources import files
 
     import ascii_artist as aa
     import markdown as md
+    from pswlib import render_market as market
 
     figures = ROOT / "vendor/dragowing/dragowing.py"
     source = (ROOT / SOURCE).read_text(encoding="utf-8")
@@ -515,7 +500,7 @@ def panel(ui):
         + ui.chrome_rows_script({"save": [{"label": label, "key": key} for key, label in saves.items()]}) + '</main>'
     )
     page = ui.render_document(title="📝 リッチMarkdown", theme="github-like", trusted_html=body,
-                              css=fragment_css(fragment, ui) + CSS)
+                              css=market.fragment_css(fragment, ascii_artist=aa) + CSS)
     page = ui.add_part(page, {"js": SCRIPT})
     room = {"makimono_pyodide.py": files("pswlib") / "makimono_pyodide.py", "pswlib/mathml.py": files("pswlib") / "mathml.py",
             "markdown.py": md.__file__, "ascii_artist.py": aa.__file__, "dragowing.py": figures, "rich_markdown.py": __file__,
