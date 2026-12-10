@@ -11,9 +11,7 @@ import functools
 import html
 import importlib.util
 import json
-import re
 import sys
-from html.parser import HTMLParser
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -249,99 +247,29 @@ def _drawn():
     return json.loads(Path(__file__).with_name("rich_markdown_drawn.json").read_text(encoding="utf-8"))
 
 
-# 📑 Ids that stand before the document on the published page, so an element with one of them comes before any heading in
-# document order and ``getElementById`` would find it first: the header (``tools-chrome``), the 💬 chat sheet, 🏠, the view's
-# section (``rich-markdown``), the panel and its inputs. The article itself (``rich-markdown-document``) is one of them, and the
-# live frame's wrapper takes the same id (``live.id = article.id``), before the document it holds. Ids after the document
-# (the frame, the HTML conversion, the configs) come later, so a heading with such an id is found first.
-# A click on a link whose first element with that id is outside the document does nothing (SCRIPT), on the page and in the frame.
-AROUND = frozenset({
+# IDs owned by the surrounding view, including controls after the article.
+# The provider reserves them when allocating heading IDs; the view does not
+# inspect or rewrite rendered headings.
+RESERVED_IDS = frozenset({
     "tools-chrome", "tools-chat-sheet", "tools-chat-sheet-title", "tools-chat", "tools-chat-log", "tools-chat-input", "home",
     "rich-markdown", "rich-markdown-panel", "rich-markdown-workspace", "rich-markdown-source", "rich-markdown-file",
     "rich-markdown-file-data", "rich-markdown-file-code", "rich-markdown-copy", "rich-markdown-preview", "rich-markdown-status",
-    "rich-markdown-document",
+    "rich-markdown-document", "rich-markdown-live", "rich-markdown-conversion", "rich-markdown-html-source",
+    "rich-markdown-html-convert", "rich-markdown-config",
 })
 
 
-_HEADING = re.compile(r'<h([1-6])(?: id="([^"]*)")?>(.*?)</h\1>', re.S)
-
-
-class _Markup(HTMLParser):
-    """Reads a piece of HTML the way a browser does (entities decoded, any quoting): the words, and every id an element carries."""
-
-    def __init__(self):
-        super().__init__(convert_charrefs=True)
-        self.parts, self.ids = [], []
-
-    def handle_data(self, data):
-        self.parts.append(data)
-
-    def handle_starttag(self, tag, attrs):
-        self.ids.extend(value for name, value in attrs if name == "id" and value is not None)
-
-    handle_startendtag = handle_starttag
-
-
-def _read(markup):
-    reader = _Markup()
-    reader.feed(markup)
-    reader.close()
-    return reader
-
-
-def _words(inner):
-    """The words of a piece of HTML, as a table-of-contents label (no tag, so no link inside a link)."""
-    return " ".join("".join(_read(inner).parts).split())
-
-
-def _contents(entries):
-    """📑 ``(level, id, label)`` entries as one closed ``<details>``: nested lists by heading level, every link a ``#id``."""
-    out, levels = [], []                  # the level of the item now open in each list, outermost first
-    for level, ident, label in entries:
-        if not levels or level > levels[-1]:
-            out.append("<ul>")
-            levels.append(level)
-        else:                             # as the Markdown library's own table of contents: a skipped level shares its list
-            while len(levels) > 1 and levels[-2] >= level:
-                out.append("</li></ul>")
-                levels.pop()
-            out.append("</li>")
-            levels[-1] = level
-        out.append(f'<li><a href="#{html.escape(ident)}">{html.escape(label)}</a>')
-    out.extend("</li></ul>" for _ in levels)
-    return ('<details class="rich-markdown-contents"><summary>📑 目次</summary><nav aria-label="目次">'
-            + "".join(out) + "</nav></details>")
-
-
-def with_contents(text, shown):
-    """📑 ``shown`` (``text`` drawn as the page shows it, raw HTML on) with a static 目次 above it and an ``id`` on each heading it lists.
-
-    The ids are the Markdown library's own: ``markdown_to_html(heading_ids=True)``. That mode refuses raw HTML (``ValueError``)
-    and the page's document needs raw HTML, so the two are never combined: ``text`` is drawn once more without raw HTML, only
-    for its headings, and each heading of ``shown`` takes the id of the same heading there. The two must agree heading for
-    heading (level and content), else ``shown`` comes back as it is with no 目次: a heading is never given an id it does not own.
-    A heading with no letter or number (``# !!!``, ``# 😀``) has an empty slug, or a ``-1`` counted from it: it is left out of
-    the list and gets no id. Nor is an id listed that something in ``shown`` already carries (read by ``html.parser``, so ``id='foo'``, ``id=foo``,
-    ``id = "foo"`` and ``id="fo&#111;"`` all count), or that stands around the document (``AROUND``)."""
+def document_html(text, fence_renderers=None):
+    """Render a rich document and its collapsible contents through Markdown."""
     import markdown as md
 
-    shown_headings = list(_HEADING.finditer(shown))
-    anchors = _HEADING.findall(md.markdown_to_html(text, heading_ids=True))
-    if [(found[1], found[3]) for found in shown_headings] != [(level, inner) for level, _, inner in anchors]:
+    options = {"raw_html": True, "reserved_ids": RESERVED_IDS}
+    shown = md.markdown_to_html(text, heading_ids=True, fence_renderers=fence_renderers, **options)
+    toc = md.table_of_contents(text, **options)
+    if not toc:
         return shown
-    taken = set(_read(shown).ids) | AROUND
-    out, entries, last = [], [], 0
-    for found, (level, ident, inner) in zip(shown_headings, anchors):
-        out.append(shown[last:found.start()])
-        last = found.end()
-        label = _words(inner)
-        if ident and md.slugify(label) and ident not in taken:
-            entries.append((int(level), ident, label))
-            out.append(f'<h{level} id="{html.escape(ident)}">{inner}</h{level}>')
-        else:
-            out.append(found.group())
-    out.append(shown[last:])
-    return _contents(entries) + "".join(out) if entries else shown
+    return ('<details class="rich-markdown-contents"><summary>📑 目次</summary><nav aria-label="目次">'
+            + md.markdown_to_html(toc, raw_html=True) + "</nav></details>" + shown)
 
 
 def preview(text, languages=()):
@@ -370,9 +298,9 @@ def preview(text, languages=()):
             except Exception:  # half typed or refused: retain the source, not an executable fragment
                 return md.markdown_to_html(md.code_block(body, language))
         return draw
-    return with_contents(text, md.markdown_to_html(text, raw_html=True, fence_renderers={
+    return document_html(text, {
         language: owner(language) for language in {key.partition("\n")[0] for key in drawn} | set(live) | deferred
-    }))
+    })
 
 
 def opened_text(name, text):
@@ -484,7 +412,7 @@ def summoned():
 
 
 def render_fragment(source: str, *, build_time: dict | None = None, raw_html: bool = False,
-                    drawn: dict | None = None) -> str:
+                    drawn: dict | None = None, with_toc: bool = False) -> str:
     """Render Markdown with the existing fence owners, optionally recording output for the live editor."""
     import ascii_artist as aa
     import markdown as md
@@ -507,6 +435,8 @@ def render_fragment(source: str, *, build_time: dict | None = None, raw_html: bo
             return draw
 
         renderers = {language: record(language, render) for language, render in renderers.items()}
+    if with_toc:
+        return document_html(source, renderers)
     return md.markdown_to_html(source, raw_html=raw_html, fence_renderers=renderers)
 
 
@@ -537,7 +467,7 @@ def panel(ui):
     source = (ROOT / SOURCE).read_text(encoding="utf-8")
     build_time = summoned()
     drawn = {}
-    fragment = with_contents(source, render_fragment(source, build_time=build_time, raw_html=True, drawn=drawn))
+    fragment = render_fragment(source, build_time=build_time, drawn=drawn, with_toc=True)
     providers = md.markdown_to_html(
         '<details markdown="1">\n<summary>この文書を描く部品</summary>\n\n'
         + md.bullet_list(
