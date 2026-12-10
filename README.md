@@ -221,6 +221,8 @@ Pages の入口は残し、個別の手書きHTML・中間生成・検査の重�
 
 他の公開リポジトリの利用ガイドからは、🏠 ポートフォリオとしてこのサイトへ戻るリンクが置かれているものがあります。ガイド側の `docs/guide.page.json` や favicon 一式は各リポジトリが持っており、このリポジトリがそれらを配布しているわけではありません。
 
+🎞 利用ガイドの公開 GIF デモは Projects 内の `#guide-demos` に集約します。`docs/guide-demos.jsonl` は元のガイドと画像を固定コミットで登録し、既存の `--record` が QueRyu の原本バイト取得を利用して `media/guide-demos/` に配布します。検証済みの画像だけを PSWB のタブで切り替え、画像のリンク先は従来の利用ガイドです。各リポジトリの README・CI 証跡・GIF生成処理はこの移行の対象外です。元ガイドの GIF タブは集約先が公開・確認できてから撤去します。
+
 ## 🎛️ Display mode
 
 - Default mode is **modern**

@@ -512,7 +512,7 @@ def rows(ui) -> str:
                               'Режим отображения', 'Mode tampilan', 'Anzeigemodus', 'Hali ya kuonyesha']}})
 
 
-def document(root: Path | None = None, ui=None, samples=frozenset()) -> str:
+def document(root: Path | None = None, ui=None, samples=frozenset(), guide_demos=()) -> str:
     import ascii_artist as aa
     from pswlib import render_market as market
 
@@ -528,7 +528,7 @@ def document(root: Path | None = None, ui=None, samples=frozenset()) -> str:
     script = ui.module_script('\n'.join((ui.js_source('collection.js'), SCRIPT)))
     views = views_html(profile, projects)
     sections = {'intro': intro_section_html(root), 'profile': profile_section_html(views['profile']),
-                'projects': projects_section_html(views['projects'], topic_buttons(projects)),
+                'projects': projects_section_html(views['projects'], topic_buttons(projects), guide_demo_gallery(ui, projects, guide_demos)),
                 'ai-highlights': highlights_section_html(views['highlights']), 'tools': tools_section_html(samples)}
     content = ''.join(sections[entry['id']] if kind == 'section' else documents_html(root, [entry]) for kind, entry in layout)
     style = '\n' + palettes + '\n' + ui.tabs_css() + '\n' + market.fragment_css(content, ascii_artist=aa) + '\n' + STYLE + '\n  '
@@ -592,7 +592,41 @@ def profile_section_html(view) -> str:
 '''
 
 
-def projects_section_html(view, topics) -> str:
+def guide_demo_gallery(ui, projects, demos) -> str:
+    """The existing PSWB tabs render one selected original demo in the Projects section.
+    The catalogue still owns the GitHub and Pages destinations. No extra page or route.
+    """
+    by_name = {p['name']: p for p in projects if p.get('pages')}
+    groups = {}
+    for row in demos:
+        if row['repository'] in by_name:
+            groups.setdefault(row['repository'], []).append(row)
+    if not groups:
+        return ''
+
+    def tabs(items, key):
+        if len(items) <= 1:
+            return items[0][1] if items else ''
+        if len(items) <= 8:
+            return ui.tabs_html(items, id=key)
+        batches = [(f'{start + 1}–{min(start + 8, len(items))}', tabs(items[start:start + 8], f'{key}-{start // 8}'))
+                   for start in range(0, len(items), 8)]
+        return ui.tabs_html(batches, id=key)
+
+    repos = []
+    for index, (name, rows) in enumerate(groups.items()):
+        items = []
+        for i, row in enumerate(rows, 1):
+            image = (f'<a class="project-sample" href="{_a(by_name[name]["pages"])}">'
+                     f'<img loading="lazy" src="./{_a(row["file"])}" alt="{_a(row["label"])}"></a>'
+                     f'<p>{_e(row["label"])}</p><p class="ui-muted">{_e(name)} · {_e(row["revision"][:7])}</p>')
+            items.append((str(i), image))
+        repos.append((name, tabs(items, f'guide-demo-{index}')))
+    return ('<section id="guide-demos" aria-label="GIF デモ"><h3>🎞 GIF デモ</h3>'
+            + tabs(repos, 'guide-demo-repos') + '</section>')
+
+
+def projects_section_html(view, topics, guide_demos='') -> str:
     return f'''    <section id="projects" class="container">
       <h2>🚀 Projects</h2>
       <p class="section-sub">Each card is a public repository: the title opens GitHub, 🌐 Pages opens the live site when there is one, and 📄 opens a recorded example on this portfolio.</p>
@@ -609,6 +643,7 @@ def projects_section_html(view, topics) -> str:
       <div id="projects-count" class="projects-count" aria-live="polite"></div>
       <div id="projects-render-root"></div>
 {view}
+      {guide_demos}
       <p class="more">
         More on <a href="https://github.com/myon-bioinformatics" target="_blank" rel="noopener noreferrer">GitHub</a>
       </p>
