@@ -1618,19 +1618,30 @@ def test_rich_markdown_html_conversion_and_text_file_open(page):
     # CSP also fails this test without sending anything to the remote host.
     page.route("https://example.invalid/**", prevent_outbound)
     page.goto("/tools/#rich-markdown")
+    # Observe the actual enforced policy, not Chromium's variable network error
+    # string (net::ERR_FAILED is also used for blocked requests).
+    page.locator("#rich-markdown-source").fill("# CSP probe")
+    frame = page.frame_locator("#rich-markdown-live")
+    expect(frame.locator("h1")).to_have_text("CSP probe", timeout=180000)
+    page.evaluate("""() => {
+        window.richMarkdownPolicyViolations = [];
+        document.querySelector('#rich-markdown-live').contentDocument.addEventListener(
+            'securitypolicyviolation', event => window.richMarkdownPolicyViolations.push({
+                directive: event.effectiveDirective, disposition: event.disposition, uri: event.blockedURI
+            }));
+    }""")
     page.locator("#rich-markdown-conversion > summary").click()
     page.locator("#rich-markdown-html-source").fill(
         '<h1>変換</h1><p><strong>本文</strong></p>'
         '<script>parent.trapped=1</script><img src="https://example.invalid/remote.png" alt="remote">'
     )
-    with page.expect_event("requestfailed", predicate=lambda request: request.url == remote,
-                           timeout=180000) as blocked:
-        page.locator("#rich-markdown-html-convert").click()
-        frame = page.frame_locator("#rich-markdown-live")
-        expect(frame.locator("h1")).to_have_text("変換", timeout=180000)
+    page.locator("#rich-markdown-html-convert").click()
+    expect(frame.locator("h1")).to_have_text("変換", timeout=180000)
     expect(frame.locator("strong")).to_have_text("本文")
     expect(frame.locator('img[alt="remote"]')).to_have_attribute("src", remote)
-    assert "csp" in (blocked.value.failure or "").lower(), blocked.value.failure
+    page.wait_for_function("""remote => window.richMarkdownPolicyViolations.some(event =>
+        event.directive === 'img-src' && event.disposition === 'enforce' &&
+        (event.uri === remote || event.uri === new URL(remote).origin))""", arg=remote, timeout=60000)
     assert not routed, routed
     assert page.evaluate("window.trapped === undefined")
     page.locator("#rich-markdown-file").set_input_files(
