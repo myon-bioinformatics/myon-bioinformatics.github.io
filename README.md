@@ -106,7 +106,7 @@ Pages の入口は残し、個別の手書きHTML・中間生成・検査の重�
 
 🖼️ 自分の CSP を持つ文書（アプリ）は枠（`<iframe srcdoc>`）で、ほかは画面に入って動きます。ファイルはサイトの根から（`/tools/…`）読み、`#` リンクは枠の中に留まり、外へ出るリンクは画面で開きます。🆔 id がぶつかると、このサイトの道具ならビルドが止まり、ほかのリポジトリの道具なら ⏸ になります。
 
-`#records` のような道具の中の見出しへのリンクは、その道具を開いてそこへ移ります。Pyodide に渡すチャットの Python は開いたときに `tools/chat/sources.json` から読みます。
+`#workbench` のような道具の中の見出しへのリンクは、その道具を開いてそこへ移ります。Pyodide に渡すチャットの Python は開いたときに `tools/chat/sources.json` から読みます。
 
 🧭 エラー指南: ヘッダーの 💬 横断チャットに `/guide ImportError` または `No module named 'yaml'` のような一部の文を入れると、Err-o-RoadRunner の `error-guide/1` ナレッジグラフから、確かめること・直し方の候補・実際の CI 事例を表示します。`/triage` にログを貼ったときも補足します。公開時に CaChereCyCle の `Err-o-RoadRunner.error-guide` を CCCC 自身の `get` でSHA-256検証して取り出し、チャットには検索用の JSON だけを配布します（モデルの追加ダウンロードなし）。キャッシュが欠落・不一致のときは指南だけを表示せず、既存の `/triage` はそのまま使用できます。字面の n-gram TF-IDF は意味埋め込みとは区別し、修正候補を根本原因の確定とは扱いません。
 
@@ -121,7 +121,7 @@ Pages の入口は残し、個別の手書きHTML・中間生成・検査の重�
 | 💬 横断チャット | Markdown・ASCII アート・圧縮・索引・🧯 triage・🔌 MCP・🧾 テスト結果の相談を Python と 🤖 LLM で。 | このサイト | markdown · ascii_artist · cli_args · xprobe · TalkCompress · MAKIMONO · Err-o-RoadRunner · PySaiyanWeBoo | [開く](https://myon-bioinformatics.github.io/tools/#chat) |
 | 🧭 統合運用 | 親の公開観測から PR・Issue・CI・固定SHA を切り替え、検索して証跡を確認。 | このサイト | myon-bioinformatics · PySaiyanWeBoo | [開く](https://myon-bioinformatics.github.io/tools/#operations) |
 | 🎞 GIF工房 | 手持ちの画像を並べて GIF に。端末の中で完結し、画像はどこにも送らず保存もしない。 | このサイト | PySaiyanWeBoo | [開く](https://myon-bioinformatics.github.io/tools/#gif) |
-| 🌊 流れの実験室 | 📜 TTL の槽と管を 🐍 FFSS が流す実験台（💧🪙💴🍜🧠・2D / 3D）と、FFSS の全場面・DRAgoWing の全図。 | このサイト | FluidFullSpeedSimulation · DRAgoWing | [開く](https://myon-bioinformatics.github.io/tools/#flow) |
+| 🌊 流れの実験室 | 📜 TTL の槽と管を 🐍 FFSS が流す実験台（💧🪙💴🍜🧠・2D / 3D）。実験デモは FFSS の README へ。 | このサイト | FluidFullSpeedSimulation · DRAgoWing | [開く](https://myon-bioinformatics.github.io/tools/#flow) |
 | 🧠 リポジトリ地図 | どのリポジトリがどのファイルを写して使うか。vendor.lock.json と Aoi の subtree から公開ごとに描き直す。 | このサイト | ONTO · DRAgoWing · PySaiyanWeBoo | [開く](https://myon-bioinformatics.github.io/tools/#repo-map) |
 | 🎵 音楽スタジオ | 歌詞・コード進行・曲順を組んで作曲。4 種の試験音を無加工・LPF・HPF・BPF で聴き比べる。 | このサイト | SciSeqInfSuites · DRAgoWing · PySaiyanWeBoo | [開く](https://myon-bioinformatics.github.io/tools/#listen) |
 | ⚛️ 分子ビューア | PDB・mmCIF・SDF・XYZ か PDB ID の原子を 3Dmol で回し、📏 SSIS が距離を数え図に。ファイルは端末の中だけ。 | このサイト | MAKIMONO · SciSeqInfSuites · DRAgoWing · PySaiyanWeBoo | [開く](https://myon-bioinformatics.github.io/tools/#molecule) |
@@ -373,7 +373,7 @@ add_site_chrome(page, 'index.html', {'🔗': {'label': 'リンク', 'label_en': 
 
 ### 💬 横断チャット
 
-トップページと 🧰 Tools の画面のヘッダーにある **💬**（横断チャット）は、リポジトリ横断の道具に話しかける会話欄です（トップページでは、💬 に触れるまで 🐍 を起動しません）。PySaiyanWeBoo の共通ヘッダーの部品（`tools` の `chat`）で、どの道具を開いていても横で開いたまま使えます（幅 960px 未満では下から重なるシート。✕ で閉じても会話は残ります）。`tools/#chat` は 📇 索引と 🧾 テスト結果の取り込み（JUnit XML / Flutter JSONL）をまとめたページで、開くと 💬 も開きます。「テスト結果を取り込む」の「💬 不具合を相談」は、集計と先頭100件の失敗名だけを同じ 💬 に共有し、編集できる質問を用意します。原文は共有せず、質問の送信でモデルに相談します。ページの中の Python（Pyodide）が `scripts/chat.py` を動かし、markdown.py・ascii_artist・cli_args・ontautology.py（OnTautoLogy）・olnm.py（OLNM）は `pyproject.toml` の pages グループで固定したコミットのものがそのまま動きます。
+トップページと 🧰 Tools の画面のヘッダーにある **💬**（横断チャット）は、リポジトリ横断の道具に話しかける会話欄です（トップページでは、💬 に触れるまで 🐍 を起動しません）。PySaiyanWeBoo の共通ヘッダーの部品（`tools` の `chat`）で、どの道具を開いていても横で開いたまま使えます（幅 960px 未満では下から重なるシート。✕ で閉じても会話は残ります）。`tools/#chat` は 📇 索引と 🧾 テスト結果の取り込み（JUnit XML）をまとめたページで、開くと 💬 も開きます。「テスト結果を取り込む」の「💬 不具合を相談」は、集計と先頭100件の失敗名だけを同じ 💬 に共有し、編集できる質問を用意します。原文は共有せず、質問の送信でモデルに相談します。ページの中の Python（Pyodide）が `scripts/chat.py` を動かし、markdown.py・ascii_artist・cli_args・ontautology.py（OnTautoLogy）・olnm.py（OLNM）は `pyproject.toml` の pages グループで固定したコミットのものがそのまま動きます。
 
 | | コマンド | 出どころ |
 | --- | --- | --- |
@@ -412,6 +412,8 @@ uv run --locked --only-group browser python -m pytest tests/test_site.py -k chat
 ### 🌊 流れの実験室
 
 🏛️ モニアック式の実験台と 🧠 知識の流れは 1 つの回路です。📜 TTL の槽（`<urn:ffss:tank:…>`）と管（`<urn:ffss:link:…>`、`f:rate`・`f:tau`…）を、ページの別室（Web Worker）の Pyodide が 🐍 [`scripts/flow_lab.py`](scripts/flow_lab.py) を通して FFSS の `fluidlib/moniac_engine.py` でそのまま流し、DRAgoWing の `graph_figure` が 2D / 3D で描きます。🎚 ONTO に登録した変数（ε: 0 < ε ≤ 1/100、`examples/variables.ttl`）は係数に IRI を名指しして使い、値・下限・上限のつまみで動かします（外や非有限値はブラウザか Python が断る）。最初の値と範囲は ONTO の登録どおりで、つまみによる変更はその実験の TTL に反映します。実験台そのもの（Pyodide の別室・ボタン・つまみ・図）は PySaiyanWeBoo の共通部品 `pylab` で、ここは `flow_lab` とプリセットを渡すだけです。🧠 流路になるのは述語に `f:tau`（双方向の弁）か `f:direction "forward"`（片方向、矢印）を書いた関係だけで、ほかの関係は詳細に表示します。🎛 つまみ（TTL の係数）を流しながら変えても総量は ⚖️ ±0。どの Python も公開時に記録した FFSS・DRAgoWing のもの（`media/flow/python.json`）で、💴🪙⛏️ の検証済みの回路は FFSS の TTL、📋 手続きの順序は ONTO の手順ガイドから並びます。
+
+実験ごとのGIFと説明は [FFSS の README](https://github.com/myon-bioinformatics/FluidFullSpeedSimulation#readme) を正本とし、Portfolio では再生成・コピーしません。DRAgoWing の静止図は提供元に公開された閲覧経路を確認するまで実験台の下に残します。
 
 ![The flow lab in Chromium: Pyodide runs flow_lab.py beside FFSS's engine — the bench stepped, a knob turned while it flows, a tank stimulated, 3D, then concepts flowing](docs/evidence/flow-lab.gif)
 

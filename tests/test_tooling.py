@@ -59,7 +59,7 @@ def test_recording_reuses_test_checkouts_when_upstream_advances(tmp_path, monkey
 
         def collect(output, ffss, dragowing, commits, onto):
             capture(dict(ffss=ffss, dragowing=dragowing, onto=onto), commits)
-            return dict(demos=[], figures=[])
+            return dict(figures=[])
 
         monkeypatch.setattr(assets, 'collect_flow', collect)
         record = assets.record_flow
