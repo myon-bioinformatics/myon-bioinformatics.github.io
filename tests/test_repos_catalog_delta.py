@@ -82,9 +82,10 @@ def test_workflows_use_the_same_codec_and_preserve_original_publication():
     workflow = (ROOT / ".github/workflows/repos-api.yml").read_text()
     ci = (ROOT / ".github/workflows/ci.yml").read_text()
     for text in (workflow, ci):
-        assert "repository: myon-bioinformatics/TalkCompress\n          ref: main" in text
-        assert "sparse-checkout: |\n            talkcompress.py\n            RulePeerCodec/snapshot_delta.py" in text
-        assert "repository: myon-bioinformatics/TalkCompress" in text
+        assert text.count("python -S -m scripts.ci_checks prepare-catalog-codec") == 1
+        assert "repository: myon-bioinformatics/TalkCompress" not in text
+    assert "steps.plan.outputs.full == 'true' || steps.plan.outputs.catalog == 'true'" in ci
+    assert workflow.index("commit-repos-api") < workflow.index("prepare-catalog-codec")
     assert workflow.index("commit-repos-api") < workflow.index("Prepare verified catalog delta")
     assert '"git", "push"' in (ROOT / "scripts/ci_checks.py").read_text(encoding="utf-8")
     assert "steps.refresh.outputs.api_changed == 'true'" in workflow
@@ -94,6 +95,69 @@ def test_workflows_use_the_same_codec_and_preserve_original_publication():
     assert "workflow_dispatch:" not in workflow
     assert "scripts/repos_catalog_delta.py" in ci
 
+
+
+def test_prepare_catalog_codec_uses_one_clean_checkout(tmp_path, monkeypatch):
+    from scripts import ci_checks
+
+    origin = tmp_path / "origin"
+    origin.mkdir()
+    git = ["git", "-C", str(origin)]
+    ci_checks._run([*git, "init", "-b", "main"])
+    ci_checks._run([*git, "config", "uploadpack.allowFilter", "true"])
+    (origin / "RulePeerCodec").mkdir()
+    for path in (*ci_checks._CATALOG_CODEC_FILES, "unrelated.txt"):
+        (origin / path).write_text("fixture\n", encoding="utf-8")
+    ci_checks._run([*git, "add", "."])
+    ci_checks._run([*git, "-c", "user.name=fixture", "-c", "user.email=fixture@example.invalid",
+                    "commit", "-m", "fixture"])
+    expected = ci_checks._run([*git, "rev-parse", "HEAD"], capture=True).stdout.strip()
+    root = tmp_path / "consumer"
+    root.mkdir()
+    monkeypatch.setattr(ci_checks, "ROOT", root)
+    monkeypatch.setattr(ci_checks, "_CATALOG_CODEC_URL", origin.as_uri())
+    target = root / ".test-deps/TalkCompress"
+    assert ci_checks._cmd_prepare_catalog_codec(None) == 0
+    assert delta["codec_commit"](target) == expected
+    assert not (target / "unrelated.txt").exists()
+    real_run = ci_checks._run
+    calls = []
+
+    def record(argv, **kwargs):
+        calls.append(argv)
+        return real_run(argv, **kwargs)
+
+    monkeypatch.setattr(ci_checks, "_run", record)
+    assert ci_checks._cmd_prepare_catalog_codec(None) == 0
+    assert not any("clone" in argv or "fetch" in argv for argv in calls)
+    with pytest.raises(ValueError, match="git checkout required"):
+        delta["codec_commit"](target / "RulePeerCodec")
+    (target / "talkcompress.py").write_text("edited\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="clean captured main"):
+        ci_checks._cmd_prepare_catalog_codec(None)
+
+
+def test_follow_main_prepares_codec_before_suite_and_preserves_junit(tmp_path, monkeypatch):
+    from scripts import ci_checks
+    from types import SimpleNamespace
+    from unittest.mock import Mock
+
+    monkeypatch.setenv("RUNNER_TEMP", str(tmp_path))
+    run = Mock(return_value=SimpleNamespace(returncode=0))
+    prepare = Mock(return_value=0)
+    monkeypatch.setattr(ci_checks, "_run", run)
+    monkeypatch.setattr(ci_checks, "_dirs_equal", lambda *_: True)
+    monkeypatch.setattr(ci_checks, "_cmd_prepare_catalog_codec", prepare)
+    assert ci_checks._cmd_verify_pswb_assets(SimpleNamespace(with_suite=True)) == 0
+    prepare.assert_called_once()
+    argv = run.call_args.args[0]
+    assert argv[1:4] == ["-B", "-m", "pytest"]
+    assert str(tmp_path / "follow-main-junit.xml") in argv[-1]
+    prepare.side_effect = ValueError("unavailable checkout")
+    run.reset_mock()
+    with pytest.raises(ValueError, match="unavailable checkout"):
+        ci_checks._cmd_verify_pswb_assets(SimpleNamespace(with_suite=True))
+    assert not any("pytest" in call.args[0] for call in run.call_args_list)
 
 
 def test_provider_is_the_public_entry(identity):

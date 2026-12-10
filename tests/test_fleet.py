@@ -179,6 +179,7 @@ def test_vendor_asset_checks_use_installed_pinned_generator():
     scheduled = fleet.workflow_job(ROOT, "follow-main", "vendor-lock.yml")
     assert "after: uv run --locked --only-group pages python scripts/project_pages.py --refresh-lock" in scheduled
     assert "check: uv run --locked python -m scripts.ci_checks verify-pswb-assets --with-suite" in scheduled
+    assert "junit-report: true" in scheduled
     assert "vendor_sync.py check" not in scheduled
 
 

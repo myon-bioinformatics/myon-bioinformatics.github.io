@@ -326,7 +326,19 @@ def clip_html(clip, rate, base):
 
 LISTEN_CSS = (".listen-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(18rem,100%),1fr));gap:1rem}"
               ".listen-clip img{max-width:100%;height:auto}.listen-clip dl{display:grid;grid-template-columns:auto 1fr;gap:0 .75rem}"
-              ".listen-clip dd{margin:0}.listen-preview summary{cursor:pointer;font-weight:600}")
+              ".listen-clip dd{margin:0}.listen-preview summary{cursor:pointer;font-weight:600}"
+              ".listen-piano{display:grid;grid-template-columns:repeat(14,minmax(0,1fr));grid-template-rows:3.2rem 2.3rem;gap:2px;width:100%;max-width:28rem;margin:.5rem 0;user-select:none}"
+              ".listen-piano button{min-width:0;padding:.25rem .1rem;margin:0;display:flex;align-items:flex-end;justify-content:center;font-size:.75rem;line-height:1.1;border-radius:0 0 6px 6px;cursor:pointer}"
+              ".listen-piano-white{grid-row:1 / span 2;z-index:1;background:#fff;color:#111;border:1px solid #888}"
+              ".listen-piano-white:active,.listen-piano-white.is-active{background:#dbeafe}"
+              ".listen-piano-black{grid-row:1;z-index:2;background:#1f2328;color:#fff;border:1px solid #111}"
+              ".listen-piano-black:active,.listen-piano-black.is-active{background:#3b82f6}"
+              ".listen-piano [data-note='C']{grid-column:1 / span 2}.listen-piano [data-note='D♭']{grid-column:2 / span 2}"
+              ".listen-piano [data-note='D']{grid-column:3 / span 2}.listen-piano [data-note='E♭']{grid-column:4 / span 2}"
+              ".listen-piano [data-note='E']{grid-column:5 / span 2}.listen-piano [data-note='F']{grid-column:7 / span 2}"
+              ".listen-piano [data-note='G♭']{grid-column:8 / span 2}.listen-piano [data-note='G']{grid-column:9 / span 2}"
+              ".listen-piano [data-note='A♭']{grid-column:10 / span 2}.listen-piano [data-note='A']{grid-column:11 / span 2}"
+              ".listen-piano [data-note='B♭']{grid-column:12 / span 2}.listen-piano [data-note='B']{grid-column:13 / span 2}")
 # ▶ only on a click: nothing plays by itself (no autoplay, preload="none"); one sound at a time, from its start.
 # 🌗 The spectra follow the site's ⚙️ 🎨 (pswb-theme: bindTheme marks body data-ui-theme-chosen): a dark background shows the dark
 # SVG, a light one the light SVG (WCAG luminance of the body's background, below 0.18 is dark). With no theme chosen, or a

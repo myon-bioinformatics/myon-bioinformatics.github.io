@@ -223,6 +223,8 @@ Pages の入口は残し、個別の手書きHTML・中間生成・検査の重�
 
 他の公開リポジトリの利用ガイドからは、🏠 ポートフォリオとしてこのサイトへ戻るリンクが置かれているものがあります。ガイド側の `docs/guide.page.json` や favicon 一式は各リポジトリが持っており、このリポジトリがそれらを配布しているわけではありません。
 
+🎞 利用ガイドの公開 GIF デモは Projects 内の `#guide-demos` に集約します。正本の保存先は Portfolio の `media/guide-demos/<repository>/NN.gif`、登録簿は `docs/guide-demos.jsonl` の一つです。移管済みの `stored` 行は元コミット・Git blob SHA・容量・ラベルを固定し、公開時はローカルの原本を照合して同じ相対パスに配布します。移管未完了の行だけが既存の `--record` で QueRyu を利用します。`--stage` では移管済み画像を通信なしで確認できます。公開先の古い管理対象 GIF は削除し、生成した `manifest.jsonl` は公開成果物にだけ置きます。検証済み画像を PSWB のタブで切り替え、リンク先は従来の利用ガイドです。`media/pages/` は生成したカード見本、`docs/evidence/` と `test-results/` は技術・CI 証跡として分離します。元ガイドの GIF タブと公開専用資産は集約先が公開・確認できてから撤去し、README・CI と兼用する証跡は保持します。
+
 ## 🎛️ Display mode
 
 - Default mode is **modern**

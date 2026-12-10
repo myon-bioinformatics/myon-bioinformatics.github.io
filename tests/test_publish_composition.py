@@ -46,6 +46,12 @@ class CompositionMountTests(unittest.TestCase):
         self.assertNotIn('chord_plan', music.audition_js('https://runtime.example/pyodide/'))
         self.assertNotIn('starts.map(secondsToMediaUs)', music.audition_js('https://runtime.example/pyodide/'))
         self.assertNotIn('secondsToMediaUs(note.', music.audition_js('https://runtime.example/pyodide/'))
+        self.assertIn(b'class="listen-piano"', doc)
+        self.assertEqual(doc.count(b'class="listen-piano-white"'), 7)
+        self.assertEqual(doc.count(b'class="listen-piano-black"'), 5)
+        self.assertIn(b'id="song-key-stamp"', doc)
+        self.assertIn('const playKey = ', music.audition_js('https://runtime.example/pyodide/'))
+        self.assertIn('AudioContext', music.audition_js('https://runtime.example/pyodide/'))
 
     def test_the_composer_mounts_without_a_slide_studio(self):
         del self.panels[SLIDES]
