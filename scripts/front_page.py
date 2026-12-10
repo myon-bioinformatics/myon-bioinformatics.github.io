@@ -617,7 +617,7 @@ def guide_demo_gallery(ui, projects, demos) -> str:
     for index, (name, rows) in enumerate(groups.items()):
         items = []
         for i, row in enumerate(rows, 1):
-            image = (f'<a class="project-sample" href="{_a(by_name[name]["pages"])}">'
+            image = (f'<a class="guide-demo-image" href="{_a(by_name[name]["pages"])}">'
                      f'<img loading="lazy" src="./{_a(row["file"])}" alt="{_a(row["label"])}"></a>'
                      f'<p>{_e(row["label"])}</p><p class="ui-muted">{_e(name)} · {_e(row["revision"][:7])}</p>')
             items.append((str(i), image))
@@ -1167,6 +1167,8 @@ body[data-view-mode="modern"] #projects .section-sub { color: var(--terminal-mut
 .project-topics { display: flex; flex-wrap: wrap; gap: .4rem; font-size: .75rem; }
 .project-sample { display: block; margin: .5rem 0; }
 .project-sample img { display: block; width: 100%; max-width: 240px; height: auto; border-radius: 8px; }
+.guide-demo-image { display: block; margin: .5rem 0; }
+.guide-demo-image img { display: block; max-width: 100%; height: auto; border-radius: 8px; }
 .project-card-actions { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: .5rem; margin-top: .75rem; }
 .project-copy { cursor: pointer; font-size: .8rem; }
 .project-copy.copied { background: var(--ui-accent); color: var(--ui-bg); }

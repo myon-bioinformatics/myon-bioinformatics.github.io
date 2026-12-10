@@ -101,6 +101,49 @@ def test_gif_workshop_turns_picked_images_into_one_gif(page, tmp_path):
 
 @pytest.mark.parametrize("width", (320, 1280))
 @pytest.mark.parametrize("theme", ("github-like", "terminal"))
+def test_guide_demo_gallery_switches_all_registered_repositories_and_large_groups(site, page, width, theme):
+    from scripts import front_page
+    import pysaiyanweboo as ui
+    pins = [json.loads(line) for line in (ROOT / "docs/guide-demos.jsonl").read_text().splitlines()]
+    projects = [{"name": repo["name"], "pages": repo["pages"]} for repo in ACTIVE if repo.get("pages")]
+    rows = [
+        {"repository": pin["repository"], "revision": pin["revision"],
+         "label": f'{pin["repository"]} demo {i}', "file": f'media/guide-demos/{pin["repository"].lower()}/{i:02d}.gif'}
+        for pin in pins for i in range(1, pin["count"] + 1)
+    ]
+    gallery = front_page.guide_demo_gallery(ui, projects, rows)
+    preview = site[0] / "guide-demo-preview.html"
+    gif = base64.b64decode("R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7")
+    page.route("**/media/guide-demos/**", lambda route: route.fulfill(body=gif, content_type="image/gif"))
+    page.set_viewport_size({"width": width, "height": 800})
+    try:
+        preview.write_text(ui.render_document(title="GIF demos", theme=theme, trusted_html=gallery,
+                                             css=ui.tabs_css()), encoding="utf-8")
+        page.goto(site[1] + "/guide-demo-preview.html")
+        scope = page.locator("#guide-demos")
+        expect(scope.locator("img")).to_have_count(59)
+        for index, pin in enumerate(pins):
+            group, member = divmod(index, 8)
+            scope.locator(f'label[for="ui-tabs-guide-demo-repos-{group}"]').click()
+            scope.locator(f'label[for="ui-tabs-guide-demo-repos-{group}-{member}"]').click()
+            expect(scope.locator("img:visible")).to_have_count(1)
+            assert scope.locator("img:visible").get_attribute("alt").startswith(pin["repository"])
+        # FFSS has 39 individual demonstrations; switch to the last, not a second visible GIF.
+        scope.locator('label[for="ui-tabs-guide-demo-repos-0"]').click()
+        scope.locator('label[for="ui-tabs-guide-demo-repos-0-4"]').click()
+        scope.locator('label[for="ui-tabs-guide-demo-4-4"]').click()
+        scope.locator('label[for="ui-tabs-guide-demo-4-4-6"]').click()
+        image = scope.locator("img:visible")
+        expect(image).to_have_count(1)
+        expect(image).to_have_attribute("alt", "FluidFullSpeedSimulation demo 39")
+        expect(image.locator("..")).to_have_attribute("href", "https://myon-bioinformatics.github.io/FluidFullSpeedSimulation/")
+        assert scope.evaluate("el => el.scrollWidth <= el.clientWidth + 1")
+    finally:
+        preview.unlink(missing_ok=True)
+
+
+@pytest.mark.parametrize("width", (320, 1280))
+@pytest.mark.parametrize("theme", ("github-like", "terminal"))
 def test_rich_markdown_preserves_source_and_native_figure_size(page, width, theme):
     """The published view renders all providers, preserves native graph text and copies the exact author source."""
     from xml.etree import ElementTree as ET
