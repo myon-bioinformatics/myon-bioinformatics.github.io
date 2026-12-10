@@ -383,13 +383,14 @@ def test_one_card_places_a_tool_everywhere(monkeypatch):
     monkeypatch.setitem(vars(PAGES), 'trial_record', lambda output: ['🧪 recorded'])
     monkeypatch.setitem(vars(PAGES), 'trial_late', lambda ui, output: page(f'📼 {output}'))
     monkeypatch.setitem(vars(PAGES), 'broken_record', lambda output: 1 / 0)
+    monkeypatch.setattr(PAGES, 'record_guide_demos', lambda output: ['🎞 demos'])
     monkeypatch.setattr(PAGES, 'record_tools', lambda output: ['🧰 built'])
     cards = [{'title': '🧪 試し', 'id': 'trial', 'text': '一枚で置かれる。', 'links': [('開く →', './tools/#trial')], 'make': 'trial_panel', 'record': 'trial_record'},
              {'title': '📼 記録から', 'id': 'late', 'text': '記録から作る。', 'links': [('開く →', './tools/#late')], 'make': 'trial_late', 'record': 'broken_record'}]
     monkeypatch.setattr(PAGES._front_module(), 'PORTAL', cards)
     assert PAGES.card_parts(ui) == {'tools/#trial': page('🧪').encode(), 'tools/trial/data.json': b'{}'}       # 🔒 hash-locked
     assert PAGES.card_parts(ui, Path('out'), recorded=True) == {'tools/#late': page('📼 out').encode()}      # 📼 made at build
-    assert PAGES.record(Path('out')) == ['🧪 recorded', '⏸ broken_record: ZeroDivisionError', '🧰 built']
+    assert PAGES.record(Path('out')) == ['🎞 demos', '🧪 recorded', '⏸ broken_record: ZeroDivisionError', '🧰 built']
     assert [place['href'] for place in PAGES.tools_places()] == ['../tools/#trial', '../tools/#late']       # 🚪
     assert '| 🧪 試し | 一枚で置かれる。 | このサイト | — | [開く](https://myon-bioinformatics.github.io/tools/#trial) |' in PAGES.tools_readme()
     cards[0]['from'] = ['CanonicalCore', 'DomainTool']
@@ -425,6 +426,99 @@ def test_every_active_repository_with_pages_is_one_tap_away():
     assert 'id="guides"' not in page and "tools/projects/" not in page and not (SITE / "tools/projects").exists()
     archived = [repo["name"] for repo in catalog["repos"] if repo.get("archived")]
     assert not any(f"github.io/{name}/" in page for name in archived)                          # archived repositories leave the portal
+
+
+def test_public_guide_demos_reuse_original_bytes_and_tabs(tmp_path):
+    import hashlib
+    import pysaiyanweboo as ui
+    source = tmp_path / "source"
+    (source / "docs").mkdir(parents=True)
+    (source / "api").mkdir()
+    name, revision = "Example", "a" * 40
+    pages = "https://myon-bioinformatics.github.io/Example/"
+    (source / "api/repos.json").write_text(json.dumps({"repos": [{"name": name, "pages": pages}]}))
+    (source / PAGES.GUIDE_DEMO_SOURCES).write_text(json.dumps(
+        {"repository": name, "revision": revision, "published_prefix": "demos/",
+         "source_prefix": "docs/evidence/", "count": 2}) + "\n")
+    gif = b"GIF89a" + b"\x01\x00\x01\x00\x00\x00\x00"
+    spec = {"blocks": [{"type": "tabs", "id": "guide", "tabs": [
+        {"label": "🎞 GIF デモ", "blocks": [{"type": "card", "blocks": [
+            {"type": "image", "src": "./demos/first.gif", "alt": "First <demo>"},
+            {"type": "image", "src": "./demos/second.gif", "alt": "Second"}]}]},
+        {"label": "🔬 検証ガイド", "blocks": [{"type": "image", "src": "./demos/ignored.gif"}]}]}]}
+    fetched = []
+    def fetch(url, limit, mime):
+        fetched.append(url)
+        assert url.startswith(f"https://raw.githubusercontent.com/myon-bioinformatics/{name}/{revision}/")
+        return json.dumps(spec).encode() if mime == "application/json" else gif
+    output = tmp_path / "site"
+    assert PAGES.record_guide_demos(output, source, fetch=fetch) == ["🎞 Example: 2 original GIFs @ aaaaaaa"]
+    rows = PAGES.recorded_guide_demos(output)
+    assert len(rows) == 2 and len(fetched) == 3
+    assert all(row["sha256"] == hashlib.sha256(gif).hexdigest() for row in rows)
+    assert fetched[1].endswith("/docs/evidence/first.gif")
+    assert (output / rows[0]["file"]).read_bytes() == gif
+    markup = _front().guide_demo_gallery(ui, [{"name": name, "pages": pages}], rows)
+    assert 'id="guide-demos"' in markup and markup.count('class="ui-tab-input"') == 2
+    assert "First &lt;demo&gt;" in markup and markup.count(f'href="{pages}"') == 2
+    assert _front().guide_demo_gallery(ui, [], rows) == ''
+    # A bad or escaped source is not published, even if one earlier asset was valid.
+    spec["blocks"][0]["tabs"][0]["blocks"][0]["blocks"][1]["src"] = "./demos/../bad.gif"
+    assert PAGES.record_guide_demos(output, source, fetch=fetch)[0].startswith("⏸")
+    assert PAGES.recorded_guide_demos(output) == []
+    spec["blocks"][0]["tabs"][0]["blocks"][0]["blocks"][1]["src"] = "./demos/second.gif"
+    PAGES.record_guide_demos(output, source, fetch=fetch)
+    (output / rows[0]["file"]).write_bytes(gif[:-1] + b"\x01")
+    with pytest.raises(ValueError, match="changed guide demo"):
+        PAGES.recorded_guide_demos(output)
+
+
+def test_transferred_guide_demos_publish_without_network_and_reject_changed_bytes(tmp_path):
+    import hashlib
+    source, output = tmp_path / "source", tmp_path / "site"
+    (source / "docs").mkdir(parents=True)
+    (source / "api").mkdir()
+    name, revision = "Example", "a" * 40
+    (source / "api/repos.json").write_text(json.dumps({"repos": [{"name": name, "pages": "https://example.test/"}]}))
+    gif = b"GIF89a" + b"\x01\x00\x01\x00\x00\x00\x00"
+    file = source / PAGES.GUIDE_DEMO_DIR / "example/01.gif"
+    file.parent.mkdir(parents=True)
+    file.write_bytes(gif)
+    blob_sha = hashlib.sha1(f'blob {len(gif)}\0'.encode() + gif, usedforsecurity=False).hexdigest()
+    entry = {"source": "docs/demo.gif", "label": "Demo", "bytes": len(gif), "blob_sha": blob_sha}
+    (source / PAGES.GUIDE_DEMO_SOURCES).write_text(json.dumps(
+        {"repository": name, "revision": revision, "count": 1, "stored": [entry]}) + "\n")
+    stale = output / PAGES.GUIDE_DEMO_DIR / "example/02.gif"
+    stale.parent.mkdir(parents=True)
+    stale.write_bytes(gif)
+    evidence = output / "docs/evidence/browser.gif"
+    evidence.parent.mkdir(parents=True)
+    evidence.write_bytes(gif)
+    def no_network(*args):
+        pytest.fail("transferred original must not be fetched")
+    PAGES.record_guide_demos(output, source, fetch=no_network, local_only=True)
+    rows = PAGES.recorded_guide_demos(output)
+    assert len(rows) == 1 and rows[0]["blob_sha"] == blob_sha
+    assert (output / rows[0]["file"]).read_bytes() == gif
+    assert not stale.exists() and evidence.read_bytes() == gif
+    assert file.read_bytes() == gif
+    file.write_bytes(gif[:-1] + b"\x01")
+    with pytest.raises(ValueError, match="local guide demo integrity failed"):
+        PAGES.record_guide_demos(output, source, fetch=no_network, local_only=True)
+
+
+def test_public_guide_demo_source_inventory():
+    rows = [json.loads(line) for line in (ROOT / PAGES.GUIDE_DEMO_SOURCES).read_text().splitlines()]
+    assert len(rows) == 10 and sum(row["count"] for row in rows) == 59
+    assert len({row["repository"] for row in rows}) == len(rows)
+    assert all(re.fullmatch(r"[0-9a-f]{40}", row["revision"]) for row in rows)
+    stored = {f'{row["repository"].lower()}/{i:02d}.gif'
+              for row in rows for i, _ in enumerate(row.get("stored", []), 1)}
+    assert len(stored) == 8
+    assert stored == {p.relative_to(ROOT / PAGES.GUIDE_DEMO_DIR).as_posix()
+                      for p in (ROOT / PAGES.GUIDE_DEMO_DIR).rglob("*.gif")}
+    published = PAGES.recorded_guide_demos(SITE)
+    assert {row["file"].removeprefix(PAGES.GUIDE_DEMO_DIR + "/") for row in published} == stored
 
 
 def test_front_page_shows_only_the_moving_samples_this_build_recorded(tmp_path):
