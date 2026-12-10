@@ -59,7 +59,7 @@ def test_recording_reuses_test_checkouts_when_upstream_advances(tmp_path, monkey
 
         def collect(output, ffss, dragowing, commits, onto):
             capture(dict(ffss=ffss, dragowing=dragowing, onto=onto), commits)
-            return dict(demos=[], figures=[])
+            return dict(figures=[])
 
         monkeypatch.setattr(assets, 'collect_flow', collect)
         record = assets.record_flow
@@ -249,6 +249,42 @@ def test_generated_files_match_the_lock_and_are_not_committed(tmp_path):
             assert (tmp_path / name).read_bytes() == data
     assert (tmp_path / assets.SHELL_PAGE).is_file()
     assert json.loads((tmp_path / assets.ASSET_BASE / 'generated.lock.json').read_text())['commit'] == lock['commit']
+
+
+def test_stage_reuses_verified_output_without_a_second_generation(tmp_path, monkeypatch):
+    root, output = tmp_path / 'source', tmp_path / 'staged'
+    payload = {'tools/#demo': b'<p>rendered once</p>'}
+    calls = []
+
+    def generate(source):
+        calls.append(('validate-and-generate', source))
+        return payload
+
+    def write_site(target, source, verified):
+        assert verified is payload
+        calls.append(('assemble', target, source))
+
+    monkeypatch.setattr(assets, 'generate', generate)
+    monkeypatch.setattr(assets, 'copy_source', lambda target, source: calls.append(('copy', target, source)))
+    monkeypatch.setattr(assets, 'stage_tools', lambda target, source: calls.append(('stage-tools', target, source)))
+    monkeypatch.setattr(assets, '_write_site', write_site)
+    assets.stage(output, root)
+    assert calls == [('validate-and-generate', root), ('copy', output, root), ('stage-tools', output, root),
+                     ('assemble', output, root)]
+
+
+def test_stage_does_not_copy_or_build_when_verification_fails(tmp_path, monkeypatch):
+    root, output = tmp_path / 'source', tmp_path / 'staged'
+
+    def reject(_source):
+        raise ValueError('asset hash mismatch')
+
+    monkeypatch.setattr(assets, 'generate', reject)
+    for name in ('copy_source', 'stage_tools', '_write_site'):
+        monkeypatch.setattr(assets, name, lambda *args: pytest.fail('writes started before verification'))
+    with pytest.raises(ValueError, match='asset hash mismatch'):
+        assets.stage(output, root)
+    assert not output.exists()
 
 
 @pytest.mark.parametrize('tamper', ['output', 'path', 'commit', 'installed', 'schema'])
@@ -468,7 +504,7 @@ def test_refresh_and_cli_output_are_reproducible(tmp_path):
         'pyproject.toml', 'uv.lock', 'profile.json', 'site.xml', 'services.json', 'projects.json',
         'api/repos.json', 'docs/weekly-view.md', 'docs/operations.md', 'tools/operations_dashboard.py',  # 🧭 the dashboard's source
         'scripts/project_pages.py', 'scripts/front_page.py', 'scripts/map_tool.py',
-        'tools/rich_markdown.py', 'docs/rich-markdown.md',
+        'tools/rich_markdown.py', 'docs/rich-markdown.md', 'docs/intro.md',
         'scripts/repo_operations.py',
         'scripts/london-dragon.json', 'scripts/chat.py', 'scripts/publish_composition.py',
         'tools/vendor/lab/mcp_inprocess.py', 'tools/vendor/lab/LICENSE',                    # the chat's required stdlib provider

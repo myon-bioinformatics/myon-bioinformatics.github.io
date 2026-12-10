@@ -272,6 +272,156 @@ Object.defineProperty(navigator, 'clipboard', {value: {
     article.screenshot(path=str(evidence / f"{width}-{theme}.png"))
 
 
+
+@pytest.fixture(scope="module")
+def spring_launch_fragment():
+    """Generate two figures from reviewed solver sources, once for the browser matrix."""
+    import os
+    import sys
+
+    from scripts.cli_support import cli_args
+
+    providers = ROOT / ".test-deps/spring"
+    if not providers.is_dir() and os.environ.get("GITHUB_ACTIONS") != "true":
+        pytest.skip("verified spring providers not staged")
+    ssis = providers / "SciSeqInfSuites"
+    ffss = providers / "FluidFullSpeedSimulation"
+    drawing = ROOT / "vendor/dragowing"
+    for checkout in (ssis, ffss):
+        identity = cli_args.run_command(
+            cli_args.Command(["git", "-C", str(checkout), "rev-parse", "HEAD"]),
+            cwd=ROOT, check=True, timeout=10, max_output_bytes=4096,
+        ).stdout.strip()
+        assert re.fullmatch(r"[0-9a-f]{40}", identity), identity
+        print(f"{checkout.name} {identity}")
+    # A fresh interpreter avoids mixing the portfolio's other vendored SSIS
+    # modules with the reviewed spring reference. No installed scientific package.
+    source = '''
+from dragowing import figure_markdown
+from fluidlib.spring_launch_verlet import simulate_spring_launch
+from ssislib.spring_launch_reference import analytic_launch
+
+analytic = analytic_launch(39.3, gravity=9.8)
+numeric = simulate_spring_launch(39.3, gravity=9.8)
+timing = figure_markdown(
+    "stacked-bar", labels=["SSIS", "FFSS"],
+    series=[
+        {"name": "Acceleration", "values": [r["acceleration_time_s"] for r in (analytic, numeric)]},
+        {"name": "Flight", "values": [r["flight_time_s"] for r in (analytic, numeric)]},
+    ],
+    title="Spring-launch phase times", value_suffix=" s",
+)
+x, y = zip(*numeric["trajectory"])
+trajectory = figure_markdown(
+    "series", x=list(x), y=list(y), title="Numerical flight",
+    x_title="Range [m]", y_title="Height [m]",
+)
+print("# Spring launch\\n\\n" + timing + "\\n" + trajectory)
+'''
+    env = cli_args.build_env({"PYTHONPATH": os.pathsep.join(map(str, (ssis, ffss, drawing)))})
+    markdown = cli_args.run_command(
+        cli_args.Command([sys.executable, "-S", "-c", source]),
+        cwd=providers, env=env, check=True, timeout=30, max_output_bytes=256 * 1024,
+    ).stdout
+    rich = cli_args.load_vendored("portfolio_test_spring_rich", ROOT / "tools/rich_markdown.py")
+    fragment = rich.render_fragment(markdown, build_time={})
+    assert fragment.count('class="dragowing-figure"') == 2
+    assert "<script" not in fragment
+    return markdown, fragment
+
+
+@pytest.mark.parametrize("width", (320, 1280))
+@pytest.mark.parametrize("theme", ("github-like", "terminal"))
+def test_spring_launch_figures_keep_native_labels_and_local_scroll(page, site, spring_launch_fragment, width, theme):
+    """Render real spring data through the existing rich Markdown panel in Chromium."""
+    import html
+
+    from btklib.platform_adapter import contains_box, layout_checkpoint
+    from btklib.svg_text import observe_svg_text
+
+    markdown, fragment = spring_launch_fragment
+    # The normal build's existing panel/CSS, with additional reviewed input
+    # only in this test response. Nothing is published or added to the site.
+    shell = (site[0] / "tools/index.html").read_text(encoding="utf-8")
+    anchor = '<article id="rich-markdown-document">'
+    assert shell.count(anchor) == 1
+    shell = shell.replace(anchor, anchor + '<section id="spring-launch-evidence">' + fragment + '</section>', 1)
+    original = (ROOT / "docs/rich-markdown.md").read_text(encoding="utf-8")
+    assert html.escape(original) in shell
+    shell = shell.replace(html.escape(original), html.escape(markdown + "\n" + original), 1)
+    page.route(site[1] + "/tools/", lambda route: route.fulfill(
+        status=200, content_type="text/html; charset=utf-8", body=shell))
+    errors = []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    page.set_viewport_size({"width": width, "height": 848})
+    page.goto("/tools/#rich-markdown")
+    section = page.locator("#spring-launch-evidence")
+    expect(section).to_be_visible()
+    choose(page, COLOURS, theme)
+    expect(page.locator("body")).to_have_attribute("data-ui-theme", theme)
+    page.locator('.ui-chrome [data-menu="settings"] > summary').click()
+    figures = section.locator(".dragowing-figure")
+    expect(figures).to_have_count(2)
+    expected_labels = (("SSIS", "FFSS", "Acceleration", "Flight"),
+                       ("Numerical flight", "Range [m]", "Height [m]"))
+    for figure, labels in zip(figures.all(), expected_labels):
+        figure.scroll_into_view_if_needed()
+        image = figure.locator("img")
+        page.wait_for_function("img => img.complete && img.naturalWidth > 0",
+                               arg=image.element_handle())
+        geometry = figure.evaluate("""e => {
+            const img = e.querySelector('img'), outer = e.getBoundingClientRect();
+            e.scrollLeft = 0;
+            const clipLeft = outer.left + e.clientLeft, clipRight = clipLeft + e.clientWidth;
+            const left = img.getBoundingClientRect().left;
+            const extent = e.scrollWidth - e.clientWidth;
+            e.scrollLeft = extent;
+            const moved = e.scrollLeft, right = img.getBoundingClientRect().right;
+            e.scrollLeft = 0;
+            return {outer:outer.toJSON(), native:img.naturalWidth, shown:img.getBoundingClientRect().width,
+                    extent, moved, left, right, clipLeft, clipRight, overflow:getComputedStyle(e).overflowX};
+        }""")
+        outer = geometry["outer"]
+        assert contains_box({"x": 0, "y": outer["y"], "width": width, "height": outer["height"]},
+                            outer, tolerance=1), geometry
+        assert geometry["shown"] == pytest.approx(geometry["native"], abs=1), geometry
+        assert geometry["overflow"] in ("auto", "scroll"), geometry
+        assert geometry["left"] == pytest.approx(geometry["clipLeft"], abs=1), geometry
+        if width == 320:
+            assert geometry["extent"] > 1, geometry
+        if geometry["extent"] > 1:
+            assert geometry["moved"] == pytest.approx(geometry["extent"], abs=1), geometry
+            assert geometry["right"] == pytest.approx(geometry["clipRight"], abs=2), geometry
+        else:
+            assert geometry["right"] <= geometry["clipRight"] + 1, geometry
+        # The embedded image has native dimensions in all four combinations.
+        # Inspect its exact intrinsic SVG once, using BTK's SVG text and layout
+        # observers rather than rebuilding the drawing or guessing text sizes.
+        if width == 1280 and theme == "github-like":
+            svg_page = page.context.new_page()
+            try:
+                svg_page.goto(image.get_attribute("src"))
+                selectors = svg_page.locator("svg > text").evaluate_all(
+                    "(elements, labels) => elements.flatMap((e,i) => labels.includes(e.textContent) ? ['svg > text:nth-of-type('+(i+1)+')'] : [])",
+                    list(labels))
+                assert len(selectors) == len(labels), selectors
+                receipt = observe_svg_text(svg_page.locator(", ".join(selectors)),
+                                           background_selector=":scope > rect:first-child",
+                                           background_kind="svg_rect",
+                                           minimum_css_px=12, minimum_contrast=4.5)
+                assert {item["label"] for item in receipt["items"]} == set(labels), receipt
+                assert receipt["status"] == "pass", receipt
+                layout = layout_checkpoint(svg_page, selectors, duration_ms=100, targets=[])
+                assert layout["ok"], layout
+            finally:
+                svg_page.close()
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1 && scrollX === 0")
+    assert not errors, errors
+    evidence = ROOT / "test-results/rich-markdown"
+    evidence.mkdir(parents=True, exist_ok=True)
+    section.screenshot(path=str(evidence / f"spring-launch-{width}-{theme}.png"))
+
+
 def test_rich_markdown_is_typed_kept_as_office_files_and_a_word_file_opens_again(page, tmp_path):
     """✍️ 💾 📂 In Chromium with a real Pyodide room (jsDelivr): what is typed is drawn again in a frame that runs nothing (the
     build's figures, math and cards with it); the header's 💾 keeps the Markdown itself and Ironmate's Word, PowerPoint and Excel
@@ -343,13 +493,27 @@ def test_rich_markdown_is_typed_kept_as_office_files_and_a_word_file_opens_again
         sum(typed.count(mark) for mark in ("```ascii-figure", "```dragowing-figure", "```mathml", "```latex", "```python"))
     expect(frame.locator("h2", has_text="追記")).to_be_visible()    # and it is drawn as it was
     assert frame.locator(".dragowing-figure img").count() == 1 and frame.locator("math").count() == 6
+    # Hold just this input's debounced preview until the real Pyodide room rejects the bad Word file.
+    # Run the same callback afterward and wait for its rendered result; it must not erase the warning.
+    pending = back + "\n\n## 読み込み中の下書き\n"
+    page.evaluate("""markdown => {
+      const box = document.getElementById('rich-markdown-source'), timeout = window.setTimeout;
+      try {
+        window.setTimeout = callback => { window.releaseMarkdownPreview = callback; };
+        box.value = markdown;
+        box.dispatchEvent(new Event('input', {bubbles: true}));
+      } finally { window.setTimeout = timeout; }
+    }""", pending)
     word.write_bytes(b"not a word file")                          # ⚠️ what is not a Word file says so and changes nothing
     page.click(opens + " > summary")
     with page.expect_file_chooser() as chooser:
         page.click(opens + " [data-chrome-io-row] label")
     chooser.value.set_files(str(word))
     expect(said).to_have_text("⚠️ ValueError: not a Word file (.docx)")
-    assert box.input_value() == back and not errors
+    page.evaluate("() => window.releaseMarkdownPreview()")
+    expect(frame.locator("h2", has_text="読み込み中の下書き")).to_be_visible()
+    expect(said).to_have_text("⚠️ ValueError: not a Word file (.docx)")
+    assert box.input_value() == pending and not errors
     cam.hold(700)
     target = ui.gif_targets(ROOT / "test-results" / "rich-markdown", ["rich-markdown-document"], run_details=["timestamp"])
     target["rich-markdown-document"].write_bytes(ui.encode_gif(cam.shots, width=392))

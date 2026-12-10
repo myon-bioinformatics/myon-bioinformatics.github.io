@@ -13,6 +13,7 @@ import importlib.util
 import json
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -29,8 +30,6 @@ CSS = """
 #rich-markdown-document h2{margin-top:2rem}
 #rich-markdown-document table{width:100%;border-collapse:collapse;table-layout:fixed}
 #rich-markdown-document th,#rich-markdown-document td{padding:8px;text-align:left;vertical-align:top;border:1px solid var(--ui-border)}
-#rich-markdown-document .dragowing-figure{max-width:100%;margin:16px 0;overflow-x:auto;border:1px solid var(--ui-border);border-radius:8px}
-#rich-markdown-document .dragowing-figure img{display:block;max-width:none!important}
 #rich-markdown-document .rich-markdown-math-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
 #rich-markdown-document .rich-markdown-math-grid>.ui-card{min-width:0;margin:0;display:grid;grid-template-rows:auto 1fr auto;gap:.75rem}
 #rich-markdown-document .rich-markdown-math-grid>.ui-card>h3,#rich-markdown-document .rich-markdown-math-grid>.ui-card>p{margin:0}
@@ -51,19 +50,30 @@ import { copyText } from './vendor/pswb/js/ui.js';
 import { pythonRoom } from './vendor/pswb/js/async-task.js';
 const at = name => document.getElementById('rich-markdown-' + name), cfg = JSON.parse(at('config').textContent);
 const box = at('source'), article = at('document'), frame = at('live'), say = text => { at('status').textContent = text; };
-const failed = error => say('⚠️ ' + String(error?.message ?? error).trim().split('\n').pop());
+const failure = error => '⚠️ ' + String(error?.message ?? error).trim().split('\n').pop();
+let statusVersion = 0, activeAction = false;
+const action = () => {
+  const version = ++statusVersion;
+  activeAction = true;
+  return (text, done = true) => {
+    if (version !== statusVersion) return;
+    if (done) { activeAction = false; ++statusVersion; }
+    say(text);
+  };
+};
 at('copy').addEventListener('click', async () => {
+  const report = action();
   try {
     await copyText(box.value);
-    say('コピーしました。');
+    report('コピーしました。');
   } catch {
-    say('コピーできませんでした。原稿を保存するか、原文から選択してください。');
+    report('コピーできませんでした。原稿を保存するか、原文から選択してください。');
   }
 });
 let room, booting, asked = 0, later;
-const python = async (name, ...args) => {                       // 🐍 this tool's own module, in MAKIMONO's Pyodide room
+const python = async (progress, name, ...args) => {                       // 🐍 this tool's own module, in MAKIMONO's Pyodide room
   room ??= pythonRoom({runtime: cfg.pyodide, sources: new URL(cfg.sources, location.href).href, module: 'makimono_pyodide'});
-  if (!room.ready) { say('⏳ 🐍'); await (booting ??= room.boot().finally(() => { booting = null; })); }
+  if (!room.ready) { progress('⏳ 🐍'); await (booting ??= room.boot().finally(() => { booting = null; })); }
   return JSON.parse(await room.call('invoke_json', ['rich_markdown', name, JSON.stringify({args})]));
 };
 // ✍️ What is typed is shown in a frame that runs nothing (sandbox, no scripts): typed or opened HTML can only be looked at.
@@ -82,39 +92,55 @@ const framed = async () => {
   article.hidden = true; frame.hidden = false;
   return page;
 };
-const show = async () => {
+const show = async report => {
   const turn = ++asked;
   try {
-    const drawn = await python('preview', box.value);
+    const drawn = await python(report, 'preview', box.value);
     if (turn !== asked) return;                                 // a newer text is on its way
     const page = await framed();
+    if (turn !== asked) return;
     for (const [from, to] of [[document.documentElement, page.documentElement], [document.body, page.body]])
       for (const {name, value} of from.attributes) to.setAttribute(name, value);
     page.body.firstElementChild.innerHTML = drawn;
-    say('');
     return true;
-  } catch (error) { failed(error); }
+  } catch (error) {
+    if (turn === asked) throw error;
+  }
 };
-box.addEventListener('input', () => { clearTimeout(later); later = setTimeout(show, 400); });
+box.addEventListener('input', () => {
+  clearTimeout(later);
+  // A queued preview may finish after a file or clipboard action. Only the current owner may report status.
+  const version = statusVersion;
+  const report = text => { if (!activeAction && version === statusVersion) say(text); };
+  later = setTimeout(async () => {
+    try { if (await show(report)) report(''); }
+    catch (error) { report(failure(error)); }
+  }, 400);
+});
 at('file').addEventListener('change', async event => {          // 📂 Markdown is its text; a Word file is read in the room
   const file = event.target.files[0]; event.target.value = '';
   if (!file) return;
+  const report = action(), progress = text => report(text, false);
   try {
     if (file.size > 16 * 2 ** 20) throw new Error('16 MiB');
     const word = /\.docx$/i.test(file.name) && await new Promise((done, lost) => { const reader = new FileReader();
       reader.onload = () => done(reader.result.split(',')[1]); reader.onerror = () => lost(reader.error); reader.readAsDataURL(file); });
-    box.value = word ? await python('opened', word) : await file.text();
-    if (await show()) say('📂 ' + file.name);
-  } catch (error) { failed(error); }
+    const markdown = word ? await python(progress, 'opened', word) : await file.text();
+    clearTimeout(later);
+    box.value = markdown;
+    await show(progress);
+    report('📂 ' + file.name);
+  } catch (error) { report(failure(error)); }
 });
 document.addEventListener('ui-chrome-action', async event => {  // 💾 the header's rows of this view: Markdown, Word, PowerPoint, Excel
   const {key, saved} = event.detail || {};
   if (!cfg.saves.includes(key) || !event.target.contains?.(box)) return;
+  const report = action();
   try {
-    const made = await python('saved', key, box.value, saved), link = document.createElement('a');
+    const made = await python(text => report(text, false), 'saved', key, box.value, saved), link = document.createElement('a');
     link.href = URL.createObjectURL(new Blob([Uint8Array.from(atob(made.base64), c => c.charCodeAt(0))], {type: made.type}));
-    link.download = made.name; link.click(); setTimeout(() => URL.revokeObjectURL(link.href), 1000); say('💾 ' + made.name);
-  } catch (error) { failed(error); }
+    link.download = made.name; link.click(); setTimeout(() => URL.revokeObjectURL(link.href), 1000); report('💾 ' + made.name);
+  } catch (error) { report(failure(error)); }
 });
 """
 
@@ -197,47 +223,92 @@ def summoned():
     package = lab / "makimonolib"
     if not all(path.is_file() for path in (shiki, temml, receipt, package / "esm.py")):
         return {}
-    if "makimonolib" not in sys.modules:                    # the checkout's package, by path: nothing is installed
-        spec = importlib.util.spec_from_file_location("makimonolib", package / "__init__.py",
-                                                      submodule_search_locations=[str(package)])
-        sys.modules["makimonolib"] = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(sys.modules["makimonolib"])
-    call_node = importlib.import_module("makimonolib.esm").call_node
-    entry = _module("rich_markdown_entry", ROOT / "vendor/browser_entry.py")
-    bridge = temml.with_name("temml-bridge.mjs")            # Temml exports an object; the entry makes it one function
-    bridge.write_text(entry.entry_module({"./temml.mjs": {"default": "temml"}}, (
-        "export const mathml = tex => temml.renderToString(tex, {displayMode: true, throwOnError: true});")),
-        encoding="utf-8")
+    @functools.cache
+    def node():
+        if "makimonolib" not in sys.modules:
+            spec = importlib.util.spec_from_file_location(
+                "makimonolib", package / "__init__.py", submodule_search_locations=[str(package)]
+            )
+            sys.modules["makimonolib"] = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(sys.modules["makimonolib"])
+        return importlib.import_module("makimonolib.esm").call_node
+
+    @functools.cache
+    def math_bridge():
+        entry = _module("rich_markdown_entry", ROOT / "vendor/browser_entry.py")
+        bridge = temml.with_name("temml-bridge.mjs")
+        bridge.write_text(entry.entry_module({"./temml.mjs": {"default": "temml"}}, (
+            "export const mathml = tex => temml.renderToString(tex, {displayMode: true, throwOnError: true});")),
+            encoding="utf-8")
+        return bridge
 
     def tex(body):                                          # the same scrolling block PSWB gives its own mathml fence
         return ('<div class="ui-math-scroll" tabindex="0" role="group" aria-label="数式" '
                 'style="min-width:0;max-width:100%;overflow-x:auto"><div style="min-width:max-content">'
-                + call_node(bridge, "mathml", [body.strip()]) + "</div></div>")
+                + node()(math_bridge(), "mathml", [body.strip()]) + "</div></div>")
 
     def code(language):
-        return lambda body: call_node(shiki, "codeToHtml", [body.rstrip("\n"), {"lang": language}])
+        return lambda body: node()(shiki, "codeToHtml", [body.rstrip("\n"), {"lang": language}])
 
     languages = json.loads(receipt.read_text(encoding="utf-8"))["languages"]
     return {"latex": tex, **{language: code(language) for language in languages}}
 
 
-def panel(ui):
-    """A #view of the one screen: the document as the build draws it, its Markdown to type, and what the room loads."""
+def render_fragment(source: str, *, build_time: dict | None = None, raw_html: bool = False,
+                    drawn: dict | None = None) -> str:
+    """Render Markdown with the existing fence owners, optionally recording output for the live editor."""
     import ascii_artist as aa
     import markdown as md
-    from importlib.resources import files
     from pswlib import render_market as market
 
+    @functools.cache
+    def drawing():
+        return _module("rich_markdown_dragowing", ROOT / "vendor/dragowing/dragowing.py")
+
+    provider = SimpleNamespace(figure_fence_html=lambda body: drawing().figure_fence_html(body))
+    extras = summoned() if build_time is None else build_time
+    renderers = market.fence_renderers(ascii_artist=aa, dragowing=provider) | extras
+    if drawn is not None:
+        def record(language, render):
+            def draw(body):
+                key = f"{language}\n{body}"
+                if key not in drawn:
+                    drawn[key] = render(body)
+                return drawn[key]
+            return draw
+
+        renderers = {language: record(language, render) for language, render in renderers.items()}
+    return md.markdown_to_html(source, raw_html=raw_html, fence_renderers=renderers)
+
+
+def fragment_css(fragment: str, ui) -> str:
+    """Style the supported components in a generated Markdown fragment."""
+    import ascii_artist as aa
+
+    css = ui.page_fragment_css(fragment)
+    if "ui-flow" in fragment:
+        css += aa.flow_fragment_css()
+    if "dragowing-figure" in fragment:
+        css += (
+            ":is(.document-markdown,#rich-markdown-document) .dragowing-figure{max-width:100%;margin:16px 0;overflow-x:auto;"
+            "border:1px solid var(--ui-border);border-radius:8px}"
+            ":is(.document-markdown,#rich-markdown-document) .dragowing-figure img{display:block;max-width:none!important}"
+        )
+    return css
+
+
+def panel(ui):
+    """A #view of the one screen: the document as the build draws it, its Markdown to type, and what the room loads."""
+    from importlib.resources import files
+
+    import ascii_artist as aa
+    import markdown as md
+
     figures = ROOT / "vendor/dragowing/dragowing.py"
-    drawing = _module("rich_markdown_dragowing", figures)
     source = (ROOT / SOURCE).read_text(encoding="utf-8")
     build_time = summoned()
-    drawn = {}                                              # 🎨 every fence as it was drawn here, for the room to show again
-    renderers = {language: (lambda body, language=language, draw=draw: drawn.setdefault(f"{language}\n{body}", draw(body)))
-                 for language, draw in (market.fence_renderers(ascii_artist=aa, dragowing=drawing) | build_time).items()}
-    # This repository authors the containers; Markdown owns their structure and
-    # delegates only the specialist fences. PSWB hosts the resulting HTML.
-    fragment = md.markdown_to_html(source, raw_html=True, fence_renderers=renderers)
+    drawn = {}
+    fragment = render_fragment(source, build_time=build_time, raw_html=True, drawn=drawn)
     providers = md.markdown_to_html(
         '<details markdown="1">\n<summary>この文書を描く部品</summary>\n\n'
         + md.bullet_list(
@@ -271,7 +342,7 @@ def panel(ui):
         + ui.chrome_rows_script({"save": [{"label": label, "key": key} for key, label in saves.items()]}) + '</main>'
     )
     page = ui.render_document(title="📝 リッチMarkdown", theme="github-like", trusted_html=body,
-                              css=ui.page_fragment_css(fragment) + aa.flow_fragment_css() + CSS)
+                              css=fragment_css(fragment, ui) + CSS)
     page = ui.add_part(page, {"js": SCRIPT})
     room = {"makimono_pyodide.py": files("pswlib") / "makimono_pyodide.py", "pswlib/mathml.py": files("pswlib") / "mathml.py",
             "markdown.py": md.__file__, "ascii_artist.py": aa.__file__, "dragowing.py": figures, "rich_markdown.py": __file__,

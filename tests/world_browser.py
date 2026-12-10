@@ -1805,7 +1805,8 @@ class ToolChromeTests(unittest.TestCase):
                 self.assertLessEqual(box["x"] + box["width"], width)
                 self.assertLessEqual(box["y"] + box["height"], height)
                 self.assertLessEqual(head["height"], 96 if width > 600 else 136, head)                # the page keeps its height
-                buttons = page.evaluate("[...document.querySelectorAll('.ui-chrome summary, .ui-chrome .ui-world-home')].map(b => { const r = b.getBoundingClientRect(); return [r.width, r.height] })")
+                buttons = page.evaluate("[...document.querySelectorAll('.ui-chrome summary, .ui-chrome .ui-world-home')].filter(b => !b.closest('[hidden]'))"   # 📂 hides while the page takes no file
+                                        ".map(b => { const r = b.getBoundingClientRect(); return [r.width, r.height] })")
                 self.assertTrue(all(w >= 40 and h >= 40 for w, h in buttons), buttons)
                 self.assertEqual(self.errors, [])
 

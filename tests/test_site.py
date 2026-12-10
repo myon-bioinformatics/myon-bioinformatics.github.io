@@ -351,16 +351,11 @@ def test_tool_route_emoji_are_unique_and_round_trip_without_browser():
                     if tool.get('floor') == route] == [ui.emoji_key(label.partition(' ')[0])]
 
 
-def test_flow_lab_shows_every_ffss_scene_and_every_dragowing_figure(tmp_path):
-    """🌊 collect_flow keeps every demo FFSS lists (whose GIF was made) and every figure; render_flow puts each figure
-    with its scene and the rest after the scenes, so nothing that was made is left out."""
+def test_flow_lab_links_provider_demos_without_regenerating_them(tmp_path):
+    """The FFSS README owns demos; Portfolio retains the lab and every static figure."""
     import pysaiyanweboo as ui
     ffss, dragowing = tmp_path / "ffss", tmp_path / "dragowing"
     ffss.mkdir(); dragowing.mkdir()
-    listed = [{"id": "D01", "icon": "🏛️", "scene": "moniac-rig", "fluid": "water", "file": "D01_moniac-rig_water.gif"},
-              {"id": "D13", "icon": "🍷", "scene": "pythagorean-cup", "fluid": "poison-water", "file": "D13_pythagorean-cup_poison-water.gif"},
-              {"id": "D24", "icon": "🫀", "scene": "circulation", "fluid": "water", "file": "D24_circulation_water.gif"},
-              {"id": "D99", "icon": "🫥", "scene": "missing", "fluid": "water", "file": "D99_missing_water.gif"}]   # not written
     (ffss / "fluidfullspeedsimulation.py").write_text(
         "import sys, pathlib, json\n"
         "HUB_FLOWS = {'gold': {'icon': '🪙', 'unit': 't'}}\n"
@@ -368,12 +363,7 @@ def test_flow_lab_shows_every_ffss_scene_and_every_dragowing_figure(tmp_path):
         "a = sys.argv[1:]\n"
         "if not a: pass                                                # 🏛️ imported by name (the lab's circuits)\n"
         "elif a[0] == 'run': pathlib.Path(a[a.index('--jsonl') + 1]).write_text('{\"id\": \"%s\", \"run\": \"x\"}\\n' % a[1])\n"
-        "else:\n"
-        "    assert '--only' not in a                                   # every demo, none picked\n"
-        "    out = pathlib.Path(a[a.index('--out-dir') + 1]); out.mkdir(parents=True)\n"
-        f"    listed = {listed!r}\n"
-        "    for d in listed[:3]: (out / d['file']).write_bytes(b'GIF89a' + d['id'].encode())\n"
-        "    (out / 'demos.json').write_text(json.dumps({'schema': 'x', 'demos': listed}))\n", encoding="utf-8")
+        "else: raise AssertionError('unexpected FFSS command: ' + repr(a))\n", encoding="utf-8")
     (dragowing / "dragowing.py").write_text(
         "import sys, pathlib\n"
         "a = sys.argv[1:]\n"
@@ -393,26 +383,27 @@ def test_flow_lab_shows_every_ffss_scene_and_every_dragowing_figure(tmp_path):
     ]
     assert python["fluidlib/moniac_engine.py"] == "# moniac_engine.py\n"
     assert python["flow_lab.py"] == (ROOT / "scripts/flow_lab.py").read_text(encoding="utf-8")   # 🐍 the page runs this file
-    assert [d["id"] for d in receipt["demos"]] == ["D01", "D13", "D24"] and receipt["figures"] == ["F03_losses", "F09_blood-flow"]
-    assert (tmp_path / "site/media/flow/D13.gif").read_bytes() == b"GIF89aD13"
+    assert receipt["schema"] == "flow-lab/4" and "demos" not in receipt
+    assert receipt["figures"] == ["F03_losses", "F09_blood-flow"]
+    assert sorted(p.name for p in (tmp_path / "site/media/flow").iterdir()) == [
+        "F03_losses.svg", "F09_blood-flow.svg", "python.json", "receipt.json"]
     rendered = PAGES.render_flow(ui, tmp_path / "site")
     page = rendered["tools/#flow"].decode()                                            # 🧰 a #panel, built for tools/
-    records = rendered[PAGES.FLOW_MARKDOWN].decode()
     assert 'id="workbench"' in page and "/flow/rig.mjs" not in page and "knowledge-" not in page   # 🏛️ one lab, no JS file of its own
-    assert 'href="#records"' in page and 'href="./flow/records.md"' in page and "⏸" not in page
+    assert 'href="https://github.com/myon-bioinformatics/FluidFullSpeedSimulation/blob/' + "a" * 40 + '/README.md"' in page
+    assert '#records' not in page and 'records.md' not in page and "⏸" not in page
     config = json.loads(page.partition('data-pylab-config>')[2].partition("</script>")[0])      # 🐍 PySaiyanWeBoo's pylab desk
     assert config["module"] == "flow_lab" and "data-ui-pylab" in page and "bindPylab(root, {pythonRoom, startTask})" in page
     assert config["sources"] == "../media/flow/python.json" and config["pyodide"] == PAGES._chat().RUNTIME["pyodide"]
     assert config["renderer"] == PAGES.FLOW_RENDERER and config["renderer_options"] == PAGES.FLOW_RENDERER_OPTIONS
     assert "plotly" not in config and "window.Plotly" not in page
     assert [p["label"] for p in config["presets"]] == ["💧 水", "🪙 金", "💴 通貨", "🍜 そうめん", "🧠 概念", "🏛️ 🪙 gold"]
-    assert set(rendered) == {"tools/#flow", PAGES.FLOW_MARKDOWN}                        # 📜 one page: the records are its #records
-    archive = page[page.index('<div id="records">'):]
-    assert archive.count('loading="lazy"') == 3 + 2 and page.count("media/flow/") == 3 + 2 + 1  # every picture waits for the scroll; 🐍
-    for record in (archive, records):
-        assert record.index("D24.gif") < record.index("F09_blood-flow.svg") < record.index("ほかの図") < record.index("F03_losses.svg")
-        assert "🍷 D13 pythagorean-cup · poison-water" in record
-    assert "🎞 3 場面" in page and "2 図" in page and "FFSS aaaaaaa" in page and "/tree/" + "b" * 40 in page
+    assert set(rendered) == {"tools/#flow"}
+    assert page.count('loading="lazy" src="../media/flow/') == 2
+    for name in receipt["figures"]:
+        assert f'src="../media/flow/{name}.svg"' in page
+    assert not re.search(r'../media/flow/[^"]+\.gif', page)
+    assert "2 図" in page and "FFSS aaaaaaa" in page and "/tree/" + "b" * 40 in page
     staged = shell_panel("flow")                                                         # 🧰 a #panel of the one screen
     assert "⏸ このビルドでは記録していない" in staged and "media/flow/" not in staged
 
@@ -1536,6 +1527,10 @@ def test_home_screen_every_local_link_and_asset_resolves():
     import binascii
     from xml.etree import ElementTree as ET
 
+    # The generated site is immutable during this check; keep only fragment IDs for targets.
+    pages = {name: parse_page(SITE / name) for name in ("index.html", PAGES.SHELL_PAGE)}
+    ids_by_path = {(SITE / name).resolve(): page.ids for name, page in pages.items()}
+
     def check_reference(name, tag, attribute, ref):
         url = urlparse(ref)
         if url.scheme == "data":
@@ -1552,10 +1547,12 @@ def test_home_screen_every_local_link_and_asset_resolves():
         target = target / "index.html" if target.is_dir() else target
         assert target.is_file(), (name, ref)
         if url.fragment and target.suffix == ".html":
-            assert url.fragment in parse_page(target).ids, (name, ref)
+            key = target.resolve()
+            if key not in ids_by_path:
+                ids_by_path[key] = parse_page(target).ids
+            assert url.fragment in ids_by_path[key], (name, ref)
 
-    for name in ("index.html", PAGES.SHELL_PAGE):
-        page = parse_page(SITE / name)
+    for name, page in pages.items():
         for tag, attribute, ref in page.refs:
             check_reference(name, tag, attribute, ref)
 
@@ -1567,6 +1564,10 @@ def test_home_screen_every_local_link_and_asset_resolves():
                    '<a href="http://example.test/">link</a>'):
         with pytest.raises((AssertionError, binascii.Error, ET.ParseError)):
             check_reference(PAGES.SHELL_PAGE, *PageParser.of(markup).refs[0])
+    # A cached target still rejects missing fragments; missing paths are not hidden by the cache.
+    for ref in ("#__missing_home_screen_fragment__", "__missing_home_screen_page__.html#missing"):
+        with pytest.raises(AssertionError):
+            check_reference(PAGES.SHELL_PAGE, "a", "href", ref)
 
 
 def test_home_screen_in_chromium_with_a_gif():
@@ -2518,6 +2519,7 @@ def test_the_test_report_shares_only_its_summary_for_chat_consultation():
     assert report.count('data-chat-report>') == 1 and report.count('data-report-input ') == 1
     assert 'data-report-chat-share' in report and '原文は共有しません' in report and '不具合を相談' in report
     assert 'data-report-triage' not in report
+    assert not PAGES.chat_tool()['💬']['chat'].get('keep', False)
     assert 'pswbReport.junitReport(input, false)' in PAGES.CHAT_JS
     assert 'pswbReport.reportRead(' not in PAGES.CHAT_JS
     assert '<p class="ui-report-status ui-muted" role="status" aria-live="polite" data-report-chat-status>' in report
@@ -2824,6 +2826,9 @@ def test_chat_in_chromium_with_pyodide_and_a_gif():
                 'failure_count': 2,
             }]
             assert page.evaluate('location.hash') == '#chat' and model_requests == []
+            # Attaching a report is page-scoped, not an opt-in to stored/exported chat.
+            assert page.evaluate("localStorage.getItem('ui-chat:tools-chat')") is None
+            assert not header.locator('[data-chat-export]').count()
             page.click('.ui-chrome [data-chat-shut]')
             # Even a complete non-XML event stream is outside the report contract.
             events = [
@@ -2907,7 +2912,7 @@ def test_documents_of_the_site_manifest_become_sections_of_the_front_page(tmp_pa
     layout[:] = [layout[-1], *layout[1:-1], layout[0]]
     layout.set('defaultViewMode', 'markdown')
     (tmp_path / 'site.xml').write_text(ET.tostring(layout, encoding='unicode'), encoding='utf-8')
-    for name in ('profile.json', 'projects.json', 'api/repos.json', 'docs/weekly-view.md'):
+    for name in ('profile.json', 'projects.json', 'api/repos.json', 'docs/weekly-view.md', 'docs/intro.md'):
         path = tmp_path / name
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes((ROOT / name).read_bytes())
@@ -3020,6 +3025,58 @@ def test_weekly_markdown_fragment_rejects_invalid_paths():
         front.markdown_fragment(ROOT, '../README.md')
     with pytest.raises(ValueError):
         front.markdown_fragment(ROOT, 'docs/not-found.md')
+
+
+def test_front_page_renders_intro_and_rich_markdown_documents(tmp_path):
+    import pysaiyanweboo as ui
+    front = _front()
+    intro = front.intro_section_html()
+    assert '<section id="intro" class="container intro">' in intro and '<h2>👋 Hello</h2>' in intro
+    (tmp_path / 'docs').mkdir()
+    (tmp_path / 'docs/rich.md').write_text((ROOT / 'docs/rich-markdown.md').read_text(encoding='utf-8'), encoding='utf-8')
+    rendered = front.documents_html(tmp_path, [{'id': 'rich', 'title': '📝 Rich', 'source': 'docs/rich.md'}])
+    assert 'dragowing-figure' in rendered
+    # The top page is not sandboxed like the editor, so only Markdown and the existing fence owners can emit markup.
+    (tmp_path / 'docs/rich.md').write_text('<div data-raw-marker="front">plain</div>', encoding='utf-8')
+    assert '<div data-raw-marker="front">' not in front.markdown_fragment(tmp_path, 'docs/rich.md')
+    css = front._rich_markdown().fragment_css(rendered, ui)
+    assert css.count("max-width:none!important") >= 1
+    assert ":is(.document-markdown,#rich-markdown-document) .dragowing-figure" in css
+    with pytest.raises(ValueError, match="Markdown source"):
+        front.intro_section_html(tmp_path)
+
+
+def test_rich_markdown_initializes_only_selected_renderers(monkeypatch, tmp_path):
+    rich = _front()._rich_markdown()
+    original = rich.importlib.util.spec_from_file_location
+    loaded = []
+
+    def observe(name, *args, **kwargs):
+        if name in ("rich_markdown_dragowing", "rich_markdown_entry", "makimonolib"):
+            loaded.append(name)
+        return original(name, *args, **kwargs)
+
+    monkeypatch.setattr(rich.importlib.util, "spec_from_file_location", observe)
+    assert "<h1>Plain</h1>" in rich.render_fragment("# Plain", build_time={})
+    assert loaded == []
+    source = (ROOT / "docs/rich-markdown.md").read_text(encoding="utf-8")
+    fence = re.search(r"^```dragowing-figure\n.*?^```$", source, re.S | re.M)[0]
+    result = rich.render_fragment(fence + "\n\n" + fence, build_time={})
+    assert result.count('class="dragowing-figure"') == 2
+    assert loaded == ["rich_markdown_dragowing"]
+
+    lab = tmp_path / ".test-deps/makimono"
+    (lab / "modules").mkdir(parents=True)
+    (lab / "makimonolib").mkdir()
+    for name in ("shiki.mjs", "temml.mjs", "shiki.build.json"):
+        (lab / "modules" / name).write_text('{"languages":["python"]}', encoding="utf-8")
+    (lab / "makimonolib/esm.py").touch()
+    monkeypatch.setattr(rich, "ROOT", tmp_path)
+    extras = rich.summoned()
+    assert set(extras) == {"latex", "python"}
+    assert "<p>Plain</p>" in rich.render_fragment("Plain", build_time=extras)
+    assert loaded == ["rich_markdown_dragowing"]
+    assert not (lab / "modules/temml-bridge.mjs").exists()
 
 
 def test_portfolio_worlds_share_one_engine_and_standalone_stays_self_contained():
