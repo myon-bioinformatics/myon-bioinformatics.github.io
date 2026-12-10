@@ -2649,8 +2649,8 @@ def test_the_test_report_shares_only_its_summary_for_chat_consultation():
     assert report.count('data-chat-report>') == 1 and report.count('data-report-input ') == 1
     assert 'data-report-chat-share' in report and '原文は共有しません' in report and '不具合を相談' in report
     assert 'data-report-triage' not in report
-    assert 'pswbReport.reportRead(input, null, false)' in PAGES.CHAT_JS
-    assert 'pswbReport.junitReport(' not in PAGES.CHAT_JS
+    assert 'pswbReport.junitReport(input, false)' in PAGES.CHAT_JS
+    assert 'pswbReport.reportRead(' not in PAGES.CHAT_JS
     assert '<p class="ui-report-status ui-muted" role="status" aria-live="polite" data-report-chat-status>' in report
     assert 'attach_test_report' in PAGES.CHAT_JS and 'await chat.say("/test-results")' in PAGES.CHAT_JS
     assert 'if (!box.value.trim()) box.value = "/ask このテスト結果の不具合がわかる？"' in PAGES.CHAT_JS
@@ -2956,37 +2956,22 @@ def test_chat_in_chromium_with_pyodide_and_a_gif():
             }]
             assert page.evaluate('location.hash') == '#chat' and model_requests == []
             page.click('.ui-chrome [data-chat-shut]')
-            # Incomplete Flutter JSONL must not overwrite the previous shared report.
-            incomplete = json.dumps({'type': 'testStart', 'test': {'id': 1, 'name': 'Incomplete'}})
-            page.locator('[data-report-input]').fill(incomplete)
-            page.locator('[data-report-chat-share]').click()
-            assert '共有していません' in page.locator('[data-report-chat-status]').inner_text()
-            assert page.locator('[data-report-input]').input_value() == incomplete
-            assert len(page.evaluate('globalThis.sharedReportPayloads')) == 1
-            assert not header.evaluate('(e) => e.open')
-            # The same existing PSWB reader accepts a completed Flutter report.
+            # Even a complete non-XML event stream is outside the report contract.
             events = [
                 {'type': 'suite', 'suite': {'id': 1, 'path': 'test/report_test.dart'}},
-                {'type': 'testStart', 'test': {'id': 2, 'suiteID': 1, 'name': 'FlutterFailure'}},
-                {'type': 'error', 'testID': 2, 'error': 'FLUTTER_PRIVATE_MESSAGE',
-                 'stackTrace': 'FLUTTER_PRIVATE_STACK'},
+                {'type': 'testStart', 'test': {'id': 2, 'suiteID': 1, 'name': 'UnsupportedReport'}},
                 {'type': 'testDone', 'testID': 2, 'result': 'failure'},
-                {'type': 'testStart', 'test': {'id': 3, 'suiteID': 1, 'name': 'FlutterPassed'}},
-                {'type': 'testDone', 'testID': 3, 'result': 'success'},
                 {'type': 'done', 'success': False},
             ]
-            flutter = '\n'.join(json.dumps(event) for event in events)
-            page.locator('[data-report-input]').fill(flutter)
-            assert len(page.evaluate('globalThis.sharedReportPayloads')) == 1
-            say('', '共有したテスト結果', tap='[data-report-chat-share]')
-            assert page.locator('[data-report-input]').input_value() == flutter
-            payloads = page.evaluate('globalThis.sharedReportPayloads')
-            assert len(payloads) == 2 and payloads[-1] == {
-                'counts': {'passed': 1, 'failed': 1, 'skipped': 0, 'xfailed': 0, 'xpassed': 0, 'error': 0},
-                'failures': [['test/report_test.dart', 'FlutterFailure', 'failure']],
-                'failure_count': 1,
-            }
-            assert 'FlutterFailure' in say('/test-results FlutterFailure', 'FlutterFailure')
+            for invalid in ('\n'.join(json.dumps(event) for event in events), '<testsuite>'):
+                page.locator('[data-report-input]').fill(invalid)
+                page.locator('[data-report-chat-share]').click()
+                assert '共有していません' in page.locator('[data-report-chat-status]').inner_text()
+                assert page.locator('[data-report-input]').input_value() == invalid
+                assert len(page.evaluate('globalThis.sharedReportPayloads')) == 1
+                assert not header.evaluate('(e) => e.open')
+            header.locator(':scope > summary').click()
+            assert 'TestTimeout' in say('/test-results TIMEOUT', 'TestTimeout')
             assert model_requests == [] and page.evaluate('location.hash') == '#chat'
             page.goto(base + 'tools/#chat')
             asked = say('/ask TaxOntOy って何？', 'tok/s', done='tok/s')                 # 🤖 llama.cpp answered in the page
