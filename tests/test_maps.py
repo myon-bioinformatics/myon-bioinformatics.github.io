@@ -666,8 +666,7 @@ def test_adventure_transfer_on_unified_world(site, browser, record_property):
 
 
 def test_the_header_spell_carries_the_site_and_the_adventure(site, browser):
-    """📜 ⚙️'s 復活の呪文 on the 🧰 screen: 📜 writes 🎨 🌐, a world's cache and 🧙 its adventure (and only the site's keys) as one spell
-    that Python reads; 🔮 in a fresh browser sets them back and reloads, and the village goes on as it was."""
+    """Write the same site and adventure in each alphabet and restore the kanji-inclusive spell in a fresh browser."""
     import pysaiyanweboo as ui
 
     settings, spell = '#tools-chrome [data-menu="settings"] > summary', '#tools-chrome .ui-chrome-spell'
@@ -699,11 +698,21 @@ def test_the_header_spell_carries_the_site_and_the_adventure(site, browser):
         kept = {k: v for k, v in source.evaluate(stored).items() if k != 'portfolio/chat/elsewhere'}
         assert {'pswb-theme', 'ui-chrome:tools-chrome', 'ui-world:overworld-map', 'ui-world-rpg:overworld-map'} <= set(kept)
         open_spell(source)
-        source.select_option('#tools-chrome [data-spell-kinds]', '64')
-        source.locator('#tools-chrome [data-spell="write"]').click()
-        expect(source.locator('#tools-chrome [data-spell-said]')).to_have_text(f'📜 {len(kept)}')
-        text = source.input_value('#tools-chrome [data-spell-text]')
-        assert ui.save_state(text, 64) == {'📜': kept, 'scope': 'myon-portfolio'}
+        kinds = source.locator('#tools-chrome [data-spell-kinds]')
+        box = source.locator('#tools-chrome [data-spell-text]')
+        write = source.locator('#tools-chrome [data-spell="write"]')
+        expect(kinds).to_have_value('64')
+        expect(kinds.locator('option')).to_have_text([
+            'ひらがな', 'ひらがな＋カタカナ', 'ひらがな＋カタカナ＋英字', 'all（＋漢字）'])
+        spells = {}
+        for mode in (64, 'kana', 128, 4096):
+            kinds.select_option(str(mode))
+            box.fill('')
+            write.click()
+            expect(box).not_to_have_value('')
+            expect(source.locator('#tools-chrome [data-spell-said]')).to_have_text(f'📜 {len(kept)}')
+            spells[mode] = box.input_value()
+            assert ui.save_state(spells[mode], mode) == {'📜': kept, 'scope': 'myon-portfolio'}
     finally:
         source.close()
 
@@ -712,7 +721,7 @@ def test_the_header_spell_carries_the_site_and_the_adventure(site, browser):
         recipient.goto(site[1] + '/tools/#world')
         recipient.wait_for_selector('#tools-chrome[data-js]')
         open_spell(recipient)
-        recipient.fill('#tools-chrome [data-spell-text]', text)
+        recipient.fill('#tools-chrome [data-spell-text]', spells[4096])
         with recipient.expect_navigation():
             recipient.locator('#tools-chrome [data-spell="cast"]').click()
         recipient.wait_for_selector('#tools-chrome[data-js]')
