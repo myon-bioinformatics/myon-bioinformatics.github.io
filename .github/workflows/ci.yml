@@ -139,7 +139,7 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         if: steps.plan.outputs.flow == 'true' || steps.plan.outputs.world == 'true'
         with:
-          node-version: "26"
+          node-version: "26.15.0"
       - name: Checkout NagoyAction for operations map
         if: steps.plan.outputs.flow == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -323,7 +323,7 @@ jobs:
         if: needs.static.outputs.flow == 'true'
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
-          node-version: '26'
+          node-version: '26.15.0'
       - name: Prepare the flow renderer builder
         if: needs.static.outputs.flow == 'true'
         run: npm ci --prefix .test-deps/makimono/tools/build/browser-modules --ignore-scripts
