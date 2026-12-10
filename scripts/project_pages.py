@@ -80,36 +80,6 @@ PUBLIC_SOURCE_FILES = (
     'vendor/xprobe-LICENSE',
 )
 
-# Share a bounded JUnit projection with the existing chat/MCP session, never the XML.
-REPORT_SHARE_JS = r"""
-const button = document.querySelector('[data-report-chat-share]');
-const status = document.querySelector('[data-report-chat-status]');
-button?.addEventListener('click', () => {
-  try {
-    const input = document.querySelector('[data-report-input]')?.value.trim();
-    const report = globalThis.pswbReport.junitReport(input, false);
-    const short = value => Array.from(String(value ?? '').replace(/[\x00-\x1f\x7f]/g, ' ')).slice(0, 120).join('');
-    const failures = report.failures.slice(0, 100).map(row => [short(row.class), short(row.name), row.kind]);
-    dispatchEvent(new CustomEvent('chat-share-test-report', {detail: {
-      counts: report.counts, failures, failure_count: report.failures.length
-    }}));
-    status.textContent = 'チャットを開いています。';
-  } catch {
-    status.textContent = '有効なJUnit XMLを貼り付けてください。共有していません。';
-  }
-});
-"""
-
-
-def report_page(ui) -> str:
-    """🧾 PySaiyanWeBoo's report: share only its bounded summary and open the existing chat for a question."""
-    page, copy = ui.component_document('report', document_title='🧾 テスト結果'), '<button class="ui-button" type="button" data-report-copy>Copy summary</button>'
-    if page.count(copy) != 1 or page.count('</main>') != 1:
-        raise ValueError('the test report has no single Copy summary button')
-    share = (' <button class="ui-button" type="button" data-report-chat-share>💬 不具合を相談</button>'
-             '<span role="status" data-report-chat-status>集計と先頭100件の失敗名のみ。原文は共有しません。</span>')
-    page = page.replace(copy, copy + share, 1)
-    return page.replace('</main>', '</main>' + ui.module_script(REPORT_SHARE_JS), 1)
 @functools.lru_cache(maxsize=None)
 def _world() -> ModuleType:
     """🌍 scripts/world.py (the world engine and its specs), loaded once."""
@@ -240,25 +210,35 @@ def tools_words() -> dict[str, list[str]]:
     return {**opens, **{ja: row for card in _front_module().PORTAL for ja, row in card.get('words', {}).items()}}
 
 
-@functools.lru_cache(maxsize=None)
-def front_doors(samples: frozenset = frozenset()) -> tuple[dict, ...]:
+def front_doors(document: str | None = None, *, samples: frozenset = frozenset()) -> tuple[dict, ...]:
     """🚪 Every page one step from the front page, read from the front page itself (PySaiyanWeBoo's ``page_doors``): a link added to
     it (a card, a card's link, a project, a note) is a row of 🚪, named by the headings above it (🧰 Tools › 🪐 仮想・拡張エリア ›
     🗼 パラレル東京). Nothing is listed for 🚪 anywhere else."""
     import pysaiyanweboo as ui
-    return tuple(ui.page_doors(_front_module().document(ROOT, samples=samples)))
+    if document is None:
+        document = _front_module().document(ROOT, samples=samples)
+    return tuple(ui.page_doors(document))
 
 
-def tools_site(prefix: str = '../', tools: dict | None = None, *, home: bool = True, samples: frozenset = frozenset()) -> dict:
+def _front_snapshot(root: Path, samples: frozenset):
+    """Render the front once per build and extract navigation from those exact bytes."""
+    document = _front_module().document(root, samples=samples)
+    return document, front_doors(document)
+
+
+def tools_site(prefix: str = '../', tools: dict | None = None, *, home: bool = True, samples: frozenset = frozenset(),
+               doors: tuple[dict, ...] | None = None) -> dict:
     """🧰 What this site says of itself to PySaiyanWeBoo's ``add_site_chrome`` (its ``site``), for a page ``prefix`` below the root:
     🏠 back to the cards (``home=False``: the front page itself), ``tools``, the emoji the page adds (``{'🔗': {'label': …, 'links': […]}}``),
     the cards' titles after what the page says of itself on the board, the cards' names in 🌐's languages (``tools_words``), 🚪 every
     page one step from the front page (``front_doors``, with ``samples``, what was recorded for it) and, after the pull-down, 🐦 the X
     account. ☰ is each page's own."""
+    if doors is None:
+        doors = front_doors(samples=frozenset(samples))
     return {'home': prefix + 'index.html#tools' if home else False, 'tools': tools or {},
             'items': [{'text': card['title']} for card in _front_module().PORTAL], 'words': tools_words(),
             'door': [{'emoji': '🏠', 'label': 'Tools', 'href': prefix + 'index.html#tools'},         # 🌐 the names are the chrome's words (data-words)
-                     *({**door, 'href': prefix + door['href'][2:] if door['href'].startswith('./') else door['href']} for door in front_doors(frozenset(samples)))],
+                     *({**door, 'href': prefix + door['href'][2:] if door['href'].startswith('./') else door['href']} for door in doors)],
             'foot': [{'emoji': '🐦', 'label': f'X (Twitter) @{X_URL.rpartition("/")[2]}', 'href': X_URL}],
             'spell': {'scope': 'myon-portfolio', 'keys': spell_keys()}}
 
@@ -314,7 +294,7 @@ def add_skip_link(page: str) -> str:
 
 
 def add_site_chrome(page: str, path: str, tools: dict | None = None, *, title: str = 'TOOLS', home: bool = True, views: dict | None = None,
-                    samples: frozenset = frozenset()) -> str:
+                    samples: frozenset = frozenset(), doors: tuple[dict, ...] | None = None) -> str:
     """🧰 The parts both pages of the site share (``index.html``, ``tools/index.html``: ``path``): PySaiyanWeBoo's ``add_site_chrome``,
     the one the repositories' guides carry, told what this site is (``tools_site``): 📟 the board (what the page says of itself, then
     the cards), 🫧, 🏠 ⭐ ⚙️, ☰ ⋯, and 🚪 every page one step from the front page, 🐦 X and 📦 at the foot. What a page asks of the header it declares itself
@@ -322,17 +302,18 @@ def add_site_chrome(page: str, path: str, tools: dict | None = None, *, title: s
     ⌨️ ``add_skip_link`` puts the keyboard's way past the header first."""
     import pysaiyanweboo as ui
     prefix = '../' * path.count('/') or './'
-    return add_skip_link(ui.add_site_chrome(page, [], title=title, site=tools_site(prefix, tools, home=home, samples=samples), views=views))
+    return add_skip_link(ui.add_site_chrome(page, [], title=title, site=tools_site(prefix, tools, home=home, samples=samples, doors=doors), views=views))
 
 
-def render_front(root: Path = ROOT, samples=frozenset()) -> dict[str, bytes]:
+def render_front(root: Path = ROOT, samples=frozenset(), *, snapshot: tuple[str, tuple[dict, ...]] | None = None) -> dict[str, bytes]:
     """The portfolio's own front page (scripts/front_page.py), built from profile.json, api/repos.json and projects.json, with the
     site's shared header, side and foot (``add_site_chrome``: the board reads the page's description, ☰ lists its sections).
 
     It is not in the lock: api/repos.json is refreshed by a workflow, and the page must follow it without a lock refresh."""
     import pysaiyanweboo as ui
     front = _front_module()
-    page = add_site_chrome(front.document(root, samples=samples), 'index.html', {**front.LINKS, **chat_tool()}, title='MYON', home=False, samples=samples)
+    document, doors = _front_snapshot(root, samples) if snapshot is None else snapshot
+    page = add_site_chrome(document, 'index.html', {**front.LINKS, **chat_tool()}, title='MYON', home=False, doors=doors)
     return {'index.html': ui.stamp_page_size(chat_script(ui, page, 'index.html')).encode('utf-8')}   # 💬 the same chat as the screen's, from the root
 
 
@@ -357,7 +338,8 @@ def maps_panel(ui) -> str:
 
 def gif_panel(ui) -> str:
     """🎞 PySaiyanWeBoo's GIF maker."""
-    return ui.gif_maker_document(filename='gif-kobo.gif', css=ui.bundled_css())
+    return ui.gif_maker_document(filename='gif-kobo.gif', css=ui.bundled_css(),      # 📂 💾 its file inputs and its save are the header's here
+                                 intro='📂 で画像を選ぶ → ▶ つくる → 💾 で保存。端末の中だけで作り、画像はどこにも送らず、残しもしない。')
 
 
 # ⚛️ The molecule viewer: atoms are 3Dmol's (MAKIMONO's builder puts the pinned 3dmol.mjs in tools/vendor/ at deploy), the
@@ -385,6 +367,14 @@ let bin = null, kind = null, kinds = [];
 const colors = Object.fromEntries(input.labels.filter(row => row[2]).map(([key, , color]) => [key, color]));
 const overlay = Object.keys(colors);
 const labelNames = Object.fromEntries(input.labels.map(([key, name]) => [key, name]));
+const ensureRoom = async () => {
+  if (!room) {
+    const {pythonRoom} = await import(input.modules + "/js/async-task.js");
+    room ??= pythonRoom({runtime: input.pyodide, sources: input.sources, module: "makimono_pyodide"});
+  }
+  await room.boot();
+  return room;
+};
 const invoke = async (module, name, args, kwargs = {}) =>
   JSON.parse(await room.call("invoke_json", [module, name, JSON.stringify({args, kwargs})]));
 const say = text => { status.textContent = text; };
@@ -480,10 +470,8 @@ const renderDeposited = report => {
     return li;
   });
   list.replaceChildren(...entries);
-  const types = Object.entries(report.record_counts).map(([kind, count]) => `${kind}: ${count}`).join(" · ");
-  $("deposited-count").textContent = entries.length
-    ? `原本の登録接続注釈 ${entries.length} 件（全件・省略なし） · ${types}`
-    : "原本に接続注釈の記録なし（結合が存在しないという意味ではありません）";
+  $("deposited-count").textContent = `登録された接続注釈（全文） · ${entries.length} 件`;
+  $("deposited").hidden = false;
 };
 const atomDescription = atom => `モデル ${atom.model} / ${atom.chain || "–"}鎖 ${atom.residue}${atom.residue_id} / ${atom.element} ${atom.name}${atom.altloc ? " (" + atom.altloc + ")" : ""} #${atom.id} · (${[atom.x, atom.y, atom.z].join(", ")}) Å`;
 const renderRelationships = pairs => {
@@ -576,7 +564,9 @@ async function show(text, format, name, pdbId = null) {
   say(`⚛️ ${name} · ${atoms.length} 原子 · 🧬 ${new Set(atoms.map(a => a.chain)).size} 鎖`);
   shown = {text, format, name, pdbId};
   recordSource(name, pdbId);
-  $("deposited-count").textContent = "📏 計測後、原本内の接続注釈を表示します";
+  $("deposited").hidden = true;
+  $("deposited").open = false;
+  $("deposited-count").textContent = "登録された接続注釈（全文）";
   $("deposited-list").replaceChildren();
   links = [];
   glow = [];
@@ -597,6 +587,21 @@ async function show(text, format, name, pdbId = null) {
   $("relationships").open = false;
   $("measure").disabled = !input.measured.includes(format);
   tell(input.measured.includes(format) ? "📏 で SSIS が距離を数える（🐍 初回は Python を読み込む）" : "📏 SSIS の計測は PDB / mmCIF");
+  if (input.measured.includes(format)) {
+    const mine = shown;
+    ensureRoom()
+      .then(() => invoke("ssislib.structure_tools", "structure_connections", [mine.text], {format: mine.format}))
+      .then(annotations => {
+        if (shown !== mine) return;
+        mine.connectionsSha256 = annotations.source_sha256;
+        renderDeposited(annotations);
+      })
+      .catch(error => {
+        if (shown !== mine) return;
+        $("deposited-count").textContent = `登録された接続注釈（全文） · ⚠️ ${error && error.message || error}`;
+        $("deposited").hidden = false;
+      });
+  }
 }
 const guarded = task => task().catch(error => say("⚠️ " + (error && error.message || error)));
 $("file").addEventListener("change", () => guarded(async () => {
@@ -619,18 +624,15 @@ $("measure").addEventListener("click", () => {
   $("measure").disabled = true;
   tell("⏳ 🐍 Python（Pyodide）と SSIS を準備中…");
   (async () => {
-    const {pythonRoom} = await import(input.modules + "/js/async-task.js");
-    room ??= pythonRoom({runtime: input.pyodide, sources: input.sources, module: "makimono_pyodide"});
-    await room.boot();
+    await ensureRoom();
     if (shown !== mine) return;
     tell("⏳ 📏 " + mine.name);
-    const {composition: source, geometry: report, connections: annotations} =
+    const {composition: source, geometry: report} =
       await invoke("ssislib.structure_tools", "structure_analysis", [mine.text],
-                   {format: mine.format, distance_bin: 0.1, labels: overlay, top: 300, include_connections: true});
+                   {format: mine.format, distance_bin: 0.1, labels: overlay, top: 300});
     if (shown !== mine) return;
-    if (annotations.source_sha256 !== source.source_sha256)
+    if (mine.connectionsSha256 && mine.connectionsSha256 !== source.source_sha256)
       throw Error("原本SHA-256が一致しません");
-    renderDeposited(annotations);
     $("source-elements").textContent = `SSIS 原本 · ${source.atom_count} 原子（全モデル・代替位置を含む）: ` +
       Object.entries(source.element_counts).map(([symbol, count]) =>
         `${symbol.length === 2 ? symbol[0] + symbol[1].toLowerCase() : symbol} ${count}（${(100 * count / source.atom_count).toFixed(2)}%）`).join(" · ");
@@ -745,11 +747,10 @@ def molecule_panel(ui) -> dict[str, str]:
             '<section aria-label="公式原本の出典"><h2>📖 原本と公式情報</h2>'
             '<p id="molecule-official-source" role="status">原本未選択</p>'
             '<nav id="molecule-official-links" aria-label="RCSB公式情報"></nav>'
-            '<h3>登録された接続注釈（全文）</h3>'
-            '<p id="molecule-deposited-count" role="status">📏 計測後、原本内の接続注釈を表示します</p>'
-            '<ol id="molecule-deposited-list" aria-label="原本の接続注釈全件"></ol>'
+            '<details id="molecule-deposited" hidden><summary id="molecule-deposited-count">登録された接続注釈（全文）</summary>'
             '<p class="ui-muted">注釈は原本に記録された値をSSISが転記します。原本にない結合は補完せず、'
-            '登録された接続種別も実験による結合の確定を意味しません。</p>'
+            '記録がなくても結合の不在を意味せず、登録された接続種別も実験による結合の確定を意味しません。</p>'
+            '<ol id="molecule-deposited-list" aria-label="原本の接続注釈全件"></ol></details>'
             '<p class="ui-muted">RCSBの公式記録と、SSISが座標から計算した候補は別情報です。'
             'ローカルファイルの公式登録や結合種は推定しません。</p></section>'
             '<section aria-label="📏 計測（SSIS · DRAgoWing）"><p id="molecule-measured" class="ui-muted" role="status"></p>'
@@ -903,13 +904,10 @@ def record_samples(output: Path, pages: dict[str, str | list[str]], *, viewport=
     return lines
 
 
-# ── 🌊 流れの実験室: every FFSS scene as it moves (FFSS's demo GIFs) and every DRAgoWing figure from the same records ──
+# ── 🌊 流れの実験室: FFSS circuits and DRAgoWing figures; FFSS owns its demo gallery ──
 FLOW = 'media/flow/'                     # recorded at deploy time (pages.yml), with receipt.json; not kept in git
 FLOW_REPOSITORIES = {'ffss': 'myon-bioinformatics/FluidFullSpeedSimulation', 'dragowing': 'myon-bioinformatics/DRAgoWing', 'onto': 'myon-bioinformatics/ONTO'}
 FLOW_EXPERIMENTS = ('E30', 'E31', 'E32')
-# 📊 which DRAgoWing figure sits with which FFSS scene; a figure not named here still shows, after the scenes
-FLOW_FIGURES = {'circulation': ('blood-flow',), 'coal-power': ('energy-coal',), 'combined-cycle': ('energy-gtcc',),
-                'heat-pump': ('balance-point',), 'hrsg-loop': ('pinch-tq',), 'startup': ('startup',), 'metal': ('rate-window',)}
 
 
 def flow_python_sources(ffss: Path, dragowing: Path) -> dict[str, str]:
@@ -965,9 +963,12 @@ def wave_python_sources(dragowing: Path, root: Path = ROOT) -> tuple[dict[str, s
 
 
 def collect_flow(output: Path, ffss: Path, dragowing: Path, commits: dict[str, str], onto: Path | None = None) -> dict:
-    """Run FFSS's experiments and every demo in ``ffss`` and DRAgoWing's figures from those same records in ``dragowing``
-    (both ``python -S``, standard library only), copy each GIF and SVG to ``output/media/flow/`` and write the receipt
-    (commits, the demos as FFSS lists them in demos.json, and the figures made) there; returns the receipt."""
+    """Record the circuits, Python sources and DRAgoWing figures needed here.
+
+    FFSS owns the complete demo GIF gallery in its README; never regenerate or
+    copy it into Portfolio. Static DRAgoWing figures remain visible until their
+    provider has a verified published gallery.
+    """
     folder = Path(output) / FLOW
     folder.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory() as tmp:
@@ -976,15 +977,7 @@ def collect_flow(output: Path, ffss: Path, dragowing: Path, commits: dict[str, s
         for experiment in FLOW_EXPERIMENTS:
             run(ffss, 'fluidfullspeedsimulation.py', 'run', experiment, '--jsonl', str(tmp / f'{experiment}.jsonl'))
         (tmp / 'records.jsonl').write_bytes(b''.join((tmp / f'{e}.jsonl').read_bytes() for e in FLOW_EXPERIMENTS))
-        run(ffss, 'fluidfullspeedsimulation.py', 'demos', '--out-dir', str(tmp / 'demos'))      # 🎞 all of them, none picked
         run(dragowing, 'dragowing.py', '--ffss', str(tmp / 'records.jsonl'), '--out', str(tmp / 'figures'))
-        listed = json.loads((tmp / 'demos' / 'demos.json').read_text(encoding='utf-8'))['demos']
-        demos = []
-        for demo in listed:
-            gif = tmp / 'demos' / demo['file']
-            if gif.is_file():
-                shutil.copyfile(gif, folder / f"{demo['id']}.gif")
-                demos.append({key: demo[key] for key in ('id', 'icon', 'scene', 'fluid')})
         figures = []
         for svg in sorted((tmp / 'figures' / 'svg').glob('F*_*.svg')):
             shutil.copyfile(svg, folder / svg.name)
@@ -1004,7 +997,7 @@ def collect_flow(output: Path, ffss: Path, dragowing: Path, commits: dict[str, s
         registry = onto / 'examples/variables.ttl'       # 🎚 ONTO's registered variables as they are, then a circuit that names ε
         if registry.is_file():
             presets.append({'label': '🎚 ONTO ε の弁', 'ttl': registry.read_text(encoding='utf-8') + FLOW_EPSILON})
-    receipt = {'schema': 'flow-lab/3', 'commits': commits, 'demos': demos, 'figures': figures,
+    receipt = {'schema': 'flow-lab/4', 'commits': commits, 'figures': figures,
                'presets': presets, 'python': sorted(python)}
     (folder / 'receipt.json').write_text(json.dumps(receipt, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
     return receipt
@@ -1020,11 +1013,9 @@ def record_flow(output: Path, remote: str = 'https://github.com/', *, root: Path
         dirs[key], commits[key] = _recording_checkout(root / CHECKOUTS / 'flow' / repository.split('/')[1], repository, remote)
     receipt = collect_flow(output, dirs['ffss'], dirs['dragowing'], commits, dirs['onto'])
     return [f"🌊 FFSS @ {commits['ffss'][:7]} · 📊 DRAgoWing @ {commits['dragowing'][:7]} · 📋 ONTO @ {commits['onto'][:7]}",
-            f"🎞 {len(receipt['demos'])} 場面: " + ' '.join(f"{d['icon']}{d['id']}" for d in receipt['demos']),
             f"📊 {len(receipt['figures'])} 図: " + ' '.join(receipt['figures'])]
 
 
-FLOW_MARKDOWN = 'tools/flow/records.md'
 FLOW_PYTHON = 'python.json'           # 🐍 media/flow/: the lab's Python (flow_lab.py beside FFSS's engine and DRAgoWing), at deploy time
 FLOW_RENDERER = './vendor/plotly.min.mjs'
 FLOW_RENDERER_OPTIONS = {
@@ -1077,56 +1068,26 @@ ONTO から取り込めるのは名前付き IRI を使った FFSS 対応の Tur
 """   # 🏛️ the desk itself is PySaiyanWeBoo's pylab (component_parts in render_flow); these are the lab's own words below it
 
 
-def flow_markdown(demos: list[dict], figures: list[str]) -> str:
-    """One record of all displayed media, in FFSS order, with unmatched figures last."""
-    def label(value: str) -> str:
-        return str(value).replace('\n', ' ').replace('[', '（').replace(']', '）').replace('<', '＜').replace('>', '＞')
-
-    named = {name.split('_', 1)[-1]: name for name in figures}
-    lines = ['# 流れの実験記録']
-    used = set()
-
-    def figure(name):
-        return f'![📊 DRAgoWing {label(name)}](../../{FLOW}{name}.svg)'
-
-    for demo in demos:
-        name, scene = demo['id'], demo['scene']
-        fluid = '' if demo['fluid'] == 'water' else f" · {demo['fluid']}"
-        title = label(f"{demo['icon']} {name} {scene}{fluid}")
-        lines += [f'## {title}', f'![🌊 FFSS {label(name)}: {label(scene)}](../../{FLOW}{name}.gif)']
-        for key in FLOW_FIGURES.get(scene, ()):
-            if key in named:
-                used.add(named[key])
-                lines.append(figure(named[key]))
-    remaining = [name for name in figures if name not in used]
-    if remaining:
-        lines += ['## 📊 ほかの図', *map(figure, remaining)]
-    if not demos and not figures:
-        lines.append('⏸ このビルドでは記録していない')
-    return '\n\n'.join(lines) + '\n'
-
-
 def render_flow(ui, output: Path | None = None) -> dict[str, bytes]:
-    """Render the lab and a Markdown-derived archive from the same published flow receipt."""
-    import markdown as md_market
-
+    """Render the interactive lab and remaining static figures from its receipt."""
     path = Path(output) / FLOW / 'receipt.json' if output else None
     receipt = json.loads(path.read_text(encoding='utf-8')) if path and path.is_file() else {}
-    commits, demos, figures = receipt.get('commits', {}), receipt.get('demos', []), receipt.get('figures', [])
+    commits, figures = receipt.get('commits', {}), receipt.get('figures', [])
     link = lambda key: (f"https://github.com/{FLOW_REPOSITORIES[key]}/tree/{commits[key]}"
                         if key in commits else f"https://github.com/{FLOW_REPOSITORIES[key]}")
+    ffss_readme = f"https://github.com/{FLOW_REPOSITORIES['ffss']}/blob/{commits.get('ffss', 'main')}/README.md"
     blocks = [{'type': 'text', 'text': '💧 水・🪙 金・💴 通貨・🍜 そうめん・🧠 概念、FFSS の 🏛️ 検証済みの回路を、同じ槽と管で流します。'},
               {'type': 'text', 'text': 'FLOW_RIG_SLOT'},
-              {'type': 'kv', 'rows': [['🌊', f"FFSS {commits.get('ffss', '—')[:7]} · 🎞 {len(demos)} 場面"],
+              {'type': 'kv', 'rows': [['🌊', f"FFSS {commits.get('ffss', '—')[:7]}"],
                                       ['📊', f"DRAgoWing {commits.get('dragowing', '—')[:7]} · {len(figures)} 図"]]},
-              {'type': 'links', 'items': [{'label': '📜 実験記録を見る', 'href': '#records'},
-                                          {'label': 'Markdown原本', 'href': './' + FLOW_MARKDOWN.removeprefix('tools/')},
-                                          {'label': '🌊 FFSS', 'href': link('ffss')},
+              {'type': 'links', 'items': [{'label': '🎞 FFSS の全デモ・実験説明（README）', 'href': ffss_readme},
                                           {'label': '📊 DRAgoWing', 'href': link('dragowing')},
                                           {'label': '📋 ONTO', 'href': link('onto')}]}]
-    if not demos and not figures:
+    if not receipt.get('python'):
         blocks.append({'type': 'text', 'text': '⏸ このビルドでは記録していない'})
-    blocks.append({'type': 'section', 'title': '📜 実験記録', 'blocks': [{'type': 'text', 'text': 'FLOW_RECORDS_SLOT'}]})   # #records, one page
+    if figures:
+        blocks.append({'type': 'section', 'title': '📊 DRAgoWing の静止図', 'blocks': [
+            {'type': 'image', 'src': f'../{FLOW}{name}.svg', 'alt': f'📊 DRAgoWing {name}'} for name in figures]})
     page = ui.page_document({'schema': 'pswb-page/1', 'title': '🌊 流れの実験室', 'blocks': blocks}, module_base=shipped_modules())
     slot = '<p>FLOW_RIG_SLOT</p>'
     if page.count(slot) != 1:
@@ -1144,15 +1105,10 @@ def render_flow(ui, output: Path | None = None) -> dict[str, bytes]:
            f'{desk["html"]}{FLOW_NOTES}</section>' + ui.module_script(desk['js']))
     page = page.replace(slot, lab, 1).replace('</head>', f'<style>{desk["css"]}</style></head>', 1)
 
-    records = flow_markdown(demos, figures)   # 📜 the same page, below the rig: its pictures load only when scrolled to
-    slot = '<p>FLOW_RECORDS_SLOT</p>'
-    if page.count(slot) != 1:
-        raise ValueError('flow records placeholder missing')
-    archive = md_market.markdown_to_html(records).replace('<img src="../../media/flow/', '<img loading="lazy" src="../media/flow/')   # 📜 from tools/
-    page = page.replace(slot, f'<div id="records">{archive}</div>', 1)
-    page = page.replace('</head>', '<style>#records img{max-width:100%;height:auto}</style></head>', 1)
-    return {'tools/#flow': page.encode('utf-8'),   # 🧰 a #panel of the one screen (render_shell), built for tools/
-            FLOW_MARKDOWN: records.encode('utf-8')}
+    if figures:
+        page = page.replace('<img src="../media/flow/', '<img loading="lazy" src="../media/flow/')
+        page = page.replace('</head>', '<style>.ui-page img{max-width:100%;height:auto}</style></head>', 1)
+    return {'tools/#flow': page.encode('utf-8')}
 
 
 # ── 🧠 リポジトリ地図: who copies what from whom, read from each repository's own vendor.lock.json (and Aoi's subtrees) ──
@@ -1605,19 +1561,38 @@ const opened = () => { if (talk.open) boot().catch(() => {}); };
 document.addEventListener("ui-chrome-chat", opened);
 const inbox = () => { if (ready) for (const text of (globalThis.chatInbox ??= []).splice(0)) chat.say(text); };   // Other panels may hand a message to the shared chat.
 addEventListener("chat-inbox", () => { talk.open = true; opened(); inbox(); });
-addEventListener("chat-share-test-report", async event => {
-  talk.open = true;
-  const note = document.querySelector('[data-report-chat-status]');
+// The chat owns report consultation. Its lazily mounted PSWB reader stays local.
+document.addEventListener("click", async event => {
+  const button = event.target.closest('[data-report-chat-share]');
+  if (!button || button.disabled) return;
+  const panel = button.closest('[data-ui-report]');
+  const note = panel.querySelector('[data-report-chat-status]');
+  let payload;
   try {
-    if (!await python("attach_test_report", [JSON.stringify(event.detail)])) throw new Error("Invalid report");
-    if (note) note.textContent = "集計と失敗名をチャットに共有しました。質問を編集して送信できます。";
+    const input = panel.querySelector('[data-report-input]').value.trim();
+    const report = globalThis.pswbReport.junitReport(input, false);
+    const short = value => Array.from(String(value ?? '').replace(/[\x00-\x1f\x7f]/g, ' ')).slice(0, 120).join('');
+    payload = {counts: report.counts, failures: report.failures.slice(0, 100)
+      .map(row => [short(row.class), short(row.name), row.kind]), failure_count: report.failures.length};
+  } catch {
+    note.textContent = '有効なJUnit XMLを貼り付けてください。共有していません。';
+    return;
+  }
+  button.disabled = true;
+  talk.open = true;
+  note.textContent = "チャットを開いています。";
+  try {
+    if (!await python("attach_test_report", [JSON.stringify(payload)])) throw new Error("Invalid report");
+    note.textContent = "集計と失敗名をチャットに共有しました。質問を編集して送信できます。";
     await chat.say("/test-results");
     if (!box.value.trim()) box.value = "/ask このテスト結果の不具合がわかる？";
     box.focus();
   } catch {
-    if (note) note.textContent = "チャットに共有できませんでした。";
+    note.textContent = "チャットに共有できませんでした。";
+  } finally {
+    button.disabled = false;
   }
-});   // … the chat opens beside that panel, and takes it when 🐍 is in
+});
 // 📇 #chat, the index of what it answers, opens the chat beside it; each step there can be sent as it is. 🧯 #chat?triage: ready for a paste.
 const index = (view) => { talk.open = true;
   for (const step of view.querySelectorAll(".ui-step")) { if (step.querySelector("[data-chat-say]")) continue;
@@ -1709,8 +1684,7 @@ def chat_books() -> list[dict]:
 
 
 def chat_document(ui) -> str:
-    """💬 The chat page: 💬 the conversation (Pyodide runs chat.py in the page) and 📇 the index of what it answers."""
-    chat = _chat()
+    """💬 One chat view: conversation, test report consultation and command index."""
     page = ui.page_document({'schema': 'pswb-page/1', 'title': '💬 横断チャット', 'description':
                              'markdown.py・ascii_artist・cli_args・TalkCompress・MAKIMONO・OnTautoLogy・OLNM・Err-o-RoadRunner をページの中の Python で。'
                              '公開リポジトリの JSON / JSONL を索引から検索できる。🔌 /mcp はページの中の MCP サーバー（Wikipedia・PokéAPI・oEmbed・Wikidata・UniProt・GitHub・索引・台帳）、'
@@ -1718,18 +1692,30 @@ def chat_document(ui) -> str:
                              '送った文はどこにも送らない（/show は GitHub の raw を、/ask はモデルを読むだけ。🔌 API の道具だけは、その引数をその API へ）。',
                              'blocks': [{'type': 'text', 'text': _CHAT_SLOT},
                                         {'type': 'runbook', 'id': 'chat-index', 'choice': '📇 道具', 'books': chat_books()}]}, module_base=shipped_modules())
+    report = ui.component_parts('report', module_base=shipped_modules())
+    copy = '<button class="ui-button" type="button" data-report-copy>Copy summary</button>'
+    status = '<p class="ui-report-status ui-muted" role="status" aria-live="polite" data-report-status>'
+    if any(report['html'].count(part) != 1 for part in (copy, status)):
+        raise ValueError('the shared report must have a single copy button and status')
+    share = ' <button class="ui-button" type="button" data-report-chat-share>💬 不具合を相談</button>'
+    note = ('<p class="ui-report-status ui-muted" role="status" aria-live="polite" data-report-chat-status>'
+            '集計と先頭100件の失敗名のみ。原文は共有しません。</p>')
+    report_html = report['html'].replace(copy, copy + share, 1).replace(status, note + status, 1)
     body = ('<p><a class="ui-button" href="#tools-chat">💬 チャットを開く</a>（ヘッダーの 💬。どの道具の横でも開いたまま使える）</p>'
+            '<details data-chat-report><summary>🧾 テスト結果を取り込む（JUnit XML）</summary>'
+            + report_html + '</details>'
             '<noscript><p>⏸ このチャットは JavaScript と Pyodide で動く。📇 索引のコマンドは scripts/chat.py でも試せる。</p></noscript>')
     slot = f'<p>{_CHAT_SLOT}</p>'
     if page.count(slot) != 1:
         raise ValueError('chat page has no single slot')
-    return page.replace(slot, body, 1).replace('</head>', f'<style>{CHAT_CSS}</style></head>', 1)
+    page = page.replace(slot, body, 1).replace('</head>', f'<style>{CHAT_CSS}</style></head>', 1)
+    return ui.add_part(page, {'css': report['css'], 'js': report['js']})
 
 
 def chat_tool() -> dict:
     """💬 The chat among the screen's emoji (``add_site_chrome``'s ``tools``): PySaiyanWeBoo's chrome holds the conversation, and it stays
     open beside whichever tool is in view. Three chips: what it answers, 📍 what the tool beside it is, and 🤖 asking in plain words;
-    📇 the index sends the rest."""
+    📇 the index sends the rest. Keep this chat page-local, including attached test summaries."""
     commands = _chat().COMMANDS
     return {'💬': {'label': '横断チャット', 'label_en': 'Chat', 'slot': 'side', 'chat': {
         'placeholder': '/help · /flow a > b · onto', 'ready': False, 'status': '💤 🐍 開くと Python（Pyodide）を読み込む',
@@ -2121,7 +2107,77 @@ def _ironmate_frame_csp(page: str) -> str:
                   lambda match: f"{match[0]} {asset_origin}", page)
 
 
-def render_shell(ui, panels: dict[str, tuple[bytes | None, str | None]], samples: frozenset = frozenset()) -> bytes:
+# 💾 What a tool also leaves as a file (its card's ``saves``): rows of the header's 💾 while that tool shows. PySaiyanWeBoo hands a pressed
+# row what the tool shows, read into blocks (``ui-chrome-action``: key, title, saved, blocks). 📃 TXT and 🧮 CSV are those blocks as
+# plain text and as their tables; a tool that offers a CSV of its own (🌡️ heatmap.csv) is that table. 📄 Word and 📊 Excel are
+# Ironmate's to write (``ironlib.page_ooxml.page_file``, vendored), asked in MAKIMONO's Pyodide room, which starts on the first such save.
+SAVES = {'txt': '📃 TXT', 'docx': '📄 Word', 'csv': '🧮 CSV', 'xlsx': '📊 Excel'}
+SAVE_SOURCES = 'tools/save/python.json'   # 🐍 save_sources(): fetched when the room starts
+SAVE_JS = r"""import {pythonRoom} from "./vendor/pswb/js/async-task.js";
+const cfg = JSON.parse(document.querySelector("#save-config").textContent);
+const said = text => { const out = document.querySelector(".ui-chrome [data-save-said]"), menu = out?.closest("details");
+  if (out) { out.textContent = text; menu.open = true; } };   // 💾 stays open on what happened: a room takes a moment to start
+const named = (title, kind) => ((title || "").replace(/[\\/:*?"<>|\u0000-\u001f\s]+/g, " ").trim().slice(0, 80).trim() || "page") + "." + kind;
+const keep = (name, blob) => { const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000); said("💾 " + name); };
+const text = blocks => blocks.map(b => b.kind === "table" ? b.rows.map(row => row.join("\t")).join("\n") : b.kind === "rule" ? "――――"
+  : b.kind === "item" ? "  ".repeat(b.depth) + b.mark + " " + b.text : b.text).join("\n\n") + "\n";
+const cell = value => /[",\r\n]/.test(value) ? '"' + value.replaceAll('"', '""') + '"' : value;
+const sheet = rows => rows.map(row => row.map(cell).join(",")).join("\r\n") + "\r\n";
+const rowsOf = csv => { const rows = [[""]]; let quoted = false;                     // RFC 4180, as a spreadsheet writes it
+  for (let i = 0; i < csv.length; i++) { const c = csv[i], row = rows[rows.length - 1];
+    if (quoted) { if (c !== '"') row[row.length - 1] += c; else if (csv[i + 1] === '"') { row[row.length - 1] += '"'; i++; } else quoted = false; }
+    else if (c === '"') quoted = true; else if (c === ",") row.push(""); else if (c === "\n") rows.push([""]); else if (c !== "\r") row[row.length - 1] += c; }
+  if (rows[rows.length - 1].join("") === "") rows.pop(); return rows; };
+let room;
+const office = async (kind, blocks, title, saved) => {                               // 🐍 Ironmate writes Office XML; nothing here does
+  room ??= pythonRoom({runtime: cfg.pyodide, sources: new URL(cfg.sources, location.href).href, module: "makimono_pyodide"});
+  if (!room.ready) { said("⏳ 🐍"); await room.boot(); }
+  const made = JSON.parse(await room.call("invoke_json", ["ironlib.page_ooxml", "page_file", JSON.stringify({args: [kind, blocks, title, saved]})]));
+  return new Blob([Uint8Array.from(atob(made.base64), c => c.charCodeAt(0))], {type: made.type}); };
+async function answer(event) {
+  const d = event.detail || {}, scope = event.target, frame = scope.defaultView?.frameElement;
+  const view = (frame || scope).closest?.("[data-ui-view]")?.id;
+  if (!cfg.saves[view]?.includes(d.key) || !Array.isArray(d.blocks)) return;         // only a row this screen gave that tool
+  const name = named(document.querySelector("#" + CSS.escape(view))?.dataset.title?.replace(/^\S+\s+/, "") || d.title, d.key);
+  try {
+    const own = scope.querySelector('a[download$=".csv"][href]');                    // 🧮 a tool's own CSV is its table
+    const table = "csv,xlsx".includes(d.key) && own ? await (await (scope.defaultView || window).fetch(own.href)).text() : null;
+    if (d.key === "txt") keep(name, new Blob([text(d.blocks)], {type: "text/plain;charset=utf-8"}));
+    else if (d.key === "csv") keep(name, new Blob([table ?? d.blocks.filter(b => b.kind === "table").map(b => sheet(b.rows)).join("\r\n")], {type: "text/csv;charset=utf-8"}));
+    else keep(name, await office(d.key, table === null ? d.blocks : [{kind: "table", rows: rowsOf(table)}], name.slice(0, -d.key.length - 1), d.saved));
+  } catch (error) { said("⚠️ " + String(error?.message ?? error).trim().split("\n").pop()); }
+}
+const heard = new WeakSet(), hear = target => { if (target && !heard.has(target)) { heard.add(target); target.addEventListener("ui-chrome-action", answer); } };
+hear(document);                                                                      // a view on the screen: its event comes up to here
+const framed = frame => { try { hear(frame.contentDocument); } catch {} };           // a framed view hears its own: listen inside it
+document.querySelectorAll("iframe.ui-view-frame").forEach(framed);
+document.addEventListener("load", event => { if (event.target.matches?.("iframe.ui-view-frame")) framed(event.target); }, true);
+"""
+
+
+def save_sources(root: Path = ROOT) -> dict[str, str]:
+    """🐍 What the 💾 room loads (``tools/save/python.json``): MAKIMONO's room module and Ironmate's page writer with the workbook
+    writer it calls, each as vendored. The slide writer is not here: no tool of this screen saves a deck through it."""
+    from importlib.resources import files
+    return {'makimono_pyodide.py': files('pswlib').joinpath('makimono_pyodide.py').read_text(encoding='utf-8'),
+            **{f'ironlib/{name}.py': (root / 'vendor/ironlib' / f'{name}.py').read_text(encoding='utf-8')
+               for name in ('page_ooxml', 'xlsx_ooxml', 'xlsx_spec', 'xml_structure')}}
+
+
+def save_rows(ui, documents: dict[str, str]) -> tuple[dict[str, str], dict[str, list[str]]]:
+    """💾 ``documents`` (view → its document) with each tool's ``saves`` declared as rows of 💾 (what the screen's header reads; a view's
+    own declaration is kept), and view → the keys this screen answers. A tool that is not on the screen (⏸) declares nothing."""
+    saves = {tool['id']: list(tool['saves']) for tool in _front_module().portal_tools() if tool.get('saves') and tool['id'] in documents}
+    for view, keys in saves.items():
+        own = ui.chrome_rows_of(documents[view])
+        rows = [{'label': SAVES[key], 'key': key} for key in keys if key not in {row.get('key') for row in own.get('save', [])}]
+        documents = {**documents, view: ui.chrome_rows_script({**own, 'save': [*own.get('save', []), *rows]})}
+    return documents, saves
+
+
+def render_shell(ui, panels: dict[str, tuple[bytes | None, str | None]], samples: frozenset = frozenset(), *,
+                 doors: tuple[dict, ...] | None = None) -> bytes:
     """🧰 tools/index.html: the screen every tool is a view of (``#gif``, ``#maps``, …; 🏠 ``#home`` lists them), built with
     PySaiyanWeBoo's ``views`` (``component_parts("views", …)``). ``panels`` maps the path a tool's document was built for to
     (document, repository): ``repository`` None is this site's own (an id it shares stops the build; another's, or one with no
@@ -2152,7 +2208,12 @@ def render_shell(ui, panels: dict[str, tuple[bytes | None, str | None]], samples
     page = page.replace('<html lang="en">', '<html lang="ja">', 1).replace('<head>', f'<head><meta name="description" content="{description}">', 1).replace('<style>', f'<link rel="stylesheet" href="{sheet}"><style>', 1)
     page = ui.add_part(page, {'js': screen['js']})                         # a module: it binds once the views below are parsed
     hosted = {ui.view_name(view['source'], SHELL_PAGE): view['document'] for view in views if view['document']}   # ⚙️ ⋯ what each view declares (Ironmate's 📋 💻)
-    page = add_site_chrome(page, SHELL_PAGE, chat_tool(), views=hosted, samples=samples).replace(mark, screen['html'], 1)   # 💬 the one emoji of its own: 🚪 lists every place
+    hosted, saves = save_rows(ui, hosted)                                  # 💾 a tool's own formats join the header's 💾 while it shows
+    if saves:                                                              # what answers them listens from the start; it looks for the header only when a row is pressed
+        config = json.dumps({'saves': saves, 'pyodide': _chat().RUNTIME['pyodide'], 'sources': posixpath.relpath(SAVE_SOURCES, posixpath.dirname(SHELL_PAGE))},
+                            ensure_ascii=False).replace('<', '\\u003c')
+        page = ui.add_part(page, {'html': f'<script type="application/json" id="save-config">{config}</script>', 'js': SAVE_JS})
+    page = add_site_chrome(page, SHELL_PAGE, chat_tool(), views=hosted, samples=samples, doors=doors).replace(mark, screen['html'], 1)   # 💬 the one emoji of its own: 🚪 lists every place
     page = chat_script(ui, page)                                           # after the chrome's module: the chat is bound to its box
     icons = {'icon': '../assets/brand/favicon-32x32.png', 'touch_icon': '../assets/brand/myon-profile-icon.png'}   # 📱 the home-screen shortcut
     return ui.stamp_page_size(ui.home_label(page, '🧰 道具', **icons)).encode('utf-8')
@@ -2190,16 +2251,23 @@ def validate_output(output: Path, root: Path = ROOT) -> None:
 
 def build(output: Path, root: Path = ROOT) -> None:
     validate_output(output, root)
+    _write_site(output, root, generate(root))
+
+
+def _write_site(output: Path, root: Path, generated: dict[str, bytes]) -> None:
+    """Assemble the site from the assets and local panels already verified in this build."""
     import pysaiyanweboo as ui
     samples = recorded_samples(output)
-    payload = {**generate(root), **render_front(root, samples), **card_parts(ui, output, recorded=True)}  # Fail closed first.
+    snapshot = _front_snapshot(root, samples)
+    payload = {**generated, **render_front(root, samples, snapshot=snapshot), **card_parts(ui, output, recorded=True)}
     own = {key: (payload.pop(key), None) for key in [key for key in payload if '#' in key]}   # 🧰 every #name is a panel
     panels = {**own, **tool_panels(output, root)}
     music = load_module("publish_composition", "scripts/publish_composition.py")
     if music.attach_music_view(panels):
         payload[music.PLAYER] = music.audition_js(_chat().RUNTIME['pyodide']).encode()
         payload['tools/listen/python.json'] = json.dumps(music.python_sources(root), ensure_ascii=False).encode()
-    payload[SHELL_PAGE] = render_shell(ui, panels, samples)
+    payload[SHELL_PAGE] = render_shell(ui, panels, samples, doors=snapshot[1])
+    payload[SAVE_SOURCES] = json.dumps(save_sources(root), ensure_ascii=False).encode()   # 🐍 beside the screen: fetched on the first 📄 📊
     for name, data in payload.items():
         path = output / name
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -2227,10 +2295,10 @@ def copy_source(output: Path, root: Path = ROOT) -> None:
 def stage(output: Path, root: Path = ROOT) -> None:
     """Stage the public static files and generated files for tests and local previews."""
     validate_output(output, root)
-    generate(root)  # Fail closed before copying anything.
+    generated = generate(root)  # Fail closed before copying anything; keep the exact verified bytes.
     copy_source(output, root)
-    stage_tools(output, root)   # 🧰 first: the screen (build) takes in the tools that are its panels
-    build(output, root)
+    stage_tools(output, root)   # 🧰 first: the screen takes in the tools that are its panels
+    _write_site(output, root, generated)
 
 
 README_TOOLS = ('<!-- 🧰 tools: --refresh-lock writes this table from the cards (front_page.py PORTAL) -->', '<!-- /🧰 tools -->')

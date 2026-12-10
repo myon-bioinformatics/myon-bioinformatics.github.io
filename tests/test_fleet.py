@@ -92,6 +92,7 @@ def test_portfolio_ci_selects_only_mapped_suites_and_keeps_the_python_baseline()
         assert browser == ({suite} if suite in {"flow", "front", "studio", "world"} else set())
 
     assert prepare("false", '["smoke"]') == (["tests/test_fleet.py"], set(), False)
+    assert prepare("false", '["world"]') == (["tests/test_fleet.py", "tests/test_world.py"], {"world"}, False)
     assert prepare("false", '["flow","studio"]') == (
         ["tests/test_fleet.py", "tests/test_flow_lab.py", "tests/test_repo_operations.py",
          "tests/test_site.py::test_flow_lab_shows_every_ffss_scene_and_every_dragowing_figure",
@@ -108,12 +109,19 @@ def test_browser_lane_installs_locked_python_playwright():
     assert install in browser
     assert browser.index(install) < browser.index(front)
     assert 'npx ' not in browser
-    # Only flow's canonical renderer builder uses npm; front-page-only runs need no Node.
+    # Node world parity belongs to the static plan, including a world-only change.
+    static = fleet.workflow_job(ROOT, "static")
+    static_node, = [step for step in static.split('\n      - ')[1:] if 'uses: actions/setup-node@' in step]
+    assert "if: steps.plan.outputs.flow == 'true' || steps.plan.outputs.world == 'true'\n" in static_node
+    assert 'node-version: "26.15.0"' in static_node
+    assert static.index(static_node) < static.index("python -S .github/scripts/test-plan.py --run-static")
+    assert 'tests/test_world.py' not in browser
+    assert 'python tests/world_browser.py -v' in browser
     steps = browser.split('\n      - ')[1:]
     node_steps = [step for step in steps if 'uses: actions/setup-node@' in step]
-    assert len(node_steps) == 2
-    for step, suite in zip(node_steps, ('flow', 'world')):
-        assert f"if: needs.static.outputs.{suite} == 'true'\n" in step
+    assert len(node_steps) == 1
+    assert "if: needs.static.outputs.flow == 'true'\n" in node_steps[0]
+    assert "node-version: '26.15.0'" in node_steps[0]
     npm = 'npm ci --prefix .test-deps/makimono/tools/build/browser-modules --ignore-scripts'
     npm_steps = [step for step in steps if 'npm ' in step]
     assert len(npm_steps) == 1
@@ -169,6 +177,7 @@ def test_vendor_asset_checks_use_installed_pinned_generator():
     assert "python -S .vendor-sync-tools/tools/vendor_sync.py recreate" in workflow
 
     scheduled = fleet.workflow_job(ROOT, "follow-main", "vendor-lock.yml")
+    assert "after: uv run --locked --only-group pages python scripts/project_pages.py --refresh-lock" in scheduled
     assert "check: uv run --locked python -m scripts.ci_checks verify-pswb-assets --with-suite" in scheduled
     assert "vendor_sync.py check" not in scheduled
 
@@ -272,7 +281,7 @@ def test_pages_studio_install_and_tests_share_one_locked_environment():
         assert run.call_args_list == [
             call([*environment, "playwright", "install", "--with-deps", "chromium", "firefox", "webkit"]),
             call([*environment, "pytest", "tests/studio_routes_browser.py", "-q", "-rs", "--durations=10",
-                  "-k", "takes_the_clipboard or tone_composer or world_styles or molecule"]),
+                  "-k", "takes_the_clipboard or tone_composer or world_styles or molecule or rich_markdown_live_esm"]),
         ]
 
 

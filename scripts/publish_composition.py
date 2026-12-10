@@ -11,9 +11,9 @@ from pathlib import Path
 
 PLAYER = "tools/listen/audition.mjs"   # 🎵 the player beside the card's folder: its ../vendor/ is the screen's tools/vendor/
 OCTAVE = "C D♭ D E♭ E F G♭ G A♭ A B♭ B".split()   # 🎹 one octave with its ♭ keys: the keypad and the song's key
-# 🎚 The tracks the editor starts with: (name, its voice in MAKIMONO's build, 🎹 chords, its text). One more row is one more track.
-TRACKS = (("🎤 メロディ", "piano", False, "C4 E4 G4 C5"), ("🎹 コード", "guitar", True, "Aメロ = I V vi IV\nサビ = IV V I I"),
-          ("🥁 リズム", "drums", False, "Aメロ = C2♩ F♯2♩ D2♩ F♯2♩\nサビ = C2 C2 F♯2♩ D2♩ A♯2♩"), ("💿 効果音", "scratch", False, ""))
+# 🎚 The tracks the editor starts with: (name, its voice in MAKIMONO's build, 🎹 chords, 🔁 loops, its text). One more row is one more track.
+TRACKS = (("🎤 メロディ", "piano", False, False, "C4 E4 G4 C5"), ("🎹 コード", "guitar", True, False, "Aメロ = I V vi IV\nサビ = IV V I I"),
+          ("🥁 リズム", "drums", False, True, "C2♩ F♯2♩ D2♩ F♯2♩"), ("💿 効果音", "scratch", False, False, ""))
 
 EDITOR_HTML = """<section id="composition" class="ui-panel" data-music-editor data-ui-records>
   <h2>Tone.js で作曲する</h2>
@@ -30,10 +30,11 @@ EDITOR_HTML = """<section id="composition" class="ui-panel" data-music-editor da
       <label hidden>🎛 <select class="ui-input" data-track-voice="{voice}" aria-label="{name} の音色"></select></label>
       <label title="トランスポーズ（半音）">🎚 <input class="ui-input" type="number" data-track-transpose data-ui-draft="portfolio-song-transpose-{index}" value="0" min="-24" max="24" step="1" required aria-label="{name} のトランスポーズ（半音）"></label>
       <label title="コードを1音ずつ鳴らす"><input type="checkbox" data-track-chords data-ui-draft="portfolio-song-chords-{index}"{" checked" if chords else ""} aria-label="{name} をコードとして鳴らす"> 🎹</label>
+      <label title="曲の長さまで繰り返す"><input type="checkbox" data-track-loop data-ui-draft="portfolio-song-loop-{index}"{" checked" if loop else ""} aria-label="{name} を曲の長さまで繰り返す"> 🔁</label>
     </div>
-    <textarea class="ui-input" data-track-text data-ui-draft="portfolio-song-track-{index}" rows="2" aria-label="{name}（音名・I〜vii・null は休符、♩ などの音符で長さ、コードは I7・♭III・I on III。パート名 = … の行は曲順どおりに並びます）">{text}</textarea>
+    <textarea class="ui-input" data-track-text data-ui-draft="portfolio-song-track-{index}" rows="2" aria-label="{name}（音名・I〜vii・null は休符、♩ などの音符で長さ、コードは I7・♭III・I on III、( … )*2 で繰り返し。パート名 = … の行は曲順どおりに並びます）">{text}</textarea>
   </fieldset>
-""" for index, (name, voice, chords, text) in enumerate(TRACKS)) + """  <div class="ui-studio-row" id="song-keys" role="group" aria-label="🎹 押した音を、最後に触れたトラックの終わりに足す">""" + "".join(
+""" for index, (name, voice, chords, loop, text) in enumerate(TRACKS)) + """  <div class="ui-studio-row" id="song-keys" role="group" aria-label="🎹 押した音を、最後に触れたトラックの終わりに足す">""" + "".join(
     f'<button class="ui-button" type="button" data-note="{name}">{name}</button>' for name in OCTAVE) + "".join(
     f'<button class="ui-button" type="button" data-token="{name}">{name}</button>' for name in ("I", "II", "iii", "IV", "V", "vi", "vii", "null")) + """<button class="ui-button" type="button" aria-label="⌫ 最後の音を消す">⌫</button></div>
   <div class="ui-studio-row">
@@ -46,6 +47,7 @@ EDITOR_HTML = """<section id="composition" class="ui-panel" data-music-editor da
   <div id="song-audio" class="ui-studio-row" hidden>
     <button class="ui-button" id="song-play" disabled>▶ 再生</button>
     <button class="ui-button" id="song-stop">■ 停止</button>
+    <label class="ui-button" title="曲を繰り返し再生する"><input type="checkbox" id="song-loop" data-ui-draft="portfolio-song-loop" aria-label="曲を繰り返し再生する"> 🔁</label>
     <button class="ui-button" id="song-save" title="MusicXML で保存">💾</button>
     <label class="ui-button" title="MusicXML を開く">📂<input type="file" id="song-open" accept=".musicxml,.xml" hidden></label>
   </div>
@@ -78,7 +80,7 @@ import {createMediaTimeline, mediaAudioTrack, mediaDurationUs, mediaSpanTrack, s
 // PSWB plays the editor's integer-microsecond note plan. Its observed clock reports seconds;
 // convert that position once for both the timeline and current section.
 let report = () => {};
-let position, active;
+let position, active, last;
 const timelineHost = document.getElementById("song-timeline");
 const timelineStatus = document.getElementById("song-timeline-status");
 const timeline = timelineHost && createMediaTimeline(timelineHost);
@@ -88,7 +90,10 @@ const player = createAudioPlayer(() => import("../vendor/tone-studio.min.js"), u
     timeline?.position(positionUs);
     position?.(positionUs);
   },
-  end: () => report("試聴が終わりました。"),
+  end: () => {                          // 🔁 the song again, as it was played, until it is stopped
+    if (last && document.getElementById("song-loop")?.checked) document.dispatchEvent(new CustomEvent("studio-audio-play", {detail: last}));
+    else report("試聴が終わりました。");
+  },
 }, {gateRatio: 1}); // The editor's duration already includes its articulation; keep it unchanged.
 // 🎛 The voices MAKIMONO's Tone build registers: its receipt lists them, so every track offers them before Tone loads
 // (each starts on its own: data-track-voice).
@@ -106,11 +111,11 @@ const stop = () => {
   active = null;
   position = undefined;
 };
-document.addEventListener("studio-audio-stop", stop);
-window.addEventListener("pagehide", stop);
+document.addEventListener("studio-audio-stop", () => { last = null; stop(); });
+window.addEventListener("pagehide", () => { last = null; stop(); });
 document.addEventListener("studio-audio-play", async ({detail}) => {
   stop();
-  ({report, position} = detail);
+  ({report, position} = last = detail);
   const said = report, request = {};
   active = request;
   timeline?.clear();
@@ -165,16 +170,31 @@ if (editor) {
   // song's parts: QueRyu puts them in the song's order. SSIS reads the tokens (and moves the whole track).
   const tracks = () => [...editor.querySelectorAll("[data-song-track]")].map(box => ({
     name: box.dataset.songTrack, voice: box.querySelector("[data-track-voice]").value, chords: box.querySelector("[data-track-chords]").checked,
-    transpose: Number(box.querySelector("[data-track-transpose]").value), text: box.querySelector("[data-track-text]").value}));
-  const planned = async (track, transpose) => {
+    loop: box.querySelector("[data-track-loop]").checked, transpose: Number(box.querySelector("[data-track-transpose]").value), text: box.querySelector("[data-track-text]").value}));
+  const planned = async (track, transpose, times = 1) => {
     try {
-      const rows = track.text.includes("=") ? await python("queryu", "arrange_text", track.text, $("song-order").value) : null;
-      const notes = await python("ssislib.signal", "note_plan", rows ? rows.map(([, ...tokens]) => tokens.join(" ")) : track.text,
+      // 🔁 "( … )*N" repeats what it holds: QueRyu opens it, in a part's tokens, in the song's order, in a plain text.
+      // A looping track is the same thing: its order, or its text, wrapped in "( … )*times".
+      const again = text => times > 1 ? `(${text})*${times}` : text;
+      const rows = track.text.includes("=") ? await python("queryu", "arrange_text", track.text, again($("song-order").value)) : null;
+      const typed = rows || !again(track.text).includes("(") ? track.text : await python("queryu", "repeat_text", again(track.text));
+      const notes = await python("ssislib.signal", "note_plan", rows ? rows.map(([, ...tokens]) => tokens.join(" ")) : typed,
         Number($("song-bpm").value), 8, $("song-key").value, transpose, track.chords);
       const starts = rows?.map((row, part) => notes.find(note => note.part === part)?.start_us);
       return {notes, sections: rows && {labels: rows.map(([name]) => name).filter((_, part) => starts[part] !== undefined),
         starts_us: starts.filter(start => start !== undefined)}};
     } catch (error) { throw error.room ? error : Object.assign(new Error(track.name + ": " + told(error)), {cause: error}); }
+  };
+  // 🎼 The song: every track that has notes, planned; a 🔁 track then again, as many times as reach the end of the
+  // longest track that does not loop (a track's last entry, note or rest, is where it ends).
+  const song = async moved => {
+    const rows = [], end = row => row.notes.at(-1).start_us + row.notes.at(-1).duration_us;
+    for (const track of tracks().filter(track => track.text.trim()))
+      rows.push({...track, ...await planned(track, moved ? track.transpose : 0)});
+    const length = Math.max(0, ...rows.filter(row => !row.loop).map(end));
+    for (const row of rows.filter(row => row.loop && end(row) < length))
+      Object.assign(row, await planned(row, moved ? row.transpose : 0, Math.min(64, Math.ceil(length / end(row)))));
+    return rows;
   };
   const fields = () => [$("song-bpm"), ...editor.querySelectorAll("[data-track-transpose]")].every(field => field.reportValidity());
   const songSections = $("song-sections");
@@ -184,9 +204,7 @@ if (editor) {
     const report = text => { $("song-status").textContent = text; }, mine = turn;
     try {
       report("⏳ 🐍");
-      const played = [];
-      for (const track of tracks().filter(track => track.text.trim()))
-        played.push({...track, ...await planned(track, track.transpose)});
+      const played = await song(true);
       if (mine !== turn) return;
       if (!played.length) return report("トラックに音を入れてください（例 C4 E4 G4）。");
       const sections = played.find(track => track.sections)?.sections;
@@ -226,9 +244,8 @@ if (editor) {
     const report = text => { $("song-status").textContent = text; }, mine = turn;
     try {
       report("⏳ 🐍");
-      const parts = [];
-      for (const track of tracks())
-        parts.push({...track, notes: track.text.trim() ? (await planned(track, 0)).notes : []});
+      const written = await song(false);
+      const parts = tracks().map(track => ({...track, notes: written.find(row => row.name === track.name)?.notes ?? []}));
       const text = await python("ironlib.music_xml", "write_score", {key: $("song-key").value, bpm: Number($("song-bpm").value),
         order: $("song-order").value, lyrics: $("song-lyrics").value, tracks: parts});
       if (mine !== turn) return;
@@ -247,24 +264,25 @@ if (editor) {
     const report = text => { $("song-status").textContent = text; }, mine = turn;
     try {
       report("⏳ 🐍");
-      const song = await python("ironlib.music_xml", "read_score", await file.text());
+      const score = await python("ironlib.music_xml", "read_score", await file.text());
       if (mine !== turn) return;
       const set = (field, value) => {
         if (field.type === "checkbox") field.checked = value;
         else if (field.tagName !== "SELECT" || [...field.options].some(option => option.value === String(value))) field.value = value;
         field.dispatchEvent(new Event("input", {bubbles: true}));
       };
-      for (const name of ["key", "bpm", "order", "lyrics"]) set($("song-" + name), song[name]);
+      for (const name of ["key", "bpm", "order", "lyrics"]) set($("song-" + name), score[name]);
       const boxes = [...editor.querySelectorAll("[data-song-track]")];
       boxes.forEach((box, index) => {
-        const track = song.tracks[index] ?? {voice: "", transpose: 0, chords: false, text: ""};
+        const track = score.tracks[index] ?? {voice: "", transpose: 0, chords: false, loop: false, text: ""};
         set(box.querySelector("[data-track-voice]"), track.voice);
         set(box.querySelector("[data-track-transpose]"), track.transpose);
         set(box.querySelector("[data-track-chords]"), track.chords);
+        set(box.querySelector("[data-track-loop]"), track.loop);
         set(box.querySelector("[data-track-text]"), track.text ?? track.notes.map(({note, value}) =>
           (note ?? "null") + (value === 8 ? "" : $("song-unit").querySelector(`[data-value="${value}"]`).value)).join(" "));
       });
-      report(`📂 ${file.name}（${Math.min(song.tracks.length, boxes.length)} / ${song.tracks.length} トラック）`);
+      report(`📂 ${file.name}（${Math.min(score.tracks.length, boxes.length)} / ${score.tracks.length} トラック）`);
     } catch (error) { if (mine === turn) report(say(error, "開けません: ")); }
   };
 }

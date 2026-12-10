@@ -90,12 +90,12 @@ COMMANDS = {
               ('/guess',)),
     'olnm': ('🧷', '[ls | grep | like | show | calc | sections] …', '端末のワンライナー集 OLNM を動かす（探す・読む・もしかして・電卓）',
              ('/olnm like uvtets', '/olnm show gp', '/olnm calc 6 mul 7', '/olnm grep json')),
-    'triage': ('🧯', 'LOG', '失敗のログを Err-o-RoadRunner の triage で調べる（✅ FOUND・❔ NOT FOUND・💡 HINT。ページの中で）。JUnit は 🧾 テスト結果で前回と比べられる',
+    'triage': ('🧯', 'LOG', '失敗のログを Err-o-RoadRunner の triage で調べる（✅ FOUND・❔ NOT FOUND・💡 HINT。ページの中で）。JUnit は横断チャット内で前回と比べられる',
                ('/triage Traceback (most recent call last):\n  File "app.py", line 3, in <module>\n    import numpy\n'
                 "ModuleNotFoundError: No module named 'numpy'",)),
     'guide': ('🧭', 'ERROR', 'エラー名の一部やログから、事前生成したナレッジグラフの対処候補と横断CI事例を探す（モデル・通信なし）',
               ('/guide ImportError', '/guide No module named yaml', '/guide モジュールが見つからない')),
-    'test-results': ('🧾', '[WORDS]', '明示的に共有したJUnitの集計と失敗名を、この画面で部分検索する',
+    'test-results': ('🧾', '[WORDS]', '明示的に共有したテスト結果の集計と失敗名を、この画面で部分検索する',
                      ('/test-results', '/test-results timeout')),
     'ask': ('🤖', '[--nli] TEXT', '小さな LLM に聞く（llama.cpp をページの中で。初回だけモデルを読む）。質問が名指すリポジトリの要約・台帳の概念と直前の 🧯 を添え、'
                           '⚖️ Jev が選んだ 🔌 MCP の道具をモデルが呼ぶ。--nli で候補がないときだけ端末内の判定モデルを使う（初回約 470 MB）。', ('/ask オントロジーの台帳はどのリポジトリにある？',)),
@@ -363,7 +363,7 @@ def attach_test_report(data: str) -> bool:
 def test_results_reply(query: str = '') -> str:
     report = _STATE['test_report']
     if report is None:
-        return '🧾 まだテスト結果を共有していません。[テスト結果](#test-report)で「不具合を相談」を押すと、実行中の画面だけで検索できます。'
+        return '🧾 まだテスト結果を共有していません。[横断チャット](#chat)の「テスト結果を取り込む」で「不具合を相談」を押すと、実行中の画面だけで検索できます。'
     if len(query) > 160:
         return '🧾 検索語は160文字までです。'
     terms = query.casefold().split()
@@ -387,7 +387,7 @@ def server_tools(fetch=None) -> dict:
     tools = lab['readers']['tools'] if lab else {}
     local = CHAT_TOOLS
     if _STATE['test_report'] is not None:
-        local = CHAT_TOOLS | {'test_results': ('この画面で共有したJUnitの集計と失敗名を部分検索する',
+        local = CHAT_TOOLS | {'test_results': ('この画面で共有したテスト結果の集計と失敗名を部分検索する',
                                                {'query': {'type': 'string', 'description': 'テスト名またはクラス名の部分一致'}}, [])}
     return {**tools, **{name: {'name': name, 'description': what, 'inputSchema': {
         'type': 'object', 'properties': props, 'required': required, 'additionalProperties': False}} for name, (what, props, required) in local.items()}}
@@ -925,7 +925,7 @@ def triage_reply(text: str) -> str:
 
     Its facts about the machine that runs it (Python, environment, node / gh, lock files) would describe this page, not the
     failure, so they are left out. The lines are kept for /ask, which may explain them — as a guess, beside the facts. A JUnit
-    report also points to 🧾 テスト結果 (#test-report), which compares it with the previous run."""
+    report also points to the chat's test report input (#chat), which compares it with the previous run."""
     from errlib import triage
     text = text.strip('\n')
     if not text.strip():
@@ -946,7 +946,7 @@ def triage_reply(text: str) -> str:
     groups = [('✅ FOUND', tidy(report.found)), ('❔ NOT FOUND', tidy(report.not_found)), ('💡 HINT', tidy(report.hints))]
     out = ['### 🧯 Err-o-RoadRunner triage'] + [f'**{label}**\n\n' + md.bullet_list(lines).strip() for label, lines in groups if lines]
     if junit:
-        out.append('🧾 前回の実行と比べる（新規・継続・解消）→ [🧾 テスト結果](#test-report)')
+        out.append('🧾 前回の実行と比べる（新規・継続・解消）→ [💬 横断チャット](#chat)')
     advice = guide_reply(text)
     if not advice.startswith('⏸'):
         out.append(advice)
@@ -1021,7 +1021,7 @@ def ask_messages(text: str, index: dict | None = None, fetch=None, place=None, n
     scores = json.loads(nli_scores) if nli_scores else None
     route = ask_route(question, fetch, nli_scores=scores, trace=trace)
     offered = route['offered']
-    report = _STATE['test_report'] if 'test_results' in route['cued'] or here.get('name') == 'test-report' else None
+    report = _STATE['test_report'] if 'test_results' in route['cued'] else None
     lines = lambda title, rows: f'\n{title}:\n' + '\n'.join(f'- {row}' for row in rows) if rows else ''
     system = ('あなたは myon-bioinformatics のポートフォリオにある横断チャットの案内役。日本語で、短く、Markdown で答える。'
               '下の資料にあることを根拠にし、分からないことは分からないと言う。索引にない情報の有無は断定しない。道具はコマンドで: '
@@ -1033,7 +1033,7 @@ def ask_messages(text: str, index: dict | None = None, fetch=None, place=None, n
               + lines('台帳の概念（OnTautoLogy）', found['concepts'])
               + ('\n記録にあるファイル: ' + ', '.join(found['files']) if found['files'] else '')
               + ('\n資料が足りなければ道具（' + '・'.join(offered) + '）を呼んでよい。道具の結果は事実として使う。' if offered else '')
-              + ('\n共有済みJUnit: 失敗・エラー ' + str(report['failure_count']) + '件、共有された失敗名 '
+              + ('\n共有済みテスト結果: 失敗・エラー ' + str(report['failure_count']) + '件、共有された失敗名 '
                  + str(len(report['failures'])) + '件。原文・例外メッセージ・スタックは未共有。原因は断定せず、必要な証拠を尋ねる。'
                  + (' 名前と集計は test_results で確認できる。' if 'test_results' in offered else '') if report is not None else '')
               + ('\n直前の 🧯 triage（FOUND は事実、HINT は推測。説明は推測として書く）:\n' + '\n'.join(_STATE['triage'][:16])
