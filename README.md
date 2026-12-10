@@ -98,7 +98,7 @@ Pages の入口は残し、個別の手書きHTML・中間生成・検査の重�
 
 💾 道具ごとの保存形式もカードに書きます（`saves`）。共通ヘッダーの 💾（Markdown・HTML・JSON）に、その道具を開いている間だけ行が増えます：📄 HTML文書取込と 🗃️ 形式変換・検証は 📃 TXT と 📄 Word、🌡️ ヒートマップは 🧮 CSV と 📊 Excel。PySaiyanWeBoo が「見えている内容」をブロック（見出し・段落・表など）にして行へ渡し、TXT と CSV はその場で作ります（道具が自分の CSV を出していれば、それが表）。Word と Excel を書くのは Ironmate（`vendor/ironlib/page_ooxml.py`）で、初めて押したときに Pyodide の部屋で動きます（`scripts/project_pages.py` の `SAVES`・`save_rows`・`save_sources`）。ここでは Office XML を組み立てません。
 
-📝 リッチMarkdown は「打つ欄 + プレビュー」の文書づくりです（`tools/rich_markdown.py`）。Markdown が原本で、打つと Pyodide の部屋が描き直します（図は ascii_artist・DRAgoWing、数式は MathML。ビルド時に Shiki・Temml が描いた色付きコードと TeX は、そのフェンスを変えない間そのまま出ます）。打った HTML が動かないよう、プレビューはスクリプトを実行しない枠（`sandbox`）の中です。💾 は 📝 Markdown・📄 Word・📽 PowerPoint・📊 Excel（この道具が自分で宣言する行）、📂 は Markdown か Word。Markdown をブロックにするのは markdown（`markdown_to_blocks`・`blocks_to_markdown`）、Office を書いて Word を読むのは Ironmate（`page_ooxml.page_file`・`file_blocks`）で、ここは両者をつなぐだけです。Word に言葉のないもの（図・数式・色付きコード・脚注・`:::details`）は打った Markdown のまま Word に残り、開けば元の Markdown に戻ります。印刷の機能は持ちません。
+📝 リッチMarkdown は「打つ欄 + プレビュー」の文書づくりです（`tools/rich_markdown.py`）。Markdown が原本で、打つと Pyodide の部屋が描き直します（図は ascii_artist・DRAgoWing、数式は MathML。ビルド時に Shiki・Temml が描いた色付きコードと TeX は変更なしならそのまま出し、新しい完全なフェンスは同じ ESM を初回だけ遅延取得して描きます。未対応・不正・大きすぎるフェンスは原文表示のままです）。文書の先頭には閉じた 📑 目次（`<details>`）が付き、各項目は markdown の `markdown_to_html(heading_ids=True)` が見出しに付ける id へ飛びます（その id は raw HTML と併用できないため、同じ原稿を HTML なしでもう一度読み、見出しごとに突き合わせて id を移します。一致しない原稿は目次も id も付けず、そのまま出します。記号や絵文字だけの見出しは載せません）。プレビューの枠の中では同じ文書内の `#` リンクだけが働き、スクロールは即時です。打った HTML が動かないよう、プレビューはスクリプトを実行しない枠（`sandbox`）の中です。💾 は 📝 Markdown・📄 Word・📽 PowerPoint・📊 Excel（この道具が自分で宣言する行）、📂 は文書・テキスト（Word・HTML・CSV・コードなど）。Markdown をブロックにするのは markdown（`markdown_to_blocks`・`blocks_to_markdown`）、Office を書いて Word を読むのは Ironmate（`page_ooxml.page_file`・`file_blocks`）で、ここは両者をつなぐだけです。Word に言葉のないもの（図・数式・色付きコード・脚注・`:::details`）は打った Markdown のまま Word に残り、開けば元の Markdown に戻ります。広い画面では原稿とプレビューを横並び、狭い画面では縦並びにし、その下で HTML → Markdown を行います。HTML・CSV・JSON/JSONL・XML・YAML・TOML・TeX・Python/JavaScript/TypeScript の UTF-8 入力は既存 markdown の変換またはコードフェンスに委譲します。TXT は原稿そのまま、CSV は最初の表、JSON は最初の JSON コードを保存します。HTML の完全な再現や任意の形式への可逆変換ではありません。印刷の機能は持ちません。
 
 📂 入力はヘッダーの 📂、出力は 💾 に寄せます。道具が自分で持つファイル選択や保存ボタンに `data-chrome-io="ラベル"` を付けると、PySaiyanWeBoo のヘッダーがその道具を開いている間だけ行として並べ、道具側のボタンは隠します（行を押すと道具のボタンが働くので、道具のスクリプトは変えません）。いまは 🎞 GIF工房（画像・ポインタ画像・GIF）、📄 HTML文書取込（HTML・結果 JSON）、📝 リッチMarkdown（Markdown・Word を開く）がこの形です。「描画」「コピー」など出し入れ以外のボタンは道具の中に残します。
 
@@ -106,7 +106,7 @@ Pages の入口は残し、個別の手書きHTML・中間生成・検査の重�
 
 🖼️ 自分の CSP を持つ文書（アプリ）は枠（`<iframe srcdoc>`）で、ほかは画面に入って動きます。ファイルはサイトの根から（`/tools/…`）読み、`#` リンクは枠の中に留まり、外へ出るリンクは画面で開きます。🆔 id がぶつかると、このサイトの道具ならビルドが止まり、ほかのリポジトリの道具なら ⏸ になります。
 
-`#records` のような道具の中の見出しへのリンクは、その道具を開いてそこへ移ります。Pyodide に渡すチャットの Python は開いたときに `tools/chat/sources.json` から読みます。
+`#workbench` のような道具の中の見出しへのリンクは、その道具を開いてそこへ移ります。Pyodide に渡すチャットの Python は開いたときに `tools/chat/sources.json` から読みます。
 
 🧭 エラー指南: ヘッダーの 💬 横断チャットに `/guide ImportError` または `No module named 'yaml'` のような一部の文を入れると、Err-o-RoadRunner の `error-guide/1` ナレッジグラフから、確かめること・直し方の候補・実際の CI 事例を表示します。`/triage` にログを貼ったときも補足します。公開時に CaChereCyCle の `Err-o-RoadRunner.error-guide` を CCCC 自身の `get` でSHA-256検証して取り出し、チャットには検索用の JSON だけを配布します（モデルの追加ダウンロードなし）。キャッシュが欠落・不一致のときは指南だけを表示せず、既存の `/triage` はそのまま使用できます。字面の n-gram TF-IDF は意味埋め込みとは区別し、修正候補を根本原因の確定とは扱いません。
 
@@ -121,7 +121,7 @@ Pages の入口は残し、個別の手書きHTML・中間生成・検査の重�
 | 💬 横断チャット | Markdown・ASCII アート・圧縮・索引・🧯 triage・🔌 MCP・🧾 テスト結果の相談を Python と 🤖 LLM で。 | このサイト | markdown · ascii_artist · cli_args · xprobe · TalkCompress · MAKIMONO · Err-o-RoadRunner · PySaiyanWeBoo | [開く](https://myon-bioinformatics.github.io/tools/#chat) |
 | 🧭 統合運用 | 親の公開観測から PR・Issue・CI・固定SHA を切り替え、検索して証跡を確認。 | このサイト | myon-bioinformatics · PySaiyanWeBoo | [開く](https://myon-bioinformatics.github.io/tools/#operations) |
 | 🎞 GIF工房 | 手持ちの画像を並べて GIF に。端末の中で完結し、画像はどこにも送らず保存もしない。 | このサイト | PySaiyanWeBoo | [開く](https://myon-bioinformatics.github.io/tools/#gif) |
-| 🌊 流れの実験室 | 📜 TTL の槽と管を 🐍 FFSS が流す実験台（💧🪙💴🍜🧠・2D / 3D）と、FFSS の全場面・DRAgoWing の全図。 | このサイト | FluidFullSpeedSimulation · DRAgoWing | [開く](https://myon-bioinformatics.github.io/tools/#flow) |
+| 🌊 流れの実験室 | 📜 TTL の槽と管を 🐍 FFSS が流す実験台（💧🪙💴🍜🧠・2D / 3D）。実験デモは FFSS の README へ。 | このサイト | FluidFullSpeedSimulation · DRAgoWing | [開く](https://myon-bioinformatics.github.io/tools/#flow) |
 | 🧠 リポジトリ地図 | どのリポジトリがどのファイルを写して使うか。vendor.lock.json と Aoi の subtree から公開ごとに描き直す。 | このサイト | ONTO · DRAgoWing · PySaiyanWeBoo | [開く](https://myon-bioinformatics.github.io/tools/#repo-map) |
 | 🎵 音楽スタジオ | 歌詞・コード進行・曲順を組んで作曲。4 種の試験音を無加工・LPF・HPF・BPF で聴き比べる。 | このサイト | SciSeqInfSuites · DRAgoWing · PySaiyanWeBoo | [開く](https://myon-bioinformatics.github.io/tools/#listen) |
 | ⚛️ 分子ビューア | PDB・mmCIF・SDF・XYZ か PDB ID の原子を 3Dmol で回し、📏 SSIS が距離を数え図に。ファイルは端末の中だけ。 | このサイト | MAKIMONO · SciSeqInfSuites · DRAgoWing · PySaiyanWeBoo | [開く](https://myon-bioinformatics.github.io/tools/#molecule) |
@@ -373,7 +373,7 @@ add_site_chrome(page, 'index.html', {'🔗': {'label': 'リンク', 'label_en': 
 
 ### 💬 横断チャット
 
-トップページと 🧰 Tools の画面のヘッダーにある **💬**（横断チャット）は、リポジトリ横断の道具に話しかける会話欄です（トップページでは、💬 に触れるまで 🐍 を起動しません）。PySaiyanWeBoo の共通ヘッダーの部品（`tools` の `chat`）で、どの道具を開いていても横で開いたまま使えます（幅 960px 未満では下から重なるシート。✕ で閉じても会話は残ります）。`tools/#chat` は 📇 索引と 🧾 テスト結果の取り込み（JUnit XML / Flutter JSONL）をまとめたページで、開くと 💬 も開きます。「テスト結果を取り込む」の「💬 不具合を相談」は、集計と先頭100件の失敗名だけを同じ 💬 に共有し、編集できる質問を用意します。原文は共有せず、質問の送信でモデルに相談します。ページの中の Python（Pyodide）が `scripts/chat.py` を動かし、markdown.py・ascii_artist・cli_args・ontautology.py（OnTautoLogy）・olnm.py（OLNM）は `pyproject.toml` の pages グループで固定したコミットのものがそのまま動きます。
+トップページと 🧰 Tools の画面のヘッダーにある **💬**（横断チャット）は、リポジトリ横断の道具に話しかける会話欄です（トップページでは、💬 に触れるまで 🐍 を起動しません）。PySaiyanWeBoo の共通ヘッダーの部品（`tools` の `chat`）で、どの道具を開いていても横で開いたまま使えます（幅 960px 未満では下から重なるシート。✕ で閉じても会話は残ります）。`tools/#chat` は 📇 索引と 🧾 テスト結果の取り込み（JUnit XML）をまとめたページで、開くと 💬 も開きます。「テスト結果を取り込む」の「💬 不具合を相談」は、集計と先頭100件の失敗名だけを同じ 💬 に共有し、編集できる質問を用意します。原文は共有せず、質問の送信でモデルに相談します。ページの中の Python（Pyodide）が `scripts/chat.py` を動かし、markdown.py・ascii_artist・cli_args・ontautology.py（OnTautoLogy）・olnm.py（OLNM）は `pyproject.toml` の pages グループで固定したコミットのものがそのまま動きます。
 
 | | コマンド | 出どころ |
 | --- | --- | --- |
@@ -400,6 +400,7 @@ add_site_chrome(page, 'index.html', {'🔗': {'label': 'リンク', 'label_en': 
 - 入力欄を操作すると wllama の実行環境だけを準備します。ヘッダーのチャットを開くだけではモデルを取得しません。省データ設定や 2G・3G 回線ではこの準備を省きます。
 - 🤖 モデル（約 560 MB）は、チャットで `/ask` を送るか、ワールドの「もっと話す」で質問を送ったときだけ読み込みます。入力中や例に触れただけでは取得しません。進み具合は回答欄に表示します。
 - ⏳ 準備中かどうかは見て分かります。💬 のボタンには、ステータス行の先頭の印（💤 → ⏳ → ✅、失敗は ⚠️）がそのまま付くので、閉じたままでも分かります。ステータス行の下にはゲージが出ます。🐍 の起動中は量の分からない「動いている」だけの棒、🤖 モデルの読み込み中は読み込んだ量の棒です（作り物のパーセントは出しません）。印とゲージは PySaiyanWeBoo のチャット部品のものです。
+- 💬 会話と取り込んだテスト結果の要約は、そのページを開いている間だけ使います。再読み込み後の復元や履歴の書き出しは行いません。以前にブラウザへ保存した履歴は読み込まず、削除や移行もしません。
 
 ![チャットの準備中が見える：💬 に 💤、開くと ⏳ と量なしのゲージ、✅ で消え、/ask を送るとモデルの読み込みが 50% のゲージで見える（Chromium 560×480、Pyodide と wllama は読み込みを止めておける代役）](docs/evidence/chat-gauge.gif)
 
@@ -412,6 +413,8 @@ uv run --locked --only-group browser python -m pytest tests/test_site.py -k chat
 ### 🌊 流れの実験室
 
 🏛️ モニアック式の実験台と 🧠 知識の流れは 1 つの回路です。📜 TTL の槽（`<urn:ffss:tank:…>`）と管（`<urn:ffss:link:…>`、`f:rate`・`f:tau`…）を、ページの別室（Web Worker）の Pyodide が 🐍 [`scripts/flow_lab.py`](scripts/flow_lab.py) を通して FFSS の `fluidlib/moniac_engine.py` でそのまま流し、DRAgoWing の `graph_figure` が 2D / 3D で描きます。🎚 ONTO に登録した変数（ε: 0 < ε ≤ 1/100、`examples/variables.ttl`）は係数に IRI を名指しして使い、値・下限・上限のつまみで動かします（外や非有限値はブラウザか Python が断る）。最初の値と範囲は ONTO の登録どおりで、つまみによる変更はその実験の TTL に反映します。実験台そのもの（Pyodide の別室・ボタン・つまみ・図）は PySaiyanWeBoo の共通部品 `pylab` で、ここは `flow_lab` とプリセットを渡すだけです。🧠 流路になるのは述語に `f:tau`（双方向の弁）か `f:direction "forward"`（片方向、矢印）を書いた関係だけで、ほかの関係は詳細に表示します。🎛 つまみ（TTL の係数）を流しながら変えても総量は ⚖️ ±0。どの Python も公開時に記録した FFSS・DRAgoWing のもの（`media/flow/python.json`）で、💴🪙⛏️ の検証済みの回路は FFSS の TTL、📋 手続きの順序は ONTO の手順ガイドから並びます。
+
+実験ごとのGIFと説明は [FFSS の README](https://github.com/myon-bioinformatics/FluidFullSpeedSimulation#readme) を正本とし、Portfolio では再生成・コピーしません。DRAgoWing の静止図は提供元に公開された閲覧経路を確認するまで実験台の下に残します。
 
 ![The flow lab in Chromium: Pyodide runs flow_lab.py beside FFSS's engine — the bench stepped, a knob turned while it flows, a tank stimulated, 3D, then concepts flowing](docs/evidence/flow-lab.gif)
 
