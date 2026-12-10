@@ -270,7 +270,7 @@ def test_the_restore_spell_of_both_pages_carries_this_sites_settings_and_nothing
     adventures = re.findall(r'<section class="ui-world ui-world-map" id="([a-z-]+)" data-ui-world="map"[^>]*\sdata-rpg[\s>]', screen)
     assert adventures and {f"ui-world-rpg:{area}" for area in adventures} <= set(spell["keys"])   # 🧙 each adventure too
     assert {"pswb-theme", "pswb-labels", "ui-chrome:tools-chrome", "site:view-mode", "portfolio-world:favorites/1"} <= set(spell["keys"])
-    assert not any(key.startswith("portfolio/chat/") for key in spell["keys"])
+    assert not any(key.startswith(("portfolio/chat/", "ui-chat:")) for key in spell["keys"])
 
 
 def test_portal_exposes_expected_pages():
@@ -1088,134 +1088,15 @@ def test_chat_in_chromium_is_shared_by_the_front_page_header():
                 browser.close()
 
 
-def test_the_header_chat_keeps_its_conversation_under_the_chromes_id_on_both_pages():
-    """💾 The chat is PySaiyanWeBoo's chrome chat with ``keep``: the screen's and the front page's header both hold ``chat_html(keep=True)``,
-    and a chat is kept under ``ui-chat:<chrome id>-chat``. Both pages carry the site's one chrome (id ``tools``, whose ⭐ and 🌐 they share),
-    so one conversation goes with the reader from page to page."""
+def test_the_header_chat_disables_storage_and_export_on_both_pages():
     spec = PAGES.chat_tool()['💬']['chat']
-    assert spec['keep'] is True and {'placeholder', 'ready', 'status', 'chips'} <= set(spec)
-    for name, page in (('front', (SITE / 'index.html').read_text(encoding='utf-8')), ('screen', (SITE / PAGES.SHELL_PAGE).read_text(encoding='utf-8'))):
-        assert page.count('<section class="ui-chat"') == 1 and page.count(' data-chat-keep>') == 1, name
-        assert re.search(r'<section class="ui-chat" id="tools-chat" data-ui-chat [^>]*data-chat-keep>', page), name
-        assert page.count('<div class="ui-chrome ui-world-head" id="tools-chrome"') == 1 and 'data-chat-export="json"' in page and 'data-chat-export="md"' in page, name
-        assert 'data-chat-forget' in page and 'keeper("ui-chat:"+box.id)' in page, name
-
-
-@pytest.mark.parametrize('name, viewport, touch', [('mobile-390x844', {'width': 390, 'height': 844}, True),
-                                                   ('desktop-1440x900', {'width': 1440, 'height': 900}, False)])
-def test_chat_in_chromium_keeps_the_conversation_across_reloads_and_pages(name, viewport, touch):
-    """💾 The header chat's conversation comes back on a reload, while 🐍 is still loading (on the screen) or has not started (on the front
-    page: 💤, ➤ off); an answer comes back as the plain text it showed (a table is not kept as one); ↓ JSON and ↓ Markdown download it;
-    the front page and the screen share it (one chrome id, so one key) and 🗑️ twice forgets it for both; nothing spills sideways."""
-    sync_api = pytest.importorskip('playwright.sync_api')
-    import pysaiyanweboo as ui
-    from btk import serve_static
-
-    python = """export const loadPyodide = async () => ({
-      FS: {mkdirTree(){}, writeFile(){}}, runPython(){return '3.test'},
-      pyimport(){return {configure_url(){return '🔎 1 files'}, reply_html: {callKwargs(text){return '<table><tr><td>答え: ' + text + '</td></tr></table>'}}}}
-    });"""
-    chat = '.ui-chrome [data-menu=chat]'
-    kept = "Object.keys(localStorage).filter(k => k.startsWith('ui-chat:'))"
-    iso = re.compile(r'\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z')
-    with serve_static(SITE) as origin:
-        with sync_api.sync_playwright() as playwright:
-            browser = playwright.chromium.launch(channel='chromium')
-            try:
-                context = browser.new_context(viewport=viewport, has_touch=touch, is_mobile=touch, accept_downloads=True)
-                page, mode, held, errors = context.new_page(), {'python': 'ready'}, [], []
-                page.on('pageerror', lambda error: errors.append(str(error)))
-                page.route(lambda u: u.startswith('https://'), lambda r: r.abort())
-                page.route(lambda u: u.startswith(CHAT.RUNTIME['pyodide']), lambda r: held.append(r) if mode['python'] == 'hold' else r.fulfill(
-                    content_type='text/javascript', headers={'Access-Control-Allow-Origin': '*'}, body=python))
-                press = lambda target: page.locator(target).tap() if touch else page.locator(target).click()
-                bodies = page.locator(chat + ' .ui-chat-msg[data-chat-at] .ui-chat-body')    # what was said (not the 🔥 offer)
-                line, send = page.locator(chat + ' [data-chat-status]'), page.locator(chat + ' [data-chat-send]')
-                expect = sync_api.expect
-
-                def open_page(path, python_mode):
-                    mode['python'] = python_mode
-                    page.goto(f'{origin}/{path}')
-                    page.wait_for_selector('.ui-chrome[data-js]')
-                    page.wait_for_function("() => document.querySelector('.ui-chrome [data-ui-chat]').dataset.chatBound !== undefined")
-
-                def open_chat():
-                    if not page.evaluate(f"document.querySelector('{chat}').open"):
-                        press(chat + ' > summary')
-                    page.wait_for_function(f"document.querySelector('{chat}').open")
-
-                def say(text):
-                    page.fill(chat + ' [data-chat-input]', text)
-                    press(chat + ' [data-chat-send]')
-
-                def saved():
-                    return json.loads(page.evaluate("localStorage.getItem('ui-chat:tools-chat')"))
-
-                def no_overflow():
-                    assert page.evaluate('document.documentElement.scrollWidth') <= viewport['width'], name
-
-                # the screen: 🐍 comes up, two messages are said, and they are kept under ui-chat:tools-chat (the chrome's tools, and -chat)
-                open_page('tools/', 'ready')
-                open_chat()
-                page.wait_for_function("document.documentElement.dataset.chatReady === 'true'")
-                say('こんにちは')
-                expect(bodies).to_have_text(['こんにちは', '答え: こんにちは'])
-                assert page.evaluate(kept) == ['ui-chat:tools-chat']
-                first = saved()
-                assert first['version'] == 1 and [(m['who'], m['text']) for m in first['messages']] == [('you', 'こんにちは'), ('bot', '答え: こんにちは')]
-                assert all(iso.fullmatch(m['at']) for m in first['messages'])
-                no_overflow()
-                # a reload while 🐍 is still loading: the conversation is back, ➤ is off, and the answer is plain text now
-                open_page('tools/', 'hold')
-                expect(line).to_contain_text('⏳ 🐍')
-                assert send.is_disabled() and send.text_content() == '⏳'
-                open_chat()
-                expect(bodies).to_have_text(['こんにちは', '答え: こんにちは'])
-                for body in bodies.all():
-                    expect(body).to_be_visible()
-                assert page.locator(chat + ' .ui-chat-log table').count() == 0 and send.is_disabled()
-                no_overflow()
-                # the front page: 🐍 has not started (💤, ➤ off) and the same conversation is there; a message said there is kept for the screen too
-                held.clear()
-                open_page('index.html', 'hold')
-                assert line.text_content().startswith('💤') and send.is_disabled() and held == []    # idle: nothing starts here
-                expect(page.locator(chat + ' .ui-chat-msg[data-chat-at]')).to_have_count(2)    # restored before it is opened
-                mode['python'] = 'ready'                                                      # a hand on 💬: 🐍 starts, and comes up
-                open_chat()
-                page.wait_for_function("document.documentElement.dataset.chatReady === 'true'")
-                expect(bodies).to_have_text(['こんにちは', '答え: こんにちは'])
-                say('まえのページ')
-                expect(bodies).to_have_text(['こんにちは', '答え: こんにちは', 'まえのページ', '答え: まえのページ'])
-                assert page.evaluate(kept) == ['ui-chat:tools-chat']
-                no_overflow()
-                open_page('tools/', 'hold')
-                open_chat()
-                expect(bodies).to_have_text(['こんにちは', '答え: こんにちは', 'まえのページ', '答え: まえのページ'])
-                messages = saved()['messages']
-                # ↓ JSON and ↓ Markdown download what is kept
-                expect(page.locator(chat + ' [data-chat-io]')).to_be_visible()
-                with page.expect_download() as caught:
-                    press(chat + ' [data-chat-export=json]')
-                assert caught.value.suggested_filename == 'tools-chat.json'
-                data = json.loads(Path(caught.value.path()).read_text(encoding='utf-8'))
-                assert {k: data[k] for k in ('kind', 'id', 'version', 'messages')} == {'kind': 'ui-chat', 'id': 'tools-chat', 'version': 1, 'messages': messages}
-                with page.expect_download() as caught:
-                    press(chat + ' [data-chat-export=md]')
-                assert caught.value.suggested_filename == 'tools-chat.md'
-                assert Path(caught.value.path()).read_text(encoding='utf-8') == ui.chat_markdown(messages, title='tools-chat')
-                # 🗑️ twice forgets it, on both pages
-                press(chat + ' [data-chat-forget]')
-                expect(page.locator(chat + ' [data-chat-forget]')).to_have_text('🗑️?')
-                assert len(messages) == 4 and page.evaluate(kept) == ['ui-chat:tools-chat']
-                press(chat + ' [data-chat-forget]')
-                assert bodies.count() == 0 and page.evaluate(kept) == []
-                open_page('index.html', 'hold')
-                open_chat()
-                assert bodies.count() == 0 and page.evaluate(kept) == []
-                no_overflow()
-                assert errors == [], errors
-            finally:
-                browser.close()
+    assert not spec.get('keep') and {'placeholder', 'ready', 'status', 'chips'} <= set(spec)
+    for path in ('index.html', PAGES.SHELL_PAGE):
+        page = (SITE / path).read_text(encoding='utf-8')
+        assert page.count('<section class="ui-chat"') == 1
+        assert not re.search(r'<section class="ui-chat"[^>]*data-chat-keep', page)
+        assert '<div class="ui-chrome ui-world-head" id="tools-chrome"' in page
+        assert 'data-chat-export="json"' not in page and 'data-chat-export="md"' not in page
 
 
 def test_chat_in_chromium_shows_what_it_is_preparing():
@@ -3066,6 +2947,10 @@ def test_chat_in_chromium_with_pyodide_and_a_gif():
                           '<testcase classname="tests.chat" name="TestTimeout"><failure message="MESSAGE_SENTINEL">'
                           'STACK_SENTINEL</failure></testcase><testcase classname="tests.chat" name="UnrelatedFailure">'
                           '<failure message="OTHER_SENTINEL"/></testcase><testcase name="TestPassed"/></testsuite>')
+            old_history = json.dumps({'version': 1, 'messages': [
+                {'who': 'you', 'text': 'OLD_CONVERSATION_SENTINEL', 'at': '2026-12-01T00:00:00.000Z'},
+            ]})
+            page.evaluate("(value) => localStorage.setItem('ui-chat:tools-chat', value)", old_history)
             page.locator('[data-report-input]').fill(report_xml)
             assert page.evaluate('globalThis.sharedReportPayloads') == []
             assert not header.evaluate('(e) => e.open')
@@ -3078,6 +2963,9 @@ def test_chat_in_chromium_with_pyodide_and_a_gif():
             assert not page.locator('[data-report-triage]').count() and model_requests == []
             reply = say('/test-results TIMEOUT', 'TestTimeout')
             assert '1 件一致' in reply and 'UnrelatedFailure' not in reply
+            assert header.locator('[data-chat-export]').count() == 0
+            assert page.evaluate("Object.keys(localStorage).filter(key => key.startsWith('ui-chat:'))") == ['ui-chat:tools-chat']
+            assert page.evaluate("localStorage.getItem('ui-chat:tools-chat')") == old_history
             assert page.evaluate('globalThis.sharedReportPayloads') == [{
                 'counts': {'passed': 1, 'failed': 2, 'skipped': 0, 'xfailed': 0, 'xpassed': 0, 'error': 0},
                 'failures': [['tests.chat', 'TestTimeout', 'failure'], ['tests.chat', 'UnrelatedFailure', 'failure']],
