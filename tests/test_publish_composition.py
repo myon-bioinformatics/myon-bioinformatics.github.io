@@ -50,8 +50,13 @@ class CompositionMountTests(unittest.TestCase):
         self.assertEqual(doc.count(b'class="listen-piano-white"'), 7)
         self.assertEqual(doc.count(b'class="listen-piano-black"'), 5)
         self.assertIn(b'id="song-key-stamp"', doc)
+        self.assertIn(b'data-cochlea-panel', doc)
+        self.assertIn(b'id="song-cochlea-canvas"', doc)
+        self.assertIn(b'id="song-cochlea-mic"', doc)
+        self.assertIn(b'id="song-cochlea-python"', doc)
         self.assertIn('const playKey = ', music.audition_js('https://runtime.example/pyodide/'))
         self.assertIn('AudioContext', music.audition_js('https://runtime.example/pyodide/'))
+        self.assertIn('python("ssislib.signal", "cochlear_response"', music.audition_js('https://runtime.example/pyodide/'))
 
     def test_the_composer_mounts_without_a_slide_studio(self):
         del self.panels[SLIDES]

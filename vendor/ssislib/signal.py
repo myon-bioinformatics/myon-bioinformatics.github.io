@@ -367,16 +367,31 @@ def peak_amplitude(samples):
     return _peak_amplitude(*_require_samples(samples))
 
 
-def _rms_amplitude(channels, nframes):
-    if nframes == 0:
-        return 0.0
+def _sample_energy(channels):
     total = 0.0
-    count = 0
     for channel in channels:
         for value in channel:
             total += value * value
-            count += 1
-    return math.sqrt(total / count)
+    return total
+
+
+def signal_energy(samples):
+    """Discrete sum of squared amplitudes over all channels and frames.
+
+    Empty frames have energy zero. No sample interval or physical unit
+    conversion is implied; the result has squared amplitude units.
+    """
+    channels, _nframes = _require_samples(samples)
+    energy = _sample_energy(channels)
+    if not math.isfinite(energy):
+        raise ValueError("signal energy must be finite")
+    return energy
+
+
+def _rms_amplitude(channels, nframes):
+    if nframes == 0:
+        return 0.0
+    return math.sqrt(_sample_energy(channels) / (len(channels) * nframes))
 
 
 def rms_amplitude(samples):
@@ -1157,6 +1172,102 @@ def compact_spectrum(samples, *, rate, n_fft, floor=-120.0, threshold=-40.0):
     windowed = [value * weight for value, weight in zip(chunk, taper)]
     magnitudes = magnitude_spectrum([windowed])[0]
     return [db_or_null(magnitude, floor) for magnitude in magnitudes]
+
+
+def erb_rate(frequency_hz):
+    """Glasberg & Moore (1990) ERB-rate scale in Cams for a positive frequency in Hz."""
+    freq = float(frequency_hz)
+    if not math.isfinite(freq) or freq <= 0.0:
+        raise ValueError("frequency_hz must be a finite positive number")
+    return 21.4 * math.log10(0.00437 * freq + 1.0)
+
+
+def erb_to_hz(erb):
+    """Inverse of ``erb_rate``: ERB-rate in Cams back to Hz."""
+    cam = float(erb)
+    if not math.isfinite(cam) or cam < 0.0:
+        raise ValueError("erb must be finite and non-negative")
+    return (10.0 ** (cam / 21.4) - 1.0) / 0.00437
+
+
+def erb_bandwidth(frequency_hz):
+    """Equivalent rectangular bandwidth in Hz at ``frequency_hz``."""
+    freq = float(frequency_hz)
+    if not math.isfinite(freq) or freq <= 0.0:
+        raise ValueError("frequency_hz must be a finite positive number")
+    return 24.7 * (0.00437 * freq + 1.0)
+
+
+def _middle_ear_gain(frequency_hz):
+    """Smooth outer/middle-ear sensitivity weight peaking near 1–3.5 kHz."""
+    low_roll = (frequency_hz / 250.0) ** 2 / (1.0 + (frequency_hz / 250.0) ** 2)
+    high_roll = 1.0 / (1.0 + (frequency_hz / 4500.0) ** 2)
+    return math.sqrt(low_roll * high_roll)
+
+
+def cochlear_bands(*, rate, channels=16, low_hz=100.0, high_hz=None):
+    """ERB-spaced cochlear filterbank specification from apex (low) to base (high)."""
+    rate = _require_rate(rate)
+    if not isinstance(channels, int) or isinstance(channels, bool) or channels < 2:
+        raise ValueError("channels must be an integer >= 2")
+    low = float(low_hz)
+    high = min(3800.0, 0.45 * rate) if high_hz is None else float(high_hz)
+    if not math.isfinite(low) or not math.isfinite(high) or low <= 0.0 or low >= high or high >= 0.5 * rate:
+        raise ValueError("low_hz and high_hz must satisfy 0 < low_hz < high_hz < rate / 2")
+    erb_low, erb_high = erb_rate(low), erb_rate(high)
+    step = (erb_high - erb_low) / (channels - 1)
+    bands = []
+    for index in range(channels):
+        erb = erb_low + index * step
+        center = erb_to_hz(erb)
+        bw = erb_bandwidth(center)
+        bands.append({
+            "channel": index,
+            "center_hz": center,
+            "erb": erb,
+            "bandwidth_hz": bw,
+            "q": center / bw,
+            "middle_ear_gain": _middle_ear_gain(center),
+        })
+    return bands
+
+
+def cochlear_response(samples, *, rate, channels=16, low_hz=100.0, high_hz=None, envelope_hz=60.0, compression=20.0):
+    """Model outer/middle-ear weighting, basilar-membrane ERB filtering, hair-cell rectification, and neural firing."""
+    mono = mix_mono(samples)
+    rate = _require_rate(rate)
+    env_cutoff = float(envelope_hz)
+    comp = float(compression)
+    if not math.isfinite(env_cutoff) or env_cutoff <= 0.0 or env_cutoff >= 0.5 * rate:
+        raise ValueError("envelope_hz must satisfy 0 < envelope_hz < rate / 2")
+    if not math.isfinite(comp) or comp <= 0.0:
+        raise ValueError("compression must be a finite positive number")
+    bands = cochlear_bands(rate=rate, channels=channels, low_hz=low_hz, high_hz=high_hz)
+    nframes = len(mono[0])
+    norm = math.log1p(comp)
+    results = []
+    for band in bands:
+        filtered = bandpass(mono, rate=rate, cutoff=band["center_hz"], q=band["q"])[0]
+        gain = band["middle_ear_gain"]
+        rectified = [max(0.0, value * gain) for value in filtered]
+        envelope = lowpass([rectified], rate=rate, cutoff=env_cutoff)[0] if nframes else []
+        rms_env = math.sqrt(sum(v * v for v in envelope) / nframes) if nframes else 0.0
+        peak_env = max(envelope) if envelope else 0.0
+        firing = math.log1p(comp * rms_env) / norm if rms_env > 0.0 else 0.0
+        results.append({
+            **band,
+            "rms_env": rms_env,
+            "peak_env": peak_env,
+            "firing": min(1.0, firing),
+            "db": db_or_null(rms_env, -120.0),
+        })
+    peak_channel = max(results, key=lambda item: item["firing"])["channel"] if nframes and any(r["firing"] > 0.0 for r in results) else None
+    return {
+        "rate": rate,
+        "nframes": nframes,
+        "channels": results,
+        "peak_channel": peak_channel,
+    }
 
 
 def main(argv=None):

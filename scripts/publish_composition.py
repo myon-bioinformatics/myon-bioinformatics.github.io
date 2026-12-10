@@ -60,6 +60,16 @@ EDITOR_HTML = """<section id="composition" class="ui-panel" data-music-editor da
   <div id="song-timeline" hidden></div>
   <p class="ui-status" id="song-timeline-status" hidden></p>
   <label class="ui-field">歌詞<textarea class="ui-input" id="song-lyrics" data-ui-draft="portfolio-song-lyrics" rows="4"></textarea></label>
+  <details class="ui-panel listen-cochlea-panel" data-cochlea-panel>
+    <summary>👂 聴覚器（蝸牛 ERB モデル）</summary>
+    <p>外耳・中耳の通過特性 → 蝸牛基底膜（16 ERB 帯域: 100–3800 Hz）→ 有毛細胞整流・対数圧縮による発火分布をリアルタイム表示します。</p>
+    <div class="ui-studio-row">
+      <button class="ui-button" type="button" id="song-cochlea-mic" aria-pressed="false">🎙 マイクで聴く</button>
+      <button class="ui-button" type="button" id="song-cochlea-python">🐍 Python 蝸牛モデルで解析</button>
+    </div>
+    <canvas class="listen-cochlea" id="song-cochlea-canvas" width="560" height="150" aria-label="蝸牛 ERB 発火マップ"></canvas>
+    <p class="ui-status" id="song-cochlea-status" role="status">鍵盤を押すかマイクを開くと基底膜の発火を表示します。</p>
+  </details>
 </section>"""
 
 def python_sources(root: Path) -> dict[str, str]:
@@ -227,26 +237,137 @@ if (editor) {
     setCurrentItem(songSections, null);
     $("song-status").textContent = "停止しました。";
   };
-  // 🎹 Keys: play the note immediately with Web Audio API, and when ✍️ 入力 is checked, stamp its pitch (or degree / rest)
-  // with the chosen note value (♬ ♪ ♩ 🎵 🎶) at the end of the track last touched; ⌫ takes that track's last token off.
+  // 🎹 Keys & 👂 Cochlea: play the note immediately with Web Audio API, feed the 16-band ERB cochlear analyzer, and when
+  // ✍️ 入力 is checked, stamp its pitch (or degree / rest) at the end of the track last touched; ⌫ takes that track's last token off.
   const SEMITONES = {C: 0, "D♭": 1, D: 2, "E♭": 3, E: 4, F: 5, "G♭": 6, G: 7, "A♭": 8, A: 9, "B♭": 10, B: 11};
-  let keyCtx = null;
-  const playKey = (note, octave) => {
+  const erbRate = f => 21.4 * Math.log10(0.00437 * f + 1);
+  const erbHz = e => (10 ** (e / 21.4) - 1) / 0.00437;
+  const COCHLEA_BANDS = Array.from({length: 16}, (_, i) => {
+    const f = erbHz(erbRate(100) + (erbRate(3800) - erbRate(100)) * (i / 15));
+    const gain = Math.sqrt(((f / 250) ** 2 / (1 + (f / 250) ** 2)) * (1 / (1 + (f / 4500) ** 2)));
+    return {hz: f, gain};
+  });
+  let keyCtx = null, cochleaAnalyser = null, cochleaBins = null, cochleaTimer = 0, cochleaHoldUntil = 0, micStream = null, micSource = null;
+  const drawCochlea = (levels, note) => {
+    const canvas = $("song-cochlea-canvas");
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d"), w = canvas.width, h = canvas.height, n = levels.length;
+    ctx.fillStyle = "#0d1117";
+    ctx.fillRect(0, 0, w, h);
+    const padX = 12, padTop = 14, padBot = 24, barW = (w - padX * 2) / n;
+    let peakIdx = 0, peakVal = 0;
+    for (let i = 0; i < n; i++) {
+      const v = Math.max(0, Math.min(1, levels[i]));
+      if (v > peakVal) { peakVal = v; peakIdx = i; }
+      const barH = v * (h - padTop - padBot), x = padX + i * barW + 2, y = h - padBot - barH;
+      ctx.fillStyle = `hsl(${210 - v * 170}, 85%, ${42 + v * 22}%)`;
+      ctx.fillRect(x, y, Math.max(2, barW - 4), barH);
+    }
+    ctx.fillStyle = "#8b949e";
+    ctx.font = "11px sans-serif";
+    ctx.fillText("100 Hz (Apex)", padX, h - 6);
+    ctx.fillText("3800 Hz (Base)", w - padX - 82, h - 6);
+    if (note && $("song-cochlea-status")) {
+      $("song-cochlea-status").textContent = peakVal > 0.02
+        ? `👂 最大発火: ch${peakIdx + 1} (${Math.round(COCHLEA_BANDS[peakIdx].hz)} Hz) / 強度 ${Math.round(peakVal * 100)}%`
+        : "👂 無音（鍵盤を押すかマイクを開くと基底膜の発火を表示します）";
+    }
+  };
+  const ensureAudio = () => {
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
-    const semi = SEMITONES[note];
-    if (!AudioCtx || semi === undefined) return;
+    if (!AudioCtx) return null;
     keyCtx ??= new AudioCtx();
     if (keyCtx.state === "suspended") keyCtx.resume().catch(() => {});
-    const now = keyCtx.currentTime, osc = keyCtx.createOscillator(), gain = keyCtx.createGain();
+    if (!cochleaAnalyser) {
+      cochleaAnalyser = keyCtx.createAnalyser();
+      cochleaAnalyser.fftSize = 2048;
+      cochleaAnalyser.smoothingTimeConstant = 0.65;
+      cochleaBins = new Float32Array(cochleaAnalyser.frequencyBinCount);
+    }
+    return keyCtx;
+  };
+  const stepCochlea = () => {
+    if (!cochleaAnalyser || !cochleaBins) return;
+    cochleaAnalyser.getFloatFrequencyData(cochleaBins);
+    const nyquist = keyCtx.sampleRate / 2, stepHz = nyquist / cochleaBins.length;
+    const levels = COCHLEA_BANDS.map(({hz, gain}, idx) => {
+      const lo = idx === 0 ? hz * 0.85 : Math.sqrt(COCHLEA_BANDS[idx - 1].hz * hz);
+      const hi = idx === COCHLEA_BANDS.length - 1 ? hz * 1.15 : Math.sqrt(hz * COCHLEA_BANDS[idx + 1].hz);
+      const b0 = Math.max(1, Math.floor(lo / stepHz)), b1 = Math.min(cochleaBins.length - 1, Math.ceil(hi / stepHz));
+      let peakDb = -120;
+      for (let b = b0; b <= b1; b++) if (cochleaBins[b] > peakDb) peakDb = cochleaBins[b];
+      const lin = Math.max(0, 10 ** ((peakDb + 18) / 20)) * gain;
+      return Math.log1p(20 * lin) / Math.log1p(20);
+    });
+    drawCochlea(levels, true);
+    if (!micStream && performance.now() > cochleaHoldUntil) {
+      clearInterval(cochleaTimer);
+      cochleaTimer = 0;
+    }
+  };
+  const startCochleaLoop = ms => {
+    cochleaHoldUntil = Math.max(cochleaHoldUntil, performance.now() + ms);
+    if (!cochleaTimer) cochleaTimer = setInterval(stepCochlea, 50);
+  };
+  const stopMic = () => {
+    micSource?.disconnect();
+    micSource = null;
+    micStream?.getTracks().forEach(t => t.stop());
+    micStream = null;
+    if (cochleaTimer && !micStream) { clearInterval(cochleaTimer); cochleaTimer = 0; }
+    const btn = $("song-cochlea-mic");
+    if (btn) { btn.textContent = "🎙 マイクで聴く"; btn.setAttribute("aria-pressed", "false"); }
+  };
+  document.addEventListener("studio-audio-stop", stopMic);
+  window.addEventListener("pagehide", stopMic);
+  if ($("song-cochlea-mic")) $("song-cochlea-mic").onclick = async () => {
+    if (micStream) { stopMic(); return; }
+    if (!navigator.mediaDevices?.getUserMedia) {
+      $("song-cochlea-status").textContent = "⚠️ このブラウザではマイク入力を使えません。";
+      return;
+    }
+    try {
+      const ctx = ensureAudio();
+      if (!ctx) return;
+      micStream = await navigator.mediaDevices.getUserMedia({audio: true});
+      micSource = ctx.createMediaStreamSource(micStream);
+      micSource.connect(cochleaAnalyser);
+      $("song-cochlea-mic").textContent = "⏹ マイクを止める";
+      $("song-cochlea-mic").setAttribute("aria-pressed", "true");
+      startCochleaLoop(1e9);
+    } catch (error) {
+      stopMic();
+      $("song-cochlea-status").textContent = "⚠️ マイクを開けません: " + (error?.message ?? error);
+    }
+  };
+  if ($("song-cochlea-python")) $("song-cochlea-python").onclick = async () => {
+    const status = $("song-cochlea-status");
+    try {
+      status.textContent = "⏳ 🐍 蝸牛モデルを計算中…";
+      const rate = 8000, hz = 440 * 2 ** (Number($("song-octave").value) - 4);
+      const samples = [Array.from({length: 1200}, (_, i) => 0.5 * Math.sin(2 * Math.PI * hz * i / rate))];
+      const resp = await python("ssislib.signal", "cochlear_response", samples, rate, 16, 100.0, 3800.0);
+      drawCochlea(resp.channels.map(ch => ch.firing), false);
+      const peak = resp.channels[resp.peak_channel ?? 0];
+      status.textContent = `🐍 A${$("song-octave").value} (${Math.round(hz)} Hz) → 最大発火 ch${peak.channel + 1} (${Math.round(peak.center_hz)} Hz, Q=${peak.q.toFixed(1)}, 発火 ${Math.round(peak.firing * 100)}%)`;
+    } catch (error) { status.textContent = say(error, "解析できません: "); }
+  };
+  const playKey = (note, octave) => {
+    const semi = SEMITONES[note];
+    const ctx = ensureAudio();
+    if (!ctx || semi === undefined) return;
+    const now = ctx.currentTime, osc = ctx.createOscillator(), gain = ctx.createGain();
     osc.type = "triangle";
     osc.frequency.setValueAtTime(440 * 2 ** ((12 * (octave + 1) + semi - 69) / 12), now);
     gain.gain.setValueAtTime(0.001, now);
     gain.gain.linearRampToValueAtTime(0.18, now + 0.015);
     gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.35);
     osc.connect(gain);
-    gain.connect(keyCtx.destination);
+    gain.connect(ctx.destination);
+    if (cochleaAnalyser) gain.connect(cochleaAnalyser);
     osc.start(now);
     osc.stop(now + 0.36);
+    if ($("song-cochlea-canvas")?.closest("details")?.open) startCochleaLoop(450);
   };
   let stamped = editor.querySelector("[data-track-text]");
   editor.addEventListener("focusin", ({target}) => { if (target.matches("[data-track-text]")) stamped = target; });
