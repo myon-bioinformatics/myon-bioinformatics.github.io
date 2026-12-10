@@ -1,0 +1,201 @@
+"""Replay real E34 CLI records through DRAgoWing and RenderMarket.
+
+Use the same flow checkouts and locked UI/BrowserTestKit dependencies as the
+existing Portfolio CI. No generated HTML, SVG or JSONL is published or stored.
+"""
+import importlib.util
+import json
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+FFSS = ROOT / ".test-deps/flow/FluidFullSpeedSimulation"
+DRA = ROOT / ".test-deps/flow/DRAgoWing"
+BLUE = ROOT / ".test-deps/blueprobe/blueprobe.py"
+DOC = ROOT / "docs/daniell-cell.md"
+RUNS = ("none", "impermeable", "porous")
+FIELDS = ("external_electrons", "step_electrons", "anode_charge", "cathode_charge")
+PUBLISHED_FIELDS = ("external_electrons", "anode_charge")
+THEMES = ("github-like", "terminal")
+
+pytestmark = pytest.mark.skipif(
+    not all((root / ".git").exists() for root in (FFSS, DRA)),
+    reason="requires the existing flow provider checkouts",
+)
+
+
+def _module(name, path, monkeypatch):
+    spec = importlib.util.spec_from_file_location(name, path)
+    module = importlib.util.module_from_spec(spec)
+    monkeypatch.setitem(sys.modules, name, module)
+    spec.loader.exec_module(module)
+    assert Path(module.__file__).resolve() == path.resolve()
+    return module
+
+
+def _fences(source):
+    # Test only: all producer fences are the canonical complete fence format.
+    return re.findall(r"^\x60\x60\x60dragowing-figure\n(.*?)^\x60\x60\x60$", source, re.M | re.S)
+
+
+@pytest.fixture
+def replay(tmp_path, monkeypatch):
+    """Generate CLI JSONL, then compare with the independent simulator history."""
+    dw = _module("portfolio_e34_dragowing", DRA / "dragowing.py", monkeypatch)
+    assert BLUE.is_file(), "CI must stage its existing pinned BlueProbe"
+    bp = _module("portfolio_e34_blueprobe", BLUE, monkeypatch)
+    path = tmp_path / "e34.jsonl"
+    subprocess.run([sys.executable, "-S", str(FFSS / "fluidfullspeedsimulation.py"),
+                    "run", "E34", "--jsonl", str(path)], cwd=FFSS,
+                   check=True, capture_output=True, text=True, timeout=60)
+    rows = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
+    actual = subprocess.run(
+        [sys.executable, "-S", "-c",
+         "import json; from fluidlib.daniell_cell import simulate_daniell_cell as s; "
+         "print(json.dumps({k:s(k) for k in ('none','impermeable','porous')}))"],
+        cwd=FFSS, check=True, capture_output=True, text=True, timeout=60,
+    )
+    simulations = json.loads(actual.stdout)
+    records = dw.read_ffss(path)
+    assert list(records) == [("E34", run) for run in RUNS]
+    assert len(rows) == 60
+    assert [row for history in records.values() for row in history] == rows
+    for run, final in zip(RUNS, (0, 2, 80), strict=True):
+        simulation = simulations[run]
+        history = records[("E34", run)]
+        assert simulation["conserved"]
+        assert history == [{"id": "E34", "slug": "daniell-cell", "run": run, **row}
+                           for row in simulation["history"]]
+        assert [row["step"] for row in history] == list(range(1, 21))
+        cumulative = 0
+        for row in history:
+            assert all(type(v) is int for k, v in row.items() if k not in ("id", "slug", "run"))
+            assert all(v >= 0 for k, v in row.items()
+                       if k not in ("id", "slug", "run", "anode_charge", "cathode_charge"))
+            cumulative += row["step_electrons"]
+            assert row["external_electrons"] == cumulative == 2 * (row["cu_metal"] - 20)
+            assert 100 - row["zn_metal"] == row["cu_metal"] - 20 + row["cu_on_zn"]
+            assert row["zn_metal"] + row["zn2_anode"] + row["zn2_cathode"] == 140
+            assert row["cu_metal"] + row["cu_on_zn"] + row["cu2_anode"] + row["cu2_cathode"] == 60
+            assert row["so4_anode"] + row["so4_cathode"] == 80
+            for compartment in ("anode", "cathode"):
+                assert row[compartment + "_charge"] == 2 * (
+                    row["zn2_" + compartment] + row["cu2_" + compartment] - row["so4_" + compartment])
+            assert row["anode_charge"] + row["cathode_charge"] == 0
+            if run == "porous":
+                assert row["anode_charge"] == row["cathode_charge"] == 0
+        assert cumulative == simulation["external_electrons"] == final
+        assert [r["step_electrons"] for r in history] == {
+            "none": [0] * 20, "impermeable": [2] + [0] * 19, "porous": [4] * 20,
+        }[run]
+    return dw, bp, records
+
+
+def _series(dw, records, field):
+    source = dw.ffss_series_markdown(records, "E34", x="step", y=field)
+    bodies = _fences(source)
+    assert len(bodies) == 3
+    for body, run in zip(bodies, RUNS, strict=True):
+        spec = dw.figure_fence_spec(body)
+        trace, = spec["data"]
+        history = records[("E34", run)]
+        assert trace["name"] == run
+        assert trace["x"] == [row["step"] for row in history]
+        assert trace["y"] == [row[field] for row in history]
+        assert spec["layout"]["xaxis"]["title"]["text"] == "step"
+        assert spec["layout"]["yaxis"]["title"]["text"] == field
+    return source
+
+
+def _images(bp, html):
+    return [node.attributes["src"] for node in bp.HtmlTree(html).css("figure.dragowing-figure img")]
+
+
+def _observe(bp, html, expected):
+    report = bp.references.observe(html)
+    assert report["complete"], report
+    assert not report["counts"].get("duplicate_id", 0), report
+    assert not report["counts"].get("invalid_id", 0), report
+    assert _images(bp, html) == expected
+    assert not bp.HtmlTree(html).css("code.language-dragowing-figure")
+
+
+def _document(dw, source, theme):
+    import ascii_artist
+    import markdown
+    from pswlib import render_market as market
+
+    return market.render_document(source, markdown=markdown, ascii_artist=ascii_artist,
+                                  dragowing=dw, theme=theme, title="E34")
+
+
+def test_e34_actual_jsonl_and_rich_markdown(replay, monkeypatch):
+    dw, bp, records = replay
+    # Every numerical column, not only the two displayed in the public note.
+    row = records[("E34", RUNS[0])][0]
+    fields = sorted(set(row) - {"id", "slug", "run", "step"})
+    generated = {field: _series(dw, records, field) for field in fields}
+    source = DOC.read_text(encoding="utf-8")
+    published = [body for body in _fences(source) if json.loads(body)["kind"] == "series"]
+    assert published == [body for field in PUBLISHED_FIELDS for body in _fences(generated[field])]
+    # Check both the existing note and the remaining electron/charge projections.
+    extra = "\n".join(generated[field] for field in FIELDS if field not in PUBLISHED_FIELDS)
+    for text in (source, extra):
+        expected = [src for body in _fences(text) for src in _images(bp, dw.figure_fence_html(body))]
+        assert len(expected) == len(_fences(text))
+        for theme in THEMES:
+            _observe(bp, _document(dw, text, theme), expected)
+
+    # Portfolio's existing static rich Markdown path must also accept the note
+    # using its locked vendored renderer, without a special page or converter.
+    rich = _module("portfolio_e34_rich_markdown", ROOT / "tools/rich_markdown.py", monkeypatch)
+    fragment = rich.render_fragment(source, build_time={})
+    assert len(_images(bp, fragment)) == len(_fences(source))
+    assert not bp.HtmlTree(fragment).css("code.language-dragowing-figure")
+
+
+def test_e34_render_market_browser(replay, tmp_path):
+    sync = pytest.importorskip("playwright.sync_api")
+    from btk import serve_static
+    from btklib.platform_adapter import assert_in_view
+
+    dw, bp, _ = replay
+    source = DOC.read_text(encoding="utf-8")
+    expected = [src for body in _fences(source) for src in _images(bp, dw.figure_fence_html(body))]
+    assert len(expected) == 7  # existing schematic plus six observed series
+    for theme in THEMES:
+        (tmp_path / (theme + ".html")).write_text(_document(dw, source, theme), encoding="utf-8")
+    with serve_static(tmp_path) as origin, sync.sync_playwright() as playwright:
+        browser = playwright.chromium.launch()
+        try:
+            for theme in THEMES:
+                for width in (320, 1280):
+                    with browser.new_context(viewport={"width": width, "height": 900}) as context:
+                        page = context.new_page()
+                        errors = []
+                        page.on("pageerror", lambda error: errors.append(str(error)))
+                        assert page.goto(origin + "/" + theme + ".html").ok
+                        assert page.locator("body").get_attribute("data-ui-theme") == theme
+                        figures = page.locator("figure.dragowing-figure")
+                        sync.expect(figures).to_have_count(len(expected))
+                        page.wait_for_function("""() => [...document.querySelectorAll(
+                            'figure.dragowing-figure img')].every(img => img.complete && img.naturalWidth > 0)""")
+                        _observe(bp, page.content(), expected)
+                        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+                        for figure in figures.all():
+                            assert_in_view(figure, page)
+                            sizes = figure.evaluate("""e => ({
+                                width:e.clientWidth, extent:e.scrollWidth,
+                                overflow:getComputedStyle(e).overflowX})""")
+                            assert sizes["overflow"] in ("auto", "scroll")
+                            if width == 320:
+                                assert sizes["extent"] > sizes["width"], sizes
+                                assert figure.evaluate("e => {e.scrollLeft = e.scrollWidth; return e.scrollLeft}") > 0
+                                figure.evaluate("e => {e.scrollLeft = 0}")
+                        assert not errors, errors
+        finally:
+            browser.close()
