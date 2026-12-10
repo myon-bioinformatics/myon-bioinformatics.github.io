@@ -210,25 +210,35 @@ def tools_words() -> dict[str, list[str]]:
     return {**opens, **{ja: row for card in _front_module().PORTAL for ja, row in card.get('words', {}).items()}}
 
 
-@functools.lru_cache(maxsize=None)
-def front_doors(samples: frozenset = frozenset()) -> tuple[dict, ...]:
+def front_doors(document: str | None = None, *, samples: frozenset = frozenset()) -> tuple[dict, ...]:
     """🚪 Every page one step from the front page, read from the front page itself (PySaiyanWeBoo's ``page_doors``): a link added to
     it (a card, a card's link, a project, a note) is a row of 🚪, named by the headings above it (🧰 Tools › 🪐 仮想・拡張エリア ›
     🗼 パラレル東京). Nothing is listed for 🚪 anywhere else."""
     import pysaiyanweboo as ui
-    return tuple(ui.page_doors(_front_module().document(ROOT, samples=samples)))
+    if document is None:
+        document = _front_module().document(ROOT, samples=samples)
+    return tuple(ui.page_doors(document))
 
 
-def tools_site(prefix: str = '../', tools: dict | None = None, *, home: bool = True, samples: frozenset = frozenset()) -> dict:
+def _front_snapshot(root: Path, samples: frozenset):
+    """Render the front once per build and extract navigation from those exact bytes."""
+    document = _front_module().document(root, samples=samples)
+    return document, front_doors(document)
+
+
+def tools_site(prefix: str = '../', tools: dict | None = None, *, home: bool = True, samples: frozenset = frozenset(),
+               doors: tuple[dict, ...] | None = None) -> dict:
     """🧰 What this site says of itself to PySaiyanWeBoo's ``add_site_chrome`` (its ``site``), for a page ``prefix`` below the root:
     🏠 back to the cards (``home=False``: the front page itself), ``tools``, the emoji the page adds (``{'🔗': {'label': …, 'links': […]}}``),
     the cards' titles after what the page says of itself on the board, the cards' names in 🌐's languages (``tools_words``), 🚪 every
     page one step from the front page (``front_doors``, with ``samples``, what was recorded for it) and, after the pull-down, 🐦 the X
     account. ☰ is each page's own."""
+    if doors is None:
+        doors = front_doors(samples=frozenset(samples))
     return {'home': prefix + 'index.html#tools' if home else False, 'tools': tools or {},
             'items': [{'text': card['title']} for card in _front_module().PORTAL], 'words': tools_words(),
             'door': [{'emoji': '🏠', 'label': 'Tools', 'href': prefix + 'index.html#tools'},         # 🌐 the names are the chrome's words (data-words)
-                     *({**door, 'href': prefix + door['href'][2:] if door['href'].startswith('./') else door['href']} for door in front_doors(frozenset(samples)))],
+                     *({**door, 'href': prefix + door['href'][2:] if door['href'].startswith('./') else door['href']} for door in doors)],
             'foot': [{'emoji': '🐦', 'label': f'X (Twitter) @{X_URL.rpartition("/")[2]}', 'href': X_URL}],
             'spell': {'scope': 'myon-portfolio', 'keys': spell_keys()}}
 
@@ -284,7 +294,7 @@ def add_skip_link(page: str) -> str:
 
 
 def add_site_chrome(page: str, path: str, tools: dict | None = None, *, title: str = 'TOOLS', home: bool = True, views: dict | None = None,
-                    samples: frozenset = frozenset()) -> str:
+                    samples: frozenset = frozenset(), doors: tuple[dict, ...] | None = None) -> str:
     """🧰 The parts both pages of the site share (``index.html``, ``tools/index.html``: ``path``): PySaiyanWeBoo's ``add_site_chrome``,
     the one the repositories' guides carry, told what this site is (``tools_site``): 📟 the board (what the page says of itself, then
     the cards), 🫧, 🏠 ⭐ ⚙️, ☰ ⋯, and 🚪 every page one step from the front page, 🐦 X and 📦 at the foot. What a page asks of the header it declares itself
@@ -292,17 +302,18 @@ def add_site_chrome(page: str, path: str, tools: dict | None = None, *, title: s
     ⌨️ ``add_skip_link`` puts the keyboard's way past the header first."""
     import pysaiyanweboo as ui
     prefix = '../' * path.count('/') or './'
-    return add_skip_link(ui.add_site_chrome(page, [], title=title, site=tools_site(prefix, tools, home=home, samples=samples), views=views))
+    return add_skip_link(ui.add_site_chrome(page, [], title=title, site=tools_site(prefix, tools, home=home, samples=samples, doors=doors), views=views))
 
 
-def render_front(root: Path = ROOT, samples=frozenset()) -> dict[str, bytes]:
+def render_front(root: Path = ROOT, samples=frozenset(), *, snapshot: tuple[str, tuple[dict, ...]] | None = None) -> dict[str, bytes]:
     """The portfolio's own front page (scripts/front_page.py), built from profile.json, api/repos.json and projects.json, with the
     site's shared header, side and foot (``add_site_chrome``: the board reads the page's description, ☰ lists its sections).
 
     It is not in the lock: api/repos.json is refreshed by a workflow, and the page must follow it without a lock refresh."""
     import pysaiyanweboo as ui
     front = _front_module()
-    page = add_site_chrome(front.document(root, samples=samples), 'index.html', {**front.LINKS, **chat_tool()}, title='MYON', home=False, samples=samples)
+    document, doors = _front_snapshot(root, samples) if snapshot is None else snapshot
+    page = add_site_chrome(document, 'index.html', {**front.LINKS, **chat_tool()}, title='MYON', home=False, doors=doors)
     return {'index.html': ui.stamp_page_size(chat_script(ui, page, 'index.html')).encode('utf-8')}   # 💬 the same chat as the screen's, from the root
 
 
@@ -2167,7 +2178,8 @@ def save_rows(ui, documents: dict[str, str]) -> tuple[dict[str, str], dict[str, 
     return documents, saves
 
 
-def render_shell(ui, panels: dict[str, tuple[bytes | None, str | None]], samples: frozenset = frozenset()) -> bytes:
+def render_shell(ui, panels: dict[str, tuple[bytes | None, str | None]], samples: frozenset = frozenset(), *,
+                 doors: tuple[dict, ...] | None = None) -> bytes:
     """🧰 tools/index.html: the screen every tool is a view of (``#gif``, ``#maps``, …; 🏠 ``#home`` lists them), built with
     PySaiyanWeBoo's ``views`` (``component_parts("views", …)``). ``panels`` maps the path a tool's document was built for to
     (document, repository): ``repository`` None is this site's own (an id it shares stops the build; another's, or one with no
@@ -2203,7 +2215,7 @@ def render_shell(ui, panels: dict[str, tuple[bytes | None, str | None]], samples
         config = json.dumps({'saves': saves, 'pyodide': _chat().RUNTIME['pyodide'], 'sources': posixpath.relpath(SAVE_SOURCES, posixpath.dirname(SHELL_PAGE))},
                             ensure_ascii=False).replace('<', '\\u003c')
         page = ui.add_part(page, {'html': f'<script type="application/json" id="save-config">{config}</script>', 'js': SAVE_JS})
-    page = add_site_chrome(page, SHELL_PAGE, chat_tool(), views=hosted, samples=samples).replace(mark, screen['html'], 1)   # 💬 the one emoji of its own: 🚪 lists every place
+    page = add_site_chrome(page, SHELL_PAGE, chat_tool(), views=hosted, samples=samples, doors=doors).replace(mark, screen['html'], 1)   # 💬 the one emoji of its own: 🚪 lists every place
     page = chat_script(ui, page)                                           # after the chrome's module: the chat is bound to its box
     icons = {'icon': '../assets/brand/favicon-32x32.png', 'touch_icon': '../assets/brand/myon-profile-icon.png'}   # 📱 the home-screen shortcut
     return ui.stamp_page_size(ui.home_label(page, '🧰 道具', **icons)).encode('utf-8')
@@ -2248,14 +2260,15 @@ def _write_site(output: Path, root: Path, generated: dict[str, bytes]) -> None:
     """Assemble the site from the assets and local panels already verified in this build."""
     import pysaiyanweboo as ui
     samples = recorded_samples(output)
-    payload = {**generated, **render_front(root, samples), **card_parts(ui, output, recorded=True)}
+    snapshot = _front_snapshot(root, samples)
+    payload = {**generated, **render_front(root, samples, snapshot=snapshot), **card_parts(ui, output, recorded=True)}
     own = {key: (payload.pop(key), None) for key in [key for key in payload if '#' in key]}   # 🧰 every #name is a panel
     panels = {**own, **tool_panels(output, root)}
     music = load_module("publish_composition", "scripts/publish_composition.py")
     if music.attach_music_view(panels):
         payload[music.PLAYER] = music.audition_js(_chat().RUNTIME['pyodide']).encode()
         payload['tools/listen/python.json'] = json.dumps(music.python_sources(root), ensure_ascii=False).encode()
-    payload[SHELL_PAGE] = render_shell(ui, panels, samples)
+    payload[SHELL_PAGE] = render_shell(ui, panels, samples, doors=snapshot[1])
     payload[SAVE_SOURCES] = json.dumps(save_sources(root), ensure_ascii=False).encode()   # 🐍 beside the screen: fetched on the first 📄 📊
     for name, data in payload.items():
         path = output / name
