@@ -7,6 +7,7 @@ receipt's ``voices``); the recorded ones are OSS recordings MAKIMONO adopts (the
 sources; each licence ships beside its folder)."""
 import argparse
 import json
+from html import escape
 from pathlib import Path
 
 PLAYER = "tools/listen/audition.mjs"   # 🎵 the player beside the card's folder: its ../vendor/ is the screen's tools/vendor/
@@ -21,8 +22,8 @@ EDITOR_HTML = """<section id="composition" class="ui-panel" data-music-editor da
     <label>キー <select class="ui-input" id="song-key" data-ui-draft="portfolio-song-key">""" + "".join(   # ⭕ the circle of fifths: each key beside its neighbours, the relative minors after
         f'<optgroup label="{label}">' + "".join(f"<option>{name}</option>" for name in names.split()) + "</optgroup>" for label, names in (
             ("長調（五度圏の順）", "C G D A E B G♭ D♭ A♭ E♭ B♭ F"), ("短調（平行調）", "Am Em Bm F♯m C♯m G♯m E♭m B♭m Fm Cm Gm Dm"))) + """</select></label>
-    <label>BPM <input class="ui-input" type="number" id="song-bpm" data-ui-draft="portfolio-song-bpm" value="120" min="30" max="300" required></label>
-    <label>曲順 <input class="ui-input" id="song-order" data-ui-draft="portfolio-song-order" value="Aメロ サビ サビ"></label>
+    <label>BPM <input class="ui-input" type="number" id="song-bpm" data-ui-draft="portfolio-song-bpm" value="120" placeholder="例：120" min="30" max="300" required></label>
+    <label>曲順 <input class="ui-input" id="song-order" data-ui-draft="portfolio-song-order" value="Aメロ サビ サビ" placeholder="例：Aメロ サビ サビ"></label>
   </div>
 """ + "".join(f"""  <fieldset class="ui-field" data-song-track="{name}">
     <legend>{name}</legend>
@@ -32,7 +33,7 @@ EDITOR_HTML = """<section id="composition" class="ui-panel" data-music-editor da
       <label title="コードを1音ずつ鳴らす"><input type="checkbox" data-track-chords data-ui-draft="portfolio-song-chords-{index}"{" checked" if chords else ""} aria-label="{name} をコードとして鳴らす"> 🎹</label>
       <label title="曲の長さまで繰り返す"><input type="checkbox" data-track-loop data-ui-draft="portfolio-song-loop-{index}"{" checked" if loop else ""} aria-label="{name} を曲の長さまで繰り返す"> 🔁</label>
     </div>
-    <textarea class="ui-input" data-track-text data-ui-draft="portfolio-song-track-{index}" rows="2" aria-label="{name}（音名・I〜vii・null は休符、♩ などの音符で長さ、コードは I7・♭III・I on III、( … )*2 で繰り返し。パート名 = … の行は曲順どおりに並びます）">{text}</textarea>
+    <textarea class="ui-input" data-track-text data-ui-draft="portfolio-song-track-{index}" rows="2" placeholder="例：{escape((text or 'C4♩ null♩').splitlines()[0], quote=True)}" aria-label="{name}（音名・I〜vii・null は休符、♩ などの音符で長さ、コードは I7・♭III・I on III、( … )*2 で繰り返し。パート名 = … の行は曲順どおりに並びます）">{text}</textarea>
   </fieldset>
 """ for index, (name, voice, chords, loop, text) in enumerate(TRACKS)) + """  <div class="ui-studio-row" id="song-keys" role="group" aria-label="🎹 押した音を、最後に触れたトラックの終わりに足す">""" + "".join(
     f'<button class="ui-button" type="button" data-note="{name}">{name}</button>' for name in OCTAVE) + "".join(

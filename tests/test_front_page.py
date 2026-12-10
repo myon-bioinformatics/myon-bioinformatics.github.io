@@ -1139,6 +1139,16 @@ def test_cards_and_controls_use_the_pinned_shared_ui(page):
         assert page.locator(selector).first.bounding_box()["height"] >= 44, selector
 
 
+def test_music_workshop_uses_shared_hints_and_keeps_its_examples(page):
+    page.goto("/tools/#listen")
+    lyrics = page.locator("#song-lyrics")
+    expect(lyrics).to_have_attribute("placeholder", "歌詞")
+    expect(lyrics).to_have_value("")
+    expect(page.locator("[data-track-text]").last).to_have_attribute("placeholder", "例：C4♩ null♩")
+    expect(page.locator("#song-order")).to_have_value("Aメロ サビ サビ")
+    expect(page.locator("[data-music-editor] a").first).to_have_attribute("title", re.compile("tonejs-instruments"))
+
+
 def test_a_colour_theme_recolours_every_display_mode_and_is_remembered(page, site):
     open_front(page, site)
     background = lambda: page.evaluate("getComputedStyle(document.body).backgroundColor")
