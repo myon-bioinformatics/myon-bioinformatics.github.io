@@ -100,7 +100,7 @@ PORTAL = [
   'words': {'GIF工房': ['GIF studio', 'Atelier GIF', 'Taller GIF', 'Oficina GIF', 'استوديو GIF', 'GIF 工坊', 'Студия GIF', 'Studio GIF', 'GIF-Werkstatt', 'Studio ya GIF']},
   'from': ('PySaiyanWeBoo',), 'make': 'gif_panel'},
  {'title': '🌊 流れの実験室', 'id': 'flow',
-  'text': '📜 TTL の槽と管を 🐍 FFSS が流す実験台（💧🪙💴🍜🧠・2D / 3D）と、FFSS の全場面・DRAgoWing の全図。',
+  'text': '📜 TTL の槽と管を 🐍 FFSS が流す実験台（💧🪙💴🍜🧠・2D / 3D）。実験デモは FFSS の README へ。',
   'words': {'流れの実験室': ['Flow lab', 'Labo des flux', 'Laboratorio de flujos', 'Laboratório de fluxos', 'مختبر التدفق', '流动实验室', 'Лаборатория потоков', 'Lab aliran', 'Strömungslabor', 'Maabara ya mtiririko']},
   'from': ('FluidFullSpeedSimulation', 'DRAgoWing'), 'make': 'render_flow', 'record': 'record_flow'},
  {'title': '🧠 リポジトリ地図', 'id': 'repo-map',
