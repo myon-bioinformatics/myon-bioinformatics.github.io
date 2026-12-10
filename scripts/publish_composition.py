@@ -247,7 +247,11 @@ if (editor) {
     const gain = Math.sqrt(((f / 250) ** 2 / (1 + (f / 250) ** 2)) * (1 / (1 + (f / 4500) ** 2)));
     return {hz: f, gain};
   });
+  const NOTE_NAMES = ["C", "Db", "D", "Eb", "E", "F", "Gb", "G", "Ab", "A", "Bb", "B"];
+  const WAVE_VOICES = new Set(["sine", "triangle", "square", "sawtooth"]);
   let keyCtx = null, cochleaAnalyser = null, cochleaBins = null, cochleaTimer = 0, cochleaHoldUntil = 0, micStream = null, micSource = null;
+  let keyTone = null, toneAnalyser = null, toneBins = null, activeAnalyser = null, activeSampleRate = 48000;
+  const toneSynths = new Map();
   const drawCochlea = (levels, note) => {
     const canvas = $("song-cochlea-canvas");
     if (!canvas) return;
@@ -287,15 +291,17 @@ if (editor) {
     return keyCtx;
   };
   const stepCochlea = () => {
-    if (!cochleaAnalyser || !cochleaBins) return;
-    cochleaAnalyser.getFloatFrequencyData(cochleaBins);
-    const nyquist = keyCtx.sampleRate / 2, stepHz = nyquist / cochleaBins.length;
+    const analyser = activeAnalyser || cochleaAnalyser;
+    const bins = analyser === toneAnalyser ? toneBins : cochleaBins;
+    if (!analyser || !bins) return;
+    analyser.getFloatFrequencyData(bins);
+    const nyquist = activeSampleRate / 2, stepHz = nyquist / bins.length;
     const levels = COCHLEA_BANDS.map(({hz, gain}, idx) => {
       const lo = idx === 0 ? hz * 0.85 : Math.sqrt(COCHLEA_BANDS[idx - 1].hz * hz);
       const hi = idx === COCHLEA_BANDS.length - 1 ? hz * 1.15 : Math.sqrt(hz * COCHLEA_BANDS[idx + 1].hz);
-      const b0 = Math.max(1, Math.floor(lo / stepHz)), b1 = Math.min(cochleaBins.length - 1, Math.ceil(hi / stepHz));
+      const b0 = Math.max(1, Math.floor(lo / stepHz)), b1 = Math.min(bins.length - 1, Math.ceil(hi / stepHz));
       let peakDb = -120;
-      for (let b = b0; b <= b1; b++) if (cochleaBins[b] > peakDb) peakDb = cochleaBins[b];
+      for (let b = b0; b <= b1; b++) if (bins[b] > peakDb) peakDb = bins[b];
       const lin = Math.max(0, 10 ** ((peakDb + 18) / 20)) * gain;
       return Math.log1p(20 * lin) / Math.log1p(20);
     });
@@ -332,6 +338,8 @@ if (editor) {
       micStream = await navigator.mediaDevices.getUserMedia({audio: true});
       micSource = ctx.createMediaStreamSource(micStream);
       micSource.connect(cochleaAnalyser);
+      activeAnalyser = cochleaAnalyser;
+      activeSampleRate = ctx.sampleRate;
       $("song-cochlea-mic").textContent = "⏹ マイクを止める";
       $("song-cochlea-mic").setAttribute("aria-pressed", "true");
       startCochleaLoop(1e9);
@@ -352,22 +360,55 @@ if (editor) {
       status.textContent = `🐍 A${$("song-octave").value} (${Math.round(hz)} Hz) → 最大発火 ch${peak.channel + 1} (${Math.round(peak.center_hz)} Hz, Q=${peak.q.toFixed(1)}, 発火 ${Math.round(peak.firing * 100)}%)`;
     } catch (error) { status.textContent = say(error, "解析できません: "); }
   };
-  const playKey = (note, octave) => {
-    const semi = SEMITONES[note];
+  const playWaveKey = (midi, wave) => {
     const ctx = ensureAudio();
-    if (!ctx || semi === undefined) return;
+    if (!ctx) return;
     const now = ctx.currentTime, osc = ctx.createOscillator(), gain = ctx.createGain();
-    osc.type = "triangle";
-    osc.frequency.setValueAtTime(440 * 2 ** ((12 * (octave + 1) + semi - 69) / 12), now);
+    osc.type = WAVE_VOICES.has(wave) ? wave : "triangle";
+    osc.frequency.setValueAtTime(440 * 2 ** ((midi - 69) / 12), now);
     gain.gain.setValueAtTime(0.001, now);
     gain.gain.linearRampToValueAtTime(0.18, now + 0.015);
     gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.35);
     osc.connect(gain);
     gain.connect(ctx.destination);
     if (cochleaAnalyser) gain.connect(cochleaAnalyser);
+    activeAnalyser = cochleaAnalyser;
+    activeSampleRate = ctx.sampleRate;
     osc.start(now);
     osc.stop(now + 0.36);
     if ($("song-cochlea-canvas")?.closest("details")?.open) startCochleaLoop(450);
+  };
+  const playKey = async (note, octave, transpose = 0, voice = "triangle") => {
+    const semi = SEMITONES[note];
+    if (semi === undefined) return;
+    const midi = Math.max(0, Math.min(127, 12 * (octave + 1) + semi + (Number.isFinite(transpose) ? Math.trunc(transpose) : 0)));
+    if (WAVE_VOICES.has(voice) || !voice) { playWaveKey(midi, voice || "triangle"); return; }
+    try {
+      keyTone ??= await import("../vendor/tone-studio.min.js");
+      await keyTone.start();
+      let synth = toneSynths.get(voice);
+      if (!synth) {
+        const preset = Object.hasOwn(keyTone.voices ?? {}, voice) ? keyTone.voices[voice] : null;
+        const Make = preset && keyTone[preset.instrument];
+        if (typeof Make !== "function") { playWaveKey(midi, "triangle"); return; }
+        synth = new Make({...preset.options, volume: -18}).toDestination();
+        if (!toneAnalyser) {
+          const raw = keyTone.getContext().rawContext;
+          toneAnalyser = raw.createAnalyser();
+          toneAnalyser.fftSize = 2048;
+          toneAnalyser.smoothingTimeConstant = 0.65;
+          toneBins = new Float32Array(toneAnalyser.frequencyBinCount);
+        }
+        synth.connect(toneAnalyser);
+        toneSynths.set(voice, synth);
+      }
+      if (keyTone.loaded) await keyTone.loaded();
+      const noteName = NOTE_NAMES[((midi % 12) + 12) % 12] + (Math.floor(midi / 12) - 1);
+      activeAnalyser = toneAnalyser;
+      activeSampleRate = keyTone.getContext().rawContext.sampleRate;
+      synth.triggerAttackRelease(noteName, 0.35);
+      if ($("song-cochlea-canvas")?.closest("details")?.open) startCochleaLoop(550);
+    } catch { playWaveKey(midi, "triangle"); }
   };
   let stamped = editor.querySelector("[data-track-text]");
   editor.addEventListener("focusin", ({target}) => { if (target.matches("[data-track-text]")) stamped = target; });
@@ -375,8 +416,11 @@ if (editor) {
     const key = target.closest("button");
     if (!key) return;
     const octave = Number($("song-octave").value);
+    const box = stamped?.closest("[data-song-track]");
+    const transpose = Number(box?.querySelector("[data-track-transpose]")?.value) || 0;
+    const voice = box?.querySelector("[data-track-voice]")?.value || "triangle";
     if (key.dataset.note) {
-      playKey(key.dataset.note, octave);
+      playKey(key.dataset.note, octave, transpose, voice);
       if ($("song-key-stamp") && !$("song-key-stamp").checked) return;
     }
     const lines = stamped.value.split("\n"), tokens = lines.pop().split(/[ \t,]+/).filter(Boolean);

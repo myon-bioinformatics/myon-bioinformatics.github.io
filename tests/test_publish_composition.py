@@ -57,6 +57,9 @@ class CompositionMountTests(unittest.TestCase):
         self.assertIn('const playKey = ', music.audition_js('https://runtime.example/pyodide/'))
         self.assertIn('AudioContext', music.audition_js('https://runtime.example/pyodide/'))
         self.assertIn('python("ssislib.signal", "cochlear_response"', music.audition_js('https://runtime.example/pyodide/'))
+        self.assertIn('box?.querySelector("[data-track-transpose]")', music.audition_js('https://runtime.example/pyodide/'))
+        self.assertIn('box?.querySelector("[data-track-voice]")', music.audition_js('https://runtime.example/pyodide/'))
+        self.assertIn('toneSynths.get(voice)', music.audition_js('https://runtime.example/pyodide/'))
 
     def test_the_composer_mounts_without_a_slide_studio(self):
         del self.panels[SLIDES]
