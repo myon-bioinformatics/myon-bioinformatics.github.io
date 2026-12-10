@@ -472,11 +472,52 @@ def test_public_guide_demos_reuse_original_bytes_and_tabs(tmp_path):
         PAGES.recorded_guide_demos(output)
 
 
+def test_transferred_guide_demos_publish_without_network_and_reject_changed_bytes(tmp_path):
+    import hashlib
+    source, output = tmp_path / "source", tmp_path / "site"
+    (source / "docs").mkdir(parents=True)
+    (source / "api").mkdir()
+    name, revision = "Example", "a" * 40
+    (source / "api/repos.json").write_text(json.dumps({"repos": [{"name": name, "pages": "https://example.test/"}]}))
+    gif = b"GIF89a" + b"\x01\x00\x01\x00\x00\x00\x00"
+    file = source / PAGES.GUIDE_DEMO_DIR / "example/01.gif"
+    file.parent.mkdir(parents=True)
+    file.write_bytes(gif)
+    blob_sha = hashlib.sha1(f'blob {len(gif)}\0'.encode() + gif, usedforsecurity=False).hexdigest()
+    entry = {"source": "docs/demo.gif", "label": "Demo", "bytes": len(gif), "blob_sha": blob_sha}
+    (source / PAGES.GUIDE_DEMO_SOURCES).write_text(json.dumps(
+        {"repository": name, "revision": revision, "count": 1, "stored": [entry]}) + "\n")
+    stale = output / PAGES.GUIDE_DEMO_DIR / "example/02.gif"
+    stale.parent.mkdir(parents=True)
+    stale.write_bytes(gif)
+    evidence = output / "docs/evidence/browser.gif"
+    evidence.parent.mkdir(parents=True)
+    evidence.write_bytes(gif)
+    def no_network(*args):
+        pytest.fail("transferred original must not be fetched")
+    PAGES.record_guide_demos(output, source, fetch=no_network, local_only=True)
+    rows = PAGES.recorded_guide_demos(output)
+    assert len(rows) == 1 and rows[0]["blob_sha"] == blob_sha
+    assert (output / rows[0]["file"]).read_bytes() == gif
+    assert not stale.exists() and evidence.read_bytes() == gif
+    assert file.read_bytes() == gif
+    file.write_bytes(gif[:-1] + b"\x01")
+    with pytest.raises(ValueError, match="local guide demo integrity failed"):
+        PAGES.record_guide_demos(output, source, fetch=no_network, local_only=True)
+
+
 def test_public_guide_demo_source_inventory():
     rows = [json.loads(line) for line in (ROOT / PAGES.GUIDE_DEMO_SOURCES).read_text().splitlines()]
     assert len(rows) == 10 and sum(row["count"] for row in rows) == 59
     assert len({row["repository"] for row in rows}) == len(rows)
     assert all(re.fullmatch(r"[0-9a-f]{40}", row["revision"]) for row in rows)
+    stored = {f'{row["repository"].lower()}/{i:02d}.gif'
+              for row in rows for i, _ in enumerate(row.get("stored", []), 1)}
+    assert len(stored) == 8
+    assert stored == {p.relative_to(ROOT / PAGES.GUIDE_DEMO_DIR).as_posix()
+                      for p in (ROOT / PAGES.GUIDE_DEMO_DIR).rglob("*.gif")}
+    published = PAGES.recorded_guide_demos(SITE)
+    assert {row["file"].removeprefix(PAGES.GUIDE_DEMO_DIR + "/") for row in published} == stored
 
 
 def test_front_page_shows_only_the_moving_samples_this_build_recorded(tmp_path):

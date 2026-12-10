@@ -820,17 +820,21 @@ def _demo_gif(data):
             and int.from_bytes(data[6:8], 'little') > 0 and int.from_bytes(data[8:10], 'little') > 0)
 
 
-def record_guide_demos(output: Path, root: Path = ROOT, *, fetch=None) -> list[str]:
-    """Acquire the registered original guide assets with the vendored QueRyu.
-    Each repository is complete or absent; never list a missing/invalid GIF.
-    No source checkout, guide execution, or extra workflow is needed.
+def record_guide_demos(output: Path, root: Path = ROOT, *, fetch=None, local_only=False) -> list[str]:
+    """Publish transferred original GIFs from Portfolio's single media directory.
+    Only source registrations not yet transferred use the pinned QueRyu fetch.
+    A damaged local original fails closed; never fall back to an older copy.
     """
+    validate_output(output, root)
     sources = [json.loads(line) for line in (root / GUIDE_DEMO_SOURCES).read_text(encoding='utf-8').splitlines() if line.strip()]
     active = pages_urls(root)
     if fetch is None:
-        queryu = load_module('guide_demo_queryu', root / 'vendor/queryu.py')
-        fetcher = queryu.PoliteFetcher(None)
+        fetcher = None
         def fetch(url, limit, media_type):
+            nonlocal fetcher
+            if fetcher is None:
+                queryu = load_module('guide_demo_queryu', root / 'vendor/queryu.py')
+                fetcher = queryu.PoliteFetcher(None)
             return fetcher.get_bytes(url, url, 'guide-demos', max_bytes=limit, media_type=media_type)
     target = output / GUIDE_DEMO_RECEIPT
     target.parent.mkdir(parents=True, exist_ok=True)
@@ -838,34 +842,55 @@ def record_guide_demos(output: Path, root: Path = ROOT, *, fetch=None) -> list[s
     rows, lines, seen = [], [], set()
     for source in sources:
         name, revision = source['repository'], source['revision']
+        stored = source.get('stored')
         try:
             if (name not in active or not re.fullmatch(r'[A-Za-z0-9_.-]+', name)
-                    or not re.fullmatch(r'[0-9a-f]{40}', revision) or name.lower() in seen):
+                    or name in ('.', '..') or not re.fullmatch(r'[0-9a-f]{40}', revision) or name.lower() in seen):
                 raise ValueError('invalid, inactive or repeated source')
             seen.add(name.lower())
-            base = f'https://raw.githubusercontent.com/myon-bioinformatics/{name}/{revision}/'
-            spec = json.loads(fetch(base + 'docs/guide.page.json', 2 * 1024 * 1024, 'application/json'))
-            images = _guide_gifs(spec)
-            if len(images) != source['count'] or not 1 <= len(images) <= 64:
-                raise ValueError('registered GIF count differs from pinned guide')
+            if stored is None:
+                if local_only:
+                    continue
+                base = f'https://raw.githubusercontent.com/myon-bioinformatics/{name}/{revision}/'
+                spec = json.loads(fetch(base + 'docs/guide.page.json', 2 * 1024 * 1024, 'application/json'))
+                images = _guide_gifs(spec)
+                entries = []
+                for image in images:
+                    published = image['src'].removeprefix('./')
+                    prefix = source['published_prefix']
+                    if not published.startswith(prefix):
+                        raise ValueError('unmapped guide asset')
+                    path = source['source_prefix'] + published[len(prefix):]
+                    entries.append({'source': path, 'label': str(image.get('alt') or Path(path).stem)[:300]})
+            else:
+                entries = stored
+            if len(entries) != source['count'] or not 1 <= len(entries) <= 64:
+                raise ValueError('registered GIF count differs from source')
             ready = []
-            for i, image in enumerate(images, 1):
-                published = image['src'].removeprefix('./')
-                prefix = source['published_prefix']
-                if not published.startswith(prefix):
-                    raise ValueError('unmapped guide asset')
-                path = source['source_prefix'] + published[len(prefix):]
+            for i, entry in enumerate(entries, 1):
+                path = entry['source']
                 if (not re.fullmatch(r'[A-Za-z0-9_./-]+\.gif', path)
                         or any(part in ('', '.', '..') for part in path.split('/'))):
                     raise ValueError('unsafe GIF source')
-                url = base + quote(path, safe='/')
-                data = fetch(url, GUIDE_DEMO_MAX, 'image/gif')
+                relative = f'{GUIDE_DEMO_DIR}/{name.lower()}/{i:02d}.gif'
+                if stored is None:
+                    data = fetch(base + quote(path, safe='/'), GUIDE_DEMO_MAX, 'image/gif')
+                else:
+                    file = root.resolve() / relative
+                    if (not file.is_file() or file.resolve() != file
+                            or file.stat().st_size != entry['bytes'] or entry['bytes'] > GUIDE_DEMO_MAX):
+                        raise ValueError('missing or wrong-sized stored GIF')
+                    data = file.read_bytes()
+                    git_blob = hashlib.sha1(f'blob {len(data)}\0'.encode() + data, usedforsecurity=False).hexdigest()
+                    if git_blob != entry['blob_sha']:
+                        raise ValueError('stored GIF differs from original Git blob')
                 if len(data) > GUIDE_DEMO_MAX or not _demo_gif(data):
                     raise ValueError('invalid GIF')
-                relative = f'{GUIDE_DEMO_DIR}/{name.lower()}/{i:02d}.gif'
                 row = {'repository': name, 'revision': revision, 'source': path,
-                       'label': str(image.get('alt') or Path(path).stem)[:300], 'file': relative,
+                       'label': str(entry['label'])[:300], 'file': relative,
                        'bytes': len(data), 'sha256': hashlib.sha256(data).hexdigest()}
+                if stored is not None:
+                    row['blob_sha'] = entry['blob_sha']
                 ready.append((row, data))
             for row, data in ready:
                 file = output / row['file']
@@ -873,8 +898,18 @@ def record_guide_demos(output: Path, root: Path = ROOT, *, fetch=None) -> list[s
                 file.write_bytes(data)
             rows.extend(row for row, _ in ready)
             lines.append(f'🎞 {name}: {len(ready)} original GIFs @ {revision[:7]}')
-        except Exception as exc:  # independent repository; no invented evidence
+        except Exception as exc:
+            if stored is not None:
+                raise ValueError(f'{name}: local guide demo integrity failed: {exc}') from exc
             lines.append(f'⏸ {name} guide GIFs: {type(exc).__name__}: {str(exc)[:120]}')
+    # This directory is reserved for published guide GIFs. Retire stale generated
+    # files (not any source, README or CI evidence) when a registration changes.
+    kept = {row['file'] for row in rows}
+    for file in target.parent.glob('*/*.gif'):
+        relative = file.relative_to(output).as_posix()
+        if (not file.parent.is_symlink() and re.fullmatch(r'media/guide-demos/[a-z0-9_.-]+/[0-9]{2}\.gif', relative)
+                and relative not in kept):
+            file.unlink()
     target.write_text(''.join(json.dumps(row, ensure_ascii=False) + '\n' for row in rows), encoding='utf-8')
     return lines
 
@@ -2371,6 +2406,8 @@ def _write_site(output: Path, root: Path, generated: dict[str, bytes]) -> None:
     """Assemble the site from the assets and local panels already verified in this build."""
     import pysaiyanweboo as ui
     samples = recorded_samples(output)
+    if not (output / GUIDE_DEMO_RECEIPT).is_file() and (root / GUIDE_DEMO_SOURCES).is_file():
+        record_guide_demos(output, root, local_only=True)
     snapshot = _front_snapshot(root, samples, recorded_guide_demos(output))
     payload = {**generated, **render_front(root, samples, snapshot=snapshot), **card_parts(ui, output, recorded=True)}
     own = {key: (payload.pop(key), None) for key in [key for key in payload if '#' in key]}   # 🧰 every #name is a panel
