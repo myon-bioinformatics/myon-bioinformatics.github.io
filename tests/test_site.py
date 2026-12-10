@@ -81,7 +81,8 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
     # ✍️ the Markdown is typed here (the build's drawing shows until it is), 💾 its own rows, 📂 a Word file back; no file of the sample
     import html
     source = (ROOT / 'docs/rich-markdown.md').read_text(encoding='utf-8')
-    assert re.search(r'<textarea id="rich-markdown-source"[^>]*>(.*?)</textarea>', panel, re.S)[1] == html.escape(source)
+    assert re.search(r'<textarea id="rich-markdown-source"[^>]*data-chrome-copy="Markdown 原稿"[^>]*>(.*?)</textarea>', panel, re.S)[1] == html.escape(source)
+    assert 'id="rich-markdown-copy"' not in panel
     nested = re.search(r'<iframe id="rich-markdown-live" title="プレビュー" sandbox="allow-same-origin" hidden srcdoc="([^"]+)"></iframe>', panel)
     assert nested is not None
     policy_document = html.unescape(nested[1])
