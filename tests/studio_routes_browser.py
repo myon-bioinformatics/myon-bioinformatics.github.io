@@ -554,8 +554,10 @@ def test_the_slide_editor_takes_the_clipboard_files_and_pictures(engine, playwri
                 await navigator.clipboard.write([new ClipboardItem({
                     "text/plain": new Blob(["ordinary memo"], { type: "text/plain" }),
                     "image/png": new Blob([bytes], { type: "image/png" }) })]); }""", {"image": image})
-            page.click('#slides-toolbar [data-act="import"]')                      # 📥 どの形式から？ → クリップボード
-            page.click('#slides-candidates button:text-is("クリップボード")')
+            # Hosted slide I/O now belongs to the shared header; its duplicate iframe toolbar is hidden.
+            menu = host.locator('.ui-chrome [data-menu="open"]')
+            menu.locator("summary").click()
+            menu.locator('[data-chrome-action="clipboard"]').click()
             page.wait_for_function("""() => IronmateSlideStudio.deck.slides[0].layers.length === 1
                 || document.querySelector("#slides-status").dataset.error === "true" """)
             assert failed()["error"] == "false"
