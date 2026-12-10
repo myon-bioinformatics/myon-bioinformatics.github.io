@@ -85,14 +85,17 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
     assert not (SITE / 'tools/rich-markdown/source.md').exists() and not (SITE / 'tools/rich-markdown/index.html').exists()
     own = re.search(r'<template data-chrome-view="rich-markdown"[^>]*>(.*?)</template>', shell, re.S)[1]
     assert re.findall(r'data-chrome-action="([a-z]+)">([^<]+)<', own) == [
-        ('markdown', '📝 Markdown'), ('docx', '📄 Word'), ('pptx', '📽 PowerPoint'), ('xlsx', '📊 Excel')]
+        ('markdown', '📝 Markdown'), ('docx', '📄 Word'), ('pptx', '📽 PowerPoint'), ('xlsx', '📊 Excel'),
+        ('txt', '📃 TXT（原稿）'), ('csv', '🧮 CSV（最初の表）'), ('json', '🧾 JSON（最初のJSONコード）')]
     config = json.loads(re.search(r'<script type="application/json" id="rich-markdown-config">(.*?)</script>', panel)[1])
     # Offline builds advertise no optional renderers; a wired build advertises
     # the registered grammars, not just the languages in the sample document.
     module_root = ROOT / '.test-deps/makimono/modules'
     languages = ['latex', *json.loads((module_root / 'shiki.build.json').read_text(encoding='utf-8'))['languages']] if summoned else []
     assert config == {'pyodide': CHAT.RUNTIME['pyodide'], 'sources': 'rich-markdown/python.json',
-                      'saves': ['markdown', 'docx', 'pptx', 'xlsx'], 'languages': languages}
+                      'saves': ['markdown', 'docx', 'pptx', 'xlsx', 'txt', 'csv', 'json'], 'languages': languages}
+    assert 'id="rich-markdown-workspace"' in panel and 'id="rich-markdown-conversion"' in panel
+    assert 'accept=".md,.markdown,.txt,.html,.htm,.csv,.json,.jsonl,.xml,.yaml,.yml,.toml,.tex,.py,.js,.ts,.docx"' in panel
     for name in ('shiki.mjs', 'temml.mjs', 'temml-bridge.mjs',
                  'shiki.LICENSE.txt', 'temml.LICENSE.txt', 'shiki.build.json', 'temml.build.json'):
         assert (SITE / 'tools/rich-markdown' / name).is_file() == summoned, name
@@ -3914,3 +3917,35 @@ def test_operations_dashboard_browser(tmp_path):
                     page.close()
         finally:
             browser.close()
+
+
+
+def test_rich_markdown_text_formats_reuse_markdown_provider():
+    import base64
+    import markdown as md
+
+    rich = _front()._rich_markdown()
+    original = "# 日本語\n\n**文字**\n"
+    assert rich.opened_text("a.MD", original) == original
+    assert rich.opened_text("a.txt", original) == original
+    html_source = "<h1>日本語</h1><p><strong>文字</strong></p><script>bad()</script>"
+    result = rich.opened_text("a.htm", html_source)
+    assert result == md.html_to_markdown(html_source) and "# 日本語" in result and "bad()" not in result
+    csv_source = '名前,値\n"東京,横浜",2\n'
+    table = rich.opened_text("a.csv", csv_source)
+    data = '{"名前":"日本語","値":2}'
+    fenced = rich.opened_text("a.JSON", data)
+    assert md.markdown_to_json(fenced) == {"名前": "日本語", "値": 2}
+    assert rich.opened_text("a.xml", "<script>text</script>") == md.code_block("<script>text</script>", "xml")
+    def read(kind, text):
+        return base64.b64decode(rich.saved(kind, text, "2026-12-10T00:00:00Z")["base64"]).decode()
+    assert read("txt", original) == original
+    assert read("csv", table) == csv_source
+    assert json.loads(read("json", fenced)) == json.loads(data)
+    for kind, source in (("csv", original), ("json", original)):
+        with pytest.raises(ValueError):
+            read(kind, source)
+    with pytest.raises(ValueError, match="未対応"):
+        rich.opened_text("a.exe", original)
+    with pytest.raises(ValueError, match="2 MiB"):
+        rich.opened_text("a.html", "x" * (2 ** 21 + 1))

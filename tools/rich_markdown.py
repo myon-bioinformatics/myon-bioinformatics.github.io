@@ -19,13 +19,24 @@ from types import SimpleNamespace
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = "docs/rich-markdown.md"
 ROOM = "tools/rich-markdown/python.json"     # 🐍 what the page's room loads: this file, its renderers and Ironmate's writer
+TEXT_FORMATS = {
+    ".md": "markdown", ".markdown": "markdown", ".txt": "markdown",
+    ".html": "html", ".htm": "html", ".csv": "csv",
+    ".json": "json", ".jsonl": "jsonl", ".xml": "xml",
+    ".yaml": "yaml", ".yml": "yaml", ".toml": "toml",
+    ".tex": "latex", ".py": "python", ".js": "javascript", ".ts": "typescript",
+}
 
 # The host keeps static figures at their native size inside their own scroll
 # region. DRAgoWing still owns SVG layout, labels, margins and validation.
 CSS = """
 #rich-markdown-panel{min-width:0;max-width:72rem;margin:auto;padding:16px}
 #rich-markdown-panel *{box-sizing:border-box}
+#rich-markdown-workspace{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:16px;align-items:start}
+#rich-markdown-workspace>*{min-width:0}
+@media(max-width:900px){#rich-markdown-workspace{grid-template-columns:minmax(0,1fr)}}
 #rich-markdown-document{overflow-wrap:anywhere}
+#rich-markdown-html-source{display:block;width:100%;min-height:8rem;resize:vertical;font-family:ui-monospace,monospace;color:inherit;background:transparent;border:1px solid var(--ui-border);border-radius:8px;padding:12px}
 #rich-markdown-document h1{font-size:clamp(1.5rem,5vw,2rem)}
 #rich-markdown-document h2{margin-top:2rem}
 #rich-markdown-document table{width:100%;border-collapse:collapse;table-layout:fixed}
@@ -80,7 +91,7 @@ const python = async (progress, name, ...args) => {                       // �
 // The frame wears the screen's own sheets and theme, and is as tall as what it shows.
 const framed = async () => {
   if (!frame.hidden) return frame.contentDocument;
-  await new Promise(done => { frame.addEventListener('load', done, {once: true}); frame.srcdoc = '<!doctype html>'; });
+  await new Promise(done => { frame.addEventListener('load', done, {once: true}); frame.srcdoc = `<!doctype html><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; base-uri 'none'; form-action 'none'">`; });
   const page = frame.contentDocument, bare = page.createElement('style'), live = page.createElement('article');
   bare.textContent = 'html,body{margin:0!important;padding:0!important;height:auto!important;min-height:0!important;'
     + 'overflow:hidden!important}body{display:flow-root!important}';
@@ -141,22 +152,36 @@ box.addEventListener('input', () => {
     catch (error) { report(failure(error)); }
   }, 400);
 });
-at('file').addEventListener('change', async event => {          // 📂 Markdown is its text; a Word file is read in the room
+at('file').addEventListener('change', async event => {          // 📂 text uses Markdown's converters; Word uses Ironmate
   const file = event.target.files[0]; event.target.value = '';
   if (!file) return;
   const report = action(), progress = text => report(text, false);
   try {
     if (file.size > 16 * 2 ** 20) throw new Error('16 MiB');
-    const word = /\.docx$/i.test(file.name) && await new Promise((done, lost) => { const reader = new FileReader();
-      reader.onload = () => done(reader.result.split(',')[1]); reader.onerror = () => lost(reader.error); reader.readAsDataURL(file); });
-    const markdown = word ? await python(progress, 'opened', word) : await file.text();
+    const word = /\.docx$/i.test(file.name);
+    const markdown = word
+      ? await python(progress, 'opened', await new Promise((done, lost) => { const reader = new FileReader();
+          reader.onload = () => done(reader.result.split(',')[1]); reader.onerror = () => lost(reader.error); reader.readAsDataURL(file); }))
+      : await python(progress, 'opened_text', file.name, new TextDecoder('utf-8', {fatal: true}).decode(await file.arrayBuffer()));
     clearTimeout(later);
     box.value = markdown;
     await show(progress);
     report('📂 ' + file.name);
   } catch (error) { report(failure(error)); }
 });
-document.addEventListener('ui-chrome-action', async event => {  // 💾 the header's rows of this view: Markdown, Word, PowerPoint, Excel
+at('html-convert').addEventListener('click', async () => {
+  const report = action(), progress = text => report(text, false);
+  const source = at('html-source').value, version = asked, original = box.value;
+  try {
+    const markdown = await python(progress, 'opened_text', 'document.html', source);
+    if (asked !== version || box.value !== original) { report('原稿が変更されたため変換結果を適用しませんでした。'); return; }
+    clearTimeout(later);
+    box.value = markdown;
+    await show(progress);
+    report('HTML → Markdown');
+  } catch (error) { report(failure(error)); }
+});
+document.addEventListener('ui-chrome-action', async event => {  // 💾 the header's rows of this view
   const {key, saved} = event.detail || {};
   if (!cfg.saves.includes(key) || !event.target.contains?.(box)) return;
   const report = action();
@@ -214,19 +239,50 @@ def preview(text, languages=()):
     })
 
 
-def saved(kind, text, when):
-    """💾 The Markdown as a file, ``{name, type, base64}``: ``markdown`` is its text; ``docx``, ``pptx`` and ``xlsx`` are Ironmate's
-    (``page_ooxml.page_file``) from the Markdown library's blocks. A first heading in plain words is the file's name and a Word
-    file's title line; without one the file is 文書 and Word starts with the text."""
+def opened_text(name, text):
+    """Convert supported UTF-8 files with the pinned Markdown provider; source code stays source."""
     import markdown as md
-    from ironlib import page_ooxml
+
+    kind = TEXT_FORMATS.get(Path(name).suffix.lower())
+    if kind is None:
+        raise ValueError("未対応の拡張子")
+    limit = 2 if kind == "html" else 16
+    if len(text.encode("utf-8")) > limit * 2 ** 20:
+        raise ValueError(f"{limit} MiB")
+    if kind == "markdown":
+        return text
+    if kind == "html":
+        return md.html_to_markdown(text)
+    if kind == "csv":
+        return md.csv_to_markdown_table(text)
+    return md.code_block(text, kind)
+
+
+def saved(kind, text, when):
+    """Save the original, first table/JSON fence, or Office blocks through their existing owners."""
+    import markdown as md
 
     blocks = md.markdown_to_blocks(text)
     first = blocks[0] if blocks else {}
     named = first.get("kind") == "heading" and first["level"] == 1 and len(first["text"]) <= 200 and all(set(run) == {"text"} for run in first["runs"])
     title = first["text"].strip() if named else ""
-    if kind == "markdown":
-        return {"name": f"{title or '文書'}.md", "type": "text/markdown;charset=utf-8", "base64": base64.b64encode(text.encode("utf-8")).decode("ascii")}
+    if kind in ("markdown", "txt", "csv", "json"):
+        suffix, mime = {
+            "markdown": ("md", "text/markdown"),
+            "txt": ("txt", "text/plain"),
+            "csv": ("csv", "text/csv"),
+            "json": ("json", "application/json"),
+        }[kind]
+        if kind == "csv":
+            text = md.markdown_table_to_csv(text)
+            if not text:
+                raise ValueError("CSVにする表がありません")
+        elif kind == "json":
+            text = json.dumps(md.markdown_to_json(text), ensure_ascii=False, allow_nan=False, indent=2) + "\n"
+        return {"name": f"{title or '文書'}.{suffix}", "type": mime + ";charset=utf-8",
+                "base64": base64.b64encode(text.encode("utf-8")).decode("ascii")}
+    from ironlib import page_ooxml
+
     made = page_ooxml.page_file(kind, blocks[1:] if title else blocks, title if title or kind == "docx" else "文書", when)
     return made if title else {**made, "name": f"文書.{kind}"}
 
@@ -361,21 +417,29 @@ def panel(ui):
         ) + '\n</details>\n',
         raw_html=True,
     )
-    saves = {"markdown": "📝 Markdown", "docx": "📄 Word", "pptx": "📽 PowerPoint", "xlsx": "📊 Excel"}   # 💾 this view's rows in the header (📝 stands in for the header's own)
+    saves = {"markdown": "📝 Markdown", "docx": "📄 Word", "pptx": "📽 PowerPoint", "xlsx": "📊 Excel",
+             "txt": "📃 TXT（原稿）", "csv": "🧮 CSV（最初の表）", "json": "🧾 JSON（最初のJSONコード）"}
+    accept = ",".join([*TEXT_FORMATS, ".docx"])
     config = json.dumps({"pyodide": _module("rich_markdown_chat", ROOT / "scripts/chat.py").RUNTIME["pyodide"],
                          "sources": "rich-markdown/python.json", "saves": list(saves),
                          "languages": list(build_time)}).replace("<", "\\u003c")
     body = (
         '<main id="rich-markdown-panel">'
-        '<details open><summary>✍️ Markdown 原稿（📂 で開く・💾 で Markdown・Word・PowerPoint・Excel に）</summary>'
+        '<div id="rich-markdown-workspace">'
+        '<details open><summary>✍️ Markdown 原稿（📂 入力・💾 出力）</summary>'
         '<textarea id="rich-markdown-source" spellcheck="false" aria-label="Markdown 原稿">' + html.escape(source) + '</textarea>'
         '<div class="rich-markdown-actions">'
-        + '<input class="ui-input" type="file" id="rich-markdown-file" data-chrome-io="📝 Markdown・Word" aria-label="Markdown か Word のファイルを開く"'
-        ' accept=".md,.markdown,.txt,.docx">'                # 📂 the header's while this view shows (PySaiyanWeBoo: data-chrome-io)
+        + f'<input class="ui-input" type="file" id="rich-markdown-file" data-chrome-io="📝 文書・テキスト" aria-label="文書・テキストのファイルを開く" accept="{accept}">'
         + ui.button("原稿をコピー", id="rich-markdown-copy")
-        + '</div></details><p id="rich-markdown-status" role="status" aria-live="polite"></p>'
+        + '</div></details><div id="rich-markdown-preview"><p id="rich-markdown-status" role="status" aria-live="polite"></p>'
         '<article id="rich-markdown-document">' + fragment + '</article>'
         '<iframe id="rich-markdown-live" title="プレビュー" sandbox="allow-same-origin" hidden></iframe>'
+        '</div></div><details id="rich-markdown-conversion"><summary>HTML → Markdown</summary>'
+        '<label for="rich-markdown-html-source">HTML 原文（2 MiB まで）</label>'
+        '<textarea id="rich-markdown-html-source" spellcheck="false"></textarea>'
+        + ui.button("Markdown に変換して原稿を置換", id="rich-markdown-html-convert")
+        + '<p>一般的な見出し・段落・表・リンクを変換します。完全なHTML・CSSの再現ではありません。'
+        'CSVは最初の表、JSONは最初のJSONコードを出力し、TXTは原稿をそのまま保存します。</p></details>'
         + providers + f'<script type="application/json" id="rich-markdown-config">{config}</script>'
         + ui.chrome_rows_script({"save": [{"label": label, "key": key} for key, label in saves.items()]}) + '</main>'
     )

@@ -262,6 +262,14 @@ Object.defineProperty(navigator, 'clipboard', {value: {
     expect(disclosure).to_have_attribute("open", "")              # ✍️ the Markdown is there to type from the start
     assert page.locator("#rich-markdown-source").text_content() == source == page.locator("#rich-markdown-source").input_value()
     assert page.locator("#rich-markdown-live").is_hidden()        # nothing typed: the build's drawing, no frame, no room
+    editor = disclosure.bounding_box()
+    preview = page.locator("#rich-markdown-preview").bounding_box()
+    conversion = page.locator("#rich-markdown-conversion").bounding_box()
+    if width == 320:
+        assert editor["y"] + editor["height"] <= preview["y"] + 1
+    else:
+        assert editor["x"] + editor["width"] <= preview["x"] + 1
+    assert max(editor["y"] + editor["height"], preview["y"] + preview["height"]) <= conversion["y"] + 1
     page.locator("#rich-markdown-copy").click()
     expect(page.locator("#rich-markdown-status")).to_have_text("コピーしました。")
     assert page.evaluate("window.richMarkdownCopies") == [source]
@@ -461,7 +469,8 @@ def test_rich_markdown_is_typed_kept_as_office_files_and_a_word_file_opens_again
     menu, opens, kept = '.ui-chrome [data-menu="save"]', '.ui-chrome [data-menu="open"]', {}
     page.click(menu + " > summary")
     assert page.locator(f"{menu} [data-chrome-action]:visible").evaluate_all("rows => rows.map(row => row.textContent.trim())") == [
-        "📝 Markdown", "📄 Word", "📽 PowerPoint", "📊 Excel"]
+        "📝 Markdown", "📄 Word", "📽 PowerPoint", "📊 Excel", "📃 TXT（原稿）",
+        "🧮 CSV（最初の表）", "🧾 JSON（最初のJSONコード）"]
     assert page.locator(f'{menu} [data-save="markdown"]').is_hidden()          # the header's own 📝 gives way to this view's
     cam.hold(500)
     for key, name in (("markdown", "📝 リッチMarkdown.md"), ("docx", "📝 リッチMarkdown.docx"), ("pptx", "📝 リッチMarkdown.pptx"), ("xlsx", "📝 リッチMarkdown.xlsx")):
@@ -1592,3 +1601,31 @@ def test_keyboard_shortcut_reaches_current_content(browser, tmp_path):
                 expect(page.frame_locator(target).get_by_role('button', name='Edit')).to_be_focused()
     finally:
         page.close()
+
+
+
+def test_rich_markdown_html_conversion_and_text_file_open(page):
+    page.set_viewport_size({"width": 1280, "height": 848})
+    requests = []
+    page.on("request", lambda request: requests.append(request.url))
+    page.goto("/tools/#rich-markdown")
+    page.locator("#rich-markdown-conversion > summary").click()
+    page.locator("#rich-markdown-html-source").fill(
+        '<h1>変換</h1><p><strong>本文</strong></p>'
+        '<script>parent.trapped=1</script><img src="https://example.invalid/remote.png" alt="remote">'
+    )
+    page.locator("#rich-markdown-html-convert").click()
+    frame = page.frame_locator("#rich-markdown-live")
+    expect(frame.locator("h1")).to_have_text("変換", timeout=180000)
+    expect(frame.locator("strong")).to_have_text("本文")
+    assert page.evaluate("window.trapped === undefined")
+    assert not any("example.invalid" in url for url in requests)
+    page.locator("#rich-markdown-file").set_input_files(
+        {"name": "table.csv", "mimeType": "text/csv", "buffer": "名前,値\n東京,2\n".encode()}
+    )
+    expect(frame.locator("table td").first).to_have_text("東京", timeout=60000)
+    page.locator("#rich-markdown-file").set_input_files(
+        {"name": "test.exe", "mimeType": "application/octet-stream", "buffer": b"not a document"}
+    )
+    expect(page.locator("#rich-markdown-status")).to_contain_text("未対応", timeout=60000)
+    expect(frame.locator("table td").first).to_have_text("東京")
