@@ -493,13 +493,27 @@ def test_rich_markdown_is_typed_kept_as_office_files_and_a_word_file_opens_again
         sum(typed.count(mark) for mark in ("```ascii-figure", "```dragowing-figure", "```mathml", "```latex", "```python"))
     expect(frame.locator("h2", has_text="追記")).to_be_visible()    # and it is drawn as it was
     assert frame.locator(".dragowing-figure img").count() == 1 and frame.locator("math").count() == 6
+    # Hold just this input's debounced preview until the real Pyodide room rejects the bad Word file.
+    # Run the same callback afterward and wait for its rendered result; it must not erase the warning.
+    pending = back + "\n\n## 読み込み中の下書き\n"
+    page.evaluate("""markdown => {
+      const box = document.getElementById('rich-markdown-source'), timeout = window.setTimeout;
+      try {
+        window.setTimeout = callback => { window.releaseMarkdownPreview = callback; };
+        box.value = markdown;
+        box.dispatchEvent(new Event('input', {bubbles: true}));
+      } finally { window.setTimeout = timeout; }
+    }""", pending)
     word.write_bytes(b"not a word file")                          # ⚠️ what is not a Word file says so and changes nothing
     page.click(opens + " > summary")
     with page.expect_file_chooser() as chooser:
         page.click(opens + " [data-chrome-io-row] label")
     chooser.value.set_files(str(word))
     expect(said).to_have_text("⚠️ ValueError: not a Word file (.docx)")
-    assert box.input_value() == back and not errors
+    page.evaluate("() => window.releaseMarkdownPreview()")
+    expect(frame.locator("h2", has_text="読み込み中の下書き")).to_be_visible()
+    expect(said).to_have_text("⚠️ ValueError: not a Word file (.docx)")
+    assert box.input_value() == pending and not errors
     cam.hold(700)
     target = ui.gif_targets(ROOT / "test-results" / "rich-markdown", ["rich-markdown-document"], run_details=["timestamp"])
     target["rich-markdown-document"].write_bytes(ui.encode_gif(cam.shots, width=392))
