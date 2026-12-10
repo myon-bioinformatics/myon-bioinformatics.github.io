@@ -438,6 +438,7 @@ def test_rich_markdown_is_typed_kept_as_office_files_and_a_word_file_opens_again
     page.wait_for_function("uiViews.current === 'rich-markdown' && document.querySelector('.ui-chrome[data-js]')")
     box, live, said = page.locator("#rich-markdown-source"), page.locator("#rich-markdown-live"), page.locator("#rich-markdown-status")
     cam = ui.GifCamera(page)
+    math_count = page.locator("#rich-markdown-document math").count() + 1
     typed = (box.input_value() + "\n## 追記 **太字**\n\n<div id=\"trap\" onclick=\"parent.trapped = 1\">raw</div>\n\n"
              "[外へ](https://example.com/)\n\n```mathml\n<math><mi>z</mi></math>\n```\n\n```dragowing-figure\n{half typed\n```\n")
     box.fill(typed)
@@ -445,7 +446,7 @@ def test_rich_markdown_is_typed_kept_as_office_files_and_a_word_file_opens_again
     frame = page.frame_locator("#rich-markdown-live")
     expect(frame.locator("h2", has_text="追記").locator("strong")).to_have_text("太字")
     expect(page.locator("#rich-markdown-document")).to_be_hidden()
-    for selector, count in ((".ascii-artist-checklist", 1), (".dragowing-figure img", 1), (".ui-card", 5), ("math", 6), ("code.language-dragowing-figure", 1)):
+    for selector, count in ((".ascii-artist-checklist", 1), (".dragowing-figure img", 1), (".ui-card", 5), ("math", math_count), ("code.language-dragowing-figure", 1)):
         assert frame.locator(selector).count() == count, selector          # the build's drawings again, new math, a refused figure as its words
     frame.locator("#trap").click()                                # typed HTML is shown and runs nothing
     assert page.evaluate("[window.trapped === undefined, document.documentElement.scrollWidth <= innerWidth + 1]") == [True, True]
@@ -492,7 +493,7 @@ def test_rich_markdown_is_typed_kept_as_office_files_and_a_word_file_opens_again
     assert sum(back.count(mark) for mark in ("```ascii-figure", "```dragowing-figure", "```mathml", "```latex", "```python")) == \
         sum(typed.count(mark) for mark in ("```ascii-figure", "```dragowing-figure", "```mathml", "```latex", "```python"))
     expect(frame.locator("h2", has_text="追記")).to_be_visible()    # and it is drawn as it was
-    assert frame.locator(".dragowing-figure img").count() == 1 and frame.locator("math").count() == 6
+    assert frame.locator(".dragowing-figure img").count() == 1 and frame.locator("math").count() == math_count
     # Hold just this input's debounced preview until the real Pyodide room rejects the bad Word file.
     # Run the same callback afterward and wait for its rendered result; it must not erase the warning.
     pending = back + "\n\n## 読み込み中の下書き\n"

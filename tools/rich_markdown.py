@@ -41,7 +41,7 @@ CSS = """
 #rich-markdown-live{width:100%;border:0}
 #rich-markdown-live:not([hidden]){display:block}
 #rich-markdown-panel summary{cursor:pointer;padding:12px 0}
-#rich-markdown-panel pre{overflow:auto;max-width:100%;padding:16px}
+#rich-markdown-document pre{overflow:auto;max-width:100%;padding:16px}
 #rich-markdown-status{min-height:1.5em}
 """
 
@@ -245,11 +245,13 @@ def _temml_bridge(temml):
     """The same MAKIMONO entry is called by Node and imported by the editor."""
     entry = _module("rich_markdown_entry", ROOT / "vendor/browser_entry.py")
     bridge = temml.with_name("temml-bridge.mjs")
-    bridge.write_text(entry.entry_module({"./temml.mjs": {"default": "temml"}}, (
+    source = entry.entry_module({"./temml.mjs": {"default": "temml"}}, (
         "export const mathml = tex => '<div class=\"ui-math-scroll\" tabindex=\"0\" role=\"group\" aria-label=\"数式\" "
         "style=\"min-width:0;max-width:100%;overflow-x:auto\"><div style=\"min-width:max-content\">' + "
         "temml.renderToString(tex.trim(), {displayMode: true, throwOnError: true, trust: false}) + '</div></div>';"
-    )), encoding="utf-8")
+    ))
+    if not bridge.is_file() or bridge.read_text(encoding="utf-8") != source:
+        bridge.write_text(source, encoding="utf-8")
     return bridge
 
 
