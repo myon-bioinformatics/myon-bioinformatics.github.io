@@ -1304,7 +1304,7 @@ def _music_keyboard_checkpoint(surface):
     expect(piano).to_have_count(1)
     expect(piano).to_be_visible()
     assert piano.locator(":scope > *").evaluate_all("keys => keys.map(key => key.dataset.note)") == OCTAVE
-    piano.evaluate("el => el.scrollIntoView({block: 'center'})")
+    piano.evaluate("el => el.scrollIntoView({block: 'center', inline: 'nearest', behavior: 'instant'})")
     selectors = [f'#song-keys > .listen-piano > button[data-note="{note}"]' for note in OCTAVE]
     allowed = [(a, b) for i, (a, b) in enumerate(zip(selectors, selectors[1:]))
                if ("♭" in OCTAVE[i]) != ("♭" in OCTAVE[i + 1])]
@@ -1312,8 +1312,14 @@ def _music_keyboard_checkpoint(surface):
     regions = {selector: [0, .65, 1, .35] for note, selector in zip(OCTAVE, selectors) if "♭" not in note}
     receipt = layout_checkpoint(surface, selectors, hit_regions=regions)
     verdict = evaluate_layout_checkpoint(receipt, allow_overlap=allowed)
-    assert verdict["ok"], receipt
-    assert len(verdict["accepted"]) == len(allowed) == 10, receipt
+    # Report unwaived reasons first: pytest truncates a receipt with ten expected overlaps.
+    # Preserve the actual occlusion/geometry witnesses instead of diagnosing by a truncated repr.
+    if not verdict["ok"]:
+        unexpected = [event for event in receipt["events"] if event["reason"] in verdict["failed"]]
+        pytest.fail(json.dumps({"viewport": surface.evaluate("({width: innerWidth, height: innerHeight, scrollY, theme: document.body.dataset.uiTheme})"),
+                                "complete": verdict["complete"], "failed": verdict["failed"], "events": unexpected},
+                               ensure_ascii=False, indent=2), pytrace=False)
+    assert len(verdict["accepted"]) == len(allowed) == 10, verdict
     return piano, receipt
 
 
@@ -1387,7 +1393,7 @@ def test_every_tools_card_names_its_panel_and_nothing_lies_on_anything(site, bro
                 previous_scroll = surface.evaluate("scrollY")
                 _, receipt = _music_keyboard_checkpoint(surface)
                 groups = _without_checked_keyboard_group(ui.overlay_frame(surface)["groups"], receipt, surface.evaluate("scrollY"))
-                surface.evaluate("y => scrollTo(0, y)", previous_scroll)
+                surface.evaluate("top => scrollTo({top, behavior: 'instant'})", previous_scroll)
             else:
                 groups = ui.overlay_frame(surface)["groups"]
             bumped, marks = overlay_collisions(groups)
