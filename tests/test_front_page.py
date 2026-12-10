@@ -1389,6 +1389,8 @@ def test_every_tools_card_names_its_panel_and_nothing_lies_on_anything(site, bro
             inner = frame.content() if frame else panel.inner_html()
             said += [f"{width}px {card['title']} {line}" for line in ui.name_overlay(card["title"], f"<title>{escape(title)}</title>{inner}")]
             surface = frame or page
+            if card["id"] != "chat":
+                expect(page.locator("#tools-chat-sheet")).to_be_hidden()
             if card["id"] == "listen":
                 previous_scroll = surface.evaluate("scrollY")
                 _, receipt = _music_keyboard_checkpoint(surface)
@@ -1399,6 +1401,13 @@ def test_every_tools_card_names_its_panel_and_nothing_lies_on_anything(site, bro
             bumped, marks = overlay_collisions(groups)
             said += [f"{width}px {card['title']} {line}" for line in bumped]
             frames.append((page.screenshot(), f"{width}px {card['title']} · {'✅' if not bumped else '💥 ' + str(len(bumped))}", not bumped))
+            if card["id"] == "chat":
+                # The shared chat intentionally remains open on hash navigation.
+                # Finish this card's interaction before observing unrelated controls.
+                sheet = page.locator("#tools-chat-sheet")
+                expect(sheet).to_be_visible()
+                sheet.locator(".ui-sheet-close").click()
+                expect(sheet).to_be_hidden()
         context.close()
     encoder = browser.new_page()
     encoder.set_content(ui.gif_recorder_document())
