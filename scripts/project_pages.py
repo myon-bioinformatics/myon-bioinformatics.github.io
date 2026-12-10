@@ -2150,7 +2150,17 @@ async function answer(event) {
 }
 const heard = new WeakSet(), hear = target => { if (target && !heard.has(target)) { heard.add(target); target.addEventListener("ui-chrome-action", answer); } };
 hear(document);                                                                      // a view on the screen: its event comes up to here
-const framed = frame => { try { hear(frame.contentDocument); } catch {} };           // a framed view hears its own: listen inside it
+// The studio reads the native clipboard in its frame, which must hold focus.
+const focusStudioClipboard = event => {
+  if (event.detail?.key === "clipboard") event.currentTarget.defaultView.focus();
+};
+const framed = frame => {
+  try {
+    const doc = frame.contentDocument;
+    hear(doc);
+    if (frame.closest("#slide-studio")) doc?.addEventListener("ui-chrome-action", focusStudioClipboard, {capture: true});
+  } catch {}
+};
 document.querySelectorAll("iframe.ui-view-frame").forEach(framed);
 document.addEventListener("load", event => { if (event.target.matches?.("iframe.ui-view-frame")) framed(event.target); }, true);
 """
