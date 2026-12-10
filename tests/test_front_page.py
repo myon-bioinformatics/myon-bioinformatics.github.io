@@ -108,7 +108,7 @@ def test_rich_markdown_preserves_source_and_native_figure_size(page, width, them
     source = (ROOT / "docs/rich-markdown.md").read_text(encoding="utf-8")
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
-    # Only the host clipboard is replaced; PSWB's real copyText and the view's handler run.
+    # Only the host clipboard is replaced; PSWB's shared header reads the live source.
     page.add_init_script("""window.richMarkdownCopies = [];
 Object.defineProperty(navigator, 'clipboard', {value: {
   writeText: async text => { window.richMarkdownCopies.push(text); }
@@ -270,9 +270,21 @@ Object.defineProperty(navigator, 'clipboard', {value: {
     else:
         assert editor["x"] + editor["width"] <= preview["x"] + 1
     assert max(editor["y"] + editor["height"], preview["y"] + preview["height"]) <= conversion["y"] + 1
-    page.locator("#rich-markdown-copy").click()
-    expect(page.locator("#rich-markdown-status")).to_have_text("コピーしました。")
-    assert page.evaluate("window.richMarkdownCopies") == [source]
+    box = page.locator("#rich-markdown-source")
+    expect(box).to_have_value(source)
+    # Keep this static-layout test independent of Worker startup; a different
+    # existing test exercises actual editing and preview.
+    edited = source + "\n\n## 追記 <raw>\n"
+    box.evaluate("(el, text) => el.value = text", edited)
+    menu = '.ui-chrome [data-menu="save"]'
+    page.locator(menu + " > summary").click()
+    copy = page.locator(menu + " [data-chrome-copy-row]")
+    expect(copy).to_have_text(["📋 Markdown 原稿"])
+    copy.click()
+    expect(page.locator(menu + " [data-save-said]")).to_have_text("📋 ✅")
+    assert page.evaluate("window.richMarkdownCopies") == [edited]
+    page.locator(menu + " > summary").click()
+    box.evaluate("(el, text) => el.value = text", source)
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
     assert not errors
     evidence = ROOT / "test-results/rich-markdown"
