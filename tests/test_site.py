@@ -611,6 +611,15 @@ def test_flow_lab_links_provider_demos_without_regenerating_them(tmp_path):
     assert config["module"] == "flow_lab" and "data-ui-pylab" in page and "bindPylab(root, {pythonRoom, startTask})" in page
     assert config["sources"] == "../media/flow/python.json" and config["pyodide"] == PAGES._chat().RUNTIME["pyodide"]
     assert config["renderer"] == PAGES.FLOW_RENDERER and config["renderer_options"] == PAGES.FLOW_RENDERER_OPTIONS
+    # The shared PSWB component owns the controls, not Portfolio's page.
+    # Compare its complete markup instead of maintaining another button list or
+    # recreating the run/pause/reset lifecycle in the consumer.
+    desk = ui.pylab_html(sources=config["sources"], module=config["module"],
+                         pyodide=config["pyodide"], renderer=config["renderer"],
+                         renderer_options=config["renderer_options"], presets=config["presets"],
+                         title="", item_label="🎯 槽", text_label="📜 TTL（定義）",
+                         accept=".ttl,text/turtle", interval_ms=config["interval"])
+    assert page.count(desk) == 1
     assert "plotly" not in config and "window.Plotly" not in page
     assert [p["label"] for p in config["presets"]] == ["💧 水", "🪙 金", "💴 通貨", "🍜 そうめん", "🧠 概念", "🏛️ 🪙 gold"]
     assert set(rendered) == {"tools/#simulation"}
