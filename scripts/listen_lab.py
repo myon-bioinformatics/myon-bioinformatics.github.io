@@ -340,7 +340,9 @@ LISTEN_CSS = (".listen-grid{display:grid;grid-template-columns:repeat(auto-fit,m
               ".listen-piano [data-note='A♭']{grid-column:10 / span 2}.listen-piano [data-note='A']{grid-column:11 / span 2}"
               ".listen-piano [data-note='B♭']{grid-column:12 / span 2}.listen-piano [data-note='B']{grid-column:13 / span 2}"
               ".listen-cochlea-panel summary{cursor:pointer;font-weight:600}"
-              ".listen-cochlea{width:100%;max-width:34rem;height:auto;display:block;border:1px solid #444;border-radius:6px;background:#0d1117;margin:.5rem 0}")
+              ".listen-cochlea{width:100%;max-width:34rem;height:auto;display:block;border:1px solid #444;border-radius:6px;background:#0d1117;margin:.5rem 0}"
+              ".listen-xy-panel summary{cursor:pointer;font-weight:600}"
+              ".listen-xy{width:100%;max-width:24rem;height:auto;display:block;border:1px solid #444;border-radius:6px;background:#0d1117;margin:.5rem 0;touch-action:none;cursor:crosshair}")
 # ▶ only on a click: nothing plays by itself (no autoplay, preload="none"); one sound at a time, from its start.
 # 🌗 The spectra follow the site's ⚙️ 🎨 (pswb-theme: bindTheme marks body data-ui-theme-chosen): a dark background shows the dark
 # SVG, a light one the light SVG (WCAG luminance of the body's background, below 0.18 is dark). With no theme chosen, or a

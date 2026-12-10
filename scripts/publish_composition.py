@@ -70,6 +70,22 @@ EDITOR_HTML = """<section id="composition" class="ui-panel" data-music-editor da
     <canvas class="listen-cochlea" id="song-cochlea-canvas" width="560" height="150" aria-label="蝸牛 ERB 発火マップ"></canvas>
     <p class="ui-status" id="song-cochlea-status" role="status">鍵盤を押すかマイクを開くと基底膜の発火を表示します。</p>
   </details>
+  <details class="ui-panel listen-xy-panel" data-xy-panel>
+    <summary>🎛 サンプラー＆XYパッド（エフェクター・音階演奏）</summary>
+    <div class="ui-studio-row">
+      <button class="ui-button" type="button" id="song-sample-rec" aria-pressed="false">⏺ 録音して鍵盤化（2秒）</button>
+      <label title="録音した音を鍵盤で鳴らす"><input type="checkbox" id="song-sample-use" disabled> 🎹 録音音で弾く</label>
+    </div>
+    <p class="ui-status" id="song-sample-status" role="status">録音すると、その音程を基準に鍵盤で音階演奏できます。</p>
+    <div class="ui-studio-row">
+      <label>モード <select class="ui-input" id="song-xy-mode">
+        <option value="scale">🎹 音階スワイプ（X: 音階 / Y: LPF・ビブラート）</option>
+        <option value="effect">🎛 エフェクター（X: LPF周波数 / Y: レゾナンスQ）</option>
+      </select></label>
+    </div>
+    <canvas class="listen-xy" id="song-xy-pad" width="320" height="180" aria-label="XY エフェクター・音階パッド"></canvas>
+    <p class="ui-status" id="song-xy-status" role="status">パッドに触れて動かすと演奏・フィルタ操作ができます。</p>
+  </details>
 </section>"""
 
 def python_sources(root: Path) -> dict[str, str]:
@@ -288,7 +304,29 @@ if (editor) {
       cochleaAnalyser.smoothingTimeConstant = 0.65;
       cochleaBins = new Float32Array(cochleaAnalyser.frequencyBinCount);
     }
+    if (!filterNode) {
+      filterNode = keyCtx.createBiquadFilter();
+      filterNode.type = "lowpass";
+      filterNode.frequency.value = 8000;
+      filterNode.Q.value = 0.7;
+      filterNode.connect(keyCtx.destination);
+      filterNode.connect(cochleaAnalyser);
+    }
     return keyCtx;
+  };
+  let filterNode = null, sampledBuffer = null, sampledBaseMidi = 60, sampleRec = null, sampleTimer = 0;
+  const estimateBaseMidi = (data, rate) => {
+    const n = Math.min(data.length, rate), minLag = Math.floor(rate / 1000), maxLag = Math.min(Math.floor(rate / 70), n >> 1);
+    let bestLag = 0, bestCorr = 0, rms = 0;
+    for (let i = 0; i < n; i++) rms += data[i] * data[i];
+    if (Math.sqrt(rms / Math.max(1, n)) < 0.01) return 60;
+    for (let lag = minLag; lag <= maxLag; lag++) {
+      let c = 0;
+      for (let i = 0; i < n - lag; i++) c += data[i] * data[i + lag];
+      if (c > bestCorr) { bestCorr = c; bestLag = lag; }
+    }
+    if (!bestLag) return 60;
+    return Math.max(24, Math.min(96, Math.round(69 + 12 * Math.log2((rate / bestLag) / 440))));
   };
   const stepCochlea = () => {
     const analyser = activeAnalyser || cochleaAnalyser;
@@ -320,6 +358,8 @@ if (editor) {
     micSource = null;
     micStream?.getTracks().forEach(t => t.stop());
     micStream = null;
+    if (sampleRec && sampleRec.state !== "inactive") { try { sampleRec.stop(); } catch {} }
+    clearTimeout(sampleTimer);
     if (cochleaTimer && !micStream) { clearInterval(cochleaTimer); cochleaTimer = 0; }
     const btn = $("song-cochlea-mic");
     if (btn) { btn.textContent = "🎙 マイクで聴く"; btn.setAttribute("aria-pressed", "false"); }
@@ -360,28 +400,75 @@ if (editor) {
       status.textContent = `🐍 A${$("song-octave").value} (${Math.round(hz)} Hz) → 最大発火 ch${peak.channel + 1} (${Math.round(peak.center_hz)} Hz, Q=${peak.q.toFixed(1)}, 発火 ${Math.round(peak.firing * 100)}%)`;
     } catch (error) { status.textContent = say(error, "解析できません: "); }
   };
+  if ($("song-sample-rec")) $("song-sample-rec").onclick = async () => {
+    const btn = $("song-sample-rec"), status = $("song-sample-status");
+    if (sampleRec && sampleRec.state === "recording") { sampleRec.stop(); return; }
+    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
+      status.textContent = "⚠️ このブラウザでは録音サンプラーを使えません。";
+      return;
+    }
+    try {
+      const ctx = ensureAudio();
+      if (!ctx) return;
+      const stream = await navigator.mediaDevices.getUserMedia({audio: true});
+      const chunks = [];
+      sampleRec = new MediaRecorder(stream);
+      sampleRec.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
+      sampleRec.onstop = async () => {
+        clearTimeout(sampleTimer);
+        stream.getTracks().forEach(t => t.stop());
+        btn.textContent = "⏺ 録音して鍵盤化（2秒）";
+        btn.setAttribute("aria-pressed", "false");
+        try {
+          const buf = await ctx.decodeAudioData(await new Blob(chunks).arrayBuffer());
+          sampledBuffer = buf;
+          sampledBaseMidi = estimateBaseMidi(buf.getChannelData(0), buf.sampleRate);
+          const name = NOTE_NAMES[((sampledBaseMidi % 12) + 12) % 12] + (Math.floor(sampledBaseMidi / 12) - 1);
+          if ($("song-sample-use")) { $("song-sample-use").disabled = false; $("song-sample-use").checked = true; }
+          status.textContent = `🎙 録音完了（${buf.duration.toFixed(2)}s / 基準音 ${name}）— 鍵盤で弾けます。`;
+        } catch (error) { status.textContent = "⚠️ 録音を変換できません: " + (error?.message ?? error); }
+      };
+      sampleRec.start();
+      btn.textContent = "⏹ 録音停止";
+      btn.setAttribute("aria-pressed", "true");
+      status.textContent = "⏺ 録音中（最大2秒）…";
+      sampleTimer = setTimeout(() => { if (sampleRec?.state === "recording") sampleRec.stop(); }, 2000);
+    } catch (error) { status.textContent = "⚠️ 録音できません: " + (error?.message ?? error); }
+  };
   const playWaveKey = (midi, wave) => {
     const ctx = ensureAudio();
     if (!ctx) return;
-    const now = ctx.currentTime, osc = ctx.createOscillator(), gain = ctx.createGain();
-    osc.type = WAVE_VOICES.has(wave) ? wave : "triangle";
-    osc.frequency.setValueAtTime(440 * 2 ** ((midi - 69) / 12), now);
-    gain.gain.setValueAtTime(0.001, now);
-    gain.gain.linearRampToValueAtTime(0.18, now + 0.015);
-    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.35);
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-    if (cochleaAnalyser) gain.connect(cochleaAnalyser);
+    const now = ctx.currentTime, gain = ctx.createGain();
+    gain.connect(filterNode || ctx.destination);
+    if ($("song-sample-use")?.checked && sampledBuffer) {
+      const src = ctx.createBufferSource();
+      src.buffer = sampledBuffer;
+      src.playbackRate.setValueAtTime(2 ** ((midi - sampledBaseMidi) / 12), now);
+      gain.gain.setValueAtTime(0.9, now);
+      gain.gain.exponentialRampToValueAtTime(0.01, now + Math.min(1.2, sampledBuffer.duration));
+      src.connect(gain);
+      src.start(now);
+      src.stop(now + Math.min(1.25, sampledBuffer.duration));
+    } else {
+      const osc = ctx.createOscillator();
+      osc.type = WAVE_VOICES.has(wave) ? wave : "triangle";
+      osc.frequency.setValueAtTime(440 * 2 ** ((midi - 69) / 12), now);
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.linearRampToValueAtTime(0.18, now + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.35);
+      osc.connect(gain);
+      osc.start(now);
+      osc.stop(now + 0.36);
+    }
     activeAnalyser = cochleaAnalyser;
     activeSampleRate = ctx.sampleRate;
-    osc.start(now);
-    osc.stop(now + 0.36);
     if ($("song-cochlea-canvas")?.closest("details")?.open) startCochleaLoop(450);
   };
   const playKey = async (note, octave, transpose = 0, voice = "triangle") => {
     const semi = SEMITONES[note];
     if (semi === undefined) return;
     const midi = Math.max(0, Math.min(127, 12 * (octave + 1) + semi + (Number.isFinite(transpose) ? Math.trunc(transpose) : 0)));
+    if ($("song-sample-use")?.checked && sampledBuffer) { playWaveKey(midi, "triangle"); return; }
     if (WAVE_VOICES.has(voice) || !voice) { playWaveKey(midi, voice || "triangle"); return; }
     try {
       keyTone ??= await import("../vendor/tone-studio.min.js");
@@ -410,6 +497,78 @@ if (editor) {
       if ($("song-cochlea-canvas")?.closest("details")?.open) startCochleaLoop(550);
     } catch { playWaveKey(midi, "triangle"); }
   };
+  const xyPad = $("song-xy-pad");
+  if (xyPad) {
+    const KEY_ROOTS = {C: 0, "D♭": 1, D: 2, "E♭": 3, E: 4, F: 5, "G♭": 6, G: 7, "A♭": 8, A: 9, "B♭": 10, B: 11};
+    const drawXy = (nx, ny) => {
+      const ctx = xyPad.getContext("2d"), w = xyPad.width, h = xyPad.height;
+      ctx.fillStyle = "#0d1117";
+      ctx.fillRect(0, 0, w, h);
+      ctx.strokeStyle = "#30363d";
+      ctx.lineWidth = 1;
+      for (let i = 1; i < 7; i++) {
+        ctx.beginPath();
+        ctx.moveTo(w * i / 7, 0);
+        ctx.lineTo(w * i / 7, h);
+        ctx.stroke();
+      }
+      if (nx !== null && ny !== null) {
+        const px = nx * w, py = (1 - ny) * h;
+        ctx.strokeStyle = "#58a6ff";
+        ctx.beginPath();
+        ctx.moveTo(px, 0); ctx.lineTo(px, h);
+        ctx.moveTo(0, py); ctx.lineTo(w, py);
+        ctx.stroke();
+        ctx.fillStyle = "#58a6ff";
+        ctx.beginPath();
+        ctx.arc(px, py, 6, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    };
+    drawXy(null, null);
+    let xyDown = false, lastStep = -1;
+    const handleXy = event => {
+      const rect = xyPad.getBoundingClientRect();
+      const nx = Math.max(0, Math.min(1, (event.clientX - rect.left) / Math.max(1, rect.width)));
+      const ny = Math.max(0, Math.min(1, 1 - (event.clientY - rect.top) / Math.max(1, rect.height)));
+      drawXy(nx, ny);
+      const ctx = ensureAudio();
+      const mode = $("song-xy-mode")?.value || "scale";
+      const cutoff = 150 * (40 ** nx);
+      if (mode === "effect") {
+        const q = 0.7 + ny * 11.3;
+        if (filterNode && ctx) {
+          filterNode.frequency.setTargetAtTime(cutoff, ctx.currentTime, 0.02);
+          filterNode.Q.setTargetAtTime(q, ctx.currentTime, 0.02);
+        }
+        $("song-xy-status").textContent = `🎛 LPF ${Math.round(cutoff)} Hz / Q ${q.toFixed(1)}`;
+        return;
+      }
+      const keyVal = $("song-key")?.value || "C";
+      const minor = keyVal.endsWith("m");
+      const root = KEY_ROOTS[minor ? keyVal.slice(0, -1) : keyVal] ?? 0;
+      const scale = minor ? [0, 2, 3, 5, 7, 8, 10] : [0, 2, 4, 5, 7, 9, 11];
+      const step = Math.min(13, Math.floor(nx * 14));
+      const box = stamped?.closest("[data-song-track]");
+      const transpose = Number(box?.querySelector("[data-track-transpose]")?.value) || 0;
+      const voice = box?.querySelector("[data-track-voice]")?.value || "triangle";
+      const octave = Number($("song-octave").value) + Math.floor(step / 7);
+      const semi = (root + scale[step % 7]) % 12;
+      const note = Object.keys(SEMITONES).find(k => SEMITONES[k] === semi) || "C";
+      const yCut = 400 * (15 ** ny);
+      if (filterNode && ctx) filterNode.frequency.setTargetAtTime(yCut, ctx.currentTime, 0.02);
+      if (step !== lastStep) {
+        lastStep = step;
+        playKey(note, octave + Math.floor((root + scale[step % 7]) / 12), transpose, voice);
+      }
+      $("song-xy-status").textContent = `🎹 ${note}${octave} / LPF ${Math.round(yCut)} Hz`;
+    };
+    xyPad.addEventListener("pointerdown", e => { xyDown = true; lastStep = -1; xyPad.setPointerCapture(e.pointerId); handleXy(e); });
+    xyPad.addEventListener("pointermove", e => { if (xyDown) handleXy(e); });
+    const releaseXy = () => { xyDown = false; lastStep = -1; };
+    xyPad.addEventListener("pointerup", releaseXy);
+    xyPad.addEventListener("pointercancel", releaseXy);
+  }
   let stamped = editor.querySelector("[data-track-text]");
   editor.addEventListener("focusin", ({target}) => { if (target.matches("[data-track-text]")) stamped = target; });
   $("song-keys").addEventListener("click", ({target}) => {
