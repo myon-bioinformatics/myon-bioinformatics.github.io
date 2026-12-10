@@ -20,7 +20,7 @@ DOC = ROOT / "docs/daniell-cell.md"
 RUNS = ("none", "impermeable", "porous")
 FIELDS = ("external_electrons", "step_electrons", "anode_charge", "cathode_charge")
 PUBLISHED_FIELDS = ("external_electrons", "anode_charge")
-THEMES = ("github-like", "terminal")
+THEMES = ("github-like", "terminal")  # E34 acceptance pair; PSWB owns the full palette registry.
 
 pytestmark = pytest.mark.skipif(
     not all((root / ".git").exists() for root in (FFSS, DRA)),
@@ -166,7 +166,10 @@ def test_e34_render_market_browser(replay, tmp_path, theme, width):
     # Each combination runs independently even when a different case fails.
     import playwright.sync_api as sync
     from btk import serve_static
-    from btklib.platform_adapter import assert_in_view
+    from btklib.platform_adapter import assert_in_view, layout_checkpoint
+    import pysaiyanweboo as ui
+
+    assert theme in ui.PARTS_THEMES, theme
 
     dw, bp, _ = replay
     source = DOC.read_text(encoding="utf-8")
@@ -185,6 +188,12 @@ def test_e34_render_market_browser(replay, tmp_path, theme, width):
                 page.on("pageerror", lambda error: errors.append(str(error)))
                 assert page.goto(origin + "/note.html").ok
                 assert page.locator("body").get_attribute("data-ui-theme") == theme
+                # This is an existing Markdown document, not a separate public route.
+                # Check its authored emoji/title through the actual rendered heading.
+                heading = page.get_by_role("heading", level=1,
+                                           name=source.splitlines()[0].removeprefix("# "), exact=True)
+                sync.expect(heading).to_be_visible()
+                assert_in_view(heading, page)
                 figures = page.locator("figure.dragowing-figure")
                 sync.expect(figures).to_have_count(len(expected))
                 page.wait_for_function("""() => [...document.querySelectorAll(
@@ -202,10 +211,12 @@ def test_e34_render_market_browser(replay, tmp_path, theme, width):
                         overflowX: getComputedStyle(e).overflowX
                     }))
                 })""")
+                # BTK owns the root-overflow and visible geometry verdict.
+                layout["checkpoint"] = layout_checkpoint(page, ["main h1"], duration_ms=100, targets=[])
                 (evidence / (case + ".json")).write_text(
                     json.dumps(layout, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
                 page.screenshot(path=str(evidence / (case + ".png")), full_page=True)
-                assert layout["documentWidth"] <= layout["viewport"] + 1, layout
+                assert layout["checkpoint"]["ok"], layout
                 for figure in figures.all():
                     assert_in_view(figure, page)
                     sizes = figure.evaluate("""e => ({
