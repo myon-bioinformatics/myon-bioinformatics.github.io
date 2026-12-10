@@ -92,22 +92,46 @@ const framed = async () => {
   article.hidden = true; frame.hidden = false;
   return page;
 };
+// Only complete fences delegated by Markdown carry this marker. The template is
+// inert; no visitor HTML or generated renderer output is attached to the host.
+const enhance = async drawn => {
+  const template = document.createElement('template');
+  template.innerHTML = drawn;
+  for (const pre of template.content.querySelectorAll('pre[data-rich-markdown-language]')) {
+    const language = pre.dataset.richMarkdownLanguage, code = pre.firstElementChild;
+    if (!cfg.languages.includes(language) || code?.localName !== 'code') continue;
+    const source = code.textContent.replace(/\n+$/, '');
+    if (source.length > 65536) continue; // leave very large interactive fences as text
+    try {
+      const module = language === 'latex' ? 'temml-bridge.mjs' : 'shiki.mjs';
+      const renderer = await import(new URL('rich-markdown/' + module, location.href).href);
+      const output = language === 'latex' ? renderer.mathml(source) : renderer.codeToHtml(source, {lang: language});
+      const fragment = document.createElement('template');
+      fragment.innerHTML = output;
+      pre.replaceWith(fragment.content);
+    } catch { /* malformed or unavailable renderer: retain escaped code */ }
+  }
+  return template.content;
+};
 const show = async report => {
   const turn = ++asked;
   try {
-    const drawn = await python(report, 'preview', box.value);
+    const drawn = await python(report, 'preview', box.value, cfg.languages);
+    if (turn !== asked) return;
+    const content = await enhance(drawn);
     if (turn !== asked) return;                                 // a newer text is on its way
     const page = await framed();
     if (turn !== asked) return;
     for (const [from, to] of [[document.documentElement, page.documentElement], [document.body, page.body]])
       for (const {name, value} of from.attributes) to.setAttribute(name, value);
-    page.body.firstElementChild.innerHTML = drawn;
+    page.body.firstElementChild.replaceChildren(page.importNode(content, true));
     return true;
   } catch (error) {
     if (turn === asked) throw error;
   }
 };
 box.addEventListener('input', () => {
+  ++asked; // invalidate an in-flight preview before the next debounce fires
   clearTimeout(later);
   // A queued preview may finish after a file or clipboard action. Only the current owner may report status.
   const version = statusVersion;
@@ -159,29 +183,35 @@ def _drawn():
     return json.loads(Path(__file__).with_name("rich_markdown_drawn.json").read_text(encoding="utf-8"))
 
 
-def preview(text):
+def preview(text, languages=()):
     """✍️ In the room: the Markdown as HTML. A fence the build drew (🎨 Shiki's colors, 🧮 Temml's math, a figure) is shown as
     it drew it while that fence is as it was; another is drawn by what the room has (ascii_artist, DRAgoWing, PySaiyanWeBoo's
     MathML check), and one nobody here draws, or that its owner refuses, stays a code block. The page shows the result in a
-    frame that runs no script."""
+    frame that runs no script. The host may enhance marked, complete fences using its optional ESMs."""
     import ascii_artist as aa
     import dragowing
     import markdown as md
     from pswlib.mathml import mathml_fence_html
 
     drawn, live = _drawn(), {"ascii-figure": aa.figure_fence_html, "dragowing-figure": dragowing.figure_fence_html, "mathml": mathml_fence_html}
+    deferred = set(languages)
 
     def owner(language):
         def draw(body):
             key = f"{language}\n{body}"
-            if key not in drawn:
-                try:
-                    drawn[key] = live[language](body)
-                except Exception:                                # half typed, or not this owner's: the words themselves
-                    return md.markdown_to_html(md.code_block(body, language))
-            return drawn[key]
+            if key in drawn:
+                return drawn[key]
+            if language in deferred:
+                fallback = md.markdown_to_html(md.code_block(body, language))
+                return fallback.replace("<pre>", f'<pre data-rich-markdown-language="{html.escape(language)}">', 1)
+            try:
+                return live[language](body)
+            except Exception:  # half typed or refused: retain the source, not an executable fragment
+                return md.markdown_to_html(md.code_block(body, language))
         return draw
-    return md.markdown_to_html(text, raw_html=True, fence_renderers={language: owner(language) for language in {key.partition("\n")[0] for key in drawn} | set(live)})
+    return md.markdown_to_html(text, raw_html=True, fence_renderers={
+        language: owner(language) for language in {key.partition("\n")[0] for key in drawn} | set(live) | deferred
+    })
 
 
 def saved(kind, text, when):
@@ -211,10 +241,22 @@ def opened(data):
     return md.blocks_to_markdown([*([{"kind": "heading", "level": 1, "text": read["title"]}] if read["title"] else []), *read["blocks"]])
 
 
+def _temml_bridge(temml):
+    """The same MAKIMONO entry is called by Node and imported by the editor."""
+    entry = _module("rich_markdown_entry", ROOT / "vendor/browser_entry.py")
+    bridge = temml.with_name("temml-bridge.mjs")
+    bridge.write_text(entry.entry_module({"./temml.mjs": {"default": "temml"}}, (
+        "export const mathml = tex => '<div class=\"ui-math-scroll\" tabindex=\"0\" role=\"group\" aria-label=\"数式\" "
+        "style=\"min-width:0;max-width:100%;overflow-x:auto\"><div style=\"min-width:max-content\">' + "
+        "temml.renderToString(tex.trim(), {displayMode: true, throwOnError: true, trust: false}) + '</div></div>';"
+    )), encoding="utf-8")
+    return bridge
+
+
 def summoned():
     """🎨🧮 Fences this build can also draw: code colored by Shiki and TeX written as MathML by Temml.
 
-    Both run at build time through MAKIMONO (Python → Node), so the page gets no highlighter and no math JavaScript.
+    Both run at build time through MAKIMONO (Python → Node); only a newly edited fence needs its browser module.
     They need MAKIMONO's checkout (.test-deps/makimono) and the two modules its builder puts in <checkout>/modules
     (``pipelines/pages-browser-modules.toml``; Pages builds them). Without them, these fences stay code blocks.
     """
@@ -235,17 +277,10 @@ def summoned():
 
     @functools.cache
     def math_bridge():
-        entry = _module("rich_markdown_entry", ROOT / "vendor/browser_entry.py")
-        bridge = temml.with_name("temml-bridge.mjs")
-        bridge.write_text(entry.entry_module({"./temml.mjs": {"default": "temml"}}, (
-            "export const mathml = tex => temml.renderToString(tex, {displayMode: true, throwOnError: true});")),
-            encoding="utf-8")
-        return bridge
+        return _temml_bridge(temml)
 
-    def tex(body):                                          # the same scrolling block PSWB gives its own mathml fence
-        return ('<div class="ui-math-scroll" tabindex="0" role="group" aria-label="数式" '
-                'style="min-width:0;max-width:100%;overflow-x:auto"><div style="min-width:max-content">'
-                + node()(math_bridge(), "mathml", [body.strip()]) + "</div></div>")
+    def tex(body):
+        return node()(math_bridge(), "mathml", [body])
 
     def code(language):
         return lambda body: node()(shiki, "codeToHtml", [body.rstrip("\n"), {"lang": language}])
@@ -317,7 +352,7 @@ def panel(ui):
                 ("markdown", "本文・表・見出し・補足の構成、Word などへ渡すブロック"),
                 ("ascii_artist", "状態の一覧"),
                 ("DRAgoWing", "関係図・余白・ラベル"),
-                *((("MAKIMONO", "コードの色付け（Shiki）と TeX の数式（Temml）をビルド時に呼ぶ"),) if build_time else ()),
+                *((("MAKIMONO", "コードの色付け（Shiki）と TeX の数式（Temml）をビルド時・編集時に呼ぶ"),) if build_time else ()),
                 ("Ironmate", "Word・PowerPoint・Excel の書き出しと Word の読み込み"),
                 ("PySaiyanWeBoo", "生成済み HTML の組み込み・画面の操作"),
             )
@@ -326,7 +361,8 @@ def panel(ui):
     )
     saves = {"markdown": "📝 Markdown", "docx": "📄 Word", "pptx": "📽 PowerPoint", "xlsx": "📊 Excel"}   # 💾 this view's rows in the header (📝 stands in for the header's own)
     config = json.dumps({"pyodide": _module("rich_markdown_chat", ROOT / "scripts/chat.py").RUNTIME["pyodide"],
-                         "sources": "rich-markdown/python.json", "saves": list(saves)}).replace("<", "\\u003c")
+                         "sources": "rich-markdown/python.json", "saves": list(saves),
+                         "languages": list(build_time)}).replace("<", "\\u003c")
     body = (
         '<main id="rich-markdown-panel">'
         '<details open><summary>✍️ Markdown 原稿（📂 で開く・💾 で Markdown・Word・PowerPoint・Excel に）</summary>'
@@ -348,6 +384,13 @@ def panel(ui):
             "markdown.py": md.__file__, "ascii_artist.py": aa.__file__, "dragowing.py": figures, "rich_markdown.py": __file__,
             **{f"ironlib/{name}": ROOT / "vendor/ironlib" / name for name in (
                 "page_ooxml.py", "pptx_mapping.py", "slide_shell.json", "xlsx_ooxml.py", "xlsx_spec.py", "xml_structure.py")}}
-    return {"tools/#rich-markdown": page,
+    assets = {}
+    if build_time:
+        modules = ROOT / ".test-deps/makimono/modules"
+        _temml_bridge(modules / "temml.mjs")
+        for name in ("shiki.mjs", "temml.mjs", "temml-bridge.mjs",
+                     "shiki.LICENSE.txt", "temml.LICENSE.txt", "shiki.build.json", "temml.build.json"):
+            assets[f"tools/rich-markdown/{name}"] = (modules / name).read_bytes()
+    return {**assets, "tools/#rich-markdown": page,
             ROOM: json.dumps({name: Path(path).read_text(encoding="utf-8") for name, path in room.items()}
                              | {"rich_markdown_drawn.json": json.dumps(drawn, ensure_ascii=False)}, ensure_ascii=False)}
