@@ -11,7 +11,8 @@ The 🧰 Tools cards (scripts/front_page.py ``PORTAL``) list the practical pages
 the 💬 cross-repo chat (scripts/chat.py, run by Pyodide in the page; its card's ``record`` indexes the other repositories at deploy
 time, ``--record``) and PySaiyanWeBoo's own tool documents (🧾 the JUnit reader, which shares a bounded summary with the chat), published with
 the portfolio's shortcut label and icons, and 🪐 the world (scripts/world.py: the village, 🏫 the school, 🗼 the parallel
-cities and the other areas in the screen's #worlds panel). Each repository's own Pages carry its 🧩 機能一覧 / 🔬 検証ガイド / 🎞 GIF デモ; nothing here copies them.
+cities and the other areas in the screen's #worlds panel). Repository guides retain their features and verification; the Portfolio
+publishes the registered public GIF demonstrations from pinned original guide specs, separately from CI evidence.
 
 🧰 Every tool, built here or in another repository, is a #panel of one screen, ``tools/index.html`` (``render_shell``): this
 site's own are made by the function each card names (``make``: ``card_parts``, hash-locked, keyed ``folder/#name``), the others'
@@ -40,7 +41,7 @@ import tempfile
 from pathlib import Path
 from types import ModuleType
 import posixpath
-from urllib.parse import urljoin, urlsplit, urlunsplit
+from urllib.parse import quote, urljoin, urlsplit, urlunsplit
 
 ROOT = Path(__file__).resolve().parents[1]
 ASSET_BASE = 'tools/vendor/pswb/'
@@ -220,9 +221,9 @@ def front_doors(document: str | None = None, *, samples: frozenset = frozenset()
     return tuple(ui.page_doors(document))
 
 
-def _front_snapshot(root: Path, samples: frozenset):
+def _front_snapshot(root: Path, samples: frozenset, guide_demos=()):
     """Render the front once per build and extract navigation from those exact bytes."""
-    document = _front_module().document(root, samples=samples)
+    document = _front_module().document(root, samples=samples, guide_demos=guide_demos)
     return document, front_doors(document)
 
 
@@ -787,6 +788,153 @@ def recorded_samples(output: Path) -> frozenset[str]:
     ``tools/<id>`` for a 🧰 Tools card."""
     folder = Path(output) / SAMPLES
     return frozenset(path.relative_to(folder).as_posix().removesuffix('.gif') for path in folder.rglob('*.gif'))
+
+
+# 🎞 Public guide demonstrations, not generated screenshots or CI evidence.
+GUIDE_DEMO_SOURCES = 'docs/guide-demos.jsonl'
+GUIDE_DEMO_DIR = 'media/guide-demos'
+GUIDE_DEMO_RECEIPT = GUIDE_DEMO_DIR + '/manifest.jsonl'
+GUIDE_DEMO_MAX = 8 * 1024 * 1024
+
+
+def _guide_gifs(spec):
+    """Read only the public GIF tab of the immutable guide, in its original order."""
+    def images(value):
+        if isinstance(value, dict):
+            if value.get('type') == 'image' and str(value.get('src', '')).endswith('.gif'):
+                yield value
+            for item in value.values():
+                yield from images(item)
+        elif isinstance(value, list):
+            for item in value:
+                yield from images(item)
+    tabs = [tab for block in spec['blocks'] if block.get('type') == 'tabs' and block.get('id') == 'guide'
+            for tab in block['tabs'] if tab['label'] == '🎞 GIF デモ']
+    if len(tabs) != 1:
+        raise ValueError('expected exactly one public GIF tab')
+    return list(images(tabs[0]['blocks']))
+
+
+def _demo_gif(data):
+    return (len(data) >= 13 and data[:6] in (b'GIF87a', b'GIF89a')
+            and int.from_bytes(data[6:8], 'little') > 0 and int.from_bytes(data[8:10], 'little') > 0)
+
+
+def record_guide_demos(output: Path, root: Path = ROOT, *, fetch=None, local_only=False) -> list[str]:
+    """Publish transferred original GIFs from Portfolio's single media directory.
+    Only source registrations not yet transferred use the pinned QueRyu fetch.
+    A damaged local original fails closed; never fall back to an older copy.
+    """
+    validate_output(output, root)
+    sources = [json.loads(line) for line in (root / GUIDE_DEMO_SOURCES).read_text(encoding='utf-8').splitlines() if line.strip()]
+    active = pages_urls(root)
+    if fetch is None:
+        fetcher = None
+        def fetch(url, limit, media_type):
+            nonlocal fetcher
+            if fetcher is None:
+                queryu = load_module('guide_demo_queryu', root / 'vendor/queryu.py')
+                fetcher = queryu.PoliteFetcher(None)
+            return fetcher.get_bytes(url, url, 'guide-demos', max_bytes=limit, media_type=media_type)
+    target = output / GUIDE_DEMO_RECEIPT
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.unlink(missing_ok=True)
+    rows, lines, seen = [], [], set()
+    for source in sources:
+        name, revision = source['repository'], source['revision']
+        stored = source.get('stored')
+        try:
+            if (name not in active or not re.fullmatch(r'[A-Za-z0-9_.-]+', name)
+                    or name in ('.', '..') or not re.fullmatch(r'[0-9a-f]{40}', revision) or name.lower() in seen):
+                raise ValueError('invalid, inactive or repeated source')
+            seen.add(name.lower())
+            if stored is None:
+                if local_only:
+                    continue
+                base = f'https://raw.githubusercontent.com/myon-bioinformatics/{name}/{revision}/'
+                spec = json.loads(fetch(base + 'docs/guide.page.json', 2 * 1024 * 1024, 'application/json'))
+                images = _guide_gifs(spec)
+                entries = []
+                for image in images:
+                    published = image['src'].removeprefix('./')
+                    prefix = source['published_prefix']
+                    if not published.startswith(prefix):
+                        raise ValueError('unmapped guide asset')
+                    path = source['source_prefix'] + published[len(prefix):]
+                    entries.append({'source': path, 'label': str(image.get('alt') or Path(path).stem)[:300]})
+            else:
+                entries = stored
+            if len(entries) != source['count'] or not 1 <= len(entries) <= 64:
+                raise ValueError('registered GIF count differs from source')
+            ready = []
+            for i, entry in enumerate(entries, 1):
+                path = entry['source']
+                if (not re.fullmatch(r'[A-Za-z0-9_./-]+\.gif', path)
+                        or any(part in ('', '.', '..') for part in path.split('/'))):
+                    raise ValueError('unsafe GIF source')
+                relative = f'{GUIDE_DEMO_DIR}/{name.lower()}/{i:02d}.gif'
+                if stored is None:
+                    data = fetch(base + quote(path, safe='/'), GUIDE_DEMO_MAX, 'image/gif')
+                else:
+                    file = root.resolve() / relative
+                    if (not file.is_file() or file.resolve() != file
+                            or file.stat().st_size != entry['bytes'] or entry['bytes'] > GUIDE_DEMO_MAX):
+                        raise ValueError('missing or wrong-sized stored GIF')
+                    data = file.read_bytes()
+                    git_blob = hashlib.sha1(f'blob {len(data)}\0'.encode() + data, usedforsecurity=False).hexdigest()
+                    if git_blob != entry['blob_sha']:
+                        raise ValueError('stored GIF differs from original Git blob')
+                if len(data) > GUIDE_DEMO_MAX or not _demo_gif(data):
+                    raise ValueError('invalid GIF')
+                row = {'repository': name, 'revision': revision, 'source': path,
+                       'label': str(entry['label'])[:300], 'file': relative,
+                       'bytes': len(data), 'sha256': hashlib.sha256(data).hexdigest()}
+                if stored is not None:
+                    row['blob_sha'] = entry['blob_sha']
+                ready.append((row, data))
+            for row, data in ready:
+                file = output / row['file']
+                file.parent.mkdir(parents=True, exist_ok=True)
+                file.write_bytes(data)
+            rows.extend(row for row, _ in ready)
+            lines.append(f'🎞 {name}: {len(ready)} original GIFs @ {revision[:7]}')
+        except Exception as exc:
+            if stored is not None:
+                raise ValueError(f'{name}: local guide demo integrity failed: {exc}') from exc
+            lines.append(f'⏸ {name} guide GIFs: {type(exc).__name__}: {str(exc)[:120]}')
+    # This directory is reserved for published guide GIFs. Retire stale generated
+    # files (not any source, README or CI evidence) when a registration changes.
+    kept = {row['file'] for row in rows}
+    for file in target.parent.glob('*/*.gif'):
+        relative = file.relative_to(output).as_posix()
+        if (not file.parent.is_symlink() and re.fullmatch(r'media/guide-demos/[a-z0-9_.-]+/[0-9]{2}\.gif', relative)
+                and relative not in kept):
+            file.unlink()
+    target.write_text(''.join(json.dumps(row, ensure_ascii=False) + '\n' for row in rows), encoding='utf-8')
+    return lines
+
+
+def recorded_guide_demos(output: Path) -> list[dict]:
+    """Read the publication receipt and reject missing or changed local assets."""
+    receipt = output / GUIDE_DEMO_RECEIPT
+    if not receipt.is_file():
+        return []
+    rows = [json.loads(line) for line in receipt.read_text(encoding='utf-8').splitlines() if line.strip()]
+    seen = set()
+    for row in rows:
+        relative = row['file']
+        if (not re.fullmatch(r'media/guide-demos/[a-z0-9_.-]+/[0-9]{2}\.gif', relative)
+                or '..' in relative.split('/') or relative in seen
+                or relative.split('/')[2] != row['repository'].lower()):
+            raise ValueError('invalid guide demo receipt path')
+        seen.add(relative)
+        file = output / relative
+        if not file.is_file() or file.stat().st_size != row['bytes'] or row['bytes'] > GUIDE_DEMO_MAX:
+            raise ValueError('missing or wrong-sized guide demo')
+        data = file.read_bytes()
+        if not _demo_gif(data) or hashlib.sha256(data).hexdigest() != row['sha256']:
+            raise ValueError('changed guide demo')
+    return rows
 
 
 def tools_samples() -> dict[str, tuple[list[str], str]]:
@@ -1988,7 +2136,7 @@ def record(output: Path) -> list[str]:
     """📼 At deploy time, under ``output``: what each card records (its ``record``), then the tools other repositories build
     (``record_tools``), each best effort: one that fails says ⏸ and the others still record."""
     lines = []
-    for job in [*(card['record'] for card in _front_module().portal_tools() if 'record' in card), 'record_tools']:
+    for job in ['record_guide_demos', *(card['record'] for card in _front_module().portal_tools() if 'record' in card), 'record_tools']:
         try:
             lines += _named(job)(output)
         except Exception as exc:                                          # noqa: BLE001 — a recording never stops the deploy
@@ -2150,7 +2298,17 @@ async function answer(event) {
 }
 const heard = new WeakSet(), hear = target => { if (target && !heard.has(target)) { heard.add(target); target.addEventListener("ui-chrome-action", answer); } };
 hear(document);                                                                      // a view on the screen: its event comes up to here
-const framed = frame => { try { hear(frame.contentDocument); } catch {} };           // a framed view hears its own: listen inside it
+// The studio reads the native clipboard in its frame, which must hold focus.
+const focusStudioClipboard = event => {
+  if (event.detail?.key === "clipboard") event.currentTarget.defaultView.focus();
+};
+const framed = frame => {
+  try {
+    const doc = frame.contentDocument;
+    hear(doc);
+    if (frame.closest("#slide-studio")) doc?.addEventListener("ui-chrome-action", focusStudioClipboard, {capture: true});
+  } catch {}
+};
 document.querySelectorAll("iframe.ui-view-frame").forEach(framed);
 document.addEventListener("load", event => { if (event.target.matches?.("iframe.ui-view-frame")) framed(event.target); }, true);
 """
@@ -2214,7 +2372,9 @@ def render_shell(ui, panels: dict[str, tuple[bytes | None, str | None]], samples
                                 home={'title': '🧰 Tools', 'heading': '🧰 Tools', 'about': description})
     mark = '<!-- 🧰 views -->'                                             # the chrome first: a view's own header (🌍) is not the screen's
     sheet = posixpath.relpath(ASSET_BASE + 'css/bundle.css', posixpath.dirname(SHELL_PAGE))          # 🎨 the shared sheet, one file for both
-    page = ui.render_document(title='🧰 Tools', theme='modern', trusted_html=mark, css=screen['css'])
+    # The Tools side rail is fixed on desktop and can overlap the open settings panel.
+    css = screen['css'] + '\n#tools-chrome .ui-world-tools [data-menu="settings"] > .ui-world-panel{z-index:3}'
+    page = ui.render_document(title='🧰 Tools', theme='modern', trusted_html=mark, css=css)
     page = page.replace('<html lang="en">', '<html lang="ja">', 1).replace('<head>', f'<head><meta name="description" content="{description}">', 1).replace('<style>', f'<link rel="stylesheet" href="{sheet}"><style>', 1)
     page = ui.add_part(page, {'js': screen['js']})                         # a module: it binds once the views below are parsed
     hosted = {ui.view_name(view['source'], SHELL_PAGE): view['document'] for view in views if view['document']}   # ⚙️ ⋯ what each view declares (Ironmate's 📋 💻)
@@ -2268,7 +2428,9 @@ def _write_site(output: Path, root: Path, generated: dict[str, bytes]) -> None:
     """Assemble the site from the assets and local panels already verified in this build."""
     import pysaiyanweboo as ui
     samples = recorded_samples(output)
-    snapshot = _front_snapshot(root, samples)
+    if not (output / GUIDE_DEMO_RECEIPT).is_file() and (root / GUIDE_DEMO_SOURCES).is_file():
+        record_guide_demos(output, root, local_only=True)
+    snapshot = _front_snapshot(root, samples, recorded_guide_demos(output))
     payload = {**generated, **render_front(root, samples, snapshot=snapshot), **card_parts(ui, output, recorded=True)}
     own = {key: (payload.pop(key), None) for key in [key for key in payload if '#' in key]}   # 🧰 every #name is a panel
     panels = {**own, **tool_panels(output, root)}
