@@ -262,6 +262,14 @@ Object.defineProperty(navigator, 'clipboard', {value: {
     expect(disclosure).to_have_attribute("open", "")              # ✍️ the Markdown is there to type from the start
     assert page.locator("#rich-markdown-source").text_content() == source == page.locator("#rich-markdown-source").input_value()
     assert page.locator("#rich-markdown-live").is_hidden()        # nothing typed: the build's drawing, no frame, no room
+    editor = disclosure.bounding_box()
+    preview = page.locator("#rich-markdown-preview").bounding_box()
+    conversion = page.locator("#rich-markdown-conversion").bounding_box()
+    if width == 320:
+        assert editor["y"] + editor["height"] <= preview["y"] + 1
+    else:
+        assert editor["x"] + editor["width"] <= preview["x"] + 1
+    assert max(editor["y"] + editor["height"], preview["y"] + preview["height"]) <= conversion["y"] + 1
     page.locator("#rich-markdown-copy").click()
     expect(page.locator("#rich-markdown-status")).to_have_text("コピーしました。")
     assert page.evaluate("window.richMarkdownCopies") == [source]
@@ -438,6 +446,7 @@ def test_rich_markdown_is_typed_kept_as_office_files_and_a_word_file_opens_again
     page.wait_for_function("uiViews.current === 'rich-markdown' && document.querySelector('.ui-chrome[data-js]')")
     box, live, said = page.locator("#rich-markdown-source"), page.locator("#rich-markdown-live"), page.locator("#rich-markdown-status")
     cam = ui.GifCamera(page)
+    math_count = page.locator("#rich-markdown-document math").count() + 1
     typed = (box.input_value() + "\n## 追記 **太字**\n\n<div id=\"trap\" onclick=\"parent.trapped = 1\">raw</div>\n\n"
              "[外へ](https://example.com/)\n\n```mathml\n<math><mi>z</mi></math>\n```\n\n```dragowing-figure\n{half typed\n```\n")
     box.fill(typed)
@@ -445,7 +454,7 @@ def test_rich_markdown_is_typed_kept_as_office_files_and_a_word_file_opens_again
     frame = page.frame_locator("#rich-markdown-live")
     expect(frame.locator("h2", has_text="追記").locator("strong")).to_have_text("太字")
     expect(page.locator("#rich-markdown-document")).to_be_hidden()
-    for selector, count in ((".ascii-artist-checklist", 1), (".dragowing-figure img", 1), (".ui-card", 5), ("math", 6), ("code.language-dragowing-figure", 1)):
+    for selector, count in ((".ascii-artist-checklist", 1), (".dragowing-figure img", 1), (".ui-card", 5), ("math", math_count), ("code.language-dragowing-figure", 1)):
         assert frame.locator(selector).count() == count, selector          # the build's drawings again, new math, a refused figure as its words
     frame.locator("#trap").click()                                # typed HTML is shown and runs nothing
     assert page.evaluate("[window.trapped === undefined, document.documentElement.scrollWidth <= innerWidth + 1]") == [True, True]
@@ -460,7 +469,8 @@ def test_rich_markdown_is_typed_kept_as_office_files_and_a_word_file_opens_again
     menu, opens, kept = '.ui-chrome [data-menu="save"]', '.ui-chrome [data-menu="open"]', {}
     page.click(menu + " > summary")
     assert page.locator(f"{menu} [data-chrome-action]:visible").evaluate_all("rows => rows.map(row => row.textContent.trim())") == [
-        "📝 Markdown", "📄 Word", "📽 PowerPoint", "📊 Excel"]
+        "📝 Markdown", "📄 Word", "📽 PowerPoint", "📊 Excel", "📃 TXT（原稿）",
+        "🧮 CSV（最初の表）", "🧾 JSON（最初のJSONコード）"]
     assert page.locator(f'{menu} [data-save="markdown"]').is_hidden()          # the header's own 📝 gives way to this view's
     cam.hold(500)
     for key, name in (("markdown", "📝 リッチMarkdown.md"), ("docx", "📝 リッチMarkdown.docx"), ("pptx", "📝 リッチMarkdown.pptx"), ("xlsx", "📝 リッチMarkdown.xlsx")):
@@ -482,7 +492,7 @@ def test_rich_markdown_is_typed_kept_as_office_files_and_a_word_file_opens_again
     box.fill("x")
     page.click(opens + " > summary")
     with page.expect_file_chooser() as chooser:
-        page.click(opens + " [data-chrome-io-row] label")
+        page.locator(opens + " [data-chrome-io-row] label").filter(has_text="📝 文書").click()
     chooser.value.set_files(str(word))
     expect(said).to_have_text("📂 typed.docx", timeout=60000)
     back = box.input_value()
@@ -492,7 +502,7 @@ def test_rich_markdown_is_typed_kept_as_office_files_and_a_word_file_opens_again
     assert sum(back.count(mark) for mark in ("```ascii-figure", "```dragowing-figure", "```mathml", "```latex", "```python")) == \
         sum(typed.count(mark) for mark in ("```ascii-figure", "```dragowing-figure", "```mathml", "```latex", "```python"))
     expect(frame.locator("h2", has_text="追記")).to_be_visible()    # and it is drawn as it was
-    assert frame.locator(".dragowing-figure img").count() == 1 and frame.locator("math").count() == 6
+    assert frame.locator(".dragowing-figure img").count() == 1 and frame.locator("math").count() == math_count
     # Hold just this input's debounced preview until the real Pyodide room rejects the bad Word file.
     # Run the same callback afterward and wait for its rendered result; it must not erase the warning.
     pending = back + "\n\n## 読み込み中の下書き\n"
@@ -507,7 +517,7 @@ def test_rich_markdown_is_typed_kept_as_office_files_and_a_word_file_opens_again
     word.write_bytes(b"not a word file")                          # ⚠️ what is not a Word file says so and changes nothing
     page.click(opens + " > summary")
     with page.expect_file_chooser() as chooser:
-        page.click(opens + " [data-chrome-io-row] label")
+        page.locator(opens + " [data-chrome-io-row] label").filter(has_text="📝 文書").click()
     chooser.value.set_files(str(word))
     expect(said).to_have_text("⚠️ ValueError: not a Word file (.docx)")
     page.evaluate("() => window.releaseMarkdownPreview()")
@@ -1591,3 +1601,59 @@ def test_keyboard_shortcut_reaches_current_content(browser, tmp_path):
                 expect(page.frame_locator(target).get_by_role('button', name='Edit')).to_be_focused()
     finally:
         page.close()
+
+
+
+def test_rich_markdown_html_conversion_and_text_file_open(page):
+    page.set_viewport_size({"width": 1280, "height": 848})
+    remote = "https://example.com/portfolio-csp-probe.png"
+    routed = []
+
+    def image_response(route):
+        routed.append(route.request.url)
+        route.fulfill(status=200, content_type="image/png", body=_png(1, 1, (1, 2, 3)))
+
+    # Positive control: the same image is reachable in a scriptless sandbox
+    # without the preview's CSP. Route fulfillment never contacts the network.
+    page.route(remote, image_response)
+    page.goto("/tools/#rich-markdown")
+    page.evaluate("""remote => {
+        const control = document.createElement('iframe');
+        control.id = 'csp-control';
+        control.setAttribute('sandbox', 'allow-same-origin');
+        control.srcdoc = '<img alt="control" src="' + remote + '">';
+        document.body.append(control);
+    }""", remote)
+    control = page.frame_locator("#csp-control").locator("img")
+    expect(control).to_have_js_property("naturalWidth", 1, timeout=60000)
+    assert routed == [remote], routed
+    page.locator("#csp-control").evaluate("node => node.remove()")
+    routed.clear()
+    page.locator("#rich-markdown-source").fill("# CSP probe")
+    frame = page.frame_locator("#rich-markdown-live")
+    expect(frame.locator("h1")).to_have_text("CSP probe", timeout=180000)
+    policy = frame.locator('meta[http-equiv="Content-Security-Policy"]').get_attribute("content")
+    assert "default-src 'none'" in policy and "img-src 'self' data: blob:" in policy
+    page.locator("#rich-markdown-conversion > summary").click()
+    page.locator("#rich-markdown-html-source").fill(
+        '<h1>変換</h1><p><strong>本文</strong></p>'
+        f'<script>parent.trapped=1</script><img src="{remote}" alt="remote">'
+    )
+    page.locator("#rich-markdown-html-convert").click()
+    expect(frame.locator("h1")).to_have_text("変換", timeout=180000)
+    expect(frame.locator("strong")).to_have_text("本文")
+    expect(frame.locator('img[alt="remote"]')).to_have_attribute("src", remote)
+    image = frame.locator('img[alt="remote"]')
+    expect(image).to_have_js_property("complete", True, timeout=60000)
+    assert image.evaluate("img => img.naturalWidth") == 0
+    assert not routed, routed  # no dispatch, even though the identical control loaded
+    assert page.evaluate("window.trapped === undefined")
+    page.locator("#rich-markdown-file-data").set_input_files(
+        {"name": "table.csv", "mimeType": "text/csv", "buffer": "名前,値\n東京,2\n".encode()}
+    )
+    expect(frame.locator("table td").first).to_have_text("東京", timeout=60000)
+    page.locator("#rich-markdown-file").set_input_files(
+        {"name": "test.exe", "mimeType": "application/octet-stream", "buffer": b"not a document"}
+    )
+    expect(page.locator("#rich-markdown-status")).to_contain_text("未対応", timeout=60000)
+    expect(frame.locator("table td").first).to_have_text("東京")

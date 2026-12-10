@@ -1715,7 +1715,7 @@ def chat_document(ui) -> str:
 def chat_tool() -> dict:
     """💬 The chat among the screen's emoji (``add_site_chrome``'s ``tools``): PySaiyanWeBoo's chrome holds the conversation, and it stays
     open beside whichever tool is in view. Three chips: what it answers, 📍 what the tool beside it is, and 🤖 asking in plain words;
-    📇 the index sends the rest."""
+    📇 the index sends the rest. Keep this chat page-local, including attached test summaries."""
     commands = _chat().COMMANDS
     return {'💬': {'label': '横断チャット', 'label_en': 'Chat', 'slot': 'side', 'chat': {
         'placeholder': '/help · /flow a > b · onto', 'ready': False, 'status': '💤 🐍 開くと Python（Pyodide）を読み込む',
