@@ -101,6 +101,49 @@ def test_gif_workshop_turns_picked_images_into_one_gif(page, tmp_path):
 
 @pytest.mark.parametrize("width", (320, 1280))
 @pytest.mark.parametrize("theme", ("github-like", "terminal"))
+def test_guide_demo_gallery_switches_all_registered_repositories_and_large_groups(site, page, width, theme):
+    from scripts import front_page
+    import pysaiyanweboo as ui
+    pins = [json.loads(line) for line in (ROOT / "docs/guide-demos.jsonl").read_text().splitlines()]
+    projects = [{"name": repo["name"], "pages": repo["pages"]} for repo in ACTIVE if repo.get("pages")]
+    rows = [
+        {"repository": pin["repository"], "revision": pin["revision"],
+         "label": f'{pin["repository"]} demo {i}', "file": f'media/guide-demos/{pin["repository"].lower()}/{i:02d}.gif'}
+        for pin in pins for i in range(1, pin["count"] + 1)
+    ]
+    gallery = front_page.guide_demo_gallery(ui, projects, rows)
+    preview = site[0] / "guide-demo-preview.html"
+    gif = base64.b64decode("R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7")
+    page.route("**/media/guide-demos/**", lambda route: route.fulfill(body=gif, content_type="image/gif"))
+    page.set_viewport_size({"width": width, "height": 800})
+    try:
+        preview.write_text(ui.render_document(title="GIF demos", theme=theme, trusted_html=gallery,
+                                             css=ui.tabs_css()), encoding="utf-8")
+        page.goto(site[1] + "/guide-demo-preview.html")
+        scope = page.locator("#guide-demos")
+        expect(scope.locator("img")).to_have_count(59)
+        for index, pin in enumerate(pins):
+            group, member = divmod(index, 8)
+            scope.locator(f'label[for="ui-tabs-guide-demo-repos-{group}"]').click()
+            scope.locator(f'label[for="ui-tabs-guide-demo-repos-{group}-{member}"]').click()
+            expect(scope.locator("img:visible")).to_have_count(1)
+            assert scope.locator("img:visible").get_attribute("alt").startswith(pin["repository"])
+        # FFSS has 39 individual demonstrations; switch to the last, not a second visible GIF.
+        scope.locator('label[for="ui-tabs-guide-demo-repos-0"]').click()
+        scope.locator('label[for="ui-tabs-guide-demo-repos-0-4"]').click()
+        scope.locator('label[for="ui-tabs-guide-demo-4-4"]').click()
+        scope.locator('label[for="ui-tabs-guide-demo-4-4-6"]').click()
+        image = scope.locator("img:visible")
+        expect(image).to_have_count(1)
+        expect(image).to_have_attribute("alt", "FluidFullSpeedSimulation demo 39")
+        expect(image.locator("..")).to_have_attribute("href", "https://myon-bioinformatics.github.io/FluidFullSpeedSimulation/")
+        assert scope.evaluate("el => el.scrollWidth <= el.clientWidth + 1")
+    finally:
+        preview.unlink(missing_ok=True)
+
+
+@pytest.mark.parametrize("width", (320, 1280))
+@pytest.mark.parametrize("theme", ("github-like", "terminal"))
 def test_rich_markdown_preserves_source_and_native_figure_size(page, width, theme):
     """The published view renders all providers, preserves native graph text and copies the exact author source."""
     from xml.etree import ElementTree as ET
@@ -108,7 +151,7 @@ def test_rich_markdown_preserves_source_and_native_figure_size(page, width, them
     source = (ROOT / "docs/rich-markdown.md").read_text(encoding="utf-8")
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
-    # Only the host clipboard is replaced; PSWB's real copyText and the view's handler run.
+    # Only the host clipboard is replaced; PSWB's shared header reads the live source.
     page.add_init_script("""window.richMarkdownCopies = [];
 Object.defineProperty(navigator, 'clipboard', {value: {
   writeText: async text => { window.richMarkdownCopies.push(text); }
@@ -270,9 +313,21 @@ Object.defineProperty(navigator, 'clipboard', {value: {
     else:
         assert editor["x"] + editor["width"] <= preview["x"] + 1
     assert max(editor["y"] + editor["height"], preview["y"] + preview["height"]) <= conversion["y"] + 1
-    page.locator("#rich-markdown-copy").click()
-    expect(page.locator("#rich-markdown-status")).to_have_text("コピーしました。")
-    assert page.evaluate("window.richMarkdownCopies") == [source]
+    box = page.locator("#rich-markdown-source")
+    expect(box).to_have_value(source)
+    # Keep this static-layout test independent of Worker startup; a different
+    # existing test exercises actual editing and preview.
+    edited = source + "\n\n## 追記 <raw>\n"
+    box.evaluate("(el, text) => el.value = text", edited)
+    menu = '.ui-chrome [data-menu="save"]'
+    page.locator(menu + " > summary").click()
+    copy = page.locator(menu + " [data-chrome-copy-row]")
+    expect(copy).to_have_text(["📋 Markdown 原稿"])
+    copy.click()
+    expect(page.locator(menu + " [data-save-said]")).to_have_text("📋 ✅")
+    assert page.evaluate("window.richMarkdownCopies") == [edited]
+    page.locator(menu + " > summary").click()
+    box.evaluate("(el, text) => el.value = text", source)
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
     assert not errors
     evidence = ROOT / "test-results/rich-markdown"
@@ -461,7 +516,9 @@ def test_rich_markdown_contents_bring_each_heading_of_the_build_into_view(page, 
     assert len(targets) == 13 and all(targets) and len(set(targets)) == 13
     headings = page.locator("#rich-markdown-document :is(h1, h2, h3)[id]").evaluate_all(
         "headings => headings.map(heading => heading.id)")
-    assert headings == targets                                      # every target is the id of a heading of the document, in order
+    assert headings == targets
+    assert page.evaluate("""targets => targets.every(id =>
+      [...document.querySelectorAll('[id]')].filter(node => node.id === id).length === 1)""", targets)
     for index, target in enumerate(targets):
         links.nth(index).click()
         seen = _in_view(page, target)
@@ -533,8 +590,8 @@ def _resolved(page, id, frame=None):
 
 @pytest.mark.parametrize("width", (320, 1280))
 def test_rich_markdown_contents_never_land_on_an_element_that_is_not_the_heading(page, width):
-    """📑 Ren's two repros, typed: a raw ``<p id='foo'>`` before ``# Foo``, and ``# rich markdown document`` (the id of the article
-    and of the frame's wrapper). Neither heading is listed, so no link can land on the other element; a listed heading is."""
+    """The provider disambiguates headings from raw HTML and the enclosing view, including nested Markdown."""
+
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
     page.set_viewport_size({"width": width, "height": 600})
@@ -542,6 +599,7 @@ def test_rich_markdown_contents_never_land_on_an_element_that_is_not_the_heading
     page.wait_for_function("uiViews.current === 'rich-markdown' && document.querySelector('.ui-chrome[data-js]')")
     filler = "\n\n".join(f"段落{number} " + "長い本文です。" * 20 for number in range(1, 7))
     typed = (f"# 試す\n\n{filler}\n\n<p id='foo'>RAW-P</p>\n\n# Foo\n\n{filler}\n\n# rich markdown document\n\n{filler}\n\n"
+             f'<article markdown="1">\n\n## Foo\n\n{filler}\n\n</article>\n\n'
              "## 途中\n\n終わり\n")
     page.locator("#rich-markdown-source").fill(typed)
     live = page.locator("#rich-markdown-live")
@@ -550,16 +608,22 @@ def test_rich_markdown_contents_never_land_on_an_element_that_is_not_the_heading
     expect(frame.locator("h2", has_text="途中")).to_be_visible()
     contents = frame.locator("#rich-markdown-document > .rich-markdown-contents")
     contents.locator("summary").click()
-    assert contents.locator("a").evaluate_all("links => links.map(link => link.getAttribute('href'))") == ["#試す", "#途中"]
-    assert frame.locator("h1", has_text="Foo").evaluate("h => h.hasAttribute('id')") is False
-    assert frame.locator("h1", has_text="rich markdown document").evaluate("h => h.hasAttribute('id')") is False
+    expected = {"#試す": "h1", "#foo-1": "h1", "#rich-markdown-document-1": "h1", "#foo-2": "h2", "#途中": "h2"}
+    assert contents.locator("a").evaluate_all("links => links.map(link => link.getAttribute('href'))") == list(expected)
+    assert frame.locator("h1", has_text="Foo").get_attribute("id") == "foo-1"
+    assert frame.locator("h1", has_text="rich markdown document").get_attribute("id") == "rich-markdown-document-1"
+    assert frame.locator("article article h2", has_text="Foo").get_attribute("id") == "foo-2"
+    assert live.evaluate("""f => {
+      const ids = [...f.contentDocument.querySelectorAll('[id]')].map(e => e.id);
+      return ids.length === new Set(ids).size;
+    }""")
     assert _resolved(page, "foo", "#rich-markdown-live") == ["p", False]                  # the raw paragraph, not the heading
     assert _resolved(page, "rich-markdown-document", "#rich-markdown-live") == ["article", False]   # the frame's wrapper
-    for href in ("#試す", "#途中"):
+    for href, tag in expected.items():
         contents.locator(f'a[href="{href}"]').click()
         seen = _in_view(page, href[1:], "#rich-markdown-live")
         assert -1 <= seen["top"] < seen["bottom"] <= seen["height"] and seen["onTop"], (href, seen)
-        assert _resolved(page, href[1:], "#rich-markdown-live") == [href == "#試す" and "h1" or "h2", True]
+        assert _resolved(page, href[1:], "#rich-markdown-live") == [tag, True]
         assert seen["wide"] <= 1 and page.evaluate("location.hash") == "#rich-markdown"
     # a link in the document to an id that stands before it (the frame's wrapper, the raw paragraph): nothing moves
     frame.locator("#rich-markdown-document").evaluate("""article => article.insertAdjacentHTML('beforeend',

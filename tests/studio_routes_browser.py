@@ -119,10 +119,17 @@ def _download(page, locator):
     return pending.value.path().read_bytes()
 
 
-def _imported(page, studio, face, file):
-    studio.locator('#slides-toolbar [data-act="import"]').click()
+def _studio_action(page, menu, action):
+    drawer = page.locator(f'.ui-chrome [data-menu="{menu}"]')
+    if drawer.get_attribute("open") is None:
+        drawer.locator(":scope > summary").click()
+    return drawer.locator(f'[data-chrome-native][data-chrome-action="{action}"]')
+
+
+def _imported(page, action, file):
+    row = _studio_action(page, "open", action)
     with page.expect_file_chooser() as chosen:
-        studio.locator(f'#slides-candidates button[aria-label^="{face}"]').click()
+        row.click()
     chosen.value.set_files(file)
 
 
@@ -131,11 +138,12 @@ def test_unified_studio_imports_an_image_and_undoes_it(browser, studio_origin, m
     page = _page(browser, studio_origin, mobile=mobile)
     try:
         studio = _studio(page, studio_origin, "slide-studio")
-        _imported(page, studio, "画像", {"name": "fixture.png", "mimeType": "image/png", "buffer": _fixture_png()})
+        expect(studio.locator("#slides-toolbar-import")).to_be_hidden()
+        expect(studio.locator("#slides-toolbar-export")).to_be_hidden()
+        _imported(page, "image", {"name": "fixture.png", "mimeType": "image/png", "buffer": _fixture_png()})
         studio.wait_for_function("""() => IronmateSlideStudio.deck.slides[0].layers.some(
             layer => layer.kind === 'image' && layer.src.startsWith('data:image/png'))""")
-        studio.locator('[data-act="export"]').click()
-        png = _download(page, studio.locator('#slides-candidates button[aria-label^="PNG"]'))
+        png = _download(page, _studio_action(page, "save", "png"))
         assert png[:8].hex() == "89504e470d0a1a0a"
         studio.locator('[data-act="undo"]').click()
         studio.wait_for_function("() => IronmateSlideStudio.deck.slides[0].layers.length === 0")
@@ -181,18 +189,12 @@ def test_the_one_slide_editor_opens_a_deck_and_exports_pptx(browser, studio_orig
         expect(page.locator(".ui-chrome a.ui-world-home")).to_have_count(1)
         studio.locator('[data-act="text"]').click()
         page.keyboard.type("Portfolio fixture")
-        studio.locator('[data-act="export"]').click()                            # 📤 then the format, in the candidate row
-        deck = json.loads(_download(page, studio.locator('#slides-candidates button[aria-label^="JSON"]')))
+        deck = json.loads(_download(page, _studio_action(page, "save", "json")))
         assert deck["schema"] == "ironmate-slide-deck/1" and deck["slides"][0]["layers"][0]["text"] == "Portfolio fixture"
         deck["slides"][0]["layers"][0]["text"] = "Imported fixture title"
-        studio.locator('[data-act="import"]').click()                            # 📥 どの形式から？ JSON: the file chooser it opens
-        with page.expect_file_chooser() as chosen:
-            studio.locator('#slides-candidates button[aria-label^="JSON"]').click()
-        chosen.value.set_files({"name": "fixture.json", "mimeType": "application/json", "buffer": json.dumps(deck).encode()})
+        _imported(page, "open", {"name": "fixture.json", "mimeType": "application/json", "buffer": json.dumps(deck).encode()})
         studio.wait_for_function("() => IronmateSlideStudio.deck.slides[0].layers[0].text === 'Imported fixture title'")
-        if not studio.locator("#slides-candidates").is_visible():
-            studio.locator('[data-act="export"]').click()
-        pptx = _download(page, studio.locator('#slides-candidates button[aria-label^="PPTX"]'))
+        pptx = _download(page, _studio_action(page, "save", "pptx"))
         with zipfile.ZipFile(BytesIO(pptx)) as office:
             xml = ElementTree.fromstring(office.read("ppt/slides/slide1.xml"))
             text = [node.text for node in xml.iter("{http://schemas.openxmlformats.org/drawingml/2006/main}t")]
@@ -217,8 +219,7 @@ def test_pixel_art_in_unified_editor_exports_svg_and_undoes(browser, studio_orig
         )
         art = studio.evaluate("IronmateSlideStudio.deck.slides[IronmateSlideStudio.active].layers.at(-1)")
         assert art["kind"] == "image" and art["sampling"] == "pixelated"
-        studio.locator('[data-act="export"]').click()
-        svg = _download(page, studio.locator('#slides-candidates button[aria-label^="SVG"]'))
+        svg = _download(page, _studio_action(page, "save", "svg"))
         assert b"<svg" in svg[:1024]
         studio.locator('[data-act="undo"]').click()
         studio.wait_for_function(
@@ -272,8 +273,8 @@ def test_heatmap_scene_opens_in_unified_editor_and_no_browser_tools_panel_remain
              "rotation": 0, "opacity": 1, "z": [[1, 2], [3, 4]], "xlabels": ["a", "b"], "ylabels": ["c", "d"],
              "low": 1, "high": 4, "levels": 0, "labels": True},
         ]}
-        _imported(page, studio, "JSON", {"name": "scene.json", "mimeType": "application/json",
-                                        "buffer": json.dumps(scene).encode()})
+        _imported(page, "open", {"name": "scene.json", "mimeType": "application/json",
+                                 "buffer": json.dumps(scene).encode()})
         studio.wait_for_function("""() => {
             const slide = IronmateSlideStudio.deck.slides[0];
             return slide.width === 640 && slide.height === 480 && slide.layers[0]?.kind === 'heatmap';
@@ -556,13 +557,11 @@ def test_the_slide_editor_takes_the_clipboard_files_and_pictures(engine, playwri
                     "text/plain": new Blob(["ordinary memo"], { type: "text/plain" }),
                     "image/png": new Blob([bytes], { type: "image/png" }) })]); }""", {"image": image})
             # Hosted slide I/O now belongs to the shared header; its duplicate iframe toolbar is hidden.
-            menu = host.locator('.ui-chrome [data-menu="open"]')
-            menu.locator("summary").click()
             page.evaluate("""() => document.addEventListener('ui-chrome-action', event => {
                 if (event.detail?.key === 'clipboard') document.documentElement.dataset.nativeClipboardDelivery =
                     JSON.stringify({focused: document.hasFocus(), active: navigator.userActivation?.isActive});
             }, {capture: true})""")
-            menu.locator('[data-chrome-action="clipboard"]').click()
+            _studio_action(host, "open", "clipboard").click()
             native_state = """() => ({layers: IronmateSlideStudio.deck.slides[0].layers.length,
                 error: document.querySelector('#slides-status').dataset.error,
                 fallback: document.querySelector('#slides-paste').open,
