@@ -19,13 +19,21 @@ from types import SimpleNamespace
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = "docs/rich-markdown.md"
 ROOM = "tools/rich-markdown/python.json"     # 🐍 what the page's room loads: this file, its renderers and Ironmate's writer
-TEXT_FORMATS = {
-    ".md": "markdown", ".markdown": "markdown", ".txt": "markdown",
-    ".html": "html", ".htm": "html", ".csv": "csv",
-    ".json": "json", ".jsonl": "jsonl", ".xml": "xml",
-    ".yaml": "yaml", ".yml": "yaml", ".toml": "toml",
-    ".tex": "latex", ".py": "python", ".js": "javascript", ".ts": "typescript",
+INPUT_FORMATS = {
+    "file": ("📝 文書", {
+        ".md": "markdown", ".markdown": "markdown", ".txt": "markdown",
+        ".html": "html", ".htm": "html", ".docx": "docx",
+    }),
+    "file-data": ("🧾 データ", {
+        ".csv": "csv", ".json": "json", ".jsonl": "jsonl", ".xml": "xml",
+        ".yaml": "yaml", ".yml": "yaml", ".toml": "toml",
+    }),
+    "file-code": ("⌨️ コード・数式", {
+        ".tex": "latex", ".py": "python", ".js": "javascript", ".ts": "typescript",
+    }),
 }
+TEXT_FORMATS = {suffix: kind for _, formats in INPUT_FORMATS.values()
+                for suffix, kind in formats.items() if kind != "docx"}
 
 # The host keeps static figures at their native size inside their own scroll
 # region. DRAgoWing still owns SVG layout, labels, margins and validation.
@@ -153,7 +161,8 @@ box.addEventListener('input', () => {
     catch (error) { report(failure(error)); }
   }, 400);
 });
-at('file').addEventListener('change', async event => {          // 📂 text uses Markdown's converters; Word uses Ironmate
+for (const input of document.querySelectorAll('#rich-markdown-panel input[type=file][data-chrome-io]'))
+input.addEventListener('change', async event => {          // 📂 all declared groups use the same converters
   const file = event.target.files[0]; event.target.value = '';
   if (!file) return;
   const report = action(), progress = text => report(text, false);
@@ -420,7 +429,11 @@ def panel(ui):
     )
     saves = {"markdown": "📝 Markdown", "docx": "📄 Word", "pptx": "📽 PowerPoint", "xlsx": "📊 Excel",
              "txt": "📃 TXT（原稿）", "csv": "🧮 CSV（最初の表）", "json": "🧾 JSON（最初のJSONコード）"}
-    accept = ",".join([*TEXT_FORMATS, ".docx"])
+    inputs = []
+    for key, (name, formats) in INPUT_FORMATS.items():
+        label = html.escape(f'{name}（{"/".join(formats)}）', quote=True)
+        inputs.append(f'<input class="ui-input" type="file" id="rich-markdown-{key}" data-chrome-io="{label}" '
+                      f'aria-label="{label}" accept="{",".join(formats)}">')
     config = json.dumps({"pyodide": _module("rich_markdown_chat", ROOT / "scripts/chat.py").RUNTIME["pyodide"],
                          "sources": "rich-markdown/python.json", "saves": list(saves),
                          "languages": list(build_time)}).replace("<", "\\u003c")
@@ -430,7 +443,7 @@ def panel(ui):
         '<details open><summary>✍️ Markdown 原稿（📂 入力・💾 出力）</summary>'
         '<textarea id="rich-markdown-source" spellcheck="false" aria-label="Markdown 原稿">' + html.escape(source) + '</textarea>'
         '<div class="rich-markdown-actions">'
-        + f'<input class="ui-input" type="file" id="rich-markdown-file" data-chrome-io="📝 文書・テキスト" aria-label="文書・テキストのファイルを開く" accept="{accept}">'
+        + "".join(inputs)
         + ui.button("原稿をコピー", id="rich-markdown-copy")
         + '</div></details><div id="rich-markdown-preview"><p id="rich-markdown-status" role="status" aria-live="polite"></p>'
         '<article id="rich-markdown-document">' + fragment + '</article>'

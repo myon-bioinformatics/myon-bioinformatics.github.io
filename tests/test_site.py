@@ -95,7 +95,11 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
     assert config == {'pyodide': CHAT.RUNTIME['pyodide'], 'sources': 'rich-markdown/python.json',
                       'saves': ['markdown', 'docx', 'pptx', 'xlsx', 'txt', 'csv', 'json'], 'languages': languages}
     assert 'id="rich-markdown-workspace"' in panel and 'id="rich-markdown-conversion"' in panel
-    assert 'accept=".md,.markdown,.txt,.html,.htm,.csv,.json,.jsonl,.xml,.yaml,.yml,.toml,.tex,.py,.js,.ts,.docx"' in panel
+    rich = _front()._rich_markdown()
+    declared = re.findall(r'id="rich-markdown-(file(?:-data|-code)?)"[^>]*accept="([^"]+)"', panel)
+    assert declared == [(key, ",".join(formats)) for key, (_, formats) in rich.INPUT_FORMATS.items()]
+    suffixes = [suffix for _, accept in declared for suffix in accept.split(",")]
+    assert len(suffixes) == len(set(suffixes)) and set(suffixes) == set(rich.TEXT_FORMATS) | {".docx"}
     for name in ('shiki.mjs', 'temml.mjs', 'temml-bridge.mjs',
                  'shiki.LICENSE.txt', 'temml.LICENSE.txt', 'shiki.build.json', 'temml.build.json'):
         assert (SITE / 'tools/rich-markdown' / name).is_file() == summoned, name
@@ -3409,14 +3413,19 @@ def test_a_tools_own_open_and_save_are_the_headers_in_chromium():
                 page.wait_for_function("uiViews.current === 'rich-markdown' && document.querySelector('.ui-chrome[data-js]')")
                 sync_api.expect(page.locator('#rich-markdown-file')).to_be_hidden()                                 # 📂 its file is the header's to take
                 page.click(opens + ' > summary')
-                assert page.locator(opens + ' [data-chrome-io-row] label').all_text_contents() == ['📝 文書・テキスト']
+                assert page.locator(opens + ' [data-chrome-io-row] label').all_text_contents() == [
+                    '📝 文書（.md/.markdown/.txt/.html/.htm/.docx）',
+                    '🧾 データ（.csv/.json/.jsonl/.xml/.yaml/.yml/.toml）',
+                    '⌨️ コード・数式（.tex/.py/.js/.ts）']
                 with page.expect_file_chooser() as chooser:
-                    page.click(opens + ' [data-chrome-io-row] label')
+                    page.locator(opens + ' [data-chrome-io-row] label').filter(has_text='📝 文書').click()
                 chooser.value.set_files({'name': 'mine.md', 'mimeType': 'text/markdown', 'buffer': '# 巻物\n\nheader gave this file\n'.encode()})
                 sync_api.expect(page.locator('#rich-markdown-source')).to_have_value('# 巻物\n\nheader gave this file\n')
                 page.click(saves + ' > summary')                                                                   # 💾 its formats are rows it declares
                 assert page.locator(saves + ' [data-chrome-io-row]').count() == 0
-                assert page.locator(saves + ' [data-chrome-action]:visible').all_text_contents() == ['📝 Markdown', '📄 Word', '📽 PowerPoint', '📊 Excel']
+                assert page.locator(saves + ' [data-chrome-action]:visible').all_text_contents() == [
+                    '📝 Markdown', '📄 Word', '📽 PowerPoint', '📊 Excel', '📃 TXT（原稿）',
+                    '🧮 CSV（最初の表）', '🧾 JSON（最初のJSONコード）']
                 page.goto(f'{origin}/tools/#html-import')                                                          # 🖼 a framed tool
                 page.wait_for_function("uiViews.current === 'html-import'")
                 frame = page.frame_locator('#html-import iframe')

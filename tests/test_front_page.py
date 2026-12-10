@@ -492,7 +492,7 @@ def test_rich_markdown_is_typed_kept_as_office_files_and_a_word_file_opens_again
     box.fill("x")
     page.click(opens + " > summary")
     with page.expect_file_chooser() as chooser:
-        page.click(opens + " [data-chrome-io-row] label")
+        page.locator(opens + " [data-chrome-io-row] label").filter(has_text="📝 文書").click()
     chooser.value.set_files(str(word))
     expect(said).to_have_text("📂 typed.docx", timeout=60000)
     back = box.input_value()
@@ -517,7 +517,7 @@ def test_rich_markdown_is_typed_kept_as_office_files_and_a_word_file_opens_again
     word.write_bytes(b"not a word file")                          # ⚠️ what is not a Word file says so and changes nothing
     page.click(opens + " > summary")
     with page.expect_file_chooser() as chooser:
-        page.click(opens + " [data-chrome-io-row] label")
+        page.locator(opens + " [data-chrome-io-row] label").filter(has_text="📝 文書").click()
     chooser.value.set_files(str(word))
     expect(said).to_have_text("⚠️ ValueError: not a Word file (.docx)")
     page.evaluate("() => window.releaseMarkdownPreview()")
@@ -1648,7 +1648,7 @@ def test_rich_markdown_html_conversion_and_text_file_open(page):
     assert image.evaluate("img => img.naturalWidth") == 0
     assert not routed, routed  # no dispatch, even though the identical control loaded
     assert page.evaluate("window.trapped === undefined")
-    page.locator("#rich-markdown-file").set_input_files(
+    page.locator("#rich-markdown-file-data").set_input_files(
         {"name": "table.csv", "mimeType": "text/csv", "buffer": "名前,値\n東京,2\n".encode()}
     )
     expect(frame.locator("table td").first).to_have_text("東京", timeout=60000)
