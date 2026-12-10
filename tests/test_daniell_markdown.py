@@ -158,8 +158,13 @@ def test_e34_actual_jsonl_and_rich_markdown(replay, monkeypatch):
     assert not bp.HtmlTree(fragment).css("code.language-dragowing-figure")
 
 
-def test_e34_render_market_browser(replay, tmp_path):
-    sync = pytest.importorskip("playwright.sync_api")
+@pytest.mark.skipif(importlib.util.find_spec("playwright") is None,
+                    reason="requires the existing browser lane")
+@pytest.mark.parametrize("theme", THEMES)
+@pytest.mark.parametrize("width", (320, 1280))
+def test_e34_render_market_browser(replay, tmp_path, theme, width):
+    # Each combination runs independently even when a different case fails.
+    import playwright.sync_api as sync
     from btk import serve_static
     from btklib.platform_adapter import assert_in_view
 
@@ -167,35 +172,50 @@ def test_e34_render_market_browser(replay, tmp_path):
     source = DOC.read_text(encoding="utf-8")
     expected = [src for body in _fences(source) for src in _images(bp, dw.figure_fence_html(body))]
     assert len(expected) == 7  # existing schematic plus six observed series
-    for theme in THEMES:
-        (tmp_path / (theme + ".html")).write_text(_document(dw, source, theme), encoding="utf-8")
+    (tmp_path / "note.html").write_text(_document(dw, source, theme), encoding="utf-8")
+    evidence = ROOT / "test-results" / "e34"
+    evidence.mkdir(parents=True, exist_ok=True)
+    case = f"{theme}-{width}"
     with serve_static(tmp_path) as origin, sync.sync_playwright() as playwright:
         browser = playwright.chromium.launch()
         try:
-            for theme in THEMES:
-                for width in (320, 1280):
-                    with browser.new_context(viewport={"width": width, "height": 900}) as context:
-                        page = context.new_page()
-                        errors = []
-                        page.on("pageerror", lambda error: errors.append(str(error)))
-                        assert page.goto(origin + "/" + theme + ".html").ok
-                        assert page.locator("body").get_attribute("data-ui-theme") == theme
-                        figures = page.locator("figure.dragowing-figure")
-                        sync.expect(figures).to_have_count(len(expected))
-                        page.wait_for_function("""() => [...document.querySelectorAll(
-                            'figure.dragowing-figure img')].every(img => img.complete && img.naturalWidth > 0)""")
-                        _observe(bp, page.content(), expected)
-                        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
-                        for figure in figures.all():
-                            assert_in_view(figure, page)
-                            sizes = figure.evaluate("""e => ({
-                                width:e.clientWidth, extent:e.scrollWidth,
-                                overflow:getComputedStyle(e).overflowX})""")
-                            assert sizes["overflow"] in ("auto", "scroll")
-                            if width == 320:
-                                assert sizes["extent"] > sizes["width"], sizes
-                                assert figure.evaluate("e => {e.scrollLeft = e.scrollWidth; return e.scrollLeft}") > 0
-                                figure.evaluate("e => {e.scrollLeft = 0}")
-                        assert not errors, errors
+            with browser.new_context(viewport={"width": width, "height": 900}) as context:
+                page = context.new_page()
+                errors = []
+                page.on("pageerror", lambda error: errors.append(str(error)))
+                assert page.goto(origin + "/note.html").ok
+                assert page.locator("body").get_attribute("data-ui-theme") == theme
+                figures = page.locator("figure.dragowing-figure")
+                sync.expect(figures).to_have_count(len(expected))
+                page.wait_for_function("""() => [...document.querySelectorAll(
+                    'figure.dragowing-figure img')].every(img => img.complete && img.naturalWidth > 0)""")
+                _observe(bp, page.content(), expected)
+                # Preserve the real layout even on failure; distinguish an
+                # intentionally scrolling figure from root-document overflow.
+                layout = page.evaluate("""() => ({
+                    viewport: innerWidth,
+                    documentWidth: document.documentElement.scrollWidth,
+                    blocks: [...document.querySelectorAll('main > *')].map(e => ({
+                        tag: e.tagName, className: e.getAttribute('class'),
+                        right: e.getBoundingClientRect().right,
+                        width: e.clientWidth, extent: e.scrollWidth,
+                        overflowX: getComputedStyle(e).overflowX
+                    }))
+                })""")
+                (evidence / (case + ".json")).write_text(
+                    json.dumps(layout, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+                page.screenshot(path=str(evidence / (case + ".png")), full_page=True)
+                assert layout["documentWidth"] <= layout["viewport"] + 1, layout
+                for figure in figures.all():
+                    assert_in_view(figure, page)
+                    sizes = figure.evaluate("""e => ({
+                        width:e.clientWidth, extent:e.scrollWidth,
+                        overflow:getComputedStyle(e).overflowX})""")
+                    assert sizes["overflow"] in ("auto", "scroll")
+                    if width == 320:
+                        assert sizes["extent"] > sizes["width"], sizes
+                        assert figure.evaluate("e => {e.scrollLeft = e.scrollWidth; return e.scrollLeft}") > 0
+                        figure.evaluate("e => {e.scrollLeft = 0}")
+                assert not errors, errors
         finally:
             browser.close()
