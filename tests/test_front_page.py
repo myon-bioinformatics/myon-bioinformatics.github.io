@@ -1606,20 +1606,33 @@ def test_keyboard_shortcut_reaches_current_content(browser, tmp_path):
 
 def test_rich_markdown_html_conversion_and_text_file_open(page):
     page.set_viewport_size({"width": 1280, "height": 848})
-    requests = []
-    page.on("request", lambda request: requests.append(request.url))
+    remote = "https://example.invalid/remote.png"
+    routed = []
+
+    def prevent_outbound(route):
+        routed.append(route.request.url)
+        route.abort()
+
+    # A CSP-blocked image can emit request/requestfailed without ever reaching
+    # network interception. Abort and record any actual dispatch, so a broken
+    # CSP also fails this test without sending anything to the remote host.
+    page.route("https://example.invalid/**", prevent_outbound)
     page.goto("/tools/#rich-markdown")
     page.locator("#rich-markdown-conversion > summary").click()
     page.locator("#rich-markdown-html-source").fill(
         '<h1>変換</h1><p><strong>本文</strong></p>'
         '<script>parent.trapped=1</script><img src="https://example.invalid/remote.png" alt="remote">'
     )
-    page.locator("#rich-markdown-html-convert").click()
-    frame = page.frame_locator("#rich-markdown-live")
-    expect(frame.locator("h1")).to_have_text("変換", timeout=180000)
+    with page.expect_event("requestfailed", predicate=lambda request: request.url == remote,
+                           timeout=180000) as blocked:
+        page.locator("#rich-markdown-html-convert").click()
+        frame = page.frame_locator("#rich-markdown-live")
+        expect(frame.locator("h1")).to_have_text("変換", timeout=180000)
     expect(frame.locator("strong")).to_have_text("本文")
+    expect(frame.locator('img[alt="remote"]')).to_have_attribute("src", remote)
+    assert "csp" in (blocked.value.failure or "").lower(), blocked.value.failure
+    assert not routed, routed
     assert page.evaluate("window.trapped === undefined")
-    assert not any("example.invalid" in url for url in requests)
     page.locator("#rich-markdown-file").set_input_files(
         {"name": "table.csv", "mimeType": "text/csv", "buffer": "名前,値\n東京,2\n".encode()}
     )
