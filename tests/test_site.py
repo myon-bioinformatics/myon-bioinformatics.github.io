@@ -196,6 +196,54 @@ def test_rich_markdown_typed_text_is_shown_with_its_contents_by_the_room(monkeyp
         rich._drawn.cache_clear()
 
 
+@pytest.mark.parametrize("raw, heading", [
+    ("<p id='foo'>RAW-P</p>", "Foo"),                       # single quotes
+    ("<p id=foo>RAW-P</p>", "Foo"),                         # no quotes
+    ('<p id = "foo">RAW-P</p>', "Foo"),                     # spaces around =
+    ('<p id="fo&#111;">RAW-P</p>', "Foo"),                  # an entity in the value
+    ("<p id='f&#x6f;o'>RAW-P</p>", "Foo"),
+    ("<hr id='rule'/>", "Rule"),                            # a self-closing element
+    ('<div ID="up">x</div>', "Up"),                         # attribute names are case-insensitive
+])
+def test_rich_markdown_contents_see_every_form_of_a_raw_html_id(raw, heading):
+    import markdown as md
+    rich = _front()._rich_markdown()
+    text = f"{raw}\n\n# {heading}\n\n## 残る\n"
+    made = rich.with_contents(text, md.markdown_to_html(text, raw_html=True))
+    links, _ = _contents_of(made)
+    assert links == [('残る', '残る')]                          # the heading that would share the raw element's id is not listed ...
+    assert f'<h1>{heading}</h1>' in made and f'<h1 id=' not in made   # ... and gets no id
+    assert raw in made
+
+
+def test_rich_markdown_contents_never_take_an_id_that_stands_before_the_document():
+    import markdown as md
+    from html.parser import HTMLParser
+    rich = _front()._rich_markdown()
+    shell = (SITE / 'tools/index.html').read_text(encoding='utf-8')
+
+    class Order(HTMLParser):                       # every id of the published page in document order, templates included
+        def __init__(self):
+            super().__init__(convert_charrefs=True)
+            self.ids = []
+        def handle_starttag(self, tag, attrs):
+            self.ids.extend(value for name, value in attrs if name == "id" and value)
+        handle_startendtag = handle_starttag
+    order = Order()
+    order.feed(shell)
+    before = order.ids[:order.ids.index('rich-markdown-document') + 1]      # up to and including the article itself
+    assert set(before) == rich.AROUND and len(before) == len(rich.AROUND)
+    for ident in sorted(rich.AROUND):
+        text = f"# {ident.replace('-', ' ')}\n\n本文\n\n## 残る\n"
+        made = rich.with_contents(text, md.markdown_to_html(text, raw_html=True))
+        assert _contents_of(made)[0] == [('残る', '残る')] and f'<h1>{ident.replace("-", " ")}</h1>' in made, ident
+    only = "# rich markdown document\n"
+    assert rich.with_contents(only, md.markdown_to_html(only, raw_html=True)) == md.markdown_to_html(only, raw_html=True)
+    later = "# rich markdown live\n"                                          # the frame's id comes after the document: usable
+    assert _contents_of(rich.with_contents(later, md.markdown_to_html(later, raw_html=True)))[0] == [('rich-markdown-live', 'rich markdown live')]
+    assert 'live.id = article.id' in rich.SCRIPT
+
+
 def test_rich_markdown_contents_do_not_change_what_is_kept(monkeypatch):
     """💾 The kept files are made from the typed Markdown alone: the 目次 and the heading ids are only on the screen."""
     import base64, hashlib, io, zipfile

@@ -523,6 +523,55 @@ def test_rich_markdown_contents_of_typed_text_scroll_inside_the_frame_only(page,
     assert not errors
 
 
+def _resolved(page, id, frame=None):
+    """What ``getElementById`` finds first for ``id`` in the page, or in the frame: its tag, and whether it is a heading."""
+    return page.evaluate("""([id, frame]) => {
+      const scope = frame ? document.querySelector(frame).contentDocument : document, element = scope.getElementById(id);
+      return element && [element.localName, /^h[1-6]$/.test(element.localName)];
+    }""", [id, frame])
+
+
+@pytest.mark.parametrize("width", (320, 1280))
+def test_rich_markdown_contents_never_land_on_an_element_that_is_not_the_heading(page, width):
+    """📑 Ren's two repros, typed: a raw ``<p id='foo'>`` before ``# Foo``, and ``# rich markdown document`` (the id of the article
+    and of the frame's wrapper). Neither heading is listed, so no link can land on the other element; a listed heading is."""
+    errors = []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    page.set_viewport_size({"width": width, "height": 600})
+    page.goto("/tools/#rich-markdown")
+    page.wait_for_function("uiViews.current === 'rich-markdown' && document.querySelector('.ui-chrome[data-js]')")
+    filler = "\n\n".join(f"段落{number} " + "長い本文です。" * 20 for number in range(1, 7))
+    typed = (f"# 試す\n\n{filler}\n\n<p id='foo'>RAW-P</p>\n\n# Foo\n\n{filler}\n\n# rich markdown document\n\n{filler}\n\n"
+             "## 途中\n\n終わり\n")
+    page.locator("#rich-markdown-source").fill(typed)
+    live = page.locator("#rich-markdown-live")
+    expect(live).to_be_visible(timeout=180000)
+    frame = page.frame_locator("#rich-markdown-live")
+    expect(frame.locator("h2", has_text="途中")).to_be_visible()
+    contents = frame.locator("#rich-markdown-document > .rich-markdown-contents")
+    contents.locator("summary").click()
+    assert contents.locator("a").evaluate_all("links => links.map(link => link.getAttribute('href'))") == ["#試す", "#途中"]
+    assert frame.locator("h1", has_text="Foo").evaluate("h => h.hasAttribute('id')") is False
+    assert frame.locator("h1", has_text="rich markdown document").evaluate("h => h.hasAttribute('id')") is False
+    assert _resolved(page, "foo", "#rich-markdown-live") == ["p", False]                  # the raw paragraph, not the heading
+    assert _resolved(page, "rich-markdown-document", "#rich-markdown-live") == ["article", False]   # the frame's wrapper
+    for href in ("#試す", "#途中"):
+        contents.locator(f'a[href="{href}"]').click()
+        seen = _in_view(page, href[1:], "#rich-markdown-live")
+        assert -1 <= seen["top"] < seen["bottom"] <= seen["height"] and seen["onTop"], (href, seen)
+        assert _resolved(page, href[1:], "#rich-markdown-live") == [href == "#試す" and "h1" or "h2", True]
+        assert seen["wide"] <= 1 and page.evaluate("location.hash") == "#rich-markdown"
+    # a link in the document to an id that stands before it (the frame's wrapper, the raw paragraph): nothing moves
+    frame.locator("#rich-markdown-document").evaluate("""article => article.insertAdjacentHTML('beforeend',
+      '<p><a id="wrapper-link" href="#rich-markdown-document">枠</a> <a id="raw-link" href="#foo">生</a></p>')""")
+    before = live.evaluate("f => [f.contentDocument.documentElement.scrollTop, f.contentDocument.body.scrollTop]")
+    for probe in ("wrapper-link", "raw-link"):
+        frame.locator("#" + probe).dispatch_event("click")
+        assert live.evaluate("f => [f.contentDocument.documentElement.scrollTop, f.contentDocument.body.scrollTop]") == before
+        assert live.evaluate("f => f.contentDocument.location.href") == "about:srcdoc"
+    assert not errors
+
+
 def test_rich_markdown_is_typed_kept_as_office_files_and_a_word_file_opens_again(page, tmp_path):
     """✍️ 💾 📂 In Chromium with a real Pyodide room (jsDelivr): what is typed is drawn again in a frame that runs nothing (the
     build's figures, math and cards with it); the header's 💾 keeps the Markdown itself and Ironmate's Word, PowerPoint and Excel

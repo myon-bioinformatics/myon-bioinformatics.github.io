@@ -88,7 +88,10 @@ const failure = error => '⚠️ ' + String(error?.message ?? error).trim().spli
 const jump = target => target?.scrollIntoView({behavior: 'instant', block: 'start'});
 article.addEventListener('click', event => { const link = event.target.closest?.('a[href^="#"]'); if (!link) return;
   event.preventDefault(); const id = link.getAttribute('href').slice(1);
-  if (id) jump([...article.querySelectorAll('[id]')].find(element => element.id === id)); });
+  // The first element with the id in the page is the link's target only when it is inside the document itself.
+  const target = id && document.getElementById(id);
+  if (target && article.contains(target)) jump(target);
+});
 let statusVersion = 0, activeAction = false;
 const action = () => {
   const version = ++statusVersion;
@@ -132,7 +135,8 @@ const framed = () => framing ??= (async () => {
   for (const sheet of document.querySelectorAll('link[rel~="stylesheet"],style')) bare.before(page.importNode(sheet, true));
   page.addEventListener('click', event => { const link = event.target.closest?.('a[href]'); if (!link) return;
     event.preventDefault(); const href = link.getAttribute('href');
-    if (href.startsWith('#')) jump(page.getElementById(href.slice(1)));   // the only navigation here: within this document
+    if (href.startsWith('#')) { const id = href.slice(1), target = id && page.getElementById(id);
+      if (target && page.body.firstElementChild.contains(target)) jump(target); }   // within this document only
     else if (/^https?:/.test(link.href)) window.open(link.href, '_blank', 'noopener'); });
   new ResizeObserver(() => { frame.style.height = Math.ceil(page.body.getBoundingClientRect().height) + 'px'; }).observe(page.body);
   article.hidden = true; frame.hidden = false;
@@ -245,25 +249,49 @@ def _drawn():
     return json.loads(Path(__file__).with_name("rich_markdown_drawn.json").read_text(encoding="utf-8"))
 
 
+# 📑 Ids that stand before the document on the published page, so an element with one of them comes before any heading in
+# document order and ``getElementById`` would find it first: the header (``tools-chrome``), the 💬 chat sheet, 🏠, the view's
+# section (``rich-markdown``), the panel and its inputs. The article itself (``rich-markdown-document``) is one of them, and the
+# live frame's wrapper takes the same id (``live.id = article.id``), before the document it holds. Ids after the document
+# (the frame, the HTML conversion, the configs) come later, so a heading with such an id is found first.
+# A click on a link whose first element with that id is outside the document does nothing (SCRIPT), on the page and in the frame.
+AROUND = frozenset({
+    "tools-chrome", "tools-chat-sheet", "tools-chat-sheet-title", "tools-chat", "tools-chat-log", "tools-chat-input", "home",
+    "rich-markdown", "rich-markdown-panel", "rich-markdown-workspace", "rich-markdown-source", "rich-markdown-file",
+    "rich-markdown-file-data", "rich-markdown-file-code", "rich-markdown-copy", "rich-markdown-preview", "rich-markdown-status",
+    "rich-markdown-document",
+})
+
+
 _HEADING = re.compile(r'<h([1-6])(?: id="([^"]*)")?>(.*?)</h\1>', re.S)
 
 
-class _Words(HTMLParser):
-    """The words of a piece of HTML, as a table-of-contents label (no tag, so no link inside a link)."""
+class _Markup(HTMLParser):
+    """Reads a piece of HTML the way a browser does (entities decoded, any quoting): the words, and every id an element carries."""
 
     def __init__(self):
         super().__init__(convert_charrefs=True)
-        self.parts = []
+        self.parts, self.ids = [], []
 
     def handle_data(self, data):
         self.parts.append(data)
 
+    def handle_starttag(self, tag, attrs):
+        self.ids.extend(value for name, value in attrs if name == "id" and value is not None)
+
+    handle_startendtag = handle_starttag
+
+
+def _read(markup):
+    reader = _Markup()
+    reader.feed(markup)
+    reader.close()
+    return reader
+
 
 def _words(inner):
-    reader = _Words()
-    reader.feed(inner)
-    reader.close()
-    return " ".join("".join(reader.parts).split())
+    """The words of a piece of HTML, as a table-of-contents label (no tag, so no link inside a link)."""
+    return " ".join("".join(_read(inner).parts).split())
 
 
 def _contents(entries):
@@ -293,14 +321,15 @@ def with_contents(text, shown):
     for its headings, and each heading of ``shown`` takes the id of the same heading there. The two must agree heading for
     heading (level and content), else ``shown`` comes back as it is with no 目次: a heading is never given an id it does not own.
     A heading with no letter or number (``# !!!``, ``# 😀``) has an empty slug, or a ``-1`` counted from it: it is left out of
-    the list and gets no id. Nor is an id listed that something in ``shown`` already carries."""
+    the list and gets no id. Nor is an id listed that something in ``shown`` already carries (read by ``html.parser``, so ``id='foo'``, ``id=foo``,
+    ``id = "foo"`` and ``id="fo&#111;"`` all count), or that stands around the document (``AROUND``)."""
     import markdown as md
 
     shown_headings = list(_HEADING.finditer(shown))
     anchors = _HEADING.findall(md.markdown_to_html(text, heading_ids=True))
     if [(found[1], found[3]) for found in shown_headings] != [(level, inner) for level, _, inner in anchors]:
         return shown
-    taken = set(re.findall(r'\sid="([^"]*)"', shown))
+    taken = set(_read(shown).ids) | AROUND
     out, entries, last = [], [], 0
     for found, (level, ident, inner) in zip(shown_headings, anchors):
         out.append(shown[last:found.start()])
