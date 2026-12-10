@@ -81,13 +81,34 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
     import html
     source = (ROOT / 'docs/rich-markdown.md').read_text(encoding='utf-8')
     assert re.search(r'<textarea id="rich-markdown-source"[^>]*>(.*?)</textarea>', panel, re.S)[1] == html.escape(source)
-    assert '<iframe id="rich-markdown-live" title="プレビュー" sandbox="allow-same-origin" hidden></iframe>' in panel   # what is typed runs nothing
+    nested = re.search(r'<iframe id="rich-markdown-live" title="プレビュー" sandbox="allow-same-origin" hidden srcdoc="([^"]+)"></iframe>', panel)
+    assert nested is not None
+    policy_document = html.unescape(nested[1])
+    assert policy_document == _front()._rich_markdown().PREVIEW_DOCUMENT
+    assert '<meta http-equiv="Content-Security-Policy"' in policy_document
+    assert "default-src 'none'; img-src 'self' data: blob:" in policy_document
+    assert "form-action 'none'" in policy_document
     assert not (SITE / 'tools/rich-markdown/source.md').exists() and not (SITE / 'tools/rich-markdown/index.html').exists()
     own = re.search(r'<template data-chrome-view="rich-markdown"[^>]*>(.*?)</template>', shell, re.S)[1]
     assert re.findall(r'data-chrome-action="([a-z]+)">([^<]+)<', own) == [
-        ('markdown', '📝 Markdown'), ('docx', '📄 Word'), ('pptx', '📽 PowerPoint'), ('xlsx', '📊 Excel')]
+        ('markdown', '📝 Markdown'), ('docx', '📄 Word'), ('pptx', '📽 PowerPoint'), ('xlsx', '📊 Excel'),
+        ('txt', '📃 TXT（原稿）'), ('csv', '🧮 CSV（最初の表）'), ('json', '🧾 JSON（最初のJSONコード）')]
     config = json.loads(re.search(r'<script type="application/json" id="rich-markdown-config">(.*?)</script>', panel)[1])
-    assert config == {'pyodide': CHAT.RUNTIME['pyodide'], 'sources': 'rich-markdown/python.json', 'saves': ['markdown', 'docx', 'pptx', 'xlsx']}
+    # Offline builds advertise no optional renderers; a wired build advertises
+    # the registered grammars, not just the languages in the sample document.
+    module_root = ROOT / '.test-deps/makimono/modules'
+    languages = ['latex', *json.loads((module_root / 'shiki.build.json').read_text(encoding='utf-8'))['languages']] if summoned else []
+    assert config == {'pyodide': CHAT.RUNTIME['pyodide'], 'sources': 'rich-markdown/python.json',
+                      'saves': ['markdown', 'docx', 'pptx', 'xlsx', 'txt', 'csv', 'json'], 'languages': languages}
+    assert 'id="rich-markdown-workspace"' in panel and 'id="rich-markdown-conversion"' in panel
+    rich = _front()._rich_markdown()
+    declared = re.findall(r'id="rich-markdown-(file(?:-data|-code)?)"[^>]*accept="([^"]+)"', panel)
+    assert declared == [(key, ",".join(formats)) for key, (_, formats) in rich.INPUT_FORMATS.items()]
+    suffixes = [suffix for _, accept in declared for suffix in accept.split(",")]
+    assert len(suffixes) == len(set(suffixes)) and set(suffixes) == set(rich.TEXT_FORMATS) | {".docx"}
+    for name in ('shiki.mjs', 'temml.mjs', 'temml-bridge.mjs',
+                 'shiki.LICENSE.txt', 'temml.LICENSE.txt', 'shiki.build.json', 'temml.build.json'):
+        assert (SITE / 'tools/rich-markdown' / name).is_file() == summoned, name
     room = json.loads((SITE / 'tools/rich-markdown/python.json').read_text(encoding='utf-8'))      # 🐍 the room: this tool's module and its owners' files
     assert sorted(room) == ['ascii_artist.py', 'dragowing.py', 'ironlib/page_ooxml.py', 'ironlib/pptx_mapping.py', 'ironlib/slide_shell.json',
                             'ironlib/xlsx_ooxml.py', 'ironlib/xlsx_spec.py', 'ironlib/xml_structure.py', 'makimono_pyodide.py', 'markdown.py',
@@ -3378,14 +3399,19 @@ def test_a_tools_own_open_and_save_are_the_headers_in_chromium():
                 page.wait_for_function("uiViews.current === 'rich-markdown' && document.querySelector('.ui-chrome[data-js]')")
                 sync_api.expect(page.locator('#rich-markdown-file')).to_be_hidden()                                 # 📂 its file is the header's to take
                 page.click(opens + ' > summary')
-                assert page.locator(opens + ' [data-chrome-io-row] label').all_text_contents() == ['📝 Markdown・Word']
+                assert page.locator(opens + ' [data-chrome-io-row] label').all_text_contents() == [
+                    '📝 文書（.md/.markdown/.txt/.html/.htm/.docx）',
+                    '🧾 データ（.csv/.json/.jsonl/.xml/.yaml/.yml/.toml）',
+                    '⌨️ コード・数式（.tex/.py/.js/.ts）']
                 with page.expect_file_chooser() as chooser:
-                    page.click(opens + ' [data-chrome-io-row] label')
+                    page.locator(opens + ' [data-chrome-io-row] label').filter(has_text='📝 文書').click()
                 chooser.value.set_files({'name': 'mine.md', 'mimeType': 'text/markdown', 'buffer': '# 巻物\n\nheader gave this file\n'.encode()})
                 sync_api.expect(page.locator('#rich-markdown-source')).to_have_value('# 巻物\n\nheader gave this file\n')
                 page.click(saves + ' > summary')                                                                   # 💾 its formats are rows it declares
                 assert page.locator(saves + ' [data-chrome-io-row]').count() == 0
-                assert page.locator(saves + ' [data-chrome-action]:visible').all_text_contents() == ['📝 Markdown', '📄 Word', '📽 PowerPoint', '📊 Excel']
+                assert page.locator(saves + ' [data-chrome-action]:visible').all_text_contents() == [
+                    '📝 Markdown', '📄 Word', '📽 PowerPoint', '📊 Excel', '📃 TXT（原稿）',
+                    '🧮 CSV（最初の表）', '🧾 JSON（最初のJSONコード）']
                 page.goto(f'{origin}/tools/#html-import')                                                          # 🖼 a framed tool
                 page.wait_for_function("uiViews.current === 'html-import'")
                 frame = page.frame_locator('#html-import iframe')
@@ -3886,3 +3912,35 @@ def test_operations_dashboard_browser(tmp_path):
                     page.close()
         finally:
             browser.close()
+
+
+
+def test_rich_markdown_text_formats_reuse_markdown_provider():
+    import base64
+    import markdown as md
+
+    rich = _front()._rich_markdown()
+    original = "# 日本語\n\n**文字**\n"
+    assert rich.opened_text("a.MD", original) == original
+    assert rich.opened_text("a.txt", original) == original
+    html_source = "<h1>日本語</h1><p><strong>文字</strong></p><script>bad()</script>"
+    result = rich.opened_text("a.htm", html_source)
+    assert result == md.html_to_markdown(html_source) and "# 日本語" in result and "bad()" not in result
+    csv_source = '名前,値\n"東京,横浜",2\n'
+    table = rich.opened_text("a.csv", csv_source)
+    data = '{"名前":"日本語","値":2}'
+    fenced = rich.opened_text("a.JSON", data)
+    assert md.markdown_to_json(fenced) == {"名前": "日本語", "値": 2}
+    assert rich.opened_text("a.xml", "<script>text</script>") == md.code_block("<script>text</script>", "xml")
+    def read(kind, text):
+        return base64.b64decode(rich.saved(kind, text, "2026-12-10T00:00:00Z")["base64"]).decode()
+    assert read("txt", original) == original
+    assert read("csv", table) == csv_source
+    assert json.loads(read("json", fenced)) == json.loads(data)
+    for kind, source in (("csv", original), ("json", original)):
+        with pytest.raises(ValueError):
+            read(kind, source)
+    with pytest.raises(ValueError, match="未対応"):
+        rich.opened_text("a.exe", original)
+    with pytest.raises(ValueError, match="2 MiB"):
+        rich.opened_text("a.html", "x" * (2 ** 21 + 1))

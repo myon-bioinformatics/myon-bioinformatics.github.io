@@ -20,6 +20,7 @@ on:
       - "tests/test_repo_operations.py"
       - "scripts/world.py"
       - "tests/studio_routes_browser.py"
+      - "tools/rich_markdown.py"
       - "scripts/front_page.py"
       - "scripts/listen_lab.py"
       - "vendor/ssislib/**"
