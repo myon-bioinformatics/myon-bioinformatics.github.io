@@ -15,6 +15,7 @@ import zlib
 from xml.etree import ElementTree
 
 import pytest
+from playwright.sync_api import TimeoutError as sync_api_timeout
 from playwright.sync_api import expect, sync_playwright
 from btk import serve_static
 
@@ -557,10 +558,24 @@ def test_the_slide_editor_takes_the_clipboard_files_and_pictures(engine, playwri
             # Hosted slide I/O now belongs to the shared header; its duplicate iframe toolbar is hidden.
             menu = host.locator('.ui-chrome [data-menu="open"]')
             menu.locator("summary").click()
+            page.evaluate("""() => document.addEventListener('ui-chrome-action', event => {
+                if (event.detail?.key === 'clipboard') document.documentElement.dataset.nativeClipboardDelivery =
+                    JSON.stringify({focused: document.hasFocus(), active: navigator.userActivation?.isActive});
+            }, {capture: true})""")
             menu.locator('[data-chrome-action="clipboard"]').click()
-            page.wait_for_function("""() => IronmateSlideStudio.deck.slides[0].layers.length === 1
-                || document.querySelector("#slides-status").dataset.error === "true" """)
-            assert failed()["error"] == "false"
+            native_state = """() => ({layers: IronmateSlideStudio.deck.slides[0].layers.length,
+                error: document.querySelector('#slides-status').dataset.error,
+                fallback: document.querySelector('#slides-paste').open,
+                delivery: document.documentElement.dataset.nativeClipboardDelivery ?? null,
+                focused: document.hasFocus()})"""
+            try:
+                page.wait_for_function(f"""() => {{ const s = ({native_state})(); return s.layers === 1
+                    || s.error === 'true' || s.fallback; }}""")
+            except sync_api_timeout as cause:
+                raise AssertionError(f"Native clipboard action never settled: {page.evaluate(native_state)}") from cause
+            native_result = page.evaluate(native_state)
+            assert native_result["delivery"] and native_result["layers"] == 1, native_result
+            assert native_result["error"] == "false" and not native_result["fallback"], native_result
             assert page.evaluate(_LAST_PICTURE)["pixels"] == _PIXELS
             checks.append("native-Chromium-mixed-text-PNG")
             native = "ClipboardItem write + button read, mixed text/plain and image/png"
