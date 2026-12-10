@@ -2185,11 +2185,19 @@ def render_shell(ui, panels: dict[str, tuple[bytes | None, str | None]], samples
     with its own Content-Security-Policy runs in a frame, the others' parts join the screen (views decides). Each is named, described and
     ordered as its card (``tools_places``: 🚪's order). The header, the side and the foot are the site's (``add_site_chrome``) once."""
     places = {place['href']: place for place in tools_places()}
-    rank = {href.partition('#')[2]: i for i, href in enumerate(places)}    # 🚪 the home list reads like the door: the cards' order
+    front = _front_module()
+    tools = {tool['id']: tool for tool in front.portal_tools()}
+    rank = {href.partition('#')[2]: (i, 0) for i, href in enumerate(places)}
+    groups = [tuple(tool['id'] for tool in card['with']) for card in front.PORTAL if card.get('with')]
+    for group in groups:
+        if group[0] in rank:
+            rank.update({name: (rank[group[0]][0], i) for i, name in enumerate(group)})
     views = []
-    for source in sorted(panels, key=lambda source: rank.get(ui.view_name(source, SHELL_PAGE), len(rank))):
+    for source in sorted(panels, key=lambda source: rank.get(ui.view_name(source, SHELL_PAGE), (len(rank), 0))):
         data, repository = panels[source]
-        page, place = data and data.decode('utf-8'), places.get(f'../tools/#{ui.view_name(source, SHELL_PAGE)}', {})
+        name = ui.view_name(source, SHELL_PAGE)
+        tool = tools.get(name, {})
+        page, place = data and data.decode('utf-8'), places.get(f'../tools/#{name}', {'label': tool.get('title', ''), 'text': tool.get('text', '')})
         if page and repository == 'myon-bioinformatics/Ironmate':
             page = _ironmate_frame_csp(page)
         if page and source == 'tools/heatmap/index.html':
@@ -2200,7 +2208,9 @@ def render_shell(ui, panels: dict[str, tuple[bytes | None, str | None]], samples
         views.append({'source': source, 'document': page, 'title': place.get('label', ''), 'about': place.get('text', ''),
                       'repository': repository})
     description = 'myon-bioinformatics の道具を 1 つの画面で。🚪 で道具を選び、🏠 で一覧へ。'   # 📟 the board's first items while 🏠 is open
+    names = {ui.view_name(view['source'], SHELL_PAGE) for view in views}
     screen = ui.component_parts('views', views, at=SHELL_PAGE, site=_site_url(), reserved=('door', 'door-select', 'tools-chrome'),
+                                groups=[group for group in groups if set(group) <= names],
                                 home={'title': '🧰 Tools', 'heading': '🧰 Tools', 'about': description})
     mark = '<!-- 🧰 views -->'                                             # the chrome first: a view's own header (🌍) is not the screen's
     sheet = posixpath.relpath(ASSET_BASE + 'css/bundle.css', posixpath.dirname(SHELL_PAGE))          # 🎨 the shared sheet, one file for both

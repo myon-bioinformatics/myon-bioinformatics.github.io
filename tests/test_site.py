@@ -491,15 +491,20 @@ def test_a_tools_card_shows_its_moving_sample_and_the_picture_opens_the_tool(tmp
         ("documents", ["rich-markdown", "html-import", "format-lab"])]
     for card in front.PORTAL:                                                   # 🔗 開く → its own #panel first, then each tool it holds, by name
         own = [("開く →", f"./tools/#{card['id']}")] if "make" in card or "build" in card else []
-        named = [(f"{tool['title']} →", f"./tools/#{tool['id']}") for tool in card.get("with", ())]
-        assert card["links"][:len(own + named)] == own + named and (own or named), card["id"]
+        held = card.get('with', ())
+        entry = [('開く →', f"./tools/#{held[0]['id']}")] if held else []
+        assert card['links'][:len(own or entry)] == (own or entry) and (own or entry), card['id']
     tools = front.portal_tools()                                                # 🧰 every tool once, whoever shows it; no card is a tool twice
     assert len({tool["id"] for tool in tools}) == len(tools) == 14 and len(front.PORTAL) == 12
     assert "documents" not in {tool["id"] for tool in tools} and not any("with" in tool for card in holders for tool in card["with"])
-    assert set(holders[0]["words"]) >= {"文書整形", "リッチMarkdown", "HTML文書取込", "形式変換・検証"} and "テスト結果" in next(card for card in front.PORTAL if card["id"] == "chat")["words"]
+    assert set(holders[0]["words"]) >= {"文書生成工房", "リッチMarkdown", "HTML文書取込", "形式変換・検証"} and "テスト結果" in next(card for card in front.PORTAL if card["id"] == "chat")["words"]
     assert holders[0]["from"] == ("markdown", "ascii_artist", "DRAgoWing", "Ironmate", "PySaiyanWeBoo", "myon-bioinformatics")
     rows = {place["id"]: place for place in PAGES.tools_places()}               # 🚪 a held tool is a place under its own name and text
-    assert rows["html-import"]["label"] == "📄 HTML文書取込" and "test-report" not in rows and "テスト結果" in rows["chat"]["text"] and "documents" not in rows
+    assert rows["rich-markdown"]["label"] == "📝 リッチMarkdown" and not {"html-import", "format-lab", "documents", "test-report"} & rows.keys()
+    assert "テスト結果" in rows["chat"]["text"]
+    workshop = front.portal_card_html(holders[0])
+    assert "文書生成工房" in workshop and "出どころ:" not in workshop and workshop.count("<a href=") == 1
+    assert 'href="./tools/#rich-markdown"' in workshop and "#html-import" not in workshop and "#format-lab" not in workshop
     titles = [card["title"] for card in front.PORTAL]                          # 🏷️ one name each: an emoji, then its words
     assert len(set(titles)) == len(titles) and all(re.fullmatch(r"\S+ \S.*", title) and not title[0].isalnum() for title in titles)
     everything = front.portal_cards(frozenset(f"tools/{key}" for key in ids))
@@ -3679,7 +3684,7 @@ def test_the_skip_link_is_added_once_and_only_to_a_page_with_the_header():
 HTML_IMPORT_ENGINES = __import__('os').environ.get('HTML_IMPORT_BROWSERS', 'chromium').split(',')
 HTML_IMPORT_INPUT = '<article class="markdown-body"><h1>見出し</h1><p>本文 <b>日本語</b></p><a href="/ref">参照</a></article>'
 HTML_IMPORT_SOURCE = 'https://example.test/dir/page'
-HTML_IMPORT_LINK = 'a[href="./tools/#html-import"],a[href="./tools/html-import/"]'     # 🔗 by place, whatever 🌐 the words say
+DOCUMENT_WORKSHOP_LINK = '.portal-card a[href="./tools/#rich-markdown"]'  # one public entrance
 HTML_IMPORT_DEVICES = {'desktop': {'viewport': {'width': 1440, 'height': 900}},
                        'mobile': {'viewport': {'width': 390, 'height': 844}, 'is_mobile': True, 'has_touch': True}}
 
@@ -3712,13 +3717,8 @@ def _html_import(engine, device='desktop'):
                     sync_api.expect.set_options(timeout=30000)
 
                     def frame():
-                        target = '/tools/#html-import'
-                        if os.environ.get('HTML_TOOL_BASE_URL'):
-                            page.goto(base + '/')
-                            found = urlparse(urljoin(page.url, page.locator(HTML_IMPORT_LINK).first.get_attribute('href') or target))
-                            target = found.path + ('#' + found.fragment if found.fragment else '')
-                        page.goto(base + target)
-                        name, framed = urlparse(target).fragment, page.main_frame
+                        page.goto(base + '/tools/#html-import')
+                        name, framed = 'html-import', page.main_frame
                         if name:
                             page.wait_for_function('n => document.querySelector(`#${n} iframe`)?.dataset.ready', arg=name)
                             framed = page.locator(f'#{name} iframe').element_handle().content_frame()
@@ -3866,17 +3866,25 @@ def test_html_import_in_a_browser_clears_stale_downloads_on_failures(engine):
 
 
 @pytest.mark.parametrize('engine', HTML_IMPORT_ENGINES)
-def test_html_import_in_a_browser_is_one_tap_from_the_front_page(engine):
-    """🏠 The front page links the import (here at ./tools/#html-import), the chat and the slide studio."""
-    import os
+def test_html_import_in_a_browser_is_in_the_document_workshop(engine):
+    """🏠 One entrance, then the provider's shared tabs; each tab activates its own view."""
     with _html_import(engine) as (base, context, page, expect, frame):
         page.goto(base + '/')
-        link = page.locator(HTML_IMPORT_LINK).first
+        link = page.locator(DOCUMENT_WORKSHOP_LINK).first
         expect(link).to_be_visible()
-        if not os.environ.get('HTML_TOOL_BASE_URL'):
-            expect(link).to_have_attribute('href', './tools/#html-import')
+        expect(page.locator('.portal-card a[href$="#html-import"], .portal-card a[href$="#format-lab"]')).to_have_count(0)
         expect(page.locator('a[href$="#chat"]').first).to_be_visible()
         expect(page.locator('a[href$="#slide-studio"]').first).to_be_visible()
+        link.click()
+        group = page.locator('[data-ui-view-group="rich-markdown"]')
+        expect(group).to_be_visible()
+        for name in ('html-import', 'format-lab', 'rich-markdown'):
+            tab = group.locator(f'a[data-ui-nav="{name}"]')
+            tab.click()
+            expect(tab).to_have_attribute('aria-current', 'page')
+            expect(page.locator(f'section[data-ui-view][id="{name}"]')).to_be_visible()
+        page.goto(base + '/tools/#maps')
+        expect(group).to_be_hidden()
 
 
 @pytest.mark.parametrize('device', list(HTML_IMPORT_DEVICES))
