@@ -35,6 +35,15 @@ INPUT_FORMATS = {
 TEXT_FORMATS = {suffix: kind for _, formats in INPUT_FORMATS.values()
                 for suffix, kind in formats.items() if kind != "docx"}
 
+# This belongs to the nested scriptless document, not the joined host view.
+# Escape it as a srcdoc attribute so the host's metadata stripping cannot
+# remove the preview policy from the script or document.
+PREVIEW_DOCUMENT = (
+    '<!doctype html><meta http-equiv="Content-Security-Policy" '
+    'content="default-src \'none\'; img-src \'self\' data: blob:; style-src \'self\' \'unsafe-inline\'; '
+    'font-src \'self\' data:; base-uri \'none\'; form-action \'none\'">'
+)
+
 # The host keeps static figures at their native size inside their own scroll
 # region. DRAgoWing still owns SVG layout, labels, margins and validation.
 CSS = """
@@ -97,10 +106,16 @@ const python = async (progress, name, ...args) => {                       // �
 };
 // ✍️ What is typed is shown in a frame that runs nothing (sandbox, no scripts): typed or opened HTML can only be looked at.
 // The frame wears the screen's own sheets and theme, and is as tall as what it shows.
-const framed = async () => {
-  if (!frame.hidden) return frame.contentDocument;
-  await new Promise(done => { frame.addEventListener('load', done, {once: true}); frame.srcdoc = `<!doctype html><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; base-uri 'none'; form-action 'none'">`; });
-  const page = frame.contentDocument, bare = page.createElement('style'), live = page.createElement('article');
+let framing;
+const framed = () => framing ??= (async () => {
+  if (frame.contentDocument?.location.href !== 'about:srcdoc' || frame.contentDocument.readyState !== 'complete')
+    await new Promise(done => frame.addEventListener('load', done, {once: true}));
+  const page = frame.contentDocument;
+  // Never put user markup into the initial about:blank or an unprotected frame.
+  if (page?.location.href !== 'about:srcdoc' ||
+      !page.head.querySelector('meta[http-equiv="Content-Security-Policy"]'))
+    throw new Error('Preview document has no enforced policy');
+  const bare = page.createElement('style'), live = page.createElement('article');
   bare.textContent = 'html,body{margin:0!important;padding:0!important;height:auto!important;min-height:0!important;'
     + 'overflow:hidden!important}body{display:flow-root!important}';
   live.id = article.id; page.head.append(bare); page.body.append(live);
@@ -110,7 +125,7 @@ const framed = async () => {
   new ResizeObserver(() => { frame.style.height = Math.ceil(page.body.getBoundingClientRect().height) + 'px'; }).observe(page.body);
   article.hidden = true; frame.hidden = false;
   return page;
-};
+})();
 // Only complete fences delegated by Markdown carry this marker. The template is
 // inert; no visitor HTML or generated renderer output is attached to the host.
 const enhance = async drawn => {
@@ -447,7 +462,8 @@ def panel(ui):
         + ui.button("原稿をコピー", id="rich-markdown-copy")
         + '</div></details><div id="rich-markdown-preview"><p id="rich-markdown-status" role="status" aria-live="polite"></p>'
         '<article id="rich-markdown-document">' + fragment + '</article>'
-        '<iframe id="rich-markdown-live" title="プレビュー" sandbox="allow-same-origin" hidden></iframe>'
+        '<iframe id="rich-markdown-live" title="プレビュー" sandbox="allow-same-origin" hidden srcdoc="'
+        + html.escape(PREVIEW_DOCUMENT, quote=True) + '"></iframe>'
         '</div></div><details id="rich-markdown-conversion"><summary>HTML → Markdown</summary>'
         '<label for="rich-markdown-html-source">HTML 原文（2 MiB まで）</label>'
         '<textarea id="rich-markdown-html-source" spellcheck="false"></textarea>'

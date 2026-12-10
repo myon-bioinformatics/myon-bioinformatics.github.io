@@ -81,7 +81,13 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
     import html
     source = (ROOT / 'docs/rich-markdown.md').read_text(encoding='utf-8')
     assert re.search(r'<textarea id="rich-markdown-source"[^>]*>(.*?)</textarea>', panel, re.S)[1] == html.escape(source)
-    assert '<iframe id="rich-markdown-live" title="プレビュー" sandbox="allow-same-origin" hidden></iframe>' in panel   # what is typed runs nothing
+    nested = re.search(r'<iframe id="rich-markdown-live" title="プレビュー" sandbox="allow-same-origin" hidden srcdoc="([^"]+)"></iframe>', panel)
+    assert nested is not None
+    policy_document = html.unescape(nested[1])
+    assert policy_document == _front()._rich_markdown().PREVIEW_DOCUMENT
+    assert '<meta http-equiv="Content-Security-Policy"' in policy_document
+    assert "default-src 'none'; img-src 'self' data: blob:" in policy_document
+    assert "form-action 'none'" in policy_document
     assert not (SITE / 'tools/rich-markdown/source.md').exists() and not (SITE / 'tools/rich-markdown/index.html').exists()
     own = re.search(r'<template data-chrome-view="rich-markdown"[^>]*>(.*?)</template>', shell, re.S)[1]
     assert re.findall(r'data-chrome-action="([a-z]+)">([^<]+)<', own) == [
