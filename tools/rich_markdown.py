@@ -63,7 +63,6 @@ CSS = """
 #rich-markdown-document .rich-markdown-math-grid>.ui-card>h3,#rich-markdown-document .rich-markdown-math-grid>.ui-card>p{margin:0}
 #rich-markdown-document .rich-markdown-math-grid math{font-size:1.25rem;align-self:center}
 @media(max-width:560px){#rich-markdown-document .rich-markdown-math-grid{grid-template-columns:minmax(0,1fr)}}
-#rich-markdown-panel .rich-markdown-actions{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin:16px 0}
 #rich-markdown-panel button,#rich-markdown-panel summary{min-height:44px}
 #rich-markdown-source{display:block;width:100%;min-height:16rem;resize:vertical;padding:16px;font:inherit;font-family:ui-monospace,monospace;tab-size:2;color:inherit;background:transparent;border:1px solid var(--ui-border);border-radius:8px}
 #rich-markdown-live{width:100%;border:0}
@@ -77,7 +76,6 @@ CSS = """
 """
 
 SCRIPT = r"""
-import { copyText } from './vendor/pswb/js/ui.js';
 import { pythonRoom } from './vendor/pswb/js/async-task.js';
 const at = name => document.getElementById('rich-markdown-' + name), cfg = JSON.parse(at('config').textContent);
 const box = at('source'), article = at('document'), frame = at('live'), say = text => { at('status').textContent = text; };
@@ -100,15 +98,6 @@ const action = () => {
     say(text);
   };
 };
-at('copy').addEventListener('click', async () => {
-  const report = action();
-  try {
-    await copyText(box.value);
-    report('コピーしました。');
-  } catch {
-    report('コピーできませんでした。原稿を保存するか、原文から選択してください。');
-  }
-});
 let room, booting, asked = 0, later;
 const python = async (progress, name, ...args) => {                       // 🐍 this tool's own module, in MAKIMONO's Pyodide room
   room ??= pythonRoom({runtime: cfg.pyodide, sources: new URL(cfg.sources, location.href).href, module: 'makimono_pyodide'});
@@ -253,7 +242,7 @@ def _drawn():
 RESERVED_IDS = frozenset({
     "tools-chrome", "tools-chat-sheet", "tools-chat-sheet-title", "tools-chat", "tools-chat-log", "tools-chat-input", "home",
     "rich-markdown", "rich-markdown-panel", "rich-markdown-workspace", "rich-markdown-source", "rich-markdown-file",
-    "rich-markdown-file-data", "rich-markdown-file-code", "rich-markdown-copy", "rich-markdown-preview", "rich-markdown-status",
+    "rich-markdown-file-data", "rich-markdown-file-code", "rich-markdown-preview", "rich-markdown-status",
     "rich-markdown-document", "rich-markdown-live", "rich-markdown-conversion", "rich-markdown-html-source",
     "rich-markdown-html-convert", "rich-markdown-config",
 })
@@ -440,28 +429,13 @@ def render_fragment(source: str, *, build_time: dict | None = None, raw_html: bo
     return md.markdown_to_html(source, raw_html=raw_html, fence_renderers=renderers)
 
 
-def fragment_css(fragment: str, ui) -> str:
-    """Style the supported components in a generated Markdown fragment."""
-    import ascii_artist as aa
-
-    css = ui.page_fragment_css(fragment)
-    if "ui-flow" in fragment:
-        css += aa.flow_fragment_css()
-    if "dragowing-figure" in fragment:
-        css += (
-            ":is(.document-markdown,#rich-markdown-document) .dragowing-figure{max-width:100%;margin:16px 0;overflow-x:auto;"
-            "border:1px solid var(--ui-border);border-radius:8px}"
-            ":is(.document-markdown,#rich-markdown-document) .dragowing-figure img{display:block;max-width:none!important}"
-        )
-    return css
-
-
 def panel(ui):
     """A #view of the one screen: the document as the build draws it, its Markdown to type, and what the room loads."""
     from importlib.resources import files
 
     import ascii_artist as aa
     import markdown as md
+    from pswlib import render_market as market
 
     figures = ROOT / "vendor/dragowing/dragowing.py"
     source = (ROOT / SOURCE).read_text(encoding="utf-8")
@@ -497,11 +471,9 @@ def panel(ui):
         '<main id="rich-markdown-panel">'
         '<div id="rich-markdown-workspace">'
         '<details open><summary>✍️ Markdown 原稿（📂 入力・💾 出力）</summary>'
-        '<textarea id="rich-markdown-source" spellcheck="false" aria-label="Markdown 原稿">' + html.escape(source) + '</textarea>'
-        '<div class="rich-markdown-actions">'
+        '<textarea id="rich-markdown-source" spellcheck="false" aria-label="Markdown 原稿" data-chrome-copy="Markdown 原稿">' + html.escape(source) + '</textarea>'
         + "".join(inputs)
-        + ui.button("原稿をコピー", id="rich-markdown-copy")
-        + '</div></details><div id="rich-markdown-preview"><p id="rich-markdown-status" role="status" aria-live="polite"></p>'
+        + '</details><div id="rich-markdown-preview"><p id="rich-markdown-status" role="status" aria-live="polite"></p>'
         '<article id="rich-markdown-document">' + fragment + '</article>'
         '<iframe id="rich-markdown-live" title="プレビュー" sandbox="allow-same-origin" hidden srcdoc="'
         + html.escape(PREVIEW_DOCUMENT, quote=True) + '"></iframe>'
@@ -515,7 +487,7 @@ def panel(ui):
         + ui.chrome_rows_script({"save": [{"label": label, "key": key} for key, label in saves.items()]}) + '</main>'
     )
     page = ui.render_document(title="📝 リッチMarkdown", theme="github-like", trusted_html=body,
-                              css=fragment_css(fragment, ui) + CSS)
+                              css=market.fragment_css(fragment, ascii_artist=aa) + CSS)
     page = ui.add_part(page, {"js": SCRIPT})
     room = {"makimono_pyodide.py": files("pswlib") / "makimono_pyodide.py", "pswlib/mathml.py": files("pswlib") / "mathml.py",
             "markdown.py": md.__file__, "ascii_artist.py": aa.__file__, "dragowing.py": figures, "rich_markdown.py": __file__,

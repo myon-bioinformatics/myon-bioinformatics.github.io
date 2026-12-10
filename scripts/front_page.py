@@ -513,6 +513,9 @@ def rows(ui) -> str:
 
 
 def document(root: Path | None = None, ui=None, samples=frozenset()) -> str:
+    import ascii_artist as aa
+    from pswlib import render_market as market
+
     root = Path(__file__).resolve().parents[1] if root is None else Path(root)
     if ui is None:
         import pysaiyanweboo as ui
@@ -528,7 +531,7 @@ def document(root: Path | None = None, ui=None, samples=frozenset()) -> str:
                 'projects': projects_section_html(views['projects'], topic_buttons(projects)),
                 'ai-highlights': highlights_section_html(views['highlights']), 'tools': tools_section_html(samples)}
     content = ''.join(sections[entry['id']] if kind == 'section' else documents_html(root, [entry]) for kind, entry in layout)
-    style = '\n' + palettes + '\n' + ui.tabs_css() + '\n' + _rich_markdown().fragment_css(content, ui) + '\n' + STYLE + '\n  '
+    style = '\n' + palettes + '\n' + ui.tabs_css() + '\n' + market.fragment_css(content, ascii_artist=aa) + '\n' + STYLE + '\n  '
     return ''.join((
         '<!doctype html>\n<html lang="en">\n',
         head_html(style),

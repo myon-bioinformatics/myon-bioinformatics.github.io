@@ -70,6 +70,7 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
         assert f'language-{fence}' not in article, fence
     assert 'markdown="1"' not in article
     assert 'class="ui-grid rich-markdown-math-grid"' in article
+    assert 'figure.dragowing-figure img{display:block;max-width:none!important}' in shell
     # 🎨🧮 with MAKIMONO's Shiki and Temml built (.test-deps/makimono/modules), code is colored and TeX is MathML; else code blocks
     summoned = (ROOT / '.test-deps/makimono/modules/shiki.mjs').is_file()
     assert article.count("<math ") == 5 + summoned
@@ -80,7 +81,8 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
     # ✍️ the Markdown is typed here (the build's drawing shows until it is), 💾 its own rows, 📂 a Word file back; no file of the sample
     import html
     source = (ROOT / 'docs/rich-markdown.md').read_text(encoding='utf-8')
-    assert re.search(r'<textarea id="rich-markdown-source"[^>]*>(.*?)</textarea>', panel, re.S)[1] == html.escape(source)
+    assert re.search(r'<textarea id="rich-markdown-source"[^>]*data-chrome-copy="Markdown 原稿"[^>]*>(.*?)</textarea>', panel, re.S)[1] == html.escape(source)
+    assert 'id="rich-markdown-copy"' not in panel
     nested = re.search(r'<iframe id="rich-markdown-live" title="プレビュー" sandbox="allow-same-origin" hidden srcdoc="([^"]+)"></iframe>', panel)
     assert nested is not None
     policy_document = html.unescape(nested[1])
@@ -3250,21 +3252,20 @@ def test_weekly_markdown_fragment_rejects_invalid_paths():
         front.markdown_fragment(ROOT, 'docs/not-found.md')
 
 
-def test_front_page_renders_intro_and_rich_markdown_documents(tmp_path):
-    import pysaiyanweboo as ui
+def test_front_page_renders_intro_and_rich_markdown_documents(tmp_path, monkeypatch):
     front = _front()
     intro = front.intro_section_html()
     assert '<section id="intro" class="container intro">' in intro and '<h2>👋 Hello</h2>' in intro
     (tmp_path / 'docs').mkdir()
-    (tmp_path / 'docs/rich.md').write_text((ROOT / 'docs/rich-markdown.md').read_text(encoding='utf-8'), encoding='utf-8')
-    rendered = front.documents_html(tmp_path, [{'id': 'rich', 'title': '📝 Rich', 'source': 'docs/rich.md'}])
-    assert 'dragowing-figure' in rendered
+    monkeypatch.setattr(front, "site_layout", lambda root: ("modern", [
+        ("document", {"id": "rich", "title": "📝 Rich", "source": "docs/rich-markdown.md"})
+    ]))
+    rendered = front.document(ROOT)
+    assert 'class="dragowing-figure"' in rendered
+    assert 'figure.dragowing-figure img{display:block;max-width:none!important}' in rendered
     # The top page is not sandboxed like the editor, so only Markdown and the existing fence owners can emit markup.
     (tmp_path / 'docs/rich.md').write_text('<div data-raw-marker="front">plain</div>', encoding='utf-8')
     assert '<div data-raw-marker="front">' not in front.markdown_fragment(tmp_path, 'docs/rich.md')
-    css = front._rich_markdown().fragment_css(rendered, ui)
-    assert css.count("max-width:none!important") >= 1
-    assert ":is(.document-markdown,#rich-markdown-document) .dragowing-figure" in css
     with pytest.raises(ValueError, match="Markdown source"):
         front.intro_section_html(tmp_path)
 
