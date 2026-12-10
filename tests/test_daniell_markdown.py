@@ -166,7 +166,7 @@ def test_e34_render_market_browser(replay, tmp_path, theme, width):
     # Each combination runs independently even when a different case fails.
     import playwright.sync_api as sync
     from btk import serve_static
-    from btklib.platform_adapter import assert_in_view, layout_checkpoint
+    from btklib.platform_adapter import assert_in_view, horizontal_scroll_checkpoint, layout_checkpoint
     import pysaiyanweboo as ui
 
     assert theme in ui.PARTS_THEMES, theme
@@ -213,20 +213,17 @@ def test_e34_render_market_browser(replay, tmp_path, theme, width):
                 })""")
                 # BTK owns the root-overflow and visible geometry verdict.
                 layout["checkpoint"] = layout_checkpoint(page, ["main h1"], duration_ms=100, targets=[])
+                # BTK's common checkpoint is deliberately horizontal: a long
+                # figure may exceed the viewport height without being clipped.
+                layout["figures"] = [
+                    horizontal_scroll_checkpoint(figure, require_scroll=(width == 320))
+                    for figure in figures.all()
+                ]
                 (evidence / (case + ".json")).write_text(
                     json.dumps(layout, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
                 page.screenshot(path=str(evidence / (case + ".png")), full_page=True)
                 assert layout["checkpoint"]["ok"], layout
-                for figure in figures.all():
-                    assert_in_view(figure, page)
-                    sizes = figure.evaluate("""e => ({
-                        width:e.clientWidth, extent:e.scrollWidth,
-                        overflow:getComputedStyle(e).overflowX})""")
-                    assert sizes["overflow"] in ("auto", "scroll")
-                    if width == 320:
-                        assert sizes["extent"] > sizes["width"], sizes
-                        assert figure.evaluate("e => {e.scrollLeft = e.scrollWidth; return e.scrollLeft}") > 0
-                        figure.evaluate("e => {e.scrollLeft = 0}")
+                assert all(state["ok"] for state in layout["figures"]), layout
                 assert not errors, errors
         finally:
             browser.close()
