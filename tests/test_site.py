@@ -76,7 +76,7 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
     assert ('<pre class="shiki' in article, '<msqrt>' in article) == (summoned, summoned)
     assert ('language-python' in article, 'language-latex' in article) == (not summoned, not summoned)
     assert '&#x3C;/script>' in article if summoned else '&lt;/script&gt;' in article     # the sample's tag is text either way
-    assert all(f"<h3>{title}</h3>" in article for title in ("分数", "上下添字", "長い数式", "行列"))
+    assert all(f'<h3 id="{title}">{title}</h3>' in article for title in ("分数", "上下添字", "長い数式", "行列"))
     # ✍️ the Markdown is typed here (the build's drawing shows until it is), 💾 its own rows, 📂 a Word file back; no file of the sample
     import html
     source = (ROOT / 'docs/rich-markdown.md').read_text(encoding='utf-8')
@@ -120,6 +120,113 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
     assert all(value in article for value in drawn.values())
     for provider in ('markdown', 'ascii_artist', 'DRAgoWing', 'Ironmate', 'PySaiyanWeBoo'):
         assert f'https://github.com/myon-bioinformatics/{provider}' in panel, provider
+
+
+def _contents_of(article):
+    """The 📑 目次 of an article: its link targets and labels, and the ids the article carries."""
+    nav = re.search(r'<details class="rich-markdown-contents"><summary>📑 目次</summary><nav aria-label="目次">(.*?)</nav></details>', article, re.S)
+    return nav and re.findall(r'<a href="#([^"]*)">([^<]*)</a>', nav[1]), re.findall(r'\sid="([^"]*)"', article)
+
+
+def test_rich_markdown_published_contents_link_only_to_ids_inside_the_document():
+    shell = (SITE / 'tools/index.html').read_text(encoding='utf-8')
+    panel = re.search(r'<section id="rich-markdown"[^>]*><template>(.*?)</template>', shell, re.S)[1]
+    article = re.search(r'<article[^>]*id="rich-markdown-document"[^>]*>(.*)</article>', panel, re.S)[1]
+    assert article.startswith('<details class="rich-markdown-contents"><summary>📑 目次</summary>')       # static, closed, above the document
+    assert '<details class="rich-markdown-contents" open' not in article and article.index('<h1 ') > article.index('</details>')
+    links, ids = _contents_of(article)
+    body = article[article.index('</details>'):]
+    headings = re.findall(r'<h([1-6]) id="([^"]+)">(.*?)</h\1>', body)
+    assert [ident for _, ident, _ in headings] == [ident for ident, _ in links] and len(links) == 13
+    assert all(ident and ident in ids for ident, _ in links) and 'id=""' not in article
+    assert ('手順と状態を並べる', '手順と状態を並べる') in links and ('tex-で書く', 'TeX で書く') in links
+    assert len(re.findall(r'\sid="([^"]*)"', shell)) == len(set(re.findall(r'\sid="([^"]*)"', shell)))   # no id is shared with the rest of the screen
+    assert (links[0], links[-1]) == (('-リッチmarkdown', '📝 リッチMarkdown'), ('行列', '行列'))
+
+
+def test_rich_markdown_contents_skip_headings_without_an_id_and_never_combine_ids_with_raw_html():
+    import markdown as md
+    rich = _front()._rich_markdown()
+    text = ('# 見出し\n\n# !!!\n\n# !!!\n\n## 😀\n\n### [リンク](https://example.com/) `c` & x\n\n#### 深い\n\n## 浅い\n\n'
+            '# 見出し\n\n<div id="見出し-1">raw</div>\n')
+    with pytest.raises(ValueError, match='heading_ids cannot be combined'):
+        md.markdown_to_html(text, raw_html=True, heading_ids=True)          # the library refuses; the page never asks it to
+    shown = md.markdown_to_html(text, raw_html=True)
+    made = rich.with_contents(text, shown)                                   # a document with raw HTML still gets its 目次
+    links, ids = _contents_of(made)
+    # the empty slug (# !!!), the -1 counted from it, an emoji-only heading, and an id that raw HTML already carries: not linked, no id
+    assert links == [('見出し', '見出し'), ('リンク-c--x', 'リンク c &amp; x'), ('深い', '深い'), ('浅い', '浅い')]
+    assert all(ident and ident in ids for ident, _ in links) and 'id=""' not in made and 'href="#"' not in made
+    assert made.endswith('<h1 id="見出し">見出し</h1>\n<h1>!!!</h1>\n<h1>!!!</h1>\n<h2>😀</h2>\n'
+                         '<h3 id="リンク-c--x"><a href="https://example.com/">リンク</a> <code>c</code> &amp; x</h3>\n'
+                         '<h4 id="深い">深い</h4>\n<h2 id="浅い">浅い</h2>\n<h1>見出し</h1>\n<div id="見出し-1">raw</div>\n')
+    # nested by level; the skipped level (### then ##) shares its list, and a label is plain text, never a link inside a link
+    assert made.startswith('<details class="rich-markdown-contents"><summary>📑 目次</summary><nav aria-label="目次"><ul>'
+                           '<li><a href="#見出し">見出し</a><ul><li><a href="#リンク-c--x">リンク c &amp; x</a>'
+                           '<ul><li><a href="#深い">深い</a></li></ul></li><li><a href="#浅い">浅い</a></li></ul></li></ul></nav></details><h1 ')
+    assert rich._contents([(3, 'a', 'A'), (1, 'b', 'B'), (2, 'c', 'C'), (2, 'd', 'D'), (1, 'e', 'E')]).endswith(
+        '<ul><li><a href="#a">A</a></li><li><a href="#b">B</a><ul><li><a href="#c">C</a></li><li><a href="#d">D</a></li></ul></li>'
+        '<li><a href="#e">E</a></li></ul></nav></details>')
+    # a document the library reads differently with raw HTML off (a raw heading, a heading inside a block, an entity) is shown as it is
+    for odd in ('# a\n\n<h2>raw</h2>\n', '<div>\n# inside\n</div>\n', '# a\n\n<h2 id="x">raw</h2>\n', '# a &amp; b\n'):
+        assert rich.with_contents(odd, md.markdown_to_html(odd, raw_html=True)) == md.markdown_to_html(odd, raw_html=True), odd
+    for none in ('', 'no heading\n', '# !!!\n\n## 😀\n', 'x\n\n<!--\n# c\n-->\n'):   # nothing to list: nothing added
+        assert rich.with_contents(none, md.markdown_to_html(none, raw_html=True)) == md.markdown_to_html(none, raw_html=True), none
+    fenced = '# a\n\n```\n# b\n```\n'                                           # a heading inside a fence is code, not a heading
+    assert _contents_of(rich.with_contents(fenced, md.markdown_to_html(fenced, raw_html=True)))[0] == [('a', 'a')]
+
+
+def test_rich_markdown_typed_text_is_shown_with_its_contents_by_the_room(monkeypatch, tmp_path):
+    """✍️ What the Pyodide room draws for typed text (``preview``) carries the same 目次 as the build's drawing."""
+    rich = _front()._rich_markdown()
+    room = json.loads((SITE / 'tools/rich-markdown/python.json').read_text(encoding='utf-8'))
+    (tmp_path / 'rich_markdown_drawn.json').write_text(room['rich_markdown_drawn.json'], encoding='utf-8')
+    monkeypatch.syspath_prepend(str(ROOT / 'vendor/dragowing'))
+    monkeypatch.setattr(rich, '__file__', str(tmp_path / 'rich_markdown.py'))
+    rich._drawn.cache_clear()
+    try:
+        typed = '# 試す\n\n## 二つ目\n\n# !!!\n\n<div class="ui-card">raw</div>\n\n```mathml\n<math><mi>z</mi></math>\n```\n'
+        made = rich.preview(typed)
+        links, ids = _contents_of(made)
+        assert links == [('試す', '試す'), ('二つ目', '二つ目')] and all(ident in ids for ident, _ in links)
+        assert made.index('</details>') < made.index('<h1 id="試す">') and '<h1>!!!</h1>' in made and '<math' in made
+        assert 'rich-markdown-contents' not in rich.preview('本文だけ\n')
+    finally:
+        rich._drawn.cache_clear()
+
+
+def test_rich_markdown_contents_do_not_change_what_is_kept(monkeypatch):
+    """💾 The kept files are made from the typed Markdown alone: the 目次 and the heading ids are only on the screen."""
+    import base64, hashlib, io, zipfile
+    monkeypatch.syspath_prepend(str(ROOT / 'vendor'))
+    rich = _front()._rich_markdown()
+    typed = ('# 目次の確認\n\n## 手順\n\n本文 **太字**\n\n| 項目 | 値 |\n| --- | --- |\n| a | 1 |\n| b | 2 |\n\n# !!!\n\n## 😀\n\n'
+             '<div class="ui-card">raw</div>\n\n```json\n{"a": 1}\n```\n')
+    # taken from the same call before the 目次 existed (and again after markdown moved to 30f0724f): the Office files by what they contain
+    kept = {'markdown': ('目次の確認.md', 'text/markdown;charset=utf-8', '6be5cb45965bf182cb091cfd194bfb41886cac255ab7114f9c35520c47c81f92'),
+            'txt': ('目次の確認.txt', 'text/plain;charset=utf-8', '6be5cb45965bf182cb091cfd194bfb41886cac255ab7114f9c35520c47c81f92'),
+            'csv': ('目次の確認.csv', 'text/csv;charset=utf-8', '97d862141ab0a70b4a4128b995fe1b03dd3f035e3006dafe8d7f2c0542771d25'),
+            'json': ('目次の確認.json', 'application/json;charset=utf-8', '5e36b6560513586ced65eca0e8b025fe88edbcab82ba2cb67a5fcb2d7b202383'),
+            'docx': ('目次の確認.docx', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+                     '2499f2c31f5e531e3a2a4c10b019878cff6127e17b70aef3011e2f96786741f5'),
+            'pptx': ('目次の確認.pptx', 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+                     'd9ae4af6ff4f3da150e2cbae4c77946768832f9af3b92c3adafd67cd179196e5'),
+            'xlsx': ('目次の確認.xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                     'dd7ef95678a810cd44b8c8d140caa1bea6bbc50e9ab3e39be09bceace57ae7d4')}
+    for kind, (name, mime, digest) in kept.items():
+        made = rich.saved(kind, typed, '2026-01-02T03:04:05Z')
+        data = base64.b64decode(made['base64'])
+        if kind in ('docx', 'pptx', 'xlsx'):
+            with zipfile.ZipFile(io.BytesIO(data)) as package:
+                digest_of = hashlib.sha256()
+                for part in sorted(package.namelist()):
+                    digest_of.update(part.encode() + b'\0' + hashlib.sha256(package.read(part)).digest())
+                assert not any(b'rich-markdown-contents' in package.read(part) for part in package.namelist())
+            actual = digest_of.hexdigest()
+        else:
+            actual = hashlib.sha256(data).hexdigest()
+        assert (made['name'], made['type'], actual) == (name, mime, digest), kind
+    assert base64.b64decode(rich.saved('markdown', typed, '')['base64']).decode('utf-8') == typed
 
 
 # ═══ 🔗 portal links ══════════════════════════════════════════════════════════════════════════════════════
