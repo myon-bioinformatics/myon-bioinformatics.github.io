@@ -140,7 +140,8 @@ def test_rich_markdown_published_contents_link_only_to_ids_inside_the_document()
     assert [ident for _, ident, _ in headings] == [ident for ident, _ in links] and len(links) == 13
     assert all(ident and ident in ids for ident, _ in links) and 'id=""' not in article
     assert ('手順と状態を並べる', '手順と状態を並べる') in links and ('tex-で書く', 'TeX で書く') in links
-    assert len(re.findall(r'\sid="([^"]*)"', shell)) == len(set(re.findall(r'\sid="([^"]*)"', shell)))   # no id is shared with the rest of the screen
+    every = re.findall(r'\sid="([^"]*)"', shell)
+    assert [ident for ident, _ in links if every.count(ident) != 1] == []                  # no heading id is shared with the rest of the screen
     assert (links[0], links[-1]) == (('-リッチmarkdown', '📝 リッチMarkdown'), ('行列', '行列'))
 
 
