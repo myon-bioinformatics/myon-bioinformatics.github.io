@@ -183,7 +183,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: myon-bioinformatics/BlueProbe
-          ref: 13b6b937b5e1145625fb20cc5e96bf50af1f89aa
+          ref: bd559407777c75d3c19bb76dd5f20352562437f8 # BlueProbe push CI 48467382482; identical standalone source
           path: .test-deps/blueprobe
           persist-credentials: false
           sparse-checkout-cone-mode: false
