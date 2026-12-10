@@ -6692,7 +6692,7 @@ SCHOOL_LESSONS = {
         {"repo": "MAKIMONO", "prompt": "MAKIMONO が目指していることはどれ？",
          "choices": ["実行環境をまたぐ機能統合：必要な道具を呼び出して使う", "WebGLのシェーダー最適化", "ブロックチェーンのマイニング"], "correct": 0,
          "explanation": "MAKIMONO はクロスランタイムの機能統合を扱います。必要な道具（ツール）をその場で呼び出して使えるようにするのがコンセプトです。"},
-        {"repo": "FluidFullSpeedSimulation", "prompt": "ポートフォリオ内の『流れの実験室』（FluidFullSpeedSimulation / DRAgoWing）の可視化テーマは？",
+        {"repo": "FluidFullSpeedSimulation", "prompt": "ポートフォリオ内の『4次元ポケットシミュレーション』（FluidFullSpeedSimulation / DRAgoWing）の可視化テーマは？",
          "choices": ["連続的な流れ・遅延（🌊動く像）と内訳フロー図（📊静止図）", "株式チャートのローソク足", "星座の年周視差"], "correct": 0,
          "explanation": "水回り・血流・エネルギーなどの『流れと遅れ』を動的シミュレーションとサンキー風静止図の両面で学べます。"},
     ],

@@ -59,7 +59,7 @@ def test_recording_reuses_test_checkouts_when_upstream_advances(tmp_path, monkey
 
         def collect(output, ffss, dragowing, commits, onto):
             capture(dict(ffss=ffss, dragowing=dragowing, onto=onto), commits)
-            return dict(demos=[], figures=[])
+            return dict(figures=[])
 
         monkeypatch.setattr(assets, 'collect_flow', collect)
         record = assets.record_flow
@@ -232,7 +232,7 @@ def test_installed_generator_is_the_locked_commit():
     assert assets.installed_commit() == lock['commit'] == assets.pinned_commit()
 
 
-def test_generated_files_match_the_lock_and_are_not_committed(tmp_path):
+def test_generated_files_match_the_lock_and_are_not_committed(tmp_path, monkeypatch):
     payload = assets.generate()
     lock = json.loads((ROOT / 'pswb-assets.lock.json').read_text())
     ignored = [line for line in (ROOT / '.gitignore').read_text().splitlines() if line.startswith('tools/')]
@@ -241,7 +241,27 @@ def test_generated_files_match_the_lock_and_are_not_committed(tmp_path):
         assert not (ROOT / name).exists() or name.startswith(tuple(ignored)), name   # generated at build time, never committed
         if name in lock['outputs']:
             assert hashlib.sha256(data).hexdigest() == lock['outputs'][name]
+    # Observe the actual locked build, including both HTML entrances. The
+    # footer's canonical page_doors parser must see the same front document
+    # once, not a second render or a process-global navigation cache.
+    front = assets._front_module()
+    render, extract = front.document, assets.front_doors
+    rendered, scanned = [], []
+
+    def observe_render(*args, **kwargs):
+        document = render(*args, **kwargs)
+        rendered.append(document)
+        return document
+
+    def observe_doors(document=None, **kwargs):
+        scanned.append(document)
+        return extract(document, **kwargs)
+
+    monkeypatch.setattr(front, 'document', observe_render)
+    monkeypatch.setattr(assets, 'front_doors', observe_doors)
     assets.build(tmp_path)
+    assert len(rendered) == 1
+    assert scanned == rendered
     for name, data in payload.items():
         if '#' in name:                                                  # 🧰 a #panel of the one screen, not a page of its own
             assert not (tmp_path / name).exists()

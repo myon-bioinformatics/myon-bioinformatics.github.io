@@ -99,10 +99,10 @@ PORTAL = [
   'text': '手持ちの画像を並べて GIF に。端末の中で完結し、画像はどこにも送らず保存もしない。',
   'words': {'GIF工房': ['GIF studio', 'Atelier GIF', 'Taller GIF', 'Oficina GIF', 'استوديو GIF', 'GIF 工坊', 'Студия GIF', 'Studio GIF', 'GIF-Werkstatt', 'Studio ya GIF']},
   'from': ('PySaiyanWeBoo',), 'make': 'gif_panel'},
- {'title': '🌊 流れの実験室', 'id': 'flow',
-  'text': '📜 TTL の槽と管を 🐍 FFSS が流す実験台（💧🪙💴🍜🧠・2D / 3D）と、FFSS の全場面・DRAgoWing の全図。',
-  'words': {'流れの実験室': ['Flow lab', 'Labo des flux', 'Laboratorio de flujos', 'Laboratório de fluxos', 'مختبر التدفق', '流动实验室', 'Лаборатория потоков', 'Lab aliran', 'Strömungslabor', 'Maabara ya mtiririko']},
-  'from': ('FluidFullSpeedSimulation', 'DRAgoWing'), 'make': 'render_flow', 'record': 'record_flow'},
+ {'title': '🪄 4次元ポケットシミュレーション', 'id': 'simulation',
+  'text': '分野横断の実験台。現在は水・金・通貨・そうめん・概念の循環を2D / 3Dで操作。',
+  'words': {'4次元ポケットシミュレーション': ['4D Pocket Simulation', 'Simulation de poche 4D', 'Simulación de bolsillo 4D', 'Simulação de bolso 4D', 'محاكاة الجيب رباعية الأبعاد', '四次元口袋模拟', 'Карманная симуляция 4D', 'Simulasi Saku 4D', '4D-Taschensimulation', 'Uigaji wa Mfukoni wa 4D']},
+  'from': ('FluidFullSpeedSimulation', 'DRAgoWing', 'ONTO', 'PySaiyanWeBoo'), 'make': 'render_flow', 'record': 'record_flow'},
  {'title': '🧠 リポジトリ地図', 'id': 'repo-map',
   'text': 'どのリポジトリがどのファイルを写して使うか。vendor.lock.json と Aoi の subtree から公開ごとに描き直す。',
   'words': {'リポジトリ地図': ['Repository map', 'Carte des dépôts', 'Mapa de repositorios', 'Mapa de repositórios', 'خريطة المستودعات', '仓库地图', 'Карта репозиториев', 'Peta repositori', 'Repository-Karte', 'Ramani ya hazina']},
@@ -513,6 +513,9 @@ def rows(ui) -> str:
 
 
 def document(root: Path | None = None, ui=None, samples=frozenset()) -> str:
+    import ascii_artist as aa
+    from pswlib import render_market as market
+
     root = Path(__file__).resolve().parents[1] if root is None else Path(root)
     if ui is None:
         import pysaiyanweboo as ui
@@ -528,7 +531,7 @@ def document(root: Path | None = None, ui=None, samples=frozenset()) -> str:
                 'projects': projects_section_html(views['projects'], topic_buttons(projects)),
                 'ai-highlights': highlights_section_html(views['highlights']), 'tools': tools_section_html(samples)}
     content = ''.join(sections[entry['id']] if kind == 'section' else documents_html(root, [entry]) for kind, entry in layout)
-    style = '\n' + palettes + '\n' + ui.tabs_css() + '\n' + _rich_markdown().fragment_css(content, ui) + '\n' + STYLE + '\n  '
+    style = '\n' + palettes + '\n' + ui.tabs_css() + '\n' + market.fragment_css(content, ascii_artist=aa) + '\n' + STYLE + '\n  '
     return ''.join((
         '<!doctype html>\n<html lang="en">\n',
         head_html(style),

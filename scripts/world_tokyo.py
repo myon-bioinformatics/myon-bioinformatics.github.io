@@ -159,7 +159,7 @@ _ANNOTATIONS = {'marunouchi-c': {'body': '東京駅の丸の内側、ちょう�
                        'body': '消去された通信記録と防犯カメラ映像を復元したサイバー捜査データ。',
                        'kind': 'drop',
                        'xp': 20},
-              'link': {'label': '🌊 判定フロー (PortfolIO Flow)', 'href': 'https://myon-bioinformatics.github.io/tools/#flow'}},
+              'link': {'label': '🪄 4次元ポケットシミュレーション', 'href': 'https://myon-bioinformatics.github.io/tools/#simulation'}},
  'nihombashi': {'body': '東京駅の東、八重洲のむこうの駅です。金融街の地下で巨額のマネーロンダリングが行われています。',
                 'talk': {'speaker': '🏦 組織犯罪マネーロンダリング統括',
                          'lines': ['日本橋の老舗問屋街の地下に、不正資金をマネーロンダリングする秘密拠点を築いた。',

@@ -139,7 +139,7 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         if: steps.plan.outputs.flow == 'true' || steps.plan.outputs.world == 'true'
         with:
-          node-version: "26"
+          node-version: "26.15.0"
       - name: Checkout NagoyAction for operations map
         if: steps.plan.outputs.flow == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -178,6 +178,18 @@ jobs:
       - name: Check the flow lab against the RDF exchange reader
         if: steps.plan.outputs.flow == 'true'
         run: uv run --locked --only-group test --with 'rdflib==7.6.0' python -m pytest tests/test_flow_lab.py::test_onto_exchange_roundtrip
+      - name: Stage BlueProbe standalone DOM observer for rich Markdown acceptance
+        if: steps.plan.outputs.full == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: myon-bioinformatics/BlueProbe
+          ref: bd559407777c75d3c19bb76dd5f20352562437f8 # BlueProbe push CI 48467382482; identical standalone source
+          path: .test-deps/blueprobe
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            blueprobe.py
+
       - name: Validate portal links
         env:
           NODE_PATH: ${{ github.workspace }}/.test-deps/operations/xprobe/tests/js/node_modules
@@ -228,6 +240,31 @@ jobs:
           cli: python -m playwright
           profile: full
           cache: "true"
+      - name: Stage verified SSIS spring reference
+        if: needs.static.outputs.front == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: myon-bioinformatics/SciSeqInfSuites
+          ref: 758f0c37581cbfa2941982fef855cd3902b18021 # merged SSIS #193
+          path: .test-deps/spring/SciSeqInfSuites
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            ssislib/__init__.py
+            ssislib/spring_launch_reference.py
+            ssislib/vacuum_validation.py
+      - name: Stage verified FFSS spring solver
+        if: needs.static.outputs.front == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: myon-bioinformatics/FluidFullSpeedSimulation
+          ref: 73f07d70a2a036f540d98d3e248150157fa52347 # merged FFSS #109
+          path: .test-deps/spring/FluidFullSpeedSimulation
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            fluidlib/__init__.py
+            fluidlib/spring_launch_verlet.py
       # 🧬 Catalog, search and topics, display modes, colour themes, AI highlights, brand.
       - name: Check the front page in Chromium
         if: needs.static.outputs.front == 'true'
@@ -298,7 +335,7 @@ jobs:
         if: needs.static.outputs.flow == 'true'
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
-          node-version: '26'
+          node-version: '26.15.0'
       - name: Prepare the flow renderer builder
         if: needs.static.outputs.flow == 'true'
         run: npm ci --prefix .test-deps/makimono/tools/build/browser-modules --ignore-scripts

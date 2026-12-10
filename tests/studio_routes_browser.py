@@ -118,10 +118,17 @@ def _download(page, locator):
     return pending.value.path().read_bytes()
 
 
-def _imported(page, studio, face, file):
-    studio.locator('#slides-toolbar [data-act="import"]').click()
+def _studio_action(page, menu, action):
+    drawer = page.locator(f'.ui-chrome [data-menu="{menu}"]')
+    if drawer.get_attribute("open") is None:
+        drawer.locator(":scope > summary").click()
+    return drawer.locator(f'[data-chrome-native][data-chrome-action="{action}"]')
+
+
+def _imported(page, action, file):
+    row = _studio_action(page, "open", action)
     with page.expect_file_chooser() as chosen:
-        studio.locator(f'#slides-candidates button[aria-label^="{face}"]').click()
+        row.click()
     chosen.value.set_files(file)
 
 
@@ -130,11 +137,12 @@ def test_unified_studio_imports_an_image_and_undoes_it(browser, studio_origin, m
     page = _page(browser, studio_origin, mobile=mobile)
     try:
         studio = _studio(page, studio_origin, "slide-studio")
-        _imported(page, studio, "画像", {"name": "fixture.png", "mimeType": "image/png", "buffer": _fixture_png()})
+        expect(studio.locator("#slides-toolbar-import")).to_be_hidden()
+        expect(studio.locator("#slides-toolbar-export")).to_be_hidden()
+        _imported(page, "image", {"name": "fixture.png", "mimeType": "image/png", "buffer": _fixture_png()})
         studio.wait_for_function("""() => IronmateSlideStudio.deck.slides[0].layers.some(
             layer => layer.kind === 'image' && layer.src.startsWith('data:image/png'))""")
-        studio.locator('[data-act="export"]').click()
-        png = _download(page, studio.locator('#slides-candidates button[aria-label^="PNG"]'))
+        png = _download(page, _studio_action(page, "save", "png"))
         assert png[:8].hex() == "89504e470d0a1a0a"
         studio.locator('[data-act="undo"]').click()
         studio.wait_for_function("() => IronmateSlideStudio.deck.slides[0].layers.length === 0")
@@ -180,18 +188,12 @@ def test_the_one_slide_editor_opens_a_deck_and_exports_pptx(browser, studio_orig
         expect(page.locator(".ui-chrome a.ui-world-home")).to_have_count(1)
         studio.locator('[data-act="text"]').click()
         page.keyboard.type("Portfolio fixture")
-        studio.locator('[data-act="export"]').click()                            # 📤 then the format, in the candidate row
-        deck = json.loads(_download(page, studio.locator('#slides-candidates button[aria-label^="JSON"]')))
+        deck = json.loads(_download(page, _studio_action(page, "save", "json")))
         assert deck["schema"] == "ironmate-slide-deck/1" and deck["slides"][0]["layers"][0]["text"] == "Portfolio fixture"
         deck["slides"][0]["layers"][0]["text"] = "Imported fixture title"
-        studio.locator('[data-act="import"]').click()                            # 📥 どの形式から？ JSON: the file chooser it opens
-        with page.expect_file_chooser() as chosen:
-            studio.locator('#slides-candidates button[aria-label^="JSON"]').click()
-        chosen.value.set_files({"name": "fixture.json", "mimeType": "application/json", "buffer": json.dumps(deck).encode()})
+        _imported(page, "open", {"name": "fixture.json", "mimeType": "application/json", "buffer": json.dumps(deck).encode()})
         studio.wait_for_function("() => IronmateSlideStudio.deck.slides[0].layers[0].text === 'Imported fixture title'")
-        if not studio.locator("#slides-candidates").is_visible():
-            studio.locator('[data-act="export"]').click()
-        pptx = _download(page, studio.locator('#slides-candidates button[aria-label^="PPTX"]'))
+        pptx = _download(page, _studio_action(page, "save", "pptx"))
         with zipfile.ZipFile(BytesIO(pptx)) as office:
             xml = ElementTree.fromstring(office.read("ppt/slides/slide1.xml"))
             text = [node.text for node in xml.iter("{http://schemas.openxmlformats.org/drawingml/2006/main}t")]
@@ -216,8 +218,7 @@ def test_pixel_art_in_unified_editor_exports_svg_and_undoes(browser, studio_orig
         )
         art = studio.evaluate("IronmateSlideStudio.deck.slides[IronmateSlideStudio.active].layers.at(-1)")
         assert art["kind"] == "image" and art["sampling"] == "pixelated"
-        studio.locator('[data-act="export"]').click()
-        svg = _download(page, studio.locator('#slides-candidates button[aria-label^="SVG"]'))
+        svg = _download(page, _studio_action(page, "save", "svg"))
         assert b"<svg" in svg[:1024]
         studio.locator('[data-act="undo"]').click()
         studio.wait_for_function(
@@ -271,8 +272,8 @@ def test_heatmap_scene_opens_in_unified_editor_and_no_browser_tools_panel_remain
              "rotation": 0, "opacity": 1, "z": [[1, 2], [3, 4]], "xlabels": ["a", "b"], "ylabels": ["c", "d"],
              "low": 1, "high": 4, "levels": 0, "labels": True},
         ]}
-        _imported(page, studio, "JSON", {"name": "scene.json", "mimeType": "application/json",
-                                        "buffer": json.dumps(scene).encode()})
+        _imported(page, "open", {"name": "scene.json", "mimeType": "application/json",
+                                 "buffer": json.dumps(scene).encode()})
         studio.wait_for_function("""() => {
             const slide = IronmateSlideStudio.deck.slides[0];
             return slide.width === 640 && slide.height === 480 && slide.layers[0]?.kind === 'heatmap';
@@ -554,8 +555,7 @@ def test_the_slide_editor_takes_the_clipboard_files_and_pictures(engine, playwri
                 await navigator.clipboard.write([new ClipboardItem({
                     "text/plain": new Blob(["ordinary memo"], { type: "text/plain" }),
                     "image/png": new Blob([bytes], { type: "image/png" }) })]); }""", {"image": image})
-            page.click('#slides-toolbar [data-act="import"]')                      # 📥 どの形式から？ → クリップボード
-            page.click('#slides-candidates button:text-is("クリップボード")')
+            _studio_action(host, "open", "clipboard").click()
             page.wait_for_function("""() => IronmateSlideStudio.deck.slides[0].layers.length === 1
                 || document.querySelector("#slides-status").dataset.error === "true" """)
             assert failed()["error"] == "false"
@@ -1384,3 +1384,119 @@ def test_world_styles_leave_the_mobile_chat_sheet_inside_the_viewport(staged_chr
         assert page.evaluate("document.documentElement.scrollWidth === 320")
         sheet.locator(".ui-sheet-close").click()
         expect(sheet).to_be_hidden()
+
+
+@pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged MAKIMONO modules")
+def test_rich_markdown_live_esm_matches_build_and_loads_only_on_edit(staged_chromium, tmp_path):
+    import hashlib
+    import time
+
+    evidence = {"edit_seconds_including_debounce": {}, "assets": {}}
+    timings = evidence["edit_seconds_including_debounce"]
+
+    origin = os.environ["STUDIO_ORIGIN"]
+    root = Path(__file__).resolve().parents[1]
+    spec = importlib.util.spec_from_file_location("rich_markdown_parity", root / "tools/rich_markdown.py")
+    rich = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(rich)
+    owners = rich.summoned()
+    assert "latex" in owners and "python" in owners
+    tex = r"\frac{123}{456}"
+    code = 'print("編集 </script> & <img src=x onerror=parent.trapped=1>")'
+    expected_tex = owners["latex"](tex)
+    expected_code = owners["python"](code)
+    with staged_chromium.new_context(viewport={"width": 320, "height": 848}) as context:
+        page = context.new_page()
+        requests = []
+        errors = []
+        page.on("request", lambda req: requests.append(req.url))
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        assert page.goto(origin + "/tools/#rich-markdown").ok
+        box = page.locator("#rich-markdown-source")
+        expect(box).to_be_visible()
+        expect(page.locator("#rich-markdown-document pre.shiki")).to_have_count(1)
+        def modules():
+            return [url for url in requests if "/rich-markdown/" in url and url.endswith(".mjs")]
+        assert modules() == []
+        frame = page.frame_locator("#rich-markdown-live")
+        original = box.input_value()
+        box.fill(original + "\n## unchanged\n")
+        expect(frame.locator("h2", has_text="unchanged")).to_be_visible(timeout=180000)
+        assert modules() == []
+        started = time.perf_counter()
+        math_source = "\x60\x60\x60latex\n" + tex + "\n\x60\x60\x60\n"
+        box.fill(math_source)
+        expect(frame.locator("mfrac mn", has_text="123")).to_be_visible(timeout=60000)
+        timings["cold_temml"] = time.perf_counter() - started
+        assert sorted(url.rsplit("/", 1)[1] for url in modules()) == ["temml-bridge.mjs", "temml.mjs"]
+        def normalized(selector, html):
+            return frame.locator(selector).evaluate(
+                """(node, source) => { const t = node.ownerDocument.createElement('template');
+                    t.innerHTML = source; return node.isEqualNode(t.content.firstElementChild); }""", html)
+        assert normalized(".ui-math-scroll", expected_tex)
+        started = time.perf_counter()
+        code_source = "\x60\x60\x60python\n" + code + "\n\x60\x60\x60\n"
+        invalid = "\x60\x60\x60latex\n\\frac{\n\x60\x60\x60\n\x60\x60\x60unknown\n<script>parent.trapped=1</script>\n\x60\x60\x60\n"
+        unsafe_tex = "\x60\x60\x60latex\n\\href{javascript:alert(1)}{untrusted}\n\x60\x60\x60\n"
+        box.fill(math_source + "\n" + code_source + "\n" + invalid + "\n" + unsafe_tex)
+        expect(frame.locator("pre.shiki")).to_be_visible(timeout=60000)
+        timings["cold_shiki"] = time.perf_counter() - started
+        assert normalized("pre.shiki", expected_code)
+        assert frame.locator(".ui-math-scroll").first.evaluate("(node, source) => { const t = node.ownerDocument.createElement('template'); t.innerHTML = source; return node.isEqualNode(t.content.firstElementChild); }", expected_tex)
+        assert frame.locator("code.language-latex").count() >= 1
+        assert frame.locator('[href^="javascript:"], [src^="javascript:"]').count() == 0
+        assert frame.locator("code.language-unknown").count() == 1
+        assert frame.locator("script, img").count() == 0
+        assert page.evaluate("window.trapped === undefined")
+        assert page.locator("#rich-markdown-live").get_attribute("sandbox") == "allow-same-origin"
+        assert sorted(url.rsplit("/", 1)[1] for url in modules()) == ["shiki.mjs", "temml-bridge.mjs", "temml.mjs"]
+        started = time.perf_counter()
+        box.fill(math_source.replace("123", "789") + "\n" + code_source)
+        expect(frame.locator("mfrac mn", has_text="789")).to_be_visible(timeout=60000)
+        timings["warm"] = time.perf_counter() - started
+        assert len(modules()) == 3
+        for width in (320, 1280):
+            page.set_viewport_size({"width": width, "height": 848})
+            for theme in ("github-like", "terminal"):
+                menu = page.locator('.ui-chrome [data-menu="settings"]')
+                if not menu.evaluate("d => d.open"):
+                    menu.locator("> summary").click()
+                page.select_option(".ui-chrome [data-ui-theme-switch]", theme)
+                menu.locator("> summary").click()
+                # A distinct edit also propagates the current host theme into the sandbox.
+                heading = f"{width}-{theme}"
+                box.fill(math_source + "\n" + code_source + "\n## " + heading + "\n")
+                expect(frame.locator("h2", has_text=heading)).to_be_visible(timeout=60000)
+                assert frame.locator("body").get_attribute("data-ui-theme") == theme
+                assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+                fraction = frame.locator("mfrac")
+                above, below = [node.bounding_box() for node in fraction.locator(":scope > *").all()]
+                assert above["y"] + above["height"] <= below["y"] + 1
+                assert normalized("pre.shiki", expected_code)
+                assert normalized(".ui-math-scroll", expected_tex)
+        # An incomplete fence is not delegated by the Markdown parser.
+        box.fill("\x60\x60\x60latex\n\\frac{99}{88}")
+        expect(frame.locator("code.language-latex")).to_be_visible(timeout=60000)
+        assert frame.locator("math").count() == 0
+        assert len(modules()) == 3
+        evidence["resource_timing"] = page.evaluate("""() => performance.getEntriesByType('resource')
+            .filter(e => e.name.includes('/rich-markdown/') && e.name.endsWith('.mjs'))
+            .map(e => ({name: e.name.split('/').pop(), transfer_bytes: e.transferSize,
+                        encoded_body_bytes: e.encodedBodySize, duration_ms: e.duration}))""")
+        for name in ("temml.mjs", "shiki.mjs", "temml-bridge.mjs"):
+            response = context.request.get(origin + "/tools/rich-markdown/" + name)
+            assert response.ok
+            data = response.body()
+            evidence["assets"][name] = {"bytes": len(data), "sha256": hashlib.sha256(data).hexdigest()}
+            if name != "temml-bridge.mjs":
+                provider = name.removesuffix(".mjs")
+                receipt = context.request.get(origin + "/tools/rich-markdown/" + provider + ".build.json")
+                assert receipt.ok
+                manifest = receipt.json()["module" if provider == "temml" else "bundle"]
+                assert evidence["assets"][name]["sha256"] == manifest["sha256"]
+                evidence["assets"][name]["gzip_bytes"] = manifest["gzip_bytes"]
+        assert not errors, errors
+        evidence["status"] = "pass"
+        output = Path(os.environ.get("STUDIO_CLIPBOARD_EVIDENCE") or tmp_path)
+        output.mkdir(parents=True, exist_ok=True)
+        (output / "rich-markdown-live-esm.json").write_text(json.dumps(evidence, indent=2) + "\n", encoding="utf-8")

@@ -108,7 +108,7 @@ def test_rich_markdown_preserves_source_and_native_figure_size(page, width, them
     source = (ROOT / "docs/rich-markdown.md").read_text(encoding="utf-8")
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
-    # Only the host clipboard is replaced; PSWB's real copyText and the view's handler run.
+    # Only the host clipboard is replaced; PSWB's shared header reads the live source.
     page.add_init_script("""window.richMarkdownCopies = [];
 Object.defineProperty(navigator, 'clipboard', {value: {
   writeText: async text => { window.richMarkdownCopies.push(text); }
@@ -262,14 +262,335 @@ Object.defineProperty(navigator, 'clipboard', {value: {
     expect(disclosure).to_have_attribute("open", "")              # ✍️ the Markdown is there to type from the start
     assert page.locator("#rich-markdown-source").text_content() == source == page.locator("#rich-markdown-source").input_value()
     assert page.locator("#rich-markdown-live").is_hidden()        # nothing typed: the build's drawing, no frame, no room
-    page.locator("#rich-markdown-copy").click()
-    expect(page.locator("#rich-markdown-status")).to_have_text("コピーしました。")
-    assert page.evaluate("window.richMarkdownCopies") == [source]
+    editor = disclosure.bounding_box()
+    preview = page.locator("#rich-markdown-preview").bounding_box()
+    conversion = page.locator("#rich-markdown-conversion").bounding_box()
+    if width == 320:
+        assert editor["y"] + editor["height"] <= preview["y"] + 1
+    else:
+        assert editor["x"] + editor["width"] <= preview["x"] + 1
+    assert max(editor["y"] + editor["height"], preview["y"] + preview["height"]) <= conversion["y"] + 1
+    box = page.locator("#rich-markdown-source")
+    expect(box).to_have_value(source)
+    # Keep this static-layout test independent of Worker startup; a different
+    # existing test exercises actual editing and preview.
+    edited = source + "\n\n## 追記 <raw>\n"
+    box.evaluate("(el, text) => el.value = text", edited)
+    menu = '.ui-chrome [data-menu="save"]'
+    page.locator(menu + " > summary").click()
+    copy = page.locator(menu + " [data-chrome-copy-row]")
+    expect(copy).to_have_text(["📋 Markdown 原稿"])
+    copy.click()
+    expect(page.locator(menu + " [data-save-said]")).to_have_text("📋 ✅")
+    assert page.evaluate("window.richMarkdownCopies") == [edited]
+    page.locator(menu + " > summary").click()
+    box.evaluate("(el, text) => el.value = text", source)
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
     assert not errors
     evidence = ROOT / "test-results/rich-markdown"
     evidence.mkdir(parents=True, exist_ok=True)
     article.screenshot(path=str(evidence / f"{width}-{theme}.png"))
+
+
+
+@pytest.fixture(scope="module")
+def spring_launch_fragment():
+    """Generate two figures from reviewed solver sources, once for the browser matrix."""
+    import os
+    import sys
+
+    from scripts.cli_support import cli_args
+
+    providers = ROOT / ".test-deps/spring"
+    if not providers.is_dir() and os.environ.get("GITHUB_ACTIONS") != "true":
+        pytest.skip("verified spring providers not staged")
+    ssis = providers / "SciSeqInfSuites"
+    ffss = providers / "FluidFullSpeedSimulation"
+    drawing = ROOT / "vendor/dragowing"
+    for checkout in (ssis, ffss):
+        identity = cli_args.run_command(
+            cli_args.Command(["git", "-C", str(checkout), "rev-parse", "HEAD"]),
+            cwd=ROOT, check=True, timeout=10, max_output_bytes=4096,
+        ).stdout.strip()
+        assert re.fullmatch(r"[0-9a-f]{40}", identity), identity
+        print(f"{checkout.name} {identity}")
+    # A fresh interpreter avoids mixing the portfolio's other vendored SSIS
+    # modules with the reviewed spring reference. No installed scientific package.
+    source = '''
+from dragowing import figure_markdown
+from fluidlib.spring_launch_verlet import simulate_spring_launch
+from ssislib.spring_launch_reference import analytic_launch
+
+analytic = analytic_launch(39.3, gravity=9.8)
+numeric = simulate_spring_launch(39.3, gravity=9.8)
+timing = figure_markdown(
+    "stacked-bar", labels=["SSIS", "FFSS"],
+    series=[
+        {"name": "Acceleration", "values": [r["acceleration_time_s"] for r in (analytic, numeric)]},
+        {"name": "Flight", "values": [r["flight_time_s"] for r in (analytic, numeric)]},
+    ],
+    title="Spring-launch phase times", value_suffix=" s",
+)
+x, y = zip(*numeric["trajectory"])
+trajectory = figure_markdown(
+    "series", x=list(x), y=list(y), title="Numerical flight",
+    x_title="Range [m]", y_title="Height [m]",
+)
+print("# Spring launch\\n\\n" + timing + "\\n" + trajectory)
+'''
+    env = cli_args.build_env({"PYTHONPATH": os.pathsep.join(map(str, (ssis, ffss, drawing)))})
+    markdown = cli_args.run_command(
+        cli_args.Command([sys.executable, "-S", "-c", source]),
+        cwd=providers, env=env, check=True, timeout=30, max_output_bytes=256 * 1024,
+    ).stdout
+    rich = cli_args.load_vendored("portfolio_test_spring_rich", ROOT / "tools/rich_markdown.py")
+    fragment = rich.render_fragment(markdown, build_time={})
+    assert fragment.count('class="dragowing-figure"') == 2
+    assert "<script" not in fragment
+    return markdown, fragment
+
+
+@pytest.mark.parametrize("width", (320, 1280))
+@pytest.mark.parametrize("theme", ("github-like", "terminal"))
+def test_spring_launch_figures_keep_native_labels_and_local_scroll(page, site, spring_launch_fragment, width, theme):
+    """Render real spring data through the existing rich Markdown panel in Chromium."""
+    import html
+
+    from btklib.platform_adapter import contains_box, layout_checkpoint
+    from btklib.svg_text import observe_svg_text
+
+    markdown, fragment = spring_launch_fragment
+    # The normal build's existing panel/CSS, with additional reviewed input
+    # only in this test response. Nothing is published or added to the site.
+    shell = (site[0] / "tools/index.html").read_text(encoding="utf-8")
+    anchor = '<article id="rich-markdown-document">'
+    assert shell.count(anchor) == 1
+    shell = shell.replace(anchor, anchor + '<section id="spring-launch-evidence">' + fragment + '</section>', 1)
+    original = (ROOT / "docs/rich-markdown.md").read_text(encoding="utf-8")
+    assert html.escape(original) in shell
+    shell = shell.replace(html.escape(original), html.escape(markdown + "\n" + original), 1)
+    page.route(site[1] + "/tools/", lambda route: route.fulfill(
+        status=200, content_type="text/html; charset=utf-8", body=shell))
+    errors = []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    page.set_viewport_size({"width": width, "height": 848})
+    page.goto("/tools/#rich-markdown")
+    section = page.locator("#spring-launch-evidence")
+    expect(section).to_be_visible()
+    choose(page, COLOURS, theme)
+    expect(page.locator("body")).to_have_attribute("data-ui-theme", theme)
+    page.locator('.ui-chrome [data-menu="settings"] > summary').click()
+    figures = section.locator(".dragowing-figure")
+    expect(figures).to_have_count(2)
+    expected_labels = (("SSIS", "FFSS", "Acceleration", "Flight"),
+                       ("Numerical flight", "Range [m]", "Height [m]"))
+    for figure, labels in zip(figures.all(), expected_labels):
+        figure.scroll_into_view_if_needed()
+        image = figure.locator("img")
+        page.wait_for_function("img => img.complete && img.naturalWidth > 0",
+                               arg=image.element_handle())
+        geometry = figure.evaluate("""e => {
+            const img = e.querySelector('img'), outer = e.getBoundingClientRect();
+            e.scrollLeft = 0;
+            const clipLeft = outer.left + e.clientLeft, clipRight = clipLeft + e.clientWidth;
+            const left = img.getBoundingClientRect().left;
+            const extent = e.scrollWidth - e.clientWidth;
+            e.scrollLeft = extent;
+            const moved = e.scrollLeft, right = img.getBoundingClientRect().right;
+            e.scrollLeft = 0;
+            return {outer:outer.toJSON(), native:img.naturalWidth, shown:img.getBoundingClientRect().width,
+                    extent, moved, left, right, clipLeft, clipRight, overflow:getComputedStyle(e).overflowX};
+        }""")
+        outer = geometry["outer"]
+        assert contains_box({"x": 0, "y": outer["y"], "width": width, "height": outer["height"]},
+                            outer, tolerance=1), geometry
+        assert geometry["shown"] == pytest.approx(geometry["native"], abs=1), geometry
+        assert geometry["overflow"] in ("auto", "scroll"), geometry
+        assert geometry["left"] == pytest.approx(geometry["clipLeft"], abs=1), geometry
+        if width == 320:
+            assert geometry["extent"] > 1, geometry
+        if geometry["extent"] > 1:
+            assert geometry["moved"] == pytest.approx(geometry["extent"], abs=1), geometry
+            assert geometry["right"] == pytest.approx(geometry["clipRight"], abs=2), geometry
+        else:
+            assert geometry["right"] <= geometry["clipRight"] + 1, geometry
+        # The embedded image has native dimensions in all four combinations.
+        # Inspect its exact intrinsic SVG once, using BTK's SVG text and layout
+        # observers rather than rebuilding the drawing or guessing text sizes.
+        if width == 1280 and theme == "github-like":
+            svg_page = page.context.new_page()
+            try:
+                svg_page.goto(image.get_attribute("src"))
+                selectors = svg_page.locator("svg > text").evaluate_all(
+                    "(elements, labels) => elements.flatMap((e,i) => labels.includes(e.textContent) ? ['svg > text:nth-of-type('+(i+1)+')'] : [])",
+                    list(labels))
+                assert len(selectors) == len(labels), selectors
+                receipt = observe_svg_text(svg_page.locator(", ".join(selectors)),
+                                           background_selector=":scope > rect:first-child",
+                                           background_kind="svg_rect",
+                                           minimum_css_px=12, minimum_contrast=4.5)
+                assert {item["label"] for item in receipt["items"]} == set(labels), receipt
+                assert receipt["status"] == "pass", receipt
+                layout = layout_checkpoint(svg_page, selectors, duration_ms=100, targets=[])
+                assert layout["ok"], layout
+            finally:
+                svg_page.close()
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1 && scrollX === 0")
+    assert not errors, errors
+    evidence = ROOT / "test-results/rich-markdown"
+    evidence.mkdir(parents=True, exist_ok=True)
+    section.screenshot(path=str(evidence / f"spring-launch-{width}-{theme}.png"))
+
+
+def _in_view(page, id, frame=None):
+    """Where the heading ``id`` stands in the page's own viewport, and whether it is what is on top there (nothing covers it)."""
+    return page.evaluate("""([id, frame]) => {
+      const host = frame ? document.querySelector(frame) : null, scope = host ? host.contentDocument : document;
+      const element = scope.getElementById(id), shift = host ? host.getBoundingClientRect() : {left: 0, top: 0};
+      const box = element.getBoundingClientRect(), top = box.top + shift.top, left = box.left + shift.left;
+      const hit = document.elementFromPoint(left + Math.min(box.width, 8) / 2, top + Math.min(box.height, 8) / 2);
+      return {top, bottom: top + box.height, height: innerHeight,
+              onTop: host ? hit === host : element.contains(hit), hash: location.hash, wide: document.documentElement.scrollWidth - innerWidth,
+              motion: [getComputedStyle(document.documentElement).scrollBehavior, getComputedStyle(element).transitionDuration,
+                       getComputedStyle(element).animationName]};
+    }""", [id, frame])
+
+
+@pytest.mark.parametrize("width", (320, 1280))
+def test_rich_markdown_contents_bring_each_heading_of_the_build_into_view(page, width):
+    """📑 The static 目次 above the build's document: each entry scrolls its heading into view without leaving the view."""
+    errors = []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    page.set_viewport_size({"width": width, "height": 600})
+    page.goto("/tools/#rich-markdown")
+    page.wait_for_function("uiViews.current === 'rich-markdown' && document.querySelector('.ui-chrome[data-js]')")
+    contents = page.locator("#rich-markdown-document > .rich-markdown-contents")
+    expect(contents).to_have_count(1)
+    assert contents.evaluate("details => [details.open, details.querySelector('summary').textContent]") == [False, "📑 目次"]
+    contents.locator("summary").click()
+    links = contents.locator("a")
+    targets = [href[1:] for href in links.evaluate_all("links => links.map(link => link.getAttribute('href'))")]
+    assert len(targets) == 13 and all(targets) and len(set(targets)) == 13
+    headings = page.locator("#rich-markdown-document :is(h1, h2, h3)[id]").evaluate_all(
+        "headings => headings.map(heading => heading.id)")
+    assert headings == targets
+    assert page.evaluate("""targets => targets.every(id =>
+      [...document.querySelectorAll('[id]')].filter(node => node.id === id).length === 1)""", targets)
+    for index, target in enumerate(targets):
+        links.nth(index).click()
+        seen = _in_view(page, target)
+        assert -1 <= seen["top"] < seen["bottom"] <= seen["height"] and seen["onTop"], (target, seen)
+        assert seen["hash"] == "#rich-markdown" and seen["wide"] <= 1 and seen["motion"] == ["auto", "0s", "none"], (target, seen)
+    page.evaluate("""document.getElementById('rich-markdown-document').insertAdjacentHTML('beforeend',
+      '<p><a id="empty-link" href="#">空</a> <a id="lost-link" href="#none">なし</a></p>')""")
+    for probe in ("empty-link", "lost-link"):                      # a link to nothing goes nowhere and breaks nothing
+        page.locator("#" + probe).click()
+        assert page.evaluate("location.hash") == "#rich-markdown"
+    assert not errors
+
+
+@pytest.mark.parametrize("width", (320, 1280))
+def test_rich_markdown_contents_of_typed_text_scroll_inside_the_frame_only(page, width, tmp_path):
+    """📑 ✍️ Typed text is drawn in the frame with its own 目次: only same-document links work there, the headings with no id
+    are left out, a document with raw HTML still has one, and what 💾 keeps is the Markdown typed."""
+    errors = []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    page.set_viewport_size({"width": width, "height": 600})
+    page.goto("/tools/#rich-markdown")
+    page.wait_for_function("uiViews.current === 'rich-markdown' && document.querySelector('.ui-chrome[data-js]')")
+    filler = "\n\n".join(f"段落{number} " + "長い本文です。" * 20 for number in range(1, 9))
+    typed = (f"# 試す\n\n{filler}\n\n## 途中\n\n{filler}\n\n# !!!\n\n# !!!\n\n## 😀\n\n"
+             f'<div id="trap" onclick="parent.trapped = 1">raw</div>\n\n### 終わり\n\n{filler}\n\n'
+             "[何もしない](#) [どこにも](#none) [外へ](https://example.com/)\n")
+    box, live = page.locator("#rich-markdown-source"), page.locator("#rich-markdown-live")
+    box.fill(typed)
+    expect(live).to_be_visible(timeout=180000)                     # 🐍 the room starts on the first keystroke
+    frame = page.frame_locator("#rich-markdown-live")
+    expect(frame.locator("h3", has_text="終わり")).to_be_visible()
+    contents = frame.locator("#rich-markdown-document > .rich-markdown-contents")
+    expect(contents).to_have_count(1)
+    expect(page.locator("#rich-markdown-document")).to_be_hidden()   # the build's own 目次 goes with the build's document
+    contents.locator("summary").click()
+    hrefs = contents.locator("a").evaluate_all("links => links.map(link => link.getAttribute('href'))")
+    assert hrefs == ["#試す", "#途中", "#終わり"]                    # not # !!!, its -1, nor 😀: no empty, repeated or missing target
+    for href in hrefs:
+        contents.locator(f'a[href="{href}"]').click()
+        seen = _in_view(page, href[1:], "#rich-markdown-live")
+        assert -1 <= seen["top"] < seen["bottom"] <= seen["height"] and seen["onTop"], (href, seen)
+        assert seen["hash"] == "#rich-markdown" and seen["wide"] <= 1 and seen["motion"][1:] == ["0s", "none"], (href, seen)
+        assert live.evaluate("f => f.contentDocument.location.href") == "about:srcdoc"
+    page.evaluate("window.scrollTo(0, 0)")
+    before = page.evaluate("[scrollX, scrollY]")
+    for label in ("何もしない", "どこにも"):                                # # alone and an id that is not there: no navigation and no scroll
+        frame.locator("a", has_text=label).dispatch_event("click")      # (a real click would scroll the link into view itself)
+        assert live.evaluate("f => f.contentDocument.location.href") == "about:srcdoc" and page.evaluate("location.hash") == "#rich-markdown"
+    assert page.evaluate("[window.trapped === undefined, [scrollX, scrollY]]") == [True, before]
+    page.context.route("https://example.com/**", lambda route: route.fulfill(status=200, content_type="text/html", body="<title>outside</title>"))
+    with page.context.expect_page() as outside:                    # an outside link still leaves in a tab of its own
+        frame.locator("a", has_text="外へ").click()
+    assert outside.value.url == "https://example.com/"
+    outside.value.close()
+    page.click('.ui-chrome [data-menu="save"] > summary')
+    with page.expect_download(timeout=60000) as download:
+        page.click('.ui-chrome [data-menu="save"] [data-chrome-action="markdown"]:visible')
+    assert download.value.suggested_filename == "試す.md" and Path(download.value.path()).read_text(encoding="utf-8") == typed
+    assert not errors
+
+
+def _resolved(page, id, frame=None):
+    """What ``getElementById`` finds first for ``id`` in the page, or in the frame: its tag, and whether it is a heading."""
+    return page.evaluate("""([id, frame]) => {
+      const scope = frame ? document.querySelector(frame).contentDocument : document, element = scope.getElementById(id);
+      return element && [element.localName, /^h[1-6]$/.test(element.localName)];
+    }""", [id, frame])
+
+
+@pytest.mark.parametrize("width", (320, 1280))
+def test_rich_markdown_contents_never_land_on_an_element_that_is_not_the_heading(page, width):
+    """The provider disambiguates headings from raw HTML and the enclosing view, including nested Markdown."""
+
+    errors = []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    page.set_viewport_size({"width": width, "height": 600})
+    page.goto("/tools/#rich-markdown")
+    page.wait_for_function("uiViews.current === 'rich-markdown' && document.querySelector('.ui-chrome[data-js]')")
+    filler = "\n\n".join(f"段落{number} " + "長い本文です。" * 20 for number in range(1, 7))
+    typed = (f"# 試す\n\n{filler}\n\n<p id='foo'>RAW-P</p>\n\n# Foo\n\n{filler}\n\n# rich markdown document\n\n{filler}\n\n"
+             f'<article markdown="1">\n\n## Foo\n\n{filler}\n\n</article>\n\n'
+             "## 途中\n\n終わり\n")
+    page.locator("#rich-markdown-source").fill(typed)
+    live = page.locator("#rich-markdown-live")
+    expect(live).to_be_visible(timeout=180000)
+    frame = page.frame_locator("#rich-markdown-live")
+    expect(frame.locator("h2", has_text="途中")).to_be_visible()
+    contents = frame.locator("#rich-markdown-document > .rich-markdown-contents")
+    contents.locator("summary").click()
+    expected = {"#試す": "h1", "#foo-1": "h1", "#rich-markdown-document-1": "h1", "#foo-2": "h2", "#途中": "h2"}
+    assert contents.locator("a").evaluate_all("links => links.map(link => link.getAttribute('href'))") == list(expected)
+    assert frame.locator("h1", has_text="Foo").get_attribute("id") == "foo-1"
+    assert frame.locator("h1", has_text="rich markdown document").get_attribute("id") == "rich-markdown-document-1"
+    assert frame.locator("article article h2", has_text="Foo").get_attribute("id") == "foo-2"
+    assert live.evaluate("""f => {
+      const ids = [...f.contentDocument.querySelectorAll('[id]')].map(e => e.id);
+      return ids.length === new Set(ids).size;
+    }""")
+    assert _resolved(page, "foo", "#rich-markdown-live") == ["p", False]                  # the raw paragraph, not the heading
+    assert _resolved(page, "rich-markdown-document", "#rich-markdown-live") == ["article", False]   # the frame's wrapper
+    for href, tag in expected.items():
+        contents.locator(f'a[href="{href}"]').click()
+        seen = _in_view(page, href[1:], "#rich-markdown-live")
+        assert -1 <= seen["top"] < seen["bottom"] <= seen["height"] and seen["onTop"], (href, seen)
+        assert _resolved(page, href[1:], "#rich-markdown-live") == [tag, True]
+        assert seen["wide"] <= 1 and page.evaluate("location.hash") == "#rich-markdown"
+    # a link in the document to an id that stands before it (the frame's wrapper, the raw paragraph): nothing moves
+    frame.locator("#rich-markdown-document").evaluate("""article => article.insertAdjacentHTML('beforeend',
+      '<p><a id="wrapper-link" href="#rich-markdown-document">枠</a> <a id="raw-link" href="#foo">生</a></p>')""")
+    before = live.evaluate("f => [f.contentDocument.documentElement.scrollTop, f.contentDocument.body.scrollTop]")
+    for probe in ("wrapper-link", "raw-link"):
+        frame.locator("#" + probe).dispatch_event("click")
+        assert live.evaluate("f => [f.contentDocument.documentElement.scrollTop, f.contentDocument.body.scrollTop]") == before
+        assert live.evaluate("f => f.contentDocument.location.href") == "about:srcdoc"
+    assert not errors
 
 
 def test_rich_markdown_is_typed_kept_as_office_files_and_a_word_file_opens_again(page, tmp_path):
@@ -288,6 +609,7 @@ def test_rich_markdown_is_typed_kept_as_office_files_and_a_word_file_opens_again
     page.wait_for_function("uiViews.current === 'rich-markdown' && document.querySelector('.ui-chrome[data-js]')")
     box, live, said = page.locator("#rich-markdown-source"), page.locator("#rich-markdown-live"), page.locator("#rich-markdown-status")
     cam = ui.GifCamera(page)
+    math_count = page.locator("#rich-markdown-document math").count() + 1
     typed = (box.input_value() + "\n## 追記 **太字**\n\n<div id=\"trap\" onclick=\"parent.trapped = 1\">raw</div>\n\n"
              "[外へ](https://example.com/)\n\n```mathml\n<math><mi>z</mi></math>\n```\n\n```dragowing-figure\n{half typed\n```\n")
     box.fill(typed)
@@ -295,7 +617,7 @@ def test_rich_markdown_is_typed_kept_as_office_files_and_a_word_file_opens_again
     frame = page.frame_locator("#rich-markdown-live")
     expect(frame.locator("h2", has_text="追記").locator("strong")).to_have_text("太字")
     expect(page.locator("#rich-markdown-document")).to_be_hidden()
-    for selector, count in ((".ascii-artist-checklist", 1), (".dragowing-figure img", 1), (".ui-card", 5), ("math", 6), ("code.language-dragowing-figure", 1)):
+    for selector, count in ((".ascii-artist-checklist", 1), (".dragowing-figure img", 1), (".ui-card", 5), ("math", math_count), ("code.language-dragowing-figure", 1)):
         assert frame.locator(selector).count() == count, selector          # the build's drawings again, new math, a refused figure as its words
     frame.locator("#trap").click()                                # typed HTML is shown and runs nothing
     assert page.evaluate("[window.trapped === undefined, document.documentElement.scrollWidth <= innerWidth + 1]") == [True, True]
@@ -310,7 +632,8 @@ def test_rich_markdown_is_typed_kept_as_office_files_and_a_word_file_opens_again
     menu, opens, kept = '.ui-chrome [data-menu="save"]', '.ui-chrome [data-menu="open"]', {}
     page.click(menu + " > summary")
     assert page.locator(f"{menu} [data-chrome-action]:visible").evaluate_all("rows => rows.map(row => row.textContent.trim())") == [
-        "📝 Markdown", "📄 Word", "📽 PowerPoint", "📊 Excel"]
+        "📝 Markdown", "📄 Word", "📽 PowerPoint", "📊 Excel", "📃 TXT（原稿）",
+        "🧮 CSV（最初の表）", "🧾 JSON（最初のJSONコード）"]
     assert page.locator(f'{menu} [data-save="markdown"]').is_hidden()          # the header's own 📝 gives way to this view's
     cam.hold(500)
     for key, name in (("markdown", "📝 リッチMarkdown.md"), ("docx", "📝 リッチMarkdown.docx"), ("pptx", "📝 リッチMarkdown.pptx"), ("xlsx", "📝 リッチMarkdown.xlsx")):
@@ -332,7 +655,7 @@ def test_rich_markdown_is_typed_kept_as_office_files_and_a_word_file_opens_again
     box.fill("x")
     page.click(opens + " > summary")
     with page.expect_file_chooser() as chooser:
-        page.click(opens + " [data-chrome-io-row] label")
+        page.locator(opens + " [data-chrome-io-row] label").filter(has_text="📝 文書").click()
     chooser.value.set_files(str(word))
     expect(said).to_have_text("📂 typed.docx", timeout=60000)
     back = box.input_value()
@@ -342,14 +665,28 @@ def test_rich_markdown_is_typed_kept_as_office_files_and_a_word_file_opens_again
     assert sum(back.count(mark) for mark in ("```ascii-figure", "```dragowing-figure", "```mathml", "```latex", "```python")) == \
         sum(typed.count(mark) for mark in ("```ascii-figure", "```dragowing-figure", "```mathml", "```latex", "```python"))
     expect(frame.locator("h2", has_text="追記")).to_be_visible()    # and it is drawn as it was
-    assert frame.locator(".dragowing-figure img").count() == 1 and frame.locator("math").count() == 6
+    assert frame.locator(".dragowing-figure img").count() == 1 and frame.locator("math").count() == math_count
+    # Hold just this input's debounced preview until the real Pyodide room rejects the bad Word file.
+    # Run the same callback afterward and wait for its rendered result; it must not erase the warning.
+    pending = back + "\n\n## 読み込み中の下書き\n"
+    page.evaluate("""markdown => {
+      const box = document.getElementById('rich-markdown-source'), timeout = window.setTimeout;
+      try {
+        window.setTimeout = callback => { window.releaseMarkdownPreview = callback; };
+        box.value = markdown;
+        box.dispatchEvent(new Event('input', {bubbles: true}));
+      } finally { window.setTimeout = timeout; }
+    }""", pending)
     word.write_bytes(b"not a word file")                          # ⚠️ what is not a Word file says so and changes nothing
     page.click(opens + " > summary")
     with page.expect_file_chooser() as chooser:
-        page.click(opens + " [data-chrome-io-row] label")
+        page.locator(opens + " [data-chrome-io-row] label").filter(has_text="📝 文書").click()
     chooser.value.set_files(str(word))
     expect(said).to_have_text("⚠️ ValueError: not a Word file (.docx)")
-    assert box.input_value() == back and not errors
+    page.evaluate("() => window.releaseMarkdownPreview()")
+    expect(frame.locator("h2", has_text="読み込み中の下書き")).to_be_visible()
+    expect(said).to_have_text("⚠️ ValueError: not a Word file (.docx)")
+    assert box.input_value() == pending and not errors
     cam.hold(700)
     target = ui.gif_targets(ROOT / "test-results" / "rich-markdown", ["rich-markdown-document"], run_details=["timestamp"])
     target["rich-markdown-document"].write_bytes(ui.encode_gif(cam.shots, width=392))
@@ -1427,3 +1764,59 @@ def test_keyboard_shortcut_reaches_current_content(browser, tmp_path):
                 expect(page.frame_locator(target).get_by_role('button', name='Edit')).to_be_focused()
     finally:
         page.close()
+
+
+
+def test_rich_markdown_html_conversion_and_text_file_open(page):
+    page.set_viewport_size({"width": 1280, "height": 848})
+    remote = "https://example.com/portfolio-csp-probe.png"
+    routed = []
+
+    def image_response(route):
+        routed.append(route.request.url)
+        route.fulfill(status=200, content_type="image/png", body=_png(1, 1, (1, 2, 3)))
+
+    # Positive control: the same image is reachable in a scriptless sandbox
+    # without the preview's CSP. Route fulfillment never contacts the network.
+    page.route(remote, image_response)
+    page.goto("/tools/#rich-markdown")
+    page.evaluate("""remote => {
+        const control = document.createElement('iframe');
+        control.id = 'csp-control';
+        control.setAttribute('sandbox', 'allow-same-origin');
+        control.srcdoc = '<img alt="control" src="' + remote + '">';
+        document.body.append(control);
+    }""", remote)
+    control = page.frame_locator("#csp-control").locator("img")
+    expect(control).to_have_js_property("naturalWidth", 1, timeout=60000)
+    assert routed == [remote], routed
+    page.locator("#csp-control").evaluate("node => node.remove()")
+    routed.clear()
+    page.locator("#rich-markdown-source").fill("# CSP probe")
+    frame = page.frame_locator("#rich-markdown-live")
+    expect(frame.locator("h1")).to_have_text("CSP probe", timeout=180000)
+    policy = frame.locator('meta[http-equiv="Content-Security-Policy"]').get_attribute("content")
+    assert "default-src 'none'" in policy and "img-src 'self' data: blob:" in policy
+    page.locator("#rich-markdown-conversion > summary").click()
+    page.locator("#rich-markdown-html-source").fill(
+        '<h1>変換</h1><p><strong>本文</strong></p>'
+        f'<script>parent.trapped=1</script><img src="{remote}" alt="remote">'
+    )
+    page.locator("#rich-markdown-html-convert").click()
+    expect(frame.locator("h1")).to_have_text("変換", timeout=180000)
+    expect(frame.locator("strong")).to_have_text("本文")
+    expect(frame.locator('img[alt="remote"]')).to_have_attribute("src", remote)
+    image = frame.locator('img[alt="remote"]')
+    expect(image).to_have_js_property("complete", True, timeout=60000)
+    assert image.evaluate("img => img.naturalWidth") == 0
+    assert not routed, routed  # no dispatch, even though the identical control loaded
+    assert page.evaluate("window.trapped === undefined")
+    page.locator("#rich-markdown-file-data").set_input_files(
+        {"name": "table.csv", "mimeType": "text/csv", "buffer": "名前,値\n東京,2\n".encode()}
+    )
+    expect(frame.locator("table td").first).to_have_text("東京", timeout=60000)
+    page.locator("#rich-markdown-file").set_input_files(
+        {"name": "test.exe", "mimeType": "application/octet-stream", "buffer": b"not a document"}
+    )
+    expect(page.locator("#rich-markdown-status")).to_contain_text("未対応", timeout=60000)
+    expect(frame.locator("table td").first).to_have_text("東京")

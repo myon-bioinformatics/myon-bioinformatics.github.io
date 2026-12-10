@@ -210,25 +210,35 @@ def tools_words() -> dict[str, list[str]]:
     return {**opens, **{ja: row for card in _front_module().PORTAL for ja, row in card.get('words', {}).items()}}
 
 
-@functools.lru_cache(maxsize=None)
-def front_doors(samples: frozenset = frozenset()) -> tuple[dict, ...]:
+def front_doors(document: str | None = None, *, samples: frozenset = frozenset()) -> tuple[dict, ...]:
     """🚪 Every page one step from the front page, read from the front page itself (PySaiyanWeBoo's ``page_doors``): a link added to
     it (a card, a card's link, a project, a note) is a row of 🚪, named by the headings above it (🧰 Tools › 🪐 仮想・拡張エリア ›
     🗼 パラレル東京). Nothing is listed for 🚪 anywhere else."""
     import pysaiyanweboo as ui
-    return tuple(ui.page_doors(_front_module().document(ROOT, samples=samples)))
+    if document is None:
+        document = _front_module().document(ROOT, samples=samples)
+    return tuple(ui.page_doors(document))
 
 
-def tools_site(prefix: str = '../', tools: dict | None = None, *, home: bool = True, samples: frozenset = frozenset()) -> dict:
+def _front_snapshot(root: Path, samples: frozenset):
+    """Render the front once per build and extract navigation from those exact bytes."""
+    document = _front_module().document(root, samples=samples)
+    return document, front_doors(document)
+
+
+def tools_site(prefix: str = '../', tools: dict | None = None, *, home: bool = True, samples: frozenset = frozenset(),
+               doors: tuple[dict, ...] | None = None) -> dict:
     """🧰 What this site says of itself to PySaiyanWeBoo's ``add_site_chrome`` (its ``site``), for a page ``prefix`` below the root:
     🏠 back to the cards (``home=False``: the front page itself), ``tools``, the emoji the page adds (``{'🔗': {'label': …, 'links': […]}}``),
     the cards' titles after what the page says of itself on the board, the cards' names in 🌐's languages (``tools_words``), 🚪 every
     page one step from the front page (``front_doors``, with ``samples``, what was recorded for it) and, after the pull-down, 🐦 the X
     account. ☰ is each page's own."""
+    if doors is None:
+        doors = front_doors(samples=frozenset(samples))
     return {'home': prefix + 'index.html#tools' if home else False, 'tools': tools or {},
             'items': [{'text': card['title']} for card in _front_module().PORTAL], 'words': tools_words(),
             'door': [{'emoji': '🏠', 'label': 'Tools', 'href': prefix + 'index.html#tools'},         # 🌐 the names are the chrome's words (data-words)
-                     *({**door, 'href': prefix + door['href'][2:] if door['href'].startswith('./') else door['href']} for door in front_doors(frozenset(samples)))],
+                     *({**door, 'href': prefix + door['href'][2:] if door['href'].startswith('./') else door['href']} for door in doors)],
             'foot': [{'emoji': '🐦', 'label': f'X (Twitter) @{X_URL.rpartition("/")[2]}', 'href': X_URL}],
             'spell': {'scope': 'myon-portfolio', 'keys': spell_keys()}}
 
@@ -284,7 +294,7 @@ def add_skip_link(page: str) -> str:
 
 
 def add_site_chrome(page: str, path: str, tools: dict | None = None, *, title: str = 'TOOLS', home: bool = True, views: dict | None = None,
-                    samples: frozenset = frozenset()) -> str:
+                    samples: frozenset = frozenset(), doors: tuple[dict, ...] | None = None) -> str:
     """🧰 The parts both pages of the site share (``index.html``, ``tools/index.html``: ``path``): PySaiyanWeBoo's ``add_site_chrome``,
     the one the repositories' guides carry, told what this site is (``tools_site``): 📟 the board (what the page says of itself, then
     the cards), 🫧, 🏠 ⭐ ⚙️, ☰ ⋯, and 🚪 every page one step from the front page, 🐦 X and 📦 at the foot. What a page asks of the header it declares itself
@@ -292,17 +302,18 @@ def add_site_chrome(page: str, path: str, tools: dict | None = None, *, title: s
     ⌨️ ``add_skip_link`` puts the keyboard's way past the header first."""
     import pysaiyanweboo as ui
     prefix = '../' * path.count('/') or './'
-    return add_skip_link(ui.add_site_chrome(page, [], title=title, site=tools_site(prefix, tools, home=home, samples=samples), views=views))
+    return add_skip_link(ui.add_site_chrome(page, [], title=title, site=tools_site(prefix, tools, home=home, samples=samples, doors=doors), views=views))
 
 
-def render_front(root: Path = ROOT, samples=frozenset()) -> dict[str, bytes]:
+def render_front(root: Path = ROOT, samples=frozenset(), *, snapshot: tuple[str, tuple[dict, ...]] | None = None) -> dict[str, bytes]:
     """The portfolio's own front page (scripts/front_page.py), built from profile.json, api/repos.json and projects.json, with the
     site's shared header, side and foot (``add_site_chrome``: the board reads the page's description, ☰ lists its sections).
 
     It is not in the lock: api/repos.json is refreshed by a workflow, and the page must follow it without a lock refresh."""
     import pysaiyanweboo as ui
     front = _front_module()
-    page = add_site_chrome(front.document(root, samples=samples), 'index.html', {**front.LINKS, **chat_tool()}, title='MYON', home=False, samples=samples)
+    document, doors = _front_snapshot(root, samples) if snapshot is None else snapshot
+    page = add_site_chrome(document, 'index.html', {**front.LINKS, **chat_tool()}, title='MYON', home=False, doors=doors)
     return {'index.html': ui.stamp_page_size(chat_script(ui, page, 'index.html')).encode('utf-8')}   # 💬 the same chat as the screen's, from the root
 
 
@@ -893,13 +904,10 @@ def record_samples(output: Path, pages: dict[str, str | list[str]], *, viewport=
     return lines
 
 
-# ── 🌊 流れの実験室: every FFSS scene as it moves (FFSS's demo GIFs) and every DRAgoWing figure from the same records ──
+# ── 🪄 Simulation: the first specialist workbench uses FFSS circuits and DRAgoWing figures ──
 FLOW = 'media/flow/'                     # recorded at deploy time (pages.yml), with receipt.json; not kept in git
 FLOW_REPOSITORIES = {'ffss': 'myon-bioinformatics/FluidFullSpeedSimulation', 'dragowing': 'myon-bioinformatics/DRAgoWing', 'onto': 'myon-bioinformatics/ONTO'}
 FLOW_EXPERIMENTS = ('E30', 'E31', 'E32')
-# 📊 which DRAgoWing figure sits with which FFSS scene; a figure not named here still shows, after the scenes
-FLOW_FIGURES = {'circulation': ('blood-flow',), 'coal-power': ('energy-coal',), 'combined-cycle': ('energy-gtcc',),
-                'heat-pump': ('balance-point',), 'hrsg-loop': ('pinch-tq',), 'startup': ('startup',), 'metal': ('rate-window',)}
 
 
 def flow_python_sources(ffss: Path, dragowing: Path) -> dict[str, str]:
@@ -955,9 +963,12 @@ def wave_python_sources(dragowing: Path, root: Path = ROOT) -> tuple[dict[str, s
 
 
 def collect_flow(output: Path, ffss: Path, dragowing: Path, commits: dict[str, str], onto: Path | None = None) -> dict:
-    """Run FFSS's experiments and every demo in ``ffss`` and DRAgoWing's figures from those same records in ``dragowing``
-    (both ``python -S``, standard library only), copy each GIF and SVG to ``output/media/flow/`` and write the receipt
-    (commits, the demos as FFSS lists them in demos.json, and the figures made) there; returns the receipt."""
+    """Record the circuits, Python sources and DRAgoWing figures needed here.
+
+    FFSS owns the complete demo GIF gallery in its README; never regenerate or
+    copy it into Portfolio. Static DRAgoWing figures remain visible until their
+    provider has a verified published gallery.
+    """
     folder = Path(output) / FLOW
     folder.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory() as tmp:
@@ -966,15 +977,7 @@ def collect_flow(output: Path, ffss: Path, dragowing: Path, commits: dict[str, s
         for experiment in FLOW_EXPERIMENTS:
             run(ffss, 'fluidfullspeedsimulation.py', 'run', experiment, '--jsonl', str(tmp / f'{experiment}.jsonl'))
         (tmp / 'records.jsonl').write_bytes(b''.join((tmp / f'{e}.jsonl').read_bytes() for e in FLOW_EXPERIMENTS))
-        run(ffss, 'fluidfullspeedsimulation.py', 'demos', '--out-dir', str(tmp / 'demos'))      # 🎞 all of them, none picked
         run(dragowing, 'dragowing.py', '--ffss', str(tmp / 'records.jsonl'), '--out', str(tmp / 'figures'))
-        listed = json.loads((tmp / 'demos' / 'demos.json').read_text(encoding='utf-8'))['demos']
-        demos = []
-        for demo in listed:
-            gif = tmp / 'demos' / demo['file']
-            if gif.is_file():
-                shutil.copyfile(gif, folder / f"{demo['id']}.gif")
-                demos.append({key: demo[key] for key in ('id', 'icon', 'scene', 'fluid')})
         figures = []
         for svg in sorted((tmp / 'figures' / 'svg').glob('F*_*.svg')):
             shutil.copyfile(svg, folder / svg.name)
@@ -994,7 +997,7 @@ def collect_flow(output: Path, ffss: Path, dragowing: Path, commits: dict[str, s
         registry = onto / 'examples/variables.ttl'       # 🎚 ONTO's registered variables as they are, then a circuit that names ε
         if registry.is_file():
             presets.append({'label': '🎚 ONTO ε の弁', 'ttl': registry.read_text(encoding='utf-8') + FLOW_EPSILON})
-    receipt = {'schema': 'flow-lab/3', 'commits': commits, 'demos': demos, 'figures': figures,
+    receipt = {'schema': 'flow-lab/4', 'commits': commits, 'figures': figures,
                'presets': presets, 'python': sorted(python)}
     (folder / 'receipt.json').write_text(json.dumps(receipt, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
     return receipt
@@ -1010,11 +1013,9 @@ def record_flow(output: Path, remote: str = 'https://github.com/', *, root: Path
         dirs[key], commits[key] = _recording_checkout(root / CHECKOUTS / 'flow' / repository.split('/')[1], repository, remote)
     receipt = collect_flow(output, dirs['ffss'], dirs['dragowing'], commits, dirs['onto'])
     return [f"🌊 FFSS @ {commits['ffss'][:7]} · 📊 DRAgoWing @ {commits['dragowing'][:7]} · 📋 ONTO @ {commits['onto'][:7]}",
-            f"🎞 {len(receipt['demos'])} 場面: " + ' '.join(f"{d['icon']}{d['id']}" for d in receipt['demos']),
             f"📊 {len(receipt['figures'])} 図: " + ' '.join(receipt['figures'])]
 
 
-FLOW_MARKDOWN = 'tools/flow/records.md'
 FLOW_PYTHON = 'python.json'           # 🐍 media/flow/: the lab's Python (flow_lab.py beside FFSS's engine and DRAgoWing), at deploy time
 FLOW_RENDERER = './vendor/plotly.min.mjs'
 FLOW_RENDERER_OPTIONS = {
@@ -1067,57 +1068,29 @@ ONTO から取り込めるのは名前付き IRI を使った FFSS 対応の Tur
 """   # 🏛️ the desk itself is PySaiyanWeBoo's pylab (component_parts in render_flow); these are the lab's own words below it
 
 
-def flow_markdown(demos: list[dict], figures: list[str]) -> str:
-    """One record of all displayed media, in FFSS order, with unmatched figures last."""
-    def label(value: str) -> str:
-        return str(value).replace('\n', ' ').replace('[', '（').replace(']', '）').replace('<', '＜').replace('>', '＞')
-
-    named = {name.split('_', 1)[-1]: name for name in figures}
-    lines = ['# 流れの実験記録']
-    used = set()
-
-    def figure(name):
-        return f'![📊 DRAgoWing {label(name)}](../../{FLOW}{name}.svg)'
-
-    for demo in demos:
-        name, scene = demo['id'], demo['scene']
-        fluid = '' if demo['fluid'] == 'water' else f" · {demo['fluid']}"
-        title = label(f"{demo['icon']} {name} {scene}{fluid}")
-        lines += [f'## {title}', f'![🌊 FFSS {label(name)}: {label(scene)}](../../{FLOW}{name}.gif)']
-        for key in FLOW_FIGURES.get(scene, ()):
-            if key in named:
-                used.add(named[key])
-                lines.append(figure(named[key]))
-    remaining = [name for name in figures if name not in used]
-    if remaining:
-        lines += ['## 📊 ほかの図', *map(figure, remaining)]
-    if not demos and not figures:
-        lines.append('⏸ このビルドでは記録していない')
-    return '\n\n'.join(lines) + '\n'
-
-
 def render_flow(ui, output: Path | None = None) -> dict[str, bytes]:
-    """Render the lab and a Markdown-derived archive from the same published flow receipt."""
-    import markdown as md_market
-
+    """Place the first specialist workbench in the shared simulation view; the card owns the public name."""
+    card = next(tool for tool in _front_module().portal_tools() if tool.get('make') == 'render_flow')
     path = Path(output) / FLOW / 'receipt.json' if output else None
     receipt = json.loads(path.read_text(encoding='utf-8')) if path and path.is_file() else {}
-    commits, demos, figures = receipt.get('commits', {}), receipt.get('demos', []), receipt.get('figures', [])
+    commits, figures = receipt.get('commits', {}), receipt.get('figures', [])
     link = lambda key: (f"https://github.com/{FLOW_REPOSITORIES[key]}/tree/{commits[key]}"
                         if key in commits else f"https://github.com/{FLOW_REPOSITORIES[key]}")
-    blocks = [{'type': 'text', 'text': '💧 水・🪙 金・💴 通貨・🍜 そうめん・🧠 概念、FFSS の 🏛️ 検証済みの回路を、同じ槽と管で流します。'},
+    ffss_readme = f"https://github.com/{FLOW_REPOSITORIES['ffss']}/blob/{commits.get('ffss', 'main')}/README.md"
+    blocks = [{'type': 'text', 'text': '分野をまたぐシミュレーションの入口です。現在は 🌊 物理・🏦 経済・🧠 情報の循環モデルを、既存のプリセットから選択できます。'},
+              {'type': 'text', 'text': '💧 水・🪙 金・💴 通貨・🍜 そうめん・🧠 概念、FFSS の 🏛️ 検証済みの回路を、同じ槽と管で流します。'},
               {'type': 'text', 'text': 'FLOW_RIG_SLOT'},
-              {'type': 'kv', 'rows': [['🌊', f"FFSS {commits.get('ffss', '—')[:7]} · 🎞 {len(demos)} 場面"],
+              {'type': 'kv', 'rows': [['🌊', f"FFSS {commits.get('ffss', '—')[:7]}"],
                                       ['📊', f"DRAgoWing {commits.get('dragowing', '—')[:7]} · {len(figures)} 図"]]},
-              {'type': 'links', 'items': [{'label': '📜 実験記録を見る', 'href': '#records'},
-                                          {'label': 'Markdown原本', 'href': './' + FLOW_MARKDOWN.removeprefix('tools/')},
-                                          {'label': '🌊 FFSS', 'href': link('ffss')},
+              {'type': 'links', 'items': [{'label': '🎞 FFSS の全デモ・実験説明（README）', 'href': ffss_readme},
                                           {'label': '📊 DRAgoWing', 'href': link('dragowing')},
                                           {'label': '📋 ONTO', 'href': link('onto')}]}]
-    if not demos and not figures:
+    if not receipt.get('python'):
         blocks.append({'type': 'text', 'text': '⏸ このビルドでは記録していない'})
-    blocks.append({'type': 'section', 'title': '📜 実験記録', 'blocks': [{'type': 'text', 'text': 'FLOW_RECORDS_SLOT'}]})   # #records, one page
-    page = ui.page_document({'schema': 'pswb-page/1', 'title': '🌊 流れの実験室', 'blocks': blocks}, module_base=shipped_modules())
+    if figures:
+        blocks.append({'type': 'section', 'title': '📊 DRAgoWing の静止図', 'blocks': [
+            {'type': 'image', 'src': f'../{FLOW}{name}.svg', 'alt': f'📊 DRAgoWing {name}'} for name in figures]})
+    page = ui.page_document({'schema': 'pswb-page/1', 'title': card['title'], 'blocks': blocks}, module_base=shipped_modules())
     slot = '<p>FLOW_RIG_SLOT</p>'
     if page.count(slot) != 1:
         raise ValueError('flow workbench placeholder missing')
@@ -1134,15 +1107,10 @@ def render_flow(ui, output: Path | None = None) -> dict[str, bytes]:
            f'{desk["html"]}{FLOW_NOTES}</section>' + ui.module_script(desk['js']))
     page = page.replace(slot, lab, 1).replace('</head>', f'<style>{desk["css"]}</style></head>', 1)
 
-    records = flow_markdown(demos, figures)   # 📜 the same page, below the rig: its pictures load only when scrolled to
-    slot = '<p>FLOW_RECORDS_SLOT</p>'
-    if page.count(slot) != 1:
-        raise ValueError('flow records placeholder missing')
-    archive = md_market.markdown_to_html(records).replace('<img src="../../media/flow/', '<img loading="lazy" src="../media/flow/')   # 📜 from tools/
-    page = page.replace(slot, f'<div id="records">{archive}</div>', 1)
-    page = page.replace('</head>', '<style>#records img{max-width:100%;height:auto}</style></head>', 1)
-    return {'tools/#flow': page.encode('utf-8'),   # 🧰 a #panel of the one screen (render_shell), built for tools/
-            FLOW_MARKDOWN: records.encode('utf-8')}
+    if figures:
+        page = page.replace('<img src="../media/flow/', '<img loading="lazy" src="../media/flow/')
+        page = page.replace('</head>', '<style>.ui-page img{max-width:100%;height:auto}</style></head>', 1)
+    return {f'tools/#{card["id"]}': page.encode('utf-8')}
 
 
 # ── 🧠 リポジトリ地図: who copies what from whom, read from each repository's own vendor.lock.json (and Aoi's subtrees) ──
@@ -1604,14 +1572,12 @@ document.addEventListener("click", async event => {
   let payload;
   try {
     const input = panel.querySelector('[data-report-input]').value.trim();
-    const report = globalThis.pswbReport.reportRead(input, null, false);
-    if (report.convert_error || !report.total || report.failures.length !== report.counts.failed + report.counts.error)
-      throw new Error('Incomplete test report');
+    const report = globalThis.pswbReport.junitReport(input, false);
     const short = value => Array.from(String(value ?? '').replace(/[\x00-\x1f\x7f]/g, ' ')).slice(0, 120).join('');
     payload = {counts: report.counts, failures: report.failures.slice(0, 100)
       .map(row => [short(row.class), short(row.name), row.kind]), failure_count: report.failures.length};
   } catch {
-    note.textContent = '有効なJUnit XMLまたは完了したFlutter JSONLを貼り付けてください。共有していません。';
+    note.textContent = '有効なJUnit XMLを貼り付けてください。共有していません。';
     return;
   }
   button.disabled = true;
@@ -1738,7 +1704,7 @@ def chat_document(ui) -> str:
             '集計と先頭100件の失敗名のみ。原文は共有しません。</p>')
     report_html = report['html'].replace(copy, copy + share, 1).replace(status, note + status, 1)
     body = ('<p><a class="ui-button" href="#tools-chat">💬 チャットを開く</a>（ヘッダーの 💬。どの道具の横でも開いたまま使える）</p>'
-            '<details data-chat-report><summary>🧾 テスト結果を取り込む（JUnit XML / Flutter JSONL）</summary>'
+            '<details data-chat-report><summary>🧾 テスト結果を取り込む（JUnit XML）</summary>'
             + report_html + '</details>'
             '<noscript><p>⏸ このチャットは JavaScript と Pyodide で動く。📇 索引のコマンドは scripts/chat.py でも試せる。</p></noscript>')
     slot = f'<p>{_CHAT_SLOT}</p>'
@@ -1751,7 +1717,7 @@ def chat_document(ui) -> str:
 def chat_tool() -> dict:
     """💬 The chat among the screen's emoji (``add_site_chrome``'s ``tools``): PySaiyanWeBoo's chrome holds the conversation, and it stays
     open beside whichever tool is in view. Three chips: what it answers, 📍 what the tool beside it is, and 🤖 asking in plain words;
-    📇 the index sends the rest."""
+    📇 the index sends the rest. Keep this chat page-local, including attached test summaries."""
     commands = _chat().COMMANDS
     return {'💬': {'label': '横断チャット', 'label_en': 'Chat', 'slot': 'side', 'chat': {
         'placeholder': '/help · /flow a > b · onto', 'ready': False, 'status': '💤 🐍 開くと Python（Pyodide）を読み込む',
@@ -2186,7 +2152,17 @@ async function answer(event) {
 }
 const heard = new WeakSet(), hear = target => { if (target && !heard.has(target)) { heard.add(target); target.addEventListener("ui-chrome-action", answer); } };
 hear(document);                                                                      // a view on the screen: its event comes up to here
-const framed = frame => { try { hear(frame.contentDocument); } catch {} };           // a framed view hears its own: listen inside it
+// The studio reads the native clipboard in its frame, which must hold focus.
+const focusStudioClipboard = event => {
+  if (event.detail?.key === "clipboard") event.currentTarget.defaultView.focus();
+};
+const framed = frame => {
+  try {
+    const doc = frame.contentDocument;
+    hear(doc);
+    if (frame.closest("#slide-studio")) doc?.addEventListener("ui-chrome-action", focusStudioClipboard, {capture: true});
+  } catch {}
+};
 document.querySelectorAll("iframe.ui-view-frame").forEach(framed);
 document.addEventListener("load", event => { if (event.target.matches?.("iframe.ui-view-frame")) framed(event.target); }, true);
 """
@@ -2212,7 +2188,8 @@ def save_rows(ui, documents: dict[str, str]) -> tuple[dict[str, str], dict[str, 
     return documents, saves
 
 
-def render_shell(ui, panels: dict[str, tuple[bytes | None, str | None]], samples: frozenset = frozenset()) -> bytes:
+def render_shell(ui, panels: dict[str, tuple[bytes | None, str | None]], samples: frozenset = frozenset(), *,
+                 doors: tuple[dict, ...] | None = None) -> bytes:
     """🧰 tools/index.html: the screen every tool is a view of (``#gif``, ``#maps``, …; 🏠 ``#home`` lists them), built with
     PySaiyanWeBoo's ``views`` (``component_parts("views", …)``). ``panels`` maps the path a tool's document was built for to
     (document, repository): ``repository`` None is this site's own (an id it shares stops the build; another's, or one with no
@@ -2239,7 +2216,9 @@ def render_shell(ui, panels: dict[str, tuple[bytes | None, str | None]], samples
                                 home={'title': '🧰 Tools', 'heading': '🧰 Tools', 'about': description})
     mark = '<!-- 🧰 views -->'                                             # the chrome first: a view's own header (🌍) is not the screen's
     sheet = posixpath.relpath(ASSET_BASE + 'css/bundle.css', posixpath.dirname(SHELL_PAGE))          # 🎨 the shared sheet, one file for both
-    page = ui.render_document(title='🧰 Tools', theme='modern', trusted_html=mark, css=screen['css'])
+    # The Tools side rail is fixed on desktop and can overlap the open settings panel.
+    css = screen['css'] + '\n#tools-chrome .ui-world-tools [data-menu="settings"] > .ui-world-panel{z-index:3}'
+    page = ui.render_document(title='🧰 Tools', theme='modern', trusted_html=mark, css=css)
     page = page.replace('<html lang="en">', '<html lang="ja">', 1).replace('<head>', f'<head><meta name="description" content="{description}">', 1).replace('<style>', f'<link rel="stylesheet" href="{sheet}"><style>', 1)
     page = ui.add_part(page, {'js': screen['js']})                         # a module: it binds once the views below are parsed
     hosted = {ui.view_name(view['source'], SHELL_PAGE): view['document'] for view in views if view['document']}   # ⚙️ ⋯ what each view declares (Ironmate's 📋 💻)
@@ -2248,7 +2227,7 @@ def render_shell(ui, panels: dict[str, tuple[bytes | None, str | None]], samples
         config = json.dumps({'saves': saves, 'pyodide': _chat().RUNTIME['pyodide'], 'sources': posixpath.relpath(SAVE_SOURCES, posixpath.dirname(SHELL_PAGE))},
                             ensure_ascii=False).replace('<', '\\u003c')
         page = ui.add_part(page, {'html': f'<script type="application/json" id="save-config">{config}</script>', 'js': SAVE_JS})
-    page = add_site_chrome(page, SHELL_PAGE, chat_tool(), views=hosted, samples=samples).replace(mark, screen['html'], 1)   # 💬 the one emoji of its own: 🚪 lists every place
+    page = add_site_chrome(page, SHELL_PAGE, chat_tool(), views=hosted, samples=samples, doors=doors).replace(mark, screen['html'], 1)   # 💬 the one emoji of its own: 🚪 lists every place
     page = chat_script(ui, page)                                           # after the chrome's module: the chat is bound to its box
     icons = {'icon': '../assets/brand/favicon-32x32.png', 'touch_icon': '../assets/brand/myon-profile-icon.png'}   # 📱 the home-screen shortcut
     return ui.stamp_page_size(ui.home_label(page, '🧰 道具', **icons)).encode('utf-8')
@@ -2293,14 +2272,15 @@ def _write_site(output: Path, root: Path, generated: dict[str, bytes]) -> None:
     """Assemble the site from the assets and local panels already verified in this build."""
     import pysaiyanweboo as ui
     samples = recorded_samples(output)
-    payload = {**generated, **render_front(root, samples), **card_parts(ui, output, recorded=True)}
+    snapshot = _front_snapshot(root, samples)
+    payload = {**generated, **render_front(root, samples, snapshot=snapshot), **card_parts(ui, output, recorded=True)}
     own = {key: (payload.pop(key), None) for key in [key for key in payload if '#' in key]}   # 🧰 every #name is a panel
     panels = {**own, **tool_panels(output, root)}
     music = load_module("publish_composition", "scripts/publish_composition.py")
     if music.attach_music_view(panels):
         payload[music.PLAYER] = music.audition_js(_chat().RUNTIME['pyodide']).encode()
         payload['tools/listen/python.json'] = json.dumps(music.python_sources(root), ensure_ascii=False).encode()
-    payload[SHELL_PAGE] = render_shell(ui, panels, samples)
+    payload[SHELL_PAGE] = render_shell(ui, panels, samples, doors=snapshot[1])
     payload[SAVE_SOURCES] = json.dumps(save_sources(root), ensure_ascii=False).encode()   # 🐍 beside the screen: fetched on the first 📄 📊
     for name, data in payload.items():
         path = output / name

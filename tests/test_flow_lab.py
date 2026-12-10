@@ -1,4 +1,4 @@
-"""🌊 flow_lab.py（流れの実験室の 🐍）を CPython で: FFSS の moniac_engine と DRAgoWing の graph_figure の隣で、ページと同じ呼び方。
+"""🌊 flow_lab.py（4次元ポケットの流体・循環専門部品）を CPython で: FFSS の moniac_engine と DRAgoWing の graph_figure の隣で、ページと同じ呼び方。
 
 🏛️ 実験台も 🧠 概念も同じ槽と管: 総量は ⚖️ ±0、🎛 つまみで変えても、2D / 3D でも同じ。CI は .test-deps/flow/ に checkout する。
 """
@@ -36,7 +36,7 @@ def presets():
     import pysaiyanweboo as ui
     sys.path.insert(0, str(ROOT / "scripts"))
     import project_pages as pages
-    page = pages.render_flow(ui)["tools/#flow"].decode()
+    page = pages.render_flow(ui)["tools/#simulation"].decode()
     config = page.partition('<script type="application/json" data-pylab-config>')[2].partition("</script>")[0]
     return json.loads(config)
 
@@ -450,8 +450,8 @@ def test_lab_in_chromium_with_pyodide_and_a_gif(tmp_path):
         recorded.append({"label": "📋 ONTO 手続きの順序", "ttl": result.stdout})
     if REGISTRY.is_file():
         recorded.append({"label": "🎚 ONTO ε の弁", "ttl": REGISTRY.read_text(encoding="utf-8") + pages.FLOW_EPSILON})
-    (site / pages.FLOW / "receipt.json").write_text(json.dumps({"schema": "flow-lab/3", "python": sorted(python), "presets": recorded}), encoding="utf-8")
-    (site / "tools/flow.html").write_bytes(pages.render_flow(ui, site)["tools/#flow"])
+    (site / pages.FLOW / "receipt.json").write_text(json.dumps({"schema": "flow-lab/4", "python": sorted(python), "presets": recorded}), encoding="utf-8")
+    (site / "tools/flow.html").write_bytes(pages.render_flow(ui, site)["tools/#simulation"])
     wave_sources, _wave_commits = pages.wave_python_sources(DEPS[1])
     (site / pages.FLOW / "wave-python.json").write_text(json.dumps(wave_sources, ensure_ascii=False), encoding="utf-8")
     (site / "tools/wave-test.html").write_text(ui.component_document(
@@ -748,8 +748,8 @@ def test_every_case_lies_on_one_frame_and_nothing_lies_on_anything(tmp_path):
     site = tmp_path / "site"
     (site / "tools").mkdir(parents=True)
     (site / pages.FLOW).mkdir(parents=True)
-    (site / pages.FLOW / "receipt.json").write_text(json.dumps({"schema": "flow-lab/3", "python": ["flow_lab.py"], "presets": recorded}), encoding="utf-8")
-    (site / "tools/flow.html").write_text(pages.render_flow(ui, site)["tools/#flow"].decode().replace(
+    (site / pages.FLOW / "receipt.json").write_text(json.dumps({"schema": "flow-lab/4", "python": ["flow_lab.py"], "presets": recorded}), encoding="utf-8")
+    (site / "tools/flow.html").write_text(pages.render_flow(ui, site)["tools/#simulation"].decode().replace(
         pages.FLOW_RENDERER, "./layout-renderer.mjs"), encoding="utf-8")
     (site / "tools/layout-renderer.mjs").write_text(
         "export function renderFigure(el, figure) { el.data = figure.data; }\n", encoding="utf-8")
