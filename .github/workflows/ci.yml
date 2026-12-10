@@ -178,6 +178,18 @@ jobs:
       - name: Check the flow lab against the RDF exchange reader
         if: steps.plan.outputs.flow == 'true'
         run: uv run --locked --only-group test --with 'rdflib==7.6.0' python -m pytest tests/test_flow_lab.py::test_onto_exchange_roundtrip
+      - name: Stage BlueProbe standalone DOM observer for rich Markdown acceptance
+        if: steps.plan.outputs.full == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: myon-bioinformatics/BlueProbe
+          ref: bd559407777c75d3c19bb76dd5f20352562437f8 # BlueProbe push CI 48467382482; identical standalone source
+          path: .test-deps/blueprobe
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            blueprobe.py
+
       - name: Validate portal links
         env:
           NODE_PATH: ${{ github.workspace }}/.test-deps/operations/xprobe/tests/js/node_modules

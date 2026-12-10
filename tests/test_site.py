@@ -145,36 +145,33 @@ def test_rich_markdown_published_contents_link_only_to_ids_inside_the_document()
     assert (links[0], links[-1]) == (('-リッチmarkdown', '📝 リッチMarkdown'), ('行列', '行列'))
 
 
-def test_rich_markdown_contents_skip_headings_without_an_id_and_never_combine_ids_with_raw_html():
+def test_rich_markdown_contents_use_the_provider_across_raw_html():
     import markdown as md
     rich = _front()._rich_markdown()
-    text = ('# 見出し\n\n# !!!\n\n# !!!\n\n## 😀\n\n### [リンク](https://example.com/) `c` & x\n\n#### 深い\n\n## 浅い\n\n'
-            '# 見出し\n\n<div id="見出し-1">raw</div>\n')
-    with pytest.raises(ValueError, match='heading_ids cannot be combined'):
-        md.markdown_to_html(text, raw_html=True, heading_ids=True)          # the library refuses; the page never asks it to
-    shown = md.markdown_to_html(text, raw_html=True)
-    made = rich.with_contents(text, shown)                                   # a document with raw HTML still gets its 目次
+    text = ('# 見出し\n\n# !!!\n\n# !!!\n\n## 😀\n\n'
+            '<article markdown="1">\n\n### [リンク](https://example.com/) `c` & x\n\n#### 深い\n\n</article>\n\n'
+            '## 浅い\n\n# 見出し\n\n<div id="見出し-1">raw</div>\n')
+    made = rich.document_html(text)
     links, ids = _contents_of(made)
-    # the empty slug (# !!!), the -1 counted from it, an emoji-only heading, and an id that raw HTML already carries: not linked, no id
-    assert links == [('見出し', '見出し'), ('リンク-c--x', 'リンク c &amp; x'), ('深い', '深い'), ('浅い', '浅い')]
-    assert all(ident and ident in ids for ident, _ in links) and 'id=""' not in made and 'href="#"' not in made
-    assert made.endswith('<h1 id="見出し">見出し</h1>\n<h1>!!!</h1>\n<h1>!!!</h1>\n<h2>😀</h2>\n'
-                         '<h3 id="リンク-c--x"><a href="https://example.com/">リンク</a> <code>c</code> &amp; x</h3>\n'
-                         '<h4 id="深い">深い</h4>\n<h2 id="浅い">浅い</h2>\n<h1>見出し</h1>\n<div id="見出し-1">raw</div>\n')
-    # nested by level; the skipped level (### then ##) shares its list, and a label is plain text, never a link inside a link
-    assert made.startswith('<details class="rich-markdown-contents"><summary>📑 目次</summary><nav aria-label="目次"><ul>'
-                           '<li><a href="#見出し">見出し</a><ul><li><a href="#リンク-c--x">リンク c &amp; x</a>'
-                           '<ul><li><a href="#深い">深い</a></li></ul></li><li><a href="#浅い">浅い</a></li></ul></li></ul></nav></details><h1 ')
-    assert rich._contents([(3, 'a', 'A'), (1, 'b', 'B'), (2, 'c', 'C'), (2, 'd', 'D'), (1, 'e', 'E')]).endswith(
-        '<ul><li><a href="#a">A</a></li><li><a href="#b">B</a><ul><li><a href="#c">C</a></li><li><a href="#d">D</a></li></ul></li>'
-        '<li><a href="#e">E</a></li></ul></nav></details>')
-    # a document the library reads differently with raw HTML off (a raw heading, a heading inside a block, an entity) is shown as it is
-    for odd in ('# a\n\n<h2>raw</h2>\n', '<div>\n# inside\n</div>\n', '# a\n\n<h2 id="x">raw</h2>\n', '# a &amp; b\n'):
-        assert rich.with_contents(odd, md.markdown_to_html(odd, raw_html=True)) == md.markdown_to_html(odd, raw_html=True), odd
-    for none in ('', 'no heading\n', '# !!!\n\n## 😀\n', 'x\n\n<!--\n# c\n-->\n'):   # nothing to list: nothing added
-        assert rich.with_contents(none, md.markdown_to_html(none, raw_html=True)) == md.markdown_to_html(none, raw_html=True), none
-    fenced = '# a\n\n```\n# b\n```\n'                                           # a heading inside a fence is code, not a heading
-    assert _contents_of(rich.with_contents(fenced, md.markdown_to_html(fenced, raw_html=True)))[0] == [('a', 'a')]
+    assert links == [('見出し', '見出し'), ('リンク-c--x', 'リンク c &amp; x'), ('深い', '深い'),
+                     ('浅い', '浅い'), ('見出し-2', '見出し')]
+    assert len(ids) == len(set(ids)) and all(ident in ids for ident, _ in links)
+    assert 'id=""' not in made and 'href="#"' not in made
+    assert '<h1>!!!</h1>' in made and '<h2>😀</h2>' in made
+    assert '<h1 id="見出し-2">見出し</h1>' in made and '<div id="見出し-1">raw</div>' in made
+    assert made.split('</nav></details>', 1)[1] == md.markdown_to_html(
+        text, raw_html=True, heading_ids=True, reserved_ids=rich.RESERVED_IDS)
+    # Raw HTML headings and raw block text do not enter the Markdown contents.
+    for odd in ('# a\n\n<h2>raw</h2>\n', '# a\n\n<h2 id="x">raw</h2>\n',
+                '# a\n\n<div>\n# inside\n</div>\n'):
+        assert _contents_of(rich.document_html(odd))[0] == [('a', 'a')], odd
+    # Entity text no longer disables the whole contents; its target must resolve.
+    links, ids = _contents_of(rich.document_html('# a &amp; b\n'))
+    assert len(links) == 1 and links[0][0] in ids
+    for none in ('', 'no heading\n', '# !!!\n\n## 😀\n', '<div>\n# inside\n</div>\n'):
+        assert rich.document_html(none) == md.markdown_to_html(none, raw_html=True), none
+    fenced = '# a\n\n```\n# b\n```\n'
+    assert _contents_of(rich.document_html(fenced))[0] == [('a', 'a')]
 
 
 def test_rich_markdown_typed_text_is_shown_with_its_contents_by_the_room(monkeypatch, tmp_path):
@@ -209,10 +206,10 @@ def test_rich_markdown_contents_see_every_form_of_a_raw_html_id(raw, heading):
     import markdown as md
     rich = _front()._rich_markdown()
     text = f"{raw}\n\n# {heading}\n\n## 残る\n"
-    made = rich.with_contents(text, md.markdown_to_html(text, raw_html=True))
+    made = rich.document_html(text)
     links, _ = _contents_of(made)
-    assert links == [('残る', '残る')]                          # the heading that would share the raw element's id is not listed ...
-    assert f'<h1>{heading}</h1>' in made and f'<h1 id=' not in made   # ... and gets no id
+    assert links == [(md.slugify(heading) + '-1', heading), ('残る', '残る')]
+    assert f'<h1 id="{md.slugify(heading)}-1">{heading}</h1>' in made
     assert raw in made
 
 
@@ -232,16 +229,51 @@ def test_rich_markdown_contents_never_take_an_id_that_stands_before_the_document
     order = Order()
     order.feed(shell)
     before = order.ids[:order.ids.index('rich-markdown-document') + 1]      # up to and including the article itself
-    assert set(before) == rich.AROUND and len(before) == len(rich.AROUND)
-    for ident in sorted(rich.AROUND):
+    assert set(before) <= rich.RESERVED_IDS <= set(order.ids) and len(before) == len(set(before))
+    for ident in sorted(rich.RESERVED_IDS):
         text = f"# {ident.replace('-', ' ')}\n\n本文\n\n## 残る\n"
-        made = rich.with_contents(text, md.markdown_to_html(text, raw_html=True))
-        assert _contents_of(made)[0] == [('残る', '残る')] and f'<h1>{ident.replace("-", " ")}</h1>' in made, ident
-    only = "# rich markdown document\n"
-    assert rich.with_contents(only, md.markdown_to_html(only, raw_html=True)) == md.markdown_to_html(only, raw_html=True)
-    later = "# rich markdown live\n"                                          # the frame's id comes after the document: usable
-    assert _contents_of(rich.with_contents(later, md.markdown_to_html(later, raw_html=True)))[0] == [('rich-markdown-live', 'rich markdown live')]
+        made = rich.document_html(text)
+        assert _contents_of(made)[0] == [(ident + '-1', ident.replace('-', ' ')), ('残る', '残る')], ident
+    assert _contents_of(rich.document_html("# rich markdown document\n"))[0] == [
+        ('rich-markdown-document-1', 'rich markdown document')]
+    assert _contents_of(rich.document_html("# rich markdown live\n"))[0] == [
+        ('rich-markdown-live-1', 'rich markdown live')]
     assert 'live.id = article.id' in rich.SCRIPT
+
+
+def test_rich_markdown_blueprobe_static_and_editor_id_observations(monkeypatch):
+    """Use BlueProbe's existing DOM observations, not a second ID validator."""
+    checkout = ROOT / '.test-deps/blueprobe'
+    if not (checkout / 'blueprobe.py').is_file():
+        pytest.skip('BlueProbe standalone checkout is required (CI provisions its fixed SHA)')
+    monkeypatch.syspath_prepend(str(checkout))
+    import blueprobe
+
+    rich = _front()._rich_markdown()
+    monkeypatch.syspath_prepend(str(ROOT / 'vendor/dragowing'))
+    monkeypatch.setattr(rich, '_drawn', lambda: {})
+    typed = ('# Foo\n\n<div id="foo-1" markdown="1">\n\n## Foo\n\n</div>\n\n'
+             '<p id="foo">raw</p>\n\n## Foo\n\n# rich markdown document\n\n# rich markdown live\n')
+    static = rich.render_fragment(typed, build_time={}, with_toc=True)
+    edited = rich.preview(typed)
+    assert static == edited
+    shell = (SITE / 'tools/index.html').read_text(encoding='utf-8')
+    panel = re.search(r'<section id="rich-markdown"[^>]*><template>(.*?)</template>', shell, re.S)[1]
+    published = re.search(r'<article[^>]*id="rich-markdown-document"[^>]*>(.*)</article>', panel, re.S)[1]
+    expected = ['foo-2', 'foo-3', 'foo-4', 'rich-markdown-document-1', 'rich-markdown-live-1']
+    for fragment, count, exact in ((published, 13, None), (static, 5, expected), (edited, 5, expected)):
+        report = blueprobe.references.observe(fragment)
+        assert report['complete'] and not report['counts'].get('duplicate_id', 0), report
+        assert not report['counts'].get('invalid_id', 0), report
+        dom = blueprobe.HtmlTree(fragment)
+        targets = [node.attributes['href'][1:] for node in dom.css('.rich-markdown-contents a')]
+        headings = [node.attributes['id'] for node in dom.css('[id]') if node.tag in {'h1', 'h2', 'h3', 'h4', 'h5', 'h6'}]
+        assert len(targets) == count and targets == headings
+        if exact is not None:
+            assert targets == exact
+    # Negative control: a duplicate is detected by BlueProbe, not hidden.
+    negative = blueprobe.references.observe(edited + '<p id="foo-2">duplicate</p>')
+    assert negative['counts'].get('duplicate_id') == 1
 
 
 def test_rich_markdown_contents_do_not_change_what_is_kept(monkeypatch):

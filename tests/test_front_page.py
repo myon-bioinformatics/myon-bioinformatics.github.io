@@ -461,7 +461,9 @@ def test_rich_markdown_contents_bring_each_heading_of_the_build_into_view(page, 
     assert len(targets) == 13 and all(targets) and len(set(targets)) == 13
     headings = page.locator("#rich-markdown-document :is(h1, h2, h3)[id]").evaluate_all(
         "headings => headings.map(heading => heading.id)")
-    assert headings == targets                                      # every target is the id of a heading of the document, in order
+    assert headings == targets
+    assert page.evaluate("""targets => targets.every(id =>
+      [...document.querySelectorAll('[id]')].filter(node => node.id === id).length === 1)""", targets)
     for index, target in enumerate(targets):
         links.nth(index).click()
         seen = _in_view(page, target)
@@ -533,8 +535,8 @@ def _resolved(page, id, frame=None):
 
 @pytest.mark.parametrize("width", (320, 1280))
 def test_rich_markdown_contents_never_land_on_an_element_that_is_not_the_heading(page, width):
-    """📑 Ren's two repros, typed: a raw ``<p id='foo'>`` before ``# Foo``, and ``# rich markdown document`` (the id of the article
-    and of the frame's wrapper). Neither heading is listed, so no link can land on the other element; a listed heading is."""
+    """The provider disambiguates headings from raw HTML and the enclosing view, including nested Markdown."""
+
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
     page.set_viewport_size({"width": width, "height": 600})
@@ -542,6 +544,7 @@ def test_rich_markdown_contents_never_land_on_an_element_that_is_not_the_heading
     page.wait_for_function("uiViews.current === 'rich-markdown' && document.querySelector('.ui-chrome[data-js]')")
     filler = "\n\n".join(f"段落{number} " + "長い本文です。" * 20 for number in range(1, 7))
     typed = (f"# 試す\n\n{filler}\n\n<p id='foo'>RAW-P</p>\n\n# Foo\n\n{filler}\n\n# rich markdown document\n\n{filler}\n\n"
+             f'<article markdown="1">\n\n## Foo\n\n{filler}\n\n</article>\n\n'
              "## 途中\n\n終わり\n")
     page.locator("#rich-markdown-source").fill(typed)
     live = page.locator("#rich-markdown-live")
@@ -550,16 +553,22 @@ def test_rich_markdown_contents_never_land_on_an_element_that_is_not_the_heading
     expect(frame.locator("h2", has_text="途中")).to_be_visible()
     contents = frame.locator("#rich-markdown-document > .rich-markdown-contents")
     contents.locator("summary").click()
-    assert contents.locator("a").evaluate_all("links => links.map(link => link.getAttribute('href'))") == ["#試す", "#途中"]
-    assert frame.locator("h1", has_text="Foo").evaluate("h => h.hasAttribute('id')") is False
-    assert frame.locator("h1", has_text="rich markdown document").evaluate("h => h.hasAttribute('id')") is False
+    expected = {"#試す": "h1", "#foo-1": "h1", "#rich-markdown-document-1": "h1", "#foo-2": "h2", "#途中": "h2"}
+    assert contents.locator("a").evaluate_all("links => links.map(link => link.getAttribute('href'))") == list(expected)
+    assert frame.locator("h1", has_text="Foo").get_attribute("id") == "foo-1"
+    assert frame.locator("h1", has_text="rich markdown document").get_attribute("id") == "rich-markdown-document-1"
+    assert frame.locator("article article h2", has_text="Foo").get_attribute("id") == "foo-2"
+    assert live.evaluate("""f => {
+      const ids = [...f.contentDocument.querySelectorAll('[id]')].map(e => e.id);
+      return ids.length === new Set(ids).size;
+    }""")
     assert _resolved(page, "foo", "#rich-markdown-live") == ["p", False]                  # the raw paragraph, not the heading
     assert _resolved(page, "rich-markdown-document", "#rich-markdown-live") == ["article", False]   # the frame's wrapper
-    for href in ("#試す", "#途中"):
+    for href, tag in expected.items():
         contents.locator(f'a[href="{href}"]').click()
         seen = _in_view(page, href[1:], "#rich-markdown-live")
         assert -1 <= seen["top"] < seen["bottom"] <= seen["height"] and seen["onTop"], (href, seen)
-        assert _resolved(page, href[1:], "#rich-markdown-live") == [href == "#試す" and "h1" or "h2", True]
+        assert _resolved(page, href[1:], "#rich-markdown-live") == [tag, True]
         assert seen["wide"] <= 1 and page.evaluate("location.hash") == "#rich-markdown"
     # a link in the document to an id that stands before it (the frame's wrapper, the raw paragraph): nothing moves
     frame.locator("#rich-markdown-document").evaluate("""article => article.insertAdjacentHTML('beforeend',
