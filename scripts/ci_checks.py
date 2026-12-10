@@ -204,7 +204,8 @@ def _capture_site_screenshots(url: str, desktop: str, mobile: str) -> None:
 
 
 def _cmd_capture_stagehand_screenshots(_args: argparse.Namespace) -> int:
-    btk = _cli_args.load_vendored("portfolio_ci_btk", ROOT / ".test-deps/btk-server/btk.py")
+    import btk
+
     with btk.serve_static(ROOT / ".generated-site", port=8000) as origin:
         url = origin + "/index.html"
         _wait_for_site(url)
