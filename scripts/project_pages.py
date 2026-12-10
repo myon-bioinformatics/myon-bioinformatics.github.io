@@ -302,7 +302,7 @@ def render_front(root: Path = ROOT, samples=frozenset()) -> dict[str, bytes]:
     It is not in the lock: api/repos.json is refreshed by a workflow, and the page must follow it without a lock refresh."""
     import pysaiyanweboo as ui
     front = _front_module()
-    page = add_site_chrome(front.document(root, samples=samples), 'index.html', {**front.LINKS, **chat_tool()}, title='MYON', home=False, samples=samples)
+    page = add_site_chrome(front.document(root, samples=samples), 'index.html', {**front.LINKS, **chat_tool('front-chat')}, title='MYON', home=False, samples=samples)
     return {'index.html': ui.stamp_page_size(chat_script(ui, page, 'index.html')).encode('utf-8')}   # 💬 the same chat as the screen's, from the root
 
 
@@ -1701,14 +1701,14 @@ def chat_document(ui) -> str:
     return ui.add_part(page, {'css': report['css'], 'js': report['js']})
 
 
-def chat_tool() -> dict:
+def chat_tool(chat_id: str = 'tools-chat') -> dict:
     """💬 The chat among the screen's emoji (``add_site_chrome``'s ``tools``): PySaiyanWeBoo's chrome holds the conversation, and it stays
     open beside whichever tool is in view. Three chips: what it answers, 📍 what the tool beside it is, and 🤖 asking in plain words;
-    📇 the index sends the rest. 💾 ``keep``: the conversation is kept in this browser and comes back on a reload, under ``ui-chat:tools-chat``
-    (the chrome's id and ``-chat``: both pages carry the site's one chrome, so they share it); an answer comes back as its text."""
+    📇 the index sends the rest. 💾 ``keep``: the conversation is kept in this browser under ``ui-chat:<chat_id>`` and comes back on a reload.
+    The header id is site-wide; only the chat id differs. An answer comes back as its text."""
     commands = _chat().COMMANDS
     return {'💬': {'label': '横断チャット', 'label_en': 'Chat', 'slot': 'side', 'chat': {
-        'placeholder': '/help · /flow a > b · onto', 'ready': False, 'status': '💤 🐍 開くと Python（Pyodide）を読み込む', 'keep': True,
+        'placeholder': '/help · /flow a > b · onto', 'ready': False, 'status': '💤 🐍 開くと Python（Pyodide）を読み込む', 'keep': True, 'chat_id': chat_id,
         'chips': [(f'{commands[name][0]} /{name}', commands[name][3][0]) for name in ('help', 'here', 'ask')]}}}
 
 

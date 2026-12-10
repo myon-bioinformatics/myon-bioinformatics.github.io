@@ -162,7 +162,7 @@ def test_the_restore_spell_of_both_pages_carries_this_sites_settings_and_nothing
     adventures = re.findall(r'<section class="ui-world ui-world-map" id="([a-z-]+)" data-ui-world="map"[^>]*\sdata-rpg[\s>]', screen)
     assert adventures and {f"ui-world-rpg:{area}" for area in adventures} <= set(spell["keys"])   # 🧙 each adventure too
     assert {"pswb-theme", "pswb-labels", "ui-chrome:tools-chrome", "site:view-mode", "portfolio-world:favorites/1"} <= set(spell["keys"])
-    assert not any(key.startswith("portfolio/chat/") for key in spell["keys"])
+    assert not any(key.startswith(("portfolio/chat/", "ui-chat:")) for key in spell["keys"])
 
 
 def test_portal_exposes_expected_pages():
@@ -942,7 +942,7 @@ def test_chat_in_chromium_is_shared_by_the_front_page_header():
     from btk import serve_static
 
     front = (SITE / 'index.html').read_text(encoding='utf-8')
-    assert front.count('data-menu="chat"') == 1 and '<section class="ui-chat" id="tools-chat" data-ui-chat' in front
+    assert front.count('data-menu="chat"') == 1 and '<section class="ui-chat" id="front-chat" data-ui-chat' in front
     assert json.loads(re.search(r'id="chat-config">(.*?)</script>', front).group(1)) == {
         'runtime': CHAT.RUNTIME, 'index': 'media/chat/index.json', 'base': 'media/chat/', 'sources': PAGES.CHAT_SOURCES,
         'nli': PAGES.ASSET_BASE + 'js/nli-judge.js'}
@@ -980,25 +980,27 @@ def test_chat_in_chromium_is_shared_by_the_front_page_header():
                 browser.close()
 
 
-def test_the_header_chat_keeps_its_conversation_under_the_chromes_id_on_both_pages():
-    """💾 The chat is PySaiyanWeBoo's chrome chat with ``keep``: the screen's and the front page's header both hold ``chat_html(keep=True)``,
-    and a chat is kept under ``ui-chat:<chrome id>-chat``. Both pages carry the site's one chrome (id ``tools``, whose ⭐ and 🌐 they share),
-    so one conversation goes with the reader from page to page."""
-    spec = PAGES.chat_tool()['💬']['chat']
-    assert spec['keep'] is True and {'placeholder', 'ready', 'status', 'chips'} <= set(spec)
-    for name, page in (('front', (SITE / 'index.html').read_text(encoding='utf-8')), ('screen', (SITE / PAGES.SHELL_PAGE).read_text(encoding='utf-8'))):
-        assert page.count('<section class="ui-chat"') == 1 and page.count(' data-chat-keep>') == 1, name
-        assert re.search(r'<section class="ui-chat" id="tools-chat" data-ui-chat [^>]*data-chat-keep>', page), name
-        assert page.count('<div class="ui-chrome ui-world-head" id="tools-chrome"') == 1 and 'data-chat-export="json"' in page and 'data-chat-export="md"' in page, name
-        assert 'data-chat-forget' in page and 'keeper("ui-chat:"+box.id)' in page, name
+def test_header_chat_identity_is_page_specific_but_chrome_is_shared():
+    """Distinct chat identities on the same origin; intentional sharing is limited to the header preferences."""
+    assert PAGES.chat_tool()['💬']['chat']['chat_id'] == 'tools-chat'
+    for path, chat_id in (('index.html', 'front-chat'), (PAGES.SHELL_PAGE, 'tools-chat')):
+        spec = PAGES.chat_tool(chat_id)['💬']['chat']
+        assert spec['keep'] is True and spec['chat_id'] == chat_id
+        page = (SITE / path).read_text(encoding='utf-8')
+        assert page.count('<section class="ui-chat"') == 1 and page.count(' data-chat-keep>') == 1, path
+        assert re.search(fr'<section class="ui-chat" id="{chat_id}" data-ui-chat [^>]*data-chat-keep>', page), path
+        assert page.count('<div class="ui-chrome ui-world-head" id="tools-chrome"') == 1
+        assert f'id="{chat_id}-sheet" aria-labelledby="{chat_id}-sheet-title"' in page
+        assert 'data-chat-export="json"' in page and 'data-chat-export="md"' in page
+        assert 'data-chat-forget' in page and 'keeper("ui-chat:"+box.id)' in page
 
 
 @pytest.mark.parametrize('name, viewport, touch', [('mobile-390x844', {'width': 390, 'height': 844}, True),
                                                    ('desktop-1440x900', {'width': 1440, 'height': 900}, False)])
-def test_chat_in_chromium_keeps_the_conversation_across_reloads_and_pages(name, viewport, touch):
+def test_chat_in_chromium_keeps_conversations_isolated_across_pages(name, viewport, touch):
     """💾 The header chat's conversation comes back on a reload, while 🐍 is still loading (on the screen) or has not started (on the front
     page: 💤, ➤ off); an answer comes back as the plain text it showed (a table is not kept as one); ↓ JSON and ↓ Markdown download it;
-    the front page and the screen share it (one chrome id, so one key) and 🗑️ twice forgets it for both; nothing spills sideways."""
+    the front and screen have separate histories while ⭐ and 🌐 stay shared. 🗑️ forgets only the active history."""
     sync_api = pytest.importorskip('playwright.sync_api')
     import pysaiyanweboo as ui
     from btk import serve_static
@@ -1067,23 +1069,31 @@ def test_chat_in_chromium_keeps_the_conversation_across_reloads_and_pages(name, 
                     expect(body).to_be_visible()
                 assert page.locator(chat + ' .ui-chat-log table').count() == 0 and send.is_disabled()
                 no_overflow()
-                # the front page: 🐍 has not started (💤, ➤ off) and the same conversation is there; a message said there is kept for the screen too
+                # Change the shared settings, then open a different chat on the same origin.
+                page.evaluate("localStorage.setItem('ui-chrome:tools-chrome', JSON.stringify({lang:'en',fav:[{href:'/saved/',label:'Saved'}]}))")
+                shared = page.evaluate("localStorage.getItem('ui-chrome:tools-chrome')")
                 held.clear()
                 open_page('index.html', 'hold')
-                assert line.text_content().startswith('💤') and send.is_disabled() and held == []    # idle: nothing starts here
-                expect(page.locator(chat + ' .ui-chat-msg[data-chat-at]')).to_have_count(2)    # restored before it is opened
-                mode['python'] = 'ready'                                                      # a hand on 💬: 🐍 starts, and comes up
+                expect(page.locator('[data-ui-chrome]')).to_have_attribute('lang', 'en')
+                assert line.text_content().startswith('💤') and send.is_disabled() and held == []
+                expect(bodies).to_have_count(0)
+                mode['python'] = 'ready'
                 open_chat()
                 page.wait_for_function("document.documentElement.dataset.chatReady === 'true'")
-                expect(bodies).to_have_text(['こんにちは', '答え: こんにちは'])
                 say('まえのページ')
-                expect(bodies).to_have_text(['こんにちは', '答え: こんにちは', 'まえのページ', '答え: まえのページ'])
-                assert page.evaluate(kept) == ['ui-chat:tools-chat']
+                expect(bodies).to_have_text(['まえのページ', '答え: まえのページ'])
+                assert sorted(page.evaluate(kept)) == ['ui-chat:front-chat', 'ui-chat:tools-chat']
+                assert saved() == first
+                front_saved = page.evaluate("localStorage.getItem('ui-chat:front-chat')")
                 no_overflow()
+                open_page('index.html', 'hold')
+                open_chat()
+                expect(bodies).to_have_text(['まえのページ', '答え: まえのページ'])
                 open_page('tools/', 'hold')
                 open_chat()
-                expect(bodies).to_have_text(['こんにちは', '答え: こんにちは', 'まえのページ', '答え: まえのページ'])
+                expect(bodies).to_have_text(['こんにちは', '答え: こんにちは'])
                 messages = saved()['messages']
+                assert messages == first['messages']
                 # ↓ JSON and ↓ Markdown download what is kept
                 expect(page.locator(chat + ' [data-chat-io]')).to_be_visible()
                 with page.expect_download() as caught:
@@ -1095,15 +1105,22 @@ def test_chat_in_chromium_keeps_the_conversation_across_reloads_and_pages(name, 
                     press(chat + ' [data-chat-export=md]')
                 assert caught.value.suggested_filename == 'tools-chat.md'
                 assert Path(caught.value.path()).read_text(encoding='utf-8') == ui.chat_markdown(messages, title='tools-chat')
-                # 🗑️ twice forgets it, on both pages
+                # 🗑️ twice forgets only the Tools conversation
                 press(chat + ' [data-chat-forget]')
                 expect(page.locator(chat + ' [data-chat-forget]')).to_have_text('🗑️?')
-                assert len(messages) == 4 and page.evaluate(kept) == ['ui-chat:tools-chat']
+                assert len(messages) == 2 and sorted(page.evaluate(kept)) == ['ui-chat:front-chat', 'ui-chat:tools-chat']
                 press(chat + ' [data-chat-forget]')
-                assert bodies.count() == 0 and page.evaluate(kept) == []
+                assert bodies.count() == 0 and page.evaluate(kept) == ['ui-chat:front-chat']
+                assert page.evaluate("localStorage.getItem('ui-chat:front-chat')") == front_saved
+                assert page.evaluate("localStorage.getItem('ui-chrome:tools-chrome')") == shared
                 open_page('index.html', 'hold')
                 open_chat()
+                expect(bodies).to_have_text(['まえのページ', '答え: まえのページ'])
+                expect(page.locator('[data-ui-chrome]')).to_have_attribute('lang', 'en')
+                press(chat + ' [data-chat-forget]')
+                press(chat + ' [data-chat-forget]')
                 assert bodies.count() == 0 and page.evaluate(kept) == []
+                assert page.evaluate("localStorage.getItem('ui-chrome:tools-chrome')") == shared
                 no_overflow()
                 assert errors == [], errors
             finally:
