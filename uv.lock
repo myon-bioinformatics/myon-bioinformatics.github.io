@@ -49,7 +49,7 @@ wheels = [
 [[package]]
 name = "browsertestkit"
 version = "0.1.0"
-source = { git = "https://github.com/myon-bioinformatics/BrowserTestKit?branch=main#1af2a9bb099f07c71e02d6865feb8d7a40283198" }
+source = { git = "https://github.com/myon-bioinformatics/BrowserTestKit?branch=main#50598fee05c64d74ebb8fed6f8f48d6a776b59ba" }
 
 [[package]]
 name = "certifi"
