@@ -1559,14 +1559,12 @@ document.addEventListener("click", async event => {
   let payload;
   try {
     const input = panel.querySelector('[data-report-input]').value.trim();
-    const report = globalThis.pswbReport.reportRead(input, null, false);
-    if (report.convert_error || !report.total || report.failures.length !== report.counts.failed + report.counts.error)
-      throw new Error('Incomplete test report');
+    const report = globalThis.pswbReport.junitReport(input, false);
     const short = value => Array.from(String(value ?? '').replace(/[\x00-\x1f\x7f]/g, ' ')).slice(0, 120).join('');
     payload = {counts: report.counts, failures: report.failures.slice(0, 100)
       .map(row => [short(row.class), short(row.name), row.kind]), failure_count: report.failures.length};
   } catch {
-    note.textContent = '有効なJUnit XMLまたは完了したFlutter JSONLを貼り付けてください。共有していません。';
+    note.textContent = '有効なJUnit XMLを貼り付けてください。共有していません。';
     return;
   }
   button.disabled = true;
@@ -1693,7 +1691,7 @@ def chat_document(ui) -> str:
             '集計と先頭100件の失敗名のみ。原文は共有しません。</p>')
     report_html = report['html'].replace(copy, copy + share, 1).replace(status, note + status, 1)
     body = ('<p><a class="ui-button" href="#tools-chat">💬 チャットを開く</a>（ヘッダーの 💬。どの道具の横でも開いたまま使える）</p>'
-            '<details data-chat-report><summary>🧾 テスト結果を取り込む（JUnit XML / Flutter JSONL）</summary>'
+            '<details data-chat-report><summary>🧾 テスト結果を取り込む（JUnit XML）</summary>'
             + report_html + '</details>'
             '<noscript><p>⏸ このチャットは JavaScript と Pyodide で動く。📇 索引のコマンドは scripts/chat.py でも試せる。</p></noscript>')
     slot = f'<p>{_CHAT_SLOT}</p>'
