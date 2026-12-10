@@ -430,6 +430,148 @@ def test_spring_launch_figures_keep_native_labels_and_local_scroll(page, site, s
     section.screenshot(path=str(evidence / f"spring-launch-{width}-{theme}.png"))
 
 
+def _in_view(page, id, frame=None):
+    """Where the heading ``id`` stands in the page's own viewport, and whether it is what is on top there (nothing covers it)."""
+    return page.evaluate("""([id, frame]) => {
+      const host = frame ? document.querySelector(frame) : null, scope = host ? host.contentDocument : document;
+      const element = scope.getElementById(id), shift = host ? host.getBoundingClientRect() : {left: 0, top: 0};
+      const box = element.getBoundingClientRect(), top = box.top + shift.top, left = box.left + shift.left;
+      const hit = document.elementFromPoint(left + Math.min(box.width, 8) / 2, top + Math.min(box.height, 8) / 2);
+      return {top, bottom: top + box.height, height: innerHeight,
+              onTop: host ? hit === host : element.contains(hit), hash: location.hash, wide: document.documentElement.scrollWidth - innerWidth,
+              motion: [getComputedStyle(document.documentElement).scrollBehavior, getComputedStyle(element).transitionDuration,
+                       getComputedStyle(element).animationName]};
+    }""", [id, frame])
+
+
+@pytest.mark.parametrize("width", (320, 1280))
+def test_rich_markdown_contents_bring_each_heading_of_the_build_into_view(page, width):
+    """📑 The static 目次 above the build's document: each entry scrolls its heading into view without leaving the view."""
+    errors = []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    page.set_viewport_size({"width": width, "height": 600})
+    page.goto("/tools/#rich-markdown")
+    page.wait_for_function("uiViews.current === 'rich-markdown' && document.querySelector('.ui-chrome[data-js]')")
+    contents = page.locator("#rich-markdown-document > .rich-markdown-contents")
+    expect(contents).to_have_count(1)
+    assert contents.evaluate("details => [details.open, details.querySelector('summary').textContent]") == [False, "📑 目次"]
+    contents.locator("summary").click()
+    links = contents.locator("a")
+    targets = [href[1:] for href in links.evaluate_all("links => links.map(link => link.getAttribute('href'))")]
+    assert len(targets) == 13 and all(targets) and len(set(targets)) == 13
+    headings = page.locator("#rich-markdown-document :is(h1, h2, h3)[id]").evaluate_all(
+        "headings => headings.map(heading => heading.id)")
+    assert headings == targets                                      # every target is the id of a heading of the document, in order
+    for index, target in enumerate(targets):
+        links.nth(index).click()
+        seen = _in_view(page, target)
+        assert -1 <= seen["top"] < seen["bottom"] <= seen["height"] and seen["onTop"], (target, seen)
+        assert seen["hash"] == "#rich-markdown" and seen["wide"] <= 1 and seen["motion"] == ["auto", "0s", "none"], (target, seen)
+    page.evaluate("""document.getElementById('rich-markdown-document').insertAdjacentHTML('beforeend',
+      '<p><a id="empty-link" href="#">空</a> <a id="lost-link" href="#none">なし</a></p>')""")
+    for probe in ("empty-link", "lost-link"):                      # a link to nothing goes nowhere and breaks nothing
+        page.locator("#" + probe).click()
+        assert page.evaluate("location.hash") == "#rich-markdown"
+    assert not errors
+
+
+@pytest.mark.parametrize("width", (320, 1280))
+def test_rich_markdown_contents_of_typed_text_scroll_inside_the_frame_only(page, width, tmp_path):
+    """📑 ✍️ Typed text is drawn in the frame with its own 目次: only same-document links work there, the headings with no id
+    are left out, a document with raw HTML still has one, and what 💾 keeps is the Markdown typed."""
+    errors = []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    page.set_viewport_size({"width": width, "height": 600})
+    page.goto("/tools/#rich-markdown")
+    page.wait_for_function("uiViews.current === 'rich-markdown' && document.querySelector('.ui-chrome[data-js]')")
+    filler = "\n\n".join(f"段落{number} " + "長い本文です。" * 20 for number in range(1, 9))
+    typed = (f"# 試す\n\n{filler}\n\n## 途中\n\n{filler}\n\n# !!!\n\n# !!!\n\n## 😀\n\n"
+             f'<div id="trap" onclick="parent.trapped = 1">raw</div>\n\n### 終わり\n\n{filler}\n\n'
+             "[何もしない](#) [どこにも](#none) [外へ](https://example.com/)\n")
+    box, live = page.locator("#rich-markdown-source"), page.locator("#rich-markdown-live")
+    box.fill(typed)
+    expect(live).to_be_visible(timeout=180000)                     # 🐍 the room starts on the first keystroke
+    frame = page.frame_locator("#rich-markdown-live")
+    expect(frame.locator("h3", has_text="終わり")).to_be_visible()
+    contents = frame.locator("#rich-markdown-document > .rich-markdown-contents")
+    expect(contents).to_have_count(1)
+    expect(page.locator("#rich-markdown-document")).to_be_hidden()   # the build's own 目次 goes with the build's document
+    contents.locator("summary").click()
+    hrefs = contents.locator("a").evaluate_all("links => links.map(link => link.getAttribute('href'))")
+    assert hrefs == ["#試す", "#途中", "#終わり"]                    # not # !!!, its -1, nor 😀: no empty, repeated or missing target
+    for href in hrefs:
+        contents.locator(f'a[href="{href}"]').click()
+        seen = _in_view(page, href[1:], "#rich-markdown-live")
+        assert -1 <= seen["top"] < seen["bottom"] <= seen["height"] and seen["onTop"], (href, seen)
+        assert seen["hash"] == "#rich-markdown" and seen["wide"] <= 1 and seen["motion"][1:] == ["0s", "none"], (href, seen)
+        assert live.evaluate("f => f.contentDocument.location.href") == "about:srcdoc"
+    page.evaluate("window.scrollTo(0, 0)")
+    before = page.evaluate("[scrollX, scrollY]")
+    for label in ("何もしない", "どこにも"):                                # # alone and an id that is not there: no navigation and no scroll
+        frame.locator("a", has_text=label).dispatch_event("click")      # (a real click would scroll the link into view itself)
+        assert live.evaluate("f => f.contentDocument.location.href") == "about:srcdoc" and page.evaluate("location.hash") == "#rich-markdown"
+    assert page.evaluate("[window.trapped === undefined, [scrollX, scrollY]]") == [True, before]
+    page.context.route("https://example.com/**", lambda route: route.fulfill(status=200, content_type="text/html", body="<title>outside</title>"))
+    with page.context.expect_page() as outside:                    # an outside link still leaves in a tab of its own
+        frame.locator("a", has_text="外へ").click()
+    assert outside.value.url == "https://example.com/"
+    outside.value.close()
+    page.click('.ui-chrome [data-menu="save"] > summary')
+    with page.expect_download(timeout=60000) as download:
+        page.click('.ui-chrome [data-menu="save"] [data-chrome-action="markdown"]:visible')
+    assert download.value.suggested_filename == "試す.md" and Path(download.value.path()).read_text(encoding="utf-8") == typed
+    assert not errors
+
+
+def _resolved(page, id, frame=None):
+    """What ``getElementById`` finds first for ``id`` in the page, or in the frame: its tag, and whether it is a heading."""
+    return page.evaluate("""([id, frame]) => {
+      const scope = frame ? document.querySelector(frame).contentDocument : document, element = scope.getElementById(id);
+      return element && [element.localName, /^h[1-6]$/.test(element.localName)];
+    }""", [id, frame])
+
+
+@pytest.mark.parametrize("width", (320, 1280))
+def test_rich_markdown_contents_never_land_on_an_element_that_is_not_the_heading(page, width):
+    """📑 Ren's two repros, typed: a raw ``<p id='foo'>`` before ``# Foo``, and ``# rich markdown document`` (the id of the article
+    and of the frame's wrapper). Neither heading is listed, so no link can land on the other element; a listed heading is."""
+    errors = []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    page.set_viewport_size({"width": width, "height": 600})
+    page.goto("/tools/#rich-markdown")
+    page.wait_for_function("uiViews.current === 'rich-markdown' && document.querySelector('.ui-chrome[data-js]')")
+    filler = "\n\n".join(f"段落{number} " + "長い本文です。" * 20 for number in range(1, 7))
+    typed = (f"# 試す\n\n{filler}\n\n<p id='foo'>RAW-P</p>\n\n# Foo\n\n{filler}\n\n# rich markdown document\n\n{filler}\n\n"
+             "## 途中\n\n終わり\n")
+    page.locator("#rich-markdown-source").fill(typed)
+    live = page.locator("#rich-markdown-live")
+    expect(live).to_be_visible(timeout=180000)
+    frame = page.frame_locator("#rich-markdown-live")
+    expect(frame.locator("h2", has_text="途中")).to_be_visible()
+    contents = frame.locator("#rich-markdown-document > .rich-markdown-contents")
+    contents.locator("summary").click()
+    assert contents.locator("a").evaluate_all("links => links.map(link => link.getAttribute('href'))") == ["#試す", "#途中"]
+    assert frame.locator("h1", has_text="Foo").evaluate("h => h.hasAttribute('id')") is False
+    assert frame.locator("h1", has_text="rich markdown document").evaluate("h => h.hasAttribute('id')") is False
+    assert _resolved(page, "foo", "#rich-markdown-live") == ["p", False]                  # the raw paragraph, not the heading
+    assert _resolved(page, "rich-markdown-document", "#rich-markdown-live") == ["article", False]   # the frame's wrapper
+    for href in ("#試す", "#途中"):
+        contents.locator(f'a[href="{href}"]').click()
+        seen = _in_view(page, href[1:], "#rich-markdown-live")
+        assert -1 <= seen["top"] < seen["bottom"] <= seen["height"] and seen["onTop"], (href, seen)
+        assert _resolved(page, href[1:], "#rich-markdown-live") == [href == "#試す" and "h1" or "h2", True]
+        assert seen["wide"] <= 1 and page.evaluate("location.hash") == "#rich-markdown"
+    # a link in the document to an id that stands before it (the frame's wrapper, the raw paragraph): nothing moves
+    frame.locator("#rich-markdown-document").evaluate("""article => article.insertAdjacentHTML('beforeend',
+      '<p><a id="wrapper-link" href="#rich-markdown-document">枠</a> <a id="raw-link" href="#foo">生</a></p>')""")
+    before = live.evaluate("f => [f.contentDocument.documentElement.scrollTop, f.contentDocument.body.scrollTop]")
+    for probe in ("wrapper-link", "raw-link"):
+        frame.locator("#" + probe).dispatch_event("click")
+        assert live.evaluate("f => [f.contentDocument.documentElement.scrollTop, f.contentDocument.body.scrollTop]") == before
+        assert live.evaluate("f => f.contentDocument.location.href") == "about:srcdoc"
+    assert not errors
+
+
 def test_rich_markdown_is_typed_kept_as_office_files_and_a_word_file_opens_again(page, tmp_path):
     """✍️ 💾 📂 In Chromium with a real Pyodide room (jsDelivr): what is typed is drawn again in a frame that runs nothing (the
     build's figures, math and cards with it); the header's 💾 keeps the Markdown itself and Ironmate's Word, PowerPoint and Excel

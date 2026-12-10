@@ -11,7 +11,9 @@ import functools
 import html
 import importlib.util
 import json
+import re
 import sys
+from html.parser import HTMLParser
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -71,6 +73,9 @@ CSS = """
 #rich-markdown-panel summary{cursor:pointer;padding:12px 0}
 #rich-markdown-document pre{overflow:auto;max-width:100%;padding:16px}
 #rich-markdown-status{min-height:1.5em}
+#rich-markdown-document .rich-markdown-contents{margin:0 0 16px}
+#rich-markdown-document .rich-markdown-contents ul{margin:0;padding-left:1.25rem}
+#rich-markdown-document .rich-markdown-contents a{display:inline-block;padding:10px 0}
 """
 
 SCRIPT = r"""
@@ -79,6 +84,14 @@ import { pythonRoom } from './vendor/pswb/js/async-task.js';
 const at = name => document.getElementById('rich-markdown-' + name), cfg = JSON.parse(at('config').textContent);
 const box = at('source'), article = at('document'), frame = at('live'), say = text => { at('status').textContent = text; };
 const failure = error => '⚠️ ' + String(error?.message ?? error).trim().split('\n').pop();
+// 📑 A link to a heading of the document scrolls to it where it stands (no smooth scrolling); the page's own address stays.
+const jump = target => target?.scrollIntoView({behavior: 'instant', block: 'start'});
+article.addEventListener('click', event => { const link = event.target.closest?.('a[href^="#"]'); if (!link) return;
+  event.preventDefault(); const id = link.getAttribute('href').slice(1);
+  // The first element with the id in the page is the link's target only when it is inside the document itself.
+  const target = id && document.getElementById(id);
+  if (target && article.contains(target)) jump(target);
+});
 let statusVersion = 0, activeAction = false;
 const action = () => {
   const version = ++statusVersion;
@@ -121,7 +134,10 @@ const framed = () => framing ??= (async () => {
   live.id = article.id; page.head.append(bare); page.body.append(live);
   for (const sheet of document.querySelectorAll('link[rel~="stylesheet"],style')) bare.before(page.importNode(sheet, true));
   page.addEventListener('click', event => { const link = event.target.closest?.('a[href]'); if (!link) return;
-    event.preventDefault(); if (/^https?:/.test(link.href)) window.open(link.href, '_blank', 'noopener'); });
+    event.preventDefault(); const href = link.getAttribute('href');
+    if (href.startsWith('#')) { const id = href.slice(1), target = id && page.getElementById(id);
+      if (target && page.body.firstElementChild.contains(target)) jump(target); }   // within this document only
+    else if (/^https?:/.test(link.href)) window.open(link.href, '_blank', 'noopener'); });
   new ResizeObserver(() => { frame.style.height = Math.ceil(page.body.getBoundingClientRect().height) + 'px'; }).observe(page.body);
   article.hidden = true; frame.hidden = false;
   return page;
@@ -233,6 +249,101 @@ def _drawn():
     return json.loads(Path(__file__).with_name("rich_markdown_drawn.json").read_text(encoding="utf-8"))
 
 
+# 📑 Ids that stand before the document on the published page, so an element with one of them comes before any heading in
+# document order and ``getElementById`` would find it first: the header (``tools-chrome``), the 💬 chat sheet, 🏠, the view's
+# section (``rich-markdown``), the panel and its inputs. The article itself (``rich-markdown-document``) is one of them, and the
+# live frame's wrapper takes the same id (``live.id = article.id``), before the document it holds. Ids after the document
+# (the frame, the HTML conversion, the configs) come later, so a heading with such an id is found first.
+# A click on a link whose first element with that id is outside the document does nothing (SCRIPT), on the page and in the frame.
+AROUND = frozenset({
+    "tools-chrome", "tools-chat-sheet", "tools-chat-sheet-title", "tools-chat", "tools-chat-log", "tools-chat-input", "home",
+    "rich-markdown", "rich-markdown-panel", "rich-markdown-workspace", "rich-markdown-source", "rich-markdown-file",
+    "rich-markdown-file-data", "rich-markdown-file-code", "rich-markdown-copy", "rich-markdown-preview", "rich-markdown-status",
+    "rich-markdown-document",
+})
+
+
+_HEADING = re.compile(r'<h([1-6])(?: id="([^"]*)")?>(.*?)</h\1>', re.S)
+
+
+class _Markup(HTMLParser):
+    """Reads a piece of HTML the way a browser does (entities decoded, any quoting): the words, and every id an element carries."""
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.parts, self.ids = [], []
+
+    def handle_data(self, data):
+        self.parts.append(data)
+
+    def handle_starttag(self, tag, attrs):
+        self.ids.extend(value for name, value in attrs if name == "id" and value is not None)
+
+    handle_startendtag = handle_starttag
+
+
+def _read(markup):
+    reader = _Markup()
+    reader.feed(markup)
+    reader.close()
+    return reader
+
+
+def _words(inner):
+    """The words of a piece of HTML, as a table-of-contents label (no tag, so no link inside a link)."""
+    return " ".join("".join(_read(inner).parts).split())
+
+
+def _contents(entries):
+    """📑 ``(level, id, label)`` entries as one closed ``<details>``: nested lists by heading level, every link a ``#id``."""
+    out, levels = [], []                  # the level of the item now open in each list, outermost first
+    for level, ident, label in entries:
+        if not levels or level > levels[-1]:
+            out.append("<ul>")
+            levels.append(level)
+        else:                             # as the Markdown library's own table of contents: a skipped level shares its list
+            while len(levels) > 1 and levels[-2] >= level:
+                out.append("</li></ul>")
+                levels.pop()
+            out.append("</li>")
+            levels[-1] = level
+        out.append(f'<li><a href="#{html.escape(ident)}">{html.escape(label)}</a>')
+    out.extend("</li></ul>" for _ in levels)
+    return ('<details class="rich-markdown-contents"><summary>📑 目次</summary><nav aria-label="目次">'
+            + "".join(out) + "</nav></details>")
+
+
+def with_contents(text, shown):
+    """📑 ``shown`` (``text`` drawn as the page shows it, raw HTML on) with a static 目次 above it and an ``id`` on each heading it lists.
+
+    The ids are the Markdown library's own: ``markdown_to_html(heading_ids=True)``. That mode refuses raw HTML (``ValueError``)
+    and the page's document needs raw HTML, so the two are never combined: ``text`` is drawn once more without raw HTML, only
+    for its headings, and each heading of ``shown`` takes the id of the same heading there. The two must agree heading for
+    heading (level and content), else ``shown`` comes back as it is with no 目次: a heading is never given an id it does not own.
+    A heading with no letter or number (``# !!!``, ``# 😀``) has an empty slug, or a ``-1`` counted from it: it is left out of
+    the list and gets no id. Nor is an id listed that something in ``shown`` already carries (read by ``html.parser``, so ``id='foo'``, ``id=foo``,
+    ``id = "foo"`` and ``id="fo&#111;"`` all count), or that stands around the document (``AROUND``)."""
+    import markdown as md
+
+    shown_headings = list(_HEADING.finditer(shown))
+    anchors = _HEADING.findall(md.markdown_to_html(text, heading_ids=True))
+    if [(found[1], found[3]) for found in shown_headings] != [(level, inner) for level, _, inner in anchors]:
+        return shown
+    taken = set(_read(shown).ids) | AROUND
+    out, entries, last = [], [], 0
+    for found, (level, ident, inner) in zip(shown_headings, anchors):
+        out.append(shown[last:found.start()])
+        last = found.end()
+        label = _words(inner)
+        if ident and md.slugify(label) and ident not in taken:
+            entries.append((int(level), ident, label))
+            out.append(f'<h{level} id="{html.escape(ident)}">{inner}</h{level}>')
+        else:
+            out.append(found.group())
+    out.append(shown[last:])
+    return _contents(entries) + "".join(out) if entries else shown
+
+
 def preview(text, languages=()):
     """✍️ In the room: the Markdown as HTML. A fence the build drew (🎨 Shiki's colors, 🧮 Temml's math, a figure) is shown as
     it drew it while that fence is as it was; another is drawn by what the room has (ascii_artist, DRAgoWing, PySaiyanWeBoo's
@@ -259,9 +370,9 @@ def preview(text, languages=()):
             except Exception:  # half typed or refused: retain the source, not an executable fragment
                 return md.markdown_to_html(md.code_block(body, language))
         return draw
-    return md.markdown_to_html(text, raw_html=True, fence_renderers={
+    return with_contents(text, md.markdown_to_html(text, raw_html=True, fence_renderers={
         language: owner(language) for language in {key.partition("\n")[0] for key in drawn} | set(live) | deferred
-    })
+    }))
 
 
 def opened_text(name, text):
@@ -426,7 +537,7 @@ def panel(ui):
     source = (ROOT / SOURCE).read_text(encoding="utf-8")
     build_time = summoned()
     drawn = {}
-    fragment = render_fragment(source, build_time=build_time, raw_html=True, drawn=drawn)
+    fragment = with_contents(source, render_fragment(source, build_time=build_time, raw_html=True, drawn=drawn))
     providers = md.markdown_to_html(
         '<details markdown="1">\n<summary>この文書を描く部品</summary>\n\n'
         + md.bullet_list(
