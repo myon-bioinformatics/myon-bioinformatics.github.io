@@ -383,13 +383,14 @@ def test_one_card_places_a_tool_everywhere(monkeypatch):
     monkeypatch.setitem(vars(PAGES), 'trial_record', lambda output: ['🧪 recorded'])
     monkeypatch.setitem(vars(PAGES), 'trial_late', lambda ui, output: page(f'📼 {output}'))
     monkeypatch.setitem(vars(PAGES), 'broken_record', lambda output: 1 / 0)
+    monkeypatch.setattr(PAGES, 'record_guide_demos', lambda output: ['🎞 demos'])
     monkeypatch.setattr(PAGES, 'record_tools', lambda output: ['🧰 built'])
     cards = [{'title': '🧪 試し', 'id': 'trial', 'text': '一枚で置かれる。', 'links': [('開く →', './tools/#trial')], 'make': 'trial_panel', 'record': 'trial_record'},
              {'title': '📼 記録から', 'id': 'late', 'text': '記録から作る。', 'links': [('開く →', './tools/#late')], 'make': 'trial_late', 'record': 'broken_record'}]
     monkeypatch.setattr(PAGES._front_module(), 'PORTAL', cards)
     assert PAGES.card_parts(ui) == {'tools/#trial': page('🧪').encode(), 'tools/trial/data.json': b'{}'}       # 🔒 hash-locked
     assert PAGES.card_parts(ui, Path('out'), recorded=True) == {'tools/#late': page('📼 out').encode()}      # 📼 made at build
-    assert PAGES.record(Path('out')) == ['🧪 recorded', '⏸ broken_record: ZeroDivisionError', '🧰 built']
+    assert PAGES.record(Path('out')) == ['🎞 demos', '🧪 recorded', '⏸ broken_record: ZeroDivisionError', '🧰 built']
     assert [place['href'] for place in PAGES.tools_places()] == ['../tools/#trial', '../tools/#late']       # 🚪
     assert '| 🧪 試し | 一枚で置かれる。 | このサイト | — | [開く](https://myon-bioinformatics.github.io/tools/#trial) |' in PAGES.tools_readme()
     cards[0]['from'] = ['CanonicalCore', 'DomainTool']
