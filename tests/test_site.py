@@ -351,16 +351,11 @@ def test_tool_route_emoji_are_unique_and_round_trip_without_browser():
                     if tool.get('floor') == route] == [ui.emoji_key(label.partition(' ')[0])]
 
 
-def test_flow_lab_shows_every_ffss_scene_and_every_dragowing_figure(tmp_path):
-    """🌊 collect_flow keeps every demo FFSS lists (whose GIF was made) and every figure; render_flow puts each figure
-    with its scene and the rest after the scenes, so nothing that was made is left out."""
+def test_flow_lab_links_provider_demos_without_regenerating_them(tmp_path):
+    """The FFSS README owns demos; Portfolio retains the lab and every static figure."""
     import pysaiyanweboo as ui
     ffss, dragowing = tmp_path / "ffss", tmp_path / "dragowing"
     ffss.mkdir(); dragowing.mkdir()
-    listed = [{"id": "D01", "icon": "🏛️", "scene": "moniac-rig", "fluid": "water", "file": "D01_moniac-rig_water.gif"},
-              {"id": "D13", "icon": "🍷", "scene": "pythagorean-cup", "fluid": "poison-water", "file": "D13_pythagorean-cup_poison-water.gif"},
-              {"id": "D24", "icon": "🫀", "scene": "circulation", "fluid": "water", "file": "D24_circulation_water.gif"},
-              {"id": "D99", "icon": "🫥", "scene": "missing", "fluid": "water", "file": "D99_missing_water.gif"}]   # not written
     (ffss / "fluidfullspeedsimulation.py").write_text(
         "import sys, pathlib, json\n"
         "HUB_FLOWS = {'gold': {'icon': '🪙', 'unit': 't'}}\n"
@@ -368,12 +363,7 @@ def test_flow_lab_shows_every_ffss_scene_and_every_dragowing_figure(tmp_path):
         "a = sys.argv[1:]\n"
         "if not a: pass                                                # 🏛️ imported by name (the lab's circuits)\n"
         "elif a[0] == 'run': pathlib.Path(a[a.index('--jsonl') + 1]).write_text('{\"id\": \"%s\", \"run\": \"x\"}\\n' % a[1])\n"
-        "else:\n"
-        "    assert '--only' not in a                                   # every demo, none picked\n"
-        "    out = pathlib.Path(a[a.index('--out-dir') + 1]); out.mkdir(parents=True)\n"
-        f"    listed = {listed!r}\n"
-        "    for d in listed[:3]: (out / d['file']).write_bytes(b'GIF89a' + d['id'].encode())\n"
-        "    (out / 'demos.json').write_text(json.dumps({'schema': 'x', 'demos': listed}))\n", encoding="utf-8")
+        "else: raise AssertionError('unexpected FFSS command: ' + repr(a))\n", encoding="utf-8")
     (dragowing / "dragowing.py").write_text(
         "import sys, pathlib\n"
         "a = sys.argv[1:]\n"
@@ -393,26 +383,27 @@ def test_flow_lab_shows_every_ffss_scene_and_every_dragowing_figure(tmp_path):
     ]
     assert python["fluidlib/moniac_engine.py"] == "# moniac_engine.py\n"
     assert python["flow_lab.py"] == (ROOT / "scripts/flow_lab.py").read_text(encoding="utf-8")   # 🐍 the page runs this file
-    assert [d["id"] for d in receipt["demos"]] == ["D01", "D13", "D24"] and receipt["figures"] == ["F03_losses", "F09_blood-flow"]
-    assert (tmp_path / "site/media/flow/D13.gif").read_bytes() == b"GIF89aD13"
+    assert receipt["schema"] == "flow-lab/4" and "demos" not in receipt
+    assert receipt["figures"] == ["F03_losses", "F09_blood-flow"]
+    assert sorted(p.name for p in (tmp_path / "site/media/flow").iterdir()) == [
+        "F03_losses.svg", "F09_blood-flow.svg", "python.json", "receipt.json"]
     rendered = PAGES.render_flow(ui, tmp_path / "site")
     page = rendered["tools/#flow"].decode()                                            # 🧰 a #panel, built for tools/
-    records = rendered[PAGES.FLOW_MARKDOWN].decode()
     assert 'id="workbench"' in page and "/flow/rig.mjs" not in page and "knowledge-" not in page   # 🏛️ one lab, no JS file of its own
-    assert 'href="#records"' in page and 'href="./flow/records.md"' in page and "⏸" not in page
+    assert 'href="https://github.com/myon-bioinformatics/FluidFullSpeedSimulation/blob/' + "a" * 40 + '/README.md"' in page
+    assert '#records' not in page and 'records.md' not in page and "⏸" not in page
     config = json.loads(page.partition('data-pylab-config>')[2].partition("</script>")[0])      # 🐍 PySaiyanWeBoo's pylab desk
     assert config["module"] == "flow_lab" and "data-ui-pylab" in page and "bindPylab(root, {pythonRoom, startTask})" in page
     assert config["sources"] == "../media/flow/python.json" and config["pyodide"] == PAGES._chat().RUNTIME["pyodide"]
     assert config["renderer"] == PAGES.FLOW_RENDERER and config["renderer_options"] == PAGES.FLOW_RENDERER_OPTIONS
     assert "plotly" not in config and "window.Plotly" not in page
     assert [p["label"] for p in config["presets"]] == ["💧 水", "🪙 金", "💴 通貨", "🍜 そうめん", "🧠 概念", "🏛️ 🪙 gold"]
-    assert set(rendered) == {"tools/#flow", PAGES.FLOW_MARKDOWN}                        # 📜 one page: the records are its #records
-    archive = page[page.index('<div id="records">'):]
-    assert archive.count('loading="lazy"') == 3 + 2 and page.count("media/flow/") == 3 + 2 + 1  # every picture waits for the scroll; 🐍
-    for record in (archive, records):
-        assert record.index("D24.gif") < record.index("F09_blood-flow.svg") < record.index("ほかの図") < record.index("F03_losses.svg")
-        assert "🍷 D13 pythagorean-cup · poison-water" in record
-    assert "🎞 3 場面" in page and "2 図" in page and "FFSS aaaaaaa" in page and "/tree/" + "b" * 40 in page
+    assert set(rendered) == {"tools/#flow"}
+    assert page.count('loading="lazy" src="../media/flow/') == 2
+    for name in receipt["figures"]:
+        assert f'src="../media/flow/{name}.svg"' in page
+    assert not re.search(r'../media/flow/[^"]+\.gif', page)
+    assert "2 図" in page and "FFSS aaaaaaa" in page and "/tree/" + "b" * 40 in page
     staged = shell_panel("flow")                                                         # 🧰 a #panel of the one screen
     assert "⏸ このビルドでは記録していない" in staged and "media/flow/" not in staged
 

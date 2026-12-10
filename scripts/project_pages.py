@@ -893,13 +893,10 @@ def record_samples(output: Path, pages: dict[str, str | list[str]], *, viewport=
     return lines
 
 
-# ── 🌊 流れの実験室: every FFSS scene as it moves (FFSS's demo GIFs) and every DRAgoWing figure from the same records ──
+# ── 🌊 流れの実験室: FFSS circuits and DRAgoWing figures; FFSS owns its demo gallery ──
 FLOW = 'media/flow/'                     # recorded at deploy time (pages.yml), with receipt.json; not kept in git
 FLOW_REPOSITORIES = {'ffss': 'myon-bioinformatics/FluidFullSpeedSimulation', 'dragowing': 'myon-bioinformatics/DRAgoWing', 'onto': 'myon-bioinformatics/ONTO'}
 FLOW_EXPERIMENTS = ('E30', 'E31', 'E32')
-# 📊 which DRAgoWing figure sits with which FFSS scene; a figure not named here still shows, after the scenes
-FLOW_FIGURES = {'circulation': ('blood-flow',), 'coal-power': ('energy-coal',), 'combined-cycle': ('energy-gtcc',),
-                'heat-pump': ('balance-point',), 'hrsg-loop': ('pinch-tq',), 'startup': ('startup',), 'metal': ('rate-window',)}
 
 
 def flow_python_sources(ffss: Path, dragowing: Path) -> dict[str, str]:
@@ -955,9 +952,12 @@ def wave_python_sources(dragowing: Path, root: Path = ROOT) -> tuple[dict[str, s
 
 
 def collect_flow(output: Path, ffss: Path, dragowing: Path, commits: dict[str, str], onto: Path | None = None) -> dict:
-    """Run FFSS's experiments and every demo in ``ffss`` and DRAgoWing's figures from those same records in ``dragowing``
-    (both ``python -S``, standard library only), copy each GIF and SVG to ``output/media/flow/`` and write the receipt
-    (commits, the demos as FFSS lists them in demos.json, and the figures made) there; returns the receipt."""
+    """Record the circuits, Python sources and DRAgoWing figures needed here.
+
+    FFSS owns the complete demo GIF gallery in its README; never regenerate or
+    copy it into Portfolio. Static DRAgoWing figures remain visible until their
+    provider has a verified published gallery.
+    """
     folder = Path(output) / FLOW
     folder.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory() as tmp:
@@ -966,15 +966,7 @@ def collect_flow(output: Path, ffss: Path, dragowing: Path, commits: dict[str, s
         for experiment in FLOW_EXPERIMENTS:
             run(ffss, 'fluidfullspeedsimulation.py', 'run', experiment, '--jsonl', str(tmp / f'{experiment}.jsonl'))
         (tmp / 'records.jsonl').write_bytes(b''.join((tmp / f'{e}.jsonl').read_bytes() for e in FLOW_EXPERIMENTS))
-        run(ffss, 'fluidfullspeedsimulation.py', 'demos', '--out-dir', str(tmp / 'demos'))      # 🎞 all of them, none picked
         run(dragowing, 'dragowing.py', '--ffss', str(tmp / 'records.jsonl'), '--out', str(tmp / 'figures'))
-        listed = json.loads((tmp / 'demos' / 'demos.json').read_text(encoding='utf-8'))['demos']
-        demos = []
-        for demo in listed:
-            gif = tmp / 'demos' / demo['file']
-            if gif.is_file():
-                shutil.copyfile(gif, folder / f"{demo['id']}.gif")
-                demos.append({key: demo[key] for key in ('id', 'icon', 'scene', 'fluid')})
         figures = []
         for svg in sorted((tmp / 'figures' / 'svg').glob('F*_*.svg')):
             shutil.copyfile(svg, folder / svg.name)
@@ -994,7 +986,7 @@ def collect_flow(output: Path, ffss: Path, dragowing: Path, commits: dict[str, s
         registry = onto / 'examples/variables.ttl'       # 🎚 ONTO's registered variables as they are, then a circuit that names ε
         if registry.is_file():
             presets.append({'label': '🎚 ONTO ε の弁', 'ttl': registry.read_text(encoding='utf-8') + FLOW_EPSILON})
-    receipt = {'schema': 'flow-lab/3', 'commits': commits, 'demos': demos, 'figures': figures,
+    receipt = {'schema': 'flow-lab/4', 'commits': commits, 'figures': figures,
                'presets': presets, 'python': sorted(python)}
     (folder / 'receipt.json').write_text(json.dumps(receipt, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
     return receipt
@@ -1010,11 +1002,9 @@ def record_flow(output: Path, remote: str = 'https://github.com/', *, root: Path
         dirs[key], commits[key] = _recording_checkout(root / CHECKOUTS / 'flow' / repository.split('/')[1], repository, remote)
     receipt = collect_flow(output, dirs['ffss'], dirs['dragowing'], commits, dirs['onto'])
     return [f"🌊 FFSS @ {commits['ffss'][:7]} · 📊 DRAgoWing @ {commits['dragowing'][:7]} · 📋 ONTO @ {commits['onto'][:7]}",
-            f"🎞 {len(receipt['demos'])} 場面: " + ' '.join(f"{d['icon']}{d['id']}" for d in receipt['demos']),
             f"📊 {len(receipt['figures'])} 図: " + ' '.join(receipt['figures'])]
 
 
-FLOW_MARKDOWN = 'tools/flow/records.md'
 FLOW_PYTHON = 'python.json'           # 🐍 media/flow/: the lab's Python (flow_lab.py beside FFSS's engine and DRAgoWing), at deploy time
 FLOW_RENDERER = './vendor/plotly.min.mjs'
 FLOW_RENDERER_OPTIONS = {
@@ -1067,56 +1057,26 @@ ONTO から取り込めるのは名前付き IRI を使った FFSS 対応の Tur
 """   # 🏛️ the desk itself is PySaiyanWeBoo's pylab (component_parts in render_flow); these are the lab's own words below it
 
 
-def flow_markdown(demos: list[dict], figures: list[str]) -> str:
-    """One record of all displayed media, in FFSS order, with unmatched figures last."""
-    def label(value: str) -> str:
-        return str(value).replace('\n', ' ').replace('[', '（').replace(']', '）').replace('<', '＜').replace('>', '＞')
-
-    named = {name.split('_', 1)[-1]: name for name in figures}
-    lines = ['# 流れの実験記録']
-    used = set()
-
-    def figure(name):
-        return f'![📊 DRAgoWing {label(name)}](../../{FLOW}{name}.svg)'
-
-    for demo in demos:
-        name, scene = demo['id'], demo['scene']
-        fluid = '' if demo['fluid'] == 'water' else f" · {demo['fluid']}"
-        title = label(f"{demo['icon']} {name} {scene}{fluid}")
-        lines += [f'## {title}', f'![🌊 FFSS {label(name)}: {label(scene)}](../../{FLOW}{name}.gif)']
-        for key in FLOW_FIGURES.get(scene, ()):
-            if key in named:
-                used.add(named[key])
-                lines.append(figure(named[key]))
-    remaining = [name for name in figures if name not in used]
-    if remaining:
-        lines += ['## 📊 ほかの図', *map(figure, remaining)]
-    if not demos and not figures:
-        lines.append('⏸ このビルドでは記録していない')
-    return '\n\n'.join(lines) + '\n'
-
-
 def render_flow(ui, output: Path | None = None) -> dict[str, bytes]:
-    """Render the lab and a Markdown-derived archive from the same published flow receipt."""
-    import markdown as md_market
-
+    """Render the interactive lab and remaining static figures from its receipt."""
     path = Path(output) / FLOW / 'receipt.json' if output else None
     receipt = json.loads(path.read_text(encoding='utf-8')) if path and path.is_file() else {}
-    commits, demos, figures = receipt.get('commits', {}), receipt.get('demos', []), receipt.get('figures', [])
+    commits, figures = receipt.get('commits', {}), receipt.get('figures', [])
     link = lambda key: (f"https://github.com/{FLOW_REPOSITORIES[key]}/tree/{commits[key]}"
                         if key in commits else f"https://github.com/{FLOW_REPOSITORIES[key]}")
+    ffss_readme = f"https://github.com/{FLOW_REPOSITORIES['ffss']}/blob/{commits.get('ffss', 'main')}/README.md"
     blocks = [{'type': 'text', 'text': '💧 水・🪙 金・💴 通貨・🍜 そうめん・🧠 概念、FFSS の 🏛️ 検証済みの回路を、同じ槽と管で流します。'},
               {'type': 'text', 'text': 'FLOW_RIG_SLOT'},
-              {'type': 'kv', 'rows': [['🌊', f"FFSS {commits.get('ffss', '—')[:7]} · 🎞 {len(demos)} 場面"],
+              {'type': 'kv', 'rows': [['🌊', f"FFSS {commits.get('ffss', '—')[:7]}"],
                                       ['📊', f"DRAgoWing {commits.get('dragowing', '—')[:7]} · {len(figures)} 図"]]},
-              {'type': 'links', 'items': [{'label': '📜 実験記録を見る', 'href': '#records'},
-                                          {'label': 'Markdown原本', 'href': './' + FLOW_MARKDOWN.removeprefix('tools/')},
-                                          {'label': '🌊 FFSS', 'href': link('ffss')},
+              {'type': 'links', 'items': [{'label': '🎞 FFSS の全デモ・実験説明（README）', 'href': ffss_readme},
                                           {'label': '📊 DRAgoWing', 'href': link('dragowing')},
                                           {'label': '📋 ONTO', 'href': link('onto')}]}]
-    if not demos and not figures:
+    if not receipt.get('python'):
         blocks.append({'type': 'text', 'text': '⏸ このビルドでは記録していない'})
-    blocks.append({'type': 'section', 'title': '📜 実験記録', 'blocks': [{'type': 'text', 'text': 'FLOW_RECORDS_SLOT'}]})   # #records, one page
+    if figures:
+        blocks.append({'type': 'section', 'title': '📊 DRAgoWing の静止図', 'blocks': [
+            {'type': 'image', 'src': f'../{FLOW}{name}.svg', 'alt': f'📊 DRAgoWing {name}'} for name in figures]})
     page = ui.page_document({'schema': 'pswb-page/1', 'title': '🌊 流れの実験室', 'blocks': blocks}, module_base=shipped_modules())
     slot = '<p>FLOW_RIG_SLOT</p>'
     if page.count(slot) != 1:
@@ -1134,15 +1094,10 @@ def render_flow(ui, output: Path | None = None) -> dict[str, bytes]:
            f'{desk["html"]}{FLOW_NOTES}</section>' + ui.module_script(desk['js']))
     page = page.replace(slot, lab, 1).replace('</head>', f'<style>{desk["css"]}</style></head>', 1)
 
-    records = flow_markdown(demos, figures)   # 📜 the same page, below the rig: its pictures load only when scrolled to
-    slot = '<p>FLOW_RECORDS_SLOT</p>'
-    if page.count(slot) != 1:
-        raise ValueError('flow records placeholder missing')
-    archive = md_market.markdown_to_html(records).replace('<img src="../../media/flow/', '<img loading="lazy" src="../media/flow/')   # 📜 from tools/
-    page = page.replace(slot, f'<div id="records">{archive}</div>', 1)
-    page = page.replace('</head>', '<style>#records img{max-width:100%;height:auto}</style></head>', 1)
-    return {'tools/#flow': page.encode('utf-8'),   # 🧰 a #panel of the one screen (render_shell), built for tools/
-            FLOW_MARKDOWN: records.encode('utf-8')}
+    if figures:
+        page = page.replace('<img src="../media/flow/', '<img loading="lazy" src="../media/flow/')
+        page = page.replace('</head>', '<style>.ui-page img{max-width:100%;height:auto}</style></head>', 1)
+    return {'tools/#flow': page.encode('utf-8')}
 
 
 # ── 🧠 リポジトリ地図: who copies what from whom, read from each repository's own vendor.lock.json (and Aoi's subtrees) ──

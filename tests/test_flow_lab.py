@@ -374,7 +374,7 @@ def test_lab_in_chromium_with_pyodide_and_a_gif(tmp_path):
         recorded.append({"label": "📋 ONTO 手続きの順序", "ttl": result.stdout})
     if REGISTRY.is_file():
         recorded.append({"label": "🎚 ONTO ε の弁", "ttl": REGISTRY.read_text(encoding="utf-8") + pages.FLOW_EPSILON})
-    (site / pages.FLOW / "receipt.json").write_text(json.dumps({"schema": "flow-lab/3", "python": sorted(python), "presets": recorded}), encoding="utf-8")
+    (site / pages.FLOW / "receipt.json").write_text(json.dumps({"schema": "flow-lab/4", "python": sorted(python), "presets": recorded}), encoding="utf-8")
     (site / "tools/flow.html").write_bytes(pages.render_flow(ui, site)["tools/#flow"])
     wave_sources, _wave_commits = pages.wave_python_sources(DEPS[1])
     (site / pages.FLOW / "wave-python.json").write_text(json.dumps(wave_sources, ensure_ascii=False), encoding="utf-8")
@@ -587,7 +587,7 @@ def test_every_case_lies_on_one_frame_and_nothing_lies_on_anything(tmp_path):
     site = tmp_path / "site"
     (site / "tools").mkdir(parents=True)
     (site / pages.FLOW).mkdir(parents=True)
-    (site / pages.FLOW / "receipt.json").write_text(json.dumps({"schema": "flow-lab/3", "python": ["flow_lab.py"], "presets": recorded}), encoding="utf-8")
+    (site / pages.FLOW / "receipt.json").write_text(json.dumps({"schema": "flow-lab/4", "python": ["flow_lab.py"], "presets": recorded}), encoding="utf-8")
     (site / "tools/flow.html").write_text(pages.render_flow(ui, site)["tools/#flow"].decode().replace(
         pages.FLOW_RENDERER, "./layout-renderer.mjs"), encoding="utf-8")
     (site / "tools/layout-renderer.mjs").write_text(
