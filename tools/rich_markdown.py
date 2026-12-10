@@ -122,7 +122,7 @@ const enhance = async drawn => {
       pre.replaceWith(fragment.content);
     } catch { /* malformed or unavailable renderer: retain escaped code */ }
   }
-  return template.content;
+  return template.innerHTML;
 };
 const show = async report => {
   const turn = ++asked;
@@ -135,7 +135,8 @@ const show = async report => {
     if (turn !== asked) return;
     for (const [from, to] of [[document.documentElement, page.documentElement], [document.body, page.body]])
       for (const {name, value} of from.attributes) to.setAttribute(name, value);
-    page.body.firstElementChild.replaceChildren(page.importNode(content, true));
+    // Parse final markup in the CSP-protected document, not by adopting live nodes.
+    page.body.firstElementChild.innerHTML = content;
     return true;
   } catch (error) {
     if (turn === asked) throw error;

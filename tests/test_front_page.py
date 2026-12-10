@@ -1606,43 +1606,47 @@ def test_keyboard_shortcut_reaches_current_content(browser, tmp_path):
 
 def test_rich_markdown_html_conversion_and_text_file_open(page):
     page.set_viewport_size({"width": 1280, "height": 848})
-    remote = "https://example.invalid/remote.png"
+    remote = "https://example.com/portfolio-csp-probe.png"
     routed = []
 
-    def prevent_outbound(route):
+    def image_response(route):
         routed.append(route.request.url)
-        route.abort()
+        route.fulfill(status=200, content_type="image/png", body=_png(1, 1, (1, 2, 3)))
 
-    # A CSP-blocked image can emit request/requestfailed without ever reaching
-    # network interception. Abort and record any actual dispatch, so a broken
-    # CSP also fails this test without sending anything to the remote host.
-    page.route("https://example.invalid/**", prevent_outbound)
+    # Positive control: the same image is reachable in a scriptless sandbox
+    # without the preview's CSP. Route fulfillment never contacts the network.
+    page.route(remote, image_response)
     page.goto("/tools/#rich-markdown")
-    # Observe the actual enforced policy, not Chromium's variable network error
-    # string (net::ERR_FAILED is also used for blocked requests).
+    page.evaluate("""remote => {
+        const control = document.createElement('iframe');
+        control.id = 'csp-control';
+        control.setAttribute('sandbox', 'allow-same-origin');
+        control.srcdoc = '<img alt="control" src="' + remote + '">';
+        document.body.append(control);
+    }""", remote)
+    control = page.frame_locator("#csp-control").locator("img")
+    expect(control).to_have_js_property("naturalWidth", 1, timeout=60000)
+    assert routed == [remote], routed
+    page.locator("#csp-control").evaluate("node => node.remove()")
+    routed.clear()
     page.locator("#rich-markdown-source").fill("# CSP probe")
     frame = page.frame_locator("#rich-markdown-live")
     expect(frame.locator("h1")).to_have_text("CSP probe", timeout=180000)
-    page.evaluate("""() => {
-        window.richMarkdownPolicyViolations = [];
-        document.querySelector('#rich-markdown-live').contentDocument.addEventListener(
-            'securitypolicyviolation', event => window.richMarkdownPolicyViolations.push({
-                directive: event.effectiveDirective, disposition: event.disposition, uri: event.blockedURI
-            }));
-    }""")
+    policy = frame.locator('meta[http-equiv="Content-Security-Policy"]').get_attribute("content")
+    assert "default-src 'none'" in policy and "img-src 'self' data: blob:" in policy
     page.locator("#rich-markdown-conversion > summary").click()
     page.locator("#rich-markdown-html-source").fill(
         '<h1>変換</h1><p><strong>本文</strong></p>'
-        '<script>parent.trapped=1</script><img src="https://example.invalid/remote.png" alt="remote">'
+        f'<script>parent.trapped=1</script><img src="{remote}" alt="remote">'
     )
     page.locator("#rich-markdown-html-convert").click()
     expect(frame.locator("h1")).to_have_text("変換", timeout=180000)
     expect(frame.locator("strong")).to_have_text("本文")
     expect(frame.locator('img[alt="remote"]')).to_have_attribute("src", remote)
-    page.wait_for_function("""remote => window.richMarkdownPolicyViolations.some(event =>
-        event.directive === 'img-src' && event.disposition === 'enforce' &&
-        (event.uri === remote || event.uri === new URL(remote).origin))""", arg=remote, timeout=60000)
-    assert not routed, routed
+    image = frame.locator('img[alt="remote"]')
+    expect(image).to_have_js_property("complete", True, timeout=60000)
+    assert image.evaluate("img => img.naturalWidth") == 0
+    assert not routed, routed  # no dispatch, even though the identical control loaded
     assert page.evaluate("window.trapped === undefined")
     page.locator("#rich-markdown-file").set_input_files(
         {"name": "table.csv", "mimeType": "text/csv", "buffer": "名前,値\n東京,2\n".encode()}
