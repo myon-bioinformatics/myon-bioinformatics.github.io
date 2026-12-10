@@ -716,14 +716,25 @@ def test_the_header_spell_carries_the_site_and_the_adventure(site, browser):
     finally:
         source.close()
 
-    recipient = browser.new_page()
+    recipient = browser.new_page(viewport={'width': 1280, 'height': 720})
     try:
         recipient.goto(site[1] + '/tools/#world')
         recipient.wait_for_selector('#tools-chrome[data-js]')
         open_spell(recipient)
         recipient.fill('#tools-chrome [data-spell-text]', spells[4096])
+        restore = recipient.locator('#tools-chrome [data-spell="cast"]')
+        restore.scroll_into_view_if_needed()
+        overlap = restore.evaluate("""button => {
+            const box = button.getBoundingClientRect();
+            const rail = button.closest('#tools-chrome').querySelector(':scope > .ui-world-side').getBoundingClientRect();
+            const left = Math.max(box.left, rail.left), right = Math.min(box.right, rail.right);
+            const top = Math.max(box.top, rail.top), bottom = Math.min(box.bottom, rail.bottom);
+            return left < right && top < bottom
+                ? {x: (left + right) / 2 - box.left, y: (top + bottom) / 2 - box.top} : null;
+        }""")
+        assert overlap is not None
         with recipient.expect_navigation():
-            recipient.locator('#tools-chrome [data-spell="cast"]').click()
+            restore.click(position=overlap)
         recipient.wait_for_selector('#tools-chrome[data-js]')
         restored = recipient.evaluate(stored)                                    # 🌍 a world keeps its own again as it binds
         assert set(restored) == set(kept) and json.loads(restored['ui-world:overworld-map'])['names'] == 'dot'
