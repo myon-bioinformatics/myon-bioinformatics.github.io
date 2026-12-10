@@ -3409,7 +3409,7 @@ def test_a_tools_own_open_and_save_are_the_headers_in_chromium():
                 page.wait_for_function("uiViews.current === 'rich-markdown' && document.querySelector('.ui-chrome[data-js]')")
                 sync_api.expect(page.locator('#rich-markdown-file')).to_be_hidden()                                 # 📂 its file is the header's to take
                 page.click(opens + ' > summary')
-                assert page.locator(opens + ' [data-chrome-io-row] label').all_text_contents() == ['📝 Markdown・Word']
+                assert page.locator(opens + ' [data-chrome-io-row] label').all_text_contents() == ['📝 文書・テキスト']
                 with page.expect_file_chooser() as chooser:
                     page.click(opens + ' [data-chrome-io-row] label')
                 chooser.value.set_files({'name': 'mine.md', 'mimeType': 'text/markdown', 'buffer': '# 巻物\n\nheader gave this file\n'.encode()})
