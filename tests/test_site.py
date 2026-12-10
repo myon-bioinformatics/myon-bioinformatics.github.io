@@ -87,7 +87,15 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
     assert re.findall(r'data-chrome-action="([a-z]+)">([^<]+)<', own) == [
         ('markdown', '📝 Markdown'), ('docx', '📄 Word'), ('pptx', '📽 PowerPoint'), ('xlsx', '📊 Excel')]
     config = json.loads(re.search(r'<script type="application/json" id="rich-markdown-config">(.*?)</script>', panel)[1])
-    assert config == {'pyodide': CHAT.RUNTIME['pyodide'], 'sources': 'rich-markdown/python.json', 'saves': ['markdown', 'docx', 'pptx', 'xlsx']}
+    # Offline builds advertise no optional renderers; a wired build advertises
+    # the registered grammars, not just the languages in the sample document.
+    module_root = ROOT / '.test-deps/makimono/modules'
+    languages = ['latex', *json.loads((module_root / 'shiki.build.json').read_text(encoding='utf-8'))['languages']] if summoned else []
+    assert config == {'pyodide': CHAT.RUNTIME['pyodide'], 'sources': 'rich-markdown/python.json',
+                      'saves': ['markdown', 'docx', 'pptx', 'xlsx'], 'languages': languages}
+    for name in ('shiki.mjs', 'temml.mjs', 'temml-bridge.mjs',
+                 'shiki.LICENSE.txt', 'temml.LICENSE.txt', 'shiki.build.json', 'temml.build.json'):
+        assert (SITE / 'tools/rich-markdown' / name).is_file() == summoned, name
     room = json.loads((SITE / 'tools/rich-markdown/python.json').read_text(encoding='utf-8'))      # 🐍 the room: this tool's module and its owners' files
     assert sorted(room) == ['ascii_artist.py', 'dragowing.py', 'ironlib/page_ooxml.py', 'ironlib/pptx_mapping.py', 'ironlib/slide_shell.json',
                             'ironlib/xlsx_ooxml.py', 'ironlib/xlsx_spec.py', 'ironlib/xml_structure.py', 'makimono_pyodide.py', 'markdown.py',
