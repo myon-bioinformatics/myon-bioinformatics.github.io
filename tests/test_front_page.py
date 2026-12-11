@@ -1563,6 +1563,10 @@ def _locale_static_contract(blueprobe, front, words, markup):
             return "Open →"
         mark, _, name = label.removesuffix(" →").partition(" ")
         row = words.get(name)
+        # These two world names are authored in English; PSWB need not translate them.
+        # Keep exact expected link text and counts in the live DOM contract.
+        if row is None and name in ("Reverse London", "Fake Paris"):
+            return label
         require(bool(row and row[0]), f"missing dictionary entry: {name}")
         result = f"{mark} {row[0]}" if row else label.removesuffix(" →")
         return result + (" →" if label.endswith(" →") else "")
