@@ -27,7 +27,7 @@ wheels = [
 [[package]]
 name = "ascii-artist-dev"
 version = "0.0.0"
-source = { git = "https://github.com/myon-bioinformatics/ascii_artist?branch=main#0d027488571792daeff80eca19fa5efcd5a60362" }
+source = { git = "https://github.com/myon-bioinformatics/ascii_artist?branch=main#fb959907fb172bb16664a7588985914fa16bfb4e" }
 
 [[package]]
 name = "browserbase"
