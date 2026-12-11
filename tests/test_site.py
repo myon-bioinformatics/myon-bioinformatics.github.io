@@ -145,7 +145,12 @@ def test_rich_markdown_published_contents_link_only_to_ids_inside_the_document()
     links, ids = _contents_of(article)
     body = article[article.index('</details>'):]
     headings = re.findall(r'<h([1-6]) id="([^"]+)">(.*?)</h\1>', body)
-    assert [ident for _, ident, _ in headings] == [ident for ident, _ in links] and len(links) == 16
+    import markdown as md
+    rich = _front()._rich_markdown()
+    source = (ROOT / rich.SOURCE).read_text(encoding="utf-8")
+    toc = md.table_of_contents(source, raw_html=True, reserved_ids=rich.RESERVED_IDS)
+    assert toc and md.markdown_to_html(toc, raw_html=True) in article
+    assert links and [ident for _, ident, _ in headings] == [ident for ident, _ in links]
     assert all(ident and ident in ids for ident, _ in links) and 'id=""' not in article
     assert ('手順と状態を並べる', '手順と状態を並べる') in links and ('tex-で書く', 'TeX で書く') in links
     every = re.findall(r'\sid="([^"]*)"', shell)
@@ -269,14 +274,16 @@ def test_rich_markdown_blueprobe_static_and_editor_id_observations(monkeypatch):
     panel = re.search(r'<section id="rich-markdown"[^>]*><template>(.*?)</template>', shell, re.S)[1]
     published = re.search(r'<article[^>]*id="rich-markdown-document"[^>]*>(.*)</article>', panel, re.S)[1]
     expected = ['foo-2', 'foo-3', 'foo-4', 'rich-markdown-document-1', 'rich-markdown-live-1']
-    for fragment, count, exact in ((published, 16, None), (static, 5, expected), (edited, 5, expected)):
+    # The independent published-source TOC contract above covers completeness.
+    # For each fragment BlueProbe must see every heading once, in source order.
+    for fragment, exact in ((published, None), (static, expected), (edited, expected)):
         report = blueprobe.references.observe(fragment)
         assert report['complete'] and not report['counts'].get('duplicate_id', 0), report
         assert not report['counts'].get('invalid_id', 0), report
         dom = blueprobe.HtmlTree(fragment)
         targets = [node.attributes['href'][1:] for node in dom.css('.rich-markdown-contents a')]
         headings = [node.attributes['id'] for node in dom.css('[id]') if node.tag in {'h1', 'h2', 'h3', 'h4', 'h5', 'h6'}]
-        assert len(targets) == count and targets == headings
+        assert targets and len(set(targets)) == len(targets) and targets == headings
         if exact is not None:
             assert targets == exact
     # Negative control: a duplicate is detected by BlueProbe, not hidden.
