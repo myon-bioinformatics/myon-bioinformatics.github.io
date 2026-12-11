@@ -215,10 +215,11 @@ if (editor) {
   let booted, turn = 0;
   const boot = () => booted ??= room.boot().catch(error => { booted = undefined; throw error; });
   const told = error => String(error?.message ?? error).trim().split("\n").pop().replace(/^[\w.]+: /, "");   // Python's last line
-  const python = async (module, name, ...args) => {
+  const invokePython = async (module, name, request) => {
     try { await boot(); } catch (error) { throw Object.assign(new Error("⚠️ 🐍 Python を読み込めません: " + told(error)), {room: true}); }
-    return JSON.parse(await room.call("invoke_json", [module, name, JSON.stringify({args})]));
+    return JSON.parse(await room.call("invoke_json", [module, name, JSON.stringify(request)]));
   };
+  const python = (module, name, ...args) => invokePython(module, name, {args});
   const say = (error, hint) => error.room ? error.message : hint + told(error);   // the room's trouble is not the input's
   for (const touch of ["pointerdown", "focusin"]) editor.addEventListener(touch, () => boot().catch(() => {}), {once: true});
   // 🎚 A track: its voice, its transposition, whether it plays chords, and its text. A text with "name = …" lines is the
@@ -419,7 +420,9 @@ if (editor) {
       status.textContent = "⏳ 🐍 蝸牛モデルを計算中…";
       const rate = 8000, hz = 440 * 2 ** (Number($("song-octave").value) - 4);
       const samples = [Array.from({length: 1200}, (_, i) => 0.5 * Math.sin(2 * Math.PI * hz * i / rate))];
-      const resp = await python("ssislib.signal", "cochlear_response", samples, rate, 16, 100.0, 3800.0);
+      const resp = await invokePython("ssislib.signal", "cochlear_response", {
+        args: [samples], kwargs: {rate, channels: 16, low_hz: 100, high_hz: 3800},
+      });
       drawCochlea(resp.channels.map(ch => ch.firing), false);
       const peak = resp.channels[resp.peak_channel ?? 0];
       status.textContent = `🐍 A${$("song-octave").value} (${Math.round(hz)} Hz) → 最大発火 ch${peak.channel + 1} (${Math.round(peak.center_hz)} Hz, Q=${peak.q.toFixed(1)}, 発火 ${Math.round(peak.firing * 100)}%)`;

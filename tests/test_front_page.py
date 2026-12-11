@@ -1493,6 +1493,24 @@ def test_portfolio_language_and_tool_io_follow_shared_chrome(page, width):
     expect(page.locator('#intro [lang="ja"]')).to_be_hidden()
 
 
+def test_music_workshop_runs_python_cochlea_for_demo_tone_without_microphone(page):
+    page.set_viewport_size({"width": 320, "height": 800})
+    page.add_init_script("""Object.defineProperty(navigator.mediaDevices, "getUserMedia", {
+      value: () => { throw new Error("The demo must not open the microphone"); }
+    })""")
+    page.goto("/tools/#listen")
+    editor = page.locator("#listen [data-music-editor]")
+    editor.locator("[data-cochlea-panel] > summary").click()
+    editor.locator("#song-octave").select_option("4")
+    canvas = editor.locator("#song-cochlea-canvas")
+    before = canvas.evaluate("el => el.toDataURL()")
+    editor.locator("#song-cochlea-python").click()
+    expect(editor.locator("#song-cochlea-status")).to_have_text(
+        re.compile(r"^🐍 A4 \(440 Hz\) → 最大発火 ch\d+"), timeout=180000,
+    )
+    assert canvas.evaluate("el => el.toDataURL()") != before
+
+
 def test_a_colour_theme_recolours_every_display_mode_and_is_remembered(page, site):
     open_front(page, site)
     background = lambda: page.evaluate("getComputedStyle(document.body).backgroundColor")
