@@ -471,7 +471,7 @@ def panel(ui):
         '<main id="rich-markdown-panel">'
         '<div id="rich-markdown-workspace">'
         '<details open><summary>✍️ Markdown 原稿（📂 入力・💾 出力）</summary>'
-        '<textarea id="rich-markdown-source" spellcheck="false" aria-label="Markdown 原稿" data-chrome-copy="Markdown 原稿">' + html.escape(source) + '</textarea>'
+        '<textarea id="rich-markdown-source" spellcheck="false" aria-label="Markdown 原稿" data-chrome-copy="Markdown 原稿" placeholder="# 見出し&#10;ここに Markdown を書く、または 📂 で読み込み">' + html.escape(source) + '</textarea>'
         + "".join(inputs)
         + '</details><div id="rich-markdown-preview"><p id="rich-markdown-status" role="status" aria-live="polite"></p>'
         '<article id="rich-markdown-document">' + fragment + '</article>'
@@ -479,7 +479,7 @@ def panel(ui):
         + html.escape(PREVIEW_DOCUMENT, quote=True) + '"></iframe>'
         '</div></div><details id="rich-markdown-conversion"><summary>HTML → Markdown</summary>'
         '<label for="rich-markdown-html-source">HTML 原文（2 MiB まで）</label>'
-        '<textarea id="rich-markdown-html-source" spellcheck="false"></textarea>'
+        '<textarea id="rich-markdown-html-source" spellcheck="false" placeholder="&lt;h1&gt;見出し&lt;/h1&gt; のような HTML を貼り付け"></textarea>'
         + ui.button("Markdown に変換して原稿を置換", id="rich-markdown-html-convert")
         + '<p>一般的な見出し・段落・表・リンクを変換します。完全なHTML・CSSの再現ではありません。'
         'CSVは最初の表、JSONは最初のJSONコードを出力し、TXTは原稿をそのまま保存します。</p></details>'
