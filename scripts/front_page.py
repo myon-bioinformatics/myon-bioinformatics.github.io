@@ -13,7 +13,6 @@ import runpy
 import types
 from pathlib import Path
 from urllib.parse import quote
-from xml.etree import ElementTree as ET
 
 # 🌐 The site's address (services.json): a card's sample opens its tool there.
 _services = json.loads((Path(__file__).resolve().parents[1] / 'services.json').read_text(encoding='utf-8'))['services']
@@ -38,6 +37,7 @@ _site_url = _services['portfolio']['pages']['url']
 # first is where its panel opens, then 📷 each floor that shows the camera behind it, by its first spot's #name). An area or such a
 # floor added there is a 🛗 row, a link of the 🪐 card, so a 🚪 row (🚪 reads this page's links), and a 🎥 frame.
 _shell, _world = (runpy.run_path(str(Path(__file__).with_name(name))) for name in ('world_shell.py', 'world.py'))
+_parse_xml = runpy.run_path(str(Path(__file__).resolve().parents[1] / 'vendor/ironlib/xml_structure.py'))['parse_xml_element']
 _tree = _shell['places'](types.SimpleNamespace(**_world))
 _places = {place['route']: place['label'] for place in _tree} | {
     floor['href']: floor['label'] for place in _tree for floor in place['floors'] if floor['real'] and floor['href']}
@@ -472,10 +472,7 @@ def documents_html(root: Path, documents) -> str:
 
 def site_layout(root: Path) -> tuple[str, list]:
     """Read this site's section order and Markdown references; no actions or executable expressions."""
-    source = (root / 'site.xml').read_text(encoding='utf-8')
-    if '<!DOCTYPE' in source or '<!ENTITY' in source:
-        raise ValueError('site.xml does not accept DTD or entity declarations')
-    layout = ET.fromstring(source)
+    layout = _parse_xml((root / 'site.xml').read_bytes())   # 🏷 Ironmate's bounded parse: no DTD or entity declarations
     if layout.tag != 'site' or set(layout.attrib) != {'defaultViewMode'} or layout.attrib['defaultViewMode'] not in MODES:
         raise ValueError('site.xml requires a site with a supported defaultViewMode')
     required = {'intro', 'profile', 'projects', 'ai-highlights', 'tools'}

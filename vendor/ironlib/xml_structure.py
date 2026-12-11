@@ -16,6 +16,7 @@ import tomllib
 from collections import Counter
 from contextlib import ExitStack, contextmanager
 from copy import copy
+from io import BytesIO
 from pathlib import Path
 from xml.dom import Node, minidom
 from xml.parsers import expat
@@ -23,21 +24,27 @@ from xml.sax.saxutils import escape, quoteattr
 from zipfile import ZipFile
 
 SCHEMA = "ironmate-xml-structure/1"
-MAX_XML_BYTES = 1024 * 1024
+MAX_XML_BYTES = 32 * 1024 * 1024
 MAX_JSON_BYTES = 8 * MAX_XML_BYTES
-MAX_DEPTH = 64
-MAX_NODES = 20000
+MAX_DEPTH = 256
+MAX_NODES = 250_000
 MAX_IMPORT_SOURCES = 8
 
 
-def _validate_xml(raw):
-    if type(raw) is not bytes or len(raw) > MAX_XML_BYTES:
+def _positive_xml_limit(value, name):
+    if isinstance(value, bool) or not isinstance(value, int) or value < 1:
+        raise ValueError(name + " must be a positive integer")
+
+
+def _xml_parser(raw, *, max_bytes=MAX_XML_BYTES, external_doctype=None, separator=" "):
+    """Shared UTF-8 XML safety policy for native parsing and read-only observations."""
+    _positive_xml_limit(max_bytes, "max_bytes")
+    if type(raw) is not bytes or len(raw) > min(max_bytes, MAX_XML_BYTES):
         raise ValueError("XML requires bytes within the size limit")
     raw.decode("utf-8")
     if b"\x00" in raw:
         raise ValueError("XML requires UTF-8 without NUL bytes")
-    parser = expat.ParserCreate(namespace_separator=" ")
-    depth = nodes = 0
+    parser = expat.ParserCreate(namespace_separator=separator)
 
     def declaration(version, encoding, standalone):
         if version != "1.0" or (encoding and encoding.lower() not in ("utf-8", "utf8")):
@@ -45,6 +52,25 @@ def _validate_xml(raw):
 
     def reject(*args):
         raise ValueError("DTD and entity declarations are unsupported")
+
+    def doctype(name, system_id, public_id, has_internal_subset):
+        # Format-specific opt-in: tolerate an inert external declaration only.
+        # Never read the referenced resource or permit an internal subset.
+        if name != external_doctype or not system_id or has_internal_subset:
+            reject()
+
+    parser.XmlDeclHandler = declaration
+    parser.StartDoctypeDeclHandler = doctype
+    parser.EntityDeclHandler = reject
+    parser.ExternalEntityRefHandler = reject
+    parser.SkippedEntityHandler = reject
+    parser.SetParamEntityParsing(expat.XML_PARAM_ENTITY_PARSING_NEVER)
+    return parser
+
+
+def _validate_xml(raw, *, external_doctype=None):
+    parser = _xml_parser(raw, external_doctype=external_doctype)
+    depth = nodes = 0
 
     def count(*args):
         nonlocal nodes
@@ -63,10 +89,6 @@ def _validate_xml(raw):
         nonlocal depth
         depth -= 1
 
-    parser.XmlDeclHandler = declaration
-    parser.StartDoctypeDeclHandler = reject
-    parser.EntityDeclHandler = reject
-    parser.ExternalEntityRefHandler = reject
     parser.StartElementHandler = start
     parser.EndElementHandler = end
     parser.CommentHandler = count
@@ -75,6 +97,188 @@ def _validate_xml(raw):
         parser.Parse(raw, True)
     except expat.ExpatError as exc:
         raise ValueError("invalid XML") from exc
+
+
+# Read-only structural observation transferred from xprobe c88b704d9614bba887c36736419cdb108cd9a721.
+def xml_inventory(raw, *, max_bytes=MAX_XML_BYTES, max_depth=MAX_DEPTH, max_nodes=MAX_NODES):
+    """Inspect UTF-8 XML 1.0 in one bounded pass, without a DOM or value report.
+
+    Counts use expanded QNames; namespace declarations are separate. Nonempty
+    contiguous text and CDATA runs are counted across parser callbacks.
+    DTDs and custom entities are rejected before their contents are processed.
+    """
+    for name, limit in (("max_bytes", max_bytes), ("max_depth", max_depth),
+                        ("max_nodes", max_nodes)):
+        _positive_xml_limit(limit, name)
+    max_depth = min(max_depth, MAX_DEPTH)
+    max_nodes = min(max_nodes, MAX_NODES)
+    separator = "\x1f"
+    parser = _xml_parser(raw, max_bytes=max_bytes, separator=separator)
+    elements, attributes, kinds = Counter(), Counter(), Counter()
+    namespaces = set()
+    stack = []
+    root = None
+    nodes = mixed = 0
+    active = None
+    cdata = False
+
+    def qualified(name):
+        if separator not in name:
+            return name
+        uri, local = name.split(separator, 1)
+        return "{" + uri + "}" + local
+
+    def count(kind):
+        nonlocal nodes
+        nodes += 1
+        if nodes > max_nodes:
+            raise ValueError("XML node limit exceeded")
+        kinds[kind] += 1
+
+    def boundary():
+        nonlocal active
+        active = None
+
+    def namespace(prefix, uri):
+        namespaces.add(("xmlns:" + prefix if prefix else "xmlns", uri or ""))
+
+    def start(name, attrs):
+        nonlocal root
+        boundary()
+        if len(stack) >= max_depth:
+            raise ValueError("XML nesting limit exceeded")
+        count("element")
+        qname = qualified(name)
+        if root is None:
+            root = qname
+        if stack:
+            stack[-1][0] = True
+        stack.append([False, False])
+        elements[qname] += 1
+        attributes.update(qualified(key) for key in attrs)
+
+    def end(name):
+        nonlocal mixed
+        boundary()
+        has_child, has_text = stack.pop()
+        mixed += has_child and has_text
+
+    def text(data):
+        nonlocal active
+        if not stack or not data:
+            return
+        kind = "cdata" if cdata else "text"
+        if active != kind:
+            count(kind)
+            active = kind
+        if data.strip():
+            stack[-1][1] = True
+
+    def begin_cdata():
+        nonlocal cdata
+        boundary()
+        cdata = True
+
+    def end_cdata():
+        nonlocal cdata
+        boundary()
+        cdata = False
+
+    def other(kind):
+        def event(*args):
+            boundary()
+            count(kind)
+        return event
+
+    parser.StartNamespaceDeclHandler = namespace
+    parser.StartElementHandler = start
+    parser.EndElementHandler = end
+    parser.CharacterDataHandler = text
+    parser.StartCdataSectionHandler = begin_cdata
+    parser.EndCdataSectionHandler = end_cdata
+    parser.CommentHandler = other("comment")
+    parser.ProcessingInstructionHandler = other("pi")
+    try:
+        parser.Parse(raw, True)
+    except expat.ExpatError as exc:
+        raise ValueError("invalid XML") from exc
+    return {"root": root, "bytes": len(raw),
+            "elements": dict(sorted(elements.items())),
+            "attributes": dict(sorted(attributes.items())),
+            "namespaces": [{"name": name, "uri": uri} for name, uri in sorted(namespaces)],
+            "text_nodes": kinds["text"], "cdata_nodes": kinds["cdata"],
+            "comments": kinds["comment"], "processing_instructions": kinds["pi"],
+            "mixed_content_elements": mixed}
+
+
+def parse_xml_element(raw, *, external_doctype=None):
+    """Return an ElementTree root after the shared bounded XML preflight.
+
+    A caller may name an expected document type for an inert external DTD
+    declaration. Its resource is never loaded; internal subsets and entities
+    remain forbidden. The default rejects all DTD declarations.
+    """
+    from xml.etree import ElementTree as ET
+
+    if external_doctype is not None and (type(external_doctype) is not str or not external_doctype):
+        raise ValueError("external_doctype must be a nonempty name")
+    _validate_xml(raw, external_doctype=external_doctype)
+    try:
+        root = ET.fromstring(raw)
+    except ET.ParseError as exc:
+        raise ValueError("invalid XML element tree") from exc
+    if external_doctype is not None and root.tag != external_doctype:
+        raise ValueError("unexpected XML root for external DTD profile")
+    return root
+
+
+# Root signatures, not schema or semantic validation. A root can have several
+# candidates (notably a namespace-free article). Unknown XML remains usable.
+_XML_PROFILE_ROOTS = {
+    "graphml": ("{http://graphml.graphdrawing.org/xmlns}graphml",),
+    "gexf": ("{http://gexf.net/1.3}gexf", "{http://www.gexf.net/1.2draft}gexf"),
+    "sbml": ("{http://www.sbml.org/sbml/level3/version2/core}sbml",
+             "{http://www.sbml.org/sbml/level3/version1/core}sbml"),
+    "cellml": tuple("{http://www.cellml.org/cellml/" + version + "#}model"
+                    for version in ("1.0", "1.1", "2.0")),
+    "jats": ("article",),
+    "ssml": ("{http://www.w3.org/2001/10/synthesis}speak",),
+    "kml": ("{http://www.opengis.net/kml/2.2}kml",),
+    "gpx": ("{http://www.topografix.com/GPX/1/1}gpx", "{http://www.topografix.com/GPX/1/0}gpx"),
+    "odf": tuple("{urn:oasis:names:tc:opendocument:xmlns:office:1.0}" + name
+                 for name in ("document", "document-content", "document-styles",
+                              "document-meta", "document-settings")) +
+           ("{urn:oasis:names:tc:opendocument:xmlns:manifest:1.0}manifest",),
+    "xhtml": ("{http://www.w3.org/1999/xhtml}html",),
+    "epub": ("{urn:oasis:names:tc:opendocument:xmlns:container}container",
+             "{http://www.idpf.org/2007/opf}package",
+             "{http://www.daisy.org/z3986/2005/ncx/}ncx"),
+    "rss": ("rss",),
+    "atom": ("{http://www.w3.org/2005/Atom}feed", "{http://www.w3.org/2005/Atom}entry"),
+    "xbrl": ("{http://www.xbrl.org/2003/instance}xbrl",),
+    "tei": ("{http://www.tei-c.org/ns/1.0}TEI", "{http://www.tei-c.org/ns/1.0}teiCorpus"),
+    "docbook": ("{http://docbook.org/ns/docbook}book", "{http://docbook.org/ns/docbook}article",
+                "book", "article"),
+    "svg": ("{http://www.w3.org/2000/svg}svg", "svg"),
+    "mathml": ("{http://www.w3.org/1998/Math/MathML}math", "math"),
+    "rdfxml": ("{http://www.w3.org/1999/02/22-rdf-syntax-ns#}RDF",),
+    "musicxml": ("score-partwise", "score-timewise"),
+    "phyloxml": ("{http://www.phyloxml.org}phyloxml",),
+    "pubmed": ("PubmedArticleSet",),
+    "junit": ("testsuite", "testsuites"),
+}
+
+
+def xml_profile(raw, *, external_doctype=None):
+    """Return root-based format candidates after the existing XML preflight.
+
+    Candidates are not validation against a schema, version, or domain model.
+    No external schemas, links, imports, or DTD resources are loaded.
+    """
+    root = parse_xml_element(raw, external_doctype=external_doctype)
+    return {"root": root.tag,
+            "candidates": [name for name, roots in _XML_PROFILE_ROOTS.items()
+                           if root.tag in roots]}
 
 
 def parse_xml_document(raw):
@@ -619,46 +823,251 @@ def diff_xml(before, after, *, max_changes=256):
 
 
 def read_ooxml_part(source, member):
-    """Read exact XML/relationship bytes; an open caller-owned ZIP stays open."""
+    """Read exact OOXML XML/relationship bytes, retaining caller ZIP ownership."""
+    return read_xml_package_part(source, member, package_format="ooxml")
+
+
+_PACKAGE_MARKERS = {
+    "ooxml": ("[Content_Types].xml", "_rels/.rels"),
+    "odf": ("mimetype", "META-INF/manifest.xml"),
+    "epub": ("mimetype", "META-INF/container.xml"),
+}
+_PACKAGE_SUFFIXES = {
+    "ooxml": (".xml", ".rels"),
+    "odf": (".xml",),
+    "epub": (".xml", ".opf", ".ncx", ".xhtml", ".svg"),
+}
+_ODF_MIMETYPES = frozenset(
+    ("application/vnd.oasis.opendocument." + family + suffix).encode("ascii")
+    for family in ("text", "spreadsheet", "presentation", "graphics", "chart",
+                   "formula", "image", "database", "text-master", "text-web")
+    for suffix in ("", "-template")
+)
+
+
+def read_xml_package_part(source, member, *, package_format):
+    """Read one named XML part of an OOXML, ODF or EPUB ZIP, without extraction.
+
+    Marker checks identify a package family; this is not package conformance.
+    ODF/EPUB package publication is deliberately not provided by this reader.
+    """
+    if type(package_format) is not str or package_format not in _PACKAGE_MARKERS:
+        raise ValueError("unknown XML package format")
     if isinstance(source, ZipFile):
-        return _read_ooxml_member(source, member)
+        return _read_xml_member(source, member, package_format)
     with ZipFile(source) as package:
-        return _read_ooxml_member(package, member)
+        return _read_xml_member(package, member, package_format)
 
 
-def _read_ooxml_member(package, member):
-    if (type(member) is not str or "\\" in member or not member.endswith((".xml", ".rels"))
-            or any(p in ("", ".", "..") for p in member.split("/"))):
-        raise ValueError("expected an exact OOXML XML part name")
-    infos = package.infolist()
-    if len(infos) > 10000:
-        raise ValueError("OOXML member limit exceeded")
-    names = [info.filename for info in infos]
-    if (len(set(names)) != len(names)
-            or not {"[Content_Types].xml", "_rels/.rels", member} <= set(names)):
-        raise ValueError("missing or duplicate OOXML package parts")
+def _read_bounded_member(package, member, limit, label):
     info = package.getinfo(member)
     if (info.is_dir() or info.flag_bits & 1 or stat.S_ISLNK(info.external_attr >> 16)
-            or info.file_size > MAX_XML_BYTES):
-        raise ValueError("unsupported OOXML part")
+            or info.file_size > limit):
+        raise ValueError(f"unsupported {label} part")
     with package.open(info) as stream:
-        raw = stream.read(MAX_XML_BYTES + 1)
+        raw = stream.read(limit + 1)
     if len(raw) != info.file_size:
-        raise ValueError("OOXML part size mismatch")
+        raise ValueError(f"{label} part size mismatch")
     return raw
 
 
-def ordered_relationship_members(package, relationship_part, relationship_type, identities):
-    """Resolve the Office-declared order using the locked xprobe decoder.
+def _read_xml_member(package, member, package_format):
+    label = package_format.upper()
+    if (type(member) is not str or "\\" in member
+            or not member.endswith(_PACKAGE_SUFFIXES[package_format])
+            or any(p in ("", ".", "..") for p in member.split("/"))):
+        raise ValueError(f"expected an exact {label} XML part name")
+    infos = package.infolist()
+    if len(infos) > 10000:
+        raise ValueError(f"{label} member limit exceeded")
+    names = {info.filename for info in infos}
+    if (len(names) != len(infos)
+            or not (set(_PACKAGE_MARKERS[package_format]) | {member}) <= names):
+        raise ValueError(f"missing or duplicate {label} package parts")
+    if package_format != "ooxml":
+        mime = _read_bounded_member(package, "mimetype", 256, label)
+        if (package_format == "odf" and mime not in _ODF_MIMETYPES
+                or package_format == "epub" and mime != b"application/epub+zip"):
+            raise ValueError(f"unexpected {label} mimetype")
+    return _read_bounded_member(package, member, MAX_XML_BYTES, label)
 
-    xprobe owns OPC URI/relationship decoding and diagnostics; Ironmate
-    supplies the format-specific required type and declared identity order.
+
+def _relationship_source_dir(part):
+    """Return the owning part directory for an OPC relationship member."""
+    import posixpath
+
+    if (type(part) is not str or not part or "\\" in part
+            or any(p in ("", ".", "..") for p in part.split("/"))):
+        raise ValueError("invalid_rels_path")
+    if part == "_rels/.rels":
+        return ""
+    # Root-level source parts use _rels/name.xml.rels; nested parts
+    # use directory/_rels/name.xml.rels.
+    parent, _, rel_file = part.rpartition("/")
+    if not (parent == "_rels" or parent.endswith("/_rels")):
+        raise ValueError("invalid_rels_path")
+    if not rel_file.endswith(".rels") or rel_file == ".rels":
+        raise ValueError("invalid_rels_path")
+    return posixpath.dirname(parent)
+
+
+def openxml_relationship_target(part, target):
+    """Resolve an internal OPC relationship URI to a ZIP member, without I/O.
+
+    The part is the relationship member, not the owning document. Relative
+    and package-absolute paths are supported; escaping the package, external
+    URLs, invalid percent encoding, backslashes and query strings are rejected.
+    A fragment is not part of the target member name.
     """
-    from ironlib.vendor_loader import load_vendored
+    import posixpath
+    from urllib.parse import unquote, urlsplit
 
-    probe = load_vendored("ironmate_xprobe", "vendor/xprobe.py")
-    raw = _read_ooxml_member(package, relationship_part)
-    report = probe.openxml_relationships(raw, relationship_part)
+    directory = _relationship_source_dir(part)
+    if (type(target) is not str or not target or len(target) > 16384
+            or any(ord(ch) < 32 or ord(ch) == 127 for ch in target)
+            or "\\" in target or re.search(r"%(?![0-9a-fA-F]{2})", target)):
+        raise ValueError("invalid_target")
+    try:
+        url = urlsplit(target)
+        path = unquote(url.path, errors="strict")
+    except (ValueError, UnicodeError) as exc:
+        raise ValueError("invalid_target") from exc
+    if (url.scheme or url.netloc or url.query or not path or "\\" in path
+            or any(ord(ch) < 32 or ord(ch) == 127 for ch in path)):
+        raise ValueError("invalid_target")
+    # Keep package-absolute paths relative until after normalization so
+    # '/../../x' cannot be silently clamped to '/x'.
+    resolved = posixpath.normpath(
+        path[1:] if path.startswith("/") else posixpath.join(directory, path))
+    if (resolved in (".", "..") or resolved.startswith(("../", "/"))
+            or path.endswith("/")):
+        raise ValueError("invalid_target")
+    return resolved
+
+
+def _relationship_rows(root, part):
+    """Shared relationship decoder; issues have the existing probe vocabulary."""
+    ns = "{http://schemas.openxmlformats.org/package/2006/relationships}"
+    rows, issues = [], []
+    if root.tag != ns + "Relationships":
+        return rows, [{"kind": "invalid_relationships_root", "part": part}]
+    try:
+        _relationship_source_dir(part)
+    except ValueError:
+        return rows, [{"kind": "invalid_rels_path", "part": part}]
+    seen = set()
+    for rel in root:
+        if rel.tag != ns + "Relationship":
+            issues.append({"kind": "invalid_relationship", "part": part})
+            continue
+        identity = rel.get("Id")
+        if not identity or identity in seen:
+            issues.append({"kind": "duplicate_or_empty_id", "part": part})
+        seen.add(identity)
+        mode, target = rel.get("TargetMode", "Internal"), rel.get("Target", "")
+        row = {"id": identity, "type": rel.get("Type"), "mode": mode, "member": None}
+        rows.append(row)
+        if mode == "External":
+            continue
+        try:
+            if mode != "Internal":
+                raise ValueError("invalid_target")
+            row["member"] = openxml_relationship_target(part, target)
+        except ValueError:
+            issues.append({"kind": "invalid_target", "part": part})
+    return rows, issues
+
+
+def openxml_relationships(raw, part, *, max_bytes=MAX_XML_BYTES):
+    """Return ordered relationship identities/types/resolved members and findings.
+
+    Use this read-only decoder in editing consumers; no target is fetched or
+    extracted. External target text is omitted. Consumers choose allowed types,
+    require findings to be empty, and check selected members against their ZIP.
+    """
+    _positive_xml_limit(max_bytes, "max_bytes")
+    if type(raw) is not bytes or len(raw) > max_bytes:
+        raise ValueError("XML requires bytes within the size limit")
+    root = parse_xml_element(raw)
+    rows, issues = _relationship_rows(root, part)
+    return {"relationships": rows, "issues": issues}
+
+
+def inspect_openxml(source, *, max_members=2000, max_xml_bytes=MAX_XML_BYTES,
+                    max_total_bytes=64_000_000):
+    """Read-only, bounded OOXML ZIP structure probe; not an Office conformance check.
+
+    Return XML root names/element counts and missing internal relationship targets.
+    No text/cell contents are returned. Accept a path or bytes, without extracting.
+    """
+    from zipfile import BadZipFile
+
+    for name, limit in (("max_members", max_members), ("max_xml_bytes", max_xml_bytes),
+                        ("max_total_bytes", max_total_bytes)):
+        _positive_xml_limit(limit, name)
+    package = BytesIO(bytes(source)) if isinstance(source, (bytes, bytearray, memoryview)) else source
+    issues, parts, relationships = [], [], 0
+    try:
+        with ZipFile(package) as archive:
+            entries = archive.infolist()
+            if len(entries) > max_members or sum(e.file_size for e in entries) > max_total_bytes:
+                raise ValueError("package size or member count exceeds limit")
+            names = set()
+            for entry in entries:
+                path = entry.filename
+                if (not path or path.startswith("/") or "\\" in path
+                        or any(p in ("", ".", "..") for p in path.rstrip("/").split("/"))):
+                    raise ValueError("unsafe package member name")
+                if entry.flag_bits & 1 or stat.S_ISLNK(entry.external_attr >> 16):
+                    raise ValueError("encrypted or symbolic-link package member unsupported")
+                if entry.is_dir():
+                    continue
+                if path in names:
+                    raise ValueError("duplicate package member")
+                names.add(path)
+            if "[Content_Types].xml" not in names:
+                raise ValueError("not an OpenXML package (missing content types)")
+            kind = ("pptx" if "ppt/presentation.xml" in names else
+                    "xlsx" if "xl/workbook.xml" in names else
+                    "docx" if "word/document.xml" in names else "other-openxml")
+            for entry in entries:
+                name = entry.filename
+                if entry.is_dir() or not (name.endswith(".xml") or name.endswith(".rels")):
+                    continue
+                if entry.file_size > max_xml_bytes:
+                    raise ValueError("XML part size exceeds limit")
+                payload = _read_bounded_member(archive, name, min(max_xml_bytes, MAX_XML_BYTES), "OOXML")
+                try:
+                    root = parse_xml_element(payload)
+                except ValueError as error:
+                    if not isinstance(error.__cause__, expat.ExpatError):
+                        raise
+                    issues.append({"kind": "invalid_xml", "part": name})
+                    continue
+                parts.append({"path": name, "root": root.tag,
+                              "elements": sum(1 for _ in root.iter())})
+                if name == "[Content_Types].xml" and root.tag != (
+                        "{http://schemas.openxmlformats.org/package/2006/content-types}Types"):
+                    issues.append({"kind": "invalid_content_types_root", "part": name})
+                if not name.endswith(".rels"):
+                    continue
+                rows, findings = _relationship_rows(root, name)
+                relationships += len(rows)
+                issues.extend(findings)
+                for row in rows:
+                    resolved = row["member"]
+                    if resolved is not None and resolved not in names:
+                        issues.append({"kind": "missing_target", "part": name, "target": resolved})
+            return {"kind": kind, "members": len(names), "xml_parts": parts,
+                    "relationships": relationships, "issues": issues}
+    except BadZipFile as error:
+        raise ValueError("invalid ZIP package") from error
+
+
+def ordered_relationship_members(package, relationship_part, relationship_type, identities):
+    """Resolve Office-declared order through the canonical local OPC decoder."""
+    raw = _read_xml_member(package, relationship_part, "ooxml")
+    report = openxml_relationships(raw, relationship_part, max_bytes=MAX_XML_BYTES)
     if report["issues"]:
         raise ValueError("invalid OOXML relationships: " + report["issues"][0]["kind"])
     by_id = {row["id"]: row for row in report["relationships"]}
@@ -746,7 +1155,7 @@ def edit_ooxml_part(source, destination, member, rules, *, validate=None, source
                     or "\\" in info.filename
                     or any(p in ("", ".", "..") for p in info.filename.rstrip("/").split("/"))):
                 raise ValueError("unsafe OOXML package member")
-        raw = _read_ooxml_member(original, member)
+        raw = _read_xml_member(original, member, "ooxml")
         result = edit_xml(raw, rules, sources=sources)
         publish_replaced_members(original, destination, {member: result}, validate=validate)
 
@@ -760,13 +1169,161 @@ def _unique(pairs):
     return result
 
 
+JSON_DATA_SCHEMA = "ironmate-json-data/1"
+
+
+def _read_json_data(text):
+    # Preserve every JSON number token instead of rounding through float.
+    # A tuple is reserved for numbers; decoded JSON arrays are always lists.
+    def reject_constant(token):
+        raise ValueError("non-finite JSON constant: " + token)
+
+    try:
+        return json.loads(text, object_pairs_hook=_unique,
+                          parse_int=lambda token: (token,),
+                          parse_float=lambda token: (token,),
+                          parse_constant=reject_constant)
+    except RecursionError as exc:
+        raise ValueError("JSON nesting limit exceeded") from exc
+
+
+def _json_scalar(value):
+    if type(value) is tuple:
+        return value[0]
+    if type(value) is str:
+        value.encode("utf-8")  # reject unpaired surrogates
+    if value is not None and type(value) not in (str, bool):
+        raise ValueError("expected a JSON scalar")
+    return json.dumps(value, ensure_ascii=True, allow_nan=False)
+
+
+def json_data_to_xml(raw, *, jsonl=False):
+    """Encode strict UTF-8 JSON/JSONL as typed XML, retaining number tokens.
+
+    One JSONL record per direct child, including scalar and array records.
+    A nonempty JSONL stream is required; blank lines are errors. Neither the
+    whitespace nor the string-escape spelling of the original is preserved.
+    Existing XML size, depth and node limits apply. No files are written.
+    """
+    if type(jsonl) is not bool or type(raw) is not bytes or len(raw) > MAX_JSON_BYTES:
+        raise ValueError("expected bounded JSON bytes and a boolean jsonl mode")
+    if not raw:
+        raise ValueError("empty JSON record")
+    # Count delimiters before allocating records: a newline-heavy bounded
+    # input must not create millions of list slots before the node guard.
+    count = raw.count(b"\n") + int(not raw.endswith(b"\n")) if jsonl else 1
+    # Include both the document node and the root element.
+    if count + 2 > MAX_NODES:
+        raise ValueError("XML node limit exceeded")
+    records = BytesIO(raw) if jsonl else (raw,)
+
+    nodes = 1  # native DOM document node
+
+    def element(name, attrs, children):
+        nonlocal nodes
+        nodes += 1
+        if nodes > MAX_NODES:
+            raise ValueError("XML node limit exceeded")
+        return {"kind": "element", "name": name, "attributes": attrs, "children": children}
+
+    def encode(value, depth):
+        if depth > MAX_DEPTH:
+            raise ValueError("XML nesting limit exceeded")
+        if type(value) is dict:
+            return element("object", {}, [
+                element("member", {"key": _json_scalar(key)}, [encode(item, depth + 2)])
+                for key, item in value.items()
+            ])
+        if type(value) is list:
+            return element("array", {}, [encode(item, depth + 1) for item in value])
+        return element("scalar", {"json": _json_scalar(value)}, [])
+
+    def encode_record(record):
+        if not record.strip():
+            raise ValueError("empty JSON record")
+        return encode(_read_json_data(record.decode("utf-8")), 2)
+
+    attrs = {"schema": JSON_DATA_SCHEMA}
+    if jsonl:
+        attrs["count"] = str(count)
+    root = element("jsonl" if jsonl else "json", attrs,
+                   [encode_record(record) for record in records])
+    return structure_to_xml({"schema": SCHEMA, "children": [root]})
+
+
+def xml_to_json_data(raw, *, jsonl=False):
+    """Decode the explicit typed JSON XML contract, not arbitrary native XML.
+
+    Reject unknown nodes/attributes, duplicate keys, non-finite JSON constants
+    and inconsistent record counts. Use the stdlib decoder to validate all
+    scalar tokens and the complete output. The small container assembly keeps
+    numeric tokens exact without a lossy float conversion.
+    """
+    if type(jsonl) is not bool:
+        raise ValueError("jsonl mode must be a boolean")
+
+    def elements(children):
+        result = []
+        for node in children:
+            if node["kind"] == "element":
+                result.append(node)
+            elif node["kind"] != "text" or node["text"].strip(" \t\r\n"):
+                raise ValueError("unexpected XML content in JSON data")
+        return result
+
+    def decode(node):
+        name, attrs = node["name"], node["attributes"]
+        children = elements(node["children"])
+        if name == "scalar" and set(attrs) == {"json"} and not children:
+            value = _read_json_data(attrs["json"])
+            return _json_scalar(value)
+        if name == "array" and not attrs:
+            return "[" + ",".join(decode(child) for child in children) + "]"
+        if name == "object" and not attrs:
+            fields, seen = [], set()
+            for member in children:
+                if member["name"] != "member" or set(member["attributes"]) != {"key"}:
+                    raise ValueError("invalid JSON object member")
+                key = _read_json_data(member["attributes"]["key"])
+                values = elements(member["children"])
+                if type(key) is not str or key in seen or len(values) != 1:
+                    raise ValueError("duplicate or invalid JSON object member")
+                seen.add(key)
+                fields.append(_json_scalar(key) + ":" + decode(values[0]))
+            return "{" + ",".join(fields) + "}"
+        raise ValueError("invalid typed JSON XML node")
+
+    roots = elements(xml_to_structure(raw)["children"])
+    if len(roots) != 1:
+        raise ValueError("expected one JSON data root")
+    root = roots[0]
+    attrs = root["attributes"]
+    records = elements(root["children"])
+    expected = {"schema": JSON_DATA_SCHEMA}
+    if jsonl:
+        expected["count"] = str(len(records))
+    if (root["name"] != ("jsonl" if jsonl else "json") or attrs != expected
+            or not records or (not jsonl and len(records) != 1)):
+        raise ValueError("invalid JSON data root or record count")
+    lines = [decode(record) for record in records]
+    for line in lines:
+        _read_json_data(line)
+    result = ("\n".join(lines) + "\n").encode("utf-8")
+    if len(result) > MAX_JSON_BYTES:
+        raise ValueError("JSON output size limit exceeded")
+    return result
+
+
 def main(argv=None):
     from ironlib.ironmate_cli import ToolParser, guard
 
     parser = ToolParser(prog="ironmate.py xml", tool="ironmate.py xml", description=__doc__)
-    parser.add_argument("mode", choices=("extract", "edit", "diff", "to-json", "from-json"))
+    parser.add_argument("mode", choices=("extract", "edit", "diff", "to-json", "from-json", "profile", "inventory", "inspect-package", "mathml"))
     parser.add_argument("source", help="input file or - for stdin")
-    parser.add_argument("--part", help="exact XML member of an OOXML package (not from-json)")
+    parser.add_argument("--part", help="exact XML member of a package (not from-json or mathml)")
+    parser.add_argument("--package-format", choices=("ooxml", "odf", "epub"),
+                        help="package family for --part (default: ooxml)")
+    parser.add_argument("--external-doctype", help="profile only: expected root of an inert external DTD")
     parser.add_argument("-o", "--output", type=Path)
     parser.add_argument("--rules", type=Path, help="edit: TOML file with [[rules]]")
     parser.add_argument("--import-source", action="append", default=[], metavar="NAME=FILE",
@@ -777,6 +1334,13 @@ def main(argv=None):
     args = parser.parse_args(argv)
 
     def work():
+        package_format = args.package_format or "ooxml"
+        if args.package_format is not None and args.part is None:
+            raise ValueError("--package-format requires --part")
+        if args.external_doctype is not None and args.mode != "profile":
+            raise ValueError("--external-doctype requires profile")
+        if args.package_output and package_format != "ooxml":
+            raise ValueError("package output is only supported for OOXML")
         if (args.mode == "diff") != (args.against is not None):
             raise ValueError("--against is required for diff only")
         sources = {}
@@ -809,14 +1373,19 @@ def main(argv=None):
                 return 0
         elif args.rules is not None or args.package_output or args.import_source:
             raise ValueError("--rules, --package-output and --import-source require edit")
-        if args.part is not None:
-            if args.mode == "from-json" or args.source == "-":
-                raise ValueError("--part requires an OOXML file and a read operation")
-            raw = read_ooxml_part(args.source, args.part)
+        if args.mode == "inspect-package":
+            if args.part is not None or args.source == "-":
+                raise ValueError("inspect-package requires an OOXML package file without --part")
+            raw = None
+        elif args.part is not None:
+            if args.mode in ("from-json", "mathml") or args.source == "-":
+                raise ValueError("--part requires a package file and an XML operation")
+            raw = read_xml_package_part(args.source, args.part, package_format=package_format)
         else:
             if args.mode == "extract":
                 raise ValueError("extract requires --part")
-            limit = MAX_JSON_BYTES if args.mode == "from-json" else MAX_XML_BYTES
+            limit = (64 * 1024 if args.mode == "mathml" else
+                     MAX_JSON_BYTES if args.mode == "from-json" else MAX_XML_BYTES)
             if args.source == "-":
                 raw = sys.stdin.buffer.read(limit + 1)
             else:
@@ -824,18 +1393,36 @@ def main(argv=None):
                     raw = stream.read(limit + 1)
             if len(raw) > limit:
                 raise ValueError("input size limit exceeded")
-        if args.mode == "extract":
+        status = 0
+        if args.mode == "inspect-package":
+            report = inspect_openxml(args.source)
+            status = 1 if report["issues"] else 0
+            result = (json.dumps(report, ensure_ascii=False, separators=(",", ":")) + "\n").encode("utf-8")
+        elif args.mode == "inventory":
+            result = (json.dumps(xml_inventory(raw), ensure_ascii=False, separators=(",", ":")) + "\n").encode("utf-8")
+        elif args.mode == "extract":
             result = raw
         elif args.mode == "edit":
             result = edit_xml(raw, rules, sources=sources)
         elif args.mode == "diff":
             if args.part is not None:
-                other = read_ooxml_part(args.against, args.part)
+                other = read_xml_package_part(args.against, args.part, package_format=package_format)
             else:
                 with args.against.open("rb") as stream:
                     other = stream.read(MAX_XML_BYTES + 1)
             result = (json.dumps(diff_xml(raw, other), ensure_ascii=False,
                                  separators=(",", ":")) + "\n").encode("utf-8")
+        elif args.mode == "profile":
+            report = xml_profile(raw, external_doctype=args.external_doctype)
+            result = (json.dumps(report, ensure_ascii=False, separators=(",", ":")) + "\n").encode("utf-8")
+        elif args.mode == "mathml":
+            from ironlib.mathml import formula
+
+            try:
+                spec = json.loads(raw.decode("utf-8"), object_pairs_hook=_unique)
+            except RecursionError as exc:
+                raise ValueError("formula JSON nesting limit exceeded") from exc
+            result = (formula(spec) + "\n").encode("utf-8")
         elif args.mode == "from-json":
             try:
                 tree = json.loads(raw.decode("utf-8"), object_pairs_hook=_unique)
@@ -852,6 +1439,6 @@ def main(argv=None):
         else:
             with args.output.open("xb") as stream:
                 stream.write(result)
-        return 0
+        return status
 
     return guard("ironmate.py xml", work, json_mode=args.json)

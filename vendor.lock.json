@@ -265,11 +265,11 @@
     {
       "repository": "myon-bioinformatics/Ironmate",
       "ref": "main",
-      "commit": "6dcadfcc6c6df4bd4eabb372f67f250a27487ce7",
+      "commit": "4ca3375af160158f8636cf2e28db3c97555f6fdd",
       "source": "ironlib/xml_structure.py",
       "destination": "vendor/ironlib/xml_structure.py",
-      "blob_sha": "7ff0b42b982786b6a256ba6348429358bfa05763",
-      "sha256": "42df07581917556c6484f68acbac3cdf31a2d3cf6f37f4bd2018f39841c330a3"
+      "blob_sha": "f17b1941925ec7d6e5643da3c60a3489486059ca",
+      "sha256": "a884d54b700861f7eaa3a31f9cc3e60c67e31d282635940a125cd0e28309a6d5"
     },
     {
       "repository": "myon-bioinformatics/Ironmate",
