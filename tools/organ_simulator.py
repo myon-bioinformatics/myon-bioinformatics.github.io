@@ -160,8 +160,12 @@ function draw() {
     const pupil = Math.max(6, 22 - a * 0.14);
     ctx.font = "46px system-ui"; ctx.fillText("☀️", 80, 120); ctx.fillText("👁️", 260, 120); ctx.fillText("⚡", 440, 120);
     ctx.strokeStyle = `hsl(${hue}, 85%, 58%)`; ctx.lineWidth = 3;
-    ctx.beginPath(); ctx.moveTo(115, 120); ctx.lineTo(220, 120); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(115, 120); ctx.lineTo(232, 120); ctx.stroke();
     ctx.fillStyle = fg; ctx.beginPath(); ctx.arc(260, 120, pupil, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = accent;
+    for (let i = 0; i < 4; i++) {
+      ctx.beginPath(); ctx.arc(295 + ((t * 55 + i * 32) % 120), 120, 4.5, 0, Math.PI * 2); ctx.fill();
+    }
   } else if (organ === "lungs") {
     ctx.font = `${Math.round(52 * (1 + 0.16 * Math.sin(t * (a / 12))))}px system-ui`;
     ctx.fillText("🫁", 260, 120);
