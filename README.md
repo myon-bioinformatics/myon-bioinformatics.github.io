@@ -94,7 +94,7 @@ Pages の入口は残し、個別の手書きHTML・中間生成・検査の重�
 
 トップの **🧰 Tools** は、実用の道具だけを置く棚です（リポジトリカードとは別に手で管理）。各リポジトリの使い方・検証・GIF は、そのリポジトリの Pages（🧩 機能一覧 / 🔬 検証ガイド / 🎞 GIF デモ）にあり、ここでは写しません。組み立ての要るもの（ビルド）だけをここで作ります。カード名は用途、🧩 出どころはその部品のリポジトリです。公開時に他リポジトリの default branch から組むもの（MAKIMONO、DRAgoWing のヒートマップなど）は、組み立てに失敗すると ⏸ ページになります。コード本体は各リポジトリに残します。「組み立てる場所」は公開用の画面を作る場所、「部品の提供元」は機能の正規提供元です。「このサイト」は独自実装を意味しません。
 
-🗂 似た道具は 1 枚のカードにまとめます（`scripts/front_page.py` の `PORTAL` で、カードの `with` に道具を書く）。📝 文書整形は 📝 リッチMarkdown・📄 HTML文書取込・🗃️ 形式変換・検証 を、💬 横断チャットは 🧾 テスト結果の取り込み・比較・相談を同じパネルに統合します。文書整形が持つ道具はパネルが 1 つずつで（`portal_tools`）、🚪 にはそれぞれの名前で並びます。
+🗂 似た道具は 1 枚のカードにまとめます（`scripts/front_page.py` の `PORTAL` の `with`）。📝 文書生成工房は入口を 1 つにし、共通ヘッダーの下で 📝 リッチMarkdown・📄 HTML文書取込・🗃️ 形式変換・検証 を PySaiyanWeBoo の views グループで切り替えます。📂・💾 は選択中の機能に従います。提供元と各機能は引き続き記録します。
 
 💾 道具ごとの保存形式もカードに書きます（`saves`）。共通ヘッダーの 💾（Markdown・HTML・JSON）に、その道具を開いている間だけ行が増えます：📄 HTML文書取込と 🗃️ 形式変換・検証は 📃 TXT と 📄 Word、🌡️ ヒートマップは 🧮 CSV と 📊 Excel。PySaiyanWeBoo が「見えている内容」をブロック（見出し・段落・表など）にして行へ渡し、TXT と CSV はその場で作ります（道具が自分の CSV を出していれば、それが表）。Word と Excel を書くのは Ironmate（`vendor/ironlib/page_ooxml.py`）で、初めて押したときに Pyodide の部屋で動きます（`scripts/project_pages.py` の `SAVES`・`save_rows`・`save_sources`）。ここでは Office XML を組み立てません。
 
@@ -115,7 +115,7 @@ Pages の入口は残し、個別の手書きHTML・中間生成・検査の重�
 <!-- 🧰 tools: --refresh-lock writes this table from the cards (front_page.py PORTAL) -->
 | 🏷️ 道具 | 📝 説明 | 🛠️ 組み立てる場所 | 🧩 部品の提供元 | 🔗 開く |
 | --- | --- | --- | --- | --- |
-| 📝 文書整形 | Markdown を打って Word・PowerPoint・Excel に。HTML から本文を取り出し、形式を検査。 | このサイト · myon-bioinformatics | markdown · ascii_artist · DRAgoWing · Ironmate · PySaiyanWeBoo · myon-bioinformatics | [📝 リッチMarkdown](https://myon-bioinformatics.github.io/tools/#rich-markdown) · [📄 HTML文書取込](https://myon-bioinformatics.github.io/tools/#html-import) · [🗃️ 形式変換・検証](https://myon-bioinformatics.github.io/tools/#format-lab) |
+| 📝 文書生成工房 |  | このサイト · myon-bioinformatics | markdown · ascii_artist · DRAgoWing · Ironmate · PySaiyanWeBoo · myon-bioinformatics | [開く](https://myon-bioinformatics.github.io/tools/#rich-markdown) |
 | 📍 地図URL・座標ピン留め | 実在の緯度・経度から Apple Maps と Google Maps の URL を作り、地点をピン留め・共有。 | このサイト | PySaiyanWeBoo | [開く](https://myon-bioinformatics.github.io/tools/#maps) |
 | 🪐 仮想・拡張エリア | 緯度・経度ではなく、歩いて回る空間。🌍 🏫 🗼 🎡 🥖 🏮 🏯 📷 | このサイト | PySaiyanWeBoo · OnTautoLogy | [開く](https://myon-bioinformatics.github.io/tools/#worlds) · [🏫 Quiz School](https://myon-bioinformatics.github.io/tools/#school) · [🗼 パラレル東京](https://myon-bioinformatics.github.io/tools/#tokyo) · [🎡 Reverse London](https://myon-bioinformatics.github.io/tools/#london) · [🥖 Fake Paris](https://myon-bioinformatics.github.io/tools/#paris) · [🏮 せやかて大阪](https://myon-bioinformatics.github.io/tools/#osaka) · [🏯 世界の尾張](https://myon-bioinformatics.github.io/tools/#nagoya) · [📷 実空間×仮想](https://myon-bioinformatics.github.io/tools/#overworld-spot-real-gate) |
 | 📽️ 画像・スライド工房 | 画像とスライドを1画面で編集。ヒートマップのシーン JSON を取り込み、PNG・SVG・PPTX に出力。 | このサイト | PySaiyanWeBoo · Ironmate | [開く](https://myon-bioinformatics.github.io/tools/#slide-studio) |

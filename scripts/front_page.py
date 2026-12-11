@@ -30,7 +30,7 @@ _site_url = _services['portfolio']['pages']['url']
 # returns its document, or ``{path: content}``: its one #panel and the files it brings (hash-locked); a maker that takes ``output``
 # is made when the site is built, from what ``record``, the function run at deploy time (``--record``), put there.
 # One card is one tool: its folder, its #panel, 🚪, 🏠 and README's table follow from it. A card may hold more tools (``with``: each as a
-# card is written, a #panel of its own): the shelf shows one card, and its links open them (``_card``, ``portal_tools``).
+# card is written, a #panel of its own): the shelf opens the first view; the shared view group switches its members (``_card``, ``portal_tools``).
 # 💾 ``saves`` is what a tool also leaves as a file, rows of the header's 💾 while it shows (project_pages.py SAVES: txt, docx, csv, xlsx). ``words`` are the names in 🌐's other languages. ``from`` names the repositories a card is built from (🧩, plain
 # text; 🚀 Projects links them): the card is a tool made of their parts, not those projects. Everything is escaped.
 # ``tap``: what the card's 🎥 sample taps first on its pages (project_pages.py ``record_samples(taps=…)``).
@@ -45,9 +45,9 @@ _named = {label.partition(' ')[2] for label in _places.values()}
 _english = {tool['label']: tool['label_en'] for spec in _world['EXAMPLES'].values()      # 🌐 a place the catalogue has no words for reads by
             for tool in (spec.get('tools') or {}).values() if tool.get('label_en')}        # the name its own world gives it (label_en)
 PORTAL = [
- {'title': '📝 文書整形', 'id': 'documents',       # 🗂 one card for what shapes a document: each tool below is a #panel of its own
-  'text': 'Markdown を打って Word・PowerPoint・Excel に。HTML から本文を取り出し、形式を検査。',
-  'words': {'文書整形': ['Document tools', 'Outils de documents', 'Herramientas de documentos', 'Ferramentas de documentos', 'أدوات المستندات', '文档工具', 'Инструменты для документов', 'Alat dokumen', 'Dokumentwerkzeuge', 'Zana za hati']},
+ {'title': '📝 文書生成工房', 'id': 'documents',       # 🗂 one entrance; the shared tabs switch document operations
+  'text': '',
+  'words': {'文書生成工房': ['Document tools', 'Outils de documents', 'Herramientas de documentos', 'Ferramentas de documentos', 'أدوات المستندات', '文档工具', 'Инструменты для документов', 'Alat dokumen', 'Dokumentwerkzeuge', 'Zana za hati']},
   'with': [
    {'title': '📝 リッチMarkdown', 'id': 'rich-markdown',      # 💾 its own rows (Markdown・Word・PowerPoint・Excel): tools/rich_markdown.py
     'text': '文章・表・図・数式を Markdown で打って表示。💾 Word・PowerPoint・Excel、📂 Word も開く。',
@@ -118,11 +118,12 @@ PORTAL = [
 
 
 def _card(card: dict) -> dict:
-    """🔗 A card as the site reads it. Its links, unless it says: 開く → its own #panel (a card that makes one), then each tool it
-    holds (``with``) by that tool's name. Its ``words`` and ``from`` are its own and its tools' together, so 🌐 and 🧩 know them all."""
+    """🔗 A card as the site reads it: 開く → its own #panel or the first member of a view group.
+    Its ``words`` and ``from`` are its own and its tools' together, so 🌐 and the README know them all."""
     held = card.get('with', ())
     own = [('開く →', f"./tools/#{card['id']}")] if 'make' in card or 'build' in card else []
-    return {'links': own + [(f"{tool['title']} →", f"./tools/#{tool['id']}") for tool in held], **card,
+    entry = [('開く →', f"./tools/#{held[0]['id']}")] if held else []
+    return {'links': own or entry, **card,
             'words': {ja: row for part in (card, *held) for ja, row in part.get('words', {}).items()},
             'from': tuple(dict.fromkeys(name for part in (card, *held) for name in part.get('from', ())))}
 
@@ -152,8 +153,9 @@ def portal_card_html(card, samples=frozenset()) -> str:
         parts.append(h.tag('a', h.tag('img', attrs={'src': f'./media/pages/tools/{key}.gif', 'alt': f'🎥 {card["title"]}',
                          'loading': 'lazy', 'width': 240, 'height': 456}),
                          attrs={'class': 'project-sample', 'href': card['links'][0][1]}))
-    parts.append(h.tag('p', card['text']))
-    if 'from' in card:
+    if card['text']:
+        parts.append(h.tag('p', card['text']))
+    if 'from' in card and not card.get('with'):
         parts.append(h.tag('p', '🧩 出どころ: ' + ' · '.join(card['from']), attrs={'class': 'portal-from'}))
     if not shown or len(card['links']) > 1:
         parts += [h.tag('a', label, attrs={'href': href}) for label, href in card['links']]
