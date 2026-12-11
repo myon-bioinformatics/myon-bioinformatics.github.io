@@ -46,6 +46,8 @@ EDITOR_HTML = """<section id="composition" class="ui-panel" data-music-editor da
         f'<option value="{mark}" data-value="{value}"{" selected" if value == 8 else ""}>{mark} {name}</option>' for mark, value, name in (
             ("🎶", 1, "全音符"), ("🎵", 2, "二分音符"), ("♩", 4, "四分音符"), ("♪", 8, "八分音符"), ("♬", 16, "十六分音符"))) + """</select></label>
     <label title="押した音をトラックに足す"><input type="checkbox" id="song-key-stamp" checked> ✍️ 入力</label>
+    <label title="PCキーボード（既定 A〜J・Z/X）で鍵盤を弾く"><input type="checkbox" id="song-pc-keys"> ⌨️ PC鍵盤</label>
+    <button class="ui-button" type="button" id="song-pc-bind" aria-pressed="false" title="任意のPCキーを鍵盤に割り当てる">🎛 キー割当</button>
     <a href="https://github.com/myon-bioinformatics/MAKIMONO/blob/main/docs/browser-modules.md" title="🎼 録音: nbrosowsky/tonejs-instruments（CC BY 3.0）・sonic-pi-net/sonic-pi（CC0）・karolpiczak/ESC-50 の ESC-10（CC BY 3.0）">©</a>
   </div>
   <div id="song-audio" class="ui-studio-row" hidden>
@@ -669,30 +671,66 @@ if (editor) {
     stamped.value = [...lines, tokens.join(" ")].join("\n");
     stamped.dispatchEvent(new Event("input", {bubbles: true}));   // the draft keeps it, as a typed change
   });
-  const KEYBOARD_MAP = {a: "C", w: "D♭", s: "D", e: "E♭", d: "E", f: "F", t: "G♭", g: "G", y: "A♭", h: "A", u: "B♭", j: "B"};
+  const DEFAULT_KEY_MAP = {KeyA: "C", KeyW: "D♭", KeyS: "D", KeyE: "E♭", KeyD: "E", KeyF: "F", KeyT: "G♭", KeyG: "G", KeyY: "A♭", KeyH: "A", KeyU: "B♭", KeyJ: "B"};
+  const KEY_MAP_STORAGE = "portfolio-song-pc-keys";
+  let keyMap = {...DEFAULT_KEY_MAP};
+  try {
+    const saved = JSON.parse(localStorage.getItem(KEY_MAP_STORAGE) || "null");
+    if (saved && typeof saved === "object" && !Array.isArray(saved)) keyMap = saved;
+  } catch {}
+  let bindMode = false, bindingNote = null;
+  if ($("song-pc-bind")) $("song-pc-bind").onclick = () => {
+    bindMode = !bindMode;
+    bindingNote = null;
+    $("song-pc-bind").setAttribute("aria-pressed", String(bindMode));
+    $("song-status").textContent = bindMode
+      ? "割り当てたい鍵盤（C〜B）を押してから、使いたいPCキーを押してください。"
+      : "キー割当モードを終了しました。";
+  };
+  $("song-keys")?.addEventListener("click", ({target}) => {
+    if (!bindMode) return;
+    const btn = target.closest("button[data-note]");
+    if (!btn) return;
+    bindingNote = btn.dataset.note;
+    $("song-status").textContent = `🎹 ${bindingNote} に割り当てる PC キーを押してください（Esc で中止）。`;
+  }, true);
   document.addEventListener("keydown", event => {
     if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
     if (editor.closest("[data-ui-view]")?.hidden) return;
+    if (bindMode && bindingNote) {
+      event.preventDefault();
+      if (event.code === "Escape") { bindingNote = null; $("song-status").textContent = "キー割当を中止しました。"; return; }
+      for (const [code, note] of Object.entries(keyMap)) if (note === bindingNote) delete keyMap[code];
+      keyMap[event.code] = bindingNote;
+      try { localStorage.setItem(KEY_MAP_STORAGE, JSON.stringify(keyMap)); } catch {}
+      if ($("song-pc-keys")) $("song-pc-keys").checked = true;
+      $("song-status").textContent = `✅ ${event.code} → ${bindingNote} を割り当てました。`;
+      bindingNote = null;
+      return;
+    }
+    if (!$("song-pc-keys")?.checked) return;
     const tag = event.target?.tagName;
     if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || event.target?.isContentEditable) return;
-    const k = event.key.toLowerCase();
-    if (k === "z" || k === "x") {
+    const mapped = keyMap[event.code];
+    if (!mapped && (event.code === "KeyZ" || event.code === "KeyX")) {
       const oct = $("song-octave");
       if (!oct) return;
-      const next = Math.max(1, Math.min(6, Number(oct.value) + (k === "x" ? 1 : -1)));
+      const next = Math.max(1, Math.min(6, Number(oct.value) + (event.code === "KeyX" ? 1 : -1)));
       if (String(next) !== oct.value) {
         oct.value = String(next);
         oct.dispatchEvent(new Event("input", {bubbles: true}));
       }
       return;
     }
-    const note = KEYBOARD_MAP[k];
-    if (!note) return;
-    const btn = $("song-keys")?.querySelector(`[data-note="${note}"]`);
+    if (!mapped) return;
+    const btn = $("song-keys")?.querySelector(`[data-note="${mapped}"]`);
     if (!btn) return;
     btn.classList.add("is-active");
-    setTimeout(() => btn.classList.remove("is-active"), 160);
     btn.click();
+  });
+  document.addEventListener("keyup", event => {
+    const note = keyMap[event.code];
+    if (note) $("song-keys")?.querySelector(`[data-note="${note}"]`)?.classList.remove("is-active");
   });
   if ($("song-transpose-apply")) $("song-transpose-apply").onclick = async () => {
     const box = stamped?.closest("[data-song-track]"), field = box?.querySelector("[data-track-transpose]");
