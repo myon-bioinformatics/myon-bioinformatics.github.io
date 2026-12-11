@@ -1,0 +1,45 @@
+# 🚧 ボトルネック通過と滞留の保存則
+
+流入速度がボトルネック通過上限を超えると、超過分がバッファ（手前の車列や在庫）に滞留し、総台数・総量は廃棄されずに保存されます（FFSS [`fluidlib/domain_queues.py`](https://github.com/myon-bioinformatics/FluidFullSpeedSimulation/pull/121)）。
+
+## 流入・バッファ・流出のフロー
+
+```ascii-figure
+{
+  "schema": "ascii-artist-figure/1",
+  "kind": "checklist",
+  "data": {
+    "title": "ボトルネックと滞留の 3 区分",
+    "sections": [{
+      "heading": "流入 → ボトルネック → 流出",
+      "items": [
+        {"label": "流入車両 (6 台/s)", "state": "doing", "note": "上流から一定レートでボトルネック手前へ到着する。"},
+        {"label": "バッファ / ボトルネック (上限 4 台/s)", "state": "todo", "note": "超過分 2 台/s が手前に蓄積し、渋滞・滞留台数が増加する。"},
+        {"label": "流出と台数保存", "state": "done", "note": "通過率 67% でも廃棄は発生せず、総車両数 = 通過 + 滞留 が常に成立。"}
+      ]
+    }]
+  }
+}
+```
+
+## ボトルネック手前の滞留推移（DRAgoWing）
+
+```dragowing-figure
+{
+  "kind": "series",
+  "args": {
+    "x": [0, 3, 6, 9, 12, 14],
+    "y": [0, 6, 12, 18, 24, 28],
+    "name": "滞留台数 (台)",
+    "x_title": "経過時間 (s)",
+    "y_title": "滞留台数 (台)",
+    "title": "流入 6 台/s・通過上限 4 台/s のときの滞留台数"
+  }
+}
+```
+
+## 離散時間の台数保存則
+
+```mathml
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><mrow><msub><mi>N</mi><mtext>in</mtext></msub><mo>=</mo><msub><mi>N</mi><mtext>out</mtext></msub><mo>+</mo><msub><mi>N</mi><mtext>queue</mtext></msub></mrow></math>
+```
