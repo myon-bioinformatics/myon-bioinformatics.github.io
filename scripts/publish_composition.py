@@ -63,7 +63,7 @@ EDITOR_HTML = """<section id="composition" class="ui-panel" data-music-editor da
   <ol class="ui-current-items" id="song-sections" aria-label="曲順"></ol>
   <div id="song-timeline" hidden></div>
   <p class="ui-status" id="song-timeline-status" hidden></p>
-  <label class="ui-field">歌詞<textarea class="ui-input" id="song-lyrics" data-ui-draft="portfolio-song-lyrics" rows="4"></textarea></label>
+  <label class="ui-field">歌詞<textarea class="ui-input" id="song-lyrics" data-ui-draft="portfolio-song-lyrics" rows="4" placeholder="歌詞を入力（省略可）"></textarea></label>
   <details class="ui-panel listen-cochlea-panel" data-cochlea-panel>
     <summary>👂 聴覚器（蝸牛 ERB モデル）</summary>
     <p>外耳・中耳の通過特性 → 蝸牛基底膜（16 ERB 帯域: 100–3800 Hz）→ 有毛細胞整流・対数圧縮による発火分布をリアルタイム表示します。</p>
@@ -72,7 +72,7 @@ EDITOR_HTML = """<section id="composition" class="ui-panel" data-music-editor da
       <button class="ui-button" type="button" id="song-cochlea-python">🐍 Python 蝸牛モデルで解析</button>
     </div>
     <canvas class="listen-cochlea" id="song-cochlea-canvas" width="560" height="150" aria-label="蝸牛 ERB 発火マップ"></canvas>
-    <p class="ui-status" id="song-cochlea-status" role="status">鍵盤を押すかマイクを開くと基底膜の発火を表示します。</p>
+    <p class="ui-status" id="song-cochlea-status" aria-live="polite">鍵盤を押すかマイクを開くと基底膜の発火を表示します。</p>
   </details>
   <details class="ui-panel listen-xy-panel" data-xy-panel>
     <summary>🎛 サンプラー＆XYパッド（エフェクター・音階演奏）</summary>
@@ -80,7 +80,7 @@ EDITOR_HTML = """<section id="composition" class="ui-panel" data-music-editor da
       <button class="ui-button" type="button" id="song-sample-rec" aria-pressed="false">⏺ 録音して鍵盤化（2秒）</button>
       <label title="録音した音を鍵盤で鳴らす"><input type="checkbox" id="song-sample-use" disabled> 🎹 録音音で弾く</label>
     </div>
-    <p class="ui-status" id="song-sample-status" role="status">録音すると、その音程を基準に鍵盤で音階演奏できます。</p>
+    <p class="ui-status" id="song-sample-status" aria-live="polite">録音すると、その音程を基準に鍵盤で音階演奏できます。</p>
     <div class="ui-studio-row">
       <label>モード <select class="ui-input" id="song-xy-mode">
         <option value="scale">🎹 音階スワイプ（X: 音階 / Y: LPF・ビブラート）</option>
@@ -88,7 +88,7 @@ EDITOR_HTML = """<section id="composition" class="ui-panel" data-music-editor da
       </select></label>
     </div>
     <canvas class="listen-xy" id="song-xy-pad" width="320" height="180" aria-label="XY エフェクター・音階パッド"></canvas>
-    <p class="ui-status" id="song-xy-status" role="status">パッドに触れて動かすと演奏・フィルタ操作ができます。</p>
+    <p class="ui-status" id="song-xy-status" aria-live="polite">パッドに触れて動かすと演奏・フィルタ操作ができます。</p>
   </details>
   <details class="ui-panel listen-soundtest-panel" data-soundtest-panel>
     <summary>🔊 サウンド＆マイクテスト</summary>
@@ -98,7 +98,7 @@ EDITOR_HTML = """<section id="composition" class="ui-panel" data-music-editor da
       <button class="ui-button" type="button" id="song-test-sweep">〰️ スイープ (100–3800 Hz)</button>
       <button class="ui-button" type="button" id="song-test-mic" aria-pressed="false">🎙 マイクレベル確認</button>
     </div>
-    <p class="ui-status" id="song-soundtest-status" role="status">L/R・スイープ出力やマイク入力レベル（dBFS / クリップ）を確認できます。</p>
+    <p class="ui-status" id="song-soundtest-status" aria-live="polite">L/R・スイープ出力やマイク入力レベル（dBFS / クリップ）を確認できます。</p>
   </details>
 </section>"""
 
