@@ -735,7 +735,7 @@ def test_lab_in_chromium_with_pyodide_and_a_gif(tmp_path):
                         const labels = [...el.querySelectorAll('.scatterlayer .textpoint text')].map(n => ({
                             ...paint(n), value: n.textContent, owner: n.ownerSVGElement.getAttribute('class'),
                             font: getComputedStyle(n).fontSize,
-                            matrix: n.getScreenCTM()?.toJSON()
+                            matrix: ((m) => m ? [m.a, m.b, m.c, m.d, m.e, m.f] : null)(n.getScreenCTM())
                         }));
                         return {theme: document.body.dataset.uiTheme,
                             scheme: getComputedStyle(el).colorScheme,
