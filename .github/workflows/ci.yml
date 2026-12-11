@@ -38,7 +38,7 @@ jobs:
         {
           "assets": ["tests/test_assets.py"],
           "catalog": ["scripts/repos_catalog_delta.py", "tests/test_repos_catalog_delta.py", ".github/workflows/repos-api.yml"],
-          "flow": ["scripts/flow_lab.py", "tools/vendor/lab/wave_lab.py", "vendor/ssislib/__init__.py", "vendor/ssislib/wave.py", "vendor/ssislib/result_summary.py", "scripts/onto_flow.py", "scripts/repo_operations.py", "tests/test_repo_operations.py", "tests/test_flow_lab.py"],
+          "flow": ["scripts/flow_lab.py", "tools/vendor/lab/wave_lab.py", "vendor/ssislib/__init__.py", "vendor/ssislib/wave.py", "vendor/ssislib/result_summary.py", "scripts/onto_flow.py", "scripts/repo_operations.py", "tests/test_repo_operations.py", "tests/test_flow_lab.py", "tests/test_daniell_markdown.py", "docs/daniell-cell.md"],
           "front": ["tests/test_front_page.py", "tests/test_maps.py"],
           "guides": ["tests/test_osaka_guide.py", "tests/test_world_education.py", "tests/test_world_tokyo.py"],
           "listen": ["scripts/listen_lab.py", "vendor/ssislib/__init__.py", "vendor/ssislib/wave.py", "vendor/ssislib/result_summary.py", "vendor/ssislib/signal.py", "tests/test_listen_lab.py", "vendor/dragowing/dragowing.py", "vendor/dragowing/vendor/tools/stdlib_min/plotly_min.py"],
@@ -170,7 +170,7 @@ jobs:
         if: steps.plan.outputs.flow == 'true'
         run: uv run --locked --only-group test --with 'rdflib==7.6.0' python -m pytest tests/test_flow_lab.py::test_onto_exchange_roundtrip
       - name: Stage BlueProbe standalone DOM observer for rich Markdown acceptance
-        if: steps.plan.outputs.full == 'true'
+        if: steps.plan.outputs.full == 'true' || steps.plan.outputs.flow == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: myon-bioinformatics/BlueProbe
@@ -231,6 +231,38 @@ jobs:
           cli: python -m playwright
           profile: full
           cache: "true"
+      - name: Checkout FFSS
+        if: needs.static.outputs.flow == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: myon-bioinformatics/FluidFullSpeedSimulation
+          ref: main
+          path: .test-deps/flow/FluidFullSpeedSimulation
+          persist-credentials: false
+      - name: Checkout DRAgoWing
+        if: needs.static.outputs.flow == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: myon-bioinformatics/DRAgoWing
+          ref: main
+          path: .test-deps/flow/DRAgoWing
+          persist-credentials: false
+      - name: Stage BlueProbe standalone DOM observer for E34 acceptance
+        if: needs.static.outputs.flow == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: myon-bioinformatics/BlueProbe
+          ref: bd559407777c75d3c19bb76dd5f20352562437f8 # same verified pin as static lane
+          path: .test-deps/blueprobe
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            blueprobe.py
+      # E34 uses only the recorded providers, RenderMarket and the locked browser tools.
+      # Run before unrelated front-page checks so their failures cannot hide this result.
+      - name: Check E34 rich Markdown in Chromium
+        if: needs.static.outputs.flow == 'true'
+        run: python -m pytest tests/test_daniell_markdown.py::test_e34_render_market_browser -q
       - name: Stage verified SSIS spring reference
         if: needs.static.outputs.front == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -271,22 +303,6 @@ jobs:
         run: python -m pytest tests/test_site.py -k chat_in_chromium -q
       # 🌊 The flow lab's Python (tests/test_flow_lab.py reads them here as the page reads media/flow/python.json at deploy;
       # under flow/; --stage builds DRAgoWing's own tool from it too, so the link tests cover that page).
-      - name: Checkout FFSS
-        if: needs.static.outputs.flow == 'true'
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: myon-bioinformatics/FluidFullSpeedSimulation
-          ref: main
-          path: .test-deps/flow/FluidFullSpeedSimulation
-          persist-credentials: false
-      - name: Checkout DRAgoWing
-        if: needs.static.outputs.flow == 'true'
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: myon-bioinformatics/DRAgoWing
-          ref: main
-          path: .test-deps/flow/DRAgoWing
-          persist-credentials: false
       - name: Checkout ONTO registered variables
         if: needs.static.outputs.flow == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
