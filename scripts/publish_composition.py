@@ -86,6 +86,16 @@ EDITOR_HTML = """<section id="composition" class="ui-panel" data-music-editor da
     <canvas class="listen-xy" id="song-xy-pad" width="320" height="180" aria-label="XY エフェクター・音階パッド"></canvas>
     <p class="ui-status" id="song-xy-status" role="status">パッドに触れて動かすと演奏・フィルタ操作ができます。</p>
   </details>
+  <details class="ui-panel listen-soundtest-panel" data-soundtest-panel>
+    <summary>🔊 サウンド＆マイクテスト</summary>
+    <div class="ui-studio-row">
+      <button class="ui-button" type="button" id="song-test-left">◀ 左 (L)</button>
+      <button class="ui-button" type="button" id="song-test-right">▶ 右 (R)</button>
+      <button class="ui-button" type="button" id="song-test-sweep">〰️ スイープ (100–3800 Hz)</button>
+      <button class="ui-button" type="button" id="song-test-mic" aria-pressed="false">🎙 マイクレベル確認</button>
+    </div>
+    <p class="ui-status" id="song-soundtest-status" role="status">L/R・スイープ出力やマイク入力レベル（dBFS / クリップ）を確認できます。</p>
+  </details>
 </section>"""
 
 def python_sources(root: Path) -> dict[str, str]:
@@ -569,6 +579,75 @@ if (editor) {
     xyPad.addEventListener("pointerup", releaseXy);
     xyPad.addEventListener("pointercancel", releaseXy);
   }
+  let micLevelTimer = 0;
+  const stopTestMic = () => {
+    clearInterval(micLevelTimer);
+    micLevelTimer = 0;
+    const btn = $("song-test-mic");
+    if (btn) { btn.textContent = "🎙 マイクレベル確認"; btn.setAttribute("aria-pressed", "false"); }
+  };
+  document.addEventListener("studio-audio-stop", stopTestMic);
+  window.addEventListener("pagehide", stopTestMic);
+  const playOutputTest = (pan, sweep) => {
+    const ctx = ensureAudio();
+    if (!ctx) return;
+    const now = ctx.currentTime, osc = ctx.createOscillator(), gain = ctx.createGain();
+    const dur = sweep ? 1.5 : 0.45;
+    osc.type = "sine";
+    if (sweep) {
+      osc.frequency.setValueAtTime(100, now);
+      osc.frequency.exponentialRampToValueAtTime(3800, now + dur);
+    } else {
+      osc.frequency.setValueAtTime(440, now);
+    }
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(0.18, now + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+    osc.connect(gain);
+    if (ctx.createStereoPanner && pan !== 0) {
+      const panner = ctx.createStereoPanner();
+      panner.pan.setValueAtTime(pan, now);
+      gain.connect(panner);
+      panner.connect(ctx.destination);
+    } else {
+      gain.connect(ctx.destination);
+    }
+    if (cochleaAnalyser) gain.connect(cochleaAnalyser);
+    activeAnalyser = cochleaAnalyser;
+    activeSampleRate = ctx.sampleRate;
+    osc.start(now);
+    osc.stop(now + dur + 0.02);
+    if ($("song-cochlea-canvas")?.closest("details")?.open) startCochleaLoop((dur + 0.1) * 1000);
+    $("song-soundtest-status").textContent = sweep
+      ? "〰️ 100 → 3800 Hz スイープ再生中"
+      : (pan < 0 ? "◀ 左 (L) 440 Hz 再生中" : "▶ 右 (R) 440 Hz 再生中");
+  };
+  if ($("song-test-left")) $("song-test-left").onclick = () => playOutputTest(-1, false);
+  if ($("song-test-right")) $("song-test-right").onclick = () => playOutputTest(1, false);
+  if ($("song-test-sweep")) $("song-test-sweep").onclick = () => playOutputTest(0, true);
+  if ($("song-test-mic")) $("song-test-mic").onclick = async () => {
+    const btn = $("song-test-mic"), status = $("song-soundtest-status");
+    if (micLevelTimer) { stopTestMic(); stopMic(); status.textContent = "マイクテストを停止しました。"; return; }
+    if (!micStream && $("song-cochlea-mic")) await $("song-cochlea-mic").click();
+    if (!micStream || !cochleaAnalyser) return;
+    btn.textContent = "⏹ レベル確認を止める";
+    btn.setAttribute("aria-pressed", "true");
+    const timeBuf = new Float32Array(cochleaAnalyser.fftSize);
+    micLevelTimer = setInterval(() => {
+      if (!micStream) { stopTestMic(); return; }
+      cochleaAnalyser.getFloatTimeDomainData(timeBuf);
+      let sum = 0, peak = 0;
+      for (let i = 0; i < timeBuf.length; i++) {
+        const a = Math.abs(timeBuf[i]);
+        if (a > peak) peak = a;
+        sum += a * a;
+      }
+      const rms = Math.sqrt(sum / timeBuf.length);
+      const rmsDb = rms > 1e-6 ? (20 * Math.log10(rms)).toFixed(1) : "-∞";
+      const peakDb = peak > 1e-6 ? (20 * Math.log10(peak)).toFixed(1) : "-∞";
+      status.textContent = `🎙 RMS ${rmsDb} dBFS / Peak ${peakDb} dBFS${peak >= 0.98 ? " ⚠️ CLIP!" : ""}`;
+    }, 100);
+  };
   let stamped = editor.querySelector("[data-track-text]");
   editor.addEventListener("focusin", ({target}) => { if (target.matches("[data-track-text]")) stamped = target; });
   $("song-keys").addEventListener("click", ({target}) => {

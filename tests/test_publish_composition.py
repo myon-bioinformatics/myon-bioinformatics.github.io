@@ -67,6 +67,12 @@ class CompositionMountTests(unittest.TestCase):
         self.assertIn(b'id="song-xy-mode"', doc)
         self.assertIn('MediaRecorder', music.audition_js('https://runtime.example/pyodide/'))
         self.assertIn('createBiquadFilter', music.audition_js('https://runtime.example/pyodide/'))
+        self.assertIn(b'data-soundtest-panel', doc)
+        self.assertIn(b'id="song-test-left"', doc)
+        self.assertIn(b'id="song-test-right"', doc)
+        self.assertIn(b'id="song-test-sweep"', doc)
+        self.assertIn(b'id="song-test-mic"', doc)
+        self.assertIn('createStereoPanner', music.audition_js('https://runtime.example/pyodide/'))
 
     def test_the_composer_mounts_without_a_slide_studio(self):
         del self.panels[SLIDES]
