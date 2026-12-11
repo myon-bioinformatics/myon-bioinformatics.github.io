@@ -574,16 +574,24 @@ def header_html() -> str:
 '''
 
 
+def ui_text(en: str, ja: str) -> str:
+    """Portfolio wording for the existing PSWB locale switch; other locales fall back to English."""
+    return f'<span data-texts="{_a(json.dumps({"en": en, "ja": ja}, ensure_ascii=False))}">{_e(en)}</span>'
+
+
 def intro_section_html(root: Path | None = None) -> str:
-    default_root = Path(__file__).resolve().parents[1]
-    base = default_root if root is None else Path(root)
-    body = markdown_fragment(base, 'docs/intro.md').strip()
-    return f'    <section id="intro" class="container intro">\n      {body}\n    </section>\n\n'
+    base = Path(__file__).resolve().parents[1] if root is None else root
+    versions = "".join(
+        f'<div lang="{lang}" data-portfolio-intro="{lang}"{" hidden" if lang == "ja" else ""}>'
+        f'{markdown_fragment(base, source).strip()}</div>'
+        for lang, source in (("en", "docs/intro.md"), ("ja", "docs/intro.ja.md"))
+    )
+    return f'    <section id="intro" class="container intro">\n      {versions}\n    </section>\n\n'
 
 
 def profile_section_html(view) -> str:
     return f'''    <section id="profile" class="container">
-      <h2>🧑‍💻 Profile</h2>
+      <h2>{ui_text('🧑‍💻 Profile', '🧑‍💻 プロフィール')}</h2>
       <div id="profile-render-root"></div>
 {view}
     </section>
@@ -627,15 +635,15 @@ def guide_demo_gallery(ui, projects, demos) -> str:
 
 def projects_section_html(view, topics, guide_demos='') -> str:
     return f'''    <section id="projects" class="container">
-      <h2>🚀 Projects</h2>
-      <p class="section-sub">Each card is a public repository: the title opens GitHub, 🌐 Pages opens the live site when there is one, and 📄 opens a recorded example on this portfolio.</p>
+      <h2>{ui_text('🚀 Projects', '🚀 プロジェクト')}</h2>
+      <p class="section-sub">{ui_text("Each card is a public repository: the title opens GitHub, 🌐 Pages opens the live site when there is one, and 📄 opens a recorded example on this portfolio.", "カードは公開リポジトリです。タイトルでGitHub、🌐 Pagesで公開サイト、📄でこのポートフォリオに記録した見本を開けます。")}</p>
       <div class="projects-controls" id="projects-controls">
         <div class="project-search-wrap">
           <input class="ui-input" type="search" id="project-search-input" placeholder="Search projects by name, description, or topic..." aria-label="Search projects">
           <button type="button" id="project-search-clear" class="btn-clear" hidden aria-label="Clear search">✕</button>
         </div>
         <details class="project-topic-controls">
-          <summary>Filter by topic</summary>
+          <summary>{ui_text('Filter by topic', 'トピックで絞り込む')}</summary>
           <div class="project-tags-filter" id="project-tags-filter" role="group" aria-label="Filter projects by topic">{topics}</div>
         </details>
       </div>
@@ -654,7 +662,7 @@ def projects_section_html(view, topics, guide_demos='') -> str:
 def highlights_section_html(view) -> str:
     return f'''    <section id="ai-highlights" class="container">
       <div class="section-header-wrap">
-        <h2>🤖 AI &amp; Tech Highlights</h2>
+        <h2>{ui_text('🤖 AI & Tech Highlights', '🤖 AI・技術の注目例')}</h2>
         <button type="button" id="ai-highlights-refresh" class="btn-refresh" aria-label="Refresh AI highlights">🎲 Shuffle</button>
       </div>
       <p id="ai-highlights-status" class="section-sub" role="status">Curated examples — checking live GitHub data.</p>
@@ -667,8 +675,8 @@ def highlights_section_html(view) -> str:
 
 def tools_section_html(samples=frozenset()) -> str:
     return f'''    <section id="tools" class="container">
-      <h2>🧰 Tools</h2>
-      <p>ブラウザで使う道具。🧩 は作りに使ったリポジトリ（それぞれの使い方・検証・GIF は 🚀 Projects の 🌐 Pages）。</p>
+      <h2>{ui_text('🧰 Tools', '🧰 ツール')}</h2>
+      <p>{ui_text("Browser tools. 🧩 shows their source repositories; find guides, checks and GIFs under 🌐 Pages in Projects.", "ブラウザで使う道具。🧩 は作りに使ったリポジトリ（それぞれの使い方・検証・GIF は 🚀 プロジェクトの 🌐 Pages）。")}</p>
 {portal_cards(samples)}    </section>
 
 '''
@@ -1550,6 +1558,13 @@ function bindControls() {
 
 (() => {
   const stored = readStored(VIEW_MODE_BASE_KEY) === configuredViewMode ? readStored(VIEW_MODE_KEY) : null;
+  const showIntro = lang => {
+    for (const intro of document.querySelectorAll("[data-portfolio-intro]")) {
+      intro.hidden = intro.lang !== (lang === "ja" ? "ja" : "en");
+    }
+  };
+  document.addEventListener("ui-lang", event => showIntro(event.detail?.lang));
+  showIntro(document.querySelector("[data-ui-chrome]")?.lang);
   bindControls();
   pickRandomAiHighlights();
   applyViewMode(normalizeViewMode(stored || configuredViewMode));

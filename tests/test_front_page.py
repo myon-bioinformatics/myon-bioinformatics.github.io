@@ -1442,11 +1442,55 @@ def test_cards_and_controls_use_the_pinned_shared_ui(page):
 def test_music_workshop_uses_shared_hints_and_keeps_its_examples(page):
     page.goto("/tools/#listen")
     lyrics = page.locator("#song-lyrics")
-    expect(lyrics).to_have_attribute("placeholder", "歌詞を入力（省略可）")
+    expect(lyrics).to_have_attribute("placeholder", "歌詞をメモ（任意・再生には使いません）")
     expect(lyrics).to_have_value("")
     expect(page.locator("[data-track-text]").last).to_have_attribute("placeholder", "例：C4♩ null♩")
     expect(page.locator("#song-order")).to_have_value("Aメロ サビ サビ")
     expect(page.locator("[data-music-editor] a").first).to_have_attribute("title", re.compile("tonejs-instruments"))
+
+
+@pytest.mark.parametrize("width", [320, 1280])
+def test_portfolio_language_and_tool_io_follow_shared_chrome(page, width):
+    page.set_viewport_size({"width": width, "height": 900})
+    page.goto("/")
+    chrome = page.locator("#tools-chrome")
+    header = chrome.locator(":scope > .ui-world-tools")
+    settings = header.locator('[data-menu="settings"] > summary')
+    expect(header.locator('[data-menu="favorites"]')).to_be_attached()
+    settings.click()
+    chrome.locator("[data-lang]").select_option("ja")
+    expect(page.locator('#intro [lang="ja"]')).to_be_visible()
+    expect(page.locator('#intro [lang="en"]')).to_be_hidden()
+    expect(page.locator("#projects h2")).to_contain_text("プロジェクト")
+
+    page.goto("/tools/#listen")
+    expect(page.locator("#tools-chrome [data-lang]")).to_have_value("ja")
+    lyrics = page.get_by_label("歌詞メモ", exact=True)
+    lyrics.fill("この文字列は翻訳しない")
+    rail = chrome.locator(":scope > .ui-world-side")
+    opener = rail.locator('[data-menu="open"] > summary')
+    saver = rail.locator('[data-menu="save"] > summary')
+    expect(opener).to_be_visible()
+    expect(saver).to_be_visible()
+    assert header.locator('[data-menu="open"], [data-menu="save"]').count() == 0
+
+    settings.click()
+    chrome.locator("[data-lang]").select_option("en")
+    expect(page.get_by_label("Lyrics notes", exact=True)).to_have_value("この文字列は翻訳しない")
+    expect(page.locator("#song-lyrics")).to_have_attribute("placeholder", "Optional lyrics notes (not used in playback)")
+    settings.click()
+    opener.click()
+    expect(rail.locator('[data-menu="open"] [data-chrome-io-row]').filter(has_text="Import MusicXML")).to_be_visible()
+    saver.click()
+    expect(rail.locator('[data-menu="save"] [data-chrome-io-row]').filter(has_text="Export MusicXML")).to_be_visible()
+    assert page.evaluate("document.documentElement.scrollWidth === document.documentElement.clientWidth")
+    page.evaluate("location.hash = 'maps'")
+    expect(chrome.locator("[data-chrome-io-row]").filter(has_text="MusicXML")).to_have_count(0)
+
+    page.goto("/")
+    expect(chrome.locator("[data-lang]")).to_have_value("en")
+    expect(page.locator('#intro [lang="en"]')).to_be_visible()
+    expect(page.locator('#intro [lang="ja"]')).to_be_hidden()
 
 
 def test_a_colour_theme_recolours_every_display_mode_and_is_remembered(page, site):

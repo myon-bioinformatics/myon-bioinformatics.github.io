@@ -854,7 +854,8 @@ def test_the_composer_mounts_with_the_python_song_model_and_pswb_player(tmp_path
     # 🔁 "( … )*N" is QueRyu's to open (arrange_text opens it in parts and order); the 🔁 box plays the song again when it ends
     assert 'await python("queryu", "repeat_text", again(track.text))' in player and b'<input type="checkbox" id="song-loop" data-ui-draft="portfolio-song-loop"' in lab
     assert 'if (last && document.getElementById("song-loop")?.checked) document.dispatchEvent(new CustomEvent("studio-audio-play", {detail: last}));' in player
-    assert b'id="song-save"' in lab and b'<input type="file" id="song-open" accept=".musicxml,.xml" hidden>' in lab
+    assert 'id="song-save" data-chrome-io="MusicXML を書き出す"'.encode() in lab
+    assert 'id="song-open" accept=".musicxml,.xml" data-chrome-io="MusicXML を読み込む"'.encode() in lab
     assert 'sonic-pi-net/sonic-pi（CC0）'.encode() in lab and 'ESC-10（CC BY 3.0）'.encode() in lab
     assert 'new URL("../vendor/tone-studio.build.json", import.meta.url)' in player and 'await player.play(plan);' in player
     assert '"[data-song-track]"' in player and '"[data-track]"' not in player             # the timeline owns data-track

@@ -55,15 +55,16 @@ EDITOR_HTML = """<section id="composition" class="ui-panel" data-music-editor da
     <button class="ui-button" id="song-play" disabled>▶ 再生</button>
     <button class="ui-button" id="song-stop">■ 停止</button>
     <label class="ui-button" title="曲を繰り返し再生する"><input type="checkbox" id="song-loop" data-ui-draft="portfolio-song-loop" aria-label="曲を繰り返し再生する"> 🔁</label>
-    <button class="ui-button" id="song-save" title="MusicXML で保存">💾</button>
-    <label class="ui-button" title="MusicXML を開く">📂<input type="file" id="song-open" accept=".musicxml,.xml" hidden></label>
+    <button class="ui-button" id="song-save" data-chrome-io="MusicXML を書き出す" title="MusicXML を書き出す">💾</button>
+    <label class="ui-button" title="MusicXML を読み込む">📂<input type="file" id="song-open" accept=".musicxml,.xml" data-chrome-io="MusicXML を読み込む" hidden></label>
     <button class="ui-button" type="button" id="song-transpose-apply" title="選択中トラックのトランスポーズを譜面テキストへ反映">🎚→✍️</button>
   </div>
   <p class="ui-status" id="song-status" role="status"></p>
   <ol class="ui-current-items" id="song-sections" aria-label="曲順"></ol>
   <div id="song-timeline" hidden></div>
   <p class="ui-status" id="song-timeline-status" hidden></p>
-  <label class="ui-field">歌詞<textarea class="ui-input" id="song-lyrics" data-ui-draft="portfolio-song-lyrics" rows="4" placeholder="歌詞を入力（省略可）"></textarea></label>
+  <label class="ui-field"><span data-texts='{"ja":"歌詞メモ","en":"Lyrics notes"}'>歌詞メモ</span><textarea class="ui-input" id="song-lyrics" data-ui-draft="portfolio-song-lyrics" rows="4" placeholder="歌詞をメモ（任意・再生には使いません）" aria-describedby="song-lyrics-note"></textarea></label>
+  <p class="ui-muted" id="song-lyrics-note" data-texts='{"ja":"曲データに保存されます。再生時に歌う機能ではありません。","en":"Saved with the score. These notes are not sung during playback."}'>曲データに保存されます。再生時に歌う機能ではありません。</p>
   <details class="ui-panel listen-cochlea-panel" data-cochlea-panel>
     <summary>👂 聴覚器（蝸牛 ERB モデル）</summary>
     <p>外耳・中耳の通過特性 → 蝸牛基底膜（16 ERB 帯域: 100–3800 Hz）→ 有毛細胞整流・対数圧縮による発火分布をリアルタイム表示します。</p>
@@ -198,6 +199,16 @@ document.getElementById("song-audio").hidden = false;
 const editor = document.querySelector("[data-music-editor]");
 if (editor) {
   const $ = id => document.getElementById(id);
+  // PSWB localizes surrounding text but deliberately leaves textarea content alone.
+  const hintLyrics = lang => {
+    $("song-lyrics").placeholder = lang === "ja"
+      ? "歌詞をメモ（任意・再生には使いません）"
+      : "Optional lyrics notes (not used in playback)";
+    $("song-open").dataset.chromeIo = lang === "ja" ? "MusicXML を読み込む" : "Import MusicXML";
+    $("song-save").dataset.chromeIo = lang === "ja" ? "MusicXML を書き出す" : "Export MusicXML";
+  };
+  document.addEventListener("ui-lang", event => hintLyrics(event.detail?.lang));
+  hintLyrics(document.querySelector("[data-ui-chrome]")?.lang ?? "ja");
   // 🐍 The song model is Python (MAKIMONO's Pyodide room): QueRyu puts the parts in the song's order, SSIS gives notes
   // their pitch and time. The room boots when the editor is first touched, so a play press seldom waits for it.
   const room = pythonRoom({runtime: PYODIDE, sources: new URL("./python.json", import.meta.url).href, module: "makimono_pyodide"});
