@@ -1691,7 +1691,8 @@ def test_front_page_english_locale_cross_repo(request, site, locale_front, local
                   for key, count in (expected - actual).items())]
 
     report = evaluate(targets, run_static=lambda _: findings, run_browser=run_browser)
-    assert report["verdict"] == "Supported", (report, errors)
+    assert not findings, json.dumps(findings, ensure_ascii=False, indent=2)
+    assert report["verdict"] == "Supported", json.dumps({"report": report, "browser_errors": errors}, ensure_ascii=False, indent=2)
     assert report["steps_run"] == len(targets)
 
 
