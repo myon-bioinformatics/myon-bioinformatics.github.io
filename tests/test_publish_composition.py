@@ -74,6 +74,8 @@ class CompositionMountTests(unittest.TestCase):
         self.assertIn(b'id="song-test-mic"', doc)
         self.assertIn('createStereoPanner', music.audition_js('https://runtime.example/pyodide/'))
         self.assertIn('KEYBOARD_MAP', music.audition_js('https://runtime.example/pyodide/'))
+        self.assertIn(b'id="song-transpose-apply"', doc)
+        self.assertIn('python("ssislib.signal", "transpose_text"', music.audition_js('https://runtime.example/pyodide/'))
 
     def test_the_composer_mounts_without_a_slide_studio(self):
         del self.panels[SLIDES]

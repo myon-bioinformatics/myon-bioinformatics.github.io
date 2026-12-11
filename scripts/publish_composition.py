@@ -54,6 +54,7 @@ EDITOR_HTML = """<section id="composition" class="ui-panel" data-music-editor da
     <label class="ui-button" title="曲を繰り返し再生する"><input type="checkbox" id="song-loop" data-ui-draft="portfolio-song-loop" aria-label="曲を繰り返し再生する"> 🔁</label>
     <button class="ui-button" id="song-save" title="MusicXML で保存">💾</button>
     <label class="ui-button" title="MusicXML を開く">📂<input type="file" id="song-open" accept=".musicxml,.xml" hidden></label>
+    <button class="ui-button" type="button" id="song-transpose-apply" title="選択中トラックのトランスポーズを譜面テキストへ反映">🎚→✍️</button>
   </div>
   <p class="ui-status" id="song-status" role="status"></p>
   <ol class="ui-current-items" id="song-sections" aria-label="曲順"></ol>
@@ -693,6 +694,22 @@ if (editor) {
     setTimeout(() => btn.classList.remove("is-active"), 160);
     btn.click();
   });
+  if ($("song-transpose-apply")) $("song-transpose-apply").onclick = async () => {
+    const box = stamped?.closest("[data-song-track]"), field = box?.querySelector("[data-track-transpose]");
+    const textEl = box?.querySelector("[data-track-text]"), status = $("song-status");
+    if (!box || !field || !textEl || !field.reportValidity()) return;
+    const semitones = Math.trunc(Number(field.value) || 0);
+    if (!semitones) { status.textContent = "トランスポーズが 0 です。"; return; }
+    try {
+      status.textContent = "⏳ 🐍 譜面を移調中…";
+      const next = await python("ssislib.signal", "transpose_text", textEl.value, semitones);
+      textEl.value = next;
+      textEl.dispatchEvent(new Event("input", {bubbles: true}));
+      field.value = "0";
+      field.dispatchEvent(new Event("input", {bubbles: true}));
+      status.textContent = `${box.dataset.songTrack}: ${semitones > 0 ? "+" : ""}${semitones} 半音を譜面へ反映しました。`;
+    } catch (error) { status.textContent = say(error, "移調できません: "); }
+  };
   // 💾 📂 The song as MusicXML (Ironmate): a part per track, written as typed (its transposition beside the notes).
   $("song-save").onclick = async () => {
     $("song-stop").click();
