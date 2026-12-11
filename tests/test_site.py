@@ -387,13 +387,14 @@ def test_one_card_places_a_tool_everywhere(monkeypatch):
     monkeypatch.setitem(vars(PAGES), 'trial_record', lambda output: ['🧪 recorded'])
     monkeypatch.setitem(vars(PAGES), 'trial_late', lambda ui, output: page(f'📼 {output}'))
     monkeypatch.setitem(vars(PAGES), 'broken_record', lambda output: 1 / 0)
+    monkeypatch.setattr(PAGES, 'record_guide_demos', lambda output: ['🎞 demos'])
     monkeypatch.setattr(PAGES, 'record_tools', lambda output: ['🧰 built'])
     cards = [{'title': '🧪 試し', 'id': 'trial', 'text': '一枚で置かれる。', 'links': [('開く →', './tools/#trial')], 'make': 'trial_panel', 'record': 'trial_record'},
              {'title': '📼 記録から', 'id': 'late', 'text': '記録から作る。', 'links': [('開く →', './tools/#late')], 'make': 'trial_late', 'record': 'broken_record'}]
     monkeypatch.setattr(PAGES._front_module(), 'PORTAL', cards)
     assert PAGES.card_parts(ui) == {'tools/#trial': page('🧪').encode(), 'tools/trial/data.json': b'{}'}       # 🔒 hash-locked
     assert PAGES.card_parts(ui, Path('out'), recorded=True) == {'tools/#late': page('📼 out').encode()}      # 📼 made at build
-    assert PAGES.record(Path('out')) == ['🧪 recorded', '⏸ broken_record: ZeroDivisionError', '🧰 built']
+    assert PAGES.record(Path('out')) == ['🎞 demos', '🧪 recorded', '⏸ broken_record: ZeroDivisionError', '🧰 built']
     assert [place['href'] for place in PAGES.tools_places()] == ['../tools/#trial', '../tools/#late']       # 🚪
     assert '| 🧪 試し | 一枚で置かれる。 | このサイト | — | [開く](https://myon-bioinformatics.github.io/tools/#trial) |' in PAGES.tools_readme()
     cards[0]['from'] = ['CanonicalCore', 'DomainTool']
@@ -429,6 +430,99 @@ def test_every_active_repository_with_pages_is_one_tap_away():
     assert 'id="guides"' not in page and "tools/projects/" not in page and not (SITE / "tools/projects").exists()
     archived = [repo["name"] for repo in catalog["repos"] if repo.get("archived")]
     assert not any(f"github.io/{name}/" in page for name in archived)                          # archived repositories leave the portal
+
+
+def test_public_guide_demos_reuse_original_bytes_and_tabs(tmp_path):
+    import hashlib
+    import pysaiyanweboo as ui
+    source = tmp_path / "source"
+    (source / "docs").mkdir(parents=True)
+    (source / "api").mkdir()
+    name, revision = "Example", "a" * 40
+    pages = "https://myon-bioinformatics.github.io/Example/"
+    (source / "api/repos.json").write_text(json.dumps({"repos": [{"name": name, "pages": pages}]}))
+    (source / PAGES.GUIDE_DEMO_SOURCES).write_text(json.dumps(
+        {"repository": name, "revision": revision, "published_prefix": "demos/",
+         "source_prefix": "docs/evidence/", "count": 2}) + "\n")
+    gif = b"GIF89a" + b"\x01\x00\x01\x00\x00\x00\x00"
+    spec = {"blocks": [{"type": "tabs", "id": "guide", "tabs": [
+        {"label": "🎞 GIF デモ", "blocks": [{"type": "card", "blocks": [
+            {"type": "image", "src": "./demos/first.gif", "alt": "First <demo>"},
+            {"type": "image", "src": "./demos/second.gif", "alt": "Second"}]}]},
+        {"label": "🔬 検証ガイド", "blocks": [{"type": "image", "src": "./demos/ignored.gif"}]}]}]}
+    fetched = []
+    def fetch(url, limit, mime):
+        fetched.append(url)
+        assert url.startswith(f"https://raw.githubusercontent.com/myon-bioinformatics/{name}/{revision}/")
+        return json.dumps(spec).encode() if mime == "application/json" else gif
+    output = tmp_path / "site"
+    assert PAGES.record_guide_demos(output, source, fetch=fetch) == ["🎞 Example: 2 original GIFs @ aaaaaaa"]
+    rows = PAGES.recorded_guide_demos(output)
+    assert len(rows) == 2 and len(fetched) == 3
+    assert all(row["sha256"] == hashlib.sha256(gif).hexdigest() for row in rows)
+    assert fetched[1].endswith("/docs/evidence/first.gif")
+    assert (output / rows[0]["file"]).read_bytes() == gif
+    markup = _front().guide_demo_gallery(ui, [{"name": name, "pages": pages}], rows)
+    assert 'id="guide-demos"' in markup and markup.count('class="ui-tab-input"') == 2
+    assert "First &lt;demo&gt;" in markup and markup.count(f'href="{pages}"') == 2
+    assert _front().guide_demo_gallery(ui, [], rows) == ''
+    # A bad or escaped source is not published, even if one earlier asset was valid.
+    spec["blocks"][0]["tabs"][0]["blocks"][0]["blocks"][1]["src"] = "./demos/../bad.gif"
+    assert PAGES.record_guide_demos(output, source, fetch=fetch)[0].startswith("⏸")
+    assert PAGES.recorded_guide_demos(output) == []
+    spec["blocks"][0]["tabs"][0]["blocks"][0]["blocks"][1]["src"] = "./demos/second.gif"
+    PAGES.record_guide_demos(output, source, fetch=fetch)
+    (output / rows[0]["file"]).write_bytes(gif[:-1] + b"\x01")
+    with pytest.raises(ValueError, match="changed guide demo"):
+        PAGES.recorded_guide_demos(output)
+
+
+def test_transferred_guide_demos_publish_without_network_and_reject_changed_bytes(tmp_path):
+    import hashlib
+    source, output = tmp_path / "source", tmp_path / "site"
+    (source / "docs").mkdir(parents=True)
+    (source / "api").mkdir()
+    name, revision = "Example", "a" * 40
+    (source / "api/repos.json").write_text(json.dumps({"repos": [{"name": name, "pages": "https://example.test/"}]}))
+    gif = b"GIF89a" + b"\x01\x00\x01\x00\x00\x00\x00"
+    file = source / PAGES.GUIDE_DEMO_DIR / "example/01.gif"
+    file.parent.mkdir(parents=True)
+    file.write_bytes(gif)
+    blob_sha = hashlib.sha1(f'blob {len(gif)}\0'.encode() + gif, usedforsecurity=False).hexdigest()
+    entry = {"source": "docs/demo.gif", "label": "Demo", "bytes": len(gif), "blob_sha": blob_sha}
+    (source / PAGES.GUIDE_DEMO_SOURCES).write_text(json.dumps(
+        {"repository": name, "revision": revision, "count": 1, "stored": [entry]}) + "\n")
+    stale = output / PAGES.GUIDE_DEMO_DIR / "example/02.gif"
+    stale.parent.mkdir(parents=True)
+    stale.write_bytes(gif)
+    evidence = output / "docs/evidence/browser.gif"
+    evidence.parent.mkdir(parents=True)
+    evidence.write_bytes(gif)
+    def no_network(*args):
+        pytest.fail("transferred original must not be fetched")
+    PAGES.record_guide_demos(output, source, fetch=no_network, local_only=True)
+    rows = PAGES.recorded_guide_demos(output)
+    assert len(rows) == 1 and rows[0]["blob_sha"] == blob_sha
+    assert (output / rows[0]["file"]).read_bytes() == gif
+    assert not stale.exists() and evidence.read_bytes() == gif
+    assert file.read_bytes() == gif
+    file.write_bytes(gif[:-1] + b"\x01")
+    with pytest.raises(ValueError, match="local guide demo integrity failed"):
+        PAGES.record_guide_demos(output, source, fetch=no_network, local_only=True)
+
+
+def test_public_guide_demo_source_inventory():
+    rows = [json.loads(line) for line in (ROOT / PAGES.GUIDE_DEMO_SOURCES).read_text().splitlines()]
+    assert len(rows) == 10 and sum(row["count"] for row in rows) == 59
+    assert len({row["repository"] for row in rows}) == len(rows)
+    assert all(re.fullmatch(r"[0-9a-f]{40}", row["revision"]) for row in rows)
+    stored = {f'{row["repository"].lower()}/{i:02d}.gif'
+              for row in rows for i, _ in enumerate(row.get("stored", []), 1)}
+    assert len(stored) == 8
+    assert stored == {p.relative_to(ROOT / PAGES.GUIDE_DEMO_DIR).as_posix()
+                      for p in (ROOT / PAGES.GUIDE_DEMO_DIR).rglob("*.gif")}
+    published = PAGES.recorded_guide_demos(SITE)
+    assert {row["file"].removeprefix(PAGES.GUIDE_DEMO_DIR + "/") for row in published} == stored
 
 
 def test_front_page_shows_only_the_moving_samples_this_build_recorded(tmp_path):
@@ -495,15 +589,20 @@ def test_a_tools_card_shows_its_moving_sample_and_the_picture_opens_the_tool(tmp
         ("documents", ["rich-markdown", "html-import", "format-lab"])]
     for card in front.PORTAL:                                                   # 🔗 開く → its own #panel first, then each tool it holds, by name
         own = [("開く →", f"./tools/#{card['id']}")] if "make" in card or "build" in card else []
-        named = [(f"{tool['title']} →", f"./tools/#{tool['id']}") for tool in card.get("with", ())]
-        assert card["links"][:len(own + named)] == own + named and (own or named), card["id"]
+        held = card.get('with', ())
+        entry = [('開く →', f"./tools/#{held[0]['id']}")] if held else []
+        assert card['links'][:len(own or entry)] == (own or entry) and (own or entry), card['id']
     tools = front.portal_tools()                                                # 🧰 every tool once, whoever shows it; no card is a tool twice
     assert len({tool["id"] for tool in tools}) == len(tools) == 14 and len(front.PORTAL) == 12
     assert "documents" not in {tool["id"] for tool in tools} and not any("with" in tool for card in holders for tool in card["with"])
-    assert set(holders[0]["words"]) >= {"文書整形", "リッチMarkdown", "HTML文書取込", "形式変換・検証"} and "テスト結果" in next(card for card in front.PORTAL if card["id"] == "chat")["words"]
+    assert set(holders[0]["words"]) >= {"文書生成工房", "リッチMarkdown", "HTML文書取込", "形式変換・検証"} and "テスト結果" in next(card for card in front.PORTAL if card["id"] == "chat")["words"]
     assert holders[0]["from"] == ("markdown", "ascii_artist", "DRAgoWing", "Ironmate", "PySaiyanWeBoo", "myon-bioinformatics")
     rows = {place["id"]: place for place in PAGES.tools_places()}               # 🚪 a held tool is a place under its own name and text
-    assert rows["html-import"]["label"] == "📄 HTML文書取込" and "test-report" not in rows and "テスト結果" in rows["chat"]["text"] and "documents" not in rows
+    assert rows["rich-markdown"]["label"] == "📝 リッチMarkdown" and not {"html-import", "format-lab", "documents", "test-report"} & rows.keys()
+    assert "テスト結果" in rows["chat"]["text"]
+    workshop = front.portal_card_html(holders[0])
+    assert "文書生成工房" in workshop and "出どころ:" not in workshop and workshop.count("<a href=") == 1
+    assert 'href="./tools/#rich-markdown"' in workshop and "#html-import" not in workshop and "#format-lab" not in workshop
     titles = [card["title"] for card in front.PORTAL]                          # 🏷️ one name each: an emoji, then its words
     assert len(set(titles)) == len(titles) and all(re.fullmatch(r"\S+ \S.*", title) and not title[0].isalnum() for title in titles)
     everything = front.portal_cards(frozenset(f"tools/{key}" for key in ids))
@@ -747,17 +846,23 @@ def test_ironmate_pptx_status_is_prototype_not_product_ready():
 
 
 def test_tool_cards_are_named_for_what_they_do_not_for_a_repository():
-    """🏷 A card built from other repositories is a tool, not those projects: its title, id and paths are not a repository
-    name, and a 🧩 line names where it comes from (every ``from`` is a real repository)."""
+    """Every source names a real repository; grouped cards keep provenance off the shelf."""
     front = _front()
     names = {repo['name'].lower() for repo in json.loads((ROOT / 'api/repos.json').read_text(encoding='utf-8'))['repos']}
-    page = (SITE / "index.html").read_text()
+    page = (SITE / "index.html").read_text(encoding="utf-8")
     for card in front.PORTAL:
-        assert card['title'].lower() not in names and card.get('id', '').lower() not in names, card['title']
-        for name in card.get('from', ()):
+        assert card['title'].lower() not in names and card['id'].lower() not in names, card['title']
+        providers = tuple(dict.fromkeys(
+            name for item in (card, *card.get('with', ())) for name in item.get('from', ())
+        ))
+        for name in providers:
             assert name.lower() in names, name
-        if 'from' in card:
-            assert '🧩 出どころ: ' + ' · '.join(card['from']) in page, card['title']
+        start = page.index(f'<h3 id="{card["id"]}">')
+        markup = page[start:page.index("</article>", start)]
+        if card.get('with'):
+            assert 'class="portal-from"' not in markup, card['title']
+        elif providers:
+            assert '🧩 出どころ: ' + ' · '.join(providers) in markup, card['title']
         links = card['links'] if isinstance(card['links'], list) else []
         assert not any(f'/tools/{name}/' in href.lower() for _, href in links for name in names), card['title']
 
@@ -3695,7 +3800,7 @@ def test_the_skip_link_is_added_once_and_only_to_a_page_with_the_header():
 HTML_IMPORT_ENGINES = __import__('os').environ.get('HTML_IMPORT_BROWSERS', 'chromium').split(',')
 HTML_IMPORT_INPUT = '<article class="markdown-body"><h1>見出し</h1><p>本文 <b>日本語</b></p><a href="/ref">参照</a></article>'
 HTML_IMPORT_SOURCE = 'https://example.test/dir/page'
-HTML_IMPORT_LINK = 'a[href="./tools/#html-import"],a[href="./tools/html-import/"]'     # 🔗 by place, whatever 🌐 the words say
+DOCUMENT_WORKSHOP_LINK = '.portal-card a[href="./tools/#rich-markdown"]'  # one public entrance
 HTML_IMPORT_DEVICES = {'desktop': {'viewport': {'width': 1440, 'height': 900}},
                        'mobile': {'viewport': {'width': 390, 'height': 844}, 'is_mobile': True, 'has_touch': True}}
 
@@ -3728,13 +3833,8 @@ def _html_import(engine, device='desktop'):
                     sync_api.expect.set_options(timeout=30000)
 
                     def frame():
-                        target = '/tools/#html-import'
-                        if os.environ.get('HTML_TOOL_BASE_URL'):
-                            page.goto(base + '/')
-                            found = urlparse(urljoin(page.url, page.locator(HTML_IMPORT_LINK).first.get_attribute('href') or target))
-                            target = found.path + ('#' + found.fragment if found.fragment else '')
-                        page.goto(base + target)
-                        name, framed = urlparse(target).fragment, page.main_frame
+                        page.goto(base + '/tools/#html-import')
+                        name, framed = 'html-import', page.main_frame
                         if name:
                             page.wait_for_function('n => document.querySelector(`#${n} iframe`)?.dataset.ready', arg=name)
                             framed = page.locator(f'#{name} iframe').element_handle().content_frame()
@@ -3882,17 +3982,25 @@ def test_html_import_in_a_browser_clears_stale_downloads_on_failures(engine):
 
 
 @pytest.mark.parametrize('engine', HTML_IMPORT_ENGINES)
-def test_html_import_in_a_browser_is_one_tap_from_the_front_page(engine):
-    """🏠 The front page links the import (here at ./tools/#html-import), the chat and the slide studio."""
-    import os
+def test_html_import_in_a_browser_is_in_the_document_workshop(engine):
+    """🏠 One entrance, then the provider's shared tabs; each tab activates its own view."""
     with _html_import(engine) as (base, context, page, expect, frame):
         page.goto(base + '/')
-        link = page.locator(HTML_IMPORT_LINK).first
+        link = page.locator(DOCUMENT_WORKSHOP_LINK).first
         expect(link).to_be_visible()
-        if not os.environ.get('HTML_TOOL_BASE_URL'):
-            expect(link).to_have_attribute('href', './tools/#html-import')
+        expect(page.locator('.portal-card a[href$="#html-import"], .portal-card a[href$="#format-lab"]')).to_have_count(0)
         expect(page.locator('a[href$="#chat"]').first).to_be_visible()
         expect(page.locator('a[href$="#slide-studio"]').first).to_be_visible()
+        link.click()
+        group = page.locator('[data-ui-view-group="rich-markdown"]')
+        expect(group).to_be_visible()
+        for name in ('html-import', 'format-lab', 'rich-markdown'):
+            tab = group.locator(f'a[data-ui-nav="{name}"]')
+            tab.click()
+            expect(tab).to_have_attribute('aria-current', 'page')
+            expect(page.locator(f'section[data-ui-view][id="{name}"]')).to_be_visible()
+        page.goto(base + '/tools/#maps')
+        expect(group).to_be_hidden()
 
 
 @pytest.mark.parametrize('device', list(HTML_IMPORT_DEVICES))

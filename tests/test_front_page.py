@@ -101,6 +101,49 @@ def test_gif_workshop_turns_picked_images_into_one_gif(page, tmp_path):
 
 @pytest.mark.parametrize("width", (320, 1280))
 @pytest.mark.parametrize("theme", ("github-like", "terminal"))
+def test_guide_demo_gallery_switches_all_registered_repositories_and_large_groups(site, page, width, theme):
+    from scripts import front_page
+    import pysaiyanweboo as ui
+    pins = [json.loads(line) for line in (ROOT / "docs/guide-demos.jsonl").read_text().splitlines()]
+    projects = [{"name": repo["name"], "pages": repo["pages"]} for repo in ACTIVE if repo.get("pages")]
+    rows = [
+        {"repository": pin["repository"], "revision": pin["revision"],
+         "label": f'{pin["repository"]} demo {i}', "file": f'media/guide-demos/{pin["repository"].lower()}/{i:02d}.gif'}
+        for pin in pins for i in range(1, pin["count"] + 1)
+    ]
+    gallery = front_page.guide_demo_gallery(ui, projects, rows)
+    preview = site[0] / "guide-demo-preview.html"
+    gif = base64.b64decode("R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7")
+    page.route("**/media/guide-demos/**", lambda route: route.fulfill(body=gif, content_type="image/gif"))
+    page.set_viewport_size({"width": width, "height": 800})
+    try:
+        preview.write_text(ui.render_document(title="GIF demos", theme=theme, trusted_html=gallery,
+                                             css=ui.tabs_css()), encoding="utf-8")
+        page.goto(site[1] + "/guide-demo-preview.html")
+        scope = page.locator("#guide-demos")
+        expect(scope.locator("img")).to_have_count(59)
+        for index, pin in enumerate(pins):
+            group, member = divmod(index, 8)
+            scope.locator(f'label[for="ui-tabs-guide-demo-repos-{group}"]').click()
+            scope.locator(f'label[for="ui-tabs-guide-demo-repos-{group}-{member}"]').click()
+            expect(scope.locator("img:visible")).to_have_count(1)
+            assert scope.locator("img:visible").get_attribute("alt").startswith(pin["repository"])
+        # FFSS has 39 individual demonstrations; switch to the last, not a second visible GIF.
+        scope.locator('label[for="ui-tabs-guide-demo-repos-0"]').click()
+        scope.locator('label[for="ui-tabs-guide-demo-repos-0-4"]').click()
+        scope.locator('label[for="ui-tabs-guide-demo-4-4"]').click()
+        scope.locator('label[for="ui-tabs-guide-demo-4-4-6"]').click()
+        image = scope.locator("img:visible")
+        expect(image).to_have_count(1)
+        expect(image).to_have_attribute("alt", "FluidFullSpeedSimulation demo 39")
+        expect(image.locator("..")).to_have_attribute("href", "https://myon-bioinformatics.github.io/FluidFullSpeedSimulation/")
+        assert scope.evaluate("el => el.scrollWidth <= el.clientWidth + 1")
+    finally:
+        preview.unlink(missing_ok=True)
+
+
+@pytest.mark.parametrize("width", (320, 1280))
+@pytest.mark.parametrize("theme", ("github-like", "terminal"))
 def test_rich_markdown_preserves_source_and_native_figure_size(page, width, theme):
     """The published view renders all providers, preserves native graph text and copies the exact author source."""
     from xml.etree import ElementTree as ET
@@ -1252,9 +1295,76 @@ def test_tools_chrome_evidence_preserves_failures(tmp_path, monkeypatch, problem
         assert any(error["stage"] == "encode" for error in report["evidence_errors"])
 
 
+def _music_keyboard_checkpoint(surface):
+    """The composer's own declared octave, not display labels, identifies the controls."""
+    from scripts.publish_composition import OCTAVE
+    from btklib.platform_adapter import layout_checkpoint, evaluate_layout_checkpoint
+
+    piano = surface.locator("#song-keys > .listen-piano")
+    expect(piano).to_have_count(1)
+    expect(piano).to_be_visible()
+    assert piano.locator(":scope > *").evaluate_all("keys => keys.map(key => key.dataset.note)") == OCTAVE
+    piano.evaluate("el => el.scrollIntoView({block: 'center', inline: 'nearest', behavior: 'instant'})")
+    selectors = [f'#song-keys > .listen-piano > button[data-note="{note}"]' for note in OCTAVE]
+    allowed = [(a, b) for i, (a, b) in enumerate(zip(selectors, selectors[1:]))
+               if ("♭" in OCTAVE[i]) != ("♭" in OCTAVE[i + 1])]
+    # White keys span both CSS grid rows; the lower row is not covered by black keys.
+    regions = {selector: [0, .65, 1, .35] for note, selector in zip(OCTAVE, selectors) if "♭" not in note}
+    receipt = layout_checkpoint(surface, selectors, hit_regions=regions)
+    verdict = evaluate_layout_checkpoint(receipt, allow_overlap=allowed)
+    # Report unwaived reasons first: pytest truncates a receipt with ten expected overlaps.
+    # Preserve the actual occlusion/geometry witnesses instead of diagnosing by a truncated repr.
+    if not verdict["ok"]:
+        unexpected = [event for event in receipt["events"] if event["reason"] in verdict["failed"]]
+        pytest.fail(json.dumps({"viewport": surface.evaluate("({width: innerWidth, height: innerHeight, scrollY, theme: document.body.dataset.uiTheme})"),
+                                "complete": verdict["complete"], "failed": verdict["failed"], "events": unexpected},
+                               ensure_ascii=False, indent=2), pytrace=False)
+    assert len(verdict["accepted"]) == len(allowed) == 10, verdict
+    return piano, receipt
+
+
+def _without_checked_keyboard_group(groups, receipt, scroll_y):
+    # PSWB observes page-space sibling boxes, BTK observes viewport-space selector boxes.
+    # Replace only the single fully identified sibling group, never findings by label.
+    expected = sorted((b["x"], b["y"] + scroll_y, b["width"], b["height"], False)
+                      for b in receipt["final_boxes"])
+    matched = [i for i, group in enumerate(groups)
+               if sorted(tuple(box) for _, box in group) == expected]
+    assert len(matched) == 1, "keyboard group must match exactly one observed sibling group"
+    return [group for i, group in enumerate(groups) if i != matched[0]]
+
+
+@pytest.mark.parametrize("width", (320, 1280))
+@pytest.mark.parametrize("theme", ("github-like", "terminal"))
+def test_music_keyboard_required_regions_and_pointer_targets(site, browser, width, theme):
+    from scripts.publish_composition import OCTAVE
+
+    with browser.new_context(viewport={"width": width, "height": 848}, base_url=site[1]) as context:
+        page = context.new_page()
+        page.goto("/tools/#listen")
+        page.wait_for_selector("#door[data-door_ready]")
+        menu = page.locator('.ui-chrome [data-menu="settings"]')
+        if not menu.evaluate("d => d.open"):
+            menu.locator("> summary").click()
+        page.select_option(".ui-chrome [data-ui-theme-switch]", theme)
+        menu.locator("> summary").click()
+        expect(page.locator("body")).to_have_attribute("data-ui-theme", theme)
+        piano, receipt = _music_keyboard_checkpoint(page)
+        # Real pointer actions must go to the intended key, exactly once.
+        piano.evaluate("""el => { window.keyboardHits = []; el.addEventListener('click', e =>
+            window.keyboardHits.push(e.target.closest('button')?.dataset.note), true); }""")
+        for note, box in zip(OCTAVE, receipt["final_boxes"]):
+            selector = box["selector"]
+            region = receipt.get("hit_regions", {}).get(selector, [0, 0, 1, 1])
+            x, y, w, h = region
+            page.locator(selector).click(position={"x": int(box["width"] * (x + w / 2)),
+                                                  "y": int(box["height"] * (y + h / 2))})
+        assert page.evaluate("window.keyboardHits") == OCTAVE
+
+
 def test_every_tools_card_names_its_panel_and_nothing_lies_on_anything(site, browser):
     """🧰 Each card opened at 360 and 1280 px: 🏷 its panel's title and heading are the card's one name (PySaiyanWeBoo name_overlay)
-    and 💥 no two parts of the panel lie on each other (PSWB overlay_frame → BrowserTestKit overlay_collisions; a framed panel is read in its frame).
+    and 💥 no forbidden overlaps (PSWB overlay_frame → BTK overlay_collisions; the keyboard uses BTK's declared hit regions and pairs).
     Frames, marked, go to test-results/overlay/tools-panels-<UTC>.gif."""
     import pysaiyanweboo as ui
     from btklib.element_overlay import overlay_collisions
@@ -1278,9 +1388,26 @@ def test_every_tools_card_names_its_panel_and_nothing_lies_on_anything(site, bro
             title = page.title()
             inner = frame.content() if frame else panel.inner_html()
             said += [f"{width}px {card['title']} {line}" for line in ui.name_overlay(card["title"], f"<title>{escape(title)}</title>{inner}")]
-            bumped, marks = overlay_collisions(ui.overlay_frame(frame or page)["groups"])
+            surface = frame or page
+            if card["id"] != "chat":
+                expect(page.locator("#tools-chat-sheet")).to_be_hidden()
+            if card["id"] == "listen":
+                previous_scroll = surface.evaluate("scrollY")
+                _, receipt = _music_keyboard_checkpoint(surface)
+                groups = _without_checked_keyboard_group(ui.overlay_frame(surface)["groups"], receipt, surface.evaluate("scrollY"))
+                surface.evaluate("top => scrollTo({top, behavior: 'instant'})", previous_scroll)
+            else:
+                groups = ui.overlay_frame(surface)["groups"]
+            bumped, marks = overlay_collisions(groups)
             said += [f"{width}px {card['title']} {line}" for line in bumped]
             frames.append((page.screenshot(), f"{width}px {card['title']} · {'✅' if not bumped else '💥 ' + str(len(bumped))}", not bumped))
+            if card["id"] == "chat":
+                # The shared chat intentionally remains open on hash navigation.
+                # Finish this card's interaction before observing unrelated controls.
+                sheet = page.locator("#tools-chat-sheet")
+                expect(sheet).to_be_visible()
+                sheet.locator(".ui-sheet-close").click()
+                expect(sheet).to_be_hidden()
         context.close()
     encoder = browser.new_page()
     encoder.set_content(ui.gif_recorder_document())
@@ -1310,6 +1437,16 @@ def test_cards_and_controls_use_the_pinned_shared_ui(page):
     page.set_viewport_size({"width": 390, "height": 844})
     for selector in ("#project-search-input", "#projects-render-root .project-copy"):
         assert page.locator(selector).first.bounding_box()["height"] >= 44, selector
+
+
+def test_music_workshop_uses_shared_hints_and_keeps_its_examples(page):
+    page.goto("/tools/#listen")
+    lyrics = page.locator("#song-lyrics")
+    expect(lyrics).to_have_attribute("placeholder", "歌詞")
+    expect(lyrics).to_have_value("")
+    expect(page.locator("[data-track-text]").last).to_have_attribute("placeholder", "例：C4♩ null♩")
+    expect(page.locator("#song-order")).to_have_value("Aメロ サビ サビ")
+    expect(page.locator("[data-music-editor] a").first).to_have_attribute("title", re.compile("tonejs-instruments"))
 
 
 def test_a_colour_theme_recolours_every_display_mode_and_is_remembered(page, site):

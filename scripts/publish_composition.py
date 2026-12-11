@@ -7,6 +7,7 @@ receipt's ``voices``); the recorded ones are OSS recordings MAKIMONO adopts (the
 sources; each licence ships beside its folder)."""
 import argparse
 import json
+from html import escape
 from pathlib import Path
 
 PLAYER = "tools/listen/audition.mjs"   # 🎵 the player beside the card's folder: its ../vendor/ is the screen's tools/vendor/
@@ -21,8 +22,8 @@ EDITOR_HTML = """<section id="composition" class="ui-panel" data-music-editor da
     <label>キー <select class="ui-input" id="song-key" data-ui-draft="portfolio-song-key">""" + "".join(   # ⭕ the circle of fifths: each key beside its neighbours, the relative minors after
         f'<optgroup label="{label}">' + "".join(f"<option>{name}</option>" for name in names.split()) + "</optgroup>" for label, names in (
             ("長調（五度圏の順）", "C G D A E B G♭ D♭ A♭ E♭ B♭ F"), ("短調（平行調）", "Am Em Bm F♯m C♯m G♯m E♭m B♭m Fm Cm Gm Dm"))) + """</select></label>
-    <label>BPM <input class="ui-input" type="number" id="song-bpm" data-ui-draft="portfolio-song-bpm" value="120" min="30" max="300" required></label>
-    <label>曲順 <input class="ui-input" id="song-order" data-ui-draft="portfolio-song-order" value="Aメロ サビ サビ"></label>
+    <label>BPM <input class="ui-input" type="number" id="song-bpm" data-ui-draft="portfolio-song-bpm" value="120" placeholder="例：120" min="30" max="300" required></label>
+    <label>曲順 <input class="ui-input" id="song-order" data-ui-draft="portfolio-song-order" value="Aメロ サビ サビ" placeholder="例：Aメロ サビ サビ"></label>
   </div>
 """ + "".join(f"""  <fieldset class="ui-field" data-song-track="{name}">
     <legend>{name}</legend>
@@ -32,16 +33,20 @@ EDITOR_HTML = """<section id="composition" class="ui-panel" data-music-editor da
       <label title="コードを1音ずつ鳴らす"><input type="checkbox" data-track-chords data-ui-draft="portfolio-song-chords-{index}"{" checked" if chords else ""} aria-label="{name} をコードとして鳴らす"> 🎹</label>
       <label title="曲の長さまで繰り返す"><input type="checkbox" data-track-loop data-ui-draft="portfolio-song-loop-{index}"{" checked" if loop else ""} aria-label="{name} を曲の長さまで繰り返す"> 🔁</label>
     </div>
-    <textarea class="ui-input" data-track-text data-ui-draft="portfolio-song-track-{index}" rows="2" aria-label="{name}（音名・I〜vii・null は休符、♩ などの音符で長さ、コードは I7・♭III・I on III、( … )*2 で繰り返し。パート名 = … の行は曲順どおりに並びます）">{text}</textarea>
+    <textarea class="ui-input" data-track-text data-ui-draft="portfolio-song-track-{index}" rows="2" placeholder="例：{escape((text or 'C4♩ null♩').splitlines()[0], quote=True)}" aria-label="{name}（音名・I〜vii・null は休符、♩ などの音符で長さ、コードは I7・♭III・I on III、( … )*2 で繰り返し。パート名 = … の行は曲順どおりに並びます）">{text}</textarea>
   </fieldset>
-""" for index, (name, voice, chords, loop, text) in enumerate(TRACKS)) + """  <div class="ui-studio-row" id="song-keys" role="group" aria-label="🎹 押した音を、最後に触れたトラックの終わりに足す">""" + "".join(
-    f'<button class="ui-button" type="button" data-note="{name}">{name}</button>' for name in OCTAVE) + "".join(
+""" for index, (name, voice, chords, loop, text) in enumerate(TRACKS)) + """  <div id="song-keys" role="group" aria-label="🎹 鍵盤（鳴らして、押した音を最後に触れたトラックの終わりに足す）">
+    <div class="listen-piano">""" + "".join(
+    f'<button class="{"listen-piano-black" if "♭" in name else "listen-piano-white"}" type="button" data-note="{name}">{name}</button>' for name in OCTAVE) + """</div>
+    <div class="ui-studio-row">""" + "".join(
     f'<button class="ui-button" type="button" data-token="{name}">{name}</button>' for name in ("I", "II", "iii", "IV", "V", "vi", "vii", "null")) + """<button class="ui-button" type="button" aria-label="⌫ 最後の音を消す">⌫</button></div>
+  </div>
   <div class="ui-studio-row">
     <label>オクターブ <select class="ui-input" id="song-octave" data-ui-draft="portfolio-song-octave">""" + "".join(f"<option{' selected' if octave == 4 else ''}>{octave}</option>" for octave in range(1, 7)) + """</select></label>
     <label>音の長さ <select class="ui-input" id="song-unit" data-ui-draft="portfolio-song-mark">""" + "".join(   # the mark a stamp adds; its note value for a score opened from notes
         f'<option value="{mark}" data-value="{value}"{" selected" if value == 8 else ""}>{mark} {name}</option>' for mark, value, name in (
             ("🎶", 1, "全音符"), ("🎵", 2, "二分音符"), ("♩", 4, "四分音符"), ("♪", 8, "八分音符"), ("♬", 16, "十六分音符"))) + """</select></label>
+    <label title="押した音をトラックに足す"><input type="checkbox" id="song-key-stamp" checked> ✍️ 入力</label>
     <a href="https://github.com/myon-bioinformatics/MAKIMONO/blob/main/docs/browser-modules.md" title="🎼 録音: nbrosowsky/tonejs-instruments（CC BY 3.0）・sonic-pi-net/sonic-pi（CC0）・karolpiczak/ESC-50 の ESC-10（CC BY 3.0）">©</a>
   </div>
   <div id="song-audio" class="ui-studio-row" hidden>
@@ -223,15 +228,39 @@ if (editor) {
     setCurrentItem(songSections, null);
     $("song-status").textContent = "停止しました。";
   };
-  // 🎹 Stamps: a press adds its pitch (a key in the chosen octave, a degree of the key, or a rest) with the chosen note
-  // value (its mark: ♬ ♪ ♩ 🎵 🎶) at the end of the track last touched; ⌫ takes that track's last token off. note_plan reads it as typed text.
+  // 🎹 Keys: play the note immediately with Web Audio API, and when ✍️ 入力 is checked, stamp its pitch (or degree / rest)
+  // with the chosen note value (♬ ♪ ♩ 🎵 🎶) at the end of the track last touched; ⌫ takes that track's last token off.
+  const SEMITONES = {C: 0, "D♭": 1, D: 2, "E♭": 3, E: 4, F: 5, "G♭": 6, G: 7, "A♭": 8, A: 9, "B♭": 10, B: 11};
+  let keyCtx = null;
+  const playKey = (note, octave) => {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    const semi = SEMITONES[note];
+    if (!AudioCtx || semi === undefined) return;
+    keyCtx ??= new AudioCtx();
+    if (keyCtx.state === "suspended") keyCtx.resume().catch(() => {});
+    const now = keyCtx.currentTime, osc = keyCtx.createOscillator(), gain = keyCtx.createGain();
+    osc.type = "triangle";
+    osc.frequency.setValueAtTime(440 * 2 ** ((12 * (octave + 1) + semi - 69) / 12), now);
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(0.18, now + 0.015);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.35);
+    osc.connect(gain);
+    gain.connect(keyCtx.destination);
+    osc.start(now);
+    osc.stop(now + 0.36);
+  };
   let stamped = editor.querySelector("[data-track-text]");
   editor.addEventListener("focusin", ({target}) => { if (target.matches("[data-track-text]")) stamped = target; });
   $("song-keys").addEventListener("click", ({target}) => {
     const key = target.closest("button");
     if (!key) return;
+    const octave = Number($("song-octave").value);
+    if (key.dataset.note) {
+      playKey(key.dataset.note, octave);
+      if ($("song-key-stamp") && !$("song-key-stamp").checked) return;
+    }
     const lines = stamped.value.split("\n"), tokens = lines.pop().split(/[ \t,]+/).filter(Boolean);
-    const pitch = key.dataset.note ? key.dataset.note + $("song-octave").value : key.dataset.token;
+    const pitch = key.dataset.note ? key.dataset.note + octave : key.dataset.token;
     if (pitch) tokens.push(pitch + ($("song-unit").value === "♪" ? "" : $("song-unit").value));   // an eighth needs no mark
     else if (tokens.at(-1) !== "=") tokens.pop();            // a part keeps its "name ="
     stamped.value = [...lines, tokens.join(" ")].join("\n");
