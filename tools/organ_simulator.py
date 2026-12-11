@@ -69,6 +69,28 @@ const ORGANS = {
       ];
     },
   },
+  lungs: {
+    l1: "呼吸数 RR [回/分]", min1: 8, max1: 30, step1: 1, val1: 15, fmt1: v => `${v} 回/分`,
+    l2: "1回換気量 TV [mL]", min2: 300, max2: 800, step2: 20, val2: 500, fmt2: v => `${v} mL`,
+    note: "吸気から死腔(150 mL)を除いた肺胞換気量がガス交換に使われます（換気量保存）。",
+    compute: (rr, tv) => [
+      ["分時換気量 VE", `${((rr * tv) / 1000).toFixed(2)} L/分`],
+      ["肺胞換気量 VA", `${((rr * (tv - 150)) / 1000).toFixed(2)} L/分`],
+      ["死腔", "150 mL"],
+      ["ガス交換", "O₂ ⇄ CO₂"],
+    ],
+  },
+  liver: {
+    l1: "糖質摂取量 [g]", min1: 0, max1: 150, step1: 5, val1: 60, fmt1: v => `${v} g`,
+    l2: "グリコーゲン貯蔵率 [%]", min2: 10, max2: 90, step2: 5, val2: 60, fmt2: v => `${v}%`,
+    note: "食後の糖を肝臓が一時的にグリコーゲンとして蓄え、血中への放出量を平準化します（質量保存）。",
+    compute: (intake, buf) => [
+      ["貯蔵量", `${(intake * buf / 100).toFixed(1)} g`],
+      ["血中放出量", `${(intake * (100 - buf) / 100).toFixed(1)} g`],
+      ["緩衝機能", buf >= 50 ? "安定" : "急上昇注意"],
+      ["糖質量保存", "OK"],
+    ],
+  },
 };
 
 const c = document.getElementById("organ-view"), ctx = c.getContext("2d");
@@ -133,13 +155,28 @@ function draw() {
       if (px === 155) ctx.moveTo(px, y); else ctx.lineTo(px, y);
     }
     ctx.stroke();
-  } else {
+  } else if (organ === "eye") {
     const hue = Math.max(0, Math.min(270, (700 - b) * 0.9));
     const pupil = Math.max(6, 22 - a * 0.14);
     ctx.font = "46px system-ui"; ctx.fillText("☀️", 80, 120); ctx.fillText("👁️", 260, 120); ctx.fillText("⚡", 440, 120);
     ctx.strokeStyle = `hsl(${hue}, 85%, 58%)`; ctx.lineWidth = 3;
     ctx.beginPath(); ctx.moveTo(115, 120); ctx.lineTo(220, 120); ctx.stroke();
     ctx.fillStyle = fg; ctx.beginPath(); ctx.arc(260, 120, pupil, 0, Math.PI * 2); ctx.fill();
+  } else if (organ === "lungs") {
+    ctx.font = `${Math.round(52 * (1 + 0.16 * Math.sin(t * (a / 12))))}px system-ui`;
+    ctx.fillText("🫁", 260, 120);
+    ctx.font = "28px system-ui"; ctx.fillText("🌬️", 80, 120); ctx.fillText("🩸", 440, 120);
+    ctx.fillStyle = accent;
+    for (let i = 0; i < 6; i++) {
+      ctx.beginPath(); ctx.arc(120 + ((t * (a * 1.8) + i * 48) % 280), 120, 4.5, 0, Math.PI * 2); ctx.fill();
+    }
+  } else {
+    ctx.font = "52px system-ui"; ctx.fillText("🍽️", 260, 120);
+    ctx.font = "28px system-ui"; ctx.fillText("🍚", 80, 120); ctx.fillText("🔋", 440, 120);
+    ctx.fillStyle = accent;
+    for (let i = 0; i < 5; i++) {
+      ctx.beginPath(); ctx.arc(120 + ((t * 35 + i * 56) % 280), 120, 4.5, 0, Math.PI * 2); ctx.fill();
+    }
   }
   ctx.fillStyle = fg; ctx.font = "12px system-ui"; ctx.textBaseline = "alphabetic";
   ctx.fillText("入力", 80, 265); ctx.fillText("器官（変換・保存）", 260, 265); ctx.fillText("出力", 440, 265);
@@ -167,6 +204,8 @@ def panel(ui) -> dict[str, str]:
         '<button type="button" class="ui-button organ-tab" data-organ="kidney" aria-pressed="false">💧 腎臓</button>'
         '<button type="button" class="ui-button organ-tab" data-organ="ear" aria-pressed="false">👂 耳</button>'
         '<button type="button" class="ui-button organ-tab" data-organ="eye" aria-pressed="false">👁️ 目</button>'
+        '<button type="button" class="ui-button organ-tab" data-organ="lungs" aria-pressed="false">🫁 肺</button>'
+        '<button type="button" class="ui-button organ-tab" data-organ="liver" aria-pressed="false">🍽️ 消化・肝臓</button>'
         '</div><div class="organ-grid">'
         '<canvas id="organ-view" width="520" height="300"></canvas>'
         '<section class="organ-card">'
