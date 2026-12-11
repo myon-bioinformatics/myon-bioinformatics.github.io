@@ -58,21 +58,12 @@ jobs:
         run: python3 -S -m scripts.ci_checks commit-repos-api
 
       # Optional cached-consumer transport. The published full catalog is unchanged.
-      - name: Checkout TalkCompress public entry (main)
+      - name: Prepare TalkCompress public entry (main)
         id: talkcompress
         if: steps.refresh.outputs.api_changed == 'true'
         continue-on-error: true
         timeout-minutes: 1
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: myon-bioinformatics/TalkCompress
-          ref: main
-          path: .test-deps/TalkCompress
-          persist-credentials: false
-          sparse-checkout: |
-            talkcompress.py
-            RulePeerCodec/snapshot_delta.py
-          sparse-checkout-cone-mode: false
+        run: python -S -m scripts.ci_checks prepare-catalog-codec
       - name: Prepare verified catalog delta when beneficial
         id: delta
         if: steps.talkcompress.outcome == 'success' && steps.refresh.outputs.api_changed == 'true'

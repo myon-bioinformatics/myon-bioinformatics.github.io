@@ -77,18 +77,9 @@ jobs:
           RUN_ALL: ${{ needs.changes.outputs.run_all }}
           SELECTED_SUITES: ${{ needs.changes.outputs.selected_suites }}
         run: python -S .github/scripts/test-plan.py
-      - name: Checkout TalkCompress public entry for catalog tests (main)
+      - name: Prepare TalkCompress public entry for catalog tests (main)
         if: steps.plan.outputs.full == 'true' || steps.plan.outputs.catalog == 'true'
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: myon-bioinformatics/TalkCompress
-          ref: main
-          path: .test-deps/TalkCompress
-          persist-credentials: false
-          sparse-checkout: |
-            talkcompress.py
-            RulePeerCodec/snapshot_delta.py
-          sparse-checkout-cone-mode: false
+        run: python -S -m scripts.ci_checks prepare-catalog-codec
       # 🔌 The lab whose code the chat's MCP server runs (tests read it here as the page reads media/chat/lab/; one pin for both jobs).
       - name: Checkout the verified MAKIMONO source
         if: steps.plan.outputs.full == 'true'
