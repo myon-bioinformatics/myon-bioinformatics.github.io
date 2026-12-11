@@ -149,6 +149,36 @@ def _cmd_commit_repos_api(_args: argparse.Namespace) -> int:
     return 0
 
 
+_CATALOG_CODEC_URL = "https://github.com/myon-bioinformatics/TalkCompress"
+_CATALOG_CODEC_FILES = ("talkcompress.py", "RulePeerCodec/snapshot_delta.py")
+
+
+def _cmd_prepare_catalog_codec(_args: argparse.Namespace) -> int:
+    """Prepare one real sparse main checkout for the catalog consumer tests and transport."""
+    target = ROOT / ".test-deps/TalkCompress"
+    if target.parent.is_symlink() or target.is_symlink():
+        raise ValueError("unsafe TalkCompress checkout path")
+    git = ["git", "-C", str(target)]
+    if not target.exists():
+        target.parent.mkdir(parents=True, exist_ok=True)
+        _run(["git", "clone", "--depth=1", "--no-tags", "--filter=blob:none",
+              "--no-checkout", "--single-branch", "--branch", "main", _CATALOG_CODEC_URL, str(target)])
+        _run([*git, "sparse-checkout", "set", "--no-cone", *("/" + path for path in _CATALOG_CODEC_FILES)])
+        _run([*git, "checkout", "--detach", "HEAD"])
+    if not (target / ".git").is_dir() or (target / ".git").is_symlink():
+        raise ValueError("TalkCompress git checkout required")
+    actual = _run([*git, "rev-parse", "--verify", "HEAD^{commit}"], capture=True).stdout.strip()
+    expected = _run([*git, "rev-parse", "--verify", "refs/remotes/origin/main^{commit}"], capture=True).stdout.strip()
+    remote = _run([*git, "remote", "get-url", "origin"], capture=True).stdout.strip()
+    status = _run([*git, "status", "--porcelain", "--untracked-files=all"], capture=True).stdout
+    if actual != expected or remote != _CATALOG_CODEC_URL or status or not all(
+        (target / path).is_file() and not (target / path).is_symlink() for path in _CATALOG_CODEC_FILES
+    ):
+        raise ValueError("TalkCompress checkout does not match the clean captured main source")
+    print(f"TalkCompress checkout: {actual}", flush=True)
+    return 0
+
+
 def _cmd_prepare_catalog_delta(_args: argparse.Namespace) -> int:
     base_sha = os.environ["BASE_SHA"]
     target_sha = os.environ["TARGET_SHA"]
@@ -204,7 +234,8 @@ def _capture_site_screenshots(url: str, desktop: str, mobile: str) -> None:
 
 
 def _cmd_capture_stagehand_screenshots(_args: argparse.Namespace) -> int:
-    btk = _cli_args.load_vendored("portfolio_ci_btk", ROOT / ".test-deps/btk-server/btk.py")
+    import btk
+
     with btk.serve_static(ROOT / ".generated-site", port=8000) as origin:
         url = origin + "/index.html"
         _wait_for_site(url)
@@ -231,8 +262,9 @@ def _cmd_verify_pswb_assets(args: argparse.Namespace) -> int:
         raise SystemExit("generated PSWB assets are not deterministic")
     if args.with_suite:  # 🔁 follow-main: the suite runs the vendored code (the composer runs QueRyu/SSIS);
         # the operations map reads sibling checkouts (the static job's), not vendored bytes.
-        return _run([sys.executable, "-m", "pytest", "-q", "tests", "--ignore=tests/test_repo_operations.py"],
-                    cwd=ROOT, check=False).returncode
+        _cmd_prepare_catalog_codec(args)
+        return _run([sys.executable, "-B", "-m", "pytest", "-q", "tests", "--ignore=tests/test_repo_operations.py",
+                     f"--junitxml={runner_temp / 'follow-main-junit.xml'}"], cwd=ROOT, check=False).returncode
     return 0
 
 
@@ -350,6 +382,7 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_parser("run-html-import-docker").set_defaults(func=_cmd_run_html_import_docker)
     sub.add_parser("inspect-html-import-image").set_defaults(func=_cmd_inspect_html_import_image)
     sub.add_parser("commit-repos-api").set_defaults(func=_cmd_commit_repos_api)
+    sub.add_parser("prepare-catalog-codec").set_defaults(func=_cmd_prepare_catalog_codec)
     sub.add_parser("prepare-catalog-delta").set_defaults(func=_cmd_prepare_catalog_delta)
     sub.add_parser("write-stagehand-meta").set_defaults(func=_cmd_write_stagehand_meta)
     sub.add_parser("capture-stagehand-screenshots").set_defaults(func=_cmd_capture_stagehand_screenshots)
