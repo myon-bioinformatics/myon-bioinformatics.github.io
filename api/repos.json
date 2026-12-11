@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-11T00:06:42Z",
+  "generatedAt": "2026-12-11T21:08:34Z",
   "owner": "myon-bioinformatics",
   "count": 49,
   "repos": [
@@ -797,7 +797,7 @@
       "homepage": "https://myon-bioinformatics.github.io/OneLaunchNumerousModules/",
       "pages": "https://myon-bioinformatics.github.io/OneLaunchNumerousModules/",
       "readmeHeading": "🧷 OneLaunchNumerousModules (olnm)",
-      "readmeSummary": "bash/zsh 用の **251 個のシェル関数**と、それを Python・Node から名前で呼べる **30 個の Python API**。 ローカル GitHub（Gitea / Forgejo）とワークフロー検査は NagoyAction（`nagoyaction hub` / `nagoyaction actionlint`）へ転送する。 実装は `olnm.py` 1 ファイル、実行時の Python 外部依存はゼロ。 Python 3.12 以降（✅ 3.12 は SHA 照合で確認済み ／ 🧪 実装とテストは最新の 3.x ／ ⭐ 推奨: 最新の 3.x）、Linux（U…",
+      "readmeSummary": "bash/zsh 用の **256 個のシェル関数**と、それを Python・Node から名前で呼べる **35 個の Python API**。 ローカル GitHub（Gitea / Forgejo）・ワークフロー検査・パイプライン実行は NagoyAction へ転送する。 実装は `olnm.py` 1 ファイル、実行時の Python 外部依存はゼロ。 Python 3.12 以降（✅ 3.12 は SHA 照合で確認済み ／ 🧪 実装とテストは最新の 3.x ／ ⭐ 推奨: 最新の 3.x）、Linux（Ubuntu / WSL の Ubuntu）の bash/zsh を対象と…",
       "readmeUrl": "https://raw.githubusercontent.com/myon-bioinformatics/OneLaunchNumerousModules/main/README.md"
     },
     {
