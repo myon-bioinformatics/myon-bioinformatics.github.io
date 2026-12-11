@@ -6,6 +6,7 @@ on:
     branches: [main]
   schedule:
     - cron: "41 20 * * *"  # 🔁 follow-main
+    - cron: "41 0-19,21-23 * * *"  # 📜 hourly: follow main only when the parent's AGENTS.md template moved
 
 permissions:
   contents: read
@@ -16,6 +17,7 @@ concurrency:
 
 jobs:
   vendor-locked:
+    if: github.event.schedule != '41 0-19,21-23 * * *'
     name: Vendor locked baseline
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -53,6 +55,7 @@ jobs:
     permissions:
       contents: write
     with:
+      agents-check-cron: "41 0-19,21-23 * * *"
       # Regenerate from the newly locked, installed provider before checking the exact candidate.
       after: uv run --locked --only-group pages python scripts/project_pages.py --refresh-lock
       # Placed bytes are checked by follow-main itself; then vendor-locked's PSWB asset hashes and the suite.
