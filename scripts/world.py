@@ -2717,8 +2717,8 @@ def _classic_html(world: dict[str, Any], *, head: str, radios: str, labels: str,
     """A world without a grid, tools or ``shell``: chips on top, the map, the controls below (the markup older worlds keep)."""
     extra = '<button type="button" data-pick-open>絵文字を変える</button>' if world.get("avatars") else ""
     controls = ('<div class="ui-world-motion-controls" hidden><button type="button" class="ui-world-pause" aria-pressed="false">動きを停止</button>'
-                '<form class="ui-world-walk"><label>X <input name="x" type="number" min="0" step="any" required></label>'
-                f'<label>Y <input name="y" type="number" min="0" step="any" required></label><button>ここへ歩く</button></form>{extra}</div>'
+                '<form class="ui-world-walk"><label>X <input name="x" type="number" min="0" step="any" required placeholder="0"></label>'
+                f'<label>Y <input name="y" type="number" min="0" step="any" required placeholder="0"></label><button>ここへ歩く</button></form>{extra}</div>'
                 if _world_playable(world) else "")
     return f'{head}{radios}<nav class="ui-world-bar">{labels}</nav>{_board_html(world["board"])}{view}{controls}{tail}'
 
@@ -2845,8 +2845,8 @@ def _shell_html(world: dict[str, Any], *, head: str, radios: str, view: str, tai
     real = any(f.get("real") for f in floors)
     if playable or real:
         me = f'<button type="button" class="ui-world-grid-only" data-me hidden {_wt("me")}>🎯</button>' if tiled else ""
-        walk = ('<div class="ui-world-motion-controls" hidden><form class="ui-world-walk"><label>X <input name="x" type="number" min="0" step="any" required></label>'
-                f'<label>Y <input name="y" type="number" min="0" step="any" required></label><button {_wt("walk")}>🚶</button></form>{me}</div>') if playable else ""
+        walk = ('<div class="ui-world-motion-controls" hidden><form class="ui-world-walk"><label>X <input name="x" type="number" min="0" step="any" required placeholder="0"></label>'
+                f'<label>Y <input name="y" type="number" min="0" step="any" required placeholder="0"></label><button {_wt("walk")}>🚶</button></form>{me}</div>') if playable else ""
         backdrop = f'<button type="button" class="ui-world-real" data-real hidden {_wt("backdrop")}>🖼️📷</button>' if real else ""
         side += icon("more", "⋯", _wt("screen"), walk + backdrop, hidden=True)
     settings = ((f'<button type="button" class="ui-world-pause" aria-pressed="false" data-pause="⏸️" data-resume="▶️" {_wt("pause")}>⏸️</button>' if playable else "") +
