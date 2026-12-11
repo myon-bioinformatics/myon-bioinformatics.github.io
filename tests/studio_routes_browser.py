@@ -606,19 +606,24 @@ def test_tone_composer_and_listening_share_one_scrollable_view(staged_chromium, 
         melody, tracks = editor.locator("#song-play"), editor.locator("[data-track-text]")
         expect(editor.locator("#song-key")).to_be_in_viewport()
         expect(tracks).to_have_count(4)                              # 🎵 🎶 🥁 💿
+        lyrics = editor.get_by_label("歌詞", exact=True)
+        lyrics.fill("")
+        expect(lyrics).to_have_attribute("placeholder", "歌詞を入力（省略可）")
+        expect(lyrics).to_have_value("")
+        assert lyrics.evaluate("el => el.matches(':placeholder-shown')")
         expect(page.locator("iframe:visible")).to_have_count(0)
         assert not tone_requests
         for index, text in enumerate(("A4 C5 E5", "", "", "")):      # one track sounds; an empty one is silent
             tracks.nth(index).fill(text)
         melody.click()
-        expect(editor.get_by_role("status")).to_have_text("3音を再生します。", timeout=180000)   # 🐍 the first press may boot Pyodide
+        expect(editor.locator("#song-status")).to_have_text("3音を再生します。", timeout=180000)   # 🐍 the first press may boot Pyodide
         editor.locator("#song-stop").click()
-        expect(editor.get_by_role("status")).to_have_text("停止しました。")
+        expect(editor.locator("#song-status")).to_have_text("停止しました。")
         assert len(tone_requests) == 1
 
         tracks.first.fill("H4")
         melody.click()
-        expect(editor.get_by_role("status")).to_have_text("入力を確認してください。🎤 メロディ: invalid note: H4")
+        expect(editor.locator("#song-status")).to_have_text("入力を確認してください。🎤 メロディ: invalid note: H4")
         summary = page.locator("[data-listen-preview] > summary")
         summary.click()
         last_clip = page.locator("[data-clip] [data-play]").last
