@@ -263,30 +263,29 @@ def document_html(text, fence_renderers=None):
 
 def _toon_codec():
     """Load the same pinned pure-Python codec in the build and Python room."""
-    import importlib
-    import importlib.util
-
     package = ROOT / "vendor/toon_format/__init__.py"
-    if package.is_file():
-        # Only the reviewed package is admitted at build time. Package-relative
-        # imports remain the official codec's own, not a copied parser.
-        name = "toon_format"
-        module = sys.modules.get(name)
-        if module is not None:
-            if Path(module.__file__).resolve() != package.resolve():
-                raise RuntimeError("unexpected TOON provider")
-            return module
-        spec = importlib.util.spec_from_file_location(name, package,
-                                                       submodule_search_locations=[str(package.parent)])
-        module = importlib.util.module_from_spec(spec)
-        sys.modules[name] = module
-        try:
-            spec.loader.exec_module(module)
-        except BaseException:
-            sys.modules.pop(name, None)
-            raise
+    if not package.is_file():
+        package = Path(__file__).resolve().with_name("toon_format") / "__init__.py"
+    if not package.is_file():
+        raise FileNotFoundError("pinned TOON provider is missing")
+    # Only the reviewed package is admitted in either environment. The
+    # browser room has the same files under /py/toon_format.
+    name = "toon_format"
+    module = sys.modules.get(name)
+    if module is not None:
+        if Path(module.__file__).resolve() != package.resolve():
+            raise RuntimeError("unexpected TOON provider")
         return module
-    return importlib.import_module("toon_format")
+    spec = importlib.util.spec_from_file_location(
+        name, package, submodule_search_locations=[str(package.parent)])
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[name] = module
+    try:
+        spec.loader.exec_module(module)
+    except BaseException:
+        sys.modules.pop(name, None)
+        raise
+    return module
 
 
 def _toon_renderer(md, *, ascii_figure, dragowing_figure):
@@ -313,7 +312,7 @@ def preview(text, languages=()):
     drawn, live = _drawn(), {"ascii-figure": aa.figure_fence_html, "dragowing-figure": dragowing.figure_fence_html, "mathml": mathml_fence_html}
     live["toon"] = lambda body: _toon_renderer(
         md, ascii_figure=live["ascii-figure"], dragowing_figure=live["dragowing-figure"])(body)
-    deferred = set(languages)
+    deferred = set(languages) - set(live)
 
     def owner(language):
         def draw(body):

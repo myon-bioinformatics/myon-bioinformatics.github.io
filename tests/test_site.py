@@ -4374,6 +4374,8 @@ def test_rich_markdown_text_formats_reuse_markdown_provider():
         assert render(codec.dumps(envelope)) == expected
         edited = md.code_block(codec.dumps(envelope).replace('TOON', '編集'), 'toon')
         assert rich.render_fragment(edited, build_time={}, with_toc=True) == rich.preview(edited)
+        # A Shiki language of the same name must not steal a rich fence.
+        assert rich.preview(edited, languages=("toon",)) == rich.preview(edited)
     for body in ('renderer: math\nvalue:\n  frac[3]: x,2',
                  'renderer: arbitrary\nvalue: x',
                  'renderer: math\nvalue:\n  unknown: x'):
