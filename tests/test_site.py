@@ -64,7 +64,8 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
     shell = (SITE / 'tools/index.html').read_text(encoding='utf-8')
     panel = re.search(r'<section id="rich-markdown"[^>]*><template>(.*?)</template>', shell, re.S)[1]
     article = re.search(r'<article[^>]*id="rich-markdown-document"[^>]*>(.*)</article>', panel, re.S)[1]
-    for rendered in ('<table', 'ascii-artist-checklist', 'dragowing-figure', 'ui-card', '<math'):
+    for rendered in ('<table', 'ascii-artist-checklist', 'dragowing-figure', 'ui-card', '<math',
+                     'ascii-artist-grid', 'ascii-artist-card-diagram', 'data-grid-cell-label', 'data-diagram-route-label'):
         assert rendered in article, rendered
     for fence in ('ascii-figure', 'dragowing-figure', 'mathml'):
         assert f'language-{fence}' not in article, fence
@@ -114,7 +115,8 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
     room = json.loads((SITE / 'tools/rich-markdown/python.json').read_text(encoding='utf-8'))      # 🐍 the room: this tool's module and its owners' files
     assert sorted(room) == ['ascii_artist.py', 'dragowing.py', 'ironlib/page_ooxml.py', 'ironlib/pptx_mapping.py', 'ironlib/slide_shell.json',
                             'ironlib/xlsx_ooxml.py', 'ironlib/xlsx_spec.py', 'ironlib/xml_structure.py', 'makimono_pyodide.py', 'markdown.py',
-                            'pswlib/mathml.py', 'rich_markdown.py', 'rich_markdown_drawn.json']
+                            'pswlib/mathml.py', 'rich_markdown.py', 'rich_markdown_drawn.json',
+                            'vendor/tools/stdlib_min/plotly_min.py']
     assert room['rich_markdown.py'] == (ROOT / 'tools/rich_markdown.py').read_text(encoding='utf-8')
     assert all(room[f'ironlib/{name}'] == (ROOT / 'vendor/ironlib' / name).read_text(encoding='utf-8') for name in ('page_ooxml.py', 'pptx_mapping.py', 'slide_shell.json'))
     drawn = json.loads(room['rich_markdown_drawn.json'])                         # 🎨 every fence of the sample as the build drew it
@@ -139,7 +141,7 @@ def test_rich_markdown_published_contents_link_only_to_ids_inside_the_document()
     links, ids = _contents_of(article)
     body = article[article.index('</details>'):]
     headings = re.findall(r'<h([1-6]) id="([^"]+)">(.*?)</h\1>', body)
-    assert [ident for _, ident, _ in headings] == [ident for ident, _ in links] and len(links) == 13
+    assert [ident for _, ident, _ in headings] == [ident for ident, _ in links] and len(links) == 16
     assert all(ident and ident in ids for ident, _ in links) and 'id=""' not in article
     assert ('手順と状態を並べる', '手順と状態を並べる') in links and ('tex-で書く', 'TeX で書く') in links
     every = re.findall(r'\sid="([^"]*)"', shell)
@@ -263,7 +265,7 @@ def test_rich_markdown_blueprobe_static_and_editor_id_observations(monkeypatch):
     panel = re.search(r'<section id="rich-markdown"[^>]*><template>(.*?)</template>', shell, re.S)[1]
     published = re.search(r'<article[^>]*id="rich-markdown-document"[^>]*>(.*)</article>', panel, re.S)[1]
     expected = ['foo-2', 'foo-3', 'foo-4', 'rich-markdown-document-1', 'rich-markdown-live-1']
-    for fragment, count, exact in ((published, 13, None), (static, 5, expected), (edited, 5, expected)):
+    for fragment, count, exact in ((published, 16, None), (static, 5, expected), (edited, 5, expected)):
         report = blueprobe.references.observe(fragment)
         assert report['complete'] and not report['counts'].get('duplicate_id', 0), report
         assert not report['counts'].get('invalid_id', 0), report
