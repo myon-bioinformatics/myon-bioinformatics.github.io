@@ -1338,6 +1338,51 @@ def multi_series_figure(series, *, title="", x_title="", y_title="", shapes=None
     return spec
 
 
+def gif_series_figure(
+    series,
+    *,
+    title="",
+    x_title="",
+    y_title="",
+    width=360,
+    height=200,
+    frames=24,
+    delay_cs=8,
+) -> dict:
+    """🎞️ Animated multi-series trajectory figure rendered as a looping GIF89a."""
+    from draglib.gif import _prepare_series
+
+    _prepare_series(series, width=width, height=height, frames=frames, delay_cs=delay_cs)
+    spec = multi_series_figure(series, title=title, x_title=x_title, y_title=y_title)
+    spec["layout"]["meta"] = {
+        "gif": {"width": width, "height": height, "frames": frames, "delay_cs": delay_cs}
+    }
+    return spec
+
+
+def figure_gif(spec: dict) -> bytes:
+    """Render a gif_series_figure spec as animated GIF89a bytes (stdlib only)."""
+    from draglib.gif import series_gif_bytes
+
+    gif_opts = spec.get("layout", {}).get("meta", {}).get("gif", {})
+    series = [
+        {
+            "x": t["x"],
+            "y": t["y"],
+            "name": t.get("name", ""),
+            **({"color": t["line"]["color"]} if t.get("line", {}).get("color") else {}),
+        }
+        for t in spec.get("data", [])
+    ]
+    return series_gif_bytes(
+        series,
+        width=gif_opts.get("width", 360),
+        height=gif_opts.get("height", 200),
+        frames=gif_opts.get("frames", 24),
+        delay_cs=gif_opts.get("delay_cs", 8),
+    )
+
+
 def bar_figure(labels, values, *, title="", name="", x_title="", y_title="",
                value_prefix="", value_suffix="", value_format=None, orientation="v") -> dict:
     """Generic bar chart with display-only numeric prefixes/suffixes.
@@ -2664,7 +2709,7 @@ def figure_fence_spec(source: str) -> dict:
     """Decode bounded JSON into an existing figure constructor, never raw Plotly JSON.
 
     The caller registers this adapter explicitly with Markdown. It accepts only
-    bar, stacked-bar, series, needle, matrix, graph and grid-height constructor arguments; the normal constructors
+    bar, stacked-bar, series, multi-series, gif-series, needle, matrix, graph and grid-height constructor arguments; the normal constructors
     still own their geometry and numeric/shape checks. No files, network, code
     evaluation, or arbitrary method names are accepted from the document.
     """
@@ -2692,7 +2737,8 @@ def figure_fence_spec(source: str) -> dict:
     except (RecursionError, json.JSONDecodeError) as exc:
         raise ValueError("invalid figure JSON") from exc
     builders = {"bar": bar_figure, "stacked-bar": stacked_bar_figure,
-                "series": series_figure, "needle": needle_figure,
+                "series": series_figure, "multi-series": multi_series_figure,
+                "gif-series": gif_series_figure, "needle": needle_figure,
                 "matrix": matrix_figure, "graph": graph_figure,
                 "grid-height": grid_height_figure}
     if (not isinstance(record, dict) or set(record) != {"kind", "args"}
@@ -2794,6 +2840,12 @@ def figure_fence_html(source: str) -> str:
     spec = figure_fence_spec(source)
     if any(trace.get("type") == "scatter3d" for trace in spec["data"]):
         raise ValueError("3D figures require an explicit Plotly host")
+    if spec.get("layout", {}).get("meta", {}).get("gif"):
+        gif = figure_gif(spec)
+        data = base64.b64encode(gif).decode("ascii")
+        return ('<figure class="dragowing-figure"><img alt="DRAgoWing animated figure" '
+                'style="max-width:100%;height:auto" src="data:image/gif;base64,'
+                + data + '"></figure>')
     svg = figure_svg(spec)
     data = base64.b64encode(svg).decode("ascii")
     return ('<figure class="dragowing-figure"><img alt="DRAgoWing figure" '

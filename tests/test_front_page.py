@@ -186,6 +186,17 @@ Object.defineProperty(navigator, 'clipboard', {value: {
     # Real composed cards: the math itself stays native and the host owns only layout.
     from btklib.platform_adapter import contains_box, layout_checkpoint
 
+    # Existing BrowserTestKit geometry helpers; overlapping set outlines are intentional.
+    relations = article.locator(".ascii-artist-set-relation")
+    expect(relations).to_have_count(5)
+    for item, relation in zip(relations.all(), ("equal", "proper_subset", "proper_superset", "overlap", "disjoint")):
+        expect(item).to_have_attribute("data-set-relation", relation)
+        expect(item.locator("svg text")).to_have_text(["A", "B"])
+        expect(item.locator("[data-set-formula]")).to_be_visible()
+        canvas = item.locator("svg").bounding_box()
+        assert canvas and contains_box(item.bounding_box(), canvas)
+        assert all(contains_box(canvas, mark.bounding_box()) for mark in item.locator("svg text").all())
+
     grid = article.locator(".rich-markdown-math-grid")
     cards = grid.locator(":scope > .ui-card")
     assert cards.count() == 4
@@ -194,7 +205,10 @@ Object.defineProperty(navigator, 'clipboard', {value: {
     # 🎨🧮 Code and TeX are drawn at build time by Shiki and Temml through MAKIMONO when this build has them
     # (.test-deps/makimono/modules, ``pipelines/pages-browser-modules.toml``); otherwise both stay code blocks.
     summoned = (ROOT / ".test-deps/makimono/modules/shiki.mjs").is_file()
-    assert article.locator("math").count() == 5 + summoned  # the original cycle-count formula, and its TeX twin
+    assert article.locator("math").count() == 6 + summoned  # five MathML fences, a TOON fraction and optional TeX
+    toon_math = article.locator("math").first.locator("mfrac")
+    expect(toon_math.locator("mi")).to_have_text("x")
+    expect(toon_math.locator("mn")).to_have_text("2")
     for fence in ("latex", "python"):
         assert article.locator(f"code.language-{fence}").count() == (not summoned), fence
     if summoned:
@@ -689,7 +703,7 @@ def test_rich_markdown_is_typed_kept_as_office_files_and_a_word_file_opens_again
         "🧮 CSV（最初の表）", "🧾 JSON（最初のJSONコード）"]
     assert page.locator(f'{menu} [data-save="markdown"]').is_hidden()          # the header's own 📝 gives way to this view's
     cam.hold(500)
-    for key, name in (("markdown", "📝 リッチMarkdown.md"), ("docx", "📝 リッチMarkdown.docx"), ("pptx", "📝 リッチMarkdown.pptx"), ("xlsx", "📝 リッチMarkdown.xlsx")):
+    for key, name in (("markdown", "📝 リッチMarkdown.md"), ("docx", "📝 リッチMarkdown.docx"), ("xlsx", "📝 リッチMarkdown.xlsx")):
         if not page.evaluate("document.querySelector('.ui-chrome [data-menu=save]').open"):
             page.click(menu + " > summary")
         with page.expect_download(timeout=60000) as download:
@@ -697,6 +711,28 @@ def test_rich_markdown_is_typed_kept_as_office_files_and_a_word_file_opens_again
         assert download.value.suggested_filename == name and said.text_content() == "💾 " + name
         kept[key] = Path(download.value.path()).read_bytes()
     assert kept["markdown"].decode("utf-8") == typed
+    # The expanded canonical example exceeds Ironmate's deck limit. Keep that
+    # rejection visible, then verify that a shorter document still downloads.
+    def pptx_action():
+        if not page.evaluate("document.querySelector('.ui-chrome [data-menu=save]').open"):
+            page.click(menu + " > summary")
+        page.click(f'{menu} [data-chrome-action="pptx"]:visible')
+
+    unexpectedly_downloaded = []
+    def on_download(download):
+        unexpectedly_downloaded.append(download)
+
+    page.on("download", on_download)
+    pptx_action()
+    expect(said).to_contain_text("PPTX export supports at most 60 slides", timeout=60000)
+    page.remove_listener("download", on_download)
+    assert not unexpectedly_downloaded
+    assert box.input_value() == typed
+    box.fill("# 📝 リッチMarkdown\n\n## 短いスライド\n\n書き出し確認。\n")
+    with page.expect_download(timeout=60000) as download:
+        pptx_action()
+    assert download.value.suggested_filename == "📝 リッチMarkdown.pptx"
+    kept["pptx"] = Path(download.value.path()).read_bytes()
     for key, part in (("docx", "word/document.xml"), ("pptx", "ppt/presentation.xml"), ("xlsx", "xl/workbook.xml")):
         with zipfile.ZipFile(io.BytesIO(kept[key])) as package:
             assert package.testzip() is None and part in package.namelist(), key

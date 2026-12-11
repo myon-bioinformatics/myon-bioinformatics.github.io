@@ -550,6 +550,9 @@ def test_refresh_and_cli_output_are_reproducible(tmp_path):
         directory = (root / relative).parent
         directory.mkdir(parents=True, exist_ok=True)
         shutil.copy2(ROOT / relative, directory)
+    # The isolated build must load the same pinned TOON package as the full checkout.
+    shutil.copytree(ROOT / 'vendor/toon_format', root / 'vendor/toon_format',
+                    ignore=shutil.ignore_patterns('__pycache__'))
     if (ROOT / '.test-deps/makimono').is_dir():        # 🎨🧮 the same build-time renderers for both builds, when this checkout has them
         (root / '.test-deps').mkdir()
         (root / '.test-deps/makimono').symlink_to(ROOT / '.test-deps/makimono', target_is_directory=True)

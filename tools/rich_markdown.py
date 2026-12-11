@@ -261,6 +261,44 @@ def document_html(text, fence_renderers=None):
             + md.markdown_to_html(toc, raw_html=True) + "</nav></details>" + shown)
 
 
+def _toon_codec():
+    """Load the same pinned pure-Python codec in the build and Python room."""
+    package = ROOT / "vendor/toon_format/__init__.py"
+    if not package.is_file():
+        package = Path(__file__).resolve().with_name("toon_format") / "__init__.py"
+    if not package.is_file():
+        raise FileNotFoundError("pinned TOON provider is missing")
+    # Only the reviewed package is admitted in either environment. The
+    # browser room has the same files under /py/toon_format.
+    name = "toon_format"
+    module = sys.modules.get(name)
+    if module is not None:
+        if Path(module.__file__).resolve() != package.resolve():
+            raise RuntimeError("unexpected TOON provider")
+        return module
+    spec = importlib.util.spec_from_file_location(
+        name, package, submodule_search_locations=[str(package.parent)])
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[name] = module
+    try:
+        spec.loader.exec_module(module)
+    except BaseException:
+        sys.modules.pop(name, None)
+        raise
+    return module
+
+
+def _toon_renderer(md, *, ascii_figure, dragowing_figure):
+    """Select only providers already present in the lightweight editor."""
+    from pswlib.mathml import formula
+
+    return md.toon_fence_renderer(
+        _toon_codec(),
+        text_renderers={"ascii-figure": ascii_figure, "dragowing-figure": dragowing_figure},
+        value_renderers={"math": formula},
+    )
+
+
 def preview(text, languages=()):
     """✍️ In the room: the Markdown as HTML. A fence the build drew (🎨 Shiki's colors, 🧮 Temml's math, a figure) is shown as
     it drew it while that fence is as it was; another is drawn by what the room has (ascii_artist, DRAgoWing, PySaiyanWeBoo's
@@ -272,7 +310,9 @@ def preview(text, languages=()):
     from pswlib.mathml import mathml_fence_html
 
     drawn, live = _drawn(), {"ascii-figure": aa.figure_fence_html, "dragowing-figure": dragowing.figure_fence_html, "mathml": mathml_fence_html}
-    deferred = set(languages)
+    live["toon"] = lambda body: _toon_renderer(
+        md, ascii_figure=live["ascii-figure"], dragowing_figure=live["dragowing-figure"])(body)
+    deferred = set(languages) - set(live)
 
     def owner(language):
         def draw(body):
@@ -414,6 +454,8 @@ def render_fragment(source: str, *, build_time: dict | None = None, raw_html: bo
     provider = SimpleNamespace(figure_fence_html=lambda body: drawing().figure_fence_html(body))
     extras = summoned() if build_time is None else build_time
     renderers = market.fence_renderers(ascii_artist=aa, dragowing=provider) | extras
+    renderers["toon"] = lambda body: _toon_renderer(
+        md, ascii_figure=aa.figure_fence_html, dragowing_figure=provider.figure_fence_html)(body)
     if drawn is not None:
         def record(language, render):
             def draw(body):
@@ -494,6 +536,10 @@ def panel(ui):
             "vendor/tools/stdlib_min/plotly_min.py": figures.parent / "vendor/tools/stdlib_min/plotly_min.py",
             **{f"ironlib/{name}": ROOT / "vendor/ironlib" / name for name in (
                 "page_ooxml.py", "pptx_mapping.py", "slide_shell.json", "xlsx_ooxml.py", "xlsx_spec.py", "xml_structure.py")}}
+    # Exactly the official source subset selected by MAKIMONO, plus its license.
+    room.update({f"toon_format/{name}": ROOT / "vendor/toon_format" / name
+                 for name in ("__init__.py", "_api.py", "_decoder.py", "_encoder.py",
+                              "_errors.py", "_text.py", "LICENSE")})
     assets = {}
     if build_time:
         modules = ROOT / ".test-deps/makimono/modules"
