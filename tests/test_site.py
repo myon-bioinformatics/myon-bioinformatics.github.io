@@ -3258,7 +3258,7 @@ def test_documents_of_the_site_manifest_become_sections_of_the_front_page(tmp_pa
     layout[:] = [layout[-1], *layout[1:-1], layout[0]]
     layout.set('defaultViewMode', 'markdown')
     (tmp_path / 'site.xml').write_text(ET.tostring(layout, encoding='unicode'), encoding='utf-8')
-    for name in ('profile.json', 'projects.json', 'api/repos.json', 'docs/weekly-view.md', 'docs/intro.md'):
+    for name in ('profile.json', 'projects.json', 'api/repos.json', 'docs/weekly-view.md', 'docs/intro.md', 'docs/intro.ja.md'):
         path = tmp_path / name
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes((ROOT / name).read_bytes())
