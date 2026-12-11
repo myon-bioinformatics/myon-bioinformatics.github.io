@@ -831,17 +831,23 @@ def test_ironmate_pptx_status_is_prototype_not_product_ready():
 
 
 def test_tool_cards_are_named_for_what_they_do_not_for_a_repository():
-    """🏷 A card built from other repositories is a tool, not those projects: its title, id and paths are not a repository
-    name, and a 🧩 line names where it comes from (every ``from`` is a real repository)."""
+    """Every source names a real repository; grouped cards keep provenance off the shelf."""
     front = _front()
     names = {repo['name'].lower() for repo in json.loads((ROOT / 'api/repos.json').read_text(encoding='utf-8'))['repos']}
-    page = (SITE / "index.html").read_text()
+    page = (SITE / "index.html").read_text(encoding="utf-8")
     for card in front.PORTAL:
-        assert card['title'].lower() not in names and card.get('id', '').lower() not in names, card['title']
-        for name in card.get('from', ()):
+        assert card['title'].lower() not in names and card['id'].lower() not in names, card['title']
+        providers = tuple(dict.fromkeys(
+            name for item in (card, *card.get('with', ())) for name in item.get('from', ())
+        ))
+        for name in providers:
             assert name.lower() in names, name
-        if 'from' in card:
-            assert '🧩 出どころ: ' + ' · '.join(card['from']) in page, card['title']
+        start = page.index(f'<h3 id="{card["id"]}">')
+        markup = page[start:page.index("</article>", start)]
+        if card.get('with'):
+            assert 'class="portal-from"' not in markup, card['title']
+        elif providers:
+            assert '🧩 出どころ: ' + ' · '.join(providers) in markup, card['title']
         links = card['links'] if isinstance(card['links'], list) else []
         assert not any(f'/tools/{name}/' in href.lower() for _, href in links for name in names), card['title']
 

@@ -22,11 +22,13 @@ _REPO = re.compile(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+")
 
 def codec_commit(root):
     """The TalkCompress checkout (main) commit; each envelope records the codec that wrote it."""
-    commit = subprocess.run(["git", "-C", str(root), "rev-parse", "HEAD"], capture_output=True,
-                            text=True, check=False).stdout.strip()
-    if not _SHA.fullmatch(commit):
+    result = subprocess.run(["git", "-C", str(root), "rev-parse", "--show-toplevel", "HEAD"],
+                            capture_output=True, text=True, check=False)
+    fields = result.stdout.splitlines()
+    if (result.returncode or len(fields) != 2 or Path(fields[0]).resolve() != Path(root).resolve()
+            or not _SHA.fullmatch(fields[1])):
         raise ValueError("TalkCompress git checkout required: " + str(root))
-    return commit
+    return fields[1]
 
 
 def load_codec(root):

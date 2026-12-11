@@ -179,6 +179,7 @@ def test_vendor_asset_checks_use_installed_pinned_generator():
     scheduled = fleet.workflow_job(ROOT, "follow-main", "vendor-lock.yml")
     assert "after: uv run --locked --only-group pages python scripts/project_pages.py --refresh-lock" in scheduled
     assert "check: uv run --locked python -m scripts.ci_checks verify-pswb-assets --with-suite" in scheduled
+    assert "junit-report: true" in scheduled
     assert "vendor_sync.py check" not in scheduled
 
 
@@ -305,9 +306,8 @@ def test_screenshot_lanes_share_capture_policy(tmp_path):
             for viewport, output in (("1440,900", desktop), ("390,844", mobile))
         ]
     with patch.dict(stagehand.__globals__, {"ROOT": tmp_path, "_run": run, "_wait_for_site": wait}), \
-         patch.object(checks["_cli_args"], "load_vendored", return_value=btk) as load:
+         patch.dict("sys.modules", {"btk": btk}):
         assert stagehand(None) == 0
-        load.assert_called_once_with("portfolio_ci_btk", tmp_path / ".test-deps/btk-server/btk.py")
         btk.serve_static.assert_called_once_with(tmp_path / ".generated-site", port=8000)
         wait.assert_called_once_with(url)
         assert run.call_args_list == expected("github-io-desktop-1440x900.png", "github-io-mobile-390x844.png")
@@ -327,9 +327,12 @@ def test_screenshot_lanes_share_capture_policy(tmp_path):
     lock = tomllib.loads((ROOT / "uv.lock").read_text(encoding="utf-8"))
     btk_package, = [package for package in lock["package"] if package["name"] == "browsertestkit"]
     btk_sha = btk_package["source"]["git"].rsplit("#", 1)[1]
-    assert "ref: " + btk_sha in job
-    assert "sparse-checkout: /btk.py" in job
-    assert "path: .test-deps/btk-server" in job
+    assert len(btk_sha) == 40 and all(ch in "0123456789abcdef" for ch in btk_sha)
+    assert "browsertestkit" in tomllib.loads((ROOT / "pyproject.toml").read_text())["dependency-groups"]["samples"]
+    assert "uv run --locked --only-group samples python scripts/project_pages.py --stage .generated-site" in job
+    assert "uv run --locked --only-group samples python -m scripts.ci_checks capture-stagehand-screenshots" in job
+    assert "repository: myon-bioinformatics/BrowserTestKit" not in job
+    assert ".test-deps/btk-server" not in job
 
 
 class SharedCLIProviderTests(unittest.TestCase):
