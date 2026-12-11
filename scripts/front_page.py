@@ -650,7 +650,7 @@ def guide_demo_gallery(ui, projects, demos) -> str:
                      f'<p>{_e(row["label"])}</p><p class="ui-muted">{_e(name)} · {_e(row["revision"][:7])}</p>')
             items.append((str(i), image))
         repos.append((name, tabs(items, f'guide-demo-{index}')))
-    return ('<section id="guide-demos" aria-label="GIF デモ"><h3>🎞 GIF デモ</h3>'
+    return ('<section id="guide-demos" aria-labelledby="guide-demos-title"><h3 id="guide-demos-title">🎞 GIF デモ</h3>'
             + tabs(repos, 'guide-demo-repos') + '</section>')
 
 
@@ -1580,6 +1580,7 @@ function bindControls() {
 (() => {
   const stored = readStored(VIEW_MODE_BASE_KEY) === configuredViewMode ? readStored(VIEW_MODE_KEY) : null;
   const showIntro = lang => {
+    document.documentElement.lang = lang || "en";
     for (const intro of document.querySelectorAll("[data-portfolio-intro]")) {
       intro.hidden = intro.lang !== (lang === "ja" ? "ja" : "en");
     }

@@ -174,7 +174,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: myon-bioinformatics/BlueProbe
-          ref: bd559407777c75d3c19bb76dd5f20352562437f8 # BlueProbe push CI 48467382482; identical standalone source
+          ref: 155fcb135aadb796c547c3c0b8eb00768fa186f5 # merged BlueProbe #140
           path: .test-deps/blueprobe
           persist-credentials: false
           sparse-checkout-cone-mode: false
@@ -247,17 +247,30 @@ jobs:
           ref: main
           path: .test-deps/flow/DRAgoWing
           persist-credentials: false
-      - name: Stage BlueProbe standalone DOM observer for E34 acceptance
-        if: needs.static.outputs.flow == 'true'
+      - name: Stage BlueProbe standalone DOM observer for E34 and locale acceptance
+        if: needs.static.outputs.flow == 'true' || needs.static.outputs.front == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: myon-bioinformatics/BlueProbe
-          ref: bd559407777c75d3c19bb76dd5f20352562437f8 # same verified pin as static lane
+          ref: 155fcb135aadb796c547c3c0b8eb00768fa186f5 # merged BlueProbe #140
           path: .test-deps/blueprobe
           persist-credentials: false
           sparse-checkout-cone-mode: false
           sparse-checkout: |
             blueprobe.py
+      - name: Stage the merged PythDRagoras locale propositions
+        if: needs.static.outputs.front == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: myon-bioinformatics/PythDRagoras
+          ref: d651915817add9ae66a087ecf453bad751a65b46 # merged PythDRagoras #142
+          path: .test-deps/pythdragoras
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            pythlib/__init__.py
+            pythlib/conditions.py
+            pythlib/locale_propositions.py
       # E34 uses only the recorded providers, RenderMarket and the locked browser tools.
       # Run before unrelated front-page checks so their failures cannot hide this result.
       - name: Check E34 rich Markdown in Chromium

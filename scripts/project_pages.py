@@ -212,6 +212,7 @@ def tools_words() -> dict[str, list[str]]:
     # Portfolio-authored controls use English as the fallback for locales not yet translated.
     local = {'MusicXML を読み込む': 'Import MusicXML', 'MusicXML を書き出す': 'Export MusicXML',
              'プロジェクトを検索': 'Search projects',
+             '🎥 {0} の Pages': '🎥 {0} Pages',
              '名前・説明・トピックで絞り込む…': 'Search projects by name, description, or topic...'}
     return {**opens, **{ja: [en] * 10 for ja, en in local.items()},
             **{ja: row for card in _front_module().PORTAL for ja, row in card.get('words', {}).items()}}

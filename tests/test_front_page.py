@@ -1496,10 +1496,247 @@ def test_music_workshop_uses_shared_hints_and_keeps_its_examples(page):
     expect(page.locator("[data-music-editor] a").first).to_have_attribute("title", re.compile("tonejs-instruments"))
 
 
+@pytest.fixture(scope="module")
+def locale_providers():
+    """Use the locked BTK and staged specialist sources, not local classifiers."""
+    import runpy
+    from btklib.lang_leak import observe_locale_items
+
+    deps = ROOT / ".test-deps"
+    paths = (deps / "blueprobe/blueprobe.py", deps / "pythdragoras/pythlib/locale_propositions.py")
+    for path in paths:
+        assert path.is_file(), f"locale observation provider not staged: {path}"
+    with pytest.MonkeyPatch.context() as monkeypatch:
+        monkeypatch.syspath_prepend(str(deps / "pythdragoras"))
+        blueprobe, pyth = (runpy.run_path(str(path)) for path in paths)
+        yield blueprobe, observe_locale_items, pyth["evaluate_locale_propositions"]
+
+
+@pytest.fixture(scope="module")
+def locale_front(locale_providers):
+    """Render the real front page including GIF branches normally absent in local staging."""
+    from scripts import project_pages as pages
+
+    front = pages._front_module()
+    samples = frozenset({*(f"tools/{card['id']}" for card in front.PORTAL), "browsertestkit"})
+    pin = next(row for row in map(json.loads, (ROOT / "docs/guide-demos.jsonl").read_text(encoding="utf-8").splitlines())
+               if row["repository"] == "BrowserTestKit")
+    label = pin["stored"][0]["label"]
+    demos = [{"repository": pin["repository"], "revision": pin["revision"], "label": label,
+              "file": "media/guide-demos/browsertestkit/01.gif"}]
+    snapshot = pages._front_snapshot(ROOT, samples, demos)
+    markup = pages.render_front(ROOT, samples, snapshot=snapshot)["index.html"].decode("utf-8")
+
+    # Source prose and the authored weekly note are not translated UI labels.
+    # Exempt only exact source strings; the language picker has explicit lang.
+    curated = {row["name"] for row in CURATED if row.get("desc")}
+    prose = [row.get("description") or row.get("readmeSummary") for row in ACTIVE
+             if row["name"] not in curated]
+    blueprobe = locale_providers[0]
+    documents = [entry for kind, entry in front.site_layout(ROOT)[1]
+                 if kind == "document" and entry["id"] == "weekly"]
+    weekly = blueprobe["locale"].observe(front.documents_html(ROOT, documents))["findings"]
+    allowed = tuple(sorted({r"^" + re.escape(value.strip()) + r"$"
+                            for value in [label, *prose, *(item["text"] for item in weekly)]
+                            if value and value.strip()}))
+    return markup, front, pages.tools_words(), allowed
+
+
+def _locale_static_contract(blueprobe, front, words, markup):
+    """Check declared English values before observing the translated live page."""
+    from collections import Counter
+
+    tree = blueprobe["HtmlTree"](markup)
+    expected, findings = Counter(), []
+
+    def require(condition, detail):
+        if not condition:
+            findings.append({"kind": "contract", "detail": detail})
+
+    def expect_item(kind, tag, attr, text):
+        require(bool(text.strip()), f"blank English {tag}/{attr}")
+        expected[kind, tag, attr, text.strip()] += 1
+
+    def translated(label):
+        if label == "開く →":
+            require(words.get("開く", [""])[0] == "Open", "missing Open dictionary entry")
+            return "Open →"
+        mark, _, name = label.removesuffix(" →").partition(" ")
+        row = words.get(name)
+        require(bool(row and row[0]), f"missing dictionary entry: {name}")
+        result = f"{mark} {row[0]}" if row else label.removesuffix(" →")
+        return result + (" →" if label.endswith(" →") else "")
+
+    cards = tree.css("#tools .portal-card")
+    plain = blueprobe["HtmlTree"](front.portal_cards()).css(".portal-card")
+    require(len(cards) == len(plain) == len(front.PORTAL), "missing or extra cards")
+    for card, without_sample, source in zip(cards, plain, front.PORTAL):
+        heading = next((node for node in card.iter() if node.tag == "h3"), None)
+        require(heading is not None and heading.attributes.get("id") == source["id"], source["id"])
+        english = translated(source["title"])
+        expect_item("text", "h3", None, english)
+        expect_item("attr", "img", "alt", f"🎥 {english}")
+        links = [node for node in card.iter() if node.tag == "a"]
+        sample = next((node for node in links if node.attributes.get("class") == "project-sample"), None)
+        image = next((node for node in sample.iter() if node.tag == "img"), None) if sample else None
+        require(sample is not None and sample.attributes.get("href") == source["links"][0][1]
+                and image is not None and image.attributes.get("alt") == f"🎥 {source['title']}",
+                f"sample link/alt: {source['id']}")
+        written = source["links"] if len(source["links"]) > 1 else ()
+        require([(node.text(), node.attributes.get("href")) for node in links if node is not sample] == list(written),
+                f"sample links: {source['id']}")
+        require([(node.text(), node.attributes.get("href")) for node in without_sample.iter() if node.tag == "a"]
+                == list(source["links"]), f"plain links: {source['id']}")
+        for label, href in source["links"]:
+            text = translated(label)
+            if (label, href) in written:
+                expect_item("text", "a", None, text)
+        if source["text"]:
+            expect_item("text", "span", None, source["text_en"])
+        if source.get("from") and not source.get("with"):
+            expect_item("text", "span", None, "🧩 Sources: " + " · ".join(source["from"]))
+    mapped = Counter()
+    for node in tree.css("#tools .portal-card [data-texts]"):
+        values = json.loads(node.attributes["data-texts"])
+        require(bool(values.get("ja")) and bool(values.get("en")), "incomplete data-texts")
+        if values.get("en"):
+            mapped["text", "span", None, values["en"].strip()] += 1
+    require(mapped == Counter({key: count for key, count in expected.items() if key[1] == "span"}),
+            "rendered data-texts differ from card declarations")
+    require(len(tree.css("#tools .project-sample img")) == len(front.PORTAL), "GIF alt scope not generated")
+    gallery, title = tree.css_first("#guide-demos"), tree.css_first("#guide-demos-title")
+    require(gallery is not None and title is not None and gallery.attributes.get("aria-labelledby") == "guide-demos-title",
+            "gallery name must follow its translated heading")
+    require(words.get("🎥 {0} の Pages", [""])[0] == "🎥 {0} Pages", "missing repository GIF format")
+    expect_item("text", "h3", None, "🎞 GIF demo")
+    expect_item("attr", "img", "alt", "🎥 BrowserTestKit Pages")
+    findings.extend(blueprobe["locale"].filter_items([
+        {"kind": kind, "tag": tag, "attr": attr, "text": text}
+        for kind, tag, attr, text in expected
+    ]))
+    return findings, expected
+
+
+@pytest.fixture(scope="module")
+def locale_contract(locale_front, locale_providers):
+    markup, front, words, _ = locale_front
+    return _locale_static_contract(locale_providers[0], front, words, markup)
+
+
+@pytest.mark.parametrize("width", (320, 1280))
+@pytest.mark.parametrize("theme", ("github-like", "terminal"))
+def test_front_page_english_locale_cross_repo(request, site, locale_front, locale_providers, locale_contract, width, theme):
+    """Static first; one BTK collection per completed state, classified by BlueProbe."""
+    from collections import Counter
+
+    blueprobe, observe, evaluate = locale_providers
+    markup, front, _, allowed = locale_front
+    findings, expected = locale_contract
+    states = ("settings", "spots", "favorites", "more", "reload")
+    targets = [{"id": "source", "kind": "static", "route": "/", "scope": "English declarations"}]
+    targets += [{"id": state, "kind": "browser", "route": "/", "action": state,
+                 "viewport": [width, 800], "theme": theme} for state in states]
+    errors, page = {}, None
+
+    def run_browser(prop):
+        nonlocal page
+        state = prop["target_id"]
+        if errors:
+            errors[state] = "previous state not observed; transition unavailable"
+            return None
+        try:
+            if state == "settings":
+                page = request.getfixturevalue("page")
+                page.route(site[1] + "/", lambda route: route.fulfill(content_type="text/html; charset=utf-8", body=markup))
+                gif = base64.b64decode("R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7")
+                page.route("**/media/pages/**/*.gif", lambda route: route.fulfill(body=gif, content_type="image/gif"))
+                page.route("**/media/guide-demos/**", lambda route: route.fulfill(body=gif, content_type="image/gif"))
+                page.set_viewport_size({"width": width, "height": 800})
+                page.emulate_media(color_scheme="dark" if theme == "terminal" else "light")
+                page.goto("/")
+                chrome = page.locator("#tools-chrome")
+                expect(chrome).to_have_attribute("data-js", "")
+                choose(page, COLOURS, theme)
+                choose(page, "[data-lang]", "ja")
+                expect(page.locator("html")).to_have_attribute("lang", "ja")
+                expect(page.locator('#intro [lang="ja"]')).to_be_visible()
+                expect(page.locator('#maps + .project-sample img')).to_have_attribute("alt", "🎥 📍 地図URL・座標ピン留め")
+                choose(page, "[data-lang]", "en")
+                expect(chrome.locator('option[value="ja"]')).to_have_text("日本語")
+            elif state == "spots":
+                page.locator('.ui-chrome [data-menu="spots"] > summary').click()
+                expect(page.locator('.ui-world-spots [data-head="tools"]')).to_be_visible()
+            elif state == "favorites":
+                page.locator('.ui-world-spots [data-head="tools"]').locator("..").locator(".ui-world-star").click()
+                page.locator('.ui-chrome [data-menu="favorites"] > summary').click()
+                expect(page.locator(".ui-world-favs a").filter(has_text="Tools")).to_be_visible()
+            elif state == "more":
+                page.locator('.ui-chrome [data-menu="more"] > summary').click()
+                expect(page.locator('.ui-chrome [data-menu="more"] .ui-world-panel')).to_be_visible()
+            else:
+                page.reload()
+            expect(page.locator("#tools-chrome [data-lang]")).to_have_value("en")
+            expect(page.locator("body")).to_have_attribute("data-ui-theme", theme)
+            expect(page.locator('#intro [lang="en"]')).to_be_visible()
+            expect(page.locator('#intro [lang="ja"]')).to_be_hidden()
+            expect(page.locator("#tools .portal-card")).to_have_count(len(front.PORTAL))
+            expect(page.locator("#guide-demos")).to_have_accessible_name("🎞 GIF demo")
+            items = observe(page, target_lang="en")
+        except (sync_api.Error, AssertionError, ValueError) as error:
+            errors[state] = str(error)
+            return None
+        actual = Counter((item["kind"], item["tag"], item["attr"], item["text"]) for item in items)
+        return [*blueprobe["locale"].filter_items(items, allow_patterns=allowed),
+                *({"kind": "missing_expected", "item": list(key), "count": count}
+                  for key, count in (expected - actual).items())]
+
+    report = evaluate(targets, run_static=lambda _: findings, run_browser=run_browser)
+    assert report["verdict"] == "Supported", (report, errors)
+    assert report["steps_run"] == len(targets)
+
+
+def test_locale_negative_and_unobserved_are_distinct(browser, locale_providers):
+    blueprobe, observe, evaluate = locale_providers
+    html = ('<html lang="en"><body><a>未翻訳</a><img alt="未翻訳画像">'
+            '<span lang="ja">日本語</span><p hidden>非表示</p><code>日本語例</code></body></html>')
+    static = blueprobe["locale"].observe(html)["findings"]
+    tab = browser.new_page()
+    try:
+        tab.set_content(html)
+        live = blueprobe["locale"].filter_items(observe(tab))
+        assert {(item["kind"], item["attr"], item["text"]) for item in live} == {
+            ("text", None, "未翻訳"), ("attr", "alt", "未翻訳画像")}
+        assert live == static
+        tab.set_content('<html lang="ja"><body><span lang="ja">日本語</span></body></html>')
+        wrong = blueprobe["locale"].filter_items(observe(tab), allow_patterns=(r"^日本語$",))
+        assert [item["kind"] for item in wrong] == ["document_lang"]
+        targets = [{"id": "s", "kind": "static", "route": "/"},
+                   {"id": "b", "kind": "browser", "route": "/", "action": "en"}]
+
+        def must_not_run(_):
+            pytest.fail("static counterexample should short-circuit browser")
+
+        rejected = evaluate(targets, run_static=lambda _: static, run_browser=must_not_run)
+        assert rejected["verdict"] == "Rejected" and rejected["steps_run"] == 1
+        assert rejected["propositions"][1]["skipped"] is True
+        unknown = evaluate(targets, run_static=lambda _: [], run_browser=lambda _: None)
+        assert unknown["verdict"] == "Inconclusive" and unknown["propositions"][1]["findings"] is None
+        tab.set_content('<html lang="en"><body><span lang="ja">日本語</span><p hidden>非表示</p></body></html>')
+        clean = blueprobe["locale"].filter_items(observe(tab))
+        assert clean == []
+        assert evaluate(targets, run_static=lambda _: [], run_browser=lambda _: clean)["verdict"] == "Supported"
+    finally:
+        tab.close()
+
+
 @pytest.mark.parametrize("width", [320, 1280])
-def test_portfolio_language_and_tool_io_follow_shared_chrome(page, width):
+@pytest.mark.parametrize("theme", ("github-like", "terminal"))
+def test_portfolio_language_and_tool_io_follow_shared_chrome(page, width, theme):
     page.set_viewport_size({"width": width, "height": 900})
+    page.emulate_media(color_scheme="dark" if theme == "terminal" else "light")
     page.goto("/")
+    choose(page, COLOURS, theme)
+    page.locator('.ui-chrome [data-menu="settings"] > summary').click()
     chrome = page.locator("#tools-chrome")
     header = chrome.locator(":scope > .ui-world-tools")
     settings = header.locator('[data-menu="settings"] > summary')
@@ -1512,6 +1749,7 @@ def test_portfolio_language_and_tool_io_follow_shared_chrome(page, width):
 
     page.goto("/tools/#listen")
     expect(page.locator("#tools-chrome [data-lang]")).to_have_value("ja")
+    expect(page.locator("body")).to_have_attribute("data-ui-theme", theme)
     lyrics = page.get_by_label("歌詞メモ", exact=True)
     lyrics.fill("この文字列は翻訳しない")
     rail = chrome.locator(":scope > .ui-world-side")
