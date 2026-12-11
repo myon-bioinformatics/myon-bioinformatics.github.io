@@ -367,16 +367,31 @@ def peak_amplitude(samples):
     return _peak_amplitude(*_require_samples(samples))
 
 
-def _rms_amplitude(channels, nframes):
-    if nframes == 0:
-        return 0.0
+def _sample_energy(channels):
     total = 0.0
-    count = 0
     for channel in channels:
         for value in channel:
             total += value * value
-            count += 1
-    return math.sqrt(total / count)
+    return total
+
+
+def signal_energy(samples):
+    """Discrete sum of squared amplitudes over all channels and frames.
+
+    Empty frames have energy zero. No sample interval or physical unit
+    conversion is implied; the result has squared amplitude units.
+    """
+    channels, _nframes = _require_samples(samples)
+    energy = _sample_energy(channels)
+    if not math.isfinite(energy):
+        raise ValueError("signal energy must be finite")
+    return energy
+
+
+def _rms_amplitude(channels, nframes):
+    if nframes == 0:
+        return 0.0
+    return math.sqrt(_sample_energy(channels) / (len(channels) * nframes))
 
 
 def rms_amplitude(samples):
@@ -507,6 +522,124 @@ def _one_sided_magnitudes(bins):
             raise ValueError("spectrum magnitude must be finite")
         magnitudes.append(magnitude)
     return magnitudes
+
+
+_MAX_WAVELET_LENGTH = 1_048_576
+
+
+def _integer_wavelet_values(values):
+    """Copy bounded integer input without converting it to floating point."""
+    from itertools import islice
+
+    if isinstance(values, (str, bytes, bytearray)):
+        raise ValueError("wavelet values must be an iterable of integers")
+    try:
+        data = list(islice(values, _MAX_WAVELET_LENGTH + 1))
+    except TypeError as exc:
+        raise ValueError("wavelet values must be an iterable of integers") from exc
+    if len(data) > _MAX_WAVELET_LENGTH or any(type(x) is not int for x in data):
+        raise ValueError("expected at most 1048576 integers, excluding bool")
+    return data
+
+
+def _integer_wavelet_forward(values, split):
+    data = _integer_wavelet_values(values)
+    width = len(data)
+    while width > 1:
+        data[:width] = split(data[:width])
+        width = (width + 1) // 2
+    return data
+
+
+def _integer_wavelet_inverse(coefficients, join):
+    data = _integer_wavelet_values(coefficients)
+    widths = []
+    width = len(data)
+    while width > 1:
+        widths.append(width)
+        width = (width + 1) // 2
+    for width in reversed(widths):
+        data[:width] = join(data[:width])
+    return data
+
+
+def _haar_split(values):
+    low, detail = [], []
+    for a, b in zip(values[::2], values[1::2]):
+        d = b - a
+        low.append(a + d // 2)
+        detail.append(d)
+    if len(values) % 2:
+        low.append(values[-1])
+    return low + detail
+
+
+def _haar_join(values):
+    middle = (len(values) + 1) // 2
+    restored = []
+    for s, d in zip(values[:middle], values[middle:]):
+        a = s - d // 2
+        restored.extend((a, a + d))
+    if len(values) % 2:
+        restored.append(values[middle - 1])
+    return restored
+
+
+def integer_haar(values):
+    """Full reversible 1-D integer Haar lifting transform, finest pairs first.
+
+    For a pair (a, b), detail = b - a and low = a + detail // 2.
+    Carry an unpaired final value unchanged into the next low band.
+    Return the coarsest low followed by detail bands from coarse to fine.
+    Length alone determines the layout; empty and singleton inputs are identities.
+    Python integers are exact, and coefficients may need more bits than input.
+    No padding, quantization, entropy coding or storage policy is performed.
+    """
+    return _integer_wavelet_forward(values, _haar_split)
+
+
+def inverse_integer_haar(coefficients):
+    """Restore exactly the original integer sequence from integer_haar's layout."""
+    return _integer_wavelet_inverse(coefficients, _haar_join)
+
+
+def _cdf53_split(values):
+    even, odd = values[::2], values[1::2]
+    # Whole-sample symmetric extension: reflect the missing neighbour.
+    detail = [v - (even[i] + even[min(i + 1, len(even) - 1)]) // 2
+              for i, v in enumerate(odd)]
+    low = [v + (detail[max(0, i - 1)] + detail[min(i, len(detail) - 1)] + 2) // 4
+           for i, v in enumerate(even)]
+    return low + detail
+
+
+def _cdf53_join(values):
+    middle = (len(values) + 1) // 2
+    low, detail = values[:middle], values[middle:]
+    even = [v - (detail[max(0, i - 1)] + detail[min(i, len(detail) - 1)] + 2) // 4
+            for i, v in enumerate(low)]
+    restored = []
+    for i, d in enumerate(detail):
+        restored.extend((even[i], d + (even[i] + even[min(i + 1, len(even) - 1)]) // 2))
+    if len(low) > len(detail):
+        restored.append(even[-1])
+    return restored
+
+
+def integer_cdf53(values):
+    """Full reversible 1-D 5/3 lifting with even-index low band and symmetric ends.
+
+    Predict odd samples using the floor of adjacent even-sample averages;
+    update even samples using floor((left_detail + right_detail + 2)/4).
+    Use the same length-derived, coarsest-to-finest layout as integer_haar.
+    No padding, floating point, discarded coefficients, or JPEG 2000 codestream.
+    """
+    return _integer_wavelet_forward(values, _cdf53_split)
+
+
+def inverse_integer_cdf53(coefficients):
+    """Invert integer_cdf53 exactly, including odd lengths and signed values."""
+    return _integer_wavelet_inverse(coefficients, _cdf53_join)
 
 
 def fft(values):
@@ -861,6 +994,36 @@ def note_plan(text, bpm=120, note_unit=8, key="C", transpose=0, chords=False):
     return plan
 
 
+def transpose_text(text, semitones):
+    """Shift pitched note tokens (e.g. ``C4``, ``D♭4♩``) in ``text`` by ``semitones`` (−24…24)."""
+    import re
+    if not isinstance(text, str):
+        raise ValueError("text must be a string")
+    if type(semitones) is not int or not -24 <= semitones <= 24:
+        raise ValueError("semitones must be an integer from -24 to 24")
+    if semitones == 0:
+        return text
+    names = ("C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B")
+    lines = []
+    for line in text.splitlines():
+        prefix, sep, body = line.partition("=") if "=" in line else ("", "", line)
+        out = []
+        for token in re.split(r"[ \t\r\f\v,]+", body):
+            if not token:
+                continue
+            pitch_text, valued = re.fullmatch(r"(.*?)([♬♪♩🎵🎶]*)", token).groups()
+            if re.fullmatch(r"[A-Ga-g][#b♯♭]?-?\d+", pitch_text):
+                moved = note_number(pitch_text) + semitones
+                if not 0 <= moved <= 127:
+                    raise ValueError(f"note outside MIDI 0..127: {token}")
+                out.append(f"{names[moved % 12]}{moved // 12 - 1}{valued}")
+            else:
+                out.append(token)
+        joined = " ".join(out)
+        lines.append(f"{prefix.rstrip()} = {joined}".rstrip() if sep else joined)
+    return "\n".join(lines) + ("\n" if text.endswith("\n") else "")
+
+
 def resample(samples, ratio):
     """Play channel × frame ``ratio`` times as fast (linear interpolation): the pitch is multiplied by ``ratio`` and
     the length divided by it — how a sampler transposes a recording by ``12·log2(ratio)`` semitones."""
@@ -1157,6 +1320,102 @@ def compact_spectrum(samples, *, rate, n_fft, floor=-120.0, threshold=-40.0):
     windowed = [value * weight for value, weight in zip(chunk, taper)]
     magnitudes = magnitude_spectrum([windowed])[0]
     return [db_or_null(magnitude, floor) for magnitude in magnitudes]
+
+
+def erb_rate(frequency_hz):
+    """Glasberg & Moore (1990) ERB-rate scale in Cams for a positive frequency in Hz."""
+    freq = float(frequency_hz)
+    if not math.isfinite(freq) or freq <= 0.0:
+        raise ValueError("frequency_hz must be a finite positive number")
+    return 21.4 * math.log10(0.00437 * freq + 1.0)
+
+
+def erb_to_hz(erb):
+    """Inverse of ``erb_rate``: ERB-rate in Cams back to Hz."""
+    cam = float(erb)
+    if not math.isfinite(cam) or cam < 0.0:
+        raise ValueError("erb must be finite and non-negative")
+    return (10.0 ** (cam / 21.4) - 1.0) / 0.00437
+
+
+def erb_bandwidth(frequency_hz):
+    """Equivalent rectangular bandwidth in Hz at ``frequency_hz``."""
+    freq = float(frequency_hz)
+    if not math.isfinite(freq) or freq <= 0.0:
+        raise ValueError("frequency_hz must be a finite positive number")
+    return 24.7 * (0.00437 * freq + 1.0)
+
+
+def _middle_ear_gain(frequency_hz):
+    """Smooth outer/middle-ear sensitivity weight peaking near 1–3.5 kHz."""
+    low_roll = (frequency_hz / 250.0) ** 2 / (1.0 + (frequency_hz / 250.0) ** 2)
+    high_roll = 1.0 / (1.0 + (frequency_hz / 4500.0) ** 2)
+    return math.sqrt(low_roll * high_roll)
+
+
+def cochlear_bands(*, rate, channels=16, low_hz=100.0, high_hz=None):
+    """ERB-spaced cochlear filterbank specification from apex (low) to base (high)."""
+    rate = _require_rate(rate)
+    if not isinstance(channels, int) or isinstance(channels, bool) or channels < 2:
+        raise ValueError("channels must be an integer >= 2")
+    low = float(low_hz)
+    high = min(3800.0, 0.45 * rate) if high_hz is None else float(high_hz)
+    if not math.isfinite(low) or not math.isfinite(high) or low <= 0.0 or low >= high or high >= 0.5 * rate:
+        raise ValueError("low_hz and high_hz must satisfy 0 < low_hz < high_hz < rate / 2")
+    erb_low, erb_high = erb_rate(low), erb_rate(high)
+    step = (erb_high - erb_low) / (channels - 1)
+    bands = []
+    for index in range(channels):
+        erb = erb_low + index * step
+        center = erb_to_hz(erb)
+        bw = erb_bandwidth(center)
+        bands.append({
+            "channel": index,
+            "center_hz": center,
+            "erb": erb,
+            "bandwidth_hz": bw,
+            "q": center / bw,
+            "middle_ear_gain": _middle_ear_gain(center),
+        })
+    return bands
+
+
+def cochlear_response(samples, *, rate, channels=16, low_hz=100.0, high_hz=None, envelope_hz=60.0, compression=20.0):
+    """Model outer/middle-ear weighting, basilar-membrane ERB filtering, hair-cell rectification, and neural firing."""
+    mono = mix_mono(samples)
+    rate = _require_rate(rate)
+    env_cutoff = float(envelope_hz)
+    comp = float(compression)
+    if not math.isfinite(env_cutoff) or env_cutoff <= 0.0 or env_cutoff >= 0.5 * rate:
+        raise ValueError("envelope_hz must satisfy 0 < envelope_hz < rate / 2")
+    if not math.isfinite(comp) or comp <= 0.0:
+        raise ValueError("compression must be a finite positive number")
+    bands = cochlear_bands(rate=rate, channels=channels, low_hz=low_hz, high_hz=high_hz)
+    nframes = len(mono[0])
+    norm = math.log1p(comp)
+    results = []
+    for band in bands:
+        filtered = bandpass(mono, rate=rate, cutoff=band["center_hz"], q=band["q"])[0]
+        gain = band["middle_ear_gain"]
+        rectified = [max(0.0, value * gain) for value in filtered]
+        envelope = lowpass([rectified], rate=rate, cutoff=env_cutoff)[0] if nframes else []
+        rms_env = math.sqrt(sum(v * v for v in envelope) / nframes) if nframes else 0.0
+        peak_env = max(envelope) if envelope else 0.0
+        firing = math.log1p(comp * rms_env) / norm if rms_env > 0.0 else 0.0
+        results.append({
+            **band,
+            "rms_env": rms_env,
+            "peak_env": peak_env,
+            "firing": min(1.0, firing),
+            "db": db_or_null(rms_env, -120.0),
+        })
+    peak_channel = max(results, key=lambda item: item["firing"])["channel"] if nframes and any(r["firing"] > 0.0 for r in results) else None
+    return {
+        "rate": rate,
+        "nframes": nframes,
+        "channels": results,
+        "peak_channel": peak_channel,
+    }
 
 
 def main(argv=None):
