@@ -1442,7 +1442,7 @@ def test_cards_and_controls_use_the_pinned_shared_ui(page):
 def test_music_workshop_uses_shared_hints_and_keeps_its_examples(page):
     page.goto("/tools/#listen")
     lyrics = page.locator("#song-lyrics")
-    expect(lyrics).to_have_attribute("placeholder", "歌詞")
+    expect(lyrics).to_have_attribute("placeholder", "歌詞を入力（省略可）")
     expect(lyrics).to_have_value("")
     expect(page.locator("[data-track-text]").last).to_have_attribute("placeholder", "例：C4♩ null♩")
     expect(page.locator("#song-order")).to_have_value("Aメロ サビ サビ")
