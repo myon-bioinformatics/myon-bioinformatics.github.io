@@ -668,6 +668,31 @@ if (editor) {
     stamped.value = [...lines, tokens.join(" ")].join("\n");
     stamped.dispatchEvent(new Event("input", {bubbles: true}));   // the draft keeps it, as a typed change
   });
+  const KEYBOARD_MAP = {a: "C", w: "D♭", s: "D", e: "E♭", d: "E", f: "F", t: "G♭", g: "G", y: "A♭", h: "A", u: "B♭", j: "B"};
+  document.addEventListener("keydown", event => {
+    if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (editor.closest("[data-ui-view]")?.hidden) return;
+    const tag = event.target?.tagName;
+    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || event.target?.isContentEditable) return;
+    const k = event.key.toLowerCase();
+    if (k === "z" || k === "x") {
+      const oct = $("song-octave");
+      if (!oct) return;
+      const next = Math.max(1, Math.min(6, Number(oct.value) + (k === "x" ? 1 : -1)));
+      if (String(next) !== oct.value) {
+        oct.value = String(next);
+        oct.dispatchEvent(new Event("input", {bubbles: true}));
+      }
+      return;
+    }
+    const note = KEYBOARD_MAP[k];
+    if (!note) return;
+    const btn = $("song-keys")?.querySelector(`[data-note="${note}"]`);
+    if (!btn) return;
+    btn.classList.add("is-active");
+    setTimeout(() => btn.classList.remove("is-active"), 160);
+    btn.click();
+  });
   // 💾 📂 The song as MusicXML (Ironmate): a part per track, written as typed (its transposition beside the notes).
   $("song-save").onclick = async () => {
     $("song-stop").click();
