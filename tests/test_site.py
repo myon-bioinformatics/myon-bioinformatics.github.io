@@ -4228,8 +4228,11 @@ def test_operations_dashboard_browser(tmp_path):
                     next_action.fill('ブラウザ内の記録')
                     next_action.press('Tab')
                     state.select_option('hold')
+                    sync_api.expect(page.locator('#operations-queue-drafts-board [data-ui-export]')).to_be_hidden()   # 💾 of the header saves it
+                    save = page.locator('#tools-chrome > .ui-world-side [data-menu="save"]')
+                    save.locator(':scope > summary').click()
                     with page.expect_download() as download:
-                        page.locator('#operations-queue-drafts-board [data-ui-export]').click()
+                        save.locator('[data-chrome-io-row]').get_by_role('button', name='🔎 優先確認の記録').click()
                     assert download.value.suggested_filename == 'queue-records.json'
                     page.reload()
                     page.locator('label[for="ui-tabs-operations-datasets-4"]').click()
