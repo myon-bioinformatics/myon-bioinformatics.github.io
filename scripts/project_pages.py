@@ -2352,6 +2352,15 @@ for (const menu of header.querySelectorAll(':scope > [data-menu="open"], :scope 
 """
 
 
+# The desktop chrome rail is fixed on the right (48px buttons with 8px
+# padding on both sides). Leave that strip outside a world's own map rail.
+TOOL_WORLD_RAIL_CSS = """
+@media (min-width: 961px) {
+  [data-ui-view] .ui-world-body:has(> .ui-world-side) { padding-right: 68px; }
+}
+"""
+
+
 def render_shell(ui, panels: dict[str, tuple[bytes | None, str | None]], samples: frozenset = frozenset(), *,
                  doors: tuple[dict, ...] | None = None) -> bytes:
     """🧰 tools/index.html: the screen every tool is a view of (``#gif``, ``#maps``, …; 🏠 ``#home`` lists them), built with
@@ -2391,7 +2400,7 @@ def render_shell(ui, panels: dict[str, tuple[bytes | None, str | None]], samples
     mark = '<!-- 🧰 views -->'                                             # the chrome first: a view's own header (🌍) is not the screen's
     sheet = posixpath.relpath(ASSET_BASE + 'css/bundle.css', posixpath.dirname(SHELL_PAGE))          # 🎨 the shared sheet, one file for both
     # The Tools side rail is fixed on desktop and can overlap the open settings panel.
-    css = screen['css'] + '\n#tools-chrome .ui-world-tools [data-menu="settings"] > .ui-world-panel{z-index:3}'
+    css = screen['css'] + '\n#tools-chrome .ui-world-tools [data-menu="settings"] > .ui-world-panel{z-index:3}' + TOOL_WORLD_RAIL_CSS
     page = ui.render_document(title='🧰 Tools', theme='modern', trusted_html=mark, css=css)
     page = page.replace('<html lang="en">', '<html lang="ja">', 1).replace('<head>', f'<head><meta name="description" content="{description}">', 1).replace('<style>', f'<link rel="stylesheet" href="{sheet}"><style>', 1)
     # Settings and favorites stay in the header. These existing PSWB menus

@@ -694,9 +694,15 @@ def test_molecule_viewer_loads_3dmol_on_demand_and_turns_the_atoms(molecule_chro
         page.locator("#molecule-color").select_option("element")
         page.locator("#molecule-spin").click()
         expect(page.locator("#molecule-spin")).to_have_attribute("aria-pressed", "true")
+        # PSWB adopts this control into the active tool's side rail.
+        expect(page.locator("#molecule-png")).to_be_hidden()
+        save = page.locator('#tools-chrome > .ui-world-side [data-menu="save"]')
+        save.locator(":scope > summary").click()
+        png = save.locator("[data-chrome-io-row]").get_by_role("button", name="📷 PNG")
         with page.expect_download() as download:
-            page.locator("#molecule-png").click()
+            png.click()
         assert download.value.suggested_filename == "molecule.png"
+        assert Path(download.value.path()).read_bytes().startswith(b"\x89PNG\r\n\x1a\n")
         # Stop the verified rotation before the independent geometry/selection checks.
         page.locator("#molecule-spin").click()
         expect(page.locator("#molecule-spin")).to_have_attribute("aria-pressed", "false")

@@ -584,6 +584,9 @@ def test_a_tools_card_shows_its_moving_sample_and_the_picture_opens_the_tool(tmp
     assert 'camera' not in doors and './tools/#camera' not in worlds
     assert all(len(card["text"]) <= 70 for card in front.PORTAL)                # 📝 short
     assert all(len(tool["text"]) <= 70 for tool in front.portal_tools())
+    assert all(card.get("text_en") for card in front.PORTAL if card["text"])
+    assert all(tool.get("text_en") for tool in front.portal_tools() if tool["text"])
+    assert 'data-texts=' in plain and '🧩 Sources:' in plain
     holders = [card for card in front.PORTAL if "with" in card]                 # 🗂 a card may hold tools: one card on the shelf, a #panel each
     assert [(card["id"], [tool["id"] for tool in card["with"]]) for card in holders] == [
         ("documents", ["rich-markdown", "html-import", "format-lab"])]
