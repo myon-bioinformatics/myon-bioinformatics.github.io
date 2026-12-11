@@ -158,6 +158,23 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
         ('rerun', 'join'), ('restore', 'join')}
     assert all(label in drawn[flow_key] for label in ('入力・変更確認', '関連テスト再実行', '検証済み結果復元', '検証結果の統合'))
     assert 'ascii-artist-card-diagram' in drawn[flow_key]
+    taxonomy = {json.loads(key.split('\n', 1)[1])['data']['title']: (json.loads(key.split('\n', 1)[1]), value)
+                for key, value in drawn.items() if key.startswith('ascii-figure\n')}
+    sets, shown = taxonomy['RCC-5の集合関係（模式）']
+    relations = ['equal', 'proper_subset', 'proper_superset', 'overlap', 'disjoint']
+    assert [child['data']['relation'] for child in sets['data']['figures']] == relations
+    assert all(f'data-set-relation="{relation}"' in shown for relation in relations)
+    assert shown.count('data-set-formula=""') == 5
+    for title, expected in (
+        ('概念束（模式）', {('all','string'), ('all','electronic'), ('string','both'), ('electronic','both')}),
+        ('分類体系の変遷（模式）', {('a','a1'), ('a','a2'), ('b','bc'), ('c','bc')}),
+        ('3つの専門体系（模式）', {('onto','tol'), ('onto','too')}),
+    ):
+        spec, shown = taxonomy[title]
+        assert {(edge['source'], edge['target']) for edge in spec['data']['edges']} == expected
+        assert 'ascii-artist-card-diagram' in shown
+        assert all(node['label'] in shown for node in spec['data']['nodes'])
+    assert all(name in article for name in ('アコースティックギター', 'エレキギター', 'シンセサイザー'))
     for provider in ('markdown', 'ascii_artist', 'DRAgoWing', 'Ironmate', 'PySaiyanWeBoo'):
         assert f'https://github.com/myon-bioinformatics/{provider}' in panel, provider
 

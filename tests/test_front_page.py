@@ -186,6 +186,17 @@ Object.defineProperty(navigator, 'clipboard', {value: {
     # Real composed cards: the math itself stays native and the host owns only layout.
     from btklib.platform_adapter import contains_box, layout_checkpoint
 
+    # Existing BrowserTestKit geometry helpers; overlapping set outlines are intentional.
+    relations = article.locator(".ascii-artist-set-relation")
+    expect(relations).to_have_count(5)
+    for item, relation in zip(relations.all(), ("equal", "proper_subset", "proper_superset", "overlap", "disjoint")):
+        expect(item).to_have_attribute("data-set-relation", relation)
+        expect(item.locator("svg text")).to_have_text(["A", "B"])
+        expect(item.locator("[data-set-formula]")).to_be_visible()
+        canvas = item.locator("svg").bounding_box()
+        assert canvas and contains_box(item.bounding_box(), canvas)
+        assert all(contains_box(canvas, mark.bounding_box()) for mark in item.locator("svg text").all())
+
     grid = article.locator(".rich-markdown-math-grid")
     cards = grid.locator(":scope > .ui-card")
     assert cards.count() == 4

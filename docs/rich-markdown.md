@@ -451,6 +451,295 @@
 }
 ```
 
+## 分類体系と概念の関係を読む
+
+既存の集合模式図とカード接続図を組み合わせます。以下は分類の説明用入力であり、実測・推論結果ではありません。
+
+### 集合の5関係
+
+```ascii-figure
+{
+  "schema": "ascii-artist-figure/1",
+  "kind": "panel",
+  "data": {
+    "title": "RCC-5の集合関係（模式）",
+    "columns": 2,
+    "figures": [
+      {
+        "schema": "ascii-artist-figure/1",
+        "kind": "set-relation",
+        "data": {
+          "title": "一致",
+          "a": "分類A",
+          "b": "分類B",
+          "relation": "equal"
+        }
+      },
+      {
+        "schema": "ascii-artist-figure/1",
+        "kind": "set-relation",
+        "data": {
+          "title": "真部分集合",
+          "a": "分類A",
+          "b": "分類B",
+          "relation": "proper_subset"
+        }
+      },
+      {
+        "schema": "ascii-artist-figure/1",
+        "kind": "set-relation",
+        "data": {
+          "title": "真上位集合",
+          "a": "分類A",
+          "b": "分類B",
+          "relation": "proper_superset"
+        }
+      },
+      {
+        "schema": "ascii-artist-figure/1",
+        "kind": "set-relation",
+        "data": {
+          "title": "部分重複",
+          "a": "分類A",
+          "b": "分類B",
+          "relation": "overlap"
+        }
+      },
+      {
+        "schema": "ascii-artist-figure/1",
+        "kind": "set-relation",
+        "data": {
+          "title": "排他",
+          "a": "分類A",
+          "b": "分類B",
+          "relation": "disjoint"
+        }
+      }
+    ],
+    "caption": "非空集合の関係を明示する模式図。面積は件数を表さず、未知の所属や排他性を自動判定しません。"
+  }
+}
+```
+
+### 属性表から概念束へ
+
+| 対象 | 弦楽器 | 電子楽器 |
+| --- | --- | --- |
+| アコースティックギター | ✓ | — |
+| エレキギター | ✓ | ✓ |
+| シンセサイザー | — | ✓ |
+
+```ascii-figure
+{
+  "schema": "ascii-artist-figure/1",
+  "kind": "diagram",
+  "data": {
+    "title": "概念束（模式）",
+    "layout": "cards",
+    "connections": "lines",
+    "appearance": "tinted",
+    "nodes": [
+      {
+        "id": "all",
+        "label": "楽器全体",
+        "tone": "neutral",
+        "note": "対象3件"
+      },
+      {
+        "id": "string",
+        "label": "弦楽器",
+        "tone": "info"
+      },
+      {
+        "id": "electronic",
+        "label": "電子楽器",
+        "tone": "info"
+      },
+      {
+        "id": "both",
+        "label": "エレキギター",
+        "tone": "success",
+        "note": "両方の属性"
+      }
+    ],
+    "rows": [
+      [
+        "all"
+      ],
+      [
+        "string",
+        "electronic"
+      ],
+      [
+        "both"
+      ]
+    ],
+    "edges": [
+      {
+        "source": "all",
+        "target": "string"
+      },
+      {
+        "source": "all",
+        "target": "electronic"
+      },
+      {
+        "source": "string",
+        "target": "both"
+      },
+      {
+        "source": "electronic",
+        "target": "both"
+      }
+    ],
+    "caption": "表は完全な二値属性の模式例。概念束の辺は包含関係を示し、描画側ではFCAを計算しません。"
+  }
+}
+```
+
+### 分類の分割と統合
+
+```ascii-figure
+{
+  "schema": "ascii-artist-figure/1",
+  "kind": "diagram",
+  "data": {
+    "title": "分類体系の変遷（模式）",
+    "layout": "cards",
+    "connections": "lines",
+    "appearance": "tinted",
+    "nodes": [
+      {
+        "id": "a",
+        "label": "分類A",
+        "tone": "neutral",
+        "note": "変更前"
+      },
+      {
+        "id": "b",
+        "label": "分類B",
+        "tone": "neutral",
+        "note": "変更前"
+      },
+      {
+        "id": "c",
+        "label": "分類C",
+        "tone": "neutral",
+        "note": "変更前"
+      },
+      {
+        "id": "a1",
+        "label": "分類A1",
+        "tone": "info",
+        "note": "変更後"
+      },
+      {
+        "id": "a2",
+        "label": "分類A2",
+        "tone": "info",
+        "note": "変更後"
+      },
+      {
+        "id": "bc",
+        "label": "分類BC",
+        "tone": "success",
+        "note": "変更後"
+      }
+    ],
+    "rows": [
+      [
+        "a",
+        "b",
+        "c"
+      ],
+      [
+        "a1",
+        "a2",
+        "bc"
+      ]
+    ],
+    "edges": [
+      {
+        "source": "a",
+        "target": "a1",
+        "label": "分割"
+      },
+      {
+        "source": "a",
+        "target": "a2",
+        "label": "分割"
+      },
+      {
+        "source": "b",
+        "target": "bc",
+        "label": "統合"
+      },
+      {
+        "source": "c",
+        "target": "bc",
+        "label": "統合"
+      }
+    ],
+    "caption": "明示した対応だけを表示。名称変更や所属移動を分割・統合と断定するものではありません。"
+  }
+}
+```
+
+### 専門分野の責務
+
+```ascii-figure
+{
+  "schema": "ascii-artist-figure/1",
+  "kind": "diagram",
+  "data": {
+    "title": "3つの専門体系（模式）",
+    "layout": "cards",
+    "connections": "lines",
+    "appearance": "tinted",
+    "nodes": [
+      {
+        "id": "onto",
+        "label": "ONTO — 12分類",
+        "tone": "neutral",
+        "note": "汎用グラフアルゴリズム"
+      },
+      {
+        "id": "tol",
+        "label": "TopOntoLogy — 8分類",
+        "tone": "success",
+        "note": "位相・構造・持続性"
+      },
+      {
+        "id": "too",
+        "label": "TaxOntOy — 10分類",
+        "tone": "info",
+        "note": "分類・所属・概念体系"
+      }
+    ],
+    "rows": [
+      [
+        "onto"
+      ],
+      [
+        "tol",
+        "too"
+      ]
+    ],
+    "edges": [
+      {
+        "source": "onto",
+        "target": "tol"
+      },
+      {
+        "source": "onto",
+        "target": "too"
+      }
+    ],
+    "caption": "機能分類の設計上の整理。実装の網羅性や依存グラフの実測結果を意味しません。"
+  }
+}
+```
+
 ## 表で比べ、カードで補足する
 
 | 観点 | 原稿に書くもの | 表示されるもの |
