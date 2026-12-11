@@ -3274,7 +3274,7 @@ def test_documents_of_the_site_manifest_become_sections_of_the_front_page(tmp_pa
     layout[:] = [layout[-1], *layout[1:-1], layout[0]]
     layout.set('defaultViewMode', 'markdown')
     (tmp_path / 'site.xml').write_text(ET.tostring(layout, encoding='unicode'), encoding='utf-8')
-    for name in ('profile.json', 'projects.json', 'api/repos.json', 'docs/weekly-view.md', 'docs/intro.md'):
+    for name in ('profile.json', 'projects.json', 'api/repos.json', 'docs/weekly-view.md', 'docs/intro.md', 'docs/intro.ja.md'):
         path = tmp_path / name
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes((ROOT / name).read_bytes())
@@ -4241,8 +4241,11 @@ def test_operations_dashboard_browser(tmp_path):
                     next_action.fill('ブラウザ内の記録')
                     next_action.press('Tab')
                     state.select_option('hold')
+                    sync_api.expect(page.locator('#operations-queue-drafts-board [data-ui-export]')).to_be_hidden()   # 💾 of the header saves it
+                    save = page.locator('#tools-chrome > .ui-world-side [data-menu="save"]')
+                    save.locator(':scope > summary').click()
                     with page.expect_download() as download:
-                        page.locator('#operations-queue-drafts-board [data-ui-export]').click()
+                        save.locator('[data-chrome-io-row]').get_by_role('button', name='🔎 優先確認の記録').click()
                     assert download.value.suggested_filename == 'queue-records.json'
                     page.reload()
                     page.locator('label[for="ui-tabs-operations-datasets-4"]').click()

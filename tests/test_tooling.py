@@ -370,6 +370,15 @@ def test_invalid_main_arguments_do_not_write(flags, monkeypatch):
     assert error.value.code == 2
 
 
+def test_molecule_way_in_and_out_are_header_rows():
+    """⚛️ Under the 🧰 header the viewer's file input is a 📂 row and its PNG a 💾 row (PySaiyanWeBoo's data-chrome-io)."""
+    import pysaiyanweboo as ui
+    page = ''.join(assets.molecule_panel(ui).values())
+    assert 'id="molecule-file" data-chrome-io="⚛️ 分子構造" hidden accept="' in page
+    assert 'id="molecule-png" data-chrome-io="📷 PNG">📷 PNG' in page
+    assert 'id="molecule-fetch">⬇️ RCSB' in page                         # 🔎 a fetch by ID stays in the bar: it is not a file
+
+
 def test_molecule_measure_runs_the_shipped_bundle_as_the_page_does(tmp_path):
     """The shipped bundle runs the canonical provider calls with no consumer adapter."""
     sources = assets.molecule_python_sources()
@@ -524,7 +533,7 @@ def test_refresh_and_cli_output_are_reproducible(tmp_path):
         'pyproject.toml', 'uv.lock', 'profile.json', 'site.xml', 'services.json', 'projects.json',
         'api/repos.json', 'docs/weekly-view.md', 'docs/operations.md', 'tools/operations_dashboard.py',  # 🧭 the dashboard's source
         'scripts/project_pages.py', 'scripts/front_page.py', 'scripts/map_tool.py',
-        'tools/rich_markdown.py', 'docs/rich-markdown.md', 'docs/intro.md',
+        'tools/rich_markdown.py', 'docs/rich-markdown.md', 'docs/intro.md', 'docs/intro.ja.md',
         'scripts/repo_operations.py',
         'scripts/london-dragon.json', 'scripts/chat.py', 'scripts/publish_composition.py',
         'tools/vendor/lab/mcp_inprocess.py', 'tools/vendor/lab/LICENSE',                    # the chat's required stdlib provider
@@ -854,7 +863,8 @@ def test_the_composer_mounts_with_the_python_song_model_and_pswb_player(tmp_path
     # 🔁 "( … )*N" is QueRyu's to open (arrange_text opens it in parts and order); the 🔁 box plays the song again when it ends
     assert 'await python("queryu", "repeat_text", again(track.text))' in player and b'<input type="checkbox" id="song-loop" data-ui-draft="portfolio-song-loop"' in lab
     assert 'if (last && document.getElementById("song-loop")?.checked) document.dispatchEvent(new CustomEvent("studio-audio-play", {detail: last}));' in player
-    assert b'id="song-save"' in lab and b'<input type="file" id="song-open" accept=".musicxml,.xml" hidden>' in lab
+    assert 'id="song-save" data-chrome-io="MusicXML を書き出す"'.encode() in lab
+    assert 'id="song-open" accept=".musicxml,.xml" data-chrome-io="MusicXML を読み込む"'.encode() in lab
     assert 'sonic-pi-net/sonic-pi（CC0）'.encode() in lab and 'ESC-10（CC BY 3.0）'.encode() in lab
     assert 'new URL("../vendor/tone-studio.build.json", import.meta.url)' in player and 'await player.play(plan);' in player
     assert '"[data-song-track]"' in player and '"[data-track]"' not in player             # the timeline owns data-track

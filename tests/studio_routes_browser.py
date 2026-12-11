@@ -606,9 +606,9 @@ def test_tone_composer_and_listening_share_one_scrollable_view(staged_chromium, 
         melody, tracks = editor.locator("#song-play"), editor.locator("[data-track-text]")
         expect(editor.locator("#song-key")).to_be_in_viewport()
         expect(tracks).to_have_count(4)                              # 🎵 🎶 🥁 💿
-        lyrics = editor.get_by_label("歌詞", exact=True)
+        lyrics = editor.get_by_label("歌詞メモ", exact=True)
         lyrics.fill("")
-        expect(lyrics).to_have_attribute("placeholder", "歌詞を入力（省略可）")
+        expect(lyrics).to_have_attribute("placeholder", "歌詞をメモ（任意・再生には使いません）")
         expect(lyrics).to_have_value("")
         assert lyrics.evaluate("el => el.matches(':placeholder-shown')")
         expect(page.locator("iframe:visible")).to_have_count(0)
@@ -627,7 +627,7 @@ def test_tone_composer_and_listening_share_one_scrollable_view(staged_chromium, 
         summary = page.locator("[data-listen-preview] > summary")
         summary.click()
         last_clip = page.locator("[data-clip] [data-play]").last
-        for control in (last_clip, summary, editor.locator("#song-save"), editor.locator('#song-keys [data-token="vii"]'), melody):
+        for control in (last_clip, summary, page.locator('#tools-chrome .ui-world-side [data-menu="save"] > summary'), editor.locator('#song-keys [data-token="vii"]'), melody):
             control.evaluate("el => el.scrollIntoView({block: 'center'})")
             control.click(trial=True)
             assert page.evaluate("document.documentElement.scrollWidth === document.documentElement.clientWidth")
@@ -694,9 +694,15 @@ def test_molecule_viewer_loads_3dmol_on_demand_and_turns_the_atoms(molecule_chro
         page.locator("#molecule-color").select_option("element")
         page.locator("#molecule-spin").click()
         expect(page.locator("#molecule-spin")).to_have_attribute("aria-pressed", "true")
+        # PSWB adopts this control into the active tool's side rail.
+        expect(page.locator("#molecule-png")).to_be_hidden()
+        save = page.locator('#tools-chrome > .ui-world-side [data-menu="save"]')
+        save.locator(":scope > summary").click()
+        png = save.locator("[data-chrome-io-row]").get_by_role("button", name="📷 PNG")
         with page.expect_download() as download:
-            page.locator("#molecule-png").click()
+            png.click()
         assert download.value.suggested_filename == "molecule.png"
+        assert Path(download.value.path()).read_bytes().startswith(b"\x89PNG\r\n\x1a\n")
         # Stop the verified rotation before the independent geometry/selection checks.
         page.locator("#molecule-spin").click()
         expect(page.locator("#molecule-spin")).to_have_attribute("aria-pressed", "false")
@@ -1171,8 +1177,14 @@ def test_tone_composer_preserves_note_gates_rests_and_audio_clock():
         editor.locator("#song-stop").click()
 
         # 💾 📂 The song as MusicXML (Ironmate, in the room): a part per track, written as typed; it opens as it was.
+        save_menu = page.locator('#tools-chrome .ui-world-side [data-menu="save"]')
+        def save_musicxml():
+            save_menu.locator(":scope > summary").click()
+            save_menu.locator("[data-chrome-io-row] a").filter(has_text="MusicXML").click()
+
+        editor.locator("#song-lyrics").fill("歌わせないメモ")
         with page.expect_download() as saved:
-            editor.locator("#song-save").click()
+            save_musicxml()
         expect(status).to_have_text("💾 song.musicxml")
         download = saved.value.path()
         score = Path(download).read_text(encoding="utf-8")
@@ -1188,8 +1200,14 @@ def test_tone_composer_preserves_note_gates_rests_and_audio_clock():
         editor.locator("#song-order").fill("?")
         text.nth(1).fill("")
         voice.nth(1).select_option("tuba")
-        editor.locator("#song-open").set_input_files(download)
+        editor.locator("#song-lyrics").fill("")
+        open_menu = page.locator('#tools-chrome .ui-world-side [data-menu="open"]')
+        open_menu.locator(":scope > summary").click()
+        with page.expect_file_chooser() as opened:
+            open_menu.locator("[data-chrome-io-row] label").filter(has_text="MusicXML").click()
+        opened.value.set_files(download)
         expect(status).to_have_text(f"📂 {Path(download).name}（4 / 4 トラック）")
+        expect(editor.locator("#song-lyrics")).to_have_value("歌わせないメモ")
         assert [text.nth(index).input_value() for index in range(4)] == ["C4", "A = I", "", ""]
         assert (editor.locator("#song-key").input_value(), editor.locator("#song-order").input_value(), voice.nth(1).input_value()) == ("B♭", "A", "sine")
         assert editor.locator("[data-track-transpose]").nth(1).input_value() == "2" and editor.locator("[data-track-chords]").nth(1).is_checked()
@@ -1199,7 +1217,7 @@ def test_tone_composer_preserves_note_gates_rests_and_audio_clock():
         voice.nth(2).select_option("drums")
         editor.locator("[data-track-loop]").nth(2).check()
         with page.expect_download() as looped:
-            editor.locator("#song-save").click()
+            save_musicxml()
         expect(status).to_have_text("💾 song.musicxml")
         looping = Path(looped.value.path()).read_text(encoding="utf-8")
         assert looping.count('<miscellaneous-field name="loop">yes</miscellaneous-field>') == 1

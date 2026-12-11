@@ -208,7 +208,13 @@ def tools_words() -> dict[str, list[str]]:
              # 🚪 a heading of the front page that groups its rows, and the link to the rest of them: the weekly note's (repos_catalog.py)
              'マージした PR': ['Merged PRs', 'PR fusionnées', 'PR fusionados', 'PRs mesclados', 'طلبات السحب المدمجة', '已合并的 PR', 'Слитые PR', 'PR yang digabung', 'Gemergte PRs', 'PR zilizounganishwa'],
              'GitHub の一覧': ['The list on GitHub', 'La liste sur GitHub', 'La lista en GitHub', 'A lista no GitHub', 'القائمة على GitHub', 'GitHub 上的列表', 'Список на GitHub', 'Daftar di GitHub', 'Die Liste auf GitHub', 'Orodha kwenye GitHub']}
-    return {**opens, **{ja: row for card in _front_module().PORTAL for ja, row in card.get('words', {}).items()}}
+
+    # Portfolio-authored controls use English as the fallback for locales not yet translated.
+    local = {'MusicXML を読み込む': 'Import MusicXML', 'MusicXML を書き出す': 'Export MusicXML',
+             'プロジェクトを検索': 'Search projects',
+             '名前・説明・トピックで絞り込む…': 'Search projects by name, description, or topic...'}
+    return {**opens, **{ja: [en] * 10 for ja, en in local.items()},
+            **{ja: row for card in _front_module().PORTAL for ja, row in card.get('words', {}).items()}}
 
 
 def front_doors(document: str | None = None, *, samples: frozenset = frozenset()) -> tuple[dict, ...]:
@@ -726,7 +732,7 @@ def molecule_panel(ui) -> dict[str, str]:
     📏 SSIS counts its contact distances in the page (Pyodide) and DRAgoWing draws them: the panel and tools/molecule/python.json."""
     entry = load_module('makimono_browser_entry', 'vendor/browser_entry.py').entry_module
     body = ('<main class="ui-page"><h1>⚛️ 分子ビューア</h1><div class="molecule-bar">'
-            '<label class="ui-button">📂 開く<input type="file" id="molecule-file" hidden accept="'
+            '<label class="ui-button">📂 開く<input type="file" id="molecule-file" data-chrome-io="⚛️ 分子構造" hidden accept="'
             + ','.join('.' + extension for extension in MOLECULE_FORMATS) + '"></label>'
             '<input type="text" id="molecule-id" maxlength="4" placeholder="🔎 1CRN" aria-label="PDB ID">'
             '<button type="button" class="ui-button" id="molecule-fetch">⬇️ RCSB</button>'
@@ -734,7 +740,7 @@ def molecule_panel(ui) -> dict[str, str]:
             '<option value="stick">🦯 棒</option><option value="sphere">⚪ 球</option><option value="line">〰️ 線</option></select>'
             '<select id="molecule-color" aria-label="色"><option value="element">⚛️ 元素</option><option value="chain">🧬 鎖</option></select>'
             '<button type="button" class="ui-button" id="molecule-spin" aria-pressed="false" aria-label="回転">🔄</button>'
-            '<button type="button" class="ui-button" id="molecule-png">📷 PNG</button>'
+            '<button type="button" class="ui-button" id="molecule-png" data-chrome-io="📷 PNG">📷 PNG</button>'
             '<button type="button" class="ui-button" id="molecule-measure" disabled>📏 計測</button>'
             '<button type="button" class="ui-button" id="molecule-links" aria-pressed="false" disabled'
             ' aria-label="候補線（推定相互作用）の表示切替">🔗</button></div>'
@@ -2336,6 +2342,25 @@ def save_rows(ui, documents: dict[str, str]) -> tuple[dict[str, str], dict[str, 
     return documents, saves
 
 
+TOOL_IO_RAIL_JS = """
+const chrome = document.querySelector("#tools-chrome");
+const header = chrome.querySelector(":scope > .ui-world-tools");
+const rail = chrome.querySelector(":scope > .ui-world-side");
+for (const menu of header.querySelectorAll(':scope > [data-menu="open"], :scope > [data-menu="save"]')) {
+  rail.insertBefore(menu, rail.querySelector(':scope > [data-menu="more"]'));
+}
+"""
+
+
+# The desktop chrome rail is fixed on the right (48px buttons with 8px
+# padding on both sides). Leave that strip outside a world's own map rail.
+TOOL_WORLD_RAIL_CSS = """
+@media (min-width: 961px) {
+  [data-ui-view] .ui-world-body:has(> .ui-world-side) { padding-right: 68px; }
+}
+"""
+
+
 def render_shell(ui, panels: dict[str, tuple[bytes | None, str | None]], samples: frozenset = frozenset(), *,
                  doors: tuple[dict, ...] | None = None) -> bytes:
     """🧰 tools/index.html: the screen every tool is a view of (``#gif``, ``#maps``, …; 🏠 ``#home`` lists them), built with
@@ -2375,10 +2400,12 @@ def render_shell(ui, panels: dict[str, tuple[bytes | None, str | None]], samples
     mark = '<!-- 🧰 views -->'                                             # the chrome first: a view's own header (🌍) is not the screen's
     sheet = posixpath.relpath(ASSET_BASE + 'css/bundle.css', posixpath.dirname(SHELL_PAGE))          # 🎨 the shared sheet, one file for both
     # The Tools side rail is fixed on desktop and can overlap the open settings panel.
-    css = screen['css'] + '\n#tools-chrome .ui-world-tools [data-menu="settings"] > .ui-world-panel{z-index:3}'
+    css = screen['css'] + '\n#tools-chrome .ui-world-tools [data-menu="settings"] > .ui-world-panel{z-index:3}' + TOOL_WORLD_RAIL_CSS
     page = ui.render_document(title='🧰 Tools', theme='modern', trusted_html=mark, css=css)
     page = page.replace('<html lang="en">', '<html lang="ja">', 1).replace('<head>', f'<head><meta name="description" content="{description}">', 1).replace('<style>', f'<link rel="stylesheet" href="{sheet}"><style>', 1)
-    page = ui.add_part(page, {'js': screen['js']})                         # a module: it binds once the views below are parsed
+    # Settings and favorites stay in the header. These existing PSWB menus
+    # already follow the current view; move only their visual host.
+    page = ui.add_part(page, {'js': screen['js'] + TOOL_IO_RAIL_JS})
     hosted = {ui.view_name(view['source'], SHELL_PAGE): view['document'] for view in views if view['document']}   # ⚙️ ⋯ what each view declares (Ironmate's 📋 💻)
     hosted, saves = save_rows(ui, hosted)                                  # 💾 a tool's own formats join the header's 💾 while it shows
     if saves:                                                              # what answers them listens from the start; it looks for the header only when a row is pressed

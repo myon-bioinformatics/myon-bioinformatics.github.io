@@ -315,7 +315,8 @@ def _draft_board(ui, key, columns, rows):
         return ''
     controls = ui.filter_input(identity, id=identity + '-filter', label='作業記録を検索')
     controls += ui.status_filter(identity, id=identity + '-status', label='手入力状態')
-    controls += ui.records_io(filename='queue-records.json' if key == 'queue' else 'ops-records.json')
+    name, filename = ('🔎 優先確認の記録', 'queue-records.json') if key == 'queue' else ('▶️ 実行手順の記録', 'ops-records.json')
+    controls += ui.records_io(export_label=name, import_label=name, filename=filename)   # 💾/📂 rows of the 🧰 header, one name per board
     table = ui.table(('対象', '手入力状態', '次アクション'), items, id=identity, trusted_html=True,
                      row_ids=ids, row_statuses=states)
     return ui.page_heading('📍 作業記録（ブラウザ内）', level=2) + ui.records_board(
