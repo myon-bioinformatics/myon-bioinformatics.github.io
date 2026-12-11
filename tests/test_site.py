@@ -121,7 +121,11 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
     assert all(room[f'ironlib/{name}'] == (ROOT / 'vendor/ironlib' / name).read_text(encoding='utf-8') for name in ('page_ooxml.py', 'pptx_mapping.py', 'slide_shell.json'))
     drawn = json.loads(room['rich_markdown_drawn.json'])                         # 🎨 every fence of the sample as the build drew it
     assert {key.partition('\n')[0] for key in drawn} == {'ascii-figure', 'dragowing-figure', 'mathml', *(('latex', 'python') if summoned else ())}
-    assert all(value in article for value in drawn.values())
+    for value in drawn.values():
+        # PSWB's outer view removes nested title tags, including this grid's
+        # hover-only SVG titles. All the remaining rendered markup must match.
+        published = re.sub(r'<title>\d+ · (?:HIT|MISS)</title>', '', value)
+        assert value in article or published in article
     for provider in ('markdown', 'ascii_artist', 'DRAgoWing', 'Ironmate', 'PySaiyanWeBoo'):
         assert f'https://github.com/myon-bioinformatics/{provider}' in panel, provider
 
