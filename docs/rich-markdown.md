@@ -320,6 +320,31 @@
 }
 ```
 
+## 異常の位置と継続区間を波形で読む
+
+復元の完全性を 0（完全復元）・1（復元不一致または破損）で示す模式図です。観測列は `[0, 1, 1, 0, 0, 1]`、異常箇所は 1・2・5、連続区間は半開区間 `[1, 3)` と `[5, 6)` です。実測結果ではありません。
+
+既存の `multi-series` で同じ x 座標を繰り返して垂直な変化を描き、`null` で線を分けます。各セクションの幅は1、中心はセクション番号です。矩形は判定済み区間の表示だけを担い、描画側では異常を推論しません。文字数・容量の波形は完全性の信号とは別のものです。
+
+```dragowing-figure
+{
+  "kind": "multi-series",
+  "args": {
+    "title": "復元の完全性（模式）",
+    "x_title": "セクション番号",
+    "y_title": "完全性の異常信号",
+    "series": [
+      {"name":"完全復元","x":[-0.5,0.5,null,2.5,4.5],"y":[0,0,null,0,0],"color":"#15803d"},
+      {"name":"復元不一致・破損","x":[0.5,0.5,2.5,2.5,null,4.5,4.5,5.5],"y":[0,1,1,0,null,0,1,1],"color":"#b91c1c"}
+    ],
+    "shapes": [
+      {"type":"rect","xref":"x","x0":0.5,"x1":2.5,"yref":"y domain","y0":0,"y1":1,"fillcolor":"#dc2626","opacity":0.12,"line":{"width":0}},
+      {"type":"rect","xref":"x","x0":4.5,"x1":5.5,"yref":"y domain","y0":0,"y1":1,"fillcolor":"#dc2626","opacity":0.12,"line":{"width":0}}
+    ]
+  }
+}
+```
+
 ## 分岐と合流を図にする
 
 同一の到達集合に至る方式の模式図です。狭い画面では名前付きの接続を読み取れます。
@@ -387,6 +412,41 @@
         "target": "out"
       }
     ]
+  }
+}
+```
+
+### ワークフローの部分再実行
+
+入力確認から二つの検査に分かれ、検証結果を再び統合する例です。各接続は明示した辺だけを描画します。狭い画面では既存の名前付き接続に切り替わります。
+
+```ascii-figure
+{
+  "schema": "ascii-artist-figure/1",
+  "kind": "diagram",
+  "data": {
+    "title": "ワークフローの部分再実行（模式）",
+    "layout": "cards",
+    "connections": "lines",
+    "appearance": "tinted",
+    "nodes": [
+      {"id":"input","label":"入力・変更確認","tone":"neutral"},
+      {"id":"py","label":"Python検査","tone":"warning"},
+      {"id":"js","label":"JS検査","tone":"success"},
+      {"id":"rerun","label":"関連テスト再実行","tone":"warning","note":"影響あり・再実行"},
+      {"id":"restore","label":"検証済み結果復元","tone":"success","note":"影響なし・再利用候補"},
+      {"id":"join","label":"検証結果の統合"}
+    ],
+    "rows": [["input"],["py","js"],["rerun","restore"],["join"]],
+    "edges": [
+      {"source":"input","target":"py"},
+      {"source":"input","target":"js"},
+      {"source":"py","target":"rerun"},
+      {"source":"js","target":"restore"},
+      {"source":"rerun","target":"join"},
+      {"source":"restore","target":"join"}
+    ],
+    "caption": "再利用は入力・依存関係・実行環境と証跡の同一性を検証できる場合に限る。実際のCI判定ではない。"
   }
 }
 ```

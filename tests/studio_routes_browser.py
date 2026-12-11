@@ -1513,21 +1513,33 @@ def test_rich_markdown_live_esm_matches_build_and_loads_only_on_edit(staged_chro
                 assert above["y"] + above["height"] <= below["y"] + 1
                 assert normalized("pre.shiki", expected_code)
                 assert normalized(".ui-math-scroll", expected_tex)
-                # Edit all three provider-owned examples: avoid reusing the build's drawn cache.
+                # Edit the provider-owned examples: avoid reusing the build's drawn cache.
                 source = (root / "docs/rich-markdown.md").read_text(encoding="utf-8")
                 examples = source.split("## 区間ごとの変化を比べる", 1)[1].split("## 表で比べ、カードで補足する", 1)[0]
                 examples = "## 区間ごとの変化を比べる" + examples
                 examples = examples.replace("区間ごとの構造（模式）", "区間ごとの構造（編集）").replace("正常な再生成と連続MISS", "正常な再生成と連続MISS（編集）").replace("キャッシュ検査の流れ（模式）", "キャッシュ検査の流れ（編集）")
+                examples = examples.replace("復元の完全性（模式）", "復元の完全性（編集）").replace("ワークフローの部分再実行（模式）", "ワークフローの部分再実行（編集）")
                 box.fill(examples + "\n## figures-" + heading + "\n")
                 expect(frame.locator("h2", has_text="figures-" + heading)).to_be_visible(timeout=60000)
                 cells = frame.locator("[data-grid-cell-label]")
                 expect(cells).to_have_count(12)
                 assert cells.all_text_contents() == ["MISS", "HIT", "MISS", "HIT", "MISS", "HIT", "HIT", "MISS", "MISS", "MISS", "HIT", "HIT"]
                 image = frame.locator("figure.dragowing-figure img")
-                expect(image).to_have_count(1)
+                expect(image).to_have_count(2)
                 import base64
-                svg = base64.b64decode(image.get_attribute("src").split(",", 1)[1]).decode("utf-8")
+                svg = base64.b64decode(image.nth(0).get_attribute("src").split(",", 1)[1]).decode("utf-8")
                 assert all(label in svg for label in ("区間1", "区間2", "区間3", "stroke-dasharray"))
+                wave_svg = base64.b64decode(image.nth(1).get_attribute("src").split(",", 1)[1]).decode("utf-8")
+                from xml.etree import ElementTree as ET
+                signal = ET.fromstring(wave_svg)
+                ns = "{http://www.w3.org/2000/svg}"
+                assert "復元の完全性（編集）" in wave_svg
+                assert sum(p.get("stroke") == "#b91c1c" for p in signal.iter(ns + "path")) == 2
+                assert sum(r.get("fill") == "#dc2626" for r in signal.iter(ns + "rect")) == 2
+                diagrams = frame.locator(".ascii-artist-card-diagram")
+                expect(diagrams).to_have_count(2)
+                for label in ("入力・変更確認", "Python検査", "JS検査", "関連テスト再実行", "検証済み結果復元", "検証結果の統合"):
+                    expect(diagrams.nth(1)).to_contain_text(label)
                 expect(frame.locator("[data-diagram-route-label]")).to_have_count(2)
                 assert frame.locator("[data-diagram-route-label]").all_text_contents() == ["保存済み", "未保存"]
                 assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")

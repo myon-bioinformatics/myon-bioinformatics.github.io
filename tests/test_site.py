@@ -126,6 +126,38 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
         # hover-only SVG titles. All the remaining rendered markup must match.
         published = re.sub(r'<title>\d+ · (?:HIT|MISS)</title>', '', value)
         assert value in article or published in article
+    # The two added examples must be real provider output, not escaped source
+    # or manually drawn HTML. Check the exact stair geometry and shaded spans.
+    import base64
+    from xml.etree import ElementTree as ET
+
+    wave_key, = [key for key in drawn if key.startswith('dragowing-figure\n') and '復元の完全性（模式）' in key]
+    wave = json.loads(wave_key.split('\n', 1)[1])['args']
+    assert wave['series'][0]['x'] == [-0.5, 0.5, None, 2.5, 4.5]
+    assert wave['series'][1]['x'] == [0.5, 0.5, 2.5, 2.5, None, 4.5, 4.5, 5.5]
+    assert wave['series'][1]['y'] == [0, 1, 1, 0, None, 0, 1, 1]
+    assert [(s['x0'], s['x1']) for s in wave['shapes']] == [(0.5, 2.5), (4.5, 5.5)]
+    encoded = re.search(r'src="data:image/svg\+xml;base64,([^"]+)"', drawn[wave_key])[1]
+    svg = ET.fromstring(base64.b64decode(encoded))
+    ns = '{http://www.w3.org/2000/svg}'
+    red_paths = [p for p in svg.iter(ns + 'path') if p.get('stroke') == '#b91c1c']
+    assert len(red_paths) == 2
+    for path in red_paths:
+        points = [tuple(map(float, p.split())) for p in re.split(r'[ML]', path.attrib['d']) if p.strip()]
+        assert all(a[0] == b[0] or a[1] == b[1] for a, b in zip(points, points[1:]))
+        assert any(a[0] == b[0] and a[1] != b[1] for a, b in zip(points, points[1:]))
+    bands = [r for r in svg.iter(ns + 'rect') if r.get('fill') == '#dc2626']
+    assert len(bands) == 2 and all(float(r.get('fill-opacity')) == 0.12 for r in bands)
+    assert float(bands[0].get('width')) == pytest.approx(2 * float(bands[1].get('width')), abs=0.1)
+
+    flow_key, = [key for key in drawn if key.startswith('ascii-figure\n') and 'ワークフローの部分再実行（模式）' in key]
+    diagram = json.loads(flow_key.split('\n', 1)[1])['data']
+    assert diagram['rows'] == [['input'], ['py', 'js'], ['rerun', 'restore'], ['join']]
+    assert {(e['source'], e['target']) for e in diagram['edges']} == {
+        ('input', 'py'), ('input', 'js'), ('py', 'rerun'), ('js', 'restore'),
+        ('rerun', 'join'), ('restore', 'join')}
+    assert all(label in drawn[flow_key] for label in ('入力・変更確認', '関連テスト再実行', '検証済み結果復元', '検証結果の統合'))
+    assert 'ascii-artist-card-diagram' in drawn[flow_key]
     for provider in ('markdown', 'ascii_artist', 'DRAgoWing', 'Ironmate', 'PySaiyanWeBoo'):
         assert f'https://github.com/myon-bioinformatics/{provider}' in panel, provider
 
