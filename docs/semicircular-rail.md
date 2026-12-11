@@ -43,3 +43,19 @@
 ```mathml
 <math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><mrow><msub><mi>v</mi><mi>T</mi></msub><mo>=</mo><msqrt><mrow><msubsup><mi>v</mi><mn>0</mn><mn>2</mn></msubsup><mo>-</mo><mn>4</mn><mi>g</mi><mi>R</mi></mrow></msqrt><mo>;</mo><mfrac><msub><mi>x</mi><mi>T</mi></msub><msub><mi>x</mi><mi>B</mi></msub></mfrac><mo>=</mo><msqrt><mn>3</mn></msqrt><msqrt><mrow><mn>1</mn><mo>-</mo><mfrac><mrow><mn>4</mn><mi>g</mi><mi>R</mi></mrow><msubsup><mi>v</mi><mn>0</mn><mn>2</mn></msubsup></mfrac></mrow></msqrt></mrow></math>
 ```
+
+## 代表値（v₀ = 10.0 m/s, R = 1.0 m）
+
+```pswb-blocks
+[
+  {
+    "type": "stats",
+    "items": [
+      ["下端飛距離 x_B", "4.52 m", "高さ R から水平投射"],
+      ["上端飛距離 x_T", "6.10 m", "高さ 3R から水平投射"],
+      ["飛距離比 x_T / x_B", "1.351", "√3(1 - 4gR/v₀²)"],
+      ["極限比 (v₀→∞)", "√3 ≈ 1.732", "落下時間比 √(6R/g) / √(2R/g)"]
+    ]
+  }
+]
+```
