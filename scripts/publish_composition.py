@@ -63,7 +63,7 @@ EDITOR_HTML = """<section id="composition" class="ui-panel" data-music-editor da
   <ol class="ui-current-items" id="song-sections" aria-label="曲順"></ol>
   <div id="song-timeline" hidden></div>
   <p class="ui-status" id="song-timeline-status" hidden></p>
-  <label class="ui-field">歌詞<textarea class="ui-input" id="song-lyrics" data-ui-draft="portfolio-song-lyrics" rows="4" placeholder="歌詞を入力（省略可）"></textarea></label>
+  <label class="ui-field">歌詞<textarea class="ui-input" id="song-lyrics" data-ui-draft="portfolio-song-lyrics" rows="4"></textarea></label>
   <details class="ui-panel listen-cochlea-panel" data-cochlea-panel>
     <summary>👂 聴覚器（蝸牛 ERB モデル）</summary>
     <p>外耳・中耳の通過特性 → 蝸牛基底膜（16 ERB 帯域: 100–3800 Hz）→ 有毛細胞整流・対数圧縮による発火分布をリアルタイム表示します。</p>

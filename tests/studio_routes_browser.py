@@ -608,7 +608,7 @@ def test_tone_composer_and_listening_share_one_scrollable_view(staged_chromium, 
         expect(tracks).to_have_count(4)                              # 🎵 🎶 🥁 💿
         lyrics = editor.get_by_label("歌詞", exact=True)
         lyrics.fill("")
-        expect(lyrics).to_have_attribute("placeholder", "歌詞を入力（省略可）")
+        expect(lyrics).to_have_attribute("placeholder", "歌詞")                   # 💬 the shared hint from the label
         expect(lyrics).to_have_value("")
         assert lyrics.evaluate("el => el.matches(':placeholder-shown')")
         expect(page.locator("iframe:visible")).to_have_count(0)

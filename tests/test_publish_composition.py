@@ -79,7 +79,7 @@ class CompositionMountTests(unittest.TestCase):
         self.assertIn(b'id="song-pc-bind"', doc)
         self.assertIn('KeyA', music.audition_js('https://runtime.example/pyodide/'))
         self.assertIn('KEY_MAP_STORAGE', music.audition_js('https://runtime.example/pyodide/'))
-        self.assertRegex(doc, rb'<textarea [^>]*id="song-lyrics"[^>]*placeholder="[^"]+"')
+        self.assertNotRegex(doc, rb'<textarea [^>]*id="song-lyrics"[^>]*placeholder=')   # shared hints fill it
         for status_id in ("song-status", "song-cochlea-status", "song-sample-status",
                           "song-xy-status", "song-soundtest-status"):
             self.assertIn(f'id="{status_id}" role="status"'.encode(), doc)
