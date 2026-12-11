@@ -11,7 +11,7 @@ SMOKE = "tests/test_fleet.py"
 STATIC = {
     "assets": ("tests/test_assets.py",),
     "catalog": ("tests/test_repos_catalog_delta.py",),
-    "flow": ("tests/test_flow_lab.py", "tests/test_repo_operations.py", "tests/test_site.py::test_flow_lab_shows_every_ffss_scene_and_every_dragowing_figure"),
+    "flow": ("tests/test_flow_lab.py", "tests/test_daniell_markdown.py", "tests/test_repo_operations.py", "tests/test_site.py::test_flow_lab_shows_every_ffss_scene_and_every_dragowing_figure"),
     "front": (),  # These modules need the browser environment.
     "guides": ("tests/test_osaka_guide.py", "tests/test_world_education.py", "tests/test_world_tokyo.py"),
     "listen": ("tests/test_listen_lab.py",),
