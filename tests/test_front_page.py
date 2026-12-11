@@ -719,7 +719,9 @@ def test_rich_markdown_is_typed_kept_as_office_files_and_a_word_file_opens_again
         page.click(f'{menu} [data-chrome-action="pptx"]:visible')
 
     unexpectedly_downloaded = []
-    on_download = unexpectedly_downloaded.append
+    def on_download(download):
+        unexpectedly_downloaded.append(download)
+
     page.on("download", on_download)
     pptx_action()
     expect(said).to_contain_text("PPTX export supports at most 60 slides", timeout=60000)
