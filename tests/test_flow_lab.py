@@ -698,14 +698,19 @@ def test_lab_in_chromium_with_pyodide_and_a_gif(tmp_path):
                 token = f'"{short}"'
                 assert long_ttl.count(token) == 1
                 long_ttl = long_ttl.replace(token, f'"{long}"')
-            editor.fill(long_ttl)
-            apply.click()
-            sync_api.expect(labels).to_have_text(long_labels)
-            assert plot.evaluate("e => e.data.find(t => t.ids).ids") == bank_ids
             paint_evidence = evidence.with_name("bank-label-paint-surfaces.json")
             paint_cases = []
             for scheme in ("light", "dark"):
                 page.emulate_media(color_scheme=scheme)
+                # Redraw in the selected theme rather than sampling the previous Plotly render.
+                if scheme == "dark":
+                    editor.fill(BANK_TTL)
+                    apply.click()
+                    sync_api.expect(labels).to_have_text(BANK_LABELS)
+                editor.fill(long_ttl)
+                apply.click()
+                sync_api.expect(labels).to_have_text(long_labels)
+                assert plot.evaluate("e => e.data.find(t => t.ids).ids") == bank_ids
                 for width in (320, 1280):
                     page.set_viewport_size({"width": width, "height": 960})
                     plot.scroll_into_view_if_needed()
@@ -737,7 +742,9 @@ def test_lab_in_chromium_with_pyodide_and_a_gif(tmp_path):
                             font: getComputedStyle(n).fontSize,
                             matrix: ((m) => m ? [m.a, m.b, m.c, m.d, m.e, m.f] : null)(n.getScreenCTM())
                         }));
+                        const panel = el.closest('[data-ui-pylab]');
                         return {theme: document.body.dataset.uiTheme,
+                            panelBackground: panel && getComputedStyle(panel).backgroundColor,
                             scheme: getComputedStyle(el).colorScheme,
                             darkMedia: matchMedia('(prefers-color-scheme: dark)').matches,
                             ancestors, layers, labels};
@@ -746,6 +753,13 @@ def test_lab_in_chromium_with_pyodide_and_a_gif(tmp_path):
                                         "rendered": surface})
                     paint_evidence.write_text(json.dumps(paint_cases, ensure_ascii=False, indent=2) + "\n",
                                               encoding="utf-8")
+            assert len(paint_cases) == 4
+            for width in (320, 1280):
+                light, dark = (case["rendered"] for case in paint_cases if case["width"] == width)
+                assert all(case["theme"] == "auto" for case in (light, dark))
+                assert light["darkMedia"] is False and dark["darkMedia"] is True
+                assert light["panelBackground"] and dark["panelBackground"]
+                assert light["panelBackground"] != dark["panelBackground"]
             page.emulate_media(color_scheme=None)
             assert errors == [], errors
             recorder = browser.new_page()

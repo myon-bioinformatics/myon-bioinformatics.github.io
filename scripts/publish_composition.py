@@ -47,6 +47,8 @@ EDITOR_HTML = """<section id="composition" class="ui-panel" data-music-editor da
         f'<option value="{mark}" data-value="{value}"{" selected" if value == 8 else ""}>{mark} {name}</option>' for mark, value, name in (
             ("🎶", 1, "全音符"), ("🎵", 2, "二分音符"), ("♩", 4, "四分音符"), ("♪", 8, "八分音符"), ("♬", 16, "十六分音符"))) + """</select></label>
     <label title="押した音をトラックに足す"><input type="checkbox" id="song-key-stamp" checked> ✍️ 入力</label>
+    <label title="PCキーボード（既定 A〜J・Z/X）で鍵盤を弾く"><input type="checkbox" id="song-pc-keys"> ⌨️ PC鍵盤</label>
+    <button class="ui-button" type="button" id="song-pc-bind" aria-pressed="false" title="任意のPCキーを鍵盤に割り当てる">🎛 キー割当</button>
     <a href="https://github.com/myon-bioinformatics/MAKIMONO/blob/main/docs/browser-modules.md" title="🎼 録音: nbrosowsky/tonejs-instruments（CC BY 3.0）・sonic-pi-net/sonic-pi（CC0）・karolpiczak/ESC-50 の ESC-10（CC BY 3.0）">©</a>
   </div>
   <div id="song-audio" class="ui-studio-row" hidden>
@@ -55,12 +57,49 @@ EDITOR_HTML = """<section id="composition" class="ui-panel" data-music-editor da
     <label class="ui-button" title="曲を繰り返し再生する"><input type="checkbox" id="song-loop" data-ui-draft="portfolio-song-loop" aria-label="曲を繰り返し再生する"> 🔁</label>
     <button class="ui-button" id="song-save" title="MusicXML で保存">💾</button>
     <label class="ui-button" title="MusicXML を開く">📂<input type="file" id="song-open" accept=".musicxml,.xml" hidden></label>
+    <button class="ui-button" type="button" id="song-transpose-apply" title="選択中トラックのトランスポーズを譜面テキストへ反映">🎚→✍️</button>
   </div>
   <p class="ui-status" id="song-status" role="status"></p>
   <ol class="ui-current-items" id="song-sections" aria-label="曲順"></ol>
   <div id="song-timeline" hidden></div>
   <p class="ui-status" id="song-timeline-status" hidden></p>
   <label class="ui-field">歌詞<textarea class="ui-input" id="song-lyrics" data-ui-draft="portfolio-song-lyrics" rows="4"></textarea></label>
+  <details class="ui-panel listen-cochlea-panel" data-cochlea-panel>
+    <summary>👂 聴覚器（蝸牛 ERB モデル）</summary>
+    <p>外耳・中耳の通過特性 → 蝸牛基底膜（16 ERB 帯域: 100–3800 Hz）→ 有毛細胞整流・対数圧縮による発火分布をリアルタイム表示します。</p>
+    <div class="ui-studio-row">
+      <button class="ui-button" type="button" id="song-cochlea-mic" aria-pressed="false">🎙 マイクで聴く</button>
+      <button class="ui-button" type="button" id="song-cochlea-python">🐍 Python 蝸牛モデルで解析</button>
+    </div>
+    <canvas class="listen-cochlea" id="song-cochlea-canvas" width="560" height="150" aria-label="蝸牛 ERB 発火マップ"></canvas>
+    <p class="ui-status" id="song-cochlea-status" role="status">鍵盤を押すかマイクを開くと基底膜の発火を表示します。</p>
+  </details>
+  <details class="ui-panel listen-xy-panel" data-xy-panel>
+    <summary>🎛 サンプラー＆XYパッド（エフェクター・音階演奏）</summary>
+    <div class="ui-studio-row">
+      <button class="ui-button" type="button" id="song-sample-rec" aria-pressed="false">⏺ 録音して鍵盤化（2秒）</button>
+      <label title="録音した音を鍵盤で鳴らす"><input type="checkbox" id="song-sample-use" disabled> 🎹 録音音で弾く</label>
+    </div>
+    <p class="ui-status" id="song-sample-status" role="status">録音すると、その音程を基準に鍵盤で音階演奏できます。</p>
+    <div class="ui-studio-row">
+      <label>モード <select class="ui-input" id="song-xy-mode">
+        <option value="scale">🎹 音階スワイプ（X: 音階 / Y: LPF・ビブラート）</option>
+        <option value="effect">🎛 エフェクター（X: LPF周波数 / Y: レゾナンスQ）</option>
+      </select></label>
+    </div>
+    <canvas class="listen-xy" id="song-xy-pad" width="320" height="180" aria-label="XY エフェクター・音階パッド"></canvas>
+    <p class="ui-status" id="song-xy-status" role="status">パッドに触れて動かすと演奏・フィルタ操作ができます。</p>
+  </details>
+  <details class="ui-panel listen-soundtest-panel" data-soundtest-panel>
+    <summary>🔊 サウンド＆マイクテスト</summary>
+    <div class="ui-studio-row">
+      <button class="ui-button" type="button" id="song-test-left">◀ 左 (L)</button>
+      <button class="ui-button" type="button" id="song-test-right">▶ 右 (R)</button>
+      <button class="ui-button" type="button" id="song-test-sweep">〰️ スイープ (100–3800 Hz)</button>
+      <button class="ui-button" type="button" id="song-test-mic" aria-pressed="false">🎙 マイクレベル確認</button>
+    </div>
+    <p class="ui-status" id="song-soundtest-status" role="status">L/R・スイープ出力やマイク入力レベル（dBFS / クリップ）を確認できます。</p>
+  </details>
 </section>"""
 
 def python_sources(root: Path) -> dict[str, str]:
@@ -228,26 +267,390 @@ if (editor) {
     setCurrentItem(songSections, null);
     $("song-status").textContent = "停止しました。";
   };
-  // 🎹 Keys: play the note immediately with Web Audio API, and when ✍️ 入力 is checked, stamp its pitch (or degree / rest)
-  // with the chosen note value (♬ ♪ ♩ 🎵 🎶) at the end of the track last touched; ⌫ takes that track's last token off.
+  // 🎹 Keys & 👂 Cochlea: play the note immediately with Web Audio API, feed the 16-band ERB cochlear analyzer, and when
+  // ✍️ 入力 is checked, stamp its pitch (or degree / rest) at the end of the track last touched; ⌫ takes that track's last token off.
   const SEMITONES = {C: 0, "D♭": 1, D: 2, "E♭": 3, E: 4, F: 5, "G♭": 6, G: 7, "A♭": 8, A: 9, "B♭": 10, B: 11};
-  let keyCtx = null;
-  const playKey = (note, octave) => {
+  const erbRate = f => 21.4 * Math.log10(0.00437 * f + 1);
+  const erbHz = e => (10 ** (e / 21.4) - 1) / 0.00437;
+  const COCHLEA_BANDS = Array.from({length: 16}, (_, i) => {
+    const f = erbHz(erbRate(100) + (erbRate(3800) - erbRate(100)) * (i / 15));
+    const gain = Math.sqrt(((f / 250) ** 2 / (1 + (f / 250) ** 2)) * (1 / (1 + (f / 4500) ** 2)));
+    return {hz: f, gain};
+  });
+  const NOTE_NAMES = ["C", "Db", "D", "Eb", "E", "F", "Gb", "G", "Ab", "A", "Bb", "B"];
+  const WAVE_VOICES = new Set(["sine", "triangle", "square", "sawtooth"]);
+  let keyCtx = null, cochleaAnalyser = null, cochleaBins = null, cochleaTimer = 0, cochleaHoldUntil = 0, micStream = null, micSource = null;
+  let keyTone = null, toneAnalyser = null, toneBins = null, activeAnalyser = null, activeSampleRate = 48000;
+  const toneSynths = new Map();
+  const drawCochlea = (levels, note) => {
+    const canvas = $("song-cochlea-canvas");
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d"), w = canvas.width, h = canvas.height, n = levels.length;
+    ctx.fillStyle = "#0d1117";
+    ctx.fillRect(0, 0, w, h);
+    const padX = 12, padTop = 14, padBot = 24, barW = (w - padX * 2) / n;
+    let peakIdx = 0, peakVal = 0;
+    for (let i = 0; i < n; i++) {
+      const v = Math.max(0, Math.min(1, levels[i]));
+      if (v > peakVal) { peakVal = v; peakIdx = i; }
+      const barH = v * (h - padTop - padBot), x = padX + i * barW + 2, y = h - padBot - barH;
+      ctx.fillStyle = `hsl(${210 - v * 170}, 85%, ${42 + v * 22}%)`;
+      ctx.fillRect(x, y, Math.max(2, barW - 4), barH);
+    }
+    ctx.fillStyle = "#8b949e";
+    ctx.font = "11px sans-serif";
+    ctx.fillText("100 Hz (Apex)", padX, h - 6);
+    ctx.fillText("3800 Hz (Base)", w - padX - 82, h - 6);
+    if (note && $("song-cochlea-status")) {
+      $("song-cochlea-status").textContent = peakVal > 0.02
+        ? `👂 最大発火: ch${peakIdx + 1} (${Math.round(COCHLEA_BANDS[peakIdx].hz)} Hz) / 強度 ${Math.round(peakVal * 100)}%`
+        : "👂 無音（鍵盤を押すかマイクを開くと基底膜の発火を表示します）";
+    }
+  };
+  const ensureAudio = () => {
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
-    const semi = SEMITONES[note];
-    if (!AudioCtx || semi === undefined) return;
+    if (!AudioCtx) return null;
     keyCtx ??= new AudioCtx();
     if (keyCtx.state === "suspended") keyCtx.resume().catch(() => {});
-    const now = keyCtx.currentTime, osc = keyCtx.createOscillator(), gain = keyCtx.createGain();
-    osc.type = "triangle";
-    osc.frequency.setValueAtTime(440 * 2 ** ((12 * (octave + 1) + semi - 69) / 12), now);
+    if (!cochleaAnalyser) {
+      cochleaAnalyser = keyCtx.createAnalyser();
+      cochleaAnalyser.fftSize = 2048;
+      cochleaAnalyser.smoothingTimeConstant = 0.65;
+      cochleaBins = new Float32Array(cochleaAnalyser.frequencyBinCount);
+    }
+    if (!filterNode) {
+      filterNode = keyCtx.createBiquadFilter();
+      filterNode.type = "lowpass";
+      filterNode.frequency.value = 8000;
+      filterNode.Q.value = 0.7;
+      filterNode.connect(keyCtx.destination);
+      filterNode.connect(cochleaAnalyser);
+    }
+    return keyCtx;
+  };
+  let filterNode = null, sampledBuffer = null, sampledBaseMidi = 60, sampleRec = null, sampleTimer = 0;
+  const estimateBaseMidi = (data, rate) => {
+    const n = Math.min(data.length, rate), minLag = Math.floor(rate / 1000), maxLag = Math.min(Math.floor(rate / 70), n >> 1);
+    let bestLag = 0, bestCorr = 0, rms = 0;
+    for (let i = 0; i < n; i++) rms += data[i] * data[i];
+    if (Math.sqrt(rms / Math.max(1, n)) < 0.01) return 60;
+    for (let lag = minLag; lag <= maxLag; lag++) {
+      let c = 0;
+      for (let i = 0; i < n - lag; i++) c += data[i] * data[i + lag];
+      if (c > bestCorr) { bestCorr = c; bestLag = lag; }
+    }
+    if (!bestLag) return 60;
+    return Math.max(24, Math.min(96, Math.round(69 + 12 * Math.log2((rate / bestLag) / 440))));
+  };
+  const stepCochlea = () => {
+    const analyser = activeAnalyser || cochleaAnalyser;
+    const bins = analyser === toneAnalyser ? toneBins : cochleaBins;
+    if (!analyser || !bins) return;
+    analyser.getFloatFrequencyData(bins);
+    const nyquist = activeSampleRate / 2, stepHz = nyquist / bins.length;
+    const levels = COCHLEA_BANDS.map(({hz, gain}, idx) => {
+      const lo = idx === 0 ? hz * 0.85 : Math.sqrt(COCHLEA_BANDS[idx - 1].hz * hz);
+      const hi = idx === COCHLEA_BANDS.length - 1 ? hz * 1.15 : Math.sqrt(hz * COCHLEA_BANDS[idx + 1].hz);
+      const b0 = Math.max(1, Math.floor(lo / stepHz)), b1 = Math.min(bins.length - 1, Math.ceil(hi / stepHz));
+      let peakDb = -120;
+      for (let b = b0; b <= b1; b++) if (bins[b] > peakDb) peakDb = bins[b];
+      const lin = Math.max(0, 10 ** ((peakDb + 18) / 20)) * gain;
+      return Math.log1p(20 * lin) / Math.log1p(20);
+    });
+    drawCochlea(levels, true);
+    if (!micStream && performance.now() > cochleaHoldUntil) {
+      clearInterval(cochleaTimer);
+      cochleaTimer = 0;
+    }
+  };
+  const startCochleaLoop = ms => {
+    cochleaHoldUntil = Math.max(cochleaHoldUntil, performance.now() + ms);
+    if (!cochleaTimer) cochleaTimer = setInterval(stepCochlea, 50);
+  };
+  const stopMic = () => {
+    micSource?.disconnect();
+    micSource = null;
+    micStream?.getTracks().forEach(t => t.stop());
+    micStream = null;
+    if (sampleRec && sampleRec.state !== "inactive") { try { sampleRec.stop(); } catch {} }
+    clearTimeout(sampleTimer);
+    if (cochleaTimer && !micStream) { clearInterval(cochleaTimer); cochleaTimer = 0; }
+    const btn = $("song-cochlea-mic");
+    if (btn) { btn.textContent = "🎙 マイクで聴く"; btn.setAttribute("aria-pressed", "false"); }
+  };
+  document.addEventListener("studio-audio-stop", stopMic);
+  window.addEventListener("pagehide", stopMic);
+  if ($("song-cochlea-mic")) $("song-cochlea-mic").onclick = async () => {
+    if (micStream) { stopMic(); return; }
+    if (!navigator.mediaDevices?.getUserMedia) {
+      $("song-cochlea-status").textContent = "⚠️ このブラウザではマイク入力を使えません。";
+      return;
+    }
+    try {
+      const ctx = ensureAudio();
+      if (!ctx) return;
+      micStream = await navigator.mediaDevices.getUserMedia({audio: true});
+      micSource = ctx.createMediaStreamSource(micStream);
+      micSource.connect(cochleaAnalyser);
+      activeAnalyser = cochleaAnalyser;
+      activeSampleRate = ctx.sampleRate;
+      $("song-cochlea-mic").textContent = "⏹ マイクを止める";
+      $("song-cochlea-mic").setAttribute("aria-pressed", "true");
+      startCochleaLoop(1e9);
+    } catch (error) {
+      stopMic();
+      $("song-cochlea-status").textContent = "⚠️ マイクを開けません: " + (error?.message ?? error);
+    }
+  };
+  if ($("song-cochlea-python")) $("song-cochlea-python").onclick = async () => {
+    const status = $("song-cochlea-status");
+    try {
+      status.textContent = "⏳ 🐍 蝸牛モデルを計算中…";
+      const rate = 8000, hz = 440 * 2 ** (Number($("song-octave").value) - 4);
+      const samples = [Array.from({length: 1200}, (_, i) => 0.5 * Math.sin(2 * Math.PI * hz * i / rate))];
+      const resp = await python("ssislib.signal", "cochlear_response", samples, rate, 16, 100.0, 3800.0);
+      drawCochlea(resp.channels.map(ch => ch.firing), false);
+      const peak = resp.channels[resp.peak_channel ?? 0];
+      status.textContent = `🐍 A${$("song-octave").value} (${Math.round(hz)} Hz) → 最大発火 ch${peak.channel + 1} (${Math.round(peak.center_hz)} Hz, Q=${peak.q.toFixed(1)}, 発火 ${Math.round(peak.firing * 100)}%)`;
+    } catch (error) { status.textContent = say(error, "解析できません: "); }
+  };
+  if ($("song-sample-rec")) $("song-sample-rec").onclick = async () => {
+    const btn = $("song-sample-rec"), status = $("song-sample-status");
+    if (sampleRec && sampleRec.state === "recording") { sampleRec.stop(); return; }
+    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
+      status.textContent = "⚠️ このブラウザでは録音サンプラーを使えません。";
+      return;
+    }
+    try {
+      const ctx = ensureAudio();
+      if (!ctx) return;
+      const stream = await navigator.mediaDevices.getUserMedia({audio: true});
+      const chunks = [];
+      sampleRec = new MediaRecorder(stream);
+      sampleRec.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
+      sampleRec.onstop = async () => {
+        clearTimeout(sampleTimer);
+        stream.getTracks().forEach(t => t.stop());
+        btn.textContent = "⏺ 録音して鍵盤化（2秒）";
+        btn.setAttribute("aria-pressed", "false");
+        try {
+          const buf = await ctx.decodeAudioData(await new Blob(chunks).arrayBuffer());
+          sampledBuffer = buf;
+          sampledBaseMidi = estimateBaseMidi(buf.getChannelData(0), buf.sampleRate);
+          const name = NOTE_NAMES[((sampledBaseMidi % 12) + 12) % 12] + (Math.floor(sampledBaseMidi / 12) - 1);
+          if ($("song-sample-use")) { $("song-sample-use").disabled = false; $("song-sample-use").checked = true; }
+          status.textContent = `🎙 録音完了（${buf.duration.toFixed(2)}s / 基準音 ${name}）— 鍵盤で弾けます。`;
+        } catch (error) { status.textContent = "⚠️ 録音を変換できません: " + (error?.message ?? error); }
+      };
+      sampleRec.start();
+      btn.textContent = "⏹ 録音停止";
+      btn.setAttribute("aria-pressed", "true");
+      status.textContent = "⏺ 録音中（最大2秒）…";
+      sampleTimer = setTimeout(() => { if (sampleRec?.state === "recording") sampleRec.stop(); }, 2000);
+    } catch (error) { status.textContent = "⚠️ 録音できません: " + (error?.message ?? error); }
+  };
+  const playWaveKey = (midi, wave) => {
+    const ctx = ensureAudio();
+    if (!ctx) return;
+    const now = ctx.currentTime, gain = ctx.createGain();
+    gain.connect(filterNode || ctx.destination);
+    if ($("song-sample-use")?.checked && sampledBuffer) {
+      const src = ctx.createBufferSource();
+      src.buffer = sampledBuffer;
+      src.playbackRate.setValueAtTime(2 ** ((midi - sampledBaseMidi) / 12), now);
+      gain.gain.setValueAtTime(0.9, now);
+      gain.gain.exponentialRampToValueAtTime(0.01, now + Math.min(1.2, sampledBuffer.duration));
+      src.connect(gain);
+      src.start(now);
+      src.stop(now + Math.min(1.25, sampledBuffer.duration));
+    } else {
+      const osc = ctx.createOscillator();
+      osc.type = WAVE_VOICES.has(wave) ? wave : "triangle";
+      osc.frequency.setValueAtTime(440 * 2 ** ((midi - 69) / 12), now);
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.linearRampToValueAtTime(0.18, now + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.35);
+      osc.connect(gain);
+      osc.start(now);
+      osc.stop(now + 0.36);
+    }
+    activeAnalyser = cochleaAnalyser;
+    activeSampleRate = ctx.sampleRate;
+    if ($("song-cochlea-canvas")?.closest("details")?.open) startCochleaLoop(450);
+  };
+  const playKey = async (note, octave, transpose = 0, voice = "triangle") => {
+    const semi = SEMITONES[note];
+    if (semi === undefined) return;
+    const midi = Math.max(0, Math.min(127, 12 * (octave + 1) + semi + (Number.isFinite(transpose) ? Math.trunc(transpose) : 0)));
+    if ($("song-sample-use")?.checked && sampledBuffer) { playWaveKey(midi, "triangle"); return; }
+    if (WAVE_VOICES.has(voice) || !voice) { playWaveKey(midi, voice || "triangle"); return; }
+    try {
+      keyTone ??= await import("../vendor/tone-studio.min.js");
+      await keyTone.start();
+      let synth = toneSynths.get(voice);
+      if (!synth) {
+        const preset = Object.hasOwn(keyTone.voices ?? {}, voice) ? keyTone.voices[voice] : null;
+        const Make = preset && keyTone[preset.instrument];
+        if (typeof Make !== "function") { playWaveKey(midi, "triangle"); return; }
+        synth = new Make({...preset.options, volume: -18}).toDestination();
+        if (!toneAnalyser) {
+          const raw = keyTone.getContext().rawContext;
+          toneAnalyser = raw.createAnalyser();
+          toneAnalyser.fftSize = 2048;
+          toneAnalyser.smoothingTimeConstant = 0.65;
+          toneBins = new Float32Array(toneAnalyser.frequencyBinCount);
+        }
+        synth.connect(toneAnalyser);
+        toneSynths.set(voice, synth);
+      }
+      if (keyTone.loaded) await keyTone.loaded();
+      const noteName = NOTE_NAMES[((midi % 12) + 12) % 12] + (Math.floor(midi / 12) - 1);
+      activeAnalyser = toneAnalyser;
+      activeSampleRate = keyTone.getContext().rawContext.sampleRate;
+      synth.triggerAttackRelease(noteName, 0.35);
+      if ($("song-cochlea-canvas")?.closest("details")?.open) startCochleaLoop(550);
+    } catch { playWaveKey(midi, "triangle"); }
+  };
+  const xyPad = $("song-xy-pad");
+  if (xyPad) {
+    const KEY_ROOTS = {C: 0, "D♭": 1, D: 2, "E♭": 3, E: 4, F: 5, "G♭": 6, G: 7, "A♭": 8, A: 9, "B♭": 10, B: 11};
+    const drawXy = (nx, ny) => {
+      const ctx = xyPad.getContext("2d"), w = xyPad.width, h = xyPad.height;
+      ctx.fillStyle = "#0d1117";
+      ctx.fillRect(0, 0, w, h);
+      ctx.strokeStyle = "#30363d";
+      ctx.lineWidth = 1;
+      for (let i = 1; i < 7; i++) {
+        ctx.beginPath();
+        ctx.moveTo(w * i / 7, 0);
+        ctx.lineTo(w * i / 7, h);
+        ctx.stroke();
+      }
+      if (nx !== null && ny !== null) {
+        const px = nx * w, py = (1 - ny) * h;
+        ctx.strokeStyle = "#58a6ff";
+        ctx.beginPath();
+        ctx.moveTo(px, 0); ctx.lineTo(px, h);
+        ctx.moveTo(0, py); ctx.lineTo(w, py);
+        ctx.stroke();
+        ctx.fillStyle = "#58a6ff";
+        ctx.beginPath();
+        ctx.arc(px, py, 6, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    };
+    drawXy(null, null);
+    let xyDown = false, lastStep = -1;
+    const handleXy = event => {
+      const rect = xyPad.getBoundingClientRect();
+      const nx = Math.max(0, Math.min(1, (event.clientX - rect.left) / Math.max(1, rect.width)));
+      const ny = Math.max(0, Math.min(1, 1 - (event.clientY - rect.top) / Math.max(1, rect.height)));
+      drawXy(nx, ny);
+      const ctx = ensureAudio();
+      const mode = $("song-xy-mode")?.value || "scale";
+      const cutoff = 150 * (40 ** nx);
+      if (mode === "effect") {
+        const q = 0.7 + ny * 11.3;
+        if (filterNode && ctx) {
+          filterNode.frequency.setTargetAtTime(cutoff, ctx.currentTime, 0.02);
+          filterNode.Q.setTargetAtTime(q, ctx.currentTime, 0.02);
+        }
+        $("song-xy-status").textContent = `🎛 LPF ${Math.round(cutoff)} Hz / Q ${q.toFixed(1)}`;
+        return;
+      }
+      const keyVal = $("song-key")?.value || "C";
+      const minor = keyVal.endsWith("m");
+      const root = KEY_ROOTS[minor ? keyVal.slice(0, -1) : keyVal] ?? 0;
+      const scale = minor ? [0, 2, 3, 5, 7, 8, 10] : [0, 2, 4, 5, 7, 9, 11];
+      const step = Math.min(13, Math.floor(nx * 14));
+      const box = stamped?.closest("[data-song-track]");
+      const transpose = Number(box?.querySelector("[data-track-transpose]")?.value) || 0;
+      const voice = box?.querySelector("[data-track-voice]")?.value || "triangle";
+      const octave = Number($("song-octave").value) + Math.floor(step / 7);
+      const semi = (root + scale[step % 7]) % 12;
+      const note = Object.keys(SEMITONES).find(k => SEMITONES[k] === semi) || "C";
+      const yCut = 400 * (15 ** ny);
+      if (filterNode && ctx) filterNode.frequency.setTargetAtTime(yCut, ctx.currentTime, 0.02);
+      if (step !== lastStep) {
+        lastStep = step;
+        playKey(note, octave + Math.floor((root + scale[step % 7]) / 12), transpose, voice);
+      }
+      $("song-xy-status").textContent = `🎹 ${note}${octave} / LPF ${Math.round(yCut)} Hz`;
+    };
+    xyPad.addEventListener("pointerdown", e => { xyDown = true; lastStep = -1; xyPad.setPointerCapture(e.pointerId); handleXy(e); });
+    xyPad.addEventListener("pointermove", e => { if (xyDown) handleXy(e); });
+    const releaseXy = () => { xyDown = false; lastStep = -1; };
+    xyPad.addEventListener("pointerup", releaseXy);
+    xyPad.addEventListener("pointercancel", releaseXy);
+  }
+  let micLevelTimer = 0;
+  const stopTestMic = () => {
+    clearInterval(micLevelTimer);
+    micLevelTimer = 0;
+    const btn = $("song-test-mic");
+    if (btn) { btn.textContent = "🎙 マイクレベル確認"; btn.setAttribute("aria-pressed", "false"); }
+  };
+  document.addEventListener("studio-audio-stop", stopTestMic);
+  window.addEventListener("pagehide", stopTestMic);
+  const playOutputTest = (pan, sweep) => {
+    const ctx = ensureAudio();
+    if (!ctx) return;
+    const now = ctx.currentTime, osc = ctx.createOscillator(), gain = ctx.createGain();
+    const dur = sweep ? 1.5 : 0.45;
+    osc.type = "sine";
+    if (sweep) {
+      osc.frequency.setValueAtTime(100, now);
+      osc.frequency.exponentialRampToValueAtTime(3800, now + dur);
+    } else {
+      osc.frequency.setValueAtTime(440, now);
+    }
     gain.gain.setValueAtTime(0.001, now);
-    gain.gain.linearRampToValueAtTime(0.18, now + 0.015);
-    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.35);
+    gain.gain.linearRampToValueAtTime(0.18, now + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
     osc.connect(gain);
-    gain.connect(keyCtx.destination);
+    if (ctx.createStereoPanner && pan !== 0) {
+      const panner = ctx.createStereoPanner();
+      panner.pan.setValueAtTime(pan, now);
+      gain.connect(panner);
+      panner.connect(ctx.destination);
+    } else {
+      gain.connect(ctx.destination);
+    }
+    if (cochleaAnalyser) gain.connect(cochleaAnalyser);
+    activeAnalyser = cochleaAnalyser;
+    activeSampleRate = ctx.sampleRate;
     osc.start(now);
-    osc.stop(now + 0.36);
+    osc.stop(now + dur + 0.02);
+    if ($("song-cochlea-canvas")?.closest("details")?.open) startCochleaLoop((dur + 0.1) * 1000);
+    $("song-soundtest-status").textContent = sweep
+      ? "〰️ 100 → 3800 Hz スイープ再生中"
+      : (pan < 0 ? "◀ 左 (L) 440 Hz 再生中" : "▶ 右 (R) 440 Hz 再生中");
+  };
+  if ($("song-test-left")) $("song-test-left").onclick = () => playOutputTest(-1, false);
+  if ($("song-test-right")) $("song-test-right").onclick = () => playOutputTest(1, false);
+  if ($("song-test-sweep")) $("song-test-sweep").onclick = () => playOutputTest(0, true);
+  if ($("song-test-mic")) $("song-test-mic").onclick = async () => {
+    const btn = $("song-test-mic"), status = $("song-soundtest-status");
+    if (micLevelTimer) { stopTestMic(); stopMic(); status.textContent = "マイクテストを停止しました。"; return; }
+    if (!micStream && $("song-cochlea-mic")) await $("song-cochlea-mic").click();
+    if (!micStream || !cochleaAnalyser) return;
+    btn.textContent = "⏹ レベル確認を止める";
+    btn.setAttribute("aria-pressed", "true");
+    const timeBuf = new Float32Array(cochleaAnalyser.fftSize);
+    micLevelTimer = setInterval(() => {
+      if (!micStream) { stopTestMic(); return; }
+      cochleaAnalyser.getFloatTimeDomainData(timeBuf);
+      let sum = 0, peak = 0;
+      for (let i = 0; i < timeBuf.length; i++) {
+        const a = Math.abs(timeBuf[i]);
+        if (a > peak) peak = a;
+        sum += a * a;
+      }
+      const rms = Math.sqrt(sum / timeBuf.length);
+      const rmsDb = rms > 1e-6 ? (20 * Math.log10(rms)).toFixed(1) : "-∞";
+      const peakDb = peak > 1e-6 ? (20 * Math.log10(peak)).toFixed(1) : "-∞";
+      status.textContent = `🎙 RMS ${rmsDb} dBFS / Peak ${peakDb} dBFS${peak >= 0.98 ? " ⚠️ CLIP!" : ""}`;
+    }, 100);
   };
   let stamped = editor.querySelector("[data-track-text]");
   editor.addEventListener("focusin", ({target}) => { if (target.matches("[data-track-text]")) stamped = target; });
@@ -255,8 +658,11 @@ if (editor) {
     const key = target.closest("button");
     if (!key) return;
     const octave = Number($("song-octave").value);
+    const box = stamped?.closest("[data-song-track]");
+    const transpose = Number(box?.querySelector("[data-track-transpose]")?.value) || 0;
+    const voice = box?.querySelector("[data-track-voice]")?.value || "triangle";
     if (key.dataset.note) {
-      playKey(key.dataset.note, octave);
+      playKey(key.dataset.note, octave, transpose, voice);
       if ($("song-key-stamp") && !$("song-key-stamp").checked) return;
     }
     const lines = stamped.value.split("\n"), tokens = lines.pop().split(/[ \t,]+/).filter(Boolean);
@@ -266,6 +672,83 @@ if (editor) {
     stamped.value = [...lines, tokens.join(" ")].join("\n");
     stamped.dispatchEvent(new Event("input", {bubbles: true}));   // the draft keeps it, as a typed change
   });
+  const DEFAULT_KEY_MAP = {KeyA: "C", KeyW: "D♭", KeyS: "D", KeyE: "E♭", KeyD: "E", KeyF: "F", KeyT: "G♭", KeyG: "G", KeyY: "A♭", KeyH: "A", KeyU: "B♭", KeyJ: "B"};
+  const KEY_MAP_STORAGE = "portfolio-song-pc-keys";
+  let keyMap = {...DEFAULT_KEY_MAP};
+  try {
+    const saved = JSON.parse(localStorage.getItem(KEY_MAP_STORAGE) || "null");
+    if (saved && typeof saved === "object" && !Array.isArray(saved)) keyMap = saved;
+  } catch {}
+  let bindMode = false, bindingNote = null;
+  if ($("song-pc-bind")) $("song-pc-bind").onclick = () => {
+    bindMode = !bindMode;
+    bindingNote = null;
+    $("song-pc-bind").setAttribute("aria-pressed", String(bindMode));
+    $("song-status").textContent = bindMode
+      ? "割り当てたい鍵盤（C〜B）を押してから、使いたいPCキーを押してください。"
+      : "キー割当モードを終了しました。";
+  };
+  $("song-keys")?.addEventListener("click", ({target}) => {
+    if (!bindMode) return;
+    const btn = target.closest("button[data-note]");
+    if (!btn) return;
+    bindingNote = btn.dataset.note;
+    $("song-status").textContent = `🎹 ${bindingNote} に割り当てる PC キーを押してください（Esc で中止）。`;
+  }, true);
+  document.addEventListener("keydown", event => {
+    if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (editor.closest("[data-ui-view]")?.hidden) return;
+    if (bindMode && bindingNote) {
+      event.preventDefault();
+      if (event.code === "Escape") { bindingNote = null; $("song-status").textContent = "キー割当を中止しました。"; return; }
+      for (const [code, note] of Object.entries(keyMap)) if (note === bindingNote) delete keyMap[code];
+      keyMap[event.code] = bindingNote;
+      try { localStorage.setItem(KEY_MAP_STORAGE, JSON.stringify(keyMap)); } catch {}
+      if ($("song-pc-keys")) $("song-pc-keys").checked = true;
+      $("song-status").textContent = `✅ ${event.code} → ${bindingNote} を割り当てました。`;
+      bindingNote = null;
+      return;
+    }
+    if (!$("song-pc-keys")?.checked) return;
+    const tag = event.target?.tagName;
+    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || event.target?.isContentEditable) return;
+    const mapped = keyMap[event.code];
+    if (!mapped && (event.code === "KeyZ" || event.code === "KeyX")) {
+      const oct = $("song-octave");
+      if (!oct) return;
+      const next = Math.max(1, Math.min(6, Number(oct.value) + (event.code === "KeyX" ? 1 : -1)));
+      if (String(next) !== oct.value) {
+        oct.value = String(next);
+        oct.dispatchEvent(new Event("input", {bubbles: true}));
+      }
+      return;
+    }
+    if (!mapped) return;
+    const btn = $("song-keys")?.querySelector(`[data-note="${mapped}"]`);
+    if (!btn) return;
+    btn.classList.add("is-active");
+    btn.click();
+  });
+  document.addEventListener("keyup", event => {
+    const note = keyMap[event.code];
+    if (note) $("song-keys")?.querySelector(`[data-note="${note}"]`)?.classList.remove("is-active");
+  });
+  if ($("song-transpose-apply")) $("song-transpose-apply").onclick = async () => {
+    const box = stamped?.closest("[data-song-track]"), field = box?.querySelector("[data-track-transpose]");
+    const textEl = box?.querySelector("[data-track-text]"), status = $("song-status");
+    if (!box || !field || !textEl || !field.reportValidity()) return;
+    const semitones = Math.trunc(Number(field.value) || 0);
+    if (!semitones) { status.textContent = "トランスポーズが 0 です。"; return; }
+    try {
+      status.textContent = "⏳ 🐍 譜面を移調中…";
+      const next = await python("ssislib.signal", "transpose_text", textEl.value, semitones);
+      textEl.value = next;
+      textEl.dispatchEvent(new Event("input", {bubbles: true}));
+      field.value = "0";
+      field.dispatchEvent(new Event("input", {bubbles: true}));
+      status.textContent = `${box.dataset.songTrack}: ${semitones > 0 ? "+" : ""}${semitones} 半音を譜面へ反映しました。`;
+    } catch (error) { status.textContent = say(error, "移調できません: "); }
+  };
   // 💾 📂 The song as MusicXML (Ironmate): a part per track, written as typed (its transposition beside the notes).
   $("song-save").onclick = async () => {
     $("song-stop").click();

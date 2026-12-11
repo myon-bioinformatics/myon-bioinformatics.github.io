@@ -1238,7 +1238,7 @@ def render_flow(ui, output: Path | None = None) -> dict[str, bytes]:
     if figures:
         blocks.append({'type': 'section', 'title': '📊 DRAgoWing の静止図', 'blocks': [
             {'type': 'image', 'src': f'../{FLOW}{name}.svg', 'alt': f'📊 DRAgoWing {name}'} for name in figures]})
-    page = ui.page_document({'schema': 'pswb-page/1', 'title': card['title'], 'blocks': blocks}, module_base=shipped_modules())
+    page = ui.page_document({'schema': 'pswb-page/1', 'title': card['title'], 'theme': 'auto', 'blocks': blocks}, module_base=shipped_modules())
     slot = '<p>FLOW_RIG_SLOT</p>'
     if page.count(slot) != 1:
         raise ValueError('flow workbench placeholder missing')
