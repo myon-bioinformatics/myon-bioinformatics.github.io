@@ -360,7 +360,11 @@ def test_portal_exposes_expected_pages():
     parser.feed((SITE / "index.html").read_text(encoding="utf-8"))
     assert "tools" in parser.ids
     assert EXPECTED_PAGES <= set(parser.links)
-    assert {"./tools/#listen", "./tools/#slide-studio"} <= set(parser.links)   # 🧰 #panels of the one screen, from the site
+    assert {"./tools/#listen", "./tools/#slide-studio", "./tools/#simulation"} <= set(parser.links)
+    assert "./tools/#flow" not in parser.links
+    shell = (SITE / "tools/index.html").read_text(encoding="utf-8")
+    assert re.search(r'<section\b[^>]*\bid="simulation"[^>]*\bdata-ui-view\b', shell) or re.search(r'<section\b[^>]*\bdata-ui-view\b[^>]*\bid="simulation"', shell)
+    assert not re.search(r'<section\b[^>]*\bid="flow"(?:\s|>)', shell)   # 🧰 #panels of the one screen, from the site
     assert "./tools/#browser-tools" not in parser.links                          # 🎵 the music studio took that page's place
 
 
@@ -555,7 +559,7 @@ def test_a_tools_card_shows_its_moving_sample_and_the_picture_opens_the_tool(tmp
     assert all(f'<a href="{html_escape(href)}">{html_escape(label, quote=False)}</a>' in plain for card in front.PORTAL for label, href in card["links"])
     cards = front.portal_cards(frozenset({"tools/gif", "tools/operations", "tools/maps", "gif", "tools/no-such-tool"}))
     assert cards.count('class="project-sample"') == 3
-    assert '<a href="./tools/#gif">' not in cards and '<a href="./tools/#flow">開く →</a>' in cards        # one page: the picture; no picture: the words
+    assert '<a href="./tools/#gif">' not in cards and '<a href="./tools/#simulation">開く →</a>' in cards        # one page: the picture; no picture: the words
     assert '<a class="project-sample" href="./tools/#maps">' in cards and '<a href="./tools/#maps">' not in cards   # 📍 real coordinates: one page
     worlds = front.portal_cards(frozenset({"tools/worlds"}))                                               # 🪐 walked places: relatives stay side by side
     spaces = PAGES.load_module('world_shell', 'scripts/world_shell.py').SPACES                             # every space of the world, as it names them
@@ -698,7 +702,7 @@ def test_flow_lab_links_provider_demos_without_regenerating_them(tmp_path):
     assert sorted(p.name for p in (tmp_path / "site/media/flow").iterdir()) == [
         "F03_losses.svg", "F09_blood-flow.svg", "python.json", "receipt.json"]
     rendered = PAGES.render_flow(ui, tmp_path / "site")
-    page = rendered["tools/#flow"].decode()                                            # 🧰 a #panel, built for tools/
+    page = rendered["tools/#simulation"].decode()                                            # 🧰 a #panel, built for tools/
     assert 'id="workbench"' in page and "/flow/rig.mjs" not in page and "knowledge-" not in page   # 🏛️ one lab, no JS file of its own
     assert 'href="https://github.com/myon-bioinformatics/FluidFullSpeedSimulation/blob/' + "a" * 40 + '/README.md"' in page
     assert '#records' not in page and 'records.md' not in page and "⏸" not in page
@@ -706,15 +710,26 @@ def test_flow_lab_links_provider_demos_without_regenerating_them(tmp_path):
     assert config["module"] == "flow_lab" and "data-ui-pylab" in page and "bindPylab(root, {pythonRoom, startTask})" in page
     assert config["sources"] == "../media/flow/python.json" and config["pyodide"] == PAGES._chat().RUNTIME["pyodide"]
     assert config["renderer"] == PAGES.FLOW_RENDERER and config["renderer_options"] == PAGES.FLOW_RENDERER_OPTIONS
+    # The shared PSWB component owns the controls, not Portfolio's page.
+    # Compare its complete markup instead of maintaining another button list or
+    # recreating the run/pause/reset lifecycle in the consumer.
+    desk = ui.pylab_html(sources=config["sources"], module=config["module"],
+                         pyodide=config["pyodide"], renderer=config["renderer"],
+                         renderer_options=config["renderer_options"], presets=config["presets"],
+                         title="", item_label="🎯 槽", text_label="📜 TTL（定義）",
+                         accept=".ttl,text/turtle", interval_ms=config["interval"])
+    assert page.count(desk) == 1
     assert "plotly" not in config and "window.Plotly" not in page
     assert [p["label"] for p in config["presets"]] == ["💧 水", "🪙 金", "💴 通貨", "🍜 そうめん", "🧠 概念", "🏛️ 🪙 gold"]
-    assert set(rendered) == {"tools/#flow"}
+    assert set(rendered) == {"tools/#simulation"}
+    assert "4次元ポケットシミュレーション" in page
+    assert "物理・🏦 経済・🧠 情報" in page
     assert page.count('loading="lazy" src="../media/flow/') == 2
     for name in receipt["figures"]:
         assert f'src="../media/flow/{name}.svg"' in page
     assert not re.search(r'../media/flow/[^"]+\.gif', page)
     assert "2 図" in page and "FFSS aaaaaaa" in page and "/tree/" + "b" * 40 in page
-    staged = shell_panel("flow")                                                         # 🧰 a #panel of the one screen
+    staged = shell_panel("simulation")                                                         # 🧰 a #panel of the one screen
     assert "⏸ このビルドでは記録していない" in staged and "media/flow/" not in staged
 
 
@@ -1102,10 +1117,10 @@ def test_door_to_door_in_chromium_with_a_gif():
                 cam = ui.GifCamera(page)
                 page.wait_for_function(shown + " === '🎞 GIF工房'")             # 🧰 the screen's panel: the pull-down shows where you are
                 cam.hold(900)
-                page.locator('.ui-door-foot [data-door-select]').select_option(label='🌊 流れの実験室')
-                page.wait_for_url(base + 'tools/#flow')
-                page.wait_for_function(shown + " === '🌊 流れの実験室'")
-                assert page.evaluate(rows)[:2] == [['📍🌊 流れの実験室', '#flow'], ['🏛️ モニアック式の実験台', '#flow-heading']]   # the chrome's ☰ is the open tool's own
+                page.locator('.ui-door-foot [data-door-select]').select_option(label='🪄 4次元ポケットシミュレーション')
+                page.wait_for_url(base + 'tools/#simulation')
+                page.wait_for_function(shown + " === '🪄 4次元ポケットシミュレーション'")
+                assert page.evaluate(rows)[:2] == [['📍🪄 4次元ポケットシミュレーション', '#simulation'], ['🏛️ モニアック式の実験台', '#flow-heading']]   # the chrome's ☰ is the open tool's own
                 page.click('.ui-chrome [data-menu="spots"] > summary')
                 cam.hold(900)
                 page.click('.ui-chrome [data-menu="spots"] > summary')
@@ -1115,9 +1130,9 @@ def test_door_to_door_in_chromium_with_a_gif():
                 page.wait_for_url(base + 'tools/#gif')
                 page.wait_for_function(shown + " === '🎞 GIF工房'")
                 cam.hold(700)
-                page.locator('.ui-door-foot [data-door-select]').select_option(label='🌊 流れの実験室')       # the same door again still opens
-                page.wait_for_url(base + 'tools/#flow')
-                page.wait_for_function(shown + " === '🌊 流れの実験室'")
+                page.locator('.ui-door-foot [data-door-select]').select_option(label='🪄 4次元ポケットシミュレーション')       # the same door again still opens
+                page.wait_for_url(base + 'tools/#simulation')
+                page.wait_for_function(shown + " === '🪄 4次元ポケットシミュレーション'")
                 cam.hold(600)
                 page.locator('.ui-door-foot [data-door-select]').select_option(label='🪐 › 🏫 Quiz School')   # a place two headings down (a narrow window)
                 page.wait_for_url(base + 'tools/#school')

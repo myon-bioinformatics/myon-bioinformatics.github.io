@@ -1052,7 +1052,7 @@ def record_samples(output: Path, pages: dict[str, str | list[str]], *, viewport=
     return lines
 
 
-# ── 🌊 流れの実験室: FFSS circuits and DRAgoWing figures; FFSS owns its demo gallery ──
+# ── 🪄 Simulation: the first specialist workbench uses FFSS circuits and DRAgoWing figures ──
 FLOW = 'media/flow/'                     # recorded at deploy time (pages.yml), with receipt.json; not kept in git
 FLOW_REPOSITORIES = {'ffss': 'myon-bioinformatics/FluidFullSpeedSimulation', 'dragowing': 'myon-bioinformatics/DRAgoWing', 'onto': 'myon-bioinformatics/ONTO'}
 FLOW_EXPERIMENTS = ('E30', 'E31', 'E32')
@@ -1217,14 +1217,16 @@ ONTO から取り込めるのは名前付き IRI を使った FFSS 対応の Tur
 
 
 def render_flow(ui, output: Path | None = None) -> dict[str, bytes]:
-    """Render the interactive lab and remaining static figures from its receipt."""
+    """Place the first specialist workbench in the shared simulation view; the card owns the public name."""
+    card = next(tool for tool in _front_module().portal_tools() if tool.get('make') == 'render_flow')
     path = Path(output) / FLOW / 'receipt.json' if output else None
     receipt = json.loads(path.read_text(encoding='utf-8')) if path and path.is_file() else {}
     commits, figures = receipt.get('commits', {}), receipt.get('figures', [])
     link = lambda key: (f"https://github.com/{FLOW_REPOSITORIES[key]}/tree/{commits[key]}"
                         if key in commits else f"https://github.com/{FLOW_REPOSITORIES[key]}")
     ffss_readme = f"https://github.com/{FLOW_REPOSITORIES['ffss']}/blob/{commits.get('ffss', 'main')}/README.md"
-    blocks = [{'type': 'text', 'text': '💧 水・🪙 金・💴 通貨・🍜 そうめん・🧠 概念、FFSS の 🏛️ 検証済みの回路を、同じ槽と管で流します。'},
+    blocks = [{'type': 'text', 'text': '分野をまたぐシミュレーションの入口です。現在は 🌊 物理・🏦 経済・🧠 情報の循環モデルを、既存のプリセットから選択できます。'},
+              {'type': 'text', 'text': '💧 水・🪙 金・💴 通貨・🍜 そうめん・🧠 概念、FFSS の 🏛️ 検証済みの回路を、同じ槽と管で流します。'},
               {'type': 'text', 'text': 'FLOW_RIG_SLOT'},
               {'type': 'kv', 'rows': [['🌊', f"FFSS {commits.get('ffss', '—')[:7]}"],
                                       ['📊', f"DRAgoWing {commits.get('dragowing', '—')[:7]} · {len(figures)} 図"]]},
@@ -1236,7 +1238,7 @@ def render_flow(ui, output: Path | None = None) -> dict[str, bytes]:
     if figures:
         blocks.append({'type': 'section', 'title': '📊 DRAgoWing の静止図', 'blocks': [
             {'type': 'image', 'src': f'../{FLOW}{name}.svg', 'alt': f'📊 DRAgoWing {name}'} for name in figures]})
-    page = ui.page_document({'schema': 'pswb-page/1', 'title': '🌊 流れの実験室', 'blocks': blocks}, module_base=shipped_modules())
+    page = ui.page_document({'schema': 'pswb-page/1', 'title': card['title'], 'theme': 'auto', 'blocks': blocks}, module_base=shipped_modules())
     slot = '<p>FLOW_RIG_SLOT</p>'
     if page.count(slot) != 1:
         raise ValueError('flow workbench placeholder missing')
@@ -1256,7 +1258,7 @@ def render_flow(ui, output: Path | None = None) -> dict[str, bytes]:
     if figures:
         page = page.replace('<img src="../media/flow/', '<img loading="lazy" src="../media/flow/')
         page = page.replace('</head>', '<style>.ui-page img{max-width:100%;height:auto}</style></head>', 1)
-    return {'tools/#flow': page.encode('utf-8')}
+    return {f'tools/#{card["id"]}': page.encode('utf-8')}
 
 
 # ── 🧠 リポジトリ地図: who copies what from whom, read from each repository's own vendor.lock.json (and Aoi's subtrees) ──

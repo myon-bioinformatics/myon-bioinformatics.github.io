@@ -103,18 +103,18 @@ def test_tokyo_tool_links_work_in_standalone_and_embedded_worlds():
     tokyo = W.world_validate(W.example_data("cities"))["floors"][0]
     links = {node["id"]: node["link"]["href"] for node in tokyo["spots"] if "link" in node}
     assert links["tokyo-hibiya"] == tools + "#chat"
-    assert links["tokyo-kyobashi"] == tools + "#flow"
+    assert links["tokyo-kyobashi"] == tools + "#simulation"
     assert links["tokyo-marunouchi-c"] == "#cities-spot-tokyo-marunouchi-c"
     for name in ("school", "cities"):
         standalone = Destinations()
         standalone.feed(W.world_document(W.example_data(name)))
-        assert {tools + "#chat", tools + "#flow"} <= standalone.links
+        assert {tools + "#chat", tools + "#simulation"} <= standalone.links
         assert not any(href.startswith("/tools/") for href in standalone.links)
         assert all(href[1:] in standalone.ids for href in standalone.links if href.startswith("#"))
 
     embedded = Destinations()
     embedded.feed(pages.world_page(ui))
     routes = {place["href"].partition("#")[2] for place in pages.tools_places()}
-    assert {"chat", "flow", "home"} <= routes | {"home"}
-    assert {"#chat", "#flow", "#home"} <= embedded.links
+    assert {"chat", "simulation", "home"} <= routes | {"home"}
+    assert {"#chat", "#simulation", "#home"} <= embedded.links
     assert not any(href.startswith(tools) for href in embedded.links)
