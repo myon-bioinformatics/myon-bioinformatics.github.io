@@ -101,6 +101,49 @@ def test_gif_workshop_turns_picked_images_into_one_gif(page, tmp_path):
 
 @pytest.mark.parametrize("width", (320, 1280))
 @pytest.mark.parametrize("theme", ("github-like", "terminal"))
+def test_guide_demo_gallery_switches_all_registered_repositories_and_large_groups(site, page, width, theme):
+    from scripts import front_page
+    import pysaiyanweboo as ui
+    pins = [json.loads(line) for line in (ROOT / "docs/guide-demos.jsonl").read_text().splitlines()]
+    projects = [{"name": repo["name"], "pages": repo["pages"]} for repo in ACTIVE if repo.get("pages")]
+    rows = [
+        {"repository": pin["repository"], "revision": pin["revision"],
+         "label": f'{pin["repository"]} demo {i}', "file": f'media/guide-demos/{pin["repository"].lower()}/{i:02d}.gif'}
+        for pin in pins for i in range(1, pin["count"] + 1)
+    ]
+    gallery = front_page.guide_demo_gallery(ui, projects, rows)
+    preview = site[0] / "guide-demo-preview.html"
+    gif = base64.b64decode("R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7")
+    page.route("**/media/guide-demos/**", lambda route: route.fulfill(body=gif, content_type="image/gif"))
+    page.set_viewport_size({"width": width, "height": 800})
+    try:
+        preview.write_text(ui.render_document(title="GIF demos", theme=theme, trusted_html=gallery,
+                                             css=ui.tabs_css()), encoding="utf-8")
+        page.goto(site[1] + "/guide-demo-preview.html")
+        scope = page.locator("#guide-demos")
+        expect(scope.locator("img")).to_have_count(59)
+        for index, pin in enumerate(pins):
+            group, member = divmod(index, 8)
+            scope.locator(f'label[for="ui-tabs-guide-demo-repos-{group}"]').click()
+            scope.locator(f'label[for="ui-tabs-guide-demo-repos-{group}-{member}"]').click()
+            expect(scope.locator("img:visible")).to_have_count(1)
+            assert scope.locator("img:visible").get_attribute("alt").startswith(pin["repository"])
+        # FFSS has 39 individual demonstrations; switch to the last, not a second visible GIF.
+        scope.locator('label[for="ui-tabs-guide-demo-repos-0"]').click()
+        scope.locator('label[for="ui-tabs-guide-demo-repos-0-4"]').click()
+        scope.locator('label[for="ui-tabs-guide-demo-4-4"]').click()
+        scope.locator('label[for="ui-tabs-guide-demo-4-4-6"]').click()
+        image = scope.locator("img:visible")
+        expect(image).to_have_count(1)
+        expect(image).to_have_attribute("alt", "FluidFullSpeedSimulation demo 39")
+        expect(image.locator("..")).to_have_attribute("href", "https://myon-bioinformatics.github.io/FluidFullSpeedSimulation/")
+        assert scope.evaluate("el => el.scrollWidth <= el.clientWidth + 1")
+    finally:
+        preview.unlink(missing_ok=True)
+
+
+@pytest.mark.parametrize("width", (320, 1280))
+@pytest.mark.parametrize("theme", ("github-like", "terminal"))
 def test_rich_markdown_preserves_source_and_native_figure_size(page, width, theme):
     """The published view renders all providers, preserves native graph text and copies the exact author source."""
     from xml.etree import ElementTree as ET
@@ -108,7 +151,7 @@ def test_rich_markdown_preserves_source_and_native_figure_size(page, width, them
     source = (ROOT / "docs/rich-markdown.md").read_text(encoding="utf-8")
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
-    # Only the host clipboard is replaced; PSWB's real copyText and the view's handler run.
+    # Only the host clipboard is replaced; PSWB's shared header reads the live source.
     page.add_init_script("""window.richMarkdownCopies = [];
 Object.defineProperty(navigator, 'clipboard', {value: {
   writeText: async text => { window.richMarkdownCopies.push(text); }
@@ -270,9 +313,21 @@ Object.defineProperty(navigator, 'clipboard', {value: {
     else:
         assert editor["x"] + editor["width"] <= preview["x"] + 1
     assert max(editor["y"] + editor["height"], preview["y"] + preview["height"]) <= conversion["y"] + 1
-    page.locator("#rich-markdown-copy").click()
-    expect(page.locator("#rich-markdown-status")).to_have_text("コピーしました。")
-    assert page.evaluate("window.richMarkdownCopies") == [source]
+    box = page.locator("#rich-markdown-source")
+    expect(box).to_have_value(source)
+    # Keep this static-layout test independent of Worker startup; a different
+    # existing test exercises actual editing and preview.
+    edited = source + "\n\n## 追記 <raw>\n"
+    box.evaluate("(el, text) => el.value = text", edited)
+    menu = '.ui-chrome [data-menu="save"]'
+    page.locator(menu + " > summary").click()
+    copy = page.locator(menu + " [data-chrome-copy-row]")
+    expect(copy).to_have_text(["📋 Markdown 原稿"])
+    copy.click()
+    expect(page.locator(menu + " [data-save-said]")).to_have_text("📋 ✅")
+    assert page.evaluate("window.richMarkdownCopies") == [edited]
+    page.locator(menu + " > summary").click()
+    box.evaluate("(el, text) => el.value = text", source)
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
     assert not errors
     evidence = ROOT / "test-results/rich-markdown"
@@ -428,6 +483,157 @@ def test_spring_launch_figures_keep_native_labels_and_local_scroll(page, site, s
     evidence = ROOT / "test-results/rich-markdown"
     evidence.mkdir(parents=True, exist_ok=True)
     section.screenshot(path=str(evidence / f"spring-launch-{width}-{theme}.png"))
+
+
+def _in_view(page, id, frame=None):
+    """Where the heading ``id`` stands in the page's own viewport, and whether it is what is on top there (nothing covers it)."""
+    return page.evaluate("""([id, frame]) => {
+      const host = frame ? document.querySelector(frame) : null, scope = host ? host.contentDocument : document;
+      const element = scope.getElementById(id), shift = host ? host.getBoundingClientRect() : {left: 0, top: 0};
+      const box = element.getBoundingClientRect(), top = box.top + shift.top, left = box.left + shift.left;
+      const hit = document.elementFromPoint(left + Math.min(box.width, 8) / 2, top + Math.min(box.height, 8) / 2);
+      return {top, bottom: top + box.height, height: innerHeight,
+              onTop: host ? hit === host : element.contains(hit), hash: location.hash, wide: document.documentElement.scrollWidth - innerWidth,
+              motion: [getComputedStyle(document.documentElement).scrollBehavior, getComputedStyle(element).transitionDuration,
+                       getComputedStyle(element).animationName]};
+    }""", [id, frame])
+
+
+@pytest.mark.parametrize("width", (320, 1280))
+def test_rich_markdown_contents_bring_each_heading_of_the_build_into_view(page, width):
+    """📑 The static 目次 above the build's document: each entry scrolls its heading into view without leaving the view."""
+    errors = []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    page.set_viewport_size({"width": width, "height": 600})
+    page.goto("/tools/#rich-markdown")
+    page.wait_for_function("uiViews.current === 'rich-markdown' && document.querySelector('.ui-chrome[data-js]')")
+    contents = page.locator("#rich-markdown-document > .rich-markdown-contents")
+    expect(contents).to_have_count(1)
+    assert contents.evaluate("details => [details.open, details.querySelector('summary').textContent]") == [False, "📑 目次"]
+    contents.locator("summary").click()
+    links = contents.locator("a")
+    targets = [href[1:] for href in links.evaluate_all("links => links.map(link => link.getAttribute('href'))")]
+    assert len(targets) == 13 and all(targets) and len(set(targets)) == 13
+    headings = page.locator("#rich-markdown-document :is(h1, h2, h3)[id]").evaluate_all(
+        "headings => headings.map(heading => heading.id)")
+    assert headings == targets
+    assert page.evaluate("""targets => targets.every(id =>
+      [...document.querySelectorAll('[id]')].filter(node => node.id === id).length === 1)""", targets)
+    for index, target in enumerate(targets):
+        links.nth(index).click()
+        seen = _in_view(page, target)
+        assert -1 <= seen["top"] < seen["bottom"] <= seen["height"] and seen["onTop"], (target, seen)
+        assert seen["hash"] == "#rich-markdown" and seen["wide"] <= 1 and seen["motion"] == ["auto", "0s", "none"], (target, seen)
+    page.evaluate("""document.getElementById('rich-markdown-document').insertAdjacentHTML('beforeend',
+      '<p><a id="empty-link" href="#">空</a> <a id="lost-link" href="#none">なし</a></p>')""")
+    for probe in ("empty-link", "lost-link"):                      # a link to nothing goes nowhere and breaks nothing
+        page.locator("#" + probe).click()
+        assert page.evaluate("location.hash") == "#rich-markdown"
+    assert not errors
+
+
+@pytest.mark.parametrize("width", (320, 1280))
+def test_rich_markdown_contents_of_typed_text_scroll_inside_the_frame_only(page, width, tmp_path):
+    """📑 ✍️ Typed text is drawn in the frame with its own 目次: only same-document links work there, the headings with no id
+    are left out, a document with raw HTML still has one, and what 💾 keeps is the Markdown typed."""
+    errors = []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    page.set_viewport_size({"width": width, "height": 600})
+    page.goto("/tools/#rich-markdown")
+    page.wait_for_function("uiViews.current === 'rich-markdown' && document.querySelector('.ui-chrome[data-js]')")
+    filler = "\n\n".join(f"段落{number} " + "長い本文です。" * 20 for number in range(1, 9))
+    typed = (f"# 試す\n\n{filler}\n\n## 途中\n\n{filler}\n\n# !!!\n\n# !!!\n\n## 😀\n\n"
+             f'<div id="trap" onclick="parent.trapped = 1">raw</div>\n\n### 終わり\n\n{filler}\n\n'
+             "[何もしない](#) [どこにも](#none) [外へ](https://example.com/)\n")
+    box, live = page.locator("#rich-markdown-source"), page.locator("#rich-markdown-live")
+    box.fill(typed)
+    expect(live).to_be_visible(timeout=180000)                     # 🐍 the room starts on the first keystroke
+    frame = page.frame_locator("#rich-markdown-live")
+    expect(frame.locator("h3", has_text="終わり")).to_be_visible()
+    contents = frame.locator("#rich-markdown-document > .rich-markdown-contents")
+    expect(contents).to_have_count(1)
+    expect(page.locator("#rich-markdown-document")).to_be_hidden()   # the build's own 目次 goes with the build's document
+    contents.locator("summary").click()
+    hrefs = contents.locator("a").evaluate_all("links => links.map(link => link.getAttribute('href'))")
+    assert hrefs == ["#試す", "#途中", "#終わり"]                    # not # !!!, its -1, nor 😀: no empty, repeated or missing target
+    for href in hrefs:
+        contents.locator(f'a[href="{href}"]').click()
+        seen = _in_view(page, href[1:], "#rich-markdown-live")
+        assert -1 <= seen["top"] < seen["bottom"] <= seen["height"] and seen["onTop"], (href, seen)
+        assert seen["hash"] == "#rich-markdown" and seen["wide"] <= 1 and seen["motion"][1:] == ["0s", "none"], (href, seen)
+        assert live.evaluate("f => f.contentDocument.location.href") == "about:srcdoc"
+    page.evaluate("window.scrollTo(0, 0)")
+    before = page.evaluate("[scrollX, scrollY]")
+    for label in ("何もしない", "どこにも"):                                # # alone and an id that is not there: no navigation and no scroll
+        frame.locator("a", has_text=label).dispatch_event("click")      # (a real click would scroll the link into view itself)
+        assert live.evaluate("f => f.contentDocument.location.href") == "about:srcdoc" and page.evaluate("location.hash") == "#rich-markdown"
+    assert page.evaluate("[window.trapped === undefined, [scrollX, scrollY]]") == [True, before]
+    page.context.route("https://example.com/**", lambda route: route.fulfill(status=200, content_type="text/html", body="<title>outside</title>"))
+    with page.context.expect_page() as outside:                    # an outside link still leaves in a tab of its own
+        frame.locator("a", has_text="外へ").click()
+    assert outside.value.url == "https://example.com/"
+    outside.value.close()
+    page.click('.ui-chrome [data-menu="save"] > summary')
+    with page.expect_download(timeout=60000) as download:
+        page.click('.ui-chrome [data-menu="save"] [data-chrome-action="markdown"]:visible')
+    assert download.value.suggested_filename == "試す.md" and Path(download.value.path()).read_text(encoding="utf-8") == typed
+    assert not errors
+
+
+def _resolved(page, id, frame=None):
+    """What ``getElementById`` finds first for ``id`` in the page, or in the frame: its tag, and whether it is a heading."""
+    return page.evaluate("""([id, frame]) => {
+      const scope = frame ? document.querySelector(frame).contentDocument : document, element = scope.getElementById(id);
+      return element && [element.localName, /^h[1-6]$/.test(element.localName)];
+    }""", [id, frame])
+
+
+@pytest.mark.parametrize("width", (320, 1280))
+def test_rich_markdown_contents_never_land_on_an_element_that_is_not_the_heading(page, width):
+    """The provider disambiguates headings from raw HTML and the enclosing view, including nested Markdown."""
+
+    errors = []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    page.set_viewport_size({"width": width, "height": 600})
+    page.goto("/tools/#rich-markdown")
+    page.wait_for_function("uiViews.current === 'rich-markdown' && document.querySelector('.ui-chrome[data-js]')")
+    filler = "\n\n".join(f"段落{number} " + "長い本文です。" * 20 for number in range(1, 7))
+    typed = (f"# 試す\n\n{filler}\n\n<p id='foo'>RAW-P</p>\n\n# Foo\n\n{filler}\n\n# rich markdown document\n\n{filler}\n\n"
+             f'<article markdown="1">\n\n## Foo\n\n{filler}\n\n</article>\n\n'
+             "## 途中\n\n終わり\n")
+    page.locator("#rich-markdown-source").fill(typed)
+    live = page.locator("#rich-markdown-live")
+    expect(live).to_be_visible(timeout=180000)
+    frame = page.frame_locator("#rich-markdown-live")
+    expect(frame.locator("h2", has_text="途中")).to_be_visible()
+    contents = frame.locator("#rich-markdown-document > .rich-markdown-contents")
+    contents.locator("summary").click()
+    expected = {"#試す": "h1", "#foo-1": "h1", "#rich-markdown-document-1": "h1", "#foo-2": "h2", "#途中": "h2"}
+    assert contents.locator("a").evaluate_all("links => links.map(link => link.getAttribute('href'))") == list(expected)
+    assert frame.locator("h1", has_text="Foo").get_attribute("id") == "foo-1"
+    assert frame.locator("h1", has_text="rich markdown document").get_attribute("id") == "rich-markdown-document-1"
+    assert frame.locator("article article h2", has_text="Foo").get_attribute("id") == "foo-2"
+    assert live.evaluate("""f => {
+      const ids = [...f.contentDocument.querySelectorAll('[id]')].map(e => e.id);
+      return ids.length === new Set(ids).size;
+    }""")
+    assert _resolved(page, "foo", "#rich-markdown-live") == ["p", False]                  # the raw paragraph, not the heading
+    assert _resolved(page, "rich-markdown-document", "#rich-markdown-live") == ["article", False]   # the frame's wrapper
+    for href, tag in expected.items():
+        contents.locator(f'a[href="{href}"]').click()
+        seen = _in_view(page, href[1:], "#rich-markdown-live")
+        assert -1 <= seen["top"] < seen["bottom"] <= seen["height"] and seen["onTop"], (href, seen)
+        assert _resolved(page, href[1:], "#rich-markdown-live") == [tag, True]
+        assert seen["wide"] <= 1 and page.evaluate("location.hash") == "#rich-markdown"
+    # a link in the document to an id that stands before it (the frame's wrapper, the raw paragraph): nothing moves
+    frame.locator("#rich-markdown-document").evaluate("""article => article.insertAdjacentHTML('beforeend',
+      '<p><a id="wrapper-link" href="#rich-markdown-document">枠</a> <a id="raw-link" href="#foo">生</a></p>')""")
+    before = live.evaluate("f => [f.contentDocument.documentElement.scrollTop, f.contentDocument.body.scrollTop]")
+    for probe in ("wrapper-link", "raw-link"):
+        frame.locator("#" + probe).dispatch_event("click")
+        assert live.evaluate("f => [f.contentDocument.documentElement.scrollTop, f.contentDocument.body.scrollTop]") == before
+        assert live.evaluate("f => f.contentDocument.location.href") == "about:srcdoc"
+    assert not errors
 
 
 def test_rich_markdown_is_typed_kept_as_office_files_and_a_word_file_opens_again(page, tmp_path):
@@ -1089,9 +1295,76 @@ def test_tools_chrome_evidence_preserves_failures(tmp_path, monkeypatch, problem
         assert any(error["stage"] == "encode" for error in report["evidence_errors"])
 
 
+def _music_keyboard_checkpoint(surface):
+    """The composer's own declared octave, not display labels, identifies the controls."""
+    from scripts.publish_composition import OCTAVE
+    from btklib.platform_adapter import layout_checkpoint, evaluate_layout_checkpoint
+
+    piano = surface.locator("#song-keys > .listen-piano")
+    expect(piano).to_have_count(1)
+    expect(piano).to_be_visible()
+    assert piano.locator(":scope > *").evaluate_all("keys => keys.map(key => key.dataset.note)") == OCTAVE
+    piano.evaluate("el => el.scrollIntoView({block: 'center', inline: 'nearest', behavior: 'instant'})")
+    selectors = [f'#song-keys > .listen-piano > button[data-note="{note}"]' for note in OCTAVE]
+    allowed = [(a, b) for i, (a, b) in enumerate(zip(selectors, selectors[1:]))
+               if ("♭" in OCTAVE[i]) != ("♭" in OCTAVE[i + 1])]
+    # White keys span both CSS grid rows; the lower row is not covered by black keys.
+    regions = {selector: [0, .65, 1, .35] for note, selector in zip(OCTAVE, selectors) if "♭" not in note}
+    receipt = layout_checkpoint(surface, selectors, hit_regions=regions)
+    verdict = evaluate_layout_checkpoint(receipt, allow_overlap=allowed)
+    # Report unwaived reasons first: pytest truncates a receipt with ten expected overlaps.
+    # Preserve the actual occlusion/geometry witnesses instead of diagnosing by a truncated repr.
+    if not verdict["ok"]:
+        unexpected = [event for event in receipt["events"] if event["reason"] in verdict["failed"]]
+        pytest.fail(json.dumps({"viewport": surface.evaluate("({width: innerWidth, height: innerHeight, scrollY, theme: document.body.dataset.uiTheme})"),
+                                "complete": verdict["complete"], "failed": verdict["failed"], "events": unexpected},
+                               ensure_ascii=False, indent=2), pytrace=False)
+    assert len(verdict["accepted"]) == len(allowed) == 10, verdict
+    return piano, receipt
+
+
+def _without_checked_keyboard_group(groups, receipt, scroll_y):
+    # PSWB observes page-space sibling boxes, BTK observes viewport-space selector boxes.
+    # Replace only the single fully identified sibling group, never findings by label.
+    expected = sorted((b["x"], b["y"] + scroll_y, b["width"], b["height"], False)
+                      for b in receipt["final_boxes"])
+    matched = [i for i, group in enumerate(groups)
+               if sorted(tuple(box) for _, box in group) == expected]
+    assert len(matched) == 1, "keyboard group must match exactly one observed sibling group"
+    return [group for i, group in enumerate(groups) if i != matched[0]]
+
+
+@pytest.mark.parametrize("width", (320, 1280))
+@pytest.mark.parametrize("theme", ("github-like", "terminal"))
+def test_music_keyboard_required_regions_and_pointer_targets(site, browser, width, theme):
+    from scripts.publish_composition import OCTAVE
+
+    with browser.new_context(viewport={"width": width, "height": 848}, base_url=site[1]) as context:
+        page = context.new_page()
+        page.goto("/tools/#listen")
+        page.wait_for_selector("#door[data-door_ready]")
+        menu = page.locator('.ui-chrome [data-menu="settings"]')
+        if not menu.evaluate("d => d.open"):
+            menu.locator("> summary").click()
+        page.select_option(".ui-chrome [data-ui-theme-switch]", theme)
+        menu.locator("> summary").click()
+        expect(page.locator("body")).to_have_attribute("data-ui-theme", theme)
+        piano, receipt = _music_keyboard_checkpoint(page)
+        # Real pointer actions must go to the intended key, exactly once.
+        piano.evaluate("""el => { window.keyboardHits = []; el.addEventListener('click', e =>
+            window.keyboardHits.push(e.target.closest('button')?.dataset.note), true); }""")
+        for note, box in zip(OCTAVE, receipt["final_boxes"]):
+            selector = box["selector"]
+            region = receipt.get("hit_regions", {}).get(selector, [0, 0, 1, 1])
+            x, y, w, h = region
+            page.locator(selector).click(position={"x": int(box["width"] * (x + w / 2)),
+                                                  "y": int(box["height"] * (y + h / 2))})
+        assert page.evaluate("window.keyboardHits") == OCTAVE
+
+
 def test_every_tools_card_names_its_panel_and_nothing_lies_on_anything(site, browser):
     """🧰 Each card opened at 360 and 1280 px: 🏷 its panel's title and heading are the card's one name (PySaiyanWeBoo name_overlay)
-    and 💥 no two parts of the panel lie on each other (PSWB overlay_frame → BrowserTestKit overlay_collisions; a framed panel is read in its frame).
+    and 💥 no forbidden overlaps (PSWB overlay_frame → BTK overlay_collisions; the keyboard uses BTK's declared hit regions and pairs).
     Frames, marked, go to test-results/overlay/tools-panels-<UTC>.gif."""
     import pysaiyanweboo as ui
     from btklib.element_overlay import overlay_collisions
@@ -1115,9 +1388,26 @@ def test_every_tools_card_names_its_panel_and_nothing_lies_on_anything(site, bro
             title = page.title()
             inner = frame.content() if frame else panel.inner_html()
             said += [f"{width}px {card['title']} {line}" for line in ui.name_overlay(card["title"], f"<title>{escape(title)}</title>{inner}")]
-            bumped, marks = overlay_collisions(ui.overlay_frame(frame or page)["groups"])
+            surface = frame or page
+            if card["id"] != "chat":
+                expect(page.locator("#tools-chat-sheet")).to_be_hidden()
+            if card["id"] == "listen":
+                previous_scroll = surface.evaluate("scrollY")
+                _, receipt = _music_keyboard_checkpoint(surface)
+                groups = _without_checked_keyboard_group(ui.overlay_frame(surface)["groups"], receipt, surface.evaluate("scrollY"))
+                surface.evaluate("top => scrollTo({top, behavior: 'instant'})", previous_scroll)
+            else:
+                groups = ui.overlay_frame(surface)["groups"]
+            bumped, marks = overlay_collisions(groups)
             said += [f"{width}px {card['title']} {line}" for line in bumped]
             frames.append((page.screenshot(), f"{width}px {card['title']} · {'✅' if not bumped else '💥 ' + str(len(bumped))}", not bumped))
+            if card["id"] == "chat":
+                # The shared chat intentionally remains open on hash navigation.
+                # Finish this card's interaction before observing unrelated controls.
+                sheet = page.locator("#tools-chat-sheet")
+                expect(sheet).to_be_visible()
+                sheet.locator(".ui-sheet-close").click()
+                expect(sheet).to_be_hidden()
         context.close()
     encoder = browser.new_page()
     encoder.set_content(ui.gif_recorder_document())
@@ -1147,6 +1437,16 @@ def test_cards_and_controls_use_the_pinned_shared_ui(page):
     page.set_viewport_size({"width": 390, "height": 844})
     for selector in ("#project-search-input", "#projects-render-root .project-copy"):
         assert page.locator(selector).first.bounding_box()["height"] >= 44, selector
+
+
+def test_music_workshop_uses_shared_hints_and_keeps_its_examples(page):
+    page.goto("/tools/#listen")
+    lyrics = page.locator("#song-lyrics")
+    expect(lyrics).to_have_attribute("placeholder", "歌詞")
+    expect(lyrics).to_have_value("")
+    expect(page.locator("[data-track-text]").last).to_have_attribute("placeholder", "例：C4♩ null♩")
+    expect(page.locator("#song-order")).to_have_value("Aメロ サビ サビ")
+    expect(page.locator("[data-music-editor] a").first).to_have_attribute("title", re.compile("tonejs-instruments"))
 
 
 def test_a_colour_theme_recolours_every_display_mode_and_is_remembered(page, site):

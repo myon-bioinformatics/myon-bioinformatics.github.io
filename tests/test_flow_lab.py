@@ -1,4 +1,4 @@
-"""🌊 flow_lab.py（流れの実験室の 🐍）を CPython で: FFSS の moniac_engine と DRAgoWing の graph_figure の隣で、ページと同じ呼び方。
+"""🌊 flow_lab.py（4次元ポケットの流体・循環専門部品）を CPython で: FFSS の moniac_engine と DRAgoWing の graph_figure の隣で、ページと同じ呼び方。
 
 🏛️ 実験台も 🧠 概念も同じ槽と管: 総量は ⚖️ ±0、🎛 つまみで変えても、2D / 3D でも同じ。CI は .test-deps/flow/ に checkout する。
 """
@@ -36,7 +36,7 @@ def presets():
     import pysaiyanweboo as ui
     sys.path.insert(0, str(ROOT / "scripts"))
     import project_pages as pages
-    page = pages.render_flow(ui)["tools/#flow"].decode()
+    page = pages.render_flow(ui)["tools/#simulation"].decode()
     config = page.partition('<script type="application/json" data-pylab-config>')[2].partition("</script>")[0]
     return json.loads(config)
 
@@ -45,6 +45,82 @@ def tries(seed, n=3):
     """試す値は A×10^-N（A・N は乱数）。"""
     rng = random.Random(seed)
     return [round(rng.uniform(1, 9.9), 2) * 10 ** -rng.randint(-1, 1) for _ in range(n)]
+
+
+BANK_TTL = """
+@prefix f: <urn:ffss:field:> .
+@prefix t: <urn:ffss:tank:> .
+@prefix l: <urn:ffss:link:> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+<urn:ffss:spec> f:dt 1 ; f:title "銀行" ; f:unit "円" .
+t:central f:volume 12 ; rdfs:label "Central bank"@en, "中央銀行"@ja .
+t:a f:volume 0 ; rdfs:label "メガバンクA" .
+t:b f:volume 0 ; rdfs:label "メガバンクB" .
+t:c f:volume 0 ; rdfs:label "メガバンクC" .
+l:1 f:law "pump" ; f:src t:central ; f:dst t:a ; f:rate 2 .
+l:2 f:law "pump" ; f:src t:central ; f:dst t:b ; f:rate 0 .
+l:3 f:law "pump" ; f:src t:b ; f:dst t:c ; f:rate 3 .
+"""
+BANK_LABELS = ["中央銀行", "メガバンクA", "メガバンクB", "メガバンクC"]
+
+
+def node_trace(view):
+    return next(trace for trace in view["figures"][0]["data"] if "ids" in trace)
+
+
+def edge_colors(view):
+    return {i: trace["line"]["color"]
+            for trace in view["figures"][0]["data"] if trace["mode"] == "lines"
+            for i in trace["meta"]["edge_indices"]}
+
+
+def test_declared_bank_labels_and_actual_flow_are_independent(lab):
+    initial = json.loads(lab.load(BANK_TTL))
+    assert node_trace(initial)["ids"] == ["central", "a", "b", "c"]
+    assert node_trace(initial)["text"] == BANK_LABELS
+    assert [row[1] for row in initial["items"]] == BANK_LABELS
+    assert edge_colors(initial) == {0: "#64748b", 1: "#64748b", 2: "#64748b"}
+    moved = json.loads(lab.tick())
+    assert node_trace(moved)["customdata"] == [10, 2, 0, 0]
+    assert edge_colors(moved) == {0: "#2f81f7", 1: "#64748b", 2: "#64748b"}
+    assert moved["status"].endswith("⚖️ ±0")
+    # Even the declared rate 3 cannot flow from the empty source.
+    assert "中央銀行→メガバンクA" in moved["knobs"][0]["label"]
+    deep = json.loads(lab.view(3, "a"))
+    assert node_trace(deep)["ids"] == node_trace(initial)["ids"]
+    assert edge_colors(deep) == edge_colors(moved)
+    assert "メガバンクA · a" in deep["details"]
+    assert "メガバンクB" in deep["text"]
+    assert edge_colors(json.loads(lab.reset())) == edge_colors(initial)
+    # Equal display names must not collapse two distinct tanks.
+    same = json.loads(lab.load(BANK_TTL.replace("メガバンクB", "メガバンクA")))
+    assert node_trace(same)["ids"] == node_trace(initial)["ids"]
+    assert node_trace(same)["text"].count("メガバンクA") == 2
+    lab.view(2)
+    # Change the declared tank IRIs, including all known link references,
+    # without changing their labels, order, rates or initial quantities.
+    # This is a domain-specific fixture, not a generic mutation engine.
+    for renamed in (
+        {"central": "source_01"},
+        {"central": "source_01", "a": "bank_alpha", "b": "bank_beta", "c": "bank_gamma"},
+    ):
+        text = BANK_TTL
+        for old, new in renamed.items():
+            text = re.sub(r"\bt:" + re.escape(old) + r"\b", "t:" + new, text)
+        assert text != BANK_TTL
+        renamed_start = json.loads(lab.load(text))
+        expected_ids = [renamed.get(name, name) for name in node_trace(initial)["ids"]]
+        assert node_trace(renamed_start)["ids"] == expected_ids
+        assert node_trace(renamed_start)["text"] == BANK_LABELS
+        assert node_trace(renamed_start)["customdata"] == node_trace(initial)["customdata"]
+        assert edge_colors(renamed_start) == edge_colors(initial)
+        renamed_step = json.loads(lab.tick())
+        assert node_trace(renamed_step)["customdata"] == node_trace(moved)["customdata"]
+        assert edge_colors(renamed_step) == edge_colors(moved)
+        assert renamed_step["status"] == moved["status"]
+        assert [row[1] for row in renamed_step["items"]] == BANK_LABELS
+        chosen = expected_ids[1]
+        assert f"メガバンクA · {chosen}" in json.loads(lab.view(2, chosen))["details"]
 
 
 def test_the_bench_keeps_every_drop(lab):
@@ -57,7 +133,7 @@ def test_the_bench_keeps_every_drop(lab):
     for _ in range(3):
         view = json.loads(lab.tick())
     assert "⏱ 3 " in view["status"] and "Σ 100 L" in view["status"]
-    assert view["figures"][0]["data"][1]["customdata"] == [85.0, 11.0, 4.0]   # 🚰 出口はステップの初めの観察槽から（FFSS のポンプ）
+    assert node_trace(view)["customdata"] == [85.0, 11.0, 4.0]   # 🚰 出口はステップの初めの観察槽から（FFSS のポンプ）
     for rate in tries(1):                                                           # 🎛 流しながら変えても ⚖️ ±0
         view = json.loads(lab.retune(view["knobs"][1]["index"], rate))
         view = json.loads(lab.tick(5))
@@ -79,12 +155,12 @@ def test_concepts_diffuse_in_2d_and_3d(lab):
         assert view["status"].endswith("⚖️ ±0")
     assert json.loads(lab.load(view["text"]))["knobs"][0]["value"] == tau           # 📜 書き出した TTL を読み直しても同じ
     view = json.loads(lab.load(concepts["text"]))
-    flat = view["figures"][0]["data"][1]
-    deep = json.loads(lab.view(3))["figures"][0]["data"][1]
+    flat = node_trace(view)
+    deep = node_trace(json.loads(lab.view(3)))
     assert flat["type"] == "scatter" and deep["type"] == "scatter3d"
     view = json.loads(lab.tick(30))
-    assert json.loads(lab.view())["figures"][0]["data"][1]["type"] == "scatter3d"        # 👀 3D のまま
-    values = view["figures"][0]["data"][1]["customdata"]
+    assert node_trace(json.loads(lab.view()))["type"] == "scatter3d"        # 👀 3D のまま
+    values = node_trace(view)["customdata"]
     assert abs(sum(values) - 1) < 1e-12 and max(values) - min(values) < 0.05 and view["status"].endswith("⚖️ ±0")
     assert json.loads(lab.pick(7)) == json.loads(lab.pick(7))
     assert "📌 label = あめ" in json.loads(lab.view(2, "urn:example:雨"))["details"]
@@ -103,7 +179,7 @@ def test_onto_turtle_as_it_is(lab):
     assert "12.5^^<http://www.w3.org/2001/XMLSchema#decimal>" in details
     view = json.loads(lab.tick(40))
     assert view["status"].endswith("⚖️ ±0")
-    assert view["figures"][0]["data"][1]["customdata"][2] > 3.9
+    assert node_trace(view)["customdata"][2] > 3.9
 
 
 def test_onto_exchange_roundtrip(lab, monkeypatch, tmp_path):
@@ -199,7 +275,7 @@ def test_onto_epsilon_moves_inside_its_range(lab):
         assert view["status"].endswith("⚖️ ±0")
         lab.reset()  # Each steady-flow comparison needs a supply tank that has not run dry.
         view = json.loads(lab.tick(3))
-        relay = view["figures"][0]["data"][1]["customdata"][1]
+        relay = node_trace(view)["customdata"][1]
         assert abs(relay - 5 * eps) <= 1e-13 + 5e-6 * eps, (eps, relay)                 # ⏳ 滞留 = 流量 × τ
         assert view["status"].endswith("⚖️ ±0") and "Σ 100 L" in view["status"] and view["knobs"][-1]["value"] == eps
     for outside in (0, 0.5, -1e-3):
@@ -221,11 +297,11 @@ def test_any_variable_is_a_symbol_the_coefficients_share(lab):
         "link:右 f:law \"pump\" ; f:src tank:源 ; f:dst tank:右槽 ; f:rate ex:x .\n"))
     assert view["knobs"] == [{"index": 0, "label": "左 rate = x [1, 8]", "value": 2, "min": 1, "max": 8},
                              {"index": 1, "label": "右 rate = x [1, 8]", "value": 2, "min": 1, "max": 8}]
-    assert json.loads(lab.tick(3))["figures"][0]["data"][1]["customdata"] == [88.0, 6.0, 6.0]
+    assert node_trace(json.loads(lab.tick(3)))["customdata"] == [88.0, 6.0, 6.0]
     view = json.loads(lab.retune(view["knobs"][1]["index"], 4.5))                     # 右を動かしても x: 名指している 2 本とも
     assert [k["value"] for k in view["knobs"]] == [4.5, 4.5]
     view = json.loads(lab.tick(2))
-    assert view["figures"][0]["data"][1]["customdata"] == [70.0, 15.0, 15.0] and view["status"].endswith("⚖️ ±0")
+    assert node_trace(view)["customdata"] == [70.0, 15.0, 15.0] and view["status"].endswith("⚖️ ±0")
     for outside in (0.5, 9):
         with pytest.raises(ValueError, match=r"値域 \[1, 8\] の外"):
             lab.retune(view["knobs"][0]["index"], outside)
@@ -375,7 +451,7 @@ def test_lab_in_chromium_with_pyodide_and_a_gif(tmp_path):
     if REGISTRY.is_file():
         recorded.append({"label": "🎚 ONTO ε の弁", "ttl": REGISTRY.read_text(encoding="utf-8") + pages.FLOW_EPSILON})
     (site / pages.FLOW / "receipt.json").write_text(json.dumps({"schema": "flow-lab/4", "python": sorted(python), "presets": recorded}), encoding="utf-8")
-    (site / "tools/flow.html").write_bytes(pages.render_flow(ui, site)["tools/#flow"])
+    (site / "tools/flow.html").write_bytes(pages.render_flow(ui, site)["tools/#simulation"])
     wave_sources, _wave_commits = pages.wave_python_sources(DEPS[1])
     (site / pages.FLOW / "wave-python.json").write_text(json.dumps(wave_sources, ensure_ascii=False), encoding="utf-8")
     (site / "tools/wave-test.html").write_text(ui.component_document(
@@ -458,7 +534,7 @@ def test_lab_in_chromium_with_pyodide_and_a_gif(tmp_path):
             page.click("[data-pylab-stimulate]")
             assert "Σ 101 L" in status(), status()
             page.click("[data-pylab-dims]")
-            page.wait_for_function('() => document.querySelector("[data-pylab-figures]").firstChild?.data?.[1]?.type === "scatter3d"')
+            page.wait_for_function('() => document.querySelector("[data-pylab-figures]").firstChild?.data?.find(t => t.ids)?.type === "scatter3d"')
             shot("⚡ 観察槽 · 🧊 3D · " + status())
             page.select_option("[data-pylab-preset]", label="🧠 概念")
             page.wait_for_function('() => document.querySelector("[data-pylab-status]").textContent.includes("5 槽")')
@@ -468,7 +544,7 @@ def test_lab_in_chromium_with_pyodide_and_a_gif(tmp_path):
             assert status().endswith("⚖️ ±0") and page.locator("[data-pylab-run]").text_content() == "▶️ 開始", status()
             shot("🧠 ▶️ · " + status())
             page.click("[data-pylab-dims]")
-            page.wait_for_function('() => document.querySelector("[data-pylab-figures]").firstChild?.data?.[1]?.type === "scatter"')
+            page.wait_for_function('() => document.querySelector("[data-pylab-figures]").firstChild?.data?.find(t => t.ids)?.type === "scatter"')
             shot("🧠 🗺 2D · " + status())
             ttl = FIXTURE.read_text(encoding="utf-8") + '\nex:related f:direction "forward" ; f:tau 2 .'
             page.locator("details").filter(has=page.locator("[data-pylab-text]")).locator("summary").click()
@@ -511,7 +587,7 @@ def test_lab_in_chromium_with_pyodide_and_a_gif(tmp_path):
                 assert status().startswith("⏱ 2 ") and status().endswith("⚖️ ±0")
                 shot("🎚 ε 0.001 · " + status())
             page.click("[data-pylab-dims]")
-            page.wait_for_function('() => document.querySelector("[data-pylab-figures]").firstChild?.data?.[1]?.type === "scatter3d"')
+            page.wait_for_function('() => document.querySelector("[data-pylab-figures]").firstChild?.data?.find(t => t.ids)?.type === "scatter3d"')
             # The browser's page lifecycle loses the Python state. Returning needs an explicit new experiment.
             page.evaluate('dispatchEvent(new PageTransitionEvent("pagehide", {persisted: true}))')
             page.evaluate('dispatchEvent(new PageTransitionEvent("pageshow", {persisted: true}))')
@@ -522,9 +598,169 @@ def test_lab_in_chromium_with_pyodide_and_a_gif(tmp_path):
             page.click("[data-pylab-load]")
             page.wait_for_selector("[data-ui-pylab][data-pylab-ready]", state="attached", timeout=180_000)
             assert status().startswith("⏱ 0 ") and page.locator("[data-pylab-dims]").get_attribute("aria-pressed") == "false"
-            assert page.evaluate('document.querySelector("[data-pylab-figures]").firstChild.data[1].type') == "scatter"
+            assert page.evaluate('document.querySelector("[data-pylab-figures]").firstChild.data.find(t => t.ids).type') == "scatter"
             page.click("[data-pylab-step]")
             assert status().startswith("⏱ 1 ") and status().endswith("⚖️ ±0")
+            # Reuse the same real Worker and browser; no additional launch.
+            editor = page.locator("[data-pylab-text]")
+            if not editor.is_visible():
+                page.locator("details").filter(has=editor).locator("summary").click()
+            editor.fill(BANK_TTL)
+            apply.click()
+            sync_api.expect(notice).to_contain_text("⏱ 0 · 4 槽")
+            plot = page.locator("[data-pylab-figures] > div").first
+            text_selector = "[data-pylab-figures] > div:first-child .scatterlayer .textpoint text"
+            labels = page.locator(text_selector)
+            sync_api.expect(labels).to_have_text(BANK_LABELS)
+            page.click("[data-pylab-step]")
+            assert status().startswith("⏱ 1 ") and status().endswith("⚖️ ±0")
+            assert plot.evaluate("e => e.data.filter(t => t.mode === 'lines').map(t => t.line.color)") == [
+                "#2f81f7", "#64748b"]
+            # BTK checks the actual SVG label geometry, independently of the
+            # Plotly data and the semantic assertions above.
+            from btklib.platform_adapter import layout_checkpoint, evaluate_layout_checkpoint
+            selectors = [f"[data-pylab-figures] > div:first-child .scatterlayer .textpoint:nth-of-type({i}) text"
+                         for i in range(1, len(BANK_LABELS) + 1)]
+            # Do not lose the wide-screen evidence when the narrow layout fails.
+            # The existing browser artifact upload preserves the complete receipts.
+            evidence = ROOT / "test-results" / "flow" / "bank-label-layout.json"
+            evidence.parent.mkdir(parents=True, exist_ok=True)
+            report = {"complete": False, "cases": []}
+
+            def record(width, phase):
+                receipt = layout_checkpoint(page, selectors, targets=[], duration_ms=100)
+                result = evaluate_layout_checkpoint(receipt)
+                report["cases"].append({"width": width, "phase": phase,
+                                        "receipt": receipt, "result": result})
+                evidence.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+                return receipt, result
+
+            checks = []
+            for width in (1280, 320):
+                page.set_viewport_size({"width": width, "height": 960})
+                plot.scroll_into_view_if_needed()
+                sync_api.expect(labels).to_have_text(BANK_LABELS)
+                # Plotly's responsive resize is asynchronous. Use the same
+                # renderer-ready condition as PSWB's pylab regression (#425).
+                # Do not classify the resize transition as a settled layout.
+                ready = True
+                try:
+                    page.wait_for_function("""selector => {
+                        const el = document.querySelector(selector);
+                        const svgs = el?.querySelectorAll('svg.main-svg');
+                        return svgs?.length > 0 && [...svgs].every(svg =>
+                            Math.abs(svg.getBoundingClientRect().width -
+                                     el.getBoundingClientRect().width) <= 2);
+                    }""", arg="[data-pylab-figures] > div:first-child", timeout=10_000)
+                except sync_api.TimeoutError:
+                    ready = False
+                # Even on a readiness timeout, preserve the actual geometry.
+                plot.scroll_into_view_if_needed()
+                receipt, result = record(width, "baseline")
+                report["cases"][-1]["renderer_ready"] = ready
+                evidence.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+                checks.append((width, "baseline", ready and result["ok"]))
+                if width != 1280 or not (ready and result["ok"]):
+                    continue
+                # One actual SVG fault, independent of the simulation data.
+                # Require both specific BTK witnesses, not just any failure.
+                label = labels.first
+                original = label.get_attribute("x")
+                owner_style = label.evaluate('e => e.ownerSVGElement.getAttribute("style")')
+                data = plot.evaluate("e => e.data")
+                try:
+                    label.evaluate('e => {e.ownerSVGElement.style.overflow="hidden";e.setAttribute("x","-10000")}')
+                    broken, failure = record(width, "clipped-outside")
+                    checks.append((width, "clipped-outside", broken["complete"] and not failure["ok"]
+                                   and {"outside:" + selectors[0], "clipped:" + selectors[0]}
+                                   <= set(broken["failed"])))
+                finally:
+                    label.evaluate('(e, a) => {const svg=e.ownerSVGElement;'
+                                   'a[0] === null ? e.removeAttribute("x") : e.setAttribute("x", a[0]);'
+                                   'a[1] === null ? svg.removeAttribute("style") : svg.setAttribute("style", a[1])}',
+                                   [original, owner_style])
+                _, restored = record(width, "restored")
+                checks.append((width, "restored", restored["ok"]))
+                checks.append((width, "data-preserved", plot.evaluate("e => e.data") == data))
+            report["complete"] = len(checks) == 5
+            report["checks"] = checks
+            evidence.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+            assert report["complete"] and all(ok for _, _, ok in checks), checks
+
+            # Find the real Plotly paint surface before declaring an opaque
+            # background to BTK. A CSS ancestor is not necessarily the surface
+            # underneath text: Plotly may paint a rect in a separate SVG.
+            long_labels = ["中央銀行決済センターA01", "メガバンク支店・資金管理B12",
+                           "メガバンク共同清算部C23", "メガバンク振替ネットD34"]
+            bank_ids = plot.evaluate("e => e.data.find(t => t.ids).ids")
+            long_ttl = BANK_TTL
+            for short, long in zip(BANK_LABELS, long_labels, strict=True):
+                token = f'"{short}"'
+                assert long_ttl.count(token) == 1
+                long_ttl = long_ttl.replace(token, f'"{long}"')
+            paint_evidence = evidence.with_name("bank-label-paint-surfaces.json")
+            paint_cases = []
+            for scheme in ("light", "dark"):
+                page.emulate_media(color_scheme=scheme)
+                # Redraw in the selected theme rather than sampling the previous Plotly render.
+                if scheme == "dark":
+                    editor.fill(BANK_TTL)
+                    apply.click()
+                    sync_api.expect(labels).to_have_text(BANK_LABELS)
+                editor.fill(long_ttl)
+                apply.click()
+                sync_api.expect(labels).to_have_text(long_labels)
+                assert plot.evaluate("e => e.data.find(t => t.ids).ids") == bank_ids
+                for width in (320, 1280):
+                    page.set_viewport_size({"width": width, "height": 960})
+                    plot.scroll_into_view_if_needed()
+                    page.evaluate("() => document.fonts.ready.then(() => true)")
+                    page.wait_for_function("""selector => {
+                        const el = document.querySelector(selector);
+                        const svgs = el?.querySelectorAll('svg.main-svg');
+                        return svgs?.length > 0 && [...svgs].every(svg =>
+                            Math.abs(svg.getBoundingClientRect().width -
+                                     el.getBoundingClientRect().width) <= 2);
+                    }""", arg="[data-pylab-figures] > div:first-child", timeout=10_000)
+                    sync_api.expect(labels).to_have_text(long_labels)
+                    surface = plot.evaluate("""el => {
+                        const paint = node => {
+                            const s = getComputedStyle(node);
+                            return {name: node.localName, id: node.id,
+                                class: node.getAttribute('class'),
+                                background: s.backgroundColor, backgroundImage: s.backgroundImage,
+                                fill: s.fill, fillOpacity: s.fillOpacity, opacity: s.opacity,
+                                box: node.getBoundingClientRect().toJSON()};
+                        };
+                        const ancestors = [];
+                        for (let n = el; n; n = n.parentElement) ancestors.push(paint(n));
+                        const layers = [...el.querySelectorAll('svg.main-svg')].map(svg => ({
+                            ...paint(svg), rects: [...svg.querySelectorAll('rect.bg')].map(paint)
+                        }));
+                        const labels = [...el.querySelectorAll('.scatterlayer .textpoint text')].map(n => ({
+                            ...paint(n), value: n.textContent, owner: n.ownerSVGElement.getAttribute('class'),
+                            font: getComputedStyle(n).fontSize,
+                            matrix: ((m) => m ? [m.a, m.b, m.c, m.d, m.e, m.f] : null)(n.getScreenCTM())
+                        }));
+                        const panel = el.closest('[data-ui-pylab]');
+                        return {theme: document.body.dataset.uiTheme,
+                            panelBackground: panel && getComputedStyle(panel).backgroundColor,
+                            scheme: getComputedStyle(el).colorScheme,
+                            darkMedia: matchMedia('(prefers-color-scheme: dark)').matches,
+                            ancestors, layers, labels};
+                    }""")
+                    paint_cases.append({"width": width, "scheme": scheme, "ids": bank_ids,
+                                        "rendered": surface})
+                    paint_evidence.write_text(json.dumps(paint_cases, ensure_ascii=False, indent=2) + "\n",
+                                              encoding="utf-8")
+            assert len(paint_cases) == 4
+            for width in (320, 1280):
+                light, dark = (case["rendered"] for case in paint_cases if case["width"] == width)
+                assert all(case["theme"] == "auto" for case in (light, dark))
+                assert light["darkMedia"] is False and dark["darkMedia"] is True
+                assert light["panelBackground"] and dark["panelBackground"]
+                assert light["panelBackground"] != dark["panelBackground"]
+            page.emulate_media(color_scheme=None)
             assert errors == [], errors
             recorder = browser.new_page()
             recorder.set_content(ui.gif_recorder_document())
@@ -588,7 +824,7 @@ def test_every_case_lies_on_one_frame_and_nothing_lies_on_anything(tmp_path):
     (site / "tools").mkdir(parents=True)
     (site / pages.FLOW).mkdir(parents=True)
     (site / pages.FLOW / "receipt.json").write_text(json.dumps({"schema": "flow-lab/4", "python": ["flow_lab.py"], "presets": recorded}), encoding="utf-8")
-    (site / "tools/flow.html").write_text(pages.render_flow(ui, site)["tools/#flow"].decode().replace(
+    (site / "tools/flow.html").write_text(pages.render_flow(ui, site)["tools/#simulation"].decode().replace(
         pages.FLOW_RENDERER, "./layout-renderer.mjs"), encoding="utf-8")
     (site / "tools/layout-renderer.mjs").write_text(
         "export function renderFigure(el, figure) { el.data = figure.data; }\n", encoding="utf-8")

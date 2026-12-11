@@ -29,7 +29,7 @@ _site_url = _services['portfolio']['pages']['url']
 # returns its document, or ``{path: content}``: its one #panel and the files it brings (hash-locked); a maker that takes ``output``
 # is made when the site is built, from what ``record``, the function run at deploy time (``--record``), put there.
 # One card is one tool: its folder, its #panel, 🚪, 🏠 and README's table follow from it. A card may hold more tools (``with``: each as a
-# card is written, a #panel of its own): the shelf shows one card, and its links open them (``_card``, ``portal_tools``).
+# card is written, a #panel of its own): the shelf opens the first view; the shared view group switches its members (``_card``, ``portal_tools``).
 # 💾 ``saves`` is what a tool also leaves as a file, rows of the header's 💾 while it shows (project_pages.py SAVES: txt, docx, csv, xlsx). ``words`` are the names in 🌐's other languages. ``from`` names the repositories a card is built from (🧩, plain
 # text; 🚀 Projects links them): the card is a tool made of their parts, not those projects. Everything is escaped.
 # ``tap``: what the card's 🎥 sample taps first on its pages (project_pages.py ``record_samples(taps=…)``).
@@ -45,9 +45,9 @@ _named = {label.partition(' ')[2] for label in _places.values()}
 _english = {tool['label']: tool['label_en'] for spec in _world['EXAMPLES'].values()      # 🌐 a place the catalogue has no words for reads by
             for tool in (spec.get('tools') or {}).values() if tool.get('label_en')}        # the name its own world gives it (label_en)
 PORTAL = [
- {'title': '📝 文書整形', 'id': 'documents',       # 🗂 one card for what shapes a document: each tool below is a #panel of its own
-  'text': 'Markdown を打って Word・PowerPoint・Excel に。HTML から本文を取り出し、形式を検査。',
-  'words': {'文書整形': ['Document tools', 'Outils de documents', 'Herramientas de documentos', 'Ferramentas de documentos', 'أدوات المستندات', '文档工具', 'Инструменты для документов', 'Alat dokumen', 'Dokumentwerkzeuge', 'Zana za hati']},
+ {'title': '📝 文書生成工房', 'id': 'documents',       # 🗂 one entrance; the shared tabs switch document operations
+  'text': '',
+  'words': {'文書生成工房': ['Document tools', 'Outils de documents', 'Herramientas de documentos', 'Ferramentas de documentos', 'أدوات المستندات', '文档工具', 'Инструменты для документов', 'Alat dokumen', 'Dokumentwerkzeuge', 'Zana za hati']},
   'with': [
    {'title': '📝 リッチMarkdown', 'id': 'rich-markdown',      # 💾 its own rows (Markdown・Word・PowerPoint・Excel): tools/rich_markdown.py
     'text': '文章・表・図・数式を Markdown で打って表示。💾 Word・PowerPoint・Excel、📂 Word も開く。',
@@ -99,10 +99,10 @@ PORTAL = [
   'text': '手持ちの画像を並べて GIF に。端末の中で完結し、画像はどこにも送らず保存もしない。',
   'words': {'GIF工房': ['GIF studio', 'Atelier GIF', 'Taller GIF', 'Oficina GIF', 'استوديو GIF', 'GIF 工坊', 'Студия GIF', 'Studio GIF', 'GIF-Werkstatt', 'Studio ya GIF']},
   'from': ('PySaiyanWeBoo',), 'make': 'gif_panel'},
- {'title': '🌊 流れの実験室', 'id': 'flow',
-  'text': '📜 TTL の槽と管を 🐍 FFSS が流す実験台（💧🪙💴🍜🧠・2D / 3D）。実験デモは FFSS の README へ。',
-  'words': {'流れの実験室': ['Flow lab', 'Labo des flux', 'Laboratorio de flujos', 'Laboratório de fluxos', 'مختبر التدفق', '流动实验室', 'Лаборатория потоков', 'Lab aliran', 'Strömungslabor', 'Maabara ya mtiririko']},
-  'from': ('FluidFullSpeedSimulation', 'DRAgoWing'), 'make': 'render_flow', 'record': 'record_flow'},
+ {'title': '🪄 4次元ポケットシミュレーション', 'id': 'simulation',
+  'text': '分野横断の実験台。現在は水・金・通貨・そうめん・概念の循環を2D / 3Dで操作。',
+  'words': {'4次元ポケットシミュレーション': ['4D Pocket Simulation', 'Simulation de poche 4D', 'Simulación de bolsillo 4D', 'Simulação de bolso 4D', 'محاكاة الجيب رباعية الأبعاد', '四次元口袋模拟', 'Карманная симуляция 4D', 'Simulasi Saku 4D', '4D-Taschensimulation', 'Uigaji wa Mfukoni wa 4D']},
+  'from': ('FluidFullSpeedSimulation', 'DRAgoWing', 'ONTO', 'PySaiyanWeBoo'), 'make': 'render_flow', 'record': 'record_flow'},
  {'title': '🧠 リポジトリ地図', 'id': 'repo-map',
   'text': 'どのリポジトリがどのファイルを写して使うか。vendor.lock.json と Aoi の subtree から公開ごとに描き直す。',
   'words': {'リポジトリ地図': ['Repository map', 'Carte des dépôts', 'Mapa de repositorios', 'Mapa de repositórios', 'خريطة المستودعات', '仓库地图', 'Карта репозиториев', 'Peta repositori', 'Repository-Karte', 'Ramani ya hazina']},
@@ -118,11 +118,12 @@ PORTAL = [
 
 
 def _card(card: dict) -> dict:
-    """🔗 A card as the site reads it. Its links, unless it says: 開く → its own #panel (a card that makes one), then each tool it
-    holds (``with``) by that tool's name. Its ``words`` and ``from`` are its own and its tools' together, so 🌐 and 🧩 know them all."""
+    """🔗 A card as the site reads it: 開く → its own #panel or the first member of a view group.
+    Its ``words`` and ``from`` are its own and its tools' together, so 🌐 and the README know them all."""
     held = card.get('with', ())
     own = [('開く →', f"./tools/#{card['id']}")] if 'make' in card or 'build' in card else []
-    return {'links': own + [(f"{tool['title']} →", f"./tools/#{tool['id']}") for tool in held], **card,
+    entry = [('開く →', f"./tools/#{held[0]['id']}")] if held else []
+    return {'links': own or entry, **card,
             'words': {ja: row for part in (card, *held) for ja, row in part.get('words', {}).items()},
             'from': tuple(dict.fromkeys(name for part in (card, *held) for name in part.get('from', ())))}
 
@@ -152,8 +153,9 @@ def portal_card_html(card, samples=frozenset()) -> str:
         parts.append(h.tag('a', h.tag('img', attrs={'src': f'./media/pages/tools/{key}.gif', 'alt': f'🎥 {card["title"]}',
                          'loading': 'lazy', 'width': 240, 'height': 456}),
                          attrs={'class': 'project-sample', 'href': card['links'][0][1]}))
-    parts.append(h.tag('p', card['text']))
-    if 'from' in card:
+    if card['text']:
+        parts.append(h.tag('p', card['text']))
+    if 'from' in card and not card.get('with'):
         parts.append(h.tag('p', '🧩 出どころ: ' + ' · '.join(card['from']), attrs={'class': 'portal-from'}))
     if not shown or len(card['links']) > 1:
         parts += [h.tag('a', label, attrs={'href': href}) for label, href in card['links']]
@@ -509,7 +511,10 @@ def rows(ui) -> str:
                               'Режим отображения', 'Mode tampilan', 'Anzeigemodus', 'Hali ya kuonyesha']}})
 
 
-def document(root: Path | None = None, ui=None, samples=frozenset()) -> str:
+def document(root: Path | None = None, ui=None, samples=frozenset(), guide_demos=()) -> str:
+    import ascii_artist as aa
+    from pswlib import render_market as market
+
     root = Path(__file__).resolve().parents[1] if root is None else Path(root)
     if ui is None:
         import pysaiyanweboo as ui
@@ -522,10 +527,10 @@ def document(root: Path | None = None, ui=None, samples=frozenset()) -> str:
     script = ui.module_script('\n'.join((ui.js_source('collection.js'), SCRIPT)))
     views = views_html(profile, projects)
     sections = {'intro': intro_section_html(root), 'profile': profile_section_html(views['profile']),
-                'projects': projects_section_html(views['projects'], topic_buttons(projects)),
+                'projects': projects_section_html(views['projects'], topic_buttons(projects), guide_demo_gallery(ui, projects, guide_demos)),
                 'ai-highlights': highlights_section_html(views['highlights']), 'tools': tools_section_html(samples)}
     content = ''.join(sections[entry['id']] if kind == 'section' else documents_html(root, [entry]) for kind, entry in layout)
-    style = '\n' + palettes + '\n' + ui.tabs_css() + '\n' + _rich_markdown().fragment_css(content, ui) + '\n' + STYLE + '\n  '
+    style = '\n' + palettes + '\n' + ui.tabs_css() + '\n' + market.fragment_css(content, ascii_artist=aa) + '\n' + STYLE + '\n  '
     return ''.join((
         '<!doctype html>\n<html lang="en">\n',
         head_html(style),
@@ -586,7 +591,41 @@ def profile_section_html(view) -> str:
 '''
 
 
-def projects_section_html(view, topics) -> str:
+def guide_demo_gallery(ui, projects, demos) -> str:
+    """The existing PSWB tabs render one selected original demo in the Projects section.
+    The catalogue still owns the GitHub and Pages destinations. No extra page or route.
+    """
+    by_name = {p['name']: p for p in projects if p.get('pages')}
+    groups = {}
+    for row in demos:
+        if row['repository'] in by_name:
+            groups.setdefault(row['repository'], []).append(row)
+    if not groups:
+        return ''
+
+    def tabs(items, key):
+        if len(items) <= 1:
+            return items[0][1] if items else ''
+        if len(items) <= 8:
+            return ui.tabs_html(items, id=key)
+        batches = [(f'{start + 1}–{min(start + 8, len(items))}', tabs(items[start:start + 8], f'{key}-{start // 8}'))
+                   for start in range(0, len(items), 8)]
+        return ui.tabs_html(batches, id=key)
+
+    repos = []
+    for index, (name, rows) in enumerate(groups.items()):
+        items = []
+        for i, row in enumerate(rows, 1):
+            image = (f'<a class="guide-demo-image" href="{_a(by_name[name]["pages"])}">'
+                     f'<img loading="lazy" src="./{_a(row["file"])}" alt="{_a(row["label"])}"></a>'
+                     f'<p>{_e(row["label"])}</p><p class="ui-muted">{_e(name)} · {_e(row["revision"][:7])}</p>')
+            items.append((str(i), image))
+        repos.append((name, tabs(items, f'guide-demo-{index}')))
+    return ('<section id="guide-demos" aria-label="GIF デモ"><h3>🎞 GIF デモ</h3>'
+            + tabs(repos, 'guide-demo-repos') + '</section>')
+
+
+def projects_section_html(view, topics, guide_demos='') -> str:
     return f'''    <section id="projects" class="container">
       <h2>🚀 Projects</h2>
       <p class="section-sub">Each card is a public repository: the title opens GitHub, 🌐 Pages opens the live site when there is one, and 📄 opens a recorded example on this portfolio.</p>
@@ -603,6 +642,7 @@ def projects_section_html(view, topics) -> str:
       <div id="projects-count" class="projects-count" aria-live="polite"></div>
       <div id="projects-render-root"></div>
 {view}
+      {guide_demos}
       <p class="more">
         More on <a href="https://github.com/myon-bioinformatics" target="_blank" rel="noopener noreferrer">GitHub</a>
       </p>
@@ -1126,6 +1166,8 @@ body[data-view-mode="modern"] #projects .section-sub { color: var(--terminal-mut
 .project-topics { display: flex; flex-wrap: wrap; gap: .4rem; font-size: .75rem; }
 .project-sample { display: block; margin: .5rem 0; }
 .project-sample img { display: block; width: 100%; max-width: 240px; height: auto; border-radius: 8px; }
+.guide-demo-image { display: block; margin: .5rem 0; }
+.guide-demo-image img { display: block; max-width: 100%; height: auto; border-radius: 8px; }
 .project-card-actions { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: .5rem; margin-top: .75rem; }
 .project-copy { cursor: pointer; font-size: .8rem; }
 .project-copy.copied { background: var(--ui-accent); color: var(--ui-bg); }

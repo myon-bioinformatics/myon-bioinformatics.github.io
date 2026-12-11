@@ -49,7 +49,7 @@ wheels = [
 [[package]]
 name = "browsertestkit"
 version = "0.1.0"
-source = { git = "https://github.com/myon-bioinformatics/BrowserTestKit?branch=main#1af2a9bb099f07c71e02d6865feb8d7a40283198" }
+source = { git = "https://github.com/myon-bioinformatics/BrowserTestKit?branch=main#b0cd6cd90c91fd20b33d82d2cabc7defcfabb751" }
 
 [[package]]
 name = "certifi"
@@ -218,7 +218,7 @@ wheels = [
 [[package]]
 name = "md-market"
 version = "0.0.0"
-source = { git = "https://github.com/myon-bioinformatics/markdown?branch=main#50251463d6a61b0516c342878dd0a0740fc85b4b" }
+source = { git = "https://github.com/myon-bioinformatics/markdown?branch=main#8562c466a4eb051441b017720b1830663259ae1c" }
 
 [[package]]
 name = "myon-bioinformatics-github-io-tests"
@@ -633,7 +633,7 @@ wheels = [
 [[package]]
 name = "pysaiyanweboo"
 version = "0.1.0"
-source = { git = "https://github.com/myon-bioinformatics/PySaiyanWeBoo?branch=main#b00afe51331047a0b8cd2f37a051a0f4624753ba" }
+source = { git = "https://github.com/myon-bioinformatics/PySaiyanWeBoo?branch=main#80d585915629a105a1e18c20b0fad8f926e82bd9" }
 
 [[package]]
 name = "pytest"

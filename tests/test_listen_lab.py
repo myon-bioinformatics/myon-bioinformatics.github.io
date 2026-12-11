@@ -645,6 +645,14 @@ class ListenPanelTests(unittest.TestCase):
         self.assertEqual(lab.filter_text({"filter": "lowpass", "filter_cutoff_hz": 800.0}), "LPF（800 Hz）")
         self.assertEqual(lab.filter_text({"filter": "bandpass", "filter_cutoff_hz": 440.0}), "BPF（440 Hz）")
 
+    def test_piano_css_is_bundled(self):
+        self.assertIn(".listen-piano{", self.page)
+        self.assertIn(".listen-piano-white{", self.page)
+        self.assertIn(".listen-piano-black{", self.page)
+        self.assertIn("[data-note='D♭']{grid-column:2 / span 2}", self.page)
+        self.assertIn(".listen-cochlea{", self.page)
+        self.assertIn(".listen-xy{", self.page)
+
 
 if __name__ == "__main__":
     unittest.main()

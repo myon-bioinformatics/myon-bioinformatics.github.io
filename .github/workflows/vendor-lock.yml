@@ -57,3 +57,4 @@ jobs:
       after: uv run --locked --only-group pages python scripts/project_pages.py --refresh-lock
       # Placed bytes are checked by follow-main itself; then vendor-locked's PSWB asset hashes and the suite.
       check: uv run --locked python -m scripts.ci_checks verify-pswb-assets --with-suite
+      junit-report: true

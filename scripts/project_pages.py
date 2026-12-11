@@ -11,7 +11,8 @@ The 🧰 Tools cards (scripts/front_page.py ``PORTAL``) list the practical pages
 the 💬 cross-repo chat (scripts/chat.py, run by Pyodide in the page; its card's ``record`` indexes the other repositories at deploy
 time, ``--record``) and PySaiyanWeBoo's own tool documents (🧾 the JUnit reader, which shares a bounded summary with the chat), published with
 the portfolio's shortcut label and icons, and 🪐 the world (scripts/world.py: the village, 🏫 the school, 🗼 the parallel
-cities and the other areas in the screen's #worlds panel). Each repository's own Pages carry its 🧩 機能一覧 / 🔬 検証ガイド / 🎞 GIF デモ; nothing here copies them.
+cities and the other areas in the screen's #worlds panel). Repository guides retain their features and verification; the Portfolio
+publishes the registered public GIF demonstrations from pinned original guide specs, separately from CI evidence.
 
 🧰 Every tool, built here or in another repository, is a #panel of one screen, ``tools/index.html`` (``render_shell``): this
 site's own are made by the function each card names (``make``: ``card_parts``, hash-locked, keyed ``folder/#name``), the others'
@@ -40,7 +41,7 @@ import tempfile
 from pathlib import Path
 from types import ModuleType
 import posixpath
-from urllib.parse import urljoin, urlsplit, urlunsplit
+from urllib.parse import quote, urljoin, urlsplit, urlunsplit
 
 ROOT = Path(__file__).resolve().parents[1]
 ASSET_BASE = 'tools/vendor/pswb/'
@@ -210,25 +211,35 @@ def tools_words() -> dict[str, list[str]]:
     return {**opens, **{ja: row for card in _front_module().PORTAL for ja, row in card.get('words', {}).items()}}
 
 
-@functools.lru_cache(maxsize=None)
-def front_doors(samples: frozenset = frozenset()) -> tuple[dict, ...]:
+def front_doors(document: str | None = None, *, samples: frozenset = frozenset()) -> tuple[dict, ...]:
     """🚪 Every page one step from the front page, read from the front page itself (PySaiyanWeBoo's ``page_doors``): a link added to
     it (a card, a card's link, a project, a note) is a row of 🚪, named by the headings above it (🧰 Tools › 🪐 仮想・拡張エリア ›
     🗼 パラレル東京). Nothing is listed for 🚪 anywhere else."""
     import pysaiyanweboo as ui
-    return tuple(ui.page_doors(_front_module().document(ROOT, samples=samples)))
+    if document is None:
+        document = _front_module().document(ROOT, samples=samples)
+    return tuple(ui.page_doors(document))
 
 
-def tools_site(prefix: str = '../', tools: dict | None = None, *, home: bool = True, samples: frozenset = frozenset()) -> dict:
+def _front_snapshot(root: Path, samples: frozenset, guide_demos=()):
+    """Render the front once per build and extract navigation from those exact bytes."""
+    document = _front_module().document(root, samples=samples, guide_demos=guide_demos)
+    return document, front_doors(document)
+
+
+def tools_site(prefix: str = '../', tools: dict | None = None, *, home: bool = True, samples: frozenset = frozenset(),
+               doors: tuple[dict, ...] | None = None) -> dict:
     """🧰 What this site says of itself to PySaiyanWeBoo's ``add_site_chrome`` (its ``site``), for a page ``prefix`` below the root:
     🏠 back to the cards (``home=False``: the front page itself), ``tools``, the emoji the page adds (``{'🔗': {'label': …, 'links': […]}}``),
     the cards' titles after what the page says of itself on the board, the cards' names in 🌐's languages (``tools_words``), 🚪 every
     page one step from the front page (``front_doors``, with ``samples``, what was recorded for it) and, after the pull-down, 🐦 the X
     account. ☰ is each page's own."""
+    if doors is None:
+        doors = front_doors(samples=frozenset(samples))
     return {'home': prefix + 'index.html#tools' if home else False, 'tools': tools or {},
             'items': [{'text': card['title']} for card in _front_module().PORTAL], 'words': tools_words(),
             'door': [{'emoji': '🏠', 'label': 'Tools', 'href': prefix + 'index.html#tools'},         # 🌐 the names are the chrome's words (data-words)
-                     *({**door, 'href': prefix + door['href'][2:] if door['href'].startswith('./') else door['href']} for door in front_doors(frozenset(samples)))],
+                     *({**door, 'href': prefix + door['href'][2:] if door['href'].startswith('./') else door['href']} for door in doors)],
             'foot': [{'emoji': '🐦', 'label': f'X (Twitter) @{X_URL.rpartition("/")[2]}', 'href': X_URL}],
             'spell': {'scope': 'myon-portfolio', 'keys': spell_keys()}}
 
@@ -284,7 +295,7 @@ def add_skip_link(page: str) -> str:
 
 
 def add_site_chrome(page: str, path: str, tools: dict | None = None, *, title: str = 'TOOLS', home: bool = True, views: dict | None = None,
-                    samples: frozenset = frozenset()) -> str:
+                    samples: frozenset = frozenset(), doors: tuple[dict, ...] | None = None) -> str:
     """🧰 The parts both pages of the site share (``index.html``, ``tools/index.html``: ``path``): PySaiyanWeBoo's ``add_site_chrome``,
     the one the repositories' guides carry, told what this site is (``tools_site``): 📟 the board (what the page says of itself, then
     the cards), 🫧, 🏠 ⭐ ⚙️, ☰ ⋯, and 🚪 every page one step from the front page, 🐦 X and 📦 at the foot. What a page asks of the header it declares itself
@@ -292,17 +303,18 @@ def add_site_chrome(page: str, path: str, tools: dict | None = None, *, title: s
     ⌨️ ``add_skip_link`` puts the keyboard's way past the header first."""
     import pysaiyanweboo as ui
     prefix = '../' * path.count('/') or './'
-    return add_skip_link(ui.add_site_chrome(page, [], title=title, site=tools_site(prefix, tools, home=home, samples=samples), views=views))
+    return add_skip_link(ui.add_site_chrome(page, [], title=title, site=tools_site(prefix, tools, home=home, samples=samples, doors=doors), views=views))
 
 
-def render_front(root: Path = ROOT, samples=frozenset()) -> dict[str, bytes]:
+def render_front(root: Path = ROOT, samples=frozenset(), *, snapshot: tuple[str, tuple[dict, ...]] | None = None) -> dict[str, bytes]:
     """The portfolio's own front page (scripts/front_page.py), built from profile.json, api/repos.json and projects.json, with the
     site's shared header, side and foot (``add_site_chrome``: the board reads the page's description, ☰ lists its sections).
 
     It is not in the lock: api/repos.json is refreshed by a workflow, and the page must follow it without a lock refresh."""
     import pysaiyanweboo as ui
     front = _front_module()
-    page = add_site_chrome(front.document(root, samples=samples), 'index.html', {**front.LINKS, **chat_tool('front-chat')}, title='MYON', home=False, samples=samples)
+    document, doors = _front_snapshot(root, samples) if snapshot is None else snapshot
+    page = add_site_chrome(document, 'index.html', {**front.LINKS, **chat_tool()}, title='MYON', home=False, doors=doors)
     return {'index.html': ui.stamp_page_size(chat_script(ui, page, 'index.html')).encode('utf-8')}   # 💬 the same chat as the screen's, from the root
 
 
@@ -778,6 +790,153 @@ def recorded_samples(output: Path) -> frozenset[str]:
     return frozenset(path.relative_to(folder).as_posix().removesuffix('.gif') for path in folder.rglob('*.gif'))
 
 
+# 🎞 Public guide demonstrations, not generated screenshots or CI evidence.
+GUIDE_DEMO_SOURCES = 'docs/guide-demos.jsonl'
+GUIDE_DEMO_DIR = 'media/guide-demos'
+GUIDE_DEMO_RECEIPT = GUIDE_DEMO_DIR + '/manifest.jsonl'
+GUIDE_DEMO_MAX = 8 * 1024 * 1024
+
+
+def _guide_gifs(spec):
+    """Read only the public GIF tab of the immutable guide, in its original order."""
+    def images(value):
+        if isinstance(value, dict):
+            if value.get('type') == 'image' and str(value.get('src', '')).endswith('.gif'):
+                yield value
+            for item in value.values():
+                yield from images(item)
+        elif isinstance(value, list):
+            for item in value:
+                yield from images(item)
+    tabs = [tab for block in spec['blocks'] if block.get('type') == 'tabs' and block.get('id') == 'guide'
+            for tab in block['tabs'] if tab['label'] == '🎞 GIF デモ']
+    if len(tabs) != 1:
+        raise ValueError('expected exactly one public GIF tab')
+    return list(images(tabs[0]['blocks']))
+
+
+def _demo_gif(data):
+    return (len(data) >= 13 and data[:6] in (b'GIF87a', b'GIF89a')
+            and int.from_bytes(data[6:8], 'little') > 0 and int.from_bytes(data[8:10], 'little') > 0)
+
+
+def record_guide_demos(output: Path, root: Path = ROOT, *, fetch=None, local_only=False) -> list[str]:
+    """Publish transferred original GIFs from Portfolio's single media directory.
+    Only source registrations not yet transferred use the pinned QueRyu fetch.
+    A damaged local original fails closed; never fall back to an older copy.
+    """
+    validate_output(output, root)
+    sources = [json.loads(line) for line in (root / GUIDE_DEMO_SOURCES).read_text(encoding='utf-8').splitlines() if line.strip()]
+    active = pages_urls(root)
+    if fetch is None:
+        fetcher = None
+        def fetch(url, limit, media_type):
+            nonlocal fetcher
+            if fetcher is None:
+                queryu = load_module('guide_demo_queryu', root / 'vendor/queryu.py')
+                fetcher = queryu.PoliteFetcher(None)
+            return fetcher.get_bytes(url, url, 'guide-demos', max_bytes=limit, media_type=media_type)
+    target = output / GUIDE_DEMO_RECEIPT
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.unlink(missing_ok=True)
+    rows, lines, seen = [], [], set()
+    for source in sources:
+        name, revision = source['repository'], source['revision']
+        stored = source.get('stored')
+        try:
+            if (name not in active or not re.fullmatch(r'[A-Za-z0-9_.-]+', name)
+                    or name in ('.', '..') or not re.fullmatch(r'[0-9a-f]{40}', revision) or name.lower() in seen):
+                raise ValueError('invalid, inactive or repeated source')
+            seen.add(name.lower())
+            if stored is None:
+                if local_only:
+                    continue
+                base = f'https://raw.githubusercontent.com/myon-bioinformatics/{name}/{revision}/'
+                spec = json.loads(fetch(base + 'docs/guide.page.json', 2 * 1024 * 1024, 'application/json'))
+                images = _guide_gifs(spec)
+                entries = []
+                for image in images:
+                    published = image['src'].removeprefix('./')
+                    prefix = source['published_prefix']
+                    if not published.startswith(prefix):
+                        raise ValueError('unmapped guide asset')
+                    path = source['source_prefix'] + published[len(prefix):]
+                    entries.append({'source': path, 'label': str(image.get('alt') or Path(path).stem)[:300]})
+            else:
+                entries = stored
+            if len(entries) != source['count'] or not 1 <= len(entries) <= 64:
+                raise ValueError('registered GIF count differs from source')
+            ready = []
+            for i, entry in enumerate(entries, 1):
+                path = entry['source']
+                if (not re.fullmatch(r'[A-Za-z0-9_./-]+\.gif', path)
+                        or any(part in ('', '.', '..') for part in path.split('/'))):
+                    raise ValueError('unsafe GIF source')
+                relative = f'{GUIDE_DEMO_DIR}/{name.lower()}/{i:02d}.gif'
+                if stored is None:
+                    data = fetch(base + quote(path, safe='/'), GUIDE_DEMO_MAX, 'image/gif')
+                else:
+                    file = root.resolve() / relative
+                    if (not file.is_file() or file.resolve() != file
+                            or file.stat().st_size != entry['bytes'] or entry['bytes'] > GUIDE_DEMO_MAX):
+                        raise ValueError('missing or wrong-sized stored GIF')
+                    data = file.read_bytes()
+                    git_blob = hashlib.sha1(f'blob {len(data)}\0'.encode() + data, usedforsecurity=False).hexdigest()
+                    if git_blob != entry['blob_sha']:
+                        raise ValueError('stored GIF differs from original Git blob')
+                if len(data) > GUIDE_DEMO_MAX or not _demo_gif(data):
+                    raise ValueError('invalid GIF')
+                row = {'repository': name, 'revision': revision, 'source': path,
+                       'label': str(entry['label'])[:300], 'file': relative,
+                       'bytes': len(data), 'sha256': hashlib.sha256(data).hexdigest()}
+                if stored is not None:
+                    row['blob_sha'] = entry['blob_sha']
+                ready.append((row, data))
+            for row, data in ready:
+                file = output / row['file']
+                file.parent.mkdir(parents=True, exist_ok=True)
+                file.write_bytes(data)
+            rows.extend(row for row, _ in ready)
+            lines.append(f'🎞 {name}: {len(ready)} original GIFs @ {revision[:7]}')
+        except Exception as exc:
+            if stored is not None:
+                raise ValueError(f'{name}: local guide demo integrity failed: {exc}') from exc
+            lines.append(f'⏸ {name} guide GIFs: {type(exc).__name__}: {str(exc)[:120]}')
+    # This directory is reserved for published guide GIFs. Retire stale generated
+    # files (not any source, README or CI evidence) when a registration changes.
+    kept = {row['file'] for row in rows}
+    for file in target.parent.glob('*/*.gif'):
+        relative = file.relative_to(output).as_posix()
+        if (not file.parent.is_symlink() and re.fullmatch(r'media/guide-demos/[a-z0-9_.-]+/[0-9]{2}\.gif', relative)
+                and relative not in kept):
+            file.unlink()
+    target.write_text(''.join(json.dumps(row, ensure_ascii=False) + '\n' for row in rows), encoding='utf-8')
+    return lines
+
+
+def recorded_guide_demos(output: Path) -> list[dict]:
+    """Read the publication receipt and reject missing or changed local assets."""
+    receipt = output / GUIDE_DEMO_RECEIPT
+    if not receipt.is_file():
+        return []
+    rows = [json.loads(line) for line in receipt.read_text(encoding='utf-8').splitlines() if line.strip()]
+    seen = set()
+    for row in rows:
+        relative = row['file']
+        if (not re.fullmatch(r'media/guide-demos/[a-z0-9_.-]+/[0-9]{2}\.gif', relative)
+                or '..' in relative.split('/') or relative in seen
+                or relative.split('/')[2] != row['repository'].lower()):
+            raise ValueError('invalid guide demo receipt path')
+        seen.add(relative)
+        file = output / relative
+        if not file.is_file() or file.stat().st_size != row['bytes'] or row['bytes'] > GUIDE_DEMO_MAX:
+            raise ValueError('missing or wrong-sized guide demo')
+        data = file.read_bytes()
+        if not _demo_gif(data) or hashlib.sha256(data).hexdigest() != row['sha256']:
+            raise ValueError('changed guide demo')
+    return rows
+
+
 def tools_samples() -> dict[str, tuple[list[str], str]]:
     """🧰 ``tools/<id>`` → (every page the card opens, the card's title): what ``--record-samples`` records for the 🧰 Tools cards."""
     front = _front_module()
@@ -893,7 +1052,7 @@ def record_samples(output: Path, pages: dict[str, str | list[str]], *, viewport=
     return lines
 
 
-# ── 🌊 流れの実験室: FFSS circuits and DRAgoWing figures; FFSS owns its demo gallery ──
+# ── 🪄 Simulation: the first specialist workbench uses FFSS circuits and DRAgoWing figures ──
 FLOW = 'media/flow/'                     # recorded at deploy time (pages.yml), with receipt.json; not kept in git
 FLOW_REPOSITORIES = {'ffss': 'myon-bioinformatics/FluidFullSpeedSimulation', 'dragowing': 'myon-bioinformatics/DRAgoWing', 'onto': 'myon-bioinformatics/ONTO'}
 FLOW_EXPERIMENTS = ('E30', 'E31', 'E32')
@@ -1058,14 +1217,16 @@ ONTO から取り込めるのは名前付き IRI を使った FFSS 対応の Tur
 
 
 def render_flow(ui, output: Path | None = None) -> dict[str, bytes]:
-    """Render the interactive lab and remaining static figures from its receipt."""
+    """Place the first specialist workbench in the shared simulation view; the card owns the public name."""
+    card = next(tool for tool in _front_module().portal_tools() if tool.get('make') == 'render_flow')
     path = Path(output) / FLOW / 'receipt.json' if output else None
     receipt = json.loads(path.read_text(encoding='utf-8')) if path and path.is_file() else {}
     commits, figures = receipt.get('commits', {}), receipt.get('figures', [])
     link = lambda key: (f"https://github.com/{FLOW_REPOSITORIES[key]}/tree/{commits[key]}"
                         if key in commits else f"https://github.com/{FLOW_REPOSITORIES[key]}")
     ffss_readme = f"https://github.com/{FLOW_REPOSITORIES['ffss']}/blob/{commits.get('ffss', 'main')}/README.md"
-    blocks = [{'type': 'text', 'text': '💧 水・🪙 金・💴 通貨・🍜 そうめん・🧠 概念、FFSS の 🏛️ 検証済みの回路を、同じ槽と管で流します。'},
+    blocks = [{'type': 'text', 'text': '分野をまたぐシミュレーションの入口です。現在は 🌊 物理・🏦 経済・🧠 情報の循環モデルを、既存のプリセットから選択できます。'},
+              {'type': 'text', 'text': '💧 水・🪙 金・💴 通貨・🍜 そうめん・🧠 概念、FFSS の 🏛️ 検証済みの回路を、同じ槽と管で流します。'},
               {'type': 'text', 'text': 'FLOW_RIG_SLOT'},
               {'type': 'kv', 'rows': [['🌊', f"FFSS {commits.get('ffss', '—')[:7]}"],
                                       ['📊', f"DRAgoWing {commits.get('dragowing', '—')[:7]} · {len(figures)} 図"]]},
@@ -1077,7 +1238,7 @@ def render_flow(ui, output: Path | None = None) -> dict[str, bytes]:
     if figures:
         blocks.append({'type': 'section', 'title': '📊 DRAgoWing の静止図', 'blocks': [
             {'type': 'image', 'src': f'../{FLOW}{name}.svg', 'alt': f'📊 DRAgoWing {name}'} for name in figures]})
-    page = ui.page_document({'schema': 'pswb-page/1', 'title': '🌊 流れの実験室', 'blocks': blocks}, module_base=shipped_modules())
+    page = ui.page_document({'schema': 'pswb-page/1', 'title': card['title'], 'theme': 'auto', 'blocks': blocks}, module_base=shipped_modules())
     slot = '<p>FLOW_RIG_SLOT</p>'
     if page.count(slot) != 1:
         raise ValueError('flow workbench placeholder missing')
@@ -1097,7 +1258,7 @@ def render_flow(ui, output: Path | None = None) -> dict[str, bytes]:
     if figures:
         page = page.replace('<img src="../media/flow/', '<img loading="lazy" src="../media/flow/')
         page = page.replace('</head>', '<style>.ui-page img{max-width:100%;height:auto}</style></head>', 1)
-    return {'tools/#flow': page.encode('utf-8')}
+    return {f'tools/#{card["id"]}': page.encode('utf-8')}
 
 
 # ── 🧠 リポジトリ地図: who copies what from whom, read from each repository's own vendor.lock.json (and Aoi's subtrees) ──
@@ -1701,14 +1862,13 @@ def chat_document(ui) -> str:
     return ui.add_part(page, {'css': report['css'], 'js': report['js']})
 
 
-def chat_tool(chat_id: str = 'tools-chat') -> dict:
+def chat_tool() -> dict:
     """💬 The chat among the screen's emoji (``add_site_chrome``'s ``tools``): PySaiyanWeBoo's chrome holds the conversation, and it stays
     open beside whichever tool is in view. Three chips: what it answers, 📍 what the tool beside it is, and 🤖 asking in plain words;
-    📇 the index sends the rest. 💾 ``keep``: the conversation is kept in this browser under ``ui-chat:<chat_id>`` and comes back on a reload.
-    The header id is site-wide; only the chat id differs. An answer comes back as its text."""
+    📇 the index sends the rest. Keep this chat page-local, including attached test summaries."""
     commands = _chat().COMMANDS
     return {'💬': {'label': '横断チャット', 'label_en': 'Chat', 'slot': 'side', 'chat': {
-        'placeholder': '/help · /flow a > b · onto', 'ready': False, 'status': '💤 🐍 開くと Python（Pyodide）を読み込む', 'keep': True, 'chat_id': chat_id,
+        'placeholder': '/help · /flow a > b · onto', 'ready': False, 'status': '💤 🐍 開くと Python（Pyodide）を読み込む',
         'chips': [(f'{commands[name][0]} /{name}', commands[name][3][0]) for name in ('help', 'here', 'ask')]}}}
 
 
@@ -1978,7 +2138,7 @@ def record(output: Path) -> list[str]:
     """📼 At deploy time, under ``output``: what each card records (its ``record``), then the tools other repositories build
     (``record_tools``), each best effort: one that fails says ⏸ and the others still record."""
     lines = []
-    for job in [*(card['record'] for card in _front_module().portal_tools() if 'record' in card), 'record_tools']:
+    for job in ['record_guide_demos', *(card['record'] for card in _front_module().portal_tools() if 'record' in card), 'record_tools']:
         try:
             lines += _named(job)(output)
         except Exception as exc:                                          # noqa: BLE001 — a recording never stops the deploy
@@ -2140,7 +2300,17 @@ async function answer(event) {
 }
 const heard = new WeakSet(), hear = target => { if (target && !heard.has(target)) { heard.add(target); target.addEventListener("ui-chrome-action", answer); } };
 hear(document);                                                                      // a view on the screen: its event comes up to here
-const framed = frame => { try { hear(frame.contentDocument); } catch {} };           // a framed view hears its own: listen inside it
+// The studio reads the native clipboard in its frame, which must hold focus.
+const focusStudioClipboard = event => {
+  if (event.detail?.key === "clipboard") event.currentTarget.defaultView.focus();
+};
+const framed = frame => {
+  try {
+    const doc = frame.contentDocument;
+    hear(doc);
+    if (frame.closest("#slide-studio")) doc?.addEventListener("ui-chrome-action", focusStudioClipboard, {capture: true});
+  } catch {}
+};
 document.querySelectorAll("iframe.ui-view-frame").forEach(framed);
 document.addEventListener("load", event => { if (event.target.matches?.("iframe.ui-view-frame")) framed(event.target); }, true);
 """
@@ -2166,7 +2336,8 @@ def save_rows(ui, documents: dict[str, str]) -> tuple[dict[str, str], dict[str, 
     return documents, saves
 
 
-def render_shell(ui, panels: dict[str, tuple[bytes | None, str | None]], samples: frozenset = frozenset()) -> bytes:
+def render_shell(ui, panels: dict[str, tuple[bytes | None, str | None]], samples: frozenset = frozenset(), *,
+                 doors: tuple[dict, ...] | None = None) -> bytes:
     """🧰 tools/index.html: the screen every tool is a view of (``#gif``, ``#maps``, …; 🏠 ``#home`` lists them), built with
     PySaiyanWeBoo's ``views`` (``component_parts("views", …)``). ``panels`` maps the path a tool's document was built for to
     (document, repository): ``repository`` None is this site's own (an id it shares stops the build; another's, or one with no
@@ -2174,11 +2345,19 @@ def render_shell(ui, panels: dict[str, tuple[bytes | None, str | None]], samples
     with its own Content-Security-Policy runs in a frame, the others' parts join the screen (views decides). Each is named, described and
     ordered as its card (``tools_places``: 🚪's order). The header, the side and the foot are the site's (``add_site_chrome``) once."""
     places = {place['href']: place for place in tools_places()}
-    rank = {href.partition('#')[2]: i for i, href in enumerate(places)}    # 🚪 the home list reads like the door: the cards' order
+    front = _front_module()
+    tools = {tool['id']: tool for tool in front.portal_tools()}
+    rank = {href.partition('#')[2]: (i, 0) for i, href in enumerate(places)}
+    groups = [tuple(tool['id'] for tool in card['with']) for card in front.PORTAL if card.get('with')]
+    for group in groups:
+        if group[0] in rank:
+            rank.update({name: (rank[group[0]][0], i) for i, name in enumerate(group)})
     views = []
-    for source in sorted(panels, key=lambda source: rank.get(ui.view_name(source, SHELL_PAGE), len(rank))):
+    for source in sorted(panels, key=lambda source: rank.get(ui.view_name(source, SHELL_PAGE), (len(rank), 0))):
         data, repository = panels[source]
-        page, place = data and data.decode('utf-8'), places.get(f'../tools/#{ui.view_name(source, SHELL_PAGE)}', {})
+        name = ui.view_name(source, SHELL_PAGE)
+        tool = tools.get(name, {})
+        page, place = data and data.decode('utf-8'), places.get(f'../tools/#{name}', {'label': tool.get('title', ''), 'text': tool.get('text', '')})
         if page and repository == 'myon-bioinformatics/Ironmate':
             page = _ironmate_frame_csp(page)
         if page and source == 'tools/heatmap/index.html':
@@ -2189,11 +2368,15 @@ def render_shell(ui, panels: dict[str, tuple[bytes | None, str | None]], samples
         views.append({'source': source, 'document': page, 'title': place.get('label', ''), 'about': place.get('text', ''),
                       'repository': repository})
     description = 'myon-bioinformatics の道具を 1 つの画面で。🚪 で道具を選び、🏠 で一覧へ。'   # 📟 the board's first items while 🏠 is open
+    names = {ui.view_name(view['source'], SHELL_PAGE) for view in views}
     screen = ui.component_parts('views', views, at=SHELL_PAGE, site=_site_url(), reserved=('door', 'door-select', 'tools-chrome'),
+                                groups=[group for group in groups if set(group) <= names],
                                 home={'title': '🧰 Tools', 'heading': '🧰 Tools', 'about': description})
     mark = '<!-- 🧰 views -->'                                             # the chrome first: a view's own header (🌍) is not the screen's
     sheet = posixpath.relpath(ASSET_BASE + 'css/bundle.css', posixpath.dirname(SHELL_PAGE))          # 🎨 the shared sheet, one file for both
-    page = ui.render_document(title='🧰 Tools', theme='modern', trusted_html=mark, css=screen['css'])
+    # The Tools side rail is fixed on desktop and can overlap the open settings panel.
+    css = screen['css'] + '\n#tools-chrome .ui-world-tools [data-menu="settings"] > .ui-world-panel{z-index:3}'
+    page = ui.render_document(title='🧰 Tools', theme='modern', trusted_html=mark, css=css)
     page = page.replace('<html lang="en">', '<html lang="ja">', 1).replace('<head>', f'<head><meta name="description" content="{description}">', 1).replace('<style>', f'<link rel="stylesheet" href="{sheet}"><style>', 1)
     page = ui.add_part(page, {'js': screen['js']})                         # a module: it binds once the views below are parsed
     hosted = {ui.view_name(view['source'], SHELL_PAGE): view['document'] for view in views if view['document']}   # ⚙️ ⋯ what each view declares (Ironmate's 📋 💻)
@@ -2202,7 +2385,7 @@ def render_shell(ui, panels: dict[str, tuple[bytes | None, str | None]], samples
         config = json.dumps({'saves': saves, 'pyodide': _chat().RUNTIME['pyodide'], 'sources': posixpath.relpath(SAVE_SOURCES, posixpath.dirname(SHELL_PAGE))},
                             ensure_ascii=False).replace('<', '\\u003c')
         page = ui.add_part(page, {'html': f'<script type="application/json" id="save-config">{config}</script>', 'js': SAVE_JS})
-    page = add_site_chrome(page, SHELL_PAGE, chat_tool(), views=hosted, samples=samples).replace(mark, screen['html'], 1)   # 💬 the one emoji of its own: 🚪 lists every place
+    page = add_site_chrome(page, SHELL_PAGE, chat_tool(), views=hosted, samples=samples, doors=doors).replace(mark, screen['html'], 1)   # 💬 the one emoji of its own: 🚪 lists every place
     page = chat_script(ui, page)                                           # after the chrome's module: the chat is bound to its box
     icons = {'icon': '../assets/brand/favicon-32x32.png', 'touch_icon': '../assets/brand/myon-profile-icon.png'}   # 📱 the home-screen shortcut
     return ui.stamp_page_size(ui.home_label(page, '🧰 道具', **icons)).encode('utf-8')
@@ -2247,14 +2430,17 @@ def _write_site(output: Path, root: Path, generated: dict[str, bytes]) -> None:
     """Assemble the site from the assets and local panels already verified in this build."""
     import pysaiyanweboo as ui
     samples = recorded_samples(output)
-    payload = {**generated, **render_front(root, samples), **card_parts(ui, output, recorded=True)}
+    if not (output / GUIDE_DEMO_RECEIPT).is_file() and (root / GUIDE_DEMO_SOURCES).is_file():
+        record_guide_demos(output, root, local_only=True)
+    snapshot = _front_snapshot(root, samples, recorded_guide_demos(output))
+    payload = {**generated, **render_front(root, samples, snapshot=snapshot), **card_parts(ui, output, recorded=True)}
     own = {key: (payload.pop(key), None) for key in [key for key in payload if '#' in key]}   # 🧰 every #name is a panel
     panels = {**own, **tool_panels(output, root)}
     music = load_module("publish_composition", "scripts/publish_composition.py")
     if music.attach_music_view(panels):
         payload[music.PLAYER] = music.audition_js(_chat().RUNTIME['pyodide']).encode()
         payload['tools/listen/python.json'] = json.dumps(music.python_sources(root), ensure_ascii=False).encode()
-    payload[SHELL_PAGE] = render_shell(ui, panels, samples)
+    payload[SHELL_PAGE] = render_shell(ui, panels, samples, doors=snapshot[1])
     payload[SAVE_SOURCES] = json.dumps(save_sources(root), ensure_ascii=False).encode()   # 🐍 beside the screen: fetched on the first 📄 📊
     for name, data in payload.items():
         path = output / name

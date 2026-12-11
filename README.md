@@ -81,7 +81,7 @@ codec commit、前版/復元後SHA-256付き差分を含む。
 主な workflow（いずれもイベントまたは定期実行あり）:
 
 - **Update repos API**（[`.github/workflows/repos-api.yml`](.github/workflows/repos-api.yml)）— 毎日 06:00 JST（`cron: "0 21 * * *"`）と、カタログ用スクリプト / Pages workflow の変更時。`api/repos.json` を更新し、週が替わった月曜には 🗓️ `docs/weekly-view.md`（前の週にマージした PR）も書き直す。`GITHUB_TOKEN` による commit は `push` workflow を起こさないため、成功時だけ **Pages** を `workflow_run` で起動する。失敗・キャンセルではサイトを出し直さない。
-- **Pages**（[`.github/workflows/pages.yml`](.github/workflows/pages.yml)）— `main` への push、および上記の成功後。公開用に指定した静的ファイルを `--copy-source` で配置し、動く見本 GIF・流れの実験室・リポジトリ地図・他リポジトリから組む道具をベストエフォートで足し、検証済みの共有資産を書いて公開する。
+- **Pages**（[`.github/workflows/pages.yml`](.github/workflows/pages.yml)）— `main` への push、および上記の成功後。公開用に指定した静的ファイルを `--copy-source` で配置し、動く見本 GIF・4次元ポケットシミュレーション・リポジトリ地図・他リポジトリから組む道具をベストエフォートで足し、検証済みの共有資産を書いて公開する。
 - **CI** など — 変更の検証。[HTML import published](.github/workflows/html-import-published.yml) は Pages 成功後にのみ、公開済みの HTML 取込をブラウザで確認する。PR/push の Docker 検査は当該 checkout のオフライン環境だけを検査し、旧公開版を重複検査しない。
 
 カードの検索・トピック絞り込みは 5 つの表示モードで共通です。候補の並びはページを開くたびにシャッフルされます。アーカイブ済みの公開リポジトリはカタログに残っても、サイトの Projects には出しません。
@@ -94,11 +94,13 @@ Pages の入口は残し、個別の手書きHTML・中間生成・検査の重�
 
 トップの **🧰 Tools** は、実用の道具だけを置く棚です（リポジトリカードとは別に手で管理）。各リポジトリの使い方・検証・GIF は、そのリポジトリの Pages（🧩 機能一覧 / 🔬 検証ガイド / 🎞 GIF デモ）にあり、ここでは写しません。組み立ての要るもの（ビルド）だけをここで作ります。カード名は用途、🧩 出どころはその部品のリポジトリです。公開時に他リポジトリの default branch から組むもの（MAKIMONO、DRAgoWing のヒートマップなど）は、組み立てに失敗すると ⏸ ページになります。コード本体は各リポジトリに残します。「組み立てる場所」は公開用の画面を作る場所、「部品の提供元」は機能の正規提供元です。「このサイト」は独自実装を意味しません。
 
-🗂 似た道具は 1 枚のカードにまとめます（`scripts/front_page.py` の `PORTAL` で、カードの `with` に道具を書く）。📝 文書整形は 📝 リッチMarkdown・📄 HTML文書取込・🗃️ 形式変換・検証 を、💬 横断チャットは 🧾 テスト結果の取り込み・比較・相談を同じパネルに統合します。文書整形が持つ道具はパネルが 1 つずつで（`portal_tools`）、🚪 にはそれぞれの名前で並びます。
+🗂 似た道具は 1 枚のカードにまとめます（`scripts/front_page.py` の `PORTAL` の `with`）。📝 文書生成工房は入口を 1 つにし、共通ヘッダーの下で 📝 リッチMarkdown・📄 HTML文書取込・🗃️ 形式変換・検証 を PySaiyanWeBoo の views グループで切り替えます。📂・💾 は選択中の機能に従います。提供元と各機能は引き続き記録します。
 
 💾 道具ごとの保存形式もカードに書きます（`saves`）。共通ヘッダーの 💾（Markdown・HTML・JSON）に、その道具を開いている間だけ行が増えます：📄 HTML文書取込と 🗃️ 形式変換・検証は 📃 TXT と 📄 Word、🌡️ ヒートマップは 🧮 CSV と 📊 Excel。PySaiyanWeBoo が「見えている内容」をブロック（見出し・段落・表など）にして行へ渡し、TXT と CSV はその場で作ります（道具が自分の CSV を出していれば、それが表）。Word と Excel を書くのは Ironmate（`vendor/ironlib/page_ooxml.py`）で、初めて押したときに Pyodide の部屋で動きます（`scripts/project_pages.py` の `SAVES`・`save_rows`・`save_sources`）。ここでは Office XML を組み立てません。
 
-📝 リッチMarkdown は「打つ欄 + プレビュー」の文書づくりです（`tools/rich_markdown.py`）。Markdown が原本で、打つと Pyodide の部屋が描き直します（図は ascii_artist・DRAgoWing、数式は MathML。ビルド時に Shiki・Temml が描いた色付きコードと TeX は変更なしならそのまま出し、新しい完全なフェンスは同じ ESM を初回だけ遅延取得して描きます。未対応・不正・大きすぎるフェンスは原文表示のままです）。打った HTML が動かないよう、プレビューはスクリプトを実行しない枠（`sandbox`）の中です。💾 は 📝 Markdown・📄 Word・📽 PowerPoint・📊 Excel（この道具が自分で宣言する行）、📂 は文書・テキスト（Word・HTML・CSV・コードなど）。Markdown をブロックにするのは markdown（`markdown_to_blocks`・`blocks_to_markdown`）、Office を書いて Word を読むのは Ironmate（`page_ooxml.page_file`・`file_blocks`）で、ここは両者をつなぐだけです。Word に言葉のないもの（図・数式・色付きコード・脚注・`:::details`）は打った Markdown のまま Word に残り、開けば元の Markdown に戻ります。広い画面では原稿とプレビューを横並び、狭い画面では縦並びにし、その下で HTML → Markdown を行います。HTML・CSV・JSON/JSONL・XML・YAML・TOML・TeX・Python/JavaScript/TypeScript の UTF-8 入力は既存 markdown の変換またはコードフェンスに委譲します。TXT は原稿そのまま、CSV は最初の表、JSON は最初の JSON コードを保存します。HTML の完全な再現や任意の形式への可逆変換ではありません。印刷の機能は持ちません。
+📝 リッチMarkdown は「打つ欄 + プレビュー」の文書づくりです（`tools/rich_markdown.py`）。Markdown が原本で、打つと Pyodide の部屋が描き直します（図は ascii_artist・DRAgoWing、数式は MathML。ビルド時に Shiki・Temml が描いた色付きコードと TeX は変更なしならそのまま出し、新しい完全なフェンスは同じ ESM を初回だけ遅延取得して描きます。未対応・不正・大きすぎるフェンスは原文表示のままです）。文書の先頭には閉じた 📑 目次（`<details>`）が付き、見出しの id と目次は markdown（PR #234）が `raw_html=True`・`heading_ids=True`・`reserved_ids` で直接付けます（`markdown_to_html` と `table_of_contents` に `raw_html=True` と `reserved_ids` を同じように渡します）。画面の周りにある id（ヘッダー、💬 のシート、🏠、この道具のパネル・入力欄・枠・設定など）は `RESERVED_IDS` として予約され、見出しの id がそれらや raw HTML の id と重なるときは、見出しを外さずに `-1`、`-2` … を付けます。記号や絵文字だけの見出しは id が空になるので目次に載せません。プレビューの枠の中では同じ文書内の `#` リンクだけが働き、スクロールは即時です。打った HTML が動かないよう、プレビューはスクリプトを実行しない枠（`sandbox`）の中です。💾 は 📝 Markdown・📄 Word・📽 PowerPoint・📊 Excel（この道具が自分で宣言する行）、📂 は文書・テキスト（Word・HTML・CSV・コードなど）。Markdown をブロックにするのは markdown（`markdown_to_blocks`・`blocks_to_markdown`）、Office を書いて Word を読むのは Ironmate（`page_ooxml.page_file`・`file_blocks`）で、ここは両者をつなぐだけです。Word に言葉のないもの（図・数式・色付きコード・脚注・`:::details`）は打った Markdown のまま Word に残り、開けば元の Markdown に戻ります。広い画面では原稿とプレビューを横並び、狭い画面では縦並びにし、その下で HTML → Markdown を行います。HTML・CSV・JSON/JSONL・XML・YAML・TOML・TeX・Python/JavaScript/TypeScript の UTF-8 入力は既存 markdown の変換またはコードフェンスに委譲します。TXT は原稿そのまま、CSV は最初の表、JSON は最初の JSON コードを保存します。HTML の完全な再現や任意の形式への可逆変換ではありません。印刷の機能は持ちません。
+
+既知の制限: `<div title=` のように閉じていない raw HTML のタグのあとに空行が続くと、ブラウザがそのタグの書きかけの部分として次の見出しの開始タグを読み込み、見出しでなくなり、見出しに付くはずだった id がそのタグの属性になります。
 
 📂 入力はヘッダーの 📂、出力は 💾 に寄せます。道具が自分で持つファイル選択や保存ボタンに `data-chrome-io="ラベル"` を付けると、PySaiyanWeBoo のヘッダーがその道具を開いている間だけ行として並べ、道具側のボタンは隠します（行を押すと道具のボタンが働くので、道具のスクリプトは変えません）。いまは 🎞 GIF工房（画像・ポインタ画像・GIF）、📄 HTML文書取込（HTML・結果 JSON）、📝 リッチMarkdown（Markdown・Word を開く）がこの形です。「描画」「コピー」など出し入れ以外のボタンは道具の中に残します。
 
@@ -113,7 +115,7 @@ Pages の入口は残し、個別の手書きHTML・中間生成・検査の重�
 <!-- 🧰 tools: --refresh-lock writes this table from the cards (front_page.py PORTAL) -->
 | 🏷️ 道具 | 📝 説明 | 🛠️ 組み立てる場所 | 🧩 部品の提供元 | 🔗 開く |
 | --- | --- | --- | --- | --- |
-| 📝 文書整形 | Markdown を打って Word・PowerPoint・Excel に。HTML から本文を取り出し、形式を検査。 | このサイト · myon-bioinformatics | markdown · ascii_artist · DRAgoWing · Ironmate · PySaiyanWeBoo · myon-bioinformatics | [📝 リッチMarkdown](https://myon-bioinformatics.github.io/tools/#rich-markdown) · [📄 HTML文書取込](https://myon-bioinformatics.github.io/tools/#html-import) · [🗃️ 形式変換・検証](https://myon-bioinformatics.github.io/tools/#format-lab) |
+| 📝 文書生成工房 |  | このサイト · myon-bioinformatics | markdown · ascii_artist · DRAgoWing · Ironmate · PySaiyanWeBoo · myon-bioinformatics | [開く](https://myon-bioinformatics.github.io/tools/#rich-markdown) |
 | 📍 地図URL・座標ピン留め | 実在の緯度・経度から Apple Maps と Google Maps の URL を作り、地点をピン留め・共有。 | このサイト | PySaiyanWeBoo | [開く](https://myon-bioinformatics.github.io/tools/#maps) |
 | 🪐 仮想・拡張エリア | 緯度・経度ではなく、歩いて回る空間。🌍 🏫 🗼 🎡 🥖 🏮 🏯 📷 | このサイト | PySaiyanWeBoo · OnTautoLogy | [開く](https://myon-bioinformatics.github.io/tools/#worlds) · [🏫 Quiz School](https://myon-bioinformatics.github.io/tools/#school) · [🗼 パラレル東京](https://myon-bioinformatics.github.io/tools/#tokyo) · [🎡 Reverse London](https://myon-bioinformatics.github.io/tools/#london) · [🥖 Fake Paris](https://myon-bioinformatics.github.io/tools/#paris) · [🏮 せやかて大阪](https://myon-bioinformatics.github.io/tools/#osaka) · [🏯 世界の尾張](https://myon-bioinformatics.github.io/tools/#nagoya) · [📷 実空間×仮想](https://myon-bioinformatics.github.io/tools/#overworld-spot-real-gate) |
 | 📽️ 画像・スライド工房 | 画像とスライドを1画面で編集。ヒートマップのシーン JSON を取り込み、PNG・SVG・PPTX に出力。 | このサイト | PySaiyanWeBoo · Ironmate | [開く](https://myon-bioinformatics.github.io/tools/#slide-studio) |
@@ -121,7 +123,7 @@ Pages の入口は残し、個別の手書きHTML・中間生成・検査の重�
 | 💬 横断チャット | Markdown・ASCII アート・圧縮・索引・🧯 triage・🔌 MCP・🧾 テスト結果の相談を Python と 🤖 LLM で。 | このサイト | markdown · ascii_artist · cli_args · xprobe · TalkCompress · MAKIMONO · Err-o-RoadRunner · PySaiyanWeBoo | [開く](https://myon-bioinformatics.github.io/tools/#chat) |
 | 🧭 統合運用 | 親の公開観測から PR・Issue・CI・固定SHA を切り替え、検索して証跡を確認。 | このサイト | myon-bioinformatics · PySaiyanWeBoo | [開く](https://myon-bioinformatics.github.io/tools/#operations) |
 | 🎞 GIF工房 | 手持ちの画像を並べて GIF に。端末の中で完結し、画像はどこにも送らず保存もしない。 | このサイト | PySaiyanWeBoo | [開く](https://myon-bioinformatics.github.io/tools/#gif) |
-| 🌊 流れの実験室 | 📜 TTL の槽と管を 🐍 FFSS が流す実験台（💧🪙💴🍜🧠・2D / 3D）。実験デモは FFSS の README へ。 | このサイト | FluidFullSpeedSimulation · DRAgoWing | [開く](https://myon-bioinformatics.github.io/tools/#flow) |
+| 🪄 4次元ポケットシミュレーション | 分野横断の実験台。現在は水・金・通貨・そうめん・概念の循環を2D / 3Dで操作。 | このサイト | FluidFullSpeedSimulation · DRAgoWing · ONTO · PySaiyanWeBoo | [開く](https://myon-bioinformatics.github.io/tools/#simulation) |
 | 🧠 リポジトリ地図 | どのリポジトリがどのファイルを写して使うか。vendor.lock.json と Aoi の subtree から公開ごとに描き直す。 | このサイト | ONTO · DRAgoWing · PySaiyanWeBoo | [開く](https://myon-bioinformatics.github.io/tools/#repo-map) |
 | 🎵 音楽スタジオ | 歌詞・コード進行・曲順を組んで作曲。4 種の試験音を無加工・LPF・HPF・BPF で聴き比べる。 | このサイト | SciSeqInfSuites · DRAgoWing · PySaiyanWeBoo | [開く](https://myon-bioinformatics.github.io/tools/#listen) |
 | ⚛️ 分子ビューア | PDB・mmCIF・SDF・XYZ か PDB ID の原子を 3Dmol で回し、📏 SSIS が距離を数え図に。ファイルは端末の中だけ。 | このサイト | MAKIMONO · SciSeqInfSuites · DRAgoWing · PySaiyanWeBoo | [開く](https://myon-bioinformatics.github.io/tools/#molecule) |
@@ -202,7 +204,7 @@ Pages の入口は残し、個別の手書きHTML・中間生成・検査の重�
 | リポジトリ | 一言 | 🌐 Pages |
 | --- | --- | --- |
 | [BrowserTestKit](https://github.com/myon-bioinformatics/BrowserTestKit) | Playwright のクロスブラウザ検証と、スクリーンショット証拠 | https://myon-bioinformatics.github.io/BrowserTestKit/ |
-| [FluidFullSpeedSimulation](https://github.com/myon-bioinformatics/FluidFullSpeedSimulation) | このポートフォリオの「流れの実験室」でも記録を使う公開リポジトリ（GitHub 説明文は未設定） | https://myon-bioinformatics.github.io/FluidFullSpeedSimulation/ |
+| [FluidFullSpeedSimulation](https://github.com/myon-bioinformatics/FluidFullSpeedSimulation) | このポートフォリオの「4次元ポケットシミュレーション」でも記録を使う公開リポジトリ（GitHub 説明文は未設定） | https://myon-bioinformatics.github.io/FluidFullSpeedSimulation/ |
 
 ### オントロジー
 
@@ -220,6 +222,8 @@ Pages の入口は残し、個別の手書きHTML・中間生成・検査の重�
 このサイト自身のアイコンとファビコンは `assets/brand/` です（プロフィールアイコン、16 / 32 / 48 の PNG、`favicon.ico`、`manifest.webmanifest`）。記録と切り出しの注記は [docs/brand-assets.md](docs/brand-assets.md) にあります。
 
 他の公開リポジトリの利用ガイドからは、🏠 ポートフォリオとしてこのサイトへ戻るリンクが置かれているものがあります。ガイド側の `docs/guide.page.json` や favicon 一式は各リポジトリが持っており、このリポジトリがそれらを配布しているわけではありません。
+
+🎞 利用ガイドの公開 GIF デモは Projects 内の `#guide-demos` に集約します。正本の保存先は Portfolio の `media/guide-demos/<repository>/NN.gif`、登録簿は `docs/guide-demos.jsonl` の一つです。移管済みの `stored` 行は元コミット・Git blob SHA・容量・ラベルを固定し、公開時はローカルの原本を照合して同じ相対パスに配布します。移管未完了の行だけが既存の `--record` で QueRyu を利用します。`--stage` では移管済み画像を通信なしで確認できます。公開先の古い管理対象 GIF は削除し、生成した `manifest.jsonl` は公開成果物にだけ置きます。検証済み画像を PSWB のタブで切り替え、リンク先は従来の利用ガイドです。`media/pages/` は生成したカード見本、`docs/evidence/` と `test-results/` は技術・CI 証跡として分離します。元ガイドの GIF タブと公開専用資産は集約先が公開・確認できてから撤去し、README・CI と兼用する証跡は保持します。
 
 ## 🎛️ Display mode
 
@@ -253,7 +257,7 @@ python -m http.server 8080 --directory .generated-site
 
 他リポジトリから組む道具（DRAgoWing のヒートマップなど）を同じ形で見るには、そのリポジトリを `.test-deps/<name>` に置いてから `--stage` します。💬 チャットの 🔌 MCP サーバーのテストは、MAKIMONO を `.test-deps/MAKIMONO` に置くと走ります（CI はコミットを固定）。置けないときは ⏸ ページのままです。生成コマンドの詳細は下の Shared asset generator entry points を参照してください。
 
-`--record` も取得済みの `.test-deps/<name>` と `.test-deps/flow/<name>` を使います。未取得なら既定ブランチを一度だけ clone して残し、実際のコミットを各 receipt に記録します。同じ実行中に参照先を取り直さず、流れの実験室とヒートマップが共有する DRAgoWing も再利用します。Pages は録画に使った同じソースで CPython・RDF・Pyodide の接続テストを通してから公開します。ローカルで別の版を試す場合は、対象の checkout を明示的にそのコミットへ切り替えてください。
+`--record` も取得済みの `.test-deps/<name>` と `.test-deps/flow/<name>` を使います。未取得なら既定ブランチを一度だけ clone して残し、実際のコミットを各 receipt に記録します。同じ実行中に参照先を取り直さず、4次元ポケットシミュレーションとヒートマップが共有する DRAgoWing も再利用します。Pages は録画に使った同じソースで CPython・RDF・Pyodide の接続テストを通してから公開します。ローカルで別の版を試す場合は、対象の checkout を明示的にそのコミットへ切り替えてください。
 ローカルの未コミット編集は保持されます。receipt のコミット ID はその編集内容を識別しないため、公開と同じ再現性が必要な検証にはコミット済みの checkout を使います。
 
 ### 🧭 絵文字の経路と命題を書く
@@ -308,7 +312,7 @@ I like building **GUI/CLI tools** for security & backend.
 | Playwright Test, source tree (`playwright.config.js`) | 90 | 2 | |
 | `pytest tests` | 105 | 0 | +1 local-only: Python/Node browser path differed because this machine aliases Chromium revisions |
 | `tools/portable_playwright.py` / `.mjs` (project catalog) | 11 + 11 | | |
-| 🎞️ evidence GIF shots | 10 | | 🌊 流れの実験室 needs the recorded FFSS / DRAgoWing build, so it is not in the local GIF |
+| 🎞️ evidence GIF shots | 10 | | 🪄 4次元ポケットシミュレーション needs the recorded FFSS / DRAgoWing build, so it is not in the local GIF |
 
 🌐 Avatars and badges are external and were refused (listed per shot in the receipt).
 📦 The shared Web UI is one git dependency following main (the `pages` group in `pyproject.toml` → PySaiyanWeBoo, resolved to one commit in `uv.lock`; `uv run --locked --only-group pages` installs it); `pswb-assets.lock.json` records that commit and the SHA-256 of what that generator writes (`tools/vendor/pswb/`); the 🧰 panels are built from this repository's own source and are not in it, so a change to a tool no longer touches the lock. The front page (`index.html`) is built by `scripts/front_page.py` from `profile.json`, `api/repos.json` and `projects.json`: the profile and projects in each display mode (cards, XML-like, JSON, Markdown) are rendered in Python, and the colour themes are PySaiyanWeBoo's palettes. It is not in the lock, because the repository catalog is refreshed by a workflow. None of these files are kept in git: the Pages build writes them, `uv run --locked python scripts/project_pages.py --stage .generated-site` writes the whole site for tests and local previews, and `--refresh-lock` rewrites the lock after the pin moves. To move the pin, run `uv lock --upgrade-package pysaiyanweboo`, review the resolved commit in `uv.lock`, and refresh. The three vendored copies of `web_ui.py` (two generators and a 92 KB adapter) are gone.
@@ -351,7 +355,7 @@ add_site_chrome(page, 'index.html', {'🔗': {'label': 'リンク', 'label_en': 
 ![Tools の共通ヘッダー：☰（このページと見出し）で ☆ を付け、⭐ に並び、🌐 を English にして次の道具へ移っても両方が引き継がれ、⭐ から見出しへ戻る（Chromium 560×480）](docs/evidence/tools-chrome.gif)
 
 🗓️ 2026-11-27 · `python tests/world_browser.py ToolChromeTests` writes `test-results/tools-chrome/tools-chrome-star-and-language-<UTC>.gif`; copy the newest one to `docs/evidence/tools-chrome.gif` to update this.
-![ドア to ドア：フッターの 🚪 プルダウンで GIF工房 → 流れの実験室、ブラウザの「戻る」でも表示が付いてきて、同じドアをもう一度開け、見出し 2 つ下の「🪐 › 🏫 学校」（狭い画面では見出しは絵文字だけ）へ。そこから 🛗 で「🌍 村 › 🌲 森」「🗼 パラレル東京」へ動くと 🚪 の表示も付いてきて、🏠 でカードへ（Chromium 560×480、名称変更前の記録）](docs/evidence/door-to-door.gif)
+![ドア to ドア：フッターの 🚪 プルダウンで GIF工房 → 4次元ポケットシミュレーション、ブラウザの「戻る」でも表示が付いてきて、同じドアをもう一度開け、見出し 2 つ下の「🪐 › 🏫 学校」（狭い画面では見出しは絵文字だけ）へ。そこから 🛗 で「🌍 村 › 🌲 森」「🗼 パラレル東京」へ動くと 🚪 の表示も付いてきて、🏠 でカードへ（Chromium 560×480、名称変更前の記録）](docs/evidence/door-to-door.gif)
 
 🗓️ 2026-11-29 · `uv run --locked --only-group browser python -m pytest tests/test_site.py -k door_to_door` writes `test-results/door-to-door/door-to-door-pulldown-<UTC>.gif`（`docs/evidence/door-to-door.gif` へコピー）。
 部品は PySaiyanWeBoo（`component_parts('chrome' | 'door' | 'gaze-avatar')`・`door_html(foot=True)`・`add_part`・`stamp_page_size`）、ポートフォリオ側は指定だけ：`scripts/project_pages.py`（`tools_site` / `front_doors` / `add_site_chrome`）。同じテストが、どの道具を開いてもヘッダーとフッターの位置・文字・余白が 🏠 と同じであることも確かめます（道具の CSS が共通部分に漏れない）。
@@ -400,7 +404,7 @@ add_site_chrome(page, 'index.html', {'🔗': {'label': 'リンク', 'label_en': 
 - 入力欄を操作すると wllama の実行環境だけを準備します。ヘッダーのチャットを開くだけではモデルを取得しません。省データ設定や 2G・3G 回線ではこの準備を省きます。
 - 🤖 モデル（約 560 MB）は、チャットで `/ask` を送るか、ワールドの「もっと話す」で質問を送ったときだけ読み込みます。入力中や例に触れただけでは取得しません。進み具合は回答欄に表示します。
 - ⏳ 準備中かどうかは見て分かります。💬 のボタンには、ステータス行の先頭の印（💤 → ⏳ → ✅、失敗は ⚠️）がそのまま付くので、閉じたままでも分かります。ステータス行の下にはゲージが出ます。🐍 の起動中は量の分からない「動いている」だけの棒、🤖 モデルの読み込み中は読み込んだ量の棒です（作り物のパーセントは出しません）。印とゲージは PySaiyanWeBoo のチャット部品のものです。
-- 💾 会話はこのブラウザに保存し、再読み込みしても戻ります（PySaiyanWeBoo の chrome の chat の `keep`）。保存のキーは `ui-chat:<chat_id>` で、トップページは `ui-chat:front-chat`、🧰 Tools は従来の `ui-chat:tools-chat` を使います。会話は別々ですが、同じ chrome（id `tools`）の ⭐ と 🌐 は共有します。以前の共有履歴は Tools に残り、トップページは新規の会話から始まります。🐍 の起動中や、トップページのように 🐍 がまだ起動していない間（💤、➤ は off）も、戻った発言は表示します。↓ JSON・↓ Markdown で書き出し、🗑️（2 回押す）で消します。答えは文字だけで保存するので、再読み込みのあとは表や図などの HTML も文字だけで戻ります。
+- 💬 会話と取り込んだテスト結果の要約は、そのページを開いている間だけ使います。再読み込み後の復元や履歴の書き出しは行いません。以前にブラウザへ保存した履歴は読み込まず、削除や移行もしません。
 
 ![チャットの準備中が見える：💬 に 💤、開くと ⏳ と量なしのゲージ、✅ で消え、/ask を送るとモデルの読み込みが 50% のゲージで見える（Chromium 560×480、Pyodide と wllama は読み込みを止めておける代役）](docs/evidence/chat-gauge.gif)
 
@@ -410,7 +414,9 @@ uv run --locked --only-group pages python scripts/project_pages.py --record .gen
 uv run --locked --only-group browser python -m pytest tests/test_site.py -k chat_in_chromium   # 🎞 test-results/chat/chat-conversation-<UTC>.gif（/ask は 1.2 MB の stories260K で。CHAT_MIRROR=DIR で通信なし）
 ```
 
-### 🌊 流れの実験室
+### 🪄 4次元ポケットシミュレーション
+
+[`tools/#simulation`](https://myon-bioinformatics.github.io/tools/#simulation) は物理・化学・生命・経済・情報・確率の実験を受け入れる共通入口です。現在操作できるのは流体・資金・概念などの循環モデルで、ほかの分野は正規提供元と共通操作の接続を検証してから追加します。計算処理は専門リポジトリに置き、操作・Worker・再生は既存の PSWB pylab、可視化は DRAgoWing、結果の文書は既存のリッチMarkdown経路を再利用します。静的な計算に再生操作は強制せず、実験ごとに必要な表示・操作だけを使用します。旧 #flow への別名や新しい公開ページは作りません。内部の flow_lab.py と media/flow は循環モデル専用のままです。
 
 🏛️ モニアック式の実験台と 🧠 知識の流れは 1 つの回路です。📜 TTL の槽（`<urn:ffss:tank:…>`）と管（`<urn:ffss:link:…>`、`f:rate`・`f:tau`…）を、ページの別室（Web Worker）の Pyodide が 🐍 [`scripts/flow_lab.py`](scripts/flow_lab.py) を通して FFSS の `fluidlib/moniac_engine.py` でそのまま流し、DRAgoWing の `graph_figure` が 2D / 3D で描きます。🎚 ONTO に登録した変数（ε: 0 < ε ≤ 1/100、`examples/variables.ttl`）は係数に IRI を名指しして使い、値・下限・上限のつまみで動かします（外や非有限値はブラウザか Python が断る）。最初の値と範囲は ONTO の登録どおりで、つまみによる変更はその実験の TTL に反映します。実験台そのもの（Pyodide の別室・ボタン・つまみ・図）は PySaiyanWeBoo の共通部品 `pylab` で、ここは `flow_lab` とプリセットを渡すだけです。🧠 流路になるのは述語に `f:tau`（双方向の弁）か `f:direction "forward"`（片方向、矢印）を書いた関係だけで、ほかの関係は詳細に表示します。🎛 つまみ（TTL の係数）を流しながら変えても総量は ⚖️ ±0。どの Python も公開時に記録した FFSS・DRAgoWing のもの（`media/flow/python.json`）で、💴🪙⛏️ の検証済みの回路は FFSS の TTL、📋 手続きの順序は ONTO の手順ガイドから並びます。
 
@@ -569,7 +575,7 @@ rendering or provenance failures leave the previous lock and checked-in assets i
 
 ### 🧠 リポジトリ地図の概念枢軸
 
-既存の `tools/#repo-map` は配置の観測を1件ずつ保持し、流れの実験室と同じ固定SHAの ONTO `knowledgegraph.concept_memberships` と DRAgoWing `graph_figure(positions=…)` / `figure_svg` を再利用し、提供元・独立した概念・利用先の3列を描画します。全ての実在する役割別の参加関係を一度に `graph_figure` に渡し、DRAgoWingの色指定・辺インデックスを使ってstatement IDを対応付けます。Portfolioでは辺の経路を計算しません。`media/map/graph.json` (`repo-map/2`) に元の配置記録、観測元commit、取得不能、表示用の概念グラフ、提供元SHAを保存します。既知の機能名は明示的な複数選択の表示分類です。未分類の元ファイルも元の観測に保持します。同じリポジトリは提供側と利用側の両方に現れます。線は概念への参加を示し、左右全組合せの依存は作りません。概念を共有しても直接依存・API実行・利用候補の成立は推論しません。図を作れないときは古いSVGを残さず、観測済みの直接関係だけ表示します。新しい公開HTMLや実行依存はありません。
+既存の `tools/#repo-map` は配置の観測を1件ずつ保持し、4次元ポケットシミュレーションと同じ固定SHAの ONTO `knowledgegraph.concept_memberships` と DRAgoWing `graph_figure(positions=…)` / `figure_svg` を再利用し、提供元・独立した概念・利用先の3列を描画します。全ての実在する役割別の参加関係を一度に `graph_figure` に渡し、DRAgoWingの色指定・辺インデックスを使ってstatement IDを対応付けます。Portfolioでは辺の経路を計算しません。`media/map/graph.json` (`repo-map/2`) に元の配置記録、観測元commit、取得不能、表示用の概念グラフ、提供元SHAを保存します。既知の機能名は明示的な複数選択の表示分類です。未分類の元ファイルも元の観測に保持します。同じリポジトリは提供側と利用側の両方に現れます。線は概念への参加を示し、左右全組合せの依存は作りません。概念を共有しても直接依存・API実行・利用候補の成立は推論しません。図を作れないときは古いSVGを残さず、観測済みの直接関係だけ表示します。新しい公開HTMLや実行依存はありません。
 
 ### GitHub Actions の運用ビュー
 
