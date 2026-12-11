@@ -38,7 +38,7 @@ jobs:
         {
           "assets": ["tests/test_assets.py"],
           "catalog": ["scripts/repos_catalog_delta.py", "tests/test_repos_catalog_delta.py", ".github/workflows/repos-api.yml"],
-          "flow": ["scripts/flow_lab.py", "tools/vendor/lab/wave_lab.py", "vendor/ssislib/__init__.py", "vendor/ssislib/wave.py", "vendor/ssislib/result_summary.py", "scripts/onto_flow.py", "scripts/repo_operations.py", "tests/test_repo_operations.py", "tests/test_flow_lab.py", "tests/test_daniell_markdown.py", "docs/daniell-cell.md"],
+          "flow": ["scripts/flow_lab.py", "tools/vendor/lab/wave_lab.py", "vendor/ssislib/__init__.py", "vendor/ssislib/wave.py", "vendor/ssislib/result_summary.py", "scripts/onto_flow.py", "scripts/repo_operations.py", "tests/test_repo_operations.py", "tests/test_flow_lab.py", "tests/test_daniell_markdown.py", "docs/daniell-cell.md", "tests/test_heat_pump_markdown.py", "docs/heat-pump.md"],
           "front": ["tests/test_front_page.py", "tests/test_maps.py"],
           "guides": ["tests/test_osaka_guide.py", "tests/test_world_education.py", "tests/test_world_tokyo.py"],
           "listen": ["scripts/listen_lab.py", "vendor/ssislib/__init__.py", "vendor/ssislib/wave.py", "vendor/ssislib/result_summary.py", "vendor/ssislib/signal.py", "tests/test_listen_lab.py", "vendor/dragowing/dragowing.py", "vendor/dragowing/vendor/tools/stdlib_min/plotly_min.py"],
