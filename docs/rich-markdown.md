@@ -3,6 +3,70 @@
 文章・表・図・カード・数式を、一つの Markdown 原稿から。
 原稿をコピーして、必要な部分から自分の文書に使えます。
 
+## Markdown と TOON で書く
+
+文章は Markdown、図と数式の構造は TOON で指定できます。以下は同じ既存の描画部品を使う模式例です。配列の `[n]` は要素数、表形式のヘッダーは列名です。HTML・SVG・MathML は専門部品が生成します。
+
+```toon
+renderer: math
+value:
+  frac[2]: x,2
+```
+
+```toon
+renderer: dragowing-figure
+value:
+  kind: multi-series
+  args:
+    title: 復元の完全性（TOON）
+    x_title: セクション番号
+    series[2]:
+      - name: 正常
+        color: "#15803d"
+        x[5]: -0.5,0.5,null,2.5,4.5
+        y[5]: 0,0,null,0,0
+      - name: 異常
+        color: "#b91c1c"
+        x[8]: 0.5,0.5,2.5,2.5,null,4.5,4.5,5.5
+        y[8]: 0,1,1,0,null,0,1,1
+    shapes[2]{type,xref,x0,x1,yref,y0,y1,fillcolor,opacity}:
+      rect,x,0.5,2.5,y domain,0,1,"#dc2626",0.12
+      rect,x,4.5,5.5,y domain,0,1,"#dc2626",0.12
+```
+
+```toon
+renderer: ascii-figure
+value:
+  schema: ascii-artist-figure/1
+  kind: diagram
+  data:
+    title: ワークフローの部分再実行（TOON）
+    layout: cards
+    connections: lines
+    appearance: tinted
+    nodes[6]{id,label,tone}:
+      input,入力・変更確認,neutral
+      py,Python検査,warning
+      js,JS検査,success
+      rerun,関連テスト再実行,warning
+      restore,検証済み結果復元,success
+      join,検証結果の統合,neutral
+    rows[4]:
+      - [1]: input
+      - [2]: py,js
+      - [2]: rerun,restore
+      - [1]: join
+    edges[6]{source,target}:
+      input,py
+      input,js
+      py,rerun
+      js,restore
+      rerun,join
+      restore,join
+```
+
+この編集画面では `math`・`ascii-figure`・`dragowing-figure` の3種類を選択できます。PSWB全体の配布を増やさないため、汎用 `pswb-blocks` はこの画面では未接続です。通常の Markdown と既存 JSON フェンスも引き続き利用できます。
+
 ## 手順と状態を並べる
 
 架空の申請フローを使った表示の見本です。以下の状態や数値はサンプル入力です。

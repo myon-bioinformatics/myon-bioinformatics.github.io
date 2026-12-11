@@ -1558,6 +1558,15 @@ def test_rich_markdown_live_esm_matches_build_and_loads_only_on_edit(staged_chro
                     for label in labels:
                         expect(diagrams.nth(index)).to_contain_text(label)
                 assert frame.locator("code.language-ascii-figure").count() == 0
+                toon_examples = source.split("## Markdown と TOON で書く", 1)[1].split("## 手順と状態を並べる", 1)[0]
+                toon_examples = toon_examples.replace("frac[2]: x,2", "frac[2]: x,3").replace("（TOON）", "（TOON編集）")
+                box.fill(toon_examples + "\n## toon-" + heading + "\n")
+                expect(frame.locator("h2", has_text="toon-" + heading)).to_be_visible(timeout=60000)
+                expect(frame.locator("mfrac mn")).to_have_text("3")
+                expect(frame.locator("figure.dragowing-figure img")).to_have_count(1)
+                expect(frame.locator(".ascii-artist-card-diagram")).to_have_count(1)
+                expect(frame.locator(".ascii-artist-card-diagram")).to_contain_text("検証済み結果復元")
+                assert frame.locator("code.language-toon").count() == 0
                 assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
                 assert len(modules()) == 3
         # An incomplete fence is not delegated by the Markdown parser.
