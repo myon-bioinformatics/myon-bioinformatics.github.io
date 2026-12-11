@@ -686,6 +686,67 @@ def test_lab_in_chromium_with_pyodide_and_a_gif(tmp_path):
             report["checks"] = checks
             evidence.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
             assert report["complete"] and all(ok for _, _, ok in checks), checks
+
+            # Find the real Plotly paint surface before declaring an opaque
+            # background to BTK. A CSS ancestor is not necessarily the surface
+            # underneath text: Plotly may paint a rect in a separate SVG.
+            long_labels = ["中央銀行決済センターA01", "メガバンク支店・資金管理B12",
+                           "メガバンク共同清算部C23", "メガバンク振替ネットD34"]
+            bank_ids = plot.evaluate("e => e.data.find(t => t.ids).ids")
+            long_ttl = BANK_TTL
+            for short, long in zip(BANK_LABELS, long_labels, strict=True):
+                token = f'"{short}"'
+                assert long_ttl.count(token) == 1
+                long_ttl = long_ttl.replace(token, f'"{long}"')
+            editor.fill(long_ttl)
+            apply.click()
+            sync_api.expect(labels).to_have_text(long_labels)
+            assert plot.evaluate("e => e.data.find(t => t.ids).ids") == bank_ids
+            paint_evidence = evidence.with_name("bank-label-paint-surfaces.json")
+            paint_cases = []
+            for scheme in ("light", "dark"):
+                page.emulate_media(color_scheme=scheme)
+                for width in (320, 1280):
+                    page.set_viewport_size({"width": width, "height": 960})
+                    plot.scroll_into_view_if_needed()
+                    page.evaluate("() => document.fonts.ready.then(() => true)")
+                    page.wait_for_function("""selector => {
+                        const el = document.querySelector(selector);
+                        const svgs = el?.querySelectorAll('svg.main-svg');
+                        return svgs?.length > 0 && [...svgs].every(svg =>
+                            Math.abs(svg.getBoundingClientRect().width -
+                                     el.getBoundingClientRect().width) <= 2);
+                    }""", arg="[data-pylab-figures] > div:first-child", timeout=10_000)
+                    sync_api.expect(labels).to_have_text(long_labels)
+                    surface = plot.evaluate("""el => {
+                        const paint = node => {
+                            const s = getComputedStyle(node);
+                            return {name: node.localName, id: node.id,
+                                class: node.getAttribute('class'),
+                                background: s.backgroundColor, backgroundImage: s.backgroundImage,
+                                fill: s.fill, fillOpacity: s.fillOpacity, opacity: s.opacity,
+                                box: node.getBoundingClientRect().toJSON()};
+                        };
+                        const ancestors = [];
+                        for (let n = el; n; n = n.parentElement) ancestors.push(paint(n));
+                        const layers = [...el.querySelectorAll('svg.main-svg')].map(svg => ({
+                            ...paint(svg), rects: [...svg.querySelectorAll('rect.bg')].map(paint)
+                        }));
+                        const labels = [...el.querySelectorAll('.scatterlayer .textpoint text')].map(n => ({
+                            ...paint(n), value: n.textContent, owner: n.ownerSVGElement.getAttribute('class'),
+                            font: getComputedStyle(n).fontSize,
+                            matrix: n.getScreenCTM()?.toJSON()
+                        }));
+                        return {theme: document.body.dataset.uiTheme,
+                            scheme: getComputedStyle(el).colorScheme,
+                            darkMedia: matchMedia('(prefers-color-scheme: dark)').matches,
+                            ancestors, layers, labels};
+                    }""")
+                    paint_cases.append({"width": width, "scheme": scheme, "ids": bank_ids,
+                                        "rendered": surface})
+                    paint_evidence.write_text(json.dumps(paint_cases, ensure_ascii=False, indent=2) + "\n",
+                                              encoding="utf-8")
+            page.emulate_media(color_scheme=None)
             assert errors == [], errors
             recorder = browser.new_page()
             recorder.set_content(ui.gif_recorder_document())
