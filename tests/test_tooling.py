@@ -370,6 +370,15 @@ def test_invalid_main_arguments_do_not_write(flags, monkeypatch):
     assert error.value.code == 2
 
 
+def test_molecule_way_in_and_out_are_header_rows():
+    """⚛️ Under the 🧰 header the viewer's file input is a 📂 row and its PNG a 💾 row (PySaiyanWeBoo's data-chrome-io)."""
+    import pysaiyanweboo as ui
+    page = ''.join(assets.molecule_panel(ui).values())
+    assert 'id="molecule-file" data-chrome-io="⚛️ 分子構造" hidden accept="' in page
+    assert 'id="molecule-png" data-chrome-io="📷 PNG">📷 PNG' in page
+    assert 'id="molecule-fetch">⬇️ RCSB' in page                         # 🔎 a fetch by ID stays in the bar: it is not a file
+
+
 def test_molecule_measure_runs_the_shipped_bundle_as_the_page_does(tmp_path):
     """The shipped bundle runs the canonical provider calls with no consumer adapter."""
     sources = assets.molecule_python_sources()

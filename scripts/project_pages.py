@@ -732,7 +732,7 @@ def molecule_panel(ui) -> dict[str, str]:
     📏 SSIS counts its contact distances in the page (Pyodide) and DRAgoWing draws them: the panel and tools/molecule/python.json."""
     entry = load_module('makimono_browser_entry', 'vendor/browser_entry.py').entry_module
     body = ('<main class="ui-page"><h1>⚛️ 分子ビューア</h1><div class="molecule-bar">'
-            '<label class="ui-button">📂 開く<input type="file" id="molecule-file" hidden accept="'
+            '<label class="ui-button">📂 開く<input type="file" id="molecule-file" data-chrome-io="⚛️ 分子構造" hidden accept="'
             + ','.join('.' + extension for extension in MOLECULE_FORMATS) + '"></label>'
             '<input type="text" id="molecule-id" maxlength="4" placeholder="🔎 1CRN" aria-label="PDB ID">'
             '<button type="button" class="ui-button" id="molecule-fetch">⬇️ RCSB</button>'
@@ -740,7 +740,7 @@ def molecule_panel(ui) -> dict[str, str]:
             '<option value="stick">🦯 棒</option><option value="sphere">⚪ 球</option><option value="line">〰️ 線</option></select>'
             '<select id="molecule-color" aria-label="色"><option value="element">⚛️ 元素</option><option value="chain">🧬 鎖</option></select>'
             '<button type="button" class="ui-button" id="molecule-spin" aria-pressed="false" aria-label="回転">🔄</button>'
-            '<button type="button" class="ui-button" id="molecule-png">📷 PNG</button>'
+            '<button type="button" class="ui-button" id="molecule-png" data-chrome-io="📷 PNG">📷 PNG</button>'
             '<button type="button" class="ui-button" id="molecule-measure" disabled>📏 計測</button>'
             '<button type="button" class="ui-button" id="molecule-links" aria-pressed="false" disabled'
             ' aria-label="候補線（推定相互作用）の表示切替">🔗</button></div>'
