@@ -11,7 +11,15 @@ import pytest
 from test_front_page import ROOT, browser, expect, site  # shared staged site and Chromium
 
 
+CLIP = '#tools-chrome [data-menu="clip"]'           # 📋 PySaiyanWeBoo's side clipboard: the map's open links and copies are its rows
 MAP = '#map '                                     # 📍 PySaiyanWeBoo's coordinates part (scripts/map_tool.py gives it Tokyo's points and the words)
+
+
+def clip(page, shown=True):
+    """📋 Opens (or shuts) the side clipboard; its rows are made from the page as it is when it opens."""
+    if page.locator(CLIP).evaluate('m => m.open') != shown:
+        page.locator(CLIP + ' > summary').click()
+    return page.locator(CLIP)
 
 
 def formats(page):
@@ -87,15 +95,23 @@ def test_map_links_pins_share_and_tokyo_with_gif(site, browser):
         apple = page.locator(MAP + '[data-open="apple"]').get_attribute('href')
         assert parse_qs(urlsplit(google).query) == {'api': ['1'], 'query': [point]}
         assert parse_qs(urlsplit(apple).query)['ll'] == [point]
-        page.locator(MAP + '[data-open="google"]').scroll_into_view_if_needed()
-        shot('Kanda: point links and a 350 m region')
+        expect(page.locator(MAP + '[data-open="google"]')).to_be_hidden()          # 📋 the map's links and copies are rows of the side
+        side = clip(page)
+        expect(side.get_by_role('button', name='🔗 Google Mapsを開く', exact=True)).to_be_visible()
+        expect(side.get_by_role('button', name='📋 Apple Mapsを開く', exact=True)).to_be_visible()
+        shot('Kanda: point links in the side 📋 and a 350 m region')
+        clip(page, False)
         page.locator(MAP + '[data-pin]').click()
         expect(page.locator(MAP + '[data-pins-list]')).to_contain_text('神田')
         page.locator(MAP + '[data-pin]').click()  # same coordinate updates rather than duplicating
         assert page.locator(MAP + '[data-pins-list] li').count() == 1
-        page.locator(MAP + '[data-copy="link"]').click()
+        side = clip(page)
+        side.get_by_role('button', name='📋 地点リンク', exact=True).click()   # the row presses the map's own copy
         expect(page.locator(MAP + '[data-note]')).to_have_text('コピーしました。')
         shared = page.evaluate('navigator.clipboard.readText()')
+        expect(side.locator('[data-clip-held] a')).to_have_count(1)            # 🕘 what was copied stays below the rows
+        expect(side.locator('[data-clip-held] a')).to_have_attribute('title', shared)
+        clip(page, False)
         assert parse_qs(urlsplit(shared).query)['lat'] == ['35.691800']
         assert parse_qs(urlsplit(shared).query)['radius_m'] == ['350']
         page.reload()
@@ -122,7 +138,7 @@ def test_map_links_pins_share_and_tokyo_with_gif(site, browser):
 
         place = page.locator(MAP + '[data-open="place"]')
         assert place.get_attribute('target') is None                            # 🌍 the world is a panel of the same screen: no new tab
-        place.click()
+        clip(page).get_by_role('button', name='🔗 パラレル東京の対応地点へ', exact=True).click()
         expect(page.locator('#worlds .map-point-link')).to_have_count(21)
         assert urlsplit(page.url).path == '/tools/'
         assert set(page.locator('#cities-map .ui-floor').evaluate_all('(floors) => floors.map(f => f.dataset.floor)')) >= {'tokyo', 'london', 'paris'}
@@ -137,7 +153,7 @@ def test_map_links_pins_share_and_tokyo_with_gif(site, browser):
         expect(page.locator(MAP + '[data-lat]')).to_have_value('35.691800')
         expect(page.locator(MAP + '[data-place]')).to_have_value('tokyo-kanda')
         expect(radio(page, 350)).to_be_checked()
-        page.locator(MAP + '[data-open="google"]').scroll_into_view_if_needed()
+        page.locator(MAP + '[data-pin]').scroll_into_view_if_needed()
         shot('Tokyo sheet returns to the same real coordinates')
         # Native share is verified at its browser API boundary; no external recipient is contacted.
         page.evaluate('Object.defineProperty(navigator,"share",{configurable:true,value:async data=>{window.shared=data}})')
@@ -208,9 +224,10 @@ def test_maps_url_storage_and_clipboard_fallbacks(site, browser):
                 return true;
             };
         }""")
-        page.locator(MAP + '[data-copy="apple"]').click()
-        expect(page.locator(MAP + '[data-note]')).to_have_text('コピーしました。')
+        clip(page).get_by_role('button', name='📋 Apple Mapsを開く', exact=True).click()   # the link's address, by the fallback copy
+        expect(page.locator(CLIP + ' [data-clip-said]')).to_have_text('📋 ✅')
         assert page.evaluate('window.fallbackCopy') == page.locator(MAP + '[data-open="apple"]').get_attribute('href')
+        clip(page, False)
         page.evaluate("() => { document.execCommand = () => false; }")
         page.locator(MAP + '[data-share]').click()
         expect(page.locator(MAP + '[data-note]')).to_contain_text('選択したテキスト')
