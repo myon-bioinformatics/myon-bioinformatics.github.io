@@ -2378,16 +2378,6 @@ def save_rows(ui, documents: dict[str, str]) -> tuple[dict[str, str], dict[str, 
     return documents, saves
 
 
-TOOL_IO_RAIL_JS = """
-const chrome = document.querySelector("#tools-chrome");
-const header = chrome.querySelector(":scope > .ui-world-tools");
-const rail = chrome.querySelector(":scope > .ui-world-side");
-for (const menu of header.querySelectorAll(':scope > [data-menu="open"], :scope > [data-menu="save"]')) {
-  rail.insertBefore(menu, rail.querySelector(':scope > [data-menu="clip"]') || rail.querySelector(':scope > [data-menu="more"]'));   // 📂 💾 📋 ⋯
-}
-"""
-
-
 # The desktop chrome rail is fixed on the right (48px buttons with 8px
 # padding on both sides). Leave that strip outside a world's own map rail.
 TOOL_WORLD_RAIL_CSS = """
@@ -2439,9 +2429,7 @@ def render_shell(ui, panels: dict[str, tuple[bytes | None, str | None]], samples
     css = screen['css'] + '\n#tools-chrome .ui-world-tools [data-menu="settings"] > .ui-world-panel{z-index:3}' + TOOL_WORLD_RAIL_CSS
     page = ui.render_document(title='🧰 Tools', theme='modern', trusted_html=mark, css=css)
     page = page.replace('<html lang="en">', '<html lang="ja">', 1).replace('<head>', f'<head><meta name="description" content="{description}">', 1).replace('<style>', f'<link rel="stylesheet" href="{sheet}"><style>', 1)
-    # Settings and favorites stay in the header. These existing PSWB menus
-    # already follow the current view; move only their visual host.
-    page = ui.add_part(page, {'js': screen['js'] + TOOL_IO_RAIL_JS})
+    page = ui.add_part(page, {'js': screen['js']})                         # 📂 💾 📋 ⋯ already sit in PSWB's side
     hosted = {ui.view_name(view['source'], SHELL_PAGE): view['document'] for view in views if view['document']}   # ⚙️ ⋯ what each view declares (Ironmate's 📋 💻)
     hosted, saves = save_rows(ui, hosted)                                  # 💾 a tool's own formats join the header's 💾 while it shows
     if saves:                                                              # what answers them listens from the start; it looks for the header only when a row is pressed
