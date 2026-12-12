@@ -894,14 +894,14 @@ def test_london_dragon_care_and_colors(site, browser):
         pet = care.get_by_role('button', name='ドラゴンをなでる')
         expect(care.locator('img')).to_have_js_property('naturalWidth', 20)
         expect(care.locator('img')).to_have_js_property('naturalHeight', 15)
-        save = page.locator('#tools-chrome [data-menu="save"]:visible')        # 💾 the header saves the art (data-chrome-io)
+        save = page.locator('#tools-chrome [data-menu="save"]:visible')        # ordinary tool I/O is in the sidebar
         save.locator(':scope > summary').tap()
         expect(care.get_by_text('原画JSONを保存')).to_be_hidden()
         with page.expect_download() as download:
             save.locator('[data-chrome-io-row] a', has_text='🐉 原画 JSON').tap()
         from pathlib import Path
-        assert json.loads(Path(download.value.path()).read_text()) == json.loads(
-            (ROOT / 'scripts/london-dragon.json').read_text())
+        original_art = (ROOT / 'scripts/london-dragon.json').read_bytes()
+        assert Path(download.value.path()).read_bytes() == original_art
         for reaction in ('💕', '🎵', '💤'):
             pet.tap()
             expect(sign).to_have_attribute('data-reaction', reaction)
@@ -930,6 +930,11 @@ def test_london_dragon_care_and_colors(site, browser):
         page.evaluate("location.hash='school'")
         summon.tap()
         visiting = page.get_by_role('dialog', name='竜の巻物')
+        local_save = visiting.get_by_role('link', name='原画JSONを保存')
+        with page.expect_download() as modal_download:
+            local_save.tap()
+        assert modal_download.value.suggested_filename == 'london-dragon.json'
+        assert Path(modal_download.value.path()).read_bytes() == original_art
         visiting.get_by_role('button', name='ドラゴンをなでる').tap()
         expect(visiting.get_by_label('ドラゴンの体色')).to_have_value('2')
         visiting.get_by_role('button', name='🍠 サツマイモを渡す').tap()
@@ -939,6 +944,13 @@ def test_london_dragon_care_and_colors(site, browser):
         cities.locator('.ui-world-pick-grid [data-emoji]').first.tap()            # 🙂 London asks again after the reload,
         for _ in range(2):                                                         # and its sign shows the dragon again
             sign.evaluate('e=>e.click()')
+        save.locator(':scope > summary').tap()
+        expect(care.get_by_text('原画JSONを保存')).to_be_hidden()
+        saved_art = save.locator('[data-chrome-io-row] a', has_text='🐉 原画 JSON')
+        expect(saved_art).to_have_count(1)
+        with page.expect_download() as restored_download:
+            saved_art.tap()
+        assert Path(restored_download.value.path()).read_bytes() == original_art
         care.get_by_role('button', name='元の色に戻す').tap()
         expect(hue).to_have_value('0')
         expect(fill).to_have_value('#ffffff')

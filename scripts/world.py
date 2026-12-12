@@ -4031,7 +4031,10 @@ export function bindWorldRpg(el){
   hue.onchange=()=>{state.dragonHue=Number(hue.value);syncDragon()};
   fill.oninput=()=>{state.dragonFill=parseInt(fill.value.slice(1),16)+1;syncDragon()};
   const reset=rpgEl("button",{type:"button",textContent:"元の色に戻す",onclick:()=>{state.dragonHue=0;state.dragonFill=0;syncDragon()}});
-  const care=rpgEl("div",{className:"dragon-care"},pet,mood,rpgEl("label",{},"体色 ",hue),rpgEl("label",{},"背景 ",fill),reset,art.querySelector("a").cloneNode(true));
+  const sidebarArt=art.querySelector("a").cloneNode(true), modalArt=sidebarArt.cloneNode(true);
+  // A native modal makes the shared sidebar inert; keep this action inside it.
+  modalArt.removeAttribute("data-chrome-io");
+  const care=rpgEl("div",{className:"dragon-care"},pet,mood,rpgEl("label",{},"体色 ",hue),rpgEl("label",{},"背景 ",fill),reset,sidebarArt);
   const chat=talkMore("リバースロンドンのドラゴン",()=>`今いる場所：${cities.closest("[data-world-shell]").querySelector("#world-space-name").textContent}。今の様子：${mood.textContent||"こちらを見ている"}。ドラゴン経験値：${state.dragonExp}`);
   if(chat)care.append(chat);
   sheet.querySelector(".ui-sheet-close").before(care);syncDragon();
@@ -4048,7 +4051,7 @@ export function bindWorldRpg(el){
   summon.onclick=()=>{
    const battle=overlay.querySelector(".ui-rpg-battle");
    if(!overlay.hidden&&battle&&!el.closest("[data-world-space]")?.hidden){battle.querySelector("[data-dragon-attack]")?.click();return}
-   result.textContent="";scroll.prepend(care);scroll.showModal();
+   result.textContent="";sidebarArt.replaceWith(modalArt);scroll.prepend(care);scroll.showModal();
   };
   const searchNote=rpgEl("output",{"aria-live":"polite"});
   let noteTimer;
@@ -4060,7 +4063,7 @@ export function bindWorldRpg(el){
    noteTimer=setTimeout(()=>{searchNote.textContent=""},explorationScroll.field.duration_seconds*1000);
   }});
   summon.after(searchButton,searchNote);
-  scroll.addEventListener("close",()=>sheet.querySelector(".ui-sheet-close").before(care));
+  scroll.addEventListener("close",()=>{modalArt.replaceWith(sidebarArt);sheet.querySelector(".ui-sheet-close").before(care)});
   cityTools.append(note);cities.addEventListener("change",()=>{note.textContent=""});
  }
  function queryTopics(question){
