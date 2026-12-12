@@ -68,6 +68,13 @@ def test_portfolio_ci_selects_only_mapped_suites_and_keeps_the_python_baseline()
     static = fleet.workflow_job(ROOT, "static", setup="astral-sh/setup-uv@", inputs=('python-version: "3.15"',))
     assert "needs: changes" in static and "if: ${{ !cancelled() }}" in static
     assert "python -S .github/scripts/test-plan.py --run-static --junitxml=reports/portal.xml" in static
+    blueprobe, = [step for step in static.split('\n      - ')[1:]
+                  if 'repository: myon-bioinformatics/BlueProbe' in step]
+    assert "if: steps.plan.outputs.full == 'true' || steps.plan.outputs.flow == 'true' || steps.plan.outputs.world == 'true'\n" in blueprobe
+    assert "path: .test-deps/blueprobe\n" in blueprobe and "            blueprobe.py\n" in blueprobe
+    acceptance, = [step for step in static.split('\n      - ')[1:] if '--run-static --junitxml=' in step]
+    assert static.index(blueprobe) < static.index(acceptance)
+    assert 'PORTFOLIO_REQUIRE_BLUEPROBE: "1"\n' in acceptance
 
     plan = runpy.run_path(str(ROOT / ".github/scripts/test-plan.py"))
     prepare = plan["test_plan"]

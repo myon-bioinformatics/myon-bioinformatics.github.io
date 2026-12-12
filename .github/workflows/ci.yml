@@ -169,12 +169,12 @@ jobs:
       - name: Check the flow lab against the RDF exchange reader
         if: steps.plan.outputs.flow == 'true'
         run: uv run --locked --only-group test --with 'rdflib==7.6.0' python -m pytest tests/test_flow_lab.py::test_onto_exchange_roundtrip
-      - name: Stage BlueProbe standalone DOM observer for rich Markdown acceptance
-        if: steps.plan.outputs.full == 'true' || steps.plan.outputs.flow == 'true'
+      - name: Stage BlueProbe standalone DOM observer for static acceptance
+        if: steps.plan.outputs.full == 'true' || steps.plan.outputs.flow == 'true' || steps.plan.outputs.world == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: myon-bioinformatics/BlueProbe
-          ref: 155fcb135aadb796c547c3c0b8eb00768fa186f5 # merged BlueProbe #140
+          ref: ef1c78283dd7eae19782437712e689f1160a8c5e # accepted duplicate attribute observations
           path: .test-deps/blueprobe
           persist-credentials: false
           sparse-checkout-cone-mode: false
@@ -185,6 +185,7 @@ jobs:
         env:
           NODE_PATH: ${{ github.workspace }}/.test-deps/operations/xprobe/tests/js/node_modules
           PYTEST_TARGETS: ${{ steps.plan.outputs.targets }}
+          PORTFOLIO_REQUIRE_BLUEPROBE: "1"
         run: python -S .github/scripts/test-plan.py --run-static --junitxml=reports/portal.xml
 
       - name: Preserve raw pytest JUnit
