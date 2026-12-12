@@ -44,18 +44,28 @@
 <math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><mrow><msub><mi>v</mi><mi>T</mi></msub><mo>=</mo><msqrt><mrow><msubsup><mi>v</mi><mn>0</mn><mn>2</mn></msubsup><mo>-</mo><mn>4</mn><mi>g</mi><mi>R</mi></mrow></msqrt><mo>;</mo><mfrac><msub><mi>x</mi><mi>T</mi></msub><msub><mi>x</mi><mi>B</mi></msub></mfrac><mo>=</mo><msqrt><mn>3</mn></msqrt><msqrt><mrow><mn>1</mn><mo>-</mo><mfrac><mrow><mn>4</mn><mi>g</mi><mi>R</mi></mrow><msubsup><mi>v</mi><mn>0</mn><mn>2</mn></msubsup></mfrac></mrow></msqrt></mrow></math>
 ```
 
-## 代表値（v₀ = 10.0 m/s, R = 1.0 m）
+## パラメータと代表値（v₀ = 10.0 m/s, R = 1.0 m）
+
+以下は操作部品の配置見本です。表示値は固定で、操作による再計算は行いません。
 
 ```pswb-blocks
 [
   {
-    "type": "stats",
-    "items": [
-      ["下端飛距離 x_B", "4.52 m", "高さ R から水平投射"],
-      ["上端飛距離 x_T", "6.10 m", "高さ 3R から水平投射"],
-      ["飛距離比 x_T / x_B", "1.351", "√3 × √(1 − 4gR/v₀²)"],
-      ["極限比 (v₀→∞)", "√3 ≈ 1.732", "落下時間比 √(6R/g) / √(2R/g)"]
-    ]
+    "type": "params",
+    "id": "rail-params",
+    "title": "半円レール 発射条件",
+    "buttons": [{"id": "launch", "label": "▶ 発射", "primary": true}],
+    "controls": [
+      {"id": "v0", "label": "初速 v₀", "unit": "[m/s]", "min": 4.0, "max": 24.0, "step": 0.5, "value": 10.0},
+      {"id": "radius", "label": "半径 R", "unit": "[m]", "min": 0.5, "max": 2.0, "step": 0.1, "value": 1.0}
+    ],
+    "metrics": [
+      {"id": "xb", "label": "下端飛距離 x_B", "value": "4.52 m"},
+      {"id": "xt", "label": "上端飛距離 x_T", "value": "6.10 m"},
+      {"id": "ratio", "label": "飛距離比 x_T / x_B", "value": "1.351"},
+      {"id": "limit", "label": "極限比 (v₀→∞)", "value": "√3 ≈ 1.732"}
+    ],
+    "note": "上端通過の条件は v₀² ≥ 5gR（R = 1.0 m で √5gR ≈ 7.0 m/s）。"
   }
 ]
 ```

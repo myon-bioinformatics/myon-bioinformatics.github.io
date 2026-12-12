@@ -147,8 +147,11 @@ def test_guide_demo_gallery_switches_all_registered_repositories_and_large_group
 def test_rich_markdown_preserves_source_and_native_figure_size(page, width, theme):
     """The published view renders all providers, preserves native graph text and copies the exact author source."""
     from xml.etree import ElementTree as ET
+    from btklib.platform_adapter import contains_box, horizontal_scroll_checkpoint, layout_checkpoint
 
     source = (ROOT / "docs/rich-markdown.md").read_text(encoding="utf-8")
+    evidence = ROOT / "test-results/rich-markdown"
+    evidence.mkdir(parents=True, exist_ok=True)
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
     # Only the host clipboard is replaced; PSWB's shared header reads the live source.
@@ -166,13 +169,14 @@ Object.defineProperty(navigator, 'clipboard', {value: {
     page.locator('.ui-chrome [data-menu="settings"] > summary').click()
     for selector in ("table", ".ascii-artist-checklist", ".dragowing-figure img", ".ui-card", "math"):
         assert article.locator(selector).count(), selector
-    for fence in ("ascii-figure", "dragowing-figure", "mathml"):
+    for fence in ("ascii-figure", "dragowing-figure", "mathml", "toon"):
         assert not article.locator(f"code.language-{fence}").count(), fence
     images = article.locator(".dragowing-figure img")
     page.wait_for_function("""() => [...document.querySelectorAll('#rich-markdown-document .dragowing-figure img')]
       .every(img => img.complete && img.naturalWidth > 0)""")
     long_label = "申請状態ABC123長い日本語ラベル"
     found_label = False
+    illustrations = {}
     for image in images.all():
         geometry = image.evaluate("img => ({width: img.getBoundingClientRect().width, native: img.naturalWidth})")
         assert geometry["width"] == pytest.approx(geometry["native"], abs=1), geometry
@@ -181,10 +185,42 @@ Object.defineProperty(navigator, 'clipboard', {value: {
             if "".join(node.itertext()) == long_label:
                 found_label = True
                 assert float(node.attrib["font-size"]) >= 12
+        texts = [node for node in svg.iter("{http://www.w3.org/2000/svg}text") if "".join(node.itertext()).strip()]
+        labels = ["".join(node.itertext()) for node in texts]
+        circles = list(svg.iter("{http://www.w3.org/2000/svg}circle"))
+        paths = list(svg.iter("{http://www.w3.org/2000/svg}path"))
+        if "OLNM：共通操作窓口" in labels:
+            name = "hub"
+            assert labels == ["OLNM：共通操作窓口"]  # no center label colliding with the spokes
+            assert len(circles) == 31 and len(paths) == 30
+        elif {"変更前", "変更後"}.issubset(labels):
+            name = "correspondence"
+            assert labels == ["A", "B", "B", "A", "変更前", "変更後"]
+            assert [node.get("fill") for node in circles] == ["#16a34a", "#2563eb", "#2563eb", "#16a34a"]
+            assert [edge.get("stroke") for edge in paths] == ["#16a34a", "#2563eb"]
+            assert all(edge.get("stroke-dasharray") for edge in paths)
+        else:
+            continue
+        assert name not in illustrations
+        assert all(float(node.attrib["font-size"]) >= 12 for node in texts)
+        scroller = image.locator("..")
+        scroller.scroll_into_view_if_needed()
+        scroll = horizontal_scroll_checkpoint(scroller, require_scroll=width == 320)
+        assert scroll["ok"], scroll
+        illustrations[name] = {"image": geometry, "labels": labels, "nodes": len(circles),
+                               "edges": [dict(edge.attrib) for edge in paths], "scroll": scroll}
+        # Capture the actual image inside its existing scroller, including the
+        # center at narrow widths, then restore the observed initial offset.
+        offset = scroller.evaluate("e => e.scrollLeft")
+        scroller.evaluate("e => e.scrollLeft = (e.scrollWidth - e.clientWidth) / 2")
+        scroller.screenshot(path=str(evidence / f"{width}-{theme}-{name}.png"))
+        scroller.evaluate("(e, offset) => e.scrollLeft = offset", offset)
     assert found_label
+    assert set(illustrations) == {"hub", "correspondence"}
+    (evidence / f"{width}-{theme}-graphs.json").write_text(
+        json.dumps(illustrations, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
     # Real composed cards: the math itself stays native and the host owns only layout.
-    from btklib.platform_adapter import contains_box, layout_checkpoint
 
     # Existing BrowserTestKit geometry helpers; overlapping set outlines are intentional.
     relations = article.locator(".ascii-artist-set-relation")
@@ -344,8 +380,6 @@ Object.defineProperty(navigator, 'clipboard', {value: {
     box.evaluate("(el, text) => el.value = text", source)
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
     assert not errors
-    evidence = ROOT / "test-results/rich-markdown"
-    evidence.mkdir(parents=True, exist_ok=True)
     article.screenshot(path=str(evidence / f"{width}-{theme}.png"))
 
 
@@ -703,7 +737,8 @@ def test_rich_markdown_is_typed_kept_as_office_files_and_a_word_file_opens_again
         "🧮 CSV（最初の表）", "🧾 JSON（最初のJSONコード）"]
     assert page.locator(f'{menu} [data-save="markdown"]').is_hidden()          # the header's own 📝 gives way to this view's
     cam.hold(500)
-    for key, name in (("markdown", "📝 リッチMarkdown.md"), ("docx", "📝 リッチMarkdown.docx"), ("xlsx", "📝 リッチMarkdown.xlsx")):
+    for key, name in (("markdown", "📝 リッチMarkdown.md"), ("docx", "📝 リッチMarkdown.docx"),
+                      ("pptx", "📝 リッチMarkdown.pptx"), ("xlsx", "📝 リッチMarkdown.xlsx")):
         if not page.evaluate("document.querySelector('.ui-chrome [data-menu=save]').open"):
             page.click(menu + " > summary")
         with page.expect_download(timeout=60000) as download:
@@ -711,8 +746,8 @@ def test_rich_markdown_is_typed_kept_as_office_files_and_a_word_file_opens_again
         assert download.value.suggested_filename == name and said.text_content() == "💾 " + name
         kept[key] = Path(download.value.path()).read_bytes()
     assert kept["markdown"].decode("utf-8") == typed
-    # The expanded canonical example exceeds Ironmate's deck limit. Keep that
-    # rejection visible, then verify that a shorter document still downloads.
+    # Compact authored figures fit the normal deck. Exercise Ironmate's limit
+    # with explicit oversized input instead of depending on sample verbosity.
     def pptx_action():
         if not page.evaluate("document.querySelector('.ui-chrome [data-menu=save]').open"):
             page.click(menu + " > summary")
@@ -722,17 +757,15 @@ def test_rich_markdown_is_typed_kept_as_office_files_and_a_word_file_opens_again
     def on_download(download):
         unexpectedly_downloaded.append(download)
 
+    oversized = "# Oversized\n\n" + "\n\n".join(f"## Slide {index}\n\nText." for index in range(61))
+    box.fill(oversized)
+    expect(frame.locator("h2", has_text="Slide 60")).to_be_visible(timeout=60000)
     page.on("download", on_download)
     pptx_action()
     expect(said).to_contain_text("PPTX export supports at most 60 slides", timeout=60000)
     page.remove_listener("download", on_download)
     assert not unexpectedly_downloaded
-    assert box.input_value() == typed
-    box.fill("# 📝 リッチMarkdown\n\n## 短いスライド\n\n書き出し確認。\n")
-    with page.expect_download(timeout=60000) as download:
-        pptx_action()
-    assert download.value.suggested_filename == "📝 リッチMarkdown.pptx"
-    kept["pptx"] = Path(download.value.path()).read_bytes()
+    assert box.input_value() == oversized
     for key, part in (("docx", "word/document.xml"), ("pptx", "ppt/presentation.xml"), ("xlsx", "xl/workbook.xml")):
         with zipfile.ZipFile(io.BytesIO(kept[key])) as package:
             assert package.testzip() is None and part in package.namelist(), key
@@ -751,8 +784,8 @@ def test_rich_markdown_is_typed_kept_as_office_files_and_a_word_file_opens_again
     for line in ("# 📝 リッチMarkdown", "## 追記 **太字**", '<div id="trap" onclick="parent.trapped = 1">raw</div>', "[外へ](https://example.com/)",
                  "```mathml\n<math><mi>z</mi></math>\n```", "```dragowing-figure\n{half typed\n```", ":::details 表示に対応していない場所では？"):
         assert line in back, line
-    assert sum(back.count(mark) for mark in ("```ascii-figure", "```dragowing-figure", "```mathml", "```latex", "```python")) == \
-        sum(typed.count(mark) for mark in ("```ascii-figure", "```dragowing-figure", "```mathml", "```latex", "```python"))
+    assert sum(back.count(mark) for mark in ("```ascii-figure", "```dragowing-figure", "```mathml", "```latex", "```python", "```toon")) == \
+        sum(typed.count(mark) for mark in ("```ascii-figure", "```dragowing-figure", "```mathml", "```latex", "```python", "```toon"))
     expect(frame.locator("h2", has_text="追記")).to_be_visible()    # and it is drawn as it was
     for selector, count in counts.items():
         assert frame.locator(selector).count() == count, selector
@@ -859,7 +892,7 @@ def test_a_tools_card_picture_opens_the_tool_and_the_weekly_note_draws_its_bars_
         assert len(counts) == 7 and sum(counts) == int(re.search(r"PR は (\d+) 本", page.locator("#weekly").text_content())[1])   # a day a row
         page.wait_for_function("""(counts) => [...document.querySelector('#weekly table').querySelectorAll('td.document-number')].every((cell, at) => {
             const track = cell.querySelector('.skill-bar-track').getBoundingClientRect(), bar = cell.querySelector('.skill-bar-fill').getBoundingClientRect();
-            return track.width >= 96 && Math.abs(bar.width / track.width - counts[at] / Math.max(...counts)) < 0.02; })""", arg=counts)
+            return track.width >= 96 && track.height % 8 === 0 && Math.abs(bar.width / track.width - counts[at] / Math.max(...counts)) < 0.02; })""", arg=counts)
         assert page.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth") == 0
         cam.hold(1200)
         gif = ui.encode_gif(cam.shots, width=392)
@@ -1496,10 +1529,268 @@ def test_music_workshop_uses_shared_hints_and_keeps_its_examples(page):
     expect(page.locator("[data-music-editor] a").first).to_have_attribute("title", re.compile("tonejs-instruments"))
 
 
+@pytest.fixture(scope="module")
+def locale_providers():
+    """Use the locked BTK and staged specialist sources, not local classifiers."""
+    import runpy
+    from btklib.lang_leak import observe_locale_items
+
+    deps = ROOT / ".test-deps"
+    paths = (deps / "blueprobe/blueprobe.py", deps / "pythdragoras/pythlib/locale_propositions.py")
+    for path in paths:
+        assert path.is_file(), f"locale observation provider not staged: {path}"
+    with pytest.MonkeyPatch.context() as monkeypatch:
+        monkeypatch.syspath_prepend(str(deps / "pythdragoras"))
+        blueprobe, pyth = (runpy.run_path(str(path)) for path in paths)
+        yield blueprobe, observe_locale_items, pyth["evaluate_locale_propositions"]
+
+
+@pytest.fixture(scope="module")
+def locale_front(locale_providers):
+    """Render the real front page including GIF branches normally absent in local staging."""
+    from scripts import project_pages as pages
+
+    front = pages._front_module()
+    samples = frozenset({*(f"tools/{card['id']}" for card in front.PORTAL), "browsertestkit"})
+    pin = next(row for row in map(json.loads, (ROOT / "docs/guide-demos.jsonl").read_text(encoding="utf-8").splitlines())
+               if row["repository"] == "BrowserTestKit")
+    label = pin["stored"][0]["label"]
+    demos = [{"repository": pin["repository"], "revision": pin["revision"], "label": label,
+              "file": "media/guide-demos/browsertestkit/01.gif"}]
+    snapshot = pages._front_snapshot(ROOT, samples, demos)
+    markup = pages.render_front(ROOT, samples, snapshot=snapshot)["index.html"].decode("utf-8")
+
+    # Source prose and the authored weekly note are not translated UI labels.
+    # Exempt only exact source strings; the language picker has explicit lang.
+    curated = {row["name"] for row in CURATED if row.get("desc")}
+    prose = [row.get("description") or row.get("readmeSummary") for row in ACTIVE
+             if row["name"] not in curated]
+    blueprobe = locale_providers[0]
+    documents = [entry for kind, entry in front.site_layout(ROOT)[1]
+                 if kind == "document" and entry["id"] == "weekly"]
+    weekly = blueprobe["locale"].observe(front.documents_html(ROOT, documents))["findings"]
+    allowed = tuple(sorted({r"^" + re.escape(value.strip()) + r"$"
+                            for value in [label, *prose, *(item["text"] for item in weekly)]
+                            if value and value.strip()}))
+    return markup, front, pages.tools_words(), allowed
+
+
+def _locale_static_contract(blueprobe, front, words, markup):
+    """Check declared English values before observing the translated live page."""
+    from collections import Counter
+
+    tree = blueprobe["HtmlTree"](markup)
+    expected, findings = Counter(), []
+
+    def require(condition, detail):
+        if not condition:
+            findings.append({"kind": "contract", "detail": detail})
+
+    def expect_item(kind, tag, attr, text):
+        require(bool(text.strip()), f"blank English {tag}/{attr}")
+        expected[kind, tag, attr, text.strip()] += 1
+
+    def translated(label):
+        if label == "開く →":
+            require(words.get("開く", [""])[0] == "Open", "missing Open dictionary entry")
+            return "Open →"
+        mark, _, name = label.removesuffix(" →").partition(" ")
+        row = words.get(name)
+        # These two world names are authored in English; PSWB need not translate them.
+        # Keep exact expected link text and counts in the live DOM contract.
+        if row is None and name in ("Reverse London", "Fake Paris"):
+            return label
+        require(bool(row and row[0]), f"missing dictionary entry: {name}")
+        result = f"{mark} {row[0]}" if row else label.removesuffix(" →")
+        return result + (" →" if label.endswith(" →") else "")
+
+    cards = tree.css("#tools .portal-card")
+    plain = blueprobe["HtmlTree"](front.portal_cards()).css(".portal-card")
+    require(len(cards) == len(plain) == len(front.PORTAL), "missing or extra cards")
+    for card, without_sample, source in zip(cards, plain, front.PORTAL):
+        heading = next((node for node in card.iter() if node.tag == "h3"), None)
+        require(heading is not None and heading.attributes.get("id") == source["id"], source["id"])
+        english = translated(source["title"])
+        expect_item("text", "h3", None, english)
+        expect_item("attr", "img", "alt", f"🎥 {english}")
+        links = [node for node in card.iter() if node.tag == "a"]
+        sample = next((node for node in links if node.attributes.get("class") == "project-sample"), None)
+        image = next((node for node in sample.iter() if node.tag == "img"), None) if sample else None
+        require(sample is not None and sample.attributes.get("href") == source["links"][0][1]
+                and image is not None and image.attributes.get("alt") == f"🎥 {source['title']}",
+                f"sample link/alt: {source['id']}")
+        written = source["links"] if len(source["links"]) > 1 else ()
+        require([(node.text(), node.attributes.get("href")) for node in links if node is not sample] == list(written),
+                f"sample links: {source['id']}")
+        require([(node.text(), node.attributes.get("href")) for node in without_sample.iter() if node.tag == "a"]
+                == list(source["links"]), f"plain links: {source['id']}")
+        for label, href in source["links"]:
+            text = translated(label)
+            if (label, href) in written:
+                expect_item("text", "a", None, text)
+        if source["text"]:
+            expect_item("text", "span", None, source["text_en"])
+        if source.get("from") and not source.get("with"):
+            expect_item("text", "span", None, "🧩 Sources: " + " · ".join(source["from"]))
+    mapped = Counter()
+    for node in tree.css("#tools .portal-card [data-texts]"):
+        values = json.loads(node.attributes["data-texts"])
+        require(bool(values.get("ja")) and bool(values.get("en")), "incomplete data-texts")
+        if values.get("en"):
+            mapped["text", "span", None, values["en"].strip()] += 1
+    require(mapped == Counter({key: count for key, count in expected.items() if key[1] == "span"}),
+            "rendered data-texts differ from card declarations")
+    require(len(tree.css("#tools .project-sample img")) == len(front.PORTAL), "GIF alt scope not generated")
+    gallery, title = tree.css_first("#guide-demos"), tree.css_first("#guide-demos-title")
+    require(gallery is not None and title is not None and gallery.attributes.get("aria-labelledby") == "guide-demos-title",
+            "gallery name must follow its translated heading")
+    require(words.get("🎥 {0} の Pages", [""])[0] == "🎥 {0} Pages", "missing repository GIF format")
+    expect_item("text", "h3", None, "🎞 GIF demo")
+    expect_item("attr", "img", "alt", "🎥 BrowserTestKit Pages")
+    findings.extend(blueprobe["locale"].filter_items([
+        {"kind": kind, "tag": tag, "attr": attr, "text": text}
+        for kind, tag, attr, text in expected
+    ]))
+    return findings, expected
+
+
+@pytest.fixture(scope="module")
+def locale_contract(locale_front, locale_providers):
+    markup, front, words, _ = locale_front
+    return _locale_static_contract(locale_providers[0], front, words, markup)
+
+
+@pytest.mark.parametrize("width", (320, 1280))
+@pytest.mark.parametrize("theme", ("github-like", "terminal"))
+def test_front_page_english_locale_cross_repo(request, site, locale_front, locale_providers, locale_contract, width, theme):
+    """Static first; one BTK collection per completed state, classified by BlueProbe."""
+    from collections import Counter
+
+    blueprobe, observe, evaluate = locale_providers
+    markup, front, _, allowed = locale_front
+    findings, expected = locale_contract
+    states = ("settings", "spots", "favorites", "more", "reload")
+    targets = [{"id": "source", "kind": "static", "route": "/", "scope": "English declarations"}]
+    targets += [{"id": state, "kind": "browser", "route": "/", "action": state,
+                 "viewport": [width, 800], "theme": theme} for state in states]
+    errors, page, tools_spot = {}, None, None
+
+    def run_browser(prop):
+        nonlocal page, tools_spot
+        state = prop["target_id"]
+        if errors:
+            errors[state] = "previous state not observed; transition unavailable"
+            return None
+        try:
+            if state == "settings":
+                page = request.getfixturevalue("page")
+                page.route(site[1] + "/", lambda route: route.fulfill(content_type="text/html; charset=utf-8", body=markup))
+                gif = base64.b64decode("R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7")
+                page.route("**/media/pages/**/*.gif", lambda route: route.fulfill(body=gif, content_type="image/gif"))
+                page.route("**/media/guide-demos/**", lambda route: route.fulfill(body=gif, content_type="image/gif"))
+                page.set_viewport_size({"width": width, "height": 800})
+                page.emulate_media(color_scheme="dark" if theme == "terminal" else "light")
+                page.goto("/")
+                chrome = page.locator("#tools-chrome")
+                expect(chrome).to_have_attribute("data-js", "")
+                choose(page, COLOURS, theme)
+                choose(page, "[data-lang]", "ja")
+                expect(page.locator("html")).to_have_attribute("lang", "ja")
+                expect(page.locator('#intro [lang="ja"]')).to_be_visible()
+                expect(page.locator("#intro h2")).to_have_count(1)
+                expect(page.locator("#intro-title")).to_have_text("👋 はじめまして")
+                expect(page.locator('#maps + .project-sample img')).to_have_attribute("alt", "🎥 📍 地図URL・座標ピン留め")
+                choose(page, "[data-lang]", "en")
+                expect(chrome.locator('option[value="ja"]')).to_have_text("日本語")
+            elif state == "spots":
+                page.locator('.ui-chrome [data-menu="spots"] > summary').click()
+                heading_id = page.locator("#tools > h2").get_attribute("id")
+                assert heading_id
+                tools_spot = page.locator(f'.ui-world-spots [data-head="{heading_id}"]')
+                expect(tools_spot).to_be_visible()
+            elif state == "favorites":
+                tools_spot.locator("..").locator(".ui-world-star").click()
+                page.locator('.ui-chrome [data-menu="favorites"] > summary').click()
+                expect(page.locator(".ui-world-favs a").filter(has_text="Tools")).to_be_visible()
+            elif state == "more":
+                page.locator('.ui-chrome [data-menu="more"] > summary').click()
+                expect(page.locator('.ui-chrome [data-menu="more"] .ui-world-panel')).to_be_visible()
+            else:
+                page.reload()
+            expect(page.locator("#tools-chrome [data-lang]")).to_have_value("en")
+            expect(page.locator("body")).to_have_attribute("data-ui-theme", theme)
+            expect(page.locator('#intro [lang="en"]')).to_be_visible()
+            expect(page.locator("#intro-title")).to_have_text("👋 Hello")
+            expect(page.locator('#intro [lang="ja"]')).to_be_hidden()
+            expect(page.locator("#tools .portal-card")).to_have_count(len(front.PORTAL))
+            expect(page.locator("#guide-demos")).to_have_accessible_name("🎞 GIF demo")
+            items = observe(page, target_lang="en")
+        except (sync_api.Error, AssertionError, ValueError) as error:
+            errors[state] = str(error)
+            return None
+        actual = Counter((item["kind"], item["tag"], item["attr"], item["text"]) for item in items)
+        required = expected
+        if state == "settings":
+            # PSWB owns spell translations; also require the options to be observed,
+            # rather than letting absent/hidden options satisfy the leak classifier.
+            required = expected + Counter(
+                ("text", "option", None, label) for label in (
+                    "Hiragana", "Hiragana + Katakana",
+                    "Hiragana + Katakana + Latin letters", "All (+ Kanji)",
+                )
+            )
+        return [*blueprobe["locale"].filter_items(items, allow_patterns=allowed),
+                *({"kind": "missing_expected", "item": list(key), "count": count}
+                  for key, count in (required - actual).items())]
+
+    report = evaluate(targets, run_static=lambda _: findings, run_browser=run_browser)
+    assert not findings, json.dumps(findings, ensure_ascii=False, indent=2)
+    assert report["verdict"] == "Supported", json.dumps({"report": report, "browser_errors": errors}, ensure_ascii=False, indent=2)
+    assert report["steps_run"] == len(targets)
+
+
+def test_locale_negative_and_unobserved_are_distinct(browser, locale_providers):
+    blueprobe, observe, evaluate = locale_providers
+    html = ('<html lang="en"><body><a>未翻訳</a><img alt="未翻訳画像">'
+            '<span lang="ja">日本語</span><p hidden>非表示</p><code>日本語例</code></body></html>')
+    static = blueprobe["locale"].observe(html)["findings"]
+    tab = browser.new_page()
+    try:
+        tab.set_content(html)
+        live = blueprobe["locale"].filter_items(observe(tab))
+        assert {(item["kind"], item["attr"], item["text"]) for item in live} == {
+            ("text", None, "未翻訳"), ("attr", "alt", "未翻訳画像")}
+        assert live == static
+        tab.set_content('<html lang="ja"><body><span lang="ja">日本語</span></body></html>')
+        wrong = blueprobe["locale"].filter_items(observe(tab), allow_patterns=(r"^日本語$",))
+        assert [item["kind"] for item in wrong] == ["document_lang"]
+        targets = [{"id": "s", "kind": "static", "route": "/"},
+                   {"id": "b", "kind": "browser", "route": "/", "action": "en"}]
+
+        def must_not_run(_):
+            pytest.fail("static counterexample should short-circuit browser")
+
+        rejected = evaluate(targets, run_static=lambda _: static, run_browser=must_not_run)
+        assert rejected["verdict"] == "Rejected" and rejected["steps_run"] == 1
+        assert rejected["propositions"][1]["skipped"] is True
+        unknown = evaluate(targets, run_static=lambda _: [], run_browser=lambda _: None)
+        assert unknown["verdict"] == "Inconclusive" and unknown["propositions"][1]["findings"] is None
+        tab.set_content('<html lang="en"><body><span lang="ja">日本語</span><p hidden>非表示</p></body></html>')
+        clean = blueprobe["locale"].filter_items(observe(tab))
+        assert clean == []
+        assert evaluate(targets, run_static=lambda _: [], run_browser=lambda _: clean)["verdict"] == "Supported"
+    finally:
+        tab.close()
+
+
 @pytest.mark.parametrize("width", [320, 1280])
-def test_portfolio_language_and_tool_io_follow_shared_chrome(page, width):
+@pytest.mark.parametrize("theme", ("github-like", "terminal"))
+def test_portfolio_language_and_tool_io_follow_shared_chrome(page, width, theme):
     page.set_viewport_size({"width": width, "height": 900})
+    page.emulate_media(color_scheme="dark" if theme == "terminal" else "light")
     page.goto("/")
+    choose(page, COLOURS, theme)
+    page.locator('.ui-chrome [data-menu="settings"] > summary').click()
     chrome = page.locator("#tools-chrome")
     header = chrome.locator(":scope > .ui-world-tools")
     settings = header.locator('[data-menu="settings"] > summary')
@@ -1512,6 +1803,7 @@ def test_portfolio_language_and_tool_io_follow_shared_chrome(page, width):
 
     page.goto("/tools/#listen")
     expect(page.locator("#tools-chrome [data-lang]")).to_have_value("ja")
+    expect(page.locator("body")).to_have_attribute("data-ui-theme", theme)
     lyrics = page.get_by_label("歌詞メモ", exact=True)
     lyrics.fill("この文字列は翻訳しない")
     rail = chrome.locator(":scope > .ui-world-side")
@@ -1642,8 +1934,8 @@ def test_modern_keeps_the_web_notation_with_a_terminal_look(page, site):
     page.click('label[for="ui-tabs-profile-1"]')                    # 🗂️ Skills: the radio shows the panel, the CSS grows each bar to its level
     expect(page.locator(".skill-bar-fill").first).to_be_visible()
     first = PROFILE["skills"][0]["items"][0]["level"]
-    page.wait_for_function("""(level) => { const bar = document.querySelector('.skill-bar-fill');
-        return Math.abs(bar.getBoundingClientRect().width / bar.parentElement.getBoundingClientRect().width * 100 - level) < 1; }""", arg=first)
+    page.wait_for_function("""(level) => { const bar = document.querySelector('.skill-bar-fill'), track = bar.parentElement.getBoundingClientRect();
+        return track.height % 8 === 0 && Math.abs(bar.getBoundingClientRect().width / track.width * 100 - level) < 1; }""", arg=first)
     expect(page.locator(".timeline-item")).to_have_count(len(PROFILE["career"]))
     expect(page.locator('#projects-render-root[data-renderer="web"] .ui-card')).to_have_count(COUNT)
     style = page.evaluate("""() => { const body = getComputedStyle(document.body), card = getComputedStyle(document.querySelector('.card'));
@@ -2061,8 +2353,24 @@ def test_rich_markdown_html_conversion_and_text_file_open(page):
         {"name": "table.csv", "mimeType": "text/csv", "buffer": "名前,値\n東京,2\n".encode()}
     )
     expect(frame.locator("table td").first).to_have_text("東京", timeout=60000)
+    page.locator("#rich-markdown-file-data").set_input_files(
+        {"name": "formula.toon", "mimeType": "text/plain", "buffer": b"math:\n  frac[2]: x,7"}
+    )
+    expect(frame.locator("mfrac mn")).to_have_text("7", timeout=60000)
+    page.locator("#rich-markdown-file-code").set_input_files(
+        {"name": "formula.mathml", "mimeType": "application/mathml+xml",
+         "buffer": b'<math xmlns="http://www.w3.org/1998/Math/MathML"><mi>z</mi></math>'}
+    )
+    expect(frame.locator("math mi")).to_have_text("z", timeout=60000)
+    page.locator("#rich-markdown-file-data").set_input_files(
+        {"name": "sample.graphml", "mimeType": "application/xml",
+         "buffer": b'<graphml xmlns="http://graphml.graphdrawing.org/xmlns"/>'}
+    )
+    expect(frame.locator("article")).to_contain_text("スキーマ未検証", timeout=60000)
+    expect(frame.locator("article")).to_contain_text("graphml")
+    expect(frame.locator("graphml")).to_have_count(0)
     page.locator("#rich-markdown-file").set_input_files(
         {"name": "test.exe", "mimeType": "application/octet-stream", "buffer": b"not a document"}
     )
     expect(page.locator("#rich-markdown-status")).to_contain_text("未対応", timeout=60000)
-    expect(frame.locator("table td").first).to_have_text("東京")
+    expect(frame.locator("article")).to_contain_text("graphml")

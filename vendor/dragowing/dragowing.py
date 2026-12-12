@@ -1295,25 +1295,15 @@ def series_figure(x, y, *, name="", title="", x_title="", y_title="", mode="line
 
 
 def multi_series_figure(series, *, title="", x_title="", y_title="", shapes=None) -> dict:
-    """📈 Multiple aligned (x, y) series on one coordinate plane (e.g. particle trajectories)."""
+    """Compose series_figure traces on one plane, preserving their order and gaps."""
     traces = []
     for entry in series:
         if not isinstance(entry, dict) or "x" not in entry or "y" not in entry:
             raise ValueError("each series entry must be a mapping with x and y")
-        x, y = list(entry["x"]), list(entry["y"])
-        if len(x) != len(y):
-            raise ValueError("aligned x and y required")
-        mode = entry.get("mode", "lines")
-        if mode not in ("lines", "markers", "lines+markers"):
-            raise ValueError("unsupported mode")
-        trace = {
-            "type": "scatter",
-            "x": deepcopy(x),
-            "y": deepcopy(y),
-            "name": entry.get("name", ""),
-            "mode": mode,
-            "connectgaps": False,
-        }
+        spec = series_figure(entry["x"], entry["y"], name=entry.get("name", ""),
+                             mode=entry.get("mode", "lines"), title=title,
+                             x_title=x_title, y_title=y_title)
+        trace = spec["data"][0]
         line = {}
         if entry.get("color"):
             line["color"] = entry["color"]
@@ -1324,13 +1314,7 @@ def multi_series_figure(series, *, title="", x_title="", y_title="", shapes=None
         traces.append(trace)
     if not traces:
         raise ValueError("at least one series is required")
-    layout = {
-        "template": {},
-        "font": {"family": FONT},
-        "title": {"text": title},
-        "xaxis": {"title": {"text": x_title}},
-        "yaxis": {"title": {"text": y_title}},
-    }
+    layout = spec["layout"]
     if shapes:
         layout["shapes"] = deepcopy(list(shapes))
     spec = {"data": traces, "layout": layout}
@@ -2443,12 +2427,14 @@ def graph_lane_positions(lanes, *, x_coordinates=None):
 def graph_figure(nodes, edges, values=None, *, dims=2, title="", positions=None, directed=False,
                  spine=None, labels="all", node_labels=None, edge_labels=None,
                  node_colors=None, edge_colors=None, margin=None,
-                 edge_dashes=None, annotations=None):
+                 edge_dashes=None, annotations=None, center=None):
     """🕸️ 節点と辺の図（2D は scatter、3D は scatter3d）。分野を問わない: FFSS の槽と管、ONTO の概念と関係など。
 
     nodes は名前の列、edges は (名前, 名前) の列（directed=True は矢印）、values は節点ごとの量（色・ホバー）。
     positions（{名前: (x, y[, z])}）を省くと、2D は円周、3D は球面（フィボナッチ）に同じ順で並べる。
     spine は明示した枢軸の順序。labels="spine" は軸以外の常時ラベルを省略するが、ホバーには全節点名を残す。
+    center は2D円周配置で原点に置く既存節点ID。残りは入力順で円周上に置き、
+    labels="center" で中心だけを表示する。positions/spine と併用不可。辺は推論しない。
     node_labels は ID から表示名への対応、edge_labels は入力辺と同順の関係名。表示だけを変え、関係・方向は推論しない。
     Optional node_colors and edge_colors are explicit #RRGGBB lists in input order;
     colored edge traces retain original indices and the existing sampled routes.
@@ -2510,18 +2496,29 @@ def graph_figure(nodes, edges, values=None, *, dims=2, title="", positions=None,
     values = [1.0] * len(nodes) if values is None else [float(v) for v in values]
     if len(values) != len(nodes) or not all(math.isfinite(v) for v in values):
         raise ValueError("one finite value per node")
-    if labels not in ("all", "spine", "none") or labels == "spine" and spine is None:
-        raise ValueError("labels must be all, none, or spine with a spine")
+    if center is not None and (
+            not isinstance(center, str) or center not in index or dims != 2
+            or positions is not None or spine is not None):
+        raise ValueError("center requires an existing 2D node ID and no positions or spine")
+    if (labels not in ("all", "spine", "center", "none")
+            or labels == "spine" and spine is None
+            or labels == "center" and center is None):
+        raise ValueError("labels must be all, none, spine with a spine, or center with a center")
     if spine is not None:
         if positions is not None:
             raise ValueError("positions and spine are mutually exclusive")
         spine = [str(n) for n in spine]
-        edges = list(edges)
         positions = graph_spine_positions(nodes, edges, spine, dims=dims)
     if positions is None:
         n, golden = len(nodes), math.pi * (3 - math.sqrt(5))
         if dims == 2:
-            points = [(math.cos(2 * math.pi * i / n), math.sin(2 * math.pi * i / n)) for i in range(n)]
+            ring = [node for node in nodes if node != center]
+            radial = {node: (math.cos(math.tau * i / len(ring)),
+                             math.sin(math.tau * i / len(ring)))
+                      for i, node in enumerate(ring)}
+            if center is not None:
+                radial[center] = (0., 0.)
+            points = [radial[node] for node in nodes]
         else:
             points = [(math.sqrt(1 - z * z) * math.cos(golden * i), math.sqrt(1 - z * z) * math.sin(golden * i), z)
                       for i, z in ((i, 1 - (2 * i + 1) / n) for i in range(n))]
@@ -2608,10 +2605,13 @@ def graph_figure(nodes, edges, values=None, *, dims=2, title="", positions=None,
             relation_hover.append(escape(f"{a} → {b}: {edge_labels[i]}"))
     kind = "scatter" if dims == 2 else "scatter3d"
     node_names = [escape(n if node_labels is None else node_labels[n]) for n in nodes]
-    shown = set(nodes if labels == "all" else spine if labels == "spine" else ())
+    shown = set(nodes if labels == "all" else spine if labels == "spine"
+                else (center,) if labels == "center" else ())
     display_labels = [name if node in shown else "" for node, name in zip(nodes, node_names)]
-    colors = (node_colors if node_colors is not None else
-              [heat_color(v, min(values), max(values)) for v in values])
+    colors = node_colors
+    if colors is None:
+        low, high = min(values), max(values)
+        colors = [heat_color(v, low, high) for v in values]
     traces = []
     for (color, dash), lines in line_groups.items():
         indices = line_indices[color, dash]
@@ -2831,7 +2831,7 @@ def ffss_series_markdown(records, experiment, *, x, y) -> str:
 
 
 def figure_fence_html(source: str) -> str:
-    """Render a 2D fence through the existing pinned SVG renderer, without JS.
+    """Render a fence as an existing SVG or animated GIF image, without JS.
 
     SVG is embedded as an image (no temporary asset, no active SVG document).
     A 3D graph requires an explicit interactive host: use figure_fence_spec and
@@ -2840,16 +2840,13 @@ def figure_fence_html(source: str) -> str:
     spec = figure_fence_spec(source)
     if any(trace.get("type") == "scatter3d" for trace in spec["data"]):
         raise ValueError("3D figures require an explicit Plotly host")
-    if spec.get("layout", {}).get("meta", {}).get("gif"):
-        gif = figure_gif(spec)
-        data = base64.b64encode(gif).decode("ascii")
-        return ('<figure class="dragowing-figure"><img alt="DRAgoWing animated figure" '
-                'style="max-width:100%;height:auto" src="data:image/gif;base64,'
-                + data + '"></figure>')
-    svg = figure_svg(spec)
-    data = base64.b64encode(svg).decode("ascii")
-    return ('<figure class="dragowing-figure"><img alt="DRAgoWing figure" '
-            'style="max-width:100%;height:auto" src="data:image/svg+xml;base64,'
+    animated = bool(spec.get("layout", {}).get("meta", {}).get("gif"))
+    raw = figure_gif(spec) if animated else figure_svg(spec)
+    mime = "image/gif" if animated else "image/svg+xml"
+    alt = "DRAgoWing animated figure" if animated else "DRAgoWing figure"
+    data = base64.b64encode(raw).decode("ascii")
+    return (f'<figure class="dragowing-figure"><img alt="{alt}" '
+            f'style="max-width:100%;height:auto" src="data:{mime};base64,'
             + data + '"></figure>')
 
 

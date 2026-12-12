@@ -320,7 +320,7 @@ def clip_html(clip, rate, base):
             f'<button type="button" class="ui-button" data-play aria-pressed="false">▶ 再生</button>'
             f'<dl>{facts}</dl>'
             f'<picture><source media="{DARK_MEDIA}" srcset="{dark}">'
-            f'<img src="{light}" alt="{key} のスペクトル（Hz と dB）" width="{SVG_WIDTH}" height="{SVG_HEIGHT}" loading="lazy"></picture>'
+            f'<img decoding="async" src="{light}" alt="{key} のスペクトル（Hz と dB）" width="{SVG_WIDTH}" height="{SVG_HEIGHT}" loading="lazy"></picture>'
             '</article>')
 
 

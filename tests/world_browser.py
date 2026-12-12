@@ -1807,7 +1807,7 @@ class ToolChromeTests(unittest.TestCase):
                 self.assertLessEqual(head["height"], 96 if width > 600 else 136, head)                # the page keeps its height
                 buttons = page.evaluate("[...document.querySelectorAll('.ui-chrome summary, .ui-chrome .ui-world-home')].filter(b => !b.closest('[hidden]'))"   # 📂 hides while the page takes no file
                                         ".map(b => { const r = b.getBoundingClientRect(); return [r.width, r.height] })")
-                self.assertTrue(all(w >= 40 and h >= 40 for w, h in buttons), buttons)
+                self.assertTrue(all(w >= 40 and h >= 40 and w % 8 == 0 and h % 8 == 0 for w, h in buttons), buttons)
                 self.assertEqual(self.errors, [])
 
     def test_without_javascript_the_board_home_and_the_list_still_work(self):
