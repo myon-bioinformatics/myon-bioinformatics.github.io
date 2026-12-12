@@ -1590,6 +1590,38 @@ def test_rich_markdown_live_esm_matches_build_and_loads_only_on_edit(staged_chro
                 manifest = receipt.json()["module" if provider == "temml" else "bundle"]
                 assert evidence["assets"][name]["sha256"] == manifest["sha256"]
                 evidence["assets"][name]["gzip_bytes"] = manifest["gzip_bytes"]
+        # Preset selection must not silently replace a draft, even while a file is loading.
+        preset = page.locator("#rich-markdown-preset")
+        expect(preset).to_be_visible()
+        draft = "## unsaved preset draft\n"
+        box.fill(draft)
+        page.once("dialog", lambda dialog: dialog.dismiss())
+        preset.select_option("docs/tools-rich-markdown.md")
+        expect(box).to_have_value(draft)
+        expect(preset).to_have_value("")
+        page.evaluate("""() => {
+            const original = File.prototype.arrayBuffer;
+            File.prototype.arrayBuffer = function () {
+                return this.name === 'delayed.md'
+                    ? new Promise(resolve => { window.releaseRichImport = () => original.call(this).then(resolve); })
+                    : original.call(this);
+            };
+        }""")
+        page.locator("#rich-markdown-file").set_input_files({
+            "name": "delayed.md", "mimeType": "text/markdown", "buffer": b"## delayed old file\n",
+        })
+        page.wait_for_function("typeof window.releaseRichImport === 'function'")
+        page.once("dialog", lambda dialog: dialog.accept())
+        preset.select_option("docs/rich-markdown.md")
+        expect(box).to_have_value(original)
+        page.evaluate("window.releaseRichImport()")
+        expect(frame.locator("h2", has_text="区間ごとの変化を比べる")).to_be_visible(timeout=60000)
+        expect(box).to_have_value(original)
+        page.locator("#rich-markdown-file").set_input_files({
+            "name": "fresh.md", "mimeType": "text/markdown", "buffer": b"## fresh file\n",
+        })
+        expect(frame.locator("h2", has_text="fresh file")).to_be_visible(timeout=60000)
+        expect(box).to_have_value("## fresh file\n")
         assert not errors, errors
         evidence["status"] = "pass"
         output = Path(os.environ.get("STUDIO_CLIPBOARD_EVIDENCE") or tmp_path)
