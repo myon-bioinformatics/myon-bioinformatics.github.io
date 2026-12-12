@@ -445,12 +445,16 @@ def _rich_markdown():
     return module
 
 
-def markdown_fragment(root: Path, relative: str) -> str:
-    """📄 A reviewed repository .md file (never visitor-supplied HTML) as rich HTML at build time, via tools/rich_markdown.py."""
+def _markdown_source(root: Path, relative: str) -> str:
+    """Read a reviewed repository Markdown file, never visitor-supplied HTML."""
     path = (root / relative).resolve()
     if not path.is_relative_to(root.resolve()) or not path.is_file() or path.suffix.lower() != '.md':
         raise ValueError('Markdown source must be an existing repository .md file')
-    return _rich_markdown().render_fragment(path.read_text(encoding='utf-8'))
+    return path.read_text(encoding='utf-8')
+
+
+def markdown_fragment(root: Path, relative: str) -> str:
+    return _rich_markdown().render_fragment(_markdown_source(root, relative))
 
 
 def table_bars(fragment: str) -> str:
@@ -602,12 +606,19 @@ def ui_text(en: str, ja: str) -> str:
 
 def intro_section_html(root: Path | None = None) -> str:
     base = Path(__file__).resolve().parents[1] if root is None else root
-    versions = "".join(
-        f'<div lang="{lang}" data-portfolio-intro="{lang}"{" hidden" if lang == "ja" else ""}>'
-        f'{markdown_fragment(base, source).strip()}</div>'
-        for lang, source in (("en", "docs/intro.md"), ("ja", "docs/intro.ja.md"))
-    )
-    return f'    <section id="intro" class="container intro">\n      {versions}\n    </section>\n\n'
+    titles, versions = {}, []
+    for lang, source in (("en", "docs/intro.md"), ("ja", "docs/intro.ja.md")):
+        first, _, body = _markdown_source(base, source).partition('\n')
+        if not first.startswith('## ') or not first[3:].strip():
+            raise ValueError(f'Intro must start with a level-two title: {source}')
+        titles[lang] = first[3:].strip()
+        hidden = ' hidden' if lang == 'ja' else ''
+        fragment = _rich_markdown().render_fragment(body.lstrip('\n')).strip()
+        versions.append(f'<div lang="{lang}" data-portfolio-intro="{lang}"{hidden}>{fragment}</div>')
+    # One heading means the shared TOC has one destination in either language.
+    title = ui_text(titles["en"], titles["ja"])
+    content = ''.join(versions)
+    return f'    <section id="intro" class="container intro">\n      <h2 id="intro-title">{title}</h2>\n      {content}\n    </section>\n\n'
 
 
 def profile_section_html(view) -> str:
