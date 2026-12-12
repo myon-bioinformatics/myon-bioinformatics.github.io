@@ -29,6 +29,12 @@ This repository owns canonical public data that is shared across the myon-bioinf
 
 移行は小さく一件ずつ。既存の Markdown／TOON の読み取りと検証を再利用し、意図した文面を除いて表示・言語切替・公開データの形・リンクと操作が変わらないことを検査してから、旧原稿を取り除く。
 
+### 機械が読むJSONL
+
+追記・差分・逐次処理をする独立レコード（一覧、観測、ログ、証跡）は、重複する定義を除いたうえで JSONL を優先する。人が直す文章・カードの構造は Markdown＋TOON のままにする。1つの設定文書や公開 API を、拡張子を揃えるためだけに JSONL にしない。既存の公開 JSON が必要なら同じ URL と形式を保ち、正本は二重にしない。
+
+たとえばワールド／大阪のガイドの JSON と Markdown は、現状は両方ともゲーム仕様からの生成物。既存テストは JSON を照合・参照するため、まず参照先と検査の独立性を確認する。必要なら同じ生成元から JSONL を出し、ノード・辺・診断の区別、順序と参照が復元できることを確認したうえで、旧スナップショットを重複保守しない形にする。元の証跡と新たな計測を混同しない。
+
 ## Ownership rules
 
 1. Change a fact in its canonical source first.
