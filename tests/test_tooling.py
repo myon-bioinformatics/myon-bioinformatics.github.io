@@ -370,13 +370,21 @@ def test_invalid_main_arguments_do_not_write(flags, monkeypatch):
     assert error.value.code == 2
 
 
+def test_dragon_art_save_is_a_header_row():
+    """🐉 Under the 🧰 header the London dragon's 原画 JSON is a 💾 row (PySaiyanWeBoo's data-chrome-io), not a link of its own."""
+    import pysaiyanweboo as ui
+    page = assets.world_page(ui)
+    assert '<a download="london-dragon.json" href="./worlds/london-dragon.json" data-chrome-io="🐉 原画 JSON">' in page
+
+
 def test_molecule_way_in_and_out_are_header_rows():
     """⚛️ Under the 🧰 header the viewer's file input is a 📂 row and its PNG a 💾 row (PySaiyanWeBoo's data-chrome-io)."""
     import pysaiyanweboo as ui
     page = ''.join(assets.molecule_panel(ui).values())
     assert 'id="molecule-file" data-chrome-io="⚛️ 分子構造" hidden accept="' in page
     assert 'id="molecule-png" data-chrome-io="📷 PNG">📷 PNG' in page
-    assert 'id="molecule-fetch">⬇️ RCSB' in page                         # 🔎 a fetch by ID stays in the bar: it is not a file
+    assert ('id="molecule-fetch">⬇️ <abbr title="Research Collaboratory for Structural Bioinformatics">'
+            'RCSB</abbr></button>') in page                         # 🔎 a fetch by ID stays in the bar: it is not a file
 
 
 def test_molecule_measure_runs_the_shipped_bundle_as_the_page_does(tmp_path):
