@@ -3,6 +3,7 @@
 import unittest
 import json
 import runpy
+import shlex
 import tomllib
 from pathlib import Path
 
@@ -135,7 +136,7 @@ def test_browser_lane_installs_locked_python_playwright():
     assert 'node-version: "26.15.0"' in static_node
     assert static.index(static_node) < static.index("python -S .github/scripts/test-plan.py --run-static")
     assert 'tests/test_world.py' not in browser
-    assert 'python tests/world_browser.py -v' in browser
+    assert 'tests/world_browser.py' in browser
     steps = browser.split('\n      - ')[1:]
     node_steps = [step for step in steps if 'uses: actions/setup-node@' in step]
     assert len(node_steps) == 1
@@ -154,6 +155,40 @@ def test_browser_lane_installs_locked_python_playwright():
     groups = tomllib.loads((ROOT / 'pyproject.toml').read_text())['dependency-groups']
     assert {'include-group': 'samples'} in groups['browser']                         # Playwright comes with the 🎥 samples group
     assert any(isinstance(item, str) and item.startswith('playwright>=') for item in groups['samples'])
+
+
+def test_world_shards_keep_one_partition_and_require_every_report():
+    browser = fleet.workflow_job(ROOT, "browser")
+    commands = [shlex.split(line.partition("run:")[2]) for line in browser.splitlines()
+                if line.lstrip().startswith("run:") and "tests/world_browser.py" in line]
+    expected = [
+        ["python", "-m", "pytest", "-p", "nagoyaction", "-p", "no:cacheprovider",
+         "tests/world_browser.py", "-q", "--localci-repeat", "4", "--localci-round", str(i),
+         "--localci-seed", "7", "--localci-preserve-order", f"--junitxml=reports/world-{i}.xml"]
+        for i in range(1, 5)
+    ]
+    # One copy of every round, with identical collection inputs and distinct outputs.
+    assert commands == expected
+    provider = browser.index("name: Checkout verified NagoyAction pytest partitioner")
+    group = browser.index("- parallel:")
+    upload = browser.index("name: Preserve all World shard JUnit reports")
+    assert provider < group < upload < browser.index("name: Preserve screenshots and generated evidence")
+    members = browser[group:upload]
+    assert members.count("if: needs.static.outputs.world == 'true'") == 4
+    assert members.count('WORLD_SHOTS: ""') == 4
+    assert members.count("PYTHONPATH: ${{ github.workspace }}/.test-deps/world-nagoyaction") == 4
+    assert "continue-on-error" not in members
+    assert "if: ${{ !cancelled() && needs.static.outputs.world == 'true' }}" in browser[upload:]
+    assert "path: reports/world-*.xml" in browser[upload:]
+    assert "if-no-files-found: error" in browser[upload:]
+    collector = fleet.workflow_job(ROOT, "failure-identity")
+    reports = ["junit-portal-py3.15/portal.xml", *(
+        f"junit-world-py3.15/world-{i}.xml" for i in range(1, 5))]
+    full = json.dumps(reports, separators=(",", ":"))
+    static = json.dumps(reports[:1], separators=(",", ":"))
+    assert ("expected-reports: ${{ needs.static.outputs.world == 'true' && '" + full +
+            "' || '" + static + "' }}") in collector
+    assert "browser.result" not in collector  # Missing/failed shards remain expected.
 
 
 def test_pages_browser_modules_use_one_nagoyaction_pipeline():

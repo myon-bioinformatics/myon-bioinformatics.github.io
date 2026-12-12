@@ -380,10 +380,51 @@ jobs:
       - name: Check routed Image and Slide Studio file operations in Chromium
         if: needs.static.outputs.studio == 'true'
         run: python -m pytest tests/studio_routes_browser.py -q
-      # 🌍 The static plan runs the Node 26 world.js harnesses; Chromium walks every world here.
-      - name: Check the world in Chromium
+      - name: Checkout verified NagoyAction pytest partitioner
         if: needs.static.outputs.world == 'true'
-        run: python tests/world_browser.py -v
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: myon-bioinformatics/NagoyAction
+          ref: e992ae56d69b32be7b3655481c2654b20e457ba3
+          path: .test-deps/world-nagoyaction
+          persist-credentials: false
+          sparse-checkout: nagoyaction.py
+          sparse-checkout-cone-mode: false
+      # All rounds collect the same tests with one seed. Processes own browser/temp paths;
+      # the group joins every writer before JUnit and browser evidence are uploaded.
+      - parallel:
+          - name: Check the world in Chromium (1 of 4)
+            if: needs.static.outputs.world == 'true'
+            env:
+              PYTHONPATH: ${{ github.workspace }}/.test-deps/world-nagoyaction
+              WORLD_SHOTS: ""
+            run: python -m pytest -p nagoyaction -p no:cacheprovider tests/world_browser.py -q --localci-repeat 4 --localci-round 1 --localci-seed 7 --localci-preserve-order --junitxml=reports/world-1.xml
+          - name: Check the world in Chromium (2 of 4)
+            if: needs.static.outputs.world == 'true'
+            env:
+              PYTHONPATH: ${{ github.workspace }}/.test-deps/world-nagoyaction
+              WORLD_SHOTS: ""
+            run: python -m pytest -p nagoyaction -p no:cacheprovider tests/world_browser.py -q --localci-repeat 4 --localci-round 2 --localci-seed 7 --localci-preserve-order --junitxml=reports/world-2.xml
+          - name: Check the world in Chromium (3 of 4)
+            if: needs.static.outputs.world == 'true'
+            env:
+              PYTHONPATH: ${{ github.workspace }}/.test-deps/world-nagoyaction
+              WORLD_SHOTS: ""
+            run: python -m pytest -p nagoyaction -p no:cacheprovider tests/world_browser.py -q --localci-repeat 4 --localci-round 3 --localci-seed 7 --localci-preserve-order --junitxml=reports/world-3.xml
+          - name: Check the world in Chromium (4 of 4)
+            if: needs.static.outputs.world == 'true'
+            env:
+              PYTHONPATH: ${{ github.workspace }}/.test-deps/world-nagoyaction
+              WORLD_SHOTS: ""
+            run: python -m pytest -p nagoyaction -p no:cacheprovider tests/world_browser.py -q --localci-repeat 4 --localci-round 4 --localci-seed 7 --localci-preserve-order --junitxml=reports/world-4.xml
+      - name: Preserve all World shard JUnit reports
+        if: ${{ !cancelled() && needs.static.outputs.world == 'true' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: junit-world-py3.15
+          path: reports/world-*.xml
+          if-no-files-found: error
+          retention-days: 14
       - name: Preserve screenshots and generated evidence
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -411,6 +452,6 @@ jobs:
     uses: myon-bioinformatics/myon-bioinformatics/.github/workflows/reusable-junit-identity.yml@main
     with:
       producer-failed: ${{ contains(needs.*.result, 'failure') }}
-      expected-reports: '["junit-portal-py3.15/portal.xml"]'
+      expected-reports: ${{ needs.static.outputs.world == 'true' && '["junit-portal-py3.15/portal.xml","junit-world-py3.15/world-1.xml","junit-world-py3.15/world-2.xml","junit-world-py3.15/world-3.xml","junit-world-py3.15/world-4.xml"]' || '["junit-portal-py3.15/portal.xml"]' }}
       commit-sha: ${{ github.event.pull_request.head.sha || github.sha }}
       output-artifact: portal-failure-identity
