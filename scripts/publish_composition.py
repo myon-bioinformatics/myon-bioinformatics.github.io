@@ -48,6 +48,7 @@ EDITOR_HTML = """<section id="composition" class="ui-panel" data-music-editor da
             ("🎶", 1, "全音符"), ("🎵", 2, "二分音符"), ("♩", 4, "四分音符"), ("♪", 8, "八分音符"), ("♬", 16, "十六分音符"))) + """</select></label>
     <label title="押した音をトラックに足す"><input type="checkbox" id="song-key-stamp" checked> ✍️ 入力</label>
     <label title="PCキーボード（既定 A〜J・Z/X）で鍵盤を弾く"><input type="checkbox" id="song-pc-keys"> ⌨️ PC鍵盤</label>
+    <small class="ui-muted"><kbd>A</kbd>〜<kbd>J</kbd>・<kbd>Z</kbd>/<kbd>X</kbd></small>
     <button class="ui-button" type="button" id="song-pc-bind" aria-pressed="false" title="任意のPCキーを鍵盤に割り当てる">🎛 キー割当</button>
     <a href="https://github.com/myon-bioinformatics/MAKIMONO/blob/main/docs/browser-modules.md" title="🎼 録音: nbrosowsky/tonejs-instruments（CC BY 3.0）・sonic-pi-net/sonic-pi（CC0）・karolpiczak/ESC-50 の ESC-10（CC BY 3.0）">©</a>
   </div>
@@ -65,7 +66,7 @@ EDITOR_HTML = """<section id="composition" class="ui-panel" data-music-editor da
   <p class="ui-status" id="song-timeline-status" hidden></p>
   <label class="ui-field"><span data-texts='{"ja":"歌詞メモ","en":"Lyrics notes"}'>歌詞メモ</span><textarea class="ui-input" id="song-lyrics" autocomplete="off" autocapitalize="sentences" data-ui-draft="portfolio-song-lyrics" rows="4" placeholder="歌詞をメモ（任意・再生には使いません）" aria-describedby="song-lyrics-note"></textarea></label>
   <p class="ui-muted" id="song-lyrics-note" data-texts='{"ja":"曲データに保存されます。再生時に歌う機能ではありません。","en":"Saved with the score. These notes are not sung during playback."}'>曲データに保存されます。再生時に歌う機能ではありません。</p>
-  <details class="ui-panel listen-cochlea-panel" data-cochlea-panel>
+  <details class="ui-panel listen-cochlea-panel" name="listen-tools" data-cochlea-panel>
     <summary>👂 聴覚器（蝸牛 ERB モデル）</summary>
     <p>外耳・中耳の通過特性 → 蝸牛基底膜（16 ERB 帯域: 100–3800 Hz）→ 有毛細胞整流・対数圧縮による発火分布をリアルタイム表示します。</p>
     <div class="ui-studio-row">
@@ -75,7 +76,7 @@ EDITOR_HTML = """<section id="composition" class="ui-panel" data-music-editor da
     <canvas class="listen-cochlea" id="song-cochlea-canvas" width="560" height="150" aria-label="蝸牛 ERB 発火マップ"></canvas>
     <p class="ui-status" id="song-cochlea-status" role="status">鍵盤を押すかマイクを開くと基底膜の発火を表示します。</p>
   </details>
-  <details class="ui-panel listen-xy-panel" data-xy-panel>
+  <details class="ui-panel listen-xy-panel" name="listen-tools" data-xy-panel>
     <summary>🎛 サンプラー＆XYパッド（エフェクター・音階演奏）</summary>
     <div class="ui-studio-row">
       <button class="ui-button" type="button" id="song-sample-rec" aria-pressed="false">⏺ 録音して鍵盤化（2秒）</button>
@@ -91,7 +92,7 @@ EDITOR_HTML = """<section id="composition" class="ui-panel" data-music-editor da
     <canvas class="listen-xy" id="song-xy-pad" width="320" height="180" aria-label="XY エフェクター・音階パッド"></canvas>
     <p class="ui-status" id="song-xy-status" role="status">パッドに触れて動かすと演奏・フィルタ操作ができます。</p>
   </details>
-  <details class="ui-panel listen-soundtest-panel" data-soundtest-panel>
+  <details class="ui-panel listen-soundtest-panel" name="listen-tools" data-soundtest-panel>
     <summary>🔊 サウンド＆マイクテスト</summary>
     <div class="ui-studio-row">
       <button class="ui-button" type="button" id="song-test-left">◀ 左 (L)</button>
