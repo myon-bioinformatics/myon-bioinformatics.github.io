@@ -735,7 +735,8 @@ def molecule_panel(ui) -> dict[str, str]:
     body = ('<main class="ui-page"><h1>⚛️ 分子ビューア</h1><div class="molecule-bar">'
             '<label class="ui-button">📂 開く<input type="file" id="molecule-file" data-chrome-io="⚛️ 分子構造" hidden accept="'
             + ','.join('.' + extension for extension in MOLECULE_FORMATS) + '"></label>'
-            '<input type="text" id="molecule-id" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="search" placeholder="🔎 1CRN" aria-label="PDB ID">'
+            '<input type="text" id="molecule-id" maxlength="4" list="molecule-id-presets" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="search" placeholder="🔎 1CRN" aria-label="PDB ID">'
+            '<datalist id="molecule-id-presets"><option value="1CRN"><option value="1UBQ"><option value="4HHB"><option value="1A3N"><option value="2PTC"></datalist>'
             '<button type="button" class="ui-button" id="molecule-fetch">⬇️ RCSB</button>'
             '<select id="molecule-style" aria-label="表示"><option value="ballstick">🍡 球棒</option>'   # 🍡 first: atoms without bonds still show
             '<option value="stick">🦯 棒</option><option value="sphere">⚪ 球</option><option value="line">〰️ 線</option></select>'
