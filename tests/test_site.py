@@ -3487,7 +3487,16 @@ def test_weekly_markdown_fragment_rejects_invalid_paths():
 def test_front_page_renders_intro_and_rich_markdown_documents(tmp_path, monkeypatch):
     front = _front()
     intro = front.intro_section_html()
-    assert '<section id="intro" class="container intro">' in intro and '<h2>👋 Hello</h2>' in intro
+    from html import unescape
+
+    assert '<section id="intro" class="container intro">' in intro
+    headings = re.findall(r'<h2 id="intro-title"><span data-texts="([^"]+)">(.*?)</span></h2>', intro)
+    assert len(headings) == intro.count('<h2') == 1
+    dictionary, title = headings[0]
+    assert json.loads(unescape(dictionary)) == {"en": "👋 Hello", "ja": "👋 はじめまして"}
+    assert unescape(title) == "👋 Hello"
+    assert '<div lang="en" data-portfolio-intro="en">' in intro
+    assert '<div lang="ja" data-portfolio-intro="ja" hidden>' in intro
     (tmp_path / 'docs').mkdir()
     monkeypatch.setattr(front, "site_layout", lambda root: ("modern", [
         ("document", {"id": "rich", "title": "📝 Rich", "source": "docs/rich-markdown.md"})
