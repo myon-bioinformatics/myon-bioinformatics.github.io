@@ -408,12 +408,15 @@ def test_rich_markdown_presets_keep_blocks_and_styles_in_the_safe_preview(page, 
     page.locator('.ui-chrome [data-menu="settings"] > summary').click()
     frame = page.frame_locator("#rich-markdown-live")
     article = frame.locator("#rich-markdown-document")
+    config = json.loads(page.locator("#rich-markdown-config").text_content())
+    fragments = config["preset_fragments"] | {
+        rich.SOURCE: page.locator("#rich-markdown-document").inner_html()}
     for path, _ in rich.preset_entries():
         source = (ROOT / path).read_text(encoding="utf-8")
         expected = page.evaluate("""html => {
             const template = document.createElement('template');
             template.innerHTML = html; return template.innerHTML;
-        }""", rich.render_fragment(source, with_toc=True))
+        }""", fragments[path])
         preset.select_option(path)
         expect(box).to_have_value(source)
         expect(article).to_have_js_property("innerHTML", expected, timeout=180000)
@@ -431,12 +434,8 @@ def test_rich_markdown_presets_keep_blocks_and_styles_in_the_safe_preview(page, 
                 evidence = ROOT / "test-results/rich-markdown"
                 evidence.mkdir(parents=True, exist_ok=True)
                 controls.screenshot(path=str(evidence / f"{width}-{theme}-preset-params.png"))
-    # An unseen edit is source, not a stale cached form or an executable fragment.
-    edited = ('```pswb-blocks\n[{"type":"params","metrics":[{"id":"edited-value","label":"edited <img src=x>",'
-              '"value":"uncached"}]}]\n```\n')
-    box.fill(edited)
-    expect(article.locator("code.language-pswb-blocks")).to_contain_text("edited <img src=x>", timeout=60000)
-    expect(article.locator(".ui-params, img")).to_have_count(0)
+    # These are authored build fragments, not interactive Python evaluations.
+    assert not any(url.endswith("/rich-markdown/python.json") or "/pyodide@" in url for url in requests)
     assert not any("/rich-markdown/" in url and url.endswith(".mjs") for url in requests)
     assert not errors, errors
 
@@ -871,6 +870,18 @@ def test_rich_markdown_is_typed_kept_as_office_files_and_a_word_file_opens_again
     cam.hold(700)
     target = ui.gif_targets(ROOT / "test-results" / "rich-markdown", ["rich-markdown-document"], run_details=["timestamp"])
     target["rich-markdown-document"].write_bytes(ui.encode_gif(cam.shots, width=392))
+    # The real editing test already owns a live room. Reuse it for the negative
+    # uncached-block case instead of booting Python in every preset matrix cell.
+    requests = []
+    page.on("request", lambda request: requests.append(request.url))
+    # An unseen edit is source, not a stale cached form or an executable fragment.
+    edited = ('```pswb-blocks\n[{"type":"params","metrics":[{"id":"edited-value","label":"edited <img src=x>",'
+              '"value":"uncached"}]}]\n```\n')
+    box.fill(edited)
+    expect(frame.locator("code.language-pswb-blocks")).to_contain_text("edited <img src=x>", timeout=60000)
+    expect(frame.locator(".ui-params, img")).to_have_count(0)
+    assert not any("/rich-markdown/" in url and url.endswith(".mjs") for url in requests)
+    assert not errors, errors
 
 
 def test_moving_sample_is_recorded_for_a_pages_url(site, browser, tmp_path):

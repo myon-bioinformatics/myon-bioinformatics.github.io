@@ -111,7 +111,8 @@ const action = () => {
 };
 let room, booting, asked = 0, manuscriptVersion = 0, later;
 const presetSelect = at('preset');
-let presetValue = presetSelect?.value ?? '', presetText = box.value;
+const initialPreset = presetSelect?.value ?? '', initialFragment = article.innerHTML;
+let presetValue = initialPreset, presetText = box.value;
 const selectManuscript = value => { presetValue = value; if (presetSelect) presetSelect.value = value; };
 const python = async (progress, name, ...args) => {                       // 🐍 this tool's own module, in MAKIMONO's Pyodide room
   room ??= pythonRoom({runtime: cfg.pyodide, sources: new URL(cfg.sources, location.href).href, module: 'makimono_pyodide'});
@@ -172,12 +173,15 @@ const enhance = async drawn => {
   }
   return template.innerHTML;
 };
-const show = async report => {
+const show = async (report, prebuilt) => {
   const turn = ++asked;
   try {
-    const drawn = await python(report, 'preview', box.value, cfg.languages);
-    if (turn !== asked) return;
-    const content = await enhance(drawn);
+    let content = prebuilt;
+    if (content === undefined) {
+      const drawn = await python(report, 'preview', box.value, cfg.languages);
+      if (turn !== asked) return;
+      content = await enhance(drawn);
+    }
     if (turn !== asked) return;                                 // a newer text is on its way
     const page = await framed();
     if (turn !== asked) return;
@@ -220,8 +224,10 @@ if (presetSelect && cfg.presets) {
     const report = action(), progress = text => report(text, false);
     try {
       clearTimeout(later);
+      const content = key === initialPreset ? initialFragment : cfg.preset_fragments[key];
+      if (typeof content !== 'string') throw new Error('Missing built preset');
       box.value = next;
-      await show(progress);
+      await show(progress, content);
       report('');
     } catch (error) { report(failure(error)); }
   });
@@ -658,7 +664,9 @@ def panel(ui):
     config = json.dumps({"pyodide": _module("rich_markdown_chat", ROOT / "scripts/chat.py").RUNTIME["pyodide"],
                          "sources": "rich-markdown/python.json", "saves": list(saves),
                          "languages": list(build_time),
-                         "presets": presets_map}).replace("<", "\\u003c")
+                         "presets": presets_map,
+                         "preset_fragments": {path: markup for path, markup in fragments.items()
+                                              if path != SOURCE}}).replace("<", "\\u003c")
     equation_exchange = (
         '<details id="rich-markdown-exchange"><summary>LaTeX ↔ MathML</summary>'
         '<label for="rich-markdown-exchange-tex">LaTeX</label>'
