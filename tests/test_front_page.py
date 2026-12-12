@@ -1639,10 +1639,10 @@ def test_front_page_english_locale_cross_repo(request, site, locale_front, local
     targets = [{"id": "source", "kind": "static", "route": "/", "scope": "English declarations"}]
     targets += [{"id": state, "kind": "browser", "route": "/", "action": state,
                  "viewport": [width, 800], "theme": theme} for state in states]
-    errors, page = {}, None
+    errors, page, tools_spot = {}, None, None
 
     def run_browser(prop):
-        nonlocal page
+        nonlocal page, tools_spot
         state = prop["target_id"]
         if errors:
             errors[state] = "previous state not observed; transition unavailable"
@@ -1670,9 +1670,12 @@ def test_front_page_english_locale_cross_repo(request, site, locale_front, local
                 expect(chrome.locator('option[value="ja"]')).to_have_text("日本語")
             elif state == "spots":
                 page.locator('.ui-chrome [data-menu="spots"] > summary').click()
-                expect(page.locator('.ui-world-spots [data-head="tools"]')).to_be_visible()
+                heading_id = page.locator("#tools > h2").get_attribute("id")
+                assert heading_id
+                tools_spot = page.locator(f'.ui-world-spots [data-head="{heading_id}"]')
+                expect(tools_spot).to_be_visible()
             elif state == "favorites":
-                page.locator('.ui-world-spots [data-head="tools"]').locator("..").locator(".ui-world-star").click()
+                tools_spot.locator("..").locator(".ui-world-star").click()
                 page.locator('.ui-chrome [data-menu="favorites"] > summary').click()
                 expect(page.locator(".ui-world-favs a").filter(has_text="Tools")).to_be_visible()
             elif state == "more":
