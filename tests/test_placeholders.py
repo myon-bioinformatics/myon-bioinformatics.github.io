@@ -102,7 +102,10 @@ def test_simulators_use_output_and_8px_grid_and_molecule_has_datalist():
     assert '<details name="flow-notes">' in pages and '<code translate="no">' in pages
     assert 'type="checkbox" switch' in studio
     assert "field-sizing:content" in listen and "accent-color:var(--ui-accent)" in listen
-    assert "accent-color:var(--accent)" in (ROOT / "scripts" / "front_page.py").read_text(encoding="utf-8")
+    front = (ROOT / "scripts" / "front_page.py").read_text(encoding="utf-8")
+    assert "accent-color:var(--accent)" in front and "scrollbar-gutter:stable" in front and "text-wrap:balance" in front
+    assert "overscroll-behavior: contain" in front
+    assert "overscroll-behavior:contain" in (ROOT / "scripts" / "world.py").read_text(encoding="utf-8")
     assert '<abbr title="HyperText Markup Language">HTML</abbr>' in rich
-    assert "field-sizing:content" in rich and "accent-color:var(--ui-accent)" in rich
+    assert "field-sizing:content" in rich and "accent-color:var(--ui-accent)" in rich and "text-wrap:balance" in rich
 

@@ -3037,7 +3037,7 @@ _WORLD_CSS = (
     ".ui-sheet-item .ui-world-take[hidden],.ui-sheet-item .ui-world-go[hidden]{display:none}"
     ".ui-sheet-item .ui-world-take[aria-pressed=true]{background:var(--ui-accent);color:var(--ui-bg)}"
     ".ui-world-item-note{margin:0 0 .5rem;font-size:.9rem;color:var(--ui-muted)}"
-    ".ui-world-panel{position:absolute;top:8px;right:72px;width:min(320px,calc(100% - 88px));max-height:calc(100% - 16px);overflow:auto;box-sizing:border-box;"
+    ".ui-world-panel{position:absolute;top:8px;right:72px;width:min(320px,calc(100% - 88px));max-height:calc(100% - 16px);overflow:auto;overscroll-behavior:contain;box-sizing:border-box;"
     "padding:16px;border:1px solid var(--ui-border);background:var(--ui-panel);color:var(--ui-fg);border-radius:var(--ui-radius);box-shadow:0 8px 24px rgb(0 0 0 / .25)}"
     ".ui-world-panel h3{margin:0 0 8px}.ui-world-panel button{min-height:40px}"
     ".ui-world[data-shell] .ui-world-motion-controls{display:flex;flex-direction:column;align-items:stretch;gap:8px;padding:0}"

@@ -753,7 +753,7 @@ STYLE = ''':root {
     --syntax-markdown-link:#58a6ff;
   }
 }
-*{box-sizing:border-box} body{margin:0;color:var(--fg);background:var(--bg);font:16px/1.6 Meiryo,メイリオ,sans-serif} input,select,textarea{accent-color:var(--accent)}
+*{box-sizing:border-box} html{scrollbar-gutter:stable} body{margin:0;color:var(--fg);background:var(--bg);font:16px/1.6 Meiryo,メイリオ,sans-serif} input,select,textarea{accent-color:var(--accent)} h1,h2,h3,h4{text-wrap:balance}
 a{color:inherit}
 .container{max-width:960px;margin:0 auto;padding:1.5rem}
 .site-header{border-bottom:1px solid var(--border)}
@@ -1219,7 +1219,7 @@ body[data-view-mode="modern"] #projects .section-sub { color: var(--terminal-mut
 .project-copy.copied { background: var(--ui-accent); color: var(--ui-bg); }
 #projects-render-root { overflow-wrap: anywhere; }
 .project-topic-controls summary { cursor: pointer; margin: .75rem 0; }
-.project-topic-controls .project-tags-filter { max-height: 12rem; overflow-y: auto; padding: .25rem; }
+.project-topic-controls .project-tags-filter { max-height: 12rem; overflow-y: auto; overscroll-behavior: contain; padding: .25rem; }
 .project-status { margin-bottom: .5rem; font-size: .8rem; }
 
 /* ── 🧰 Tools portal ──────────────────────────────────────────────── */
