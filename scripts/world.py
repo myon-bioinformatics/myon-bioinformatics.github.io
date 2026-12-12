@@ -2403,7 +2403,7 @@ def _board_html(board: dict[str, Any] | None, *, timed: bool = True) -> str:
     chars = sum(item_chars(entry) for entry in board["items"])
     run = "".join(item(e, False) for e in board["items"]) + "".join(item(e, True) for e in board["items"])
     form = ('<form class="ui-board-post"><input class="ui-input" name="message" maxlength="60" autocomplete="off" enterkeyhint="send" placeholder="Leave a line" '
-            'aria-label="Leave a line on the board" autocomplete="off"><button class="ui-button" type="submit">Post</button></form>'
+            'aria-label="Leave a line on the board"><button class="ui-button" type="submit">Post</button></form>'
             if board["post"] else "")
     shared = (issue_bulletin_html(board["shared_issue"], extra_notice="ページ内Postはこのページだけで、共有されません。")
               if board.get("shared_issue") else "")
