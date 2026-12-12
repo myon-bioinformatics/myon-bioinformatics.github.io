@@ -564,7 +564,7 @@ def document(root: Path | None = None, ui=None, samples=frozenset(), guide_demos
     style = '\n' + palettes + '\n' + ui.tabs_css() + '\n' + market.fragment_css(content, ascii_artist=aa) + '\n' + STYLE + '\n  '
     return ''.join((
         '<!doctype html>\n<html lang="en">\n',
-        head_html(style),
+        head_html(style, description=profile["headline"]),
         '<body data-ui-theme="modern">\n',
         header_html(),
         '  <main>\n',
@@ -575,12 +575,12 @@ def document(root: Path | None = None, ui=None, samples=frozenset(), guide_demos
     ))
 
 
-def head_html(style) -> str:
+def head_html(style, *, description: str) -> str:
     return f'''<head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>myon-bioinformatics — Portfolio</title>
-  <meta name="description" content="Bioinformatics → Security/Backend engineer. Practical CLI and browser tools in Python, plus Node.js and Dart/Flutter.">
+  <meta name="description" content="{_a(description)}">
   <link rel="icon" href="./favicon.ico" sizes="16x16 32x32 48x48">
   <link rel="icon" type="image/png" sizes="32x32" href="./assets/brand/favicon-32x32.png">
   <link rel="icon" type="image/png" sizes="16x16" href="./assets/brand/favicon-16x16.png">

@@ -6,7 +6,8 @@ This repository owns canonical public data that is shared across the myon-bioinf
 
 | Domain | Canonical source | Responsibility |
 | --- | --- | --- |
-| Person / skills / career | `profile.json` | Human profile facts and curated profile text. Language bars follow [docs/skills.md](skills.md); Domain and Tools & Infra stay self-assessed |
+| Front-page introduction (EN / JA) | [intro.md](intro.md), [intro.ja.md](intro.ja.md) | Edit the two Markdown versions together. The README links here rather than keeping another copy. |
+| Person / skills / career | `profile.json` | Profile facts, career, and current focus. The front-page metadata and shared header use `headline`. Keep historical experience separate from current focus. Language bars follow [docs/skills.md](skills.md); Domain and Tools & Infra stay self-assessed |
 | Repository facts | `api/repos.json` | Generated GitHub repository metadata, including `pages` (the GitHub Pages root, from `has_pages`); do not hand-edit |
 | Portfolio curation | `projects.json` | Optional descriptions and extra topics for repository presentation (each repository's own Pages carry its guide, verification and GIF demo) |
 | Public service endpoints | `services.json` | Non-derivable public endpoints, including API/static data and tool routes |

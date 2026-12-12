@@ -1698,7 +1698,7 @@ def test_front_page_components_have_complete_tag_boundaries():
         '<button type="button" class="tag-btn active" data-tag="all" aria-pressed="true">All</button>'
         '<button type="button" class="tag-btn" data-tag="a&quot;&lt;&amp;" aria-pressed="false">a"&lt;&amp;</button>')
     components = (
-        ('head', front.head_html('body{color:red}')),
+        ('head', front.head_html('body{color:red}', description='A & B <tools>')),
         ('header', front.header_html()),
         ('section', front.intro_section_html()),
         ('section', front.profile_section_html('<template id="profile-test"></template>')),
@@ -3394,7 +3394,12 @@ def test_documents_of_the_site_manifest_become_sections_of_the_front_page(tmp_pa
         path = tmp_path / name
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes((ROOT / name).read_bytes())
+    profile_path = tmp_path / "profile.json"
+    profile = json.loads(profile_path.read_text(encoding="utf-8"))
+    profile["headline"] = 'Updated & "quoted" profile'
+    profile_path.write_text(json.dumps(profile), encoding="utf-8")
     reordered = front.document(tmp_path)
+    assert '<meta name="description" content="Updated &amp; &quot;quoted&quot; profile">' in reordered
     ids = [node.attrib['id'] for node in layout]
     offsets = [reordered.index(f'<section id="{key}"') for key in ids]
     assert offsets == sorted(offsets)
@@ -3439,7 +3444,10 @@ def test_the_front_page_carries_the_shared_header_side_and_foot():
     assert page[body.end():].startswith('<div class="ui-chrome ui-world-head" id="tools-chrome" data-ui-chrome lang="en" data-words="')   # 🌐 an English page: its chrome starts in English
     assert page.count('<div class="ui-chrome') == 1 and page.count('<div class="ui-door-foot">') == 1 and 'class="ui-world-home"' not in page
     board = page[body.end():page.index('<nav class="ui-world-tools">')]
-    assert '>MYON<' in board and 'Bioinformatics → Security/Backend engineer.' in board and 'Practical CLI and browser tools in Python' in board
+    from html import escape
+    headline = json.loads((ROOT / "profile.json").read_text(encoding="utf-8"))["headline"]
+    assert f'<meta name="description" content="{escape(headline)}">' in page
+    assert '>MYON<' in board and escape(headline) in board
     assert all(href in page for href in ('https://github.com/myon-bioinformatics', 'https://lit.link/myon123', 'https://linktr.ee/myon123'))
     size = re.search(r'<span class="ui-door-size"[^>]*>📦 (\d+) KB</span>', page)
     assert size and abs(int(size[1]) - len(page.encode('utf-8')) / 1024) <= 1 and 'href="https://twitter.com/myonitbusiness"' in page
