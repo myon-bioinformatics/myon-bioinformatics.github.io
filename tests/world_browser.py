@@ -2937,11 +2937,15 @@ class OsakaDetectiveBrowserTests(unittest.TestCase):
 
     def test_solving_shadows_auto_unravel_and_tactical_modal(self):
         page = self.open(floor="osaka")
+        player = page.locator('.ui-floor[data-floor="osaka"] .ui-player')
+        motion = "p => ['--px','--py'].map(k => p.style.getPropertyValue(k)).concat(p.dataset.targetX,p.dataset.targetY)"
+        stationary = player.evaluate(motion)
         # Open tactical modal by clicking shadow prop
         first_shadow = page.locator('.ui-floor[data-floor="osaka"] .ui-prop[data-kind="shadow"]').first
         first_shadow.click()
         page.wait_for_selector(".ui-rpg-card", state="visible")
         self.assertIn("現場検証", page.text_content(".ui-rpg-card"))
+        self.assertEqual(player.evaluate(motion), stationary, "clicking a shadow must not also start a walk")
         # Click 現場検証 tactic button
         page.locator('.ui-rpg-card button:has-text("現場検証")').click()
         page.wait_for_timeout(400)
@@ -2961,8 +2965,17 @@ class OsakaDetectiveBrowserTests(unittest.TestCase):
             boss.first.click()
             page.wait_for_selector(".ui-rpg-card", state="visible")
             self.assertIn("怪盗黒幕シャドウ", page.text_content(".ui-rpg-card"))
+            self.assertEqual(player.evaluate(motion), stationary, "clicking the boss must not also start a walk")
             page.locator('.ui-rpg-card button:has-text("退避")').click()
             page.wait_for_selector(".ui-rpg-card", state="hidden")
+        self.assertEqual(self.errors, [])
+        phone = self.open(width=320, height=720, touch=True)
+        phone_player = phone.locator('.ui-floor[data-floor="osaka"] .ui-player')
+        phone_stationary = phone_player.evaluate(motion)
+        phone.locator('.ui-floor[data-floor="osaka"] .ui-prop[data-kind="shadow"]').first.tap()
+        phone.wait_for_selector(".ui-rpg-card", state="visible")
+        self.assertIn("現場検証", phone.text_content(".ui-rpg-card"))
+        self.assertEqual(phone_player.evaluate(motion), phone_stationary, "tapping a shadow must not also start a walk")
         self.assertEqual(self.errors, [])
 
     def test_shop_and_quiz_and_journal_tabs(self):
