@@ -98,3 +98,6 @@ def test_simulators_use_output_and_8px_grid_and_molecule_has_datalist():
     assert '<abbr title="Comma-Separated Values">CSV</abbr>' in rich
     listen = (ROOT / "scripts" / "listen_lab.py").read_text(encoding="utf-8")
     assert '<abbr title="Low-Pass Filter（低域通過フィルタ）">LPF</abbr>' in listen
+    assert '<datalist id="ffss-dom-ticks">' in (ROOT / "tools" / "ffss_domains.py").read_text(encoding="utf-8")
+    assert '<details name="flow-notes">' in pages and '<code translate="no">' in pages
+
