@@ -48,8 +48,10 @@ def site():
 
 @pytest.fixture(scope="module")
 def browser():
+    import pysaiyanweboo as ui
+
     with sync_api.sync_playwright() as playwright:
-        chromium = playwright.chromium.launch(channel="chromium")      # a missing browser fails here: these tests never skip quietly
+        chromium = ui.launch_chromium(playwright)      # missing browsers still fail; PSWB_CHROME selects a local executable
         try:
             yield chromium
         finally:
