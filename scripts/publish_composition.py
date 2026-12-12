@@ -31,9 +31,9 @@ EDITOR_HTML = """<section id="composition" class="ui-panel" data-music-editor da
     <legend>{name}</legend>
     <div class="ui-studio-row">
       <label hidden>🎛 <select class="ui-input" data-track-voice="{voice}" aria-label="{name} の音色"></select></label>
-      <label title="トランスポーズ（半音）">🎚 <input class="ui-input" type="number" data-track-transpose data-ui-draft="portfolio-song-transpose-{index}" value="0" min="-24" max="24" step="1" required aria-label="{name} のトランスポーズ（半音）"></label>
-      <label title="コードを1音ずつ鳴らす"><input type="checkbox" data-track-chords data-ui-draft="portfolio-song-chords-{index}"{" checked" if chords else ""} aria-label="{name} をコードとして鳴らす"> 🎹</label>
-      <label title="曲の長さまで繰り返す"><input type="checkbox" data-track-loop data-ui-draft="portfolio-song-loop-{index}"{" checked" if loop else ""} aria-label="{name} を曲の長さまで繰り返す"> 🔁</label>
+      <label title="トランスポーズ（半音）">🎚 <input class="ui-input" type="number" data-track-transpose autocomplete="off" data-ui-draft="portfolio-song-transpose-{index}" value="0" min="-24" max="24" step="1" required aria-label="{name} のトランスポーズ（半音）"></label>
+      <label title="コードを1音ずつ鳴らす"><input type="checkbox" switch data-track-chords data-ui-draft="portfolio-song-chords-{index}"{" checked" if chords else ""} aria-label="{name} をコードとして鳴らす"> 🎹</label>
+      <label title="曲の長さまで繰り返す"><input type="checkbox" switch data-track-loop data-ui-draft="portfolio-song-loop-{index}"{" checked" if loop else ""} aria-label="{name} を曲の長さまで繰り返す"> 🔁</label>
     </div>
     <textarea class="ui-input" data-track-text autocomplete="off" autocapitalize="off" data-ui-draft="portfolio-song-track-{index}" rows="2" placeholder="例：{escape((text or 'C4♩ null♩').splitlines()[0], quote=True)}" aria-label="{name}（音名・I〜vii・null は休符、♩ などの音符で長さ、コードは I7・♭III・I on III、( … )*2 で繰り返し。パート名 = … の行は曲順どおりに並びます）">{text}</textarea>
   </fieldset>
@@ -48,8 +48,8 @@ EDITOR_HTML = """<section id="composition" class="ui-panel" data-music-editor da
     <label>音の長さ <select class="ui-input" id="song-unit" data-ui-draft="portfolio-song-mark">""" + "".join(   # the mark a stamp adds; its note value for a score opened from notes
         f'<option value="{mark}" data-value="{value}"{" selected" if value == 8 else ""}>{mark} {name}</option>' for mark, value, name in (
             ("🎶", 1, "全音符"), ("🎵", 2, "二分音符"), ("♩", 4, "四分音符"), ("♪", 8, "八分音符"), ("♬", 16, "十六分音符"))) + """</select></label>
-    <label title="押した音をトラックに足す"><input type="checkbox" id="song-key-stamp" checked> ✍️ 入力</label>
-    <label title="PCキーボード（既定 A〜J・Z/X）で鍵盤を弾く"><input type="checkbox" id="song-pc-keys"> ⌨️ PC鍵盤</label>
+    <label title="押した音をトラックに足す"><input type="checkbox" switch id="song-key-stamp" checked> ✍️ 入力</label>
+    <label title="PCキーボード（既定 A〜J・Z/X）で鍵盤を弾く"><input type="checkbox" switch id="song-pc-keys"> ⌨️ PC鍵盤</label>
     <small class="ui-muted"><kbd>A</kbd>〜<kbd>J</kbd>・<kbd>Z</kbd>/<kbd>X</kbd></small>
     <button class="ui-button" type="button" id="song-pc-bind" aria-pressed="false" title="任意のPCキーを鍵盤に割り当てる">🎛 キー割当</button>
     <button class="ui-button" type="button" popovertarget="song-syntax-help" title="トラック記法の説明を開く">❓ 記法</button>
@@ -63,7 +63,7 @@ EDITOR_HTML = """<section id="composition" class="ui-panel" data-music-editor da
   <div id="song-audio" class="ui-studio-row" hidden>
     <button class="ui-button" id="song-play" disabled>▶ 再生</button>
     <button class="ui-button" id="song-stop">■ 停止</button>
-    <label class="ui-button" title="曲を繰り返し再生する"><input type="checkbox" id="song-loop" data-ui-draft="portfolio-song-loop" aria-label="曲を繰り返し再生する"> 🔁</label>
+    <label class="ui-button" title="曲を繰り返し再生する"><input type="checkbox" id="song-loop" data-ui-draft="portfolio-song-loop" switch aria-label="曲を繰り返し再生する"> 🔁</label>
     <button class="ui-button" id="song-save" data-chrome-io="MusicXML を書き出す" title="MusicXML を書き出す">💾</button>
     <label class="ui-button" title="MusicXML を読み込む">📂<input type="file" id="song-open" accept=".musicxml,.xml" data-chrome-io="MusicXML を読み込む" hidden></label>
     <button class="ui-button" type="button" id="song-transpose-apply" title="選択中トラックのトランスポーズを譜面テキストへ反映">🎚→✍️</button>
@@ -88,7 +88,7 @@ EDITOR_HTML = """<section id="composition" class="ui-panel" data-music-editor da
     <summary>🎛 サンプラー＆XYパッド（エフェクター・音階演奏）</summary>
     <div class="ui-studio-row">
       <button class="ui-button" type="button" id="song-sample-rec" aria-pressed="false">⏺ 録音して鍵盤化（2秒）</button>
-      <label title="録音した音を鍵盤で鳴らす"><input type="checkbox" id="song-sample-use" disabled> 🎹 録音音で弾く</label>
+      <label title="録音した音を鍵盤で鳴らす"><input type="checkbox" switch id="song-sample-use" disabled> 🎹 録音音で弾く</label>
     </div>
     <p class="ui-status" id="song-sample-status" role="status">録音すると、その音程を基準に鍵盤で音階演奏できます。</p>
     <div class="ui-studio-row">

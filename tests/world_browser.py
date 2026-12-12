@@ -7,6 +7,7 @@ Invoked explicitly by the browser CI job; missing Playwright/browser is an error
 screenshot of each check, a manifest.json and one index.html in DIR (Pillow writes them as WebP).
 """
 import copy
+from functools import partialmethod
 from html import escape
 from datetime import datetime, timezone
 import json
@@ -296,11 +297,11 @@ class SchoolTests(unittest.TestCase):
         self.assertTrue(page.is_visible(".ui-world-pick"))
         self.assertEqual(self.errors, [])
 
-    def test_every_demo_scene_records_a_gif(self):
-        """Record every demo scene from scripts/world.py through the shared GIF tools."""
+    def demo_scene_records_a_gif(self, name):
+        """Record one scene so the existing CI shards can distribute all scenes."""
         with tempfile.TemporaryDirectory() as out:
-            paths = W.record(out, browser=self.browser)
-            self.assertEqual({p.name for p in paths}, {f"{sc.world}-{name}.gif" for name, sc in W.SCENES.items()})
+            paths = W.record(out, [name], browser=self.browser)
+            self.assertEqual([p.name for p in paths], [f"{W.SCENES[name].world}-{name}.gif"])
             for path in paths:
                 data = path.read_bytes()
                 self.assertEqual(data[:6], b"GIF89a", path.name)
@@ -779,6 +780,13 @@ class SchoolTests(unittest.TestCase):
             box = page.evaluate(f"() => {{ const r = document.querySelector('{CLASSROOM} .ui-player').getBoundingClientRect(); return [r.left, r.right]; }}")
             self.assertGreaterEqual(box[0], 0)
             self.assertLessEqual(box[1], width)
+
+
+# Keep the recorder's scene registry as the one inventory for pytest and unittest.
+# Each test reuses its process's browser and owns its output directory/context.
+for _scene_name in W.SCENES:
+    setattr(SchoolTests, f"test_demo_scene_{_scene_name}",
+            partialmethod(SchoolTests.demo_scene_records_a_gif, _scene_name))
 
 
 class SharedBoardTests(unittest.TestCase):
