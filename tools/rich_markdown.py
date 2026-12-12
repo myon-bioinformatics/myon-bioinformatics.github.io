@@ -550,10 +550,16 @@ def panel(ui):
     from pswlib import render_market as market
 
     figures = ROOT / "vendor/dragowing/dragowing.py"
-    source = (ROOT / SOURCE).read_text(encoding="utf-8")
+    presets_map = {path: (ROOT / path).read_text(encoding="utf-8")
+                   for path, _ in PRESETS if (ROOT / path).is_file()}
+    source = presets_map[SOURCE]
     build_time = summoned()
     drawn = {}
-    fragment = render_fragment(source, build_time=build_time, drawn=drawn, with_toc=True, blocks=False)
+    # Cache every shipped document through RenderMarket, including static page
+    # blocks. The editor reuses these bytes without loading the full PSWB host.
+    fragments = {path: render_fragment(text, build_time=build_time, drawn=drawn, with_toc=True)
+                 for path, text in presets_map.items()}
+    fragment = fragments[SOURCE]
     providers = md.markdown_to_html(
         '<details markdown="1">\n<summary>この文書を描く部品</summary>\n\n'
         + md.bullet_list(
@@ -576,8 +582,6 @@ def panel(ui):
         label = html.escape(f'{name}（{"/".join(formats)}）', quote=True)
         inputs.append(f'<input class="ui-input" type="file" id="rich-markdown-{key}" data-chrome-io="{label}" '
                       f'aria-label="{label}" accept="{",".join(formats)}">')
-    presets_map = {path: (ROOT / path).read_text(encoding="utf-8")
-                   for path, _ in PRESETS if (ROOT / path).is_file()}
     preset_options = "".join(
         f'<option value="{html.escape(path, quote=True)}"{" selected" if path == SOURCE else ""}>{html.escape(label)}</option>'
         for path, label in PRESETS if path in presets_map
@@ -608,7 +612,7 @@ def panel(ui):
         + ui.chrome_rows_script({"save": [{"label": label, "key": key} for key, label in saves.items()]}) + '</main>'
     )
     page = ui.render_document(title="📝 リッチMarkdown", theme="github-like", trusted_html=body,
-                              css=market.fragment_css(fragment, ascii_artist=aa) + CSS)
+                              css=market.fragment_css("".join(fragments.values()), ascii_artist=aa) + CSS)
     page = ui.add_part(page, {"js": SCRIPT})
     room = {"makimono_pyodide.py": files("pswlib") / "makimono_pyodide.py",
             **{f"pswlib/{name}": files("pswlib") / name for name in ("html.py", "mathml.py", "render_market.py")},

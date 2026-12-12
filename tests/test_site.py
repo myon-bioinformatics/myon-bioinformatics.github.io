@@ -131,8 +131,10 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
     for name in ('html.py', 'mathml.py', 'render_market.py'):
         assert room[f'pswlib/{name}'].encode('utf-8') == (files('pswlib') / name).read_bytes()
     assert all(room[f'ironlib/{name}'] == (ROOT / 'vendor/ironlib' / name).read_text(encoding='utf-8') for name in ('page_ooxml.py', 'pptx_mapping.py', 'slide_shell.json'))
-    drawn = json.loads(room['rich_markdown_drawn.json'])                         # 🎨 every fence of the sample as the build drew it
-    assert {key.partition('\n')[0] for key in drawn} == {'mathml', 'toon', *(('latex', 'python') if summoned else ())}
+    drawn = json.loads(room['rich_markdown_drawn.json'])                         # 🎨 every shipped preset, including static page blocks
+    assert {key.partition('\n')[0] for key in drawn} == {
+        'ascii-figure', 'dragowing-figure', 'mathml', 'pswb-blocks', 'toon',
+        *(('latex', 'python') if summoned else ())}
     for name in ('LICENSE', '__init__.py', '_api.py', '_decoder.py', '_encoder.py', '_errors.py', '_text.py'):
         assert room[f'toon_format/{name}'] == (ROOT / 'vendor/toon_format' / name).read_text(encoding='utf-8')
     toon_drawn = {key.split('\n', 1)[1]: value for key, value in drawn.items() if key.startswith('toon\n')}
@@ -140,7 +142,10 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
     assert any('<mfrac>' in value for value in toon_drawn.values())
     assert any('dragowing-figure' in value for value in toon_drawn.values())
     assert any('ascii-artist-card-diagram' in value for value in toon_drawn.values())
-    for value in drawn.values():
+    initial = {}
+    rich.render_fragment(source, drawn=initial, with_toc=True)
+    assert initial.items() <= drawn.items()
+    for value in initial.values():
         # PSWB's outer view removes nested title tags, including this grid's
         # hover-only SVG titles. All the remaining rendered markup must match.
         published = re.sub(r'<title>\d+ · (?:HIT|MISS)</title>', '', value)
@@ -405,6 +410,93 @@ def test_rich_markdown_toon_uses_pinned_codec_and_live_providers(monkeypatch):
             render(body)
         # A refused fence in the editor remains visible, escaped source.
         assert 'language-toon' in rich.preview(md.code_block(body, 'toon'))
+
+
+def test_rich_markdown_presets_match_the_build_in_the_isolated_room(tmp_path):
+    """The shipped bundle must render every preset without the full PSWB host."""
+    rich = _front()._rich_markdown()
+    shell = (SITE / 'tools/index.html').read_text(encoding='utf-8')
+    config = json.loads(re.search(r'<script type="application/json" id="rich-markdown-config">(.*?)</script>', shell)[1])
+    params = {'docs/fluidized-filter.md', 'docs/stacked-spring.md',
+              'docs/bottleneck-queue.md', 'docs/semicircular-rail.md'}
+    assert len(config['presets']) == len(rich.PRESETS) == 12
+    expected = []
+    for path, source in config['presets'].items():
+        shown = rich.render_fragment(source, with_toc=True)
+        assert shown.count('class="ui-params"') == int(path in params), path
+        for language in ('pswb-blocks', 'ascii-figure', 'dragowing-figure', 'mathml', 'toon'):
+            assert f'language-{language}' not in shown, (path, language)
+        expected.append((path, source, shown))
+    import pysaiyanweboo as ui
+    assert ui.parameter_controls_css() in shell
+    room = json.loads((SITE / rich.ROOM).read_text(encoding='utf-8'))
+    bundle = tmp_path / 'bundle'
+    for name, content in room.items():
+        target = bundle / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(content, encoding='utf-8')
+    code = r'''
+import importlib.util, json, sys
+from pathlib import Path
+assert sys.flags.isolated and sys.flags.no_site
+bundle = Path(sys.argv[1]).resolve()
+sys.path.insert(0, str(bundle))
+assert importlib.util.find_spec('pysaiyanweboo') is None
+from makimono_pyodide import invoke_json
+
+def preview(source):
+    return json.loads(invoke_json('rich_markdown', 'preview', json.dumps({'args': [source]})))
+
+for path, source, expected in json.load(sys.stdin):
+    assert preview(source) == expected, path
+    # Editing surrounding prose must keep the original, still-valid blocks.
+    assert expected in preview(source + '\n\nExtra prose.\n'), path
+shown = preview('\x60\x60\x60toon\nmath:\n  frac[2]: room_probe,73\n\x60\x60\x60')
+assert '<mfrac><mi>room_probe</mi><mn>73</mn></mfrac>' in shown
+import toon_format
+assert Path(toon_format.__file__).resolve() == bundle / 'toon_format/__init__.py'
+for language, body in (
+    ('unknown-room', '<script>parent.injected=1</script>'),
+    ('pswb-blocks', '['),
+    ('pswb-blocks', '[{"type":"params","title":"Edited <script>","metrics":[{"id":"edited-value","label":"value","value":"73"}]}]'),
+    ('toon', 'math:\n  frac[3]: x,2'),
+):
+    shown = preview(f'\x60\x60\x60{language}\n{body}\n\x60\x60\x60')
+    assert f'language-{language}' in shown
+    assert '<script>' not in shown and 'class="ui-params"' not in shown
+assert 'pysaiyanweboo' not in sys.modules
+print('12 presets; live TOON; escaped fallback; no PSWB host')
+'''
+    command = CHAT.cli_args.Command((sys.executable, '-I', '-S', '-c', code, str(bundle)))
+    result = CHAT.cli_args.run_command(command, cwd=tmp_path, stdin=json.dumps(expected),
+                                       timeout=30, max_output_bytes=16_384)
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.strip() == '12 presets; live TOON; escaped fallback; no PSWB host'
+
+
+def test_rich_markdown_preset_cache_reuses_toon_blocks(monkeypatch, tmp_path):
+    import markdown as md
+    import pysaiyanweboo as ui
+
+    rich = _front()._rich_markdown()
+    block = {'type': 'params', 'title': 'TOON <script>',
+             'metrics': [{'id': 'toon-value', 'label': 'value', 'value': '73'}]}
+    source = md.code_block(rich._toon_codec().dumps({'blocks': [block]}), 'toon')
+    preset = tmp_path / 'params.md'
+    preset.write_text(source, encoding='utf-8')
+    monkeypatch.setattr(rich, 'SOURCE', str(preset))
+    monkeypatch.setattr(rich, 'PRESETS', ((str(preset), 'TOON params'),))
+    made = rich.panel(ui)
+    room = json.loads(made[rich.ROOM])
+    monkeypatch.setattr(rich, '_drawn', lambda: json.loads(room['rich_markdown_drawn.json']))
+    monkeypatch.syspath_prepend(str(ROOT / 'vendor/dragowing'))
+    shown = rich.preview(source)
+    assert ui.page_fence_html(json.dumps([block])) in shown
+    assert 'language-toon' not in shown and '<script>' not in shown
+    assert ui.parameter_controls_css() in made['tools/#rich-markdown']
+    edited = source.replace('73', '74')
+    assert 'language-toon' in rich.preview(edited)
+    assert 'class="ui-params"' not in rich.preview(edited)
 
 
 def test_rich_markdown_contents_do_not_change_what_is_kept(monkeypatch):
