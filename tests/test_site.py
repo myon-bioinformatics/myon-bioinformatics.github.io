@@ -102,7 +102,7 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
     module_root = ROOT / '.test-deps/makimono/modules'
     languages = ['latex', *json.loads((module_root / 'shiki.build.json').read_text(encoding='utf-8'))['languages']] if summoned else []
     presets = {path: (ROOT / path).read_text(encoding="utf-8")
-               for path, _ in _front()._rich_markdown().PRESETS if (ROOT / path).is_file()}
+               for path, _ in _front()._rich_markdown().preset_entries()}
     assert len(presets) >= 2 and presets['docs/rich-markdown.md'] == source
     assert 'id="rich-markdown-preset"' in panel
     assert config == {'pyodide': CHAT.RUNTIME['pyodide'], 'sources': 'rich-markdown/python.json',
@@ -412,6 +412,19 @@ def test_rich_markdown_toon_uses_pinned_codec_and_live_providers(monkeypatch):
         assert 'language-toon' in rich.preview(md.code_block(body, 'toon'))
 
 
+def test_rich_markdown_catalogue_rejects_an_invalid_document_reference(monkeypatch, tmp_path):
+    rich = _front()._rich_markdown()
+    real_entries = rich.preset_entries()
+    for path in ("docs/missing.md", "../README.md", real_entries[0][0]):
+        rows = [{"path": item, "label": label} for item, label in real_entries]
+        rows.append({"path": path, "label": "not a new valid document"})
+        manifest = tmp_path / "presets.toon"
+        manifest.write_text(rich._toon_codec().dumps({"presets": rows}), encoding="utf-8")
+        monkeypatch.setattr(rich, "PRESET_MANIFEST", str(manifest))
+        with pytest.raises(ValueError, match="Markdown preset"):
+            rich.preset_entries()
+
+
 def test_rich_markdown_presets_match_the_build_in_the_isolated_room(tmp_path):
     """The shipped bundle must render every preset without the full PSWB host."""
     rich = _front()._rich_markdown()
@@ -419,7 +432,7 @@ def test_rich_markdown_presets_match_the_build_in_the_isolated_room(tmp_path):
     config = json.loads(re.search(r'<script type="application/json" id="rich-markdown-config">(.*?)</script>', shell)[1])
     params = {'docs/fluidized-filter.md', 'docs/stacked-spring.md',
               'docs/bottleneck-queue.md', 'docs/semicircular-rail.md'}
-    assert len(config['presets']) == len(rich.PRESETS) == 12
+    assert list(config['presets']) == [path for path, _ in rich.preset_entries()]
     expected = []
     for path, source in config['presets'].items():
         shown = rich.render_fragment(source, with_toc=True)
@@ -465,13 +478,13 @@ for language, body in (
     assert f'language-{language}' in shown
     assert '<script>' not in shown and 'class="ui-params"' not in shown
 assert 'pysaiyanweboo' not in sys.modules
-print('12 presets; live TOON; escaped fallback; no PSWB host')
+print('every preset; live TOON; escaped fallback; no PSWB host')
 '''
     command = CHAT.cli_args.Command((sys.executable, '-I', '-S', '-c', code, str(bundle)))
     result = CHAT.cli_args.run_command(command, cwd=tmp_path, stdin=json.dumps(expected),
                                        timeout=30, max_output_bytes=16_384)
     assert result.returncode == 0, result.stderr
-    assert result.stdout.strip() == '12 presets; live TOON; escaped fallback; no PSWB host'
+    assert result.stdout.strip() == 'every preset; live TOON; escaped fallback; no PSWB host'
 
 
 def test_rich_markdown_preset_cache_reuses_toon_blocks(monkeypatch, tmp_path):
@@ -485,7 +498,7 @@ def test_rich_markdown_preset_cache_reuses_toon_blocks(monkeypatch, tmp_path):
     preset = tmp_path / 'params.md'
     preset.write_text(source, encoding='utf-8')
     monkeypatch.setattr(rich, 'SOURCE', str(preset))
-    monkeypatch.setattr(rich, 'PRESETS', ((str(preset), 'TOON params'),))
+    monkeypatch.setattr(rich, 'preset_entries', lambda: ((str(preset), 'TOON params'),))
     made = rich.panel(ui)
     room = json.loads(made[rich.ROOM])
     monkeypatch.setattr(rich, '_drawn', lambda: json.loads(room['rich_markdown_drawn.json']))

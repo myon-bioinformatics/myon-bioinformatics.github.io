@@ -401,13 +401,14 @@ def test_rich_markdown_presets_keep_blocks_and_styles_in_the_safe_preview(page, 
     box = page.locator("#rich-markdown-source")
     preset = page.locator("#rich-markdown-preset")
     expect(box).to_be_visible()
-    assert preset.locator("option[value]:not([value=''])").count() == len(rich.PRESETS) == 12
+    assert preset.locator("option[value]:not([value=''])").evaluate_all(
+        "nodes => nodes.map(node => [node.value, node.textContent])") == [list(row) for row in rich.preset_entries()]
     assert not any(url.endswith("/rich-markdown/python.json") for url in requests)
     choose(page, COLOURS, theme)
     page.locator('.ui-chrome [data-menu="settings"] > summary').click()
     frame = page.frame_locator("#rich-markdown-live")
     article = frame.locator("#rich-markdown-document")
-    for path, _ in rich.PRESETS:
+    for path, _ in rich.preset_entries():
         source = (ROOT / path).read_text(encoding="utf-8")
         expected = page.evaluate("""html => {
             const template = document.createElement('template');
