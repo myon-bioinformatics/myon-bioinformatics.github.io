@@ -65,6 +65,10 @@ def test_portfolio_ci_selects_only_mapped_suites_and_keeps_the_python_baseline()
     changes = fleet.workflow_job(ROOT, "changes")
     assert f"uses: {fleet.PARENT}/.github/workflows/reusable-change-detection.yml@{PARENT_SUITE_SELECTION_PIN}" in changes
     mapping = json.loads(changes.split("suite_paths: >-", 1)[1])
+    # Written policy is not a shipped manuscript. Do not give the same
+    # exemption to all of docs/, which includes rendered introductions.
+    assert "docs/ssot.md" in mapping["smoke"] and "docs/" not in mapping["smoke"]
+    assert "docs/intro.md" not in mapping["smoke"] and "docs/intro.ja.md" not in mapping["smoke"]
     static = fleet.workflow_job(ROOT, "static", setup="astral-sh/setup-uv@", inputs=('python-version: "3.15"',))
     assert "needs: changes" in static and "if: ${{ !cancelled() }}" in static
     assert "python -S .github/scripts/test-plan.py --run-static --junitxml=reports/portal.xml" in static
@@ -105,9 +109,7 @@ def test_portfolio_ci_selects_only_mapped_suites_and_keeps_the_python_baseline()
          "tests/test_site.py::test_flow_lab_shows_every_ffss_scene_and_every_dragowing_figure",
          "tests/test_publish_composition.py"], {"flow", "studio"}, False,
     )
-    # Empty selection = change detection found nothing affected (docs-only):
-    # smoke only, no browser lane. Unavailable/unsafe selection stays full.
-    assert prepare("false", "[]") == (["tests/test_fleet.py"], set(), False)
+    assert prepare("false", "[]") == (["tests"], {"flow", "front", "studio", "world"}, True)
     for run_all, suites in (("true", '["flow"]'), ("", ""), ("false", ""), ("false", '["unknown"]')):
         assert prepare(run_all, suites) == (["tests"], {"flow", "front", "studio", "world"}, True)
 
