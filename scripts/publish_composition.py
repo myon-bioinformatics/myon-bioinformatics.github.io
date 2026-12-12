@@ -63,7 +63,7 @@ EDITOR_HTML = """<section id="composition" class="ui-panel" data-music-editor da
   <div id="song-audio" class="ui-studio-row" hidden>
     <button class="ui-button" id="song-play" disabled>▶ 再生</button>
     <button class="ui-button" id="song-stop">■ 停止</button>
-    <label class="ui-button" title="曲を繰り返し再生する"><input type="checkbox" switch id="song-loop" data-ui-draft="portfolio-song-loop" aria-label="曲を繰り返し再生する"> 🔁</label>
+    <label class="ui-button" title="曲を繰り返し再生する"><input type="checkbox" id="song-loop" data-ui-draft="portfolio-song-loop" switch aria-label="曲を繰り返し再生する"> 🔁</label>
     <button class="ui-button" id="song-save" data-chrome-io="MusicXML を書き出す" title="MusicXML を書き出す">💾</button>
     <label class="ui-button" title="MusicXML を読み込む">📂<input type="file" id="song-open" accept=".musicxml,.xml" data-chrome-io="MusicXML を読み込む" hidden></label>
     <button class="ui-button" type="button" id="song-transpose-apply" title="選択中トラックのトランスポーズを譜面テキストへ反映">🎚→✍️</button>

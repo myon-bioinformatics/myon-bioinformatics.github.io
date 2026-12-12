@@ -104,4 +104,5 @@ def test_simulators_use_output_and_8px_grid_and_molecule_has_datalist():
     assert "field-sizing:content" in listen and "accent-color:var(--ui-accent)" in listen
     assert "accent-color:var(--accent)" in (ROOT / "scripts" / "front_page.py").read_text(encoding="utf-8")
     assert '<abbr title="HyperText Markup Language">HTML</abbr>' in rich
+    assert "field-sizing:content" in rich and "accent-color:var(--ui-accent)" in rich
 

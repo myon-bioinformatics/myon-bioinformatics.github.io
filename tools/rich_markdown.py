@@ -71,7 +71,7 @@ CSS = """
 #rich-markdown-workspace>*{min-width:0}
 @media(max-width:900px){#rich-markdown-workspace{grid-template-columns:minmax(0,1fr)}}
 #rich-markdown-document{overflow-wrap:anywhere}
-#rich-markdown-html-source{display:block;width:100%;min-height:8rem;resize:vertical;font-family:ui-monospace,monospace;color:inherit;background:transparent;border:1px solid var(--ui-border);border-radius:8px;padding:12px}
+#rich-markdown-html-source{display:block;width:100%;min-height:8rem;max-height:32rem;field-sizing:content;resize:vertical;font-family:ui-monospace,monospace;color:inherit;background:transparent;border:1px solid var(--ui-border);border-radius:8px;padding:12px}
 #rich-markdown-document h1{font-size:clamp(1.5rem,5vw,2rem)}
 #rich-markdown-document h2{margin-top:2rem}
 #rich-markdown-document table{width:100%;border-collapse:collapse;table-layout:fixed}
@@ -82,8 +82,9 @@ CSS = """
 #rich-markdown-document .rich-markdown-math-grid math{font-size:1.25rem;align-self:center}
 @media(max-width:560px){#rich-markdown-document .rich-markdown-math-grid{grid-template-columns:minmax(0,1fr)}}
 #rich-markdown-panel button,#rich-markdown-panel summary{min-height:44px}
+#rich-markdown-panel input,#rich-markdown-panel select,#rich-markdown-panel textarea{accent-color:var(--ui-accent)}
 #rich-markdown-preset{display:block;width:100%;min-width:0;max-width:100%;min-height:44px}
-#rich-markdown-source{display:block;width:100%;min-height:16rem;resize:vertical;padding:16px;font:inherit;font-family:ui-monospace,monospace;tab-size:2;color:inherit;background:transparent;border:1px solid var(--ui-border);border-radius:8px}
+#rich-markdown-source{display:block;width:100%;min-height:16rem;max-height:32rem;field-sizing:content;resize:vertical;padding:16px;font:inherit;font-family:ui-monospace,monospace;tab-size:2;color:inherit;background:transparent;border:1px solid var(--ui-border);border-radius:8px}
 #rich-markdown-live{width:100%;border:0}
 #rich-markdown-live:not([hidden]){display:block}
 #rich-markdown-panel summary{cursor:pointer;padding:12px 0}
