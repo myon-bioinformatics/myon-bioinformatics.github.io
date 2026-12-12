@@ -367,7 +367,8 @@ jobs:
       # 🎚 With ONTO's registered ε: its knob keeps the range (the browser refuses above it, Python the open end).
       - name: Check the flow lab in Chromium
         if: needs.static.outputs.flow == 'true'
-        run: python -m pytest tests/test_flow_lab.py -q
+        # The preceding static job owns the remaining cases in this module.
+        run: python -m pytest tests/test_flow_lab.py::test_lab_in_chromium_with_pyodide_and_a_gif tests/test_flow_lab.py::test_every_case_lies_on_one_frame_and_nothing_lies_on_anything -q
       - name: Checkout current Ironmate Office inputs
         if: needs.static.outputs.studio == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

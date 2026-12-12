@@ -90,8 +90,14 @@ def test_portfolio_ci_selects_only_mapped_suites_and_keeps_the_python_baseline()
         targets, _, _ = prepare("false", '["smoke"]')
         assert plan["run_static"](targets, "reports/portal.xml") == 7
         run.assert_called_once_with(
-            ["uv", "run", "--locked", "--only-group", "test", "python", "-m", "pytest",
+            ["uv", "run", "--locked", "--only-group", "smoke", "python", "-m", "pytest",
              "tests/test_fleet.py", "--junitxml=reports/portal.xml"], check=False)
+        for targets in (["tests"], ["tests/test_fleet.py", "tests/test_world.py"]):
+            run.reset_mock()
+            assert plan["run_static"](targets, "reports/portal.xml") == 7
+            run.assert_called_once_with(
+                ["uv", "run", "--locked", "--only-group", "test", "python", "-m", "pytest",
+                 *targets, "--junitxml=reports/portal.xml"], check=False)
         for invalid in ([], ["--collect-only"], ["tests", "tests/test_fleet.py"]):
             with unittest.TestCase().assertRaises(ValueError):
                 plan["run_static"](invalid, "reports/portal.xml")
@@ -142,6 +148,8 @@ def test_browser_lane_installs_locked_python_playwright():
     assert "if: needs.static.outputs.flow == 'true'\n" in npm_steps[0]
     build = 'python -S .test-deps/makimono/tools/build/browser-modules/build.py plotly _site/tools/vendor --adopt-tool .test-deps/js-adopt/tools/js_adopt.py'
     assert browser.index(front) < browser.index(node_steps[0]) < browser.index(npm) < browser.index(build) < browser.index('python -m pytest tests/test_flow_lab.py')
+    assert ('python -m pytest tests/test_flow_lab.py::test_lab_in_chromium_with_pyodide_and_a_gif '
+            'tests/test_flow_lab.py::test_every_case_lies_on_one_frame_and_nothing_lies_on_anything -q') in browser
     assert 'activate-environment: true' in browser
     groups = tomllib.loads((ROOT / 'pyproject.toml').read_text())['dependency-groups']
     assert {'include-group': 'samples'} in groups['browser']                         # Playwright comes with the 🎥 samples group
