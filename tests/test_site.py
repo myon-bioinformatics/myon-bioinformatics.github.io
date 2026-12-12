@@ -131,16 +131,18 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
     for name in ('html.py', 'mathml.py', 'render_market.py'):
         assert room[f'pswlib/{name}'].encode('utf-8') == (files('pswlib') / name).read_bytes()
     assert all(room[f'ironlib/{name}'] == (ROOT / 'vendor/ironlib' / name).read_text(encoding='utf-8') for name in ('page_ooxml.py', 'pptx_mapping.py', 'slide_shell.json'))
-    drawn = json.loads(room['rich_markdown_drawn.json'])                         # 🎨 every fence of the sample as the build drew it
-    assert {key.partition('\n')[0] for key in drawn} == {'mathml', 'toon', *(('latex', 'python') if summoned else ())}
+    drawn = json.loads(room['rich_markdown_drawn.json'])                         # 🎨 fences from every selectable document
+    assert {'ascii-figure', 'dragowing-figure', 'pswb-blocks'} <= {key.partition('\n')[0] for key in drawn}
+    sample_drawn = {key: value for key, value in drawn.items() if f'```{key}\n```' in source}
+    assert {key.partition('\n')[0] for key in sample_drawn} == {'mathml', 'toon', *(('latex', 'python') if summoned else ())}
     for name in ('LICENSE', '__init__.py', '_api.py', '_decoder.py', '_encoder.py', '_errors.py', '_text.py'):
         assert room[f'toon_format/{name}'] == (ROOT / 'vendor/toon_format' / name).read_text(encoding='utf-8')
-    toon_drawn = {key.split('\n', 1)[1]: value for key, value in drawn.items() if key.startswith('toon\n')}
+    toon_drawn = {key.split('\n', 1)[1]: value for key, value in sample_drawn.items() if key.startswith('toon\n')}
     assert len(toon_drawn) == 16
     assert any('<mfrac>' in value for value in toon_drawn.values())
     assert any('dragowing-figure' in value for value in toon_drawn.values())
     assert any('ascii-artist-card-diagram' in value for value in toon_drawn.values())
-    for value in drawn.values():
+    for value in sample_drawn.values():
         # PSWB's outer view removes nested title tags, including this grid's
         # hover-only SVG titles. All the remaining rendered markup must match.
         published = re.sub(r'<title>\d+ · (?:HIT|MISS)</title>', '', value)

@@ -533,6 +533,89 @@ def test_spring_launch_figures_keep_native_labels_and_local_scroll(page, site, s
     section.screenshot(path=str(evidence / f"spring-launch-{width}-{theme}.png"))
 
 
+@pytest.mark.parametrize("width", (320, 1280))
+@pytest.mark.parametrize("theme", ("github-like", "terminal"))
+def test_rich_markdown_presets_keep_params_in_the_scriptless_preview(page, width, theme):
+    """Switch real presets, preserving the cached static controls and the editor's fallback boundary."""
+    expected = {
+        "docs/fluidized-filter.md": ("ろ材パラメータ",
+            ["エアレーション流量 [L/min]", "フン・給餌負荷 [g/日]"], ["12", "10"],
+            ["0.0 g", "0%", "74%", "良好"]),
+        "docs/stacked-spring.md": ("重ねた 2 物体の条件",
+            ["ばね定数 k [N/m]", "質量 m (各) [kg]"], ["40", "1.0"],
+            ["x = 0 (自然長)", "0.99 s", "4.87 m/s", "1.68 m"]),
+        "docs/bottleneck-queue.md": ("流入・ボトルネック条件",
+            ["流入車両 [台/s]", "ボトルネック通過上限 [台/s]"], ["6", "4"],
+            ["⚠ 渋滞発生", "28 台", "67%", "OK (廃棄なし)"]),
+        "docs/semicircular-rail.md": ("半円レール 発射条件",
+            ["初速 v₀ [m/s]", "半径 R [m]"], ["10.0", "1.0"],
+            ["4.52 m", "6.10 m", "1.351", "√3 ≈ 1.732"]),
+    }
+    errors = []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    page.set_viewport_size({"width": width, "height": 848})
+    page.goto("/tools/#rich-markdown")
+    page.wait_for_function("uiViews.current === 'rich-markdown' && document.querySelector('.ui-chrome[data-js]')")
+    choose(page, COLOURS, theme)
+    page.locator('.ui-chrome [data-menu="settings"] > summary').click()
+    box, preset = page.locator("#rich-markdown-source"), page.locator("#rich-markdown-preset")
+    live = page.locator("#rich-markdown-live")
+    frame = page.frame_locator("#rich-markdown-live")
+    paths = preset.locator("option").evaluate_all("options => options.map(o => o.value).filter(Boolean)")
+    assert len(paths) == 12 and set(expected) <= set(paths)
+    # Cover the complete selector once, and the four affected documents in every layout/theme.
+    for path in paths if (width, theme) == (320, "github-like") else expected:
+        source = (ROOT / path).read_text(encoding="utf-8")
+        preset.select_option(path)
+        expect(box).to_have_value(source)
+        expect(frame.locator("h1")).to_have_text(source.splitlines()[0].removeprefix("# "), timeout=180000)
+        expect(frame.locator("body")).to_have_attribute("data-ui-theme", theme)
+        params = frame.locator(".ui-params")
+        expect(params).to_have_count(int(path in expected))
+        assert frame.locator("code.language-pswb-blocks, code.language-mathml, code.language-toon").count() == 0
+        if path in expected:
+            title, labels, values, metrics = expected[path]
+            expect(params.locator("h3")).to_have_text(title)
+            expect(params.locator("label")).to_have_text(labels)
+            expect(params.locator("output")).to_have_text(values)
+            expect(params.locator("dd")).to_have_text(metrics)
+            assert params.evaluate("el => getComputedStyle(el).display") == "grid"
+            assert params.evaluate("el => el.scrollWidth <= el.clientWidth + 1")
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+        assert live.evaluate("el => el.contentDocument.documentElement.scrollWidth <= el.clientWidth + 1")
+    expect(live).to_have_attribute("sandbox", "allow-same-origin")
+    policy = frame.locator('meta[http-equiv="Content-Security-Policy"]').get_attribute("content")
+    assert "default-src 'none'" in policy and "form-action 'none'" in policy
+
+    path = "docs/semicircular-rail.md"
+    source = (ROOT / path).read_text(encoding="utf-8")
+    preset.select_option(path)
+    expect(frame.locator(".ui-params h3")).to_have_text(expected[path][0], timeout=60000)
+    typed = (source + '\n\n## preset edit\n\n<button id="preset-script-probe" '
+             'onclick="parent.presetScriptRan=true">probe</button>\n')
+    box.fill(typed)
+    expect(frame.locator("h2", has_text="preset edit")).to_be_visible(timeout=60000)
+    expect(frame.locator(".ui-params h3")).to_have_text(expected[path][0])
+    frame.locator("#preset-script-probe").click()
+    assert page.evaluate("window.presetScriptRan === undefined")
+
+    # A changed block is readable source; it never shows stale cached values.
+    draft = typed.replace('"title": "半円レール 発射条件"', '"title": "編集中の発射条件"')
+    box.fill(draft)
+    expect(frame.locator("code.language-pswb-blocks")).to_contain_text("編集中の発射条件", timeout=60000)
+    expect(frame.locator(".ui-params")).to_have_count(0)
+    page.once("dialog", lambda dialog: dialog.dismiss())
+    preset.select_option("docs/fluidized-filter.md")
+    expect(box).to_have_value(draft)
+    expect(preset).to_have_value("")
+    page.once("dialog", lambda dialog: dialog.accept())
+    preset.select_option("docs/fluidized-filter.md")
+    expect(frame.locator(".ui-params h3")).to_have_text("ろ材パラメータ", timeout=60000)
+    expect(box).to_have_value((ROOT / "docs/fluidized-filter.md").read_text(encoding="utf-8"))
+    expect(frame.locator("code.language-pswb-blocks, #preset-script-probe")).to_have_count(0)
+    assert not errors, errors
+
+
 def _in_view(page, id, frame=None):
     """Where the heading ``id`` stands in the page's own viewport, and whether it is what is on top there (nothing covers it)."""
     return page.evaluate("""([id, frame]) => {
