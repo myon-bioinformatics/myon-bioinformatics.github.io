@@ -2402,7 +2402,7 @@ def _board_html(board: dict[str, Any] | None, *, timed: bool = True) -> str:
         return len(entry["text"]) + extra
     chars = sum(item_chars(entry) for entry in board["items"])
     run = "".join(item(e, False) for e in board["items"]) + "".join(item(e, True) for e in board["items"])
-    form = ('<form class="ui-board-post"><input class="ui-input" name="message" maxlength="60" placeholder="Leave a line" '
+    form = ('<form class="ui-board-post"><input class="ui-input" name="message" maxlength="60" autocomplete="off" enterkeyhint="send" placeholder="Leave a line" '
             'aria-label="Leave a line on the board" autocomplete="off"><button class="ui-button" type="submit">Post</button></form>'
             if board["post"] else "")
     shared = (issue_bulletin_html(board["shared_issue"], extra_notice="ページ内Postはこのページだけで、共有されません。")
@@ -2706,10 +2706,10 @@ def _pick_html(wid: str, avatars: list[str], shell: bool) -> str:
     grid = '<div class="ui-world-pick-grid">' + "".join(f'<button type="button" data-emoji="{escape(e, quote=True)}">{escape(e)}</button>' for e in avatars) + '</div>'
     if shell:
         return (f'<div class="ui-world-pick" role="group" {_wt("pick")} hidden><div><h3 aria-hidden="true">🙂👇</h3>{grid}'
-                '<form class="ui-world-pick-form"><label><span aria-hidden="true">✏️</span> <input name="emoji" maxlength="32" size="8" autocomplete="off" '
+                '<form class="ui-world-pick-form"><label><span aria-hidden="true">✏️</span> <input name="emoji" maxlength="32" size="8" autocomplete="off" enterkeyhint="done" '
                 f'placeholder="🙂 A" {_wt("other")}></label><button {_wt("ok")}>✅</button></form></div></div>')
     return (f'<div class="ui-world-pick" role="group" aria-labelledby="{wid}-pick" hidden><div><h3 id="{wid}-pick">あなたの絵文字をえらんでください</h3>{grid}'
-            '<form class="ui-world-pick-form"><label>ほかの絵文字・文字 <input name="emoji" maxlength="32" size="8" autocomplete="off" placeholder="16文字まで"></label>'
+            '<form class="ui-world-pick-form"><label>ほかの絵文字・文字 <input name="emoji" maxlength="32" size="8" autocomplete="off" enterkeyhint="done" placeholder="16文字まで"></label>'
             '<button>これにする</button></form></div></div>')
 
 
@@ -2717,8 +2717,8 @@ def _classic_html(world: dict[str, Any], *, head: str, radios: str, labels: str,
     """A world without a grid, tools or ``shell``: chips on top, the map, the controls below (the markup older worlds keep)."""
     extra = '<button type="button" data-pick-open>絵文字を変える</button>' if world.get("avatars") else ""
     controls = ('<div class="ui-world-motion-controls" hidden><button type="button" class="ui-world-pause" aria-pressed="false">動きを停止</button>'
-                '<form class="ui-world-walk"><label>X <input name="x" type="number" min="0" step="any" required placeholder="0"></label>'
-                f'<label>Y <input name="y" type="number" min="0" step="any" required placeholder="0"></label><button>ここへ歩く</button></form>{extra}</div>'
+                '<form class="ui-world-walk"><label>X <input name="x" type="number" inputmode="decimal" autocomplete="off" enterkeyhint="go" min="0" step="any" required placeholder="0"></label>'
+                f'<label>Y <input name="y" type="number" inputmode="decimal" autocomplete="off" enterkeyhint="go" min="0" step="any" required placeholder="0"></label><button>ここへ歩く</button></form>{extra}</div>'
                 if _world_playable(world) else "")
     return f'{head}{radios}<nav class="ui-world-bar">{labels}</nav>{_board_html(world["board"])}{view}{controls}{tail}'
 
@@ -2845,8 +2845,8 @@ def _shell_html(world: dict[str, Any], *, head: str, radios: str, view: str, tai
     real = any(f.get("real") for f in floors)
     if playable or real:
         me = f'<button type="button" class="ui-world-grid-only" data-me hidden {_wt("me")}>🎯</button>' if tiled else ""
-        walk = ('<div class="ui-world-motion-controls" hidden><form class="ui-world-walk"><label>X <input name="x" type="number" min="0" step="any" required placeholder="0"></label>'
-                f'<label>Y <input name="y" type="number" min="0" step="any" required placeholder="0"></label><button {_wt("walk")}>🚶</button></form>{me}</div>') if playable else ""
+        walk = ('<div class="ui-world-motion-controls" hidden><form class="ui-world-walk"><label>X <input name="x" type="number" inputmode="decimal" autocomplete="off" enterkeyhint="go" min="0" step="any" required placeholder="0"></label>'
+                f'<label>Y <input name="y" type="number" inputmode="decimal" autocomplete="off" enterkeyhint="go" min="0" step="any" required placeholder="0"></label><button {_wt("walk")}>🚶</button></form>{me}</div>') if playable else ""
         backdrop = f'<button type="button" class="ui-world-real" data-real hidden {_wt("backdrop")}>🖼️📷</button>' if real else ""
         side += icon("more", "⋯", _wt("screen"), walk + backdrop, hidden=True)
     settings = ((f'<button type="button" class="ui-world-pause" aria-pressed="false" data-pause="⏸️" data-resume="▶️" {_wt("pause")}>⏸️</button>' if playable else "") +

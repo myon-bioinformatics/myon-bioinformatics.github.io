@@ -702,8 +702,11 @@ def test_the_header_spell_carries_the_site_and_the_adventure(site, browser):
         box = source.locator('#tools-chrome [data-spell-text]')
         write = source.locator('#tools-chrome [data-spell="write"]')
         expect(kinds).to_have_value('64')
+        # The restored chrome is French. PSWB localizes the labels; the codec
+        # contract is the same four stable values in every language.
         expect(kinds.locator('option')).to_have_text([
-            'ひらがな', 'ひらがな＋カタカナ', 'ひらがな＋カタカナ＋英字', 'all（＋漢字）'])
+            'Hiragana', 'Hiragana + Katakana', 'Hiragana + Katakana + lettres latines', 'Tout (+ Kanji)'])
+        assert kinds.locator('option').evaluate_all('(nodes) => nodes.map(n => n.value)') == ['64', 'kana', '128', '4096']
         spells = {}
         for mode in (64, 'kana', 128, 4096):
             kinds.select_option(str(mode))

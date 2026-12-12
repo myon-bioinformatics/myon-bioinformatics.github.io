@@ -43,3 +43,28 @@
 ```mathml
 <math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><mrow><msub><mi>N</mi><mtext>in</mtext></msub><mo>=</mo><msub><mi>N</mi><mtext>out</mtext></msub><mo>+</mo><msub><mi>N</mi><mtext>queue</mtext></msub></mrow></math>
 ```
+
+## パラメータと運転状態
+
+以下は操作部品の配置見本です。表示値は固定で、操作による再計算は行いません。
+
+```pswb-blocks
+[
+  {
+    "type": "params",
+    "id": "bottleneck-params",
+    "title": "流入・ボトルネック条件",
+    "controls": [
+      {"id": "inflow", "label": "流入車両", "unit": "[台/s]", "min": 1, "max": 12, "step": 1, "value": 6},
+      {"id": "cap", "label": "ボトルネック通過上限", "unit": "[台/s]", "min": 1, "max": 12, "step": 1, "value": 4}
+    ],
+    "metrics": [
+      {"id": "state", "label": "状態", "value": "⚠ 渋滞発生"},
+      {"id": "queue", "label": "滞留台数", "value": "28 台"},
+      {"id": "rate", "label": "通過率", "value": "67%"},
+      {"id": "conserved", "label": "台数保存", "value": "OK (廃棄なし)"}
+    ],
+    "note": "流入がボトルネック容量を超えると、手前に車列が滞留します（総車両数 = 通過 + 滞留）。"
+  }
+]
+```

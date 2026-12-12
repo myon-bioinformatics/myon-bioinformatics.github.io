@@ -26,10 +26,14 @@ INPUT_FORMATS = {
     }),
     "file-data": ("🧾 データ", {
         ".csv": "csv", ".json": "json", ".jsonl": "jsonl", ".xml": "xml",
-        ".yaml": "yaml", ".yml": "yaml", ".toml": "toml",
+        ".yaml": "yaml", ".yml": "yaml", ".toml": "toml", ".toon": "toon",
+        ".graphml": "xml", ".gexf": "xml", ".sbml": "xml", ".cellml": "xml",
+        ".phyloxml": "xml", ".musicxml": "xml", ".ssml": "xml", ".kml": "xml",
+        ".gpx": "xml", ".svg": "xml", ".jats": "xml", ".xhtml": "xml",
     }),
     "file-code": ("⌨️ コード・数式", {
         ".tex": "latex", ".py": "python", ".js": "javascript", ".ts": "typescript",
+        ".mathml": "mathml", ".mml": "mathml",
     }),
 }
 TEXT_FORMATS = {suffix: kind for _, formats in INPUT_FORMATS.values()
@@ -295,14 +299,13 @@ def _toon_codec():
     return module
 
 
-def _toon_renderer(md, *, ascii_figure, dragowing_figure):
-    """Select only providers already present in the lightweight editor."""
-    from pswlib.mathml import formula
+def _fence_renderers(md, *, ascii_artist, dragowing, blocks=False):
+    """Use the same small provider composition in the build and editor room."""
+    from pswlib import render_market as market
 
-    return md.toon_fence_renderer(
-        _toon_codec(),
-        text_renderers={"ascii-figure": ascii_figure, "dragowing-figure": dragowing_figure},
-        value_renderers={"math": formula},
+    codec = SimpleNamespace(loads=lambda body, **options: _toon_codec().loads(body, **options))
+    return market.fence_renderers(
+        markdown=md, toon=codec, ascii_artist=ascii_artist, dragowing=dragowing, blocks=blocks,
     )
 
 
@@ -314,11 +317,8 @@ def preview(text, languages=()):
     import ascii_artist as aa
     import dragowing
     import markdown as md
-    from pswlib.mathml import mathml_fence_html
 
-    drawn, live = _drawn(), {"ascii-figure": aa.figure_fence_html, "dragowing-figure": dragowing.figure_fence_html, "mathml": mathml_fence_html}
-    live["toon"] = lambda body: _toon_renderer(
-        md, ascii_figure=live["ascii-figure"], dragowing_figure=live["dragowing-figure"])(body)
+    drawn, live = _drawn(), _fence_renderers(md, ascii_artist=aa, dragowing=dragowing)
     deferred = set(languages) - set(live)
 
     def owner(language):
@@ -355,6 +355,21 @@ def opened_text(name, text):
         return md.html_to_markdown(text)
     if kind == "csv":
         return md.csv_to_markdown_table(text)
+    if kind == "xml":
+        # The existing Ironmate source is already in the editor room. Identify
+        # by parsed root, not filename; never insert arbitrary XML into HTML.
+        from ironlib.xml_structure import xml_profile
+
+        try:
+            candidates = xml_profile(text.encode("utf-8"))["candidates"]
+        except ValueError:
+            # Invalid or disallowed XML remains readable, as inert code.
+            return md.code_block(text, "xml")
+        if candidates == ["mathml"]:
+            return md.code_block(text, "mathml")
+        if candidates:
+            return ("XML 形式候補（ルートによる識別・スキーマ未検証）: "
+                    + ", ".join(candidates) + "\n\n" + md.code_block(text, "xml"))
     return md.code_block(text, kind)
 
 
@@ -448,11 +463,10 @@ def summoned():
 
 
 def render_fragment(source: str, *, build_time: dict | None = None, raw_html: bool = False,
-                    drawn: dict | None = None, with_toc: bool = False) -> str:
+                    drawn: dict | None = None, with_toc: bool = False, blocks: bool = True) -> str:
     """Render Markdown with the existing fence owners, optionally recording output for the live editor."""
     import ascii_artist as aa
     import markdown as md
-    from pswlib import render_market as market
 
     @functools.cache
     def drawing():
@@ -460,9 +474,7 @@ def render_fragment(source: str, *, build_time: dict | None = None, raw_html: bo
 
     provider = SimpleNamespace(figure_fence_html=lambda body: drawing().figure_fence_html(body))
     extras = summoned() if build_time is None else build_time
-    renderers = market.fence_renderers(ascii_artist=aa, dragowing=provider) | extras
-    renderers["toon"] = lambda body: _toon_renderer(
-        md, ascii_figure=aa.figure_fence_html, dragowing_figure=provider.figure_fence_html)(body)
+    renderers = extras | _fence_renderers(md, ascii_artist=aa, dragowing=provider, blocks=blocks)
     if drawn is not None:
         def record(language, render):
             def draw(body):
@@ -490,7 +502,7 @@ def panel(ui):
     source = (ROOT / SOURCE).read_text(encoding="utf-8")
     build_time = summoned()
     drawn = {}
-    fragment = render_fragment(source, build_time=build_time, drawn=drawn, with_toc=True)
+    fragment = render_fragment(source, build_time=build_time, drawn=drawn, with_toc=True, blocks=False)
     providers = md.markdown_to_html(
         '<details markdown="1">\n<summary>この文書を描く部品</summary>\n\n'
         + md.bullet_list(
@@ -520,7 +532,7 @@ def panel(ui):
         '<main id="rich-markdown-panel">'
         '<div id="rich-markdown-workspace">'
         '<details open><summary>✍️ Markdown 原稿（📂 入力・💾 出力）</summary>'
-        '<textarea id="rich-markdown-source" spellcheck="false" aria-label="Markdown 原稿" data-chrome-copy="Markdown 原稿" placeholder="# 見出し&#10;ここに Markdown を書く、または 📂 で読み込み">' + html.escape(source) + '</textarea>'
+        '<textarea id="rich-markdown-source" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="Markdown 原稿" data-chrome-copy="Markdown 原稿" placeholder="# 見出し&#10;ここに Markdown を書く、または 📂 で読み込み">' + html.escape(source) + '</textarea>'
         + "".join(inputs)
         + '</details><div id="rich-markdown-preview"><p id="rich-markdown-status" role="status" aria-live="polite"></p>'
         '<article id="rich-markdown-document">' + fragment + '</article>'
@@ -528,7 +540,7 @@ def panel(ui):
         + html.escape(PREVIEW_DOCUMENT, quote=True) + '"></iframe>'
         '</div></div><details id="rich-markdown-conversion"><summary>HTML → Markdown</summary>'
         '<label for="rich-markdown-html-source">HTML 原文（2 MiB まで）</label>'
-        '<textarea id="rich-markdown-html-source" spellcheck="false" placeholder="&lt;h1&gt;見出し&lt;/h1&gt; のような HTML を貼り付け"></textarea>'
+        '<textarea id="rich-markdown-html-source" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="&lt;h1&gt;見出し&lt;/h1&gt; のような HTML を貼り付け"></textarea>'
         + ui.button("Markdown に変換して原稿を置換", id="rich-markdown-html-convert")
         + '<p>一般的な見出し・段落・表・リンクを変換します。完全なHTML・CSSの再現ではありません。'
         'CSVは最初の表、JSONは最初のJSONコードを出力し、TXTは原稿をそのまま保存します。</p></details>'
@@ -538,7 +550,8 @@ def panel(ui):
     page = ui.render_document(title="📝 リッチMarkdown", theme="github-like", trusted_html=body,
                               css=market.fragment_css(fragment, ascii_artist=aa) + CSS)
     page = ui.add_part(page, {"js": SCRIPT})
-    room = {"makimono_pyodide.py": files("pswlib") / "makimono_pyodide.py", "pswlib/mathml.py": files("pswlib") / "mathml.py",
+    room = {"makimono_pyodide.py": files("pswlib") / "makimono_pyodide.py",
+            **{f"pswlib/{name}": files("pswlib") / name for name in ("html.py", "mathml.py", "render_market.py")},
             "markdown.py": md.__file__, "ascii_artist.py": aa.__file__, "dragowing.py": figures, "rich_markdown.py": __file__,
             "vendor/tools/stdlib_min/plotly_min.py": figures.parent / "vendor/tools/stdlib_min/plotly_min.py",
             **{f"ironlib/{name}": ROOT / "vendor/ironlib" / name for name in (

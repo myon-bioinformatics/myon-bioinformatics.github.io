@@ -131,6 +131,12 @@ PORTAL = [
   'from': ('MAKIMONO', 'SciSeqInfSuites', 'DRAgoWing', 'PySaiyanWeBoo'), 'make': 'molecule_panel'}]
 
 
+def _year_time(year):
+    """🗓️ A career year as <time>: a plain four-digit year also carries its machine-readable datetime."""
+    stamp = f' datetime="{_e(year)}"' if re.fullmatch(r"\d{4}", str(year)) else ""
+    return f'<time class="tl-year"{stamp}>{_e(year)}</time>'
+
+
 def _card(card: dict) -> dict:
     """🔗 A card as the site reads it: 開く → its own #panel or the first member of a view group.
     Its ``words`` and ``from`` are its own and its tools' together, so 🌐 and the README know them all."""
@@ -327,7 +333,7 @@ def profile_html(profile: dict, notation: str) -> str:
             f'<div class="skill-bar-fill" style="--level:{int(item["level"])}%"></div></div></div>' for item in group['items']) + '</div>'
         for group in profile['skills'])
     career = '<ol class="timeline">' + ''.join(
-        f'<li class="timeline-item"><span class="tl-year">{_e(entry["year"])}</span><div class="tl-body"><strong>{_e(entry["title"])}</strong>'
+        f'<li class="timeline-item">{_year_time(entry["year"])}<div class="tl-body"><strong>{_e(entry["title"])}</strong>'
         f'<p>{_e(entry["desc"])}</p></div></li>' for entry in profile['career']) + '</ol>'
     return ui.tabs_html((('About', f'<p class="about-text">{_e(profile["about"])}</p>'), ('Skills', skills), ('Career', career)), id='profile')
 
@@ -361,13 +367,13 @@ def projects_html(projects: list[dict], notation: str) -> str:
     cards = ''.join(unit(p, (
         f'<h3 class="ui-title">{_link(p["url"], p["name"])}</h3>' + ('<span class="ui-tag project-status">Archived</span>' if p['archived'] else '')
         + (f'<a class="project-sample" href="{_a(p["pages"])}"><img src="{_a(p["sample"])}" alt="🎥 {_a(p["name"])} の Pages" '
-           'loading="lazy" width="240" height="456"></a>' if p.get('sample') else '')
+           'loading="lazy" decoding="async" width="240" height="456"></a>' if p.get('sample') else '')
         + f'<p class="ui-muted">{_e(p["desc"])}</p><div class="project-topics">' + ''.join(
             f'<span class="ui-tag" data-topic="{_a(topic)}" style="cursor: pointer" title="Filter by {_a(topic)}">{_e(topic)}</span>'
             for topic in p['topics'][:6])
         + '</div><div class="project-card-actions">'
         + (f'<a class="ui-button project-pages" href="{_a(p["pages"])}" aria-label="Open the GitHub Pages of {_a(p["name"])}">🌐 Pages</a>' if p.get('pages') else '')
-        + '<img loading="lazy" alt="GitHub stars" '
+        + '<img decoding="async" loading="lazy" alt="GitHub stars" '
           f'src="https://img.shields.io/github/stars/myon-bioinformatics/{_a(quote(p["name"], safe=""))}?style=social">'
           f'<button type="button" class="ui-button project-copy" data-copy="{_a(p["url"])}" aria-label="Copy repository URL for {_a(p["name"])}">Copy URL</button></div>'
     ), 'article', 'ui-card') for p in projects)
@@ -445,12 +451,16 @@ def _rich_markdown():
     return module
 
 
-def markdown_fragment(root: Path, relative: str) -> str:
-    """📄 A reviewed repository .md file (never visitor-supplied HTML) as rich HTML at build time, via tools/rich_markdown.py."""
+def _markdown_source(root: Path, relative: str) -> str:
+    """Read a reviewed repository Markdown file, never visitor-supplied HTML."""
     path = (root / relative).resolve()
     if not path.is_relative_to(root.resolve()) or not path.is_file() or path.suffix.lower() != '.md':
         raise ValueError('Markdown source must be an existing repository .md file')
-    return _rich_markdown().render_fragment(path.read_text(encoding='utf-8'))
+    return path.read_text(encoding='utf-8')
+
+
+def markdown_fragment(root: Path, relative: str) -> str:
+    return _rich_markdown().render_fragment(_markdown_source(root, relative))
 
 
 def table_bars(fragment: str) -> str:
@@ -588,7 +598,7 @@ def head_html(style) -> str:
 def header_html() -> str:
     return '''  <header class="site-header">
     <div class="container">
-      <h1><img class="brand-icon" src="./assets/brand/myon-profile-icon.png" alt="" width="40" height="40">myon-bioinformatics</h1>
+      <h1><img decoding="async" class="brand-icon" src="./assets/brand/myon-profile-icon.png" alt="" width="40" height="40">myon-bioinformatics</h1>
     </div>
   </header>
 
@@ -602,12 +612,19 @@ def ui_text(en: str, ja: str) -> str:
 
 def intro_section_html(root: Path | None = None) -> str:
     base = Path(__file__).resolve().parents[1] if root is None else root
-    versions = "".join(
-        f'<div lang="{lang}" data-portfolio-intro="{lang}"{" hidden" if lang == "ja" else ""}>'
-        f'{markdown_fragment(base, source).strip()}</div>'
-        for lang, source in (("en", "docs/intro.md"), ("ja", "docs/intro.ja.md"))
-    )
-    return f'    <section id="intro" class="container intro">\n      {versions}\n    </section>\n\n'
+    titles, versions = {}, []
+    for lang, source in (("en", "docs/intro.md"), ("ja", "docs/intro.ja.md")):
+        first, _, body = _markdown_source(base, source).partition('\n')
+        if not first.startswith('## ') or not first[3:].strip():
+            raise ValueError(f'Intro must start with a level-two title: {source}')
+        titles[lang] = first[3:].strip()
+        hidden = ' hidden' if lang == 'ja' else ''
+        fragment = _rich_markdown().render_fragment(body.lstrip('\n')).strip()
+        versions.append(f'<div lang="{lang}" data-portfolio-intro="{lang}"{hidden}>{fragment}</div>')
+    # One heading means the shared TOC has one destination in either language.
+    title = ui_text(titles["en"], titles["ja"])
+    content = ''.join(versions)
+    return f'    <section id="intro" class="container intro">\n      <h2 id="intro-title">{title}</h2>\n      {content}\n    </section>\n\n'
 
 
 def profile_section_html(view) -> str:
@@ -646,11 +663,11 @@ def guide_demo_gallery(ui, projects, demos) -> str:
         items = []
         for i, row in enumerate(rows, 1):
             image = (f'<a class="guide-demo-image" href="{_a(by_name[name]["pages"])}">'
-                     f'<img loading="lazy" src="./{_a(row["file"])}" alt="{_a(row["label"])}"></a>'
+                     f'<img decoding="async" loading="lazy" src="./{_a(row["file"])}" alt="{_a(row["label"])}"></a>'
                      f'<p>{_e(row["label"])}</p><p class="ui-muted">{_e(name)} · {_e(row["revision"][:7])}</p>')
             items.append((str(i), image))
         repos.append((name, tabs(items, f'guide-demo-{index}')))
-    return ('<section id="guide-demos" aria-label="GIF デモ"><h3>🎞 GIF デモ</h3>'
+    return ('<section id="guide-demos" aria-labelledby="guide-demos-title"><h3 id="guide-demos-title">🎞 GIF デモ</h3>'
             + tabs(repos, 'guide-demo-repos') + '</section>')
 
 
@@ -659,10 +676,10 @@ def projects_section_html(view, topics, guide_demos='') -> str:
       <h2>{ui_text('🚀 Projects', '🚀 プロジェクト')}</h2>
       <p class="section-sub">{ui_text("Each card is a public repository: the title opens GitHub, 🌐 Pages opens the live site when there is one, and 📄 opens a recorded example on this portfolio.", "カードは公開リポジトリです。タイトルでGitHub、🌐 Pagesで公開サイト、📄でこのポートフォリオに記録した見本を開けます。")}</p>
       <div class="projects-controls" id="projects-controls">
-        <div class="project-search-wrap">
-          <input class="ui-input" type="search" id="project-search-input" placeholder="Search projects by name, description, or topic..." aria-label="Search projects">
+        <search class="project-search-wrap">
+          <input class="ui-input" type="search" id="project-search-input" autocomplete="off" enterkeyhint="search" spellcheck="false" placeholder="Search projects by name, description, or topic..." aria-label="Search projects">
           <button type="button" id="project-search-clear" class="btn-clear" hidden aria-label="Clear search">✕</button>
-        </div>
+        </search>
         <details class="project-topic-controls">
           <summary>{ui_text('Filter by topic', 'トピックで絞り込む')}</summary>
           <div class="project-tags-filter" id="project-tags-filter" role="group" aria-label="Filter projects by topic">{topics}</div>
@@ -801,7 +818,7 @@ h2{margin:0 0 .75rem}
 .projects-controls {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
   margin-bottom: 0.75rem;
 }
 .project-search-wrap {
@@ -907,7 +924,7 @@ h2{margin:0 0 .75rem}
 /* Skills */
 .skill-group { margin-bottom: 1.25rem; }
 .skill-category { margin: 0 0 .5rem; font-size: .85rem; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
-.skill-row { display: grid; grid-template-columns: 140px 1fr; align-items: center; gap: 10px; margin-bottom: 8px; }
+.skill-row { display: grid; grid-template-columns: 144px 1fr; align-items: center; gap: 8px; margin-bottom: 8px; }
 .skill-label { font-size: .9rem; }
 .skill-bar-track {
   height: 8px; border-radius: 999px;
@@ -1020,7 +1037,7 @@ body[data-view-mode="modern"] .tl-body p,
 body[data-view-mode="modern"] .tl-year,
 body[data-view-mode="modern"] .skill-category { color: var(--terminal-muted); }
 body[data-view-mode="modern"] .skill-bar-track {
-  height: 10px;
+  box-sizing: border-box; height: 8px;
   border: 1px solid var(--terminal-border);
   border-radius: 0;
   background: transparent;
@@ -1142,7 +1159,7 @@ body[data-view-mode="github-like"] .card:hover {
   .ui-tab { padding: 10px 14px; }
   .skill-row {
     grid-template-columns: 1fr;
-    gap: 6px;
+    gap: 8px;
   }
   .timeline::before {
     left: 12px;
@@ -1191,7 +1208,7 @@ body[data-ui-theme="github-like"] #projects .ui-card { background: var(--ui-pane
 body[data-view-mode="modern"] #projects .section-sub { color: var(--terminal-muted); }
 #projects .ui-card { min-width: 0; overflow-wrap: anywhere; }
 #projects .ui-title { margin: 0 0 .5rem; font-size: 1.05rem; }
-#projects .ui-button, #projects .ui-input { min-height: 44px; }
+#projects .ui-button, #projects .ui-input { min-height: 48px; }
 .project-topics { display: flex; flex-wrap: wrap; gap: .4rem; font-size: .75rem; }
 .project-sample { display: block; margin: .5rem 0; }
 .project-sample img { display: block; width: 100%; max-width: 240px; height: auto; border-radius: 8px; }
@@ -1208,8 +1225,8 @@ body[data-view-mode="modern"] #projects .section-sub { color: var(--terminal-mut
 /* ── 🧰 Tools portal ──────────────────────────────────────────────── */
 .portal-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(224px, 1fr));
+  gap: 16px;
 }
 .portal-card {
   display: flex;
@@ -1580,6 +1597,7 @@ function bindControls() {
 (() => {
   const stored = readStored(VIEW_MODE_BASE_KEY) === configuredViewMode ? readStored(VIEW_MODE_KEY) : null;
   const showIntro = lang => {
+    document.documentElement.lang = lang || "en";
     for (const intro of document.querySelectorAll("[data-portfolio-intro]")) {
       intro.hidden = intro.lang !== (lang === "ja" ? "ja" : "en");
     }
