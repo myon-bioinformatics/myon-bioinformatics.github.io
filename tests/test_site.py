@@ -324,7 +324,12 @@ def test_rich_markdown_contents_never_take_an_id_that_stands_before_the_document
     order = Order()
     order.feed(shell)
     before = order.ids[:order.ids.index('rich-markdown-document') + 1]      # up to and including the article itself
-    assert set(before) <= rich.RESERVED_IDS <= set(order.ids) and len(before) == len(set(before))
+    config = json.loads(re.search(r'<script type="application/json" id="rich-markdown-config">(.*?)</script>', shell, re.S)[1])
+    required = rich.RESERVED_IDS - rich.EXCHANGE_IDS
+    expected_exchange = rich.EXCHANGE_IDS if 'latex' in config['languages'] else set()
+    assert set(before) <= rich.RESERVED_IDS and required <= set(order.ids)
+    assert set(order.ids) & rich.EXCHANGE_IDS == expected_exchange
+    assert len(before) == len(set(before))
     for ident in sorted(rich.RESERVED_IDS):
         text = f"# {ident.replace('-', ' ')}\n\n本文\n\n## 残る\n"
         made = rich.document_html(text)

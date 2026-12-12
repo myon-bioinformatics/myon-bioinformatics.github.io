@@ -309,9 +309,11 @@ document.addEventListener('ui-chrome-action', async event => {  // 💾 the head
 });
 const hints = {   // PSWB localizes surrounding text but leaves textarea placeholders alone
   'rich-markdown-source': {ja: '# 見出し\nここに Markdown を書く、または 📂 で読み込み', en: '# Heading\nWrite Markdown here, or load a file with 📂'},
-  'rich-markdown-html-source': {ja: '<h1>見出し</h1> のような HTML を貼り付け', en: 'Paste HTML such as <h1>Heading</h1>'}
+  'rich-markdown-html-source': {ja: '<h1>見出し</h1> のような HTML を貼り付け', en: 'Paste HTML such as <h1>Heading</h1>'},
+  'rich-markdown-exchange-tex': {ja: 'LaTeX の数式を入力', en: 'Enter a LaTeX equation'},
+  'rich-markdown-exchange-mathml': {ja: '注釈付き MathML を入力', en: 'Enter annotated MathML'}
 };
-const hint = lang => { for (const [id, texts] of Object.entries(hints)) document.getElementById(id).placeholder = texts[lang === 'ja' ? 'ja' : 'en']; };
+const hint = lang => { for (const [id, texts] of Object.entries(hints)) { const field = document.getElementById(id); if (field) field.placeholder = texts[lang === 'ja' ? 'ja' : 'en']; } };
 document.addEventListener('ui-lang', event => hint(event.detail?.lang));
 hint(document.querySelector('[data-ui-chrome]')?.lang ?? 'ja');
 """
@@ -334,14 +336,16 @@ def _drawn():
 # IDs owned by the surrounding view, including controls after the article.
 # The provider reserves them when allocating heading IDs; the view does not
 # inspect or rewrite rendered headings.
-RESERVED_IDS = frozenset({
+EXCHANGE_IDS = frozenset({
+    "rich-markdown-exchange", "rich-markdown-exchange-tex", "rich-markdown-exchange-mathml",
+    "rich-markdown-exchange-forward", "rich-markdown-exchange-reverse", "rich-markdown-exchange-status",
+})
+RESERVED_IDS = EXCHANGE_IDS | frozenset({
     "tools-chrome", "tools-chat-sheet", "tools-chat-sheet-title", "tools-chat", "tools-chat-log", "tools-chat-input", "home",
     "rich-markdown", "rich-markdown-panel", "rich-markdown-workspace", "rich-markdown-preset", "rich-markdown-source", "rich-markdown-file",
     "rich-markdown-file-data", "rich-markdown-file-code", "rich-markdown-preview", "rich-markdown-status",
     "rich-markdown-document", "rich-markdown-live", "rich-markdown-conversion", "rich-markdown-html-source",
     "rich-markdown-html-convert", "rich-markdown-config",
-    "rich-markdown-exchange", "rich-markdown-exchange-tex", "rich-markdown-exchange-mathml",
-    "rich-markdown-exchange-forward", "rich-markdown-exchange-reverse", "rich-markdown-exchange-status",
 })
 
 
@@ -658,9 +662,9 @@ def panel(ui):
     equation_exchange = (
         '<details id="rich-markdown-exchange"><summary>LaTeX ↔ MathML</summary>'
         '<label for="rich-markdown-exchange-tex">LaTeX</label>'
-        '<textarea class="ui-input" id="rich-markdown-exchange-tex" spellcheck="false" autocomplete="off"></textarea>'
+        '<textarea class="ui-input" id="rich-markdown-exchange-tex" spellcheck="false" autocomplete="off" placeholder="LaTeX の数式を入力"></textarea>'
         '<label for="rich-markdown-exchange-mathml">MathML</label>'
-        '<textarea class="ui-input" id="rich-markdown-exchange-mathml" spellcheck="false" autocomplete="off"></textarea>'
+        '<textarea class="ui-input" id="rich-markdown-exchange-mathml" spellcheck="false" autocomplete="off" placeholder="注釈付き MathML を入力"></textarea>'
         + ui.button("LaTeX → MathML", id="rich-markdown-exchange-forward")
         + ui.button("MathML → LaTeX", id="rich-markdown-exchange-reverse")
         + '<p role="status" id="rich-markdown-exchange-status"></p></details>'
