@@ -15,3 +15,10 @@ def test_text_fields_have_placeholders():
             if "placeholder" not in tag and not SKIP.search(tag):
                 missing.append(f"{path.name}:{src[:m.start()].count(chr(10)) + 1} {tag[:80]}")
     assert not missing, missing
+
+
+def test_rich_markdown_placeholders_follow_the_language():
+    src = (ROOT / "tools" / "rich_markdown.py").read_text(encoding="utf-8")
+    for field in ("rich-markdown-source", "rich-markdown-html-source"):
+        assert f"'{field}': {{ja:" in src and "en:" in src
+    assert "addEventListener('ui-lang'" in src
