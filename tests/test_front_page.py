@@ -1671,9 +1671,9 @@ def test_front_page_english_locale_cross_repo(request, site, locale_front, local
                 expect(chrome.locator('option[value="ja"]')).to_have_text("日本語")
             elif state == "spots":
                 page.locator('.ui-chrome [data-menu="spots"] > summary').click()
-                expect(page.locator('.ui-world-spots [data-head="tools"]')).to_be_visible()
+                expect(page.locator(".ui-world-spots [data-here] a[data-head]").filter(has_text="Tools")).to_be_visible()   # PSWB names untitled headings <chrome>-part-N, so find the row by its English label
             elif state == "favorites":
-                page.locator('.ui-world-spots [data-head="tools"]').locator("..").locator(".ui-world-star").click()
+                page.locator(".ui-world-spots [data-here] a[data-head]").filter(has_text="Tools").locator("..").locator(".ui-world-star").click()
                 page.locator('.ui-chrome [data-menu="favorites"] > summary').click()
                 expect(page.locator(".ui-world-favs a").filter(has_text="Tools")).to_be_visible()
             elif state == "more":
