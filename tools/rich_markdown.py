@@ -299,14 +299,13 @@ def _toon_codec():
     return module
 
 
-def _toon_renderer(md, *, ascii_figure, dragowing_figure):
-    """Select only providers already present in the lightweight editor."""
-    from pswlib.mathml import formula
+def _fence_renderers(md, *, ascii_artist, dragowing, blocks=False):
+    """Use the same small provider composition in the build and editor room."""
+    from pswlib import render_market as market
 
-    return md.toon_fence_renderer(
-        _toon_codec(),
-        text_renderers={"ascii-figure": ascii_figure, "dragowing-figure": dragowing_figure},
-        value_renderers={"math": formula},
+    codec = SimpleNamespace(loads=lambda body, **options: _toon_codec().loads(body, **options))
+    return market.fence_renderers(
+        markdown=md, toon=codec, ascii_artist=ascii_artist, dragowing=dragowing, blocks=blocks,
     )
 
 
@@ -318,11 +317,8 @@ def preview(text, languages=()):
     import ascii_artist as aa
     import dragowing
     import markdown as md
-    from pswlib.mathml import mathml_fence_html
 
-    drawn, live = _drawn(), {"ascii-figure": aa.figure_fence_html, "dragowing-figure": dragowing.figure_fence_html, "mathml": mathml_fence_html}
-    live["toon"] = lambda body: _toon_renderer(
-        md, ascii_figure=live["ascii-figure"], dragowing_figure=live["dragowing-figure"])(body)
+    drawn, live = _drawn(), _fence_renderers(md, ascii_artist=aa, dragowing=dragowing)
     deferred = set(languages) - set(live)
 
     def owner(language):
@@ -467,11 +463,10 @@ def summoned():
 
 
 def render_fragment(source: str, *, build_time: dict | None = None, raw_html: bool = False,
-                    drawn: dict | None = None, with_toc: bool = False) -> str:
+                    drawn: dict | None = None, with_toc: bool = False, blocks: bool = True) -> str:
     """Render Markdown with the existing fence owners, optionally recording output for the live editor."""
     import ascii_artist as aa
     import markdown as md
-    from pswlib import render_market as market
 
     @functools.cache
     def drawing():
@@ -479,9 +474,7 @@ def render_fragment(source: str, *, build_time: dict | None = None, raw_html: bo
 
     provider = SimpleNamespace(figure_fence_html=lambda body: drawing().figure_fence_html(body))
     extras = summoned() if build_time is None else build_time
-    renderers = market.fence_renderers(ascii_artist=aa, dragowing=provider) | extras
-    renderers["toon"] = lambda body: _toon_renderer(
-        md, ascii_figure=aa.figure_fence_html, dragowing_figure=provider.figure_fence_html)(body)
+    renderers = extras | _fence_renderers(md, ascii_artist=aa, dragowing=provider, blocks=blocks)
     if drawn is not None:
         def record(language, render):
             def draw(body):
@@ -509,7 +502,7 @@ def panel(ui):
     source = (ROOT / SOURCE).read_text(encoding="utf-8")
     build_time = summoned()
     drawn = {}
-    fragment = render_fragment(source, build_time=build_time, drawn=drawn, with_toc=True)
+    fragment = render_fragment(source, build_time=build_time, drawn=drawn, with_toc=True, blocks=False)
     providers = md.markdown_to_html(
         '<details markdown="1">\n<summary>この文書を描く部品</summary>\n\n'
         + md.bullet_list(
@@ -557,7 +550,8 @@ def panel(ui):
     page = ui.render_document(title="📝 リッチMarkdown", theme="github-like", trusted_html=body,
                               css=market.fragment_css(fragment, ascii_artist=aa) + CSS)
     page = ui.add_part(page, {"js": SCRIPT})
-    room = {"makimono_pyodide.py": files("pswlib") / "makimono_pyodide.py", "pswlib/mathml.py": files("pswlib") / "mathml.py",
+    room = {"makimono_pyodide.py": files("pswlib") / "makimono_pyodide.py",
+            **{f"pswlib/{name}": files("pswlib") / name for name in ("html.py", "mathml.py", "render_market.py")},
             "markdown.py": md.__file__, "ascii_artist.py": aa.__file__, "dragowing.py": figures, "rich_markdown.py": __file__,
             "vendor/tools/stdlib_min/plotly_min.py": figures.parent / "vendor/tools/stdlib_min/plotly_min.py",
             **{f"ironlib/{name}": ROOT / "vendor/ironlib" / name for name in (

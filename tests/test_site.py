@@ -115,18 +115,18 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
     room = json.loads((SITE / 'tools/rich-markdown/python.json').read_text(encoding='utf-8'))      # 🐍 the room: this tool's module and its owners' files
     assert sorted(room) == ['ascii_artist.py', 'dragowing.py', 'ironlib/page_ooxml.py', 'ironlib/pptx_mapping.py', 'ironlib/slide_shell.json',
                             'ironlib/xlsx_ooxml.py', 'ironlib/xlsx_spec.py', 'ironlib/xml_structure.py', 'makimono_pyodide.py', 'markdown.py',
-                            'pswlib/mathml.py', 'rich_markdown.py', 'rich_markdown_drawn.json',
+                            'pswlib/html.py', 'pswlib/mathml.py', 'pswlib/render_market.py', 'rich_markdown.py', 'rich_markdown_drawn.json',
                             'toon_format/LICENSE', 'toon_format/__init__.py', 'toon_format/_api.py',
                             'toon_format/_decoder.py', 'toon_format/_encoder.py', 'toon_format/_errors.py',
                             'toon_format/_text.py', 'vendor/tools/stdlib_min/plotly_min.py']
     assert room['rich_markdown.py'] == (ROOT / 'tools/rich_markdown.py').read_text(encoding='utf-8')
     assert all(room[f'ironlib/{name}'] == (ROOT / 'vendor/ironlib' / name).read_text(encoding='utf-8') for name in ('page_ooxml.py', 'pptx_mapping.py', 'slide_shell.json'))
     drawn = json.loads(room['rich_markdown_drawn.json'])                         # 🎨 every fence of the sample as the build drew it
-    assert {key.partition('\n')[0] for key in drawn} == {'ascii-figure', 'dragowing-figure', 'mathml', 'toon', *(('latex', 'python') if summoned else ())}
+    assert {key.partition('\n')[0] for key in drawn} == {'mathml', 'toon', *(('latex', 'python') if summoned else ())}
     for name in ('LICENSE', '__init__.py', '_api.py', '_decoder.py', '_encoder.py', '_errors.py', '_text.py'):
         assert room[f'toon_format/{name}'] == (ROOT / 'vendor/toon_format' / name).read_text(encoding='utf-8')
     toon_drawn = {key.split('\n', 1)[1]: value for key, value in drawn.items() if key.startswith('toon\n')}
-    assert len(toon_drawn) == 3
+    assert len(toon_drawn) == 14
     assert any('<mfrac>' in value for value in toon_drawn.values())
     assert any('dragowing-figure' in value for value in toon_drawn.values())
     assert any('ascii-artist-card-diagram' in value for value in toon_drawn.values())
@@ -140,8 +140,9 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
     import base64
     from xml.etree import ElementTree as ET
 
-    wave_key, = [key for key in drawn if key.startswith('dragowing-figure\n') and '復元の完全性（模式）' in key]
-    wave = json.loads(wave_key.split('\n', 1)[1])['args']
+    codec = rich._toon_codec()
+    wave_key, = [key for key in drawn if key.startswith('toon\n') and '復元の完全性（模式）' in key]
+    wave = codec.loads(wave_key.split('\n', 1)[1], strict=True)['multi-series']
     assert wave['series'][0]['x'] == [-0.5, 0.5, None, 2.5, 4.5]
     assert wave['series'][1]['x'] == [0.5, 0.5, 2.5, 2.5, None, 4.5, 4.5, 5.5]
     assert wave['series'][1]['y'] == [0, 1, 1, 0, None, 0, 1, 1]
@@ -159,19 +160,20 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
     assert len(bands) == 2 and all(float(r.get('fill-opacity')) == 0.12 for r in bands)
     assert float(bands[0].get('width')) == pytest.approx(2 * float(bands[1].get('width')), abs=0.1)
 
-    flow_key, = [key for key in drawn if key.startswith('ascii-figure\n') and 'ワークフローの部分再実行（模式）' in key]
-    diagram = json.loads(flow_key.split('\n', 1)[1])['data']
+    flow_key, = [key for key in drawn if key.startswith('toon\n') and 'ワークフローの部分再実行（模式）' in key]
+    diagram = codec.loads(flow_key.split('\n', 1)[1], strict=True)['diagram']
     assert diagram['rows'] == [['input'], ['py', 'js'], ['rerun', 'restore'], ['join']]
     assert {(e['source'], e['target']) for e in diagram['edges']} == {
         ('input', 'py'), ('input', 'js'), ('py', 'rerun'), ('js', 'restore'),
         ('rerun', 'join'), ('restore', 'join')}
     assert all(label in drawn[flow_key] for label in ('入力・変更確認', '関連テスト再実行', '検証済み結果復元', '検証結果の統合'))
     assert 'ascii-artist-card-diagram' in drawn[flow_key]
-    taxonomy = {json.loads(key.split('\n', 1)[1])['data']['title']: (json.loads(key.split('\n', 1)[1]), value)
-                for key, value in drawn.items() if key.startswith('ascii-figure\n')}
+    taxonomy = {data['title']: (data, value) for key, value in toon_drawn.items()
+                for kind, data in codec.loads(key, strict=True).items()
+                if kind in ('checklist', 'diagram', 'panel')}
     sets, shown = taxonomy['RCC-5の集合関係（模式）']
     relations = ['equal', 'proper_subset', 'proper_superset', 'overlap', 'disjoint']
-    assert [child['data']['relation'] for child in sets['data']['figures']] == relations
+    assert [child['set-relation']['relation'] for child in sets['figures']] == relations
     assert all(f'data-set-relation="{relation}"' in shown for relation in relations)
     assert shown.count('data-set-formula=""') == 5
     for title, expected in (
@@ -180,9 +182,9 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
         ('3つの専門体系（模式）', {('onto','tol'), ('onto','too')}),
     ):
         spec, shown = taxonomy[title]
-        assert {(edge['source'], edge['target']) for edge in spec['data']['edges']} == expected
+        assert {(edge['source'], edge['target']) for edge in spec['edges']} == expected
         assert 'ascii-artist-card-diagram' in shown
-        assert all(node['label'] in shown for node in spec['data']['nodes'])
+        assert all(node['label'] in shown for node in spec['nodes'])
     assert all(name in article for name in ('アコースティックギター', 'エレキギター', 'シンセサイザー'))
     for provider in ('markdown', 'ascii_artist', 'DRAgoWing', 'Ironmate', 'PySaiyanWeBoo'):
         assert f'https://github.com/myon-bioinformatics/{provider}' in panel, provider
@@ -352,7 +354,6 @@ def test_rich_markdown_blueprobe_static_and_editor_id_observations(monkeypatch):
 def test_rich_markdown_toon_uses_pinned_codec_and_live_providers(monkeypatch):
     import ascii_artist as aa
     import markdown as md
-    from pswlib.mathml import formula
 
     rich = _front()._rich_markdown()
     codec = rich._toon_codec()
@@ -362,24 +363,26 @@ def test_rich_markdown_toon_uses_pinned_codec_and_live_providers(monkeypatch):
     monkeypatch.setattr(rich, '_drawn', lambda: {})
     source = (ROOT / 'docs/rich-markdown.md').read_text(encoding='utf-8')
     bodies = re.findall(r'^\x60\x60\x60toon\n(.*?)^\x60\x60\x60$', source, re.M | re.S)
-    assert len(bodies) == 3
-    render = rich._toon_renderer(md, ascii_figure=aa.figure_fence_html,
-                                 dragowing_figure=dw.figure_fence_html)
+    assert len(bodies) == 14
+    render = rich._fence_renderers(md, ascii_artist=aa, dragowing=dw)['toon']
+    assert 'pswb-blocks' not in rich._fence_renderers(md, ascii_artist=aa, dragowing=dw)
     for body in bodies:
-        envelope = codec.loads(body, strict=True)
-        name, value = envelope['renderer'], envelope['value']
-        expected = (formula(value) if name == 'math' else
-                    {'ascii-figure': aa.figure_fence_html, 'dragowing-figure': dw.figure_fence_html}[name](
-                        json.dumps(value, ensure_ascii=False)))
-        assert render(body) == expected
-        assert render(codec.dumps(envelope)) == expected
-        edited = md.code_block(codec.dumps(envelope).replace('TOON', '編集'), 'toon')
-        assert rich.render_fragment(edited, build_time={}, with_toc=True) == rich.preview(edited)
+        document = codec.loads(body, strict=True)
+        assert len(document) == 1
+        assert not re.search(r'^\s*(?:renderer|schema|kind|data|args):', body, re.M)
+        rendered = render(body)
+        name = next(iter(document))
+        marker = ('<mfrac>' if name == 'math' else 'dragowing-figure' if name in ('graph', 'multi-series')
+                  else 'ascii-artist-' + ('card-diagram' if name == 'diagram' else name))
+        assert marker in rendered
+        assert render(codec.dumps(document)) == rendered
+        edited = md.code_block(codec.dumps(document).replace('TOON', '編集'), 'toon')
+        assert rich.render_fragment(edited, build_time={}, with_toc=True, blocks=False) == rich.preview(edited)
         # A Shiki language of the same name must not steal a rich fence.
         assert rich.preview(edited, languages=("toon",)) == rich.preview(edited)
-    for body in ('renderer: math\nvalue:\n  frac[3]: x,2',
-                 'renderer: arbitrary\nvalue: x',
-                 'renderer: math\nvalue:\n  unknown: x'):
+    for body in ('math:\n  frac[3]: x,2', 'arbitrary: x', 'math:\n  unknown: x',
+                 'renderer: math\nvalue:\n  frac[2]: x,2', 'math: x\ndiagram: y',
+                 'blocks[1]{type,text}:\n  paragraph,unavailable'):
         with pytest.raises(ValueError):
             render(body)
         # A refused fence in the editor remains visible, escaped source.
@@ -3487,7 +3490,16 @@ def test_weekly_markdown_fragment_rejects_invalid_paths():
 def test_front_page_renders_intro_and_rich_markdown_documents(tmp_path, monkeypatch):
     front = _front()
     intro = front.intro_section_html()
-    assert '<section id="intro" class="container intro">' in intro and '<h2>👋 Hello</h2>' in intro
+    from html import unescape
+
+    assert '<section id="intro" class="container intro">' in intro
+    headings = re.findall(r'<h2 id="intro-title"><span data-texts="([^"]+)">(.*?)</span></h2>', intro)
+    assert len(headings) == intro.count('<h2') == 1
+    dictionary, title = headings[0]
+    assert json.loads(unescape(dictionary)) == {"en": "👋 Hello", "ja": "👋 はじめまして"}
+    assert unescape(title) == "👋 Hello"
+    assert '<div lang="en" data-portfolio-intro="en">' in intro
+    assert '<div lang="ja" data-portfolio-intro="ja" hidden>' in intro
     (tmp_path / 'docs').mkdir()
     monkeypatch.setattr(front, "site_layout", lambda root: ("modern", [
         ("document", {"id": "rich", "title": "📝 Rich", "source": "docs/rich-markdown.md"})
@@ -3515,8 +3527,11 @@ def test_rich_markdown_initializes_only_selected_renderers(monkeypatch, tmp_path
     monkeypatch.setattr(rich.importlib.util, "spec_from_file_location", observe)
     assert "<h1>Plain</h1>" in rich.render_fragment("# Plain", build_time={})
     assert loaded == []
+    blocks = '```pswb-blocks\n[{"type":"text","text":"Shared block"}]\n```'
+    assert '<p>Shared block</p>' in rich.render_fragment(blocks, build_time={})
+    assert 'language-pswb-blocks' in rich.render_fragment(blocks, build_time={}, blocks=False)
     source = (ROOT / "docs/rich-markdown.md").read_text(encoding="utf-8")
-    fence = re.search(r"^```dragowing-figure\n.*?^```$", source, re.S | re.M)[0]
+    fence = re.search(r'^```toon\n"multi-series":\n.*?^```$', source, re.S | re.M)[0]
     result = rich.render_fragment(fence + "\n\n" + fence, build_time={})
     assert result.count('class="dragowing-figure"') == 2
     assert loaded == ["rich_markdown_dragowing"]
@@ -4374,7 +4389,7 @@ def test_rich_markdown_text_formats_reuse_markdown_provider(monkeypatch):
     fenced = rich.opened_text("a.JSON", data)
     assert md.markdown_to_json(fenced) == {"名前": "日本語", "値": 2}
     assert rich.opened_text("a.xml", "<script>text</script>") == md.code_block("<script>text</script>", "xml")
-    toon = "renderer: math\nvalue:\n  frac[2]: x,2"
+    toon = "math:\n  frac[2]: x,2"
     assert rich.opened_text("a.toon", toon) == md.code_block(toon, "toon")
     math = '<math xmlns="http://www.w3.org/1998/Math/MathML"><mi>x</mi></math>'
     for name in ("a.mathml", "a.mml", "a.xml"):
