@@ -894,8 +894,11 @@ def test_london_dragon_care_and_colors(site, browser):
         pet = care.get_by_role('button', name='ドラゴンをなでる')
         expect(care.locator('img')).to_have_js_property('naturalWidth', 20)
         expect(care.locator('img')).to_have_js_property('naturalHeight', 15)
+        save = page.locator('#tools-chrome [data-menu="save"]:visible')        # 💾 the header saves the art (data-chrome-io)
+        save.locator(':scope > summary').tap()
+        expect(care.get_by_text('原画JSONを保存')).to_be_hidden()
         with page.expect_download() as download:
-            care.get_by_text('原画JSONを保存').tap()
+            save.locator('[data-chrome-io-row] a', has_text='🐉 原画 JSON').tap()
         from pathlib import Path
         assert json.loads(Path(download.value.path()).read_text()) == json.loads(
             (ROOT / 'scripts/london-dragon.json').read_text())
