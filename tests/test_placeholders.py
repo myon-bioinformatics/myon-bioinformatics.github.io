@@ -45,3 +45,13 @@ def test_semantic_elements_replace_generic_ones():
     front = (ROOT / "scripts" / "front_page.py").read_text(encoding="utf-8")
     assert '<search class="project-search-wrap">' in front and "<time class=\"tl-year\"" in front
     assert "<abbr " in (ROOT / "scripts" / "publish_composition.py").read_text(encoding="utf-8")
+
+
+def test_skill_bar_geometry_is_on_the_8px_grid():
+    """Bars are measured by the browser tests, so their box sizes and gaps are multiples of 8 (percent widths aside)."""
+    css = (ROOT / "scripts" / "front_page.py").read_text(encoding="utf-8")
+    blocks = re.findall(r"(?m)^[^\n{]*\.skill-(?:row|bar-track)[^{]*\{([^}]*)\}", css)
+    assert len(blocks) >= 3
+    off = [px for block in blocks for name, px in re.findall(r"(height|gap|margin-bottom|grid-template-columns)\s*:\s*([^;]*)", block)
+           for n in re.findall(r"(\d+)px", px) if int(n) % 8]
+    assert not off, off

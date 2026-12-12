@@ -913,7 +913,7 @@ h2{margin:0 0 .75rem}
 /* Skills */
 .skill-group { margin-bottom: 1.25rem; }
 .skill-category { margin: 0 0 .5rem; font-size: .85rem; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
-.skill-row { display: grid; grid-template-columns: 140px 1fr; align-items: center; gap: 10px; margin-bottom: 8px; }
+.skill-row { display: grid; grid-template-columns: 144px 1fr; align-items: center; gap: 8px; margin-bottom: 8px; }
 .skill-label { font-size: .9rem; }
 .skill-bar-track {
   height: 8px; border-radius: 999px;
@@ -1026,7 +1026,7 @@ body[data-view-mode="modern"] .tl-body p,
 body[data-view-mode="modern"] .tl-year,
 body[data-view-mode="modern"] .skill-category { color: var(--terminal-muted); }
 body[data-view-mode="modern"] .skill-bar-track {
-  height: 10px;
+  box-sizing: border-box; height: 8px;
   border: 1px solid var(--terminal-border);
   border-radius: 0;
   background: transparent;
@@ -1148,7 +1148,7 @@ body[data-view-mode="github-like"] .card:hover {
   .ui-tab { padding: 10px 14px; }
   .skill-row {
     grid-template-columns: 1fr;
-    gap: 6px;
+    gap: 8px;
   }
   .timeline::before {
     left: 12px;
