@@ -23,7 +23,8 @@ PARENT_TIMING_PROVIDER_PIN = "main"  # 🔁 own sources follow main
 
 def test_vendor_lock_matches_checked_in_bytes_and_accepted_commits():
     rows = fleet.check_lock(ROOT)      # the one lock: tools/vendor/ (HTML import, lab) and vendor/ (parent)
-    assert {'tools/vendor/lab/html_snapshot.py', 'vendor/pillow_min.py', 'tools/vendor/pswb/LICENSE'} <= set(rows)
+    assert {'tools/vendor/lab/html_snapshot.py', 'vendor/pillow_min.py',
+            'tools/vendor/pswb/LICENSE', 'vendor/queryu.py'} <= set(rows)
     sources = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["tool"]["uv"]["sources"]
     assert sources["cli-args-dev"]["branch"] == "main"
 
@@ -209,8 +210,6 @@ class ScriptsDescribeThemselves(unittest.TestCase):
         listed = subprocess.run(['git', 'ls-files', '--cached', '--', '*.js', '*.mjs', '*.cjs'], cwd=ROOT, capture_output=True, text=True)
         if listed.returncode:
             self.skipTest('needs the git checkout')
-        # None at all: the composer's song model is vendored Python too (QueRyu's row ordering, SSIS's score).
-        self.assertIn('vendor/queryu.py', fleet.check_lock(ROOT))
         self.assertEqual(listed.stdout.split(), [])
 
     def test_no_top_level_vendor_package_imports(self):
