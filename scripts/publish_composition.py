@@ -22,7 +22,7 @@ EDITOR_HTML = """<section id="composition" class="ui-panel" data-music-editor da
     <label>キー <select class="ui-input" id="song-key" data-ui-draft="portfolio-song-key">""" + "".join(   # ⭕ the circle of fifths: each key beside its neighbours, the relative minors after
         f'<optgroup label="{label}">' + "".join(f"<option>{name}</option>" for name in names.split()) + "</optgroup>" for label, names in (
             ("長調（五度圏の順）", "C G D A E B G♭ D♭ A♭ E♭ B♭ F"), ("短調（平行調）", "Am Em Bm F♯m C♯m G♯m E♭m B♭m Fm Cm Gm Dm"))) + """</select></label>
-    <label>BPM <input class="ui-input" type="number" id="song-bpm" inputmode="numeric" autocomplete="off" data-ui-draft="portfolio-song-bpm" value="120" placeholder="例：120" min="30" max="300" required></label>
+    <label><abbr title="beats per minute（1分あたりの拍数）">BPM</abbr> <input class="ui-input" type="number" id="song-bpm" inputmode="numeric" autocomplete="off" data-ui-draft="portfolio-song-bpm" value="120" placeholder="例：120" min="30" max="300" required></label>
     <label>曲順 <input class="ui-input" id="song-order" autocomplete="off" autocapitalize="off" data-ui-draft="portfolio-song-order" value="Aメロ サビ サビ" placeholder="例：Aメロ サビ サビ"></label>
   </div>
 """ + "".join(f"""  <fieldset class="ui-field" data-song-track="{name}">

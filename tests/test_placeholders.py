@@ -39,3 +39,9 @@ def test_native_html_hints_on_fields_and_images():
             if "autocomplete=" not in m.group(0) and "value=" not in m.group(0):
                 problems.append(f"{path.name}:{src[:m.start()].count(chr(10)) + 1} input without autocomplete")
     assert not problems, problems
+
+
+def test_semantic_elements_replace_generic_ones():
+    front = (ROOT / "scripts" / "front_page.py").read_text(encoding="utf-8")
+    assert '<search class="project-search-wrap">' in front and "<time class=\"tl-year\"" in front
+    assert "<abbr " in (ROOT / "scripts" / "publish_composition.py").read_text(encoding="utf-8")

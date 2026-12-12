@@ -131,6 +131,12 @@ PORTAL = [
   'from': ('MAKIMONO', 'SciSeqInfSuites', 'DRAgoWing', 'PySaiyanWeBoo'), 'make': 'molecule_panel'}]
 
 
+def _year_time(year):
+    """🗓️ A career year as <time>: a plain four-digit year also carries its machine-readable datetime."""
+    stamp = f' datetime="{_e(year)}"' if re.fullmatch(r"\d{4}", str(year)) else ""
+    return f'<time class="tl-year"{stamp}>{_e(year)}</time>'
+
+
 def _card(card: dict) -> dict:
     """🔗 A card as the site reads it: 開く → its own #panel or the first member of a view group.
     Its ``words`` and ``from`` are its own and its tools' together, so 🌐 and the README know them all."""
@@ -327,7 +333,7 @@ def profile_html(profile: dict, notation: str) -> str:
             f'<div class="skill-bar-fill" style="--level:{int(item["level"])}%"></div></div></div>' for item in group['items']) + '</div>'
         for group in profile['skills'])
     career = '<ol class="timeline">' + ''.join(
-        f'<li class="timeline-item"><span class="tl-year">{_e(entry["year"])}</span><div class="tl-body"><strong>{_e(entry["title"])}</strong>'
+        f'<li class="timeline-item">{_year_time(entry["year"])}<div class="tl-body"><strong>{_e(entry["title"])}</strong>'
         f'<p>{_e(entry["desc"])}</p></div></li>' for entry in profile['career']) + '</ol>'
     return ui.tabs_html((('About', f'<p class="about-text">{_e(profile["about"])}</p>'), ('Skills', skills), ('Career', career)), id='profile')
 
@@ -659,10 +665,10 @@ def projects_section_html(view, topics, guide_demos='') -> str:
       <h2>{ui_text('🚀 Projects', '🚀 プロジェクト')}</h2>
       <p class="section-sub">{ui_text("Each card is a public repository: the title opens GitHub, 🌐 Pages opens the live site when there is one, and 📄 opens a recorded example on this portfolio.", "カードは公開リポジトリです。タイトルでGitHub、🌐 Pagesで公開サイト、📄でこのポートフォリオに記録した見本を開けます。")}</p>
       <div class="projects-controls" id="projects-controls">
-        <div class="project-search-wrap">
+        <search class="project-search-wrap">
           <input class="ui-input" type="search" id="project-search-input" autocomplete="off" enterkeyhint="search" spellcheck="false" placeholder="Search projects by name, description, or topic..." aria-label="Search projects">
           <button type="button" id="project-search-clear" class="btn-clear" hidden aria-label="Clear search">✕</button>
-        </div>
+        </search>
         <details class="project-topic-controls">
           <summary>{ui_text('Filter by topic', 'トピックで絞り込む')}</summary>
           <div class="project-tags-filter" id="project-tags-filter" role="group" aria-label="Filter projects by topic">{topics}</div>
