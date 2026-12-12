@@ -71,7 +71,8 @@ CSS = """
 #rich-markdown-workspace>*{min-width:0}
 @media(max-width:900px){#rich-markdown-workspace{grid-template-columns:minmax(0,1fr)}}
 #rich-markdown-document{overflow-wrap:anywhere}
-#rich-markdown-html-source{display:block;width:100%;min-height:8rem;resize:vertical;font-family:ui-monospace,monospace;color:inherit;background:transparent;border:1px solid var(--ui-border);border-radius:8px;padding:12px}
+#rich-markdown-html-source{display:block;width:100%;min-height:8rem;max-height:32rem;field-sizing:content;overscroll-behavior:contain;resize:vertical;font-family:ui-monospace,monospace;color:inherit;background:transparent;border:1px solid var(--ui-border);border-radius:8px;padding:12px}
+#rich-markdown-document h1,#rich-markdown-document h2,#rich-markdown-document h3{text-wrap:balance}
 #rich-markdown-document h1{font-size:clamp(1.5rem,5vw,2rem)}
 #rich-markdown-document h2{margin-top:2rem}
 #rich-markdown-document table{width:100%;border-collapse:collapse;table-layout:fixed}
@@ -82,8 +83,9 @@ CSS = """
 #rich-markdown-document .rich-markdown-math-grid math{font-size:1.25rem;align-self:center}
 @media(max-width:560px){#rich-markdown-document .rich-markdown-math-grid{grid-template-columns:minmax(0,1fr)}}
 #rich-markdown-panel button,#rich-markdown-panel summary{min-height:44px}
+#rich-markdown-panel input,#rich-markdown-panel select,#rich-markdown-panel textarea{accent-color:var(--ui-accent)}
 #rich-markdown-preset{display:block;width:100%;min-width:0;max-width:100%;min-height:44px}
-#rich-markdown-source{display:block;width:100%;min-height:16rem;resize:vertical;padding:16px;font:inherit;font-family:ui-monospace,monospace;tab-size:2;color:inherit;background:transparent;border:1px solid var(--ui-border);border-radius:8px}
+#rich-markdown-source{display:block;width:100%;min-height:16rem;max-height:32rem;field-sizing:content;overscroll-behavior:contain;resize:vertical;padding:16px;font:inherit;font-family:ui-monospace,monospace;tab-size:2;color:inherit;background:transparent;border:1px solid var(--ui-border);border-radius:8px}
 #rich-markdown-live{width:100%;border:0}
 #rich-markdown-live:not([hidden]){display:block}
 #rich-markdown-panel summary{cursor:pointer;padding:12px 0}
@@ -614,7 +616,7 @@ def panel(ui):
         '<label for="rich-markdown-html-source">HTML 原文（2 MiB まで）</label>'
         '<textarea id="rich-markdown-html-source" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="&lt;h1&gt;見出し&lt;/h1&gt; のような HTML を貼り付け"></textarea>'
         + ui.button("Markdown に変換して原稿を置換", id="rich-markdown-html-convert")
-        + '<p>一般的な見出し・段落・表・リンクを変換します。完全なHTML・CSSの再現ではありません。'
+        + '<p>一般的な見出し・段落・表・リンクを変換します。完全な<abbr title="HyperText Markup Language">HTML</abbr>・<abbr title="Cascading Style Sheets">CSS</abbr>の再現ではありません。'
         '<abbr title="Comma-Separated Values">CSV</abbr>は最初の表、<abbr title="JavaScript Object Notation">JSON</abbr>は最初のJSONコードを出力し、<abbr title="Plain Text">TXT</abbr>は原稿をそのまま保存します。</p></details>'
         + providers + f'<script type="application/json" id="rich-markdown-config">{config}</script>'
         + ui.chrome_rows_script({"save": [{"label": label, "key": key} for key, label in saves.items()]}) + '</main>'

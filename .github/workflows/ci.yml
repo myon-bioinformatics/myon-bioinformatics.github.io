@@ -392,31 +392,33 @@ jobs:
           sparse-checkout-cone-mode: false
       # All rounds collect the same tests with one seed. Processes own browser/temp paths;
       # the group joins every writer before JUnit and browser evidence are uploaded.
+      # Scene-level GIF cases let the partitioner distribute recordings too. Seed 94
+      # keeps the two complete city sweeps in different rounds in this inventory.
       - parallel:
           - name: Check the world in Chromium (1 of 4)
             if: needs.static.outputs.world == 'true'
             env:
               PYTHONPATH: ${{ github.workspace }}/.test-deps/world-nagoyaction
               WORLD_SHOTS: ""
-            run: python -m pytest -p nagoyaction -p no:cacheprovider tests/world_browser.py -q --localci-repeat 4 --localci-round 1 --localci-seed 7 --localci-preserve-order --junitxml=reports/world-1.xml
+            run: python -m pytest -p nagoyaction -p no:cacheprovider tests/world_browser.py -q --localci-repeat 4 --localci-round 1 --localci-seed 94 --localci-preserve-order --junitxml=reports/world-1.xml
           - name: Check the world in Chromium (2 of 4)
             if: needs.static.outputs.world == 'true'
             env:
               PYTHONPATH: ${{ github.workspace }}/.test-deps/world-nagoyaction
               WORLD_SHOTS: ""
-            run: python -m pytest -p nagoyaction -p no:cacheprovider tests/world_browser.py -q --localci-repeat 4 --localci-round 2 --localci-seed 7 --localci-preserve-order --junitxml=reports/world-2.xml
+            run: python -m pytest -p nagoyaction -p no:cacheprovider tests/world_browser.py -q --localci-repeat 4 --localci-round 2 --localci-seed 94 --localci-preserve-order --junitxml=reports/world-2.xml
           - name: Check the world in Chromium (3 of 4)
             if: needs.static.outputs.world == 'true'
             env:
               PYTHONPATH: ${{ github.workspace }}/.test-deps/world-nagoyaction
               WORLD_SHOTS: ""
-            run: python -m pytest -p nagoyaction -p no:cacheprovider tests/world_browser.py -q --localci-repeat 4 --localci-round 3 --localci-seed 7 --localci-preserve-order --junitxml=reports/world-3.xml
+            run: python -m pytest -p nagoyaction -p no:cacheprovider tests/world_browser.py -q --localci-repeat 4 --localci-round 3 --localci-seed 94 --localci-preserve-order --junitxml=reports/world-3.xml
           - name: Check the world in Chromium (4 of 4)
             if: needs.static.outputs.world == 'true'
             env:
               PYTHONPATH: ${{ github.workspace }}/.test-deps/world-nagoyaction
               WORLD_SHOTS: ""
-            run: python -m pytest -p nagoyaction -p no:cacheprovider tests/world_browser.py -q --localci-repeat 4 --localci-round 4 --localci-seed 7 --localci-preserve-order --junitxml=reports/world-4.xml
+            run: python -m pytest -p nagoyaction -p no:cacheprovider tests/world_browser.py -q --localci-repeat 4 --localci-round 4 --localci-seed 94 --localci-preserve-order --junitxml=reports/world-4.xml
       - name: Preserve all World shard JUnit reports
         if: ${{ !cancelled() && needs.static.outputs.world == 'true' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
