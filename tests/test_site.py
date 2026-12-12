@@ -3471,7 +3471,10 @@ def test_documents_of_the_site_manifest_become_sections_of_the_front_page(tmp_pa
     two = front.documents_html(ROOT, [{'id': 'weekly', 'title': '🗓️ 週次ノート', 'source': 'docs/weekly-view.md'},
                                       {'id': 'ssot', 'title': '📚 SSOT', 'source': 'docs/ssot.md', 'note': 'a <note>'}])
     assert two.count('<article class="document-markdown">') == 2 and '<section id="ssot" class="container document"' in two
+    assert '<article class="document-markdown"><div lang="ja">' in two
     assert '<p class="section-sub">a &lt;note&gt;</p>' in two and two.count('section-sub') == 1
+    ja_note = front.documents_html(ROOT, [{'id': 'ssot', 'title': 't', 'source': 'docs/ssot.md', 'note': '日本語メモ'}])
+    assert '<p class="section-sub" lang="ja">日本語メモ</p>' in ja_note
     assert front.documents_html(ROOT, []) == ''
     for bad in ({'id': 'weekly'}, [{'id': 'Weekly', 'title': 't', 'source': 'docs/ssot.md'}], [{'id': 'a', 'title': 't', 'source': 'docs/ssot.md', 'url': 'x'}],
                 [{'id': 'a', 'title': 't', 'source': 'docs/ssot.md'}] * 2, [{'id': 'a', 'title': '', 'source': 'docs/ssot.md'}]):

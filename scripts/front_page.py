@@ -497,9 +497,13 @@ def documents_html(root: Path, documents) -> str:
         if not re.fullmatch(r'[a-z][a-z0-9-]{0,31}', entry['id']) or entry['id'] in seen:
             raise ValueError('a document id is a unique lowercase token')
         seen.add(entry['id'])
-        note = f'      <p class="section-sub">{_e(entry["note"])}</p>\n' if 'note' in entry else ''
+        note_lang = ' lang="ja"' if 'note' in entry and re.search(r'[\u3040-\u30ff\u4e00-\u9fff]', entry['note']) else ''
+        note = f'      <p class="section-sub"{note_lang}>{_e(entry["note"])}</p>\n' if 'note' in entry else ''
+        article_html = table_bars(markdown_fragment(root, entry['source']))
+        if re.search(r'[\u3040-\u30ff\u4e00-\u9fff]', article_html):
+            article_html = f'<div lang="ja">{article_html}</div>'
         parts.append(f'    <section id="{entry["id"]}" class="container document" aria-label="{_a(entry["title"])}">\n      <h2>{_e(entry["title"])}</h2>\n{note}'
-                     f'      <article class="document-markdown">{table_bars(markdown_fragment(root, entry["source"]))}</article>\n    </section>\n\n')
+                     f'      <article class="document-markdown">{article_html}</article>\n    </section>\n\n')
     return ''.join(parts)
 
 
@@ -662,9 +666,10 @@ def guide_demo_gallery(ui, projects, demos) -> str:
     for index, (name, rows) in enumerate(groups.items()):
         items = []
         for i, row in enumerate(rows, 1):
+            label_lang = ' lang="ja"' if re.search(r'[\u3040-\u30ff\u4e00-\u9fff]', row['label']) else ''
             image = (f'<a class="guide-demo-image" href="{_a(by_name[name]["pages"])}">'
-                     f'<img decoding="async" loading="lazy" src="./{_a(row["file"])}" alt="{_a(row["label"])}"></a>'
-                     f'<p>{_e(row["label"])}</p><p class="ui-muted">{_e(name)} · {_e(row["revision"][:7])}</p>')
+                     f'<img decoding="async" loading="lazy" src="./{_a(row["file"])}" alt="{_a(row["label"])}"{label_lang}></a>'
+                     f'<p{label_lang}>{_e(row["label"])}</p><p class="ui-muted">{_e(name)} · {_e(row["revision"][:7])}</p>')
             items.append((str(i), image))
         repos.append((name, tabs(items, f'guide-demo-{index}')))
     return ('<section id="guide-demos" aria-labelledby="guide-demos-title"><h3 id="guide-demos-title">🎞 GIF デモ</h3>'
