@@ -72,7 +72,8 @@ codec commit、前版/復元後SHA-256付き差分を含む。
 
 | 正本 | 役割 |
 | --- | --- |
-| `profile.json` | 短い自己紹介・スキル・経歴・いまの関心 |
+| [英語の自己紹介](docs/intro.md)・[日本語の自己紹介](docs/intro.ja.md) | トップの紹介文。表示内容を変えるときは、この2つのMarkdownを編集 |
+| `profile.json` | サイトの短い見出し・プロフィール・スキル・経歴・いまの関心。技術の利用歴と現在の関心は別に記録 |
 | `api/repos.json` | GitHub から生成した公開リポジトリの事実（URL・説明・トピック・⭐・Pages の有無）。手編集しない |
 | `projects.json` | 任意の説明の上書き・追加トピック。カタログにないリポジトリは足せない |
 | `services.json` | このサイトが持つ公開エンドポイント（サブページなど、カタログから導けない URL） |
@@ -87,6 +88,8 @@ codec commit、前版/復元後SHA-256付き差分を含む。
 カードの検索・トピック絞り込みは 5 つの表示モードで共通です。候補の並びはページを開くたびにシャッフルされます。アーカイブ済みの公開リポジトリはカタログに残っても、サイトの Projects には出しません。
 
 ## 🧰 Tools
+
+普段のコンテンツ更新は、Portfolio全体で **Markdown＋TOONだけ** を編集できる形を目指します。文章・解説は Markdown、数式・図・カードの項目など構造が必要な箇所は TOON です。現状と移行順は [編集方針](docs/ssot.md#portfolioの編集方針) を参照してください。
 
 HTML は管理する原稿ではなく、公開・検査時の出力です。文章・表・数式・図の原稿はリッチMarkdownに置き、`markdown.py` で読み、PSWB / RenderMarket の既存部品で組み立てます。計算は提供元の Python、ブラウザ専用機能は MAKIMONO の ESM に置き、図は ascii_artist・DRAgoWing の正規部品を使います。Gradio と Portfolio で共用できるものは同じ原稿・計算を使い、HTML を別々に保守しません。
 
@@ -283,8 +286,7 @@ BrowserTestKit が経路を解決・実行して証跡を検証し、PythDRagora
 
 ## 🧑‍🎤 About me (short)
 
-I started coding through **Bioinformatics**. Main tools: **Python** (mostly single-file, standard-library tools), plus **Node.js** and **Dart/Flutter**.  
-I like building **GUI/CLI tools** for security & backend.
+[Introduction (English)](docs/intro.md) · [自己紹介（日本語）](docs/intro.ja.md)
 
 - Skills (JP): https://myon-bioinformatics.github.io
 - Tips (JP): https://qiita.com/myon-bioinformatics

@@ -2723,9 +2723,9 @@ def _classic_html(world: dict[str, Any], *, head: str, radios: str, labels: str,
     return f'{head}{radios}<nav class="ui-world-bar">{labels}</nav>{_board_html(world["board"])}{view}{controls}{tail}'
 
 
-def _menu_html(kind: str, glyph: str, attrs: str, panel: str, hidden: bool = False) -> str:
+def _menu_html(wid: str, kind: str, glyph: str, attrs: str, panel: str, hidden: bool = False) -> str:
     """One 48px button whose panel opens over the page: ☰ ⋯ ⭐ ⚙️ and any emoji of your own (``hidden`` until the script shows it)."""
-    return (f'<details class="ui-world-menu" data-menu="{kind}"{" hidden" if hidden else ""}><summary {attrs}>{glyph}</summary>'
+    return (f'<details class="ui-world-menu" data-menu="{kind}" name="{wid}-map-menus"{" hidden" if hidden else ""}><summary {attrs}>{glyph}</summary>'
             f'<div class="ui-world-panel">{panel}</div></details>')
 
 
@@ -2743,7 +2743,7 @@ def _tool_html(emoji: str, tool: dict[str, Any], *, wid: str = "", spot_rows: Ca
             f'<li><a href="{escape(l["href"], quote=True)}">{escape(l["label"])}</a></li>' for l in tool["links"]) + '</ul>'
     else:
         panel = f'<p>{escape(tool["body"])}</p>'
-    return _menu_html("tool", escape(emoji), attrs, panel)
+    return _menu_html(wid, "tool", escape(emoji), attrs, panel)
 
 
 def _hud_meter(key: str, glyph: str, maximum: int, *, secondary: bool = False, stat_class: str = "") -> str:
@@ -2839,7 +2839,7 @@ def _shell_html(world: dict[str, Any], *, head: str, radios: str, view: str, tai
         return _tool_html(emoji, tool, wid=wid, spot_rows=lambda ids: rows("", [by_id[i] for i in ids]))
     chips = ("".join(f'<label for="{wid}-cat-{"value-" + c if c else "all"}" data-cat="{c}">{escape(c or "all")}</label>' for c in ["", *categories])
              if categories else "")
-    side = icon("spots", "📍" if embedded else "☰", _wt("places"), (f'<nav class="ui-world-chips">{chips}</nav>' if chips else "") +
+    side = icon(wid, "spots", "📍" if embedded else "☰", _wt("places"), (f'<nav class="ui-world-chips">{chips}</nav>' if chips else "") +
                 "".join(rows("ui-world-spots", f["spots"], star=True, data=f' data-floor="{f["id"]}"') for f in floors))
     side += "".join(custom(e, t) for e, t in tools.items() if t["slot"] == "side")
     real = any(f.get("real") for f in floors)
@@ -2848,7 +2848,7 @@ def _shell_html(world: dict[str, Any], *, head: str, radios: str, view: str, tai
         walk = ('<div class="ui-world-motion-controls" hidden><form class="ui-world-walk"><label>X <input name="x" type="number" inputmode="decimal" autocomplete="off" enterkeyhint="go" min="0" step="any" required placeholder="0"></label>'
                 f'<label>Y <input name="y" type="number" inputmode="decimal" autocomplete="off" enterkeyhint="go" min="0" step="any" required placeholder="0"></label><button {_wt("walk")}>🚶</button></form>{me}</div>') if playable else ""
         backdrop = f'<button type="button" class="ui-world-real" data-real hidden {_wt("backdrop")}>🖼️📷</button>' if real else ""
-        side += icon("more", "⋯", _wt("screen"), walk + backdrop, hidden=True)
+        side += icon(wid, "more", "⋯", _wt("screen"), walk + backdrop, hidden=True)
     settings = ((f'<button type="button" class="ui-world-pause" aria-pressed="false" data-pause="⏸️" data-resume="▶️" {_wt("pause")}>⏸️</button>' if playable else "") +
                 (f'<button type="button" data-pick-open {_wt("avatar")}>🙂✏️</button>' if avatars else "") +
                 f'<label class="ui-world-lang">🌐 <select data-lang {_wt("language")}>' +
@@ -2859,14 +2859,14 @@ def _shell_html(world: dict[str, Any], *, head: str, radios: str, view: str, tai
                 (f'<label class="ui-world-names">🏷️ <select data-names-pick {_wt("names")}>' +
                  "".join(f'<option value="{v}"{" selected" if v == world["names"] else ""}>{t}</option>' for v, t in zip(WORLD_NAMES, ("🏷️", "●", "✖️"))) +
                  '</select></label>' if any(f["spots"] for f in floors) else ""))
-    bag = (icon("bag", "🎒", _wt("bag"), '<p class="ui-world-empty" aria-hidden="true">🎒</p><ul class="ui-world-rows ui-world-bag"></ul>', hidden=True)
+    bag = (icon(wid, "bag", "🎒", _wt("bag"), '<p class="ui-world-empty" aria-hidden="true">🎒</p><ul class="ui-world-rows ui-world-bag"></ul>', hidden=True)
            if any("item" in s for f in floors for s in f["spots"]) or bool(world.get("rescue")) or bool(world.get("detective")) else "")
     header_tools = (f'<a class="ui-world-home" href="#{wid}-map" data-home {_wt("home")}>🏠</a>' +
                     "".join(custom(e, t) for e, t in tools.items() if t["slot"] == "head") +
-                    icon("favorites", "⭐", _wt("favorites"), '<p class="ui-world-empty" aria-hidden="true">☆</p><ul class="ui-world-rows ui-world-favs"></ul>', hidden=True) +
+                    icon(wid, "favorites", "⭐", _wt("favorites"), '<p class="ui-world-empty" aria-hidden="true">☆</p><ul class="ui-world-rows ui-world-favs"></ul>', hidden=True) +
                     bag +
-                    (icon("progress", "🏆", _wt("progress"), education_progress(world), hidden=True) if world.get("education") else "") +
-                    icon("settings", "⚙️", _wt("settings"), settings, hidden=True))
+                    (icon(wid, "progress", "🏆", _wt("progress"), education_progress(world), hidden=True) if world.get("education") else "") +
+                    icon(wid, "settings", "⚙️", _wt("settings"), settings, hidden=True))
     foot = (f'<footer class="ui-world-foot"><nav class="ui-world-bar">{floor_labels}</nav>'
             f'<label class="ui-world-goto-wrap">🛗 <select class="ui-world-goto" {_wt("floor")}>' +
             "".join(f'<option value="{f["id"]}"{" selected" if i == 0 else ""}>{escape(f["label"])}</option>' for i, f in enumerate(floors)) +

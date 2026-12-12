@@ -137,6 +137,14 @@ const framed = () => framing ??= (async () => {
   if (page?.location.href !== 'about:srcdoc' ||
       !page.head.querySelector('meta[http-equiv="Content-Security-Policy"]'))
     throw new Error('Preview document has no enforced policy');
+  // PSWB owns the selected theme. Follow its effective state without rendering the draft again.
+  const theme = () => {
+    const value = document.body.getAttribute('data-ui-theme');
+    if (value === null) page.body.removeAttribute('data-ui-theme');
+    else page.body.setAttribute('data-ui-theme', value);
+  };
+  new MutationObserver(theme).observe(document.body, {attributes: true, attributeFilter: ['data-ui-theme']});
+  theme();
   const bare = page.createElement('style'), live = page.createElement('article');
   bare.textContent = 'html,body{margin:0!important;padding:0!important;height:auto!important;min-height:0!important;'
     + 'overflow:hidden!important}body{display:flow-root!important}';

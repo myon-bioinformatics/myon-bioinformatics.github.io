@@ -730,6 +730,38 @@ class SchoolTests(unittest.TestCase):
         self.assertTrue(page.is_visible('.ui-world-spots[data-floor="yard"]'))
         self.assertFalse(page.is_visible('.ui-world-spots[data-floor="classroom"]'))
 
+    def test_native_menus_keep_worlds_and_site_chrome_independent_without_javascript(self):
+        """A map and the site chrome may share a spec id; each map keeps its native menu group."""
+        worlds = [{**SPEC, "id": key} for key in ("tools", "second")]
+        chrome = ui.component_parts("chrome", {"id": "tools", "tools": {
+            "🧪": {"label": "First", "body": "First panel"}, "🔬": {"label": "Second", "body": "Second panel"}}})
+        body = chrome["html"] + "".join(W.world_html(world) for world in worlds)
+        css = W.bundled_css() + chrome["css"] + "".join(W.world_css(world, base=i == 0) for i, world in enumerate(worlds))
+        path = Path(self.tmp.name) / "native-menus.html"
+        path.write_text(W.render_document(trusted_html=body, css=css), encoding="utf-8")
+        for width in (320, 1280):
+            with self.subTest(width=width):
+                page = self.open(width=width, js=False, path=path)
+                outer = page.locator('#tools-chrome [data-menu="tool"]')
+                first = page.locator('#tools-map [data-menu="tool"]')
+                second = page.locator('#second-map [data-menu="tool"]')
+                outer.nth(0).locator("summary").click()
+                first.nth(0).locator("summary").press("Enter")
+                second.nth(0).locator("summary").press("Space")
+                second.nth(1).locator("summary").press("Enter")
+                self.assertFalse(second.nth(0).evaluate("e => e.open"))
+                self.assertTrue(second.nth(1).evaluate("e => e.open"))
+                self.assertTrue(first.nth(0).evaluate("e => e.open"))
+                self.assertTrue(outer.nth(0).evaluate("e => e.open"))
+                page.locator('#tools-map [data-menu="spots"] summary').press("Enter")
+                self.assertFalse(first.nth(0).evaluate("e => e.open"))
+                outer.nth(1).locator("summary").press("Space")
+                self.assertFalse(outer.nth(0).evaluate("e => e.open"))
+                self.assertTrue(outer.nth(1).evaluate("e => e.open"))
+                self.assertTrue(page.locator('#tools-map [data-menu="spots"]').evaluate("e => e.open"))
+                self.assertTrue(second.nth(1).evaluate("e => e.open"))
+                self.assertEqual(self.errors, [])
+
     def test_open_floor_keeps_free_walking(self):
         page = self.open()
         self.start(page)
