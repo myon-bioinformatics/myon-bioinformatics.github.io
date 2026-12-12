@@ -36,7 +36,7 @@ def test_parent_workflow_references_use_reviewed_rollout_commit():
         source = fleet.workflow_job(ROOT, job, workflow)
         assert f"repository: {fleet.PARENT}" in source
         assert f"ref: {PARENT_TIMING_PROVIDER_PIN}" in source
-        timing_sources = ("tools/fleet_records.py", "vendor/onto_ontology.py", "vendor/onto_graph_algorithms.py",
+        timing_sources = ("tools/fleet_records.py", "vendor/onto_ontology.py", "vendor/onto_knowledgegraph.py",
                           "vendor.lock.json", "vendor/ONTO-LICENSE")
         assert "sparse-checkout: |\n" + "".join(f"            {path}\n" for path in timing_sources) in source
     for job, workflow in (("browser", "ci.yml"), ("build", "pages.yml")):
@@ -105,7 +105,10 @@ def test_portfolio_ci_selects_only_mapped_suites_and_keeps_the_python_baseline()
          "tests/test_site.py::test_flow_lab_shows_every_ffss_scene_and_every_dragowing_figure",
          "tests/test_publish_composition.py"], {"flow", "studio"}, False,
     )
-    for run_all, suites in (("true", '["flow"]'), ("", ""), ("false", ""), ("false", "[]"), ("false", '["unknown"]')):
+    # Empty selection = change detection found nothing affected (docs-only):
+    # smoke only, no browser lane. Unavailable/unsafe selection stays full.
+    assert prepare("false", "[]") == (["tests/test_fleet.py"], set(), False)
+    for run_all, suites in (("true", '["flow"]'), ("", ""), ("false", ""), ("false", '["unknown"]')):
         assert prepare(run_all, suites) == (["tests"], {"flow", "front", "studio", "world"}, True)
 
 

@@ -29,7 +29,9 @@ def test_plan(run_all, selected):
             names = json.loads(selected)
         except ValueError:
             names = None
-        if isinstance(names, list) and names and all(isinstance(name, str) and name in STATIC for name in names):
+        # An empty selection means change detection found nothing affected
+        # (e.g. a docs-only change): smoke only, no browser lane.
+        if isinstance(names, list) and all(isinstance(name, str) and name in STATIC for name in names):
             names = set(names)
             return [SMOKE, *(target for name in sorted(names) for target in STATIC[name])], BROWSER & names, False
     return ["tests"], BROWSER, True
