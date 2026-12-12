@@ -543,7 +543,7 @@ def panel(ui):
         '<textarea id="rich-markdown-html-source" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="&lt;h1&gt;見出し&lt;/h1&gt; のような HTML を貼り付け"></textarea>'
         + ui.button("Markdown に変換して原稿を置換", id="rich-markdown-html-convert")
         + '<p>一般的な見出し・段落・表・リンクを変換します。完全なHTML・CSSの再現ではありません。'
-        'CSVは最初の表、JSONは最初のJSONコードを出力し、TXTは原稿をそのまま保存します。</p></details>'
+        '<abbr title="Comma-Separated Values">CSV</abbr>は最初の表、<abbr title="JavaScript Object Notation">JSON</abbr>は最初のJSONコードを出力し、<abbr title="Plain Text">TXT</abbr>は原稿をそのまま保存します。</p></details>'
         + providers + f'<script type="application/json" id="rich-markdown-config">{config}</script>'
         + ui.chrome_rows_script({"save": [{"label": label, "key": key} for key, label in saves.items()]}) + '</main>'
     )

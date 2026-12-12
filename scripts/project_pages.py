@@ -735,7 +735,7 @@ def molecule_panel(ui) -> dict[str, str]:
     body = ('<main class="ui-page"><h1>⚛️ 分子ビューア</h1><div class="molecule-bar">'
             '<label class="ui-button">📂 開く<input type="file" id="molecule-file" data-chrome-io="⚛️ 分子構造" hidden accept="'
             + ','.join('.' + extension for extension in MOLECULE_FORMATS) + '"></label>'
-            '<input type="text" id="molecule-id" maxlength="4" list="molecule-id-presets" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="search" placeholder="🔎 1CRN" aria-label="PDB ID">'
+            '<input type="text" id="molecule-id" maxlength="4" list="molecule-id-presets" translate="no" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="search" placeholder="🔎 1CRN" aria-label="PDB ID">'
             '<datalist id="molecule-id-presets"><option value="1CRN"><option value="1UBQ"><option value="4HHB"><option value="1A3N"><option value="2PTC"></datalist>'
             '<button type="button" class="ui-button" id="molecule-fetch">⬇️ RCSB</button>'
             '<select id="molecule-style" aria-label="表示"><option value="ballstick">🍡 球棒</option>'   # 🍡 first: atoms without bonds still show
@@ -1210,7 +1210,7 @@ link:入口 f:law "pump" ; f:src tank:供給槽 ; f:dst tank:中継 ; f:rate 5 .
 link:すぐ流す f:law "valve" ; f:src tank:中継 ; f:dst tank:回収槽 ; f:tau <urn:onto:variable:epsilon> .
 """   # 🎚 after ONTO's examples/variables.ttl (collect_flow): the valve's τ is the registered ε, moved inside its range
 FLOW_NOTES = """
-<details><summary>📜 TTL の書き方</summary>
+<details><summary>📜 <abbr title="Terse RDF Triple Language">TTL</abbr> の書き方</summary>
 <p>🏛️ 槽 <code>&lt;urn:ffss:tank:名前&gt;</code> · 🚰 管 <code>&lt;urn:ffss:link:名前&gt;</code>（<code>f:law</code>・<code>f:src</code>・<code>f:dst</code>・<code>f:rate</code>・<code>f:tau</code>…）· 🌐 全体 <code>&lt;urn:ffss:spec&gt;</code>（<code>f:dt</code>・<code>f:unit</code>）。
 🧠 <code>ex:関連 f:tau 2</code> は双方向の弁。片方向は同じ述語に <code>f:direction "forward"</code> を指定します。意味的な関係は詳細に表示します。<code>ex:A f:volume 1</code> が初めの量。
 🎛 つまみは管 1 本に 1 つ、📊 は槽 1 つに 1 つ。述語の管のつまみを動かすと、その管だけの <code>&lt;urn:ffss:link:A→B&gt; f:src ex:A ; f:dst ex:B ; f:tau …</code> が足されます（ほかの管は述語の係数のまま）。🎚 変数を名指す管のつまみは変数を動かし、値域は TTL で書きます。
