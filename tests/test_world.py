@@ -3,6 +3,7 @@
 import copy
 import json
 import math
+import os
 import random
 import re
 import subprocess
@@ -1436,6 +1437,51 @@ def test_standalone_bulletin_reader_and_issue_transport():
 
 # ═══ 🎥 the camera page, the board and the catalogue (from PySaiyanWeBoo's tests/test_pages.py) ═══
 WORLD = W.example_data("world")
+
+
+@pytest.fixture(scope="module")
+def html_tree():
+    """Use CI's pinned BlueProbe source; follow-main/local suites may omit it."""
+    source = ROOT / ".test-deps/blueprobe/blueprobe.py"
+    if not source.is_file():
+        reason = "BlueProbe standalone source is required for static HTML attribute acceptance"
+        if os.environ.get("PORTFOLIO_REQUIRE_BLUEPROBE") == "1":
+            pytest.fail(reason, pytrace=False)
+        pytest.skip(reason + " (not staged in this optional local/follow-main suite)")
+    return cli_args.load_vendored("portfolio_world_blueprobe", source).HtmlTree
+
+
+@pytest.mark.parametrize("example", tuple(W.EXAMPLES))
+@pytest.mark.parametrize("embedded", [False, True])
+def test_world_html_has_no_duplicate_attributes(html_tree, example, embedded):
+    tree = html_tree(W.world_html(W.example_data(example), embedded=embedded))
+    assert not tree.duplicate_attributes, tree.duplicate_attributes
+
+
+@pytest.mark.parametrize("post", [False, True])
+@pytest.mark.parametrize("timed", [False, True])
+def test_board_html_has_unique_attributes_and_preserves_input_hints(html_tree, post, timed):
+    board = W.world_validate({**WORLD, "board": {**WORLD["board"], "post": post}})["board"]
+    tree = html_tree(W._board_html(board, timed=timed))
+    assert not tree.duplicate_attributes, tree.duplicate_attributes
+    inputs = tree.css(".ui-board-post input[name=message]")
+    assert len(inputs) == int(post)
+    if post:
+        assert inputs[0].attributes["autocomplete"] == "off"
+        assert inputs[0].attributes["enterkeyhint"] == "send"
+        assert inputs[0].attributes["maxlength"] == "60"
+
+
+def test_board_html_duplicate_attribute_regression_is_observable(html_tree):
+    board = W.world_validate({**WORLD, "board": {**WORLD["board"], "post": True}})["board"]
+    html = W._board_html(board)
+    # Reintroduce #465's identical-value duplicate in the actual generated input.
+    assert 'autocomplete="off"' in html
+    broken = html.replace('autocomplete="off"', 'autocomplete="off" autocomplete="off"', 1)
+    finding, = html_tree(broken).duplicate_attributes
+    assert (finding["tag"], finding["attribute"], finding["values"]) == (
+        "input", "autocomplete", ["off", "off"],
+    )
 
 
 def _has_tzdata() -> bool:
