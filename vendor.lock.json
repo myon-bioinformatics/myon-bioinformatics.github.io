@@ -31,7 +31,7 @@
     {
       "repository": "myon-bioinformatics/myon-bioinformatics",
       "ref": "main",
-      "commit": "b5be0e3a50e42196e1a163b784c60df0c1d9179c",
+      "commit": "32834e0211271d03dd39839fc3566baba0006b88",
       "source": "LICENSE",
       "destination": "vendor/myon-bioinformatics-LICENSE",
       "blob_sha": "4ec4989b801bf1a3df6184d21f79e6e7ed5931f6",
@@ -40,7 +40,7 @@
     {
       "repository": "myon-bioinformatics/myon-bioinformatics",
       "ref": "main",
-      "commit": "b5be0e3a50e42196e1a163b784c60df0c1d9179c",
+      "commit": "32834e0211271d03dd39839fc3566baba0006b88",
       "source": "tools/stdlib_min/pillow_min.py",
       "destination": "vendor/pillow_min.py",
       "blob_sha": "cd34c13aaba801ebad7eb73513e3de16c52714ff",
@@ -49,7 +49,7 @@
     {
       "repository": "myon-bioinformatics/myon-bioinformatics",
       "ref": "main",
-      "commit": "5913e123582d1f2d6bc95c031a432495c1587d45",
+      "commit": "32834e0211271d03dd39839fc3566baba0006b88",
       "source": "tools/fleet_check.py",
       "destination": "vendor/fleet_check.py",
       "blob_sha": "56fca8e7c0b4b6f865c6c000a7e39254528938b5",
@@ -103,7 +103,7 @@
     {
       "repository": "myon-bioinformatics/SciSeqInfSuites",
       "ref": "main",
-      "commit": "9c62c773021081e010cd8fe1c8301431d7dc2667",
+      "commit": "e717545c4ed4cc7477e9a01e64028b37d26217b9",
       "source": "ssislib/__init__.py",
       "destination": "vendor/ssislib/__init__.py",
       "blob_sha": "597b517ab5ef1c32ce5c34fdfd9cdcedbb588f82",
@@ -112,7 +112,7 @@
     {
       "repository": "myon-bioinformatics/SciSeqInfSuites",
       "ref": "main",
-      "commit": "9c62c773021081e010cd8fe1c8301431d7dc2667",
+      "commit": "e717545c4ed4cc7477e9a01e64028b37d26217b9",
       "source": "ssislib/wave.py",
       "destination": "vendor/ssislib/wave.py",
       "blob_sha": "14c7960a1dddad40f509f40a7de1d65d0ffb2a43",
@@ -121,7 +121,7 @@
     {
       "repository": "myon-bioinformatics/SciSeqInfSuites",
       "ref": "main",
-      "commit": "959e651b4243cfefff8c340362ac5941ba1d27fa",
+      "commit": "e717545c4ed4cc7477e9a01e64028b37d26217b9",
       "source": "ssislib/structure_tools.py",
       "destination": "vendor/ssislib/structure_tools.py",
       "blob_sha": "d7f6df6948686907796b884f1c9667e35fac5403",
@@ -130,7 +130,7 @@
     {
       "repository": "myon-bioinformatics/SciSeqInfSuites",
       "ref": "main",
-      "commit": "9c62c773021081e010cd8fe1c8301431d7dc2667",
+      "commit": "e717545c4ed4cc7477e9a01e64028b37d26217b9",
       "source": "ssislib/result_summary.py",
       "destination": "vendor/ssislib/result_summary.py",
       "blob_sha": "fb533e999debe1244cd11c14490681455cc7ff32",
@@ -139,16 +139,16 @@
     {
       "repository": "myon-bioinformatics/SciSeqInfSuites",
       "ref": "main",
-      "commit": "4a0fa3e80232bab2c2644a12025ef557f5217b59",
+      "commit": "e717545c4ed4cc7477e9a01e64028b37d26217b9",
       "source": "ssislib/signal.py",
       "destination": "vendor/ssislib/signal.py",
-      "blob_sha": "d41fc603d19968017b50f7ff376ec1e4fffaa131",
-      "sha256": "e984ec6fe58c7d43d9c55aced4ab4270b07ee159cf3b5c1883e2e5839de3931e"
+      "blob_sha": "25cc6de8c5ad9fd5641f334ca607281aea7ec950",
+      "sha256": "8cddacc7fc706c87202692e57b4c40a1cfadad8bf93ae10aa87a0bb79592ac55"
     },
     {
       "repository": "myon-bioinformatics/SciSeqInfSuites",
       "ref": "main",
-      "commit": "9c62c773021081e010cd8fe1c8301431d7dc2667",
+      "commit": "e717545c4ed4cc7477e9a01e64028b37d26217b9",
       "source": "LICENSE",
       "destination": "vendor/ssis-LICENSE",
       "blob_sha": "f288702d2fa16d3cdf0035b15a9fcbc552cd88e7",
@@ -157,7 +157,7 @@
     {
       "repository": "myon-bioinformatics/SciSeqInfSuites",
       "ref": "main",
-      "commit": "9c62c773021081e010cd8fe1c8301431d7dc2667",
+      "commit": "e717545c4ed4cc7477e9a01e64028b37d26217b9",
       "source": "ssislib/LICENSE.signal-MIT",
       "destination": "vendor/ssislib/LICENSE.signal-MIT",
       "blob_sha": "4ec4989b801bf1a3df6184d21f79e6e7ed5931f6",
@@ -256,7 +256,7 @@
     {
       "repository": "myon-bioinformatics/Ironmate",
       "ref": "main",
-      "commit": "9972d112e0dcc6582bdbbaeaeb76531410ac1f2c",
+      "commit": "77f012d1342f443a6f61e9f48d6e5c3e1cce893d",
       "source": "ironlib/music_xml.py",
       "destination": "vendor/ironlib/music_xml.py",
       "blob_sha": "eef7bef16bd1ffb627d61e9be5958b2ec6f8c542",
@@ -265,7 +265,7 @@
     {
       "repository": "myon-bioinformatics/Ironmate",
       "ref": "main",
-      "commit": "015980f833bbc63f0d7751b98cf3f64034bf042a",
+      "commit": "77f012d1342f443a6f61e9f48d6e5c3e1cce893d",
       "source": "ironlib/xml_structure.py",
       "destination": "vendor/ironlib/xml_structure.py",
       "blob_sha": "cdb5d041573a473202033a46073332a139136275",
@@ -274,16 +274,16 @@
     {
       "repository": "myon-bioinformatics/Ironmate",
       "ref": "main",
-      "commit": "9972d112e0dcc6582bdbbaeaeb76531410ac1f2c",
+      "commit": "77f012d1342f443a6f61e9f48d6e5c3e1cce893d",
       "source": "ironlib/page_ooxml.py",
       "destination": "vendor/ironlib/page_ooxml.py",
-      "blob_sha": "afbfc17260702b3b735d6838789766b410966261",
-      "sha256": "4533d6998d80a8ca2c9ebde40a74a16a018dd22361eeaf192e3fb0822c094754"
+      "blob_sha": "509318abeb798c3999fbd21a68a338254831fda5",
+      "sha256": "28e187152cd8a38328fa37707d8381ad3462005112a05983407aa3a90784dd33"
     },
     {
       "repository": "myon-bioinformatics/Ironmate",
       "ref": "main",
-      "commit": "9972d112e0dcc6582bdbbaeaeb76531410ac1f2c",
+      "commit": "77f012d1342f443a6f61e9f48d6e5c3e1cce893d",
       "source": "ironlib/pptx_mapping.py",
       "destination": "vendor/ironlib/pptx_mapping.py",
       "blob_sha": "41f790f5a43eac32b300a30e0a40f9554fa53bcb",
@@ -292,7 +292,7 @@
     {
       "repository": "myon-bioinformatics/Ironmate",
       "ref": "main",
-      "commit": "9972d112e0dcc6582bdbbaeaeb76531410ac1f2c",
+      "commit": "77f012d1342f443a6f61e9f48d6e5c3e1cce893d",
       "source": "ironlib/slide_shell.json",
       "destination": "vendor/ironlib/slide_shell.json",
       "blob_sha": "4e245f9955815a1066436dc30c3ca7f256979e5c",
@@ -301,7 +301,7 @@
     {
       "repository": "myon-bioinformatics/Ironmate",
       "ref": "main",
-      "commit": "9972d112e0dcc6582bdbbaeaeb76531410ac1f2c",
+      "commit": "77f012d1342f443a6f61e9f48d6e5c3e1cce893d",
       "source": "ironlib/xlsx_ooxml.py",
       "destination": "vendor/ironlib/xlsx_ooxml.py",
       "blob_sha": "6c2e74eb15d3d8e083ed14fa097aecab816ebb2d",
@@ -310,7 +310,7 @@
     {
       "repository": "myon-bioinformatics/Ironmate",
       "ref": "main",
-      "commit": "9972d112e0dcc6582bdbbaeaeb76531410ac1f2c",
+      "commit": "77f012d1342f443a6f61e9f48d6e5c3e1cce893d",
       "source": "ironlib/xlsx_spec.py",
       "destination": "vendor/ironlib/xlsx_spec.py",
       "blob_sha": "ea5150995b42dbcb713ab4eb7f4e6d31365a1151",
@@ -319,7 +319,7 @@
     {
       "repository": "myon-bioinformatics/Ironmate",
       "ref": "main",
-      "commit": "9972d112e0dcc6582bdbbaeaeb76531410ac1f2c",
+      "commit": "77f012d1342f443a6f61e9f48d6e5c3e1cce893d",
       "source": "LICENSE",
       "destination": "vendor/ironmate-LICENSE",
       "blob_sha": "4ec4989b801bf1a3df6184d21f79e6e7ed5931f6",
@@ -328,11 +328,11 @@
     {
       "repository": "myon-bioinformatics/myon-bioinformatics",
       "ref": "main",
-      "commit": "474ab274ae749695a4bc70ecceae05ef819d0fcf",
+      "commit": "32834e0211271d03dd39839fc3566baba0006b88",
       "source": "templates/agents/myon-bioinformatics.github.io.md",
       "destination": "AGENTS.md",
-      "blob_sha": "223a615e0a71b03015d76a474ee7803251490eab",
-      "sha256": "c292693322e99246348b0d49eebef678fe660019418524b393cad96f960c6955"
+      "blob_sha": "d0de1ba44a09a1cb91a08609f22c735207d30719",
+      "sha256": "70616c0cd12777f0c4dd52dfab934c3cecb32e44a89dba4b9b48b1227278df9e"
     },
     {
       "repository": "toon-format/toon-python",
