@@ -541,8 +541,8 @@ def test_refresh_and_cli_output_are_reproducible(tmp_path):
         'pyproject.toml', 'uv.lock', 'profile.json', 'site.xml', 'services.json', 'projects.json',
         'api/repos.json', 'docs/weekly-view.md', 'docs/operations.md', 'tools/operations_dashboard.py',  # 🧭 the dashboard's source
         'scripts/project_pages.py', 'scripts/front_page.py', 'scripts/map_tool.py',
-        'tools/rich_markdown.py', 'docs/intro.md', 'docs/intro.ja.md',
-        *(path for path, _ in load_module('fixture_rich_markdown_presets', 'tools/rich_markdown.py').PRESETS),
+        'tools/rich_markdown.py', 'docs/rich-markdown-presets.toon', 'docs/intro.md', 'docs/intro.ja.md',
+        *(path for path, _ in load_module('fixture_rich_markdown_presets', 'tools/rich_markdown.py').preset_entries()),
         'scripts/repo_operations.py',
         'scripts/london-dragon.json', 'scripts/chat.py', 'scripts/publish_composition.py',
         'tools/vendor/lab/mcp_inprocess.py', 'tools/vendor/lab/LICENSE',                    # the chat's required stdlib provider

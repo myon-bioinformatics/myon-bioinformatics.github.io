@@ -11,6 +11,7 @@ import functools
 import html
 import importlib.util
 import json
+import re
 import sys
 from pathlib import Path
 from types import SimpleNamespace
@@ -18,21 +19,7 @@ from types import SimpleNamespace
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = "docs/rich-markdown.md"
-PRESETS = (
-    ("docs/rich-markdown.md", "📝 リッチMarkdown ガイド"),
-    ("docs/tools-rich-markdown.md", "🧰 ポートフォリオ ツールズ一覧"),
-    ("docs/fluidized-filter.md", "🐟 流動性ろ材 vs ロールろ材"),
-    ("docs/stacked-spring.md", "🌀 重ねた 2 物体の分離と再衝突"),
-    ("docs/bottleneck-queue.md", "🚧 ボトルネック通過と滞留の保存則"),
-    ("docs/semicircular-rail.md", "🎢 半円レールの水平投射・飛距離比"),
-    ("docs/heat-pump.md", "❄️ エアコンのヒートポンプ"),
-    ("docs/nephron-filtration.md", "💧 腎臓のろ過と再吸収"),
-    ("docs/daniell-cell.md", "🔋 ダニエル電池と素焼き板"),
-    ("docs/ac-transmission.md", "⚡ 高電圧送電と電力損失"),
-    ("docs/inverted-pendulum.md", "📏 倒立振子の安定化"),
-    ("docs/pendulum-wall.md", "📐 振子と壁の接触"),
-    ("docs/git-merge-strategies.md", "🌿 Git の合流と巻き戻し"),
-)
+PRESET_MANIFEST = "docs/rich-markdown-presets.toon"
 ROOM = "tools/rich-markdown/python.json"     # 🐍 what the page's room loads: this file, its renderers and Ironmate's writer
 INPUT_FORMATS = {
     "file": ("📝 文書", {
@@ -359,6 +346,27 @@ def _toon_codec():
     return module
 
 
+def preset_entries():
+    """Read the ordered document catalogue at build time, not in the editor worker."""
+    data = _toon_codec().loads((ROOT / PRESET_MANIFEST).read_text(encoding="utf-8"))
+    if not isinstance(data, dict) or set(data) != {"presets"} or not isinstance(data["presets"], list):
+        raise ValueError("expected a TOON presets table")
+    entries = {}
+    for row in data["presets"]:
+        if (not isinstance(row, dict) or set(row) != {"path", "label"}
+                or not isinstance(path := row["path"], str)
+                or not re.fullmatch(r"docs/[a-z0-9]+(?:-[a-z0-9]+)*\.md", path)
+                or not isinstance(label := row["label"], str) or not label.strip()
+                or path in entries):
+            raise ValueError(f"invalid or duplicate Markdown preset: {row!r}")
+        if not (ROOT / path).is_file():
+            raise ValueError(f"missing Markdown preset: {path}")
+        entries[path] = label
+    if SOURCE not in entries:
+        raise ValueError(f"missing default Markdown preset: {SOURCE}")
+    return tuple(entries.items())
+
+
 def _fence_renderers(md, *, ascii_artist, dragowing, blocks=False):
     """Use the same small provider composition in the build and editor room."""
     from pswlib import render_market as market
@@ -559,8 +567,8 @@ def panel(ui):
     from pswlib import render_market as market
 
     figures = ROOT / "vendor/dragowing/dragowing.py"
-    presets_map = {path: (ROOT / path).read_text(encoding="utf-8")
-                   for path, _ in PRESETS if (ROOT / path).is_file()}
+    entries = preset_entries()
+    presets_map = {path: (ROOT / path).read_text(encoding="utf-8") for path, _ in entries}
     source = presets_map[SOURCE]
     build_time = summoned()
     drawn = {}
@@ -593,7 +601,7 @@ def panel(ui):
                       f'aria-label="{label}" accept="{",".join(formats)}">')
     preset_options = "".join(
         f'<option value="{html.escape(path, quote=True)}"{" selected" if path == SOURCE else ""}>{html.escape(label)}</option>'
-        for path, label in PRESETS if path in presets_map
+        for path, label in entries
     )
     config = json.dumps({"pyodide": _module("rich_markdown_chat", ROOT / "scripts/chat.py").RUNTIME["pyodide"],
                          "sources": "rich-markdown/python.json", "saves": list(saves),
