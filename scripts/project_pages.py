@@ -1210,16 +1210,16 @@ link:入口 f:law "pump" ; f:src tank:供給槽 ; f:dst tank:中継 ; f:rate 5 .
 link:すぐ流す f:law "valve" ; f:src tank:中継 ; f:dst tank:回収槽 ; f:tau <urn:onto:variable:epsilon> .
 """   # 🎚 after ONTO's examples/variables.ttl (collect_flow): the valve's τ is the registered ε, moved inside its range
 FLOW_NOTES = """
-<details><summary>📜 <abbr title="Terse RDF Triple Language">TTL</abbr> の書き方</summary>
-<p>🏛️ 槽 <code>&lt;urn:ffss:tank:名前&gt;</code> · 🚰 管 <code>&lt;urn:ffss:link:名前&gt;</code>（<code>f:law</code>・<code>f:src</code>・<code>f:dst</code>・<code>f:rate</code>・<code>f:tau</code>…）· 🌐 全体 <code>&lt;urn:ffss:spec&gt;</code>（<code>f:dt</code>・<code>f:unit</code>）。
-🧠 <code>ex:関連 f:tau 2</code> は双方向の弁。片方向は同じ述語に <code>f:direction "forward"</code> を指定します。意味的な関係は詳細に表示します。<code>ex:A f:volume 1</code> が初めの量。
-🎛 つまみは管 1 本に 1 つ、📊 は槽 1 つに 1 つ。述語の管のつまみを動かすと、その管だけの <code>&lt;urn:ffss:link:A→B&gt; f:src ex:A ; f:dst ex:B ; f:tau …</code> が足されます（ほかの管は述語の係数のまま）。🎚 変数を名指す管のつまみは変数を動かし、値域は TTL で書きます。
-ONTO から取り込めるのは名前付き IRI を使った FFSS 対応の Turtle 構文です。<code>f:</code> は <code>&lt;urn:ffss:field:&gt;</code>。
-🎚 数の <code>rdf:value</code> を持つ主語は変数（ε に限らず <code>ex:x</code> など何でも）で、値域は <code>sh:minExclusive</code>・<code>sh:maxInclusive</code> など。係数にその IRI を書くと（<code>f:tau &lt;urn:onto:variable:epsilon&gt;</code>）つまみ 1 つで動き、値域の外は断ります。</p>
+<details name="flow-notes"><summary>📜 <abbr title="Terse RDF Triple Language">TTL</abbr> の書き方</summary>
+<p>🏛️ 槽 <code translate="no">&lt;urn:ffss:tank:名前&gt;</code> · 🚰 管 <code translate="no">&lt;urn:ffss:link:名前&gt;</code>（<code translate="no">f:law</code>・<code translate="no">f:src</code>・<code translate="no">f:dst</code>・<code translate="no">f:rate</code>・<code translate="no">f:tau</code>…）· 🌐 全体 <code translate="no">&lt;urn:ffss:spec&gt;</code>（<code translate="no">f:dt</code>・<code translate="no">f:unit</code>）。
+🧠 <code translate="no">ex:関連 f:tau 2</code> は双方向の弁。片方向は同じ述語に <code translate="no">f:direction "forward"</code> を指定します。意味的な関係は詳細に表示します。<code translate="no">ex:A f:volume 1</code> が初めの量。
+🎛 つまみは管 1 本に 1 つ、📊 は槽 1 つに 1 つ。述語の管のつまみを動かすと、その管だけの <code translate="no">&lt;urn:ffss:link:A→B&gt; f:src ex:A ; f:dst ex:B ; f:tau …</code> が足されます（ほかの管は述語の係数のまま）。🎚 変数を名指す管のつまみは変数を動かし、値域は TTL で書きます。
+ONTO から取り込めるのは名前付き <abbr title="Internationalized Resource Identifier">IRI</abbr> を使った FFSS 対応の Turtle 構文です。<code translate="no">f:</code> は <code translate="no">&lt;urn:ffss:field:&gt;</code>。
+🎚 数の <code translate="no">rdf:value</code> を持つ主語は変数（ε に限らず <code translate="no">ex:x</code> など何でも）で、値域は <code translate="no">sh:minExclusive</code>・<code translate="no">sh:maxInclusive</code> など。係数にその IRI を書くと（<code translate="no">f:tau &lt;urn:onto:variable:epsilon&gt;</code>）つまみ 1 つで動き、値域の外は断ります。</p>
 </details>
-<details><summary>⚖️ 保存則</summary>
-<p>FFSS は量を 2<sup>−48</sup> 刻みの整数で持ち、管が引いた整数をそのまま足すので、流しても総量は 1 ulp も変わりません（状態の ⚖️ ±0）。
-🎛 つまみで係数を変えても、組み直した回路が槽と遅れの管の中身を引き継ぎます（<code>carry</code>）。⚡ 刺激は量を足すので、総量はその分だけ増えます。</p>
+<details name="flow-notes"><summary>⚖️ 保存則</summary>
+<p>FFSS は量を 2<sup>−48</sup> 刻みの整数で持ち、管が引いた整数をそのまま足すので、流しても総量は 1 <abbr title="unit in the last place（最小位単位）">ulp</abbr> も変わりません（状態の ⚖️ ±0）。
+🎛 つまみで係数を変えても、組み直した回路が槽と遅れの管の中身を引き継ぎます（<code translate="no">carry</code>）。⚡ 刺激は量を足すので、総量はその分だけ増えます。</p>
 </details>
 """   # 🏛️ the desk itself is PySaiyanWeBoo's pylab (component_parts in render_flow); these are the lab's own words below it
 

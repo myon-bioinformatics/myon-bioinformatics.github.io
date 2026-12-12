@@ -164,7 +164,7 @@ def test_world_shards_keep_one_partition_and_require_every_report():
     expected = [
         ["python", "-m", "pytest", "-p", "nagoyaction", "-p", "no:cacheprovider",
          "tests/world_browser.py", "-q", "--localci-repeat", "4", "--localci-round", str(i),
-         "--localci-seed", "7", "--localci-preserve-order", f"--junitxml=reports/world-{i}.xml"]
+         "--localci-seed", "94", "--localci-preserve-order", f"--junitxml=reports/world-{i}.xml"]
         for i in range(1, 5)
     ]
     # One copy of every round, with identical collection inputs and distinct outputs.
