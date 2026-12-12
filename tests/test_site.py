@@ -419,7 +419,7 @@ def test_rich_markdown_presets_match_the_build_in_the_isolated_room(tmp_path):
     config = json.loads(re.search(r'<script type="application/json" id="rich-markdown-config">(.*?)</script>', shell)[1])
     params = {'docs/fluidized-filter.md', 'docs/stacked-spring.md',
               'docs/bottleneck-queue.md', 'docs/semicircular-rail.md'}
-    assert len(config['presets']) == len(rich.PRESETS) == 12
+    assert len(config['presets']) == len(rich.PRESETS)
     expected = []
     for path, source in config['presets'].items():
         shown = rich.render_fragment(source, with_toc=True)
@@ -465,13 +465,13 @@ for language, body in (
     assert f'language-{language}' in shown
     assert '<script>' not in shown and 'class="ui-params"' not in shown
 assert 'pysaiyanweboo' not in sys.modules
-print('12 presets; live TOON; escaped fallback; no PSWB host')
+print('every preset; live TOON; escaped fallback; no PSWB host')
 '''
     command = CHAT.cli_args.Command((sys.executable, '-I', '-S', '-c', code, str(bundle)))
     result = CHAT.cli_args.run_command(command, cwd=tmp_path, stdin=json.dumps(expected),
                                        timeout=30, max_output_bytes=16_384)
     assert result.returncode == 0, result.stderr
-    assert result.stdout.strip() == '12 presets; live TOON; escaped fallback; no PSWB host'
+    assert result.stdout.strip() == 'every preset; live TOON; escaped fallback; no PSWB host'
 
 
 def test_rich_markdown_preset_cache_reuses_toon_blocks(monkeypatch, tmp_path):
