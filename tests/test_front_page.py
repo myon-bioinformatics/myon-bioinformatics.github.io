@@ -950,7 +950,9 @@ def test_a_tools_card_picture_opens_the_tool_and_the_weekly_note_draws_its_bars_
         page.wait_for_function("""(counts) => [...document.querySelector('#weekly table').querySelectorAll('td.document-number')].every((cell, at) => {
             const track = cell.querySelector('.skill-bar-track').getBoundingClientRect(), bar = cell.querySelector('.skill-bar-fill').getBoundingClientRect();
             return track.width >= 96 && track.height % 8 === 0 && Math.abs(bar.width / track.width - counts[at] / Math.max(...counts)) < 0.02; })""", arg=counts)
-        assert page.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth") == 0
+        # A reserved scrollbar gutter may leave a negative difference; only
+        # positive overflow means content extends beyond the viewport.
+        assert page.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth") <= 0
         cam.hold(1200)
         gif = ui.encode_gif(cam.shots, width=392)
     finally:
@@ -959,6 +961,35 @@ def test_a_tools_card_picture_opens_the_tool_and_the_weekly_note_draws_its_bars_
     assert gif[:6] == b"GIF89a"
     target = ui.gif_targets(ROOT / "test-results" / "front-page", ["front-page-tools-sample-weekly-bars"], run_details=["timestamp"])
     target["front-page-tools-sample-weekly-bars"].write_bytes(gif)
+
+
+@pytest.mark.parametrize("width", (320, 1280))
+@pytest.mark.parametrize("theme", ("github-like", "terminal"))
+def test_weekly_tables_wrap_long_labels_without_horizontal_overflow(page, width, theme):
+    """Real Markdown tables fit alongside their numeric bars, including a stable gutter."""
+    page.set_viewport_size({"width": width, "height": 848})
+    page.goto("/")
+    choose(page, COLOURS, theme)
+    page.locator('.ui-chrome [data-menu="settings"] > summary').click()
+    expect(page.locator("body")).to_have_attribute("data-ui-theme", theme)
+    tables = page.locator("#weekly table").evaluate_all("""tables => tables.map(table => {
+        const box = table.getBoundingClientRect(), parent = table.parentElement.getBoundingClientRect();
+        return {left:box.left, right:box.right, parentLeft:parent.left, parentRight:parent.right,
+                labels:[...table.querySelectorAll('td:first-child')].map(cell => cell.textContent)};
+    })""")
+    assert tables and all(table["labels"] for table in tables)
+    for table in tables:
+        assert table["left"] >= table["parentLeft"] - 1, table
+        assert table["right"] <= table["parentRight"] + 1, table
+    assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
+
+    # A real overflow remains detectable; the gutter correction must not mask it.
+    page.evaluate("""() => {
+        const wide = document.createElement('div'); wide.id = 'intentional-overflow';
+        wide.style.cssText = 'width:10000px;height:1px'; document.body.append(wide);
+    }""")
+    assert page.evaluate("document.documentElement.scrollWidth > document.documentElement.clientWidth")
+    page.locator("#intentional-overflow").evaluate("e => e.remove()")
 
 
 def write_default_mode(site, mode):
