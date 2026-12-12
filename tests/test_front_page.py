@@ -1693,9 +1693,19 @@ def test_front_page_english_locale_cross_repo(request, site, locale_front, local
             errors[state] = str(error)
             return None
         actual = Counter((item["kind"], item["tag"], item["attr"], item["text"]) for item in items)
+        required = expected
+        if state == "settings":
+            # PSWB owns spell translations; also require the options to be observed,
+            # rather than letting absent/hidden options satisfy the leak classifier.
+            required = expected + Counter(
+                ("text", "option", None, label) for label in (
+                    "Hiragana", "Hiragana + Katakana",
+                    "Hiragana + Katakana + Latin letters", "All (+ Kanji)",
+                )
+            )
         return [*blueprobe["locale"].filter_items(items, allow_patterns=allowed),
                 *({"kind": "missing_expected", "item": list(key), "count": count}
-                  for key, count in (expected - actual).items())]
+                  for key, count in (required - actual).items())]
 
     report = evaluate(targets, run_static=lambda _: findings, run_browser=run_browser)
     assert not findings, json.dumps(findings, ensure_ascii=False, indent=2)
