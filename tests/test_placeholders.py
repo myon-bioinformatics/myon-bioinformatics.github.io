@@ -100,4 +100,8 @@ def test_simulators_use_output_and_8px_grid_and_molecule_has_datalist():
     assert '<abbr title="Low-Pass Filter（低域通過フィルタ）">LPF</abbr>' in listen
     assert '<datalist id="ffss-dom-ticks">' in (ROOT / "tools" / "ffss_domains.py").read_text(encoding="utf-8")
     assert '<details name="flow-notes">' in pages and '<code translate="no">' in pages
+    assert 'type="checkbox" switch' in studio
+    assert "field-sizing:content" in listen and "accent-color:var(--ui-accent)" in listen
+    assert "accent-color:var(--accent)" in (ROOT / "scripts" / "front_page.py").read_text(encoding="utf-8")
+    assert '<abbr title="HyperText Markup Language">HTML</abbr>' in rich
 

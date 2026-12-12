@@ -753,7 +753,7 @@ STYLE = ''':root {
     --syntax-markdown-link:#58a6ff;
   }
 }
-*{box-sizing:border-box} body{margin:0;color:var(--fg);background:var(--bg);font:16px/1.6 Meiryo,メイリオ,sans-serif}
+*{box-sizing:border-box} body{margin:0;color:var(--fg);background:var(--bg);font:16px/1.6 Meiryo,メイリオ,sans-serif} input,select,textarea{accent-color:var(--accent)}
 a{color:inherit}
 .container{max-width:960px;margin:0 auto;padding:1.5rem}
 .site-header{border-bottom:1px solid var(--border)}
