@@ -48,8 +48,10 @@ def site():
 
 @pytest.fixture(scope="module")
 def browser():
+    import pysaiyanweboo as ui
+
     with sync_api.sync_playwright() as playwright:
-        chromium = playwright.chromium.launch(channel="chromium")      # a missing browser fails here: these tests never skip quietly
+        chromium = ui.launch_chromium(playwright)      # missing browsers still fail; PSWB_CHROME selects a local executable
         try:
             yield chromium
         finally:
@@ -381,6 +383,62 @@ Object.defineProperty(navigator, 'clipboard', {value: {
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
     assert not errors
     article.screenshot(path=str(evidence / f"{width}-{theme}.png"))
+
+
+@pytest.mark.parametrize("width", (320, 1280))
+@pytest.mark.parametrize("theme", ("github-like", "terminal"))
+def test_rich_markdown_presets_keep_blocks_and_styles_in_the_safe_preview(page, width, theme):
+    """All authored presets keep their build rendering in the existing lightweight room."""
+    from tools import rich_markdown as rich
+
+    params = {"docs/fluidized-filter.md", "docs/stacked-spring.md",
+              "docs/bottleneck-queue.md", "docs/semicircular-rail.md"}
+    requests, errors = [], []
+    page.on("request", lambda request: requests.append(request.url))
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    page.set_viewport_size({"width": width, "height": 848})
+    page.goto("/tools/#rich-markdown")
+    box = page.locator("#rich-markdown-source")
+    preset = page.locator("#rich-markdown-preset")
+    expect(box).to_be_visible()
+    assert preset.locator("option[value]:not([value=''])").evaluate_all(
+        "nodes => nodes.map(node => [node.value, node.textContent])") == [list(row) for row in rich.preset_entries()]
+    assert not any(url.endswith("/rich-markdown/python.json") for url in requests)
+    choose(page, COLOURS, theme)
+    page.locator('.ui-chrome [data-menu="settings"] > summary').click()
+    frame = page.frame_locator("#rich-markdown-live")
+    article = frame.locator("#rich-markdown-document")
+    for path, _ in rich.preset_entries():
+        source = (ROOT / path).read_text(encoding="utf-8")
+        expected = page.evaluate("""html => {
+            const template = document.createElement('template');
+            template.innerHTML = html; return template.innerHTML;
+        }""", rich.render_fragment(source, with_toc=True))
+        preset.select_option(path)
+        expect(box).to_have_value(source)
+        expect(article).to_have_js_property("innerHTML", expected, timeout=180000)
+        expect(frame.locator("body")).to_have_attribute("data-ui-theme", theme)
+        expect(article.locator(".ui-params")).to_have_count(int(path in params))
+        expect(article.locator("code.language-pswb-blocks")).to_have_count(0)
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), path
+        assert article.evaluate("e => e.ownerDocument.documentElement.scrollWidth <= e.ownerDocument.documentElement.clientWidth + 1"), path
+        if path in params:
+            controls = article.locator(".ui-params")
+            expect(controls).to_be_visible()
+            assert controls.evaluate("e => getComputedStyle(e).display") == "grid"
+            assert all(control.is_visible() for control in controls.locator("button,input,output,dt,dd").all())
+            if path == "docs/fluidized-filter.md":
+                evidence = ROOT / "test-results/rich-markdown"
+                evidence.mkdir(parents=True, exist_ok=True)
+                controls.screenshot(path=str(evidence / f"{width}-{theme}-preset-params.png"))
+    # An unseen edit is source, not a stale cached form or an executable fragment.
+    edited = ('```pswb-blocks\n[{"type":"params","metrics":[{"id":"edited-value","label":"edited <img src=x>",'
+              '"value":"uncached"}]}]\n```\n')
+    box.fill(edited)
+    expect(article.locator("code.language-pswb-blocks")).to_contain_text("edited <img src=x>", timeout=60000)
+    expect(article.locator(".ui-params, img")).to_have_count(0)
+    assert not any("/rich-markdown/" in url and url.endswith(".mjs") for url in requests)
+    assert not errors, errors
 
 
 
@@ -893,7 +951,9 @@ def test_a_tools_card_picture_opens_the_tool_and_the_weekly_note_draws_its_bars_
         page.wait_for_function("""(counts) => [...document.querySelector('#weekly table').querySelectorAll('td.document-number')].every((cell, at) => {
             const track = cell.querySelector('.skill-bar-track').getBoundingClientRect(), bar = cell.querySelector('.skill-bar-fill').getBoundingClientRect();
             return track.width >= 96 && track.height % 8 === 0 && Math.abs(bar.width / track.width - counts[at] / Math.max(...counts)) < 0.02; })""", arg=counts)
-        assert page.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth") == 0
+        # A reserved scrollbar gutter may leave a negative difference; only
+        # positive overflow means content extends beyond the viewport.
+        assert page.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth") <= 0
         cam.hold(1200)
         gif = ui.encode_gif(cam.shots, width=392)
     finally:
@@ -902,6 +962,35 @@ def test_a_tools_card_picture_opens_the_tool_and_the_weekly_note_draws_its_bars_
     assert gif[:6] == b"GIF89a"
     target = ui.gif_targets(ROOT / "test-results" / "front-page", ["front-page-tools-sample-weekly-bars"], run_details=["timestamp"])
     target["front-page-tools-sample-weekly-bars"].write_bytes(gif)
+
+
+@pytest.mark.parametrize("width", (320, 1280))
+@pytest.mark.parametrize("theme", ("github-like", "terminal"))
+def test_weekly_tables_wrap_long_labels_without_horizontal_overflow(page, width, theme):
+    """Real Markdown tables fit alongside their numeric bars, including a stable gutter."""
+    page.set_viewport_size({"width": width, "height": 848})
+    page.goto("/")
+    choose(page, COLOURS, theme)
+    page.locator('.ui-chrome [data-menu="settings"] > summary').click()
+    expect(page.locator("body")).to_have_attribute("data-ui-theme", theme)
+    tables = page.locator("#weekly table").evaluate_all("""tables => tables.map(table => {
+        const box = table.getBoundingClientRect(), parent = table.parentElement.getBoundingClientRect();
+        return {left:box.left, right:box.right, parentLeft:parent.left, parentRight:parent.right,
+                labels:[...table.querySelectorAll('td:first-child')].map(cell => cell.textContent)};
+    })""")
+    assert tables and all(table["labels"] for table in tables)
+    for table in tables:
+        assert table["left"] >= table["parentLeft"] - 1, table
+        assert table["right"] <= table["parentRight"] + 1, table
+    assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
+
+    # A real overflow remains detectable; the gutter correction must not mask it.
+    page.evaluate("""() => {
+        const wide = document.createElement('div'); wide.id = 'intentional-overflow';
+        wide.style.cssText = 'width:10000px;height:1px'; document.body.append(wide);
+    }""")
+    assert page.evaluate("document.documentElement.scrollWidth > document.documentElement.clientWidth")
+    page.locator("#intentional-overflow").evaluate("e => e.remove()")
 
 
 def write_default_mode(site, mode):
@@ -1706,6 +1795,7 @@ def test_front_page_english_locale_cross_repo(request, site, locale_front, local
                 choose(page, COLOURS, theme)
                 choose(page, "[data-lang]", "ja")
                 expect(page.locator("html")).to_have_attribute("lang", "ja")
+                expect(page.locator('#intro [lang="ja"]')).to_contain_text("Pythonの標準ライブラリ")
                 expect(page.locator('#intro [lang="ja"]')).to_be_visible()
                 expect(page.locator("#intro h2")).to_have_count(1)
                 expect(page.locator("#intro-title")).to_have_text("👋 はじめまして")
@@ -1729,6 +1819,7 @@ def test_front_page_english_locale_cross_repo(request, site, locale_front, local
                 page.reload()
             expect(page.locator("#tools-chrome [data-lang]")).to_have_value("en")
             expect(page.locator("body")).to_have_attribute("data-ui-theme", theme)
+            expect(page.locator('#intro [lang="en"]')).to_contain_text("standard-library Python")
             expect(page.locator('#intro [lang="en"]')).to_be_visible()
             expect(page.locator("#intro-title")).to_have_text("👋 Hello")
             expect(page.locator('#intro [lang="ja"]')).to_be_hidden()

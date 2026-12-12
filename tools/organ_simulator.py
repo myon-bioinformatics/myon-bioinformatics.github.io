@@ -2,20 +2,20 @@
 from __future__ import annotations
 
 CSS = """
-.organ-wrap{max-width:54rem;margin:auto;display:grid;gap:12px}
-.organ-tabs{display:flex;flex-wrap:wrap;gap:6px}
-.organ-tab{flex:1 1 130px;min-height:44px}
+.organ-wrap{max-width:54rem;margin:auto;display:grid;gap:16px}
+.organ-tabs{display:flex;flex-wrap:wrap;gap:8px}
+.organ-tab{flex:1 1 128px;min-height:48px}
 .organ-tab[aria-pressed=true]{background:var(--ui-accent);color:#fff;border-color:var(--ui-accent)}
-.organ-grid{display:grid;grid-template-columns:1.2fr 1fr;gap:12px;align-items:start}
+.organ-grid{display:grid;grid-template-columns:1.2fr 1fr;gap:16px;align-items:start}
 @media(max-width:720px){.organ-grid{grid-template-columns:1fr}}
 #organ-view{width:100%;height:auto;display:block;background:var(--ui-panel);border:1px solid var(--ui-border);border-radius:var(--ui-radius)}
-.organ-card{background:var(--ui-panel);border:1px solid var(--ui-border);border-radius:var(--ui-radius);padding:12px;display:grid;gap:10px}
-.organ-row{display:grid;gap:4px}
+.organ-card{background:var(--ui-panel);border:1px solid var(--ui-border);border-radius:var(--ui-radius);padding:16px;display:grid;gap:8px}
+.organ-row{display:grid;gap:8px}
 .organ-row-head{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
 .organ-row-head label{color:var(--ui-muted)}
-.organ-row-head strong{font-variant-numeric:tabular-nums;white-space:nowrap}
-.organ-row input[type=range]{width:100%;min-height:44px;accent-color:var(--ui-accent)}
-.organ-kv{display:grid;grid-template-columns:1fr auto;gap:4px 8px;font-variant-numeric:tabular-nums}
+.organ-row-head output{font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.organ-row input[type=range]{width:100%;min-height:48px;accent-color:var(--ui-accent)}
+.organ-kv{display:grid;grid-template-columns:1fr auto;gap:8px;font-variant-numeric:tabular-nums}
 .organ-kv span{color:var(--ui-muted)}
 """
 
@@ -211,11 +211,11 @@ def panel(ui) -> dict[str, str]:
         '<button type="button" class="ui-button organ-tab" data-organ="lungs" aria-pressed="false">🫁 肺</button>'
         '<button type="button" class="ui-button organ-tab" data-organ="liver" aria-pressed="false">🍽️ 消化・肝臓</button>'
         '</div><div class="organ-grid">'
-        '<canvas id="organ-view" width="520" height="300"></canvas>'
+        '<canvas id="organ-view" width="512" height="304"></canvas>'
         '<section class="organ-card">'
-        '<div class="organ-row"><div class="organ-row-head"><label for="organ-p1"><span id="organ-l1">入力 1</span></label><strong id="organ-v1">-</strong></div>'
+        '<div class="organ-row"><div class="organ-row-head"><label for="organ-p1"><span id="organ-l1">入力 1</span></label><output id="organ-v1" for="organ-p1">-</output></div>'
         '<input id="organ-p1" type="range" min="40" max="180" step="1" value="72"></div>'
-        '<div class="organ-row"><div class="organ-row-head"><label for="organ-p2"><span id="organ-l2">入力 2</span></label><strong id="organ-v2">-</strong></div>'
+        '<div class="organ-row"><div class="organ-row-head"><label for="organ-p2"><span id="organ-l2">入力 2</span></label><output id="organ-v2" for="organ-p2">-</output></div>'
         '<input id="organ-p2" type="range" min="40" max="110" step="1" value="70"></div>'
         '<dl class="organ-kv" id="organ-metrics"></dl>'
         '<p class="ui-muted" id="organ-note"></p>'

@@ -7,12 +7,14 @@ requires-python = ">=3.12"
 dependencies = []
 
 [dependency-groups]
+# Fleet smoke uses the standard library, vendored providers, and pytest only.
+smoke = ["pytest>=9.1.1"]
 # The shared Web UI generator (scripts/project_pages.py), and the single-file modules the 💬 chat page runs in Pyodide
 # (scripts/chat.py: markdown.py, ascii_artist.py, cli_args.py, ontautology.py, olnm.py, Err-o-RoadRunner's triage.py + errlib);
 # each commit is pinned once, in [tool.uv.sources] below.
 catalog = ["cli-args-dev", "gh-identity-dev"]
 pages = ["pysaiyanweboo", "md-market", "ascii-artist-dev", { include-group = "catalog" }, "ontautology", "one-launch-numerous-modules", "err-o-roadrunner"]
-docker-test = ["pytest>=9.1.1", { include-group = "pages" }]
+docker-test = [{ include-group = "smoke" }, { include-group = "pages" }]
 test = [{ include-group = "docker-test" }, "stagehand>=4.2.1"]
 # 🎥 project_pages.py --record-samples and 🌍 world.py record: the generator, Playwright, Pillow (the GIF encoder) and
 # BrowserTestKit (overlay_collisions for the recorded frames).

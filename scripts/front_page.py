@@ -498,9 +498,13 @@ def documents_html(root: Path, documents) -> str:
         if not re.fullmatch(r'[a-z][a-z0-9-]{0,31}', entry['id']) or entry['id'] in seen:
             raise ValueError('a document id is a unique lowercase token')
         seen.add(entry['id'])
-        note = f'      <p class="section-sub">{_e(entry["note"])}</p>\n' if 'note' in entry else ''
+        note_lang = ' lang="ja"' if 'note' in entry and re.search(r'[\u3040-\u30ff\u4e00-\u9fff]', entry['note']) else ''
+        note = f'      <p class="section-sub"{note_lang}>{_e(entry["note"])}</p>\n' if 'note' in entry else ''
+        article_html = table_bars(markdown_fragment(root, entry['source']))
+        if re.search(r'[\u3040-\u30ff\u4e00-\u9fff]', article_html):
+            article_html = f'<div lang="ja">{article_html}</div>'
         parts.append(f'    <section id="{entry["id"]}" class="container document" aria-label="{_a(entry["title"])}">\n      <h2>{_e(entry["title"])}</h2>\n{note}'
-                     f'      <article class="document-markdown">{table_bars(markdown_fragment(root, entry["source"]))}</article>\n    </section>\n\n')
+                     f'      <article class="document-markdown">{article_html}</article>\n    </section>\n\n')
     return ''.join(parts)
 
 
@@ -565,7 +569,7 @@ def document(root: Path | None = None, ui=None, samples=frozenset(), guide_demos
     style = '\n' + palettes + '\n' + ui.tabs_css() + '\n' + market.fragment_css(content, ascii_artist=aa) + '\n' + STYLE + '\n  '
     return ''.join((
         '<!doctype html>\n<html lang="en">\n',
-        head_html(style),
+        head_html(style, description=profile["headline"]),
         '<body data-ui-theme="modern">\n',
         header_html(),
         '  <main>\n',
@@ -576,12 +580,12 @@ def document(root: Path | None = None, ui=None, samples=frozenset(), guide_demos
     ))
 
 
-def head_html(style) -> str:
+def head_html(style, *, description: str) -> str:
     return f'''<head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>myon-bioinformatics — Portfolio</title>
-  <meta name="description" content="Bioinformatics → Security/Backend engineer. Practical CLI and browser tools in Python, plus Node.js and Dart/Flutter.">
+  <meta name="description" content="{_a(description)}">
   <link rel="icon" href="./favicon.ico" sizes="16x16 32x32 48x48">
   <link rel="icon" type="image/png" sizes="32x32" href="./assets/brand/favicon-32x32.png">
   <link rel="icon" type="image/png" sizes="16x16" href="./assets/brand/favicon-16x16.png">
@@ -663,9 +667,10 @@ def guide_demo_gallery(ui, projects, demos) -> str:
     for index, (name, rows) in enumerate(groups.items()):
         items = []
         for i, row in enumerate(rows, 1):
+            label_lang = ' lang="ja"' if re.search(r'[\u3040-\u30ff\u4e00-\u9fff]', row['label']) else ''
             image = (f'<a class="guide-demo-image" href="{_a(by_name[name]["pages"])}">'
-                     f'<img decoding="async" loading="lazy" src="./{_a(row["file"])}" alt="{_a(row["label"])}"></a>'
-                     f'<p>{_e(row["label"])}</p><p class="ui-muted">{_e(name)} · {_e(row["revision"][:7])}</p>')
+                     f'<img decoding="async" loading="lazy" src="./{_a(row["file"])}" alt="{_a(row["label"])}"{label_lang}></a>'
+                     f'<p{label_lang}>{_e(row["label"])}</p><p class="ui-muted">{_e(name)} · {_e(row["revision"][:7])}</p>')
             items.append((str(i), image))
         repos.append((name, tabs(items, f'guide-demo-{index}')))
     return ('<section id="guide-demos" aria-labelledby="guide-demos-title"><h3 id="guide-demos-title">🎞 GIF デモ</h3>'
@@ -754,7 +759,7 @@ STYLE = ''':root {
     --syntax-markdown-link:#58a6ff;
   }
 }
-*{box-sizing:border-box} body{margin:0;color:var(--fg);background:var(--bg);font:16px/1.6 Meiryo,メイリオ,sans-serif}
+*{box-sizing:border-box} html{scrollbar-gutter:stable} body{margin:0;color:var(--fg);background:var(--bg);font:16px/1.6 Meiryo,メイリオ,sans-serif} input,select,textarea{accent-color:var(--accent)} h1,h2,h3,h4{text-wrap:balance}
 a{color:inherit}
 .container{max-width:960px;margin:0 auto;padding:1.5rem}
 .site-header{border-bottom:1px solid var(--border)}
@@ -767,7 +772,7 @@ h2{margin:0 0 .75rem}
 .document-markdown a{overflow-wrap:anywhere}
 .document-markdown pre{overflow:auto}
 .document-markdown table{border-collapse:collapse;max-width:100%;margin:0 0 16px}
-.document-markdown th,.document-markdown td,.document-markdown td a{padding:4px 16px 4px 0;text-align:left;vertical-align:middle;overflow-wrap:break-word}
+.document-markdown th,.document-markdown td,.document-markdown td a{padding:4px 16px 4px 0;text-align:left;vertical-align:middle;overflow-wrap:anywhere}
 .document-markdown td a{padding:0}
 .document-markdown td.document-number{min-width:160px;font-variant-numeric:tabular-nums}
 .document-markdown td.document-number .skill-bar-track,.document-markdown td.document-number .skill-bar-fill{display:block}
@@ -1220,7 +1225,7 @@ body[data-view-mode="modern"] #projects .section-sub { color: var(--terminal-mut
 .project-copy { display: none; }
 #projects-render-root { overflow-wrap: anywhere; }
 .project-topic-controls summary { cursor: pointer; margin: .75rem 0; }
-.project-topic-controls .project-tags-filter { max-height: 12rem; overflow-y: auto; padding: .25rem; }
+.project-topic-controls .project-tags-filter { max-height: 12rem; overflow-y: auto; overscroll-behavior: contain; padding: .25rem; }
 .project-status { margin-bottom: .5rem; font-size: .8rem; }
 
 /* ── 🧰 Tools portal ──────────────────────────────────────────────── */

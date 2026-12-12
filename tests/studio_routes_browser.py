@@ -1497,12 +1497,19 @@ def test_rich_markdown_live_esm_matches_build_and_loads_only_on_edit(staged_chro
         for width in (320, 1280):
             page.set_viewport_size({"width": width, "height": 848})
             for theme in ("github-like", "terminal"):
+                manuscript = box.input_value()
+                shown = frame.locator("#rich-markdown-document").inner_html()
+                loaded = modules()
                 menu = page.locator('.ui-chrome [data-menu="settings"]')
                 if not menu.evaluate("d => d.open"):
                     menu.locator("> summary").click()
                 page.select_option(".ui-chrome [data-ui-theme-switch]", theme)
                 menu.locator("> summary").click()
-                # A distinct edit also propagates the current host theme into the sandbox.
+                # Theme-only changes must reach the existing preview without re-rendering it.
+                expect(frame.locator("body")).to_have_attribute("data-ui-theme", theme)
+                assert box.input_value() == manuscript
+                assert frame.locator("#rich-markdown-document").inner_html() == shown
+                assert modules() == loaded
                 heading = f"{width}-{theme}"
                 box.fill(math_source + "\n" + code_source + "\n## " + heading + "\n")
                 expect(frame.locator("h2", has_text=heading)).to_be_visible(timeout=60000)
@@ -1569,6 +1576,11 @@ def test_rich_markdown_live_esm_matches_build_and_loads_only_on_edit(staged_chro
                 assert frame.locator("code.language-toon").count() == 0
                 assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
                 assert len(modules()) == 3
+        menu.locator("> summary").click()
+        page.select_option(".ui-chrome [data-ui-theme-switch]", "")
+        menu.locator("> summary").click()
+        expect(frame.locator("body")).to_have_attribute(
+            "data-ui-theme", page.locator("body").get_attribute("data-ui-theme"))
         # An incomplete fence is not delegated by the Markdown parser.
         box.fill("\x60\x60\x60latex\n\\frac{99}{88}")
         expect(frame.locator("code.language-latex")).to_be_visible(timeout=60000)

@@ -1,60 +1,88 @@
-# 💧 腎臓のろ過と再吸収（180 L 出して 1〜2 L にする理由）
+# 腎臓のろ過・再吸収と流路遅延
 
-尿素（MW 60.06）はブドウ糖（MW 180.16）より小さいため、単純な「網」では必要な糖やアミノ酸まで失うか、尿素を止められます。腎臓は **圧力ろ過＋選択的再吸収** の 2 段階で解決します（FFSS [`fluidlib/nephron.py`](https://github.com/myon-bioinformatics/FluidFullSpeedSimulation/pull/119)）。
+ろ過で分かれた流れを、尿細管での再吸収と排出に分けて考えます。流路遅延の実験では、混合槽を出た量が観測点に届くまでの時間に注目します。
 
-## 網フィルタと腎臓方式の比較
+## ろ過と再吸収の経路
 
-```ascii-figure
-{
-  "schema": "ascii-artist-figure/1",
-  "kind": "checklist",
-  "data": {
-    "title": "尿素(MW60) と 糖(MW180) の仕分け",
-    "sections": [{
-      "heading": "方式ごとの結果",
-      "items": [
-        {"label": "網（尿素を通す目）", "state": "todo", "note": "より大きい糖や水まで一緒に流出してしまう。"},
-        {"label": "網（糖を止める目）", "state": "doing", "note": "糖は守れるが、尿素が抜けず目詰まりする。"},
-        {"label": "腎臓（180Lろ過 → 99%再吸収）", "state": "done", "note": "血球・たんぱく質を残し、糖100%と水99%を回収して尿1〜2Lにする。"}
-      ]
-    }]
-  }
-}
+```toon
+graph:
+  title: ろ過・再吸収・排出の経路
+  nodes[5]: blood,filter,tubule,return,urine
+  edges[4]:
+    - [2]: blood,filter
+    - [2]: filter,tubule
+    - [2]: tubule,return
+    - [2]: tubule,urine
+  positions:
+    blood[2]: 0,1
+    filter[2]: 2,1
+    tubule[2]: 4,1
+    return[2]: 6,2
+    urine[2]: 6,0
+  node_labels:
+    blood: 血液
+    filter: 糸球体
+    tubule: 尿細管
+    return: 血液に戻る
+    urine: 尿へ
+  edge_labels[4]: 流入,ろ過,再吸収,排出
+  directed: true
 ```
 
-## 2 段階の物質経路（DRAgoWing）
+[FFSS の腎ろ過モデル](https://github.com/myon-bioinformatics/FluidFullSpeedSimulation/blob/877767ebaa5b2de72f5721a8d252496162372985/fluidlib/nephron.py)では、1日の水のろ過量を180 L、再吸収を99%と置くと、残りは1.8 Lになります。
 
-```dragowing-figure
-{
-  "kind": "graph",
-  "args": {
-    "nodes": ["blood", "glom", "tubule", "reabs", "urine"],
-    "edges": [["blood", "glom"], ["glom", "tubule"], ["tubule", "reabs"], ["tubule", "urine"]],
-    "positions": {"blood": [0, 1], "glom": [1.5, 1], "tubule": [3, 0], "reabs": [4.5, 1], "urine": [4.5, 0]},
-    "node_labels": {
-      "blood": "血管 (血液)",
-      "glom": "糸球体 (180L/日)",
-      "tubule": "尿細管",
-      "reabs": "血液へ回収",
-      "urine": "尿 (1〜2L/日)"
-    },
-    "edge_labels": ["圧送", "ろ過", "水99%・糖100%", "尿素排出"],
-    "directed": true,
-    "margin": {"l": 72, "r": 72, "t": 64, "b": 64},
-    "title": "ネフロンのろ過と再吸収フロー"
-  }
-}
+| 工程での役割 | このモデルで記述すること |
+| --- | --- |
+| ろ過を担う | どこで何を通し、何を保持するか |
+| 除去される・除去を担う | 除去される物質と、その物質を移す仕組み |
+| マーカーとして測る | どこで何を測り、どの過程を推定するか |
+| 生成される・生成を調節する | 生成物、生成される場所、生成に関与する対象 |
+
+役割は工程・対象・条件の組に付けます。マーカーの測定値と、その物質が工程を変化させる作用も個別に扱えます。
+
+## 混合と流路遅延の比較
+
+混合槽の初期量を100、混合の時定数を3に固定し、出口を遅延なしと遅延3の二つに分けます。両方の弁の開き具合の和を1にし、遅延側の割合だけを0%・50%・100%と変えます。時間と量はモデル内の単位です。
+
+```toon
+"multi-series":
+  title: 観測槽に到達した累積量
+  x_title: モデル時刻
+  y_title: 累積到達量
+  series[3]:
+    - name: 腎モデル・混合のみ
+      x[11]: 0,1,2,3,4,5,6,7,8,9,10
+      y[11]: 0,28.347,48.658,63.212,73.640,81.112,86.466,90.303,93.052,95.021,96.433
+    - name: 腎モデル・半分が遅延
+      x[11]: 0,1,2,3,4,5,6,7,8,9,10
+      y[11]: 0,14.173,24.329,31.606,50.994,64.885,74.839,81.972,87.082,90.744,93.368
+    - name: 腎モデル・すべて遅延
+      x[11]: 0,1,2,3,4,5,6,7,8,9,10
+      y[11]: 0,0,0,0,28.347,48.658,63.212,73.640,81.112,86.466,90.303
 ```
 
-## 毎日の収支（整数保存）
+時刻3までの到達量は順に63.212、31.606、0です。遅延管の途中にある量も含めると、各条件の総量は100のままです。図は回路の計算値で、ヒトのMRIで得た時間曲線は未入力です。
 
-```mathml
-<math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><mrow><msub><mi>V</mi><mtext>urine</mtext></msub><mo>=</mo><msub><mi>V</mi><mtext>GFR</mtext></msub><mo>×</mo><mo>(</mo><mn>1</mn><mo>−</mo><mi>r</mi><mo>)</mo><mo>;</mo><msub><mi>V</mi><mtext>GFR</mtext></msub><mo>=</mo><mn>180</mn><mo>,</mo><mi>r</mi><mo>=</mo><mn>0.99</mn><mo>⇒</mo><msub><mi>V</mi><mtext>urine</mtext></msub><mo>=</mo><mn>1.8</mn></mrow></math>
+[循環実験台を開く](./#simulation)と、「腎モデル」の3条件を選べます。同じ時刻まで進めて、観測槽の量を比較できます。以下の TOON は実験台が使う FFSS 回路の原稿です。
+
+```toon ffss
+unit: モデル量
+node_labels:
+  mixing: 混合槽
+  outlet: 観測槽
+circuit:
+  dt: 1
+  tanks[2]{name,area,volume}:
+    mixing,1,100
+    outlet,1,0
+  links[2]{law,src,dst,tau,delay}:
+    valve,mixing,outlet,3,0
+    valve,mixing,outlet,3,3
+cases[3]:
+  - label: 腎モデル・混合のみ
+    openings[2]: 1,0
+  - label: 腎モデル・半分が遅延
+    openings[2]: 0.5,0.5
+  - label: 腎モデル・すべて遅延
+    openings[2]: 0,1
 ```
-
-| 成分 | 分子量 | 糸球体 | 尿細管 | 最終行き先 |
-| --- | --- | --- | --- | --- |
-| たんぱく質 | 大 | 通過しない | — | 血液に保持 |
-| ブドウ糖 | 180.16 | ろ過される | ほぼ 100% 再吸収 | 血液へ回収 |
-| 水 | 18.02 | 約 180 L/日 | 約 99% 再吸収 | 尿 1〜2 L/日 |
-| 尿素 | 60.06 | ろ過される | 大部分がそのまま通過 | 尿へ排出 |

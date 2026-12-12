@@ -383,7 +383,8 @@ def test_molecule_way_in_and_out_are_header_rows():
     page = ''.join(assets.molecule_panel(ui).values())
     assert 'id="molecule-file" data-chrome-io="⚛️ 分子構造" hidden accept="' in page
     assert 'id="molecule-png" data-chrome-io="📷 PNG">📷 PNG' in page
-    assert 'id="molecule-fetch">⬇️ RCSB' in page                         # 🔎 a fetch by ID stays in the bar: it is not a file
+    assert ('id="molecule-fetch">⬇️ <abbr title="Research Collaboratory for Structural Bioinformatics">'
+            'RCSB</abbr></button>') in page                         # 🔎 a fetch by ID stays in the bar: it is not a file
 
 
 def test_molecule_measure_runs_the_shipped_bundle_as_the_page_does(tmp_path):
@@ -540,8 +541,8 @@ def test_refresh_and_cli_output_are_reproducible(tmp_path):
         'pyproject.toml', 'uv.lock', 'profile.json', 'site.xml', 'services.json', 'projects.json',
         'api/repos.json', 'docs/weekly-view.md', 'docs/operations.md', 'tools/operations_dashboard.py',  # 🧭 the dashboard's source
         'scripts/project_pages.py', 'scripts/front_page.py', 'scripts/map_tool.py',
-        'tools/rich_markdown.py', 'docs/intro.md', 'docs/intro.ja.md',
-        *(path for path, _ in load_module('fixture_rich_markdown_presets', 'tools/rich_markdown.py').PRESETS),
+        'tools/rich_markdown.py', 'docs/rich-markdown-presets.toon', 'docs/intro.md', 'docs/intro.ja.md',
+        *(path for path, _ in load_module('fixture_rich_markdown_presets', 'tools/rich_markdown.py').preset_entries()),
         'scripts/repo_operations.py',
         'scripts/london-dragon.json', 'scripts/chat.py', 'scripts/publish_composition.py',
         'tools/vendor/lab/mcp_inprocess.py', 'tools/vendor/lab/LICENSE',                    # the chat's required stdlib provider

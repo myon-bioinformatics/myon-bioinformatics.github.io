@@ -7,6 +7,7 @@ Invoked explicitly by the browser CI job; missing Playwright/browser is an error
 screenshot of each check, a manifest.json and one index.html in DIR (Pillow writes them as WebP).
 """
 import copy
+from functools import partialmethod
 from html import escape
 from datetime import datetime, timezone
 import json
@@ -296,11 +297,11 @@ class SchoolTests(unittest.TestCase):
         self.assertTrue(page.is_visible(".ui-world-pick"))
         self.assertEqual(self.errors, [])
 
-    def test_every_demo_scene_records_a_gif(self):
-        """Record every demo scene from scripts/world.py through the shared GIF tools."""
+    def demo_scene_records_a_gif(self, name):
+        """Record one scene so the existing CI shards can distribute all scenes."""
         with tempfile.TemporaryDirectory() as out:
-            paths = W.record(out, browser=self.browser)
-            self.assertEqual({p.name for p in paths}, {f"{sc.world}-{name}.gif" for name, sc in W.SCENES.items()})
+            paths = W.record(out, [name], browser=self.browser)
+            self.assertEqual([p.name for p in paths], [f"{W.SCENES[name].world}-{name}.gif"])
             for path in paths:
                 data = path.read_bytes()
                 self.assertEqual(data[:6], b"GIF89a", path.name)
@@ -730,6 +731,38 @@ class SchoolTests(unittest.TestCase):
         self.assertTrue(page.is_visible('.ui-world-spots[data-floor="yard"]'))
         self.assertFalse(page.is_visible('.ui-world-spots[data-floor="classroom"]'))
 
+    def test_native_menus_keep_worlds_and_site_chrome_independent_without_javascript(self):
+        """A map and the site chrome may share a spec id; each map keeps its native menu group."""
+        worlds = [{**SPEC, "id": key} for key in ("tools", "second")]
+        chrome = ui.component_parts("chrome", {"id": "tools", "tools": {
+            "🧪": {"label": "First", "body": "First panel"}, "🔬": {"label": "Second", "body": "Second panel"}}})
+        body = chrome["html"] + "".join(W.world_html(world) for world in worlds)
+        css = W.bundled_css() + chrome["css"] + "".join(W.world_css(world, base=i == 0) for i, world in enumerate(worlds))
+        path = Path(self.tmp.name) / "native-menus.html"
+        path.write_text(W.render_document(trusted_html=body, css=css), encoding="utf-8")
+        for width in (320, 1280):
+            with self.subTest(width=width):
+                page = self.open(width=width, js=False, path=path)
+                outer = page.locator('#tools-chrome [data-menu="tool"]')
+                first = page.locator('#tools-map [data-menu="tool"]')
+                second = page.locator('#second-map [data-menu="tool"]')
+                outer.nth(0).locator("summary").click()
+                first.nth(0).locator("summary").press("Enter")
+                second.nth(0).locator("summary").press("Space")
+                second.nth(1).locator("summary").press("Enter")
+                self.assertFalse(second.nth(0).evaluate("e => e.open"))
+                self.assertTrue(second.nth(1).evaluate("e => e.open"))
+                self.assertTrue(first.nth(0).evaluate("e => e.open"))
+                self.assertTrue(outer.nth(0).evaluate("e => e.open"))
+                page.locator('#tools-map [data-menu="spots"] summary').press("Enter")
+                self.assertFalse(first.nth(0).evaluate("e => e.open"))
+                outer.nth(1).locator("summary").press("Space")
+                self.assertFalse(outer.nth(0).evaluate("e => e.open"))
+                self.assertTrue(outer.nth(1).evaluate("e => e.open"))
+                self.assertTrue(page.locator('#tools-map [data-menu="spots"]').evaluate("e => e.open"))
+                self.assertTrue(second.nth(1).evaluate("e => e.open"))
+                self.assertEqual(self.errors, [])
+
     def test_open_floor_keeps_free_walking(self):
         page = self.open()
         self.start(page)
@@ -747,6 +780,13 @@ class SchoolTests(unittest.TestCase):
             box = page.evaluate(f"() => {{ const r = document.querySelector('{CLASSROOM} .ui-player').getBoundingClientRect(); return [r.left, r.right]; }}")
             self.assertGreaterEqual(box[0], 0)
             self.assertLessEqual(box[1], width)
+
+
+# Keep the recorder's scene registry as the one inventory for pytest and unittest.
+# Each test reuses its process's browser and owns its output directory/context.
+for _scene_name in W.SCENES:
+    setattr(SchoolTests, f"test_demo_scene_{_scene_name}",
+            partialmethod(SchoolTests.demo_scene_records_a_gif, _scene_name))
 
 
 class SharedBoardTests(unittest.TestCase):
@@ -2897,11 +2937,15 @@ class OsakaDetectiveBrowserTests(unittest.TestCase):
 
     def test_solving_shadows_auto_unravel_and_tactical_modal(self):
         page = self.open(floor="osaka")
+        player = page.locator('.ui-floor[data-floor="osaka"] .ui-player')
+        motion = "p => ['--px','--py'].map(k => p.style.getPropertyValue(k)).concat(p.dataset.targetX,p.dataset.targetY)"
+        stationary = player.evaluate(motion)
         # Open tactical modal by clicking shadow prop
         first_shadow = page.locator('.ui-floor[data-floor="osaka"] .ui-prop[data-kind="shadow"]').first
         first_shadow.click()
         page.wait_for_selector(".ui-rpg-card", state="visible")
         self.assertIn("現場検証", page.text_content(".ui-rpg-card"))
+        self.assertEqual(player.evaluate(motion), stationary, "clicking a shadow must not also start a walk")
         # Click 現場検証 tactic button
         page.locator('.ui-rpg-card button:has-text("現場検証")').click()
         page.wait_for_timeout(400)
@@ -2921,8 +2965,17 @@ class OsakaDetectiveBrowserTests(unittest.TestCase):
             boss.first.click()
             page.wait_for_selector(".ui-rpg-card", state="visible")
             self.assertIn("怪盗黒幕シャドウ", page.text_content(".ui-rpg-card"))
+            self.assertEqual(player.evaluate(motion), stationary, "clicking the boss must not also start a walk")
             page.locator('.ui-rpg-card button:has-text("退避")').click()
             page.wait_for_selector(".ui-rpg-card", state="hidden")
+        self.assertEqual(self.errors, [])
+        phone = self.open(width=320, height=720, touch=True)
+        phone_player = phone.locator('.ui-floor[data-floor="osaka"] .ui-player')
+        phone_stationary = phone_player.evaluate(motion)
+        phone.locator('.ui-floor[data-floor="osaka"] .ui-prop[data-kind="shadow"]').first.tap()
+        phone.wait_for_selector(".ui-rpg-card", state="visible")
+        self.assertIn("現場検証", phone.text_content(".ui-rpg-card"))
+        self.assertEqual(phone_player.evaluate(motion), phone_stationary, "tapping a shadow must not also start a walk")
         self.assertEqual(self.errors, [])
 
     def test_shop_and_quiz_and_journal_tabs(self):

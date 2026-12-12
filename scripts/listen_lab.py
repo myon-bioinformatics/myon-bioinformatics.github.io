@@ -340,10 +340,12 @@ LISTEN_CSS = (".listen-grid{display:grid;grid-template-columns:repeat(auto-fit,m
               ".listen-piano [data-note='A♭']{grid-column:10 / span 2}.listen-piano [data-note='A']{grid-column:11 / span 2}"
               ".listen-piano [data-note='B♭']{grid-column:12 / span 2}.listen-piano [data-note='B']{grid-column:13 / span 2}"
               ".listen-cochlea-panel summary{cursor:pointer;font-weight:600}"
-              ".listen-cochlea{width:100%;max-width:34rem;height:auto;display:block;border:1px solid #444;border-radius:6px;background:#0d1117;margin:.5rem 0}"
+              ".listen-cochlea{width:100%;max-width:34rem;height:auto;display:block;border:1px solid #444;border-radius:8px;background:#0d1117;margin:.5rem 0}"
               ".listen-xy-panel summary{cursor:pointer;font-weight:600}"
-              ".listen-xy{width:100%;max-width:24rem;height:auto;display:block;border:1px solid #444;border-radius:6px;background:#0d1117;margin:.5rem 0;touch-action:none;cursor:crosshair}"
-              ".listen-soundtest-panel summary{cursor:pointer;font-weight:600}")
+              ".listen-xy{width:100%;max-width:24rem;height:auto;display:block;border:1px solid #444;border-radius:8px;background:#0d1117;margin:.5rem 0;touch-action:none;cursor:crosshair}"
+              ".listen-soundtest-panel summary{cursor:pointer;font-weight:600}"
+              "[data-music-editor] textarea{field-sizing:content;max-height:16rem}"
+              "[data-music-editor] input[type=checkbox]{accent-color:var(--ui-accent)}")
 # ▶ only on a click: nothing plays by itself (no autoplay, preload="none"); one sound at a time, from its start.
 # 🌗 The spectra follow the site's ⚙️ 🎨 (pswb-theme: bindTheme marks body data-ui-theme-chosen): a dark background shows the dark
 # SVG, a light one the light SVG (WCAG luminance of the body's background, below 0.18 is dark). With no theme chosen, or a
@@ -404,7 +406,10 @@ def listen_document(ui, document, base="../" + SITE_FOLDER):
         clips = "".join(clip_html(clip, rate, base) for clip in document["clips"] if clip["source"] == source)
         sections.append(f'<section aria-labelledby="listen-{source}"><h3 id="listen-{source}">'
                         f'{html.escape(SOURCE_LABELS[source], quote=False)}</h3><div class="listen-grid">{clips}</div></section>')
-    intro = (f"<p>{rate} Hz・16 bit・モノラルの短い試験音を、無加工と LPF・HPF・BPF で聴き比べます。"
+    intro = (f'<p>{rate} <abbr title="Hertz（1秒あたりの振動数）">Hz</abbr>・16 <abbr title="bit（量子化ビット数）">bit</abbr>・モノラルの短い試験音を、無加工と '
+             '<abbr title="Low-Pass Filter（低域通過フィルタ）">LPF</abbr>・'
+             '<abbr title="High-Pass Filter（高域通過フィルタ）">HPF</abbr>・'
+             '<abbr title="Band-Pass Filter（帯域通過フィルタ）">BPF</abbr> で聴き比べます。'
              "▶ を押したときだけ鳴ります。数値は clips.json（SSIS で計算）のまま、スペクトルは DRAgoWing の図です。</p>")
     body = (f'<main class="ui-page" id="listen-lab"><h1>🎵 音楽スタジオ</h1>'
             '<details class="ui-panel listen-preview" data-listen-preview><summary>🎧 試聴する</summary>'

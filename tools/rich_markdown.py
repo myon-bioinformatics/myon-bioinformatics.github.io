@@ -11,6 +11,7 @@ import functools
 import html
 import importlib.util
 import json
+import re
 import sys
 from pathlib import Path
 from types import SimpleNamespace
@@ -18,20 +19,7 @@ from types import SimpleNamespace
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = "docs/rich-markdown.md"
-PRESETS = (
-    ("docs/rich-markdown.md", "📝 リッチMarkdown ガイド"),
-    ("docs/tools-rich-markdown.md", "🧰 ポートフォリオ ツールズ一覧"),
-    ("docs/fluidized-filter.md", "🐟 流動性ろ材 vs ロールろ材"),
-    ("docs/stacked-spring.md", "🌀 重ねた 2 物体の分離と再衝突"),
-    ("docs/bottleneck-queue.md", "🚧 ボトルネック通過と滞留の保存則"),
-    ("docs/semicircular-rail.md", "🎢 半円レールの水平投射・飛距離比"),
-    ("docs/heat-pump.md", "❄️ エアコンのヒートポンプ"),
-    ("docs/nephron-filtration.md", "💧 腎臓のろ過と再吸収"),
-    ("docs/daniell-cell.md", "🔋 ダニエル電池と素焼き板"),
-    ("docs/ac-transmission.md", "⚡ 高電圧送電と電力損失"),
-    ("docs/inverted-pendulum.md", "📏 倒立振子の安定化"),
-    ("docs/pendulum-wall.md", "📐 振子と壁の接触"),
-)
+PRESET_MANIFEST = "docs/rich-markdown-presets.toon"
 ROOM = "tools/rich-markdown/python.json"     # 🐍 what the page's room loads: this file, its renderers and Ironmate's writer
 INPUT_FORMATS = {
     "file": ("📝 文書", {
@@ -71,7 +59,8 @@ CSS = """
 #rich-markdown-workspace>*{min-width:0}
 @media(max-width:900px){#rich-markdown-workspace{grid-template-columns:minmax(0,1fr)}}
 #rich-markdown-document{overflow-wrap:anywhere}
-#rich-markdown-html-source{display:block;width:100%;min-height:8rem;resize:vertical;font-family:ui-monospace,monospace;color:inherit;background:transparent;border:1px solid var(--ui-border);border-radius:8px;padding:12px}
+#rich-markdown-html-source{display:block;width:100%;min-height:8rem;max-height:32rem;field-sizing:content;overscroll-behavior:contain;resize:vertical;font-family:ui-monospace,monospace;color:inherit;background:transparent;border:1px solid var(--ui-border);border-radius:8px;padding:12px}
+#rich-markdown-document h1,#rich-markdown-document h2,#rich-markdown-document h3{text-wrap:balance}
 #rich-markdown-document h1{font-size:clamp(1.5rem,5vw,2rem)}
 #rich-markdown-document h2{margin-top:2rem}
 #rich-markdown-document table{width:100%;border-collapse:collapse;table-layout:fixed}
@@ -82,8 +71,9 @@ CSS = """
 #rich-markdown-document .rich-markdown-math-grid math{font-size:1.25rem;align-self:center}
 @media(max-width:560px){#rich-markdown-document .rich-markdown-math-grid{grid-template-columns:minmax(0,1fr)}}
 #rich-markdown-panel button,#rich-markdown-panel summary{min-height:44px}
+#rich-markdown-panel input,#rich-markdown-panel select,#rich-markdown-panel textarea{accent-color:var(--ui-accent)}
 #rich-markdown-preset{display:block;width:100%;min-width:0;max-width:100%;min-height:44px}
-#rich-markdown-source{display:block;width:100%;min-height:16rem;resize:vertical;padding:16px;font:inherit;font-family:ui-monospace,monospace;tab-size:2;color:inherit;background:transparent;border:1px solid var(--ui-border);border-radius:8px}
+#rich-markdown-source{display:block;width:100%;min-height:16rem;max-height:32rem;field-sizing:content;overscroll-behavior:contain;resize:vertical;padding:16px;font:inherit;font-family:ui-monospace,monospace;tab-size:2;color:inherit;background:transparent;border:1px solid var(--ui-border);border-radius:8px}
 #rich-markdown-live{width:100%;border:0}
 #rich-markdown-live:not([hidden]){display:block}
 #rich-markdown-panel summary{cursor:pointer;padding:12px 0}
@@ -137,6 +127,14 @@ const framed = () => framing ??= (async () => {
   if (page?.location.href !== 'about:srcdoc' ||
       !page.head.querySelector('meta[http-equiv="Content-Security-Policy"]'))
     throw new Error('Preview document has no enforced policy');
+  // PSWB owns the selected theme. Follow its effective state without rendering the draft again.
+  const theme = () => {
+    const value = document.body.getAttribute('data-ui-theme');
+    if (value === null) page.body.removeAttribute('data-ui-theme');
+    else page.body.setAttribute('data-ui-theme', value);
+  };
+  new MutationObserver(theme).observe(document.body, {attributes: true, attributeFilter: ['data-ui-theme']});
+  theme();
   const bare = page.createElement('style'), live = page.createElement('article');
   bare.textContent = 'html,body{margin:0!important;padding:0!important;height:auto!important;min-height:0!important;'
     + 'overflow:hidden!important}body{display:flow-root!important}';
@@ -315,7 +313,7 @@ def document_html(text, fence_renderers=None):
     import markdown as md
 
     options = {"raw_html": True, "reserved_ids": RESERVED_IDS}
-    shown = md.markdown_to_html(text, heading_ids=True, fence_renderers=fence_renderers, **options)
+    shown = md.markdown_to_html(text, heading_ids=True, fence_renderers=fence_renderers, definition_lists=True, **options)
     toc = md.table_of_contents(text, **options)
     if not toc:
         return shown
@@ -348,6 +346,27 @@ def _toon_codec():
         sys.modules.pop(name, None)
         raise
     return module
+
+
+def preset_entries():
+    """Read the ordered document catalogue at build time, not in the editor worker."""
+    data = _toon_codec().loads((ROOT / PRESET_MANIFEST).read_text(encoding="utf-8"))
+    if not isinstance(data, dict) or set(data) != {"presets"} or not isinstance(data["presets"], list):
+        raise ValueError("expected a TOON presets table")
+    entries = {}
+    for row in data["presets"]:
+        if (not isinstance(row, dict) or set(row) != {"path", "label"}
+                or not isinstance(path := row["path"], str)
+                or not re.fullmatch(r"docs/[a-z0-9]+(?:-[a-z0-9]+)*\.md", path)
+                or not isinstance(label := row["label"], str) or not label.strip()
+                or path in entries):
+            raise ValueError(f"invalid or duplicate Markdown preset: {row!r}")
+        if not (ROOT / path).is_file():
+            raise ValueError(f"missing Markdown preset: {path}")
+        entries[path] = label
+    if SOURCE not in entries:
+        raise ValueError(f"missing default Markdown preset: {SOURCE}")
+    return tuple(entries.items())
 
 
 def _fence_renderers(md, *, ascii_artist, dragowing, blocks=False):
@@ -538,7 +557,7 @@ def render_fragment(source: str, *, build_time: dict | None = None, raw_html: bo
         renderers = {language: record(language, render) for language, render in renderers.items()}
     if with_toc:
         return document_html(source, renderers)
-    return md.markdown_to_html(source, raw_html=raw_html, fence_renderers=renderers)
+    return md.markdown_to_html(source, raw_html=raw_html, fence_renderers=renderers, definition_lists=True)
 
 
 def panel(ui):
@@ -550,10 +569,16 @@ def panel(ui):
     from pswlib import render_market as market
 
     figures = ROOT / "vendor/dragowing/dragowing.py"
-    source = (ROOT / SOURCE).read_text(encoding="utf-8")
+    entries = preset_entries()
+    presets_map = {path: (ROOT / path).read_text(encoding="utf-8") for path, _ in entries}
+    source = presets_map[SOURCE]
     build_time = summoned()
     drawn = {}
-    fragment = render_fragment(source, build_time=build_time, drawn=drawn, with_toc=True, blocks=False)
+    # Cache every shipped document through RenderMarket, including static page
+    # blocks. The editor reuses these bytes without loading the full PSWB host.
+    fragments = {path: render_fragment(text, build_time=build_time, drawn=drawn, with_toc=True)
+                 for path, text in presets_map.items()}
+    fragment = fragments[SOURCE]
     providers = md.markdown_to_html(
         '<details markdown="1">\n<summary>この文書を描く部品</summary>\n\n'
         + md.bullet_list(
@@ -576,11 +601,9 @@ def panel(ui):
         label = html.escape(f'{name}（{"/".join(formats)}）', quote=True)
         inputs.append(f'<input class="ui-input" type="file" id="rich-markdown-{key}" data-chrome-io="{label}" '
                       f'aria-label="{label}" accept="{",".join(formats)}">')
-    presets_map = {path: (ROOT / path).read_text(encoding="utf-8")
-                   for path, _ in PRESETS if (ROOT / path).is_file()}
     preset_options = "".join(
         f'<option value="{html.escape(path, quote=True)}"{" selected" if path == SOURCE else ""}>{html.escape(label)}</option>'
-        for path, label in PRESETS if path in presets_map
+        for path, label in entries
     )
     config = json.dumps({"pyodide": _module("rich_markdown_chat", ROOT / "scripts/chat.py").RUNTIME["pyodide"],
                          "sources": "rich-markdown/python.json", "saves": list(saves),
@@ -602,13 +625,13 @@ def panel(ui):
         '<label for="rich-markdown-html-source">HTML 原文（2 MiB まで）</label>'
         '<textarea id="rich-markdown-html-source" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="&lt;h1&gt;見出し&lt;/h1&gt; のような HTML を貼り付け"></textarea>'
         + ui.button("Markdown に変換して原稿を置換", id="rich-markdown-html-convert")
-        + '<p>一般的な見出し・段落・表・リンクを変換します。完全なHTML・CSSの再現ではありません。'
-        'CSVは最初の表、JSONは最初のJSONコードを出力し、TXTは原稿をそのまま保存します。</p></details>'
+        + '<p>一般的な見出し・段落・表・リンクを変換します。完全な<abbr title="HyperText Markup Language">HTML</abbr>・<abbr title="Cascading Style Sheets">CSS</abbr>の再現ではありません。'
+        '<abbr title="Comma-Separated Values">CSV</abbr>は最初の表、<abbr title="JavaScript Object Notation">JSON</abbr>は最初のJSONコードを出力し、<abbr title="Plain Text">TXT</abbr>は原稿をそのまま保存します。</p></details>'
         + providers + f'<script type="application/json" id="rich-markdown-config">{config}</script>'
         + ui.chrome_rows_script({"save": [{"label": label, "key": key} for key, label in saves.items()]}) + '</main>'
     )
     page = ui.render_document(title="📝 リッチMarkdown", theme="github-like", trusted_html=body,
-                              css=market.fragment_css(fragment, ascii_artist=aa) + CSS)
+                              css=market.fragment_css("".join(fragments.values()), ascii_artist=aa) + CSS)
     page = ui.add_part(page, {"js": SCRIPT})
     room = {"makimono_pyodide.py": files("pswlib") / "makimono_pyodide.py",
             **{f"pswlib/{name}": files("pswlib") / name for name in ("html.py", "mathml.py", "render_market.py")},

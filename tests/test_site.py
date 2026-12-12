@@ -102,7 +102,7 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
     module_root = ROOT / '.test-deps/makimono/modules'
     languages = ['latex', *json.loads((module_root / 'shiki.build.json').read_text(encoding='utf-8'))['languages']] if summoned else []
     presets = {path: (ROOT / path).read_text(encoding="utf-8")
-               for path, _ in _front()._rich_markdown().PRESETS if (ROOT / path).is_file()}
+               for path, _ in _front()._rich_markdown().preset_entries()}
     assert len(presets) >= 2 and presets['docs/rich-markdown.md'] == source
     assert 'id="rich-markdown-preset"' in panel
     assert config == {'pyodide': CHAT.RUNTIME['pyodide'], 'sources': 'rich-markdown/python.json',
@@ -131,16 +131,20 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
     for name in ('html.py', 'mathml.py', 'render_market.py'):
         assert room[f'pswlib/{name}'].encode('utf-8') == (files('pswlib') / name).read_bytes()
     assert all(room[f'ironlib/{name}'] == (ROOT / 'vendor/ironlib' / name).read_text(encoding='utf-8') for name in ('page_ooxml.py', 'pptx_mapping.py', 'slide_shell.json'))
-    drawn = json.loads(room['rich_markdown_drawn.json'])                         # 🎨 every fence of the sample as the build drew it
-    assert {key.partition('\n')[0] for key in drawn} == {'mathml', 'toon', *(('latex', 'python') if summoned else ())}
+    drawn = json.loads(room['rich_markdown_drawn.json'])                         # 🎨 every shipped preset, including static page blocks
+    assert {key.partition('\n')[0] for key in drawn} == {
+        'ascii-figure', 'dragowing-figure', 'mathml', 'pswb-blocks', 'toon',
+        *(('latex', 'python') if summoned else ())}
     for name in ('LICENSE', '__init__.py', '_api.py', '_decoder.py', '_encoder.py', '_errors.py', '_text.py'):
         assert room[f'toon_format/{name}'] == (ROOT / 'vendor/toon_format' / name).read_text(encoding='utf-8')
     toon_drawn = {key.split('\n', 1)[1]: value for key, value in drawn.items() if key.startswith('toon\n')}
-    assert len(toon_drawn) == 16
     assert any('<mfrac>' in value for value in toon_drawn.values())
     assert any('dragowing-figure' in value for value in toon_drawn.values())
     assert any('ascii-artist-card-diagram' in value for value in toon_drawn.values())
-    for value in drawn.values():
+    initial = {}
+    rich.render_fragment(source, drawn=initial, with_toc=True)
+    assert initial.items() <= drawn.items()
+    for value in initial.values():
         # PSWB's outer view removes nested title tags, including this grid's
         # hover-only SVG titles. All the remaining rendered markup must match.
         published = re.sub(r'<title>\d+ · (?:HIT|MISS)</title>', '', value)
@@ -405,6 +409,108 @@ def test_rich_markdown_toon_uses_pinned_codec_and_live_providers(monkeypatch):
             render(body)
         # A refused fence in the editor remains visible, escaped source.
         assert 'language-toon' in rich.preview(md.code_block(body, 'toon'))
+
+
+def test_rich_markdown_catalogue_rejects_an_invalid_document_reference(monkeypatch, tmp_path):
+    rich = _front()._rich_markdown()
+    real_entries = rich.preset_entries()
+    for path in ("docs/missing.md", "../README.md", real_entries[0][0]):
+        rows = [{"path": item, "label": label} for item, label in real_entries]
+        rows.append({"path": path, "label": "not a new valid document"})
+        manifest = tmp_path / "presets.toon"
+        manifest.write_text(rich._toon_codec().dumps({"presets": rows}), encoding="utf-8")
+        monkeypatch.setattr(rich, "PRESET_MANIFEST", str(manifest))
+        with pytest.raises(ValueError, match="Markdown preset"):
+            rich.preset_entries()
+
+
+def test_rich_markdown_presets_match_the_build_in_the_isolated_room(tmp_path):
+    """The shipped bundle must render every preset without the full PSWB host."""
+    rich = _front()._rich_markdown()
+    shell = (SITE / 'tools/index.html').read_text(encoding='utf-8')
+    config = json.loads(re.search(r'<script type="application/json" id="rich-markdown-config">(.*?)</script>', shell)[1])
+    params = {'docs/fluidized-filter.md', 'docs/stacked-spring.md',
+              'docs/bottleneck-queue.md', 'docs/semicircular-rail.md'}
+    assert list(config['presets']) == [path for path, _ in rich.preset_entries()]
+    expected = []
+    for path, source in config['presets'].items():
+        shown = rich.render_fragment(source, with_toc=True)
+        assert shown.count('class="ui-params"') == int(path in params), path
+        for language in ('pswb-blocks', 'ascii-figure', 'dragowing-figure', 'mathml'):
+            assert f'language-{language}' not in shown, (path, language)
+        # The FFSS input is presented as source; the diagram and curve use the existing renderers.
+        assert shown.count('class="language-toon"') == int(path == 'docs/nephron-filtration.md'), path
+        expected.append((path, source, shown))
+    import pysaiyanweboo as ui
+    assert ui.parameter_controls_css() in shell
+    room = json.loads((SITE / rich.ROOM).read_text(encoding='utf-8'))
+    bundle = tmp_path / 'bundle'
+    for name, content in room.items():
+        target = bundle / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(content, encoding='utf-8')
+    code = r'''
+import importlib.util, json, sys
+from pathlib import Path
+assert sys.flags.isolated and sys.flags.no_site
+bundle = Path(sys.argv[1]).resolve()
+sys.path.insert(0, str(bundle))
+assert importlib.util.find_spec('pysaiyanweboo') is None
+from makimono_pyodide import invoke_json
+
+def preview(source):
+    return json.loads(invoke_json('rich_markdown', 'preview', json.dumps({'args': [source]})))
+
+for path, source, expected in json.load(sys.stdin):
+    assert preview(source) == expected, path
+    # Editing surrounding prose must keep the original, still-valid blocks.
+    assert expected in preview(source + '\n\nExtra prose.\n'), path
+shown = preview('\x60\x60\x60toon\nmath:\n  frac[2]: room_probe,73\n\x60\x60\x60')
+assert '<mfrac><mi>room_probe</mi><mn>73</mn></mfrac>' in shown
+import toon_format
+assert Path(toon_format.__file__).resolve() == bundle / 'toon_format/__init__.py'
+for language, body in (
+    ('unknown-room', '<script>parent.injected=1</script>'),
+    ('pswb-blocks', '['),
+    ('pswb-blocks', '[{"type":"params","title":"Edited <script>","metrics":[{"id":"edited-value","label":"value","value":"73"}]}]'),
+    ('toon', 'math:\n  frac[3]: x,2'),
+):
+    shown = preview(f'\x60\x60\x60{language}\n{body}\n\x60\x60\x60')
+    assert f'language-{language}' in shown
+    assert '<script>' not in shown and 'class="ui-params"' not in shown
+assert 'pysaiyanweboo' not in sys.modules
+print('every preset; live TOON; escaped fallback; no PSWB host')
+'''
+    command = CHAT.cli_args.Command((sys.executable, '-I', '-S', '-c', code, str(bundle)))
+    result = CHAT.cli_args.run_command(command, cwd=tmp_path, stdin=json.dumps(expected),
+                                       timeout=30, max_output_bytes=16_384)
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.strip() == 'every preset; live TOON; escaped fallback; no PSWB host'
+
+
+def test_rich_markdown_preset_cache_reuses_toon_blocks(monkeypatch, tmp_path):
+    import markdown as md
+    import pysaiyanweboo as ui
+
+    rich = _front()._rich_markdown()
+    block = {'type': 'params', 'title': 'TOON <script>',
+             'metrics': [{'id': 'toon-value', 'label': 'value', 'value': '73'}]}
+    source = md.code_block(rich._toon_codec().dumps({'blocks': [block]}), 'toon')
+    preset = tmp_path / 'params.md'
+    preset.write_text(source, encoding='utf-8')
+    monkeypatch.setattr(rich, 'SOURCE', str(preset))
+    monkeypatch.setattr(rich, 'preset_entries', lambda: ((str(preset), 'TOON params'),))
+    made = rich.panel(ui)
+    room = json.loads(made[rich.ROOM])
+    monkeypatch.setattr(rich, '_drawn', lambda: json.loads(room['rich_markdown_drawn.json']))
+    monkeypatch.syspath_prepend(str(ROOT / 'vendor/dragowing'))
+    shown = rich.preview(source)
+    assert ui.page_fence_html(json.dumps([block])) in shown
+    assert 'language-toon' not in shown and '<script>' not in shown
+    assert ui.parameter_controls_css() in made['tools/#rich-markdown']
+    edited = source.replace('73', '74')
+    assert 'language-toon' in rich.preview(edited)
+    assert 'class="ui-params"' not in rich.preview(edited)
 
 
 def test_rich_markdown_contents_do_not_change_what_is_kept(monkeypatch):
@@ -807,7 +913,7 @@ def test_flow_lab_links_provider_demos_without_regenerating_them(tmp_path):
         "HUB_FLOWS = {'gold': {'icon': '🪙', 'unit': 't'}}\n"
         "export_ttl = lambda kind: '<urn:ffss:tank:vault> <urn:ffss:field:volume> 128.0 .\\n'\n"
         "a = sys.argv[1:]\n"
-        "if not a: pass                                                # 🏛️ imported by name (the lab's circuits)\n"
+        "if __name__ != '__main__': pass\n"
         "elif a[0] == 'run': pathlib.Path(a[a.index('--jsonl') + 1]).write_text('{\"id\": \"%s\", \"run\": \"x\"}\\n' % a[1])\n"
         "else: raise AssertionError('unexpected FFSS command: ' + repr(a))\n", encoding="utf-8")
     (dragowing / "dragowing.py").write_text(
@@ -819,15 +925,28 @@ def test_flow_lab_links_provider_demos_without_regenerating_them(tmp_path):
     (ffss / "fluidlib").mkdir()
     for name in ("__init__.py", "moniac_engine.py", "fixedq.py", "fluids.py"):
         (ffss / "fluidlib" / name).write_text(f"# {name}\n", encoding="utf-8")
+    engine = ffss / "fluidlib/moniac_engine.py"
+    engine.write_text(
+        "# moniac_engine.py\n"
+        "import json\n"
+        "def build(spec):\n"
+        "    assert sum(link['opening'] for link in spec['links']) == 1\n"
+        "def spec_ttl(spec, *, node_labels):\n"
+        "    return json.dumps([spec, node_labels])\n", encoding="utf-8")
     receipt = PAGES.collect_flow(tmp_path / "site", ffss, dragowing, {"ffss": "a" * 40, "dragowing": "b" * 40})
-    assert receipt["presets"] == [{"label": "🏛️ 🪙 gold", "ttl": '<urn:ffss:tank:vault> <urn:ffss:field:volume> 128.0 .\n'
-                                   '<urn:ffss:spec> <urn:ffss:field:icon> "🪙" .\n<urn:ffss:spec> <urn:ffss:field:title> "gold" .\n'
-                                   '<urn:ffss:spec> <urn:ffss:field:unit> "t" .\n'}]
+    gold, *nephron = receipt["presets"]
+    assert gold == {"label": "🏛️ 🪙 gold", "ttl": '<urn:ffss:tank:vault> <urn:ffss:field:volume> 128.0 .\n'
+                    '<urn:ffss:spec> <urn:ffss:field:icon> "🪙" .\n<urn:ffss:spec> <urn:ffss:field:title> "gold" .\n'
+                    '<urn:ffss:spec> <urn:ffss:field:unit> "t" .\n'}
+    cases = PAGES.nephron_flow_cases()
+    for preset, case in zip(nephron, cases, strict=True):
+        assert preset["label"] == case["label"]
+        assert json.loads(preset["ttl"]) == [case["spec"] | {"title": case["label"], "unit": case["unit"]}, case["node_labels"]]
     python = json.loads((tmp_path / "site/media/flow/python.json").read_text(encoding="utf-8"))
     assert receipt["python"] == sorted(python) == [
         "dragowing.py", "flow_lab.py", "fluidlib/__init__.py", "fluidlib/fixedq.py", "fluidlib/fluids.py", "fluidlib/moniac_engine.py",
     ]
-    assert python["fluidlib/moniac_engine.py"] == "# moniac_engine.py\n"
+    assert python["fluidlib/moniac_engine.py"] == engine.read_text(encoding="utf-8")
     assert python["flow_lab.py"] == (ROOT / "scripts/flow_lab.py").read_text(encoding="utf-8")   # 🐍 the page runs this file
     assert receipt["schema"] == "flow-lab/4" and "demos" not in receipt
     assert receipt["figures"] == ["F03_losses", "F09_blood-flow"]
@@ -852,7 +971,9 @@ def test_flow_lab_links_provider_demos_without_regenerating_them(tmp_path):
                          accept=".ttl,text/turtle", interval_ms=config["interval"])
     assert page.count(desk) == 1
     assert "plotly" not in config and "window.Plotly" not in page
-    assert [p["label"] for p in config["presets"]] == ["💧 水", "🪙 金", "💴 通貨", "🍜 そうめん", "🧠 概念", "🏛️ 🪙 gold"]
+    assert [p["label"] for p in config["presets"]] == [
+        "💧 水", "🪙 金", "💴 通貨", "🍜 そうめん", "🧠 概念", "🏛️ 🪙 gold", *(case["label"] for case in cases),
+    ]
     assert set(rendered) == {"tools/#simulation"}
     assert "4次元ポケットシミュレーション" in page
     assert "物理・🏦 経済・🧠 情報" in page
@@ -1698,7 +1819,7 @@ def test_front_page_components_have_complete_tag_boundaries():
         '<button type="button" class="tag-btn active" data-tag="all" aria-pressed="true">All</button>'
         '<button type="button" class="tag-btn" data-tag="a&quot;&lt;&amp;" aria-pressed="false">a"&lt;&amp;</button>')
     components = (
-        ('head', front.head_html('body{color:red}')),
+        ('head', front.head_html('body{color:red}', description='A & B <tools>')),
         ('header', front.header_html()),
         ('section', front.intro_section_html()),
         ('section', front.profile_section_html('<template id="profile-test"></template>')),
@@ -3379,7 +3500,10 @@ def test_documents_of_the_site_manifest_become_sections_of_the_front_page(tmp_pa
     two = front.documents_html(ROOT, [{'id': 'weekly', 'title': '🗓️ 週次ノート', 'source': 'docs/weekly-view.md'},
                                       {'id': 'ssot', 'title': '📚 SSOT', 'source': 'docs/ssot.md', 'note': 'a <note>'}])
     assert two.count('<article class="document-markdown">') == 2 and '<section id="ssot" class="container document"' in two
+    assert '<article class="document-markdown"><div lang="ja">' in two
     assert '<p class="section-sub">a &lt;note&gt;</p>' in two and two.count('section-sub') == 1
+    ja_note = front.documents_html(ROOT, [{'id': 'ssot', 'title': 't', 'source': 'docs/ssot.md', 'note': '日本語メモ'}])
+    assert '<p class="section-sub" lang="ja">日本語メモ</p>' in ja_note
     assert front.documents_html(ROOT, []) == ''
     for bad in ({'id': 'weekly'}, [{'id': 'Weekly', 'title': 't', 'source': 'docs/ssot.md'}], [{'id': 'a', 'title': 't', 'source': 'docs/ssot.md', 'url': 'x'}],
                 [{'id': 'a', 'title': 't', 'source': 'docs/ssot.md'}] * 2, [{'id': 'a', 'title': '', 'source': 'docs/ssot.md'}]):
@@ -3394,7 +3518,12 @@ def test_documents_of_the_site_manifest_become_sections_of_the_front_page(tmp_pa
         path = tmp_path / name
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes((ROOT / name).read_bytes())
+    profile_path = tmp_path / "profile.json"
+    profile = json.loads(profile_path.read_text(encoding="utf-8"))
+    profile["headline"] = 'Updated & "quoted" profile'
+    profile_path.write_text(json.dumps(profile), encoding="utf-8")
     reordered = front.document(tmp_path)
+    assert '<meta name="description" content="Updated &amp; &quot;quoted&quot; profile">' in reordered
     ids = [node.attrib['id'] for node in layout]
     offsets = [reordered.index(f'<section id="{key}"') for key in ids]
     assert offsets == sorted(offsets)
@@ -3439,7 +3568,10 @@ def test_the_front_page_carries_the_shared_header_side_and_foot():
     assert page[body.end():].startswith('<div class="ui-chrome ui-world-head" id="tools-chrome" data-ui-chrome lang="en" data-words="')   # 🌐 an English page: its chrome starts in English
     assert page.count('<div class="ui-chrome') == 1 and page.count('<div class="ui-door-foot">') == 1 and 'class="ui-world-home"' not in page
     board = page[body.end():page.index('<nav class="ui-world-tools">')]
-    assert '>MYON<' in board and 'Bioinformatics → Security/Backend engineer.' in board and 'Practical CLI and browser tools in Python' in board
+    from html import escape
+    headline = json.loads((ROOT / "profile.json").read_text(encoding="utf-8"))["headline"]
+    assert f'<meta name="description" content="{escape(headline)}">' in page
+    assert '>MYON<' in board and escape(headline) in board
     assert all(href in page for href in ('https://github.com/myon-bioinformatics', 'https://lit.link/myon123', 'https://linktr.ee/myon123'))
     size = re.search(r'<span class="ui-door-size"[^>]*>📦 (\d+) KB</span>', page)
     assert size and abs(int(size[1]) - len(page.encode('utf-8')) / 1024) <= 1 and 'href="https://twitter.com/myonitbusiness"' in page
