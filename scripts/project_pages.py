@@ -734,7 +734,7 @@ def molecule_panel(ui) -> dict[str, str]:
     body = ('<main class="ui-page"><h1>⚛️ 分子ビューア</h1><div class="molecule-bar">'
             '<label class="ui-button">📂 開く<input type="file" id="molecule-file" data-chrome-io="⚛️ 分子構造" hidden accept="'
             + ','.join('.' + extension for extension in MOLECULE_FORMATS) + '"></label>'
-            '<input type="text" id="molecule-id" maxlength="4" placeholder="🔎 1CRN" aria-label="PDB ID">'
+            '<input type="text" id="molecule-id" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="search" placeholder="🔎 1CRN" aria-label="PDB ID">'
             '<button type="button" class="ui-button" id="molecule-fetch">⬇️ RCSB</button>'
             '<select id="molecule-style" aria-label="表示"><option value="ballstick">🍡 球棒</option>'   # 🍡 first: atoms without bonds still show
             '<option value="stick">🦯 棒</option><option value="sphere">⚪ 球</option><option value="line">〰️ 線</option></select>'
@@ -1262,7 +1262,7 @@ def render_flow(ui, output: Path | None = None) -> dict[str, bytes]:
     page = page.replace(slot, lab, 1).replace('</head>', f'<style>{desk["css"]}</style></head>', 1)
 
     if figures:
-        page = page.replace('<img src="../media/flow/', '<img loading="lazy" src="../media/flow/')
+        page = page.replace('<img src="../media/flow/', '<img loading="lazy" decoding="async" src="../media/flow/')
         page = page.replace('</head>', '<style>.ui-page img{max-width:100%;height:auto}</style></head>', 1)
     return {f'tools/#{card["id"]}': page.encode('utf-8')}
 

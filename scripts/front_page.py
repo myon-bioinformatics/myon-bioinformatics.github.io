@@ -361,13 +361,13 @@ def projects_html(projects: list[dict], notation: str) -> str:
     cards = ''.join(unit(p, (
         f'<h3 class="ui-title">{_link(p["url"], p["name"])}</h3>' + ('<span class="ui-tag project-status">Archived</span>' if p['archived'] else '')
         + (f'<a class="project-sample" href="{_a(p["pages"])}"><img src="{_a(p["sample"])}" alt="🎥 {_a(p["name"])} の Pages" '
-           'loading="lazy" width="240" height="456"></a>' if p.get('sample') else '')
+           'loading="lazy" decoding="async" width="240" height="456"></a>' if p.get('sample') else '')
         + f'<p class="ui-muted">{_e(p["desc"])}</p><div class="project-topics">' + ''.join(
             f'<span class="ui-tag" data-topic="{_a(topic)}" style="cursor: pointer" title="Filter by {_a(topic)}">{_e(topic)}</span>'
             for topic in p['topics'][:6])
         + '</div><div class="project-card-actions">'
         + (f'<a class="ui-button project-pages" href="{_a(p["pages"])}" aria-label="Open the GitHub Pages of {_a(p["name"])}">🌐 Pages</a>' if p.get('pages') else '')
-        + '<img loading="lazy" alt="GitHub stars" '
+        + '<img decoding="async" loading="lazy" alt="GitHub stars" '
           f'src="https://img.shields.io/github/stars/myon-bioinformatics/{_a(quote(p["name"], safe=""))}?style=social">'
           f'<button type="button" class="ui-button project-copy" data-copy="{_a(p["url"])}" aria-label="Copy repository URL for {_a(p["name"])}">Copy URL</button></div>'
     ), 'article', 'ui-card') for p in projects)
@@ -588,7 +588,7 @@ def head_html(style) -> str:
 def header_html() -> str:
     return '''  <header class="site-header">
     <div class="container">
-      <h1><img class="brand-icon" src="./assets/brand/myon-profile-icon.png" alt="" width="40" height="40">myon-bioinformatics</h1>
+      <h1><img decoding="async" class="brand-icon" src="./assets/brand/myon-profile-icon.png" alt="" width="40" height="40">myon-bioinformatics</h1>
     </div>
   </header>
 
@@ -646,7 +646,7 @@ def guide_demo_gallery(ui, projects, demos) -> str:
         items = []
         for i, row in enumerate(rows, 1):
             image = (f'<a class="guide-demo-image" href="{_a(by_name[name]["pages"])}">'
-                     f'<img loading="lazy" src="./{_a(row["file"])}" alt="{_a(row["label"])}"></a>'
+                     f'<img decoding="async" loading="lazy" src="./{_a(row["file"])}" alt="{_a(row["label"])}"></a>'
                      f'<p>{_e(row["label"])}</p><p class="ui-muted">{_e(name)} · {_e(row["revision"][:7])}</p>')
             items.append((str(i), image))
         repos.append((name, tabs(items, f'guide-demo-{index}')))
@@ -660,7 +660,7 @@ def projects_section_html(view, topics, guide_demos='') -> str:
       <p class="section-sub">{ui_text("Each card is a public repository: the title opens GitHub, 🌐 Pages opens the live site when there is one, and 📄 opens a recorded example on this portfolio.", "カードは公開リポジトリです。タイトルでGitHub、🌐 Pagesで公開サイト、📄でこのポートフォリオに記録した見本を開けます。")}</p>
       <div class="projects-controls" id="projects-controls">
         <div class="project-search-wrap">
-          <input class="ui-input" type="search" id="project-search-input" placeholder="Search projects by name, description, or topic..." aria-label="Search projects">
+          <input class="ui-input" type="search" id="project-search-input" autocomplete="off" enterkeyhint="search" spellcheck="false" placeholder="Search projects by name, description, or topic..." aria-label="Search projects">
           <button type="button" id="project-search-clear" class="btn-clear" hidden aria-label="Clear search">✕</button>
         </div>
         <details class="project-topic-controls">

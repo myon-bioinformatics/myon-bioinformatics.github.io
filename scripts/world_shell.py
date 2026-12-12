@@ -451,7 +451,7 @@ def document(ui, world, maps, css_href, js_href, dialogue="", *, dragon_png, dra
               '</nav></div></header>')
     knowledge = json.dumps(dialogue_graph(world), ensure_ascii=False, separators=(",", ":")).replace("<", r"\u003c")
     dialogue += f"\nconst worldKnowledge={knowledge};\n"
-    sprite = (f'<template id="dragon-art"><img class="dragon-portrait" alt="" src="{escape(dragon_png, quote=True)}">'
+    sprite = (f'<template id="dragon-art"><img decoding="async" loading="lazy" class="dragon-portrait" alt="" src="{escape(dragon_png, quote=True)}">'
               f'<a download="london-dragon.json" href="{escape(dragon_grid, quote=True)}">原画JSONを保存</a></template>')
     base = escape(json.dumps(world.PLAYER_BASE), quote=True)
     body = (f'<main><div data-world-shell data-world-spaces="{spaces}" data-player-base="{base}">' + sprite + header + ''.join(sections) + '</div></main>'

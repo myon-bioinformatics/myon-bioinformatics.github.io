@@ -22,8 +22,8 @@ EDITOR_HTML = """<section id="composition" class="ui-panel" data-music-editor da
     <label>キー <select class="ui-input" id="song-key" data-ui-draft="portfolio-song-key">""" + "".join(   # ⭕ the circle of fifths: each key beside its neighbours, the relative minors after
         f'<optgroup label="{label}">' + "".join(f"<option>{name}</option>" for name in names.split()) + "</optgroup>" for label, names in (
             ("長調（五度圏の順）", "C G D A E B G♭ D♭ A♭ E♭ B♭ F"), ("短調（平行調）", "Am Em Bm F♯m C♯m G♯m E♭m B♭m Fm Cm Gm Dm"))) + """</select></label>
-    <label>BPM <input class="ui-input" type="number" id="song-bpm" data-ui-draft="portfolio-song-bpm" value="120" placeholder="例：120" min="30" max="300" required></label>
-    <label>曲順 <input class="ui-input" id="song-order" data-ui-draft="portfolio-song-order" value="Aメロ サビ サビ" placeholder="例：Aメロ サビ サビ"></label>
+    <label>BPM <input class="ui-input" type="number" id="song-bpm" inputmode="numeric" autocomplete="off" data-ui-draft="portfolio-song-bpm" value="120" placeholder="例：120" min="30" max="300" required></label>
+    <label>曲順 <input class="ui-input" id="song-order" autocomplete="off" autocapitalize="off" data-ui-draft="portfolio-song-order" value="Aメロ サビ サビ" placeholder="例：Aメロ サビ サビ"></label>
   </div>
 """ + "".join(f"""  <fieldset class="ui-field" data-song-track="{name}">
     <legend>{name}</legend>
@@ -33,7 +33,7 @@ EDITOR_HTML = """<section id="composition" class="ui-panel" data-music-editor da
       <label title="コードを1音ずつ鳴らす"><input type="checkbox" data-track-chords data-ui-draft="portfolio-song-chords-{index}"{" checked" if chords else ""} aria-label="{name} をコードとして鳴らす"> 🎹</label>
       <label title="曲の長さまで繰り返す"><input type="checkbox" data-track-loop data-ui-draft="portfolio-song-loop-{index}"{" checked" if loop else ""} aria-label="{name} を曲の長さまで繰り返す"> 🔁</label>
     </div>
-    <textarea class="ui-input" data-track-text data-ui-draft="portfolio-song-track-{index}" rows="2" placeholder="例：{escape((text or 'C4♩ null♩').splitlines()[0], quote=True)}" aria-label="{name}（音名・I〜vii・null は休符、♩ などの音符で長さ、コードは I7・♭III・I on III、( … )*2 で繰り返し。パート名 = … の行は曲順どおりに並びます）">{text}</textarea>
+    <textarea class="ui-input" data-track-text autocomplete="off" autocapitalize="off" data-ui-draft="portfolio-song-track-{index}" rows="2" placeholder="例：{escape((text or 'C4♩ null♩').splitlines()[0], quote=True)}" aria-label="{name}（音名・I〜vii・null は休符、♩ などの音符で長さ、コードは I7・♭III・I on III、( … )*2 で繰り返し。パート名 = … の行は曲順どおりに並びます）">{text}</textarea>
   </fieldset>
 """ for index, (name, voice, chords, loop, text) in enumerate(TRACKS)) + """  <div id="song-keys" role="group" aria-label="🎹 鍵盤（鳴らして、押した音を最後に触れたトラックの終わりに足す）">
     <div class="listen-piano">""" + "".join(
@@ -63,7 +63,7 @@ EDITOR_HTML = """<section id="composition" class="ui-panel" data-music-editor da
   <ol class="ui-current-items" id="song-sections" aria-label="曲順"></ol>
   <div id="song-timeline" hidden></div>
   <p class="ui-status" id="song-timeline-status" hidden></p>
-  <label class="ui-field"><span data-texts='{"ja":"歌詞メモ","en":"Lyrics notes"}'>歌詞メモ</span><textarea class="ui-input" id="song-lyrics" data-ui-draft="portfolio-song-lyrics" rows="4" placeholder="歌詞をメモ（任意・再生には使いません）" aria-describedby="song-lyrics-note"></textarea></label>
+  <label class="ui-field"><span data-texts='{"ja":"歌詞メモ","en":"Lyrics notes"}'>歌詞メモ</span><textarea class="ui-input" id="song-lyrics" autocomplete="off" autocapitalize="sentences" data-ui-draft="portfolio-song-lyrics" rows="4" placeholder="歌詞をメモ（任意・再生には使いません）" aria-describedby="song-lyrics-note"></textarea></label>
   <p class="ui-muted" id="song-lyrics-note" data-texts='{"ja":"曲データに保存されます。再生時に歌う機能ではありません。","en":"Saved with the score. These notes are not sung during playback."}'>曲データに保存されます。再生時に歌う機能ではありません。</p>
   <details class="ui-panel listen-cochlea-panel" data-cochlea-panel>
     <summary>👂 聴覚器（蝸牛 ERB モデル）</summary>

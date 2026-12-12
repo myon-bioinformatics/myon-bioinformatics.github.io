@@ -835,7 +835,7 @@ def test_flow_lab_links_provider_demos_without_regenerating_them(tmp_path):
     assert set(rendered) == {"tools/#simulation"}
     assert "4次元ポケットシミュレーション" in page
     assert "物理・🏦 経済・🧠 情報" in page
-    assert page.count('loading="lazy" src="../media/flow/') == 2
+    assert page.count('loading="lazy" decoding="async" src="../media/flow/') == 2
     for name in receipt["figures"]:
         assert f'src="../media/flow/{name}.svg"' in page
     assert not re.search(r'../media/flow/[^"]+\.gif', page)

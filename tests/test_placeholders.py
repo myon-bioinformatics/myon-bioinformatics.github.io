@@ -22,3 +22,20 @@ def test_rich_markdown_placeholders_follow_the_language():
     for field in ("rich-markdown-source", "rich-markdown-html-source"):
         assert f"'{field}': {{ja:" in src and "en:" in src
     assert "addEventListener('ui-lang'" in src
+
+
+def test_native_html_hints_on_fields_and_images():
+    """Prefer attributes the browser already supports (keyboard hints, lazy/async images) over CSS/JS."""
+    problems = []
+    for path in [*(ROOT / "scripts").glob("*.py"), *(ROOT / "tools").glob("*.py")]:
+        src = path.read_text(encoding="utf-8")
+        for m in re.finditer(r"<(img|textarea)\b[^>]*?>", src, re.S):
+            tag, line = m.group(0), src[:m.start()].count("\n") + 1
+            if m.group(1) == "img" and "decoding=" not in tag:
+                problems.append(f"{path.name}:{line} img without decoding")
+            if m.group(1) == "textarea" and "autocomplete=" not in tag:
+                problems.append(f"{path.name}:{line} textarea without autocomplete")
+        for m in re.finditer(r'<input\b[^>]*?type="(?:search|number)"[^>]*?>', src, re.S):
+            if "autocomplete=" not in m.group(0) and "value=" not in m.group(0):
+                problems.append(f"{path.name}:{src[:m.start()].count(chr(10)) + 1} input without autocomplete")
+    assert not problems, problems
