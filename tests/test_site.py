@@ -3836,8 +3836,8 @@ def test_a_tools_own_open_and_save_are_the_headers_in_chromium():
                 page.click(opens + ' > summary')
                 assert page.locator(opens + ' [data-chrome-io-row] label').all_text_contents() == [
                     '📝 文書（.md/.markdown/.txt/.html/.htm/.docx）',
-                    '🧾 データ（.csv/.json/.jsonl/.xml/.yaml/.yml/.toml）',
-                    '⌨️ コード・数式（.tex/.py/.js/.ts）']
+                    '🧾 データ（.csv/.json/.jsonl/.xml/.yaml/.yml/.toml/.toon/.graphml/.gexf/.sbml/.cellml/.phyloxml/.musicxml/.ssml/.kml/.gpx/.svg/.jats/.xhtml）',
+                    '⌨️ コード・数式（.tex/.py/.js/.ts/.mathml/.mml）']
                 with page.expect_file_chooser() as chooser:
                     page.locator(opens + ' [data-chrome-io-row] label').filter(has_text='📝 文書').click()
                 chooser.value.set_files({'name': 'mine.md', 'mimeType': 'text/markdown', 'buffer': '# 巻物\n\nheader gave this file\n'.encode()})
@@ -4356,10 +4356,11 @@ def test_operations_dashboard_browser(tmp_path):
 
 
 
-def test_rich_markdown_text_formats_reuse_markdown_provider():
+def test_rich_markdown_text_formats_reuse_markdown_provider(monkeypatch):
     import base64
     import markdown as md
 
+    monkeypatch.syspath_prepend(str(ROOT / 'vendor'))
     rich = _front()._rich_markdown()
     original = "# 日本語\n\n**文字**\n"
     assert rich.opened_text("a.MD", original) == original
@@ -4373,6 +4374,36 @@ def test_rich_markdown_text_formats_reuse_markdown_provider():
     fenced = rich.opened_text("a.JSON", data)
     assert md.markdown_to_json(fenced) == {"名前": "日本語", "値": 2}
     assert rich.opened_text("a.xml", "<script>text</script>") == md.code_block("<script>text</script>", "xml")
+    toon = "renderer: math\nvalue:\n  frac[2]: x,2"
+    assert rich.opened_text("a.toon", toon) == md.code_block(toon, "toon")
+    math = '<math xmlns="http://www.w3.org/1998/Math/MathML"><mi>x</mi></math>'
+    for name in ("a.mathml", "a.mml", "a.xml"):
+        assert rich.opened_text(name, math) == md.code_block(math, "mathml")
+    from ironlib import xml_structure as xml
+    for suffix, sample, expected in (
+        ("graphml", '<graphml xmlns="http://graphml.graphdrawing.org/xmlns"/>', ["graphml"]),
+        ("gexf", '<gexf xmlns="http://gexf.net/1.3"/>', ["gexf"]),
+        ("sbml", '<sbml xmlns="http://www.sbml.org/sbml/level3/version2/core"/>', ["sbml"]),
+        ("cellml", '<model xmlns="http://www.cellml.org/cellml/2.0#"/>', ["cellml"]),
+        ("phyloxml", '<phyloxml xmlns="http://www.phyloxml.org"/>', ["phyloxml"]),
+        ("musicxml", '<score-partwise/>', ["musicxml"]),
+        ("ssml", '<speak xmlns="http://www.w3.org/2001/10/synthesis"/>', ["ssml"]),
+        ("kml", '<kml xmlns="http://www.opengis.net/kml/2.2"/>', ["kml"]),
+        ("gpx", '<gpx xmlns="http://www.topografix.com/GPX/1/1"/>', ["gpx"]),
+        ("svg", '<svg xmlns="http://www.w3.org/2000/svg"><script>bad()</script></svg>', ["svg"]),
+        ("jats", '<article/>', ["jats", "docbook"]),
+        ("xhtml", '<html xmlns="http://www.w3.org/1999/xhtml"/>', ["xhtml"]),
+        ("xml", '<PubmedArticleSet/>', ["pubmed"]),
+        ("xml", '<testsuites/>', ["junit"]),
+    ):
+        assert xml.xml_profile(sample.encode())["candidates"] == expected
+        imported = rich.opened_text("a." + suffix, sample)
+        assert imported == ("XML 形式候補（ルートによる識別・スキーマ未検証）: "
+                            + ", ".join(expected) + "\n\n" + md.code_block(sample, "xml"))
+        assert "<script>" not in md.markdown_to_html(imported, raw_html=True)
+    for sample in ('<r/>', '<graphml xmlns="urn:foreign"/>',
+                   '<!DOCTYPE article SYSTEM "file:///nonexistent.dtd"><article/>', '<invalid>'):
+        assert rich.opened_text("a.graphml", sample) == md.code_block(sample, "xml")
     def read(kind, text):
         return base64.b64decode(rich.saved(kind, text, "2026-12-10T00:00:00Z")["base64"]).decode()
     assert read("txt", original) == original

@@ -26,10 +26,14 @@ INPUT_FORMATS = {
     }),
     "file-data": ("🧾 データ", {
         ".csv": "csv", ".json": "json", ".jsonl": "jsonl", ".xml": "xml",
-        ".yaml": "yaml", ".yml": "yaml", ".toml": "toml",
+        ".yaml": "yaml", ".yml": "yaml", ".toml": "toml", ".toon": "toon",
+        ".graphml": "xml", ".gexf": "xml", ".sbml": "xml", ".cellml": "xml",
+        ".phyloxml": "xml", ".musicxml": "xml", ".ssml": "xml", ".kml": "xml",
+        ".gpx": "xml", ".svg": "xml", ".jats": "xml", ".xhtml": "xml",
     }),
     "file-code": ("⌨️ コード・数式", {
         ".tex": "latex", ".py": "python", ".js": "javascript", ".ts": "typescript",
+        ".mathml": "mathml", ".mml": "mathml",
     }),
 }
 TEXT_FORMATS = {suffix: kind for _, formats in INPUT_FORMATS.values()
@@ -355,6 +359,21 @@ def opened_text(name, text):
         return md.html_to_markdown(text)
     if kind == "csv":
         return md.csv_to_markdown_table(text)
+    if kind == "xml":
+        # The existing Ironmate source is already in the editor room. Identify
+        # by parsed root, not filename; never insert arbitrary XML into HTML.
+        from ironlib.xml_structure import xml_profile
+
+        try:
+            candidates = xml_profile(text.encode("utf-8"))["candidates"]
+        except ValueError:
+            # Invalid or disallowed XML remains readable, as inert code.
+            return md.code_block(text, "xml")
+        if candidates == ["mathml"]:
+            return md.code_block(text, "mathml")
+        if candidates:
+            return ("XML 形式候補（ルートによる識別・スキーマ未検証）: "
+                    + ", ".join(candidates) + "\n\n" + md.code_block(text, "xml"))
     return md.code_block(text, kind)
 
 

@@ -67,6 +67,8 @@ value:
 
 この編集画面では `math`・`ascii-figure`・`dragowing-figure` の3種類を選択できます。PSWB全体の配布を増やさないため、汎用 `pswb-blocks` はこの画面では未接続です。通常の Markdown と既存 JSON フェンスも引き続き利用できます。
 
+📂 既存の入力メニューから `.toon`・`.mathml` / `.mml` を読み込むと、そのまま対応するフェンスとして編集できます。GraphML・SBML・CellML・phyloXML・MusicXML・SSML・KML・GPX・SVGなどはIronmateの既存XML識別を使い、ルートによる形式候補と原文を表示します。候補はXSD・意味・実行の検証結果ではありません。MathMLは既存の安全な表示経路へ、それ以外のXMLはエスケープしたコードへ渡します。Mermaid等の別レンダラーをこの入口に追加したわけではありません。
+
 ## 手順と状態を並べる
 
 架空の申請フローを使った表示の見本です。以下の状態や数値はサンプル入力です。

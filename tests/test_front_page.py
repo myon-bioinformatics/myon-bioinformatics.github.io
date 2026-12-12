@@ -2061,8 +2061,24 @@ def test_rich_markdown_html_conversion_and_text_file_open(page):
         {"name": "table.csv", "mimeType": "text/csv", "buffer": "名前,値\n東京,2\n".encode()}
     )
     expect(frame.locator("table td").first).to_have_text("東京", timeout=60000)
+    page.locator("#rich-markdown-file-data").set_input_files(
+        {"name": "formula.toon", "mimeType": "text/plain", "buffer": b"renderer: math\nvalue:\n  frac[2]: x,7"}
+    )
+    expect(frame.locator("mfrac mn")).to_have_text("7", timeout=60000)
+    page.locator("#rich-markdown-file-code").set_input_files(
+        {"name": "formula.mathml", "mimeType": "application/mathml+xml",
+         "buffer": b'<math xmlns="http://www.w3.org/1998/Math/MathML"><mi>z</mi></math>'}
+    )
+    expect(frame.locator("math mi")).to_have_text("z", timeout=60000)
+    page.locator("#rich-markdown-file-data").set_input_files(
+        {"name": "sample.graphml", "mimeType": "application/xml",
+         "buffer": b'<graphml xmlns="http://graphml.graphdrawing.org/xmlns"/>'}
+    )
+    expect(frame.locator("article")).to_contain_text("スキーマ未検証", timeout=60000)
+    expect(frame.locator("article")).to_contain_text("graphml")
+    expect(frame.locator("graphml")).to_have_count(0)
     page.locator("#rich-markdown-file").set_input_files(
         {"name": "test.exe", "mimeType": "application/octet-stream", "buffer": b"not a document"}
     )
     expect(page.locator("#rich-markdown-status")).to_contain_text("未対応", timeout=60000)
-    expect(frame.locator("table td").first).to_have_text("東京")
+    expect(frame.locator("article")).to_contain_text("graphml")
