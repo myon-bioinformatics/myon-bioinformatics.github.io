@@ -12,6 +12,23 @@ This repository owns canonical public data that is shared across the myon-bioinf
 | Portfolio curation | `projects.json` | Optional descriptions and extra topics for repository presentation (each repository's own Pages carry its guide, verification and GIF demo) |
 | Public service endpoints | `services.json` | Non-derivable public endpoints, including API/static data and tool routes |
 
+## Portfolioの編集方針
+
+**目標：普段のコンテンツ更新は Markdown＋TOON だけで済ませる。** ページ本文・説明・見出しなど読み物は Markdown、表や数式・図・カードなど項目の構造が必要なときは既存の TOON を使う。文章で済む箇所に構造を足さず、Markdown 内の短い `toon` フェンスも使う。翻訳は同じ項目・画面に対応付け、README や公開用 HTML に同じ原稿を持たない。
+
+以下は現状と移行順。既存の公開データを先に消したり、Markdown で実行経路を定義したりしない。
+
+| 順序 | いま直接編集する場所 | 移すものと残すもの |
+| --- | --- | --- |
+| 1 | `docs/intro*.md`・`docs/*.md` | 自己紹介・解説は既存の Markdown を正本にする。図や数式には RenderMarket の既存 TOON、Temml、Ironmate などを用途に応じて使う。 |
+| 2 | `scripts/front_page.py` の `PORTAL`（カード名・説明・翻訳・画面の組み立てが混在） | まず1カードの表示名・説明・翻訳を Markdown＋TOON 側へ。既存の画面 ID・提供元・ビルドや操作の定義は動かさない。動的に得られる項目は複製しない。 |
+| 3 | `profile.json`・`projects.json` | 人が書く紹介・補足・追加トピックなどを Markdown＋TOON に寄せる。公開 JSON は既存の URL と形を保ち、移した範囲は生成して二重入力をなくす。履歴や GitHub 由来の事実は上書きしない。 |
+| 4 | `site.xml` の画面順や文書の登録 | 編集頻度を見て、必要なら並びや編集用の文書情報だけを TOON から扱う。既存の入口・アンカー・公開 URL は保つ。 |
+
+`api/repos.json` の GitHub 観測、`services.json` の公開先、固定 SHA・検査証跡は本文の編集対象ではない。Python は計算と組み立て、ESM はブラウザ動作、PSWB／RenderMarket は共有表示を担当する。HTML は公開・検査用に生成する。機能追加や公開先の変更はコンテンツ更新とは別に扱う。
+
+移行は小さく一件ずつ。既存の Markdown／TOON の読み取りと検証を再利用し、意図した文面を除いて表示・言語切替・公開データの形・リンクと操作が変わらないことを検査してから、旧原稿を取り除く。
+
 ## Ownership rules
 
 1. Change a fact in its canonical source first.
