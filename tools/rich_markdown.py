@@ -219,6 +219,13 @@ document.addEventListener('ui-chrome-action', async event => {  // 💾 the head
     link.download = made.name; link.click(); setTimeout(() => URL.revokeObjectURL(link.href), 1000); report('💾 ' + made.name);
   } catch (error) { report(failure(error)); }
 });
+const hints = {   // PSWB localizes surrounding text but leaves textarea placeholders alone
+  'rich-markdown-source': {ja: '# 見出し\nここに Markdown を書く、または 📂 で読み込み', en: '# Heading\nWrite Markdown here, or load a file with 📂'},
+  'rich-markdown-html-source': {ja: '<h1>見出し</h1> のような HTML を貼り付け', en: 'Paste HTML such as <h1>Heading</h1>'}
+};
+const hint = lang => { for (const [id, texts] of Object.entries(hints)) document.getElementById(id).placeholder = texts[lang === 'ja' ? 'ja' : 'en']; };
+document.addEventListener('ui-lang', event => hint(event.detail?.lang));
+hint(document.querySelector('[data-ui-chrome]')?.lang ?? 'ja');
 """
 
 
