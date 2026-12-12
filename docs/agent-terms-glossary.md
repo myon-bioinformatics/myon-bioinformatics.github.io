@@ -46,9 +46,9 @@
 {
   "kind": "graph",
   "args": {
-    "nodes": ["parent", "invoke", "spawn", "fork", "event", "hook", "webhook"],
+    "nodes": ["parent", "invoke", "spawn", "fork", "event", "hook", "webhook", "pad_top", "pad_bottom"],
     "edges": [["parent", "invoke"], ["parent", "spawn"], ["parent", "fork"], ["event", "hook"], ["event", "webhook"]],
-    "positions": {"parent": [0, 3], "invoke": [3, 4], "spawn": [3, 3], "fork": [3, 2], "event": [0, 0.5], "hook": [3, 1], "webhook": [3, 0]},
+    "positions": {"parent": [0.6, 2.2], "invoke": [5.2, 3.8], "spawn": [5.2, 3.0], "fork": [5.2, 2.2], "event": [0.6, 0.4], "hook": [5.2, 1.4], "webhook": [5.2, 0.4], "pad_top": [0.6, 4.6], "pad_bottom": [0.6, -0.4]},
     "node_labels": {
       "parent": "呼ぶ側",
       "invoke": "待って戻り値",
@@ -56,10 +56,13 @@
       "fork": "複製して両方進む",
       "event": "出来事",
       "hook": "自分の中で呼ぶ",
-      "webhook": "外から HTTP"
+      "webhook": "外から HTTP",
+      "pad_top": "\u200b",
+      "pad_bottom": "\u200b"
     },
     "edge_labels": ["Invoke", "Spawn", "Fork", "Hook", "Webhook"],
     "directed": true,
+    "node_colors": ["#1f9e89", "#1f9e89", "#1f9e89", "#1f9e89", "#1f9e89", "#1f9e89", "#1f9e89", "#E5ECF6", "#E5ECF6"],
     "margin": {"l": 72, "r": 72, "t": 96, "b": 72},
     "title": "Invoke / Spawn / Fork と Hook / Webhook の違い"
   }
