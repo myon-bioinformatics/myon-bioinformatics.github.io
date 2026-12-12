@@ -27,6 +27,7 @@ PRESETS = (
     ("docs/semicircular-rail.md", "🎢 半円レールの水平投射・飛距離比"),
     ("docs/heat-pump.md", "❄️ エアコンのヒートポンプ"),
     ("docs/nephron-filtration.md", "💧 腎臓のろ過と再吸収"),
+    ("docs/ai-agent-design-patterns.md", "🤖 AI エージェントの設計パターン"),
     ("docs/daniell-cell.md", "🔋 ダニエル電池と素焼き板"),
     ("docs/ac-transmission.md", "⚡ 高電圧送電と電力損失"),
     ("docs/inverted-pendulum.md", "📏 倒立振子の安定化"),
@@ -323,7 +324,7 @@ def document_html(text, fence_renderers=None):
     import markdown as md
 
     options = {"raw_html": True, "reserved_ids": RESERVED_IDS}
-    shown = md.markdown_to_html(text, heading_ids=True, fence_renderers=fence_renderers, **options)
+    shown = md.markdown_to_html(text, heading_ids=True, fence_renderers=fence_renderers, definition_lists=True, **options)
     toc = md.table_of_contents(text, **options)
     if not toc:
         return shown
@@ -546,7 +547,7 @@ def render_fragment(source: str, *, build_time: dict | None = None, raw_html: bo
         renderers = {language: record(language, render) for language, render in renderers.items()}
     if with_toc:
         return document_html(source, renderers)
-    return md.markdown_to_html(source, raw_html=raw_html, fence_renderers=renderers)
+    return md.markdown_to_html(source, raw_html=raw_html, fence_renderers=renderers, definition_lists=True)
 
 
 def panel(ui):
