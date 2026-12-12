@@ -49,7 +49,7 @@ wheels = [
 [[package]]
 name = "browsertestkit"
 version = "0.1.0"
-source = { git = "https://github.com/myon-bioinformatics/BrowserTestKit?branch=main#7e48901cce0af2fcd24d7aaec2b2829d3178a45a" }
+source = { git = "https://github.com/myon-bioinformatics/BrowserTestKit?branch=main#0e050863126572224ac9ef4ad24cd3e76a226817" }
 
 [[package]]
 name = "certifi"
@@ -633,7 +633,7 @@ wheels = [
 [[package]]
 name = "pysaiyanweboo"
 version = "0.1.0"
-source = { git = "https://github.com/myon-bioinformatics/PySaiyanWeBoo?branch=main#38c5b458f729f58cc76b18e884e4e42cc78a57dc" }
+source = { git = "https://github.com/myon-bioinformatics/PySaiyanWeBoo?branch=main#6d860d018238d8e6c123602dba32c409bb8b95e5" }
 
 [[package]]
 name = "pytest"

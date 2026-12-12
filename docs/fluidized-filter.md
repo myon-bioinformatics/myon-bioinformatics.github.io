@@ -48,3 +48,31 @@ FFSSの[簡易モデル](https://github.com/myon-bioinformatics/FluidFullSpeedSi
 ```mathml
 <math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><mrow><msub><mtext>NH</mtext><mn>3</mn></msub><mo>→</mo><msubsup><mtext>NO</mtext><mn>2</mn><mo>-</mo></msubsup><mo>→</mo><msubsup><mtext>NO</mtext><mn>3</mn><mo>-</mo></msubsup></mrow></math>
 ```
+
+## パラメータと運転状態
+
+```pswb-blocks
+[
+  {
+    "type": "params",
+    "id": "filter-params",
+    "title": "ろ材パラメータ",
+    "choices": [
+      {"label": "流動性ろ材 (エア循環)", "value": "fluidized", "selected": true},
+      {"label": "ロールろ材 (固定式)", "value": "roll"}
+    ],
+    "buttons": [{"id": "clean", "label": "🧽 週1掃除 (リセット)"}],
+    "controls": [
+      {"id": "air", "label": "エアレーション流量", "unit": "[L/min]", "min": 0, "max": 20, "step": 1, "value": 12},
+      {"id": "load", "label": "フン・給餌負荷", "unit": "[g/日]", "min": 2, "max": 20, "step": 1, "value": 10}
+    ],
+    "metrics": [
+      {"id": "trapped", "label": "蓄積ゴミ", "value": "0.0 g"},
+      {"id": "clog", "label": "目詰まり率", "value": "0%"},
+      {"id": "eff", "label": "硝化効率", "value": "74%"},
+      {"id": "quality", "label": "水質状態", "value": "良好"}
+    ],
+    "note": "エアレーション循環によりゴミを溜め込まず、目詰まりを防ぎます。"
+  }
+]
+```

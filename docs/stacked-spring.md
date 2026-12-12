@@ -44,18 +44,26 @@
 <math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><mrow><mi>N</mi><mo>=</mo><mo>-</mo><mfrac><mn>1</mn><mn>2</mn></mfrac><mi>k</mi><mi>x</mi><mo>≥</mo><mn>0</mn><mo>;</mo><msub><mi>v</mi><mtext>sep</mtext></msub><mo>=</mo><mi>π</mi><mi>g</mi><msqrt><mfrac><mi>m</mi><mi>k</mi></mfrac></msqrt></mrow></math>
 ```
 
-## 代表値（m = 1.0 kg, k = 40 N/m）
+## パラメータと代表値（m = 1.0 kg, k = 40 N/m）
 
 ```pswb-blocks
 [
   {
-    "type": "stats",
-    "items": [
-      ["分離位置", "x = 0", "ばねの自然長"],
-      ["単振動周期 T", "0.99 s", "2π√(m/k)"],
-      ["分離初速 v_sep", "4.87 m/s", "gT / 2"],
-      ["必要縮み量 d", "1.68 m", "自然長からの初期縮み"]
-    ]
+    "type": "params",
+    "id": "spring-params",
+    "title": "重ねた 2 物体の条件",
+    "buttons": [{"id": "replay", "label": "▶ 再生", "primary": true}],
+    "controls": [
+      {"id": "k", "label": "ばね定数 k", "unit": "[N/m]", "min": 20, "max": 100, "step": 5, "value": 40},
+      {"id": "m", "label": "質量 m (各)", "unit": "[kg]", "min": 0.5, "max": 2.5, "step": 0.1, "value": 1.0}
+    ],
+    "metrics": [
+      {"id": "sep", "label": "分離位置", "value": "x = 0 (自然長)"},
+      {"id": "period", "label": "単振動周期 T", "value": "0.99 s"},
+      {"id": "vsep", "label": "分離初速 v_sep", "value": "4.87 m/s"},
+      {"id": "comp", "label": "必要縮み量 d", "value": "1.68 m"}
+    ],
+    "note": "自然長 x = 0 で垂直抗力 N = 0 となり分離し、1 周期後に等質量弾性衝突で速度が入れ替わります。"
   }
 ]
 ```
