@@ -1099,12 +1099,22 @@ def test_a_topic_tag_on_a_card_filters_projects(filters):
     assert sorted(titles.all_text_contents()) == expected
 
 
-def test_copy_url_copies_and_says_so(filters):
+def test_copy_url_is_a_row_of_the_side_clipboard(filters):
+    """📋 Each card's repository URL is copied from the side's clipboard, not from a button on the card; 🕘 keeps it."""
     filters.context.grant_permissions(["clipboard-read", "clipboard-write"])
     button = filters.locator("#projects-render-root .project-copy").first
-    button.click()
-    expect(button).to_have_text("Copied!")
-    expect(button).to_have_class(re.compile("copied"))
+    expect(button).to_be_hidden()
+    name, url = button.get_attribute("data-chrome-copy"), button.get_attribute("data-copy")
+    menu = '.ui-chrome [data-menu="clip"]'
+    filters.locator(menu + " > summary").click()
+    rows = filters.locator(menu + " [data-chrome-copy-row]")
+    expect(rows).to_have_count(filters.locator("#projects-render-root .project-copy").count())
+    row = rows.filter(has_text=re.compile("^📋 " + re.escape(name) + "$"))
+    row.click()
+    expect(filters.locator(menu + " [data-clip-held] a").first).to_have_attribute("title", url)
+    assert filters.evaluate("navigator.clipboard.readText()") == url
+    filters.locator("#project-search-input").fill(name)                  # a search draws the cards again: still no button on them
+    expect(filters.locator("#projects-render-root .project-copy").first).to_be_hidden()
 
 
 def test_combined_search_and_topic_persist_through_every_display_mode(filters):
@@ -1509,13 +1519,13 @@ def test_cards_and_controls_use_the_pinned_shared_ui(page):
     assert sheets.evaluate("link => !!link.sheet") is True
     expect(page.locator("body")).to_have_attribute("data-ui-theme", "modern")
     page.evaluate("document.body.style.setProperty('--ui-border', 'rgb(1, 2, 3)')")
-    for selector in (CARDS, "#project-search-input", "#projects-render-root .project-copy"):
+    for selector in (CARDS, "#project-search-input", "#projects-render-root .project-pages"):
         expect(page.locator(selector).first).to_have_css("border-top-color", "rgb(1, 2, 3)")
     for mode in ("github-like", "xml-like", "json", "markdown", "modern"):
         choose(page, MODE, mode)
         expect(page.locator("body")).to_have_attribute("data-ui-theme", mode if mode in ("modern", "github-like") else "plain")
     page.set_viewport_size({"width": 390, "height": 844})
-    for selector in ("#project-search-input", "#projects-render-root .project-copy"):
+    for selector in ("#project-search-input", "#projects-render-root .project-pages"):
         assert page.locator(selector).first.bounding_box()["height"] >= 44, selector
 
 

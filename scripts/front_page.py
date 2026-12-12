@@ -375,7 +375,8 @@ def projects_html(projects: list[dict], notation: str) -> str:
         + (f'<a class="ui-button project-pages" href="{_a(p["pages"])}" aria-label="Open the GitHub Pages of {_a(p["name"])}">🌐 Pages</a>' if p.get('pages') else '')
         + '<img decoding="async" loading="lazy" alt="GitHub stars" '
           f'src="https://img.shields.io/github/stars/myon-bioinformatics/{_a(quote(p["name"], safe=""))}?style=social">'
-          f'<button type="button" class="ui-button project-copy" data-copy="{_a(p["url"])}" aria-label="Copy repository URL for {_a(p["name"])}">Copy URL</button></div>'
+          f'<button type="button" class="ui-button project-copy" data-copy="{_a(p["url"])}" data-chrome-copy="{_a(p["name"])}" '
+          f'aria-label="Copy repository URL for {_a(p["name"])}">Copy URL</button></div>'
     ), 'article', 'ui-card') for p in projects)
     return '<div class="empty-projects-msg" data-empty>No projects match your filter.</div>' + cards
 
@@ -1215,8 +1216,8 @@ body[data-view-mode="modern"] #projects .section-sub { color: var(--terminal-mut
 .guide-demo-image { display: block; margin: .5rem 0; }
 .guide-demo-image img { display: block; max-width: 100%; height: auto; border-radius: 8px; }
 .project-card-actions { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: .5rem; margin-top: .75rem; }
-.project-copy { cursor: pointer; font-size: .8rem; }
-.project-copy.copied { background: var(--ui-accent); color: var(--ui-bg); }
+/* 📋 Each card's repository URL is a row of the side's clipboard (data-chrome-copy); the card keeps the button for the row to press. */
+.project-copy { display: none; }
 #projects-render-root { overflow-wrap: anywhere; }
 .project-topic-controls summary { cursor: pointer; margin: .75rem 0; }
 .project-topic-controls .project-tags-filter { max-height: 12rem; overflow-y: auto; padding: .25rem; }
@@ -1468,16 +1469,9 @@ function setTagFilter(tag) {
   renderPortfolio();
 }
 
-async function copyUrl(button) {
-  const url = button.dataset.copy;
+async function copyUrl(button) {                                            // 📋 the side's row presses it; 🕘 keeps the URL
   try {
-    await copyText(url);
-    button.textContent = 'Copied!';
-    button.classList.add('copied');
-    setTimeout(() => {
-      button.textContent = 'Copy URL';
-      button.classList.remove('copied');
-    }, 1500);
+    await copyText(button.dataset.copy);
   } catch (err) {
     console.error('Copy failed:', err);
   }
