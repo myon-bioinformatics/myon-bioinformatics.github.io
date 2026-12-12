@@ -101,8 +101,13 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
     # the registered grammars, not just the languages in the sample document.
     module_root = ROOT / '.test-deps/makimono/modules'
     languages = ['latex', *json.loads((module_root / 'shiki.build.json').read_text(encoding='utf-8'))['languages']] if summoned else []
+    presets = {path: (ROOT / path).read_text(encoding="utf-8")
+               for path, _ in _front()._rich_markdown().PRESETS if (ROOT / path).is_file()}
+    assert len(presets) >= 2 and presets['docs/rich-markdown.md'] == source
+    assert 'id="rich-markdown-preset"' in panel
     assert config == {'pyodide': CHAT.RUNTIME['pyodide'], 'sources': 'rich-markdown/python.json',
-                      'saves': ['markdown', 'docx', 'pptx', 'xlsx', 'txt', 'csv', 'json'], 'languages': languages}
+                      'saves': ['markdown', 'docx', 'pptx', 'xlsx', 'txt', 'csv', 'json'], 'languages': languages,
+                      'presets': presets}
     assert 'id="rich-markdown-workspace"' in panel and 'id="rich-markdown-conversion"' in panel
     rich = _front()._rich_markdown()
     declared = re.findall(r'id="rich-markdown-(file(?:-data|-code)?)"[^>]*accept="([^"]+)"', panel)
