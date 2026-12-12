@@ -280,6 +280,9 @@ samples = [
     { name = "playwright" },
     { name = "pysaiyanweboo" },
 ]
+smoke = [
+    { name = "pytest" },
+]
 test = [
     { name = "ascii-artist-dev" },
     { name = "cli-args-dev" },
@@ -349,6 +352,7 @@ samples = [
     { name = "playwright", specifier = ">=1.64.0" },
     { name = "pysaiyanweboo", git = "https://github.com/myon-bioinformatics/PySaiyanWeBoo?branch=main" },
 ]
+smoke = [{ name = "pytest", specifier = ">=9.1.1" }]
 test = [
     { name = "ascii-artist-dev", git = "https://github.com/myon-bioinformatics/ascii_artist?branch=main" },
     { name = "cli-args-dev", git = "https://github.com/myon-bioinformatics/cli_args?branch=main" },

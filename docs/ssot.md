@@ -89,3 +89,42 @@ central templates / reusable workflows
 ```
 
 The goal is one authoritative owner for each fact, with many presentation layers.
+
+## Editing policy: Markdown + TOON, and JSONL consolidation
+
+Routine content updates should not require touching Python or scattered JSON.
+Prose is Markdown, structure (diagrams, tables, math) is TOON inside the
+Markdown (see [docs/rich-markdown.md](rich-markdown.md); TOON is vendored at
+`vendor/toon_format`), and record collections are consolidated JSONL — one
+file per domain, one record per line, instead of many small JSON files.
+For example, virtual-world JSON belongs in the virtual-world section of a
+consolidated world JSONL, not in per-feature JSON files. Reorganisation
+happens together with the format shift, not as a separate cleanup.
+
+Inventory at main `94ba313` (2026-12-12): 16 JSON files outside `vendor/`,
+1 JSONL (`docs/guide-demos.jsonl`).
+
+| Category | Files | Direction |
+| --- | --- | --- |
+| Hand-edited canonical | `profile.json`, `projects.json`, `services.json`, `project-ironmate.json` | Markdown + TOON / JSONL, in the order below |
+| Guide data | `docs/world-guide.json` (6,511 lines), `docs/osaka-guide.json` (2,869) | The paired `.md` becomes canonical; JSON becomes generated, or records move to the domain JSONL |
+| Evidence | `docs/evidence/browser.json`, `docs/evidence/maps-plan.json` | Stay as observed evidence; do not hand-edit |
+| Generated / lock | `api/repos.json`, `pswb-assets.lock.json`, `vendor.lock.json`, `package-lock.json` | Stay generated; never hand-edit |
+| Config / fixtures | `package.json`, `assets/brand/portfolio-brand-manifest.json`, `scripts/london-dragon.json`, `tests/fixtures/html-import/cases.json` | Stay; not content |
+| Python-embedded prose | `scripts/front_page.py`, `scripts/world*.py`, `scripts/chat.py` | Move prose to Markdown manuscripts the code reads |
+
+Migration order:
+
+1. `projects.json` curation (`desc` / `topics`) to a Markdown manuscript with
+   a TOON table — the most frequently edited content.
+2. `profile.json` prose to `docs/intro*.md`; JSON keeps facts only, then the
+   remaining records join the profile JSONL.
+3. World / Osaka guide JSON: the existing `.md` becomes canonical and the
+   JSON is generated from it, or its records move into the consolidated
+   virtual-world JSONL section.
+4. `services.json` and `project-ironmate.json` to TOON tables / JSONL records.
+5. Python-embedded prose to Markdown manuscripts, starting with
+   `scripts/front_page.py`.
+
+Until a step lands, the current canonical source above stays authoritative;
+consumers must not read both the old and new forms.
