@@ -18,6 +18,20 @@ from types import SimpleNamespace
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = "docs/rich-markdown.md"
+PRESETS = (
+    ("docs/rich-markdown.md", "📝 リッチMarkdown ガイド"),
+    ("docs/tools-rich-markdown.md", "🧰 ポートフォリオ ツールズ一覧"),
+    ("docs/fluidized-filter.md", "🐟 流動性ろ材 vs ロールろ材"),
+    ("docs/stacked-spring.md", "🌀 重ねた 2 物体の分離と再衝突"),
+    ("docs/bottleneck-queue.md", "🚧 ボトルネック通過と滞留の保存則"),
+    ("docs/semicircular-rail.md", "🎢 半円レールの水平投射・飛距離比"),
+    ("docs/heat-pump.md", "❄️ エアコンのヒートポンプ"),
+    ("docs/nephron-filtration.md", "💧 腎臓のろ過と再吸収"),
+    ("docs/daniell-cell.md", "🔋 ダニエル電池と素焼き板"),
+    ("docs/ac-transmission.md", "⚡ 高電圧送電と電力損失"),
+    ("docs/inverted-pendulum.md", "📏 倒立振子の安定化"),
+    ("docs/pendulum-wall.md", "📐 振子と壁の接触"),
+)
 ROOM = "tools/rich-markdown/python.json"     # 🐍 what the page's room loads: this file, its renderers and Ironmate's writer
 INPUT_FORMATS = {
     "file": ("📝 文書", {
@@ -183,6 +197,20 @@ box.addEventListener('input', () => {
     catch (error) { report(failure(error)); }
   }, 400);
 });
+const presetSelect = at('preset');
+if (presetSelect && config.presets) {
+  presetSelect.addEventListener('change', async () => {
+    const next = config.presets[presetSelect.value];
+    if (typeof next !== 'string') return;
+    const report = action(), progress = text => report(text, false);
+    try {
+      clearTimeout(later);
+      box.value = next;
+      await show(progress);
+      report('');
+    } catch (error) { report(failure(error)); }
+  });
+}
 for (const input of document.querySelectorAll('#rich-markdown-panel input[type=file][data-chrome-io]'))
 input.addEventListener('change', async event => {          // 📂 all declared groups use the same converters
   const file = event.target.files[0]; event.target.value = '';
@@ -252,7 +280,7 @@ def _drawn():
 # inspect or rewrite rendered headings.
 RESERVED_IDS = frozenset({
     "tools-chrome", "tools-chat-sheet", "tools-chat-sheet-title", "tools-chat", "tools-chat-log", "tools-chat-input", "home",
-    "rich-markdown", "rich-markdown-panel", "rich-markdown-workspace", "rich-markdown-source", "rich-markdown-file",
+    "rich-markdown", "rich-markdown-panel", "rich-markdown-workspace", "rich-markdown-preset", "rich-markdown-source", "rich-markdown-file",
     "rich-markdown-file-data", "rich-markdown-file-code", "rich-markdown-preview", "rich-markdown-status",
     "rich-markdown-document", "rich-markdown-live", "rich-markdown-conversion", "rich-markdown-html-source",
     "rich-markdown-html-convert", "rich-markdown-config",
@@ -525,13 +553,22 @@ def panel(ui):
         label = html.escape(f'{name}（{"/".join(formats)}）', quote=True)
         inputs.append(f'<input class="ui-input" type="file" id="rich-markdown-{key}" data-chrome-io="{label}" '
                       f'aria-label="{label}" accept="{",".join(formats)}">')
+    presets_map = {path: (ROOT / path).read_text(encoding="utf-8")
+                   for path, _ in PRESETS if (ROOT / path).is_file()}
+    preset_options = "".join(
+        f'<option value="{html.escape(path, quote=True)}"{" selected" if path == SOURCE else ""}>{html.escape(label)}</option>'
+        for path, label in PRESETS if path in presets_map
+    )
     config = json.dumps({"pyodide": _module("rich_markdown_chat", ROOT / "scripts/chat.py").RUNTIME["pyodide"],
                          "sources": "rich-markdown/python.json", "saves": list(saves),
-                         "languages": list(build_time)}).replace("<", "\\u003c")
+                         "languages": list(build_time),
+                         "presets": presets_map}).replace("<", "\\u003c")
     body = (
         '<main id="rich-markdown-panel">'
         '<div id="rich-markdown-workspace">'
         '<details open><summary>✍️ Markdown 原稿（📂 入力・💾 出力）</summary>'
+        '<label for="rich-markdown-preset">📚 ツール・解説ドキュメント</label>'
+        f'<select class="ui-input" id="rich-markdown-preset" aria-label="ツール・解説ドキュメント">{preset_options}</select>'
         '<textarea id="rich-markdown-source" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="Markdown 原稿" data-chrome-copy="Markdown 原稿" placeholder="# 見出し&#10;ここに Markdown を書く、または 📂 で読み込み">' + html.escape(source) + '</textarea>'
         + "".join(inputs)
         + '</details><div id="rich-markdown-preview"><p id="rich-markdown-status" role="status" aria-live="polite"></p>'
