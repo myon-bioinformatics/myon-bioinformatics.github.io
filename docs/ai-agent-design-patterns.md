@@ -94,7 +94,7 @@
   "args": {
     "nodes": ["plan", "step", "check", "next", "model"],
     "edges": [["plan", "step"], ["step", "check"], ["check", "next"], ["check", "model"], ["model", "step"]],
-    "positions": {"plan": [0, 1], "step": [1.5, 1], "check": [3, 1], "next": [4.5, 1], "model": [3, 0]},
+    "positions": {"plan": [0, 1], "step": [1.5, 1], "check": [3, 1], "next": [4.5, 1], "model": [3, 2]},
     "node_labels": {"plan": "計画", "step": "実行", "check": "確認", "next": "次へ", "model": "モデル"},
     "edge_labels": ["1回だけ", "安い確認", "通過", "想定外", "再実行"],
     "directed": true,
@@ -120,4 +120,4 @@
 
 ## 確認していないこと
 
-HarnessMM の説明は依頼内容に沿った要約で、実装は未検証です。
+HarnessMM の説明は、このパターンについての説明を要約したものです。公開された出典は確認できておらず、実装も確認していません。
