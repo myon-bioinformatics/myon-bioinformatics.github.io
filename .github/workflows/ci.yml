@@ -158,7 +158,7 @@ jobs:
           sparse-checkout: |
             tools/fleet_records.py
             vendor/onto_ontology.py
-            vendor/onto_knowledgegraph.py
+            vendor/onto_graph_algorithms.py
             vendor.lock.json
             vendor/ONTO-LICENSE
           sparse-checkout-cone-mode: false
