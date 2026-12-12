@@ -75,3 +75,26 @@ def test_measured_layout_boxes_are_on_the_8px_grid():
     ):
         assert re.search(pattern, world), pattern
 
+
+def test_simulators_use_output_and_8px_grid_and_molecule_has_datalist():
+    for name in ("ffss_domains.py", "organ_simulator.py"):
+        src = (ROOT / "tools" / name).read_text(encoding="utf-8")
+        assert "<output " in src
+        for prop in ("gap", "padding", "min-height"):
+            for m in re.finditer(rf"{prop}:(\d+)px", src):
+                assert int(m.group(1)) % 8 == 0, (name, m.group(0))
+        canvas = re.search(r'<canvas [^>]*width="(\d+)" height="(\d+)"', src)
+        assert canvas and int(canvas.group(1)) % 8 == 0 and int(canvas.group(2)) % 8 == 0
+    pages = (ROOT / "scripts" / "project_pages.py").read_text(encoding="utf-8")
+    assert 'list="molecule-id-presets"' in pages and '<datalist id="molecule-id-presets">' in pages
+    assert 'translate="no"' in pages and '<abbr title="Terse RDF Triple Language">TTL</abbr>' in pages
+    assert '<abbr title="JUnit 形式のテスト結果 XML">JUnit XML</abbr>' in pages
+    studio = (ROOT / "scripts" / "publish_composition.py").read_text(encoding="utf-8")
+    for list_id in ("song-bpm-presets", "song-order-presets"):
+        assert f'list="{list_id}"' in studio and f'<datalist id="{list_id}">' in studio
+    assert 'translate="no"' in studio and '<abbr ' in studio and "ERB" in studio and "dBFS" in studio
+    assert 'popovertarget="song-syntax-help"' in studio and 'id="song-syntax-help" popover' in studio
+    rich = (ROOT / "tools" / "rich_markdown.py").read_text(encoding="utf-8")
+    assert '<abbr title="Comma-Separated Values">CSV</abbr>' in rich
+    listen = (ROOT / "scripts" / "listen_lab.py").read_text(encoding="utf-8")
+    assert '<abbr title="Low-Pass Filter（低域通過フィルタ）">LPF</abbr>' in listen

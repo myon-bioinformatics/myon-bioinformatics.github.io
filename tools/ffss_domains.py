@@ -2,20 +2,20 @@
 from __future__ import annotations
 
 CSS = """
-.ffss-dom-wrap{max-width:54rem;margin:auto;display:grid;gap:12px}
-.ffss-dom-tabs{display:flex;flex-wrap:wrap;gap:6px}
-.ffss-dom-tab{flex:1 1 150px;min-height:44px}
+.ffss-dom-wrap{max-width:54rem;margin:auto;display:grid;gap:16px}
+.ffss-dom-tabs{display:flex;flex-wrap:wrap;gap:8px}
+.ffss-dom-tab{flex:1 1 144px;min-height:48px}
 .ffss-dom-tab[aria-pressed=true]{background:var(--ui-accent);color:#fff;border-color:var(--ui-accent)}
-.ffss-dom-grid{display:grid;grid-template-columns:1.15fr 1fr;gap:12px;align-items:start}
+.ffss-dom-grid{display:grid;grid-template-columns:1.15fr 1fr;gap:16px;align-items:start}
 @media(max-width:720px){.ffss-dom-grid{grid-template-columns:1fr}}
 #ffss-dom-view{width:100%;height:auto;display:block;background:var(--ui-panel);border:1px solid var(--ui-border);border-radius:var(--ui-radius)}
-.ffss-dom-card{background:var(--ui-panel);border:1px solid var(--ui-border);border-radius:var(--ui-radius);padding:12px;display:grid;gap:10px}
-.ffss-dom-row{display:grid;gap:4px}
+.ffss-dom-card{background:var(--ui-panel);border:1px solid var(--ui-border);border-radius:var(--ui-radius);padding:16px;display:grid;gap:8px}
+.ffss-dom-row{display:grid;gap:8px}
 .ffss-dom-head{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
 .ffss-dom-head label{color:var(--ui-muted)}
-.ffss-dom-head strong{font-variant-numeric:tabular-nums;white-space:nowrap}
-.ffss-dom-row input[type=range]{width:100%;min-height:44px;accent-color:var(--ui-accent)}
-.ffss-dom-kv{display:grid;grid-template-columns:1fr auto;gap:4px 8px;font-variant-numeric:tabular-nums}
+.ffss-dom-head output{font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.ffss-dom-row input[type=range]{width:100%;min-height:48px;accent-color:var(--ui-accent)}
+.ffss-dom-kv{display:grid;grid-template-columns:1fr auto;gap:8px;font-variant-numeric:tabular-nums}
 .ffss-dom-kv span{color:var(--ui-muted)}
 """
 
@@ -140,11 +140,11 @@ def panel(ui) -> dict[str, str]:
         '<button type="button" class="ui-button ffss-dom-tab" data-dom="network" aria-pressed="false">📦 通信キュー</button>'
         '<button type="button" class="ui-button ffss-dom-tab" data-dom="supply" aria-pressed="false">🏬 在庫フロー</button>'
         '</div><div class="ffss-dom-grid">'
-        '<canvas id="ffss-dom-view" width="540" height="320"></canvas>'
+        '<canvas id="ffss-dom-view" width="544" height="320"></canvas>'
         '<section class="ffss-dom-card">'
-        '<div class="ffss-dom-row"><div class="ffss-dom-head"><label for="ffss-dom-in"><span id="ffss-dom-lin">流入量</span></label><strong id="ffss-dom-vin">-</strong></div>'
+        '<div class="ffss-dom-row"><div class="ffss-dom-head"><label for="ffss-dom-in"><span id="ffss-dom-lin">流入量</span></label><output id="ffss-dom-vin" for="ffss-dom-in">-</output></div>'
         '<input id="ffss-dom-in" type="range" min="1" max="10" step="1" value="6"></div>'
-        '<div class="ffss-dom-row"><div class="ffss-dom-head"><label for="ffss-dom-cap"><span id="ffss-dom-lcap">出口能力</span></label><strong id="ffss-dom-vcap">-</strong></div>'
+        '<div class="ffss-dom-row"><div class="ffss-dom-head"><label for="ffss-dom-cap"><span id="ffss-dom-lcap">出口能力</span></label><output id="ffss-dom-vcap" for="ffss-dom-cap">-</output></div>'
         '<input id="ffss-dom-cap" type="range" min="1" max="10" step="1" value="4"></div>'
         '<dl class="ffss-dom-kv" id="ffss-dom-metrics"></dl>'
         '<p class="ui-muted" id="ffss-dom-note"></p>'

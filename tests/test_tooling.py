@@ -383,7 +383,8 @@ def test_molecule_way_in_and_out_are_header_rows():
     page = ''.join(assets.molecule_panel(ui).values())
     assert 'id="molecule-file" data-chrome-io="⚛️ 分子構造" hidden accept="' in page
     assert 'id="molecule-png" data-chrome-io="📷 PNG">📷 PNG' in page
-    assert 'id="molecule-fetch">⬇️ RCSB' in page                         # 🔎 a fetch by ID stays in the bar: it is not a file
+    assert ('id="molecule-fetch">⬇️ <abbr title="Research Collaboratory for Structural Bioinformatics">'
+            'RCSB</abbr></button>') in page                         # 🔎 a fetch by ID stays in the bar: it is not a file
 
 
 def test_molecule_measure_runs_the_shipped_bundle_as_the_page_does(tmp_path):

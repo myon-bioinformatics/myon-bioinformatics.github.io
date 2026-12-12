@@ -22,8 +22,10 @@ EDITOR_HTML = """<section id="composition" class="ui-panel" data-music-editor da
     <label>キー <select class="ui-input" id="song-key" data-ui-draft="portfolio-song-key">""" + "".join(   # ⭕ the circle of fifths: each key beside its neighbours, the relative minors after
         f'<optgroup label="{label}">' + "".join(f"<option>{name}</option>" for name in names.split()) + "</optgroup>" for label, names in (
             ("長調（五度圏の順）", "C G D A E B G♭ D♭ A♭ E♭ B♭ F"), ("短調（平行調）", "Am Em Bm F♯m C♯m G♯m E♭m B♭m Fm Cm Gm Dm"))) + """</select></label>
-    <label><abbr title="beats per minute（1分あたりの拍数）">BPM</abbr> <input class="ui-input" type="number" id="song-bpm" inputmode="numeric" autocomplete="off" data-ui-draft="portfolio-song-bpm" value="120" placeholder="例：120" min="30" max="300" required></label>
-    <label>曲順 <input class="ui-input" id="song-order" autocomplete="off" autocapitalize="off" data-ui-draft="portfolio-song-order" value="Aメロ サビ サビ" placeholder="例：Aメロ サビ サビ"></label>
+    <label><abbr title="beats per minute（1分あたりの拍数）">BPM</abbr> <input class="ui-input" type="number" id="song-bpm" list="song-bpm-presets" inputmode="numeric" autocomplete="off" data-ui-draft="portfolio-song-bpm" value="120" placeholder="例：120" min="30" max="300" required></label>
+    <datalist id="song-bpm-presets"><option value="60"><option value="80"><option value="100"><option value="120"><option value="140"><option value="160"></datalist>
+    <label>曲順 <input class="ui-input" id="song-order" list="song-order-presets" autocomplete="off" autocapitalize="off" data-ui-draft="portfolio-song-order" value="Aメロ サビ サビ" placeholder="例：Aメロ サビ サビ"></label>
+    <datalist id="song-order-presets"><option value="Aメロ サビ サビ"><option value="Aメロ Bメロ サビ"><option value="イントロ Aメロ サビ アウトロ"></datalist>
   </div>
 """ + "".join(f"""  <fieldset class="ui-field" data-song-track="{name}">
     <legend>{name}</legend>
@@ -37,9 +39,9 @@ EDITOR_HTML = """<section id="composition" class="ui-panel" data-music-editor da
   </fieldset>
 """ for index, (name, voice, chords, loop, text) in enumerate(TRACKS)) + """  <div id="song-keys" role="group" aria-label="🎹 鍵盤（鳴らして、押した音を最後に触れたトラックの終わりに足す）">
     <div class="listen-piano">""" + "".join(
-    f'<button class="{"listen-piano-black" if "♭" in name else "listen-piano-white"}" type="button" data-note="{name}">{name}</button>' for name in OCTAVE) + """</div>
+    f'<button class="{"listen-piano-black" if "♭" in name else "listen-piano-white"}" type="button" translate="no" data-note="{name}">{name}</button>' for name in OCTAVE) + """</div>
     <div class="ui-studio-row">""" + "".join(
-    f'<button class="ui-button" type="button" data-token="{name}">{name}</button>' for name in ("I", "II", "iii", "IV", "V", "vi", "vii", "null")) + """<button class="ui-button" type="button" aria-label="⌫ 最後の音を消す">⌫</button></div>
+    f'<button class="ui-button" type="button" translate="no" data-token="{name}">{name}</button>' for name in ("I", "II", "iii", "IV", "V", "vi", "vii", "null")) + """<button class="ui-button" type="button" aria-label="⌫ 最後の音を消す">⌫</button></div>
   </div>
   <div class="ui-studio-row">
     <label>オクターブ <select class="ui-input" id="song-octave" data-ui-draft="portfolio-song-octave">""" + "".join(f"<option{' selected' if octave == 4 else ''}>{octave}</option>" for octave in range(1, 7)) + """</select></label>
@@ -50,7 +52,13 @@ EDITOR_HTML = """<section id="composition" class="ui-panel" data-music-editor da
     <label title="PCキーボード（既定 A〜J・Z/X）で鍵盤を弾く"><input type="checkbox" id="song-pc-keys"> ⌨️ PC鍵盤</label>
     <small class="ui-muted"><kbd>A</kbd>〜<kbd>J</kbd>・<kbd>Z</kbd>/<kbd>X</kbd></small>
     <button class="ui-button" type="button" id="song-pc-bind" aria-pressed="false" title="任意のPCキーを鍵盤に割り当てる">🎛 キー割当</button>
+    <button class="ui-button" type="button" popovertarget="song-syntax-help" title="トラック記法の説明を開く">❓ 記法</button>
     <a href="https://github.com/myon-bioinformatics/MAKIMONO/blob/main/docs/browser-modules.md" title="🎼 録音: nbrosowsky/tonejs-instruments（CC BY 3.0）・sonic-pi-net/sonic-pi（CC0）・karolpiczak/ESC-50 の ESC-10（CC BY 3.0）">©</a>
+  </div>
+  <div id="song-syntax-help" popover class="ui-panel">
+    <h3>✍️ トラック記法</h3>
+    <p>音名（<code translate="no">C4 E4 G4</code>）・度数（<code translate="no">I V vi IV</code>）・休符（<code translate="no">null</code>）を空白区切りで書きます。</p>
+    <p>長さは音符（🎶 全〜♬ 16分）、繰り返しは <code translate="no">(C4 E4)*2</code>、パート分けは <code translate="no">サビ = ...</code> です。</p>
   </div>
   <div id="song-audio" class="ui-studio-row" hidden>
     <button class="ui-button" id="song-play" disabled>▶ 再生</button>
@@ -67,8 +75,8 @@ EDITOR_HTML = """<section id="composition" class="ui-panel" data-music-editor da
   <label class="ui-field"><span data-texts='{"ja":"歌詞メモ","en":"Lyrics notes"}'>歌詞メモ</span><textarea class="ui-input" id="song-lyrics" autocomplete="off" autocapitalize="sentences" data-ui-draft="portfolio-song-lyrics" rows="4" placeholder="歌詞をメモ（任意・再生には使いません）" aria-describedby="song-lyrics-note"></textarea></label>
   <p class="ui-muted" id="song-lyrics-note" data-texts='{"ja":"曲データに保存されます。再生時に歌う機能ではありません。","en":"Saved with the score. These notes are not sung during playback."}'>曲データに保存されます。再生時に歌う機能ではありません。</p>
   <details class="ui-panel listen-cochlea-panel" name="listen-tools" data-cochlea-panel>
-    <summary>👂 聴覚器（蝸牛 ERB モデル）</summary>
-    <p>外耳・中耳の通過特性 → 蝸牛基底膜（16 ERB 帯域: 100–3800 Hz）→ 有毛細胞整流・対数圧縮による発火分布をリアルタイム表示します。</p>
+    <summary>👂 聴覚器（蝸牛 <abbr title="Equivalent Rectangular Bandwidth（聴覚フィルタの等価矩形帯域幅）">ERB</abbr> モデル）</summary>
+    <p>外耳・中耳の通過特性 → 蝸牛基底膜（16 <abbr title="Equivalent Rectangular Bandwidth">ERB</abbr> 帯域: 100–3800 Hz）→ 有毛細胞整流・対数圧縮による発火分布をリアルタイム表示します。</p>
     <div class="ui-studio-row">
       <button class="ui-button" type="button" id="song-cochlea-mic" aria-pressed="false">🎙 マイクで聴く</button>
       <button class="ui-button" type="button" id="song-cochlea-python">🐍 Python 蝸牛モデルで解析</button>
@@ -100,7 +108,7 @@ EDITOR_HTML = """<section id="composition" class="ui-panel" data-music-editor da
       <button class="ui-button" type="button" id="song-test-sweep">〰️ スイープ (100–3800 Hz)</button>
       <button class="ui-button" type="button" id="song-test-mic" aria-pressed="false">🎙 マイクレベル確認</button>
     </div>
-    <p class="ui-status" id="song-soundtest-status" role="status">L/R・スイープ出力やマイク入力レベル（dBFS / クリップ）を確認できます。</p>
+    <p class="ui-status" id="song-soundtest-status" role="status">L/R・スイープ出力やマイク入力レベル（<abbr title="decibels relative to full scale（フルスケール基準のデシベル）">dBFS</abbr> / クリップ）を確認できます。</p>
   </details>
 </section>"""
 
