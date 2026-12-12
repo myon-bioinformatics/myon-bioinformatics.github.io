@@ -370,6 +370,13 @@ def test_invalid_main_arguments_do_not_write(flags, monkeypatch):
     assert error.value.code == 2
 
 
+def test_dragon_art_save_is_a_header_row():
+    """🐉 Under the 🧰 header the London dragon's 原画 JSON is a 💾 row (PySaiyanWeBoo's data-chrome-io), not a link of its own."""
+    import pysaiyanweboo as ui
+    page = assets.world_page(ui)
+    assert '<a download="london-dragon.json" href="./worlds/london-dragon.json" data-chrome-io="🐉 原画 JSON">' in page
+
+
 def test_molecule_way_in_and_out_are_header_rows():
     """⚛️ Under the 🧰 header the viewer's file input is a 📂 row and its PNG a 💾 row (PySaiyanWeBoo's data-chrome-io)."""
     import pysaiyanweboo as ui
