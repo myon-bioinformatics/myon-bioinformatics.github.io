@@ -61,6 +61,8 @@ CSS = """
 #rich-markdown-document{overflow-wrap:anywhere}
 #rich-markdown-html-source{display:block;width:100%;min-height:8rem;max-height:32rem;field-sizing:content;overscroll-behavior:contain;resize:vertical;font-family:ui-monospace,monospace;color:inherit;background:transparent;border:1px solid var(--ui-border);border-radius:8px;padding:12px}
 #rich-markdown-document h1,#rich-markdown-document h2,#rich-markdown-document h3{text-wrap:balance}
+#rich-markdown-exchange label{display:block}
+#rich-markdown-exchange textarea{display:block;width:100%;min-height:5rem;resize:vertical}
 #rich-markdown-document h1{font-size:clamp(1.5rem,5vw,2rem)}
 #rich-markdown-document h2{margin-top:2rem}
 #rich-markdown-document table{width:100%;border-collapse:collapse;table-layout:fixed}
@@ -262,6 +264,39 @@ at('html-convert').addEventListener('click', async () => {
     report('HTML → Markdown');
   } catch (error) { report(failure(error)); }
 });
+const texInput = at('exchange-tex'), mathInput = at('exchange-mathml');
+const exchangeStatus = at('exchange-status');
+if (texInput && mathInput) {
+  let exchanging = false;
+  const convert = async forward => {
+    if (exchanging) return;
+    exchanging = true;
+    const input = forward ? texInput : mathInput, output = forward ? mathInput : texInput;
+    const source = input.value, previous = output.value;
+    const english = document.querySelector('[data-ui-chrome]')?.lang === 'en';
+    const report = text => { exchangeStatus.textContent = text; };
+    try {
+      if (!source.trim() || source.length > 16384) throw new Error(english ? 'Enter one equation (up to 16 KiB).' : '16 KiB以内で数式を1つ入力してください。');
+      const encoder = new TextEncoder();
+      if (encoder.encode(source).length > 16384) throw new Error('16 KiB');
+      const xml = forward ? (await import(new URL('rich-markdown/temml-bridge.mjs', location.href).href)).exchange(source) : source;
+      const tex = await python(report, 'exchange_tex', xml);
+      if (input.value !== source || output.value !== previous) {
+        report(english ? 'Input changed. Nothing was replaced.' : '入力が変わったため置き換えていません。');
+        return;
+      }
+      if (tex === null) {
+        report(english ? 'No original LaTeX annotation. Nothing was replaced.' : 'LaTeX原文の注釈がないため、置き換えていません。');
+        return;
+      }
+      output.value = forward ? xml : tex;
+      report(forward ? 'LaTeX → MathML' : (english ? 'Restored supplied LaTeX text.' : '注釈に含まれるLaTeX原文を復元しました。'));
+    } catch (error) { report(failure(error)); }
+    finally { exchanging = false; }
+  };
+  at('exchange-forward').addEventListener('click', () => convert(true));
+  at('exchange-reverse').addEventListener('click', () => convert(false));
+}
 document.addEventListener('ui-chrome-action', async event => {  // 💾 the header's rows of this view
   const {key, saved} = event.detail || {};
   if (!cfg.saves.includes(key) || !event.target.contains?.(box)) return;
@@ -305,6 +340,8 @@ RESERVED_IDS = frozenset({
     "rich-markdown-file-data", "rich-markdown-file-code", "rich-markdown-preview", "rich-markdown-status",
     "rich-markdown-document", "rich-markdown-live", "rich-markdown-conversion", "rich-markdown-html-source",
     "rich-markdown-html-convert", "rich-markdown-config",
+    "rich-markdown-exchange", "rich-markdown-exchange-tex", "rich-markdown-exchange-mathml",
+    "rich-markdown-exchange-forward", "rich-markdown-exchange-reverse", "rich-markdown-exchange-status",
 })
 
 
@@ -443,6 +480,13 @@ def opened_text(name, text):
     return md.code_block(text, kind)
 
 
+def exchange_tex(source):
+    """Read the supplied TeX only after Ironmate validates the presentation."""
+    from pswlib.mathml import mathml_exchange
+
+    return mathml_exchange(source)[1]
+
+
 def saved(kind, text, when):
     """Save the original, first table/JSON fence, or Office blocks through their existing owners."""
     import markdown as md
@@ -490,6 +534,8 @@ def _temml_bridge(temml):
         "export const mathml = tex => '<div class=\"ui-math-scroll\" tabindex=\"0\" role=\"group\" aria-label=\"数式\" "
         "style=\"min-width:0;max-width:100%;overflow-x:auto\"><div style=\"min-width:max-content\">' + "
         "temml.renderToString(tex.trim(), {displayMode: true, throwOnError: true, trust: false}) + '</div></div>';"
+        " export const exchange = tex => temml.renderToString(tex, "
+        "{xml: true, annotate: true, throwOnError: true, trust: false});"
     ))
     if not bridge.is_file() or bridge.read_text(encoding="utf-8") != source:
         bridge.write_text(source, encoding="utf-8")
@@ -609,6 +655,16 @@ def panel(ui):
                          "sources": "rich-markdown/python.json", "saves": list(saves),
                          "languages": list(build_time),
                          "presets": presets_map}).replace("<", "\\u003c")
+    equation_exchange = (
+        '<details id="rich-markdown-exchange"><summary>LaTeX ↔ MathML</summary>'
+        '<label for="rich-markdown-exchange-tex">LaTeX</label>'
+        '<textarea class="ui-input" id="rich-markdown-exchange-tex" spellcheck="false" autocomplete="off"></textarea>'
+        '<label for="rich-markdown-exchange-mathml">MathML</label>'
+        '<textarea class="ui-input" id="rich-markdown-exchange-mathml" spellcheck="false" autocomplete="off"></textarea>'
+        + ui.button("LaTeX → MathML", id="rich-markdown-exchange-forward")
+        + ui.button("MathML → LaTeX", id="rich-markdown-exchange-reverse")
+        + '<p role="status" id="rich-markdown-exchange-status"></p></details>'
+    ) if "latex" in build_time else ""
     body = (
         '<main id="rich-markdown-panel">'
         '<div id="rich-markdown-workspace">'
@@ -627,7 +683,7 @@ def panel(ui):
         + ui.button("Markdown に変換して原稿を置換", id="rich-markdown-html-convert")
         + '<p>一般的な見出し・段落・表・リンクを変換します。完全な<abbr title="HyperText Markup Language">HTML</abbr>・<abbr title="Cascading Style Sheets">CSS</abbr>の再現ではありません。'
         '<abbr title="Comma-Separated Values">CSV</abbr>は最初の表、<abbr title="JavaScript Object Notation">JSON</abbr>は最初のJSONコードを出力し、<abbr title="Plain Text">TXT</abbr>は原稿をそのまま保存します。</p></details>'
-        + providers + f'<script type="application/json" id="rich-markdown-config">{config}</script>'
+        + equation_exchange + providers + f'<script type="application/json" id="rich-markdown-config">{config}</script>'
         + ui.chrome_rows_script({"save": [{"label": label, "key": key} for key, label in saves.items()]}) + '</main>'
     )
     page = ui.render_document(title="📝 リッチMarkdown", theme="github-like", trusted_html=body,

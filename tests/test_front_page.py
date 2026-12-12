@@ -2396,6 +2396,37 @@ def test_keyboard_shortcut_reaches_current_content(browser, tmp_path):
 
 
 
+@pytest.mark.parametrize("width", [320, 1280])
+def test_rich_markdown_round_trips_supplied_latex_without_changing_the_manuscript(page, width):
+    page.set_viewport_size({"width": width, "height": 848})
+    page.goto("/tools/#rich-markdown")
+    exchange = page.locator("#rich-markdown-exchange")
+    if not (ROOT / ".test-deps/makimono/modules/temml.mjs").is_file():
+        expect(exchange).to_have_count(0)
+        pytest.skip("the deployment Temml bundle was not staged")
+    page.locator("#rich-markdown-source").fill("# Keep this document")
+    exchange.locator("summary").click()
+    tex, xml = exchange.locator("#rich-markdown-exchange-tex"), exchange.locator("#rich-markdown-exchange-mathml")
+    formula = r"\frac{x_1}{2}"
+    previous_manuscript = page.locator("#rich-markdown-source").input_value()
+    tex.fill(formula)
+    exchange.get_by_role("button", name="LaTeX → MathML", exact=True).click()
+    expect(xml).to_have_value(re.compile(r'<annotation encoding="application/x-tex">'), timeout=60000)
+    annotated = xml.input_value()
+    tex.clear()
+    exchange.get_by_role("button", name="MathML → LaTeX", exact=True).click()
+    expect(tex).to_have_value(formula, timeout=60000)
+    xml.fill('<math><mi>z</mi></math>')
+    exchange.get_by_role("button", name="MathML → LaTeX", exact=True).click()
+    expect(exchange.get_by_role("status")).to_contain_text("注釈がない", timeout=60000)
+    expect(tex).to_have_value(formula)
+    xml.fill(annotated.replace("<mi>x</mi>", '<mi style="color:red">x</mi>'))
+    exchange.get_by_role("button", name="MathML → LaTeX", exact=True).click()
+    expect(exchange.get_by_role("status")).to_contain_text("unsupported nested MathML attributes", timeout=60000)
+    expect(tex).to_have_value(formula)
+    expect(page.locator("#rich-markdown-source")).to_have_value(previous_manuscript)
+
+
 def test_rich_markdown_html_conversion_and_text_file_open(page):
     page.set_viewport_size({"width": 1280, "height": 848})
     remote = "https://example.com/portfolio-csp-probe.png"
