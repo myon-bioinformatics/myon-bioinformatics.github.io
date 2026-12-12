@@ -369,12 +369,12 @@ Object.defineProperty(navigator, 'clipboard', {value: {
     # existing test exercises actual editing and preview.
     edited = source + "\n\n## 追記 <raw>\n"
     box.evaluate("(el, text) => el.value = text", edited)
-    menu = '.ui-chrome [data-menu="save"]'
+    menu = '.ui-chrome [data-menu="clip"]'                                 # 📋 the side clipboard copies the draft as it is now
     page.locator(menu + " > summary").click()
     copy = page.locator(menu + " [data-chrome-copy-row]")
     expect(copy).to_have_text(["📋 Markdown 原稿"])
     copy.click()
-    expect(page.locator(menu + " [data-save-said]")).to_have_text("📋 ✅")
+    expect(page.locator(menu + " [data-clip-said]")).to_have_text("📋 ✅")
     assert page.evaluate("window.richMarkdownCopies") == [edited]
     page.locator(menu + " > summary").click()
     box.evaluate("(el, text) => el.value = text", source)

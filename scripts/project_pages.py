@@ -2348,7 +2348,7 @@ const chrome = document.querySelector("#tools-chrome");
 const header = chrome.querySelector(":scope > .ui-world-tools");
 const rail = chrome.querySelector(":scope > .ui-world-side");
 for (const menu of header.querySelectorAll(':scope > [data-menu="open"], :scope > [data-menu="save"]')) {
-  rail.insertBefore(menu, rail.querySelector(':scope > [data-menu="more"]'));
+  rail.insertBefore(menu, rail.querySelector(':scope > [data-menu="clip"]') || rail.querySelector(':scope > [data-menu="more"]'));   // 📂 💾 📋 ⋯
 }
 """
 
