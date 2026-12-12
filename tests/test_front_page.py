@@ -147,8 +147,11 @@ def test_guide_demo_gallery_switches_all_registered_repositories_and_large_group
 def test_rich_markdown_preserves_source_and_native_figure_size(page, width, theme):
     """The published view renders all providers, preserves native graph text and copies the exact author source."""
     from xml.etree import ElementTree as ET
+    from btklib.platform_adapter import contains_box, horizontal_scroll_checkpoint, layout_checkpoint
 
     source = (ROOT / "docs/rich-markdown.md").read_text(encoding="utf-8")
+    evidence = ROOT / "test-results/rich-markdown"
+    evidence.mkdir(parents=True, exist_ok=True)
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
     # Only the host clipboard is replaced; PSWB's shared header reads the live source.
@@ -173,6 +176,7 @@ Object.defineProperty(navigator, 'clipboard', {value: {
       .every(img => img.complete && img.naturalWidth > 0)""")
     long_label = "申請状態ABC123長い日本語ラベル"
     found_label = False
+    illustrations = {}
     for image in images.all():
         geometry = image.evaluate("img => ({width: img.getBoundingClientRect().width, native: img.naturalWidth})")
         assert geometry["width"] == pytest.approx(geometry["native"], abs=1), geometry
@@ -181,10 +185,42 @@ Object.defineProperty(navigator, 'clipboard', {value: {
             if "".join(node.itertext()) == long_label:
                 found_label = True
                 assert float(node.attrib["font-size"]) >= 12
+        texts = [node for node in svg.iter("{http://www.w3.org/2000/svg}text") if "".join(node.itertext()).strip()]
+        labels = ["".join(node.itertext()) for node in texts]
+        circles = list(svg.iter("{http://www.w3.org/2000/svg}circle"))
+        paths = list(svg.iter("{http://www.w3.org/2000/svg}path"))
+        if "OLNM：共通操作窓口" in labels:
+            name = "hub"
+            assert labels == ["OLNM：共通操作窓口"]  # no center label colliding with the spokes
+            assert len(circles) == 31 and len(paths) == 30
+        elif {"変更前", "変更後"}.issubset(labels):
+            name = "correspondence"
+            assert labels == ["A", "B", "B", "A", "変更前", "変更後"]
+            assert [node.get("fill") for node in circles] == ["#16a34a", "#2563eb", "#2563eb", "#16a34a"]
+            assert [edge.get("stroke") for edge in paths] == ["#16a34a", "#2563eb"]
+            assert all(edge.get("stroke-dasharray") for edge in paths)
+        else:
+            continue
+        assert name not in illustrations
+        assert all(float(node.attrib["font-size"]) >= 12 for node in texts)
+        scroller = image.locator("..")
+        scroller.scroll_into_view_if_needed()
+        scroll = horizontal_scroll_checkpoint(scroller, require_scroll=width == 320)
+        assert scroll["ok"], scroll
+        illustrations[name] = {"image": geometry, "labels": labels, "nodes": len(circles),
+                               "edges": [dict(edge.attrib) for edge in paths], "scroll": scroll}
+        # Capture the actual image inside its existing scroller, including the
+        # center at narrow widths, then restore the observed initial offset.
+        offset = scroller.evaluate("e => e.scrollLeft")
+        scroller.evaluate("e => e.scrollLeft = (e.scrollWidth - e.clientWidth) / 2")
+        scroller.screenshot(path=str(evidence / f"{width}-{theme}-{name}.png"))
+        scroller.evaluate("(e, offset) => e.scrollLeft = offset", offset)
     assert found_label
+    assert set(illustrations) == {"hub", "correspondence"}
+    (evidence / f"{width}-{theme}-graphs.json").write_text(
+        json.dumps(illustrations, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
     # Real composed cards: the math itself stays native and the host owns only layout.
-    from btklib.platform_adapter import contains_box, layout_checkpoint
 
     # Existing BrowserTestKit geometry helpers; overlapping set outlines are intentional.
     relations = article.locator(".ascii-artist-set-relation")
@@ -344,8 +380,6 @@ Object.defineProperty(navigator, 'clipboard', {value: {
     box.evaluate("(el, text) => el.value = text", source)
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
     assert not errors
-    evidence = ROOT / "test-results/rich-markdown"
-    evidence.mkdir(parents=True, exist_ok=True)
     article.screenshot(path=str(evidence / f"{width}-{theme}.png"))
 
 

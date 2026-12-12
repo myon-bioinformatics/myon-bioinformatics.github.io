@@ -120,13 +120,18 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
                             'toon_format/_decoder.py', 'toon_format/_encoder.py', 'toon_format/_errors.py',
                             'toon_format/_text.py', 'vendor/tools/stdlib_min/plotly_min.py']
     assert room['rich_markdown.py'] == (ROOT / 'tools/rich_markdown.py').read_text(encoding='utf-8')
+    assert room['dragowing.py'].encode('utf-8') == (ROOT / 'vendor/dragowing/dragowing.py').read_bytes()
+    assert room['vendor/tools/stdlib_min/plotly_min.py'].encode('utf-8') == (ROOT / 'vendor/dragowing/vendor/tools/stdlib_min/plotly_min.py').read_bytes()
+    from importlib.resources import files
+    for name in ('html.py', 'mathml.py', 'render_market.py'):
+        assert room[f'pswlib/{name}'].encode('utf-8') == (files('pswlib') / name).read_bytes()
     assert all(room[f'ironlib/{name}'] == (ROOT / 'vendor/ironlib' / name).read_text(encoding='utf-8') for name in ('page_ooxml.py', 'pptx_mapping.py', 'slide_shell.json'))
     drawn = json.loads(room['rich_markdown_drawn.json'])                         # 🎨 every fence of the sample as the build drew it
     assert {key.partition('\n')[0] for key in drawn} == {'mathml', 'toon', *(('latex', 'python') if summoned else ())}
     for name in ('LICENSE', '__init__.py', '_api.py', '_decoder.py', '_encoder.py', '_errors.py', '_text.py'):
         assert room[f'toon_format/{name}'] == (ROOT / 'vendor/toon_format' / name).read_text(encoding='utf-8')
     toon_drawn = {key.split('\n', 1)[1]: value for key, value in drawn.items() if key.startswith('toon\n')}
-    assert len(toon_drawn) == 14
+    assert len(toon_drawn) == 16
     assert any('<mfrac>' in value for value in toon_drawn.values())
     assert any('dragowing-figure' in value for value in toon_drawn.values())
     assert any('ascii-artist-card-diagram' in value for value in toon_drawn.values())
@@ -141,6 +146,14 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
     from xml.etree import ElementTree as ET
 
     codec = rich._toon_codec()
+    graphs = [data for body in toon_drawn for kind, data in codec.loads(body, strict=True).items() if kind == 'graph']
+    hub, = [data for data in graphs if data.get('title') == 'OLNM：共通操作窓口']
+    assert hub['center'] == 'OLNM' and len(hub['nodes']) == 31
+    surrounding = set(hub['nodes']) - {'OLNM'}
+    assert len(surrounding) == 30
+    assert sorted(map(tuple, hub['edges'])) == sorted(('OLNM', node) for node in surrounding)
+    correspondence, = [data for data in graphs if 'before-a' in data['nodes']]
+    assert correspondence['edges'] == [['before-a', 'after-a'], ['before-b', 'after-b']]
     wave_key, = [key for key in drawn if key.startswith('toon\n') and '復元の完全性（模式）' in key]
     wave = codec.loads(wave_key.split('\n', 1)[1], strict=True)['multi-series']
     assert wave['series'][0]['x'] == [-0.5, 0.5, None, 2.5, 4.5]
@@ -363,7 +376,7 @@ def test_rich_markdown_toon_uses_pinned_codec_and_live_providers(monkeypatch):
     monkeypatch.setattr(rich, '_drawn', lambda: {})
     source = (ROOT / 'docs/rich-markdown.md').read_text(encoding='utf-8')
     bodies = re.findall(r'^\x60\x60\x60toon\n(.*?)^\x60\x60\x60$', source, re.M | re.S)
-    assert len(bodies) == 14
+    assert len(bodies) == 16
     render = rich._fence_renderers(md, ascii_artist=aa, dragowing=dw)['toon']
     assert 'pswb-blocks' not in rich._fence_renderers(md, ascii_artist=aa, dragowing=dw)
     for body in bodies:
