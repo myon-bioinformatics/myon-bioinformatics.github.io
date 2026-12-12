@@ -1,4 +1,4 @@
-"""Scientific sampled-signal processing: PCM WAV / AIFF, levels, fft, magnitude_spectrum,
+"""Scientific sampled-signal processing: PCM WAV / AIFF, levels, fft/ifft, magnitude_spectrum,
 stft, dominant_frequency, fundamental_frequency (pitch), resample (transposition), note names ⇄ MIDI ⇄ Hz,
 note_plan (typed notes, rests, degrees and chords as a timed, pitched score), lowpass, highpass, bandpass and
 silence detection.
@@ -9,6 +9,10 @@ standard library only. Numerical sampling of sinusoids stays in ssislib.wave.
 from __future__ import annotations
 
 import math
+from itertools import islice
+
+
+_MAX_IFFT_LENGTH = 1_048_576
 
 
 def _pcm_scale(sampwidth):
@@ -661,6 +665,46 @@ def fft(values):
     imag = [0.0] * length
     real, imag = _fft_parts(items, imag)
     return [[re, im] for re, im in zip(real, imag)]
+
+
+def ifft(bins):
+    """Inverse DFT of full, unnormalized ``[real, imag]`` frequency bins.
+
+    Accept 1..1,048,576 finite pairs, with a power-of-two length N and the
+    same bin order as :func:`fft`. Return N ``[real, imag]`` time samples
+    using exp(+2*pi*i*k*n/N) / N. Non-Hermitian spectra retain their imaginary
+    component; callers must check it before selecting a real waveform.
+
+    The existing FFT kernel is reused with conjugation and prior 1/N scaling
+    to avoid avoidable intermediate overflow. This is floating-point recovery,
+    not bit-exact inversion; subnormal values can underflow during scaling.
+    No padding, window, missing-bin inference, or input mutation is performed.
+    Magnitudes alone (including STFT output) do not contain the needed phase.
+    """
+    if isinstance(bins, (str, bytes, dict, set, frozenset)):
+        raise ValueError("bins must be an ordered iterable of finite pairs")
+    try:
+        items = list(islice(iter(bins), _MAX_IFFT_LENGTH + 1))
+    except TypeError as exc:
+        raise ValueError("bins must be an ordered iterable of finite pairs") from exc
+    length = len(items)
+    if length > _MAX_IFFT_LENGTH or not _is_power_of_two(length):
+        raise ValueError("ifft length must be a power of 2 in 1..1048576")
+    real, imag = [], []
+    for item in items:
+        if isinstance(item, (str, bytes, dict, set, frozenset)):
+            raise ValueError("each bin must be an ordered pair of finite numbers")
+        try:
+            pair = list(islice(iter(item), 3))
+            if len(pair) != 2:
+                raise ValueError("each bin must contain exactly two numbers")
+            re, im = _require_real_sequence(pair, "each bin")
+        except (TypeError, OverflowError) as exc:
+            raise ValueError("each bin must contain exactly two finite numbers") from exc
+        real.append(re / length)
+        imag.append(-im / length)
+    real, imag = _fft_parts(real, imag)
+    return [[re, -im] for re, im in zip(real, imag)]
 
 
 def magnitude_spectrum(samples):
