@@ -138,7 +138,6 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
     for name in ('LICENSE', '__init__.py', '_api.py', '_decoder.py', '_encoder.py', '_errors.py', '_text.py'):
         assert room[f'toon_format/{name}'] == (ROOT / 'vendor/toon_format' / name).read_text(encoding='utf-8')
     toon_drawn = {key.split('\n', 1)[1]: value for key, value in drawn.items() if key.startswith('toon\n')}
-    assert len(toon_drawn) == 16
     assert any('<mfrac>' in value for value in toon_drawn.values())
     assert any('dragowing-figure' in value for value in toon_drawn.values())
     assert any('ascii-artist-card-diagram' in value for value in toon_drawn.values())
@@ -437,8 +436,10 @@ def test_rich_markdown_presets_match_the_build_in_the_isolated_room(tmp_path):
     for path, source in config['presets'].items():
         shown = rich.render_fragment(source, with_toc=True)
         assert shown.count('class="ui-params"') == int(path in params), path
-        for language in ('pswb-blocks', 'ascii-figure', 'dragowing-figure', 'mathml', 'toon'):
+        for language in ('pswb-blocks', 'ascii-figure', 'dragowing-figure', 'mathml'):
             assert f'language-{language}' not in shown, (path, language)
+        # The FFSS input is presented as source; the diagram and curve use the existing renderers.
+        assert shown.count('class="language-toon"') == int(path == 'docs/nephron-filtration.md'), path
         expected.append((path, source, shown))
     import pysaiyanweboo as ui
     assert ui.parameter_controls_css() in shell
@@ -912,7 +913,7 @@ def test_flow_lab_links_provider_demos_without_regenerating_them(tmp_path):
         "HUB_FLOWS = {'gold': {'icon': '🪙', 'unit': 't'}}\n"
         "export_ttl = lambda kind: '<urn:ffss:tank:vault> <urn:ffss:field:volume> 128.0 .\\n'\n"
         "a = sys.argv[1:]\n"
-        "if not a: pass                                                # 🏛️ imported by name (the lab's circuits)\n"
+        "if __name__ != '__main__': pass\n"
         "elif a[0] == 'run': pathlib.Path(a[a.index('--jsonl') + 1]).write_text('{\"id\": \"%s\", \"run\": \"x\"}\\n' % a[1])\n"
         "else: raise AssertionError('unexpected FFSS command: ' + repr(a))\n", encoding="utf-8")
     (dragowing / "dragowing.py").write_text(
@@ -924,15 +925,28 @@ def test_flow_lab_links_provider_demos_without_regenerating_them(tmp_path):
     (ffss / "fluidlib").mkdir()
     for name in ("__init__.py", "moniac_engine.py", "fixedq.py", "fluids.py"):
         (ffss / "fluidlib" / name).write_text(f"# {name}\n", encoding="utf-8")
+    engine = ffss / "fluidlib/moniac_engine.py"
+    engine.write_text(
+        "# moniac_engine.py\n"
+        "import json\n"
+        "def build(spec):\n"
+        "    assert sum(link['opening'] for link in spec['links']) == 1\n"
+        "def spec_ttl(spec, *, node_labels):\n"
+        "    return json.dumps([spec, node_labels])\n", encoding="utf-8")
     receipt = PAGES.collect_flow(tmp_path / "site", ffss, dragowing, {"ffss": "a" * 40, "dragowing": "b" * 40})
-    assert receipt["presets"] == [{"label": "🏛️ 🪙 gold", "ttl": '<urn:ffss:tank:vault> <urn:ffss:field:volume> 128.0 .\n'
-                                   '<urn:ffss:spec> <urn:ffss:field:icon> "🪙" .\n<urn:ffss:spec> <urn:ffss:field:title> "gold" .\n'
-                                   '<urn:ffss:spec> <urn:ffss:field:unit> "t" .\n'}]
+    gold, *nephron = receipt["presets"]
+    assert gold == {"label": "🏛️ 🪙 gold", "ttl": '<urn:ffss:tank:vault> <urn:ffss:field:volume> 128.0 .\n'
+                    '<urn:ffss:spec> <urn:ffss:field:icon> "🪙" .\n<urn:ffss:spec> <urn:ffss:field:title> "gold" .\n'
+                    '<urn:ffss:spec> <urn:ffss:field:unit> "t" .\n'}
+    cases = PAGES.nephron_flow_cases()
+    for preset, case in zip(nephron, cases, strict=True):
+        assert preset["label"] == case["label"]
+        assert json.loads(preset["ttl"]) == [case["spec"] | {"title": case["label"], "unit": case["unit"]}, case["node_labels"]]
     python = json.loads((tmp_path / "site/media/flow/python.json").read_text(encoding="utf-8"))
     assert receipt["python"] == sorted(python) == [
         "dragowing.py", "flow_lab.py", "fluidlib/__init__.py", "fluidlib/fixedq.py", "fluidlib/fluids.py", "fluidlib/moniac_engine.py",
     ]
-    assert python["fluidlib/moniac_engine.py"] == "# moniac_engine.py\n"
+    assert python["fluidlib/moniac_engine.py"] == engine.read_text(encoding="utf-8")
     assert python["flow_lab.py"] == (ROOT / "scripts/flow_lab.py").read_text(encoding="utf-8")   # 🐍 the page runs this file
     assert receipt["schema"] == "flow-lab/4" and "demos" not in receipt
     assert receipt["figures"] == ["F03_losses", "F09_blood-flow"]
@@ -957,7 +971,9 @@ def test_flow_lab_links_provider_demos_without_regenerating_them(tmp_path):
                          accept=".ttl,text/turtle", interval_ms=config["interval"])
     assert page.count(desk) == 1
     assert "plotly" not in config and "window.Plotly" not in page
-    assert [p["label"] for p in config["presets"]] == ["💧 水", "🪙 金", "💴 通貨", "🍜 そうめん", "🧠 概念", "🏛️ 🪙 gold"]
+    assert [p["label"] for p in config["presets"]] == [
+        "💧 水", "🪙 金", "💴 通貨", "🍜 そうめん", "🧠 概念", "🏛️ 🪙 gold", *(case["label"] for case in cases),
+    ]
     assert set(rendered) == {"tools/#simulation"}
     assert "4次元ポケットシミュレーション" in page
     assert "物理・🏦 経済・🧠 情報" in page

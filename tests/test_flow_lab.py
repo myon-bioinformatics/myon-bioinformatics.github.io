@@ -74,6 +74,34 @@ def edge_colors(view):
             for i in trace["meta"]["edge_indices"]}
 
 
+def test_nephron_markdown_curves_replay_in_the_flow_lab(lab):
+    from fluidlib.moniac_engine import spec_ttl
+    from markdown import extract_code_blocks
+    from project_pages import _front_module, nephron_flow_cases
+
+    source = (ROOT / "docs/nephron-filtration.md").read_text(encoding="utf-8")
+    codec = _front_module()._rich_markdown()._toon_codec()
+    figures = [codec.loads(block["code"], strict=True) for block in extract_code_blocks(source) if block["info"] == "toon"]
+    comparison, = (figure["multi-series"] for figure in figures if "multi-series" in figure)
+    traces = []
+    for case, published in zip(nephron_flow_cases(), comparison["series"], strict=True):
+        spec = case["spec"] | {"title": case["label"], "unit": case["unit"]}
+        view = json.loads(lab.load(spec_ttl(spec, node_labels=case["node_labels"])))
+        assert published["name"] == case["label"]
+        assert view["status"].endswith("⚖️ ±0")
+        for _ in published["x"][1:]:
+            view = json.loads(lab.tick())
+            assert view["status"].endswith("⚖️ ±0")
+        series, = (trace for trace in view["figures"][1]["data"] if trace["name"] == case["node_labels"]["outlet"])
+        assert series["x"] == published["x"]
+        assert [round(value, 3) for value in series["y"]] == published["y"]
+        traces.append(series["y"])
+    immediate, half, delayed = traces
+    assert immediate[1] > 0 and delayed[:4] == [0, 0, 0, 0]
+    assert delayed[3:] == pytest.approx(immediate[:-3], abs=1e-10)
+    assert half == pytest.approx([(a + b) / 2 for a, b in zip(immediate, delayed, strict=True)], abs=1e-10)
+
+
 def test_declared_bank_labels_and_actual_flow_are_independent(lab):
     initial = json.loads(lab.load(BANK_TTL))
     assert node_trace(initial)["ids"] == ["central", "a", "b", "c"]

@@ -1118,6 +1118,23 @@ def wave_python_sources(dragowing: Path, root: Path = ROOT) -> tuple[dict[str, s
     return sources, {**commits, 'dragowing': commit}
 
 
+def nephron_flow_cases() -> list[dict]:
+    """Read the authored FFSS circuit and vary its two valve openings."""
+    from markdown import extract_code_blocks
+
+    source = (ROOT / 'docs/nephron-filtration.md').read_text(encoding='utf-8')
+    block, = (item['code'] for item in extract_code_blocks(source) if item['info'] == 'toon ffss')
+    authored = _front_module()._rich_markdown()._toon_codec().loads(block, strict=True)
+    circuit = authored['circuit']
+    cases = []
+    for case in authored['cases']:
+        links = [link | {'opening': opening}
+                 for link, opening in zip(circuit['links'], case['openings'], strict=True)]
+        cases.append({'label': case['label'], 'spec': circuit | {'links': links},
+                      'unit': authored['unit'], 'node_labels': authored['node_labels']})
+    return cases
+
+
 def collect_flow(output: Path, ffss: Path, dragowing: Path, commits: dict[str, str], onto: Path | None = None) -> dict:
     """Record the circuits, Python sources and DRAgoWing figures needed here.
 
@@ -1138,11 +1155,28 @@ def collect_flow(output: Path, ffss: Path, dragowing: Path, commits: dict[str, s
         for svg in sorted((tmp / 'figures' / 'svg').glob('F*_*.svg')):
             shutil.copyfile(svg, folder / svg.name)
             figures.append(svg.stem)
-    # 🏛️ the lab: FFSS's verified circuits as TTL (its own export_ttl, with the hub's icon and unit), and 🐍 the Python the page runs
-    circuits = run(ffss, '-c', "import json, fluidfullspeedsimulation as F\n"
-                   "line = lambda key, value: f'<urn:ffss:spec> <urn:ffss:field:{key}> {json.dumps(value, ensure_ascii=False)} .\\n'\n"
-                   "print(json.dumps([{'label': f\"🏛️ {h['icon']} {k}\", 'ttl': F.export_ttl(k) + line('icon', h['icon']) + line('title', k)"
-                   " + line('unit', h['unit'])} for k, h in F.HUB_FLOWS.items()]))")
+    # The published lab receives FFSS hub presets and the documented circuit through its TTL contract.
+    circuits = run(ffss, '-c', """
+import json
+import sys
+import fluidfullspeedsimulation as ffss
+from fluidlib.moniac_engine import build, spec_ttl
+
+def field(key, value):
+    return f'<urn:ffss:spec> <urn:ffss:field:{key}> {json.dumps(value, ensure_ascii=False)} .\\n'
+
+presets = [
+    {'label': f"🏛️ {hub['icon']} {name}",
+     'ttl': ffss.export_ttl(name) + field('icon', hub['icon']) + field('title', name) + field('unit', hub['unit'])}
+    for name, hub in ffss.HUB_FLOWS.items()
+]
+for case in json.loads(sys.argv[1]):
+    spec, label = case['spec'], case['label']
+    build(spec)
+    ttl = spec_ttl(spec | {'title': label, 'unit': case['unit']}, node_labels=case['node_labels'])
+    presets.append({'label': label, 'ttl': ttl})
+print(json.dumps(presets))
+""", json.dumps(nephron_flow_cases(), ensure_ascii=False))
     python = flow_python_sources(ffss, dragowing)
     (folder / FLOW_PYTHON).write_text(json.dumps(python, ensure_ascii=False), encoding='utf-8')
     presets = json.loads(circuits.stdout)
