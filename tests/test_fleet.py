@@ -3,6 +3,7 @@
 import unittest
 import json
 import runpy
+import shlex
 import tomllib
 from pathlib import Path
 
@@ -23,7 +24,8 @@ PARENT_TIMING_PROVIDER_PIN = "main"  # 🔁 own sources follow main
 
 def test_vendor_lock_matches_checked_in_bytes_and_accepted_commits():
     rows = fleet.check_lock(ROOT)      # the one lock: tools/vendor/ (HTML import, lab) and vendor/ (parent)
-    assert {'tools/vendor/lab/html_snapshot.py', 'vendor/pillow_min.py', 'tools/vendor/pswb/LICENSE'} <= set(rows)
+    assert {'tools/vendor/lab/html_snapshot.py', 'vendor/pillow_min.py',
+            'tools/vendor/pswb/LICENSE', 'vendor/queryu.py'} <= set(rows)
     sources = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["tool"]["uv"]["sources"]
     assert sources["cli-args-dev"]["branch"] == "main"
 
@@ -65,6 +67,10 @@ def test_portfolio_ci_selects_only_mapped_suites_and_keeps_the_python_baseline()
     changes = fleet.workflow_job(ROOT, "changes")
     assert f"uses: {fleet.PARENT}/.github/workflows/reusable-change-detection.yml@{PARENT_SUITE_SELECTION_PIN}" in changes
     mapping = json.loads(changes.split("suite_paths: >-", 1)[1])
+    # Written policy is not a shipped manuscript. Do not give the same
+    # exemption to all of docs/, which includes rendered introductions.
+    assert "docs/ssot.md" in mapping["smoke"] and "docs/" not in mapping["smoke"]
+    assert "docs/intro.md" not in mapping["smoke"] and "docs/intro.ja.md" not in mapping["smoke"]
     static = fleet.workflow_job(ROOT, "static", setup="astral-sh/setup-uv@", inputs=('python-version: "3.15"',))
     assert "needs: changes" in static and "if: ${{ !cancelled() }}" in static
     assert "python -S .github/scripts/test-plan.py --run-static --junitxml=reports/portal.xml" in static
@@ -85,8 +91,14 @@ def test_portfolio_ci_selects_only_mapped_suites_and_keeps_the_python_baseline()
         targets, _, _ = prepare("false", '["smoke"]')
         assert plan["run_static"](targets, "reports/portal.xml") == 7
         run.assert_called_once_with(
-            ["uv", "run", "--locked", "--only-group", "test", "python", "-m", "pytest",
+            ["uv", "run", "--locked", "--only-group", "smoke", "python", "-m", "pytest",
              "tests/test_fleet.py", "--junitxml=reports/portal.xml"], check=False)
+        for targets in (["tests"], ["tests/test_fleet.py", "tests/test_world.py"]):
+            run.reset_mock()
+            assert plan["run_static"](targets, "reports/portal.xml") == 7
+            run.assert_called_once_with(
+                ["uv", "run", "--locked", "--only-group", "test", "python", "-m", "pytest",
+                 *targets, "--junitxml=reports/portal.xml"], check=False)
         for invalid in ([], ["--collect-only"], ["tests", "tests/test_fleet.py"]):
             with unittest.TestCase().assertRaises(ValueError):
                 plan["run_static"](invalid, "reports/portal.xml")
@@ -105,7 +117,8 @@ def test_portfolio_ci_selects_only_mapped_suites_and_keeps_the_python_baseline()
          "tests/test_site.py::test_flow_lab_shows_every_ffss_scene_and_every_dragowing_figure",
          "tests/test_publish_composition.py"], {"flow", "studio"}, False,
     )
-    for run_all, suites in (("true", '["flow"]'), ("", ""), ("false", ""), ("false", "[]"), ("false", '["unknown"]')):
+    assert prepare("false", "[]") == (["tests"], {"flow", "front", "studio", "world"}, True)
+    for run_all, suites in (("true", '["flow"]'), ("", ""), ("false", ""), ("false", '["unknown"]')):
         assert prepare(run_all, suites) == (["tests"], {"flow", "front", "studio", "world"}, True)
 
 
@@ -123,7 +136,7 @@ def test_browser_lane_installs_locked_python_playwright():
     assert 'node-version: "26.15.0"' in static_node
     assert static.index(static_node) < static.index("python -S .github/scripts/test-plan.py --run-static")
     assert 'tests/test_world.py' not in browser
-    assert 'python tests/world_browser.py -v' in browser
+    assert 'tests/world_browser.py' in browser
     steps = browser.split('\n      - ')[1:]
     node_steps = [step for step in steps if 'uses: actions/setup-node@' in step]
     assert len(node_steps) == 1
@@ -136,10 +149,46 @@ def test_browser_lane_installs_locked_python_playwright():
     assert "if: needs.static.outputs.flow == 'true'\n" in npm_steps[0]
     build = 'python -S .test-deps/makimono/tools/build/browser-modules/build.py plotly _site/tools/vendor --adopt-tool .test-deps/js-adopt/tools/js_adopt.py'
     assert browser.index(front) < browser.index(node_steps[0]) < browser.index(npm) < browser.index(build) < browser.index('python -m pytest tests/test_flow_lab.py')
+    assert ('python -m pytest tests/test_flow_lab.py::test_lab_in_chromium_with_pyodide_and_a_gif '
+            'tests/test_flow_lab.py::test_every_case_lies_on_one_frame_and_nothing_lies_on_anything -q') in browser
     assert 'activate-environment: true' in browser
     groups = tomllib.loads((ROOT / 'pyproject.toml').read_text())['dependency-groups']
     assert {'include-group': 'samples'} in groups['browser']                         # Playwright comes with the 🎥 samples group
     assert any(isinstance(item, str) and item.startswith('playwright>=') for item in groups['samples'])
+
+
+def test_world_shards_keep_one_partition_and_require_every_report():
+    browser = fleet.workflow_job(ROOT, "browser")
+    commands = [shlex.split(line.partition("run:")[2]) for line in browser.splitlines()
+                if line.lstrip().startswith("run:") and "tests/world_browser.py" in line]
+    expected = [
+        ["python", "-m", "pytest", "-p", "nagoyaction", "-p", "no:cacheprovider",
+         "tests/world_browser.py", "-q", "--localci-repeat", "4", "--localci-round", str(i),
+         "--localci-seed", "7", "--localci-preserve-order", f"--junitxml=reports/world-{i}.xml"]
+        for i in range(1, 5)
+    ]
+    # One copy of every round, with identical collection inputs and distinct outputs.
+    assert commands == expected
+    provider = browser.index("name: Checkout verified NagoyAction pytest partitioner")
+    group = browser.index("- parallel:")
+    upload = browser.index("name: Preserve all World shard JUnit reports")
+    assert provider < group < upload < browser.index("name: Preserve screenshots and generated evidence")
+    members = browser[group:upload]
+    assert members.count("if: needs.static.outputs.world == 'true'") == 4
+    assert members.count('WORLD_SHOTS: ""') == 4
+    assert members.count("PYTHONPATH: ${{ github.workspace }}/.test-deps/world-nagoyaction") == 4
+    assert "continue-on-error" not in members
+    assert "if: ${{ !cancelled() && needs.static.outputs.world == 'true' }}" in browser[upload:]
+    assert "path: reports/world-*.xml" in browser[upload:]
+    assert "if-no-files-found: error" in browser[upload:]
+    collector = fleet.workflow_job(ROOT, "failure-identity")
+    reports = ["junit-portal-py3.15/portal.xml", *(
+        f"junit-world-py3.15/world-{i}.xml" for i in range(1, 5))]
+    full = json.dumps(reports, separators=(",", ":"))
+    static = json.dumps(reports[:1], separators=(",", ":"))
+    assert ("expected-reports: ${{ needs.static.outputs.world == 'true' && '" + full +
+            "' || '" + static + "' }}") in collector
+    assert "browser.result" not in collector  # Missing/failed shards remain expected.
 
 
 def test_pages_browser_modules_use_one_nagoyaction_pipeline():
@@ -204,8 +253,6 @@ class ScriptsDescribeThemselves(unittest.TestCase):
         listed = subprocess.run(['git', 'ls-files', '--cached', '--', '*.js', '*.mjs', '*.cjs'], cwd=ROOT, capture_output=True, text=True)
         if listed.returncode:
             self.skipTest('needs the git checkout')
-        # None at all: the composer's song model is vendored Python too (QueRyu's row ordering, SSIS's score).
-        self.assertIn('vendor/queryu.py', fleet.check_lock(ROOT))
         self.assertEqual(listed.stdout.split(), [])
 
     def test_no_top_level_vendor_package_imports(self):
