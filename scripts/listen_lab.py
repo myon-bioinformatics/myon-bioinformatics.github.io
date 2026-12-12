@@ -404,7 +404,10 @@ def listen_document(ui, document, base="../" + SITE_FOLDER):
         clips = "".join(clip_html(clip, rate, base) for clip in document["clips"] if clip["source"] == source)
         sections.append(f'<section aria-labelledby="listen-{source}"><h3 id="listen-{source}">'
                         f'{html.escape(SOURCE_LABELS[source], quote=False)}</h3><div class="listen-grid">{clips}</div></section>')
-    intro = (f"<p>{rate} Hz・16 bit・モノラルの短い試験音を、無加工と LPF・HPF・BPF で聴き比べます。"
+    intro = (f'<p>{rate} <abbr title="Hertz（1秒あたりの振動数）">Hz</abbr>・16 <abbr title="bit（量子化ビット数）">bit</abbr>・モノラルの短い試験音を、無加工と '
+             '<abbr title="Low-Pass Filter（低域通過フィルタ）">LPF</abbr>・'
+             '<abbr title="High-Pass Filter（高域通過フィルタ）">HPF</abbr>・'
+             '<abbr title="Band-Pass Filter（帯域通過フィルタ）">BPF</abbr> で聴き比べます。'
              "▶ を押したときだけ鳴ります。数値は clips.json（SSIS で計算）のまま、スペクトルは DRAgoWing の図です。</p>")
     body = (f'<main class="ui-page" id="listen-lab"><h1>🎵 音楽スタジオ</h1>'
             '<details class="ui-panel listen-preview" data-listen-preview><summary>🎧 試聴する</summary>'

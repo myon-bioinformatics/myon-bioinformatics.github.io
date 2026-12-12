@@ -735,9 +735,9 @@ def molecule_panel(ui) -> dict[str, str]:
     body = ('<main class="ui-page"><h1>⚛️ 分子ビューア</h1><div class="molecule-bar">'
             '<label class="ui-button">📂 開く<input type="file" id="molecule-file" data-chrome-io="⚛️ 分子構造" hidden accept="'
             + ','.join('.' + extension for extension in MOLECULE_FORMATS) + '"></label>'
-            '<input type="text" id="molecule-id" maxlength="4" list="molecule-id-presets" translate="no" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="search" placeholder="🔎 1CRN" aria-label="PDB ID">'
+            '<input type="text" id="molecule-id" maxlength="4" pattern="[A-Za-z0-9]{4}" list="molecule-id-presets" translate="no" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="search" placeholder="🔎 1CRN" aria-label="PDB ID">'
             '<datalist id="molecule-id-presets"><option value="1CRN"><option value="1UBQ"><option value="4HHB"><option value="1A3N"><option value="2PTC"></datalist>'
-            '<button type="button" class="ui-button" id="molecule-fetch">⬇️ RCSB</button>'
+            '<button type="button" class="ui-button" id="molecule-fetch">⬇️ <abbr title="Research Collaboratory for Structural Bioinformatics">RCSB</abbr></button>'
             '<select id="molecule-style" aria-label="表示"><option value="ballstick">🍡 球棒</option>'   # 🍡 first: atoms without bonds still show
             '<option value="stick">🦯 棒</option><option value="sphere">⚪ 球</option><option value="line">〰️ 線</option></select>'
             '<select id="molecule-color" aria-label="色"><option value="element">⚛️ 元素</option><option value="chain">🧬 鎖</option></select>'
@@ -746,7 +746,7 @@ def molecule_panel(ui) -> dict[str, str]:
             '<button type="button" class="ui-button" id="molecule-measure" disabled>📏 計測</button>'
             '<button type="button" class="ui-button" id="molecule-links" aria-pressed="false" disabled'
             ' aria-label="候補線（推定相互作用）の表示切替">🔗</button></div>'
-            '<p id="molecule-status" class="ui-muted" role="status">📂 PDB・mmCIF・SDF・MOL2・XYZ か 🔎 PDB ID（📂 は端末の外へ出ない）</p>'
+            '<p id="molecule-status" class="ui-muted" role="status">📂 <abbr title="Protein Data Bank">PDB</abbr>・<abbr title="macromolecular Crystallographic Information File">mmCIF</abbr>・<abbr title="Structure-Data File">SDF</abbr>・<abbr title="Tripos Mol2">MOL2</abbr>・<abbr title="Cartesian coordinate format">XYZ</abbr> か 🔎 PDB ID（📂 は端末の外へ出ない）</p>'
             '<div id="molecule-view" role="img" aria-label="分子の 3D 表示"></div>'
             '<section id="molecule-composition" aria-label="構成元素" hidden><h2>⚛️ 構成元素</h2>'
             '<p id="molecule-element-total" class="ui-muted"></p>'
@@ -1860,7 +1860,7 @@ def chat_document(ui) -> str:
             '集計と先頭100件の失敗名のみ。原文は共有しません。</p>')
     report_html = report['html'].replace(copy, copy + share, 1).replace(status, note + status, 1)
     body = ('<p><a class="ui-button" href="#tools-chat">💬 チャットを開く</a>（ヘッダーの 💬。どの道具の横でも開いたまま使える）</p>'
-            '<details data-chat-report><summary>🧾 テスト結果を取り込む（JUnit XML）</summary>'
+            '<details data-chat-report><summary>🧾 テスト結果を取り込む（<abbr title="JUnit 形式のテスト結果 XML">JUnit XML</abbr>）</summary>'
             + report_html + '</details>'
             '<noscript><p>⏸ このチャットは JavaScript と Pyodide で動く。📇 索引のコマンドは scripts/chat.py でも試せる。</p></noscript>')
     slot = f'<p>{_CHAT_SLOT}</p>'
