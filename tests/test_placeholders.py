@@ -55,3 +55,23 @@ def test_skill_bar_geometry_is_on_the_8px_grid():
     off = [px for block in blocks for name, px in re.findall(r"(height|gap|margin-bottom|grid-template-columns)\s*:\s*([^;]*)", block)
            for n in re.findall(r"(\d+)px", px) if int(n) % 8]
     assert not off, off
+
+
+def test_measured_layout_boxes_are_on_the_8px_grid():
+    """Portal grid, project controls, and world chrome buttons/rails align to multiples of 8px."""
+    front = (ROOT / "scripts" / "front_page.py").read_text(encoding="utf-8")
+    for pattern in (
+        r"\.projects-controls\s*\{[^}]*\bgap:\s*8px;",
+        r"#projects \.ui-button,\s*#projects \.ui-input\s*\{\s*min-height:\s*48px;\s*\}",
+        r"\.portal-grid\s*\{[^}]*minmax\(224px,\s*1fr\)[^}]*\bgap:\s*16px;",
+    ):
+        assert re.search(pattern, front, re.S), pattern
+    world = (ROOT / "scripts" / "world.py").read_text(encoding="utf-8")
+    for pattern in (
+        r"\.ui-world-side\{[^}]*gap:8px;padding:8px",
+        r"\.ui-world-menu>summary\{[^}]*width:48px;height:48px",
+        r"\.ui-world-home,\.ui-world-tool\{[^}]*width:48px;height:48px",
+        r"\.ui-world-tools \.ui-world-home,\.ui-world-tools \.ui-world-tool,\.ui-world-tools \.ui-world-menu>summary\{width:40px;height:40px\}",
+    ):
+        assert re.search(pattern, world), pattern
+

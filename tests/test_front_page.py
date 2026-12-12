@@ -1934,8 +1934,8 @@ def test_modern_keeps_the_web_notation_with_a_terminal_look(page, site):
     page.click('label[for="ui-tabs-profile-1"]')                    # 🗂️ Skills: the radio shows the panel, the CSS grows each bar to its level
     expect(page.locator(".skill-bar-fill").first).to_be_visible()
     first = PROFILE["skills"][0]["items"][0]["level"]
-    page.wait_for_function("""(level) => { const bar = document.querySelector('.skill-bar-fill');
-        return Math.abs(bar.getBoundingClientRect().width / bar.parentElement.getBoundingClientRect().width * 100 - level) < 1; }""", arg=first)
+    page.wait_for_function("""(level) => { const bar = document.querySelector('.skill-bar-fill'), track = bar.parentElement.getBoundingClientRect();
+        return track.height % 8 === 0 && Math.abs(bar.getBoundingClientRect().width / track.width * 100 - level) < 1; }""", arg=first)
     expect(page.locator(".timeline-item")).to_have_count(len(PROFILE["career"]))
     expect(page.locator('#projects-render-root[data-renderer="web"] .ui-card')).to_have_count(COUNT)
     style = page.evaluate("""() => { const body = getComputedStyle(document.body), card = getComputedStyle(document.querySelector('.card'));

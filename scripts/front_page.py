@@ -818,7 +818,7 @@ h2{margin:0 0 .75rem}
 .projects-controls {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
   margin-bottom: 0.75rem;
 }
 .project-search-wrap {
@@ -1208,7 +1208,7 @@ body[data-ui-theme="github-like"] #projects .ui-card { background: var(--ui-pane
 body[data-view-mode="modern"] #projects .section-sub { color: var(--terminal-muted); }
 #projects .ui-card { min-width: 0; overflow-wrap: anywhere; }
 #projects .ui-title { margin: 0 0 .5rem; font-size: 1.05rem; }
-#projects .ui-button, #projects .ui-input { min-height: 44px; }
+#projects .ui-button, #projects .ui-input { min-height: 48px; }
 .project-topics { display: flex; flex-wrap: wrap; gap: .4rem; font-size: .75rem; }
 .project-sample { display: block; margin: .5rem 0; }
 .project-sample img { display: block; width: 100%; max-width: 240px; height: auto; border-radius: 8px; }
@@ -1225,8 +1225,8 @@ body[data-view-mode="modern"] #projects .section-sub { color: var(--terminal-mut
 /* ── 🧰 Tools portal ──────────────────────────────────────────────── */
 .portal-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(224px, 1fr));
+  gap: 16px;
 }
 .portal-card {
   display: flex;
