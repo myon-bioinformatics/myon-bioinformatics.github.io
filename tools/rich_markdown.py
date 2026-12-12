@@ -82,6 +82,7 @@ CSS = """
 #rich-markdown-document .rich-markdown-math-grid math{font-size:1.25rem;align-self:center}
 @media(max-width:560px){#rich-markdown-document .rich-markdown-math-grid{grid-template-columns:minmax(0,1fr)}}
 #rich-markdown-panel button,#rich-markdown-panel summary{min-height:44px}
+#rich-markdown-preset{display:block;width:100%;min-width:0;max-width:100%;min-height:44px}
 #rich-markdown-source{display:block;width:100%;min-height:16rem;resize:vertical;padding:16px;font:inherit;font-family:ui-monospace,monospace;tab-size:2;color:inherit;background:transparent;border:1px solid var(--ui-border);border-radius:8px}
 #rich-markdown-live{width:100%;border:0}
 #rich-markdown-live:not([hidden]){display:block}
@@ -116,7 +117,10 @@ const action = () => {
     say(text);
   };
 };
-let room, booting, asked = 0, later;
+let room, booting, asked = 0, manuscriptVersion = 0, later;
+const presetSelect = at('preset');
+let presetValue = presetSelect?.value ?? '', presetText = box.value;
+const selectManuscript = value => { presetValue = value; if (presetSelect) presetSelect.value = value; };
 const python = async (progress, name, ...args) => {                       // 🐍 this tool's own module, in MAKIMONO's Pyodide room
   room ??= pythonRoom({runtime: cfg.pyodide, sources: new URL(cfg.sources, location.href).href, module: 'makimono_pyodide'});
   if (!room.ready) { progress('⏳ 🐍'); await (booting ??= room.boot().finally(() => { booting = null; })); }
@@ -188,6 +192,8 @@ const show = async report => {
 };
 box.addEventListener('input', () => {
   ++asked; // invalidate an in-flight preview before the next debounce fires
+  ++manuscriptVersion;
+  selectManuscript('');
   clearTimeout(later);
   // A queued preview may finish after a file or clipboard action. Only the current owner may report status.
   const version = statusVersion;
@@ -197,11 +203,20 @@ box.addEventListener('input', () => {
     catch (error) { report(failure(error)); }
   }, 400);
 });
-const presetSelect = at('preset');
-if (presetSelect && config.presets) {
+if (presetSelect && cfg.presets) {
   presetSelect.addEventListener('change', async () => {
-    const next = config.presets[presetSelect.value];
+    const key = presetSelect.value, next = cfg.presets[key];
     if (typeof next !== 'string') return;
+    const english = document.querySelector('[data-ui-chrome]')?.lang === 'en';
+    if (box.value !== presetText && box.value !== next && !window.confirm(english
+      ? 'Replace the current Markdown draft with the selected document?'
+      : '編集中のMarkdown原稿を、選んだ文書で置き換えますか？')) {
+      selectManuscript(presetValue);
+      return;
+    }
+    ++manuscriptVersion;
+    selectManuscript(key);
+    presetText = next;
     const report = action(), progress = text => report(text, false);
     try {
       clearTimeout(later);
@@ -211,10 +226,21 @@ if (presetSelect && config.presets) {
     } catch (error) { report(failure(error)); }
   });
 }
+const applyImported = (version, original, markdown, report) => {
+  if (manuscriptVersion !== version || box.value !== original) {
+    report('原稿が変更されたため読み込み結果を適用しませんでした。');
+    return false;
+  }
+  clearTimeout(later);
+  selectManuscript('');
+  box.value = markdown;
+  return true;
+};
 for (const input of document.querySelectorAll('#rich-markdown-panel input[type=file][data-chrome-io]'))
 input.addEventListener('change', async event => {          // 📂 all declared groups use the same converters
   const file = event.target.files[0]; event.target.value = '';
   if (!file) return;
+  const version = ++manuscriptVersion, original = box.value;
   const report = action(), progress = text => report(text, false);
   try {
     if (file.size > 16 * 2 ** 20) throw new Error('16 MiB');
@@ -223,20 +249,17 @@ input.addEventListener('change', async event => {          // 📂 all declared 
       ? await python(progress, 'opened', await new Promise((done, lost) => { const reader = new FileReader();
           reader.onload = () => done(reader.result.split(',')[1]); reader.onerror = () => lost(reader.error); reader.readAsDataURL(file); }))
       : await python(progress, 'opened_text', file.name, new TextDecoder('utf-8', {fatal: true}).decode(await file.arrayBuffer()));
-    clearTimeout(later);
-    box.value = markdown;
+    if (!applyImported(version, original, markdown, report)) return;
     await show(progress);
     report('📂 ' + file.name);
   } catch (error) { report(failure(error)); }
 });
 at('html-convert').addEventListener('click', async () => {
   const report = action(), progress = text => report(text, false);
-  const source = at('html-source').value, version = asked, original = box.value;
+  const source = at('html-source').value, version = ++manuscriptVersion, original = box.value;
   try {
     const markdown = await python(progress, 'opened_text', 'document.html', source);
-    if (asked !== version || box.value !== original) { report('原稿が変更されたため変換結果を適用しませんでした。'); return; }
-    clearTimeout(later);
-    box.value = markdown;
+    if (!applyImported(version, original, markdown, report)) return;
     await show(progress);
     report('HTML → Markdown');
   } catch (error) { report(failure(error)); }
@@ -568,7 +591,7 @@ def panel(ui):
         '<div id="rich-markdown-workspace">'
         '<details open><summary>✍️ Markdown 原稿（📂 入力・💾 出力）</summary>'
         '<label for="rich-markdown-preset">📚 ツール・解説ドキュメント</label>'
-        f'<select class="ui-input" id="rich-markdown-preset" aria-label="ツール・解説ドキュメント">{preset_options}</select>'
+        f'<select class="ui-input" id="rich-markdown-preset" aria-label="ツール・解説ドキュメント"><option value="" hidden>—</option>{preset_options}</select>'
         '<textarea id="rich-markdown-source" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="Markdown 原稿" data-chrome-copy="Markdown 原稿" placeholder="# 見出し&#10;ここに Markdown を書く、または 📂 で読み込み">' + html.escape(source) + '</textarea>'
         + "".join(inputs)
         + '</details><div id="rich-markdown-preview"><p id="rich-markdown-status" role="status" aria-live="polite"></p>'
