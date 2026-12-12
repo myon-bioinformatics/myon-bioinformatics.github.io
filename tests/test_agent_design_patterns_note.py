@@ -1,4 +1,4 @@
-"""The AI agent design patterns note: a definition list, its worked examples reused from the nephron note, static diagrams only."""
+"""The AI agent design patterns note: a definition list, references to the canonical nephron note, static diagrams only."""
 import json
 import re
 from pathlib import Path
@@ -19,13 +19,12 @@ def test_the_four_patterns_are_a_term_to_effect_definition_list() -> None:
     assert "<dl>" not in md.markdown_to_html(NOTE, raw_html=True)
 
 
-def test_the_worked_examples_reuse_the_nephron_figures_verbatim() -> None:
-    reused = {language: body for language, body in FENCE.findall(NEPHRON)}
-    mine = FENCE.findall(NOTE)
-    assert any(language == "dragowing-figure" and body == reused["dragowing-figure"] for language, body in mine)
-    assert any(language == "ascii-figure" and body == reused["ascii-figure"] for language, body in mine)
-    assert "state\": \"todo\"" in NOTE and "state\": \"done\"" in NOTE
-    assert "nephron-filtration.md" in NOTE
+def test_the_worked_examples_link_to_the_canonical_nephron_source() -> None:
+    assert "https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/main/docs/nephron-filtration.md" in NOTE
+    assert "\n```toon\ngraph:\n" in NEPHRON and "\n```toon ffss\n" in NEPHRON
+    assert "todo / doing / done" in NOTE
+    assert len(FENCE.findall(NOTE)) == 1  # only the independent HarnessMM diagram
+    assert all(label in NEPHRON and label in NOTE for label in ("混合のみ", "半分が遅延", "すべて遅延"))
 
 
 def test_the_figures_are_valid_static_json_and_the_harnessmm_graph_is_a_chain_with_one_model_branch() -> None:

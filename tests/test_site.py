@@ -105,6 +105,8 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
                for path, _ in _front()._rich_markdown().preset_entries()}
     assert len(presets) >= 2 and presets['docs/rich-markdown.md'] == source
     assert 'id="rich-markdown-preset"' in panel
+    fragments = config.pop('preset_fragments')
+    assert set(fragments) == set(presets) - {'docs/rich-markdown.md'}
     assert config == {'pyodide': CHAT.RUNTIME['pyodide'], 'sources': 'rich-markdown/python.json',
                       'saves': ['markdown', 'docx', 'pptx', 'xlsx', 'txt', 'csv', 'json'], 'languages': languages,
                       'presets': presets}
@@ -324,7 +326,12 @@ def test_rich_markdown_contents_never_take_an_id_that_stands_before_the_document
     order = Order()
     order.feed(shell)
     before = order.ids[:order.ids.index('rich-markdown-document') + 1]      # up to and including the article itself
-    assert set(before) <= rich.RESERVED_IDS <= set(order.ids) and len(before) == len(set(before))
+    config = json.loads(re.search(r'<script type="application/json" id="rich-markdown-config">(.*?)</script>', shell, re.S)[1])
+    required = rich.RESERVED_IDS - rich.EXCHANGE_IDS
+    expected_exchange = rich.EXCHANGE_IDS if 'latex' in config['languages'] else set()
+    assert set(before) <= rich.RESERVED_IDS and required <= set(order.ids)
+    assert set(order.ids) & rich.EXCHANGE_IDS == expected_exchange
+    assert len(before) == len(set(before))
     for ident in sorted(rich.RESERVED_IDS):
         text = f"# {ident.replace('-', ' ')}\n\n本文\n\n## 残る\n"
         made = rich.document_html(text)
@@ -441,6 +448,7 @@ def test_rich_markdown_presets_match_the_build_in_the_isolated_room(tmp_path):
         # The FFSS input is presented as source; the diagram and curve use the existing renderers.
         assert shown.count('class="language-toon"') == int(path == 'docs/nephron-filtration.md'), path
         expected.append((path, source, shown))
+    assert config['preset_fragments'] == {path: shown for path, _, shown in expected if path != rich.SOURCE}
     import pysaiyanweboo as ui
     assert ui.parameter_controls_css() in shell
     room = json.loads((SITE / rich.ROOM).read_text(encoding='utf-8'))

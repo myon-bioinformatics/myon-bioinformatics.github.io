@@ -408,12 +408,15 @@ def test_rich_markdown_presets_keep_blocks_and_styles_in_the_safe_preview(page, 
     page.locator('.ui-chrome [data-menu="settings"] > summary').click()
     frame = page.frame_locator("#rich-markdown-live")
     article = frame.locator("#rich-markdown-document")
+    config = json.loads(page.locator("#rich-markdown-config").text_content())
+    fragments = config["preset_fragments"] | {
+        rich.SOURCE: page.locator("#rich-markdown-document").inner_html()}
     for path, _ in rich.preset_entries():
         source = (ROOT / path).read_text(encoding="utf-8")
         expected = page.evaluate("""html => {
             const template = document.createElement('template');
             template.innerHTML = html; return template.innerHTML;
-        }""", rich.render_fragment(source, with_toc=True))
+        }""", fragments[path])
         preset.select_option(path)
         expect(box).to_have_value(source)
         expect(article).to_have_js_property("innerHTML", expected, timeout=180000)
@@ -431,12 +434,8 @@ def test_rich_markdown_presets_keep_blocks_and_styles_in_the_safe_preview(page, 
                 evidence = ROOT / "test-results/rich-markdown"
                 evidence.mkdir(parents=True, exist_ok=True)
                 controls.screenshot(path=str(evidence / f"{width}-{theme}-preset-params.png"))
-    # An unseen edit is source, not a stale cached form or an executable fragment.
-    edited = ('```pswb-blocks\n[{"type":"params","metrics":[{"id":"edited-value","label":"edited <img src=x>",'
-              '"value":"uncached"}]}]\n```\n')
-    box.fill(edited)
-    expect(article.locator("code.language-pswb-blocks")).to_contain_text("edited <img src=x>", timeout=60000)
-    expect(article.locator(".ui-params, img")).to_have_count(0)
+    # These are authored build fragments, not interactive Python evaluations.
+    assert not any(url.endswith("/rich-markdown/python.json") or "/pyodide@" in url for url in requests)
     assert not any("/rich-markdown/" in url and url.endswith(".mjs") for url in requests)
     assert not errors, errors
 
@@ -871,6 +870,18 @@ def test_rich_markdown_is_typed_kept_as_office_files_and_a_word_file_opens_again
     cam.hold(700)
     target = ui.gif_targets(ROOT / "test-results" / "rich-markdown", ["rich-markdown-document"], run_details=["timestamp"])
     target["rich-markdown-document"].write_bytes(ui.encode_gif(cam.shots, width=392))
+    # The real editing test already owns a live room. Reuse it for the negative
+    # uncached-block case instead of booting Python in every preset matrix cell.
+    requests = []
+    page.on("request", lambda request: requests.append(request.url))
+    # An unseen edit is source, not a stale cached form or an executable fragment.
+    edited = ('```pswb-blocks\n[{"type":"params","metrics":[{"id":"edited-value","label":"edited <img src=x>",'
+              '"value":"uncached"}]}]\n```\n')
+    box.fill(edited)
+    expect(frame.locator("code.language-pswb-blocks")).to_contain_text("edited <img src=x>", timeout=60000)
+    expect(frame.locator(".ui-params, img")).to_have_count(0)
+    assert not any("/rich-markdown/" in url and url.endswith(".mjs") for url in requests)
+    assert not errors, errors
 
 
 def test_moving_sample_is_recorded_for_a_pages_url(site, browser, tmp_path):
@@ -1204,6 +1215,22 @@ def test_copy_url_is_a_row_of_the_side_clipboard(filters):
     assert filters.evaluate("navigator.clipboard.readText()") == url
     filters.locator("#project-search-input").fill(name)                  # a search draws the cards again: still no button on them
     expect(filters.locator("#projects-render-root .project-copy").first).to_be_hidden()
+
+    # The sidebar record belongs to the open document, not browser storage.
+    held = menu + " [data-clip-held] a"
+    again = filters.context.new_page()
+    try:
+        again.goto(filters.url)
+        expect(again.locator(menu + " > summary")).to_be_visible()
+        again.locator(menu + " > summary").click()
+        expect(again.locator(held)).to_have_count(0)
+        expect(filters.locator(held).first).to_have_attribute("title", url)
+    finally:
+        again.close()
+    filters.reload()
+    expect(filters.locator(menu + " > summary")).to_be_visible()
+    filters.locator(menu + " > summary").click()
+    expect(filters.locator(held)).to_have_count(0)
 
 
 def test_combined_search_and_topic_persist_through_every_display_mode(filters):
@@ -2404,6 +2431,37 @@ def test_keyboard_shortcut_reaches_current_content(browser, tmp_path):
     finally:
         page.close()
 
+
+
+@pytest.mark.parametrize("width", [320, 1280])
+def test_rich_markdown_round_trips_supplied_latex_without_changing_the_manuscript(page, width):
+    page.set_viewport_size({"width": width, "height": 848})
+    page.goto("/tools/#rich-markdown")
+    exchange = page.locator("#rich-markdown-exchange")
+    if not (ROOT / ".test-deps/makimono/modules/temml.mjs").is_file():
+        expect(exchange).to_have_count(0)
+        pytest.skip("the deployment Temml bundle was not staged")
+    page.locator("#rich-markdown-source").fill("# Keep this document")
+    exchange.locator("summary").click()
+    tex, xml = exchange.locator("#rich-markdown-exchange-tex"), exchange.locator("#rich-markdown-exchange-mathml")
+    formula = r"\frac{x_1}{2}"
+    previous_manuscript = page.locator("#rich-markdown-source").input_value()
+    tex.fill(formula)
+    exchange.get_by_role("button", name="LaTeX → MathML", exact=True).click()
+    expect(xml).to_have_value(re.compile(r'<annotation encoding="application/x-tex">'), timeout=60000)
+    annotated = xml.input_value()
+    tex.clear()
+    exchange.get_by_role("button", name="MathML → LaTeX", exact=True).click()
+    expect(tex).to_have_value(formula, timeout=60000)
+    xml.fill('<math><mi>z</mi></math>')
+    exchange.get_by_role("button", name="MathML → LaTeX", exact=True).click()
+    expect(exchange.get_by_role("status")).to_contain_text("注釈がない", timeout=60000)
+    expect(tex).to_have_value(formula)
+    xml.fill(annotated.replace("<mi>x</mi>", '<mi style="color:red">x</mi>'))
+    exchange.get_by_role("button", name="MathML → LaTeX", exact=True).click()
+    expect(exchange.get_by_role("status")).to_contain_text("unsupported nested MathML attributes", timeout=60000)
+    expect(tex).to_have_value(formula)
+    expect(page.locator("#rich-markdown-source")).to_have_value(previous_manuscript)
 
 
 def test_rich_markdown_html_conversion_and_text_file_open(page):
