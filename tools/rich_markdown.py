@@ -21,6 +21,7 @@ SOURCE = "docs/rich-markdown.md"
 PRESETS = (
     ("docs/rich-markdown.md", "📝 リッチMarkdown ガイド"),
     ("docs/tools-rich-markdown.md", "🧰 ポートフォリオ ツールズ一覧"),
+    ("docs/agent-terms-glossary.md", "📖 エージェント開発の用語集"),
     ("docs/fluidized-filter.md", "🐟 流動性ろ材 vs ロールろ材"),
     ("docs/stacked-spring.md", "🌀 重ねた 2 物体の分離と再衝突"),
     ("docs/bottleneck-queue.md", "🚧 ボトルネック通過と滞留の保存則"),
@@ -323,7 +324,7 @@ def document_html(text, fence_renderers=None):
     import markdown as md
 
     options = {"raw_html": True, "reserved_ids": RESERVED_IDS}
-    shown = md.markdown_to_html(text, heading_ids=True, fence_renderers=fence_renderers, **options)
+    shown = md.markdown_to_html(text, heading_ids=True, fence_renderers=fence_renderers, definition_lists=True, **options)
     toc = md.table_of_contents(text, **options)
     if not toc:
         return shown
@@ -546,7 +547,7 @@ def render_fragment(source: str, *, build_time: dict | None = None, raw_html: bo
         renderers = {language: record(language, render) for language, render in renderers.items()}
     if with_toc:
         return document_html(source, renderers)
-    return md.markdown_to_html(source, raw_html=raw_html, fence_renderers=renderers)
+    return md.markdown_to_html(source, raw_html=raw_html, fence_renderers=renderers, definition_lists=True)
 
 
 def panel(ui):

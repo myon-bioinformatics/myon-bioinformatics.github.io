@@ -401,7 +401,7 @@ def test_rich_markdown_presets_keep_blocks_and_styles_in_the_safe_preview(page, 
     box = page.locator("#rich-markdown-source")
     preset = page.locator("#rich-markdown-preset")
     expect(box).to_be_visible()
-    assert preset.locator("option[value]:not([value=''])").count() == len(rich.PRESETS) == 12
+    assert preset.locator("option[value]:not([value=''])").count() == len(rich.PRESETS)
     assert not any(url.endswith("/rich-markdown/python.json") for url in requests)
     choose(page, COLOURS, theme)
     page.locator('.ui-chrome [data-menu="settings"] > summary').click()
