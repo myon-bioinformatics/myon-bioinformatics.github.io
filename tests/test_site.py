@@ -3785,16 +3785,18 @@ def test_front_page_renders_intro_and_rich_markdown_documents(tmp_path, monkeypa
 
 
 def test_rich_markdown_terminal_draws_the_same_document_with_the_same_owners():
-    """🖥️ The page's Markdown＋TOON in a terminal: the same ascii_artist figure as text, the FFSS circuit as its table
-    and stepped frames, and a chart (no text form yet) as its source."""
+    """🖥️ The page's Markdown＋TOON in a terminal: ascii_artist figures, DRAgoWing charts, PSWB blocks and captions,
+    Ironmate math and the FFSS circuit's table and stepped frames, each drawn as text by its owner, none left as source."""
     rich = _front()._rich_markdown()
     source = (ROOT / "docs/rich-markdown.md").read_text(encoding="utf-8")
-    chart = re.search(r'^```toon\n"multi-series":\n.*?^```$', source, re.S | re.M)[0]
     notes = [(label, path, (ROOT / path).read_text(encoding="utf-8")) for path, label in rich.preset_entries()]
     pocket = rich.pocket_markdown(notes)
-    plain = rich.render_terminal("# 端末\n\n" + chart + "\n\n" + pocket, color=False, width=80)
+    extra = ('```toon\nblocks[1]:\n  - type: kv\n    rows[1]:\n      - [2]: 担当,myon\n```\n\n'
+             '```toon\ncaption:\n  text: 字幕の一行\n```')
+    plain = rich.render_terminal("# 端末\n\n" + source + "\n\n" + extra + "\n\n" + pocket, color=False, width=80)
     assert plain.startswith("端末\n══")
-    assert "┌─ toon\n│ \"multi-series\":" in plain
+    assert "┌─ toon" not in plain and "┌─ mathml" not in plain, plain
+    assert "📊 " in plain and "担当  myon" in plain and "字幕の一行" in plain
     assert "| 条件 |" not in plain and "│ 条件" in plain   # the circuit's table is drawn, not left as pipes
     assert "── ⏱️ 0 ──" in plain and "\x1b[" not in plain
     assert "\x1b[" in rich.render_terminal(pocket, width=80)
