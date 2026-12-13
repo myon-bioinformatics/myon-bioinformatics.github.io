@@ -272,6 +272,12 @@ jobs:
       - name: Check the rich Markdown editing page in Chromium
         if: needs.static.outputs.full == 'true'
         run: python -m pytest tests/test_rich_markdown_notation_css.py -k in_chromium -q -rs
+      # 🎨 A badge or a tone reads at WCAG AA (4.5:1) on every theme, in the light and the dark preference; no Chromium here fails the test instead of skipping it.
+      - name: Check the rich Markdown badge and tone contrast in Chromium
+        if: needs.static.outputs.full == 'true'
+        env:
+          PORTFOLIO_REQUIRE_CHROMIUM: "1"
+        run: python -m pytest tests/test_rich_markdown_tone_contrast.py -k in_chromium -q -rs
       - name: Checkout current Ironmate Office inputs
         if: needs.static.outputs.studio == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
