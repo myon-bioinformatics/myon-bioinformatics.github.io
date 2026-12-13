@@ -2532,3 +2532,57 @@ def test_nagoya_manuscript_variants_are_a_world_or_refused(name):
 
 def test_the_nagoya_example_is_its_manuscript():
     assert W.example_data("nagoya") == W.manuscript_world("nagoya")
+
+
+VILLAGE_TEXT = (ROOT / "docs/world-overworld.md").read_text(encoding="utf-8")
+
+
+def _village_variant(name):
+    """🌍 村: six lands written as ``land:`` (theme and seed) with their spots, a real floor, then the RPG as ``rpg:`` parts."""
+    head, *sections = re.split(r"^(?=## )", VILLAGE_TEXT, flags=re.M)
+    floors, parts = sections[:7], sections[7:]
+    if name.startswith("land-added-seed-"):                        # 🎲 a new land: only its theme and seed are written
+        seed = random.Random(int(name.rsplit("-", 1)[1])).randint(1, 10 ** 6)
+        return VILLAGE_TEXT + (f"\n## 🌲 森の奥\n\n```toon\nfloor:\n  id: grove\n  label: 🌲 森の奥\n  land:\n    theme: forest\n    seed: {seed}\n"
+                               "  spots[1]:\n    - id: grove-town\n      x: 48\n      y: 48\n      label: 🏡 森の奥の家\n      body: 森の奥の家です。\n```\n"), seed
+    return {
+        "as-written": VILLAGE_TEXT,
+        "prose-rewritten": re.sub(r"^(?!```|#|  |-|[a-z])(.+)$", "書き直した説明。", VILLAGE_TEXT, flags=re.M),
+        "parts-reordered": head + "".join(floors) + "".join(reversed(parts)),
+        "land-unknown-theme": VILLAGE_TEXT.replace("theme: forest", "theme: volcano", 1),
+        "land-extra-key": VILLAGE_TEXT.replace("theme: forest\n", "theme: forest\n    size: 3\n", 1),
+        "part-twice": VILLAGE_TEXT + "\n" + parts[0],
+        "unknown-quiz-topic": VILLAGE_TEXT.replace("quizzes: 村の研究室", "quizzes: 海底の研究室", 1),
+        "spot-twice": VILLAGE_TEXT.replace("    - id: forest-landmark\n", "    - id: forest-town\n", 1),
+        "lands-only": head + "".join(floors[:6]),
+    }[name], None
+
+
+VILLAGE_READ = ["as-written", "prose-rewritten", "parts-reordered", "lands-only", *(f"land-added-seed-{seed}" for seed in range(6))]
+VILLAGE_REFUSED = ["land-unknown-theme", "land-extra-key", "part-twice", "unknown-quiz-topic", "spot-twice"]
+
+
+@pytest.mark.parametrize("name", VILLAGE_READ + VILLAGE_REFUSED)
+def test_village_manuscript_variants_are_a_world_or_refused(name):
+    text, seed = _village_variant(name)
+    if name in VILLAGE_REFUSED:
+        assert text != VILLAGE_TEXT, name
+        with pytest.raises(ValueError):
+            W.world_validate(W.world_manuscript(text))
+        return
+    world = W.world_validate(W.world_manuscript(text))
+    written = W.world_validate(W.example_data("overworld"))
+    if name == "lands-only":                                        # no rpg: parts: still a world to walk, with no adventure
+        assert "rpg" not in world and world["floors"] == written["floors"][:6]
+        return
+    if seed is None:
+        assert world == written                                     # the parts' order and the prose do not change the world
+    else:                                                           # the terrain is the theme and seed's, the spot is as written
+        grove = W.land_floor("forest", seed=seed, id="grove", label="🌲 森の奥")
+        assert world["floors"][:-1] == written["floors"] and world["floors"][-1]["id"] == "grove"
+        assert world["floors"][-1]["props"] == grove["props"] and [s["id"] for s in world["floors"][-1]["spots"]] == ["grove-town"]
+    assert world["rpg"]["quizzes"] == W.SCHOOL_LESSONS["村の研究室"]
+
+
+def test_the_village_example_is_its_manuscript():
+    assert W.example_data("overworld") == W.manuscript_world("overworld")
