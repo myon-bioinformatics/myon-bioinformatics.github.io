@@ -2402,3 +2402,81 @@ class OsakaDetectiveTests(unittest.TestCase):
             with self.subTest(bad=bad if isinstance(bad, str) else list(bad)):
                 with self.assertRaises(ValueError):
                     W.detective_validate(bad, floors=floors)
+
+
+# 📝 Worlds written as Markdown＋TOON: each variant of a manuscript, from as written to broken, is a world or is refused.
+SCHOOL_TEXT = (ROOT / "docs/world-school.md").read_text(encoding="utf-8")
+
+
+def _school_sections():
+    head, *sections = re.split(r"^(?=## )", SCHOOL_TEXT, flags=re.M)
+    return head, sections
+
+
+def _school_variant(name):
+    head, sections = _school_sections()
+    if name.startswith("random-lines-seed-"):                    # 🎲 a talk line with TOON's delimiters and other scripts
+        pick = random.Random(int(name.rsplit("-", 1)[1]))
+        pool = 'abcXYZ019 :,-"\'[]{}#|日本語　🧬'
+        line = "".join(pick.choice(pool) for _ in range(pick.randint(1, 60))).strip() or "x"
+        codec = W._manuscript_codec()
+        quoted = codec.dumps({"k": line})[3:]
+        first = re.search(r"^( *)lines\[(\d+)\]:\n\1  - .*$", SCHOOL_TEXT, re.M)
+        indent, count = first[1], int(first[2])
+        text = SCHOOL_TEXT.replace(first[0], f"{indent}lines[{count + 1}]:\n{indent}  - {quoted}" + first[0][first[0].index("\n"):], 1)
+        return text, line
+    gym = sections[1].replace("## 校庭", "## 体育館").replace("\n  id: yard\n", "\n  id: gym\n").replace("\n  label: 校庭\n", "\n  label: 体育館\n")
+    gym = re.sub(r"(- id: |if_item: |\n {6}- id: )(?!gym)([a-z-]+)", lambda m: m[1] + "gym-" + m[2], gym)
+    added_head = head.replace("floors[5]: classroom,yard,lab,library,computer-lab", "floors[6]: classroom,yard,lab,library,computer-lab,gym")
+    return {
+        "as-written": SCHOOL_TEXT,
+        "prose-rewritten": re.sub(r"^(?!```|#|  |-|[a-z])(.+)$", "書き直した説明。", SCHOOL_TEXT, flags=re.M),
+        "floor-added": added_head + "".join(sections) + "\n" + gym,
+        "floors-reordered": head + "".join([sections[1], sections[0], *sections[2:]]),
+        "no-world-block": re.sub(r"```toon\nworld:.*?```\n", "", head, flags=re.S) + "".join(sections),
+        "two-world-blocks": head + head[head.index("```toon"):] + "".join(sections),
+        "floor-without-block": head + "".join(sections) + "\n## 屋上\n\n屋上の説明だけ。\n",
+        "floor-with-two-blocks": head + sections[0] + sections[1][sections[1].index("```toon"):] + "".join(sections[1:]),
+        "key-beside-floor": head + sections[0].replace("```toon\nfloor:", "```toon\nnote: extra\nfloor:", 1) + "".join(sections[1:]),
+        "world-holds-floors": head.replace("```toon\nworld:\n", "```toon\nworld:\n  floors[0]:\n", 1) + "".join(sections),
+        "no-floors": head,
+        "unknown-floor-in-order": head.replace("floors[5]: classroom,yard,lab,library,computer-lab", "floors[5]: classroom,yard,lab,library,gym") + "".join(sections),
+        "item-from-nowhere": SCHOOL_TEXT.replace("if_item: classroom-note", "if_item: lost-note", 1),
+        "answer-past-choices": SCHOOL_TEXT.replace("answer: 0", "answer: 3", 1),
+        "spot-twice": head + "".join(sections) + "\n" + sections[0].replace("id: classroom\n", "id: classroom2\n", 1).replace("## 教室", "## 教室2", 1),
+    }[name], None
+
+
+SCHOOL_READ = ["as-written", "prose-rewritten", "floor-added", "floors-reordered", *(f"random-lines-seed-{seed}" for seed in range(6))]
+SCHOOL_REFUSED = ["no-world-block", "two-world-blocks", "floor-without-block", "floor-with-two-blocks", "key-beside-floor",
+                  "world-holds-floors", "no-floors", "unknown-floor-in-order", "item-from-nowhere", "answer-past-choices", "spot-twice"]
+
+
+@pytest.mark.parametrize("name", SCHOOL_READ + SCHOOL_REFUSED)
+def test_school_manuscript_variants_are_a_world_or_refused(name):
+    text, line = _school_variant(name)
+    if name in SCHOOL_REFUSED:
+        assert text != SCHOOL_TEXT, name
+        with pytest.raises(ValueError):
+            W.world_validate(W.world_manuscript(text))
+        return
+    world = W.world_validate(W.world_manuscript(text))
+    written = W.world_validate(W.example_data("school"))
+    floors = [floor["id"] for floor in world["floors"]]
+    assert world["id"] == "school" and set(floors) >= {"classroom", "yard", "lab", "library", "computer-lab"}
+    if name in ("as-written", "prose-rewritten"):
+        assert world == written                                     # prose is for the reader: the world is only its blocks
+    if name == "floor-added":
+        assert floors[-1] == "gym" and world["education"]["floors"][-1] == "gym"
+        assert len(world["floors"][-1]["spots"]) == len(world["floors"][1]["spots"])
+    if name == "floors-reordered":
+        assert floors[:2] == ["yard", "classroom"]
+    if line is not None:                                            # the line comes back exactly, delimiters and all
+        assert line == world["floors"][0]["spots"][0]["talk"]["lines"][0]
+
+
+def test_the_school_example_is_its_manuscript():
+    assert W.example_data("school") == W.manuscript_world("school")
+    once = W.world_validate(W.example_data("school"))
+    assert [floor["id"] for floor in once["floors"]] == once["education"]["floors"]
+    assert [heading[3:] for heading in re.findall(r"^## .+$", SCHOOL_TEXT, re.M)] == [floor["label"] for floor in once["floors"]]
