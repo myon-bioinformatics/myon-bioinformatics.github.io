@@ -23,6 +23,7 @@ def _rich_markdown():
 
 
 RICH = _rich_markdown()
+SPAN_CSS = md.span_stylesheet() + RICH.SPAN_THEME_CSS  # the provider's badge and tone styles, then the site's per-theme tone colors
 
 
 def _drawn(source):
@@ -87,7 +88,7 @@ QUIET = "{漢字|かんじ} H~2~O x^2^ ==強調== ++Ctrl++\n\n| a | b |\n|--:|:-
 @pytest.mark.parametrize("source", [BADGE, TONE, BADGE + TONE])
 def test_a_badge_or_a_tone_brings_the_span_stylesheet_once_and_nothing_else(source):
     css = RICH.notation_css(_drawn(source), md)
-    assert css == md.span_stylesheet() and ".markdown-alert" not in css and ".footnotes" not in css
+    assert css == SPAN_CSS and ".markdown-alert" not in css and ".footnotes" not in css
 
 
 def test_a_captioned_figure_brings_its_width_rule_and_only_then():
@@ -102,8 +103,8 @@ def test_a_captioned_figure_brings_its_width_rule_and_only_then():
 
 def test_every_notation_style_comes_together_in_a_fixed_order_and_each_once():
     css = RICH.notation_css(_drawn(BADGE + "\n" + FIGURE + "\n" + ALERT + "\n" + FOOTNOTE), md)
-    assert css.count(md.span_stylesheet()) == 1 and css.count(RICH.FIGURE_THEME_CSS) == 1
-    assert css.index(".markdown-alert-title {") < css.index(".footnotes {") < css.index(md.span_stylesheet()) < css.index(RICH.FIGURE_THEME_CSS)
+    assert css.count(SPAN_CSS) == 1 and css.count(RICH.FIGURE_THEME_CSS) == 1
+    assert css.index(".markdown-alert-title {") < css.index(".footnotes {") < css.index(SPAN_CSS) < css.index(RICH.FIGURE_THEME_CSS)
 
 
 @pytest.mark.parametrize("source", ["通常の本文だけ\n", BADGE, FIGURE, BADGE + "\n" + FIGURE])
@@ -112,14 +113,14 @@ def test_the_editing_page_always_carries_the_span_and_figure_styles_in_the_page_
     page = _page(monkeypatch, tmp_path, source)
     config = json.loads(re.search(r'<script type="application/json" id="rich-markdown-config">(.*?)</script>', page, re.S)[1])
     for css in (re.sub(r"<script\b.*?</script>", "", page, flags=re.S), config["paged_css"]):
-        assert css.count(md.span_stylesheet()) == 1 and ".md-tone-warning" in css
+        assert css.count(SPAN_CSS) == 1 and ".md-tone-warning" in css
         assert css.count(RICH.FIGURE_THEME_CSS) == 1
 
 
 def test_typed_styles_are_added_once_beside_the_alert_and_footnote_styles_that_wait_for_the_build():
-    assert RICH.notation_css("", md, typed=True) == md.span_stylesheet() + RICH.FIGURE_THEME_CSS
+    assert RICH.notation_css("", md, typed=True) == SPAN_CSS + RICH.FIGURE_THEME_CSS
     css = RICH.notation_css(_drawn(BADGE + "\n" + FIGURE + "\n" + ALERT), md, typed=True)
-    assert css.count(md.span_stylesheet()) == 1 and css.count(RICH.FIGURE_THEME_CSS) == 1 and ".markdown-alert-title {" in css
+    assert css.count(SPAN_CSS) == 1 and css.count(RICH.FIGURE_THEME_CSS) == 1 and ".markdown-alert-title {" in css
     assert ".footnotes {" not in css  # alerts and footnotes keep arriving only with a drawing that has them
     assert RICH.notation_css("", md) == ""  # a published page's own CSS still waits for its syntax
 

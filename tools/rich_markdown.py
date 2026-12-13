@@ -111,6 +111,17 @@ ALERT_THEME_CSS = (
 )
 FOOTNOTE_THEME_CSS = ".footnotes{border-top-color:var(--ui-border,#d0d7de);overflow-wrap:anywhere}"
 
+# A badge or a tone is text in its own color, so that color has to read on whatever the page's theme paints under it. The provider's
+# stylesheet gives one color per tone, chosen for a light ground (4.2:1 on the pale themes, 3:1 on the dark ones). Each tone here is
+# (light-ground color, dark-ground color), each 5:1 on its theme's grounds (WCAG AA is 4.5:1); light-dark() follows the page's
+# color-scheme (PySaiyanWeBoo sets it for every theme, and a page with none, such as the paged export, is light). The rules come after
+# the provider's and the default rule before the tone rules, since equal weight is decided by order. A browser without light-dark()
+# ignores the declaration and keeps the provider's color. tests/test_rich_markdown_tone_contrast.py measures it in Chromium.
+SPAN_TONES = {"neutral": ("#57606a", "#9ea7b0"), "accent": ("#6639ba", "#bf9bff"), "info": ("#0550ae", "#6cb6ff"),
+              "success": ("#116329", "#4cc260"), "warning": ("#7d4e00", "#e3b341"), "danger": ("#a40e26", "#ff8a80")}
+SPAN_THEME_CSS = (".md-tone,.md-badge{--md-tone:light-dark(%s,%s)}" % SPAN_TONES["neutral"]
+                  + "".join(".md-tone-%s{--md-tone:light-dark(%s,%s)}" % (name, *colors) for name, colors in SPAN_TONES.items()))
+
 # A captioned image keeps to the page width (the image's own size would push a 320px screen sideways) and its caption wraps.
 FIGURE_THEME_CSS = "figure:has(>figcaption)>img{display:block;max-width:100%;height:auto}figure>figcaption{overflow-wrap:anywhere}"
 
@@ -131,7 +142,7 @@ def notation_css(fragment, markdown, typed=False):
         footnotes = markdown.default_stylesheet()
         css += footnotes[footnotes.index(".footnotes {"):] + FOOTNOTE_THEME_CSS
     if typed or any(mark in fragment for mark in SPAN_MARKS):
-        css += markdown.span_stylesheet()
+        css += markdown.span_stylesheet() + SPAN_THEME_CSS
     if typed or FIGURE_MARK in fragment:
         css += FIGURE_THEME_CSS
     return css
