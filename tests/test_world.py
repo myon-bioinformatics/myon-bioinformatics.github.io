@@ -326,6 +326,9 @@ def test_tools_map_an_emoji_to_one_feature_and_are_checked():
     bad = [{"🏠": {"body": "x"}}, {"⚙️": {"body": "x"}}, {"🌐": {"body": "x"}}, {"a": {"body": "x"}},                # the page's own icons; plain ASCII
            {"🏫": {}}, {"🏫": {"body": "x", "floor": "yard"}}, {"🏫": {"floor": "roof"}}, {"🏫": {"spots": []}}, {"🏫": {"spots": ["nope"]}},
            {"🏫": {"body": "x", "slot": "top"}}, {"🏫": {"body": "x", "icon": "y"}}, {"🏫": "x"}, {f"{chr(0x1F600 + i)}": {"body": "x"} for i in range(9)}]
+    bad += [{glyph: {"body": "x"}} for glyph in W.WORLD_EMBEDDED_CONTROLS.values()]
+    bad += [{"🗺️": {"body": "first"}, "🗺": {"body": "second"}},
+            {"🗺︎": {"body": "first"}, "🗺️": {"body": "second"}}]
     for tools in bad:
         with pytest.raises(ValueError):
             W.world_validate(_world(tools=tools))
@@ -351,6 +354,25 @@ def test_a_shell_world_is_icons_in_a_header_a_side_and_a_footer():
     assert 'data-grid data-shell' in html and ' data-shell' in html
     old = W.world_html({"schema": W.WORLD_SCHEMA, "floors": [{"id": "a", "label": "A", "width": 128, "height": 128, "spots": [{"id": "s", "x": 8, "y": 8, "label": "S"}]}]})
     assert "ui-world-head" not in old and "data-shell" not in old and ">Close<" in old                          # worlds without a grid keep their layout and markup
+
+
+def test_embedded_world_controls_have_different_glyphs_from_site_chrome():
+    site = ui.chrome_html({"id": "site", "home": "/"})
+    local = W.world_html(_world(), embedded=True)
+
+    def control_glyph(markup, key):
+        pattern = (r'<a class="ui-world-home"[^>]*>([^<]+)</a>' if key == "home" else
+                   rf'<details class="ui-world-menu"[^>]*data-menu="{key}"[^>]*><summary[^>]*>([^<]+)</summary>')
+        match = re.search(pattern, markup)
+        assert match is not None, key
+        return ui.emoji_key(match.group(1))
+
+    site_icons = {control_glyph(site, key) for key in W.WORLD_EMBEDDED_CONTROLS}
+    world_icons = {control_glyph(local, key) for key in W.WORLD_EMBEDDED_CONTROLS}
+    assert len(world_icons) == len(W.WORLD_EMBEDDED_CONTROLS)
+    assert site_icons.isdisjoint(world_icons)
+    for key, glyph in W.WORLD_EMBEDDED_CONTROLS.items():
+        assert control_glyph(local, key) == ui.emoji_key(glyph)
 
 
 def test_any_world_may_ask_for_the_shell_and_a_catalogue_can_too():

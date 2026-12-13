@@ -29,7 +29,7 @@ from typing import Any, Callable, NamedTuple
 from urllib.parse import quote, urlsplit
 
 from pysaiyanweboo import (CHROME_LANGS, COUNTER_ATTACK_ORBS, COUNTER_HEAL_ORBS, COUNTER_MAX_ORBS, DIAL_CSS, DIAL_JS, EARTH_RADIUS_M, GARDEN_GLYPHS, GARDEN_REWARDS, GifCamera, bundled_css,
-                           chrome_word, contrast_ratio, counter_effect, counter_garden, counter_label, dial_html, encode_gif, js_source, launch_chromium, module_script, parse_coordinate, play_random,
+                           chrome_word, contrast_ratio, counter_effect, counter_garden, counter_label, dial_html, emoji_key, encode_gif, js_source, launch_chromium, module_script, parse_coordinate, play_random,
                            render_document, shell_js, study_validate, tolerance_area, try_parse_maps_url)
 
 def _support_module(stem):
@@ -543,10 +543,13 @@ def tools_validate(tools_in: Any, *, floor_ids: Any = (), spot_ids: Any = ()) ->
     if not isinstance(tools_in, dict) or len(tools_in) > 8:
         raise ValueError("tools maps up to 8 emoji to a feature")
     kinds = ("floor", "spots", "href", "links", "body") if floor_ids else ("href", "links", "body")
+    taken = {emoji_key(glyph) for glyph in WORLD_BUILTIN_TOOLS}
     for key, tool in tools_in.items():
         emoji = _world_emoji(key)
-        if _plain_emoji(emoji) in WORLD_BUILTIN_TOOLS or emoji in tools:
+        identity = emoji_key(emoji)
+        if not identity or identity in taken:
             raise ValueError(f"{emoji} is already used by the page itself; tools take other emoji")
+        taken.add(identity)
         if not isinstance(tool, dict) or set(tool) - _WORLD_TOOL_KEYS - set(kinds) or sum(k in tool for k in kinds) != 1:
             raise ValueError(f"a tool has label, label_en, labels, slot and exactly one of {', '.join(kinds)}")
         slot = tool.get("slot", "head")
@@ -2512,13 +2515,13 @@ WORLD_TEXT.update({
     'quiz': ('クイズ', 'Quiz', 'Quiz', 'Cuestionario', 'Quiz', 'اختبار', '问答', 'Викторина', 'Kuis', 'Quiz', 'Jaribio'),
 })
 
-WORLD_BUILTIN_TOOLS = ("🏠", "⭐", "🎒", "🏆", "⚙", "🌐", "☰", "⋯", "🛗", "🚪", "🖼", "📷", "🧹")   # emoji the page itself uses (🛗 its floors; 🚪 is the site foot's); a tool of your own takes another
+# World-local operations coexist with the outer site's chrome in an embedded map.
+# Keys are operation meanings, not glyphs; the site keeps its own PSWB chrome.
+WORLD_EMBEDDED_CONTROLS = {"home": "🏡", "settings": "🔧", "spots": "📍", "more": "⋮"}
+WORLD_BUILTIN_TOOLS = ("🏠", "⭐", "🎒", "🏆", "⚙", "🌐", "☰", "⋯", "🛗", "🚪", "🖼", "📷", "🧹",
+                       *WORLD_EMBEDDED_CONTROLS.values())
 _WORLD_TOOL_KEYS = {"label", "label_en", "labels", "slot"}
 _WORLD_LANG_CODES = tuple(code for code, _ in CHROME_LANGS)
-
-
-def _plain_emoji(value: str) -> str:
-    return value.replace("\ufe0e", "").replace("\ufe0f", "")
 
 
 def _wt(key: str, labels: dict[str, str] | None = None) -> str:
@@ -2827,6 +2830,8 @@ def _shell_html(world: dict[str, Any], *, head: str, radios: str, view: str, tai
     wid, floors, avatars, tools = world["id"], world["floors"], world.get("avatars", []), world.get("tools", {})
     categories, playable, tiled = _world_categories(floors), _world_playable(world), any(f.get("tile") for f in floors)
     icon = _menu_html
+    def glyph(action: str, standalone: str) -> str:
+        return WORLD_EMBEDDED_CONTROLS[action] if embedded else standalone
     on_floor = {sp["id"]: f["id"] for f in floors for sp in f["spots"]}
     def rows(ul_class: str, spots: list[dict[str, Any]], star: bool = False, data: str = "") -> str:
         return f'<ul class="ui-world-rows {ul_class}"{data}>' + "".join(
@@ -2838,7 +2843,7 @@ def _shell_html(world: dict[str, Any], *, head: str, radios: str, view: str, tai
         return _tool_html(emoji, tool, wid=wid, spot_rows=lambda ids: rows("", [by_id[i] for i in ids]))
     chips = ("".join(f'<label for="{wid}-cat-{"value-" + c if c else "all"}" data-cat="{c}">{escape(c or "all")}</label>' for c in ["", *categories])
              if categories else "")
-    side = icon(wid, "spots", "📍" if embedded else "☰", _wt("places"), (f'<nav class="ui-world-chips">{chips}</nav>' if chips else "") +
+    side = icon(wid, "spots", glyph("spots", "☰"), _wt("places"), (f'<nav class="ui-world-chips">{chips}</nav>' if chips else "") +
                 "".join(rows("ui-world-spots", f["spots"], star=True, data=f' data-floor="{f["id"]}"') for f in floors))
     side += "".join(custom(e, t) for e, t in tools.items() if t["slot"] == "side")
     real = any(f.get("real") for f in floors)
@@ -2847,7 +2852,7 @@ def _shell_html(world: dict[str, Any], *, head: str, radios: str, view: str, tai
         walk = ('<div class="ui-world-motion-controls" hidden><form class="ui-world-walk"><label>X <input name="x" type="number" inputmode="decimal" autocomplete="off" enterkeyhint="go" min="0" step="any" required placeholder="0"></label>'
                 f'<label>Y <input name="y" type="number" inputmode="decimal" autocomplete="off" enterkeyhint="go" min="0" step="any" required placeholder="0"></label><button {_wt("walk")}>🚶</button></form>{me}</div>') if playable else ""
         backdrop = f'<button type="button" class="ui-world-real" data-real hidden {_wt("backdrop")}>🖼️📷</button>' if real else ""
-        side += icon(wid, "more", "⋯", _wt("screen"), walk + backdrop, hidden=True)
+        side += icon(wid, "more", glyph("more", "⋯"), _wt("screen"), walk + backdrop, hidden=True)
     settings = ((f'<button type="button" class="ui-world-pause" aria-pressed="false" data-pause="⏸️" data-resume="▶️" {_wt("pause")}>⏸️</button>' if playable else "") +
                 (f'<button type="button" data-pick-open {_wt("avatar")}>🙂✏️</button>' if avatars else "") +
                 f'<label class="ui-world-lang">🌐 <select data-lang {_wt("language")}>' +
@@ -2860,12 +2865,12 @@ def _shell_html(world: dict[str, Any], *, head: str, radios: str, view: str, tai
                  '</select></label>' if any(f["spots"] for f in floors) else ""))
     bag = (icon(wid, "bag", "🎒", _wt("bag"), '<p class="ui-world-empty" aria-hidden="true">🎒</p><ul class="ui-world-rows ui-world-bag"></ul>', hidden=True)
            if any("item" in s for f in floors for s in f["spots"]) or bool(world.get("rescue")) or bool(world.get("detective")) else "")
-    header_tools = (f'<a class="ui-world-home" href="#{wid}-map" data-home {_wt("home")}>🏠</a>' +
+    header_tools = (f'<a class="ui-world-home" href="#{wid}-map" data-home {_wt("home")}>{glyph("home", "🏠")}</a>' +
                     "".join(custom(e, t) for e, t in tools.items() if t["slot"] == "head") +
                     icon(wid, "favorites", "⭐", _wt("favorites"), '<p class="ui-world-empty" aria-hidden="true">☆</p><ul class="ui-world-rows ui-world-favs"></ul>', hidden=True) +
                     bag +
                     (icon(wid, "progress", "🏆", _wt("progress"), education_progress(world), hidden=True) if world.get("education") else "") +
-                    icon(wid, "settings", "⚙️", _wt("settings"), settings, hidden=True))
+                    icon(wid, "settings", glyph("settings", "⚙️"), _wt("settings"), settings, hidden=True))
     foot = (f'<footer class="ui-world-foot"><nav class="ui-world-bar">{floor_labels}</nav>'
             f'<label class="ui-world-goto-wrap">🛗 <select class="ui-world-goto" {_wt("floor")}>' +
             "".join(f'<option value="{f["id"]}"{" selected" if i == 0 else ""}>{escape(f["label"])}</option>' for i, f in enumerate(floors)) +
@@ -3487,7 +3492,7 @@ for(const hidden of [false,true]){for(const note of notes){const span=document.c
 const chars=baseChars+notes.reduce((n,note)=>n+[...note.text].length+6,0);board.dataset.chars=chars;run.style.animationDuration=boardSeconds(chars)+"s";tick()})}}
 // 🏠 asks first (the shared dialog: 🏠 goes, ✖️ stays): home resets the floor, the filter and the sheet.
 const goHome=()=>{shut();close();follow=false;allCategories();setFloor(el.querySelector('input[name$="-floor"]')?.value,true);home()};
-el.querySelector('[data-home]')?.addEventListener('click',e=>{e.preventDefault();shut();ask('🏠❓',[{glyph:'🏠',t:'home',value:true}],'home').then(v=>{if(v)goHome()})});
+el.querySelector('[data-home]')?.addEventListener('click',e=>{e.preventDefault();const glyph=e.currentTarget.textContent.trim();shut();ask(glyph+'❓',[{glyph,t:'home',value:true}],'home').then(v=>{if(v)goHome()})});
 const close=()=>{
  const hadSheet=!!el.querySelector(".ui-sheet-item[data-open]");open(null);
  // Removing the sheet changes the camera clamp. Settle it before the next marker click.

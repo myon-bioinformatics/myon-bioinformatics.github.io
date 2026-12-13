@@ -734,15 +734,25 @@ class SchoolTests(unittest.TestCase):
     def test_native_menus_keep_worlds_and_site_chrome_independent_without_javascript(self):
         """A map and the site chrome may share a spec id; each map keeps its native menu group."""
         worlds = [{**SPEC, "id": key} for key in ("tools", "second")]
-        chrome = ui.component_parts("chrome", {"id": "tools", "tools": {
+        chrome = ui.component_parts("chrome", {"id": "tools", "home": "/", "tools": {
             "🧪": {"label": "First", "body": "First panel"}, "🔬": {"label": "Second", "body": "Second panel"}}})
-        body = chrome["html"] + "".join(W.world_html(world) for world in worlds)
+        body = chrome["html"] + "".join(W.world_html(world, embedded=True) for world in worlds)
         css = W.bundled_css() + chrome["css"] + "".join(W.world_css(world, base=i == 0) for i, world in enumerate(worlds))
         path = Path(self.tmp.name) / "native-menus.html"
         path.write_text(W.render_document(trusted_html=body, css=css), encoding="utf-8")
         for width in (320, 1280):
             with self.subTest(width=width):
                 page = self.open(width=width, js=False, path=path)
+                # Compare the composed controls, not arbitrary map decorations or text.
+                site_icons, world_icons = set(), set()
+                for key, glyph in W.WORLD_EMBEDDED_CONTROLS.items():
+                    selector = ".ui-world-home" if key == "home" else f'[data-menu="{key}"] > summary'
+                    site_icons.add(ui.emoji_key(page.locator("#tools-chrome " + selector).text_content()))
+                    world_glyph = page.locator("#tools-map " + selector).text_content()
+                    self.assertEqual(ui.emoji_key(world_glyph), ui.emoji_key(glyph))
+                    world_icons.add(ui.emoji_key(world_glyph))
+                self.assertEqual(len(world_icons), len(W.WORLD_EMBEDDED_CONTROLS))
+                self.assertTrue(site_icons.isdisjoint(world_icons))
                 outer = page.locator('#tools-chrome [data-menu="tool"]')
                 first = page.locator('#tools-map [data-menu="tool"]')
                 second = page.locator('#second-map [data-menu="tool"]')

@@ -106,6 +106,9 @@ A grid world (or any world with `"shell": true`, or with `tools`) keeps the page
 vertical scrolling and nothing changes page. The screen is icons; the words are each button's `aria-label` and tooltip, in 11 languages (below).
 
 * **Header** (the whole world): the info board, then 🏠 / ⭐ / ⚙️ and the emoji tools you add.
+  Embedded worlds use 🏡 home, 🔧 settings, 📍 places and ⋮ more, from `WORLD_EMBEDDED_CONTROLS`.
+  They are different operations from the outer site's 🏠 / ⚙️ / ☰ / ⋯. The menu keys and accessible labels remain
+  the operation identities. Extra tools cannot reuse a reserved glyph or a presentation-selector variant.
   * **🏠** home: first floor, everything in view, sheet and menus closed.
   * **⭐** favourites: a ☆ in the ☰ list stars a place; the ⭐ panel lists them (on any floor) and takes you there. They are a light cache: kept in this browser
     (`localStorage` key `ui-world:<id>`, with preferences, the bag and opt-in learning progress) and restored on the next visit. No dialog, no per-floor favourites, no export.
