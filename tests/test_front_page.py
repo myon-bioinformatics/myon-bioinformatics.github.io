@@ -852,7 +852,7 @@ def test_rich_markdown_draws_an_edited_ffss_circuit_in_the_preview_and_the_paged
     expect(live.locator("code.language-toon")).to_have_count(0)
     frames = [(page.screenshot(), "✍️ 編集した ffss ブロック → プレビュー", True)]
     edited_case = live.locator("figure.ui-terminal", has_text="RC = 8（編集）")         # 🖥️ every tank and link, stepped by hand
-    expect(edited_case.locator("pre:visible")).to_contain_text("⏱️ 0")
+    expect(edited_case.locator("pre:visible")).to_have_attribute("aria-label", "⏱️ 0")
     edited_case.locator("label", has_text="⏱️ 12").click()
     expect(edited_case.locator("pre:visible")).to_have_attribute("aria-label", "⏱️ 12")
     expect(edited_case.locator("pre:visible")).to_contain_text("コンデンサ → 大地")
