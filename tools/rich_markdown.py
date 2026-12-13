@@ -411,6 +411,12 @@ def _module(name, path):
 
 
 @functools.cache
+def _dragowing():
+    """📈 DRAgoWing by its vendored file: it draws the charts and names the chart kinds (``FIGURE_KINDS``)."""
+    return _module("rich_markdown_dragowing", ROOT / "vendor/dragowing/dragowing.py")
+
+
+@functools.cache
 def _drawn():
     """🎨 What the build drew, by what was typed (``language\\nbody`` → HTML): beside this file in the room."""
     return json.loads(Path(__file__).with_name("rich_markdown_drawn.json").read_text(encoding="utf-8"))
@@ -687,13 +693,8 @@ def render_fragment(source: str, *, build_time: dict | None = None, raw_html: bo
     import ascii_artist as aa
     import markdown as md
 
-    @functools.cache
-    def drawing():
-        return _module("rich_markdown_dragowing", ROOT / "vendor/dragowing/dragowing.py")
-
-    provider = SimpleNamespace(figure_fence_html=lambda body: drawing().figure_fence_html(body))
     extras = summoned() if build_time is None else build_time
-    renderers = extras | _fence_renderers(md, ascii_artist=aa, dragowing=provider, blocks=blocks)
+    renderers = extras | _fence_renderers(md, ascii_artist=aa, dragowing=_dragowing(), blocks=blocks)
     if drawn is not None:
         def record(language, render):
             def draw(body):

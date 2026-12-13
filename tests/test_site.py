@@ -3795,8 +3795,10 @@ def test_rich_markdown_initializes_only_selected_renderers(monkeypatch, tmp_path
         return original(name, *args, **kwargs)
 
     monkeypatch.setattr(rich.importlib.util, "spec_from_file_location", observe)
+    rich._dragowing.cache_clear()
     assert "<h1>Plain</h1>" in rich.render_fragment("# Plain", build_time={})
-    assert loaded == []
+    # 📈 DRAgoWing names the chart kinds, so it is read once; the build-time tools are not.
+    assert loaded == ["rich_markdown_dragowing"]
     blocks = '```pswb-blocks\n[{"type":"text","text":"Shared block"}]\n```'
     assert '<p>Shared block</p>' in rich.render_fragment(blocks, build_time={})
     assert 'language-pswb-blocks' in rich.render_fragment(blocks, build_time={}, blocks=False)
