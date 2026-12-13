@@ -133,9 +133,9 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
     for name in ('html.py', 'mathml.py', 'render_market.py'):
         assert room[f'pswlib/{name}'].encode('utf-8') == (files('pswlib') / name).read_bytes()
     assert all(room[f'ironlib/{name}'] == (ROOT / 'vendor/ironlib' / name).read_text(encoding='utf-8') for name in ('page_ooxml.py', 'pptx_mapping.py', 'slide_shell.json'))
-    drawn = json.loads(room['rich_markdown_drawn.json'])                         # 🎨 every shipped preset, including static page blocks
+    drawn = json.loads(room['rich_markdown_drawn.json'])                         # 🎨 every shipped preset (no page blocks: values are tables)
     assert {key.partition('\n')[0] for key in drawn} == {
-        'ascii-figure', 'dragowing-figure', 'mathml', 'pswb-blocks', 'toon',
+        'ascii-figure', 'dragowing-figure', 'mathml', 'toon',
         *(('latex', 'python') if summoned else ())}
     for name in ('LICENSE', '__init__.py', '_api.py', '_decoder.py', '_encoder.py', '_errors.py', '_text.py'):
         assert room[f'toon_format/{name}'] == (ROOT / 'vendor/toon_format' / name).read_text(encoding='utf-8')
@@ -436,13 +436,11 @@ def test_rich_markdown_presets_match_the_build_in_the_isolated_room(tmp_path):
     rich = _front()._rich_markdown()
     shell = (SITE / 'tools/index.html').read_text(encoding='utf-8')
     config = json.loads(re.search(r'<script type="application/json" id="rich-markdown-config">(.*?)</script>', shell)[1])
-    params = {'docs/fluidized-filter.md', 'docs/stacked-spring.md',
-              'docs/bottleneck-queue.md', 'docs/semicircular-rail.md'}
     assert list(config['presets']) == [path for path, _ in rich.preset_entries()]
     expected = []
     for path, source in config['presets'].items():
         shown = rich.render_fragment(source, with_toc=True)
-        assert shown.count('class="ui-params"') == int(path in params), path
+        assert 'class="ui-params"' not in shown, path                          # 🧮 conditions are Markdown tables, not sliders
         for language in ('pswb-blocks', 'ascii-figure', 'dragowing-figure', 'mathml'):
             assert f'language-{language}' not in shown, (path, language)
         # The FFSS input is presented as source; the diagram and curve use the existing renderers.
@@ -603,10 +601,12 @@ def test_portal_exposes_expected_pages():
     parser.feed((SITE / "index.html").read_text(encoding="utf-8"))
     assert "tools" in parser.ids
     assert EXPECTED_PAGES <= set(parser.links)
-    assert {"./tools/#listen", "./tools/#slide-studio", "./tools/#simulation"} <= set(parser.links)
+    assert {"./tools/#listen", "./tools/#slide-studio", "./tools/#chat"} <= set(parser.links)
     assert "./tools/#flow" not in parser.links
     shell = (SITE / "tools/index.html").read_text(encoding="utf-8")
-    assert re.search(r'<section\b[^>]*\bid="simulation"[^>]*\bdata-ui-view\b', shell) or re.search(r'<section\b[^>]*\bdata-ui-view\b[^>]*\bid="simulation"', shell)
+    assert re.search(r'<section\b[^>]*\bid="chat"[^>]*\bdata-ui-view\b', shell) or re.search(r'<section\b[^>]*\bdata-ui-view\b[^>]*\bid="chat"', shell)
+    for gone in ("simulation", "repo-map", "operations"):                             # 🗑 retired cards leave no panel or link
+        assert f"./tools/#{gone}" not in parser.links and f'id="{gone}"' not in shell
     assert not re.search(r'<section\b[^>]*\bid="flow"(?:\s|>)', shell)   # 🧰 #panels of the one screen, from the site
     assert "./tools/#browser-tools" not in parser.links                          # 🎵 the music studio took that page's place
 
@@ -800,9 +800,9 @@ def test_a_tools_card_shows_its_moving_sample_and_the_picture_opens_the_tool(tmp
     assert "project-sample" not in front.portal_cards() and "media/pages/tools/" not in (SITE / "index.html").read_text(encoding="utf-8")
     plain = front.portal_cards()
     assert all(f'<a href="{html_escape(href)}">{html_escape(label, quote=False)}</a>' in plain for card in front.PORTAL for label, href in card["links"])
-    cards = front.portal_cards(frozenset({"tools/gif", "tools/operations", "tools/maps", "gif", "tools/no-such-tool"}))
+    cards = front.portal_cards(frozenset({"tools/gif", "tools/molecule", "tools/maps", "gif", "tools/no-such-tool"}))
     assert cards.count('class="project-sample"') == 3
-    assert '<a href="./tools/#gif">' not in cards and '<a href="./tools/#simulation">開く →</a>' in cards        # one page: the picture; no picture: the words
+    assert '<a href="./tools/#gif">' not in cards and '<a href="./tools/#listen">開く →</a>' in cards        # one page: the picture; no picture: the words
     assert '<a class="project-sample" href="./tools/#maps">' in cards and '<a href="./tools/#maps">' not in cards   # 📍 real coordinates: one page
     worlds = front.portal_cards(frozenset({"tools/worlds"}))                                               # 🪐 walked places: relatives stay side by side
     spaces = PAGES.load_module('world_shell', 'scripts/world_shell.py').SPACES                             # every space of the world, as it names them
@@ -839,7 +839,7 @@ def test_a_tools_card_shows_its_moving_sample_and_the_picture_opens_the_tool(tmp
         entry = [('開く →', f"./tools/#{held[0]['id']}")] if held else []
         assert card['links'][:len(own or entry)] == (own or entry) and (own or entry), card['id']
     tools = front.portal_tools()                                                # 🧰 every tool once, whoever shows it; no card is a tool twice
-    assert len({tool["id"] for tool in tools}) == len(tools) == 14 and len(front.PORTAL) == 12
+    assert len({tool["id"] for tool in tools}) == len(tools) == 11 and len(front.PORTAL) == 9
     assert "documents" not in {tool["id"] for tool in tools} and not any("with" in tool for card in holders for tool in card["with"])
     assert set(holders[0]["words"]) >= {"文書生成工房", "リッチMarkdown", "HTML文書取込", "形式変換・検証"} and "テスト結果" in next(card for card in front.PORTAL if card["id"] == "chat")["words"]
     assert holders[0]["from"] == ("markdown", "ascii_artist", "DRAgoWing", "Ironmate", "PySaiyanWeBoo", "myon-bioinformatics")
@@ -857,7 +857,7 @@ def test_a_tools_card_shows_its_moving_sample_and_the_picture_opens_the_tool(tmp
     assert everything.count("<a href=") == sum(len(card["links"]) for card in several)
     assert ('<h3 id="gif">🎞 GIF工房</h3><a class="project-sample" href="./tools/#gif"><img src="./media/pages/tools/gif.gif" '
             'alt="🎥 🎞 GIF工房" loading="lazy" width="240" height="456"></a><p>') in cards
-    assert '<a class="project-sample" href="./tools/#operations"><img src="./media/pages/tools/operations.gif"' in cards
+    assert '<a class="project-sample" href="./tools/#molecule"><img src="./media/pages/tools/molecule.gif"' in cards
     samples = PAGES.tools_samples()                                              # what --record-samples opens: every page of the card, on the site
     assert list(samples) == [f"tools/{key}" for key in ids] and samples["tools/gif"] == (["https://myon-bioinformatics.github.io/tools/#gif"], "🎞 GIF工房")
     assert all(url.startswith("https://myon-bioinformatics.github.io/") for urls, _ in samples.values() for url in urls)
@@ -909,127 +909,6 @@ def test_tool_route_emoji_are_unique_and_round_trip_without_browser():
         if spec == 'cities':
             assert [ui.emoji_key(mark) for mark, tool in world.EXAMPLES[spec]['tools'].items()
                     if tool.get('floor') == route] == [ui.emoji_key(label.partition(' ')[0])]
-
-
-def test_flow_lab_links_provider_demos_without_regenerating_them(tmp_path):
-    """The FFSS README owns demos; Portfolio retains the lab and every static figure."""
-    import pysaiyanweboo as ui
-    ffss, dragowing = tmp_path / "ffss", tmp_path / "dragowing"
-    ffss.mkdir(); dragowing.mkdir()
-    (ffss / "fluidfullspeedsimulation.py").write_text(
-        "import sys, pathlib, json\n"
-        "HUB_FLOWS = {'gold': {'icon': '🪙', 'unit': 't'}}\n"
-        "export_ttl = lambda kind: '<urn:ffss:tank:vault> <urn:ffss:field:volume> 128.0 .\\n'\n"
-        "a = sys.argv[1:]\n"
-        "if __name__ != '__main__': pass\n"
-        "elif a[0] == 'run': pathlib.Path(a[a.index('--jsonl') + 1]).write_text('{\"id\": \"%s\", \"run\": \"x\"}\\n' % a[1])\n"
-        "else: raise AssertionError('unexpected FFSS command: ' + repr(a))\n", encoding="utf-8")
-    (dragowing / "dragowing.py").write_text(
-        "import sys, pathlib\n"
-        "a = sys.argv[1:]\n"
-        "assert pathlib.Path(a[a.index('--ffss') + 1]).read_text().count('\\n') == 3   # E30, E31 and E32 records\n"
-        "svg = pathlib.Path(a[a.index('--out') + 1]) / 'svg'; svg.mkdir(parents=True)\n"
-        "for f in ('F03_losses', 'F09_blood-flow'): (svg / (f + '.svg')).write_text('<svg/>')\n", encoding="utf-8")
-    (ffss / "fluidlib").mkdir()
-    for name in ("__init__.py", "moniac_engine.py", "fixedq.py", "fluids.py"):
-        (ffss / "fluidlib" / name).write_text(f"# {name}\n", encoding="utf-8")
-    engine = ffss / "fluidlib/moniac_engine.py"
-    engine.write_text(
-        "# moniac_engine.py\n"
-        "import json\n"
-        "def build(spec):\n"
-        "    assert sum(link['opening'] for link in spec['links']) == 1\n"
-        "def spec_ttl(spec, *, node_labels):\n"
-        "    return json.dumps([spec, node_labels])\n", encoding="utf-8")
-    receipt = PAGES.collect_flow(tmp_path / "site", ffss, dragowing, {"ffss": "a" * 40, "dragowing": "b" * 40})
-    gold, *nephron = receipt["presets"]
-    assert gold == {"label": "🏛️ 🪙 gold", "ttl": '<urn:ffss:tank:vault> <urn:ffss:field:volume> 128.0 .\n'
-                    '<urn:ffss:spec> <urn:ffss:field:icon> "🪙" .\n<urn:ffss:spec> <urn:ffss:field:title> "gold" .\n'
-                    '<urn:ffss:spec> <urn:ffss:field:unit> "t" .\n'}
-    cases = PAGES.nephron_flow_cases()
-    for preset, case in zip(nephron, cases, strict=True):
-        assert preset["label"] == case["label"]
-        assert json.loads(preset["ttl"]) == [case["spec"] | {"title": case["label"], "unit": case["unit"]}, case["node_labels"]]
-    python = json.loads((tmp_path / "site/media/flow/python.json").read_text(encoding="utf-8"))
-    assert receipt["python"] == sorted(python) == [
-        "dragowing.py", "flow_lab.py", "fluidlib/__init__.py", "fluidlib/fixedq.py", "fluidlib/fluids.py", "fluidlib/moniac_engine.py",
-    ]
-    assert python["fluidlib/moniac_engine.py"] == engine.read_text(encoding="utf-8")
-    assert python["flow_lab.py"] == (ROOT / "scripts/flow_lab.py").read_text(encoding="utf-8")   # 🐍 the page runs this file
-    assert receipt["schema"] == "flow-lab/4" and "demos" not in receipt
-    assert receipt["figures"] == ["F03_losses", "F09_blood-flow"]
-    assert sorted(p.name for p in (tmp_path / "site/media/flow").iterdir()) == [
-        "F03_losses.svg", "F09_blood-flow.svg", "python.json", "receipt.json"]
-    rendered = PAGES.render_flow(ui, tmp_path / "site")
-    page = rendered["tools/#simulation"].decode()                                            # 🧰 a #panel, built for tools/
-    assert 'id="workbench"' in page and "/flow/rig.mjs" not in page and "knowledge-" not in page   # 🏛️ one lab, no JS file of its own
-    assert 'href="https://github.com/myon-bioinformatics/FluidFullSpeedSimulation/blob/' + "a" * 40 + '/README.md"' in page
-    assert '#records' not in page and 'records.md' not in page and "⏸" not in page
-    config = json.loads(page.partition('data-pylab-config>')[2].partition("</script>")[0])      # 🐍 PySaiyanWeBoo's pylab desk
-    assert config["module"] == "flow_lab" and "data-ui-pylab" in page and "bindPylab(root, {pythonRoom, startTask})" in page
-    assert config["sources"] == "../media/flow/python.json" and config["pyodide"] == PAGES._chat().RUNTIME["pyodide"]
-    assert config["renderer"] == PAGES.FLOW_RENDERER and config["renderer_options"] == PAGES.FLOW_RENDERER_OPTIONS
-    # The shared PSWB component owns the controls, not Portfolio's page.
-    # Compare its complete markup instead of maintaining another button list or
-    # recreating the run/pause/reset lifecycle in the consumer.
-    desk = ui.pylab_html(sources=config["sources"], module=config["module"],
-                         pyodide=config["pyodide"], renderer=config["renderer"],
-                         renderer_options=config["renderer_options"], presets=config["presets"],
-                         title="", item_label="🎯 槽", text_label="📜 TTL（定義）",
-                         accept=".ttl,text/turtle", interval_ms=config["interval"])
-    assert page.count(desk) == 1
-    assert "plotly" not in config and "window.Plotly" not in page
-    assert [p["label"] for p in config["presets"]] == [
-        "💧 水", "🪙 金", "💴 通貨", "🍜 そうめん", "🧠 概念", "🏛️ 🪙 gold", *(case["label"] for case in cases),
-    ]
-    assert set(rendered) == {"tools/#simulation"}
-    assert "4次元ポケットシミュレーション" in page
-    assert "物理・🏦 経済・🧠 情報" in page
-    assert page.count('loading="lazy" decoding="async" src="../media/flow/') == 2
-    for name in receipt["figures"]:
-        assert f'src="../media/flow/{name}.svg"' in page
-    assert not re.search(r'../media/flow/[^"]+\.gif', page)
-    assert "2 図" in page and "FFSS aaaaaaa" in page and "/tree/" + "b" * 40 in page
-    staged = shell_panel("simulation")                                                         # 🧰 a #panel of the one screen
-    assert "⏸ このビルドでは記録していない" in staged and "media/flow/" not in staged
-
-
-def test_repository_map_reads_each_lock_and_aois_subtrees(tmp_path):
-    """🧠 Edges come from each repository's own vendor.lock.json rows and Aoi's child-heads.json; an unreadable one is ⏸."""
-    import pysaiyanweboo as ui
-    root = tmp_path / "root"
-    (root / "api").mkdir(parents=True)
-    (root / "api/repos.json").write_text(json.dumps({"repos": [{"name": n} for n in ("Aoi", "markdown", "xprobe", "Broken")]
-                                                     + [{"name": "Old", "archived": True}]}))
-    row = lambda repo, dest: {"repository": f"myon-bioinformatics/{repo}", "source": "x.py", "destination": dest}
-    files = {("markdown", "vendor.lock.json"): {"files": [row("xprobe", "vendor/xprobe.py"), row("xprobe", "vendor/xprobe-LICENSE"),
-                                                          row("markdown", "vendor/self.py")]},
-             ("Aoi", "vendor.lock.json"): {"files": [row("markdown", "vendor/markdown.py")]},
-             ("Aoi", "child-heads.json"): {"heads": {"myon-bioinformatics/QueRyu": {"optional": {"subtree_prefix": "queryu"}}}}}
-    def head(repository):
-        if repository.endswith("Broken"):
-            raise OSError("unreachable")
-        return "c" * 40
-    raw = lambda repository, commit, path: (json.dumps(files[(repository.split("/")[1], path)]).encode()
-                                            if (repository.split("/")[1], path) in files else None)
-    lines = PAGES.record_map(tmp_path / "site", root, head=head, raw=raw, operations=False)
-    assert lines == ["🧠 3 repositories · 3 edges · 4 files", "⏸ Broken: OSError", "⏸ concept view: FileNotFoundError"]
-    graph = json.loads((tmp_path / "site/media/map/graph.json").read_text())
-    assert [(e["from"], e["to"], e["kind"], len(e["files"])) for e in graph["edges"]] == [
-        ("Aoi", "QueRyu", "subtree", 1), ("markdown", "Aoi", "vendor", 1), ("xprobe", "markdown", "vendor", 2)]   # no self-edge
-    assert graph["schema"] == "repo-map/2"
-    assert graph["unavailable"] == [{"repository": "Broken", "reason": "OSError"}]
-    assert graph["concept_status"] == "unavailable"
-    assert not (tmp_path / "site/media/map/map.svg").exists()
-    assert len(graph["observations"]) == 4
-    assert all(row["record_commit"] == "c" * 40 for row in graph["observations"])
-    source = PAGES.map_concept_input(graph)
-    assert len(source["edges"]) == 4 and all("observation" in edge for edge in source["edges"])
-    assert any(node["id"] == "repo:myon-bioinformatics/Broken" for node in source["nodes"])
-    assert not any("Broken" in edge["source"] or "Broken" in edge["target"] for edge in source["edges"])
-    page = PAGES.render_map(ui, tmp_path / "site")["tools/#repo-map"].decode()
-    assert 'src="../media/map/map.svg"' not in page and "📥 xprobe" in page and "⏸" in page
-    assert "⏸" in shell_panel("repo-map")                                                # nothing recorded in the staged site
 
 
 def test_gif_workshop_page_keeps_images_in_the_browser():
@@ -1378,10 +1257,10 @@ def test_door_to_door_in_chromium_with_a_gif():
                 cam = ui.GifCamera(page)
                 page.wait_for_function(shown + " === '🎞 GIF工房'")             # 🧰 the screen's panel: the pull-down shows where you are
                 cam.hold(900)
-                page.locator('.ui-door-foot [data-door-select]').select_option(label='🪄 4次元ポケットシミュレーション')
-                page.wait_for_url(base + 'tools/#simulation')
-                page.wait_for_function(shown + " === '🪄 4次元ポケットシミュレーション'")
-                assert page.evaluate(rows)[:2] == [['📍🪄 4次元ポケットシミュレーション', '#simulation'], ['🏛️ モニアック式の実験台', '#flow-heading']]   # the chrome's ☰ is the open tool's own
+                page.locator('.ui-door-foot [data-door-select]').select_option(label='💬 横断チャット')
+                page.wait_for_url(base + 'tools/#chat')
+                page.wait_for_function(shown + " === '💬 横断チャット'")
+                assert page.evaluate(rows)[0] == ['📍💬 横断チャット', '#chat']   # the chrome's ☰ is the open tool's own
                 page.click('.ui-chrome [data-menu="spots"] > summary')
                 cam.hold(900)
                 page.click('.ui-chrome [data-menu="spots"] > summary')
@@ -1391,9 +1270,9 @@ def test_door_to_door_in_chromium_with_a_gif():
                 page.wait_for_url(base + 'tools/#gif')
                 page.wait_for_function(shown + " === '🎞 GIF工房'")
                 cam.hold(700)
-                page.locator('.ui-door-foot [data-door-select]').select_option(label='🪄 4次元ポケットシミュレーション')       # the same door again still opens
-                page.wait_for_url(base + 'tools/#simulation')
-                page.wait_for_function(shown + " === '🪄 4次元ポケットシミュレーション'")
+                page.locator('.ui-door-foot [data-door-select]').select_option(label='💬 横断チャット')       # the same door again still opens
+                page.wait_for_url(base + 'tools/#chat')
+                page.wait_for_function(shown + " === '💬 横断チャット'")
                 cam.hold(600)
                 page.locator('.ui-door-foot [data-door-select]').select_option(label='🪐 › 🏫 Quiz School')   # a place two headings down (a narrow window)
                 page.wait_for_url(base + 'tools/#school')
@@ -2403,7 +2282,7 @@ def test_lab_ref_matches_published_source_for_both_ci_jobs():
     refs = re.findall(r'repository: myon-bioinformatics/MAKIMONO\n\s+ref: (\S+)\n\s+path: \.test-deps/MAKIMONO\n', workflow)
     assert re.fullmatch(r"[0-9a-f]{40}", CHAT.LAB_COMMIT)
     assert refs == [CHAT.LAB_COMMIT, CHAT.LAB_COMMIT], refs
-    assert re.findall(r'repository: myon-bioinformatics/MAKIMONO\n\s+ref: (\S+)\n\s+path: \.test-deps/makimono\n', workflow) == ['main']
+    assert not re.findall(r'path: \.test-deps/makimono\n', workflow)                    # 🪄 no flow renderer to build in CI
     assert 'MAKIMONO' not in (ROOT / '.github/workflows/html-import.yml').read_text()     # 🐳 the Docker contract builds no lab
 
 
@@ -4399,205 +4278,6 @@ def test_makimono_is_described_as_capability_integration_not_an_mcp_lab():
     lesson = next(row for rows in lessons.values() for row in rows if row['repo'] == 'MAKIMONO')
     assert '機能統合' in lesson['choices'][lesson['correct']] and '機能統合' in lesson['explanation']
     assert 'MCP' not in lesson['prompt'] + ''.join(lesson['choices'])
-
-
-def _operations_snapshot():
-    return json.dumps({
-        'schema': 'integrated-operations/1', 'built_at': '2026-12-09T00:00:00Z',
-        'coverage': '取得範囲のみ',
-        'integrations': [
-            {'repository': 'Aoi', 'open_prs': 0, 'ci': 'FAILED', 'head_sha': 'a' * 40},
-            {'repository': 'SSIS', 'open_prs': None, 'ci': 'UNKNOWN'},
-        ],
-        'counts': [], 'pins': [],
-        'queue': [{'id': 'Aoi#1', 'priority': 0, 'title': '観測されたPR', 'open': True,
-                   'ci': '失敗', 'flags': ['CI失敗'], 'state': 'ブロッカー', 'next': '証跡確認'}],
-        'operations': [{'id': 'ops:01:Aoi', 'repo': 'Aoi', 'title': '確認', 'state': '調査中', 'next': 'CI確認'}],
-        'research': {'observed_at': '2026-11-14T00:00:00Z', 'head_sha': 'd' * 40, 'main_sha': 'e' * 40,
-                     'scope': '保存済み研究監査。再実行なし。',
-                     'cases': [{'id': 'E10', 'registration_status': 'unknown', 'history': [{'at': '2026-11-14', 'state': '調査中'}]}],
-                     'sources': {'issue30': {'title': '台帳', 'url': 'https://github.com/myon-bioinformatics/Aoi/issues/30'}},
-                     'checks': [{'name': 'CI', 'conclusion': 'success'}]},
-        'development_tasks': {'captured_at': '2026-11-24', 'capacity': {'active': 12, 'limit': 15},
-                              'tasks': [{'title': '保存済み監査', 'state': '着手中'}],
-                              'pr_tracking': [{'repository': 'Aoi', 'number': 1, 'state': '保留'}]},
-        'plan': {'order': ['Aoi#1', 'SSIS#2'], 'blocked': ['Aoi#3'],
-                 'edges': {'Aoi#1': [], 'SSIS#2': ['Aoi#1'], 'Aoi#3': ['missing#4']},
-                 'waiting': {'SSIS#2': ['Aoi#1']}, 'missing': {'Aoi#3': ['missing#4']}, 'cycle': []},
-        'comparison': {'available': True, 'previous_at': '2026-12-08T00:00:00Z',
-                       'added': [], 'changed': [{'id': 'Aoi#1', 'changes': {'ci': {'before': 'FAILED', 'after': 'SUCCESS'}}}],
-                       'absent': [{'id': 'Aoi#5', 'title': 'absence is not closure'}]},
-        'history': {'weeks': [{'week': '2026-W49', 'at': '2026-12-04T00:00:00Z'}]},
-        'pages_inspections': [{'repository': 'Aoi', 'current_main': False, 'status': 'partial'}],
-        'main_workflows': {'runs': [{'repository': 'Aoi', 'run_id': 123, 'attempt': 2,
-                                    'current_main': False, 'url': 'https://github.com/myon-bioinformatics/Aoi/actions/runs/123',
-                                    'head_sha': 'a' * 40, 'jobs_complete': False,
-                                    'jobs': [{'id': 456, 'name': 'test', 'failed_steps': ['pytest']}],
-                                    'corpus_ref': {'key': 'myon-bioinformatics/aoi:123', 'exact_cases': []}}]},
-        'ci_failure_evidence': {'status': 'available', 'source_sha': 'b' * 40,
-                                'runs': {'myon-bioinformatics/aoi:123': {
-                                    'repository': 'myon-bioinformatics/Aoi', 'run_id': 123,
-                                    'url': 'https://github.com/myon-bioinformatics/Aoi/actions/runs/123',
-                                    'cases': [{'id': 'case:1', 'name': 'test_sample', 'attempt': 1,
-                                               'head_sha': 'c' * 40, 'historical': True,
-                                               'links': {'junit': 'https://github.com/myon-bioinformatics/Err-o-RoadRunner/blob/' + 'b' * 40 + '/case.xml'},
-                                               'findings': [{'kind': 'unavailable-endpoint', 'relation': 'has_triage'}]}]}}},
-        'records': [{'repository': 'Aoi', 'id': 'Aoi#1', 'title': '<img src=x onerror=alert(1)>',
-                     'inventory_absent': True, 'url': 'javascript:alert(1)',
-                     'events': [{'type': 'ci', 'run_id': 123, 'attempt': 2,
-                                 'corpus_ref': {'key': 'myon-bioinformatics/aoi:123', 'exact_cases': []}}]}],
-    }, ensure_ascii=False).encode()
-
-
-def test_operations_dashboard_reuses_recorded_snapshot(tmp_path):
-    import hashlib
-    import io
-    import pysaiyanweboo as ui
-
-    dashboard = PAGES.load_module('operations_dashboard', 'tools/operations_dashboard.py')
-    assert '未取得' in shell_panel('operations')
-    raw = _operations_snapshot()
-    calls = []
-
-    def read(url, *, timeout):
-        calls.append((url, timeout))
-        return io.BytesIO(raw)
-
-    dashboard.record(tmp_path, opener=read)
-    assert calls == [(dashboard.SOURCE, 30)]
-    data = json.loads((tmp_path / dashboard.RECORD).read_text(encoding='utf-8'))
-    assert data['source_sha256'] == hashlib.sha256(raw).hexdigest()
-    assert data['datasets']['integrations'][0][1] == 0
-    assert data['datasets']['integrations'][1][1] is None
-    assert data['datasets']['runs'][0][6] is False
-    assert data['datasets']['runs'][0][-1]['exact_cases'] == []
-    assert data['datasets']['run-jobs'][0][:6] == ['Aoi', 123, 2, 'a' * 40, False, 456]
-    assert data['datasets']['record-events'][0][1] == 'Aoi#1'
-    assert data['datasets']['record-events'][0][-2]['exact_cases'] == []
-    case, = data['datasets']['failure-cases']
-    assert case[:7] == ['myon-bioinformatics/Aoi', 123, 'myon-bioinformatics/aoi:123', 'case:1', 'test_sample', 1, 'c' * 40]
-    assert case[7] is True and case[10].endswith('/case.xml') and case[11] is None
-    assert case[-2] == 'b' * 40
-    unavailable = json.loads(raw)
-    unavailable['ci_failure_evidence']['status'] = 'unavailable'
-    assert dashboard.project(json.dumps(unavailable).encode())['datasets']['failure-cases'] is None
-    assert data['datasets']['counts'] == []
-    assert data['datasets']['queue'][0][1] == 0
-    assert data['datasets']['queue'][0][9:11] == ['ブロッカー', '証跡確認']
-    assert data['datasets']['research-cases'][0][3] == 'unknown'
-    assert data['datasets']['research-history'][0][:3] == ['E10', '2026-11-14', '調査中']
-    assert data['datasets']['research-sources'][0][0] == 'issue30'
-    assert data['tasks']['captured_at'] == '2026-11-24'
-    assert data['datasets']['development-tasks'][0][0] == '保存済み監査'
-    assert data['datasets']['dependency-order'] == [[1, 'Aoi#1', [], None], [2, 'SSIS#2', ['Aoi#1'], ['Aoi#1']]]
-    assert data['datasets']['dependency-blocked'] == [['Aoi#3', ['missing#4'], ['missing#4'], []]]
-    assert data['datasets']['absent'][0][0] == 'Aoi#5'
-    assert data['datasets']['changed'][0][1]['ci']['before'] == 'FAILED'
-    assert data['datasets']['weeks'][0][0] == '2026-W49'
-    assert data['datasets']['links'] is None
-    assert data['datasets']['inspections'][0][3] is False
-    absent = json.loads(raw)
-    absent['comparison']['available'] = False
-    assert dashboard.project(json.dumps(absent).encode())['datasets']['absent'] is None
-    del absent['counts']
-    assert dashboard.project(json.dumps(absent).encode())['datasets']['counts'] is None
-    page = dashboard.panel(ui, tmp_path)
-    assert 'operations-integrations-filter' in page and 'operations-runs-filter' in page
-    assert 'data-ui-draft="Aoi#1:state"' in page and 'data-ui-draft="Aoi#1:next"' in page
-    assert 'data-ui-draft="ops:01:Aoi:next"' in page and 'data-ui-export="ops-records.json"' in page
-    assert 'data-ui-export="queue-records.json"' in page and 'data-ui-import' in page
-    assert 'ライブ状態ではありません' in page and '2026-11-14T00:00:00Z' in page
-    assert 'operations-dependency-order-filter' in page and 'operations-absent-filter' in page
-    assert '2026-12-08T00:00:00Z' in page and '一覧からの不在をマージ・クローズとは判定しません' in page
-    assert '<td>0</td>' in page and 'data-missing' in page
-    assert '観測済みの行: 0件' in page and data['source_sha256'] in page
-    assert 'https://github.com/myon-bioinformatics/Aoi/actions/runs/123' in page
-    assert '&lt;img src=x onerror=alert(1)&gt;' in page and '<img src=x onerror=alert(1)>' not in page
-    assert 'href="javascript:' not in page
-    panels = PAGES.card_parts(ui, tmp_path, recorded=True)
-    assert 'tools/#operations' in panels
-    assert 'operations-integrations-filter' in panels['tools/#operations'].decode()
-    with pytest.raises(ValueError, match='invalid audit snapshot'):
-        dashboard.record(tmp_path, opener=lambda *args, **kwargs: io.BytesIO(b'{}'))
-    assert not (tmp_path / dashboard.RECORD).exists()
-    assert 'このビルドでは監査データを取得していません' in dashboard.panel(ui, tmp_path)
-
-
-def test_operations_dashboard_browser(tmp_path):
-    import io
-    import pysaiyanweboo as ui
-
-    sync_api = pytest.importorskip('playwright.sync_api')
-    dashboard = PAGES.load_module('operations_dashboard', 'tools/operations_dashboard.py')
-    dashboard.record(tmp_path, opener=lambda *args, **kwargs: io.BytesIO(_operations_snapshot()))
-    document = dashboard.panel(ui, tmp_path).encode()
-    shell = PAGES.render_shell(ui, {'tools/#operations': (document, None)})
-    with sync_api.sync_playwright() as playwright:
-        try:
-            browser = playwright.chromium.launch(channel='chromium')
-        except Exception as exc:
-            pytest.skip(f'Chromium is not installed: {exc}')
-        try:
-            for width in (320, 1280):
-                for theme in ('light', 'dark'):
-                    page = browser.new_page(viewport={'width': width, 'height': 840}, color_scheme=theme)
-                    page.route('https://**', lambda route: route.abort())
-
-                    def serve(route):
-                        path = urlparse(route.request.url).path
-                        if path == '/tools/':
-                            route.fulfill(body=shell, content_type='text/html')
-                        else:
-                            local = SITE / path.lstrip('/')
-                            if local.is_file():
-                                route.fulfill(path=str(local))
-                            else:
-                                route.abort()
-
-                    page.route('http://portfolio.test/**', serve)
-                    page.goto('http://portfolio.test/tools/#operations')
-                    table = page.locator('#operations-integrations')
-                    sync_api.expect(table).to_be_visible()
-                    sync_api.expect(table.locator('tbody tr:visible')).to_have_count(2)
-                    page.locator('#operations-integrations-filter').fill('SSIS')
-                    sync_api.expect(table.locator('tbody tr:visible')).to_have_count(1)
-                    sync_api.expect(table.locator('tbody tr:visible')).to_contain_text('SSIS')
-                    page.locator('label[for="ui-tabs-operations-datasets-2"]').click()
-                    sync_api.expect(page.locator('#operations-runs')).to_be_visible()
-                    sync_api.expect(page.locator('#operations-run-jobs')).to_contain_text('pytest')
-                    sync_api.expect(page.locator('#operations-failure-cases')).to_contain_text('test_sample')
-                    sync_api.expect(page.locator('#operations-failure-cases a[href$="/case.xml"]')).to_have_count(1)
-                    page.locator('label[for="ui-tabs-operations-datasets-5"]').click()
-                    sync_api.expect(page.locator('#operations-dependency-order')).to_be_visible()
-                    sync_api.expect(page.locator('#operations-dependency-blocked')).to_contain_text('missing#4')
-                    page.locator('label[for="ui-tabs-operations-datasets-6"]').click()
-                    sync_api.expect(page.locator('#operations-absent')).to_contain_text('Aoi#5')
-                    page.locator('label[for="ui-tabs-operations-datasets-4"]').click()
-                    sync_api.expect(page.locator('#operations-queue')).to_contain_text('CI失敗')
-                    state = page.locator('[data-ui-draft="Aoi#1:state"]')
-                    next_action = page.locator('[data-ui-draft="Aoi#1:next"]')
-                    sync_api.expect(state).to_have_value('block')
-                    next_action.fill('ブラウザ内の記録')
-                    next_action.press('Tab')
-                    state.select_option('hold')
-                    sync_api.expect(page.locator('#operations-queue-drafts-board [data-ui-export]')).to_be_hidden()   # 💾 of the header saves it
-                    save = page.locator('#tools-chrome > .ui-world-side [data-menu="save"]')
-                    save.locator(':scope > summary').click()
-                    with page.expect_download() as download:
-                        save.locator('[data-chrome-io-row]').get_by_role('button', name='🔎 優先確認の記録').click()
-                    assert download.value.suggested_filename == 'queue-records.json'
-                    page.reload()
-                    page.locator('label[for="ui-tabs-operations-datasets-4"]').click()
-                    sync_api.expect(next_action).to_have_value('ブラウザ内の記録')
-                    sync_api.expect(state).to_have_value('hold')
-                    page.locator('label[for="ui-tabs-operations-datasets-7"]').click()
-                    sync_api.expect(page.locator('#operations-research-cases')).to_contain_text('unknown')
-                    sync_api.expect(page.locator('#operations-development-tasks')).to_contain_text('保存済み監査')
-                    assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
-                    page.close()
-        finally:
-            browser.close()
-
 
 
 def test_rich_markdown_text_formats_reuse_markdown_provider(monkeypatch):

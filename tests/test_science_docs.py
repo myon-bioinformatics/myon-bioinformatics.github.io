@@ -20,10 +20,10 @@ def _load_dragowing():
     return module
 
 
-def test_science_rich_markdown_docs_render_with_params_and_figures() -> None:
+def test_science_rich_markdown_docs_render_with_condition_tables_and_figures() -> None:
     dw = _load_dragowing()
     renderers = market.fence_renderers(ascii_artist=aa, dragowing=dw)
-    for name, expect_params in (
+    for name, expect_table in (
         ("heat-pump.md", False),
         ("fluidized-filter.md", True),
         ("stacked-spring.md", True),
@@ -34,11 +34,9 @@ def test_science_rich_markdown_docs_render_with_params_and_figures() -> None:
         html = md.markdown_to_html(text, raw_html=True, fence_renderers=renderers)
         assert "dragowing-figure" in html, name
         assert "<math" in html, name
-        if expect_params:
-            assert 'class="ui-params"' in html, name
-            assert ui.parameter_controls_css() in market.fragment_css(
-                html, ascii_artist=aa
-            ), name
+        assert 'class="ui-params"' not in html, name                     # 🗑 no sliders: the values are a TOON table
+        if expect_table:
+            assert "| 条件 | 値 |" in text and "| 代表値 | 値 |" in text and html.count("<table") >= 2, name
 
 
 def test_git_merge_strategies_note_is_a_definition_list_with_static_diagrams() -> None:

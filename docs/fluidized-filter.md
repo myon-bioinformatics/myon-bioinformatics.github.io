@@ -51,30 +51,18 @@ FFSSの[簡易モデル](https://github.com/myon-bioinformatics/FluidFullSpeedSi
 
 ## パラメータと運転状態
 
-以下は操作部品の配置見本です。表示値は固定で、操作による再計算は行いません。
+ろ材パラメータ（表の値は固定です）。
 
-```pswb-blocks
-[
-  {
-    "type": "params",
-    "id": "filter-params",
-    "title": "ろ材パラメータ",
-    "choices": [
-      {"label": "流動性ろ材 (エア循環)", "value": "fluidized", "selected": true},
-      {"label": "ロールろ材 (固定式)", "value": "roll"}
-    ],
-    "buttons": [{"id": "clean", "label": "🧽 週1掃除 (リセット)"}],
-    "controls": [
-      {"id": "air", "label": "エアレーション流量", "unit": "[L/min]", "min": 0, "max": 20, "step": 1, "value": 12},
-      {"id": "load", "label": "フン・給餌負荷", "unit": "[g/日]", "min": 2, "max": 20, "step": 1, "value": 10}
-    ],
-    "metrics": [
-      {"id": "trapped", "label": "蓄積ゴミ", "value": "0.0 g"},
-      {"id": "clog", "label": "目詰まり率", "value": "0%"},
-      {"id": "eff", "label": "硝化効率", "value": "74%"},
-      {"id": "quality", "label": "水質状態", "value": "良好"}
-    ],
-    "note": "エアレーション循環によりゴミを溜め込まず、目詰まりを防ぎます。"
-  }
-]
-```
+| 条件 | 値 |
+| --- | --- |
+| エアレーション流量 | 12 L/min |
+| フン・給餌負荷 | 10 g/日 |
+
+| 代表値 | 値 |
+| --- | --- |
+| 蓄積ゴミ | 0.0 g |
+| 目詰まり率 | 0% |
+| 硝化効率 | 74% |
+| 水質状態 | 良好 |
+
+エアレーション循環によりゴミを溜め込まず、目詰まりを防ぎます。
