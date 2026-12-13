@@ -27,7 +27,7 @@ wheels = [
 [[package]]
 name = "ascii-artist-dev"
 version = "0.0.0"
-source = { git = "https://github.com/myon-bioinformatics/ascii_artist?branch=main#86b5af08fd214df8ab8f05310a5b14b2374548e9" }
+source = { git = "https://github.com/myon-bioinformatics/ascii_artist?branch=main#27f8f8dc29bdd97e2f74273197077904a312057a" }
 
 [[package]]
 name = "browserbase"
@@ -49,7 +49,7 @@ wheels = [
 [[package]]
 name = "browsertestkit"
 version = "0.1.0"
-source = { git = "https://github.com/myon-bioinformatics/BrowserTestKit?branch=main#51b8a8931fe99bd3f5cb219211835c0d7cb3e957" }
+source = { git = "https://github.com/myon-bioinformatics/BrowserTestKit?branch=main#ad5126650d75b4529d404025aa168ec19040cc43" }
 
 [[package]]
 name = "certifi"
