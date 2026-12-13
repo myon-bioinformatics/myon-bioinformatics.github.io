@@ -1475,17 +1475,8 @@ CASE_KEYS = {"unit", "observe", "node_labels", "circuit", "cases"}
 CASE_CIRCUIT_KEYS = {"dt", "t_end", "tanks", "links"}
 
 
-def simulate_cases(block: dict) -> dict:
-    """🪄 一つの回路を条件（case）ごとに流し、観測する槽の水位の推移を返す。文書の原稿（Markdown＋TOON の ``ffss`` 図）が書く形:
-
-    {"unit": "電荷", "observe": "capacitor", "node_labels": {"capacitor": "コンデンサ"},
-     "circuit": {"dt": 1, "t_end": 10, "tanks": [{"name": "capacitor", "area": 1, "volume": 100}, ...],
-                 "links": [{"law": "valve", "src": "capacitor", "dst": "ground", "tau": 2, "delay": 0}]},
-     "cases": [{"label": "RC = 2", "openings": [1]}, ...]}
-
-    case の ``openings`` は links の順に各管の開き（0..1）。キーの過不足・知らない槽・名前の重なり・開きの数違いは ValueError。
-    返り値は {"unit", "observe", "label", "cases": [{"label", "t", "y", "conservation_error_q"}]}（y は観測する槽の水位、
-    t=0 の初期値を含む）。描くのは呼び出し側（図の提供元）。Node から JSON のまま呼べる。"""
+def _run_cases(block: dict):
+    """simulate_cases と case_terminal が共有する、ケース原稿の検査と条件ごとの実行。(case の label, 回路, run の結果) を返す。"""
     if not isinstance(block, dict) or set(block) != CASE_KEYS:
         raise ValueError(f"a case block has exactly {sorted(CASE_KEYS)}: {sorted(block) if isinstance(block, dict) else block!r}")
     circuit, labels, cases = block["circuit"], block["node_labels"], block["cases"]
@@ -1500,8 +1491,6 @@ def simulate_cases(block: dict) -> dict:
     names = [case.get("label") if isinstance(case, dict) else None for case in cases or ()]
     if not names or None in names or len(set(names)) != len(names):
         raise ValueError(f"each case has its own label: {names}")
-    tank = next(tank for tank in circuit["tanks"] if tank["name"] == observe)
-    start = tank["volume"] / tank["area"]
     runs = []
     for case in cases:
         openings = case.get("openings")
@@ -1510,11 +1499,60 @@ def simulate_cases(block: dict) -> dict:
                            for value in openings)):
             raise ValueError(f"{case.get('label')}: one opening in 0..1 for each of the {len(circuit['links'])} links")
         links = [{**link, "opening": value} for link, value in zip(circuit["links"], openings)]
-        result = build({**circuit, "links": links}).run(circuit["t_end"])
-        rows = [(0, start)] + [(row["t"], row["h:" + observe]) for row in result["series"]]
-        runs.append({"label": case["label"], "t": [t for t, _ in rows], "y": [y for _, y in rows],
-                     "conservation_error_q": result["conservation_error_q"]})
-    return {"unit": block["unit"], "observe": observe, "label": labels.get(observe, observe), "cases": runs}
+        runs.append((case["label"], {**circuit, "links": links}, build({**circuit, "links": links}).run(circuit["t_end"])))
+    return runs
+
+
+def simulate_cases(block: dict) -> dict:
+    """🪄 一つの回路を条件（case）ごとに流し、観測する槽の水位の推移を返す。文書の原稿（Markdown＋TOON の ``ffss`` 図）が書く形:
+
+    {"unit": "電荷", "observe": "capacitor", "node_labels": {"capacitor": "コンデンサ"},
+     "circuit": {"dt": 1, "t_end": 10, "tanks": [{"name": "capacitor", "area": 1, "volume": 100}, ...],
+                 "links": [{"law": "valve", "src": "capacitor", "dst": "ground", "tau": 2, "delay": 0}]},
+     "cases": [{"label": "RC = 2", "openings": [1]}, ...]}
+
+    case の ``openings`` は links の順に各管の開き（0..1）。キーの過不足・知らない槽・名前の重なり・開きの数違いは ValueError。
+    返り値は {"unit", "observe", "label", "cases": [{"label", "t", "y", "conservation_error_q"}]}（y は観測する槽の水位、
+    t=0 の初期値を含む）。描くのは呼び出し側（図の提供元）。Node から JSON のまま呼べる。"""
+    observe = block.get("observe") if isinstance(block, dict) else None
+    out = []
+    for label, circuit, result in _run_cases(block):
+        tank = next(tank for tank in circuit["tanks"] if tank["name"] == observe)
+        rows = [(0, tank["volume"] / tank["area"])] + [(row["t"], row["h:" + observe]) for row in result["series"]]
+        out.append({"label": label, "t": [t for t, _ in rows], "y": [y for _, y in rows],
+                    "conservation_error_q": result["conservation_error_q"]})
+    return {"unit": block["unit"], "observe": observe, "label": block["node_labels"].get(observe, observe), "cases": out}
+
+
+def case_terminal(block: dict, frames: int = 11) -> list[dict]:
+    """🖥️ simulate_cases と同じ原稿を、条件ごとにコマ送りの文字画面（リッチマークダウンの ``terminal`` の値）にする。
+
+    各コマは ⏱️ 時刻ごとに、すべての槽の水位を 🟦/⬜ 10 マスの棒と数値で、すべての管の流量（単位時間あたり）を数値で並べる。
+    棒の長さは条件ごとの最高水位を 10 マスとする。コマは t=0 から t_end まで等間隔に ``frames`` 枚（2..64）。
+    返り値は [{"title", "frames": [{"label", "lines"}]}]（条件の順）。並べて見せるのは呼び出し側（PSWB）。"""
+    if not isinstance(frames, int) or isinstance(frames, bool) or not 2 <= frames <= 64:
+        raise ValueError(f"frames is a whole number in 2..64: {frames!r}")
+    screens = []
+    for label, circuit, result in _run_cases(block):
+        labels, unit = block["node_labels"], block["unit"]
+        names = [tank["name"] for tank in circuit["tanks"]]
+        rows = [{"t": 0, **{f"h:{tank['name']}": tank["volume"] / tank["area"] for tank in circuit["tanks"]},
+                 **{f"q:{i}": 0.0 for i in range(len(circuit["links"]))}}] + result["series"]
+        top = max(max(row[f"h:{name}"] for row in rows for name in names), 1e-12)
+        picks = sorted({round(k * (len(rows) - 1) / (frames - 1)) for k in range(frames)})
+        pages = []
+        for row in (rows[k] for k in picks):
+            lines = []
+            for name in names:
+                full = max(0, min(10, round(row[f"h:{name}"] / top * 10)))
+                lines.append(f"{'🟦' * full}{'⬜' * (10 - full)} {row[f'h:{name}']:9.2f}  {labels.get(name, name)}")
+            for i, link in enumerate(circuit["links"]):
+                lines.append(f"{labels.get(link['src'], link['src'])} → {labels.get(link['dst'], link['dst'])}"
+                             f"  {row[f'q:{i}']:.2f} {unit}/時間")
+            pages.append({"label": f"⏱️ {row['t']:g}", "lines": lines})
+        screens.append({"title": f"{label}（{unit}の動き）", "frames": pages})
+    return screens
+
 
 def jsonable(obj):
     """JSON 越しでも値が変わらない形へ（大きな整数 → 文字列、inf/nan → 文字列）。"""
