@@ -105,7 +105,7 @@ body{margin:0;padding:1rem}
 # them keeps the same CSS byte for byte. The light colors of the stylesheet follow the page's own colors here.
 ALERT_MARK, FOOTNOTE_MARK = 'class="markdown-alert', 'class="footnotes"'
 SPAN_MARKS = ('class="md-tone', 'class="md-badge')
-FIGURE_MARK = "<figure><img "
+FIGURE_MARK = "<figure><im"  # a figure that opens with its image: the image_figures / captions markup
 ALERT_THEME_CSS = (
     ".markdown-alert[data-alert-flavor]{background:color-mix(in srgb,currentColor 6%,transparent);min-width:0;overflow-wrap:anywhere}"
 )
