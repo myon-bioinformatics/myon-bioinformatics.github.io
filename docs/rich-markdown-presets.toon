@@ -1,4 +1,4 @@
-presets[17]{path,label}:
+presets[18]{path,label}:
   docs/rich-markdown.md,"📝 リッチMarkdown ガイド"
   docs/tools-rich-markdown.md,"🧰 ポートフォリオ ツールズ一覧"
   docs/fluidized-filter.md,"🐟 流動性ろ材 vs ロールろ材"
@@ -15,4 +15,5 @@ presets[17]{path,label}:
   docs/git-merge-strategies.md,"🌿 Git の合流と巻き戻し"
   docs/ai-agent-design-patterns.md,"🤖 AI エージェントの設計パターン"
   docs/agent-terms-glossary.md,"📖 エージェント開発の用語集"
+  docs/agent-pattern-sheet.md,"🧭 エージェント運用パターン12・早見表"
   docs/chat-scene-staging.md,"💬 会話シーンの演出名"
