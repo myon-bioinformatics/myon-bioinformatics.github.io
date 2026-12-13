@@ -120,17 +120,19 @@ NOTATION_OPTIONS = {"table_alignment": True, "bracketed_spans": True, "inline_ma
                     "image_figures": True, "ruby": True, "captions": True}
 
 
-def notation_css(fragment, markdown):
-    """The alert, footnote, bracketed-span and captioned-figure styles for the HTML a document drew: empty when it has none."""
+def notation_css(fragment, markdown, typed=False):
+    """The alert, footnote, bracketed-span and captioned-figure styles for the HTML a document drew: empty when it has none.
+    ``typed``: the editing page, where a badge, a tone or a captioned figure can be typed into any document (the room draws it
+    after the build, so nothing the build drew says whether it will come), always carries the span and figure styles."""
     css = ""
     if ALERT_MARK in fragment:
         css += markdown.alert_stylesheet() + ALERT_THEME_CSS
     if FOOTNOTE_MARK in fragment:
         footnotes = markdown.default_stylesheet()
         css += footnotes[footnotes.index(".footnotes {"):] + FOOTNOTE_THEME_CSS
-    if any(mark in fragment for mark in SPAN_MARKS):
+    if typed or any(mark in fragment for mark in SPAN_MARKS):
         css += markdown.span_stylesheet()
-    if FIGURE_MARK in fragment:
+    if typed or FIGURE_MARK in fragment:
         css += FIGURE_THEME_CSS
     return css
 
@@ -743,7 +745,7 @@ def panel(ui):
         for path, label in entries
     )
     drawn_html = "".join(fragments.values())
-    shared_css = market.fragment_css(drawn_html, ascii_artist=aa) + notation_css(drawn_html, md)
+    shared_css = market.fragment_css(drawn_html, ascii_artist=aa) + notation_css(drawn_html, md, typed=True)
     config = json.dumps({"pyodide": _module("rich_markdown_chat", ROOT / "scripts/chat.py").RUNTIME["pyodide"],
                          "sources": "rich-markdown/python.json", "saves": list(saves),
                          "languages": list(build_time),

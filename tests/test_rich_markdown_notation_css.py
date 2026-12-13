@@ -1,5 +1,7 @@
-"""Alerts and footnotes get their styles only in the rich Markdown screens whose documents have them."""
+"""Alerts and footnotes get their styles only in the rich Markdown screens whose documents have them; the editing page also always
+carries the badge, tone and captioned-figure styles, since those can be typed into any document."""
 import importlib.util
+import json
 import re
 from pathlib import Path
 
@@ -104,10 +106,90 @@ def test_every_notation_style_comes_together_in_a_fixed_order_and_each_once():
     assert css.index(".markdown-alert-title {") < css.index(".footnotes {") < css.index(md.span_stylesheet()) < css.index(RICH.FIGURE_THEME_CSS)
 
 
-@pytest.mark.parametrize("source, spans, figure", [("通常の本文だけ\n", False, False), (BADGE, True, False), (FIGURE, False, True), (BADGE + "\n" + FIGURE, True, True)])
-def test_the_screen_carries_the_span_and_figure_styles_in_the_page_and_in_the_paged_export(monkeypatch, tmp_path, source, spans, figure):
+@pytest.mark.parametrize("source", ["通常の本文だけ\n", BADGE, FIGURE, BADGE + "\n" + FIGURE])
+def test_the_editing_page_always_carries_the_span_and_figure_styles_in_the_page_and_in_the_paged_export(monkeypatch, tmp_path, source):
+    """A badge, a tone or a captioned figure typed in the room is drawn after the build, so these styles do not wait for the build to draw one."""
     page = _page(monkeypatch, tmp_path, source)
-    config = re.search(r'<script type="application/json" id="rich-markdown-config">(.*?)</script>', page, re.S)[1]
-    for text in (page, config):
-        assert (".md-badge" in text) is spans
-        assert (RICH.FIGURE_THEME_CSS in text) is figure
+    config = json.loads(re.search(r'<script type="application/json" id="rich-markdown-config">(.*?)</script>', page, re.S)[1])
+    for css in (re.sub(r"<script\b.*?</script>", "", page, flags=re.S), config["paged_css"]):
+        assert css.count(md.span_stylesheet()) == 1 and ".md-tone-warning" in css
+        assert css.count(RICH.FIGURE_THEME_CSS) == 1
+
+
+def test_typed_styles_are_added_once_beside_the_alert_and_footnote_styles_that_wait_for_the_build():
+    assert RICH.notation_css("", md, typed=True) == md.span_stylesheet() + RICH.FIGURE_THEME_CSS
+    css = RICH.notation_css(_drawn(BADGE + "\n" + FIGURE + "\n" + ALERT), md, typed=True)
+    assert css.count(md.span_stylesheet()) == 1 and css.count(RICH.FIGURE_THEME_CSS) == 1 and ".markdown-alert-title {" in css
+    assert ".footnotes {" not in css  # alerts and footnotes keep arriving only with a drawing that has them
+    assert RICH.notation_css("", md) == ""  # a published page's own CSS still waits for its syntax
+
+
+TYPED = (
+    "# 入力した原稿\n\n"
+    "| 項目 | 数値A | 数値B | 説明（とても長い列の見出しがここに入ります） |\n|:--|--:|:-:|:--|\n"
+    "| 長い項目名 supercalifragilisticexpialidocious | 1234567890123 | 0.000123456 | 長い日本語の説明文がここに入ります。折り返しを確かめます。 |\n"
+    "Table: 幅の広い表のキャプション（とても長いキャプションが折り返されるかを確かめる文章）\n\n"
+    "[とても長い名前のバッジラベルが折り返されるかを確かめるための非常に長い文字列]{.badge .info} [短い]{.success} "
+    "[VeryLongBadgeLabelWithoutAnySpacesToTestOverflowWrapAnywhereAtNarrowWidths]{.badge .danger} [低]{.accent}\n\n"
+    "{漢字|かんじ}と{長い長い長い長い語|ながいながいながいながいことば}を含む、とても長い日本語の一文がここに入って折り返されます。\n\n"
+    "![幅の広い図](wide.svg)\nFigure: 幅1200pxの図の番号付きキャプション\n"
+)
+WIDE = b'<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="200"><rect width="1200" height="200" fill="#9cf"/></svg>'
+MEASURE = """() => { const de = document.documentElement, outside = [];
+  const scrolls = element => { for (let up = element.parentElement; up; up = up.parentElement) {
+    const overflow = getComputedStyle(up).overflowX; if (overflow === 'auto' || overflow === 'scroll') return true; } return false; };
+  for (const element of document.querySelectorAll('#rich-markdown-document *')) {
+    const box = element.getBoundingClientRect();
+    if (box.width && !scrolls(element) && (box.right > de.clientWidth + 0.5 || box.left < -0.5)) outside.push(element.localName);
+  }
+  const badge = document.querySelector('#rich-markdown-document .md-badge'), figure = document.querySelector('#rich-markdown-document figure>img');
+  return {scroll: de.scrollWidth, client: de.clientWidth, outside, figureLoaded: figure.naturalWidth, figureWidth: Math.round(figure.getBoundingClientRect().width),
+          badgeBorder: getComputedStyle(badge).borderTopWidth, badgeRadius: getComputedStyle(badge).borderTopLeftRadius,
+          captions: document.querySelectorAll('#rich-markdown-document figcaption, #rich-markdown-document caption').length}; }"""
+
+
+@pytest.mark.parametrize("width", [320, 360])
+def test_the_editing_page_styles_typed_notation_and_keeps_it_inside_the_screen_in_chromium(monkeypatch, tmp_path, width):
+    """What the room draws for typed text (wide aligned table, long badges, ruby, a captioned image and table) is styled by the
+    page's own CSS, though no preset draws a badge or a captioned figure, and does not push the page sideways (iframe srcdoc,
+    documentElement.scrollWidth <= clientWidth, element rectangles; a local scroll box is allowed)."""
+    sync_api = pytest.importorskip("playwright.sync_api")
+    monkeypatch.syspath_prepend(str(ROOT / "vendor/dragowing"))
+    monkeypatch.setattr(RICH, "_drawn", lambda: {})
+    page = _page(monkeypatch, tmp_path, "通常の本文だけ\n")
+    assert RICH.FIGURE_MARK not in page and 'class="md-badge' not in page  # nothing in the build drew either
+    page = re.sub(r"<script\b.*?<\/script>", "", page, flags=re.S)
+    typed = RICH.preview(TYPED)
+    assert 'class="md-badge' in typed and RICH.FIGURE_MARK in typed and "<ruby>" in typed and "<caption>" in typed
+
+    def shown(text):
+        document = re.sub(r'(<article id="rich-markdown-document">).*?(</article>)', lambda m: m[1] + typed + m[2], text, count=1, flags=re.S)
+        return document.replace("<head>", '<head><base href="http://typed.invalid/">', 1)
+
+    with sync_api.sync_playwright() as playwright:
+        try:
+            browser = ui.launch_chromium(playwright)
+        except Exception as exc:  # noqa: BLE001 - no browser on this machine
+            pytest.skip(f"Chromium is not installed: {exc}")
+        context = browser.new_context(viewport={"width": 800, "height": 800})
+        context.route("http://typed.invalid/**", lambda route: route.fulfill(status=200, content_type="image/svg+xml", body=WIDE))
+
+        def measure(document):
+            tab = context.new_page()
+            tab.set_content('<!doctype html><iframe id="f" style="width:%dpx;height:900px;border:0"></iframe>' % width)
+            tab.evaluate("html => { document.getElementById('f').srcdoc = html; }", document)
+            frame = tab.wait_for_function("() => document.getElementById('f').contentDocument.readyState === 'complete' && document.getElementById('f').contentDocument.querySelector('figure>img')?.complete")
+            inner = next(f for f in tab.frames if f != tab.main_frame)
+            tab.wait_for_timeout(300)
+            result = inner.evaluate(MEASURE)
+            tab.close()
+            return result
+
+        styled = measure(shown(page))
+        bare = measure(shown(page.replace(RICH.FIGURE_THEME_CSS, "")))
+        browser.close()
+    assert styled["client"] == width and styled["figureLoaded"] == 1200 and styled["captions"] == 2
+    assert styled["scroll"] <= styled["client"] and styled["outside"] == [], styled
+    assert styled["figureWidth"] < width
+    assert styled["badgeBorder"] != "0px" and styled["badgeRadius"] != "0px", styled  # the span stylesheet reached the typed badge
+    assert bare["scroll"] > bare["client"] and "img" in bare["outside"], bare  # the same page without the figure rule does overflow: the check can fail

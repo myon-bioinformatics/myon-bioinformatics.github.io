@@ -268,6 +268,10 @@ jobs:
       - name: Check the cross-repo chat in Chromium
         if: needs.static.outputs.full == 'true'
         run: python -m pytest tests/test_site.py -k chat_in_chromium -q
+      # 📝 The editing page styles typed badges and captioned figures and keeps them inside 320px/360px.
+      - name: Check the rich Markdown editing page in Chromium
+        if: needs.static.outputs.full == 'true'
+        run: python -m pytest tests/test_rich_markdown_notation_css.py -k in_chromium -q -rs
       - name: Checkout current Ironmate Office inputs
         if: needs.static.outputs.studio == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
