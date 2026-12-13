@@ -391,7 +391,7 @@ def test_rich_markdown_presets_keep_blocks_and_styles_in_the_safe_preview(page, 
     """All authored presets keep their build rendering in the existing lightweight room."""
     from tools import rich_markdown as rich
 
-    params = {"docs/fluidized-filter.md", "docs/stacked-spring.md",
+    tables = {"docs/fluidized-filter.md", "docs/stacked-spring.md",
               "docs/bottleneck-queue.md", "docs/semicircular-rail.md"}
     requests, errors = [], []
     page.on("request", lambda request: requests.append(request.url))
@@ -421,19 +421,18 @@ def test_rich_markdown_presets_keep_blocks_and_styles_in_the_safe_preview(page, 
         expect(box).to_have_value(source)
         expect(article).to_have_js_property("innerHTML", expected, timeout=180000)
         expect(frame.locator("body")).to_have_attribute("data-ui-theme", theme)
-        expect(article.locator(".ui-params")).to_have_count(int(path in params))
+        expect(article.locator(".ui-params")).to_have_count(0)
         expect(article.locator("code.language-pswb-blocks")).to_have_count(0)
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), path
         assert article.evaluate("e => e.ownerDocument.documentElement.scrollWidth <= e.ownerDocument.documentElement.clientWidth + 1"), path
-        if path in params:
-            controls = article.locator(".ui-params")
-            expect(controls).to_be_visible()
-            assert controls.evaluate("e => getComputedStyle(e).display") == "grid"
-            assert all(control.is_visible() for control in controls.locator("button,input,output,dt,dd").all())
+        if path in tables:
+            # The notes' conditions are fixed Markdown tables, not sliders.
+            assert article.locator("table").count() >= 2, path
+            expect(article.locator("table").first).to_be_visible()
             if path == "docs/fluidized-filter.md":
                 evidence = ROOT / "test-results/rich-markdown"
                 evidence.mkdir(parents=True, exist_ok=True)
-                controls.screenshot(path=str(evidence / f"{width}-{theme}-preset-params.png"))
+                article.locator("table").first.screenshot(path=str(evidence / f"{width}-{theme}-preset-conditions.png"))
     # These are authored build fragments, not interactive Python evaluations.
     assert not any(url.endswith("/rich-markdown/python.json") or "/pyodide@" in url for url in requests)
     assert not any("/rich-markdown/" in url and url.endswith(".mjs") for url in requests)
