@@ -5,6 +5,7 @@ import importlib.util
 import json
 import os
 import re
+import sys
 from pathlib import Path
 
 import markdown as md
@@ -113,6 +114,22 @@ def _measured(document, themes, scheme):
         rows = tab.evaluate(MEASURE, list(themes))
         browser.close()
     return rows
+
+
+def test_a_missing_browser_fails_where_ci_requires_it_and_skips_elsewhere(monkeypatch):
+    def refuse(_playwright):
+        raise RuntimeError("no Chromium")
+
+    for required, outcome in (("1", pytest.fail.Exception), ("", pytest.skip.Exception)):
+        monkeypatch.setenv("PORTFOLIO_REQUIRE_CHROMIUM", required)
+        monkeypatch.setitem(sys.modules, "playwright", None)  # importing it fails
+        with pytest.raises(outcome, match="Playwright is not installed"):
+            _measured("", (), "light")
+        monkeypatch.delitem(sys.modules, "playwright")
+        pytest.importorskip("playwright.sync_api")
+        monkeypatch.setattr(ui, "launch_chromium", refuse)
+        with pytest.raises(outcome, match="Chromium is not installed"):
+            _measured("", (), "light")
 
 
 def _check(rows, themes):
