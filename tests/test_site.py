@@ -1805,13 +1805,15 @@ def test_front_page_offers_the_shared_colour_themes_and_embeds_no_unsafe_json():
 
 
 
-# ── 📝 the front page's manuscript (docs/intro.md): projects.json is written from it ─────────────────────────────────
-def test_projects_json_is_written_from_the_manuscript():
+# ── 📝 the front page's manuscript (docs/intro.md): profile.json / projects.json are written from it ───────────────────
+def test_public_json_is_written_from_the_manuscript():
     front = _front()
-    assert front.public_json(ROOT) == {'projects.json': (ROOT / 'projects.json').read_text(encoding='utf-8')}, \
-        'projects.json differs from docs/intro.md: run scripts/project_pages.py --refresh-lock'
+    assert front.public_json(ROOT) == {name: (ROOT / name).read_text(encoding='utf-8')
+                                       for name in ('profile.json', 'projects.json')}, \
+        'profile.json / projects.json differ from docs/intro.md: run scripts/project_pages.py --refresh-lock'
     intro = front.intro_section_html(ROOT)
     assert '📦 Projects' not in intro and 'projects[' not in intro                      # 👋 the intro shows only its own section
+    assert '🧑‍💻 Profile' not in intro and 'currentFocus[' not in intro
 
 
 def _manuscript_variant(name: str) -> tuple[str, list | None]:
@@ -1819,7 +1821,12 @@ def _manuscript_variant(name: str) -> tuple[str, list | None]:
     import random
     codec = _front()._rich_markdown()._toon_codec()
     data = lambda rows: f"## 📦 Projects\n\n```toon\n{codec.dumps({'projects': rows})}\n```\n"
-    hello = "## 👋 Hello\n\nIntro prose.\n\n"
+    profile = {'name': 'myon-bioinformatics', 'headline': 'h', 'about': 'a', 'motto': 'm',
+               'links': {'github': 'https://github.com/myon-bioinformatics'},
+               'skills': [{'category': 'Languages', 'items': [{'name': 'Python', 'level': 90}]}],
+               'career': [{'year': '2020', 'title': 't', 'desc': 'd'}], 'currentFocus': ['focus']}
+    person = f"## 🧑‍💻 Profile\n\n```toon\n{codec.dumps({'profile': profile})}\n```\n"
+    hello = "## 👋 Hello\n\nIntro prose.\n\n" + person
     if name.startswith('random-text-seed-'):                                            # 🎲 text with TOON's own delimiters in it
         pick = random.Random(int(name.rsplit('-', 1)[1]))
         pool = 'abcXYZ019 :,-"\'[]{}#|\\\t\n日本語　🧬'
@@ -1839,7 +1846,8 @@ def _manuscript_variant(name: str) -> tuple[str, list | None]:
     one = data([{'name': 'Aoi'}])
     return {
         'heading-inside-a-fence': (hello + "```text\n## 📦 Projects is text here\n```\n\n" + one, [{'name': 'Aoi'}]),
-        'intro-only': (hello, None),
+        'intro-only': ("## 👋 Hello\n\nIntro prose.\n\n", None),
+        'no-profile': ("## 👋 Hello\n\nIntro prose.\n\n" + one, None),
         'two-toon-blocks': (hello + one + "\n```toon\nother: 1\n```\n", None),
         'projects-written-twice': (hello + one + "\n" + one, None),
         'invalid-toon': (hello + "## 📦 Projects\n\n```toon\nprojects[2]:\n  - name: a\n```\n", None),
@@ -1849,7 +1857,7 @@ def _manuscript_variant(name: str) -> tuple[str, list | None]:
 
 MANUSCRIPT_VARIANTS = ('bare-names', 'no-curation', 'japanese-and-delimiters', 'many-topics', 'long-description',
                        'heading-inside-a-fence', *(f'random-text-seed-{n}' for n in range(8)),
-                       'intro-only', 'two-toon-blocks', 'projects-written-twice', 'invalid-toon', 'topic-not-text')
+                       'intro-only', 'no-profile', 'two-toon-blocks', 'projects-written-twice', 'invalid-toon', 'topic-not-text')
 
 
 @pytest.mark.parametrize('variant', MANUSCRIPT_VARIANTS)
@@ -1918,8 +1926,10 @@ def test_tools_shelf_variants_place_the_cards_as_written_or_are_refused(variant,
     tools, words = _shelf_variant(variant)
     codec = front._rich_markdown()._toon_codec()
     (tmp_path / 'docs').mkdir()
+    profile = front.manuscript(ROOT)['profile']          # 🧑‍💻 every manuscript carries its Profile table
     (tmp_path / 'docs/intro.md').write_text(
-        f"## 👋 Hello\n\nIntro prose.\n\n## 🧰 Tools\n\n```toon\n{codec.dumps({'projects': [], 'tools': tools, 'words': words})}\n```\n",
+        f"## 👋 Hello\n\nIntro prose.\n\n## 🧑‍💻 Profile\n\n```toon\n{codec.dumps({'profile': profile})}\n```\n\n"
+        f"## 🧰 Tools\n\n```toon\n{codec.dumps({'projects': [], 'tools': tools, 'words': words})}\n```\n",
         encoding='utf-8')
     if variant in SHELF_REFUSED:
         with pytest.raises(ValueError):
@@ -1940,8 +1950,8 @@ def test_tools_shelf_variants_place_the_cards_as_written_or_are_refused(variant,
 
 
 # ═══ 🧭 canonical data (docs/ssot.md) ═══════════════════════════════════════════════════════════════════════
-# One owner per fact: api/repos.json (repository facts), projects.json (curation), services.json (endpoints),
-# profile.json (person). These are the relationships between them.
+# One owner per fact: api/repos.json (repository facts), docs/intro.md (person and curation, published as
+# profile.json / projects.json), services.json (endpoints). These are the relationships between them.
 
 SERVICE_KINDS = {'external-profile', 'static-data', 'pages', 'mcp-stub'}
 
@@ -3544,10 +3554,10 @@ def test_documents_of_the_site_manifest_become_sections_of_the_front_page(tmp_pa
         path = tmp_path / name
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes((ROOT / name).read_bytes())
-    profile_path = tmp_path / "profile.json"
-    profile = json.loads(profile_path.read_text(encoding="utf-8"))
-    profile["headline"] = 'Updated & "quoted" profile'
-    profile_path.write_text(json.dumps(profile), encoding="utf-8")
+    intro_path = tmp_path / "docs/intro.md"          # 📝 the headline is manuscript text now, not profile.json
+    headline = json.loads((ROOT / "profile.json").read_text(encoding="utf-8"))["headline"]
+    intro_path.write_text(intro_path.read_text(encoding="utf-8").replace(headline, 'Updated & \\"quoted\\" profile'),
+                          encoding="utf-8")          # 📝 the headline sits in a quoted TOON string, so its quotes are escaped
     reordered = front.document(tmp_path)
     assert '<meta name="description" content="Updated &amp; &quot;quoted&quot; profile">' in reordered
     ids = [node.attrib['id'] for node in layout]

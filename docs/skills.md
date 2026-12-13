@@ -1,6 +1,6 @@
 # Skills バーの決め方
 
-ポートフォリオ先頭の Skills は `profile.json` が正本です。バーの幅は `level`（0–100）で、合計 100% の円グラフではありません。
+ポートフォリオ先頭の Skills は `docs/intro.md` の 🧑‍💻 Profile の TOON 表が正本です（`profile.json` はそこから生成）。バーの幅は `level`（0–100）で、合計 100% の円グラフではありません。
 
 Domain と Tools & Infra は自己評価です（経験に基づく）。Languages だけ、公開リポジトリの実データで現行の比重を整えます。
 
@@ -67,4 +67,4 @@ TypeScript の現行 79 KB のうち約 52 KB は MAKIMONO の deploy、約 27 K
 
 Tools の Flutter / Dart は、この Languages の再計算対象ではありません。Dart の Linguist バイトはほぼアーカイブ済みリポジトリにあります。
 
-数値が古くなったら、同じ範囲で Linguist を取り直し、この規則で `profile.json` を更新します。親 README の Skills ブロックは生成結果なので、手では直しません（親リポジトリの `scripts/sync_readme.py` が `profile.json` を読みます）。
+数値が古くなったら、同じ範囲で Linguist を取り直し、この規則で `docs/intro.md` の Profile 表を更新し、`scripts/project_pages.py --refresh-lock` で `profile.json` を書き直します。親 README の Skills ブロックは生成結果なので、手では直しません（親リポジトリの `scripts/sync_readme.py` が `profile.json` を読みます）。

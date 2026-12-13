@@ -2,6 +2,80 @@
 
 I started in bioinformatics and moved into security and backend development. I build practical command-line and browser tools, mostly in standard-library Python. I focus on reusing tools across projects and verifying that they work together.
 
+## 🧑‍💻 Profile
+
+Headline, about, links, skills, career and current focus for the Profile section. `profile.json` is written from this table (`scripts/project_pages.py --refresh-lock`); the parent repository's `sync_readme.py` reads that file, so its URL and shape stay as they are. Skill levels follow [docs/skills.md](skills.md).
+
+```toon
+profile:
+  name: myon-bioinformatics
+  headline: "Practical tools for security, backend development, and data analysis"
+  about: "Bioinformatics was my starting point. My background includes genomic data pipelines, network security tooling, and backend development."
+  motto: "I build practical tools and templates you can run today."
+  links:
+    github: "https://github.com/myon-bioinformatics"
+    twitter: "https://twitter.com/myonitbusiness"
+    litlink: "https://lit.link/myon123"
+    linktree: "https://linktr.ee/myon123"
+    portfolio: "https://myon-bioinformatics.github.io/"
+  skills[3]:
+    - category: Languages
+      items[5]:
+        - name: Python
+          level: 90
+        - name: Node.js
+          level: 70
+        - name: Bash
+          level: 70
+        - name: TypeScript
+          level: 45
+        - name: Go
+          level: 35
+    - category: Domain
+      items[4]:
+        - name: Bioinformatics
+          level: 85
+        - name: "Network Security"
+          level: 75
+        - name: "Backend / API"
+          level: 65
+        - name: "GUI / Desktop"
+          level: 80
+    - category: "Tools & Infra"
+      items[7]:
+        - name: "Linux / CLI"
+          level: 85
+        - name: Docker
+          level: 60
+        - name: AWS
+          level: 70
+        - name: Azure
+          level: 70
+        - name: "Git / GitHub"
+          level: 80
+        - name: "Wireshark / Scapy / Ghidra"
+          level: 70
+        - name: "Flutter / Dart"
+          level: 60
+  career[5]:
+    - year: "2020"
+      title: "Started Bioinformatics"
+      desc: "Began working with genomic data pipelines and sequence analysis tools."
+    - year: "2021"
+      title: "Python GUI Tooling"
+      desc: "Built beginner-friendly GUI wrappers for network security tools (Nmap, Scapy)."
+    - year: "2022"
+      title: "Security / Backend Focus"
+      desc: "Shifted focus toward security tooling and backend service development."
+    - year: "2023"
+      title: "Multi-language Engineering"
+      desc: "Expanding into Go and TypeScript for backend APIs and developer tooling."
+    - year: "2026–"
+      title: "Single-file Tools & Verified Workflows"
+      desc: "Building standard-library Python tools shared across repositories, cross-browser verification in CI, LLM/MCP tool-call experiments, and question-driven baseball data analysis."
+  currentFocus[5]: "Single-file, standard-library Python tools shared across repositories (gh_identity, xprobe, yourself, cli_args, markdown)","Question-driven baseball data analysis (Aoi and its subprojects)","Cross-browser verification with Playwright and CI evidence (BrowserTestKit)","Cross-runtime capability integration, summoning the tools you need (MAKIMONO), and document conversion (Ironmate)","DNA / protein sequence search and analysis (SciSeqInfSuites)"
+```
+
 ## 📦 Projects
 
 Curated descriptions and extra topics for the Projects cards (`name`, `desc`, `topics`). Membership and URLs come from the GitHub catalog (`api/repos.json`); `projects.json` is written from this table (`scripts/project_pages.py --refresh-lock`).

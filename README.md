@@ -68,12 +68,12 @@ codec commit、前版/復元後SHA-256付き差分を含む。
 `scripts/repos_catalog_delta.py --mode decode` で正しい前版・前後commit SHA・`--talkcompress-root` で固定チェックアウトを指定すると
 元のUTF-8バイト列を復元できる。zlibは比較条件であり、実際のGitHub ZIPサイズやCI時間の短縮を保証しない。
 
-トップページの `index.html` は git に置かず、公開のたびに Python が書きます。`scripts/front_page.py` が `profile.json`・`api/repos.json`・`projects.json` からページを組み立て、`scripts/project_pages.py` がピン留めした [PySaiyanWeBoo](https://github.com/myon-bioinformatics/PySaiyanWeBoo) で共有 UI や道具ページを生成します。正本の役割は [docs/ssot.md](docs/ssot.md) を参照してください。
+トップページの `index.html` は git に置かず、公開のたびに Python が書きます。`scripts/front_page.py` が原稿 `docs/intro.md`・`api/repos.json` からページを組み立て、`scripts/project_pages.py` がピン留めした [PySaiyanWeBoo](https://github.com/myon-bioinformatics/PySaiyanWeBoo) で共有 UI や道具ページを生成します。正本の役割は [docs/ssot.md](docs/ssot.md) を参照してください。
 
 | 正本 | 役割 |
 | --- | --- |
 | [英語の自己紹介](docs/intro.md)・[日本語の自己紹介](docs/intro.ja.md) | トップの紹介文。表示内容を変えるときは、この2つのMarkdownを編集 |
-| `profile.json` | サイトの短い見出し・プロフィール・スキル・経歴・いまの関心。技術の利用歴と現在の関心は別に記録 |
+| `docs/intro.md` の 🧑‍💻 Profile 表 → `profile.json`（生成） | サイトの短い見出し・プロフィール・スキル・経歴・いまの関心。技術の利用歴と現在の関心は別に記録 |
 | `api/repos.json` | GitHub から生成した公開リポジトリの事実（URL・説明・トピック・⭐・Pages の有無）。手編集しない |
 | `projects.json` | 任意の説明の上書き・追加トピック。カタログにないリポジトリは足せない |
 | `services.json` | このサイトが持つ公開エンドポイント（サブページなど、カタログから導けない URL） |
@@ -296,7 +296,7 @@ BrowserTestKit が経路を解決・実行して証跡を検証し、PythDRagora
 
 ## 🔄 カードの手入れ
 
-掲載対象は `api/repos.json`（毎日の Update repos API）が決めます。説明文・追加トピックを足すときは [docs/intro.md](docs/intro.md) の 📦 Projects の TOON 表を直し、`uv run --locked python scripts/project_pages.py --refresh-lock` で `projects.json` を書き直します（形は [docs/ssot.md](docs/ssot.md)）。ピン留めリポジトリからカードを自動生成する処理はなく、`projects.json` を定期更新する workflow もありません。
+掲載対象は `api/repos.json`（毎日の Update repos API）が決めます。説明文・追加トピックを足すときは [docs/intro.md](docs/intro.md) の 📦 Projects の TOON 表を、プロフィール（見出し・スキル・経歴・いまの関心）を直すときは同じ原稿の 🧑‍💻 Profile の TOON 表を直し、`uv run --locked python scripts/project_pages.py --refresh-lock` で `projects.json`・`profile.json` を書き直します（形は [docs/ssot.md](docs/ssot.md)）。ピン留めリポジトリからカードを自動生成する処理はなく、`projects.json` を定期更新する workflow もありません。
 
 ---
 
@@ -315,7 +315,7 @@ BrowserTestKit が経路を解決・実行して証跡を検証し、PythDRagora
 | 🎞️ evidence GIF shots | 10 | | 🪄 4次元ポケットシミュレーション needs the recorded FFSS / DRAgoWing build, so it is not in the local GIF |
 
 🌐 Avatars and badges are external and were refused (listed per shot in the receipt).
-📦 The shared Web UI is one git dependency following main (the `pages` group in `pyproject.toml` → PySaiyanWeBoo, resolved to one commit in `uv.lock`; `uv run --locked --only-group pages` installs it); `pswb-assets.lock.json` records that commit and the SHA-256 of what that generator writes (`tools/vendor/pswb/`); the 🧰 panels are built from this repository's own source and are not in it, so a change to a tool no longer touches the lock. The front page (`index.html`) is built by `scripts/front_page.py` from `profile.json`, `api/repos.json` and `projects.json`: the profile and projects in each display mode (cards, XML-like, JSON, Markdown) are rendered in Python, and the colour themes are PySaiyanWeBoo's palettes. It is not in the lock, because the repository catalog is refreshed by a workflow. None of these files are kept in git: the Pages build writes them, `uv run --locked python scripts/project_pages.py --stage .generated-site` writes the whole site for tests and local previews, and `--refresh-lock` rewrites the lock after the pin moves. To move the pin, run `uv lock --upgrade-package pysaiyanweboo`, review the resolved commit in `uv.lock`, and refresh. The three vendored copies of `web_ui.py` (two generators and a 92 KB adapter) are gone.
+📦 The shared Web UI is one git dependency following main (the `pages` group in `pyproject.toml` → PySaiyanWeBoo, resolved to one commit in `uv.lock`; `uv run --locked --only-group pages` installs it); `pswb-assets.lock.json` records that commit and the SHA-256 of what that generator writes (`tools/vendor/pswb/`); the 🧰 panels are built from this repository's own source and are not in it, so a change to a tool no longer touches the lock. The front page (`index.html`) is built by `scripts/front_page.py` from the manuscript `docs/intro.md` and `api/repos.json`: the profile and projects in each display mode (cards, XML-like, JSON, Markdown) are rendered in Python, and the colour themes are PySaiyanWeBoo's palettes. It is not in the lock, because the repository catalog is refreshed by a workflow. None of these files are kept in git: the Pages build writes them, `uv run --locked python scripts/project_pages.py --stage .generated-site` writes the whole site for tests and local previews, and `--refresh-lock` rewrites the lock after the pin moves. To move the pin, run `uv lock --upgrade-package pysaiyanweboo`, review the resolved commit in `uv.lock`, and refresh. The three vendored copies of `web_ui.py` (two generators and a 92 KB adapter) are gone.
 
 🔁 Re-record (the site as CI builds it; 🧾 the plan is the receipt's):
 

@@ -7,7 +7,7 @@ This repository owns canonical public data that is shared across the myon-bioinf
 | Domain | Canonical source | Responsibility |
 | --- | --- | --- |
 | Front-page introduction (EN / JA) | [intro.md](intro.md), [intro.ja.md](intro.ja.md) | Edit the two Markdown versions together. The README links here rather than keeping another copy. |
-| Person / skills / career | `profile.json` | Profile facts, career, and current focus. The front-page metadata and shared header use `headline`. Keep historical experience separate from current focus. Language bars follow [docs/skills.md](skills.md); Domain and Tools & Infra stay self-assessed |
+| Person / skills / career | the 🧑‍💻 Profile TOON table in [intro.md](intro.md) → `profile.json` (generated) | Profile facts, career, and current focus. The front-page metadata and shared header use `headline`. Keep historical experience separate from current focus. Language bars follow [docs/skills.md](skills.md); Domain and Tools & Infra stay self-assessed. The parent repository's `sync_readme.py` reads `profile.json`, so its URL and shape stay |
 | Repository facts | `api/repos.json` | Generated GitHub repository metadata, including `pages` (the GitHub Pages root, from `has_pages`); do not hand-edit |
 | Portfolio curation | the 📦 Projects TOON table in [intro.md](intro.md) → `projects.json` (generated) | Optional descriptions and extra topics for repository presentation (each repository's own Pages carry its guide, verification and GIF demo) |
 | Public service endpoints | `services.json` | Non-derivable public endpoints, including API/static data and tool routes |
@@ -23,7 +23,7 @@ This repository owns canonical public data that is shared across the myon-bioinf
 | 1 | 解説ノートを足す・直す（`docs/*.md`） | 追加の登録は `docs/rich-markdown-presets.toon` の1行で済む（#475）。残るのは、図の大半が JSON の `ascii-figure`／`dragowing-figure` フェンスであること（`toon` フェンスはガイドと腎臓のノートだけ）と、ノートごとのテストファイルや `tests/test_science_docs.py` の名前一覧・個数の固定値（用語の数、図の数、ガイドの `toon` フェンス数など）。文面を直すだけでテストも直すことになる。 | 新しい図は `toon` フェンスで書き、既存の JSON フェンスは触るときに同じ描画の `toon` へ置き換える。テストはカタログ（`preset_entries`）を回す共通の検査（描画できる、`<script>` がない、リンク先がある）に寄せ、ノート個別のテストと文面の個数の固定値は増やさない。手間は小さく、公開の形は変わらない。 |
 | 2 | 🧰 道具カードの名前・説明・翻訳 | ✅ 移行済み: `docs/intro.md` の 🧰 Tools の TOON（`tools` の表で並び・名前・日英の説明・まとめ先、`words` の表で10言語の訳語）を直す。以前は `scripts/front_page.py` の `PORTAL` に、表示名・説明・訳語と画面 ID・提供元・ビルドや操作の定義が混在していた。 | `PORTAL` は原稿を ID で `WIRING`（提供元・`make`／`build`・保存形式・リンク・🎥 の操作）と読み合わせて作る。🪐 の場所の絵文字と名前はワールドから動的に足し、原稿に複製しない。README の道具の表は従来どおり生成。 |
 | 3 | プロジェクトの説明・追加トピック | ✅ 移行済み: `docs/intro.md` の 📦 Projects の TOON 表を直す。以前は `projects.json` を手で編集していた（2026-11-13 以降 27 回）。 | Markdown＋TOON の表を原稿にし、`projects.json` は既存の URL と形のまま生成して二重入力をなくす。受け付けるキーの検査（Ownership rules 5）は生成の前後で同じに保つ。他リポジトリも読むので形は変えない。 |
-| 4 | プロフィールの文章 | 自己紹介は `docs/intro*.md` に移済み。`profile.json` には見出し・現在の関心・経歴の説明など人が書く文が残る（同 6 回）。 | 文章は Markdown へ、`profile.json` は事実と既存の互換項目だけにする。履歴や GitHub 由来の事実は上書きしない。 |
+| 4 | プロフィールの文章 | ✅ 移行済み: 自己紹介は `docs/intro*.md`、見出し・現在の関心・経歴・スキル・リンクは `docs/intro.md` の 🧑‍💻 Profile の TOON 表を直す。以前は `profile.json` を手で編集していた（同 6 回）。 | 文章と表は Markdown＋TOON の原稿にし、`profile.json` は既存の URL と形のまま生成する（親リポジトリが raw で読む）。履歴や GitHub 由来の事実は上書きしない。 |
 | 5 | 画面の並び・週次ノートの登録 | `site.xml`（同 1 回）。 | 更新が少ないので、必要になったときに並びと文書の登録だけを TOON から扱う。既存の入口・アンカー・公開 URL は保つ。 |
 | 6 | ワールド／大阪ガイド、横断チャットの文言 | 🏫 Quiz School・🏯 世界の尾張・🌍 村は移行済み: `docs/world-school.md`・`docs/world-nagoya.md`・`docs/world-overworld.md` の原稿（`#` の下の TOON がワールド全体、`##` 1つが `floor:` なら1フロア、`rpg:` などならゲームの一部）を `scripts/world.py` の `world_manuscript` が読む。`quizzes: 名古屋の文化` は 🏫 黒板の単元名。村の土地は `land:`（テーマと種）とスポットだけを書く。残りの都市4つ（東京・ロンドン・パリ・大阪）は順に同じ形へ移す。 ガイドの JSON と Markdown はどちらも `scripts/world_guide.py`／`scripts/osaka_guide.py` の生成物で、文言は `scripts/world.py`（`WORLD_TEXT` など）や `scripts/chat.py` の Python にある。文言を直すと Python を直す。 | 手間が大きいので最後。ゲーム仕様の文言を Markdown＋TOON の原稿として読む形にし、ガイドは同じ原稿から生成する（下の JSONL の節も参照）。 |
 
@@ -47,7 +47,7 @@ This repository owns canonical public data that is shared across the myon-bioinf
 6. `services.json` owns public endpoints. README files and demos should consume service entries rather than inventing new canonical URLs.
    A repository's Pages root is a repository fact (`api/repos.json` `pages`, refreshed daily), so the portfolio links every one from there;
    `services.json` keeps the endpoints that cannot be derived (sub-pages such as Ironmate's tools and slides, MCP stubs, static data).
-7. `profile.json` may temporarily keep URL fields required by current renderers/generators, but CI must enforce that those compatibility values match the canonical entries in `services.json`.
+7. The manuscript's profile table may keep URL fields required by current renderers/generators (published in `profile.json`), but CI must enforce that those compatibility values match the canonical entries in `services.json`.
 
 ## `services.json` schema
 
