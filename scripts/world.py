@@ -40,7 +40,6 @@ def _support_module(stem):
     return module
 
 
-school_example = _support_module("world_school").school_example
 _education = _support_module("world_education")
 DEFAULT_RANKS, EDUCATION_CSS, EDUCATION_JS = _education.DEFAULT_RANKS, _education.EDUCATION_CSS, _education.EDUCATION_JS
 education_progress, education_sheet, education_tail = _education.education_progress, _education.education_sheet, _education.education_tail
@@ -7780,8 +7779,53 @@ def _osaka_detective_spec() -> dict[str, Any]:
     }
 
 
+# 📝 A world written as Markdown＋TOON (docs/world-<id>.md): under its ``#`` title one ```toon block ``world:`` (everything but the
+# floors), then one ``##`` section per floor, each with one ```toon block ``floor:``. Prose around the blocks is for the reader.
+# Adding a ``##`` adds a floor; world_validate still checks every reference (spots, items, the 🛗 order).
+_MANUSCRIPT_BLOCK = re.compile(r"^```toon\n(.*?)^```[ \t]*$", re.M | re.S)
+
+
+def _manuscript_codec():
+    """The pinned TOON codec (vendor/toon_format) through the rich Markdown tool that already admits it."""
+    rich = Path(__file__).resolve().parents[1] / "tools/rich_markdown.py"
+    spec = importlib.util.spec_from_file_location(f"{__name__}_rich_markdown", rich)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module._toon_codec()
+
+
+def world_manuscript(text: str) -> dict[str, Any]:
+    """📝 A world spec from its manuscript: the ``world:`` block under ``#``, then each ``##`` section's ``floor:`` block, in order.
+    A section with no block or two, a second ``world:``, or a key beside ``world``/``floor`` is refused here; the rest by world_validate."""
+    codec = _manuscript_codec()
+    head, *sections = re.split(r"^## .*$", text, flags=re.M)
+    blocks = _MANUSCRIPT_BLOCK.findall(head)
+    if len(blocks) != 1:
+        raise ValueError(f"📝 a world manuscript has one ```toon world: block under its title, not {len(blocks)}")
+    world = codec.loads(blocks[0], strict=True)
+    if not isinstance(world, dict) or set(world) != {"world"} or not isinstance(world["world"], dict) or {"schema", "floors"} & set(world["world"]):
+        raise ValueError("📝 the title's block is world: with every key but schema and floors")
+    floors = []
+    for number, section in enumerate(sections, 1):
+        found = _MANUSCRIPT_BLOCK.findall(section)
+        if len(found) != 1:
+            raise ValueError(f"📝 floor section {number} has one ```toon floor: block, not {len(found)}")
+        floor = codec.loads(found[0], strict=True)
+        if not isinstance(floor, dict) or set(floor) != {"floor"} or not isinstance(floor["floor"], dict):
+            raise ValueError(f"📝 floor section {number}'s block is floor: alone")
+        floors.append(floor["floor"])
+    if not floors:
+        raise ValueError("📝 a world manuscript has at least one ## floor")
+    return {"schema": WORLD_SCHEMA, **world["world"], "floors": floors}
+
+
+def manuscript_world(id: str) -> dict[str, Any]:
+    """📝 docs/world-<id>.md as a world spec."""
+    return world_manuscript((Path(__file__).resolve().parents[1] / f"docs/world-{id}.md").read_text(encoding="utf-8"))
+
+
 EXAMPLES.update({
-    "school": school_example(classroom_floor, _floor_kit, WORLD_SCHEMA),
+    "school": manuscript_world("school"),
     "overworld": _overworld_spec(),
     "cities": {
         "schema": WORLD_SCHEMA, "id": "cities", "title": "Parallel cities", "zoom_max": 4, "names": "dots", "mark_scale": [1.5, 1.5],
