@@ -50,20 +50,35 @@
 
 ## 4. HarnessMM（計画は 1 回、モデルは新しいことが起きたときだけ）
 
-```dragowing-figure
-{
-  "kind": "graph",
-  "args": {
-    "nodes": ["plan", "step", "check", "next", "model"],
-    "edges": [["plan", "step"], ["step", "check"], ["check", "next"], ["check", "model"], ["model", "step"]],
-    "positions": {"plan": [0, 1], "step": [1.5, 1], "check": [3, 1], "next": [4.5, 1], "model": [3, 2]},
-    "node_labels": {"plan": "計画", "step": "実行", "check": "確認", "next": "次へ", "model": "モデル"},
-    "edge_labels": ["1回だけ", "安い確認", "通過", "想定外", "再実行"],
-    "directed": true,
-    "margin": {"l": 72, "r": 72, "t": 64, "b": 64},
-    "title": "HarnessMM の流れ"
-  }
-}
+```toon
+graph:
+  nodes[5]: plan,step,check,next,model
+  edges[5]:
+    - [2]: plan,step
+    - [2]: step,check
+    - [2]: check,next
+    - [2]: check,model
+    - [2]: model,step
+  positions:
+    plan[2]: 0,1
+    step[2]: 1.5,1
+    check[2]: 3,1
+    next[2]: 4.5,1
+    model[2]: 3,2
+  node_labels:
+    plan: 計画
+    step: 実行
+    check: 確認
+    next: 次へ
+    model: モデル
+  edge_labels[5]: 1回だけ,安い確認,通過,想定外,再実行
+  directed: true
+  margin:
+    l: 72
+    r: 72
+    t: 64
+    b: 64
+  title: HarnessMM の流れ
 ```
 
 - 計画はグラフとして最初に 1 回つくり、以降は作り直さない。

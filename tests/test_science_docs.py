@@ -1,28 +1,29 @@
 """Regression tests for Rich Markdown science notes in docs/."""
 
-import importlib.util
+import re
 from pathlib import Path
 
-import ascii_artist as aa
 import markdown as md
-import pysaiyanweboo as ui
-from pswlib import render_market as market
+
+from tools import rich_markdown
 
 ROOT = Path(__file__).resolve().parents[1]
+FIGURES = ("ascii-figure", "dragowing-figure", "toon")
 
 
-def _load_dragowing():
-    spec = importlib.util.spec_from_file_location(
-        "dw", ROOT / "vendor/dragowing/dragowing.py"
-    )
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
+def test_every_preset_note_draws_its_figures_without_scripts_and_its_links_resolve() -> None:
+    """📚 One check over the catalog, not one test per note: each figure fence is drawn (a TOON fence is named, so a
+    typo leaves a code block), the page has no <script>, and each link into this repository points at a file in it."""
+    for path, _ in rich_markdown.preset_entries():
+        text = (ROOT / path).read_text(encoding="utf-8")
+        html = rich_markdown.render_fragment(text, build_time={}, raw_html=True)
+        assert not any(f"language-{fence}" in html for fence in FIGURES), path
+        assert "<script" not in html, path
+        for target in re.findall(r"\]\(https://github\.com/myon-bioinformatics/myon-bioinformatics\.github\.io/blob/main/([^)\s#]+)", text):
+            assert (ROOT / target).is_file(), (path, target)
 
 
 def test_science_rich_markdown_docs_render_with_condition_tables_and_figures() -> None:
-    dw = _load_dragowing()
-    renderers = market.fence_renderers(ascii_artist=aa, dragowing=dw)
     for name, expect_table in (
         ("heat-pump.md", False),
         ("fluidized-filter.md", True),
@@ -31,7 +32,7 @@ def test_science_rich_markdown_docs_render_with_condition_tables_and_figures() -
         ("semicircular-rail.md", True),
     ):
         text = (ROOT / "docs" / name).read_text(encoding="utf-8")
-        html = md.markdown_to_html(text, raw_html=True, fence_renderers=renderers)
+        html = rich_markdown.render_fragment(text, build_time={}, raw_html=True)
         assert "dragowing-figure" in html, name
         assert "<math" in html, name
         assert 'class="ui-params"' not in html, name                     # 🗑 no sliders: the values are a TOON table

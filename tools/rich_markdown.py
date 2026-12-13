@@ -840,14 +840,18 @@ def _ffss_engine():
 
 
 def ffss_markdown(value):
-    """🪄 One ``ffss`` value as Markdown＋TOON: its cases over time as one chart, and the observed amount at the end beside
-    the engine's conservation error (FFSS counts in integers, so a correct run shows 0)."""
-    run = _ffss_engine().simulate_cases(value)
+    """🪄 One ``ffss`` value as Markdown＋TOON: its cases over time as one chart, the observed amount at the end beside
+    the engine's conservation error (FFSS counts in integers, so a correct run shows 0), then each case's 🖥️ ``terminal``
+    (FFSS's frames of every tank and link, stepped by hand)."""
+    engine = _ffss_engine()
+    run = engine.simulate_cases(value)
+    screens = "".join("\n```toon\n" + _toon_codec().dumps({"terminal": screen}) + "\n```\n"
+                      for screen in engine.case_terminal(value))
     chart = {"title": f"{run['label']}の量", "x_title": "モデル時刻", "y_title": run["unit"],
              "series": [{"name": case["label"], "x": case["t"], "y": [round(y, 3) for y in case["y"]]} for case in run["cases"]]}
     rows = "\n".join(f"| {case['label']} | {case['y'][-1]:.3f} | {case['conservation_error_q']} |" for case in run["cases"])
     return ("```toon\n" + _toon_codec().dumps({"multi-series": chart}) + "\n```\n\n"
-            + f"| 条件 | 終時刻の{run['label']} | 総量の誤差（整数単位） |\n| --- | ---: | ---: |\n" + rows + "\n")
+            + f"| 条件 | 終時刻の{run['label']} | 総量の誤差（整数単位） |\n| --- | ---: | ---: |\n" + rows + "\n" + screens)
 
 
 def pocket_markdown(notes):

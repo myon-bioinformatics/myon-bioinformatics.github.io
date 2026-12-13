@@ -412,7 +412,7 @@ def tokyo_survey(points):
 
 
 def own_words(ui, body: str) -> str:
-    """🏠 ⚙️ The world's own say so: on the screen the header has its 🏠 and ⚙️ (the tools, the whole site), so a world's read "this
+    """🛖 🕹️ The world's own say so: on the screen the header has its 🏠 and ⚙️ (the tools, the whole site), so a world's 🛖 and 🕹️ read "this
     world's" in every language 🌐 offers (words of its own, ``data-labels``, instead of the shared catalogue's "home" and "settings")."""
     said = {'home': ('このワールドのホーム', "This world's home", 'Accueil de ce monde', 'Inicio de este mundo', 'Início deste mundo', 'بداية هذا العالم',
                      '本世界的首页', 'Начало этого мира', 'Beranda dunia ini', 'Start dieser Welt', 'Mwanzo wa ulimwengu huu'),

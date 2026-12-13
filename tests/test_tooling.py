@@ -545,6 +545,7 @@ def test_refresh_and_cli_output_are_reproducible(tmp_path):
         'vendor/ironlib/pptx_mapping.py', 'vendor/ironlib/slide_shell.json',                  # 📝 and its slide writer (tools/rich-markdown/python.json)
         *(source.relative_to(ROOT) for source in sorted((ROOT / 'scripts').glob('world*.py'))),
         *(source.relative_to(ROOT) for source in sorted((ROOT / 'docs').glob('world-*.md'))),   # 📝 the worlds' manuscripts
+        'docs/icons.md',                                                                       # 🛖 the world's own icon registry (scripts/world.py)
     ):
         directory = (root / relative).parent
         directory.mkdir(parents=True, exist_ok=True)

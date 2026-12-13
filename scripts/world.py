@@ -29,7 +29,7 @@ from typing import Any, Callable, NamedTuple
 from urllib.parse import quote, urlsplit
 
 from pysaiyanweboo import (CHROME_LANGS, COUNTER_ATTACK_ORBS, COUNTER_HEAL_ORBS, COUNTER_MAX_ORBS, DIAL_CSS, DIAL_JS, EARTH_RADIUS_M, GARDEN_GLYPHS, GARDEN_REWARDS, GifCamera, bundled_css,
-                           chrome_word, contrast_ratio, counter_effect, counter_garden, counter_label, dial_html, encode_gif, js_source, launch_chromium, module_script, parse_coordinate, play_random,
+                           chrome_word, contrast_ratio, counter_effect, counter_garden, counter_label, dial_html, emoji_key, encode_gif, js_source, launch_chromium, module_script, parse_coordinate, play_random,
                            render_document, shell_js, study_validate, tolerance_area, try_parse_maps_url)
 
 def _support_module(stem):
@@ -541,10 +541,15 @@ def tools_validate(tools_in: Any, *, floor_ids: Any = (), spot_ids: Any = ()) ->
     if not isinstance(tools_in, dict) or len(tools_in) > 8:
         raise ValueError("tools maps up to 8 emoji to a feature")
     kinds = ("floor", "spots", "href", "links", "body") if floor_ids else ("href", "links", "body")
+    if not tools_in:
+        return tools
+    taken = {emoji_key(row["emoji"]) for row in _registered_icons().values()}
     for key, tool in tools_in.items():
         emoji = _world_emoji(key)
-        if _plain_emoji(emoji) in WORLD_BUILTIN_TOOLS or emoji in tools:
+        identity = emoji_key(emoji)
+        if not identity or identity in taken:
             raise ValueError(f"{emoji} is already used by the page itself; tools take other emoji")
+        taken.add(identity)
         if not isinstance(tool, dict) or set(tool) - _WORLD_TOOL_KEYS - set(kinds) or sum(k in tool for k in kinds) != 1:
             raise ValueError(f"a tool has label, label_en, labels, slot and exactly one of {', '.join(kinds)}")
         slot = tool.get("slot", "head")
@@ -2510,13 +2515,41 @@ WORLD_TEXT.update({
     'quiz': ('クイズ', 'Quiz', 'Quiz', 'Cuestionario', 'Quiz', 'اختبار', '问答', 'Викторина', 'Kuis', 'Quiz', 'Jaribio'),
 })
 
-WORLD_BUILTIN_TOOLS = ("🏠", "⭐", "🎒", "🏆", "⚙", "🌐", "☰", "⋯", "🛗", "🚪", "🖼", "📷", "🧹")   # emoji the page itself uses (🛗 its floors; 🚪 is the site foot's); a tool of your own takes another
 _WORLD_TOOL_KEYS = {"label", "label_en", "labels", "slot"}
 _WORLD_LANG_CODES = tuple(code for code, _ in CHROME_LANGS)
 
 
-def _plain_emoji(value: str) -> str:
-    return value.replace("\ufe0e", "").replace("\ufe0f", "")
+def icon_registry(text: str) -> dict[str, Any]:
+    """Read the one icons TOON table, with concept IDs distinct from glyphs."""
+    blocks = _MANUSCRIPT_BLOCK.findall(text)
+    if len(blocks) != 1:
+        raise ValueError("icon manuscript requires one TOON block")
+    data = _manuscript_codec().loads(blocks[0], strict=True)
+    if not isinstance(data, dict) or set(data) != {"icons"} or not isinstance(data["icons"], list) or not data["icons"]:
+        raise ValueError("icon manuscript requires a nonempty icons table")
+    seen = set()
+    for row in data["icons"]:
+        if (not isinstance(row, dict) or set(row) != {"id", "emoji", "scope", "label", "hidden_when"}
+                or not all(isinstance(value, str) for value in row.values())
+                or row["scope"] not in ("site", "world")
+                or not row["id"].startswith(row["scope"] + ".")
+                or not row["id"].split(".", 1)[1].strip()
+                or not row["label"].strip() or not emoji_key(row["emoji"])):
+            raise ValueError("invalid icon concept")
+        if row["id"] in seen:
+            raise ValueError(f"duplicate icon concept: {row['id']}")
+        seen.add(row["id"])
+    return data
+
+
+@functools.cache
+def _registered_icons() -> dict[str, dict[str, str]]:
+    text = (Path(__file__).resolve().parents[1] / "docs/icons.md").read_text(encoding="utf-8")
+    return {row["id"]: row for row in icon_registry(text)["icons"]}
+
+
+def registered_icon(concept: str) -> str:
+    return _registered_icons()[concept]["emoji"]
 
 
 def _wt(key: str, labels: dict[str, str] | None = None) -> str:
@@ -2818,8 +2851,8 @@ def _detective_hud_html(detective: dict[str, Any] | None, floors: list[dict[str,
 def _shell_html(world: dict[str, Any], *, head: str, radios: str, view: str, tail: str, floor_labels: str, embedded: bool) -> str:
     """A shell world keeps the page short and says it with icons (the words are the aria-label and title, in 11 languages):
 
-    header  the board and the tools of the whole world: 🏠 home, ⭐ favourites, ⚙️ settings, and any emoji of your own (``tools``)
-    side    ☰ the places of this floor, ⋯ the controls of this screen; 48px buttons whose panel opens over the map
+    header  the board and the tools of the whole world: 🛖 home, ⭐ favourites, 🕹️ settings, and any emoji of your own (``tools``)
+    side    ☰ the places of this floor, ⁝ the controls of this screen; 48px buttons whose panel opens over the map
     footer  🛗 the pulldown that moves between floors (plain floor labels stand in for it until JS runs)
     """
     wid, floors, avatars, tools = world["id"], world["floors"], world.get("avatars", []), world.get("tools", {})
@@ -2836,7 +2869,7 @@ def _shell_html(world: dict[str, Any], *, head: str, radios: str, view: str, tai
         return _tool_html(emoji, tool, wid=wid, spot_rows=lambda ids: rows("", [by_id[i] for i in ids]))
     chips = ("".join(f'<label for="{wid}-cat-{"value-" + c if c else "all"}" data-cat="{c}">{escape(c or "all")}</label>' for c in ["", *categories])
              if categories else "")
-    side = icon(wid, "spots", "📍" if embedded else "☰", _wt("places"), (f'<nav class="ui-world-chips">{chips}</nav>' if chips else "") +
+    side = icon(wid, "spots", escape(registered_icon("world.places" if embedded else "site.places")), _wt("places"), (f'<nav class="ui-world-chips">{chips}</nav>' if chips else "") +
                 "".join(rows("ui-world-spots", f["spots"], star=True, data=f' data-floor="{f["id"]}"') for f in floors))
     side += "".join(custom(e, t) for e, t in tools.items() if t["slot"] == "side")
     real = any(f.get("real") for f in floors)
@@ -2845,7 +2878,7 @@ def _shell_html(world: dict[str, Any], *, head: str, radios: str, view: str, tai
         walk = ('<div class="ui-world-motion-controls" hidden><form class="ui-world-walk"><label>X <input name="x" type="number" inputmode="decimal" autocomplete="off" enterkeyhint="go" min="0" step="any" required placeholder="0"></label>'
                 f'<label>Y <input name="y" type="number" inputmode="decimal" autocomplete="off" enterkeyhint="go" min="0" step="any" required placeholder="0"></label><button {_wt("walk")}>🚶</button></form>{me}</div>') if playable else ""
         backdrop = f'<button type="button" class="ui-world-real" data-real hidden {_wt("backdrop")}>🖼️📷</button>' if real else ""
-        side += icon(wid, "more", "⋯", _wt("screen"), walk + backdrop, hidden=True)
+        side += icon(wid, "more", escape(registered_icon("world.more")), _wt("screen"), walk + backdrop, hidden=True)
     settings = ((f'<button type="button" class="ui-world-pause" aria-pressed="false" data-pause="⏸️" data-resume="▶️" {_wt("pause")}>⏸️</button>' if playable else "") +
                 (f'<button type="button" data-pick-open {_wt("avatar")}>🙂✏️</button>' if avatars else "") +
                 f'<label class="ui-world-lang">🌐 <select data-lang {_wt("language")}>' +
@@ -2856,14 +2889,14 @@ def _shell_html(world: dict[str, Any], *, head: str, radios: str, view: str, tai
                 (f'<label class="ui-world-names">🏷️ <select data-names-pick {_wt("names")}>' +
                  "".join(f'<option value="{v}"{" selected" if v == world["names"] else ""}>{t}</option>' for v, t in zip(WORLD_NAMES, ("🏷️", "●", "✖️"))) +
                  '</select></label>' if any(f["spots"] for f in floors) else ""))
-    bag = (icon(wid, "bag", "🎒", _wt("bag"), '<p class="ui-world-empty" aria-hidden="true">🎒</p><ul class="ui-world-rows ui-world-bag"></ul>', hidden=True)
+    bag = (icon(wid, "bag", escape(registered_icon("world.bag")), _wt("bag"), '<p class="ui-world-empty" aria-hidden="true">🎒</p><ul class="ui-world-rows ui-world-bag"></ul>', hidden=True)
            if any("item" in s for f in floors for s in f["spots"]) or bool(world.get("rescue")) or bool(world.get("detective")) else "")
-    header_tools = (f'<a class="ui-world-home" href="#{wid}-map" data-home {_wt("home")}>🏠</a>' +
+    header_tools = (f'<a class="ui-world-home" href="#{wid}-map" data-home {_wt("home")}>{escape(registered_icon("world.home"))}</a>' +
                     "".join(custom(e, t) for e, t in tools.items() if t["slot"] == "head") +
-                    icon(wid, "favorites", "⭐", _wt("favorites"), '<p class="ui-world-empty" aria-hidden="true">☆</p><ul class="ui-world-rows ui-world-favs"></ul>', hidden=True) +
+                    icon(wid, "favorites", escape(registered_icon("world.favorites")), _wt("favorites"), '<p class="ui-world-empty" aria-hidden="true">☆</p><ul class="ui-world-rows ui-world-favs"></ul>', hidden=True) +
                     bag +
-                    (icon(wid, "progress", "🏆", _wt("progress"), education_progress(world), hidden=True) if world.get("education") else "") +
-                    icon(wid, "settings", "⚙️", _wt("settings"), settings, hidden=True))
+                    (icon(wid, "progress", escape(registered_icon("world.progress")), _wt("progress"), education_progress(world), hidden=True) if world.get("education") else "") +
+                    icon(wid, "settings", escape(registered_icon("world.settings")), _wt("settings"), settings, hidden=True))
     foot = (f'<footer class="ui-world-foot"><nav class="ui-world-bar">{floor_labels}</nav>'
             f'<label class="ui-world-goto-wrap">🛗 <select class="ui-world-goto" {_wt("floor")}>' +
             "".join(f'<option value="{f["id"]}"{" selected" if i == 0 else ""}>{escape(f["label"])}</option>' for i, f in enumerate(floors)) +
@@ -3485,7 +3518,7 @@ for(const hidden of [false,true]){for(const note of notes){const span=document.c
 const chars=baseChars+notes.reduce((n,note)=>n+[...note.text].length+6,0);board.dataset.chars=chars;run.style.animationDuration=boardSeconds(chars)+"s";tick()})}}
 // 🏠 asks first (the shared dialog: 🏠 goes, ✖️ stays): home resets the floor, the filter and the sheet.
 const goHome=()=>{shut();close();follow=false;allCategories();setFloor(el.querySelector('input[name$="-floor"]')?.value,true);home()};
-el.querySelector('[data-home]')?.addEventListener('click',e=>{e.preventDefault();shut();ask('🏠❓',[{glyph:'🏠',t:'home',value:true}],'home').then(v=>{if(v)goHome()})});
+el.querySelector('[data-home]')?.addEventListener('click',e=>{e.preventDefault();const glyph=e.currentTarget.textContent.trim();shut();ask(glyph+'❓',[{glyph,t:'home',value:true}],'home').then(v=>{if(v)goHome()})});
 const close=()=>{
  const hadSheet=!!el.querySelector(".ui-sheet-item[data-open]");open(null);
  // Removing the sheet changes the camera clamp. Settle it before the next marker click.
@@ -7088,11 +7121,15 @@ def main(argv=None):
     page.add_argument("--theme", default="modern", help="PySaiyanWeBoo theme (default %(default)s)")
     example = commands.add_parser("example", help="📄 print a world spec as JSON")
     example.add_argument("name", choices=tuple(EXAMPLES))
+    commands.add_parser("icons", help="print the decoded TOON icon registry as JSON for QueRyu emoji --use")
     rec = add_gif_arguments(commands.add_parser("record", help="🎞 record the demo GIFs from real Chrome"))
     rec.add_argument("--only", nargs="+", metavar="SCENE", choices=tuple(SCENES), help="scenes to record: " + ", ".join(SCENES))
     rec.add_argument("--chrome", help="Chrome/Chromium executable (default: PSWB_CHROME or Playwright's)")
     rec.add_argument("--width", type=int, help="shrink every GIF to this width in pixels")
     args = parser.parse_args(argv)
+    if args.command == "icons":
+        print(json.dumps({"icons": list(_registered_icons().values())}, ensure_ascii=False))
+        return 0
     if args.command == "example":
         print(json.dumps(example_data(args.name), ensure_ascii=False, indent=2))
         return 0
