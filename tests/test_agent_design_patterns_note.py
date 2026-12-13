@@ -1,14 +1,17 @@
 """The AI agent design patterns note: a definition list, references to the canonical nephron note, static diagrams only."""
-import json
 import re
 from pathlib import Path
 
 import markdown as md
 
+from tools import rich_markdown
+
 ROOT = Path(__file__).resolve().parents[1]
 NOTE = (ROOT / "docs/ai-agent-design-patterns.md").read_text(encoding="utf-8")
 NEPHRON = (ROOT / "docs/nephron-filtration.md").read_text(encoding="utf-8")
-FENCE = re.compile(r"^```(ascii-figure|dragowing-figure)\n(.*?)\n```$", re.M | re.S)
+FENCE = re.compile(r"^```toon\n(.*?)\n```$", re.M | re.S)
+
+FIGURES = [rich_markdown._toon_codec().loads(body, strict=True) for body in FENCE.findall(NOTE)]
 
 
 def test_the_four_patterns_are_a_term_to_effect_definition_list() -> None:
@@ -23,12 +26,12 @@ def test_the_worked_examples_link_to_the_canonical_nephron_source() -> None:
     assert "https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/main/docs/nephron-filtration.md" in NOTE
     assert "\n```toon\ngraph:\n" in NEPHRON and "\n```toon\nffss:\n" in NEPHRON
     assert "todo / doing / done" in NOTE
-    assert len(FENCE.findall(NOTE)) == 1  # only the independent HarnessMM diagram
+    assert len(FIGURES) == 1  # only the independent HarnessMM diagram
     assert all(label in NEPHRON and label in NOTE for label in ("混合のみ", "半分が遅延", "すべて遅延"))
 
 
-def test_the_figures_are_valid_static_json_and_the_harnessmm_graph_is_a_chain_with_one_model_branch() -> None:
-    graphs = [json.loads(body)["args"] for language, body in FENCE.findall(NOTE) if language == "dragowing-figure"]
+def test_the_figures_are_valid_static_toon_and_the_harnessmm_graph_is_a_chain_with_one_model_branch() -> None:
+    graphs = [figure["graph"] for figure in FIGURES if "graph" in figure]
     harness = [graph for graph in graphs if "model" in graph["nodes"]]
     assert len(harness) == 1
     edges = harness[0]["edges"]
