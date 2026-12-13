@@ -504,18 +504,20 @@ def table_bars(fragment: str) -> str:
     👩‍💻 Skills bars' rules, no script). The .md stays an ordinary table: the picture is made from it at build time."""
     number = re.compile(r'\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?')
     value = lambda cell: float(cell.strip().replace(',', ''))
+    # a plain cell, or one that only has the text-align a column's alignment colon gave it (table_alignment): both keep their alignment
+    cell_of = re.compile(r'<td((?: style="text-align:(?:left|right|center)")?)>(.*?)</td>', re.S)
 
     def draw(body: re.Match) -> str:
-        rows = [re.findall(r'<td>(.*?)</td>', row, re.S) for row in re.findall(r'<tr>(.*?)</tr>', body[2], re.S)]
-        if not rows or '<td ' in body[2] or len({len(row) for row in rows}) != 1:
+        rows = [cell_of.findall(row) for row in re.findall(r'<tr>(.*?)</tr>', body[2], re.S)]
+        if not rows or len(re.findall(r'<td[ >]', body[2])) != sum(map(len, rows)) or len({len(row) for row in rows}) != 1:
             return body[0]
-        tops = {at: max(value(row[at]) for row in rows) for at in range(len(rows[0])) if all(number.fullmatch(row[at].strip()) for row in rows)}
+        tops = {at: max(value(row[at][1]) for row in rows) for at in range(len(rows[0])) if all(number.fullmatch(row[at][1].strip()) for row in rows)}
         if not any(tops.values()):
             return body[0]
-        bar = lambda at, cell: (f'<td class="document-number">{cell}<span class="skill-bar-track" aria-hidden="true"><span class="skill-bar-fill" '
-                                f'style="--level:{value(cell) / tops[at] * 100 if tops[at] else 0:.0f}%"></span></span></td>')
-        return body[1] + '\n' + ''.join('<tr>' + ''.join(bar(at, cell) if at in tops else f'<td>{cell}</td>' for at, cell in enumerate(row)) + '</tr>\n'
-                                        for row in rows) + body[3]
+        bar = lambda at, align, cell: (f'<td class="document-number"{align}>{cell}<span class="skill-bar-track" aria-hidden="true"><span class="skill-bar-fill" '
+                                       f'style="--level:{value(cell) / tops[at] * 100 if tops[at] else 0:.0f}%"></span></span></td>')
+        return body[1] + '\n' + ''.join('<tr>' + ''.join(bar(at, align, cell) if at in tops else f'<td{align}>{cell}</td>' for at, (align, cell) in enumerate(row))
+                                        + '</tr>\n' for row in rows) + body[3]
     return re.sub(r'(<tbody>)(.*?)(</tbody>)', draw, fragment, flags=re.S)
 
 
