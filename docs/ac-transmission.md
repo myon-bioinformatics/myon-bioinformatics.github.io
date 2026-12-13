@@ -4,46 +4,47 @@
 
 ## なぜ昇圧と交流が選ばれるのか
 
-```ascii-figure
-{
-  "schema": "ascii-artist-figure/1",
-  "kind": "checklist",
-  "data": {
-    "title": "100V 直送から高圧交流送電まで",
-    "sections": [{
-      "heading": "弱点を潰す 3 段階",
-      "items": [
-        {"label": "1. 100V のまま送電", "state": "todo", "note": "電流 I = P / 100V が大きく、P_loss = I^2 R で熱として逃げる。"},
-        {"label": "2. 電圧を k 倍へ昇圧", "state": "doing", "note": "同じ電力でも電流が 1/k、送電損失が 1/k^2 に減る。"},
-        {"label": "3. 変圧器で 100V へ降圧", "state": "done", "note": "交流の電磁誘導（N2/N1）により家庭側で安全な 100V に戻せる。"}
-      ]
-    }]
-  }
-}
+```toon
+checklist:
+  title: 100V 直送から高圧交流送電まで
+  sections[1]:
+    - heading: 弱点を潰す 3 段階
+      items[3]{label,state,note}:
+        1. 100V のまま送電,todo,電流 I = P / 100V が大きく、P_loss = I^2 R で熱として逃げる。
+        2. 電圧を k 倍へ昇圧,doing,同じ電力でも電流が 1/k、送電損失が 1/k^2 に減る。
+        3. 変圧器で 100V へ降圧,done,交流の電磁誘導（N2/N1）により家庭側で安全な 100V に戻せる。
 ```
 
 ## 送電経路（DRAgoWing）
 
-```dragowing-figure
-{
-  "kind": "graph",
-  "args": {
-    "nodes": ["gen", "stepup", "line", "stepdown", "home"],
-    "edges": [["gen", "stepup"], ["stepup", "line"], ["line", "stepdown"], ["stepdown", "home"]],
-    "positions": {"gen": [0, 0], "stepup": [1.5, 0], "line": [3, 0], "stepdown": [4.5, 0], "home": [6, 0]},
-    "node_labels": {
-      "gen": "発電所",
-      "stepup": "昇圧変圧器",
-      "line": "高圧送電線",
-      "stepdown": "降圧変圧器",
-      "home": "家庭 (100V)"
-    },
-    "edge_labels": ["100V〜", "k倍昇圧", "I = P/(kV)", "100V降圧"],
-    "directed": true,
-    "margin": {"l": 72, "r": 72, "t": 64, "b": 64},
-    "title": "交流送電と変圧器の流れ"
-  }
-}
+```toon
+graph:
+  nodes[5]: gen,stepup,line,stepdown,home
+  edges[4]:
+    - [2]: gen,stepup
+    - [2]: stepup,line
+    - [2]: line,stepdown
+    - [2]: stepdown,home
+  positions:
+    gen[2]: 0,0
+    stepup[2]: 1.5,0
+    line[2]: 3,0
+    stepdown[2]: 4.5,0
+    home[2]: 6,0
+  node_labels:
+    gen: 発電所
+    stepup: 昇圧変圧器
+    line: 高圧送電線
+    stepdown: 降圧変圧器
+    home: 家庭 (100V)
+  edge_labels[4]: 100V〜,k倍昇圧,I = P/(kV),100V降圧
+  directed: true
+  margin:
+    l: 72
+    r: 72
+    t: 64
+    b: 64
+  title: 交流送電と変圧器の流れ
 ```
 
 ## ジュール熱と変圧器の式（SSIS `ac_transmission_reference`）

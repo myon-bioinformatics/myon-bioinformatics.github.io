@@ -1,9 +1,10 @@
 """The agent terms glossary: twelve terms as a definition list and one static DRAgoWing graph of arrows."""
-import json
 import re
 from pathlib import Path
 
 import markdown as md
+
+from tools import rich_markdown
 
 NOTE = (Path(__file__).resolve().parents[1] / "docs/agent-terms-glossary.md").read_text(encoding="utf-8")
 
@@ -17,9 +18,9 @@ def test_twelve_terms_are_a_term_to_effect_definition_list() -> None:
 
 
 def test_one_static_graph_whose_arrows_are_the_terms_it_compares() -> None:
-    figures = re.findall(r"^```dragowing-figure\n(.*?)\n```$", NOTE, re.M | re.S)
+    figures = re.findall(r"^```toon\n(.*?)\n```$", NOTE, re.M | re.S)
     assert len(figures) == 1
-    graph = json.loads(figures[0])["args"]
+    graph = rich_markdown._toon_codec().loads(figures[0], strict=True)["graph"]
     assert graph["directed"] is True and len(graph["edges"]) == len(graph["edge_labels"]) == 5
     assert graph["edge_labels"] == ["Invoke", "Spawn", "Fork", "Hook", "Webhook"]
     assert set(graph["node_labels"]) == set(graph["nodes"]) == set(graph["positions"])

@@ -396,7 +396,7 @@ def test_rich_markdown_toon_uses_pinned_codec_and_live_providers(monkeypatch):
     monkeypatch.setattr(rich, '_drawn', lambda: {})
     source = (ROOT / 'docs/rich-markdown.md').read_text(encoding='utf-8')
     bodies = re.findall(r'^\x60\x60\x60toon\n(.*?)^\x60\x60\x60$', source, re.M | re.S)
-    assert len(bodies) == 16
+    assert len(bodies) == 17
     render = rich._fence_renderers(md, ascii_artist=aa, dragowing=dw)['toon']
     assert 'pswb-blocks' not in rich._fence_renderers(md, ascii_artist=aa, dragowing=dw)
     for body in bodies:
@@ -406,6 +406,7 @@ def test_rich_markdown_toon_uses_pinned_codec_and_live_providers(monkeypatch):
         rendered = render(body)
         name = next(iter(document))
         marker = ('<mfrac>' if name == 'math' else 'dragowing-figure' if name in ('graph', 'multi-series')
+                  else 'class="ui-terminal"' if name == 'terminal'      # 🖥️ PSWB's screens, stepped by hand
                   else 'ascii-artist-' + ('card-diagram' if name == 'diagram' else name))
         assert marker in rendered
         assert render(codec.dumps(document)) == rendered
@@ -4529,6 +4530,7 @@ def test_pocket_circuits_are_read_as_written_or_refused(name, text):
     assert '## 🧪' in rich.pocket_markdown([('🧪 試し', 'docs/test.md', text)])
     html = rich.render_fragment(text, build_time={})                                       # 📝 the same kind in any document
     assert 'class="dragowing-figure"' in html and '総量の誤差' in html and 'language-toon' not in html
+    assert html.count('class="ui-terminal"') == text.count('- label:')                     # 🖥️ each case, stepped by hand
 
 
 def test_the_pocket_panel_shows_each_case_on_the_site():

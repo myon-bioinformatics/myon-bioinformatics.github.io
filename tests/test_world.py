@@ -326,6 +326,9 @@ def test_tools_map_an_emoji_to_one_feature_and_are_checked():
     bad = [{"🏠": {"body": "x"}}, {"⚙️": {"body": "x"}}, {"🌐": {"body": "x"}}, {"a": {"body": "x"}},                # the page's own icons; plain ASCII
            {"🏫": {}}, {"🏫": {"body": "x", "floor": "yard"}}, {"🏫": {"floor": "roof"}}, {"🏫": {"spots": []}}, {"🏫": {"spots": ["nope"]}},
            {"🏫": {"body": "x", "slot": "top"}}, {"🏫": {"body": "x", "icon": "y"}}, {"🏫": "x"}, {f"{chr(0x1F600 + i)}": {"body": "x"} for i in range(9)}]
+    bad += [{glyph: {"body": "x"}} for glyph in ("🛖", "🕹️", "⁝", "📍")]
+    bad += [{"🗺️": {"body": "first"}, "🗺": {"body": "second"}},
+            {"🗺︎": {"body": "first"}, "🗺️": {"body": "second"}}]
     for tools in bad:
         with pytest.raises(ValueError):
             W.world_validate(_world(tools=tools))
@@ -340,8 +343,8 @@ def test_a_shell_world_is_icons_in_a_header_a_side_and_a_footer():
                                        "🏫": {"label": "学校", "body": "ここは学校です。"}, "🛝": {"label": "校庭", "floor": "yard", "slot": "side"}}))
     head = html[html.index('<header class="ui-world-head">'):html.index("</header>")]
     side = html[html.index('<div class="ui-world-side">'):html.index('<footer class="ui-world-foot">')]
-    assert [m for m in ("🏠", "🗺️", "🏫", "⭐", "⚙️") if m in head] == ["🏠", "🗺️", "🏫", "⭐", "⚙️"] and head.index("🏠") < head.index("🗺️") < head.index("⭐") < head.index("⚙️")
-    assert "☰" in side and "⋯" in side and "🛝" in side and 'for="school-floor-yard"' in side and "🛗" in html[html.index("<footer"):]
+    assert [m for m in ("🛖", "🗺️", "🏫", "⭐", "🕹️") if m in head] == ["🛖", "🗺️", "🏫", "⭐", "🕹️"] and head.index("🛖") < head.index("🗺️") < head.index("⭐") < head.index("🕹️")   # 🛖 🕹️ are the world's own; 🏠 ⚙️ stay the site header's (docs/icons.md)
+    assert "☰" in side and "⁝" in side and "🛝" in side and 'for="school-floor-yard"' in side and "🛗" in html[html.index("<footer"):]
     assert 'aria-label="ホーム" title="ホーム" data-t="home"' in head and 'aria-label="地図" title="地図" data-labels="{&quot;ja&quot;:&quot;地図&quot;,&quot;en&quot;:&quot;Map&quot;}"' in head
     assert "<select data-lang" in head and head.count("<option ") == 11 + 3 and "<select data-names-pick" in head and "data-pick-open" in head and "data-pick-open" in head and 'class="ui-world-pause"' in head and " data-me " in side         # global in the header, local in the side
     assert 'class="ui-world-pause"' not in side and "data-pick-open" not in side
@@ -2532,6 +2535,57 @@ def test_nagoya_manuscript_variants_are_a_world_or_refused(name):
 
 def test_the_nagoya_example_is_its_manuscript():
     assert W.example_data("nagoya") == W.manuscript_world("nagoya")
+
+
+def test_one_concept_one_emoji_and_no_visible_duplicates():
+    icons = W.icon_registry((ROOT / "docs/icons.md").read_text(encoding="utf-8"))["icons"]
+    assert len({icon["id"] for icon in icons}) == len(icons)
+    assert {icon["scope"] for icon in icons} == {"site", "world"}
+    by_emoji = {}
+    for icon in icons:
+        by_emoji.setdefault(ui.emoji_key(icon["emoji"]), []).append(icon)
+    for emoji, sharing in by_emoji.items():
+        visible = [icon for icon in sharing if not icon["hidden_when"]]
+        assert len(visible) <= 1, (emoji, [icon["id"] for icon in sharing])
+    site = ui.chrome_html({"id": "site", "home": "/"})
+    world = W.world_html(_world(), embedded=True)
+
+    def rendered(markup, key):
+        pattern = (r'<a class="ui-world-home"[^>]*>([^<]+)</a>' if key == "home" else
+                   rf'<details class="ui-world-menu"[^>]*data-menu="{key}"[^>]*><summary[^>]*>([^<]+)</summary>')
+        match = re.search(pattern, markup)
+        assert match is not None, key
+        return match.group(1)
+
+    pairs = (("home", "home", "home"), ("settings", "settings", "settings"),
+             ("more", "menu", "more"), ("spots", "places", "places"))
+    actual_site, actual_world = set(), set()
+    for action, site_key, world_key in pairs:
+        site_glyph, world_glyph = rendered(site, action), rendered(world, action)
+        assert site_glyph == W.registered_icon("site." + site_key)
+        assert world_glyph == W.registered_icon("world." + world_key)
+        actual_site.add(ui.emoji_key(site_glyph))
+        actual_world.add(ui.emoji_key(world_glyph))
+    assert len(actual_site) == len(actual_world) == len(pairs)
+    assert actual_site.isdisjoint(actual_world)
+
+
+def test_icon_manuscript_is_the_renderer_and_queryu_input(monkeypatch):
+    text = (ROOT / "docs/icons.md").read_text(encoding="utf-8")
+    data = W.icon_registry(text)
+    result = run_cli(ROOT / "scripts/world.py", "icons")
+    assert result.returncode == 0, result.stderr
+    assert json.loads(result.stdout) == data
+    rows = {row["id"]: dict(row) for row in data["icons"]}
+    rows["world.home"]["emoji"] = "🏡"
+    monkeypatch.setattr(W, "_registered_icons", lambda: rows)
+    html = W.world_html(_world(), embedded=True)
+    assert re.search(r'<a class="ui-world-home"[^>]*>🏡</a>', html)
+    with pytest.raises(ValueError, match="already used"):
+        W.world_validate(_world(tools={"🏡": {"body": "x"}}))
+    duplicate = text.replace("world.home,🛖,world,", "world.settings,🛖,world,")
+    with pytest.raises(ValueError, match="duplicate icon concept"):
+        W.icon_registry(duplicate)
 
 
 VILLAGE_TEXT = (ROOT / "docs/world-overworld.md").read_text(encoding="utf-8")

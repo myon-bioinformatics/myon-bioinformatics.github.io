@@ -4,46 +4,47 @@
 
 ## UI 配置の原則（ボタン削減）
 
-```ascii-figure
-{
-  "schema": "ascii-artist-figure/1",
-  "kind": "checklist",
-  "data": {
-    "title": "共通ヘッダー vs サイドバーの責務分離",
-    "sections": [{
-      "heading": "UI の配置ルール",
-      "items": [
-        {"label": "共通ヘッダー (🏠 🚪 💬 ⚙️)", "state": "done", "note": "画面切替・横断チャット・言語/設定など、全ツール共通のナビゲーションと集約機能に専念。"},
-        {"label": "サイドバー (📂 💾 📋 📚 ✍️ ui-params)", "state": "done", "note": "ツールごとに形式や対象が異なるファイル読込・保存・コピー・ドキュメント切替・原稿・パラメータを配置。"},
-        {"label": "本文 (Rich Markdown)", "state": "done", "note": "markdown_to_html + ascii-figure + dragowing-figure + mathml + pswb-blocks で宣言的に記述。"}
-      ]
-    }]
-  }
-}
+```toon
+checklist:
+  title: 共通ヘッダー vs サイドバーの責務分離
+  sections[1]:
+    - heading: UI の配置ルール
+      items[3]{label,state,note}:
+        共通ヘッダー (🏠 🚪 💬 ⚙️),done,画面切替・横断チャット・言語/設定など、全ツール共通のナビゲーションと集約機能に専念。
+        サイドバー (📂 💾 📋 📚 ✍️ ui-params),done,ツールごとに形式や対象が異なるファイル読込・保存・コピー・ドキュメント切替・原稿・パラメータを配置。
+        本文 (Rich Markdown),done,markdown_to_html + ascii-figure + dragowing-figure + mathml + pswb-blocks で宣言的に記述。
 ```
 
 ## ツール構成マップ（DRAgoWing）
 
-```dragowing-figure
-{
-  "kind": "graph",
-  "args": {
-    "nodes": ["header", "sidebar", "richmd", "sims", "office"],
-    "edges": [["header", "richmd"], ["sidebar", "richmd"], ["richmd", "sims"], ["richmd", "office"]],
-    "positions": {"header": [0, 2], "sidebar": [0, 0], "richmd": [2, 1], "sims": [4, 2], "office": [4, 0]},
-    "node_labels": {
-      "header": "共通ヘッダー (🏠 🚪 💬 ⚙️)",
-      "sidebar": "サイドバー (📂 💾 📋 📚)",
-      "richmd": "Rich Markdown",
-      "sims": "科学・物理・生体ノート",
-      "office": "Word / PPTX / XLSX"
-    },
-    "edge_labels": ["共通ナビ", "固有I/O・選択", "図・数式", "書き出し"],
-    "directed": true,
-    "margin": {"l": 72, "r": 72, "t": 64, "b": 64},
-    "title": "共通ヘッダー・サイドバー・Rich Markdown の役割分担"
-  }
-}
+```toon
+graph:
+  nodes[5]: header,sidebar,richmd,sims,office
+  edges[4]:
+    - [2]: header,richmd
+    - [2]: sidebar,richmd
+    - [2]: richmd,sims
+    - [2]: richmd,office
+  positions:
+    header[2]: 0,2
+    sidebar[2]: 0,0
+    richmd[2]: 2,1
+    sims[2]: 4,2
+    office[2]: 4,0
+  node_labels:
+    header: 共通ヘッダー (🏠 🚪 💬 ⚙️)
+    sidebar: サイドバー (📂 💾 📋 📚)
+    richmd: Rich Markdown
+    sims: 科学・物理・生体ノート
+    office: Word / PPTX / XLSX
+  edge_labels[4]: 共通ナビ,固有I/O・選択,図・数式,書き出し
+  directed: true
+  margin:
+    l: 72
+    r: 72
+    t: 64
+    b: 64
+  title: 共通ヘッダー・サイドバー・Rich Markdown の役割分担
 ```
 
 ## ポートフォリオ ツール一覧
