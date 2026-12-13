@@ -446,8 +446,8 @@ def test_rich_markdown_presets_match_the_build_in_the_isolated_room(tmp_path):
         assert 'class="ui-params"' not in shown, path                          # 🧮 conditions are Markdown tables, not sliders
         for language in ('pswb-blocks', 'ascii-figure', 'dragowing-figure', 'mathml'):
             assert f'language-{language}' not in shown, (path, language)
-        # The FFSS input is presented as source; the diagram and curve use the existing renderers.
-        assert shown.count('class="language-toon"') == int(path == 'docs/nephron-filtration.md'), path
+        # The FFSS input is presented as source (🪄 computes it); the diagram and curve use the existing renderers.
+        assert shown.count('class="language-toon"') == len(rich.FFSS_FENCE.findall(source)), path
         expected.append((path, source, shown))
     assert config['preset_fragments'] == {path: shown for path, _, shown in expected if path != rich.SOURCE}
     import pysaiyanweboo as ui
@@ -604,11 +604,11 @@ def test_portal_exposes_expected_pages():
     parser.feed((SITE / "index.html").read_text(encoding="utf-8"))
     assert "tools" in parser.ids
     assert EXPECTED_PAGES <= set(parser.links)
-    assert {"./tools/#listen", "./tools/#slide-studio", "./tools/#chat"} <= set(parser.links)
+    assert {"./tools/#listen", "./tools/#slide-studio", "./tools/#chat", "./tools/#simulation"} <= set(parser.links)
     assert "./tools/#flow" not in parser.links
     shell = (SITE / "tools/index.html").read_text(encoding="utf-8")
     assert re.search(r'<section\b[^>]*\bid="chat"[^>]*\bdata-ui-view\b', shell) or re.search(r'<section\b[^>]*\bdata-ui-view\b[^>]*\bid="chat"', shell)
-    for gone in ("simulation", "repo-map", "operations"):                             # 🗑 retired cards leave no panel or link
+    for gone in ("repo-map", "operations"):                             # 🗑 retired cards leave no panel or link
         assert f"./tools/#{gone}" not in parser.links and f'id="{gone}"' not in shell
     assert not re.search(r'<section\b[^>]*\bid="flow"(?:\s|>)', shell)   # 🧰 #panels of the one screen, from the site
     assert "./tools/#browser-tools" not in parser.links                          # 🎵 the music studio took that page's place
@@ -842,7 +842,7 @@ def test_a_tools_card_shows_its_moving_sample_and_the_picture_opens_the_tool(tmp
         entry = [('開く →', f"./tools/#{held[0]['id']}")] if held else []
         assert card['links'][:len(own or entry)] == (own or entry) and (own or entry), card['id']
     tools = front.portal_tools()                                                # 🧰 every tool once, whoever shows it; no card is a tool twice
-    assert len({tool["id"] for tool in tools}) == len(tools) == 11 and len(front.PORTAL) == 9
+    assert len({tool["id"] for tool in tools}) == len(tools) == 12 and len(front.PORTAL) == 10
     assert "documents" not in {tool["id"] for tool in tools} and not any("with" in tool for card in holders for tool in card["with"])
     assert set(holders[0]["words"]) >= {"文書生成工房", "リッチMarkdown", "HTML文書取込", "形式変換・検証"} and "テスト結果" in next(card for card in front.PORTAL if card["id"] == "chat")["words"]
     assert holders[0]["from"] == ("markdown", "ascii_artist", "DRAgoWing", "Ironmate", "PySaiyanWeBoo", "myon-bioinformatics")
@@ -4407,3 +4407,112 @@ def test_rich_markdown_text_formats_reuse_markdown_provider(monkeypatch):
         rich.opened_text("a.exe", original)
     with pytest.raises(ValueError, match="2 MiB"):
         rich.opened_text("a.html", "x" * (2 ** 21 + 1))
+
+
+# 🪄 The pocket: each note's ```toon ffss circuit, computed by FFSS's engine; written cases shade from as written to refused.
+FFSS_RELAXATION = """```toon ffss
+unit: 量
+observe: {observe}
+node_labels:
+  body: 体
+circuit:
+  dt: 1
+  t_end: {t_end}
+  tanks[2]{{name,area,volume}}:
+    body,1,{start}
+    out,1,0
+  links[1]{{law,src,dst,tau,delay}}:
+    valve,body,out,{tau},0
+cases[{count}]:
+{cases}
+```"""
+
+
+def _relaxation(*, observe='body', t_end=10, start=100, tau=2, openings=(1,), labels=None):
+    labels = labels or [f'case {index}' for index in range(len(openings))]
+    cases = '\n'.join(f'  - label: {label}\n    openings[1]: {value}' for label, value in zip(labels, openings))
+    return FFSS_RELAXATION.format(observe=observe, t_end=t_end, start=start, tau=tau, count=len(openings), cases=cases)
+
+
+def test_pocket_computes_each_note_as_its_hand_chart_and_its_exact_curve():
+    import math
+    rich = _front()._rich_markdown()
+    notes = [(label, path, (ROOT / path).read_text(encoding='utf-8')) for path, label in rich.preset_entries()]
+    with_circuits = [(label, path) for label, path, text in notes if rich.ffss_circuits(text)]
+    assert [path for _, path in with_circuits] == ['docs/nephron-filtration.md', 'docs/first-order-relaxation.md']
+    shown = rich.pocket_markdown(notes)
+    charts = [rich._toon_codec().loads(body)['multi-series']
+              for body in re.findall(r'^```toon\n(.*?)^```$', shown, re.M | re.S)]
+    assert len(charts) == 2 and all(f'## {label}' in shown for label, _ in with_circuits)
+    nephron = (ROOT / 'docs/nephron-filtration.md').read_text(encoding='utf-8')            # 💧 the engine redraws the note's own chart
+    hand = rich._toon_codec().loads(re.search(r'^```toon\n("multi-series":.*?)^```$', nephron, re.M | re.S)[1])['multi-series']
+    assert [(s['name'], s['x']) for s in charts[0]['series']] == [(s['name'], s['x']) for s in hand['series']]
+    assert all(math.isclose(a, b, abs_tol=1e-3) for s, h in zip(charts[0]['series'], hand['series']) for a, b in zip(s['y'], h['y']))
+    for series, opening in zip(charts[1]['series'], (1, 0.5, 0.25)):                      # 🔌 Q₀·e^(−t/RC), RC = 2 / opening
+        assert all(math.isclose(y, round(100 * math.exp(-t * opening / 2), 3), abs_tol=1e-3) for t, y in zip(series['x'], series['y']))
+    assert shown.count('| 0 |') == 6                                                      # ⚖️ no case loses or gains any amount
+
+
+@pytest.mark.parametrize('seed', range(6))
+def test_pocket_random_circuits_follow_the_first_order_law(seed):
+    import math
+    import random
+    rich = _front()._rich_markdown()
+    pick = random.Random(seed)
+    value = lambda low, high: pick.randint(1, 9) * 10 ** -pick.randint(low, high)          # A×10^-N
+    tau, start = value(-1, 0), value(-3, 0)
+    openings = [value(1, 2) for _ in range(pick.randint(1, 4))]
+    (circuit,) = rich.ffss_circuits(_relaxation(tau=tau, start=start, openings=openings, t_end=pick.randint(1, 12)))
+    engine = rich._ffss_engine()
+    for (label, spec), opening in zip(circuit['cases'], openings):
+        result = engine.simulate(spec)
+        assert result['conservation_error_q'] == 0, label
+        for row in result['series']:
+            expected = start * math.exp(-row['t'] * opening / tau)
+            assert math.isclose(row['h:body'], expected, rel_tol=1e-9, abs_tol=1e-9 * start), (seed, label, row['t'])
+            assert math.isclose(row['h:body'] + row['h:out'], start, rel_tol=1e-12), (seed, label)
+
+
+@pytest.mark.parametrize('name, text', [
+    ('as-written', _relaxation()),
+    ('several-cases', _relaxation(openings=(1, 0.5, 0.25, 0))),
+    ('observe-the-outlet', _relaxation(observe='out')),
+    ('unknown-observe', None),
+    ('key-too-many', None), ('key-missing', None), ('circuit-key-too-many', None),
+    ('label-for-no-tank', None), ('labels-twice', None), ('no-cases', None),
+    ('opening-missing', None), ('opening-above-one', None), ('opening-negative', None), ('opening-is-yes', None),
+])
+def test_pocket_circuits_are_read_as_written_or_refused(name, text):
+    rich = _front()._rich_markdown()
+    base = _relaxation()
+    broken = {
+        'unknown-observe': _relaxation(observe='blood'),
+        'key-too-many': base.replace('unit: 量\n', 'unit: 量\ncolor: red\n'),
+        'key-missing': base.replace('unit: 量\n', ''),
+        'circuit-key-too-many': base.replace('  dt: 1\n', '  dt: 1\n  speed: 2\n'),
+        'label-for-no-tank': base.replace('  body: 体\n', '  body: 体\n  blood: 血液\n'),
+        'labels-twice': _relaxation(openings=(1, 0.5), labels=['same', 'same']),
+        'no-cases': base.replace('cases[1]:\n  - label: case 0\n    openings[1]: 1\n', 'cases[0]:\n'),
+        'opening-missing': base.replace('openings[1]: 1', 'openings[0]:'),
+        'opening-above-one': _relaxation(openings=(1.5,)),
+        'opening-negative': _relaxation(openings=(-0.1,)),
+        'opening-is-yes': _relaxation(openings=('true',)),
+    }
+    if text is None:
+        assert broken[name] != base, name
+        with pytest.raises(ValueError, match='🪄'):
+            rich.ffss_circuits(broken[name])
+        return
+    (circuit,) = rich.ffss_circuits(text)
+    assert circuit['observe'] in {'body', 'out'} and circuit['start'] in {100, 0}
+    assert len(circuit['cases']) == text.count('- label:')
+    assert all(link['opening'] in (1, 0.5, 0.25, 0) for _, spec in circuit['cases'] for link in spec['links'])
+    assert '## 🧪' in rich.pocket_markdown([('🧪 試し', 'docs/test.md', text)])
+
+
+def test_the_pocket_panel_shows_each_case_on_the_site():
+    shell = (SITE / 'tools/index.html').read_text(encoding='utf-8')
+    panel = re.search(r'<section\b[^>]*\bid="simulation".*?</section>', shell, re.S)
+    assert panel, 'the 🪄 card has its own #panel'
+    for label in ('腎モデル・混合のみ', '腎モデル・すべて遅延', 'RC = 2', 'RC = 8'):
+        assert label in panel[0], label
