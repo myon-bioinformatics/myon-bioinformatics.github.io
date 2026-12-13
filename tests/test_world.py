@@ -340,8 +340,8 @@ def test_a_shell_world_is_icons_in_a_header_a_side_and_a_footer():
                                        "🏫": {"label": "学校", "body": "ここは学校です。"}, "🛝": {"label": "校庭", "floor": "yard", "slot": "side"}}))
     head = html[html.index('<header class="ui-world-head">'):html.index("</header>")]
     side = html[html.index('<div class="ui-world-side">'):html.index('<footer class="ui-world-foot">')]
-    assert [m for m in ("🏠", "🗺️", "🏫", "⭐", "⚙️") if m in head] == ["🏠", "🗺️", "🏫", "⭐", "⚙️"] and head.index("🏠") < head.index("🗺️") < head.index("⭐") < head.index("⚙️")
-    assert "☰" in side and "⋯" in side and "🛝" in side and 'for="school-floor-yard"' in side and "🛗" in html[html.index("<footer"):]
+    assert [m for m in ("🛖", "🗺️", "🏫", "⭐", "🕹️") if m in head] == ["🛖", "🗺️", "🏫", "⭐", "🕹️"] and head.index("🛖") < head.index("🗺️") < head.index("⭐") < head.index("🕹️")   # 🛖 🕹️ are the world's own; 🏠 ⚙️ stay the site header's (docs/icons.md)
+    assert "☰" in side and "⁝" in side and "🛝" in side and 'for="school-floor-yard"' in side and "🛗" in html[html.index("<footer"):]
     assert 'aria-label="ホーム" title="ホーム" data-t="home"' in head and 'aria-label="地図" title="地図" data-labels="{&quot;ja&quot;:&quot;地図&quot;,&quot;en&quot;:&quot;Map&quot;}"' in head
     assert "<select data-lang" in head and head.count("<option ") == 11 + 3 and "<select data-names-pick" in head and "data-pick-open" in head and "data-pick-open" in head and 'class="ui-world-pause"' in head and " data-me " in side         # global in the header, local in the side
     assert 'class="ui-world-pause"' not in side and "data-pick-open" not in side
@@ -2532,3 +2532,36 @@ def test_nagoya_manuscript_variants_are_a_world_or_refused(name):
 
 def test_the_nagoya_example_is_its_manuscript():
     assert W.example_data("nagoya") == W.manuscript_world("nagoya")
+
+
+def _icon_registry():
+    """🎨 docs/icons.md: one concept (``site.home``, ``world.home``) owns one emoji; concepts on the same screen never
+    share one unless ``hidden_when`` says all but one hide (🌐 ⭐ unified into the site header, 📜 📋 inside its menus)."""
+    import csv
+    import io
+    text = (ROOT / "docs/icons.md").read_text(encoding="utf-8")
+    block = re.search(r"^```toon\n(.*?)^```", text, re.M | re.S).group(1)
+    head, *rows = block.strip().splitlines()
+    assert head == f"icons[{len(rows)}]{{id,emoji,scope,label,hidden_when}}:"
+    return [dict(zip(("id", "emoji", "scope", "label", "hidden_when"), row))
+            for row in csv.reader(io.StringIO("\n".join(row.strip() for row in rows)))]
+
+
+def test_one_concept_one_emoji_and_no_visible_duplicates():
+    icons = _icon_registry()
+    assert len({icon["id"] for icon in icons}) == len(icons)                       # a concept is written once
+    assert {icon["scope"] for icon in icons} == {"site", "world"}
+    by_emoji = {}
+    for icon in icons:
+        by_emoji.setdefault(W._plain_emoji(icon["emoji"]), []).append(icon)
+    for emoji, sharing in by_emoji.items():
+        visible = [icon for icon in sharing if not icon["hidden_when"]]
+        assert len(visible) <= 1, (emoji, [icon["id"] for icon in sharing])        # shared only while all but one hide
+    world = {icon["id"]: icon["emoji"] for icon in icons if icon["scope"] == "world"}
+    site = {icon["id"]: icon["emoji"] for icon in icons if icon["scope"] == "site"}
+    assert world["world.home"] != site["site.home"]                               # 🛖 this world's, 🏠 the site's
+    assert world["world.settings"] != site["site.settings"]                       # 🕹️ this world's, ⚙️ the site's
+    assert world["world.more"] != site["site.menu"]                               # ⁝ this screen's, ⋯ the site's
+    registered = {W._plain_emoji(icon["emoji"]) for icon in icons}
+    reserved = {W._plain_emoji(emoji) for emoji in W.WORLD_BUILTIN_TOOLS}
+    assert registered == reserved, (registered - reserved, reserved - registered)  # registry and reserved list agree

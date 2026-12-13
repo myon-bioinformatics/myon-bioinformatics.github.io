@@ -2512,7 +2512,7 @@ WORLD_TEXT.update({
     'quiz': ('クイズ', 'Quiz', 'Quiz', 'Cuestionario', 'Quiz', 'اختبار', '问答', 'Викторина', 'Kuis', 'Quiz', 'Jaribio'),
 })
 
-WORLD_BUILTIN_TOOLS = ("🏠", "⭐", "🎒", "🏆", "⚙", "🌐", "☰", "⋯", "🛗", "🚪", "🖼", "📷", "🧹")   # emoji the page itself uses (🛗 its floors; 🚪 is the site foot's); a tool of your own takes another
+WORLD_BUILTIN_TOOLS = ("🏠", "⭐", "🎒", "🏆", "⚙", "🌐", "☰", "⋯", "🛗", "🚪", "🖼", "📷", "🧹", "🛖", "🕹", "⁝", "📍")   # emoji the page itself uses (🛗 its floors; 🚪 is the site foot's; 🏠 ⚙️ ⋯ are the site header's, 🛖 🕹️ ⁝ this world's own: docs/icons.md); a tool of your own takes another
 _WORLD_TOOL_KEYS = {"label", "label_en", "labels", "slot"}
 _WORLD_LANG_CODES = tuple(code for code, _ in CHROME_LANGS)
 
@@ -2820,8 +2820,8 @@ def _detective_hud_html(detective: dict[str, Any] | None, floors: list[dict[str,
 def _shell_html(world: dict[str, Any], *, head: str, radios: str, view: str, tail: str, floor_labels: str, embedded: bool) -> str:
     """A shell world keeps the page short and says it with icons (the words are the aria-label and title, in 11 languages):
 
-    header  the board and the tools of the whole world: 🏠 home, ⭐ favourites, ⚙️ settings, and any emoji of your own (``tools``)
-    side    ☰ the places of this floor, ⋯ the controls of this screen; 48px buttons whose panel opens over the map
+    header  the board and the tools of the whole world: 🛖 home, ⭐ favourites, 🕹️ settings, and any emoji of your own (``tools``)
+    side    ☰ the places of this floor, ⁝ the controls of this screen; 48px buttons whose panel opens over the map
     footer  🛗 the pulldown that moves between floors (plain floor labels stand in for it until JS runs)
     """
     wid, floors, avatars, tools = world["id"], world["floors"], world.get("avatars", []), world.get("tools", {})
@@ -2847,7 +2847,7 @@ def _shell_html(world: dict[str, Any], *, head: str, radios: str, view: str, tai
         walk = ('<div class="ui-world-motion-controls" hidden><form class="ui-world-walk"><label>X <input name="x" type="number" inputmode="decimal" autocomplete="off" enterkeyhint="go" min="0" step="any" required placeholder="0"></label>'
                 f'<label>Y <input name="y" type="number" inputmode="decimal" autocomplete="off" enterkeyhint="go" min="0" step="any" required placeholder="0"></label><button {_wt("walk")}>🚶</button></form>{me}</div>') if playable else ""
         backdrop = f'<button type="button" class="ui-world-real" data-real hidden {_wt("backdrop")}>🖼️📷</button>' if real else ""
-        side += icon(wid, "more", "⋯", _wt("screen"), walk + backdrop, hidden=True)
+        side += icon(wid, "more", "⁝", _wt("screen"), walk + backdrop, hidden=True)
     settings = ((f'<button type="button" class="ui-world-pause" aria-pressed="false" data-pause="⏸️" data-resume="▶️" {_wt("pause")}>⏸️</button>' if playable else "") +
                 (f'<button type="button" data-pick-open {_wt("avatar")}>🙂✏️</button>' if avatars else "") +
                 f'<label class="ui-world-lang">🌐 <select data-lang {_wt("language")}>' +
@@ -2860,12 +2860,12 @@ def _shell_html(world: dict[str, Any], *, head: str, radios: str, view: str, tai
                  '</select></label>' if any(f["spots"] for f in floors) else ""))
     bag = (icon(wid, "bag", "🎒", _wt("bag"), '<p class="ui-world-empty" aria-hidden="true">🎒</p><ul class="ui-world-rows ui-world-bag"></ul>', hidden=True)
            if any("item" in s for f in floors for s in f["spots"]) or bool(world.get("rescue")) or bool(world.get("detective")) else "")
-    header_tools = (f'<a class="ui-world-home" href="#{wid}-map" data-home {_wt("home")}>🏠</a>' +
+    header_tools = (f'<a class="ui-world-home" href="#{wid}-map" data-home {_wt("home")}>🛖</a>' +
                     "".join(custom(e, t) for e, t in tools.items() if t["slot"] == "head") +
                     icon(wid, "favorites", "⭐", _wt("favorites"), '<p class="ui-world-empty" aria-hidden="true">☆</p><ul class="ui-world-rows ui-world-favs"></ul>', hidden=True) +
                     bag +
                     (icon(wid, "progress", "🏆", _wt("progress"), education_progress(world), hidden=True) if world.get("education") else "") +
-                    icon(wid, "settings", "⚙️", _wt("settings"), settings, hidden=True))
+                    icon(wid, "settings", "🕹️", _wt("settings"), settings, hidden=True))
     foot = (f'<footer class="ui-world-foot"><nav class="ui-world-bar">{floor_labels}</nav>'
             f'<label class="ui-world-goto-wrap">🛗 <select class="ui-world-goto" {_wt("floor")}>' +
             "".join(f'<option value="{f["id"]}"{" selected" if i == 0 else ""}>{escape(f["label"])}</option>' for i, f in enumerate(floors)) +
@@ -3487,7 +3487,7 @@ for(const hidden of [false,true]){for(const note of notes){const span=document.c
 const chars=baseChars+notes.reduce((n,note)=>n+[...note.text].length+6,0);board.dataset.chars=chars;run.style.animationDuration=boardSeconds(chars)+"s";tick()})}}
 // 🏠 asks first (the shared dialog: 🏠 goes, ✖️ stays): home resets the floor, the filter and the sheet.
 const goHome=()=>{shut();close();follow=false;allCategories();setFloor(el.querySelector('input[name$="-floor"]')?.value,true);home()};
-el.querySelector('[data-home]')?.addEventListener('click',e=>{e.preventDefault();shut();ask('🏠❓',[{glyph:'🏠',t:'home',value:true}],'home').then(v=>{if(v)goHome()})});
+el.querySelector('[data-home]')?.addEventListener('click',e=>{e.preventDefault();shut();ask('🛖❓',[{glyph:'🛖',t:'home',value:true}],'home').then(v=>{if(v)goHome()})});
 const close=()=>{
  const hadSheet=!!el.querySelector(".ui-sheet-item[data-open]");open(null);
  // Removing the sheet changes the camera clamp. Settle it before the next marker click.
@@ -6875,7 +6875,7 @@ def _overworld_spec() -> dict[str, Any]:
              ])},
             {"id": "real", "label": "実空間×仮想", "width": 384, "height": 384, "tile": 32, "real": True,
              "spots": [{"id": "real-gate", "label": "入口", "x": 192, "y": 96,
-                        "body": "⋯ の 🖼️📷 で、写真かカメラをうしろに映せます（ページの中だけ。保存も送信もしません）。"}],
+                        "body": "⁝ の 🖼️📷 で、写真かカメラをうしろに映せます（ページの中だけ。保存も送信もしません）。"}],
              "player": {"emoji": "🙂", "x": 192, "y": 288, "speed": 96}},
         ],
         "rpg": {
