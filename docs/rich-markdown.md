@@ -493,10 +493,46 @@ terminal:
     - label: ⏱️ 5分
       lines[3]: 🟦🟦🟦⬜⬜⬜⬜⬜⬜⬜  待ち 3人,🟦🟦🟦⬜⬜⬜⬜⬜⬜⬜  対応済み 3人,受付 → 窓口  0.6人/分
     - label: ⏱️ 10分
-      lines[3]: ⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜  待ち 0人,🟦🟦🟦🟦🟦🟦⬜⬜⬜⬜  対応済み 6人,受付 → 窓口  0.6人/分
+      lines[3]:
+        - ⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜  待ち 0人
+        - text: ✅ 🟦🟦🟦🟦🟦🟦⬜⬜⬜⬜  対応済み 6人
+          tone: success
+          strong: true
+        - 受付 → 窓口  0.6人/分
 ```
 
+行は文字のままでも、`text` に `tone`（色）と `strong: true`（強調）を添えても書けます。同じ図を端末で読むと、色と太字は ANSI で出ます。
+
 FFSS の回路（`ffss:`）は、図と表のあとに同じ画面で、すべての槽の量と管の流れを時刻ごとに並べます。
+
+同じ原稿は端末でも読めます。ascii_artist の `figure --to text`（色つきは `--to ansi`）に同じ図を渡すと、各コマを `── ⏱️ 5分 ──` の見出しの下に文字で並べます。
+
+## 中心から枝分かれする地図
+
+`tree` に `layout: branches` を書くと、題を中心に、色のついた分類と、アイコン付きの項目を並べた地図になります。中身はふつうの入れ子のリストなので、読み上げや端末の文字でも同じ順に読めます。以下はこのサイトの道具の分け方の例です。
+
+```toon
+tree:
+  title: リッチマークダウンの道具
+  layout: branches
+  nodes[3]:
+    - label: 書く
+      tone: info
+      children[2]{icon,label,note}:
+        📝,Markdown,本文
+        🧾,TOON,図の値
+    - label: 描く
+      tone: accent
+      children[3]{icon,label,note}:
+        🔤,ascii_artist,文字の図
+        📈,DRAgoWing,グラフ
+        🌊,FFSS,回路の計算
+    - label: 組む
+      tone: success
+      children[2]{icon,label,note}:
+        🧩,PySaiyanWeBoo,ページ
+        💾,HTML,保存
+```
 
 ## 表で比べ、カードで補足する
 
