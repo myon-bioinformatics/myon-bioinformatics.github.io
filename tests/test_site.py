@@ -1925,8 +1925,10 @@ def test_tools_shelf_variants_place_the_cards_as_written_or_are_refused(variant,
     tools, words = _shelf_variant(variant)
     codec = front._rich_markdown()._toon_codec()
     (tmp_path / 'docs').mkdir()
+    profile = front.manuscript(ROOT)['profile']          # 🧑‍💻 every manuscript carries its Profile table
     (tmp_path / 'docs/intro.md').write_text(
-        f"## 👋 Hello\n\nIntro prose.\n\n## 🧰 Tools\n\n```toon\n{codec.dumps({'projects': [], 'tools': tools, 'words': words})}\n```\n",
+        f"## 👋 Hello\n\nIntro prose.\n\n## 🧑‍💻 Profile\n\n```toon\n{codec.dumps({'profile': profile})}\n```\n\n"
+        f"## 🧰 Tools\n\n```toon\n{codec.dumps({'projects': [], 'tools': tools, 'words': words})}\n```\n",
         encoding='utf-8')
     if variant in SHELF_REFUSED:
         with pytest.raises(ValueError):
@@ -3553,8 +3555,8 @@ def test_documents_of_the_site_manifest_become_sections_of_the_front_page(tmp_pa
         path.write_bytes((ROOT / name).read_bytes())
     intro_path = tmp_path / "docs/intro.md"          # 📝 the headline is manuscript text now, not profile.json
     headline = json.loads((ROOT / "profile.json").read_text(encoding="utf-8"))["headline"]
-    intro_path.write_text(intro_path.read_text(encoding="utf-8").replace(headline, 'Updated & "quoted" profile'),
-                          encoding="utf-8")
+    intro_path.write_text(intro_path.read_text(encoding="utf-8").replace(headline, 'Updated & \\"quoted\\" profile'),
+                          encoding="utf-8")          # 📝 the headline sits in a quoted TOON string, so its quotes are escaped
     reordered = front.document(tmp_path)
     assert '<meta name="description" content="Updated &amp; &quot;quoted&quot; profile">' in reordered
     ids = [node.attrib['id'] for node in layout]
