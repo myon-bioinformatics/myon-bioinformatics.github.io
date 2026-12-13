@@ -7,7 +7,8 @@
 
 サイト側の絵文字は PySaiyanWeBoo の `add_site_chrome` が正本で、予約リストは
 同リポジトリの `_CHROME_TAKEN`（private）。ここはその写しと、ワールド側の割り当てを
-並べたもので、ずれはテストが検出する（`WORLD_BUILTIN_TOOLS` との照合）。
+並べたもので、ずれは実際に生成された chrome の操作との照合テストが検出する。
+ワールドのホーム・設定・場所一覧・追加操作・お気に入り・持ち物・進捗の描画と予約絵文字はこの表を直接参照する。
 PSWB 側を公開定数にするのは別リポジトリの仕事。
 
 ワールド側は意味が違えば絵文字も分ける（2026-12-13）:
@@ -42,6 +43,20 @@ icons[24]{id,emoji,scope,label,hidden_when}:
   world.journal-rescue,📋,world,消防ヒーロー手帳,別のワールドでのみ表示
   world.journal-detective,📋,world,捜査手帳,別のワールドでのみ表示
 ```
+
+## QueRyuとの登録連携
+
+Portfolioの既存TOONコーデックでこの原稿を読み、QueRyuの既存絵文字登録ルートへ渡す。
+QueRyu #144 が統合された環境で、例えば次のように実行できる（2リポジトリを隣接チェックアウト）。
+
+```sh
+uv run --locked --only-group pages python scripts/world.py icons | \
+  python ../QueRyu/queryu.py emoji --cache ../QueRyu/data/raw/npm --names ../QueRyu/emoji_names.json --use -
+```
+
+キャッシュ取得済みなら `--offline` を付けられる。QueRyuはxprobeでUnicode絵文字のみに絞り、
+⁝ などの特殊記号や顔文字・画像名は別扱いにする。同じ絵文字の名称は1回だけ登録し、未取得は未知として報告する。
+用途ラベルはこのTOON原稿の責務で、CLDR名称と混同しない。JSONは一時的な受け渡しであり、登録原稿を複製しない。
 
 ## 特殊記号の候補と使用済み
 

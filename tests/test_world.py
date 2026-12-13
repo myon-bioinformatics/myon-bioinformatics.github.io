@@ -326,6 +326,9 @@ def test_tools_map_an_emoji_to_one_feature_and_are_checked():
     bad = [{"🏠": {"body": "x"}}, {"⚙️": {"body": "x"}}, {"🌐": {"body": "x"}}, {"a": {"body": "x"}},                # the page's own icons; plain ASCII
            {"🏫": {}}, {"🏫": {"body": "x", "floor": "yard"}}, {"🏫": {"floor": "roof"}}, {"🏫": {"spots": []}}, {"🏫": {"spots": ["nope"]}},
            {"🏫": {"body": "x", "slot": "top"}}, {"🏫": {"body": "x", "icon": "y"}}, {"🏫": "x"}, {f"{chr(0x1F600 + i)}": {"body": "x"} for i in range(9)}]
+    bad += [{glyph: {"body": "x"}} for glyph in ("🛖", "🕹️", "⁝", "📍")]
+    bad += [{"🗺️": {"body": "first"}, "🗺": {"body": "second"}},
+            {"🗺︎": {"body": "first"}, "🗺️": {"body": "second"}}]
     for tools in bad:
         with pytest.raises(ValueError):
             W.world_validate(_world(tools=tools))
@@ -2534,34 +2537,55 @@ def test_the_nagoya_example_is_its_manuscript():
     assert W.example_data("nagoya") == W.manuscript_world("nagoya")
 
 
-def _icon_registry():
-    """🎨 docs/icons.md: one concept (``site.home``, ``world.home``) owns one emoji; concepts on the same screen never
-    share one unless ``hidden_when`` says all but one hide (🌐 ⭐ unified into the site header, 📜 📋 inside its menus)."""
-    text = (ROOT / "docs/icons.md").read_text(encoding="utf-8")
-    block = re.search(r"^```toon\n(.*?)^```$", text, re.M | re.S).group(1)
-    rows = W._manuscript_codec().loads(block, strict=True)["icons"]
-    assert rows and all(set(row) == {"id", "emoji", "scope", "label", "hidden_when"} for row in rows)
-    return rows
-
-
 def test_one_concept_one_emoji_and_no_visible_duplicates():
-    icons = _icon_registry()
-    assert len({icon["id"] for icon in icons}) == len(icons)                       # a concept is written once
+    icons = W.icon_registry((ROOT / "docs/icons.md").read_text(encoding="utf-8"))["icons"]
+    assert len({icon["id"] for icon in icons}) == len(icons)
     assert {icon["scope"] for icon in icons} == {"site", "world"}
     by_emoji = {}
     for icon in icons:
-        by_emoji.setdefault(W._plain_emoji(icon["emoji"]), []).append(icon)
+        by_emoji.setdefault(ui.emoji_key(icon["emoji"]), []).append(icon)
     for emoji, sharing in by_emoji.items():
         visible = [icon for icon in sharing if not icon["hidden_when"]]
-        assert len(visible) <= 1, (emoji, [icon["id"] for icon in sharing])        # shared only while all but one hide
-    world = {icon["id"]: icon["emoji"] for icon in icons if icon["scope"] == "world"}
-    site = {icon["id"]: icon["emoji"] for icon in icons if icon["scope"] == "site"}
-    assert world["world.home"] != site["site.home"]                               # 🛖 this world's, 🏠 the site's
-    assert world["world.settings"] != site["site.settings"]                       # 🕹️ this world's, ⚙️ the site's
-    assert world["world.more"] != site["site.menu"]                               # ⁝ this screen's, ⋯ the site's
-    registered = {W._plain_emoji(icon["emoji"]) for icon in icons}
-    reserved = {W._plain_emoji(emoji) for emoji in W.WORLD_BUILTIN_TOOLS}
-    assert registered == reserved, (registered - reserved, reserved - registered)  # registry and reserved list agree
+        assert len(visible) <= 1, (emoji, [icon["id"] for icon in sharing])
+    site = ui.chrome_html({"id": "site", "home": "/"})
+    world = W.world_html(_world(), embedded=True)
+
+    def rendered(markup, key):
+        pattern = (r'<a class="ui-world-home"[^>]*>([^<]+)</a>' if key == "home" else
+                   rf'<details class="ui-world-menu"[^>]*data-menu="{key}"[^>]*><summary[^>]*>([^<]+)</summary>')
+        match = re.search(pattern, markup)
+        assert match is not None, key
+        return match.group(1)
+
+    pairs = (("home", "home", "home"), ("settings", "settings", "settings"),
+             ("more", "menu", "more"), ("spots", "places", "places"))
+    actual_site, actual_world = set(), set()
+    for action, site_key, world_key in pairs:
+        site_glyph, world_glyph = rendered(site, action), rendered(world, action)
+        assert site_glyph == W.registered_icon("site." + site_key)
+        assert world_glyph == W.registered_icon("world." + world_key)
+        actual_site.add(ui.emoji_key(site_glyph))
+        actual_world.add(ui.emoji_key(world_glyph))
+    assert len(actual_site) == len(actual_world) == len(pairs)
+    assert actual_site.isdisjoint(actual_world)
+
+
+def test_icon_manuscript_is_the_renderer_and_queryu_input(monkeypatch):
+    text = (ROOT / "docs/icons.md").read_text(encoding="utf-8")
+    data = W.icon_registry(text)
+    result = run_cli(ROOT / "scripts/world.py", "icons")
+    assert result.returncode == 0, result.stderr
+    assert json.loads(result.stdout) == data
+    rows = {row["id"]: dict(row) for row in data["icons"]}
+    rows["world.home"]["emoji"] = "🏡"
+    monkeypatch.setattr(W, "_registered_icons", lambda: rows)
+    html = W.world_html(_world(), embedded=True)
+    assert re.search(r'<a class="ui-world-home"[^>]*>🏡</a>', html)
+    with pytest.raises(ValueError, match="already used"):
+        W.world_validate(_world(tools={"🏡": {"body": "x"}}))
+    duplicate = text.replace("world.home,🛖,world,", "world.settings,🛖,world,")
+    with pytest.raises(ValueError, match="duplicate icon concept"):
+        W.icon_registry(duplicate)
 
 
 VILLAGE_TEXT = (ROOT / "docs/world-overworld.md").read_text(encoding="utf-8")
