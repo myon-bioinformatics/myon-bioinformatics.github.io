@@ -21,7 +21,7 @@ def test_the_four_patterns_are_a_term_to_effect_definition_list() -> None:
 
 def test_the_worked_examples_link_to_the_canonical_nephron_source() -> None:
     assert "https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/main/docs/nephron-filtration.md" in NOTE
-    assert "\n```toon\ngraph:\n" in NEPHRON and "\n```toon ffss\n" in NEPHRON
+    assert "\n```toon\ngraph:\n" in NEPHRON and "\n```toon\nffss:\n" in NEPHRON
     assert "todo / doing / done" in NOTE
     assert len(FENCE.findall(NOTE)) == 1  # only the independent HarnessMM diagram
     assert all(label in NEPHRON and label in NOTE for label in ("混合のみ", "半分が遅延", "すべて遅延"))

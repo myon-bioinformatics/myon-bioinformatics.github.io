@@ -1471,6 +1471,51 @@ def simulate(spec: dict | str) -> dict:
     return jsonable(res)
 
 
+CASE_KEYS = {"unit", "observe", "node_labels", "circuit", "cases"}
+CASE_CIRCUIT_KEYS = {"dt", "t_end", "tanks", "links"}
+
+
+def simulate_cases(block: dict) -> dict:
+    """🪄 一つの回路を条件（case）ごとに流し、観測する槽の水位の推移を返す。文書の原稿（Markdown＋TOON の ``ffss`` 図）が書く形:
+
+    {"unit": "電荷", "observe": "capacitor", "node_labels": {"capacitor": "コンデンサ"},
+     "circuit": {"dt": 1, "t_end": 10, "tanks": [{"name": "capacitor", "area": 1, "volume": 100}, ...],
+                 "links": [{"law": "valve", "src": "capacitor", "dst": "ground", "tau": 2, "delay": 0}]},
+     "cases": [{"label": "RC = 2", "openings": [1]}, ...]}
+
+    case の ``openings`` は links の順に各管の開き（0..1）。キーの過不足・知らない槽・名前の重なり・開きの数違いは ValueError。
+    返り値は {"unit", "observe", "label", "cases": [{"label", "t", "y", "conservation_error_q"}]}（y は観測する槽の水位、
+    t=0 の初期値を含む）。描くのは呼び出し側（図の提供元）。Node から JSON のまま呼べる。"""
+    if not isinstance(block, dict) or set(block) != CASE_KEYS:
+        raise ValueError(f"a case block has exactly {sorted(CASE_KEYS)}: {sorted(block) if isinstance(block, dict) else block!r}")
+    circuit, labels, cases = block["circuit"], block["node_labels"], block["cases"]
+    if not isinstance(circuit, dict) or set(circuit) != CASE_CIRCUIT_KEYS:
+        raise ValueError(f"a circuit has exactly {sorted(CASE_CIRCUIT_KEYS)}")
+    tanks = [tank["name"] for tank in circuit["tanks"]]
+    observe = block["observe"]
+    if len(set(tanks)) != len(tanks) or observe not in tanks:
+        raise ValueError(f"observe one of the tanks {tanks}: {observe!r}")
+    if not isinstance(labels, dict) or not set(labels) <= set(tanks):
+        raise ValueError(f"node_labels name tanks only: {sorted(labels) if isinstance(labels, dict) else labels!r}")
+    names = [case.get("label") if isinstance(case, dict) else None for case in cases or ()]
+    if not names or None in names or len(set(names)) != len(names):
+        raise ValueError(f"each case has its own label: {names}")
+    tank = next(tank for tank in circuit["tanks"] if tank["name"] == observe)
+    start = tank["volume"] / tank["area"]
+    runs = []
+    for case in cases:
+        openings = case.get("openings")
+        if (set(case) != {"label", "openings"} or not isinstance(openings, list) or len(openings) != len(circuit["links"])
+                or not all(isinstance(value, (int, float)) and not isinstance(value, bool) and 0 <= value <= 1
+                           for value in openings)):
+            raise ValueError(f"{case.get('label')}: one opening in 0..1 for each of the {len(circuit['links'])} links")
+        links = [{**link, "opening": value} for link, value in zip(circuit["links"], openings)]
+        result = build({**circuit, "links": links}).run(circuit["t_end"])
+        rows = [(0, start)] + [(row["t"], row["h:" + observe]) for row in result["series"]]
+        runs.append({"label": case["label"], "t": [t for t, _ in rows], "y": [y for _, y in rows],
+                     "conservation_error_q": result["conservation_error_q"]})
+    return {"unit": block["unit"], "observe": observe, "label": labels.get(observe, observe), "cases": runs}
+
 def jsonable(obj):
     """JSON 越しでも値が変わらない形へ（大きな整数 → 文字列、inf/nan → 文字列）。"""
     if isinstance(obj, bool) or obj is None or isinstance(obj, str):

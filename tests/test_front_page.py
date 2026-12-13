@@ -825,6 +825,64 @@ math:
         exported.close()
 
 
+def test_rich_markdown_draws_an_edited_ffss_circuit_in_the_preview_and_the_paged_html(page, tmp_path):
+    """🪄 An edited `ffss:` TOON block is computed by FFSS in the Pyodide room and drawn by DRAgoWing, in the live preview
+    and in the 💾 paged HTML alike; the frames go to test-results/rich-markdown/rich-markdown-ffss-<UTC>.gif."""
+    import pysaiyanweboo as ui
+
+    errors = []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    page.set_viewport_size({"width": 640, "height": 800})
+    page.goto("/tools/#rich-markdown")
+    page.wait_for_function("uiViews.current === 'rich-markdown' && document.querySelector('.ui-chrome[data-js]')")
+    note = (ROOT / "docs/first-order-relaxation.md").read_text(encoding="utf-8")
+    fence = re.search(r"^```toon\nffss:\n.*?^```$", note, re.M | re.S).group(0)
+    edited = fence.replace("RC = 8", "RC = 8（編集）").replace("t_end: 10", "t_end: 12")
+    assert edited != fence
+    manuscript = "# 放電の回路（編集）\n\n" + edited + "\n\n---\n\n## 次のページ\n"
+    source = page.locator("#rich-markdown-source")
+    source.fill(manuscript)
+    live = page.frame_locator("#rich-markdown-live")
+    expect(live.locator("td", has_text="RC = 8（編集）")).to_be_visible(timeout=180000)   # ✍️ not the build's cache
+    chart = live.locator(".dragowing-figure img")
+    expect(chart).to_have_count(1)
+    assert chart.evaluate("img => img.complete && img.naturalWidth > 0")
+    expect(live.locator("th", has_text="総量の誤差")).to_be_visible()
+    expect(live.locator("code.language-toon")).to_have_count(0)
+    frames = [(page.screenshot(), "✍️ 編集した ffss ブロック → プレビュー", True)]
+    menu = '.ui-chrome [data-menu="save"]'
+    page.locator(menu + " > summary").click()
+    with page.expect_download(timeout=60000) as event:
+        page.locator(menu + ' [data-chrome-action="paged-html"]:visible').click()
+    target = tmp_path / "ffss-pages.html"
+    event.value.save_as(target)
+    expect(source).to_have_value(manuscript)
+    exported = page.context.new_page()
+    try:
+        exported.set_viewport_size({"width": 640, "height": 800})
+        exported.goto(target.as_uri())
+        sections = exported.locator("section.markdown-page")
+        expect(sections).to_have_count(2)
+        figure = sections.nth(0).locator(".dragowing-figure img")
+        expect(figure).to_be_visible()
+        assert figure.evaluate("img => img.naturalWidth") > 0
+        expect(sections.nth(0).locator("td", has_text="RC = 8（編集）")).to_be_visible()
+        assert exported.locator("code.language-toon").count() == 0
+        frames.append((exported.screenshot(), "💾 HTML（---で改ページ）にも同じ図", True))
+        encoder = page.context.new_page()
+        encoder.set_content(ui.gif_recorder_document())
+        encoder.evaluate("o => { window.rec = new UiGif.Recorder(o); }", {"width": 640, "height": 800, "caption": 32})
+        encoder.evaluate("items => rec.add(items)", [{"png": base64.b64encode(png).decode("ascii"), "caption": caption, "ok": ok,
+                                                      "delay": 1200} for png, caption, ok in frames])
+        gif = base64.b64decode(encoder.evaluate("() => rec.encodeBase64({})")["gif"])
+        encoder.close()
+    finally:
+        exported.close()
+    target = ui.gif_targets(ROOT / "test-results" / "rich-markdown", ["rich-markdown-ffss"], run_details=["timestamp"])
+    target["rich-markdown-ffss"].write_bytes(gif)
+    assert not errors, errors
+
+
 def test_rich_markdown_is_typed_kept_as_office_files_and_a_word_file_opens_again(page, tmp_path):
     """✍️ 💾 📂 In Chromium with a real Pyodide room (jsDelivr): what is typed is drawn again in a frame that runs nothing (the
     build's figures, math and cards with it); the header's 💾 keeps the Markdown itself and Ironmate's Word, PowerPoint and Excel
