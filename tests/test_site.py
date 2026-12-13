@@ -3707,7 +3707,7 @@ def test_a_document_table_draws_its_number_columns_as_bars():
     levels = [int(level) for level in re.findall(r'<td class="document-number" style="text-align:right">\d+<span class="skill-bar-track" aria-hidden="true">'
                                                  r'<span class="skill-bar-fill" style="--level:(\d+)%"></span></span></td>', weekly)]
     assert levels[:7] == [round(count / max(counts) * 100) for count in counts] and levels.count(100) == weekly.count('<table>') == 2
-    assert weekly.count('document-number') == len(levels) and '<td>11-' in weekly                # the dates and labels keep their cells
+    assert weekly.count('document-number') == len(levels) and re.search(r'<td>\d\d-\d\d（', weekly)  # the dates and labels keep their cells
     body = '<table><tbody>\n<tr><td>a</td><td>1,200</td><td>x</td></tr>\n<tr><td>b</td><td>300</td><td>2</td></tr>\n</tbody></table>'
     drawn = front.table_bars(body)
     assert re.findall(r'--level:(\d+)%', drawn) == ['100', '25'] and '<td>x</td>' in drawn and '<td>2</td>' in drawn   # every cell a number, or none
@@ -3782,6 +3782,22 @@ def test_front_page_renders_intro_and_rich_markdown_documents(tmp_path, monkeypa
     assert '<div data-raw-marker="front">' not in front.markdown_fragment(tmp_path, 'docs/rich.md')
     with pytest.raises(ValueError, match="Markdown source"):
         front.intro_section_html(tmp_path)
+
+
+def test_rich_markdown_terminal_draws_the_same_document_with_the_same_owners():
+    """🖥️ The page's Markdown＋TOON in a terminal: the same ascii_artist figure as text, the FFSS circuit as its table
+    and stepped frames, and a chart (no text form yet) as its source."""
+    rich = _front()._rich_markdown()
+    source = (ROOT / "docs/rich-markdown.md").read_text(encoding="utf-8")
+    chart = re.search(r'^```toon\n"multi-series":\n.*?^```$', source, re.S | re.M)[0]
+    notes = [(label, path, (ROOT / path).read_text(encoding="utf-8")) for path, label in rich.preset_entries()]
+    pocket = rich.pocket_markdown(notes)
+    plain = rich.render_terminal("# 端末\n\n" + chart + "\n\n" + pocket, color=False, width=80)
+    assert plain.startswith("端末\n══")
+    assert "┌─ toon\n│ \"multi-series\":" in plain
+    assert "| 条件 |" not in plain and "│ 条件" in plain   # the circuit's table is drawn, not left as pipes
+    assert "── ⏱️ 0 ──" in plain and "\x1b[" not in plain
+    assert "\x1b[" in rich.render_terminal(pocket, width=80)
 
 
 def test_rich_markdown_initializes_only_selected_renderers(monkeypatch, tmp_path):
