@@ -2586,3 +2586,61 @@ def test_village_manuscript_variants_are_a_world_or_refused(name):
 
 def test_the_village_example_is_its_manuscript():
     assert W.example_data("overworld") == W.manuscript_world("overworld")
+
+
+CITIES_TEXT = (ROOT / "docs/world-cities.md").read_text(encoding="utf-8")
+
+
+def _cities_variant(name):
+    """🌆 Four cities, each a ``floor:`` with its own game (``education:``, ``rpg:``, ``rescue:``, ``detective:``) under its own ``##``."""
+    head, *sections = re.split(r"^(?=## )", CITIES_TEXT, flags=re.M)
+    floors = [s for s in sections if "```toon\nfloor:" in s]
+    games = [s for s in sections if s not in floors]
+    if name.startswith("random-exit-seed-"):                       # 🎲 a new exit A×10^-N degrees from Marunouchi Central, linked to it
+        pick = random.Random(int(name.rsplit("-", 1)[1]))
+        offset = pick.randint(1, 9) * 10 ** -pick.choice((3, 4))
+        point = ("      - id: new-exit\n        label: 新しい出口\n        lat: " + repr(round(35.68134 + offset, 6)) +
+                 "\n        lon: 139.7665\n        category: exit\n        body: 新しくできた出口です。\n")
+        text = CITIES_TEXT.replace("    points[21]:\n", "    points[22]:\n" + point, 1)
+        return text.replace("    links[18]:\n", "    links[19]:\n      - [2]: new-exit,marunouchi-c\n", 1), offset
+    rescue = next(s for s in games if "```toon\nrescue:" in s)
+    paris = next(s for s in floors if "\n  id: paris\n" in s)
+    return {
+        "as-written": CITIES_TEXT,
+        "prose-rewritten": re.sub(r"^(?!```|#|  |-|[a-z])(.+)$", "書き直した説明。", CITIES_TEXT, flags=re.M),
+        "games-after-cities": head + "".join(floors) + "".join(games),
+        "game-twice": CITIES_TEXT + "\n" + rescue,
+        "unknown-quiz-topic": CITIES_TEXT.replace("quizzes: ロンドンの研究室", "quizzes: ローマの研究室", 1),
+        "fire-in-a-city-not-written": CITIES_TEXT.replace("\n  floor: paris\n", "\n  floor: rome\n", 1),
+        "paris-left-out": CITIES_TEXT.replace(paris, ""),
+        "exit-twice": CITIES_TEXT.replace("      - id: marunouchi-n\n", "      - id: marunouchi-c\n", 1),
+        "road-to-nowhere": CITIES_TEXT.replace("      - [2]: marunouchi-n,marunouchi-c\n", "      - [2]: marunouchi-n,nowhere\n", 1),
+    }[name], None
+
+
+CITIES_READ = ["as-written", "prose-rewritten", "games-after-cities", *(f"random-exit-seed-{seed}" for seed in range(6))]
+CITIES_REFUSED = ["game-twice", "unknown-quiz-topic", "fire-in-a-city-not-written", "paris-left-out", "exit-twice", "road-to-nowhere"]
+
+
+@pytest.mark.parametrize("name", CITIES_READ + CITIES_REFUSED)
+def test_cities_manuscript_variants_are_a_world_or_refused(name):
+    text, offset = _cities_variant(name)
+    if name in CITIES_REFUSED:
+        assert text != CITIES_TEXT, name
+        with pytest.raises(ValueError):
+            W.world_validate(W.world_manuscript(text))
+        return
+    world = W.world_validate(W.world_manuscript(text))
+    written = W.world_validate(W.example_data("cities"))
+    if offset is None:
+        assert world == written                                     # the games' order and the prose do not change the world
+    else:                                                           # the new exit is a spot of Tokyo; the other cities stay as written
+        tokyo = world["floors"][0]
+        assert "tokyo-new-exit" in {spot["id"] for spot in tokyo["spots"]}
+        assert world["floors"][1:] == written["floors"][1:] and len(tokyo["spots"]) == len(written["floors"][0]["spots"]) + 1
+    assert world["rpg"]["quizzes"] == W.SCHOOL_LESSONS["ロンドンの研究室"]
+    assert (world["education"]["floors"], world["rpg"]["floors"], world["rescue"]["floor"], world["detective"]["floor"]) == (["tokyo"], ["london"], "paris", "osaka")
+
+
+def test_the_cities_example_is_its_manuscript():
+    assert W.example_data("cities") == W.manuscript_world("cities")
