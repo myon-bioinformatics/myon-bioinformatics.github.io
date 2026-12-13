@@ -16,16 +16,18 @@ This repository owns canonical public data that is shared across the myon-bioinf
 
 **目標：普段のコンテンツ更新は Markdown＋TOON だけで済ませる。** ページ本文・説明・見出しなど読み物は Markdown、表や数式・図・カードなど項目の構造が必要なときは既存の TOON を使う。文章で済む箇所に構造を足さず、Markdown 内の短い `toon` フェンスも使う。翻訳は同じ項目・画面に対応付け、README や公開用 HTML に同じ原稿を持たない。
 
-以下は現状と移行順。既存の公開データを先に消したり、Markdown で実行経路を定義したりしない。
+以下は、普段の内容更新でいま Python や JSON を触る箇所と、Markdown＋TOON へ寄せる順番（main `70fd203`、2026-12-13 時点で確認）。手間が小さく、更新の回数が多いものから進める。既存の公開データを先に消したり、Markdown で実行経路を定義したりしない。
 
-| 順序 | いま直接編集する場所 | 移すものと残すもの |
-| --- | --- | --- |
-| 1 | `docs/intro*.md`・`docs/*.md` | 自己紹介・解説は既存の Markdown を正本にする。図や数式には RenderMarket の既存 TOON、Temml、Ironmate などを用途に応じて使う。 |
-| 2 | `scripts/front_page.py` の `PORTAL`（カード名・説明・翻訳・画面の組み立てが混在） | まず1カードの表示名・説明・翻訳を Markdown＋TOON 側へ。既存の画面 ID・提供元・ビルドや操作の定義は動かさない。動的に得られる項目は複製しない。 |
-| 3 | `profile.json`・`projects.json` | 人が書く紹介・補足・追加トピックなどを Markdown＋TOON に寄せる。公開 JSON は既存の URL と形を保ち、移した範囲は生成して二重入力をなくす。履歴や GitHub 由来の事実は上書きしない。 |
-| 4 | `site.xml` の画面順や文書の登録 | 編集頻度を見て、必要なら並びや編集用の文書情報だけを TOON から扱う。既存の入口・アンカー・公開 URL は保つ。 |
+| 順序 | 普段の更新 | いま Python／JSON を触る箇所 | 寄せ方と残すもの |
+| --- | --- | --- | --- |
+| 1 | 解説ノートを足す・直す（`docs/*.md`） | 追加の登録は `docs/rich-markdown-presets.toon` の1行で済む（#475）。残るのは、図の大半が JSON の `ascii-figure`／`dragowing-figure` フェンスであること（`toon` フェンスはガイドと腎臓のノートだけ）と、ノートごとのテストファイルや `tests/test_science_docs.py` の名前一覧・個数の固定値（用語の数、図の数、ガイドの `toon` フェンス数など）。文面を直すだけでテストも直すことになる。 | 新しい図は `toon` フェンスで書き、既存の JSON フェンスは触るときに同じ描画の `toon` へ置き換える。テストはカタログ（`preset_entries`）を回す共通の検査（描画できる、`<script>` がない、リンク先がある）に寄せ、ノート個別のテストと文面の個数の固定値は増やさない。手間は小さく、公開の形は変わらない。 |
+| 2 | 🧰 道具カードの名前・説明・翻訳 | `scripts/front_page.py` の `PORTAL` に、表示名・日英の説明・10言語の訳語（`words`）と、画面 ID・提供元・ビルドや操作の定義が混在。README の道具の表はここから生成され、テストも文言を参照する。 | 表示名・説明・訳語だけを TOON の表へ移し、`PORTAL` は ID で読み合わせる。まず1カードで試す。画面 ID・提供元・`make`／`build` は Python に残し、動的に得られる項目は複製しない。手間は中くらい。 |
+| 3 | プロジェクトの説明・追加トピック | `projects.json` の `desc`／`topics` を手で編集（2026-11-13 以降 27 回。多くは改名への追従）。 | Markdown＋TOON の表を原稿にし、`projects.json` は既存の URL と形のまま生成して二重入力をなくす。受け付けるキーの検査（Ownership rules 5）は生成の前後で同じに保つ。他リポジトリも読むので形は変えない。 |
+| 4 | プロフィールの文章 | 自己紹介は `docs/intro*.md` に移済み。`profile.json` には見出し・現在の関心・経歴の説明など人が書く文が残る（同 6 回）。 | 文章は Markdown へ、`profile.json` は事実と既存の互換項目だけにする。履歴や GitHub 由来の事実は上書きしない。 |
+| 5 | 画面の並び・週次ノートの登録 | `site.xml`（同 1 回）。 | 更新が少ないので、必要になったときに並びと文書の登録だけを TOON から扱う。既存の入口・アンカー・公開 URL は保つ。 |
+| 6 | ワールド／大阪ガイド、横断チャットの文言 | ガイドの JSON と Markdown はどちらも `scripts/world_guide.py`／`scripts/osaka_guide.py` の生成物で、文言は `scripts/world.py`（`WORLD_TEXT` など）や `scripts/chat.py` の Python にある。文言を直すと Python を直す。 | 手間が大きいので最後。ゲーム仕様の文言を Markdown＋TOON の原稿として読む形にし、ガイドは同じ原稿から生成する（下の JSONL の節も参照）。 |
 
-`api/repos.json` の GitHub 観測、`services.json` の公開先、固定 SHA・検査証跡は本文の編集対象ではない。Python は計算と組み立て、ESM はブラウザ動作、PSWB／RenderMarket は共有表示を担当する。HTML は公開・検査用に生成する。機能追加や公開先の変更はコンテンツ更新とは別に扱う。
+内容更新の対象外: `api/repos.json`（GitHub 観測の生成物）、`services.json`（公開先。機能追加や公開先の変更のときだけ）、`project-ironmate.json`（Ironmate の機能メタデータ）、ロック類（`vendor.lock.json`・`pswb-assets.lock.json`・`package-lock.json`・`uv.lock`）、`docs/evidence/` の証跡、設定・テスト用の固定データ。Python は計算と組み立て、ESM はブラウザ動作、PSWB／RenderMarket は共有表示を担当する。HTML は公開・検査用に生成する。
 
 移行は小さく一件ずつ。既存の Markdown／TOON の読み取りと検証を再利用し、意図した文面を除いて表示・言語切替・公開データの形・リンクと操作が変わらないことを検査してから、旧原稿を取り除く。
 
@@ -89,42 +91,3 @@ central templates / reusable workflows
 ```
 
 The goal is one authoritative owner for each fact, with many presentation layers.
-
-## Editing policy: Markdown + TOON, and JSONL consolidation
-
-Routine content updates should not require touching Python or scattered JSON.
-Prose is Markdown, structure (diagrams, tables, math) is TOON inside the
-Markdown (see [docs/rich-markdown.md](rich-markdown.md); TOON is vendored at
-`vendor/toon_format`), and record collections are consolidated JSONL — one
-file per domain, one record per line, instead of many small JSON files.
-For example, virtual-world JSON belongs in the virtual-world section of a
-consolidated world JSONL, not in per-feature JSON files. Reorganisation
-happens together with the format shift, not as a separate cleanup.
-
-Inventory at main `94ba313` (2026-12-12): 16 JSON files outside `vendor/`,
-1 JSONL (`docs/guide-demos.jsonl`).
-
-| Category | Files | Direction |
-| --- | --- | --- |
-| Hand-edited canonical | `profile.json`, `projects.json`, `services.json`, `project-ironmate.json` | Markdown + TOON / JSONL, in the order below |
-| Guide data | `docs/world-guide.json` (6,511 lines), `docs/osaka-guide.json` (2,869) | The paired `.md` becomes canonical; JSON becomes generated, or records move to the domain JSONL |
-| Evidence | `docs/evidence/browser.json`, `docs/evidence/maps-plan.json` | Stay as observed evidence; do not hand-edit |
-| Generated / lock | `api/repos.json`, `pswb-assets.lock.json`, `vendor.lock.json`, `package-lock.json` | Stay generated; never hand-edit |
-| Config / fixtures | `package.json`, `assets/brand/portfolio-brand-manifest.json`, `scripts/london-dragon.json`, `tests/fixtures/html-import/cases.json` | Stay; not content |
-| Python-embedded prose | `scripts/front_page.py`, `scripts/world*.py`, `scripts/chat.py` | Move prose to Markdown manuscripts the code reads |
-
-Migration order:
-
-1. `projects.json` curation (`desc` / `topics`) to a Markdown manuscript with
-   a TOON table — the most frequently edited content.
-2. `profile.json` prose to `docs/intro*.md`; JSON keeps facts only, then the
-   remaining records join the profile JSONL.
-3. World / Osaka guide JSON: the existing `.md` becomes canonical and the
-   JSON is generated from it, or its records move into the consolidated
-   virtual-world JSONL section.
-4. `services.json` and `project-ironmate.json` to TOON tables / JSONL records.
-5. Python-embedded prose to Markdown manuscripts, starting with
-   `scripts/front_page.py`.
-
-Until a step lands, the current canonical source above stays authoritative;
-consumers must not read both the old and new forms.
