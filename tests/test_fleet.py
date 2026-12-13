@@ -19,7 +19,6 @@ PARENT_HANDOFF_PIN = "main"  # 🔁 own sources follow main
 PARENT_SUITE_SELECTION_PIN = "main"  # 🔁 own sources follow main
 PARENT_PARITY_PIN = "main"  # 🔁 own sources follow main
 PARENT_CHROMIUM_PIN = "main"  # 🔁 own sources follow main
-PARENT_TIMING_PROVIDER_PIN = "main"  # 🔁 own sources follow main
 
 
 def test_vendor_lock_matches_checked_in_bytes_and_accepted_commits():
@@ -35,12 +34,7 @@ def test_parent_workflow_references_use_reviewed_rollout_commit():
     assert set(pins) == {"main"}, pins  # 🔁 every parent reference follows main
     assert f"uses: {fleet.PARENT}/.github/workflows/reusable-actionlint.yml@{PARENT_ACTIONLINT_PIN}" in fleet.workflow_job(ROOT, "actionlint", "ci.yml")
     for job, workflow in (("static", "ci.yml"), ("build", "pages.yml")):
-        source = fleet.workflow_job(ROOT, job, workflow)
-        assert f"repository: {fleet.PARENT}" in source
-        assert f"ref: {PARENT_TIMING_PROVIDER_PIN}" in source
-        timing_sources = ("tools/fleet_records.py", "vendor/onto_ontology.py", "vendor/onto_graph_algorithms.py",
-                          "vendor.lock.json", "vendor/ONTO-LICENSE")
-        assert "sparse-checkout: |\n" + "".join(f"            {path}\n" for path in timing_sources) in source
+        assert "fleet_records.py" not in fleet.workflow_job(ROOT, job, workflow)      # 🧭 the operations view is retired
     for job, workflow in (("browser", "ci.yml"), ("build", "pages.yml")):
         assert f"uses: {fleet.PARENT}/.github/actions/setup-chromium@{PARENT_CHROMIUM_PIN}" in fleet.workflow_job(ROOT, job, workflow)
     compare = fleet.workflow_job(ROOT, "python-result-parity", "ci.yml")
@@ -55,7 +49,7 @@ def test_parent_workflow_references_use_reviewed_rollout_commit():
 def test_makimono_browser_builder_checkout_includes_canonical_cache_provider():
     # MAKIMONO's adopted npm assets call js_adopt with its pinned CCCC source.
     # The sparse checkout must stage that exact provider in both build lanes.
-    for job, workflow in (("browser", "ci.yml"), ("build", "pages.yml")):
+    for job, workflow in (("build", "pages.yml"),):
         source = fleet.workflow_job(ROOT, job, workflow)
         assert "repository: myon-bioinformatics/MAKIMONO" in source
         assert "            tools/build/browser-modules\n" in source
@@ -113,9 +107,7 @@ def test_portfolio_ci_selects_only_mapped_suites_and_keeps_the_python_baseline()
     assert prepare("false", '["smoke"]') == (["tests/test_fleet.py"], set(), False)
     assert prepare("false", '["world"]') == (["tests/test_fleet.py", "tests/test_world.py"], {"world"}, False)
     assert prepare("false", '["flow","studio"]') == (
-        ["tests/test_fleet.py", "tests/test_flow_lab.py", "tests/test_daniell_markdown.py", "tests/test_repo_operations.py",
-         "tests/test_site.py::test_flow_lab_shows_every_ffss_scene_and_every_dragowing_figure",
-         "tests/test_publish_composition.py"], {"flow", "studio"}, False,
+        ["tests/test_fleet.py", "tests/test_daniell_markdown.py", "tests/test_publish_composition.py"], {"flow", "studio"}, False,
     )
     assert prepare("false", "[]") == (["tests"], {"flow", "front", "studio", "world"}, True)
     for run_all, suites in (("true", '["flow"]'), ("", ""), ("false", ""), ("false", '["unknown"]')):
@@ -132,25 +124,13 @@ def test_browser_lane_installs_locked_python_playwright():
     # Node world parity belongs to the static plan, including a world-only change.
     static = fleet.workflow_job(ROOT, "static")
     static_node, = [step for step in static.split('\n      - ')[1:] if 'uses: actions/setup-node@' in step]
-    assert "if: steps.plan.outputs.flow == 'true' || steps.plan.outputs.world == 'true'\n" in static_node
+    assert "if: steps.plan.outputs.world == 'true'\n" in static_node
     assert 'node-version: "26.15.0"' in static_node
     assert static.index(static_node) < static.index("python -S .github/scripts/test-plan.py --run-static")
     assert 'tests/test_world.py' not in browser
     assert 'tests/world_browser.py' in browser
     steps = browser.split('\n      - ')[1:]
-    node_steps = [step for step in steps if 'uses: actions/setup-node@' in step]
-    assert len(node_steps) == 1
-    assert "if: needs.static.outputs.flow == 'true'\n" in node_steps[0]
-    assert "node-version: '26.15.0'" in node_steps[0]
-    npm = 'npm ci --prefix .test-deps/makimono/tools/build/browser-modules --ignore-scripts'
-    npm_steps = [step for step in steps if 'npm ' in step]
-    assert len(npm_steps) == 1
-    assert [line.strip() for line in npm_steps[0].splitlines() if line.lstrip().startswith('run:')] == [f'run: {npm}']
-    assert "if: needs.static.outputs.flow == 'true'\n" in npm_steps[0]
-    build = 'python -S .test-deps/makimono/tools/build/browser-modules/build.py plotly _site/tools/vendor --adopt-tool .test-deps/js-adopt/tools/js_adopt.py'
-    assert browser.index(front) < browser.index(node_steps[0]) < browser.index(npm) < browser.index(build) < browser.index('python -m pytest tests/test_flow_lab.py')
-    assert ('python -m pytest tests/test_flow_lab.py::test_lab_in_chromium_with_pyodide_and_a_gif '
-            'tests/test_flow_lab.py::test_every_case_lies_on_one_frame_and_nothing_lies_on_anything -q') in browser
+    assert not [step for step in steps if 'uses: actions/setup-node@' in step or 'npm ' in step]   # 🪄 no flow renderer to build
     assert 'activate-environment: true' in browser
     groups = tomllib.loads((ROOT / 'pyproject.toml').read_text())['dependency-groups']
     assert {'include-group': 'samples'} in groups['browser']                         # Playwright comes with the 🎥 samples group
@@ -422,11 +402,3 @@ class SharedCLIProviderTests(unittest.TestCase):
         )
         self.assertIn("verify-pswb-assets", result.stdout)
 
-
-def test_page_builder_reads_its_locked_wave_sources(monkeypatch):
-    # 🚚 The page builder names the provider paths it reads; a re-pointed source (follow-main after an upstream move)
-    # fails here, without the flow lab's CI checkouts, so the candidate is not pushed until the consumer moves too.
-    monkeypatch.syspath_prepend(str(ROOT / "scripts"))
-    import project_pages as pages
-    sources, _ = pages._locked_wave_sources(ROOT)
-    assert set(sources) == {"ssislib/__init__.py", "ssislib/wave.py", "ssislib/result_summary.py", "wave_lab.py"}

@@ -16,8 +16,6 @@ on:
       - "scripts/ci_checks.py"
       - "scripts/publish_slide_studio.py"
       - "scripts/project_pages.py"
-      - "scripts/repo_operations.py"
-      - "tests/test_repo_operations.py"
       - "scripts/world.py"
       - "tests/studio_routes_browser.py"
       - "tools/rich_markdown.py"
@@ -94,17 +92,8 @@ jobs:
           path: .test-deps/Ironmate
           persist-credentials: false
 
-      # Use the same FFSS package as the real Chromium test, not a moving layout.
-      - name: Checkout the verified FFSS package for production recording
-        if: github.event_name != 'pull_request'
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: myon-bioinformatics/FluidFullSpeedSimulation
-          ref: main
-          path: .test-deps/flow/FluidFullSpeedSimulation
-          persist-credentials: false
-
-      - name: Checkout verified DRAgoWing for flow and repository map
+      # 🌡️ The heatmap card builds from this DRAgoWing checkout (the shared flow/ folder).
+      - name: Checkout verified DRAgoWing for the heatmap build
         if: github.event_name != 'pull_request'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -113,58 +102,21 @@ jobs:
           path: .test-deps/flow/DRAgoWing
           persist-credentials: false
 
-      - name: Checkout verified ONTO for flow and repository map
-        if: github.event_name != 'pull_request'
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: myon-bioinformatics/ONTO
-          ref: main
-          path: .test-deps/flow/ONTO
-          persist-credentials: false
-
-      - name: Checkout verified NagoyAction for Pages pipeline and operations map
+      - name: Checkout verified NagoyAction for the Pages pipeline
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/NagoyAction
           ref: dad5a12c45111c2682aedd03b8ea48929dc374e1 # 📌 verified provider push CI 48163748743
           path: .test-deps/operations/NagoyAction
           persist-credentials: false
-      - name: Checkout xprobe for operations map
-        if: github.event_name != 'pull_request'
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          repository: myon-bioinformatics/xprobe
-          ref: main
-          path: .test-deps/operations/xprobe
-          persist-credentials: false
-      - name: Checkout parent fleet timing provider
-        if: github.event_name != 'pull_request'
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          repository: myon-bioinformatics/myon-bioinformatics
-          ref: main
-          path: .test-deps/operations/myon-bioinformatics
-          persist-credentials: false
-          sparse-checkout: |
-            tools/fleet_records.py
-            vendor/onto_ontology.py
-            vendor/onto_graph_algorithms.py
-            vendor.lock.json
-            vendor/ONTO-LICENSE
-          sparse-checkout-cone-mode: false
-      - name: Prepare xprobe's existing locked YAML backend
-        if: github.event_name != 'pull_request'
-        run: npm ci --ignore-scripts --prefix .test-deps/operations/xprobe/tests/js
 
-      # 📼 What each 🧰 Tools card records (its record: 🌊 the flow lab from FFSS and DRAgoWing, 🧠 every vendor.lock.json, 💬 every
-      # JSON / JSONL for the chat) and 🧰 the tools the cards build from other repositories (their build), from the checkouts above or their default branches,
+      # 📼 What each 🧰 Tools card records (its record: 💬 every JSON / JSONL for the chat) and 🧰 the tools the cards build from other repositories (their build), from the checkouts above or their default branches,
       # not kept in git. Each is best effort: one that fails says ⏸ (the build below writes its ⏸ panel) and the others still record.
       - name: Record what the cards record (best effort)
         if: github.event_name != 'pull_request'
         continue-on-error: true
         timeout-minutes: 25
         env:
-          NODE_PATH: ${{ github.workspace }}/.test-deps/operations/xprobe/tests/js/node_modules
           GITHUB_TOKEN: ${{ github.token }}
         run: python3 -S -m scripts.ci_checks pages-record-cards
 
@@ -238,13 +190,6 @@ jobs:
       - name: Install npm dependencies
         run: npm ci --ignore-scripts
 
-      - name: Verify the flow inputs recorded for this publication
-        if: github.event_name != 'pull_request'
-        env:
-          NODE_PATH: ${{ github.workspace }}/.test-deps/operations/xprobe/tests/js/node_modules
-        run: python3 -S -m scripts.ci_checks pages-verify-flow
-
-      # Keep the Node browser path separate until Python's recorded-flow check has finished.
       - name: Install Chromium for the Node browser checks
         uses: myon-bioinformatics/myon-bioinformatics/.github/actions/setup-chromium@main
         with:

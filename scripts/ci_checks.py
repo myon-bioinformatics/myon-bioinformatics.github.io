@@ -261,9 +261,8 @@ def _cmd_verify_pswb_assets(args: argparse.Namespace) -> int:
     if not _dirs_equal(first, second):
         raise SystemExit("generated PSWB assets are not deterministic")
     if args.with_suite:  # 🔁 follow-main: the suite runs the vendored code (the composer runs QueRyu/SSIS);
-        # the operations map reads sibling checkouts (the static job's), not vendored bytes.
         _cmd_prepare_catalog_codec(args)
-        return _run([sys.executable, "-B", "-m", "pytest", "-q", "tests", "--ignore=tests/test_repo_operations.py",
+        return _run([sys.executable, "-B", "-m", "pytest", "-q", "tests",
                      f"--junitxml={runner_temp / 'follow-main-junit.xml'}"], cwd=ROOT, check=False).returncode
     return 0
 
@@ -299,25 +298,6 @@ def cmd_pages_require_rich_markdown(_args: argparse.Namespace) -> int:
     missing = [name for name, mark in (("Shiki", '<pre class="shiki'), ("Temml", "<msqrt>")) if mark not in panel]
     if missing or "language-latex" in panel or "language-python" in panel:
         raise SystemExit(f"rich Markdown was published without {missing or 'its build-time renderers'}")
-    return 0
-
-
-def cmd_pages_verify_flow(args: argparse.Namespace) -> int:
-    import xml.etree.ElementTree as ET
-    for req in ("_site/media/flow/receipt.json", "_site/media/flow/python.json"):
-        path = ROOT / req
-        if not path.is_file() or path.stat().st_size == 0:
-            raise SystemExit(f"missing or empty {req}")
-    report = args.runner_temp / "recorded-flow.xml"
-    _run([
-        "uv", "run", "--locked", "--only-group", "docker-test", "--only-group", "samples",
-        "--with", "rdflib==7.6.0",
-        "python", "-m", "pytest", "tests/test_flow_lab.py", "tests/test_repo_operations.py",
-        "-q", "-rs", f"--junitxml={report}",
-    ])
-    cases = ET.parse(report).getroot().findall(".//testcase")
-    if not cases or any(case.find(tag) is not None for case in cases for tag in ("skipped", "failure", "error")):
-        raise SystemExit("Publication requires passing Flow checks, including the real Pyodide browser test; skips are not accepted.")
     return 0
 
 
@@ -401,9 +381,6 @@ def build_parser() -> argparse.ArgumentParser:
         ("pages-evidence-meta", cmd_pages_evidence_meta, "Write _site/evidence/latest/meta.json."),
     ):
         sub.add_parser(name, help=h).set_defaults(func=fn)
-    pflow = sub.add_parser("pages-verify-flow", help="Verify recorded flow inputs via pytest.")
-    pflow.add_argument("--runner-temp", type=Path, default=Path(os.environ.get("RUNNER_TEMP", "/tmp")))
-    pflow.set_defaults(func=cmd_pages_verify_flow)
     pserve = sub.add_parser("pages-serve", help="Serve _site in background and wait until HTTP 200.")
     pserve.add_argument("--site", type=Path, default=ROOT / "_site")
     pserve.add_argument("--port", type=int, default=8000)

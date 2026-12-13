@@ -28,12 +28,11 @@ assets = cli_args.load_vendored('portfolio_build_assets', ROOT / 'scripts/projec
 load_module = assets.load_module
 
 
-@pytest.mark.parametrize('kind', ['flow', 'tools', 'shared_tool'])
+@pytest.mark.parametrize('kind', ['tools', 'shared_tool'])
 def test_recording_reuses_test_checkouts_when_upstream_advances(tmp_path, monkeypatch, kind):
     """The recorded bytes and receipt keep the revision the consumer can verify, even if main moves."""
     root, remote = tmp_path / 'consumer', tmp_path / 'remotes'
-    names = ('ffss', 'dragowing', 'onto') if kind == 'flow' else ('studio',)
-    repositories = {name: f'example/{name}' for name in names}
+    repositories = {'studio': 'example/studio'}
 
     def git(path, *args):
         return subprocess.run(['git', '-C', str(path), *args], check=True, capture_output=True, text=True).stdout.strip()
@@ -54,25 +53,15 @@ def test_recording_reuses_test_checkouts_when_upstream_advances(tmp_path, monkey
         captured.append((dict(commits), {key: (path / 'input.txt').read_text() for key, path in checkouts.items()}))
         assert all((path / '.git').exists() for path in checkouts.values())
 
-    if kind == 'flow':
-        monkeypatch.setattr(assets, 'FLOW_REPOSITORIES', repositories)
+    repository = repositories['studio']
+    monkeypatch.setattr(assets, 'tool_builds', lambda: {(repository, ('build',)): {'index.html': 'studio'}})
 
-        def collect(output, ffss, dragowing, commits, onto):
-            capture(dict(ffss=ffss, dragowing=dragowing, onto=onto), commits)
-            return dict(figures=[])
+    def collect(output, checkouts, commits):
+        capture(checkouts, commits)
+        return dict(made=['studio'], failed={})
 
-        monkeypatch.setattr(assets, 'collect_flow', collect)
-        record = assets.record_flow
-    else:
-        repository = repositories['studio']
-        monkeypatch.setattr(assets, 'tool_builds', lambda: {(repository, ('build',)): {'index.html': 'studio'}})
-
-        def collect(output, checkouts, commits):
-            capture(checkouts, commits)
-            return dict(made=['studio'], failed={})
-
-        monkeypatch.setattr(assets, 'collect_tools', collect)
-        record = assets.record_tools
+    monkeypatch.setattr(assets, 'collect_tools', collect)
+    record = assets.record_tools
 
     first_remote = str(remote) + '/'
     if kind == 'shared_tool':
@@ -539,11 +528,10 @@ def test_refresh_and_cli_output_are_reproducible(tmp_path):
     root = tmp_path / 'source'
     for relative in (
         'pyproject.toml', 'uv.lock', 'profile.json', 'site.xml', 'services.json', 'projects.json',
-        'api/repos.json', 'docs/weekly-view.md', 'docs/operations.md', 'tools/operations_dashboard.py',  # 🧭 the dashboard's source
+        'api/repos.json', 'docs/weekly-view.md',
         'scripts/project_pages.py', 'scripts/front_page.py', 'scripts/map_tool.py',
         'tools/rich_markdown.py', 'docs/rich-markdown-presets.toon', 'docs/intro.md', 'docs/intro.ja.md',
         *(path for path, _ in load_module('fixture_rich_markdown_presets', 'tools/rich_markdown.py').preset_entries()),
-        'scripts/repo_operations.py',
         'scripts/london-dragon.json', 'scripts/chat.py', 'scripts/publish_composition.py',
         'tools/vendor/lab/mcp_inprocess.py', 'tools/vendor/lab/LICENSE',                    # the chat's required stdlib provider
         'vendor/xprobe.py', 'vendor/xprobe-LICENSE',                                      # the chat's canonical search provider

@@ -194,15 +194,6 @@
       "repository": "myon-bioinformatics/MAKIMONO",
       "ref": "main",
       "commit": "01fb1112cee11bdad0d75ebc1a8e29901d0ea1d1",
-      "source": "makimonolib/wave_lab.py",
-      "destination": "tools/vendor/lab/wave_lab.py",
-      "blob_sha": "0ef08da03a89989763ecb0d8a0cdd5d01f69644e",
-      "sha256": "cc53521846203dba43ee6db5f9590b7470127960367e65fe61038f0d299598c3"
-    },
-    {
-      "repository": "myon-bioinformatics/MAKIMONO",
-      "ref": "main",
-      "commit": "01fb1112cee11bdad0d75ebc1a8e29901d0ea1d1",
       "source": "makimonolib/browser_entry.py",
       "destination": "vendor/browser_entry.py",
       "blob_sha": "c30c549bac433cea6e6dee75e8bdf88db344c169",

@@ -124,10 +124,7 @@ Pages の入口は残し、個別の手書きHTML・中間生成・検査の重�
 | 📽️ 画像・スライド工房 | 画像とスライドを1画面で編集。ヒートマップのシーン JSON を取り込み、PNG・SVG・PPTX に出力。 | このサイト | PySaiyanWeBoo · Ironmate | [開く](https://myon-bioinformatics.github.io/tools/#slide-studio) |
 | 🌡️ ヒートマップ | 数値行列か Plotly の heatmap を描き、SVG・PNG・CSV・Excel・シーン JSON に。工房で編集できる。 | DRAgoWing | DRAgoWing · Ironmate | [開く](https://myon-bioinformatics.github.io/tools/#heatmap) · [📽️ 画像・スライド工房で編集](https://myon-bioinformatics.github.io/tools/#slide-studio) |
 | 💬 横断チャット | Markdown・ASCII アート・圧縮・索引・🧯 triage・🔌 MCP・🧾 テスト結果の相談を Python と 🤖 LLM で。 | このサイト | markdown · ascii_artist · cli_args · xprobe · TalkCompress · MAKIMONO · Err-o-RoadRunner · PySaiyanWeBoo | [開く](https://myon-bioinformatics.github.io/tools/#chat) |
-| 🧭 統合運用 | 親の公開観測から PR・Issue・CI・固定SHA を切り替え、検索して証跡を確認。 | このサイト | myon-bioinformatics · PySaiyanWeBoo | [開く](https://myon-bioinformatics.github.io/tools/#operations) |
 | 🎞 GIF工房 | 手持ちの画像を並べて GIF に。端末の中で完結し、画像はどこにも送らず保存もしない。 | このサイト | PySaiyanWeBoo | [開く](https://myon-bioinformatics.github.io/tools/#gif) |
-| 🪄 4次元ポケットシミュレーション | 分野横断の実験台。現在は水・金・通貨・そうめん・概念の循環を2D / 3Dで操作。 | このサイト | FluidFullSpeedSimulation · DRAgoWing · ONTO · PySaiyanWeBoo | [開く](https://myon-bioinformatics.github.io/tools/#simulation) |
-| 🧠 リポジトリ地図 | どのリポジトリがどのファイルを写して使うか。vendor.lock.json と Aoi の subtree から公開ごとに描き直す。 | このサイト | ONTO · DRAgoWing · PySaiyanWeBoo | [開く](https://myon-bioinformatics.github.io/tools/#repo-map) |
 | 🎵 音楽スタジオ | 歌詞・コード進行・曲順を組んで作曲。4 種の試験音を無加工・LPF・HPF・BPF で聴き比べる。 | このサイト | SciSeqInfSuites · DRAgoWing · PySaiyanWeBoo | [開く](https://myon-bioinformatics.github.io/tools/#listen) |
 | ⚛️ 分子ビューア | PDB・mmCIF・SDF・XYZ か PDB ID の原子を 3Dmol で回し、📏 SSIS が距離を数え図に。ファイルは端末の中だけ。 | このサイト | MAKIMONO · SciSeqInfSuites · DRAgoWing · PySaiyanWeBoo | [開く](https://myon-bioinformatics.github.io/tools/#molecule) |
 <!-- /🧰 tools -->
@@ -260,7 +257,7 @@ python -m http.server 8080 --directory .generated-site
 
 他リポジトリから組む道具（DRAgoWing のヒートマップなど）を同じ形で見るには、そのリポジトリを `.test-deps/<name>` に置いてから `--stage` します。💬 チャットの 🔌 MCP サーバーのテストは、MAKIMONO を `.test-deps/MAKIMONO` に置くと走ります（CI はコミットを固定）。置けないときは ⏸ ページのままです。生成コマンドの詳細は下の Shared asset generator entry points を参照してください。
 
-`--record` も取得済みの `.test-deps/<name>` と `.test-deps/flow/<name>` を使います。未取得なら既定ブランチを一度だけ clone して残し、実際のコミットを各 receipt に記録します。同じ実行中に参照先を取り直さず、4次元ポケットシミュレーションとヒートマップが共有する DRAgoWing も再利用します。Pages は録画に使った同じソースで CPython・RDF・Pyodide の接続テストを通してから公開します。ローカルで別の版を試す場合は、対象の checkout を明示的にそのコミットへ切り替えてください。
+`--record` も取得済みの `.test-deps/<name>` と `.test-deps/flow/<name>` を使います。未取得なら既定ブランチを一度だけ clone して残し、実際のコミットを各 receipt に記録します。同じ実行中に参照先を取り直さず、ヒートマップが使う DRAgoWing は `.test-deps/flow/DRAgoWing`（E34 のノートのテストと共有）も再利用します。ローカルで別の版を試す場合は、対象の checkout を明示的にそのコミットへ切り替えてください。
 ローカルの未コミット編集は保持されます。receipt のコミット ID はその編集内容を識別しないため、公開と同じ再現性が必要な検証にはコミット済みの checkout を使います。
 
 ### 🧭 絵文字の経路と命題を書く
@@ -365,7 +362,6 @@ add_site_chrome(page, 'index.html', {'🔗': {'label': 'リンク', 'label_en': 
 ### 🎥 Tools カードの動く見本と 🗓️ 週次ノート
 
 - 🎥 🧰 Tools の各カードにも、🚀 Projects のカードと同じ動く見本（GIF）が付きます。絵を押すと、その道具が開きます。絵があるカードでは、文字のリンクは開き先が複数ある（似た道具が並ぶ）カードにだけ残します。公開のたびに `--record-samples` が、いま公開中の道具のページを撮ります（`media/pages/tools/<id>.gif`）。開き先が複数あるカードは、開き先ごとに 1 コマです。🪐 仮想・拡張エリアは手書きの一覧を持ちません。開き先は `scripts/world_shell.py` の `SPACES`（「開く」が最初の空間＝村）と、`scripts/world.py` で `real` の付いた階（📷 カメラの映像を背景にする AR。村の「実空間×仮想」）で、説明の絵文字も 🌐 の訳語（`WORLD_TEXT`）もそこから取ります。空間や階を足せば、カードのリンク・🚪 の行・見本のコマも増えます。最初に選択を求めるページは、カードの `tap` に書いた場所を押してから撮ります（ワールドの絵文字選び）。ページを開けなかったカードには、名前と 🎥 ⏳ のかわりの絵を付け、どのカードも同じ形にそろえます。
-- 🧭 統合運用は親の公開観測を既存のカード記録時に一度取得し、同じ `tools/#operations` 内の表へ投影します。観測時刻・取得範囲・原本 SHA-256 と原本へのリンクを表示し、未取得は 0 件と区別します。依存順序、公開Artifact、CI job・失敗証跡、履歴・差分、優先確認、研究監査、公開用開発タスクとプロジェクト別実行手順も同じ観測の投影で、操作案内は引き続き `docs/operations.md` を利用します。
 - 🗓️ 週次ノートは `docs/weekly-view.md`（ふつうの Markdown）です。前の週（月〜日、日本時間）にマージした PR を、毎日の Update repos API が月曜に書き直します（`scripts/repos_catalog.py --weekly`、GitHub の REST 検索）。
 - 📊 ビルド時に markdown.py で HTML にし、表の数値だけの列は棒にします（`table_bars`、JS なし）。別の `.md` を載せるときは `site.xml` の表示したい位置に `document` 要素を足します。
 
@@ -418,18 +414,7 @@ uv run --locked --only-group browser python -m pytest tests/test_site.py -k chat
 
 ### 🪄 4次元ポケットシミュレーション
 
-[`tools/#simulation`](https://myon-bioinformatics.github.io/tools/#simulation) は物理・化学・生命・経済・情報・確率の実験を受け入れる共通入口です。現在操作できるのは流体・資金・概念などの循環モデルで、ほかの分野は正規提供元と共通操作の接続を検証してから追加します。計算処理は専門リポジトリに置き、操作・Worker・再生は既存の PSWB pylab、可視化は DRAgoWing、結果の文書は既存のリッチMarkdown経路を再利用します。静的な計算に再生操作は強制せず、実験ごとに必要な表示・操作だけを使用します。旧 #flow への別名や新しい公開ページは作りません。内部の flow_lab.py と media/flow は循環モデル専用のままです。
-
-🏛️ モニアック式の実験台と 🧠 知識の流れは 1 つの回路です。📜 TTL の槽（`<urn:ffss:tank:…>`）と管（`<urn:ffss:link:…>`、`f:rate`・`f:tau`…）を、ページの別室（Web Worker）の Pyodide が 🐍 [`scripts/flow_lab.py`](scripts/flow_lab.py) を通して FFSS の `fluidlib/moniac_engine.py` でそのまま流し、DRAgoWing の `graph_figure` が 2D / 3D で描きます。🎚 ONTO に登録した変数（ε: 0 < ε ≤ 1/100、`examples/variables.ttl`）は係数に IRI を名指しして使い、値・下限・上限のつまみで動かします（外や非有限値はブラウザか Python が断る）。最初の値と範囲は ONTO の登録どおりで、つまみによる変更はその実験の TTL に反映します。実験台そのもの（Pyodide の別室・ボタン・つまみ・図）は PySaiyanWeBoo の共通部品 `pylab` で、ここは `flow_lab` とプリセットを渡すだけです。🧠 流路になるのは述語に `f:tau`（双方向の弁）か `f:direction "forward"`（片方向、矢印）を書いた関係だけで、ほかの関係は詳細に表示します。🎛 つまみ（TTL の係数）を流しながら変えても総量は ⚖️ ±0。どの Python も公開時に記録した FFSS・DRAgoWing のもの（`media/flow/python.json`）で、💴🪙⛏️ の検証済みの回路は FFSS の TTL、📋 手続きの順序は ONTO の手順ガイドから並びます。
-
-実験ごとのGIFと説明は [FFSS の README](https://github.com/myon-bioinformatics/FluidFullSpeedSimulation#readme) を正本とし、Portfolio では再生成・コピーしません。DRAgoWing の静止図は提供元に公開された閲覧経路を確認するまで実験台の下に残します。
-
-![The flow lab in Chromium: Pyodide runs flow_lab.py beside FFSS's engine — the bench stepped, a knob turned while it flows, a tank stimulated, 3D, then concepts flowing](docs/evidence/flow-lab.gif)
-
-```sh
-uv run --locked --only-group test python -m pytest tests/test_flow_lab.py                          # 🐍 CPython（.test-deps/flow/ に FFSS・DRAgoWing・ONTO）
-uv run --locked --only-group browser python -m pytest tests/test_flow_lab.py -k chromium          # 🎞 test-results/flow/flow-lab-<UTC>.gif（CHAT_MIRROR=DIR で通信なし）
-```
+前の実験台（FFSS の回路・DRAgoWing の図・ONTO の概念を Pyodide で動かすもの）は 2026-12-13 に外しました。同じ名前と `tools/#simulation` の場所で、扱う科学の範囲を広げて作り直します。実験ごとの GIF と説明は引き続き [FFSS の README](https://github.com/myon-bioinformatics/FluidFullSpeedSimulation#readme) が正本です。
 
 ### 🎵 音楽スタジオ
 
@@ -574,11 +559,3 @@ rendering or provenance failures leave the previous lock and checked-in assets i
 ## 📄 License
 
 [MIT](license)（Copyright (c) 2023 myon）.
-
-### 🧠 リポジトリ地図の概念枢軸
-
-既存の `tools/#repo-map` は配置の観測を1件ずつ保持し、4次元ポケットシミュレーションと同じ固定SHAの ONTO `knowledgegraph.concept_memberships` と DRAgoWing `graph_figure(positions=…)` / `figure_svg` を再利用し、提供元・独立した概念・利用先の3列を描画します。全ての実在する役割別の参加関係を一度に `graph_figure` に渡し、DRAgoWingの色指定・辺インデックスを使ってstatement IDを対応付けます。Portfolioでは辺の経路を計算しません。`media/map/graph.json` (`repo-map/2`) に元の配置記録、観測元commit、取得不能、表示用の概念グラフ、提供元SHAを保存します。既知の機能名は明示的な複数選択の表示分類です。未分類の元ファイルも元の観測に保持します。同じリポジトリは提供側と利用側の両方に現れます。線は概念への参加を示し、左右全組合せの依存は作りません。概念を共有しても直接依存・API実行・利用候補の成立は推論しません。図を作れないときは古いSVGを残さず、観測済みの直接関係だけ表示します。新しい公開HTMLや実行依存はありません。
-
-### GitHub Actions の運用ビュー
-
-既存の `tools/#repo-map` に概念（配置記録）と別の運用ビューを表示する。Workflow/job/needs と SHA で確認した reusable workflow 呼出しは宣言であり、実行結果ではない。親の [fleet records](https://github.com/myon-bioinformatics/myon-bioinformatics/blob/main/docs/fleet-records.md) は別時点の証跡として元の statement ID と時刻を保持する。現行 HEAD の main/push の限定観測（最大24 workflow、各1 run/attempt）だけを gh_identity で取得し、job ID は宣言の job 名から推定しない。親の ci-failure-handoff/1 は一致する run/attempt/SHA と artifact の SHA-256 を確認してから表示する。未取得・候補・取消等は成功や停止確定としない。NagoyAction の rfp_workflow_check と xprobe の既存ロック済み YAML backend、#349 の ONTO/DRAgoWing を再利用する。公開するのは識別子・状態・ハッシュで、ログや診断本文は公開しない。全件は既存の media/map/graph.json の operations に入り、図は1 workflow周辺のみ。新規HTMLなし。
