@@ -2884,6 +2884,108 @@ def figure_fence_html(source: str) -> str:
             + data + '"></figure>')
 
 
+def figure_fence_text(source: str, *, width: int = 80) -> str:
+    """🖥️ 同じ `dragowing-figure` フェンスを端末向けの文字の図にする（色なし・JSなし）。
+
+    入口は `figure_fence_html` と同じ `figure_fence_spec` で、構築関数が検証と書式の正本。
+    棒は █、系列は ▁▂▃▄▅▆▇█ の折れ線、行列と高さは濃淡 ░▒▓█（欠測は ·）、
+    メーターは目盛りの上の ●、関係図は辺の一覧。幅は `width` 桁に収める。
+    """
+    import unicodedata
+    if type(width) is not int or width < 24:
+        raise ValueError("figure text width must be an integer >= 24")
+    spec = figure_fence_spec(source)
+    record = json.loads(source)
+    kind, args = record["kind"], record["args"]
+
+    def cells(text):
+        return sum(2 if unicodedata.east_asian_width(c) in "WF" else 1 for c in text)
+
+    def pad(text, size):
+        return text + " " * max(0, size - cells(text))
+
+    def num(value):
+        return "·" if value is None else f"{value:g}" if isinstance(value, float) else str(value)
+
+    shades = " ░▒▓█"
+
+    def shade(value, lo, hi):
+        if value is None:
+            return "·"
+        return shades[1 + round((value - lo) / (hi - lo) * 3)] if hi > lo else shades[2]
+
+    title = figure_fence_alt(spec)
+    lines = ["📊 " + (title if title != "DRAgoWing figure" else kind)]
+    data = spec["data"]
+    if kind in ("bar", "stacked-bar"):
+        horizontal = data[0].get("orientation") == "h"
+        labels = [str(v) for v in (data[0]["y"] if horizontal else data[0]["x"])]
+        series = [[float(v or 0) for v in (t["x"] if horizontal else t["y"])] for t in data]
+        texts = [t.get("text") or t.get("customdata") or [num(v) for v in s] for t, s in zip(data, series)]
+        names = [t.get("name") or "" for t in data]
+        label_w = min(max(cells(label) for label in labels), width // 3)
+        top = max((sum(abs(v) for v in column) for column in zip(*series)), default=0) or 1
+        room = max(4, width - label_w - 4 - max(cells(", ".join(map(str, column))) for column in zip(*texts)))
+        marks = "█▓▒░" if kind == "stacked-bar" else "█"
+        for row, label in enumerate(labels):
+            bar = "".join(marks[i % len(marks)] * round(abs(s[row]) / top * room)
+                          for i, s in enumerate(series))
+            sign = "-" if kind == "bar" and series[0][row] < 0 else ""
+            values = ", ".join(str(t[row]) for t in texts)
+            lines.append(f"{pad(label, label_w)} │{sign}{bar} {values}")
+        if kind == "stacked-bar":
+            lines.append("  ".join(f"{marks[i % len(marks)]} {name}" for i, name in enumerate(names)))
+    elif kind in ("series", "multi-series", "gif-series"):
+        ticks = "▁▂▃▄▅▆▇█"
+        traces = [t for t in data if t.get("type") == "scatter"]
+        values = [v for t in traces for v in t["y"] if v is not None]
+        lo, hi = (min(values), max(values)) if values else (0, 0)
+        name_w = min(max([cells(t.get("name") or "") for t in traces] + [0]), width // 4)
+        room = width - name_w - 2
+        for trace in traces:
+            ys = trace["y"]
+            step = max(1, ceil(len(ys) / room))
+            picked = [ys[i] for i in range(0, len(ys), step)]
+            line = "".join(" " if v is None else ticks[round((v - lo) / (hi - lo) * 7) if hi > lo else 3]
+                           for v in picked)
+            lines.append(f"{pad(trace.get('name') or '', name_w)} {line}".rstrip() if name_w else line)
+            xs = trace["x"]
+            if xs:
+                lines.append(f"{' ' * (name_w + 1) if name_w else ''}x: {num(xs[0])} … {num(xs[-1])}")
+        lines.append(f"y: {num(lo)} … {num(hi)}")
+    elif kind == "needle":
+        lo, hi, value = args["lo"], args["hi"], args["value"]
+        unit = args.get("unit") or ""
+        room = width - cells(num(lo)) - cells(num(hi)) - 2
+        at = round((min(max(value, lo), hi) - lo) / (hi - lo) * (room - 1)) if hi > lo else 0
+        lines.append(f"{num(lo)} {'─' * at}●{'─' * (room - 1 - at)} {num(hi)}")
+        lines.append(f"{' ' * (cells(num(lo)) + 1 + at)}{num(value)}{unit}")
+    elif kind in ("matrix", "grid-height"):
+        if kind == "matrix":
+            trace = data[0]
+            rows, columns, z = [str(v) for v in trace["y"]], [str(v) for v in trace["x"]], trace["z"]
+        else:
+            z = args["matrix"]
+            rows, columns = [str(i) for i in range(len(z))], [str(j) for j in range(len(z[0]) if z else 0)]
+        values = [v for row in z for v in row if v is not None]
+        lo, hi = (min(values), max(values)) if values else (0, 0)
+        row_w = max([cells(r) for r in rows] + [0])
+        col_w = max([cells(c) for c in columns] + [1])
+        lines.append(" " * (row_w + 1) + " ".join(pad(c, col_w) for c in columns))
+        for label, row in zip(rows, z):
+            lines.append(pad(label, row_w) + " " + " ".join(shade(v, lo, hi) * col_w for v in row))
+        lines.append(f"{shades[1]} {num(lo)} … {shades[4]} {num(hi)}  · 欠測")
+    elif kind == "graph":
+        names = args.get("node_labels") or {}
+        arrow = "→" if args.get("directed") else "─"
+        relation = args.get("edge_labels") or [None] * len(args["edges"])
+        label = lambda node: names.get(node, str(node)) if isinstance(names, dict) else str(node)
+        lines.append("節点: " + ", ".join(label(n) for n in args["nodes"]))
+        for (a, b, *_), name in zip(args["edges"], relation):
+            lines.append(f"{label(a)} {arrow} {label(b)}" + (f" ({name})" if name else ""))
+    return "\n".join(lines) + "\n"
+
+
 def figure_block(spec: dict, div_id: str) -> str:
     payload = embed_json(spec)
     attr = html.escape(div_id, quote=True)
