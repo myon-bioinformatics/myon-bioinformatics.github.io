@@ -49,7 +49,7 @@ wheels = [
 [[package]]
 name = "browsertestkit"
 version = "0.1.0"
-source = { git = "https://github.com/myon-bioinformatics/BrowserTestKit?branch=main#ff59a71eb241ae481bfddd028ec6fe23cf45f62b" }
+source = { git = "https://github.com/myon-bioinformatics/BrowserTestKit?branch=main#467a8ea85fb07fc92025c9d27dbe3a3179253806" }
 
 [[package]]
 name = "certifi"
@@ -369,7 +369,7 @@ test = [
 [[package]]
 name = "one-launch-numerous-modules"
 version = "0.6.0"
-source = { git = "https://github.com/myon-bioinformatics/OneLaunchNumerousModules?branch=main#7eee3b42847d1371d9c7894416da5e55944f8b76" }
+source = { git = "https://github.com/myon-bioinformatics/OneLaunchNumerousModules?branch=main#bbc75528923ce8115e28a5958d6e361c3c9e47b2" }
 
 [[package]]
 name = "ontautology"
