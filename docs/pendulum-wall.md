@@ -4,44 +4,43 @@
 
 ## 糸と棒で変わる跳ね返りの構造
 
-```ascii-figure
-{
-  "schema": "ascii-artist-figure/1",
-  "kind": "checklist",
-  "data": {
-    "title": "衝突前後の運動と力積の分解",
-    "sections": [{
-      "heading": "2 つのモデル",
-      "items": [
-        {"label": "1. 糸＋反発係数 e", "state": "done", "note": "鉛直速度 v0 sinθ は不変。水平速度 e v0 cosθ で頂点まで時間 v0 sinθ / g 進み、頂点が支点真下なら e = 1 / (2(cosθ - cosθ0)cosθ)。"},
-        {"label": "2. 剛体棒＋完全弾性衝突 (e=1)", "state": "done", "note": "棒に垂直なまま速さ v0 で逆向きになり、全力積 Δp = 2mv0 を壁（水平）と棒（角度θ）のベクトル和へ分解。"}
-      ]
-    }]
-  }
-}
+```toon
+checklist:
+  title: 衝突前後の運動と力積の分解
+  sections[1]:
+    - heading: 2 つのモデル
+      items[2]{label,state,note}:
+        1. 糸＋反発係数 e,done,鉛直速度 v0 sinθ は不変。水平速度 e v0 cosθ で頂点まで時間 v0 sinθ / g 進み、頂点が支点真下なら e = 1 / (2(cosθ - cosθ0)cosθ)。
+        2. 剛体棒＋完全弾性衝突 (e=1),done,棒に垂直なまま速さ v0 で逆向きになり、全力積 Δp = 2mv0 を壁（水平）と棒（角度θ）のベクトル和へ分解。
 ```
 
 ## 衝突前後の経路（DRAgoWing）
 
-```dragowing-figure
-{
-  "kind": "graph",
-  "args": {
-    "nodes": ["start", "wall", "apex", "rod_back"],
-    "edges": [["start", "wall"], ["wall", "apex"], ["wall", "rod_back"]],
-    "positions": {"start": [-2, 1.5], "wall": [1.5, 0.5], "apex": [0, 1.4], "rod_back": [0.2, -0.4]},
-    "node_labels": {
-      "start": "始点 (θ0)",
-      "wall": "壁衝突 (θ)",
-      "apex": "放物線の頂点 (Oの真下)",
-      "rod_back": "棒で逆向き (v0)"
-    },
-    "edge_labels": ["落下・加速", "糸: 放物運動", "棒: 力積 2mv0"],
-    "directed": true,
-    "margin": {"l": 80, "r": 80, "t": 64, "b": 64},
-    "title": "振り子の壁衝突：糸と棒の分岐"
-  }
-}
+```toon
+graph:
+  nodes[4]: start,wall,apex,rod_back
+  edges[3]:
+    - [2]: start,wall
+    - [2]: wall,apex
+    - [2]: wall,rod_back
+  positions:
+    start[2]: -2,1.5
+    wall[2]: 1.5,0.5
+    apex[2]: 0,1.4
+    rod_back[2]: 0.2,-0.4
+  node_labels:
+    start: 始点 (θ0)
+    wall: 壁衝突 (θ)
+    apex: 放物線の頂点 (Oの真下)
+    rod_back: 棒で逆向き (v0)
+  edge_labels[3]: 落下・加速,"糸: 放物運動","棒: 力積 2mv0"
+  directed: true
+  margin:
+    l: 80
+    r: 80
+    t: 64
+    b: 64
+  title: 振り子の壁衝突：糸と棒の分岐
 ```
 
 ## 反発係数と力積の解析式（SSIS `pendulum_wall_reference`）

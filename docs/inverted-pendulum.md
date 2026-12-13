@@ -4,45 +4,44 @@
 
 ## 3 つの段階（$\theta_1 = \theta_0 / 2$）
 
-```ascii-figure
-{
-  "schema": "ascii-artist-figure/1",
-  "kind": "checklist",
-  "data": {
-    "title": "同時停止の 3 段階（等半周期 T1 = T2）",
-    "sections": [{
-      "heading": "角度と台車速度の変化",
-      "items": [
-        {"label": "1. 初期傾き θ0", "state": "todo", "note": "静止状態から台車を加速し、棒を反対側へ戻す。"},
-        {"label": "2. 中間折り返し -θ0/2", "state": "doing", "note": "逆向き・半分の傾きで一度静止し、台車速度は正のまま。"},
-        {"label": "3. 直立・同時停止 0", "state": "done", "note": "後半の減速で加速度の面積の和が 0 になり、棒も台車も同時に止まる。"}
-      ]
-    }]
-  }
-}
+```toon
+checklist:
+  title: 同時停止の 3 段階（等半周期 T1 = T2）
+  sections[1]:
+    - heading: 角度と台車速度の変化
+      items[3]{label,state,note}:
+        1. 初期傾き θ0,todo,静止状態から台車を加速し、棒を反対側へ戻す。
+        2. 中間折り返し -θ0/2,doing,逆向き・半分の傾きで一度静止し、台車速度は正のまま。
+        3. 直立・同時停止 0,done,後半の減速で加速度の面積の和が 0 になり、棒も台車も同時に止まる。
 ```
 
 ## 因果と面積則（DRAgoWing）
 
-```dragowing-figure
-{
-  "kind": "graph",
-  "args": {
-    "nodes": ["eom", "area", "ratio", "stop"],
-    "edges": [["eom", "area"], ["area", "ratio"], ["ratio", "stop"]],
-    "positions": {"eom": [0, 0], "area": [1.5, 0], "ratio": [3, 0], "stop": [4.5, 0]},
-    "node_labels": {
-      "eom": "運動方程式",
-      "area": "加速度の面積 Δv=0",
-      "ratio": "θ1 = θ0 / 2",
-      "stop": "棒・台車 同時停止"
-    },
-    "edge_labels": ["積分", "cos 項相殺", "実現"],
-    "directed": true,
-    "margin": {"l": 72, "r": 72, "t": 64, "b": 64},
-    "title": "同時停止条件の導出経路"
-  }
-}
+```toon
+graph:
+  nodes[4]: eom,area,ratio,stop
+  edges[3]:
+    - [2]: eom,area
+    - [2]: area,ratio
+    - [2]: ratio,stop
+  positions:
+    eom[2]: 0,0
+    area[2]: 1.5,0
+    ratio[2]: 3,0
+    stop[2]: 4.5,0
+  node_labels:
+    eom: 運動方程式
+    area: 加速度の面積 Δv=0
+    ratio: θ1 = θ0 / 2
+    stop: 棒・台車 同時停止
+  edge_labels[3]: 積分,cos 項相殺,実現
+  directed: true
+  margin:
+    l: 72
+    r: 72
+    t: 64
+    b: 64
+  title: 同時停止条件の導出経路
 ```
 
 ## 運動方程式と同時停止条件（SSIS `inverted_pendulum_reference`）
