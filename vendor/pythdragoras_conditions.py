@@ -144,18 +144,19 @@ def _as_sets(universe, candidate_sets):
 
 
 def _exact_cover(names, sets, target):
-    best, best_hit = [], -1
-    for size in range(len(names) + 1):
+    # Only the attainable universe can ever be covered; irrelevant sets
+    # cannot belong to a minimum-cardinality maximum cover.
+    relevant = {name: sets[name] & target for name in names}
+    names = [name for name in names if relevant[name]]
+    target = set().union(*(relevant[name] for name in names))
+    for size in range(len(names)):
         for combo in itertools.combinations(names, size):
             covered = set()
             for name in combo:
-                covered |= sets[name]
-            hit = len(covered & target)
-            if hit == len(target):
+                covered |= relevant[name]
+            if covered == target:
                 return list(combo)
-            if hit > best_hit:
-                best, best_hit = list(combo), hit
-    return best
+    return names
 
 
 def _greedy_cover(names, sets, target):
