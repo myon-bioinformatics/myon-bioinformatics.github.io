@@ -4,14 +4,21 @@ note value, as note marks ♬ ♪ ♩ 🎵 🎶). The song model is Python, run 
 order, SciSeqInfSuites' note_plan gives the tokens their pitch and time, Ironmate's music_xml keeps the song as MusicXML.
 Playback and timeline are PySaiyanWeBoo's; 🎛 the voices (〰️ … 🎸 🥁 💿) are the ones MAKIMONO's Tone build registers (its
 receipt's ``voices``); the recorded ones are OSS recordings MAKIMONO adopts (the © beside the keypad credits their
-sources; each licence ships beside its folder)."""
+sources; each licence ships beside its folder). ⌨️ The PC keyboard plays the song key's scale on the number row
+(``number_row``, from SSIS's note_plan), as YouTube's 0–9 jump along a video."""
 import argparse
+import importlib.util
 import json
 from html import escape
 from pathlib import Path
 
 PLAYER = "tools/listen/audition.mjs"   # 🎵 the player beside the card's folder: its ../vendor/ is the screen's tools/vendor/
 OCTAVE = "C D♭ D E♭ E F G♭ G A♭ A B♭ B".split()   # 🎹 one octave with its ♭ keys: the keypad and the song's key
+KEYS = (("長調（五度圏の順）", "C G D A E B G♭ D♭ A♭ E♭ B♭ F"), ("短調（平行調）", "Am Em Bm F♯m C♯m G♯m E♭m B♭m Fm Cm Gm Dm"))   # ⭕ the song's keys
+# ⌨️ The PC keyboard (⌨️ PC鍵盤, on from the start): the number row is the song key's scale, 1 its own note. Only ⇧ Shift is added,
+# because Ctrl / ⌘ / Alt with a digit switch the browser's tabs (Alt on Linux) and Alt with an arrow goes back or forward.
+PC_KEYS = (("1〜7", "🎵 度数（1＝キーの音）"), ("8 9", "⤴️ 1・2 の1オクターブ上"), ("0", "⏸ 休符 null"),
+           ("⇧ Shift + 1〜9", "♭ 半音下げ"), ("⇧ Shift + ← →", "⭕ キーを五度圏の隣へ"), ("⇧ Shift + ↑ ↓", "🎚 オクターブ"))
 # 🎚 The tracks the editor starts with: (name, its voice in MAKIMONO's build, 🎹 chords, 🔁 loops, its text). One more row is one more track.
 TRACKS = (("🎤 メロディ", "piano", False, False, "C4 E4 G4 C5"), ("🎹 コード", "guitar", True, False, "Aメロ = I V vi IV\nサビ = IV V I I"),
           ("🥁 リズム", "drums", False, True, "C2♩ F♯2♩ D2♩ F♯2♩"), ("💿 効果音", "scratch", False, False, ""))
@@ -20,8 +27,7 @@ EDITOR_HTML = """<section id="composition" class="ui-panel" data-music-editor da
   <h2>Tone.js で作曲する</h2>
   <div class="ui-studio-row">
     <label>キー <select class="ui-input" id="song-key" data-ui-draft="portfolio-song-key">""" + "".join(   # ⭕ the circle of fifths: each key beside its neighbours, the relative minors after
-        f'<optgroup label="{label}">' + "".join(f"<option>{name}</option>" for name in names.split()) + "</optgroup>" for label, names in (
-            ("長調（五度圏の順）", "C G D A E B G♭ D♭ A♭ E♭ B♭ F"), ("短調（平行調）", "Am Em Bm F♯m C♯m G♯m E♭m B♭m Fm Cm Gm Dm"))) + """</select></label>
+        f'<optgroup label="{label}">' + "".join(f"<option>{name}</option>" for name in names.split()) + "</optgroup>" for label, names in KEYS) + """</select></label>
     <label><abbr title="beats per minute（1分あたりの拍数）">BPM</abbr> <input class="ui-input" type="number" id="song-bpm" list="song-bpm-presets" inputmode="numeric" autocomplete="off" data-ui-draft="portfolio-song-bpm" value="120" placeholder="例：120" min="30" max="300" required></label>
     <datalist id="song-bpm-presets"><option value="60"><option value="80"><option value="100"><option value="120"><option value="140"><option value="160"></datalist>
     <label>曲順 <input class="ui-input" id="song-order" list="song-order-presets" autocomplete="off" autocapitalize="off" data-ui-draft="portfolio-song-order" value="Aメロ サビ サビ" placeholder="例：Aメロ サビ サビ"></label>
@@ -49,8 +55,8 @@ EDITOR_HTML = """<section id="composition" class="ui-panel" data-music-editor da
         f'<option value="{mark}" data-value="{value}"{" selected" if value == 8 else ""}>{mark} {name}</option>' for mark, value, name in (
             ("🎶", 1, "全音符"), ("🎵", 2, "二分音符"), ("♩", 4, "四分音符"), ("♪", 8, "八分音符"), ("♬", 16, "十六分音符"))) + """</select></label>
     <label title="押した音をトラックに足す"><input type="checkbox" switch id="song-key-stamp" checked> ✍️ 入力</label>
-    <label title="PCキーボード（既定 A〜J・Z/X）で鍵盤を弾く"><input type="checkbox" switch id="song-pc-keys"> ⌨️ PC鍵盤</label>
-    <small class="ui-muted"><kbd>A</kbd>〜<kbd>J</kbd>・<kbd>Z</kbd>/<kbd>X</kbd></small>
+    <label title="PCキーボードの数字キーで、キーの音階を弾く（1＝キーの音）"><input type="checkbox" switch id="song-pc-keys" checked> ⌨️ PC鍵盤</label>
+    <small class="ui-muted" id="song-pc-hint"><kbd>1</kbd>〜<kbd>9</kbd> 🎵 <kbd>0</kbd> ⏸ <kbd>⇧</kbd> ♭⭕🎚</small>
     <button class="ui-button" type="button" id="song-pc-bind" aria-pressed="false" title="任意のPCキーを鍵盤に割り当てる">🎛 キー割当</button>
     <button class="ui-button" type="button" popovertarget="song-syntax-help" title="トラック記法の説明を開く">❓ 記法</button>
     <a href="https://github.com/myon-bioinformatics/MAKIMONO/blob/main/docs/browser-modules.md" title="🎼 録音: nbrosowsky/tonejs-instruments（CC BY 3.0）・sonic-pi-net/sonic-pi（CC0）・karolpiczak/ESC-50 の ESC-10（CC BY 3.0）">©</a>
@@ -59,6 +65,8 @@ EDITOR_HTML = """<section id="composition" class="ui-panel" data-music-editor da
     <h3>✍️ トラック記法</h3>
     <p>音名（<code translate="no">C4 E4 G4</code>）・度数（<code translate="no">I V vi IV</code>）・休符（<code translate="no">null</code>）を空白区切りで書きます。</p>
     <p>長さは音符（🎶 全〜♬ 16分）、繰り返しは <code translate="no">(C4 E4)*2</code>、パート分けは <code translate="no">サビ = ...</code> です。</p>
+    <h3>⌨️ PC鍵盤</h3>
+    <dl id="song-pc-keys-help">""" + "".join(f"<dt><kbd>{escape(keys)}</kbd></dt><dd>{escape(action)}</dd>" for keys, action in PC_KEYS) + """</dl>
   </div>
   <div id="song-audio" class="ui-studio-row" hidden>
     <button class="ui-button" id="song-play" disabled>▶ 再生</button>
@@ -121,11 +129,23 @@ def python_sources(root: Path) -> dict[str, str]:
                for name in ("queryu.py", "ssislib/signal.py", "ironlib/music_xml.py", "ironlib/xml_structure.py")}}
 
 
+def number_row(root: Path = Path(__file__).resolve().parents[1]) -> dict[str, list[list[int]]]:
+    """⌨️ The number row as each song key's scale: ``{key: [naturals, flats]}``, each the semitones of 1…9 above the C of the
+    chosen octave (1 is the key's own note, 8 and 9 are 1 and 2 an octave up; flats a semitone lower). SSIS's note_plan reads
+    the degrees (I…VII, ♭ before one), so the keyboard and a typed degree agree; the page only adds the chosen octave."""
+    spec = importlib.util.spec_from_file_location("portfolio_ssis_signal", root / "vendor/ssislib/signal.py")
+    ssis = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(ssis)
+    degrees = ("I", "II", "III", "IV", "V", "VI", "VII")
+    return {key: [[ssis.note_plan(flat + degrees[digit % 7], key=key)[0]["midi"] - 60 + 12 * (digit // 7) for digit in range(9)]
+                  for flat in ("", "♭")] for _, names in KEYS for key in names.split()}
+
+
 def audition_js(pyodide: str) -> str:
     """🎵 The audition player (an ES module the editor's page loads): it plays the notes the editor hands it and loads Tone on
     the first play gesture. 🐍 The song model is Python in a Pyodide room (``pyodide``: its runtime folder), booted when the
     editor is first touched. Written here, in Python, as the site's other scripts are (no .mjs in the repository)."""
-    return r"""import {setCurrentItem} from "../vendor/pswb/js/current-item.js";
+    return (r"""import {setCurrentItem} from "../vendor/pswb/js/current-item.js";
 import "../vendor/pswb/js/records.js";
 import {pythonRoom} from "../vendor/pswb/js/async-task.js";
 import {createAudioPlayer} from "../vendor/pswb/js/studio-audio.js";
@@ -677,10 +697,8 @@ if (editor) {
   };
   let stamped = editor.querySelector("[data-track-text]");
   editor.addEventListener("focusin", ({target}) => { if (target.matches("[data-track-text]")) stamped = target; });
-  $("song-keys").addEventListener("click", ({target}) => {
-    const key = target.closest("button");
-    if (!key) return;
-    const octave = Number($("song-octave").value);
+  // 🎹 A key (button) sounds and is stamped in the chosen octave, or in the one the number row worked out (8 and 9 go above it).
+  const press = (key, octave = Number($("song-octave").value)) => {
     const box = stamped?.closest("[data-song-track]");
     const transpose = Number(box?.querySelector("[data-track-transpose]")?.value) || 0;
     const voice = box?.querySelector("[data-track-voice]")?.value || "triangle";
@@ -694,10 +712,37 @@ if (editor) {
     else if (tokens.at(-1) !== "=") tokens.pop();            // a part keeps its "name ="
     stamped.value = [...lines, tokens.join(" ")].join("\n");
     stamped.dispatchEvent(new Event("input", {bubbles: true}));   // the draft keeps it, as a typed change
+  };
+  $("song-keys").addEventListener("click", ({target}) => {
+    const key = target.closest("button");
+    if (key) press(key);
   });
-  const DEFAULT_KEY_MAP = {KeyA: "C", KeyW: "D♭", KeyS: "D", KeyE: "E♭", KeyD: "E", KeyF: "F", KeyT: "G♭", KeyG: "G", KeyY: "A♭", KeyH: "A", KeyU: "B♭", KeyJ: "B"};
+  // ⌨️ The number row is the song key's scale (Python's number_row: SSIS reads the degrees): 1–7 its degrees, 1 the key's own
+  // note, 8 9 the first two an octave up, 0 a rest; ⇧ makes a degree ♭. ⇧ ← → moves the key round the circle of fifths, ⇧ ↑ ↓
+  // the octave. Ctrl / ⌘ / Alt are left to the browser (tabs, back and forward), so nothing here takes them.
+  const NUMBER_ROW = """ + json.dumps(number_row(), ensure_ascii=False) + r""";
+  const PITCHES = Object.keys(SEMITONES);
+  const degreeOf = (code, flat) => {
+    const digit = /^(?:Digit|Numpad)([0-9])$/.exec(code)?.[1];
+    if (!digit) return undefined;
+    if (digit === "0") return {token: "null"};
+    const above = NUMBER_ROW[$("song-key").value]?.[flat ? 1 : 0][digit - 1];
+    if (above === undefined) return undefined;
+    const midi = (Number($("song-octave").value) + 1) * 12 + above;
+    return {note: PITCHES[midi % 12], octave: Math.floor(midi / 12) - 1, label: (flat ? "♭" : "") + digit};
+  };
+  const step = (select, by, wrap) => {      // the next option (⭕ within the key's own group); a change the draft keeps
+    const options = [...(wrap ? select.selectedOptions[0].parentElement : select).querySelectorAll("option")];
+    const next = wrap ? (options.indexOf(select.selectedOptions[0]) + by + options.length) % options.length
+      : Math.max(0, Math.min(options.length - 1, select.selectedIndex + by));
+    if (options[next] === select.selectedOptions[0]) return false;
+    select.value = options[next].value;
+    for (const type of ["input", "change"]) select.dispatchEvent(new Event(type, {bubbles: true}));
+    return true;
+  };
+  const held = new Map();
   const KEY_MAP_STORAGE = "portfolio-song-pc-keys";
-  let keyMap = {...DEFAULT_KEY_MAP};
+  let keyMap = {};
   try {
     const saved = JSON.parse(localStorage.getItem(KEY_MAP_STORAGE) || "null");
     if (saved && typeof saved === "object" && !Array.isArray(saved)) keyMap = saved;
@@ -735,26 +780,36 @@ if (editor) {
     if (!$("song-pc-keys")?.checked) return;
     const tag = event.target?.tagName;
     if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || event.target?.isContentEditable) return;
-    const mapped = keyMap[event.code];
-    if (!mapped && (event.code === "KeyZ" || event.code === "KeyX")) {
-      const oct = $("song-octave");
-      if (!oct) return;
-      const next = Math.max(1, Math.min(6, Number(oct.value) + (event.code === "KeyX" ? 1 : -1)));
-      if (String(next) !== oct.value) {
-        oct.value = String(next);
-        oct.dispatchEvent(new Event("input", {bubbles: true}));
-      }
+    const mapped = keyMap[event.code];          // 🎛 a key bound by hand comes first
+    if (mapped) {
+      const btn = $("song-keys")?.querySelector(`[data-note="${mapped}"]`);
+      if (!btn) return;
+      event.preventDefault();
+      btn.classList.add("is-active");
+      held.set(event.code, btn);
+      btn.click();
       return;
     }
-    if (!mapped) return;
-    const btn = $("song-keys")?.querySelector(`[data-note="${mapped}"]`);
+    const arrow = event.shiftKey && {ArrowLeft: [$("song-key"), -1, true], ArrowRight: [$("song-key"), 1, true],
+      ArrowDown: [$("song-octave"), -1, false], ArrowUp: [$("song-octave"), 1, false]}[event.code];
+    if (arrow) {
+      event.preventDefault();
+      if (step(...arrow)) $("song-status").textContent = arrow[2] ? `⭕ キー ${$("song-key").value}` : `🎚 オクターブ ${$("song-octave").value}`;
+      return;
+    }
+    const degree = degreeOf(event.code, event.shiftKey);
+    if (!degree) return;
+    event.preventDefault();
+    const btn = $("song-keys")?.querySelector(degree.token ? `[data-token="${degree.token}"]` : `[data-note="${degree.note}"]`);
     if (!btn) return;
     btn.classList.add("is-active");
-    btn.click();
+    held.set(event.code, btn);
+    press(btn, degree.octave);
+    $("song-status").textContent = degree.token ? "⏸ 0 → null" : `🎵 ${degree.label} → ${degree.note}${degree.octave}`;
   });
   document.addEventListener("keyup", event => {
-    const note = keyMap[event.code];
-    if (note) $("song-keys")?.querySelector(`[data-note="${note}"]`)?.classList.remove("is-active");
+    held.get(event.code)?.classList.remove("is-active");
+    held.delete(event.code);
   });
   if ($("song-transpose-apply")) $("song-transpose-apply").onclick = async () => {
     const box = stamped?.closest("[data-song-track]"), field = box?.querySelector("[data-track-transpose]");
@@ -821,7 +876,7 @@ if (editor) {
     } catch (error) { if (mine === turn) report(say(error, "開けません: ")); }
   };
 }
-""".replace("PYODIDE", json.dumps(pyodide))
+""").replace("PYODIDE", json.dumps(pyodide))
 
 def attach_music_view(panels):
     """Mount the composer in the music view (``tools/#listen``); False when that view is not staged or the composer is already
