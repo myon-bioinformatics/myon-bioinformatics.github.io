@@ -89,7 +89,7 @@ CSS = """
 # Shared styles remain with their drawing providers; this is only page layout.
 PAGED_CSS = """
 @page{size:A4;margin:14mm}
-html{font-family:system-ui,sans-serif;line-height:1.5}
+html{font-family:Meiryo,メイリオ,sans-serif;line-height:1.5}
 body{margin:0;padding:1rem}
 .markdown-page{max-width:68rem;margin:auto;min-height:1px;min-width:0;overflow-wrap:anywhere}
 .markdown-page + .markdown-page{border-top:1px solid #9ca3af;margin-top:1.5rem;padding-top:1rem}

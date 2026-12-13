@@ -105,7 +105,9 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
                for path, _ in _front()._rich_markdown().preset_entries()}
     assert len(presets) >= 2 and presets['docs/rich-markdown.md'] == source
     assert 'id="rich-markdown-preset"' in panel
-    assert 'break-before:page' in config.pop('paged_css')
+    paged_css = config.pop('paged_css')
+    assert 'break-before:page' in paged_css
+    assert 'font-family:Meiryo,メイリオ,sans-serif' in paged_css
     fragments = config.pop('preset_fragments')
     assert set(fragments) == set(presets) - {'docs/rich-markdown.md'}
     assert config == {'pyodide': CHAT.RUNTIME['pyodide'], 'sources': 'rich-markdown/python.json',
