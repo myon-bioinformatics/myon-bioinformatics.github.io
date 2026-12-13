@@ -471,9 +471,14 @@ def _fence_renderers(md, *, ascii_artist, dragowing, blocks=False):
     from pswlib import render_market as market
 
     codec = SimpleNamespace(loads=lambda body, **options: _toon_codec().loads(body, **options))
-    return market.fence_renderers(
-        markdown=md, toon=codec, ascii_artist=ascii_artist, dragowing=dragowing, blocks=blocks,
-    )
+    composed = {}
+
+    def ffss(value):   # 🪄 FFSS computes, the chart and table go back through these same renderers
+        return md.markdown_to_html(ffss_markdown(value), fence_renderers=composed)
+    composed.update(market.fence_renderers(
+        markdown=md, toon=codec, ascii_artist=ascii_artist, dragowing=dragowing, blocks=blocks, kinds={"ffss": ffss},
+    ))
+    return composed
 
 
 def preview(text, languages=(), paged=False):
@@ -771,6 +776,8 @@ def panel(ui):
             "vendor/tools/stdlib_min/plotly_min.py": figures.parent / "vendor/tools/stdlib_min/plotly_min.py",
             **{f"ironlib/{name}": ROOT / "vendor/ironlib" / name for name in (
                 "page_ooxml.py", "pptx_mapping.py", "slide_shell.json", "xlsx_ooxml.py", "xlsx_spec.py", "xml_structure.py")}}
+    # 🪄 FFSS's circuit engine, so an ffss fence typed in the room is computed there too.
+    room.update({f"fluidlib/{name}": ROOT / "vendor/fluidlib" / name for name in ("fixedq.py", "fluids.py", "moniac_engine.py")})
     # Exactly the official source subset selected by MAKIMONO, plus its license.
     room.update({f"toon_format/{name}": ROOT / "vendor/toon_format" / name
                  for name in ("__init__.py", "_api.py", "_decoder.py", "_encoder.py",
@@ -787,55 +794,27 @@ def panel(ui):
                              | {"rich_markdown_drawn.json": json.dumps(drawn, ensure_ascii=False)}, ensure_ascii=False)}
 
 
-# 🪄 4次元ポケットシミュレーション: the notes' ```toon ffss blocks, computed by FFSS's circuit engine (vendor/fluidlib, pinned in
-# vendor.lock.json) at build time and drawn as Markdown＋TOON. A block is one circuit and its cases; a case sets each link's opening.
-FFSS_FENCE = re.compile(r"^```toon ffss\n(.*?)^```[ \t]*$", re.M | re.S)
-FFSS_KEYS = {"unit", "observe", "node_labels", "circuit", "cases"}
-CIRCUIT_KEYS = {"dt", "t_end", "tanks", "links"}
+# 🪄 4次元ポケットシミュレーション: a ```toon fence named ``ffss`` is one FFSS circuit and its cases. FFSS computes it
+# (``moniac_engine.simulate_cases``, vendor/fluidlib, pinned in vendor.lock.json), DRAgoWing draws it, and RenderMarket routes
+# the name beside the other figures (``kinds=``): the same chart in the preview, the 💾 HTML and the 🪄 view.
+TOON_FENCE = re.compile(r"^```toon\n(.*?)^```[ \t]*$", re.M | re.S)
 
 
-def ffss_circuits(text):
-    """The ```toon ffss blocks of a note as ``{unit, observe, label, cases: [(label, spec)]}``; a block that is not one circuit
-    with its cases (a key too many or missing, an unknown tank, a case without an opening for each link) is refused."""
-    circuits = []
-    for body in FFSS_FENCE.findall(text):
-        block = _toon_codec().loads(body, strict=True)
-        if not isinstance(block, dict) or set(block) != FFSS_KEYS:
-            raise ValueError(f"🪄 a ffss block has exactly {sorted(FFSS_KEYS)}: {sorted(block) if isinstance(block, dict) else block!r}")
-        circuit, labels, cases = block["circuit"], block["node_labels"], block["cases"]
-        if not isinstance(circuit, dict) or set(circuit) != CIRCUIT_KEYS:
-            raise ValueError(f"🪄 a circuit has exactly {sorted(CIRCUIT_KEYS)}")
-        tanks = [tank["name"] for tank in circuit["tanks"]]
-        if len(set(tanks)) != len(tanks) or block["observe"] not in tanks:
-            raise ValueError(f"🪄 observe one of the tanks {tanks}: {block['observe']!r}")
-        if not isinstance(labels, dict) or not set(labels) <= set(tanks):
-            raise ValueError(f"🪄 node_labels name tanks only: {sorted(labels)}")
-        names = [case.get("label") if isinstance(case, dict) else None for case in cases or ()]
-        if not names or None in names or len(set(names)) != len(names):
-            raise ValueError(f"🪄 each case has its own label: {names}")
-        runs = []
-        for case in cases:
-            openings = case.get("openings")
-            if (set(case) != {"label", "openings"} or not isinstance(openings, list) or len(openings) != len(circuit["links"])
-                    or not all(isinstance(value, (int, float)) and not isinstance(value, bool) and 0 <= value <= 1
-                               for value in openings)):
-                raise ValueError(f"🪄 {case.get('label')}: one opening in 0..1 for each of the {len(circuit['links'])} links")
-            links = [{**link, "opening": value} for link, value in zip(circuit["links"], openings)]
-            runs.append((case["label"], {**circuit, "links": links}))
-        circuits.append({"unit": block["unit"], "observe": block["observe"],
-                         "label": labels.get(block["observe"], block["observe"]),
-                         "start": next(tank["volume"] / tank["area"] for tank in circuit["tanks"] if tank["name"] == block["observe"]),
-                         "cases": runs})
-    return circuits
+def ffss_blocks(text):
+    """The values of a document's ``ffss:`` fences, in order; one that does not decode is refused (FFSS checks the rest)."""
+    return [_toon_codec().loads(body, strict=True)["ffss"] for body in TOON_FENCE.findall(text) if body.startswith("ffss:")]
 
 
 @functools.cache
 def _ffss_engine():
-    """FFSS's ``moniac_engine`` from vendor/fluidlib (its own ``fluidlib.*`` imports resolve there, not to a checkout)."""
+    """FFSS's ``moniac_engine`` from vendor/fluidlib, or the room's fluidlib beside this file (its own ``fluidlib.*`` imports
+    resolve there, not to a checkout)."""
     import importlib
     import types
 
     folder = ROOT / "vendor/fluidlib"
+    if not folder.is_dir():
+        folder = Path(__file__).resolve().with_name("fluidlib")
     package = sys.modules.get("fluidlib")
     if package is None:
         package = sys.modules["fluidlib"] = types.ModuleType("fluidlib")
@@ -845,25 +824,26 @@ def _ffss_engine():
     return importlib.import_module("fluidlib.moniac_engine")
 
 
+def ffss_markdown(value):
+    """🪄 One ``ffss`` value as Markdown＋TOON: its cases over time as one chart, and the observed amount at the end beside
+    the engine's conservation error (FFSS counts in integers, so a correct run shows 0)."""
+    run = _ffss_engine().simulate_cases(value)
+    chart = {"title": f"{run['label']}の量", "x_title": "モデル時刻", "y_title": run["unit"],
+             "series": [{"name": case["label"], "x": case["t"], "y": [round(y, 3) for y in case["y"]]} for case in run["cases"]]}
+    rows = "\n".join(f"| {case['label']} | {case['y'][-1]:.3f} | {case['conservation_error_q']} |" for case in run["cases"])
+    return ("```toon\n" + _toon_codec().dumps({"multi-series": chart}) + "\n```\n\n"
+            + f"| 条件 | 終時刻の{run['label']} | 総量の誤差（整数単位） |\n| --- | ---: | ---: |\n" + rows + "\n")
+
+
 def pocket_markdown(notes):
-    """🪄 The panel's Markdown: for each ``(title, path, text)`` note with ffss blocks, its cases over time as one chart and the
-    observed amount at the end beside the engine's conservation error (FFSS counts in integers, so a correct run shows 0)."""
-    engine = _ffss_engine()
+    """🪄 The panel's Markdown: each ``(title, path, text)`` note's ``ffss`` fences, as they are written; the ``ffss`` kind
+    draws them like everywhere else."""
     parts = ["# 🪄 4次元ポケットシミュレーション",
-             "解説ノートにある FFSS の原稿（toon ffss のコードブロック）を FluidFullSpeedSimulation の回路として計算し、条件ごとに並べます。"
+             "解説ノートにある FFSS の原稿（`ffss:` の TOON）を FluidFullSpeedSimulation の回路として計算し、条件ごとに並べます。"
              "槽と弁の同じ部品で、体の中の流れと物理の現象を読みます。原稿を足すと、ここに図が増えます。"]
     for title, path, text in notes:
-        for circuit in ffss_circuits(text):
-            series, rows = [], []
-            for label, spec in circuit["cases"]:
-                result = engine.simulate(spec)
-                points = [(0, circuit["start"])] + [(row["t"], row["h:" + circuit["observe"]]) for row in result["series"]]
-                series.append({"name": label, "x": [t for t, _ in points], "y": [round(value, 3) for _, value in points]})
-                rows.append(f"| {label} | {points[-1][1]:.3f} | {result['conservation_error_q']} |")
-            chart = {"title": f"{circuit['label']}の量", "x_title": "モデル時刻", "y_title": circuit["unit"], "series": series}
-            parts += [f"## {title}", f"原稿：`{path}`",
-                      "```toon\n" + _toon_codec().dumps({"multi-series": chart}) + "\n```",
-                      f"| 条件 | 終時刻の{circuit['label']} | 総量の誤差（整数単位） |\n| --- | ---: | ---: |\n" + "\n".join(rows)]
+        for value in ffss_blocks(text):
+            parts += [f"## {title}", f"原稿：`{path}`", "```toon\n" + _toon_codec().dumps({"ffss": value}) + "\n```"]
     return "\n\n".join(parts) + "\n"
 
 
