@@ -2,6 +2,8 @@
 
 どれも「効果の名前で頼む」ための型です。名前を決めておけば、指示は短くなり、何が起きるかも読み取れます。同じ発想の例は [会話シーンの演出名ノート](https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/main/docs/chat-scene-staging.md) にもあります（「話していない人を半分の明るさにする」を名前で頼む）。
 
+運用の型を12個に分けて図と早見表にしたものは [エージェント運用パターン12（早見表）](https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/main/docs/agent-pattern-sheet.md) にあります。
+
 ## 名前 → 起きること
 
 **prompt chain**

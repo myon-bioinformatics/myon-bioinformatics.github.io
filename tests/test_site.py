@@ -123,7 +123,8 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
                  'shiki.LICENSE.txt', 'temml.LICENSE.txt', 'shiki.build.json', 'temml.build.json'):
         assert (SITE / 'tools/rich-markdown' / name).is_file() == summoned, name
     room = json.loads((SITE / 'tools/rich-markdown/python.json').read_text(encoding='utf-8'))      # 🐍 the room: this tool's module and its owners' files
-    assert sorted(room) == ['ascii_artist.py', 'dragowing.py', 'ironlib/page_ooxml.py', 'ironlib/pptx_mapping.py', 'ironlib/slide_shell.json',
+    assert sorted(room) == ['ascii_artist.py', 'dragowing.py', 'fluidlib/fixedq.py', 'fluidlib/fluids.py', 'fluidlib/moniac_engine.py',
+                            'ironlib/page_ooxml.py', 'ironlib/pptx_mapping.py', 'ironlib/slide_shell.json',
                             'ironlib/xlsx_ooxml.py', 'ironlib/xlsx_spec.py', 'ironlib/xml_structure.py', 'makimono_pyodide.py', 'markdown.py',
                             'pswlib/html.py', 'pswlib/mathml.py', 'pswlib/render_market.py', 'rich_markdown.py', 'rich_markdown_drawn.json',
                             'toon_format/LICENSE', 'toon_format/__init__.py', 'toon_format/_api.py',
@@ -446,8 +447,8 @@ def test_rich_markdown_presets_match_the_build_in_the_isolated_room(tmp_path):
         assert 'class="ui-params"' not in shown, path                          # 🧮 conditions are Markdown tables, not sliders
         for language in ('pswb-blocks', 'ascii-figure', 'dragowing-figure', 'mathml'):
             assert f'language-{language}' not in shown, (path, language)
-        # The FFSS input is presented as source (🪄 computes it); the diagram and curve use the existing renderers.
-        assert shown.count('class="language-toon"') == len(rich.FFSS_FENCE.findall(source)), path
+        # Every TOON fence draws, the FFSS circuits included (FFSS computes, DRAgoWing draws).
+        assert 'class="language-toon"' not in shown, path
         expected.append((path, source, shown))
     assert config['preset_fragments'] == {path: shown for path, _, shown in expected if path != rich.SOURCE}
     import pysaiyanweboo as ui
@@ -1804,13 +1805,15 @@ def test_front_page_offers_the_shared_colour_themes_and_embeds_no_unsafe_json():
 
 
 
-# ── 📝 the front page's manuscript (docs/intro.md): projects.json is written from it ─────────────────────────────────
-def test_projects_json_is_written_from_the_manuscript():
+# ── 📝 the front page's manuscript (docs/intro.md): profile.json / projects.json are written from it ───────────────────
+def test_public_json_is_written_from_the_manuscript():
     front = _front()
-    assert front.public_json(ROOT) == {'projects.json': (ROOT / 'projects.json').read_text(encoding='utf-8')}, \
-        'projects.json differs from docs/intro.md: run scripts/project_pages.py --refresh-lock'
+    assert front.public_json(ROOT) == {name: (ROOT / name).read_text(encoding='utf-8')
+                                       for name in ('profile.json', 'projects.json')}, \
+        'profile.json / projects.json differ from docs/intro.md: run scripts/project_pages.py --refresh-lock'
     intro = front.intro_section_html(ROOT)
     assert '📦 Projects' not in intro and 'projects[' not in intro                      # 👋 the intro shows only its own section
+    assert '🧑‍💻 Profile' not in intro and 'currentFocus[' not in intro
 
 
 def _manuscript_variant(name: str) -> tuple[str, list | None]:
@@ -1818,7 +1821,12 @@ def _manuscript_variant(name: str) -> tuple[str, list | None]:
     import random
     codec = _front()._rich_markdown()._toon_codec()
     data = lambda rows: f"## 📦 Projects\n\n```toon\n{codec.dumps({'projects': rows})}\n```\n"
-    hello = "## 👋 Hello\n\nIntro prose.\n\n"
+    profile = {'name': 'myon-bioinformatics', 'headline': 'h', 'about': 'a', 'motto': 'm',
+               'links': {'github': 'https://github.com/myon-bioinformatics'},
+               'skills': [{'category': 'Languages', 'items': [{'name': 'Python', 'level': 90}]}],
+               'career': [{'year': '2020', 'title': 't', 'desc': 'd'}], 'currentFocus': ['focus']}
+    person = f"## 🧑‍💻 Profile\n\n```toon\n{codec.dumps({'profile': profile})}\n```\n"
+    hello = "## 👋 Hello\n\nIntro prose.\n\n" + person
     if name.startswith('random-text-seed-'):                                            # 🎲 text with TOON's own delimiters in it
         pick = random.Random(int(name.rsplit('-', 1)[1]))
         pool = 'abcXYZ019 :,-"\'[]{}#|\\\t\n日本語　🧬'
@@ -1838,7 +1846,8 @@ def _manuscript_variant(name: str) -> tuple[str, list | None]:
     one = data([{'name': 'Aoi'}])
     return {
         'heading-inside-a-fence': (hello + "```text\n## 📦 Projects is text here\n```\n\n" + one, [{'name': 'Aoi'}]),
-        'intro-only': (hello, None),
+        'intro-only': ("## 👋 Hello\n\nIntro prose.\n\n", None),
+        'no-profile': ("## 👋 Hello\n\nIntro prose.\n\n" + one, None),
         'two-toon-blocks': (hello + one + "\n```toon\nother: 1\n```\n", None),
         'projects-written-twice': (hello + one + "\n" + one, None),
         'invalid-toon': (hello + "## 📦 Projects\n\n```toon\nprojects[2]:\n  - name: a\n```\n", None),
@@ -1848,7 +1857,7 @@ def _manuscript_variant(name: str) -> tuple[str, list | None]:
 
 MANUSCRIPT_VARIANTS = ('bare-names', 'no-curation', 'japanese-and-delimiters', 'many-topics', 'long-description',
                        'heading-inside-a-fence', *(f'random-text-seed-{n}' for n in range(8)),
-                       'intro-only', 'two-toon-blocks', 'projects-written-twice', 'invalid-toon', 'topic-not-text')
+                       'intro-only', 'no-profile', 'two-toon-blocks', 'projects-written-twice', 'invalid-toon', 'topic-not-text')
 
 
 @pytest.mark.parametrize('variant', MANUSCRIPT_VARIANTS)
@@ -1917,8 +1926,10 @@ def test_tools_shelf_variants_place_the_cards_as_written_or_are_refused(variant,
     tools, words = _shelf_variant(variant)
     codec = front._rich_markdown()._toon_codec()
     (tmp_path / 'docs').mkdir()
+    profile = front.manuscript(ROOT)['profile']          # 🧑‍💻 every manuscript carries its Profile table
     (tmp_path / 'docs/intro.md').write_text(
-        f"## 👋 Hello\n\nIntro prose.\n\n## 🧰 Tools\n\n```toon\n{codec.dumps({'projects': [], 'tools': tools, 'words': words})}\n```\n",
+        f"## 👋 Hello\n\nIntro prose.\n\n## 🧑‍💻 Profile\n\n```toon\n{codec.dumps({'profile': profile})}\n```\n\n"
+        f"## 🧰 Tools\n\n```toon\n{codec.dumps({'projects': [], 'tools': tools, 'words': words})}\n```\n",
         encoding='utf-8')
     if variant in SHELF_REFUSED:
         with pytest.raises(ValueError):
@@ -1939,8 +1950,8 @@ def test_tools_shelf_variants_place_the_cards_as_written_or_are_refused(variant,
 
 
 # ═══ 🧭 canonical data (docs/ssot.md) ═══════════════════════════════════════════════════════════════════════
-# One owner per fact: api/repos.json (repository facts), projects.json (curation), services.json (endpoints),
-# profile.json (person). These are the relationships between them.
+# One owner per fact: api/repos.json (repository facts), docs/intro.md (person and curation, published as
+# profile.json / projects.json), services.json (endpoints). These are the relationships between them.
 
 SERVICE_KINDS = {'external-profile', 'static-data', 'pages', 'mcp-stub'}
 
@@ -3543,10 +3554,10 @@ def test_documents_of_the_site_manifest_become_sections_of_the_front_page(tmp_pa
         path = tmp_path / name
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes((ROOT / name).read_bytes())
-    profile_path = tmp_path / "profile.json"
-    profile = json.loads(profile_path.read_text(encoding="utf-8"))
-    profile["headline"] = 'Updated & "quoted" profile'
-    profile_path.write_text(json.dumps(profile), encoding="utf-8")
+    intro_path = tmp_path / "docs/intro.md"          # 📝 the headline is manuscript text now, not profile.json
+    headline = json.loads((ROOT / "profile.json").read_text(encoding="utf-8"))["headline"]
+    intro_path.write_text(intro_path.read_text(encoding="utf-8").replace(headline, 'Updated & \\"quoted\\" profile'),
+                          encoding="utf-8")          # 📝 the headline sits in a quoted TOON string, so its quotes are escaped
     reordered = front.document(tmp_path)
     assert '<meta name="description" content="Updated &amp; &quot;quoted&quot; profile">' in reordered
     ids = [node.attrib['id'] for node in layout]
@@ -4409,9 +4420,9 @@ def test_rich_markdown_text_formats_reuse_markdown_provider(monkeypatch):
         rich.opened_text("a.html", "x" * (2 ** 21 + 1))
 
 
-# 🪄 The pocket: each note's ```toon ffss circuit, computed by FFSS's engine; written cases shade from as written to refused.
-FFSS_RELAXATION = """```toon ffss
-unit: 量
+# 🪄 The pocket: each note's ```toon ffss: circuit, computed by FFSS's engine (simulate_cases); written cases shade from as
+# written to refused. The same ffss kind draws in the preview, the 💾 HTML and the 🪄 view.
+FFSS_RELAXATION = """unit: 量
 observe: {observe}
 node_labels:
   body: 体
@@ -4425,32 +4436,42 @@ circuit:
     valve,body,out,{tau},0
 cases[{count}]:
 {cases}
-```"""
+"""
 
 
-def _relaxation(*, observe='body', t_end=10, start=100, tau=2, openings=(1,), labels=None):
+def _ffss_fence(raw):
+    return '```toon\nffss:\n' + ''.join('  ' + line if line.strip() else line for line in raw.splitlines(True)) + '```'
+
+
+def _relaxation_raw(*, observe='body', t_end=10, start=100, tau=2, openings=(1,), labels=None):
     labels = labels or [f'case {index}' for index in range(len(openings))]
     cases = '\n'.join(f'  - label: {label}\n    openings[1]: {value}' for label, value in zip(labels, openings))
     return FFSS_RELAXATION.format(observe=observe, t_end=t_end, start=start, tau=tau, count=len(openings), cases=cases)
+
+
+def _relaxation(**options):
+    return _ffss_fence(_relaxation_raw(**options))
 
 
 def test_pocket_computes_each_note_as_its_hand_chart_and_its_exact_curve():
     import math
     rich = _front()._rich_markdown()
     notes = [(label, path, (ROOT / path).read_text(encoding='utf-8')) for path, label in rich.preset_entries()]
-    with_circuits = [(label, path) for label, path, text in notes if rich.ffss_circuits(text)]
-    assert [path for _, path in with_circuits] == ['docs/nephron-filtration.md', 'docs/first-order-relaxation.md']
+    with_circuits = [(label, path, text) for label, path, text in notes if rich.ffss_blocks(text)]
+    assert [path for _, path, _ in with_circuits] == ['docs/nephron-filtration.md', 'docs/first-order-relaxation.md']
     shown = rich.pocket_markdown(notes)
-    charts = [rich._toon_codec().loads(body)['multi-series']
-              for body in re.findall(r'^```toon\n(.*?)^```$', shown, re.M | re.S)]
-    assert len(charts) == 2 and all(f'## {label}' in shown for label, _ in with_circuits)
+    assert all(f'## {label}' in shown for label, _, _ in with_circuits) and shown.count('```toon\nffss:\n') == 2
+    drawn = [rich.ffss_markdown(value) for _, _, text in with_circuits for value in rich.ffss_blocks(text)]
+    charts = [rich._toon_codec().loads(re.search(r'^```toon\n(.*?)^```$', markdown, re.M | re.S)[1])['multi-series']
+              for markdown in drawn]
+    assert len(charts) == 2
     nephron = (ROOT / 'docs/nephron-filtration.md').read_text(encoding='utf-8')            # 💧 the engine redraws the note's own chart
     hand = rich._toon_codec().loads(re.search(r'^```toon\n("multi-series":.*?)^```$', nephron, re.M | re.S)[1])['multi-series']
     assert [(s['name'], s['x']) for s in charts[0]['series']] == [(s['name'], s['x']) for s in hand['series']]
     assert all(math.isclose(a, b, abs_tol=1e-3) for s, h in zip(charts[0]['series'], hand['series']) for a, b in zip(s['y'], h['y']))
     for series, opening in zip(charts[1]['series'], (1, 0.5, 0.25)):                      # 🔌 Q₀·e^(−t/RC), RC = 2 / opening
         assert all(math.isclose(y, round(100 * math.exp(-t * opening / 2), 3), abs_tol=1e-3) for t, y in zip(series['x'], series['y']))
-    assert shown.count('| 0 |') == 6                                                      # ⚖️ no case loses or gains any amount
+    assert ''.join(drawn).count('| 0 |') == 6                                             # ⚖️ no case loses or gains any amount
 
 
 @pytest.mark.parametrize('seed', range(6))
@@ -4462,15 +4483,13 @@ def test_pocket_random_circuits_follow_the_first_order_law(seed):
     value = lambda low, high: pick.randint(1, 9) * 10 ** -pick.randint(low, high)          # A×10^-N
     tau, start = value(-1, 0), value(-3, 0)
     openings = [value(1, 2) for _ in range(pick.randint(1, 4))]
-    (circuit,) = rich.ffss_circuits(_relaxation(tau=tau, start=start, openings=openings, t_end=pick.randint(1, 12)))
-    engine = rich._ffss_engine()
-    for (label, spec), opening in zip(circuit['cases'], openings):
-        result = engine.simulate(spec)
-        assert result['conservation_error_q'] == 0, label
-        for row in result['series']:
-            expected = start * math.exp(-row['t'] * opening / tau)
-            assert math.isclose(row['h:body'], expected, rel_tol=1e-9, abs_tol=1e-9 * start), (seed, label, row['t'])
-            assert math.isclose(row['h:body'] + row['h:out'], start, rel_tol=1e-12), (seed, label)
+    (block,) = rich.ffss_blocks(_relaxation(tau=tau, start=start, openings=openings, t_end=pick.randint(1, 12)))
+    run = rich._ffss_engine().simulate_cases(block)
+    for case, opening in zip(run['cases'], openings):
+        assert case['conservation_error_q'] == 0, case['label']
+        for t, y in zip(case['t'], case['y']):
+            expected = start * math.exp(-t * opening / tau)
+            assert math.isclose(y, expected, rel_tol=1e-9, abs_tol=1e-9 * start), (seed, case['label'], t)
 
 
 @pytest.mark.parametrize('name, text', [
@@ -4484,30 +4503,32 @@ def test_pocket_random_circuits_follow_the_first_order_law(seed):
 ])
 def test_pocket_circuits_are_read_as_written_or_refused(name, text):
     rich = _front()._rich_markdown()
-    base = _relaxation()
+    base = _relaxation_raw()
     broken = {
-        'unknown-observe': _relaxation(observe='blood'),
+        'unknown-observe': _relaxation_raw(observe='blood'),
         'key-too-many': base.replace('unit: 量\n', 'unit: 量\ncolor: red\n'),
         'key-missing': base.replace('unit: 量\n', ''),
         'circuit-key-too-many': base.replace('  dt: 1\n', '  dt: 1\n  speed: 2\n'),
         'label-for-no-tank': base.replace('  body: 体\n', '  body: 体\n  blood: 血液\n'),
-        'labels-twice': _relaxation(openings=(1, 0.5), labels=['same', 'same']),
+        'labels-twice': _relaxation_raw(openings=(1, 0.5), labels=['same', 'same']),
         'no-cases': base.replace('cases[1]:\n  - label: case 0\n    openings[1]: 1\n', 'cases[0]:\n'),
         'opening-missing': base.replace('openings[1]: 1', 'openings[0]:'),
-        'opening-above-one': _relaxation(openings=(1.5,)),
-        'opening-negative': _relaxation(openings=(-0.1,)),
-        'opening-is-yes': _relaxation(openings=('true',)),
+        'opening-above-one': _relaxation_raw(openings=(1.5,)),
+        'opening-negative': _relaxation_raw(openings=(-0.1,)),
+        'opening-is-yes': _relaxation_raw(openings=('true',)),
     }
     if text is None:
         assert broken[name] != base, name
-        with pytest.raises(ValueError, match='🪄'):
-            rich.ffss_circuits(broken[name])
+        (block,) = rich.ffss_blocks(_ffss_fence(broken[name]))
+        with pytest.raises(ValueError):
+            rich.ffss_markdown(block)
         return
-    (circuit,) = rich.ffss_circuits(text)
-    assert circuit['observe'] in {'body', 'out'} and circuit['start'] in {100, 0}
-    assert len(circuit['cases']) == text.count('- label:')
-    assert all(link['opening'] in (1, 0.5, 0.25, 0) for _, spec in circuit['cases'] for link in spec['links'])
+    (block,) = rich.ffss_blocks(text)
+    shown = rich.ffss_markdown(block)
+    assert shown.count('| 0 |') == text.count('- label:')
     assert '## 🧪' in rich.pocket_markdown([('🧪 試し', 'docs/test.md', text)])
+    html = rich.render_fragment(text, build_time={})                                       # 📝 the same kind in any document
+    assert 'class="dragowing-figure"' in html and '総量の誤差' in html and 'language-toon' not in html
 
 
 def test_the_pocket_panel_shows_each_case_on_the_site():

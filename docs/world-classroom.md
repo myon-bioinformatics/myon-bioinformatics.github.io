@@ -247,10 +247,11 @@ the metro beside them and the Seine, with a 🔥 in each block. The cities are t
 
 ### Parallel Tokyo's educational cases
 
-`scripts/world_tokyo.py` adds content to the existing Tokyo points; their latitude/longitude,
-station names, roads and projection stay in `world.py`. It uses the school's shared
+The Tokyo points, their talk, items and quizzes, the actors and the `education` profile are written
+once in the Markdown＋TOON manuscript `docs/world-cities.md` (the `## 🗼 Parallel Tokyo` and
+`## 🚨 治安レポート` sections); the projection stays in `world.py`. It uses the school's shared
 `education` contract (`world_education.py`) with `floors: ["tokyo"]`, the heading
-`治安レポート` and six rank labels. London, Paris and Osaka keep their existing game modules.
+`治安レポート` and six rank labels. London, Paris and Osaka keep their own games (`rpg:`, `rescue:`, `detective:`) in the same manuscript.
 A new educational city can supply another profile and content without copying the map,
 conversation controller, quiz handler or storage code.
 

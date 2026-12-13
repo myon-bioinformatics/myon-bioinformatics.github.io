@@ -352,7 +352,7 @@ def dialogue_graph(world):
         (scroll["label"], "発見対象", battle_target, scroll_text["battle"] + scroll_text["reuse"], EXPLORATION_SCROLL_SOURCE),
         ("竜の巻物", "攻撃対象", "敵", "戦闘中はドラゴンが敵1体を攻撃する。巻物は何度でも使える。", reusable + "#L2925"),
         ("昼ヶ丘", "産物", "サツマイモ", "昼ヶ丘でサツマイモが育つ。", source + "#L3322"),
-        ("ドラゴン", "好物", "サツマイモ", world.POTATO_RUMOR, source + "#L3302"),
+        ("ドラゴン", "好物", "サツマイモ", world.example_data("overworld")["rpg"]["npcs"]["meadow-npc-smith"]["topic"]["answer"], source + "#L3302"),
         ("ドラゴン", "現れる", "木の看板", "木の看板の陰にドラゴンがいるらしい。", source + "#L2580"),
         ("木の看板", "所在地", "リバースロンドン", "ロンドンには nogard と書かれた木の看板がある。", source + "#L3259"),
         ("癒しの水", "消す", "火", "癒しの水は正面の火を一つ消す。", source + "#L2540"),

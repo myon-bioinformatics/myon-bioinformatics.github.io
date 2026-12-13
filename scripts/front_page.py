@@ -1,8 +1,8 @@
 """The portfolio's front page (index.html), built in Python: no index.html, index.js, style.css or renderer.css in the repository.
 
 ``document()`` returns the one page that ``scripts/project_pages.py`` writes at build time. Everything a visitor reads is
-made here from ``profile.json``, ``api/repos.json`` and the page's manuscript ``docs/intro.md`` (``manuscript``: the intro, then
-the ``toon`` data of each later section, such as the Projects curation that ``projects.json`` publishes): the page shell, the 🧰 Tools cards
+made here from ``api/repos.json`` and the page's manuscript ``docs/intro.md`` (``manuscript``: the intro, then
+the ``toon`` data of each later section, such as the profile and the Projects curation that ``profile.json`` and ``projects.json`` publish): the page shell, the 🧰 Tools cards
 (``PORTAL``), and the profile and projects in each notation (cards, XML-like, JSON, Markdown). The colour themes are
 PySaiyanWeBoo's palettes, picked in the site chrome's ⚙️ 🎨, beside 🎛️ the display mode (the row the page declares: ``rows()``). The page script only switches between what Python built, filters projects and fills the AI
 highlight slots with what the public GitHub API returns in the browser.
@@ -443,8 +443,9 @@ def _sections(text: str) -> list[str]:
 
 def manuscript(root: Path | None = None) -> dict:
     """📝 The front page's manuscript (``docs/intro.md``): its first ``##`` section is the intro; each later ``##`` section is prose
-    and one ``toon`` block whose top-level keys are page data (``projects``: the curation of the Projects cards). Returns
-    ``{'intro': str, **data}``; a key written twice, a data section without exactly one TOON block, or invalid TOON is an error."""
+    and one ``toon`` block whose top-level keys are page data (``profile``: the Profile section; ``projects``: the curation of
+    the Projects cards). Returns ``{'intro': str, **data}``; a key written twice, a data section without exactly one TOON
+    block, or invalid TOON is an error."""
     base = Path(__file__).resolve().parents[1] if root is None else Path(root)
     intro, *rest = _sections(_markdown_source(base, MANUSCRIPT))
     data = {'intro': intro}
@@ -458,6 +459,23 @@ def manuscript(root: Path | None = None) -> dict:
         if not isinstance(value, dict) or not value or set(value) & set(data):
             raise ValueError(f'{MANUSCRIPT}: {heading} names new page data as TOON keys')
         data |= value
+    profile = data.get('profile')
+    text = lambda value: isinstance(value, str) and bool(value)
+    if not isinstance(profile, dict) or set(profile) != {'name', 'headline', 'about', 'motto', 'links', 'skills', 'career', 'currentFocus'} \
+            or not all(text(profile[key]) for key in ('name', 'headline', 'about', 'motto')) \
+            or not isinstance(profile['links'], dict) or not profile['links'] \
+            or not all(text(key) and text(value) for key, value in profile['links'].items()) \
+            or not isinstance(profile['skills'], list) or not all(
+                isinstance(group, dict) and set(group) == {'category', 'items'} and text(group['category'])
+                and isinstance(group['items'], list) and all(
+                    isinstance(item, dict) and set(item) == {'name', 'level'} and text(item['name'])
+                    and isinstance(item['level'], int) and not isinstance(item['level'], bool) and 0 <= item['level'] <= 100
+                    for item in group['items']) for group in profile['skills']) \
+            or not isinstance(profile['career'], list) or not all(
+                isinstance(entry, dict) and set(entry) == {'year', 'title', 'desc'}
+                and all(text(entry[key]) for key in ('year', 'title', 'desc')) for entry in profile['career']) \
+            or not isinstance(profile['currentFocus'], list) or not all(text(line) for line in profile['currentFocus']):
+        raise ValueError(f'{MANUSCRIPT}: profile is name, headline, about, motto, links, skills, career, currentFocus')
     projects = data.get('projects')
     if not isinstance(projects, list) or not all(
             isinstance(row, dict) and isinstance(row.get('name'), str) and row['name']
@@ -472,7 +490,9 @@ PORTAL = [_card(card) for card in _shelf(manuscript())]
 
 def public_json(root: Path | None = None) -> dict[str, str]:
     """📤 The public JSON written from the manuscript, exactly as committed (``project_pages.py --refresh-lock`` writes it)."""
-    return {'projects.json': json.dumps(manuscript(root)['projects'], indent=2, ensure_ascii=False) + '\n'}
+    data = manuscript(root)
+    return {name: json.dumps(data[key], indent=2, ensure_ascii=False) + '\n'
+            for name, key in (('profile.json', 'profile'), ('projects.json', 'projects'))}
 
 
 def markdown_fragment(root: Path, relative: str) -> str:
@@ -570,7 +590,8 @@ def document(root: Path | None = None, ui=None, samples=frozenset(), guide_demos
     if ui is None:
         import pysaiyanweboo as ui
     read = lambda name: json.loads((root / name).read_text(encoding='utf-8'))
-    profile, projects = read('profile.json'), project_catalog(read('api/repos.json'), manuscript(root)['projects'], samples)
+    data = manuscript(root)
+    profile, projects = data['profile'], project_catalog(read('api/repos.json'), data['projects'], samples)
     mode, layout = site_layout(root)
     palettes = ''.join(ui.theme_css(name, tokens) for name, tokens in ui.theme_palettes().items())
     data = (f'<script type="application/json" id="projects-data">{_inline_json([{k: p[k] for k in ("name", "desc", "topics")} for p in projects])}</script>\n'
@@ -1261,7 +1282,7 @@ body[data-view-mode="modern"] #projects .section-sub { color: var(--terminal-mut
 .portal-card > a.project-sample { margin: 0 0 8px; }
 .portal-from { margin: 0 0 8px; font-size: 0.8em; color: var(--ui-muted); overflow-wrap: anywhere; }
 
-/* Dedicated notation renderers. Layout lives here; content still comes from profile.json/projects.json. */
+/* Dedicated notation renderers. Layout lives here; content still comes from the manuscript (docs/intro.md). */
 .notation-root {
   margin: .5rem 0 1rem;
 }

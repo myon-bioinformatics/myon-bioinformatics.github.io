@@ -2537,14 +2537,11 @@ def test_the_nagoya_example_is_its_manuscript():
 def _icon_registry():
     """🎨 docs/icons.md: one concept (``site.home``, ``world.home``) owns one emoji; concepts on the same screen never
     share one unless ``hidden_when`` says all but one hide (🌐 ⭐ unified into the site header, 📜 📋 inside its menus)."""
-    import csv
-    import io
     text = (ROOT / "docs/icons.md").read_text(encoding="utf-8")
-    block = re.search(r"^```toon\n(.*?)^```", text, re.M | re.S).group(1)
-    head, *rows = block.strip().splitlines()
-    assert head == f"icons[{len(rows)}]{{id,emoji,scope,label,hidden_when}}:"
-    return [dict(zip(("id", "emoji", "scope", "label", "hidden_when"), row))
-            for row in csv.reader(io.StringIO("\n".join(row.strip() for row in rows)))]
+    block = re.search(r"^```toon\n(.*?)^```$", text, re.M | re.S).group(1)
+    rows = W._manuscript_codec().loads(block, strict=True)["icons"]
+    assert rows and all(set(row) == {"id", "emoji", "scope", "label", "hidden_when"} for row in rows)
+    return rows
 
 
 def test_one_concept_one_emoji_and_no_visible_duplicates():
@@ -2565,3 +2562,115 @@ def test_one_concept_one_emoji_and_no_visible_duplicates():
     registered = {W._plain_emoji(icon["emoji"]) for icon in icons}
     reserved = {W._plain_emoji(emoji) for emoji in W.WORLD_BUILTIN_TOOLS}
     assert registered == reserved, (registered - reserved, reserved - registered)  # registry and reserved list agree
+
+
+VILLAGE_TEXT = (ROOT / "docs/world-overworld.md").read_text(encoding="utf-8")
+
+
+def _village_variant(name):
+    """🌍 村: six lands written as ``land:`` (theme and seed) with their spots, a real floor, then the RPG as ``rpg:`` parts."""
+    head, *sections = re.split(r"^(?=## )", VILLAGE_TEXT, flags=re.M)
+    floors, parts = sections[:7], sections[7:]
+    if name.startswith("land-added-seed-"):                        # 🎲 a new land: only its theme and seed are written
+        seed = random.Random(int(name.rsplit("-", 1)[1])).randint(1, 10 ** 6)
+        return VILLAGE_TEXT + (f"\n## 🌲 森の奥\n\n```toon\nfloor:\n  id: grove\n  label: 🌲 森の奥\n  land:\n    theme: forest\n    seed: {seed}\n"
+                               "  spots[1]:\n    - id: grove-town\n      x: 48\n      y: 48\n      label: 🏡 森の奥の家\n      body: 森の奥の家です。\n```\n"), seed
+    return {
+        "as-written": VILLAGE_TEXT,
+        "prose-rewritten": re.sub(r"^(?!```|#|  |-|[a-z])(.+)$", "書き直した説明。", VILLAGE_TEXT, flags=re.M),
+        "parts-reordered": head + "".join(floors) + "".join(reversed(parts)),
+        "land-unknown-theme": VILLAGE_TEXT.replace("theme: forest", "theme: volcano", 1),
+        "land-extra-key": VILLAGE_TEXT.replace("theme: forest\n", "theme: forest\n    size: 3\n", 1),
+        "part-twice": VILLAGE_TEXT + "\n" + parts[0],
+        "unknown-quiz-topic": VILLAGE_TEXT.replace("quizzes: 村の研究室", "quizzes: 海底の研究室", 1),
+        "spot-twice": VILLAGE_TEXT.replace("    - id: forest-landmark\n", "    - id: forest-town\n", 1),
+        "lands-only": head + "".join(floors[:6]),
+    }[name], None
+
+
+VILLAGE_READ = ["as-written", "prose-rewritten", "parts-reordered", "lands-only", *(f"land-added-seed-{seed}" for seed in range(6))]
+VILLAGE_REFUSED = ["land-unknown-theme", "land-extra-key", "part-twice", "unknown-quiz-topic", "spot-twice"]
+
+
+@pytest.mark.parametrize("name", VILLAGE_READ + VILLAGE_REFUSED)
+def test_village_manuscript_variants_are_a_world_or_refused(name):
+    text, seed = _village_variant(name)
+    if name in VILLAGE_REFUSED:
+        assert text != VILLAGE_TEXT, name
+        with pytest.raises(ValueError):
+            W.world_validate(W.world_manuscript(text))
+        return
+    world = W.world_validate(W.world_manuscript(text))
+    written = W.world_validate(W.example_data("overworld"))
+    if name == "lands-only":                                        # no rpg: parts: still a world to walk, with no adventure
+        assert "rpg" not in world and world["floors"] == written["floors"][:6]
+        return
+    if seed is None:
+        assert world == written                                     # the parts' order and the prose do not change the world
+    else:                                                           # the terrain is the theme and seed's, the spot is as written
+        grove = W.land_floor("forest", seed=seed, id="grove", label="🌲 森の奥")
+        assert world["floors"][:-1] == written["floors"] and world["floors"][-1]["id"] == "grove"
+        assert world["floors"][-1]["props"] == grove["props"] and [s["id"] for s in world["floors"][-1]["spots"]] == ["grove-town"]
+    assert world["rpg"]["quizzes"] == W.SCHOOL_LESSONS["村の研究室"]
+
+
+def test_the_village_example_is_its_manuscript():
+    assert W.example_data("overworld") == W.manuscript_world("overworld")
+
+
+CITIES_TEXT = (ROOT / "docs/world-cities.md").read_text(encoding="utf-8")
+
+
+def _cities_variant(name):
+    """🌆 Four cities, each a ``floor:`` with its own game (``education:``, ``rpg:``, ``rescue:``, ``detective:``) under its own ``##``."""
+    head, *sections = re.split(r"^(?=## )", CITIES_TEXT, flags=re.M)
+    floors = [s for s in sections if "```toon\nfloor:" in s]
+    games = [s for s in sections if s not in floors]
+    if name.startswith("random-exit-seed-"):                       # 🎲 a new exit A×10^-N degrees from Marunouchi Central, linked to it
+        pick = random.Random(int(name.rsplit("-", 1)[1]))
+        offset = pick.randint(1, 9) * 10 ** -pick.choice((3, 4))
+        point = ("      - id: new-exit\n        label: 新しい出口\n        lat: " + repr(round(35.68134 + offset, 6)) +
+                 "\n        lon: 139.7665\n        category: exit\n        body: 新しくできた出口です。\n")
+        text = CITIES_TEXT.replace("    points[21]:\n", "    points[22]:\n" + point, 1)
+        return text.replace("    links[18]:\n", "    links[19]:\n      - [2]: new-exit,marunouchi-c\n", 1), offset
+    rescue = next(s for s in games if "```toon\nrescue:" in s)
+    paris = next(s for s in floors if "\n  id: paris\n" in s)
+    return {
+        "as-written": CITIES_TEXT,
+        "prose-rewritten": re.sub(r"^(?!```|#|  |-|[a-z])(.+)$", "書き直した説明。", CITIES_TEXT, flags=re.M),
+        "games-after-cities": head + "".join(floors) + "".join(games),
+        "game-twice": CITIES_TEXT + "\n" + rescue,
+        "unknown-quiz-topic": CITIES_TEXT.replace("quizzes: ロンドンの研究室", "quizzes: ローマの研究室", 1),
+        "fire-in-a-city-not-written": CITIES_TEXT.replace("\n  floor: paris\n", "\n  floor: rome\n", 1),
+        "paris-left-out": CITIES_TEXT.replace(paris, ""),
+        "exit-twice": CITIES_TEXT.replace("      - id: marunouchi-n\n", "      - id: marunouchi-c\n", 1),
+        "road-to-nowhere": CITIES_TEXT.replace("      - [2]: marunouchi-n,marunouchi-c\n", "      - [2]: marunouchi-n,nowhere\n", 1),
+    }[name], None
+
+
+CITIES_READ = ["as-written", "prose-rewritten", "games-after-cities", *(f"random-exit-seed-{seed}" for seed in range(6))]
+CITIES_REFUSED = ["game-twice", "unknown-quiz-topic", "fire-in-a-city-not-written", "paris-left-out", "exit-twice", "road-to-nowhere"]
+
+
+@pytest.mark.parametrize("name", CITIES_READ + CITIES_REFUSED)
+def test_cities_manuscript_variants_are_a_world_or_refused(name):
+    text, offset = _cities_variant(name)
+    if name in CITIES_REFUSED:
+        assert text != CITIES_TEXT, name
+        with pytest.raises(ValueError):
+            W.world_validate(W.world_manuscript(text))
+        return
+    world = W.world_validate(W.world_manuscript(text))
+    written = W.world_validate(W.example_data("cities"))
+    if offset is None:
+        assert world == written                                     # the games' order and the prose do not change the world
+    else:                                                           # the new exit is a spot of Tokyo; the other cities stay as written
+        tokyo = world["floors"][0]
+        assert "tokyo-new-exit" in {spot["id"] for spot in tokyo["spots"]}
+        assert world["floors"][1:] == written["floors"][1:] and len(tokyo["spots"]) == len(written["floors"][0]["spots"]) + 1
+    assert world["rpg"]["quizzes"] == W.SCHOOL_LESSONS["ロンドンの研究室"]
+    assert (world["education"]["floors"], world["rpg"]["floors"], world["rescue"]["floor"], world["detective"]["floor"]) == (["tokyo"], ["london"], "paris", "osaka")
+
+
+def test_the_cities_example_is_its_manuscript():
+    assert W.example_data("cities") == W.manuscript_world("cities")

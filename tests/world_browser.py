@@ -406,7 +406,8 @@ class SchoolTests(unittest.TestCase):
         page.click('.ui-world-spots a[href="#school-spot-classroom-board"]')          # a place in the list: walk there and read it
         self.assertFalse(page.evaluate(f"document.querySelector('{spots}').open"))
         page.wait_for_function("() => { const p = document.querySelector('.ui-floor[data-floor=\"classroom\"] .ui-player'); const s = p.style;"
-                               " return Math.abs(parseFloat(s.getPropertyValue('--py')) - +p.dataset.targetY) < .01 }")
+                               " return Math.abs(parseFloat(s.getPropertyValue('--px')) - +p.dataset.targetX) < .01"
+                               " && Math.abs(parseFloat(s.getPropertyValue('--py')) - +p.dataset.targetY) < .01 }")   # arrived on both axes
         self.assertTrue(page.is_visible("#school-spot-classroom-board"))
         page.click(".ui-sheet-close:visible")
         page.click(f"{spots} summary")
