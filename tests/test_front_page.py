@@ -1216,20 +1216,21 @@ def test_copy_url_is_a_row_of_the_side_clipboard(filters):
     filters.locator("#project-search-input").fill(name)                  # a search draws the cards again: still no button on them
     expect(filters.locator("#projects-render-root .project-copy").first).to_be_hidden()
 
-    # The sidebar record belongs to the open document, not browser storage.
+    # 🕘 stays in this browser: another page of the site and a reload still show it, 🧹 lets it go.
     held = menu + " [data-clip-held] a"
     again = filters.context.new_page()
     try:
         again.goto(filters.url)
         expect(again.locator(menu + " > summary")).to_be_visible()
         again.locator(menu + " > summary").click()
-        expect(again.locator(held)).to_have_count(0)
-        expect(filters.locator(held).first).to_have_attribute("title", url)
+        expect(again.locator(held).first).to_have_attribute("title", url)
     finally:
         again.close()
     filters.reload()
     expect(filters.locator(menu + " > summary")).to_be_visible()
     filters.locator(menu + " > summary").click()
+    expect(filters.locator(held).first).to_have_attribute("title", url)
+    filters.locator(menu + " [data-clip-clear]").click()
     expect(filters.locator(held)).to_have_count(0)
 
 
