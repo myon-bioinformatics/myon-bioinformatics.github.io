@@ -1921,6 +1921,77 @@ def test_front_page_offers_the_shared_colour_themes_and_embeds_no_unsafe_json():
     assert '<' not in data[:data.index('</script>')]                                     # nothing can close the script element early
 
 
+
+# ── 📝 the front page's manuscript (docs/intro.md): projects.json is written from it ─────────────────────────────────
+def test_projects_json_is_written_from_the_manuscript():
+    front = _front()
+    assert front.public_json(ROOT) == {'projects.json': (ROOT / 'projects.json').read_text(encoding='utf-8')}, \
+        'projects.json differs from docs/intro.md: run scripts/project_pages.py --refresh-lock'
+    intro = front.intro_section_html(ROOT)
+    assert '📦 Projects' not in intro and 'projects[' not in intro                      # 👋 the intro shows only its own section
+
+
+def _manuscript_variant(name: str) -> tuple[str, list | None]:
+    """📝 One named variant of the manuscript, from bare to full, and the curation it must publish (None: it must be refused)."""
+    import random
+    codec = _front()._rich_markdown()._toon_codec()
+    data = lambda rows: f"## 📦 Projects\n\n```toon\n{codec.dumps({'projects': rows})}\n```\n"
+    hello = "## 👋 Hello\n\nIntro prose.\n\n"
+    if name.startswith('random-text-seed-'):                                            # 🎲 text with TOON's own delimiters in it
+        pick = random.Random(int(name.rsplit('-', 1)[1]))
+        pool = 'abcXYZ019 :,-"\'[]{}#|\\\t\n日本語　🧬'
+        text = lambda size: ''.join(pick.choice(pool) for _ in range(size)).strip() or 'x'
+        rows = [{'name': f'Repo{n}', 'desc': text(pick.randint(1, 120)),
+                 'topics': [text(pick.randint(1, 12)) for _ in range(pick.randint(0, 6))]} for n in range(pick.randint(1, 8))]
+        return hello + data(rows), rows
+    rows = {
+        'bare-names': [{'name': 'Aoi'}, {'name': 'QueRyu'}],
+        'no-curation': [],
+        'japanese-and-delimiters': [{'name': 'Aoi', 'desc': '野球: "問い", 測る, 試す — 長期低迷から', 'topics': ['野球', 'a,b', '- c']}],
+        'many-topics': [{'name': 'Aoi', 'desc': 'x', 'topics': [f'topic-{n:02d}' for n in range(32)]}],
+        'long-description': [{'name': 'Aoi', 'desc': 'word ' * 400, 'topics': []}],
+    }.get(name)
+    if rows is not None:
+        return hello + data(rows), rows
+    one = data([{'name': 'Aoi'}])
+    return {
+        'heading-inside-a-fence': (hello + "```text\n## 📦 Projects is text here\n```\n\n" + one, [{'name': 'Aoi'}]),
+        'intro-only': (hello, None),
+        'two-toon-blocks': (hello + one + "\n```toon\nother: 1\n```\n", None),
+        'projects-written-twice': (hello + one + "\n" + one, None),
+        'invalid-toon': (hello + "## 📦 Projects\n\n```toon\nprojects[2]:\n  - name: a\n```\n", None),
+        'topic-not-text': (hello + "## 📦 Projects\n\n```toon\nprojects[1]:\n  - name: a\n    topics[1]: 3\n```\n", None),
+    }[name]
+
+
+MANUSCRIPT_VARIANTS = ('bare-names', 'no-curation', 'japanese-and-delimiters', 'many-topics', 'long-description',
+                       'heading-inside-a-fence', *(f'random-text-seed-{n}' for n in range(8)),
+                       'intro-only', 'two-toon-blocks', 'projects-written-twice', 'invalid-toon', 'topic-not-text')
+
+
+@pytest.mark.parametrize('variant', MANUSCRIPT_VARIANTS)
+def test_manuscript_variants_publish_the_same_shape_or_are_refused(variant, tmp_path):
+    """🎚️ A gradation of manuscripts: each valid one publishes its rows unchanged as projects.json and the page reads the same
+    rows; each broken one stops the build instead of publishing a partial file."""
+    front = _front()
+    text, rows = _manuscript_variant(variant)
+    (tmp_path / 'docs').mkdir()
+    (tmp_path / 'docs/intro.md').write_text(text, encoding='utf-8')
+    (tmp_path / 'docs/intro.ja.md').write_text((ROOT / 'docs/intro.ja.md').read_text(encoding='utf-8'), encoding='utf-8')
+    if rows is None:
+        with pytest.raises(ValueError):
+            front.manuscript(tmp_path)
+        return
+    assert front.manuscript(tmp_path)['projects'] == rows
+    assert json.loads(front.public_json(tmp_path)['projects.json']) == rows
+    catalog = {'repos': [{'name': 'Aoi', 'url': 'https://github.com/x/Aoi', 'description': 'catalog text', 'topics': ['npb']}]}
+    shown = front.project_catalog(catalog, front.manuscript(tmp_path)['projects'])
+    curated = next((row for row in rows if row['name'] == 'Aoi'), {})
+    assert shown == [{'name': 'Aoi', 'desc': curated.get('desc') or 'catalog text', 'url': 'https://github.com/x/Aoi',
+                      'topics': list(dict.fromkeys([*curated.get('topics', []), 'npb'])), 'archived': False}]
+    intro = front.intro_section_html(tmp_path)
+    assert 'Intro prose.' in intro and not any(mark in intro for mark in ('language-toon', 'projects[', 'projects: []'))
+
 # ═══ 🧭 canonical data (docs/ssot.md) ═══════════════════════════════════════════════════════════════════════
 # One owner per fact: api/repos.json (repository facts), projects.json (curation), services.json (endpoints),
 # profile.json (person). These are the relationships between them.

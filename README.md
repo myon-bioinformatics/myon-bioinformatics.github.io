@@ -298,7 +298,7 @@ BrowserTestKit が経路を解決・実行して証跡を検証し、PythDRagora
 
 ## 🔄 カードの手入れ
 
-掲載対象は `api/repos.json`（毎日の Update repos API）が決めます。説明文・追加トピックを足すときは `projects.json` を編集し、形は [docs/ssot.md](docs/ssot.md) で確認します。ピン留めリポジトリからカードを自動生成する処理はなく、`projects.json` を定期更新する workflow もありません。
+掲載対象は `api/repos.json`（毎日の Update repos API）が決めます。説明文・追加トピックを足すときは [docs/intro.md](docs/intro.md) の 📦 Projects の TOON 表を直し、`uv run --locked python scripts/project_pages.py --refresh-lock` で `projects.json` を書き直します（形は [docs/ssot.md](docs/ssot.md)）。ピン留めリポジトリからカードを自動生成する処理はなく、`projects.json` を定期更新する workflow もありません。
 
 ---
 
