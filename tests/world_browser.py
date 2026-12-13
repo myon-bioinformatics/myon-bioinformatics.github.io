@@ -2946,17 +2946,17 @@ class OsakaDetectiveBrowserTests(unittest.TestCase):
         page.wait_for_selector(".ui-rpg-card", state="visible")
         self.assertIn("現場検証", page.text_content(".ui-rpg-card"))
         self.assertEqual(player.evaluate(motion), stationary, "clicking a shadow must not also start a walk")
-        # Click 現場検証 tactic button
-        page.locator('.ui-rpg-card button:has-text("現場検証")').click()
-        page.wait_for_timeout(400)
-        if page.locator('.ui-rpg-card button:has-text("現場検証")').count() > 0:
+        # 🔍 Each 現場検証 either solves the shadow (the card closes itself ~550 ms later)
+        # or draws the shadow's 👤 counter-move (~650 ms later); wait for one of them
+        # instead of a fixed sleep, so no click lands on a card that is closing.
+        settled = """() => { const c = document.querySelector('.ui-rpg-card');
+            return !c || !c.offsetParent
+              || [...c.querySelectorAll('.ui-rpg-text')].some(p => p.textContent.startsWith('👤')); }"""
+        for _ in range(6):
+            if not page.locator(".ui-rpg-card").is_visible():
+                break
             page.locator('.ui-rpg-card button:has-text("現場検証")').click()
-            page.wait_for_timeout(400)
-        # Victory close
-        if page.locator('.ui-rpg-card button:has-text("解決完了")').count() > 0:
-            page.locator('.ui-rpg-card button:has-text("解決完了")').click()
-        elif page.locator(".ui-rpg-card .ui-rpg-close").count() > 0:
-            page.locator(".ui-rpg-card .ui-rpg-close").click()
+            page.wait_for_function(settled)
         page.wait_for_selector(".ui-rpg-card", state="hidden")
         self.assertIn("解決", page.text_content("[data-detective-clues]"))
         # Open tactical modal on boss shadow
