@@ -1,4 +1,4 @@
-presets[16]{path,label}:
+presets[17]{path,label}:
   docs/rich-markdown.md,"📝 リッチMarkdown ガイド"
   docs/tools-rich-markdown.md,"🧰 ポートフォリオ ツールズ一覧"
   docs/fluidized-filter.md,"🐟 流動性ろ材 vs ロールろ材"
@@ -7,6 +7,7 @@ presets[16]{path,label}:
   docs/semicircular-rail.md,"🎢 半円レールの水平投射・飛距離比"
   docs/heat-pump.md,"❄️ エアコンのヒートポンプ"
   docs/nephron-filtration.md,"💧 腎臓のろ過と再吸収"
+  docs/first-order-relaxation.md,"🔌 コンデンサの放電と一次の緩和"
   docs/daniell-cell.md,"🔋 ダニエル電池と素焼き板"
   docs/ac-transmission.md,"⚡ 高電圧送電と電力損失"
   docs/inverted-pendulum.md,"📏 倒立振子の安定化"

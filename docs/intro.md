@@ -78,7 +78,7 @@ projects[21]:
 The 🧰 Tools cards, in shelf order: `title` (an emoji, then its one name), `text` and `text_en` (70 characters at most). A row with `in` is a tool held by that card (its own #panel, switched by the shared tabs). `words` are each name in 🌐's other languages. What builds each tool (`make`, `build`, its sources and saves) stays in `scripts/front_page.py` (`WIRING`), read by `id`; 🪐 adds its places' emoji and names from the world.
 
 ```toon
-tools[12]{id,in,title,text,text_en}:
+tools[13]{id,in,title,text,text_en}:
   documents,"",📝 文書生成工房,"",""
   rich-markdown,documents,📝 リッチMarkdown,文章・表・図・数式を Markdown で打って表示。💾 Word・PowerPoint・Excel、📂 Word も開く。,"Write prose, tables, diagrams, and math in Markdown; export to Word, PowerPoint, and Excel, or open Word files."
   html-import,documents,📄 HTML文書取込,HTML を貼るかファイルを選び、本文・見出し・リンクを端末の中で抽出。,"Paste HTML or pick a file to extract body text, headings, and links locally in your browser."
@@ -89,9 +89,10 @@ tools[12]{id,in,title,text,text_en}:
   heatmap,"",🌡️ ヒートマップ,数値行列か Plotly の heatmap を描き、SVG・PNG・CSV・Excel・シーン JSON に。工房で編集できる。,"Plot numeric matrices or Plotly heatmaps and export SVG, PNG, CSV, Excel, or scene JSON for the studio."
   chat,"",💬 横断チャット,Markdown・ASCII アート・圧縮・索引・🧯 triage・🔌 MCP・🧾 テスト結果の相談を Python と 🤖 LLM で。,"Cross-repo chat for Markdown, ASCII art, compression, search, triage, MCP, and test results with Python and LLMs."
   gif,"",🎞 GIF工房,手持ちの画像を並べて GIF に。端末の中で完結し、画像はどこにも送らず保存もしない。,Assemble local images into a GIF entirely in your browser; nothing is uploaded or stored.
+  simulation,"",🪄 4次元ポケットシミュレーション,槽と弁の同じ回路で、体の中の流れと物理の現象を計算して並べる。解説ノートの原稿を足すと図が増える。,"Compute body flows and physics with the same tank-and-valve circuit; each note's circuit adds a chart."
   listen,"",🎵 音楽スタジオ,歌詞・コード進行・曲順を組んで作曲。4 種の試験音を無加工・LPF・HPF・BPF で聴き比べる。,"Compose with lyrics, chord progressions, and song order; compare 4 test tones raw or with LPF, HPF, and BPF."
   molecule,"",⚛️ 分子ビューア,PDB・mmCIF・SDF・XYZ か PDB ID の原子を 3Dmol で回し、📏 SSIS が距離を数え図に。ファイルは端末の中だけ。,Rotate PDB/mmCIF/SDF/XYZ structures in 3Dmol and measure atomic contacts with SSIS locally in your browser.
-words[14]{tool,ja,en,fr,es,pt,ar,zh,ru,id,de,sw}:
+words[15]{tool,ja,en,fr,es,pt,ar,zh,ru,id,de,sw}:
   documents,文書生成工房,Document tools,Outils de documents,Herramientas de documentos,Ferramentas de documentos,أدوات المستندات,文档工具,Инструменты для документов,Alat dokumen,Dokumentwerkzeuge,Zana za hati
   rich-markdown,リッチMarkdown,Rich Markdown,Markdown enrichi,Markdown enriquecido,Markdown enriquecido,ماركداون غني,富 Markdown,Расширенный Markdown,Markdown kaya,Rich Markdown,Markdown tajiri
   html-import,HTML文書取込,HTML import,Import HTML,Importar HTML,Importar HTML,استيراد HTML,HTML 导入,Импорт HTML,Impor HTML,HTML-Import,Kuingiza HTML
@@ -104,6 +105,7 @@ words[14]{tool,ja,en,fr,es,pt,ar,zh,ru,id,de,sw}:
   chat,横断チャット,Cross-repo chat,Chat inter-dépôts,Chat entre repositorios,Chat entre repositórios,دردشة عبر المستودعات,跨仓库聊天,Чат по всем репозиториям,Obrolan lintas repo,Repo-übergreifender Chat,Gumzo la hazina zote
   chat,テスト結果,Test results,Résultats de tests,Resultados de pruebas,Resultados de testes,نتائج الاختبار,测试结果,Результаты тестов,Hasil pengujian,Testergebnisse,Matokeo ya majaribio
   gif,GIF工房,GIF studio,Atelier GIF,Taller GIF,Oficina GIF,استوديو GIF,GIF 工坊,Студия GIF,Studio GIF,GIF-Werkstatt,Studio ya GIF
+  simulation,4次元ポケットシミュレーション,4D Pocket Simulation,Simulation de poche 4D,Simulación de bolsillo 4D,Simulação de bolso 4D,محاكاة الجيب رباعية الأبعاد,四次元口袋模拟,Карманная симуляция 4D,Simulasi Saku 4D,4D-Taschensimulation,Uigaji wa Mfukoni wa 4D
   listen,音楽スタジオ,Music studio,Studio de musique,Estudio de música,Estúdio de música,استوديو الموسيقى,音乐工作室,Музыкальная студия,Studio musik,Musikstudio,Studio ya muziki
   molecule,分子ビューア,Molecule viewer,Visionneuse de molécules,Visor de moléculas,Visualizador de moléculas,عارض الجزيئات,分子查看器,Просмотр молекул,Penampil molekul,Molekülbetrachter,Kitazamaji cha molekuli
 ```

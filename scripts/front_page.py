@@ -67,6 +67,7 @@ WIRING = {
  'chat': {'from': ('markdown', 'ascii_artist', 'cli_args', 'xprobe', 'TalkCompress', 'MAKIMONO', 'Err-o-RoadRunner', 'PySaiyanWeBoo'),
           'make': 'chat_panel', 'record': 'record_chat'},
  'gif': {'from': ('PySaiyanWeBoo',), 'make': 'gif_panel'},
+ 'simulation': {'from': ('FluidFullSpeedSimulation', 'PySaiyanWeBoo'), 'make': 'tools/rich_markdown.py:simulation_panel'},
  'listen': {'from': ('SciSeqInfSuites', 'DRAgoWing', 'PySaiyanWeBoo'), 'make': 'scripts/listen_lab.py:listen_panel'},
  'molecule': {'from': ('MAKIMONO', 'SciSeqInfSuites', 'DRAgoWing', 'PySaiyanWeBoo'), 'make': 'molecule_panel'}}
 LANGUAGES = ('en', 'fr', 'es', 'pt', 'ar', 'zh', 'ru', 'id', 'de', 'sw')   # 🌐 the order of a ``words`` row
