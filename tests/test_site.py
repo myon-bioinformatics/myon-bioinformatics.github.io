@@ -294,6 +294,70 @@ def test_rich_markdown_typed_text_is_shown_with_its_contents_by_the_room(monkeyp
         rich._drawn.cache_clear()
 
 
+NOTATION_SAMPLE = (
+    "# 記法\n\n"
+    "| 項目 | 数値 | 備考 |\n|:--|--:|:-:|\n| 長い項目名 | 1234567890 | 中央 |\nTable: 整列した表\n\n"
+    "[とても長いバッジの名前]{.badge .info} [低]{.accent}\n\n"
+    "{漢字|かんじ}と x^2^ と H~2~O と ++Ctrl+S++ と ==強調==\n\n"
+    "*[HTML]: HyperText Markup Language\n\nHTML を書く。\n\n"
+    "![図の代替文](figure.png)\nFigure: 図の説明\n"
+)
+NOTATION_MARKERS = (
+    'style="text-align:right"', 'style="text-align:center"', "<caption>", 'class="md-badge md-tone-info"', 'class="md-tone md-tone-accent"',
+    "<ruby>", "<sup>", "<sub>", "<kbd>", "<mark>", '<abbr title="HyperText Markup Language">HTML</abbr>',
+    '<figure><img src="figure.png"', "<figcaption>",
+)
+
+
+def _room_of(rich, monkeypatch):
+    monkeypatch.syspath_prepend(str(ROOT / 'vendor/dragowing'))
+    monkeypatch.setattr(rich, '_drawn', lambda: {})
+
+
+def test_rich_markdown_notation_options_are_one_set_passed_to_every_place_that_renders(monkeypatch):
+    """📝 The build, the editing room and its paged HTML draw the opt-in notations alike: one set, every notation present."""
+    rich = _front()._rich_markdown()
+    _room_of(rich, monkeypatch)
+    assert set(rich.NOTATION_OPTIONS) == {'table_alignment', 'bracketed_spans', 'inline_marks', 'abbreviations',
+                                          'image_figures', 'ruby', 'captions'}
+    assert all(value is True for value in rich.NOTATION_OPTIONS.values())
+    assert 'caption_labels' not in rich.NOTATION_OPTIONS  # the provider's own 表／図 labels are the site's Japanese
+    drawn = {
+        'build page': rich.render_fragment(NOTATION_SAMPLE, build_time={}, with_toc=True, blocks=False),
+        'build plain': rich.render_fragment(NOTATION_SAMPLE, build_time={}, blocks=False),
+        'room': rich.preview(NOTATION_SAMPLE),
+        'room paged': rich.preview(NOTATION_SAMPLE, paged=True),
+    }
+    for place, shown in drawn.items():
+        for marker in NOTATION_MARKERS:
+            assert marker in shown, (place, marker)
+        assert '表1　整列した表' in shown and '図1　図の説明' in shown, place
+    # The editing room and the site produce the same document, with or without its contents.
+    assert drawn['build page'] == drawn['room']
+    assert rich.render_fragment(NOTATION_SAMPLE, build_time={}, blocks=False) == drawn['build plain']
+    assert 'ruby' not in rich.preview('漢字\n', paged=True)  # the notation needs its syntax; plain text is untouched
+
+
+def test_rich_markdown_notation_output_is_static_and_escaped(monkeypatch):
+    import markdown as md
+
+    rich = _front()._rich_markdown()
+    _room_of(rich, monkeypatch)
+    hostile = ('[<img src=x onerror=alert(1)>]{.badge}\n\n![a](f.png)\nFigure: <img src=x onerror=alert(2)>\n\n'
+               '*[X]: <img src=x onerror=alert(3)>\n\nX\n\n{<b>|<i>}\n\n<div onclick=alert(4)>raw</div>\n')
+    for place, shown in {'plain': rich.render_fragment(hostile, build_time={}, blocks=False),
+                         'room paged': rich.preview(hostile, paged=True)}.items():
+        assert '<img src=x' not in shown and 'onerror=alert' not in shown.replace('&lt;img src=x onerror=alert', ''), place
+        assert '&lt;img src=x onerror=alert(1)&gt;' in shown, place
+        assert '<div onclick' not in shown and '&lt;div onclick=alert(4)&gt;' in shown, place
+    # The site's own documents keep their definition lists with the notations on, in the build and in the room.
+    definitions = '用語\n: 説明\n'
+    for shown in (rich.render_fragment(definitions, build_time={}, blocks=False), rich.render_fragment(definitions, build_time={}, with_toc=True, blocks=False), rich.preview(definitions)):
+        assert '<dl>' in shown and '<dt>用語</dt>' in shown
+    everything = rich.preview(NOTATION_SAMPLE) + rich.notation_css(rich.preview(NOTATION_SAMPLE), md)
+    assert not re.search(r'@keyframes|animation|transition|<script|image/gif', everything)
+
+
 @pytest.mark.parametrize("raw, heading", [
     ("<p id='foo'>RAW-P</p>", "Foo"),                       # single quotes
     ("<p id=foo>RAW-P</p>", "Foo"),                         # no quotes
@@ -3639,15 +3703,34 @@ def test_a_document_table_draws_its_number_columns_as_bars():
     counts = [int(row['PR']) for row in md_market.markdown_table_to_records(source)]           # the first table: a day a row
     assert len(counts) == 7 and sum(counts) == int(re.search(r'マージした PR は (\d+) 本', source)[1]) and 'class=' not in source
     weekly = front.documents_html(ROOT, [{'id': 'weekly', 'title': 't', 'source': 'docs/weekly-view.md'}])
-    levels = [int(level) for level in re.findall(r'<td class="document-number">\d+<span class="skill-bar-track" aria-hidden="true">'
+    levels = [int(level) for level in re.findall(r'<td class="document-number" style="text-align:right">\d+<span class="skill-bar-track" aria-hidden="true">'
                                                  r'<span class="skill-bar-fill" style="--level:(\d+)%"></span></span></td>', weekly)]
     assert levels[:7] == [round(count / max(counts) * 100) for count in counts] and levels.count(100) == weekly.count('<table>') == 2
     assert weekly.count('document-number') == len(levels) and '<td>11-' in weekly                # the dates and labels keep their cells
     body = '<table><tbody>\n<tr><td>a</td><td>1,200</td><td>x</td></tr>\n<tr><td>b</td><td>300</td><td>2</td></tr>\n</tbody></table>'
     drawn = front.table_bars(body)
     assert re.findall(r'--level:(\d+)%', drawn) == ['100', '25'] and '<td>x</td>' in drawn and '<td>2</td>' in drawn   # every cell a number, or none
+    # table_alignment: a column's alignment colon is its text-align on every cell; the bars stay and so does the alignment
+    aligned = ('<table><tbody>\n<tr><td style="text-align:left">a</td><td style="text-align:right">1,200</td><td style="text-align:center">x</td></tr>\n'
+               '<tr><td style="text-align:left">b</td><td style="text-align:right">300</td><td style="text-align:center">y</td></tr>\n</tbody></table>')
+    drawn = front.table_bars(aligned)
+    track = '<span class="skill-bar-track" aria-hidden="true"><span class="skill-bar-fill" style="--level:%d%%"></span></span>'
+    assert drawn == ('<table><tbody>\n'
+                     '<tr><td style="text-align:left">a</td><td class="document-number" style="text-align:right">1,200' + track % 100 + '</td><td style="text-align:center">x</td></tr>\n'
+                     '<tr><td style="text-align:left">b</td><td class="document-number" style="text-align:right">300' + track % 25 + '</td><td style="text-align:center">y</td></tr>\n'
+                     '</tbody></table>')
+    plain = '<table><tbody>\n<tr><td>a</td><td> 5 </td><td></td><td>0</td></tr>\n<tr><td>b</td><td>10</td><td></td><td>0</td></tr>\n</tbody></table>'
+    assert front.table_bars(plain) == ('<table><tbody>\n<tr><td>a</td><td class="document-number"> 5 ' + track % 50 + '</td><td></td><td class="document-number">0' + track % 0
+                                       + '</td></tr>\n<tr><td>b</td><td class="document-number">10' + track % 100 + '</td><td></td><td class="document-number">0' + track % 0
+                                       + '</td></tr>\n</tbody></table>')
+    assert front.table_bars('<table><tbody>\n<tr></tr>\n<tr><td>1</td></tr>\n</tbody></table>') == '<table><tbody>\n<tr></tr>\n<tr><td>1</td></tr>\n</tbody></table>'
+    assert re.findall(r'<td class="document-number" style="text-align:right">([\d,]+)<span', drawn) == ['1,200', '300']
+    assert re.findall(r'--level:(\d+)%', drawn) == ['100', '25']
+    assert '<td style="text-align:left">a</td>' in drawn and '<td style="text-align:center">x</td>' in drawn and '<td style="text-align:center">y</td>' in drawn
     for kept in ('<p>no table</p>', '<table><tbody>\n<tr><td>a</td><td>b</td></tr>\n</tbody></table>',
-                 '<table><tbody>\n<tr><td>0</td></tr>\n</tbody></table>', '<table><tbody>\n<tr><td align="right">3</td></tr>\n</tbody></table>'):
+                 '<table><tbody>\n<tr><td>0</td></tr>\n</tbody></table>', '<table><tbody>\n<tr><td align="right">3</td></tr>\n</tbody></table>',
+                 '<table><tbody>\n<tr><td style="text-align:right">3</td><td style="color:red">4</td></tr>\n</tbody></table>',    # another style is not ours
+                 '<table><tbody>\n<tr><td style="text-align:justify">3</td></tr>\n</tbody></table>'):
         assert front.table_bars(kept) == kept
 
 

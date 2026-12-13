@@ -104,20 +104,34 @@ body{margin:0;padding:1rem}
 # Alerts and footnotes are drawn by markdown; its stylesheet is added only when the drawn HTML has them, so a document without
 # them keeps the same CSS byte for byte. The light colors of the stylesheet follow the page's own colors here.
 ALERT_MARK, FOOTNOTE_MARK = 'class="markdown-alert', 'class="footnotes"'
+SPAN_MARKS = ('class="md-tone', 'class="md-badge')
+FIGURE_MARK = "<figure><img "
 ALERT_THEME_CSS = (
     ".markdown-alert[data-alert-flavor]{background:color-mix(in srgb,currentColor 6%,transparent);min-width:0;overflow-wrap:anywhere}"
 )
 FOOTNOTE_THEME_CSS = ".footnotes{border-top-color:var(--ui-border,#d0d7de);overflow-wrap:anywhere}"
 
+# A captioned image keeps to the page width (the image's own size would push a 320px screen sideways) and its caption wraps.
+FIGURE_THEME_CSS = "figure:has(>figcaption)>img{display:block;max-width:100%;height:auto}figure>figcaption{overflow-wrap:anywhere}"
+
+# The Markdown provider's opt-in notations (all off in the provider): the one set every place that renders Markdown passes,
+# so the build, the editor and the paged HTML draw the same document. Their markup needs no script or animation.
+NOTATION_OPTIONS = {"table_alignment": True, "bracketed_spans": True, "inline_marks": True, "abbreviations": True,
+                    "image_figures": True, "ruby": True, "captions": True}
+
 
 def notation_css(fragment, markdown):
-    """The alert and footnote styles for the HTML a document drew: empty when it has neither."""
+    """The alert, footnote, bracketed-span and captioned-figure styles for the HTML a document drew: empty when it has none."""
     css = ""
     if ALERT_MARK in fragment:
         css += markdown.alert_stylesheet() + ALERT_THEME_CSS
     if FOOTNOTE_MARK in fragment:
         footnotes = markdown.default_stylesheet()
         css += footnotes[footnotes.index(".footnotes {"):] + FOOTNOTE_THEME_CSS
+    if any(mark in fragment for mark in SPAN_MARKS):
+        css += markdown.span_stylesheet()
+    if FIGURE_MARK in fragment:
+        css += FIGURE_THEME_CSS
     return css
 
 
@@ -410,7 +424,8 @@ def document_html(text, fence_renderers=None):
     import markdown as md
 
     options = {"raw_html": True, "reserved_ids": RESERVED_IDS}
-    shown = md.markdown_to_html(text, heading_ids=True, fence_renderers=fence_renderers, definition_lists=True, **options)
+    shown = md.markdown_to_html(text, heading_ids=True, fence_renderers=fence_renderers, definition_lists=True,
+                                **NOTATION_OPTIONS, **options)
     toc = md.table_of_contents(text, **options)
     if not toc:
         return shown
@@ -515,7 +530,7 @@ def preview(text, languages=(), paged=False):
         raise ValueError("原稿が空です / Empty manuscript")
     return "".join(
         f'<section class="markdown-page" id="page-{number}" aria-label="Page {number}">'
-        + md.markdown_to_html(page["content"], raw_html=False, fence_renderers=renderers)
+        + md.markdown_to_html(page["content"], raw_html=False, fence_renderers=renderers, **NOTATION_OPTIONS)
         + "</section>\n"
         for number, page in enumerate(md.split_slides(text), 1)
     )
@@ -678,7 +693,7 @@ def render_fragment(source: str, *, build_time: dict | None = None, raw_html: bo
         renderers = {language: record(language, render) for language, render in renderers.items()}
     if with_toc:
         return document_html(source, renderers)
-    return md.markdown_to_html(source, raw_html=raw_html, fence_renderers=renderers, definition_lists=True)
+    return md.markdown_to_html(source, raw_html=raw_html, fence_renderers=renderers, definition_lists=True, **NOTATION_OPTIONS)
 
 
 def panel(ui):
