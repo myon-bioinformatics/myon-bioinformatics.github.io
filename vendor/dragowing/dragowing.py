@@ -2830,6 +2830,21 @@ def ffss_series_markdown(records, experiment, *, x, y) -> str:
     return "\n".join(documents)
 
 
+def figure_fence_alt(spec: dict, *, animated: bool = False) -> str:
+    """🖼️ 図の画像の alt。題があれば、図に描かれる題の文字（装飾のタグを外し、改行は空白）を使う。
+
+    題が無い・空白だけの図は、これまでの固定文字のまま。graph と grid-height は題を
+    エスケープして持つので、描画と同じく実体参照を戻してから読む。
+    """
+    fallback = "DRAgoWing animated figure" if animated else "DRAgoWing figure"
+    title = spec.get("layout", {}).get("title", {})
+    text = title.get("text", "") if isinstance(title, dict) else title
+    if not isinstance(text, str):
+        return fallback
+    visible = " ".join(" ".join(line for line, _bold in plotly_min()._lines(text)).split())
+    return visible or fallback
+
+
 def figure_fence_html(source: str) -> str:
     """Render a fence as an existing SVG or animated GIF image, without JS.
 
@@ -2843,7 +2858,7 @@ def figure_fence_html(source: str) -> str:
     animated = bool(spec.get("layout", {}).get("meta", {}).get("gif"))
     raw = figure_gif(spec) if animated else figure_svg(spec)
     mime = "image/gif" if animated else "image/svg+xml"
-    alt = "DRAgoWing animated figure" if animated else "DRAgoWing figure"
+    alt = html.escape(figure_fence_alt(spec, animated=animated), quote=True)
     data = base64.b64encode(raw).decode("ascii")
     return (f'<figure class="dragowing-figure"><img alt="{alt}" '
             f'style="max-width:100%;height:auto" src="data:{mime};base64,'
