@@ -827,7 +827,8 @@ math:
 
 def test_rich_markdown_draws_an_edited_ffss_circuit_in_the_preview_and_the_paged_html(page, tmp_path):
     """🪄 An edited `ffss:` TOON block is computed by FFSS in the Pyodide room and drawn by DRAgoWing, in the live preview
-    and in the 💾 paged HTML alike; the frames go to test-results/rich-markdown/rich-markdown-ffss-<UTC>.gif."""
+    and in the 💾 paged HTML alike, with its 🖥️ terminal stepped by hand in both; the frames go to
+    test-results/rich-markdown/rich-markdown-ffss-<UTC>.gif."""
     import pysaiyanweboo as ui
 
     errors = []
@@ -850,6 +851,13 @@ def test_rich_markdown_draws_an_edited_ffss_circuit_in_the_preview_and_the_paged
     expect(live.locator("th", has_text="総量の誤差")).to_be_visible()
     expect(live.locator("code.language-toon")).to_have_count(0)
     frames = [(page.screenshot(), "✍️ 編集した ffss ブロック → プレビュー", True)]
+    edited_case = live.locator("figure.ui-terminal", has_text="RC = 8（編集）")         # 🖥️ every tank and link, stepped by hand
+    expect(edited_case.locator("pre:visible")).to_contain_text("⏱️ 0")
+    edited_case.locator("label", has_text="⏱️ 12").click()
+    expect(edited_case.locator("pre:visible")).to_have_attribute("aria-label", "⏱️ 12")
+    expect(edited_case.locator("pre:visible")).to_contain_text("コンデンサ → 大地")
+    edited_case.scroll_into_view_if_needed()
+    frames.append((page.screenshot(), "🖥️ ターミナルを ⏱️ 12 までコマ送り", True))
     menu = '.ui-chrome [data-menu="save"]'
     page.locator(menu + " > summary").click()
     with page.expect_download(timeout=60000) as event:
@@ -869,6 +877,12 @@ def test_rich_markdown_draws_an_edited_ffss_circuit_in_the_preview_and_the_paged
         expect(sections.nth(0).locator("td", has_text="RC = 8（編集）")).to_be_visible()
         assert exported.locator("code.language-toon").count() == 0
         frames.append((exported.screenshot(), "💾 HTML（---で改ページ）にも同じ図", True))
+        saved_case = sections.nth(0).locator("figure.ui-terminal", has_text="RC = 8（編集）")
+        saved_case.locator("label", has_text="⏱️ 12").click()
+        expect(saved_case.locator("pre:visible")).to_have_attribute("aria-label", "⏱️ 12")
+        saved_case.locator("pre:visible").focus()
+        saved_case.locator("pre:visible").scroll_into_view_if_needed()
+        frames.append((exported.screenshot(), "🖥️ 💾 HTML でもスクリプトなしでコマ送り", True))
         encoder = page.context.new_page()
         encoder.set_content(ui.gif_recorder_document())
         encoder.evaluate("o => { window.rec = new UiGif.Recorder(o); }", {"width": 640, "height": 800, "caption": 32})
