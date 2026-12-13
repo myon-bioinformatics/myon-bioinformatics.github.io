@@ -27,7 +27,7 @@ wheels = [
 [[package]]
 name = "ascii-artist-dev"
 version = "0.0.0"
-source = { git = "https://github.com/myon-bioinformatics/ascii_artist?branch=main#91027a91a248b8e0abfa58b970579abdec66963f" }
+source = { git = "https://github.com/myon-bioinformatics/ascii_artist?branch=main#21596db55ca72e865e0ffd08268e9b3756375cf8" }
 
 [[package]]
 name = "browserbase"
@@ -49,7 +49,7 @@ wheels = [
 [[package]]
 name = "browsertestkit"
 version = "0.1.0"
-source = { git = "https://github.com/myon-bioinformatics/BrowserTestKit?branch=main#feefc79e342f53e6e65273a1fe7d8cbb47228651" }
+source = { git = "https://github.com/myon-bioinformatics/BrowserTestKit?branch=main#ff59a71eb241ae481bfddd028ec6fe23cf45f62b" }
 
 [[package]]
 name = "certifi"
@@ -369,7 +369,7 @@ test = [
 [[package]]
 name = "one-launch-numerous-modules"
 version = "0.6.0"
-source = { git = "https://github.com/myon-bioinformatics/OneLaunchNumerousModules?branch=main#3aaf657be8960fffeead66d027a81e7f64a1b21d" }
+source = { git = "https://github.com/myon-bioinformatics/OneLaunchNumerousModules?branch=main#7eee3b42847d1371d9c7894416da5e55944f8b76" }
 
 [[package]]
 name = "ontautology"
