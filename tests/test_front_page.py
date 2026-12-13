@@ -742,6 +742,89 @@ def test_rich_markdown_contents_never_land_on_an_element_that_is_not_the_heading
     assert not errors
 
 
+@pytest.mark.parametrize("width", [320, 1280])
+def test_rich_markdown_exports_one_paged_html_without_changing_the_editor(page, width, tmp_path):
+    page.set_viewport_size({"width": width, "height": 848})
+    page.goto("/tools/#rich-markdown")
+    page.wait_for_function("uiViews.current === 'rich-markdown' && document.querySelector('.ui-chrome[data-js]')")
+    source = page.locator("#rich-markdown-source")
+    manuscript = """# 数式のページ
+
+```toon
+math:
+  frac[2]: x,2
+```
+
+```text
+---
+```
+
+---
+
+---
+
+## グラフのページ
+
+```toon
+"multi-series":
+  title: 復元の完全性
+  x_title: セクション番号
+  series[2]:
+    - name: 正常
+      color: "#15803d"
+      x[3]: 0,1,2
+      y[3]: 1,2,3
+    - name: 異常
+      color: "#b91c1c"
+      x[3]: 0,1,2
+      y[3]: 3,2,1
+```
+
+[最初のページへ](#page-1)
+"""
+    live = page.frame_locator("#rich-markdown-live")
+    menu = '.ui-chrome [data-menu="save"]'
+
+    def save(text, name):
+        source.fill(text)
+        if not page.locator(menu).evaluate("d => d.open"):
+            page.locator(menu + " > summary").click()
+        with page.expect_download(timeout=60000) as event:
+            page.locator(menu + ' [data-chrome-action="paged-html"]:visible').click()
+        assert event.value.suggested_filename == "markdown-pages.html"
+        target = tmp_path / name
+        event.value.save_as(target)
+        expect(source).to_have_value(text)
+        return target
+
+    target = save(manuscript, "pages.html")
+    expect(live.locator("hr")).to_have_count(2, timeout=60000)
+    expect(live.locator(".markdown-page")).to_have_count(0)
+    exported = page.context.new_page()
+    try:
+        exported.set_viewport_size({"width": width, "height": 848})
+        exported.goto(target.as_uri())
+        sections = exported.locator("section.markdown-page")
+        expect(sections).to_have_count(3)
+        expect(sections.nth(0).locator("math mfrac")).to_be_visible()
+        expect(sections.nth(0).locator("pre code")).to_have_text("---")
+        expect(sections.nth(1)).to_be_empty()
+        chart = sections.nth(2).locator(".dragowing-figure img")
+        expect(chart).to_be_visible()
+        assert chart.evaluate("img => img.naturalWidth") > 0
+        assert exported.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+        sections.nth(2).get_by_role("link", name="最初のページへ").click()
+        assert exported.evaluate("location.hash") == "#page-1"
+        exported.emulate_media(media="print")
+        assert sections.evaluate_all("nodes => nodes.map(n => getComputedStyle(n).breakBefore)") == ["auto", "page", "page"]
+        if width == 1280:
+            exported.pdf(path=tmp_path / "pages.pdf", prefer_css_page_size=True)
+        exported.goto(save("# 1ページだけ", "single.html").as_uri())
+        expect(exported.locator("section.markdown-page")).to_have_count(1)
+    finally:
+        exported.close()
+
+
 def test_rich_markdown_is_typed_kept_as_office_files_and_a_word_file_opens_again(page, tmp_path):
     """✍️ 💾 📂 In Chromium with a real Pyodide room (jsDelivr): what is typed is drawn again in a frame that runs nothing (the
     build's figures, math and cards with it); the header's 💾 keeps the Markdown itself and Ironmate's Word, PowerPoint and Excel
@@ -790,7 +873,7 @@ def test_rich_markdown_is_typed_kept_as_office_files_and_a_word_file_opens_again
     page.click(menu + " > summary")
     assert page.locator(f"{menu} [data-chrome-action]:visible").evaluate_all("rows => rows.map(row => row.textContent.trim())") == [
         "📝 Markdown", "📄 Word", "📽 PowerPoint", "📊 Excel", "📃 TXT（原稿）",
-        "🧮 CSV（最初の表）", "🧾 JSON（最初のJSONコード）"]
+        "🧮 CSV（最初の表）", "🧾 JSON（最初のJSONコード）", "📄 HTML（---で改ページ）"]
     assert page.locator(f'{menu} [data-save="markdown"]').is_hidden()          # the header's own 📝 gives way to this view's
     cam.hold(500)
     for key, name in (("markdown", "📝 リッチMarkdown.md"), ("docx", "📝 リッチMarkdown.docx"),

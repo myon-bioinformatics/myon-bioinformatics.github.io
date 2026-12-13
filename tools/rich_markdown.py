@@ -86,6 +86,21 @@ CSS = """
 #rich-markdown-document .rich-markdown-contents a{display:inline-block;padding:10px 0}
 """
 
+# Shared styles remain with their drawing providers; this is only page layout.
+PAGED_CSS = """
+@page{size:A4;margin:14mm}
+html{font-family:Meiryo,メイリオ,sans-serif;line-height:1.5}
+body{margin:0;padding:1rem}
+.markdown-page{max-width:68rem;margin:auto;min-height:1px;min-width:0;overflow-wrap:anywhere}
+.markdown-page + .markdown-page{border-top:1px solid #9ca3af;margin-top:1.5rem;padding-top:1rem}
+.markdown-page pre,.markdown-page [class$="-scroll"]{max-width:100%;overflow:auto}
+@media print{
+  body{padding:0}
+  .markdown-page + .markdown-page{break-before:page;border:0;margin-top:0;padding-top:0}
+}
+"""
+
+
 SCRIPT = r"""
 import { pythonRoom } from './vendor/pswb/js/async-task.js';
 const at = name => document.getElementById('rich-markdown-' + name), cfg = JSON.parse(at('config').textContent);
@@ -308,8 +323,23 @@ document.addEventListener('ui-chrome-action', async event => {  // 💾 the head
   if (!cfg.saves.includes(key) || !event.target.contains?.(box)) return;
   const report = action();
   try {
-    const made = await python(text => report(text, false), 'saved', key, box.value, saved), link = document.createElement('a');
-    link.href = URL.createObjectURL(new Blob([Uint8Array.from(atob(made.base64), c => c.charCodeAt(0))], {type: made.type}));
+    const original = box.value, link = document.createElement('a'), progress = text => report(text, false);
+    let made, bytes;
+    if (key === 'paged-html') {
+      const pages = await enhance(await python(progress, 'preview', original, cfg.languages, true));
+      const lang = document.querySelector('[data-ui-chrome]')?.lang === 'ja' ? 'ja' : 'en';
+      const csp = "default-src 'none'; img-src data:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'";
+      // Escaped tags keep PSWB from mistaking this string for the host shell.
+      bytes = '\x3c!doctype html>\x3chtml lang="' + lang + '">\x3chead>\x3cmeta charset="utf-8">' +
+        '\x3cmeta http-equiv="Content-Security-Policy" content="' + csp + '">' +
+        '\x3cmeta name="viewport" content="width=device-width, initial-scale=1">' +
+        '\x3ctitle>Markdown\x3c/title>\x3cstyle>' + cfg.paged_css + '\x3c/style>\x3c/head>\x3cbody>' + pages + '\x3c/body>\x3c/html>';
+      made = {name: 'markdown-pages.html', type: 'text/html;charset=utf-8'};
+    } else {
+      made = await python(progress, 'saved', key, original, saved);
+      bytes = Uint8Array.from(atob(made.base64), c => c.charCodeAt(0));
+    }
+    link.href = URL.createObjectURL(new Blob([bytes], {type: made.type}));
     link.download = made.name; link.click(); setTimeout(() => URL.revokeObjectURL(link.href), 1000); report('💾 ' + made.name);
   } catch (error) { report(failure(error)); }
 });
@@ -426,7 +456,7 @@ def _fence_renderers(md, *, ascii_artist, dragowing, blocks=False):
     )
 
 
-def preview(text, languages=()):
+def preview(text, languages=(), paged=False):
     """✍️ In the room: the Markdown as HTML. A fence the build drew (🎨 Shiki's colors, 🧮 Temml's math, a figure) is shown as
     it drew it while that fence is as it was; another is drawn by what the room has (ascii_artist, DRAgoWing, PySaiyanWeBoo's
     MathML check), and one nobody here draws, or that its owner refuses, stays a code block. The page shows the result in a
@@ -451,9 +481,19 @@ def preview(text, languages=()):
             except Exception:  # half typed or refused: retain the source, not an executable fragment
                 return md.markdown_to_html(md.code_block(body, language))
         return draw
-    return document_html(text, {
+    renderers = {
         language: owner(language) for language in {key.partition("\n")[0] for key in drawn} | set(live) | deferred
-    })
+    }
+    if not paged:
+        return document_html(text, renderers)
+    if not text.strip():
+        raise ValueError("原稿が空です / Empty manuscript")
+    return "".join(
+        f'<section class="markdown-page" id="page-{number}" aria-label="Page {number}">'
+        + md.markdown_to_html(page["content"], raw_html=False, fence_renderers=renderers)
+        + "</section>\n"
+        for number, page in enumerate(md.split_slides(text), 1)
+    )
 
 
 def opened_text(name, text):
@@ -651,7 +691,8 @@ def panel(ui):
         raw_html=True,
     )
     saves = {"markdown": "📝 Markdown", "docx": "📄 Word", "pptx": "📽 PowerPoint", "xlsx": "📊 Excel",
-             "txt": "📃 TXT（原稿）", "csv": "🧮 CSV（最初の表）", "json": "🧾 JSON（最初のJSONコード）"}
+             "txt": "📃 TXT（原稿）", "csv": "🧮 CSV（最初の表）", "json": "🧾 JSON（最初のJSONコード）",
+             "paged-html": "📄 HTML（---で改ページ）"}
     inputs = []
     for key, (name, formats) in INPUT_FORMATS.items():
         label = html.escape(f'{name}（{"/".join(formats)}）', quote=True)
@@ -661,9 +702,11 @@ def panel(ui):
         f'<option value="{html.escape(path, quote=True)}"{" selected" if path == SOURCE else ""}>{html.escape(label)}</option>'
         for path, label in entries
     )
+    shared_css = market.fragment_css("".join(fragments.values()), ascii_artist=aa)
     config = json.dumps({"pyodide": _module("rich_markdown_chat", ROOT / "scripts/chat.py").RUNTIME["pyodide"],
                          "sources": "rich-markdown/python.json", "saves": list(saves),
                          "languages": list(build_time),
+                         "paged_css": shared_css + PAGED_CSS,
                          "presets": presets_map,
                          "preset_fragments": {path: markup for path, markup in fragments.items()
                                               if path != SOURCE}}).replace("<", "\\u003c")
@@ -699,7 +742,7 @@ def panel(ui):
         + ui.chrome_rows_script({"save": [{"label": label, "key": key} for key, label in saves.items()]}) + '</main>'
     )
     page = ui.render_document(title="📝 リッチMarkdown", theme="github-like", trusted_html=body,
-                              css=market.fragment_css("".join(fragments.values()), ascii_artist=aa) + CSS)
+                              css=shared_css + CSS)
     page = ui.add_part(page, {"js": SCRIPT})
     room = {"makimono_pyodide.py": files("pswlib") / "makimono_pyodide.py",
             **{f"pswlib/{name}": files("pswlib") / name for name in ("html.py", "mathml.py", "render_market.py")},

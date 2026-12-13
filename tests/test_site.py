@@ -93,9 +93,9 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
     assert "form-action 'none'" in policy_document
     assert not (SITE / 'tools/rich-markdown/source.md').exists() and not (SITE / 'tools/rich-markdown/index.html').exists()
     own = re.search(r'<template data-chrome-view="rich-markdown"[^>]*>(.*?)</template>', shell, re.S)[1]
-    assert re.findall(r'data-chrome-action="([a-z]+)">([^<]+)<', own) == [
+    assert re.findall(r'data-chrome-action="([a-z-]+)">([^<]+)<', own) == [
         ('markdown', '📝 Markdown'), ('docx', '📄 Word'), ('pptx', '📽 PowerPoint'), ('xlsx', '📊 Excel'),
-        ('txt', '📃 TXT（原稿）'), ('csv', '🧮 CSV（最初の表）'), ('json', '🧾 JSON（最初のJSONコード）')]
+        ('txt', '📃 TXT（原稿）'), ('csv', '🧮 CSV（最初の表）'), ('json', '🧾 JSON（最初のJSONコード）'), ('paged-html', '📄 HTML（---で改ページ）')]
     config = json.loads(re.search(r'<script type="application/json" id="rich-markdown-config">(.*?)</script>', panel)[1])
     # Offline builds advertise no optional renderers; a wired build advertises
     # the registered grammars, not just the languages in the sample document.
@@ -105,10 +105,13 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
                for path, _ in _front()._rich_markdown().preset_entries()}
     assert len(presets) >= 2 and presets['docs/rich-markdown.md'] == source
     assert 'id="rich-markdown-preset"' in panel
+    paged_css = config.pop('paged_css')
+    assert 'break-before:page' in paged_css
+    assert 'font-family:Meiryo,メイリオ,sans-serif' in paged_css
     fragments = config.pop('preset_fragments')
     assert set(fragments) == set(presets) - {'docs/rich-markdown.md'}
     assert config == {'pyodide': CHAT.RUNTIME['pyodide'], 'sources': 'rich-markdown/python.json',
-                      'saves': ['markdown', 'docx', 'pptx', 'xlsx', 'txt', 'csv', 'json'], 'languages': languages,
+                      'saves': ['markdown', 'docx', 'pptx', 'xlsx', 'txt', 'csv', 'json', 'paged-html'], 'languages': languages,
                       'presets': presets}
     assert 'id="rich-markdown-workspace"' in panel and 'id="rich-markdown-conversion"' in panel
     rich = _front()._rich_markdown()
