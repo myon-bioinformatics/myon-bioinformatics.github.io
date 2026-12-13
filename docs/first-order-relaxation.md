@@ -19,25 +19,26 @@
 
 以下の TOON は3条件を FFSS 回路として書いた原稿です。🪄 4次元ポケットシミュレーションがこの原稿を計算して図にします。
 
-```toon ffss
-unit: 電荷（モデル量）
-observe: capacitor
-node_labels:
-  capacitor: コンデンサ
-  ground: 大地
-circuit:
-  dt: 1
-  t_end: 10
-  tanks[2]{name,area,volume}:
-    capacitor,1,100
-    ground,1,0
-  links[1]{law,src,dst,tau,delay}:
-    valve,capacitor,ground,2,0
-cases[3]:
-  - label: RC = 2
-    openings[1]: 1
-  - label: RC = 4
-    openings[1]: 0.5
-  - label: RC = 8
-    openings[1]: 0.25
+```toon
+ffss:
+  unit: 電荷（モデル量）
+  observe: capacitor
+  node_labels:
+    capacitor: コンデンサ
+    ground: 大地
+  circuit:
+    dt: 1
+    t_end: 10
+    tanks[2]{name,area,volume}:
+      capacitor,1,100
+      ground,1,0
+    links[1]{law,src,dst,tau,delay}:
+      valve,capacitor,ground,2,0
+  cases[3]:
+    - label: RC = 2
+      openings[1]: 1
+    - label: RC = 4
+      openings[1]: 0.5
+    - label: RC = 8
+      openings[1]: 0.25
 ```

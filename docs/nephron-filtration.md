@@ -65,26 +65,27 @@ graph:
 
 以下の TOON は「腎モデル」の3条件を FFSS 回路として書いた原稿です。🪄 4次元ポケットシミュレーションがこの原稿を計算して図にします。
 
-```toon ffss
-unit: モデル量
-observe: outlet
-node_labels:
-  mixing: 混合槽
-  outlet: 観測槽
-circuit:
-  dt: 1
-  t_end: 10
-  tanks[2]{name,area,volume}:
-    mixing,1,100
-    outlet,1,0
-  links[2]{law,src,dst,tau,delay}:
-    valve,mixing,outlet,3,0
-    valve,mixing,outlet,3,3
-cases[3]:
-  - label: 腎モデル・混合のみ
-    openings[2]: 1,0
-  - label: 腎モデル・半分が遅延
-    openings[2]: 0.5,0.5
-  - label: 腎モデル・すべて遅延
-    openings[2]: 0,1
+```toon
+ffss:
+  unit: モデル量
+  observe: outlet
+  node_labels:
+    mixing: 混合槽
+    outlet: 観測槽
+  circuit:
+    dt: 1
+    t_end: 10
+    tanks[2]{name,area,volume}:
+      mixing,1,100
+      outlet,1,0
+    links[2]{law,src,dst,tau,delay}:
+      valve,mixing,outlet,3,0
+      valve,mixing,outlet,3,3
+  cases[3]:
+    - label: 腎モデル・混合のみ
+      openings[2]: 1,0
+    - label: 腎モデル・半分が遅延
+      openings[2]: 0.5,0.5
+    - label: 腎モデル・すべて遅延
+      openings[2]: 0,1
 ```
