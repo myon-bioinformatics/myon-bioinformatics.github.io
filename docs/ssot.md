@@ -21,7 +21,7 @@ This repository owns canonical public data that is shared across the myon-bioinf
 | 順序 | 普段の更新 | いま Python／JSON を触る箇所 | 寄せ方と残すもの |
 | --- | --- | --- | --- |
 | 1 | 解説ノートを足す・直す（`docs/*.md`） | 追加の登録は `docs/rich-markdown-presets.toon` の1行で済む（#475）。残るのは、図の大半が JSON の `ascii-figure`／`dragowing-figure` フェンスであること（`toon` フェンスはガイドと腎臓のノートだけ）と、ノートごとのテストファイルや `tests/test_science_docs.py` の名前一覧・個数の固定値（用語の数、図の数、ガイドの `toon` フェンス数など）。文面を直すだけでテストも直すことになる。 | 新しい図は `toon` フェンスで書き、既存の JSON フェンスは触るときに同じ描画の `toon` へ置き換える。テストはカタログ（`preset_entries`）を回す共通の検査（描画できる、`<script>` がない、リンク先がある）に寄せ、ノート個別のテストと文面の個数の固定値は増やさない。手間は小さく、公開の形は変わらない。 |
-| 2 | 🧰 道具カードの名前・説明・翻訳 | `scripts/front_page.py` の `PORTAL` に、表示名・日英の説明・10言語の訳語（`words`）と、画面 ID・提供元・ビルドや操作の定義が混在。README の道具の表はここから生成され、テストも文言を参照する。 | 表示名・説明・訳語だけを TOON の表へ移し、`PORTAL` は ID で読み合わせる。まず1カードで試す。画面 ID・提供元・`make`／`build` は Python に残し、動的に得られる項目は複製しない。手間は中くらい。 |
+| 2 | 🧰 道具カードの名前・説明・翻訳 | ✅ 移行済み: `docs/intro.md` の 🧰 Tools の TOON（`tools` の表で並び・名前・日英の説明・まとめ先、`words` の表で10言語の訳語）を直す。以前は `scripts/front_page.py` の `PORTAL` に、表示名・説明・訳語と画面 ID・提供元・ビルドや操作の定義が混在していた。 | `PORTAL` は原稿を ID で `WIRING`（提供元・`make`／`build`・保存形式・リンク・🎥 の操作）と読み合わせて作る。🪐 の場所の絵文字と名前はワールドから動的に足し、原稿に複製しない。README の道具の表は従来どおり生成。 |
 | 3 | プロジェクトの説明・追加トピック | ✅ 移行済み: `docs/intro.md` の 📦 Projects の TOON 表を直す。以前は `projects.json` を手で編集していた（2026-11-13 以降 27 回）。 | Markdown＋TOON の表を原稿にし、`projects.json` は既存の URL と形のまま生成して二重入力をなくす。受け付けるキーの検査（Ownership rules 5）は生成の前後で同じに保つ。他リポジトリも読むので形は変えない。 |
 | 4 | プロフィールの文章 | 自己紹介は `docs/intro*.md` に移済み。`profile.json` には見出し・現在の関心・経歴の説明など人が書く文が残る（同 6 回）。 | 文章は Markdown へ、`profile.json` は事実と既存の互換項目だけにする。履歴や GitHub 由来の事実は上書きしない。 |
 | 5 | 画面の並び・週次ノートの登録 | `site.xml`（同 1 回）。 | 更新が少ないので、必要になったときに並びと文書の登録だけを TOON から扱う。既存の入口・アンカー・公開 URL は保つ。 |

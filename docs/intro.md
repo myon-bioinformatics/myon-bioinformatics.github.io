@@ -72,3 +72,38 @@ projects[21]:
     desc: "Experiments in short expressions that keep their meaning for a given reader: which shared knowledge or rules make them understandable. Measures characters, UTF-8 bytes and LLM tokens across shared machine-to-machine rulebooks, human-readable shorthand and multilingual layers."
     topics[4]: llm,compression,tokenizer,multilingual
 ```
+
+## 🧰 Tools
+
+The 🧰 Tools cards, in shelf order: `title` (an emoji, then its one name), `text` and `text_en` (70 characters at most). A row with `in` is a tool held by that card (its own #panel, switched by the shared tabs). `words` are each name in 🌐's other languages. What builds each tool (`make`, `build`, its sources and saves) stays in `scripts/front_page.py` (`WIRING`), read by `id`; 🪐 adds its places' emoji and names from the world.
+
+```toon
+tools[12]{id,in,title,text,text_en}:
+  documents,"",📝 文書生成工房,"",""
+  rich-markdown,documents,📝 リッチMarkdown,文章・表・図・数式を Markdown で打って表示。💾 Word・PowerPoint・Excel、📂 Word も開く。,"Write prose, tables, diagrams, and math in Markdown; export to Word, PowerPoint, and Excel, or open Word files."
+  html-import,documents,📄 HTML文書取込,HTML を貼るかファイルを選び、本文・見出し・リンクを端末の中で抽出。,"Paste HTML or pick a file to extract body text, headings, and links locally in your browser."
+  format-lab,documents,🗃️ 形式変換・検証,ファイルや貼った原文を静的検査し、Base64 の復元差分と検証記録を確認。CaChereCyCle の資産は SHA-256 も照合。,"Inspect files or pasted text statically, check Base64 round-trips and verification logs, and verify CaChereCyCle SHA-256."
+  maps,"",📍 地図URL・座標ピン留め,実在の緯度・経度から Apple Maps と Google Maps の URL を作り、地点をピン留め・共有。,"Build Apple Maps and Google Maps URLs from real coordinates, then pin and share locations."
+  worlds,"",🪐 仮想・拡張エリア,緯度・経度ではなく、歩いて回る空間。,Walkable virtual spaces beyond coordinates.
+  slide-studio,"",📽️ 画像・スライド工房,画像とスライドを1画面で編集。ヒートマップのシーン JSON を取り込み、PNG・SVG・PPTX に出力。,"Edit images and slides in one view; import heatmap scene JSON and export to PNG, SVG, or PPTX."
+  heatmap,"",🌡️ ヒートマップ,数値行列か Plotly の heatmap を描き、SVG・PNG・CSV・Excel・シーン JSON に。工房で編集できる。,"Plot numeric matrices or Plotly heatmaps and export SVG, PNG, CSV, Excel, or scene JSON for the studio."
+  chat,"",💬 横断チャット,Markdown・ASCII アート・圧縮・索引・🧯 triage・🔌 MCP・🧾 テスト結果の相談を Python と 🤖 LLM で。,"Cross-repo chat for Markdown, ASCII art, compression, search, triage, MCP, and test results with Python and LLMs."
+  gif,"",🎞 GIF工房,手持ちの画像を並べて GIF に。端末の中で完結し、画像はどこにも送らず保存もしない。,Assemble local images into a GIF entirely in your browser; nothing is uploaded or stored.
+  listen,"",🎵 音楽スタジオ,歌詞・コード進行・曲順を組んで作曲。4 種の試験音を無加工・LPF・HPF・BPF で聴き比べる。,"Compose with lyrics, chord progressions, and song order; compare 4 test tones raw or with LPF, HPF, and BPF."
+  molecule,"",⚛️ 分子ビューア,PDB・mmCIF・SDF・XYZ か PDB ID の原子を 3Dmol で回し、📏 SSIS が距離を数え図に。ファイルは端末の中だけ。,Rotate PDB/mmCIF/SDF/XYZ structures in 3Dmol and measure atomic contacts with SSIS locally in your browser.
+words[14]{tool,ja,en,fr,es,pt,ar,zh,ru,id,de,sw}:
+  documents,文書生成工房,Document tools,Outils de documents,Herramientas de documentos,Ferramentas de documentos,أدوات المستندات,文档工具,Инструменты для документов,Alat dokumen,Dokumentwerkzeuge,Zana za hati
+  rich-markdown,リッチMarkdown,Rich Markdown,Markdown enrichi,Markdown enriquecido,Markdown enriquecido,ماركداون غني,富 Markdown,Расширенный Markdown,Markdown kaya,Rich Markdown,Markdown tajiri
+  html-import,HTML文書取込,HTML import,Import HTML,Importar HTML,Importar HTML,استيراد HTML,HTML 导入,Импорт HTML,Impor HTML,HTML-Import,Kuingiza HTML
+  format-lab,形式変換・検証,Format conversion & checks,Conversion et vérification de formats,Conversión y verificación de formatos,Conversão e verificação de formatos,تحويل الصيغ والتحقق منها,格式转换与校验,Преобразование и проверка форматов,Konversi dan pemeriksaan format,Formatumwandlung und Prüfung,Ubadilishaji na ukaguzi wa miundo
+  maps,地図URL・座標ピン留め,Map URLs & coordinate pins,URL de carte et épingles de coordonnées,URL de mapa y chinchetas de coordenadas,URL de mapa e alfinetes de coordenadas,روابط الخرائط ودبابيس الإحداثيات,地图 URL 与坐标图钉,URL карт и метки координат,URL peta dan penanda koordinat,Karten-URLs und Koordinaten-Pins,URL za ramani na pini za kuratibu
+  worlds,仮想・拡張エリア,Virtual & extended areas,Espaces virtuels et étendus,Áreas virtuales y extendidas,Áreas virtuais e estendidas,مناطق افتراضية وموسّعة,虚拟与扩展区域,Виртуальные и расширенные области,Area virtual dan perluasan,Virtuelle und erweiterte Bereiche,Maeneo pepe na yaliyopanuliwa
+  slide-studio,画像・スライド工房,Image & slide studio,Atelier image et diapositive,Taller de imágenes y diapositivas,Estúdio de imagens e slides,استوديو الصور والشرائح,图像和幻灯片工坊,Студия изображений и слайдов,Studio gambar dan slide,Bild- und Folienstudio,Studio ya picha na slaidi
+  heatmap,ヒートマップ,Heatmap,Carte de chaleur,Mapa de calor,Mapa de calor,خريطة حرارية,热图,Тепловая карта,Peta panas,Heatmap,Ramani ya joto
+  heatmap,画像・スライド工房で編集,Edit in the image & slide studio,Modifier dans l’atelier image et diapositive,Editar en el taller de imágenes y diapositivas,Editar no estúdio de imagens e slides,حرّر في استوديو الصور والشرائح,在图像和幻灯片工坊中编辑,Редактировать в студии изображений и слайдов,Edit di studio gambar dan slide,Im Bild- und Folienstudio bearbeiten,Hariri katika studio ya picha na slaidi
+  chat,横断チャット,Cross-repo chat,Chat inter-dépôts,Chat entre repositorios,Chat entre repositórios,دردشة عبر المستودعات,跨仓库聊天,Чат по всем репозиториям,Obrolan lintas repo,Repo-übergreifender Chat,Gumzo la hazina zote
+  chat,テスト結果,Test results,Résultats de tests,Resultados de pruebas,Resultados de testes,نتائج الاختبار,测试结果,Результаты тестов,Hasil pengujian,Testergebnisse,Matokeo ya majaribio
+  gif,GIF工房,GIF studio,Atelier GIF,Taller GIF,Oficina GIF,استوديو GIF,GIF 工坊,Студия GIF,Studio GIF,GIF-Werkstatt,Studio ya GIF
+  listen,音楽スタジオ,Music studio,Studio de musique,Estudio de música,Estúdio de música,استوديو الموسيقى,音乐工作室,Музыкальная студия,Studio musik,Musikstudio,Studio ya muziki
+  molecule,分子ビューア,Molecule viewer,Visionneuse de molécules,Visor de moléculas,Visualizador de moléculas,عارض الجزيئات,分子查看器,Просмотр молекул,Penampil molekul,Molekülbetrachter,Kitazamaji cha molekuli
+```

@@ -20,23 +20,26 @@ _services = json.loads((Path(__file__).resolve().parents[1] / 'services.json').r
 _site_url = _services['portfolio']['pages']['url']
 
 
-# 🧰 Tools: one card per tool (a #panel of tools/index.html, or a page elsewhere), practical tools only. Its ``title`` (emoji, then
-# Japanese) is the tool's one name: the card, 🚪, the screen's 🏠 list and its tab. ``text`` (70 characters at most) says what it does,
-# on the card and on the screen's board while it is open. ``links``: the first opens it (without ``links``, 開く → its #panel,
-# ./tools/#id); any other leads to a relative, named by its own emoji and words. ``build``: a tool another repository makes, as
-# ``{'repository', 'run', 'page'}`` (run with python in its checkout; ``{out}`` is where it writes its site, else its page is stdout;
-# ``page``, the folder of that site the tool is); it is placed at tools/<id>/ and framed on the screen when it has its own CSP.
-# ``make``: a tool this site makes, the function (scripts/project_pages.py, or ``path/to/module.py:function`` from the repository root) that
-# returns its document, or ``{path: content}``: its one #panel and the files it brings (hash-locked); a maker that takes ``output``
-# is made when the site is built, from what ``record``, the function run at deploy time (``--record``), put there.
-# One card is one tool: its folder, its #panel, 🚪, 🏠 and README's table follow from it. A card may hold more tools (``with``: each as a
-# card is written, a #panel of its own): the shelf opens the first view; the shared view group switches its members (``_card``, ``portal_tools``).
-# 💾 ``saves`` is what a tool also leaves as a file, rows of the header's 💾 while it shows (project_pages.py SAVES: txt, docx, csv, xlsx). ``words`` are the names in 🌐's other languages. ``from`` names the repositories a card is built from (🧩, plain
-# text; 🚀 Projects links them): the card is a tool made of their parts, not those projects. Everything is escaped.
-# ``tap``: what the card's 🎥 sample taps first on its pages (project_pages.py ``record_samples(taps=…)``).
+# 🧰 Tools: one card per tool (a #panel of tools/index.html, or a page elsewhere), practical tools only. What a visitor reads is written
+# in the manuscript (docs/intro.md, 🧰 Tools: ``tools`` and ``words``): each card's ``title`` (emoji, then Japanese; the tool's one
+# name: the card, 🚪, the screen's 🏠 list and its tab), ``text``/``text_en`` (70 characters at most; on the card and on the
+# screen's board while it is open), the shelf's order, ``in`` (a tool held by a card: its own #panel, the shared view group switches
+# them; ``_card``, ``portal_tools``) and ``words`` (the names in 🌐's other languages). ``WIRING`` keeps, by ``id``, how each is made:
+# ``links``: the first opens it (without ``links``, 開く → its #panel, ./tools/#id); any other leads to a relative, named by its own
+# emoji and words. ``build``: a tool another repository makes, as ``{'repository', 'run', 'page'}`` (run with python in its checkout;
+# ``{out}`` is where it writes its site, else its page is stdout; ``page``, the folder of that site the tool is); it is placed at
+# tools/<id>/ and framed on the screen when it has its own CSP. ``make``: a tool this site makes, the function (scripts/project_pages.py,
+# or ``path/to/module.py:function`` from the repository root) that returns its document, or ``{path: content}``: its one #panel and
+# the files it brings (hash-locked); a maker that takes ``output`` is made when the site is built, from what ``record``, the function
+# run at deploy time (``--record``), put there. One card is one tool: its folder, its #panel, 🚪, 🏠 and README's table follow from it.
+# 💾 ``saves`` is what a tool also leaves as a file, rows of the header's 💾 while it shows (project_pages.py SAVES: txt, docx, csv, xlsx).
+# ``from`` names the repositories a card is built from (🧩, plain text; 🚀 Projects links them): the card is a tool made of their
+# parts, not those projects. Everything is escaped. ``tap``: what the card's 🎥 sample taps first on its pages
+# (project_pages.py ``record_samples(taps=…)``).
 # 🪐 The places of the one world, name → ``emoji words``, nothing written here: world_shell.py's one list (``places``: its areas, the
 # first is where its panel opens, then 📷 each floor that shows the camera behind it, by its first spot's #name). An area or such a
-# floor added there is a 🛗 row, a link of the 🪐 card, so a 🚪 row (🚪 reads this page's links), and a 🎥 frame.
+# floor added there is a 🛗 row, a link of the 🪐 card, so a 🚪 row (🚪 reads this page's links), and a 🎥 frame; its emoji follow
+# the card's text and its names join the card's words.
 _shell, _world = (runpy.run_path(str(Path(__file__).with_name(name))) for name in ('world_shell.py', 'world.py'))
 _parse_xml = runpy.run_path(str(Path(__file__).resolve().parents[1] / 'vendor/ironlib/xml_structure.py'))['parse_xml_element']
 _tree = _shell['places'](types.SimpleNamespace(**_world))
@@ -45,75 +48,53 @@ _places = {place['route']: place['label'] for place in _tree} | {
 _named = {label.partition(' ')[2] for label in _places.values()}
 _english = {tool['label']: tool['label_en'] for spec in _world['EXAMPLES'].values()      # 🌐 a place the catalogue has no words for reads by
             for tool in (spec.get('tools') or {}).values() if tool.get('label_en')}        # the name its own world gives it (label_en)
-PORTAL = [
- {'title': '📝 文書生成工房', 'id': 'documents',       # 🗂 one entrance; the shared tabs switch document operations
-  'text': '',
-  'words': {'文書生成工房': ['Document tools', 'Outils de documents', 'Herramientas de documentos', 'Ferramentas de documentos', 'أدوات المستندات', '文档工具', 'Инструменты для документов', 'Alat dokumen', 'Dokumentwerkzeuge', 'Zana za hati']},
-  'with': [
-   {'title': '📝 リッチMarkdown', 'id': 'rich-markdown',      # 💾 its own rows (Markdown・Word・PowerPoint・Excel): tools/rich_markdown.py
-    'text': '文章・表・図・数式を Markdown で打って表示。💾 Word・PowerPoint・Excel、📂 Word も開く。',
-    'text_en': 'Write prose, tables, diagrams, and math in Markdown; export to Word, PowerPoint, and Excel, or open Word files.',
-    'words': {'リッチMarkdown': ['Rich Markdown', 'Markdown enrichi', 'Markdown enriquecido', 'Markdown enriquecido', 'ماركداون غني', '富 Markdown', 'Расширенный Markdown', 'Markdown kaya', 'Rich Markdown', 'Markdown tajiri']},
-    'from': ('markdown', 'ascii_artist', 'DRAgoWing', 'Ironmate', 'PySaiyanWeBoo'), 'make': 'tools/rich_markdown.py:panel'},
-   {'title': '📄 HTML文書取込', 'id': 'html-import', 'saves': ('txt', 'docx'),
-    'text': 'HTML を貼るかファイルを選び、本文・見出し・リンクを端末の中で抽出。',
-    'text_en': 'Paste HTML or pick a file to extract body text, headings, and links locally in your browser.',
-    'words': {'HTML文書取込': ['HTML import', 'Import HTML', 'Importar HTML', 'Importar HTML', 'استيراد HTML', 'HTML 导入', 'Импорт HTML', 'Impor HTML', 'HTML-Import', 'Kuingiza HTML']},
-    'from': ('PySaiyanWeBoo',), 'make': 'html_import_panel'},
-   {'title': '🗃️ 形式変換・検証', 'id': 'format-lab', 'saves': ('txt', 'docx'),
-    'text': 'ファイルや貼った原文を静的検査し、Base64 の復元差分と検証記録を確認。CaChereCyCle の資産は SHA-256 も照合。',
-    'text_en': 'Inspect files or pasted text statically, check Base64 round-trips and verification logs, and verify CaChereCyCle SHA-256.',
-    'words': {'形式変換・検証': ['Format conversion & checks', 'Conversion et vérification de formats', 'Conversión y verificación de formatos', 'Conversão e verificação de formatos', 'تحويل الصيغ والتحقق منها', '格式转换与校验', 'Преобразование и проверка форматов', 'Konversi dan pemeriksaan format', 'Formatumwandlung und Prüfung', 'Ubadilishaji na ukaguzi wa miundo']},
-    'from': ('myon-bioinformatics', 'PySaiyanWeBoo'),
-    'build': {'repository': 'myon-bioinformatics/myon-bioinformatics', 'run': ('tools/format-lab/build.py', '{out}')}}]},
- {'title': '📍 地図URL・座標ピン留め', 'id': 'maps',
-  'text': '実在の緯度・経度から Apple Maps と Google Maps の URL を作り、地点をピン留め・共有。',
-  'text_en': 'Build Apple Maps and Google Maps URLs from real coordinates, then pin and share locations.',
-  'words': {'地図URL・座標ピン留め': ['Map URLs & coordinate pins', 'URL de carte et épingles de coordonnées', 'URL de mapa y chinchetas de coordenadas', 'URL de mapa e alfinetes de coordenadas', 'روابط الخرائط ودبابيس الإحداثيات', '地图 URL 与坐标图钉', 'URL карт и метки координат', 'URL peta dan penanda koordinat', 'Karten-URLs und Koordinaten-Pins', 'URL za ramani na pini za kuratibu']},
-  'from': ('PySaiyanWeBoo',), 'make': 'maps_panel',
-  'links': [('開く →', './tools/#maps')]},
- {'title': '🪐 仮想・拡張エリア', 'id': 'worlds', 'tap': '.ui-world-pick [data-emoji]',      # 🌍 not the map: places that are walked
-  'text': '緯度・経度ではなく、歩いて回る空間。' + ' '.join(label.partition(' ')[0] for label in _places.values()),
-  'text_en': 'Walkable virtual spaces beyond coordinates. ' + ' '.join(label.partition(' ')[0] for label in _places.values()),
-  'words': {'仮想・拡張エリア': ['Virtual & extended areas', 'Espaces virtuels et étendus', 'Áreas virtuales y extendidas', 'Áreas virtuais e estendidas', 'مناطق افتراضية وموسّعة', '虚拟与扩展区域', 'Виртуальные и расширенные области', 'Area virtual dan perluasan', 'Virtuelle und erweiterte Bereiche', 'Maeneo pepe na yaliyopanuliwa'], **{ja: [en] * 10 for ja, en in _english.items() if ja in _named},
-            **{ja: list(row) for ja, *row in _world['WORLD_TEXT'].values() if ja in _named}},
-  'from': ('PySaiyanWeBoo', 'OnTautoLogy'), 'make': 'worlds_panel',
-  'links': [('開く →', './tools/#worlds')] + [(f'{label} →', f'./tools/#{name}') for name, label in list(_places.items())[1:]]},
- {'title': '📽️ 画像・スライド工房', 'id': 'slide-studio',
-  'text': '画像とスライドを1画面で編集。ヒートマップのシーン JSON を取り込み、PNG・SVG・PPTX に出力。',
-  'text_en': 'Edit images and slides in one view; import heatmap scene JSON and export to PNG, SVG, or PPTX.',
-  'words': {'画像・スライド工房': ['Image & slide studio', 'Atelier image et diapositive', 'Taller de imágenes y diapositivas', 'Estúdio de imagens e slides', 'استوديو الصور والشرائح', '图像和幻灯片工坊', 'Студия изображений и слайдов', 'Studio gambar dan slide', 'Bild- und Folienstudio', 'Studio ya picha na slaidi']},
-  'from': ('PySaiyanWeBoo', 'Ironmate'),
-  'build': {'repository': 'myon-bioinformatics/Ironmate', 'run': ('portfolio:slide-studio',)}},
- {'title': '🌡️ ヒートマップ', 'id': 'heatmap', 'saves': ('csv', 'xlsx'),
-  'text': '数値行列か Plotly の heatmap を描き、SVG・PNG・CSV・Excel・シーン JSON に。工房で編集できる。',
-  'text_en': 'Plot numeric matrices or Plotly heatmaps and export SVG, PNG, CSV, Excel, or scene JSON for the studio.',
-  'words': {'ヒートマップ': ['Heatmap', 'Carte de chaleur', 'Mapa de calor', 'Mapa de calor', 'خريطة حرارية', '热图', 'Тепловая карта', 'Peta panas', 'Heatmap', 'Ramani ya joto'], '画像・スライド工房で編集': ['Edit in the image & slide studio', 'Modifier dans l’atelier image et diapositive', 'Editar en el taller de imágenes y diapositivas', 'Editar no estúdio de imagens e slides', 'حرّر في استوديو الصور والشرائح', '在图像和幻灯片工坊中编辑', 'Редактировать в студии изображений и слайдов', 'Edit di studio gambar dan slide', 'Im Bild- und Folienstudio bearbeiten', 'Hariri katika studio ya picha na slaidi']},
-  'from': ('DRAgoWing', 'Ironmate'),
-  'build': {'repository': 'myon-bioinformatics/DRAgoWing', 'run': ('scripts/build_heatmap_page.py',)},   # 🌡️ its page on stdout
-  'links': [('開く →', './tools/#heatmap'), ('📽️ 画像・スライド工房で編集 →', './tools/#slide-studio')]},
- {'title': '💬 横断チャット', 'id': 'chat',
-  'text': 'Markdown・ASCII アート・圧縮・索引・🧯 triage・🔌 MCP・🧾 テスト結果の相談を Python と 🤖 LLM で。',
-  'text_en': 'Cross-repo chat for Markdown, ASCII art, compression, search, triage, MCP, and test results with Python and LLMs.',
-  'words': {'横断チャット': ['Cross-repo chat', 'Chat inter-dépôts', 'Chat entre repositorios', 'Chat entre repositórios', 'دردشة عبر المستودعات', '跨仓库聊天', 'Чат по всем репозиториям', 'Obrolan lintas repo', 'Repo-übergreifender Chat', 'Gumzo la hazina zote'],
-            'テスト結果': ['Test results', 'Résultats de tests', 'Resultados de pruebas', 'Resultados de testes', 'نتائج الاختبار', '测试结果', 'Результаты тестов', 'Hasil pengujian', 'Testergebnisse', 'Matokeo ya majaribio']},
-  'from': ('markdown', 'ascii_artist', 'cli_args', 'xprobe', 'TalkCompress', 'MAKIMONO', 'Err-o-RoadRunner', 'PySaiyanWeBoo'),
-  'make': 'chat_panel', 'record': 'record_chat'},
- {'title': '🎞 GIF工房', 'id': 'gif',
-  'text': '手持ちの画像を並べて GIF に。端末の中で完結し、画像はどこにも送らず保存もしない。',
-  'text_en': 'Assemble local images into a GIF entirely in your browser; nothing is uploaded or stored.',
-  'words': {'GIF工房': ['GIF studio', 'Atelier GIF', 'Taller GIF', 'Oficina GIF', 'استوديو GIF', 'GIF 工坊', 'Студия GIF', 'Studio GIF', 'GIF-Werkstatt', 'Studio ya GIF']},
-  'from': ('PySaiyanWeBoo',), 'make': 'gif_panel'},
- {'title': '🎵 音楽スタジオ', 'id': 'listen',
-  'text': '歌詞・コード進行・曲順を組んで作曲。4 種の試験音を無加工・LPF・HPF・BPF で聴き比べる。',
-  'text_en': 'Compose with lyrics, chord progressions, and song order; compare 4 test tones raw or with LPF, HPF, and BPF.',
-  'words': {'音楽スタジオ': ['Music studio', 'Studio de musique', 'Estudio de música', 'Estúdio de música', 'استوديو الموسيقى', '音乐工作室', 'Музыкальная студия', 'Studio musik', 'Musikstudio', 'Studio ya muziki']},
-  'from': ('SciSeqInfSuites', 'DRAgoWing', 'PySaiyanWeBoo'), 'make': 'scripts/listen_lab.py:listen_panel'},
- {'title': '⚛️ 分子ビューア', 'id': 'molecule',
-  'text': 'PDB・mmCIF・SDF・XYZ か PDB ID の原子を 3Dmol で回し、📏 SSIS が距離を数え図に。ファイルは端末の中だけ。',
-  'text_en': 'Rotate PDB/mmCIF/SDF/XYZ structures in 3Dmol and measure atomic contacts with SSIS locally in your browser.',
-  'words': {'分子ビューア': ['Molecule viewer', 'Visionneuse de molécules', 'Visor de moléculas', 'Visualizador de moléculas', 'عارض الجزيئات', '分子查看器', 'Просмотр молекул', 'Penampil molekul', 'Molekülbetrachter', 'Kitazamaji cha molekuli']},
-  'from': ('MAKIMONO', 'SciSeqInfSuites', 'DRAgoWing', 'PySaiyanWeBoo'), 'make': 'molecule_panel'}]
+WIRING = {
+ 'documents': {},
+ 'rich-markdown': {'from': ('markdown', 'ascii_artist', 'DRAgoWing', 'Ironmate', 'PySaiyanWeBoo'), 'make': 'tools/rich_markdown.py:panel'},
+ 'html-import': {'saves': ('txt', 'docx'), 'from': ('PySaiyanWeBoo',), 'make': 'html_import_panel'},
+ 'format-lab': {'saves': ('txt', 'docx'), 'from': ('myon-bioinformatics', 'PySaiyanWeBoo'),
+                'build': {'repository': 'myon-bioinformatics/myon-bioinformatics', 'run': ('tools/format-lab/build.py', '{out}')}},
+ 'maps': {'from': ('PySaiyanWeBoo',), 'make': 'maps_panel'},
+ 'worlds': {'tap': '.ui-world-pick [data-emoji]', 'from': ('PySaiyanWeBoo', 'OnTautoLogy'), 'make': 'worlds_panel',   # 🌍 not the map
+            'places': ' '.join(label.partition(' ')[0] for label in _places.values()),
+            'words': {**{ja: [en] * 10 for ja, en in _english.items() if ja in _named},
+                      **{ja: list(row) for ja, *row in _world['WORLD_TEXT'].values() if ja in _named}},
+            'links': [('開く →', './tools/#worlds')] + [(f'{label} →', f'./tools/#{name}') for name, label in list(_places.items())[1:]]},
+ 'slide-studio': {'from': ('PySaiyanWeBoo', 'Ironmate'), 'build': {'repository': 'myon-bioinformatics/Ironmate', 'run': ('portfolio:slide-studio',)}},
+ 'heatmap': {'saves': ('csv', 'xlsx'), 'from': ('DRAgoWing', 'Ironmate'),
+             'build': {'repository': 'myon-bioinformatics/DRAgoWing', 'run': ('scripts/build_heatmap_page.py',)},   # 🌡️ its page on stdout
+             'links': [('開く →', './tools/#heatmap'), ('📽️ 画像・スライド工房で編集 →', './tools/#slide-studio')]},
+ 'chat': {'from': ('markdown', 'ascii_artist', 'cli_args', 'xprobe', 'TalkCompress', 'MAKIMONO', 'Err-o-RoadRunner', 'PySaiyanWeBoo'),
+          'make': 'chat_panel', 'record': 'record_chat'},
+ 'gif': {'from': ('PySaiyanWeBoo',), 'make': 'gif_panel'},
+ 'listen': {'from': ('SciSeqInfSuites', 'DRAgoWing', 'PySaiyanWeBoo'), 'make': 'scripts/listen_lab.py:listen_panel'},
+ 'molecule': {'from': ('MAKIMONO', 'SciSeqInfSuites', 'DRAgoWing', 'PySaiyanWeBoo'), 'make': 'molecule_panel'}}
+LANGUAGES = ('en', 'fr', 'es', 'pt', 'ar', 'zh', 'ru', 'id', 'de', 'sw')   # 🌐 the order of a ``words`` row
+
+
+def _shelf(written: dict) -> list[dict]:
+    """🧰 The cards as the manuscript places them (``tools``, ``words``), each joined by ``id`` with its ``WIRING``."""
+    rows, words = written['tools'], written['words']
+    ids = [row['id'] for row in rows]
+    if len(set(ids)) != len(ids) or set(ids) != set(WIRING) or {row['tool'] for row in words} - set(ids):
+        raise ValueError(f'{MANUSCRIPT}: 🧰 tools name each WIRING id once, and words name those tools')
+    cards, held = [], {}
+    for row in rows:
+        wired = dict(WIRING[row['id']])
+        places = wired.pop('places', '')
+        card = {'title': row['title'], 'id': row['id'],
+                'text': row['text'] + places if row['text'] else '',          # 🪐 a Japanese sentence ends in 。, no space
+                **({'text_en': ' '.join(filter(None, (row['text_en'], places)))} if row['text_en'] else {}),
+                'words': {word['ja']: [word[code] for code in LANGUAGES] for word in words if word['tool'] == row['id']}
+                         | wired.pop('words', {}), **wired}
+        if row['in']:
+            if row['in'] not in held:
+                raise ValueError(f"{MANUSCRIPT}: 🧰 {row['id']} is in a card written above it")
+            held[row['in']].append(card)
+        else:
+            cards.append(card)
+            held[row['id']] = card.setdefault('with', []) if not ('make' in card or 'build' in card) else []
+    return [{k: v for k, v in card.items() if k != 'with' or v} for card in cards]
 
 
 def _year_time(year):
@@ -131,9 +112,6 @@ def _card(card: dict) -> dict:
     return {'links': own or entry, **card,
             'words': {ja: row for part in (card, *held) for ja, row in part.get('words', {}).items()},
             'from': tuple(dict.fromkeys(name for part in (card, *held) for name in part.get('from', ())))}
-
-
-PORTAL = [_card(card) for card in PORTAL]
 
 
 def portal_tools() -> list[dict]:
@@ -486,6 +464,9 @@ def manuscript(root: Path | None = None) -> dict:
             and all(isinstance(topic, str) and topic for topic in row.get('topics', [])) for row in projects):
         raise ValueError(f'{MANUSCRIPT}: projects is a list of name, desc, topics')
     return data
+
+
+PORTAL = [_card(card) for card in _shelf(manuscript())]
 
 
 def public_json(root: Path | None = None) -> dict[str, str]:
