@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-12T21:08:15Z",
+  "generatedAt": "2026-12-13T07:09:08Z",
   "owner": "myon-bioinformatics",
   "count": 49,
   "repos": [
@@ -648,7 +648,7 @@
       "homepage": "https://myon-bioinformatics.github.io/myon-bioinformatics/",
       "pages": "https://myon-bioinformatics.github.io/myon-bioinformatics/",
       "readmeHeading": "👋 Summary / 自己紹介",
-      "readmeSummary": "Bioinformatics → Security / Backend engineer. I design and build practical CLI and browser tools: mostly single-file, standard-library Python, with Node.js for JavaScript libraries and Dart/Flutter for multi-platform apps. Each tool is verified in CI (cross-browser tests, JUnit evidence) and shared…",
+      "readmeSummary": "Bioinformatics was my starting point. My background includes genomic data pipelines, network security tooling, and backend development.",
       "readmeUrl": "https://raw.githubusercontent.com/myon-bioinformatics/myon-bioinformatics/main/README.md"
     },
     {
