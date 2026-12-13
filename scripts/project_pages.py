@@ -2548,7 +2548,8 @@ def tools_readme() -> str:
 
 def refresh_lock(root: Path = ROOT) -> dict:
     """After uv.lock moves PySaiyanWeBoo: rewrite the lock from the installed generator (its shared assets; the generated files are not kept in
-    git) and README's table of the cards (``tools_readme``), which a new card also changes."""
+    git), the public JSON the front page's manuscript publishes (``front_page.public_json``), and README's table of the cards
+    (``tools_readme``), which a new card also changes."""
     import pysaiyanweboo as ui
     commit = installed_commit()
     verify_pin(commit, root)
@@ -2559,6 +2560,8 @@ def refresh_lock(root: Path = ROOT) -> dict:
         'outputs': {target: hashlib.sha256(data).hexdigest() for target, data in render(ui).items()},
     }
     (root / 'pswb-assets.lock.json').write_text(json.dumps(lock, indent=2) + '\n', encoding='utf-8')
+    for name, text in _front_module().public_json(root).items():         # 📤 projects.json from the manuscript (docs/intro.md)
+        (root / name).write_text(text, encoding='utf-8')
     readme = root / 'README.md'
     if readme.is_file():                                                  # 🧰 the table between its marks, nothing else
         text = readme.read_text(encoding='utf-8')
@@ -2573,7 +2576,7 @@ def main(argv=None):
     parser.add_argument('--copy-source', type=Path, metavar='DIR', help='copy the static files served verbatim by Pages')
     parser.add_argument('--stage', type=Path, help='write the whole site (source tree plus generated assets) under this directory')
     parser.add_argument('--refresh-lock', action='store_true',
-                        help="rewrite pswb-assets.lock.json from the installed generator, and the README's 🧰 table from the cards")
+                        help="rewrite pswb-assets.lock.json from the installed generator, projects.json from docs/intro.md, and the README's 🧰 table from the cards")
     parser.add_argument('--record-samples', type=Path, metavar='DIR',
                         help="🎥 record a moving sample of every repository's Pages and of every 🧰 Tools card's page under DIR/media/pages/ (Chromium; best effort)")
     parser.add_argument('--record', type=Path, metavar='DIR',

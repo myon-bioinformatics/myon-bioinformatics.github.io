@@ -1,7 +1,8 @@
 """The portfolio's front page (index.html), built in Python: no index.html, index.js, style.css or renderer.css in the repository.
 
 ``document()`` returns the one page that ``scripts/project_pages.py`` writes at build time. Everything a visitor reads is
-made here from ``profile.json``, ``api/repos.json`` and ``projects.json``: the page shell, the 🧰 Tools cards
+made here from ``profile.json``, ``api/repos.json`` and the page's manuscript ``docs/intro.md`` (``manuscript``: the intro, then
+the ``toon`` data of each later section, such as the Projects curation that ``projects.json`` publishes): the page shell, the 🧰 Tools cards
 (``PORTAL``), and the profile and projects in each notation (cards, XML-like, JSON, Markdown). The colour themes are
 PySaiyanWeBoo's palettes, picked in the site chrome's ⚙️ 🎨, beside 🎛️ the display mode (the row the page declares: ``rows()``). The page script only switches between what Python built, filters projects and fills the AI
 highlight slots with what the public GitHub API returns in the browser.
@@ -215,7 +216,8 @@ NOTATION_CLASS = {'web': '', 'xml': 'notation-root xml-renderer', 'json': 'notat
 
 
 def project_catalog(catalog: dict, curated: list, samples=frozenset()) -> list[dict]:
-    """The projects to show: every public, non-archived repository of ``api/repos.json``, with ``projects.json`` curation.
+    """The projects to show: every public, non-archived repository of ``api/repos.json``, with the manuscript's curation
+    (``manuscript()["projects"]``, which ``projects.json`` publishes).
 
     The catalog owns name and URL; curation only adds a description and topics, and entries for repositories that are
     not in the catalog are ignored. ``samples`` (lower-case names) are the repositories whose 🎥 moving sample of their
@@ -460,6 +462,53 @@ def _markdown_source(root: Path, relative: str) -> str:
     return path.read_text(encoding='utf-8')
 
 
+MANUSCRIPT = 'docs/intro.md'
+
+
+def _sections(text: str) -> list[str]:
+    """The ``## `` sections of a Markdown manuscript, outside code fences, each with its heading line."""
+    parts, fence = [[]], None
+    for line in text.splitlines(keepends=True):
+        mark = re.match(r'(`{3,}|~{3,})', line)
+        if mark and (fence is None or line.startswith(fence)):
+            fence = None if fence else mark[1]
+        elif fence is None and line.startswith('## '):
+            parts.append([])
+        parts[-1].append(line)
+    return [''.join(part) for part in parts if ''.join(part).strip()]
+
+
+def manuscript(root: Path | None = None) -> dict:
+    """📝 The front page's manuscript (``docs/intro.md``): its first ``##`` section is the intro; each later ``##`` section is prose
+    and one ``toon`` block whose top-level keys are page data (``projects``: the curation of the Projects cards). Returns
+    ``{'intro': str, **data}``; a key written twice, a data section without exactly one TOON block, or invalid TOON is an error."""
+    base = Path(__file__).resolve().parents[1] if root is None else Path(root)
+    intro, *rest = _sections(_markdown_source(base, MANUSCRIPT))
+    data = {'intro': intro}
+    codec = _rich_markdown()._toon_codec()
+    for section in rest:
+        heading = section.partition('\n')[0]
+        blocks = re.findall(r'^```toon\n(.*?)^```[ \t]*$', section, re.M | re.S)
+        if len(blocks) != 1:
+            raise ValueError(f'{MANUSCRIPT}: {heading} holds exactly one toon block')
+        value = codec.loads(blocks[0], strict=True)
+        if not isinstance(value, dict) or not value or set(value) & set(data):
+            raise ValueError(f'{MANUSCRIPT}: {heading} names new page data as TOON keys')
+        data |= value
+    projects = data.get('projects')
+    if not isinstance(projects, list) or not all(
+            isinstance(row, dict) and isinstance(row.get('name'), str) and row['name']
+            and isinstance(row.get('desc', ''), str) and isinstance(row.get('topics', []), list)
+            and all(isinstance(topic, str) and topic for topic in row.get('topics', [])) for row in projects):
+        raise ValueError(f'{MANUSCRIPT}: projects is a list of name, desc, topics')
+    return data
+
+
+def public_json(root: Path | None = None) -> dict[str, str]:
+    """📤 The public JSON written from the manuscript, exactly as committed (``project_pages.py --refresh-lock`` writes it)."""
+    return {'projects.json': json.dumps(manuscript(root)['projects'], indent=2, ensure_ascii=False) + '\n'}
+
+
 def markdown_fragment(root: Path, relative: str) -> str:
     return _rich_markdown().render_fragment(_markdown_source(root, relative))
 
@@ -555,7 +604,7 @@ def document(root: Path | None = None, ui=None, samples=frozenset(), guide_demos
     if ui is None:
         import pysaiyanweboo as ui
     read = lambda name: json.loads((root / name).read_text(encoding='utf-8'))
-    profile, projects = read('profile.json'), project_catalog(read('api/repos.json'), read('projects.json'), samples)
+    profile, projects = read('profile.json'), project_catalog(read('api/repos.json'), manuscript(root)['projects'], samples)
     mode, layout = site_layout(root)
     palettes = ''.join(ui.theme_css(name, tokens) for name, tokens in ui.theme_palettes().items())
     data = (f'<script type="application/json" id="projects-data">{_inline_json([{k: p[k] for k in ("name", "desc", "topics")} for p in projects])}</script>\n'
@@ -619,7 +668,7 @@ def intro_section_html(root: Path | None = None) -> str:
     base = Path(__file__).resolve().parents[1] if root is None else root
     titles, versions = {}, []
     for lang, source in (("en", "docs/intro.md"), ("ja", "docs/intro.ja.md")):
-        first, _, body = _markdown_source(base, source).partition('\n')
+        first, _, body = (manuscript(base)['intro'] if source == MANUSCRIPT else _markdown_source(base, source)).partition('\n')
         if not first.startswith('## ') or not first[3:].strip():
             raise ValueError(f'Intro must start with a level-two title: {source}')
         titles[lang] = first[3:].strip()
