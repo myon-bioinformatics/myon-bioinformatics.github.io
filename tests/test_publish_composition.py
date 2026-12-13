@@ -78,7 +78,9 @@ class CompositionMountTests(unittest.TestCase):
         self.assertIn('python("ssislib.signal", "transpose_text"', music.audition_js('https://runtime.example/pyodide/'))
         self.assertIn(b'id="song-pc-keys"', doc)
         self.assertIn(b'id="song-pc-bind"', doc)
-        self.assertIn('KeyA', music.audition_js('https://runtime.example/pyodide/'))
+        self.assertIn(b'id="song-pc-keys" checked', doc)                       # ⌨️ the number row plays from the start
+        self.assertEqual(doc.count(b'<dt><kbd>'), len(music.PC_KEYS))
+        self.assertNotIn('KeyA', music.audition_js('https://runtime.example/pyodide/'))
         self.assertIn('KEY_MAP_STORAGE', music.audition_js('https://runtime.example/pyodide/'))
         self.assertRegex(doc, rb'<textarea [^>]*id="song-lyrics"[^>]*placeholder="[^"]+"')
         for status_id in ("song-status", "song-cochlea-status", "song-sample-status",
@@ -96,3 +98,33 @@ class CompositionMountTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "listening disclosure"):
             music.attach_music_view(self.panels)
         self.assertEqual(self.panels, original)
+
+
+class NumberRowTests(unittest.TestCase):
+    """⌨️ 1–9 are the song key's scale (1 its own note), as SSIS reads the degrees; ⇧ is the only modifier taken."""
+
+    def test_every_key_starts_on_its_own_note(self):
+        row = music.number_row()
+        keys = [key for _, names in music.KEYS for key in names.split()]
+        self.assertEqual(sorted(row), sorted(keys))
+        self.assertEqual(len(keys), 24)
+        for key, (naturals, flats) in row.items():
+            tonic = key.removesuffix("m").replace("♯", "#")
+            self.assertEqual(music.OCTAVE[naturals[0] % 12].replace("♭", "b"),
+                             {"F#": "Gb", "C#": "Db", "G#": "Ab"}.get(tonic, tonic).replace("♭", "b"), key)
+            self.assertEqual(naturals[7:], [naturals[0] + 12, naturals[1] + 12], key)     # 8 9: 1 2 an octave up
+            self.assertEqual(flats, [n - 1 for n in naturals], key)
+            steps = [b - a for a, b in zip(naturals, naturals[1:8])]
+            self.assertEqual(steps, [2, 1, 2, 2, 1, 2, 2] if key.endswith("m") else [2, 2, 1, 2, 2, 2, 1], key)
+
+    def test_c_and_a_minor(self):
+        row = music.number_row()
+        self.assertEqual(row["C"][0], [0, 2, 4, 5, 7, 9, 11, 12, 14])
+        self.assertEqual(row["Am"][0], [9, 11, 12, 14, 16, 17, 19, 21, 23])
+
+    def test_ctrl_command_and_alt_stay_the_browsers(self):
+        js = music.audition_js("https://runtime.example/pyodide/")
+        self.assertIn("event.ctrlKey || event.metaKey || event.altKey) return;", js)
+        self.assertEqual(js.count("event.shiftKey"), 2)
+        self.assertFalse(any(word in keys for keys, _ in music.PC_KEYS for word in ("Ctrl", "Alt", "⌘", "Cmd")))
+        self.assertIn('"Am": [[9, 11, 12', js)

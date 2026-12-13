@@ -641,6 +641,85 @@ def test_tone_composer_and_listening_share_one_scrollable_view(staged_chromium, 
         expect(tracks.nth(2)).to_have_value("")                      # the drafts keep every track
 
 
+@pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged Pages artifact with the licensed Tone.js build")
+def test_tone_composer_number_row_plays_the_song_key_scale(staged_chromium):
+    """⌨️ On from the start, the number row plays the song key's scale (1 is the key's own note, 8 9 an octave up, 0 a rest) and
+    stamps it on the track last touched; ⇧ makes a degree ♭, ⇧ ← → moves the key round the circle of fifths and ⇧ ↑ ↓ the
+    octave. Ctrl / Alt with a digit stay the browser's. Frames go to $STUDIO_CLIPBOARD_EVIDENCE (or test-results/music-studio)
+    as music-number-keys-<UTC>.gif."""
+    import pysaiyanweboo as ui
+
+    origin = os.environ.get("STUDIO_ORIGIN")
+    assert not staged_chromium.contexts, "previous test retained a context"
+    with staged_chromium.new_context(viewport={"width": 1200, "height": 800}) as context:
+        page = context.new_page()
+        errors = []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.goto(f"{origin}/tools/#listen")
+        editor = page.locator("#listen [data-music-editor]")
+        tracks, status = editor.locator("[data-track-text]"), editor.locator("#song-status")
+        expect(editor.locator("#song-play")).to_be_enabled()
+        expect(editor.locator("#song-pc-keys")).to_be_checked()                      # ⌨️ on from the start
+        for index in range(4):
+            tracks.nth(index).fill("")
+        editor.locator("#song-key").select_option("C")
+        editor.locator("#song-octave").select_option("4")
+        editor.locator("#song-unit").select_option("♪")
+        tracks.first.focus()                                                       # the track last touched takes the stamps
+        editor.locator("h2").first.click()                                         # and the keys go to the page, not the box
+        editor.locator("#song-keys").evaluate("el => el.scrollIntoView({block: 'center'})")
+        cam = ui.GifCamera(page)
+        cam.hold(300)
+
+        def keys(*names):
+            for name in names:
+                page.keyboard.press(name)
+                cam.hold(160)
+
+        keys(*"12345678")
+        expect(tracks.first).to_have_value("C4 D4 E4 F4 G4 A4 B4 C5")
+        expect(status).to_have_text("🎵 8 → C5")
+        keys("0", "Shift+3", "Shift+7")
+        expect(tracks.first).to_have_value("C4 D4 E4 F4 G4 A4 B4 C5 null E♭4 B♭4")
+        keys("Shift+ArrowRight")                                                   # ⭕ C → G
+        expect(editor.locator("#song-key")).to_have_value("G")
+        keys("1", "3", "9")
+        expect(tracks.first).to_have_value("C4 D4 E4 F4 G4 A4 B4 C5 null E♭4 B♭4 G4 B4 A5")
+        keys("Shift+ArrowLeft", "Shift+ArrowLeft", "Shift+ArrowUp")                # ⭕ G → C → F, 🎚 4 → 5
+        expect(editor.locator("#song-key")).to_have_value("F")
+        expect(editor.locator("#song-octave")).to_have_value("5")
+        expect(status).to_have_text("🎚 オクターブ 5")
+        tracks.first.fill("")
+        editor.locator("h2").first.click()
+        keys("1", "4")
+        expect(tracks.first).to_have_value("F5 B♭5")
+        editor.locator("#song-key").select_option("Am")                            # a minor key: its natural minor scale
+        editor.locator("#song-octave").select_option("4")
+        editor.locator("h2").first.click()
+        keys("1", "3", "Numpad5")
+        expect(tracks.first).to_have_value("F5 B♭5 A4 C5 E5")
+        keys("Shift+ArrowRight", "Shift+ArrowLeft")                                # ⭕ minors go round their own group
+        expect(editor.locator("#song-key")).to_have_value("Am")
+        for chord in ("Control+1", "Alt+2"):                                       # 🚫 the browser's: tabs and the like
+            page.keyboard.press(chord)
+        expect(tracks.first).to_have_value("F5 B♭5 A4 C5 E5")
+        tracks.nth(1).focus()                                                      # typing in a box stays typing
+        page.keyboard.type("12")
+        expect(tracks.nth(1)).to_have_value("12")
+        expect(tracks.first).to_have_value("F5 B♭5 A4 C5 E5")
+        tracks.nth(1).fill("")
+        editor.locator("#song-pc-keys").uncheck()                                  # ⌨️ off: the number row is the page's again
+        editor.locator("h2").first.click()
+        keys("1")
+        expect(tracks.first).to_have_value("F5 B♭5 A4 C5 E5")
+        editor.locator("#song-pc-keys").check()
+        cam.hold(600)
+        folder = Path(os.environ.get("STUDIO_CLIPBOARD_EVIDENCE") or Path(__file__).resolve().parents[1] / "test-results/music-studio")
+        target = ui.gif_targets(folder, ["music-number-keys"], run_details=["timestamp"])
+        target["music-number-keys"].write_bytes(ui.encode_gif(cam.shots, width=600))
+        assert not errors, errors
+
+
 @pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged Pages artifact with MAKIMONO's 3dmol.mjs")
 @pytest.mark.parametrize("width", [320, 1280])
 def test_molecule_viewer_loads_3dmol_on_demand_and_turns_the_atoms(molecule_chromium, width):
