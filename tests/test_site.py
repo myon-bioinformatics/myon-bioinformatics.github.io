@@ -1871,6 +1871,70 @@ def test_manuscript_variants_publish_the_same_shape_or_are_refused(variant, tmp_
     intro = front.intro_section_html(tmp_path)
     assert 'Intro prose.' in intro and not any(mark in intro for mark in ('language-toon', 'projects[', 'projects: []'))
 
+def _shelf_variant(name: str) -> tuple[list, list] | None:
+    """🧰 One named variant of the manuscript's 🧰 Tools rows (``tools``, ``words``), from as written to broken; None: refused."""
+    import random
+    written = _front().manuscript(ROOT)
+    tools, words = [dict(row) for row in written['tools']], [dict(row) for row in written['words']]
+    if name.startswith('random-text-seed-'):                                            # 🎲 names and texts with TOON's delimiters
+        pick = random.Random(int(name.rsplit('-', 1)[1]))
+        pool = 'abcXYZ019 :,-"\'[]{}#|\\日本語　🧬'
+        text = lambda size: ''.join(pick.choice(pool) for _ in range(size)).strip() or 'x'
+        for row in tools:
+            row.update(title=f'🧪 {text(pick.randint(1, 24))}', text=text(pick.randint(1, 70)) if row['text'] else '',
+                       text_en=text(pick.randint(1, 70)) if row['text_en'] else '')
+        for row in words:
+            row.update({code: text(pick.randint(1, 30)) for code in _front().LANGUAGES})
+        return tools, words
+    top = [row for row in tools if not row['in']]
+    held = lambda card: [row for row in tools if row['in'] == card['id']]
+    extra = {'tool': 'gif', 'ja': '新しい語', **{code: f'word-{code}' for code in _front().LANGUAGES}}
+    return {
+        'as-written': (tools, words),
+        'cards-reversed': ([row for card in reversed(top) for row in (card, *held(card))], words),
+        'translation-added': (tools, [*words, extra]),
+        'no-translations': (tools, []),
+        'unknown-tool': ([*tools, {**tools[-1], 'id': 'not-wired'}], words),
+        'tool-missing': (tools[:-1], words),
+        'tool-twice': ([*tools, tools[-1]], words),
+        'held-before-its-card': ([*held(top[0]), *[row for row in tools if row['id'] != top[0]['id'] and row['in'] != top[0]['id']], top[0]], words),
+        'word-for-no-tool': (tools, [*words, {**extra, 'tool': 'nowhere'}]),
+    }[name]
+
+
+SHELF_VARIANTS = ('as-written', 'cards-reversed', 'translation-added', 'no-translations', *(f'random-text-seed-{n}' for n in range(6)))
+SHELF_REFUSED = ('unknown-tool', 'tool-missing', 'tool-twice', 'held-before-its-card', 'word-for-no-tool')
+
+
+@pytest.mark.parametrize('variant', SHELF_VARIANTS + SHELF_REFUSED)
+def test_tools_shelf_variants_place_the_cards_as_written_or_are_refused(variant, tmp_path):
+    """🎚️ A gradation of 🧰 Tools rows in the manuscript: each valid one is the shelf in its written order, names, texts and
+    translations (what builds each tool still comes from WIRING); each broken one stops the build."""
+    front = _front()
+    tools, words = _shelf_variant(variant)
+    codec = front._rich_markdown()._toon_codec()
+    (tmp_path / 'docs').mkdir()
+    (tmp_path / 'docs/intro.md').write_text(
+        f"## 👋 Hello\n\nIntro prose.\n\n## 🧰 Tools\n\n```toon\n{codec.dumps({'projects': [], 'tools': tools, 'words': words})}\n```\n",
+        encoding='utf-8')
+    if variant in SHELF_REFUSED:
+        with pytest.raises(ValueError):
+            front._shelf(front.manuscript(tmp_path))
+        return
+    shelf = front._shelf(front.manuscript(tmp_path))
+    placed = [(tool['id'], card['id'] if tool is not card else '') for card in shelf for tool in (card, *card.get('with', ()))]
+    assert placed == [(row['id'], row['in']) for row in tools]                     # 🧭 the written order and holders
+    by_id = {tool['id']: tool for card in shelf for tool in (card, *card.get('with', ()))}
+    for row in tools:
+        tool = by_id[row['id']]
+        assert tool['title'] == row['title'] and tool['text'].startswith(row['text'])
+        assert {key: value for key, value in tool.items() if key not in {'title', 'text', 'text_en', 'words', 'with', 'id'}} \
+            == {key: value for key, value in front.WIRING[row['id']].items() if key not in {'places', 'words'}}
+        assert all(tool['words'][word['ja']] == [word[code] for code in front.LANGUAGES] for word in words if word['tool'] == row['id'])
+    if variant == 'as-written':
+        assert [front._card(card) for card in shelf] == front.PORTAL
+
+
 # ═══ 🧭 canonical data (docs/ssot.md) ═══════════════════════════════════════════════════════════════════════
 # One owner per fact: api/repos.json (repository facts), projects.json (curation), services.json (endpoints),
 # profile.json (person). These are the relationships between them.
