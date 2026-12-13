@@ -2480,3 +2480,55 @@ def test_the_school_example_is_its_manuscript():
     once = W.world_validate(W.example_data("school"))
     assert [floor["id"] for floor in once["floors"]] == once["education"]["floors"]
     assert [heading[3:] for heading in re.findall(r"^## .+$", SCHOOL_TEXT, re.M)] == [floor["label"] for floor in once["floors"]]
+
+
+NAGOYA_TEXT = (ROOT / "docs/world-nagoya.md").read_text(encoding="utf-8")
+
+
+def _nagoya_variant(name):
+    """🏯 世界の尾張: two floors, then the RPG written as ``rpg:`` parts under their own ``##``."""
+    head, *sections = re.split(r"^(?=## )", NAGOYA_TEXT, flags=re.M)
+    floors, parts = sections[:2], sections[2:]
+    if name.startswith("random-fame-seed-"):                       # 🎲 a deed's fame, read back as written
+        fame = random.Random(int(name.rsplit("-", 1)[1])).randint(1, 999)
+        return NAGOYA_TEXT.replace("fame: 15\n      npc_id: nagoya-npc-craftsman", f"fame: {fame}\n      npc_id: nagoya-npc-craftsman", 1), fame
+    npcs = next(part for part in parts if "\n  npcs:\n" in part)
+    return {
+        "as-written": NAGOYA_TEXT,
+        "prose-rewritten": re.sub(r"^(?!```|#|  |-|[a-z])(.+)$", "書き直した説明。", NAGOYA_TEXT, flags=re.M),
+        "parts-reordered": head + "".join(floors) + "".join(reversed(parts)),
+        "parts-before-floors": head + "".join(parts) + "".join(floors),
+        "part-twice": NAGOYA_TEXT + "\n" + npcs,
+        "unknown-quiz-topic": NAGOYA_TEXT.replace("quizzes: 名古屋の文化", "quizzes: 火星の文化", 1),
+        "part-not-a-game": NAGOYA_TEXT + "\n## 名前\n\n```toon\nnames:\n  style: dots\n```\n",
+        "world-as-a-part": NAGOYA_TEXT + "\n## もう1つ\n\n```toon\nworld:\n  id: nagoya\n```\n",
+        "rpg-only": head + "".join(parts),
+        "deed-for-nobody": NAGOYA_TEXT.replace("npc_id: nagoya-npc-craftsman", "npc_id: nagoya-npc-nobody", 1),
+        "map-spot-twice": NAGOYA_TEXT.replace("    - id: nagoya-meieki-sky\n", "    - id: nagoya-station\n", 1),
+    }[name], None
+
+
+NAGOYA_READ = ["as-written", "prose-rewritten", "parts-reordered", "parts-before-floors", *(f"random-fame-seed-{seed}" for seed in range(6))]
+NAGOYA_REFUSED = ["part-twice", "unknown-quiz-topic", "part-not-a-game", "world-as-a-part", "rpg-only", "deed-for-nobody", "map-spot-twice"]
+
+
+@pytest.mark.parametrize("name", NAGOYA_READ + NAGOYA_REFUSED)
+def test_nagoya_manuscript_variants_are_a_world_or_refused(name):
+    text, fame = _nagoya_variant(name)
+    if name in NAGOYA_REFUSED:
+        assert text != NAGOYA_TEXT, name
+        with pytest.raises(ValueError):
+            W.world_validate(W.world_manuscript(text))
+        return
+    world = W.world_validate(W.world_manuscript(text))
+    written = W.world_validate(W.example_data("nagoya"))
+    if fame is None:
+        assert world == written                                     # the parts' order and the prose do not change the world
+    else:
+        assert next(deed["fame"] for deed in world["rpg"]["deeds"] if deed["id"] == "clean-trash") == fame
+        assert world["floors"] == written["floors"]
+    assert world["rpg"]["quizzes"] == W.SCHOOL_LESSONS["名古屋の文化"]   # 🏫 the blackboard topic, not a copy
+
+
+def test_the_nagoya_example_is_its_manuscript():
+    assert W.example_data("nagoya") == W.manuscript_world("nagoya")

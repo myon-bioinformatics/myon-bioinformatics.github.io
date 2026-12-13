@@ -1,4 +1,4 @@
-"""The chat scene staging note: staging names as a definition list, and static chat-bubble examples (no animation)."""
+"""The chat scene staging note: staging names as a definition list, and static chat-bubble examples (stillness is checked for every document in test_rich_markdown_static.py)."""
 import re
 from pathlib import Path
 
@@ -27,7 +27,6 @@ def test_the_bubbles_use_the_chat_panel_classes_and_nothing_moves() -> None:
     assert 'class="ui-chat-msg ui-chat-bot"' in SHOWN and 'class="ui-chat-msg ui-chat-you"' in SHOWN
     examples = re.findall(r'<div class="ui-chat".*?\n</div>\n(?=<p>|<ul>|$)', SHOWN, re.S)
     assert len(examples) == 3
-    assert not re.search(r"animation|transition|@keyframes|<script|<style", "".join(examples), re.I)
     styles = re.findall(r'style="([^"]*)"', SHOWN)
     assert styles and all(re.fullmatch(r"opacity:\.5|filter:[^;]+|flex-direction:row;flex-wrap:wrap", style) for style in styles)
 
