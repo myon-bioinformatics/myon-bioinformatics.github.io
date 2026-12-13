@@ -27,7 +27,7 @@ wheels = [
 [[package]]
 name = "ascii-artist-dev"
 version = "0.0.0"
-source = { git = "https://github.com/myon-bioinformatics/ascii_artist?branch=main#a51542102d64ed50f71908a91222679cde8d5a8b" }
+source = { git = "https://github.com/myon-bioinformatics/ascii_artist?branch=main#9f70881ac878742c662e688dbbd2a0a52127a49c" }
 
 [[package]]
 name = "browserbase"
@@ -218,7 +218,7 @@ wheels = [
 [[package]]
 name = "md-market"
 version = "0.0.0"
-source = { git = "https://github.com/myon-bioinformatics/markdown?branch=main#c7930661f90bf685d2aa8c93b204ee01b820ec07" }
+source = { git = "https://github.com/myon-bioinformatics/markdown?branch=main#12160009a6aa694909c28cc7cdcda999bf337f47" }
 
 [[package]]
 name = "myon-bioinformatics-github-io-tests"
@@ -637,7 +637,7 @@ wheels = [
 [[package]]
 name = "pysaiyanweboo"
 version = "0.1.0"
-source = { git = "https://github.com/myon-bioinformatics/PySaiyanWeBoo?branch=main#567fa10eae2db534f06f014523fd3e3b392d7b78" }
+source = { git = "https://github.com/myon-bioinformatics/PySaiyanWeBoo?branch=main#d0b70848364215390fca871e4ac321501e206630" }
 
 [[package]]
 name = "pytest"

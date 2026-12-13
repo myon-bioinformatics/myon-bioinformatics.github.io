@@ -710,6 +710,25 @@ def render_fragment(source: str, *, build_time: dict | None = None, raw_html: bo
     return md.markdown_to_html(source, raw_html=raw_html, fence_renderers=renderers, definition_lists=True, **NOTATION_OPTIONS)
 
 
+def render_terminal(source: str, *, color: bool = True, width: int = 80) -> str:
+    """🖥️ The same Markdown＋TOON as ``render_fragment``, drawn for a terminal by the same owners: ascii_artist's figures
+    as ANSI (plain text with ``color=False``), and an ``ffss`` circuit as its table and stepped frames. A chart and anything
+    else whose owner has no text form yet stays as its source."""
+    import ascii_artist as aa
+    import markdown as md
+    from pswlib import render_market as market
+
+    codec = SimpleNamespace(loads=lambda body, **options: _toon_codec().loads(body, **options))
+    composed = {}
+
+    def ffss(value):   # 🪄 FFSS computes, its Markdown goes back through these same terminal renderers
+        return md.markdown_to_terminal(ffss_markdown(value), color=color, width=width, fence_renderers=composed)
+    composed.update(market.terminal_fence_renderers(
+        markdown=md, toon=codec, ascii_artist=aa, dragowing=_dragowing(), kinds={"ffss": ffss}, color=color, width=width,
+    ))
+    return md.markdown_to_terminal(source, color=color, width=width, fence_renderers=composed)
+
+
 def panel(ui):
     """A #view of the one screen: the document as the build draws it, its Markdown to type, and what the room loads."""
     from importlib.resources import files
