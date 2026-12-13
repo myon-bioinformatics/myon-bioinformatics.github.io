@@ -459,7 +459,7 @@ uv run --locked --only-group samples python scripts/world.py record media/world 
 uv run --locked --only-group browser python tests/world_browser.py -v                      # 🧪 every world in Chromium
 ```
 
-**🏫 Quiz School**は教室・校庭・理科室・図書室・情報実習室の 5 階です。歩いて住人と話し、おとしものを拾い、鍵とクイズで宝箱を開けます。🏆 学習手帳は取得・宝箱・正答と初回の経験値をブラウザーに記録し、同じ主人公の経験値へ反映します。学校データは `scripts/world_school.py`、会話・鍵・クイズの共通動作は `scripts/world_education.py` に置き、移動・🎒・🛗・ハッシュ画面は既存エンジンを使います。
+**🏫 Quiz School**は教室・校庭・理科室・図書室・情報実習室の 5 階です。歩いて住人と話し、おとしものを拾い、鍵とクイズで宝箱を開けます。🏆 学習手帳は取得・宝箱・正答と初回の経験値をブラウザーに記録し、同じ主人公の経験値へ反映します。学校データは Markdown＋TOON の原稿 `docs/world-school.md`（`会話・鍵・クイズの共通動作は `scripts/world_education.py` に置き、移動・🎒・🛗・ハッシュ画面は既存エンジンを使います。
 
 📖 [教室・土地・実在の場所](docs/world-classroom.md) · [動き](docs/world-motion.md) · [共有掲示板](docs/world-shared-board.md)。PySaiyanWeBoo から移しました（同じページを描きます）。
 

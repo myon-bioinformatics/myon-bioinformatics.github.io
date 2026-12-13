@@ -25,7 +25,7 @@ This repository owns canonical public data that is shared across the myon-bioinf
 | 3 | プロジェクトの説明・追加トピック | ✅ 移行済み: `docs/intro.md` の 📦 Projects の TOON 表を直す。以前は `projects.json` を手で編集していた（2026-11-13 以降 27 回）。 | Markdown＋TOON の表を原稿にし、`projects.json` は既存の URL と形のまま生成して二重入力をなくす。受け付けるキーの検査（Ownership rules 5）は生成の前後で同じに保つ。他リポジトリも読むので形は変えない。 |
 | 4 | プロフィールの文章 | 自己紹介は `docs/intro*.md` に移済み。`profile.json` には見出し・現在の関心・経歴の説明など人が書く文が残る（同 6 回）。 | 文章は Markdown へ、`profile.json` は事実と既存の互換項目だけにする。履歴や GitHub 由来の事実は上書きしない。 |
 | 5 | 画面の並び・週次ノートの登録 | `site.xml`（同 1 回）。 | 更新が少ないので、必要になったときに並びと文書の登録だけを TOON から扱う。既存の入口・アンカー・公開 URL は保つ。 |
-| 6 | ワールド／大阪ガイド、横断チャットの文言 | ガイドの JSON と Markdown はどちらも `scripts/world_guide.py`／`scripts/osaka_guide.py` の生成物で、文言は `scripts/world.py`（`WORLD_TEXT` など）や `scripts/chat.py` の Python にある。文言を直すと Python を直す。 | 手間が大きいので最後。ゲーム仕様の文言を Markdown＋TOON の原稿として読む形にし、ガイドは同じ原稿から生成する（下の JSONL の節も参照）。 |
+| 6 | ワールド／大阪ガイド、横断チャットの文言 | 🏫 Quiz School は移行済み: `docs/world-school.md` の原稿（`#` の下の TOON がワールド全体、`##` 1つが1フロア）を `scripts/world.py` の `world_manuscript` が読む。ほかの6エリアは順に同じ形へ移す。 ガイドの JSON と Markdown はどちらも `scripts/world_guide.py`／`scripts/osaka_guide.py` の生成物で、文言は `scripts/world.py`（`WORLD_TEXT` など）や `scripts/chat.py` の Python にある。文言を直すと Python を直す。 | 手間が大きいので最後。ゲーム仕様の文言を Markdown＋TOON の原稿として読む形にし、ガイドは同じ原稿から生成する（下の JSONL の節も参照）。 |
 
 内容更新の対象外: `api/repos.json`（GitHub 観測の生成物）、`services.json`（公開先。機能追加や公開先の変更のときだけ）、`project-ironmate.json`（Ironmate の機能メタデータ）、ロック類（`vendor.lock.json`・`pswb-assets.lock.json`・`package-lock.json`・`uv.lock`）、`docs/evidence/` の証跡、設定・テスト用の固定データ。Python は計算と組み立て、ESM はブラウザ動作、PSWB／RenderMarket は共有表示を担当する。HTML は公開・検査用に生成する。
 

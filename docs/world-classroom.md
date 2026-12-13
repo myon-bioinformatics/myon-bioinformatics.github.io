@@ -2,7 +2,7 @@
 
 An extension of the existing `world/1` map, not a new engine. A floor may carry a **tile grid**
 and **props**; the world may offer **avatars**. The engine stays in `scripts/world.py` on PySaiyanWeBoo's web UI (no server or new runtime dependency).
-Quiz School's data lives once in `scripts/world_school.py`; the opt-in learning behavior lives in `scripts/world_education.py`.
+Quiz School's data lives once in its Markdown＋TOON manuscript `docs/world-school.md` (one ` the opt-in learning behavior lives in `scripts/world_education.py`.
 The display name is **🏫 Quiz School** in every interface language; room names retain their translations.
 The `school` route, map ID and stored progress IDs stay unchanged.
 Only the browser's existing World cache stores learning progress. Maps without an education profile do not load its behavior.
