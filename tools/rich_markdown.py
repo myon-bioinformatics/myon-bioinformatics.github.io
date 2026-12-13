@@ -101,6 +101,26 @@ body{margin:0;padding:1rem}
 """
 
 
+# Alerts and footnotes are drawn by markdown; its stylesheet is added only when the drawn HTML has them, so a document without
+# them keeps the same CSS byte for byte. The light colors of the stylesheet follow the page's own colors here.
+ALERT_MARK, FOOTNOTE_MARK = 'class="markdown-alert', 'class="footnotes"'
+ALERT_THEME_CSS = (
+    ".markdown-alert[data-alert-flavor]{background:color-mix(in srgb,currentColor 6%,transparent);min-width:0;overflow-wrap:anywhere}"
+)
+FOOTNOTE_THEME_CSS = ".footnotes{border-top-color:var(--ui-border,#d0d7de);overflow-wrap:anywhere}"
+
+
+def notation_css(fragment, markdown):
+    """The alert and footnote styles for the HTML a document drew: empty when it has neither."""
+    css = ""
+    if ALERT_MARK in fragment:
+        css += markdown.alert_stylesheet() + ALERT_THEME_CSS
+    if FOOTNOTE_MARK in fragment:
+        footnotes = markdown.default_stylesheet()
+        css += footnotes[footnotes.index(".footnotes {"):] + FOOTNOTE_THEME_CSS
+    return css
+
+
 SCRIPT = r"""
 import { pythonRoom } from './vendor/pswb/js/async-task.js';
 const at = name => document.getElementById('rich-markdown-' + name), cfg = JSON.parse(at('config').textContent);
@@ -702,7 +722,8 @@ def panel(ui):
         f'<option value="{html.escape(path, quote=True)}"{" selected" if path == SOURCE else ""}>{html.escape(label)}</option>'
         for path, label in entries
     )
-    shared_css = market.fragment_css("".join(fragments.values()), ascii_artist=aa)
+    drawn_html = "".join(fragments.values())
+    shared_css = market.fragment_css(drawn_html, ascii_artist=aa) + notation_css(drawn_html, md)
     config = json.dumps({"pyodide": _module("rich_markdown_chat", ROOT / "scripts/chat.py").RUNTIME["pyodide"],
                          "sources": "rich-markdown/python.json", "saves": list(saves),
                          "languages": list(build_time),
