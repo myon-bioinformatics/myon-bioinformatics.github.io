@@ -9,7 +9,6 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import world as W
-from world_tokyo import tokyo_actors, tokyo_points, tokyo_profile
 
 
 def test_generator_loads_world_support_by_path_from_another_directory(tmp_path):
@@ -30,19 +29,16 @@ assert '治安レポート' in world.world_document(world.example_data('cities')
     assert result.returncode == 0, result.stderr
 
 
-def test_tokyo_annotations_keep_the_existing_geography_and_independent_content():
-    before = copy.deepcopy(W._TOKYO_POINTS)
-    enriched = tokyo_points(W._TOKYO_POINTS)
-    geographic = ("id", "lat", "lon", "label", "category", "flip", "sign", "mark")
-    assert len(enriched) == 21
-    assert [{key: point[key] for key in geographic if key in point} for point in enriched] == [
-        {key: point[key] for key in geographic if key in point} for point in before]
-    enriched[0]["talk"]["lines"][0] = "changed by a caller"
-    assert W._TOKYO_POINTS == before
-    assert tokyo_points(W._TOKYO_POINTS)[0]["talk"]["lines"][0] != "changed by a caller"
-    actors = tokyo_actors()
-    actors[0]["talk"]["lines"].clear()
-    assert tokyo_actors()[0]["talk"]["lines"]
+def test_tokyo_is_written_once_in_the_cities_manuscript_and_each_read_is_its_own_copy():
+    """🗼 The points, their talk and the three actors are one floor of docs/world-cities.md; a caller's change stays its own."""
+    place = W.manuscript_world("cities")["floors"][0]["place"]
+    assert len(place["points"]) == 21 and all(isinstance(p["lat"], float) and isinstance(p["lon"], float) for p in place["points"])
+    assert [actor["id"] for actor in place["actors"]] == ["patrol-car", "patrol-dog", "city-train"]
+    first = W.example_data("cities")
+    first["floors"][0]["place"]["points"][0]["talk"]["lines"][0] = "changed by a caller"
+    first["floors"][0]["place"]["actors"][0]["talk"]["lines"].clear()
+    again = W.example_data("cities")["floors"][0]["place"]
+    assert again["points"][0]["talk"]["lines"][0] != "changed by a caller" and again["actors"][0]["talk"]["lines"]
 
 
 def test_tokyo_retains_all_five_keyed_cases_and_stable_progress_ids():
@@ -73,7 +69,7 @@ def test_tokyo_retains_all_five_keyed_cases_and_stable_progress_ids():
 
 def test_tokyo_profile_stays_inside_tokyo_and_preserves_the_other_games():
     cities = W.world_validate(W.example_data("cities"))
-    assert cities["education"] == tokyo_profile()
+    assert {key: cities["education"][key] for key in ("floors", "title")} == {"floors": ["tokyo"], "title": "治安レポート"}
     assert cities["rpg"]["floors"] == ["london"]
     assert cities["rescue"]["floor"] == "paris"
     assert cities["detective"]["floor"] == "osaka"
