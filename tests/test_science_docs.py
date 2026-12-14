@@ -109,3 +109,47 @@ def test_git_merge_strategies_note_is_a_definition_list_with_static_diagrams() -
     for command in ("git merge --no-ff", "git merge --squash", "git rebase origin/main", "git reset --hard origin/main",
                     "git worktree add", "git merge-base --is-ancestor", "--match-head-commit $HEAD"):
         assert command in shown, command
+
+def test_spectral_examples_preserve_all_authored_samples_in_html_and_terminal() -> None:
+    """The document owns samples; providers own rendering, not scientific results."""
+    text = (ROOT / "docs/rich-markdown.md").read_text(encoding="utf-8")
+    section = text.split("## 分光・共振を観測位置で読む", 1)[1].split("\n## ", 1)[0]
+    assert "表示用の理論標本" in section and "CIの実測出力ではありません" in section
+    charts = list(re.finditer(r'^```toon\n("multi-series":\n.*?)^```$', section, re.M | re.S))
+    assert len(charts) == 5
+    for chart in charts:
+        args = rich_markdown._toon_codec().loads(chart[1])["multi-series"]
+        series = args["series"]
+        names = [item["name"] for item in series]
+        xs = series[0]["x"]
+        assert len(xs) >= 2 and all(a < b for a, b in zip(xs, xs[1:]))
+        assert all(s["x"] == xs and len(s["y"]) == len(xs) for s in series)
+        expected = [tuple(float(v) for v in (x, *(s["y"][i] for s in series)))
+                    for i, x in enumerate(xs)]
+        shown = rich_markdown.render_fragment(chart[0], build_time={}, raw_html=True)
+        assert "<script" not in shown and 'class="dw-read"' in shown
+        cards = re.findall(r"<li><b>([^<]+)</b>(.*?)</li>", shown)
+        assert len(cards) == len(expected), args["title"]
+        for (label, card), row in zip(cards, expected, strict=True):
+            labels = [s.rsplit(" ", 1) for s in re.findall(r"</i>([^<]+)</span>", card)]
+            assert label.rsplit(" ", 1)[0] == args["x_title"]
+            assert [name for name, value in labels] == names
+            assert tuple([float(label.rsplit(" ", 1)[1]), *(float(v) for _, v in labels)]) == row
+        for color in (False, True):
+            for width in (80, 100):
+                output = rich_markdown.render_terminal(chart[0], color=color, width=width)
+                if not color:
+                    assert "\x1b" not in output
+                plain = re.sub(r"\x1b\[[0-9;]*m", "", output)
+                assert args["x_title"] in plain and args["y_title"] in plain
+                assert all(name in plain for name in names)
+                rows = []
+                for line in plain.splitlines():
+                    cells = [cell.strip() for cell in re.split(r"[|│]", line.strip(" │"))]
+                    if len(cells) == len(names) + 1:
+                        try:
+                            rows.append(tuple(float(cell) for cell in cells))
+                        except ValueError:
+                            continue
+                assert rows == expected, (args["title"], width, color)
+

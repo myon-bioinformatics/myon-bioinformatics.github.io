@@ -15,6 +15,7 @@
 
 ```toon
 ffss:
+  quantity: volume
   unit: 薬の量（モデル量）
   observe: blood
   node_labels:
@@ -46,6 +47,7 @@ ffss:
 
 ```toon
 ffss:
+  quantity: volume
   unit: 原子の数（モデル量）
   observe: daughter
   node_labels:
@@ -77,6 +79,7 @@ ffss:
 
 ```toon
 ffss:
+  quantity: volume
   unit: 熱（モデル量）
   observe: cold
   node_labels:
@@ -109,6 +112,7 @@ ffss:
 
 ```toon
 ffss:
+  quantity: volume
   unit: 炭素（モデル量）
   observe: air
   node_labels:

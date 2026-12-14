@@ -1349,13 +1349,17 @@ def gif_series_figure(
     height=200,
     frames=24,
     delay_cs=8,
+    smear=False,
 ) -> dict:
     """🎞️ Animated multi-series trajectory figure rendered as a looping GIF89a."""
-    _draglib("draglib.gif")._prepare_series(series, width=width, height=height, frames=frames, delay_cs=delay_cs)
+    _draglib("draglib.gif")._prepare_series(
+        series, width=width, height=height, frames=frames, delay_cs=delay_cs, smear=smear,
+    )
     spec = multi_series_figure(series, title=title, x_title=x_title, y_title=y_title)
-    spec["layout"]["meta"] = {
-        "gif": {"width": width, "height": height, "frames": frames, "delay_cs": delay_cs}
-    }
+    gif_meta = {"width": width, "height": height, "frames": frames, "delay_cs": delay_cs}
+    if smear:
+        gif_meta["smear"] = True
+    spec["layout"]["meta"] = {"gif": gif_meta}
     return spec
 
 
@@ -1379,6 +1383,7 @@ def figure_gif(spec: dict) -> bytes:
         height=gif_opts.get("height", 200),
         frames=gif_opts.get("frames", 24),
         delay_cs=gif_opts.get("delay_cs", 8),
+        smear=gif_opts.get("smear", False),
     )
 
 
@@ -2931,14 +2936,18 @@ def figure_fence_html(source: str) -> str:
 
 
 # 🎚️ 横スクロール1本の帯（scroll-snap の読み値と、それに結んだ点）。線グラフと関係図の手順で共通。
-_SCRUB_CSS = (".dw-scrub{timeline-scope:--dw-scrub}.dw-plot{position:relative;width:fit-content}"
-              ".dw-plot img{display:block}"
-              ".dw-read{display:flex;position:sticky;left:0;max-width:100%;margin:0;padding:0;list-style:none;"
+_SCRUB_CSS = (".dw-scrub{timeline-scope:--dw-scrub;container-type:inline-size;min-width:0;width:100%}"
+              ".dw-plot{position:relative;width:fit-content}.dw-plot img{display:block}"
+              ".dw-read{display:flex;position:sticky;left:0;min-width:0;width:100%;max-width:100%;"
+              "box-sizing:border-box;margin:0;padding:0;list-style:none;"
               "overflow-x:auto;scroll-snap-type:x mandatory;scroll-timeline:--dw-scrub x}"
-              ".dw-read li{flex:0 0 100%;box-sizing:border-box;scroll-snap-align:start;padding:8px 16px;"
-              "display:flex;flex-wrap:wrap;gap:0 16px;font-variant-numeric:tabular-nums}"
+              ".dw-read li{flex:0 0 100%;min-width:0;box-sizing:border-box;scroll-snap-align:start;padding:8px 16px;"
+              "display:grid;grid-template-columns:minmax(0,1fr);gap:4px 16px;font-variant-numeric:tabular-nums;"
+              "overflow-wrap:anywhere;align-content:start}"
+              ".dw-read li b{grid-column:1/-1}.dw-read li span{min-width:0}"
+              "@container (min-width:28rem){.dw-read li{grid-template-columns:repeat(auto-fit,minmax(10rem,1fr))}}"
               ".dw-read i{font-style:normal;margin-right:4px}"
-              ".dw-cursor,.dw-dot{position:absolute;animation:linear both;animation-timeline:--dw-scrub}")
+              ".dw-cursor,.dw-dot{position:absolute;pointer-events:none;animation:linear both;animation-timeline:--dw-scrub}")
 
 
 def _series_scrub(spec: dict, svg: bytes, image: str, source: str) -> str:
@@ -2946,13 +2955,16 @@ def _series_scrub(spec: dict, svg: bytes, image: str, source: str) -> str:
 
     x ごとの読み値を横に並べ、スクロールの位置（scroll-snap）がそのまま x になる。
     同じスクロールで縦線と各系列の点が線の上を進む（CSS標準の `animation-timeline`、旧ブラウザ向けの分岐なし）。
-    x が数値で 2 つ以上あるときだけ（それ以外は空文字）。
+    x が数値で 2 つ以上あり、各系列が x ごとに一意なときだけ（それ以外は空文字）。
+    同一 x の複数観測は静的な図と原稿に残し、一つの点へ黙って縮約しない。
     """
     pm = plotly_min()
     traces, layout = spec["data"], spec["layout"]
     numeric = lambda v: type(v) in (int, float)
     if (any(t.get("type") != "scatter" or t.get("xaxis", "x") != "x" or t.get("yaxis", "y") != "y" for t in traces)
             or not all(numeric(v) for t in traces for v in t["x"])):
+        return ""
+    if any(len(set(t["x"])) != len(t["x"]) for t in traces):
         return ""
     xs = sorted(set(v for t in traces for v in t["x"]))
     if len(xs) < 2:
@@ -3004,11 +3016,13 @@ def _series_scrub(spec: dict, svg: bytes, image: str, source: str) -> str:
             f'<span><i style="color:{html.escape(c, quote=True)}">●</i>{html.escape(t.get("name") or "")} '
             f'{num(r.get(v))}</span>' for t, c, r in zip(traces, colors, readings)) + "</li>"
         for v in xs)
-    css = (_SCRUB_CSS + f".dw-cursor{{top:{round(top / height * 100, 3)}%;height:{round(plot_h / height * 100, 3)}%;"
-           "width:0;border-left:1px solid currentColor;opacity:.6}"
+    # The next chart in a document must not overwrite this SVG's geometry.
+    css = (_SCRUB_CSS + ".dw-cursor{width:0;border-left:1px solid currentColor;opacity:.6}"
            ".dw-dot{width:8px;height:8px;margin:-4px 0 0 -4px;border-radius:50%;background:var(--dw-c)}")
+    cursor = (f'<i class="dw-cursor" aria-hidden="true" style="animation-name:{name}-x;'
+              f'top:{round(top / height * 100, 3)}%;height:{round(plot_h / height * 100, 3)}%"></i>')
     return (f'<figure class="dragowing-figure"><div class="dw-scrub"><style>{css}{"".join(frames)}</style>'
-            f'<div class="dw-plot">{image}<i class="dw-cursor" style="animation-name:{name}-x"></i>{"".join(dots)}</div>'
+            f'<div class="dw-plot">{image}{cursor}{"".join(dots)}</div>'
             f'<ol class="dw-read" tabindex="0" aria-label="{html.escape(label, quote=True)}を動かす">{cards}</ol></div></figure>')
 
 

@@ -460,7 +460,7 @@ def test_rich_markdown_toon_uses_pinned_codec_and_live_providers(monkeypatch):
     monkeypatch.setattr(rich, '_drawn', lambda: {})
     source = (ROOT / 'docs/rich-markdown.md').read_text(encoding='utf-8')
     bodies = re.findall(r'^\x60\x60\x60toon\n(.*?)^\x60\x60\x60$', source, re.M | re.S)
-    assert len(bodies) == 20
+    assert len(bodies) == 25
     render = rich._fence_renderers(md, ascii_artist=aa, dragowing=dw)['toon']
     assert 'pswb-blocks' not in rich._fence_renderers(md, ascii_artist=aa, dragowing=dw)
     for body in bodies:
@@ -2650,18 +2650,21 @@ def test_chat_answers_every_command_from_the_fleets_modules():
 
 
 def test_chat_commands_come_from_their_manuscript():
-    """💬 docs/chat.md is the commands' manuscript: COMMANDS, TYPOS and the MCP tools are read from it,
+    """💬 docs/chat.md is the commands' manuscript: COMMANDS, TYPOS, the MCP tools and KINDS are read from it,
     and a broken manuscript (no block, two blocks, a command or tool written twice, no examples) is refused."""
     text = (ROOT / 'docs/chat.md').read_text(encoding='utf-8')
-    commands, typos, tools = CHAT.chat_manuscript(text)
+    commands, typos, tools, kinds, aliases = CHAT.chat_manuscript(text)
     assert commands == CHAT.COMMANDS and typos == CHAT.TYPOS
+    assert kinds == CHAT.KINDS and aliases == CHAT.KIND_ALIASES
     assert tools == {**CHAT.CHAT_TOOLS, 'test_results': CHAT._TOOLS['test_results']}
     assert list(tools) == ['find', 'show', 'onto', 'test_results']
     assert tools['find'][1]['kind']['enum'] == list(CHAT.KINDS) and tools['show'][2] == ['target']
     assert 'chat.md' in PAGES.chat_sources() and 'toon_format/__init__.py' in PAGES.chat_sources()
     for broken in ('# 💬\n', text + '\n' + text, text.replace('- name: "here"', '- name: "help"', 1),
                    text.replace('examples[1]: "/help"', 'examples[1]: ""'),
-                   text.replace('name: "onto"\n    does: "オントロジーの台帳で', 'name: "find"\n    does: "オントロジーの台帳で', 1)):
+                   text.replace('name: "onto"\n    does: "オントロジーの台帳で', 'name: "find"\n    does: "オントロジーの台帳で', 1),
+                   text.replace('name: "lock"', 'name: "onto"', 1),
+                   text.replace('"ndjson"', '"onto"', 1)):
         with pytest.raises(ValueError):
             CHAT.chat_manuscript(broken)
 

@@ -6,11 +6,13 @@
 「もしかして」の見本として索引に出ます。`tools` はページの中の MCP サーバーが並べる
 このチャットの道具（`find`・`show`・`onto` と、テスト結果を共有したときだけの
 `test_results`）で、`does`（説明）と引数（`name`・`type`・`does`・`need` は必須／任意）を
-持ちます。`kind` の選べる値は `scripts/chat.py` の `KINDS` が決めます。
+持ちます。`kinds` は `/find` のファイルの種類で、`name`・`icon` と、コマンドなしで
+打ったときの別名 `aliases`（無ければ省略）を持ちます。種類の名前そのものは
+`scripts/chat.py` の分類が決める6つ（onto・jsonl・lock・config・test・data）です。
 
 コマンドや道具の文言を直す・足すときはこの表だけを直します。`scripts/chat.py` の
 `chat_manuscript` が読み、形（名前の重複なし、例が1つ以上あること）を確かめて
-`COMMANDS` と `TYPOS` と道具の表になります。
+`COMMANDS` と `TYPOS` と道具の表と `KINDS`・`KIND_ALIASES` になります。
 ページの中（Pyodide）では、この原稿と TOON コーデックが `chat.py` の横に置かれます。
 
 ```toon
@@ -143,4 +145,21 @@ tools[4]:
         type: "string"
         does: "テスト名またはクラス名の部分一致"
         need: "任意"
+kinds[6]:
+  - name: "onto"
+    icon: "🧬"
+    aliases[2]: "オントロジー","ontology"
+  - name: "jsonl"
+    icon: "🧾"
+    aliases[1]: "ndjson"
+  - name: "lock"
+    icon: "🔒"
+  - name: "config"
+    icon: "⚙️"
+    aliases[1]: "設定"
+  - name: "test"
+    icon: "🧪"
+    aliases[1]: "テスト"
+  - name: "data"
+    icon: "📊"
 ```
