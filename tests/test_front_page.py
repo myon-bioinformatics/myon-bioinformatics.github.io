@@ -964,21 +964,35 @@ def test_rich_markdown_is_typed_kept_as_office_files_and_a_word_file_opens_again
         "🧮 CSV（最初の表）", "🧾 JSON（最初のJSONコード）", "📄 HTML（---で改ページ）"]
     assert page.locator(f'{menu} [data-save="markdown"]').is_hidden()          # the header's own 📝 gives way to this view's
     cam.hold(500)
-    for key, name in (("markdown", "📝 リッチMarkdown.md"), ("docx", "📝 リッチMarkdown.docx"),
-                      ("pptx", "📝 リッチMarkdown.pptx"), ("xlsx", "📝 リッチMarkdown.xlsx")):
+    def save_action(key):
         if not page.evaluate("document.querySelector('.ui-chrome [data-menu=save]').open"):
             page.click(menu + " > summary")
-        with page.expect_download(timeout=60000) as download:
-            page.click(f'{menu} [data-chrome-action="{key}"]:visible')
+        page.click(f'{menu} [data-chrome-action="{key}"]:visible')
+
+    def saved_bytes(key, name):
+        try:
+            with page.expect_download(timeout=60000) as download:
+                save_action(key)
+        except sync_api.TimeoutError:
+            pytest.fail(f"{key}: no download; status={said.text_content()!r}; page errors={errors!r}")
         assert download.value.suggested_filename == name and said.text_content() == "💾 " + name
-        kept[key] = Path(download.value.path()).read_bytes()
+        return Path(download.value.path()).read_bytes()
+
+    for key, name in (("markdown", "📝 リッチMarkdown.md"), ("docx", "📝 リッチMarkdown.docx"),
+                      ("xlsx", "📝 リッチMarkdown.xlsx")):
+        kept[key] = saved_bytes(key, name)
     assert kept["markdown"].decode("utf-8") == typed
-    # Compact authored figures fit the normal deck. Exercise Ironmate's limit
-    # with explicit oversized input instead of depending on sample verbosity.
-    def pptx_action():
-        if not page.evaluate("document.querySelector('.ui-chrome [data-menu=save]').open"):
-            page.click(menu + " > summary")
-        page.click(f'{menu} [data-chrome-action="pptx"]:visible')
+    # The growing showcase is not a bounded slide deck. Keep its complete
+    # preview, Markdown, Word and Excel checks; test PPTX with bounded content
+    # and the separate explicit oversized input below.
+    deck = "# 📝 リッチMarkdown\n\n## PPTX の検査 **太字**\n\n| 名称 | 値 |\n| --- | --- |\n| 標本 | 42 |\n\n```python\nprint(42)\n```\n"
+    box.fill(deck)
+    expect(frame.locator("h2", has_text="PPTX の検査")).to_be_visible(timeout=60000)
+    kept["pptx"] = saved_bytes("pptx", "📝 リッチMarkdown.pptx")
+    with zipfile.ZipFile(io.BytesIO(kept["pptx"])) as package:
+        slides = "".join(package.read(path).decode("utf-8") for path in package.namelist()
+                         if re.fullmatch(r"ppt/slides/slide\d+\.xml", path))
+        assert all(word in slides for word in ("PPTX の検査", "標本", "42", "print(42)"))
 
     unexpectedly_downloaded = []
     def on_download(download):
@@ -988,7 +1002,7 @@ def test_rich_markdown_is_typed_kept_as_office_files_and_a_word_file_opens_again
     box.fill(oversized)
     expect(frame.locator("h2", has_text="Slide 60")).to_be_visible(timeout=60000)
     page.on("download", on_download)
-    pptx_action()
+    save_action("pptx")
     expect(said).to_contain_text("PPTX export supports at most 60 slides", timeout=60000)
     page.remove_listener("download", on_download)
     assert not unexpectedly_downloaded
