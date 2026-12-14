@@ -1757,3 +1757,57 @@ def test_rich_markdown_line_chart_time_moves_by_scrolling_its_strip(staged_chrom
         assert cursors[0] < cursors[1] < cursors[2], seen
         assert all(abs(dot - s["cursor"]) <= 1.5 for s in seen for dot in s["dots"]), seen
         assert not errors, errors
+
+@pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged Pages artifact")
+@pytest.mark.parametrize("width,height", [(320, 848), (1280, 900)])
+@pytest.mark.parametrize("scheme", ["light", "dark"])
+def test_spectral_readouts_are_local_and_independent(staged_chromium, width, height, scheme):
+    """Use the published scriptless preview and canonical BTK scroll observation."""
+    from btklib.platform_adapter import horizontal_scroll_checkpoint
+
+    with staged_chromium.new_context(viewport={"width": width, "height": height}, color_scheme=scheme) as context:
+        page = context.new_page()
+        errors = []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        assert page.goto(os.environ["STUDIO_ORIGIN"] + "/tools/#rich-markdown").ok
+        page.locator("#rich-markdown-preset").select_option("docs/rich-markdown.md")
+        frame = page.frame_locator("#rich-markdown-live")
+        first = frame.locator('.dw-read[aria-label="離隔 (FSR比)を動かす"]')
+        second = frame.locator('.dw-read[aria-label="波長 (µm)を動かす"]')
+        expect(first).to_be_visible(timeout=60000)
+        expect(second).to_be_visible(timeout=60000)
+        assert page.locator("#rich-markdown-live").get_attribute("sandbox") == "allow-same-origin"
+
+        def inspect(strip, step):
+            strip.scroll_into_view_if_needed()
+            strip.evaluate("(e, n) => { e.scrollLeft = e.clientWidth * n }", step)
+            page.wait_for_timeout(300)
+            return strip.evaluate("""e => {
+                const f = e.closest('.dw-scrub'), p = f.querySelector('.dw-plot').getBoundingClientRect();
+                const x = el => { const r = el.getBoundingClientRect(); return r.left + r.width/2 - p.left; };
+                const i = Math.round(e.scrollLeft/e.clientWidth), card = e.children[i];
+                return {index:i, text:card.innerText, cursor:x(f.querySelector('.dw-cursor')),
+                    dots:[...f.querySelectorAll('.dw-dot')].map(x),
+                    cardWidth:card.clientWidth, cardScrollWidth:card.scrollWidth, cardHeight:card.clientHeight,
+                    container:getComputedStyle(f).containerType};
+            }""")
+
+        for strip in (first, second):
+            strip.scroll_into_view_if_needed()
+            receipt = horizontal_scroll_checkpoint(strip, require_scroll=True)
+            assert receipt["ok"], receipt
+        initial = inspect(first, 10)
+        assert initial["index"] == 10 and "離隔 (FSR比) 0" in initial["text"]
+        selected = inspect(first, 13)
+        assert selected["index"] == 13 and "離隔 (FSR比) 0.05" in selected["text"]
+        assert initial["cursor"] < selected["cursor"]
+        other = inspect(second, 3)
+        assert other["index"] == 3 and "波長 (µm) 0.5" in other["text"]
+        assert first.evaluate("e => Math.round(e.scrollLeft/e.clientWidth)") == 13
+        for observation in (initial, selected, other):
+            assert observation["container"] == "inline-size"
+            assert observation["cardHeight"] > 0
+            assert observation["cardScrollWidth"] <= observation["cardWidth"] + 1
+            assert observation["dots"] and all(abs(dot - observation["cursor"]) <= 1.5 for dot in observation["dots"])
+        assert not errors, errors
+
