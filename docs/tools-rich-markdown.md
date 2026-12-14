@@ -64,7 +64,7 @@ graph:
 
 ## スミアフレーム型 Rich Markdown 戦術
 
-ドット絵アニメの **スミアフレーム（Smear Frame）** は、中割り（コマ数）を増やさず、前後をつなぐ残像・伸縮の 1 枚を挟むだけで動きを一気に速く・滑らかに見せる技法です。Rich Markdown でも同じ発想で、**長い解説や大量の静止図を増やさずに「変化の方向と勢い」を伝える** ことができます。
+ドット絵アニメの **スミアフレーム（Smear Frame）** は、前後をつなぐコマに残像や伸縮を描き、短い動きでも方向や勢いを伝える技法です。Rich Markdown でも同じ発想で、**長い解説や大量の静止図を増やさずに「変化の方向と勢い」を伝える** ことができます。
 
 ```ascii-figure
 {
@@ -76,7 +76,7 @@ graph:
       "heading": "Before → スミア（急変・軌跡）→ After",
       "items": [
         {"label": "1. キーフレームを絞る", "state": "done", "note": "開始状態（Before）と到達状態（After）を短く置き、中間の冗長な説明を省く。"},
-        {"label": "2. 勢いを 1 枚の図に圧縮する", "state": "done", "note": "急変区間には gif-series の smear: true で残像・伸長を描き、少ないフレーム数でも速さを伝える。"},
+        {"label": "2. 勢いを 1 枚の図に圧縮する", "state": "done", "note": "静止資料では急変の位置や軌跡を 1 枚の図に示し、前後の差を伝える。"},
         {"label": "3. 比較・差分は 1 ブロックで繋ぐ", "state": "done", "note": "静止文書では toon の状態比較や graph 矢印 1 枚をつなぎ役にして視線移動を速める。"}
       ]
     }]
@@ -84,22 +84,6 @@ graph:
 }
 ```
 
-### 軽量アニメーション GIF（`dragowing-figure` `gif-series`）での活用
+### GIF 書き出しとの使い分け
 
-`DRAgoWing` の `gif-series`（[`draglib/gif.py`](https://github.com/myon-bioinformatics/DRAgoWing/blob/main/draglib/gif.py)）では、`frames` を少なく（例: `6〜12` フレーム）抑えたまま急変の勢いを伝えるために `"smear": true` を指定できます（[DRAgoWing#215](https://github.com/myon-bioinformatics/DRAgoWing/pull/215)）。
-
-```json
-{
-  "kind": "gif-series",
-  "args": {
-    "series": [{"name": "step", "x": [0, 0.25, 0.5, 0.75, 1], "y": [0, 0.1, 1, 1, 1], "color": "#38bdf8"}],
-    "frames": 8,
-    "delay_cs": 8,
-    "smear": true
-  }
-}
-```
-
-- 移動量が小さい区間では通常の先端ドットのみを描き、急変するフレームだけ進行方向へ残像トレイルとハイライト芯を重ねます。
-- 物理・生体モデル（単振り子・積層バネ・流動層・ヒートポンプなど）の解説ノートで、ファイルサイズを増やさず立ち上がりや衝撃を強調したい場面に適しています。
-
+このガイドの図は静止表示です。動く GIF が必要な場合は、別途 [DRAgoWing の GIF 書き出し](https://github.com/myon-bioinformatics/DRAgoWing/pull/215) を使います。残像オプションは追加のコマを作らず、移動が大きいコマで先端を強調します。GIF の容量は絵柄によって変わります。Portfolio のプレビューで使える機能ではありません。
