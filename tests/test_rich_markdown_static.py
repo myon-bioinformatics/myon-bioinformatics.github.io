@@ -25,24 +25,44 @@ RICH = _rich_markdown()
 ENTRIES = RICH.preset_entries()
 
 
-# 🎚️ Animations bound to a scroll timeline move only while the reader scrolls (DRAgoWing's line-chart strip):
-# a <style> that names a scroll-timeline, binds animation-timeline to it and gives no duration is still.
+# 🎚️ Animations bound to a scroll timeline move only while the reader scrolls (DRAgoWing's line-chart strip).
+# Only what is proven bound is let through: a rule that binds animation-timeline to a scroll-timeline named in the same
+# <style> and gives no duration, an inline animation-name on an element of such a rule's class, and keyframes used
+# nowhere else. Any other rule, keyframes or inline use in the same <style> or page is still counted.
 STYLE = re.compile(r"<style>(.*?)</style>", re.S)
 SCROLL_LINKED = re.compile(r"scroll-timeline\s*:\s*(--[\w-]+)")
 KEYFRAMES = re.compile(r"@keyframes\s+([\w-]+)\s*\{(?:[^{}]*\{[^{}]*\})*[^{}]*\}")
-DURATION = re.compile(r"animation[\w-]*\s*:[^;}]*\d(?:ms|s)\b")
+RULE = re.compile(r"([^{}]+)\{([^{}]*)\}")
+DURATION = re.compile(r"animation[\w-]*\s*:[^;}]*(?:\d(?:ms|s)\b|var\()")
+ANIMATION = re.compile(r"animation[\w-]*\s*:[^;}\"]*;?")
+TAG = re.compile(r"<[a-zA-Z][^>]*>")
 
 
 def moving(shown: str) -> list[str]:
     """The distinct motion or media markers in rendered HTML, leaving out what only the reader's scroll moves."""
-    linked = set()
-    for style in STYLE.findall(shown):
-        timelines = SCROLL_LINKED.findall(style)
-        if timelines and not DURATION.search(style) and all(
-                f"animation-timeline:{name}" in style.replace(" ", "") for name in timelines):
-            linked.update(KEYFRAMES.findall(style))
-            shown = shown.replace(style, re.sub(r"animation[\w-]*\s*:", "", KEYFRAMES.sub("", style)))
-    shown = re.sub(r"animation-name:([\w-]+)", lambda m: "" if m[1] in linked else m[0], shown)
+    styles = STYLE.findall(shown)
+    rules = [(sel, body, set(SCROLL_LINKED.findall(style)))
+             for style in styles for sel, body in RULE.findall(KEYFRAMES.sub("", style))]
+    bound = lambda body, timelines: not DURATION.search(body) and any(
+        f"animation-timeline:{t}" in body.replace(" ", "") for t in timelines)
+    classes = {name for sel, body, t in rules if bound(body, t)
+               if all(re.fullmatch(r"\s*\.[\w-]+\s*", part) for part in sel.split(","))
+               for name in re.findall(r"\.([\w-]+)", sel)}
+    on_bound = lambda tag: bool(classes & set((re.search(r'class="([^"]*)"', tag) or ["", ""])[1].split()))
+    used, elsewhere = set(), set()
+    for sel, body, t in rules:
+        names = set(re.findall(r"[\w-]+", " ".join(re.findall(r"animation(?:-name)?\s*:([^;}]*)", body))))
+        (used if bound(body, t) else elsewhere).update(names)
+    for tag in TAG.findall(shown):
+        (used if on_bound(tag) else elsewhere).update(re.findall(r"animation-name\s*:\s*([\w-]+)", tag))
+    still = (used - elsewhere) & {m[1] for style in styles for m in KEYFRAMES.finditer(style)}
+    for style in styles:
+        kept = KEYFRAMES.sub(lambda m: "" if m[1] in still else m[0], style)
+        kept = RULE.sub(lambda m: m[1] + "{" + (ANIMATION.sub("", m[2]) if bound(m[2], set(SCROLL_LINKED.findall(style)))
+                                                else m[2]) + "}", kept)
+        shown = shown.replace(style, kept)
+    shown = TAG.sub(lambda m: re.sub(r"animation-name\s*:\s*([\w-]+);?",
+                                     lambda n: "" if n[1] in still else n[0], m[0]) if on_bound(m[0]) else m[0], shown)
     return sorted({found.group(0).lower() for found in MOTION.finditer(shown)})
 
 
@@ -70,7 +90,15 @@ def test_every_catalogue_document_is_still_as_the_build_draws_it(path):
     ("<style>.s{scroll-timeline:--t x}.c{animation:linear 2s both;animation-timeline:--t}@keyframes k{0%{left:0}}</style>",
      ["@keyframes", "animation-timeline:", "animation:"]),
     ("<style>.s{scroll-timeline:--t x}.c{animation:linear both;animation-timeline:--t}@keyframes k{0%{left:0}}</style>"
-     '<i style="animation-name:spin"></i>', ["animation-name:"]),
+     '<i style="animation-name:spin"></i>', ["@keyframes", "animation-name:"]),
+    # a clock animation beside a scroll-bound one, with its time in a variable, still moves
+    ("<style>.s{scroll-timeline:--t x}.c{animation:linear both;animation-timeline:--t}@keyframes k{0%{left:0}100%{left:9%}}"
+     ":root{--d:2s}.clock{animation:spin var(--d) linear infinite}@keyframes spin{to{opacity:0}}</style>"
+     '<div class="s"><i class="c" style="animation-name:k">scroll</i></div><i class="clock">clock</i>',
+     ["@keyframes", "animation:"]),
+    # the scroll-bound keyframes reused on the default timeline: not still
+    ("<style>.s{scroll-timeline:--t x}.c{animation:linear both;animation-timeline:--t}@keyframes k{0%{left:0}}</style>"
+     '<i class="c" style="animation-name:k"></i><i style="animation-name:k"></i>', ["@keyframes", "animation-name:"]),
 ])
 def test_the_guard_names_what_moves(markup, found):
     assert moving(markup) == found
