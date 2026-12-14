@@ -375,7 +375,7 @@ Object.defineProperty(navigator, 'clipboard', {value: {
     # existing test exercises actual editing and preview.
     edited = source + "\n\n## 追記 <raw>\n"
     box.evaluate("(el, text) => el.value = text", edited)
-    menu = '.ui-chrome [data-menu="clip"]'                                 # 📋 the side clipboard copies the draft as it is now
+    menu = '.ui-chrome [data-menu="save"]'                                 # 📋 the copies at 💾's foot copy the draft as it is now
     page.locator(menu + " > summary").click()
     copy = page.locator(menu + " [data-chrome-copy-row]")
     expect(copy).to_have_text(["📋 Markdown 原稿"])
@@ -1375,7 +1375,7 @@ def test_copy_url_is_a_row_of_the_side_clipboard(filters):
     button = filters.locator("#projects-render-root .project-copy").first
     expect(button).to_be_hidden()
     name, url = button.get_attribute("data-chrome-copy"), button.get_attribute("data-copy")
-    menu = '.ui-chrome [data-menu="clip"]'
+    menu = '.ui-chrome [data-menu="save"]'
     filters.locator(menu + " > summary").click()
     rows = filters.locator(menu + " [data-chrome-copy-row]")
     expect(rows).to_have_count(filters.locator("#projects-render-root .project-copy").count())
