@@ -55,28 +55,10 @@ def test_time_is_moved_by_scrolling_not_by_buttons_on_the_page_and_in_the_termin
 def test_nephron_chart_keeps_every_observation_across_html_and_terminal() -> None:
     # Read the existing published manuscript, not a duplicated or sampled fixture.
     text = (ROOT / "docs/nephron-filtration.md").read_text(encoding="utf-8")
-    match = re.search(r'^(```toon\n("multi-series":\n.*?))^```
-    text = (ROOT / "docs/git-merge-strategies.md").read_text(encoding="utf-8")
-    plain = md.markdown_to_html(text, raw_html=True)
-    shown = md.markdown_to_html(text, raw_html=True, definition_lists=True)
-    assert "<dl>" not in plain and plain != shown
-    # One <dt> for every "**term**" line that is followed by a ": effect" line, in one <dl>.
-    terms = [line for index, line in enumerate(text.splitlines()[:-1])
-             if line.startswith("**") and text.splitlines()[index + 1].startswith(": ")]
-    assert len(terms) == shown.count("<dt>") == 8 and shown.count("<dl>") == 1
-    assert all(f"<dt><strong>{line.strip('*')}</strong></dt>" in shown for line in terms)
-    # Diagrams are static: plain code blocks (no Mermaid, script or animation), one per strategy plus the pin rule.
-    assert shown.count('<pre><code class="language-text">') == 6
-    assert "language-mermaid" not in shown and "<script" not in shown and "animation" not in shown
-    assert "squash の SHA は pin にできない" in shown
-    # The cheat sheet blocks keep each documented command.
-    for command in ("git merge --no-ff", "git merge --squash", "git rebase origin/main", "git reset --hard origin/main",
-                    "git worktree add", "git merge-base --is-ancestor", "--match-head-commit $HEAD"):
-        assert command in shown, command
-, text, re.M | re.S)
+    match = re.search(r'^```toon\n("multi-series":\n.*?)^```$', text, re.M | re.S)
     assert match
     chart = match[0]
-    args = rich_markdown._toon_codec().loads(match[2])["multi-series"]
+    args = rich_markdown._toon_codec().loads(match[1])["multi-series"]
     series = args["series"]
     names = [item["name"] for item in series]
     times = series[0]["x"]
@@ -84,20 +66,21 @@ def test_nephron_chart_keeps_every_observation_across_html_and_terminal() -> Non
     expected = [tuple([float(x), *(float(item["y"][i]) for item in series)])
                 for i, x in enumerate(times)]
     for color in (False, True):
-        output = rich_markdown.render_terminal(chart, color=color, width=80)
-        if not color:
-            assert "\x1b" not in output
-        assert "┌─ toon" not in output
-        visible = re.sub(r"\x1b\[[0-9;]*m", "", output)
-        rows = []
-        for line in visible.splitlines():
-            cells = [cell.strip() for cell in re.split(r"[|│]", line.strip(" │"))]
-            if len(cells) == 4 and cells[0].isdigit():
-                rows.append(tuple(float(cell) for cell in cells))
-        assert rows == expected
-        # Header order must match the manuscript, independent of table border style.
-        header = next(line for line in visible.splitlines() if all(name in line for name in names))
-        assert [header.index(name) for name in names] == sorted(header.index(name) for name in names)
+        for width in (80, 100):
+            output = rich_markdown.render_terminal(chart, color=color, width=width)
+            if not color:
+                assert "\x1b" not in output
+            assert "┌─ toon" not in output
+            visible = re.sub(r"\x1b\[[0-9;]*m", "", output)
+            rows = []
+            for line in visible.splitlines():
+                cells = [cell.strip() for cell in re.split(r"[|│]", line.strip(" │"))]
+                if len(cells) == 4 and cells[0].isdigit():
+                    rows.append(tuple(float(cell) for cell in cells))
+            assert rows == expected
+            # Header order must match the manuscript, independent of table border style.
+            header = next(line for line in visible.splitlines() if all(name in line for name in names))
+            assert [header.index(name) for name in names] == sorted(header.index(name) for name in names)
     html = rich_markdown.render_fragment(chart, build_time={}, raw_html=True)
     cards = re.findall(r"<li><b>モデル時刻 ([^<]+)</b>(.*?)</li>", html)
     assert len(cards) == len(expected)
