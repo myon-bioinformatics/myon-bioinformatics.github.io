@@ -154,14 +154,18 @@ def test_world_shards_keep_one_partition_and_require_every_report():
     upload = browser.index("name: Preserve all World shard JUnit reports")
     assert provider < group < upload < browser.index("name: Preserve screenshots and generated evidence")
     members = browser[group:upload]
-    assert members.count("if: needs.static.outputs.world == 'true'") == 4
+    assert members.count("if: matrix.lane == 'world' && needs.static.outputs.world == 'true'") == 4
     assert members.count('WORLD_SHOTS: ""') == 4
     assert members.count("PYTHONPATH: ${{ github.workspace }}/.test-deps/world-nagoyaction") == 4
     assert "continue-on-error" not in members
-    # 🧵 The front page runs beside the World rounds, not in front of them (one member, its own condition).
-    assert members.count("run: python -m pytest tests/test_front_page.py tests/test_maps.py -q\n") == 1
-    assert members.count("if: needs.static.outputs.front == 'true'") == 1
-    assert "if: ${{ !cancelled() && needs.static.outputs.world == 'true' }}" in browser[upload:]
+    # 🧵 Two lanes on two runners: every browser check names its lane, the World rounds are alone in their group,
+    # and one lane's failure does not cancel the other (its evidence and JUnit still arrive).
+    assert "    strategy:\n      fail-fast: false\n      matrix:\n        lane: [front, world]\n" in browser
+    assert "tests/test_front_page.py" not in members
+    checks = [step for step in browser.split("\n      - ")[1:] if "python -m pytest" in step and "parallel:" not in step]
+    assert len(checks) == 7 and all("if: matrix.lane == 'front' && needs.static.outputs." in step for step in checks)
+    assert "name: portfolio-browser-evidence-${{ matrix.lane }}\n" in browser[upload:]
+    assert "if: ${{ !cancelled() && matrix.lane == 'world' && needs.static.outputs.world == 'true' }}" in browser[upload:]
     assert "path: reports/world-*.xml" in browser[upload:]
     assert "if-no-files-found: error" in browser[upload:]
     collector = fleet.workflow_job(ROOT, "failure-identity")
