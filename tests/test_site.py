@@ -2632,6 +2632,19 @@ def test_chat_answers_every_command_from_the_fleets_modules():
     assert '<img' not in html and '&lt;img' in html and '<strong>b</strong>' in html
 
 
+def test_chat_commands_come_from_their_manuscript():
+    """💬 docs/chat.md is the commands' manuscript: COMMANDS and TYPOS are read from it, and a broken
+    manuscript (no block, two blocks, a command written twice, no examples) is refused."""
+    text = (ROOT / 'docs/chat.md').read_text(encoding='utf-8')
+    commands, typos = CHAT.chat_manuscript(text)
+    assert commands == CHAT.COMMANDS and typos == CHAT.TYPOS
+    assert 'chat.md' in PAGES.chat_sources() and 'toon_format/__init__.py' in PAGES.chat_sources()
+    for broken in ('# 💬\n', text + '\n' + text, text.replace('- name: "here"', '- name: "help"', 1),
+                   text.replace('examples[1]: "/help"', 'examples[1]: ""')):
+        with pytest.raises(ValueError):
+            CHAT.chat_manuscript(broken)
+
+
 def test_chat_says_what_tool_is_open_beside_it():
     """📍 /here: the page tells what is open beside the chat with each message (its title, what it says of itself, its sections). The
     last told stays, /ask's system message carries it, and what the page tells is text: no markup, and only #links of the page."""

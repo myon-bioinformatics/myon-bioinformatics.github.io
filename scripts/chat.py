@@ -23,6 +23,7 @@ import argparse
 import contextlib
 import difflib
 import hashlib
+import importlib.util
 import io
 import json
 import re
@@ -65,41 +66,62 @@ _ONTO = {'ontology', 'taxonomy', 'kgraph', 'graph', 'graphs', 'knowledge', 'trip
 _CONFIG = {'package.json', 'tsconfig.json', 'renovate.json', 'deno.json', 'jsconfig.json', 'biome.json', '.eslintrc.json',
            'manifest.json', 'devcontainer.json', 'settings.json', 'launch.json', 'extensions.json', 'tasks.json'}
 
-# name: (icon, arguments, what it does, examples) — the help table, the parser, the page's chips and its 📇 index come from here
-COMMANDS = {
-    'help': ('❓', '', 'コマンドの一覧', ('/help',)),
-    'here': ('📍', '', 'いま横で開いている道具: 何をするものか、どんな見出しがあるか（画面が教える。/ask もこれを踏まえて答える）', ('/here',)),
-    'md': ('📝', 'TEXT', 'Markdown を表示し、見出し・リンク・コードを数える（markdown.py）', ('/md # 見出し\n\n- [x] **太字** と `code`',)),
-    'table': ('📊', 'CSV', 'CSV を Markdown の表と罫線の表に（markdown.py・ascii_artist）', ('/table 道具,行数;markdown,7284;cli_args,1288',)),
-    'ascii': ('🎨', 'TEXT', '大きな文字（ascii_artist の banner）', ('/ascii HELLO',)),
-    'box': ('📦', 'TEXT', '文字を枠で囲む（ascii_artist）', ('/box cross-repo chat',)),
-    'flow': ('🔀', 'A > B > C', '流れ図を ASCII と Mermaid に（A, B > C で合流）', ('/flow 入力, 履歴 > 圧縮 > 出力',)),
-    'compress': ('🗂', 'TEXT', '会話を短く（TalkCompress の略語・合意台帳）と、LLM 出力の整理（markdown.py）',
-                 ('/compress As soon as possible, please send me the report. Thank you very much!',)),
-    'mcp': ('🔌', '[言葉 | TOOL 値 | TOOL {JSON} | log]', 'ページの中の MCP サーバーと話す（tools/list・tools/call。MAKIMONO の Wikipedia・PokéAPI、'
-                                        'キー不要の 🔗 oEmbed（YouTube・Vimeo・SoundCloud・Spotify など URL の形で）・🕸️ Wikidata・🧬 UniProt・🐙 GitHub、このチャットの find・show・onto。'
-                                        '結果は Markdown と structuredContent）。log は JSON-RPC と ⚖️ Jev の判定の記録（JSONL）',
-            ('/mcp', '/mcp ditto のポケモン', '/mcp https://youtu.be/dQw4w9WgXcQ の題名', '/mcp Q6607 って何', '/mcp wikidata ギター',
-             '/mcp fetch_wikipedia_article 東京タワー', '/mcp fetch_pokemon {"name": "ditto"}', '/mcp fetch_wikipedia_artcle {}', '/mcp log')),
-    'find': ('🔎', 'WORDS [--repo R] [--kind K]', 'リポジトリ横断で JSON / JSONL を探す（K: ' + ' '.join(KINDS) + '）',
-             ('onto', '/find --kind onto', '/find --kind jsonl --repo Aoi', 'TaxOntOy')),
-    'show': ('👀', 'REPO/PATH', 'JSON / JSONL の中身を表にまとめる（そのコミットの raw を読む）', ('/show TaxOntOy/otl-relations.json',)),
-    'onto': ('🧬', '[WORD | 要素 + 要素]', 'オントロジー（OnTautoLogy）: 〇〇を〇〇たらしめる要素と、似たものとの違い。要素を + でつなぐと逆引き',
-             ('/onto ギター', '/onto 撥弦 + フレット', '/onto')),
-    'guess': ('🎯', '[y | n | ?]', '当てっこ。要素を質問し、最後に候補名を確認する。わからないときは ?',
-              ('/guess',)),
-    'olnm': ('🧷', '[ls | grep | like | show | calc | sections] …', '端末のワンライナー集 OLNM を動かす（探す・読む・もしかして・電卓）',
-             ('/olnm like uvtets', '/olnm show gp', '/olnm calc 6 mul 7', '/olnm grep json')),
-    'triage': ('🧯', 'LOG', '失敗のログを Err-o-RoadRunner の triage で調べる（✅ FOUND・❔ NOT FOUND・💡 HINT。ページの中で）。JUnit は横断チャット内で前回と比べられる',
-               ('/triage Traceback (most recent call last):\n  File "app.py", line 3, in <module>\n    import numpy\n'
-                "ModuleNotFoundError: No module named 'numpy'",)),
-    'guide': ('🧭', 'ERROR', 'エラー名の一部やログから、事前生成したナレッジグラフの対処候補と横断CI事例を探す（モデル・通信なし）',
-              ('/guide ImportError', '/guide No module named yaml', '/guide モジュールが見つからない')),
-    'test-results': ('🧾', '[WORDS]', '明示的に共有したテスト結果の集計と失敗名を、この画面で部分検索する',
-                     ('/test-results', '/test-results timeout')),
-    'ask': ('🤖', '[--nli] TEXT', '小さな LLM に聞く（llama.cpp をページの中で。初回だけモデルを読む）。質問が名指すリポジトリの要約・台帳の概念と直前の 🧯 を添え、'
-                          '⚖️ Jev が選んだ 🔌 MCP の道具をモデルが呼ぶ。--nli で候補がないときだけ端末内の判定モデルを使う（初回約 470 MB）。', ('/ask オントロジーの台帳はどのリポジトリにある？',)),
-}
+# 💬 The commands' words (icon, arguments, what it does, examples) and the typo examples are a manuscript
+# (docs/chat.md, one ```toon block): the help table, the parser, the page's chips and its 📇 index come from
+# COMMANDS, and the page writes the manuscript and the pinned TOON codec next to this file in Pyodide.
+def _toon_codec():
+    """The pinned TOON codec (vendor/toon_format), admitted only from its reviewed place, as in rich_markdown."""
+    package = (_CHAT_SOURCE.parent.parent / 'vendor/toon_format/__init__.py'
+               if _CHAT_SOURCE.parent.name == 'scripts' else _CHAT_SOURCE.with_name('toon_format') / '__init__.py')
+    module = sys.modules.get('toon_format')
+    if module is not None:
+        if Path(module.__file__).resolve() != package.resolve():
+            raise RuntimeError('unexpected TOON provider')
+        return module
+    spec = importlib.util.spec_from_file_location('toon_format', package,
+                                                  submodule_search_locations=[str(package.parent)])
+    module = importlib.util.module_from_spec(spec)
+    sys.modules['toon_format'] = module
+    try:
+        spec.loader.exec_module(module)
+    except BaseException:
+        sys.modules.pop('toon_format', None)
+        raise
+    return module
+
+
+def chat_manuscript(text: str) -> tuple[dict, tuple]:
+    """💬 The commands and typo examples from their manuscript (docs/chat.md): one ```toon block with
+    ``commands`` (name, icon, args, does, examples per command) and ``typos``; a name written twice, a
+    command without an example, or a missing word is refused here."""
+    blocks = re.findall(r"^```toon\n(.*?)^```[ \t]*$", text, re.M | re.S)
+    if len(blocks) != 1:
+        raise ValueError(f"💬 a chat manuscript has one ```toon block, not {len(blocks)}")
+    data = _toon_codec().loads(blocks[0], strict=True)
+    if not isinstance(data, dict) or set(data) != {'commands', 'typos'}:
+        raise ValueError('💬 the block is commands and typos')
+    commands = {}
+    if not isinstance(data['commands'], list) or not data['commands']:
+        raise ValueError('💬 commands is a list with a row per command')
+    for row in data['commands']:
+        if (not isinstance(row, dict) or set(row) != {'name', 'icon', 'args', 'does', 'examples'}
+                or not all(isinstance(row[key], str) for key in ('name', 'icon', 'args', 'does'))
+                or not row['name'] or not row['icon'] or not row['does']
+                or not isinstance(row['examples'], list) or not row['examples']
+                or not all(isinstance(example, str) and example for example in row['examples'])):
+            raise ValueError('💬 a command is name, icon, args, does and its examples')
+        if row['name'] in commands:
+            raise ValueError(f"💬 /{row['name']} is written twice")
+        commands[row['name']] = (row['icon'], row['args'], row['does'], tuple(row['examples']))
+    typos = data['typos']
+    if not isinstance(typos, list) or not typos or not all(isinstance(t, str) and t for t in typos):
+        raise ValueError('💬 typos is a list of typo examples')
+    return commands, tuple(typos)
+
+
+_MANUSCRIPT = (_CHAT_SOURCE.parent.parent / 'docs/chat.md'
+               if _CHAT_SOURCE.parent.name == 'scripts' else _CHAT_SOURCE.with_name('chat.md'))
+COMMANDS, TYPOS = chat_manuscript(_MANUSCRIPT.read_text(encoding='utf-8'))
 # 🔧 This bot's read-only commands as tools of the page's MCP server (name → description, properties, required)
 CHAT_TOOLS = {
     'find': ('リポジトリ横断で JSON / JSONL のファイルを探す（パスの語・リポジトリ・種類）',
@@ -123,7 +145,6 @@ POKEAPI = 'https://pokeapi.co/api/v2/pokemon/{name}'
 # ⚖️ Jev's tool families → the server's tools /ask offers ('none': no tool; another family or a low confidence: every tool)
 FAMILIES = {'wikipedia': ('fetch_wikipedia_article', 'fetch_wikipedia_section', 'search_wikidata', 'fetch_wikidata_entity'),
             'pokeapi': ('fetch_pokemon',), 'github': ('find', 'show', 'fetch_github_repo'), 'none': ()}
-TYPOS = ('/flwo a > b', '/find --kidn onto', '/find --kind ont')    # ⌨️ what cli_args answers with "maybe you meant"
 _STATE = {'index': None, 'base': '', 'fetch': None, 'talkcompress': None, 'concepts': None, 'guess': None, 'triage': None, 'calls': [],
           'lab': None, 'session': None, 'context': None, 'route': None, 'trace': [], 'place': None, 'test_report': None, 'error_guide': None, 'error_guide_key': None}
 
