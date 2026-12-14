@@ -3,10 +3,14 @@
 ヘッダーの 💬 横断チャット（`scripts/chat.py`）のコマンド一覧です。1行ではなく1件が1コマンドで、
 `name`（`/` のあとの名前）・`icon`・`args`（引数の書き方、無ければ空）・`does`（すること）・
 `examples`（📇 索引とページのチップに出る例）を持ちます。`typos` は入力ミスの例で、
-「もしかして」の見本として索引に出ます。
+「もしかして」の見本として索引に出ます。`tools` はページの中の MCP サーバーが並べる
+このチャットの道具（`find`・`show`・`onto` と、テスト結果を共有したときだけの
+`test_results`）で、`does`（説明）と引数（`name`・`type`・`does`・`need` は必須／任意）を
+持ちます。`kind` の選べる値は `scripts/chat.py` の `KINDS` が決めます。
 
-コマンドの文言を直す・足すときはこの表だけを直します。`scripts/chat.py` の `chat_manuscript` が読み、
-形（名前の重複なし、例が1つ以上あること）を確かめて `COMMANDS` と `TYPOS` になります。
+コマンドや道具の文言を直す・足すときはこの表だけを直します。`scripts/chat.py` の
+`chat_manuscript` が読み、形（名前の重複なし、例が1つ以上あること）を確かめて
+`COMMANDS` と `TYPOS` と道具の表になります。
 ページの中（Pyodide）では、この原稿と TOON コーデックが `chat.py` の横に置かれます。
 
 ```toon
@@ -102,4 +106,41 @@ commands[18]:
     does: "小さな LLM に聞く（llama.cpp をページの中で。初回だけモデルを読む）。質問が名指すリポジトリの要約・台帳の概念と直前の 🧯 を添え、⚖️ Jev が選んだ 🔌 MCP の道具をモデルが呼ぶ。--nli で候補がないときだけ端末内の判定モデルを使う（初回約 470 MB）。"
     examples[1]: "/ask オントロジーの台帳はどのリポジトリにある？"
 typos[3]: "/flwo a > b","/find --kidn onto","/find --kind ont"
+tools[4]:
+  - name: "find"
+    does: "リポジトリ横断で JSON / JSONL のファイルを探す（パスの語・リポジトリ・種類）"
+    args[3]:
+      - name: "words"
+        type: "array"
+        does: "パスに含まれる語"
+        need: "任意"
+      - name: "repo"
+        type: "string"
+        does: "リポジトリ名"
+        need: "任意"
+      - name: "kind"
+        type: "string"
+        does: "種類（onto はオントロジーの台帳）"
+        need: "任意"
+  - name: "show"
+    does: "記録にあるファイル（リポジトリ/パス）の中身を表にまとめる"
+    args[1]:
+      - name: "target"
+        type: "string"
+        does: "REPO/PATH"
+        need: "必須"
+  - name: "onto"
+    does: "オントロジーの台帳で概念を定義する（属と種差、似たもの）"
+    args[1]:
+      - name: "word"
+        type: "string"
+        does: "概念の名前"
+        need: "必須"
+  - name: "test_results"
+    does: "この画面で共有したテスト結果の集計と失敗名を部分検索する"
+    args[1]:
+      - name: "query"
+        type: "string"
+        does: "テスト名またはクラス名の部分一致"
+        need: "任意"
 ```

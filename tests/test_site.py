@@ -2639,14 +2639,18 @@ def test_chat_answers_every_command_from_the_fleets_modules():
 
 
 def test_chat_commands_come_from_their_manuscript():
-    """💬 docs/chat.md is the commands' manuscript: COMMANDS and TYPOS are read from it, and a broken
-    manuscript (no block, two blocks, a command written twice, no examples) is refused."""
+    """💬 docs/chat.md is the commands' manuscript: COMMANDS, TYPOS and the MCP tools are read from it,
+    and a broken manuscript (no block, two blocks, a command or tool written twice, no examples) is refused."""
     text = (ROOT / 'docs/chat.md').read_text(encoding='utf-8')
-    commands, typos = CHAT.chat_manuscript(text)
+    commands, typos, tools = CHAT.chat_manuscript(text)
     assert commands == CHAT.COMMANDS and typos == CHAT.TYPOS
+    assert tools == {**CHAT.CHAT_TOOLS, 'test_results': CHAT._TOOLS['test_results']}
+    assert list(tools) == ['find', 'show', 'onto', 'test_results']
+    assert tools['find'][1]['kind']['enum'] == list(CHAT.KINDS) and tools['show'][2] == ['target']
     assert 'chat.md' in PAGES.chat_sources() and 'toon_format/__init__.py' in PAGES.chat_sources()
     for broken in ('# 💬\n', text + '\n' + text, text.replace('- name: "here"', '- name: "help"', 1),
-                   text.replace('examples[1]: "/help"', 'examples[1]: ""')):
+                   text.replace('examples[1]: "/help"', 'examples[1]: ""'),
+                   text.replace('name: "onto"\n    does: "オントロジーの台帳で', 'name: "find"\n    does: "オントロジーの台帳で', 1)):
         with pytest.raises(ValueError):
             CHAT.chat_manuscript(broken)
 
