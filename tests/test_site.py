@@ -4568,6 +4568,7 @@ def test_rich_markdown_text_formats_reuse_markdown_provider(monkeypatch):
 # written to refused. The same ffss kind draws in the preview, the 💾 HTML and the 🪄 view.
 FFSS_RELAXATION = """unit: 量
 observe: {observe}
+quantity: volume
 node_labels:
   body: 体
 circuit:
@@ -4643,6 +4644,7 @@ def test_pocket_random_circuits_follow_the_first_order_law(seed):
     ('observe-the-outlet', _relaxation(observe='out')),
     ('unknown-observe', None),
     ('key-too-many', None), ('key-missing', None), ('circuit-key-too-many', None),
+    ('quantity-missing', None), ('unknown-quantity', None),
     ('label-for-no-tank', None), ('labels-twice', None), ('no-cases', None),
     ('opening-missing', None), ('opening-above-one', None), ('opening-negative', None), ('opening-is-yes', None),
 ])
@@ -4653,6 +4655,8 @@ def test_pocket_circuits_are_read_as_written_or_refused(name, text):
         'unknown-observe': _relaxation_raw(observe='blood'),
         'key-too-many': base.replace('unit: 量\n', 'unit: 量\ncolor: red\n'),
         'key-missing': base.replace('unit: 量\n', ''),
+        'quantity-missing': base.replace('quantity: volume\n', ''),
+        'unknown-quantity': base.replace('quantity: volume\n', 'quantity: flow\n'),
         'circuit-key-too-many': base.replace('  dt: 1\n', '  dt: 1\n  speed: 2\n'),
         'label-for-no-tank': base.replace('  body: 体\n', '  body: 体\n  blood: 血液\n'),
         'labels-twice': _relaxation_raw(openings=(1, 0.5), labels=['same', 'same']),
@@ -4675,6 +4679,63 @@ def test_pocket_circuits_are_read_as_written_or_refused(name, text):
     html = rich.render_fragment(text, build_time={})                                       # 📝 the same kind in any document
     assert 'class="dragowing-figure"' in html and '総量の誤差' in html and 'language-toon' not in html
     assert html.count('<figure class="aa-term">') == text.count('- label:')                # 🖥️ each case, stepped by hand
+
+
+@pytest.mark.parametrize('quantity, expected, observed', [('volume', 100, '量'), ('head', 50, '水位')])
+def test_pocket_uses_one_execution_per_case_and_preserves_quantity(monkeypatch, quantity, expected, observed):
+    rich = _front()._rich_markdown()
+    engine = rich._ffss_engine()
+    (block,) = rich.ffss_blocks(_relaxation(openings=(1, 0.5)))
+    block['circuit']['tanks'][0]['area'] = 2
+    block['quantity'] = quantity
+    block['unit'] = 'モデル' + observed
+    original_run = engine.Network.run
+    calls = []
+
+    def counted_run(self, *args, **kwargs):
+        calls.append(self)
+        return original_run(self, *args, **kwargs)
+
+    monkeypatch.setattr(engine.Network, 'run', counted_run)
+    shown = rich.ffss_markdown(block)
+    chart = rich._toon_codec().loads(re.search(r'^```toon\n(.*?)^```
+    shell = (SITE / 'tools/index.html').read_text(encoding='utf-8')
+    panel = re.search(r'<section\b[^>]*\bid="simulation".*?</section>', shell, re.S)
+    assert panel, 'the 🪄 card has its own #panel'
+    for label in ('腎モデル・混合のみ', '腎モデル・すべて遅延', 'RC = 2', 'RC = 8'):
+        assert label in panel[0], label
+
+
+@pytest.mark.parametrize('fence', ['gather:\n  kind: nowhere\n', 'gather:\n  kind: ffss\n  more: 1\n', 'gather:\n  kind: Bad Kind\n'])
+def test_gather_fills_a_kind_the_notes_hold_or_is_refused(fence):
+    """🧲 ``gather:`` stands for every fence of one kind the notes hold; a kind no note holds, another key, or a name that is
+    no fence kind is refused, so a manuscript page is never silently empty."""
+    rich = _front()._rich_markdown()
+    note = ('🧪 試し', 'docs/test.md', '# 試し\n\n```toon\nffss:\n  x: 1\n```\n')
+    assert rich.gathered_markdown('前\n\n```toon\ngather:\n  kind: ffss\n```\n\n後\n', [note]) \
+        == '前\n\n## 🧪 試し\n\n原稿：`docs/test.md`\n\n```toon\nffss:\n  x: 1\n```\n\n後\n'
+    with pytest.raises(ValueError, match='🧲'):
+        rich.gathered_markdown(f'```toon\n{fence}```\n', [note])
+
+
+def test_a_manuscript_page_is_a_tool_with_no_python(tmp_path):
+    """🧰 A ``pages`` row makes its tool's #panel from its manuscript alone: the # title is the page's, the notes' figures are
+    gathered, and the card names the repositories it is from."""
+    front, rich = _front(), _front()._rich_markdown()
+    (card,) = [tool for tool in front.portal_tools() if tool['id'] == 'simulation']
+    assert card['make'] == 'tools/rich_markdown.py:manuscript_panel' and card['source'] == 'docs/simulation.md'
+    assert 'simulation' not in front.WIRING and card['from'] == ('FluidFullSpeedSimulation', 'PySaiyanWeBoo')
+    import pysaiyanweboo as ui
+    page = rich.manuscript_panel(ui, card['source'])
+    assert '<title>🪄 4次元ポケットシミュレーション' in page and 'class="manuscript-panel"' in page
+    assert page.count('class="dragowing-figure"') >= 2 and 'gather:' not in page and 'language-toon' not in page
+, shown, re.M | re.S)[1])['multi-series']
+    assert len(calls) == len(block['cases']) == 2
+    assert all(series['y'][0] == expected for series in chart['series'])
+    assert chart['title'] == '体の' + observed and chart['y_title'] == block['unit']
+    assert '終時刻の体の' + observed in shown
+    assert '水位 50.00 モデル水位' in shown and '量 100.00 モデル量' in shown
+    assert shown.count('| 0 |') == 2
 
 
 def test_the_pocket_panel_shows_each_case_on_the_site():
