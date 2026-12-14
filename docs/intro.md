@@ -149,7 +149,7 @@ projects[21]:
 
 ## 🧰 Tools
 
-The 🧰 Tools cards, in shelf order: `title` (an emoji, then its one name), `text` and `text_en` (70 characters at most). A row with `in` is a tool held by that card (its own #panel, switched by the shared tabs). `words` are each name in 🌐's other languages. What builds each tool (`make`, `build`, its sources and saves) stays in `scripts/front_page.py` (`WIRING`), read by `id`; 🪐 adds its places' emoji and names from the world.
+The 🧰 Tools cards, in shelf order: `title` (an emoji, then its one name), `text` and `text_en` (70 characters at most). A row with `in` is a tool held by that card (its own #panel, switched by the shared tabs). `words` are each name in 🌐's other languages. A tool in `pages` is only its Markdown＋TOON manuscript (`source`: its `# ` title, prose and figures; `gather:` fills in a kind of figure the notes hold), built from the repositories in `from`, so making or remaking it touches no Python. What builds any other tool (`make`, `build`, its sources and saves) stays in `scripts/front_page.py` (`WIRING`), read by `id`; 🪐 adds its places' emoji and names from the world.
 
 ```toon
 tools[13]{id,in,title,text,text_en}:
@@ -182,4 +182,6 @@ words[15]{tool,ja,en,fr,es,pt,ar,zh,ru,id,de,sw}:
   simulation,4次元ポケットシミュレーション,4D Pocket Simulation,Simulation de poche 4D,Simulación de bolsillo 4D,Simulação de bolso 4D,محاكاة الجيب رباعية الأبعاد,四次元口袋模拟,Карманная симуляция 4D,Simulasi Saku 4D,4D-Taschensimulation,Uigaji wa Mfukoni wa 4D
   listen,音楽スタジオ,Music studio,Studio de musique,Estudio de música,Estúdio de música,استوديو الموسيقى,音乐工作室,Музыкальная студия,Studio musik,Musikstudio,Studio ya muziki
   molecule,分子ビューア,Molecule viewer,Visionneuse de molécules,Visor de moléculas,Visualizador de moléculas,عارض الجزيئات,分子查看器,Просмотр молекул,Penampil molekul,Molekülbetrachter,Kitazamaji cha molekuli
+pages[1]{tool,source,from}:
+  simulation,docs/simulation.md,FluidFullSpeedSimulation PySaiyanWeBoo
 ```

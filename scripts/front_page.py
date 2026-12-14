@@ -67,21 +67,35 @@ WIRING = {
  'chat': {'from': ('markdown', 'ascii_artist', 'cli_args', 'xprobe', 'TalkCompress', 'MAKIMONO', 'Err-o-RoadRunner', 'PySaiyanWeBoo'),
           'make': 'chat_panel', 'record': 'record_chat'},
  'gif': {'from': ('PySaiyanWeBoo',), 'make': 'gif_panel'},
- 'simulation': {'from': ('FluidFullSpeedSimulation', 'PySaiyanWeBoo'), 'make': 'tools/rich_markdown.py:simulation_panel'},
  'listen': {'from': ('SciSeqInfSuites', 'DRAgoWing', 'PySaiyanWeBoo'), 'make': 'scripts/listen_lab.py:listen_panel'},
  'molecule': {'from': ('MAKIMONO', 'SciSeqInfSuites', 'DRAgoWing', 'PySaiyanWeBoo'), 'make': 'molecule_panel'}}
 LANGUAGES = ('en', 'fr', 'es', 'pt', 'ar', 'zh', 'ru', 'id', 'de', 'sw')   # 🌐 the order of a ``words`` row
 
 
+def wiring(written: dict) -> dict[str, dict]:
+    """🧰 How each tool is made, by ``id``: ``WIRING``, and each ``pages`` row of the manuscript (``tool``, ``source``, ``from``):
+    a tool whose #panel is only that Markdown＋TOON manuscript (``tools/rich_markdown.py:manuscript_panel``), so making or
+    remaking it touches no Python. ``from`` is the repositories it is built from, separated by spaces."""
+    pages = written.get('pages', [])
+    named = [row.get('tool') for row in pages]
+    if len(set(named)) != len(named) or set(named) & set(WIRING) or not all(
+            isinstance(row, dict) and set(row) == {'tool', 'source', 'from'} and isinstance(row['tool'], str)
+            and isinstance(row['source'], str) and re.fullmatch(r'docs/[a-z0-9]+(?:-[a-z0-9]+)*\.md', row['source'])
+            and isinstance(row['from'], str) and row['from'].split() for row in pages):
+        raise ValueError(f'{MANUSCRIPT}: 🧰 pages name a new tool once, its docs/*.md manuscript and the repositories it is from')
+    return WIRING | {row['tool']: {'from': tuple(row['from'].split()), 'make': 'tools/rich_markdown.py:manuscript_panel',
+                                   'source': row['source']} for row in pages}
+
+
 def _shelf(written: dict) -> list[dict]:
-    """🧰 The cards as the manuscript places them (``tools``, ``words``), each joined by ``id`` with its ``WIRING``."""
-    rows, words = written['tools'], written['words']
+    """🧰 The cards as the manuscript places them (``tools``, ``words``), each joined by ``id`` with how it is made (``wiring``)."""
+    rows, words, wired_by = written['tools'], written['words'], wiring(written)
     ids = [row['id'] for row in rows]
-    if len(set(ids)) != len(ids) or set(ids) != set(WIRING) or {row['tool'] for row in words} - set(ids):
-        raise ValueError(f'{MANUSCRIPT}: 🧰 tools name each WIRING id once, and words name those tools')
+    if len(set(ids)) != len(ids) or set(ids) != set(wired_by) or {row['tool'] for row in words} - set(ids):
+        raise ValueError(f'{MANUSCRIPT}: 🧰 tools name each WIRING or pages id once, and words name those tools')
     cards, held = [], {}
     for row in rows:
-        wired = dict(WIRING[row['id']])
+        wired = dict(wired_by[row['id']])
         places = wired.pop('places', '')
         card = {'title': row['title'], 'id': row['id'],
                 'text': row['text'] + places if row['text'] else '',          # 🪐 a Japanese sentence ends in 。, no space

@@ -1703,7 +1703,7 @@ def card_parts(ui, output: Path | None = None, *, recorded: bool = False) -> dic
         make = _named(card['make'])
         if ('output' in inspect.signature(make).parameters) != recorded:
             continue
-        made = make(ui, output) if recorded else make(ui)
+        made = make(ui, output) if recorded else make(ui, card['source']) if 'source' in card else make(ui)
         made = {f'tools/#{card["id"]}': made} if isinstance(made, str) else made
         if [key.partition('#')[2] for key in made if '#' in key] != [card['id']]:
             raise ValueError(f"🧰 {card['id']}: its maker makes one #panel, named as the card: {sorted(made)}")

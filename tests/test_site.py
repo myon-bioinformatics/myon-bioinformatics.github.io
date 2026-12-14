@@ -1962,6 +1962,7 @@ def _shelf_variant(name: str) -> tuple[list, list] | None:
     import random
     written = _front().manuscript(ROOT)
     tools, words = [dict(row) for row in written['tools']], [dict(row) for row in written['words']]
+    pages = [dict(row) for row in written['pages']]
     if name.startswith('random-text-seed-'):                                            # 🎲 names and texts with TOON's delimiters
         pick = random.Random(int(name.rsplit('-', 1)[1]))
         pool = 'abcXYZ019 :,-"\'[]{}#|\\日本語　🧬'
@@ -1975,6 +1976,8 @@ def _shelf_variant(name: str) -> tuple[list, list] | None:
     top = [row for row in tools if not row['in']]
     held = lambda card: [row for row in tools if row['in'] == card['id']]
     extra = {'tool': 'gif', 'ja': '新しい語', **{code: f'word-{code}' for code in _front().LANGUAGES}}
+    page = {'tool': 'notes', 'source': 'docs/notes.md', 'from': 'PySaiyanWeBoo'}
+    new = {**tools[-1], 'id': 'notes'}
     return {
         'as-written': (tools, words),
         'cards-reversed': ([row for card in reversed(top) for row in (card, *held(card))], words),
@@ -1985,25 +1988,33 @@ def _shelf_variant(name: str) -> tuple[list, list] | None:
         'tool-twice': ([*tools, tools[-1]], words),
         'held-before-its-card': ([*held(top[0]), *[row for row in tools if row['id'] != top[0]['id'] and row['in'] != top[0]['id']], top[0]], words),
         'word-for-no-tool': (tools, [*words, {**extra, 'tool': 'nowhere'}]),
+        'page-added': ([*tools, new], words, [*pages, page]),
+        'page-without-card': (tools, words, [*pages, page]),
+        'page-also-wired': (tools, words, [*pages, {**page, 'tool': 'gif'}]),
+        'page-not-markdown': ([*tools, new], words, [*pages, {**page, 'source': 'scripts/notes.py'}]),
+        'page-from-nowhere': ([*tools, new], words, [*pages, {**page, 'from': ' '}]),
     }[name]
 
 
-SHELF_VARIANTS = ('as-written', 'cards-reversed', 'translation-added', 'no-translations', *(f'random-text-seed-{n}' for n in range(6)))
-SHELF_REFUSED = ('unknown-tool', 'tool-missing', 'tool-twice', 'held-before-its-card', 'word-for-no-tool')
+SHELF_VARIANTS = ('as-written', 'cards-reversed', 'translation-added', 'no-translations', 'page-added',
+                  *(f'random-text-seed-{n}' for n in range(6)))
+SHELF_REFUSED = ('unknown-tool', 'tool-missing', 'tool-twice', 'held-before-its-card', 'word-for-no-tool',
+                 'page-without-card', 'page-also-wired', 'page-not-markdown', 'page-from-nowhere')
 
 
 @pytest.mark.parametrize('variant', SHELF_VARIANTS + SHELF_REFUSED)
 def test_tools_shelf_variants_place_the_cards_as_written_or_are_refused(variant, tmp_path):
     """🎚️ A gradation of 🧰 Tools rows in the manuscript: each valid one is the shelf in its written order, names, texts and
-    translations (what builds each tool still comes from WIRING); each broken one stops the build."""
+    translations (what builds each tool comes from WIRING, or a `pages` row: a manuscript alone); each broken one stops the build."""
     front = _front()
-    tools, words = _shelf_variant(variant)
+    tools, words, *pages = _shelf_variant(variant)
+    pages = pages[0] if pages else front.manuscript(ROOT)['pages']
     codec = front._rich_markdown()._toon_codec()
     (tmp_path / 'docs').mkdir()
     profile = front.manuscript(ROOT)['profile']          # 🧑‍💻 every manuscript carries its Profile table
     (tmp_path / 'docs/intro.md').write_text(
         f"## 👋 Hello\n\nIntro prose.\n\n## 🧑‍💻 Profile\n\n```toon\n{codec.dumps({'profile': profile})}\n```\n\n"
-        f"## 🧰 Tools\n\n```toon\n{codec.dumps({'projects': [], 'tools': tools, 'words': words})}\n```\n",
+        f"## 🧰 Tools\n\n```toon\n{codec.dumps({'projects': [], 'tools': tools, 'words': words, 'pages': pages})}\n```\n",
         encoding='utf-8')
     if variant in SHELF_REFUSED:
         with pytest.raises(ValueError):
@@ -2017,7 +2028,7 @@ def test_tools_shelf_variants_place_the_cards_as_written_or_are_refused(variant,
         tool = by_id[row['id']]
         assert tool['title'] == row['title'] and tool['text'].startswith(row['text'])
         assert {key: value for key, value in tool.items() if key not in {'title', 'text', 'text_en', 'words', 'with', 'id'}} \
-            == {key: value for key, value in front.WIRING[row['id']].items() if key not in {'places', 'words'}}
+            == {key: value for key, value in front.wiring({'pages': pages})[row['id']].items() if key not in {'places', 'words'}}
         assert all(tool['words'][word['ja']] == [word[code] for code in front.LANGUAGES] for word in words if word['tool'] == row['id'])
     if variant == 'as-written':
         assert [front._card(card) for card in shelf] == front.PORTAL
@@ -3819,7 +3830,7 @@ def test_rich_markdown_terminal_draws_the_same_document_with_the_same_owners():
     rich = _front()._rich_markdown()
     source = (ROOT / "docs/rich-markdown.md").read_text(encoding="utf-8")
     notes = [(label, path, (ROOT / path).read_text(encoding="utf-8")) for path, label in rich.preset_entries()]
-    pocket = rich.pocket_markdown(notes)
+    pocket = rich.gathered_markdown((ROOT / "docs/simulation.md").read_text(encoding="utf-8"), notes)
     extra = ('```toon\nblocks[1]:\n  - type: kv\n    rows[1]:\n      - [2]: 担当,myon\n```\n\n'
              '```toon\ncaption:\n  text: 字幕の一行\n```')
     plain = rich.render_terminal("# 端末\n\n" + source + "\n\n" + extra + "\n\n" + pocket, color=False, width=80)
@@ -4592,8 +4603,9 @@ def test_pocket_computes_each_note_as_its_hand_chart_and_its_exact_curve():
     notes = [(label, path, (ROOT / path).read_text(encoding='utf-8')) for path, label in rich.preset_entries()]
     with_circuits = [(label, path, text) for label, path, text in notes if rich.ffss_blocks(text)]
     assert [path for _, path, _ in with_circuits] == ['docs/nephron-filtration.md', 'docs/first-order-relaxation.md']
-    shown = rich.pocket_markdown(notes)
+    shown = rich.gathered_markdown((ROOT / 'docs/simulation.md').read_text(encoding='utf-8'), notes)
     assert all(f'## {label}' in shown for label, _, _ in with_circuits) and shown.count('```toon\nffss:\n') == 2
+    assert shown.startswith('# 🪄 4次元ポケットシミュレーション\n') and 'gather:' not in shown
     drawn = [rich.ffss_markdown(value) for _, _, text in with_circuits for value in rich.ffss_blocks(text)]
     charts = [rich._toon_codec().loads(re.search(r'^```toon\n(.*?)^```$', markdown, re.M | re.S)[1])['multi-series']
               for markdown in drawn]
@@ -4659,7 +4671,7 @@ def test_pocket_circuits_are_read_as_written_or_refused(name, text):
     (block,) = rich.ffss_blocks(text)
     shown = rich.ffss_markdown(block)
     assert shown.count('| 0 |') == text.count('- label:')
-    assert '## 🧪' in rich.pocket_markdown([('🧪 試し', 'docs/test.md', text)])
+    assert '## 🧪' in rich.gathered_markdown('```toon\ngather:\n  kind: ffss\n```\n', [('🧪 試し', 'docs/test.md', text)])
     html = rich.render_fragment(text, build_time={})                                       # 📝 the same kind in any document
     assert 'class="dragowing-figure"' in html and '総量の誤差' in html and 'language-toon' not in html
     assert html.count('<figure class="aa-term">') == text.count('- label:')                # 🖥️ each case, stepped by hand
@@ -4671,3 +4683,28 @@ def test_the_pocket_panel_shows_each_case_on_the_site():
     assert panel, 'the 🪄 card has its own #panel'
     for label in ('腎モデル・混合のみ', '腎モデル・すべて遅延', 'RC = 2', 'RC = 8'):
         assert label in panel[0], label
+
+
+@pytest.mark.parametrize('fence', ['gather:\n  kind: nowhere\n', 'gather:\n  kind: ffss\n  more: 1\n', 'gather:\n  kind: Bad Kind\n'])
+def test_gather_fills_a_kind_the_notes_hold_or_is_refused(fence):
+    """🧲 ``gather:`` stands for every fence of one kind the notes hold; a kind no note holds, another key, or a name that is
+    no fence kind is refused, so a manuscript page is never silently empty."""
+    rich = _front()._rich_markdown()
+    note = ('🧪 試し', 'docs/test.md', '# 試し\n\n```toon\nffss:\n  x: 1\n```\n')
+    assert rich.gathered_markdown('前\n\n```toon\ngather:\n  kind: ffss\n```\n\n後\n', [note]) \
+        == '前\n\n## 🧪 試し\n\n原稿：`docs/test.md`\n\n```toon\nffss:\n  x: 1\n```\n\n後\n'
+    with pytest.raises(ValueError, match='🧲'):
+        rich.gathered_markdown(f'```toon\n{fence}```\n', [note])
+
+
+def test_a_manuscript_page_is_a_tool_with_no_python(tmp_path):
+    """🧰 A ``pages`` row makes its tool's #panel from its manuscript alone: the # title is the page's, the notes' figures are
+    gathered, and the card names the repositories it is from."""
+    front, rich = _front(), _front()._rich_markdown()
+    (card,) = [tool for tool in front.portal_tools() if tool['id'] == 'simulation']
+    assert card['make'] == 'tools/rich_markdown.py:manuscript_panel' and card['source'] == 'docs/simulation.md'
+    assert 'simulation' not in front.WIRING and card['from'] == ('FluidFullSpeedSimulation', 'PySaiyanWeBoo')
+    import pysaiyanweboo as ui
+    page = rich.manuscript_panel(ui, card['source'])
+    assert '<title>🪄 4次元ポケットシミュレーション' in page and 'class="manuscript-panel"' in page
+    assert page.count('class="dragowing-figure"') >= 2 and 'gather:' not in page and 'language-toon' not in page

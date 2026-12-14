@@ -887,25 +887,39 @@ def ffss_markdown(value):
             + f"| 条件 | 終時刻の{run['label']} | 総量の誤差（整数単位） |\n| --- | ---: | ---: |\n" + rows + "\n" + screens)
 
 
-def pocket_markdown(notes):
-    """🪄 The panel's Markdown: each ``(title, path, text)`` note's ``ffss`` fences, as they are written; the ``ffss`` kind
-    draws them like everywhere else."""
-    parts = ["# 🪄 4次元ポケットシミュレーション",
-             "解説ノートにある FFSS の原稿（`ffss:` の TOON）を FluidFullSpeedSimulation の回路として計算し、条件ごとに並べます。"
-             "槽と弁の同じ部品で、体の中の流れと物理の現象を読みます。原稿を足すと、ここに図が増えます。"]
-    for title, path, text in notes:
-        for value in ffss_blocks(text):
-            parts += [f"## {title}", f"原稿：`{path}`", "```toon\n" + _toon_codec().dumps({"ffss": value}) + "\n```"]
-    return "\n\n".join(parts) + "\n"
+GATHER = re.compile(r"^```toon\ngather:\n(.*?)^```[ \t]*$", re.M | re.S)
 
 
-def simulation_panel(ui):
-    """🪄 The #simulation view: ``pocket_markdown`` of the catalogue's notes, rendered like any rich document."""
+def gathered_markdown(text, notes):
+    """🧲 A manuscript's ``gather:`` fences, filled in: ``gather: {kind: <name>}`` stands for every ``<name>:`` fence of the
+    notes ``(title, path, text)``, in the catalogue's order, each under its note's title and path, as written there. A page
+    made of what the notes already hold (🪄 the ``ffss`` circuits) is then only its manuscript; a fence that names no kind,
+    or a kind no note holds, is refused (a page that would be empty is a mistake, not a page)."""
+    def fill(match):
+        value = _toon_codec().loads("gather:\n" + match[1], strict=True)["gather"]
+        if not isinstance(value, dict) or set(value) != {"kind"} or not isinstance(kind := value["kind"], str) \
+                or not re.fullmatch(r"[a-z][a-z0-9-]*", kind):
+            raise ValueError(f"🧲 gather names one kind: {match[0]!r}")
+        found = [(title, path, body) for title, path, note in notes
+                 for body in TOON_FENCE.findall(note) if body.startswith(f"{kind}:")]
+        if not found:
+            raise ValueError(f"🧲 no note holds a {kind}: fence")
+        return "\n\n".join(f"## {title}\n\n原稿：`{path}`\n\n```toon\n{body}```" for title, path, body in found)
+    return GATHER.sub(fill, text)
+
+
+def manuscript_panel(ui, source):
+    """🧰 A tool whose #panel is only a Markdown＋TOON manuscript (docs/intro.md 🧰 Tools ``pages``): its ``# `` line is the
+    title, its ``gather:`` fences are filled from the catalogue's notes, and the rest renders like any rich document."""
     import ascii_artist as aa
     from pswlib import render_market as market
 
+    text = (ROOT / source).read_text(encoding="utf-8")
+    title = re.match(r"# (.+)\n", text)
+    if not title:
+        raise ValueError(f"🧰 {source} opens with its # title")
     notes = [(label, path, (ROOT / path).read_text(encoding="utf-8")) for path, label in preset_entries()]
-    fragment = render_fragment(pocket_markdown(notes), build_time={})
-    return ui.render_document(title="🪄 4次元ポケットシミュレーション", theme="github-like",
-                              trusted_html='<main id="simulation-panel"><article>' + fragment + "</article></main>",
+    fragment = render_fragment(gathered_markdown(text, notes), build_time={})
+    return ui.render_document(title=title[1].strip(), theme="github-like",
+                              trusted_html='<main class="manuscript-panel"><article>' + fragment + "</article></main>",
                               css=market.fragment_css(fragment, ascii_artist=aa))
