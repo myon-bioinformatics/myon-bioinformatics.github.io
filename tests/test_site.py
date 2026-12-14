@@ -3330,6 +3330,9 @@ def test_chat_record_indexes_every_repository_and_the_page_runs_the_pinned_modul
     files = lambda n: ({f'{n}/{f.name}': f for f in Path(util.find_spec(n).origin).parent.glob('*.py')}     # 📦 errlib/: a package
                        if util.find_spec(n).submodule_search_locations else {f'{n}.py': Path(util.find_spec(n).origin)})
     assert sources == {'chat.py': (ROOT / 'scripts/chat.py').read_text(encoding='utf-8'),
+                       'chat.md': (ROOT / 'docs/chat.md').read_text(encoding='utf-8'),   # 💬 the commands' manuscript
+                       **{f'toon_format/{f.name}': f.read_text(encoding='utf-8')
+                          for f in sorted((ROOT / 'vendor/toon_format').glob('*.py'))},
                        **{name: f.read_text(encoding='utf-8') for n in CHAT.MODULES for name, f in files(n).items()}}
     assert {'errlib/triage.py', 'errlib/__init__.py', 'errlib/junit_redact.py'} <= set(sources)
     assert sources['xprobe.py'] == (ROOT / 'vendor/xprobe.py').read_text(encoding='utf-8')
