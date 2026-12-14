@@ -61,13 +61,13 @@ FIND_ROWS = 20
 TALKCOMPRESS = ('shared/__init__.py', 'shared/ledger.py', 'shared/lex_policy.py', 'shared/romance_gate.py',
                 'shared/unicode_boundary.py', 'ShorthandSessionEdge/shorthand_session_edge.py',
                 'ShorthandSessionEdge/ledger/conventions.json')
-KINDS = {'onto': '🧬', 'jsonl': '🧾', 'lock': '🔒', 'config': '⚙️', 'test': '🧪', 'data': '📊'}
 _ONTO = {'ontology', 'taxonomy', 'kgraph', 'graph', 'graphs', 'knowledge', 'triples', 'owl', 'rdf', 'skos', 'otl', 'relations'}
 _CONFIG = {'package.json', 'tsconfig.json', 'renovate.json', 'deno.json', 'jsconfig.json', 'biome.json', '.eslintrc.json',
            'manifest.json', 'devcontainer.json', 'settings.json', 'launch.json', 'extensions.json', 'tasks.json'}
 
-# 💬 The commands' words (icon, arguments, what it does, examples), the typo examples and the MCP tools'
-# descriptions are a manuscript (docs/chat.md, one ```toon block): the help table, the parser, the page's
+# 💬 The commands' words (icon, arguments, what it does, examples), the typo examples, the MCP tools'
+# descriptions and the file kinds' icons and aliases are a manuscript (docs/chat.md, one ```toon block):
+# the help table, the parser, the page's
 # chips and its 📇 index come from COMMANDS, and the page writes the manuscript and the pinned TOON codec
 # next to this file in Pyodide.
 def _toon_codec():
@@ -91,18 +91,19 @@ def _toon_codec():
     return module
 
 
-def chat_manuscript(text: str) -> tuple[dict, tuple, dict]:
-    """💬 The commands, typo examples and MCP tools from their manuscript (docs/chat.md): one ```toon
-    block with ``commands`` (name, icon, args, does, examples per command), ``typos`` and ``tools``
-    (name, does and its arguments' name, type, does, need per tool); a name written twice, a command
-    without an example, or a missing word is refused here. A tool becomes (description, properties,
-    required) for the page's MCP server; ``kind``'s choices are KINDS, kept in code."""
+def chat_manuscript(text: str) -> tuple[dict, tuple, dict, dict, dict]:
+    """💬 The commands, typo examples, MCP tools and file kinds from their manuscript (docs/chat.md):
+    one ```toon block with ``commands`` (name, icon, args, does, examples per command), ``typos``,
+    ``tools`` (name, does and its arguments' name, type, does, need per tool) and ``kinds`` (name,
+    icon and optional aliases per kind); a name or alias written twice, a command without an example,
+    or a missing word is refused here. A tool becomes (description, properties, required) for the
+    page's MCP server; the kinds' names are the six kinds_of can return, kept in code."""
     blocks = re.findall(r"^```toon\n(.*?)^```[ \t]*$", text, re.M | re.S)
     if len(blocks) != 1:
         raise ValueError(f"💬 a chat manuscript has one ```toon block, not {len(blocks)}")
     data = _toon_codec().loads(blocks[0], strict=True)
-    if not isinstance(data, dict) or set(data) != {'commands', 'typos', 'tools'}:
-        raise ValueError('💬 the block is commands, typos and tools')
+    if not isinstance(data, dict) or set(data) != {'commands', 'typos', 'tools', 'kinds'}:
+        raise ValueError('💬 the block is commands, typos, tools and kinds')
     commands = {}
     if not isinstance(data['commands'], list) or not data['commands']:
         raise ValueError('💬 commands is a list with a row per command')
@@ -119,6 +120,24 @@ def chat_manuscript(text: str) -> tuple[dict, tuple, dict]:
     typos = data['typos']
     if not isinstance(typos, list) or not typos or not all(isinstance(t, str) and t for t in typos):
         raise ValueError('💬 typos is a list of typo examples')
+    kinds, aliases = {}, {}
+    if not isinstance(data['kinds'], list) or not data['kinds']:
+        raise ValueError('💬 kinds is a list with a row per kind')
+    for row in data['kinds']:
+        if (not isinstance(row, dict) or set(row) not in ({'name', 'icon'}, {'name', 'icon', 'aliases'})
+                or not all(isinstance(row[key], str) and row[key] for key in ('name', 'icon'))
+                or ('aliases' in row and (not isinstance(row['aliases'], list) or not row['aliases']
+                    or not all(isinstance(alias, str) and alias for alias in row['aliases'])))):
+            raise ValueError('💬 a kind is name, icon and its aliases')
+        if row['name'] in kinds:
+            raise ValueError(f"💬 the kind {row['name']} is written twice")
+        kinds[row['name']] = row['icon']
+        for alias in row.get('aliases', []):
+            if alias in aliases:
+                raise ValueError(f'💬 the alias {alias} is written twice')
+            aliases[alias] = row['name']
+    if set(kinds) != {'onto', 'jsonl', 'lock', 'config', 'test', 'data'} or set(aliases) & set(kinds):
+        raise ValueError('💬 the kinds are onto, jsonl, lock, config, test and data, and no alias is a kind')
     tools = {}
     if not isinstance(data['tools'], list) or not data['tools']:
         raise ValueError('💬 tools is a list with a row per tool')
@@ -141,18 +160,18 @@ def chat_manuscript(text: str) -> tuple[dict, tuple, dict]:
             if arg['type'] == 'array':
                 prop['items'] = {'type': 'string'}
             if arg['name'] == 'kind':
-                prop['enum'] = list(KINDS)
+                prop['enum'] = list(kinds)
             prop['description'] = arg['does']
             props[arg['name']] = prop
             if arg['need'] == '必須':
                 required.append(arg['name'])
         tools[row['name']] = (row['does'], props, required)
-    return commands, tuple(typos), tools
+    return commands, tuple(typos), tools, kinds, aliases
 
 
 _MANUSCRIPT = (_CHAT_SOURCE.parent.parent / 'docs/chat.md'
                if _CHAT_SOURCE.parent.name == 'scripts' else _CHAT_SOURCE.with_name('chat.md'))
-COMMANDS, TYPOS, _TOOLS = chat_manuscript(_MANUSCRIPT.read_text(encoding='utf-8'))
+COMMANDS, TYPOS, _TOOLS, KINDS, KIND_ALIASES = chat_manuscript(_MANUSCRIPT.read_text(encoding='utf-8'))
 # 🔧 This bot's read-only commands as tools of the page's MCP server (name → description, properties,
 # required, from the manuscript); test_results joins them only when a report is shared (server_tools).
 CHAT_TOOLS = {name: spec for name, spec in _TOOLS.items() if name != 'test_results'}
@@ -696,7 +715,7 @@ def chat_reply(text: str, index: dict | None) -> str:
     words = re.findall(r'[A-Za-z0-9_.@-]{2,}|[ぁ-んァ-ヶー一-龠々]{2,}', text)
     if not words or re.fullmatch(r'\s*(hi|hello|help|こんにちは|ヘルプ|使い方)\W*', text, re.I):
         return help_reply()
-    aliases = {**{k: k for k in KINDS}, 'オントロジー': 'onto', 'ontology': 'onto', 'ndjson': 'jsonl', 'テスト': 'test', '設定': 'config'}
+    aliases = {**{k: k for k in KINDS}, **KIND_ALIASES}
     kind = next((aliases[w.lower()] for w in words if w.lower() in aliases), None)
     rest = [w for w in words if w.lower() not in aliases and w.lower() != 'json']
     reply = find_reply(index, rest, None, kind)
