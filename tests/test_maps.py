@@ -11,12 +11,12 @@ import pytest
 from test_front_page import ROOT, browser, expect, site  # shared staged site and Chromium
 
 
-CLIP = '#tools-chrome [data-menu="clip"]'           # 📋 PySaiyanWeBoo's side clipboard: the map's open links and copies are its rows
+CLIP = '#tools-chrome [data-menu="save"]'           # 💾 PySaiyanWeBoo's side save menu: the map's open links and copies are its 📋 rows, at its foot
 MAP = '#map '                                     # 📍 PySaiyanWeBoo's coordinates part (scripts/map_tool.py gives it Tokyo's points and the words)
 
 
 def clip(page, shown=True):
-    """📋 Opens (or shuts) the side clipboard; its rows are made from the page as it is when it opens."""
+    """💾 Opens (or shuts) the side save menu; its 📋 rows are made from the page as it is when it opens."""
     if page.locator(CLIP).evaluate('m => m.open') != shown:
         page.locator(CLIP + ' > summary').click()
     return page.locator(CLIP)

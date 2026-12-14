@@ -66,9 +66,10 @@ _ONTO = {'ontology', 'taxonomy', 'kgraph', 'graph', 'graphs', 'knowledge', 'trip
 _CONFIG = {'package.json', 'tsconfig.json', 'renovate.json', 'deno.json', 'jsconfig.json', 'biome.json', '.eslintrc.json',
            'manifest.json', 'devcontainer.json', 'settings.json', 'launch.json', 'extensions.json', 'tasks.json'}
 
-# 💬 The commands' words (icon, arguments, what it does, examples) and the typo examples are a manuscript
-# (docs/chat.md, one ```toon block): the help table, the parser, the page's chips and its 📇 index come from
-# COMMANDS, and the page writes the manuscript and the pinned TOON codec next to this file in Pyodide.
+# 💬 The commands' words (icon, arguments, what it does, examples), the typo examples and the MCP tools'
+# descriptions are a manuscript (docs/chat.md, one ```toon block): the help table, the parser, the page's
+# chips and its 📇 index come from COMMANDS, and the page writes the manuscript and the pinned TOON codec
+# next to this file in Pyodide.
 def _toon_codec():
     """The pinned TOON codec (vendor/toon_format), admitted only from its reviewed place, as in rich_markdown."""
     package = (_CHAT_SOURCE.parent.parent / 'vendor/toon_format/__init__.py'
@@ -90,16 +91,18 @@ def _toon_codec():
     return module
 
 
-def chat_manuscript(text: str) -> tuple[dict, tuple]:
-    """💬 The commands and typo examples from their manuscript (docs/chat.md): one ```toon block with
-    ``commands`` (name, icon, args, does, examples per command) and ``typos``; a name written twice, a
-    command without an example, or a missing word is refused here."""
+def chat_manuscript(text: str) -> tuple[dict, tuple, dict]:
+    """💬 The commands, typo examples and MCP tools from their manuscript (docs/chat.md): one ```toon
+    block with ``commands`` (name, icon, args, does, examples per command), ``typos`` and ``tools``
+    (name, does and its arguments' name, type, does, need per tool); a name written twice, a command
+    without an example, or a missing word is refused here. A tool becomes (description, properties,
+    required) for the page's MCP server; ``kind``'s choices are KINDS, kept in code."""
     blocks = re.findall(r"^```toon\n(.*?)^```[ \t]*$", text, re.M | re.S)
     if len(blocks) != 1:
         raise ValueError(f"💬 a chat manuscript has one ```toon block, not {len(blocks)}")
     data = _toon_codec().loads(blocks[0], strict=True)
-    if not isinstance(data, dict) or set(data) != {'commands', 'typos'}:
-        raise ValueError('💬 the block is commands and typos')
+    if not isinstance(data, dict) or set(data) != {'commands', 'typos', 'tools'}:
+        raise ValueError('💬 the block is commands, typos and tools')
     commands = {}
     if not isinstance(data['commands'], list) or not data['commands']:
         raise ValueError('💬 commands is a list with a row per command')
@@ -116,21 +119,43 @@ def chat_manuscript(text: str) -> tuple[dict, tuple]:
     typos = data['typos']
     if not isinstance(typos, list) or not typos or not all(isinstance(t, str) and t for t in typos):
         raise ValueError('💬 typos is a list of typo examples')
-    return commands, tuple(typos)
+    tools = {}
+    if not isinstance(data['tools'], list) or not data['tools']:
+        raise ValueError('💬 tools is a list with a row per tool')
+    for row in data['tools']:
+        if (not isinstance(row, dict) or set(row) != {'name', 'does', 'args'}
+                or not all(isinstance(row[key], str) and row[key] for key in ('name', 'does'))
+                or not isinstance(row['args'], list) or not row['args']):
+            raise ValueError('💬 a tool is name, does and its args')
+        if row['name'] in tools:
+            raise ValueError(f"💬 the tool {row['name']} is written twice")
+        props, required = {}, []
+        for arg in row['args']:
+            if (not isinstance(arg, dict) or set(arg) != {'name', 'type', 'does', 'need'}
+                    or not all(isinstance(arg[key], str) and arg[key] for key in arg)
+                    or arg['type'] not in ('string', 'array') or arg['need'] not in ('必須', '任意')):
+                raise ValueError('💬 a tool argument is name, type (string or array), does and need (必須 or 任意)')
+            if arg['name'] in props:
+                raise ValueError(f"💬 {row['name']}'s {arg['name']} is written twice")
+            prop = {'type': arg['type']}
+            if arg['type'] == 'array':
+                prop['items'] = {'type': 'string'}
+            if arg['name'] == 'kind':
+                prop['enum'] = list(KINDS)
+            prop['description'] = arg['does']
+            props[arg['name']] = prop
+            if arg['need'] == '必須':
+                required.append(arg['name'])
+        tools[row['name']] = (row['does'], props, required)
+    return commands, tuple(typos), tools
 
 
 _MANUSCRIPT = (_CHAT_SOURCE.parent.parent / 'docs/chat.md'
                if _CHAT_SOURCE.parent.name == 'scripts' else _CHAT_SOURCE.with_name('chat.md'))
-COMMANDS, TYPOS = chat_manuscript(_MANUSCRIPT.read_text(encoding='utf-8'))
-# 🔧 This bot's read-only commands as tools of the page's MCP server (name → description, properties, required)
-CHAT_TOOLS = {
-    'find': ('リポジトリ横断で JSON / JSONL のファイルを探す（パスの語・リポジトリ・種類）',
-             {'words': {'type': 'array', 'items': {'type': 'string'}, 'description': 'パスに含まれる語'},
-              'repo': {'type': 'string', 'description': 'リポジトリ名'},
-              'kind': {'type': 'string', 'enum': list(KINDS), 'description': '種類（onto はオントロジーの台帳）'}}, []),
-    'show': ('記録にあるファイル（リポジトリ/パス）の中身を表にまとめる', {'target': {'type': 'string', 'description': 'REPO/PATH'}}, ['target']),
-    'onto': ('オントロジーの台帳で概念を定義する（属と種差、似たもの）', {'word': {'type': 'string', 'description': '概念の名前'}}, ['word']),
-}
+COMMANDS, TYPOS, _TOOLS = chat_manuscript(_MANUSCRIPT.read_text(encoding='utf-8'))
+# 🔧 This bot's read-only commands as tools of the page's MCP server (name → description, properties,
+# required, from the manuscript); test_results joins them only when a report is shared (server_tools).
+CHAT_TOOLS = {name: spec for name, spec in _TOOLS.items() if name != 'test_results'}
 ASK_CALLS, ASK_RESULT = 2, 600   # 🔧 calls per question, characters of a result the model reads (the context is 2048 tokens)
 # 🔌 MAKIMONO's code the page's MCP server runs, in the repository's layout (record_chat copies it at the lab's commit into
 # media/chat/lab/): its Wikipedia tools with their FastMCP catalog, its PokéAPI reader, its keyless API readers and Jev's router.
@@ -408,8 +433,7 @@ def server_tools(fetch=None) -> dict:
     tools = lab['readers']['tools'] if lab else {}
     local = CHAT_TOOLS
     if _STATE['test_report'] is not None:
-        local = CHAT_TOOLS | {'test_results': ('この画面で共有したテスト結果の集計と失敗名を部分検索する',
-                                               {'query': {'type': 'string', 'description': 'テスト名またはクラス名の部分一致'}}, [])}
+        local = CHAT_TOOLS | {'test_results': _TOOLS['test_results']}
     return {**tools, **{name: {'name': name, 'description': what, 'inputSchema': {
         'type': 'object', 'properties': props, 'required': required, 'additionalProperties': False}} for name, (what, props, required) in local.items()}}
 
