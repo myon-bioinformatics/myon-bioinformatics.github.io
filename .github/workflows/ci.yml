@@ -155,6 +155,13 @@ jobs:
     needs: static
     if: needs.static.outputs.browser == 'true'
     runs-on: ubuntu-latest
+    # 🧵 Two runners instead of one queue: the front lane (E34, home screen, chat, rich Markdown, Studio, front page)
+    # and the World lane (four rounds) share the setup below and nothing else, so neither waits for the other
+    # and neither competes for the other's cores. A failure in one lane leaves the other lane's evidence intact.
+    strategy:
+      fail-fast: false
+      matrix:
+        lane: [front, world]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
@@ -228,7 +235,7 @@ jobs:
       # E34 uses only the recorded providers, RenderMarket and the locked browser tools.
       # Run before unrelated front-page checks so their failures cannot hide this result.
       - name: Check E34 rich Markdown in Chromium
-        if: needs.static.outputs.flow == 'true'
+        if: matrix.lane == 'front' && needs.static.outputs.flow == 'true'
         run: python -m pytest tests/test_daniell_markdown.py::test_e34_render_market_browser -q
       - name: Stage verified SSIS spring reference
         if: needs.static.outputs.front == 'true'
@@ -258,19 +265,19 @@ jobs:
       # 📱 Manifest, icons, start_url, tool-page shortcuts.
       # Writes test-results/home-screen/home-screen-shortcut-<UTC>.gif, uploaded with the evidence below.
       - name: Check home-screen shortcuts in Chromium
-        if: needs.static.outputs.full == 'true'
+        if: matrix.lane == 'front' && needs.static.outputs.full == 'true'
         run: python -m pytest tests/test_site.py -k "home_screen" -q
       # 💬 Pyodide (jsDelivr) runs scripts/chat.py with the pinned modules; writes test-results/chat/chat-conversation-<UTC>.gif.
       - name: Check the cross-repo chat in Chromium
-        if: needs.static.outputs.full == 'true'
+        if: matrix.lane == 'front' && needs.static.outputs.full == 'true'
         run: python -m pytest tests/test_site.py -k chat_in_chromium -q
       # 📝 The editing page styles typed badges and captioned figures and keeps them inside 320px/360px.
       - name: Check the rich Markdown editing page in Chromium
-        if: needs.static.outputs.full == 'true'
+        if: matrix.lane == 'front' && needs.static.outputs.full == 'true'
         run: python -m pytest tests/test_rich_markdown_notation_css.py -k in_chromium -q -rs
       # 🎨 A badge or a tone reads at WCAG AA (4.5:1) on every theme, in the light and the dark preference; no Chromium here fails the test instead of skipping it.
       - name: Check the rich Markdown badge and tone contrast in Chromium
-        if: needs.static.outputs.full == 'true'
+        if: matrix.lane == 'front' && needs.static.outputs.full == 'true'
         env:
           PORTFOLIO_REQUIRE_CHROMIUM: "1"
         run: python -m pytest tests/test_rich_markdown_tone_contrast.py -k in_chromium -q -rs
@@ -283,8 +290,12 @@ jobs:
           path: .test-deps/ironmate-studio
           persist-credentials: false
       - name: Check routed Image and Slide Studio file operations in Chromium
-        if: needs.static.outputs.studio == 'true'
+        if: matrix.lane == 'front' && needs.static.outputs.studio == 'true'
         run: python -m pytest tests/studio_routes_browser.py -q
+      # 🧬 Catalog, search and topics, display modes, colour themes, AI highlights, brand.
+      - name: Check the front page in Chromium
+        if: matrix.lane == 'front' && needs.static.outputs.front == 'true'
+        run: python -m pytest tests/test_front_page.py tests/test_maps.py -q
       - name: Checkout verified NagoyAction pytest partitioner
         if: needs.static.outputs.world == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -299,39 +310,33 @@ jobs:
       # the group joins every writer before JUnit and browser evidence are uploaded.
       # Scene-level GIF cases let the partitioner distribute recordings too. Seed 94
       # keeps the two complete city sweeps in different rounds in this inventory.
-      # The front page joins the same group: it stages its own site on its own port and
-      # writes other evidence folders, so it no longer waits in front of the World rounds.
       - parallel:
-          # 🧬 Catalog, search and topics, display modes, colour themes, AI highlights, brand.
-          - name: Check the front page in Chromium
-            if: needs.static.outputs.front == 'true'
-            run: python -m pytest tests/test_front_page.py tests/test_maps.py -q
           - name: Check the world in Chromium (1 of 4)
-            if: needs.static.outputs.world == 'true'
+            if: matrix.lane == 'world' && needs.static.outputs.world == 'true'
             env:
               PYTHONPATH: ${{ github.workspace }}/.test-deps/world-nagoyaction
               WORLD_SHOTS: ""
             run: python -m pytest -p nagoyaction -p no:cacheprovider tests/world_browser.py -q --localci-repeat 4 --localci-round 1 --localci-seed 94 --localci-preserve-order --junitxml=reports/world-1.xml
           - name: Check the world in Chromium (2 of 4)
-            if: needs.static.outputs.world == 'true'
+            if: matrix.lane == 'world' && needs.static.outputs.world == 'true'
             env:
               PYTHONPATH: ${{ github.workspace }}/.test-deps/world-nagoyaction
               WORLD_SHOTS: ""
             run: python -m pytest -p nagoyaction -p no:cacheprovider tests/world_browser.py -q --localci-repeat 4 --localci-round 2 --localci-seed 94 --localci-preserve-order --junitxml=reports/world-2.xml
           - name: Check the world in Chromium (3 of 4)
-            if: needs.static.outputs.world == 'true'
+            if: matrix.lane == 'world' && needs.static.outputs.world == 'true'
             env:
               PYTHONPATH: ${{ github.workspace }}/.test-deps/world-nagoyaction
               WORLD_SHOTS: ""
             run: python -m pytest -p nagoyaction -p no:cacheprovider tests/world_browser.py -q --localci-repeat 4 --localci-round 3 --localci-seed 94 --localci-preserve-order --junitxml=reports/world-3.xml
           - name: Check the world in Chromium (4 of 4)
-            if: needs.static.outputs.world == 'true'
+            if: matrix.lane == 'world' && needs.static.outputs.world == 'true'
             env:
               PYTHONPATH: ${{ github.workspace }}/.test-deps/world-nagoyaction
               WORLD_SHOTS: ""
             run: python -m pytest -p nagoyaction -p no:cacheprovider tests/world_browser.py -q --localci-repeat 4 --localci-round 4 --localci-seed 94 --localci-preserve-order --junitxml=reports/world-4.xml
       - name: Preserve all World shard JUnit reports
-        if: ${{ !cancelled() && needs.static.outputs.world == 'true' }}
+        if: ${{ !cancelled() && matrix.lane == 'world' && needs.static.outputs.world == 'true' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: junit-world-py3.15
@@ -342,7 +347,7 @@ jobs:
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: portfolio-browser-evidence
+          name: portfolio-browser-evidence-${{ matrix.lane }}
           path: test-results/
           if-no-files-found: ${{ needs.static.outputs.full == 'true' && 'error' || 'ignore' }}
           retention-days: 14

@@ -1263,7 +1263,10 @@ def _chat() -> ModuleType:
 def chat_sources() -> dict[str, str]:
     """The Python the page writes into Pyodide: chat.py and the pinned modules it imports, by file name (a package's as folder/file)."""
     chat = _chat()
-    sources = {'chat.py': (ROOT / 'scripts/chat.py').read_text(encoding='utf-8')}
+    sources = {'chat.py': (ROOT / 'scripts/chat.py').read_text(encoding='utf-8'),
+               'chat.md': (ROOT / 'docs/chat.md').read_text(encoding='utf-8')}   # 💬 the commands' manuscript, beside chat.py
+    for path in sorted((ROOT / 'vendor/toon_format').glob('*.py')):   # 📦 the pinned TOON codec the manuscript is read with
+        sources[f'toon_format/{path.name}'] = path.read_text(encoding='utf-8')
     for name in chat.MODULES:
         spec = importlib.util.find_spec(name)
         if spec.submodule_search_locations:              # 📦 a package (errlib): every module of it, under its folder
