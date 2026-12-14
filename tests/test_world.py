@@ -2485,6 +2485,26 @@ def test_the_school_example_is_its_manuscript():
     assert [heading[3:] for heading in re.findall(r"^## .+$", SCHOOL_TEXT, re.M)] == [floor["label"] for floor in once["floors"]]
 
 
+LESSONS_TEXT = (ROOT / "docs/world-lessons.md").read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize("name", ["as-written", "no-block", "two-blocks", "answer-past-choices", "choice-missing"])
+def test_lessons_manuscript_variants_are_lessons_or_refused(name):
+    text = {
+        "as-written": LESSONS_TEXT,
+        "no-block": re.sub(r"```toon\nlessons:.*?```\n", "", LESSONS_TEXT, flags=re.S),
+        "two-blocks": LESSONS_TEXT + LESSONS_TEXT[LESSONS_TEXT.index("```toon"):],
+        "answer-past-choices": LESSONS_TEXT.replace("correct: 0", "correct: 3", 1),
+        "choice-missing": re.sub(r"\n *choices\[3\]:.*", "", LESSONS_TEXT, count=1),
+    }[name]
+    if name != "as-written":
+        assert text != LESSONS_TEXT, name
+        with pytest.raises(ValueError):
+            W.school_lessons(text)
+        return
+    assert W.school_lessons(text) == W.SCHOOL_LESSONS                 # 🏫 the bank is only its manuscript
+
+
 NAGOYA_TEXT = (ROOT / "docs/world-nagoya.md").read_text(encoding="utf-8")
 
 
