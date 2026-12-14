@@ -230,6 +230,122 @@ graph:
 
 端末では同じ手順が `1. PC-A .10 → スイッチ: 🔍 .20 の MAC は誰？` のように番号付きの行になります。
 
+### 🗂 何枚も1枚に並べる
+
+`montage` の `items` に図を並べると、カードが格子に並び、右上に `tag`（札）が付きます。中の図は `graph` や `caption` などいつもの名前で書き、1枚に3つまで重ねられます。横幅が狭いと列は自動で減ります。端末では `── ① [L2] ──` の区切りで順に出ます。
+
+```toon
+montage:
+  title: ネットワークの動き
+  columns: 2
+  items[4]:
+    - tag: L2
+      graph:
+        title: ARP
+        nodes[3]: pc-a,sw,pc-b
+        edges[2]:
+          - [2]: pc-a,sw
+          - [2]: sw,pc-b
+        positions:
+          "pc-a"[2]: 0,0
+          sw[2]: 2,0
+          "pc-b"[2]: 4,0
+        directed: true
+        steps[2]:
+          - from: pc-a
+            to: sw
+            text: 🔍 .20 の MAC は誰？
+            color: "#f97316"
+          - from: sw
+            to: pc-b
+            text: 📢 全員へ届ける
+            color: "#f97316"
+    - tag: L4
+      graph:
+        title: TCP 3ウェイハンドシェイク
+        nodes[2]: client,server
+        edges[2]:
+          - [2]: client,server
+          - [2]: server,client
+        positions:
+          client[2]: 0,0
+          server[2]: 4,0
+        directed: true
+        steps[3]:
+          - from: client
+            to: server
+            text: SYN
+          - from: server
+            to: client
+            text: SYN+ACK
+            color: "#16a34a"
+          - from: client
+            to: server
+            text: ACK
+    - tag: L7
+      graph:
+        title: DHCP
+        nodes[2]: pc,dhcp
+        edges[2]:
+          - [2]: pc,dhcp
+          - [2]: dhcp,pc
+        positions:
+          pc[2]: 0,0
+          dhcp[2]: 4,0
+        node_labels:
+          pc: PC
+          dhcp: DHCPサーバ
+        directed: true
+        steps[4]:
+          - from: pc
+            to: dhcp
+            text: Discover
+          - from: dhcp
+            to: pc
+            text: Offer
+            color: "#16a34a"
+          - from: pc
+            to: dhcp
+            text: Request
+          - from: dhcp
+            to: pc
+            text: ✅ Ack（IP が決まる）
+            color: "#16a34a"
+    - tag: L7
+      graph:
+        title: DNS
+        nodes[3]: pc,resolver,auth
+        edges[4]:
+          - [2]: pc,resolver
+          - [2]: resolver,auth
+          - [2]: auth,resolver
+          - [2]: resolver,pc
+        positions:
+          pc[2]: 0,0
+          resolver[2]: 2,0
+          auth[2]: 4,0
+        node_labels:
+          pc: PC
+          resolver: リゾルバ
+          auth: 権威サーバ
+        directed: true
+        steps[4]:
+          - from: pc
+            to: resolver
+            text: 🔍 example.com は？
+          - from: resolver
+            to: auth
+            text: 問い合わせを代行
+          - from: auth
+            to: resolver
+            text: 93.184.215.14
+            color: "#16a34a"
+          - from: resolver
+            to: pc
+            text: ✅ 答えを返す
+            color: "#16a34a"
+```
+
 ## 区間ごとの変化を比べる
 
 同じ座標配置で系譜の関係を比較する模式図です。緑の破線は区間2で異なる関係を示します。注釈は表示専用であり、節点や辺を追加しません。
