@@ -158,6 +158,9 @@ def test_world_shards_keep_one_partition_and_require_every_report():
     assert members.count('WORLD_SHOTS: ""') == 4
     assert members.count("PYTHONPATH: ${{ github.workspace }}/.test-deps/world-nagoyaction") == 4
     assert "continue-on-error" not in members
+    # 🧵 The front page runs beside the World rounds, not in front of them (one member, its own condition).
+    assert members.count("run: python -m pytest tests/test_front_page.py tests/test_maps.py -q\n") == 1
+    assert members.count("if: needs.static.outputs.front == 'true'") == 1
     assert "if: ${{ !cancelled() && needs.static.outputs.world == 'true' }}" in browser[upload:]
     assert "path: reports/world-*.xml" in browser[upload:]
     assert "if-no-files-found: error" in browser[upload:]
