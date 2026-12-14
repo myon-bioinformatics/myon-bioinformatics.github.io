@@ -53,7 +53,7 @@ speaker, conversation, question, native radio choices, answer and explanation; t
 
 The 🏆 study log keeps a cross-floor checklist and arrows, rank, XP, drops, chests and quizzes. It disappears outside the
 profile's floors. In the unified screen, education binds to `shell.player` and contributes experience to that same protagonist.
-The existing `SCHOOL_LESSONS` blackboard bank still uses `schoolSolved` and the existing lesson IDs. Its 29 displayed rows
+The blackboard bank (`docs/world-lessons.md`, read as `SCHOOL_LESSONS`) still uses `schoolSolved` and the existing lesson IDs. Its 29 displayed rows
 contain 27 distinct prompts: a repeated question under another topic earns experience once, and progress can reach 27/27.
 Education owns the progress display and first-answer credit; the shell shares the player and lesson IDs with saved games.
 The additional chest quizzes have their own completion IDs, so they do not change the RPG
