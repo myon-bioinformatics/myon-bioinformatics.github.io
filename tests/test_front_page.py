@@ -852,11 +852,24 @@ def test_rich_markdown_draws_an_edited_ffss_circuit_in_the_preview_and_the_paged
     expect(live.locator("code.language-toon")).to_have_count(0)
     frames = [(page.screenshot(), "✍️ 編集した ffss ブロック → プレビュー", True)]
     edited_case = live.locator("figure.aa-term", has_text="RC = 8（編集）")         # 🖥️ every tank and link, stepped by hand
-    expect(edited_case.locator("pre:visible")).to_have_attribute("aria-label", "⏱️ 0")
-    edited_case.locator("label", has_text="⏱️ 12").click()
-    expect(edited_case.locator("pre:visible")).to_have_attribute("aria-label", "⏱️ 12")
-    expect(edited_case.locator("pre:visible")).to_contain_text("コンデンサ → 大地")
-    edited_case.scroll_into_view_if_needed()
+    def scroll_to_final_frame(case):
+        strip = case.locator(".aa-term-frames")
+        expect(strip).to_have_attribute("tabindex", "0")
+        expect(case.locator('input[type="radio"]')).to_have_count(0)
+        first = strip.locator('pre[aria-label="⏱️ 0"]')
+        final = strip.locator('pre[aria-label="⏱️ 12"]')
+        expect(first).to_have_count(1)
+        expect(final).to_have_count(1)
+        strip.scroll_into_view_if_needed()
+        expect(first).to_be_in_viewport()
+        assert strip.evaluate("e => e.scrollWidth > e.clientWidth && e.scrollLeft === 0")
+        final.scroll_into_view_if_needed()
+        expect(final).to_be_in_viewport()
+        assert strip.evaluate("e => e.scrollLeft > 0")
+        expect(final).to_contain_text("コンデンサ → 大地")
+        return final
+
+    scroll_to_final_frame(edited_case)
     frames.append((page.screenshot(), "🖥️ ターミナルを ⏱️ 12 までコマ送り", True))
     menu = '.ui-chrome [data-menu="save"]'
     page.locator(menu + " > summary").click()
@@ -878,10 +891,7 @@ def test_rich_markdown_draws_an_edited_ffss_circuit_in_the_preview_and_the_paged
         assert exported.locator("code.language-toon").count() == 0
         frames.append((exported.screenshot(), "💾 HTML（---で改ページ）にも同じ図", True))
         saved_case = sections.nth(0).locator("figure.aa-term", has_text="RC = 8（編集）")
-        saved_case.locator("label", has_text="⏱️ 12").click()
-        expect(saved_case.locator("pre:visible")).to_have_attribute("aria-label", "⏱️ 12")
-        saved_case.locator("pre:visible").focus()
-        saved_case.locator("pre:visible").scroll_into_view_if_needed()
+        scroll_to_final_frame(saved_case)
         frames.append((exported.screenshot(), "🖥️ 💾 HTML でもスクリプトなしでコマ送り", True))
         encoder = page.context.new_page()
         encoder.set_content(ui.gif_recorder_document())
