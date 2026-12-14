@@ -49,7 +49,7 @@ wheels = [
 [[package]]
 name = "browsertestkit"
 version = "0.1.0"
-source = { git = "https://github.com/myon-bioinformatics/BrowserTestKit?branch=main#d979e53a7008e989bc4bec54c31a000ae83bd1c5" }
+source = { git = "https://github.com/myon-bioinformatics/BrowserTestKit?branch=main#52488ca3c474de7da0adecda13432466fe9527e5" }
 
 [[package]]
 name = "certifi"
@@ -86,7 +86,7 @@ wheels = [
 [[package]]
 name = "err-o-roadrunner"
 version = "0.6.0"
-source = { git = "https://github.com/myon-bioinformatics/Err-o-RoadRunner?branch=main#0a87b4ac91477b70637514c49db95dea4bc23b06" }
+source = { git = "https://github.com/myon-bioinformatics/Err-o-RoadRunner?branch=main#f2184d413421a1075a27890b2fb23f83868a5f89" }
 
 [[package]]
 name = "gh-identity-dev"
@@ -637,7 +637,7 @@ wheels = [
 [[package]]
 name = "pysaiyanweboo"
 version = "0.1.0"
-source = { git = "https://github.com/myon-bioinformatics/PySaiyanWeBoo?branch=main#3704753ac5caf2212b4775287a0585f31fc805dc" }
+source = { git = "https://github.com/myon-bioinformatics/PySaiyanWeBoo?branch=main#61cffb6462be8273bf44af9378f4eba5df2badc4" }
 
 [[package]]
 name = "pytest"
