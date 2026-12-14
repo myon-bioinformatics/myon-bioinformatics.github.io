@@ -153,3 +153,22 @@ def test_spectral_examples_preserve_all_authored_samples_in_html_and_terminal() 
                             continue
                 assert rows == expected, (args["title"], width, color)
 
+
+def test_gif_series_with_smear_renders_animated_gif_via_vendored_dragowing() -> None:
+    """🎞️ Vendored DRAgoWing draglib/gif.py renders gif-series (including smear: true) in Rich Markdown."""
+    plain_src = (
+        '```dragowing-figure\n'
+        '{"kind": "gif-series", "args": {"series": [{"name": "step", "x": [0, 0.25, 0.5, 0.75, 1], "y": [0, 0.1, 1, 1, 1]}], "width": 200, "height": 120, "frames": 6, "delay_cs": 8}}\n'
+        '```\n'
+    )
+    smear_src = (
+        '```dragowing-figure\n'
+        '{"kind": "gif-series", "args": {"series": [{"name": "step", "x": [0, 0.25, 0.5, 0.75, 1], "y": [0, 0.1, 1, 1, 1]}], "width": 200, "height": 120, "frames": 6, "delay_cs": 8, "smear": true}}\n'
+        '```\n'
+    )
+    plain_html = rich_markdown.render_fragment(plain_src, build_time={}, raw_html=True)
+    smear_html = rich_markdown.render_fragment(smear_src, build_time={}, raw_html=True)
+    assert 'src="data:image/gif;base64,' in smear_html
+    assert smear_html != plain_html
+
+
