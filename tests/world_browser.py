@@ -18,7 +18,7 @@ import sys
 import tempfile
 import unittest
 
-from playwright.sync_api import TimeoutError as PlaywrightTimeoutError, sync_playwright
+from playwright.sync_api import TimeoutError as PlaywrightTimeoutError, expect, sync_playwright
 
 from btk import serve_static
 from btklib.platform_adapter import layout_checkpoint  # BrowserTestKit's pinned six-point hit/layout check
@@ -2555,14 +2555,14 @@ class FakeParisHeroTests(unittest.TestCase):
     def test_ground_drop_and_chest_and_bag_sync(self):
         page = self.open(floor="paris")
         # Collect drop-capsule via direct node click
-        page.click('.ui-rescue-node[data-rescue-id="drop-capsule"]')
-        page.wait_for_timeout(300)
-        self.assertEqual(page.get_attribute('.ui-rescue-node[data-rescue-id="drop-capsule"]', "data-rescue-collected"), "true")
+        drop = page.locator('.ui-rescue-node[data-rescue-id="drop-capsule"]')
+        drop.click()
+        expect(drop).to_have_attribute("data-rescue-collected", "true")
         self.assertIn("🪙 35", page.text_content("[data-rescue-medals]"))
         # Open 🎁 流体ターボノズル chest via direct click on the stage node
-        page.click('.ui-rescue-node[data-rescue-id="chest-nozzle"]')
-        page.wait_for_timeout(300)
-        self.assertEqual(page.get_attribute('.ui-rescue-node[data-rescue-id="chest-nozzle"]', "data-rescue-opened"), "true")
+        chest = page.locator('.ui-rescue-node[data-rescue-id="chest-nozzle"]')
+        chest.click()
+        expect(chest).to_have_attribute("data-rescue-opened", "true")
         self.assertEqual(page.text_content('.ui-rescue-node[data-rescue-id="chest-nozzle"] .ui-rescue-glyph'), "📭")
         self.assertIn("🚿 13", page.text_content("[data-rescue-gear]"))
         self.assertIn("🛡️ 2", page.text_content("[data-rescue-gear]"))
@@ -2919,14 +2919,14 @@ class OsakaDetectiveBrowserTests(unittest.TestCase):
     def test_ground_drop_and_chest_and_bag_sync(self):
         page = self.open(floor="osaka")
         # Collect drop-takoyaki via direct node click
-        page.click('.ui-detective-node[data-detective-id="drop-takoyaki"]')
-        page.wait_for_timeout(300)
-        self.assertEqual(page.get_attribute('.ui-detective-node[data-detective-id="drop-takoyaki"]', "data-detective-collected"), "true")
+        drop = page.locator('.ui-detective-node[data-detective-id="drop-takoyaki"]')
+        drop.click()
+        expect(drop).to_have_attribute("data-detective-collected", "true")
         self.assertIn("🪙 35", page.text_content("[data-detective-medals]"))
         # Open 🎁 浪速の調査靴 chest via direct click on the stage node
-        page.click('.ui-detective-node[data-detective-id="chest-shoes"]')
-        page.wait_for_timeout(300)
-        self.assertEqual(page.get_attribute('.ui-detective-node[data-detective-id="chest-shoes"]', "data-detective-opened"), "true")
+        chest = page.locator('.ui-detective-node[data-detective-id="chest-shoes"]')
+        chest.click()
+        expect(chest).to_have_attribute("data-detective-opened", "true")
         self.assertEqual(page.text_content('.ui-detective-node[data-detective-id="chest-shoes"] .ui-detective-glyph'), "📭")
         self.assertIn("かしこさ 16", page.text_content("[data-detective-gear]"))
         # Verify 🎒 Bag in header has both items
