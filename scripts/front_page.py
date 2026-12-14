@@ -722,7 +722,7 @@ def projects_section_html(view, topics, guide_demos='') -> str:
       <div class="projects-controls" id="projects-controls">
         <search class="project-search-wrap">
           <input class="ui-input" type="search" id="project-search-input" autocomplete="off" enterkeyhint="search" spellcheck="false" placeholder="Search projects by name, description, or topic..." aria-label="Search projects">
-          <button type="button" id="project-search-clear" class="btn-clear" hidden aria-label="Clear search">✕</button>
+          <button type="button" id="project-search-clear" class="btn-clear" aria-label="Clear search">✕</button>
         </search>
         <details class="project-topic-controls">
           <summary>{ui_text('Filter by topic', 'トピックで絞り込む')}</summary>
@@ -895,6 +895,9 @@ h2{margin:0 0 .75rem}
 }
 .btn-clear:hover {
   color: var(--fg);
+}
+#project-search-input:placeholder-shown + .btn-clear {
+  display: none;
 }
 .project-tags-filter {
   display: flex;
@@ -1596,16 +1599,13 @@ function bindControls() {
   const searchClear = document.getElementById('project-search-clear');
   // Keep input entered before the script ran.
   currentSearchQuery = searchInput.value || '';
-  searchClear.hidden = !currentSearchQuery;
   searchInput.addEventListener('input', () => {
     currentSearchQuery = searchInput.value;
-    searchClear.hidden = !currentSearchQuery;
     renderPortfolio();
   });
   searchClear.addEventListener('click', () => {
     searchInput.value = '';
     currentSearchQuery = '';
-    searchClear.hidden = true;
     renderPortfolio();
   });
   document.getElementById('project-tags-filter').addEventListener('click', (event) => {

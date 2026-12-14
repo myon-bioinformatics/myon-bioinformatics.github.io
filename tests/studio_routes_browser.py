@@ -1718,3 +1718,42 @@ def test_rich_markdown_live_esm_matches_build_and_loads_only_on_edit(staged_chro
         output = Path(os.environ.get("STUDIO_CLIPBOARD_EVIDENCE") or tmp_path)
         output.mkdir(parents=True, exist_ok=True)
         (output / "rich-markdown-live-esm.json").write_text(json.dumps(evidence, indent=2) + "\n", encoding="utf-8")
+
+
+@pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged Pages artifact")
+@pytest.mark.parametrize("width, height", [(1200, 900), (390, 844)])
+def test_rich_markdown_line_chart_time_moves_by_scrolling_its_strip(staged_chromium, tmp_path, width, height):
+    """🎚️ The published 📝 room shows the nephron note's line charts with their scroll strips: scrolling one moves the
+    cursor and the dots along x, with no button or script of the page's own."""
+    with staged_chromium.new_context(viewport={"width": width, "height": height}) as context:
+        page = context.new_page()
+        errors = []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.on("dialog", lambda dialog: dialog.accept())
+        assert page.goto(os.environ["STUDIO_ORIGIN"] + "/tools/#rich-markdown").ok
+        page.locator("#rich-markdown-preset").select_option("docs/nephron-filtration.md")
+        frame = page.frame_locator("#rich-markdown-live")
+        strip = frame.locator(".dw-read").first
+        expect(strip).to_be_visible(timeout=60000)
+        assert frame.locator(".dw-read").count() == 2
+        assert frame.locator(".dw-scrub button, .dw-scrub input").count() == 0
+        output = Path(os.environ.get("STUDIO_CLIPBOARD_EVIDENCE") or tmp_path)
+        output.mkdir(parents=True, exist_ok=True)
+        last = strip.locator("li").count() - 1
+        assert last >= 2
+        steps = (0, last // 2, last)
+        seen = []
+        for step in steps:
+            strip.evaluate("(s, n) => { s.scrollLeft = n * s.clientWidth }", step)
+            page.wait_for_timeout(300)
+            seen.append(strip.evaluate("""s => {
+              const figure = s.closest('.dw-scrub'), plot = figure.querySelector('.dw-plot').getBoundingClientRect();
+              const x = e => e.getBoundingClientRect().left + e.getBoundingClientRect().width / 2 - plot.left;
+              return {index: Math.round(s.scrollLeft / s.clientWidth), cursor: x(figure.querySelector('.dw-cursor')),
+                      dots: [...figure.querySelectorAll('.dw-dot')].map(x)} }"""))
+            strip.screenshot(path=str(output / f"nephron-scroll-strip-{width}w-step{step}.png"))
+        assert [s["index"] for s in seen] == list(steps), seen
+        cursors = [s["cursor"] for s in seen]
+        assert cursors[0] < cursors[1] < cursors[2], seen
+        assert all(abs(dot - s["cursor"]) <= 1.5 for s in seen for dot in s["dots"]), seen
+        assert not errors, errors
