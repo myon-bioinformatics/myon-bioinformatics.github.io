@@ -843,7 +843,7 @@ def panel(ui):
 
 
 # 🪄 4次元ポケットシミュレーション: a ```toon fence named ``ffss`` is one FFSS circuit and its cases. FFSS computes it
-# (``moniac_engine.simulate_cases``, vendor/fluidlib, pinned in vendor.lock.json), DRAgoWing draws it, and RenderMarket routes
+# (``moniac_engine.case_views``, vendor/fluidlib, pinned in vendor.lock.json), DRAgoWing draws it, and RenderMarket routes
 # the name beside the other figures (``kinds=``): the same chart in the preview, the 💾 HTML and the 🪄 view.
 TOON_FENCE = re.compile(r"^```toon\n(.*?)^```[ \t]*$", re.M | re.S)
 
@@ -873,18 +873,20 @@ def _ffss_engine():
 
 
 def ffss_markdown(value):
-    """🪄 One ``ffss`` value as Markdown＋TOON: its cases over time as one chart, the observed amount at the end beside
+    """🪄 One ``ffss`` value as Markdown＋TOON: its cases over time as one chart, the selected quantity at the end beside
     the engine's conservation error (FFSS counts in integers, so a correct run shows 0), then each case's 🖥️ ``terminal``
     (FFSS's frames of every tank and link, stepped by hand)."""
     engine = _ffss_engine()
-    run = engine.simulate_cases(value)
+    views = engine.case_views(value)
+    run = views["simulation"]
     screens = "".join("\n```toon\n" + _toon_codec().dumps({"terminal": screen}) + "\n```\n"
-                      for screen in engine.case_terminal(value))
-    chart = {"title": f"{run['label']}の量", "x_title": "モデル時刻", "y_title": run["unit"],
+                      for screen in views["terminal"])
+    observed = f"{run['label']}の" + ("水位" if run["quantity"] == "head" else "量")
+    chart = {"title": observed, "x_title": "モデル時刻", "y_title": run["unit"],
              "series": [{"name": case["label"], "x": case["t"], "y": [round(y, 3) for y in case["y"]]} for case in run["cases"]]}
     rows = "\n".join(f"| {case['label']} | {case['y'][-1]:.3f} | {case['conservation_error_q']} |" for case in run["cases"])
     return ("```toon\n" + _toon_codec().dumps({"multi-series": chart}) + "\n```\n\n"
-            + f"| 条件 | 終時刻の{run['label']} | 総量の誤差（整数単位） |\n| --- | ---: | ---: |\n" + rows + "\n" + screens)
+            + f"| 条件 | 終時刻の{observed} | 総量の誤差（整数単位） |\n| --- | ---: | ---: |\n" + rows + "\n" + screens)
 
 
 GATHER = re.compile(r"^```toon\ngather:\n(.*?)^```[ \t]*$", re.M | re.S)

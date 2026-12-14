@@ -23,6 +23,7 @@
 ffss:
   unit: 電荷（モデル量）
   observe: capacitor
+  quantity: volume
   node_labels:
     capacitor: コンデンサ
     ground: 大地

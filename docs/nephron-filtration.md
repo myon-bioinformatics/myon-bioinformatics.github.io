@@ -69,6 +69,7 @@ graph:
 ffss:
   unit: モデル量
   observe: outlet
+  quantity: volume
   node_labels:
     mixing: 混合槽
     outlet: 観測槽
