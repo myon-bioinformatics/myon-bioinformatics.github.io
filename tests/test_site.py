@@ -4605,7 +4605,8 @@ def test_pocket_computes_each_note_as_its_hand_chart_and_its_exact_curve():
     with_circuits = [(label, path, text) for label, path, text in notes if rich.ffss_blocks(text)]
     assert [path for _, path, _ in with_circuits] == ['docs/nephron-filtration.md', 'docs/first-order-relaxation.md']
     shown = rich.gathered_markdown((ROOT / 'docs/simulation.md').read_text(encoding='utf-8'), notes)
-    assert all(f'## {label}' in shown for label, _, _ in with_circuits) and shown.count('```toon\nffss:\n') == 2
+    own = rich.ffss_blocks((ROOT / 'docs/simulation.md').read_text(encoding='utf-8'))
+    assert all(f'## {label}' in shown for label, _, _ in with_circuits) and shown.count('```toon\nffss:\n') == len(own) + 2
     assert shown.startswith('# 🪄 4次元ポケットシミュレーション\n') and 'gather:' not in shown
     drawn = [rich.ffss_markdown(value) for _, _, text in with_circuits for value in rich.ffss_blocks(text)]
     charts = [rich._toon_codec().loads(re.search(r'^```toon\n(.*?)^```$', markdown, re.M | re.S)[1])['multi-series']
@@ -4738,3 +4739,16 @@ def test_a_manuscript_page_is_a_tool_with_no_python(tmp_path):
     page = rich.manuscript_panel(ui, card['source'])
     assert '<title>🪄 4次元ポケットシミュレーション' in page and 'class="manuscript-panel"' in page
     assert page.count('class="dragowing-figure"') >= 2 and 'gather:' not in page and 'language-toon' not in page
+
+
+def test_pocket_renewal_keeps_every_field_conserved_and_distinct():
+    """🪄 The renewed page's own circuits (💊 drug, ☢️ decay chain, 🌡️ heat, 🌍 carbon): each one conserves its total exactly,
+    and each case of a circuit tells a different story (its peak or its end differs), so no case is a copy of another."""
+    rich = _front()._rich_markdown()
+    own = rich.ffss_blocks((ROOT / 'docs/simulation.md').read_text(encoding='utf-8'))
+    assert [block['node_labels'][block['observe']] for block in own] == ['血液', '娘核', '寒い部屋', '大気']
+    for block in own:
+        run = rich._ffss_engine().simulate_cases(block)
+        assert all(case['conservation_error_q'] == 0 for case in run['cases'])
+        shapes = {(round(max(case['y']), 1), round(case['y'][-1], 1)) for case in run['cases']}
+        assert len(shapes) == len(run['cases'])

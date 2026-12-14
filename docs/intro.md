@@ -163,7 +163,7 @@ tools[13]{id,in,title,text,text_en}:
   heatmap,"",🌡️ ヒートマップ,数値行列か Plotly の heatmap を描き、SVG・PNG・CSV・Excel・シーン JSON に。工房で編集できる。,"Plot numeric matrices or Plotly heatmaps and export SVG, PNG, CSV, Excel, or scene JSON for the studio."
   chat,"",💬 横断チャット,Markdown・ASCII アート・圧縮・索引・🧯 triage・🔌 MCP・🧾 テスト結果の相談を Python と 🤖 LLM で。,"Cross-repo chat for Markdown, ASCII art, compression, search, triage, MCP, and test results with Python and LLMs."
   gif,"",🎞 GIF工房,手持ちの画像を並べて GIF に。端末の中で完結し、画像はどこにも送らず保存もしない。,Assemble local images into a GIF entirely in your browser; nothing is uploaded or stored.
-  simulation,"",🪄 4次元ポケットシミュレーション,槽と弁の同じ回路で、体の中の流れと物理の現象を計算して並べる。解説ノートの原稿を足すと図が増える。,"Compute body flows and physics with the same tank-and-valve circuit; each note's circuit adds a chart."
+  simulation,"",🪄 4次元ポケットシミュレーション,槽と弁の同じ回路で、薬・原子核・熱・地球の炭素・体・電気を計算して並べる。ノートに回路を足すと図が増える。,"One tank-and-valve circuit computes drugs, nuclei, heat, ocean carbon, body and circuits; notes add charts."
   listen,"",🎵 音楽スタジオ,歌詞・コード進行・曲順を組んで作曲。4 種の試験音を無加工・LPF・HPF・BPF で聴き比べる。,"Compose with lyrics, chord progressions, and song order; compare 4 test tones raw or with LPF, HPF, and BPF."
   molecule,"",⚛️ 分子ビューア,PDB・mmCIF・SDF・XYZ か PDB ID の原子を 3Dmol で回し、📏 SSIS が距離を数え図に。ファイルは端末の中だけ。,Rotate PDB/mmCIF/SDF/XYZ structures in 3Dmol and measure atomic contacts with SSIS locally in your browser.
 words[15]{tool,ja,en,fr,es,pt,ar,zh,ru,id,de,sw}:
