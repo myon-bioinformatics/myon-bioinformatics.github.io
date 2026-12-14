@@ -26,15 +26,17 @@ ENTRIES = RICH.preset_entries()
 
 
 # 🎚️ Animations bound to a scroll timeline move only while the reader scrolls (DRAgoWing's line-chart strip).
-# Only what is proven bound is let through: a rule that binds animation-timeline to a scroll-timeline named in the same
-# <style> and gives no duration, an inline animation-name on an element of such a rule's class, and keyframes used
-# nowhere else. Any other rule, keyframes or inline use in the same <style> or page is still counted.
+# Exempt only the provider's canonical final shorthand/timeline pair, an inline animation-name on an element
+# of such a rule's class, and keyframes used nowhere else. This is a conservative source guard, not a CSS cascade
+# evaluator or proof of runtime motion. Other syntax must not inherit the exemption.
 STYLE = re.compile(r"<style>(.*?)</style>", re.S)
 SCROLL_LINKED = re.compile(r"scroll-timeline\s*:\s*(--[\w-]+)")
 KEYFRAMES = re.compile(r"@keyframes\s+([\w-]+)\s*\{(?:[^{}]*\{[^{}]*\})*[^{}]*\}")
 RULE = re.compile(r"([^{}]+)\{([^{}]*)\}")
-DURATION = re.compile(r"animation[\w-]*\s*:[^;}]*(?:\d(?:ms|s)\b|var\()")
-ANIMATION = re.compile(r"animation[\w-]*\s*:[^;}\"]*;?")
+SCROLL_ANIMATION = re.compile(
+    r"(?:^|;)\s*animation\s*:\s*linear\s+both\s*;"
+    r"\s*animation-timeline\s*:\s*(--[\w-]+)\s*;?\s*$")
+ANIMATION = re.compile(r"animation[\w-]*\s*:[^;}\"]*;?", re.IGNORECASE)
 TAG = re.compile(r"<[a-zA-Z][^>]*>")
 
 
@@ -43,8 +45,13 @@ def moving(shown: str) -> list[str]:
     styles = STYLE.findall(shown)
     rules = [(sel, body, set(SCROLL_LINKED.findall(style)))
              for style in styles for sel, body in RULE.findall(KEYFRAMES.sub("", style))]
-    bound = lambda body, timelines: not DURATION.search(body) and any(
-        f"animation-timeline:{t}" in body.replace(" ", "") for t in timelines)
+    def bound(body, timelines):
+        # Only the provider's simple, final shorthand/timeline pair is exempt.
+        # CSS escapes, comments, strings or extra declarations need a real browser.
+        match = SCROLL_ANIMATION.search(body)
+        return (match is not None and match[1] in timelines
+                and len(ANIMATION.findall(body)) == 2
+                and not any(token in body for token in ("/*", "\\", "'", '"')))
     classes = {name for sel, body, t in rules if bound(body, t)
                if all(re.fullmatch(r"\s*\.[\w-]+\s*", part) for part in sel.split(","))
                for name in re.findall(r"\.([\w-]+)", sel)}
@@ -99,6 +106,20 @@ def test_every_catalogue_document_is_still_as_the_build_draws_it(path):
     # the scroll-bound keyframes reused on the default timeline: not still
     ("<style>.s{scroll-timeline:--t x}.c{animation:linear both;animation-timeline:--t}@keyframes k{0%{left:0}}</style>"
      '<i class="c" style="animation-name:k"></i><i style="animation-name:k"></i>', ["@keyframes", "animation-name:"]),
+    # Only the provider's exact binding is exempt: overrides, comments and a later
+    # shorthand can leave the animation on the document timeline. CSS units are case-insensitive.
+    ("<style>.s{scroll-timeline:--t x}.c{animation:k 2S linear infinite;animation-timeline:--t;animation-timeline:auto}@keyframes k{from{opacity:1}to{opacity:0}}</style><div class=\"c\">clock</div>",
+     ["@keyframes","animation-timeline:","animation:"]),
+    ("<style>.s{scroll-timeline:--t x}.c{animation:k 2S linear infinite;/*animation-timeline:--t*/}@keyframes k{from{opacity:1}to{opacity:0}}</style><div class=\"c\">clock</div>",
+     ["@keyframes","animation-timeline:","animation:"]),
+    ("<style>.s{scroll-timeline:--t x}.c{animation-timeline:--t;animation:k 2S linear infinite}@keyframes k{from{opacity:1}to{opacity:0}}</style><div class=\"c\">clock</div>",
+     ["@keyframes","animation-timeline:","animation:"]),
+    ("<style>.s{scroll-timeline:--t x}.c{animation:linear both;animation-timeline:--t-other}@keyframes k{to{opacity:0}}</style><i class=\"c\" style=\"animation-name:k\"></i>",
+     ["@keyframes","animation-name:","animation-timeline:","animation:"]),
+    ("<style>.s{scroll-timeline:--t x}.c{animation:linear both;animation-timeline:--t;animation-timeline:auto}@keyframes k{to{opacity:0}}</style><i class=\"c\" style=\"animation-name:k\"></i>",
+     ["@keyframes","animation-name:","animation-timeline:","animation:"]),
+    ("<style>.s{scroll-timeline:--t x}.c{animation:linear both;animation-timeline:--t;ANIMATION:k 2s linear infinite}@keyframes k{to{opacity:0}}</style><i class=\"c\"></i>",
+     ["@keyframes","animation-timeline:","animation:"]),
 ])
 def test_the_guard_names_what_moves(markup, found):
     assert moving(markup) == found
