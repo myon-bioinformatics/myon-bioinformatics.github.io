@@ -1,6 +1,8 @@
 """Regression tests for Rich Markdown science notes in docs/."""
 
+import base64
 import re
+import struct
 from pathlib import Path
 
 import markdown as md
@@ -168,7 +170,15 @@ def test_gif_series_with_smear_renders_animated_gif_via_vendored_dragowing() -> 
     )
     plain_html = rich_markdown.render_fragment(plain_src, build_time={}, raw_html=True)
     smear_html = rich_markdown.render_fragment(smear_src, build_time={}, raw_html=True)
-    assert 'src="data:image/gif;base64,' in smear_html
-    assert smear_html != plain_html
+    # Compare the delivered GIF payload, not the surrounding HTML (labels or
+    # metadata alone could change while the renderer ignores smear).
+    payloads = []
+    for html in (plain_html, smear_html):
+        encoded, = re.findall(r'src="data:image/gif;base64,([^"]+)"', html)
+        gif = base64.b64decode(encoded, validate=True)
+        assert gif[:6] == b"GIF89a" and gif[-1:] == b"\x3b"
+        assert struct.unpack_from("<HH", gif, 6) == (200, 120)
+        payloads.append(gif)
+    assert payloads[0] != payloads[1]
 
 
