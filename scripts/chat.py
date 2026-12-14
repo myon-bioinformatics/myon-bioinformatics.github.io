@@ -91,19 +91,21 @@ def _toon_codec():
     return module
 
 
-def chat_manuscript(text: str) -> tuple[dict, tuple, dict, dict, dict]:
-    """💬 The commands, typo examples, MCP tools and file kinds from their manuscript (docs/chat.md):
-    one ```toon block with ``commands`` (name, icon, args, does, examples per command), ``typos``,
-    ``tools`` (name, does and its arguments' name, type, does, need per tool) and ``kinds`` (name,
-    icon and optional aliases per kind); a name or alias written twice, a command without an example,
+def chat_manuscript(text: str) -> tuple[dict, tuple, dict, dict, dict, dict]:
+    """💬 The commands, typo examples, MCP tools, file kinds and fixed words from their manuscript
+    (docs/chat.md): one ```toon block with ``commands`` (name, icon, args, does, examples per
+    command), ``typos``, ``tools`` (name, does and its arguments' name, type, does, need per
+    tool), ``kinds`` (name, icon and optional aliases per kind) and ``words`` (name and text per
+    fixed /help and /here wording); a name or alias written twice, a command without an example,
     or a missing word is refused here. A tool becomes (description, properties, required) for the
-    page's MCP server; the kinds' names are the six kinds_of can return, kept in code."""
+    page's MCP server; the kinds' names are the six kinds_of can return and the words' names are
+    the six the replies use, kept in code."""
     blocks = re.findall(r"^```toon\n(.*?)^```[ \t]*$", text, re.M | re.S)
     if len(blocks) != 1:
         raise ValueError(f"💬 a chat manuscript has one ```toon block, not {len(blocks)}")
     data = _toon_codec().loads(blocks[0], strict=True)
-    if not isinstance(data, dict) or set(data) != {'commands', 'typos', 'tools', 'kinds'}:
-        raise ValueError('💬 the block is commands, typos, tools and kinds')
+    if not isinstance(data, dict) or set(data) != {'commands', 'typos', 'tools', 'kinds', 'words'}:
+        raise ValueError('💬 the block is commands, typos, tools, kinds and words')
     commands = {}
     if not isinstance(data['commands'], list) or not data['commands']:
         raise ValueError('💬 commands is a list with a row per command')
@@ -166,12 +168,25 @@ def chat_manuscript(text: str) -> tuple[dict, tuple, dict, dict, dict]:
             if arg['need'] == '必須':
                 required.append(arg['name'])
         tools[row['name']] = (row['does'], props, required)
-    return commands, tuple(typos), tools, kinds, aliases
+    words = {}
+    if not isinstance(data['words'], list) or not data['words']:
+        raise ValueError('💬 words is a list with a row per fixed wording')
+    for row in data['words']:
+        if (not isinstance(row, dict) or set(row) != {'name', 'text'}
+                or not all(isinstance(row[key], str) and row[key] for key in ('name', 'text'))):
+            raise ValueError('💬 a word is name and text')
+        if row['name'] in words:
+            raise ValueError(f"💬 the word {row['name']} is written twice")
+        words[row['name']] = row['text']
+    if set(words) != {'help_heading', 'help_command_column', 'help_does_column', 'help_footnote',
+                      'here_unknown', 'here_ask_hint'}:
+        raise ValueError('💬 the words are the /help and /here wordings the replies use')
+    return commands, tuple(typos), tools, kinds, aliases, words
 
 
 _MANUSCRIPT = (_CHAT_SOURCE.parent.parent / 'docs/chat.md'
                if _CHAT_SOURCE.parent.name == 'scripts' else _CHAT_SOURCE.with_name('chat.md'))
-COMMANDS, TYPOS, _TOOLS, KINDS, KIND_ALIASES = chat_manuscript(_MANUSCRIPT.read_text(encoding='utf-8'))
+COMMANDS, TYPOS, _TOOLS, KINDS, KIND_ALIASES, WORDS = chat_manuscript(_MANUSCRIPT.read_text(encoding='utf-8'))
 # 🔧 This bot's read-only commands as tools of the page's MCP server (name → description, properties,
 # required, from the manuscript); test_results joins them only when a report is shared (server_tools).
 CHAT_TOOLS = {name: spec for name, spec in _TOOLS.items() if name != 'test_results'}
@@ -272,8 +287,9 @@ def _kv(rows) -> str:
 
 def help_reply() -> str:
     rows = [[icon, f'`/{name}{" " + args if args else ""}`', what] for name, (icon, args, what, _) in COMMANDS.items()]
-    return '\n\n'.join(['## 💬 コマンド', md.table([' ', 'コマンド', 'すること'], rows),
-                        '🔎 `/` なしの文は横断検索（例: `onto`、`Aoi jsonl`、`TaxOntOy relations`）· ⌨️ 打ち間違いは cli_args が「もしかして」']).strip()
+    return '\n\n'.join([WORDS['help_heading'],
+                        md.table([' ', WORDS['help_command_column'], WORDS['help_does_column']], rows),
+                        WORDS['help_footnote']]).strip()
 
 
 def _place(place=None) -> dict:
@@ -287,11 +303,11 @@ def _place(place=None) -> dict:
 def here_reply() -> str:
     place = _place()
     if not place.get('title'):
-        return '📍 横で開いている道具が分からない（チャットのページで、道具を開いたまま `/here`）'
+        return WORDS['here_unknown']
     plain = lambda text: re.sub(r'[\[\]<>]', ' ', str(text)).strip()
     sections = ' · '.join(f'[{plain(label)}]({quote(str(href), safe="#%")})' for label, href in place.get('sections', []) if str(href).startswith('#'))
     return '\n\n'.join(part for part in [f'## 📍 {plain(place["title"])}', *map(plain, place.get('about', [])), '☰ ' + sections if sections else '',
-                                         '🤖 `/ask この道具の使い方は？` は、この説明を踏まえて答える'] if part)
+                                         WORDS['here_ask_hint']] if part)
 
 
 def md_reply(text: str) -> str:
