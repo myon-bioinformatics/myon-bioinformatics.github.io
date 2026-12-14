@@ -469,7 +469,7 @@ def test_rich_markdown_toon_uses_pinned_codec_and_live_providers(monkeypatch):
         assert not re.search(r'^\s*(?:renderer|schema|kind|data|args):', body, re.M)
         rendered = render(body)
         name = next(iter(document))
-        marker = ('<mfrac>' if name == 'math' else 'class="ui-sheet"' if name == 'sheet'
+        marker = ('<mfrac>' if name == 'math' else 'class="ui-montage"' if name == 'montage'
                   else 'dragowing-figure' if name in ('graph', 'multi-series')
                   else {'terminal': 'class="aa-term"', 'tree': 'class="aa-tree aa-tree-branches"'}.get(name)  # 🖥️🌳 newer kinds
                   or 'ascii-artist-' + ('card-diagram' if name == 'diagram' else name))
@@ -477,7 +477,7 @@ def test_rich_markdown_toon_uses_pinned_codec_and_live_providers(monkeypatch):
         if name == 'graph' and 'steps' in document[name]:   # 📨 a point per target rides the edges
             assert rendered.count('class="dw-dot dw-packet"') == max(
                 len(step['to']) if isinstance(step['to'], list) else 1 for step in document[name]['steps'])
-        if name == 'sheet':   # 🗂 one card per item, a corner tag where written, every block by its owner
+        if name == 'montage':   # 🗂 one card per item, a corner tag where written, every block by its owner
             items = document[name]['items']
             assert rendered.count('<article class="ui-card">') == len(items)
             assert rendered.count('class="ui-tag"') == sum('tag' in item for item in items)

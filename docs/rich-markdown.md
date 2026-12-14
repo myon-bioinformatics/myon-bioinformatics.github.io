@@ -232,10 +232,10 @@ graph:
 
 ### 🗂 何枚も1枚に並べる
 
-`sheet` の `items` に図を並べると、カードが格子に並び、右上に `tag`（札）が付きます。中の図は `graph` や `caption` などいつもの名前で書き、1枚に3つまで重ねられます。横幅が狭いと列は自動で減ります。端末では `── ① [L2] ──` の区切りで順に出ます。
+`montage` の `items` に図を並べると、カードが格子に並び、右上に `tag`（札）が付きます。中の図は `graph` や `caption` などいつもの名前で書き、1枚に3つまで重ねられます。横幅が狭いと列は自動で減ります。端末では `── ① [L2] ──` の区切りで順に出ます。
 
 ```toon
-sheet:
+montage:
   title: ネットワークの動き
   columns: 2
   items[4]:
@@ -260,11 +260,6 @@ sheet:
             to: pc-b
             text: 📢 全員へ届ける
             color: "#f97316"
-      caption:
-        runs[2]:
-          - text: "問い合わせは "
-          - text: 全員へ
-            tone: yellow
     - tag: L4
       graph:
         title: TCP 3ウェイハンドシェイク

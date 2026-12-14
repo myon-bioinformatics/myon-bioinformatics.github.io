@@ -181,10 +181,10 @@ Object.defineProperty(navigator, 'clipboard', {value: {
     illustrations = {}
     for image in images.all():
         geometry = image.evaluate("""img => ({width: img.getBoundingClientRect().width, native: img.naturalWidth,
-          card: img.closest('.ui-sheet .ui-card')?.getBoundingClientRect().width ?? null})""")
+          card: img.closest('.ui-montage .ui-card')?.getBoundingClientRect().width ?? null})""")
         if geometry["card"] is None:   # a figure on its own keeps its native size and scrolls sideways
             assert geometry["width"] == pytest.approx(geometry["native"], abs=1), geometry
-        else:                          # 🗂 a figure on a sheet shrinks to its card instead
+        else:                          # 🗂 a figure in a montage shrinks to its card instead
             assert 0 < geometry["width"] <= min(geometry["native"], geometry["card"]) + 1, geometry
         svg = ET.fromstring(base64.b64decode(image.get_attribute("src").partition(",")[2]))
         for node in svg.iter("{http://www.w3.org/2000/svg}text"):
