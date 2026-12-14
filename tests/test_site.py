@@ -4698,38 +4698,7 @@ def test_pocket_uses_one_execution_per_case_and_preserves_quantity(monkeypatch, 
 
     monkeypatch.setattr(engine.Network, 'run', counted_run)
     shown = rich.ffss_markdown(block)
-    chart = rich._toon_codec().loads(re.search(r'^```toon\n(.*?)^```
-    shell = (SITE / 'tools/index.html').read_text(encoding='utf-8')
-    panel = re.search(r'<section\b[^>]*\bid="simulation".*?</section>', shell, re.S)
-    assert panel, 'the 🪄 card has its own #panel'
-    for label in ('腎モデル・混合のみ', '腎モデル・すべて遅延', 'RC = 2', 'RC = 8'):
-        assert label in panel[0], label
-
-
-@pytest.mark.parametrize('fence', ['gather:\n  kind: nowhere\n', 'gather:\n  kind: ffss\n  more: 1\n', 'gather:\n  kind: Bad Kind\n'])
-def test_gather_fills_a_kind_the_notes_hold_or_is_refused(fence):
-    """🧲 ``gather:`` stands for every fence of one kind the notes hold; a kind no note holds, another key, or a name that is
-    no fence kind is refused, so a manuscript page is never silently empty."""
-    rich = _front()._rich_markdown()
-    note = ('🧪 試し', 'docs/test.md', '# 試し\n\n```toon\nffss:\n  x: 1\n```\n')
-    assert rich.gathered_markdown('前\n\n```toon\ngather:\n  kind: ffss\n```\n\n後\n', [note]) \
-        == '前\n\n## 🧪 試し\n\n原稿：`docs/test.md`\n\n```toon\nffss:\n  x: 1\n```\n\n後\n'
-    with pytest.raises(ValueError, match='🧲'):
-        rich.gathered_markdown(f'```toon\n{fence}```\n', [note])
-
-
-def test_a_manuscript_page_is_a_tool_with_no_python(tmp_path):
-    """🧰 A ``pages`` row makes its tool's #panel from its manuscript alone: the # title is the page's, the notes' figures are
-    gathered, and the card names the repositories it is from."""
-    front, rich = _front(), _front()._rich_markdown()
-    (card,) = [tool for tool in front.portal_tools() if tool['id'] == 'simulation']
-    assert card['make'] == 'tools/rich_markdown.py:manuscript_panel' and card['source'] == 'docs/simulation.md'
-    assert 'simulation' not in front.WIRING and card['from'] == ('FluidFullSpeedSimulation', 'PySaiyanWeBoo')
-    import pysaiyanweboo as ui
-    page = rich.manuscript_panel(ui, card['source'])
-    assert '<title>🪄 4次元ポケットシミュレーション' in page and 'class="manuscript-panel"' in page
-    assert page.count('class="dragowing-figure"') >= 2 and 'gather:' not in page and 'language-toon' not in page
-, shown, re.M | re.S)[1])['multi-series']
+    chart = rich._toon_codec().loads(re.search(r'^```toon\n(.*?)^```$', shown, re.M | re.S)[1])['multi-series']
     assert len(calls) == len(block['cases']) == 2
     assert all(series['y'][0] == expected for series in chart['series'])
     assert chart['title'] == '体の' + observed and chart['y_title'] == block['unit']
