@@ -185,6 +185,51 @@ graph:
     b: 48
 ```
 
+### 📨 手順ごとに点が進む
+
+`steps` に「どこからどこへ、何を」を順に書くと、図の下の帯を横にスクロールするたびに点が辺の上を進みます。`to` に複数の節点を並べると、同時に全員へ送る動きになります。点が通れるのは書いた辺だけです。以下は ARP（IPアドレスから相手の MAC アドレスを調べる）の模式です。
+
+```toon
+graph:
+  nodes[4]: pc-a,sw,pc-b,pc-c
+  edges[4]:
+    - [2]: pc-a,sw
+    - [2]: sw,pc-b
+    - [2]: sw,pc-c
+    - [2]: pc-b,sw
+  positions:
+    "pc-a"[2]: 0,1
+    sw[2]: 2,1
+    "pc-b"[2]: 4,2
+    "pc-c"[2]: 4,0
+  node_labels:
+    "pc-a": PC-A .10
+    sw: スイッチ
+    "pc-b": PC-B .20
+    "pc-c": PC-C .30
+  directed: true
+  title: ARP：問い合わせは全員へ、返事は本人だけ
+  steps[4]:
+    - from: pc-a
+      to: sw
+      text: 🔍 .20 の MAC は誰？
+      color: "#f97316"
+    - from: sw
+      to[2]: pc-b,pc-c
+      text: 📢 全員へ届ける
+      color: "#f97316"
+    - from: pc-b
+      to: sw
+      text: 🙋 自分です（PC-B だけが返事）
+      color: "#16a34a"
+    - from: sw
+      to: pc-a
+      text: ✅ PC-A が MAC を覚える
+      color: "#16a34a"
+```
+
+端末では同じ手順が `1. PC-A .10 → スイッチ: 🔍 .20 の MAC は誰？` のように番号付きの行になります。
+
 ## 区間ごとの変化を比べる
 
 同じ座標配置で系譜の関係を比較する模式図です。緑の破線は区間2で異なる関係を示します。注釈は表示専用であり、節点や辺を追加しません。

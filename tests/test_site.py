@@ -460,7 +460,7 @@ def test_rich_markdown_toon_uses_pinned_codec_and_live_providers(monkeypatch):
     monkeypatch.setattr(rich, '_drawn', lambda: {})
     source = (ROOT / 'docs/rich-markdown.md').read_text(encoding='utf-8')
     bodies = re.findall(r'^\x60\x60\x60toon\n(.*?)^\x60\x60\x60$', source, re.M | re.S)
-    assert len(bodies) == 18
+    assert len(bodies) == 19
     render = rich._fence_renderers(md, ascii_artist=aa, dragowing=dw)['toon']
     assert 'pswb-blocks' not in rich._fence_renderers(md, ascii_artist=aa, dragowing=dw)
     for body in bodies:
@@ -473,6 +473,9 @@ def test_rich_markdown_toon_uses_pinned_codec_and_live_providers(monkeypatch):
                   else {'terminal': 'class="aa-term"', 'tree': 'class="aa-tree aa-tree-branches"'}.get(name)  # 🖥️🌳 newer kinds
                   or 'ascii-artist-' + ('card-diagram' if name == 'diagram' else name))
         assert marker in rendered
+        if name == 'graph' and 'steps' in document[name]:   # 📨 a point per target rides the edges
+            assert rendered.count('class="dw-dot dw-packet"') == max(
+                len(step['to']) if isinstance(step['to'], list) else 1 for step in document[name]['steps'])
         assert render(codec.dumps(document)) == rendered
         edited = md.code_block(codec.dumps(document).replace('TOON', '編集'), 'toon')
         assert rich.render_fragment(edited, build_time={}, with_toc=True, blocks=False) == rich.preview(edited)

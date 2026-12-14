@@ -2441,7 +2441,7 @@ def graph_lane_positions(lanes, *, x_coordinates=None):
 def graph_figure(nodes, edges, values=None, *, dims=2, title="", positions=None, directed=False,
                  spine=None, labels="all", node_labels=None, edge_labels=None,
                  node_colors=None, edge_colors=None, margin=None,
-                 edge_dashes=None, annotations=None, center=None):
+                 edge_dashes=None, annotations=None, center=None, steps=None):
     """🕸️ 節点と辺の図（2D は scatter、3D は scatter3d）。分野を問わない: FFSS の槽と管、ONTO の概念と関係など。
 
     nodes は名前の列、edges は (名前, 名前) の列（directed=True は矢印）、values は節点ごとの量（色・ホバー）。
@@ -2458,7 +2458,11 @@ def graph_figure(nodes, edges, values=None, *, dims=2, title="", positions=None,
     Parallel/reciprocal edges occupy distinct sampled curves; self-edges use closed loops.
     Node IDs, input edge order and coordinates are retained; only drawing geometry changes.
     margin is an optional Plotly layout margin (l/r/t/b in nonnegative integer px).
-    Omitted sides use renderer defaults; multiples of eight are recommended, not required."""
+    Omitted sides use renderer defaults; multiples of eight are recommended, not required.
+    📨 steps は2Dの「手順ごとに点が辺を進む」並び（パケット、受け渡し、信号など分野を問わない）:
+    {from, to, text[, color]} の列。to は節点IDか、その列（同時に複数へ＝ブロードキャスト）。
+    各 from→to は入力の辺（逆向きも可）でなければならず、点はその辺と同じ曲線を通る。辺は推論しない。
+    図そのものは変えず、layout.meta.steps に道筋（データ座標）と文を持つ。HTML は横スクロールで進む。"""
     if margin is not None and (
             not isinstance(margin, dict) or set(margin) - {"l", "r", "t", "b"}
             or any(type(v) is not int or not 0 <= v <= 2**53 - 1 for v in margin.values())):
@@ -2545,6 +2549,7 @@ def graph_figure(nodes, edges, values=None, *, dims=2, title="", positions=None,
                    if (edge_colors is None and edge_dashes is None) or not edges else {})
     line_indices = {style: [] for style in line_groups}
     relation_points, relation_hover = [], []
+    routes = []
     counts = Counter(edges)
     seen, coincident = Counter(), Counter()
     # A local normal follows the ordered edge. Opposite directions therefore
@@ -2605,6 +2610,7 @@ def graph_figure(nodes, edges, values=None, *, dims=2, title="", positions=None,
             arrow_scale = math.hypot(*delta)
             label = point(.5 if lane else .25 + .2 * seen[key] / (counts[key] + 1))
         append_path(path, lines)
+        routes.append(path)
         if directed:
             # The arrow follows the curve tangent, rather than the chord.
             tip = point(.75 if start == end else .78)
@@ -2655,6 +2661,8 @@ def graph_figure(nodes, edges, values=None, *, dims=2, title="", positions=None,
     layout = {"title": {"text": escape(title)}, "font": {"family": FONT}, "showlegend": False}
     if notes:
         layout["annotations"] = notes
+    if steps is not None:
+        layout["meta"] = {"steps": _graph_steps(steps, edges, routes, dims)}
     if margin is not None:
         layout["margin"] = dict(margin)
     if dims == 2:
@@ -2673,6 +2681,38 @@ def graph_figure(nodes, edges, values=None, *, dims=2, title="", positions=None,
     json.dumps(spec, allow_nan=False)
     return spec
 
+
+
+def _graph_steps(steps, edges, routes, dims):
+    """📨 graph_figure の steps を検査し、各手順の道筋（入力辺と同じ曲線、データ座標）にする。"""
+    if dims != 2 or not isinstance(steps, (list, tuple)) or not 1 <= len(steps) <= 64:
+        raise ValueError("steps require a 2D graph and 1..64 steps")
+    first = {}
+    for i, edge in enumerate(edges):
+        first.setdefault(edge, i)
+    plain = lambda text: (isinstance(text, str) and text.strip() and len(text) <= 256
+                          and not any(ord(c) < 32 or 0xD800 <= ord(c) <= 0xDFFF for c in text))
+    result = []
+    for step in steps:
+        if not isinstance(step, dict) or {"from", "to", "text"} - set(step) or set(step) - {"from", "to", "text", "color"}:
+            raise ValueError("each step needs from, to and text (color optional)")
+        targets = step["to"] if isinstance(step["to"], (list, tuple)) else [step["to"]]
+        if not plain(step["text"]) or not 1 <= len(targets) <= 16:
+            raise ValueError("step needs a nonempty text and 1..16 targets")
+        hops = []
+        for target in targets:
+            a, b = str(step["from"]), str(target)
+            if (a, b) in first:
+                hops.append([list(p) for p in routes[first[a, b]]])
+            elif (b, a) in first:
+                hops.append([list(p) for p in reversed(routes[first[b, a]])])
+            else:
+                raise ValueError(f"step {a} → {b} is not an input edge")
+        item = {"text": step["text"], "hops": hops}
+        if step.get("color") is not None:
+            item["color"] = _figure_color(step["color"])
+        result.append(item)
+    return result
 
 
 def grid_height_figure(matrix, *, title="", connect=False):
@@ -2885,7 +2925,20 @@ def figure_fence_html(source: str) -> str:
         scrub = _series_scrub(spec, raw, image, source)
         if scrub:
             return scrub
+    if spec["layout"].get("meta", {}).get("steps"):
+        return _graph_scrub(spec, raw, image, source)
     return f'<figure class="dragowing-figure">{image}</figure>'
+
+
+# 🎚️ 横スクロール1本の帯（scroll-snap の読み値と、それに結んだ点）。線グラフと関係図の手順で共通。
+_SCRUB_CSS = (".dw-scrub{timeline-scope:--dw-scrub}.dw-plot{position:relative;width:fit-content}"
+              ".dw-plot img{display:block}"
+              ".dw-read{display:flex;position:sticky;left:0;max-width:100%;margin:0;padding:0;list-style:none;"
+              "overflow-x:auto;scroll-snap-type:x mandatory;scroll-timeline:--dw-scrub x}"
+              ".dw-read li{flex:0 0 100%;box-sizing:border-box;scroll-snap-align:start;padding:8px 16px;"
+              "display:flex;flex-wrap:wrap;gap:0 16px;font-variant-numeric:tabular-nums}"
+              ".dw-read i{font-style:normal;margin-right:4px}"
+              ".dw-cursor,.dw-dot{position:absolute;animation:linear both;animation-timeline:--dw-scrub}")
 
 
 def _series_scrub(spec: dict, svg: bytes, image: str, source: str) -> str:
@@ -2951,20 +3004,74 @@ def _series_scrub(spec: dict, svg: bytes, image: str, source: str) -> str:
             f'<span><i style="color:{html.escape(c, quote=True)}">●</i>{html.escape(t.get("name") or "")} '
             f'{num(r.get(v))}</span>' for t, c, r in zip(traces, colors, readings)) + "</li>"
         for v in xs)
-    css = (".dw-scrub{timeline-scope:--dw-scrub}.dw-plot{position:relative;width:fit-content}"
-           ".dw-plot img{display:block}"
-           ".dw-read{display:flex;position:sticky;left:0;max-width:100%;margin:0;padding:0;list-style:none;"
-           "overflow-x:auto;scroll-snap-type:x mandatory;scroll-timeline:--dw-scrub x}"
-           ".dw-read li{flex:0 0 100%;box-sizing:border-box;scroll-snap-align:start;padding:8px 16px;"
-           "display:flex;flex-wrap:wrap;gap:0 16px;font-variant-numeric:tabular-nums}"
-           ".dw-read i{font-style:normal;margin-right:4px}"
-           ".dw-cursor,.dw-dot{position:absolute;animation:linear both;animation-timeline:--dw-scrub}"
-           f".dw-cursor{{top:{round(top / height * 100, 3)}%;height:{round(plot_h / height * 100, 3)}%;"
+    css = (_SCRUB_CSS + f".dw-cursor{{top:{round(top / height * 100, 3)}%;height:{round(plot_h / height * 100, 3)}%;"
            "width:0;border-left:1px solid currentColor;opacity:.6}"
            ".dw-dot{width:8px;height:8px;margin:-4px 0 0 -4px;border-radius:50%;background:var(--dw-c)}")
     return (f'<figure class="dragowing-figure"><div class="dw-scrub"><style>{css}{"".join(frames)}</style>'
             f'<div class="dw-plot">{image}<i class="dw-cursor" style="animation-name:{name}-x"></i>{"".join(dots)}</div>'
             f'<ol class="dw-read" tabindex="0" aria-label="{html.escape(label, quote=True)}を動かす">{cards}</ol></div></figure>')
+
+
+def _graph_scrub(spec: dict, svg: bytes, image: str, source: str) -> str:
+    """📨 関係図の steps を、横スクロール1本で1手順ずつ進める（HTML と CSS だけ、JS なし）。
+
+    最初のカードは出発前、以降は手順ごと。スクロールの位置で点（パケット）が辺の曲線に沿って進み、
+    カードに着いたところで行き先に止まる。同時に複数へ送る手順は点を複数出す。図の画像は変えない。
+    """
+    pm = plotly_min()
+    traces, layout = spec["data"], spec["layout"]
+    steps = layout["meta"]["steps"]
+    found = re.search(rb'<svg[^>]* width="([^"]+)" height="([^"]+)".*?<clipPath id="plot-area-0"><rect x="([^"]+)" '
+                      rb'y="([^"]+)" width="([^"]+)" height="([^"]+)"/>', svg)
+    if not found:
+        raise ValueError("graph steps need the 2D plot area")
+    width, height, left, top, plot_w, plot_h = map(float, found.groups())
+    # the same axes plotly_min draws: every scatter value, marker padding, then scaleanchor
+    ax = pm._Axis(layout["xaxis"], [v for t in traces for v in t["x"]], left, left + plot_w, zero=False, pad=0.05)
+    ay = pm._Axis(layout["yaxis"], [v for t in traces for v in t["y"]], top + plot_h, top, zero=False, pad=0.05)
+    if ay.unit() > ax.unit():
+        ay.stretch(ax.unit())
+    else:
+        ax.stretch(ay.unit())
+    at = lambda p: (round(ax.pos(p[0]) / width * 100, 3), round(ay.pos(p[1]) / height * 100, 3))
+    stop = lambda i: round(i / len(steps) * 100, 3)
+    name = "dw-" + hashlib.sha256(source.encode("utf-8")).hexdigest()[:12]
+    theme = pm._theme(layout)
+    frames, dots = [], []
+    default = theme["colorway"][1]
+    for k in range(max(len(step["hops"]) for step in steps)):
+        keys, shown = [], False
+        for i, step in enumerate(steps, 1):
+            hop = step["hops"][k] if k < len(step["hops"]) else None
+            start = 0 if i == 1 else round(stop(i - 1) + 0.001, 3)
+            if hop is None:
+                if shown:   # this step sends nothing on this point: it fades where it stopped
+                    keys.append(f"{start}%{{opacity:0}}{stop(i)}%{{opacity:0}}")
+                continue
+            if not shown and i > 1:   # hidden until its first hop, already at that hop's start
+                x, y = at(hop[0])
+                keys.append(f"0%{{left:{x}%;top:{y}%;opacity:0}}{stop(i - 1)}%{{opacity:0}}")
+            shown = True
+            color = step.get("color") or default
+            lengths = [0.0]
+            for p, q in zip(hop, hop[1:]):
+                lengths.append(lengths[-1] + math.hypot(q[0] - p[0], q[1] - p[1]))
+            total = lengths[-1] or 1.0
+            for n, (point, length) in enumerate(zip(hop, lengths)):
+                x, y = at(point)
+                pct = start if n == 0 else round(start + (stop(i) - start) * length / total, 3)
+                keys.append(f"{pct}%{{left:{x}%;top:{y}%;opacity:1;background-color:{color}}}")
+        frames.append(f"@keyframes {name}-p{k}{{" + "".join(keys) + "}")
+        dots.append(f'<i class="dw-dot dw-packet" style="animation-name:{name}-p{k}"></i>')
+    marks = "①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳"
+    number = lambda i: marks[i - 1] if i <= len(marks) else f"{i}."
+    cards = '<li><b>▶</b><span>出発前</span></li>' + "".join(
+        f'<li><b>{number(i)}</b><span>{html.escape(step["text"])}</span></li>' for i, step in enumerate(steps, 1))
+    css = _SCRUB_CSS + (".dw-packet{width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:50%;"
+                        "box-shadow:0 0 0 3px #fff}")
+    return (f'<figure class="dragowing-figure"><div class="dw-scrub"><style>{css}{"".join(frames)}</style>'
+            f'<div class="dw-plot">{image}{"".join(dots)}</div>'
+            f'<ol class="dw-read" tabindex="0" aria-label="手順を動かす">{cards}</ol></div></figure>')
 
 
 def figure_fence_text(source: str, *, width: int = 80, ascii_artist=None) -> str:
@@ -3067,6 +3174,8 @@ def figure_fence_text(source: str, *, width: int = 80, ascii_artist=None) -> str
             xs = trace["x"]
             if xs:
                 lines.append(f"{' ' * (name_w + 1) if name_w else ''}x: {num(xs[0])} … {num(xs[-1])}")
+        if args.get("y_title"):
+            lines.append(f"y軸: {args['y_title']}")
         lines.append(f"y: {num(lo)} … {num(hi)}" if values else "y: 数値観測なし")
         # 🎚️ One exact table, read like the page's scroll strip: one x per row, one column per series.
         # Nothing is sampled or rounded; a series with two points at one x shows both, in input order.
@@ -3167,6 +3276,11 @@ def figure_fence_text(source: str, *, width: int = 80, ascii_artist=None) -> str
             table(headers, rows)
         for note in args.get("annotations") or ():
             lines.append(f"注記: {note['text']} ({note['x']}, {note['y']})")
+        if args.get("steps"):
+            lines.append("手順（スクロールで1つずつ進む順）")
+            for i, step in enumerate(args["steps"], 1):
+                targets = step["to"] if isinstance(step["to"], list) else [step["to"]]
+                lines.append(f"{i}. {label(step['from'])} → {', '.join(label(t) for t in targets)}: {step['text']}")
     if kind in ("bar", "stacked-bar"):
         for axis in ("x", "y"):
             if args.get(axis + "_title"):
