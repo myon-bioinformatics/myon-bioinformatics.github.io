@@ -518,7 +518,7 @@ def test_the_chrome_speaks_the_eleven_languages_of_flutter_navigation_basic():
     # 🌐 the rest sayIn finds by their words: the scenes' buttons and labels, the shell's (world_shell.py); each is in one of them, in Japanese
     by_words = [k for k in W.WORLD_TEXT if f'data-t="{k}"' not in overworld and k not in runtime]
     scenes = "".join(W.world_html(W.example_data(name)) for name in W.EXAMPLES) + "".join(
-        path.read_text(encoding="utf-8") for path in (ROOT / "scripts").glob("*.py"))
+        path.read_text(encoding="utf-8") for path in (ROOT / "scripts").glob("*.py")) + WORLD_TEXT_MANUSCRIPT
     assert all(W.WORLD_TEXT[k][0] in scenes for k in by_words), [k for k in by_words if W.WORLD_TEXT[k][0] not in scenes]
     assert all(f"'{k}'" in W.WORLD_JS for k in runtime)
     assert W.WORLD_JS.startswith(W.WORLD_MOTION_JS + W.ISSUE_BULLETIN_JS + ui.shell_js(W.WORLD_TEXT, page=""))   # the shell a tool page's chrome is made of
@@ -2483,6 +2483,26 @@ def test_the_school_example_is_its_manuscript():
     once = W.world_validate(W.example_data("school"))
     assert [floor["id"] for floor in once["floors"]] == once["education"]["floors"]
     assert [heading[3:] for heading in re.findall(r"^## .+$", SCHOOL_TEXT, re.M)] == [floor["label"] for floor in once["floors"]]
+
+
+WORLD_TEXT_MANUSCRIPT = (ROOT / "docs/world-text.md").read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize("name", ["as-written", "no-block", "two-blocks", "key-twice", "word-missing"])
+def test_world_text_manuscript_variants_are_the_words_or_refused(name):
+    text = {
+        "as-written": WORLD_TEXT_MANUSCRIPT,
+        "no-block": re.sub(r"```toon\ntext\[.*?```\n", "", WORLD_TEXT_MANUSCRIPT, flags=re.S),
+        "two-blocks": WORLD_TEXT_MANUSCRIPT + WORLD_TEXT_MANUSCRIPT[WORLD_TEXT_MANUSCRIPT.index("```toon"):],
+        "key-twice": WORLD_TEXT_MANUSCRIPT.replace("\n  zoom,", "\n  avatar,", 1),
+        "word-missing": WORLD_TEXT_MANUSCRIPT.replace("Badilisha emoji", '""', 1),
+    }[name]
+    if name != "as-written":
+        assert text != WORLD_TEXT_MANUSCRIPT, name
+        with pytest.raises(ValueError):
+            W.world_text(text)
+        return
+    assert W.world_text(text) == W.WORLD_TEXT                 # 🌐 the chrome's words are only their manuscript
 
 
 LESSONS_TEXT = (ROOT / "docs/world-lessons.md").read_text(encoding="utf-8")

@@ -255,10 +255,6 @@ jobs:
           sparse-checkout: |
             fluidlib/__init__.py
             fluidlib/spring_launch_verlet.py
-      # 🧬 Catalog, search and topics, display modes, colour themes, AI highlights, brand.
-      - name: Check the front page in Chromium
-        if: needs.static.outputs.front == 'true'
-        run: python -m pytest tests/test_front_page.py tests/test_maps.py -q
       # 📱 Manifest, icons, start_url, tool-page shortcuts.
       # Writes test-results/home-screen/home-screen-shortcut-<UTC>.gif, uploaded with the evidence below.
       - name: Check home-screen shortcuts in Chromium
@@ -303,7 +299,13 @@ jobs:
       # the group joins every writer before JUnit and browser evidence are uploaded.
       # Scene-level GIF cases let the partitioner distribute recordings too. Seed 94
       # keeps the two complete city sweeps in different rounds in this inventory.
+      # The front page joins the same group: it stages its own site on its own port and
+      # writes other evidence folders, so it no longer waits in front of the World rounds.
       - parallel:
+          # 🧬 Catalog, search and topics, display modes, colour themes, AI highlights, brand.
+          - name: Check the front page in Chromium
+            if: needs.static.outputs.front == 'true'
+            run: python -m pytest tests/test_front_page.py tests/test_maps.py -q
           - name: Check the world in Chromium (1 of 4)
             if: needs.static.outputs.world == 'true'
             env:
