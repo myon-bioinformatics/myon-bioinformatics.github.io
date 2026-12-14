@@ -68,22 +68,15 @@ graph:
 
 ドット絵アニメの **スミアフレーム（Smear Frame）** は、前後をつなぐコマに残像や伸縮を描き、短い動きでも方向や勢いを伝える技法です。Rich Markdown でも同じ発想で、**長い解説や大量の静止図を増やさずに「変化の方向と勢い」を伝える** ことができます。
 
-```ascii-figure
-{
-  "schema": "ascii-artist-figure/1",
-  "kind": "checklist",
-  "data": {
-    "title": "スミアフレーム発想の記述 3 原則",
-    "sections": [{
-      "heading": "Before → スミア（急変・軌跡）→ After",
-      "items": [
-        {"label": "1. キーフレームを絞る", "state": "done", "note": "開始状態（Before）と到達状態（After）を短く置き、中間の冗長な説明を省く。"},
-        {"label": "2. 勢いを 1 枚の図に圧縮する", "state": "done", "note": "静止資料では急変の位置や軌跡を 1 枚の図に示し、前後の差を伝える。"},
-        {"label": "3. 比較・差分は 1 ブロックで繋ぐ", "state": "done", "note": "静止文書では toon の状態比較や graph 矢印 1 枚をつなぎ役にして視線移動を速める。"}
-      ]
-    }]
-  }
-}
+```toon
+checklist:
+  title: スミアフレーム発想の記述 3 原則
+  sections[1]:
+    - heading: Before → スミア（急変・軌跡）→ After
+      items[3]{label,state,note}:
+        1. キーフレームを絞る,done,開始状態（Before）と到達状態（After）を短く置き、中間の冗長な説明を省く。
+        2. 勢いを 1 枚の図に圧縮する,done,静止資料では急変の位置や軌跡を 1 枚の図に示し、前後の差を伝える。
+        3. 比較・差分は 1 ブロックで繋ぐ,done,静止文書では toon の状態比較や graph 矢印 1 枚をつなぎ役にして視線移動を速める。
 ```
 
 ### GIF 書き出しとの使い分け
