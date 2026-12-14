@@ -415,7 +415,7 @@ uv run --locked --only-group browser python -m pytest tests/test_site.py -k chat
 
 ### 🪄 4次元ポケットシミュレーション
 
-前の実験台（FFSS の回路・DRAgoWing の図・ONTO の概念を Pyodide で動かすもの）は 2026-12-13 に外しました。同じ名前と `tools/#simulation` の場所で、扱う科学の範囲を広げて作り直します。実験ごとの GIF と説明は引き続き [FFSS の README](https://github.com/myon-bioinformatics/FluidFullSpeedSimulation#readme) が正本です。
+前の実験台（FFSS の回路・DRAgoWing の図・ONTO の概念を Pyodide で動かすもの）は 2026-12-13 に外しました。同じ名前と `tools/#simulation` の場所で、扱う科学の範囲を広げて作り直します。画面は原稿 [`docs/simulation.md`](docs/simulation.md) だけでできていて（🧰 Tools の `pages` の1行）、解説ノートの `ffss:` の図を `gather:` で集めます。作り直すときは原稿を書き換えるだけで、Python は触りません。実験ごとの GIF と説明は引き続き [FFSS の README](https://github.com/myon-bioinformatics/FluidFullSpeedSimulation#readme) が正本です。
 
 ### 🎵 音楽スタジオ
 
