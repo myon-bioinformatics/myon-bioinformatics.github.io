@@ -40,6 +40,18 @@ def test_science_rich_markdown_docs_render_with_condition_tables_and_figures() -
             assert "| 条件 | 値 |" in text and "| 代表値 | 値 |" in text and html.count("<table") >= 2, name
 
 
+def test_time_is_moved_by_scrolling_not_by_buttons_on_the_page_and_in_the_terminal() -> None:
+    """🎚️ The nephron note's time: one scroll strip per line chart and per stepped window, no radios; the
+    terminal reads the chart as one exact table, a row per time."""
+    text = (ROOT / "docs/nephron-filtration.md").read_text(encoding="utf-8")
+    html = rich_markdown.render_fragment(text, build_time={}, raw_html=True)
+    assert html.count('class="dw-read"') >= 1 and 'class="aa-term-frames"' in html
+    assert 'type="radio"' not in html and "@supports" not in html
+    terminal = rich_markdown.render_terminal(text, color=False, width=80)
+    assert "系列1:" not in terminal                                     # one table per chart, not a second copy
+    assert "3 | 63.212 | 31.606 | 0" in terminal
+
+
 def test_git_merge_strategies_note_is_a_definition_list_with_static_diagrams() -> None:
     text = (ROOT / "docs/git-merge-strategies.md").read_text(encoding="utf-8")
     plain = md.markdown_to_html(text, raw_html=True)

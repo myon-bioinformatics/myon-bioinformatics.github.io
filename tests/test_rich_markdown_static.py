@@ -25,8 +25,24 @@ RICH = _rich_markdown()
 ENTRIES = RICH.preset_entries()
 
 
+# 🎚️ Animations bound to a scroll timeline move only while the reader scrolls (DRAgoWing's line-chart strip):
+# a <style> that names a scroll-timeline, binds animation-timeline to it and gives no duration is still.
+STYLE = re.compile(r"<style>(.*?)</style>", re.S)
+SCROLL_LINKED = re.compile(r"scroll-timeline\s*:\s*(--[\w-]+)")
+KEYFRAMES = re.compile(r"@keyframes\s+([\w-]+)\s*\{(?:[^{}]*\{[^{}]*\})*[^{}]*\}")
+DURATION = re.compile(r"animation[\w-]*\s*:[^;}]*\d(?:ms|s)\b")
+
+
 def moving(shown: str) -> list[str]:
-    """The distinct motion or media markers in rendered HTML."""
+    """The distinct motion or media markers in rendered HTML, leaving out what only the reader's scroll moves."""
+    linked = set()
+    for style in STYLE.findall(shown):
+        timelines = SCROLL_LINKED.findall(style)
+        if timelines and not DURATION.search(style) and all(
+                f"animation-timeline:{name}" in style.replace(" ", "") for name in timelines):
+            linked.update(KEYFRAMES.findall(style))
+            shown = shown.replace(style, re.sub(r"animation[\w-]*\s*:", "", KEYFRAMES.sub("", style)))
+    shown = re.sub(r"animation-name:([\w-]+)", lambda m: "" if m[1] in linked else m[0], shown)
     return sorted({found.group(0).lower() for found in MOTION.finditer(shown)})
 
 
@@ -47,6 +63,14 @@ def test_every_catalogue_document_is_still_as_the_build_draws_it(path):
     ('<img alt="" src="data:image/gif;base64,R0lGODlh">', ["image/gif"]),
     ("<VIDEO src=x></VIDEO><audio src=y></audio>", ["<audio", "<video"]),
     ("<p>still text with a transition word and an animation word</p>", []),
+    # 🎚️ moved only by the reader's scroll: still
+    ("<style>.s{scroll-timeline:--t x}.c{animation:linear both;animation-timeline:--t}@keyframes k{0%{left:0}100%{left:9%}}"
+     '</style><i class="c" style="animation-name:k"></i>', []),
+    # the same keyframes on a clock, or another animation beside them, still move
+    ("<style>.s{scroll-timeline:--t x}.c{animation:linear 2s both;animation-timeline:--t}@keyframes k{0%{left:0}}</style>",
+     ["@keyframes", "animation-timeline:", "animation:"]),
+    ("<style>.s{scroll-timeline:--t x}.c{animation:linear both;animation-timeline:--t}@keyframes k{0%{left:0}}</style>"
+     '<i style="animation-name:spin"></i>', ["animation-name:"]),
 ])
 def test_the_guard_names_what_moves(markup, found):
     assert moving(markup) == found
