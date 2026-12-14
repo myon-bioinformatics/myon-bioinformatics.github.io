@@ -49,7 +49,7 @@ wheels = [
 [[package]]
 name = "browsertestkit"
 version = "0.1.0"
-source = { git = "https://github.com/myon-bioinformatics/BrowserTestKit?branch=main#2cd5e465451cfe5c7117fc6783ddddedd9275671" }
+source = { git = "https://github.com/myon-bioinformatics/BrowserTestKit?branch=main#d979e53a7008e989bc4bec54c31a000ae83bd1c5" }
 
 [[package]]
 name = "certifi"
@@ -86,12 +86,12 @@ wheels = [
 [[package]]
 name = "err-o-roadrunner"
 version = "0.6.0"
-source = { git = "https://github.com/myon-bioinformatics/Err-o-RoadRunner?branch=main#32d9bf4cfb8a3836ff243b9a6607c80b3db2a9a0" }
+source = { git = "https://github.com/myon-bioinformatics/Err-o-RoadRunner?branch=main#0a87b4ac91477b70637514c49db95dea4bc23b06" }
 
 [[package]]
 name = "gh-identity-dev"
 version = "0.0.0"
-source = { git = "https://github.com/myon-bioinformatics/gh_identity?branch=main#3737f7c8e9b4725eb042fbf9f6a18ab6a5165a91" }
+source = { git = "https://github.com/myon-bioinformatics/gh_identity?branch=main#e7633a8eaf767909b58e401f1467ef8a31f50dcc" }
 
 [[package]]
 name = "greenlet"
@@ -218,7 +218,7 @@ wheels = [
 [[package]]
 name = "md-market"
 version = "0.0.0"
-source = { git = "https://github.com/myon-bioinformatics/markdown?branch=main#40c1dbb4ba94d697776b5e17d13c6377616ad058" }
+source = { git = "https://github.com/myon-bioinformatics/markdown?branch=main#a922e75e69cc22dcc53f4d846fe9f3bf93e2594e" }
 
 [[package]]
 name = "myon-bioinformatics-github-io-tests"
