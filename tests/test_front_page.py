@@ -180,8 +180,12 @@ Object.defineProperty(navigator, 'clipboard', {value: {
     found_label = False
     illustrations = {}
     for image in images.all():
-        geometry = image.evaluate("img => ({width: img.getBoundingClientRect().width, native: img.naturalWidth})")
-        assert geometry["width"] == pytest.approx(geometry["native"], abs=1), geometry
+        geometry = image.evaluate("""img => ({width: img.getBoundingClientRect().width, native: img.naturalWidth,
+          card: img.closest('.ui-sheet .ui-card')?.getBoundingClientRect().width ?? null})""")
+        if geometry["card"] is None:   # a figure on its own keeps its native size and scrolls sideways
+            assert geometry["width"] == pytest.approx(geometry["native"], abs=1), geometry
+        else:                          # 🗂 a figure on a sheet shrinks to its card instead
+            assert 0 < geometry["width"] <= min(geometry["native"], geometry["card"]) + 1, geometry
         svg = ET.fromstring(base64.b64decode(image.get_attribute("src").partition(",")[2]))
         for node in svg.iter("{http://www.w3.org/2000/svg}text"):
             if "".join(node.itertext()) == long_label:
@@ -597,7 +601,9 @@ def _in_view(page, id, frame=None):
       const box = element.getBoundingClientRect(), top = box.top + shift.top, left = box.left + shift.left;
       const hit = document.elementFromPoint(left + Math.min(box.width, 8) / 2, top + Math.min(box.height, 8) / 2);
       return {top, bottom: top + box.height, height: innerHeight,
-              onTop: host ? hit === host : element.contains(hit), hash: location.hash, wide: document.documentElement.scrollWidth - innerWidth,
+              onTop: host ? hit === host : element.contains(hit),
+              hit: hit && [hit.tagName, String(hit.className), hit.getAttribute('alt') || '', hit.closest('[class]')?.className || '',
+                           JSON.stringify(hit.getBoundingClientRect())], hash: location.hash, wide: document.documentElement.scrollWidth - innerWidth,
               motion: [getComputedStyle(document.documentElement).scrollBehavior, getComputedStyle(element).transitionDuration,
                        getComputedStyle(element).animationName]};
     }""", [id, frame])
@@ -628,7 +634,7 @@ def test_rich_markdown_contents_bring_each_heading_of_the_build_into_view(page, 
     for index, target in enumerate(targets):
         links.nth(index).click()
         seen = _in_view(page, target)
-        assert -1 <= seen["top"] < seen["bottom"] <= seen["height"] and seen["onTop"], (target, seen)
+        assert -1 <= seen["top"] < seen["bottom"] <= seen["height"] and seen["onTop"], (target, seen["hit"], seen)
         assert seen["hash"] == "#rich-markdown" and seen["wide"] <= 1 and seen["motion"] == ["auto", "0s", "none"], (target, seen)
     page.evaluate("""document.getElementById('rich-markdown-document').insertAdjacentHTML('beforeend',
       '<p><a id="empty-link" href="#">空</a> <a id="lost-link" href="#none">なし</a></p>')""")
