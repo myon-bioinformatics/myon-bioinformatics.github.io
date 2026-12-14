@@ -460,7 +460,7 @@ def test_rich_markdown_toon_uses_pinned_codec_and_live_providers(monkeypatch):
     monkeypatch.setattr(rich, '_drawn', lambda: {})
     source = (ROOT / 'docs/rich-markdown.md').read_text(encoding='utf-8')
     bodies = re.findall(r'^\x60\x60\x60toon\n(.*?)^\x60\x60\x60$', source, re.M | re.S)
-    assert len(bodies) == 20
+    assert len(bodies) == 25
     render = rich._fence_renderers(md, ascii_artist=aa, dragowing=dw)['toon']
     assert 'pswb-blocks' not in rich._fence_renderers(md, ascii_artist=aa, dragowing=dw)
     for body in bodies:
