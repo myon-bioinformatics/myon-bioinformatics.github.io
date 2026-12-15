@@ -239,7 +239,7 @@ The `layout` table in the same 🗺️ Page section determines the front page's 
 
 Move that row above the `tools` row to put the weekly note above Tools.
 
-📗 Every 🧰 tool is a page written the same way: its `pages` row in the 🧰 Tools TOON names a `docs/*.md` manuscript. A tool with a working app (`WIRING` in `scripts/front_page.py`) marks where the app sits with one `app: <id>` fence, and the manuscript's prose goes above and below it; any other tool is its manuscript alone. The 📗 書き方の手引き (`docs/tools-rich-markdown.md`) lists which manuscript makes each page and shows every notation beside its result, gathered from the manuscripts at build time.
+📗 Every 🧰 tool is a page written the same way: its `pages` row in the 🧰 Tools TOON names a `docs/*.md` manuscript. A tool with a working app (`WIRING` in `scripts/front_page.py`) marks where the app sits with one `app: <id>` fence, and the manuscript's prose goes above and below it; any other tool is its manuscript alone. The 📗 書き方の手引き (`docs/handbook.md`) lists which manuscript makes each page, gathered at build time, and holds every notation's worked example; opened in 📝 Better than Word, the manuscript sits beside what it makes.
 
 Every page’s shared header (`add_site_chrome()`) gets its animated face from PSWB’s Python `component_parts("gaze-avatar")` API. Project URL buttons use the same pinned PSWB release’s `copyText` helper. Reusable interaction changes belong in PSWB; the portfolio owns placement, labels and project data.
 

@@ -1532,7 +1532,7 @@ def test_rich_markdown_live_esm_matches_build_and_loads_only_on_edit(staged_chro
         assert page.goto(origin + "/tools/#better-than-word").ok
         box = page.locator("#rich-markdown-source")
         expect(box).to_be_visible()
-        expect(page.locator("#rich-markdown-document pre.shiki")).to_have_count(1)
+        expect(page.locator("#rich-markdown-document pre.shiki")).to_have_count(2)   # 📗 the handbook's Markdown and Python examples
         def modules():
             return [url for url in requests if "/rich-markdown/" in url and url.endswith(".mjs")]
         assert modules() == []
@@ -1600,7 +1600,7 @@ def test_rich_markdown_live_esm_matches_build_and_loads_only_on_edit(staged_chro
                 assert normalized("pre.shiki", expected_code)
                 assert normalized(".ui-math-scroll", expected_tex)
                 # Edit the provider-owned examples: avoid reusing the build's drawn cache.
-                source = (root / "docs/rich-markdown.md").read_text(encoding="utf-8")
+                source = (root / "docs/handbook.md").read_text(encoding="utf-8")
                 examples = source.split("## 区間ごとの変化を比べる", 1)[1].split("## 表で比べ、カードで補足する", 1)[0]
                 examples = "## 区間ごとの変化を比べる" + examples
                 examples = examples.replace("区間ごとの構造（模式）", "区間ごとの構造（編集）").replace("正常な再生成と連続MISS", "正常な再生成と連続MISS（編集）").replace("キャッシュ検査の流れ（模式）", "キャッシュ検査の流れ（編集）")
@@ -1691,7 +1691,7 @@ def test_rich_markdown_live_esm_matches_build_and_loads_only_on_edit(staged_chro
         draft = "## unsaved preset draft\n"
         box.fill(draft)
         page.once("dialog", lambda dialog: dialog.dismiss())
-        preset.select_option("docs/tools-rich-markdown.md")
+        preset.select_option("docs/fluidized-filter.md")
         expect(box).to_have_value(draft)
         expect(preset).to_have_value("")
         page.evaluate("""() => {
@@ -1707,7 +1707,7 @@ def test_rich_markdown_live_esm_matches_build_and_loads_only_on_edit(staged_chro
         })
         page.wait_for_function("typeof window.releaseRichImport === 'function'")
         page.once("dialog", lambda dialog: dialog.accept())
-        preset.select_option("docs/rich-markdown.md")
+        preset.select_option("docs/handbook.md")
         expect(box).to_have_value(original)
         page.evaluate("window.releaseRichImport()")
         expect(frame.locator("h2", has_text="区間ごとの変化を比べる")).to_be_visible(timeout=60000)
@@ -1774,7 +1774,7 @@ def test_spectral_readouts_are_local_and_independent(staged_chromium, width, hei
         errors = []
         page.on("pageerror", lambda error: errors.append(str(error)))
         assert page.goto(os.environ["STUDIO_ORIGIN"] + "/tools/#better-than-word").ok
-        page.locator("#rich-markdown-preset").select_option("docs/rich-markdown.md")
+        page.locator("#rich-markdown-preset").select_option("docs/handbook.md")
         frame = page.frame_locator("#rich-markdown-live")
         first = frame.locator('.dw-read[aria-label="離隔 (FSR比)を動かす"]')
         second = frame.locator('.dw-read[aria-label="波長 (µm)を動かす"]')
