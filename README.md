@@ -257,6 +257,22 @@ python -m http.server 8080 --directory .generated-site
 # → http://localhost:8080
 ```
 
+📶 原稿の段階（グラデーション）で見るには `--gradation` を足します。🧰 の各ページの原稿を、最小（題と道具だけ）から全部入り（原稿のあとに 📗 書き方の手引きの記法をすべて）までの段階に切って組みます。原稿そのものは書き換えません（写しから組みます）。
+
+| 📶 段階 | 🧰 各ページの原稿 |
+| --- | --- |
+| `bare` | `# ` の題と `app:` の道具だけ |
+| `prose` | ❓ 💡 を除いた文章 |
+| `manual` | 文章と ❓ |
+| `as-written` | 書いたとおり（ふだんの `--stage` と同じ） |
+| `everything` | 書いたとおり＋ 📗 の記法すべて |
+
+```bash
+uv run --locked python scripts/project_pages.py --stage .generated-site --gradation manual
+```
+
+ブラウザでは各段階を1ページずつ開き、リロードせずに ⚙️ の言語・色と画面幅を切り替えて、重なり・横スクロール・名前・❓ 💡 を同じ検査に通します（`tests/test_front_page.py`、結果は `test-results/gradation/<段階>.json` と GIF）。
+
 他リポジトリから組む道具（DRAgoWing のヒートマップなど）を同じ形で見るには、そのリポジトリを `.test-deps/<name>` に置いてから `--stage` します。💬 チャットの 🔌 MCP サーバーのテストは、MAKIMONO を `.test-deps/MAKIMONO` に置くと走ります（CI はコミットを固定）。置けないときは ⏸ ページのままです。生成コマンドの詳細は下の Shared asset generator entry points を参照してください。
 
 `--record` も取得済みの `.test-deps/<name>` と `.test-deps/flow/<name>` を使います。未取得なら既定ブランチを一度だけ clone して残し、実際のコミットを各 receipt に記録します。同じ実行中に参照先を取り直さず、ヒートマップが使う DRAgoWing は `.test-deps/flow/DRAgoWing`（E34 のノートのテストと共有）も再利用します。ローカルで別の版を試す場合は、対象の checkout を明示的にそのコミットへ切り替えてください。

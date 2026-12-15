@@ -1,5 +1,6 @@
 """🌐 The published site: portal links, the tools screen and the lab publication."""
 
+import html
 import importlib.util
 import json
 import re
@@ -4537,6 +4538,42 @@ def test_manuscript_help_keeps_fenced_headings_as_code():
     assert rest == prose + tail
     assert "## A literal heading" in sheet["html"]
     assert "after the example" in sheet["html"]
+
+
+@pytest.mark.parametrize('level', ('bare', 'prose', 'manual', 'as-written', 'everything'))
+def test_every_tool_manuscript_is_a_page_at_each_level_of_its_gradation(level, tmp_path):
+    """📶 Every 🧰 page's manuscript (docs/intro.md ``pages``) cut to a level of its gradation, from bare (its title and app) to
+    everything (all of it, then every notation 📗 the handbook shows) is still a page: its app once, its prose around it, ❓ from
+    the level that holds it and 💡 from the one after; as written it is the manuscript itself. tests/test_front_page.py tries the
+    same levels in a browser in each language and width (project_pages.py --stage DIR --gradation LEVEL)."""
+    import pysaiyanweboo as ui
+    front, rich = _front(), _front()._rich_markdown()
+    assert rich.GRADATION == ('bare', 'prose', 'manual', 'as-written', 'everything')
+    rank = rich.GRADATION.index(level)
+    for row in front.manuscript(ROOT)['pages']:
+        written = (ROOT / row['source']).read_text(encoding='utf-8')
+        text = rich.gradation(written, level)
+        sizes = [len(rich.gradation(written, step)) for step in rich.GRADATION]
+        assert sizes == sorted(sizes) and rich.gradation(written, 'as-written') == written, row
+        assert rich.app_named(text) == rich.app_named(written), row                     # 🧰 the app, at every level
+        path = tmp_path / row['source']
+        path.parent.mkdir(exist_ok=True)
+        path.write_text(text, encoding='utf-8')
+        key = row['tool'] if rich.app_named(written) else path.stem
+        if rich.app_named(written):
+            page = rich.around_app(ui, ui.render_document(title='x', trusted_html='<main></main>'), str(path), row['tool'])
+        else:
+            page = rich.manuscript_panel(ui, str(path))
+        assert (f'id="{key}-manual"' in page) == (rank >= 2) and (f'id="{key}-hint"' in page) == (rank >= 3), (level, row)
+        prose = re.findall(r'^## (?![❓💡] )(.+)$', rich.gradation(written, 'prose'), re.M)
+        shown = [html.escape(heading.strip(), quote=False) in page for heading in prose]
+        assert all(shown) if rank >= 1 else not any(shown), (level, row)
+        if level == 'bare' and rich.app_named(written):
+            assert 'tool-manuscript' not in page, row                                   # nothing around the app but the app
+        if level == 'everything' and row['source'] != rich.SOURCE:
+            assert all(mark in page for mark in ('ascii-artist-card-diagram', 'dragowing-figure', '<math')), row
+    with pytest.raises(KeyError):
+        rich.gradation(written, 'more-than-everything')
 
 
 def test_pocket_renewal_keeps_every_field_conserved_and_distinct():

@@ -1187,6 +1187,36 @@ def help_parts(ui, text, key):
     return "".join(remaining), parts
 
 
+# 📶 A manuscript's levels, from its least to all of it and more (``gradation``): each one is a manuscript a page is built from.
+GRADATION = ("bare", "prose", "manual", "as-written", "everything")
+
+
+def gradation(text, level):
+    """📶 A manuscript cut to one level of its gradation: ``bare`` is its ``# `` title and its ``app:`` fence (with what that
+    fence carries), ``prose`` all but its ❓ and 💡 sections, ``manual`` adds its ❓, ``as-written`` is the whole, ``everything``
+    the whole and then every notation 📗 the handbook shows (its prose, its title one level down, no ❓ or 💡; the handbook itself
+    stays whole). So a
+    page can be tried from the least it is built from to more than it holds, each level still a manuscript (headings in fences
+    stay code)."""
+    import markdown as md
+
+    if level == "everything":
+        guide = (ROOT / SOURCE).read_text(encoding="utf-8")
+        return text if text == guide else text.rstrip("\n") + "\n\n#" + gradation(guide, "prose")
+    keep = {"bare": None, "prose": set(), "manual": {"❓"}, "as-written": {"❓", "💡"}}[level]
+    if keep is None:
+        title = re.match(r"# [^\n]*\n", text)
+        return (title[0] if title else "") + "".join("\n" + fence[0] for fence in _app_fences(text))
+    lines = text.splitlines(keepends=True)
+    headings = [heading["line"] - 1 for heading in md.extract_sections(text, line_numbers=True) if heading["level"] <= 2]
+    kept = lines[:headings[0]] if headings else lines
+    for start, end in zip(headings, [*headings[1:], len(lines)]):
+        mark = HELP_HEADING.match(lines[start])
+        if not mark or mark[1] in keep:
+            kept.extend(lines[start:end])
+    return "".join(kept)
+
+
 def around_app(ui, page, source, tool):
     """🧰 A tool's working app inside its manuscript (docs/intro.md 🧰 Tools ``pages``): the prose before its ``app: <id>`` fence
     goes above the app, the rest below (PySaiyanWeBoo's ``add_part``, which also lists their style in a page's own
