@@ -709,6 +709,15 @@ def test_every_tool_page_is_its_manuscript_and_the_handbook_lists_each_one():
     for row in written['pages']:                                     # 🧲 the app named once, on its own page only
         named = rich.app_named((ROOT / row['source']).read_text(encoding='utf-8'))
         assert named == ([row['tool']] if row['source'].startswith('docs/tool-') else []), row
+    # 📍 an app's fence may carry its words below ``app:``: the map's are its manuscript's, and the page shows none of the fence
+    maps = (SITE / 'tools/index.html').read_text(encoding='utf-8')
+    words = rich.app_data((ROOT / 'docs/tool-maps.md').read_text(encoding='utf-8'), 'maps')
+    assert {row['name'] for row in words['words']} >= {'title', 'pins', 'share_text'} and f"words[{len(words['words'])}]" not in maps
+    assert all(f'>{row["text"]}<' in maps or row['name'] in ('range', 'unread') for row in words['tokyo'])
+    assert rich.app_data('# t\n\n```toon\napp: x\n```\n', 'x') == {} and rich.app_named('```toon\napp: x\nk: 1\n```\n') == ['x']
+    for bad in ('```toon\napp: x\n```\n' * 2, '````md\n```toon\napp: x\n```\n````\n'):
+        with pytest.raises(ValueError, match='app: x'):
+            rich.app_data(bad, 'x')
     for tool, source in (('gif', 'docs/simulation.md'), ('simulation', 'docs/tool-gif.md'), ('gif', 'docs/tool-chat.md')):
         pages = [{**row, 'source': source} if row['tool'] == tool else row for row in written['pages']]
         with pytest.raises(ValueError, match='app:'):
