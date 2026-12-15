@@ -1225,6 +1225,70 @@ def test_a_tool_page_is_its_manuscript_around_the_app_and_the_handbook_says_whic
     target["tools-manuscript-around-app-and-handbook"].write_bytes(gif)
 
 
+def test_better_than_word_opens_and_saves_the_same_formats_and_shows_its_layers_with_a_gif(page):
+    """📝 Better than Word: 📂 and 💾 list the same formats in the same order (🧬 Base64 among them; 💾 adds PowerPoint and Excel),
+    its own inputs are out of sight, its Base64 saved through 💾 opens back through 📂 as the same manuscript, and 🔍 中間データ by
+    the tabs shows the page's layers in the page's place. 📗 書き方の手引き is the other tab of the same group. Frames go to
+    test-results/tools/tools-better-than-word-formats-and-layers-<UTC>.gif."""
+    import pysaiyanweboo as ui
+    from tools import rich_markdown as rich
+    page.set_viewport_size({"width": 640, "height": 800})
+    opens, saves, errors = '.ui-chrome [data-menu="open"]', '.ui-chrome [data-menu="save"]', []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    source = "# 巻物\n\nheader gave this file, see [the guide](#guide).\n\n## guide\n"
+    page.goto("/tools/#better-than-word")
+    page.wait_for_function("uiViews.current === 'better-than-word' && document.querySelector('.ui-chrome[data-js]')")
+    cam = ui.GifCamera(page)
+    for key in rich.INPUT_FORMATS:                                                                    # 📂 the header's to take
+        expect(page.locator(f"#rich-markdown-{key}")).to_be_hidden()
+    page.click(opens + " > summary")
+    assert page.locator(opens + " [data-chrome-io-row] label").all_text_contents() == [
+        f'{name}（{"/".join(formats)}）' for name, formats in rich.INPUT_FORMATS.values()]
+    cam.hold(500)
+    with page.expect_file_chooser() as chooser:
+        page.locator(opens + " [data-chrome-io-row] label").filter(has_text="📝 Markdown").click()
+    chooser.value.set_files({"name": "mine.md", "mimeType": "text/markdown", "buffer": source.encode("utf-8")})
+    expect(page.locator("#rich-markdown-source")).to_have_value(source, timeout=60000)
+    page.click(saves + " > summary")                                                                    # 💾 the same formats, in the same order
+    assert page.locator(saves + " [data-chrome-action]:visible").all_text_contents() == list(rich.SAVES.values())
+    assert [label.split("（")[0] for label in rich.SAVES.values()][:7] == [name for name, _ in rich.INPUT_FORMATS.values()][:7]
+    cam.hold(500)
+    with page.expect_download(timeout=60000) as download:
+        if not page.evaluate("document.querySelector('.ui-chrome [data-menu=save]').open"):
+            page.click(saves + " > summary")
+        page.click(saves + ' [data-chrome-action="base64"]')
+    assert download.value.suggested_filename == "巻物.md.b64"
+    coded = Path(download.value.path()).read_bytes()
+    assert base64.b64decode(coded).decode("utf-8") == source and max(map(len, coded.splitlines())) <= 76
+    page.fill("#rich-markdown-source", "# 別の原稿\n")
+    page.click(opens + " > summary")
+    with page.expect_file_chooser() as chooser:
+        page.locator(opens + " [data-chrome-io-row] label").filter(has_text="🧬 Base64").click()
+    chooser.value.set_files({"name": "巻物.md.b64", "mimeType": "text/plain", "buffer": coded})
+    expect(page.locator("#rich-markdown-source")).to_have_value(source, timeout=60000)              # 🧬 back as the same manuscript
+    cam.hold(500)
+    layer, view = page.locator("#rich-markdown-layer"), page.locator("#rich-markdown-layer-view")      # 🔍 by the tabs
+    assert layer.locator("option").all_text_contents() == list(rich.LAYERS.values())
+    expect(view).to_be_hidden()
+    layer.select_option("outline")
+    expect(view).to_be_visible()
+    expect(view).to_contain_text("#guide", timeout=60000)
+    cam.hold(700)
+    layer.select_option("base64")
+    expect(view).to_contain_text("SHA-256", timeout=60000)
+    cam.hold(700)
+    layer.select_option("")
+    expect(view).to_be_hidden()
+    page.goto("/tools/#handbook")                                                                       # 📗 the other tab of the group
+    page.wait_for_function("uiViews.current === 'handbook'")
+    cam.hold(700)
+    assert errors == []
+    gif = ui.encode_gif(cam.shots, width=392)
+    assert gif[:6] == b"GIF89a"
+    target = ui.gif_targets(ROOT / "test-results" / "tools", ["tools-better-than-word-formats-and-layers"], run_details=["timestamp"])
+    target["tools-better-than-word-formats-and-layers"].write_bytes(gif)
+
+
 def write_default_mode(site, mode):
     """Exercise the browser with another build-time default; the 🗺️ Page rows are checked in test_site.py."""
     path = site[0] / "index.html"
