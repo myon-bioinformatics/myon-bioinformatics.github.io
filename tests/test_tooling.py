@@ -548,6 +548,7 @@ def test_refresh_and_cli_output_are_reproducible(tmp_path):
         *(source.relative_to(ROOT) for source in sorted((ROOT / 'docs').glob('world-*.md'))),   # 📝 the worlds' manuscripts
         *(source.relative_to(ROOT) for source in sorted((ROOT / 'docs').glob('tool-*.md'))),    # 🧰 the tools' manuscripts around their apps
         'docs/icons.md',                                                                       # 🛖 the world's own icon registry (scripts/world.py)
+        'pipelines/pages-browser-modules.toml',                                                # 📜 which modules' OSS the side's 🚪 lists
     ):
         directory = (root / relative).parent
         directory.mkdir(parents=True, exist_ok=True)
