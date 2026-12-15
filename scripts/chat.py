@@ -98,7 +98,7 @@ def chat_manuscript(text: str) -> tuple[dict, tuple, dict, dict, dict, dict]:
     tool), ``kinds`` (name, icon and optional aliases per kind) and ``words`` (name and text per
     fixed wording); a name or alias written twice, a command without an example, or a missing word
     is refused here. A tool becomes (description, properties, required) for the page's MCP server;
-    the kinds' names are the six kinds_of can return and the words' names are the twenty the
+    the kinds' names are the six kinds_of can return and the words' names are the twenty-six the
     replies use, kept in code."""
     blocks = re.findall(r"^```toon\n(.*?)^```[ \t]*$", text, re.M | re.S)
     if len(blocks) != 1:
@@ -183,7 +183,8 @@ def chat_manuscript(text: str) -> tuple[dict, tuple, dict, dict, dict, dict]:
                       'table_usage', 'flow_usage', 'compress_usage', 'test_results_not_shared',
                       'test_results_query_too_long', 'test_results_passed', 'test_results_failed',
                       'test_results_skipped', 'test_results_xfailed', 'test_results_xpassed',
-                      'test_results_error'}:
+                      'test_results_error', 'find_no_index', 'find_all', 'find_repo_column',
+                      'find_file_column', 'find_size_column', 'find_kind_column'}:
         raise ValueError('💬 the words are the fixed wordings the replies use')
     return commands, tuple(typos), tools, kinds, aliases, words
 
@@ -646,9 +647,9 @@ def _index_note(index: dict, repo: str | None = None) -> str:
 
 def find_reply(index: dict | None, words=(), repo=None, kind=None) -> str:
     if not index or 'files' not in index:
-        return '⏸ このビルドはリポジトリ横断の索引を記録していない'
+        return WORDS['find_no_index']
     hits = find(index, words, repo, kind)
-    label = ' '.join([*words, *([f'📦 {repo}'] if repo else []), *([f'{KINDS[kind]} {kind}'] if kind else [])]) or 'すべて'
+    label = ' '.join([*words, *([f'📦 {repo}'] if repo else []), *([f'{KINDS[kind]} {kind}'] if kind else [])]) or WORDS['find_all']
     note = _index_note(index, repo)
     if not hits:
         names = {name.lower(): name for name, _, _ in index['files']}
@@ -660,7 +661,7 @@ def find_reply(index: dict | None, words=(), repo=None, kind=None) -> str:
             for name, path, size in hits[:FIND_ROWS]]
     more = f'（上位 {FIND_ROWS} 件）' if len(hits) > FIND_ROWS else ''
     return '\n\n'.join(part for part in (f'🔎 {label}: {len(hits)} 件 · 📦 {len(repos)} リポジトリ{more}', note,
-                        md.table(['リポジトリ', 'ファイル', '大きさ', '種類'], rows).strip(),
+                        md.table([WORDS['find_repo_column'], WORDS['find_file_column'], WORDS['find_size_column'], WORDS['find_kind_column']], rows).strip(),
                         f'👀 `/show {hits[0][0]}/{hits[0][1]}` で中身') if part)
 
 
@@ -705,7 +706,7 @@ def _records(records: list) -> str:
 
 def show_reply(index: dict | None, target: str, fetch=None) -> str:
     if not index or 'files' not in index:
-        return '⏸ このビルドはリポジトリ横断の索引を記録していない'
+        return WORDS['find_no_index']
     target = re.sub(r'^https://github\.com/[^/]+/', '', target.strip()).replace('/blob/', '/', 1)
     name, _, path = target.partition('/')
     rows = {(n.lower(), p): (n, p, s) for n, p, s in index['files']}
