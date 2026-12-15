@@ -9,10 +9,13 @@
 持ちます。`kinds` は `/find` のファイルの種類で、`name`・`icon` と、コマンドなしで
 打ったときの別名 `aliases`（無ければ省略）を持ちます。種類の名前そのものは
 `scripts/chat.py` の分類が決める6つ（onto・jsonl・lock・config・test・data）です。
+`words` は `/help` と `/here` の固定文言（見出し・表の列名・脚注・分からないときと
+`/ask` の案内）で、`name` と `text` を持ちます。文言の名前そのものは
+`scripts/chat.py` が決める6つです。
 
 コマンドや道具の文言を直す・足すときはこの表だけを直します。`scripts/chat.py` の
 `chat_manuscript` が読み、形（名前の重複なし、例が1つ以上あること）を確かめて
-`COMMANDS` と `TYPOS` と道具の表と `KINDS`・`KIND_ALIASES` になります。
+`COMMANDS` と `TYPOS` と道具の表と `KINDS`・`KIND_ALIASES` と `WORDS` になります。
 ページの中（Pyodide）では、この原稿と TOON コーデックが `chat.py` の横に置かれます。
 
 ```toon
@@ -162,4 +165,17 @@ kinds[6]:
     aliases[1]: "テスト"
   - name: "data"
     icon: "📊"
+words[6]:
+  - name: "help_heading"
+    text: "## 💬 コマンド"
+  - name: "help_command_column"
+    text: "コマンド"
+  - name: "help_does_column"
+    text: "すること"
+  - name: "help_footnote"
+    text: "🔎 `/` なしの文は横断検索（例: `onto`、`Aoi jsonl`、`TaxOntOy relations`）· ⌨️ 打ち間違いは cli_args が「もしかして」"
+  - name: "here_unknown"
+    text: "📍 横で開いている道具が分からない（チャットのページで、道具を開いたまま `/here`）"
+  - name: "here_ask_hint"
+    text: "🤖 `/ask この道具の使い方は？` は、この説明を踏まえて答える"
 ```
