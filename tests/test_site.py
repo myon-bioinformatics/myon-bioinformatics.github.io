@@ -4387,6 +4387,37 @@ def test_pocket_uses_one_execution_per_case_and_preserves_quantity(monkeypatch, 
     assert shown.count('| 0 |') == 2
 
 
+def test_pocket_uses_observed_times_and_solver_ticks_without_recomputing(monkeypatch):
+    rich = _front()._rich_markdown()
+    (block,) = rich.ffss_blocks(_relaxation(t_end=200.5, openings=(1, 0.5)))
+    block["circuit"]["dt"] = 0.5
+    engine = rich._ffss_engine()
+    expected = engine.simulate_cases(block)
+    call = engine.Network.run
+    invocations = []
+
+    def recorded(self, *args, **kwargs):
+        invocations.append(self)
+        return call(self, *args, **kwargs)
+
+    monkeypatch.setattr(engine.Network, "run", recorded)
+    selected = dict(block, x_axis="step")
+    charts, table, screens = rich._ffss_parts(selected, both=True)
+    assert len(invocations) == 2 and selected["x_axis"] == "step"
+    assert [name for name, _ in charts] == ["計算ステップ", "モデル時刻"]
+    for label, source in charts:
+        chart = rich._toon_codec().loads(rich.TOON_FENCE.search(source)[1], strict=True)["multi-series"]
+        assert chart["x_title"] == label and chart["y_title"] == block["unit"]
+        for series, case in zip(chart["series"], expected["cases"], strict=True):
+            assert series["x"] == (case["t"] if label == "モデル時刻" else [*range(0, 401, 2), 401])
+            assert series["y"] == case["y"]
+    assert "終時刻の体の量" in table and "⏱️ 200.5" in screens
+    for bad in ("seconds", None, 1, []):
+        with pytest.raises(ValueError, match="x_axis"):
+            rich.ffss_markdown(dict(block, x_axis=bad))
+    assert len(invocations) == 2
+
+
 def test_the_pocket_panel_shows_each_case_on_the_site():
     shell = (SITE / 'tools/index.html').read_text(encoding='utf-8')
     panel = re.search(r'<section\b[^>]*\bid="simulation".*?</section>', shell, re.S)

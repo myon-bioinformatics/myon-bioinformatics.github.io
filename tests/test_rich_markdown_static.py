@@ -10,8 +10,8 @@ ROOT = Path(__file__).resolve().parents[1]
 # 🛑 What would move, play or run. The patterns are the parts of the HTML and CSS that start motion or media.
 MOTION = re.compile(
     r"@keyframes|animation[\w-]*\s*:|transition[\w-]*\s*:|<script|image/gif|<video|<audio", re.IGNORECASE)
-# 🛑 Source that makes DRAgoWing draw an animated GIF: the gif-series figure, or a figure whose layout meta carries gif.
-ANIMATED_SOURCE = re.compile(r'gif-series|"gif"\s*:', re.IGNORECASE)
+# 🛑 Source that makes DRAgoWing draw an animated GIF: the gif-series or gif-chain figure, or a figure whose layout meta carries gif.
+ANIMATED_SOURCE = re.compile(r'gif-(?:series|chain)|"gif"\s*:', re.IGNORECASE)
 
 
 def _rich_markdown():
@@ -129,7 +129,7 @@ def test_a_gif_series_fence_is_refused_before_it_is_drawn():
     gif_series = '{"kind": "gif-series", "args": {"series": [{"name": "a", "x": [0, 1], "y": [0, 1]}]}}'
     with_meta = '{"kind": "series", "layout": {"meta": {"gif": {"frames": 2}}}}'
     still = '{"kind": "series", "args": {"series": [{"name": "a", "x": [0, 1], "y": [0, 1]}]}}'
-    for body in (gif_series, with_meta):
+    for body in (gif_series, '"gif-chain":', with_meta):
         assert ANIMATED_SOURCE.search("```dragowing-figure\n" + body + "\n```")
     assert not ANIMATED_SOURCE.search("```dragowing-figure\n" + still + "\n```")
 

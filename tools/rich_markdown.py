@@ -16,6 +16,7 @@ import json
 import re
 import sys
 from html.parser import HTMLParser
+from itertools import count
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -547,15 +548,26 @@ def preset_documents() -> dict[str, str]:
     return {path: gathered_markdown(text, notes) for _, path, text in notes}
 
 
-def _fence_renderers(md, *, ascii_artist, dragowing, blocks=False):
+def _fence_renderers(md, *, ascii_artist, dragowing, blocks=False, ffss_tabs=None):
     """Use the same small provider composition in the build and editor room."""
     from pswlib import render_market as market
 
     codec = SimpleNamespace(loads=lambda body, **options: _toon_codec().loads(body, **options))
     composed = {}
 
-    def ffss(value):   # 🪄 FFSS computes, the chart and table go back through these same renderers
-        return md.markdown_to_html(ffss_markdown(value), fence_renderers=composed)
+    circuits = count(1)
+
+    def ffss(value):
+        def render(source):
+            return md.markdown_to_html(source, fence_renderers=composed)
+
+        if ffss_tabs is None:
+            return render(ffss_markdown(value))
+        charts, table, screens = _ffss_parts(value, both=True)
+        unit = html.escape(value["unit"])
+        tabs = [(label, f"<p>縦軸　{unit}</p>" + render(chart)) for label, chart in charts]
+        tabs.append(("槽と弁", render(screens)))
+        return ffss_tabs(tabs, id=f"ffss-{next(circuits)}") + render(table)
 
     def hints(rows):   # 💡 a manuscript's hints where the side can't take them (📝 the editor): their table
         return md.markdown_to_html(hints_markdown(rows))
@@ -819,13 +831,13 @@ def summoned():
 
 
 def render_fragment(source: str, *, build_time: dict | None = None, raw_html: bool = False,
-                    drawn: dict | None = None, with_toc: bool = False, blocks: bool = True) -> str:
+                    drawn: dict | None = None, with_toc: bool = False, blocks: bool = True, ffss_tabs=None) -> str:
     """Render Markdown with the existing fence owners, optionally recording output for the live editor."""
     import ascii_artist as aa
     import markdown as md
 
     extras = summoned() if build_time is None else build_time
-    renderers = extras | _fence_renderers(md, ascii_artist=aa, dragowing=_dragowing(), blocks=blocks)
+    renderers = extras | _fence_renderers(md, ascii_artist=aa, dragowing=_dragowing(), blocks=blocks, ffss_tabs=ffss_tabs)
     if drawn is not None:
         def record(language, render):
             def draw(body):
@@ -1015,17 +1027,37 @@ def ffss_markdown(value):
     """🪄 One ``ffss`` value as Markdown＋TOON: its cases over time as one chart, the selected quantity at the end beside
     the engine's conservation error (FFSS counts in integers, so a correct run shows 0), then each case's 🖥️ ``terminal``
     (FFSS's frames of every tank and link, stepped by hand)."""
-    engine = _ffss_engine()
-    views = engine.case_views(value)
+    charts, table, screens = _ffss_parts(value)
+    return charts[0][1] + table + screens
+
+
+def _ffss_parts(value, *, both=False):
+    """One FFSS run per case, even when the pocket offers both horizontal axes."""
+    if not isinstance(value, dict):
+        raise ValueError("ffss requires a circuit block")
+    block = value.copy()
+    selected = block.pop("x_axis", "time")
+    labels = {"time": "モデル時刻", "step": "計算ステップ"}
+    if selected not in ("time", "step"):
+        raise ValueError("x_axis must be time or step")
+    views = _ffss_engine().case_views(block)
     run = views["simulation"]
     screens = "".join("\n```toon\n" + _toon_codec().dumps({"terminal": screen}) + "\n```\n"
                       for screen in views["terminal"])
     observed = f"{run['label']}の" + ("水位" if run["quantity"] == "head" else "量")
-    chart = {"title": observed, "x_title": "モデル時刻", "y_title": run["unit"],
-             "series": [{"name": case["label"], "x": case["t"], "y": [round(y, 3) for y in case["y"]]} for case in run["cases"]]}
+    charts = []
+    order = [selected] + [key for key in labels if both and key != selected]
+    for key in order:
+        series = []
+        for case in run["cases"]:
+            # Network.run can sample every N ticks and also records the final partial stride.
+            xs = case["t"] if key == "time" else [round(t / block["circuit"]["dt"]) for t in case["t"]]
+            series.append({"name": case["label"], "x": xs, "y": case["y"]})
+        chart = {"title": observed, "x_title": labels[key], "y_title": run["unit"], "series": series}
+        charts.append((labels[key], "```toon\n" + _toon_codec().dumps({"multi-series": chart}) + "\n```\n\n"))
     rows = "\n".join(f"| {case['label']} | {case['y'][-1]:.3f} | {case['conservation_error_q']} |" for case in run["cases"])
-    return ("```toon\n" + _toon_codec().dumps({"multi-series": chart}) + "\n```\n\n"
-            + f"| 条件 | 終時刻の{observed} | 総量の誤差（整数単位） |\n| --- | ---: | ---: |\n" + rows + "\n" + screens)
+    table = f"| 条件 | 終時刻の{observed} | 総量の誤差（整数単位） |\n| --- | ---: | ---: |\n" + rows + "\n"
+    return charts, table, screens
 
 
 GATHER = re.compile(r"^```toon\ngather:\n(.*?)^```[ \t]*$", re.M | re.S)
@@ -1165,10 +1197,11 @@ def manuscript_panel(ui, source):
     if not title:
         raise ValueError(f"🧰 {source} opens with its # title")
     notes = [(label, path, (ROOT / path).read_text(encoding="utf-8")) for path, label in preset_entries()]
-    fragment = render_fragment(gathered_markdown(text, notes), build_time={})
+    fragment = render_fragment(gathered_markdown(text, notes), build_time={}, ffss_tabs=ui.tabs_html)
     page = ui.render_document(title=title[1].strip(), theme="github-like",
                               trusted_html='<main class="manuscript-panel"><article>' + fragment + "</article></main>",
-                              css=market.fragment_css(fragment, ascii_artist=aa) + MANUSCRIPT_CSS)
+                              css=market.fragment_css(fragment, ascii_artist=aa) + MANUSCRIPT_CSS
+                              + (ui.tabs_css() if "data-ui-tabs" in fragment else ""))
     for part in helps:
         page = ui.add_part(page, part, at="bottom")
     return page

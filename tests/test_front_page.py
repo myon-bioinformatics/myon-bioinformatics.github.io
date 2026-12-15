@@ -926,6 +926,151 @@ math:
         exported.close()
 
 
+def test_link_chain_round_trip_in_render_market(page):
+    """Exercise the existing flow + front checkouts and the actual vendored viewer."""
+    from io import BytesIO
+    import math
+    import runpy
+
+    import ascii_artist as aa
+    from btklib.platform_adapter import horizontal_scroll_checkpoint
+    from PIL import Image
+    from pswlib import render_market as market
+    from tools import rich_markdown as rich
+
+    deps = ROOT / ".test-deps"
+    ffss = deps / "flow/FluidFullSpeedSimulation"
+    if not ffss.is_dir():
+        pytest.skip("front-only lane without the flow checkout")
+    chain = runpy.run_path(str(ffss / "fluidlib/link_chain.py"))
+    judge = runpy.run_path(str(deps / "pythdragoras/pythlib/conditions.py"))["compare_conditions"]
+    path = chain["snake_wave_path"](steps=20)[:15]
+    path += [path[-1]] * 2 + path[-2::-1]
+    run = chain["simulate_link_chain"](path, n_links=6, link_length=0.8, max_bend_deg=35)
+    frames = run["frames"]
+    assert frames[14]["nodes"] == frames[15]["nodes"] == frames[16]["nodes"]
+    assert [f["nodes"][0] for f in frames] == list(map(list, path))
+    assert [f["step"] for f in frames] == list(range(len(path)))
+    lengths, bends = [], []
+    for frame in frames:
+        nodes = frame["nodes"]
+        assert len(nodes) == 6
+        lengths.extend(math.dist(a, b) for a, b in zip(nodes, nodes[1:]))
+        for a, b, c in zip(nodes, nodes[1:], nodes[2:]):
+            u, v = complex(*b) - complex(*a), complex(*c) - complex(*b)
+            turn = u.conjugate() * v
+            bends.append(abs(math.degrees(math.atan2(turn.imag, turn.real))))
+    axes = {k: {"type": "continuous", "label": label, "unit": "cm"}
+            for k, label in (("x", "横位置"), ("y", "高さ"))}
+    args = dict(frames=frames, axes=axes, width=200, height=120, delay_cs=11)
+    dw = rich._dragowing()
+    assert dw.FIGURE_KINDS["gif-chain"] is dw.gif_chain_figure
+    source = "# 連結\n\n```toon\n" + rich._toon_codec().dumps({"gif-chain": args}) + "\n```\n"
+    shown = rich.render_fragment(source, build_time={})
+    page.set_viewport_size({"width": 320, "height": 840})
+    page.set_content("<style>" + market.fragment_css(shown, ascii_artist=aa) + "</style>" + shown)
+    image = page.locator("figure.dragowing-figure img")
+    assert image.evaluate("e => e.complete && e.naturalWidth === 200 && e.naturalHeight === 120")
+    raw = base64.b64decode(image.get_attribute("src").split(",", 1)[1], validate=True)
+    with Image.open(BytesIO(raw)) as gif:
+        saved = json.loads(gif.info["comment"])
+        assert saved["args"]["axes"] == axes and saved["args"]["frames"] == frames
+        restored = dw.figure_fence_spec(gif.info["comment"].decode())
+        assert dw.figure_gif(restored) == raw
+        # The head marker is white. Independently check its position on every
+        # decoded image, so reversing only the raster frames also fails.
+        xs, ys = zip(*(pt for f in frames for pt in f["nodes"]))
+        scale = min((gif.width - 40) / (max(xs) - min(xs)), (gif.height - 40) / (max(ys) - min(ys)))
+        cx, cy = (min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2
+        delays, pixels = [], []
+        assert gif.n_frames == len(path)
+        for i, (x, y) in enumerate(path):
+            gif.seek(i)
+            delays.append(gif.info["duration"])
+            rgb = gif.convert("RGB")
+            head = (round(gif.width / 2 + (x - cx) * scale), round(gif.height / 2 - (y - cy) * scale))
+            assert rgb.getpixel(head) == (255, 255, 255)
+            pixels.append(rgb.tobytes())
+        assert pixels[14] == pixels[15] == pixels[16]
+        assert pixels[13] != pixels[14] != pixels[17]
+    page.locator("summary").press("Enter")
+    strip = page.locator(".dw-read")
+    receipt = horizontal_scroll_checkpoint(strip, require_scroll=True)
+    assert receipt["ok"], receipt
+    strip.press("ArrowRight")
+    expect(strip.locator("li").nth(1)).to_be_in_viewport(ratio=0.9)
+    strip.locator("li").last.scroll_into_view_if_needed()
+    expect(strip.locator("li").last).to_be_in_viewport()
+    headers = [f"step {i} · {i * 110} ms" for i in range(len(path))]
+    assert strip.locator("li b").all_text_contents() == headers
+    assert strip.locator("li span").all_text_contents() == [
+        f"#{n}　{x}, {y}" for f in frames for n, (x, y) in enumerate(f["nodes"])]
+    caption = page.locator("figcaption").inner_text()
+    for width in (24, 80):
+        plain = rich.render_terminal(source, width=width, color=False)
+        ansi = rich.render_terminal(source, width=width, color=True)
+        assert "\x1b[" in ansi and re.sub(r"\x1b\[[0-9;]*m", "", ansi) == plain
+        assert max(map(aa.display_width, plain.splitlines())) <= width
+        for term in ("横位置 (cm)", "高さ (cm)", "再生間隔 110 ms"):
+            assert term in plain and term in caption
+        assert [line for line in plain.splitlines() if line.startswith("step ")] == headers
+        if width == 80:
+            rows = re.findall(r"│ #(\d+)\s*│ ([^│]+)│ ([^│]+)│", plain)
+        else:
+            rows = re.findall(r"(?m)^#(\d+)\nx:\s+(\S+)\ny:\s+(\S+)$", plain)
+        assert [(int(n), float(x), float(y)) for n, x, y in rows] == [
+            (n, x, y) for f in frames for n, (x, y) in enumerate(f["nodes"])]
+    facts = {"pose": restored["layout"]["meta"]["gif"]["frames"], "delays": delays,
+             "error": max(abs(v - 0.8) for v in lengths), "bend": max(bends)}
+    conditions = {
+        "ordered": {"col": "pose", "op": "sequence_equals", "value": [f["nodes"] for f in frames]},
+        "timing": {"col": "delays", "op": "sequence_equals", "value": [110] * len(path)},
+        "length": {"col": "error", "op": "<=", "value": 1e-12},
+        "angle": {"col": "bend", "op": "<=", "value": 35 + 1e-10},
+    }
+    assert all(v is True for v in judge(facts, conditions).values())
+    assert judge(dict(facts, pose=facts["pose"][::-1]), conditions)["ordered"] is False
+    assert judge(dict(facts, delays=delays[:-1]), conditions)["timing"] is False
+
+
+@pytest.mark.parametrize("width", (320, 1280))
+@pytest.mark.parametrize("theme", ("github-like", "terminal"))
+def test_pocket_axis_and_frame_switch(page, width, theme):
+    from btklib.platform_adapter import horizontal_scroll_checkpoint
+
+    page.set_viewport_size({"width": width, "height": 850})
+    page.goto("/tools/#simulation")
+    choose(page, COLOURS, theme)
+    expect(page.locator("body")).to_have_attribute("data-ui-theme", theme)
+    page.locator('.ui-chrome [data-menu="settings"] > summary').click()
+    groups = page.locator("#simulation [data-ui-tabs]")
+    group = groups.first
+    for i, label in enumerate(("モデル時刻", "計算ステップ", "槽と弁")):
+        group.get_by_text(label, exact=True).first.click()
+        active = group.locator(".ui-tab-panel:visible")
+        expect(active).to_have_count(1)
+        strip = active.locator(".dw-read" if i < 2 else ".aa-term-frames").first
+        strip.scroll_into_view_if_needed()
+        receipt = horizontal_scroll_checkpoint(strip, require_scroll=True)
+        assert receipt["ok"], receipt
+        items = strip.locator("li" if i < 2 else "pre")
+        if i < 2:
+            expect(active).to_contain_text("薬の量（モデル量）")
+            cursor = active.locator(".dw-cursor")
+            start = cursor.evaluate("e => e.offsetLeft")
+        strip.press("ArrowRight")
+        expect(items.nth(1)).to_be_in_viewport(ratio=0.9)
+        strip.press("ArrowLeft")
+        expect(items.first).to_be_in_viewport(ratio=0.9)
+        items.last.scroll_into_view_if_needed()
+        expect(items.last).to_be_in_viewport()
+        expect(items.last).to_contain_text(label + " 24" if i < 2 else "血液")
+        if i < 2:
+            page.wait_for_function("([e, x]) => e.offsetLeft > x", arg=[cursor.element_handle(), start], timeout=3000)
+        expect(groups.nth(1).locator(".ui-tab-input").first).to_be_checked()
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+
+
 def test_rich_markdown_draws_an_edited_ffss_circuit_in_the_preview_and_the_paged_html(page, tmp_path):
     """🪄 An edited `ffss:` TOON block is computed by FFSS in the Pyodide room and drawn by DRAgoWing, in the live preview
     and in the 💾 paged HTML alike, with its 🖥️ terminal stepped by hand in both; the frames go to
