@@ -3723,14 +3723,14 @@ def test_the_side_door_lists_the_oss_behind_the_modules_the_site_delivers(tmp_pa
     builder = tmp_path / '.test-deps/makimono/tools/build/browser-modules'
     builder.mkdir(parents=True)
     (builder / 'build.py').write_text(                                                     # the builder's oss(): a row per name, as asked
-        'def oss(*names):\n    return [{"name": "owner/" + n, "version": "1", "license": "MIT", "href": "https://example.org/" + n} for n in names]\n',
+        'def oss(*names):\n    return [{"name": "owner/" + n, "version": "1", "license": "MIT", "href": "https://github.com/owner/" + n} for n in names]\n',
         encoding='utf-8')
     PAGES.oss_doors.cache_clear()
     try:
-        assert PAGES.oss_doors('{documents}') == ({'label': '📜 shiki (MIT)', 'href': 'https://example.org/shiki'},
-                                                 {'label': '📜 temml (MIT)', 'href': 'https://example.org/temml'})
+        assert PAGES.oss_doors('{documents}') == ({'label': '📜 shiki', 'href': 'https://github.com/owner/shiki'},
+                                                 {'label': '📜 temml', 'href': 'https://github.com/owner/temml'})
         screen = [row['label'] for row in PAGES.oss_doors('{documents}', '{assets}')]
-        assert screen[:2] == ['📜 shiki (MIT)', '📜 temml (MIT)'] and {'📜 tone (MIT)', '📜 3dmol (MIT)', '📜 plotly (MIT)'} <= set(screen)
+        assert screen[:2] == ['📜 shiki', '📜 temml'] and {'📜 tone', '📜 3dmol', '📜 plotly'} <= set(screen)
         rows = PAGES.oss_doors('{documents}')
         monkeypatch.undo()                                                                 # 🧰 the real site, told those rows
         site = PAGES.tools_site('./', oss=rows)
@@ -3738,13 +3738,13 @@ def test_the_side_door_lists_the_oss_behind_the_modules_the_site_delivers(tmp_pa
         page = '<!doctype html><html lang="ja"><head><title>T</title></head><body><main><p>本文</p></main></body></html>'
         built = PAGES.add_site_chrome(page, 'index.html', home=False, oss=rows)
         side = built[built.index('<div class="ui-world-side">'):]
-        assert '<a href="https://example.org/temml">📜 temml (MIT)</a>' in side and side.index('data-menu="share"') < side.index('data-menu="door"')
+        assert '<a href="https://github.com/owner/temml">📜 temml</a>' in side and side.index('data-menu="share"') < side.index('data-menu="door"')
         with monkeypatch.context() as front_config:
             front_config.setattr(PAGES, 'oss_doors', lambda *outputs: rows if outputs == ('{documents}',) else ())
-            front_page = PAGES.render_front(snapshot=(page, ()))['index.html'].decode('utf-8')
+            front_page = PAGES.render_front()['index.html'].decode('utf-8')
         front_side = front_page[front_page.index('<div class="ui-world-side">'):]
         assert 'id="home-manual"' in front_page and 'id="home-hint"' in front_page
-        assert '<a href="https://example.org/temml">📜 temml (MIT)</a>' in front_side
+        assert '<a href="https://github.com/owner/temml">📜 temml</a>' in front_side
     finally:
         PAGES.oss_doors.cache_clear()
 

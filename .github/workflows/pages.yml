@@ -10,6 +10,8 @@ on:
     paths:
       - ".github/workflows/pages.yml"
       - "pyproject.toml"
+      - "uv.lock"
+      - "pswb-assets.lock.json"
       - "docs/**"
       - "scripts/publish_composition.py"
       - "pipelines/pages-browser-modules.toml"
