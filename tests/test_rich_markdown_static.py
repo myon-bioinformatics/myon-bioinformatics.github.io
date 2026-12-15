@@ -154,3 +154,18 @@ gif-series:
     assert moving(shown) == ["image/gif"]
     assert shown.count('src="data:image/gif;base64,R0lGOD') == 1
     assert shown.lower().count("image/gif") == 1
+
+
+def test_clock_observation_uses_existing_toon_html_and_terminal_owners():
+    stamp = "2026-12-16T00:05:59+05:45"
+    source = (' ```toon\nclock:\n  local_time: "' + stamp
+              + '"\n  timezone: Asia/Kathmandu\n```').lstrip()
+    html = RICH.render_fragment(source, build_time={})
+    assert 'class="dragowing-figure"' in html
+    assert 'data:image/svg+xml;base64,' in html
+    assert stamp + ' Asia/Kathmandu' in html
+    assert moving(html) == []
+    plain = RICH.render_terminal(source, color=False, width=24)
+    assert "2026-12-16\n00:05:59+05:45" in plain
+    assert "Asia/Kathmandu" in plain
+    assert "\x1b" not in plain and "┌─ toon" not in plain
