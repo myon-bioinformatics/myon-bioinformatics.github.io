@@ -151,7 +151,9 @@ def test_rich_markdown_preserves_source_and_native_figure_size(page, width, them
     from xml.etree import ElementTree as ET
     from btklib.platform_adapter import contains_box, horizontal_scroll_checkpoint, layout_checkpoint
 
-    source = (ROOT / "docs/handbook.md").read_text(encoding="utf-8")
+    from tools import rich_markdown as rich
+
+    source = rich.preset_documents()[rich.SOURCE]
     evidence = ROOT / "test-results/rich-markdown"
     evidence.mkdir(parents=True, exist_ok=True)
     errors = []
@@ -510,6 +512,7 @@ def test_spring_launch_figures_keep_native_labels_and_local_scroll(page, site, s
 
     from btklib.platform_adapter import contains_box, layout_checkpoint
     from btklib.svg_text import observe_svg_text
+    from tools import rich_markdown as rich
 
     markdown, fragment = spring_launch_fragment
     # The normal build's existing panel/CSS, with additional reviewed input
@@ -518,7 +521,7 @@ def test_spring_launch_figures_keep_native_labels_and_local_scroll(page, site, s
     anchor = '<article id="rich-markdown-document">'
     assert shell.count(anchor) == 1
     shell = shell.replace(anchor, anchor + '<section id="spring-launch-evidence">' + fragment + '</section>', 1)
-    original = (ROOT / "docs/handbook.md").read_text(encoding="utf-8")
+    original = rich.preset_documents()[rich.SOURCE]
     assert html.escape(original) in shell
     shell = shell.replace(html.escape(original), html.escape(markdown + "\n" + original), 1)
     page.route(site[1] + "/tools/", lambda route: route.fulfill(
@@ -980,8 +983,8 @@ def test_rich_markdown_is_typed_kept_as_office_files_and_a_word_file_opens_again
         assert download.value.suggested_filename == name and said.text_content() == "💾 " + name
         return Path(download.value.path()).read_bytes()
 
-    for key, name in (("markdown", "📝 Better than Word.md"), ("docx", "📝 Better than Word.docx"),
-                      ("xlsx", "📝 Better than Word.xlsx")):
+    for key, ext in (("markdown", "md"), ("docx", "docx"), ("xlsx", "xlsx")):
+        name = f"📗 書き方の手引き.{ext}"
         kept[key] = saved_bytes(key, name)
     assert kept["markdown"].decode("utf-8") == typed
     # The growing showcase is not a bounded slide deck. Keep its complete
@@ -1024,7 +1027,7 @@ def test_rich_markdown_is_typed_kept_as_office_files_and_a_word_file_opens_again
     chooser.value.set_files(str(word))
     expect(said).to_have_text("📂 typed.docx", timeout=60000)
     back = box.input_value()
-    for line in ("# 📝 Better than Word", "## 追記 **太字**", '<div id="trap" onclick="parent.trapped = 1">raw</div>', "[外へ](https://example.com/)",
+    for line in ("# 📗 書き方の手引き", "## 追記 **太字**", '<div id="trap" onclick="parent.trapped = 1">raw</div>', "[外へ](https://example.com/)",
                  "```mathml\n<math><mi>z</mi></math>\n```", "```dragowing-figure\n{half typed\n```", ":::details 表示に対応していない場所では？"):
         assert line in back, line
     assert sum(back.count(mark) for mark in ("```ascii-figure", "```dragowing-figure", "```mathml", "```latex", "```python", "```toon")) == \

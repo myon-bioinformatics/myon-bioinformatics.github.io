@@ -12,7 +12,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: vendor-lock-${{ github.workflow }}-${{ github.ref }}
+  # Keep hourly drift checks from cancelling the vendor audit for a push.
+  group: vendor-lock-${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
