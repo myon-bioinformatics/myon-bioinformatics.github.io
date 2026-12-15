@@ -103,6 +103,7 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
     assert set(fragments) == set(presets) - {'docs/handbook.md'}
     assert config == {'pyodide': CHAT.RUNTIME['pyodide'], 'sources': 'rich-markdown/python.json',
                       'saves': list(rich.SAVES), 'languages': languages,
+                      'manuscript_max_bytes': rich.MANUSCRIPT_MAX_BYTES, 'base64_file_max_bytes': rich.BASE64_FILE_MAX_BYTES,
                       'presets': presets, 'source': 'docs/handbook.md'}
     assert 'id="rich-markdown-workspace"' in panel and 'id="rich-markdown-conversion"' in panel
     declared = re.findall(r'id="rich-markdown-(file(?:-[a-z0-9]+)?)"[^>]*accept="([^"]+)"', panel)
@@ -621,6 +622,92 @@ def test_rich_markdown_contents_do_not_change_what_is_kept(monkeypatch):
             actual = hashlib.sha256(data).hexdigest()
         assert (made['name'], made['type'], actual) == (name, mime, digest), kind
     assert base64.b64decode(rich.saved('markdown', typed, '')['base64']).decode('utf-8') == typed
+
+
+@pytest.mark.parametrize("size", (12 * 2 ** 20, 16 * 2 ** 20 - 1, 16 * 2 ** 20))
+def test_better_than_word_base64_capacity_and_exact_roundtrip(size):
+    import base64
+    import hashlib
+    from tools import rich_markdown as rich
+
+    # Byte-size (not character-count) boundaries, with a small preview despite
+    # the large source: trailing whitespace is part of the original manuscript.
+    head = "# 巻物 🧬\n\n日本語・e\u0301・👩‍💻\n"
+    remaining = size - len(head.encode("utf-8"))
+    source = head + (" " * 4095 + "\n") * (remaining // 4096) + " " * (remaining % 4096)
+    raw = source.encode("utf-8")
+    assert len(raw) == size
+    made = rich.saved("base64", source, "")
+    coded = base64.b64decode(made["base64"], validate=True)
+    assert made["name"] == "巻物 🧬.md.b64"
+    assert coded == base64.encodebytes(raw)
+    assert len(coded) == 4 * ((size + 2) // 3) + (4 * ((size + 2) // 3) + 75) // 76
+    if size == 12 * 2 ** 20:
+        assert len(coded) == 16_997_969 > rich.MANUSCRIPT_MAX_BYTES
+    for content in (coded, coded.replace(b"\n", b"\r\n"), base64.b64encode(raw)):
+        restored = rich.opened_base64(made["name"], content.decode("ascii"))
+        assert restored == source
+        assert hashlib.sha256(restored.encode("utf-8")).digest() == hashlib.sha256(raw).digest()
+    if size == rich.MANUSCRIPT_MAX_BYTES:
+        assert len(coded.replace(b"\n", b"\r\n")) == rich.BASE64_FILE_MAX_BYTES == 22_958_300
+
+
+def test_better_than_word_base64_rejects_over_limit_before_conversion(monkeypatch):
+    import base64
+    import markdown
+    from tools import rich_markdown as rich
+
+    def unexpected(*args, **kwargs):
+        pytest.fail("oversize data reached the Markdown parser")
+
+    monkeypatch.setattr(markdown, "markdown_to_blocks", unexpected)
+    # 16 MiB and 16 MiB+1 have the same number of Base64 characters: the
+    # decoded byte guard is essential, even when the encoded envelope fits.
+    raw = b"a" * (rich.MANUSCRIPT_MAX_BYTES + 1)
+    coded = base64.encodebytes(raw).decode("ascii")
+    assert len(coded) == 22_663_962 < rich.BASE64_FILE_MAX_BYTES
+    with pytest.raises(ValueError, match="16 MiB"):
+        rich.opened_base64("oversize.md.b64", coded)
+    with pytest.raises(ValueError, match="16 MiB"):
+        rich.saved("base64", raw.decode("ascii"), "")
+    with pytest.raises(ValueError, match="16 MiB"):
+        rich.layer("base64", raw.decode("ascii"))
+    with pytest.raises(ValueError, match="Base64 ファイル"):
+        rich.opened_base64("oversize.b64", " " * (rich.BASE64_FILE_MAX_BYTES + 1))
+    with pytest.raises(ValueError, match="16 MiB"):
+        rich.opened_base64("oversize.b64", "A" * (rich.BASE64_MAX_CHARS + 4))
+    with pytest.raises(ValueError, match="2 MiB"):
+        rich.opened_base64("large.html.b64", base64.b64encode(b"a" * (2 * 2 ** 20 + 1)).decode("ascii"))
+
+
+@pytest.mark.parametrize("coded", ("!!!", "YQ", "YQ==!", "Y=Q=", "YQ==YQ==", "YQ===", "YR==",
+                                    "YWJj=", "YQ\u00a0==", "\ufeffYQ==", "YQ\x00=="))
+def test_better_than_word_base64_invalid_encoding(coded):
+    from tools import rich_markdown as rich
+
+    with pytest.raises(ValueError, match="Base64 として読めません"):
+        rich.opened_base64("invalid.md.b64", coded)
+
+
+@pytest.mark.parametrize("source", ("", "# 巻物 🧬\n\n日本語・e\u0301・👩‍💻  \n\n", "\ufeff原稿\r\n牡丹🌸\r\n"))
+def test_better_than_word_base64_layer_receipt_is_the_saved_file(source):
+    import base64
+    import hashlib
+    from tools import rich_markdown as rich
+
+    raw = source.encode("utf-8")
+    coded = base64.b64decode(rich.saved("base64", source, "")["base64"], validate=True)
+    receipt, shown = rich.layer("base64", source).split("\n\n", 1)
+    assert receipt.splitlines() == [
+        f"SHA-256 {hashlib.sha256(raw).hexdigest()}",
+        f"{len(raw)} B → {len(coded)} B",
+        "✅ Base64 → 原稿",
+    ]
+    assert shown.encode("ascii") == coded
+    assert rich.opened_base64("原稿.BASE64", shown) == source
+    assert rich.opened_base64("原稿.md.b64", "\t" + shown.replace("\n", "\r\n") + " ") == source
+    with pytest.raises(ValueError, match="UTF-8"):
+        rich.opened_base64("invalid.md.b64", "/w==")
 
 
 # ═══ 🔗 portal links ══════════════════════════════════════════════════════════════════════════════════════

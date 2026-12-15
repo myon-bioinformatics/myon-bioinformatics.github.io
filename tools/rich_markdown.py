@@ -25,6 +25,11 @@ SOURCE = "docs/handbook.md"
 PRESET_MANIFEST = "docs/better-than-word-presets.toon"
 ROOM = "tools/rich-markdown/python.json"     # 🐍 what the page's room loads: this file, its renderers and Ironmate's writer
 TOOL = "better-than-word"
+# The manuscript limit is in UTF-8 bytes, not Base64 file bytes. Allow RFC 2045's
+# 76-character lines with either LF (our output) or CRLF, including the final newline.
+MANUSCRIPT_MAX_BYTES = 16 * 2 ** 20
+BASE64_MAX_CHARS = 4 * ((MANUSCRIPT_MAX_BYTES + 2) // 3)
+BASE64_FILE_MAX_BYTES = BASE64_MAX_CHARS + 2 * ((BASE64_MAX_CHARS + 75) // 76)
 # 📂 and 💾 list the same formats under the same names, in the same order; 💾 adds what only it writes (PowerPoint, Excel), 📂
 # what only it reads (data and code, as fences). A key is the input's id after rich-markdown-.
 INPUT_FORMATS = {
@@ -265,7 +270,7 @@ let layerTurn = 0;
 const showLayer = async report => {
   const kind = layerSelect.value, turn = ++layerTurn;
   if (!kind) { delete preview.dataset.layer; layerView.hidden = true; return; }
-  preview.dataset.layer = kind; layerView.hidden = false;
+  preview.dataset.layer = kind; layerView.hidden = false; layerView.textContent = '';
   const text = await python(report, 'layer', kind, box.value);
   if (turn === layerTurn && layerSelect.value === kind) layerView.textContent = text;
 };
@@ -349,12 +354,13 @@ input.addEventListener('change', async event => {          // 📂 all declared 
   const version = ++manuscriptVersion, original = box.value;
   const report = action(), progress = text => report(text, false);
   try {
-    if (file.size > 16 * 2 ** 20) throw new Error('16 MiB');
     const word = /\.docx$/i.test(file.name), coded = /\.(b64|base64)$/i.test(file.name);
+    const limit = coded ? cfg.base64_file_max_bytes : cfg.manuscript_max_bytes;
+    if (file.size > limit) throw new Error(coded ? 'Base64 ファイル: ' + limit + ' B' : '16 MiB');
     const markdown = word
       ? await python(progress, 'opened', await new Promise((done, lost) => { const reader = new FileReader();
           reader.onload = () => done(reader.result.split(',')[1]); reader.onerror = () => lost(reader.error); reader.readAsDataURL(file); }))
-      : await python(progress, coded ? 'opened_base64' : 'opened_text', file.name, new TextDecoder('utf-8', {fatal: true}).decode(await file.arrayBuffer()));
+      : await python(progress, coded ? 'opened_base64' : 'opened_text', file.name, new TextDecoder('utf-8', {fatal: true, ignoreBOM: coded}).decode(await file.arrayBuffer()));
     if (!applyImported(version, original, markdown, report)) return;
     await show(progress);
     report('📂 ' + file.name);
@@ -422,7 +428,8 @@ document.addEventListener('ui-chrome-action', async event => {  // 💾 the head
       made = {name: 'markdown-pages.html', type: 'text/html;charset=utf-8'};
     } else {
       made = await python(progress, 'saved', key, original, saved);
-      bytes = Uint8Array.from(atob(made.base64), c => c.charCodeAt(0));
+      bytes = typeof Uint8Array.fromBase64 === 'function' ? Uint8Array.fromBase64(made.base64)
+        : Uint8Array.from(atob(made.base64), c => c.charCodeAt(0));
     }
     link.href = URL.createObjectURL(new Blob([bytes], {type: made.type}));
     link.download = made.name; link.click(); setTimeout(() => URL.revokeObjectURL(link.href), 1000); report('💾 ' + made.name);
@@ -607,9 +614,9 @@ def opened_text(name, text):
     kind = TEXT_FORMATS.get(Path(name).suffix.lower())
     if kind is None:
         raise ValueError("未対応の拡張子")
-    limit = 2 if kind == "html" else 16
-    if len(text.encode("utf-8")) > limit * 2 ** 20:
-        raise ValueError(f"{limit} MiB")
+    limit = 2 * 2 ** 20 if kind == "html" else MANUSCRIPT_MAX_BYTES
+    if len(text.encode("utf-8")) > limit:
+        raise ValueError(f"{limit // 2 ** 20} MiB")
     if kind == "markdown":
         return text
     if kind == "html":
@@ -645,6 +652,10 @@ def saved(kind, text, when):
     """Save the original, first table/JSON fence, or Office blocks through their existing owners."""
     import markdown as md
 
+    if kind == "base64":
+        raw = text.encode("utf-8")
+        if len(raw) > MANUSCRIPT_MAX_BYTES:
+            raise ValueError("16 MiB")
     blocks = md.markdown_to_blocks(text)
     first = blocks[0] if blocks else {}
     named = first.get("kind") == "heading" and first["level"] == 1 and len(first["text"]) <= 200 and all(set(run) == {"text"} for run in first["runs"])
@@ -664,7 +675,7 @@ def saved(kind, text, when):
         elif kind == "json":
             text = json.dumps(md.markdown_to_json(text), ensure_ascii=False, allow_nan=False, indent=2) + "\n"
         elif kind == "base64":
-            text = _wrapped(base64.b64encode(text.encode("utf-8")).decode("ascii")) + "\n"
+            text = base64.encodebytes(raw).decode("ascii")
         return {"name": f"{title or '文書'}.{suffix}", "type": mime + ";charset=utf-8",
                 "base64": base64.b64encode(text.encode("utf-8")).decode("ascii")}
     from ironlib import page_ooxml
@@ -683,19 +694,25 @@ def opened(data):
     return md.blocks_to_markdown([*([{"kind": "heading", "level": 1, "text": read["title"]}] if read["title"] else []), *read["blocks"]])
 
 
-def _wrapped(text, width=76):
-    return "\n".join(text[at:at + width] for at in range(0, len(text), width))
-
-
 def opened_base64(name, text):
     """🧬 A file given as Base64 (``x.docx.b64``): decoded, then opened as the name under it says (``opened`` / ``opened_text``);
     with no such name, a Word package by its contents, else UTF-8 text as Markdown."""
+    if not text.isascii():
+        raise ValueError("Base64 として読めません")
+    if len(text) > BASE64_FILE_MAX_BYTES:
+        raise ValueError(f"Base64 ファイル: {BASE64_FILE_MAX_BYTES} B")
+    compact = text.translate(str.maketrans("", "", " \t\r\n\v\f"))
+    if len(compact) > BASE64_MAX_CHARS:
+        raise ValueError("16 MiB")
     try:
-        raw = base64.b64decode("".join(text.split()), validate=True)
+        raw = base64.b64decode(compact, validate=True)
     except ValueError:
         raise ValueError("Base64 として読めません") from None
-    if len(raw) > 16 * 2 ** 20:
+    if len(raw) > MANUSCRIPT_MAX_BYTES:
         raise ValueError("16 MiB")
+    # validate=True alone accepts some noncanonical padding and unused pad bits.
+    if base64.b64encode(raw).decode("ascii") != compact:
+        raise ValueError("Base64 として読めません")
     inner = Path(name).with_suffix("").name if Path(name).suffix.lower() in (".b64", ".base64") else name
     suffix = Path(inner).suffix.lower()
     if suffix == ".docx" or (suffix not in TEXT_FORMATS and raw[:4] == b"PK\x03\x04" and b"word/document.xml" in raw):
@@ -753,10 +770,12 @@ def layer(kind, text):
         return "\n".join(outline.rows) or "—"
     if kind == "base64":
         raw = text.encode("utf-8")
-        coded = base64.b64encode(raw).decode("ascii")
+        if len(raw) > MANUSCRIPT_MAX_BYTES:
+            raise ValueError("16 MiB")
+        coded = base64.encodebytes(raw).decode("ascii")
         same = base64.b64decode(coded) == raw
         return (f"SHA-256 {hashlib.sha256(raw).hexdigest()}\n{len(raw)} B → {len(coded)} B\n"
-                f"{'✅' if same else '❌'} Base64 → 原稿\n\n{_wrapped(coded)}")
+                f"{'✅' if same else '❌'} Base64 → 原稿\n\n{coded}")
     raise ValueError(f"unknown layer {kind!r}")
 
 
@@ -906,6 +925,7 @@ def panel(ui):
     config = json.dumps({"pyodide": _module("rich_markdown_chat", ROOT / "scripts/chat.py").RUNTIME["pyodide"],
                          "sources": "rich-markdown/python.json", "saves": list(saves),
                          "languages": list(build_time),
+                         "manuscript_max_bytes": MANUSCRIPT_MAX_BYTES, "base64_file_max_bytes": BASE64_FILE_MAX_BYTES,
                          "paged_css": shared_css + PAGED_CSS,
                          "presets": presets_map, "source": SOURCE,
                          "preset_fragments": {path: markup for path, markup in fragments.items()

@@ -1238,7 +1238,7 @@ def test_better_than_word_opens_and_saves_the_same_formats_and_shows_its_layers_
     page.set_viewport_size({"width": 640, "height": 800})
     opens, saves, errors = '.ui-chrome [data-menu="open"]', '.ui-chrome [data-menu="save"]', []
     page.on("pageerror", lambda error: errors.append(str(error)))
-    source = "# 巻物\n\nheader gave this file, see [the guide](#guide).\n\n## guide\n"
+    source = "# 巻物\n\n日本語 🧬 👩‍💻 e\u0301 — see [the guide](#guide).  \n\n## guide\n"
     page.goto("/tools/#better-than-word")
     page.wait_for_function("uiViews.current === 'better-than-word' && document.querySelector('.ui-chrome[data-js]')")
     cam = ui.GifCamera(page)
@@ -1278,7 +1278,11 @@ def test_better_than_word_opens_and_saves_the_same_formats_and_shows_its_layers_
     expect(view).to_contain_text("#guide", timeout=60000)
     cam.hold(700)
     layer.select_option("base64")
-    expect(view).to_contain_text("SHA-256", timeout=60000)
+    import hashlib
+    raw = source.encode("utf-8")
+    expect(view).to_contain_text(f"SHA-256 {hashlib.sha256(raw).hexdigest()}", timeout=60000)
+    assert view.text_content() == (f"SHA-256 {hashlib.sha256(raw).hexdigest()}\n{len(raw)} B → {len(coded)} B\n"
+                                   f"✅ Base64 → 原稿\n\n{coded.decode('ascii')}")
     cam.hold(700)
     layer.select_option("")
     expect(view).to_be_hidden()
@@ -1290,6 +1294,63 @@ def test_better_than_word_opens_and_saves_the_same_formats_and_shows_its_layers_
     assert gif[:6] == b"GIF89a"
     target = ui.gif_targets(ROOT / "test-results" / "tools", ["tools-better-than-word-formats-and-layers"], run_details=["timestamp"])
     target["tools-better-than-word-formats-and-layers"].write_bytes(gif)
+
+
+def test_better_than_word_base64_file_and_decoded_limits_in_chromium(page, tmp_path):
+    """The front lane exercises the real input, Pyodide, file size gate and retained draft."""
+    import hashlib
+    from tools import rich_markdown as rich
+
+    page.goto("/tools/#better-than-word")
+    page.wait_for_function("uiViews.current === 'better-than-word' && document.querySelector('.ui-chrome[data-js]')")
+    box = page.locator("#rich-markdown-source")
+    status = page.locator("#rich-markdown-status")
+    file = page.locator("#rich-markdown-file-base64")
+    head = "# 巻物 🧬\n\n日本語・👩‍💻\n"
+    # Use whitespace padding so the actual preview stays small; verify every
+    # original byte without sending a 16 MiB string back over Playwright.
+    size = 12 * 2 ** 20
+    remaining = size - len(head.encode("utf-8"))
+    raw = head.encode("utf-8") + (b" " * 4095 + b"\n") * (remaining // 4096) + b" " * (remaining % 4096)
+    coded = base64.encodebytes(raw)
+    path = tmp_path / "large.md.B64"
+    path.write_bytes(coded)
+    assert path.stat().st_size == 16_997_969
+    file.set_input_files(str(path))
+    expect(status).to_have_text("📂 " + path.name, timeout=120000)
+    receipt = """async el => {
+      const bytes = new TextEncoder().encode(el.value);
+      const digest = await crypto.subtle.digest('SHA-256', bytes);
+      return [bytes.length, Array.from(new Uint8Array(digest), value => value.toString(16).padStart(2, '0')).join('')];
+    }"""
+    expected = [size, hashlib.sha256(raw).hexdigest()]
+    assert box.evaluate(receipt) == expected
+    saves = '.ui-chrome [data-menu="save"]'
+    page.click(saves + " > summary")
+    with page.expect_download(timeout=120000) as download:
+        page.click(saves + ' [data-chrome-action="base64"]')
+    assert Path(download.value.path()).read_bytes() == coded
+    # Use a small existing draft for negative cases: none may overwrite it.
+    retained = "# 保持する原稿 🧬\n"
+    box.fill(retained)
+    expect(status).to_have_text("", timeout=120000)
+    for name, content, error in (
+        ("oversize.base64", b" " * (rich.BASE64_FILE_MAX_BYTES + 1), "Base64 ファイル"),
+        ("decoded.md.base64", base64.encodebytes(b"a" * (rich.MANUSCRIPT_MAX_BYTES + 1)), "16 MiB"),
+        ("invalid.b64", b"YR==", "Base64 として読めません"),
+        ("bad-utf8.b64", b"/w==", "UTF-8"),
+        ("bad-bom.b64", b"\xef\xbb\xbfYQ==", "Base64 として読めません"),
+    ):
+        path = tmp_path / name
+        path.write_bytes(content)
+        file.set_input_files(str(path))
+        expect(status).to_contain_text(error, timeout=120000)
+        expect(box).to_have_value(retained)
+    path = tmp_path / "oversize.md"
+    path.write_bytes(b"a" * (rich.MANUSCRIPT_MAX_BYTES + 1))
+    page.locator("#rich-markdown-file").set_input_files(str(path))
+    expect(status).to_have_text("⚠️ 16 MiB", timeout=120000)
+    expect(box).to_have_value(retained)
 
 
 def write_default_mode(site, mode):
