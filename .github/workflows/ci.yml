@@ -1,6 +1,8 @@
 name: CI
 
 on:
+  schedule:
+    - cron: '17 18 * * 0'
   pull_request:
   push:
     branches: [main]
@@ -9,8 +11,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name != 'schedule' }}
 jobs:
   python-result-parity:
     name: Python result parity
@@ -34,6 +36,7 @@ jobs:
       contents: read
     uses: myon-bioinformatics/myon-bioinformatics/.github/workflows/reusable-change-detection.yml@main
     with:
+      select_push: true
       suite_paths: >-
         {
           "assets": ["tests/test_assets.py"],
@@ -358,6 +361,7 @@ jobs:
       contents: read
     uses: myon-bioinformatics/myon-bioinformatics/.github/workflows/reusable-actionlint.yml@main
     with:
+      paths: "*"
       enforce-rfp: true
 
   failure-identity:

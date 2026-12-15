@@ -60,6 +60,11 @@ def test_makimono_browser_builder_checkout_includes_canonical_cache_provider():
 def test_portfolio_ci_selects_only_mapped_suites_and_keeps_the_python_baseline():
     changes = fleet.workflow_job(ROOT, "changes")
     assert f"uses: {fleet.PARENT}/.github/workflows/reusable-change-detection.yml@{PARENT_SUITE_SELECTION_PIN}" in changes
+    assert "select_push: true" in changes
+    assert 'paths: "*"' in fleet.workflow_job(ROOT, "actionlint")
+    workflow = (ROOT / ".github/workflows/ci.yml").read_text()
+    assert "github.event_name != 'schedule'" in workflow and "  schedule:" in workflow
+    assert "group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}" in workflow
     mapping = json.loads(changes.split("suite_paths: >-", 1)[1])
     # Written policy is not a shipped manuscript. Do not give the same
     # exemption to all of docs/, which includes rendered introductions.
