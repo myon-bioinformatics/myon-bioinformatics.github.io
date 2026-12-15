@@ -3741,7 +3741,7 @@ def test_the_side_door_lists_the_oss_behind_the_modules_the_site_delivers(tmp_pa
         assert '<a href="https://example.org/temml">📜 temml (MIT)</a>' in side and side.index('data-menu="share"') < side.index('data-menu="door"')
         with monkeypatch.context() as front_config:
             front_config.setattr(PAGES, 'oss_doors', lambda *outputs: rows if outputs == ('{documents}',) else ())
-            front_page = PAGES.render_front(snapshot=(page, ()))['index.html'].decode('utf-8')
+            front_page = PAGES.render_front()['index.html'].decode('utf-8')
         front_side = front_page[front_page.index('<div class="ui-world-side">'):]
         assert 'id="home-manual"' in front_page and 'id="home-hint"' in front_page
         assert '<a href="https://example.org/temml">📜 temml (MIT)</a>' in front_side
