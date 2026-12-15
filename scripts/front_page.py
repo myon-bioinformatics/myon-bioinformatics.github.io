@@ -467,6 +467,7 @@ def manuscript(root: Path | None = None) -> dict:
     block, or invalid TOON is an error."""
     base = Path(__file__).resolve().parents[1] if root is None else Path(root)
     intro, *rest = _sections(_markdown_source(base, MANUSCRIPT))
+    rest = [section for section in rest if not _rich_markdown().HELP_HEADING.match(section)]   # ❓ 💡 🧰 Tools 🏠's own help
     data = {'intro': intro}
     codec = _rich_markdown()._toon_codec()
     for section in rest:

@@ -394,7 +394,8 @@ def test_rich_markdown_contents_never_take_an_id_that_stands_before_the_document
     for ident in sorted(rich.RESERVED_IDS):
         text = f"# {ident.replace('-', ' ')}\n\n本文\n\n## 残る\n"
         made = rich.document_html(text)
-        assert _contents_of(made)[0] == [(ident + '-1', ident.replace('-', ' ')), ('残る', '残る')], ident
+        first = next(f"{ident}-{n}" for n in range(1, 99) if f"{ident}-{n}" not in rich.RESERVED_IDS)   # 💡 home-hint-1 is taken too
+        assert _contents_of(made)[0] == [(first, ident.replace('-', ' ')), ('残る', '残る')], ident
     assert _contents_of(rich.document_html("# rich markdown document\n"))[0] == [
         ('rich-markdown-document-1', 'rich markdown document')]
     assert _contents_of(rich.document_html("# rich markdown live\n"))[0] == [

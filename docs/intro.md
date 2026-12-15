@@ -208,3 +208,21 @@ pages[11]{tool,source,from}:
   listen,docs/tool-listen.md,SciSeqInfSuites DRAgoWing PySaiyanWeBoo
   molecule,docs/tool-molecule.md,MAKIMONO SciSeqInfSuites DRAgoWing PySaiyanWeBoo
 ```
+
+## ❓ 使い方
+
+🧰 Tools の 🏠 の使い方です。
+
+| 操作 | できること |
+| --- | --- |
+| 🏠 の一覧 | 道具の名前を押すと、その道具の画面へ |
+| 🚪 | 下の一覧から、ほかの道具やページへ |
+| ❓ 💡 | どの道具でも、その道具の使い方とヒントがここに出る |
+
+## 💡 ヒント
+
+```toon
+hints[2]{target,title,text}:
+  "#home .ui-view-index",道具の一覧,名前を押すと、その道具の画面に切り替わります。
+  "#door",🚪 ほかのページへ,ここから、ほかの道具やページへ移れます。
+```

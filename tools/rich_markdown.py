@@ -473,6 +473,8 @@ RESERVED_IDS = EXCHANGE_IDS | frozenset({
     *(f"rich-markdown-{key}" for key in INPUT_FORMATS), "rich-markdown-preview", "rich-markdown-status",
     "rich-markdown-document", "rich-markdown-live", "rich-markdown-conversion", "rich-markdown-html-source",
     "rich-markdown-html-convert", "rich-markdown-config", "rich-markdown-layer", "rich-markdown-layer-view",
+    "home-manual", "home-manual-title", "home-hint",     # ❓ 💡 🏠's own help (docs/intro.md), in 🏠 before every view
+    *(f"home-hint-{step}{part}" for step in (1, 2) for part in ("", "-title", "-steps")),   # its 2 hints
 })
 
 
@@ -1040,7 +1042,7 @@ def _manuscript_map():
     for body in TOON_FENCE.findall(intro):
         data |= _toon_codec().loads(body, strict=True)
     rows = [("🏠 トップ：" + heading.strip(), "docs/intro.md", "文章と TOON の表")
-            for heading in re.findall(r"^## (.+)$", intro, re.M)]
+            for heading in re.findall(r"^## (?![❓💡] )(.+)$", intro, re.M)]
     titles = {row["id"]: row["title"] for row in data.get("tools", [])}
     rows += [(f"🧰 道具：{titles.get(row['tool'], row['tool'])}", row["source"],
               "道具（app:）の上と下に文章" if row["tool"] in app_named((ROOT / row["source"]).read_text(encoding="utf-8"))

@@ -639,9 +639,9 @@ def test_better_than_word_says_its_help_from_the_side(page, width):
     assert not errors, errors
 
 
-@pytest.mark.parametrize("tool", re.findall(r"^  ([a-z-]+),docs/[a-z-]+\\.md,", (ROOT / "docs/intro.md").read_text(encoding="utf-8"), re.M))
+@pytest.mark.parametrize("tool", ["home", *re.findall(r"^  ([a-z-]+),docs/[a-z-]+\\.md,", (ROOT / "docs/intro.md").read_text(encoding="utf-8"), re.M)])
 def test_every_tool_page_says_its_own_help_from_the_same_side(page, tool):
-    """❓ 💡 The same side on every 🧰 page, its contents the page's own: ❓ and 💡 show, ⋯ keeps no help rows, and each hint's
+    """❓ 💡 The same side on every 🧰 page and 🏠 (so the side keeps its place from one to the next), its contents the page's own: ❓ and 💡 show, ⋯ keeps no help rows, and each hint's
     place is on the page (its frame's, for a framed one)."""
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
