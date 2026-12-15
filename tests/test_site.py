@@ -82,7 +82,12 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
     assert not (SITE / 'tools/rich-markdown/source.md').exists() and not (SITE / 'tools/rich-markdown/index.html').exists()
     own = re.search(r'<template data-chrome-view="better-than-word"[^>]*>(.*?)</template>', shell, re.S)[1]
     rich = _front()._rich_markdown()
-    assert re.findall(r'data-chrome-action="([a-z0-9-]+)">([^<]+)<', own) == list(rich.SAVES.items())   # 💾 the same order as 📂
+    open_slot, save_slot = (re.search(rf'<div data-chrome-slot="{slot}">(.*?)</div>', own, re.S)[1] for slot in ("open", "save"))
+    assert re.findall(r'data-chrome-action="([a-z0-9-]+)">([^<]+)<', save_slot) == list(rich.SAVES.items())   # 💾 the same order as 📂
+    # 📂 opens the documents: 📗 the handbook as a row, 📚 the notes as a pull-down, in the catalogue's order
+    notes = [(path[5:-3], label) for path, label in rich.preset_entries() if path != rich.SOURCE]
+    assert re.findall(r'<option value="([a-z0-9-]+)">([^<]+)</option>', open_slot) == notes
+    assert re.findall(r'data-chrome-action="([a-z0-9-]+)">([^<]+)<', open_slot) == [('handbook', '📗 書き方の手引き')]
     config = json.loads(re.search(r'<script type="application/json" id="rich-markdown-config">(.*?)</script>', panel)[1])
     # Offline builds advertise no optional renderers; a wired build advertises
     # the registered grammars, not just the languages in the sample document.
@@ -90,7 +95,7 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
     languages = ['latex', *json.loads((module_root / 'shiki.build.json').read_text(encoding='utf-8'))['languages']] if summoned else []
     presets = _front()._rich_markdown().preset_documents()                  # 🧲 the handbook gathered, as shown
     assert len(presets) >= 2 and presets['docs/handbook.md'] == source
-    assert 'id="rich-markdown-preset"' in panel
+    assert 'id="rich-markdown-preset"' not in panel                          # 📂 in the header opens them
     paged_css = config.pop('paged_css')
     assert 'break-before:page' in paged_css
     assert 'font-family:Meiryo,メイリオ,sans-serif' in paged_css
@@ -98,7 +103,7 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
     assert set(fragments) == set(presets) - {'docs/handbook.md'}
     assert config == {'pyodide': CHAT.RUNTIME['pyodide'], 'sources': 'rich-markdown/python.json',
                       'saves': list(rich.SAVES), 'languages': languages,
-                      'presets': presets}
+                      'presets': presets, 'source': 'docs/handbook.md'}
     assert 'id="rich-markdown-workspace"' in panel and 'id="rich-markdown-conversion"' in panel
     declared = re.findall(r'id="rich-markdown-(file(?:-[a-z0-9]+)?)"[^>]*accept="([^"]+)"', panel)
     assert declared == [(key, ",".join(formats)) for key, (_, formats) in rich.INPUT_FORMATS.items()]
