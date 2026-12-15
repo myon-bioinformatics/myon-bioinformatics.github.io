@@ -821,6 +821,8 @@ def panel(ui):
     room = {"makimono_pyodide.py": files("pswlib") / "makimono_pyodide.py",
             **{f"pswlib/{name}": files("pswlib") / name for name in ("html.py", "mathml.py", "render_market.py")},
             "markdown.py": md.__file__, "ascii_artist.py": aa.__file__, "dragowing.py": figures, "rich_markdown.py": __file__,
+            "draglib/__init__.py": figures.parent / "draglib/__init__.py",
+            "draglib/gif.py": figures.parent / "draglib/gif.py",
             "vendor/tools/stdlib_min/plotly_min.py": figures.parent / "vendor/tools/stdlib_min/plotly_min.py",
             **{f"ironlib/{name}": ROOT / "vendor/ironlib" / name for name in (
                 "page_ooxml.py", "pptx_mapping.py", "slide_shell.json", "xlsx_ooxml.py", "xlsx_spec.py", "xml_structure.py")}}

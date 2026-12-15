@@ -79,6 +79,22 @@ checklist:
         3. 比較・差分は 1 ブロックで繋ぐ,done,静止文書では toon の状態比較や graph 矢印 1 枚をつなぎ役にして視線移動を速める。
 ```
 
-### GIF 書き出しとの使い分け
+### 軽量アニメーション GIF（`gif-series` + `smear: true`）
 
-このガイドの図は静止表示です。動く GIF が必要な場合は、別途 [DRAgoWing の GIF 書き出し](https://github.com/myon-bioinformatics/DRAgoWing/pull/215) を使います。残像オプションは追加のコマを作らず、移動が大きいコマで先端を強調します。GIF の容量は絵柄によって変わります。Portfolio のプレビューで使える機能ではありません。
+急変する瞬間を少ないフレーム数で伝えたいときは、`toon` フェンスの `gif-series:` に `smear: true` を指定します（[DRAgoWing#215](https://github.com/myon-bioinformatics/DRAgoWing/pull/215)）。追加のコマを増やさず、移動量が大きいフレームだけ進行方向に残像トレイルとハイライト芯を重ねます。
+
+```toon
+gif-series:
+  title: 急変ステップ（smear: true / 8 フレーム）
+  width: 280
+  height: 140
+  frames: 8
+  delay_cs: 8
+  smear: true
+  series[1]:
+    - name: step
+      color: "#38bdf8"
+      x[5]: 0,0.25,0.5,0.75,1
+      y[5]: 0,0.1,1,1,1
+```
+

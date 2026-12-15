@@ -123,7 +123,8 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
                  'shiki.LICENSE.txt', 'temml.LICENSE.txt', 'shiki.build.json', 'temml.build.json'):
         assert (SITE / 'tools/rich-markdown' / name).is_file() == summoned, name
     room = json.loads((SITE / 'tools/rich-markdown/python.json').read_text(encoding='utf-8'))      # 🐍 the room: this tool's module and its owners' files
-    assert sorted(room) == ['ascii_artist.py', 'dragowing.py', 'fluidlib/fixedq.py', 'fluidlib/fluids.py', 'fluidlib/moniac_engine.py',
+    assert sorted(room) == ['ascii_artist.py', 'draglib/__init__.py', 'draglib/gif.py', 'dragowing.py',
+                            'fluidlib/fixedq.py', 'fluidlib/fluids.py', 'fluidlib/moniac_engine.py',
                             'ironlib/page_ooxml.py', 'ironlib/pptx_mapping.py', 'ironlib/slide_shell.json',
                             'ironlib/xlsx_ooxml.py', 'ironlib/xlsx_spec.py', 'ironlib/xml_structure.py', 'makimono_pyodide.py', 'markdown.py',
                             'pswlib/html.py', 'pswlib/mathml.py', 'pswlib/render_market.py', 'rich_markdown.py', 'rich_markdown_drawn.json',
