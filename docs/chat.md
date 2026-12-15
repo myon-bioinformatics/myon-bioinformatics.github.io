@@ -9,9 +9,9 @@
 持ちます。`kinds` は `/find` のファイルの種類で、`name`・`icon` と、コマンドなしで
 打ったときの別名 `aliases`（無ければ省略）を持ちます。種類の名前そのものは
 `scripts/chat.py` の分類が決める6つ（onto・jsonl・lock・config・test・data）です。
-`words` は `/help` と `/here` の固定文言（見出し・表の列名・脚注・分からないときと
-`/ask` の案内）で、`name` と `text` を持ちます。文言の名前そのものは
-`scripts/chat.py` が決める6つです。
+`words` は固定文言（`/help` と `/here` の見出し・表の列名・脚注・分からないときと
+`/ask` の案内、`/md` の数え方のラベル、`/table`・`/flow`・`/compress` の使い方）で、
+`name` と `text` を持ちます。文言の名前そのものは `scripts/chat.py` が決める12です。
 
 コマンドや道具の文言を直す・足すときはこの表だけを直します。`scripts/chat.py` の
 `chat_manuscript` が読み、形（名前の重複なし、例が1つ以上あること）を確かめて
@@ -165,7 +165,7 @@ kinds[6]:
     aliases[1]: "テスト"
   - name: "data"
     icon: "📊"
-words[6]:
+words[12]:
   - name: "help_heading"
     text: "## 💬 コマンド"
   - name: "help_command_column"
@@ -178,4 +178,16 @@ words[6]:
     text: "📍 横で開いている道具が分からない（チャットのページで、道具を開いたまま `/here`）"
   - name: "here_ask_hint"
     text: "🤖 `/ask この道具の使い方は？` は、この説明を踏まえて答える"
+  - name: "md_headings"
+    text: "🧭 見出し"
+  - name: "md_links"
+    text: "🔗 リンク"
+  - name: "md_code"
+    text: "💻 コード"
+  - name: "table_usage"
+    text: "📊 `/table 見出し1,見出し2` の次の行（または `;` の後）に値を"
+  - name: "flow_usage"
+    text: "🔀 `/flow A > B > C`（2つ以上を `>` でつなぐ）"
+  - name: "compress_usage"
+    text: "🗂 `/compress 文`"
 ```
