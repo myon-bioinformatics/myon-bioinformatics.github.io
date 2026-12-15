@@ -10,8 +10,9 @@
 打ったときの別名 `aliases`（無ければ省略）を持ちます。種類の名前そのものは
 `scripts/chat.py` の分類が決める6つ（onto・jsonl・lock・config・test・data）です。
 `words` は固定文言（`/help` と `/here` の見出し・表の列名・脚注・分からないときと
-`/ask` の案内、`/md` の数え方のラベル、`/table`・`/flow`・`/compress` の使い方）で、
-`name` と `text` を持ちます。文言の名前そのものは `scripts/chat.py` が決める12です。
+`/ask` の案内、`/md` の数え方のラベル、`/table`・`/flow`・`/compress` の使い方、
+`/test-results` の未共有・検索語の上限・集計のラベル）で、`name` と `text` を持ちます。
+文言の名前そのものは `scripts/chat.py` が決める20です。
 
 コマンドや道具の文言を直す・足すときはこの表だけを直します。`scripts/chat.py` の
 `chat_manuscript` が読み、形（名前の重複なし、例が1つ以上あること）を確かめて
@@ -165,7 +166,7 @@ kinds[6]:
     aliases[1]: "テスト"
   - name: "data"
     icon: "📊"
-words[12]:
+words[20]:
   - name: "help_heading"
     text: "## 💬 コマンド"
   - name: "help_command_column"
@@ -190,4 +191,20 @@ words[12]:
     text: "🔀 `/flow A > B > C`（2つ以上を `>` でつなぐ）"
   - name: "compress_usage"
     text: "🗂 `/compress 文`"
+  - name: "test_results_not_shared"
+    text: "🧾 まだテスト結果を共有していません。[横断チャット](#chat)の「テスト結果を取り込む」で「不具合を相談」を押すと、実行中の画面だけで検索できます。"
+  - name: "test_results_query_too_long"
+    text: "🧾 検索語は160文字までです。"
+  - name: "test_results_passed"
+    text: "成功"
+  - name: "test_results_failed"
+    text: "失敗"
+  - name: "test_results_skipped"
+    text: "スキップ"
+  - name: "test_results_xfailed"
+    text: "予想された失敗"
+  - name: "test_results_xpassed"
+    text: "予想外の成功"
+  - name: "test_results_error"
+    text: "エラー"
 ```
