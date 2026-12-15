@@ -1118,10 +1118,28 @@ def gathered_markdown(text, notes):
     return GATHER.sub(fill, text)
 
 
+def _app_fences(text, tool=r"\S*"):
+    """🧰 The ``app: <id>`` fences a manuscript places, outside longer fences that only show how one is written: below its
+    ``app:`` line a fence may carry the app's own TOON (its words, say), so what the app says is written in the manuscript too."""
+    shown = re.sub(r"^(`{4,})[^\n]*\n.*?^\1[ \t]*$", lambda m: re.sub(r"[^\n]", " ", m[0]), text, flags=re.M | re.S)
+    return list(re.finditer(rf"^```toon\napp: ?({tool})\n((?:(?!```).*\n)*?)```[ \t]*$\n?", shown, re.M))
+
+
 def app_named(text):
-    """🧰 The tools a manuscript places (its ``app: <id>`` fences), outside longer fences that only show how one is written."""
-    shown = re.sub(r"^(`{4,})[^\n]*\n.*?^\1[ \t]*$", "", text, flags=re.M | re.S)
-    return re.findall(r"^```toon\napp: ?(\S*)\n```[ \t]*$", shown, re.M)
+    """🧰 The tools a manuscript places (its ``app: <id>`` fences)."""
+    return [fence[1] for fence in _app_fences(text)]
+
+
+def app_data(text, tool):
+    """🧰 What an app's fence carries below its ``app: <id>`` line, read as TOON (empty when it carries nothing)."""
+    fences = _app_fences(text, re.escape(tool))
+    if len(fences) != 1:
+        raise ValueError(f"🧰 a manuscript holds one app: {tool} fence")
+    body = fences[0][2]
+    data = _toon_codec().loads(body, strict=True) if body.strip() else {}
+    if not isinstance(data, dict):
+        raise ValueError(f"🧰 app: {tool} carries TOON keys")
+    return data
 
 
 HELP_HEADING = re.compile(r"^## (❓|💡) ([^\r\n]+)")
@@ -1178,9 +1196,11 @@ def around_app(ui, page, source, tool):
     from pswlib import render_market as market
 
     text, helps = help_parts(ui, (ROOT / source).read_text(encoding="utf-8"), tool)
-    parts = re.split(rf"^```toon\napp: ?{re.escape(tool)}\n```[ \t]*\n?", text.partition("\n")[2], flags=re.M)
-    if len(parts) != 2:
+    body = text.partition("\n")[2]
+    fences = _app_fences(body, re.escape(tool))
+    if len(fences) != 1:
         raise ValueError(f"🧰 {source} holds one app: {tool} fence")
+    parts = (body[:fences[0].start()], body[fences[0].end():])
     notes = [(label, path, (ROOT / path).read_text(encoding="utf-8")) for path, label in preset_entries()]
     for where, part in zip(("top", "bottom"), parts):
         if part.strip():
