@@ -313,9 +313,15 @@ jobs:
         if: matrix.lane == 'front' && needs.static.outputs.studio == 'true'
         run: python -m pytest tests/studio_routes_browser.py -q
       # 🧬 Catalog, search and topics, display modes, colour themes, AI highlights, brand.
-      - name: Check the front page in Chromium
-        if: matrix.lane == 'front' && needs.static.outputs.front == 'true'
-        run: python -m pytest tests/test_front_page.py tests/test_maps.py -q
+      # 🧵 The front page and the maps are two test modules, each with its own staged site, port and Chromium
+      # (module-scoped fixtures) and its own folders under test-results/, so they run side by side instead of in one queue.
+      - parallel:
+          - name: Check the front page in Chromium
+            if: matrix.lane == 'front' && needs.static.outputs.front == 'true'
+            run: python -m pytest -p no:cacheprovider tests/test_front_page.py -q --durations=10
+          - name: Check the maps in Chromium
+            if: matrix.lane == 'front' && needs.static.outputs.front == 'true'
+            run: python -m pytest -p no:cacheprovider tests/test_maps.py -q --durations=10
       - name: Checkout verified NagoyAction pytest partitioner
         if: needs.static.outputs.world == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
