@@ -72,6 +72,22 @@ jobs:
         if: github.event_name != 'pull_request'
         run: uv run --locked --only-group pages python scripts/project_pages.py --copy-source _site
 
+      # Node and Python Playwright share the action's browser path.
+      # Their own installers still check the revision and PR-only engines.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "26.15.0"
+
+      - name: Install npm dependencies
+        run: npm ci --ignore-scripts
+
+      - name: Prepare shared Chromium for captures and browser checks
+        uses: myon-bioinformatics/myon-bioinformatics/.github/actions/setup-chromium@main
+        with:
+          cli: node node_modules/playwright/cli.js
+          profile: full
+          cache: "true"
+
       # 🎥 A two-frame GIF of every repository's Pages for its card (media/pages/, not kept in git); a Pages that fails is
       # listed as ⏸ in the summary, and a failed step only leaves the cards without samples.
       - name: Record a moving sample of every repository's Pages (best effort)
@@ -79,10 +95,6 @@ jobs:
         continue-on-error: true
         timeout-minutes: 10
         run: python3 -S -m scripts.ci_checks pages-record-samples
-
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: "26.15.0"
 
       - name: Checkout current Ironmate Office inputs
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -186,15 +198,6 @@ jobs:
 
       - name: Build Composition Studio and deliver molecule and flow modules
         run: python3 -S .test-deps/operations/NagoyAction/nagoyaction.py run pipelines/pages-browser-modules.toml --from tone
-
-      - name: Install npm dependencies
-        run: npm ci --ignore-scripts
-
-      - name: Install Chromium for the Node browser checks
-        uses: myon-bioinformatics/myon-bioinformatics/.github/actions/setup-chromium@main
-        with:
-          cli: node node_modules/playwright/cli.js
-          cache: "true"
 
       - name: Serve built site and wait until ready
         run: python3 -S -m scripts.ci_checks pages-serve --site _site --port 8000
