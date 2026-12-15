@@ -96,10 +96,10 @@ def chat_manuscript(text: str) -> tuple[dict, tuple, dict, dict, dict, dict]:
     (docs/chat.md): one ```toon block with ``commands`` (name, icon, args, does, examples per
     command), ``typos``, ``tools`` (name, does and its arguments' name, type, does, need per
     tool), ``kinds`` (name, icon and optional aliases per kind) and ``words`` (name and text per
-    fixed /help and /here wording); a name or alias written twice, a command without an example,
-    or a missing word is refused here. A tool becomes (description, properties, required) for the
-    page's MCP server; the kinds' names are the six kinds_of can return and the words' names are
-    the six the replies use, kept in code."""
+    fixed wording); a name or alias written twice, a command without an example, or a missing word
+    is refused here. A tool becomes (description, properties, required) for the page's MCP server;
+    the kinds' names are the six kinds_of can return and the words' names are the twelve the
+    replies use, kept in code."""
     blocks = re.findall(r"^```toon\n(.*?)^```[ \t]*$", text, re.M | re.S)
     if len(blocks) != 1:
         raise ValueError(f"💬 a chat manuscript has one ```toon block, not {len(blocks)}")
@@ -179,8 +179,9 @@ def chat_manuscript(text: str) -> tuple[dict, tuple, dict, dict, dict, dict]:
             raise ValueError(f"💬 the word {row['name']} is written twice")
         words[row['name']] = row['text']
     if set(words) != {'help_heading', 'help_command_column', 'help_does_column', 'help_footnote',
-                      'here_unknown', 'here_ask_hint'}:
-        raise ValueError('💬 the words are the /help and /here wordings the replies use')
+                      'here_unknown', 'here_ask_hint', 'md_headings', 'md_links', 'md_code',
+                      'table_usage', 'flow_usage', 'compress_usage'}:
+        raise ValueError('💬 the words are the fixed wordings the replies use')
     return commands, tuple(typos), tools, kinds, aliases, words
 
 
@@ -311,8 +312,9 @@ def here_reply() -> str:
 
 
 def md_reply(text: str) -> str:
-    counts = [('🧭 見出し', len(md.extract_sections(text))), ('🔗 リンク', len(md.extract_links(text))),
-              ('💻 コード', len(md.extract_code_blocks(text)))]
+    counts = [(WORDS['md_headings'], len(md.extract_sections(text))),
+              (WORDS['md_links'], len(md.extract_links(text))),
+              (WORDS['md_code'], len(md.extract_code_blocks(text)))]
     return text.strip() + '\n\n---\n\n' + ' · '.join(f'{k} {v}' for k, v in counts)
 
 
@@ -320,7 +322,7 @@ def table_reply(text: str) -> str:
     csv_text = text.replace(';', '\n').strip()
     rows = [line.split(',') for line in csv_text.splitlines() if line.strip()]
     if len(rows) < 2:
-        return '📊 `/table 見出し1,見出し2` の次の行（または `;` の後）に値を'
+        return WORDS['table_usage']
     return md.csv_to_markdown_table(csv_text, align=True).strip() + '\n\n' + _code(
         aa.render_table(rows[1:], headers=rows[0], style='rounded'))
 
@@ -340,7 +342,7 @@ def box_reply(text: str) -> str:
 def flow_reply(text: str) -> str:
     parts = [part.strip() for part in re.split(r'\s*(?:>|→|->)\s*', text) if part.strip()]
     if len(parts) < 2:
-        return '🔀 `/flow A > B > C`（2つ以上を `>` でつなぐ）'
+        return WORDS['flow_usage']
     sources = [s.strip() for s in parts[0].split(',') if s.strip()]
     spec = {'title': text.strip()[:120], 'sources_label': '📥', 'sources': [{'title': s} for s in sources[:8]],
             'steps': [{'title': s} for s in parts[1:9]]}
@@ -368,7 +370,7 @@ def _talkcompress(fetch, base: str):
 def compress_reply(text: str, fetch=None, base: str | None = None, commit: str | None = None) -> str:
     text = text.strip()
     if not text:
-        return '🗂 `/compress 文`'
+        return WORDS['compress_usage']
     out = []
     try:
         short = _talkcompress(fetch or _STATE['fetch'] or _fetch, _STATE['base'] if base is None else base).compress(text)

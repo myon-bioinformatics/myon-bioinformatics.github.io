@@ -2666,7 +2666,8 @@ def test_chat_commands_come_from_their_manuscript():
                    text.replace('name: "onto"\n    does: "オントロジーの台帳で', 'name: "find"\n    does: "オントロジーの台帳で', 1),
                    text.replace('name: "lock"', 'name: "onto"', 1),
                    text.replace('"ndjson"', '"onto"', 1),
-                   text.replace('name: "here_unknown"', 'name: "help_heading"', 1)):
+                   text.replace('name: "here_unknown"', 'name: "help_heading"', 1),
+                   text.replace('name: "flow_usage"', 'name: "flow"', 1)):
         with pytest.raises(ValueError):
             CHAT.chat_manuscript(broken)
 
@@ -4751,7 +4752,7 @@ def test_pocket_renewal_keeps_every_field_conserved_and_distinct():
     and each case of a circuit tells a different story (its peak or its end differs), so no case is a copy of another."""
     rich = _front()._rich_markdown()
     own = rich.ffss_blocks((ROOT / 'docs/simulation.md').read_text(encoding='utf-8'))
-    assert [block['node_labels'][block['observe']] for block in own] == ['血液', '娘核', '寒い部屋', '大気']
+    assert [block['node_labels'][block['observe']] for block in own] == ['血液', '核種B', '寒い部屋', '大気']
     for block in own:
         run = rich._ffss_engine().simulate_cases(block)
         assert all(case['conservation_error_q'] == 0 for case in run['cases'])
