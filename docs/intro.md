@@ -2,6 +2,21 @@
 
 I started in bioinformatics and moved into security and backend development. I build practical command-line and browser tools, mostly in standard-library Python. I focus on reusing tools across projects and verifying that they work together.
 
+## 🗺️ Page
+
+The front page in reading order (`layout`): the built-in sections (`intro`, `profile`, `projects`, `ai-highlights`, `tools`, each once) and up to eight Markdown documents (a row with `source`, a reviewed `docs/*.md`), each with its heading (`title`, and `title_ja` when the Japanese differs) and an optional line under it (`note`, `note_ja`). The intro's heading is its own first line. A table's number columns in a document are drawn as 📊 bars. `view` is the first display mode of Profile and Projects (`modern`, `xml-like`, `json`, `markdown`, `github-like`); 🎛️ switches it.
+
+```toon
+view: modern
+layout[6]{id,title,title_ja,note,note_ja,source}:
+  intro,"","","","",""
+  profile,🧑‍💻 Profile,🧑‍💻 プロフィール,"","",""
+  projects,🚀 Projects,🚀 プロジェクト,"Each card is a public repository: the title opens GitHub, 🌐 Pages opens the live site when there is one, and 📄 opens a recorded example on this portfolio.",カードは公開リポジトリです。タイトルでGitHub、🌐 Pagesで公開サイト、📄でこのポートフォリオに記録した見本を開けます。,""
+  ai-highlights,🤖 AI & Tech Highlights,🤖 AI・技術の注目例,"","",""
+  tools,🧰 Tools,🧰 ツール,"Browser tools. 🧩 shows their source repositories; find guides, checks and GIFs under 🌐 Pages in Projects.",ブラウザで使う道具。🧩 は作りに使ったリポジトリ（それぞれの使い方・検証・GIF は 🚀 プロジェクトの 🌐 Pages）。,""
+  weekly,🗓️ 週次ノート,"",前の週にマージした PR を、毎週月曜に Markdown（docs/weekly-view.md）へ書き出しています。表の数値の列は 📊 棒になります。,"",docs/weekly-view.md
+```
+
 ## 🧑‍💻 Profile
 
 Headline, about, links, skills, career and current focus for the Profile section. `profile.json` is written from this table (`scripts/project_pages.py --refresh-lock`); the parent repository's `sync_readme.py` reads that file, so its URL and shape stay as they are. Skill levels follow [docs/skills.md](skills.md).
@@ -149,14 +164,15 @@ projects[21]:
 
 ## 🧰 Tools
 
-The 🧰 Tools cards, in shelf order: `title` (an emoji, then its one name), `text` and `text_en` (70 characters at most). A row with `in` is a tool held by that card (its own #panel, switched by the shared tabs). `words` are each name in 🌐's other languages. A tool in `pages` is only its Markdown＋TOON manuscript (`source`: its `# ` title, prose and figures; `gather:` fills in a kind of figure the notes hold), built from the repositories in `from`, so making or remaking it touches no Python. What builds any other tool (`make`, `build`, its sources and saves) stays in `scripts/front_page.py` (`WIRING`), read by `id`; 🪐 adds its places' emoji and names from the world.
+The 🧰 Tools cards, in shelf order: `title` (an emoji, then its one name), `text` and `text_en` (70 characters at most). A row with `in` is a tool held by that card (its own #panel, switched by the shared tabs). `words` are each name in 🌐's other languages. Every tool is a page in `pages`: its Markdown＋TOON manuscript (`source`: the card's `# ` title, then prose and figures; `gather:` fills in what the notes hold) and the repositories in `from`. A tool that is a working app also has a row in `scripts/front_page.py` (`WIRING`: `make` or `build`, saves, links), and its manuscript says where the app sits with one `app: <id>` fence, its words around it; any other page is the manuscript alone, so making or remaking it touches no Python. 🪐 adds its places' emoji and names from the world. 📗 書き方の手引き (`docs/tools-rich-markdown.md`) shows how to write each part.
 
 ```toon
-tools[13]{id,in,title,text,text_en}:
+tools[14]{id,in,title,text,text_en}:
   documents,"",📝 文書生成工房,"",""
   rich-markdown,documents,📝 リッチMarkdown,文章・表・図・数式を Markdown で打って表示。💾 Word・PowerPoint・Excel、📂 Word も開く。,"Write prose, tables, diagrams, and math in Markdown; export to Word, PowerPoint, and Excel, or open Word files."
   html-import,documents,📄 HTML文書取込,HTML を貼るかファイルを選び、本文・見出し・リンクを端末の中で抽出。,"Paste HTML or pick a file to extract body text, headings, and links locally in your browser."
   format-lab,documents,🗃️ 形式変換・検証,ファイルや貼った原文を静的検査し、Base64 の復元差分と検証記録を確認。CaChereCyCle の資産は SHA-256 も照合。,"Inspect files or pasted text statically, check Base64 round-trips and verification logs, and verify CaChereCyCle SHA-256."
+  handbook,documents,📗 書き方の手引き,原稿の書き方と出来上がりを並べた手引き。どのページをどの原稿で直すかも一覧に。,Sources beside results and which manuscript makes each page.
   maps,"",📍 地図URL・座標ピン留め,実在の緯度・経度から Apple Maps と Google Maps の URL を作り、地点をピン留め・共有。,"Build Apple Maps and Google Maps URLs from real coordinates, then pin and share locations."
   worlds,"",🪐 仮想・拡張エリア,緯度・経度ではなく、歩いて回る空間。,Walkable virtual spaces beyond coordinates.
   slide-studio,"",📽️ 画像・スライド工房,画像とスライドを1画面で編集。ヒートマップのシーン JSON を取り込み、PNG・SVG・PPTX に出力。,"Edit images and slides in one view; import heatmap scene JSON and export to PNG, SVG, or PPTX."
@@ -166,11 +182,12 @@ tools[13]{id,in,title,text,text_en}:
   simulation,"",🪄 4次元ポケットシミュレーション,槽と弁の同じ回路で、薬・原子核・熱・地球の炭素・体・電気を計算して並べる。ノートに回路を足すと図が増える。,"One tank-and-valve circuit computes drugs, nuclei, heat, ocean carbon, body and circuits; notes add charts."
   listen,"",🎵 音楽スタジオ,歌詞・コード進行・曲順を組んで作曲。4 種の試験音を無加工・LPF・HPF・BPF で聴き比べる。,"Compose with lyrics, chord progressions, and song order; compare 4 test tones raw or with LPF, HPF, and BPF."
   molecule,"",⚛️ 分子ビューア,PDB・mmCIF・SDF・XYZ か PDB ID の原子を 3Dmol で回し、📏 SSIS が距離を数え図に。ファイルは端末の中だけ。,Rotate PDB/mmCIF/SDF/XYZ structures in 3Dmol and measure atomic contacts with SSIS locally in your browser.
-words[15]{tool,ja,en,fr,es,pt,ar,zh,ru,id,de,sw}:
+words[16]{tool,ja,en,fr,es,pt,ar,zh,ru,id,de,sw}:
   documents,文書生成工房,Document tools,Outils de documents,Herramientas de documentos,Ferramentas de documentos,أدوات المستندات,文档工具,Инструменты для документов,Alat dokumen,Dokumentwerkzeuge,Zana za hati
   rich-markdown,リッチMarkdown,Rich Markdown,Markdown enrichi,Markdown enriquecido,Markdown enriquecido,ماركداون غني,富 Markdown,Расширенный Markdown,Markdown kaya,Rich Markdown,Markdown tajiri
   html-import,HTML文書取込,HTML import,Import HTML,Importar HTML,Importar HTML,استيراد HTML,HTML 导入,Импорт HTML,Impor HTML,HTML-Import,Kuingiza HTML
   format-lab,形式変換・検証,Format conversion & checks,Conversion et vérification de formats,Conversión y verificación de formatos,Conversão e verificação de formatos,تحويل الصيغ والتحقق منها,格式转换与校验,Преобразование и проверка форматов,Konversi dan pemeriksaan format,Formatumwandlung und Prüfung,Ubadilishaji na ukaguzi wa miundo
+  handbook,書き方の手引き,Writing guide,Guide de rédaction,Guía de redacción,Guia de escrita,دليل الكتابة,写作指南,Руководство по написанию,Panduan menulis,Schreibleitfaden,Mwongozo wa kuandika
   maps,地図URL・座標ピン留め,Map URLs & coordinate pins,URL de carte et épingles de coordonnées,URL de mapa y chinchetas de coordenadas,URL de mapa e alfinetes de coordenadas,روابط الخرائط ودبابيس الإحداثيات,地图 URL 与坐标图钉,URL карт и метки координат,URL peta dan penanda koordinat,Karten-URLs und Koordinaten-Pins,URL za ramani na pini za kuratibu
   worlds,仮想・拡張エリア,Virtual & extended areas,Espaces virtuels et étendus,Áreas virtuales y extendidas,Áreas virtuais e estendidas,مناطق افتراضية وموسّعة,虚拟与扩展区域,Виртуальные и расширенные области,Area virtual dan perluasan,Virtuelle und erweiterte Bereiche,Maeneo pepe na yaliyopanuliwa
   slide-studio,画像・スライド工房,Image & slide studio,Atelier image et diapositive,Taller de imágenes y diapositivas,Estúdio de imagens e slides,استوديو الصور والشرائح,图像和幻灯片工坊,Студия изображений и слайдов,Studio gambar dan slide,Bild- und Folienstudio,Studio ya picha na slaidi
@@ -182,6 +199,18 @@ words[15]{tool,ja,en,fr,es,pt,ar,zh,ru,id,de,sw}:
   simulation,4次元ポケットシミュレーション,4D Pocket Simulation,Simulation de poche 4D,Simulación de bolsillo 4D,Simulação de bolso 4D,محاكاة الجيب رباعية الأبعاد,四次元口袋模拟,Карманная симуляция 4D,Simulasi Saku 4D,4D-Taschensimulation,Uigaji wa Mfukoni wa 4D
   listen,音楽スタジオ,Music studio,Studio de musique,Estudio de música,Estúdio de música,استوديو الموسيقى,音乐工作室,Музыкальная студия,Studio musik,Musikstudio,Studio ya muziki
   molecule,分子ビューア,Molecule viewer,Visionneuse de molécules,Visor de moléculas,Visualizador de moléculas,عارض الجزيئات,分子查看器,Просмотр молекул,Penampil molekul,Molekülbetrachter,Kitazamaji cha molekuli
-pages[1]{tool,source,from}:
+pages[13]{tool,source,from}:
+  rich-markdown,docs/tool-rich-markdown.md,markdown ascii_artist DRAgoWing Ironmate PySaiyanWeBoo
+  html-import,docs/tool-html-import.md,PySaiyanWeBoo
+  format-lab,docs/tool-format-lab.md,myon-bioinformatics PySaiyanWeBoo
+  handbook,docs/tools-rich-markdown.md,markdown ascii_artist DRAgoWing PySaiyanWeBoo
+  maps,docs/tool-maps.md,PySaiyanWeBoo
+  worlds,docs/tool-worlds.md,PySaiyanWeBoo OnTautoLogy
+  slide-studio,docs/tool-slide-studio.md,PySaiyanWeBoo Ironmate
+  heatmap,docs/tool-heatmap.md,DRAgoWing Ironmate
+  chat,docs/tool-chat.md,markdown ascii_artist cli_args xprobe TalkCompress MAKIMONO Err-o-RoadRunner PySaiyanWeBoo
+  gif,docs/tool-gif.md,PySaiyanWeBoo
   simulation,docs/simulation.md,FluidFullSpeedSimulation PySaiyanWeBoo
+  listen,docs/tool-listen.md,SciSeqInfSuites DRAgoWing PySaiyanWeBoo
+  molecule,docs/tool-molecule.md,MAKIMONO SciSeqInfSuites DRAgoWing PySaiyanWeBoo
 ```

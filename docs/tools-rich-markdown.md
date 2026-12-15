@@ -1,84 +1,57 @@
-# 🧰 ポートフォリオ ツールズ（Rich Markdown 統合ガイド）
+# 📗 書き方の手引き
 
-ポートフォリオの各ツールは **「全体ナビ・集約機能は共通ヘッダー、入出力や固有操作（📂・💾・📋・パラメータ）はサイドバー、記述は Rich Markdown」** の方針で整理しています。
+このポートフォリオのページは、どれも Markdown＋TOON の原稿から作ります。直したいところの原稿を開き、文章は Markdown、表・図・カードは `toon` フェンスで書きます。この手引きも原稿から作っているので、原稿を直すと次のビルドでここも変わります。📚 で開けば、このまま書き換えて 💾 で保存できます。
 
-## UI 配置の原則（ボタン削減）
+## 🗺️ どこを直すと何が変わるか
+
+```toon
+gather:
+  manuscripts: site
+```
+
+## 🧰 道具のページを足す・作り直す
 
 ```toon
 checklist:
-  title: 共通ヘッダー vs サイドバーの責務分離
+  title: 道具のページは原稿1枚
   sections[1]:
-    - heading: UI の配置ルール
-      items[3]{label,state,note}:
-        共通ヘッダー (🏠 🚪 💬 ⚙️),done,画面切替・横断チャット・言語/設定など、全ツール共通のナビゲーションと集約機能に専念。
-        サイドバー (📂 💾 📋 📚 ✍️ ui-params),done,ツールごとに形式や対象が異なるファイル読込・保存・コピー・ドキュメント切替・原稿・パラメータを配置。
-        本文 (Rich Markdown),done,markdown_to_html + ascii-figure + dragowing-figure + mathml + pswb-blocks で宣言的に記述。
+    - heading: 足す順番
+      items[4]{label,state,note}:
+        1. カードを足す,done,docs/intro.md の 🧰 Tools の tools に1行（id・名前・説明）。words に訳語の1行。
+        2. ページを足す,done,同じ TOON の pages に1行（id・原稿のパス・作りに使ったリポジトリ）。
+        3. 原稿を書く,done,docs/*.md の1行目を「# 」とカードの名前にし、あとは文章と toon フェンス。
+        4. 動く道具なら,todo,道具を置きたい場所に app: <id> のフェンスを1つ。その上と下の文章が道具の上と下に出る。
 ```
 
-## ツール構成マップ（DRAgoWing）
+動く道具の原稿は、こう書きます（📍 地図の例）。
+
+````markdown
+# 📍 地図URL・座標ピン留め
+
+実在の緯度・経度から地図の URL を作ります。
 
 ```toon
-graph:
-  nodes[5]: header,sidebar,richmd,sims,office
-  edges[4]:
-    - [2]: header,richmd
-    - [2]: sidebar,richmd
-    - [2]: richmd,sims
-    - [2]: richmd,office
-  positions:
-    header[2]: 0,2
-    sidebar[2]: 0,0
-    richmd[2]: 2,1
-    sims[2]: 4,2
-    office[2]: 4,0
-  node_labels:
-    header: 共通ヘッダー (🏠 🚪 💬 ⚙️)
-    sidebar: サイドバー (📂 💾 📋 📚)
-    richmd: Rich Markdown
-    sims: 科学・物理・生体ノート
-    office: Word / PPTX / XLSX
-  edge_labels[4]: 共通ナビ,固有I/O・選択,図・数式,書き出し
-  directed: true
-  margin:
-    l: 72
-    r: 72
-    t: 64
-    b: 64
-  title: 共通ヘッダー・サイドバー・Rich Markdown の役割分担
+app: maps
 ```
 
-## ポートフォリオ ツール一覧
+ここに書いた文章は道具の下に出ます。
+````
 
-| ツール ID | 名称 | 共通ヘッダー利用 | サイドバー / 固有要素 |
-| --- | --- | --- | --- |
-| `#rich-markdown` | 📝 リッチMarkdown | `🏠` / `🚪` / `💬` / `⚙️` | `📂` 読込・`💾` 7形式保存・`📋` コピー・`📚` 切替・原稿 |
-| `#html-import` | 📄 HTML文書取込 | `🏠` / `🚪` / `💬` / `⚙️` | `💾` TXT / Word 保存・HTML 入力欄・抽出オプション |
-| `#format-lab` | 🗃️ 形式変換・検証 | `🏠` / `🚪` / `💬` / `⚙️` | `💾` TXT / Word 保存・変換対象・形式選択 |
-| `#maps` | 📍 地図URL・座標ピン留め | `🏠` / `🚪` / `💬` / `⚙️` | 座標・ピン一覧 |
-| `#worlds` | 🪐 仮想・拡張エリア | `🏠` / `🚪` / `💬` / `⚙️` | シーン選択・操作パッド |
-| `#slide-studio` | 📽️ 画像・スライド工房 | `🏠` / `🚪` / `💬` / `⚙️` | `📂` / `💾`・レイヤー・スライド詳細設定 |
-| `#heatmap` | 🌡️ ヒートマップ | `🏠` / `🚪` / `💬` / `⚙️` | `📂` / `💾` CSV / XLSX・行列・配色パラメータ |
-| `#chat` | 💬 横断チャット | `🏠` / `🚪` / `💬` / `⚙️` | 検索・比較・`docs/chat.md` コマンド / MCP 案内 |
-| `#gif` | 🎞 GIF工房 | `🏠` / `🚪` / `💬` / `⚙️` | `📂` / `💾` GIF 保存・フレーム順序・遅延 |
-| `#simulation` | 🪄 4次元ポケットシミュレーション | `🏠` / `🚪` / `💬` / `⚙️` | `docs/simulation.md` 原稿・回路別モデル・パラメータ |
-| `#listen` | 🎵 音楽スタジオ | `🏠` / `🚪` / `💬` / `⚙️` | 波形・譜面選択 |
-| `#molecule` | ⚛️ 分子ビューア | `🏠` / `🚪` / `💬` / `⚙️` | 構造・原子間距離条件 |
+ノートにある図を集めたページは `gather:` で作れます（🪄 は `kind: ffss` で、ノートの回路をすべて並べています）。
 
-## スミアフレーム型 Rich Markdown 戦術
+## 🧩 図・表・数式の書き方
 
-ドット絵アニメの **スミアフレーム（Smear Frame）** は、前後をつなぐコマに残像や伸縮を描き、短い動きでも方向や勢いを伝える技法です。Rich Markdown でも同じ発想で、**長い解説や大量の静止図を増やさずに「変化の方向と勢い」を伝える** ことができます。
+`toon` フェンスの最初のキーが図の種類です（`checklist:`・`graph:`・`multi-series:` など）。下は 📝 リッチMarkdown ガイドの原稿にあるフェンスを、書き方と出来上がりで並べたものです。
 
 ```toon
-checklist:
-  title: スミアフレーム発想の記述 3 原則
-  sections[1]:
-    - heading: Before → スミア（急変・軌跡）→ After
-      items[3]{label,state,note}:
-        1. キーフレームを絞る,done,開始状態（Before）と到達状態（After）を短く置き、中間の冗長な説明を省く。
-        2. 勢いを 1 枚の図に圧縮する,done,静止資料では急変の位置や軌跡を 1 枚の図に示し、前後の差を伝える。
-        3. 比較・差分は 1 ブロックで繋ぐ,done,静止文書では toon の状態比較や graph 矢印 1 枚をつなぎ役にして視線移動を速める。
+gather:
+  examples: docs/rich-markdown.md
 ```
 
-### GIF 書き出しとの使い分け
+## 📏 決まりごと
 
-このガイドの図は静止表示です。動く GIF が必要な場合は、別途 [DRAgoWing の GIF 書き出し](https://github.com/myon-bioinformatics/DRAgoWing/pull/215) を使います。残像オプションは追加のコマを作らず、移動が大きいコマで先端を強調します。GIF の容量は絵柄によって変わります。このガイドでは自動再生しません。残像を確かめるには、GIF 工房で画像を読み込み、残像をオンにして保存します。
+- 原稿の1行目は `# ` とページの名前。道具のページはカードの名前と同じにします。
+- 道具のカードの説明は70字まで。
+- 図は動かさず、1枚で変化が分かる形にします（動く GIF は DRAgoWing の書き出しで別に作ります）。
+- GIF 工房の残像オプションはコマを増やさず、移動が大きいコマで先端を強調します。確かめるときは GIF 工房で画像を読み込み、残像をオンにして保存します。GIF の容量は絵柄で変わり、この手引きでは自動再生しません。
+- 公開している JSON（`profile.json`・`projects.json`）は `docs/intro.md` から作るので、JSON は直接直しません。
