@@ -1,5 +1,5 @@
 version = 1
-revision = 3
+revision = 5
 requires-python = ">=3.12"
 
 [[package]]
@@ -218,12 +218,13 @@ wheels = [
 [[package]]
 name = "md-market"
 version = "0.0.0"
-source = { git = "https://github.com/myon-bioinformatics/markdown?branch=main#a922e75e69cc22dcc53f4d846fe9f3bf93e2594e" }
+source = { git = "https://github.com/myon-bioinformatics/markdown?branch=main#b406c874ed4033b69b6e057eaead76c6e6fbf039" }
 
 [[package]]
 name = "myon-bioinformatics-github-io-tests"
 version = "0.0.0"
 source = { virtual = "." }
+default-groups = ["test"]
 
 [package.dev-dependencies]
 browser = [

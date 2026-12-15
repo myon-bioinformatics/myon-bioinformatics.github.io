@@ -4399,6 +4399,21 @@ def test_a_manuscript_says_its_own_help_for_the_side():
         with pytest.raises(ValueError):
             rich.help_parts(ui, bad, 'x')
 
+
+def test_manuscript_help_keeps_fenced_headings_as_code():
+    import pysaiyanweboo as ui
+
+    rich = _front()._rich_markdown()
+    example = "~~~markdown\n## 💡 Example only\nplain text\n~~~\n\n"
+    manual = "## ❓ Manual\n\n```text\n## A literal heading\n```\n\n### Details\n\nafter the example\n\n"
+    prose = "# Tools\n\n" + example
+    tail = "## Notes\n\nKeep this in the manuscript.\n"
+    rest, (sheet,) = rich.help_parts(ui, prose + manual + tail, "example")
+    assert rest == prose + tail
+    assert "## A literal heading" in sheet["html"]
+    assert "after the example" in sheet["html"]
+
+
 def test_pocket_renewal_keeps_every_field_conserved_and_distinct():
     """🪄 The renewed page's own circuits (💊 drug, ☢️ decay chain, 🌡️ heat, 🌍 carbon): each one conserves its total exactly,
     and each case of a circuit tells a different story (its peak or its end differs), so no case is a copy of another."""
