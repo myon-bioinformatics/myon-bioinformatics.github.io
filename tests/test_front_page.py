@@ -2232,7 +2232,7 @@ def test_every_tool_page_holds_at_each_level_of_its_manuscript_in_each_language_
                 choose(page, COLOURS, theme)
                 page.locator('.ui-chrome [data-menu="settings"] > summary').click()
                 expect(page.locator('.ui-chrome [data-menu="settings"]')).not_to_have_attribute("open", "")
-                expect(page.locator("html")).to_have_attribute("lang", lang)
+                expect(page.locator(".ui-chrome [data-lang]")).to_have_value(lang)    # 🌐 ⚙️ moves the chrome; <html lang> stays the manuscript's own
                 expect(page.locator("body")).to_have_attribute("data-ui-theme", theme)
                 view = f"{level} {card['title']} {width}px {lang} {theme}"
                 found = []
