@@ -216,6 +216,46 @@ def _prepare_series(series, *, width, height, frames, delay_cs, smear=False):
     return parsed, x_min, x_max, y_min, y_max
 
 
+def _prepare_highlights(highlights, parsed):
+    """Validate display-only references to actual series vertices."""
+    if highlights is None:
+        return []
+    if not isinstance(highlights, (list, tuple)) or len(highlights) > 64:
+        raise ValueError("highlights must contain at most 64 records")
+    out = []
+    seen = set()
+    for mark in highlights:
+        if not isinstance(mark, dict) or set(mark) != {"series", "point", "style", "label"}:
+            raise ValueError("highlight requires series, point, style and label")
+        series, point, style, label = (mark[k] for k in ("series", "point", "style", "label"))
+        if type(series) is not int or not 0 <= series < len(parsed):
+            raise ValueError("highlight series index out of range")
+        if type(point) is not int or not 0 <= point < len(parsed[series][0]):
+            raise ValueError("highlight point index out of range")
+        if style not in ("ring", "box"):
+            raise ValueError("highlight style must be ring or box")
+        if not isinstance(label, str) or not label.strip() or len(label) > 120 or not label.isprintable():
+            raise ValueError("highlight label must be 1..120 printable characters")
+        if (series, point) in seen:
+            raise ValueError("duplicate highlight vertex")
+        seen.add((series, point))
+        out.append(dict(mark))
+    return out
+
+
+def _draw_highlight(buf, width, height, x, y, style):
+    # Shape, not series color, encodes emphasis. Never fill or erase the vertex.
+    if style == "box":
+        corners = [(x - 7, y - 7), (x + 7, y - 7), (x + 7, y + 7), (x - 7, y + 7)]
+        for a, b in zip(corners, corners[1:] + corners[:1]):
+            _draw_line(buf, width, height, *a, *b, 10)
+    else:
+        for dy in range(-8, 9):
+            for dx in range(-8, 9):
+                if 36 <= dx * dx + dy * dy <= 64 and 0 <= x + dx < width and 0 <= y + dy < height:
+                    buf[(y + dy) * width + x + dx] = 10
+
+
 def series_gif_bytes(
     series: list[dict],
     *,
@@ -224,11 +264,13 @@ def series_gif_bytes(
     frames: int = 24,
     delay_cs: int = 8,
     smear: bool = False,
+    highlights=None,
 ) -> bytes:
-    """Rasterize progressive multi-series trajectory frames into an animated GIF."""
+    """Rasterize progressive trajectories; highlight only reached source vertices."""
     parsed, x_min, x_max, y_min, y_max = _prepare_series(
         series, width=width, height=height, frames=frames, delay_cs=delay_cs, smear=smear,
     )
+    marks = _prepare_highlights(highlights, parsed)
     pad = 16
     plot_w = width - 2 * pad
     plot_h = height - 2 * pad
@@ -256,8 +298,10 @@ def series_gif_bytes(
         frac = f_idx / frames
         prev_frac = (f_idx - 1) / frames
         frame = bytearray(bg)
+        limits = []
         for points, color in projected:
             limit = max(1, int(round(frac * (len(points) - 1))))
+            limits.append(limit)
             for i in range(limit):
                 _draw_line(frame, width, height, *points[i], *points[i + 1], color)
             mx, my = points[limit]
@@ -289,6 +333,10 @@ def series_gif_bytes(
                     _draw_dot(frame, width, height, mx, my, 2, 10)
                     continue
             _draw_dot(frame, width, height, mx, my, 4, color)
+        for mark in marks:
+            i, j = mark["series"], mark["point"]
+            if j <= limits[i]:
+                _draw_highlight(frame, width, height, *projected[i][0][j], mark["style"])
         gif_frames.append(bytes(frame))
 
     return encode_gif(gif_frames, width=width, height=height, delay_cs=delay_cs, loop=0)

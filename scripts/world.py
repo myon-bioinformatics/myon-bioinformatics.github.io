@@ -227,16 +227,6 @@ def minutes_until(now: float, at: int) -> int:
     return math.ceil((at - now) % 1440)
 
 
-def board_clock(now: float, offset_minutes: int) -> dict[str, Any]:
-    """Injected Unix seconds + fixed UTC-offset minutes, independent of host TZ. ``clock`` is ``HH:MM:SS`` (the board's own clock shows
-    all of it; a zone chip and the stamp on a visitor's line keep ``HH:MM``, its first five characters)."""
-    now = _motion_number(now, "now (Unix seconds)", 0, 253402214400)
-    offset_minutes = _bounded_int(offset_minutes, "offset_minutes", -840, 840)
-    seconds = (now + offset_minutes * 60) % 86400
-    whole = math.floor(seconds)
-    return {"clock": f"{whole // 3600:02d}:{whole // 60 % 60:02d}:{whole % 60:02d}", "minutes": seconds / 60}
-
-
 def board_seconds(chars: int, chars_per_second: float = 8.0) -> float:
     """Seconds for one lap of the scrolling board: constant speed, never quicker than 8 s."""
     return max(8.0, math.floor(chars / chars_per_second * 10 + 0.5) / 10)

@@ -498,8 +498,8 @@ import assert from 'node:assert/strict';
 assert.deepEqual(data.map(([n,o])=>boardClock(n,o).clock),data.map(c=>c[2]));
 console.log('ok');
 """
-    cases = [[0, 0, "00:00:00"], [86399, 540, "08:59:59"], [1800000000.7, -210, W.board_clock(1800000000.7, -210)["clock"]], [59, 0, "00:00:59"]]
-    assert [W.board_clock(n, o)["clock"] for n, o, _ in cases] == [c[2] for c in cases]
+    cases = [[0, 0, "00:00:00"], [86399, 540, "08:59:59"], [1800000000.7, -210, ui.board_clock(1800000000.7, -210)["clock"]], [59, 0, "00:00:59"]]
+    assert [ui.board_clock(n, o)["clock"] for n, o, _ in cases] == [c[2] for c in cases]
     script = f"{W.SHELL_JS}\nconst data={json.dumps(cases)};\n{harness}"
     assert node_js(script).stdout.strip() == "ok"
 
@@ -792,7 +792,7 @@ def test_nonfinite_or_non_numeric_inputs(bad):
     for call in (lambda: W.world_walk([bad, 0], [1, 2]),
                  lambda: W.world_walk([0, 0], [1, 2], speed=bad),
                  lambda: W.world_motion_sample(W.world_walk([0, 0], [1, 2]), bad),
-                 lambda: W.board_clock(bad, 0),
+                 lambda: ui.board_clock(bad, 0),
                  lambda: W.travel_seconds(0, 0, 10, 10, bad)):
         with pytest.raises(ValueError):
             call()
@@ -811,7 +811,7 @@ def test_daily_countdown_seconds_ceil_exact_target_and_tomorrow(now, at, expecte
 
 @pytest.mark.parametrize('now,offset,clock,minutes', [(0,0,'00:00:00',0), (0,-60,'23:00:00',1380), (86399,540,'08:59:59',539+59/60)])
 def test_clock_explicit_seconds_offset_and_day_rollover(now, offset, clock, minutes):
-    result = W.board_clock(now, offset)
+    result = ui.board_clock(now, offset)
     assert result['clock'] == clock
     assert result['minutes'] == pytest.approx(minutes)
 
@@ -840,7 +840,7 @@ def test_node26_projection_matches_python_oracle():
     for actual, (s, t) in zip(result['samples'], cases):
         assert actual == pytest.approx(W.world_motion_sample(s, t), abs=1e-10)
     for actual, (n,o) in zip(result['boards'], boards):
-        expected = W.board_clock(n,o)
+        expected = ui.board_clock(n,o)
         assert actual['clock'] == expected['clock']
         assert actual['minutes'] == pytest.approx(expected['minutes'])
     assert result['countdowns'] == [W.minutes_until(n,a) for n,a in countdowns]
@@ -1741,9 +1741,14 @@ class WorldPageTests(unittest.TestCase):
         # What a visitor writes stays in the page: no cookies, beacons or sockets, no place names. The one thing kept is a small cache of the
         # chosen language, name-layer preference, starred places and collected item IDs in this browser (localStorage, key "ui-world:<id>"; the emoji and board messages are never written).
         # The one network call is the shared section's refresh button (opt in with shared_issue): an anonymous GET without credentials, cache or referrer.
+        # The board may read the browser zone for its clock display. Allow only the shared
+        # observation expression. The persistence and network checks below cover the full script.
+        clock_zone = "Intl.DateTimeFormat().resolvedOptions().timeZone"
+        self.assertEqual(W.WORLD_JS.count(clock_zone), 1)
+        remaining = W.WORLD_JS.replace(clock_zone, "", 1)
         for word in ("sessionStorage", "indexedDB", "cookie", "XMLHttpRequest", "sendBeacon", "WebSocket",
                      "caches", "Intl", "timeZone", "geolocation", "pushState", "postMessage", "Worker"):
-            self.assertTrue(word not in W.WORLD_JS, word)                                # (replaceState only edits the #spot fragment)
+            self.assertNotIn(word, remaining, word)  # replaceState only edits the #spot fragment
         # The one thing asked of the browser is a camera stream, shown on a <video> and nothing else: a chosen photo is an object URL on an <img>.
         # Neither is drawn to a canvas, read back, recorded, stored or sent.
         self.assertEqual(re.findall(r"navigator\.(\w+)", W.WORLD_JS), ["mediaDevices"])
