@@ -182,6 +182,7 @@ def weekly_note(pulls, monday, repository, limit=20):
         for name in pull["labels"] or ["（なし）"]:
             labels[name] = labels.get(name, 0) + 1
     cell = lambda text: " ".join(str(text).split()).replace("|", "\\|")
+    link_text = lambda text: re.sub(r"([\\\[\]])", r"\\\1", " ".join(str(text).split()))
     lines = [f"# 🗓️ {monday:%Y-%m-%d}（月）〜 {monday + timedelta(days=6):%m-%d}（日）", "",
              f"この週にマージした PR は {len(pulls)} 本です。", "", "## 📊 日ごと", "", "| 日付（JST） | PR |", "|---|---:|",
              *(f"| {day(at)} | {count} |" for at, count in enumerate(per_day))]
@@ -189,8 +190,8 @@ def weekly_note(pulls, monday, repository, limit=20):
         newest = sorted(pulls, key=merged, reverse=True)
         lines += ["", "## 🏷️ ラベルごと", "", "| ラベル | PR |", "|---|---:|",
                   *(f"| {cell(name)} | {count} |" for name, count in sorted(labels.items(), key=lambda item: (-item[1], item[0]))),
-                  "", "## 🧾 マージした PR", "",       # "](" is opened up so a title cannot write a link of its own
-                  *(f"- [#{pull['number']}]({pull['url']}) {' '.join(pull['title'].split()).replace('](', '] (')}" for pull in newest[:limit])]
+                  "", "## 🧾 マージした PR", "",       # the title is the link's text (🚪 reads it), its brackets escaped so it cannot write a link
+                  *(f"- [#{pull['number']} {link_text(pull['title'])}]({pull['url']})" for pull in newest[:limit])]
         if len(newest) > limit:
             search = github_links(repository)["repository"] + "/pulls?q=" + urllib.parse.quote(_merged_query(repository, monday).split(" ", 1)[1], safe="")
             lines += ["", f"ほか {len(newest) - limit} 本は [GitHub の一覧]({search}) にあります。"]

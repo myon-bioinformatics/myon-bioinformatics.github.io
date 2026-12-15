@@ -676,7 +676,7 @@ def test_the_weekly_note_is_last_weeks_merged_pull_requests_as_markdown(monkeypa
     assert note.startswith("# 🗓️ 2026-11-16（月）〜 11-22（日）\n\nこの週にマージした PR は 3 本です。\n")
     assert "| 11-16（月） | 1 |\n| 11-17（火） | 0 |\n| 11-18（水） | 1 |" in note and "| 11-22（日） | 1 |\n" in note      # days are Japan's
     assert "| bug | 2 |\n| a\\|b | 1 |\n| （なし） | 1 |\n" in note
-    assert "- [#7](https://github.com/o/r/pull/7) late on | Sunday [x] (javascript:alert(1))\n- [#6](https://github.com/o/r/pull/6) midweek\n\nほか 1 本は [GitHub の一覧](https://github.com/o/r/pulls?q=is%3Apr%20is%3Amerged%20merged%3A2026-11-16T00%3A00%3A00%2B09%3A00..2026-11-22T23%3A59%3A59%2B09%3A00)" in note
+    assert "- [#7 late on | Sunday \\[x\\](javascript:alert(1))](https://github.com/o/r/pull/7)\n- [#6 midweek](https://github.com/o/r/pull/6)\n\nほか 1 本は [GitHub の一覧](https://github.com/o/r/pulls?q=is%3Apr%20is%3Amerged%20merged%3A2026-11-16T00%3A00%3A00%2B09%3A00..2026-11-22T23%3A59%3A59%2B09%3A00)" in note
     empty = api.weekly_note([], date(2026, 11, 16), "o/r")
     assert "PR は 0 本です。" in empty and "## 🏷️" not in empty and empty.count("| 0 |") == 7
     committed = (ROOT / "docs/weekly-view.md").read_text(encoding="utf-8")                                 # written by the generator, not by hand

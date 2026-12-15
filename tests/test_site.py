@@ -918,7 +918,7 @@ def test_a_tools_card_shows_its_moving_sample_and_the_picture_opens_the_tool(tmp
         ('Quiz School', 'Quiz School'), ('せやかて大阪', 'Seyakate Osaka'), ('世界の尾張', 'World of Owari')))   # proper names: the world's label_en
     said, written = PAGES.tools_words(), re.compile(r'[\u3040-\u30ff\u4e00-\u9fff]')                       # 🚪 no row or heading is left in Japanese
     assert not {name for door in PAGES.front_doors() for name in (*(h.partition(' ')[2] for h in door.get('path', [])), door['label'])
-                if written.search(name) and name not in said}
+                if written.search(name) and name not in said and not re.match(r'#\d+ ', name)}    # a merged PR: its title as GitHub has it
     world_said = said.keys() | {row[0] for row in names}                                                    # 🛗 nor an area or a floor of the lift
     lift_names = {re.sub(r'^\W+ ', '', label) for place in front._tree for label in (place['label'], *(floor['label'] for floor in place['floors']))}
     assert not {name for name in lift_names if written.search(name) and name not in world_said}
@@ -936,7 +936,7 @@ def test_a_tools_card_shows_its_moving_sample_and_the_picture_opens_the_tool(tmp
     for card in front.PORTAL:                                                   # 🔗 開く → its own #panel first, then each tool it holds, by name
         own = [("開く →", f"./tools/#{card['id']}")] if "make" in card or "build" in card else []
         held = card.get('with', ())
-        entry = [('開く →', f"./tools/#{held[0]['id']}")] if held else []
+        entry = [(f"{tool['title']} →", f"./tools/#{tool['id']}") for tool in held]      # a held tool, by its own title (🚪 names it so)
         assert card['links'][:len(own or entry)] == (own or entry) and (own or entry), card['id']
     tools = front.portal_tools()                                                # 🧰 every tool once, whoever shows it; no card is a tool twice
     assert len({tool["id"] for tool in tools}) == len(tools) == 11 and len(front.PORTAL) == 10
@@ -947,8 +947,8 @@ def test_a_tools_card_shows_its_moving_sample_and_the_picture_opens_the_tool(tmp
     assert rows["better-than-word"]["label"] == "📝 Better than Word" and not {"html-import", "format-lab", "documents", "test-report"} & rows.keys()
     assert "テスト結果" in rows["chat"]["text"]
     workshop = front.portal_card_html(holders[0])
-    assert "文書生成工房" in workshop and "出どころ:" not in workshop and workshop.count("<a href=") == 1
-    assert 'href="./tools/#better-than-word"' in workshop and "#html-import" not in workshop and "#format-lab" not in workshop
+    assert "文書生成工房" in workshop and "出どころ:" not in workshop and workshop.count("<a href=") == 2
+    assert '<a href="./tools/#better-than-word">📝 Better than Word →</a><a href="./tools/#handbook">📗 書き方の手引き →</a>' in workshop and "#html-import" not in workshop and "#format-lab" not in workshop
     titles = [card["title"] for card in front.PORTAL]                          # 🏷️ one name each: an emoji, then its words
     assert len(set(titles)) == len(titles) and all(re.fullmatch(r"\S+ \S.*", title) and not title[0].isalnum() for title in titles)
     everything = front.portal_cards(frozenset(f"tools/{key}" for key in ids))
@@ -1269,7 +1269,7 @@ def test_the_screen_carries_the_site_chrome_once_and_every_door_is_a_panel():
         assert {href for href, _ in rows} <= set(front) and not any(mark for _, mark, _ in doors), name   # 🧰 each #panel is a door; the screen marks the open one
         foot = page[page.index('<div class="ui-door-foot">'):page.index(module[1])]                  # 🧭 named by the headings above its link
         assert '<optgroup label="🧰 Tools">' in foot and f'<option value="{prefix}tools/#tokyo">🪐 仮想・拡張エリア › 🗼 パラレル東京</option>' in foot, name
-        assert '<optgroup label="🚀 Projects">' in foot and '<option value="https://myon-bioinformatics.github.io/Aoi/">Aoi › 🌐 Pages</option>' in foot, name
+        assert '<optgroup label="🚀 Projects">' in foot and '<option value="https://myon-bioinformatics.github.io/Aoi/">🌐 Aoi Pages</option>' in foot, name   # a repeated link: named by its heading
         assert {urlparse(href).fragment for href, _ in rows if href.startswith('../tools/#')} <= {*re.findall(r'<section id="([^"]+)"[^>]*\bdata-ui-view', full),
                                                                                                 *' '.join(re.findall(r'\bdata-routes="([^"]*)"', full)).split(), *PageParser.of(full).ids}, name
         assert len({place['label'].split(' ')[0] for place in PAGES.tools_places(prefix)}) == len(rows), name   # one emoji, one panel (a project's links share theirs)
