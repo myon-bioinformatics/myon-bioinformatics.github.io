@@ -39,8 +39,8 @@ def _page(monkeypatch, tmp_path, source):
 
 
 def test_no_catalogue_document_draws_an_alert_or_a_footnote_so_none_gets_the_css():
-    for path, _ in RICH.preset_entries():
-        shown = _drawn((ROOT / path).read_text(encoding="utf-8"))
+    for path, text in RICH.preset_documents().items():              # 🧲 the handbook as shown: its examples gathered
+        shown = _drawn(text)
         assert RICH.ALERT_MARK not in shown and RICH.FOOTNOTE_MARK not in shown, path
         assert RICH.notation_css(shown, md) == "", path
 

@@ -415,8 +415,9 @@ def test_rich_markdown_presets_keep_blocks_and_styles_in_the_safe_preview(page, 
     config = json.loads(page.locator("#rich-markdown-config").text_content())
     fragments = config["preset_fragments"] | {
         rich.SOURCE: page.locator("#rich-markdown-document").inner_html()}
+    documents = rich.preset_documents()                              # 🧲 the handbook opens gathered
     for path, _ in rich.preset_entries():
-        source = (ROOT / path).read_text(encoding="utf-8")
+        source = documents[path]
         expected = page.evaluate("""html => {
             const template = document.createElement('template');
             template.innerHTML = html; return template.innerHTML;
@@ -1188,8 +1189,43 @@ def test_weekly_tables_wrap_long_labels_without_horizontal_overflow(page, width,
     page.locator("#intentional-overflow").evaluate("e => e.remove()")
 
 
+def test_a_tool_page_is_its_manuscript_around_the_app_and_the_handbook_says_which_with_a_gif(page):
+    """📗 A 🧰 tool's page is its manuscript (docs/tool-<id>.md): the prose above its ``app:`` fence stands above the working
+    app and the prose below it under the app; 📗 書き方の手引き lists that manuscript beside the page it makes. Frames go to
+    test-results/tools/tools-manuscript-around-app-and-handbook-<UTC>.gif."""
+    import pysaiyanweboo as ui
+    page.set_viewport_size({"width": 560, "height": 720})
+    cam = ui.GifCamera(page)
+    page.goto("/tools/#gif")
+    above = page.locator('.tool-manuscript[data-manuscript="docs/tool-gif.md"][data-at="top"]')
+    expect(above).to_contain_text("端末の中だけで作り")
+    expect(page.locator("#gif-make")).to_be_visible()
+    assert above.evaluate("(text) => !!(text.compareDocumentPosition(document.getElementById('gif-make')) & Node.DOCUMENT_POSITION_FOLLOWING)")
+    cam.hold(1200)
+    page.goto("/tools/#chat")
+    words = page.locator('.tool-manuscript[data-manuscript="docs/tool-chat.md"]')
+    expect(words).to_have_count(2)
+    expect(words.nth(0)).to_have_attribute("data-at", "top")
+    expect(words.nth(1)).to_have_attribute("data-at", "bottom")
+    expect(words.nth(1)).to_contain_text("docs/chat.md")
+    words.nth(1).scroll_into_view_if_needed()
+    cam.hold(1200)
+    page.goto("/tools/#handbook")
+    expect(page.get_by_role("heading", name="🗺️ どこを直すと何が変わるか")).to_be_visible()
+    row = page.locator("#handbook table tr", has=page.locator("td", has_text="🧰 道具：🎞 GIF工房"))
+    expect(row).to_contain_text("docs/tool-gif.md")
+    expect(row).to_contain_text("道具（app:）の上と下に文章")
+    row.scroll_into_view_if_needed()
+    cam.hold(1200)
+    assert page.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth") <= 0
+    gif = ui.encode_gif(cam.shots, width=392)
+    assert gif[:6] == b"GIF89a"
+    target = ui.gif_targets(ROOT / "test-results" / "tools", ["tools-manuscript-around-app-and-handbook"], run_details=["timestamp"])
+    target["tools-manuscript-around-app-and-handbook"].write_bytes(gif)
+
+
 def write_default_mode(site, mode):
-    """Exercise the browser with another build-time default; site.xml parsing is checked in test_site.py."""
+    """Exercise the browser with another build-time default; the 🗺️ Page rows are checked in test_site.py."""
     path = site[0] / "index.html"
     def replace(match):
         data = json.loads(match[2])

@@ -101,8 +101,7 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
     # the registered grammars, not just the languages in the sample document.
     module_root = ROOT / '.test-deps/makimono/modules'
     languages = ['latex', *json.loads((module_root / 'shiki.build.json').read_text(encoding='utf-8'))['languages']] if summoned else []
-    presets = {path: (ROOT / path).read_text(encoding="utf-8")
-               for path, _ in _front()._rich_markdown().preset_entries()}
+    presets = _front()._rich_markdown().preset_documents()                  # 🧲 the handbook gathered, as shown
     assert len(presets) >= 2 and presets['docs/rich-markdown.md'] == source
     assert 'id="rich-markdown-preset"' in panel
     paged_css = config.pop('paged_css')
@@ -526,7 +525,7 @@ def test_rich_markdown_presets_match_the_build_in_the_isolated_room(tmp_path):
         expected.append((path, source, shown))
     assert config['preset_fragments'] == {path: shown for path, _, shown in expected if path != rich.SOURCE}
     import pysaiyanweboo as ui
-    assert ui.parameter_controls_css() in shell
+    assert ui.parameter_controls_css() not in shell                       # 🗑 no note draws sliders, so their CSS is not shipped
     room = json.loads((SITE / rich.ROOM).read_text(encoding='utf-8'))
     bundle = tmp_path / 'bundle'
     for name, content in room.items():
@@ -696,6 +695,33 @@ def test_readme_lists_every_card_as_the_cards_say():
     start, end = (readme.index(mark) for mark in PAGES.README_TOOLS)
     assert readme[start + len(PAGES.README_TOOLS[0]):end].strip() == PAGES.tools_readme(), 'run: python scripts/project_pages.py --refresh-lock'
     assert PAGES.tools_readme().count('\n| ') == len(PAGES._front_module().PORTAL) + 1
+
+
+def test_every_tool_page_is_its_manuscript_and_the_handbook_lists_each_one():
+    """📗 Each 🧰 tool is written as a docs/*.md manuscript (its ``pages`` row): a working app sits where its one ``app: <id>``
+    fence is, the prose above and below it on the page; a fence on the wrong page, or none, stops the build. 📗 書き方の手引き
+    gathers which manuscript makes each page and every notation of the guide beside its result."""
+    front, rich = _front(), _front()._rich_markdown()
+    written = front.manuscript(ROOT)
+    shell = (SITE / 'tools/index.html').read_text(encoding='utf-8')
+    gif = shell[shell.index('<section id="gif" data-ui-view'):shell.index('<section id="simulation" data-ui-view')]
+    above = gif.index('data-manuscript="docs/tool-gif.md" data-at="top"')
+    assert above < gif.index('id="gif-make"') and '端末の中だけで作り' in gif[above:gif.index('id="gif-make"')]
+    chat = shell[shell.index('<section id="chat" data-ui-view'):shell.index('<section id="gif" data-ui-view')]
+    assert re.findall(r'data-manuscript="docs/tool-chat.md" data-at="(\w+)"', chat) == ['top', 'bottom']
+    for row in written['pages']:                                     # 🧲 the app named once, on its own page only
+        named = rich.app_named((ROOT / row['source']).read_text(encoding='utf-8'))
+        assert named == ([row['tool']] if row['source'].startswith('docs/tool-') else []), row
+    for tool, source in (('gif', 'docs/simulation.md'), ('simulation', 'docs/tool-gif.md'), ('gif', 'docs/tool-chat.md')):
+        pages = [{**row, 'source': source} if row['tool'] == tool else row for row in written['pages']]
+        with pytest.raises(ValueError, match='app:'):
+            front.wiring({**written, 'pages': pages})
+    handbook = rich.preset_documents()['docs/tools-rich-markdown.md']
+    assert '```toon\ngather:' not in handbook and '| どこ | 原稿 | 書き方 |' in handbook
+    titles = {row['id']: row['title'] for row in written['tools']}
+    for row in written['pages']:
+        assert f"| 🧰 道具：{titles[row['tool']]} | `{row['source']}` |" in handbook, row
+    assert handbook.count('✍️ 原稿') == handbook.count('👀 出来上がり') >= 10
 
 
 def test_one_card_places_a_tool_everywhere(monkeypatch):
@@ -910,14 +936,14 @@ def test_a_tools_card_shows_its_moving_sample_and_the_picture_opens_the_tool(tmp
     assert 'data-texts=' in plain and '🧩 Sources:' in plain
     holders = [card for card in front.PORTAL if "with" in card]                 # 🗂 a card may hold tools: one card on the shelf, a #panel each
     assert [(card["id"], [tool["id"] for tool in card["with"]]) for card in holders] == [
-        ("documents", ["rich-markdown", "html-import", "format-lab"])]
+        ("documents", ["rich-markdown", "html-import", "format-lab", "handbook"])]
     for card in front.PORTAL:                                                   # 🔗 開く → its own #panel first, then each tool it holds, by name
         own = [("開く →", f"./tools/#{card['id']}")] if "make" in card or "build" in card else []
         held = card.get('with', ())
         entry = [('開く →', f"./tools/#{held[0]['id']}")] if held else []
         assert card['links'][:len(own or entry)] == (own or entry) and (own or entry), card['id']
     tools = front.portal_tools()                                                # 🧰 every tool once, whoever shows it; no card is a tool twice
-    assert len({tool["id"] for tool in tools}) == len(tools) == 12 and len(front.PORTAL) == 10
+    assert len({tool["id"] for tool in tools}) == len(tools) == 13 and len(front.PORTAL) == 10
     assert "documents" not in {tool["id"] for tool in tools} and not any("with" in tool for card in holders for tool in card["with"])
     assert set(holders[0]["words"]) >= {"文書生成工房", "リッチMarkdown", "HTML文書取込", "形式変換・検証"} and "テスト結果" in next(card for card in front.PORTAL if card["id"] == "chat")["words"]
     assert holders[0]["from"] == ("markdown", "ascii_artist", "DRAgoWing", "Ironmate", "PySaiyanWeBoo", "myon-bioinformatics")
@@ -1783,16 +1809,17 @@ def test_front_page_components_have_complete_tag_boundaries():
     assert front.topic_buttons([{'topics': ['a"<&']}]) == (
         '<button type="button" class="tag-btn active" data-tag="all" aria-pressed="true">All</button>'
         '<button type="button" class="tag-btn" data-tag="a&quot;&lt;&amp;" aria-pressed="false">a"&lt;&amp;</button>')
+    entries = {entry['id']: entry for kind, entry in front.site_layout(ROOT)[1] if kind == 'section'}   # 🗺️ the Page rows' headings
     components = (
         ('head', front.head_html('body{color:red}', description='A & B <tools>')),
         ('header', front.header_html()),
         ('section', front.intro_section_html()),
-        ('section', front.profile_section_html('<template id="profile-test"></template>')),
-        ('section', front.projects_section_html('<template id="projects-test"></template>', '<button>All</button>')),
-        ('section', front.highlights_section_html('<template id="highlight-test"></template>')),
+        ('section', front.profile_section_html('<template id="profile-test"></template>', entries['profile'])),
+        ('section', front.projects_section_html('<template id="projects-test"></template>', '<button>All</button>', entries['projects'])),
+        ('section', front.highlights_section_html('<template id="highlight-test"></template>', entries['ai-highlights'])),
         ('article', sample),
         ('div', front.portal_cards()),
-        ('section', front.tools_section_html()),
+        ('section', front.tools_section_html(entries['tools'])),
     )
     for root, fragment in components:
         reader = Boundary()
@@ -1802,8 +1829,8 @@ def test_front_page_components_have_complete_tag_boundaries():
         assert reader.stack == []
     assert front.portal_cards().count('<article class="card portal-card">') == len(front.PORTAL)
     assert front.portal_cards().strip().endswith('</div>')
-    assert '@@TOPICS@@' in front.projects_section_html('<template>@@TOPICS@@</template>', '<button>All</button>')
-    assert '@@VIEWS:profile@@' in front.profile_section_html('<template>@@VIEWS:profile@@</template>')
+    assert '@@TOPICS@@' in front.projects_section_html('<template>@@TOPICS@@</template>', '<button>All</button>', entries['projects'])
+    assert '@@VIEWS:profile@@' in front.profile_section_html('<template>@@VIEWS:profile@@</template>', entries['profile'])
 
 
 def test_front_page_catalog_shows_active_repositories_and_curation_cannot_override_them():
@@ -1976,7 +2003,7 @@ def _shelf_variant(name: str) -> tuple[list, list] | None:
     top = [row for row in tools if not row['in']]
     held = lambda card: [row for row in tools if row['in'] == card['id']]
     extra = {'tool': 'gif', 'ja': '新しい語', **{code: f'word-{code}' for code in _front().LANGUAGES}}
-    page = {'tool': 'notes', 'source': 'docs/notes.md', 'from': 'PySaiyanWeBoo'}
+    page = {'tool': 'notes', 'source': 'docs/simulation.md', 'from': 'PySaiyanWeBoo'}
     new = {**tools[-1], 'id': 'notes'}
     return {
         'as-written': (tools, words),
@@ -3636,9 +3663,20 @@ def test_chat_in_chromium_with_pyodide_and_a_gif():
     target['chat-conversation'].write_bytes(gif)
     assert gif[:6] == b'GIF89a'
 
-def test_documents_of_the_site_manifest_become_sections_of_the_front_page(tmp_path):
-    """📄 site.xml orders built-in sections and reviewed Markdown on the same page."""
-    from xml.etree import ElementTree as ET
+def _page_rows(tmp_path, view, layout) -> None:
+    """🗺️ docs/intro.md under ``tmp_path`` with its 🗺️ Page TOON (``view``, ``layout``) written anew, the rest as written."""
+    codec = _front()._rich_markdown()._toon_codec()
+    text = (ROOT / 'docs/intro.md').read_text(encoding='utf-8')
+    head, _, rest = text.partition('## 🗺️ Page\n')
+    prose, fence, tail = rest.partition('```toon\n')
+    _old, _, after = tail.partition('\n```\n')
+    (tmp_path / 'docs').mkdir(parents=True, exist_ok=True)
+    (tmp_path / 'docs/intro.md').write_text(f"{head}## 🗺️ Page\n{prose}{fence}{codec.dumps({'view': view, 'layout': layout})}\n```\n{after}",
+                                            encoding='utf-8')
+
+
+def test_documents_of_the_page_rows_become_sections_of_the_front_page(tmp_path):
+    """📄 The manuscript's 🗺️ Page rows order the built-in sections and reviewed Markdown on the same page, with their headings."""
     front = _front()
     page = front.document()
     assert '<section id="weekly" class="container document" aria-label="🗓️ 週次ノート">' in page and '<h2>🗓️ 週次ノート</h2>' in page
@@ -3655,12 +3693,12 @@ def test_documents_of_the_site_manifest_become_sections_of_the_front_page(tmp_pa
                 [{'id': 'a', 'title': 't', 'source': 'docs/ssot.md'}] * 2, [{'id': 'a', 'title': '', 'source': 'docs/ssot.md'}]):
         with pytest.raises(ValueError):
             front.documents_html(ROOT, bad)
-    # Move the document before the built-in sections and intro after them, without changing Python.
-    layout = ET.parse(ROOT / 'site.xml').getroot()
-    layout[:] = [layout[-1], *layout[1:-1], layout[0]]
-    layout.set('defaultViewMode', 'markdown')
-    (tmp_path / 'site.xml').write_text(ET.tostring(layout, encoding='unicode'), encoding='utf-8')
-    for name in ('profile.json', 'projects.json', 'api/repos.json', 'docs/weekly-view.md', 'docs/intro.md', 'docs/intro.ja.md'):
+    # ✍️ Move the document before the built-in sections and intro after them, and rename a heading: the manuscript alone.
+    layout = [dict(row) for row in front.manuscript(ROOT)['layout']]
+    layout = [layout[-1], *layout[1:-1], layout[0]]
+    next(row for row in layout if row['id'] == 'tools').update(title='🧰 Kit', title_ja='🧰 道具箱', note='', note_ja='')
+    _page_rows(tmp_path, 'markdown', layout)
+    for name in ('profile.json', 'projects.json', 'api/repos.json', 'docs/weekly-view.md', 'docs/intro.ja.md'):
         path = tmp_path / name
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes((ROOT / name).read_bytes())
@@ -3670,37 +3708,38 @@ def test_documents_of_the_site_manifest_become_sections_of_the_front_page(tmp_pa
                           encoding="utf-8")          # 📝 the headline sits in a quoted TOON string, so its quotes are escaped
     reordered = front.document(tmp_path)
     assert '<meta name="description" content="Updated &amp; &quot;quoted&quot; profile">' in reordered
-    ids = [node.attrib['id'] for node in layout]
-    offsets = [reordered.index(f'<section id="{key}"') for key in ids]
+    offsets = [reordered.index(f'<section id="{row["id"]}"') for row in layout]
     assert offsets == sorted(offsets)
+    tools = reordered[reordered.index('<section id="tools"'):]
+    assert '🧰 Kit' in tools[:tools.index('</h2>')] and '🧰 道具箱' in tools[:tools.index('</h2>')] and '🧰 Tools' not in tools[:tools.index('</h2>')]
     config = json.loads(re.search(r'id="page-data">(.*?)</script>', reordered, re.S)[1])
     assert config['defaultViewMode'] == 'markdown'
 
 
-@pytest.mark.parametrize('change', ['duplicate', 'unknown', 'missing', 'document-id', 'source', 'nested', 'mode', 'too-many'])
-def test_site_manifest_rejects_invalid_sections(tmp_path, change):
-    from xml.etree import ElementTree as ET
-    layout = ET.parse(ROOT / 'site.xml').getroot()
+@pytest.mark.parametrize('change', ['duplicate', 'unknown', 'missing', 'document-id', 'source', 'untitled', 'mode', 'too-many'])
+def test_page_rows_refuse_invalid_sections(tmp_path, change):
+    """🗺️ A broken 🗺️ Page row stops the build: each built-in section once, a title on each, eight documents at most."""
+    front = _front()
+    layout, view = [dict(row) for row in front.manuscript(ROOT)['layout']], 'modern'
+    blank = {'title': 'Extra', 'title_ja': '', 'note': '', 'note_ja': '', 'source': ''}
     if change == 'duplicate':
-        layout.append(ET.Element('section', id='profile'))
+        layout.append({**blank, 'id': 'profile'})
     elif change == 'unknown':
-        layout[0].set('id', 'missing-renderer')
+        layout[0]['id'] = 'missing-renderer'
     elif change == 'missing':
-        layout.remove(layout[0])
+        layout.pop(0)
     elif change == 'document-id':
-        layout[-1].set('id', 'projects')
+        layout[-1]['id'] = 'projects'
     elif change == 'source':
-        del layout[-1].attrib['source']
-    elif change == 'nested':
-        ET.SubElement(layout[0], 'section', id='profile')
+        layout[-1]['source'] = ''
+    elif change == 'untitled':
+        next(row for row in layout if row['id'] == 'profile')['title'] = ''
     elif change == 'mode':
-        layout.set('defaultViewMode', 'unknown')
+        view = 'unknown'
     else:
-        for i in range(8):
-            layout.append(ET.Element('document', id=f'extra-{i}', title='Extra', source='docs/weekly-view.md'))
-    (tmp_path / 'site.xml').write_text(ET.tostring(layout, encoding='unicode'), encoding='utf-8')
+        layout += [{**blank, 'id': f'extra-{i}', 'source': 'docs/weekly-view.md'} for i in range(8)]
+    _page_rows(tmp_path, view, layout)
     with pytest.raises(ValueError):
-        front = _front()
         _mode, entries = front.site_layout(tmp_path)
         front.documents_html(ROOT, [entry for kind, entry in entries if kind == 'document'])
 

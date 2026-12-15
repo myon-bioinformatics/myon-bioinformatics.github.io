@@ -77,7 +77,6 @@ codec commit、前版/復元後SHA-256付き差分を含む。
 | `api/repos.json` | GitHub から生成した公開リポジトリの事実（URL・説明・トピック・⭐・Pages の有無）。手編集しない |
 | `projects.json` | 任意の説明の上書き・追加トピック。カタログにないリポジトリは足せない |
 | `services.json` | このサイトが持つ公開エンドポイント（サブページなど、カタログから導けない URL） |
-| `site.xml` | トップページの区画順と初期表示（`defaultViewMode`）。`section` は既存区画の `id`、`document` は Markdown の `id`・`title`・`source`・任意の `note`。要素を動かすと表示順も変わる |
 
 主な workflow（いずれもイベントまたは定期実行あり）:
 
@@ -130,7 +129,7 @@ Pages の入口は残し、個別の手書きHTML・中間生成・検査の重�
 | ⚛️ 分子ビューア | PDB・mmCIF・SDF・XYZ か PDB ID の原子を 3Dmol で回し、📏 SSIS が距離を数え図に。ファイルは端末の中だけ。 | このサイト | MAKIMONO · SciSeqInfSuites · DRAgoWing · PySaiyanWeBoo | [開く](https://myon-bioinformatics.github.io/tools/#molecule) |
 <!-- /🧰 tools -->
 
-1 つの道具に 1 枚のカードです。読む文は `docs/intro.md` の 🧰 Tools の TOON に書きます：`tools` の表（並び順・`title`・`text`・`text_en`・まとめ先の `in`）と、🌐 のほかの言語の名前の `words` の表です。カードの題名（絵文字 ＋ 日本語）が、カード・🚪・道具の画面の 🏠 一覧・タブの名前です。説明は 70 字以内で、開いている間は画面の掲示板にも出ます。道具の作り方は `scripts/front_page.py` の `WIRING` に同じ `id` で書きます（下の欄）。最初のリンクは「開く →」で、書かなければその道具の `#パネル` です。ほかのリンクは関連する場所へ行き、自分の絵文字と名前を持ちます。
+1 つの道具に 1 枚のカードです。読む文は `docs/intro.md` の 🧰 Tools の TOON に書きます：`tools` の表（並び順・`title`・`text`・`text_en`・まとめ先の `in`）と、🌐 のほかの言語の名前の `words` の表です。カードの題名（絵文字 ＋ 日本語）が、カード・🚪・道具の画面の 🏠 一覧・タブの名前です。説明は 70 字以内で、開いている間は画面の掲示板にも出ます。道具のページの文章と提供元は、同じ TOON の `pages` の行（`docs/*.md` の原稿と、`from` のリポジトリ）に書きます。動く道具の作り方は `scripts/front_page.py` の `WIRING` に同じ `id` で書き（下の欄）、原稿の `app: <id>` フェンスの位置に置かれます。`WIRING` にない道具は原稿だけのページです。最初のリンクは「開く →」で、書かなければその道具の `#パネル` です。ほかのリンクは関連する場所へ行き、自分の絵文字と名前を持ちます。
 
 | 🏷️ カードの欄 | 🛠️ 作るもの |
 | --- | --- |
@@ -218,7 +217,7 @@ Pages の入口は残し、個別の手書きHTML・中間生成・検査の重�
 
 ## 🎨 見た目とブランド
 
-ツールページの見た目は、ピン留めした PySaiyanWeBoo の CSS 層（`tokens → base → components → themes/modern`）と `ui-*` クラスでそろえています。プロジェクト一覧の初期表示も `modern`（`site.xml`）で、ヘッダーから `xml-like` / `json` / `markdown` / `github-like` に切り替えでき、選択はブラウザの local storage に残ります。色テーマも PySaiyanWeBoo のパレットです。
+ツールページの見た目は、ピン留めした PySaiyanWeBoo の CSS 層（`tokens → base → components → themes/modern`）と `ui-*` クラスでそろえています。プロジェクト一覧の初期表示も `modern`（`docs/intro.md` の 🗺️ Page の `view`）で、ヘッダーから `xml-like` / `json` / `markdown` / `github-like` に切り替えでき、選択はブラウザの local storage に残ります。色テーマも PySaiyanWeBoo のパレットです。
 
 このサイト自身のアイコンとファビコンは `assets/brand/` です（プロフィールアイコン、16 / 32 / 48 の PNG、`favicon.ico`、`manifest.webmanifest`）。記録と切り出しの注記は [docs/brand-assets.md](docs/brand-assets.md) にあります。
 
@@ -229,16 +228,18 @@ Pages の入口は残し、個別の手書きHTML・中間生成・検査の重�
 ## 🎛️ Display mode
 
 - Default mode is **modern**
-- Set `defaultViewMode` on the root of `site.xml` to `modern`, `xml-like`, `json`, `markdown`, or `github-like`. The build embeds it in the page; the browser needs no configuration request.
+- Set `view` in the 🗺️ Page section of `docs/intro.md` to `modern`, `xml-like`, `json`, `markdown`, or `github-like`. The build embeds it in the page; the browser needs no configuration request.
 - Users can switch mode from the page header, and their choice is saved in browser local storage.
 
-`site.xml` also determines the front page's section order. Keep each built-in section (`intro`, `profile`, `projects`, `ai-highlights`, `tools`) once, and place up to eight Markdown documents between them as needed. The build reads elements in source order; unknown sections, duplicate IDs, missing document fields and invalid defaults fail the build. Markdown stays in `.md` files and uses the pinned markdown.py renderer; PSWB supplies HTML components and assets. The XML contains placement and references, with no action expressions or additional rendering engine.
+The `layout` table in the same 🗺️ Page section determines the front page's section order and each heading. Keep each built-in section (`intro`, `profile`, `projects`, `ai-highlights`, `tools`) once, and place up to eight Markdown documents between them as needed (a row with `source`). Each row carries its heading (`title`, and `title_ja` when the Japanese differs) and an optional line under it (`note`, `note_ja`). Unknown sections, duplicate IDs, missing titles and invalid modes fail the build. The rows contain placement and words only, with no action expressions or additional rendering engine.
 
-```xml
-<document id="weekly" title="🗓️ 週次ノート" source="docs/weekly-view.md" />
+```toon
+  weekly,🗓️ 週次ノート,"",前の週にマージした PR を毎週月曜に書き出しています。,"",docs/weekly-view.md
 ```
 
-Move that element before `<section id="tools" />` to put the weekly note above Tools. The manifest is a build input and is not published as a runtime resource.
+Move that row above the `tools` row to put the weekly note above Tools.
+
+📗 Every 🧰 tool is a page written the same way: its `pages` row in the 🧰 Tools TOON names a `docs/*.md` manuscript. A tool with a working app (`WIRING` in `scripts/front_page.py`) marks where the app sits with one `app: <id>` fence, and the manuscript's prose goes above and below it; any other tool is its manuscript alone. The 📗 書き方の手引き (`docs/tools-rich-markdown.md`) lists which manuscript makes each page and shows every notation beside its result, gathered from the manuscripts at build time.
 
 Every page’s shared header (`add_site_chrome()`) gets its animated face from PSWB’s Python `component_parts("gaze-avatar")` API. Project URL buttons use the same pinned PSWB release’s `copyText` helper. Reusable interaction changes belong in PSWB; the portfolio owns placement, labels and project data.
 
@@ -364,7 +365,7 @@ add_site_chrome(page, 'index.html', {'🔗': {'label': 'リンク', 'label_en': 
 
 - 🎥 🧰 Tools の各カードにも、🚀 Projects のカードと同じ動く見本（GIF）が付きます。絵を押すと、その道具が開きます。絵があるカードでは、文字のリンクは開き先が複数ある（似た道具が並ぶ）カードにだけ残します。公開のたびに `--record-samples` が、いま公開中の道具のページを撮ります（`media/pages/tools/<id>.gif`）。開き先が複数あるカードは、開き先ごとに 1 コマです。🪐 仮想・拡張エリアは手書きの一覧を持ちません。開き先は `scripts/world_shell.py` の `SPACES`（「開く」が最初の空間＝村）と、`scripts/world.py` で `real` の付いた階（📷 カメラの映像を背景にする AR。村の「実空間×仮想」）で、説明の絵文字も 🌐 の訳語（`WORLD_TEXT`）もそこから取ります。空間や階を足せば、カードのリンク・🚪 の行・見本のコマも増えます。最初に選択を求めるページは、カードの `tap` に書いた場所を押してから撮ります（ワールドの絵文字選び）。ページを開けなかったカードには、名前と 🎥 ⏳ のかわりの絵を付け、どのカードも同じ形にそろえます。
 - 🗓️ 週次ノートは `docs/weekly-view.md`（ふつうの Markdown）です。前の週（月〜日、日本時間）にマージした PR を、毎日の Update repos API が月曜に書き直します（`scripts/repos_catalog.py --weekly`、GitHub の REST 検索）。
-- 📊 ビルド時に markdown.py で HTML にし、表の数値だけの列は棒にします（`table_bars`、JS なし）。別の `.md` を載せるときは `site.xml` の表示したい位置に `document` 要素を足します。
+- 📊 ビルド時に markdown.py で HTML にし、表の数値だけの列は棒にします（`table_bars`、JS なし）。別の `.md` を載せるときは `docs/intro.md` の 🗺️ Page の `layout` に、表示したい位置で `source` のある行を足します。
 
 📍 地図（実在の緯度・経度）と 🪐 仮想・拡張エリア（歩いて回る空間）は別のカードです。下は 🪐 のカードの見本そのもの（Chromium 392×704 を 240×456 に）。
 
