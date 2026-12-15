@@ -2665,7 +2665,8 @@ def test_chat_commands_come_from_their_manuscript():
                    text.replace('name: "onto"\n    does: "オントロジーの台帳で', 'name: "find"\n    does: "オントロジーの台帳で', 1),
                    text.replace('name: "lock"', 'name: "onto"', 1),
                    text.replace('"ndjson"', '"onto"', 1),
-                   text.replace('name: "here_unknown"', 'name: "help_heading"', 1)):
+                   text.replace('name: "here_unknown"', 'name: "help_heading"', 1),
+                   text.replace('name: "flow_usage"', 'name: "flow"', 1)):
         with pytest.raises(ValueError):
             CHAT.chat_manuscript(broken)
 
