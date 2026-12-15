@@ -2241,6 +2241,9 @@ def test_front_page_english_locale_cross_repo(request, site, locale_front, local
                 choose(page, "[data-lang]", "en")
                 expect(chrome.locator('option[value="ja"]')).to_have_text("日本語")
             elif state == "spots":
+                settings = page.locator('.ui-chrome [data-menu="settings"]')
+                settings.locator(":scope > summary").click()
+                expect(settings).not_to_have_attribute("open", "")
                 page.locator('.ui-chrome [data-menu="spots"] > summary').click()
                 heading_id = page.locator("#tools > h2").get_attribute("id")
                 assert heading_id
