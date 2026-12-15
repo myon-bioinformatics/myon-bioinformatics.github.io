@@ -744,12 +744,15 @@ def test_the_header_spell_carries_the_site_and_the_adventure(site, browser):
         recipient.fill('#tools-chrome [data-spell-text]', spells[4096])
         restore = recipient.locator('#tools-chrome [data-spell="cast"]')
         restore.scroll_into_view_if_needed()
-        beside = restore.evaluate("""button => {
+        overlap = restore.evaluate("""button => {
             const box = button.getBoundingClientRect();
             const rail = button.closest('#tools-chrome').querySelector(':scope > .ui-world-side').getBoundingClientRect();
-            return box.right <= rail.left || box.left >= rail.right || box.bottom <= rail.top || box.top >= rail.bottom;
+            const left = Math.max(box.left, rail.left), right = Math.min(box.right, rail.right);
+            const top = Math.max(box.top, rail.top), bottom = Math.min(box.bottom, rail.bottom);
+            return left < right && top < bottom
+                ? {x: (left + right) / 2 - box.left, y: (top + bottom) / 2 - box.top} : null;
         }""")
-        assert beside                                                     # ⚙️ the panel opens beside the side bar (PSWB #510)
+        assert overlap is None                                                  # ⚙️ opens beside the side bar, not over it
         with recipient.expect_navigation():
             restore.click()
         recipient.wait_for_selector('#tools-chrome[data-js]')
