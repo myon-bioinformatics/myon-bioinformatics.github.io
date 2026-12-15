@@ -473,8 +473,8 @@ RESERVED_IDS = EXCHANGE_IDS | frozenset({
     *(f"rich-markdown-{key}" for key in INPUT_FORMATS), "rich-markdown-preview", "rich-markdown-status",
     "rich-markdown-document", "rich-markdown-live", "rich-markdown-conversion", "rich-markdown-html-source",
     "rich-markdown-html-convert", "rich-markdown-config", "rich-markdown-layer", "rich-markdown-layer-view",
-    "home-manual", "home-manual-title", "home-hint",     # ❓ 💡 🏠's own help (docs/intro.md), in 🏠 before every view
-    *(f"home-hint-{step}{part}" for step in (1, 2) for part in ("", "-title", "-steps")),   # its 2 hints
+    "home-manual", "home-manual-title", "home-hint",     # ❓ 💡 the top's and 🏠's own help (docs/intro.md), in 🏠 before every view
+    *(f"home-hint-{step}{part}" for step in (1, 2, 3) for part in ("", "-title", "-steps")),   # its 3 hints
 })
 
 
