@@ -1752,14 +1752,17 @@ async function answer(event) {
 }
 const heard = new WeakSet(), hear = target => { if (target && !heard.has(target)) { heard.add(target); target.addEventListener("ui-chrome-action", answer); } };
 hear(document);                                                                      // a view on the screen: its event comes up to here
-// The studio reads the native clipboard in its frame, which must hold focus.
-const focusStudioClipboard = event => {
+globalThis.hearSaves = hear;                                                         // a framed view's event: FRAME_JS hands its document here
+"""
+# 🖼 A framed view's document, as it loads: 💾 hears its rows (when SAVE_JS is on the screen, it comes first) and the studio, which
+# reads the native clipboard in its frame, takes focus for 📋. On every screen, whether or not a tool saves.
+FRAME_JS = r"""const focusStudioClipboard = event => {
   if (event.detail?.key === "clipboard") event.currentTarget.defaultView.focus();
 };
 const framed = frame => {
   try {
     const doc = frame.contentDocument;
-    hear(doc);
+    globalThis.hearSaves?.(doc);
     if (frame.closest("#slide-studio")) doc?.addEventListener("ui-chrome-action", focusStudioClipboard, {capture: true});
   } catch {}
 };
@@ -1846,6 +1849,7 @@ def render_shell(ui, panels: dict[str, tuple[bytes | None, str | None]], samples
         config = json.dumps({'saves': saves, 'pyodide': _chat().RUNTIME['pyodide'], 'sources': posixpath.relpath(SAVE_SOURCES, posixpath.dirname(SHELL_PAGE))},
                             ensure_ascii=False).replace('<', '\\u003c')
         page = ui.add_part(page, {'html': f'<script type="application/json" id="save-config">{config}</script>', 'js': SAVE_JS})
+    page = ui.add_part(page, {'js': FRAME_JS})                             # 🖼 after 💾: a frame that loads hears both
     page = add_site_chrome(page, SHELL_PAGE, chat_tool(), views=hosted, samples=samples, doors=doors).replace(mark, screen['html'], 1)   # 💬 the one emoji of its own: 🚪 lists every place
     page = chat_script(ui, page)                                           # after the chrome's module: the chat is bound to its box
     icons = {'icon': '../assets/brand/favicon-32x32.png', 'touch_icon': '../assets/brand/myon-profile-icon.png'}   # 📱 the home-screen shortcut
