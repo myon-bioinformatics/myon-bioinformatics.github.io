@@ -405,10 +405,10 @@ def test_rich_markdown_presets_keep_blocks_and_styles_in_the_safe_preview(page, 
     page.set_viewport_size({"width": width, "height": 848})
     page.goto("/tools/#better-than-word")
     box = page.locator("#rich-markdown-source")
-    preset = page.locator("#rich-markdown-preset")
+    notes = page.locator('#tools-chrome [data-chrome-choice="note"] option')
     expect(box).to_be_visible()
-    assert preset.locator("option[value]:not([value=''])").evaluate_all(
-        "nodes => nodes.map(node => [node.value, node.textContent])") == [list(row) for row in rich.preset_entries()]
+    assert notes.evaluate_all("nodes => nodes.map(node => ['docs/' + node.value + '.md', node.textContent])") == [
+        list(row) for row in rich.preset_entries() if row[0] != rich.SOURCE]
     assert not any(url.endswith("/rich-markdown/python.json") for url in requests)
     choose(page, COLOURS, theme)
     page.locator('.ui-chrome [data-menu="settings"] > summary').click()
@@ -424,7 +424,7 @@ def test_rich_markdown_presets_keep_blocks_and_styles_in_the_safe_preview(page, 
             const template = document.createElement('template');
             template.innerHTML = html; return template.innerHTML;
         }""", fragments[path])
-        preset.select_option(path)
+        open_document(page, path)
         expect(box).to_have_value(source)
         expect(article).to_have_js_property("innerHTML", expected, timeout=180000)
         expect(frame.locator("body")).to_have_attribute("data-ui-theme", theme)
@@ -1329,6 +1329,18 @@ def open_front(page, site, config_mode="modern"):
 
 
 MODE, COLOURS = '[data-chrome-choice="mode"]', "[data-ui-theme-switch]"   # ⚙️ 🎛️ the display mode, 🎨 the colours (the site chrome's)
+
+
+def open_document(page, path):
+    """📂 Open a shipped document as a visitor does: 📗 the handbook's row, or 📚 a note from the pull-down."""
+    from tools import rich_markdown as rich
+    menu = page.locator('#tools-chrome [data-menu="open"]')
+    if not menu.evaluate("d => d.open"):
+        menu.locator("> summary").click()
+    if path == rich.SOURCE:
+        menu.locator('[data-chrome-action="handbook"]').click()
+    else:
+        menu.locator('[data-chrome-choice="note"]').select_option(path[5:-3])
 
 
 def choose(page, control, value):

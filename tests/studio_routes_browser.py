@@ -20,6 +20,17 @@ from playwright.sync_api import expect, sync_playwright
 from btk import serve_static
 
 
+def open_document(page, path):
+    """📂 Open a shipped document from the header: 📗 the handbook's row, or 📚 a note from the pull-down."""
+    menu = page.locator('#tools-chrome [data-menu="open"]')
+    if not menu.evaluate("d => d.open"):
+        menu.locator("> summary").click()
+    if path == "docs/handbook.md":
+        menu.locator('[data-chrome-action="handbook"]').click()
+    else:
+        menu.locator('[data-chrome-choice="note"]').select_option(path[5:-3])
+
+
 @pytest.fixture(scope="module")
 def studio_origin(tmp_path_factory):
     root = Path(__file__).resolve().parents[1]
@@ -1686,12 +1697,11 @@ def test_rich_markdown_live_esm_matches_build_and_loads_only_on_edit(staged_chro
                 assert evidence["assets"][name]["sha256"] == manifest["sha256"]
                 evidence["assets"][name]["gzip_bytes"] = manifest["gzip_bytes"]
         # Preset selection must not silently replace a draft, even while a file is loading.
-        preset = page.locator("#rich-markdown-preset")
-        expect(preset).to_be_visible()
+        preset = page.locator('#tools-chrome [data-chrome-choice="note"]')   # 📚 in 📂, as the visitor finds it
         draft = "## unsaved preset draft\n"
         box.fill(draft)
         page.once("dialog", lambda dialog: dialog.dismiss())
-        preset.select_option("docs/fluidized-filter.md")
+        open_document(page, "docs/fluidized-filter.md")
         expect(box).to_have_value(draft)
         expect(preset).to_have_value("")
         page.evaluate("""() => {
@@ -1707,7 +1717,7 @@ def test_rich_markdown_live_esm_matches_build_and_loads_only_on_edit(staged_chro
         })
         page.wait_for_function("typeof window.releaseRichImport === 'function'")
         page.once("dialog", lambda dialog: dialog.accept())
-        preset.select_option("docs/handbook.md")
+        open_document(page, "docs/handbook.md")
         expect(box).to_have_value(original)
         page.evaluate("window.releaseRichImport()")
         expect(frame.locator("h2", has_text="区間ごとの変化を比べる")).to_be_visible(timeout=60000)
@@ -1735,7 +1745,7 @@ def test_rich_markdown_line_chart_time_moves_by_scrolling_its_strip(staged_chrom
         page.on("pageerror", lambda error: errors.append(str(error)))
         page.on("dialog", lambda dialog: dialog.accept())
         assert page.goto(os.environ["STUDIO_ORIGIN"] + "/tools/#better-than-word").ok
-        page.locator("#rich-markdown-preset").select_option("docs/nephron-filtration.md")
+        open_document(page, "docs/nephron-filtration.md")
         frame = page.frame_locator("#rich-markdown-live")
         strip = frame.locator(".dw-read").first
         expect(strip).to_be_visible(timeout=60000)
@@ -1774,7 +1784,7 @@ def test_spectral_readouts_are_local_and_independent(staged_chromium, width, hei
         errors = []
         page.on("pageerror", lambda error: errors.append(str(error)))
         assert page.goto(os.environ["STUDIO_ORIGIN"] + "/tools/#better-than-word").ok
-        page.locator("#rich-markdown-preset").select_option("docs/handbook.md")
+        open_document(page, "docs/handbook.md")
         frame = page.frame_locator("#rich-markdown-live")
         first = frame.locator('.dw-read[aria-label="離隔 (FSR比)を動かす"]')
         second = frame.locator('.dw-read[aria-label="波長 (µm)を動かす"]')

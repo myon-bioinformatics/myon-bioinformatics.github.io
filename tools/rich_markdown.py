@@ -88,7 +88,6 @@ CSS = """
 @media(max-width:560px){#rich-markdown-document .rich-markdown-math-grid{grid-template-columns:minmax(0,1fr)}}
 #rich-markdown-panel button,#rich-markdown-panel summary{min-height:44px}
 #rich-markdown-panel input,#rich-markdown-panel select,#rich-markdown-panel textarea{accent-color:var(--ui-accent)}
-#rich-markdown-preset{display:block;width:100%;min-width:0;max-width:100%;min-height:44px}
 #rich-markdown-source{display:block;width:100%;min-height:16rem;max-height:32rem;field-sizing:content;overscroll-behavior:contain;resize:vertical;padding:16px;font:inherit;font-family:ui-monospace,monospace;tab-size:2;color:inherit;background:transparent;border:1px solid var(--ui-border);border-radius:8px}
 #rich-markdown-live{width:100%;border:0}
 #rich-markdown-live:not([hidden]){display:block}
@@ -194,10 +193,13 @@ const action = () => {
   };
 };
 let room, booting, asked = 0, manuscriptVersion = 0, later;
-const presetSelect = at('preset');
-const initialPreset = presetSelect?.value ?? '', initialFragment = article.innerHTML;
+const initialPreset = cfg.source, initialFragment = article.innerHTML;   // 📂 the header's 📗 row and 📚 pull-down open the documents
 let presetValue = initialPreset, presetText = box.value;
-const selectManuscript = value => { presetValue = value; if (presetSelect) presetSelect.value = value; };
+const selectManuscript = value => {
+  presetValue = value;
+  const note = /^docs\/(.+)\.md$/.exec(value)?.[1] ?? '';
+  for (const pick of document.querySelectorAll('[data-chrome-choice="note"]')) pick.value = value === initialPreset ? '' : note;
+};
 const python = async (progress, name, ...args) => {                       // 🐍 this tool's own module, in MAKIMONO's Pyodide room
   room ??= pythonRoom({runtime: cfg.pyodide, sources: new URL(cfg.sources, location.href).href, module: 'makimono_pyodide'});
   if (!room.ready) { progress('⏳ 🐍'); await (booting ??= room.boot().finally(() => { booting = null; })); }
@@ -306,31 +308,30 @@ box.addEventListener('input', () => {
     catch (error) { report(failure(error)); }
   }, 400);
 });
-if (presetSelect && cfg.presets) {
-  presetSelect.addEventListener('change', async () => {
-    const key = presetSelect.value, next = cfg.presets[key];
-    if (typeof next !== 'string') return;
-    const english = document.querySelector('[data-ui-chrome]')?.lang === 'en';
-    if (box.value !== presetText && box.value !== next && !window.confirm(english
-      ? 'Replace the current Markdown draft with the selected document?'
-      : '編集中のMarkdown原稿を、選んだ文書で置き換えますか？')) {
-      selectManuscript(presetValue);
-      return;
-    }
-    ++manuscriptVersion;
-    selectManuscript(key);
-    presetText = next;
-    const report = action(), progress = text => report(text, false);
-    try {
-      clearTimeout(later);
-      const content = key === initialPreset ? initialFragment : cfg.preset_fragments[key];
-      if (typeof content !== 'string') throw new Error('Missing built preset');
-      box.value = next;
-      await show(progress, content);
-      report('');
-    } catch (error) { report(failure(error)); }
-  });
-}
+document.addEventListener('ui-chrome-action', async event => {
+  const {key, value} = event.detail || {};
+  const path = 'docs/' + (key === 'note' ? value : key) + '.md', next = cfg.presets[path];
+  if (typeof next !== 'string' || !event.target.contains?.(box)) return;
+  const english = document.querySelector('[data-ui-chrome]')?.lang === 'en';
+  if (box.value !== presetText && box.value !== next && !window.confirm(english
+    ? 'Replace the current Markdown draft with the selected document?'
+    : '編集中のMarkdown原稿を、選んだ文書で置き換えますか？')) {
+    selectManuscript(presetValue);
+    return;
+  }
+  ++manuscriptVersion;
+  selectManuscript(path);
+  presetText = next;
+  const report = action(), progress = text => report(text, false);
+  try {
+    clearTimeout(later);
+    const content = path === initialPreset ? initialFragment : cfg.preset_fragments[path];
+    if (typeof content !== 'string') throw new Error('Missing built preset');
+    box.value = next;
+    await show(progress, content);
+    report('');
+  } catch (error) { report(failure(error)); }
+});
 const applyImported = (version, original, markdown, report) => {
   if (manuscriptVersion !== version || box.value !== original) {
     report('原稿が変更されたため読み込み結果を適用しませんでした。');
@@ -468,7 +469,7 @@ EXCHANGE_IDS = frozenset({
 })
 RESERVED_IDS = EXCHANGE_IDS | frozenset({
     "tools-chrome", "tools-chat-sheet", "tools-chat-sheet-title", "tools-chat", "tools-chat-log", "tools-chat-input", "home",
-    "better-than-word", "rich-markdown-panel", "rich-markdown-workspace", "rich-markdown-preset", "rich-markdown-source",
+    "better-than-word", "rich-markdown-panel", "rich-markdown-workspace", "rich-markdown-source",
     *(f"rich-markdown-{key}" for key in INPUT_FORMATS), "rich-markdown-preview", "rich-markdown-status",
     "rich-markdown-document", "rich-markdown-live", "rich-markdown-conversion", "rich-markdown-html-source",
     "rich-markdown-html-convert", "rich-markdown-config", "rich-markdown-layer", "rich-markdown-layer-view",
@@ -893,17 +894,20 @@ def panel(ui):
         label = html.escape(f'{name}（{"/".join(formats)}）', quote=True)
         inputs.append(f'<input class="ui-input" type="file" id="rich-markdown-{key}" data-chrome-io="{label}" '
                       f'aria-label="{label}" accept="{",".join(formats)}">')
-    preset_options = "".join(
-        f'<option value="{html.escape(path, quote=True)}"{" selected" if path == SOURCE else ""}>{html.escape(label)}</option>'
-        for path, label in entries
-    )
+    # 📂 opens them: 📚 the notes in one pull-down (a lone note is a row), 📗 the handbook as a row
+    notes = [{"label": label, "value": Path(path).stem} for path, label in entries if path != SOURCE]
+    if len(notes) > 16:
+        raise ValueError(f"📂 📚 lists up to 16 notes beside the handbook, not {len(notes)}")
+    opens = ([{"label": "📚 解説ノート", "key": "note", "options": notes}] if len(notes) > 1
+             else [{"label": note["label"], "key": note["value"]} for note in notes])
+    opens.append({"label": dict(entries)[SOURCE], "key": Path(SOURCE).stem})
     drawn_html = "".join(fragments.values())
     shared_css = market.fragment_css(drawn_html, ascii_artist=aa) + notation_css(drawn_html, md, typed=True)
     config = json.dumps({"pyodide": _module("rich_markdown_chat", ROOT / "scripts/chat.py").RUNTIME["pyodide"],
                          "sources": "rich-markdown/python.json", "saves": list(saves),
                          "languages": list(build_time),
                          "paged_css": shared_css + PAGED_CSS,
-                         "presets": presets_map,
+                         "presets": presets_map, "source": SOURCE,
                          "preset_fragments": {path: markup for path, markup in fragments.items()
                                               if path != SOURCE}}).replace("<", "\\u003c")
     equation_exchange = (
@@ -923,8 +927,6 @@ def panel(ui):
         f'<select class="ui-input" id="rich-markdown-layer" aria-label="中間データ">{layers}</select></p>'
         '<div id="rich-markdown-workspace">'
         '<details open><summary>✍️ Markdown 原稿（📂 入力・💾 出力）</summary>'
-        '<label for="rich-markdown-preset">📚 ツール・解説ドキュメント</label>'
-        f'<select class="ui-input" id="rich-markdown-preset" aria-label="ツール・解説ドキュメント"><option value="" hidden>—</option>{preset_options}</select>'
         '<textarea id="rich-markdown-source" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="Markdown 原稿" data-chrome-copy="Markdown 原稿" placeholder="# 見出し&#10;ここに Markdown を書く、または 📂 で読み込み">' + html.escape(source) + '</textarea>'
         + "".join(inputs)
         + '</details><div id="rich-markdown-preview"><p id="rich-markdown-status" role="status" aria-live="polite"></p>'
@@ -939,7 +941,7 @@ def panel(ui):
         + '<p>一般的な見出し・段落・表・リンクを変換します。完全な<abbr title="HyperText Markup Language">HTML</abbr>・<abbr title="Cascading Style Sheets">CSS</abbr>の再現ではありません。'
         '<abbr title="Comma-Separated Values">CSV</abbr>は最初の表、<abbr title="JavaScript Object Notation">JSON</abbr>は最初のJSONコードを出力し、<abbr title="Plain Text">TXT</abbr>は原稿をそのまま保存します。</p></details>'
         + equation_exchange + providers + f'<script type="application/json" id="rich-markdown-config">{config}</script>'
-        + ui.chrome_rows_script({"save": [{"label": label, "key": key} for key, label in saves.items()]}) + '</main>'
+        + ui.chrome_rows_script({"open": opens, "save": [{"label": label, "key": key} for key, label in saves.items()]}) + '</main>'
     )
     page = ui.render_document(title="📝 Better than Word", theme="github-like", trusted_html=body,
                               css=shared_css + CSS)
