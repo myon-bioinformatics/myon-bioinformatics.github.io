@@ -24,6 +24,7 @@ each page's own ☰ ⋯, and 🚪 its Door-to-Door, every page one step from the
 """
 from __future__ import annotations
 
+from collections import Counter
 import argparse
 from concurrent.futures import ThreadPoolExecutor
 import functools
@@ -218,11 +219,15 @@ def tools_words() -> dict[str, list[str]]:
 def front_doors(document: str | None = None, *, samples: frozenset = frozenset()) -> tuple[dict, ...]:
     """🚪 Every page one step from the front page, read from the front page itself (PySaiyanWeBoo's ``page_doors``): a link added to
     it (a card, a card's link, a project, a note) is a row of 🚪, named by the headings above it (🧰 Tools › 🪐 仮想・拡張エリア ›
-    🗼 パラレル東京). Nothing is listed for 🚪 anywhere else."""
+    🗼 パラレル東京). Nothing is listed for 🚪 anywhere else. A link text the page repeats under many headings (each project's
+    🌐 Pages) is named by its heading as well (🌐 Aoi Pages), so every row says where it goes."""
     import pysaiyanweboo as ui
     if document is None:
         document = _front_module().document(ROOT, samples=samples)
-    return tuple(ui.page_doors(document))
+    doors = tuple(ui.page_doors(document))
+    seen = Counter(door['label'] for door in doors)
+    return tuple({**door, 'label': f"{door['path'][-1]} {door['label']}", 'path': door['path'][:-1]}
+                 if seen[door['label']] > 1 and len(door['path']) > 1 else door for door in doors)
 
 
 def _front_snapshot(root: Path, samples: frozenset, guide_demos=()):

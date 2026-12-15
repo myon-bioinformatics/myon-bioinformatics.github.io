@@ -2046,7 +2046,9 @@ def locale_front(locale_providers):
                  if kind == "document" and entry["id"] == "weekly"]
     weekly = blueprobe["locale"].observe(front.documents_html(ROOT, documents))["findings"]
     allowed = tuple(sorted({r"^" + re.escape(value.strip()) + r"$"
-                            for value in [label, *prose, *(item["text"] for item in weekly)]
+                            for value in [label, *prose, *(item["text"] for item in weekly),
+                                          *(f"{door['emoji']} {door['label']}" for door in snapshot[1]      # 🚪 a merged PR's row: its title as GitHub has it
+                                            if re.match(r"#\d+ ", door["label"]))]
                             if value and value.strip()}))
     return markup, front, pages.tools_words(), allowed
 

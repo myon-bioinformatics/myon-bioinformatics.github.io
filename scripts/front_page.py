@@ -124,11 +124,11 @@ def _year_time(year):
 
 
 def _card(card: dict) -> dict:
-    """🔗 A card as the site reads it: 開く → its own #panel or the first member of a view group.
-    Its ``words`` and ``from`` are its own and its tools' together, so 🌐 and the README know them all."""
+    """🔗 A card as the site reads it: 開く → its own #panel, or each tool it holds by that tool's own title (so 🚪 names them as the
+    shelf does). Its ``words`` and ``from`` are its own and its tools' together, so 🌐 and the README know them all."""
     held = card.get('with', ())
     own = [('開く →', f"./tools/#{card['id']}")] if 'make' in card or 'build' in card else []
-    entry = [('開く →', f"./tools/#{held[0]['id']}")] if held else []
+    entry = [(f"{tool['title']} →", f"./tools/#{tool['id']}") for tool in held]
     return {'links': own or entry, **card,
             'words': {ja: row for part in (card, *held) for ja, row in part.get('words', {}).items()},
             'from': tuple(dict.fromkeys(name for part in (card, *held) for name in part.get('from', ())))}
