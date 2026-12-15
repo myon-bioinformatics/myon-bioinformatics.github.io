@@ -527,7 +527,7 @@ def test_refresh_and_cli_output_are_reproducible(tmp_path):
     import sys
     root = tmp_path / 'source'
     for relative in (
-        'pyproject.toml', 'uv.lock', 'profile.json', 'site.xml', 'services.json', 'projects.json',
+        'pyproject.toml', 'uv.lock', 'profile.json', 'services.json', 'projects.json',
         'api/repos.json', 'docs/weekly-view.md',
         'scripts/project_pages.py', 'scripts/front_page.py', 'scripts/map_tool.py',
         'tools/rich_markdown.py', 'docs/rich-markdown-presets.toon', 'docs/intro.md', 'docs/intro.ja.md', 'docs/simulation.md',
@@ -545,6 +545,7 @@ def test_refresh_and_cli_output_are_reproducible(tmp_path):
         'vendor/ironlib/pptx_mapping.py', 'vendor/ironlib/slide_shell.json',                  # 📝 and its slide writer (tools/rich-markdown/python.json)
         *(source.relative_to(ROOT) for source in sorted((ROOT / 'scripts').glob('world*.py'))),
         *(source.relative_to(ROOT) for source in sorted((ROOT / 'docs').glob('world-*.md'))),   # 📝 the worlds' manuscripts
+        *(source.relative_to(ROOT) for source in sorted((ROOT / 'docs').glob('tool-*.md'))),    # 🧰 the tools' manuscripts around their apps
         'docs/icons.md',                                                                       # 🛖 the world's own icon registry (scripts/world.py)
     ):
         directory = (root / relative).parent

@@ -75,7 +75,7 @@ def moving(shown: str) -> list[str]:
 
 @pytest.mark.parametrize("path", [path for path, _ in ENTRIES])
 def test_every_catalogue_document_is_still_as_the_build_draws_it(path):
-    source = (ROOT / path).read_text(encoding="utf-8")
+    source = RICH.preset_documents()[path]                              # 🧲 the handbook as shown: its examples gathered
     assert not ANIMATED_SOURCE.search(source), path
     assert moving(RICH.render_fragment(source, with_toc=True)) == [], path
 

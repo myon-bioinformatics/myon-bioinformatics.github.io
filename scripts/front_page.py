@@ -41,7 +41,6 @@ _site_url = _services['portfolio']['pages']['url']
 # floor added there is a 🛗 row, a link of the 🪐 card, so a 🚪 row (🚪 reads this page's links), and a 🎥 frame; its emoji follow
 # the card's text and its names join the card's words.
 _shell, _world = (runpy.run_path(str(Path(__file__).with_name(name))) for name in ('world_shell.py', 'world.py'))
-_parse_xml = runpy.run_path(str(Path(__file__).resolve().parents[1] / 'vendor/ironlib/xml_structure.py'))['parse_xml_element']
 _tree = _shell['places'](types.SimpleNamespace(**_world))
 _places = {place['route']: place['label'] for place in _tree} | {
     floor['href']: floor['label'] for place in _tree for floor in place['floors'] if floor['real'] and floor['href']}
@@ -50,41 +49,50 @@ _english = {tool['label']: tool['label_en'] for spec in _world['EXAMPLES'].value
             for tool in (spec.get('tools') or {}).values() if tool.get('label_en')}        # the name its own world gives it (label_en)
 WIRING = {
  'documents': {},
- 'rich-markdown': {'from': ('markdown', 'ascii_artist', 'DRAgoWing', 'Ironmate', 'PySaiyanWeBoo'), 'make': 'tools/rich_markdown.py:panel'},
- 'html-import': {'saves': ('txt', 'docx'), 'from': ('PySaiyanWeBoo',), 'make': 'html_import_panel'},
- 'format-lab': {'saves': ('txt', 'docx'), 'from': ('myon-bioinformatics', 'PySaiyanWeBoo'),
+ 'rich-markdown': {'make': 'tools/rich_markdown.py:panel'},
+ 'html-import': {'saves': ('txt', 'docx'), 'make': 'html_import_panel'},
+ 'format-lab': {'saves': ('txt', 'docx'),
                 'build': {'repository': 'myon-bioinformatics/myon-bioinformatics', 'run': ('tools/format-lab/build.py', '{out}')}},
- 'maps': {'from': ('PySaiyanWeBoo',), 'make': 'maps_panel'},
- 'worlds': {'tap': '.ui-world-pick [data-emoji]', 'from': ('PySaiyanWeBoo', 'OnTautoLogy'), 'make': 'worlds_panel',   # 🌍 not the map
+ 'maps': {'make': 'maps_panel'},
+ 'worlds': {'tap': '.ui-world-pick [data-emoji]', 'make': 'worlds_panel',   # 🌍 not the map
             'places': ' '.join(label.partition(' ')[0] for label in _places.values()),
             'words': {**{ja: [en] * 10 for ja, en in _english.items() if ja in _named},
                       **{ja: list(row) for ja, *row in _world['WORLD_TEXT'].values() if ja in _named}},
             'links': [('開く →', './tools/#worlds')] + [(f'{label} →', f'./tools/#{name}') for name, label in list(_places.items())[1:]]},
- 'slide-studio': {'from': ('PySaiyanWeBoo', 'Ironmate'), 'build': {'repository': 'myon-bioinformatics/Ironmate', 'run': ('portfolio:slide-studio',)}},
- 'heatmap': {'saves': ('csv', 'xlsx'), 'from': ('DRAgoWing', 'Ironmate'),
+ 'slide-studio': {'build': {'repository': 'myon-bioinformatics/Ironmate', 'run': ('portfolio:slide-studio',)}},
+ 'heatmap': {'saves': ('csv', 'xlsx'),
              'build': {'repository': 'myon-bioinformatics/DRAgoWing', 'run': ('scripts/build_heatmap_page.py',)},   # 🌡️ its page on stdout
              'links': [('開く →', './tools/#heatmap'), ('📽️ 画像・スライド工房で編集 →', './tools/#slide-studio')]},
- 'chat': {'from': ('markdown', 'ascii_artist', 'cli_args', 'xprobe', 'TalkCompress', 'MAKIMONO', 'Err-o-RoadRunner', 'PySaiyanWeBoo'),
-          'make': 'chat_panel', 'record': 'record_chat'},
- 'gif': {'from': ('PySaiyanWeBoo',), 'make': 'gif_panel'},
- 'listen': {'from': ('SciSeqInfSuites', 'DRAgoWing', 'PySaiyanWeBoo'), 'make': 'scripts/listen_lab.py:listen_panel'},
- 'molecule': {'from': ('MAKIMONO', 'SciSeqInfSuites', 'DRAgoWing', 'PySaiyanWeBoo'), 'make': 'molecule_panel'}}
+ 'chat': {'make': 'chat_panel', 'record': 'record_chat'},
+ 'gif': {'make': 'gif_panel'},
+ 'listen': {'make': 'scripts/listen_lab.py:listen_panel'},
+ 'molecule': {'make': 'molecule_panel'}}
 LANGUAGES = ('en', 'fr', 'es', 'pt', 'ar', 'zh', 'ru', 'id', 'de', 'sw')   # 🌐 the order of a ``words`` row
 
 
-def wiring(written: dict) -> dict[str, dict]:
-    """🧰 How each tool is made, by ``id``: ``WIRING``, and each ``pages`` row of the manuscript (``tool``, ``source``, ``from``):
-    a tool whose #panel is only that Markdown＋TOON manuscript (``tools/rich_markdown.py:manuscript_panel``), so making or
-    remaking it touches no Python. ``from`` is the repositories it is built from, separated by spaces."""
+def wiring(written: dict, root: Path | None = None) -> dict[str, dict]:
+    """🧰 How each tool is made, by ``id``: ``WIRING`` joined with the manuscript's ``pages`` rows (``tool``, ``source``, ``from``).
+    Every tool is a page written in Markdown＋TOON (``source``, a ``docs/*.md`` that opens with its ``# `` title) and built
+    from the repositories in ``from`` (separated by spaces). A tool in ``WIRING`` keeps its working app (``make``/``build``), and
+    its manuscript says where that app sits with one ``app: <id>`` fence, its prose around it; any other row is a page of its
+    manuscript alone (``tools/rich_markdown.py:manuscript_panel``), so making or remaking it touches no Python."""
+    base = Path(__file__).resolve().parents[1] if root is None else Path(root)
     pages = written.get('pages', [])
     named = [row.get('tool') for row in pages]
-    if len(set(named)) != len(named) or set(named) & set(WIRING) or not all(
+    apps = {tool for tool, wired in WIRING.items() if 'make' in wired or 'build' in wired}
+    if len(set(named)) != len(named) or not apps <= set(named) or set(named) & (set(WIRING) - apps) or not all(
             isinstance(row, dict) and set(row) == {'tool', 'source', 'from'} and isinstance(row['tool'], str)
             and isinstance(row['source'], str) and re.fullmatch(r'docs/[a-z0-9]+(?:-[a-z0-9]+)*\.md', row['source'])
             and isinstance(row['from'], str) and row['from'].split() for row in pages):
-        raise ValueError(f'{MANUSCRIPT}: 🧰 pages name a new tool once, its docs/*.md manuscript and the repositories it is from')
-    return WIRING | {row['tool']: {'from': tuple(row['from'].split()), 'make': 'tools/rich_markdown.py:manuscript_panel',
-                                   'source': row['source']} for row in pages}
+        raise ValueError(f'{MANUSCRIPT}: 🧰 pages name every tool once, its docs/*.md manuscript and the repositories it is from')
+    for row in pages:
+        page = _markdown_source(base, row['source'])
+        apps_named = _rich_markdown().app_named(page)
+        if not re.match(r'# \S', page) or apps_named != ([row['tool']] if row['tool'] in apps else []):
+            raise ValueError(f"{row['source']}: opens with a # title and holds one app: {row['tool']} fence when the tool "
+                             f"is an app, none otherwise")
+    return WIRING | {row['tool']: {**WIRING.get(row['tool'], {'make': 'tools/rich_markdown.py:manuscript_panel'}),
+                                   'from': tuple(row['from'].split()), 'source': row['source']} for row in pages}
 
 
 def _shelf(written: dict) -> list[dict]:
@@ -536,7 +544,7 @@ def table_bars(fragment: str) -> str:
 
 
 def documents_html(root: Path, documents) -> str:
-    """📄 The reviewed .md files site.xml lists (``document``: ``id``, ``title``, ``source``, optional ``note``), each one a section
+    """📄 The reviewed .md files the 🗺️ layout lists (``document``: ``id``, ``title``, ``source``, optional ``note``), each one a section
     of this page at ``#id`` (so ☰ lists it), turned into HTML at build time. A new document is a new row there, not a new page.
     📊 A table's number columns are drawn as bars (``table_bars``)."""
     if not isinstance(documents, list) or len(documents) > 8:
@@ -560,32 +568,41 @@ def documents_html(root: Path, documents) -> str:
 
 
 def site_layout(root: Path) -> tuple[str, list]:
-    """Read this site's section order and Markdown references; no actions or executable expressions."""
-    layout = _parse_xml((root / 'site.xml').read_bytes())   # 🏷 Ironmate's bounded parse: no DTD or entity declarations
-    if layout.tag != 'site' or set(layout.attrib) != {'defaultViewMode'} or layout.attrib['defaultViewMode'] not in MODES:
-        raise ValueError('site.xml requires a site with a supported defaultViewMode')
+    """🗺️ The front page's order, read from its manuscript (docs/intro.md, 🗺️ Page: ``view`` and ``layout``): each built-in
+    section once (its heading and line under it, ``title``/``title_ja``, ``note``/``note_ja``), and up to eight reviewed Markdown
+    documents (a row with ``source``). Placement and words only: no actions or expressions."""
+    data = manuscript(root)
+    mode, layout = data.get('view'), data.get('layout')
+    if mode not in MODES:
+        raise ValueError(f'{MANUSCRIPT}: 🗺️ view is one of {", ".join(MODES)}')
     required = {'intro', 'profile', 'projects', 'ai-highlights', 'tools'}
-    if not 5 <= len(layout) <= 13 or (layout.text or '').strip():
-        raise ValueError('site.xml lists the five sections and up to eight Markdown documents')
-    seen, entries = set(), []
-    for node in layout:
-        entry = dict(node.attrib)
-        key = entry.get('id', '')
-        if len(node) or (node.text or '').strip() or (node.tail or '').strip() or key in seen:
-            raise ValueError('site.xml entries are empty elements with unique ids')
-        if node.tag == 'section':
-            if set(entry) != {'id'} or key not in required:
-                raise ValueError('site.xml names an unknown section')
-        elif node.tag == 'document':
-            if key in required:
-                raise ValueError('a document id cannot name a built-in section')
+    keys = {'id', 'title', 'title_ja', 'note', 'note_ja', 'source'}
+    if not isinstance(layout, list) or not all(isinstance(row, dict) and set(row) == keys and all(
+            isinstance(row[key], str) for key in keys) for row in layout):
+        raise ValueError(f'{MANUSCRIPT}: 🗺️ layout rows are {", ".join(sorted(keys))}')
+    ids = [row['id'] for row in layout]
+    documents = [row for row in layout if row['source']]
+    if len(set(ids)) != len(ids) or {row['id'] for row in layout if not row['source']} != required or len(documents) > 8:
+        raise ValueError(f'{MANUSCRIPT}: 🗺️ layout places each built-in section once and up to eight documents')
+    entries = []
+    for row in layout:
+        if row['source']:
+            entries.append(('document', {'id': row['id'], 'title': row['title'], 'source': row['source'],
+                                         **({'note': row['note']} if row['note'] else {})}))
+        elif row['id'] != 'intro' and not row['title']:
+            raise ValueError(f"{MANUSCRIPT}: 🗺️ {row['id']} has a title")
         else:
-            raise ValueError('site.xml accepts only section and document elements')
-        seen.add(key)
-        entries.append((node.tag, entry))
-    if not required <= seen:
-        raise ValueError('site.xml must include every built-in section once')
-    return layout.attrib['defaultViewMode'], entries
+            entries.append(('section', {key: row[key] for key in ('id', 'title', 'title_ja', 'note', 'note_ja')}))
+    return mode, entries
+
+
+def heading(entry) -> str:
+    """🗺️ A built-in section's heading in 🌐's two page languages (``title_ja`` only when the Japanese differs)."""
+    return ui_text(entry['title'], entry['title_ja'] or entry['title'])
+
+
+def note(entry) -> str:
+    return ui_text(entry['note'], entry['note_ja'] or entry['note']) if entry['note'] else ''
 
 
 def rows(ui) -> str:
@@ -614,10 +631,12 @@ def document(root: Path | None = None, ui=None, samples=frozenset(), guide_demos
             f'<script type="application/json" id="page-data">{_inline_json({"modes": MODES, "fallback": AI_FALLBACK, "defaultViewMode": mode})}</script>\n')
     script = ui.module_script('\n'.join((ui.js_source('collection.js'), SCRIPT)))
     views = views_html(profile, projects)
-    sections = {'intro': intro_section_html(root), 'profile': profile_section_html(views['profile']),
-                'projects': projects_section_html(views['projects'], topic_buttons(projects), guide_demo_gallery(ui, projects, guide_demos)),
-                'ai-highlights': highlights_section_html(views['highlights']), 'tools': tools_section_html(samples)}
-    content = ''.join(sections[entry['id']] if kind == 'section' else documents_html(root, [entry]) for kind, entry in layout)
+    sections = {'intro': lambda entry: intro_section_html(root), 'profile': lambda entry: profile_section_html(views['profile'], entry),
+                'projects': lambda entry: projects_section_html(views['projects'], topic_buttons(projects), entry,
+                                                                guide_demo_gallery(ui, projects, guide_demos)),
+                'ai-highlights': lambda entry: highlights_section_html(views['highlights'], entry),
+                'tools': lambda entry: tools_section_html(entry, samples)}
+    content = ''.join(sections[entry['id']](entry) if kind == 'section' else documents_html(root, [entry]) for kind, entry in layout)
     style = '\n' + palettes + '\n' + ui.tabs_css() + '\n' + market.fragment_css(content, ascii_artist=aa) + '\n' + STYLE + '\n  '
     return ''.join((
         '<!doctype html>\n<html lang="en">\n',
@@ -684,9 +703,9 @@ def intro_section_html(root: Path | None = None) -> str:
     return f'    <section id="intro" class="container intro">\n      <h2 id="intro-title">{title}</h2>\n      {content}\n    </section>\n\n'
 
 
-def profile_section_html(view) -> str:
+def profile_section_html(view, entry) -> str:
     return f'''    <section id="profile" class="container">
-      <h2>{ui_text('🧑‍💻 Profile', '🧑‍💻 プロフィール')}</h2>
+      <h2>{heading(entry)}</h2>
       <div id="profile-render-root"></div>
 {view}
     </section>
@@ -729,10 +748,10 @@ def guide_demo_gallery(ui, projects, demos) -> str:
             + tabs(repos, 'guide-demo-repos') + '</section>')
 
 
-def projects_section_html(view, topics, guide_demos='') -> str:
+def projects_section_html(view, topics, entry, guide_demos='') -> str:
     return f'''    <section id="projects" class="container">
-      <h2>{ui_text('🚀 Projects', '🚀 プロジェクト')}</h2>
-      <p class="section-sub">{ui_text("Each card is a public repository: the title opens GitHub, 🌐 Pages opens the live site when there is one, and 📄 opens a recorded example on this portfolio.", "カードは公開リポジトリです。タイトルでGitHub、🌐 Pagesで公開サイト、📄でこのポートフォリオに記録した見本を開けます。")}</p>
+      <h2>{heading(entry)}</h2>
+      <p class="section-sub">{note(entry)}</p>
       <div class="projects-controls" id="projects-controls">
         <search class="project-search-wrap">
           <input class="ui-input" type="search" id="project-search-input" autocomplete="off" enterkeyhint="search" spellcheck="false" placeholder="Search projects by name, description, or topic..." aria-label="Search projects">
@@ -755,10 +774,10 @@ def projects_section_html(view, topics, guide_demos='') -> str:
 '''
 
 
-def highlights_section_html(view) -> str:
+def highlights_section_html(view, entry) -> str:
     return f'''    <section id="ai-highlights" class="container">
       <div class="section-header-wrap">
-        <h2>{ui_text('🤖 AI & Tech Highlights', '🤖 AI・技術の注目例')}</h2>
+        <h2>{heading(entry)}</h2>
         <button type="button" id="ai-highlights-refresh" class="btn-refresh" aria-label="Refresh AI highlights">🎲 Shuffle</button>
       </div>
       <p id="ai-highlights-status" class="section-sub" role="status">Curated examples — checking live GitHub data.</p>
@@ -769,10 +788,10 @@ def highlights_section_html(view) -> str:
 '''
 
 
-def tools_section_html(samples=frozenset()) -> str:
+def tools_section_html(entry, samples=frozenset()) -> str:
     return f'''    <section id="tools" class="container">
-      <h2>{ui_text('🧰 Tools', '🧰 ツール')}</h2>
-      <p>{ui_text("Browser tools. 🧩 shows their source repositories; find guides, checks and GIFs under 🌐 Pages in Projects.", "ブラウザで使う道具。🧩 は作りに使ったリポジトリ（それぞれの使い方・検証・GIF は 🚀 プロジェクトの 🌐 Pages）。")}</p>
+      <h2>{heading(entry)}</h2>
+      <p>{note(entry)}</p>
 {portal_cards(samples)}    </section>
 
 '''

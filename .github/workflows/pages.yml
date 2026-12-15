@@ -10,7 +10,7 @@ on:
     paths:
       - ".github/workflows/pages.yml"
       - "pyproject.toml"
-      - "site.xml"
+      - "docs/**"
       - "scripts/publish_composition.py"
       - "pipelines/pages-browser-modules.toml"
       - "scripts/ci_checks.py"

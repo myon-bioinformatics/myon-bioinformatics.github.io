@@ -346,8 +346,7 @@ def maps_panel(ui) -> str:
 
 def gif_panel(ui) -> str:
     """🎞 PySaiyanWeBoo's GIF maker."""
-    return ui.gif_maker_document(filename='gif-kobo.gif', css=ui.bundled_css(),      # 📂 💾 its file inputs and its save are the header's here
-                                 intro='📂 で画像を選ぶ → ▶ つくる → 💾 で保存。端末の中だけで作り、画像はどこにも送らず、残しもしない。')
+    return ui.gif_maker_document(filename='gif-kobo.gif', css=ui.bundled_css(), intro='')   # 📂 💾 the header's; its words: docs/tool-gif.md
 
 
 # ⚛️ The molecule viewer: atoms are 3Dmol's (MAKIMONO's builder puts the pinned 3dmol.mjs in tools/vendor/ at deploy), the
@@ -1661,7 +1660,7 @@ def tool_panels(output: Path | None = None, root: Path = ROOT) -> dict[str, tupl
         source, repository = f'tools/{card["id"]}/index.html', card['build']['repository']
         built = Path(output) / source if output else None
         if card['id'] in made and built.is_file():
-            data = built.read_bytes()
+            data = _rich().around_app(importlib.import_module(DISTRIBUTION), built.read_text(encoding='utf-8'), card['source'], card['id']).encode('utf-8')
             if card['id'] == 'format-lab':
                 notes = root / 'docs/format-lab'
                 sample = _front_module().markdown_fragment(notes, 'verification.md')
@@ -1685,6 +1684,12 @@ def tool_panels(output: Path | None = None, root: Path = ROOT) -> dict[str, tupl
     return panels
 
 
+@functools.cache
+def _rich() -> ModuleType:
+    """📝 tools/rich_markdown.py, loaded once: it puts each tool's manuscript around its app (``around_app``)."""
+    return load_module('rich_markdown', 'tools/rich_markdown.py')
+
+
 def _named(name: str):
     """A card's ``make`` or ``record``: a local function, or ``path/to/module.py:function`` from the repository root."""
     path, _, function = name.rpartition(':')
@@ -1703,10 +1708,15 @@ def card_parts(ui, output: Path | None = None, *, recorded: bool = False) -> dic
         make = _named(card['make'])
         if ('output' in inspect.signature(make).parameters) != recorded:
             continue
-        made = make(ui, output) if recorded else make(ui, card['source']) if 'source' in card else make(ui)
+        alone = card['make'] == 'tools/rich_markdown.py:manuscript_panel'
+        made = make(ui, output) if recorded else make(ui, card['source']) if alone else make(ui)
         made = {f'tools/#{card["id"]}': made} if isinstance(made, str) else made
-        if [key.partition('#')[2] for key in made if '#' in key] != [card['id']]:
+        panel = [key for key in made if '#' in key]
+        if [key.partition('#')[2] for key in panel] != [card['id']]:
             raise ValueError(f"🧰 {card['id']}: its maker makes one #panel, named as the card: {sorted(made)}")
+        if not alone and 'source' in card:                      # 📝 its manuscript's words around the app
+            page = made[panel[0]]
+            made[panel[0]] = _rich().around_app(ui, page.decode('utf-8') if isinstance(page, bytes) else page, card['source'], card['id'])
         parts.update({key: data.encode('utf-8') if isinstance(data, str) else data for key, data in made.items()})
     return parts
 
