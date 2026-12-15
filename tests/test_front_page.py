@@ -614,6 +614,32 @@ def _in_view(page, id, frame=None):
 
 
 @pytest.mark.parametrize("width", (320, 1280))
+def test_better_than_word_says_its_help_from_the_side(page, width):
+    """❓ 💡 The manuscript's ❓ and 💡 sections: the side's ❓ opens its manual and 💡 starts its hints, not ⋯, and the page's own
+    openers are out of sight."""
+    errors = []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    page.set_viewport_size({"width": width, "height": 800})
+    page.goto("/tools/#better-than-word")
+    page.wait_for_function("uiViews.current === 'better-than-word' && document.querySelector('.ui-chrome[data-js]')")
+    ask, tip = (page.locator(f'.ui-chrome [data-menu="{kind}"] > summary') for kind in ("help", "hint"))
+    expect(ask).to_be_visible()
+    expect(tip).to_be_visible()
+    expect(page.locator('.ui-chrome [data-menu="more"] [data-chrome-help-row]')).to_have_count(0)
+    expect(page.locator('#better-than-word [data-chrome-help]').first).to_be_hidden()
+    ask.click()
+    manual = page.locator("#better-than-word-manual")
+    expect(manual).to_be_visible()
+    expect(manual.locator("table")).to_have_count(1)
+    page.keyboard.press("Escape")
+    expect(manual).not_to_be_visible()
+    tip.click()
+    expect(page.locator("#better-than-word-hint-1")).to_be_visible()
+    page.keyboard.press("Escape")
+    assert not errors, errors
+
+
+@pytest.mark.parametrize("width", (320, 1280))
 def test_rich_markdown_contents_bring_each_heading_of_the_build_into_view(page, width):
     """📑 The static 目次 above the build's document: each entry scrolls its heading into view without leaving the view."""
     errors = []

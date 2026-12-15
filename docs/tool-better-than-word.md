@@ -6,6 +6,8 @@
 app: better-than-word
 ```
 
+## ❓ 使い方
+
 | 操作 | 場所 | できること |
 | --- | --- | --- |
 | 🔍 | 原稿の上 | 仕上がりの代わりに中間データ（ブロック・HTML・見出しとリンク・Base64）を見る |
@@ -14,3 +16,12 @@ app: better-than-word
 | 📋 | サイド | 原稿や中間データをコピー |
 
 HTML は貼っても読み込めます（見出し・本文・表・リンクを Markdown に）。Base64 は 📂 で元のファイルに戻し、🔍 で SHA-256 と並べて確かめます。原稿は端末の中で描き、どこにも送りません。
+
+## 💡 ヒント
+
+```toon
+hints[3]{target,title,text}:
+  "#rich-markdown-source",原稿,ここに Markdown＋TOON を打つと、そのたびに右へ描き直します。
+  "#rich-markdown-layer",🔍 中間データ,仕上がりの代わりに、ブロック・HTML・見出しとリンク・Base64 を見られます。
+  "#rich-markdown-preview",仕上がり,描けた形です。💾 で Markdown・Word・HTML などに保存できます。
+```
