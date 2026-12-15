@@ -1245,11 +1245,14 @@ def test_better_than_word_opens_and_saves_the_same_formats_and_shows_its_layers_
     assert page.locator(opens + " [data-chrome-io-row] label").all_text_contents() == [
         f'{name}（{"/".join(formats)}）' for name, formats in rich.INPUT_FORMATS.values()]
     cam.hold(500)
+    with page.expect_file_chooser() as chooser:
+        page.locator(opens + " [data-chrome-io-row] label").filter(has_text="📝 Markdown").click()
+    chooser.value.set_files({"name": "mine.md", "mimeType": "text/markdown", "buffer": source.encode("utf-8")})
+    expect(page.locator("#rich-markdown-source")).to_have_value(source, timeout=60000)
     page.click(saves + " > summary")                                                                    # 💾 the same formats, in the same order
     assert page.locator(saves + " [data-chrome-action]:visible").all_text_contents() == list(rich.SAVES.values())
     assert [label.split("（")[0] for label in rich.SAVES.values()][:7] == [name for name, _ in rich.INPUT_FORMATS.values()][:7]
     cam.hold(500)
-    page.fill("#rich-markdown-source", source)
     with page.expect_download(timeout=60000) as download:
         if not page.evaluate("document.querySelector('.ui-chrome [data-menu=save]').open"):
             page.click(saves + " > summary")
