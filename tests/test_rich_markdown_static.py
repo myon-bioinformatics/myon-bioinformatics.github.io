@@ -132,3 +132,25 @@ def test_a_gif_series_fence_is_refused_before_it_is_drawn():
     for body in (gif_series, with_meta):
         assert ANIMATED_SOURCE.search("```dragowing-figure\n" + body + "\n```")
     assert not ANIMATED_SOURCE.search("```dragowing-figure\n" + still + "\n```")
+
+
+def test_explicit_gif_demo_input_is_rendered_without_changing_the_static_guide():
+    source = """```toon
+gif-series:
+  title: 急変ステップ（smear: true / 8 フレーム）
+  width: 280
+  height: 140
+  frames: 8
+  delay_cs: 8
+  smear: true
+  series[1]:
+    - name: step
+      color: "#38bdf8"
+      x[5]: 0,0.25,0.5,0.75,1
+      y[5]: 0,0.1,1,1,1
+```
+"""
+    shown = RICH.render_fragment(source, with_toc=True)
+    assert moving(shown) == ["image/gif"]
+    assert shown.count('src="data:image/gif;base64,R0lGOD') == 1
+    assert shown.lower().count("image/gif") == 1

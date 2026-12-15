@@ -1866,6 +1866,55 @@ def test_cards_and_controls_use_the_pinned_shared_ui(page):
         assert page.locator(selector).first.bounding_box()["height"] >= 44, selector
 
 
+@pytest.mark.parametrize("width", (320, 1280))
+@pytest.mark.parametrize("theme", ("github-like", "terminal"))
+def test_music_timeline_uses_one_observed_time_for_all_tracks(page, width, theme):
+    """Use the actual staged player and timeline with deterministic audio observations."""
+    page.set_viewport_size({"width": width, "height": 848})
+    page.route("**/tools/vendor/tone-studio.min.js", lambda route: route.fulfill(
+        content_type="text/javascript", body="""
+        export const start = async () => {};
+        export const now = () => 0;
+        export const getContext = () => ({rawContext: {get currentTime() {return window.testAudioTime;}}});
+        export class Synth {
+            toDestination() {return this;}
+            triggerAttackRelease() {}
+            dispose() {}
+        }
+        """))
+    page.goto("/tools/#listen")
+    expect(page.locator("#song-audio")).to_be_visible()
+    menu = page.locator('.ui-chrome [data-menu="settings"]')
+    if not menu.evaluate("d => d.open"):
+        menu.locator("> summary").click()
+    page.select_option(".ui-chrome [data-ui-theme-switch]", theme)
+    menu.locator("> summary").click()
+    expect(page.locator("body")).to_have_attribute("data-ui-theme", theme)
+    page.evaluate("""() => {
+        window.testAudioTime = 0;
+        document.dispatchEvent(new CustomEvent("studio-audio-play", {detail: {
+            report: () => {}, tracks: [
+                {name: "旋律", notes: [
+                    {note: "C4", start_us: 0, duration_us: 500000},
+                    {note: null, start_us: 500000, duration_us: 250000},
+                    {note: "D4", start_us: 750000, duration_us: 250000}]},
+                {name: "低音", notes: [{note: "C3", start_us: 0, duration_us: 1000000}]}
+            ]
+        }}));
+    }""")
+    timeline = page.locator("#song-timeline figure")
+    expect(timeline).to_be_visible()
+    active = timeline.locator('[aria-current="time"]')
+    expect(active).to_have_text(["C4", "C3"])
+    for elapsed, expected in [(600000, ["C3"]), (800000, ["D4", "C3"])]:
+        page.evaluate("us => { window.testAudioTime = 0.05 + us / 1e6; }", elapsed)
+        expect(timeline).to_have_attribute("data-position-us", str(elapsed))
+        expect(active).to_have_text(expected)
+    page.locator("#song-stop").click()
+    expect(timeline).to_have_attribute("data-position-us", "0")
+    expect(active).to_have_count(0)
+
+
 def test_music_workshop_uses_shared_hints_and_keeps_its_examples(page):
     page.goto("/tools/#listen")
     lyrics = page.locator("#song-lyrics")
