@@ -240,7 +240,8 @@ def _front_snapshot(root: Path, samples: frozenset, guide_demos=()):
 def oss_doors(*outputs: str) -> tuple[dict, ...]:
     """📜 The side's 🚪 rows for the OSS behind the browser modules this site delivers, as MAKIMONO's builder lists them (its
     ``oss()``): the modules ``pipelines/pages-browser-modules.toml`` builds into ``outputs`` (``{documents}``: 🎨🧮 the rich
-    Markdown's, which every page is written in; ``{assets}``: the 🧰 screen's tools). Without the plan or the builder's checkout, none."""
+    Markdown's, which every page is written in; ``{assets}``: the 🧰 screen's tools), each ``📜 name`` linking to its GitHub page.
+    Without the plan or the builder's checkout, none."""
     import runpy, tomllib
     source = ROOT / 'pipelines/pages-browser-modules.toml'
     plan = tomllib.loads(source.read_text(encoding='utf-8')) if source.is_file() else {'vars': {'builder': '.'}, 'step': []}
@@ -249,7 +250,7 @@ def oss_doors(*outputs: str) -> tuple[dict, ...]:
     if oss is None:
         return ()
     names = [step['run'][3] for step in plan['step'] if step['run'][2:3] == ['{builder}/build.py'] and step['run'][4] in outputs]
-    return tuple({'label': f"📜 {row['name'].rpartition('/')[2]} ({row['license']})"[:40], 'href': row['href']} for row in oss(*names))
+    return tuple({'label': f"📜 {row['name'].rpartition('/')[2]}"[:40], 'href': row['href']} for row in oss(*names))   # 🐙 the name and its GitHub page
 
 
 def tools_site(prefix: str = '../', tools: dict | None = None, *, home: bool = True, samples: frozenset = frozenset(),
