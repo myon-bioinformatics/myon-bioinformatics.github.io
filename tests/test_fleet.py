@@ -133,7 +133,7 @@ def test_portfolio_ci_selects_only_mapped_suites_and_keeps_the_python_baseline()
 def test_browser_lane_installs_locked_python_playwright():
     browser = fleet.workflow_job(ROOT, 'browser')
     install = 'uv sync --locked --only-group browser'
-    front = 'python -m pytest tests/test_front_page.py'
+    front = 'python -m pytest -p no:cacheprovider tests/test_front_page.py'
     assert install in browser
     assert browser.index(install) < browser.index(front)
     assert 'npx ' not in browser
@@ -166,7 +166,7 @@ def test_world_shards_keep_one_partition_and_require_every_report():
     # One copy of every round, with identical collection inputs and distinct outputs.
     assert commands == expected
     provider = browser.index("name: Checkout verified NagoyAction pytest partitioner")
-    group = browser.index("- parallel:")
+    group = browser.rindex("- parallel:")
     upload = browser.index("name: Preserve all World shard JUnit reports")
     assert provider < group < upload < browser.index("name: Preserve screenshots and generated evidence")
     members = browser[group:upload]
@@ -179,7 +179,18 @@ def test_world_shards_keep_one_partition_and_require_every_report():
     assert "    strategy:\n      fail-fast: false\n      matrix:\n        lane: ${{ fromJSON(needs.static.outputs.lanes) }}\n" in browser
     assert "tests/test_front_page.py" not in members
     checks = [step for step in browser.split("\n      - ")[1:] if "python -m pytest" in step and "parallel:" not in step]
-    assert len(checks) == 7 and all("if: matrix.lane == 'front' && needs.static.outputs." in step for step in checks)
+    assert len(checks) == 6 and all("if: matrix.lane == 'front' && needs.static.outputs." in step for step in checks)
+    # 🧵 The front page and the maps are the front lane's own group: one copy of each module, each a separate process
+    # with its own staged site and no shared pytest cache; both run to the end before the World group and the uploads.
+    front = browser.index("- parallel:")
+    assert front < provider and browser.count("- parallel:") == 2
+    pair = browser[front:provider].partition("\n      - ")[0]
+    assert [shlex.split(line.partition("run:")[2]) for line in pair.splitlines() if line.lstrip().startswith("run:")] == [
+        ["python", "-m", "pytest", "-p", "no:cacheprovider", module, "-q", "--durations=10"]
+        for module in ("tests/test_front_page.py", "tests/test_maps.py")]
+    assert pair.count("if: matrix.lane == 'front' && needs.static.outputs.front == 'true'") == 2
+    assert "continue-on-error" not in pair and "tests/world_browser.py" not in pair
+    assert browser.count("tests/test_front_page.py") == browser.count("tests/test_maps.py") == 1
     assert "name: portfolio-browser-evidence-${{ matrix.lane }}\n" in browser[upload:]
     assert "if: ${{ !cancelled() && matrix.lane == 'world' && needs.static.outputs.world == 'true' }}" in browser[upload:]
     assert "path: reports/world-*.xml" in browser[upload:]

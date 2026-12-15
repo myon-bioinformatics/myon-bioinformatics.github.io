@@ -98,7 +98,7 @@ def chat_manuscript(text: str) -> tuple[dict, tuple, dict, dict, dict, dict]:
     tool), ``kinds`` (name, icon and optional aliases per kind) and ``words`` (name and text per
     fixed wording); a name or alias written twice, a command without an example, or a missing word
     is refused here. A tool becomes (description, properties, required) for the page's MCP server;
-    the kinds' names are the six kinds_of can return and the words' names are the twelve the
+    the kinds' names are the six kinds_of can return and the words' names are the twenty the
     replies use, kept in code."""
     blocks = re.findall(r"^```toon\n(.*?)^```[ \t]*$", text, re.M | re.S)
     if len(blocks) != 1:
@@ -180,7 +180,10 @@ def chat_manuscript(text: str) -> tuple[dict, tuple, dict, dict, dict, dict]:
         words[row['name']] = row['text']
     if set(words) != {'help_heading', 'help_command_column', 'help_does_column', 'help_footnote',
                       'here_unknown', 'here_ask_hint', 'md_headings', 'md_links', 'md_code',
-                      'table_usage', 'flow_usage', 'compress_usage'}:
+                      'table_usage', 'flow_usage', 'compress_usage', 'test_results_not_shared',
+                      'test_results_query_too_long', 'test_results_passed', 'test_results_failed',
+                      'test_results_skipped', 'test_results_xfailed', 'test_results_xpassed',
+                      'test_results_error'}:
         raise ValueError('💬 the words are the fixed wordings the replies use')
     return commands, tuple(typos), tools, kinds, aliases, words
 
@@ -446,14 +449,14 @@ def attach_test_report(data: str) -> bool:
 def test_results_reply(query: str = '') -> str:
     report = _STATE['test_report']
     if report is None:
-        return '🧾 まだテスト結果を共有していません。[横断チャット](#chat)の「テスト結果を取り込む」で「不具合を相談」を押すと、実行中の画面だけで検索できます。'
+        return WORDS['test_results_not_shared']
     if len(query) > 160:
-        return '🧾 検索語は160文字までです。'
+        return WORDS['test_results_query_too_long']
     terms = query.casefold().split()
     counts = report['counts']
     matches = [row for row in report['failures'] if all(
         xprobe.search_text(' '.join(row), term, normalize=('casefold',), max_matches=1) for term in terms)]
-    labels = dict(zip(_REPORT_COUNTS, ('成功', '失敗', 'スキップ', '予想された失敗', '予想外の成功', 'エラー'), strict=True))
+    labels = {key: WORDS[f'test_results_{key}'] for key in _REPORT_COUNTS}
     rows = [dict(zip(('class', 'name', 'kind'), row, strict=True)) for row in matches[:_REPORT_HITS]]
     scope = f'失敗・エラー {report["failure_count"]} 件中、共有された先頭 {len(report["failures"])} 件を検索'
     summary = ' ／ '.join(f'{label} {counts[key]}' for key, label in labels.items())
