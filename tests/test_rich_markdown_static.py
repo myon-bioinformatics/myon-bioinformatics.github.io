@@ -1,4 +1,4 @@
-"""Every shipped rich Markdown document stays still: nothing moves, plays or runs in what the build draws."""
+"""Rich Markdown is still except for the tools guide’s explicit GIF demonstration; no scripts or media players."""
 import importlib.util
 import re
 from pathlib import Path
@@ -76,6 +76,18 @@ def moving(shown: str) -> list[str]:
 @pytest.mark.parametrize("path", [path for path, _ in ENTRIES])
 def test_every_catalogue_document_is_still_as_the_build_draws_it(path):
     source = (ROOT / path).read_text(encoding="utf-8")
+    if path == "docs/tools-rich-markdown.md":
+        # The guide deliberately demonstrates the pinned DRAgoWing GIF renderer.
+        # Check exactly that fence and permit only its self-contained GIF image.
+        bodies = re.findall(r"^```toon\n(gif-series:\n.*?)^```$", source, re.M | re.S)
+        assert len(bodies) == 1
+        spec = RICH._toon_codec().loads(bodies[0], strict=True)
+        assert set(spec) == {"gif-series"} and spec["gif-series"]["smear"] is True
+        shown = RICH.render_fragment(source, with_toc=True)
+        assert moving(shown) == ["image/gif"]
+        assert shown.count('src="data:image/gif;base64,R0lGOD') == 1
+        assert shown.lower().count("image/gif") == 1
+        return
     assert not ANIMATED_SOURCE.search(source), path
     assert moving(RICH.render_fragment(source, with_toc=True)) == [], path
 
