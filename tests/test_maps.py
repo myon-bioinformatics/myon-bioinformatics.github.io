@@ -744,17 +744,14 @@ def test_the_header_spell_carries_the_site_and_the_adventure(site, browser):
         recipient.fill('#tools-chrome [data-spell-text]', spells[4096])
         restore = recipient.locator('#tools-chrome [data-spell="cast"]')
         restore.scroll_into_view_if_needed()
-        overlap = restore.evaluate("""button => {
+        beside = restore.evaluate("""button => {
             const box = button.getBoundingClientRect();
             const rail = button.closest('#tools-chrome').querySelector(':scope > .ui-world-side').getBoundingClientRect();
-            const left = Math.max(box.left, rail.left), right = Math.min(box.right, rail.right);
-            const top = Math.max(box.top, rail.top), bottom = Math.min(box.bottom, rail.bottom);
-            return left < right && top < bottom
-                ? {x: (left + right) / 2 - box.left, y: (top + bottom) / 2 - box.top} : null;
+            return box.right <= rail.left || box.left >= rail.right || box.bottom <= rail.top || box.top >= rail.bottom;
         }""")
-        assert overlap is not None
+        assert beside                                                     # ⚙️ the panel opens beside the side bar (PSWB #510)
         with recipient.expect_navigation():
-            restore.click(position=overlap)
+            restore.click()
         recipient.wait_for_selector('#tools-chrome[data-js]')
         restored = recipient.evaluate(stored)                                    # 🌍 a world keeps its own again as it binds
         assert set(restored) == set(kept) and json.loads(restored['ui-world:overworld-map'])['names'] == 'dot'
