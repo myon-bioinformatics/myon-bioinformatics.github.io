@@ -2228,6 +2228,8 @@ def test_every_tool_page_holds_at_each_level_of_its_manuscript_in_each_language_
             page.wait_for_selector("#door[data-door_ready]")
             for width, lang, theme in GRADED_VIEWS:
                 page.set_viewport_size({"width": width, "height": 800})
+                if tool == "chat" and page.locator("#tools-chat-sheet").is_visible():
+                    page.locator("#tools-chat-sheet .ui-sheet-close").click()    # 💬 the shared chat stays open on #chat and covers ⚙️: seen in the first view, shut for the rest
                 choose(page, "[data-lang]", lang)
                 choose(page, COLOURS, theme)
                 page.locator('.ui-chrome [data-menu="settings"] > summary').click()
@@ -2257,8 +2259,6 @@ def test_every_tool_page_holds_at_each_level_of_its_manuscript_in_each_language_
                 verdicts.append({"level": level, "tool": tool, "width": width, "lang": lang, "theme": theme,
                                  "standby": standby, "passed": not found, "found": found})
                 frames.append((page.screenshot(), f"{view} · {'✅' if not found else '💥 ' + str(len(found))}", not found))
-            if tool == "chat" and page.locator("#tools-chat-sheet").is_visible():
-                page.locator("#tools-chat-sheet .ui-sheet-close").click()
         context.close()
     said += [f"{level} page error: {error}" for error in errors]
     evidence = ROOT / "test-results" / "gradation"
