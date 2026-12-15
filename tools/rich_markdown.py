@@ -566,7 +566,7 @@ def _fence_renderers(md, *, ascii_artist, dragowing, blocks=False, ffss_tabs=Non
         charts, table, screens = _ffss_parts(value, both=True)
         unit = html.escape(value["unit"])
         tabs = [(label, f"<p>縦軸　{unit}</p>" + render(chart)) for label, chart in charts]
-        tabs.append(("槽と弁", render(screens)))
+        tabs.append(("状態と移送", render(screens)))
         return ffss_tabs(tabs, id=f"ffss-{next(circuits)}") + render(table)
 
     def hints(rows):   # 💡 a manuscript's hints where the side can't take them (📝 the editor): their table
@@ -1032,38 +1032,37 @@ def ffss_markdown(value):
 
 
 def _ffss_parts(value, *, both=False):
-    """Reuse FFSS coordinates in every view. The step tab uses original model time."""
+    """Reuse FFSS coordinates in every view, including the exact recorded step."""
     import markdown as md
 
     if not isinstance(value, dict):
         raise ValueError("ffss requires a circuit block")
     block = value.copy()
-    selected = block.pop("x_axis", "time")
-    if selected not in ("time", "step"):
+    selected = block.pop("x_axis", None)  # Original manuscript selector; new ones use x.quantity.
+    if "x_axis" in value and selected not in ("time", "step"):
         raise ValueError("x_axis must be time or step")
     views = _ffss_engine().case_views(block)
     run, chart = views["simulation"], views["chart"]
     screens = "".join("\n```toon\n" + _toon_codec().dumps({"terminal": screen}) + "\n```\n"
                       for screen in views["terminal"])
-    primary = "time" if block.get("x", {}).get("quantity", "time") == "time" else "observation"
-    if "x_axis" not in value:
-        selected = primary
+    requested = block.get("x", {}).get("quantity", "time")
+    primary = requested if requested in ("time", "step") else "observation"
+    selected = selected or primary
     order = dict.fromkeys((selected, primary, "time", "step")) if both else [selected]
     charts = []
     for key in order:
         projection = chart
         if key != primary:
             step = key == "step"
-            axis = {"label": "計算ステップ" if step else "モデル時刻", "unit": "",
+            axis = {"label": "計算ステップ" if step else "モデル進行座標", "unit": "",
                     "type": "discrete" if step else "continuous"}
             series = []
             for case in run["cases"]:
-                xs = [round(t / block["circuit"]["dt"]) for t in case["t"]] if step else case["t"]
-                series.append({"name": case["label"], "x": xs, "y": case["y"]})
+                series.append({"name": case["label"], "x": case["step" if step else "t"], "y": case["y"]})
             projection = {**chart, "axes": {**chart["axes"], "x": axis}, "series": series}
         source = _toon_codec().dumps({"multi-series": projection})
         charts.append((projection["axes"]["x"]["label"], f"```toon\n{source}\n```\n\n"))
-    table = md.table(["条件", f"終時刻の{chart['title']} ({run['unit']})", "総量の誤差（整数単位）"],
+    table = md.table(["条件", f"最終観測値・{chart['title']} ({run['unit']})", "総量の誤差（整数単位）"],
                      [[c["label"], f"{c['y'][-1]:.12g}", c["conservation_error_q"]] for c in run["cases"]])
     return charts, table, screens
 

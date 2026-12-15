@@ -4375,14 +4375,14 @@ def test_pocket_circuits_are_read_as_written_or_refused(name, text):
     assert html.count('<figure class="aa-term">') == text.count('- label:')                # 🖥️ each case, stepped by hand
 
 
-@pytest.mark.parametrize('quantity, expected, observed', [('volume', 100, '量'), ('head', 50, '水位')])
+@pytest.mark.parametrize('quantity, expected, observed', [('volume', 100, '蓄積量'), ('head', 50, 'ポテンシャル')])
 def test_pocket_uses_one_execution_per_case_and_preserves_quantity(monkeypatch, quantity, expected, observed):
     rich = _front()._rich_markdown()
     engine = rich._ffss_engine()
     (block,) = rich.ffss_blocks(_relaxation(openings=(1, 0.5)))
     block['circuit']['tanks'][0]['area'] = 2
     block['quantity'] = quantity
-    block['unit'] = 'モデル' + observed
+    block['unit'] = 'モデル量' if quantity == 'volume' else 'モデルポテンシャル'
     original_run = engine.Network.run
     calls = []
 
@@ -4396,8 +4396,8 @@ def test_pocket_uses_one_execution_per_case_and_preserves_quantity(monkeypatch, 
     assert len(calls) == len(block['cases']) == 2
     assert all(series['y'][0] == expected for series in chart['series'])
     assert chart['title'] == '体の' + observed and chart['axes']['y']['unit'] == block['unit']
-    assert '終時刻の体の' + observed in shown
-    assert '水位 50.00 モデル水位' in shown and '量 100.00 モデル量' in shown
+    assert '最終観測値・体の' + observed in shown
+    assert 'ポテンシャル 50.00 モデルポテンシャル' in shown and '蓄積量 100.00 モデル量' in shown
     assert shown.count('| 0 |') == 2
 
 
@@ -4415,22 +4415,31 @@ def test_pocket_uses_observed_times_and_solver_ticks_without_recomputing(monkeyp
         return call(self, *args, **kwargs)
 
     monkeypatch.setattr(engine.Network, "run", recorded)
-    selected = dict(block, x_axis="step")
+    selected = dict(block, x={"quantity": "step", "label": "経過ターン", "unit": "ターン"})
     charts, table, screens = rich._ffss_parts(selected, both=True)
-    assert len(invocations) == 2 and selected["x_axis"] == "step"
-    assert [name for name, _ in charts] == ["計算ステップ", "モデル時刻"]
+    assert len(invocations) == 2 and selected["x"]["quantity"] == "step"
+    assert [name for name, _ in charts] == ["経過ターン", "モデル進行座標"]
     for label, source in charts:
         chart = rich._toon_codec().loads(rich.TOON_FENCE.search(source)[1], strict=True)["multi-series"]
         assert chart["axes"]["x"]["label"] == label and chart["axes"]["y"]["unit"] == block["unit"]
-        assert chart["axes"]["x"]["type"] == ("discrete" if label == "計算ステップ" else "continuous")
+        assert chart["axes"]["x"]["type"] == ("discrete" if label == "経過ターン" else "continuous")
         for series, case in zip(chart["series"], expected["cases"], strict=True):
-            assert series["x"] == (case["t"] if label == "モデル時刻" else [*range(0, 401, 2), 401])
+            assert series["x"] == (case["t"] if label == "モデル進行座標" else [*range(0, 401, 2), 401])
             assert series["y"] == case["y"]
-    assert "終時刻の体の量" in table and "⏱️ 200.5" in screens
+    assert "最終観測値・体の蓄積量" in table and "🔢 経過ターン 401 ターン" in screens
+    for bad in ("seconds", None, 1, [], {"quantity": "step", "observe": "body"}):
+        with pytest.raises(ValueError):
+            rich.ffss_markdown(dict(block, x=bad))
     for bad in ("seconds", None, 1, []):
         with pytest.raises(ValueError, match="x_axis"):
             rich.ffss_markdown(dict(block, x_axis=bad))
     assert len(invocations) == 2
+    legacy = rich._ffss_parts(dict(block, x_axis="step"), both=True)[0]
+    assert [label for label, _ in legacy] == ["計算ステップ", "モデル進行座標"]
+    source = _relaxation(t_end=2).replace("ffss:\n", "ffss:\n  x:\n    quantity: step\n    label: 経過ターン\n    unit: ターン\n", 1)
+    rendered = rich.render_fragment(source, build_time={})
+    assert "経過ターン (ターン)" in rendered and "🔢 経過ターン 2 ターン" in rendered
+    assert "経過ターン" in rich.render_terminal(source, color=False, width=100)
 
 
 def test_pocket_plots_actual_flow_against_remaining_stock_and_keeps_small_values():
@@ -4442,7 +4451,7 @@ def test_pocket_plots_actual_flow_against_remaining_stock_and_keeps_small_values
     fence = _ffss_fence(raw + 'x:\n  quantity: volume\n  observe: body\n  unit: µC\n  label: 電荷\n')
     (block,) = rich.ffss_blocks(fence)
     charts, table, screens = rich._ffss_parts(block, both=True)
-    assert [label for label, _ in charts] == ['電荷', 'モデル時刻', '計算ステップ']
+    assert [label for label, _ in charts] == ['電荷', 'モデル進行座標', '計算ステップ']
     stock = [100 * math.exp(-i / 4) for i in range(5)]
     rates = [(a - b) / 0.5 * 1e-6 for a, b in zip(stock, stock[1:])]
     for (_, source), xs in zip(charts, [stock[1:], [0.5, 1, 1.5, 2], [1, 2, 3, 4]], strict=True):
@@ -4450,9 +4459,9 @@ def test_pocket_plots_actual_flow_against_remaining_stock_and_keeps_small_values
         (series,) = chart['series']
         assert series['x'] == pytest.approx(xs)
         assert series['y'] == pytest.approx(rates, abs=1e-15)
-    assert '終時刻の電流 (A)' in table and f'{rates[-1]:.12g}' in table and '未観測' in screens
+    assert '最終観測値・電流 (A)' in table and f'{rates[-1]:.12g}' in table and '未観測' in screens
     drawn = rich.render_fragment(fence, build_time={})
-    assert '電荷 (µC)' in drawn and '終時刻の電流 (A)' in drawn and 'language-toon' not in drawn
+    assert '電荷 (µC)' in drawn and '最終観測値・電流 (A)' in drawn and 'language-toon' not in drawn
     assert '未観測' in rich.render_terminal(fence, color=False, width=100)
 
 
