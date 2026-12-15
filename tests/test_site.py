@@ -4395,6 +4395,10 @@ def test_a_manuscript_says_its_own_help_for_the_side():
     page = rich.around_app(ui, ui.render_document(title='x', trusted_html='<main></main>'), 'docs/tool-better-than-word.md', 'better-than-word')
     assert page.count('data-chrome-help=') == 2 and '| 操作 |' not in page
     assert rich.help_parts(ui, '# t\n\n本文\n', 'x') == ('# t\n\n本文\n', [])
+    tilde = '# t\n\n~~~markdown\n## 💡 Example only\n~~~\n'
+    assert rich.help_parts(ui, tilde, 'x') == (tilde, [])   # a ~~~ example is prose too
+    rest, (manual,) = rich.help_parts(ui, '# t\n\n## ❓ 使い方\n\n前\n\n```markdown\n## 見出しの例\n```\n\n後ろ\n\n## 次\n\nz\n', 'x')
+    assert '後ろ' in manual['html'] and '後ろ' not in rest and '## 次' in rest   # a fenced ## stays inside the manual
     for bad in ('## 💡 ヒント\n\n本文だけ\n', '## ❓ a\n\nx\n\n## ❓ b\n\ny\n'):
         with pytest.raises(ValueError):
             rich.help_parts(ui, bad, 'x')

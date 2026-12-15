@@ -1076,7 +1076,7 @@ def app_named(text):
     return re.findall(r"^```toon\napp: ?(\S*)\n```[ \t]*$", shown, re.M)
 
 
-HELP_SECTION = re.compile(r"^## (❓|💡) ([^\n]+)\n(.*?)(?=^## |\Z)", re.M | re.S)
+HELP_SECTION = re.compile(r"(❓|💡) ([^\n]+)\n")
 
 
 def help_parts(ui, text, key):
@@ -1084,10 +1084,12 @@ def help_parts(ui, text, key):
     section is the page's manual (``sheet_html``, its body rendered like the rest), a ``## 💡 …`` section its hints, one ``toon``
     fence of ``hints[n]{target,title,text}`` (``tour_html``: each ``target`` a selector on the page). Returns the manuscript without
     them and the parts to place; without the chrome their openers stay on the page."""
-    fences = [m.span() for m in re.finditer(r"^(`{3,}).*?^\1[ \t]*$", text, re.M | re.S)]   # an example of one, shown in a fence, is prose
-    found = [m for m in HELP_SECTION.finditer(text) if not any(a <= m.start() < b for a, b in fences)]
+    fences = [m.span() for m in re.finditer(r"^([`~]{3,}).*?^\1[ \t]*$", text, re.M | re.S)]   # a ``` or ~~~ example is prose
+    heads = [m.start() for m in re.finditer(r"^## ", text, re.M) if not any(a <= m.start() < b for a, b in fences)] + [len(text)]
+    found = [(start, end, m.groups(), m.end()) for start, end in zip(heads, heads[1:])
+             if (m := HELP_SECTION.match(text, start + 3))]
     parts = []
-    for mark, title, body in (m.groups() for m in found):
+    for mark, title, body in ((*groups, text[at:end]) for start, end, groups, at in found):
         title = title.strip()
         if mark == "❓":
             fragment = render_fragment(body, build_time={}).strip()
@@ -1098,10 +1100,10 @@ def help_parts(ui, text, key):
             if not isinstance(steps, list) or not steps:
                 raise ValueError(f"💡 {title}: one toon fence of hints[n]{{target,title,text}}")
             parts.append(ui.component_parts("tour", [dict(row) for row in steps], id=f"{key}-hint", open=False, open_label=f"💡 {title}", chrome_help=True))
-    if len({m[1] for m in found}) != len(found):
+    if len({groups[0] for _, _, groups, _ in found}) != len(found):
         raise ValueError("a manuscript holds at most one ❓ and one 💡 section")
-    for m in reversed(found):
-        text = text[:m.start()] + text[m.end():]
+    for start, end, _, _ in reversed(found):
+        text = text[:start] + text[end:]
     return text, parts
 
 
