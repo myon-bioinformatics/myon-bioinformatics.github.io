@@ -1543,7 +1543,7 @@ def test_rich_markdown_live_esm_matches_build_and_loads_only_on_edit(staged_chro
         assert page.goto(origin + "/tools/#better-than-word").ok
         box = page.locator("#rich-markdown-source")
         expect(box).to_be_visible()
-        expect(page.locator("#rich-markdown-document pre.shiki")).to_have_count(2)   # 📗 the handbook's Markdown and Python examples
+        expect(page.locator("#rich-markdown-document pre.shiki")).to_have_count(3)   # 📗 the handbook's Markdown, ❓💡 and Python examples
         def modules():
             return [url for url in requests if "/rich-markdown/" in url and url.endswith(".mjs")]
         assert modules() == []

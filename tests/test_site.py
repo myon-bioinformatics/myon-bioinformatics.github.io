@@ -451,7 +451,7 @@ def test_rich_markdown_toon_uses_pinned_codec_and_live_providers(monkeypatch):
     monkeypatch.setattr(rich, '_drawn', lambda: {})
     source = rich.preset_documents()['docs/handbook.md']
     bodies = [body for body in re.findall(r'^\x60\x60\x60toon\n(.*?)^\x60\x60\x60$', source, re.M | re.S)
-              if not body.startswith('app:')]                                # 🧰 how a tool page names its app is shown, not drawn
+              if not body.startswith(('app:', 'hints['))]                    # 🧰 how a tool page names its app and 💡 hints is shown, not drawn
     assert len(bodies) == 26
     render = rich._fence_renderers(md, ascii_artist=aa, dragowing=dw)['toon']
     assert 'pswb-blocks' not in rich._fence_renderers(md, ascii_artist=aa, dragowing=dw)
@@ -4380,6 +4380,24 @@ def test_a_manuscript_page_is_a_tool_with_no_python(tmp_path):
     assert '<title>🪄 4次元ポケットシミュレーション' in page and 'class="manuscript-panel"' in page
     assert page.count('class="dragowing-figure"') >= 2 and 'gather:' not in page and 'language-toon' not in page
 
+
+
+def test_a_manuscript_says_its_own_help_for_the_side():
+    """❓ 💡 A manuscript's ``## ❓`` section is its page's manual and ``## 💡`` its hints (a toon ``hints`` table): both leave the prose
+    and come back as PySaiyanWeBoo's sheet and tour, opted into the shared side, so each page says its own help in Markdown＋TOON."""
+    rich = _front()._rich_markdown()
+    import pysaiyanweboo as ui
+    text = (ROOT / 'docs/tool-better-than-word.md').read_text(encoding='utf-8')
+    rest, (manual, hint) = rich.help_parts(ui, text, 'better-than-word')
+    assert '## ❓' not in rest and '## 💡' not in rest and 'app: better-than-word' in rest and '| 操作 |' not in rest
+    assert 'data-chrome-help="manual"' in manual['html'] and 'id="better-than-word-manual"' in manual['html'] and '<table' in manual['html']
+    assert 'data-chrome-help="hint"' in hint['html'] and 'data-ui-coach-target="#rich-markdown-source"' in hint['html']
+    page = rich.around_app(ui, ui.render_document(title='x', trusted_html='<main></main>'), 'docs/tool-better-than-word.md', 'better-than-word')
+    assert page.count('data-chrome-help=') == 2 and '| 操作 |' not in page
+    assert rich.help_parts(ui, '# t\n\n本文\n', 'x') == ('# t\n\n本文\n', [])
+    for bad in ('## 💡 ヒント\n\n本文だけ\n', '## ❓ a\n\nx\n\n## ❓ b\n\ny\n'):
+        with pytest.raises(ValueError):
+            rich.help_parts(ui, bad, 'x')
 
 def test_pocket_renewal_keeps_every_field_conserved_and_distinct():
     """🪄 The renewed page's own circuits (💊 drug, ☢️ decay chain, 🌡️ heat, 🌍 carbon): each one conserves its total exactly,

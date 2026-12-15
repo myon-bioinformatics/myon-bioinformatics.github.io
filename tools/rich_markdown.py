@@ -1076,6 +1076,35 @@ def app_named(text):
     return re.findall(r"^```toon\napp: ?(\S*)\n```[ \t]*$", shown, re.M)
 
 
+HELP_SECTION = re.compile(r"^## (❓|💡) ([^\n]+)\n(.*?)(?=^## |\Z)", re.M | re.S)
+
+
+def help_parts(ui, text, key):
+    """❓ 💡 A manuscript's own help, for the shared side (PySaiyanWeBoo's chrome shows them while their page shows): a ``## ❓ …``
+    section is the page's manual (``sheet_html``, its body rendered like the rest), a ``## 💡 …`` section its hints, one ``toon``
+    fence of ``hints[n]{target,title,text}`` (``tour_html``: each ``target`` a selector on the page). Returns the manuscript without
+    them and the parts to place; without the chrome their openers stay on the page."""
+    fences = [m.span() for m in re.finditer(r"^(`{3,}).*?^\1[ \t]*$", text, re.M | re.S)]   # an example of one, shown in a fence, is prose
+    found = [m for m in HELP_SECTION.finditer(text) if not any(a <= m.start() < b for a, b in fences)]
+    parts = []
+    for mark, title, body in (m.groups() for m in found):
+        title = title.strip()
+        if mark == "❓":
+            fragment = render_fragment(body, build_time={}).strip()
+            parts.append(ui.component_parts("sheet", fragment, id=f"{key}-manual", title=f"❓ {title}", open_label=f"❓ {title}", chrome_help=True))
+        else:
+            fence = re.fullmatch(r"\s*```toon\n(.*?)\n```\s*", body, re.S)
+            steps = _toon_codec().loads(fence[1]).get("hints") if fence else None
+            if not isinstance(steps, list) or not steps:
+                raise ValueError(f"💡 {title}: one toon fence of hints[n]{{target,title,text}}")
+            parts.append(ui.component_parts("tour", [dict(row) for row in steps], id=f"{key}-hint", open=False, open_label=f"💡 {title}", chrome_help=True))
+    if len({m[1] for m in found}) != len(found):
+        raise ValueError("a manuscript holds at most one ❓ and one 💡 section")
+    for m in reversed(found):
+        text = text[:m.start()] + text[m.end():]
+    return text, parts
+
+
 def around_app(ui, page, source, tool):
     """🧰 A tool's working app inside its manuscript (docs/intro.md 🧰 Tools ``pages``): the prose before its ``app: <id>`` fence
     goes above the app, the rest below (PySaiyanWeBoo's ``add_part``, which also lists their style in a page's own
@@ -1084,7 +1113,7 @@ def around_app(ui, page, source, tool):
     import ascii_artist as aa
     from pswlib import render_market as market
 
-    text = (ROOT / source).read_text(encoding="utf-8")
+    text, helps = help_parts(ui, (ROOT / source).read_text(encoding="utf-8"), tool)
     parts = re.split(rf"^```toon\napp: ?{re.escape(tool)}\n```[ \t]*\n?", text.partition("\n")[2], flags=re.M)
     if len(parts) != 2:
         raise ValueError(f"🧰 {source} holds one app: {tool} fence")
@@ -1095,6 +1124,8 @@ def around_app(ui, page, source, tool):
             page = ui.add_part(page, {"html": f'<section class="manuscript-panel tool-manuscript" data-manuscript="{html.escape(source, quote=True)}" '
                                               f'data-at="{where}"><article>{fragment}</article></section>',
                                       "css": market.fragment_css(fragment, ascii_artist=aa) + MANUSCRIPT_CSS}, at=where, scope=".tool-manuscript")
+    for part in helps:
+        page = ui.add_part(page, part, at="bottom")
     return page
 
 
@@ -1104,12 +1135,15 @@ def manuscript_panel(ui, source):
     import ascii_artist as aa
     from pswlib import render_market as market
 
-    text = (ROOT / source).read_text(encoding="utf-8")
+    text, helps = help_parts(ui, (ROOT / source).read_text(encoding="utf-8"), Path(source).stem)
     title = re.match(r"# (.+)\n", text)
     if not title:
         raise ValueError(f"🧰 {source} opens with its # title")
     notes = [(label, path, (ROOT / path).read_text(encoding="utf-8")) for path, label in preset_entries()]
     fragment = render_fragment(gathered_markdown(text, notes), build_time={})
-    return ui.render_document(title=title[1].strip(), theme="github-like",
+    page = ui.render_document(title=title[1].strip(), theme="github-like",
                               trusted_html='<main class="manuscript-panel"><article>' + fragment + "</article></main>",
                               css=market.fragment_css(fragment, ascii_artist=aa) + MANUSCRIPT_CSS)
+    for part in helps:
+        page = ui.add_part(page, part, at="bottom")
+    return page
