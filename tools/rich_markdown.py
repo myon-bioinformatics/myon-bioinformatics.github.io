@@ -1024,7 +1024,7 @@ def _ffss_engine():
 
 
 def ffss_markdown(value):
-    """🪄 One ``ffss`` value as Markdown＋TOON: its cases over time as one chart, the selected quantity at the end beside
+    """🪄 One ``ffss`` value as Markdown＋TOON: its cases on the selected axes, the final reading beside
     the engine's conservation error (FFSS counts in integers, so a correct run shows 0), then each case's 🖥️ ``terminal``
     (FFSS's frames of every tank and link, stepped by hand)."""
     charts, table, screens = _ffss_parts(value)
@@ -1032,31 +1032,39 @@ def ffss_markdown(value):
 
 
 def _ffss_parts(value, *, both=False):
-    """One FFSS run per case, even when the pocket offers both horizontal axes."""
+    """Reuse FFSS coordinates in every view. The step tab uses original model time."""
+    import markdown as md
+
     if not isinstance(value, dict):
         raise ValueError("ffss requires a circuit block")
     block = value.copy()
     selected = block.pop("x_axis", "time")
-    labels = {"time": "モデル時刻", "step": "計算ステップ"}
     if selected not in ("time", "step"):
         raise ValueError("x_axis must be time or step")
     views = _ffss_engine().case_views(block)
-    run = views["simulation"]
+    run, chart = views["simulation"], views["chart"]
     screens = "".join("\n```toon\n" + _toon_codec().dumps({"terminal": screen}) + "\n```\n"
                       for screen in views["terminal"])
-    observed = f"{run['label']}の" + ("水位" if run["quantity"] == "head" else "量")
+    primary = "time" if block.get("x", {}).get("quantity", "time") == "time" else "observation"
+    if "x_axis" not in value:
+        selected = primary
+    order = dict.fromkeys((selected, primary, "time", "step")) if both else [selected]
     charts = []
-    order = [selected] + [key for key in labels if both and key != selected]
     for key in order:
-        series = []
-        for case in run["cases"]:
-            # Network.run can sample every N ticks and also records the final partial stride.
-            xs = case["t"] if key == "time" else [round(t / block["circuit"]["dt"]) for t in case["t"]]
-            series.append({"name": case["label"], "x": xs, "y": case["y"]})
-        chart = {"title": observed, "x_title": labels[key], "y_title": run["unit"], "series": series}
-        charts.append((labels[key], "```toon\n" + _toon_codec().dumps({"multi-series": chart}) + "\n```\n\n"))
-    rows = "\n".join(f"| {case['label']} | {case['y'][-1]:.3f} | {case['conservation_error_q']} |" for case in run["cases"])
-    table = f"| 条件 | 終時刻の{observed} | 総量の誤差（整数単位） |\n| --- | ---: | ---: |\n" + rows + "\n"
+        projection = chart
+        if key != primary:
+            step = key == "step"
+            axis = {"label": "計算ステップ" if step else "モデル時刻", "unit": "",
+                    "type": "discrete" if step else "continuous"}
+            series = []
+            for case in run["cases"]:
+                xs = [round(t / block["circuit"]["dt"]) for t in case["t"]] if step else case["t"]
+                series.append({"name": case["label"], "x": xs, "y": case["y"]})
+            projection = {**chart, "axes": {**chart["axes"], "x": axis}, "series": series}
+        source = _toon_codec().dumps({"multi-series": projection})
+        charts.append((projection["axes"]["x"]["label"], f"```toon\n{source}\n```\n\n"))
+    table = md.table(["条件", f"終時刻の{chart['title']} ({run['unit']})", "総量の誤差（整数単位）"],
+                     [[c["label"], f"{c['y'][-1]:.12g}", c["conservation_error_q"]] for c in run["cases"]])
     return charts, table, screens
 
 

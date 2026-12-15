@@ -1068,6 +1068,14 @@ def test_pocket_axis_and_frame_switch(page, width, theme):
         if i < 2:
             page.wait_for_function("([e, x]) => e.offsetLeft > x", arg=[cursor.element_handle(), start], timeout=3000)
         expect(groups.nth(1).locator(".ui-tab-input").first).to_be_checked()
+    heat = groups.nth(2)
+    active = heat.locator(".ui-tab-panel:visible")
+    expect(active.locator(".dw-read li").last).to_contain_text("暖かい部屋の熱量 (kJ) 100")
+    for label in ("モデル時刻", "計算ステップ"):
+        heat.get_by_text(label, exact=True).first.click()
+        expect(active.locator(".dw-read li").last).to_contain_text(label + " 24")
+    heat.get_by_text("暖かい部屋の熱量", exact=True).first.click()
+    expect(active.locator(".dw-read li").last).to_contain_text("窓を閉める 0")
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
 
 
@@ -1095,6 +1103,8 @@ def test_rich_markdown_draws_an_edited_ffss_circuit_in_the_preview_and_the_paged
     expect(chart).to_have_count(1)
     assert chart.evaluate("img => img.complete && img.naturalWidth > 0")
     expect(live.locator("th", has_text="総量の誤差")).to_be_visible()
+    expect(live.locator("th", has_text="終時刻の残留電荷 (µC)")).to_be_visible()
+    expect(live.locator(".dw-read li").last).to_contain_text("経過時間 (ms) 12000")
     expect(live.locator("code.language-toon")).to_have_count(0)
     frames = [(page.screenshot(), "✍️ 編集した ffss ブロック → プレビュー", True)]
     edited_case = live.locator("figure.aa-term", has_text="RC = 8（編集）")         # 🖥️ every tank and link, stepped by hand
@@ -1102,8 +1112,8 @@ def test_rich_markdown_draws_an_edited_ffss_circuit_in_the_preview_and_the_paged
         strip = case.locator(".aa-term-frames")
         expect(strip).to_have_attribute("tabindex", "0")
         expect(case.locator('input[type="radio"]')).to_have_count(0)
-        first = strip.locator('pre[aria-label="⏱️ 0"]')
-        final = strip.locator('pre[aria-label="⏱️ 12"]')
+        first = strip.locator('pre[aria-label="⏱️ 0 ms"]')
+        final = strip.locator('pre[aria-label="⏱️ 12000 ms"]')
         expect(first).to_have_count(1)
         expect(final).to_have_count(1)
         strip.scroll_into_view_if_needed()
@@ -1116,7 +1126,7 @@ def test_rich_markdown_draws_an_edited_ffss_circuit_in_the_preview_and_the_paged
         return final
 
     scroll_to_final_frame(edited_case)
-    frames.append((page.screenshot(), "🖥️ ターミナルを ⏱️ 12 までコマ送り", True))
+    frames.append((page.screenshot(), "🖥️ ターミナルを ⏱️ 12000 ms までコマ送り", True))
     menu = '.ui-chrome [data-menu="save"]'
     page.locator(menu + " > summary").click()
     with page.expect_download(timeout=60000) as event:
@@ -1134,6 +1144,8 @@ def test_rich_markdown_draws_an_edited_ffss_circuit_in_the_preview_and_the_paged
         expect(figure).to_be_visible()
         assert figure.evaluate("img => img.naturalWidth") > 0
         expect(sections.nth(0).locator("td", has_text="RC = 8（編集）")).to_be_visible()
+        expect(sections.nth(0).locator("th", has_text="終時刻の残留電荷 (µC)")).to_be_visible()
+        expect(sections.nth(0).locator(".dw-read li").last).to_contain_text("経過時間 (ms) 12000")
         assert exported.locator("code.language-toon").count() == 0
         frames.append((exported.screenshot(), "💾 HTML（---で改ページ）にも同じ図", True))
         saved_case = sections.nth(0).locator("figure.aa-term", has_text="RC = 8（編集）")

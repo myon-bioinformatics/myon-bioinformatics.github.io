@@ -4295,8 +4295,12 @@ def test_pocket_computes_each_note_as_its_hand_chart_and_its_exact_curve():
     hand = rich._toon_codec().loads(re.search(r'^```toon\n("multi-series":.*?)^```$', nephron, re.M | re.S)[1])['multi-series']
     assert [(s['name'], s['x']) for s in charts[0]['series']] == [(s['name'], s['x']) for s in hand['series']]
     assert all(math.isclose(a, b, abs_tol=1e-3) for s, h in zip(charts[0]['series'], hand['series']) for a, b in zip(s['y'], h['y']))
-    for series, opening in zip(charts[1]['series'], (1, 0.5, 0.25)):                      # 🔌 Q₀·e^(−t/RC), RC = 2 / opening
-        assert all(math.isclose(y, round(100 * math.exp(-t * opening / 2), 3), abs_tol=1e-3) for t, y in zip(series['x'], series['y']))
+    assert charts[1]['axes']['x'] == {'label': '経過時間', 'unit': 'ms', 'type': 'continuous'}
+    assert charts[1]['axes']['y']['unit'] == 'µC'
+    for series, opening in zip(charts[1]['series'], (1, 0.5, 0.25), strict=True):         # 🔌 Q₀·e^(−t/RC), RC = 2 / opening
+        assert series['x'] == list(range(0, 10001, 1000))
+        assert all(math.isclose(y, 100 * math.exp(-ms / 1000 * opening / 2), abs_tol=1e-10)
+                   for ms, y in zip(series['x'], series['y'], strict=True))
     assert ''.join(drawn).count('| 0 |') == 6                                             # ⚖️ no case loses or gains any amount
 
 
@@ -4324,7 +4328,7 @@ def test_pocket_random_circuits_follow_the_first_order_law(seed):
     ('observe-the-outlet', _relaxation(observe='out')),
     ('unknown-observe', None),
     ('key-too-many', None), ('key-missing', None), ('circuit-key-too-many', None),
-    ('quantity-missing', None), ('unknown-quantity', None),
+    ('quantity-missing', None), ('unknown-quantity', None), ('flow-needs-a-link', None),
     ('label-for-no-tank', None), ('labels-twice', None), ('no-cases', None),
     ('opening-missing', None), ('opening-above-one', None), ('opening-negative', None), ('opening-is-yes', None),
 ])
@@ -4336,7 +4340,8 @@ def test_pocket_circuits_are_read_as_written_or_refused(name, text):
         'key-too-many': base.replace('unit: 量\n', 'unit: 量\ncolor: red\n'),
         'key-missing': base.replace('unit: 量\n', ''),
         'quantity-missing': base.replace('quantity: volume\n', ''),
-        'unknown-quantity': base.replace('quantity: volume\n', 'quantity: flow\n'),
+        'unknown-quantity': base.replace('quantity: volume\n', 'quantity: mass\n'),
+        'flow-needs-a-link': base.replace('quantity: volume\n', 'quantity: flow\n'),
         'circuit-key-too-many': base.replace('  dt: 1\n', '  dt: 1\n  speed: 2\n'),
         'label-for-no-tank': base.replace('  body: 体\n', '  body: 体\n  blood: 血液\n'),
         'labels-twice': _relaxation_raw(openings=(1, 0.5), labels=['same', 'same']),
@@ -4381,7 +4386,7 @@ def test_pocket_uses_one_execution_per_case_and_preserves_quantity(monkeypatch, 
     chart = rich._toon_codec().loads(re.search(r'^```toon\n(.*?)^```$', shown, re.M | re.S)[1])['multi-series']
     assert len(calls) == len(block['cases']) == 2
     assert all(series['y'][0] == expected for series in chart['series'])
-    assert chart['title'] == '体の' + observed and chart['y_title'] == block['unit']
+    assert chart['title'] == '体の' + observed and chart['axes']['y']['unit'] == block['unit']
     assert '終時刻の体の' + observed in shown
     assert '水位 50.00 モデル水位' in shown and '量 100.00 モデル量' in shown
     assert shown.count('| 0 |') == 2
@@ -4407,7 +4412,8 @@ def test_pocket_uses_observed_times_and_solver_ticks_without_recomputing(monkeyp
     assert [name for name, _ in charts] == ["計算ステップ", "モデル時刻"]
     for label, source in charts:
         chart = rich._toon_codec().loads(rich.TOON_FENCE.search(source)[1], strict=True)["multi-series"]
-        assert chart["x_title"] == label and chart["y_title"] == block["unit"]
+        assert chart["axes"]["x"]["label"] == label and chart["axes"]["y"]["unit"] == block["unit"]
+        assert chart["axes"]["x"]["type"] == ("discrete" if label == "計算ステップ" else "continuous")
         for series, case in zip(chart["series"], expected["cases"], strict=True):
             assert series["x"] == (case["t"] if label == "モデル時刻" else [*range(0, 401, 2), 401])
             assert series["y"] == case["y"]
@@ -4416,6 +4422,29 @@ def test_pocket_uses_observed_times_and_solver_ticks_without_recomputing(monkeyp
         with pytest.raises(ValueError, match="x_axis"):
             rich.ffss_markdown(dict(block, x_axis=bad))
     assert len(invocations) == 2
+
+
+def test_pocket_plots_actual_flow_against_remaining_stock_and_keeps_small_values():
+    import math
+
+    rich = _front()._rich_markdown()
+    raw = _relaxation_raw(t_end=2, observe=0).replace('unit: 量', 'unit: A\nlabel: 電流\nscale: 0.000001')
+    raw = raw.replace('quantity: volume', 'quantity: flow').replace('dt: 1', 'dt: 0.5')
+    fence = _ffss_fence(raw + 'x:\n  quantity: volume\n  observe: body\n  unit: µC\n  label: 電荷\n')
+    (block,) = rich.ffss_blocks(fence)
+    charts, table, screens = rich._ffss_parts(block, both=True)
+    assert [label for label, _ in charts] == ['電荷', 'モデル時刻', '計算ステップ']
+    stock = [100 * math.exp(-i / 4) for i in range(5)]
+    rates = [(a - b) / 0.5 * 1e-6 for a, b in zip(stock, stock[1:])]
+    for (_, source), xs in zip(charts, [stock[1:], [0.5, 1, 1.5, 2], [1, 2, 3, 4]], strict=True):
+        chart = rich._toon_codec().loads(rich.TOON_FENCE.search(source)[1], strict=True)['multi-series']
+        (series,) = chart['series']
+        assert series['x'] == pytest.approx(xs)
+        assert series['y'] == pytest.approx(rates, abs=1e-15)
+    assert '終時刻の電流 (A)' in table and f'{rates[-1]:.12g}' in table and '未観測' in screens
+    drawn = rich.render_fragment(fence, build_time={})
+    assert '電荷 (µC)' in drawn and '終時刻の電流 (A)' in drawn and 'language-toon' not in drawn
+    assert '未観測' in rich.render_terminal(fence, color=False, width=100)
 
 
 def test_the_pocket_panel_shows_each_case_on_the_site():
