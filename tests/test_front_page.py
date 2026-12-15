@@ -151,7 +151,7 @@ def test_rich_markdown_preserves_source_and_native_figure_size(page, width, them
     from xml.etree import ElementTree as ET
     from btklib.platform_adapter import contains_box, horizontal_scroll_checkpoint, layout_checkpoint
 
-    source = (ROOT / "docs/rich-markdown.md").read_text(encoding="utf-8")
+    source = (ROOT / "docs/handbook.md").read_text(encoding="utf-8")
     evidence = ROOT / "test-results/rich-markdown"
     evidence.mkdir(parents=True, exist_ok=True)
     errors = []
@@ -518,7 +518,7 @@ def test_spring_launch_figures_keep_native_labels_and_local_scroll(page, site, s
     anchor = '<article id="rich-markdown-document">'
     assert shell.count(anchor) == 1
     shell = shell.replace(anchor, anchor + '<section id="spring-launch-evidence">' + fragment + '</section>', 1)
-    original = (ROOT / "docs/rich-markdown.md").read_text(encoding="utf-8")
+    original = (ROOT / "docs/handbook.md").read_text(encoding="utf-8")
     assert html.escape(original) in shell
     shell = shell.replace(html.escape(original), html.escape(markdown + "\n" + original), 1)
     page.route(site[1] + "/tools/", lambda route: route.fulfill(

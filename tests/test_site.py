@@ -69,7 +69,7 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
     assert all(f'<h3 id="{title}">{title}</h3>' in article for title in ("分数", "上下添字", "長い数式", "行列"))
     # ✍️ the Markdown is typed here (the build's drawing shows until it is), 💾 its own rows, 📂 a Word file back; no file of the sample
     import html
-    source = (ROOT / 'docs/rich-markdown.md').read_text(encoding='utf-8')
+    source = _front()._rich_markdown().preset_documents()['docs/handbook.md']   # 📗 the handbook, gathered, opens first
     assert re.search(r'<textarea id="rich-markdown-source"[^>]*data-chrome-copy="Markdown 原稿"[^>]*>(.*?)</textarea>', panel, re.S)[1] == html.escape(source)
     assert 'id="rich-markdown-copy"' not in panel
     nested = re.search(r'<iframe id="rich-markdown-live" title="プレビュー" sandbox="allow-same-origin" hidden srcdoc="([^"]+)"></iframe>', panel)
@@ -89,13 +89,13 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
     module_root = ROOT / '.test-deps/makimono/modules'
     languages = ['latex', *json.loads((module_root / 'shiki.build.json').read_text(encoding='utf-8'))['languages']] if summoned else []
     presets = _front()._rich_markdown().preset_documents()                  # 🧲 the handbook gathered, as shown
-    assert len(presets) >= 2 and presets['docs/rich-markdown.md'] == source
+    assert len(presets) >= 2 and presets['docs/handbook.md'] == source
     assert 'id="rich-markdown-preset"' in panel
     paged_css = config.pop('paged_css')
     assert 'break-before:page' in paged_css
     assert 'font-family:Meiryo,メイリオ,sans-serif' in paged_css
     fragments = config.pop('preset_fragments')
-    assert set(fragments) == set(presets) - {'docs/rich-markdown.md'}
+    assert set(fragments) == set(presets) - {'docs/handbook.md'}
     assert config == {'pyodide': CHAT.RUNTIME['pyodide'], 'sources': 'rich-markdown/python.json',
                       'saves': list(rich.SAVES), 'languages': languages,
                       'presets': presets}
@@ -229,7 +229,7 @@ def test_rich_markdown_published_contents_link_only_to_ids_inside_the_document()
     assert ('手順と状態を並べる', '手順と状態を並べる') in links and ('tex-で書く', 'TeX で書く') in links
     every = re.findall(r'\sid="([^"]*)"', shell)
     assert [ident for ident, _ in links if every.count(ident) != 1] == []                  # no heading id is shared with the rest of the screen
-    assert (links[0], links[-1]) == (('-better-than-word', '📝 Better than Word'), ('行列', '行列'))
+    assert (links[0][1], links[-1][1]) == ('📗 書き方の手引き', '📏 決まりごと')   # 📗 the handbook opens first
 
 
 def test_rich_markdown_contents_use_the_provider_across_raw_html():
@@ -444,9 +444,10 @@ def test_rich_markdown_toon_uses_pinned_codec_and_live_providers(monkeypatch):
     monkeypatch.syspath_prepend(str(ROOT / 'vendor/dragowing'))
     import dragowing as dw
     monkeypatch.setattr(rich, '_drawn', lambda: {})
-    source = (ROOT / 'docs/rich-markdown.md').read_text(encoding='utf-8')
-    bodies = re.findall(r'^\x60\x60\x60toon\n(.*?)^\x60\x60\x60$', source, re.M | re.S)
-    assert len(bodies) == 25
+    source = rich.preset_documents()['docs/handbook.md']
+    bodies = [body for body in re.findall(r'^\x60\x60\x60toon\n(.*?)^\x60\x60\x60$', source, re.M | re.S)
+              if not body.startswith('app:')]                                # 🧰 how a tool page names its app is shown, not drawn
+    assert len(bodies) == 26
     render = rich._fence_renderers(md, ascii_artist=aa, dragowing=dw)['toon']
     assert 'pswb-blocks' not in rich._fence_renderers(md, ascii_artist=aa, dragowing=dw)
     for body in bodies:
@@ -706,12 +707,12 @@ def test_every_tool_page_is_its_manuscript_and_the_handbook_lists_each_one():
         pages = [{**row, 'source': source} if row['tool'] == tool else row for row in written['pages']]
         with pytest.raises(ValueError, match='app:'):
             front.wiring({**written, 'pages': pages})
-    handbook = rich.preset_documents()['docs/tools-rich-markdown.md']
+    handbook = rich.preset_documents()['docs/handbook.md']
     assert '```toon\ngather:' not in handbook and '| どこ | 原稿 | 書き方 |' in handbook
     titles = {row['id']: row['title'] for row in written['tools']}
     for row in written['pages']:
         assert f"| 🧰 道具：{titles[row['tool']]} | `{row['source']}` |" in handbook, row
-    assert handbook.count('✍️ 原稿') == handbook.count('👀 出来上がり') >= 10
+    assert '## 区間ごとの変化を比べる' in handbook and handbook.count('```toon\n') >= 25   # 🧩 every notation's worked example lives here
 
 
 def test_one_card_places_a_tool_everywhere(monkeypatch):
@@ -3781,7 +3782,7 @@ def test_front_page_renders_intro_and_rich_markdown_documents(tmp_path, monkeypa
     assert '<div lang="ja" data-portfolio-intro="ja" hidden>' in intro
     (tmp_path / 'docs').mkdir()
     monkeypatch.setattr(front, "site_layout", lambda root: ("modern", [
-        ("document", {"id": "rich", "title": "📝 Rich", "source": "docs/rich-markdown.md"})
+        ("document", {"id": "rich", "title": "📝 Rich", "source": "docs/heat-pump.md"})
     ]))
     rendered = front.document(ROOT)
     assert 'class="dragowing-figure"' in rendered
@@ -3797,7 +3798,7 @@ def test_rich_markdown_terminal_draws_the_same_document_with_the_same_owners():
     """🖥️ The page's Markdown＋TOON in a terminal: ascii_artist figures, DRAgoWing charts, PSWB blocks and captions,
     Ironmate math and the FFSS circuit's table and stepped frames, each drawn as text by its owner, none left as source."""
     rich = _front()._rich_markdown()
-    source = (ROOT / "docs/rich-markdown.md").read_text(encoding="utf-8")
+    source = rich.preset_documents()["docs/handbook.md"]                  # 📗 gathered, as the editor opens it
     notes = [(label, path, (ROOT / path).read_text(encoding="utf-8")) for path, label in rich.preset_entries()]
     pocket = rich.gathered_markdown((ROOT / "docs/simulation.md").read_text(encoding="utf-8"), notes)
     extra = ('```toon\nblocks[1]:\n  - type: kv\n    rows[1]:\n      - [2]: 担当,myon\n```\n\n'
@@ -3829,7 +3830,7 @@ def test_rich_markdown_initializes_only_selected_renderers(monkeypatch, tmp_path
     blocks = '```pswb-blocks\n[{"type":"text","text":"Shared block"}]\n```'
     assert '<p>Shared block</p>' in rich.render_fragment(blocks, build_time={})
     assert 'language-pswb-blocks' in rich.render_fragment(blocks, build_time={}, blocks=False)
-    source = (ROOT / "docs/rich-markdown.md").read_text(encoding="utf-8")
+    source = (ROOT / "docs/handbook.md").read_text(encoding="utf-8")
     fence = re.search(r'^```toon\n"multi-series":\n.*?^```$', source, re.S | re.M)[0]
     result = rich.render_fragment(fence + "\n\n" + fence, build_time={})
     assert result.count('class="dragowing-figure"') == 2

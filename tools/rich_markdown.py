@@ -21,8 +21,8 @@ from types import SimpleNamespace
 
 
 ROOT = Path(__file__).resolve().parents[1]
-SOURCE = "docs/rich-markdown.md"
-PRESET_MANIFEST = "docs/rich-markdown-presets.toon"
+SOURCE = "docs/handbook.md"
+PRESET_MANIFEST = "docs/better-than-word-presets.toon"
 ROOM = "tools/rich-markdown/python.json"     # 🐍 what the page's room loads: this file, its renderers and Ironmate's writer
 TOOL = "better-than-word"
 # 📂 and 💾 list the same formats under the same names, in the same order; 💾 adds what only it writes (PowerPoint, Excel), 📂
@@ -1023,22 +1023,6 @@ GATHER = re.compile(r"^```toon\ngather:\n(.*?)^```[ \t]*$", re.M | re.S)
 FENCE = re.compile(r"^(`{3,})([^\n`]*)\n(.*?)^\1[ \t]*$", re.M | re.S)
 
 
-def _written_examples(path):
-    """✍️ Each fence of a note, as Markdown that shows how it is written (its source in a longer fence) and then what it makes
-    (the fence itself), under the heading it stands in."""
-    text, out, heading = (ROOT / path).read_text(encoding="utf-8"), [], ""
-    position = 0
-    for match in FENCE.finditer(text):
-        headings = re.findall(r"^#{1,4} (.+)$", text[position:match.start()], re.M)
-        heading, position = (headings[-1] if headings else heading), match.end()
-        language = match[2].strip() or "text"
-        longer = "`" * (len(match[1]) + 1)
-        out.append(f"### {heading}（{language}）\n\n✍️ 原稿\n\n{longer}markdown\n{match[0]}\n{longer}\n\n👀 出来上がり\n\n{match[0]}")
-    if not out:
-        raise ValueError(f"🧲 {path} holds no fence to show")
-    return f"原本：`{path}`（直すと、ここも変わります）\n\n" + "\n\n".join(out)
-
-
 def _manuscript_map():
     """🗺️ Which manuscript makes which part of the site, read from the manuscripts themselves: the front page's sections
     (docs/intro.md), every 🧰 tool page (its ``pages``), the worlds' and the chat's manuscripts and the notes' catalogue."""
@@ -1067,19 +1051,15 @@ def gathered_markdown(text, notes):
     """🧲 A manuscript's ``gather:`` fences, filled in at build time with what other manuscripts already hold, so a page made of
     them stays a manuscript. ``gather: {kind: <name>}`` stands for every ``<name>:`` fence of the notes ``(title, path, text)``,
     in the catalogue's order, each under its note's title and path, as written there (🪄 the ``ffss`` circuits);
-    ``{examples: docs/<note>.md}`` for each fence of that note, how it is written beside what it makes (✍️ the handbook);
     ``{manuscripts: site}`` for the table of which manuscript makes which part of the site. Any other key, a kind no note
     holds or a note with no fence is refused (a page that would be empty is a mistake, not a page)."""
     def fill(match):
         value = _toon_codec().loads("gather:\n" + match[1], strict=True)["gather"]
-        if isinstance(value, dict) and set(value) == {"examples"} and isinstance(value["examples"], str) \
-                and value["examples"] in dict(preset_entries()):
-            return _written_examples(value["examples"])
         if value == {"manuscripts": "site"}:
             return _manuscript_map()
         if not isinstance(value, dict) or set(value) != {"kind"} or not isinstance(kind := value["kind"], str) \
                 or not re.fullmatch(r"[a-z][a-z0-9-]*", kind):
-            raise ValueError(f"🧲 gather names one kind, a note's examples or the site's manuscripts: {match[0]!r}")
+            raise ValueError(f"🧲 gather names one kind or the site's manuscripts: {match[0]!r}")
         found = [(title, path, body) for title, path, note in notes
                  for body in TOON_FENCE.findall(note) if body.startswith(f"{kind}:")]
         if not found:

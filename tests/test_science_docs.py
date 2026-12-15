@@ -113,7 +113,7 @@ def test_git_merge_strategies_note_is_a_definition_list_with_static_diagrams() -
 
 def test_spectral_examples_preserve_all_authored_samples_in_html_and_terminal() -> None:
     """The document owns samples; providers own rendering, not scientific results."""
-    text = (ROOT / "docs/rich-markdown.md").read_text(encoding="utf-8")
+    text = (ROOT / "docs/handbook.md").read_text(encoding="utf-8")
     section = text.split("## 分光・共振を観測位置で読む", 1)[1].split("\n## ", 1)[0]
     assert "表示用の理論標本" in section and "CIの実測出力ではありません" in section
     charts = list(re.finditer(r'^```toon\n("multi-series":\n.*?)^```$', section, re.M | re.S))

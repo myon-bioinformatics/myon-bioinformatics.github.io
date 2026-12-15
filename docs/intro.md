@@ -164,7 +164,7 @@ projects[21]:
 
 ## 🧰 Tools
 
-The 🧰 Tools cards, in shelf order: `title` (an emoji, then its one name), `text` and `text_en` (70 characters at most). A row with `in` is a tool held by that card (its own #panel, switched by the shared tabs). `words` are each name in 🌐's other languages. Every tool is a page in `pages`: its Markdown＋TOON manuscript (`source`: the card's `# ` title, then prose and figures; `gather:` fills in what the notes hold) and the repositories in `from`. A tool that is a working app also has a row in `scripts/front_page.py` (`WIRING`: `make` or `build`, saves, links), and its manuscript says where the app sits with one `app: <id>` fence, its words around it; any other page is the manuscript alone, so making or remaking it touches no Python. 🪐 adds its places' emoji and names from the world. 📗 書き方の手引き (`docs/tools-rich-markdown.md`) shows how to write each part.
+The 🧰 Tools cards, in shelf order: `title` (an emoji, then its one name), `text` and `text_en` (70 characters at most). A row with `in` is a tool held by that card (its own #panel, switched by the shared tabs). `words` are each name in 🌐's other languages. Every tool is a page in `pages`: its Markdown＋TOON manuscript (`source`: the card's `# ` title, then prose and figures; `gather:` fills in what the notes hold) and the repositories in `from`. A tool that is a working app also has a row in `scripts/front_page.py` (`WIRING`: `make` or `build`, saves, links), and its manuscript says where the app sits with one `app: <id>` fence, its words around it; any other page is the manuscript alone, so making or remaking it touches no Python. 🪐 adds its places' emoji and names from the world. 📗 書き方の手引き (`docs/handbook.md`) shows how to write each part.
 
 ```toon
 tools[12]{id,in,title,text,text_en}:
@@ -197,7 +197,7 @@ words[14]{tool,ja,en,fr,es,pt,ar,zh,ru,id,de,sw}:
   molecule,分子ビューア,Molecule viewer,Visionneuse de molécules,Visor de moléculas,Visualizador de moléculas,عارض الجزيئات,分子查看器,Просмотр молекул,Penampil molekul,Molekülbetrachter,Kitazamaji cha molekuli
 pages[11]{tool,source,from}:
   better-than-word,docs/tool-better-than-word.md,markdown ascii_artist DRAgoWing Ironmate PySaiyanWeBoo myon-bioinformatics
-  handbook,docs/tools-rich-markdown.md,markdown ascii_artist DRAgoWing PySaiyanWeBoo
+  handbook,docs/handbook.md,markdown ascii_artist DRAgoWing PySaiyanWeBoo
   maps,docs/tool-maps.md,PySaiyanWeBoo
   worlds,docs/tool-worlds.md,PySaiyanWeBoo OnTautoLogy
   slide-studio,docs/tool-slide-studio.md,PySaiyanWeBoo Ironmate
