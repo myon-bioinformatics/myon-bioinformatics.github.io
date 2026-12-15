@@ -1,4 +1,4 @@
-# 📝 リッチMarkdown
+# 📝 Better than Word
 
 文章・表・図・カード・数式を、一つの Markdown 原稿から。
 原稿をコピーして、必要な部分から自分の文書に使えます。
@@ -776,7 +776,7 @@ FFSS の回路（`ffss:`）は、`quantity: volume`（量）または `quantity:
 
 ```toon
 tree:
-  title: リッチマークダウンの道具
+  title: Better than Word の道具
   layout: branches
   nodes[3]:
     - label: 書く

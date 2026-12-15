@@ -86,7 +86,7 @@ def _page(monkeypatch, tmp_path):
     monkeypatch.setattr(RICH, "preset_entries", lambda: ((str(preset), "tones"),))
     monkeypatch.syspath_prepend(str(ROOT / "vendor/dragowing"))
     monkeypatch.setattr(RICH, "_drawn", lambda: {})
-    page = re.sub(r"<script\b.*?</script>", "", RICH.panel(ui)["tools/#rich-markdown"], flags=re.S)
+    page = re.sub(r"<script\b.*?</script>", "", RICH.panel(ui)["tools/#better-than-word"], flags=re.S)
     page = page.replace("<style>", "<style>" + ui.bundled_css() + "</style><style>", 1)  # the shared sheet the Tools screen links (css/bundle.css): every theme
     return re.sub(r'(<article id="rich-markdown-document">).*?(</article>)', lambda m: m[1] + _fragment() + m[2], page, count=1, flags=re.S)
 
@@ -172,7 +172,7 @@ def test_the_check_can_fail_without_the_theme_colors_in_chromium(monkeypatch, tm
 def test_the_paged_export_has_no_theme_and_reads_at_aa_in_chromium(monkeypatch, tmp_path):
     """The exported HTML carries the page's own stylesheet but no theme: it is light even where the browser prefers dark."""
     page = _page(monkeypatch, tmp_path)
-    config = json.loads(re.search(r'id="rich-markdown-config">(.*?)</script>', RICH.panel(ui)["tools/#rich-markdown"], re.S)[1])
+    config = json.loads(re.search(r'id="rich-markdown-config">(.*?)</script>', RICH.panel(ui)["tools/#better-than-word"], re.S)[1])
     assert RICH.SPAN_THEME_CSS in config["paged_css"] and page
     document = ('<!doctype html><html><head><meta charset="utf-8"><style>' + config["paged_css"] + '</style></head><body><article id="rich-markdown-document">'
                 + RICH.preview(SOURCE, paged=True) + "</article></body></html>")

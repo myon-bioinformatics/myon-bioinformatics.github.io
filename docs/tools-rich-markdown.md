@@ -41,7 +41,7 @@ app: maps
 
 ## 🧩 図・表・数式の書き方
 
-`toon` フェンスの最初のキーが図の種類です（`checklist:`・`graph:`・`multi-series:` など）。下は 📝 リッチMarkdown ガイドの原稿にあるフェンスを、書き方と出来上がりで並べたものです。
+`toon` フェンスの最初のキーが図の種類です（`checklist:`・`graph:`・`multi-series:` など）。下は 📝 Better than Word ガイドの原稿にあるフェンスを、書き方と出来上がりで並べたものです。
 
 ```toon
 gather:

@@ -12,7 +12,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 ALERT = "> [!NOTE]\n> 注意の本文\n"
 FOOTNOTE = "脚注つき[^1]\n\n[^1]: 補足の本文\n"
-PAGE = "tools/#rich-markdown"
+PAGE = "tools/#better-than-word"
 
 
 def _rich_markdown():

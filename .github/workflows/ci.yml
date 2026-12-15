@@ -174,7 +174,6 @@ jobs:
           save-cache: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
           prune-cache: true
       # Browser tests are Python Playwright in this active venv; each stages the site (source tree + generated files) itself.
-      # The HTML import spec runs in the Docker contract (html-import.yml), on Chromium and WebKit.
       # 🔌 The lab whose code the chat's MCP server runs (tests read it here as the page reads media/chat/lab/; one pin for both jobs).
       - name: Checkout the verified MAKIMONO source
         if: needs.static.outputs.full == 'true' || needs.static.outputs.front == 'true'

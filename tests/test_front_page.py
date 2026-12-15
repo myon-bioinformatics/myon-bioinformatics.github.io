@@ -162,10 +162,10 @@ Object.defineProperty(navigator, 'clipboard', {value: {
   writeText: async text => { window.richMarkdownCopies.push(text); }
 }});""")
     page.set_viewport_size({"width": width, "height": 848})
-    page.goto("/tools/#rich-markdown")
+    page.goto("/tools/#better-than-word")
     article = page.locator("#rich-markdown-document")
     expect(article).to_be_visible()
-    expect(page).to_have_title("📝 リッチMarkdown")
+    expect(page).to_have_title("📝 Better than Word")
     choose(page, COLOURS, theme)
     expect(page.locator("body")).to_have_attribute("data-ui-theme", theme)
     page.locator('.ui-chrome [data-menu="settings"] > summary').click()
@@ -357,7 +357,7 @@ Object.defineProperty(navigator, 'clipboard', {value: {
                     "scroll": normal, "hidden_scroll": broken}, ensure_ascii=False, indent=2) + "\n",
         encoding="utf-8")
     grid.screenshot(path=str(layout_evidence / f"{width}-{theme}-mathml.png"))
-    disclosure = page.locator("#rich-markdown details").filter(has=page.locator("#rich-markdown-source"))
+    disclosure = page.locator("#better-than-word details").filter(has=page.locator("#rich-markdown-source"))
     expect(disclosure).to_have_attribute("open", "")              # ✍️ the Markdown is there to type from the start
     assert page.locator("#rich-markdown-source").text_content() == source == page.locator("#rich-markdown-source").input_value()
     assert page.locator("#rich-markdown-live").is_hidden()        # nothing typed: the build's drawing, no frame, no room
@@ -401,7 +401,7 @@ def test_rich_markdown_presets_keep_blocks_and_styles_in_the_safe_preview(page, 
     page.on("request", lambda request: requests.append(request.url))
     page.on("pageerror", lambda error: errors.append(str(error)))
     page.set_viewport_size({"width": width, "height": 848})
-    page.goto("/tools/#rich-markdown")
+    page.goto("/tools/#better-than-word")
     box = page.locator("#rich-markdown-source")
     preset = page.locator("#rich-markdown-preset")
     expect(box).to_be_visible()
@@ -526,7 +526,7 @@ def test_spring_launch_figures_keep_native_labels_and_local_scroll(page, site, s
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
     page.set_viewport_size({"width": width, "height": 848})
-    page.goto("/tools/#rich-markdown")
+    page.goto("/tools/#better-than-word")
     section = page.locator("#spring-launch-evidence")
     expect(section).to_be_visible()
     choose(page, COLOURS, theme)
@@ -616,8 +616,8 @@ def test_rich_markdown_contents_bring_each_heading_of_the_build_into_view(page, 
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
     page.set_viewport_size({"width": width, "height": 600})
-    page.goto("/tools/#rich-markdown")
-    page.wait_for_function("uiViews.current === 'rich-markdown' && document.querySelector('.ui-chrome[data-js]')")
+    page.goto("/tools/#better-than-word")
+    page.wait_for_function("uiViews.current === 'better-than-word' && document.querySelector('.ui-chrome[data-js]')")
     contents = page.locator("#rich-markdown-document > .rich-markdown-contents")
     expect(contents).to_have_count(1)
     assert contents.evaluate("details => [details.open, details.querySelector('summary').textContent]") == [False, "📑 目次"]
@@ -636,12 +636,12 @@ def test_rich_markdown_contents_bring_each_heading_of_the_build_into_view(page, 
         links.nth(index).click()
         seen = _in_view(page, target)
         assert -1 <= seen["top"] < seen["bottom"] <= seen["height"] and seen["onTop"], (target, seen["hit"], seen)
-        assert seen["hash"] == "#rich-markdown" and seen["wide"] <= 1 and seen["motion"] == ["auto", "0s", "none"], (target, seen)
+        assert seen["hash"] == "#better-than-word" and seen["wide"] <= 1 and seen["motion"] == ["auto", "0s", "none"], (target, seen)
     page.evaluate("""document.getElementById('rich-markdown-document').insertAdjacentHTML('beforeend',
       '<p><a id="empty-link" href="#">空</a> <a id="lost-link" href="#none">なし</a></p>')""")
     for probe in ("empty-link", "lost-link"):                      # a link to nothing goes nowhere and breaks nothing
         page.locator("#" + probe).click()
-        assert page.evaluate("location.hash") == "#rich-markdown"
+        assert page.evaluate("location.hash") == "#better-than-word"
     assert not errors
 
 
@@ -652,8 +652,8 @@ def test_rich_markdown_contents_of_typed_text_scroll_inside_the_frame_only(page,
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
     page.set_viewport_size({"width": width, "height": 600})
-    page.goto("/tools/#rich-markdown")
-    page.wait_for_function("uiViews.current === 'rich-markdown' && document.querySelector('.ui-chrome[data-js]')")
+    page.goto("/tools/#better-than-word")
+    page.wait_for_function("uiViews.current === 'better-than-word' && document.querySelector('.ui-chrome[data-js]')")
     filler = "\n\n".join(f"段落{number} " + "長い本文です。" * 20 for number in range(1, 9))
     typed = (f"# 試す\n\n{filler}\n\n## 途中\n\n{filler}\n\n# !!!\n\n# !!!\n\n## 😀\n\n"
              f'<div id="trap" onclick="parent.trapped = 1">raw</div>\n\n### 終わり\n\n{filler}\n\n'
@@ -673,13 +673,13 @@ def test_rich_markdown_contents_of_typed_text_scroll_inside_the_frame_only(page,
         contents.locator(f'a[href="{href}"]').click()
         seen = _in_view(page, href[1:], "#rich-markdown-live")
         assert -1 <= seen["top"] < seen["bottom"] <= seen["height"] and seen["onTop"], (href, seen)
-        assert seen["hash"] == "#rich-markdown" and seen["wide"] <= 1 and seen["motion"][1:] == ["0s", "none"], (href, seen)
+        assert seen["hash"] == "#better-than-word" and seen["wide"] <= 1 and seen["motion"][1:] == ["0s", "none"], (href, seen)
         assert live.evaluate("f => f.contentDocument.location.href") == "about:srcdoc"
     page.evaluate("window.scrollTo(0, 0)")
     before = page.evaluate("[scrollX, scrollY]")
     for label in ("何もしない", "どこにも"):                                # # alone and an id that is not there: no navigation and no scroll
         frame.locator("a", has_text=label).dispatch_event("click")      # (a real click would scroll the link into view itself)
-        assert live.evaluate("f => f.contentDocument.location.href") == "about:srcdoc" and page.evaluate("location.hash") == "#rich-markdown"
+        assert live.evaluate("f => f.contentDocument.location.href") == "about:srcdoc" and page.evaluate("location.hash") == "#better-than-word"
     assert page.evaluate("[window.trapped === undefined, [scrollX, scrollY]]") == [True, before]
     page.context.route("https://example.com/**", lambda route: route.fulfill(status=200, content_type="text/html", body="<title>outside</title>"))
     with page.context.expect_page() as outside:                    # an outside link still leaves in a tab of its own
@@ -708,8 +708,8 @@ def test_rich_markdown_contents_never_land_on_an_element_that_is_not_the_heading
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
     page.set_viewport_size({"width": width, "height": 600})
-    page.goto("/tools/#rich-markdown")
-    page.wait_for_function("uiViews.current === 'rich-markdown' && document.querySelector('.ui-chrome[data-js]')")
+    page.goto("/tools/#better-than-word")
+    page.wait_for_function("uiViews.current === 'better-than-word' && document.querySelector('.ui-chrome[data-js]')")
     filler = "\n\n".join(f"段落{number} " + "長い本文です。" * 20 for number in range(1, 7))
     typed = (f"# 試す\n\n{filler}\n\n<p id='foo'>RAW-P</p>\n\n# Foo\n\n{filler}\n\n# rich markdown document\n\n{filler}\n\n"
              f'<article markdown="1">\n\n## Foo\n\n{filler}\n\n</article>\n\n'
@@ -737,7 +737,7 @@ def test_rich_markdown_contents_never_land_on_an_element_that_is_not_the_heading
         seen = _in_view(page, href[1:], "#rich-markdown-live")
         assert -1 <= seen["top"] < seen["bottom"] <= seen["height"] and seen["onTop"], (href, seen)
         assert _resolved(page, href[1:], "#rich-markdown-live") == [tag, True]
-        assert seen["wide"] <= 1 and page.evaluate("location.hash") == "#rich-markdown"
+        assert seen["wide"] <= 1 and page.evaluate("location.hash") == "#better-than-word"
     # a link in the document to an id that stands before it (the frame's wrapper, the raw paragraph): nothing moves
     frame.locator("#rich-markdown-document").evaluate("""article => article.insertAdjacentHTML('beforeend',
       '<p><a id="wrapper-link" href="#rich-markdown-document">枠</a> <a id="raw-link" href="#foo">生</a></p>')""")
@@ -752,8 +752,8 @@ def test_rich_markdown_contents_never_land_on_an_element_that_is_not_the_heading
 @pytest.mark.parametrize("width", [320, 1280])
 def test_rich_markdown_exports_one_paged_html_without_changing_the_editor(page, width, tmp_path):
     page.set_viewport_size({"width": width, "height": 848})
-    page.goto("/tools/#rich-markdown")
-    page.wait_for_function("uiViews.current === 'rich-markdown' && document.querySelector('.ui-chrome[data-js]')")
+    page.goto("/tools/#better-than-word")
+    page.wait_for_function("uiViews.current === 'better-than-word' && document.querySelector('.ui-chrome[data-js]')")
     source = page.locator("#rich-markdown-source")
     manuscript = """# 数式のページ
 
@@ -841,8 +841,8 @@ def test_rich_markdown_draws_an_edited_ffss_circuit_in_the_preview_and_the_paged
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
     page.set_viewport_size({"width": 640, "height": 800})
-    page.goto("/tools/#rich-markdown")
-    page.wait_for_function("uiViews.current === 'rich-markdown' && document.querySelector('.ui-chrome[data-js]')")
+    page.goto("/tools/#better-than-word")
+    page.wait_for_function("uiViews.current === 'better-than-word' && document.querySelector('.ui-chrome[data-js]')")
     note = (ROOT / "docs/first-order-relaxation.md").read_text(encoding="utf-8")
     fence = re.search(r"^```toon\nffss:\n.*?^```$", note, re.M | re.S).group(0)
     edited = fence.replace("RC = 8", "RC = 8（編集）").replace("t_end: 10", "t_end: 12")
@@ -909,7 +909,7 @@ def test_rich_markdown_draws_an_edited_ffss_circuit_in_the_preview_and_the_paged
         encoder.close()
     finally:
         exported.close()
-    target = ui.gif_targets(ROOT / "test-results" / "rich-markdown", ["rich-markdown-ffss"], run_details=["timestamp"])
+    target = ui.gif_targets(ROOT / "test-results" / "better-than-word", ["rich-markdown-ffss"], run_details=["timestamp"])
     target["rich-markdown-ffss"].write_bytes(gif)
     assert not errors, errors
 
@@ -926,8 +926,8 @@ def test_rich_markdown_is_typed_kept_as_office_files_and_a_word_file_opens_again
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
     page.set_viewport_size({"width": 392, "height": 848})
-    page.goto("/tools/#rich-markdown")
-    page.wait_for_function("uiViews.current === 'rich-markdown' && document.querySelector('.ui-chrome[data-js]')")
+    page.goto("/tools/#better-than-word")
+    page.wait_for_function("uiViews.current === 'better-than-word' && document.querySelector('.ui-chrome[data-js]')")
     box, live, said = page.locator("#rich-markdown-source"), page.locator("#rich-markdown-live"), page.locator("#rich-markdown-status")
     cam = ui.GifCamera(page)
     # The published sample is checked against the canonical source by test_site.
@@ -961,8 +961,9 @@ def test_rich_markdown_is_typed_kept_as_office_files_and_a_word_file_opens_again
     menu, opens, kept = '.ui-chrome [data-menu="save"]', '.ui-chrome [data-menu="open"]', {}
     page.click(menu + " > summary")
     assert page.locator(f"{menu} [data-chrome-action]:visible").evaluate_all("rows => rows.map(row => row.textContent.trim())") == [
-        "📝 Markdown", "📄 Word", "📽 PowerPoint", "📊 Excel", "📃 TXT（原稿）",
-        "🧮 CSV（最初の表）", "🧾 JSON（最初のJSONコード）", "📄 HTML（---で改ページ）"]
+        "📝 Markdown", "📄 Word", "🌐 HTML（---で改ページ）", "📃 TXT（原稿）",
+        "🧮 CSV（最初の表）", "🧾 JSON（最初のJSONコード）", "🧬 Base64（原稿）",
+        "📽 PowerPoint", "📊 Excel"]
     assert page.locator(f'{menu} [data-save="markdown"]').is_hidden()          # the header's own 📝 gives way to this view's
     cam.hold(500)
     def save_action(key):
@@ -979,17 +980,17 @@ def test_rich_markdown_is_typed_kept_as_office_files_and_a_word_file_opens_again
         assert download.value.suggested_filename == name and said.text_content() == "💾 " + name
         return Path(download.value.path()).read_bytes()
 
-    for key, name in (("markdown", "📝 リッチMarkdown.md"), ("docx", "📝 リッチMarkdown.docx"),
-                      ("xlsx", "📝 リッチMarkdown.xlsx")):
+    for key, name in (("markdown", "📝 Better than Word.md"), ("docx", "📝 Better than Word.docx"),
+                      ("xlsx", "📝 Better than Word.xlsx")):
         kept[key] = saved_bytes(key, name)
     assert kept["markdown"].decode("utf-8") == typed
     # The growing showcase is not a bounded slide deck. Keep its complete
     # preview, Markdown, Word and Excel checks; test PPTX with bounded content
     # and the separate explicit oversized input below.
-    deck = "# 📝 リッチMarkdown\n\n## PPTX の検査 **太字**\n\n| 名称 | 値 |\n| --- | --- |\n| 標本 | 42 |\n\n```python\nprint(42)\n```\n"
+    deck = "# 📝 Better than Word\n\n## PPTX の検査 **太字**\n\n| 名称 | 値 |\n| --- | --- |\n| 標本 | 42 |\n\n```python\nprint(42)\n```\n"
     box.fill(deck)
     expect(frame.locator("h2", has_text="PPTX の検査")).to_be_visible(timeout=60000)
-    kept["pptx"] = saved_bytes("pptx", "📝 リッチMarkdown.pptx")
+    kept["pptx"] = saved_bytes("pptx", "📝 Better than Word.pptx")
     with zipfile.ZipFile(io.BytesIO(kept["pptx"])) as package:
         slides = "".join(package.read(path).decode("utf-8") for path in package.namelist()
                          if re.fullmatch(r"ppt/slides/slide\d+\.xml", path))
@@ -1019,11 +1020,11 @@ def test_rich_markdown_is_typed_kept_as_office_files_and_a_word_file_opens_again
     box.fill("x")
     page.click(opens + " > summary")
     with page.expect_file_chooser() as chooser:
-        page.locator(opens + " [data-chrome-io-row] label").filter(has_text="📝 文書").click()
+        page.locator(opens + " [data-chrome-io-row] label").filter(has_text="📄 Word").click()
     chooser.value.set_files(str(word))
     expect(said).to_have_text("📂 typed.docx", timeout=60000)
     back = box.input_value()
-    for line in ("# 📝 リッチMarkdown", "## 追記 **太字**", '<div id="trap" onclick="parent.trapped = 1">raw</div>', "[外へ](https://example.com/)",
+    for line in ("# 📝 Better than Word", "## 追記 **太字**", '<div id="trap" onclick="parent.trapped = 1">raw</div>', "[外へ](https://example.com/)",
                  "```mathml\n<math><mi>z</mi></math>\n```", "```dragowing-figure\n{half typed\n```", ":::details 表示に対応していない場所では？"):
         assert line in back, line
     assert sum(back.count(mark) for mark in ("```ascii-figure", "```dragowing-figure", "```mathml", "```latex", "```python", "```toon")) == \
@@ -1045,7 +1046,7 @@ def test_rich_markdown_is_typed_kept_as_office_files_and_a_word_file_opens_again
     word.write_bytes(b"not a word file")                          # ⚠️ what is not a Word file says so and changes nothing
     page.click(opens + " > summary")
     with page.expect_file_chooser() as chooser:
-        page.locator(opens + " [data-chrome-io-row] label").filter(has_text="📝 文書").click()
+        page.locator(opens + " [data-chrome-io-row] label").filter(has_text="📄 Word").click()
     chooser.value.set_files(str(word))
     expect(said).to_have_text("⚠️ ValueError: not a Word file (.docx)")
     page.evaluate("() => window.releaseMarkdownPreview()")
@@ -1053,7 +1054,7 @@ def test_rich_markdown_is_typed_kept_as_office_files_and_a_word_file_opens_again
     expect(said).to_have_text("⚠️ ValueError: not a Word file (.docx)")
     assert box.input_value() == pending and not errors
     cam.hold(700)
-    target = ui.gif_targets(ROOT / "test-results" / "rich-markdown", ["rich-markdown-document"], run_details=["timestamp"])
+    target = ui.gif_targets(ROOT / "test-results" / "better-than-word", ["rich-markdown-document"], run_details=["timestamp"])
     target["rich-markdown-document"].write_bytes(ui.encode_gif(cam.shots, width=392))
     # The real editing test already owns a live room. Reuse it for the negative
     # uncached-block case instead of booting Python in every preset matrix cell.
@@ -2497,7 +2498,7 @@ def test_brand_assets_resolve_when_the_page_is_served_below_a_subpath(page, site
         assert href.startswith(site[1] + "/preview/"), href
 
 
-@pytest.mark.parametrize("path", ["/", "/tools/#html-import", "/tools/#chat"])   # 🧰 the screen's panels
+@pytest.mark.parametrize("path", ["/", "/tools/#better-than-word", "/tools/#chat"])   # 🧰 the screen's panels
 def test_each_hosted_page_loads_and_draws(page, path):
     response = page.goto(path)
     assert response.status == 200
@@ -2706,7 +2707,7 @@ def test_keyboard_shortcut_reaches_current_content(browser, tmp_path):
 @pytest.mark.parametrize("width", [320, 1280])
 def test_rich_markdown_round_trips_supplied_latex_without_changing_the_manuscript(page, width):
     page.set_viewport_size({"width": width, "height": 848})
-    page.goto("/tools/#rich-markdown")
+    page.goto("/tools/#better-than-word")
     exchange = page.locator("#rich-markdown-exchange")
     if not (ROOT / ".test-deps/makimono/modules/temml.mjs").is_file():
         expect(exchange).to_have_count(0)
@@ -2746,7 +2747,7 @@ def test_rich_markdown_html_conversion_and_text_file_open(page):
     # Positive control: the same image is reachable in a scriptless sandbox
     # without the preview's CSP. Route fulfillment never contacts the network.
     page.route(remote, image_response)
-    page.goto("/tools/#rich-markdown")
+    page.goto("/tools/#better-than-word")
     page.evaluate("""remote => {
         const control = document.createElement('iframe');
         control.id = 'csp-control';
@@ -2778,7 +2779,7 @@ def test_rich_markdown_html_conversion_and_text_file_open(page):
     assert image.evaluate("img => img.naturalWidth") == 0
     assert not routed, routed  # no dispatch, even though the identical control loaded
     assert page.evaluate("window.trapped === undefined")
-    page.locator("#rich-markdown-file-data").set_input_files(
+    page.locator("#rich-markdown-file-csv").set_input_files(
         {"name": "table.csv", "mimeType": "text/csv", "buffer": "名前,値\n東京,2\n".encode()}
     )
     expect(frame.locator("table td").first).to_have_text("東京", timeout=60000)

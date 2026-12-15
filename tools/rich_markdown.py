@@ -1,8 +1,10 @@
-"""The rich Markdown tool: one document typed as Markdown, shown through the existing renderer owners, kept as a file.
+"""📝 Better than Word (#better-than-word): one document typed as Markdown＋TOON, shown through the existing renderer owners, kept as a file.
 
 📝 The Markdown is the document. ✍️ typing shows it again (``preview``, in the page's Python room); 💾 keeps it as Markdown, or
 as a Word, PowerPoint or Excel file (``saved``: Ironmate writes Office XML from the Markdown library's blocks); 📂 takes a
-Markdown or a Word file back (``opened``); both are the header's rows while this view shows. What Word has no words for (a figure, math, a colored fence, a footnote) stays
+Markdown or a Word file back (``opened``); both are the header's rows while this view shows, the same formats under the same
+names in both (``INPUT_FORMATS``, ``SAVES``), 🧬 Base64 included (``opened_base64``). 🔍 shows what lies between the manuscript and
+the page instead of the page (``LAYERS``, ``layer``). What Word has no words for (a figure, math, a colored fence, a footnote) stays
 in the file as the Markdown that was typed, so it opens again as it was. This file is also the room's module."""
 from __future__ import annotations
 
@@ -13,6 +15,7 @@ import importlib.util
 import json
 import re
 import sys
+from html.parser import HTMLParser
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -21,13 +24,19 @@ ROOT = Path(__file__).resolve().parents[1]
 SOURCE = "docs/rich-markdown.md"
 PRESET_MANIFEST = "docs/rich-markdown-presets.toon"
 ROOM = "tools/rich-markdown/python.json"     # 🐍 what the page's room loads: this file, its renderers and Ironmate's writer
+TOOL = "better-than-word"
+# 📂 and 💾 list the same formats under the same names, in the same order; 💾 adds what only it writes (PowerPoint, Excel), 📂
+# what only it reads (data and code, as fences). A key is the input's id after rich-markdown-.
 INPUT_FORMATS = {
-    "file": ("📝 文書", {
-        ".md": "markdown", ".markdown": "markdown", ".txt": "markdown",
-        ".html": "html", ".htm": "html", ".docx": "docx",
-    }),
-    "file-data": ("🧾 データ", {
-        ".csv": "csv", ".json": "json", ".jsonl": "jsonl", ".xml": "xml",
+    "file": ("📝 Markdown", {".md": "markdown", ".markdown": "markdown"}),
+    "file-docx": ("📄 Word", {".docx": "docx"}),
+    "file-html": ("🌐 HTML", {".html": "html", ".htm": "html"}),
+    "file-txt": ("📃 TXT", {".txt": "markdown"}),
+    "file-csv": ("🧮 CSV", {".csv": "csv"}),
+    "file-json": ("🧾 JSON", {".json": "json", ".jsonl": "jsonl"}),
+    "file-base64": ("🧬 Base64", {".b64": "base64", ".base64": "base64"}),
+    "file-data": ("🗂️ データ", {
+        ".xml": "xml",
         ".yaml": "yaml", ".yml": "yaml", ".toml": "toml", ".toon": "toon",
         ".graphml": "xml", ".gexf": "xml", ".sbml": "xml", ".cellml": "xml",
         ".phyloxml": "xml", ".musicxml": "xml", ".ssml": "xml", ".kml": "xml",
@@ -39,7 +48,12 @@ INPUT_FORMATS = {
     }),
 }
 TEXT_FORMATS = {suffix: kind for _, formats in INPUT_FORMATS.values()
-                for suffix, kind in formats.items() if kind != "docx"}
+                for suffix, kind in formats.items() if kind not in ("docx", "base64")}
+SAVES = {"markdown": "📝 Markdown", "docx": "📄 Word", "paged-html": "🌐 HTML（---で改ページ）", "txt": "📃 TXT（原稿）",
+         "csv": "🧮 CSV（最初の表）", "json": "🧾 JSON（最初のJSONコード）", "base64": "🧬 Base64（原稿）",
+         "pptx": "📽 PowerPoint", "xlsx": "📊 Excel"}
+# 🔍 What lies between the manuscript and the page, shown in the page's place (``layer``); "" is the page itself.
+LAYERS = {"": "📄 仕上がり", "blocks": "🧱 ブロック", "html": "🌐 HTML", "outline": "🔗 見出し・リンク", "base64": "🧬 Base64・SHA-256"}
 
 # This belongs to the nested scriptless document, not the joined host view.
 # Escape it as a srcdoc attribute so the host's metadata stripping cannot
@@ -78,6 +92,9 @@ CSS = """
 #rich-markdown-source{display:block;width:100%;min-height:16rem;max-height:32rem;field-sizing:content;overscroll-behavior:contain;resize:vertical;padding:16px;font:inherit;font-family:ui-monospace,monospace;tab-size:2;color:inherit;background:transparent;border:1px solid var(--ui-border);border-radius:8px}
 #rich-markdown-live{width:100%;border:0}
 #rich-markdown-live:not([hidden]){display:block}
+#rich-markdown-preview[data-layer]>:is(#rich-markdown-document,#rich-markdown-live){display:none}
+#rich-markdown-layer-view{white-space:pre-wrap;overflow-wrap:anywhere;max-width:100%;max-height:48rem;overflow:auto;padding:16px;border:1px solid var(--ui-border);border-radius:8px}
+#rich-markdown-layer{min-height:44px;max-width:100%}
 #rich-markdown-panel summary{cursor:pointer;padding:12px 0}
 #rich-markdown-document pre{overflow:auto;max-width:100%;padding:16px}
 #rich-markdown-status{min-height:1.5em}
@@ -240,6 +257,20 @@ const enhance = async drawn => {
   }
   return template.innerHTML;
 };
+// 🔍 A layer between the manuscript and the page (``layer`` in Python) shows in the page's place; the page itself stays drawn under it.
+const layerSelect = at('layer'), layerView = at('layer-view'), preview = at('preview');
+let layerTurn = 0;
+const showLayer = async report => {
+  const kind = layerSelect.value, turn = ++layerTurn;
+  if (!kind) { delete preview.dataset.layer; layerView.hidden = true; return; }
+  preview.dataset.layer = kind; layerView.hidden = false;
+  const text = await python(report, 'layer', kind, box.value);
+  if (turn === layerTurn && layerSelect.value === kind) layerView.textContent = text;
+};
+layerSelect.addEventListener('change', async () => {
+  const report = action(), progress = text => report(text, false);
+  try { await showLayer(progress); report(''); } catch (error) { report(failure(error)); }
+});
 const show = async (report, prebuilt) => {
   const turn = ++asked;
   try {
@@ -256,6 +287,7 @@ const show = async (report, prebuilt) => {
       for (const {name, value} of from.attributes) to.setAttribute(name, value);
     // Parse final markup in the CSP-protected document, not by adopting live nodes.
     page.body.firstElementChild.innerHTML = content;
+    if (layerSelect.value) await showLayer(report);
     return true;
   } catch (error) {
     if (turn === asked) throw error;
@@ -317,11 +349,11 @@ input.addEventListener('change', async event => {          // 📂 all declared 
   const report = action(), progress = text => report(text, false);
   try {
     if (file.size > 16 * 2 ** 20) throw new Error('16 MiB');
-    const word = /\.docx$/i.test(file.name);
+    const word = /\.docx$/i.test(file.name), coded = /\.(b64|base64)$/i.test(file.name);
     const markdown = word
       ? await python(progress, 'opened', await new Promise((done, lost) => { const reader = new FileReader();
           reader.onload = () => done(reader.result.split(',')[1]); reader.onerror = () => lost(reader.error); reader.readAsDataURL(file); }))
-      : await python(progress, 'opened_text', file.name, new TextDecoder('utf-8', {fatal: true}).decode(await file.arrayBuffer()));
+      : await python(progress, coded ? 'opened_base64' : 'opened_text', file.name, new TextDecoder('utf-8', {fatal: true}).decode(await file.arrayBuffer()));
     if (!applyImported(version, original, markdown, report)) return;
     await show(progress);
     report('📂 ' + file.name);
@@ -436,10 +468,10 @@ EXCHANGE_IDS = frozenset({
 })
 RESERVED_IDS = EXCHANGE_IDS | frozenset({
     "tools-chrome", "tools-chat-sheet", "tools-chat-sheet-title", "tools-chat", "tools-chat-log", "tools-chat-input", "home",
-    "rich-markdown", "rich-markdown-panel", "rich-markdown-workspace", "rich-markdown-preset", "rich-markdown-source", "rich-markdown-file",
-    "rich-markdown-file-data", "rich-markdown-file-code", "rich-markdown-preview", "rich-markdown-status",
+    "better-than-word", "rich-markdown-panel", "rich-markdown-workspace", "rich-markdown-preset", "rich-markdown-source",
+    *(f"rich-markdown-{key}" for key in INPUT_FORMATS), "rich-markdown-preview", "rich-markdown-status",
     "rich-markdown-document", "rich-markdown-live", "rich-markdown-conversion", "rich-markdown-html-source",
-    "rich-markdown-html-convert", "rich-markdown-config",
+    "rich-markdown-html-convert", "rich-markdown-config", "rich-markdown-layer", "rich-markdown-layer-view",
 })
 
 
@@ -616,12 +648,13 @@ def saved(kind, text, when):
     first = blocks[0] if blocks else {}
     named = first.get("kind") == "heading" and first["level"] == 1 and len(first["text"]) <= 200 and all(set(run) == {"text"} for run in first["runs"])
     title = first["text"].strip() if named else ""
-    if kind in ("markdown", "txt", "csv", "json"):
+    if kind in ("markdown", "txt", "csv", "json", "base64"):
         suffix, mime = {
             "markdown": ("md", "text/markdown"),
             "txt": ("txt", "text/plain"),
             "csv": ("csv", "text/csv"),
             "json": ("json", "application/json"),
+            "base64": ("md.b64", "text/plain"),      # 🧬 the manuscript's bytes as Base64; 📂 opens it as the .md it names
         }[kind]
         if kind == "csv":
             text = md.markdown_table_to_csv(text)
@@ -629,6 +662,8 @@ def saved(kind, text, when):
                 raise ValueError("CSVにする表がありません")
         elif kind == "json":
             text = json.dumps(md.markdown_to_json(text), ensure_ascii=False, allow_nan=False, indent=2) + "\n"
+        elif kind == "base64":
+            text = _wrapped(base64.b64encode(text.encode("utf-8")).decode("ascii")) + "\n"
         return {"name": f"{title or '文書'}.{suffix}", "type": mime + ";charset=utf-8",
                 "base64": base64.b64encode(text.encode("utf-8")).decode("ascii")}
     from ironlib import page_ooxml
@@ -645,6 +680,83 @@ def opened(data):
 
     read = page_ooxml.file_blocks("docx", data)
     return md.blocks_to_markdown([*([{"kind": "heading", "level": 1, "text": read["title"]}] if read["title"] else []), *read["blocks"]])
+
+
+def _wrapped(text, width=76):
+    return "\n".join(text[at:at + width] for at in range(0, len(text), width))
+
+
+def opened_base64(name, text):
+    """🧬 A file given as Base64 (``x.docx.b64``): decoded, then opened as the name under it says (``opened`` / ``opened_text``);
+    with no such name, a Word package by its contents, else UTF-8 text as Markdown."""
+    try:
+        raw = base64.b64decode("".join(text.split()), validate=True)
+    except ValueError:
+        raise ValueError("Base64 として読めません") from None
+    if len(raw) > 16 * 2 ** 20:
+        raise ValueError("16 MiB")
+    inner = Path(name).with_suffix("").name if Path(name).suffix.lower() in (".b64", ".base64") else name
+    suffix = Path(inner).suffix.lower()
+    if suffix == ".docx" or (suffix not in TEXT_FORMATS and raw[:4] == b"PK\x03\x04" and b"word/document.xml" in raw):
+        return opened(raw)
+    try:
+        decoded = raw.decode("utf-8")
+    except UnicodeDecodeError:
+        raise ValueError("UTF-8 の文字でも Word でもありません") from None
+    return opened_text(inner if suffix in TEXT_FORMATS else "document.md", decoded)
+
+
+class _Outline(HTMLParser):
+    """🔗 The headings and links of an HTML page, in order (what the HTML import listed): a row opens at its tag, words gather, and
+    its end tag writes it."""
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.rows, self.heading, self.link = [], None, None
+
+    def handle_starttag(self, tag, attrs):
+        if re.fullmatch(r"h[1-6]", tag):
+            self.heading = ["#" * int(tag[1]), ""]
+        elif tag == "a" and dict(attrs).get("href"):
+            self.link = [dict(attrs)["href"], ""]
+
+    def handle_data(self, data):
+        for row in (self.heading, self.link):
+            if row:
+                row[1] += data
+
+    def handle_endtag(self, tag):
+        if tag == "a" and self.link:
+            self.rows.append(f"🔗 {' '.join(self.link[1].split())} → {self.link[0]}")
+            self.link = None
+        elif re.fullmatch(r"h[1-6]", tag) and self.heading:
+            self.rows.append(f"{self.heading[0]} {' '.join(self.heading[1].split())}")
+            self.heading = None
+
+
+def layer(kind, text):
+    """🔍 One of ``LAYERS`` for the manuscript, as text to read and copy: 🧱 the Markdown library's blocks (what 💾 Word, PowerPoint and
+    Excel are written from), 🌐 its HTML before figures are drawn, 🔗 the headings and links, 🧬 its bytes as Base64 with their SHA-256
+    and the round trip checked."""
+    import hashlib
+
+    import markdown as md
+
+    if kind == "blocks":
+        return json.dumps(md.markdown_to_blocks(text), ensure_ascii=False, indent=2)
+    if kind in ("html", "outline"):
+        made = md.markdown_to_html(text, raw_html=False, **NOTATION_OPTIONS)
+        if kind == "html":
+            return made
+        outline = _Outline()
+        outline.feed(made)
+        return "\n".join(outline.rows) or "—"
+    if kind == "base64":
+        raw = text.encode("utf-8")
+        coded = base64.b64encode(raw).decode("ascii")
+        same = base64.b64decode(coded) == raw
+        return (f"SHA-256 {hashlib.sha256(raw).hexdigest()}\n{len(raw)} B → {len(coded)} B\n"
+                f"{'✅' if same else '❌'} Base64 → 原稿\n\n{_wrapped(coded)}")
+    raise ValueError(f"unknown layer {kind!r}")
 
 
 def _temml_bridge(temml):
@@ -775,9 +887,7 @@ def panel(ui):
         ) + '\n</details>\n',
         raw_html=True,
     )
-    saves = {"markdown": "📝 Markdown", "docx": "📄 Word", "pptx": "📽 PowerPoint", "xlsx": "📊 Excel",
-             "txt": "📃 TXT（原稿）", "csv": "🧮 CSV（最初の表）", "json": "🧾 JSON（最初のJSONコード）",
-             "paged-html": "📄 HTML（---で改ページ）"}
+    saves = SAVES
     inputs = []
     for key, (name, formats) in INPUT_FORMATS.items():
         label = html.escape(f'{name}（{"/".join(formats)}）', quote=True)
@@ -806,8 +916,11 @@ def panel(ui):
         + ui.button("MathML → LaTeX", id="rich-markdown-exchange-reverse")
         + '<p role="status" id="rich-markdown-exchange-status"></p></details>'
     ) if "latex" in build_time else ""
+    layers = "".join(f'<option value="{key}">{html.escape(label)}</option>' for key, label in LAYERS.items())
     body = (
         '<main id="rich-markdown-panel">'
+        '<p><label for="rich-markdown-layer">🔍 中間データ</label> '
+        f'<select class="ui-input" id="rich-markdown-layer" aria-label="中間データ">{layers}</select></p>'
         '<div id="rich-markdown-workspace">'
         '<details open><summary>✍️ Markdown 原稿（📂 入力・💾 出力）</summary>'
         '<label for="rich-markdown-preset">📚 ツール・解説ドキュメント</label>'
@@ -818,6 +931,7 @@ def panel(ui):
         '<article id="rich-markdown-document">' + fragment + '</article>'
         '<iframe id="rich-markdown-live" title="プレビュー" sandbox="allow-same-origin" hidden srcdoc="'
         + html.escape(PREVIEW_DOCUMENT, quote=True) + '"></iframe>'
+        '<pre id="rich-markdown-layer-view" tabindex="0" data-chrome-copy="🔍 中間データ" hidden></pre>'
         '</div></div><details id="rich-markdown-conversion"><summary>HTML → Markdown</summary>'
         '<label for="rich-markdown-html-source">HTML 原文（2 MiB まで）</label>'
         '<textarea id="rich-markdown-html-source" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="&lt;h1&gt;見出し&lt;/h1&gt; のような HTML を貼り付け"></textarea>'
@@ -827,7 +941,7 @@ def panel(ui):
         + equation_exchange + providers + f'<script type="application/json" id="rich-markdown-config">{config}</script>'
         + ui.chrome_rows_script({"save": [{"label": label, "key": key} for key, label in saves.items()]}) + '</main>'
     )
-    page = ui.render_document(title="📝 リッチMarkdown", theme="github-like", trusted_html=body,
+    page = ui.render_document(title="📝 Better than Word", theme="github-like", trusted_html=body,
                               css=shared_css + CSS)
     page = ui.add_part(page, {"js": SCRIPT})
     room = {"makimono_pyodide.py": files("pswlib") / "makimono_pyodide.py",
@@ -851,7 +965,7 @@ def panel(ui):
         for name in ("shiki.mjs", "temml.mjs", "temml-bridge.mjs",
                      "shiki.LICENSE.txt", "temml.LICENSE.txt", "shiki.build.json", "temml.build.json"):
             assets[f"tools/rich-markdown/{name}"] = (modules / name).read_bytes()
-    return {**assets, "tools/#rich-markdown": page,
+    return {**assets, f"tools/#{TOOL}": page,
             ROOM: json.dumps({name: Path(path).read_text(encoding="utf-8") for name, path in room.items()}
                              | {"rich_markdown_drawn.json": json.dumps(drawn, ensure_ascii=False)}, ensure_ascii=False)}
 

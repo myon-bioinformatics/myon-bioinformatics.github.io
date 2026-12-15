@@ -45,12 +45,10 @@ from urllib.parse import quote, urljoin, urlsplit, urlunsplit
 
 ROOT = Path(__file__).resolve().parents[1]
 ASSET_BASE = 'tools/vendor/pswb/'
-# 📄 HTML import now shares core.css through the pinned provider's html_import_files contract.
 ASSETS = ('js/navigation.js', 'js/ui.js', 'js/records.js', 'js/current-item.js', 'js/coordinates.js', 'js/async-task.js', 'js/studio-audio.js', 'js/media-timeline.js', 'js/nli-judge.js', 'js/local-model.js')   # 📜 the modules a page or a tool imports
 # 🎨 one sheet per page: the top's core.css (tokens, base, components, modern), the Tools screen's bundle.css (every sheet)
 STYLESHEET_BUNDLES = {'css/bundle.css': 'bundled_css', 'css/core.css': 'core_css'}
 DISTRIBUTION = 'pysaiyanweboo'
-HTML_IMPORT_MODULE = 'tools/html-import/extract.mjs'
 WORLD_CSS_ASSET = 'tools/worlds/world.css'
 WORLD_JS_ASSET = 'tools/worlds/world.js'
 WORLD_ASSETS = (WORLD_CSS_ASSET, WORLD_JS_ASSET)
@@ -70,7 +68,6 @@ PUBLIC_SOURCE_FILES = (
     'docs/evidence/browser.json',
     'docs/evidence/chat.gif',
     'docs/evidence/home-screen.gif',
-    'docs/html-import.md',
     'favicon.ico',
     'license',
     'manifest.webmanifest',
@@ -323,19 +320,6 @@ def render_front(root: Path = ROOT, samples=frozenset(), *, snapshot: tuple[str,
     document, doors = _front_snapshot(root, samples) if snapshot is None else snapshot
     page = add_site_chrome(document, 'index.html', {**front.LINKS, **chat_tool()}, title='MYON', home=False, doors=doors)
     return {'index.html': ui.stamp_page_size(chat_script(ui, page, 'index.html')).encode('utf-8')}   # 💬 the same chat as the screen's, from the root
-
-
-HTML_IMPORT = posixpath.dirname(HTML_IMPORT_MODULE) + '/#html-import'   # 📄 its document beside its module (it imports ../vendor/…)
-
-
-def html_import_files(ui):
-    return ui.html_import_files(shared_base="../vendor/pswb", docs_href="../../docs/html-import.md")
-
-
-def html_import_panel(ui) -> dict[str, bytes]:
-    """📄 PySaiyanWeBoo's HTML import, its document beside its module (its own CSP: the screen frames it)."""
-    files = html_import_files(ui)
-    return {HTML_IMPORT: files['index.html'], HTML_IMPORT_MODULE: files['extract.mjs']}
 
 
 def maps_panel(ui) -> str:
@@ -1661,20 +1645,6 @@ def tool_panels(output: Path | None = None, root: Path = ROOT) -> dict[str, tupl
         built = Path(output) / source if output else None
         if card['id'] in made and built.is_file():
             data = _rich().around_app(importlib.import_module(DISTRIBUTION), built.read_text(encoding='utf-8'), card['source'], card['id']).encode('utf-8')
-            if card['id'] == 'format-lab':
-                notes = root / 'docs/format-lab'
-                sample = _front_module().markdown_fragment(notes, 'verification.md')
-                workbench = ('<details class="ui-panel"><summary>Markdown 検証の見本</summary>'
-                             '<p><a href="verification.md" download>Markdown原本を保存</a></p>'
-                             f'{sample}</details>').encode('utf-8')
-                body, closing, tail = data.rpartition(b'</body>')
-                if not closing:
-                    raise ValueError('Format Lab document has no closing body')
-                data = body + workbench + closing + tail
-                for relative in ('verification.md', 'docs/guide.md'):
-                    target = built.parent / relative
-                    target.parent.mkdir(parents=True, exist_ok=True)
-                    shutil.copyfile(notes / relative, target)
             panels[source] = data, repository
             built.unlink()
             if not any(built.parent.iterdir()):        # 🌡️ a one-page tool leaves no folder behind
@@ -1746,7 +1716,7 @@ def _ironmate_frame_csp(page: str) -> str:
 # row what the tool shows, read into blocks (``ui-chrome-action``: key, title, saved, blocks). 📃 TXT and 🧮 CSV are those blocks as
 # plain text and as their tables; a tool that offers a CSV of its own (🌡️ heatmap.csv) is that table. 📄 Word and 📊 Excel are
 # Ironmate's to write (``ironlib.page_ooxml.page_file``, vendored), asked in MAKIMONO's Pyodide room, which starts on the first such save.
-SAVES = {'txt': '📃 TXT', 'docx': '📄 Word', 'csv': '🧮 CSV', 'xlsx': '📊 Excel'}
+SAVES = {'csv': '🧮 CSV', 'xlsx': '📊 Excel'}
 SAVE_SOURCES = 'tools/save/python.json'   # 🐍 save_sources(): fetched when the room starts
 SAVE_JS = r"""import {pythonRoom} from "./vendor/pswb/js/async-task.js";
 const cfg = JSON.parse(document.querySelector("#save-config").textContent);
@@ -1755,8 +1725,6 @@ const said = text => { const out = document.querySelector(".ui-chrome [data-save
 const named = (title, kind) => ((title || "").replace(/[\\/:*?"<>|\u0000-\u001f\s]+/g, " ").trim().slice(0, 80).trim() || "page") + "." + kind;
 const keep = (name, blob) => { const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000); said("💾 " + name); };
-const text = blocks => blocks.map(b => b.kind === "table" ? b.rows.map(row => row.join("\t")).join("\n") : b.kind === "rule" ? "――――"
-  : b.kind === "item" ? "  ".repeat(b.depth) + b.mark + " " + b.text : b.text).join("\n\n") + "\n";
 const cell = value => /[",\r\n]/.test(value) ? '"' + value.replaceAll('"', '""') + '"' : value;
 const sheet = rows => rows.map(row => row.map(cell).join(",")).join("\r\n") + "\r\n";
 const rowsOf = csv => { const rows = [[""]]; let quoted = false;                     // RFC 4180, as a spreadsheet writes it
@@ -1778,21 +1746,23 @@ async function answer(event) {
   try {
     const own = scope.querySelector('a[download$=".csv"][href]');                    // 🧮 a tool's own CSV is its table
     const table = "csv,xlsx".includes(d.key) && own ? await (await (scope.defaultView || window).fetch(own.href)).text() : null;
-    if (d.key === "txt") keep(name, new Blob([text(d.blocks)], {type: "text/plain;charset=utf-8"}));
-    else if (d.key === "csv") keep(name, new Blob([table ?? d.blocks.filter(b => b.kind === "table").map(b => sheet(b.rows)).join("\r\n")], {type: "text/csv;charset=utf-8"}));
+    if (d.key === "csv") keep(name, new Blob([table ?? d.blocks.filter(b => b.kind === "table").map(b => sheet(b.rows)).join("\r\n")], {type: "text/csv;charset=utf-8"}));
     else keep(name, await office(d.key, table === null ? d.blocks : [{kind: "table", rows: rowsOf(table)}], name.slice(0, -d.key.length - 1), d.saved));
   } catch (error) { said("⚠️ " + String(error?.message ?? error).trim().split("\n").pop()); }
 }
 const heard = new WeakSet(), hear = target => { if (target && !heard.has(target)) { heard.add(target); target.addEventListener("ui-chrome-action", answer); } };
 hear(document);                                                                      // a view on the screen: its event comes up to here
-// The studio reads the native clipboard in its frame, which must hold focus.
-const focusStudioClipboard = event => {
+globalThis.hearSaves = hear;                                                         // a framed view's event: FRAME_JS hands its document here
+"""
+# 🖼 A framed view's document, as it loads: 💾 hears its rows (when SAVE_JS is on the screen, it comes first) and the studio, which
+# reads the native clipboard in its frame, takes focus for 📋. On every screen, whether or not a tool saves.
+FRAME_JS = r"""const focusStudioClipboard = event => {
   if (event.detail?.key === "clipboard") event.currentTarget.defaultView.focus();
 };
 const framed = frame => {
   try {
     const doc = frame.contentDocument;
-    hear(doc);
+    globalThis.hearSaves?.(doc);
     if (frame.closest("#slide-studio")) doc?.addEventListener("ui-chrome-action", focusStudioClipboard, {capture: true});
   } catch {}
 };
@@ -1879,6 +1849,7 @@ def render_shell(ui, panels: dict[str, tuple[bytes | None, str | None]], samples
         config = json.dumps({'saves': saves, 'pyodide': _chat().RUNTIME['pyodide'], 'sources': posixpath.relpath(SAVE_SOURCES, posixpath.dirname(SHELL_PAGE))},
                             ensure_ascii=False).replace('<', '\\u003c')
         page = ui.add_part(page, {'html': f'<script type="application/json" id="save-config">{config}</script>', 'js': SAVE_JS})
+    page = ui.add_part(page, {'js': FRAME_JS})                             # 🖼 after 💾: a frame that loads hears both
     page = add_site_chrome(page, SHELL_PAGE, chat_tool(), views=hosted, samples=samples, doors=doors).replace(mark, screen['html'], 1)   # 💬 the one emoji of its own: 🚪 lists every place
     page = chat_script(ui, page)                                           # after the chrome's module: the chat is bound to its box
     icons = {'icon': '../assets/brand/favicon-32x32.png', 'touch_icon': '../assets/brand/myon-profile-icon.png'}   # 📱 the home-screen shortcut
