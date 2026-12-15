@@ -709,6 +709,10 @@ def test_every_tool_page_is_its_manuscript_and_the_handbook_lists_each_one():
     assert above < gif.index('id="gif-make"') and '端末の中だけで作り' in gif[above:gif.index('id="gif-make"')]
     chat = shell[shell.index('<section id="chat" data-ui-view'):shell.index('<section id="gif" data-ui-view')]
     assert re.findall(r'data-manuscript="docs/tool-chat.md" data-at="(\w+)"', chat) == ['top', 'bottom']
+    worlds = shell[shell.index('<section id="worlds" data-ui-view'):shell.index('<section id="slide-studio" data-ui-view')]
+    assert re.findall(r'data-manuscript="docs/tool-worlds.md" data-at="(\w+)"', worlds) == ['bottom']   # 🪐 the walk keeps the screen's top
+    for page in (shell, worlds):
+        assert '.manuscript-panel pre{max-width:100%;overflow-x:auto}' in page                 # 📏 a long code line scrolls in place
     for row in written['pages']:                                     # 🧲 the app named once, on its own page only
         named = rich.app_named((ROOT / row['source']).read_text(encoding='utf-8'))
         assert named == ([row['tool']] if row['source'].startswith('docs/tool-') else []), row

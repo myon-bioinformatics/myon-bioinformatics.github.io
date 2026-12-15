@@ -86,6 +86,11 @@ CSS = """
 #rich-markdown-document .rich-markdown-contents a{display:inline-block;padding:10px 0}
 """
 
+# 📏 A manuscript on a tool's page keeps RenderMarket's narrow-page contract (its render_document's ``main.ui-page``): code at
+# its native width scrolls in place and tables wrap, so a long line never widens the page.
+MANUSCRIPT_CSS = (".manuscript-panel{min-width:0;overflow-wrap:anywhere}.manuscript-panel pre{max-width:100%;overflow-x:auto}"
+                  ".manuscript-panel table{width:100%;max-width:100%;table-layout:fixed}")
+
 # Shared styles remain with their drawing providers; this is only page layout.
 PAGED_CSS = """
 @page{size:A4;margin:14mm}
@@ -991,7 +996,7 @@ def around_app(ui, page, source, tool):
             fragment = render_fragment(gathered_markdown(part, notes), build_time={}).strip()
             page = ui.add_part(page, {"html": f'<section class="manuscript-panel tool-manuscript" data-manuscript="{html.escape(source, quote=True)}" '
                                               f'data-at="{where}"><article>{fragment}</article></section>',
-                                      "css": market.fragment_css(fragment, ascii_artist=aa)}, at=where, scope=".tool-manuscript")
+                                      "css": market.fragment_css(fragment, ascii_artist=aa) + MANUSCRIPT_CSS}, at=where, scope=".tool-manuscript")
     return page
 
 
@@ -1009,4 +1014,4 @@ def manuscript_panel(ui, source):
     fragment = render_fragment(gathered_markdown(text, notes), build_time={})
     return ui.render_document(title=title[1].strip(), theme="github-like",
                               trusted_html='<main class="manuscript-panel"><article>' + fragment + "</article></main>",
-                              css=market.fragment_css(fragment, ascii_artist=aa))
+                              css=market.fragment_css(fragment, ascii_artist=aa) + MANUSCRIPT_CSS)
