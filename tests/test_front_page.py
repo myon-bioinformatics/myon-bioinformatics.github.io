@@ -639,6 +639,38 @@ def test_better_than_word_says_its_help_from_the_side(page, width):
     assert not errors, errors
 
 
+@pytest.mark.parametrize("width", [320, 1280])
+def test_paged_html_manual_steps_are_selectable_without_chat(page, width):
+    page.set_viewport_size({"width": width, "height": 848})
+    page.goto("/tools/#better-than-word")
+    page.wait_for_function("uiViews.current === 'better-than-word' && document.querySelector('.ui-chrome[data-js]')")
+    page.locator('.ui-chrome [data-menu="help"] > summary').click()
+    guide = page.locator("#better-than-word-manual .aa-guide")
+    steps = guide.get_by_role("radio")
+    panels = guide.locator(":scope > section")
+    expect(steps).to_have_count(3)
+    expect(panels.nth(0)).to_be_visible()
+    expect(panels.nth(1)).to_be_hidden()
+    steps.nth(1).click()
+    expect(panels.nth(1)).to_contain_text("HTML（---で改ページ）")
+    expect(panels.nth(0)).to_be_hidden()
+    boxes = panels.nth(1).locator(":scope > div").evaluate_all(
+        "els => els.map(e => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; })")
+    figure, note = boxes
+    if width == 320:
+        assert note[1] >= figure[3]
+    else:
+        assert note[0] >= figure[2]
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+    steps.nth(1).press("ArrowRight")
+    expect(steps.nth(2)).to_be_checked()
+    expect(panels.nth(2)).to_contain_text("markdown-pages.html")
+    expect(panels.nth(1)).to_be_hidden()
+    page.emulate_media(media="print")
+    for panel in panels.all():
+        expect(panel).to_be_visible()
+
+
 @pytest.mark.parametrize("tool", ["top", "home", *re.findall(r"^  ([a-z-]+),docs/[a-z-]+\.md,", (ROOT / "docs/intro.md").read_text(encoding="utf-8"), re.M)])
 def test_every_tool_page_says_its_own_help_from_the_same_side(page, site, tool):
     """❓ 💡 The same side on the top, every 🧰 page and 🏠 (so the side keeps its place from one to the next), its contents the

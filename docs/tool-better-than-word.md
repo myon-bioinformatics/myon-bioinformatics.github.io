@@ -17,6 +17,35 @@ app: better-than-word
 
 HTML は貼っても読み込めます（見出し・本文・表・リンクを Markdown に）。Base64 は 📂 で元のファイルに戻し、🔍 で SHA-256 と並べて確かめます。原稿は端末の中で描き、どこにも送りません。
 
+### HTMLをページに分けて保存する
+
+チャットを開かなくても、次の3コマで手順を確認できます。
+
+```toon
+frames:
+  title: 改ページHTMLの保存
+  guide: true
+  frames[3]:
+    - label: 区切りを入れる
+      ui-mock:
+        parts[1]:
+          - kind: input
+            text: "---"
+      note: 前後を空行にして「---」だけの行を入れます。通常のプレビューでは水平線です。
+    - label: 保存形式を選ぶ
+      ui-mock:
+        parts[1]:
+          - kind: chip
+            text: 💾 → HTML（---で改ページ）
+      note: サイドの 💾 から「HTML（---で改ページ）」を選ぶと、HTMLを1ファイルで保存できます。
+    - label: 保存したHTMLを開く
+      ui-mock:
+        parts[1]:
+          - kind: text
+            text: markdown-pages.html
+      note: 保存したファイルを開き、区切りの後が次のページに移ったことを確かめます。
+```
+
 ## 💡 ヒント
 
 ```toon
