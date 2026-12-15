@@ -752,9 +752,9 @@ def test_the_header_spell_carries_the_site_and_the_adventure(site, browser):
             return left < right && top < bottom
                 ? {x: (left + right) / 2 - box.left, y: (top + bottom) / 2 - box.top} : null;
         }""")
-        assert overlap is not None
+        assert overlap is None                                                  # ⚙️ opens beside the side bar, not over it
         with recipient.expect_navigation():
-            restore.click(position=overlap)
+            restore.click()
         recipient.wait_for_selector('#tools-chrome[data-js]')
         restored = recipient.evaluate(stored)                                    # 🌍 a world keeps its own again as it binds
         assert set(restored) == set(kept) and json.loads(restored['ui-world:overworld-map'])['names'] == 'dot'
