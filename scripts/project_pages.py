@@ -323,6 +323,8 @@ def render_front(root: Path = ROOT, samples=frozenset(), *, snapshot: tuple[str,
     import pysaiyanweboo as ui
     front = _front_module()
     document, doors = _front_snapshot(root, samples) if snapshot is None else snapshot
+    for part in _rich().help_parts(ui, (root / front.MANUSCRIPT).read_text(encoding='utf-8'), 'home')[1]:   # ❓ 💡 as 🧰 Tools' 🏠
+        document = ui.add_part(document, part)
     page = add_site_chrome(document, 'index.html', {**front.LINKS, **chat_tool()}, title='MYON', home=False, doors=doors)
     return {'index.html': ui.stamp_page_size(chat_script(ui, page, 'index.html')).encode('utf-8')}   # 💬 the same chat as the screen's, from the root
 
@@ -1841,7 +1843,7 @@ def render_shell(ui, panels: dict[str, tuple[bytes | None, str | None]], samples
     screen = ui.component_parts('views', views, at=SHELL_PAGE, site=_site_url(), reserved=('door', 'door-select', 'tools-chrome'),
                                 groups=[group for group in groups if set(group) <= names],
                                 home={'title': '🧰 Tools', 'heading': '🧰 Tools', 'about': description})
-    _, helps = _rich().help_parts(ui, (ROOT / front.MANUSCRIPT).read_text(encoding='utf-8'), 'home')   # ❓ 💡 🏠's own (🧰 Tools)
+    _, helps = _rich().help_parts(ui, (ROOT / front.MANUSCRIPT).read_text(encoding='utf-8'), 'home')   # ❓ 💡 🏠's own, the top's too
     screen['html'] = screen['html'].replace('</ul></main></section>', '</ul></main>' + ''.join(part['html'] for part in helps) + '</section>', 1)
     mark = '<!-- 🧰 views -->'                                             # the chrome first: a view's own header (🌍) is not the screen's
     sheet = posixpath.relpath(ASSET_BASE + 'css/bundle.css', posixpath.dirname(SHELL_PAGE))          # 🎨 the shared sheet, one file for both
