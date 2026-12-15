@@ -15,6 +15,7 @@ STATIC = {
     "front": (),  # These modules need the browser environment.
     "guides": ("tests/test_osaka_guide.py", "tests/test_world_education.py", "tests/test_world_tokyo.py"),
     "listen": ("tests/test_listen_lab.py",),
+    "portal": (),
     "smoke": (),
     "studio": ("tests/test_publish_composition.py",),
     "tooling": ("tests/test_tooling.py",),
@@ -31,6 +32,10 @@ def test_plan(run_all, selected):
             names = None
         if isinstance(names, list) and names and all(isinstance(name, str) and name in STATIC for name in names):
             names = set(names)
+            # Keep all static checks and front browser checks for portal content.
+            # Shared inputs remain unmapped. Explicit World changes retain both lanes.
+            if "portal" in names:
+                return ["tests"], BROWSER if "world" in names else BROWSER - {"world"}, True
             return [SMOKE, *(target for name in sorted(names) for target in STATIC[name])], BROWSER & names, False
     return ["tests"], BROWSER, True
 
@@ -46,6 +51,10 @@ def run_static(targets, junitxml):
         ["uv", "run", "--locked", "--only-group", group, "python", "-m", "pytest",
          *targets, "--junitxml=" + junitxml], check=False,
     ).returncode
+
+
+def browser_lanes(browser):
+    return sorted({"world" if name == "world" else "front" for name in browser})
 
 
 def main(argv=None):
@@ -65,6 +74,7 @@ def main(argv=None):
         "full": str(full).lower(),
         "catalog": str(full or "tests/test_repos_catalog_delta.py" in targets).lower(),
         "browser": str(bool(browser)).lower(),
+        "lanes": json.dumps(browser_lanes(browser)),
         **{name: str(name in browser).lower() for name in sorted(BROWSER)},
     }
     with Path(os.environ["GITHUB_OUTPUT"]).open("a", encoding="utf-8") as stream:

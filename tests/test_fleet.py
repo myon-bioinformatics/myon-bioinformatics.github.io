@@ -59,8 +59,10 @@ def test_makimono_browser_builder_checkout_includes_canonical_cache_provider():
 
 def test_portfolio_ci_selects_only_mapped_suites_and_keeps_the_python_baseline():
     changes = fleet.workflow_job(ROOT, "changes")
-    assert f"uses: {fleet.PARENT}/.github/workflows/reusable-change-detection.yml@{PARENT_SUITE_SELECTION_PIN}" in changes
+    assert f"uses: {fleet.PARENT}/.github/actions/classify-changes@{PARENT_SUITE_SELECTION_PIN}" in changes
     assert "select_push: true" in changes
+    assert "actions: read" in changes and "fetch-depth: 0" in changes
+    assert "GH_TOKEN: ${{ github.event_name == 'push' && github.token || '' }}" in changes
     assert 'paths: "*"' in fleet.workflow_job(ROOT, "actionlint")
     workflow = (ROOT / ".github/workflows/ci.yml").read_text()
     assert "github.event_name != 'schedule'" in workflow and "  schedule:" in workflow
@@ -105,11 +107,20 @@ def test_portfolio_ci_selects_only_mapped_suites_and_keeps_the_python_baseline()
     for suite, paths in mapping.items():
         assert all((ROOT / path).is_file() for path in paths)
         targets, browser, full = prepare("false", json.dumps([suite]))
+        if suite == "portal":
+            assert full and targets == ["tests"] and browser == {"front", "flow", "studio"}
+            assert not {"tools/rich_markdown.py", "scripts/project_pages.py", "uv.lock",
+                        "docs/world-text.md", "scripts/world.py"}.intersection(paths)
+            continue
         assert not full and targets[0] == "tests/test_fleet.py"
         assert all((ROOT / target.split("::", 1)[0]).is_file() for target in targets)
         assert browser == ({suite} if suite in {"flow", "front", "studio", "world"} else set())
 
     assert prepare("false", '["smoke"]') == (["tests/test_fleet.py"], set(), False)
+    for suites, expected in ((["portal", "front"], ["front"]), (["world"], ["world"]),
+                             (["portal", "world"], ["front", "world"]), (["smoke"], []),
+                             (["unknown"], ["front", "world"])):
+        assert plan["browser_lanes"](prepare("false", json.dumps(suites))[1]) == expected
     assert prepare("false", '["world"]') == (["tests/test_fleet.py", "tests/test_world.py"], {"world"}, False)
     assert prepare("false", '["flow","studio"]') == (
         ["tests/test_fleet.py", "tests/test_daniell_markdown.py", "tests/test_publish_composition.py"], {"flow", "studio"}, False,
@@ -129,7 +140,7 @@ def test_browser_lane_installs_locked_python_playwright():
     # Node world parity belongs to the static plan, including a world-only change.
     static = fleet.workflow_job(ROOT, "static")
     static_node, = [step for step in static.split('\n      - ')[1:] if 'uses: actions/setup-node@' in step]
-    assert "if: steps.plan.outputs.world == 'true'\n" in static_node
+    assert "if: steps.plan.outputs.full == 'true' || steps.plan.outputs.world == 'true'\n" in static_node
     assert 'node-version: "26.15.0"' in static_node
     assert static.index(static_node) < static.index("python -S .github/scripts/test-plan.py --run-static")
     assert 'tests/test_world.py' not in browser
@@ -165,7 +176,7 @@ def test_world_shards_keep_one_partition_and_require_every_report():
     assert "continue-on-error" not in members
     # 🧵 Two lanes on two runners: every browser check names its lane, the World rounds are alone in their group,
     # and one lane's failure does not cancel the other (its evidence and JUnit still arrive).
-    assert "    strategy:\n      fail-fast: false\n      matrix:\n        lane: [front, world]\n" in browser
+    assert "    strategy:\n      fail-fast: false\n      matrix:\n        lane: ${{ fromJSON(needs.static.outputs.lanes) }}\n" in browser
     assert "tests/test_front_page.py" not in members
     checks = [step for step in browser.split("\n      - ")[1:] if "python -m pytest" in step and "parallel:" not in step]
     assert len(checks) == 7 and all("if: matrix.lane == 'front' && needs.static.outputs." in step for step in checks)
