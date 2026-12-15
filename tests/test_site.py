@@ -4471,3 +4471,14 @@ def test_pocket_renewal_keeps_every_field_conserved_and_distinct():
         assert all(case['conservation_error_q'] == 0 for case in run['cases'])
         shapes = {(round(max(case['y']), 1), round(case['y'][-1], 1)) for case in run['cases']}
         assert len(shapes) == len(run['cases'])
+
+
+def test_paged_html_manual_keeps_all_steps_in_terminal():
+    rich = _front()._rich_markdown()
+    manual = (ROOT / "docs/tool-better-than-word.md").read_text(encoding="utf-8")
+    help_section = manual.split("## ❓ 使い方", 1)[1].split("## 💡 ヒント", 1)[0]
+    for color, width in ((False, 40), (True, 100)):
+        rendered = rich.render_terminal(help_section, color=color, width=width)
+        steps = ["① 区切りを入れる", "② 保存形式を選ぶ", "③ 保存したHTMLを開く"]
+        positions = [rendered.index(step) for step in steps]
+        assert positions == sorted(positions)
