@@ -49,10 +49,7 @@ _english = {tool['label']: tool['label_en'] for spec in _world['EXAMPLES'].value
             for tool in (spec.get('tools') or {}).values() if tool.get('label_en')}        # the name its own world gives it (label_en)
 WIRING = {
  'documents': {},
- 'rich-markdown': {'make': 'tools/rich_markdown.py:panel'},
- 'html-import': {'saves': ('txt', 'docx'), 'make': 'html_import_panel'},
- 'format-lab': {'saves': ('txt', 'docx'),
-                'build': {'repository': 'myon-bioinformatics/myon-bioinformatics', 'run': ('tools/format-lab/build.py', '{out}')}},
+ 'better-than-word': {'make': 'tools/rich_markdown.py:panel'},
  'maps': {'make': 'maps_panel'},
  'worlds': {'tap': '.ui-world-pick [data-emoji]', 'make': 'worlds_panel',   # 🌍 not the map
             'places': ' '.join(label.partition(' ')[0] for label in _places.values()),

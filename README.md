@@ -82,7 +82,7 @@ codec commit、前版/復元後SHA-256付き差分を含む。
 
 - **Update repos API**（[`.github/workflows/repos-api.yml`](.github/workflows/repos-api.yml)）— 毎日 06:00 JST（`cron: "0 21 * * *"`）と、カタログ用スクリプト / Pages workflow の変更時。`api/repos.json` を更新し、週が替わった月曜には 🗓️ `docs/weekly-view.md`（前の週にマージした PR）も書き直す。`GITHUB_TOKEN` による commit は `push` workflow を起こさないため、成功時だけ **Pages** を `workflow_run` で起動する。失敗・キャンセルではサイトを出し直さない。
 - **Pages**（[`.github/workflows/pages.yml`](.github/workflows/pages.yml)）— `main` への push、および上記の成功後。公開用に指定した静的ファイルを `--copy-source` で配置し、動く見本 GIF・4次元ポケットシミュレーション・リポジトリ地図・他リポジトリから組む道具をベストエフォートで足し、検証済みの共有資産を書いて公開する。
-- **CI** など — 変更の検証。[HTML import published](.github/workflows/html-import-published.yml) は Pages 成功後にのみ、公開済みの HTML 取込をブラウザで確認する。PR/push の Docker 検査は当該 checkout のオフライン環境だけを検査し、旧公開版を重複検査しない。
+- **CI** など — 変更の検証。
 
 カードの検索・トピック絞り込みは 5 つの表示モードで共通です。候補の並びはページを開くたびにシャッフルされます。アーカイブ済みの公開リポジトリはカタログに残っても、サイトの Projects には出しません。
 
@@ -90,21 +90,21 @@ codec commit、前版/復元後SHA-256付き差分を含む。
 
 普段のコンテンツ更新は、Portfolio全体で **Markdown＋TOONだけ** を編集できる形を目指します。文章・解説は Markdown、数式・図・カードの項目など構造が必要な箇所は TOON です。現状と移行順は [編集方針](docs/ssot.md#portfolioの編集方針) を参照してください。
 
-HTML は管理する原稿ではなく、公開・検査時の出力です。文章・表・数式・図の原稿はリッチMarkdownに置き、`markdown.py` で読み、PSWB / RenderMarket の既存部品で組み立てます。計算は提供元の Python、ブラウザ専用機能は MAKIMONO の ESM に置き、図は ascii_artist・DRAgoWing の正規部品を使います。Gradio と Portfolio で共用できるものは同じ原稿・計算を使い、HTML を別々に保守しません。
+HTML は管理する原稿ではなく、公開・検査時の出力です。文章・表・数式・図の原稿は Markdown＋TOON に置き、`markdown.py` で読み、PSWB / RenderMarket の既存部品で組み立てます。計算は提供元の Python、ブラウザ専用機能は MAKIMONO の ESM に置き、図は ascii_artist・DRAgoWing の正規部品を使います。Gradio と Portfolio で共用できるものは同じ原稿・計算を使い、HTML を別々に保守しません。
 
 Pages の入口は残し、個別の手書きHTML・中間生成・検査の重複は増やしません。生成DOMと資産参照は BlueProbe、表示・操作は BrowserTestKit、検査命題は PythDRagoras、名前や移設への依存は xprobe の既存検査を優先します。移行時は対象に応じて、幅320px・1280pxと明暗、数式・図・表、クリック結果、PythonとPyodideの一致を確認します。
 
 トップの **🧰 Tools** は、実用の道具だけを置く棚です（リポジトリカードとは別に手で管理）。各リポジトリの使い方・検証・GIF は、そのリポジトリの Pages（🧩 機能一覧 / 🔬 検証ガイド / 🎞 GIF デモ）にあり、ここでは写しません。組み立ての要るもの（ビルド）だけをここで作ります。カード名は用途、🧩 出どころはその部品のリポジトリです。公開時に他リポジトリの default branch から組むもの（MAKIMONO、DRAgoWing のヒートマップなど）は、組み立てに失敗すると ⏸ ページになります。コード本体は各リポジトリに残します。「組み立てる場所」は公開用の画面を作る場所、「部品の提供元」は機能の正規提供元です。「このサイト」は独自実装を意味しません。
 
-🗂 似た道具は 1 枚のカードにまとめます（`docs/intro.md` の 🧰 Tools の `in` 列）。📝 文書生成工房は入口を 1 つにし、共通ヘッダーの下で 📝 リッチMarkdown・📄 HTML文書取込・🗃️ 形式変換・検証 を PySaiyanWeBoo の views グループで切り替えます。📂・💾 は選択中の機能に従います。提供元と各機能は引き続き記録します。
+🗂 似た道具は 1 枚のカードにまとめます（`docs/intro.md` の 🧰 Tools の `in` 列）。📝 文書生成工房は入口を 1 つにし、共通ヘッダーの下で 📝 Better than Word（`#better-than-word`）と 📗 書き方の手引き を PySaiyanWeBoo の views グループで切り替えます。HTML の取り込みと Base64 の確かめは Better than Word の 📂・💾・🔍 に吸収しました。📂・💾 は選択中の機能に従います。提供元と各機能は引き続き記録します。
 
-💾 道具ごとの保存形式もカードに書きます（`saves`）。共通ヘッダーの 💾（Markdown・HTML・JSON）に、その道具を開いている間だけ行が増えます：📄 HTML文書取込と 🗃️ 形式変換・検証は 📃 TXT と 📄 Word、🌡️ ヒートマップは 🧮 CSV と 📊 Excel。PySaiyanWeBoo が「見えている内容」をブロック（見出し・段落・表など）にして行へ渡し、TXT と CSV はその場で作ります（道具が自分の CSV を出していれば、それが表）。Word と Excel を書くのは Ironmate（`vendor/ironlib/page_ooxml.py`）で、初めて押したときに Pyodide の部屋で動きます（`scripts/project_pages.py` の `SAVES`・`save_rows`・`save_sources`）。ここでは Office XML を組み立てません。
+💾 道具ごとの保存形式もカードに書きます（`saves`）。共通ヘッダーの 💾（Markdown・HTML・JSON）に、その道具を開いている間だけ行が増えます：🌡️ ヒートマップは 🧮 CSV と 📊 Excel。PySaiyanWeBoo が「見えている内容」をブロック（見出し・段落・表など）にして行へ渡し、TXT と CSV はその場で作ります（道具が自分の CSV を出していれば、それが表）。Word と Excel を書くのは Ironmate（`vendor/ironlib/page_ooxml.py`）で、初めて押したときに Pyodide の部屋で動きます（`scripts/project_pages.py` の `SAVES`・`save_rows`・`save_sources`）。ここでは Office XML を組み立てません。
 
-📝 リッチMarkdown は「打つ欄 + プレビュー」の文書づくりです（`tools/rich_markdown.py`）。Markdown が原本で、打つと Pyodide の部屋が描き直します（図は ascii_artist・DRAgoWing、数式は MathML。ビルド時に Shiki・Temml が描いた色付きコードと TeX は変更なしならそのまま出し、新しい完全なフェンスは同じ ESM を初回だけ遅延取得して描きます。未対応・不正・大きすぎるフェンスは原文表示のままです）。文書の先頭には閉じた 📑 目次（`<details>`）が付き、見出しの id と目次は markdown（PR #234）が `raw_html=True`・`heading_ids=True`・`reserved_ids` で直接付けます（`markdown_to_html` と `table_of_contents` に `raw_html=True` と `reserved_ids` を同じように渡します）。画面の周りにある id（ヘッダー、💬 のシート、🏠、この道具のパネル・入力欄・枠・設定など）は `RESERVED_IDS` として予約され、見出しの id がそれらや raw HTML の id と重なるときは、見出しを外さずに `-1`、`-2` … を付けます。記号や絵文字だけの見出しは id が空になるので目次に載せません。プレビューの枠の中では同じ文書内の `#` リンクだけが働き、スクロールは即時です。打った HTML が動かないよう、プレビューはスクリプトを実行しない枠（`sandbox`）の中です。💾 は 📝 Markdown・📄 Word・📽 PowerPoint・📊 Excel（この道具が自分で宣言する行）、📂 は文書・テキスト（Word・HTML・CSV・コードなど）。Markdown をブロックにするのは markdown（`markdown_to_blocks`・`blocks_to_markdown`）、Office を書いて Word を読むのは Ironmate（`page_ooxml.page_file`・`file_blocks`）で、ここは両者をつなぐだけです。Word に言葉のないもの（図・数式・色付きコード・脚注・`:::details`）は打った Markdown のまま Word に残り、開けば元の Markdown に戻ります。広い画面では原稿とプレビューを横並び、狭い画面では縦並びにし、その下で HTML → Markdown を行います。HTML・CSV・JSON/JSONL・XML・YAML・TOML・TeX・Python/JavaScript/TypeScript の UTF-8 入力は既存 markdown の変換またはコードフェンスに委譲します。TXT は原稿そのまま、CSV は最初の表、JSON は最初の JSON コードを保存します。HTML の完全な再現や任意の形式への可逆変換ではありません。印刷の機能は持ちません。
+📝 Better than Word は「打つ欄 + プレビュー」の文書づくりです（`tools/rich_markdown.py`）。Markdown が原本で、打つと Pyodide の部屋が描き直します（図は ascii_artist・DRAgoWing、数式は MathML。ビルド時に Shiki・Temml が描いた色付きコードと TeX は変更なしならそのまま出し、新しい完全なフェンスは同じ ESM を初回だけ遅延取得して描きます。未対応・不正・大きすぎるフェンスは原文表示のままです）。文書の先頭には閉じた 📑 目次（`<details>`）が付き、見出しの id と目次は markdown（PR #234）が `raw_html=True`・`heading_ids=True`・`reserved_ids` で直接付けます（`markdown_to_html` と `table_of_contents` に `raw_html=True` と `reserved_ids` を同じように渡します）。画面の周りにある id（ヘッダー、💬 のシート、🏠、この道具のパネル・入力欄・枠・設定など）は `RESERVED_IDS` として予約され、見出しの id がそれらや raw HTML の id と重なるときは、見出しを外さずに `-1`、`-2` … を付けます。記号や絵文字だけの見出しは id が空になるので目次に載せません。プレビューの枠の中では同じ文書内の `#` リンクだけが働き、スクロールは即時です。打った HTML が動かないよう、プレビューはスクリプトを実行しない枠（`sandbox`）の中です。📂 と 💾 は同じ形式を同じ名前・同じ順で並べます（📝 Markdown・📄 Word・🌐 HTML・🧮 CSV・🧾 JSON・📃 TXT・🧬 Base64。💾 には 📽 PowerPoint・📊 Excel も、📂 にはデータとコードも）。🧬 Base64 は 📂 で元のファイルに戻して開き、💾 では原稿を Base64 の文字にします。原稿の上の 🔍 は、仕上がりの代わりに中間データ（🧱 ブロック・🌐 HTML・🔗 見出しとリンク・🧬 Base64 と SHA-256）を見せる切り替えです（`tools/rich_markdown.py` の `LAYERS`・`layer`）。Markdown をブロックにするのは markdown（`markdown_to_blocks`・`blocks_to_markdown`）、Office を書いて Word を読むのは Ironmate（`page_ooxml.page_file`・`file_blocks`）で、ここは両者をつなぐだけです。Word に言葉のないもの（図・数式・色付きコード・脚注・`:::details`）は打った Markdown のまま Word に残り、開けば元の Markdown に戻ります。広い画面では原稿とプレビューを横並び、狭い画面では縦並びにし、その下で HTML → Markdown を行います。HTML・CSV・JSON/JSONL・XML・YAML・TOML・TeX・Python/JavaScript/TypeScript の UTF-8 入力は既存 markdown の変換またはコードフェンスに委譲します。TXT は原稿そのまま、CSV は最初の表、JSON は最初の JSON コードを保存します。HTML の完全な再現や任意の形式への可逆変換ではありません。印刷の機能は持ちません。
 
 既知の制限: `<div title=` のように閉じていない raw HTML のタグのあとに空行が続くと、ブラウザがそのタグの書きかけの部分として次の見出しの開始タグを読み込み、見出しでなくなり、見出しに付くはずだった id がそのタグの属性になります。
 
-📂 入力はヘッダーの 📂、出力は 💾 に寄せます。道具が自分で持つファイル選択や保存ボタンに `data-chrome-io="ラベル"` を付けると、PySaiyanWeBoo のヘッダーがその道具を開いている間だけ行として並べ、道具側のボタンは隠します（行を押すと道具のボタンが働くので、道具のスクリプトは変えません）。いまは 🎞 GIF工房（画像・ポインタ画像・GIF）、📄 HTML文書取込（HTML・結果 JSON）、📝 リッチMarkdown（Markdown・Word を開く）がこの形です。「描画」「コピー」など出し入れ以外のボタンは道具の中に残します。
+📂 入力はヘッダーの 📂、出力は 💾 に寄せます。道具が自分で持つファイル選択や保存ボタンに `data-chrome-io="ラベル"` を付けると、PySaiyanWeBoo のヘッダーがその道具を開いている間だけ行として並べ、道具側のボタンは隠します（行を押すと道具のボタンが働くので、道具のスクリプトは変えません）。いまは 🎞 GIF工房（画像・ポインタ画像・GIF）、📝 Better than Word（📂 の各形式）がこの形です。「描画」「コピー」など出し入れ以外のボタンは道具の中に残します。
 
 🧰 道具は全部 **1 つの画面** `tools/` のパネルです（公開する HTML はトップの `index.html` と `tools/index.html` の 2 枚だけ。`scripts/project_pages.py` の `render_shell`）。ヘッダー・フッター・⚙️ 設定は画面に 1 つで、道具はリロードなしで切り替わり、開いたときに初めて読み込まれます（それまでは `<template>` の中で眠っている。スクリプトは元のページと同じ順に 1 つずつ動く）。
 
@@ -117,7 +117,7 @@ Pages の入口は残し、個別の手書きHTML・中間生成・検査の重�
 <!-- 🧰 tools: --refresh-lock writes this table from the cards (front_page.py PORTAL) -->
 | 🏷️ 道具 | 📝 説明 | 🛠️ 組み立てる場所 | 🧩 部品の提供元 | 🔗 開く |
 | --- | --- | --- | --- | --- |
-| 📝 文書生成工房 |  | このサイト · myon-bioinformatics | markdown · ascii_artist · DRAgoWing · Ironmate · PySaiyanWeBoo · myon-bioinformatics | [開く](https://myon-bioinformatics.github.io/tools/#rich-markdown) |
+| 📝 文書生成工房 |  | このサイト | markdown · ascii_artist · DRAgoWing · Ironmate · PySaiyanWeBoo · myon-bioinformatics | [開く](https://myon-bioinformatics.github.io/tools/#better-than-word) |
 | 📍 地図URL・座標ピン留め | 実在の緯度・経度から Apple Maps と Google Maps の URL を作り、地点をピン留め・共有。 | このサイト | PySaiyanWeBoo | [開く](https://myon-bioinformatics.github.io/tools/#maps) |
 | 🪐 仮想・拡張エリア | 緯度・経度ではなく、歩いて回る空間。🌍 🏫 🗼 🎡 🥖 🏮 🏯 📷 | このサイト | PySaiyanWeBoo · OnTautoLogy | [開く](https://myon-bioinformatics.github.io/tools/#worlds) · [🏫 Quiz School](https://myon-bioinformatics.github.io/tools/#school) · [🗼 パラレル東京](https://myon-bioinformatics.github.io/tools/#tokyo) · [🎡 Reverse London](https://myon-bioinformatics.github.io/tools/#london) · [🥖 Fake Paris](https://myon-bioinformatics.github.io/tools/#paris) · [🏮 せやかて大阪](https://myon-bioinformatics.github.io/tools/#osaka) · [🏯 世界の尾張](https://myon-bioinformatics.github.io/tools/#nagoya) · [📷 実空間×仮想](https://myon-bioinformatics.github.io/tools/#overworld-spot-real-gate) |
 | 📽️ 画像・スライド工房 | 画像とスライドを1画面で編集。ヒートマップのシーン JSON を取り込み、PNG・SVG・PPTX に出力。 | このサイト | PySaiyanWeBoo · Ironmate | [開く](https://myon-bioinformatics.github.io/tools/#slide-studio) |
@@ -523,25 +523,14 @@ stable `evidence/latest/` screenshots described above.
 
 ### Shared browser controls
 
-HTML Import exposes an explicit HTTP(S) source link in a new tab; pasting or changing extraction options stays local. PSWB owns `source_link`, `view_tabs`, `adopt_document`, and `navigation.js`. The portfolio vendors the pinned implementation. See [HTML Import contract](docs/html-import.md).
+PSWB owns `source_link`, `view_tabs`, `adopt_document`, and `navigation.js`. The portfolio vendors the pinned implementation.
 
 ### Portfolio search, highlights and image evidence
 
 - Project text search and topic filters work together in each view mode.
 - AI & Tech Highlights displays public GitHub search results, or explicitly labelled curated examples when the API is unavailable. Curated examples do not claim current star counts.
 
-Verification: `uv run --locked pytest tests` (includes the canonical-data check of `docs/ssot.md`) and, in a browser, `uv run --locked --group browser python -m pytest tests/test_front_page.py` (the front page, Python Playwright) plus `uv run --locked --group browser python -m pytest tests/test_site.py -k html_import_in_a_browser` (HTML import; `HTML_IMPORT_BROWSERS=chromium,webkit` as the Docker contract runs it). Python test dependencies are the `test` and `browser` groups of `pyproject.toml`, pinned in `uv.lock`; the brand-asset tests read images with the vendored `pillow_min` module from the parent repository's `tools/stdlib_min/` (`vendor/pillow_min.py`, recorded in `vendor.lock.json`). Animated evidence is the GIF recorded with BrowserTestKit's `tools/evidence_gif.py` (see Re-record above). The portal workflow preserves browser evidence as an Actions artifact.
-
-## Browser suite without a Playwright install
-
-The Docker contract and published acceptance workflows share `.github/actions/html-import-image`.
-Main push builds save BuildKit dependency layers in the Actions cache; both workflows reuse them.
-The lockfile pins Playwright and its browser builds, so dependency changes rebuild the browser layer.
-The first build or an evicted cache downloads browsers again. Source edits reuse dependency layers;
-local `.venv` and `.generated-site` directories are excluded from the Docker context.
-
-The HTML import's browser tests are Python (`tests/test_site.py`, `-k html_import_in_a_browser`): the image installs Chromium and
-WebKit through Python Playwright, and `HTML_TOOL_BASE_URL` points the same tests at the published site.
+Verification: `uv run --locked pytest tests` (includes the canonical-data check of `docs/ssot.md`) and, in a browser, `uv run --locked --group browser python -m pytest tests/test_front_page.py` (the front page, Python Playwright). Python test dependencies are the `test` and `browser` groups of `pyproject.toml`, pinned in `uv.lock`; the brand-asset tests read images with the vendored `pillow_min` module from the parent repository's `tools/stdlib_min/` (`vendor/pillow_min.py`, recorded in `vendor.lock.json`). Animated evidence is the GIF recorded with BrowserTestKit's `tools/evidence_gif.py` (see Re-record above). The portal workflow preserves browser evidence as an Actions artifact.
 
 ### Shared asset generator entry points
 

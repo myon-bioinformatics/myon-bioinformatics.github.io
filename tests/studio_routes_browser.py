@@ -1529,7 +1529,7 @@ def test_rich_markdown_live_esm_matches_build_and_loads_only_on_edit(staged_chro
         errors = []
         page.on("request", lambda req: requests.append(req.url))
         page.on("pageerror", lambda error: errors.append(str(error)))
-        assert page.goto(origin + "/tools/#rich-markdown").ok
+        assert page.goto(origin + "/tools/#better-than-word").ok
         box = page.locator("#rich-markdown-source")
         expect(box).to_be_visible()
         expect(page.locator("#rich-markdown-document pre.shiki")).to_have_count(1)
@@ -1734,7 +1734,7 @@ def test_rich_markdown_line_chart_time_moves_by_scrolling_its_strip(staged_chrom
         errors = []
         page.on("pageerror", lambda error: errors.append(str(error)))
         page.on("dialog", lambda dialog: dialog.accept())
-        assert page.goto(os.environ["STUDIO_ORIGIN"] + "/tools/#rich-markdown").ok
+        assert page.goto(os.environ["STUDIO_ORIGIN"] + "/tools/#better-than-word").ok
         page.locator("#rich-markdown-preset").select_option("docs/nephron-filtration.md")
         frame = page.frame_locator("#rich-markdown-live")
         strip = frame.locator(".dw-read").first
@@ -1773,7 +1773,7 @@ def test_spectral_readouts_are_local_and_independent(staged_chromium, width, hei
         page = context.new_page()
         errors = []
         page.on("pageerror", lambda error: errors.append(str(error)))
-        assert page.goto(os.environ["STUDIO_ORIGIN"] + "/tools/#rich-markdown").ok
+        assert page.goto(os.environ["STUDIO_ORIGIN"] + "/tools/#better-than-word").ok
         page.locator("#rich-markdown-preset").select_option("docs/rich-markdown.md")
         frame = page.frame_locator("#rich-markdown-live")
         first = frame.locator('.dw-read[aria-label="離隔 (FSR比)を動かす"]')

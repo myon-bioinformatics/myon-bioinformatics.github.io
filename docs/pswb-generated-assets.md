@@ -15,11 +15,11 @@ A mismatch fails the build before upload; there is no fallback to stale assets. 
 The lab's `publication.json` separately identifies the imported report source.
 
 🧰 The same generator also builds this site's own panels of the one screen: each 🧰 Tools card that names its maker (`make` in
-`scripts/front_page.py`, `card_parts()` in `scripts/project_pages.py`): 🪐 the world, 📄 the HTML import, 🧾 PySaiyanWeBoo's JUnit
+`scripts/front_page.py`, `card_parts()` in `scripts/project_pages.py`): 🪐 the world, 📝 Better than Word, 🧾 PySaiyanWeBoo's JUnit
 reader, 📍 the map, 🎞 the GIF workshop and 💬 the chat. Each is keyed `folder/#name`: the folder its document is built for (the
-screen's, `tools/`; the HTML import's own, `tools/html-import/`, beside its module) and its `#name` on `tools/index.html`. None is
-published as a page of its own. 🔓 They and the files a maker brings beside its panel (the world's CSS and JS, the HTML import's
-module, the chat's sources) are built from this repository's source at build time and are not in the lock: git already holds
+screen's, `tools/`) and its `#name` on `tools/index.html`. None is
+published as a page of its own. 🔓 They and the files a maker brings beside its panel (the world's CSS and JS, Better than Word's
+room, the chat's sources) are built from this repository's source at build time and are not in the lock: git already holds
 that source, and a hash of every panel made each change to a tool rewrite the lock, so two such pull requests always conflicted
 on it.
 
@@ -37,10 +37,9 @@ uv run --locked python -c "from scripts.project_pages import main; main(['--outp
 uv run --locked pytest tests
 uv run --locked --group browser python -m pytest tests/test_front_page.py
 uv run --locked python scripts/project_pages.py --stage .generated-site
-HTML_IMPORT_BROWSERS=chromium,webkit uv run --locked --group browser python -m pytest tests/test_site.py -k html_import_in_a_browser
 ```
 
-The front page tests stage the site themselves. The HTML import's browser tests serve the staged site themselves; stage `.generated-site` before running the MCP lab's Node specs.
+The front page tests stage the site themselves; stage `.generated-site` before running the MCP lab's Node specs.
 Use a fresh output directory to reproduce a deployment.
 
 `--copy-source` copies the files in `PUBLIC_SOURCE_FILES` from `scripts/project_pages.py`. Add a path there when a new
