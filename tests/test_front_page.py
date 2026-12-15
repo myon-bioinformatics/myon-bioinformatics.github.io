@@ -639,8 +639,8 @@ def test_better_than_word_says_its_help_from_the_side(page, width):
     assert not errors, errors
 
 
-@pytest.mark.parametrize("tool", ["top", "home", *re.findall(r"^  ([a-z-]+),docs/[a-z-]+\\.md,", (ROOT / "docs/intro.md").read_text(encoding="utf-8"), re.M)])
-def test_every_tool_page_says_its_own_help_from_the_same_side(page, tool):
+@pytest.mark.parametrize("tool", ["top", "home", *re.findall(r"^  ([a-z-]+),docs/[a-z-]+\.md,", (ROOT / "docs/intro.md").read_text(encoding="utf-8"), re.M)])
+def test_every_tool_page_says_its_own_help_from_the_same_side(page, site, tool):
     """❓ 💡 The same side on the top, every 🧰 page and 🏠 (so the side keeps its place from one to the next), its contents the
     page's own: ❓ and 💡 show, ⋯ keeps no help rows, and each hint's place is on the page (its frame's, for a framed one)."""
     errors = []
@@ -652,6 +652,16 @@ def test_every_tool_page_says_its_own_help_from_the_same_side(page, tool):
     else:
         page.goto(f"/tools/#{tool}")
         page.wait_for_function("tool => uiViews.current === tool && document.querySelector('.ui-chrome[data-js]')", arg=tool)
+    if tool in ("slide-studio", "heatmap"):
+        receipt = site[0] / "media/tools/receipt.json"
+        made = json.loads(receipt.read_text(encoding="utf-8"))["made"] if receipt.is_file() else []
+        if tool not in made:
+            # A partial build has a standby page without the tool's controls or coach targets.
+            expect(page.locator(f"#{tool} main")).to_contain_text("この道具は、このビルドでは作っていない。")
+            for kind in ("help", "hint"):
+                expect(page.locator(f'.ui-chrome [data-menu="{kind}"] > summary')).to_be_hidden()
+            assert not errors, errors
+            return
     for kind in ("help", "hint"):
         expect(page.locator(f'.ui-chrome [data-menu="{kind}"] > summary')).to_be_visible()
     expect(page.locator('.ui-chrome [data-menu="more"] [data-chrome-help-row]')).to_have_count(0)

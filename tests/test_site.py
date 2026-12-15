@@ -3711,6 +3711,44 @@ def test_a_tool_page_board_reads_its_card():
     assert 'myon-bioinformatics の道具を 1 つの画面で。' in page[:page.index('<nav class="ui-world-tools">')]
 
 
+def test_the_side_door_lists_the_oss_behind_the_modules_the_site_delivers(tmp_path, monkeypatch):
+    """📜 🚪 in the side lists the OSS behind the browser modules (MAKIMONO's builder, ``oss()``): those
+    pipelines/pages-browser-modules.toml builds into {documents} on every page (the rich Markdown's), and into {assets} too on the
+    🧰 screen. Without the builder's checkout there are none."""
+    (tmp_path / 'pipelines').mkdir()
+    (tmp_path / 'pipelines/pages-browser-modules.toml').write_text((ROOT / 'pipelines/pages-browser-modules.toml').read_text(encoding='utf-8'), encoding='utf-8')
+    monkeypatch.setattr(PAGES, 'ROOT', tmp_path)
+    PAGES.oss_doors.cache_clear()
+    assert PAGES.oss_doors('{documents}') == ()                                           # no checkout: nothing to list
+    builder = tmp_path / '.test-deps/makimono/tools/build/browser-modules'
+    builder.mkdir(parents=True)
+    (builder / 'build.py').write_text(                                                     # the builder's oss(): a row per name, as asked
+        'def oss(*names):\n    return [{"name": "owner/" + n, "version": "1", "license": "MIT", "href": "https://example.org/" + n} for n in names]\n',
+        encoding='utf-8')
+    PAGES.oss_doors.cache_clear()
+    try:
+        assert PAGES.oss_doors('{documents}') == ({'label': '📜 shiki (MIT)', 'href': 'https://example.org/shiki'},
+                                                 {'label': '📜 temml (MIT)', 'href': 'https://example.org/temml'})
+        screen = [row['label'] for row in PAGES.oss_doors('{documents}', '{assets}')]
+        assert screen[:2] == ['📜 shiki (MIT)', '📜 temml (MIT)'] and {'📜 tone (MIT)', '📜 3dmol (MIT)', '📜 plotly (MIT)'} <= set(screen)
+        rows = PAGES.oss_doors('{documents}')
+        monkeypatch.undo()                                                                 # 🧰 the real site, told those rows
+        site = PAGES.tools_site('./', oss=rows)
+        assert site['doors'] == list(rows) and 'doors' not in PAGES.tools_site('./')
+        page = '<!doctype html><html lang="ja"><head><title>T</title></head><body><main><p>本文</p></main></body></html>'
+        built = PAGES.add_site_chrome(page, 'index.html', home=False, oss=rows)
+        side = built[built.index('<div class="ui-world-side">'):]
+        assert '<a href="https://example.org/temml">📜 temml (MIT)</a>' in side and side.index('data-menu="share"') < side.index('data-menu="door"')
+        with monkeypatch.context() as front_config:
+            front_config.setattr(PAGES, 'oss_doors', lambda *outputs: rows if outputs == ('{documents}',) else ())
+            front_page = PAGES.render_front(snapshot=(page, ()))['index.html'].decode('utf-8')
+        front_side = front_page[front_page.index('<div class="ui-world-side">'):]
+        assert 'id="home-manual"' in front_page and 'id="home-hint"' in front_page
+        assert '<a href="https://example.org/temml">📜 temml (MIT)</a>' in front_side
+    finally:
+        PAGES.oss_doors.cache_clear()
+
+
 def test_a_document_table_draws_its_number_columns_as_bars():
     """📊 table_bars: a column of numbers gets a bar per row against the column's largest; the .md itself is an ordinary table, and
     the weekly note's counts add up to what its text says."""
