@@ -473,6 +473,8 @@ RESERVED_IDS = EXCHANGE_IDS | frozenset({
     *(f"rich-markdown-{key}" for key in INPUT_FORMATS), "rich-markdown-preview", "rich-markdown-status",
     "rich-markdown-document", "rich-markdown-live", "rich-markdown-conversion", "rich-markdown-html-source",
     "rich-markdown-html-convert", "rich-markdown-config", "rich-markdown-layer", "rich-markdown-layer-view",
+    "home-manual", "home-manual-title", "home-hint",     # ❓ 💡 🏠's own help (docs/intro.md), in 🏠 before every view
+    *(f"home-hint-{step}{part}" for step in (1, 2) for part in ("", "-title", "-steps")),   # its 2 hints
 })
 
 
@@ -554,8 +556,12 @@ def _fence_renderers(md, *, ascii_artist, dragowing, blocks=False):
 
     def ffss(value):   # 🪄 FFSS computes, the chart and table go back through these same renderers
         return md.markdown_to_html(ffss_markdown(value), fence_renderers=composed)
+
+    def hints(rows):   # 💡 a manuscript's hints where the side can't take them (📝 the editor): their table
+        return md.markdown_to_html(hints_markdown(rows))
     composed.update(market.fence_renderers(
-        markdown=md, toon=codec, ascii_artist=ascii_artist, dragowing=dragowing, blocks=blocks, kinds={"ffss": ffss},
+        markdown=md, toon=codec, ascii_artist=ascii_artist, dragowing=dragowing, blocks=blocks,
+        kinds={"ffss": ffss, "hints": hints},
     ))
     return composed
 
@@ -848,8 +854,11 @@ def render_terminal(source: str, *, color: bool = True, width: int = 80) -> str:
 
     def ffss(value):   # 🪄 FFSS computes, its Markdown goes back through these same terminal renderers
         return md.markdown_to_terminal(ffss_markdown(value), color=color, width=width, fence_renderers=composed)
+    def hints(rows):   # 💡 the same table as in the editor
+        return md.markdown_to_terminal(hints_markdown(rows), color=color, width=width)
     composed.update(market.terminal_fence_renderers(
-        markdown=md, toon=codec, ascii_artist=aa, dragowing=_dragowing(), kinds={"ffss": ffss}, color=color, width=width,
+        markdown=md, toon=codec, ascii_artist=aa, dragowing=_dragowing(), kinds={"ffss": ffss, "hints": hints},
+        color=color, width=width,
     ))
     return md.markdown_to_terminal(source, color=color, width=width, fence_renderers=composed)
 
@@ -1033,7 +1042,7 @@ def _manuscript_map():
     for body in TOON_FENCE.findall(intro):
         data |= _toon_codec().loads(body, strict=True)
     rows = [("🏠 トップ：" + heading.strip(), "docs/intro.md", "文章と TOON の表")
-            for heading in re.findall(r"^## (.+)$", intro, re.M)]
+            for heading in re.findall(r"^## (?![❓💡] )(.+)$", intro, re.M)]
     titles = {row["id"]: row["title"] for row in data.get("tools", [])}
     rows += [(f"🧰 道具：{titles.get(row['tool'], row['tool'])}", row["source"],
               "道具（app:）の上と下に文章" if row["tool"] in app_named((ROOT / row["source"]).read_text(encoding="utf-8"))
@@ -1078,6 +1087,13 @@ def app_named(text):
 
 HELP_HEADING = re.compile(r"^## (❓|💡) ([^\r\n]+)")
 
+
+
+def hints_markdown(rows):
+    """💡 A ``hints`` fence read in place (📝 the editor, 🖥️ the terminal) rather than toured from the side: one row each."""
+    cell = lambda value: str(value).replace("\\", "\\\\").replace("|", "\\|").replace("\n", " ")
+    return "| 💡 | 場所 | ヒント |\n| --- | --- | --- |\n" + "".join(
+        f"| {cell(row.get('title', ''))} | `{cell(row.get('target', ''))}` | {cell(row.get('text', ''))} |\n" for row in rows)
 
 
 def help_parts(ui, text, key):

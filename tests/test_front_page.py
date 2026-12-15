@@ -639,6 +639,25 @@ def test_better_than_word_says_its_help_from_the_side(page, width):
     assert not errors, errors
 
 
+@pytest.mark.parametrize("tool", ["home", *re.findall(r"^  ([a-z-]+),docs/[a-z-]+\\.md,", (ROOT / "docs/intro.md").read_text(encoding="utf-8"), re.M)])
+def test_every_tool_page_says_its_own_help_from_the_same_side(page, tool):
+    """❓ 💡 The same side on every 🧰 page and 🏠 (so the side keeps its place from one to the next), its contents the page's own: ❓ and 💡 show, ⋯ keeps no help rows, and each hint's
+    place is on the page (its frame's, for a framed one)."""
+    errors = []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    page.set_viewport_size({"width": 1280, "height": 800})
+    page.goto(f"/tools/#{tool}")
+    page.wait_for_function("tool => uiViews.current === tool && document.querySelector('.ui-chrome[data-js]')", arg=tool)
+    for kind in ("help", "hint"):
+        expect(page.locator(f'.ui-chrome [data-menu="{kind}"] > summary')).to_be_visible()
+    expect(page.locator('.ui-chrome [data-menu="more"] [data-chrome-help-row]')).to_have_count(0)
+    view = page.frame_locator(f"#{tool} iframe.ui-view-frame") if page.locator(f"#{tool} iframe.ui-view-frame").count() else page
+    targets = view.locator(f"#{tool}-hint [data-ui-coach-target]").evaluate_all(
+        "steps => steps.map(step => [step.dataset.uiCoachTarget, !!step.ownerDocument.querySelector(step.dataset.uiCoachTarget)])")
+    assert targets and all(found for _, found in targets), targets
+    assert not errors, errors
+
+
 @pytest.mark.parametrize("width", (320, 1280))
 def test_rich_markdown_contents_bring_each_heading_of_the_build_into_view(page, width):
     """📑 The static 目次 above the build's document: each entry scrolls its heading into view without leaving the view."""

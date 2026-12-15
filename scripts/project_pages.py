@@ -1841,6 +1841,8 @@ def render_shell(ui, panels: dict[str, tuple[bytes | None, str | None]], samples
     screen = ui.component_parts('views', views, at=SHELL_PAGE, site=_site_url(), reserved=('door', 'door-select', 'tools-chrome'),
                                 groups=[group for group in groups if set(group) <= names],
                                 home={'title': '🧰 Tools', 'heading': '🧰 Tools', 'about': description})
+    _, helps = _rich().help_parts(ui, (ROOT / front.MANUSCRIPT).read_text(encoding='utf-8'), 'home')   # ❓ 💡 🏠's own (🧰 Tools)
+    screen['html'] = screen['html'].replace('</ul></main></section>', '</ul></main>' + ''.join(part['html'] for part in helps) + '</section>', 1)
     mark = '<!-- 🧰 views -->'                                             # the chrome first: a view's own header (🌍) is not the screen's
     sheet = posixpath.relpath(ASSET_BASE + 'css/bundle.css', posixpath.dirname(SHELL_PAGE))          # 🎨 the shared sheet, one file for both
     # The Tools side rail is fixed on desktop and can overlap the open settings panel.
@@ -1848,6 +1850,8 @@ def render_shell(ui, panels: dict[str, tuple[bytes | None, str | None]], samples
     page = ui.render_document(title='🧰 Tools', theme='modern', trusted_html=mark, css=css)
     page = page.replace('<html lang="en">', '<html lang="ja">', 1).replace('<head>', f'<head><meta name="description" content="{description}">', 1).replace('<style>', f'<link rel="stylesheet" href="{sheet}"><style>', 1)
     page = ui.add_part(page, {'js': screen['js']})                         # 📂 💾 📋 ⋯ already sit in PSWB's side
+    for part in helps:
+        page = ui.add_part(page, {'css': part['css'], 'js': part['js']})
     hosted = {ui.view_name(view['source'], SHELL_PAGE): view['document'] for view in views if view['document']}   # ⚙️ ⋯ what each view declares (Ironmate's 📋 💻)
     hosted, saves = save_rows(ui, hosted)                                  # 💾 a tool's own formats join the header's 💾 while it shows
     if saves:                                                              # what answers them listens from the start; it looks for the header only when a row is pressed

@@ -164,7 +164,8 @@ def test_unified_studio_imports_an_image_and_undoes_it(browser, studio_origin, m
 
 @pytest.mark.parametrize("mobile", [False, True], ids=["desktop", "touch-390"])
 def test_studio_csp_admits_the_tools_chrome(browser, studio_origin, mobile):
-    """🧰 A studio allows neither inline scripts nor inline styles, and keeps that CSP whole in its frame: the screen's chrome and
+    """🧰 A studio allows neither inline scripts nor inline styles but by their hashes (❓ 💡 its manuscript's help), and keeps that
+    CSP whole in its frame: the screen's chrome and
     🚪 Door-to-Door are outside it, so the board's clock runs and its buttons are drawn (☰: 48px at the edge of a desktop, 40px in a
     phone's header), and the studio reports no CSP refusal."""
     page = _page(browser, studio_origin, mobile=mobile)
@@ -172,7 +173,9 @@ def test_studio_csp_admits_the_tools_chrome(browser, studio_origin, mobile):
         blocked = []
         page.on("console", lambda message: blocked.append(message.text) if "Content Security Policy" in message.text else None)
         studio = _studio(page, studio_origin, "slide-studio")
-        assert "script-src 'self' https://myon-bioinformatics.github.io;" in studio.evaluate("document.querySelector('meta[http-equiv=Content-Security-Policy]').content")
+        policy = studio.evaluate("document.querySelector('meta[http-equiv=Content-Security-Policy]').content")
+        scripts = re.search(r"script-src ([^;]*);", policy)[1].split()       # ❓ 💡 the manuscript's help: only by their hashes
+        assert scripts[:2] == ["'self'", "https://myon-bioinformatics.github.io"] and all(s.startswith("'sha256-") for s in scripts[2:]), scripts
         expect(page.locator(".ui-chrome [data-clock]")).to_have_text(re.compile(r"^\d\d:\d\d:\d\d$"))
         box = page.locator('.ui-chrome [data-menu="spots"] > summary').bounding_box()
         assert (box["width"], box["height"]) == ((40, 40) if mobile else (48, 48)), box

@@ -234,7 +234,7 @@ def test_rich_markdown_published_contents_link_only_to_ids_inside_the_document()
     assert ('手順と状態を並べる', '手順と状態を並べる') in links and ('tex-で書く', 'TeX で書く') in links
     every = re.findall(r'\sid="([^"]*)"', shell)
     assert [ident for ident, _ in links if every.count(ident) != 1] == []                  # no heading id is shared with the rest of the screen
-    assert (links[0][1], links[-1][1]) == ('📗 書き方の手引き', '📏 決まりごと')   # 📗 the handbook opens first
+    assert (links[0][1], links[-1][1]) == ('📗 書き方の手引き', '💡 ヒント')   # 📗 the handbook opens first
 
 
 def test_rich_markdown_contents_use_the_provider_across_raw_html():
@@ -394,7 +394,8 @@ def test_rich_markdown_contents_never_take_an_id_that_stands_before_the_document
     for ident in sorted(rich.RESERVED_IDS):
         text = f"# {ident.replace('-', ' ')}\n\n本文\n\n## 残る\n"
         made = rich.document_html(text)
-        assert _contents_of(made)[0] == [(ident + '-1', ident.replace('-', ' ')), ('残る', '残る')], ident
+        first = next(f"{ident}-{n}" for n in range(1, 99) if f"{ident}-{n}" not in rich.RESERVED_IDS)   # 💡 home-hint-1 is taken too
+        assert _contents_of(made)[0] == [(first, ident.replace('-', ' ')), ('残る', '残る')], ident
     assert _contents_of(rich.document_html("# rich markdown document\n"))[0] == [
         ('rich-markdown-document-1', 'rich markdown document')]
     assert _contents_of(rich.document_html("# rich markdown live\n"))[0] == [
@@ -4398,6 +4399,13 @@ def test_a_manuscript_says_its_own_help_for_the_side():
     for bad in ('## 💡 ヒント\n\n本文だけ\n', '## ❓ a\n\nx\n\n## ❓ b\n\ny\n'):
         with pytest.raises(ValueError):
             rich.help_parts(ui, bad, 'x')
+    # every 🧰 page (docs/intro.md ``pages``) says both, so the side shows ❓ and 💡 on each; 📝 the editor reads the hints as a table
+    sources = re.findall(r'^  ([a-z-]+),(docs/[a-z-]+\.md),', (ROOT / 'docs/intro.md').read_text(encoding='utf-8'), re.M)
+    assert len(sources) == 11
+    for tool, source in sources:
+        rest, parts = rich.help_parts(ui, (ROOT / source).read_text(encoding='utf-8'), Path(source).stem)
+        assert [part['html'].count('data-chrome-help="manual"') + 2 * part['html'].count('data-chrome-help="hint"') for part in parts] == [1, 2], source
+    assert '<td>どこを直すか</td>' in rich.render_fragment(rich.preset_documents()['docs/handbook.md'], build_time={})
 
 
 def test_manuscript_help_keeps_fenced_headings_as_code():
