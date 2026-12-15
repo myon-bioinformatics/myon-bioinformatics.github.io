@@ -1283,9 +1283,11 @@ class Network:
         if node in tr["stop"] or not outs:
             tr["state"], tr["arrival"] = "done", t
 
-    def run(self, t_end: float, *, sample_every: int | None = None, trace=(), sample_amounts: bool = False) -> dict:
+    def run(self, t_end: float, *, sample_every: int | None = None, trace=(), sample_amounts: bool = False,
+            sample_steps: bool = False) -> dict:
         """t_end まで流す。series はプロッター記録（抽出）、trace は指定した節点の毎ステップ水位。
-        sample_amounts は抽出時刻の各槽の内部量（v:、成分モードでは成分量の合計）も記録する。"""
+        sample_amounts は抽出時刻の各槽の内部量（v:、成分モードでは成分量の合計）も記録する。
+        sample_steps は抽出点の整数ステップ番号も記録する。"""
         steps = int(round(t_end / self.dt))
         if sample_every is None:
             sample_every = max(1, steps // 200)
@@ -1309,6 +1311,8 @@ class Network:
                 # Keep sub-nanosecond steps distinct when rescaling the time axis.
                 t = (n + 1) * self.dt
                 row = {"t": round(t, 9) if self.dt == round(self.dt, 9) else t}
+                if sample_steps:
+                    row["step"] = n + 1
                 row.update({f"h:{k}": self.head(k) for k in tank_names})
                 if sample_amounts:
                     row.update({f"v:{k}": from_q(self.nodes[k]["v"]) for k in tank_names})
@@ -1499,7 +1503,8 @@ class _CaseAxis:
         return value
 
     def metadata(self):
-        return {"label": self.label, "unit": self.unit, "type": "continuous"}
+        kind = "discrete" if self.key == "step" and self.scale.is_integer() else "continuous"
+        return {"label": self.label, "unit": self.unit, "type": kind}
 
 
 def _case_axis(axis, tanks, links, labels):
@@ -1508,20 +1513,24 @@ def _case_axis(axis, tanks, links, labels):
         raise ValueError("unknown observation axis fields")
     quantity, target = axis.get("quantity"), axis.get("observe")
     if quantity == "time" and "observe" not in axis:
-        key, title = "t", "モデル時刻"
+        key, title = "t", "モデル進行座標"
+    elif quantity == "step" and "observe" not in axis:
+        key, title = "step", "計算ステップ"
     elif quantity in ("volume", "head") and target in tanks:
         key = ("v:" if quantity == "volume" else "h:") + target
-        title = labels.get(target, target) + ("の量" if quantity == "volume" else "の水位")
+        title = labels.get(target, target) + ("の蓄積量" if quantity == "volume" else "のポテンシャル")
     elif quantity == "flow" and type(target) is int and 0 <= target < len(links):
         link = links[target]
         src, dst = link["src"], link["dst"]
         key = f"q:{target}"
-        title = f"{labels.get(src, src)} → {labels.get(dst, dst)} の流量"
+        title = f"{labels.get(src, src)} → {labels.get(dst, dst)} の移送率"
     else:
         raise ValueError(f"invalid {quantity!r} observation: {target!r}")
-    label, unit = axis.get("label", title), axis.get("unit")
-    if not all(isinstance(s, str) and s.strip() and s.isprintable() for s in (label, unit)):
-        raise ValueError("axis label and unit must be nonempty single-line text")
+    label, unit = axis.get("label", title), axis.get("unit", "" if key in ("t", "step") else None)
+    if (not isinstance(label, str) or not label.strip() or not label.isprintable()
+            or not isinstance(unit, str) or (not unit.strip() and (key not in ("t", "step") or unit != ""))
+            or (unit and not unit.isprintable())):
+        raise ValueError("axis label and unit must be single-line text (progress unit may be empty)")
     scale = axis.get("scale", 1)
     if type(scale) not in (int, float) or not 0 < scale <= sys.float_info.max:
         raise ValueError("axis scale must be positive and finite")
@@ -1546,7 +1555,7 @@ def _run_cases(block: dict):
                and link.get("src") in tanks and link.get("dst") in tanks for link in links):
         raise ValueError("case links need declared endpoints")
     y = _case_axis({k: block[k] for k in AXIS_KEYS if k in block}, tanks, links, labels)
-    x = _case_axis(block["x"], tanks, links, labels) if "x" in block else _CaseAxis("t", "モデル時刻", "", 1)
+    x = _case_axis(block["x"], tanks, links, labels) if "x" in block else _CaseAxis("t", "モデル進行座標", "", 1.0)
     if not (type(circuit["dt"]) in (int, float) and 0 < circuit["dt"] <= sys.float_info.max
             and type(circuit["t_end"]) in (int, float) and 0 <= circuit["t_end"] <= sys.float_info.max):
         raise ValueError("cases need finite dt > 0 and t_end >= 0")
@@ -1580,18 +1589,18 @@ def _run_cases(block: dict):
         for i, value in zip(valves, case["openings"], strict=True):
             spec["links"][i] = {**links[i], "opening": value}
         net = build(spec)
-        initial = {"t": 0, **{f"h:{name}": net.head(name) for name in tanks},
+        initial = {"t": 0, "step": 0, **{f"h:{name}": net.head(name) for name in tanks},
                    **{f"v:{name}": from_q(net.nodes[name]["v"]) for name in tanks},
                    **{f"q:{i}": 0.0 for i in range(len(links))}}
         # A single discharge could fall entirely between two stock snapshots.
-        result = net.run(circuit["t_end"], sample_every=1 if interval else None, sample_amounts=True)
+        result = net.run(circuit["t_end"], sample_every=1 if interval else None, sample_amounts=True, sample_steps=True)
         result["series"].insert(0, initial)
         runs.append((case["label"], spec, result))
     return x, y, runs
 
 
 def simulate_cases(block: dict) -> dict:
-    """🪄 一つの回路を条件（case）ごとに流し、観測する槽の指定量（volume: 体積、head: 水位）の推移を返す。文書の原稿（Markdown＋TOON の ``ffss`` 図）が書く形:
+    """🪄 一つの回路を条件（case）ごとに流し、観測する指定量（volume: 蓄積量、head: ポテンシャル、flow: 移送率）の推移を返す。文書の原稿（Markdown＋TOON の ``ffss`` 図）が書く形:
 
     {"unit": "電荷", "observe": "capacitor", "quantity": "volume", "node_labels": {"capacitor": "コンデンサ"},
      "circuit": {"dt": 1, "t_end": 10, "tanks": [{"name": "capacitor", "area": 1, "volume": 100}, ...],
@@ -1599,9 +1608,10 @@ def simulate_cases(block: dict) -> dict:
      "cases": [{"label": "RC = 2", "openings": [1]}, ...]}
 
     ``openings`` は links 中の valve の順。flow の observe は全リンク中の番号（0 始まり）。
-    横軸 x も同じ指定か、{"quantity": "time", "unit": "日"}。省略時はモデル時刻。
-    scale は各軸の表示倍率。各条件にモデル時刻 t、表示座標 x, y と保存誤差を返す。
-    流量は直前の 1 ステップの実移動量 / dt。初期時刻には区間がないので流量の図は最初の観測から。"""
+    横軸 x も同じ指定か、{"quantity": "time", "unit": "日"}（連続進行座標）、
+    {"quantity": "step", "unit": "turn"}（整数ステップ）。省略時はモデル進行座標。
+    scale は各軸の表示倍率。各条件に t、整数 step、表示座標 x, y と保存誤差を返す。
+    移送率は直前の 1 ステップの実移動量 / dt。初期点には区間がないため最初の観測から。"""
     return _case_series(block, *_run_cases(block))
 
 
@@ -1611,7 +1621,7 @@ def _case_series(block, x, y, runs):
     interval = x.interval or y.interval
     for label, _, result in runs:
         rows = result["series"][1:] if interval else result["series"]
-        out.append({"label": label, "t": [row["t"] for row in rows],
+        out.append({"label": label, "t": [row["t"] for row in rows], "step": [row["step"] for row in rows],
                     "x": [x.read(row) for row in rows], "y": [y.read(row) for row in rows],
                     "conservation_error_q": result["conservation_error_q"]})
     return {"unit": block["unit"], "observe": observe, "quantity": block["quantity"],
@@ -1622,8 +1632,8 @@ def _case_series(block, x, y, runs):
 def case_terminal(block: dict, frames: int = 11) -> list[dict]:
     """🖥️ simulate_cases と同じ原稿を、条件ごとにコマ送りの文字画面（リッチマークダウンの ``terminal`` の値）にする。
 
-    各コマは ⏱️ 時刻ごとに、すべての槽の水位を 🟦/⬜ 10 マスの棒と数値で、内部量を別の数値で、すべての管の流量（単位時間あたり）を数値で並べる。
-    棒の長さは条件ごとの最高水位を 10 マスとする。コマは t=0 から t_end まで等間隔に ``frames`` 枚（2..64）。
+    各コマは進行点ごとに、すべての状態のポテンシャルを 🟦/⬜ 10 マスの棒と数値で、蓄積量を別の数値で、各経路の移送率（単位進行量あたり）を数値で並べる。
+    棒の長さは条件ごとの最大ポテンシャルを 10 マスとする。コマは t=0 から t_end まで等間隔に ``frames`` 枚（2..64）。
     返り値は [{"title", "frames": [{"label", "lines"}]}]（条件の順）。並べて見せるのは呼び出し側（PSWB）。"""
     _validate_case_frames(frames)
     return _case_screens(block, *_run_cases(block), frames)
@@ -1655,8 +1665,8 @@ def _case_screens(block, x, y, runs, frames):
         names = [tank["name"] for tank in circuit["tanks"]]
         rows = result["series"]
         amount_unit = unit if y.scale == 1 and block["quantity"] == "volume" else "モデル量"
-        head_unit = unit if y.scale == 1 and block["quantity"] == "head" else "モデル水位"
-        time_unit = x.unit if x.key == "t" and x.scale == 1 and x.unit else "時間"
+        head_unit = unit if y.scale == 1 and block["quantity"] == "head" else "モデルポテンシャル"
+        time_unit = x.unit if x.key == "t" and x.scale == 1 and x.unit else "進行量"
         rate_unit = unit if y.scale == 1 and block["quantity"] == "flow" else f"{amount_unit}/{time_unit}"
         top = max(max(row[f"h:{name}"] for row in rows for name in names), 1e-12)
         picks = sorted({round(k * (len(rows) - 1) / (frames - 1)) for k in range(frames)})
@@ -1666,19 +1676,23 @@ def _case_screens(block, x, y, runs, frames):
             lines = []
             if "x" in block or "label" in block or "scale" in block or block["quantity"] == "flow":
                 for axis in (x, y):
-                    if axis.key != "t" and (k or not axis.interval):
+                    if axis.key not in ("t", "step") and (k or not axis.interval):
                         lines.append(f"{axis.label} {axis.read(row):.12g} {axis.unit}")
             for name in names:
                 full = max(0, min(10, round(row[f"h:{name}"] / top * 10)))
-                lines.append(f"{'🟦' * full}{'⬜' * (10 - full)} 水位 {_screen_value(row[f'h:{name}'])} {head_unit} / "
-                             f"量 {_screen_value(row[f'v:{name}'])} {amount_unit}  {labels.get(name, name)}")
+                lines.append(f"{'🟦' * full}{'⬜' * (10 - full)} ポテンシャル {_screen_value(row[f'h:{name}'])} {head_unit} / "
+                             f"蓄積量 {_screen_value(row[f'v:{name}'])} {amount_unit}  {labels.get(name, name)}")
             for i, link in enumerate(circuit["links"]):
                 rate = f"{_screen_value(row[f'q:{i}'])} {rate_unit}"
                 if k == 0 and (x.interval or y.interval):
                     rate = "未観測"
                 lines.append(f"{labels.get(link['src'], link['src'])} → {labels.get(link['dst'], link['dst'])}  {rate}")
-            stamp = f"{x.read(row):.12g} {x.unit}" if x.key == "t" and x.unit else f"{row['t']:g}"
-            pages.append({"label": f"⏱️ {stamp}", "lines": lines})
+            if x.key == "step":
+                stamp = f"🔢 {x.label} {x.read(row):.12g} {x.unit}".rstrip()
+            else:
+                coordinate = f"{x.read(row):.12g} {x.unit}" if x.key == "t" and x.unit else f"{row['t']:g}"
+                stamp = f"⏱️ {coordinate}"
+            pages.append({"label": stamp, "lines": lines})
         screens.append({"title": f"{label}（{unit}の動き）", "frames": pages})
     return screens
 

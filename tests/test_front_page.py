@@ -1045,7 +1045,7 @@ def test_pocket_axis_and_frame_switch(page, width, theme):
     page.locator('.ui-chrome [data-menu="settings"] > summary').click()
     groups = page.locator("#simulation [data-ui-tabs]")
     group = groups.first
-    for i, label in enumerate(("モデル時刻", "計算ステップ", "槽と弁")):
+    for i, label in enumerate(("モデル進行座標", "計算ステップ", "状態と移送")):
         group.get_by_text(label, exact=True).first.click()
         active = group.locator(".ui-tab-panel:visible")
         expect(active).to_have_count(1)
@@ -1071,7 +1071,7 @@ def test_pocket_axis_and_frame_switch(page, width, theme):
     heat = groups.nth(2)
     active = heat.locator(".ui-tab-panel:visible")
     expect(active.locator(".dw-read li").last).to_contain_text("暖かい部屋の熱量 (kJ) 100")
-    for label in ("モデル時刻", "計算ステップ"):
+    for label in ("モデル進行座標", "計算ステップ"):
         heat.get_by_text(label, exact=True).first.click()
         expect(active.locator(".dw-read li").last).to_contain_text(label + " 24")
     heat.get_by_text("暖かい部屋の熱量", exact=True).first.click()
@@ -1103,7 +1103,7 @@ def test_rich_markdown_draws_an_edited_ffss_circuit_in_the_preview_and_the_paged
     expect(chart).to_have_count(1)
     assert chart.evaluate("img => img.complete && img.naturalWidth > 0")
     expect(live.locator("th", has_text="総量の誤差")).to_be_visible()
-    expect(live.locator("th", has_text="終時刻の残留電荷 (µC)")).to_be_visible()
+    expect(live.locator("th", has_text="最終観測値・残留電荷 (µC)")).to_be_visible()
     expect(live.locator(".dw-read li").last).to_contain_text("経過時間 (ms) 12000")
     expect(live.locator("code.language-toon")).to_have_count(0)
     frames = [(page.screenshot(), "✍️ 編集した ffss ブロック → プレビュー", True)]
@@ -1144,7 +1144,7 @@ def test_rich_markdown_draws_an_edited_ffss_circuit_in_the_preview_and_the_paged
         expect(figure).to_be_visible()
         assert figure.evaluate("img => img.naturalWidth") > 0
         expect(sections.nth(0).locator("td", has_text="RC = 8（編集）")).to_be_visible()
-        expect(sections.nth(0).locator("th", has_text="終時刻の残留電荷 (µC)")).to_be_visible()
+        expect(sections.nth(0).locator("th", has_text="最終観測値・残留電荷 (µC)")).to_be_visible()
         expect(sections.nth(0).locator(".dw-read li").last).to_contain_text("経過時間 (ms) 12000")
         assert exported.locator("code.language-toon").count() == 0
         frames.append((exported.screenshot(), "💾 HTML（---で改ページ）にも同じ図", True))
@@ -1162,6 +1162,15 @@ def test_rich_markdown_draws_an_edited_ffss_circuit_in_the_preview_and_the_paged
         exported.close()
     target = ui.gif_targets(ROOT / "test-results" / "better-than-word", ["rich-markdown-ffss"], run_details=["timestamp"])
     target["rich-markdown-ffss"].write_bytes(gif)
+    # Fresh manuscript: exact updates, not time / unit-label substitution.
+    turn = edited.replace("quantity: time\n    label: 経過時間\n    unit: ms\n    scale: 1000",
+                          "quantity: step\n    label: 経過ターン\n    unit: ターン").replace("dt: 1", "dt: 0.5")
+    assert turn != edited
+    source.fill("# ターン制の回路\n\n" + turn)
+    expect(live.locator(".dw-read li").last).to_contain_text("経過ターン (ターン) 24", timeout=180000)
+    end_frame = live.locator("figure.aa-term").last.locator('pre[aria-label="🔢 経過ターン 24 ターン"]')
+    expect(end_frame).to_have_count(1)
+    expect(end_frame).to_contain_text("ポテンシャル")
     assert not errors, errors
 
 

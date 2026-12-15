@@ -45,6 +45,25 @@ def test_no_catalogue_document_draws_an_alert_or_a_footnote_so_none_gets_the_css
         assert RICH.notation_css(shown, md) == "", path
 
 
+def test_nine_slice_uses_the_same_source_in_the_editor_build_export_and_terminal(monkeypatch):
+    monkeypatch.syspath_prepend(str(ROOT / "vendor/dragowing"))
+    monkeypatch.setattr(RICH, "_drawn", lambda: {})
+    source = '''```toon
+frame:
+  image: /assets/trim.png
+  slice: 8
+  markdown: "**確認** 本文"
+```
+'''
+    for shown in (_drawn(source), RICH.preview(source), RICH.preview(source, paged=True)):
+        assert "border-image:url(/assets/trim.png) 8 round" in shown
+        assert "<strong>確認</strong> 本文" in shown
+    assert RICH.render_terminal(source, color=False).strip() == "確認 本文"
+    assert RICH.opened_base64("note.md.b64", RICH.saved("markdown", source, None)["base64"]) == source
+    refused = RICH.preview(source.replace("/assets/", "//external/"))
+    assert "<pre>" in refused and "border-image" not in refused
+
+
 def test_an_alert_brings_the_alert_styles_and_nothing_else():
     css = RICH.notation_css(_drawn(ALERT), md)
     assert css.startswith(md.alert_stylesheet()) and css.endswith(RICH.ALERT_THEME_CSS)
