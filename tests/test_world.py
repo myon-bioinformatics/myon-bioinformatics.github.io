@@ -1741,9 +1741,14 @@ class WorldPageTests(unittest.TestCase):
         # What a visitor writes stays in the page: no cookies, beacons or sockets, no place names. The one thing kept is a small cache of the
         # chosen language, name-layer preference, starred places and collected item IDs in this browser (localStorage, key "ui-world:<id>"; the emoji and board messages are never written).
         # The one network call is the shared section's refresh button (opt in with shared_issue): an anonymous GET without credentials, cache or referrer.
+        # The board may read the browser zone for its clock display. Allow only the shared
+        # observation expression. The persistence and network checks below cover the full script.
+        clock_zone = "Intl.DateTimeFormat().resolvedOptions().timeZone"
+        self.assertEqual(W.WORLD_JS.count(clock_zone), 1)
+        remaining = W.WORLD_JS.replace(clock_zone, "", 1)
         for word in ("sessionStorage", "indexedDB", "cookie", "XMLHttpRequest", "sendBeacon", "WebSocket",
                      "caches", "Intl", "timeZone", "geolocation", "pushState", "postMessage", "Worker"):
-            self.assertTrue(word not in W.WORLD_JS, word)                                # (replaceState only edits the #spot fragment)
+            self.assertNotIn(word, remaining, word)  # replaceState only edits the #spot fragment
         # The one thing asked of the browser is a camera stream, shown on a <video> and nothing else: a chosen photo is an object URL on an <img>.
         # Neither is drawn to a canvas, read back, recorded, stored or sent.
         self.assertEqual(re.findall(r"navigator\.(\w+)", W.WORLD_JS), ["mediaDevices"])
