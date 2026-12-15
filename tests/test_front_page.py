@@ -961,8 +961,9 @@ def test_rich_markdown_is_typed_kept_as_office_files_and_a_word_file_opens_again
     menu, opens, kept = '.ui-chrome [data-menu="save"]', '.ui-chrome [data-menu="open"]', {}
     page.click(menu + " > summary")
     assert page.locator(f"{menu} [data-chrome-action]:visible").evaluate_all("rows => rows.map(row => row.textContent.trim())") == [
-        "📝 Markdown", "📄 Word", "📽 PowerPoint", "📊 Excel", "📃 TXT（原稿）",
-        "🧮 CSV（最初の表）", "🧾 JSON（最初のJSONコード）", "📄 HTML（---で改ページ）"]
+        "📝 Markdown", "📄 Word", "🌐 HTML（---で改ページ）", "📃 TXT（原稿）",
+        "🧮 CSV（最初の表）", "🧾 JSON（最初のJSONコード）", "🧬 Base64（原稿）",
+        "📽 PowerPoint", "📊 Excel"]
     assert page.locator(f'{menu} [data-save="markdown"]').is_hidden()          # the header's own 📝 gives way to this view's
     cam.hold(500)
     def save_action(key):
@@ -1019,7 +1020,7 @@ def test_rich_markdown_is_typed_kept_as_office_files_and_a_word_file_opens_again
     box.fill("x")
     page.click(opens + " > summary")
     with page.expect_file_chooser() as chooser:
-        page.locator(opens + " [data-chrome-io-row] label").filter(has_text="📝 文書").click()
+        page.locator(opens + " [data-chrome-io-row] label").filter(has_text="📄 Word").click()
     chooser.value.set_files(str(word))
     expect(said).to_have_text("📂 typed.docx", timeout=60000)
     back = box.input_value()
@@ -1045,7 +1046,7 @@ def test_rich_markdown_is_typed_kept_as_office_files_and_a_word_file_opens_again
     word.write_bytes(b"not a word file")                          # ⚠️ what is not a Word file says so and changes nothing
     page.click(opens + " > summary")
     with page.expect_file_chooser() as chooser:
-        page.locator(opens + " [data-chrome-io-row] label").filter(has_text="📝 文書").click()
+        page.locator(opens + " [data-chrome-io-row] label").filter(has_text="📄 Word").click()
     chooser.value.set_files(str(word))
     expect(said).to_have_text("⚠️ ValueError: not a Word file (.docx)")
     page.evaluate("() => window.releaseMarkdownPreview()")
