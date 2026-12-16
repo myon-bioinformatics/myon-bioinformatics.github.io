@@ -663,7 +663,7 @@ def project_filters(projects):
                       for topic in sorted({topic for p in projects for topic in p['topics']}))
     return ('<details id="project-filters"><summary>' + ui_text('Search / filter', '検索・絞り込み') + '</summary>'
             '<label for="project-search-input">' + ui_text('Search repositories', 'リポジトリ検索') + '</label>'
-            '<input type="search" class="ui-input" id="project-search-input" autocomplete="off">'
+            '<input type="search" class="ui-input" id="project-search-input" autocomplete="off" enterkeyhint="search" placeholder="Name, description or topic">'
             '<label for="project-topic-filter">' + ui_text('Topic', 'トピック') + '</label>'
             '<select class="ui-input" id="project-topic-filter"><option value="">' + 'All / すべて' + '</option>'
             + options + '</select></details><output id="projects-count" aria-live="polite"></output>')
@@ -687,7 +687,7 @@ def repository_details(projects, demos):
             '<button type="button" class="ui-button" id="ai-highlights-refresh">' + ui_text('Shuffle', '再選択') +
             '</button><ul id="ai-highlights-list">' + ai_rows + '</ul></details>'
             '<p id="weekly">' + _link('https://github.com/myon-bioinformatics/myon-bioinformatics/blob/main/docs/weekly-view.md',
-                                       'Weekly / 週次差分') + '</p>')
+                                       '週次差分') + '</p>')
 
 
 def shelf_section_html(ui, key, entry, consoles, more='', *, before='') -> str:
@@ -1156,6 +1156,7 @@ function bindRepositoryFilters() {
       facets: topic.value ? {topic: topic.value} : {}, facetValues: {topic: p => p.topics}
     }).map(p => p.name));
     rows.forEach(row => { row.hidden = !shown.has(row.dataset.project); });
+    search.placeholder = document.documentElement.lang === 'ja' ? '名前・説明・トピック' : 'Name, description or topic';
     count.textContent = document.documentElement.lang === 'ja'
       ? `表示 ${shown.size} / ${projects.length}` : `Showing ${shown.size} of ${projects.length} projects`;
   };

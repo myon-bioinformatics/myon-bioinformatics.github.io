@@ -1392,7 +1392,10 @@ def test_the_screen_carries_the_site_chrome_once_and_every_door_is_a_panel():
             target = (SITE / name).parent / path
             assert (target / 'index.html' if path.endswith('/') else target).resolve().is_file(), (name, href)
         doors = re.findall(r'<option value="([^"]+)"( selected disabled)?>([^<]+)</option>', page[page.index('<div class="ui-door-foot">'):page.index(module[1])])
-        front = [prefix + door['href'][2:] if door['href'].startswith('./') else door['href'] for door in PAGES.front_doors()]
+        # Navigation is derived from the same recorded GIF inventory as the published front.
+        # A source-only render omits the restored GIF disclosure links.
+        _, staged_doors = PAGES._front_snapshot(ROOT, PAGES.recorded_samples(SITE), PAGES.recorded_guide_demos(SITE))
+        front = [prefix + door['href'][2:] if door['href'].startswith('./') else door['href'] for door in staged_doors]
         assert doors[0] == (f'{prefix}index.html#tools', '', '🏠 Tools') and [href for href, _, _ in doors[1:]] == front, name   # 🚪 = 🏠 + every page one step from the front page
         assert {href for href, _ in rows} <= set(front) and not any(mark for _, mark, _ in doors), name   # 🧰 each #panel is a door; the screen marks the open one
         foot = page[page.index('<div class="ui-door-foot">'):page.index(module[1])]                  # 🧭 named by the headings above its link
