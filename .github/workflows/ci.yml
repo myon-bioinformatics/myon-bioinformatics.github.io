@@ -315,10 +315,19 @@ jobs:
       # 🧬 Catalog, search and topics, display modes, colour themes, AI highlights, brand.
       # 🧵 The front page and the maps are two test modules, each with its own staged site, port and Chromium
       # (module-scoped fixtures) and its own folders under test-results/, so they run side by side instead of in one queue.
+      # 📶 The manuscript levels stage a site of their own per level (their own temporary folder and port, test-results/gradation/<level>.*)
+      # and were two thirds of the front page's queue, so they are two more processes: the three -k expressions are
+      # complements (levels ∧ S, levels ∧ ¬S, ¬levels), every test runs exactly once, and a renamed test selects nothing and fails.
       - parallel:
           - name: Check the front page in Chromium
             if: matrix.lane == 'front' && needs.static.outputs.front == 'true'
-            run: python -m pytest -p no:cacheprovider tests/test_front_page.py -q --durations=10
+            run: python -m pytest -p no:cacheprovider tests/test_front_page.py -q --durations=10 -k "not every_tool_page_holds_at_each_level"
+          - name: Check the tool pages at each manuscript level in Chromium (1 of 2)
+            if: matrix.lane == 'front' && needs.static.outputs.front == 'true'
+            run: python -m pytest -p no:cacheprovider tests/test_front_page.py -q --durations=10 -k "every_tool_page_holds_at_each_level and (everything or bare)"
+          - name: Check the tool pages at each manuscript level in Chromium (2 of 2)
+            if: matrix.lane == 'front' && needs.static.outputs.front == 'true'
+            run: python -m pytest -p no:cacheprovider tests/test_front_page.py -q --durations=10 -k "every_tool_page_holds_at_each_level and not (everything or bare)"
           - name: Check the maps in Chromium
             if: matrix.lane == 'front' && needs.static.outputs.front == 'true'
             run: python -m pytest -p no:cacheprovider tests/test_maps.py -q --durations=10
