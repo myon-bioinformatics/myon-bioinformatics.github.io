@@ -719,54 +719,43 @@ def test_every_tool_page_says_its_own_help_from_the_same_side(page, site, tool):
 
 
 @pytest.mark.parametrize("width", (320, 1280))
-def test_rich_markdown_contents_bring_each_heading_of_the_build_into_view(page, width):
-    """📑 The static 目次 above the build's document: each entry scrolls its heading into view without leaving the view.
-
-    PySaiyanWeBoo's ☰ may stamp figure-internal h2–h4 that had no id as ``<view>-part-N`` (``data-part``); those are
-    spot anchors, not manuscript headings, so the 目次 is compared only to headings the build already id'd."""
+def test_rich_markdown_headings_of_the_build_are_listed_by_the_side(page, width):
+    """☰ The build's document carries no 目次 of its own: the side's ☰ lists its h2–h4 headings, and a row brings its heading
+    into view without leaving the view."""
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
     page.set_viewport_size({"width": width, "height": 600})
     page.goto("/tools/#better-than-word")
     page.wait_for_function("uiViews.current === 'better-than-word' && document.querySelector('.ui-chrome[data-js]')")
-    contents = page.locator("#rich-markdown-document > .rich-markdown-contents")
-    expect(contents).to_have_count(1)
-    assert contents.evaluate("details => [details.open, details.querySelector('summary').textContent]") == [False, "📑 目次"]
-    contents.locator("summary").click()
-    links = contents.locator("a")
-    hrefs = links.evaluate_all("links => links.map(link => link.getAttribute('href'))")
-    assert hrefs and all(href.startswith("#") and len(href) > 1 for href in hrefs)
-    targets = [href[1:] for href in hrefs]
-    assert len(set(targets)) == len(targets)
-    headings = page.locator("#rich-markdown-document :is(h1, h2, h3, h4, h5, h6)[id]").evaluate_all(
+    expect(page.locator("#rich-markdown-document .rich-markdown-contents")).to_have_count(0)
+    headings = page.locator("#rich-markdown-document :is(h2, h3, h4)[id]").evaluate_all(
         "headings => headings.filter(h => h.dataset.part === undefined).map(heading => heading.id)")
-    assert headings == targets
-    assert page.evaluate("""targets => targets.every(id =>
-      [...document.querySelectorAll('[id]')].filter(node => node.id === id).length === 1)""", targets)
-    for index, target in enumerate(targets):
-        links.nth(index).click()
-        seen = _in_view(page, target)
-        assert -1 <= seen["top"] < seen["bottom"] <= seen["height"] and seen["onTop"], (target, seen["hit"], seen)
-        assert seen["hash"] == "#better-than-word" and seen["wide"] <= 1 and seen["motion"] == ["auto", "0s", "none"], (target, seen)
-    page.evaluate("""document.getElementById('rich-markdown-document').insertAdjacentHTML('beforeend',
-      '<p><a id="empty-link" href="#">空</a> <a id="lost-link" href="#none">なし</a></p>')""")
-    for probe in ("empty-link", "lost-link"):                      # a link to nothing goes nowhere and breaks nothing
-        page.locator("#" + probe).click()
-        assert page.evaluate("location.hash") == "#better-than-word"
+    assert headings and len(set(headings)) == len(headings)
+    spots = '.ui-chrome [data-menu="spots"]'
+    page.locator(spots + " > summary").click()
+    listed = page.locator(spots + " li[data-here] a[data-head]").evaluate_all("rows => rows.map(row => row.dataset.head)")
+    assert [ident for ident in listed if ident in headings] == headings                 # every heading, in order
+    for target in (headings[0], headings[len(headings) // 2], headings[-1]):
+        if not page.locator(spots).evaluate("menu => menu.open"):
+            page.locator(spots + " > summary").click()
+        page.locator(f'{spots} li[data-here] a[data-head="{target}"]').click()
+        page.wait_for_function("id => { const box = document.getElementById(id).getBoundingClientRect(); return box.top >= -1 && box.top < innerHeight }", arg=target)
+        assert page.evaluate("uiViews.current") == "better-than-word" and page.evaluate("document.documentElement.scrollWidth - innerWidth") <= 1, target
     assert not errors
 
 
 @pytest.mark.parametrize("width", (320, 1280))
-def test_rich_markdown_contents_of_typed_text_scroll_inside_the_frame_only(page, width, tmp_path):
-    """📑 ✍️ Typed text is drawn in the frame with its own 目次: only same-document links work there, the headings with no id
-    are left out, a document with raw HTML still has one, and what 💾 keeps is the Markdown typed."""
+def test_rich_markdown_links_of_typed_text_scroll_inside_the_frame_only(page, width, tmp_path):
+    """✍️ Typed text is drawn in the frame with no 目次 of its own: its headings carry ids (not the ones with no text to name
+    them), only same-document links work there, and what 💾 keeps is the Markdown typed."""
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
     page.set_viewport_size({"width": width, "height": 600})
     page.goto("/tools/#better-than-word")
     page.wait_for_function("uiViews.current === 'better-than-word' && document.querySelector('.ui-chrome[data-js]')")
     filler = "\n\n".join(f"段落{number} " + "長い本文です。" * 20 for number in range(1, 9))
-    typed = (f"# 試す\n\n{filler}\n\n## 途中\n\n{filler}\n\n# !!!\n\n# !!!\n\n## 😀\n\n"
+    typed = ("[→試す](#試す) [→途中](#途中) [→終わり](#終わり)\n\n"
+             f"# 試す\n\n{filler}\n\n## 途中\n\n{filler}\n\n# !!!\n\n# !!!\n\n## 😀\n\n"
              f'<div id="trap" onclick="parent.trapped = 1">raw</div>\n\n### 終わり\n\n{filler}\n\n'
              "[何もしない](#) [どこにも](#none) [外へ](https://example.com/)\n")
     box, live = edit_manuscript(page), page.locator("#rich-markdown-live")
@@ -774,14 +763,13 @@ def test_rich_markdown_contents_of_typed_text_scroll_inside_the_frame_only(page,
     expect(live).to_be_visible(timeout=180000)                     # 🐍 the room starts on the first keystroke
     frame = page.frame_locator("#rich-markdown-live")
     expect(frame.locator("h3", has_text="終わり")).to_be_visible()
-    contents = frame.locator("#rich-markdown-document > .rich-markdown-contents")
-    expect(contents).to_have_count(1)
-    expect(page.locator("#rich-markdown-document")).to_be_hidden()   # the build's own 目次 goes with the build's document
-    contents.locator("summary").click()
-    hrefs = contents.locator("a").evaluate_all("links => links.map(link => link.getAttribute('href'))")
-    assert hrefs == ["#試す", "#途中", "#終わり"]                    # not # !!!, its -1, nor 😀: no empty, repeated or missing target
+    expect(frame.locator(".rich-markdown-contents")).to_have_count(0)
+    expect(page.locator("#rich-markdown-document")).to_be_hidden()   # the build's document gives way to the typed one
+    ids = frame.locator("#rich-markdown-document :is(h1, h2, h3, h4, h5, h6)[id]").evaluate_all("hs => hs.map(h => h.id)")
+    assert ids == ["試す", "途中", "終わり"]                          # not # !!!, its -1, nor 😀: no empty or repeated id
+    hrefs = ["#" + ident for ident in ids]
     for href in hrefs:
-        contents.locator(f'a[href="{href}"]').click()
+        frame.locator(f'a[href="{href}"]').click()
         seen = _in_view(page, href[1:], "#rich-markdown-live")
         assert -1 <= seen["top"] < seen["bottom"] <= seen["height"] and seen["onTop"], (href, seen)
         assert seen["hash"] == "#better-than-word" and seen["wide"] <= 1 and seen["motion"][1:] == ["0s", "none"], (href, seen)
@@ -822,7 +810,8 @@ def test_rich_markdown_contents_never_land_on_an_element_that_is_not_the_heading
     page.goto("/tools/#better-than-word")
     page.wait_for_function("uiViews.current === 'better-than-word' && document.querySelector('.ui-chrome[data-js]')")
     filler = "\n\n".join(f"段落{number} " + "長い本文です。" * 20 for number in range(1, 7))
-    typed = (f"# 試す\n\n{filler}\n\n<p id='foo'>RAW-P</p>\n\n# Foo\n\n{filler}\n\n# rich markdown document\n\n{filler}\n\n"
+    typed = ("[1](#試す) [2](#foo-1) [3](#rich-markdown-document-1) [4](#foo-2) [5](#途中)\n\n"
+             f"# 試す\n\n{filler}\n\n<p id='foo'>RAW-P</p>\n\n# Foo\n\n{filler}\n\n# rich markdown document\n\n{filler}\n\n"
              f'<article markdown="1">\n\n## Foo\n\n{filler}\n\n</article>\n\n'
              "## 途中\n\n終わり\n")
     edit_manuscript(page).fill(typed)
@@ -830,10 +819,9 @@ def test_rich_markdown_contents_never_land_on_an_element_that_is_not_the_heading
     expect(live).to_be_visible(timeout=180000)
     frame = page.frame_locator("#rich-markdown-live")
     expect(frame.locator("h2", has_text="途中")).to_be_visible()
-    contents = frame.locator("#rich-markdown-document > .rich-markdown-contents")
-    contents.locator("summary").click()
     expected = {"#試す": "h1", "#foo-1": "h1", "#rich-markdown-document-1": "h1", "#foo-2": "h2", "#途中": "h2"}
-    assert contents.locator("a").evaluate_all("links => links.map(link => link.getAttribute('href'))") == list(expected)
+    ids = frame.locator("#rich-markdown-document :is(h1, h2, h3, h4, h5, h6)[id]").evaluate_all("hs => hs.map(h => h.id)")
+    assert ["#" + ident for ident in ids] == list(expected)
     assert frame.locator("h1", has_text="Foo").get_attribute("id") == "foo-1"
     assert frame.locator("h1", has_text="rich markdown document").get_attribute("id") == "rich-markdown-document-1"
     assert frame.locator("article article h2", has_text="Foo").get_attribute("id") == "foo-2"
@@ -844,7 +832,7 @@ def test_rich_markdown_contents_never_land_on_an_element_that_is_not_the_heading
     assert _resolved(page, "foo", "#rich-markdown-live") == ["p", False]                  # the raw paragraph, not the heading
     assert _resolved(page, "rich-markdown-document", "#rich-markdown-live") == ["article", False]   # the frame's wrapper
     for href, tag in expected.items():
-        contents.locator(f'a[href="{href}"]').click()
+        frame.locator(f'a[href="{href}"]').click()
         seen = _in_view(page, href[1:], "#rich-markdown-live")
         assert -1 <= seen["top"] < seen["bottom"] <= seen["height"] and seen["onTop"], (href, seen)
         assert _resolved(page, href[1:], "#rich-markdown-live") == [tag, True]
