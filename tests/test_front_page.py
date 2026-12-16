@@ -1411,7 +1411,7 @@ def test_a_tools_console_shows_its_moving_sample_and_opens_the_tool_with_a_gif(s
         console = page.locator('#tools a.ui-console[href="./tools/#gif"]')
         picture = console.locator(".ui-console-screen img")
         expect(page.locator("#tools .ui-console-screen img")).to_have_count(1)                   # only what was recorded
-        expect(console.locator(".ui-console-name")).to_have_text("GIF工房")
+        expect(console.locator(".ui-console-name")).to_have_text(re.compile(r"^(GIF工房|GIF studio)$"))   # 🌐 in the browser's language
         console.scroll_into_view_if_needed()
         page.wait_for_function("img => img.complete && img.naturalWidth === 240 && img.naturalHeight === 456", arg=picture.element_handle())
         assert page.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth") <= 0
@@ -2490,7 +2490,7 @@ def test_portfolio_language_and_tool_io_follow_shared_chrome(page, width, theme)
     settings.click()
     chrome.locator("[data-lang]").select_option("ja")
     expect(page.locator(".ui-door-card p")).to_contain_text("Pythonの標準ライブラリ")   # 🐦 who made the site, in the foot
-    expect(page.locator("#projects h2")).to_contain_text("プロジェクト")
+    expect(page.locator("#projects h2")).to_contain_text("リポジトリ")
 
     page.goto("/tools/#listen")
     expect(page.locator("#tools-chrome [data-lang]")).to_have_value("ja")
