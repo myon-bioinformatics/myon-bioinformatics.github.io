@@ -662,7 +662,7 @@ def document(root: Path | None = None, ui=None, samples=frozenset(), guide_demos
     labels = project_card_labels(data, projects)
     mode, layout = site_layout(root)
     palettes = ''.join(ui.theme_css(name, tokens) for name, tokens in ui.theme_palettes().items())
-    data = (f'<script type="application/json" id="projects-data">{_inline_json([{k: p[k] for k in ("name", "desc", "topics")} for p in projects])}</script>\n'
+    data = (f'<script type="application/json" id="projects-data">{_inline_json([dict({k: p[k] for k in ("name", "desc", "topics")}, label=labels.get(p["name"], p["name"])) for p in projects])}</script>\n'
             f'<script type="application/json" id="page-data">{_inline_json({"modes": MODES, "fallback": AI_FALLBACK, "defaultViewMode": mode})}</script>\n')
     script = ui.module_script('\n'.join((ui.js_source('collection.js'), SCRIPT)))
     views = views_html(profile, projects, labels=labels)
@@ -1539,7 +1539,7 @@ function getFilteredProjects() {
   if (currentTagFilter !== 'all') facets.topic = currentTagFilter;
   return pswbCollections.filterItems(PROJECTS, {
     query: currentSearchQuery,
-    text: project => [project.name, project.desc, ...(project.topics || [])],
+    text: project => [project.name, project.label, project.desc, ...(project.topics || [])],
     facets,
     facetValues: { topic: project => project.topics || [] },
   });
