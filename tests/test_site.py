@@ -943,7 +943,7 @@ def test_public_guide_demos_reuse_original_bytes_and_tabs(tmp_path):
     assert (output / rows[0]["file"]).read_bytes() == gif
     project = {"name": name, "pages": pages, "url": f"https://github.com/myon-bioinformatics/{name}", "topics": ["a", "b", "c"]}
     assert _front().project_consoles([project], rows) == [                                   # 🎮 its first original GIF is its console's screen
-        {"title": name, "href": pages, "text": "a · b", "src": f"./{rows[0]['file']}"}]
+        {"title": name, "href": pages, "src": f"./{rows[0]['file']}"}]
     assert "src" not in _front().project_consoles([project], [])[0]
     # A bad or escaped source is not published, even if one earlier asset was valid.
     spec["blocks"][0]["tabs"][0]["blocks"][0]["blocks"][1]["src"] = "./demos/../bad.gif"

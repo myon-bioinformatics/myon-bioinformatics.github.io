@@ -1722,18 +1722,23 @@ def test_console_filters_preserve_aliases_canonical_names_and_optional_informati
     expect(page.locator("#ai-highlights-list li")).to_have_count(3)
 
 
-def test_a_repository_console_says_its_topics_under_it_and_a_tool_console_opens_its_screen(page):
+def test_repository_console_is_compact_and_details_keep_canonical_names_and_a_tool_opens_its_screen(page):
     from scripts import front_page
     written = front_page.manuscript(ROOT)
     catalog = front_page.project_catalog(json.loads((ROOT / "api/repos.json").read_text(encoding="utf-8")), written["projects"])
     consoles = front_page.project_consoles(catalog, labels=front_page.project_card_labels(written, catalog))
     wanted = next(console for console in consoles if console["title"] == "NVD")
-    assert wanted["text"].startswith("nvd_nist_known_vulns · ")                    # the whole name stays under the short one
+    assert all("text" not in console for console in consoles)
     page.goto("/")
     item = page.locator("#projects-shelf li").filter(has=page.locator(".ui-console-name", has_text=re.compile(r"^NVD$")))
     expect(item).to_have_count(1)
-    expect(item.locator(".ui-console-text")).to_have_text(wanted["text"])
+    expect(page.locator("#projects-shelf .ui-console-text")).to_have_count(0)
     expect(item.locator("a.ui-console")).to_have_attribute("href", wanted["href"])
+    details = page.locator("#repository-details")
+    details.locator("summary").click()
+    links = details.locator("ul > li > a")
+    expect(links).to_have_count(len(catalog))
+    assert sorted(links.evaluate_all("links => links.map(a => [a.textContent, a.getAttribute('href')])")) == sorted([p["name"], p["url"]] for p in catalog)
     page.locator('#tools a.ui-console[href="./tools/#chat"]').click()
     page.wait_for_url(re.compile(r"/tools/#chat$"))
 
@@ -2740,7 +2745,9 @@ def test_each_notation_draws_the_profile_its_own_way(page, site):
     for mode in MODES:                                          # and every mode carries the same data
         select_mode(page, mode)
         expect(profile).to_contain_text("Bioinformatics")
-        expect(page.locator("#projects-shelf")).to_contain_text("nvd_nist_known_vulns")
+        expect(page.locator('#projects-shelf li[data-project="nvd_nist_known_vulns"] .ui-console-name')).to_have_text("NVD")
+        expect(page.locator("#projects-shelf .ui-console-text")).to_have_count(0)
+        expect(page.locator('#repository-details a[href="https://github.com/myon-bioinformatics/nvd_nist_known_vulns"]')).to_have_text("nvd_nist_known_vulns")
 
 
 def test_notation_colours_come_from_css_variables(page, site):
