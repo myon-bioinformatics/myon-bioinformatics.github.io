@@ -459,6 +459,15 @@
       "destination": "vendor/dragowing/vendor/sakanalytics/LICENSE",
       "blob_sha": "4ec4989b801bf1a3df6184d21f79e6e7ed5931f6",
       "sha256": "15f66204c4a6a1ce0c94f0ed4319ff9400f872e85fd32c95f21695c2f231af59"
+    },
+    {
+      "repository": "myon-bioinformatics/SciSeqInfSuites",
+      "ref": "main",
+      "commit": "87ab4551479ed50b09cf37846490482306f8562a",
+      "source": "ssislib/spatial_paths.py",
+      "destination": "vendor/dragowing/vendor/ssislib/spatial_paths.py",
+      "blob_sha": "b137e8f9e9e53e45082c941de7da12ae49c877e9",
+      "sha256": "153c2a6dd9d7cad4433c8c0c1436e77fe39b6633977e83f5bc0372511cff8b40"
     }
   ]
 }
