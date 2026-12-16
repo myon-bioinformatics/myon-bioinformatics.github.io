@@ -25,7 +25,7 @@ on it.
 
 The two published pages share one chrome (`add_site_chrome()`): the header (the board with the clock and the page's description,
 🏠 ⭐ ⚙️: PySaiyanWeBoo's chrome from the spec `tools_chrome()` makes), the side (☰ ⋯) and the foot (🚪 PySaiyanWeBoo's Door-to-Door,
-every tool as a pull-down, then 🐦 X and 📦 the page's own size: `tools_door()`, PySaiyanWeBoo's `door_html(foot=True)` and
+every tool as a pull-down, then 🐦 who made the site (a card) and 📦 the page's own size: `tools_door()`, PySaiyanWeBoo's `door_html(foot=True)` and
 `stamp_page_size()`).
 
 ## Reproduce

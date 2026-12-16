@@ -258,15 +258,15 @@ def tools_site(prefix: str = '../', tools: dict | None = None, *, home: bool = T
     """🧰 What this site says of itself to PySaiyanWeBoo's ``add_site_chrome`` (its ``site``), for a page ``prefix`` below the root:
     🏠 back to the cards (``home=False``: the front page itself), ``tools``, the emoji the page adds (``{'🔗': {'label': …, 'links': […]}}``),
     the cards' titles after what the page says of itself on the board, the cards' names in 🌐's languages (``tools_words``), 🚪 every
-    page one step from the front page (``front_doors``, with ``samples``, what was recorded for it) and, after the pull-down, 🐦 the X
-    account, and 📜 ``oss``, the side's 🚪 rows for the OSS the page's modules come from (``oss_doors``). ☰ is each page's own."""
+    page one step from the front page (``front_doors``, with ``samples``, what was recorded for it) and, after the pull-down, 🐦 who
+    made the site (``front_page.about``: a card with the 👋 and the links), and 📜 ``oss``, the side's 🚪 rows for the OSS the page's modules come from (``oss_doors``). ☰ is each page's own."""
     if doors is None:
         doors = front_doors(samples=frozenset(samples))
     return {'home': prefix + 'index.html#tools' if home else False, 'tools': tools or {},
             'items': [{'text': card['title']} for card in _front_module().PORTAL], 'words': tools_words(),
             'door': [{'emoji': '🏠', 'label': 'Tools', 'href': prefix + 'index.html#tools'},         # 🌐 the names are the chrome's words (data-words)
                      *({**door, 'href': prefix + door['href'][2:] if door['href'].startswith('./') else door['href']} for door in doors)],
-            'foot': [{'emoji': '🐦', 'label': f'X (Twitter) @{X_URL.rpartition("/")[2]}', 'href': X_URL}],
+            'foot': [_front_module().about()],
             'spell': {'scope': 'myon-portfolio', 'keys': spell_keys()}, **({'doors': list(oss)} if oss else {})}
 
 
@@ -280,9 +280,6 @@ def spell_keys() -> tuple[str, ...]:
     areas = [_world().example_data(spec) for spec in dict.fromkeys(spec for spec, _ in shell.SPACES.values())]
     return ('pswb-theme', 'pswb-labels', 'ui-chrome:tools-chrome', 'site:view-mode', 'site:view-mode-base', 'portfolio-map-pins/1',
             'portfolio-world:favorites/1', *(f'ui-world:{area["id"]}-map' for area in areas), *(f'ui-world-rpg:{area["id"]}-map' for area in areas if area.get('rpg')))
-
-
-X_URL = 'https://twitter.com/myonitbusiness'
 
 
 # Keyboard entry to the current document or tool, across both layouts of the shared chrome.
@@ -324,7 +321,7 @@ def add_site_chrome(page: str, path: str, tools: dict | None = None, *, title: s
                     samples: frozenset = frozenset(), doors: tuple[dict, ...] | None = None, oss: tuple[dict, ...] = ()) -> str:
     """🧰 The parts both pages of the site share (``index.html``, ``tools/index.html``: ``path``): PySaiyanWeBoo's ``add_site_chrome``,
     the one the repositories' guides carry, told what this site is (``tools_site``): 📟 the board (what the page says of itself, then
-    the cards), 🫧, 🔗 🏠 ⭐ ⚙️, ☰ 🚪 (📜 ``oss``) ⋯, and 🚪 every page one step from the front page, 🐦 X and 📦 at the foot. What a page asks of the header it declares itself
+    the cards), 🫧, 🏠 ⭐ ⚙️, ☰ 🚪 (📜 ``oss``) ⋯, and 🚪 every page one step from the front page, 🐦 who made it and 📦 at the foot. What a page asks of the header it declares itself
     (``chrome_rows_script``: the front page's 🧾), and ``views``, a screen's panels (name → document), bring theirs while they show.
     ⌨️ ``add_skip_link`` puts the keyboard's way past the header first."""
     import pysaiyanweboo as ui
@@ -342,7 +339,7 @@ def render_front(root: Path = ROOT, samples=frozenset(), *, snapshot: tuple[str,
     document, doors = _front_snapshot(root, samples) if snapshot is None else snapshot
     for part in _rich().help_parts(ui, (root / front.MANUSCRIPT).read_text(encoding='utf-8'), 'home')[1]:   # ❓ 💡 as 🧰 Tools' 🏠
         document = ui.add_part(document, part)
-    page = add_site_chrome(document, 'index.html', {**front.LINKS, **chat_tool()}, title='MYON', home=False, doors=doors,
+    page = add_site_chrome(document, 'index.html', chat_tool(), title='MYON', home=False, doors=doors,
                            oss=oss_doors('{documents}'))   # 📜 the rich Markdown's Shiki and Temml
     return {'index.html': ui.stamp_page_size(chat_script(ui, page, 'index.html')).encode('utf-8')}   # 💬 the same chat as the screen's, from the root
 
