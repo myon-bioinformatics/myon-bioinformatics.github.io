@@ -524,7 +524,7 @@ def test_rich_markdown_studio_preserves_the_manuscript_and_isolates_refused_toon
     workshop = rich.around_app(ui, ui.render_document(title="工房", trusted_html="<main></main>"),
                                str(manuscript), "slide-studio")
     assert output.strip() in workshop and ".rich-studio-image" in workshop
-    images = re.findall(r'<img class="rich-studio-image" alt="([^"]+)" src="data:image/svg\+xml;base64,([^"]+)">', output)
+    images = re.findall(r'<img decoding="async" class="rich-studio-image" alt="([^"]+)" src="data:image/svg\+xml;base64,([^"]+)">', output)
     assert [label for label, _ in images] == ["1 / 1 · 観測記録", "1 / 2 · 変更前", "2 / 2 · 変更後"]
     for label, encoded in images:
         svg = ElementTree.fromstring(base64.b64decode(encoded, validate=True))

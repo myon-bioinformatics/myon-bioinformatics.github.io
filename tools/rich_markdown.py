@@ -669,7 +669,7 @@ def _studio_html(scenes):
             if layer["kind"] == "image" and layer["cell"] == 1 and layer["levels"] == 256:
                 ui.studio_png_decode(base64.b64decode(layer["src"].split(",", 1)[1], validate=True))
         svg = base64.b64encode(ui.studio_render(scene).encode()).decode("ascii")
-        images.append(f'<img class="rich-studio-image" alt="{html.escape(alt)}" src="data:image/svg+xml;base64,{svg}">')
+        images.append(f'<img decoding="async" class="rich-studio-image" alt="{html.escape(alt)}" src="data:image/svg+xml;base64,{svg}">')
     return "".join(images)
 
 
