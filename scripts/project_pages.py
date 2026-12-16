@@ -1398,13 +1398,13 @@ def record_error_guide(folder: Path, commit: str, *, raw=_raw) -> dict:
     """
     with tempfile.TemporaryDirectory() as temp:
         checkout = Path(temp)
-        for path in ('cacherecycle.py', 'store.jsonl'):
+        for path in ('cccc.py', 'store.jsonl'):
             data = raw(f'{OWNER}/CaChereCyCle', commit, path)
             if not isinstance(data, bytes) or len(data) > (8 << 20):
                 raise ValueError(f'CCCC {path} is unavailable or oversized')
             (checkout / path).write_bytes(data)
         target = checkout / 'error-guide.json'
-        subprocess.run([sys.executable, '-S', str(checkout / 'cacherecycle.py'),
+        subprocess.run([sys.executable, '-S', str(checkout / 'cccc.py'),
                         '--store', str(checkout / 'store.jsonl'), 'get',
                         'Err-o-RoadRunner.error-guide', '--out', str(target)],
                        check=True, capture_output=True, timeout=90, env=_their_env())
