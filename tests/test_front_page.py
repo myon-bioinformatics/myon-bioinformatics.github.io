@@ -1747,11 +1747,19 @@ def test_only_active_repositories_are_displayed_and_curated_descriptions_survive
     assert expected["SciSeqInfSuites"] == "SSIS"
     assert expected["PySaiyanWeBoo"] == "PSWB"
     assert expected["FluidFullSpeedSimulation"] == "FFSS"
+    assert expected["DRAgoWing"] == "DRAW"
+    assert expected["MAKIMONO"] == "makimono"
+    assert expected["nvd_nist_known_vulns"] == "NVD"
     expect(page.locator("#projects-render-root .project-status")).to_have_count(0)
     names = {repo["name"] for repo in ACTIVE}
     sample = next(project for project in CURATED if project["name"] in names)
     card = page.locator(CARDS + f'[data-project={json.dumps(sample["name"])}]')
     expect(card).to_contain_text(sample["desc"])
+    for query in ("DRAW", "DRAgoWing", "makimono", "nvd_nist_known_vulns"):
+        name = {"DRAW": "DRAgoWing", "DRAgoWing": "DRAgoWing",
+                "makimono": "MAKIMONO", "nvd_nist_known_vulns": "nvd_nist_known_vulns"}[query]
+        page.locator("#project-search-input").fill(query)
+        expect(page.locator(CARDS + f'[data-project={json.dumps(name)}]')).to_have_count(1)
 
 
 def test_topic_and_search_combine_and_survive_mode_changes(page):
