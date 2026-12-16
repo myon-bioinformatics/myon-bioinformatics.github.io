@@ -468,6 +468,15 @@
       "destination": "vendor/dragowing/vendor/ssislib/spatial_paths.py",
       "blob_sha": "b137e8f9e9e53e45082c941de7da12ae49c877e9",
       "sha256": "153c2a6dd9d7cad4433c8c0c1436e77fe39b6633977e83f5bc0372511cff8b40"
+    },
+    {
+      "repository": "myon-bioinformatics/SciSeqInfSuites",
+      "ref": "main",
+      "commit": "141fb9ffb5bd547d8ed68579579e7af876ec1585",
+      "source": "ssislib/centroid.py",
+      "destination": "vendor/ssislib/centroid.py",
+      "blob_sha": "cad5c98c78bd4c835c8982decbeb2cac55e57a62",
+      "sha256": "652352286b0750c7d6e25a85b874b8d7af1e2db44e254cfd49b6ab2a939f76a5"
     }
   ]
 }
