@@ -77,7 +77,7 @@ def moving(shown: str) -> list[str]:
 def test_every_catalogue_document_is_still_as_the_build_draws_it(path):
     source = RICH.preset_documents()[path]                              # 🧲 the handbook as shown: its examples gathered
     assert not ANIMATED_SOURCE.search(source), path
-    assert moving(RICH.render_fragment(source, with_toc=True)) == [], path
+    assert moving(RICH.render_fragment(source, heading_ids=True)) == [], path
 
 
 @pytest.mark.parametrize("markup, found", [
@@ -150,7 +150,7 @@ gif-series:
       y[5]: 0,0.1,1,1,1
 ```
 """
-    shown = RICH.render_fragment(source, with_toc=True)
+    shown = RICH.render_fragment(source, heading_ids=True)
     assert moving(shown) == ["image/gif"]
     assert shown.count('src="data:image/gif;base64,R0lGOD') == 1
     assert shown.lower().count("image/gif") == 1

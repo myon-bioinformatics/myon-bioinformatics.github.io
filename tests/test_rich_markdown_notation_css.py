@@ -27,7 +27,7 @@ SPAN_CSS = md.span_stylesheet() + RICH.SPAN_THEME_CSS  # the provider's badge an
 
 
 def _drawn(source):
-    return RICH.render_fragment(source, with_toc=True)
+    return RICH.render_fragment(source, heading_ids=True)
 
 
 def _page(monkeypatch, tmp_path, source):

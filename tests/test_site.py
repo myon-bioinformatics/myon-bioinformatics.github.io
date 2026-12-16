@@ -150,7 +150,7 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
     assert any('dragowing-figure' in value for value in toon_drawn.values())
     assert any('ascii-artist-card-diagram' in value for value in toon_drawn.values())
     initial = {}
-    rich.render_fragment(source, drawn=initial, with_toc=True)
+    rich.render_fragment(source, drawn=initial, heading_ids=True)
     assert initial.items() <= drawn.items()
     for value in initial.values():
         # PSWB's outer view removes nested title tags, including this grid's
@@ -221,26 +221,22 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
 
 
 def _contents_of(article):
-    """The 📑 目次 of an article: its link targets and labels, and the ids the article carries."""
-    nav = re.search(r'<details class="rich-markdown-contents"><summary>📑 目次</summary><nav aria-label="目次">(.*?)</nav></details>', article, re.S)
-    return nav and re.findall(r'<a href="#([^"]*)">([^<]*)</a>', nav[1]), re.findall(r'\sid="([^"]*)"', article)
+    """☰ The headings of an article that carry an id (id, text without tags), and every id the article carries."""
+    heads = [(ident, re.sub(r'<[^>]+>', '', inner)) for _, ident, inner in re.findall(r'<h([1-6]) id="([^"]+)">(.*?)</h\1>', article, re.S)]
+    return heads, re.findall(r'\sid="([^"]*)"', article)
 
 
 def test_rich_markdown_published_contents_link_only_to_ids_inside_the_document():
     shell = (SITE / 'tools/index.html').read_text(encoding='utf-8')
     panel = re.search(r'<section id="better-than-word"[^>]*><template>(.*?)</template>', shell, re.S)[1]
     article = re.search(r'<article[^>]*id="rich-markdown-document"[^>]*>(.*)</article>', panel, re.S)[1]
-    assert article.startswith('<details class="rich-markdown-contents"><summary>📑 目次</summary>')       # static, closed, above the document
-    assert '<details class="rich-markdown-contents" open' not in article and article.index('<h1 ') > article.index('</details>')
+    assert 'rich-markdown-contents' not in article and article.startswith('<h1 ')                  # no 目次 in the document: ☰ lists its headings
     links, ids = _contents_of(article)
-    body = article[article.index('</details>'):]
-    headings = re.findall(r'<h([1-6]) id="([^"]+)">(.*?)</h\1>', body)
     import markdown as md
     rich = _front()._rich_markdown()
     source = (ROOT / rich.SOURCE).read_text(encoding="utf-8")
-    toc = md.table_of_contents(source, raw_html=True, reserved_ids=rich.RESERVED_IDS)
-    assert toc and md.markdown_to_html(toc, raw_html=True) in article
-    assert links and [ident for _, ident, _ in headings] == [ident for ident, _ in links]
+    toc = md.table_of_contents(source, raw_html=True, reserved_ids=rich.RESERVED_IDS)   # every heading the provider names has its id here
+    assert links and re.findall(r'\]\(#([^)]+)\)', toc) == [ident for ident, _ in links]
     assert all(ident and ident in ids for ident, _ in links) and 'id=""' not in article
     assert ('手順と状態を並べる', '手順と状態を並べる') in links and ('tex-で書く', 'TeX で書く') in links
     every = re.findall(r'\sid="([^"]*)"', shell)
@@ -262,13 +258,12 @@ def test_rich_markdown_contents_use_the_provider_across_raw_html():
     assert 'id=""' not in made and 'href="#"' not in made
     assert '<h1>!!!</h1>' in made and '<h2>😀</h2>' in made
     assert '<h1 id="見出し-2">見出し</h1>' in made and '<div id="見出し-1">raw</div>' in made
-    assert made.split('</nav></details>', 1)[1] == md.markdown_to_html(
-        text, raw_html=True, heading_ids=True, reserved_ids=rich.RESERVED_IDS)
-    # Raw HTML headings and raw block text do not enter the Markdown contents.
-    for odd in ('# a\n\n<h2>raw</h2>\n', '# a\n\n<h2 id="x">raw</h2>\n',
-                '# a\n\n<div>\n# inside\n</div>\n'):
-        assert _contents_of(rich.document_html(odd))[0] == [('a', 'a')], odd
-    # Entity text no longer disables the whole contents; its target must resolve.
+    assert made == md.markdown_to_html(text, raw_html=True, heading_ids=True, reserved_ids=rich.RESERVED_IDS)
+    # Raw HTML headings keep what they were given, and raw block text is no heading.
+    for odd, heads in (('# a\n\n<h2>raw</h2>\n', [('a', 'a')]), ('# a\n\n<h2 id="x">raw</h2>\n', [('a', 'a'), ('x', 'raw')]),
+                       ('# a\n\n<div>\n# inside\n</div>\n', [('a', 'a')])):
+        assert _contents_of(rich.document_html(odd))[0] == heads, odd
+    # Entity text keeps its heading's id.
     links, ids = _contents_of(rich.document_html('# a &amp; b\n'))
     assert len(links) == 1 and links[0][0] in ids
     for none in ('', 'no heading\n', '# !!!\n\n## 😀\n', '<div>\n# inside\n</div>\n'):
@@ -278,7 +273,7 @@ def test_rich_markdown_contents_use_the_provider_across_raw_html():
 
 
 def test_rich_markdown_typed_text_is_shown_with_its_contents_by_the_room(monkeypatch, tmp_path):
-    """✍️ What the Pyodide room draws for typed text (``preview``) carries the same 目次 as the build's drawing."""
+    """✍️ What the Pyodide room draws for typed text (``preview``) gives its headings ids as the build's drawing does, with no 目次."""
     rich = _front()._rich_markdown()
     room = json.loads((SITE / 'tools/rich-markdown/python.json').read_text(encoding='utf-8'))
     (tmp_path / 'rich_markdown_drawn.json').write_text(room['rich_markdown_drawn.json'], encoding='utf-8')
@@ -290,8 +285,8 @@ def test_rich_markdown_typed_text_is_shown_with_its_contents_by_the_room(monkeyp
         made = rich.preview(typed)
         links, ids = _contents_of(made)
         assert links == [('試す', '試す'), ('二つ目', '二つ目')] and all(ident in ids for ident, _ in links)
-        assert made.index('</details>') < made.index('<h1 id="試す">') and '<h1>!!!</h1>' in made and '<math' in made
-        assert 'rich-markdown-contents' not in rich.preview('本文だけ\n')
+        assert made.startswith('<h1 id="試す">') and '<h1>!!!</h1>' in made and '<math' in made
+        assert 'rich-markdown-contents' not in made + rich.preview('本文だけ\n')
     finally:
         rich._drawn.cache_clear()
 
@@ -325,7 +320,7 @@ def test_rich_markdown_notation_options_are_one_set_passed_to_every_place_that_r
     assert all(value is True for value in rich.NOTATION_OPTIONS.values())
     assert 'caption_labels' not in rich.NOTATION_OPTIONS  # the provider's own 表／図 labels are the site's Japanese
     drawn = {
-        'build page': rich.render_fragment(NOTATION_SAMPLE, build_time={}, with_toc=True, blocks=False),
+        'build page': rich.render_fragment(NOTATION_SAMPLE, build_time={}, heading_ids=True, blocks=False),
         'build plain': rich.render_fragment(NOTATION_SAMPLE, build_time={}, blocks=False),
         'room': rich.preview(NOTATION_SAMPLE),
         'room paged': rich.preview(NOTATION_SAMPLE, paged=True),
@@ -354,7 +349,7 @@ def test_rich_markdown_notation_output_is_static_and_escaped(monkeypatch):
         assert '<div onclick' not in shown and '&lt;div onclick=alert(4)&gt;' in shown, place
     # The site's own documents keep their definition lists with the notations on, in the build and in the room.
     definitions = '用語\n: 説明\n'
-    for shown in (rich.render_fragment(definitions, build_time={}, blocks=False), rich.render_fragment(definitions, build_time={}, with_toc=True, blocks=False), rich.preview(definitions)):
+    for shown in (rich.render_fragment(definitions, build_time={}, blocks=False), rich.render_fragment(definitions, build_time={}, heading_ids=True, blocks=False), rich.preview(definitions)):
         assert '<dl>' in shown and '<dt>用語</dt>' in shown
     everything = rich.preview(NOTATION_SAMPLE) + rich.notation_css(rich.preview(NOTATION_SAMPLE), md)
     assert not re.search(r'@keyframes|animation|transition|<script|image/gif', everything)
@@ -427,23 +422,22 @@ def test_rich_markdown_blueprobe_static_and_editor_id_observations(monkeypatch):
     monkeypatch.setattr(rich, '_drawn', lambda: {})
     typed = ('# Foo\n\n<div id="foo-1" markdown="1">\n\n## Foo\n\n</div>\n\n'
              '<p id="foo">raw</p>\n\n## Foo\n\n# rich markdown document\n\n# rich markdown live\n')
-    static = rich.render_fragment(typed, build_time={}, with_toc=True)
+    static = rich.render_fragment(typed, build_time={}, heading_ids=True)
     edited = rich.preview(typed)
     assert static == edited
     shell = (SITE / 'tools/index.html').read_text(encoding='utf-8')
     panel = re.search(r'<section id="better-than-word"[^>]*><template>(.*?)</template>', shell, re.S)[1]
     published = re.search(r'<article[^>]*id="rich-markdown-document"[^>]*>(.*)</article>', panel, re.S)[1]
     expected = ['foo-2', 'foo-3', 'foo-4', 'rich-markdown-document-1', 'rich-markdown-live-1']
-    # The independent published-source TOC contract above covers completeness.
-    # For each fragment BlueProbe must see every heading once, in source order.
+    # The published-source contract above covers completeness.
+    # For each fragment BlueProbe must see every heading id once, in source order.
     for fragment, exact in ((published, None), (static, expected), (edited, expected)):
         report = blueprobe.references.observe(fragment)
         assert report['complete'] and not report['counts'].get('duplicate_id', 0), report
         assert not report['counts'].get('invalid_id', 0), report
         dom = blueprobe.HtmlTree(fragment)
-        targets = [node.attributes['href'][1:] for node in dom.css('.rich-markdown-contents a')]
-        headings = [node.attributes['id'] for node in dom.css('[id]') if node.tag in {'h1', 'h2', 'h3', 'h4', 'h5', 'h6'}]
-        assert targets and len(set(targets)) == len(targets) and targets == headings
+        targets = [node.attributes['id'] for node in dom.css('[id]') if node.tag in {'h1', 'h2', 'h3', 'h4', 'h5', 'h6'}]
+        assert targets and len(set(targets)) == len(targets) and not dom.css('.rich-markdown-contents')
         if exact is not None:
             assert targets == exact
     # Negative control: a duplicate is detected by BlueProbe, not hidden.
@@ -491,9 +485,9 @@ def test_rich_markdown_toon_uses_pinned_codec_and_live_providers(monkeypatch):
         edited = md.code_block(codec.dumps(document).replace('TOON', '編集'), 'toon')
         if name == 'scene':  # the live model runs in the browser, the static drawing is already an image
             assert 'data-rich-studio=' in rich.preview(edited)
-            assert marker in rich.render_fragment(edited, build_time={}, with_toc=True, blocks=False)
+            assert marker in rich.render_fragment(edited, build_time={}, heading_ids=True, blocks=False)
         else:
-            assert rich.render_fragment(edited, build_time={}, with_toc=True, blocks=False) == rich.preview(edited)
+            assert rich.render_fragment(edited, build_time={}, heading_ids=True, blocks=False) == rich.preview(edited)
         # A Shiki language of the same name must not steal a rich fence.
         assert rich.preview(edited, languages=("toon",)) == rich.preview(edited)
     for body in ('math:\n  frac[3]: x,2', 'arbitrary: x', 'math:\n  unknown: x',
@@ -616,7 +610,7 @@ def test_rich_markdown_presets_match_the_build_in_the_isolated_room(tmp_path):
     assert list(config['presets']) == [path for path, _ in rich.preset_entries()]
     expected = []
     for path, source in config['presets'].items():
-        shown = rich.render_fragment(source, with_toc=True)
+        shown = rich.render_fragment(source, heading_ids=True)
         assert 'class="ui-params"' not in shown, path                          # 🧮 conditions are Markdown tables, not sliders
         for language in ('pswb-blocks', 'ascii-figure', 'dragowing-figure', 'mathml'):
             assert f'language-{language}' not in shown, (path, language)
@@ -628,7 +622,7 @@ def test_rich_markdown_presets_match_the_build_in_the_isolated_room(tmp_path):
     # not a cached preset or a copied validation implementation.
     matrix = {'matrix': {'x': ['A', 'B'], 'y': ['甲', '乙'], 'z': [[1, None], [-2, 0]]}}
     typed = '\x60\x60\x60toon\n' + rich._toon_codec().dumps(matrix) + '\n\x60\x60\x60'
-    expected.append(('live matrix', typed, rich.render_fragment(typed, with_toc=True)))
+    expected.append(('live matrix', typed, rich.render_fragment(typed, heading_ids=True)))
     plain = rich.render_terminal(typed, color=False)
     assert all(value in plain for value in ('甲 │ A  │ 1', '甲 │ B  │ 欠測', '乙 │ A  │ -2', '乙 │ B  │ 0'))
     import pysaiyanweboo as ui

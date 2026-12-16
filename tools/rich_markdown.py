@@ -101,9 +101,6 @@ CSS = """
 #rich-markdown-panel summary{cursor:pointer;padding:12px 0}
 #rich-markdown-document pre{overflow:auto;max-width:100%;padding:16px}
 #rich-markdown-status{min-height:1.5em}
-#rich-markdown-document .rich-markdown-contents{margin:0 0 16px}
-#rich-markdown-document .rich-markdown-contents ul{margin:0;padding-left:1.25rem}
-#rich-markdown-document .rich-markdown-contents a{display:inline-block;padding:10px 0}
 #rich-markdown-document>.markdown-page{min-width:0;padding:1rem;border:1px solid var(--ui-border);margin-bottom:1rem}
 #rich-markdown-document>.markdown-page::before{content:attr(aria-label);display:block;font-size:.85rem;font-weight:600}
 """
@@ -185,7 +182,7 @@ import { pythonRoom } from './vendor/pswb/js/async-task.js';
 const at = name => document.getElementById('rich-markdown-' + name), cfg = JSON.parse(at('config').textContent);
 const box = at('source'), article = at('document'), frame = at('live'), say = text => { at('status').textContent = text; };
 const failure = error => '⚠️ ' + String(error?.message ?? error).trim().split('\n').pop();
-// 📑 A link to a heading of the document scrolls to it where it stands (no smooth scrolling); the page's own address stays.
+// 🔗 A link to a heading of the document scrolls to it where it stands (no smooth scrolling); the page's own address stays.
 const jump = target => target?.scrollIntoView({behavior: 'instant', block: 'start'});
 article.addEventListener('click', event => { const link = event.target.closest?.('a[href^="#"]'); if (!link) return;
   event.preventDefault(); const id = link.getAttribute('href').slice(1);
@@ -547,17 +544,11 @@ RESERVED_IDS = EXCHANGE_IDS | frozenset({
 
 
 def document_html(text, fence_renderers=None):
-    """Render a rich document and its collapsible contents through Markdown."""
+    """Render a rich document through Markdown, each heading with an id no view id takes (☰ lists them)."""
     import markdown as md
 
-    options = {"raw_html": True, "reserved_ids": RESERVED_IDS}
-    shown = md.markdown_to_html(text, heading_ids=True, fence_renderers=fence_renderers, definition_lists=True,
-                                **NOTATION_OPTIONS, **options)
-    toc = md.table_of_contents(text, **options)
-    if not toc:
-        return shown
-    return ('<details class="rich-markdown-contents"><summary>📑 目次</summary><nav aria-label="目次">'
-            + md.markdown_to_html(toc, raw_html=True) + "</nav></details>" + shown)
+    return md.markdown_to_html(text, raw_html=True, reserved_ids=RESERVED_IDS, heading_ids=True,
+                               fence_renderers=fence_renderers, definition_lists=True, **NOTATION_OPTIONS)
 
 
 def _toon_codec():
@@ -977,7 +968,7 @@ def summoned():
 
 
 def render_fragment(source: str, *, build_time: dict | None = None, raw_html: bool = False,
-                    drawn: dict | None = None, with_toc: bool = False, blocks: bool = True, ffss_tabs=None) -> str:
+                    drawn: dict | None = None, heading_ids: bool = False, blocks: bool = True, ffss_tabs=None) -> str:
     """Render Markdown with the existing fence owners, optionally recording output for the live editor."""
     import ascii_artist as aa
     import markdown as md
@@ -1007,7 +998,7 @@ def render_fragment(source: str, *, build_time: dict | None = None, raw_html: bo
             return draw
 
         renderers = {language: record(language, render) for language, render in renderers.items()}
-    if with_toc:
+    if heading_ids:
         return document_html(source, renderers)
     return md.markdown_to_html(source, raw_html=raw_html, fence_renderers=renderers, definition_lists=True, **NOTATION_OPTIONS)
 
@@ -1055,7 +1046,7 @@ def panel(ui):
     drawn = {}
     # Cache every shipped document through RenderMarket, including static page
     # blocks. The editor reuses these bytes without loading the full PSWB host.
-    fragments = {path: render_fragment(text, build_time=build_time, drawn=drawn, with_toc=True)
+    fragments = {path: render_fragment(text, build_time=build_time, drawn=drawn, heading_ids=True)
                  for path, text in presets_map.items()}
     fragment = fragments[SOURCE]
     providers = md.markdown_to_html(
