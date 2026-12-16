@@ -10,7 +10,7 @@ app: better-than-word
 
 | 操作 | 場所 | できること |
 | --- | --- | --- |
-| 🔍 | 原稿の上 | 仕上がりの代わりに中間データ（ブロック・HTML・見出しとリンク・Base64）を見る |
+| 🔍 | 原稿の上 | 仕上がり・改ページプレビュー・中間データ（ブロック・HTML・見出しとリンク・Base64）を切り替える |
 | 📂 | サイド | 📗 手引きと 📚 解説ノートを開く。Markdown・Word・HTML・CSV・JSON・TXT・データ・コード・Base64 を読み込む |
 | 💾 | サイド | 📂 と同じ並びで保存し、PowerPoint・Excel にも書き出す |
 | 📋 | サイド | 原稿や中間データをコピー |
@@ -46,11 +46,43 @@ frames:
       note: 保存したファイルを開き、区切りの後が次のページに移ったことを確かめます。
 ```
 
+### 画像とスライドを原稿に入れる
+
+次の原稿を貼り、🔍 で「改ページプレビュー」を選ぶと、1ページ目に画像、2ページ目にスライドが2枚並びます。仕上がりで水平線になる `---` が、保存するHTMLと同じ位置でページを区切ります。コード内の `---` は区切りません。
+
+````markdown
+```toon
+scene:
+  width: 320
+  height: 180
+  layers[1]{id,kind,x,y,w,h,text,fontSize,fill}:
+    title,text,24,60,272,60,観測記録,28,"#194566"
+```
+
+---
+
+```toon
+slides[2]:
+  - width: 320
+    height: 180
+    layers[1]{id,kind,x,y,w,h,text,fontSize,fill}:
+      a,text,24,60,272,60,変更前,28,"#194566"
+  - width: 320
+    height: 180
+    layers[1]{id,kind,x,y,w,h,text,fontSize,fill}:
+      b,text,24,60,272,60,変更後,28,"#157047"
+```
+````
+
+画像・スライド工房と同じレイヤーを使います。背景は既定で白です。PNGを入れる場合は `kind` を `image` にし、文字用の3列を `src` に替え、`"data:image/png;base64,…"` を指定します。外部画像は読み込みません。
+
+`slides[n]` は同じ寸法で1〜20枚、TOONは1ブロック65,536バイトまでです。警告の下に残ったブロックを原稿側で直すと、再び描かれます。編集用にはMarkdown、表示用には改ページHTMLを保存してください。
+
 ## 💡 ヒント
 
 ```toon
 hints[3]{target,title,text}:
   "#rich-markdown-source",原稿,ここに Markdown＋TOON を打つと、そのたびに右へ描き直します。
-  "#rich-markdown-layer",🔍 中間データ,仕上がりの代わりに、ブロック・HTML・見出しとリンク・Base64 を見られます。
+  "#rich-markdown-layer",🔍 プレビュー・中間データ,改ページプレビューでHTMLの区切りを確認できます。ブロック・HTML・見出しとリンク・Base64 も見られます。
   "#rich-markdown-preview",仕上がり,描けた形です。💾 で Markdown・Word・HTML などに保存できます。
 ```

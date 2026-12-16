@@ -490,6 +490,34 @@ def test_rich_markdown_toon_uses_pinned_codec_and_live_providers(monkeypatch):
         assert 'language-toon' in rich.preview(md.code_block(body, 'toon'))
 
 
+def test_rich_markdown_studio_preserves_the_manuscript_and_isolates_refused_toon(monkeypatch):
+    import base64
+    rich = _front()._rich_markdown()
+    monkeypatch.syspath_prepend(str(ROOT / "vendor/dragowing"))
+    monkeypatch.setattr(rich, "_drawn", lambda: {})
+    manual = (ROOT / "docs/tool-better-than-word.md").read_text(encoding="utf-8")
+    source = manual.split("````markdown\n")[1].split("\n````")[0]
+    for paged in (False, True):
+        shown = rich.preview(source, paged=paged)
+        drawings = [json.loads(html.unescape(data)) for data in re.findall(r'data-rich-studio="([^"]+)"', shown)]
+        assert [[scene["layers"][0]["text"] for scene in group] for group in drawings] == [["観測記録"], ["変更前", "変更後"]]
+        assert shown.count('class="markdown-page"') == (2 if paged else 0)
+    for output in (rich.render_fragment(source, build_time={}), rich.render_terminal(source, color=False)):
+        assert "data-rich-studio" not in output and "観測記録" in output and "変更後" in output
+    for bad in ('slides: "<script>bad</script>"', 'scene: true', 'slides[2]:\n  - width: 1',
+                'scene:\n  width: 320\n    height: 180',
+                'unknown: "<script>bad</script>"', 'scene:\n  title: ' + '大' * 22000):
+        edited = source + "\n\n```toon\n" + bad + "\n```\n\n```toon\nmath:\n  frac[2]: x,2\n```\n"
+        shown = rich.preview(edited, paged=True)
+        assert shown.count("rich-fence-error") == 1 and "<script>" not in shown
+        if "height" in bad:
+            assert "ブロック内の3行目" in shown
+        if "title" in bad:
+            assert "65,536" in shown
+        assert shown.count("data-rich-studio") == 2 and "<mfrac>" in shown
+        assert base64.b64decode(rich.saved("markdown", edited, "")["base64"]).decode() == edited
+
+
 def test_rich_markdown_catalogue_rejects_an_invalid_document_reference(monkeypatch, tmp_path):
     rich = _front()._rich_markdown()
     real_entries = rich.preset_entries()
