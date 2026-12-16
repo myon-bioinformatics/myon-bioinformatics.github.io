@@ -1977,7 +1977,7 @@ def test_front_page_notations_carry_the_same_profile():
 def test_the_front_page_is_three_pages_of_consoles_with_no_ai_highlights_or_project_search():
     """🎮 The front page is three pages of one manuscript (docs/intro.md, ``---``): the profile, 🚀 a row of a console per active
     repository and 🧰 a row of a console per tool place. 🤖 the AI highlights, the project search and topics, the GIF demo tabs and
-    🗓️ the weekly note are gone from it; its script only switches the profile's notation."""
+    🗓️ the weekly note (now the parent repository's) are gone from it; its script only switches the profile's notation."""
     front = _front()
     text = (ROOT / 'docs/intro.md').read_text(encoding='utf-8')
     pages = [part for part in re.split(r'^---$', text, flags=re.M)]
@@ -3869,19 +3869,15 @@ def test_the_side_door_lists_the_oss_behind_the_modules_the_site_delivers(tmp_pa
         PAGES.oss_doors.cache_clear()
 
 
-def test_a_document_table_draws_its_number_columns_as_bars():
-    """📊 table_bars: a column of numbers gets a bar per row against the column's largest; the .md itself is an ordinary table, and
-    the weekly note's counts add up to what its text says."""
-    import markdown as md_market
+def test_a_document_table_draws_its_number_columns_as_bars(tmp_path):
+    """📊 table_bars: a column of numbers gets a bar per row against the column's largest; the .md itself is an ordinary table."""
     front = _front()
-    source = (ROOT / 'docs/weekly-view.md').read_text(encoding='utf-8')
-    counts = [int(row['PR']) for row in md_market.markdown_table_to_records(source)]           # the first table: a day a row
-    assert len(counts) == 7 and sum(counts) == int(re.search(r'マージした PR は (\d+) 本', source)[1]) and 'class=' not in source
-    weekly = front.documents_html(ROOT, [{'id': 'weekly', 'title': 't', 'source': 'docs/weekly-view.md'}])
+    (tmp_path / 'docs').mkdir()
+    (tmp_path / 'docs/days.md').write_text('# t\n\n| 日付 | PR |\n|---|---:|\n| 12-07 | 4 |\n| 12-08 | 8 |\n| 12-09 | 2 |\n', encoding='utf-8')
+    drawn_doc = front.documents_html(tmp_path, [{'id': 'days', 'title': 't', 'source': 'docs/days.md'}])
     levels = [int(level) for level in re.findall(r'<td class="document-number" style="text-align:right">\d+<span class="skill-bar-track" aria-hidden="true">'
-                                                 r'<span class="skill-bar-fill" style="--level:(\d+)%"></span></span></td>', weekly)]
-    assert levels[:7] == [round(count / max(counts) * 100) for count in counts] and levels.count(100) == weekly.count('<table>') == 2
-    assert weekly.count('document-number') == len(levels) and re.search(r'<td>\d\d-\d\d（', weekly)  # the dates and labels keep their cells
+                                                 r'<span class="skill-bar-fill" style="--level:(\d+)%"></span></span></td>', drawn_doc)]
+    assert levels == [50, 100, 25] and drawn_doc.count('document-number') == 3 and '<td>12-07</td>' in drawn_doc   # the dates keep their cells
     body = '<table><tbody>\n<tr><td>a</td><td>1,200</td><td>x</td></tr>\n<tr><td>b</td><td>300</td><td>2</td></tr>\n</tbody></table>'
     drawn = front.table_bars(body)
     assert re.findall(r'--level:(\d+)%', drawn) == ['100', '25'] and '<td>x</td>' in drawn and '<td>2</td>' in drawn   # every cell a number, or none
@@ -3923,7 +3919,7 @@ def test_the_front_page_sheet_names_only_what_the_page_can_draw():
     assert unused == [], unused
 
 
-def test_weekly_markdown_fragment_rejects_invalid_paths():
+def test_markdown_fragment_rejects_invalid_paths():
     front = _front()
     with pytest.raises(ValueError):
         front.markdown_fragment(ROOT, '../README.md')

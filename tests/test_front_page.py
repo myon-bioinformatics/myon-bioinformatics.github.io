@@ -2630,7 +2630,7 @@ def test_an_invalid_configured_mode_falls_back_to_modern(page, site):
 def test_modern_keeps_the_web_notation_with_a_terminal_look(page, site):
     open_front(page, site)
     expect(page.locator('#profile-render-root[data-renderer="web"] .ui-tabs')).to_be_visible()
-    expect(page.locator("#profile .skill-bar-fill")).to_have_count(sum(len(group["items"]) for group in PROFILE["skills"]))   # 🗓️ the weekly note has bars too
+    expect(page.locator("#profile .skill-bar-fill")).to_have_count(sum(len(group["items"]) for group in PROFILE["skills"]))
     page.click('label[for="ui-tabs-profile-1"]')                    # 🗂️ Skills: the radio shows the panel, the CSS grows each bar to its level
     expect(page.locator(".skill-bar-fill").first).to_be_visible()
     first = PROFILE["skills"][0]["items"][0]["level"]

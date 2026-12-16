@@ -46,7 +46,7 @@ def _append_file(env_name: str, text: str) -> None:
 
 
 def _cmd_commit_repos_api(_args: argparse.Namespace) -> int:
-    files = ["api/repos.json", ".nojekyll", "docs/weekly-view.md"]
+    files = ["api/repos.json", ".nojekyll"]
     status_res = _run(["git", "status", "--porcelain", "--", *files], cwd=ROOT, capture=True)
     if not status_res.stdout.strip():
         return 0
