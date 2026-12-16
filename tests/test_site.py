@@ -911,7 +911,7 @@ def test_every_active_repository_with_pages_is_one_tap_away():
     assert not any(f"github.io/{name}/" in page for name in archived)                          # archived repositories leave the portal
 
 
-def test_public_guide_demos_reuse_original_bytes_and_tabs(tmp_path):
+def test_public_guide_demos_reuse_original_bytes_and_scroll_region(tmp_path):
     import hashlib
     import pysaiyanweboo as ui
     source = tmp_path / "source"
@@ -942,7 +942,8 @@ def test_public_guide_demos_reuse_original_bytes_and_tabs(tmp_path):
     assert fetched[1].endswith("/docs/evidence/first.gif")
     assert (output / rows[0]["file"]).read_bytes() == gif
     markup = _front().guide_demo_gallery(ui, [{"name": name, "pages": pages}], rows)
-    assert 'id="guide-demos"' in markup and markup.count('class="ui-tab-input"') == 2
+    assert 'id="guide-demos"' in markup and 'data-ui-scroll="row"' in markup
+    assert markup.count('class="card guide-demo-card"') == 2 and 'ui-tab-input' not in markup
     assert "First &lt;demo&gt;" in markup and markup.count(f'href="{pages}"') == 2
     assert _front().guide_demo_gallery(ui, [], rows) == ''
     # A bad or escaped source is not published, even if one earlier asset was valid.
