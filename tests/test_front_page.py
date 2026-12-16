@@ -720,7 +720,10 @@ def test_every_tool_page_says_its_own_help_from_the_same_side(page, site, tool):
 
 @pytest.mark.parametrize("width", (320, 1280))
 def test_rich_markdown_contents_bring_each_heading_of_the_build_into_view(page, width):
-    """📑 The static 目次 above the build's document: each entry scrolls its heading into view without leaving the view."""
+    """📑 The static 目次 above the build's document: each entry scrolls its heading into view without leaving the view.
+
+    PySaiyanWeBoo's ☰ may stamp figure-internal h2–h4 that had no id as ``<view>-part-N`` (``data-part``); those are
+    spot anchors, not manuscript headings, so the 目次 is compared only to headings the build already id'd."""
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
     page.set_viewport_size({"width": width, "height": 600})
@@ -736,7 +739,7 @@ def test_rich_markdown_contents_bring_each_heading_of_the_build_into_view(page, 
     targets = [href[1:] for href in hrefs]
     assert len(set(targets)) == len(targets)
     headings = page.locator("#rich-markdown-document :is(h1, h2, h3, h4, h5, h6)[id]").evaluate_all(
-        "headings => headings.map(heading => heading.id)")
+        "headings => headings.filter(h => h.dataset.part === undefined).map(heading => heading.id)")
     assert headings == targets
     assert page.evaluate("""targets => targets.every(id =>
       [...document.querySelectorAll('[id]')].filter(node => node.id === id).length === 1)""", targets)
