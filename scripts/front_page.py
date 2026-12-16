@@ -180,10 +180,10 @@ def portal_card_html(card, samples=frozenset()) -> str:
 
 
 def portal_cards(samples=frozenset()) -> str:
-    """The complete Tools grid; each recorded sample links to its tool."""
-    from pswlib import html as h
-    body = '\n' + ''.join(portal_card_html(card, samples) for card in PORTAL) + '      '
-    return '      ' + h.tag('div', h.trusted_html(body), attrs={'class': 'portal-grid'}) + '\n'
+    """The Tools cartridge shelf; each recorded sample links to its existing tool."""
+    import pysaiyanweboo as ui
+    body = ''.join(portal_card_html(card, samples) for card in PORTAL)
+    return '      ' + ui.scroll_html(body, label='Tools', id='tools-cartridges') + '\n'
 
 # ── data ────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -397,7 +397,9 @@ def projects_html(projects: list[dict], notation: str, *, labels=None) -> str:
           f'<button type="button" class="ui-button project-copy" data-copy="{_a(p["url"])}" data-chrome-copy="{_a(p["name"])}" '
           f'aria-label="Copy repository URL for {_a(p["name"])}">Copy URL</button></div>'
     ), 'article', 'ui-card') for p in projects)
-    return '<div class="empty-projects-msg" data-empty>No projects match your filter.</div>' + cards
+    import pysaiyanweboo as ui
+    return ('<div class="empty-projects-msg" data-empty>No projects match your filter.</div>'
+            + ui.scroll_html(cards, label='Projects', id='projects-cartridges'))
 
 
 def highlights_html(notation: str) -> str:
@@ -432,7 +434,7 @@ def views_html(profile: dict, projects: list[dict], *, labels=None) -> dict[str,
     by section: each section's stand right after the place they are mounted in, so the page reads in its own order (🚪 reads
     what it links to under each heading: PySaiyanWeBoo's ``page_doors``)."""
     from pswlib import html as h
-    section_class = {'projects': {'web': 'ui-grid'}, 'highlights': {'web': 'grid'}}
+    section_class = {'highlights': {'web': 'grid'}}
     out = {}
     for notation in dict.fromkeys(MODES.values()):
         for section, body in (('profile', profile_html(profile, notation)), ('projects', projects_html(projects, notation, labels=labels)),
@@ -750,39 +752,22 @@ def profile_section_html(view, entry) -> str:
 
 
 def guide_demo_gallery(ui, projects, demos) -> str:
-    """The existing PSWB tabs render one selected original demo in the Projects section.
-    The catalogue still owns the GitHub and Pages destinations. No extra page or route.
-    """
+    """The same native scroll region for original GIFs, without nested tab batches."""
     by_name = {p['name']: p for p in projects if p.get('pages')}
-    groups = {}
+    cards = []
     for row in demos:
-        if row['repository'] in by_name:
-            groups.setdefault(row['repository'], []).append(row)
-    if not groups:
+        name = row['repository']
+        if name not in by_name:
+            continue
+        label_lang = ' lang="ja"' if re.search(r'[\u3040-\u30ff\u4e00-\u9fff]', row['label']) else ''
+        cards.append(
+            f'<article class="card guide-demo-card"><a class="guide-demo-image" href="{_a(by_name[name]["pages"])}">'
+            f'<img decoding="async" loading="lazy" src="./{_a(row["file"])}" alt="{_a(row["label"])}"{label_lang}></a>'
+            f'<p{label_lang}>{_e(row["label"])}</p><p class="ui-muted">{_e(name)} · {_e(row["revision"][:7])}</p></article>')
+    if not cards:
         return ''
-
-    def tabs(items, key):
-        if len(items) <= 1:
-            return items[0][1] if items else ''
-        if len(items) <= 8:
-            return ui.tabs_html(items, id=key)
-        batches = [(f'{start + 1}–{min(start + 8, len(items))}', tabs(items[start:start + 8], f'{key}-{start // 8}'))
-                   for start in range(0, len(items), 8)]
-        return ui.tabs_html(batches, id=key)
-
-    repos = []
-    for index, (name, rows) in enumerate(groups.items()):
-        items = []
-        for i, row in enumerate(rows, 1):
-            label_lang = ' lang="ja"' if re.search(r'[\u3040-\u30ff\u4e00-\u9fff]', row['label']) else ''
-            image = (f'<a class="guide-demo-image" href="{_a(by_name[name]["pages"])}">'
-                     f'<img decoding="async" loading="lazy" src="./{_a(row["file"])}" alt="{_a(row["label"])}"{label_lang}></a>'
-                     f'<p{label_lang}>{_e(row["label"])}</p><p class="ui-muted">{_e(name)} · {_e(row["revision"][:7])}</p>')
-            items.append((str(i), image))
-        repos.append((name, tabs(items, f'guide-demo-{index}')))
     return ('<section id="guide-demos" aria-labelledby="guide-demos-title"><h3 id="guide-demos-title">🎞 GIF デモ</h3>'
-            + tabs(repos, 'guide-demo-repos') + '</section>')
-
+            + ui.scroll_html(''.join(cards), label='GIF demo', id='guide-demo-cartridges') + '</section>')
 
 def projects_section_html(view, topics, entry, guide_demos='') -> str:
     return f'''    <section id="projects" class="container">
@@ -1339,10 +1324,33 @@ body[data-view-mode="modern"] #projects .section-sub { color: var(--terminal-mut
 .project-status { margin-bottom: .5rem; font-size: .8rem; }
 
 /* ── 🧰 Tools portal ──────────────────────────────────────────────── */
-.portal-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(224px, 1fr));
+/* The PSWB scroll_html region is picked up by the shared side menu's scroll shortcut.
+   Native scrolling, scrollbar, focus and CSS snap handle movement; no second controller. */
+:is(#projects-cartridges, #tools-cartridges, #guide-demo-cartridges) {
+  display: flex;
+  align-items: stretch;
+  flex-wrap: nowrap;
   gap: 16px;
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
+  padding: 8px 0;
+}
+:is(#projects-cartridges, #tools-cartridges, #guide-demo-cartridges):empty { display: none; }
+:is(#projects-cartridges, #tools-cartridges, #guide-demo-cartridges) > article {
+  flex: 0 0 clamp(10rem, 42vw, 16rem);
+  box-sizing: border-box;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  scroll-snap-align: start;
+}
+:is(#projects-cartridges, #tools-cartridges) .project-sample img,
+#guide-demo-cartridges .guide-demo-image img {
+  width: 100%;
+  height: clamp(6rem, 20vw, 10rem);
+  object-fit: contain;
 }
 .portal-card {
   display: flex;
