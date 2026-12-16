@@ -329,7 +329,26 @@ def profile_html(profile: dict, notation: str) -> str:
     return ui.tabs_html((('About', f'<p class="about-text">{_e(profile["about"])}</p>'), ('Skills', skills), ('Career', career)), id='profile')
 
 
-def projects_html(projects: list[dict], notation: str) -> str:
+def project_card_labels(written: dict, projects: list[dict]) -> dict[str, str]:
+    """Presentation-only names from TOON; never rewrite the public catalogue."""
+    rows = written.get('project_labels', [])
+    if not isinstance(rows, list):
+        raise ValueError('project_labels must be a table of name and label')
+    labels = {}
+    for row in rows:
+        if (not isinstance(row, dict) or set(row) != {'name', 'label'}
+                or not all(isinstance(row[k], str) and row[k].strip() == row[k] and row[k]
+                           for k in ('name', 'label'))
+                or row['name'] in labels):
+            raise ValueError('invalid or duplicate project card label')
+        labels[row['name']] = row['label']
+    shown = [labels.get(project['name'], project['name']) for project in projects]
+    if len(set(shown)) != len(shown):
+        raise ValueError('duplicate visible project card label')
+    return labels
+
+
+def projects_html(projects: list[dict], notation: str, *, labels=None) -> str:
     """Every project in ``notation``; each one is a ``data-project`` unit the page script can drop, ``data-empty`` shows when none is left."""
     from pswlib import html as h
     unit = lambda project, inner, name='div', cls=None: h.tag(
@@ -355,8 +374,17 @@ def projects_html(projects: list[dict], notation: str) -> str:
             + ('<li>Status: Archived</li>' if p['archived'] else '') + f'<li>Topics: {_e(", ".join(p["topics"]))}</li>'
             + (f'<li>Pages: {_link(p["pages"])}</li>' if p.get('pages') else '')
             + f'<li>Source: {_link(p["url"])}</li></ul>')) for p in projects)
+    labels = labels or {}
+
+    def card_link(project):
+        name = project['name']
+        label = labels.get(name, name)
+        return h.tag('a', label, attrs={'href': project['url'], 'target': '_blank',
+                    'rel': 'noopener noreferrer', 'title': name,
+                    'aria-label': name if label == name else f'{label} ({name})'})
+
     cards = ''.join(unit(p, (
-        f'<h3 class="ui-title">{_link(p["url"], p["name"])}</h3>' + ('<span class="ui-tag project-status">Archived</span>' if p['archived'] else '')
+        f'<h3 class="ui-title">{card_link(p)}</h3>' + ('<span class="ui-tag project-status">Archived</span>' if p['archived'] else '')
         + (f'<a class="project-sample" href="{_a(p["pages"])}"><img src="{_a(p["sample"])}" alt="🎥 {_a(p["name"])} の Pages" '
            'loading="lazy" decoding="async" width="240" height="456"></a>' if p.get('sample') else '')
         + f'<p class="ui-muted">{_e(p["desc"])}</p><div class="project-topics">' + ''.join(
@@ -399,7 +427,7 @@ def highlights_html(notation: str) -> str:
                 '<div class="ai-meta"><span class="tag" data-field="starsLabel"></span><span class="tag" data-field="language"></span></div></article>')
 
 
-def views_html(profile: dict, projects: list[dict]) -> dict[str, str]:
+def views_html(profile: dict, projects: list[dict], *, labels=None) -> dict[str, str]:
     """Every section in every notation, as inert ``<template>`` elements the page script mounts (``tpl-<section>-<notation>``),
     by section: each section's stand right after the place they are mounted in, so the page reads in its own order (🚪 reads
     what it links to under each heading: PySaiyanWeBoo's ``page_doors``)."""
@@ -407,7 +435,7 @@ def views_html(profile: dict, projects: list[dict]) -> dict[str, str]:
     section_class = {'projects': {'web': 'ui-grid'}, 'highlights': {'web': 'grid'}}
     out = {}
     for notation in dict.fromkeys(MODES.values()):
-        for section, body in (('profile', profile_html(profile, notation)), ('projects', projects_html(projects, notation)),
+        for section, body in (('profile', profile_html(profile, notation)), ('projects', projects_html(projects, notation, labels=labels)),
                               ('highlights', highlights_html(notation))):
             cls = section_class.get(section, {}).get(notation, NOTATION_CLASS[notation])
             out[section] = out.get(section, '') + h.tag('template', h.trusted_html(body),
@@ -631,12 +659,13 @@ def document(root: Path | None = None, ui=None, samples=frozenset(), guide_demos
     read = lambda name: json.loads((root / name).read_text(encoding='utf-8'))
     data = manuscript(root)
     profile, projects = data['profile'], project_catalog(read('api/repos.json'), data['projects'], samples)
+    labels = project_card_labels(data, projects)
     mode, layout = site_layout(root)
     palettes = ''.join(ui.theme_css(name, tokens) for name, tokens in ui.theme_palettes().items())
     data = (f'<script type="application/json" id="projects-data">{_inline_json([{k: p[k] for k in ("name", "desc", "topics")} for p in projects])}</script>\n'
             f'<script type="application/json" id="page-data">{_inline_json({"modes": MODES, "fallback": AI_FALLBACK, "defaultViewMode": mode})}</script>\n')
     script = ui.module_script('\n'.join((ui.js_source('collection.js'), SCRIPT)))
-    views = views_html(profile, projects)
+    views = views_html(profile, projects, labels=labels)
     sections = {'intro': lambda entry: intro_section_html(root), 'profile': lambda entry: profile_section_html(views['profile'], entry),
                 'projects': lambda entry: projects_section_html(views['projects'], topic_buttons(projects), entry,
                                                                 guide_demo_gallery(ui, projects, guide_demos)),

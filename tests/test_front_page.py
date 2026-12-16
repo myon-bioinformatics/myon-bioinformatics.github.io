@@ -1738,11 +1738,19 @@ def test_every_active_repository_is_reachable_in_every_display_mode(page):
 def test_only_active_repositories_are_displayed_and_curated_descriptions_survive(page):
     page.goto("/")
     expect(page.locator(CARDS)).to_have_count(COUNT)
-    assert set(page.locator(CARDS + " h3").all_text_contents()) == {repo["name"] for repo in ACTIVE}
+    from scripts import front_page
+    labels = front_page.project_card_labels(front_page.manuscript(), ACTIVE)
+    cards = page.locator(CARDS)
+    expected = {repo["name"]: labels.get(repo["name"], repo["name"]) for repo in ACTIVE}
+    assert cards.evaluate_all("nodes => Object.fromEntries(nodes.map(n => [n.dataset.project, n.querySelector('h3 a').textContent]))") == expected
+    assert set(cards.locator("h3 a").evaluate_all("nodes => nodes.map(n => n.title)")) == set(expected)
+    assert expected["SciSeqInfSuites"] == "SSIS"
+    assert expected["PySaiyanWeBoo"] == "PSWB"
+    assert expected["FluidFullSpeedSimulation"] == "FFSS"
     expect(page.locator("#projects-render-root .project-status")).to_have_count(0)
     names = {repo["name"] for repo in ACTIVE}
     sample = next(project for project in CURATED if project["name"] in names)
-    card = page.locator(CARDS).filter(has=page.get_by_role("link", name=sample["name"], exact=True))
+    card = page.locator(CARDS + f'[data-project={json.dumps(sample["name"])}]')
     expect(card).to_contain_text(sample["desc"])
 
 
@@ -1754,7 +1762,7 @@ def test_topic_and_search_combine_and_survive_mode_changes(page):
     for mode in MODES:
         choose(page, MODE, mode)
         expect(count(page)).to_have_text(ONE_OF)
-        expect(page.locator("#projects-render-root")).to_contain_text("nvd_nist_known_vulns")
+        expect(page.locator('#projects-render-root [data-project="nvd_nist_known_vulns"]')).to_have_count(1)
     page.locator("#project-search-input").fill("no-such-project-term")
     expect(count(page)).to_have_text(NO_MATCH)
 
@@ -1770,7 +1778,7 @@ def test_search_typed_while_the_page_starts_is_respected(page):
     for route in held:
         route.continue_()
     expect(count(page)).to_have_text(ONE_OF)
-    expect(page.locator("#projects-render-root")).to_contain_text("nvd_nist_known_vulns")
+    expect(page.locator('#projects-render-root [data-project="nvd_nist_known_vulns"]')).to_have_count(1)
     expect(page.locator("#project-search-clear")).to_be_visible()
 
 
@@ -1818,7 +1826,7 @@ def test_a_topic_button_filters_and_all_restores(filters):
     expect(button).to_have_class(re.compile("active"))
     expect(count(filters)).to_have_text(ONE_OF)
     expect(filters.locator(CARDS)).to_have_count(1)
-    expect(filters.locator(CARDS + " h3")).to_contain_text("nvd_nist_known_vulns")
+    expect(filters.locator(CARDS + '[data-project="nvd_nist_known_vulns"] h3 a')).to_have_attribute("title", "nvd_nist_known_vulns")
     filters.locator('#project-tags-filter button[data-tag="all"]').click()
     expect(count(filters)).to_have_text(SHOWING_ALL)
     expect(filters.locator(CARDS)).to_have_count(COUNT)
@@ -1830,7 +1838,7 @@ def test_search_filters_and_the_clear_button_restores(filters):
     expect(clear).to_be_visible()
     expect(count(filters)).to_have_text(ONE_OF)
     expect(filters.locator(CARDS)).to_have_count(1)
-    expect(filters.locator(CARDS + " h3")).to_contain_text("nvd_nist_known_vulns")
+    expect(filters.locator(CARDS + '[data-project="nvd_nist_known_vulns"] h3 a')).to_have_attribute("title", "nvd_nist_known_vulns")
     clear.click()
     expect(clear).to_be_hidden()
     expect(count(filters)).to_have_text(SHOWING_ALL)
@@ -1854,9 +1862,9 @@ def test_a_topic_tag_on_a_card_filters_projects(filters):
     # Rendering after the card click collapses the controls; inspect their state even when hidden.
     expect(filters.locator(f"#project-tags-filter button[data-tag={json.dumps(topic)}]")).to_have_attribute("aria-pressed", "true")
     expect(count(filters)).to_have_text(SHOWING_ALL if len(expected) == COUNT else f"Showing {len(expected)} of {COUNT} projects")
-    titles = filters.locator(CARDS + " h3")
-    expect(titles).to_have_count(len(expected))
-    assert sorted(titles.all_text_contents()) == expected
+    cards = filters.locator(CARDS)
+    expect(cards).to_have_count(len(expected))
+    assert sorted(cards.evaluate_all("nodes => nodes.map(n => n.dataset.project)")) == expected
 
 
 def test_copy_url_is_a_row_of_the_side_clipboard(filters):
@@ -2940,7 +2948,7 @@ def test_each_notation_draws_the_profile_and_projects_its_own_way(page, site):
     for mode in MODES:                                          # and every mode carries the same data
         select_mode(page, mode)
         expect(profile).to_contain_text("Bioinformatics")
-        expect(projects).to_contain_text("nvd_nist_known_vulns")
+        expect(projects.locator('[data-project="nvd_nist_known_vulns"]')).to_have_count(1)
 
 
 def test_notation_colours_come_from_css_variables(page, site):
