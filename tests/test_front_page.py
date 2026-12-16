@@ -754,8 +754,8 @@ def test_rich_markdown_links_of_typed_text_scroll_inside_the_frame_only(page, wi
     page.goto("/tools/#better-than-word")
     page.wait_for_function("uiViews.current === 'better-than-word' && document.querySelector('.ui-chrome[data-js]')")
     filler = "\n\n".join(f"段落{number} " + "長い本文です。" * 20 for number in range(1, 9))
-    typed = ("[→試す](#試す) [→途中](#途中) [→終わり](#終わり)\n\n"
-             f"# 試す\n\n{filler}\n\n## 途中\n\n{filler}\n\n# !!!\n\n# !!!\n\n## 😀\n\n"
+    typed = ("# 試す\n\n[→試す](#試す) [→途中](#途中) [→終わり](#終わり)\n\n"
+             f"{filler}\n\n## 途中\n\n{filler}\n\n# !!!\n\n# !!!\n\n## 😀\n\n"
              f'<div id="trap" onclick="parent.trapped = 1">raw</div>\n\n### 終わり\n\n{filler}\n\n'
              "[何もしない](#) [どこにも](#none) [外へ](https://example.com/)\n")
     box, live = edit_manuscript(page), page.locator("#rich-markdown-live")
