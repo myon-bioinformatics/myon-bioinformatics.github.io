@@ -1070,11 +1070,11 @@ def test_pocket_axis_and_frames_are_visible_by_experiment(page, width, theme):
     expect(groups).to_have_count(6)
     expect(pocket.locator("[data-ui-tabs]")).to_have_count(0)
     first = groups.first
-    expect(first.locator("h3")).to_have_text(["モデル進行座標", "計算ステップ", "状態と移送"])
+    expect(first.locator(".ffss-view-label")).to_have_text(["モデル進行座標", "計算ステップ", "状態と移送"])
     for label in ("モデル進行座標", "計算ステップ", "状態と移送"):
         is_state = label == "状態と移送"
         view = first.locator(".ffss-state" if is_state else ".ffss-axis").filter(
-            has=page.get_by_role("heading", level=3, name=label, exact=True))
+            has=page.locator(".ffss-view-label").get_by_text(label, exact=True))
         expect(view).to_be_visible()
         strip = view.locator(".aa-term-frames" if is_state else ".dw-read").first
         strip.scroll_into_view_if_needed()
@@ -1095,12 +1095,29 @@ def test_pocket_axis_and_frames_are_visible_by_experiment(page, width, theme):
         if not is_state:
             page.wait_for_function("([e, x]) => e.offsetLeft > x", arg=[cursor.element_handle(), start], timeout=3000)
     heat = groups.nth(2)
-    expect(heat.locator(".ffss-axis h3")).to_have_text(["暖かい部屋の熱量", "モデル進行座標", "計算ステップ"])
+    expect(heat.locator(".ffss-axis .ffss-view-label")).to_have_text(["暖かい部屋の熱量", "モデル進行座標", "計算ステップ"])
     for label, value in (("暖かい部屋の熱量", "暖かい部屋の熱量 (kJ) 100"),
                          ("モデル進行座標", "モデル進行座標 24"), ("計算ステップ", "計算ステップ 24")):
-        axis = heat.locator(".ffss-axis").filter(has=page.get_by_role("heading", level=3, name=label, exact=True))
+        axis = heat.locator(".ffss-axis").filter(has=page.locator(".ffss-view-label").get_by_text(label, exact=True))
         expect(axis.locator(".dw-read li").last).to_contain_text(value)
     expect(heat.locator(".ffss-axis").first.locator(".dw-read li").last).to_contain_text("窓を閉める 0")
+    # Navigate by experiment, not by the repeated headings for the plot axes.
+    late_name = "🔌 コンデンサの放電と一次の緩和"
+    late_heading = pocket.get_by_role("heading", level=2, name=late_name, exact=True)
+    spots = page.locator('.ui-chrome [data-menu="spots"]')
+    spots.locator("summary").click()
+    rows = spots.locator("li[data-here] a[data-head]")
+    expect(rows.filter(has_text="計算ステップ")).to_have_count(0)
+    expect(rows.filter(has_text="状態と移送")).to_have_count(0)
+    spots.get_by_role("link", name=late_name, exact=True).click()
+    expect(late_heading).to_be_in_viewport()
+    assert page.evaluate("uiViews.current") == "simulation"
+    late = groups.last
+    expect(late.locator(".ffss-axis").first).to_be_visible()
+    expect(late.locator(".ffss-state")).to_be_visible()
+    comparison = late.get_by_role("table").filter(has_text="計算ステップ")
+    expect(comparison.get_by_role("cell", name="RC = 8", exact=True)).to_have_count(3)
+    assert comparison.bounding_box()["y"] < late.locator(".ffss-state").bounding_box()["y"]
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
 
 

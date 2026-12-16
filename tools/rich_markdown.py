@@ -680,10 +680,10 @@ def _fence_renderers(md, *, ascii_artist, dragowing, blocks=False, ffss_all_axes
         unit = html.escape(value["unit"])
         # The author's experiment heading already introduces the group. Keep its axis views
         # and state frames adjacent in document order, with no tab/selection state.
-        plots = "".join(f'<div class="ffss-axis"><h3>{html.escape(label)}</h3>'
+        plots = "".join(f'<div class="ffss-axis"><p class="ffss-view-label"><strong>{html.escape(label)}</strong></p>'
                         f"<p>縦軸　{unit}</p>{render(chart)}</div>" for label, chart in charts)
-        return (f'<div class="ffss-experiment">{plots}<div class="ffss-state">'
-                f'<h3>状態と移送</h3>{render(screens)}</div>{render(table)}</div>')
+        return (f'<div class="ffss-experiment">{plots}{render(table)}<div class="ffss-state">'
+                f'<p class="ffss-view-label"><strong>状態と移送</strong></p>{render(screens)}</div></div>')
 
     def hints(rows):   # 💡 a manuscript's hints where the side can't take them (📝 the editor): their table
         return md.markdown_to_html(hints_markdown(rows))
