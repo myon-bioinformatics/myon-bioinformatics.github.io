@@ -405,7 +405,7 @@ FFSS の既定条件（Zn 金属 100、Cu 金属 20、Zn イオン 40、Cu イ�
 再生成（両リポジトリの既存 CLI、`records.jsonl` は一時出力）：
 
 ```sh
-python -S FluidFullSpeedSimulation/fluidfullspeedsimulation.py run E34 --jsonl records.jsonl
+python -S FluidFullSpeedSimulation/ffss.py run E34 --jsonl records.jsonl
 python -S DRAgoWing/dragowing.py --ffss records.jsonl --id E34 --x step --y external_electrons --markdown
 python -S DRAgoWing/dragowing.py --ffss records.jsonl --id E34 --x step --y anode_charge --markdown
 ```
