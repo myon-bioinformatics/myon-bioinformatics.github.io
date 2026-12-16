@@ -171,6 +171,15 @@ Object.defineProperty(navigator, 'clipboard', {value: {
     choose(page, COLOURS, theme)
     expect(page.locator("body")).to_have_attribute("data-ui-theme", theme)
     page.locator('.ui-chrome [data-menu="settings"] > summary').click()
+    workspace = page.locator("#rich-markdown-workspace")
+    expect(page.locator("#rich-markdown-source")).to_be_hidden()
+    assert abs(workspace.bounding_box()["width"] - page.locator("#rich-markdown-preview").bounding_box()["width"]) <= 1
+    illustration = article.locator("img.rich-studio-image").first
+    expect(illustration).to_have_js_property("naturalWidth", 400)
+    assert illustration.bounding_box()["width"] <= workspace.bounding_box()["width"] + 1
+    expect(page.locator("#slide-studio iframe")).to_have_count(0)
+    workspace.locator("> details > summary").press("Enter")
+    expect(page.locator("#rich-markdown-source")).to_be_visible()
     for selector in ("table", ".ascii-artist-checklist", ".dragowing-figure img", ".ui-card", "math"):
         assert article.locator(selector).count(), selector
     for fence in ("ascii-figure", "dragowing-figure", "mathml", "toon"):
@@ -257,7 +266,8 @@ Object.defineProperty(navigator, 'clipboard', {value: {
         assert article.locator(f"code.language-{fence}").count() == (not summoned), fence
     if summoned:
         drawn = article.evaluate("""article => {
-            const code = article.querySelector('pre.shiki'), tex = [...article.querySelectorAll('.ui-math-scroll')][1];
+            const code = [...article.querySelectorAll('pre.shiki')].find(pre => pre.textContent.includes('def 閉路数'));
+            const tex = article.querySelector('math.tml-display').closest('.ui-math-scroll');
             const word = [...code.querySelectorAll('span')].find(span => span.textContent === 'def');
             const [above, below] = [...tex.querySelector('mfrac').children].map(node => node.getBoundingClientRect());
             const fits = node => node.getBoundingClientRect().right <= innerWidth + 1;
@@ -360,7 +370,7 @@ Object.defineProperty(navigator, 'clipboard', {value: {
         encoding="utf-8")
     grid.screenshot(path=str(layout_evidence / f"{width}-{theme}-mathml.png"))
     disclosure = page.locator("#better-than-word details").filter(has=page.locator("#rich-markdown-source"))
-    expect(disclosure).to_have_attribute("open", "")              # ✍️ the Markdown is there to type from the start
+    expect(disclosure).to_have_attribute("open", "")
     assert page.locator("#rich-markdown-source").text_content() == source == page.locator("#rich-markdown-source").input_value()
     assert page.locator("#rich-markdown-live").is_hidden()        # nothing typed: the build's drawing, no frame, no room
     editor = disclosure.bounding_box()
@@ -377,6 +387,9 @@ Object.defineProperty(navigator, 'clipboard', {value: {
     # existing test exercises actual editing and preview.
     edited = source + "\n\n## 追記 <raw>\n"
     box.evaluate("(el, text) => el.value = text", edited)
+    disclosure.locator("summary").click()
+    expect(box).to_be_hidden()
+    expect(box).to_have_value(edited)
     menu = '.ui-chrome [data-menu="save"]'                                 # 📋 the copies at 💾's foot copy the draft as it is now
     page.locator(menu + " > summary").click()
     copy = page.locator(menu + " [data-chrome-copy-row]")
@@ -406,7 +419,8 @@ def test_rich_markdown_presets_keep_blocks_and_styles_in_the_safe_preview(page, 
     page.goto("/tools/#better-than-word")
     box = page.locator("#rich-markdown-source")
     notes = page.locator('#tools-chrome [data-chrome-choice="note"] option')
-    expect(box).to_be_visible()
+    expect(page.locator("#rich-markdown-document")).to_be_visible()
+    expect(box).to_be_hidden()
     assert notes.evaluate_all("nodes => nodes.map(node => ['docs/' + node.value + '.md', node.textContent])") == [
         list(row) for row in rich.preset_entries() if row[0] != rich.SOURCE]
     assert not any(url.endswith("/rich-markdown/python.json") for url in requests)
@@ -752,7 +766,7 @@ def test_rich_markdown_contents_of_typed_text_scroll_inside_the_frame_only(page,
     typed = (f"# 試す\n\n{filler}\n\n## 途中\n\n{filler}\n\n# !!!\n\n# !!!\n\n## 😀\n\n"
              f'<div id="trap" onclick="parent.trapped = 1">raw</div>\n\n### 終わり\n\n{filler}\n\n'
              "[何もしない](#) [どこにも](#none) [外へ](https://example.com/)\n")
-    box, live = page.locator("#rich-markdown-source"), page.locator("#rich-markdown-live")
+    box, live = edit_manuscript(page), page.locator("#rich-markdown-live")
     box.fill(typed)
     expect(live).to_be_visible(timeout=180000)                     # 🐍 the room starts on the first keystroke
     frame = page.frame_locator("#rich-markdown-live")
@@ -808,7 +822,7 @@ def test_rich_markdown_contents_never_land_on_an_element_that_is_not_the_heading
     typed = (f"# 試す\n\n{filler}\n\n<p id='foo'>RAW-P</p>\n\n# Foo\n\n{filler}\n\n# rich markdown document\n\n{filler}\n\n"
              f'<article markdown="1">\n\n## Foo\n\n{filler}\n\n</article>\n\n'
              "## 途中\n\n終わり\n")
-    page.locator("#rich-markdown-source").fill(typed)
+    edit_manuscript(page).fill(typed)
     live = page.locator("#rich-markdown-live")
     expect(live).to_be_visible(timeout=180000)
     frame = page.frame_locator("#rich-markdown-live")
@@ -848,7 +862,7 @@ def test_rich_markdown_exports_one_paged_html_without_changing_the_editor(page, 
     page.set_viewport_size({"width": width, "height": 848})
     page.goto("/tools/#better-than-word")
     page.wait_for_function("uiViews.current === 'better-than-word' && document.querySelector('.ui-chrome[data-js]')")
-    source = page.locator("#rich-markdown-source")
+    source = edit_manuscript(page)
     manuscript = """# 数式のページ
 
 ```toon
@@ -1112,7 +1126,7 @@ def test_rich_markdown_draws_an_edited_ffss_circuit_in_the_preview_and_the_paged
     edited = fence.replace("RC = 8", "RC = 8（編集）").replace("t_end: 10", "t_end: 12")
     assert edited != fence
     manuscript = "# 放電の回路（編集）\n\n" + edited + "\n\n---\n\n## 次のページ\n"
-    source = page.locator("#rich-markdown-source")
+    source = edit_manuscript(page)
     source.fill(manuscript)
     live = page.frame_locator("#rich-markdown-live")
     expect(live.locator("td", has_text="RC = 8（編集）")).to_be_visible(timeout=180000)   # ✍️ not the build's cache
@@ -1205,7 +1219,7 @@ def test_rich_markdown_is_typed_kept_as_office_files_and_a_word_file_opens_again
     page.set_viewport_size({"width": 392, "height": 848})
     page.goto("/tools/#better-than-word")
     page.wait_for_function("uiViews.current === 'better-than-word' && document.querySelector('.ui-chrome[data-js]')")
-    box, live, said = page.locator("#rich-markdown-source"), page.locator("#rich-markdown-live"), page.locator("#rich-markdown-status")
+    box, live, said = edit_manuscript(page), page.locator("#rich-markdown-live"), page.locator("#rich-markdown-status")
     cam = ui.GifCamera(page)
     # The published sample is checked against the canonical source by test_site.
     # Require the same rendered components when editing and reopening that sample.
@@ -1537,7 +1551,7 @@ def test_better_than_word_opens_and_saves_the_same_formats_and_shows_its_layers_
     assert download.value.suggested_filename == "巻物.md.b64"
     coded = Path(download.value.path()).read_bytes()
     assert base64.b64decode(coded).decode("utf-8") == source and max(map(len, coded.splitlines())) <= 76
-    page.fill("#rich-markdown-source", "# 別の原稿\n")
+    edit_manuscript(page).fill("# 別の原稿\n")
     page.click(opens + " > summary")
     with page.expect_file_chooser() as chooser:
         page.locator(opens + " [data-chrome-io-row] label").filter(has_text="🧬 Base64").click()
@@ -1603,6 +1617,11 @@ def open_front(page, site, config_mode="modern"):
 
 
 MODE, COLOURS = '[data-chrome-choice="mode"]', "[data-ui-theme-switch]"   # ⚙️ 🎛️ the display mode, 🎨 the colours (the site chrome's)
+
+
+def edit_manuscript(page):
+    page.locator("#rich-markdown-workspace > details > summary").click()
+    return page.locator("#rich-markdown-source")
 
 
 def open_document(page, path):
@@ -3171,7 +3190,7 @@ def test_rich_markdown_round_trips_supplied_latex_without_changing_the_manuscrip
     if not (ROOT / ".test-deps/makimono/modules/temml.mjs").is_file():
         expect(exchange).to_have_count(0)
         pytest.skip("the deployment Temml bundle was not staged")
-    page.locator("#rich-markdown-source").fill("# Keep this document")
+    edit_manuscript(page).fill("# Keep this document")
     exchange.locator("summary").click()
     tex, xml = exchange.locator("#rich-markdown-exchange-tex"), exchange.locator("#rich-markdown-exchange-mathml")
     formula = r"\frac{x_1}{2}"
@@ -3219,7 +3238,7 @@ def test_rich_markdown_html_conversion_and_text_file_open(page):
     assert routed == [remote], routed
     page.locator("#csp-control").evaluate("node => node.remove()")
     routed.clear()
-    page.locator("#rich-markdown-source").fill("# CSP probe")
+    edit_manuscript(page).fill("# CSP probe")
     frame = page.frame_locator("#rich-markdown-live")
     expect(frame.locator("h1")).to_have_text("CSP probe", timeout=180000)
     policy = frame.locator('meta[http-equiv="Content-Security-Policy"]').get_attribute("content")

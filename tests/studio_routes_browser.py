@@ -173,6 +173,7 @@ matrix:
         requests = []
         page.on("request", lambda request: requests.append(request.url))
         assert page.goto(studio_origin + "/tools/#better-than-word").ok
+        page.locator("#rich-markdown-workspace > details > summary").click()
         source = page.locator("#rich-markdown-source")
         expect(source).to_be_visible()
         expect(page.locator("#slide-studio iframe")).to_have_count(0)
@@ -1639,6 +1640,7 @@ def test_rich_markdown_live_esm_matches_build_and_loads_only_on_edit(staged_chro
         page.on("request", lambda req: requests.append(req.url))
         page.on("pageerror", lambda error: errors.append(str(error)))
         assert page.goto(origin + "/tools/#better-than-word").ok
+        page.locator("#rich-markdown-workspace > details > summary").click()
         box = page.locator("#rich-markdown-source")
         expect(box).to_be_visible()
         expect(page.locator("#rich-markdown-document pre.shiki")).to_have_count(3)   # 📗 the handbook's Markdown, ❓💡 and Python examples
