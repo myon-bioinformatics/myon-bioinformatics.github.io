@@ -1069,7 +1069,7 @@ def test_link_chain_round_trip_in_render_market(page):
 
 @pytest.mark.parametrize("width", (320, 1280))
 @pytest.mark.parametrize("theme", ("github-like", "terminal"))
-def test_pocket_axis_and_frame_switch(page, width, theme):
+def test_pocket_axis_and_frames_are_visible_by_experiment(page, width, theme):
     from btklib.platform_adapter import horizontal_scroll_checkpoint
 
     page.set_viewport_size({"width": width, "height": 850})
@@ -1077,20 +1077,25 @@ def test_pocket_axis_and_frame_switch(page, width, theme):
     choose(page, COLOURS, theme)
     expect(page.locator("body")).to_have_attribute("data-ui-theme", theme)
     page.locator('.ui-chrome [data-menu="settings"] > summary').click()
-    groups = page.locator("#simulation [data-ui-tabs]")
-    group = groups.first
-    for i, label in enumerate(("モデル進行座標", "計算ステップ", "状態と移送")):
-        group.get_by_text(label, exact=True).first.click()
-        active = group.locator(".ui-tab-panel:visible")
-        expect(active).to_have_count(1)
-        strip = active.locator(".dw-read" if i < 2 else ".aa-term-frames").first
+    pocket = page.locator("#simulation")
+    groups = pocket.locator(".ffss-experiment")
+    expect(groups).to_have_count(6)
+    expect(pocket.locator("[data-ui-tabs]")).to_have_count(0)
+    first = groups.first
+    expect(first.locator(".ffss-view-label")).to_have_text(["モデル進行座標", "計算ステップ", "状態と移送"])
+    for label in ("モデル進行座標", "計算ステップ", "状態と移送"):
+        is_state = label == "状態と移送"
+        view = first.locator(".ffss-state" if is_state else ".ffss-axis").filter(
+            has=page.locator(".ffss-view-label").get_by_text(label, exact=True))
+        expect(view).to_be_visible()
+        strip = view.locator(".aa-term-frames" if is_state else ".dw-read").first
         strip.scroll_into_view_if_needed()
         receipt = horizontal_scroll_checkpoint(strip, require_scroll=True)
         assert receipt["ok"], receipt
-        items = strip.locator("li" if i < 2 else "pre")
-        if i < 2:
-            expect(active).to_contain_text("薬の量（モデル量）")
-            cursor = active.locator(".dw-cursor")
+        items = strip.locator("pre" if is_state else "li")
+        if not is_state:
+            expect(view).to_contain_text("薬の量（モデル量）")
+            cursor = view.locator(".dw-cursor")
             start = cursor.evaluate("e => e.offsetLeft")
         strip.press("ArrowRight")
         expect(items.nth(1)).to_be_in_viewport(ratio=0.9)
@@ -1098,18 +1103,33 @@ def test_pocket_axis_and_frame_switch(page, width, theme):
         expect(items.first).to_be_in_viewport(ratio=0.9)
         items.last.scroll_into_view_if_needed()
         expect(items.last).to_be_in_viewport()
-        expect(items.last).to_contain_text(label + " 24" if i < 2 else "血液")
-        if i < 2:
+        expect(items.last).to_contain_text("血液" if is_state else label + " 24")
+        if not is_state:
             page.wait_for_function("([e, x]) => e.offsetLeft > x", arg=[cursor.element_handle(), start], timeout=3000)
-        expect(groups.nth(1).locator(".ui-tab-input").first).to_be_checked()
     heat = groups.nth(2)
-    active = heat.locator(".ui-tab-panel:visible")
-    expect(active.locator(".dw-read li").last).to_contain_text("暖かい部屋の熱量 (kJ) 100")
-    for label in ("モデル進行座標", "計算ステップ"):
-        heat.get_by_text(label, exact=True).first.click()
-        expect(active.locator(".dw-read li").last).to_contain_text(label + " 24")
-    heat.get_by_text("暖かい部屋の熱量", exact=True).first.click()
-    expect(active.locator(".dw-read li").last).to_contain_text("窓を閉める 0")
+    expect(heat.locator(".ffss-axis .ffss-view-label")).to_have_text(["暖かい部屋の熱量", "モデル進行座標", "計算ステップ"])
+    for label, value in (("暖かい部屋の熱量", "暖かい部屋の熱量 (kJ) 100"),
+                         ("モデル進行座標", "モデル進行座標 24"), ("計算ステップ", "計算ステップ 24")):
+        axis = heat.locator(".ffss-axis").filter(has=page.locator(".ffss-view-label").get_by_text(label, exact=True))
+        expect(axis.locator(".dw-read li").last).to_contain_text(value)
+    expect(heat.locator(".ffss-axis").first.locator(".dw-read li").last).to_contain_text("窓を閉める 0")
+    # Navigate by experiment, not by the repeated headings for the plot axes.
+    late_name = "🔌 コンデンサの放電と一次の緩和"
+    late_heading = pocket.get_by_role("heading", level=2, name=late_name, exact=True)
+    spots = page.locator('.ui-chrome [data-menu="spots"]')
+    spots.locator("summary").click()
+    rows = spots.locator("li[data-here] a[data-head]")
+    expect(rows.filter(has_text="計算ステップ")).to_have_count(0)
+    expect(rows.filter(has_text="状態と移送")).to_have_count(0)
+    spots.get_by_role("link", name=late_name, exact=True).click()
+    expect(late_heading).to_be_in_viewport()
+    assert page.evaluate("uiViews.current") == "simulation"
+    late = groups.last
+    expect(late.locator(".ffss-axis").first).to_be_visible()
+    expect(late.locator(".ffss-state")).to_be_visible()
+    comparison = late.get_by_role("table").filter(has_text="計算ステップ")
+    expect(comparison.get_by_role("cell", name="RC = 8", exact=True)).to_have_count(3)
+    assert comparison.bounding_box()["y"] < late.locator(".ffss-state").bounding_box()["y"]
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
 
 
