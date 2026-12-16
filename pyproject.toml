@@ -6,6 +6,11 @@ version = "0.0.0"
 requires-python = ">=3.12"
 dependencies = []
 
+
+# Source-checkout entry points for OLNM; does not install or package this repository.
+[project.entry-points."olnm.checkout"]
+portfolio = "scripts.project_pages:main"
+
 [dependency-groups]
 # Fleet smoke uses the standard library, vendored providers, and pytest only.
 smoke = ["pytest>=9.1.1"]
