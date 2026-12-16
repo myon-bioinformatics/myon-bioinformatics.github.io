@@ -31,12 +31,21 @@ every tool as a pull-down, then 🐦 X and 📦 the page's own size: `tools_door
 ## Reproduce
 
 ```sh
-uv sync --locked --only-group browser
-uv run --locked python scripts/project_pages.py --output /tmp/generated-pswb
-uv run --locked python -c "from scripts.project_pages import main; main(['--output', '/tmp/generated-pswb'])"
+uv run --locked --only-group pages python scripts/project_pages.py --output /tmp/generated-pswb
+uv run --locked --only-group pages python -c "from scripts.project_pages import main; main(['--output', '/tmp/generated-pswb'])"
+uv run --locked --only-group pages python scripts/project_pages.py --stage .generated-site
+```
+
+For a small local build use only the commands above. Printing from an existing browser
+(including Save as PDF) does not require Playwright. The Stagehand screenshot job uses
+`preview` for the generator and BTK static server, and Node Playwright for actual screenshots.
+Use `samples` for Python browser recordings and GIF encoding.
+
+Run tests separately:
+
+```sh
 uv run --locked pytest tests
-uv run --locked --group browser python -m pytest tests/test_front_page.py
-uv run --locked python scripts/project_pages.py --stage .generated-site
+uv run --locked --only-group browser python -m pytest tests/test_front_page.py
 ```
 
 The front page tests stage the site themselves; stage `.generated-site` before running the MCP lab's Node specs.
@@ -52,8 +61,8 @@ output directory. Build scripts, development docs, tests, and caches stay in the
 ## Move the generator pin
 
 1. Review the upstream commit; set its full SHA in both dependency definitions.
-2. Run `uv lock` and `uv sync --locked --only-group browser`.
-3. Run `uv run --locked python scripts/project_pages.py --refresh-lock`.
+2. Run `uv lock` and `uv sync --locked --only-group pages`.
+3. Run `uv run --locked --only-group pages python scripts/project_pages.py --refresh-lock`.
 4. Review the changed hashes, then run Python and browser checks.
 
 `--refresh-lock --output DIR` supports refreshing and building together.
