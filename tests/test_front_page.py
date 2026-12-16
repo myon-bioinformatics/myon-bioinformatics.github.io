@@ -390,7 +390,7 @@ Object.defineProperty(navigator, 'clipboard', {value: {
     disclosure.locator("summary").click()
     expect(box).to_be_hidden()
     expect(box).to_have_value(edited)
-    menu = '.ui-chrome [data-menu="save"]'                                 # 📋 the copies at 💾's foot copy the draft as it is now
+    menu = '.ui-chrome [data-menu="clip"]'                                 # 📋 the side's clipboard copies the draft as it is now
     page.locator(menu + " > summary").click()
     copy = page.locator(menu + " [data-chrome-copy-row]")
     expect(copy).to_have_text(["📋 Markdown 原稿"])
@@ -1798,7 +1798,7 @@ def test_copy_url_is_a_row_of_the_side_clipboard(filters):
     button = filters.locator("#projects-render-root .project-copy").first
     expect(button).to_be_hidden()
     name, url = button.get_attribute("data-chrome-copy"), button.get_attribute("data-copy")
-    menu = '.ui-chrome [data-menu="save"]'
+    menu = '.ui-chrome [data-menu="clip"]'
     filters.locator(menu + " > summary").click()
     rows = filters.locator(menu + " [data-chrome-copy-row]")
     expect(rows).to_have_count(filters.locator("#projects-render-root .project-copy").count())
@@ -2693,7 +2693,7 @@ def test_portfolio_language_and_tool_io_follow_shared_chrome(page, width, theme)
     expect(rail.locator('[data-menu="open"] [data-chrome-io-row]').filter(has_text="Import MusicXML")).to_be_visible()
     saver.click()
     expect(rail.locator('[data-menu="save"] [data-chrome-io-row]').filter(has_text="Export MusicXML")).to_be_visible()
-    sharing = rail.locator('[data-menu="share"]')
+    sharing = rail.locator('[data-menu="more"]')                           # 📤 inside ⋯
     sharing.locator("summary").click()
     expect(sharing.locator("[data-share-quote]")).to_be_visible()
     expect(sharing.locator("[data-share-x]")).to_have_attribute("href", re.compile(r"^https://x\.com/intent/tweet\?"))
