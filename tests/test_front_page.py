@@ -2184,6 +2184,101 @@ def test_every_tools_card_names_its_panel_and_nothing_lies_on_anything(site, bro
     target["tools-panels"].write_bytes(gif)
     assert said == [], "\n".join(said)
 
+# 📶 Each level of every 🧰 page's manuscript (tools/rich_markdown.py GRADATION), switched without a reload between widths,
+# languages and colours so that each width meets two languages and each language and width both colours (ar: right to left).
+GRADED_VIEWS = ((320, "ja", "github-like"), (320, "ar", "terminal"), (768, "en", "github-like"),
+                (768, "ja", "terminal"), (1280, "ar", "github-like"), (1280, "en", "terminal"))
+
+
+@pytest.mark.parametrize("level", ("bare", "prose", "manual", "as-written", "everything"))
+def test_every_tool_page_holds_at_each_level_of_its_manuscript_in_each_language_and_width(browser, tmp_path_factory, level):
+    """📶 The site staged with every 🧰 page's manuscript cut to ``level`` (project_pages.py --stage DIR --gradation LEVEL): each
+    page opened once, then each of GRADED_VIEWS chosen in place (⚙️ language and colours, the window's width, no reload). Each
+    view passes the same checks as the shelf: 💥 no forbidden overlaps (PSWB overlay_frame → BTK overlay_collisions), 🏷 one name
+    (in Japanese, the cards' language), no sideways scroll, the language and colours taken, ❓ and 💡 on the side exactly from the
+    levels that hold them. Every view passed is a candidate: test-results/gradation/<level>.json lists each view and its verdict,
+    and the frames, marked, are test-results/gradation/manuscript-<level>-<UTC>.gif."""
+    import pysaiyanweboo as ui
+    from btklib.element_overlay import overlay_collisions
+    from html import escape
+    from tools import rich_markdown as rich
+    spec = importlib.util.spec_from_file_location("project_pages", ROOT / "scripts/project_pages.py")
+    pages = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(pages)
+    front = pages._front_module()
+    rank = rich.GRADATION.index(level)
+    directory = tmp_path_factory.mktemp(f"gradation-{level}")
+    pages.stage_gradation(directory, level)
+    receipt = directory / "media/tools/receipt.json"
+    made = json.loads(receipt.read_text(encoding="utf-8"))["made"] if receipt.is_file() else []
+    cards = {card["id"]: card for card in front.portal_tools()}
+    tools = [row["tool"] for row in front.manuscript(ROOT)["pages"]]
+    said, frames, verdicts = [], [], []
+    with serve_static(directory) as origin:
+        context = browser.new_context(base_url=origin, viewport={"width": 1280, "height": 800})
+        page = context.new_page()
+        errors = []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        for tool in tools:
+            card = cards[tool]
+            standby = "build" in card and tool not in made          # 🧰 a tool this build did not make shows ⏸, no manuscript
+            page.set_viewport_size({"width": 1280, "height": 800})
+            page.goto(f"/tools/#{tool}")
+            page.wait_for_function("tool => uiViews.current === tool && document.querySelector('.ui-chrome[data-js]')", arg=tool)
+            page.wait_for_selector("#door[data-door_ready]")
+            for width, lang, theme in GRADED_VIEWS:
+                page.set_viewport_size({"width": width, "height": 800})
+                if tool == "chat" and page.locator("#tools-chat-sheet").is_visible():
+                    page.locator("#tools-chat-sheet .ui-sheet-close").click()    # 💬 the shared chat stays open on #chat and covers ⚙️: seen in the first view, shut for the rest
+                choose(page, "[data-lang]", lang)
+                choose(page, COLOURS, theme)
+                page.locator('.ui-chrome [data-menu="settings"] > summary').click()
+                expect(page.locator('.ui-chrome [data-menu="settings"]')).not_to_have_attribute("open", "")
+                expect(page.locator(".ui-chrome [data-lang]")).to_have_value(lang)    # 🌐 ⚙️ moves the chrome; <html lang> stays the manuscript's own
+                expect(page.locator("body")).to_have_attribute("data-ui-theme", theme)
+                view = f"{level} {card['title']} {width}px {lang} {theme}"
+                found = []
+                for kind, holds in (("help", rank >= 2), ("hint", rank >= 3)):
+                    shown = page.locator(f'.ui-chrome [data-menu="{kind}"] > summary').is_visible()
+                    if shown != (holds and not standby):
+                        found.append(f"{'❓' if kind == 'help' else '💡'} {'shown' if shown else 'missing'}")
+                if not page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"):
+                    found.append(f"↔️ scrolls sideways: {page.evaluate('document.documentElement.scrollWidth')}px")
+                if lang == "ja":
+                    panel = page.locator(f"section[data-ui-view][id='{tool}']")
+                    framed = panel.locator("iframe")                          # 🏷 as the cards' own check reads it: a framed tool's page, else the panel
+                    frame = framed.first.element_handle().content_frame() if framed.count() else None
+                    inner = frame.content() if frame else panel.inner_html()
+                    found += ui.name_overlay(card["title"], f"<title>{escape(page.title())}</title>{inner}")
+                if tool == "listen":
+                    previous_scroll = page.evaluate("scrollY")
+                    _, keys = _music_keyboard_checkpoint(page)
+                    groups = _without_checked_keyboard_group(ui.overlay_frame(page)["groups"], keys, page.evaluate("scrollY"))
+                    page.evaluate("top => scrollTo({top, behavior: 'instant'})", previous_scroll)
+                else:
+                    groups = ui.overlay_frame(page)["groups"]
+                found += overlay_collisions(groups)[0]
+                said += [f"{view} {line}" for line in found]
+                verdicts.append({"level": level, "tool": tool, "width": width, "lang": lang, "theme": theme,
+                                 "standby": standby, "passed": not found, "found": found})
+                frames.append((page.screenshot(), f"{view} · {'✅' if not found else '💥 ' + str(len(found))}", not found))
+        context.close()
+    said += [f"{level} page error: {error}" for error in errors]
+    evidence = ROOT / "test-results" / "gradation"
+    evidence.mkdir(parents=True, exist_ok=True)
+    (evidence / f"{level}.json").write_text(json.dumps(verdicts, ensure_ascii=False, indent=1), encoding="utf-8")
+    encoder = browser.new_page()
+    encoder.set_content(ui.gif_recorder_document())
+    encoder.evaluate("o => { window.rec = new UiGif.Recorder(o); }", {"width": 480, "height": 600, "caption": 32})
+    encoder.evaluate("items => rec.add(items)", [{"png": base64.b64encode(png).decode("ascii"), "caption": caption, "ok": ok, "delay": 600}
+                                                 for png, caption, ok in frames])
+    gif = base64.b64decode(encoder.evaluate("() => rec.encodeBase64({})")["gif"])
+    encoder.close()
+    target = ui.gif_targets(evidence, [f"manuscript-{level}"], run_details=["timestamp"])
+    target[f"manuscript-{level}"].write_bytes(gif)
+    assert said == [], "\n".join(said)
+
+
 def test_cards_and_controls_use_the_pinned_shared_ui(page):
     page.goto("/")
     expect(page.locator(CARDS).first).to_be_visible()
