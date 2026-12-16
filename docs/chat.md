@@ -11,8 +11,9 @@
 `scripts/chat.py` の分類が決める6つ（onto・jsonl・lock・config・test・data）です。
 `words` は固定文言（`/help` と `/here` の見出し・表の列名・脚注・分からないときと
 `/ask` の案内、`/md` の数え方のラベル、`/table`・`/flow`・`/compress` の使い方、
-`/test-results` の未共有・検索語の上限・集計のラベル）で、`name` と `text` を持ちます。
-文言の名前そのものは `scripts/chat.py` が決める20です。
+`/test-results` の未共有・検索語の上限・集計のラベル、`/find`・`/show` の
+索引なし・「すべて」・表の列名）で、`name` と `text` を持ちます。
+文言の名前そのものは `scripts/chat.py` が決める26です。
 
 コマンドや道具の文言を直す・足すときはこの表だけを直します。`scripts/chat.py` の
 `chat_manuscript` が読み、形（名前の重複なし、例が1つ以上あること）を確かめて
@@ -166,7 +167,7 @@ kinds[6]:
     aliases[1]: "テスト"
   - name: "data"
     icon: "📊"
-words[20]:
+words[26]:
   - name: "help_heading"
     text: "## 💬 コマンド"
   - name: "help_command_column"
@@ -207,4 +208,16 @@ words[20]:
     text: "予想外の成功"
   - name: "test_results_error"
     text: "エラー"
+  - name: "find_no_index"
+    text: "⏸ このビルドはリポジトリ横断の索引を記録していない"
+  - name: "find_all"
+    text: "すべて"
+  - name: "find_repo_column"
+    text: "リポジトリ"
+  - name: "find_file_column"
+    text: "ファイル"
+  - name: "find_size_column"
+    text: "大きさ"
+  - name: "find_kind_column"
+    text: "種類"
 ```
