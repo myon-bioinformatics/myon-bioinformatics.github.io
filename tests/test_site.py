@@ -128,7 +128,7 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
         'ascii_artist.py', 'fluidlib/fixedq.py', 'fluidlib/fluids.py', 'fluidlib/moniac_engine.py',
         'ironlib/page_ooxml.py', 'ironlib/pptx_mapping.py', 'ironlib/slide_shell.json',
         'ironlib/xlsx_ooxml.py', 'ironlib/xlsx_spec.py', 'ironlib/xml_structure.py',
-        'makimono_pyodide.py', 'markdown.py', 'pswlib/html.py', 'pswlib/mathml.py',
+        'makimono_pyodide.py', 'markdown.py', 'pswlib/html.py', 'pswlib/interactive_preview.py', 'pswlib/mathml.py',
         'pswlib/render_market.py', 'rich_markdown.py', 'rich_markdown_drawn.json',
         'toon_format/LICENSE', 'toon_format/__init__.py', 'toon_format/_api.py',
         'toon_format/_decoder.py', 'toon_format/_encoder.py', 'toon_format/_errors.py',
