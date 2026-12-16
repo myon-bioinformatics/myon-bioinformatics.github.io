@@ -1132,7 +1132,18 @@ def test_rich_markdown_draws_an_edited_ffss_circuit_in_the_preview_and_the_paged
     source = edit_manuscript(page)
     source.fill(manuscript)
     live = page.frame_locator("#rich-markdown-live")
-    expect(live.locator("td", has_text="RC = 8（編集）")).to_be_visible(timeout=180000)   # ✍️ not the build's cache
+    def expect_edited_circuit_tables(scope):
+        # The same condition appears once in the summary and once per checkpoint.
+        # Identify the tables by their headers, not by a positional/global cell.
+        summary = scope.get_by_role("table").filter(has_text="総量の誤差（整数単位）")
+        label = "RC = 8（編集）"
+        expect(summary.get_by_role("cell", name=label, exact=True)).to_be_visible(timeout=180000)
+        comparison = scope.get_by_role("table").filter(has_text="計算ステップ")
+        rows = comparison.get_by_role("row").filter(has_text=label)
+        expect(rows).to_have_count(3)
+        expect(rows.locator("td:first-child")).to_have_text(["1", "2", "10"])
+
+    expect_edited_circuit_tables(live)  # edited manuscript, not the build's cache
     chart = live.locator(".dragowing-figure img")
     expect(chart).to_have_count(1)
     assert chart.evaluate("img => img.complete && img.naturalWidth > 0")
@@ -1177,7 +1188,7 @@ def test_rich_markdown_draws_an_edited_ffss_circuit_in_the_preview_and_the_paged
         figure = sections.nth(0).locator(".dragowing-figure img")
         expect(figure).to_be_visible()
         assert figure.evaluate("img => img.naturalWidth") > 0
-        expect(sections.nth(0).locator("td", has_text="RC = 8（編集）")).to_be_visible()
+        expect_edited_circuit_tables(sections.nth(0))
         expect(sections.nth(0).locator("th", has_text="最終観測値・残留電荷 (µC)")).to_be_visible()
         expect(sections.nth(0).locator(".dw-read li").last).to_contain_text("経過時間 (ms) 12000")
         assert exported.locator("code.language-toon").count() == 0

@@ -21,6 +21,7 @@
 
 ```toon
 ffss:
+  checkpoints[3]: 1,2,10
   label: 残留電荷
   unit: µC
   observe: capacitor

@@ -1207,6 +1207,11 @@ def _ffss_parts(value, *, both=False):
     if not isinstance(value, dict):
         raise ValueError("ffss requires a circuit block")
     block = value.copy()
+    checkpoints = block.pop("checkpoints", [])
+    if (not isinstance(checkpoints, list) or ("checkpoints" in value and not checkpoints)
+            or any(type(step) is not int or step < 0 for step in checkpoints)
+            or sorted(set(checkpoints)) != checkpoints):
+        raise ValueError("ffss checkpoints must list distinct nonnegative steps in order")
     selected = block.pop("x_axis", None)  # Original manuscript selector; new ones use x.quantity.
     if "x_axis" in value and selected not in ("time", "step"):
         raise ValueError("x_axis must be time or step")
@@ -1233,6 +1238,18 @@ def _ffss_parts(value, *, both=False):
         charts.append((projection["axes"]["x"]["label"], f"```toon\n{source}\n```\n\n"))
     table = md.table(["条件", f"最終観測値・{chart['title']} ({run['unit']})", "総量の誤差（整数単位）"],
                      [[c["label"], f"{c['y'][-1]:.12g}", c["conservation_error_q"]] for c in run["cases"]])
+    if checkpoints:
+        observations = []
+        for case in run["cases"]:
+            at = dict(zip(case["step"], case["y"], strict=True))
+            if not set(checkpoints) <= at.keys():
+                raise ValueError("ffss checkpoints must reference observed steps")
+            observations.append(at)
+        table = md.table(
+            ["計算ステップ", f"{chart['title']} ({run['unit']})", "条件"],
+            [[step, f"{at[step]:.6g}", case["label"]] for step in checkpoints
+             for case, at in zip(run["cases"], observations, strict=True)]
+        ) + "\n" + table
     return charts, table, screens
 
 
