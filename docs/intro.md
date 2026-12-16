@@ -106,7 +106,7 @@ profile:
 
 ## 📦 Projects
 
-Curated descriptions and extra topics for the Projects cards (`name`, `desc`, `topics`). Membership and URLs come from the GitHub catalog (`api/repos.json`); `projects.json` is written from the `projects` table (`scripts/project_pages.py --refresh-lock`). The optional `project_labels` table names compact web cards only: canonical names, search keys and public JSON remain unchanged.
+Curated descriptions and extra topics for the Projects cards (`name`, `desc`, `topics`). Membership and URLs come from the GitHub catalog (`api/repos.json`); `projects.json` is written from the `projects` table (`scripts/project_pages.py --refresh-lock`). The optional `project_labels` table names compact web cards only (around eight characters, with established names such as BlueProbe and Portfolio retained): canonical names, search keys and public JSON remain unchanged.
 
 ```toon
 projects[21]:
@@ -173,7 +173,7 @@ projects[21]:
   - name: TalkCompress
     desc: "Experiments in short expressions that keep their meaning for a given reader: which shared knowledge or rules make them understandable. Measures characters, UTF-8 bytes and LLM tokens across shared machine-to-machine rulebooks, human-readable shorthand and multilingual layers."
     topics[4]: llm,compression,tokenizer,multilingual
-project_labels[11]{name,label}:
+project_labels[20]{name,label}:
   SciSeqInfSuites,SSIS
   PySaiyanWeBoo,PSWB
   FluidFullSpeedSimulation,FFSS
@@ -183,8 +183,17 @@ project_labels[11]{name,label}:
   nvd_nist_known_vulns,NVD
   myon-bioinformatics,myon
   myon-bioinformatics.github.io,Portfolio
-  DRAgoWing,DRAgo
-  MAKIMONO,MAKI
+  DRAgoWing,DRAW
+  MAKIMONO,makimono
+  ascii_artist,ASCIIart
+  CaChereCyCle,CaChere
+  gh_identity,gh_id
+  NagoyAction,NagoyAct
+  OnTautoLogy,OnTauto
+  PythDRagoras,PythDR
+  SakAnalytics,SakAna
+  TalkCompress,TalkComp
+  TopOntoLogy,TopOnto
 ```
 
 ## 🧰 Tools
