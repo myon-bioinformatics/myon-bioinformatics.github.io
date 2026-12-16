@@ -59,14 +59,30 @@ def count_elements(html: str, tag_names: tuple[str, ...] | None = None) -> dict[
 # ====================================================================================================
 
 def read_jsonl(path: Path) -> list[dict]:
+    """単独配布の --forms でも使える標準ライブラリの読み込み。"""
     path = Path(path)
     if not path.is_file():
         raise FileNotFoundError(f"結果が読めない: {path.name}")
-    rows = []
-    for line in path.read_text(encoding="utf-8").splitlines():
-        if line.strip():
-            rows.append(json.loads(line))
-    return rows
+    with path.open(encoding="utf-8") as lines:
+        return [json.loads(line) for line in lines if line.strip()]
+
+
+@lru_cache(maxsize=1)
+def _json_structure():
+    return _draglib().load_vendored("dragowing_json_structure", _distribution_source(
+        "vendor/ironmate/ironlib/json_structure.py", "draglib/_iron_backend/ironlib/json_structure.py"))
+
+
+def read_rows(path: Path, *, context: str = "stdlib overlap") -> list[dict]:
+    """重なりと FFSS の記録は Ironmate で物理行ごとに検証する。"""
+    path = Path(path)
+    if not path.is_file():
+        raise FileNotFoundError(f"結果が読めない: {path.name}")
+    with path.open("rb") as lines:
+        try:
+            return list(_json_structure().iter_jsonl(lines, skip_blank=True))
+        except ValueError as exc:
+            raise ValueError(f"{context} ({path.name}): {exc}") from exc
 
 
 def select_items(items: list[dict], present: dict[str, bool], ids: list[str] | None) -> list[dict]:
@@ -95,7 +111,7 @@ def select_items(items: list[dict], present: dict[str, bool], ids: list[str] | N
 def read_ffss(path) -> dict[tuple[str, str], list[dict]]:
     """FFSS の ``run`` / ``verify --jsonl`` の記録を (実験 ID, run) ごとの行に（記録の順のまま）。"""
     out: dict[tuple[str, str], list[dict]] = {}
-    for index, row in enumerate(read_jsonl(path), 1):
+    for index, row in enumerate(read_rows(path, context="FFSS"), 1):
         if not isinstance(row, dict) or any(not isinstance(row.get(k), str) for k in ("id", "run")):
             raise ValueError(f"FFSS record {index}: id and run must be strings")
         out.setdefault((row["id"], row["run"]), []).append(row)
@@ -463,23 +479,6 @@ def forms_text(results: Path, ident: str | None = None) -> str:
 #
 # 検証済みの同型スカラー列の契約を維持する。未対応の入力は拒否する。
 # ====================================================================================================
-
-def read_rows(path: Path) -> list[dict]:
-    """重複キーは標準 JSON decoder と NDJSON parser で解釈が違いうるので拒否。"""
-    if not path.is_file():
-        raise FileNotFoundError(f"結果が読めない: {path.name}")
-
-    def unique(pairs):
-        obj = {}
-        for key, value in pairs:
-            if key in obj:
-                raise ValueError(f"stdlib overlap は重複キーを扱わない: {key}")
-            obj[key] = value
-        return obj
-
-    return [json.loads(line, object_pairs_hook=unique)
-            for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
-
 
 def _kind(value):
     if value is None:
@@ -1256,6 +1255,50 @@ def plotly_min():
     return module
 
 
+def _paper_annotations(annotations):
+    """Display-only paper labels shared by cartesian figures and 2D graphs.
+
+    Each note is ``{x, y, text}`` in normalized plot-area coordinates (0..1).
+    Labels never invent observations, nodes, or edges.
+    """
+    if annotations is None:
+        return None
+    if not isinstance(annotations, (list, tuple)) or len(annotations) > 64:
+        raise ValueError("annotations require at most 64 display labels")
+    notes = []
+    for note in annotations:
+        if (not isinstance(note, dict) or set(note) != {"x", "y", "text"}
+                or any(type(note[axis]) not in (int, float) or not 0 <= note[axis] <= 1
+                       for axis in ("x", "y"))
+                or not isinstance(note["text"], str) or not note["text"].strip()
+                or len(note["text"]) > 256
+                or any(ord(c) < 32 or 0xD800 <= ord(c) <= 0xDFFF for c in note["text"])):
+            raise ValueError("annotation needs x/y in 0..1 and a nonempty text label")
+        notes.append(dict(x=note["x"], y=note["y"], text=escape(note["text"]),
+                          xref="paper", yref="paper", showarrow=False))
+    return notes
+
+
+def _apply_annotations(spec, annotations):
+    """Attach validated paper annotations without replacing caller-owned notes."""
+    notes = _paper_annotations(annotations)
+    if not notes:
+        return
+    existing = spec["layout"].get("annotations")
+    if existing:
+        raise ValueError("figure already has annotations")
+    spec["layout"]["annotations"] = notes
+
+
+def _colorbar_title(title):
+    """A nonempty colour-legend label for heatmap traces (Plotly / plotly_min)."""
+    if not isinstance(title, str) or not title.strip():
+        raise ValueError("colorbar_title must be nonempty text")
+    if len(title) > 256 or any(ord(c) < 32 or 0xD800 <= ord(c) <= 0xDFFF for c in title):
+        raise ValueError("invalid colorbar_title text")
+    return title.strip()
+
+
 def _apply_axes(spec, axes):
     """Resolve declared axes once for Plotly, SVG and terminal consumers."""
     if axes is None:
@@ -1325,13 +1368,15 @@ def _apply_axes(spec, axes):
 
 
 def series_figure(x, y, *, name="", title="", x_title="", y_title="", mode="lines+markers",
-                  x_guides=None, y_guides=None, point_labels=None, axes=None) -> dict:
+                  x_guides=None, y_guides=None, point_labels=None, axes=None,
+                  annotations=None) -> dict:
     """📈 分野を問わない系列の図。順序と欠け（None）をそのまま残す（connectgaps=False）。
 
     Optional numeric axis guides are (lower, center, upper) supplied by the
     caller, not computed from the observations. The center is dashed and
     coincident guides collapse without moving the data. Point labels are
-    optional; the caller can omit them in dense plots.
+    optional; the caller can omit them in dense plots. annotations are
+    optional display-only paper labels (0..1) such as step or metric callouts.
     """
     x, y = list(x), list(y)
     if len(x) != len(y):
@@ -1376,18 +1421,20 @@ def series_figure(x, y, *, name="", title="", x_title="", y_title="", mode="line
     if shapes:
         spec["layout"]["shapes"] = shapes
     _apply_axes(spec, axes)
+    _apply_annotations(spec, annotations)
     json.dumps(spec, allow_nan=False)
     return spec
 
 
-def multi_series_figure(series, *, title="", x_title="", y_title="", shapes=None, axes=None) -> dict:
+def multi_series_figure(series, *, title="", x_title="", y_title="", shapes=None, axes=None,
+                        annotations=None) -> dict:
     """Compose series_figure traces on one plane, preserving their order and gaps."""
     traces = []
     for entry in series:
         if not isinstance(entry, dict) or "x" not in entry or "y" not in entry:
             raise ValueError("each series entry must be a mapping with x and y")
         spec = series_figure(entry["x"], entry["y"], name=entry.get("name", ""),
-                             mode=entry.get("mode", "lines"), title=title,
+                             mode=entry.get("mode", "lines"), title=title, point_labels=entry.get("point_labels"),
                              x_title=x_title, y_title=y_title)
         trace = spec["data"][0]
         line = {}
@@ -1405,6 +1452,7 @@ def multi_series_figure(series, *, title="", x_title="", y_title="", shapes=None
         layout["shapes"] = deepcopy(list(shapes))
     spec = {"data": traces, "layout": layout}
     _apply_axes(spec, axes)
+    _apply_annotations(spec, annotations)
     json.dumps(spec, allow_nan=False)
     return spec
 
@@ -1539,12 +1587,14 @@ def figure_gif(spec: dict) -> bytes:
 
 
 def bar_figure(labels, values, *, title="", name="", x_title="", y_title="",
-               value_prefix="", value_suffix="", value_format=None, orientation="v") -> dict:
+               value_prefix="", value_suffix="", value_format=None, orientation="v",
+               annotations=None) -> dict:
     """Generic bar chart with display-only numeric prefixes/suffixes.
 
     Plotly HTML and the existing stdlib SVG renderer both consume trace.text.
     The numeric axis retains the original values (not formatted strings).
     value_format is an optional Python numeric format, e.g. ",.2f".
+    annotations are optional display-only paper labels (0..1).
     """
     labels, values = list(labels), list(values)
     if len(labels) != len(values):
@@ -1577,6 +1627,7 @@ def bar_figure(labels, values, *, title="", name="", x_title="", y_title="",
                           yaxis={"title": {"text": y_title},
                                  "type": "category" if horizontal else "linear"})
     spec = {"data": [trace], "layout": layout}
+    _apply_annotations(spec, annotations)
     json.dumps(spec, allow_nan=False)
     return spec
 
@@ -1590,13 +1641,14 @@ def _figure_color(color):
 
 def stacked_bar_figure(labels, series, *, title="", orientation="h", x_title="",
                        y_title="", value_suffix="", value_prefix="", value_format=None,
-                       barmode="stack"):
+                       barmode="stack", annotations=None):
     """Compare explicit parts on a shared axis without normalization.
 
     Each series has a name, values aligned with labels and an optional literal
     color. Stack requires nonnegative values; relative stacks positive and
     negative values separately from zero. Reuse bar_figure and the existing
     Plotly/plotly_min renderers without inferring totals or status.
+    annotations are optional display-only paper labels (0..1).
     """
     if barmode not in ("stack", "relative"):
         raise ValueError("stacked barmode must be stack or relative")
@@ -1649,6 +1701,7 @@ def stacked_bar_figure(labels, series, *, title="", orientation="h", x_title="",
         layout["yaxis"].update(categoryorder="array", categoryarray=labels,
                                autorange="reversed")
     result = {"data": traces, "layout": layout}
+    _apply_annotations(result, annotations)
     json.dumps(result, allow_nan=False)
     return result
 
@@ -1834,8 +1887,13 @@ def matrix_colors(matrix, *, color_range):
     return [[heat_color(value, low, high) for value in row] for row in rows]
 
 
-def matrix_figure(x, y, z, *, title="", x_title="", y_title="", color_range=None, axes=None, matrix_order="yx") -> dict:
-    """🟦 分野を問わない行列の図（ヒートマップ）。ラベルの順と欠けを残し、呼び出し側のデータは写す。旧 Aoi の plot_specs。"""
+def matrix_figure(x, y, z, *, title="", x_title="", y_title="", color_range=None, axes=None,
+                  matrix_order="yx", colorbar_title="", annotations=None) -> dict:
+    """🟦 分野を問わない行列の図（ヒートマップ）。ラベルの順と欠けを残し、呼び出し側のデータは写す。旧 Aoi の plot_specs。
+
+    colorbar_title is the colour-legend label beside the scale (not an axis
+    title). annotations are optional display-only paper labels (0..1).
+    """
     x, y, z = list(x), list(y), [list(row) for row in z]
     if matrix_order == "xy":
         if len(z) != len(x) or any(len(column) != len(y) for column in z):
@@ -1849,6 +1907,8 @@ def matrix_figure(x, y, z, *, title="", x_title="", y_title="", color_range=None
     # canonical finite/missing numeric matrix contract.
     if z and x:
         z = _matrix_statistics().validate_numeric_matrix(z, allow_missing=True)
+    if not isinstance(colorbar_title, str):
+        raise TypeError("colorbar_title must be a string")
     spec = {"data": [{"type": "heatmap", "x": deepcopy(x), "y": deepcopy(y),
                       "z": z, "zsmooth": False, "hoverongaps": False}],
             "layout": {"template": {}, "font": {"family": FONT}, "title": {"text": title},
@@ -1865,7 +1925,12 @@ def matrix_figure(x, y, z, *, title="", x_title="", y_title="", color_range=None
         # five stops as heat_color; exact raster colors may round differently.
         spec["data"][0].update(zmin=low, zmax=high, zauto=False,
                                colorscale=[[i/(len(PALETTE)-1), c] for i,c in enumerate(PALETTE)])
+    if colorbar_title:
+        label = _colorbar_title(colorbar_title)
+        spec["data"][0]["colorbar"] = {"title": {"text": label}}
+        spec["layout"].setdefault("meta", {})["colorbar_title"] = label
     _apply_axes(spec, axes)
+    _apply_annotations(spec, annotations)
     json.dumps(spec, allow_nan=False)
     return spec
 
@@ -2227,15 +2292,8 @@ def _markdown_library():
 
     名前は子どうしでぶつからないように dragowing_markdown。Python-Markdown（PyPI）は使わない。
     """
-    path = _distribution_source("vendor/markdown/markdown.py",
-                                "draglib/_markdown_backend/markdown.py")
-    if not path.is_file():
-        raise FileNotFoundError(f"locked markdown.py is missing: {path}")
-    spec = importlib.util.spec_from_file_location("dragowing_markdown", path)
-    module = importlib.util.module_from_spec(spec)
-    sys.modules[spec.name] = module  # dataclass が自分のモジュールを引く
-    spec.loader.exec_module(module)
-    return module
+    return _draglib().load_vendored("dragowing_markdown", _distribution_source(
+        "vendor/markdown/markdown.py", "draglib/_markdown_backend/markdown.py"))
 
 
 def render_md(source: str) -> str:
@@ -2278,13 +2336,9 @@ def exact_json(value) -> str:
 
 
 def md_inline(value) -> str:
-    """表の外。Markdown に渡す前に HTML の区切りだけを逃がす。"""
+    """Markdown に渡す前に HTML の区切りだけを逃がす。"""
     text = value if isinstance(value, str) else exact_json(value)
     return html.escape(text, quote=False)
-
-
-def md_cell(value) -> str:
-    return md_inline(value).replace("|", "\\|").replace("\r", " ").replace("\n", " ")
 
 
 def spec_from(page: str, div_id: str) -> dict:
@@ -2660,17 +2714,64 @@ def graph_lane_positions(lanes, *, x_coordinates=None):
     return positions
 
 
+def _brain_surface_point(index, total, *, dims):
+    """Map a Fibonacci index onto a static two-lobe brain hull (display only)."""
+    golden = math.pi * (3 - math.sqrt(5))
+    z = 1 - (2 * index + 1) / total
+    radius = math.sqrt(max(0., 1 - z * z))
+    theta = golden * index
+    x0, y0 = radius * math.cos(theta), radius * math.sin(theta)
+    lobe = 1. if x0 >= 0 else -1.
+    # Medial cleft + lateral bulge, slight A-P stretch, mild inferior taper.
+    x = lobe * (.28 + .55 * abs(x0))
+    y = 1.15 * y0
+    height = .9 * z - .05 * y0 * y0
+    if dims == 2:
+        return (x, y)
+    return (x, y, height)
+
+
+def graph_brain_positions(nodes, *, dims=3):
+    """Place nodes on a static brain-shaped hull without inventing edges.
+
+    Geometry only: a deterministic two-lobe silhouette (2D) or volume (3D).
+    Input order is preserved. Not a neuroanatomy atlas, voxel model, or
+    animation. Returned positions are ordinary graph_figure input; ontology
+    membership and relation strength stay with the caller (e.g. ONTO).
+    """
+    nodes = [str(n) for n in nodes]
+    if not nodes or len(set(nodes)) != len(nodes) or dims not in (2, 3):
+        raise ValueError("unique nodes and dims 2 or 3 required")
+    total = len(nodes)
+    return {node: _brain_surface_point(i, total, dims=dims)
+            for i, node in enumerate(nodes)}
+
+
+def graph_brain_shell(*, count=128, dims=3):
+    """Return decorative hull points for a static neuron-style brain cloud.
+
+    Points are display-only coordinates. They are not graph nodes and never
+    become edges. count is a portable positive integer up to 2048.
+    """
+    if dims not in (2, 3) or type(count) is not int or not 1 <= count <= 2048:
+        raise ValueError("shell needs dims 2 or 3 and count 1..2048")
+    return [_brain_surface_point(i, count, dims=dims) for i in range(count)]
+
+
 def graph_figure(nodes, edges, values=None, *, dims=2, title="", positions=None, directed=False,
                  spine=None, labels="all", node_labels=None, edge_labels=None,
                  node_colors=None, edge_colors=None, margin=None,
-                 edge_dashes=None, annotations=None, center=None, steps=None):
+                 edge_dashes=None, annotations=None, center=None, steps=None,
+                 layout=None, shell=None):
     """🕸️ 節点と辺の図（2D は scatter、3D は scatter3d）。分野を問わない: FFSS の槽と管、ONTO の概念と関係など。
 
     nodes は名前の列、edges は (名前, 名前) の列（directed=True は矢印）、values は節点ごとの量（色・ホバー）。
     positions（{名前: (x, y[, z])}）を省くと、2D は円周、3D は球面（フィボナッチ）に同じ順で並べる。
+    layout="brain" は円周/球面の代わりに静止した左右半球シルエットへ置く（概念マップ用）。
     spine は明示した枢軸の順序。labels="spine" は軸以外の常時ラベルを省略するが、ホバーには全節点名を残す。
     center は2D円周配置で原点に置く既存節点ID。残りは入力順で円周上に置き、
-    labels="center" で中心だけを表示する。positions/spine と併用不可。辺は推論しない。
+    labels="center" で中心だけを表示する。positions/spine/layout と併用不可。辺は推論しない。
+    shell はニューロン風の点群殻（整数なら自動生成、座標列なら明示）。節点IDにも辺にもならない。
     node_labels は ID から表示名への対応、edge_labels は入力辺と同順の関係名。表示だけを変え、関係・方向は推論しない。
     Optional node_colors and edge_colors are explicit #RRGGBB lists in input order;
     colored edge traces retain original indices and the existing sampled routes.
@@ -2719,36 +2820,50 @@ def graph_figure(nodes, edges, values=None, *, dims=2, title="", positions=None,
             or any(not isinstance(dash, str) or dash not in
                    ("solid", "dash", "dot", "dashdot", "longdash") for dash in edge_dashes)):
         raise ValueError("edge_dashes needs one supported line style per input edge")
-    notes = []
-    if annotations is not None:
-        if dims != 2 or not isinstance(annotations, (list, tuple)) or len(annotations) > 64:
-            raise ValueError("annotations require a 2D graph and at most 64 labels")
-        for note in annotations:
-            if (not isinstance(note, dict) or set(note) != {"x", "y", "text"}
-                    or any(type(note[axis]) not in (int, float) or not 0 <= note[axis] <= 1
-                           for axis in ("x", "y"))
-                    or not isinstance(note["text"], str) or not note["text"].strip()
-                    or len(note["text"]) > 256
-                    or any(ord(c) < 32 or 0xD800 <= ord(c) <= 0xDFFF for c in note["text"])):
-                raise ValueError("annotation needs x/y in 0..1 and a nonempty text label")
-            notes.append(dict(x=note["x"], y=note["y"], text=escape(note["text"]),
-                              xref="paper", yref="paper", showarrow=False))
+    if annotations is not None and dims != 2:
+        raise ValueError("annotations require a 2D graph and at most 64 labels")
+    notes = _paper_annotations(annotations) or []
     values = [1.0] * len(nodes) if values is None else [float(v) for v in values]
     if len(values) != len(nodes) or not all(math.isfinite(v) for v in values):
         raise ValueError("one finite value per node")
+    if layout is not None and layout != "brain":
+        raise ValueError('layout must be omitted or "brain"')
     if center is not None and (
             not isinstance(center, str) or center not in index or dims != 2
-            or positions is not None or spine is not None):
-        raise ValueError("center requires an existing 2D node ID and no positions or spine")
+            or positions is not None or spine is not None or layout is not None):
+        raise ValueError("center requires an existing 2D node ID and no positions, spine or layout")
     if (labels not in ("all", "spine", "center", "none")
             or labels == "spine" and spine is None
             or labels == "center" and center is None):
         raise ValueError("labels must be all, none, spine with a spine, or center with a center")
     if spine is not None:
-        if positions is not None:
-            raise ValueError("positions and spine are mutually exclusive")
+        if positions is not None or layout is not None:
+            raise ValueError("positions, spine and layout are mutually exclusive")
         spine = [str(n) for n in spine]
         positions = graph_spine_positions(nodes, edges, spine, dims=dims)
+    elif layout == "brain":
+        if positions is not None:
+            raise ValueError("positions, spine and layout are mutually exclusive")
+        positions = graph_brain_positions(nodes, dims=dims)
+    shell_points = None
+    if shell is not None:
+        if type(shell) is int:
+            shell_points = graph_brain_shell(count=shell, dims=dims)
+        elif isinstance(shell, (list, tuple)) and shell:
+            shell_points = []
+            for point in shell:
+                if (not isinstance(point, (list, tuple)) or len(point) != dims
+                        or any(type(c) not in (int, float) for c in point)):
+                    raise ValueError(f"shell needs {dims} finite coordinates per point")
+                try:
+                    coords = tuple(float(c) for c in point)
+                except OverflowError as exc:
+                    raise ValueError("shell coordinate must be finite") from exc
+                if not all(math.isfinite(c) for c in coords):
+                    raise ValueError("shell coordinate must be finite")
+                shell_points.append(coords)
+        else:
+            raise ValueError("shell needs count 1..2048 or a nonempty coordinate list")
     if positions is None:
         n, golden = len(nodes), math.pi * (3 - math.sqrt(5))
         if dims == 2:
@@ -2855,6 +2970,12 @@ def graph_figure(nodes, edges, values=None, *, dims=2, title="", positions=None,
         low, high = min(values), max(values)
         colors = [heat_color(v, low, high) for v in values]
     traces = []
+    if shell_points is not None:
+        # Decorative hull first so concept markers and edges stay on top.
+        traces.append(dict(
+            type=kind, mode="markers", name="殻", hoverinfo="skip",
+            marker=dict(color="#94a3b8", size=3 if dims == 3 else 4, opacity=.45),
+            **{axis: [p[k] for p in shell_points] for k, axis in enumerate(axes)}))
     for (color, dash), lines in line_groups.items():
         indices = line_indices[color, dash]
         meta = {"edges": [list(edges[i]) for i in indices]}
@@ -2880,13 +3001,21 @@ def graph_figure(nodes, edges, values=None, *, dims=2, title="", positions=None,
                            hovertext=relation_hover, hovertemplate="%{hovertext}<extra></extra>",
                            **{axis: [p[k] for p in relation_points] for k, axis in enumerate(axes)}))
     hidden = {"visible": False}
-    layout = {"title": {"text": escape(title)}, "font": {"family": FONT}, "showlegend": False}
+    brain_layout = layout == "brain"
+    figure_layout = {"title": {"text": escape(title)}, "font": {"family": FONT}, "showlegend": False}
     if notes:
-        layout["annotations"] = notes
+        figure_layout["annotations"] = notes
+    meta = {}
     if steps is not None:
-        layout["meta"] = {"steps": _graph_steps(steps, edges, routes, dims)}
+        meta["steps"] = _graph_steps(steps, edges, routes, dims)
+    if shell_points is not None:
+        meta["shell"] = len(shell_points)
+    if brain_layout:
+        meta["layout"] = "brain"
+    if meta:
+        figure_layout["meta"] = meta
     if margin is not None:
-        layout["margin"] = dict(margin)
+        figure_layout["margin"] = dict(margin)
     if dims == 2:
         # Graph labels may extend into caller-supplied margins. Axis clipping
         # remains on the edge traces; the SVG viewport still bounds the graph.
@@ -2895,11 +3024,11 @@ def graph_figure(nodes, edges, values=None, *, dims=2, title="", positions=None,
                 trace["cliponaxis"] = False
         # No coordinate tick labels on a topology graph. Explicit tickvals
         # are also honored by the shared static renderer.
-        layout.update(xaxis={**hidden, "tickvals": []},
-                      yaxis={**hidden, "tickvals": [], "scaleanchor": "x"})
+        figure_layout.update(xaxis={**hidden, "tickvals": []},
+                             yaxis={**hidden, "tickvals": [], "scaleanchor": "x"})
     else:
-        layout["scene"] = {"xaxis": hidden, "yaxis": hidden, "zaxis": hidden, "aspectmode": "data"}
-    spec = {"data": traces, "layout": layout}
+        figure_layout["scene"] = {"xaxis": hidden, "yaxis": hidden, "zaxis": hidden, "aspectmode": "data"}
+    spec = {"data": traces, "layout": figure_layout}
     json.dumps(spec, allow_nan=False)
     return spec
 
@@ -2945,18 +3074,11 @@ def grid_height_figure(matrix, *, title="", connect=False):
     """
     if type(connect) is not bool:
         raise ValueError("connect must be boolean")
-    if (type(matrix) is not list or not 1 <= len(matrix) <= 64
-            or type(matrix[0]) is not list or not 1 <= len(matrix[0]) <= 64):
-        raise ValueError("grid needs 1..64 rows and columns")
-    h, w = len(matrix), len(matrix[0])
+    rows = _matrix_statistics().validate_numeric_matrix(matrix, max_rows=64, max_columns=64)
     nodes, edges, values, positions = [], [], [], {}
-    for y, row in enumerate(matrix):
-        if type(row) is not list or len(row) != w:
-            raise ValueError("grid must be rectangular")
+    for y, row in enumerate(rows):
         for x, value in enumerate(row):
-            if (type(value) not in (int, float)
-                    or type(value) is int and abs(value) > 2**53 - 1
-                    or not math.isfinite(value)):
+            if type(value) is int and abs(value) > 2**53 - 1:
                 raise ValueError("grid needs finite portable numeric values")
             node = f"{y}:{x}"
             nodes.append(node)
@@ -2978,23 +3100,19 @@ def grid_height_figure(matrix, *, title="", connect=False):
     return spec
 
 
-def _de_casteljau(points, t):
-    pts = [list(p) for p in points]
-    while len(pts) > 1:
-        pts = [[(1.0 - t) * a[i] + t * b[i] for i in range(len(a))]
-               for a, b in zip(pts, pts[1:])]
-    return tuple(pts[0])
+@lru_cache(maxsize=1)
+def _spatial_geometry():
+    return _draglib().load_vendored("dragowing_ssis_spatial_paths", _distribution_source(
+        "vendor/ssislib/spatial_paths.py", "draglib/_ssis_backend/spatial_paths.py"))
 
 
 def spatial_figure(anchors=None, elements=(), *, dims=2, title="", x_title="", y_title="",
-                   z_title="", show_anchors=True, anchor_labels=True, margin=None):
+                   z_title="", show_anchors=True, anchor_labels=True, margin=None, timeline=None):
     """📐 基準点（anchors）と図形要素（elements）から 2D / 3D の空間図を描く。
 
-    roughness 等の揺らぎは加えず、渡された基準点・制御点・半径をそのままサンプリングして
-    Plotly の scatter / scatter3d に展開する（2D は plotly_min の SVG 描画にもそのまま対応）。
+    基準点・制御点・半径から SSIS の spatial_paths が生成した座標を、
+    Plotly の scatter / scatter3d に展開する。
     """
-    if dims not in (2, 3):
-        raise ValueError("dims must be 2 or 3")
     if type(show_anchors) is not bool or type(anchor_labels) is not bool:
         raise ValueError("show_anchors and anchor_labels must be boolean")
     if margin is not None and (
@@ -3012,72 +3130,23 @@ def spatial_figure(anchors=None, elements=(), *, dims=2, title="", x_title="", y
             raise ValueError(f"{name} must be a finite portable number")
         return float(value)
 
-    def coords(seq, name="point"):
-        if not isinstance(seq, (list, tuple)) or len(seq) != dims:
-            raise ValueError(f"{name} requires {dims} coordinates")
-        return tuple(num(v, name) for v in seq)
-
-    if anchors is None:
-        anchors = {}
-    if not isinstance(anchors, dict) or len(anchors) > 512:
-        raise ValueError("anchors must be a mapping of at most 512 named points")
-    anchor_map = {}
-    for key, val in anchors.items():
-        if (not isinstance(key, str) or not key.strip() or len(key) > 128
-                or any(ord(c) < 32 or 0xD800 <= ord(c) <= 0xDFFF for c in key)):
-            raise ValueError("anchor names must be nonempty printable strings")
-        anchor_map[key] = coords(val, f"anchor {key}")
-
+    # Keep only visual attributes here. SSIS owns point resolution, geometry
+    # validation and sampling from the compact shape definitions.
+    style_keys = {"name", "color", "dash", "width", "fill", "fillcolor", "opacity"}
     if not isinstance(elements, (list, tuple)) or len(elements) > 256:
         raise ValueError("elements must be a sequence of at most 256 items")
-    if not anchor_map and not elements:
-        raise ValueError("at least one anchor or element required")
-
-    def resolve_point(ref):
-        if isinstance(ref, str):
-            if ref not in anchor_map:
-                raise ValueError(f"unknown anchor: {ref}")
-            return anchor_map[ref]
-        if isinstance(ref, dict):
-            if not set(ref) <= {"anchor", "offset"} or "anchor" not in ref:
-                raise ValueError("anchor reference dict supports only anchor and optional offset")
-            base = resolve_point(ref["anchor"])
-            if "offset" not in ref:
-                return base
-            off = coords(ref["offset"], "offset")
-            return tuple(a + b for a, b in zip(base, off))
-        return coords(ref, "point")
+    geometry = _spatial_geometry().spatial_paths(
+        anchors, [{k: v for k, v in el.items() if k not in style_keys}
+                  if isinstance(el, dict) else el for el in elements], dims=dims)
+    anchor_map = geometry["anchors"]
 
     dashes = ("solid", "dash", "dot", "dashdot", "longdash")
     palette = ("#2f81f7", "#d94f3d", "#2c9e6b", "#9b59b6", "#e08e26", "#0b8fa6")
     axes = "xy" if dims == 2 else "xyz"
     traces = []
 
-    for idx, el in enumerate(elements):
-        if not isinstance(el, dict) or "type" not in el or not isinstance(el["type"], str):
-            raise ValueError("each element must be a dict with a string type")
+    for idx, (el, pts) in enumerate(zip(elements, geometry["paths"], strict=True)):
         kind = el["type"]
-        common = {"type", "name", "color", "dash", "width", "fill", "fillcolor", "opacity"}
-        if kind in ("polyline", "line"):
-            allowed = common | {"points", "closed"}
-            min_pts = 2
-        elif kind == "polygon":
-            allowed = common | {"points"}
-            min_pts = 3
-        elif kind == "bezier":
-            allowed = common | {"points", "steps", "closed"}
-            min_pts = 2
-        elif kind in ("circle", "ellipse"):
-            if dims != 2:
-                raise ValueError(f"{kind} requires dims=2")
-            allowed = common | {"center", "rx", "ry", "steps"}
-        else:
-            raise ValueError(f"unsupported spatial element type: {kind}")
-
-        unknown = set(el) - allowed
-        if unknown:
-            raise ValueError(f"unsupported keys for {kind}: {sorted(unknown)}")
-
         color = _figure_color(el["color"]) if "color" in el else palette[idx % len(palette)]
         dash = el.get("dash", "solid")
         if not isinstance(dash, str) or dash not in dashes:
@@ -3097,45 +3166,6 @@ def spatial_figure(anchors=None, elements=(), *, dims=2, title="", x_title="", y
         name = el.get("name", f"{kind} {idx + 1}")
         if not isinstance(name, str) or not name.strip():
             raise ValueError("element name must be a nonempty string")
-
-        if kind in ("polyline", "line", "polygon"):
-            raw_pts = el.get("points")
-            if not isinstance(raw_pts, (list, tuple)) or len(raw_pts) < min_pts:
-                raise ValueError(f"{kind} requires at least {min_pts} points")
-            pts = [resolve_point(p) for p in raw_pts]
-            closed = el.get("closed", False) if kind != "polygon" else True
-            if type(closed) is not bool:
-                raise ValueError("closed must be boolean")
-            if closed and pts[0] != pts[-1]:
-                pts.append(pts[0])
-        elif kind == "bezier":
-            raw_pts = el.get("points")
-            if not isinstance(raw_pts, (list, tuple)) or not min_pts <= len(raw_pts) <= 16:
-                raise ValueError("bezier requires 2..16 control points")
-            ctrl = [resolve_point(p) for p in raw_pts]
-            steps = el.get("steps", 24)
-            if type(steps) is not int or not 2 <= steps <= 256:
-                raise ValueError("bezier steps must be an integer in 2..256")
-            pts = [_de_casteljau(ctrl, i / steps) for i in range(steps + 1)]
-            closed = el.get("closed", False)
-            if type(closed) is not bool:
-                raise ValueError("closed must be boolean")
-            if closed and pts[0] != pts[-1]:
-                pts.append(pts[0])
-        else:
-            if "center" not in el or "rx" not in el:
-                raise ValueError(f"{kind} requires center and rx")
-            cx, cy = resolve_point(el["center"])
-            rx = num(el["rx"], "rx")
-            ry = num(el.get("ry", rx), "ry")
-            if rx <= 0 or ry <= 0:
-                raise ValueError("radii must be positive")
-            steps = el.get("steps", 48)
-            if type(steps) is not int or not 8 <= steps <= 256:
-                raise ValueError(f"{kind} steps must be an integer in 8..256")
-            pts = [(cx + rx * math.cos(2.0 * math.pi * i / steps),
-                    cy + ry * math.sin(2.0 * math.pi * i / steps))
-                   for i in range(steps + 1)]
 
         trace = {
             "type": "scatter" if dims == 2 else "scatter3d",
@@ -3183,6 +3213,43 @@ def spatial_figure(anchors=None, elements=(), *, dims=2, title="", x_title="", y
             "aspectmode": "data",
         }
         layout = {"scene": scene, "height": 570}
+
+    if timeline is not None:
+        if dims != 3 or not elements or not isinstance(timeline, list) or not timeline:
+            raise ValueError("timeline requires nonempty 3D observations")
+        steps = []
+        bounds = {a: [min(min(t[a]) for t in traces), max(max(t[a]) for t in traces)] for a in axes}
+        for frame in timeline:
+            if not isinstance(frame, dict) or set(frame) != {"label", "paths"}:
+                raise ValueError("each observation needs label and paths")
+            label, paths = frame["label"], frame["paths"]
+            if not isinstance(label, str) or not label.strip() or not isinstance(paths, dict) or not paths:
+                raise ValueError("expected a label and named paths")
+            if not steps:
+                names = [el.get("name") for el in elements]
+                if any(names.count(key) != 1 or not isinstance(key, str) for key in paths):
+                    raise ValueError("each moving path needs a unique element name")
+                moving = list(paths)
+                indices = [names.index(key) for key in moving]
+                if any(elements[j]["type"] != "polyline" for j in indices):
+                    raise ValueError("only polylines can move")
+            if paths.keys() != set(moving):
+                raise ValueError("moving paths must match across observations")
+            points = _spatial_geometry().spatial_paths(
+                anchors, [{"type": "polyline", "points": paths[key]} for key in moving], dims=3)["paths"]
+            update = {}
+            for k, axis in enumerate(axes):
+                update[axis] = [[p[k] for p in path] for path in points]
+                for j, values in zip(indices, update[axis], strict=True):
+                    if not steps and traces[j][axis] != values:
+                        raise ValueError("first observation must match the initial polylines")
+                    bounds[axis][0] = min(bounds[axis][0], min(values))
+                    bounds[axis][1] = max(bounds[axis][1], max(values))
+            steps.append(dict(method="restyle", label=escape(label), args=[update, indices]))
+        for axis, (low, high) in bounds.items():
+            pad = (high - low) * 0.05 or 0.5
+            scene[axis + "axis"]["range"] = [low - pad, high + pad]
+        layout["sliders"] = [dict(active=0, steps=steps, transition=dict(duration=0))]
 
     if title:
         layout["title"] = {"text": escape(title), **TITLE_LEFT}
@@ -3641,9 +3708,13 @@ def figure_fence_text(source: str, *, width: int = 80, ascii_artist=None) -> str
             values = ", ".join(html.unescape(str(t[row])) for t in texts)
             lines.append(f"{pad(label, label_w)} │{bar} {values}")
         if kind == "stacked-bar":
-            lines.append("  ".join(f"{marks[i % len(marks)]} {html.unescape(name)}" for i, name in enumerate(names)))
+            legend = "  ".join(f"{marks[i % len(marks)]} {html.unescape(name)}" for i, name in enumerate(names))
+            lines.append(f"凡例: {legend}" if legend.strip() else legend)
+        elif name := (names[0] if names else ""):
+            lines.append(f"凡例: {html.unescape(name)}")
         lines.append("実数値（表示書式による丸め前）")
-        table(["項目", *[html.unescape(name) or f"系列{i+1}" for i, name in enumerate(names)]],
+        category = ((args.get("y_title") if horizontal else args.get("x_title")) or "項目")
+        table([category, *[html.unescape(name) or f"系列{i+1}" for i, name in enumerate(names)]],
               [(label, *(s[row] for s in series)) for row, label in enumerate(labels)])
         if args.get("value_prefix") or args.get("value_suffix"):
             lines.append(f"表示単位: {args.get('value_prefix', '')}{{値}}{args.get('value_suffix', '')}")
@@ -3681,29 +3752,35 @@ def figure_fence_text(source: str, *, width: int = 80, ascii_artist=None) -> str
             xs = trace["x"]
             if xs:
                 lines.append(f"{' ' * (name_w + 1) if name_w else ''}x: {num(xs[0])} … {num(xs[-1])}")
-        if args.get("y_title"):
-            lines.append(f"y軸: {args['y_title']}")
+        for axis in ("x", "y"):
+            if args.get(axis + "_title"):
+                lines.append(f"{axis}軸: {args[axis + '_title']}")
+        if len(traces) > 1 and any(t.get("name") for t in traces):
+            lines.append("凡例: " + " / ".join(
+                (t.get("name") or f"系列{i + 1}") for i, t in enumerate(traces)))
+        elif len(traces) == 1 and traces[0].get("name") and traces[0]["name"] != (args.get("y_title") or ""):
+            lines.append(f"凡例: {traces[0]['name']}")
         lines.append(f"y: {num(lo)} … {num(hi)}" if values else "y: 数値観測なし")
         # 🎚️ One exact table, read like the page's scroll strip: one x per row, one column per series.
         # Nothing is sampled or rounded; a series with two points at one x shows both, in input order.
         xs = list(dict.fromkeys(v for t in traces for v in t["x"]))
         if spec["layout"]["xaxis"].get("type") != "category" and all(type(v) in (int, float) for v in xs):
             xs.sort()
-        point_labels = args.get("point_labels") if kind == "series" else None
-        columns = []
-        for trace in traces:
-            at = {}
-            for x, y in zip(trace["x"], trace["y"]):
-                at.setdefault(x, []).append(num(y))
-            columns.append(at)
-        if point_labels is not None:
-            at = {}
-            for x, label in zip(traces[0]["x"], point_labels):
-                at.setdefault(x, []).append(str(label))
-            columns.append(at)
-        names = ([args.get("y_title") or traces[0].get("name") or "y"] if len(traces) == 1 else
+        series_names = ([args.get("y_title") or traces[0].get("name") or "y"] if len(traces) == 1 else
                  [t.get("name") or f"系列{i + 1}" for i, t in enumerate(traces)])
-        names += ["点ラベル"] if point_labels is not None else []
+        names, columns = [], []
+        for i, trace in enumerate(traces):
+            names.append(series_names[i])
+            entry = args["series"][i] if kind == "multi-series" else args
+            fields = [trace["y"]]
+            if kind != "gif-series" and entry.get("point_labels") is not None:
+                fields.append(entry["point_labels"])
+                names.append("点ラベル" if len(traces) == 1 else series_names[i] + " 点ラベル")
+            for field in fields:
+                at = {}
+                for x, value in zip(trace["x"], field):
+                    at.setdefault(x, []).append(num(value))
+                columns.append(at)
         x_title = args.get("x_title") or "x"
         if cells(" | ".join([x_title, *names])) > width:
             marks = "①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳"
@@ -3759,9 +3836,14 @@ def figure_fence_text(source: str, *, width: int = 80, ascii_artist=None) -> str
         for label, row in zip(rows, z):
             lines.append(pad(label, row_w) + " " + " ".join(shade(v, lo, hi) * col_w for v in row))
         lines.append(f"{shades[1]} {num(lo)} … {shades[4]} {num(hi)}  · 欠測")
+        for axis in ("x", "y"):
+            if args.get(axis + "_title"):
+                lines.append(f"{axis}軸: {args[axis + '_title']}")
         lines.append("セル値（行・列の入力順）")
         table([args.get("y_title") or "行", args.get("x_title") or "列", "値"],
               [(label, column, v) for label, row in zip(rows, z) for column, v in zip(columns, row)])
+        if args.get("colorbar_title"):
+            lines.append(f"色凡例: {args['colorbar_title']}")
         if args.get("color_range") is not None:
             lines.append("色範囲: " + " … ".join(map(num, args["color_range"])))
     elif kind == "graph":
@@ -3769,6 +3851,12 @@ def figure_fence_text(source: str, *, width: int = 80, ascii_artist=None) -> str
         arrow = "→" if args.get("directed") else "─"
         relation = args.get("edge_labels") or [None] * len(args["edges"])
         label = lambda node: names.get(str(node), str(node))
+        if args.get("layout") == "brain":
+            lines.append("配置: 脳シルエット（静止）")
+        if args.get("shell") is not None:
+            shell = args["shell"]
+            count = shell if type(shell) is int else len(shell)
+            lines.append(f"殻: {count} 点（表示のみ）")
         lines.append("節点: " + ", ".join(label(n) for n in args["nodes"]))
         for (a, b, *_), name in zip(args["edges"], relation):
             lines.append(f"{label(a)} {arrow} {label(b)}" + (f" ({name})" if name else ""))
@@ -3802,14 +3890,34 @@ def figure_fence_text(source: str, *, width: int = 80, ascii_artist=None) -> str
             table(["ID", "座標"], [(name, ", ".join(map(num, coords))) for name, coords in anchors.items()])
         elements = args.get("elements") or ()
         if elements:
-            lines.append("要素")
-            for idx, el in enumerate(elements, 1):
+            lines.append("要素（描画座標・入力順）")
+            axes = "xyz"[:args.get("dims", 2)]
+            headers = ["#", *(args.get(axis + "_title") or axis for axis in axes)]
+            # The figure already contains the provider's resolved/sampled paths.
+            # Do not recalculate the geometry for the terminal projection.
+            for idx, (el, trace) in enumerate(zip(elements, data), 1):
                 ename = el.get("name") or f"{el['type']} {idx}"
                 lines.append(f"- {ename} ({el['type']})")
+                table(headers, ((i, *point) for i, point in enumerate(
+                    zip(*(trace[axis] for axis in axes), strict=True))))
+        if args.get("timeline"):
+            # Use the same resolved coordinates and trace indices as Plotly.
+            headers = ["観測", "系列", "#", *(args.get(axis + "_title") or axis for axis in axes)]
+            rows = []
+            for frame, step in zip(args["timeline"], spec["layout"]["sliders"][0]["steps"], strict=True):
+                update, indices = step["args"]
+                for offset, trace_index in enumerate(indices):
+                    name = elements[trace_index]["name"]
+                    rows.extend((frame["label"], name, i, *point) for i, point in enumerate(
+                        zip(*(update[axis][offset] for axis in axes), strict=True)))
+            table(headers, rows)
     if kind in ("bar", "stacked-bar"):
         for axis in ("x", "y"):
             if args.get(axis + "_title"):
-                lines.append(f"{axis}: {args[axis + '_title']}")
+                lines.append(f"{axis}軸: {args[axis + '_title']}")
+    for note in args.get("annotations") or ():
+        if kind != "graph":
+            lines.append(f"注記: {note['text']} ({note['x']}, {note['y']})")
     lines = [literal(line) for line in lines]
     if ascii_artist is not None:
         # A wide label or a wide matrix is wrapped by the existing owner, not truncated.
@@ -3890,21 +3998,20 @@ def _summary_table(items: list[dict], anchors: list[str]) -> str:
     rows = []
     for item, anchor in zip(items, anchors):
         ident = str(item.get("id") or "")
-        label = html.escape(ident, quote=False).replace("|", "\\|")
-        cells = [f"[{label}](#{anchor})", md_cell(item["statement"]) if isinstance(item.get("statement"), str) else ""]
+        cells = [_markdown_library().make_link(ident, f"#{anchor}"),
+                 item["statement"] if isinstance(item.get("statement"), str) else ""]
         forms = _forms(item)
         for name, _short in _SUMMARY_FORMS:
-            hold, against, rate = _hold_against_rate(forms.get(name))
-            cells.extend((md_cell(hold), md_cell(against), md_cell(rate)))
+            cells.extend(_hold_against_rate(forms.get(name)))
         rows.append(cells)
     return _table(headers, rows)
 
 
-def _table(headers, row_cells) -> str:
-    head = "| " + " | ".join(md_cell(header) for header in headers) + " |"
-    sep = "| " + " | ".join("---" for _ in headers) + " |"
-    body = ["| " + " | ".join(cells) + " |" for cells in row_cells]
-    return "\n".join([head, sep, *body])
+def _table(headers, rows) -> str:
+    """報告値は1行のまま渡し、表の区切りとエスケープは markdown に任せる。"""
+    def cells(row):
+        return [md_inline(v).replace("\r", " ").replace("\n", " ") for v in row]
+    return _markdown_library().table(cells(headers), map(cells, rows)).removesuffix("\n")
 
 
 def _card_columns(cards: list[dict]) -> list[str]:
@@ -3913,7 +4020,7 @@ def _card_columns(cards: list[dict]) -> list[str]:
 
 def _example_table(cards: list[dict]) -> str:
     columns = _card_columns(cards)
-    rows = [[md_cell(card[key]) if key in card else "" for key in columns] for card in cards]
+    rows = [[card.get(key, "") for key in columns] for card in cards]
     return _table(columns, rows)
 
 
@@ -4032,7 +4139,7 @@ def overlap_md(overlap: dict) -> str:
     """領域の件数と単位。円は描かない。"""
     regions = _table(
         ["領域", "count"],
-        [[md_cell(region["name"]), md_cell(region["count"])] for region in overlap["regions"]],
+        [[region["name"], region["count"]] for region in overlap["regions"]],
     )
     conds = overlap["conditions"]
     columns = overlap["columns"]
@@ -4044,7 +4151,7 @@ def overlap_md(overlap: dict) -> str:
         values = [unit["unit"], unit["team_name"], unit["league"], unit["season"], unit["upper_half"]]
         values.extend(unit["in_set"])
         values.extend(unit["values"][col] for col in columns)
-        rows.append([md_cell(value) for value in values])
+        rows.append(values)
     note = "件数は領域の整数である。円は描かない。単位は `team-season`。値は記録のまま。"
     return note + "\n\n" + regions + "\n\n" + _table(headers, rows)
 
@@ -4358,7 +4465,7 @@ def main(argv=None) -> int:
     if args.heatmap is not None:
         try:
             source = sys.stdin.read() if args.heatmap == "-" else Path(args.heatmap).read_text(encoding="utf-8")
-            print(json.dumps(heatmap_scene(json.loads(source)), ensure_ascii=False, allow_nan=False))
+            print(json.dumps(heatmap_scene(_json_structure().parse_json(source)), ensure_ascii=False, allow_nan=False))
         except (ValueError, OSError) as exc:
             parser.exit(1, f"{exc}\n")
         return 0

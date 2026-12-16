@@ -2,6 +2,7 @@
 import hashlib, heapq, itertools, math, re
 from collections import Counter, defaultdict; from dataclasses import asdict, dataclass
 
+from ssislib.centroid import centroid as point_centroid
 from ssislib.result_summary import integer
 
 
@@ -367,7 +368,7 @@ def geometry(structure, *, cutoff=4.0, top=100, max_contacts=100000, distance_bi
     for model in sorted({a.model for a in atoms}):
         selected=[a for a in atoms if a.model==model]
         points=[(a.x,a.y,a.z) for a in selected]
-        centroid=[sum(p[k] for p in points)/len(points) for k in range(3)]
+        centroid=point_centroid(points)
         models[model]={'atoms':len(points),'centroid':centroid,
                        'bounds':[[min(p[k] for p in points),max(p[k] for p in points)] for k in range(3)],
                        'extent':max(math.dist(p,centroid) for p in points)}
