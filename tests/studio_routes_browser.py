@@ -9,7 +9,7 @@ import re
 import struct
 import subprocess
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import unquote, urlsplit
 import zipfile
 import zlib
 from xml.etree import ElementTree
@@ -142,6 +142,80 @@ def _imported(page, action, file):
     with page.expect_file_chooser() as chosen:
         row.click()
     chosen.value.set_files(file)
+
+
+def test_studio_toon_in_the_manuscript_preview_and_offline_html(browser, studio_origin, tmp_path):
+    """The manual's own draft, a PNG, and a refused image. Only the editor needs Pyodide."""
+    manual = (Path(__file__).resolve().parents[1] / "docs/tool-better-than-word.md").read_text(encoding="utf-8")
+    example = manual.split("````markdown\n")[1].split("\n````")[0]
+    png = "data:image/png;base64," + base64.b64encode(_fixture_png()).decode()
+    image = '''```toon
+scene:
+  width: 320
+  height: 180
+  layers[1]{id,kind,x,y,w,h,src}:
+    photo,image,0,0,320,180,"SOURCE"
+```'''
+    outside = "https://example.invalid/photo.png"
+    draft = "\n\n".join([image.replace("SOURCE", outside), example, image.replace("SOURCE", png), "## 末尾"])
+    with browser.new_context() as context:
+        page = context.new_page()
+        requests = []
+        page.on("request", lambda request: requests.append(request.url))
+        assert page.goto(studio_origin + "/tools/#better-than-word").ok
+        source = page.locator("#rich-markdown-source")
+        expect(source).to_be_visible()
+        expect(page.locator("#slide-studio iframe")).to_have_count(0)
+        source.fill(draft)
+        live = page.frame_locator("#rich-markdown-live")
+        images = live.locator("img.rich-studio-image")
+        expect(images).to_have_count(4, timeout=120000)
+        expect(live.locator(".rich-fence-error")).to_contain_text("PNG")
+        expect(live.locator("pre code")).to_contain_text(outside)
+        expect(live.locator("h2")).to_have_text("末尾")
+        expect(page.locator("#slide-studio")).to_be_hidden()
+        assert page.evaluate("uiViews.current") == "better-than-word" and outside not in requests
+        studio = page.locator("#slide-studio iframe").element_handle().content_frame()
+        before = studio.evaluate("IronmateSlideStudio.deck")
+        page.locator("#rich-markdown-layer").select_option("paged")
+        expect(live.locator("section.markdown-page")).to_have_count(2)
+        wrong_size = draft.replace("width: 320", "width: 300", 3)
+        source.fill(wrong_size)
+        expect(live.locator("#page-2 .rich-fence-error")).to_contain_text("同じ幅・高さ")
+        expect(live.locator("#page-2 img")).to_have_count(1)
+        fixed = draft.replace(outside, png).replace("変更後", "修正後")
+        source.fill(fixed)
+        expect(images).to_have_count(5)
+        expect(live.locator(".rich-fence-error")).to_have_count(0)
+        expect(live.locator("#page-1 img")).to_have_count(2)
+        expect(live.locator("#page-2 img")).to_have_count(3)
+        urls = images.evaluate_all("imgs => imgs.map(i => i.src)")
+        assert all(url.startswith("data:image/svg+xml") for url in urls)
+        svg = [ElementTree.fromstring(unquote(url.split(",", 1)[1])) for url in urls]
+        assert svg[0].find(".//{*}image").attrib["href"].startswith("data:image/png;base64,")
+        assert ["".join(root.itertext()) for root in svg[1:4]] == ["観測記録", "変更前", "修正後"]
+        for width in (320, 1280):
+            page.set_viewport_size({"width": width, "height": 848})
+            for theme in ("github-like", "terminal"):
+                menu = page.locator('.ui-chrome [data-menu="settings"]')
+                if not menu.evaluate("d => d.open"):
+                    menu.locator("> summary").click()
+                page.select_option(".ui-chrome [data-ui-theme-switch]", theme)
+                menu.locator("> summary").click()
+                expect(live.locator("body")).to_have_attribute("data-ui-theme", theme)
+                assert images.evaluate_all("imgs => imgs.every(i => i.naturalWidth === 320 && i.width <= i.parentElement.clientWidth)")
+                assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+        menu = page.locator('.ui-chrome [data-menu="save"]')
+        menu.locator("> summary").click()
+        target = tmp_path / "pages.html"
+        target.write_bytes(_download(page, menu.locator('[data-chrome-action="paged-html"]:visible')))
+        expect(source).to_have_value(fixed)
+        assert studio.evaluate("IronmateSlideStudio.deck") == before
+        exported = context.new_page()
+        exported.goto(target.as_uri())
+        expect(exported.locator("script, iframe, [data-rich-studio]")).to_have_count(0)
+        assert exported.locator(".markdown-page img").evaluate_all("imgs => imgs.map(i => i.src)") == urls
+        assert exported.locator("img").evaluate_all("imgs => imgs.every(i => i.naturalWidth === 320)")
 
 
 @pytest.mark.parametrize("mobile", [False, True], ids=["desktop", "touch-390"])

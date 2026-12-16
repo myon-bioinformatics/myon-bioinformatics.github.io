@@ -54,7 +54,8 @@ SAVES = {"markdown": "📝 Markdown", "docx": "📄 Word", "paged-html": "🌐 H
          "csv": "🧮 CSV（最初の表）", "json": "🧾 JSON（最初のJSONコード）", "base64": "🧬 Base64（原稿）",
          "pptx": "📽 PowerPoint", "xlsx": "📊 Excel"}
 # 🔍 What lies between the manuscript and the page, shown in the page's place (``layer``); "" is the page itself.
-LAYERS = {"": "📄 仕上がり", "blocks": "🧱 ブロック", "html": "🌐 HTML", "outline": "🔗 見出し・リンク", "base64": "🧬 Base64・SHA-256"}
+LAYERS = {"": "📄 仕上がり", "paged": "📑 改ページプレビュー", "blocks": "🧱 ブロック", "html": "🌐 HTML",
+          "outline": "🔗 見出し・リンク", "base64": "🧬 Base64・SHA-256"}
 
 # This belongs to the nested scriptless document, not the joined host view.
 # Escape it as a srcdoc attribute so the host's metadata stripping cannot
@@ -101,6 +102,13 @@ CSS = """
 #rich-markdown-document .rich-markdown-contents{margin:0 0 16px}
 #rich-markdown-document .rich-markdown-contents ul{margin:0;padding-left:1.25rem}
 #rich-markdown-document .rich-markdown-contents a{display:inline-block;padding:10px 0}
+#rich-markdown-document>.markdown-page{min-width:0;padding:1rem;border:1px solid var(--ui-border);margin-bottom:1rem}
+#rich-markdown-document>.markdown-page::before{content:attr(aria-label);display:block;font-size:.85rem;font-weight:600}
+"""
+
+PREVIEW_CSS = """
+.rich-studio-image{display:block;max-width:100%;height:auto;margin:0 auto 1rem}
+.rich-fence-error{border-inline-start:3px solid currentColor;padding-inline-start:.75rem;overflow-wrap:anywhere}
 """
 
 # 📏 A manuscript on a tool's page keeps RenderMarket's narrow-page contract (its render_document's ``main.ui-page``): code at
@@ -239,11 +247,65 @@ const framed = () => framing ??= (async () => {
   article.hidden = true; frame.hidden = false;
   return page;
 })();
+// Load the existing studio only for an illustration. Mounting keeps the current
+// view and its draft. Only the model's pure scene operations touch the input.
+const studioImages = async pre => {
+  const payload = pre.dataset.richStudio;
+  if (payload.length > 262144) throw Error('画像の指定が大きすぎます。');
+  const scenes = JSON.parse(payload);
+  const view = document.querySelector('#slide-studio[data-ui-view]');
+  if (view) globalThis.uiViews?.mount(view);
+  const studio = view?.querySelector('iframe.ui-view-frame');
+  if (!studio) throw Error('画像・スライド工房を利用できません。');
+  if (!studio.dataset.ready) await new Promise(done => studio.addEventListener('load', done, {once:true}));
+  const {StudioCore: core, IronmateSlides: decks} = studio.contentWindow;
+  if (!core || !decks) throw Error('画像・スライド工房を読み込めませんでした。');
+  const {slides} = decks.validate({schema: decks.SCHEMA, slides: scenes.map((scene, index) => {
+    if (!Array.isArray(scene?.layers)) throw Error((index + 1) + '枚目に layers が必要です。');
+    return {schema: core.SCHEMA, background: '#FFFFFF', ...scene,
+      layers: scene.layers.map(layer => ({rotation: 0, opacity: 1,
+        ...(layer?.kind === 'image' ? {cell: 1, levels: 256} : {}), ...layer}))};
+  })});
+  const output = pre.ownerDocument.createDocumentFragment();
+  for (const [index, scene] of slides.entries()) {
+    const sources = new Map();
+    for (const layer of scene.layers) {
+      if (layer.kind !== 'image') continue;
+      const {bytes, mime} = core.imageText(layer.src);
+      const picture = await core.picture(new Blob([bytes], {type: mime}));
+      if (layer.cell === 1 && layer.levels === 256) sources.set(layer.id, picture.src);
+      else {
+        const image = new Image();
+        image.src = picture.src;
+        await image.decode();
+        sources.set(layer.id, core.mosaicSource(image, layer.cell, layer.levels));
+      }
+    }
+    const svg = core.svg(scene, layer => sources.get(layer.id) ?? layer.src);
+    const img = new Image();
+    img.className = 'rich-studio-image';
+    img.alt = [String(index + 1) + ' / ' + slides.length, ...scene.layers.map(l => l.text || l.name || l.id)].filter(Boolean).join(' · ');
+    img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+    await img.decode();
+    output.append(img);
+  }
+  pre.replaceWith(output);
+};
 // Only complete fences delegated by Markdown carry this marker. The template is
 // inert; no visitor HTML or generated renderer output is attached to the host.
 const enhance = async drawn => {
   const template = document.createElement('template');
   template.innerHTML = drawn;
+  for (const pre of template.content.querySelectorAll('pre[data-rich-studio]')) {
+    try { await studioImages(pre); }
+    catch (error) {
+      const message = pre.ownerDocument.createElement('p');
+      message.className = 'rich-fence-error';
+      message.textContent = '⚠️ 画像・スライド　' + (error.name === 'EncodingError' ? '画像を読み込めません。' : error.message);
+      pre.removeAttribute('data-rich-studio');
+      pre.before(message);
+    }
+  }
   for (const pre of template.content.querySelectorAll('pre[data-rich-markdown-language]')) {
     const language = pre.dataset.richMarkdownLanguage, code = pre.firstElementChild;
     if (!cfg.languages.includes(language) || code?.localName !== 'code') continue;
@@ -262,24 +324,32 @@ const enhance = async drawn => {
 };
 // 🔍 A layer between the manuscript and the page (``layer`` in Python) shows in the page's place; the page itself stays drawn under it.
 const layerSelect = at('layer'), layerView = at('layer-view'), preview = at('preview');
-let layerTurn = 0;
+let layerTurn = 0, paged = false;
 const showLayer = async report => {
   const kind = layerSelect.value, turn = ++layerTurn;
-  if (!kind) { delete preview.dataset.layer; layerView.hidden = true; return; }
+  if (!kind || kind === 'paged') { delete preview.dataset.layer; layerView.hidden = true; return; }
   preview.dataset.layer = kind; layerView.hidden = false;
   const text = await python(report, 'layer', kind, box.value);
   if (turn === layerTurn && layerSelect.value === kind) layerView.textContent = text;
 };
 layerSelect.addEventListener('change', async () => {
   const report = action(), progress = text => report(text, false);
-  try { await showLayer(progress); report(''); } catch (error) { report(failure(error)); }
+  try {
+    const next = layerSelect.value === 'paged';
+    if (next !== paged) {
+      paged = next;
+      clearTimeout(later);
+      await show(progress);
+    } else await showLayer(progress);
+    report('');
+  } catch (error) { report(failure(error)); }
 });
 const show = async (report, prebuilt) => {
   const turn = ++asked;
   try {
-    let content = prebuilt;
+    let content = paged ? undefined : prebuilt;
     if (content === undefined) {
-      const drawn = await python(report, 'preview', box.value, cfg.languages);
+      const drawn = paged && !box.value.trim() ? '' : await python(report, 'preview', box.value, cfg.languages, paged);
       if (turn !== asked) return;
       content = await enhance(drawn);
     }
@@ -290,7 +360,7 @@ const show = async (report, prebuilt) => {
       for (const {name, value} of from.attributes) to.setAttribute(name, value);
     // Parse final markup in the CSP-protected document, not by adopting live nodes.
     page.body.firstElementChild.innerHTML = content;
-    if (layerSelect.value) await showLayer(report);
+    await showLayer(report);
     return true;
   } catch (error) {
     if (turn === asked) throw error;
@@ -548,7 +618,7 @@ def preset_documents() -> dict[str, str]:
     return {path: gathered_markdown(text, notes) for _, path, text in notes}
 
 
-def _fence_renderers(md, *, ascii_artist, dragowing, blocks=False, ffss_tabs=None):
+def _fence_renderers(md, *, ascii_artist, dragowing, blocks=False, ffss_tabs=None, studio=False):
     """Use the same small provider composition in the build and editor room."""
     from pswlib import render_market as market
 
@@ -571,9 +641,24 @@ def _fence_renderers(md, *, ascii_artist, dragowing, blocks=False, ffss_tabs=Non
 
     def hints(rows):   # 💡 a manuscript's hints where the side can't take them (📝 the editor): their table
         return md.markdown_to_html(hints_markdown(rows))
+
+    def illustration(name, value):
+        """The scriptless document gets an image or escaped source. Ironmate owns the schema and SVG."""
+        scenes = [value] if name == "scene" else value
+        if not isinstance(scenes, list) or not all(isinstance(scene, dict) for scene in scenes):
+            raise ValueError("expected a scene or an array of slides")
+        data = json.dumps(scenes, ensure_ascii=False, allow_nan=False, separators=(",", ":"))
+        if len(data.encode("utf-8")) > 256 * 1024:
+            raise ValueError("TOON decoded byte limit exceeded")
+        marker = f' data-rich-studio="{html.escape(data)}"' if studio else ""
+        source = html.escape(_toon_codec().dumps({name: value}))
+        return f'<pre{marker}><code class="language-toon">{source}</code></pre>'
+
+    kinds = {"ffss": ffss, "hints": hints, "scene": lambda value: illustration("scene", value),
+             "slides": lambda value: illustration("slides", value)}
     composed.update(market.fence_renderers(
         markdown=md, toon=codec, ascii_artist=ascii_artist, dragowing=dragowing, blocks=blocks,
-        kinds={"ffss": ffss, "hints": hints},
+        kinds=kinds,
     ))
     return composed
 
@@ -587,7 +672,7 @@ def preview(text, languages=(), paged=False):
     import dragowing
     import markdown as md
 
-    drawn, live = _drawn(), _fence_renderers(md, ascii_artist=aa, dragowing=dragowing)
+    drawn, live = _drawn(), _fence_renderers(md, ascii_artist=aa, dragowing=dragowing, studio=True)
     deferred = set(languages) - set(live)
 
     def owner(language):
@@ -600,8 +685,19 @@ def preview(text, languages=(), paged=False):
                 return fallback.replace("<pre>", f'<pre data-rich-markdown-language="{html.escape(language)}">', 1)
             try:
                 return live[language](body)
-            except Exception:  # half typed or refused: retain the source, not an executable fragment
-                return md.markdown_to_html(md.code_block(body, language))
+            except Exception as error:  # half typed or refused: retain the source, not an executable fragment
+                fallback = md.markdown_to_html(md.code_block(body, language))
+                if isinstance(error, (ImportError, FileNotFoundError)):
+                    reason = "この図に必要な描画機能を読み込めません。"
+                elif language == "toon" and str(error) == "TOON fence byte limit exceeded":
+                    reason = "1ブロックを65,536バイト以内にしてください。"
+                elif language == "toon" and isinstance(error, _toon_codec().ToonDecodeError) and error.line:
+                    reason = f"ブロック内の{error.line}行目　{html.escape(error.msg[:160])}"
+                elif language == "toon":
+                    reason = "種類・字下げ・配列の件数と値を確認してください。"
+                else:
+                    reason = "記法と値を確認してください。"
+                return f'<p class="rich-fence-error">⚠️ {html.escape(language)}　{reason}</p>' + fallback
         return draw
     renderers = {
         language: owner(language) for language in {key.partition("\n")[0] for key in drawn} | set(live) | deferred
@@ -869,7 +965,8 @@ def render_terminal(source: str, *, color: bool = True, width: int = 80) -> str:
     def hints(rows):   # 💡 the same table as in the editor
         return md.markdown_to_terminal(hints_markdown(rows), color=color, width=width)
     composed.update(market.terminal_fence_renderers(
-        markdown=md, toon=codec, ascii_artist=aa, dragowing=_dragowing(), kinds={"ffss": ffss, "hints": hints},
+        markdown=md, toon=codec, ascii_artist=aa, dragowing=_dragowing(),
+        kinds={"ffss": ffss, "hints": hints, "scene": lambda _: None, "slides": lambda _: None},
         color=color, width=width,
     ))
     return md.markdown_to_terminal(source, color=color, width=width, fence_renderers=composed)
@@ -927,7 +1024,7 @@ def panel(ui):
     config = json.dumps({"pyodide": _module("rich_markdown_chat", ROOT / "scripts/chat.py").RUNTIME["pyodide"],
                          "sources": "rich-markdown/python.json", "saves": list(saves),
                          "languages": list(build_time),
-                         "paged_css": shared_css + PAGED_CSS,
+                         "paged_css": shared_css + PREVIEW_CSS + PAGED_CSS,
                          "presets": presets_map, "source": SOURCE,
                          "preset_fragments": {path: markup for path, markup in fragments.items()
                                               if path != SOURCE}}).replace("<", "\\u003c")
@@ -944,8 +1041,8 @@ def panel(ui):
     layers = "".join(f'<option value="{key}">{html.escape(label)}</option>' for key, label in LAYERS.items())
     body = (
         '<main id="rich-markdown-panel">'
-        '<p><label for="rich-markdown-layer">🔍 中間データ</label> '
-        f'<select class="ui-input" id="rich-markdown-layer" aria-label="中間データ">{layers}</select></p>'
+        '<p><label for="rich-markdown-layer">🔍 プレビュー・中間データ</label> '
+        f'<select class="ui-input" id="rich-markdown-layer">{layers}</select></p>'
         '<div id="rich-markdown-workspace">'
         '<details open><summary>✍️ Markdown 原稿（📂 入力・💾 出力）</summary>'
         '<textarea id="rich-markdown-source" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="Markdown 原稿" data-chrome-copy="Markdown 原稿" placeholder="# 見出し&#10;ここに Markdown を書く、または 📂 で読み込み">' + html.escape(source) + '</textarea>'
@@ -965,7 +1062,7 @@ def panel(ui):
         + ui.chrome_rows_script({"open": opens, "save": [{"label": label, "key": key} for key, label in saves.items()]}) + '</main>'
     )
     page = ui.render_document(title="📝 Better than Word", theme="github-like", trusted_html=body,
-                              css=shared_css + CSS)
+                              css=shared_css + PREVIEW_CSS + CSS)
     page = ui.add_part(page, {"js": SCRIPT})
     room = {"makimono_pyodide.py": files("pswlib") / "makimono_pyodide.py",
             **{f"pswlib/{name}": files("pswlib") / name for name in ("html.py", "mathml.py", "render_market.py")},

@@ -901,6 +901,23 @@ math:
     target = save(manuscript, "pages.html")
     expect(live.locator("hr")).to_have_count(2, timeout=60000)
     expect(live.locator(".markdown-page")).to_have_count(0)
+    layer = page.locator("#rich-markdown-layer")
+    layer.select_option("paged")
+    preview = live.locator("section.markdown-page")
+    expect(preview).to_have_count(3)
+    expect(preview.first.locator("pre code")).to_have_text("---")
+    expect(preview.nth(1)).to_be_empty()
+    expect(preview.last.locator(".dragowing-figure img")).to_be_visible()
+    expect(source).to_have_value(manuscript)
+    edited = manuscript + "\n---\n\n## 追記\n"
+    source.fill(edited)
+    expect(preview).to_have_count(4)
+    expect(preview.last.locator("h2")).to_have_text("追記")
+    layer.select_option("")
+    expect(live.locator("hr")).to_have_count(3)
+    expect(preview).to_have_count(0)
+    expect(source).to_have_value(edited)
+
     exported = page.context.new_page()
     try:
         exported.set_viewport_size({"width": width, "height": 848})
