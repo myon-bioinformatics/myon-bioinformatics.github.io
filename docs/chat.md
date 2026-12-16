@@ -12,8 +12,9 @@
 `words` は固定文言（`/help` と `/here` の見出し・表の列名・脚注・分からないときと
 `/ask` の案内、`/md` の数え方のラベル、`/table`・`/flow`・`/compress` の使い方、
 `/test-results` の未共有・検索語の上限・集計のラベル、`/find`・`/show` の
-索引なし・「すべて」・表の列名）で、`name` と `text` を持ちます。
-文言の名前そのものは `scripts/chat.py` が決める26です。
+索引なし・「すべて」・表の列名、`/guide`・`/triage` の使い方・見出し・案内）で、
+`name` と `text` を持ちます。文言の名前そのものは `scripts/chat.py` が決める34です。
+`guide_unavailable` の `{error}` は例外の型名が入る場所です。
 
 コマンドや道具の文言を直す・足すときはこの表だけを直します。`scripts/chat.py` の
 `chat_manuscript` が読み、形（名前の重複なし、例が1つ以上あること）を確かめて
@@ -167,7 +168,7 @@ kinds[6]:
     aliases[1]: "テスト"
   - name: "data"
     icon: "📊"
-words[26]:
+words[34]:
   - name: "help_heading"
     text: "## 💬 コマンド"
   - name: "help_command_column"
@@ -220,4 +221,20 @@ words[26]:
     text: "大きさ"
   - name: "find_kind_column"
     text: "種類"
+  - name: "guide_usage"
+    text: "🧭 例: `/guide ImportError` · `/guide No module named yaml`"
+  - name: "guide_unpublished"
+    text: "⏸ 事前生成したエラーガイドが未公開です。/triage は引き続き利用できます。"
+  - name: "guide_heading"
+    text: "🧭 **以下は原因候補です。修正前に確認してください。**"
+  - name: "guide_unavailable"
+    text: "⏸ エラーガイドの検証または読み込みができません（{error}）。/triage は引き続き利用できます。"
+  - name: "triage_usage"
+    text: "🧯 `/triage` の後に失敗のログ（traceback・Node のスタック・JUnit XML・Actions のログ）を貼る"
+  - name: "triage_heading"
+    text: "### 🧯 Err-o-RoadRunner triage"
+  - name: "triage_compare"
+    text: "🧾 前回の実行と比べる（新規・継続・解消）→ [💬 横断チャット](#chat)"
+  - name: "triage_ask_hint"
+    text: "🤖 `/ask この失敗は？` で 💡 を説明（推測）"
 ```
