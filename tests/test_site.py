@@ -1381,9 +1381,9 @@ def test_the_screen_carries_the_site_chrome_once_and_every_door_is_a_panel():
         assert all(card['words'].keys() <= set(json.loads(html.unescape(re.search(r'data-words="([^"]*)"', page)[1]))) for card in PAGES._front_module().PORTAL if 'words' in card), name
         assert page.count('<div class="ui-chrome') == 1 and '<span class="ui-board-clock" data-clock>--:--:--</span>' in page, name
         assert len(module[0].findall(page)) == 1 and page.count(module[1]) == 1 and page.count('<div class="ui-door-foot">') == 1, name
-        foot = re.search(r'<p class="ui-door-extras"><button type="button" class="ui-door-card-open" popovertarget="ui-door-card-0" title="自己紹介" '
-                         r'aria-label="自己紹介">🐦</button><span class="ui-door-size"[^>]*>📦 (\d+) KB</span></p>'
-                         r'<div class="ui-door-card" id="ui-door-card-0" popover aria-label="自己紹介">(.*?)</div></div>', page)
+        foot = re.search(r'<p class="ui-door-extras"><button type="button" class="ui-door-card-open" popovertarget="ui-door-card-0" title="About" '
+                         r'aria-label="About">🐦</button><span class="ui-door-size"[^>]*>📦 (\d+) KB</span></p>'
+                         r'<div class="ui-door-card" id="ui-door-card-0" popover aria-label="About">(.*?)</div></div>', page)
         assert foot and abs(int(foot[1]) - len(full.encode('utf-8')) / 1024) <= 1, name                     # 🐦 who made it and 📦 this page's own size
         assert all(f'href="{row["href"]}"' in foot[2] for row in PAGES._front_module().about()['links']), name
         assert f'<a class="ui-world-home" href="{prefix}index.html#tools"' in page, name

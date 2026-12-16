@@ -22,7 +22,7 @@ The 🐦 at the foot of every page opens a card: the 👋 above (docs/intro.ja.m
 
 ```toon
 about:
-  label: 自己紹介
+  label: About
   links[4]{label,href}:
     🐙 GitHub,"https://github.com/myon-bioinformatics"
     🔆 lit.link,"https://lit.link/myon123"
