@@ -2745,7 +2745,9 @@ def test_each_notation_draws_the_profile_its_own_way(page, site):
     for mode in MODES:                                          # and every mode carries the same data
         select_mode(page, mode)
         expect(profile).to_contain_text("Bioinformatics")
-        expect(page.locator("#projects-shelf")).to_contain_text("nvd_nist_known_vulns")
+        expect(page.locator('#projects-shelf li[data-project="nvd_nist_known_vulns"] .ui-console-name')).to_have_text("NVD")
+        expect(page.locator("#projects-shelf .ui-console-text")).to_have_count(0)
+        expect(page.locator('#repository-details a[href="https://github.com/myon-bioinformatics/nvd_nist_known_vulns"]')).to_have_text("nvd_nist_known_vulns")
 
 
 def test_notation_colours_come_from_css_variables(page, site):
