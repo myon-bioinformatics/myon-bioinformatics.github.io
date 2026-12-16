@@ -1695,10 +1695,14 @@ def test_console_filters_preserve_aliases_canonical_names_and_optional_informati
     page.goto("/")
     page.locator("#project-filters > summary").click()
     search = page.locator("#project-search-input")
-    for query in ("DRAW", "DRAgoWing", "makimono", "nvd_nist_known_vulns"):
+    for query, canonical in (("DRAW", "DRAgoWing"), ("DRAgoWing", "DRAgoWing"),
+                             ("makimono", "MAKIMONO"), ("nvd_nist_known_vulns", "nvd_nist_known_vulns")):
         search.fill(query)
-        expect(page.locator("#projects-shelf li:visible")).to_have_count(1)
-        expect(page.locator("#projects-shelf li:visible a")).to_have_attribute("href", re.compile(r"^https://"))
+        target = page.locator(f'#projects-shelf li[data-project="{canonical}"]')
+        expect(target).to_be_visible()
+        expected = next(repo.get("pages") or repo["url"] for repo in ACTIVE if repo["name"] == canonical)
+        expect(target.locator("a")).to_have_attribute("href", expected)
+        # Description and topic matches may legitimately include other repositories.
     search.fill("no-such-repository-987654321")
     expect(page.locator("#projects-shelf li:visible")).to_have_count(0)
     search.fill("")
@@ -1711,6 +1715,11 @@ def test_console_filters_preserve_aliases_canonical_names_and_optional_informati
     expect(page.locator("#projects-shelf li:visible")).to_have_count(COUNT)
     assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1")
     expect(page.locator("#repository-details, #guide-demos, #ai-highlights, #weekly")).to_have_count(4)
+    page.locator("#ai-highlights > summary").click()
+    expect(page.locator("#ai-highlights-status")).to_contain_text("live GitHub data is unavailable")
+    expect(page.locator("#ai-highlights-list li")).to_have_count(3)
+    page.locator("#ai-highlights-refresh").click()
+    expect(page.locator("#ai-highlights-list li")).to_have_count(3)
 
 
 def test_a_repository_console_says_its_topics_under_it_and_a_tool_console_opens_its_screen(page):
