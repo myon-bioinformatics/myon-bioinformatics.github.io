@@ -1,4 +1,4 @@
-"""🧬 The front page in a real browser: catalog, search and topics, display modes, colour themes, AI highlights, brand.
+"""🧬 The front page in a real browser: catalog, search and topics, display modes, colour themes, brand.
 
 The page is built by scripts/front_page.py; its catalog rules and notations are checked without a browser in
 tests/test_site.py. These tests drive Chromium (Python Playwright, the ``browser`` dependency group) against the staged
@@ -1584,7 +1584,6 @@ def page(site, browser):
     tab = context.new_page()
     tab.route("https://img.shields.io/**", lambda route: route.fulfill(
         status=200, content_type="image/svg+xml", path=str(ROOT / "tests/fixtures/github-stars.svg")))
-    tab.route("https://api.github.com/**", lambda route: route.fulfill(status=503, body="{}"))
     try:
         yield tab
     finally:
@@ -1655,7 +1654,8 @@ def test_every_active_repository_is_a_console_in_every_display_mode(page):
     assert len(set(names)) == len(ACTIVE)
     assert all(len(name) <= 8 or name in {"BlueProbe", "Portfolio"} for name in names)
     expect(page.locator(".project-status")).to_have_count(0)
-    expect(page.locator("#project-search-input, #ai-highlights, #weekly")).to_have_count(3)
+    expect(page.locator("#project-search-input, #weekly")).to_have_count(2)
+    expect(page.locator("#ai-highlights")).to_have_count(0)
 
 
 @pytest.mark.parametrize("theme", ("github-like", "terminal"))
@@ -1714,12 +1714,7 @@ def test_console_filters_preserve_aliases_canonical_names_and_optional_informati
     topic.select_option("")
     expect(page.locator("#projects-shelf li:visible")).to_have_count(COUNT)
     assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1")
-    expect(page.locator("#repository-details, #guide-demos, #ai-highlights, #weekly")).to_have_count(4)
-    page.locator("#ai-highlights > summary").click()
-    expect(page.locator("#ai-highlights-status")).to_contain_text("live GitHub data is unavailable")
-    expect(page.locator("#ai-highlights-list li")).to_have_count(3)
-    page.locator("#ai-highlights-refresh").click()
-    expect(page.locator("#ai-highlights-list li")).to_have_count(3)
+    expect(page.locator("#repository-details, #guide-demos, #weekly")).to_have_count(3)
 
 
 def test_repository_console_is_compact_and_details_keep_canonical_names_and_a_tool_opens_its_screen(page):
