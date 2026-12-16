@@ -14,6 +14,7 @@ import html
 import importlib.util
 import json
 import re
+import struct
 import sys
 from html.parser import HTMLParser
 from itertools import count
@@ -72,9 +73,9 @@ PREVIEW_DOCUMENT = (
 CSS = """
 #rich-markdown-panel{min-width:0;max-width:72rem;margin:auto;padding:16px}
 #rich-markdown-panel *{box-sizing:border-box}
-#rich-markdown-workspace{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:16px;align-items:start}
+#rich-markdown-workspace{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;align-items:start}
 #rich-markdown-workspace>*{min-width:0}
-@media(max-width:900px){#rich-markdown-workspace{grid-template-columns:minmax(0,1fr)}}
+@media(min-width:901px){#rich-markdown-workspace:has(>details[open]){grid-template-columns:minmax(0,1fr) minmax(0,2fr)}}
 #rich-markdown-document{overflow-wrap:anywhere}
 #rich-markdown-html-source{display:block;width:100%;min-height:8rem;max-height:32rem;field-sizing:content;overscroll-behavior:contain;resize:vertical;font-family:ui-monospace,monospace;color:inherit;background:transparent;border:1px solid var(--ui-border);border-radius:8px;padding:12px}
 #rich-markdown-document h1,#rich-markdown-document h2,#rich-markdown-document h3{text-wrap:balance}
@@ -259,12 +260,7 @@ const studioImages = async pre => {
   if (!studio.dataset.ready) await new Promise(done => studio.addEventListener('load', done, {once:true}));
   const {StudioCore: core, IronmateSlides: decks} = studio.contentWindow;
   if (!core || !decks) throw Error('画像・スライド工房を読み込めませんでした。');
-  const {slides} = decks.validate({schema: decks.SCHEMA, slides: scenes.map((scene, index) => {
-    if (!Array.isArray(scene?.layers)) throw Error((index + 1) + '枚目に layers が必要です。');
-    return {schema: core.SCHEMA, background: '#FFFFFF', ...scene,
-      layers: scene.layers.map(layer => ({rotation: 0, opacity: 1,
-        ...(layer?.kind === 'image' ? {cell: 1, levels: 256} : {}), ...layer}))};
-  })});
+  const {slides} = decks.validate({schema: decks.SCHEMA, slides: scenes.map(scene => ({schema: core.SCHEMA, ...scene}))});
   const output = pre.ownerDocument.createDocumentFragment();
   for (const [index, scene] of slides.entries()) {
     const sources = new Map();
@@ -619,10 +615,62 @@ def preset_documents() -> dict[str, str]:
     return {path: gathered_markdown(text, notes) for _, path, text in notes}
 
 
+def studio_css(fragment):
+    """Pages without a studio drawing need no extra style."""
+    return PREVIEW_CSS if 'class="rich-studio-image"' in fragment or 'class="rich-fence-error"' in fragment else ""
+
+
 def _studio_renderers(md, render):
     """Inline assets share the manuscript input budget. Ironmate checks each scene and deck."""
     return {name: md.ToonValueRenderer(functools.partial(render, name), max_bytes=MANUSCRIPT_MIB * 2 ** 20)
             for name in ("scene", "slides")}
+
+
+def _studio_scene(scene):
+    """Expand the manuscript's optional fields once, for both PSWB and the live Ironmate model."""
+    if not isinstance(scene, dict) or not isinstance(scene.get("layers"), list):
+        raise ValueError("expected a scene with layers")
+    layers = []
+    for layer in scene["layers"]:
+        if not isinstance(layer, dict):
+            raise ValueError("expected a layer")
+        image = {"cell": 1, "levels": 256} if layer.get("kind") == "image" else {}
+        layers.append({"rotation": 0, "opacity": 1, **image, **layer})
+    return {"background": "#FFFFFF", **scene, "layers": layers}
+
+
+def _studio_scenes(name, value):
+    items = [value] if name == "scene" else value
+    if not isinstance(items, list):
+        raise ValueError("expected an array of slides")
+    return [_studio_scene(item) for item in items]
+
+
+def _studio_slides(scenes):
+    """The static image and its text alternative share the studio's validated slide order."""
+    import pysaiyanweboo as ui
+
+    slides = ui.slide_deck_validate({"schema": ui.SLIDE_DECK_SCHEMA, "slides": [
+        {"schema": ui.STUDIO_SCHEMA, **scene} for scene in scenes]})["slides"]
+    for index, scene in enumerate(slides, 1):
+        labels = [layer.get("text") or layer.get("name") or layer["id"] for layer in scene["layers"]]
+        alt = " · ".join([f"{index} / {len(slides)}", *map(str, filter(None, labels))])
+        yield scene, "".join(c if c.isprintable() else " " for c in alt)
+
+
+def _studio_html(scenes):
+    """Publish a self-contained drawing without loading the editor or running Python on the reader's device."""
+    import pysaiyanweboo as ui
+
+    images = []
+    for scene, alt in _studio_slides(scenes):
+        for layer in scene["layers"]:
+            # studio_render decodes mosaics itself but passes untouched PNGs through.
+            if layer["kind"] == "image" and layer["cell"] == 1 and layer["levels"] == 256:
+                ui.studio_png_decode(base64.b64decode(layer["src"].split(",", 1)[1], validate=True))
+        svg = base64.b64encode(ui.studio_render(scene).encode()).decode("ascii")
+        images.append(f'<img class="rich-studio-image" alt="{html.escape(alt)}" src="data:image/svg+xml;base64,{svg}">')
+    return "".join(images)
 
 
 def _fence_renderers(md, *, ascii_artist, dragowing, blocks=False, ffss_tabs=None, studio=False):
@@ -650,16 +698,12 @@ def _fence_renderers(md, *, ascii_artist, dragowing, blocks=False, ffss_tabs=Non
         return md.markdown_to_html(hints_markdown(rows))
 
     def illustration(name, value):
-        """The scriptless document gets an image or escaped source. Ironmate owns the schema and SVG."""
-        scenes = [value] if name == "scene" else value
-        if not isinstance(scenes, list) or not all(isinstance(scene, dict) for scene in scenes):
-            raise ValueError("expected a scene or an array of slides")
-        marker = ""
-        if studio:
-            data = json.dumps(scenes, ensure_ascii=False, allow_nan=False, separators=(",", ":"))
-            marker = f' data-rich-studio="{html.escape(data)}"'
+        scenes = _studio_scenes(name, value)
+        if not studio:
+            return _studio_html(scenes)
         source = html.escape(_toon_codec().dumps({name: value}))
-        return f'<pre{marker}><code class="language-toon">{source}</code></pre>'
+        data = json.dumps(scenes, ensure_ascii=False, allow_nan=False, separators=(",", ":"))
+        return f'<pre data-rich-studio="{html.escape(data)}"><code class="language-toon">{source}</code></pre>'
 
     kinds = {"ffss": ffss, "hints": hints, **_studio_renderers(md, illustration)}
     composed.update(market.fence_renderers(
@@ -940,6 +984,19 @@ def render_fragment(source: str, *, build_time: dict | None = None, raw_html: bo
 
     extras = summoned() if build_time is None else build_time
     renderers = extras | _fence_renderers(md, ascii_artist=aa, dragowing=_dragowing(), blocks=blocks, ffss_tabs=ffss_tabs)
+    toon = renderers["toon"]
+
+    def published_toon(body):
+        try:
+            return toon(body)
+        except (ValueError, TypeError, struct.error):
+            # Keep the original block even if TOON decoding fails before dispatch.
+            if not body.lstrip().startswith(("scene:", "slides[", "slides:")):
+                raise
+            return ('<p class="rich-fence-error">⚠️ 画像・スライドの記法、寸法、レイヤーを確認してください。</p>'
+                    + md.markdown_to_html(md.code_block(body, "toon")))
+
+    renderers["toon"] = published_toon
     if drawn is not None:
         def record(language, render):
             def draw(body):
@@ -970,9 +1027,14 @@ def render_terminal(source: str, *, color: bool = True, width: int = 80) -> str:
         return md.markdown_to_terminal(ffss_markdown(value), color=color, width=width, fence_renderers=composed)
     def hints(rows):   # 💡 the same table as in the editor
         return md.markdown_to_terminal(hints_markdown(rows), color=color, width=width)
+    def illustration(name, value):
+        try:
+            return "\n".join(alt for _, alt in _studio_slides(_studio_scenes(name, value)))
+        except (ValueError, TypeError):
+            return None
     composed.update(market.terminal_fence_renderers(
         markdown=md, toon=codec, ascii_artist=aa, dragowing=_dragowing(),
-        kinds={"ffss": ffss, "hints": hints, **_studio_renderers(md, lambda name, value: None)},
+        kinds={"ffss": ffss, "hints": hints, **_studio_renderers(md, illustration)},
         color=color, width=width,
     ))
     return md.markdown_to_terminal(source, color=color, width=width, fence_renderers=composed)
@@ -1049,7 +1111,7 @@ def panel(ui):
         '<p><label for="rich-markdown-layer">🔍 プレビュー・中間データ</label> '
         f'<select class="ui-input" id="rich-markdown-layer">{layers}</select></p>'
         '<div id="rich-markdown-workspace">'
-        '<details open><summary>✍️ Markdown 原稿（📂 入力・💾 出力）</summary>'
+        '<details><summary>✍️ Markdown 原稿を編集</summary>'
         '<textarea id="rich-markdown-source" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="Markdown 原稿" data-chrome-copy="Markdown 原稿" placeholder="# 見出し&#10;ここに Markdown を書く、または 📂 で読み込み">' + html.escape(source) + '</textarea>'
         + "".join(inputs)
         + '</details><div id="rich-markdown-preview"><p id="rich-markdown-status" role="status" aria-live="polite"></p>'
@@ -1283,7 +1345,9 @@ def help_parts(ui, text, key):
         title = title.strip()
         if mark == "❓":
             fragment = render_fragment(body, build_time={}).strip()
-            parts.append(ui.component_parts("sheet", fragment, id=f"{key}-manual", title=f"❓ {title}", open_label=f"❓ {title}", chrome_help=True))
+            sheet = ui.component_parts("sheet", fragment, id=f"{key}-manual", title=f"❓ {title}", open_label=f"❓ {title}", chrome_help=True)
+            sheet["css"] += studio_css(fragment)
+            parts.append(sheet)
         else:
             fence = re.fullmatch(r"\s*```toon\n(.*?)\n```\s*", body, re.S)
             steps = _toon_codec().loads(fence[1]).get("hints") if fence else None
@@ -1343,7 +1407,7 @@ def around_app(ui, page, source, tool):
             fragment = render_fragment(gathered_markdown(part, notes), build_time={}).strip()
             page = ui.add_part(page, {"html": f'<section class="manuscript-panel tool-manuscript" data-manuscript="{html.escape(source, quote=True)}" '
                                               f'data-at="{where}"><article>{fragment}</article></section>',
-                                      "css": market.fragment_css(fragment, ascii_artist=aa) + MANUSCRIPT_CSS}, at=where, scope=".tool-manuscript")
+                                      "css": market.fragment_css(fragment, ascii_artist=aa) + MANUSCRIPT_CSS + studio_css(fragment)}, at=where, scope=".tool-manuscript")
     for part in helps:
         page = ui.add_part(page, part, at="bottom")
     return page
@@ -1363,7 +1427,7 @@ def manuscript_panel(ui, source):
     fragment = render_fragment(gathered_markdown(text, notes), build_time={}, ffss_tabs=ui.tabs_html)
     page = ui.render_document(title=title[1].strip(), theme="github-like",
                               trusted_html='<main class="manuscript-panel"><article>' + fragment + "</article></main>",
-                              css=market.fragment_css(fragment, ascii_artist=aa) + MANUSCRIPT_CSS
+                              css=market.fragment_css(fragment, ascii_artist=aa) + MANUSCRIPT_CSS + studio_css(fragment)
                               + (ui.tabs_css() if "data-ui-tabs" in fragment else ""))
     for part in helps:
         page = ui.add_part(page, part, at="bottom")

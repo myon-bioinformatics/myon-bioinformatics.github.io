@@ -460,7 +460,7 @@ def test_rich_markdown_toon_uses_pinned_codec_and_live_providers(monkeypatch):
     source = rich.preset_documents()['docs/handbook.md']
     bodies = [body for body in re.findall(r'^\x60\x60\x60toon\n(.*?)^\x60\x60\x60$', source, re.M | re.S)
               if not body.startswith(('app:', 'hints['))]                    # 🧰 how a tool page names its app and 💡 hints is shown, not drawn
-    assert len(bodies) == 26
+    assert len(bodies) == 27
     render = rich._fence_renderers(md, ascii_artist=aa, dragowing=dw)['toon']
     assert 'pswb-blocks' not in rich._fence_renderers(md, ascii_artist=aa, dragowing=dw)
     for body in bodies:
@@ -470,6 +470,7 @@ def test_rich_markdown_toon_uses_pinned_codec_and_live_providers(monkeypatch):
         rendered = render(body)
         name = next(iter(document))
         marker = ('<mfrac>' if name == 'math' else 'class="ui-montage"' if name == 'montage'
+                  else 'class="rich-studio-image"' if name == 'scene'
                   else 'dragowing-figure' if name in ('graph', 'multi-series')
                   else {'terminal': 'class="aa-term"', 'tree': 'class="aa-tree aa-tree-branches"'}.get(name)  # 🖥️🌳 newer kinds
                   or 'ascii-artist-' + ('card-diagram' if name == 'diagram' else name))
@@ -484,7 +485,11 @@ def test_rich_markdown_toon_uses_pinned_codec_and_live_providers(monkeypatch):
             assert rendered.count('class="dw-dot dw-packet"') == sum('steps' in item.get('graph', {}) for item in items)
         assert render(codec.dumps(document)) == rendered
         edited = md.code_block(codec.dumps(document).replace('TOON', '編集'), 'toon')
-        assert rich.render_fragment(edited, build_time={}, with_toc=True, blocks=False) == rich.preview(edited)
+        if name == 'scene':  # the live model runs in the browser, the static drawing is already an image
+            assert 'data-rich-studio=' in rich.preview(edited)
+            assert marker in rich.render_fragment(edited, build_time={}, with_toc=True, blocks=False)
+        else:
+            assert rich.render_fragment(edited, build_time={}, with_toc=True, blocks=False) == rich.preview(edited)
         # A Shiki language of the same name must not steal a rich fence.
         assert rich.preview(edited, languages=("toon",)) == rich.preview(edited)
     for body in ('math:\n  frac[3]: x,2', 'arbitrary: x', 'math:\n  unknown: x',
@@ -496,8 +501,9 @@ def test_rich_markdown_toon_uses_pinned_codec_and_live_providers(monkeypatch):
         assert 'language-toon' in rich.preview(md.code_block(body, 'toon'))
 
 
-def test_rich_markdown_studio_preserves_the_manuscript_and_isolates_refused_toon(monkeypatch):
+def test_rich_markdown_studio_preserves_the_manuscript_and_isolates_refused_toon(monkeypatch, tmp_path):
     import base64
+    import pysaiyanweboo as ui
     rich = _front()._rich_markdown()
     monkeypatch.syspath_prepend(str(ROOT / "vendor/dragowing"))
     monkeypatch.setattr(rich, "_drawn", lambda: {})
@@ -508,12 +514,35 @@ def test_rich_markdown_studio_preserves_the_manuscript_and_isolates_refused_toon
         drawings = [json.loads(html.unescape(data)) for data in re.findall(r'data-rich-studio="([^"]+)"', shown)]
         assert [[scene["layers"][0]["text"] for scene in group] for group in drawings] == [["観測記録"], ["変更前", "変更後"]]
         assert shown.count('class="markdown-page"') == (2 if paged else 0)
-    for output in (rich.render_fragment(source, build_time={}), rich.render_terminal(source, color=False)):
-        assert "data-rich-studio" not in output and "観測記録" in output and "変更後" in output
+    from xml.etree import ElementTree
+    output = rich.render_fragment(source, build_time={})
+    assert "data-rich-studio" not in output and "<pre" not in output and "<script" not in output
+    manuscript = tmp_path / "studio.md"
+    manuscript.write_text(source, encoding="utf-8")
+    assert _front().markdown_fragment(tmp_path, manuscript.name) == output
+    manuscript.write_text("# 工房\n\n" + source + "\n\n```toon\napp: slide-studio\n```\n", encoding="utf-8")
+    workshop = rich.around_app(ui, ui.render_document(title="工房", trusted_html="<main></main>"),
+                               str(manuscript), "slide-studio")
+    assert output.strip() in workshop and ".rich-studio-image" in workshop
+    images = re.findall(r'<img class="rich-studio-image" alt="([^"]+)" src="data:image/svg\+xml;base64,([^"]+)">', output)
+    assert [label for label, _ in images] == ["1 / 1 · 観測記録", "1 / 2 · 変更前", "2 / 2 · 変更後"]
+    for label, encoded in images:
+        svg = ElementTree.fromstring(base64.b64decode(encoded, validate=True))
+        assert svg.get("viewBox") == "0 0 320 180" and label.split(" · ")[1] in "".join(svg.itertext())
+    refused = source.replace("観測記録", "<script>bad</script>").replace("width: 320", "width: 1", 1)
+    local = rich.render_fragment(refused, build_time={})
+    assert local.count("rich-fence-error") == 1 and local.count("rich-studio-image") == 2
+    assert "<script>" not in local and "&lt;script&gt;" in local
+    terminal = rich.render_terminal(source, color=False)
+    assert "data-rich-studio" not in terminal and "1 / 1 · 観測記録" in terminal and "2 / 2 · 変更後" in terminal
     for bad in ('slides: "<script>bad</script>"', 'scene: true', 'slides[2]:\n  - width: 1',
                 'scene:\n  width: 320\n    height: 180',
                 'unknown: "<script>bad</script>"', 'math:\n  title: ' + '大' * 22000):
         edited = source + "\n\n```toon\n" + bad + "\n```\n\n```toon\nmath:\n  frac[2]: x,2\n```\n"
+        if bad.startswith(("scene:", "slides")):
+            published = rich.render_fragment(edited, build_time={})
+            assert published.count("rich-fence-error") == 1 and published.count("rich-studio-image") == 3
+            assert html.escape(bad, quote=False) in published and "<mfrac>" in published
         shown = rich.preview(edited, paged=True)
         assert shown.count("rich-fence-error") == 1 and "<script>" not in shown
         if "height" in bad:
@@ -543,7 +572,14 @@ def test_large_studio_blocks_round_trip_with_a_table(monkeypatch):
         draft = restored.replace("名古屋", "東京")
     shown = rich.preview(draft, paged=True)
     assert "東京" in shown and "<table" in shown and "rich-fence-error" not in shown
-    assert [json.loads(html.unescape(data)) for data in re.findall(r'data-rich-studio="([^"]+)"', shown)] == [[scene], [scene]]
+    renders = [json.loads(html.unescape(data)) for data in re.findall(r'data-rich-studio="([^"]+)"', shown)]
+    layer = dict(scene["layers"][0], cell=1, levels=256, rotation=0, opacity=1)
+    assert renders == [[dict(scene, background="#FFFFFF", layers=[layer])]] * 2
+    import pysaiyanweboo as ui
+    assert rich.render_fragment(draft, build_time={}).count("rich-fence-error") == 2  # not a PNG
+    png = ui.studio_png_encode(1, 1, bytes([0, 64, 128, 255]))
+    ready = draft.replace(asset, "data:image/png;base64," + base64.b64encode(png).decode())
+    assert rich.render_fragment(ready, build_time={}).count("rich-studio-image") == 2
     # Scale down the document budget, keeping the real UTF-8, wrapping and padding rules.
     monkeypatch.setattr(rich, "MANUSCRIPT_MIB", 1)
     raw = draft.encode().ljust(2 ** 20)
@@ -4595,7 +4631,7 @@ def test_a_manuscript_says_its_own_help_for_the_side():
     rest, (manual, hint) = rich.help_parts(ui, text, 'better-than-word')
     assert '## ❓' not in rest and '## 💡' not in rest and 'app: better-than-word' in rest and '| 操作 |' not in rest
     assert 'data-chrome-help="manual"' in manual['html'] and 'id="better-than-word-manual"' in manual['html'] and '<table' in manual['html']
-    assert 'data-chrome-help="hint"' in hint['html'] and 'data-ui-coach-target="#rich-markdown-source"' in hint['html']
+    assert 'data-chrome-help="hint"' in hint['html'] and 'data-ui-coach-target="#rich-markdown-workspace"' in hint['html']
     page = rich.around_app(ui, ui.render_document(title='x', trusted_html='<main></main>'), 'docs/tool-better-than-word.md', 'better-than-word')
     assert page.count('data-chrome-help=') == 2 and '| 操作 |' not in page
     assert rich.help_parts(ui, '# t\n\n本文\n', 'x') == ('# t\n\n本文\n', [])

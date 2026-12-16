@@ -635,7 +635,8 @@ def document(root: Path | None = None, ui=None, samples=frozenset(), guide_demos
                 'ai-highlights': lambda entry: highlights_section_html(views['highlights'], entry),
                 'tools': lambda entry: tools_section_html(entry, samples)}
     content = ''.join(sections[entry['id']](entry) if kind == 'section' else documents_html(root, [entry]) for kind, entry in layout)
-    style = '\n' + palettes + '\n' + ui.tabs_css() + '\n' + market.fragment_css(content, ascii_artist=aa) + '\n' + STYLE + '\n  '
+    style = ('\n' + palettes + '\n' + ui.tabs_css() + '\n' + market.fragment_css(content, ascii_artist=aa)
+             + _rich_markdown().studio_css(content) + '\n' + STYLE + '\n  ')
     return ''.join((
         '<!doctype html>\n<html lang="en">\n',
         head_html(style, description=profile["headline"]),
