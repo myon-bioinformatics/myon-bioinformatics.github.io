@@ -1,4 +1,4 @@
-presets[17]{path,label}:
+presets[18]{path,label}:
   docs/handbook.md,"📗 書き方の手引き"
   docs/fluidized-filter.md,"🐟 流動性ろ材 vs ロールろ材"
   docs/stacked-spring.md,"🌀 重ねた 2 物体の分離と再衝突"
@@ -15,4 +15,5 @@ presets[17]{path,label}:
   docs/ai-agent-design-patterns.md,"🤖 AI エージェントの設計パターン"
   docs/agent-terms-glossary.md,"📖 エージェント開発の用語集"
   docs/agent-pattern-sheet.md,"🧭 エージェント運用パターン12・早見表"
+  docs/pre-publish-landmines.md,"💣 AI開発の公開前チェック 12"
   docs/chat-scene-staging.md,"💬 会話シーンの演出名"
