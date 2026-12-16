@@ -15,7 +15,7 @@ CSS = """
 #video-lab *{box-sizing:border-box}
 #video-stage{position:relative;width:min(100%,22.5rem);aspect-ratio:9/16;margin:0 auto 1rem;border:1px solid var(--ui-border);border-radius:8px;background:#111;overflow:hidden}
 #video-stage img,#video-stage canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#111}
-#video-caption{position:absolute;left:0;right:0;bottom:0;margin:0;padding:.75rem 1rem;color:#fff;text-align:center;font:600 1rem/1.35 system-ui,sans-serif;text-shadow:0 1px 2px #000;background:linear-gradient(transparent,rgba(0,0,0,.65))}
+#video-caption{position:absolute;left:0;right:0;bottom:0;margin:0;padding:.75rem 1rem;color:#fff;text-align:center;font:600 1rem/1.35 Meiryo,メイリオ,sans-serif;text-shadow:0 1px 2px #000;background:linear-gradient(transparent,rgba(0,0,0,.65))}
 #video-lab fieldset{margin:.75rem 0;padding:.75rem;border:1px solid var(--ui-border);border-radius:8px}
 #video-lab textarea,#video-lab input[type=text],#video-lab input[type=number]{width:100%}
 #video-lab .ui-studio-row{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;margin:.5rem 0}
@@ -186,7 +186,7 @@ const paint = async (plan, position_us, {toCanvas = false} = {}) => {
       ctx.fillRect(0, 0, canvas.width, canvas.height);
       if (spoken) {
         ctx.fillStyle = "#fff";
-        ctx.font = "600 36px system-ui,sans-serif";
+        ctx.font = "600 36px Meiryo,メイリオ,sans-serif";
         ctx.textAlign = "center";
         wrapText(spoken.text, canvas.width / 2, canvas.height - 80, canvas.width - 80, 44);
       }
@@ -213,7 +213,7 @@ const paint = async (plan, position_us, {toCanvas = false} = {}) => {
     ctx.fillStyle = "rgba(0,0,0,.55)";
     ctx.fillRect(0, canvas.height - 160, canvas.width, 160);
     ctx.fillStyle = "#fff";
-    ctx.font = "600 36px system-ui,sans-serif";
+    ctx.font = "600 36px Meiryo,メイリオ,sans-serif";
     ctx.textAlign = "center";
     wrapText(spoken.text, canvas.width / 2, canvas.height - 90, canvas.width - 80, 44);
   }
