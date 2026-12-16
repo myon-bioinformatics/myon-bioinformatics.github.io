@@ -1003,7 +1003,7 @@ def test_a_tools_card_shows_its_moving_sample_and_the_picture_opens_the_tool(tmp
         entry = [(f"{tool['title']} →", f"./tools/#{tool['id']}") for tool in held]      # a held tool, by its own title (🚪 names it so)
         assert card['links'][:len(own or entry)] == (own or entry) and (own or entry), card['id']
     tools = front.portal_tools()                                                # 🧰 every tool once, whoever shows it; no card is a tool twice
-    assert len({tool["id"] for tool in tools}) == len(tools) == 11 and len(front.PORTAL) == 10
+    assert len({tool["id"] for tool in tools}) == len(tools) == 12 and len(front.PORTAL) == 11
     assert "documents" not in {tool["id"] for tool in tools} and not any("with" in tool for card in holders for tool in card["with"])
     assert set(holders[0]["words"]) >= {"文書生成工房", "Better than Word", "書き方の手引き"} and "テスト結果" in next(card for card in front.PORTAL if card["id"] == "chat")["words"]
     assert holders[0]["from"] == ("markdown", "ascii_artist", "DRAgoWing", "Ironmate", "PySaiyanWeBoo", "myon-bioinformatics")
@@ -4572,7 +4572,7 @@ def test_a_manuscript_says_its_own_help_for_the_side():
             rich.help_parts(ui, bad, 'x')
     # every 🧰 page (docs/intro.md ``pages``) says both, so the side shows ❓ and 💡 on each; 📝 the editor reads the hints as a table
     sources = re.findall(r'^  ([a-z-]+),(docs/[a-z-]+\.md),', (ROOT / 'docs/intro.md').read_text(encoding='utf-8'), re.M)
-    assert len(sources) == 11
+    assert len(sources) == 12
     for tool, source in sources:
         rest, parts = rich.help_parts(ui, (ROOT / source).read_text(encoding='utf-8'), Path(source).stem)
         assert [part['html'].count('data-chrome-help="manual"') + 2 * part['html'].count('data-chrome-help="hint"') for part in parts] == [1, 2], source
