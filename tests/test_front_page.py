@@ -2246,7 +2246,10 @@ def test_every_tool_page_holds_at_each_level_of_its_manuscript_in_each_language_
                     found.append(f"↔️ scrolls sideways: {page.evaluate('document.documentElement.scrollWidth')}px")
                 if lang == "ja":
                     panel = page.locator(f"section[data-ui-view][id='{tool}']")
-                    found += ui.name_overlay(card["title"], f"<title>{escape(page.title())}</title>{panel.inner_html()}")
+                    framed = panel.locator("iframe")                          # 🏷 as the cards' own check reads it: a framed tool's page, else the panel
+                    frame = framed.first.element_handle().content_frame() if framed.count() else None
+                    inner = frame.content() if frame else panel.inner_html()
+                    found += ui.name_overlay(card["title"], f"<title>{escape(page.title())}</title>{inner}")
                 if tool == "listen":
                     previous_scroll = page.evaluate("scrollY")
                     _, keys = _music_keyboard_checkpoint(page)
