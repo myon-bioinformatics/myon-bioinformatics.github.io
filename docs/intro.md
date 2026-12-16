@@ -228,7 +228,7 @@ pages[12]{tool,source,from}:
 
 ```toon
 hints[3]{target,title,text}:
-  ".ui-chrome [data-menu=spots] > summary",☰ このページの中,ページの節が並び、押すとそこへ移ります。
+  ".ui-chrome [data-menu=spots] > summary",☰ このページの中,ページの目次（見出し）が並び、押すとそこへ移ります。
   ".ui-chrome [data-menu=chat] > summary",💬 チャット,道具やリポジトリのことを聞けます。
   "#door",🚪 ほかのページへ,ここから、ほかの道具やページへ移れます。
 ```

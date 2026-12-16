@@ -3872,7 +3872,7 @@ def test_the_side_door_lists_the_oss_behind_the_modules_the_site_delivers(tmp_pa
         page = '<!doctype html><html lang="ja"><head><title>T</title></head><body><main><p>本文</p></main></body></html>'
         built = PAGES.add_site_chrome(page, 'index.html', home=False, oss=rows)
         side = built[built.index('<div class="ui-world-side">'):]
-        assert '<a href="https://github.com/owner/temml">📜 temml</a>' in side and side.index('data-menu="share"') < side.index('data-menu="door"')
+        assert '<a href="https://github.com/owner/temml">📜 temml</a>' in side and side.index('data-menu="clip"') < side.index('data-menu="door"')
         with monkeypatch.context() as front_config:
             front_config.setattr(PAGES, 'oss_doors', lambda *outputs: rows if outputs == ('{documents}',) else ())
             front_page = PAGES.render_front()['index.html'].decode('utf-8')
