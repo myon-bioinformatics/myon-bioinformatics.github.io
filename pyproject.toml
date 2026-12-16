@@ -18,7 +18,9 @@ docker-test = [{ include-group = "smoke" }, { include-group = "pages" }]
 test = [{ include-group = "docker-test" }, "stagehand>=4.2.1"]
 # 🎥 project_pages.py --record-samples and 🌍 world.py record: the generator, Playwright, Pillow (the GIF encoder) and
 # BrowserTestKit (overlay_collisions for the recorded frames).
-samples = [{ include-group = "pages" }, "browsertestkit", "playwright>=1.64.0", "pillow>=13.0.0"]
+# Staging and serving use BTK only. Node Playwright owns Stagehand screenshots.
+preview = [{ include-group = "pages" }, "browsertestkit"]
+samples = [{ include-group = "preview" }, "playwright>=1.64.0", "pillow>=13.0.0"]
 browser = [{ include-group = "test" }, { include-group = "samples" }]
 
 [tool.uv]
