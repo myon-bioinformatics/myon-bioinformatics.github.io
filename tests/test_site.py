@@ -114,17 +114,23 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
                  'shiki.LICENSE.txt', 'temml.LICENSE.txt', 'shiki.build.json', 'temml.build.json'):
         assert (SITE / 'tools/rich-markdown' / name).is_file() == summoned, name
     room = json.loads((SITE / 'tools/rich-markdown/python.json').read_text(encoding='utf-8'))      # 🐍 the room: this tool's module and its owners' files
-    assert sorted(room) == ['ascii_artist.py', 'draglib/__init__.py', 'draglib/gif.py', 'dragowing.py',
+    assert sorted(room) == ['LICENSE', 'ascii_artist.py', 'draglib/__init__.py', 'draglib/gif.py', 'dragowing.py',
                             'fluidlib/fixedq.py', 'fluidlib/fluids.py', 'fluidlib/moniac_engine.py',
                             'ironlib/page_ooxml.py', 'ironlib/pptx_mapping.py', 'ironlib/slide_shell.json',
                             'ironlib/xlsx_ooxml.py', 'ironlib/xlsx_spec.py', 'ironlib/xml_structure.py', 'makimono_pyodide.py', 'markdown.py',
                             'pswlib/html.py', 'pswlib/mathml.py', 'pswlib/render_market.py', 'rich_markdown.py', 'rich_markdown_drawn.json',
                             'toon_format/LICENSE', 'toon_format/__init__.py', 'toon_format/_api.py',
                             'toon_format/_decoder.py', 'toon_format/_encoder.py', 'toon_format/_errors.py',
-                            'toon_format/_text.py', 'vendor/tools/stdlib_min/plotly_min.py']
+                            'toon_format/_text.py', 'vendor/cli_args/LICENSE', 'vendor/cli_args/cli_args.py',
+                            'vendor/sakanalytics/LICENSE', 'vendor/sakanalytics/metrics.py', 'vendor/tools/stdlib_min/plotly_min.py']
     assert room['rich_markdown.py'] == (ROOT / 'tools/rich_markdown.py').read_text(encoding='utf-8')
-    assert room['dragowing.py'].encode('utf-8') == (ROOT / 'vendor/dragowing/dragowing.py').read_bytes()
-    assert room['vendor/tools/stdlib_min/plotly_min.py'].encode('utf-8') == (ROOT / 'vendor/dragowing/vendor/tools/stdlib_min/plotly_min.py').read_bytes()
+    # Every drawing provider must be exactly its locked checkout bytes, in
+    # the same relative layout in the Python room.
+    drawing_root = ROOT / 'vendor/dragowing'
+    for entry in json.loads((ROOT / 'vendor.lock.json').read_text())['files']:
+        path = ROOT / entry['destination']
+        if path.is_relative_to(drawing_root):
+            assert room[path.relative_to(drawing_root).as_posix()].encode('utf-8') == path.read_bytes()
     from importlib.resources import files
     for name in ('html.py', 'mathml.py', 'render_market.py'):
         assert room[f'pswlib/{name}'].encode('utf-8') == (files('pswlib') / name).read_bytes()
@@ -132,7 +138,7 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
     drawn = json.loads(room['rich_markdown_drawn.json'])                         # 🎨 every shipped preset (no page blocks: values are tables)
     assert {key.partition('\n')[0] for key in drawn} == {
         'ascii-figure', 'dragowing-figure', 'mathml', 'toon',
-        *(('latex', 'python') if summoned else ())}
+        *(('latex', 'markdown', 'python') if summoned else ())}
     for name in ('LICENSE', '__init__.py', '_api.py', '_decoder.py', '_encoder.py', '_errors.py', '_text.py'):
         assert room[f'toon_format/{name}'] == (ROOT / 'vendor/toon_format' / name).read_text(encoding='utf-8')
     toon_drawn = {key.split('\n', 1)[1]: value for key, value in drawn.items() if key.startswith('toon\n')}
@@ -547,6 +553,13 @@ def test_rich_markdown_presets_match_the_build_in_the_isolated_room(tmp_path):
         assert 'class="language-toon"' not in shown, path
         expected.append((path, source, shown))
     assert config['preset_fragments'] == {path: shown for path, _, shown in expected if path != rich.SOURCE}
+    # A newly typed matrix must use SakAnalytics in both projections,
+    # not a cached preset or a copied validation implementation.
+    matrix = {'matrix': {'x': ['A', 'B'], 'y': ['甲', '乙'], 'z': [[1, None], [-2, 0]]}}
+    typed = '\x60\x60\x60toon\n' + rich._toon_codec().dumps(matrix) + '\n\x60\x60\x60'
+    expected.append(('live matrix', typed, rich.render_fragment(typed, with_toc=True)))
+    plain = rich.render_terminal(typed, color=False)
+    assert all(value in plain for value in ('甲 │ A  │ 1', '甲 │ B  │ 欠測', '乙 │ A  │ -2', '乙 │ B  │ 0'))
     import pysaiyanweboo as ui
     assert ui.parameter_controls_css() not in shell                       # 🗑 no note draws sliders, so their CSS is not shipped
     room = json.loads((SITE / rich.ROOM).read_text(encoding='utf-8'))
@@ -575,6 +588,18 @@ shown = preview('\x60\x60\x60toon\nmath:\n  frac[2]: room_probe,73\n\x60\x60\x60
 assert '<mfrac><mi>room_probe</mi><mn>73</mn></mfrac>' in shown
 import toon_format
 assert Path(toon_format.__file__).resolve() == bundle / 'toon_format/__init__.py'
+matrix = {'matrix': {'x': ['A', 'B'], 'y': ['甲', '乙'], 'z': [[1, None], [-2, 0]]}}
+def fence(value):
+    return '\x60\x60\x60toon\n' + toon_format.dumps(value) + '\n\x60\x60\x60'
+valid = fence(matrix)
+matrix['matrix']['z'][0][1] = 'not a number'
+invalid = fence(matrix)
+source = valid + '\n\n---\n\n' + invalid + '\n\n## 次の節'
+shown = json.loads(invoke_json('rich_markdown', 'preview', json.dumps({'args': [source], 'kwargs': {'paged': True}})))
+assert shown.count('class="markdown-page"') == 2 and shown.count('class="dragowing-figure"') == 1
+assert shown.count('rich-fence-error') == 1 and 'not a number' in shown and '次の節' in shown
+assert Path(sys.modules['dragowing_saka_metrics'].__file__).resolve() == bundle / 'vendor/sakanalytics/metrics.py'
+assert Path(sys.modules['dragowing_cli_args'].__file__).resolve() == bundle / 'vendor/cli_args/cli_args.py'
 for language, body in (
     ('unknown-room', '<script>parent.injected=1</script>'),
     ('pswb-blocks', '['),

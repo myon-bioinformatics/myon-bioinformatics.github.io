@@ -980,7 +980,6 @@ def panel(ui):
     import markdown as md
     from pswlib import render_market as market
 
-    figures = ROOT / "vendor/dragowing/dragowing.py"
     entries = preset_entries()
     presets_map = preset_documents()
     source = presets_map[SOURCE]
@@ -1064,12 +1063,16 @@ def panel(ui):
     page = ui.render_document(title="📝 Better than Word", theme="github-like", trusted_html=body,
                               css=shared_css + PREVIEW_CSS + CSS)
     page = ui.add_part(page, {"js": SCRIPT})
-    room = {"makimono_pyodide.py": files("pswlib") / "makimono_pyodide.py",
+    # The locked provider layout is also the room layout; no second list of
+    # DRAgoWing's Python files or transitive providers to keep in sync.
+    drawing_root = ROOT / "vendor/dragowing"
+    drawing_paths = (ROOT / entry["destination"] for entry in
+                     json.loads((ROOT / "vendor.lock.json").read_text(encoding="utf-8"))["files"])
+    drawing_room = {str(path.relative_to(drawing_root).as_posix()): path
+                    for path in drawing_paths if path.is_relative_to(drawing_root)}
+    room = {**drawing_room, "makimono_pyodide.py": files("pswlib") / "makimono_pyodide.py",
             **{f"pswlib/{name}": files("pswlib") / name for name in ("html.py", "mathml.py", "render_market.py")},
-            "markdown.py": md.__file__, "ascii_artist.py": aa.__file__, "dragowing.py": figures, "rich_markdown.py": __file__,
-            "draglib/__init__.py": figures.parent / "draglib/__init__.py",
-            "draglib/gif.py": figures.parent / "draglib/gif.py",
-            "vendor/tools/stdlib_min/plotly_min.py": figures.parent / "vendor/tools/stdlib_min/plotly_min.py",
+            "markdown.py": md.__file__, "ascii_artist.py": aa.__file__, "rich_markdown.py": __file__,
             **{f"ironlib/{name}": ROOT / "vendor/ironlib" / name for name in (
                 "page_ooxml.py", "pptx_mapping.py", "slide_shell.json", "xlsx_ooxml.py", "xlsx_spec.py", "xml_structure.py")}}
     # 🪄 FFSS's circuit engine, so an ffss fence typed in the room is computed there too.

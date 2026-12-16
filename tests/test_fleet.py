@@ -390,10 +390,10 @@ class SharedCLIProviderTests(unittest.TestCase):
         from scripts import ci_checks
 
         self.assertIs(ci_checks._cli_args, cli_args)
-        self.assertIs(cli_args.load_vendored("portfolio_cli_args", ROOT / "vendor/cli_args.py"), cli_args)
+        self.assertIs(cli_args.load_vendored("portfolio_cli_args", ROOT / "vendor/dragowing/vendor/cli_args/cli_args.py"), cli_args)
         with patch.dict(sys.modules, {"portfolio_foreign_probe": Mock(__file__=__file__)}):
             with self.assertRaises(ImportError):
-                cli_args.load_vendored("portfolio_foreign_probe", ROOT / "vendor/cli_args.py")
+                cli_args.load_vendored("portfolio_foreign_probe", ROOT / "vendor/dragowing/vendor/cli_args/cli_args.py")
 
     def test_checked_runner_refuses_nonzero_and_preserves_unchecked_exit(self):
         import subprocess
