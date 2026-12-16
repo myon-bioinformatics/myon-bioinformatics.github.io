@@ -67,6 +67,7 @@ graph:
 
 ```toon
 ffss:
+  checkpoints[3]: 1,3,6
   unit: モデル量
   observe: outlet
   quantity: volume

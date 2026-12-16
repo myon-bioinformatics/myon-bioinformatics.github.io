@@ -4434,7 +4434,9 @@ def test_pocket_computes_each_note_as_its_hand_chart_and_its_exact_curve():
         assert series['x'] == list(range(0, 10001, 1000))
         assert all(math.isclose(y, 100 * math.exp(-ms / 1000 * opening / 2), abs_tol=1e-10)
                    for ms, y in zip(series['x'], series['y'], strict=True))
-    assert ''.join(drawn).count('| 0 |') == 6                                             # ⚖️ no case loses or gains any amount
+    for result in drawn:
+        totals = result.split("総量の誤差（整数単位）", 1)[1].split("```", 1)[0]
+        assert totals.count("| 0 |") == 3  # no case loses or gains any amount
 
 
 @pytest.mark.parametrize('seed', range(6))
@@ -4705,10 +4707,61 @@ def test_pocket_renewal_keeps_every_field_conserved_and_distinct():
     own = rich.ffss_blocks((ROOT / 'docs/simulation.md').read_text(encoding='utf-8'))
     assert [block['node_labels'][block['observe']] for block in own] == ['血液', '核種B', '寒い部屋', '大気']
     for block in own:
-        run = rich._ffss_engine().simulate_cases(block)
+        run = rich._ffss_engine().simulate_cases({k: v for k, v in block.items() if k != 'checkpoints'})
         assert all(case['conservation_error_q'] == 0 for case in run['cases'])
         shapes = {(round(max(case['y']), 1), round(case['y'][-1], 1)) for case in run['cases']}
         assert len(shapes) == len(run['cases'])
+
+
+def test_pocket_checkpoint_tables_use_the_six_exhibits_fixed_provider_once(monkeypatch):
+    from math import exp
+    rich = _front()._rich_markdown()
+    source = (ROOT / 'docs/simulation.md').read_text(encoding='utf-8')
+    notes = [(title, path, (ROOT / path).read_text(encoding='utf-8')) for path, title in rich.preset_entries()]
+    all_exhibits = rich.gathered_markdown(source, notes)
+    blocks = rich.ffss_blocks(all_exhibits)
+    assert [b['checkpoints'] for b in blocks] == [
+        [2, 6, 12], [4, 12, 24], [4, 12, 24], [2, 10, 40], [1, 3, 6], [1, 2, 10],
+    ]
+    engine = rich._ffss_engine()
+    views = engine.case_views
+    calls = []
+
+    def tracked(block):
+        result = views(block)
+        calls.append(result["simulation"])
+        return result
+
+    monkeypatch.setattr(engine, 'case_views', tracked)
+    for i, block in enumerate(blocks):
+        charts, table, screens = rich._ffss_parts(block, both=True)
+        assert len(calls) == i + 1 and len(charts) >= 2 and screens
+        rows = [f"| {step} | {case['y'][case['step'].index(step)]:.6g} | "
+                f"{case['label']} |" for step in block['checkpoints'] for case in calls[-1]['cases']]
+        offsets = [table.index(row) for row in rows]
+        assert len(set(offsets)) == len(rows) == 9 and offsets == sorted(offsets)
+    cap = blocks[-1]
+    charts, scaled, _ = rich._ffss_parts(cap, both=True)
+    assert 'ms' in charts[0][1] and 'µC' in scaled
+    assert f"| 2 | {100 * exp(-1):.6g} |" in scaled
+    assert "計算ステップ" in rich.render_terminal(all_exhibits, color=False, width=100)
+    assert rich.render_fragment(all_exhibits, build_time={}).count("総量の誤差（整数単位）") == 6
+
+
+@pytest.mark.parametrize("steps", [[], [True], [1.0], [2, 1], [1, 1], [-1], [11], "2"])
+def test_pocket_checkpoint_rejects_invalid_or_missing_steps(steps):
+    rich = _front()._rich_markdown()
+    (block,) = rich.ffss_blocks(_relaxation())
+    with pytest.raises(ValueError, match="ffss checkpoints"):
+        rich._ffss_parts({**block, "checkpoints": steps})
+
+
+def test_pocket_checkpoint_does_not_invent_a_step_zero_flow():
+    rich = _front()._rich_markdown()
+    (block,) = rich.ffss_blocks(_relaxation())
+    block.update(quantity="flow", observe=0, checkpoints=[0])
+    with pytest.raises(ValueError, match="observed steps"):
+        rich._ffss_parts(block)
 
 
 def test_paged_html_manual_keeps_all_steps_in_terminal():
