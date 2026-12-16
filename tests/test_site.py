@@ -103,7 +103,7 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
     fragments = config.pop('preset_fragments')
     assert set(fragments) == set(presets) - {'docs/handbook.md'}
     assert config == {'pyodide': CHAT.RUNTIME['pyodide'], 'sources': 'rich-markdown/python.json',
-                      'saves': list(rich.SAVES), 'languages': languages,
+                      'saves': list(rich.SAVES), 'languages': languages, 'manuscript_mib': 16,
                       'presets': presets, 'source': 'docs/handbook.md'}
     assert 'id="rich-markdown-workspace"' in panel and 'id="rich-markdown-conversion"' in panel
     declared = re.findall(r'id="rich-markdown-(file(?:-[a-z0-9]+)?)"[^>]*accept="([^"]+)"', panel)
@@ -512,7 +512,7 @@ def test_rich_markdown_studio_preserves_the_manuscript_and_isolates_refused_toon
         assert "data-rich-studio" not in output and "観測記録" in output and "変更後" in output
     for bad in ('slides: "<script>bad</script>"', 'scene: true', 'slides[2]:\n  - width: 1',
                 'scene:\n  width: 320\n    height: 180',
-                'unknown: "<script>bad</script>"', 'scene:\n  title: ' + '大' * 22000):
+                'unknown: "<script>bad</script>"', 'math:\n  title: ' + '大' * 22000):
         edited = source + "\n\n```toon\n" + bad + "\n```\n\n```toon\nmath:\n  frac[2]: x,2\n```\n"
         shown = rich.preview(edited, paged=True)
         assert shown.count("rich-fence-error") == 1 and "<script>" not in shown
@@ -522,6 +522,37 @@ def test_rich_markdown_studio_preserves_the_manuscript_and_isolates_refused_toon
             assert "65,536" in shown
         assert shown.count("data-rich-studio") == 2 and "<mfrac>" in shown
         assert base64.b64decode(rich.saved("markdown", edited, "")["base64"]).decode() == edited
+
+
+def test_large_studio_blocks_round_trip_with_a_table(monkeypatch):
+    import base64
+    rich = _front()._rich_markdown()
+    monkeypatch.syspath_prepend(str(ROOT / "vendor/dragowing"))
+    monkeypatch.setattr(rich, "_drawn", lambda: {})
+    # The browser regression checks PNG bytes. Here verify lossless source transport.
+    asset = "data:image/png;base64," + "AQID" * 70000
+    scene = {"width": 320, "height": 180, "layers": [
+        {"id": "photo", "kind": "image", "x": 0, "y": 0, "w": 320, "h": 180, "src": asset}]}
+    draft = "# 測定🖼️\n\n" + rich.opened_text("data.csv", "場所,値\n名古屋,0\n")
+    for block in ({"scene": scene}, {"slides": [scene]}):
+        draft += "\n\n```toon\n" + rich._toon_codec().dumps(block) + "\n```\n"
+    for kind, reopen in (("markdown", rich.opened_text), ("base64", rich.opened_base64)):
+        saved = rich.saved(kind, draft, "")
+        restored = reopen(saved["name"], base64.b64decode(saved["base64"], validate=True).decode())
+        assert restored == draft
+        draft = restored.replace("名古屋", "東京")
+    shown = rich.preview(draft, paged=True)
+    assert "東京" in shown and "<table" in shown and "rich-fence-error" not in shown
+    assert [json.loads(html.unescape(data)) for data in re.findall(r'data-rich-studio="([^"]+)"', shown)] == [[scene], [scene]]
+    # Scale down the document budget, keeping the real UTF-8, wrapping and padding rules.
+    monkeypatch.setattr(rich, "MANUSCRIPT_MIB", 1)
+    raw = draft.encode().ljust(2 ** 20)
+    encoded = rich._wrapped(base64.b64encode(raw).decode()).replace("\n", "\r\n")
+    assert rich.opened_base64("test.md.b64", encoded).encode() == raw
+    with pytest.raises(ValueError, match="1 MiB"):
+        rich.opened_base64("test.md.b64", base64.b64encode(raw + b"x").decode())
+    with pytest.raises(ValueError, match="Base64"):
+        rich.opened_base64("test.md.b64", encoded + "!")
 
 
 def test_rich_markdown_catalogue_rejects_an_invalid_document_reference(monkeypatch, tmp_path):
