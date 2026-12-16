@@ -1392,7 +1392,10 @@ def test_the_screen_carries_the_site_chrome_once_and_every_door_is_a_panel():
             target = (SITE / name).parent / path
             assert (target / 'index.html' if path.endswith('/') else target).resolve().is_file(), (name, href)
         doors = re.findall(r'<option value="([^"]+)"( selected disabled)?>([^<]+)</option>', page[page.index('<div class="ui-door-foot">'):page.index(module[1])])
-        front = [prefix + door['href'][2:] if door['href'].startswith('./') else door['href'] for door in PAGES.front_doors()]
+        # Navigation is derived from the same recorded GIF inventory as the published front.
+        # A source-only render omits the restored GIF disclosure links.
+        _, staged_doors = PAGES._front_snapshot(ROOT, PAGES.recorded_samples(SITE), PAGES.recorded_guide_demos(SITE))
+        front = [prefix + door['href'][2:] if door['href'].startswith('./') else door['href'] for door in staged_doors]
         assert doors[0] == (f'{prefix}index.html#tools', '', '🏠 Tools') and [href for href, _, _ in doors[1:]] == front, name   # 🚪 = 🏠 + every page one step from the front page
         assert {href for href, _ in rows} <= set(front) and not any(mark for _, mark, _ in doors), name   # 🧰 each #panel is a door; the screen marks the open one
         foot = page[page.index('<div class="ui-door-foot">'):page.index(module[1])]                  # 🧭 named by the headings above its link
@@ -1974,10 +1977,10 @@ def test_front_page_notations_carry_the_same_profile():
     assert '<script' not in front.profile_html({**profile, 'about': '<script>alert(1)</script>'}, 'web')   # data is escaped
 
 
-def test_the_front_page_is_three_pages_of_consoles_with_no_ai_highlights_or_project_search():
+def test_the_front_page_is_three_pages_of_consoles_with_optional_search_and_information():
     """🎮 The front page is three pages of one manuscript (docs/intro.md, ``---``): the profile, 🚀 a row of a console per active
-    repository and 🧰 a row of a console per tool place. 🤖 the AI highlights, the project search and topics, the GIF demo tabs and
-    🗓️ the weekly note (now the parent repository's) are gone from it; its script only switches the profile's notation."""
+    repository and 🧰 a row of a console per tool place. Search, AI highlights and original GIFs remain in compact disclosures;
+    the weekly note links to the parent repository. No parallel card renderer or nested GIF tabs."""
     front = _front()
     text = (ROOT / 'docs/intro.md').read_text(encoding='utf-8')
     pages = [part for part in re.split(r'^---$', text, flags=re.M)]
@@ -1989,9 +1992,9 @@ def test_the_front_page_is_three_pages_of_consoles_with_no_ai_highlights_or_proj
     assert shelf('projects').count('<a class="ui-console"') == len(catalog)
     assert shelf('tools').count('<a class="ui-console"') == len(front.tool_consoles())
     assert '<span class="ui-console-screen">🧬</span>' in shelf('projects')                 # 📦 Projects' emoji
-    for gone in ('ai-highlights', 'project-search', 'tag-btn', 'id="guide-demos"', 'id="weekly"', 'projects-data', 'api.github.com'):
-        assert gone not in page, gone
-    assert 'AI_FALLBACK' not in vars(front) and not hasattr(front, 'projects_html') and not hasattr(front, 'portal_cards')
+    for kept in ('id="ai-highlights"', 'id="project-search-input"', 'id="guide-demos"', 'id="weekly"', 'id="projects-data"'):
+        assert kept in page, kept
+    assert 'tag-btn' not in page and not hasattr(front, 'projects_html') and not hasattr(front, 'portal_cards')
 
 
 def test_front_page_offers_the_shared_colour_themes_and_embeds_no_unsafe_json():

@@ -1650,15 +1650,21 @@ def test_every_active_repository_is_a_console_in_every_display_mode(page):
     labels = front_page.project_card_labels(front_page.manuscript(), ACTIVE)
     assert set(page.locator(CONSOLES + " .ui-console-name").all_text_contents()) == {labels.get(repo["name"], repo["name"]) for repo in ACTIVE}
     assert labels["SciSeqInfSuites"] == "SSIS" and labels["PySaiyanWeBoo"] == "PSWB" and labels["FluidFullSpeedSimulation"] == "FFSS"
-    expect(page.locator(".project-status, #project-search-input, #ai-highlights, #weekly")).to_have_count(0)
+    assert (labels["DRAgoWing"], labels["MAKIMONO"], labels["nvd_nist_known_vulns"]) == ("DRAW", "makimono", "NVD")
+    names = [labels.get(repo["name"], repo["name"]) for repo in ACTIVE]
+    assert len(set(names)) == len(ACTIVE)
+    assert all(len(name) <= 8 or name in {"BlueProbe", "Portfolio"} for name in names)
+    expect(page.locator(".project-status")).to_have_count(0)
+    expect(page.locator("#project-search-input, #ai-highlights, #weekly")).to_have_count(3)
 
 
 @pytest.mark.parametrize("theme", ("github-like", "terminal"))
-def test_the_shelves_swipe_sideways_on_a_phone_and_the_page_stays_short_with_a_gif(page, theme):
+@pytest.mark.parametrize("width", (320, 1280))
+def test_the_shelves_swipe_sideways_on_a_phone_and_the_page_stays_short_with_a_gif(page, theme, width):
     """🎮 On a phone each shelf is one row swiped sideways that stops on a console, the page itself never scrolls sideways, and the
     three pages (profile, 🚀, 🧰) stay a few screens tall. Frames go to test-results/front-page/front-page-console-shelves-<theme>-<UTC>.gif."""
     import pysaiyanweboo as ui
-    page.set_viewport_size({"width": 390, "height": 844})
+    page.set_viewport_size({"width": width, "height": 844})
     page.goto("/")
     choose(page, COLOURS, theme)
     page.locator('.ui-chrome [data-menu="settings"] > summary').click()
@@ -1678,9 +1684,42 @@ def test_the_shelves_swipe_sideways_on_a_phone_and_the_page_stays_short_with_a_g
     assert page.evaluate("document.documentElement.scrollHeight") < 844 * 6                    # 📏 not one long page
     gif = ui.encode_gif(cam.shots, width=390)
     assert gif[:6] == b"GIF89a"
-    name = f"front-page-console-shelves-{theme}"
+    name = f"front-page-console-shelves-{theme}-{width}"
     target = ui.gif_targets(ROOT / "test-results" / "front-page", [name], run_details=["timestamp"])
     target[name].write_bytes(gif)
+
+
+@pytest.mark.parametrize("width", (320, 1280))
+def test_console_filters_preserve_aliases_canonical_names_and_optional_information(page, width):
+    page.set_viewport_size({"width": width, "height": 844})
+    page.goto("/")
+    page.locator("#project-filters > summary").click()
+    search = page.locator("#project-search-input")
+    for query, canonical in (("DRAW", "DRAgoWing"), ("DRAgoWing", "DRAgoWing"),
+                             ("makimono", "MAKIMONO"), ("nvd_nist_known_vulns", "nvd_nist_known_vulns")):
+        search.fill(query)
+        target = page.locator(f'#projects-shelf li[data-project="{canonical}"]')
+        expect(target).to_be_visible()
+        expected = next(repo.get("pages") or repo["url"] for repo in ACTIVE if repo["name"] == canonical)
+        expect(target.locator("a")).to_have_attribute("href", expected)
+        # Description and topic matches may legitimately include other repositories.
+    search.fill("no-such-repository-987654321")
+    expect(page.locator("#projects-shelf li:visible")).to_have_count(0)
+    search.fill("")
+    expect(page.locator("#projects-shelf li:visible")).to_have_count(COUNT)
+    topic = page.locator("#project-topic-filter")
+    value = topic.locator("option").nth(1).get_attribute("value")
+    topic.select_option(value)
+    assert 0 < page.locator("#projects-shelf li:visible").count() <= COUNT
+    topic.select_option("")
+    expect(page.locator("#projects-shelf li:visible")).to_have_count(COUNT)
+    assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1")
+    expect(page.locator("#repository-details, #guide-demos, #ai-highlights, #weekly")).to_have_count(4)
+    page.locator("#ai-highlights > summary").click()
+    expect(page.locator("#ai-highlights-status")).to_contain_text("live GitHub data is unavailable")
+    expect(page.locator("#ai-highlights-list li")).to_have_count(3)
+    page.locator("#ai-highlights-refresh").click()
+    expect(page.locator("#ai-highlights-list li")).to_have_count(3)
 
 
 def test_a_repository_console_says_its_topics_under_it_and_a_tool_console_opens_its_screen(page):
@@ -2339,7 +2378,7 @@ def _locale_static_contract(blueprobe, front, words, markup):
         require(bool(row and row[0]), f"missing dictionary entry: {source['title']}")
         expect_item("text", "strong", None, row[0] if row else source["title"])
     require(all(image.attributes.get("alt") == "" for image in tree.css("#tools .ui-console-screen img")), "a screen's picture is decoration")
-    require(tree.css_first("#guide-demos") is None and not tree.css("#tools .portal-card"), "the old cards and gallery are gone")
+    require(not tree.css("#guide-demos [data-ui-tabs]") and not tree.css("#tools .portal-card"), "the old cards and nested GIF tabs are gone")
     findings.extend(blueprobe["locale"].filter_items([
         {"kind": kind, "tag": tag, "attr": attr, "text": text}
         for kind, tag, attr, text in expected
@@ -2392,8 +2431,16 @@ def test_front_page_english_locale_cross_repo(request, site, locale_front, local
                 expect(page.locator(".ui-door-card p")).to_contain_text("Pythonの標準ライブラリ")   # 🐦 who made the site, in the foot
                 expect(page.locator("#intro")).to_have_count(0)
                 expect(page.locator('#tools a.ui-console[href="./tools/#maps"] .ui-console-name')).to_have_text("地図URL・座標ピン留め")
+                expect(page.locator('#project-topic-filter option[value=""]')).to_have_text("すべて")
                 choose(page, "[data-lang]", "en")
                 expect(chrome.locator('option[value="ja"]')).to_have_text("日本語")
+                expect(page.locator('#project-topic-filter option[value=""]')).to_have_text("All")
+                demo = page.locator("#guide-demos li").filter(has=page.locator('a[href="./media/guide-demos/browsertestkit/01.gif"]'))
+                expect(demo.locator("a")).to_have_text("BrowserTestKit · GIF 1")
+                # The source caption is retained verbatim and explicitly in its source language.
+                pin = next(row for row in map(json.loads, (ROOT / "docs/guide-demos.jsonl").read_text(encoding="utf-8").splitlines())
+                           if row["repository"] == "BrowserTestKit")
+                expect(demo.locator('p[lang="ja"]')).to_have_text(pin["stored"][0]["label"])
             elif state == "spots":
                 settings = page.locator('.ui-chrome [data-menu="settings"]')
                 settings.locator(":scope > summary").click()

@@ -4,7 +4,7 @@ I started in bioinformatics and moved into security and backend development. I b
 
 ## 🗺️ Page
 
-The front page is three pages of this one manuscript, split by `---`: this first page (👋, 🐦 and 🧑‍💻 the profile), then 🚀 the repositories (📦 Projects) and 🧰 the tools, each a 🎮 row of consoles swiped sideways that open their own long screens (GitHub, Pages, a tool). `layout` gives each built-in section (`profile`, `projects`, `tools`, each once, and `intro` if the 👋 above should also stand on the page) its heading (`title`, and `title_ja` when the Japanese differs) and an optional line under it (`note`, `note_ja`); a row with `source` places a reviewed `docs/*.md` (up to eight). `view` is the first display mode of the profile (`modern`, `xml-like`, `json`, `markdown`, `github-like`); ⚙️ 🎛️ switches it.
+The front page is three pages of this one manuscript, split by `---`: this first page (👋, 🐦 and 🧑‍💻 the profile), then 🚀 the repositories (📦 Projects) and 🧰 the tools, each a 🎮 row of consoles swiped sideways that open their own long screens (GitHub, Pages, a tool). `layout` gives each built-in section (`profile`, `projects`, `tools`, each once, and `intro` if the 👋 above should also stand on the page) its heading (`title`, and `title_ja` when the Japanese differs) and an optional line under it (`note`, `note_ja`); a row with `source` places a reviewed `docs/*.md` (up to eight). Repository search, topic filtering, full descriptions, all GIF links and AI highlights remain available in compact disclosures; the weekly note links to its parent repository. `view` is the first display mode of the profile (`modern`, `xml-like`, `json`, `markdown`, `github-like`); ⚙️ 🎛️ switches it.
 
 ```toon
 view: modern
@@ -194,7 +194,7 @@ projects[21]:
     emoji: 🗜️
     desc: "Experiments in short expressions that keep their meaning for a given reader: which shared knowledge or rules make them understandable. Measures characters, UTF-8 bytes and LLM tokens across shared machine-to-machine rulebooks, human-readable shorthand and multilingual layers."
     topics[4]: llm,compression,tokenizer,multilingual
-project_labels[11]{name,label}:
+project_labels[20]{name,label}:
   SciSeqInfSuites,SSIS
   PySaiyanWeBoo,PSWB
   FluidFullSpeedSimulation,FFSS
@@ -204,8 +204,17 @@ project_labels[11]{name,label}:
   nvd_nist_known_vulns,NVD
   myon-bioinformatics,myon
   myon-bioinformatics.github.io,Portfolio
-  DRAgoWing,DRAgo
-  MAKIMONO,MAKI
+  DRAgoWing,DRAW
+  MAKIMONO,makimono
+  ascii_artist,ASCIIart
+  CaChereCyCle,CaChere
+  gh_identity,gh_id
+  NagoyAction,NagoyAct
+  OnTautoLogy,OnTauto
+  PythDRagoras,PythDR
+  SakAnalytics,SakAna
+  TalkCompress,TalkComp
+  TopOntoLogy,TopOnto
 ```
 
 ---
