@@ -2431,8 +2431,16 @@ def test_front_page_english_locale_cross_repo(request, site, locale_front, local
                 expect(page.locator(".ui-door-card p")).to_contain_text("Pythonの標準ライブラリ")   # 🐦 who made the site, in the foot
                 expect(page.locator("#intro")).to_have_count(0)
                 expect(page.locator('#tools a.ui-console[href="./tools/#maps"] .ui-console-name')).to_have_text("地図URL・座標ピン留め")
+                expect(page.locator('#project-topic-filter option[value=""]')).to_have_text("すべて")
                 choose(page, "[data-lang]", "en")
                 expect(chrome.locator('option[value="ja"]')).to_have_text("日本語")
+                expect(page.locator('#project-topic-filter option[value=""]')).to_have_text("All")
+                demo = page.locator("#guide-demos li").filter(has=page.locator('a[href="./media/guide-demos/browsertestkit/01.gif"]'))
+                expect(demo.locator("a")).to_have_text("BrowserTestKit · GIF 1")
+                # The source caption is retained verbatim and explicitly in its source language.
+                pin = next(row for row in map(json.loads, (ROOT / "docs/guide-demos.jsonl").read_text(encoding="utf-8").splitlines())
+                           if row["repository"] == "BrowserTestKit")
+                expect(demo.locator('p[lang="ja"]')).to_have_text(pin["stored"][0]["label"])
             elif state == "spots":
                 settings = page.locator('.ui-chrome [data-menu="settings"]')
                 settings.locator(":scope > summary").click()

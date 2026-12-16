@@ -665,7 +665,7 @@ def project_filters(projects):
             '<label for="project-search-input">' + ui_text('Search repositories', 'リポジトリ検索') + '</label>'
             '<input type="search" class="ui-input" id="project-search-input" autocomplete="off" enterkeyhint="search" placeholder="Name, description or topic">'
             '<label for="project-topic-filter">' + ui_text('Topic', 'トピック') + '</label>'
-            '<select class="ui-input" id="project-topic-filter"><option value="">' + 'All / すべて' + '</option>'
+            '<select class="ui-input" id="project-topic-filter"><option value="">All</option>'
             + options + '</select></details><output id="projects-count" aria-live="polite"></output>')
 
 
@@ -673,11 +673,26 @@ def repository_details(projects, demos):
     """Keep the original repository facts and GIF destinations in disclosures, not a second card shelf."""
     from pswlib import html as h
     by_name = {p['name']: p for p in projects}
-    rows = ''.join(h.tag('li', h.trusted_html(_link(p['url'], p['name'])), h.tag('p', p['desc']),
+    # Repository descriptions and evidence captions are verbatim source records,
+    # not interface labels. Identify their original language as for documents_html.
+    def source_attrs(text):
+        return {'lang': 'ja'} if re.search(r'[\u3040-\u30ff\u4e00-\u9fff]', text) else {}
+
+    rows = ''.join(h.tag('li', h.trusted_html(_link(p['url'], p['name'])),
+                        h.tag('p', p['desc'], attrs=source_attrs(p['desc'])),
                         h.tag('small', ' · '.join(p['topics']))) for p in projects)
-    gifs = ''.join(h.tag('li', h.tag('a', f"{row['repository']} · {row['label']}",
-                                    attrs={'href': './' + row['file']}))
-                   for row in demos if row['repository'] in by_name and by_name[row['repository']].get('pages'))
+    gifs, numbers = [], {}
+    for row in demos:
+        name = row['repository']
+        if name not in by_name or not by_name[name].get('pages'):
+            continue
+        numbers[name] = numbers.get(name, 0) + 1
+        # The link also becomes a shared chrome navigation label; keep its name
+        # short and language-neutral, without discarding the original caption.
+        gifs.append(h.tag('li', h.tag('a', f"{name} · GIF {numbers[name]}",
+                                      attrs={'href': './' + row['file']}),
+                          h.tag('p', row['label'], attrs=source_attrs(row['label']))))
+    gifs = ''.join(gifs)
     ai_rows = ''.join(h.tag('li', h.trusted_html(_link(p['url'], p['name'])), h.tag('p', p['desc'])) for p in AI_FALLBACK)
     return ('<details id="repository-details"><summary>' + ui_text('Repository details', 'リポジトリ詳細') +
             '</summary><ul>' + rows + '</ul></details>'
@@ -1156,6 +1171,7 @@ function bindRepositoryFilters() {
       facets: topic.value ? {topic: topic.value} : {}, facetValues: {topic: p => p.topics}
     }).map(p => p.name));
     rows.forEach(row => { row.hidden = !shown.has(row.dataset.project); });
+    topic.options[0].textContent = document.documentElement.lang === 'ja' ? 'すべて' : 'All';
     search.placeholder = document.documentElement.lang === 'ja' ? '名前・説明・トピック' : 'Name, description or topic';
     count.textContent = document.documentElement.lang === 'ja'
       ? `表示 ${shown.size} / ${projects.length}` : `Showing ${shown.size} of ${projects.length} projects`;
