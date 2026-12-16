@@ -380,7 +380,7 @@ def test_molecule_measure_runs_the_shipped_bundle_as_the_page_does(tmp_path):
     """The shipped bundle runs the canonical provider calls with no consumer adapter."""
     sources = assets.molecule_python_sources()
     assert set(sources) == {'makimono_pyodide.py', 'dragowing.py', 'vendor/tools/stdlib_min/plotly_min.py',
-                            'ssislib/__init__.py', 'ssislib/result_summary.py', 'ssislib/structure_tools.py'}
+                            'ssislib/__init__.py', 'ssislib/result_summary.py', 'ssislib/centroid.py', 'ssislib/structure_tools.py'}
     for name, text in sources.items():
         (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
         (tmp_path / name).write_text(text, encoding='utf-8')
@@ -540,7 +540,7 @@ def test_refresh_and_cli_output_are_reproducible(tmp_path):
         *(row['destination'] for row in json.loads((ROOT / 'vendor.lock.json').read_text())['files']
           if row['destination'].startswith('vendor/dragowing/')),  # same locked drawing layout as the editor room
         'vendor/fluidlib/moniac_engine.py', 'vendor/fluidlib/fixedq.py', 'vendor/fluidlib/fluids.py',   # 🪄 FFSS's circuit engine
-        'vendor/ssislib/structure_tools.py',                        # 📏 the molecule viewer's Python (python.json)
+        'vendor/ssislib/centroid.py', 'vendor/ssislib/structure_tools.py',                        # 📏 the molecule viewer's Python (python.json)
         'vendor/browser_entry.py',                                                             # ⚛️ the molecule viewer's entry (MAKIMONO)
         'vendor/queryu.py', 'vendor/ironlib/music_xml.py', 'vendor/ironlib/xml_structure.py',  # 🎵 the composer's row ordering and MusicXML (python.json)
         'vendor/ironlib/page_ooxml.py', 'vendor/ironlib/xlsx_ooxml.py', 'vendor/ironlib/xlsx_spec.py',   # 💾 Ironmate's page writer (tools/save/python.json)
