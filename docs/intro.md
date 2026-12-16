@@ -167,7 +167,7 @@ projects[21]:
 The 🧰 Tools cards, in shelf order: `title` (an emoji, then its one name), `text` and `text_en` (70 characters at most). A row with `in` is a tool held by that card (its own #panel, switched by the shared tabs). `words` are each name in 🌐's other languages. Every tool is a page in `pages`: its Markdown＋TOON manuscript (`source`: the card's `# ` title, then prose and figures; `gather:` fills in what the notes hold) and the repositories in `from`. A tool that is a working app also has a row in `scripts/front_page.py` (`WIRING`: `make` or `build`, saves, links), and its manuscript says where the app sits with one `app: <id>` fence, its words around it; any other page is the manuscript alone, so making or remaking it touches no Python. 🪐 adds its places' emoji and names from the world. 📗 書き方の手引き (`docs/handbook.md`) shows how to write each part.
 
 ```toon
-tools[12]{id,in,title,text,text_en}:
+tools[13]{id,in,title,text,text_en}:
   documents,"",📝 文書生成工房,"",""
   better-than-word,documents,📝 Better than Word,文章・表・図・数式を Markdown＋TOON で打って表示。📂 と 💾 に同じ形式が並び、Base64 もそろう。,"Write prose, tables, diagrams, and math in Markdown+TOON; open and save the same formats, Base64 included."
   handbook,documents,📗 書き方の手引き,原稿の書き方と出来上がりを並べた手引き。どのページをどの原稿で直すかも一覧に。,Sources beside results and which manuscript makes each page.
@@ -177,10 +177,11 @@ tools[12]{id,in,title,text,text_en}:
   heatmap,"",🌡️ ヒートマップ,数値行列か Plotly の heatmap を描き、SVG・PNG・CSV・Excel・シーン JSON に。工房で編集できる。,"Plot numeric matrices or Plotly heatmaps and export SVG, PNG, CSV, Excel, or scene JSON for the studio."
   chat,"",💬 横断チャット,Markdown・ASCII アート・圧縮・索引・🧯 triage・🔌 MCP・🧾 テスト結果の相談を Python と 🤖 LLM で。,"Cross-repo chat for Markdown, ASCII art, compression, search, triage, MCP, and test results with Python and LLMs."
   gif,"",🎞 GIF工房,手持ちの画像を並べて GIF に。端末の中で完結し、画像はどこにも送らず保存もしない。,Assemble local images into a GIF entirely in your browser; nothing is uploaded or stored.
+  video,"",🎬 動画工房,読み上げ・効果音・GIF をタイムラインで組む。要るときだけ WebM を書き出し、ファイルは端末の中だけ。,"Timeline speech, SFX, and GIF clips; export WebM only when needed, all locally in the browser."
   simulation,"",🪄 4次元ポケットシミュレーション,槽と弁の同じ回路で、薬・原子核・熱・地球の炭素・体・電気を計算して並べる。ノートに回路を足すと図が増える。,"One tank-and-valve circuit computes drugs, nuclei, heat, ocean carbon, body and circuits; notes add charts."
   listen,"",🎵 音楽スタジオ,歌詞・コード進行・曲順を組んで作曲。4 種の試験音を無加工・LPF・HPF・BPF で聴き比べる。,"Compose with lyrics, chord progressions, and song order; compare 4 test tones raw or with LPF, HPF, and BPF."
   molecule,"",⚛️ 分子ビューア,PDB・mmCIF・SDF・XYZ か PDB ID の原子を 3Dmol で回し、📏 SSIS が距離を数え図に。ファイルは端末の中だけ。,Rotate PDB/mmCIF/SDF/XYZ structures in 3Dmol and measure atomic contacts with SSIS locally in your browser.
-words[14]{tool,ja,en,fr,es,pt,ar,zh,ru,id,de,sw}:
+words[15]{tool,ja,en,fr,es,pt,ar,zh,ru,id,de,sw}:
   documents,文書生成工房,Document tools,Outils de documents,Herramientas de documentos,Ferramentas de documentos,أدوات المستندات,文档工具,Инструменты для документов,Alat dokumen,Dokumentwerkzeuge,Zana za hati
   better-than-word,Better than Word,Better than Word,Better than Word,Better than Word,Better than Word,Better than Word,Better than Word,Better than Word,Better than Word,Better than Word,Better than Word
   handbook,書き方の手引き,Writing guide,Guide de rédaction,Guía de redacción,Guia de escrita,دليل الكتابة,写作指南,Руководство по написанию,Panduan menulis,Schreibleitfaden,Mwongozo wa kuandika
@@ -192,10 +193,11 @@ words[14]{tool,ja,en,fr,es,pt,ar,zh,ru,id,de,sw}:
   chat,横断チャット,Cross-repo chat,Chat inter-dépôts,Chat entre repositorios,Chat entre repositórios,دردشة عبر المستودعات,跨仓库聊天,Чат по всем репозиториям,Obrolan lintas repo,Repo-übergreifender Chat,Gumzo la hazina zote
   chat,テスト結果,Test results,Résultats de tests,Resultados de pruebas,Resultados de testes,نتائج الاختبار,测试结果,Результаты тестов,Hasil pengujian,Testergebnisse,Matokeo ya majaribio
   gif,GIF工房,GIF studio,Atelier GIF,Taller GIF,Oficina GIF,استوديو GIF,GIF 工坊,Студия GIF,Studio GIF,GIF-Werkstatt,Studio ya GIF
+  video,動画工房,Video studio,Atelier vidéo,Taller de vídeo,Estúdio de vídeo,استوديو الفيديو,视频工坊,Видеостудия,Studio video,Videostudio,Studio ya video
   simulation,4次元ポケットシミュレーション,4D Pocket Simulation,Simulation de poche 4D,Simulación de bolsillo 4D,Simulação de bolso 4D,محاكاة الجيب رباعية الأبعاد,四次元口袋模拟,Карманная симуляция 4D,Simulasi Saku 4D,4D-Taschensimulation,Uigaji wa Mfukoni wa 4D
   listen,音楽スタジオ,Music studio,Studio de musique,Estudio de música,Estúdio de música,استوديو الموسيقى,音乐工作室,Музыкальная студия,Studio musik,Musikstudio,Studio ya muziki
   molecule,分子ビューア,Molecule viewer,Visionneuse de molécules,Visor de moléculas,Visualizador de moléculas,عارض الجزيئات,分子查看器,Просмотр молекул,Penampil molekul,Molekülbetrachter,Kitazamaji cha molekuli
-pages[11]{tool,source,from}:
+pages[12]{tool,source,from}:
   better-than-word,docs/tool-better-than-word.md,markdown ascii_artist DRAgoWing Ironmate PySaiyanWeBoo myon-bioinformatics
   handbook,docs/handbook.md,markdown ascii_artist DRAgoWing PySaiyanWeBoo
   maps,docs/tool-maps.md,PySaiyanWeBoo
@@ -204,6 +206,7 @@ pages[11]{tool,source,from}:
   heatmap,docs/tool-heatmap.md,DRAgoWing Ironmate
   chat,docs/tool-chat.md,markdown ascii_artist cli_args xprobe TalkCompress MAKIMONO Err-o-RoadRunner PySaiyanWeBoo
   gif,docs/tool-gif.md,PySaiyanWeBoo
+  video,docs/tool-video.md,PySaiyanWeBoo
   simulation,docs/simulation.md,FluidFullSpeedSimulation PySaiyanWeBoo
   listen,docs/tool-listen.md,SciSeqInfSuites DRAgoWing PySaiyanWeBoo
   molecule,docs/tool-molecule.md,MAKIMONO SciSeqInfSuites DRAgoWing PySaiyanWeBoo

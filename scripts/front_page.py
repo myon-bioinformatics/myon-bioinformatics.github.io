@@ -62,6 +62,7 @@ WIRING = {
              'links': [('開く →', './tools/#heatmap'), ('📽️ 画像・スライド工房で編集 →', './tools/#slide-studio')]},
  'chat': {'make': 'chat_panel', 'record': 'record_chat'},
  'gif': {'make': 'gif_panel'},
+ 'video': {'make': 'scripts/video_lab.py:video_panel'},
  'listen': {'make': 'scripts/listen_lab.py:listen_panel'},
  'molecule': {'make': 'molecule_panel'}}
 LANGUAGES = ('en', 'fr', 'es', 'pt', 'ar', 'zh', 'ru', 'id', 'de', 'sw')   # 🌐 the order of a ``words`` row
