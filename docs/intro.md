@@ -4,7 +4,7 @@ I started in bioinformatics and moved into security and backend development. I b
 
 ## 🗺️ Page
 
-The front page is three pages of this one manuscript, split by `---`: this first page (👋, 🐦 and 🧑‍💻 the profile), then 🚀 the repositories (📦 Projects) and 🧰 the tools, each a 🎮 row of consoles swiped sideways that open their own long screens (GitHub, Pages, a tool). `layout` gives each built-in section (`profile`, `projects`, `tools`, each once, and `intro` if the 👋 above should also stand on the page) its heading (`title`, and `title_ja` when the Japanese differs) and an optional line under it (`note`, `note_ja`); a row with `source` places a reviewed `docs/*.md` (up to eight). `view` is the first display mode of the profile (`modern`, `xml-like`, `json`, `markdown`, `github-like`); ⚙️ 🎛️ switches it.
+The front page is three pages of this one manuscript, split by `---`: this first page (👋, 🐦 and 🧑‍💻 the profile), then 🚀 the repositories (📦 Projects) and 🧰 the tools, each a 🎮 row of consoles swiped sideways that open their own long screens (GitHub, Pages, a tool). `layout` gives each built-in section (`profile`, `projects`, `tools`, each once, and `intro` if the 👋 above should also stand on the page) its heading (`title`, and `title_ja` when the Japanese differs) and an optional line under it (`note`, `note_ja`); a row with `source` places a reviewed `docs/*.md` (up to eight). Repository search, topic filtering, full descriptions, all GIF links and AI highlights remain available in compact disclosures; the weekly note links to its parent repository. `view` is the first display mode of the profile (`modern`, `xml-like`, `json`, `markdown`, `github-like`); ⚙️ 🎛️ switches it.
 
 ```toon
 view: modern

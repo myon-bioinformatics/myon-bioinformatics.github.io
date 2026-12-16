@@ -289,6 +289,18 @@ def profile_html(profile: dict, notation: str) -> str:
     return ui.tabs_html((('About', f'<p class="about-text">{_e(profile["about"])}</p>'), ('Skills', skills), ('Career', career)), id='profile')
 
 
+AI_FALLBACK = [
+    {'name': 'ollama/ollama', 'desc': 'Get up and running with Llama 3.3, DeepSeek-R1, Gemma 2, and other large language models.',
+     'url': 'https://github.com/ollama/ollama', 'stars': None, 'language': 'Go'},
+    {'name': 'vllm-project/vllm', 'desc': 'A high-throughput and memory-efficient inference and serving engine for LLMs.',
+     'url': 'https://github.com/vllm-project/vllm', 'stars': None, 'language': 'Python'},
+    {'name': 'langchain-ai/langchain', 'desc': 'Building applications with LLMs through composability.',
+     'url': 'https://github.com/langchain-ai/langchain', 'stars': None, 'language': 'Python'},
+    {'name': 'huggingface/transformers', 'desc': 'State-of-the-art Machine Learning for Pytorch, TensorFlow, and JAX.',
+     'url': 'https://github.com/huggingface/transformers', 'stars': None, 'language': 'Python'},
+]
+
+
 def project_card_labels(written: dict, projects: list[dict]) -> dict[str, str]:
     """Presentation-only names from TOON; never rewrite the public catalogue."""
     rows = written.get('project_labels', [])
@@ -527,11 +539,14 @@ def document(root: Path | None = None, ui=None, samples=frozenset(), guide_demos
     mode, layout = site_layout(root)
     palettes = ''.join(ui.theme_css(name, tokens) for name, tokens in ui.theme_palettes().items())
     data = f'<script type="application/json" id="page-data">{_inline_json({"modes": MODES, "defaultViewMode": mode})}</script>\n'
-    script = ui.module_script(SCRIPT)
+    script = ui.module_script('\n'.join((ui.js_source('collection.js'), SCRIPT)))
+    data += f'<script type="application/json" id="projects-data">{_inline_json([{**p, "label": labels.get(p["name"], p["name"])} for p in projects])}</script>\n'
+    data += f'<script type="application/json" id="ai-data">{_inline_json(AI_FALLBACK)}</script>\n'
     github = ('      <p class="more">More on <a href="https://github.com/myon-bioinformatics" target="_blank" '
               'rel="noopener noreferrer">GitHub</a></p>\n')
     sections = {'intro': lambda entry: intro_section_html(root), 'profile': lambda entry: profile_section_html(views_html(profile), entry),
-                'projects': lambda entry: shelf_section_html(ui, 'projects', entry, project_consoles(projects, guide_demos, labels), github),
+                'projects': lambda entry: shelf_section_html(ui, 'projects', entry, project_consoles(projects, guide_demos, labels),
+                                                               repository_details(projects, guide_demos) + github, before=project_filters(projects)),
                 'tools': lambda entry: shelf_section_html(ui, 'tools', entry, tool_consoles(samples))}
     content = ''.join(sections[entry['id']](entry) if kind == 'section' else documents_html(root, [entry]) for kind, entry in layout)
     style = ('\n' + palettes + '\n' + ui.tabs_css() + '\n' + ui.css_source('carousel.css') + '\n' + market.fragment_css(content, ascii_artist=aa)
@@ -642,15 +657,53 @@ def tool_consoles(samples=frozenset()) -> list[dict]:
     return out
 
 
-def shelf_section_html(ui, key, entry, consoles, more='') -> str:
+def project_filters(projects):
+    """Compact native disclosure; PSWB collection.js owns the actual query/facet predicate."""
+    options = ''.join(f'<option value="{_a(topic)}">{_e(topic)}</option>'
+                      for topic in sorted({topic for p in projects for topic in p['topics']}))
+    return ('<details id="project-filters"><summary>' + ui_text('Search / filter', '検索・絞り込み') + '</summary>'
+            '<label for="project-search-input">' + ui_text('Search repositories', 'リポジトリ検索') + '</label>'
+            '<input type="search" class="ui-input" id="project-search-input" autocomplete="off">'
+            '<label for="project-topic-filter">' + ui_text('Topic', 'トピック') + '</label>'
+            '<select class="ui-input" id="project-topic-filter"><option value="">' + 'All / すべて' + '</option>'
+            + options + '</select></details><output id="projects-count" aria-live="polite"></output>')
+
+
+def repository_details(projects, demos):
+    """Keep the original repository facts and GIF destinations in disclosures, not a second card shelf."""
+    from pswlib import html as h
+    by_name = {p['name']: p for p in projects}
+    rows = ''.join(h.tag('li', h.trusted_html(_link(p['url'], p['name'])), h.tag('p', p['desc']),
+                        h.tag('small', ' · '.join(p['topics']))) for p in projects)
+    gifs = ''.join(h.tag('li', h.tag('a', f"{row['repository']} · {row['label']}",
+                                    attrs={'href': './' + row['file']}))
+                   for row in demos if row['repository'] in by_name and by_name[row['repository']].get('pages'))
+    ai_rows = ''.join(h.tag('li', h.trusted_html(_link(p['url'], p['name'])), h.tag('p', p['desc'])) for p in AI_FALLBACK)
+    return ('<details id="repository-details"><summary>' + ui_text('Repository details', 'リポジトリ詳細') +
+            '</summary><ul>' + rows + '</ul></details>'
+            '<details id="guide-demos"><summary>' + ui_text('GIF demos', 'GIF デモ') + '</summary><ul>' + gifs + '</ul></details>'
+            '<details id="ai-highlights"><summary>' + ui_text('AI highlights', 'AI ハイライト') + '</summary>'
+            '<p id="ai-highlights-status" role="status">Curated examples</p>'
+            '<button type="button" class="ui-button" id="ai-highlights-refresh">' + ui_text('Shuffle', '再選択') +
+            '</button><ul id="ai-highlights-list">' + ai_rows + '</ul></details>'
+            '<p id="weekly">' + _link('https://github.com/myon-bioinformatics/myon-bioinformatics/blob/main/docs/weekly-view.md',
+                                       'Weekly / 週次差分') + '</p>')
+
+
+def shelf_section_html(ui, key, entry, consoles, more='', *, before='') -> str:
     """🎮 A page of the front page: its heading, the line under it and one row of consoles swiped sideways."""
     line = f'      <p class="section-sub">{note(entry)}</p>\n' if entry['note'] else ''
     shelf = ui.carousel_html(consoles, label=entry['title'], shelf=True, id=f'{key}-shelf')
-    return (f'    <section id="{key}" class="container">\n      <h2>{heading(entry)}</h2>\n{line}      {shelf}\n{more}'
+    return (f'    <section id="{key}" class="container">\n      <h2>{heading(entry)}</h2>\n{line}{before}      {shelf}\n{more}'
             '    </section>\n\n')
 
 
-STYLE = ''':root {
+STYLE = '''#projects-shelf li[hidden]{display:none}
+#project-filters label{display:block}
+#project-filters :is(input,select){display:block;width:100%;max-width:28rem;min-width:0;box-sizing:border-box}
+#projects details{overflow-wrap:anywhere}
+#projects details summary{cursor:pointer}
+:root {
   --fg:#0b0b0c;
   --bg:#ffffff;
   --muted:#444;
@@ -1045,7 +1098,7 @@ body[data-ui-theme-chosen]:not([data-ui-theme-chosen="modern"], [data-ui-theme-c
 }'''
 
 SCRIPT = '''// The page script. What each notation of the profile looks like is decided in Python (scripts/front_page.py) and arrives as
-// <template> elements; this script shows the one ⚙️ 🎛️ picks. The 🚀 and 🧰 rows of consoles are plain links: no script.
+// <template> elements; this script shows the one ⚙️ 🎛️ picks. Native console links remain independent of the optional filters.
 import { pageTheme } from './tools/vendor/pswb/js/ui.js';
 
 const DEFAULT_VIEW_MODE = 'modern';
@@ -1091,6 +1144,69 @@ function applyViewMode(mode) {
   if (root.dataset.renderer !== notation) mount(root, notation);
 }
 
+function bindRepositoryFilters() {
+  const projects = JSON.parse(document.getElementById('projects-data').textContent);
+  const rows = [...document.querySelectorAll('#projects-shelf .ui-shelf-row > li')];
+  const search = document.getElementById('project-search-input'), topic = document.getElementById('project-topic-filter');
+  const count = document.getElementById('projects-count');
+  rows.forEach((row, i) => { row.dataset.project = projects[i].name; });
+  const update = () => {
+    const shown = new Set(pswbCollections.filterItems(projects, {
+      query: search.value, text: p => [p.name, p.label, p.desc, ...p.topics],
+      facets: topic.value ? {topic: topic.value} : {}, facetValues: {topic: p => p.topics}
+    }).map(p => p.name));
+    rows.forEach(row => { row.hidden = !shown.has(row.dataset.project); });
+    count.textContent = document.documentElement.lang === 'ja'
+      ? `表示 ${shown.size} / ${projects.length}` : `Showing ${shown.size} of ${projects.length} projects`;
+  };
+  search.addEventListener('input', update);
+  topic.addEventListener('change', update);
+  document.addEventListener('ui-lang', update);
+  update();
+}
+
+function bindAiHighlights() {
+  const details = document.getElementById('ai-highlights'), list = document.getElementById('ai-highlights-list');
+  const status = document.getElementById('ai-highlights-status');
+  const fallback = JSON.parse(document.getElementById('ai-data').textContent);
+  let pool = fallback, fetched = false;
+  const render = () => {
+    const shuffled = [...pool];
+    for (let i = shuffled.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+    }
+    list.replaceChildren(...shuffled.slice(0, 3).map(item => {
+      const li = document.createElement('li'), link = document.createElement('a'), desc = document.createElement('p');
+      link.href = item.url; link.textContent = item.name;
+      desc.textContent = item.desc + ' · ' + item.language + (item.stars == null ? '' : ' · ★ ' + item.stars.toLocaleString());
+      li.append(link, desc); return li;
+    }));
+  };
+  document.getElementById('ai-highlights-refresh').addEventListener('click', render);
+  details.addEventListener('toggle', async () => {
+    if (!details.open || fetched) return;
+    fetched = true;
+    const controller = new AbortController(), timeout = setTimeout(() => controller.abort(), 2000);
+    let live = false;
+    try {
+      const res = await fetch('https://api.github.com/search/repositories?q=topic:ai+stars:>1000&sort=updated&order=desc&per_page=12',
+        {headers: {Accept: 'application/vnd.github.v3+json'}, signal: controller.signal});
+      if (!res.ok) throw Error('HTTP ' + res.status);
+      const result = await res.json();
+      const items = (Array.isArray(result.items) ? result.items : []).filter(item => {
+        try {const url = new URL(item.html_url); return url.protocol === 'https:' && url.hostname === 'github.com' && typeof item.full_name === 'string';}
+        catch {return false;}
+      }).map(item => ({name:item.full_name, url:item.html_url, desc:item.description || '', language:item.language || 'Code',
+                       stars:Number.isFinite(item.stargazers_count) ? item.stargazers_count : null}));
+      if (items.length) {pool = items; live = true;}
+    } catch {pool = fallback;}
+    finally {clearTimeout(timeout);}
+    status.textContent = live ? 'Recently updated AI projects from the public GitHub API.' : 'Curated examples — live GitHub data is unavailable.';
+    render();
+  });
+}
+
 (() => {
   const stored = readStored(VIEW_MODE_BASE_KEY) === configuredViewMode ? readStored(VIEW_MODE_KEY) : null;
   const showIntro = lang => {
@@ -1109,4 +1225,6 @@ function applyViewMode(mode) {
     store(VIEW_MODE_BASE_KEY, configuredViewMode);
   });
   applyViewMode(normalizeViewMode(stored || configuredViewMode));
+  bindRepositoryFilters();
+  bindAiHighlights();
 })();'''
