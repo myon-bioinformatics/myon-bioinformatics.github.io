@@ -106,7 +106,7 @@ profile:
 
 ## 📦 Projects
 
-Curated descriptions, extra topics and the emoji on each 🚀 console's screen (`name`, `desc`, `topics`, `emoji`; a recorded GIF demo of the repository takes the screen when there is one). Membership and URLs come from the GitHub catalog (`api/repos.json`); `projects.json` is written from this table (`scripts/project_pages.py --refresh-lock`). The optional `project_labels` table gives a console a short name (the whole name stays under it); canonical names and public JSON remain unchanged.
+Curated descriptions, extra topics and the emoji on each 🚀 console's screen (`name`, `desc`, `topics`, `emoji`; a recorded GIF demo of the repository takes the screen when there is one). Membership and URLs come from the GitHub catalog (`api/repos.json`); `projects.json` is written from this table (`scripts/project_pages.py --refresh-lock`). The optional `project_labels` table gives a console a short name (full names, descriptions and topics stay in Repository details, not on the shelf); canonical names and public JSON remain unchanged.
 
 ```toon
 projects[21]:
