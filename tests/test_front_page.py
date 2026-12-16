@@ -747,7 +747,7 @@ def test_rich_markdown_headings_of_the_build_are_listed_by_the_side(page, width)
 @pytest.mark.parametrize("width", (320, 1280))
 def test_rich_markdown_links_of_typed_text_scroll_inside_the_frame_only(page, width, tmp_path):
     """✍️ Typed text is drawn in the frame with no 目次 of its own: its headings carry ids (not the ones with no text to name
-    them), only same-document links work there, and what 💾 keeps is the Markdown typed."""
+    them), ☰ lists its h2–h4 and leads to them, only same-document links work there, and what 💾 keeps is the Markdown typed."""
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
     page.set_viewport_size({"width": width, "height": 600})
@@ -774,6 +774,15 @@ def test_rich_markdown_links_of_typed_text_scroll_inside_the_frame_only(page, wi
         assert -1 <= seen["top"] < seen["bottom"] <= seen["height"] and seen["onTop"], (href, seen)
         assert seen["hash"] == "#better-than-word" and seen["wide"] <= 1 and seen["motion"][1:] == ["0s", "none"], (href, seen)
         assert live.evaluate("f => f.contentDocument.location.href") == "about:srcdoc"
+    page.evaluate("window.scrollTo(0, 0)")
+    page.click('.ui-chrome [data-menu="spots"] > summary')            # ☰ lists the typed h2–h4 too, read again as it opens
+    listed = page.locator('.ui-chrome .ui-world-spots li[data-here] a[data-frame-head]')
+    expect(listed).to_have_count(2)
+    assert listed.evaluate_all("as => as.map(a => [a.dataset.frameHead, a.textContent.trim()])") == [["途中", "途中"], ["終わり", "終わり"]]
+    listed.last.click()
+    expect(page.locator('.ui-chrome [data-menu="spots"]')).not_to_have_attribute("open", "")
+    seen = _in_view(page, "終わり", "#rich-markdown-live")
+    assert -1 <= seen["top"] < seen["bottom"] <= seen["height"] and seen["onTop"] and seen["hash"] == "#better-than-word", seen
     page.evaluate("window.scrollTo(0, 0)")
     before = page.evaluate("[scrollX, scrollY]")
     for label in ("何もしない", "どこにも"):                                # # alone and an id that is not there: no navigation and no scroll
