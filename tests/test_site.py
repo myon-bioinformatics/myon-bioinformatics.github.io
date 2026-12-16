@@ -4621,6 +4621,10 @@ def test_a_manuscript_page_is_a_tool_with_no_python(tmp_path):
     page = rich.manuscript_panel(ui, card['source'])
     assert '<title>🪄 4次元ポケットシミュレーション' in page and 'class="manuscript-panel"' in page
     assert page.count('class="dragowing-figure"') >= 2 and 'gather:' not in page and 'language-toon' not in page
+    assert page.count('class="ffss-experiment"') == 6
+    assert page.count('<h3>状態と移送</h3>') == 6
+    assert 'data-ui-tabs' not in page
+    assert 'data-ui-coach-target="#simulation .ffss-state"' in page
 
 
 

@@ -17,7 +17,6 @@ import re
 import struct
 import sys
 from html.parser import HTMLParser
-from itertools import count
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -664,26 +663,27 @@ def _studio_html(scenes):
     return "".join(images)
 
 
-def _fence_renderers(md, *, ascii_artist, dragowing, blocks=False, ffss_tabs=None, studio=False):
+def _fence_renderers(md, *, ascii_artist, dragowing, blocks=False, ffss_all_axes=False, studio=False):
     """Use the same small provider composition in the build and editor room."""
     from pswlib import render_market as market
 
     codec = SimpleNamespace(loads=lambda body, **options: _toon_codec().loads(body, **options))
     composed = {}
 
-    circuits = count(1)
-
     def ffss(value):
         def render(source):
             return md.markdown_to_html(source, fence_renderers=composed)
 
-        if ffss_tabs is None:
+        if not ffss_all_axes:
             return render(ffss_markdown(value))
         charts, table, screens = _ffss_parts(value, both=True)
         unit = html.escape(value["unit"])
-        tabs = [(label, f"<p>縦軸　{unit}</p>" + render(chart)) for label, chart in charts]
-        tabs.append(("状態と移送", render(screens)))
-        return ffss_tabs(tabs, id=f"ffss-{next(circuits)}") + render(table)
+        # The author's experiment heading already introduces the group. Keep its axis views
+        # and state frames adjacent in document order, with no tab/selection state.
+        plots = "".join(f'<div class="ffss-axis"><h3>{html.escape(label)}</h3>'
+                        f"<p>縦軸　{unit}</p>{render(chart)}</div>" for label, chart in charts)
+        return (f'<div class="ffss-experiment">{plots}<div class="ffss-state">'
+                f'<h3>状態と移送</h3>{render(screens)}</div>{render(table)}</div>')
 
     def hints(rows):   # 💡 a manuscript's hints where the side can't take them (📝 the editor): their table
         return md.markdown_to_html(hints_markdown(rows))
@@ -968,13 +968,13 @@ def summoned():
 
 
 def render_fragment(source: str, *, build_time: dict | None = None, raw_html: bool = False,
-                    drawn: dict | None = None, heading_ids: bool = False, blocks: bool = True, ffss_tabs=None) -> str:
+                    drawn: dict | None = None, heading_ids: bool = False, blocks: bool = True, ffss_all_axes=False) -> str:
     """Render Markdown with the existing fence owners, optionally recording output for the live editor."""
     import ascii_artist as aa
     import markdown as md
 
     extras = summoned() if build_time is None else build_time
-    renderers = extras | _fence_renderers(md, ascii_artist=aa, dragowing=_dragowing(), blocks=blocks, ffss_tabs=ffss_tabs)
+    renderers = extras | _fence_renderers(md, ascii_artist=aa, dragowing=_dragowing(), blocks=blocks, ffss_all_axes=ffss_all_axes)
     toon = renderers["toon"]
 
     def published_toon(body):
@@ -1433,11 +1433,10 @@ def manuscript_panel(ui, source):
     if not title:
         raise ValueError(f"🧰 {source} opens with its # title")
     notes = [(label, path, (ROOT / path).read_text(encoding="utf-8")) for path, label in preset_entries()]
-    fragment = render_fragment(gathered_markdown(text, notes), build_time={}, ffss_tabs=ui.tabs_html)
+    fragment = render_fragment(gathered_markdown(text, notes), build_time={}, ffss_all_axes=True)
     page = ui.render_document(title=title[1].strip(), theme="github-like",
                               trusted_html='<main class="manuscript-panel"><article>' + fragment + "</article></main>",
-                              css=market.fragment_css(fragment, ascii_artist=aa) + MANUSCRIPT_CSS + studio_css(fragment)
-                              + (ui.tabs_css() if "data-ui-tabs" in fragment else ""))
+                              css=market.fragment_css(fragment, ascii_artist=aa) + MANUSCRIPT_CSS + studio_css(fragment))
     for part in helps:
         page = ui.add_part(page, part, at="bottom")
     return page
