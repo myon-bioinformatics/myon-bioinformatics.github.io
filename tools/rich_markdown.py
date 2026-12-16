@@ -26,6 +26,7 @@ SOURCE = "docs/handbook.md"
 PRESET_MANIFEST = "docs/better-than-word-presets.toon"
 ROOM = "tools/rich-markdown/python.json"     # 🐍 what the page's room loads: this file, its renderers and Ironmate's writer
 TOOL = "better-than-word"
+MANUSCRIPT_MIB = 16
 # 📂 and 💾 list the same formats under the same names, in the same order; 💾 adds what only it writes (PowerPoint, Excel), 📂
 # what only it reads (data and code, as fences). A key is the input's id after rich-markdown-.
 INPUT_FORMATS = {
@@ -250,9 +251,7 @@ const framed = () => framing ??= (async () => {
 // Load the existing studio only for an illustration. Mounting keeps the current
 // view and its draft. Only the model's pure scene operations touch the input.
 const studioImages = async pre => {
-  const payload = pre.dataset.richStudio;
-  if (payload.length > 262144) throw Error('画像の指定が大きすぎます。');
-  const scenes = JSON.parse(payload);
+  const scenes = JSON.parse(pre.dataset.richStudio);
   const view = document.querySelector('#slide-studio[data-ui-view]');
   if (view) globalThis.uiViews?.mount(view);
   const studio = view?.querySelector('iframe.ui-view-frame');
@@ -420,8 +419,10 @@ input.addEventListener('change', async event => {          // 📂 all declared 
   const version = ++manuscriptVersion, original = box.value;
   const report = action(), progress = text => report(text, false);
   try {
-    if (file.size > 16 * 2 ** 20) throw new Error('16 MiB');
     const word = /\.docx$/i.test(file.name), coded = /\.(b64|base64)$/i.test(file.name);
+    // Allow the editor's own Base64 output including CRLF. Python bounds the decoded bytes.
+    const bytes = cfg.manuscript_mib * 2 ** 20, encoded = 4 * Math.ceil(bytes / 3);
+    if (file.size > (coded ? encoded + 2 * Math.ceil(encoded / 76) : bytes)) throw new Error(cfg.manuscript_mib + ' MiB');
     const markdown = word
       ? await python(progress, 'opened', await new Promise((done, lost) => { const reader = new FileReader();
           reader.onload = () => done(reader.result.split(',')[1]); reader.onerror = () => lost(reader.error); reader.readAsDataURL(file); }))
@@ -618,6 +619,12 @@ def preset_documents() -> dict[str, str]:
     return {path: gathered_markdown(text, notes) for _, path, text in notes}
 
 
+def _studio_renderers(md, render):
+    """Inline assets share the manuscript input budget. Ironmate checks each scene and deck."""
+    return {name: md.ToonValueRenderer(functools.partial(render, name), max_bytes=MANUSCRIPT_MIB * 2 ** 20)
+            for name in ("scene", "slides")}
+
+
 def _fence_renderers(md, *, ascii_artist, dragowing, blocks=False, ffss_tabs=None, studio=False):
     """Use the same small provider composition in the build and editor room."""
     from pswlib import render_market as market
@@ -647,15 +654,14 @@ def _fence_renderers(md, *, ascii_artist, dragowing, blocks=False, ffss_tabs=Non
         scenes = [value] if name == "scene" else value
         if not isinstance(scenes, list) or not all(isinstance(scene, dict) for scene in scenes):
             raise ValueError("expected a scene or an array of slides")
-        data = json.dumps(scenes, ensure_ascii=False, allow_nan=False, separators=(",", ":"))
-        if len(data.encode("utf-8")) > 256 * 1024:
-            raise ValueError("TOON decoded byte limit exceeded")
-        marker = f' data-rich-studio="{html.escape(data)}"' if studio else ""
+        marker = ""
+        if studio:
+            data = json.dumps(scenes, ensure_ascii=False, allow_nan=False, separators=(",", ":"))
+            marker = f' data-rich-studio="{html.escape(data)}"'
         source = html.escape(_toon_codec().dumps({name: value}))
         return f'<pre{marker}><code class="language-toon">{source}</code></pre>'
 
-    kinds = {"ffss": ffss, "hints": hints, "scene": lambda value: illustration("scene", value),
-             "slides": lambda value: illustration("slides", value)}
+    kinds = {"ffss": ffss, "hints": hints, **_studio_renderers(md, illustration)}
     composed.update(market.fence_renderers(
         markdown=md, toon=codec, ascii_artist=ascii_artist, dragowing=dragowing, blocks=blocks,
         kinds=kinds,
@@ -690,7 +696,7 @@ def preview(text, languages=(), paged=False):
                 if isinstance(error, (ImportError, FileNotFoundError)):
                     reason = "この図に必要な描画機能を読み込めません。"
                 elif language == "toon" and str(error) == "TOON fence byte limit exceeded":
-                    reason = "1ブロックを65,536バイト以内にしてください。"
+                    reason = f"画像・スライドは原稿の{MANUSCRIPT_MIB} MiB以内、他は1ブロック65,536バイト以内にしてください。"
                 elif language == "toon" and isinstance(error, _toon_codec().ToonDecodeError) and error.line:
                     reason = f"ブロック内の{error.line}行目　{html.escape(error.msg[:160])}"
                 elif language == "toon":
@@ -721,7 +727,7 @@ def opened_text(name, text):
     kind = TEXT_FORMATS.get(Path(name).suffix.lower())
     if kind is None:
         raise ValueError("未対応の拡張子")
-    limit = 2 if kind == "html" else 16
+    limit = 2 if kind == "html" else MANUSCRIPT_MIB
     if len(text.encode("utf-8")) > limit * 2 ** 20:
         raise ValueError(f"{limit} MiB")
     if kind == "markdown":
@@ -808,8 +814,8 @@ def opened_base64(name, text):
         raw = base64.b64decode("".join(text.split()), validate=True)
     except ValueError:
         raise ValueError("Base64 として読めません") from None
-    if len(raw) > 16 * 2 ** 20:
-        raise ValueError("16 MiB")
+    if len(raw) > MANUSCRIPT_MIB * 2 ** 20:
+        raise ValueError(f"{MANUSCRIPT_MIB} MiB")
     inner = Path(name).with_suffix("").name if Path(name).suffix.lower() in (".b64", ".base64") else name
     suffix = Path(inner).suffix.lower()
     if suffix == ".docx" or (suffix not in TEXT_FORMATS and raw[:4] == b"PK\x03\x04" and b"word/document.xml" in raw):
@@ -966,7 +972,7 @@ def render_terminal(source: str, *, color: bool = True, width: int = 80) -> str:
         return md.markdown_to_terminal(hints_markdown(rows), color=color, width=width)
     composed.update(market.terminal_fence_renderers(
         markdown=md, toon=codec, ascii_artist=aa, dragowing=_dragowing(),
-        kinds={"ffss": ffss, "hints": hints, "scene": lambda _: None, "slides": lambda _: None},
+        kinds={"ffss": ffss, "hints": hints, **_studio_renderers(md, lambda name, value: None)},
         color=color, width=width,
     ))
     return md.markdown_to_terminal(source, color=color, width=width, fence_renderers=composed)
@@ -1022,7 +1028,7 @@ def panel(ui):
     shared_css = market.fragment_css(drawn_html, ascii_artist=aa) + notation_css(drawn_html, md, typed=True)
     config = json.dumps({"pyodide": _module("rich_markdown_chat", ROOT / "scripts/chat.py").RUNTIME["pyodide"],
                          "sources": "rich-markdown/python.json", "saves": list(saves),
-                         "languages": list(build_time),
+                         "languages": list(build_time), "manuscript_mib": MANUSCRIPT_MIB,
                          "paged_css": shared_css + PREVIEW_CSS + PAGED_CSS,
                          "presets": presets_map, "source": SOURCE,
                          "preset_fragments": {path: markup for path, markup in fragments.items()

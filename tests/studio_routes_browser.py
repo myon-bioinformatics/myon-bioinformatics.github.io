@@ -106,13 +106,13 @@ def _fixture_png():
     )
 
 
-def _rgba_png(width, height, rgba=(255, 0, 0, 255)):
+def _rgba_png(width, height, rgba=(255, 0, 0, 255), *, level=-1):
     """🖼️ An RGBA PNG written here, not by a browser: one row repeated, its pixels taking the colours in turn (alpha included)."""
     row = b"\x00" + bytes(rgba[i % len(rgba)] for i in range(width * 4))
     return (
         b"\x89PNG\r\n\x1a\n"
         + _chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 6, 0, 0, 0))
-        + _chunk(b"IDAT", zlib.compress(row * height))
+        + _chunk(b"IDAT", zlib.compress(row * height, level))
         + _chunk(b"IEND", b"")
     )
 
@@ -148,7 +148,8 @@ def test_studio_toon_in_the_manuscript_preview_and_offline_html(browser, studio_
     """The manual's own draft, a PNG, and a refused image. Only the editor needs Pyodide."""
     manual = (Path(__file__).resolve().parents[1] / "docs/tool-better-than-word.md").read_text(encoding="utf-8")
     example = manual.split("````markdown\n")[1].split("\n````")[0]
-    png = "data:image/png;base64," + base64.b64encode(_fixture_png()).decode()
+    png = "data:image/png;base64," + base64.b64encode(_rgba_png(320, 180, level=0)).decode()
+    assert len(png) > 256 * 1024
     image = '''```toon
 scene:
   width: 320
@@ -157,6 +158,7 @@ scene:
     photo,image,0,0,320,180,"SOURCE"
 ```'''
     outside = "https://example.invalid/photo.png"
+    slide = image.replace("scene:", "slides[1]:").replace("\n  ", "\n    ").replace("    width:", "  - width:")
     matrix = """```toon
 matrix:
   x[2]: A,B
@@ -165,7 +167,7 @@ matrix:
     - [2]: 1,null
     - [2]: -2,0
 ```"""
-    draft = "\n\n".join([image.replace("SOURCE", outside), example, matrix, image.replace("SOURCE", png), "## 末尾"])
+    draft = "\n\n".join([image.replace("SOURCE", outside), example, matrix, slide.replace("SOURCE", png), "## 末尾"])
     with browser.new_context() as context:
         page = context.new_page()
         requests = []
@@ -186,15 +188,24 @@ matrix:
         assert page.evaluate("uiViews.current") == "better-than-word" and outside not in requests
         studio = page.locator("#slide-studio iframe").element_handle().content_frame()
         before = studio.evaluate("IronmateSlideStudio.deck")
+        menu = page.locator('.ui-chrome [data-menu="save"]')
+        menu.locator("> summary").click()
+        coded = _download(page, menu.locator('[data-chrome-action="base64"]:visible'))
+        assert base64.b64decode(coded) == draft.encode()
+        source.fill("# 別の原稿")
+        page.locator("#rich-markdown-file-base64").set_input_files(
+            {"name": "draft.md.b64", "mimeType": "text/plain", "buffer": coded})
+        expect(page.locator("#rich-markdown-status")).to_contain_text("draft.md.b64", timeout=60000)
+        assert source.input_value() == draft
         page.locator("#rich-markdown-layer").select_option("paged")
-        expect(live.locator("section.markdown-page")).to_have_count(2)
+        expect(live.locator("section.markdown-page")).to_have_count(2, timeout=60000)
         wrong_size = draft.replace("width: 320", "width: 300", 3)
         source.fill(wrong_size)
-        expect(live.locator("#page-2 .rich-fence-error")).to_contain_text("同じ幅・高さ")
+        expect(live.locator("#page-2 .rich-fence-error")).to_contain_text("同じ幅・高さ", timeout=60000)
         expect(live.locator("#page-2 img.rich-studio-image")).to_have_count(1)
         fixed = draft.replace(outside, png).replace("変更後", "修正後")
         source.fill(fixed)
-        expect(images).to_have_count(5)
+        expect(images).to_have_count(5, timeout=60000)
         expect(live.locator(".rich-fence-error")).to_have_count(0)
         expect(live.locator("#page-1 img.rich-studio-image")).to_have_count(2)
         expect(live.locator("#page-2 img.rich-studio-image")).to_have_count(3)
