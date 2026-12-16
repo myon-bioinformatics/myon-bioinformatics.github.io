@@ -98,7 +98,7 @@ def chat_manuscript(text: str) -> tuple[dict, tuple, dict, dict, dict, dict]:
     tool), ``kinds`` (name, icon and optional aliases per kind) and ``words`` (name and text per
     fixed wording); a name or alias written twice, a command without an example, or a missing word
     is refused here. A tool becomes (description, properties, required) for the page's MCP server;
-    the kinds' names are the six kinds_of can return and the words' names are the twenty-six the
+    the kinds' names are the six kinds_of can return and the words' names are the thirty-four the
     replies use, kept in code."""
     blocks = re.findall(r"^```toon\n(.*?)^```[ \t]*$", text, re.M | re.S)
     if len(blocks) != 1:
@@ -184,7 +184,9 @@ def chat_manuscript(text: str) -> tuple[dict, tuple, dict, dict, dict, dict]:
                       'test_results_query_too_long', 'test_results_passed', 'test_results_failed',
                       'test_results_skipped', 'test_results_xfailed', 'test_results_xpassed',
                       'test_results_error', 'find_no_index', 'find_all', 'find_repo_column',
-                      'find_file_column', 'find_size_column', 'find_kind_column'}:
+                      'find_file_column', 'find_size_column', 'find_kind_column', 'guide_usage',
+                      'guide_unpublished', 'guide_heading', 'guide_unavailable', 'triage_usage',
+                      'triage_heading', 'triage_compare', 'triage_ask_hint'}:
         raise ValueError('💬 the words are the fixed wordings the replies use')
     return commands, tuple(typos), tools, kinds, aliases, words
 
@@ -994,16 +996,16 @@ def _saved_error_guide():
 def guide_reply(text: str) -> str:
     """🧭 Partial-word lookup, advice, and links to observed CI cases; hypotheses remain suggestions."""
     if not text.strip():
-        return '🧭 例: `/guide ImportError` · `/guide No module named yaml`'
+        return WORDS['guide_usage']
     try:
         graph = _saved_error_guide()
         if graph is None:
-            return '⏸ 事前生成したエラーガイドが未公開です。/triage は引き続き利用できます。'
+            return WORDS['guide_unpublished']
         from errlib import guide as guide_api
         hits = guide_api.explain(text[:4000], graph)
-        return '🧭 **以下は原因候補です。修正前に確認してください。**\n\n' + guide_api.markdown(hits)
+        return WORDS['guide_heading'] + '\n\n' + guide_api.markdown(hits)
     except (OSError, ImportError, ValueError, KeyError, TypeError, json.JSONDecodeError) as exc:
-        return f'⏸ エラーガイドの検証または読み込みができません（{type(exc).__name__}）。/triage は引き続き利用できます。'
+        return WORDS['guide_unavailable'].format(error=type(exc).__name__)
 
 
 def triage_reply(text: str) -> str:
@@ -1015,7 +1017,7 @@ def triage_reply(text: str) -> str:
     from errlib import triage
     text = text.strip('\n')
     if not text.strip():
-        return '🧯 `/triage` の後に失敗のログ（traceback・Node のスタック・JUnit XML・Actions のログ）を貼る'
+        return WORDS['triage_usage']
     junit, path = [], Path(tempfile.gettempdir()) / 'junit.xml'
     if text.lstrip().startswith(('<?xml', '<testsuite')):
         path.write_text(text.strip(), encoding='utf-8')
@@ -1030,13 +1032,13 @@ def triage_reply(text: str) -> str:
     tidy = lambda lines: [line.replace(f' ({path})', '') for line in lines if line.rpartition(': ')[2] != 'exit code']   # 📋 no exit code, no file
     _STATE['triage'] = [line for line in tidy(report.lines()) if not line.startswith('NOT FOUND')]   # 🤖 for /ask: facts and hints
     groups = [('✅ FOUND', tidy(report.found)), ('❔ NOT FOUND', tidy(report.not_found)), ('💡 HINT', tidy(report.hints))]
-    out = ['### 🧯 Err-o-RoadRunner triage'] + [f'**{label}**\n\n' + md.bullet_list(lines).strip() for label, lines in groups if lines]
+    out = [WORDS['triage_heading']] + [f'**{label}**\n\n' + md.bullet_list(lines).strip() for label, lines in groups if lines]
     if junit:
-        out.append('🧾 前回の実行と比べる（新規・継続・解消）→ [💬 横断チャット](#chat)')
+        out.append(WORDS['triage_compare'])
     advice = guide_reply(text)
     if not advice.startswith('⏸'):
         out.append(advice)
-    return '\n\n'.join(out + ['🤖 `/ask この失敗は？` で 💡 を説明（推測）'])
+    return '\n\n'.join(out + [WORDS['triage_ask_hint']])
 
 
 def abbr(name: str) -> str:
