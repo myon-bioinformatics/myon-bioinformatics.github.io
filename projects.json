@@ -1,6 +1,7 @@
 [
   {
     "name": "SciSeqInfSuites",
+    "emoji": "🧬",
     "desc": "Standard-library Python CLI for DNA and protein sequences: finds patterns whose front and back are fixed while the spacer in between varies, and writes CSV/JSONL. Also reads FASTA/FASTQ/GenBank, compares and translates sequences, gives RNA-fold and protein hints, and fetches from NCBI/PDB. CI-tested on Python 3.12–3.14.",
     "topics": [
       "bioinformatics",
@@ -11,6 +12,7 @@
   },
   {
     "name": "Aoi",
+    "emoji": "⚾",
     "desc": "Baseball (NPB) research framework that looks for better questions rather than answers: starting from unexplained long-term outcomes, it observes, measures and tests the limits of models, metrics and evaluation. Parent of the six research subprojects below (git subtree).",
     "topics": [
       "baseball",
@@ -20,6 +22,7 @@
   },
   {
     "name": "QueRyu",
+    "emoji": "📥",
     "desc": "Reproducible, polite fetching of NPB pages with conditional-GET caching and provenance, used to build observation datasets for Aoi.",
     "topics": [
       "baseball",
@@ -29,6 +32,7 @@
   },
   {
     "name": "BlueProbe",
+    "emoji": "🔍",
     "desc": "Observes and extracts the HTML/CSS/DOM structure of NPB pages before any interpretation (observe first, interpret later).",
     "topics": [
       "baseball",
@@ -38,6 +42,7 @@
   },
   {
     "name": "SakAnalytics",
+    "emoji": "📈",
     "desc": "Team-season metrics, remaining-game and clinch magic-number simulation, and synthetic-league experiments from NPB game records.",
     "topics": [
       "baseball",
@@ -47,6 +52,7 @@
   },
   {
     "name": "PythDRagoras",
+    "emoji": "📐",
     "desc": "Treats explanations as propositions and tests them against counterexamples, with rule search and sensitivity analysis for NPB outcomes.",
     "topics": [
       "baseball",
@@ -56,6 +62,7 @@
   },
   {
     "name": "DRAgoWing",
+    "emoji": "🐉",
     "desc": "Renders research records as Plotly.js HTML reports and proposition tables from one standard-library file, with optional SVG drawn by the parent's standard-library plotly_min (no browser) and no Python plotting libraries.",
     "topics": [
       "baseball",
@@ -65,6 +72,7 @@
   },
   {
     "name": "NagoyAction",
+    "emoji": "🏭",
     "desc": "Defines a research pipeline once in TOML and runs it with the same standard-library command locally and on GitHub Actions, with run receipts, Markdown link checks and publication gates.",
     "topics": [
       "pipeline",
@@ -74,6 +82,7 @@
   },
   {
     "name": "gh_identity",
+    "emoji": "🐙",
     "desc": "Single-file, standard-library Python interface over the GitHub CLI for observing repositories, pull requests, checks and workflow runs, with explicit identity and bounded output.",
     "topics": [
       "github",
@@ -83,6 +92,7 @@
   },
   {
     "name": "xprobe",
+    "emoji": "🧪",
     "desc": "Single-file, standard-library toolkit for text search, boundary-case probing and failure-oriented test support, including convention-driven discovery of files and production symbols.",
     "topics": [
       "testing",
@@ -92,6 +102,7 @@
   },
   {
     "name": "yourself",
+    "emoji": "🪪",
     "desc": "Single-file, standard-library tool that reports host, OS and runtime facts read-only, as concise copyable text for troubleshooting and AI context.",
     "topics": [
       "diagnostics",
@@ -101,6 +112,7 @@
   },
   {
     "name": "cli_args",
+    "emoji": "⌨️",
     "desc": "Single-file, standard-library toolkit for reusable CLI argument definitions, validation, command construction, execution and JSON/text output.",
     "topics": [
       "cli",
@@ -110,6 +122,7 @@
   },
   {
     "name": "markdown",
+    "emoji": "📝",
     "desc": "Lightweight, function-focused Markdown utilities built with the Python standard library only.",
     "topics": [
       "markdown",
@@ -119,6 +132,7 @@
   },
   {
     "name": "ascii_artist",
+    "emoji": "🎨",
     "desc": "Python utilities for ASCII art generation, conversion, layout and text-based diagrams. CI-tested on Python 3.12–3.14.",
     "topics": [
       "ascii-art",
@@ -128,6 +142,7 @@
   },
   {
     "name": "Err-o-RoadRunner",
+    "emoji": "🧯",
     "desc": "Error-triggered triage for Python, Node and CI failures: does nothing until something fails, then prints FOUND / NOT FOUND / HINT reports. Python standard library only.",
     "topics": [
       "debugging",
@@ -137,6 +152,7 @@
   },
   {
     "name": "nvd_nist_known_vulns",
+    "emoji": "🛡️",
     "desc": "Single-file, standard-library client for the NVD CVE API 2.0: fetches known vulnerabilities for CPE 2.3 names and emits deterministic JSON Lines. CI-tested on Python 3.12–3.14.",
     "topics": [
       "security",
@@ -146,6 +162,7 @@
   },
   {
     "name": "BrowserTestKit",
+    "emoji": "🌐",
     "desc": "Cross-browser testing reference kit: Playwright Node and Python lanes on Chromium, Firefox and WebKit (desktop and mobile), screenshot evidence and OS/browser matrices on GitHub Actions, plus standard-library engineering utilities.",
     "topics": [
       "playwright",
@@ -155,6 +172,7 @@
   },
   {
     "name": "PySaiyanWeBoo",
+    "emoji": "🧩",
     "desc": "One standard-library Python module that builds the shared CSS themes, UI components and small browser modules for the static pages of these projects (all kept as Python data, build-free), including layout presets that switch without reloading.",
     "topics": [
       "css",
@@ -164,6 +182,7 @@
   },
   {
     "name": "MAKIMONO",
+    "emoji": "📜",
     "desc": "Cross-runtime capability integration. Summon the tools you need.",
     "topics": [
       "llm",
@@ -173,6 +192,7 @@
   },
   {
     "name": "Ironmate",
+    "emoji": "🛠️",
     "desc": "Python toolkit for converting documents and images: a Markdown-to-PPTX pipeline, text and color editing of existing PPTX, browser-based Image Studio and Slide Studio, and pixel-grid art prototypes.",
     "topics": [
       "pptx",
@@ -182,6 +202,7 @@
   },
   {
     "name": "TalkCompress",
+    "emoji": "🗜️",
     "desc": "Experiments in short expressions that keep their meaning for a given reader: which shared knowledge or rules make them understandable. Measures characters, UTF-8 bytes and LLM tokens across shared machine-to-machine rulebooks, human-readable shorthand and multilingual layers.",
     "topics": [
       "llm",

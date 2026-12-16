@@ -202,16 +202,11 @@ def tools_words() -> dict[str, list[str]]:
     """🌐 The 🧰 Tools cards' names in the ten other languages of 🌐 (each card's ``words``: its title and its links' words; 開く, the
     word every card's first link says), as PySaiyanWeBoo's chrome takes them: wherever a page shows one
     (the board, ☰, 🚪, a card), it reads in the visitor's language."""
-    opens = {'開く': ['Open', 'Ouvrir', 'Abrir', 'Abrir', 'افتح', '打开', 'Открыть', 'Buka', 'Öffnen', 'Fungua'],
-             # 🚪 a heading of the front page that groups its rows, and the link to the rest of them: the weekly note's (repos_catalog.py)
-             'マージした PR': ['Merged PRs', 'PR fusionnées', 'PR fusionados', 'PRs mesclados', 'طلبات السحب المدمجة', '已合并的 PR', 'Слитые PR', 'PR yang digabung', 'Gemergte PRs', 'PR zilizounganishwa'],
-             'GitHub の一覧': ['The list on GitHub', 'La liste sur GitHub', 'La lista en GitHub', 'A lista no GitHub', 'القائمة على GitHub', 'GitHub 上的列表', 'Список на GitHub', 'Daftar di GitHub', 'Die Liste auf GitHub', 'Orodha kwenye GitHub']}
+    opens = {'開く': ['Open', 'Ouvrir', 'Abrir', 'Abrir', 'افتح', '打开', 'Открыть', 'Buka', 'Öffnen', 'Fungua']}
 
     # Portfolio-authored controls use English as the fallback for locales not yet translated.
     local = {'MusicXML を読み込む': 'Import MusicXML', 'MusicXML を書き出す': 'Export MusicXML',
-             'プロジェクトを検索': 'Search projects',
-             '🎥 {0} の Pages': '🎥 {0} Pages',
-             '名前・説明・トピックで絞り込む…': 'Search projects by name, description, or topic...'}
+             '🎥 {0} の Pages': '🎥 {0} Pages'}
     return {**opens, **{ja: [en] * 10 for ja, en in local.items()},
             **{ja: row for card in _front_module().PORTAL for ja, row in card.get('words', {}).items()}}
 

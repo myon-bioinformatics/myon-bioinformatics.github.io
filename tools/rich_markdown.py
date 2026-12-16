@@ -1134,7 +1134,7 @@ def panel(ui):
     drawing_room = {str(path.relative_to(drawing_root).as_posix()): path
                     for path in drawing_paths if path.is_relative_to(drawing_root)}
     room = {**drawing_room, "makimono_pyodide.py": files("pswlib") / "makimono_pyodide.py",
-            **{f"pswlib/{name}": files("pswlib") / name for name in ("html.py", "mathml.py", "render_market.py")},
+            **{f"pswlib/{name}": files("pswlib") / name for name in ("html.py", "interactive_preview.py", "mathml.py", "render_market.py")},
             "markdown.py": md.__file__, "ascii_artist.py": aa.__file__, "rich_markdown.py": __file__,
             **{f"ironlib/{name}": ROOT / "vendor/ironlib" / name for name in (
                 "page_ooxml.py", "pptx_mapping.py", "slide_shell.json", "xlsx_ooxml.py", "xlsx_spec.py", "xml_structure.py")}}
