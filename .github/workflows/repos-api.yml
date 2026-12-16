@@ -1,4 +1,4 @@
-# Daily: refresh api/repos.json and, once the week has turned (Monday, Japan time), 🗓️ docs/weekly-view.md.
+# Daily: refresh api/repos.json.
 # The name is what pages.yml waits on, so it stays.
 name: Update repos API
 
@@ -49,7 +49,7 @@ jobs:
       - name: Build api/repos.json
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: uv run --locked --only-group catalog python scripts/repos_catalog.py --owner myon-bioinformatics --output api/repos.json --weekly docs/weekly-view.md
+        run: uv run --locked --only-group catalog python scripts/repos_catalog.py --owner myon-bioinformatics --output api/repos.json
 
       - name: Commit the refreshed API when it changed
         id: refresh

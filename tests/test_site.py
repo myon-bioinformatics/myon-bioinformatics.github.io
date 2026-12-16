@@ -128,7 +128,7 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
         'ascii_artist.py', 'fluidlib/fixedq.py', 'fluidlib/fluids.py', 'fluidlib/moniac_engine.py',
         'ironlib/page_ooxml.py', 'ironlib/pptx_mapping.py', 'ironlib/slide_shell.json',
         'ironlib/xlsx_ooxml.py', 'ironlib/xlsx_spec.py', 'ironlib/xml_structure.py',
-        'makimono_pyodide.py', 'markdown.py', 'pswlib/html.py', 'pswlib/mathml.py',
+        'makimono_pyodide.py', 'markdown.py', 'pswlib/html.py', 'pswlib/interactive_preview.py', 'pswlib/mathml.py',
         'pswlib/render_market.py', 'rich_markdown.py', 'rich_markdown_drawn.json',
         'toon_format/LICENSE', 'toon_format/__init__.py', 'toon_format/_api.py',
         'toon_format/_decoder.py', 'toon_format/_encoder.py', 'toon_format/_errors.py',
@@ -905,13 +905,13 @@ def test_every_active_repository_with_pages_is_one_tap_away():
     pages = {repo["name"]: repo["pages"] for repo in catalog["repos"] if repo.get("pages") and not repo.get("archived")}
     assert len(pages) >= 20 and all(url.startswith("https://myon-bioinformatics.github.io/") and url.endswith("/") for url in pages.values())
     page = (SITE / "index.html").read_text(encoding="utf-8")
-    assert page.count('class="ui-button project-pages"') == len(pages)                         # one 🌐 on each project card
+    assert all(page.count(f'<a class="ui-console" href="{url}">') == 1 for url in pages.values())   # one 🎮 console opens each Pages
     assert 'id="guides"' not in page and "tools/projects/" not in page and not (SITE / "tools/projects").exists()
     archived = [repo["name"] for repo in catalog["repos"] if repo.get("archived")]
     assert not any(f"github.io/{name}/" in page for name in archived)                          # archived repositories leave the portal
 
 
-def test_public_guide_demos_reuse_original_bytes_and_scroll_region(tmp_path):
+def test_public_guide_demos_reuse_original_bytes_and_tabs(tmp_path):
     import hashlib
     import pysaiyanweboo as ui
     source = tmp_path / "source"
@@ -941,11 +941,10 @@ def test_public_guide_demos_reuse_original_bytes_and_scroll_region(tmp_path):
     assert all(row["sha256"] == hashlib.sha256(gif).hexdigest() for row in rows)
     assert fetched[1].endswith("/docs/evidence/first.gif")
     assert (output / rows[0]["file"]).read_bytes() == gif
-    markup = _front().guide_demo_gallery(ui, [{"name": name, "pages": pages}], rows)
-    assert 'id="guide-demos"' in markup and 'data-ui-scroll="row"' in markup
-    assert markup.count('class="card guide-demo-card"') == 2 and 'ui-tab-input' not in markup
-    assert "First &lt;demo&gt;" in markup and markup.count(f'href="{pages}"') == 2
-    assert _front().guide_demo_gallery(ui, [], rows) == ''
+    project = {"name": name, "pages": pages, "url": f"https://github.com/myon-bioinformatics/{name}", "topics": ["a", "b", "c"]}
+    assert _front().project_consoles([project], rows) == [                                   # 🎮 its first original GIF is its console's screen
+        {"title": name, "href": pages, "text": "a · b", "src": f"./{rows[0]['file']}"}]
+    assert "src" not in _front().project_consoles([project], [])[0]
     # A bad or escaped source is not published, even if one earlier asset was valid.
     spec["blocks"][0]["tabs"][0]["blocks"][0]["blocks"][1]["src"] = "./demos/../bad.gif"
     assert PAGES.record_guide_demos(output, source, fetch=fetch)[0].startswith("⏸")
@@ -1012,41 +1011,42 @@ def test_front_page_shows_only_the_moving_samples_this_build_recorded(tmp_path):
     with_pages = [repo["name"] for repo in catalog["repos"] if repo.get("pages") and not repo.get("archived")]
     assert "media/pages/" not in (SITE / "index.html").read_text(encoding="utf-8")             # nothing recorded, nothing shown
     page = front.document(ROOT, samples=frozenset({with_pages[0].lower(), "no-such-repository"}))
-    assert page.count('class="project-sample"') == 1
-    assert f'<a class="project-sample" href="https://myon-bioinformatics.github.io/{with_pages[0]}/"><img src="./media/pages/{with_pages[0].lower()}.gif"' in page
+    assert page.count('<img src="./media/pages/') == 1
+    assert (f'<a class="ui-console" href="https://myon-bioinformatics.github.io/{with_pages[0]}/"><span class="ui-console-pad" aria-hidden="true">✚</span>'
+            f'<span class="ui-console-screen"><img src="./media/pages/{with_pages[0].lower()}.gif"') in page
     (tmp_path / "media/pages").mkdir(parents=True)
     (tmp_path / "media/pages" / f"{with_pages[1].lower()}.gif").write_bytes(b"GIF89a")
     assert PAGES.recorded_samples(tmp_path) == {with_pages[1].lower()}
     # 🧭 this portfolio's own card too (--record-samples records every Pages of api/repos.json, this one included)
     assert PAGES.pages_urls(ROOT)["myon-bioinformatics.github.io"] == "https://myon-bioinformatics.github.io/"
     own = front.document(ROOT, samples=frozenset({"myon-bioinformatics.github.io"}))
-    assert ('<a class="project-sample" href="https://myon-bioinformatics.github.io/">'
-            '<img src="./media/pages/myon-bioinformatics.github.io.gif"') in own
+    assert ('<a class="ui-console" href="https://myon-bioinformatics.github.io/"><span class="ui-console-pad" aria-hidden="true">✚</span>'
+            '<span class="ui-console-screen"><img src="./media/pages/myon-bioinformatics.github.io.gif"') in own
     (tmp_path / "media/pages/myon-bioinformatics.github.io.gif").write_bytes(b"GIF89a")           # the dots stay in the name
     assert "myon-bioinformatics.github.io" in PAGES.recorded_samples(tmp_path)
 
 
 def test_a_tools_card_shows_its_moving_sample_and_the_picture_opens_the_tool(tmp_path):
-    """🎥 A 🧰 Tools card carries its sample only when the deploy recorded it (media/pages/tools/<id>.gif); the picture is a link to
-    the card's first page, as on a 🚀 Projects card. Every card has an id, so every card can have one (🧭 the dashboard on another
-    repository's Pages too). With its picture, a card keeps its links in words only when it opens several pages of a kind."""
-    from html import escape as html_escape
+    """🎥 A 🧰 Tools console shows its tool's sample on its screen only when the deploy recorded it (media/pages/tools/<id>.gif), and
+    the console opens the tool. Every card has an id, so every card can have one (🧭 the dashboard on another repository's Pages too).
+    A tool that leads to several places (🪐 the areas of the world) gives each place a console of its own, and no place is there twice."""
     front = _front()
     ids = [card["id"] for card in front.PORTAL]
     assert len(ids) == len(set(ids)) and all(re.fullmatch(r"[a-z][a-z0-9-]*", key) for key in ids)
-    assert "project-sample" not in front.portal_cards() and "media/pages/tools/" not in (SITE / "index.html").read_text(encoding="utf-8")
-    plain = front.portal_cards()
-    assert all(f'<a href="{html_escape(href)}">{html_escape(label, quote=False)}</a>' in plain for card in front.PORTAL for label, href in card["links"])
-    cards = front.portal_cards(frozenset({"tools/gif", "tools/molecule", "tools/maps", "gif", "tools/no-such-tool"}))
-    assert cards.count('class="project-sample"') == 3
-    assert '<a href="./tools/#gif">' not in cards and '<a href="./tools/#listen">開く →</a>' in cards        # one page: the picture; no picture: the words
-    assert '<a class="project-sample" href="./tools/#maps">' in cards and '<a href="./tools/#maps">' not in cards   # 📍 real coordinates: one page
-    worlds = front.portal_cards(frozenset({"tools/worlds"}))                                               # 🪐 walked places: relatives stay side by side
+    assert not any("src" in console for console in front.tool_consoles()) and "media/pages/tools/" not in (SITE / "index.html").read_text(encoding="utf-8")
+    hrefs = [console["href"] for console in front.tool_consoles()]
+    assert len(hrefs) == len(set(hrefs)) and set(hrefs) == {href for card in front.PORTAL for _, href in card["links"]}
+    cards = front.tool_consoles(frozenset({"tools/gif", "tools/molecule", "tools/maps", "gif", "tools/no-such-tool"}))
+    assert sum("src" in console for console in cards) == 3
+    assert {"title": "地図URL・座標ピン留め", "href": "./tools/#maps", "emoji": "📍", "src": "./media/pages/tools/maps.gif"} in cards   # 📍 real coordinates
+    consoles = front.tool_consoles(frozenset({"tools/worlds"}))                                            # 🪐 walked places: a console each, side by side
     spaces = PAGES.load_module('world_shell', 'scripts/world_shell.py').SPACES                             # every space of the world, as it names them
     assert {'world', 'school', 'tokyo', 'london', 'paris', 'osaka', 'nagoya'} == set(spaces) and next(iter(spaces)) == 'world'
     places = {name: label for name, (_, label) in spaces.items()} | {'overworld-spot-real-gate': '📷 実空間×仮想'}   # 📷 the camera floor, by its first spot
-    assert ('<a class="project-sample" href="./tools/#worlds"><img src="./media/pages/tools/worlds.gif"' in worlds and '<a href="./tools/#worlds">開く →</a>'
-            + ''.join(f'<a href="./tools/#{name}">{label} →</a>' for name, label in list(places.items())[1:]) + '</article>' in worlds)
+    at = next(i for i, console in enumerate(consoles) if console["href"] == "./tools/#worlds")
+    assert consoles[at] == {"title": "仮想・拡張エリア", "href": "./tools/#worlds", "emoji": "🪐", "src": "./media/pages/tools/worlds.gif"}
+    assert [(f'{c["emoji"]} {c["title"]}', c["href"]) for c in consoles[at + 1:at + len(places)]] == [
+        (label, f"./tools/#{name}") for name, label in list(places.items())[1:]]
     area = next(card for card in front.PORTAL if card['id'] == 'worlds')                                    # nothing of it is written by hand:
     assert area['text'].endswith(' '.join(label.split(' ')[0] for label in places.values()))               # its emoji are the places'
     names = PAGES._world().WORLD_TEXT.values()                                                              # 🌐 and their names world.py's
@@ -1061,12 +1061,11 @@ def test_a_tools_card_shows_its_moving_sample_and_the_picture_opens_the_tool(tmp
     assert not {name for name in lift_names if written.search(name) and name not in world_said}
     doors = {place['id']: place['label'] for place in PAGES.tools_places()}                                # 🚪 a row each, under the place's own emoji
     assert doors['worlds'] == '🪐 仮想・拡張エリア' and all(doors[name] == label for name, label in list(places.items())[1:])
-    assert 'camera' not in doors and './tools/#camera' not in worlds
+    assert 'camera' not in doors and './tools/#camera' not in hrefs
     assert all(len(card["text"]) <= 70 for card in front.PORTAL)                # 📝 short
     assert all(len(tool["text"]) <= 70 for tool in front.portal_tools())
     assert all(card.get("text_en") for card in front.PORTAL if card["text"])
     assert all(tool.get("text_en") for tool in front.portal_tools() if tool["text"])
-    assert 'data-texts=' in plain and '🧩 Sources:' in plain
     holders = [card for card in front.PORTAL if "with" in card]                 # 🗂 a card may hold tools: one card on the shelf, a #panel each
     assert [(card["id"], [tool["id"] for tool in card["with"]]) for card in holders] == [
         ("documents", ["better-than-word", "handbook"])]
@@ -1083,18 +1082,13 @@ def test_a_tools_card_shows_its_moving_sample_and_the_picture_opens_the_tool(tmp
     rows = {place["id"]: place for place in PAGES.tools_places()}               # 🚪 a held tool is a place under its own name and text
     assert rows["better-than-word"]["label"] == "📝 Better than Word" and not {"html-import", "format-lab", "documents", "test-report"} & rows.keys()
     assert "テスト結果" in rows["chat"]["text"]
-    workshop = front.portal_card_html(holders[0])
-    assert "文書生成工房" in workshop and "出どころ:" not in workshop and workshop.count("<a href=") == 2
-    assert '<a href="./tools/#better-than-word">📝 Better than Word →</a><a href="./tools/#handbook">📗 書き方の手引き →</a>' in workshop and "#html-import" not in workshop and "#format-lab" not in workshop
+    assert hrefs[:2] == ["./tools/#better-than-word", "./tools/#handbook"] and "./tools/#html-import" not in hrefs and "./tools/#format-lab" not in hrefs
     titles = [card["title"] for card in front.PORTAL]                          # 🏷️ one name each: an emoji, then its words
     assert len(set(titles)) == len(titles) and all(re.fullmatch(r"\S+ \S.*", title) and not title[0].isalnum() for title in titles)
-    everything = front.portal_cards(frozenset(f"tools/{key}" for key in ids))
-    several = [card for card in front.PORTAL if len(card["links"]) > 1]
-    assert everything.count('class="project-sample"') == len(ids) and several
-    assert everything.count("<a href=") == sum(len(card["links"]) for card in several)
-    assert ('<h3 id="gif">🎞 GIF工房</h3><a class="project-sample" href="./tools/#gif"><img src="./media/pages/tools/gif.gif" '
-            'alt="🎥 🎞 GIF工房" loading="lazy" width="240" height="456"></a><p>') in cards
-    assert '<a class="project-sample" href="./tools/#molecule"><img src="./media/pages/tools/molecule.gif"' in cards
+    everything = front.tool_consoles(frozenset(f"tools/{key}" for key in ids))
+    assert sum("src" in console for console in everything) == len(set(ids) & {tool["id"] for tool in tools})
+    assert {"title": "GIF工房", "href": "./tools/#gif", "emoji": "🎞", "src": "./media/pages/tools/gif.gif"} in cards
+    assert {"title": "分子ビューア", "href": "./tools/#molecule", "emoji": "⚛️", "src": "./media/pages/tools/molecule.gif"} in cards
     samples = PAGES.tools_samples()                                              # what --record-samples opens: every page of the card, on the site
     assert list(samples) == [f"tools/{key}" for key in ids] and samples["tools/gif"] == (["https://myon-bioinformatics.github.io/tools/#gif"], "🎞 GIF工房")
     assert all(url.startswith("https://myon-bioinformatics.github.io/") for urls, _ in samples.values() for url in urls)
@@ -1216,12 +1210,10 @@ def test_ironmate_pptx_status_is_prototype_not_product_ready():
     assert "arrow attributes and advanced formatting" in editing["unsupported"]
 
     html = (SITE / "index.html").read_text(encoding="utf-8")
-    card_start = html.index('<h3 id="slide-studio">📽️ 画像・スライド工房</h3>')
-    card = html[card_start:html.index("</article>", card_start)]
+    assert '<a class="ui-console" href="./tools/#slide-studio">' in html and "Open Repository" not in html   # 🎮 the console opens the tool
+    card = next(card["text"] for card in _front().PORTAL if card["id"] == "slide-studio")                    # its words: the screen's board
     assert "PPTX対応は計画段階" not in card
     assert "ヒートマップのシーン JSON" in card and "PPTX" in card
-    assert "Open Repository" not in card
-    assert "tools/#slide-studio" in card
 
 
 def test_tool_cards_are_named_for_what_they_do_not_for_a_repository():
@@ -1236,12 +1228,7 @@ def test_tool_cards_are_named_for_what_they_do_not_for_a_repository():
         ))
         for name in providers:
             assert name.lower() in names, name
-        start = page.index(f'<h3 id="{card["id"]}">')
-        markup = page[start:page.index("</article>", start)]
-        if card.get('with'):
-            assert 'class="portal-from"' not in markup, card['title']
-        elif providers:
-            assert '🧩 出どころ: ' + ' · '.join(providers) in markup, card['title']
+        assert all(f'<a class="ui-console" href="{href}">' in page for _, href in card['links']), card['title']   # 🎮 each place a console
         links = card['links'] if isinstance(card['links'], list) else []
         assert not any(f'/tools/{name}/' in href.lower() for _, href in links for name in names), card['title']
 
@@ -1409,8 +1396,8 @@ def test_the_screen_carries_the_site_chrome_once_and_every_door_is_a_panel():
         assert doors[0] == (f'{prefix}index.html#tools', '', '🏠 Tools') and [href for href, _, _ in doors[1:]] == front, name   # 🚪 = 🏠 + every page one step from the front page
         assert {href for href, _ in rows} <= set(front) and not any(mark for _, mark, _ in doors), name   # 🧰 each #panel is a door; the screen marks the open one
         foot = page[page.index('<div class="ui-door-foot">'):page.index(module[1])]                  # 🧭 named by the headings above its link
-        assert '<optgroup label="🧰 Tools">' in foot and f'<option value="{prefix}tools/#tokyo">🪐 仮想・拡張エリア › 🗼 パラレル東京</option>' in foot, name
-        assert '<optgroup label="🚀 Projects">' in foot and '<option value="https://myon-bioinformatics.github.io/Aoi/">🌐 Aoi Pages</option>' in foot, name   # a repeated link: named by its heading
+        assert '<optgroup label="🧰 Tools">' in foot and f'<option value="{prefix}tools/#tokyo">🗼 パラレル東京</option>' in foot, name
+        assert '<optgroup label="🚀 Repositories">' in foot and '<option value="https://myon-bioinformatics.github.io/Aoi/">⚾ Aoi</option>' in foot, name   # 🎮 a console: its screen's emoji and name
         assert {urlparse(href).fragment for href, _ in rows if href.startswith('../tools/#')} <= {*re.findall(r'<section id="([^"]+)"[^>]*\bdata-ui-view', full),
                                                                                                 *' '.join(re.findall(r'\bdata-routes="([^"]*)"', full)).split(), *PageParser.of(full).ids}, name
         assert len({place['label'].split(' ')[0] for place in PAGES.tools_places(prefix)}) == len(rows), name   # one emoji, one panel (a project's links share theirs)
@@ -1927,28 +1914,20 @@ def test_front_page_components_have_complete_tag_boundaries():
         def handle_endtag(self, tag):
             assert self.stack and self.stack.pop() == tag
 
-    card = {'id': 'sample', 'title': 'A < B & @@TOPICS@@', 'text': 'x & y',
-            'from': ('A & B',), 'links': [('Open < now', './tools/#sample')]}
-    sample = front.portal_card_html(card, frozenset({'tools/sample'}))
-    assert 'A &lt; B &amp; @@TOPICS@@' in sample
-    assert 'alt="🎥 A &lt; B &amp; @@TOPICS@@"' in sample
-    assert 'x &amp; y' in sample
+    import pysaiyanweboo as ui
     assert front._link('https://example.test/?a=1&b=2', 'A < B') == (
         '<a href="https://example.test/?a=1&amp;b=2" target="_blank" rel="noopener noreferrer">A &lt; B</a>')
-    assert front.topic_buttons([{'topics': ['a"<&']}]) == (
-        '<button type="button" class="tag-btn active" data-tag="all" aria-pressed="true">All</button>'
-        '<button type="button" class="tag-btn" data-tag="a&quot;&lt;&amp;" aria-pressed="false">a"&lt;&amp;</button>')
     entries = {entry['id']: entry for kind, entry in front.site_layout(ROOT)[1] if kind == 'section'}   # 🗺️ the Page rows' headings
+    sample = [{'title': 'A < B & @@TOPICS@@', 'href': './tools/#sample', 'emoji': '🧪', 'text': 'x & y'}]
+    shelf = front.shelf_section_html(ui, 'tools', entries['tools'], sample)
+    assert 'A &lt; B &amp; @@TOPICS@@' in shelf and 'x &amp; y' in shelf
     components = (
         ('head', front.head_html('body{color:red}', description='A & B <tools>')),
         ('header', front.header_html()),
         ('section', front.intro_section_html()),
         ('section', front.profile_section_html('<template id="profile-test"></template>', entries['profile'])),
-        ('section', front.projects_section_html('<template id="projects-test"></template>', '<button>All</button>', entries['projects'])),
-        ('section', front.highlights_section_html('<template id="highlight-test"></template>', entries['ai-highlights'])),
-        ('article', sample),
-        ('div', front.portal_cards()),
-        ('section', front.tools_section_html(entries['tools'])),
+        ('section', front.shelf_section_html(ui, 'projects', entries['projects'], sample, '<p class="more">More</p>\n')),
+        ('section', front.shelf_section_html(ui, 'tools', entries['tools'], front.tool_consoles())),
     )
     for root, fragment in components:
         reader = Boundary()
@@ -1956,9 +1935,8 @@ def test_front_page_components_have_complete_tag_boundaries():
         reader.close()
         assert reader.roots == [root]
         assert reader.stack == []
-    assert front.portal_cards().count('<article class="card portal-card">') == len(front.PORTAL)
-    assert front.portal_cards().strip().endswith('</div>')
-    assert '@@TOPICS@@' in front.projects_section_html('<template>@@TOPICS@@</template>', '<button>All</button>', entries['projects'])
+    tools = front.shelf_section_html(ui, 'tools', entries['tools'], front.tool_consoles())
+    assert tools.count('<a class="ui-console"') == len(front.tool_consoles()) and tools.rstrip().endswith('</section>')
     assert '@@VIEWS:profile@@' in front.profile_section_html('<template>@@VIEWS:profile@@</template>', entries['profile'])
 
 
@@ -1985,36 +1963,35 @@ def test_front_page_catalog_shows_active_repositories_and_curation_cannot_overri
         front.project_catalog({}, curated)
 
 
-def test_front_page_notations_carry_the_same_profile_and_projects():
+def test_front_page_notations_carry_the_same_profile():
     front = _front()
     profile = json.loads((ROOT / 'profile.json').read_text(encoding='utf-8'))
-    projects = front.project_catalog(json.loads((ROOT / 'api/repos.json').read_text(encoding='utf-8')),
-                                     json.loads((ROOT / 'projects.json').read_text(encoding='utf-8')))
     assert json.loads(_read(front.profile_html(profile, 'json'))[0]) == profile          # the JSON notation is the data itself
-    names = [p['name'] for p in projects]
-    urls = sorted({p[key] for p in projects for key in ('url', 'pages', 'page') if p.get(key)})   # 🐙 repository · 🌐 Pages · 📄 portfolio page
     for notation in ('web', 'xml', 'json', 'markdown'):
-        text, links, units = _read(front.projects_html(projects, notation))
-        assert units == names, notation                                                  # one removable unit per project
-        assert sorted(set(links)) == urls, notation
         assert profile['career'][0]['title'] in _read(front.profile_html(profile, notation))[0], notation
-    # Without the comma the page script drops after the last shown project, the JSON notation parses back to the catalog.
-    listing = front.projects_html(projects, 'json')
-    last = listing.rindex(front._LAST_COMMA)
-    assert json.loads(_read(listing[:last] + listing[last + len(front._LAST_COMMA):])[0]) == projects
-    text = _read(front.projects_html(projects, 'xml'))[0]
-    assert text.startswith('<Projects>') and text.endswith('</Projects>') and text.count('<Project name=') == len(projects)
+    views = front.views_html(profile)                                                     # 🎛️ one template per notation, nothing else
+    assert re.findall(r'<template id="([^"]+)"', views) == [f'tpl-profile-{n}' for n in ('web', 'xml', 'json', 'markdown')]
     assert '<script' not in front.profile_html({**profile, 'about': '<script>alert(1)</script>'}, 'web')   # data is escaped
 
 
-def test_front_page_ai_highlight_templates_have_the_same_slots_in_every_notation():
+def test_the_front_page_is_three_pages_of_consoles_with_no_ai_highlights_or_project_search():
+    """🎮 The front page is three pages of one manuscript (docs/intro.md, ``---``): the profile, 🚀 a row of a console per active
+    repository and 🧰 a row of a console per tool place. 🤖 the AI highlights, the project search and topics, the GIF demo tabs and
+    🗓️ the weekly note (now the parent repository's) are gone from it; its script only switches the profile's notation."""
     front = _front()
-    for notation in ('web', 'xml', 'json', 'markdown'):
-        frame = front.highlights_html(notation)
-        assert frame.count('<template data-item>') == 1, notation
-        fields = set(re.findall(r'data-field="(\w+)"', frame))
-        assert {'name', 'desc', 'language'} <= fields and fields & {'stars', 'starsLabel'}, (notation, fields)
-        assert 'data-href="url"' in frame and 'href="' not in frame.replace('data-href="', ''), notation   # links are filled, never written
+    text = (ROOT / 'docs/intro.md').read_text(encoding='utf-8')
+    pages = [part for part in re.split(r'^---$', text, flags=re.M)]
+    assert len(pages) == 3 and '## 🧑‍💻 Profile' in pages[0] and pages[1].lstrip().startswith('## 📦 Projects') and pages[2].lstrip().startswith('## 🧰 Tools')
+    page = (SITE / 'index.html').read_text(encoding='utf-8')
+    assert re.findall(r'<section id="([^"]+)" class="container', page) == ['profile', 'projects', 'tools']
+    catalog = [repo for repo in json.loads((ROOT / 'api/repos.json').read_text(encoding='utf-8'))['repos'] if not repo.get('archived')]
+    shelf = lambda key: page[page.index(f'id="{key}-shelf"'):page.index('</ul></section>', page.index(f'id="{key}-shelf"'))]
+    assert shelf('projects').count('<a class="ui-console"') == len(catalog)
+    assert shelf('tools').count('<a class="ui-console"') == len(front.tool_consoles())
+    assert '<span class="ui-console-screen">🧬</span>' in shelf('projects')                 # 📦 Projects' emoji
+    for gone in ('ai-highlights', 'project-search', 'tag-btn', 'id="guide-demos"', 'id="weekly"', 'projects-data', 'api.github.com'):
+        assert gone not in page, gone
+    assert 'AI_FALLBACK' not in vars(front) and not hasattr(front, 'projects_html') and not hasattr(front, 'portal_cards')
 
 
 def test_front_page_offers_the_shared_colour_themes_and_embeds_no_unsafe_json():
@@ -2030,7 +2007,7 @@ def test_front_page_offers_the_shared_colour_themes_and_embeds_no_unsafe_json():
     assert re.findall(r'<option value="([a-z-]+)">', mode_options) == list(front.MODES)
     assert 'id="theme-select"' not in page and 'id="view-mode-select"' not in page
     page = front.document()
-    data = page[page.index('id="projects-data">') + len('id="projects-data">'):]
+    data = page[page.index('id="page-data">') + len('id="page-data">'):]
     assert '<' not in data[:data.index('</script>')]                                     # nothing can close the script element early
 
 
@@ -2205,7 +2182,7 @@ def canonical_data_errors(profile: dict, projects: list, catalog: dict, registry
         repo = repos.get(project['name'])
         if repo is None:
             errors.append(f"projects.json references unknown repository: {project['name']}")
-        unknown = set(project) - {'name', 'desc', 'topics'}
+        unknown = set(project) - {'name', 'desc', 'topics', 'emoji'}
         if unknown:
             errors.append(f"unsupported project curation fields for {project['name']}: {', '.join(sorted(unknown))}")
 
@@ -3476,7 +3453,7 @@ def test_chat_record_indexes_every_repository_and_the_page_runs_the_pinned_modul
     assert page.count('class="ui-card ui-step"') == sum(len(c[3]) for c in CHAT.COMMANDS.values()) + len(CHAT.TYPOS)
     assert '💬chat-slot' not in page and not (SITE / 'tools/chat/index.html').exists()
     front = (SITE / 'index.html').read_text(encoding='utf-8')
-    assert 'id="chat"' in front and './tools/#chat' in front and 'Markdown 道具箱' not in front
+    assert '<a class="ui-console" href="./tools/#chat">' in front and './tools/#chat' in front and 'Markdown 道具箱' not in front
     assert not (SITE / 'tools/demos/chat.html').exists() and not (SITE / 'tools/demos/index.html').exists()   # 💬 one card, one address; no 🤖 stubs list
 
 
@@ -3754,9 +3731,8 @@ def test_documents_of_the_page_rows_become_sections_of_the_front_page(tmp_path):
     """📄 The manuscript's 🗺️ Page rows order the built-in sections and reviewed Markdown on the same page, with their headings."""
     front = _front()
     page = front.document()
-    assert '<section id="weekly" class="container document" aria-label="🗓️ 週次ノート">' in page and '<h2>🗓️ 週次ノート</h2>' in page
-    assert '<h2>📊 日ごと</h2>' in page and '@@DOCUMENTS@@' not in page and 'weekly-markdown' not in page
-    two = front.documents_html(ROOT, [{'id': 'weekly', 'title': '🗓️ 週次ノート', 'source': 'docs/weekly-view.md'},
+    assert '@@DOCUMENTS@@' not in page and 'class="container document"' not in page          # 🗓️ no document rows on the page today
+    two = front.documents_html(ROOT, [{'id': 'readme', 'title': '📘 Rich', 'source': 'docs/rich-markdown.md'},
                                       {'id': 'ssot', 'title': '📚 SSOT', 'source': 'docs/ssot.md', 'note': 'a <note>'}])
     assert two.count('<article class="document-markdown">') == 2 and '<section id="ssot" class="container document"' in two
     assert '<article class="document-markdown"><div lang="ja">' in two
@@ -3764,16 +3740,16 @@ def test_documents_of_the_page_rows_become_sections_of_the_front_page(tmp_path):
     ja_note = front.documents_html(ROOT, [{'id': 'ssot', 'title': 't', 'source': 'docs/ssot.md', 'note': '日本語メモ'}])
     assert '<p class="section-sub" lang="ja">日本語メモ</p>' in ja_note
     assert front.documents_html(ROOT, []) == ''
-    for bad in ({'id': 'weekly'}, [{'id': 'Weekly', 'title': 't', 'source': 'docs/ssot.md'}], [{'id': 'a', 'title': 't', 'source': 'docs/ssot.md', 'url': 'x'}],
+    for bad in ({'id': 'readme'}, [{'id': 'Weekly', 'title': 't', 'source': 'docs/ssot.md'}], [{'id': 'a', 'title': 't', 'source': 'docs/ssot.md', 'url': 'x'}],
                 [{'id': 'a', 'title': 't', 'source': 'docs/ssot.md'}] * 2, [{'id': 'a', 'title': '', 'source': 'docs/ssot.md'}]):
         with pytest.raises(ValueError):
             front.documents_html(ROOT, bad)
     # ✍️ Move the document before the built-in sections and intro after them, and rename a heading: the manuscript alone.
     layout = [dict(row) for row in front.manuscript(ROOT)['layout']]
-    layout = [layout[-1], *layout[1:-1], layout[0]]
+    layout = [{'id': 'ssot', 'title': '📚 SSOT', 'title_ja': '', 'note': '', 'note_ja': '', 'source': 'docs/ssot.md'}, *layout[1:], layout[0]]
     next(row for row in layout if row['id'] == 'tools').update(title='🧰 Kit', title_ja='🧰 道具箱', note='', note_ja='')
     _page_rows(tmp_path, 'markdown', layout)
-    for name in ('profile.json', 'projects.json', 'api/repos.json', 'docs/weekly-view.md', 'docs/intro.ja.md'):
+    for name in ('profile.json', 'projects.json', 'api/repos.json', 'docs/ssot.md', 'docs/intro.ja.md'):
         path = tmp_path / name
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes((ROOT / name).read_bytes())
@@ -3797,6 +3773,7 @@ def test_page_rows_refuse_invalid_sections(tmp_path, change):
     front = _front()
     layout, view = [dict(row) for row in front.manuscript(ROOT)['layout']], 'modern'
     blank = {'title': 'Extra', 'title_ja': '', 'note': '', 'note_ja': '', 'source': ''}
+    layout.append({**blank, 'id': 'ssot', 'source': 'docs/ssot.md'})          # 📄 one document row to break
     if change == 'duplicate':
         layout.append({**blank, 'id': 'profile'})
     elif change == 'unknown':
@@ -3812,7 +3789,7 @@ def test_page_rows_refuse_invalid_sections(tmp_path, change):
     elif change == 'mode':
         view = 'unknown'
     else:
-        layout += [{**blank, 'id': f'extra-{i}', 'source': 'docs/weekly-view.md'} for i in range(8)]
+        layout += [{**blank, 'id': f'extra-{i}', 'source': 'docs/ssot.md'} for i in range(8)]
     _page_rows(tmp_path, view, layout)
     with pytest.raises(ValueError):
         _mode, entries = front.site_layout(tmp_path)
@@ -3846,7 +3823,7 @@ def test_a_tool_page_board_reads_its_card():
     site = PAGES.tools_site('../../')
     assert site['items'][0]['text'] == PAGES.load_module('front_page', 'scripts/front_page.py').PORTAL[0]['title'] and site['home'] == '../../index.html#tools'
     assert PAGES.tools_site('./', home=False)['home'] is False and site['door'][0]['href'] == '../../index.html#tools'
-    assert {'emoji': '🗼', 'label': 'パラレル東京', 'href': '../../tools/#tokyo', 'path': ['🧰 Tools', '🪐 仮想・拡張エリア']} in site['door']   # 🚪 the front page's own links
+    assert {'emoji': '🗼', 'label': 'パラレル東京', 'href': '../../tools/#tokyo', 'path': ['🧰 Tools']} in site['door']   # 🚪 the front page's own links
     page = '<!doctype html><html lang="en"><head><meta name="description" content="一つ目。二つ目！ Third one. markdown.py は切らない。五つ目。"><title>T</title></head><body><main></main></body></html>'
     items = re.findall(r'<span class="ui-board-item">([^<]*)</span>', PAGES.add_site_chrome(page, 'tools/index.html', title='MYON'))
     assert items[:3] == ['一つ目。', '二つ目！', 'Third one.'] and items[3].endswith(site['items'][0]['text'].partition(' ')[2]) and len(items) <= 12
@@ -3892,19 +3869,15 @@ def test_the_side_door_lists_the_oss_behind_the_modules_the_site_delivers(tmp_pa
         PAGES.oss_doors.cache_clear()
 
 
-def test_a_document_table_draws_its_number_columns_as_bars():
-    """📊 table_bars: a column of numbers gets a bar per row against the column's largest; the .md itself is an ordinary table, and
-    the weekly note's counts add up to what its text says."""
-    import markdown as md_market
+def test_a_document_table_draws_its_number_columns_as_bars(tmp_path):
+    """📊 table_bars: a column of numbers gets a bar per row against the column's largest; the .md itself is an ordinary table."""
     front = _front()
-    source = (ROOT / 'docs/weekly-view.md').read_text(encoding='utf-8')
-    counts = [int(row['PR']) for row in md_market.markdown_table_to_records(source)]           # the first table: a day a row
-    assert len(counts) == 7 and sum(counts) == int(re.search(r'マージした PR は (\d+) 本', source)[1]) and 'class=' not in source
-    weekly = front.documents_html(ROOT, [{'id': 'weekly', 'title': 't', 'source': 'docs/weekly-view.md'}])
+    (tmp_path / 'docs').mkdir()
+    (tmp_path / 'docs/days.md').write_text('# t\n\n| 日付 | PR |\n|---|---:|\n| 12-07 | 4 |\n| 12-08 | 8 |\n| 12-09 | 2 |\n', encoding='utf-8')
+    drawn_doc = front.documents_html(tmp_path, [{'id': 'days', 'title': 't', 'source': 'docs/days.md'}])
     levels = [int(level) for level in re.findall(r'<td class="document-number" style="text-align:right">\d+<span class="skill-bar-track" aria-hidden="true">'
-                                                 r'<span class="skill-bar-fill" style="--level:(\d+)%"></span></span></td>', weekly)]
-    assert levels[:7] == [round(count / max(counts) * 100) for count in counts] and levels.count(100) == weekly.count('<table>') == 2
-    assert weekly.count('document-number') == len(levels) and re.search(r'<td>\d\d-\d\d（', weekly)  # the dates and labels keep their cells
+                                                 r'<span class="skill-bar-fill" style="--level:(\d+)%"></span></span></td>', drawn_doc)]
+    assert levels == [50, 100, 25] and drawn_doc.count('document-number') == 3 and '<td>12-07</td>' in drawn_doc   # the dates keep their cells
     body = '<table><tbody>\n<tr><td>a</td><td>1,200</td><td>x</td></tr>\n<tr><td>b</td><td>300</td><td>2</td></tr>\n</tbody></table>'
     drawn = front.table_bars(body)
     assert re.findall(r'--level:(\d+)%', drawn) == ['100', '25'] and '<td>x</td>' in drawn and '<td>2</td>' in drawn   # every cell a number, or none
@@ -3941,12 +3914,12 @@ def test_the_front_page_sheet_names_only_what_the_page_can_draw():
     drawn = source.replace(front.STYLE, '') + (SITE / 'index.html').read_text(encoding='utf-8').replace(front.STYLE, '')
     selectors = re.findall(r'(?:^|[{};])\s*([^{}@;]+?)\s*\{', re.sub(r'/\*.*?\*/', '', front.STYLE, flags=re.S))
     names = sorted(set(re.findall(r'[.#]([A-Za-z_][\w-]*)', ' '.join(selectors))))
-    assert len(names) > 50 and 'portal-card' in names and 'skill-bar-fill' in names
+    assert len(names) > 30 and 'skill-bar-fill' in names and 'portal-card' not in names
     unused = [name for name in names if not re.search(r'(?<![\w-])' + re.escape(name) + r'(?![\w-])', drawn)]
     assert unused == [], unused
 
 
-def test_weekly_markdown_fragment_rejects_invalid_paths():
+def test_markdown_fragment_rejects_invalid_paths():
     front = _front()
     with pytest.raises(ValueError):
         front.markdown_fragment(ROOT, '../README.md')
