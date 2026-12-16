@@ -49,7 +49,7 @@ def replay(tmp_path, monkeypatch):
     assert BLUE.is_file(), "CI must stage its existing pinned BlueProbe"
     bp = _module("portfolio_e34_blueprobe", BLUE, monkeypatch)
     path = tmp_path / "e34.jsonl"
-    subprocess.run([sys.executable, "-S", str(FFSS / "fluidfullspeedsimulation.py"),
+    subprocess.run([sys.executable, "-S", str(FFSS / "ffss.py"),
                     "run", "E34", "--jsonl", str(path)], cwd=FFSS,
                    check=True, capture_output=True, text=True, timeout=60)
     rows = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]

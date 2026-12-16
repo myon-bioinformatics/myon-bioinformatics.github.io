@@ -114,23 +114,27 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
                  'shiki.LICENSE.txt', 'temml.LICENSE.txt', 'shiki.build.json', 'temml.build.json'):
         assert (SITE / 'tools/rich-markdown' / name).is_file() == summoned, name
     room = json.loads((SITE / 'tools/rich-markdown/python.json').read_text(encoding='utf-8'))      # 🐍 the room: this tool's module and its owners' files
-    assert sorted(room) == ['LICENSE', 'ascii_artist.py', 'draglib/__init__.py', 'draglib/gif.py', 'dragowing.py',
-                            'fluidlib/fixedq.py', 'fluidlib/fluids.py', 'fluidlib/moniac_engine.py',
-                            'ironlib/page_ooxml.py', 'ironlib/pptx_mapping.py', 'ironlib/slide_shell.json',
-                            'ironlib/xlsx_ooxml.py', 'ironlib/xlsx_spec.py', 'ironlib/xml_structure.py', 'makimono_pyodide.py', 'markdown.py',
-                            'pswlib/html.py', 'pswlib/mathml.py', 'pswlib/render_market.py', 'rich_markdown.py', 'rich_markdown_drawn.json',
-                            'toon_format/LICENSE', 'toon_format/__init__.py', 'toon_format/_api.py',
-                            'toon_format/_decoder.py', 'toon_format/_encoder.py', 'toon_format/_errors.py',
-                            'toon_format/_text.py', 'vendor/cli_args/LICENSE', 'vendor/cli_args/cli_args.py',
-                            'vendor/sakanalytics/LICENSE', 'vendor/sakanalytics/metrics.py', 'vendor/tools/stdlib_min/plotly_min.py']
-    assert room['rich_markdown.py'] == (ROOT / 'tools/rich_markdown.py').read_text(encoding='utf-8')
-    # Every drawing provider must be exactly its locked checkout bytes, in
-    # the same relative layout in the Python room.
+    # The drawing provider's room layout derives from the locked placements.
+    # Continue checking exact membership and exact bytes, without a second
+    # hard-coded list of its nested source names.
     drawing_root = ROOT / 'vendor/dragowing'
-    for entry in json.loads((ROOT / 'vendor.lock.json').read_text())['files']:
-        path = ROOT / entry['destination']
-        if path.is_relative_to(drawing_root):
-            assert room[path.relative_to(drawing_root).as_posix()].encode('utf-8') == path.read_bytes()
+    drawing_paths = {path.relative_to(drawing_root).as_posix(): path
+                     for entry in json.loads((ROOT / 'vendor.lock.json').read_text())['files']
+                     if (path := ROOT / entry['destination']).is_relative_to(drawing_root)}
+    assert {'dragowing.py', 'draglib/__init__.py', 'vendor/tools/stdlib_min/plotly_min.py'} <= drawing_paths.keys()
+    assert set(room) == set(drawing_paths) | {
+        'ascii_artist.py', 'fluidlib/fixedq.py', 'fluidlib/fluids.py', 'fluidlib/moniac_engine.py',
+        'ironlib/page_ooxml.py', 'ironlib/pptx_mapping.py', 'ironlib/slide_shell.json',
+        'ironlib/xlsx_ooxml.py', 'ironlib/xlsx_spec.py', 'ironlib/xml_structure.py',
+        'makimono_pyodide.py', 'markdown.py', 'pswlib/html.py', 'pswlib/mathml.py',
+        'pswlib/render_market.py', 'rich_markdown.py', 'rich_markdown_drawn.json',
+        'toon_format/LICENSE', 'toon_format/__init__.py', 'toon_format/_api.py',
+        'toon_format/_decoder.py', 'toon_format/_encoder.py', 'toon_format/_errors.py',
+        'toon_format/_text.py',
+    }
+    assert room['rich_markdown.py'] == (ROOT / 'tools/rich_markdown.py').read_text(encoding='utf-8')
+    for name, path in drawing_paths.items():
+        assert room[name].encode('utf-8') == path.read_bytes()
     from importlib.resources import files
     for name in ('html.py', 'mathml.py', 'render_market.py'):
         assert room[f'pswlib/{name}'].encode('utf-8') == (files('pswlib') / name).read_bytes()
