@@ -141,10 +141,16 @@ def portal_tools() -> list[dict]:
     return [tool for card in PORTAL for tool in (*([card] if 'make' in card or 'build' in card else []), *card.get('with', ()))]
 
 
-# 🔗 The front page's own emoji in the shared header (scripts/project_pages.py ``add_site_chrome``): where else to find the author.
-LINKS = {'🔗': {'label': 'リンク', 'label_en': 'Links', 'links': [
-    {'label': '🐙 GitHub', 'href': 'https://github.com/myon-bioinformatics'}, {'label': '🔆 lit.link', 'href': 'https://lit.link/myon123'},
-    {'label': '🌳 Linktree', 'href': 'https://linktr.ee/myon123'}, {'label': '🐦 X (Twitter)', 'href': 'https://twitter.com/myonitbusiness'}]}}
+def about(root: Path | None = None) -> dict:
+    """🐦 Who made the site, for every page's foot (scripts/project_pages.py ``tools_site``; PySaiyanWeBoo's foot card): the 👋 of
+    docs/intro.md and docs/intro.ja.md as its message in 🌐's two page languages, and 🐦 ``about``'s links."""
+    base = Path(__file__).resolve().parents[1] if root is None else root
+    data = manuscript(base)['about']
+    if not isinstance(data, dict) or set(data) != {'label', 'links'}:
+        raise ValueError(f'{MANUSCRIPT}: 🐦 about holds label and links')
+    text = {lang: ' '.join((manuscript(base)['intro'] if source == MANUSCRIPT else _markdown_source(base, source)).partition('\n')[2].split())
+            for lang, source in (('ja', 'docs/intro.ja.md'), ('en', MANUSCRIPT))}
+    return {'emoji': '🐦', 'label': data['label'], 'text': text, 'links': [dict(row) for row in data['links']]}
 
 
 def portal_card_html(card, samples=frozenset()) -> str:
@@ -568,20 +574,21 @@ def documents_html(root: Path, documents) -> str:
 
 def site_layout(root: Path) -> tuple[str, list]:
     """🗺️ The front page's order, read from its manuscript (docs/intro.md, 🗺️ Page: ``view`` and ``layout``): each built-in
-    section once (its heading and line under it, ``title``/``title_ja``, ``note``/``note_ja``), and up to eight reviewed Markdown
-    documents (a row with ``source``). Placement and words only: no actions or expressions."""
+    section once (its heading and line under it, ``title``/``title_ja``, ``note``/``note_ja``; ``intro`` only if 👋 should stand on
+    the page too, beside 🐦 ``about``), and up to eight reviewed Markdown documents (a row with ``source``). Placement and words
+    only: no actions or expressions."""
     data = manuscript(root)
     mode, layout = data.get('view'), data.get('layout')
     if mode not in MODES:
         raise ValueError(f'{MANUSCRIPT}: 🗺️ view is one of {", ".join(MODES)}')
-    required = {'intro', 'profile', 'projects', 'ai-highlights', 'tools'}
+    required = {'profile', 'projects', 'ai-highlights', 'tools'}
     keys = {'id', 'title', 'title_ja', 'note', 'note_ja', 'source'}
     if not isinstance(layout, list) or not all(isinstance(row, dict) and set(row) == keys and all(
             isinstance(row[key], str) for key in keys) for row in layout):
         raise ValueError(f'{MANUSCRIPT}: 🗺️ layout rows are {", ".join(sorted(keys))}')
     ids = [row['id'] for row in layout]
     documents = [row for row in layout if row['source']]
-    if len(set(ids)) != len(ids) or {row['id'] for row in layout if not row['source']} != required or len(documents) > 8:
+    if len(set(ids)) != len(ids) or {row['id'] for row in layout if not row['source']} - {'intro'} != required or len(documents) > 8:
         raise ValueError(f'{MANUSCRIPT}: 🗺️ layout places each built-in section once and up to eight documents')
     entries = []
     for row in layout:

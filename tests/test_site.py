@@ -86,9 +86,11 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
     open_slot, save_slot = (re.search(rf'<div data-chrome-slot="{slot}">(.*?)</div>', own, re.S)[1] for slot in ("open", "save"))
     assert re.findall(r'data-chrome-action="([a-z0-9-]+)">([^<]+)<', save_slot) == list(rich.SAVES.items())   # 💾 the same order as 📂
     # 📂 opens the documents: 📗 the handbook as a row, 📚 the notes as a pull-down, in the catalogue's order
-    notes = [(path[5:-3], label) for path, label in rich.preset_entries() if path != rich.SOURCE]
+    gathers = [path for path, _ in rich.preset_entries() if rich.GATHER.search((ROOT / path).read_text(encoding='utf-8'))]
+    notes = [(path[5:-3], label) for path, label in rich.preset_entries() if path not in gathers]
     assert re.findall(r'<option value="([a-z0-9-]+)">([^<]+)</option>', open_slot) == notes
-    assert re.findall(r'data-chrome-action="([a-z0-9-]+)">([^<]+)<', open_slot) == [('handbook', '📗 書き方の手引き')]
+    assert re.findall(r'data-chrome-action="([a-z0-9-]+)">([^<]+)<', open_slot) == [
+        ('handbook', '📗 書き方の手引き'), ('site-pages', '🗂️ サイトの全ページ')]   # 📗 and 🗂️ are made of other notes
     config = json.loads(re.search(r'<script type="application/json" id="rich-markdown-config">(.*?)</script>', panel)[1])
     # Offline builds advertise no optional renderers; a wired build advertises
     # the registered grammars, not just the languages in the sample document.
@@ -101,7 +103,7 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
     assert 'break-before:page' in paged_css
     assert 'font-family:Meiryo,メイリオ,sans-serif' in paged_css
     fragments = config.pop('preset_fragments')
-    assert set(fragments) == set(presets) - {'docs/handbook.md'}
+    assert set(fragments) == set(presets) - {'docs/handbook.md', 'docs/site-pages.md'}   # 🗂️ the room draws the whole site
     assert config == {'pyodide': CHAT.RUNTIME['pyodide'], 'sources': 'rich-markdown/python.json',
                       'saves': list(rich.SAVES), 'languages': languages, 'manuscript_mib': 16,
                       'presets': presets, 'source': 'docs/handbook.md'}
@@ -617,7 +619,10 @@ def test_rich_markdown_presets_match_the_build_in_the_isolated_room(tmp_path):
         # Every TOON fence draws, the FFSS circuits included (FFSS computes, DRAgoWing draws).
         assert 'class="language-toon"' not in shown, path
         expected.append((path, source, shown))
-    assert config['preset_fragments'] == {path: shown for path, _, shown in expected if path != rich.SOURCE}
+    whole_site = {path for path, _, _ in expected if 'pages: site' in (ROOT / path).read_text(encoding='utf-8')}
+    assert whole_site == {'docs/site-pages.md'}                           # 🗂️ the room draws the whole site when it is opened
+    assert config['preset_fragments'] == {path: shown for path, _, shown in expected
+                                          if path != rich.SOURCE and path not in whole_site}
     # A newly typed matrix must use SakAnalytics in both projections,
     # not a cached preset or a copied validation implementation.
     matrix = {'matrix': {'x': ['A', 'B'], 'y': ['甲', '乙'], 'z': [[1, None], [-2, 0]]}}
@@ -1118,8 +1123,10 @@ def test_tool_route_emoji_are_unique_and_round_trip_without_browser():
     # Repeated decoration or the same destination elsewhere is not a new route.
     settings = ui.chrome_rows_of(front.rows(ui))['settings']
     marks = [page['emoji'] for page in pages]
-    marks += list(front.LINKS)
-    marks += [row['label'].partition(' ')[0] for menu in front.LINKS.values() for row in menu['links']]
+    about = front.about()                                   # 🐦 the foot's card: who made the site, and where else they are
+    marks.append(about['emoji'])
+    labels = [row['label'] for row in about['links']]
+    assert len(labels) == len(set(labels)) and all(row['href'].startswith('https://') for row in about['links'])
     marks += [row['label'].partition(' ')[0] for row in settings]
     keys = [ui.emoji_key(mark) for mark in marks]
     assert len(keys) == len(set(keys)), {key: [mark for mark in marks if ui.emoji_key(mark) == key]
@@ -1353,7 +1360,7 @@ def test_the_screen_carries_the_site_chrome_once_and_every_door_is_a_panel():
     import pysaiyanweboo as ui
     chrome = ui.component_parts('chrome', {'tools': PAGES.chat_tool()})['js']   # 💬 the chat's script first; 🌐 a page keeps, of the body's words, only those it holds
     module = (re.compile(re.escape('<script type="module">' + chrome[:chrome.index('CHROME_TEXT=')]) + '.*?' + re.escape(chrome[-64:] + '</script><div class="ui-door-foot"><div class="ui-door ui-door-compact" id="door" data-ui-door '), re.S),
-              '</span></p></div><script type="module">' + ui.js_source('door.js') + '</script>' + ui.module_script(PAGES._SKIP_JS) + '<script type="application/json" id="chat-config">')   # ⌨️ the site's skip link follows it, then 💬 what answers in the header's chat
+              '</a></li></ul></div></div><script type="module">' + ui.js_source('door.js') + '</script>' + ui.module_script(PAGES._SKIP_JS) + '<script type="application/json" id="chat-config">')   # 🐦 the foot ends on its card; ⌨️ the site's skip link follows it, then 💬 what answers in the header's chat
     assert 'addEventListener("pageshow",fill)' in module[1]                                   # PySaiyanWeBoo's door.js alone
     cards = [html.escape(card['title']) for card in PAGES.load_module('front_page', 'scripts/front_page.py').PORTAL]
     published_html = []
@@ -1374,9 +1381,11 @@ def test_the_screen_carries_the_site_chrome_once_and_every_door_is_a_panel():
         assert all(card['words'].keys() <= set(json.loads(html.unescape(re.search(r'data-words="([^"]*)"', page)[1]))) for card in PAGES._front_module().PORTAL if 'words' in card), name
         assert page.count('<div class="ui-chrome') == 1 and '<span class="ui-board-clock" data-clock>--:--:--</span>' in page, name
         assert len(module[0].findall(page)) == 1 and page.count(module[1]) == 1 and page.count('<div class="ui-door-foot">') == 1, name
-        foot = re.search(r'<p class="ui-door-extras"><a href="https://twitter\.com/myonitbusiness"[^>]* target="_blank" rel="noopener noreferrer">🐦</a>'
-                         r'<span class="ui-door-size"[^>]*>📦 (\d+) KB</span></p></div>', page)
-        assert foot and abs(int(foot[1]) - len(full.encode('utf-8')) / 1024) <= 1, name                     # 🐦 X and 📦 this page's own size
+        foot = re.search(r'<p class="ui-door-extras"><button type="button" class="ui-door-card-open" popovertarget="ui-door-card-0" title="About" '
+                         r'aria-label="About">🐦</button><span class="ui-door-size"[^>]*>📦 (\d+) KB</span></p>'
+                         r'<div class="ui-door-card" id="ui-door-card-0" popover aria-label="About">(.*?)</div></div>', page)
+        assert foot and abs(int(foot[1]) - len(full.encode('utf-8')) / 1024) <= 1, name                     # 🐦 who made it and 📦 this page's own size
+        assert all(f'href="{row["href"]}"' in foot[2] for row in PAGES._front_module().about()['links']), name
         assert f'<a class="ui-world-home" href="{prefix}index.html#tools"' in page, name
         chrome = page[body.end():page.index('<div class="ui-world-side">', body.end())]          # the board and the header's tools; ☰ follows
         assert '<img' not in chrome and 'lab-execution-link' not in chrome, name   # 🔌 the lab's logo and links go to the lab's own <header>
@@ -1404,8 +1413,8 @@ def test_the_screen_carries_the_site_chrome_once_and_every_door_is_a_panel():
         assert {urlparse(href).fragment for href, _ in rows if href.startswith('../tools/#')} <= {*re.findall(r'<section id="([^"]+)"[^>]*\bdata-ui-view', full),
                                                                                                 *' '.join(re.findall(r'\bdata-routes="([^"]*)"', full)).split(), *PageParser.of(full).ids}, name
         assert len({place['label'].split(' ')[0] for place in PAGES.tools_places(prefix)}) == len(rows), name   # one emoji, one panel (a project's links share theirs)
-    screen = (SITE / PAGES.SHELL_PAGE).read_text(encoding='utf-8')                  # 🔗 an emoji a page adds for its own use: the front page's
-    assert '>🔗</summary>' in (SITE / 'index.html').read_text(encoding='utf-8') and '>🔗</summary>' not in screen
+    screen = (SITE / PAGES.SHELL_PAGE).read_text(encoding='utf-8')                  # 🔗 no page adds a menu of its own: the front page's links are 🐦's
+    assert all('>🔗</summary>' not in text for text in ((SITE / 'index.html').read_text(encoding='utf-8'), screen))
     assert 'aria-label="パラレル都市"' not in screen                                 # 🧰 the screen adds none: 🚪 lists every place
 
 
@@ -4608,6 +4617,23 @@ def test_gather_fills_a_kind_the_notes_hold_or_is_refused(fence):
         == '前\n\n## 🧪 試し\n\n原稿：`docs/test.md`\n\n```toon\nffss:\n  x: 1\n```\n\n後\n'
     with pytest.raises(ValueError, match='🧲'):
         rich.gathered_markdown(f'```toon\n{fence}```\n', [note])
+
+
+def test_site_pages_is_every_page_of_the_site_a_page_each():
+    """🗂️ ``gather: {pages: site}`` is the whole site as one 改ページ manuscript: 🏠 the front page, then each 🧰 page in
+    docs/intro.md's ``pages`` order, a page each (``---``), every fence drawn or named in a line, nothing left to gather."""
+    rich = _front()._rich_markdown()
+    documents = rich.preset_documents()
+    text = documents['docs/site-pages.md']
+    intro = (ROOT / 'docs/intro.md').read_text(encoding='utf-8')
+    pages = [row['source'] for body in rich.TOON_FENCE.findall(intro)
+             for row in (rich._toon_codec().loads(body, strict=True) or {}).get('pages', [])]
+    heads = re.findall(r'^(# [^\n]+)\n\n原稿：`([^`]+)`$', text, re.M)      # each page: its title, its manuscript
+    assert len(pages) >= 10 and [path for _, path in heads] == ['docs/intro.md', *pages]
+    assert text.count('\n---\n') >= len(pages) and '# 🏠 トップ' in text and not rich.GATHER.search(text)
+    assert '> 🧰 `app: better-than-word`' in text and '> 📄 `profile`' in text
+    drawn = rich.render_fragment(text, heading_ids=True)                 # the room draws it the same (the isolated-room test)
+    assert 'class="language-toon"' not in drawn and 'rich-fence-error' not in drawn
 
 
 def test_a_manuscript_page_is_a_tool_with_no_python(tmp_path):

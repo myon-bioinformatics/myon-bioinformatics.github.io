@@ -388,8 +388,8 @@ document.addEventListener('ui-chrome-action', async event => {
   const report = action(), progress = text => report(text, false);
   try {
     clearTimeout(later);
+    // 🗂️ a note the size of the site is not shipped drawn: the room draws it as it would a typed manuscript
     const content = path === initialPreset ? initialFragment : cfg.preset_fragments[path];
-    if (typeof content !== 'string') throw new Error('Missing built preset');
     box.value = next;
     await show(progress, content);
     report('');
@@ -539,7 +539,7 @@ RESERVED_IDS = EXCHANGE_IDS | frozenset({
     "rich-markdown-document", "rich-markdown-live", "rich-markdown-conversion", "rich-markdown-html-source",
     "rich-markdown-html-convert", "rich-markdown-config", "rich-markdown-layer", "rich-markdown-layer-view",
     "home-manual", "home-manual-title", "home-hint",     # ❓ 💡 the top's and 🏠's own help (docs/intro.md), in 🏠 before every view
-    *(f"home-hint-{step}{part}" for step in (1, 2, 3) for part in ("", "-title", "-steps")),   # its 3 hints
+    *(f"home-hint-{step}{part}" for step in (1, 2, 3, 4) for part in ("", "-title", "-steps")),   # its 4 hints
 })
 
 
@@ -1070,14 +1070,17 @@ def panel(ui):
         label = html.escape(f'{name}（{"/".join(formats)}）', quote=True)
         inputs.append(f'<input class="ui-input" type="file" id="rich-markdown-{key}" data-chrome-io="{label}" '
                       f'aria-label="{label}" accept="{",".join(formats)}">')
-    # 📂 opens them: 📚 the notes in one pull-down (a lone note is a row), 📗 the handbook as a row
-    notes = [{"label": label, "value": Path(path).stem} for path, label in entries if path != SOURCE]
+    # 📂 opens them: 📚 the notes in one pull-down (a lone note is a row), then each note made of others (a gather: fence) as a
+    # row of its own: 📗 the handbook, 🗂️ every page of the site
+    gathers = [path for path, _ in entries if GATHER.search((ROOT / path).read_text(encoding="utf-8"))]
+    notes = [{"label": label, "value": Path(path).stem} for path, label in entries if path not in gathers]
+    whole_site = [path for path in gathers if re.search(r"^\s*pages: site\s*$", GATHER.search((ROOT / path).read_text(encoding="utf-8"))[1], re.M)]
     # PySaiyanWeBoo chrome: one pull-down holds 2..24 options (raised from 16 for catalogue growth).
     if len(notes) > 24:
         raise ValueError(f"📂 📚 lists up to 24 notes beside the handbook, not {len(notes)}")
     opens = ([{"label": "📚 解説ノート", "key": "note", "options": notes}] if len(notes) > 1
              else [{"label": note["label"], "key": note["value"]} for note in notes])
-    opens.append({"label": dict(entries)[SOURCE], "key": Path(SOURCE).stem})
+    opens += [{"label": dict(entries)[path], "key": Path(path).stem} for path in gathers]
     drawn_html = "".join(fragments.values())
     shared_css = market.fragment_css(drawn_html, ascii_artist=aa) + notation_css(drawn_html, md, typed=True)
     config = json.dumps({"pyodide": _module("rich_markdown_chat", ROOT / "scripts/chat.py").RUNTIME["pyodide"],
@@ -1086,7 +1089,7 @@ def panel(ui):
                          "paged_css": shared_css + PREVIEW_CSS + PAGED_CSS,
                          "presets": presets_map, "source": SOURCE,
                          "preset_fragments": {path: markup for path, markup in fragments.items()
-                                              if path != SOURCE}}).replace("<", "\\u003c")
+                                              if path != SOURCE and path not in whole_site}}).replace("<", "\\u003c")
     equation_exchange = (
         '<details id="rich-markdown-exchange"><summary>LaTeX ↔ MathML</summary>'
         '<label for="rich-markdown-exchange-tex">LaTeX</label>'
@@ -1274,16 +1277,48 @@ def _manuscript_map():
             + "\n".join(f"| {escape(where)} | `{path}` | {how} |" for where, path, how in rows))
 
 
+def site_pages(notes):
+    """🗂️ Every page of the site as one manuscript, a page each (``---``, where 🔍's 改ページ and 💾's HTML break): 🏠 the front
+    page (docs/intro.md), then each 🧰 tool page in docs/intro.md's ``pages`` order, each under its ``# `` title with the manuscript
+    it is written in, its own ``gather:`` filled in. A ``toon`` fence the editor has no drawing for stays named in a line: an
+    ``app:`` is the tool the site runs there, the front page's tables are what the site draws its sections from."""
+    intro = (ROOT / "docs/intro.md").read_text(encoding="utf-8")
+    pages = [row["source"] for body in TOON_FENCE.findall(intro)
+             for row in (_toon_codec().loads(body, strict=True) or {}).get("pages", [])]
+
+    def drawn(match):
+        if match[2].strip() != "toon":
+            return match[0]
+        try:
+            render_fragment(match[0], build_time={})
+            return match[0]
+        except (ValueError, TypeError, KeyError):
+            key = re.match(r"[^\n:\[{]*", match[3])[0]
+            if key == "app":
+                return f"> 🧰 `{match[3].partition(chr(10))[0].strip()}`：ここで道具が動きます（サイトの画面）"
+            return f"> 📄 `{key}`：サイトが表や一覧に描くデータ（原稿にそのまま）"
+
+    out = []
+    for path in ["docs/intro.md", *pages]:
+        text = gathered_markdown((ROOT / path).read_text(encoding="utf-8"), notes)
+        title, _, body = text.partition("\n") if text.startswith("# ") else ("# 🏠 トップ", "", text)
+        out.append(f"{title}\n\n原稿：`{path}`\n\n{FENCE.sub(drawn, body).strip()}\n")
+    return "\n---\n\n".join(out)
+
+
 def gathered_markdown(text, notes):
     """🧲 A manuscript's ``gather:`` fences, filled in at build time with what other manuscripts already hold, so a page made of
     them stays a manuscript. ``gather: {kind: <name>}`` stands for every ``<name>:`` fence of the notes ``(title, path, text)``,
     in the catalogue's order, each under its note's title and path, as written there (🪄 the ``ffss`` circuits);
-    ``{manuscripts: site}`` for the table of which manuscript makes which part of the site. Any other key, a kind no note
-    holds or a note with no fence is refused (a page that would be empty is a mistake, not a page)."""
+    ``{manuscripts: site}`` for the table of which manuscript makes which part of the site, ``{pages: site}`` for every page of
+    the site itself (``site_pages``). Any other key, a kind no note holds or a note with no fence is refused (a page that would be
+    empty is a mistake, not a page)."""
     def fill(match):
         value = _toon_codec().loads("gather:\n" + match[1], strict=True)["gather"]
         if value == {"manuscripts": "site"}:
             return _manuscript_map()
+        if value == {"pages": "site"}:
+            return site_pages(notes)
         if not isinstance(value, dict) or set(value) != {"kind"} or not isinstance(kind := value["kind"], str) \
                 or not re.fullmatch(r"[a-z][a-z0-9-]*", kind):
             raise ValueError(f"🧲 gather names one kind or the site's manuscripts: {match[0]!r}")
