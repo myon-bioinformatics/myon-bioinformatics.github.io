@@ -527,7 +527,7 @@ def test_refresh_and_cli_output_are_reproducible(tmp_path):
     import sys
     root = tmp_path / 'source'
     for relative in (
-        'pyproject.toml', 'uv.lock', 'profile.json', 'services.json', 'projects.json',
+        'pyproject.toml', 'uv.lock', 'vendor.lock.json', 'profile.json', 'services.json', 'projects.json',
         'api/repos.json', 'docs/weekly-view.md',
         'scripts/project_pages.py', 'scripts/front_page.py', 'scripts/map_tool.py',
         'tools/rich_markdown.py', 'docs/better-than-word-presets.toon', 'docs/intro.md', 'docs/intro.ja.md', 'docs/simulation.md',
@@ -535,9 +535,9 @@ def test_refresh_and_cli_output_are_reproducible(tmp_path):
         'scripts/london-dragon.json', 'scripts/chat.py', 'docs/chat.md', 'scripts/publish_composition.py',   # 💬 the chat and its commands' manuscript
         'tools/vendor/lab/mcp_inprocess.py', 'tools/vendor/lab/LICENSE',                    # the chat's required stdlib provider
         'vendor/xprobe.py', 'vendor/xprobe-LICENSE',                                      # the chat's canonical search provider
-        'scripts/listen_lab.py', 'vendor/ssislib/__init__.py', 'vendor/ssislib/wave.py', 'vendor/ssislib/result_summary.py', 'vendor/ssislib/signal.py', 'vendor/dragowing/dragowing.py',   # 🎧 the listen card's maker and what it loads
-        'vendor/dragowing/vendor/tools/stdlib_min/plotly_min.py',
-        'vendor/dragowing/draglib/__init__.py', 'vendor/dragowing/draglib/gif.py',  # pinned GIF provider in the editor room
+        'scripts/listen_lab.py', 'vendor/ssislib/__init__.py', 'vendor/ssislib/wave.py', 'vendor/ssislib/result_summary.py', 'vendor/ssislib/signal.py',   # 🎧 the listen card's maker and what it loads
+        *(row['destination'] for row in json.loads((ROOT / 'vendor.lock.json').read_text())['files']
+          if row['destination'].startswith('vendor/dragowing/')),  # same locked drawing layout as the editor room
         'vendor/fluidlib/moniac_engine.py', 'vendor/fluidlib/fixedq.py', 'vendor/fluidlib/fluids.py',   # 🪄 FFSS's circuit engine
         'vendor/ssislib/structure_tools.py',                        # 📏 the molecule viewer's Python (python.json)
         'vendor/browser_entry.py',                                                             # ⚛️ the molecule viewer's entry (MAKIMONO)

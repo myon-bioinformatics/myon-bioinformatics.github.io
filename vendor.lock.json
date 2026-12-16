@@ -60,7 +60,7 @@
       "ref": "main",
       "commit": "134aae8850115bd6ce68091eb3c389ebc9869b01",
       "source": "cli_args.py",
-      "destination": "vendor/cli_args.py",
+      "destination": "vendor/dragowing/vendor/cli_args/cli_args.py",
       "blob_sha": "8448807990a7dab5db9df4a0d2e94318b78fd3d5",
       "sha256": "efce4256283511d224bd642100229a5361dc89a202e8b03b197b0a0a27f94892"
     },
@@ -69,7 +69,7 @@
       "ref": "main",
       "commit": "bbdbebd59bda19c960431c74641f882999e8e749",
       "source": "LICENSE",
-      "destination": "vendor/cli_args-LICENSE",
+      "destination": "vendor/dragowing/vendor/cli_args/LICENSE",
       "blob_sha": "4ec4989b801bf1a3df6184d21f79e6e7ed5931f6",
       "sha256": "15f66204c4a6a1ce0c94f0ed4319ff9400f872e85fd32c95f21695c2f231af59"
     },
@@ -441,6 +441,24 @@
       "destination": "vendor/fluidlib/moniac_engine.py",
       "blob_sha": "b2aca06694515182576053b8cd8dfe5e5f52c76f",
       "sha256": "16c27d21f8eae53ade6e1b77ab3ccaee80857fbf9a62eac7ec1c760566ebabd2"
+    },
+    {
+      "repository": "myon-bioinformatics/SakAnalytics",
+      "ref": "main",
+      "commit": "96a675edd73e7f49cc6a7c47fe1c18aa25afd6de",
+      "source": "sakalib/metrics.py",
+      "destination": "vendor/dragowing/vendor/sakanalytics/metrics.py",
+      "blob_sha": "07b32893ed7af1405b0cc889c72c96b91c1c0033",
+      "sha256": "e8779da279f06f9f29d7a3d688a6a20fce1ba5fdb59055dba931d60f64dbc362"
+    },
+    {
+      "repository": "myon-bioinformatics/SakAnalytics",
+      "ref": "main",
+      "commit": "96a675edd73e7f49cc6a7c47fe1c18aa25afd6de",
+      "source": "LICENSE",
+      "destination": "vendor/dragowing/vendor/sakanalytics/LICENSE",
+      "blob_sha": "4ec4989b801bf1a3df6184d21f79e6e7ed5931f6",
+      "sha256": "15f66204c4a6a1ce0c94f0ed4319ff9400f872e85fd32c95f21695c2f231af59"
     }
   ]
 }

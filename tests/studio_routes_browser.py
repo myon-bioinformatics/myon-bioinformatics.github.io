@@ -157,7 +157,15 @@ scene:
     photo,image,0,0,320,180,"SOURCE"
 ```'''
     outside = "https://example.invalid/photo.png"
-    draft = "\n\n".join([image.replace("SOURCE", outside), example, image.replace("SOURCE", png), "## 末尾"])
+    matrix = """```toon
+matrix:
+  x[2]: A,B
+  y[2]: 甲,乙
+  z[2]:
+    - [2]: 1,null
+    - [2]: -2,0
+```"""
+    draft = "\n\n".join([image.replace("SOURCE", outside), example, matrix, image.replace("SOURCE", png), "## 末尾"])
     with browser.new_context() as context:
         page = context.new_page()
         requests = []
@@ -170,6 +178,7 @@ scene:
         live = page.frame_locator("#rich-markdown-live")
         images = live.locator("img.rich-studio-image")
         expect(images).to_have_count(4, timeout=120000)
+        expect(live.locator("figure.dragowing-figure img")).to_have_count(1)
         expect(live.locator(".rich-fence-error")).to_contain_text("PNG")
         expect(live.locator("pre code")).to_contain_text(outside)
         expect(live.locator("h2")).to_have_text("末尾")
@@ -182,13 +191,13 @@ scene:
         wrong_size = draft.replace("width: 320", "width: 300", 3)
         source.fill(wrong_size)
         expect(live.locator("#page-2 .rich-fence-error")).to_contain_text("同じ幅・高さ")
-        expect(live.locator("#page-2 img")).to_have_count(1)
+        expect(live.locator("#page-2 img.rich-studio-image")).to_have_count(1)
         fixed = draft.replace(outside, png).replace("変更後", "修正後")
         source.fill(fixed)
         expect(images).to_have_count(5)
         expect(live.locator(".rich-fence-error")).to_have_count(0)
-        expect(live.locator("#page-1 img")).to_have_count(2)
-        expect(live.locator("#page-2 img")).to_have_count(3)
+        expect(live.locator("#page-1 img.rich-studio-image")).to_have_count(2)
+        expect(live.locator("#page-2 img.rich-studio-image")).to_have_count(3)
         urls = images.evaluate_all("imgs => imgs.map(i => i.src)")
         assert all(url.startswith("data:image/svg+xml") for url in urls)
         svg = [ElementTree.fromstring(unquote(url.split(",", 1)[1])) for url in urls]
@@ -214,8 +223,9 @@ scene:
         exported = context.new_page()
         exported.goto(target.as_uri())
         expect(exported.locator("script, iframe, [data-rich-studio]")).to_have_count(0)
-        assert exported.locator(".markdown-page img").evaluate_all("imgs => imgs.map(i => i.src)") == urls
-        assert exported.locator("img").evaluate_all("imgs => imgs.every(i => i.naturalWidth === 320)")
+        assert exported.locator(".markdown-page img.rich-studio-image").evaluate_all("imgs => imgs.map(i => i.src)") == urls
+        assert exported.locator("img.rich-studio-image").evaluate_all("imgs => imgs.every(i => i.naturalWidth === 320)")
+        assert exported.locator("figure.dragowing-figure img").get_attribute("src") == live.locator("figure.dragowing-figure img").get_attribute("src")
 
 
 @pytest.mark.parametrize("mobile", [False, True], ids=["desktop", "touch-390"])
