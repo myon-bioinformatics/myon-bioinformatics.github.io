@@ -310,7 +310,7 @@ browser = [
     { name = "ontautology", git = "https://github.com/myon-bioinformatics/OnTautoLogy?branch=main" },
     { name = "pillow", specifier = ">=13.0.0" },
     { name = "playwright", specifier = ">=1.64.0" },
-    { name = "pysaiyanweboo", git = "https://github.com/myon-bioinformatics/PySaiyanWeBoo?rev=7e89fa5fd95c0d06ac1116eaa2f8ca52e247b42e" },
+    { name = "pysaiyanweboo", git = "https://github.com/myon-bioinformatics/PySaiyanWeBoo?branch=main" },
     { name = "pytest", specifier = ">=9.1.1" },
     { name = "stagehand", specifier = ">=4.2.1" },
 ]
@@ -326,7 +326,7 @@ docker-test = [
     { name = "md-market", git = "https://github.com/myon-bioinformatics/markdown?branch=main" },
     { name = "one-launch-numerous-modules", git = "https://github.com/myon-bioinformatics/OneLaunchNumerousModules?branch=main" },
     { name = "ontautology", git = "https://github.com/myon-bioinformatics/OnTautoLogy?branch=main" },
-    { name = "pysaiyanweboo", git = "https://github.com/myon-bioinformatics/PySaiyanWeBoo?rev=7e89fa5fd95c0d06ac1116eaa2f8ca52e247b42e" },
+    { name = "pysaiyanweboo", git = "https://github.com/myon-bioinformatics/PySaiyanWeBoo?branch=main" },
     { name = "pytest", specifier = ">=9.1.1" },
 ]
 pages = [
@@ -337,7 +337,7 @@ pages = [
     { name = "md-market", git = "https://github.com/myon-bioinformatics/markdown?branch=main" },
     { name = "one-launch-numerous-modules", git = "https://github.com/myon-bioinformatics/OneLaunchNumerousModules?branch=main" },
     { name = "ontautology", git = "https://github.com/myon-bioinformatics/OnTautoLogy?branch=main" },
-    { name = "pysaiyanweboo", git = "https://github.com/myon-bioinformatics/PySaiyanWeBoo?rev=7e89fa5fd95c0d06ac1116eaa2f8ca52e247b42e" },
+    { name = "pysaiyanweboo", git = "https://github.com/myon-bioinformatics/PySaiyanWeBoo?branch=main" },
 ]
 samples = [
     { name = "ascii-artist-dev", git = "https://github.com/myon-bioinformatics/ascii_artist?branch=main" },
@@ -350,7 +350,7 @@ samples = [
     { name = "ontautology", git = "https://github.com/myon-bioinformatics/OnTautoLogy?branch=main" },
     { name = "pillow", specifier = ">=13.0.0" },
     { name = "playwright", specifier = ">=1.64.0" },
-    { name = "pysaiyanweboo", git = "https://github.com/myon-bioinformatics/PySaiyanWeBoo?rev=7e89fa5fd95c0d06ac1116eaa2f8ca52e247b42e" },
+    { name = "pysaiyanweboo", git = "https://github.com/myon-bioinformatics/PySaiyanWeBoo?branch=main" },
 ]
 smoke = [{ name = "pytest", specifier = ">=9.1.1" }]
 test = [
@@ -361,7 +361,7 @@ test = [
     { name = "md-market", git = "https://github.com/myon-bioinformatics/markdown?branch=main" },
     { name = "one-launch-numerous-modules", git = "https://github.com/myon-bioinformatics/OneLaunchNumerousModules?branch=main" },
     { name = "ontautology", git = "https://github.com/myon-bioinformatics/OnTautoLogy?branch=main" },
-    { name = "pysaiyanweboo", git = "https://github.com/myon-bioinformatics/PySaiyanWeBoo?rev=7e89fa5fd95c0d06ac1116eaa2f8ca52e247b42e" },
+    { name = "pysaiyanweboo", git = "https://github.com/myon-bioinformatics/PySaiyanWeBoo?branch=main" },
     { name = "pytest", specifier = ">=9.1.1" },
     { name = "stagehand", specifier = ">=4.2.1" },
 ]
@@ -637,7 +637,7 @@ wheels = [
 [[package]]
 name = "pysaiyanweboo"
 version = "0.1.0"
-source = { git = "https://github.com/myon-bioinformatics/PySaiyanWeBoo?rev=7e89fa5fd95c0d06ac1116eaa2f8ca52e247b42e#7e89fa5fd95c0d06ac1116eaa2f8ca52e247b42e" }
+source = { git = "https://github.com/myon-bioinformatics/PySaiyanWeBoo?branch=main#0841a66c08b6cb38e309c5b8954dafc2209bd16e" }
 
 [[package]]
 name = "pytest"
