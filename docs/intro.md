@@ -104,6 +104,8 @@ profile:
   currentFocus[5]: "Single-file, standard-library Python tools shared across repositories (gh_identity, xprobe, yourself, cli_args, markdown)","Question-driven baseball data analysis (Aoi and its subprojects)","Cross-browser verification with Playwright and CI evidence (BrowserTestKit)","Cross-runtime capability integration, summoning the tools you need (MAKIMONO), and document conversion (Ironmate)","DNA / protein sequence search and analysis (SciSeqInfSuites)"
 ```
 
+---
+
 ## 📦 Projects
 
 Curated descriptions and extra topics for the Projects cards (`name`, `desc`, `topics`). Membership and URLs come from the GitHub catalog (`api/repos.json`); `projects.json` is written from the `projects` table (`scripts/project_pages.py --refresh-lock`). The optional `project_labels` table names compact web cards only (around eight characters, with established names such as BlueProbe and Portfolio retained): canonical names, search keys and public JSON remain unchanged.
@@ -195,6 +197,8 @@ project_labels[20]{name,label}:
   TalkCompress,TalkComp
   TopOntoLogy,TopOnto
 ```
+
+---
 
 ## 🧰 Tools
 
