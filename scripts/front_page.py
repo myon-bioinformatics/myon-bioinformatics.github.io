@@ -612,8 +612,9 @@ def profile_section_html(view, entry) -> str:
 
 
 def project_consoles(projects, demos=(), labels=None) -> list[dict]:
-    """🚀 One 🎮 console per repository: its name (its short one from ``project_labels``, with the whole name under it), its first topics, its own emoji (📦 Projects ``emoji``), its first recorded
-    GIF demo or else the recorded sample of its Pages on the screen, and a link to its Pages (else GitHub): the long screens are there."""
+    """🚀 One 🎮 console per repository: its name (or its short one from ``project_labels``, the whole name then under it), its
+    first topics, its own emoji (📦 Projects ``emoji``), its first recorded GIF demo or else the recorded sample of its Pages on
+    the screen, and a link to its Pages (else GitHub): the long screens are there."""
     first = {}
     for row in demos:
         first.setdefault(row['repository'], f"./{row['file']}")

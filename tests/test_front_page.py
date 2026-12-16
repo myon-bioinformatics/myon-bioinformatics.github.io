@@ -2283,9 +2283,11 @@ def locale_front(locale_providers):
 
     # Repository names and topics are GitHub's, not translated UI labels.
     # Exempt only exact source strings; the language picker has explicit lang.
+    written = front.manuscript(ROOT)
+    catalog = front.project_catalog(json.loads((ROOT / "api/repos.json").read_text(encoding="utf-8")), written["projects"])
     allowed = tuple(sorted({r"^" + re.escape(value.strip()) + r"$"
-                            for value in [label, *(console.get(key, "") for console in front.project_consoles(front.project_catalog(
-                                                       json.loads((ROOT / "api/repos.json").read_text(encoding="utf-8")), front.manuscript(ROOT)["projects"]))
+                            for value in [label, *(console.get(key, "") for console in front.project_consoles(
+                                                       catalog, labels=front.project_card_labels(written, catalog))
                                                    for key in ("title", "text")),
                                           *(f"{door['emoji']} {door['label']}" for door in snapshot[1]      # 🚪 a merged PR's row: its title as GitHub has it
                                             if re.match(r"#\d+ ", door["label"]))]
