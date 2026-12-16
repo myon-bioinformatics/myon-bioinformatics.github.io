@@ -27,7 +27,7 @@ default-groups = ["test"]
 
 [tool.uv.sources]
 browsertestkit = { git = "https://github.com/myon-bioinformatics/BrowserTestKit", branch = "main" }
-pysaiyanweboo = { git = "https://github.com/myon-bioinformatics/PySaiyanWeBoo", branch = "main" }  # generator of pswb-assets.lock.json (uv.lock holds its commit)
+pysaiyanweboo = { git = "https://github.com/myon-bioinformatics/PySaiyanWeBoo", rev = "7e89fa5fd95c0d06ac1116eaa2f8ca52e247b42e" }  # chrome options 2..24; restore branch=main after PSWB merge
 md-market = { git = "https://github.com/myon-bioinformatics/markdown", branch = "main" }
 ascii-artist-dev = { git = "https://github.com/myon-bioinformatics/ascii_artist", branch = "main" }
 cli-args-dev = { git = "https://github.com/myon-bioinformatics/cli_args", branch = "main" }
