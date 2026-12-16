@@ -348,9 +348,8 @@ def render_front(root: Path = ROOT, samples=frozenset(), *, snapshot: tuple[str,
 
 
 def maps_panel(ui) -> str:
-    """📍 The map tool, with the parallel cities' Tokyo as its first points."""
-    map_tool = load_module('map_tool', 'scripts/map_tool.py')
-    return map_tool.map_document(ui, map_tool.tokyo_points(_world().example_data('cities')))
+    """📍 The map tool, with its manuscript's representative places (docs/tool-maps.md)."""
+    return load_module('map_tool', 'scripts/map_tool.py').map_document(ui)
 
 
 def gif_panel(ui) -> str:
