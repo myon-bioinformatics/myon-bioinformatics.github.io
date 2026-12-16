@@ -62,6 +62,7 @@ WIRING = {
              'links': [('開く →', './tools/#heatmap'), ('📽️ 画像・スライド工房で編集 →', './tools/#slide-studio')]},
  'chat': {'make': 'chat_panel', 'record': 'record_chat'},
  'gif': {'make': 'gif_panel'},
+ 'video': {'make': 'scripts/video_lab.py:video_panel'},
  'listen': {'make': 'scripts/listen_lab.py:listen_panel'},
  'molecule': {'make': 'molecule_panel'}}
 LANGUAGES = ('en', 'fr', 'es', 'pt', 'ar', 'zh', 'ru', 'id', 'de', 'sw')   # 🌐 the order of a ``words`` row
@@ -635,7 +636,8 @@ def document(root: Path | None = None, ui=None, samples=frozenset(), guide_demos
                 'ai-highlights': lambda entry: highlights_section_html(views['highlights'], entry),
                 'tools': lambda entry: tools_section_html(entry, samples)}
     content = ''.join(sections[entry['id']](entry) if kind == 'section' else documents_html(root, [entry]) for kind, entry in layout)
-    style = '\n' + palettes + '\n' + ui.tabs_css() + '\n' + market.fragment_css(content, ascii_artist=aa) + '\n' + STYLE + '\n  '
+    style = ('\n' + palettes + '\n' + ui.tabs_css() + '\n' + market.fragment_css(content, ascii_artist=aa)
+             + _rich_markdown().studio_css(content) + '\n' + STYLE + '\n  ')
     return ''.join((
         '<!doctype html>\n<html lang="en">\n',
         head_html(style, description=profile["headline"]),

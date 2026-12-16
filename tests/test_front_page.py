@@ -171,6 +171,15 @@ Object.defineProperty(navigator, 'clipboard', {value: {
     choose(page, COLOURS, theme)
     expect(page.locator("body")).to_have_attribute("data-ui-theme", theme)
     page.locator('.ui-chrome [data-menu="settings"] > summary').click()
+    workspace = page.locator("#rich-markdown-workspace")
+    expect(page.locator("#rich-markdown-source")).to_be_hidden()
+    assert abs(workspace.bounding_box()["width"] - page.locator("#rich-markdown-preview").bounding_box()["width"]) <= 1
+    illustration = article.locator("img.rich-studio-image").first
+    expect(illustration).to_have_js_property("naturalWidth", 400)
+    assert illustration.bounding_box()["width"] <= workspace.bounding_box()["width"] + 1
+    expect(page.locator("#slide-studio iframe")).to_have_count(0)
+    workspace.locator("> details > summary").press("Enter")
+    expect(page.locator("#rich-markdown-source")).to_be_visible()
     for selector in ("table", ".ascii-artist-checklist", ".dragowing-figure img", ".ui-card", "math"):
         assert article.locator(selector).count(), selector
     for fence in ("ascii-figure", "dragowing-figure", "mathml", "toon"):
@@ -257,7 +266,8 @@ Object.defineProperty(navigator, 'clipboard', {value: {
         assert article.locator(f"code.language-{fence}").count() == (not summoned), fence
     if summoned:
         drawn = article.evaluate("""article => {
-            const code = article.querySelector('pre.shiki'), tex = [...article.querySelectorAll('.ui-math-scroll')][1];
+            const code = [...article.querySelectorAll('pre.shiki')].find(pre => pre.textContent.includes('def 閉路数'));
+            const tex = article.querySelector('math.tml-display').closest('.ui-math-scroll');
             const word = [...code.querySelectorAll('span')].find(span => span.textContent === 'def');
             const [above, below] = [...tex.querySelector('mfrac').children].map(node => node.getBoundingClientRect());
             const fits = node => node.getBoundingClientRect().right <= innerWidth + 1;
@@ -360,7 +370,7 @@ Object.defineProperty(navigator, 'clipboard', {value: {
         encoding="utf-8")
     grid.screenshot(path=str(layout_evidence / f"{width}-{theme}-mathml.png"))
     disclosure = page.locator("#better-than-word details").filter(has=page.locator("#rich-markdown-source"))
-    expect(disclosure).to_have_attribute("open", "")              # ✍️ the Markdown is there to type from the start
+    expect(disclosure).to_have_attribute("open", "")
     assert page.locator("#rich-markdown-source").text_content() == source == page.locator("#rich-markdown-source").input_value()
     assert page.locator("#rich-markdown-live").is_hidden()        # nothing typed: the build's drawing, no frame, no room
     editor = disclosure.bounding_box()
@@ -377,6 +387,9 @@ Object.defineProperty(navigator, 'clipboard', {value: {
     # existing test exercises actual editing and preview.
     edited = source + "\n\n## 追記 <raw>\n"
     box.evaluate("(el, text) => el.value = text", edited)
+    disclosure.locator("summary").click()
+    expect(box).to_be_hidden()
+    expect(box).to_have_value(edited)
     menu = '.ui-chrome [data-menu="save"]'                                 # 📋 the copies at 💾's foot copy the draft as it is now
     page.locator(menu + " > summary").click()
     copy = page.locator(menu + " [data-chrome-copy-row]")
@@ -406,7 +419,8 @@ def test_rich_markdown_presets_keep_blocks_and_styles_in_the_safe_preview(page, 
     page.goto("/tools/#better-than-word")
     box = page.locator("#rich-markdown-source")
     notes = page.locator('#tools-chrome [data-chrome-choice="note"] option')
-    expect(box).to_be_visible()
+    expect(page.locator("#rich-markdown-document")).to_be_visible()
+    expect(box).to_be_hidden()
     assert notes.evaluate_all("nodes => nodes.map(node => ['docs/' + node.value + '.md', node.textContent])") == [
         list(row) for row in rich.preset_entries() if row[0] != rich.SOURCE]
     assert not any(url.endswith("/rich-markdown/python.json") for url in requests)
@@ -752,7 +766,7 @@ def test_rich_markdown_contents_of_typed_text_scroll_inside_the_frame_only(page,
     typed = (f"# 試す\n\n{filler}\n\n## 途中\n\n{filler}\n\n# !!!\n\n# !!!\n\n## 😀\n\n"
              f'<div id="trap" onclick="parent.trapped = 1">raw</div>\n\n### 終わり\n\n{filler}\n\n'
              "[何もしない](#) [どこにも](#none) [外へ](https://example.com/)\n")
-    box, live = page.locator("#rich-markdown-source"), page.locator("#rich-markdown-live")
+    box, live = edit_manuscript(page), page.locator("#rich-markdown-live")
     box.fill(typed)
     expect(live).to_be_visible(timeout=180000)                     # 🐍 the room starts on the first keystroke
     frame = page.frame_locator("#rich-markdown-live")
@@ -808,7 +822,7 @@ def test_rich_markdown_contents_never_land_on_an_element_that_is_not_the_heading
     typed = (f"# 試す\n\n{filler}\n\n<p id='foo'>RAW-P</p>\n\n# Foo\n\n{filler}\n\n# rich markdown document\n\n{filler}\n\n"
              f'<article markdown="1">\n\n## Foo\n\n{filler}\n\n</article>\n\n'
              "## 途中\n\n終わり\n")
-    page.locator("#rich-markdown-source").fill(typed)
+    edit_manuscript(page).fill(typed)
     live = page.locator("#rich-markdown-live")
     expect(live).to_be_visible(timeout=180000)
     frame = page.frame_locator("#rich-markdown-live")
@@ -848,7 +862,7 @@ def test_rich_markdown_exports_one_paged_html_without_changing_the_editor(page, 
     page.set_viewport_size({"width": width, "height": 848})
     page.goto("/tools/#better-than-word")
     page.wait_for_function("uiViews.current === 'better-than-word' && document.querySelector('.ui-chrome[data-js]')")
-    source = page.locator("#rich-markdown-source")
+    source = edit_manuscript(page)
     manuscript = """# 数式のページ
 
 ```toon
@@ -901,6 +915,23 @@ math:
     target = save(manuscript, "pages.html")
     expect(live.locator("hr")).to_have_count(2, timeout=60000)
     expect(live.locator(".markdown-page")).to_have_count(0)
+    layer = page.locator("#rich-markdown-layer")
+    layer.select_option("paged")
+    preview = live.locator("section.markdown-page")
+    expect(preview).to_have_count(3)
+    expect(preview.first.locator("pre code")).to_have_text("---")
+    expect(preview.nth(1)).to_be_empty()
+    expect(preview.last.locator(".dragowing-figure img")).to_be_visible()
+    expect(source).to_have_value(manuscript)
+    edited = manuscript + "\n---\n\n## 追記\n"
+    source.fill(edited)
+    expect(preview).to_have_count(4)
+    expect(preview.last.locator("h2")).to_have_text("追記")
+    layer.select_option("")
+    expect(live.locator("hr")).to_have_count(3)
+    expect(preview).to_have_count(0)
+    expect(source).to_have_value(edited)
+
     exported = page.context.new_page()
     try:
         exported.set_viewport_size({"width": width, "height": 848})
@@ -1095,7 +1126,7 @@ def test_rich_markdown_draws_an_edited_ffss_circuit_in_the_preview_and_the_paged
     edited = fence.replace("RC = 8", "RC = 8（編集）").replace("t_end: 10", "t_end: 12")
     assert edited != fence
     manuscript = "# 放電の回路（編集）\n\n" + edited + "\n\n---\n\n## 次のページ\n"
-    source = page.locator("#rich-markdown-source")
+    source = edit_manuscript(page)
     source.fill(manuscript)
     live = page.frame_locator("#rich-markdown-live")
     expect(live.locator("td", has_text="RC = 8（編集）")).to_be_visible(timeout=180000)   # ✍️ not the build's cache
@@ -1188,7 +1219,7 @@ def test_rich_markdown_is_typed_kept_as_office_files_and_a_word_file_opens_again
     page.set_viewport_size({"width": 392, "height": 848})
     page.goto("/tools/#better-than-word")
     page.wait_for_function("uiViews.current === 'better-than-word' && document.querySelector('.ui-chrome[data-js]')")
-    box, live, said = page.locator("#rich-markdown-source"), page.locator("#rich-markdown-live"), page.locator("#rich-markdown-status")
+    box, live, said = edit_manuscript(page), page.locator("#rich-markdown-live"), page.locator("#rich-markdown-status")
     cam = ui.GifCamera(page)
     # The published sample is checked against the canonical source by test_site.
     # Require the same rendered components when editing and reopening that sample.
@@ -1520,7 +1551,7 @@ def test_better_than_word_opens_and_saves_the_same_formats_and_shows_its_layers_
     assert download.value.suggested_filename == "巻物.md.b64"
     coded = Path(download.value.path()).read_bytes()
     assert base64.b64decode(coded).decode("utf-8") == source and max(map(len, coded.splitlines())) <= 76
-    page.fill("#rich-markdown-source", "# 別の原稿\n")
+    edit_manuscript(page).fill("# 別の原稿\n")
     page.click(opens + " > summary")
     with page.expect_file_chooser() as chooser:
         page.locator(opens + " [data-chrome-io-row] label").filter(has_text="🧬 Base64").click()
@@ -1586,6 +1617,11 @@ def open_front(page, site, config_mode="modern"):
 
 
 MODE, COLOURS = '[data-chrome-choice="mode"]', "[data-ui-theme-switch]"   # ⚙️ 🎛️ the display mode, 🎨 the colours (the site chrome's)
+
+
+def edit_manuscript(page):
+    page.locator("#rich-markdown-workspace > details > summary").click()
+    return page.locator("#rich-markdown-source")
 
 
 def open_document(page, path):
@@ -2183,6 +2219,101 @@ def test_every_tools_card_names_its_panel_and_nothing_lies_on_anything(site, bro
     target = ui.gif_targets(ROOT / "test-results" / "overlay", ["tools-panels"], run_details=["timestamp"])
     target["tools-panels"].write_bytes(gif)
     assert said == [], "\n".join(said)
+
+# 📶 Each level of every 🧰 page's manuscript (tools/rich_markdown.py GRADATION), switched without a reload between widths,
+# languages and colours so that each width meets two languages and each language and width both colours (ar: right to left).
+GRADED_VIEWS = ((320, "ja", "github-like"), (320, "ar", "terminal"), (768, "en", "github-like"),
+                (768, "ja", "terminal"), (1280, "ar", "github-like"), (1280, "en", "terminal"))
+
+
+@pytest.mark.parametrize("level", ("bare", "prose", "manual", "as-written", "everything"))
+def test_every_tool_page_holds_at_each_level_of_its_manuscript_in_each_language_and_width(browser, tmp_path_factory, level):
+    """📶 The site staged with every 🧰 page's manuscript cut to ``level`` (project_pages.py --stage DIR --gradation LEVEL): each
+    page opened once, then each of GRADED_VIEWS chosen in place (⚙️ language and colours, the window's width, no reload). Each
+    view passes the same checks as the shelf: 💥 no forbidden overlaps (PSWB overlay_frame → BTK overlay_collisions), 🏷 one name
+    (in Japanese, the cards' language), no sideways scroll, the language and colours taken, ❓ and 💡 on the side exactly from the
+    levels that hold them. Every view passed is a candidate: test-results/gradation/<level>.json lists each view and its verdict,
+    and the frames, marked, are test-results/gradation/manuscript-<level>-<UTC>.gif."""
+    import pysaiyanweboo as ui
+    from btklib.element_overlay import overlay_collisions
+    from html import escape
+    from tools import rich_markdown as rich
+    spec = importlib.util.spec_from_file_location("project_pages", ROOT / "scripts/project_pages.py")
+    pages = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(pages)
+    front = pages._front_module()
+    rank = rich.GRADATION.index(level)
+    directory = tmp_path_factory.mktemp(f"gradation-{level}")
+    pages.stage_gradation(directory, level)
+    receipt = directory / "media/tools/receipt.json"
+    made = json.loads(receipt.read_text(encoding="utf-8"))["made"] if receipt.is_file() else []
+    cards = {card["id"]: card for card in front.portal_tools()}
+    tools = [row["tool"] for row in front.manuscript(ROOT)["pages"]]
+    said, frames, verdicts = [], [], []
+    with serve_static(directory) as origin:
+        context = browser.new_context(base_url=origin, viewport={"width": 1280, "height": 800})
+        page = context.new_page()
+        errors = []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        for tool in tools:
+            card = cards[tool]
+            standby = "build" in card and tool not in made          # 🧰 a tool this build did not make shows ⏸, no manuscript
+            page.set_viewport_size({"width": 1280, "height": 800})
+            page.goto(f"/tools/#{tool}")
+            page.wait_for_function("tool => uiViews.current === tool && document.querySelector('.ui-chrome[data-js]')", arg=tool)
+            page.wait_for_selector("#door[data-door_ready]")
+            for width, lang, theme in GRADED_VIEWS:
+                page.set_viewport_size({"width": width, "height": 800})
+                if tool == "chat" and page.locator("#tools-chat-sheet").is_visible():
+                    page.locator("#tools-chat-sheet .ui-sheet-close").click()    # 💬 the shared chat stays open on #chat and covers ⚙️: seen in the first view, shut for the rest
+                choose(page, "[data-lang]", lang)
+                choose(page, COLOURS, theme)
+                page.locator('.ui-chrome [data-menu="settings"] > summary').click()
+                expect(page.locator('.ui-chrome [data-menu="settings"]')).not_to_have_attribute("open", "")
+                expect(page.locator(".ui-chrome [data-lang]")).to_have_value(lang)    # 🌐 ⚙️ moves the chrome; <html lang> stays the manuscript's own
+                expect(page.locator("body")).to_have_attribute("data-ui-theme", theme)
+                view = f"{level} {card['title']} {width}px {lang} {theme}"
+                found = []
+                for kind, holds in (("help", rank >= 2), ("hint", rank >= 3)):
+                    shown = page.locator(f'.ui-chrome [data-menu="{kind}"] > summary').is_visible()
+                    if shown != (holds and not standby):
+                        found.append(f"{'❓' if kind == 'help' else '💡'} {'shown' if shown else 'missing'}")
+                if not page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"):
+                    found.append(f"↔️ scrolls sideways: {page.evaluate('document.documentElement.scrollWidth')}px")
+                if lang == "ja":
+                    panel = page.locator(f"section[data-ui-view][id='{tool}']")
+                    framed = panel.locator("iframe")                          # 🏷 as the cards' own check reads it: a framed tool's page, else the panel
+                    frame = framed.first.element_handle().content_frame() if framed.count() else None
+                    inner = frame.content() if frame else panel.inner_html()
+                    found += ui.name_overlay(card["title"], f"<title>{escape(page.title())}</title>{inner}")
+                if tool == "listen":
+                    previous_scroll = page.evaluate("scrollY")
+                    _, keys = _music_keyboard_checkpoint(page)
+                    groups = _without_checked_keyboard_group(ui.overlay_frame(page)["groups"], keys, page.evaluate("scrollY"))
+                    page.evaluate("top => scrollTo({top, behavior: 'instant'})", previous_scroll)
+                else:
+                    groups = ui.overlay_frame(page)["groups"]
+                found += overlay_collisions(groups)[0]
+                said += [f"{view} {line}" for line in found]
+                verdicts.append({"level": level, "tool": tool, "width": width, "lang": lang, "theme": theme,
+                                 "standby": standby, "passed": not found, "found": found})
+                frames.append((page.screenshot(), f"{view} · {'✅' if not found else '💥 ' + str(len(found))}", not found))
+        context.close()
+    said += [f"{level} page error: {error}" for error in errors]
+    evidence = ROOT / "test-results" / "gradation"
+    evidence.mkdir(parents=True, exist_ok=True)
+    (evidence / f"{level}.json").write_text(json.dumps(verdicts, ensure_ascii=False, indent=1), encoding="utf-8")
+    encoder = browser.new_page()
+    encoder.set_content(ui.gif_recorder_document())
+    encoder.evaluate("o => { window.rec = new UiGif.Recorder(o); }", {"width": 480, "height": 600, "caption": 32})
+    encoder.evaluate("items => rec.add(items)", [{"png": base64.b64encode(png).decode("ascii"), "caption": caption, "ok": ok, "delay": 600}
+                                                 for png, caption, ok in frames])
+    gif = base64.b64decode(encoder.evaluate("() => rec.encodeBase64({})")["gif"])
+    encoder.close()
+    target = ui.gif_targets(evidence, [f"manuscript-{level}"], run_details=["timestamp"])
+    target[f"manuscript-{level}"].write_bytes(gif)
+    assert said == [], "\n".join(said)
+
 
 def test_cards_and_controls_use_the_pinned_shared_ui(page):
     page.goto("/")
@@ -3059,7 +3190,7 @@ def test_rich_markdown_round_trips_supplied_latex_without_changing_the_manuscrip
     if not (ROOT / ".test-deps/makimono/modules/temml.mjs").is_file():
         expect(exchange).to_have_count(0)
         pytest.skip("the deployment Temml bundle was not staged")
-    page.locator("#rich-markdown-source").fill("# Keep this document")
+    edit_manuscript(page).fill("# Keep this document")
     exchange.locator("summary").click()
     tex, xml = exchange.locator("#rich-markdown-exchange-tex"), exchange.locator("#rich-markdown-exchange-mathml")
     formula = r"\frac{x_1}{2}"
@@ -3107,7 +3238,7 @@ def test_rich_markdown_html_conversion_and_text_file_open(page):
     assert routed == [remote], routed
     page.locator("#csp-control").evaluate("node => node.remove()")
     routed.clear()
-    page.locator("#rich-markdown-source").fill("# CSP probe")
+    edit_manuscript(page).fill("# CSP probe")
     frame = page.frame_locator("#rich-markdown-live")
     expect(frame.locator("h1")).to_have_text("CSP probe", timeout=180000)
     policy = frame.locator('meta[http-equiv="Content-Security-Policy"]').get_attribute("content")

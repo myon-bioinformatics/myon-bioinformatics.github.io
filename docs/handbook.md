@@ -58,11 +58,23 @@ hints[1]{target,title,text}:
 
 ## 🧩 図・表・数式の書き方
 
-`toon` フェンスの最初のキーが図の種類です（`checklist:`・`graph:`・`multi-series:` など）。下の見本は 📝 Better than Word で開くと、左に原稿、右に出来上がりが並びます。🔍 中間データでブロックや HTML も見られます。
+`toon` フェンスの最初のキーが図の種類です（`checklist:`・`graph:`・`multi-series:` など）。📝 Better than Word では最初に出来上がりが表示されます。「✍️ Markdown 原稿を編集」で原稿を開くと、仕上がりと見比べて直せます。🔍 中間データでブロックや HTML も見られます。
 
 ## Markdown と TOON で書く
 
 文章は Markdown、図と数式の構造は TOON で指定できます。以下は同じ既存の描画部品を使う模式例です。配列の `[n]` は要素数、表形式のヘッダーは列名です。HTML・SVG・MathML は専門部品が生成します。
+
+画像を1枚置くには `scene` を使います。下の見本は `text` 列を直すと見出しと日付が変わります。サイトの本文にも工房の説明にも同じブロックを貼れます。複数枚を順に見せる `slides` の原稿は 📝 Better than Word の ❓ にあります。
+
+```toon
+scene:
+  width: 400
+  height: 120
+  background: "#13324A"
+  layers[2]{id,kind,x,y,w,h,text,fontSize,fill}:
+    title,text,24,16,352,48,観測記録,28,"#FFFFFF"
+    date,text,24,68,352,32,2026年12月16日,18,"#93E8CF"
+```
 
 ```toon
 math:

@@ -348,9 +348,8 @@ def render_front(root: Path = ROOT, samples=frozenset(), *, snapshot: tuple[str,
 
 
 def maps_panel(ui) -> str:
-    """📍 The map tool, with the parallel cities' Tokyo as its first points."""
-    map_tool = load_module('map_tool', 'scripts/map_tool.py')
-    return map_tool.map_document(ui, map_tool.tokyo_points(_world().example_data('cities')))
+    """📍 The map tool, with its manuscript's representative places (docs/tool-maps.md)."""
+    return load_module('map_tool', 'scripts/map_tool.py').map_document(ui)
 
 
 def gif_panel(ui) -> str:
@@ -1969,6 +1968,26 @@ def stage(output: Path, root: Path = ROOT) -> None:
     _write_site(output, root, generated)
 
 
+def stage_gradation(output: Path, level: str, root: Path = ROOT) -> None:
+    """📶 Stage the site with every 🧰 page's manuscript (docs/intro.md ``pages``) cut to one ``level`` of its gradation
+    (tools/rich_markdown.py ``gradation``, from bare to everything). It is staged from a copy of the source by that copy's own
+    ``--stage``, so the tree stays as written; checkouts the tools are built from (.test-deps) are shared, not copied."""
+    if level not in _rich().GRADATION:
+        raise ValueError(f'📶 a level of {_rich().GRADATION}: {level!r}')
+    validate_output(output, root)
+    with tempfile.TemporaryDirectory(prefix='portfolio-gradation-') as temporary:
+        copy = Path(temporary) / 'source'
+        shutil.copytree(root, copy, ignore=shutil.ignore_patterns(
+            '.git', '.venv', '.test-deps', 'node_modules', 'test-results', 'reports', '_site', '__pycache__'))
+        if (root / '.test-deps').is_dir():
+            (copy / '.test-deps').symlink_to((root / '.test-deps').resolve(), target_is_directory=True)
+        for row in _front_module().manuscript(root)['pages']:
+            path = copy / row['source']
+            path.write_text(_rich().gradation((root / row['source']).read_text(encoding='utf-8'), level), encoding='utf-8')
+        subprocess.run([sys.executable, str(copy / 'scripts/project_pages.py'), '--stage', str(Path(output).resolve())],
+                       check=True, cwd=copy)
+
+
 README_TOOLS = ('<!-- 🧰 tools: --refresh-lock writes this table from the cards (front_page.py PORTAL) -->', '<!-- /🧰 tools -->')
 
 
@@ -2018,6 +2037,8 @@ def main(argv=None):
     parser.add_argument('--output', type=Path, help='write the generated assets under this directory')
     parser.add_argument('--copy-source', type=Path, metavar='DIR', help='copy the static files served verbatim by Pages')
     parser.add_argument('--stage', type=Path, help='write the whole site (source tree plus generated assets) under this directory')
+    parser.add_argument('--gradation', choices=_rich().GRADATION, metavar='LEVEL',
+                        help=f"📶 with --stage: every 🧰 page's manuscript cut to LEVEL ({' / '.join(_rich().GRADATION)})")
     parser.add_argument('--refresh-lock', action='store_true',
                         help="rewrite pswb-assets.lock.json from the installed generator, profile.json / projects.json from docs/intro.md, and the README's 🧰 table from the cards")
     parser.add_argument('--record-samples', type=Path, metavar='DIR',
@@ -2043,8 +2064,10 @@ def main(argv=None):
         print(json.dumps(refresh_lock(), indent=2))
     if args.output:
         build(args.output)
+    if args.gradation and not args.stage:
+        parser.error('--gradation goes with --stage DIR')
     if args.stage:
-        stage(args.stage)
+        stage_gradation(args.stage, args.gradation) if args.gradation else stage(args.stage)
     if not (args.refresh_lock or args.output or args.stage or args.copy_source or args.record_samples or args.record):
         parser.error('give --output DIR, --stage DIR, --refresh-lock, --record DIR and/or --record-samples DIR')
 

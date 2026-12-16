@@ -11,15 +11,16 @@ import pytest
 from test_front_page import ROOT, browser, expect, site  # shared staged site and Chromium
 
 
-CLIP = '#tools-chrome [data-menu="save"]'           # 💾 PySaiyanWeBoo's side save menu: the map's open links and copies are its 📋 rows, at its foot
-MAP = '#map '                                     # 📍 PySaiyanWeBoo's coordinates part (scripts/map_tool.py gives it Tokyo's points and the words)
+CLIP = '#tools-chrome [data-menu="save"]'           # 💾 PySaiyanWeBoo's side save menu: 🕘 what was copied, at its foot
+SHARE = '#tools-chrome [data-menu="share"]'         # 📤 the side's share: the map's point link, open links and share text are its rows
+MAP = '#map '                                     # 📍 PySaiyanWeBoo's coordinates part (scripts/map_tool.py gives it the manuscript's places and words)
 
 
-def clip(page, shown=True):
-    """💾 Opens (or shuts) the side save menu; its 📋 rows are made from the page as it is when it opens."""
-    if page.locator(CLIP).evaluate('m => m.open') != shown:
-        page.locator(CLIP + ' > summary').click()
-    return page.locator(CLIP)
+def clip(page, shown=True, menu=CLIP):
+    """💾 Opens (or shuts) a side menu (📤 with ``menu=SHARE``); its rows are made from the page as it is when it opens."""
+    if page.locator(menu).evaluate('m => m.open') != shown:
+        page.locator(menu + ' > summary').click()
+    return page.locator(menu)
 
 
 def formats(page):
@@ -67,7 +68,7 @@ def cast(page, text):
                   " if (pick.checkVisibility()) pick.querySelector('[data-emoji]').click(); }")
 
 
-def test_map_links_pins_share_and_tokyo_with_gif(site, browser):
+def test_map_links_pins_and_share_with_gif(site, browser):
     import pysaiyanweboo as ui
 
     frames, passed = [], False
@@ -86,38 +87,46 @@ def test_map_links_pins_share_and_tokyo_with_gif(site, browser):
         page.goto(site[1] + '/tools/#maps')
         expect(page).to_have_title('📍 地図URL・座標ピン留め')
         expect(page.get_by_role('heading', level=1)).to_have_text('📍 地図URL・座標ピン留め')
+        expect(page.locator(MAP + '[data-place] option')).to_have_count(9)       # 自分で入力 and the manuscript's 8 places, no Parallel Tokyo
+        order = page.evaluate("""() => ['data-place', 'data-lat', 'data-lon', 'data-name', 'data-pin', 'data-pins-list', 'data-url']
+            .map(a => document.querySelector('#map [' + a + ']').getBoundingClientRect().top)""")
+        assert order == sorted(order)                                            # 📌 the pins right under the point, the URL below them
         radio(page, 350).check()
-        page.locator(MAP + '[data-place]').select_option('tokyo-kanda')
-        expect(page.locator(MAP + '[data-name]')).to_have_value('神田')
+        page.locator(MAP + '[data-place]').select_option('nagoya-station')
+        expect(page.locator(MAP + '[data-name]')).to_have_value('名古屋駅')
         expect(radio(page, 350)).to_be_checked()                                # a place keeps the radius
-        point = '35.691800,139.770900'
+        point = '35.170915,136.881537'
         google = page.locator(MAP + '[data-open="google"]').get_attribute('href')
         apple = page.locator(MAP + '[data-open="apple"]').get_attribute('href')
         assert parse_qs(urlsplit(google).query) == {'api': ['1'], 'query': [point]}
         assert parse_qs(urlsplit(apple).query)['ll'] == [point]
-        expect(page.locator(MAP + '[data-open="google"]')).to_be_hidden()          # 📋 the map's links and copies are rows of the side
-        side = clip(page)
+        expect(page.locator(MAP + '[data-open="google"]')).to_be_hidden()          # 📤 the map's links and copies are rows of the side's share
+        side = clip(page, menu=SHARE)
         expect(side.get_by_role('button', name='🔗 Google Mapsを開く', exact=True)).to_be_visible()
         expect(side.get_by_role('button', name='📋 Apple Mapsを開く', exact=True)).to_be_visible()
-        shot('Kanda: point links in the side 📋 and a 350 m region')
+        expect(side.locator('[data-share-quote]')).to_be_visible()                # … above the page's own quote
+        shot('Nagoya Station: point links in the side 📤 and a 350 m region')
+        clip(page, False, SHARE)
+        expect(clip(page).locator('[data-chrome-copy-row]')).to_have_count(0)    # 💾 holds no map rows now
         clip(page, False)
         page.locator(MAP + '[data-pin]').click()
-        expect(page.locator(MAP + '[data-pins-list]')).to_contain_text('神田')
+        expect(page.locator(MAP + '[data-pins-list]')).to_contain_text('名古屋駅')
         page.locator(MAP + '[data-pin]').click()  # same coordinate updates rather than duplicating
         assert page.locator(MAP + '[data-pins-list] li').count() == 1
-        side = clip(page)
+        side = clip(page, menu=SHARE)
         side.get_by_role('button', name='📋 地点リンク', exact=True).click()   # the row presses the map's own copy
         expect(page.locator(MAP + '[data-note]')).to_have_text('コピーしました。')
         shared = page.evaluate('navigator.clipboard.readText()')
-        expect(side.locator('[data-clip-held] a')).to_have_count(1)            # 🕘 what was copied stays below the rows
-        expect(side.locator('[data-clip-held] a')).to_have_attribute('title', shared)
+        clip(page, False, SHARE)
+        expect(clip(page).locator('[data-clip-held] a')).to_have_count(1)       # 🕘 💾 keeps what was copied
+        expect(clip(page).locator('[data-clip-held] a')).to_have_attribute('title', shared)
         clip(page, False)
-        assert parse_qs(urlsplit(shared).query)['lat'] == ['35.691800']
+        assert parse_qs(urlsplit(shared).query)['lat'] == ['35.170915']
         assert parse_qs(urlsplit(shared).query)['radius_m'] == ['350']
         page.reload()
-        expect(page.locator(MAP + '[data-pins-list]')).to_contain_text('神田')
+        expect(page.locator(MAP + '[data-pins-list]')).to_contain_text('名古屋駅')
         page.locator(MAP + '[data-pins-list] button').first.click()
-        expect(page.locator(MAP + '[data-name]')).to_have_value('神田')
+        expect(page.locator(MAP + '[data-name]')).to_have_value('名古屋駅')
         expect(radio(page, 350)).to_be_checked()
         expect(page.locator(MAP + '[data-pins-list]')).to_contain_text('半径: 350 m')
         page.locator(MAP + '[data-pins-list]').scroll_into_view_if_needed()
@@ -128,33 +137,16 @@ def test_map_links_pins_share_and_tokyo_with_gif(site, browser):
         try:
             recipient = other.new_page()
             recipient.goto(shared)
-            expect(recipient.locator(MAP + '[data-lat]')).to_have_value('35.691800')
-            expect(recipient.locator(MAP + '[data-name]')).to_have_value('神田')
+            expect(recipient.locator(MAP + '[data-lat]')).to_have_value('35.170915')
+            expect(recipient.locator(MAP + '[data-name]')).to_have_value('名古屋駅')
             expect(radio(recipient, 350)).to_be_checked()
             assert json.loads(formats(recipient)['範囲データ（JSON）'])['radius_m'] == 350
             expect(recipient.locator(MAP + '[data-pins-list]')).to_have_text('ピンはまだありません。')
         finally:
             other.close()
 
-        place = page.locator(MAP + '[data-open="place"]')
-        assert place.get_attribute('target') is None                            # 🌍 the world is a panel of the same screen: no new tab
-        clip(page).get_by_role('button', name='🔗 パラレル東京の対応地点へ', exact=True).click()
-        expect(page.locator('#worlds .map-point-link')).to_have_count(21)
-        assert urlsplit(page.url).path == '/tools/'
-        assert set(page.locator('#cities-map .ui-floor').evaluate_all('(floors) => floors.map(f => f.dataset.floor)')) >= {'tokyo', 'london', 'paris'}
-        # PSWB asks for the walking avatar on entry; choose it through the normal UI.
-        expect(page.locator('#cities-map .ui-world-pick')).to_be_visible()
-        page.locator('#cities-map .ui-world-pick-grid [data-emoji]').first.click()
-        expect(page.locator('#tokyo-range')).to_contain_text('半径 350 m')
-        sheet = page.locator('#cities-spot-tokyo-kanda')
-        expect(sheet).to_be_visible()
-        shot('Parallel Tokyo: Kanda sheet')
-        sheet.get_by_role('link', name='この地点の地図URL・座標ピン留め').click()
-        expect(page.locator(MAP + '[data-lat]')).to_have_value('35.691800')
-        expect(page.locator(MAP + '[data-place]')).to_have_value('tokyo-kanda')
-        expect(radio(page, 350)).to_be_checked()
+        expect(page.locator(MAP + '[data-open="place"]')).to_be_hidden()        # 🗼 no place of the list opens another page
         page.locator(MAP + '[data-pin]').scroll_into_view_if_needed()
-        shot('Tokyo sheet returns to the same real coordinates')
         # Native share is verified at its browser API boundary; no external recipient is contacted.
         page.evaluate('Object.defineProperty(navigator,"share",{configurable:true,value:async data=>{window.shared=data}})')
         page.locator(MAP + '[data-share]').click()
@@ -163,7 +155,7 @@ def test_map_links_pins_share_and_tokyo_with_gif(site, browser):
         assert google in payload['text'] and apple in payload['text']
         assert '半径: 350 m' in payload['text']
         assert payload['url'] == shared
-        page.get_by_role('button', name='解除: 神田').click()
+        page.get_by_role('button', name='解除: 名古屋駅').click()
         page.reload()
         expect(page.locator(MAP + '[data-pins-list]')).to_have_text('ピンはまだありません。')
         assert errors == []
@@ -224,10 +216,10 @@ def test_maps_url_storage_and_clipboard_fallbacks(site, browser):
                 return true;
             };
         }""")
-        clip(page).get_by_role('button', name='📋 Apple Mapsを開く', exact=True).click()   # the link's address, by the fallback copy
-        expect(page.locator(CLIP + ' [data-clip-said]')).to_have_text('📋 ✅')
+        clip(page, menu=SHARE).get_by_role('button', name='📋 Apple Mapsを開く', exact=True).click()   # the link's address, by the fallback copy
+        expect(page.locator(SHARE + ' [data-share-said]')).to_have_text('📋 ✅')
         assert page.evaluate('window.fallbackCopy') == page.locator(MAP + '[data-open="apple"]').get_attribute('href')
-        clip(page, False)
+        clip(page, False, SHARE)
         page.evaluate("() => { document.execCommand = () => false; }")
         page.locator(MAP + '[data-share]').click()
         expect(page.locator(MAP + '[data-note]')).to_contain_text('選択したテキスト')
@@ -235,9 +227,9 @@ def test_maps_url_storage_and_clipboard_fallbacks(site, browser):
         expect(text).to_be_focused()
         assert text.evaluate('(field) => field.selectionEnd - field.selectionStart') == len(text.input_value())
         assert '0.000000%2C0.000000' in text.input_value()
-        page.locator(MAP + '[data-url]').fill('https://maps.apple.com/?ll=35.6918%2C139.7709&q=Kanda')
+        page.locator(MAP + '[data-url]').fill('https://maps.apple.com/?ll=35.170915%2C136.881537&q=Nagoya')
         page.locator(MAP + '[data-use-url]').click()
-        expect(page.locator(MAP + '[data-place]')).to_have_value('tokyo-kanda')
+        expect(page.locator(MAP + '[data-place]')).to_have_value('nagoya-station')
         page.locator(MAP + '[data-url]').fill('https://maps.app.goo.gl/example')
         page.locator(MAP + '[data-use-url]').click()
         expect(page.locator(MAP + '[data-status]')).to_contain_text('読み取れません')
@@ -274,7 +266,7 @@ def test_range_handles_date_line_and_pole(site, browser, lat, lon, radius, wraps
     page = browser.new_page()
     try:
         page.goto(site[1] + f'/tools/?lat={lat}&lon={lon}&radius_m={radius}#maps')
-        expect(page.locator(MAP + '[data-nearby-count]')).to_contain_text('0件')
+        expect(page.locator(MAP + '[data-nearby]')).to_be_hidden()                 # no place inside: no list
         shown = formats(page)
         area = json.loads(shown['範囲データ（JSON）'])
         assert area['radius_m'] == radius
@@ -286,27 +278,15 @@ def test_range_handles_date_line_and_pole(site, browser, lat, lon, radius, wraps
         page.close()
 
 
-def test_nearby_city_handoff_preserves_radius_and_original_area(site, browser):
+def test_nearby_lists_the_representative_places_inside_the_radius(site, browser):
     page = browser.new_page()
     try:
-        page.goto(site[1] + '/tools/?lat=35.68135&lon=139.7665&name=中心&radius_m=350#maps')
-        expect(page.locator(MAP + '[data-open="place"]')).to_be_hidden()  # arbitrary centre, rather than an exact city coordinate
+        page.goto(site[1] + '/tools/?lat=35.17&lon=136.88&name=中心&radius_m=1000#maps')
+        expect(page.locator(MAP + '[data-place]')).to_have_value('')               # an arbitrary centre, not a place of the list
         near = page.locator(MAP + '[data-nearby-list]')
-        expect(near).to_contain_text('丸の内北口')
-        expect(near).to_contain_text('八重洲中央口')
-        expect(near).not_to_contain_text('大手町')
-        near.get_by_role('link', name='丸の内中央口', exact=False).click()
-        page.locator('#cities-map .ui-world-pick-grid [data-emoji]').first.click()
-        expect(page.locator('#cities-spot-tokyo-marunouchi-c')).to_be_visible()
-        page.locator('#area-return').click()
-        expect(page.locator(MAP + '[data-lat]')).to_have_value('35.681350')
-        expect(page.locator(MAP + '[data-name]')).to_have_value('中心')
-        expect(radio(page, 350)).to_be_checked()
-        near.get_by_role('link', name='丸の内中央口', exact=False).click()
-        expect(page.locator('#cities-map .ui-world-pick-grid')).to_be_hidden()   # 🧰 one screen: the world kept its walker (no reload)
-        page.locator('#cities-spot-tokyo-marunouchi-c .map-point-link').click()
-        expect(page.locator(MAP + '[data-lat]')).to_have_value('35.681340')
-        expect(radio(page, 350)).to_be_checked()
+        expect(near).to_contain_text('名古屋駅')
+        expect(near).not_to_contain_text('バンテリンドーム')
+        expect(near.locator('a')).to_have_count(0)                                 # 🗼 a place opens no other page
         radio(page, 0).check()
         assert '範囲データ（JSON）' not in formats(page)
         expect(page.locator(MAP + '[data-nearby]')).to_be_hidden()
@@ -314,17 +294,19 @@ def test_nearby_city_handoff_preserves_radius_and_original_area(site, browser):
         page.close()
 
 
-def test_city_bookmark_restores_spot_and_area(site, browser):
+def test_a_tokyo_sheet_opens_the_map_at_its_coordinates(site, browser):
     page = browser.new_page()
     try:
-        suffix = '?lat=35.68135&lon=139.7665&name=Centre&radius_m=0#cities-spot-tokyo-kanda'
         assert page.request.get(site[1] + '/tools/maps/tokyo.html').status == 404
-        page.goto(site[1] + '/tools/' + suffix)
+        page.goto(site[1] + '/tools/#cities-spot-tokyo-kanda')
         page.locator('#cities-map .ui-world-pick-grid [data-emoji]').first.click()
-        expect(page.locator('#cities-spot-tokyo-kanda')).to_be_visible()
-        page.locator('#area-return').click()
-        expect(page.locator(MAP + '[data-name]')).to_have_value('Centre')
-        expect(radio(page, 0)).to_be_checked()
+        sheet = page.locator('#cities-spot-tokyo-kanda')
+        expect(sheet).to_be_visible()
+        expect(page.locator('#worlds .map-point-link')).to_have_count(21)
+        sheet.get_by_role('link', name='この地点の地図URL・座標ピン留め').click()
+        expect(page.locator(MAP + '[data-lat]')).to_have_value('35.691800')
+        expect(page.locator(MAP + '[data-name]')).to_have_value('神田')
+        expect(page.locator(MAP + '[data-place]')).to_have_value('')               # 神田 is not one of the map's own places
     finally:
         page.close()
 

@@ -103,7 +103,7 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
     fragments = config.pop('preset_fragments')
     assert set(fragments) == set(presets) - {'docs/handbook.md'}
     assert config == {'pyodide': CHAT.RUNTIME['pyodide'], 'sources': 'rich-markdown/python.json',
-                      'saves': list(rich.SAVES), 'languages': languages,
+                      'saves': list(rich.SAVES), 'languages': languages, 'manuscript_mib': 16,
                       'presets': presets, 'source': 'docs/handbook.md'}
     assert 'id="rich-markdown-workspace"' in panel and 'id="rich-markdown-conversion"' in panel
     declared = re.findall(r'id="rich-markdown-(file(?:-[a-z0-9]+)?)"[^>]*accept="([^"]+)"', panel)
@@ -114,17 +114,23 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
                  'shiki.LICENSE.txt', 'temml.LICENSE.txt', 'shiki.build.json', 'temml.build.json'):
         assert (SITE / 'tools/rich-markdown' / name).is_file() == summoned, name
     room = json.loads((SITE / 'tools/rich-markdown/python.json').read_text(encoding='utf-8'))      # 🐍 the room: this tool's module and its owners' files
-    assert sorted(room) == ['ascii_artist.py', 'draglib/__init__.py', 'draglib/gif.py', 'dragowing.py',
+    assert sorted(room) == ['LICENSE', 'ascii_artist.py', 'draglib/__init__.py', 'draglib/gif.py', 'dragowing.py',
                             'fluidlib/fixedq.py', 'fluidlib/fluids.py', 'fluidlib/moniac_engine.py',
                             'ironlib/page_ooxml.py', 'ironlib/pptx_mapping.py', 'ironlib/slide_shell.json',
                             'ironlib/xlsx_ooxml.py', 'ironlib/xlsx_spec.py', 'ironlib/xml_structure.py', 'makimono_pyodide.py', 'markdown.py',
                             'pswlib/html.py', 'pswlib/mathml.py', 'pswlib/render_market.py', 'rich_markdown.py', 'rich_markdown_drawn.json',
                             'toon_format/LICENSE', 'toon_format/__init__.py', 'toon_format/_api.py',
                             'toon_format/_decoder.py', 'toon_format/_encoder.py', 'toon_format/_errors.py',
-                            'toon_format/_text.py', 'vendor/tools/stdlib_min/plotly_min.py']
+                            'toon_format/_text.py', 'vendor/cli_args/LICENSE', 'vendor/cli_args/cli_args.py',
+                            'vendor/sakanalytics/LICENSE', 'vendor/sakanalytics/metrics.py', 'vendor/tools/stdlib_min/plotly_min.py']
     assert room['rich_markdown.py'] == (ROOT / 'tools/rich_markdown.py').read_text(encoding='utf-8')
-    assert room['dragowing.py'].encode('utf-8') == (ROOT / 'vendor/dragowing/dragowing.py').read_bytes()
-    assert room['vendor/tools/stdlib_min/plotly_min.py'].encode('utf-8') == (ROOT / 'vendor/dragowing/vendor/tools/stdlib_min/plotly_min.py').read_bytes()
+    # Every drawing provider must be exactly its locked checkout bytes, in
+    # the same relative layout in the Python room.
+    drawing_root = ROOT / 'vendor/dragowing'
+    for entry in json.loads((ROOT / 'vendor.lock.json').read_text())['files']:
+        path = ROOT / entry['destination']
+        if path.is_relative_to(drawing_root):
+            assert room[path.relative_to(drawing_root).as_posix()].encode('utf-8') == path.read_bytes()
     from importlib.resources import files
     for name in ('html.py', 'mathml.py', 'render_market.py'):
         assert room[f'pswlib/{name}'].encode('utf-8') == (files('pswlib') / name).read_bytes()
@@ -132,7 +138,7 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
     drawn = json.loads(room['rich_markdown_drawn.json'])                         # 🎨 every shipped preset (no page blocks: values are tables)
     assert {key.partition('\n')[0] for key in drawn} == {
         'ascii-figure', 'dragowing-figure', 'mathml', 'toon',
-        *(('latex', 'python') if summoned else ())}
+        *(('latex', 'markdown', 'python') if summoned else ())}
     for name in ('LICENSE', '__init__.py', '_api.py', '_decoder.py', '_encoder.py', '_errors.py', '_text.py'):
         assert room[f'toon_format/{name}'] == (ROOT / 'vendor/toon_format' / name).read_text(encoding='utf-8')
     toon_drawn = {key.split('\n', 1)[1]: value for key, value in drawn.items() if key.startswith('toon\n')}
@@ -454,7 +460,7 @@ def test_rich_markdown_toon_uses_pinned_codec_and_live_providers(monkeypatch):
     source = rich.preset_documents()['docs/handbook.md']
     bodies = [body for body in re.findall(r'^\x60\x60\x60toon\n(.*?)^\x60\x60\x60$', source, re.M | re.S)
               if not body.startswith(('app:', 'hints['))]                    # 🧰 how a tool page names its app and 💡 hints is shown, not drawn
-    assert len(bodies) == 26
+    assert len(bodies) == 27
     render = rich._fence_renderers(md, ascii_artist=aa, dragowing=dw)['toon']
     assert 'pswb-blocks' not in rich._fence_renderers(md, ascii_artist=aa, dragowing=dw)
     for body in bodies:
@@ -464,6 +470,7 @@ def test_rich_markdown_toon_uses_pinned_codec_and_live_providers(monkeypatch):
         rendered = render(body)
         name = next(iter(document))
         marker = ('<mfrac>' if name == 'math' else 'class="ui-montage"' if name == 'montage'
+                  else 'class="rich-studio-image"' if name == 'scene'
                   else 'dragowing-figure' if name in ('graph', 'multi-series')
                   else {'terminal': 'class="aa-term"', 'tree': 'class="aa-tree aa-tree-branches"'}.get(name)  # 🖥️🌳 newer kinds
                   or 'ascii-artist-' + ('card-diagram' if name == 'diagram' else name))
@@ -478,7 +485,11 @@ def test_rich_markdown_toon_uses_pinned_codec_and_live_providers(monkeypatch):
             assert rendered.count('class="dw-dot dw-packet"') == sum('steps' in item.get('graph', {}) for item in items)
         assert render(codec.dumps(document)) == rendered
         edited = md.code_block(codec.dumps(document).replace('TOON', '編集'), 'toon')
-        assert rich.render_fragment(edited, build_time={}, with_toc=True, blocks=False) == rich.preview(edited)
+        if name == 'scene':  # the live model runs in the browser, the static drawing is already an image
+            assert 'data-rich-studio=' in rich.preview(edited)
+            assert marker in rich.render_fragment(edited, build_time={}, with_toc=True, blocks=False)
+        else:
+            assert rich.render_fragment(edited, build_time={}, with_toc=True, blocks=False) == rich.preview(edited)
         # A Shiki language of the same name must not steal a rich fence.
         assert rich.preview(edited, languages=("toon",)) == rich.preview(edited)
     for body in ('math:\n  frac[3]: x,2', 'arbitrary: x', 'math:\n  unknown: x',
@@ -490,8 +501,9 @@ def test_rich_markdown_toon_uses_pinned_codec_and_live_providers(monkeypatch):
         assert 'language-toon' in rich.preview(md.code_block(body, 'toon'))
 
 
-def test_rich_markdown_studio_preserves_the_manuscript_and_isolates_refused_toon(monkeypatch):
+def test_rich_markdown_studio_preserves_the_manuscript_and_isolates_refused_toon(monkeypatch, tmp_path):
     import base64
+    import pysaiyanweboo as ui
     rich = _front()._rich_markdown()
     monkeypatch.syspath_prepend(str(ROOT / "vendor/dragowing"))
     monkeypatch.setattr(rich, "_drawn", lambda: {})
@@ -502,12 +514,35 @@ def test_rich_markdown_studio_preserves_the_manuscript_and_isolates_refused_toon
         drawings = [json.loads(html.unescape(data)) for data in re.findall(r'data-rich-studio="([^"]+)"', shown)]
         assert [[scene["layers"][0]["text"] for scene in group] for group in drawings] == [["観測記録"], ["変更前", "変更後"]]
         assert shown.count('class="markdown-page"') == (2 if paged else 0)
-    for output in (rich.render_fragment(source, build_time={}), rich.render_terminal(source, color=False)):
-        assert "data-rich-studio" not in output and "観測記録" in output and "変更後" in output
+    from xml.etree import ElementTree
+    output = rich.render_fragment(source, build_time={})
+    assert "data-rich-studio" not in output and "<pre" not in output and "<script" not in output
+    manuscript = tmp_path / "studio.md"
+    manuscript.write_text(source, encoding="utf-8")
+    assert _front().markdown_fragment(tmp_path, manuscript.name) == output
+    manuscript.write_text("# 工房\n\n" + source + "\n\n```toon\napp: slide-studio\n```\n", encoding="utf-8")
+    workshop = rich.around_app(ui, ui.render_document(title="工房", trusted_html="<main></main>"),
+                               str(manuscript), "slide-studio")
+    assert output.strip() in workshop and ".rich-studio-image" in workshop
+    images = re.findall(r'<img decoding="async" class="rich-studio-image" alt="([^"]+)" src="data:image/svg\+xml;base64,([^"]+)">', output)
+    assert [label for label, _ in images] == ["1 / 1 · 観測記録", "1 / 2 · 変更前", "2 / 2 · 変更後"]
+    for label, encoded in images:
+        svg = ElementTree.fromstring(base64.b64decode(encoded, validate=True))
+        assert svg.get("viewBox") == "0 0 320 180" and label.split(" · ")[1] in "".join(svg.itertext())
+    refused = source.replace("観測記録", "<script>bad</script>").replace("width: 320", "width: 1", 1)
+    local = rich.render_fragment(refused, build_time={})
+    assert local.count("rich-fence-error") == 1 and local.count("rich-studio-image") == 2
+    assert "<script>" not in local and "&lt;script&gt;" in local
+    terminal = rich.render_terminal(source, color=False)
+    assert "data-rich-studio" not in terminal and "1 / 1 · 観測記録" in terminal and "2 / 2 · 変更後" in terminal
     for bad in ('slides: "<script>bad</script>"', 'scene: true', 'slides[2]:\n  - width: 1',
                 'scene:\n  width: 320\n    height: 180',
-                'unknown: "<script>bad</script>"', 'scene:\n  title: ' + '大' * 22000):
+                'unknown: "<script>bad</script>"', 'math:\n  title: ' + '大' * 22000):
         edited = source + "\n\n```toon\n" + bad + "\n```\n\n```toon\nmath:\n  frac[2]: x,2\n```\n"
+        if bad.startswith(("scene:", "slides")):
+            published = rich.render_fragment(edited, build_time={})
+            assert published.count("rich-fence-error") == 1 and published.count("rich-studio-image") == 3
+            assert html.escape(bad, quote=False) in published and "<mfrac>" in published
         shown = rich.preview(edited, paged=True)
         assert shown.count("rich-fence-error") == 1 and "<script>" not in shown
         if "height" in bad:
@@ -516,6 +551,44 @@ def test_rich_markdown_studio_preserves_the_manuscript_and_isolates_refused_toon
             assert "65,536" in shown
         assert shown.count("data-rich-studio") == 2 and "<mfrac>" in shown
         assert base64.b64decode(rich.saved("markdown", edited, "")["base64"]).decode() == edited
+
+
+def test_large_studio_blocks_round_trip_with_a_table(monkeypatch):
+    import base64
+    rich = _front()._rich_markdown()
+    monkeypatch.syspath_prepend(str(ROOT / "vendor/dragowing"))
+    monkeypatch.setattr(rich, "_drawn", lambda: {})
+    # The browser regression checks PNG bytes. Here verify lossless source transport.
+    asset = "data:image/png;base64," + "AQID" * 70000
+    scene = {"width": 320, "height": 180, "layers": [
+        {"id": "photo", "kind": "image", "x": 0, "y": 0, "w": 320, "h": 180, "src": asset}]}
+    draft = "# 測定🖼️\n\n" + rich.opened_text("data.csv", "場所,値\n名古屋,0\n")
+    for block in ({"scene": scene}, {"slides": [scene]}):
+        draft += "\n\n```toon\n" + rich._toon_codec().dumps(block) + "\n```\n"
+    for kind, reopen in (("markdown", rich.opened_text), ("base64", rich.opened_base64)):
+        saved = rich.saved(kind, draft, "")
+        restored = reopen(saved["name"], base64.b64decode(saved["base64"], validate=True).decode())
+        assert restored == draft
+        draft = restored.replace("名古屋", "東京")
+    shown = rich.preview(draft, paged=True)
+    assert "東京" in shown and "<table" in shown and "rich-fence-error" not in shown
+    renders = [json.loads(html.unescape(data)) for data in re.findall(r'data-rich-studio="([^"]+)"', shown)]
+    layer = dict(scene["layers"][0], cell=1, levels=256, rotation=0, opacity=1)
+    assert renders == [[dict(scene, background="#FFFFFF", layers=[layer])]] * 2
+    import pysaiyanweboo as ui
+    assert rich.render_fragment(draft, build_time={}).count("rich-fence-error") == 2  # not a PNG
+    png = ui.studio_png_encode(1, 1, bytes([0, 64, 128, 255]))
+    ready = draft.replace(asset, "data:image/png;base64," + base64.b64encode(png).decode())
+    assert rich.render_fragment(ready, build_time={}).count("rich-studio-image") == 2
+    # Scale down the document budget, keeping the real UTF-8, wrapping and padding rules.
+    monkeypatch.setattr(rich, "MANUSCRIPT_MIB", 1)
+    raw = draft.encode().ljust(2 ** 20)
+    encoded = rich._wrapped(base64.b64encode(raw).decode()).replace("\n", "\r\n")
+    assert rich.opened_base64("test.md.b64", encoded).encode() == raw
+    with pytest.raises(ValueError, match="1 MiB"):
+        rich.opened_base64("test.md.b64", base64.b64encode(raw + b"x").decode())
+    with pytest.raises(ValueError, match="Base64"):
+        rich.opened_base64("test.md.b64", encoded + "!")
 
 
 def test_rich_markdown_catalogue_rejects_an_invalid_document_reference(monkeypatch, tmp_path):
@@ -547,6 +620,13 @@ def test_rich_markdown_presets_match_the_build_in_the_isolated_room(tmp_path):
         assert 'class="language-toon"' not in shown, path
         expected.append((path, source, shown))
     assert config['preset_fragments'] == {path: shown for path, _, shown in expected if path != rich.SOURCE}
+    # A newly typed matrix must use SakAnalytics in both projections,
+    # not a cached preset or a copied validation implementation.
+    matrix = {'matrix': {'x': ['A', 'B'], 'y': ['甲', '乙'], 'z': [[1, None], [-2, 0]]}}
+    typed = '\x60\x60\x60toon\n' + rich._toon_codec().dumps(matrix) + '\n\x60\x60\x60'
+    expected.append(('live matrix', typed, rich.render_fragment(typed, with_toc=True)))
+    plain = rich.render_terminal(typed, color=False)
+    assert all(value in plain for value in ('甲 │ A  │ 1', '甲 │ B  │ 欠測', '乙 │ A  │ -2', '乙 │ B  │ 0'))
     import pysaiyanweboo as ui
     assert ui.parameter_controls_css() not in shell                       # 🗑 no note draws sliders, so their CSS is not shipped
     room = json.loads((SITE / rich.ROOM).read_text(encoding='utf-8'))
@@ -575,6 +655,18 @@ shown = preview('\x60\x60\x60toon\nmath:\n  frac[2]: room_probe,73\n\x60\x60\x60
 assert '<mfrac><mi>room_probe</mi><mn>73</mn></mfrac>' in shown
 import toon_format
 assert Path(toon_format.__file__).resolve() == bundle / 'toon_format/__init__.py'
+matrix = {'matrix': {'x': ['A', 'B'], 'y': ['甲', '乙'], 'z': [[1, None], [-2, 0]]}}
+def fence(value):
+    return '\x60\x60\x60toon\n' + toon_format.dumps(value) + '\n\x60\x60\x60'
+valid = fence(matrix)
+matrix['matrix']['z'][0][1] = 'not a number'
+invalid = fence(matrix)
+source = valid + '\n\n---\n\n' + invalid + '\n\n## 次の節'
+shown = json.loads(invoke_json('rich_markdown', 'preview', json.dumps({'args': [source], 'kwargs': {'paged': True}})))
+assert shown.count('class="markdown-page"') == 2 and shown.count('class="dragowing-figure"') == 1
+assert shown.count('rich-fence-error') == 1 and 'not a number' in shown and '次の節' in shown
+assert Path(sys.modules['dragowing_saka_metrics'].__file__).resolve() == bundle / 'vendor/sakanalytics/metrics.py'
+assert Path(sys.modules['dragowing_cli_args'].__file__).resolve() == bundle / 'vendor/cli_args/cli_args.py'
 for language, body in (
     ('unknown-room', '<script>parent.injected=1</script>'),
     ('pswb-blocks', '['),
@@ -742,7 +834,9 @@ def test_every_tool_page_is_its_manuscript_and_the_handbook_lists_each_one():
     maps = (SITE / 'tools/index.html').read_text(encoding='utf-8')
     words = rich.app_data((ROOT / 'docs/tool-maps.md').read_text(encoding='utf-8'), 'maps')
     assert {row['name'] for row in words['words']} >= {'title', 'pins', 'share_text'} and f"words[{len(words['words'])}]" not in maps
-    assert all(f'>{row["text"]}<' in maps or row['name'] in ('range', 'unread') for row in words['tokyo'])
+    assert all(f'>{row["text"]}<' in maps for row in words['tokyo'])
+    assert [f'<option value="{row["id"]}">{row["label"]}</option>' in maps for row in words['places']] == [True] * len(words['places'])   # 📍 its own places
+    assert 'パラレル東京の地点' not in maps and "getElementById('tokyo-range')" not in maps          # 🗼 no Parallel Tokyo in the map: a sheet only links to it
     assert rich.app_data('# t\n\n```toon\napp: x\n```\n', 'x') == {} and rich.app_named('```toon\napp: x\nk: 1\n```\n') == ['x']
     for bad in ('```toon\napp: x\n```\n' * 2, '````md\n```toon\napp: x\n```\n````\n'):
         with pytest.raises(ValueError, match='app: x'):
@@ -978,7 +1072,7 @@ def test_a_tools_card_shows_its_moving_sample_and_the_picture_opens_the_tool(tmp
         entry = [(f"{tool['title']} →", f"./tools/#{tool['id']}") for tool in held]      # a held tool, by its own title (🚪 names it so)
         assert card['links'][:len(own or entry)] == (own or entry) and (own or entry), card['id']
     tools = front.portal_tools()                                                # 🧰 every tool once, whoever shows it; no card is a tool twice
-    assert len({tool["id"] for tool in tools}) == len(tools) == 11 and len(front.PORTAL) == 10
+    assert len({tool["id"] for tool in tools}) == len(tools) == 12 and len(front.PORTAL) == 11
     assert "documents" not in {tool["id"] for tool in tools} and not any("with" in tool for card in holders for tool in card["with"])
     assert set(holders[0]["words"]) >= {"文書生成工房", "Better than Word", "書き方の手引き"} and "テスト結果" in next(card for card in front.PORTAL if card["id"] == "chat")["words"]
     assert holders[0]["from"] == ("markdown", "ascii_artist", "DRAgoWing", "Ironmate", "PySaiyanWeBoo", "myon-bioinformatics")
@@ -3948,8 +4042,7 @@ def test_portfolio_worlds_share_one_engine_and_standalone_stays_self_contained()
     screen = (SITE / PAGES.SHELL_PAGE).read_text(encoding='utf-8')
     assert screen.index('css/bundle.css') < screen.index(css_link)
     assert world.world_base_css() not in page and world.WORLD_JS not in page
-    assert page.index(js_link) < page.index('export function bindRpgWorlds') < page.index('js/coordinates.js')
-    assert page.index('js/coordinates.js') < page.index("getElementById('tokyo-range')")
+    assert page.index(js_link) < page.index('export function bindRpgWorlds') and 'tokyo-range' not in page and 'area-return' not in page
     assert page.count('class="ui-button map-point-link"') == 21
     assert page.count('id="world-switcher"') == 1 and 'id="world-favorites"' not in page and "'ui-chrome-fav'" in page   # ⭐ the header's
     for route in ('world', 'school', 'tokyo', 'london', 'paris', 'osaka', 'nagoya'):
@@ -4539,7 +4632,7 @@ def test_a_manuscript_says_its_own_help_for_the_side():
     rest, (manual, hint) = rich.help_parts(ui, text, 'better-than-word')
     assert '## ❓' not in rest and '## 💡' not in rest and 'app: better-than-word' in rest and '| 操作 |' not in rest
     assert 'data-chrome-help="manual"' in manual['html'] and 'id="better-than-word-manual"' in manual['html'] and '<table' in manual['html']
-    assert 'data-chrome-help="hint"' in hint['html'] and 'data-ui-coach-target="#rich-markdown-source"' in hint['html']
+    assert 'data-chrome-help="hint"' in hint['html'] and 'data-ui-coach-target="#rich-markdown-workspace"' in hint['html']
     page = rich.around_app(ui, ui.render_document(title='x', trusted_html='<main></main>'), 'docs/tool-better-than-word.md', 'better-than-word')
     assert page.count('data-chrome-help=') == 2 and '| 操作 |' not in page
     assert rich.help_parts(ui, '# t\n\n本文\n', 'x') == ('# t\n\n本文\n', [])
@@ -4548,7 +4641,7 @@ def test_a_manuscript_says_its_own_help_for_the_side():
             rich.help_parts(ui, bad, 'x')
     # every 🧰 page (docs/intro.md ``pages``) says both, so the side shows ❓ and 💡 on each; 📝 the editor reads the hints as a table
     sources = re.findall(r'^  ([a-z-]+),(docs/[a-z-]+\.md),', (ROOT / 'docs/intro.md').read_text(encoding='utf-8'), re.M)
-    assert len(sources) == 11
+    assert len(sources) == 12
     for tool, source in sources:
         rest, parts = rich.help_parts(ui, (ROOT / source).read_text(encoding='utf-8'), Path(source).stem)
         assert [part['html'].count('data-chrome-help="manual"') + 2 * part['html'].count('data-chrome-help="hint"') for part in parts] == [1, 2], source
