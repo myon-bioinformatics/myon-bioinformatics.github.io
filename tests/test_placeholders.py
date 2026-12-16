@@ -43,7 +43,7 @@ def test_native_html_hints_on_fields_and_images():
 
 def test_semantic_elements_replace_generic_ones():
     front = (ROOT / "scripts" / "front_page.py").read_text(encoding="utf-8")
-    assert '<search class="project-search-wrap">' in front and "<time class=\"tl-year\"" in front
+    assert "<time class=\"tl-year\"" in front and "<search" not in front        # 🎮 the shelves replaced the project search
     assert "<abbr " in (ROOT / "scripts" / "publish_composition.py").read_text(encoding="utf-8")
 
 
@@ -58,14 +58,7 @@ def test_skill_bar_geometry_is_on_the_8px_grid():
 
 
 def test_measured_layout_boxes_are_on_the_8px_grid():
-    """Portal grid, project controls, and world chrome buttons/rails align to multiples of 8px."""
-    front = (ROOT / "scripts" / "front_page.py").read_text(encoding="utf-8")
-    for pattern in (
-        r"\.projects-controls\s*\{[^}]*\bgap:\s*8px;",
-        r"#projects \.ui-button,\s*#projects \.ui-input\s*\{\s*min-height:\s*48px;\s*\}",
-        r"\.portal-grid\s*\{[^}]*minmax\(224px,\s*1fr\)[^}]*\bgap:\s*16px;",
-    ):
-        assert re.search(pattern, front, re.S), pattern
+    """World chrome buttons/rails align to multiples of 8px (the front page's 🎮 shelves are PySaiyanWeBoo's, measured there)."""
     world = (ROOT / "scripts" / "world.py").read_text(encoding="utf-8")
     for pattern in (
         r"\.ui-world-side\{[^}]*gap:8px;padding:8px",
@@ -94,7 +87,6 @@ def test_controls_use_datalists_abbr_and_modern_css():
     assert "field-sizing:content" in listen and "accent-color:var(--ui-accent)" in listen
     front = (ROOT / "scripts" / "front_page.py").read_text(encoding="utf-8")
     assert "accent-color:var(--accent)" in front and "scrollbar-gutter:stable" in front and "text-wrap:balance" in front
-    assert "overscroll-behavior: contain" in front
     assert "overscroll-behavior:contain" in (ROOT / "scripts" / "world.py").read_text(encoding="utf-8")
     assert '<abbr title="HyperText Markup Language">HTML</abbr>' in rich
     assert "field-sizing:content" in rich and "accent-color:var(--ui-accent)" in rich and "text-wrap:balance" in rich

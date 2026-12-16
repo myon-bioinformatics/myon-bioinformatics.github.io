@@ -84,7 +84,7 @@ codec commit、前版/復元後SHA-256付き差分を含む。
 - **Pages**（[`.github/workflows/pages.yml`](.github/workflows/pages.yml)）— `main` への push、および上記の成功後。公開用に指定した静的ファイルを `--copy-source` で配置し、動く見本 GIF・4次元ポケットシミュレーション・リポジトリ地図・他リポジトリから組む道具をベストエフォートで足し、検証済みの共有資産を書いて公開する。
 - **CI** など — 変更の検証。
 
-カードの検索・トピック絞り込みは 5 つの表示モードで共通です。候補の並びはページを開くたびにシャッフルされます。アーカイブ済みの公開リポジトリはカタログに残っても、サイトの Projects には出しません。
+🚀 リポジトリの棚は、公開中のリポジトリ 1 つにゲーム機（🎮）1 台です。画面にはそのリポジトリの絵文字（`docs/intro.md` の 📦 Projects の `emoji`、なければ 🎮）か動く見本、下に最初の 2 つのトピックを出します。アーカイブ済みの公開リポジトリはカタログに残っても、棚には出しません。
 
 ## 🧰 Tools
 
@@ -224,7 +224,7 @@ Pages の入口は残し、個別の手書きHTML・中間生成・検査の重�
 
 他の公開リポジトリの利用ガイドからは、🏠 ポートフォリオとしてこのサイトへ戻るリンクが置かれているものがあります。ガイド側の `docs/guide.page.json` や favicon 一式は各リポジトリが持っており、このリポジトリがそれらを配布しているわけではありません。
 
-🎞 利用ガイドの公開 GIF デモは Projects 内の `#guide-demos` に集約します。正本の保存先は Portfolio の `media/guide-demos/<repository>/NN.gif`、登録簿は `docs/guide-demos.jsonl` の一つです。移管済みの `stored` 行は元コミット・Git blob SHA・容量・ラベルを固定し、公開時はローカルの原本を照合して同じ相対パスに配布します。移管未完了の行だけが既存の `--record` で QueRyu を利用します。`--stage` では移管済み画像を通信なしで確認できます。公開先の古い管理対象 GIF は削除し、生成した `manifest.jsonl` は公開成果物にだけ置きます。検証済み画像を PSWB のタブで切り替え、リンク先は従来の利用ガイドです。`media/pages/` は生成したカード見本、`docs/evidence/` と `test-results/` は技術・CI 証跡として分離します。元ガイドの GIF タブと公開専用資産は集約先が公開・確認できてから撤去し、README・CI と兼用する証跡は保持します。
+🎞 利用ガイドの公開 GIF デモは 🚀 リポジトリの棚で、そのリポジトリのゲーム機（🎮）の画面に 1 枚目を映します。正本の保存先は Portfolio の `media/guide-demos/<repository>/NN.gif`、登録簿は `docs/guide-demos.jsonl` の一つです。移管済みの `stored` 行は元コミット・Git blob SHA・容量・ラベルを固定し、公開時はローカルの原本を照合して同じ相対パスに配布します。移管未完了の行だけが既存の `--record` で QueRyu を利用します。`--stage` では移管済み画像を通信なしで確認できます。公開先の古い管理対象 GIF は削除し、生成した `manifest.jsonl` は公開成果物にだけ置きます。ゲーム機を押すと、そのリポジトリの Pages（なければ GitHub）が開きます。`media/pages/` は生成したカード見本、`docs/evidence/` と `test-results/` は技術・CI 証跡として分離します。元ガイドの GIF タブと公開専用資産は集約先が公開・確認できてから撤去し、README・CI と兼用する証跡は保持します。
 
 ## 🎛️ Display mode
 
@@ -232,13 +232,9 @@ Pages の入口は残し、個別の手書きHTML・中間生成・検査の重�
 - Set `view` in the 🗺️ Page section of `docs/intro.md` to `modern`, `xml-like`, `json`, `markdown`, or `github-like`. The build embeds it in the page; the browser needs no configuration request.
 - Users can switch mode from the page header, and their choice is saved in browser local storage.
 
-The `layout` table in the same 🗺️ Page section determines the front page's section order and each heading. Keep each built-in section (`intro`, `profile`, `projects`, `ai-highlights`, `tools`) once, and place up to eight Markdown documents between them as needed (a row with `source`). Each row carries its heading (`title`, and `title_ja` when the Japanese differs) and an optional line under it (`note`, `note_ja`). Unknown sections, duplicate IDs, missing titles and invalid modes fail the build. The rows contain placement and words only, with no action expressions or additional rendering engine.
+The front page's manuscript (`docs/intro.md`) is three pages split by `---`: 🧑‍💻 the profile, 🚀 the repositories and 🧰 the tools. The repositories and the tools are each one row of 🎮 consoles swiped sideways (PySaiyanWeBoo `carousel_html(shelf=True)`); a console opens the long screen behind it (a repository's Pages or GitHub, a tool's own page), so the front page itself stays a few screens tall.
 
-```toon
-  weekly,🗓️ 週次ノート,"",前の週にマージした PR を毎週月曜に書き出しています。,"",docs/weekly-view.md
-```
-
-Move that row above the `tools` row to put the weekly note above Tools.
+The `layout` table in the same 🗺️ Page section determines the front page's section order and each heading. Keep each built-in section (`profile`, `projects`, `tools`, and `intro` if 👋 should stand on the page too) once, and place up to eight Markdown documents between them as needed (a row with `source`). Each row carries its heading (`title`, and `title_ja` when the Japanese differs) and an optional line under it (`note`, `note_ja`). Unknown sections, duplicate IDs, missing titles and invalid modes fail the build. The rows contain placement and words only, with no action expressions or additional rendering engine.
 
 📗 Every 🧰 tool is a page written the same way: its `pages` row in the 🧰 Tools TOON names a `docs/*.md` manuscript. A tool with a working app (`WIRING` in `scripts/front_page.py`) marks where the app sits with one `app: <id>` fence, and the manuscript's prose goes above and below it; any other tool is its manuscript alone. The 📗 書き方の手引き (`docs/handbook.md`) lists which manuscript makes each page, gathered at build time, and holds every notation's worked example; opened in 📝 Better than Word, the manuscript sits beside what it makes.
 
@@ -378,19 +374,16 @@ add_site_chrome(page, 'index.html', {'🔗': {'label': 'リンク', 'label_en': 
 🗓️ 2026-11-29 · `uv run --locked --only-group browser python -m pytest tests/test_site.py -k door_to_door` writes `test-results/door-to-door/door-to-door-pulldown-<UTC>.gif`（`docs/evidence/door-to-door.gif` へコピー）。
 部品は PySaiyanWeBoo（`component_parts('chrome' | 'door' | 'gaze-avatar')`・`door_html(foot=True)`・`add_part`・`stamp_page_size`）、ポートフォリオ側は指定だけ：`scripts/project_pages.py`（`tools_site` / `front_doors` / `add_site_chrome`）。同じテストが、どの道具を開いてもヘッダーとフッターの位置・文字・余白が 🏠 と同じであることも確かめます（道具の CSS が共通部分に漏れない）。
 
-### 🎥 Tools カードの動く見本と 🗓️ 週次ノート
+### 🎥 Tools のゲーム機の動く見本
 
-- 🎥 🧰 Tools の各カードにも、🚀 Projects のカードと同じ動く見本（GIF）が付きます。絵を押すと、その道具が開きます。絵があるカードでは、文字のリンクは開き先が複数ある（似た道具が並ぶ）カードにだけ残します。公開のたびに `--record-samples` が、いま公開中の道具のページを撮ります（`media/pages/tools/<id>.gif`）。開き先が複数あるカードは、開き先ごとに 1 コマです。🪐 仮想・拡張エリアは手書きの一覧を持ちません。開き先は `scripts/world_shell.py` の `SPACES`（「開く」が最初の空間＝村）と、`scripts/world.py` で `real` の付いた階（📷 カメラの映像を背景にする AR。村の「実空間×仮想」）で、説明の絵文字も 🌐 の訳語（`WORLD_TEXT`）もそこから取ります。空間や階を足せば、カードのリンク・🚪 の行・見本のコマも増えます。最初に選択を求めるページは、カードの `tap` に書いた場所を押してから撮ります（ワールドの絵文字選び）。ページを開けなかったカードには、名前と 🎥 ⏳ のかわりの絵を付け、どのカードも同じ形にそろえます。
-- 🗓️ 週次ノートは `docs/weekly-view.md`（ふつうの Markdown）です。前の週（月〜日、日本時間）にマージした PR を、毎日の Update repos API が月曜に書き直します（`scripts/repos_catalog.py --weekly`、GitHub の REST 検索）。
-- 📊 ビルド時に markdown.py で HTML にし、表の数値だけの列は棒にします（`table_bars`、JS なし）。別の `.md` を載せるときは `docs/intro.md` の 🗺️ Page の `layout` に、表示したい位置で `source` のある行を足します。
+- 🎥 🧰 Tools の棚のゲーム機（🎮）の画面には、その道具の動く見本（GIF）が映ります。ゲーム機を押すと、その道具が開きます。公開のたびに `--record-samples` が、いま公開中の道具のページを撮ります（`media/pages/tools/<id>.gif`）。開き先が複数ある道具は、開き先ごとに 1 台のゲーム機です。🪐 仮想・拡張エリアは手書きの一覧を持ちません。開き先は `scripts/world_shell.py` の `SPACES`（「開く」が最初の空間＝村）と、`scripts/world.py` で `real` の付いた階（📷 カメラの映像を背景にする AR。村の「実空間×仮想」）で、説明の絵文字も 🌐 の訳語（`WORLD_TEXT`）もそこから取ります。空間や階を足せば、ゲーム機・🚪 の行・見本のコマも増えます。最初に選択を求めるページは、道具の `tap` に書いた場所を押してから撮ります（ワールドの絵文字選び）。
+- 📊 別の `.md` を載せるときは `docs/intro.md` の 🗺️ Page の `layout` に、表示したい位置で `source` のある行を足します。ビルド時に markdown.py で HTML にし、表の数値だけの列は棒にします（`table_bars`、JS なし）。
 
 📍 地図（実在の緯度・経度）と 🪐 仮想・拡張エリア（歩いて回る空間）は別のカードです。下は 🪐 のカードの見本そのもの（Chromium 392×704 を 240×456 に）。
 
 ![🪐 仮想・拡張エリアの動く見本: ワールドの空間と 📷 実空間×仮想を 1 コマずつ](docs/evidence/tools-sample-worlds.gif)
 
-![Tools カードの動く見本を押すと 🎞 GIF工房が開き、戻って 🗓️ 週次ノートの表が棒で描かれている（Chromium 560×480）](docs/evidence/tools-sample-weekly-bars.gif)
-
-🗓️ 2026-11-27 · `uv run --locked --group browser python -m pytest tests/test_front_page.py -k tools_card_picture` writes `test-results/front-page/front-page-tools-sample-weekly-bars-<UTC>.gif`（`docs/evidence/tools-sample-weekly-bars.gif` へコピー）。
+🗓️ 2026-12-16 · `uv run --locked --group browser python -m pytest tests/test_front_page.py -k "tools_console or console_shelves"` writes `test-results/front-page/front-page-tools-console-sample-<UTC>.gif` and `front-page-console-shelves-<theme>-<UTC>.gif`（スマホ幅で 🚀・🧰 の棚を横にスワイプ）。
 
 ### 💬 横断チャット
 

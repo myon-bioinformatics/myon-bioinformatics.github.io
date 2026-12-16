@@ -25,11 +25,7 @@ PROFILE = json.loads((ROOT / "profile.json").read_text(encoding="utf-8"))
 CURATED = json.loads((ROOT / "projects.json").read_text(encoding="utf-8"))
 ACTIVE = [repo for repo in json.loads((ROOT / "api/repos.json").read_text(encoding="utf-8"))["repos"] if not repo.get("archived")]
 # 🐙 every repository · 🌐 its Pages (api/repos.json)
-LINKED = sorted({repo["url"] for repo in ACTIVE} | {repo["pages"] for repo in ACTIVE if repo.get("pages")})
 COUNT = len(ACTIVE)                                     # only public, non-archived repositories are displayed
-SHOWING_ALL = f"Showing all {COUNT} projects"
-ONE_OF = f"Showing 1 of {COUNT} projects"
-NO_MATCH = "No matching projects found."
 
 
 
@@ -99,49 +95,6 @@ def test_gif_workshop_turns_picked_images_into_one_gif(page, tmp_path):
     head = page.evaluate("async () => [...new Uint8Array(await (await fetch(document.getElementById('gif-preview').src)).arrayBuffer()).slice(0, 6)]")
     assert bytes(head) == b"GIF89a"
     assert all(url.startswith(page.url.split("/tools/")[0]) or url.startswith("blob:") for url in requests)   # nothing leaves the site
-
-
-@pytest.mark.parametrize("width", (320, 1280))
-@pytest.mark.parametrize("theme", ("github-like", "terminal"))
-def test_guide_demo_gallery_switches_all_registered_repositories_and_large_groups(site, page, width, theme):
-    from scripts import front_page
-    import pysaiyanweboo as ui
-    pins = [json.loads(line) for line in (ROOT / "docs/guide-demos.jsonl").read_text().splitlines()]
-    projects = [{"name": repo["name"], "pages": repo["pages"]} for repo in ACTIVE if repo.get("pages")]
-    rows = [
-        {"repository": pin["repository"], "revision": pin["revision"],
-         "label": f'{pin["repository"]} demo {i}', "file": f'media/guide-demos/{pin["repository"].lower()}/{i:02d}.gif'}
-        for pin in pins for i in range(1, pin["count"] + 1)
-    ]
-    gallery = front_page.guide_demo_gallery(ui, projects, rows)
-    preview = site[0] / "guide-demo-preview.html"
-    gif = base64.b64decode("R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7")
-    page.route("**/media/guide-demos/**", lambda route: route.fulfill(body=gif, content_type="image/gif"))
-    page.set_viewport_size({"width": width, "height": 800})
-    try:
-        preview.write_text(ui.render_document(title="GIF demos", theme=theme, trusted_html=gallery,
-                                             css=ui.tabs_css()), encoding="utf-8")
-        page.goto(site[1] + "/guide-demo-preview.html")
-        scope = page.locator("#guide-demos")
-        expect(scope.locator("img")).to_have_count(59)
-        for index, pin in enumerate(pins):
-            group, member = divmod(index, 8)
-            scope.locator(f'label[for="ui-tabs-guide-demo-repos-{group}"]').click()
-            scope.locator(f'label[for="ui-tabs-guide-demo-repos-{group}-{member}"]').click()
-            expect(scope.locator("img:visible")).to_have_count(1)
-            assert scope.locator("img:visible").get_attribute("alt").startswith(pin["repository"])
-        # FFSS has 39 individual demonstrations; switch to the last, not a second visible GIF.
-        scope.locator('label[for="ui-tabs-guide-demo-repos-0"]').click()
-        scope.locator('label[for="ui-tabs-guide-demo-repos-0-4"]').click()
-        scope.locator('label[for="ui-tabs-guide-demo-4-4"]').click()
-        scope.locator('label[for="ui-tabs-guide-demo-4-4-6"]').click()
-        image = scope.locator("img:visible")
-        expect(image).to_have_count(1)
-        expect(image).to_have_attribute("alt", "FluidFullSpeedSimulation demo 39")
-        expect(image.locator("..")).to_have_attribute("href", "https://myon-bioinformatics.github.io/FluidFullSpeedSimulation/")
-        assert scope.evaluate("el => el.scrollWidth <= el.clientWidth + 1")
-    finally:
-        preview.unlink(missing_ok=True)
 
 
 @pytest.mark.parametrize("width", (320, 1280))
@@ -1441,9 +1394,9 @@ def test_parallel_samples_keep_order_and_failure_isolation(site, tmp_path):
     assert pages.recorded_samples(tmp_path) == {"first", "tools/gif"}
 
 
-def test_a_tools_card_picture_opens_the_tool_and_the_weekly_note_draws_its_bars_with_a_gif(site, browser, page):
-    """🎥 A 🧰 Tools card's moving sample is a link to the tool, and 🗓️ the weekly note (docs/weekly-view.md) draws its table's numbers
-    as bars. Frames go to test-results/front-page/front-page-tools-sample-weekly-bars-<UTC>.gif."""
+def test_a_tools_console_shows_its_moving_sample_and_opens_the_tool_with_a_gif(site, browser, page):
+    """🎮 A 🧰 Tools console's screen plays the tool's moving sample, and pressing the console opens the tool. Frames go to
+    test-results/front-page/front-page-tools-console-sample-<UTC>.gif."""
     spec = importlib.util.spec_from_file_location("project_pages_tools_samples", ROOT / "scripts/project_pages.py")
     pages = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(pages)
@@ -1455,64 +1408,26 @@ def test_a_tools_card_picture_opens_the_tool_and_the_weekly_note_draws_its_bars_
         copy.write_bytes(pages.render_front(ROOT, pages.recorded_samples(site[0]))["index.html"])   # the front page as the deploy builds it
         page.set_viewport_size({"width": 560, "height": 480})
         page.goto("/with-samples.html")
-        picture = page.locator('.portal-card a.project-sample[href="./tools/#gif"] img')
-        expect(page.locator(".portal-card a.project-sample")).to_have_count(1)                  # only what was recorded
-        expect(page.locator(".portal-card", has=page.locator('a.project-sample[href="./tools/#gif"]')).locator("a")).to_have_count(1)   # one page: the picture, no words
-        picture.scroll_into_view_if_needed()
+        console = page.locator('#tools a.ui-console[href="./tools/#gif"]')
+        picture = console.locator(".ui-console-screen img")
+        expect(page.locator("#tools .ui-console-screen img")).to_have_count(1)                   # only what was recorded
+        expect(console.locator(".ui-console-name")).to_have_text("GIF工房")
+        console.scroll_into_view_if_needed()
         page.wait_for_function("img => img.complete && img.naturalWidth === 240 && img.naturalHeight === 456", arg=picture.element_handle())
+        assert page.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth") <= 0
         cam = ui.GifCamera(page)
         cam.hold(1200)
-        picture.click()                                                                         # 🎥 the picture is the way in
+        console.click()                                                                         # 🎮 the console is the way in
         page.wait_for_url(site[1] + "/tools/#gif")
         expect(page.locator("#gif-make")).to_be_visible()                                       # its file input is the header's 📂 now
-        cam.hold(900)
-        page.go_back()
-        page.locator("#weekly table").first.scroll_into_view_if_needed()
-        counts = [int(text) for text in page.locator("#weekly table").first.locator("td.document-number").all_text_contents()]
-        assert len(counts) == 7 and sum(counts) == int(re.search(r"PR は (\d+) 本", page.locator("#weekly").text_content())[1])   # a day a row
-        page.wait_for_function("""(counts) => [...document.querySelector('#weekly table').querySelectorAll('td.document-number')].every((cell, at) => {
-            const track = cell.querySelector('.skill-bar-track').getBoundingClientRect(), bar = cell.querySelector('.skill-bar-fill').getBoundingClientRect();
-            return track.width >= 96 && track.height % 8 === 0 && Math.abs(bar.width / track.width - counts[at] / Math.max(...counts)) < 0.02; })""", arg=counts)
-        # A reserved scrollbar gutter may leave a negative difference; only
-        # positive overflow means content extends beyond the viewport.
-        assert page.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth") <= 0
         cam.hold(1200)
         gif = ui.encode_gif(cam.shots, width=392)
     finally:
         copy.unlink(missing_ok=True)
         shutil.rmtree(site[0] / "media/pages", ignore_errors=True)
     assert gif[:6] == b"GIF89a"
-    target = ui.gif_targets(ROOT / "test-results" / "front-page", ["front-page-tools-sample-weekly-bars"], run_details=["timestamp"])
-    target["front-page-tools-sample-weekly-bars"].write_bytes(gif)
-
-
-@pytest.mark.parametrize("width", (320, 1280))
-@pytest.mark.parametrize("theme", ("github-like", "terminal"))
-def test_weekly_tables_wrap_long_labels_without_horizontal_overflow(page, width, theme):
-    """Real Markdown tables fit alongside their numeric bars, including a stable gutter."""
-    page.set_viewport_size({"width": width, "height": 848})
-    page.goto("/")
-    choose(page, COLOURS, theme)
-    page.locator('.ui-chrome [data-menu="settings"] > summary').click()
-    expect(page.locator("body")).to_have_attribute("data-ui-theme", theme)
-    tables = page.locator("#weekly table").evaluate_all("""tables => tables.map(table => {
-        const box = table.getBoundingClientRect(), parent = table.parentElement.getBoundingClientRect();
-        return {left:box.left, right:box.right, parentLeft:parent.left, parentRight:parent.right,
-                labels:[...table.querySelectorAll('td:first-child')].map(cell => cell.textContent)};
-    })""")
-    assert tables and all(table["labels"] for table in tables)
-    for table in tables:
-        assert table["left"] >= table["parentLeft"] - 1, table
-        assert table["right"] <= table["parentRight"] + 1, table
-    assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
-
-    # A real overflow remains detectable; the gutter correction must not mask it.
-    page.evaluate("""() => {
-        const wide = document.createElement('div'); wide.id = 'intentional-overflow';
-        wide.style.cssText = 'width:10000px;height:1px'; document.body.append(wide);
-    }""")
-    assert page.evaluate("document.documentElement.scrollWidth > document.documentElement.clientWidth")
-    page.locator("#intentional-overflow").evaluate("e => e.remove()")
+    target = ui.gif_targets(ROOT / "test-results" / "front-page", ["front-page-tools-console-sample"], run_details=["timestamp"])
+    target["front-page-tools-console-sample"].write_bytes(gif)
 
 
 def test_a_tool_page_is_its_manuscript_around_the_app_and_the_handbook_says_which_with_a_gif(page):
@@ -1637,7 +1552,8 @@ def test_every_page_of_the_site_opens_as_one_paged_manuscript_with_a_gif(page):
     cam.hold(700)
     page.locator("#rich-markdown-layer").select_option("paged")
     pages = len(re.findall(r"^# [^\n]+\n\n原稿：`", text, re.M))
-    expect(live.locator("section.markdown-page")).to_have_count(pages + 1, timeout=180000)   # the note's own words, then each page
+    breaks = len(re.findall(r"^---$", (ROOT / "docs/intro.md").read_text(encoding="utf-8"), re.M))   # 🏠 the front page is three pages itself
+    expect(live.locator("section.markdown-page")).to_have_count(pages + 1 + breaks, timeout=180000)   # the note's own words, then each page
     expect(live.locator("section.markdown-page h1")).to_have_count(pages + 1)
     expect(live.locator(".rich-fence-error")).to_have_count(0)
     cam.hold(700)
@@ -1716,206 +1632,71 @@ def select_mode(page, mode):
     expect(page.locator("body")).to_have_attribute("data-view-mode", mode)
 
 
-def count(page):
-    return page.locator("#projects-count")
+CONSOLES = "#projects a.ui-console"
 
 
-CARDS = "#projects-render-root .ui-card"
+# ═══ 🎮 the front page: profile, then two shelves of consoles ═══════════════════════════════════════════════════
 
-
-# ═══ 🧭 catalog: every active repository, in every display mode ═════════════════════════════════════════════════
-
-def test_every_active_repository_is_reachable_in_every_display_mode(page):
+def test_every_active_repository_is_a_console_in_every_display_mode(page):
+    """🚀 Each public, non-archived repository is one console, named as on GitHub or by its short name (📦 ``project_labels``),
+    that opens its Pages (else GitHub)."""
     page.goto("/")
+    expected = sorted(repo.get("pages") or repo["url"] for repo in ACTIVE)
     for mode in MODES:
         choose(page, MODE, mode)
-        expect(count(page)).to_have_text(SHOWING_ALL)
-        urls = page.locator("#projects-render-root a").evaluate_all(
-            "links => [...new Set(links.map(link => link.getAttribute('href')))].sort()")
-        assert urls == LINKED, mode
-
-
-def test_only_active_repositories_are_displayed_and_curated_descriptions_survive(page):
-    page.goto("/")
-    expect(page.locator(CARDS)).to_have_count(COUNT)
+        expect(page.locator(CONSOLES)).to_have_count(COUNT)
+        assert sorted(page.locator(CONSOLES).evaluate_all("links => links.map(link => link.getAttribute('href'))")) == expected, mode
     from scripts import front_page
     labels = front_page.project_card_labels(front_page.manuscript(), ACTIVE)
-    cards = page.locator(CARDS)
-    expected = {repo["name"]: labels.get(repo["name"], repo["name"]) for repo in ACTIVE}
-    assert cards.evaluate_all("nodes => Object.fromEntries(nodes.map(n => [n.dataset.project, n.querySelector('h3 a').textContent]))") == expected
-    assert set(cards.locator("h3 a").evaluate_all("nodes => nodes.map(n => n.title)")) == set(expected)
-    assert expected["SciSeqInfSuites"] == "SSIS"
-    assert expected["PySaiyanWeBoo"] == "PSWB"
-    assert expected["FluidFullSpeedSimulation"] == "FFSS"
-    expect(page.locator("#projects-render-root .project-status")).to_have_count(0)
-    names = {repo["name"] for repo in ACTIVE}
-    sample = next(project for project in CURATED if project["name"] in names)
-    card = page.locator(CARDS + f'[data-project={json.dumps(sample["name"])}]')
-    expect(card).to_contain_text(sample["desc"])
+    assert set(page.locator(CONSOLES + " .ui-console-name").all_text_contents()) == {labels.get(repo["name"], repo["name"]) for repo in ACTIVE}
+    assert labels["SciSeqInfSuites"] == "SSIS" and labels["PySaiyanWeBoo"] == "PSWB" and labels["FluidFullSpeedSimulation"] == "FFSS"
+    expect(page.locator(".project-status, #project-search-input, #ai-highlights, #weekly")).to_have_count(0)
 
 
-def test_topic_and_search_combine_and_survive_mode_changes(page):
-    page.goto("/")
-    page.locator(".project-topic-controls summary").click()
-    page.locator('#project-tags-filter button[data-tag="nvd"]').click()
-    page.locator("#project-search-input").fill("NVD_NIST")
-    for mode in MODES:
-        choose(page, MODE, mode)
-        expect(count(page)).to_have_text(ONE_OF)
-        expect(page.locator('#projects-render-root [data-project="nvd_nist_known_vulns"]')).to_have_count(1)
-    page.locator("#project-search-input").fill("no-such-project-term")
-    expect(count(page)).to_have_text(NO_MATCH)
-
-
-def test_search_typed_while_the_page_starts_is_respected(page):
-    # Delay the existing shared module so input can arrive before the page script binds its controls.
-    held = []
-    page.route("**/tools/vendor/pswb/js/ui.js", lambda route: held.append(route))
-    page.goto("/", wait_until="commit")
-    page.locator("#project-search-input").fill("nvd_nist")
-    expect(page.locator("#profile-render-root")).to_be_empty()
-    assert held
-    for route in held:
-        route.continue_()
-    expect(count(page)).to_have_text(ONE_OF)
-    expect(page.locator('#projects-render-root [data-project="nvd_nist_known_vulns"]')).to_have_count(1)
-    expect(page.locator("#project-search-clear")).to_be_visible()
-
-
-def test_the_full_catalog_and_expanded_topics_fit_a_phone(page):
+@pytest.mark.parametrize("theme", ("github-like", "terminal"))
+def test_the_shelves_swipe_sideways_on_a_phone_and_the_page_stays_short_with_a_gif(page, theme):
+    """🎮 On a phone each shelf is one row swiped sideways that stops on a console, the page itself never scrolls sideways, and the
+    three pages (profile, 🚀, 🧰) stay a few screens tall. Frames go to test-results/front-page/front-page-console-shelves-<theme>-<UTC>.gif."""
+    import pysaiyanweboo as ui
     page.set_viewport_size({"width": 390, "height": 844})
     page.goto("/")
-    page.locator(".project-topic-controls summary").click()
-    for mode in MODES:
-        choose(page, MODE, mode)
-        expect(count(page)).to_have_text(SHOWING_ALL)
-        assert page.evaluate("document.documentElement.scrollWidth") <= 390, mode
+    choose(page, COLOURS, theme)
+    page.locator('.ui-chrome [data-menu="settings"] > summary').click()
+    cam = ui.GifCamera(page)
+    for key in ("projects", "tools"):
+        row = page.locator(f"#{key}-shelf .ui-shelf-row")
+        row.scroll_into_view_if_needed()
+        cam.hold(600)
+        assert row.evaluate("r => r.scrollWidth > r.clientWidth + 8"), key            # more consoles than fit: a row to swipe
+        box = row.bounding_box()
+        page.mouse.move(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+        page.mouse.wheel(300, 0)
+        page.wait_for_function("""r => r.scrollLeft > 0 && [...r.children].some(li =>
+            Math.abs(li.getBoundingClientRect().left - r.getBoundingClientRect().left) < 2)""", arg=row.element_handle())
+        cam.hold(800)
+        assert page.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth") <= 0, key
+    assert page.evaluate("document.documentElement.scrollHeight") < 844 * 6                    # 📏 not one long page
+    gif = ui.encode_gif(cam.shots, width=390)
+    assert gif[:6] == b"GIF89a"
+    name = f"front-page-console-shelves-{theme}"
+    target = ui.gif_targets(ROOT / "test-results" / "front-page", [name], run_details=["timestamp"])
+    target[name].write_bytes(gif)
 
 
-def test_the_shared_collection_filter_is_loaded_before_projects_render(page):
+def test_a_repository_console_says_its_topics_under_it_and_a_tool_console_opens_its_screen(page):
+    from scripts import front_page
+    written = front_page.manuscript(ROOT)
+    catalog = front_page.project_catalog(json.loads((ROOT / "api/repos.json").read_text(encoding="utf-8")), written["projects"])
+    consoles = front_page.project_consoles(catalog, labels=front_page.project_card_labels(written, catalog))
+    wanted = next(console for console in consoles if console["title"] == "NVD")
+    assert wanted["text"].startswith("nvd_nist_known_vulns · ")                    # the whole name stays under the short one
     page.goto("/")
-    names = page.evaluate("""() => window.pswbCollections.filterItems([
-        { name: 'Aoi', topics: ['python'], archived: false },
-        { name: 'Legacy', topics: ['python'], archived: true },
-        { name: 'Other', topics: ['javascript'], archived: false },
-      ], { query: 'PYTHON', text: item => [item.name, ...(item.topics || [])],
-           facets: { archived: false, topic: 'python' }, facetValues: { topic: item => item.topics } }).map(item => item.name)""")
-    assert names == ["Aoi"]
-
-
-# ═══ 🏷️ search and topic filter ════════════════════════════════════════════════════════════════════════════════
-
-@pytest.fixture
-def filters(page):
-    page.goto("/")
-    page.wait_for_load_state("networkidle")
-    page.locator(".project-topic-controls summary").click()
-    return page
-
-
-def test_search_input_topic_buttons_and_count_are_shown(filters):
-    expect(filters.locator("#project-search-input")).to_be_visible()
-    expect(filters.locator("#project-tags-filter")).to_be_visible()
-    expect(count(filters)).to_have_text(SHOWING_ALL)
-    expect(filters.locator(CARDS)).to_have_count(COUNT)
-
-
-def test_a_topic_button_filters_and_all_restores(filters):
-    button = filters.locator('#project-tags-filter button[data-tag="nvd"]')
-    button.click()
-    expect(button).to_have_class(re.compile("active"))
-    expect(count(filters)).to_have_text(ONE_OF)
-    expect(filters.locator(CARDS)).to_have_count(1)
-    expect(filters.locator(CARDS + '[data-project="nvd_nist_known_vulns"] h3 a')).to_have_attribute("title", "nvd_nist_known_vulns")
-    filters.locator('#project-tags-filter button[data-tag="all"]').click()
-    expect(count(filters)).to_have_text(SHOWING_ALL)
-    expect(filters.locator(CARDS)).to_have_count(COUNT)
-
-
-def test_search_filters_and_the_clear_button_restores(filters):
-    clear = filters.locator("#project-search-clear")
-    filters.locator("#project-search-input").fill("nvd_nist")
-    expect(clear).to_be_visible()
-    expect(count(filters)).to_have_text(ONE_OF)
-    expect(filters.locator(CARDS)).to_have_count(1)
-    expect(filters.locator(CARDS + '[data-project="nvd_nist_known_vulns"] h3 a')).to_have_attribute("title", "nvd_nist_known_vulns")
-    clear.click()
-    expect(clear).to_be_hidden()
-    expect(count(filters)).to_have_text(SHOWING_ALL)
-    expect(filters.locator(CARDS)).to_have_count(COUNT)
-
-
-def test_no_match_shows_the_empty_state(filters):
-    filters.locator("#project-search-input").fill("nonexistentterm12345")
-    expect(count(filters)).to_have_text(NO_MATCH)
-    expect(filters.locator(".empty-projects-msg")).to_be_visible()
-    expect(filters.locator(".empty-projects-msg")).to_have_text("No projects match your filter.")
-
-
-def test_a_topic_tag_on_a_card_filters_projects(filters):
-    badge = filters.locator(".project-topics .ui-tag[data-topic]").first
-    topic = badge.get_attribute("data-topic")
-    curated = {project["name"]: project.get("topics") or [] for project in CURATED}
-    expected = sorted(repo["name"] for repo in ACTIVE if topic in [*(repo.get("topics") or []), *curated.get(repo["name"], [])])
-    assert expected
-    badge.click()
-    # Rendering after the card click collapses the controls; inspect their state even when hidden.
-    expect(filters.locator(f"#project-tags-filter button[data-tag={json.dumps(topic)}]")).to_have_attribute("aria-pressed", "true")
-    expect(count(filters)).to_have_text(SHOWING_ALL if len(expected) == COUNT else f"Showing {len(expected)} of {COUNT} projects")
-    cards = filters.locator(CARDS)
-    expect(cards).to_have_count(len(expected))
-    assert sorted(cards.evaluate_all("nodes => nodes.map(n => n.dataset.project)")) == expected
-
-
-def test_copy_url_is_a_row_of_the_side_clipboard(filters):
-    """📋 Each card's repository URL is copied from the side's clipboard, not from a button on the card; 🕘 keeps it."""
-    filters.context.grant_permissions(["clipboard-read", "clipboard-write"])
-    button = filters.locator("#projects-render-root .project-copy").first
-    expect(button).to_be_hidden()
-    name, url = button.get_attribute("data-chrome-copy"), button.get_attribute("data-copy")
-    menu = '.ui-chrome [data-menu="clip"]'
-    filters.locator(menu + " > summary").click()
-    rows = filters.locator(menu + " [data-chrome-copy-row]")
-    expect(rows).to_have_count(filters.locator("#projects-render-root .project-copy").count())
-    row = rows.filter(has_text=re.compile("^📋 " + re.escape(name) + "$"))
-    row.click()
-    expect(filters.locator(menu + " [data-clip-held] a").first).to_have_attribute("title", url)
-    assert filters.evaluate("navigator.clipboard.readText()") == url
-    filters.locator("#project-search-input").fill(name)                  # a search draws the cards again: still no button on them
-    expect(filters.locator("#projects-render-root .project-copy").first).to_be_hidden()
-
-    # 🕘 stays in this browser: another page of the site and a reload still show it, 🧹 lets it go.
-    held = menu + " [data-clip-held] a"
-    again = filters.context.new_page()
-    try:
-        again.goto(filters.url)
-        expect(again.locator(menu + " > summary")).to_be_visible()
-        again.locator(menu + " > summary").click()
-        expect(again.locator(held).first).to_have_attribute("title", url)
-    finally:
-        again.close()
-    filters.reload()
-    expect(filters.locator(menu + " > summary")).to_be_visible()
-    filters.locator(menu + " > summary").click()
-    expect(filters.locator(held).first).to_have_attribute("title", url)
-    filters.locator(menu + " [data-clip-clear]").click()
-    expect(filters.locator(held)).to_have_count(0)
-
-
-def test_combined_search_and_topic_persist_through_every_display_mode(filters):
-    nvd = filters.locator('#project-tags-filter button[data-tag="nvd"]')
-    nvd.click()
-    filters.locator("#project-search-input").fill("SCAPY")
-    expect(count(filters)).to_have_text(NO_MATCH)
-    for mode in MODES:
-        choose(filters, MODE, mode)
-        expect(count(filters)).to_have_text(NO_MATCH)
-        filters.locator("#project-search-clear").click()
-        expect(count(filters)).to_have_text(ONE_OF)
-        expect(nvd).to_have_attribute("aria-pressed", "true")
-        filters.locator("#project-search-input").fill("SCAPY")
-    filters.locator('#project-tags-filter button[data-tag="all"]').click()
-    expect(count(filters)).to_have_text(NO_MATCH)
+    item = page.locator("#projects-shelf li").filter(has=page.locator(".ui-console-name", has_text=re.compile(r"^NVD$")))
+    expect(item).to_have_count(1)
+    expect(item.locator(".ui-console-text")).to_have_text(wanted["text"])
+    expect(item.locator("a.ui-console")).to_have_attribute("href", wanted["href"])
+    page.locator('#tools a.ui-console[href="./tools/#chat"]').click()
+    page.wait_for_url(re.compile(r"/tools/#chat$"))
 
 
 # ═══ 🎨 shared UI and colour themes ════════════════════════════════════════════════════════════════════════════
@@ -2392,21 +2173,22 @@ def test_every_tool_page_holds_at_each_level_of_its_manuscript_in_each_language_
 
 def test_cards_and_controls_use_the_pinned_shared_ui(page):
     page.goto("/")
-    expect(page.locator(CARDS).first).to_be_visible()
+    expect(page.locator(CONSOLES).first).to_be_visible()
     sheets = page.locator('link[rel="stylesheet"]')                    # 🎨 one shared sheet: tokens, base, components and modern
     expect(sheets).to_have_count(1)
     expect(sheets).to_have_attribute("href", "./tools/vendor/pswb/css/core.css")
     assert sheets.evaluate("link => !!link.sheet") is True
     expect(page.locator("body")).to_have_attribute("data-ui-theme", "modern")
-    page.evaluate("document.body.style.setProperty('--ui-border', 'rgb(1, 2, 3)')")
-    for selector in (CARDS, "#project-search-input", "#projects-render-root .project-pages"):
-        expect(page.locator(selector).first).to_have_css("border-top-color", "rgb(1, 2, 3)")
+    page.evaluate("document.body.style.setProperty('--ui-accent', 'rgb(1, 2, 3)')")
+    page.locator(CONSOLES).first.focus()                               # 🎮 a console's ring is the shared accent
+    expect(page.locator(CONSOLES).first).to_have_css("border-top-color", "rgb(1, 2, 3)")
     for mode in ("github-like", "xml-like", "json", "markdown", "modern"):
         choose(page, MODE, mode)
         expect(page.locator("body")).to_have_attribute("data-ui-theme", mode if mode in ("modern", "github-like") else "plain")
     page.set_viewport_size({"width": 390, "height": 844})
-    for selector in ("#project-search-input", "#projects-render-root .project-pages"):
-        assert page.locator(selector).first.bounding_box()["height"] >= 44, selector
+    for selector in (CONSOLES, "#tools a.ui-console"):
+        box = page.locator(selector).first.bounding_box()
+        assert box["height"] >= 44 and box["width"] >= 44, selector
 
 
 @pytest.mark.parametrize("width", (320, 1280))
@@ -2499,17 +2281,12 @@ def locale_front(locale_providers):
     snapshot = pages._front_snapshot(ROOT, samples, demos)
     markup = pages.render_front(ROOT, samples, snapshot=snapshot)["index.html"].decode("utf-8")
 
-    # Source prose and the authored weekly note are not translated UI labels.
+    # Repository names and topics are GitHub's, not translated UI labels.
     # Exempt only exact source strings; the language picker has explicit lang.
-    curated = {row["name"] for row in CURATED if row.get("desc")}
-    prose = [row.get("description") or row.get("readmeSummary") for row in ACTIVE
-             if row["name"] not in curated]
-    blueprobe = locale_providers[0]
-    documents = [entry for kind, entry in front.site_layout(ROOT)[1]
-                 if kind == "document" and entry["id"] == "weekly"]
-    weekly = blueprobe["locale"].observe(front.documents_html(ROOT, documents))["findings"]
     allowed = tuple(sorted({r"^" + re.escape(value.strip()) + r"$"
-                            for value in [label, *prose, *(item["text"] for item in weekly),
+                            for value in [label, *(console.get(key, "") for console in front.project_consoles(front.project_catalog(
+                                                       json.loads((ROOT / "api/repos.json").read_text(encoding="utf-8")), front.manuscript(ROOT)["projects"]))
+                                                   for key in ("title", "text")),
                                           *(f"{door['emoji']} {door['label']}" for door in snapshot[1]      # 🚪 a merged PR's row: its title as GitHub has it
                                             if re.match(r"#\d+ ", door["label"]))]
                             if value and value.strip()}))
@@ -2545,49 +2322,22 @@ def _locale_static_contract(blueprobe, front, words, markup):
         result = f"{mark} {row[0]}" if row else label.removesuffix(" →")
         return result + (" →" if label.endswith(" →") else "")
 
-    cards = tree.css("#tools .portal-card")
-    plain = blueprobe["HtmlTree"](front.portal_cards()).css(".portal-card")
-    require(len(cards) == len(plain) == len(front.PORTAL), "missing or extra cards")
-    for card, without_sample, source in zip(cards, plain, front.PORTAL):
-        heading = next((node for node in card.iter() if node.tag == "h3"), None)
-        require(heading is not None and heading.attributes.get("id") == source["id"], source["id"])
-        english = translated(source["title"])
-        expect_item("text", "h3", None, english)
-        expect_item("attr", "img", "alt", f"🎥 {english}")
-        links = [node for node in card.iter() if node.tag == "a"]
-        sample = next((node for node in links if node.attributes.get("class") == "project-sample"), None)
-        image = next((node for node in sample.iter() if node.tag == "img"), None) if sample else None
-        require(sample is not None and sample.attributes.get("href") == source["links"][0][1]
-                and image is not None and image.attributes.get("alt") == f"🎥 {source['title']}",
-                f"sample link/alt: {source['id']}")
-        written = source["links"] if len(source["links"]) > 1 else ()
-        require([(node.text(), node.attributes.get("href")) for node in links if node is not sample] == list(written),
-                f"sample links: {source['id']}")
-        require([(node.text(), node.attributes.get("href")) for node in without_sample.iter() if node.tag == "a"]
-                == list(source["links"]), f"plain links: {source['id']}")
-        for label, href in source["links"]:
-            text = translated(label)
-            if (label, href) in written:
-                expect_item("text", "a", None, text)
-        if source["text"]:
-            expect_item("text", "span", None, source["text_en"])
-        if source.get("from") and not source.get("with"):
-            expect_item("text", "span", None, "🧩 Sources: " + " · ".join(source["from"]))
-    mapped = Counter()
-    for node in tree.css("#tools .portal-card [data-texts]"):
-        values = json.loads(node.attributes["data-texts"])
-        require(bool(values.get("ja")) and bool(values.get("en")), "incomplete data-texts")
-        if values.get("en"):
-            mapped["text", "span", None, values["en"].strip()] += 1
-    require(mapped == Counter({key: count for key, count in expected.items() if key[1] == "span"}),
-            "rendered data-texts differ from card declarations")
-    require(len(tree.css("#tools .project-sample img")) == len(front.PORTAL), "GIF alt scope not generated")
-    gallery, title = tree.css_first("#guide-demos"), tree.css_first("#guide-demos-title")
-    require(gallery is not None and title is not None and gallery.attributes.get("aria-labelledby") == "guide-demos-title",
-            "gallery name must follow its translated heading")
-    require(words.get("🎥 {0} の Pages", [""])[0] == "🎥 {0} Pages", "missing repository GIF format")
-    expect_item("text", "h3", None, "🎞 GIF demo")
-    expect_item("attr", "img", "alt", "🎥 BrowserTestKit Pages")
+    consoles = tree.css("#tools a.ui-console")
+    shelf = front.tool_consoles(frozenset(f"tools/{card['id']}" for card in front.PORTAL))
+    require(len(consoles) == len(shelf), "missing or extra consoles")
+    for node, source in zip(consoles, shelf):
+        require(node.attributes.get("href") == source["href"], f"console link: {source['href']}")
+        name = next((child for child in node.iter() if child.attributes.get("class") == "ui-console-name"), None)
+        require(name is not None and name.text().strip() == source["title"], f"console name: {source['href']}")
+        row = words.get(source["title"])
+        # These two world names are authored in English; PSWB need not translate them.
+        if row is None and source["title"] in ("Reverse London", "Fake Paris"):
+            expect_item("text", "strong", None, source["title"])
+            continue
+        require(bool(row and row[0]), f"missing dictionary entry: {source['title']}")
+        expect_item("text", "strong", None, row[0] if row else source["title"])
+    require(all(image.attributes.get("alt") == "" for image in tree.css("#tools .ui-console-screen img")), "a screen's picture is decoration")
+    require(tree.css_first("#guide-demos") is None and not tree.css("#tools .portal-card"), "the old cards and gallery are gone")
     findings.extend(blueprobe["locale"].filter_items([
         {"kind": kind, "tag": tag, "attr": attr, "text": text}
         for kind, tag, attr, text in expected
@@ -2639,7 +2389,7 @@ def test_front_page_english_locale_cross_repo(request, site, locale_front, local
                 expect(page.locator("html")).to_have_attribute("lang", "ja")
                 expect(page.locator(".ui-door-card p")).to_contain_text("Pythonの標準ライブラリ")   # 🐦 who made the site, in the foot
                 expect(page.locator("#intro")).to_have_count(0)
-                expect(page.locator('#maps + .project-sample img')).to_have_attribute("alt", "🎥 📍 地図URL・座標ピン留め")
+                expect(page.locator('#tools a.ui-console[href="./tools/#maps"] .ui-console-name')).to_have_text("地図URL・座標ピン留め")
                 choose(page, "[data-lang]", "en")
                 expect(chrome.locator('option[value="ja"]')).to_have_text("日本語")
             elif state == "spots":
@@ -2663,8 +2413,7 @@ def test_front_page_english_locale_cross_repo(request, site, locale_front, local
             expect(page.locator("#tools-chrome [data-lang]")).to_have_value("en")
             expect(page.locator("body")).to_have_attribute("data-ui-theme", theme)
             expect(page.locator(".ui-door-card p")).to_contain_text("standard-library Python")
-            expect(page.locator("#tools .portal-card")).to_have_count(len(front.PORTAL))
-            expect(page.locator("#guide-demos")).to_have_accessible_name("🎞 GIF demo")
+            expect(page.locator("#tools a.ui-console")).to_have_count(len(front.tool_consoles()))
             items = observe(page, target_lang="en")
         except (sync_api.Error, AssertionError, ValueError) as error:
             errors[state] = str(error)
@@ -2816,7 +2565,7 @@ def test_a_colour_theme_recolours_every_display_mode_and_is_remembered(page, sit
     choose(page, COLOURS, "")                 # back to the display mode's own colours
     select_mode(page, "github-like")
     expect(page.locator("body")).to_have_attribute("data-ui-theme", "github-like")
-    expect(page.locator(CARDS)).to_have_count(COUNT)
+    expect(page.locator(CONSOLES)).to_have_count(COUNT)
 
 
 def test_the_colours_picked_here_are_the_tools_screens_and_back(page, site):
@@ -2850,7 +2599,8 @@ def test_the_dropdown_changes_mode_and_notation_at_once(page, site):
     select_mode(page, "markdown")
     expect(page.locator("#profile-render-root")).to_have_attribute("data-renderer", "markdown")
     select_mode(page, "json")
-    expect(page.locator("#projects-render-root")).to_have_attribute("data-renderer", "json")
+    expect(page.locator("#profile-render-root")).to_have_attribute("data-renderer", "json")
+    expect(page.locator(CONSOLES)).to_have_count(COUNT)                 # 🎮 the shelves are the same in every mode
 
 
 def test_the_chosen_mode_is_stored_and_restored(page, site):
@@ -2887,14 +2637,13 @@ def test_modern_keeps_the_web_notation_with_a_terminal_look(page, site):
     page.wait_for_function("""(level) => { const bar = document.querySelector('.skill-bar-fill'), track = bar.parentElement.getBoundingClientRect();
         return track.height % 8 === 0 && Math.abs(bar.getBoundingClientRect().width / track.width * 100 - level) < 1; }""", arg=first)
     expect(page.locator(".timeline-item")).to_have_count(len(PROFILE["career"]))
-    expect(page.locator('#projects-render-root[data-renderer="web"] .ui-card')).to_have_count(COUNT)
-    style = page.evaluate("""() => { const body = getComputedStyle(document.body), card = getComputedStyle(document.querySelector('.card'));
-        return { font: body.fontFamily, background: body.backgroundColor, radius: card.borderRadius }; }""")
-    assert "monospace" in style["font"].lower() and style["radius"] == "0px"
+    expect(page.locator(CONSOLES)).to_have_count(COUNT)
+    style = page.evaluate("() => { const body = getComputedStyle(document.body); return { font: body.fontFamily, background: body.backgroundColor }; }")
+    assert "monospace" in style["font"].lower()
     select_mode(page, "github-like")
     assert page.evaluate("getComputedStyle(document.body).backgroundColor") != style["background"]
     expect(page.locator("#profile-render-root")).to_have_attribute("data-renderer", "web")
-    expect(page.locator(CARDS)).to_have_count(COUNT)
+    expect(page.locator(CONSOLES)).to_have_count(COUNT)
 
 
 @pytest.mark.parametrize("width", [390, 1280])
@@ -2924,31 +2673,25 @@ def test_the_career_matches_the_profile_in_every_mode(page, site, width):
         expect(root).to_contain_text(current["title"])
 
 
-def test_each_notation_draws_the_profile_and_projects_its_own_way(page, site):
-    profile, projects = page.locator("#profile-render-root"), page.locator("#projects-render-root")
-    link = re.compile(r"github\.com/myon-bioinformatics")
+def test_each_notation_draws_the_profile_its_own_way(page, site):
+    profile = page.locator("#profile-render-root")
     open_front(page, site, "xml-like")
     expect(profile).to_have_attribute("data-renderer", "xml")
     for tag in ("<Profile>", "<About>", "<Skills>", "<Career>"):
         expect(profile).to_contain_text(tag)
-    expect(projects).to_contain_text("<Projects>")
-    expect(projects.locator("a").first).to_have_attribute("href", link)
     select_mode(page, "json")
     expect(profile).to_have_attribute("data-renderer", "json")
     expect(profile).to_contain_text('"about":')
     expect(profile).to_contain_text('"skills":')
-    expect(projects).to_contain_text('"name":')
-    expect(projects.locator("a").first).to_have_attribute("href", link)
     select_mode(page, "markdown")
     expect(profile).to_have_attribute("data-renderer", "markdown")
     expect(profile).to_contain_text("### About")
     expect(profile).to_contain_text("### Skills")
     expect(profile.locator("ul").first).to_be_visible()
-    expect(projects.locator("h3 a").first).to_have_attribute("href", link)
     for mode in MODES:                                          # and every mode carries the same data
         select_mode(page, mode)
         expect(profile).to_contain_text("Bioinformatics")
-        expect(projects.locator('[data-project="nvd_nist_known_vulns"]')).to_have_count(1)
+        expect(page.locator("#projects-shelf")).to_contain_text("nvd_nist_known_vulns")
 
 
 def test_notation_colours_come_from_css_variables(page, site):
@@ -2967,45 +2710,8 @@ def test_notation_colours_come_from_css_variables(page, site):
 def test_reduced_motion_stops_card_movement(page, site):
     page.emulate_media(reduced_motion="reduce")
     open_front(page, site)
-    duration = page.locator(".card").first.evaluate("node => getComputedStyle(node).transitionDuration")
+    duration = page.locator(CONSOLES).first.evaluate("node => getComputedStyle(node).transitionDuration")
     assert float(re.match(r"[\d.e+-]+", duration)[0]) <= 0.0001, duration
-
-
-# ═══ 🤖 AI highlights: live GitHub data, or curated examples that say so ══════════════════════════════════════════
-
-AI_SEARCH = "https://api.github.com/search/repositories?*"
-
-
-def test_live_highlights_follow_every_mode_and_a_late_answer_keeps_the_current_one(page):
-    held = []
-    page.route(AI_SEARCH, lambda route: held.append(route))
-    page.goto("/")
-    expect(page.locator(CARDS)).to_have_count(COUNT)
-    choose(page, MODE, "json")
-    held[0].fulfill(json={"items": [{"full_name": f"demo/model{i}", "html_url": f"https://github.com/demo/model{i}",
-                                     "description": "Safe AI example", "stargazers_count": 1001 + i, "language": "Python"} for i in range(4)]})
-    expect(page.locator("#ai-highlights-status")).to_contain_text("public GitHub API")
-    expect(page.locator("body")).to_have_attribute("data-view-mode", "json")
-    root = page.locator("#ai-highlights-render-root")
-    for mode, notation in (("xml-like", "xml"), ("json", "json"), ("markdown", "markdown"), ("github-like", "web"), ("modern", "web")):
-        choose(page, MODE, mode)
-        expect(root).to_have_attribute("data-renderer", notation)
-        expect(root).to_contain_text("demo/model")
-    page.locator("#ai-highlights-refresh").click()
-    expect(root.locator(".card")).to_have_count(3)
-    choose(page, MODE, "json")             # the filled JSON notation is real JSON
-    shown = json.loads(root.text_content())
-    assert len(shown) == 3 and all(item["name"].startswith("demo/model") and item["stars"] > 1000 for item in shown)
-
-
-@pytest.mark.parametrize("failure", ["http", "network", "unsafe-url"])
-def test_curated_examples_are_named_as_such_when_live_data_fails(page, failure):
-    page.route(AI_SEARCH, lambda route: route.abort() if failure == "network" else route.fulfill(
-        status=403 if failure == "http" else 200, json={"items": [{"full_name": "evil/code", "html_url": "javascript:alert(1)"}]}))
-    page.goto("/")
-    expect(page.locator("#ai-highlights-status")).to_contain_text("Curated examples")
-    expect(page.locator("#ai-highlights-render-root .card")).to_have_count(3)
-    expect(page.locator('#ai-highlights-render-root a[href^="javascript:"]')).to_have_count(0)
 
 
 # ═══ 🖼️ brand and reachability ═════════════════════════════════════════════════════════════════════════════════
@@ -3093,7 +2799,7 @@ def portfolio_trail(page, site, width, theme):
             elif step["id"] == "home":
                 tab.locator('#tools-chrome a.ui-world-home').click(timeout=10000)
             elif tab.url == site[1] + home:
-                tab.locator(f'.portal-card a[href=".{step["route"]}"]').click(timeout=10000)
+                tab.locator(f'#tools a.ui-console[href=".{step["route"]}"]').click(timeout=10000)
             else:
                 tab.locator("#door[data-door_ready]").wait_for(state="attached", timeout=10000)
                 tab.locator('.ui-door-foot [data-door-select]').select_option(
