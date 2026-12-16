@@ -103,7 +103,7 @@ def test_gif_workshop_turns_picked_images_into_one_gif(page, tmp_path):
 
 @pytest.mark.parametrize("width", (320, 1280))
 @pytest.mark.parametrize("theme", ("github-like", "terminal"))
-def test_guide_demo_gallery_switches_all_registered_repositories_and_large_groups(site, page, width, theme):
+def test_guide_demo_gallery_scrolls_every_registered_demo_without_tabs(site, page, width, theme):
     from scripts import front_page
     import pysaiyanweboo as ui
     pins = [json.loads(line) for line in (ROOT / "docs/guide-demos.jsonl").read_text().splitlines()]
@@ -120,26 +120,21 @@ def test_guide_demo_gallery_switches_all_registered_repositories_and_large_group
     page.set_viewport_size({"width": width, "height": 800})
     try:
         preview.write_text(ui.render_document(title="GIF demos", theme=theme, trusted_html=gallery,
-                                             css=ui.tabs_css()), encoding="utf-8")
+                                             css=ui.core_css(theme) + front_page.STYLE), encoding="utf-8")
         page.goto(site[1] + "/guide-demo-preview.html")
         scope = page.locator("#guide-demos")
-        expect(scope.locator("img")).to_have_count(59)
-        for index, pin in enumerate(pins):
-            group, member = divmod(index, 8)
-            scope.locator(f'label[for="ui-tabs-guide-demo-repos-{group}"]').click()
-            scope.locator(f'label[for="ui-tabs-guide-demo-repos-{group}-{member}"]').click()
-            expect(scope.locator("img:visible")).to_have_count(1)
-            assert scope.locator("img:visible").get_attribute("alt").startswith(pin["repository"])
-        # FFSS has 39 individual demonstrations; switch to the last, not a second visible GIF.
-        scope.locator('label[for="ui-tabs-guide-demo-repos-0"]').click()
-        scope.locator('label[for="ui-tabs-guide-demo-repos-0-4"]').click()
-        scope.locator('label[for="ui-tabs-guide-demo-4-4"]').click()
-        scope.locator('label[for="ui-tabs-guide-demo-4-4-6"]').click()
-        image = scope.locator("img:visible")
-        expect(image).to_have_count(1)
-        expect(image).to_have_attribute("alt", "FluidFullSpeedSimulation demo 39")
-        expect(image.locator("..")).to_have_attribute("href", "https://myon-bioinformatics.github.io/FluidFullSpeedSimulation/")
-        assert scope.evaluate("el => el.scrollWidth <= el.clientWidth + 1")
+        shelf = scope.locator("#guide-demo-cartridges")
+        expect(shelf.locator("img")).to_have_count(len(rows))
+        expect(scope.locator("[data-ui-tabs], .ui-tab-input")).to_have_count(0)
+        assert shelf.locator("img").evaluate_all("images => images.map(img => img.alt)") == [row["label"] for row in rows]
+        assert shelf.evaluate("el => el.scrollWidth > el.clientWidth")
+        for pin in pins:
+            last = shelf.locator(f'img[alt="{pin["repository"]} demo {pin["count"]}"]').locator("..")
+            last.focus()
+            expect(last).to_be_in_viewport()
+            assert last.get_attribute("href") == next(p["pages"] for p in projects if p["name"] == pin["repository"])
+        assert shelf.evaluate("el => el.scrollLeft > 0")
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
     finally:
         preview.unlink(missing_ok=True)
 
@@ -1760,6 +1755,45 @@ def test_only_active_repositories_are_displayed_and_curated_descriptions_survive
                 "makimono": "MAKIMONO", "nvd_nist_known_vulns": "nvd_nist_known_vulns"}[query]
         page.locator("#project-search-input").fill(query)
         expect(page.locator(CARDS + f'[data-project={json.dumps(name)}]')).to_have_count(1)
+
+
+
+@pytest.mark.parametrize("width", (320, 1280))
+@pytest.mark.parametrize("mode", ("modern", "github-like"))
+def test_cartridge_shelves_keep_navigation_local(page, width, mode):
+    page.set_viewport_size({"width": width, "height": 800})
+    page.goto("/")
+    select_mode(page, mode)
+    projects = page.locator("#projects-cartridges")
+    projects.scroll_into_view_if_needed()
+    more = page.locator('.ui-chrome [data-menu="more"]')
+    more.locator("> summary").click()
+    jump = more.locator("[data-scroll-region]")
+    expect(jump).to_be_visible()
+    jump.click()
+    expect(projects).to_be_focused()
+    for selector in ("#projects-cartridges", "#tools-cartridges"):
+        shelf = page.locator(selector)
+        expect(shelf).to_have_attribute("data-ui-scroll", "row")
+        assert shelf.evaluate("el => el.scrollWidth > el.clientWidth")
+        expect(shelf.locator("[data-ui-tabs], .ui-tab-input")).to_have_count(0)
+        first = shelf.locator("article a").first
+        first.focus()
+        expect(first).to_be_in_viewport()
+        last = shelf.locator("article").last.locator("a").first
+        last.focus()
+        expect(last).to_be_in_viewport()
+        assert shelf.evaluate("el => el.scrollLeft > 0")
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1 && scrollX === 0")
+    page.locator("#project-search-input").fill("NVD_NIST")
+    expect(page.locator(CARDS)).to_have_count(1)
+    expect(page.locator(CARDS)).to_have_attribute("data-project", "nvd_nist_known_vulns")
+    assert page.locator("#projects-cartridges").evaluate("el => el.scrollWidth <= el.clientWidth + 1")
+    page.locator("#project-search-input").fill("no-such-repository-xyz")
+    expect(page.locator("#projects-cartridges")).to_be_hidden()
+    expect(page.locator("#projects-render-root [data-empty]")).to_be_visible()
+    page.locator("#project-search-input").fill("")
+    expect(page.locator(CARDS)).to_have_count(COUNT)
 
 
 def test_topic_and_search_combine_and_survive_mode_changes(page):
