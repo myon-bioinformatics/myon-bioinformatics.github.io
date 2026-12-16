@@ -767,7 +767,9 @@ def test_every_tool_page_is_its_manuscript_and_the_handbook_lists_each_one():
     maps = (SITE / 'tools/index.html').read_text(encoding='utf-8')
     words = rich.app_data((ROOT / 'docs/tool-maps.md').read_text(encoding='utf-8'), 'maps')
     assert {row['name'] for row in words['words']} >= {'title', 'pins', 'share_text'} and f"words[{len(words['words'])}]" not in maps
-    assert all(f'>{row["text"]}<' in maps or row['name'] in ('range', 'unread') for row in words['tokyo'])
+    assert all(f'>{row["text"]}<' in maps for row in words['tokyo'])
+    assert [f'<option value="{row["id"]}">{row["label"]}</option>' in maps for row in words['places']] == [True] * len(words['places'])   # 📍 its own places
+    assert 'パラレル東京の地点' not in maps and "getElementById('tokyo-range')" not in maps          # 🗼 no Parallel Tokyo in the map: a sheet only links to it
     assert rich.app_data('# t\n\n```toon\napp: x\n```\n', 'x') == {} and rich.app_named('```toon\napp: x\nk: 1\n```\n') == ['x']
     for bad in ('```toon\napp: x\n```\n' * 2, '````md\n```toon\napp: x\n```\n````\n'):
         with pytest.raises(ValueError, match='app: x'):
@@ -3972,8 +3974,7 @@ def test_portfolio_worlds_share_one_engine_and_standalone_stays_self_contained()
     screen = (SITE / PAGES.SHELL_PAGE).read_text(encoding='utf-8')
     assert screen.index('css/bundle.css') < screen.index(css_link)
     assert world.world_base_css() not in page and world.WORLD_JS not in page
-    assert page.index(js_link) < page.index('export function bindRpgWorlds') < page.index('js/coordinates.js')
-    assert page.index('js/coordinates.js') < page.index("getElementById('tokyo-range')")
+    assert page.index(js_link) < page.index('export function bindRpgWorlds') and 'tokyo-range' not in page and 'area-return' not in page
     assert page.count('class="ui-button map-point-link"') == 21
     assert page.count('id="world-switcher"') == 1 and 'id="world-favorites"' not in page and "'ui-chrome-fav'" in page   # ⭐ the header's
     for route in ('world', 'school', 'tokyo', 'london', 'paris', 'osaka', 'nagoya'):
