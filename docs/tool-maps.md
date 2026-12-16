@@ -89,5 +89,5 @@ tokyo[2]{name,text}:
 hints[3]{target,title,text}:
   "#map-lat",緯度・経度,行きたい場所の緯度・経度と地点名を打ちます。地図の URL を貼って読み取ることもできます。
   "#map-place",代表地点,よく使う地点はここから選ぶと、緯度・経度と地点名がそろいます。
-  ".ui-chrome [data-menu=share] > summary",📤 共有,地点リンクや地図の URL はここからコピーして渡せます。
+  ".ui-chrome [data-menu=more] > summary",⋯ この画面の操作,地点リンクや地図の URL はここからコピーして渡せます。
 ```

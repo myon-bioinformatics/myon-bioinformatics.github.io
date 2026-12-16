@@ -11,13 +11,13 @@ import pytest
 from test_front_page import ROOT, browser, expect, site  # shared staged site and Chromium
 
 
-CLIP = '#tools-chrome [data-menu="save"]'           # 💾 PySaiyanWeBoo's side save menu: 🕘 what was copied, at its foot
-SHARE = '#tools-chrome [data-menu="share"]'         # 📤 the side's share: the map's point link, open links and share text are its rows
+CLIP = '#tools-chrome [data-menu="clip"]'           # 📋 PySaiyanWeBoo's side clipboard: 🕘 what was copied
+SHARE = '#tools-chrome [data-menu="more"]'          # ⋯ this screen's actions: the map's point link, open links and share text are its rows
 MAP = '#map '                                     # 📍 PySaiyanWeBoo's coordinates part (scripts/map_tool.py gives it the manuscript's places and words)
 
 
 def clip(page, shown=True, menu=CLIP):
-    """💾 Opens (or shuts) a side menu (📤 with ``menu=SHARE``); its rows are made from the page as it is when it opens."""
+    """📋 Opens (or shuts) a side menu (⋯ with ``menu=SHARE``); its rows are made from the page as it is when it opens."""
     if page.locator(menu).evaluate('m => m.open') != shown:
         page.locator(menu + ' > summary').click()
     return page.locator(menu)
@@ -107,7 +107,7 @@ def test_map_links_pins_and_share_with_gif(site, browser):
         expect(side.locator('[data-share-quote]')).to_be_visible()                # … above the page's own quote
         shot('Nagoya Station: point links in the side 📤 and a 350 m region')
         clip(page, False, SHARE)
-        expect(clip(page).locator('[data-chrome-copy-row]')).to_have_count(0)    # 💾 holds no map rows now
+        expect(clip(page).locator('[data-chrome-copy-row]')).to_have_count(0)    # 📋 holds no map rows now
         clip(page, False)
         page.locator(MAP + '[data-pin]').click()
         expect(page.locator(MAP + '[data-pins-list]')).to_contain_text('名古屋駅')
@@ -118,7 +118,7 @@ def test_map_links_pins_and_share_with_gif(site, browser):
         expect(page.locator(MAP + '[data-note]')).to_have_text('コピーしました。')
         shared = page.evaluate('navigator.clipboard.readText()')
         clip(page, False, SHARE)
-        expect(clip(page).locator('[data-clip-held] a')).to_have_count(1)       # 🕘 💾 keeps what was copied
+        expect(clip(page).locator('[data-clip-held] a')).to_have_count(1)       # 🕘 📋 keeps what was copied
         expect(clip(page).locator('[data-clip-held] a')).to_have_attribute('title', shared)
         clip(page, False)
         assert parse_qs(urlsplit(shared).query)['lat'] == ['35.170915']
