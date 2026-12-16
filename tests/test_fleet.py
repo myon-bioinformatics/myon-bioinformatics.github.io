@@ -376,9 +376,16 @@ def test_screenshot_lanes_share_capture_policy(tmp_path):
     btk_package, = [package for package in lock["package"] if package["name"] == "browsertestkit"]
     btk_sha = btk_package["source"]["git"].rsplit("#", 1)[1]
     assert len(btk_sha) == 40 and all(ch in "0123456789abcdef" for ch in btk_sha)
-    assert "browsertestkit" in tomllib.loads((ROOT / "pyproject.toml").read_text())["dependency-groups"]["samples"]
-    assert "uv run --locked --only-group samples python scripts/project_pages.py --stage .generated-site" in job
-    assert "uv run --locked --only-group samples python -m scripts.ci_checks capture-stagehand-screenshots" in job
+    groups = tomllib.loads((ROOT / "pyproject.toml").read_text())["dependency-groups"]
+    assert {"include-group": "preview"} in groups["samples"]
+    project, = [pkg for pkg in lock["package"] if pkg["name"] == "myon-bioinformatics-github-io-tests"]
+    deps = project["dev-dependencies"]
+    pages = {item["name"] for item in deps["pages"]}
+    assert not pages.intersection({"playwright", "pillow", "browsertestkit"})
+    assert {item["name"] for item in deps["preview"]} == pages | {"browsertestkit"}
+    assert "npx playwright install" in job
+    assert "uv run --locked --only-group preview python scripts/project_pages.py --stage .generated-site" in job
+    assert "uv run --locked --only-group preview python -m scripts.ci_checks capture-stagehand-screenshots" in job
     assert "repository: myon-bioinformatics/BrowserTestKit" not in job
     assert ".test-deps/btk-server" not in job
 
