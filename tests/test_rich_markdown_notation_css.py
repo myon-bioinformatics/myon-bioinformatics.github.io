@@ -64,6 +64,27 @@ frame:
     assert "<pre>" in refused and "border-image" not in refused
 
 
+def test_rich_disclosure_delegates_toon_in_build_preview_and_terminal(monkeypatch):
+    monkeypatch.syspath_prepend(str(ROOT / "vendor/dragowing"))
+    monkeypatch.setattr(RICH, "_drawn", lambda: {})
+    source = md.details("数式の詳細", md.code_block("math:\n  frac[2]: x,2", "toon"))
+    for shown in (RICH.render_fragment(source, build_time={}, heading_ids=True),
+                  RICH.preview(source), RICH.preview(source, paged=True)):
+        detail = shown.split("<details>", 1)[1].split("</details>", 1)[0]
+        assert "<summary>数式の詳細</summary>" in detail
+        assert "<math" in detail and "<mfrac>" in detail
+        assert "language-toon" not in detail and "rich-fence-error" not in detail
+    terminal = RICH.render_terminal(source, color=False)
+    assert "数式の詳細" in terminal and "x" in terminal and "2" in terminal
+    assert "frac[2]" not in terminal and "\x1b" not in terminal
+    assert RICH.opened_base64("note.md.b64", RICH.saved("markdown", source, None)["base64"]) == source
+
+    invalid = md.details("不正入力", md.code_block('unknown: "<script>alert(1)</script>"', "toon"))
+    refused = RICH.preview(invalid)
+    assert "rich-fence-error" in refused and "language-toon" in refused
+    assert "<script>" not in refused and "&lt;script&gt;" in refused
+
+
 def test_an_alert_brings_the_alert_styles_and_nothing_else():
     css = RICH.notation_css(_drawn(ALERT), md)
     assert css.startswith(md.alert_stylesheet()) and css.endswith(RICH.ALERT_THEME_CSS)
