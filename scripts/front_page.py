@@ -199,8 +199,8 @@ def project_catalog(catalog: dict, curated: list, samples=frozenset()) -> list[d
 
 
 # ── notations: the same data as cards (web), XML-like, JSON and Markdown ────────────────────────────────────────────
-# Everything a reader sees in a notation is written here. The page script only shows one of them, removes the projects
-# a search hides, and fills the AI highlight templates with what the GitHub API returns.
+# Everything a reader sees in a notation is written here. The page script only shows one of them and removes the
+# projects a search hides.
 
 def _e(text) -> str:
     return html.escape(str(text), quote=False)
@@ -222,10 +222,9 @@ def _xml(indent: int, *parts: str, empty: bool = False) -> str:
                  attrs={'class': 'xml-line', 'style': f'--indent: {indent}', 'data-empty': empty})
 
 
-def _tag(text: str, slots: bool = False) -> str:
-    """One XML-like tag; with ``slots``, ``{field}`` becomes a slot the page script fills (AI highlights)."""
-    text = _e(text)
-    return '<span class="xml-tag">' + (re.sub(r'\{(\w+)\}', r'<span data-field="\1"></span>', text) if slots else text) + '</span>'
+def _tag(text: str) -> str:
+    """One XML-like tag."""
+    return '<span class="xml-tag">' + _e(text) + '</span>'
 
 
 def _json_scalar(value) -> str:
@@ -287,18 +286,6 @@ def profile_html(profile: dict, notation: str) -> str:
         f'<li class="timeline-item">{_year_time(entry["year"])}<div class="tl-body"><strong>{_e(entry["title"])}</strong>'
         f'<p>{_e(entry["desc"])}</p></div></li>' for entry in profile['career']) + '</ol>'
     return ui.tabs_html((('About', f'<p class="about-text">{_e(profile["about"])}</p>'), ('Skills', skills), ('Career', career)), id='profile')
-
-
-AI_FALLBACK = [
-    {'name': 'ollama/ollama', 'desc': 'Get up and running with Llama 3.3, DeepSeek-R1, Gemma 2, and other large language models.',
-     'url': 'https://github.com/ollama/ollama', 'stars': None, 'language': 'Go'},
-    {'name': 'vllm-project/vllm', 'desc': 'A high-throughput and memory-efficient inference and serving engine for LLMs.',
-     'url': 'https://github.com/vllm-project/vllm', 'stars': None, 'language': 'Python'},
-    {'name': 'langchain-ai/langchain', 'desc': 'Building applications with LLMs through composability.',
-     'url': 'https://github.com/langchain-ai/langchain', 'stars': None, 'language': 'Python'},
-    {'name': 'huggingface/transformers', 'desc': 'State-of-the-art Machine Learning for Pytorch, TensorFlow, and JAX.',
-     'url': 'https://github.com/huggingface/transformers', 'stars': None, 'language': 'Python'},
-]
 
 
 def project_card_labels(written: dict, projects: list[dict]) -> dict[str, str]:
@@ -541,7 +528,6 @@ def document(root: Path | None = None, ui=None, samples=frozenset(), guide_demos
     data = f'<script type="application/json" id="page-data">{_inline_json({"modes": MODES, "defaultViewMode": mode})}</script>\n'
     script = ui.module_script('\n'.join((ui.js_source('collection.js'), SCRIPT)))
     data += f'<script type="application/json" id="projects-data">{_inline_json([{**p, "label": labels.get(p["name"], p["name"])} for p in projects])}</script>\n'
-    data += f'<script type="application/json" id="ai-data">{_inline_json(AI_FALLBACK)}</script>\n'
     github = ('      <p class="more">More on <a href="https://github.com/myon-bioinformatics" target="_blank" '
               'rel="noopener noreferrer">GitHub</a></p>\n')
     sections = {'intro': lambda entry: intro_section_html(root), 'profile': lambda entry: profile_section_html(views_html(profile), entry),
@@ -691,14 +677,9 @@ def repository_details(projects, demos):
                                       attrs={'href': './' + row['file']}),
                           h.tag('p', row['label'], attrs=source_attrs(row['label']))))
     gifs = ''.join(gifs)
-    ai_rows = ''.join(h.tag('li', h.trusted_html(_link(p['url'], p['name'])), h.tag('p', p['desc'])) for p in AI_FALLBACK)
     return ('<details id="repository-details"><summary>' + ui_text('Repository details', 'リポジトリ詳細') +
             '</summary><ul>' + rows + '</ul></details>'
             '<details id="guide-demos"><summary>' + ui_text('GIF demos', 'GIF デモ') + '</summary><ul>' + gifs + '</ul></details>'
-            '<details id="ai-highlights"><summary>' + ui_text('AI highlights', 'AI ハイライト') + '</summary>'
-            '<p id="ai-highlights-status" role="status">Curated examples</p>'
-            '<button type="button" class="ui-button" id="ai-highlights-refresh">' + ui_text('Shuffle', '再選択') +
-            '</button><ul id="ai-highlights-list">' + ai_rows + '</ul></details>'
             '<p id="weekly">' + _link('https://github.com/myon-bioinformatics/myon-bioinformatics/blob/main/docs/weekly-view.md',
                                        '週次差分') + '</p>')
 
@@ -1180,48 +1161,6 @@ function bindRepositoryFilters() {
   update();
 }
 
-function bindAiHighlights() {
-  const details = document.getElementById('ai-highlights'), list = document.getElementById('ai-highlights-list');
-  const status = document.getElementById('ai-highlights-status');
-  const fallback = JSON.parse(document.getElementById('ai-data').textContent);
-  let pool = fallback, fetched = false;
-  const render = () => {
-    const shuffled = [...pool];
-    for (let i = shuffled.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
-    }
-    list.replaceChildren(...shuffled.slice(0, 3).map(item => {
-      const li = document.createElement('li'), link = document.createElement('a'), desc = document.createElement('p');
-      link.href = item.url; link.textContent = item.name;
-      desc.textContent = item.desc + ' · ' + item.language + (item.stars == null ? '' : ' · ★ ' + item.stars.toLocaleString());
-      li.append(link, desc); return li;
-    }));
-  };
-  document.getElementById('ai-highlights-refresh').addEventListener('click', render);
-  details.addEventListener('toggle', async () => {
-    if (!details.open || fetched) return;
-    fetched = true;
-    const controller = new AbortController(), timeout = setTimeout(() => controller.abort(), 2000);
-    let live = false;
-    try {
-      const res = await fetch('https://api.github.com/search/repositories?q=topic:ai+stars:>1000&sort=updated&order=desc&per_page=12',
-        {headers: {Accept: 'application/vnd.github.v3+json'}, signal: controller.signal});
-      if (!res.ok) throw Error('HTTP ' + res.status);
-      const result = await res.json();
-      const items = (Array.isArray(result.items) ? result.items : []).filter(item => {
-        try {const url = new URL(item.html_url); return url.protocol === 'https:' && url.hostname === 'github.com' && typeof item.full_name === 'string';}
-        catch {return false;}
-      }).map(item => ({name:item.full_name, url:item.html_url, desc:item.description || '', language:item.language || 'Code',
-                       stars:Number.isFinite(item.stargazers_count) ? item.stargazers_count : null}));
-      if (items.length) {pool = items; live = true;}
-    } catch {pool = fallback;}
-    finally {clearTimeout(timeout);}
-    status.textContent = live ? 'Recently updated AI projects from the public GitHub API.' : 'Curated examples — live GitHub data is unavailable.';
-    render();
-  });
-}
-
 (() => {
   const stored = readStored(VIEW_MODE_BASE_KEY) === configuredViewMode ? readStored(VIEW_MODE_KEY) : null;
   const showIntro = lang => {
@@ -1241,5 +1180,4 @@ function bindAiHighlights() {
   });
   applyViewMode(normalizeViewMode(stored || configuredViewMode));
   bindRepositoryFilters();
-  bindAiHighlights();
 })();'''

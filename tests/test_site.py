@@ -1866,7 +1866,7 @@ def test_tools_shell_has_one_normalized_return_link():
 
 
 # ═══ 🐍 front page (scripts/front_page.py) ═══════════════════════════════════════════════════════════════════════
-# The catalog rules and the four notations are Python; the browser only switches, filters and fills AI highlights.
+# The catalog rules and the four notations are Python; the browser only switches and filters.
 
 def _front():
     spec = importlib.util.spec_from_file_location('front_page', ROOT / 'scripts/front_page.py')
@@ -1979,8 +1979,8 @@ def test_front_page_notations_carry_the_same_profile():
 
 def test_the_front_page_is_three_pages_of_consoles_with_optional_search_and_information():
     """🎮 The front page is three pages of one manuscript (docs/intro.md, ``---``): the profile, 🚀 a row of a console per active
-    repository and 🧰 a row of a console per tool place. Search, AI highlights and original GIFs remain in compact disclosures;
-    the weekly note links to the parent repository. No parallel card renderer or nested GIF tabs."""
+    repository and 🧰 a row of a console per tool place. Search and original GIFs remain in compact disclosures;
+    the weekly note links to the parent repository and the AI highlights are gone. No parallel card renderer or nested GIF tabs."""
     front = _front()
     text = (ROOT / 'docs/intro.md').read_text(encoding='utf-8')
     pages = [part for part in re.split(r'^---$', text, flags=re.M)]
@@ -1992,7 +1992,8 @@ def test_the_front_page_is_three_pages_of_consoles_with_optional_search_and_info
     assert shelf('projects').count('<a class="ui-console"') == len(catalog)
     assert shelf('tools').count('<a class="ui-console"') == len(front.tool_consoles())
     assert '<span class="ui-console-screen">🧬</span>' in shelf('projects')                 # 📦 Projects' emoji
-    for kept in ('id="ai-highlights"', 'id="project-search-input"', 'id="guide-demos"', 'id="weekly"', 'id="projects-data"'):
+    assert 'ai-highlights' not in page and 'api.github.com/search' not in page
+    for kept in ('id="project-search-input"', 'id="guide-demos"', 'id="weekly"', 'id="projects-data"'):
         assert kept in page, kept
     assert 'tag-btn' not in page and not hasattr(front, 'projects_html') and not hasattr(front, 'portal_cards')
 
