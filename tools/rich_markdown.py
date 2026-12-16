@@ -1081,8 +1081,9 @@ def panel(ui):
                       f'aria-label="{label}" accept="{",".join(formats)}">')
     # 📂 opens them: 📚 the notes in one pull-down (a lone note is a row), 📗 the handbook as a row
     notes = [{"label": label, "value": Path(path).stem} for path, label in entries if path != SOURCE]
-    if len(notes) > 16:
-        raise ValueError(f"📂 📚 lists up to 16 notes beside the handbook, not {len(notes)}")
+    # PySaiyanWeBoo chrome: one pull-down holds 2..24 options (raised from 16 for catalogue growth).
+    if len(notes) > 24:
+        raise ValueError(f"📂 📚 lists up to 24 notes beside the handbook, not {len(notes)}")
     opens = ([{"label": "📚 解説ノート", "key": "note", "options": notes}] if len(notes) > 1
              else [{"label": note["label"], "key": note["value"]} for note in notes])
     opens.append({"label": dict(entries)[SOURCE], "key": Path(SOURCE).stem})

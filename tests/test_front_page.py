@@ -390,7 +390,7 @@ Object.defineProperty(navigator, 'clipboard', {value: {
     disclosure.locator("summary").click()
     expect(box).to_be_hidden()
     expect(box).to_have_value(edited)
-    menu = '.ui-chrome [data-menu="save"]'                                 # 📋 the copies at 💾's foot copy the draft as it is now
+    menu = '.ui-chrome [data-menu="clip"]'                                 # 📋 the side's clipboard copies the draft as it is now
     page.locator(menu + " > summary").click()
     copy = page.locator(menu + " [data-chrome-copy-row]")
     expect(copy).to_have_text(["📋 Markdown 原稿"])
@@ -720,7 +720,10 @@ def test_every_tool_page_says_its_own_help_from_the_same_side(page, site, tool):
 
 @pytest.mark.parametrize("width", (320, 1280))
 def test_rich_markdown_contents_bring_each_heading_of_the_build_into_view(page, width):
-    """📑 The static 目次 above the build's document: each entry scrolls its heading into view without leaving the view."""
+    """📑 The static 目次 above the build's document: each entry scrolls its heading into view without leaving the view.
+
+    PySaiyanWeBoo's ☰ may stamp figure-internal h2–h4 that had no id as ``<view>-part-N`` (``data-part``); those are
+    spot anchors, not manuscript headings, so the 目次 is compared only to headings the build already id'd."""
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
     page.set_viewport_size({"width": width, "height": 600})
@@ -736,7 +739,7 @@ def test_rich_markdown_contents_bring_each_heading_of_the_build_into_view(page, 
     targets = [href[1:] for href in hrefs]
     assert len(set(targets)) == len(targets)
     headings = page.locator("#rich-markdown-document :is(h1, h2, h3, h4, h5, h6)[id]").evaluate_all(
-        "headings => headings.map(heading => heading.id)")
+        "headings => headings.filter(h => h.dataset.part === undefined).map(heading => heading.id)")
     assert headings == targets
     assert page.evaluate("""targets => targets.every(id =>
       [...document.querySelectorAll('[id]')].filter(node => node.id === id).length === 1)""", targets)
@@ -1798,7 +1801,7 @@ def test_copy_url_is_a_row_of_the_side_clipboard(filters):
     button = filters.locator("#projects-render-root .project-copy").first
     expect(button).to_be_hidden()
     name, url = button.get_attribute("data-chrome-copy"), button.get_attribute("data-copy")
-    menu = '.ui-chrome [data-menu="save"]'
+    menu = '.ui-chrome [data-menu="clip"]'
     filters.locator(menu + " > summary").click()
     rows = filters.locator(menu + " [data-chrome-copy-row]")
     expect(rows).to_have_count(filters.locator("#projects-render-root .project-copy").count())
@@ -2693,7 +2696,7 @@ def test_portfolio_language_and_tool_io_follow_shared_chrome(page, width, theme)
     expect(rail.locator('[data-menu="open"] [data-chrome-io-row]').filter(has_text="Import MusicXML")).to_be_visible()
     saver.click()
     expect(rail.locator('[data-menu="save"] [data-chrome-io-row]').filter(has_text="Export MusicXML")).to_be_visible()
-    sharing = rail.locator('[data-menu="share"]')
+    sharing = rail.locator('[data-menu="more"]')                           # 📤 inside ⋯
     sharing.locator("summary").click()
     expect(sharing.locator("[data-share-quote]")).to_be_visible()
     expect(sharing.locator("[data-share-x]")).to_have_attribute("href", re.compile(r"^https://x\.com/intent/tweet\?"))
