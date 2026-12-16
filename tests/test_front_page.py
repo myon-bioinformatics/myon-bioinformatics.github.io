@@ -421,8 +421,9 @@ def test_rich_markdown_presets_keep_blocks_and_styles_in_the_safe_preview(page, 
     notes = page.locator('#tools-chrome [data-chrome-choice="note"] option')
     expect(page.locator("#rich-markdown-document")).to_be_visible()
     expect(box).to_be_hidden()
+    gathers = [path for path, _ in rich.preset_entries() if rich.GATHER.search((ROOT / path).read_text(encoding="utf-8"))]
     assert notes.evaluate_all("nodes => nodes.map(node => ['docs/' + node.value + '.md', node.textContent])") == [
-        list(row) for row in rich.preset_entries() if row[0] != rich.SOURCE]
+        list(row) for row in rich.preset_entries() if row[0] not in gathers]
     assert not any(url.endswith("/rich-markdown/python.json") for url in requests)
     choose(page, COLOURS, theme)
     page.locator('.ui-chrome [data-menu="settings"] > summary').click()
@@ -433,6 +434,8 @@ def test_rich_markdown_presets_keep_blocks_and_styles_in_the_safe_preview(page, 
         rich.SOURCE: page.locator("#rich-markdown-document").inner_html()}
     documents = rich.preset_documents()                              # 🧲 the handbook opens gathered
     for path, _ in rich.preset_entries():
+        if path not in fragments:                                    # 🗂️ the whole site is drawn by the room: its own test
+            continue
         source = documents[path]
         expected = page.evaluate("""html => {
             const template = document.createElement('template');
@@ -1582,6 +1585,39 @@ def test_better_than_word_opens_and_saves_the_same_formats_and_shows_its_layers_
     target["tools-better-than-word-formats-and-layers"].write_bytes(gif)
 
 
+def test_every_page_of_the_site_opens_as_one_paged_manuscript_with_a_gif(page):
+    """🗂️ 📂's row opens the whole site as one manuscript, a page each: the room draws it (it is not shipped drawn), 🔍
+    改ページプレビュー shows 🏠 the front page and each 🧰 page as its own page. Frames go to
+    test-results/tools/tools-site-pages-<UTC>.gif."""
+    import pysaiyanweboo as ui
+    from tools import rich_markdown as rich
+    page.set_viewport_size({"width": 640, "height": 800})
+    errors = []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    page.goto("/tools/#better-than-word")
+    page.wait_for_function("uiViews.current === 'better-than-word' && document.querySelector('.ui-chrome[data-js]')")
+    cam = ui.GifCamera(page)
+    menu = page.locator('#tools-chrome [data-menu="open"]')
+    menu.locator("> summary").click()
+    cam.hold(500)
+    menu.locator('[data-chrome-action="site-pages"]').click()
+    text = rich.preset_documents()["docs/site-pages.md"]
+    expect(page.locator("#rich-markdown-source")).to_have_value(text, timeout=60000)
+    live = page.frame_locator("#rich-markdown-live")
+    expect(live.locator("h1").first).to_have_text("🗂️ サイトの全ページ", timeout=180000)
+    cam.hold(700)
+    page.locator("#rich-markdown-layer").select_option("paged")
+    pages = len(re.findall(r"^# [^\n]+\n\n原稿：`", text, re.M))
+    expect(live.locator("section.markdown-page")).to_have_count(pages + 1, timeout=180000)   # the note's own words, then each page
+    expect(live.locator("section.markdown-page h1")).to_have_count(pages + 1)
+    expect(live.locator(".rich-fence-error")).to_have_count(0)
+    cam.hold(700)
+    assert errors == []
+    gif = ui.encode_gif(cam.shots, width=392)
+    target = ui.gif_targets(ROOT / "test-results" / "tools", ["tools-site-pages"], run_details=["timestamp"])
+    target["tools-site-pages"].write_bytes(gif)
+
+
 def write_default_mode(site, mode):
     """Exercise the browser with another build-time default; the 🗺️ Page rows are checked in test_site.py."""
     path = site[0] / "index.html"
@@ -2564,10 +2600,8 @@ def test_front_page_english_locale_cross_repo(request, site, locale_front, local
                 choose(page, COLOURS, theme)
                 choose(page, "[data-lang]", "ja")
                 expect(page.locator("html")).to_have_attribute("lang", "ja")
-                expect(page.locator('#intro [lang="ja"]')).to_contain_text("Pythonの標準ライブラリ")
-                expect(page.locator('#intro [lang="ja"]')).to_be_visible()
-                expect(page.locator("#intro h2")).to_have_count(1)
-                expect(page.locator("#intro-title")).to_have_text("👋 はじめまして")
+                expect(page.locator(".ui-door-card p")).to_contain_text("Pythonの標準ライブラリ")   # 🐦 who made the site, in the foot
+                expect(page.locator("#intro")).to_have_count(0)
                 expect(page.locator('#maps + .project-sample img')).to_have_attribute("alt", "🎥 📍 地図URL・座標ピン留め")
                 choose(page, "[data-lang]", "en")
                 expect(chrome.locator('option[value="ja"]')).to_have_text("日本語")
@@ -2591,10 +2625,7 @@ def test_front_page_english_locale_cross_repo(request, site, locale_front, local
                 page.reload()
             expect(page.locator("#tools-chrome [data-lang]")).to_have_value("en")
             expect(page.locator("body")).to_have_attribute("data-ui-theme", theme)
-            expect(page.locator('#intro [lang="en"]')).to_contain_text("standard-library Python")
-            expect(page.locator('#intro [lang="en"]')).to_be_visible()
-            expect(page.locator("#intro-title")).to_have_text("👋 Hello")
-            expect(page.locator('#intro [lang="ja"]')).to_be_hidden()
+            expect(page.locator(".ui-door-card p")).to_contain_text("standard-library Python")
             expect(page.locator("#tools .portal-card")).to_have_count(len(front.PORTAL))
             expect(page.locator("#guide-demos")).to_have_accessible_name("🎞 GIF demo")
             items = observe(page, target_lang="en")
@@ -2670,8 +2701,7 @@ def test_portfolio_language_and_tool_io_follow_shared_chrome(page, width, theme)
     expect(header.locator('[data-menu="favorites"]')).to_be_attached()
     settings.click()
     chrome.locator("[data-lang]").select_option("ja")
-    expect(page.locator('#intro [lang="ja"]')).to_be_visible()
-    expect(page.locator('#intro [lang="en"]')).to_be_hidden()
+    expect(page.locator(".ui-door-card p")).to_contain_text("Pythonの標準ライブラリ")   # 🐦 who made the site, in the foot
     expect(page.locator("#projects h2")).to_contain_text("プロジェクト")
 
     page.goto("/tools/#listen")
@@ -2707,8 +2737,12 @@ def test_portfolio_language_and_tool_io_follow_shared_chrome(page, width, theme)
 
     page.goto("/")
     expect(chrome.locator("[data-lang]")).to_have_value("en")
-    expect(page.locator('#intro [lang="en"]')).to_be_visible()
-    expect(page.locator('#intro [lang="ja"]')).to_be_hidden()
+    expect(page.locator(".ui-door-card p")).to_contain_text("standard-library Python")
+    page.locator(".ui-door-card-open").click()                             # 🐦 opens over the page: the words, then the links
+    expect(page.locator(".ui-door-card")).to_be_visible()
+    expect(page.locator(".ui-door-card a").first).to_have_attribute("target", "_blank")
+    page.keyboard.press("Escape")
+    expect(page.locator(".ui-door-card")).to_be_hidden()
 
 
 def test_music_workshop_runs_python_cochlea_for_demo_tone_without_microphone(page):

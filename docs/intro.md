@@ -4,17 +4,30 @@ I started in bioinformatics and moved into security and backend development. I b
 
 ## 🗺️ Page
 
-The front page in reading order (`layout`): the built-in sections (`intro`, `profile`, `projects`, `ai-highlights`, `tools`, each once) and up to eight Markdown documents (a row with `source`, a reviewed `docs/*.md`), each with its heading (`title`, and `title_ja` when the Japanese differs) and an optional line under it (`note`, `note_ja`). The intro's heading is its own first line. A table's number columns in a document are drawn as 📊 bars. `view` is the first display mode of Profile and Projects (`modern`, `xml-like`, `json`, `markdown`, `github-like`); 🎛️ switches it.
+The front page in reading order (`layout`): the built-in sections (`profile`, `projects`, `ai-highlights`, `tools`, each once, and `intro` if the 👋 above should also stand on the page) and up to eight Markdown documents (a row with `source`, a reviewed `docs/*.md`), each with its heading (`title`, and `title_ja` when the Japanese differs) and an optional line under it (`note`, `note_ja`). The intro's heading is its own first line. A table's number columns in a document are drawn as 📊 bars. `view` is the first display mode of Profile and Projects (`modern`, `xml-like`, `json`, `markdown`, `github-like`); 🎛️ switches it.
 
 ```toon
 view: modern
-layout[6]{id,title,title_ja,note,note_ja,source}:
-  intro,"","","","",""
+layout[5]{id,title,title_ja,note,note_ja,source}:
   profile,🧑‍💻 Profile,🧑‍💻 プロフィール,"","",""
   projects,🚀 Projects,🚀 プロジェクト,"Each card is a public repository: the title opens GitHub, 🌐 Pages opens the live site when there is one, and 📄 opens a recorded example on this portfolio.",カードは公開リポジトリです。タイトルでGitHub、🌐 Pagesで公開サイト、📄でこのポートフォリオに記録した見本を開けます。,""
   ai-highlights,🤖 AI & Tech Highlights,🤖 AI・技術の注目例,"","",""
   tools,🧰 Tools,🧰 ツール,"Browser tools. 🧩 shows their source repositories; find guides, checks and GIFs under 🌐 Pages in Projects.",ブラウザで使う道具。🧩 は作りに使ったリポジトリ（それぞれの使い方・検証・GIF は 🚀 プロジェクトの 🌐 Pages）。,""
   weekly,🗓️ 週次ノート,"",前の週にマージした PR を、毎週月曜に Markdown（docs/weekly-view.md）へ書き出しています。表の数値の列は 📊 棒になります。,"",docs/weekly-view.md
+```
+
+## 🐦 About
+
+The 🐦 at the foot of every page opens a card: the 👋 above (docs/intro.ja.md in Japanese) and these links (`label` is its emoji and name).
+
+```toon
+about:
+  label: 自己紹介
+  links[4]{label,href}:
+    🐙 GitHub,"https://github.com/myon-bioinformatics"
+    🔆 lit.link,"https://lit.link/myon123"
+    🌳 Linktree,"https://linktr.ee/myon123"
+    🐦 X (Twitter),"https://twitter.com/myonitbusiness"
 ```
 
 ## 🧑‍💻 Profile
@@ -222,13 +235,15 @@ pages[12]{tool,source,from}:
 | 🏠 の一覧 | 🧰 Tools では、道具の名前を押すとその道具の画面へ |
 | 🚪 | 下の一覧から、ほかの道具やページへ |
 | 💬 | どのページからでも、道具やリポジトリのことを聞ける |
+| 🐦 | どのページでも、下の 🐦 で自己紹介とリンク（GitHub・X など）が開く |
 | ❓ 💡 | どのページでも、そのページの使い方とヒントがここに出る |
 
 ## 💡 ヒント
 
 ```toon
-hints[3]{target,title,text}:
+hints[4]{target,title,text}:
   ".ui-chrome [data-menu=spots] > summary",☰ このページの中,ページの目次（見出し）が並び、押すとそこへ移ります。
   ".ui-chrome [data-menu=chat] > summary",💬 チャット,道具やリポジトリのことを聞けます。
   "#door",🚪 ほかのページへ,ここから、ほかの道具やページへ移れます。
+  ".ui-door-card-open",🐦 自己紹介,作った人のメッセージと、GitHub・X などへのリンクが開きます。
 ```
