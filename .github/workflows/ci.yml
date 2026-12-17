@@ -137,7 +137,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/DRAgoWing
-          ref: e775557b45f18da000f89066de5d418c1c5dbd8a # merged DRAgoWing #239
+          ref: fb972c2272027def1b26bcf73113ad39e508aa38 # DRAgoWing #254 table-only workshop
           path: .test-deps/flow/DRAgoWing
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
@@ -225,7 +225,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/DRAgoWing
-          ref: e775557b45f18da000f89066de5d418c1c5dbd8a # merged DRAgoWing #239
+          ref: fb972c2272027def1b26bcf73113ad39e508aa38 # DRAgoWing #254 table-only workshop
           path: .test-deps/flow/DRAgoWing
           persist-credentials: false
       - name: Stage BlueProbe standalone DOM observer for E34 and locale acceptance

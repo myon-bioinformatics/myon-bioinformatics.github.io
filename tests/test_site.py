@@ -838,7 +838,8 @@ def test_simplex_cells_reorders_the_provider_without_changing_its_scripts():
         assert panel.index('id="data-table"') < panel.index('id="heatmap-form"')
         assert 'scope: "dragowing-heatmap/2"' in panel
         assert 'data-chrome-io="📊 Excel"' in panel
-        assert 'href="#slide-studio"' in panel
+        assert all(f'id="{name}"' not in panel for name in ('export-heading', 'raster', 'b64panel', 'copy-scene', 'copy-svg'))
+        assert 'Image Studio 連携' not in panel and 'href="#slide-studio"' not in panel
     assert not (SITE / "tools/simplex-cells/index.html").exists()
 
 
@@ -962,7 +963,7 @@ def test_one_card_places_a_tool_everywhere(monkeypatch):
 
 def test_the_service_catalog_names_where_the_cards_place_their_tools():
     """🧰 A card is where its tool is (tools/#<id>, a #panel of the screen); services.json, which other repositories read, names the
-    same places, and a relative's shortcut (the heatmap's to 🖼️) is no second door."""
+    same places."""
     services = json.loads((ROOT / 'services.json').read_text(encoding='utf-8'))['services']['projects']
     assert 'browserTools' not in services['Ironmate']                           # 🎵 no card of its own any more
     assert set(services['Ironmate']) == {'slides'}
@@ -1290,7 +1291,7 @@ def test_ironmate_pptx_status_is_prototype_not_product_ready():
     assert '<a class="ui-console" href="./tools/#slide-studio">' in html and "Open Repository" not in html   # 🎮 the console opens the tool
     card = next(card["text"] for card in _front().PORTAL if card["id"] == "slide-studio")                    # its words: the screen's board
     assert "PPTX対応は計画段階" not in card
-    assert "ヒートマップのシーン JSON" in card and "PPTX" in card
+    assert "ヒートマップのシーン JSON" not in card and "PPTX" in card
 
 
 def test_tool_cards_are_named_for_what_they_do_not_for_a_repository():
@@ -1387,12 +1388,10 @@ def test_ironmate_publication_places_the_editor_alone_with_its_brand_assets(tmp_
     import pysaiyanweboo as ui
     panels = {
         "tools/slide-studio/index.html": (studio.read_bytes(), "myon-bioinformatics/Ironmate"),
-        "tools/simplex-cells/index.html": (b'<a href="https://myon-bioinformatics.github.io/tools/#image-studio">heat</a>', None),
     }
     rendered = html.unescape(PAGES.render_shell(ui, panels).decode())
     assert 'id="browser-tools"' not in rendered and all(marker not in rendered for marker in ('id="digest"', '#digest', '画像一覧'))
     assert "tools/#image-studio" not in rendered and "data-slide-handoff" not in rendered
-    assert 'href="#slide-studio">heat' in rendered
     out = tmp_path / "site"                                              # 🧩 a build with the editor alone is the whole card
     checkout = tmp_path / "checkout"
     checkout.mkdir()
