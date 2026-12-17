@@ -128,3 +128,23 @@ class NumberRowTests(unittest.TestCase):
         self.assertEqual(js.count("event.shiftKey"), 2)
         self.assertFalse(any(word in keys for keys, _ in music.PC_KEYS for word in ("Ctrl", "Alt", "⌘", "Cmd")))
         self.assertIn('"Am": [[9, 11, 12', js)
+
+
+class CompositionWordsTests(unittest.TestCase):
+    def test_what_the_composer_says_is_the_manuscripts(self):
+        """🎼 The composer's words (its page and player) are docs/tool-listen.md's ``song_`` words in the app: listen fence."""
+        import json
+        import re
+        root = Path(__file__).resolve().parents[1]
+        source = (root / "scripts/publish_composition.py").read_text(encoding="utf-8")
+        code = "\n".join(line.split("#")[0].split("// ")[0] for line in source.split('"""', 1)[1].split('"""', 1)[1].splitlines())
+        self.assertIsNone(re.search("[ぁ-んァ-ヶ一-龯]", code))                   # 🗣️ none left in the code, comments aside
+        self.assertIn(music.WORDS["song_cochlea_hint"], music.EDITOR_HTML)
+        self.assertIn('<abbr title="beats per minute', music.EDITOR_HTML)
+        self.assertEqual([name for name, *_ in music.TRACKS][1], music.WORDS["song_chords"])
+        js = music.audition_js("https://runtime.example/pyodide/")
+        said = json.loads(re.search(r"const words = (\{.*?\}), word = ", js)[1])
+        self.assertEqual(said, {name: text for name, text in music.WORDS.items() if name.startswith("song_")})
+        used = set(re.findall(r'words\.(song_\w+)|word\("(song_\w+)"', js)) | set(re.findall(r'said\("(song_\w+)"\)', js))
+        used = {name for pair in used for name in (pair if isinstance(pair, tuple) else (pair,)) if name}
+        self.assertTrue(used <= set(said), used - set(said))

@@ -1650,15 +1650,33 @@ def test_video_preview_and_tracks_share_a_responsive_workspace(page, width, them
         assert tracks["y"] >= preview["y"] + preview["height"] - 1
     assert page.locator("#video-play").bounding_box()["y"] < page.locator("#video-stage").bounding_box()["y"]
     assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
-    page.locator("#video-speech").fill("hello|1200")
+    timeline = page.locator("#video-timeline [data-ui-media-timeline]")
+    expect(timeline).to_be_visible()
+    expect(timeline).to_have_attribute("data-duration-us", "12000000")
+    expect(timeline).to_have_attribute("data-position-us", "0")
+    expect(timeline.locator('[data-track="speech"] [data-clip]')).to_have_count(3)
+    expect(page.locator("#video-caption")).to_have_text("画面右上の共有ボタンを押します")
+    assert page.locator("#video-timeline").bounding_box()["y"] < page.locator("#video-stage").bounding_box()["y"]
+    page.locator("#video-speech").fill("hello|1200\nworld|1200")
+    expect(timeline).to_have_attribute("data-duration-us", "2400000")
+    expect(page.locator("#video-caption")).to_have_text("hello")
+    page.locator("#video-play").click()
+    page.wait_for_function("Number(document.querySelector('#video-timeline [data-ui-media-timeline]').dataset.positionUs) > 0")
+    expect(timeline.locator('[data-track="speech"] [data-clip="speech-1"]')).to_have_attribute("aria-current", "time", timeout=5000)
+    expect(page.locator("#video-caption")).to_have_text("world")
+    expect(timeline).to_have_attribute("data-position-us", "2400000", timeout=5000)
     page.locator("#video-layer").select_option("plan")
     layer = page.locator("#video-layer-view")
     expect(layer).to_contain_text("portfolio-video-plan/1")
     plan = json.loads(layer.inner_text())
-    assert plan["duration_us"] == 1_200_000
-    assert plan["speech"][0]["text"] == "hello"
+    assert plan["duration_us"] == 2_400_000
+    assert [clip["text"] for clip in plan["speech"]] == ["hello", "world"]
     page.locator("#video-stop").click()
     expect(page.locator("#video-status")).to_have_text("停止しました。")
+    expect(timeline).to_have_attribute("data-position-us", "0")
+    page.locator("#video-speech").fill("")
+    expect(timeline).to_have_count(0)
+    expect(page.locator("#video-caption")).to_be_hidden()
 
 
 CONSOLES = "#projects a.ui-console"

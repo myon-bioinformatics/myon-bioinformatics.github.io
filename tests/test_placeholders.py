@@ -44,7 +44,7 @@ def test_native_html_hints_on_fields_and_images():
 def test_semantic_elements_replace_generic_ones():
     front = (ROOT / "scripts" / "front_page.py").read_text(encoding="utf-8")
     assert "<time class=\"tl-year\"" in front and "<search" not in front        # 🎮 the shelves replaced the project search
-    assert "<abbr " in (ROOT / "scripts" / "publish_composition.py").read_text(encoding="utf-8")
+    assert "_marked(" in (ROOT / "scripts" / "publish_composition.py").read_text(encoding="utf-8")   # 📝 <abbr> from the manuscript's abbr
 
 
 def test_skill_bar_geometry_is_on_the_8px_grid():
@@ -77,7 +77,8 @@ def test_controls_use_datalists_abbr_and_modern_css():
     studio = (ROOT / "scripts" / "publish_composition.py").read_text(encoding="utf-8")
     for list_id in ("song-bpm-presets", "song-order-presets"):
         assert f'list="{list_id}"' in studio and f'<datalist id="{list_id}">' in studio
-    assert 'translate="no"' in studio and '<abbr ' in studio and "ERB" in studio and "dBFS" in studio
+    assert 'translate="no"' in studio and "_marked(" in studio
+    assert "ERB,Equivalent" in (ROOT / "docs" / "tool-listen.md").read_text(encoding="utf-8") and "dBFS,decibels" in (ROOT / "docs" / "tool-listen.md").read_text(encoding="utf-8")
     assert 'popovertarget="song-syntax-help"' in studio and 'id="song-syntax-help" popover' in studio
     rich = (ROOT / "tools" / "rich_markdown.py").read_text(encoding="utf-8")
     assert '<abbr title="Comma-Separated Values">CSV</abbr>' in rich

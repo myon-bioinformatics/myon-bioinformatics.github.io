@@ -485,7 +485,7 @@ class ListenPanelTests(unittest.TestCase):
         for source in lab.SOURCES:
             self.assertIn(lab.WORDS[source], self.page)
         self.assertIn('<abbr title="Low-Pass Filter（低域通過フィルタ）">LPF</abbr>', self.page)
-        self.assertEqual(self.page.count("<abbr "), len(lab.ABBR))
+        self.assertEqual(self.page.count("<abbr "), sum(term in lab.WORDS["intro"] for term in lab.ABBR))   # 🎼 the rest are the composer's
         self.assertIn(f"<h1>{lab.TITLE}</h1>", self.page)
         self.assertIn("words.play", lab.LISTEN_SCRIPT)
         self.assertIn("words.stop", lab.LISTEN_SCRIPT)

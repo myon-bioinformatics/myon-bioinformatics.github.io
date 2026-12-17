@@ -38,13 +38,13 @@ CSS = """
 #video-clips img{width:2.5rem;height:2.5rem;object-fit:cover;border-radius:4px;background:#222}
 #video-layer-view{white-space:pre-wrap;overflow-wrap:anywhere;max-width:100%;max-height:24rem;overflow:auto;padding:12px;border:1px solid var(--ui-border);border-radius:8px}
 #video-timeline:empty{display:none}
+#video-stage:has(>img[hidden]):has(>canvas[hidden]){width:100%;aspect-ratio:auto;min-height:5rem;display:grid;align-items:center}
+#video-stage:has(>img[hidden]):has(>canvas[hidden]) #video-caption{position:relative;background:none}
 """
 
 EDITOR_HTML = """
 <section id="video-lab" class="ui-panel" data-video-editor data-ui-records data-words="{words}">
   <h1>{title}</h1>
-  <div class="ui-grid" data-video-workspace>
-    <section data-video-preview aria-label="{preview}">
   <div class="ui-studio-row" id="video-transport">
     <button class="ui-button" type="button" id="video-play">{play}</button>
     <button class="ui-button" type="button" id="video-stop">{stop}</button>
@@ -53,6 +53,9 @@ EDITOR_HTML = """
     <label class="ui-button" title="{open_plan_io}">{open_plan}<input type="file" id="video-open-plan" accept="application/json,.json" hidden data-chrome-io="{open_plan_io}"></label>
   </div>
   <p class="ui-status" id="video-status" role="status">{ready}</p>
+  <div id="video-timeline" hidden></div>
+  <div class="ui-grid" data-video-workspace>
+    <section data-video-preview aria-label="{preview}">
   <div id="video-stage" aria-label="{stage}">
     <img id="video-frame" alt="" decoding="async" hidden>
     <canvas id="video-canvas" width="720" height="1280" hidden></canvas>
@@ -73,7 +76,7 @@ EDITOR_HTML = """
     <fieldset class="ui-field" data-video-track="speech">
       <legend>{speech}</legend>
       <p class="ui-muted">{speech_note}</p>
-      <textarea class="ui-input" id="video-speech" data-ui-draft="portfolio-video-speech" rows="5" autocomplete="off" autocapitalize="sentences" placeholder="{speech_example}"></textarea>
+      <textarea class="ui-input" id="video-speech" data-ui-draft="portfolio-video-speech" rows="5" autocomplete="off" autocapitalize="sentences" placeholder="{speech_example}">{speech_example}</textarea>
     </fieldset>
     <fieldset class="ui-field" data-video-track="sfx">
       <legend>{sfx}</legend>
@@ -98,7 +101,6 @@ EDITOR_HTML = """
   </details>
     </section>
   </div>
-  <div id="video-timeline" hidden></div>
 </section>
 """
 
@@ -200,8 +202,8 @@ const paint = async (plan, position_us, {toCanvas = false} = {}) => {
   caption.textContent = spoken?.text || "";
   if (!visual) {
     frame.hidden = true;
+    canvas.hidden = !toCanvas;
     if (toCanvas) {
-      canvas.hidden = false;
       ctx.fillStyle = "#111";
       ctx.fillRect(0, 0, canvas.width, canvas.height);
       if (spoken) {
@@ -253,12 +255,12 @@ const wrapText = (text, x, y, maxWidth, lineHeight) => {
   if (line) ctx.fillText(line, x, drawY);
 };
 
-const stopPlayback = () => {
+const stopPlayback = (position_us = null) => {
   if (state.playing?.raf) cancelAnimationFrame(state.playing.raf);
   for (const audio of state.playing?.audios || []) { try { audio.pause(); } catch {} }
   try { speechSynthesis.cancel(); } catch {}
   state.playing = null;
-  timeline?.position(null);
+  timeline?.position(position_us);
 };
 
 const renderTimeline = plan => {
@@ -275,6 +277,15 @@ const renderTimeline = plan => {
     timeline.clear();
     say(words.no_timeline + error.message);
   }
+};
+
+// Keep the displayed plan live while idle; during playback its immutable snapshot drives all lanes.
+const refreshPreview = () => {
+  showLayer();
+  if (state.playing) return;
+  const plan = buildPlan();
+  renderTimeline(plan);
+  paint(plan, 0);
 };
 
 const playPlan = async ({record = false} = {}) => {
@@ -343,7 +354,7 @@ const playPlan = async ({record = false} = {}) => {
           if (!blob.size) say(words.no_webm);
           else { keep("video-kobo.webm", blob); say(words.saved_webm); }
         } else say(words.ended);
-        stopPlayback();
+        stopPlayback(plan.duration_us);
         return;
       }
       timeline?.position(position_us);
@@ -411,13 +422,14 @@ const addVisuals = files => {
       URL.revokeObjectURL(url);
       state.visuals = state.visuals.filter(row => row !== item);
       li.remove();
-      showLayer();
+      refreshPreview();
     };
+    ms.addEventListener("input", refreshPreview);
     li.append(thumb, name, ms, remove);
     $("video-clips").append(li);
     state.visuals.push(item);
   }
-  showLayer();
+  refreshPreview();
 };
 
 const addSfx = async files => {
@@ -453,13 +465,14 @@ const addSfx = async files => {
       URL.revokeObjectURL(url);
       state.sfx = state.sfx.filter(row => row !== item);
       li.remove();
-      showLayer();
+      refreshPreview();
     };
+    start.addEventListener("input", refreshPreview);
     li.append(name, start, remove);
     $("video-sfx-list").append(li);
     state.sfx.push(item);
   }
-  showLayer();
+  refreshPreview();
 };
 
 $("video-gif-files").addEventListener("change", event => {
@@ -470,11 +483,11 @@ $("video-sfx-files").addEventListener("change", event => {
   addSfx([...event.target.files || []]);
   event.target.value = "";
 });
-$("video-speech").addEventListener("input", showLayer);
-$("video-hold-ms").addEventListener("input", showLayer);
+$("video-speech").addEventListener("input", refreshPreview);
+$("video-hold-ms").addEventListener("input", refreshPreview);
 $("video-layer").addEventListener("change", showLayer);
 $("video-play").onclick = () => playPlan();
-$("video-stop").onclick = () => { stopPlayback(); say(words.stopped); };
+$("video-stop").onclick = () => { stopPlayback(); refreshPreview(); say(words.stopped); };
 $("video-export").onclick = () => playPlan({record: true});
 $("video-save-plan").onclick = () => {
   const plan = buildPlan();
@@ -489,15 +502,14 @@ $("video-open-plan").addEventListener("change", async event => {
     const plan = JSON.parse(await file.text());
     if (plan?.schema !== "portfolio-video-plan/1") throw new Error("schema");
     $("video-speech").value = (plan.speech || []).map(c => `${c.text}|${Math.round(c.duration_us / 1000)}`).join("\n");
+    refreshPreview();
     say(words.restored);
-    showLayer();
   } catch {
     say(words.unreadable_plan);
   }
 });
 
-timelineHost.hidden = true;
-showLayer();
+refreshPreview();
 """
 
 
