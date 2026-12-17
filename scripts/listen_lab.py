@@ -26,6 +26,7 @@ import html
 import importlib.util
 import json
 import math
+import re
 import sys
 import tempfile
 from pathlib import Path
@@ -39,6 +40,12 @@ from ssislib.wave import sample_wave
 _DW_SPEC = importlib.util.spec_from_file_location("portfolio_dragowing", _ROOT / "vendor" / "dragowing" / "dragowing.py")
 dw = importlib.util.module_from_spec(_DW_SPEC)
 _DW_SPEC.loader.exec_module(dw)
+# 📝 What the page says is the manuscript's (docs/tool-listen.md, its app: listen fence), read with the site's rich Markdown.
+_RM_SPEC = importlib.util.spec_from_file_location("portfolio_listen_rich_markdown", _ROOT / "tools" / "rich_markdown.py")
+_rm = importlib.util.module_from_spec(_RM_SPEC)
+_RM_SPEC.loader.exec_module(_rm)
+MANUSCRIPT = "docs/tool-listen.md"
+TITLE, WORDS, ABBR = _rm.app_words((_ROOT / MANUSCRIPT).read_text(encoding="utf-8"), "listen")
 
 RATE = 8000
 SAMPWIDTH = 2
@@ -97,13 +104,8 @@ THEMES = {
 MIN_CONTRAST = 4.5
 SITE_FOLDER = "media/listen/"   # the site's copy, beside tools/ (the panel is built for tools/)
 PANEL = "tools/#listen"
-SOURCE_LABELS = {
-    "sine": "〰️ 正弦波（440 Hz）",
-    "chord": "🎹 A メジャーコード",
-    "noise": "🌫️ ノイズ（シード固定）",
-    "padded": "🔇 前後が無音の 440 Hz",
-}
-FILTER_LABELS = {"none": "無加工", "lowpass": "LPF", "highpass": "HPF", "bandpass": "BPF"}
+SOURCE_LABELS = {name: WORDS[name] for name in SOURCES}
+FILTER_LABELS = {name: WORDS[name] for name in ("none", *(name for name, _ in FILTERS))}
 
 
 def source_samples(name):
@@ -224,7 +226,7 @@ def spectrum_figure(x, y, *, theme, title):
     plotly_min joins the points on either side of a None, so each stretch between Nones is its own trace (same colour, no
     legend; a stretch of one point is a dot). With no point at all, the axes are still drawn from x alone (y is empty)."""
     colors = THEMES[theme]
-    spec = dw.series_figure(x, y, name=title, title=title, x_title="周波数（Hz）", y_title="振幅（dB）", mode="lines")
+    spec = dw.series_figure(x, y, name=title, title=title, x_title=WORDS["x_title"], y_title=WORDS["y_title"], mode="lines")
     trace = spec["data"][0]
     runs = _runs(trace["x"], trace["y"]) or [(list(trace["x"]), [])]
     spec["data"] = [dict(trace, x=xs, y=ys, mode="lines" if len(ys) != 1 else "markers", line={"color": colors["line"], "width": 2},
@@ -288,15 +290,15 @@ def number_text(value):
 def value_text(value, unit):
     """A metric with its unit; ``null`` in clips.json (a silent clip's peak / rms) says so."""
     if value is None:
-        return "—（null）"
+        return WORDS["missing"]
     return f"{number_text(value)} {unit}"
 
 
 def silence_text(silence, rate):
     if not silence:
-        return "なし"
-    return "、".join(f"{item['start']}–{item['end']} フレーム（{number_text(item['start'] / rate)}–{number_text(item['end'] / rate)} s）"
-                    for item in silence)
+        return WORDS["no_silence"]
+    return WORDS["and"].join(WORDS["span"].format_map({"start": item["start"], "end": item["end"], "from": number_text(item["start"] / rate),
+                                                       "to": number_text(item["end"] / rate)}) for item in silence)
 
 
 def filter_text(clip):
@@ -309,18 +311,18 @@ def filter_text(clip):
 def clip_html(clip, rate, base):
     key = html.escape(clip["id"], quote=True)
     label = html.escape(filter_text(clip), quote=False)
-    rows = (("主周波数", value_text(clip["dominant_frequency_hz"], "Hz")),
+    rows = ((WORDS["dominant"], value_text(clip["dominant_frequency_hz"], "Hz")),
             ("peak", value_text(clip["peak_dbfs"], "dBFS")),
             ("rms", value_text(clip["rms_dbfs"], "dBFS")),
-            ("無音区間", silence_text(clip["silence"], rate)))
-    facts = "".join(f"<dt>{name}</dt><dd>{html.escape(text, quote=False)}</dd>" for name, text in rows)
+            (WORDS["silence"], silence_text(clip["silence"], rate)))
+    facts = "".join(f"<dt>{html.escape(name, quote=False)}</dt><dd>{html.escape(text, quote=False)}</dd>" for name, text in rows)
     dark, light = (html.escape(base + spectrum_name(clip["id"], theme), quote=True) for theme in ("dark", "light"))
     return (f'<article class="listen-clip" data-clip="{key}"><h4>{label}</h4>'
             f'<audio preload="none" src="{html.escape(base + clip["wav"], quote=True)}"></audio>'
-            f'<button type="button" class="ui-button" data-play aria-pressed="false">▶ 再生</button>'
+            f'<button type="button" class="ui-button" data-play aria-pressed="false">{html.escape(WORDS["play"], quote=False)}</button>'
             f'<dl>{facts}</dl>'
             f'<picture><source media="{DARK_MEDIA}" srcset="{dark}">'
-            f'<img decoding="async" src="{light}" alt="{key} のスペクトル（Hz と dB）" width="{SVG_WIDTH}" height="{SVG_HEIGHT}" loading="lazy"></picture>'
+            f'<img decoding="async" src="{light}" alt="{html.escape(WORDS["spectrum"].format_map({"id": clip["id"]}), quote=True)}" width="{SVG_WIDTH}" height="{SVG_HEIGHT}" loading="lazy"></picture>'
             '</article>')
 
 
@@ -355,6 +357,7 @@ DARK_MEDIA = "(prefers-color-scheme: dark)"
 LISTEN_SCRIPT = """const root = document.getElementById('listen-lab');
 if (root && !root.dataset.bound) {
   root.dataset.bound = 'true';
+  const words = JSON.parse(root.dataset.words);
   const chosenScheme = () => {
     const body = document.body;
     if (!body.dataset.uiThemeChosen) return '';
@@ -373,10 +376,10 @@ if (root && !root.dataset.bound) {
   new MutationObserver(followTheme).observe(document.body, { attributes: true, attributeFilter: ['data-ui-theme', 'data-ui-theme-chosen', 'style'] });
   const clips = [...root.querySelectorAll('[data-clip]')].map(clip => [clip.querySelector('audio'), clip.querySelector('[data-play]')]);
   for (const [audio, button] of clips) {
-    const idle = () => { button.textContent = '▶ 再生'; button.setAttribute('aria-pressed', 'false'); };
+    const idle = () => { button.textContent = words.play; button.setAttribute('aria-pressed', 'false'); };
     audio.addEventListener('pause', idle);
     audio.addEventListener('ended', idle);
-    audio.addEventListener('play', () => { button.textContent = '⏹ 停止'; button.setAttribute('aria-pressed', 'true'); });
+    audio.addEventListener('play', () => { button.textContent = words.stop; button.setAttribute('aria-pressed', 'true'); });
     button.addEventListener('click', () => {
       if (!audio.paused) { audio.pause(); return; }
       for (const [other] of clips) if (other !== audio) other.pause();
@@ -399,6 +402,15 @@ if (root && !root.dataset.bound) {
 """
 
 
+def abbr_html(text):
+    """The text, escaped, with the first use of each of the manuscript's ``abbr`` terms marked up with what it stands for."""
+    text = html.escape(text, quote=False)
+    for term, meaning in ABBR.items():
+        text = re.sub(rf"(?<![A-Za-z]){re.escape(html.escape(term, quote=False))}(?![A-Za-z])",
+                      lambda hit: f'<abbr title="{html.escape(meaning, quote=True)}">{hit[0]}</abbr>', text, count=1)
+    return text
+
+
 def listen_document(ui, document, base="../" + SITE_FOLDER):
     """The panel: each source, its four versions with ▶ (a click plays it), what clips.json says of it and its spectrum."""
     rate = document["rate"]
@@ -407,15 +419,13 @@ def listen_document(ui, document, base="../" + SITE_FOLDER):
         clips = "".join(clip_html(clip, rate, base) for clip in document["clips"] if clip["source"] == source)
         sections.append(f'<section aria-labelledby="listen-{source}"><h3 id="listen-{source}">'
                         f'{html.escape(SOURCE_LABELS[source], quote=False)}</h3><div class="listen-grid">{clips}</div></section>')
-    intro = (f'<p>{rate} <abbr title="Hertz（1秒あたりの振動数）">Hz</abbr>・16 <abbr title="bit（量子化ビット数）">bit</abbr>・モノラルの短い試験音を、無加工と '
-             '<abbr title="Low-Pass Filter（低域通過フィルタ）">LPF</abbr>・'
-             '<abbr title="High-Pass Filter（高域通過フィルタ）">HPF</abbr>・'
-             '<abbr title="Band-Pass Filter（帯域通過フィルタ）">BPF</abbr> で聴き比べます。'
-             "▶ を押したときだけ鳴ります。数値は clips.json（SSIS で計算）のまま、スペクトルは DRAgoWing の図です。</p>")
-    body = (f'<main class="ui-page" id="listen-lab"><h1>🎵 音楽スタジオ</h1>'
-            '<details class="ui-panel listen-preview" data-listen-preview><summary>🎧 試聴する</summary>'
-            f'{intro}{"".join(sections)}<noscript><p>▶ の再生には JavaScript が必要です。</p></noscript></details></main>')
-    return ui.render_document(title="🎵 音楽スタジオ", trusted_html=body + ui.module_script(LISTEN_SCRIPT), css=ui.bundled_css() + LISTEN_CSS)
+    intro = f'<p>{abbr_html(WORDS["intro"].format_map({"rate": rate}))}</p>'
+    said = html.escape(json.dumps({"play": WORDS["play"], "stop": WORDS["stop"]}, ensure_ascii=False), quote=True)
+    text = lambda name: html.escape(WORDS[name], quote=False)
+    body = (f'<main class="ui-page" id="listen-lab" data-words="{said}"><h1>{html.escape(TITLE, quote=False)}</h1>'
+            f'<details class="ui-panel listen-preview" data-listen-preview><summary>{text("open")}</summary>'
+            f'{intro}{"".join(sections)}<noscript><p>{text("noscript")}</p></noscript></details></main>')
+    return ui.render_document(title=TITLE, trusted_html=body + ui.module_script(LISTEN_SCRIPT), css=ui.bundled_css() + LISTEN_CSS)
 
 
 @functools.lru_cache(maxsize=1)

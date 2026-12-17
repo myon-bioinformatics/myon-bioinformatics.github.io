@@ -4,6 +4,58 @@
 
 ```toon
 app: video
+words[51]{name,text}:
+  preview,プレビューと再生
+  play,▶ 再生
+  stop,■ 停止
+  export,💾 WebM
+  export_io,WebM を書き出す
+  export_tip,プレビューと同じタイムラインを WebM にします
+  save_plan,🧾 計画
+  save_plan_io,計画 JSON を書き出す
+  save_plan_tip,中間の計画だけを JSON で残します
+  open_plan,📂 計画
+  open_plan_io,計画 JSON を読み込む
+  ready,フレーズと GIF／画像を足して ▶ でプレビューできます。
+  stage,プレビュー
+  layers,🔍 中間データ
+  layer_done,📄 仕上がり（プレビュー）
+  layer_plan,🧱 計画 JSON
+  layer_tracks,🎚 トラック要約
+  tracks,トラック
+  sound,🔊 サウンド
+  speech,🗣️ 読み上げ
+  speech_note,1行が1フレーズ。任意で `|1200` のように長さ（ms）を付けます。未指定は文字数から見積ります。
+  speech_example,"もうクリスマスなのに彼氏いない|1800\nDMで告白してくれたらOK|2000"
+  sfx,💿 効果音
+  sfx_note,音声ファイルを追加し、開始時刻（秒）を書きます。端末の中だけです。
+  sfx_open,📂 効果音
+  sfx_io,効果音を追加
+  sfx_list,効果音クリップ
+  visual,🎞 映像
+  gif,🎞 GIF・画像
+  gif_note,追加順がタイムライン上のコマです。各コマの表示時間（ms）を変えられます。
+  gif_open,📂 画像・GIF
+  gif_io,GIF・画像を追加
+  hold,既定の長さ
+  clips,映像クリップ
+  noscript,▶ と 💾 には JavaScript が必要です。
+  captions,表示
+  timeline,動画タイムライン
+  no_timeline,"タイムラインを表示できません: "
+  empty,読み上げか GIF／画像を入れてください。
+  exporting,💾 WebM を書き出し中…（読み上げ音声はプレビュー用。書き出しは字幕＋効果音です）
+  playing,▶ 再生中
+  no_webm,WebM を書けませんでした（このブラウザでは録画できません）。
+  saved_webm,💾 video-kobo.webm を書き出しました。
+  ended,再生が終わりました。
+  cannot_play,"再生できません: "
+  hold_of,{name} の表示時間（ms）
+  start_of,{name} の開始（秒）
+  stopped,停止しました。
+  saved_plan,🧾 video-plan.json を書き出しました。
+  restored,計画の読み上げを復元しました。GIF／効果音ファイルは改めて📂してください。
+  unreadable_plan,計画 JSON を読めませんでした。
 ```
 
 ## ❓ 使い方

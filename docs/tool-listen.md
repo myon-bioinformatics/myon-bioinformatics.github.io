@@ -4,6 +4,35 @@
 
 ```toon
 app: listen
+words[22]{name,text}:
+  sine,〰️ 正弦波（440 Hz）
+  chord,🎹 A メジャーコード
+  noise,🌫️ ノイズ（シード固定）
+  padded,🔇 前後が無音の 440 Hz
+  none,無加工
+  lowpass,LPF
+  highpass,HPF
+  bandpass,BPF
+  x_title,周波数（Hz）
+  y_title,振幅（dB）
+  dominant,主周波数
+  silence,無音区間
+  no_silence,なし
+  span,"{start}–{end} フレーム（{from}–{to} s）"
+  and,、
+  play,▶ 再生
+  stop,⏹ 停止
+  spectrum,"{id} のスペクトル（Hz と dB）"
+  open,🎧 試聴する
+  intro,"{rate} Hz・16 bit・モノラルの短い試験音を、無加工と LPF・HPF・BPF で聴き比べます。▶ を押したときだけ鳴ります。数値は clips.json（SSIS で計算）のまま、スペクトルは DRAgoWing の図です。"
+  noscript,▶ の再生には JavaScript が必要です。
+  missing,—（null）
+abbr[5]{name,text}:
+  Hz,Hertz（1秒あたりの振動数）
+  bit,bit（量子化ビット数）
+  LPF,Low-Pass Filter（低域通過フィルタ）
+  HPF,High-Pass Filter（高域通過フィルタ）
+  BPF,Band-Pass Filter（帯域通過フィルタ）
 ```
 
 ## ❓ 使い方
