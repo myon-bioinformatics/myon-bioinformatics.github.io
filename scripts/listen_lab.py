@@ -344,6 +344,7 @@ LISTEN_CSS = (".listen-grid{display:grid;grid-template-columns:repeat(auto-fit,m
               ".listen-xy-panel summary{cursor:pointer;font-weight:600}"
               ".listen-xy{width:100%;max-width:24rem;height:auto;display:block;border:1px solid #444;border-radius:8px;background:#0d1117;margin:.5rem 0;touch-action:none;cursor:crosshair}"
               ".listen-soundtest-panel summary{cursor:pointer;font-weight:600}"
+              "[data-song-tracks] fieldset,[data-song-tracks] label{min-inline-size:0}[data-song-tracks] .ui-input{max-inline-size:100%;box-sizing:border-box}"
               "[data-music-editor] textarea{field-sizing:content;max-height:16rem}"
               "[data-music-editor] input[type=checkbox]{accent-color:var(--ui-accent)}")
 # ▶ only on a click: nothing plays by itself (no autoplay, preload="none"); one sound at a time, from its start.

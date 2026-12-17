@@ -716,6 +716,16 @@ def test_tone_composer_and_listening_share_one_scrollable_view(staged_chromium, 
         melody, tracks = editor.locator("#song-play"), editor.locator("[data-track-text]")
         expect(editor.locator("#song-key")).to_be_in_viewport()
         expect(tracks).to_have_count(4)                              # 🎵 🎶 🥁 💿
+        track_grid = editor.locator('[data-song-tracks]')
+        expect(track_grid.locator(':scope > [data-song-track]')).to_have_count(4)
+        boxes = [track_grid.locator('[data-song-track]').nth(i).bounding_box() for i in range(4)]
+        if width >= 1200:
+            assert abs(boxes[0]['y'] - boxes[1]['y']) < 2
+            assert boxes[1]['x'] >= boxes[0]['x'] + boxes[0]['width'] - 1
+        else:
+            assert all(abs(box['x'] - boxes[0]['x']) < 2 for box in boxes)
+        assert page.evaluate("document.documentElement.scrollWidth === document.documentElement.clientWidth")
+
         lyrics = editor.get_by_label("歌詞メモ", exact=True)
         lyrics.fill("")
         expect(lyrics).to_have_attribute("placeholder", "歌詞をメモ（任意・再生には使いません）")
@@ -874,6 +884,13 @@ def test_molecule_viewer_loads_3dmol_on_demand_and_turns_the_atoms(molecule_chro
             page.emulate_media(color_scheme=scheme)
             assert page.evaluate("document.documentElement.scrollWidth === document.documentElement.clientWidth")
             assert elements.evaluate_all("rows => rows.every(row => row.getBoundingClientRect().width > 0 && row.scrollWidth <= row.clientWidth)")
+        view = page.locator("#molecule-view").bounding_box()
+        summary = page.locator("[data-molecule-summary]").bounding_box()
+        assert view and summary
+        if width == 1280:
+            assert summary["x"] >= view["x"] + view["width"] - 1
+        else:
+            assert summary["y"] >= view["y"] + view["height"] - 1
         canvas = page.locator("#molecule-view canvas")
         expect(canvas).to_be_visible()
         box = canvas.bounding_box()

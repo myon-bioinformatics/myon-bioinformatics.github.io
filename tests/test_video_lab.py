@@ -40,6 +40,11 @@ class VideoLabTests(unittest.TestCase):
         self.assertIn(f'<h1>{card["title"]}</h1>', self.page)
 
     def test_panel_groups_sound_visual_and_intermediate_data(self):
+        self.assertIn('class="ui-grid" data-video-workspace', self.page)
+        self.assertIn('data-video-preview', self.page)
+        self.assertIn('data-video-tracks', self.page)
+        self.assertLess(self.page.index('id="video-play"'), self.page.index('id="video-stage"'))
+        self.assertLess(self.page.index('id="video-stage"'), self.page.index('id="video-speech"'))
         self.assertIn('data-video-sound', self.page)
         self.assertIn('data-video-visual', self.page)
         self.assertIn('id="video-speech"', self.page)

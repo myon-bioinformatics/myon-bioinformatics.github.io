@@ -1,19 +1,19 @@
 {
   "schema": "pswb-generated/3",
   "generator": "pysaiyanweboo (pyproject.toml pages group)",
-  "commit": "2baad0393047f0c753fea1e3f7d5b97f7ff03238",
+  "commit": "0261f12a581f67b59089b855f367b6fc6aa247d0",
   "outputs": {
     "tools/vendor/pswb/js/navigation.js": "34b36d7c8fbc56eeb7d3eee66544ed587cf39dc67eaa8ce74599b33393e4d604",
     "tools/vendor/pswb/js/ui.js": "ac6f2d8c2b340083c89115bc077c152a17404c0217adfc43001d39b1766d365a",
     "tools/vendor/pswb/js/records.js": "7a21be35ac9ef5c7dadbf55db635e75feeba8b3f9946cbf93341cd000e4d375d",
     "tools/vendor/pswb/js/current-item.js": "f95cc3836549c952f515a0ca1f71dc578c8c7ded02d5ec9587b32b479cc7b17e",
-    "tools/vendor/pswb/js/coordinates.js": "209e193eeb3681ad29b744ab328e227f56dc984328a0378c0076319db4559f8f",
+    "tools/vendor/pswb/js/coordinates.js": "b4e413120ded0f691dd1ef1a881b677122e784b25aaffce36c993e1d57128a46",
     "tools/vendor/pswb/js/async-task.js": "fc714a3937915ff154b2727fa23a401ef98a1d560971bc14426c561c9cda6959",
     "tools/vendor/pswb/js/studio-audio.js": "a2ee3b7fe0f013afc59f31f00eabf123ae9b7cc977a1d6805edd2f4a8850fe7f",
     "tools/vendor/pswb/js/media-timeline.js": "203c082295e5d17a171752e0109ffa92c193dce182d6dd846b25b7308dfc872e",
     "tools/vendor/pswb/js/nli-judge.js": "0dd2bdfacf127b7e18e15ecbdaed6ff118242f477745a21171897eabb82411b9",
     "tools/vendor/pswb/js/local-model.js": "4ca2a8fb6f93ee4fe1279b42eec25a082d14ae6e66a64d95b82bb8fa82de4b35",
-    "tools/vendor/pswb/css/bundle.css": "2266d3df45ff741021f16308b5a51f532f4b788497c81b9aced8a185f895ad9f",
+    "tools/vendor/pswb/css/bundle.css": "5e3c89a59d11581b5ee5518e4ca7b2a25732e518d61e3de41c6caa83a14a878a",
     "tools/vendor/pswb/css/core.css": "2fe1d25cd1caa0827b396e8d5d9d529c88fdae194763ca2a2e3270b04257fab8"
   }
 }

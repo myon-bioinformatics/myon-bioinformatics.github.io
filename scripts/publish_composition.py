@@ -33,6 +33,7 @@ EDITOR_HTML = """<section id="composition" class="ui-panel" data-music-editor da
     <label>曲順 <input class="ui-input" id="song-order" list="song-order-presets" autocomplete="off" autocapitalize="off" data-ui-draft="portfolio-song-order" value="Aメロ サビ サビ" placeholder="例：Aメロ サビ サビ"></label>
     <datalist id="song-order-presets"><option value="Aメロ サビ サビ"><option value="Aメロ Bメロ サビ"><option value="イントロ Aメロ サビ アウトロ"></datalist>
   </div>
+  <div class="listen-grid" data-song-tracks role="group" aria-label="トラック">
 """ + "".join(f"""  <fieldset class="ui-field" data-song-track="{name}">
     <legend>{name}</legend>
     <div class="ui-studio-row">
@@ -43,7 +44,8 @@ EDITOR_HTML = """<section id="composition" class="ui-panel" data-music-editor da
     </div>
     <textarea class="ui-input" data-track-text autocomplete="off" autocapitalize="off" data-ui-draft="portfolio-song-track-{index}" rows="2" placeholder="例：{escape((text or 'C4♩ null♩').splitlines()[0], quote=True)}" aria-label="{name}（音名・I〜vii・null は休符、♩ などの音符で長さ、コードは I7・♭III・I on III、( … )*2 で繰り返し。パート名 = … の行は曲順どおりに並びます）">{text}</textarea>
   </fieldset>
-""" for index, (name, voice, chords, loop, text) in enumerate(TRACKS)) + """  <div id="song-keys" role="group" aria-label="🎹 鍵盤（鳴らして、押した音を最後に触れたトラックの終わりに足す）">
+""" for index, (name, voice, chords, loop, text) in enumerate(TRACKS)) + """  </div>
+  <div id="song-keys" role="group" aria-label="🎹 鍵盤（鳴らして、押した音を最後に触れたトラックの終わりに足す）">
     <div class="listen-piano">""" + "".join(
     f'<button class="{"listen-piano-black" if "♭" in name else "listen-piano-white"}" type="button" translate="no" data-note="{name}">{name}</button>' for name in OCTAVE) + """</div>
     <div class="ui-studio-row">""" + "".join(
