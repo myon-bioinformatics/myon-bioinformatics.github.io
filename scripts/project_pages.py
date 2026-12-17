@@ -1661,8 +1661,9 @@ def simplex_cells_document(page: str, source: str) -> str:
                          ('データ入力', 'data'), ('プレビューと統計', 'preview'),
                          ('式は上の入力欄にそのまま残ります。', 'formula_note')):
         page = page.replace(before, escape(words[name]), 1)
-    # The shared header owns the CSV action; the provider anchor is its data source.
-    page = page.replace('</head>', '<style>#downloads a[download$=".csv"]{display:none!important}</style></head>', 1)
+    # Keep DRAgoWing's file sources for the shared 💾 menu, not as local buttons.
+    page = page.replace('</head>', '<style>#downloads a[download$=".csv"],'
+                        '#downloads a[download="matrix.json"]{display:none!important}</style></head>', 1)
     return page
 
 
@@ -1822,10 +1823,19 @@ def save_rows(ui, documents: dict[str, str]) -> tuple[dict[str, str], dict[str, 
     """💾 ``documents`` (view → its document) with each tool's ``saves`` declared as rows of 💾 (what the screen's header reads; a view's
     own declaration is kept), and view → the keys this screen answers. A tool that is not on the screen (⏸) declares nothing."""
     saves = {tool['id']: list(tool['saves']) for tool in _front_module().portal_tools() if tool.get('saves') and tool['id'] in documents}
+    # DRAgoWing's native workbook action preserves formulae and source order;
+    # the generic spreadsheet action would export the displayed CSV a second time.
+    native_xlsx = '<button type="button" class="ui-button" id="xlsx-save" data-chrome-io="📊 Excel"'
+    if 'simplex-cells' in saves and native_xlsx in documents['simplex-cells']:
+        saves['simplex-cells'] = [key for key in saves['simplex-cells'] if key != 'xlsx']
     for view, keys in saves.items():
         own = ui.chrome_rows_of(documents[view])
-        rows = [{'label': SAVES[key], 'key': key} for key in keys if key not in {row.get('key') for row in own.get('save', [])}]
-        documents = {**documents, view: ui.chrome_rows_script({**own, 'save': [*own.get('save', []), *rows]})}
+        existing = own.get('save', [])
+        existing_keys = {row.get('key') for row in existing}
+        existing_labels = {row.get('label') for row in existing}
+        rows = [{'label': SAVES[key], 'key': key} for key in keys
+                if key not in existing_keys and SAVES[key] not in existing_labels]
+        documents = {**documents, view: ui.chrome_rows_script({**own, 'save': [*existing, *rows]})}
     return documents, saves
 
 
