@@ -9,118 +9,147 @@ sources; each licence ships beside its folder). ⌨️ The PC keyboard plays the
 import argparse
 import importlib.util
 import json
+import re
 from html import escape
 from pathlib import Path
 
 PLAYER = "tools/listen/audition.mjs"   # 🎵 the player beside the card's folder: its ../vendor/ is the screen's tools/vendor/
 OCTAVE = "C D♭ D E♭ E F G♭ G A♭ A B♭ B".split()   # 🎹 one octave with its ♭ keys: the keypad and the song's key
-KEYS = (("長調（五度圏の順）", "C G D A E B G♭ D♭ A♭ E♭ B♭ F"), ("短調（平行調）", "Am Em Bm F♯m C♯m G♯m E♭m B♭m Fm Cm Gm Dm"))   # ⭕ the song's keys
-# ⌨️ The PC keyboard (⌨️ PC鍵盤, on from the start): the number row is the song key's scale, 1 its own note. Only ⇧ Shift is added,
+# 📝 What the composer says is the manuscript's: docs/tool-listen.md, its app: listen fence (the ``song_`` words, and ``abbr``),
+# read with the site's rich Markdown, as 🎧 listen_lab.py reads the same fence.
+_SPEC = importlib.util.spec_from_file_location("portfolio_song_rich_markdown", Path(__file__).resolve().parents[1] / "tools/rich_markdown.py")
+_rm = importlib.util.module_from_spec(_SPEC)
+_SPEC.loader.exec_module(_rm)
+_, WORDS, ABBR = _rm.app_words((Path(__file__).resolve().parents[1] / "docs/tool-listen.md").read_text(encoding="utf-8"), "listen")
+KEYS = ((WORDS["song_major"], "C G D A E B G♭ D♭ A♭ E♭ B♭ F"), (WORDS["song_minor"], "Am Em Bm F♯m C♯m G♯m E♭m B♭m Fm Cm Gm Dm"))   # ⭕ the song's keys
+# ⌨️ The PC keyboard (⌨️ on from the start): the number row is the song key's scale, 1 its own note. Only ⇧ Shift is added,
 # because Ctrl / ⌘ / Alt with a digit switch the browser's tabs (Alt on Linux) and Alt with an arrow goes back or forward.
-PC_KEYS = (("1〜7", "🎵 度数（1＝キーの音）"), ("8 9", "⤴️ 1・2 の1オクターブ上"), ("0", "⏸ 休符 null"),
-           ("⇧ Shift + 1〜9", "♭ 半音下げ"), ("⇧ Shift + ← →", "⭕ キーを五度圏の隣へ"), ("⇧ Shift + ↑ ↓", "🎚 オクターブ"))
+PC_KEYS = tuple((keys, WORDS[name]) for keys, name in (("1〜7", "song_pc_degrees"), ("8 9", "song_pc_up"), ("0", "song_pc_rest"),
+                ("⇧ Shift + 1〜9", "song_pc_flat"), ("⇧ Shift + ← →", "song_pc_fifths"), ("⇧ Shift + ↑ ↓", "song_pc_octave")))
 # 🎚 The tracks the editor starts with: (name, its voice in MAKIMONO's build, 🎹 chords, 🔁 loops, its text). One more row is one more track.
-TRACKS = (("🎤 メロディ", "piano", False, False, "C4 E4 G4 C5"), ("🎹 コード", "guitar", True, False, "Aメロ = I V vi IV\nサビ = IV V I I"),
-          ("🥁 リズム", "drums", False, True, "C2♩ F♯2♩ D2♩ F♯2♩"), ("💿 効果音", "scratch", False, False, ""))
+TRACKS = ((WORDS["song_melody"], "piano", False, False, "C4 E4 G4 C5"), (WORDS["song_chords"], "guitar", True, False, WORDS["song_chord_text"]),
+          (WORDS["song_rhythm"], "drums", False, True, "C2♩ F♯2♩ D2♩ F♯2♩"), (WORDS["song_sfx"], "scratch", False, False, ""))
 
-EDITOR_HTML = """<section id="composition" class="ui-panel" data-music-editor data-ui-records>
-  <h2>Tone.js で作曲する</h2>
+
+def _said(word, /, **values):
+    """A word, filled and escaped for HTML (attributes too); `code` in it becomes <code translate="no">."""
+    text = escape(WORDS[word].format_map(values) if values else WORDS[word], quote=True)
+    return re.sub(r"`([^`]+)`", r'<code translate="no">\1</code>', text)
+
+
+def _marked(name, *terms):
+    """A word with its abbreviations (the manuscript's ``abbr``, these terms only) marked up."""
+    return _rm.abbr_marked(WORDS[name], {term: ABBR[term] for term in terms})
+
+
+def _texts(name):
+    """⌨️ PySaiyanWeBoo's data-texts: the word in Japanese and English (``<name>_en``), for the site's language switch."""
+    said = json.dumps({"ja": WORDS[name], "en": WORDS[name + "_en"]}, ensure_ascii=False, separators=(",", ":"))
+    return escape(said, quote=False).replace("'", "&#x27;")
+
+
+w = _said
+orders = WORDS["song_orders"].split("、")
+EDITOR_HTML = f"""<section id="composition" class="ui-panel" data-music-editor data-ui-records>
+  <h2>{w("song_title")}</h2>
   <div class="ui-studio-row">
-    <label>キー <select class="ui-input" id="song-key" data-ui-draft="portfolio-song-key">""" + "".join(   # ⭕ the circle of fifths: each key beside its neighbours, the relative minors after
-        f'<optgroup label="{label}">' + "".join(f"<option>{name}</option>" for name in names.split()) + "</optgroup>" for label, names in KEYS) + """</select></label>
-    <label><abbr title="beats per minute（1分あたりの拍数）">BPM</abbr> <input class="ui-input" type="number" id="song-bpm" list="song-bpm-presets" inputmode="numeric" autocomplete="off" data-ui-draft="portfolio-song-bpm" value="120" placeholder="例：120" min="30" max="300" required></label>
+    <label>{w("song_key")} <select class="ui-input" id="song-key" data-ui-draft="portfolio-song-key">""" + "".join(   # ⭕ the circle of fifths: each key beside its neighbours, the relative minors after
+        f'<optgroup label="{escape(label, quote=True)}">' + "".join(f"<option>{name}</option>" for name in names.split()) + "</optgroup>" for label, names in KEYS) + f"""</select></label>
+    <label>{_marked("song_bpm", "BPM")} <input class="ui-input" type="number" id="song-bpm" list="song-bpm-presets" inputmode="numeric" autocomplete="off" data-ui-draft="portfolio-song-bpm" value="120" placeholder="{w("song_example", text="120")}" min="30" max="300" required></label>
     <datalist id="song-bpm-presets"><option value="60"><option value="80"><option value="100"><option value="120"><option value="140"><option value="160"></datalist>
-    <label>曲順 <input class="ui-input" id="song-order" list="song-order-presets" autocomplete="off" autocapitalize="off" data-ui-draft="portfolio-song-order" value="Aメロ サビ サビ" placeholder="例：Aメロ サビ サビ"></label>
-    <datalist id="song-order-presets"><option value="Aメロ サビ サビ"><option value="Aメロ Bメロ サビ"><option value="イントロ Aメロ サビ アウトロ"></datalist>
+    <label>{w("song_order")} <input class="ui-input" id="song-order" list="song-order-presets" autocomplete="off" autocapitalize="off" data-ui-draft="portfolio-song-order" value="{escape(orders[0], quote=True)}" placeholder="{w("song_example", text=orders[0])}"></label>
+    <datalist id="song-order-presets">""" + "".join(f'<option value="{escape(order, quote=True)}">' for order in orders) + f"""</datalist>
   </div>
-  <div class="listen-grid" data-song-tracks role="group" aria-label="トラック">
-""" + "".join(f"""  <fieldset class="ui-field" data-song-track="{name}">
-    <legend>{name}</legend>
+  <div class="listen-grid" data-song-tracks role="group" aria-label="{w("song_tracks")}">
+""" + "".join(f"""  <fieldset class="ui-field" data-song-track="{escape(name, quote=True)}">
+    <legend>{escape(name)}</legend>
     <div class="ui-studio-row">
-      <label hidden>🎛 <select class="ui-input" data-track-voice="{voice}" aria-label="{name} の音色"></select></label>
-      <label title="トランスポーズ（半音）">🎚 <input class="ui-input" type="number" data-track-transpose autocomplete="off" data-ui-draft="portfolio-song-transpose-{index}" value="0" min="-24" max="24" step="1" required aria-label="{name} のトランスポーズ（半音）"></label>
-      <label title="コードを1音ずつ鳴らす"><input type="checkbox" switch data-track-chords data-ui-draft="portfolio-song-chords-{index}"{" checked" if chords else ""} aria-label="{name} をコードとして鳴らす"> 🎹</label>
-      <label title="曲の長さまで繰り返す"><input type="checkbox" switch data-track-loop data-ui-draft="portfolio-song-loop-{index}"{" checked" if loop else ""} aria-label="{name} を曲の長さまで繰り返す"> 🔁</label>
+      <label hidden>🎛 <select class="ui-input" data-track-voice="{voice}" aria-label="{w("song_voice_of", name=name)}"></select></label>
+      <label title="{w("song_transpose")}">🎚 <input class="ui-input" type="number" data-track-transpose autocomplete="off" data-ui-draft="portfolio-song-transpose-{index}" value="0" min="-24" max="24" step="1" required aria-label="{w("song_transpose_of", name=name)}"></label>
+      <label title="{w("song_chords_title")}"><input type="checkbox" switch data-track-chords data-ui-draft="portfolio-song-chords-{index}"{" checked" if chords else ""} aria-label="{w("song_chords_of", name=name)}"> 🎹</label>
+      <label title="{w("song_loop_title")}"><input type="checkbox" switch data-track-loop data-ui-draft="portfolio-song-loop-{index}"{" checked" if loop else ""} aria-label="{w("song_loop_of", name=name)}"> 🔁</label>
     </div>
-    <textarea class="ui-input" data-track-text autocomplete="off" autocapitalize="off" data-ui-draft="portfolio-song-track-{index}" rows="2" placeholder="例：{escape((text or 'C4♩ null♩').splitlines()[0], quote=True)}" aria-label="{name}（音名・I〜vii・null は休符、♩ などの音符で長さ、コードは I7・♭III・I on III、( … )*2 で繰り返し。パート名 = … の行は曲順どおりに並びます）">{text}</textarea>
+    <textarea class="ui-input" data-track-text autocomplete="off" autocapitalize="off" data-ui-draft="portfolio-song-track-{index}" rows="2" placeholder="{w("song_example", text=(text or 'C4♩ null♩').splitlines()[0])}" aria-label="{w("song_text_of", name=name)}">{escape(text, quote=False)}</textarea>
   </fieldset>
-""" for index, (name, voice, chords, loop, text) in enumerate(TRACKS)) + """  </div>
-  <div id="song-keys" role="group" aria-label="🎹 鍵盤（鳴らして、押した音を最後に触れたトラックの終わりに足す）">
+""" for index, (name, voice, chords, loop, text) in enumerate(TRACKS)) + f"""  </div>
+  <div id="song-keys" role="group" aria-label="{w("song_keypad")}">
     <div class="listen-piano">""" + "".join(
     f'<button class="{"listen-piano-black" if "♭" in name else "listen-piano-white"}" type="button" translate="no" data-note="{name}">{name}</button>' for name in OCTAVE) + """</div>
     <div class="ui-studio-row">""" + "".join(
-    f'<button class="ui-button" type="button" translate="no" data-token="{name}">{name}</button>' for name in ("I", "II", "iii", "IV", "V", "vi", "vii", "null")) + """<button class="ui-button" type="button" aria-label="⌫ 最後の音を消す">⌫</button></div>
+    f'<button class="ui-button" type="button" translate="no" data-token="{name}">{name}</button>' for name in ("I", "II", "iii", "IV", "V", "vi", "vii", "null")) + f"""<button class="ui-button" type="button" aria-label="{w("song_backspace")}">⌫</button></div>
   </div>
   <div class="ui-studio-row">
-    <label>オクターブ <select class="ui-input" id="song-octave" data-ui-draft="portfolio-song-octave">""" + "".join(f"<option{' selected' if octave == 4 else ''}>{octave}</option>" for octave in range(1, 7)) + """</select></label>
-    <label>音の長さ <select class="ui-input" id="song-unit" data-ui-draft="portfolio-song-mark">""" + "".join(   # the mark a stamp adds; its note value for a score opened from notes
-        f'<option value="{mark}" data-value="{value}"{" selected" if value == 8 else ""}>{mark} {name}</option>' for mark, value, name in (
-            ("🎶", 1, "全音符"), ("🎵", 2, "二分音符"), ("♩", 4, "四分音符"), ("♪", 8, "八分音符"), ("♬", 16, "十六分音符"))) + """</select></label>
-    <label title="押した音をトラックに足す"><input type="checkbox" switch id="song-key-stamp" checked> ✍️ 入力</label>
-    <label title="PCキーボードの数字キーで、キーの音階を弾く（1＝キーの音）"><input type="checkbox" switch id="song-pc-keys" checked> ⌨️ PC鍵盤</label>
+    <label>{w("song_octave")} <select class="ui-input" id="song-octave" data-ui-draft="portfolio-song-octave">""" + "".join(f"<option{' selected' if octave == 4 else ''}>{octave}</option>" for octave in range(1, 7)) + f"""</select></label>
+    <label>{w("song_unit")} <select class="ui-input" id="song-unit" data-ui-draft="portfolio-song-mark">""" + "".join(   # the mark a stamp adds; its note value for a score opened from notes
+        f'<option value="{mark}" data-value="{value}"{" selected" if value == 8 else ""}>{mark} {w(name)}</option>' for mark, value, name in (
+            ("🎶", 1, "song_whole"), ("🎵", 2, "song_half"), ("♩", 4, "song_quarter"), ("♪", 8, "song_eighth"), ("♬", 16, "song_sixteenth"))) + f"""</select></label>
+    <label title="{w("song_stamp_title")}"><input type="checkbox" switch id="song-key-stamp" checked> {w("song_stamp")}</label>
+    <label title="{w("song_pc_title")}"><input type="checkbox" switch id="song-pc-keys" checked> {w("song_pc")}</label>
     <small class="ui-muted" id="song-pc-hint"><kbd>1</kbd>〜<kbd>9</kbd> 🎵 <kbd>0</kbd> ⏸ <kbd>⇧</kbd> ♭⭕🎚</small>
-    <button class="ui-button" type="button" id="song-pc-bind" aria-pressed="false" title="任意のPCキーを鍵盤に割り当てる">🎛 キー割当</button>
-    <button class="ui-button" type="button" popovertarget="song-syntax-help" title="トラック記法の説明を開く">❓ 記法</button>
-    <a href="https://github.com/myon-bioinformatics/MAKIMONO/blob/main/docs/browser-modules.md" title="🎼 録音: nbrosowsky/tonejs-instruments（CC BY 3.0）・sonic-pi-net/sonic-pi（CC0）・karolpiczak/ESC-50 の ESC-10（CC BY 3.0）">©</a>
+    <button class="ui-button" type="button" id="song-pc-bind" aria-pressed="false" title="{w("song_bind_title")}">{w("song_bind")}</button>
+    <button class="ui-button" type="button" popovertarget="song-syntax-help" title="{w("song_syntax_title")}">{w("song_syntax")}</button>
+    <a href="https://github.com/myon-bioinformatics/MAKIMONO/blob/main/docs/browser-modules.md" title="{w("song_credit")}">©</a>
   </div>
   <div id="song-syntax-help" popover class="ui-panel">
-    <h3>✍️ トラック記法</h3>
-    <p>音名（<code translate="no">C4 E4 G4</code>）・度数（<code translate="no">I V vi IV</code>）・休符（<code translate="no">null</code>）を空白区切りで書きます。</p>
-    <p>長さは音符（🎶 全〜♬ 16分）、繰り返しは <code translate="no">(C4 E4)*2</code>、パート分けは <code translate="no">サビ = ...</code> です。</p>
-    <h3>⌨️ PC鍵盤</h3>
-    <dl id="song-pc-keys-help">""" + "".join(f"<dt><kbd>{escape(keys)}</kbd></dt><dd>{escape(action)}</dd>" for keys, action in PC_KEYS) + """</dl>
+    <h3>{w("song_syntax_heading")}</h3>
+    <p>{w("song_syntax_notes")}</p>
+    <p>{w("song_syntax_more")}</p>
+    <h3>{w("song_pc")}</h3>
+    <dl id="song-pc-keys-help">""" + "".join(f"<dt><kbd>{escape(keys)}</kbd></dt><dd>{escape(action)}</dd>" for keys, action in PC_KEYS) + f"""</dl>
   </div>
   <div id="song-audio" class="ui-studio-row" hidden>
-    <button class="ui-button" id="song-play" disabled>▶ 再生</button>
-    <button class="ui-button" id="song-stop">■ 停止</button>
-    <label class="ui-button" title="曲を繰り返し再生する"><input type="checkbox" id="song-loop" data-ui-draft="portfolio-song-loop" switch aria-label="曲を繰り返し再生する"> 🔁</label>
-    <button class="ui-button" id="song-save" data-chrome-io="MusicXML を書き出す" title="MusicXML を書き出す">💾</button>
-    <label class="ui-button" title="MusicXML を読み込む">📂<input type="file" id="song-open" accept=".musicxml,.xml" data-chrome-io="MusicXML を読み込む" hidden></label>
-    <button class="ui-button" type="button" id="song-transpose-apply" title="選択中トラックのトランスポーズを譜面テキストへ反映">🎚→✍️</button>
+    <button class="ui-button" id="song-play" disabled>{w("song_play")}</button>
+    <button class="ui-button" id="song-stop">{w("song_stop")}</button>
+    <label class="ui-button" title="{w("song_repeat")}"><input type="checkbox" id="song-loop" data-ui-draft="portfolio-song-loop" switch aria-label="{w("song_repeat")}"> 🔁</label>
+    <button class="ui-button" id="song-save" data-chrome-io="{w("song_export")}" title="{w("song_export")}">💾</button>
+    <label class="ui-button" title="{w("song_import")}">📂<input type="file" id="song-open" accept=".musicxml,.xml" data-chrome-io="{w("song_import")}" hidden></label>
+    <button class="ui-button" type="button" id="song-transpose-apply" title="{w("song_apply")}">🎚→✍️</button>
   </div>
   <p class="ui-status" id="song-status" role="status"></p>
-  <ol class="ui-current-items" id="song-sections" aria-label="曲順"></ol>
+  <ol class="ui-current-items" id="song-sections" aria-label="{w("song_order")}"></ol>
   <div id="song-timeline" hidden></div>
   <p class="ui-status" id="song-timeline-status" hidden></p>
-  <label class="ui-field"><span data-texts='{"ja":"歌詞メモ","en":"Lyrics notes"}'>歌詞メモ</span><textarea class="ui-input" id="song-lyrics" autocomplete="off" autocapitalize="sentences" data-ui-draft="portfolio-song-lyrics" rows="4" placeholder="歌詞をメモ（任意・再生には使いません）" aria-describedby="song-lyrics-note"></textarea></label>
-  <p class="ui-muted" id="song-lyrics-note" data-texts='{"ja":"曲データに保存されます。再生時に歌う機能ではありません。","en":"Saved with the score. These notes are not sung during playback."}'>曲データに保存されます。再生時に歌う機能ではありません。</p>
+  <label class="ui-field"><span data-texts='{_texts("song_lyrics")}'>{w("song_lyrics")}</span><textarea class="ui-input" id="song-lyrics" autocomplete="off" autocapitalize="sentences" data-ui-draft="portfolio-song-lyrics" rows="4" placeholder="{w("song_lyrics_hint")}" aria-describedby="song-lyrics-note"></textarea></label>
+  <p class="ui-muted" id="song-lyrics-note" data-texts='{_texts("song_lyrics_note")}'>{w("song_lyrics_note")}</p>
   <details class="ui-panel listen-cochlea-panel" name="listen-tools" data-cochlea-panel>
-    <summary>👂 聴覚器（蝸牛 <abbr title="Equivalent Rectangular Bandwidth（聴覚フィルタの等価矩形帯域幅）">ERB</abbr> モデル）</summary>
-    <p>外耳・中耳の通過特性 → 蝸牛基底膜（16 <abbr title="Equivalent Rectangular Bandwidth">ERB</abbr> 帯域: 100–3800 Hz）→ 有毛細胞整流・対数圧縮による発火分布をリアルタイム表示します。</p>
+    <summary>{_marked("song_cochlea", "ERB")}</summary>
+    <p>{_marked("song_cochlea_about", "ERB")}</p>
     <div class="ui-studio-row">
-      <button class="ui-button" type="button" id="song-cochlea-mic" aria-pressed="false">🎙 マイクで聴く</button>
-      <button class="ui-button" type="button" id="song-cochlea-python">🐍 Python 蝸牛モデルで解析</button>
+      <button class="ui-button" type="button" id="song-cochlea-mic" aria-pressed="false">{w("song_mic")}</button>
+      <button class="ui-button" type="button" id="song-cochlea-python">{w("song_cochlea_python")}</button>
     </div>
-    <canvas class="listen-cochlea" id="song-cochlea-canvas" width="560" height="150" aria-label="蝸牛 ERB 発火マップ"></canvas>
-    <p class="ui-status" id="song-cochlea-status" role="status">鍵盤を押すかマイクを開くと基底膜の発火を表示します。</p>
+    <canvas class="listen-cochlea" id="song-cochlea-canvas" width="560" height="150" aria-label="{w("song_cochlea_map")}"></canvas>
+    <p class="ui-status" id="song-cochlea-status" role="status">{w("song_cochlea_hint")}</p>
   </details>
   <details class="ui-panel listen-xy-panel" name="listen-tools" data-xy-panel>
-    <summary>🎛 サンプラー＆XYパッド（エフェクター・音階演奏）</summary>
+    <summary>{w("song_sampler")}</summary>
     <div class="ui-studio-row">
-      <button class="ui-button" type="button" id="song-sample-rec" aria-pressed="false">⏺ 録音して鍵盤化（2秒）</button>
-      <label title="録音した音を鍵盤で鳴らす"><input type="checkbox" switch id="song-sample-use" disabled> 🎹 録音音で弾く</label>
+      <button class="ui-button" type="button" id="song-sample-rec" aria-pressed="false">{w("song_record")}</button>
+      <label title="{w("song_sample_title")}"><input type="checkbox" switch id="song-sample-use" disabled> {w("song_sample_use")}</label>
     </div>
-    <p class="ui-status" id="song-sample-status" role="status">録音すると、その音程を基準に鍵盤で音階演奏できます。</p>
+    <p class="ui-status" id="song-sample-status" role="status">{w("song_sample_hint")}</p>
     <div class="ui-studio-row">
-      <label>モード <select class="ui-input" id="song-xy-mode">
-        <option value="scale">🎹 音階スワイプ（X: 音階 / Y: LPF・ビブラート）</option>
-        <option value="effect">🎛 エフェクター（X: LPF周波数 / Y: レゾナンスQ）</option>
+      <label>{w("song_mode")} <select class="ui-input" id="song-xy-mode">
+        <option value="scale">{w("song_xy_scale")}</option>
+        <option value="effect">{w("song_xy_effect")}</option>
       </select></label>
     </div>
-    <canvas class="listen-xy" id="song-xy-pad" width="320" height="180" aria-label="XY エフェクター・音階パッド"></canvas>
-    <p class="ui-status" id="song-xy-status" role="status">パッドに触れて動かすと演奏・フィルタ操作ができます。</p>
+    <canvas class="listen-xy" id="song-xy-pad" width="320" height="180" aria-label="{w("song_xy_pad")}"></canvas>
+    <p class="ui-status" id="song-xy-status" role="status">{w("song_xy_hint")}</p>
   </details>
   <details class="ui-panel listen-soundtest-panel" name="listen-tools" data-soundtest-panel>
-    <summary>🔊 サウンド＆マイクテスト</summary>
+    <summary>{w("song_soundtest")}</summary>
     <div class="ui-studio-row">
-      <button class="ui-button" type="button" id="song-test-left">◀ 左 (L)</button>
-      <button class="ui-button" type="button" id="song-test-right">▶ 右 (R)</button>
-      <button class="ui-button" type="button" id="song-test-sweep">〰️ スイープ (100–3800 Hz)</button>
-      <button class="ui-button" type="button" id="song-test-mic" aria-pressed="false">🎙 マイクレベル確認</button>
+      <button class="ui-button" type="button" id="song-test-left">{w("song_left")}</button>
+      <button class="ui-button" type="button" id="song-test-right">{w("song_right")}</button>
+      <button class="ui-button" type="button" id="song-test-sweep">{w("song_sweep")}</button>
+      <button class="ui-button" type="button" id="song-test-mic" aria-pressed="false">{w("song_mic_level")}</button>
     </div>
-    <p class="ui-status" id="song-soundtest-status" role="status">L/R・スイープ出力やマイク入力レベル（<abbr title="decibels relative to full scale（フルスケール基準のデシベル）">dBFS</abbr> / クリップ）を確認できます。</p>
+    <p class="ui-status" id="song-soundtest-status" role="status">{_marked("song_soundtest_hint", "dBFS")}</p>
   </details>
 </section>"""
+del w, orders
+
 
 def python_sources(root: Path) -> dict[str, str]:
     """🐍 What the composer's Pyodide room loads (``tools/listen/python.json``): MAKIMONO's room module, QueRyu's row
@@ -155,6 +184,7 @@ import {createMediaTimeline, mediaAudioTrack, mediaDurationUs, mediaSpanTrack, s
 
 // PSWB plays the editor's integer-microsecond note plan. Its observed clock reports seconds;
 // convert that position once for both the timeline and current section.
+const words = SONG_WORDS, word = (name, values) => words[name].replace(/[{](\w+)[}]/g, (_, key) => values[key]);
 let report = () => {};
 let position, active, last;
 const timelineHost = document.getElementById("song-timeline");
@@ -168,7 +198,7 @@ const player = createAudioPlayer(() => import("../vendor/tone-studio.min.js"), u
   },
   end: () => {                          // 🔁 the song again, as it was played, until it is stopped
     if (last && document.getElementById("song-loop")?.checked) document.dispatchEvent(new CustomEvent("studio-audio-play", {detail: last}));
-    else report("試聴が終わりました。");
+    else report(words.song_ended);
   },
 }, {gateRatio: 1}); // The editor's duration already includes its articulation; keep it unchanged.
 // 🎛 The voices MAKIMONO's Tone build registers: its receipt lists them, so every track offers them before Tone loads
@@ -204,25 +234,25 @@ document.addEventListener("studio-audio-play", async ({detail}) => {
         const tracks = detail.tracks.map(({name, notes}, index) => mediaAudioTrack(notes.filter(note => note.note != null), {id: "track-" + index, label: name}));
         const duration = Math.max(mediaDurationUs(tracks), ...plan.map(note => note.start_us + note.duration_us));
         if (detail.sections) tracks.unshift(mediaSpanTrack(detail.sections.labels, detail.sections.starts_us,
-          duration, {label: "曲順"}));
-        timeline.render(tracks, duration, {label: "試聴タイムライン"});
+          duration, {label: words.song_order}));
+        timeline.render(tracks, duration, {label: words.song_timeline});
       } catch (error) {
         // A display-only bound (e.g. overlap or a long section label) must not prevent an existing playable score.
         timeline.clear();
         if (timelineStatus) {
-          timelineStatus.textContent = "タイムラインを表示できません: " + error.message;
+          timelineStatus.textContent = words.song_no_timeline + error.message;
           timelineStatus.hidden = false;
         }
       }
     }
     const count = await player.play(plan);
-    if (active === request && count) said(count + "音を再生します。");
+    if (active === request && count) said(word("song_playing", {count}));
   } catch (error) {
     if (active !== request) return; // a cancelled audition cannot overwrite its successor's status
     stop();
     said(error.message === "audio start timeout"
-      ? "音源の起動がタイムアウトしました。"
-      : "試聴できません: " + error.message);
+      ? words.song_timeout
+      : words.song_cannot_play + error.message);
   }
 });
 document.getElementById("song-audio").hidden = false;
@@ -232,11 +262,10 @@ if (editor) {
   const $ = id => document.getElementById(id);
   // PSWB localizes surrounding text but deliberately leaves textarea content alone.
   const hintLyrics = lang => {
-    $("song-lyrics").placeholder = lang === "ja"
-      ? "歌詞をメモ（任意・再生には使いません）"
-      : "Optional lyrics notes (not used in playback)";
-    $("song-open").dataset.chromeIo = lang === "ja" ? "MusicXML を読み込む" : "Import MusicXML";
-    $("song-save").dataset.chromeIo = lang === "ja" ? "MusicXML を書き出す" : "Export MusicXML";
+    const said = name => words[lang === "ja" ? name : name + "_en"];
+    $("song-lyrics").placeholder = said("song_lyrics_hint");
+    $("song-open").dataset.chromeIo = said("song_import");
+    $("song-save").dataset.chromeIo = said("song_export");
   };
   document.addEventListener("ui-lang", event => hintLyrics(event.detail?.lang));
   hintLyrics(document.querySelector("[data-ui-chrome]")?.lang ?? "ja");
@@ -247,7 +276,7 @@ if (editor) {
   const boot = () => booted ??= room.boot().catch(error => { booted = undefined; throw error; });
   const told = error => String(error?.message ?? error).trim().split("\n").pop().replace(/^[\w.]+: /, "");   // Python's last line
   const invokePython = async (module, name, request) => {
-    try { await boot(); } catch (error) { throw Object.assign(new Error("⚠️ 🐍 Python を読み込めません: " + told(error)), {room: true}); }
+    try { await boot(); } catch (error) { throw Object.assign(new Error(words.song_no_python + told(error)), {room: true}); }
     return JSON.parse(await room.call("invoke_json", [module, name, JSON.stringify(request)]));
   };
   const python = (module, name, ...args) => invokePython(module, name, {args});
@@ -293,7 +322,7 @@ if (editor) {
       report("⏳ 🐍");
       const played = await song(true);
       if (mine !== turn) return;
-      if (!played.length) return report("トラックに音を入れてください（例 C4 E4 G4）。");
+      if (!played.length) return report(words.song_empty);
       const sections = played.find(track => track.sections)?.sections;
       songSections.replaceChildren(...(sections?.labels ?? []).map(name => Object.assign(document.createElement("li"), {textContent: name})));
       document.dispatchEvent(new CustomEvent("studio-audio-play", { detail: {
@@ -301,14 +330,14 @@ if (editor) {
         sections, report,
         position: sections && (positionUs => setCurrentItem(songSections, positionUs === null ? null : sections.starts_us.findLastIndex(start => start <= positionUs))),
       } }));
-    } catch (error) { if (mine === turn) report(say(error, "入力を確認してください。")); }
+    } catch (error) { if (mine === turn) report(say(error, words.song_check_input)); }
   };
   $("song-play").disabled = false;
   $("song-stop").onclick = () => {
     turn++;                               // an answer Python is still working on is no longer wanted
     document.dispatchEvent(new Event("studio-audio-stop"));
     setCurrentItem(songSections, null);
-    $("song-status").textContent = "停止しました。";
+    $("song-status").textContent = words.song_stopped;
   };
   // 🎹 Keys & 👂 Cochlea: play the note immediately with Web Audio API, feed the 16-band ERB cochlear analyzer, and when
   // ✍️ 入力 is checked, stamp its pitch (or degree / rest) at the end of the track last touched; ⌫ takes that track's last token off.
@@ -346,8 +375,8 @@ if (editor) {
     ctx.fillText("3800 Hz (Base)", w - padX - 82, h - 6);
     if (note && $("song-cochlea-status")) {
       $("song-cochlea-status").textContent = peakVal > 0.02
-        ? `👂 最大発火: ch${peakIdx + 1} (${Math.round(COCHLEA_BANDS[peakIdx].hz)} Hz) / 強度 ${Math.round(peakVal * 100)}%`
-        : "👂 無音（鍵盤を押すかマイクを開くと基底膜の発火を表示します）";
+        ? word("song_peak", {channel: peakIdx + 1, hz: Math.round(COCHLEA_BANDS[peakIdx].hz), share: Math.round(peakVal * 100)})
+        : words.song_silent;
     }
   };
   const ensureAudio = () => {
@@ -419,14 +448,14 @@ if (editor) {
     clearTimeout(sampleTimer);
     if (cochleaTimer && !micStream) { clearInterval(cochleaTimer); cochleaTimer = 0; }
     const btn = $("song-cochlea-mic");
-    if (btn) { btn.textContent = "🎙 マイクで聴く"; btn.setAttribute("aria-pressed", "false"); }
+    if (btn) { btn.textContent = words.song_mic; btn.setAttribute("aria-pressed", "false"); }
   };
   document.addEventListener("studio-audio-stop", stopMic);
   window.addEventListener("pagehide", stopMic);
   if ($("song-cochlea-mic")) $("song-cochlea-mic").onclick = async () => {
     if (micStream) { stopMic(); return; }
     if (!navigator.mediaDevices?.getUserMedia) {
-      $("song-cochlea-status").textContent = "⚠️ このブラウザではマイク入力を使えません。";
+      $("song-cochlea-status").textContent = words.song_no_mic;
       return;
     }
     try {
@@ -437,18 +466,18 @@ if (editor) {
       micSource.connect(cochleaAnalyser);
       activeAnalyser = cochleaAnalyser;
       activeSampleRate = ctx.sampleRate;
-      $("song-cochlea-mic").textContent = "⏹ マイクを止める";
+      $("song-cochlea-mic").textContent = words.song_mic_stop;
       $("song-cochlea-mic").setAttribute("aria-pressed", "true");
       startCochleaLoop(1e9);
     } catch (error) {
       stopMic();
-      $("song-cochlea-status").textContent = "⚠️ マイクを開けません: " + (error?.message ?? error);
+      $("song-cochlea-status").textContent = words.song_mic_failed + (error?.message ?? error);
     }
   };
   if ($("song-cochlea-python")) $("song-cochlea-python").onclick = async () => {
     const status = $("song-cochlea-status");
     try {
-      status.textContent = "⏳ 🐍 蝸牛モデルを計算中…";
+      status.textContent = words.song_cochlea_busy;
       const rate = 8000, hz = 440 * 2 ** (Number($("song-octave").value) - 4);
       const samples = [Array.from({length: 1200}, (_, i) => 0.5 * Math.sin(2 * Math.PI * hz * i / rate))];
       const resp = await invokePython("ssislib.signal", "cochlear_response", {
@@ -456,14 +485,15 @@ if (editor) {
       });
       drawCochlea(resp.channels.map(ch => ch.firing), false);
       const peak = resp.channels[resp.peak_channel ?? 0];
-      status.textContent = `🐍 A${$("song-octave").value} (${Math.round(hz)} Hz) → 最大発火 ch${peak.channel + 1} (${Math.round(peak.center_hz)} Hz, Q=${peak.q.toFixed(1)}, 発火 ${Math.round(peak.firing * 100)}%)`;
-    } catch (error) { status.textContent = say(error, "解析できません: "); }
+      status.textContent = word("song_cochlea_peak", {octave: $("song-octave").value, hz: Math.round(hz), channel: peak.channel + 1,
+                                                center: Math.round(peak.center_hz), q: peak.q.toFixed(1), share: Math.round(peak.firing * 100)});
+    } catch (error) { status.textContent = say(error, words.song_cannot_analyse); }
   };
   if ($("song-sample-rec")) $("song-sample-rec").onclick = async () => {
     const btn = $("song-sample-rec"), status = $("song-sample-status");
     if (sampleRec && sampleRec.state === "recording") { sampleRec.stop(); return; }
     if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
-      status.textContent = "⚠️ このブラウザでは録音サンプラーを使えません。";
+      status.textContent = words.song_no_sampler;
       return;
     }
     try {
@@ -476,7 +506,7 @@ if (editor) {
       sampleRec.onstop = async () => {
         clearTimeout(sampleTimer);
         stream.getTracks().forEach(t => t.stop());
-        btn.textContent = "⏺ 録音して鍵盤化（2秒）";
+        btn.textContent = words.song_record;
         btn.setAttribute("aria-pressed", "false");
         try {
           const buf = await ctx.decodeAudioData(await new Blob(chunks).arrayBuffer());
@@ -484,15 +514,15 @@ if (editor) {
           sampledBaseMidi = estimateBaseMidi(buf.getChannelData(0), buf.sampleRate);
           const name = NOTE_NAMES[((sampledBaseMidi % 12) + 12) % 12] + (Math.floor(sampledBaseMidi / 12) - 1);
           if ($("song-sample-use")) { $("song-sample-use").disabled = false; $("song-sample-use").checked = true; }
-          status.textContent = `🎙 録音完了（${buf.duration.toFixed(2)}s / 基準音 ${name}）— 鍵盤で弾けます。`;
-        } catch (error) { status.textContent = "⚠️ 録音を変換できません: " + (error?.message ?? error); }
+          status.textContent = word("song_recorded", {seconds: buf.duration.toFixed(2), name});
+        } catch (error) { status.textContent = words.song_cannot_convert + (error?.message ?? error); }
       };
       sampleRec.start();
-      btn.textContent = "⏹ 録音停止";
+      btn.textContent = words.song_record_stop;
       btn.setAttribute("aria-pressed", "true");
-      status.textContent = "⏺ 録音中（最大2秒）…";
+      status.textContent = words.song_recording;
       sampleTimer = setTimeout(() => { if (sampleRec?.state === "recording") sampleRec.stop(); }, 2000);
-    } catch (error) { status.textContent = "⚠️ 録音できません: " + (error?.message ?? error); }
+    } catch (error) { status.textContent = words.song_cannot_record + (error?.message ?? error); }
   };
   const playWaveKey = (midi, wave) => {
     const ctx = ensureAudio();
@@ -633,7 +663,7 @@ if (editor) {
     clearInterval(micLevelTimer);
     micLevelTimer = 0;
     const btn = $("song-test-mic");
-    if (btn) { btn.textContent = "🎙 マイクレベル確認"; btn.setAttribute("aria-pressed", "false"); }
+    if (btn) { btn.textContent = words.song_mic_level; btn.setAttribute("aria-pressed", "false"); }
   };
   document.addEventListener("studio-audio-stop", stopTestMic);
   window.addEventListener("pagehide", stopTestMic);
@@ -668,18 +698,18 @@ if (editor) {
     osc.stop(now + dur + 0.02);
     if ($("song-cochlea-canvas")?.closest("details")?.open) startCochleaLoop((dur + 0.1) * 1000);
     $("song-soundtest-status").textContent = sweep
-      ? "〰️ 100 → 3800 Hz スイープ再生中"
-      : (pan < 0 ? "◀ 左 (L) 440 Hz 再生中" : "▶ 右 (R) 440 Hz 再生中");
+      ? words.song_sweeping
+      : (pan < 0 ? words.song_left_playing : words.song_right_playing);
   };
   if ($("song-test-left")) $("song-test-left").onclick = () => playOutputTest(-1, false);
   if ($("song-test-right")) $("song-test-right").onclick = () => playOutputTest(1, false);
   if ($("song-test-sweep")) $("song-test-sweep").onclick = () => playOutputTest(0, true);
   if ($("song-test-mic")) $("song-test-mic").onclick = async () => {
     const btn = $("song-test-mic"), status = $("song-soundtest-status");
-    if (micLevelTimer) { stopTestMic(); stopMic(); status.textContent = "マイクテストを停止しました。"; return; }
+    if (micLevelTimer) { stopTestMic(); stopMic(); status.textContent = words.song_mic_test_stopped; return; }
     if (!micStream && $("song-cochlea-mic")) await $("song-cochlea-mic").click();
     if (!micStream || !cochleaAnalyser) return;
-    btn.textContent = "⏹ レベル確認を止める";
+    btn.textContent = words.song_level_stop;
     btn.setAttribute("aria-pressed", "true");
     const timeBuf = new Float32Array(cochleaAnalyser.fftSize);
     micLevelTimer = setInterval(() => {
@@ -755,27 +785,27 @@ if (editor) {
     bindingNote = null;
     $("song-pc-bind").setAttribute("aria-pressed", String(bindMode));
     $("song-status").textContent = bindMode
-      ? "割り当てたい鍵盤（C〜B）を押してから、使いたいPCキーを押してください。"
-      : "キー割当モードを終了しました。";
+      ? words.song_bind_start
+      : words.song_bind_end;
   };
   $("song-keys")?.addEventListener("click", ({target}) => {
     if (!bindMode) return;
     const btn = target.closest("button[data-note]");
     if (!btn) return;
     bindingNote = btn.dataset.note;
-    $("song-status").textContent = `🎹 ${bindingNote} に割り当てる PC キーを押してください（Esc で中止）。`;
+    $("song-status").textContent = word("song_bind_ask", {note: bindingNote});
   }, true);
   document.addEventListener("keydown", event => {
     if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
     if (editor.closest("[data-ui-view]")?.hidden) return;
     if (bindMode && bindingNote) {
       event.preventDefault();
-      if (event.code === "Escape") { bindingNote = null; $("song-status").textContent = "キー割当を中止しました。"; return; }
+      if (event.code === "Escape") { bindingNote = null; $("song-status").textContent = words.song_bind_cancel; return; }
       for (const [code, note] of Object.entries(keyMap)) if (note === bindingNote) delete keyMap[code];
       keyMap[event.code] = bindingNote;
       try { localStorage.setItem(KEY_MAP_STORAGE, JSON.stringify(keyMap)); } catch {}
       if ($("song-pc-keys")) $("song-pc-keys").checked = true;
-      $("song-status").textContent = `✅ ${event.code} → ${bindingNote} を割り当てました。`;
+      $("song-status").textContent = word("song_bound", {code: event.code, note: bindingNote});
       bindingNote = null;
       return;
     }
@@ -796,7 +826,7 @@ if (editor) {
       ArrowDown: [$("song-octave"), -1, false], ArrowUp: [$("song-octave"), 1, false]}[event.code];
     if (arrow) {
       event.preventDefault();
-      if (step(...arrow)) $("song-status").textContent = arrow[2] ? `⭕ キー ${$("song-key").value}` : `🎚 オクターブ ${$("song-octave").value}`;
+      if (step(...arrow)) $("song-status").textContent = arrow[2] ? word("song_key_now", {key: $("song-key").value}) : word("song_octave_now", {octave: $("song-octave").value});
       return;
     }
     const degree = degreeOf(event.code, event.shiftKey);
@@ -818,16 +848,16 @@ if (editor) {
     const textEl = box?.querySelector("[data-track-text]"), status = $("song-status");
     if (!box || !field || !textEl || !field.reportValidity()) return;
     const semitones = Math.trunc(Number(field.value) || 0);
-    if (!semitones) { status.textContent = "トランスポーズが 0 です。"; return; }
+    if (!semitones) { status.textContent = words.song_no_transpose; return; }
     try {
-      status.textContent = "⏳ 🐍 譜面を移調中…";
+      status.textContent = words.song_transposing;
       const next = await python("ssislib.signal", "transpose_text", textEl.value, semitones);
       textEl.value = next;
       textEl.dispatchEvent(new Event("input", {bubbles: true}));
       field.value = "0";
       field.dispatchEvent(new Event("input", {bubbles: true}));
-      status.textContent = `${box.dataset.songTrack}: ${semitones > 0 ? "+" : ""}${semitones} 半音を譜面へ反映しました。`;
-    } catch (error) { status.textContent = say(error, "移調できません: "); }
+      status.textContent = word("song_transposed", {track: box.dataset.songTrack, sign: semitones > 0 ? "+" : "", semitones});
+    } catch (error) { status.textContent = say(error, words.song_cannot_transpose); }
   };
   // 💾 📂 The song as MusicXML (Ironmate): a part per track, written as typed (its transposition beside the notes).
   $("song-save").onclick = async () => {
@@ -846,7 +876,7 @@ if (editor) {
       link.click();
       setTimeout(() => URL.revokeObjectURL(link.href), 1000);
       report("💾 song.musicxml");
-    } catch (error) { if (mine === turn) report(say(error, "保存できません: ")); }
+    } catch (error) { if (mine === turn) report(say(error, words.song_cannot_save)); }
   };
   $("song-open").onchange = async ({target}) => {
     const [file] = target.files;
@@ -874,11 +904,11 @@ if (editor) {
         set(box.querySelector("[data-track-text]"), track.text ?? track.notes.map(({note, value}) =>
           (note ?? "null") + (value === 8 ? "" : $("song-unit").querySelector(`[data-value="${value}"]`).value)).join(" "));
       });
-      report(`📂 ${file.name}（${Math.min(score.tracks.length, boxes.length)} / ${score.tracks.length} トラック）`);
-    } catch (error) { if (mine === turn) report(say(error, "開けません: ")); }
+      report(word("song_opened", {name: file.name, shown: Math.min(score.tracks.length, boxes.length), count: score.tracks.length}));
+    } catch (error) { if (mine === turn) report(say(error, words.song_cannot_open)); }
   };
 }
-""").replace("PYODIDE", json.dumps(pyodide))
+""").replace("PYODIDE", json.dumps(pyodide)).replace("SONG_WORDS", json.dumps({name: text for name, text in WORDS.items() if name.startswith("song_")}))
 
 def attach_music_view(panels):
     """Mount the composer in the music view (``tools/#listen``); False when that view is not staged or the composer is already
