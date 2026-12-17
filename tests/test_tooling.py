@@ -838,3 +838,19 @@ def test_the_composer_mounts_with_the_python_song_model_and_pswb_player(tmp_path
     assert '"[data-song-track]"' in player and '"[data-track]"' not in player             # the timeline owns data-track
     assert 'IronmateComposition' not in player
     assert 'export function createAudioPlayer(' in ui.js_source('studio-audio.js')
+
+
+def test_what_the_molecule_viewer_says_is_the_manuscripts():
+    """⚛️ The viewer's words (page, module and the contact kinds' names) are docs/tool-molecule.md's ``app: molecule`` fence."""
+    import pysaiyanweboo as ui
+    text = (ROOT / 'docs/tool-molecule.md').read_text(encoding='utf-8')
+    title, words, abbr = assets._rich().app_words(text, 'molecule')
+    assert (assets.MOLECULE_TITLE, assets.MOLECULE_WORDS, assets.MOLECULE_ABBR) == (title, words, abbr)
+    assert [label for _, label, _ in assets.MOLECULE_LABELS] == [words[key] for key, _, _ in assets.MOLECULE_LABELS]
+    source = Path(assets.__file__).read_text(encoding='utf-8')
+    code = source[source.index('MOLECULE_SCRIPT = """'):source.index('def pages_urls(')]
+    assert not re.search('[ぁ-んァ-ヶ一-龯]', ''.join(line.split('#')[0] for line in code.splitlines()))
+    page = assets.molecule_panel(ui)['tools/#molecule']
+    for name in ('composition_note', 'deposited_note', 'candidates_note', 'noscript'):
+        assert words[name] in page
+    assert '<abbr title="Protein Data Bank">PDB</abbr>' in page and '"words":' in page.replace('\\"', '"')

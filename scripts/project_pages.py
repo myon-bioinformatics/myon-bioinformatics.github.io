@@ -354,16 +354,15 @@ def gif_panel(ui) -> str:
 # 📏 MAKIMONO's room directly calls SSIS geometry and DRAgoWing contact_report_svgs from tools/molecule/python.json.
 # 3Dmol draws candidates and highlights atoms selected by SSIS's bin_index; Pyodide loads on the first measurement.
 MOLECULE_FORMATS = {'pdb': 'pdb', 'ent': 'pdb', 'cif': 'cif', 'mmcif': 'cif', 'sdf': 'sdf', 'mol': 'sdf', 'mol2': 'mol2', 'xyz': 'xyz'}
-# Display order, text and optional overlay colors; neither measurement nor figure implementation.
-MOLECULE_LABELS = (('geometry-contact', '📏 すべて', None), ('hydrogen-bond-candidate', '🔗 水素結合', '#2da44e'),
-                   ('salt-bridge-candidate', '⚡ 塩橋', '#db6d28'), ('disulfide-candidate', '🟡 S–S', '#bf8700'),
-                   ('phosphate-contact-candidate', '⚡ リン酸基', '#0e7490'),
-                   ('ionic-contact-candidate', '⚡ イオン性', '#c2410c'),
-                   ('metal-coordination-candidate', '🧲 金属配位', '#6d28d9'),
-                   ('metal-contact', '🧲 金属', '#8250df'),
-                   ('rna-wc-edge-candidate', '🧬 WC型接触', '#2563eb'),
-                   ('rna-wobble-edge-candidate', '🧬 G–U型接触', '#be185d'), ('water-contact', '💧 水', None),
-                   ('hetero-contact', '🧪 HETATM', None), ('interface-contact', '🤝 鎖間', None))
+# ⚛️ What the viewer says is docs/tool-molecule.md's (its ``app: molecule`` fence); here are only the contact kinds' order and
+# optional overlay colours, each kind's label being the manuscript word of its id. Neither measurement nor figure implementation.
+MOLECULE_TITLE, MOLECULE_WORDS, MOLECULE_ABBR = load_module('rich_markdown', 'tools/rich_markdown.py').app_words(
+    (ROOT / 'docs/tool-molecule.md').read_text(encoding='utf-8'), 'molecule')
+MOLECULE_LABELS = tuple((key, MOLECULE_WORDS[key], color) for key, color in (
+    ('geometry-contact', None), ('hydrogen-bond-candidate', '#2da44e'), ('salt-bridge-candidate', '#db6d28'),
+    ('disulfide-candidate', '#bf8700'), ('phosphate-contact-candidate', '#0e7490'), ('ionic-contact-candidate', '#c2410c'),
+    ('metal-coordination-candidate', '#6d28d9'), ('metal-contact', '#8250df'), ('rna-wc-edge-candidate', '#2563eb'),
+    ('rna-wobble-edge-candidate', '#be185d'), ('water-contact', None), ('hetero-contact', None), ('interface-contact', None)))
 
 MOLECULE_SCRIPT = """
 const $ = id => document.getElementById("molecule-" + id);
@@ -374,6 +373,7 @@ let bin = null, kind = null, kinds = [];
 const colors = Object.fromEntries(input.labels.filter(row => row[2]).map(([key, , color]) => [key, color]));
 const overlay = Object.keys(colors);
 const labelNames = Object.fromEntries(input.labels.map(([key, name]) => [key, name]));
+const words = input.words, word = (name, values) => words[name].replace(/[{](\\w+)[}]/g, (_, key) => values[key]);
 const ensureRoom = async () => {
   if (!room) {
     const {pythonRoom} = await import(input.modules + "/js/async-task.js");
@@ -419,12 +419,12 @@ const composition = (atoms, getColorFromStyle) => {
     const label = document.createElement("span");
     label.textContent = symbol.length === 2 ? symbol[0] + symbol[1].toLowerCase() : symbol;
     const value = document.createElement("span");
-    value.textContent = `${count} 原子 · ${(100 * count / atoms.length).toFixed(2)}%`;
+    value.textContent = word("atoms_share", {count, share: (100 * count / atoms.length).toFixed(2)});
     row.append(chip, label, value);
     list.append(row);
   }
   $("composition").hidden = !atoms.length;
-  $("element-total").textContent = `表示モデル · ${atoms.length} 原子（Jmol 元素色）`;
+  $("element-total").textContent = word("element_total", {count: atoms.length});
 };
 const paint = () => { if (viewer) { viewer.setStyle({}, style()); viewer.render(); } };
 const contactPairs = report => report.contacts.map(contact => ({
@@ -432,13 +432,13 @@ const contactPairs = report => report.contacts.map(contact => ({
 }));
 const recordSource = (name, pdbId) => {
   official.textContent = pdbId
-    ? `RCSB PDB ID ${pdbId} · 公式の原本mmCIFと構造注釈（SSISの推定接触とは別）`
-    : `端末から読み込んだ原本: ${name} · PDB公式登録由来とは未確認`;
+    ? word("official", {id: pdbId})
+    : word("local", {name});
   officialLinks.replaceChildren();
   if (!pdbId) return;
   for (const [label, url] of [
-    ["RCSB PDB 構造と公式注釈", `https://www.rcsb.org/structure/${pdbId}`],
-    ["RCSB 原本mmCIF", `https://files.rcsb.org/download/${pdbId}.cif`]
+    [words.rcsb_structure, `https://www.rcsb.org/structure/${pdbId}`],
+    [words.rcsb_mmcif, `https://files.rcsb.org/download/${pdbId}.cif`]
   ]) {
     const anchor = document.createElement("a");
     anchor.href = url;
@@ -456,9 +456,9 @@ const renderDeposited = report => {
     const fields = entry.fields || {};
     const type = fields["_struct_conn.conn_type_id"];
     const distance = fields["_struct_conn.pdbx_dist_value"];
-    heading.textContent = [entry.record, type && `型 ${type}`,
-                           distance && !["?", "."].includes(distance) && `登録距離 ${distance} Å`,
-                           entry.line && `原文行 ${entry.line}`].filter(Boolean).join(" ｜ ");
+    heading.textContent = [entry.record, type && word("conn_type", {type}),
+                           distance && !["?", "."].includes(distance) && word("conn_distance", {distance}),
+                           entry.line && word("conn_line", {line: entry.line})].filter(Boolean).join(" ｜ ");
     li.append(heading);
     if (entry.raw !== undefined) {
       const original = document.createElement("pre");
@@ -477,24 +477,25 @@ const renderDeposited = report => {
     return li;
   });
   list.replaceChildren(...entries);
-  $("deposited-count").textContent = `登録された接続注釈（全文） · ${entries.length} 件`;
+  $("deposited-count").textContent = word("counted", {title: words.deposited, count: entries.length});
   $("deposited").hidden = false;
 };
-const atomDescription = atom => `モデル ${atom.model} / ${atom.chain || "–"}鎖 ${atom.residue}${atom.residue_id} / ${atom.element} ${atom.name}${atom.altloc ? " (" + atom.altloc + ")" : ""} #${atom.id} · (${[atom.x, atom.y, atom.z].join(", ")}) Å`;
+const atomDescription = atom => word("atom", {...atom, chain: atom.chain || "–", altloc: atom.altloc ? " (" + atom.altloc + ")" : "",
+                                                xyz: [atom.x, atom.y, atom.z].join(", ")});
 const renderRelationships = pairs => {
-  $("relationship-count").textContent = `原子間の関係（候補） · ${pairs.length} 件`;
+  $("relationship-count").textContent = word("counted", {title: words.relationships, count: pairs.length});
   const candidates = [], ordinary = [];
   for (const pair of pairs) {
     const row = document.createElement("li");
     const names = pair.labels.filter(label => Object.hasOwn(colors, label)).map(label => labelNames[label]);
-    row.textContent = pair.ends.map(atomDescription).join(" ↔ ")
-      + ` ｜ ${pair.distance_angstrom} Å ｜ ${names.join(" · ") || "📏 その他の接触候補"}（未確定）`;
+    row.textContent = word("relation", {ends: pair.ends.map(atomDescription).join(" ↔ "), distance: pair.distance_angstrom,
+                                        kinds: names.join(" · ") || words.other_candidate});
     (names.length ? candidates : ordinary).push(row);
   }
   $("candidate-list").replaceChildren(...candidates);
   $("other-contact-list").replaceChildren(...ordinary);
-  $("candidate-count").textContent = `種類別の推定候補（表示中 ${candidates.length} 件）`;
-  $("other-contact-count").textContent = `その他の接触（表示中 ${ordinary.length} 件）`;
+  $("candidate-count").textContent = word("shown", {title: words.candidates, count: candidates.length});
+  $("other-contact-count").textContent = word("shown", {title: words.others, count: ordinary.length});
   $("relationships").hidden = false;
 };
 const draw = () => {                                     // 🔗 SSIS's candidates (dashed, 🏷️ colours) and 🎯 the picked bin's atoms
@@ -537,7 +538,8 @@ const light = () => {                     // 🎯 a 📏 bin and/or a 🏷️ ki
     glow = atoms;
     renderRelationships(contactPairs(report));
     $("picked").textContent = "🎯 " + [range && `${range[0]}–${range[1]} Å`, kind && kinds.find(([key]) => key === kind)[1],
-      `${contacts} 接触` + (listed < contacts ? `（最短 ${listed}）` : ""), `⚛️ ${atoms.length} 原子`].filter(Boolean).join(" · ");
+      word("contacts", {count: contacts}) + (listed < contacts ? word("nearest", {count: listed}) : ""),
+      word("atoms", {count: atoms.length})].filter(Boolean).join(" · ");
     draw();
   }).catch(error => {
     if (shown === mine && ask.bin_index === (bin ?? undefined) && ask.label === (kind ?? undefined))
@@ -562,18 +564,18 @@ async function show(text, format, name, pdbId = null) {
   $("source-elements").textContent = "";
   $("measure").disabled = true;
   const atoms = viewer.addModel(text, format).selectedAtoms({});
-  if (!atoms.length) throw Error("原子がありません");
+  if (!atoms.length) throw Error(words.no_atoms);
   paint();
   viewer.zoomTo();
   viewer.render();
   view.dataset.atoms = String(atoms.length);
   composition(atoms, getColorFromStyle);
-  say(`⚛️ ${name} · ${atoms.length} 原子 · 🧬 ${new Set(atoms.map(a => a.chain)).size} 鎖`);
+  say(word("loaded", {name, atoms: atoms.length, chains: new Set(atoms.map(a => a.chain)).size}));
   shown = {text, format, name, pdbId};
   recordSource(name, pdbId);
   $("deposited").hidden = true;
   $("deposited").open = false;
-  $("deposited-count").textContent = "登録された接続注釈（全文）";
+  $("deposited-count").textContent = words.deposited;
   $("deposited-list").replaceChildren();
   links = [];
   glow = [];
@@ -589,11 +591,11 @@ async function show(text, format, name, pdbId = null) {
   $("relationships").hidden = true;
   $("candidate-list").replaceChildren();
   $("other-contact-list").replaceChildren();
-  $("candidate-count").textContent = "種類別の推定候補";
-  $("other-contact-count").textContent = "その他の接触";
+  $("candidate-count").textContent = words.candidates;
+  $("other-contact-count").textContent = words.others;
   $("relationships").open = false;
   $("measure").disabled = !input.measured.includes(format);
-  tell(input.measured.includes(format) ? "📏 で SSIS が距離を数える（🐍 初回は Python を読み込む）" : "📏 SSIS の計測は PDB / mmCIF");
+  tell(input.measured.includes(format) ? words.measure_ready : words.measure_formats);
   if (input.measured.includes(format)) {
     const mine = shown;
     ensureRoom()
@@ -605,7 +607,7 @@ async function show(text, format, name, pdbId = null) {
       })
       .catch(error => {
         if (shown !== mine) return;
-        $("deposited-count").textContent = `登録された接続注釈（全文） · ⚠️ ${error && error.message || error}`;
+        $("deposited-count").textContent = `${words.deposited} · ⚠️ ${error && error.message || error}`;
         $("deposited").hidden = false;
       });
   }
@@ -615,12 +617,12 @@ $("file").addEventListener("change", () => guarded(async () => {
   const file = $("file").files[0];
   if (!file) return;
   const format = input.formats[file.name.split(".").pop().toLowerCase()];
-  if (!format) throw Error("未対応の形式: " + file.name);
+  if (!format) throw Error(word("unsupported", {name: file.name}));
   await show(await file.text(), format, file.name);
 }));
 $("fetch").addEventListener("click", () => guarded(async () => {
   const id = $("id").value.trim().toUpperCase();
-  if (!/^[0-9][A-Z0-9]{3}$/.test(id)) throw Error("PDB ID は 4 文字（例 1CRN）");
+  if (!/^[0-9][A-Z0-9]{3}$/.test(id)) throw Error(words.pdb_id_rule);
   const response = await fetch(`https://files.rcsb.org/download/${id}.cif`);
   if (!response.ok) throw Error(`RCSB ${response.status}: ${id}`);
   await show(await response.text(), "cif", id, id);
@@ -629,7 +631,7 @@ $("measure").addEventListener("click", () => {
   const mine = shown;
   if (!mine) return;
   $("measure").disabled = true;
-  tell("⏳ 🐍 Python（Pyodide）と SSIS を準備中…");
+  tell(words.preparing);
   (async () => {
     await ensureRoom();
     if (shown !== mine) return;
@@ -639,10 +641,11 @@ $("measure").addEventListener("click", () => {
                    {format: mine.format, distance_bin: 0.1, labels: overlay, top: 300});
     if (shown !== mine) return;
     if (mine.connectionsSha256 && mine.connectionsSha256 !== source.source_sha256)
-      throw Error("原本SHA-256が一致しません");
-    $("source-elements").textContent = `SSIS 原本 · ${source.atom_count} 原子（全モデル・代替位置を含む）: ` +
-      Object.entries(source.element_counts).map(([symbol, count]) =>
-        `${symbol.length === 2 ? symbol[0] + symbol[1].toLowerCase() : symbol} ${count}（${(100 * count / source.atom_count).toFixed(2)}%）`).join(" · ");
+      throw Error(words.sha_mismatch);
+    $("source-elements").textContent = word("source_elements", {count: source.atom_count, elements:
+      Object.entries(source.element_counts).map(([symbol, count]) => word("element_share", {count,
+        symbol: symbol.length === 2 ? symbol[0] + symbol[1].toLowerCase() : symbol,
+        share: (100 * count / source.atom_count).toFixed(2)})).join(" · ")});
     const {schema, contact_count, distance_histogram, contact_types} = report;
     const figures = await invoke("dragowing", "contact_report_svgs",
                                  [{schema, contact_count, distance_histogram, contact_types}, input.labels]);
@@ -659,15 +662,17 @@ $("measure").addEventListener("click", () => {
     });
     glow = [];
     bin = kind = null;
-    $("picked").textContent = "🎯 📏 の棒で距離、🏷️ の棒で種類を選ぶと、その原子が光る（両方なら両方に当てはまるもの）";
+    $("picked").textContent = words.pick_hint;
     links = contactPairs(report);
     renderRelationships(links);
     $("links").disabled = !links.length;
     link(links.length > 0);
     const pairs = report.interfaces.map(i => i.chains.join("–") + " " + i.contacts).join(" · ");
-    tell(`📏 ${report.contact_count} 接触（≤ ${report.cutoff_angstrom} Å）· ⚛️ ${report.atom_count} 原子 · 🧬 ${report.chain_count} 鎖`
-         + (pairs ? ` · 🤝 ${pairs}` : "") + ` · 🔗 ${links.length}` + (report.listed_contacts > links.length ? `／${report.listed_contacts} 本（最短から）` : " 本")
-         + " · 幾何だけの候補（結合の証明ではない）");
+    tell(word("measured", {contacts: report.contact_count, cutoff: report.cutoff_angstrom, atoms: report.atom_count,
+                           chains: report.chain_count, interfaces: pairs ? ` · 🤝 ${pairs}` : "",
+                           lines: report.listed_contacts > links.length
+                             ? word("lines_some", {count: links.length, listed: report.listed_contacts})
+                             : word("lines_all", {count: links.length})}));
   })().catch(error => {
     if (shown === mine) tell("⚠️ " + (error && error.message || error));
   }).finally(() => {
@@ -731,54 +736,51 @@ def molecule_panel(ui) -> dict[str, str]:
     """⚛️ Open a structure (or fetch one by PDB ID from RCSB) and turn its atoms with 3Dmol; the file stays on the device.
     📏 SSIS counts its contact distances in the page (Pyodide) and DRAgoWing draws them: the panel and tools/molecule/python.json."""
     entry = load_module('makimono_browser_entry', 'vendor/browser_entry.py').entry_module
-    body = ('<main class="ui-page"><h1>⚛️ 分子ビューア</h1><div class="ui-studio-row molecule-bar">'
-            '<label class="ui-button">📂 開く<input type="file" id="molecule-file" data-chrome-io="⚛️ 分子構造" hidden accept="'
-            + ','.join('.' + extension for extension in MOLECULE_FORMATS) + '"></label>'
+    words = {name: html.escape(text, quote=True) for name, text in MOLECULE_WORDS.items()}
+    words.update(title=html.escape(MOLECULE_TITLE, quote=False), accept=','.join('.' + extension for extension in MOLECULE_FORMATS),
+                 **{name: _rich().abbr_marked(MOLECULE_WORDS[name], MOLECULE_ABBR) for name in ('fetch', 'status')})
+    body = ('<main class="ui-page"><h1>{title}</h1><div class="ui-studio-row molecule-bar">'
+            '<label class="ui-button">{open}<input type="file" id="molecule-file" data-chrome-io="{structure}" hidden accept="{accept}"></label>'
             '<input type="text" id="molecule-id" maxlength="4" list="molecule-id-presets" translate="no" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="search" placeholder="🔎 1CRN" aria-label="PDB ID">'
             '<datalist id="molecule-id-presets"><option value="1CRN"><option value="1UBQ"><option value="4HHB"><option value="1A3N"><option value="2PTC"></datalist>'
-            '<button type="button" class="ui-button" id="molecule-fetch">⬇️ <abbr title="Research Collaboratory for Structural Bioinformatics">RCSB</abbr></button>'
-            '<select id="molecule-style" aria-label="表示"><option value="ballstick">🍡 球棒</option>'   # 🍡 first: atoms without bonds still show
-            '<option value="stick">🦯 棒</option><option value="sphere">⚪ 球</option><option value="line">〰️ 線</option></select>'
-            '<select id="molecule-color" aria-label="色"><option value="element">⚛️ 元素</option><option value="chain">🧬 鎖</option></select>'
-            '<button type="button" class="ui-button" id="molecule-spin" aria-pressed="false" aria-label="回転">🔄</button>'
+            '<button type="button" class="ui-button" id="molecule-fetch">{fetch}</button>'
+            '<select id="molecule-style" aria-label="{style}"><option value="ballstick">{ballstick}</option>'   # 🍡 first: atoms without bonds still show
+            '<option value="stick">{stick}</option><option value="sphere">{sphere}</option><option value="line">{line}</option></select>'
+            '<select id="molecule-color" aria-label="{color}"><option value="element">{element}</option><option value="chain">{chain}</option></select>'
+            '<button type="button" class="ui-button" id="molecule-spin" aria-pressed="false" aria-label="{spin}">🔄</button>'
             '<button type="button" class="ui-button" id="molecule-png" data-chrome-io="📷 PNG">📷 PNG</button>'
-            '<button type="button" class="ui-button" id="molecule-measure" disabled>📏 計測</button>'
+            '<button type="button" class="ui-button" id="molecule-measure" disabled>{measure}</button>'
             '<button type="button" class="ui-button" id="molecule-links" aria-pressed="false" disabled'
-            ' aria-label="候補線（推定相互作用）の表示切替">🔗</button></div>'
-            '<p id="molecule-status" class="ui-muted" role="status">📂 <abbr title="Protein Data Bank">PDB</abbr>・<abbr title="macromolecular Crystallographic Information File">mmCIF</abbr>・<abbr title="Structure-Data File">SDF</abbr>・<abbr title="Tripos Mol2">MOL2</abbr>・<abbr title="Cartesian coordinate format">XYZ</abbr> か 🔎 PDB ID（📂 は端末の外へ出ない）</p>'
-            '<div class="ui-grid" data-molecule-workspace><div id="molecule-view" role="img" aria-label="分子の 3D 表示"></div>'
-            '<section data-molecule-summary aria-label="原本・構成情報">'
-            '<section id="molecule-composition" aria-label="構成元素" hidden><h2>⚛️ 構成元素</h2>'
+            ' aria-label="{links}">🔗</button></div>'
+            '<p id="molecule-status" class="ui-muted" role="status">{status}</p>'
+            '<div class="ui-grid" data-molecule-workspace><div id="molecule-view" role="img" aria-label="{view}"></div>'
+            '<section data-molecule-summary aria-label="{summary}">'
+            '<section id="molecule-composition" aria-label="{composition}" hidden><h2>{composition_title}</h2>'
             '<p id="molecule-element-total" class="ui-muted"></p>'
             '<div id="molecule-element-bar" aria-hidden="true"></div><ul id="molecule-elements"></ul>'
-            '<p class="ui-muted">表示モデルの原子数による割合（未表示・未記録の原子は含まない）。鎖色の場合も凡例は元素色。</p>'
+            '<p class="ui-muted">{composition_note}</p>'
             '<p id="molecule-source-elements" class="ui-muted" role="status"></p></section>'
-            '<section aria-label="公式原本の出典"><h2>📖 原本と公式情報</h2>'
-            '<p id="molecule-official-source" role="status">原本未選択</p>'
-            '<nav id="molecule-official-links" aria-label="RCSB公式情報"></nav>'
-            '<details id="molecule-deposited" hidden><summary id="molecule-deposited-count">登録された接続注釈（全文）</summary>'
-            '<p class="ui-muted">注釈は原本に記録された値をSSISが転記します。原本にない結合は補完せず、'
-            '記録がなくても結合の不在を意味せず、登録された接続種別も実験による結合の確定を意味しません。</p>'
-            '<ol id="molecule-deposited-list" aria-label="原本の接続注釈全件"></ol></details>'
-            '<p class="ui-muted">RCSBの公式記録と、SSISが座標から計算した候補は別情報です。'
-            'ローカルファイルの公式登録や結合種は推定しません。</p></section></section></div>'
-            '<section aria-label="📏 計測（SSIS · DRAgoWing）"><p id="molecule-measured" class="ui-muted" role="status"></p>'
+            '<section aria-label="{sources}"><h2>{sources_title}</h2>'
+            '<p id="molecule-official-source" role="status">{no_source}</p>'
+            '<nav id="molecule-official-links" aria-label="{rcsb}"></nav>'
+            '<details id="molecule-deposited" hidden><summary id="molecule-deposited-count">{deposited}</summary>'
+            '<p class="ui-muted">{deposited_note}</p>'
+            '<ol id="molecule-deposited-list" aria-label="{deposited_list}"></ol></details>'
+            '<p class="ui-muted">{sources_note}</p></section></section></div>'
+            '<section aria-label="{measuring}"><p id="molecule-measured" class="ui-muted" role="status"></p>'
             '<p id="molecule-picked" class="ui-muted" role="status"></p>'
             '<div id="molecule-figures"></div>'
-            '<details id="molecule-relationships" hidden><summary id="molecule-relationship-count">原子間の関係（候補）</summary>'
-            '<p class="ui-muted">SSIS の原本座標・候補の最短300件まで。表示モデルに限らず、結合の証明ではない。</p>'
-            '<section aria-label="接触の分類"><h3 id="molecule-candidate-count">種類別の推定候補</h3>'
-            '<p class="ui-muted">各分類はSSISの座標・部位等による候補で、確定した結合ではありません。'
-            'RNAのWC型・G–U型は原子部位の近接候補で、塩基対の確定ではありません。'
-            '同じ原子対は複数の分類に属することがあります。'
-            'グラフで種類を選ぶと、その分類の原子対を再取得します。座標と距離の単位はÅです。</p>'
-            '<ol id="molecule-candidate-list"></ol><h3 id="molecule-other-contact-count">その他の接触</h3>'
+            '<details id="molecule-relationships" hidden><summary id="molecule-relationship-count">{relationships}</summary>'
+            '<p class="ui-muted">{relationships_note}</p>'
+            '<section aria-label="{kinds}"><h3 id="molecule-candidate-count">{candidates}</h3>'
+            '<p class="ui-muted">{candidates_note}</p>'
+            '<ol id="molecule-candidate-list"></ol><h3 id="molecule-other-contact-count">{others}</h3>'
             '<ol id="molecule-other-contact-list"></ol></section></details></section>'
-            '<noscript><p>3D 表示には JavaScript が必要です。</p></noscript></main>')
+            '<noscript><p>{noscript}</p></noscript></main>').format_map(words)
     source = entry('./vendor/3dmol.mjs', MOLECULE_SCRIPT, data={
-        'formats': MOLECULE_FORMATS, 'labels': MOLECULE_LABELS, 'measured': ['pdb', 'cif'], 'pyodide': _chat().RUNTIME['pyodide'],
+        'formats': MOLECULE_FORMATS, 'labels': MOLECULE_LABELS, 'words': MOLECULE_WORDS, 'measured': ['pdb', 'cif'], 'pyodide': _chat().RUNTIME['pyodide'],
         'sources': './molecule/python.json', 'modules': shipped_modules()})   # 🧰 from tools/
-    page = ui.render_document(title='⚛️ 分子ビューア', trusted_html=body + ui.module_script(source), css=ui.bundled_css() + MOLECULE_CSS)
+    page = ui.render_document(title=MOLECULE_TITLE, trusted_html=body + ui.module_script(source), css=ui.bundled_css() + MOLECULE_CSS)
     return {'tools/#molecule': page, 'tools/molecule/python.json': json.dumps(molecule_python_sources(), ensure_ascii=False)}
 
 
