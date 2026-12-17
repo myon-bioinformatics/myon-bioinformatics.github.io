@@ -815,6 +815,26 @@ def test_readme_lists_every_card_as_the_cards_say():
     assert PAGES.tools_readme().count('\n| ') == len(PAGES._front_module().PORTAL) + 1
 
 
+
+def test_site_words_are_from_their_manuscripts():
+    """The tools screen, its shared language switch and the two MusicXML controls read their canonical manuscripts."""
+    front = PAGES._front_module()
+    written = front.manuscript(ROOT)
+    site = PAGES._site()
+    assert {name: value for name, value in site.items() if name != 'words'} == written['site']
+    assert site['words'] == {row['ja']: [row[lang] for lang in front.LANGUAGES]
+                             for row in written['words'] if not row['tool']}
+    said = PAGES.tools_words()
+    for row in written['words']:
+        assert said[row['ja']] == [row[lang] for lang in front.LANGUAGES], row['ja']
+    _, music, _ = PAGES._rich().app_words((ROOT / 'docs/tool-listen.md').read_text(encoding='utf-8'), 'listen')
+    for name in ('song_import', 'song_export'):
+        assert said[music[name]] == [music[name + '_en']] * len(front.LANGUAGES)
+        assert music[name] not in {row['ja'] for row in written['words']}  # no second copy in the tools manuscript
+    assert PAGES.tools_readme().splitlines()[0] == '| ' + ' | '.join(written['site']['readme']) + ' |'
+    assert parse_page(SITE / 'tools/index.html').metas['description'] == written['site']['about']
+
+
 def test_every_tool_page_is_its_manuscript_and_the_handbook_lists_each_one():
     """📗 Each 🧰 tool is written as a docs/*.md manuscript (its ``pages`` row): a working app sits where its one ``app: <id>``
     fence is, the prose above and below it on the page; a fence on the wrong page, or none, stops the build. 📗 書き方の手引き
@@ -878,7 +898,11 @@ def test_one_card_places_a_tool_everywhere(monkeypatch):
     assert '| 🧪 試し | 一枚で置かれる。 | このサイト | — | [開く](https://myon-bioinformatics.github.io/tools/#trial) |' in PAGES.tools_readme()
     cards[0]['from'] = ['CanonicalCore', 'DomainTool']
     assert '| 🧪 試し | 一枚で置かれる。 | このサイト | CanonicalCore · DomainTool | [開く](https://myon-bioinformatics.github.io/tools/#trial) |' in PAGES.tools_readme()
+    site = PAGES._site()
+    about = 'A "quoted" <note> & text'
+    monkeypatch.setattr(PAGES, '_site', lambda: {**site, 'about': about})
     shell = PAGES.render_shell(ui, {'tools/#trial': (page('🧪').encode(), None)}).decode()
+    assert PageParser.of(shell).metas['description'] == about                        # authored punctuation stays in the attribute
     assert '<section id="trial" data-ui-view data-title="🧪 試し"' in shell and 'href="#trial"' in shell        # 🏠 and its view
     monkeypatch.setitem(vars(PAGES), 'trial_panel', lambda ui: {'tools/#other': page('🧪')})
     with pytest.raises(ValueError, match='one #panel, named as the card'):
@@ -4310,12 +4334,17 @@ def test_the_one_screen_keeps_one_owner_per_id():
     assert '<base href="./app/">' in inner and '<a target="_top" href="/tools/#a">' in inner and '<a href="#status">' in inner
 
 
-def test_the_skip_link_is_added_once_and_only_to_a_page_with_the_header():
+def test_the_skip_link_is_added_once_and_only_to_a_page_with_the_header(monkeypatch):
     """⌨️ 本文へ移動 comes with the site's header once: a page that has it keeps it, a page without a header gets nothing."""
     import pysaiyanweboo as ui
     plain = ui.render_document(title='plain', theme='modern', trusted_html='<main>本文</main>')
     assert PAGES.add_skip_link(plain) == plain                                       # no header: nothing to put it in
+    site = PAGES._site()
+    text = 'Go <note> & "read"'
+    words = {**site['words'], '本文へ移動': [text] * len(PAGES._front_module().LANGUAGES)}
+    monkeypatch.setattr(PAGES, '_site', lambda: {**site, 'words': words})
     built = PAGES.add_site_chrome(plain, 'tools/index.html', title='MYON')
+    assert html.escape(text) + '</button>' in built                               # translated content, not raw HTML
     assert built.count('class="ui-skip-content"') == 1 and built.index('class="ui-skip-content"') < built.index('class="ui-board"')
     assert PAGES.add_skip_link(built) == built                                       # twice: still once
 

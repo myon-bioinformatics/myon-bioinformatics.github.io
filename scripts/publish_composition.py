@@ -31,10 +31,10 @@ TRACKS = ((WORDS["song_melody"], "piano", False, False, "C4 E4 G4 C5"), (WORDS["
           (WORDS["song_rhythm"], "drums", False, True, "C2♩ F♯2♩ D2♩ F♯2♩"), (WORDS["song_sfx"], "scratch", False, False, ""))
 
 
-def _said(word, /, **values):
-    """A word, filled and escaped for HTML (attributes too); `code` in it becomes <code translate="no">."""
+def _said(word, /, *, inline_code=False, **values):
+    """A word, filled and escaped for HTML; only syntax prose turns `code` into markup."""
     text = escape(WORDS[word].format_map(values) if values else WORDS[word], quote=True)
-    return re.sub(r"`([^`]+)`", r'<code translate="no">\1</code>', text)
+    return re.sub(r"`([^`]+)`", r'<code translate="no">\1</code>', text) if inline_code else text
 
 
 def _marked(name, *terms):
@@ -92,8 +92,8 @@ EDITOR_HTML = f"""<section id="composition" class="ui-panel" data-music-editor d
   </div>
   <div id="song-syntax-help" popover class="ui-panel">
     <h3>{w("song_syntax_heading")}</h3>
-    <p>{w("song_syntax_notes")}</p>
-    <p>{w("song_syntax_more")}</p>
+    <p>{w("song_syntax_notes", inline_code=True)}</p>
+    <p>{w("song_syntax_more", inline_code=True)}</p>
     <h3>{w("song_pc")}</h3>
     <dl id="song-pc-keys-help">""" + "".join(f"<dt><kbd>{escape(keys)}</kbd></dt><dd>{escape(action)}</dd>" for keys, action in PC_KEYS) + f"""</dl>
   </div>

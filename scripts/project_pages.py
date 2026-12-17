@@ -313,7 +313,7 @@ def add_skip_link(page: str) -> str:
     lang = ui.page_language(page)
     texts = dict(zip(('ja', *_front_module().LANGUAGES), ('本文へ移動', *_site()['words']['本文へ移動'])))
     skip = (f'<button type="button" hidden class="ui-skip-content" data-texts="{html.escape(json.dumps(texts, ensure_ascii=False))}">'
-            f'{texts.get(lang, texts["en"])}</button>')
+            f'{html.escape(texts.get(lang, texts["en"]))}</button>')
     return ui.stamp_page_size(ui.add_part(page[:head.end()] + skip + page[head.end():], {'css': _SKIP_CSS, 'js': _SKIP_JS}))   # 📦 after the last part
 
 
@@ -1858,7 +1858,7 @@ def render_shell(ui, panels: dict[str, tuple[bytes | None, str | None]], samples
     # The Tools side rail is fixed on desktop and can overlap the open settings panel.
     css = screen['css'] + '\n#tools-chrome .ui-world-tools [data-menu="settings"] > .ui-world-panel{z-index:3}' + TOOL_WORLD_RAIL_CSS
     page = ui.render_document(title='🧰 Tools', theme='modern', trusted_html=mark, css=css)
-    page = page.replace('<html lang="en">', '<html lang="ja">', 1).replace('<head>', f'<head><meta name="description" content="{description}">', 1).replace('<style>', f'<link rel="stylesheet" href="{sheet}"><style>', 1)
+    page = page.replace('<html lang="en">', '<html lang="ja">', 1).replace('<head>', f'<head><meta name="description" content="{html.escape(description, quote=True)}">', 1).replace('<style>', f'<link rel="stylesheet" href="{sheet}"><style>', 1)
     page = ui.add_part(page, {'js': screen['js']})                         # 📂 💾 📋 ⋯ already sit in PSWB's side
     for part in helps:
         page = ui.add_part(page, {'css': part['css'], 'js': part['js']})
