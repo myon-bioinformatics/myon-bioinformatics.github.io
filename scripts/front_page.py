@@ -125,8 +125,8 @@ def _year_time(year):
 
 
 def _card(card: dict) -> dict:
-    """🔗 A card as the site reads it: 開く → its own #panel, or each tool it holds by that tool's own title (so 🚪 names them as the
-    shelf does). Its ``words`` and ``from`` are its own and its tools' together, so 🌐 and the README know them all."""
+    """🔗 A card as the site reads it: 開く → its own #panel, or each tool it holds by that tool's own title. The first link opens
+    the subproject on the shelf and in 🚪; the other held links stay available for internal entry and samples. Its ``words`` and ``from`` are its own and its tools' together, so 🌐 and the README know them all."""
     held = card.get('with', ())
     own = [('開く →', f"./tools/#{card['id']}")] if 'make' in card or 'build' in card else []
     entry = [(f"{tool['title']} →", f"./tools/#{tool['id']}") for tool in held]
@@ -623,19 +623,13 @@ def project_consoles(projects, demos=(), labels=None) -> list[dict]:
 
 
 def tool_consoles(samples=frozenset()) -> list[dict]:
-    """🧰 One 🎮 console per tool (``portal_tools``): the emoji of its title on the screen (or its recorded sample), its one name, and a
-    link to its own screen (``./tools/#id``); explicit tool links are named by their labels, and a place already on the shelf is not repeated.
-    Internal destinations (🪐 the areas of the world) stay inside the tool."""
-    out, seen = [], set()
-    for tool in portal_tools():
-        for at, (label, href) in enumerate(tool.get('links') or [('', f"./tools/#{tool['id']}")]):
-            if href in seen:
-                continue
-            seen.add(href)
-            emoji, _, name = (tool['title'] if at == 0 else label.removesuffix('→').strip()).partition(' ')
-            sample = f"tools/{tool['id']}" in samples and at == 0
-            out.append({'title': name, 'href': href, 'emoji': emoji,
-                        **({'src': f"./media/pages/tools/{tool['id']}.gif"} if sample else {})})
+    """🧰 One 🎮 console per subproject card: its own emoji and name, first entry link, and recorded card sample.
+    Held views and internal routes remain reachable within the subproject rather than repeating on the shelf."""
+    out = []
+    for card in PORTAL:
+        emoji, _, name = card['title'].partition(' ')
+        out.append({'title': name, 'href': card['links'][0][1], 'emoji': emoji,
+                    **({'src': f"./media/pages/tools/{card['id']}.gif"} if f"tools/{card['id']}" in samples else {})})
     return out
 
 
