@@ -23,6 +23,7 @@ on:
       - "tools/rich_markdown.py"
       - "scripts/front_page.py"
       - "scripts/listen_lab.py"
+      - "scripts/model_studio.py"
       - "vendor/ssislib/**"
       - "vendor/dragowing/**"
 

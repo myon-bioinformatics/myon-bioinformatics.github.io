@@ -791,6 +791,57 @@ def test_the_restore_spell_of_both_pages_carries_this_sites_settings_and_nothing
     assert not any(key.startswith(("portfolio/chat/", "ui-chat:")) for key in spell["keys"])
 
 
+def test_model_studio_validates_the_native_mesh_subset_and_preserves_json():
+    import shutil
+    if not shutil.which("node"):
+        pytest.skip("node is not installed")
+    from scripts import model_studio as model
+    good = model.SAMPLE
+    bad = [
+        {**good, "x": [1]}, {**good, "x": ["1"] * len(good["x"])},
+        {**good, "k": good["i"]}, {**good, "i": [99] * len(good["i"])},
+        {**good, "type": "surface"}, {**good, "name": "extra"},
+        {**good, "i": [], "j": [], "k": []}, {**good, "z": [None]*len(good["z"])},
+    ]
+    values = [json.dumps(good), *(json.dumps(case) for case in bad), "{", " " * (256 * 1024 + 1)]
+    _, words, _ = PAGES._rich().app_words((ROOT / model.SOURCE).read_text(encoding="utf-8"), "model-studio")
+    js = ('const words = ' + json.dumps(words) + '; const limit=256*1024;'
+          'const keys=["type","x","y","z","i","j","k"];' + model.VALIDATE +
+          'const cases=JSON.parse(require("node:fs").readFileSync(0,"utf8"));'
+          'console.log(JSON.stringify(cases.map(s=>{try{return mesh(s)}catch(e){return e.message}})));')
+    run = subprocess.run(["node", "-e", js], input=json.dumps(values), text=True, capture_output=True, check=True)
+    assert json.loads(run.stdout) == [good, *([words["invalid"]] * (len(bad)+1)), words["too_large"]]
+    panel = shell_panel("model-studio")
+    assert 'plotly.min.mjs' in panel and 'type="file" id="model-file"' in panel
+    assert not (SITE / "tools/model-studio/index.html").is_file()
+
+
+def test_simplex_cells_reorders_the_provider_without_changing_its_scripts():
+    card = next(tool for tool in PAGES._front_module().portal_tools() if tool["id"] == "simplex-cells")
+    source = card["source"]
+    fragment = ('<html><head><title>🌡️ ヒートマップ | DRAgoWing</title></head><body>'
+                '<header><h1 class="ui-title">🌡️ ヒートマップ</h1></header>'
+                '<section><form id="heatmap-form"></form></section>'
+                '<section><details class="hm-details" id="table-details" open hidden>'
+                '<summary>🧮 セル（数値・= で始まる式を直接書ける）</summary>'
+                '<table id="data-table"></table></details></section>'
+                '<script type="module">const literal="上の入力欄";</script></body></html>')
+    actual = PAGES.simplex_cells_document(fragment, source)
+    assert actual.index('id="data-table"') < actual.index('id="heatmap-form"')
+    assert actual.count('id="data-table"') == 1
+    assert actual[actual.index('<script'): ] == fragment[fragment.index('<script'): ]
+    assert '<h1 class="ui-title">🧮 表作成工房</h1>' in actual
+    with pytest.raises(ValueError, match="layout changed"):
+        PAGES.simplex_cells_document("<main></main>", source)
+    if "simplex-cells" in MADE:
+        panel = shell_panel("simplex-cells")
+        assert panel.index('id="data-table"') < panel.index('id="heatmap-form"')
+        assert 'scope: "dragowing-heatmap/2"' in panel
+        assert 'data-chrome-io="📊 Excel"' in panel
+        assert 'href="#slide-studio"' in panel
+    assert not (SITE / "tools/simplex-cells/index.html").exists()
+
+
 def test_portal_exposes_expected_pages():
     parser = LinkParser()
     parser.feed((SITE / "index.html").read_text(encoding="utf-8"))
@@ -1100,7 +1151,8 @@ def test_a_tools_card_shows_its_moving_sample_and_the_picture_opens_the_tool(tmp
         entry = [(f"{tool['title']} →", f"./tools/#{tool['id']}") for tool in held]      # a held tool, by its own title (🚪 names it so)
         assert card['links'][:len(own or entry)] == (own or entry) and (own or entry), card['id']
     tools = front.portal_tools()                                                # 🧰 every tool once, whoever shows it; no card is a tool twice
-    assert len({tool["id"] for tool in tools}) == len(tools) == 12 and len(front.PORTAL) == 11
+    assert len({tool["id"] for tool in tools}) == len(tools) == 13 and len(front.PORTAL) == 12
+    assert {"simplex-cells", "model-studio"} <= {tool["id"] for tool in tools} and "heatmap" not in {tool["id"] for tool in tools}
     assert "documents" not in {tool["id"] for tool in tools} and not any("with" in tool for card in holders for tool in card["with"])
     assert set(holders[0]["words"]) >= {"文書生成工房", "Better than Word", "書き方の手引き"} and "テスト結果" in next(card for card in front.PORTAL if card["id"] == "chat")["words"]
     assert holders[0]["from"] == ("markdown", "ascii_artist", "DRAgoWing", "Ironmate", "PySaiyanWeBoo", "myon-bioinformatics")
@@ -1289,7 +1341,7 @@ def test_tools_built_from_other_repositories_never_404():
         assert '⏸' in html and f'https://github.com/{repository}' in html, name
     front = LinkParser()
     front.feed((SITE / "index.html").read_text(encoding="utf-8"))
-    assert "./tools/#heatmap" in front.links                                         # 🌡️ the 🧰 Tools card opens it (a #panel)
+    assert "./tools/#simplex-cells" in front.links                                         # 🌡️ the 🧰 Tools card opens it (a #panel)
     with tempfile.TemporaryDirectory() as tmp:
         kept = Path(tmp) / 'tools/slide-studio/index.html'
         kept.parent.mkdir(parents=True)
@@ -1335,7 +1387,7 @@ def test_ironmate_publication_places_the_editor_alone_with_its_brand_assets(tmp_
     import pysaiyanweboo as ui
     panels = {
         "tools/slide-studio/index.html": (studio.read_bytes(), "myon-bioinformatics/Ironmate"),
-        "tools/heatmap/index.html": (b'<a href="https://myon-bioinformatics.github.io/tools/#image-studio">heat</a>', None),
+        "tools/simplex-cells/index.html": (b'<a href="https://myon-bioinformatics.github.io/tools/#image-studio">heat</a>', None),
     }
     rendered = html.unescape(PAGES.render_shell(ui, panels).decode())
     assert 'id="browser-tools"' not in rendered and all(marker not in rendered for marker in ('id="digest"', '#digest', '画像一覧'))
@@ -4196,19 +4248,19 @@ def test_a_tools_own_formats_are_rows_of_the_headers_save_and_ironmate_writes_of
     import pysaiyanweboo as ui
     front = PAGES._front_module()
     saves = {tool['id']: tool['saves'] for tool in front.portal_tools() if 'saves' in tool}
-    assert saves == {'heatmap': ('csv', 'xlsx')}   # 📝 Better than Word brings its own rows, the same formats as its 📂
+    assert saves == {'simplex-cells': ('csv', 'xlsx')}   # 📝 Better than Word brings its own rows, the same formats as its 📂
     assert PAGES.SAVES == {'csv': '🧮 CSV', 'xlsx': '📊 Excel'}
     page = lambda body: f'<!doctype html><html><head><title>T</title></head><body><main>{body}</main></body></html>'
-    documents, answered = PAGES.save_rows(ui, {'heatmap': page('<p>a</p>'), 'gif': page('<p>c</p>')})
-    assert answered == {'heatmap': ['csv', 'xlsx']} and documents['gif'] == page('<p>c</p>')
-    assert ui.chrome_rows_of(documents['heatmap'])['save'] == [{'label': '🧮 CSV', 'key': 'csv'}, {'label': '📊 Excel', 'key': 'xlsx'}]
+    documents, answered = PAGES.save_rows(ui, {'simplex-cells': page('<p>a</p>'), 'gif': page('<p>c</p>')})
+    assert answered == {'simplex-cells': ['csv', 'xlsx']} and documents['gif'] == page('<p>c</p>')
+    assert ui.chrome_rows_of(documents['simplex-cells'])['save'] == [{'label': '🧮 CSV', 'key': 'csv'}, {'label': '📊 Excel', 'key': 'xlsx'}]
     own = ui.chrome_rows_script({'save': [{'label': '📊 Excel', 'key': 'xlsx'}], 'settings': [{'label': '🎚 x', 'key': 'x'}]})
-    kept = ui.chrome_rows_of(PAGES.save_rows(ui, {'heatmap': page('<p>b</p>' + own)})[0]['heatmap'])   # a view's own declaration stays, not doubled
+    kept = ui.chrome_rows_of(PAGES.save_rows(ui, {'simplex-cells': page('<p>b</p>' + own)})[0]['simplex-cells'])   # a view's own declaration stays, not doubled
     assert [row['key'] for row in kept['save']] == ['xlsx', 'csv'] and kept['settings'][0]['key'] == 'x'
-    shell = PAGES.render_shell(ui, {'tools/heatmap/index.html': (page('<p id="downloads"></p>').encode(), 'myon-bioinformatics/DRAgoWing'),
+    shell = PAGES.render_shell(ui, {'tools/simplex-cells/index.html': (page('<p id="downloads"></p>').encode(), 'myon-bioinformatics/DRAgoWing'),
                                     'tools/#gif': (page('<p>🎞</p>').encode(), None)}).decode()
     config = json.loads(re.search(r'<script type="application/json" id="save-config">(.*?)</script>', shell)[1])
-    assert config == {'saves': {'heatmap': ['csv', 'xlsx']}, 'pyodide': CHAT.RUNTIME['pyodide'], 'sources': 'save/python.json'}
+    assert config == {'saves': {'simplex-cells': ['csv', 'xlsx']}, 'pyodide': CHAT.RUNTIME['pyodide'], 'sources': 'save/python.json'}
     assert shell.count('const office = async (kind, blocks, title, saved)') == 1 and [shell.count(f'data-chrome-action="{key}"') for key in PAGES.SAVES] == [1, 1]
     plain = PAGES.render_shell(ui, {'tools/#gif': (page('<p>🎞</p>').encode(), None)}).decode()
     assert 'save-config' not in plain and 'ironlib.page_ooxml' not in plain     # a screen with no such tool carries none of it
@@ -4264,7 +4316,7 @@ def test_a_tools_own_formats_are_saved_from_the_header_in_chromium_and_a_gif():
     csv = ',0,1\r\n0,0.5,"x,y"\r\n'
     offer = ('<h1>🌡️</h1><p id="downloads"></p><script>{const a=document.createElement("a");a.download="heatmap.csv";a.textContent="heatmap.csv";'
              f'a.href=URL.createObjectURL(new Blob([{json.dumps(csv)}],{{type:"text/csv"}}));document.getElementById("downloads").append(a)}}</script>')
-    shell = PAGES.render_shell(ui, {'tools/heatmap/index.html': (page_of(offer), 'myon-bioinformatics/DRAgoWing')})
+    shell = PAGES.render_shell(ui, {'tools/simplex-cells/index.html': (page_of(offer), 'myon-bioinformatics/DRAgoWing')})
     saved, errors, gif = {}, [], b''
     with serve_static(SITE) as origin:
         with sync_api.sync_playwright() as playwright:
@@ -4290,16 +4342,16 @@ def test_a_tools_own_formats_are_saved_from_the_header_in_chromium_and_a_gif():
                     assert page.locator(said).text_content() == '💾 ' + download.value.suggested_filename
                     return saved[view, key][1]
 
-                page.goto(f'{origin}/tools/#heatmap')                            # 🧮 a tool with a CSV of its own
-                page.wait_for_function("uiViews.current === 'heatmap' && document.querySelector('#heatmap a[download]') && document.querySelector('.ui-chrome[data-js]')")
+                page.goto(f'{origin}/tools/#simplex-cells')                            # 🧮 a tool with a CSV of its own
+                page.wait_for_function("uiViews.current === 'simplex-cells' && document.querySelector('#simplex-cells a[download]') && document.querySelector('.ui-chrome[data-js]')")
                 cam = ui.GifCamera(page)
                 page.click(menu + ' > summary')
                 assert page.locator(f'{menu} [data-chrome-action]:visible').evaluate_all("rows => rows.map(row => row.textContent.trim())") == ['🧮 CSV', '📊 Excel']
                 cam.hold(500)
-                assert save('heatmap', 'csv').decode('utf-8') == csv and saved['heatmap', 'csv'][0] == 'ヒートマップ.csv'
-                book = save('heatmap', 'xlsx', wait=60000)                       # the room is up: the CSV's rows, as a workbook
+                assert save('simplex-cells', 'csv').decode('utf-8') == csv and saved['simplex-cells', 'csv'][0] == '表作成工房.csv'
+                book = save('simplex-cells', 'xlsx', wait=60000)                       # the room is up: the CSV's rows, as a workbook
                 with zipfile.ZipFile(io.BytesIO(book)) as made:
-                    assert made.testzip() is None and saved['heatmap', 'xlsx'][0] == 'ヒートマップ.xlsx'
+                    assert made.testzip() is None and saved['simplex-cells', 'xlsx'][0] == '表作成工房.xlsx'
                     sheet = made.read('xl/worksheets/sheet2.xml').decode('utf-8')
                     assert '<v>0.5</v>' in sheet and '>x,y</t>' in sheet and '<f>' not in sheet
                 cam.hold(700)
@@ -4320,10 +4372,10 @@ def test_the_one_screen_keeps_one_owner_per_id():
         PAGES.render_shell(ui, {'tools/a/index.html': (page('<p id="status">'), None), 'tools/b/index.html': (page('<p id="status">'), None)})
     csp = '<meta http-equiv="Content-Security-Policy" content="default-src \'self\'">'                    # 🔒 an app: framed
     shell = PAGES.render_shell(ui, {'tools/a/index.html': (page('<p id="status">'), None),
-                                    'tools/heatmap/index.html': (page('<p id="status">'), 'myon-bioinformatics/DRAgoWing'),
+                                    'tools/simplex-cells/index.html': (page('<p id="status">'), 'myon-bioinformatics/DRAgoWing'),
                                     'tools/own/index.html': (page('<i id="own">', ' class="ui-elements"'), 'myon-bioinformatics/myon-bioinformatics'),
                                     'tools/app/index.html': (page('<p id="status"><a href="#status">s</a><a href="../a/">a</a>', head=csp), 'myon-bioinformatics/App')}).decode()
-    heatmap = re.search(r'<section id="heatmap"[^>]*><template>(.*?)</template>', shell, re.S)[1]
+    heatmap = re.search(r'<section id="simplex-cells"[^>]*><template>(.*?)</template>', shell, re.S)[1]
     assert '⏸' in heatmap and 'id がほかとぶつかるので、ここでは開かない（status）' in heatmap and 'id="status"' not in heatmap
     assert '<section id="own" class="ui-elements" data-ui-view' in shell and '<i id="own">' in shell
     assert '<p id="status">' in shell and shell.count('id="status"') == 1
@@ -4711,7 +4763,7 @@ def test_a_manuscript_says_its_own_help_for_the_side():
             rich.help_parts(ui, bad, 'x')
     # every 🧰 page (docs/intro.md ``pages``) says both, so the side shows ❓ and 💡 on each; 📝 the editor reads the hints as a table
     sources = re.findall(r'^  ([a-z-]+),(docs/[a-z-]+\.md),', (ROOT / 'docs/intro.md').read_text(encoding='utf-8'), re.M)
-    assert len(sources) == 12
+    assert len(sources) == len(PAGES._front_module().portal_tools())
     # 📏 and each says enough: ❓ rows (table rows and list items) and 💡 hints per page, 🏠 the top's too, at least the floor
     fill = {}
     for tool, source in [('home', 'docs/intro.md'), *sources]:
