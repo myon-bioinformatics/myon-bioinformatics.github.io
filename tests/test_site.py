@@ -4283,7 +4283,9 @@ def test_a_tools_own_formats_are_rows_of_the_headers_save_and_ironmate_writes_of
     native, answered = PAGES.save_rows(ui, {'simplex-cells': page(provider)})
     assert answered == {'simplex-cells': ['csv']}
     assert ui.chrome_rows_of(native['simplex-cells'])['save'] == [{'label': '🧮 CSV', 'key': 'csv'}]
-    assert provider in native['simplex-cells']
+    integrated = PAGES.render_shell(ui, {'tools/simplex-cells/index.html': (page(provider).encode(), 'myon-bioinformatics/DRAgoWing')}).decode()
+    assert 'id="xlsx-save" data-chrome-io="📊 Excel"' in integrated
+    assert 'data-chrome-action="xlsx"' not in integrated
     shell = PAGES.render_shell(ui, {'tools/simplex-cells/index.html': (page('<p id="downloads"></p>').encode(), 'myon-bioinformatics/DRAgoWing'),
                                     'tools/#gif': (page('<p>🎞</p>').encode(), None)}).decode()
     config = json.loads(re.search(r'<script type="application/json" id="save-config">(.*?)</script>', shell)[1])
