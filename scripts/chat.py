@@ -96,10 +96,10 @@ def chat_manuscript(text: str) -> tuple[dict, tuple, dict, dict, dict, dict]:
     (docs/chat.md): one ```toon block with ``commands`` (name, icon, args, does, examples per
     command), ``typos``, ``tools`` (name, does and its arguments' name, type, does, need per
     tool), ``kinds`` (name, icon and optional aliases per kind) and ``words`` (name and text per
-    fixed wording); a name or alias written twice, a command without an example, or a missing word
-    is refused here. A tool becomes (description, properties, required) for the page's MCP server;
-    the kinds' names are the six kinds_of can return and the words' names are the thirty-four the
-    replies use, kept in code."""
+    fixed wording, {name}s filled in by ``_say``); a name or alias written twice or a command
+    without an example is refused here. A tool becomes (description, properties, required) for the
+    page's MCP server; the kinds' names are the six kinds_of can return, and the words are every
+    wording the replies and /ask's system message use (the tests hold the two to each other)."""
     blocks = re.findall(r"^```toon\n(.*?)^```[ \t]*$", text, re.M | re.S)
     if len(blocks) != 1:
         raise ValueError(f"💬 a chat manuscript has one ```toon block, not {len(blocks)}")
@@ -178,22 +178,18 @@ def chat_manuscript(text: str) -> tuple[dict, tuple, dict, dict, dict, dict]:
         if row['name'] in words:
             raise ValueError(f"💬 the word {row['name']} is written twice")
         words[row['name']] = row['text']
-    if set(words) != {'help_heading', 'help_command_column', 'help_does_column', 'help_footnote',
-                      'here_unknown', 'here_ask_hint', 'md_headings', 'md_links', 'md_code',
-                      'table_usage', 'flow_usage', 'compress_usage', 'test_results_not_shared',
-                      'test_results_query_too_long', 'test_results_passed', 'test_results_failed',
-                      'test_results_skipped', 'test_results_xfailed', 'test_results_xpassed',
-                      'test_results_error', 'find_no_index', 'find_all', 'find_repo_column',
-                      'find_file_column', 'find_size_column', 'find_kind_column', 'guide_usage',
-                      'guide_unpublished', 'guide_heading', 'guide_unavailable', 'triage_usage',
-                      'triage_heading', 'triage_compare', 'triage_ask_hint'}:
-        raise ValueError('💬 the words are the fixed wordings the replies use')
     return commands, tuple(typos), tools, kinds, aliases, words
 
 
 _MANUSCRIPT = (_CHAT_SOURCE.parent.parent / 'docs/chat.md'
                if _CHAT_SOURCE.parent.name == 'scripts' else _CHAT_SOURCE.with_name('chat.md'))
 COMMANDS, TYPOS, _TOOLS, KINDS, KIND_ALIASES, WORDS = chat_manuscript(_MANUSCRIPT.read_text(encoding='utf-8'))
+
+
+def _say(name: str, /, **values) -> str:
+    """💬 The manuscript's word ``name`` with its {placeholders} filled in from ``values``."""
+    return WORDS[name].format_map(values)
+
 # 🔧 This bot's read-only commands as tools of the page's MCP server (name → description, properties,
 # required, from the manuscript); test_results joins them only when a report is shared (server_tools).
 CHAT_TOOLS = {name: spec for name, spec in _TOOLS.items() if name != 'test_results'}
@@ -229,7 +225,7 @@ def configure_url(index_url: str, base: str) -> str:
         index = None
     configure(index if isinstance(index, dict) else None, base)
     files = index.get('files') if isinstance(index, dict) else None
-    return f'🔎 {len(files)} files' if isinstance(files, list) else '⏸ 索引なし'
+    return f'🔎 {len(files)} files' if isinstance(files, list) else WORDS['index_none']
 
 
 def _fetch(url: str) -> str:
@@ -382,9 +378,9 @@ def compress_reply(text: str, fetch=None, base: str | None = None, commit: str |
         short = _talkcompress(fetch or _STATE['fetch'] or _fetch, _STATE['base'] if base is None else base).compress(text)
         at = f' @ {commit[:7]}' if commit else ''
         out += [f'### 🗂 TalkCompress（ShorthandSessionEdge{at}）', _code(short),
-                _kv([('📏', f'{len(text)} → {len(short)} 文字'), ('📉', f'{len(short) / len(text):.0%}')])]
+                _kv([('📏', _say('compress_length', before=len(text), after=len(short))), ('📉', f'{len(short) / len(text):.0%}')])]
     except Exception as exc:      # ⏸ not recorded in this build, or offline
-        out.append(f'⏸ TalkCompress を読めない（{type(exc).__name__}）')
+        out.append(_say('compress_unreadable', error=type(exc).__name__))
     compact = md.compact_llm_output(text)
     if compact.strip() != text:
         out += ['### 🧹 markdown.py compact_llm_output', _code(compact)]
@@ -461,9 +457,9 @@ def test_results_reply(query: str = '') -> str:
         xprobe.search_text(' '.join(row), term, normalize=('casefold',), max_matches=1) for term in terms)]
     labels = {key: WORDS[f'test_results_{key}'] for key in _REPORT_COUNTS}
     rows = [dict(zip(('class', 'name', 'kind'), row, strict=True)) for row in matches[:_REPORT_HITS]]
-    scope = f'失敗・エラー {report["failure_count"]} 件中、共有された先頭 {len(report["failures"])} 件を検索'
+    scope = _say('test_results_scope', failures=report['failure_count'], shared=len(report['failures']))
     summary = ' ／ '.join(f'{label} {counts[key]}' for key, label in labels.items())
-    msg = f'### 🧾 共有したテスト結果\n\n{summary}\n\n{scope}：{len(matches)} 件一致（最大 {_REPORT_HITS} 件表示）。'
+    msg = _say('test_results_summary', summary=summary, scope=scope, matched=len(matches), most=_REPORT_HITS)
     return msg + ('\n\n' + _code(json.dumps(rows, ensure_ascii=False), 'json') if rows else '')
 
 
@@ -545,25 +541,24 @@ def mcp_reply(text: str, index: dict | None, fetch=None) -> str:
         family = {tool: f for f, names in FAMILIES.items() for tool in names}
         rows = [[f'`{t["name"]}`', family.get(t['name'], '—'), ', '.join(t['inputSchema'].get('required', [])) or '—', _cell(t['description'])]
                 for t in listed]
-        return ('## 🔌 ページの中の MCP サーバー（tools/list）\n\n' + md.table(['道具', '⚖️ Jev', '必須', '説明'], rows).strip()
-                + ('' if _lab(fetch) else '\n\n⏸ MAKIMONO の追加ツールを読めない（このビルドは記録していないか、オフライン）')
-                + '\n\n🗣️ `/mcp ditto のポケモン`・`/mcp 道具 値`（key=値 も、JSON も）で tools/call、`/mcp log` で記録（JSONL）')
+        return '\n\n'.join(part for part in (WORDS['mcp_list_heading'], md.table(WORDS['mcp_list_columns'].split('、'), rows).strip(),
+                                             '' if _lab(fetch) else WORDS['mcp_lab_unreadable'], WORDS['mcp_list_hint']) if part)
     tools, said = server_tools(fetch), []
     if name in tools or '_' in name or raw.lstrip().startswith('{'):   # 🔧 a tool's name (or a typo of one), then its arguments
         try:
             arguments = mcp_inprocess.loose_arguments(tools[name]['inputSchema'] if name in tools else {}, raw)
         except json.JSONDecodeError as exc:
-            return f'❌ 引数が JSON ではない（{exc.msg}, {exc.pos} 文字目）'
+            return _say('mcp_bad_json', error=exc.msg, at=exc.pos)
     else:                                                 # 🗣️ a sentence: the tool and its arguments from its words
         picked = _shared_session(index, fetch).from_words(text.strip())
         if not picked:
-            return '🤔 どの道具か決められない（`/mcp` で一覧、`/mcp 道具 値` で名指し）'
+            return WORDS['mcp_no_tool']
         name, arguments, why = picked
         said = [f'🗣️ → `{name}`（{why}）']
     response = _rpc('tools/call', {'name': name, 'arguments': arguments}, index=index, fetch=fetch)
     ok, result = mcp_inprocess.call_text(response)
     sent = next(row['message'] for row in reversed(_STATE['trace']) if row['event'] == 'mcp/request')
-    head = ('✅ tools/call' if ok else '⚠️ isError' if 'result' in response else '❌ 断る（JSON-RPC のエラー）')
+    head = ('✅ tools/call' if ok else '⚠️ isError' if 'result' in response else WORDS['mcp_refused'])
     body = result if len(result) <= 1500 else result[:1499] + '…'
     return '\n\n'.join([f'### 🔌 {head}', *said, _code(json.dumps(sent, ensure_ascii=False), 'json'),
                           body if ok else _code(body)]
@@ -575,15 +570,15 @@ def mcp_log(rows: int = 8) -> str:
     """🧾 The trace in numbers (requests by method, tools/call outcomes, ⚖️ Jev's decisions) and its last ``rows`` as JSONL."""
     trace = _STATE['trace']
     if not trace:
-        return '🧾 まだ記録がない（/ask か /mcp で MCP を話すと、JSON-RPC と ⚖️ Jev の判定が JSONL で残る）'
+        return WORDS['mcp_log_empty']
     summary = _STATE['session'].summary()
     methods, outcomes, routes = summary['methods'], summary['outcomes'], summary['routes']
     clip = lambda line: line if len(line) <= 240 else line[:239] + '…'
-    return '\n\n'.join(['### 🧾 MCP の記録', _kv([
+    return '\n\n'.join([WORDS['mcp_log_heading'], _kv([
         ('📨', ' · '.join(f'{m} {n}' for m, n in methods.items()) or '—'),
         ('🔧', ' · '.join(f'{k} {n}' for k, n in outcomes.items())),
         ('⚖️', ' · '.join(f'{k} {n}' for k, n in routes.items()) or '—'),
-        ('🧾', f'{len(trace)} 行（下は最後の {min(rows, len(trace))} 行）')]),
+        ('🧾', _say('mcp_log_rows', rows=len(trace), last=min(rows, len(trace))))]),
         _code('\n'.join(clip(json.dumps(row, ensure_ascii=False)) for row in trace[-rows:]), 'jsonl')])
 
 
@@ -634,17 +629,17 @@ def _index_note(index: dict, repo: str | None = None) -> str:
     """Report scan coverage for the requested repository or the full search scope."""
     errors = index.get('scan_errors')
     if errors is None:
-        return '⚠️ 索引の取得範囲は未記録です。'
+        return WORDS['index_unrecorded']
     if repo:
         key = repo.lower()
         statuses = [status for name, status in errors.items() if name.lower() == key]
         if not statuses and not any(name.lower() == key for name in index['commits']):
-            return 'ℹ️ このリポジトリは索引の対象外です。'
+            return WORDS['index_outside']
     else:
         statuses = list(errors.values())
-    counts = [f'{label} {statuses.count(status)} 件' for status, label in
-              [('truncated_tree', '部分取得'), ('unavailable', '取得不可')] if status in statuses]
-    return f'⚠️ {"・".join(counts)}。未取得のファイルは検索範囲に含まれません。' if counts else ''
+    counts = [_say('index_count', label=WORDS[f'index_{status}'], n=statuses.count(status))
+              for status in ('truncated_tree', 'unavailable') if status in statuses]
+    return _say('index_partial', counts='・'.join(counts)) if counts else ''
 
 
 def find_reply(index: dict | None, words=(), repo=None, kind=None) -> str:
@@ -656,15 +651,15 @@ def find_reply(index: dict | None, words=(), repo=None, kind=None) -> str:
     if not hits:
         names = {name.lower(): name for name, _, _ in index['files']}
         near = [names[n] for n in names if any(w.lower() in n or n in w.lower() for w in words)][:5]
-        return '\n\n'.join(part for part in (f'🔎 {label}: 0 件（索引内）', note,
-                            f'📦 リポジトリ: {", ".join(near)} → `/find --repo {near[0]}`' if near else '') if part)
+        return '\n\n'.join(part for part in (_say('find_none', label=label), note,
+                            _say('find_repos', repos=', '.join(near), first=near[0]) if near else '') if part)
     repos = sorted({name for name, _, _ in hits}, key=str.lower)
     rows = [[f'📦 {name}', f'[{path}]({_file_links(index, name, path)["blob"]})', _size(size), ''.join(KINDS[k] for k in kinds_of(name, path))]
             for name, path, size in hits[:FIND_ROWS]]
-    more = f'（上位 {FIND_ROWS} 件）' if len(hits) > FIND_ROWS else ''
-    return '\n\n'.join(part for part in (f'🔎 {label}: {len(hits)} 件 · 📦 {len(repos)} リポジトリ{more}', note,
+    more = _say('find_top', rows=FIND_ROWS) if len(hits) > FIND_ROWS else ''
+    return '\n\n'.join(part for part in (_say('find_hits', label=label, hits=len(hits), repos=len(repos), more=more), note,
                         md.table([WORDS['find_repo_column'], WORDS['find_file_column'], WORDS['find_size_column'], WORDS['find_kind_column']], rows).strip(),
-                        f'👀 `/show {hits[0][0]}/{hits[0][1]}` で中身') if part)
+                        _say('find_show', target=f'{hits[0][0]}/{hits[0][1]}')) if part)
 
 
 def summarize(path: str, text: str) -> str:
@@ -677,24 +672,24 @@ def summarize(path: str, text: str) -> str:
                     records.append(json.loads(line))
                 except json.JSONDecodeError:
                     bad += 1
-        head = _kv([('🧾 行', len(records)), *([('⚠️ 読めない行', bad)] if bad else [])])
+        head = _kv([(WORDS['show_lines'], len(records)), *([(WORDS['show_bad_lines'], bad)] if bad else [])])
         return head + '\n\n' + _records(records)
     try:
         data = json.loads(text)
     except json.JSONDecodeError as exc:
-        return f'⚠️ JSON として読めない（{exc.msg}, {exc.lineno} 行目）'
+        return _say('show_bad_json', error=exc.msg, line=exc.lineno)
     if isinstance(data, list):
-        return _kv([('📚 配列', f'{len(data)} 件')]) + '\n\n' + _records(data)
+        return _kv([(WORDS['show_array'], _say('show_count', n=len(data)))]) + '\n\n' + _records(data)
     if not isinstance(data, dict):
-        return _kv([('🔹 値', _cell(data))])
+        return _kv([(WORDS['show_value'], _cell(data))])
     rows = [[f'`{key}`', type(value).__name__, _cell(len(value) if isinstance(value, (list, dict)) else value)]
             for key, value in list(data.items())[:30]]
     graph = [(k, len(data[k])) for k in ('nodes', 'edges', 'links', '@graph', 'triples', 'classes', 'terms')
              if isinstance(data.get(k), (list, dict))]
-    out = [_kv([('🔑 キー', len(data)), *[(f'🧬 {k}', n) for k, n in graph]]),
-           md.table(['キー', '型', '中身・数'], rows).strip()]
+    out = [_kv([(WORDS['show_keys'], len(data)), *[(f'🧬 {k}', n) for k, n in graph]]),
+           md.table(WORDS['show_columns'].split('、'), rows).strip()]
     if len(data) > 30:
-        out.append(f'…ほか {len(data) - 30} キー')
+        out.append(_say('show_more_keys', n=len(data) - 30))
     return '\n\n'.join(out)
 
 
@@ -717,17 +712,17 @@ def show_reply(index: dict | None, target: str, fetch=None) -> str:
         found = rows.get((name.lower(), path.split('/', 1)[1]))
     if found is None:
         near = find(index, [path.rsplit('/', 1)[-1]] if path else [name])
-        return '\n\n'.join(part for part in (f'❓ 記録にない: `{target}`', _index_note(index, name),
-                            f'🔎 近いもの: `/show {near[0][0]}/{near[0][1]}`' if near else '') if part)
+        return '\n\n'.join(part for part in (_say('show_unknown', target=target), _index_note(index, name),
+                            _say('show_near', target=f'{near[0][0]}/{near[0][1]}') if near else '') if part)
     name, path, size = found
     links = _file_links(index, name, path)
     if size > SHOW_MAX:
-        return f'🐘 {_size(size)} は大きすぎる（{_size(SHOW_MAX)} まで）→ [GitHub で開く]({links["blob"]})'
+        return _say('show_too_big', size=_size(size), most=_size(SHOW_MAX), link=links['blob'])
     commit = index["commits"].get(name, "HEAD")
     try:
         text = (fetch or _STATE['fetch'] or _fetch)(links['raw'])
     except Exception as exc:
-        return f'⏸ 読めない（{type(exc).__name__}）→ [GitHub で開く]({links["blob"]})'
+        return _say('show_unreadable', error=type(exc).__name__, link=links['blob'])
     return '\n\n'.join([f'### 👀 [{name}/{path}]({links["blob"]})',
                         f'📦 {name} @ {commit[:7]} · {_size(size)} · ' + ''.join(KINDS[k] for k in kinds_of(name, path)),
                         summarize(path, text)])
@@ -743,7 +738,7 @@ def chat_reply(text: str, index: dict | None) -> str:
     kind = next((aliases[w.lower()] for w in words if w.lower() in aliases), None)
     rest = [w for w in words if w.lower() not in aliases and w.lower() != 'json']
     reply = find_reply(index, rest, None, kind)
-    if ': 0 件' in reply and len(rest) > 1:             # every word did not fit: the words that find something on their own
+    if len(rest) > 1 and index and 'files' in index and not find(index, rest, None, kind):   # every word did not fit: the words that find something on their own
         loose = [w for w in rest if find(index or {}, [w], None, kind)]
         if loose:
             reply = find_reply(index, loose, None, kind)
@@ -791,18 +786,18 @@ def _concept_icon(names: otl.ConceptNames, concept: str) -> str:
 
 
 def _ledger(corpus: dict) -> str:
-    return f'📚 台帳: {" · ".join(corpus["sources"])}（OnTautoLogy の concepts.jsonl）'
+    return _say('onto_ledger', sources=' · '.join(corpus['sources']))
 
 
 def _few(items, n: int = 4) -> str:
     items = list(items)
-    return '・'.join(items[:n]) + (f' …ほか {len(items) - n}' if len(items) > n else '') if items else '—'
+    return '・'.join(items[:n]) + (_say('few_more', n=len(items) - n) if len(items) > n else '') if items else '—'
 
 
 def _of(definition: dict, bold: str = '') -> str:
     """📐 "genus のうち、differentia のもの"; only "differentia のもの" when it shares nothing with all that is like it."""
-    genus = f'{bold}{_few(definition["genus"], 6)}{bold} のうち、' if definition['genus'] else ''
-    return f'{genus}{bold}{_few(definition["differentia"], 4)}{bold} のもの'
+    genus = _say('onto_genus', genus=f'{bold}{_few(definition["genus"], 6)}{bold}') if definition['genus'] else ''
+    return _say('onto_differentia', genus=genus, differentia=f'{bold}{_few(definition["differentia"], 4)}{bold}')
 
 
 def onto_reply(text: str, index: dict | None = None, fetch=None) -> str:
@@ -810,21 +805,20 @@ def onto_reply(text: str, index: dict | None = None, fetch=None) -> str:
     like it; elements joined with + : which concepts have them all (roundtrip_elements); nothing: the ledger."""
     corpus = concepts(index, fetch)
     if not corpus.get('concepts'):
-        return '⏸ 概念の台帳（OnTautoLogy の concepts.jsonl）をこのビルドの索引から読めない'
+        return WORDS['onto_no_ledger']
     names = list(corpus['concepts'])
     text, said = text.strip(), ''
     name_index = otl.ConceptNames(corpus)
     called = name_index.lookup(text) if text not in corpus['concepts'] else []
     why = lambda basis: f'（{basis}）' if basis else ''
     if len(called) > 1 and name_index.winner(called) is None:           # a tie: which one is meant is the user's to say
-        return '\n\n'.join([f'🏷 **{text}** は {len(called)} つ: ' + ' · '.join(f'`/onto {c}`{why(b)}' for c, b, _ in called), _ledger(corpus)])
+        return '\n\n'.join([_say('onto_tie', text=text, n=len(called)) + ' · '.join(f'`/onto {c}`{why(b)}' for c, b, _ in called), _ledger(corpus)])
     if called:
         said = f'🏷 {text} → **{called[0][0]}**{why(called[0][1])}' + (
-            ' · ほかに ' + ' · '.join(f'`/onto {c}`{why(b)}' for c, b, _ in called[1:]) if called[1:] else '')
+            WORDS['onto_also'] + ' · '.join(f'`/onto {c}`{why(b)}' for c, b, _ in called[1:]) if called[1:] else '')
         text = called[0][0]
     if not text:
-        return '\n\n'.join([f'🧬 **{len(names)}** 概念 · 🤝 似ている組 **{len(corpus["similar"])}**', ' · '.join(names),
-                            '例: `/onto ギター`（〇〇を〇〇たらしめるもの）· `/onto 撥弦 + フレット`（要素から逆引き）· `/guess`（当てっこ）',
+        return '\n\n'.join([_say('onto_count', concepts=len(names), similar=len(corpus['similar'])), ' · '.join(names), WORDS['onto_examples'],
                             _ledger(corpus)])
     if text not in corpus['concepts']:
         words = [w for w in re.split(r'\s*\+\s*|\s+', text) if w]
@@ -832,19 +826,19 @@ def onto_reply(text: str, index: dict | None = None, fetch=None) -> str:
         if all(w in known for w in words):
             found = otl.roundtrip_elements(corpus, words)
             matched = found['matched']
-            head = f'🔁 **{" + ".join(found["query"])}** を全部もつもの: '
+            head = _say('onto_having', query=' + '.join(found['query']))
             if found['verdict'] == 'unique':
-                return head + f'✅ **{matched[0]}** だけ → `/onto {matched[0]}`'
+                return head + _say('onto_only', name=matched[0])
             more = otl.distinguishing_element(corpus, matched, words) if matched else None
             return '\n\n'.join(part for part in [
-                head + (f'⚠️ {len(matched)} つ（{_few(matched, 8)}）' if matched else '🫥 台帳にない'),
-                f'➕ 見分けるなら: `/onto {" + ".join(words)} + {more}`' if more else ''] if part)
+                head + (_say('onto_matched', n=len(matched), names=_few(matched, 8)) if matched else WORDS['onto_none']),
+                _say('onto_tell_apart', query=' + '.join(words), more=more) if more else ''] if part)
         near = difflib.get_close_matches(text, names, n=3, cutoff=0.3) + difflib.get_close_matches(text, sorted(known), n=3, cutoff=0.6)
-        return '\n\n'.join(part for part in [f'❓ 台帳にない: **{text}**', f'⌨️ もしかして: {" · ".join(f"`/onto {n}`" for n in near)}' if near else '',
-                                             '`/onto` で台帳の一覧（要素は + でつなぐと逆引き）'] if part)
+        return '\n\n'.join(part for part in [_say('onto_unknown', text=text), _say('maybe_list', near=' · '.join(f'`/onto {n}`' for n in near)) if near else '',
+                                             WORDS['onto_hint']] if part)
     result = otl.define_concepts(corpus, [text])['concepts'][text]
     if not result['elements_observed']:
-        return f'### 🧬 {_concept_icon(name_index, text)}{text}\n\n⏸ 要素はまだ観測されていない（似たもの: {_few(result["similar"])}）'
+        return f'### 🧬 {_concept_icon(name_index, text)}{text}\n\n' + _say('onto_unobserved', similar=_few(result['similar']))
     definition, differ = result['definition'], result['differentia']
     verdict = definition['roundtrip']['verdict']
     rows = [[f'🤝 {other}', _few(result['genus']['by_similar'][other]['common']), _few(differ['vs_similar'][other]['only_target'], 3),
@@ -852,11 +846,11 @@ def onto_reply(text: str, index: dict | None = None, fetch=None) -> str:
     keys = ' · '.join('＋'.join(k) for k in differ['minimal_keys'][:5])
     return '\n\n'.join(part for part in [
         f'### 🧬 {_concept_icon(name_index, text)}{text}', said,
-        f'📐 {_of(definition, "**")}'
-        f'（🔁 逆引き {"✅ これだけ" if verdict == "unique" else "⚠️ " + _few(definition["roundtrip"]["matched"])}）',
-        md.table(['似たもの', '🤝 共通', f'🆚 {text}だけ', '🆚 相手だけ'], rows).strip() if rows else '🤝 似たものはまだない',
-        f'🔑 決め手（それだけで {text}）: {keys}' if keys else '',
-        f'🧩 要素 {len(result["elements"])}: ' + ' · '.join(result['elements']),
+        f'📐 {_of(definition, "**")}' +
+        _say('onto_roundtrip', verdict=WORDS['onto_unique'] if verdict == 'unique' else '⚠️ ' + _few(definition['roundtrip']['matched'])),
+        md.table([cell.format(text=text) for cell in WORDS['onto_columns'].split('、')], rows).strip() if rows else WORDS['onto_no_similar'],
+        _say('onto_keys', text=text, keys=keys) if keys else '',
+        _say('onto_elements', n=len(result['elements'])) + ' · '.join(result['elements']),
         _ledger(corpus)] if part)
 
 
@@ -868,20 +862,20 @@ def guess_reply(text: str = '', index: dict | None = None, fetch=None) -> str:
     answer, session = text.strip().lower(), _STATE['guess']
     if answer in ('stop', 'やめる'):
         _STATE['guess'] = None
-        return '🎯 おしまい（`/guess` でもう一度）'
+        return WORDS['guess_stop']
     if session is None or answer in ('', 'new', 'again', 'もう一回'):
         _STATE['guess'] = None
         corpus = concepts(index, fetch)
         if not corpus.get('concepts'):
-            return '⏸ 概念の台帳（OnTautoLogy の concepts.jsonl）をこのビルドの索引から読めない'
+            return WORDS['onto_no_ledger']
         try:
             game = otl.GuessGame(corpus, binary=True, confirm_name=True, lies=1)
         except ValueError:
-            return '⏸ 概念の台帳に不整合があるため、当てっこを始められない'
+            return WORDS['guess_inconsistent']
         if not game.candidates:
-            return '⏸ 台帳に要素を観測した概念がない'
+            return WORDS['guess_unobserved']
         _STATE['guess'] = game, corpus
-        intro = f'🎯 台帳の {len(game.candidates)} 個から思い浮かべて（{_few(game.candidates, 6)}）。はい＝`y`・いいえ＝`n`・わからない＝`?`'
+        intro = _say('guess_start', n=len(game.candidates), names=_few(game.candidates, 6))
     else:
         game, corpus = session
         if answer in _YES | _NO | _SKIP:
@@ -891,25 +885,24 @@ def guess_reply(text: str = '', index: dict | None = None, fetch=None) -> str:
             mark = {True: '⭕', False: '❌', None: '❔'}[value]
             intro = f'{mark} {question}'
         else:
-            intro = '🎯 `y`（はい）・`n`（いいえ）・`?`（わからない）で答えて（やめるなら `/guess stop`）'
+            intro = WORDS['guess_how']
     name_index = otl.ConceptNames(corpus)
     if game.question is not None:
         kind, question = game.question
-        prompt = (f'候補は **{_concept_icon(name_index, question)}{question}**。思い浮かべたものと同じ？' if kind == 'name'
-                  else f'『**{question}**』？（のこり {len(game.candidates)}）')
+        prompt = (_say('guess_name', name=_concept_icon(name_index, question) + question) if kind == 'name'
+                  else _say('guess_element', element=question, left=len(game.candidates)))
         return '\n\n'.join([intro, f'❓ Q{len(game.log) + 1}: {prompt}', '`y` / `n` / `?`'])
 
     _STATE['guess'] = None
     if game.guess is not None:
         name = game.guess
-        return '\n\n'.join([intro, f'🎯 それは **{_concept_icon(name_index, name)}{name}**！ {len(game.log)} 問で',
-                            f'🧬 `/onto {name}` で、何が {name} を {name} にしているか'])
+        return '\n\n'.join([intro, _say('guess_got', name=_concept_icon(name_index, name) + name, n=len(game.log)), _say('guess_onto', name=name)])
     if game.log and game.log[-1].get('identity'):
-        result = '🫥 台帳の候補を確認できなかった（`/guess` でもう一度）'
+        result = WORDS['guess_unconfirmed']
     elif len(game.candidates) > 1:
-        result = f'🤷 見分けられない: {_few(game.candidates, 6)}'
+        result = _say('guess_tie', names=_few(game.candidates, 6))
     else:
-        result = '🫥 当てられなかった（`/onto` で台帳の一覧）'
+        result = WORDS['guess_lost']
     return f'{intro}\n\n{result}'
 
 
@@ -935,10 +928,9 @@ def olnm_reply(text: str, index: dict | None = None) -> str:
         counts = {}
         for entry in olnm.entries():
             counts[entry['section']] = counts.get(entry['section'], 0) + 1
-        return '\n\n'.join([f'🧷 **OLNM**: 端末の bash/zsh で使うワンライナー **{sum(counts.values())}** 本（olnm.py 1 ファイル）',
+        return '\n\n'.join([_say('olnm_count', n=sum(counts.values())),
                             ' · '.join(f'`{s}` {n}' for s, n in counts.items()),
-                            '例: `/olnm ls git` · `/olnm grep json` · `/olnm like uvtets` · `/olnm show gp` · `/olnm calc 6 mul 7`',
-                            '⬇️ 端末に入れる', install])
+                            WORDS['olnm_examples'], WORDS['olnm_install'], install])
     sub, rest = argv[0], argv[1:]
     if sub == 'calc':
         words = getattr(olnm, '_CALC_WORDS', {})
@@ -946,26 +938,26 @@ def olnm_reply(text: str, index: dict | None = None) -> str:
         try:
             return f'🧮 `{" ".join(rest)}` = **{olnm.calc(expression)}**'
         except (SyntaxError, ValueError, ZeroDivisionError, OverflowError) as exc:
-            return f'🧮 ⚠️ {type(exc).__name__}: {exc}（数と + - * / ** % と mul div pow lpar rpar）'
+            return _say('olnm_calc_error', error=f'{type(exc).__name__}: {exc}')
     if sub not in ('ls', 'grep', 'like', 'show', 'sections', 'net'):
         named = [w for w in argv if w in olnm.names()]
         if named:                                       # a one-liner's own name (alone, or after run): read it
             sub, rest = 'show', named[:1]
         else:
             near = _olnm_like(olnm, sub)
-            return '\n\n'.join(part for part in [f'▶️ `olnm {sub}` は端末で（ブラウザでは探す・読む・電卓まで）',
-                                                 f'⌨️ もしかして: {" · ".join(f"`/olnm show {n}`" for n in near[:4])}' if near else '',
+            return '\n\n'.join(part for part in [_say('olnm_terminal_only', sub=sub),
+                                                 _say('maybe_list', near=' · '.join(f'`/olnm show {n}`' for n in near[:4])) if near else '',
                                                  install] if part)
     if sub == 'show' and rest and rest[0] not in olnm.names():
         near = _olnm_like(olnm, rest[0])
-        return f'❓ そのワンライナーはない: `{rest[0]}`' + (f'\n\n⌨️ もしかして: {" · ".join(f"`/olnm show {n}`" for n in near[:4])}' if near else '')
+        return '\n\n'.join([_say('olnm_unknown', name=rest[0]), *([_say('maybe_list', near=' · '.join(f'`/olnm show {n}`' for n in near[:4]))] if near else [])])
     with _quiet() as err, contextlib.redirect_stdout(io.StringIO()) as out:
         try:
             olnm.main([sub, *rest])
         except SystemExit:
             pass
-    shown = out.getvalue().strip() or (err.getvalue().strip().splitlines() or ['（なし）'])[-1]
-    tail = f'▶️ 端末で `{rest[0]}`（olnm を入れたシェル）' if sub == 'show' else ''
+    shown = out.getvalue().strip() or (err.getvalue().strip().splitlines() or [WORDS['olnm_nothing']])[-1]
+    tail = _say('olnm_run_here', name=rest[0]) if sub == 'show' else ''
     return '\n\n'.join(part for part in [f'🧷 `olnm {" ".join([sub, *rest])}`', _code(shown, 'sh' if sub == 'show' else 'text'), tail] if part)
 
 
@@ -1082,13 +1074,13 @@ def grounding(question: str, index: dict | None = None, fetch=None, *, repos: in
         if result['elements_observed']:
             definition = result['definition']
             defined.append(f'{_concept_icon(name_index, concept)}{concept}: {_of(definition)}'
-                           + (f'（似たもの: {_few(result["similar"], 3)}）' if result['similar'] else ''))
+                           + (_say('ask_similar', similar=_few(result['similar'], 3)) if result['similar'] else ''))
     return {'repos': [f'{n}{f"（{abbr(n)}）" if abbr(n) else ""}: {summaries[n]}' for n in near], 'concepts': defined,
             'files': [f'{n}/{p}' for n, p in hits], 'names': sorted(summaries or index.get('commits', {}), key=str.casefold)}
 
 
 def _ask_question(text: str) -> str:
-    return re.sub(r'^/ask\s*', '', text.strip(), flags=re.I) or 'こんにちは'
+    return re.sub(r'^/ask\s*', '', text.strip(), flags=re.I) or WORDS['ask_default']
 
 
 def ask_nli_hypotheses(text: str, fetch=None) -> str:
@@ -1111,20 +1103,17 @@ def ask_messages(text: str, index: dict | None = None, fetch=None, place=None, n
     offered = route['offered']
     report = _STATE['test_report'] if 'test_results' in route['cued'] else None
     lines = lambda title, rows: f'\n{title}:\n' + '\n'.join(f'- {row}' for row in rows) if rows else ''
-    system = ('あなたは myon-bioinformatics のポートフォリオにある横断チャットの案内役。日本語で、短く、Markdown で答える。'
-              '下の資料にあることを根拠にし、分からないことは分からないと言う。索引にない情報の有無は断定しない。道具はコマンドで: '
-              + ' '.join(f'/{n}' for n in COMMANDS if n != 'ask') + '（概念は /onto 名前、ファイルは /show リポジトリ/パス）。'
-              + ('\nいま横で開いている道具（「これ」「この道具」はこれのこと）: ' + ' '.join([str(here['title']), *map(str, here.get('about', []))])
-                 + ''.join('\n- 見出し: ' + str(label) for label, _ in here.get('sections', [])[:8]) if here.get('title') else '')
-              + ('\nリポジトリ: ' + ', '.join(found['names']) if found['names'] else '')
-              + lines('関係しそうなリポジトリ（README の要約）', found['repos'])
-              + lines('台帳の概念（OnTautoLogy）', found['concepts'])
-              + ('\n記録にあるファイル: ' + ', '.join(found['files']) if found['files'] else '')
-              + ('\n資料が足りなければ道具（' + '・'.join(offered) + '）を呼んでよい。道具の結果は事実として使う。' if offered else '')
-              + ('\n共有済みテスト結果: 失敗・エラー ' + str(report['failure_count']) + '件、共有された失敗名 '
-                 + str(len(report['failures'])) + '件。原文・例外メッセージ・スタックは未共有。原因は断定せず、必要な証拠を尋ねる。'
-                 + (' 名前と集計は test_results で確認できる。' if 'test_results' in offered else '') if report is not None else '')
-              + ('\n直前の 🧯 triage（FOUND は事実、HINT は推測。説明は推測として書く）:\n' + '\n'.join(_STATE['triage'][:16])
+    system = (_say('ask_system', commands=' '.join(f'/{n}' for n in COMMANDS if n != 'ask'))
+              + ('\n' + _say('ask_here', here=' '.join([str(here['title']), *map(str, here.get('about', []))]))
+                 + ''.join('\n' + _say('ask_heading', label=label) for label, _ in here.get('sections', [])[:8]) if here.get('title') else '')
+              + ('\n' + _say('ask_repos', names=', '.join(found['names'])) if found['names'] else '')
+              + lines(WORDS['ask_repo_summaries'], found['repos'])
+              + lines(WORDS['ask_concepts'], found['concepts'])
+              + ('\n' + _say('ask_files', files=', '.join(found['files'])) if found['files'] else '')
+              + ('\n' + _say('ask_tools', tools='・'.join(offered)) if offered else '')
+              + ('\n' + _say('ask_report', failures=report['failure_count'], shared=len(report['failures']))
+                 + (WORDS['ask_report_tool'] if 'test_results' in offered else '') if report is not None else '')
+              + ('\n' + WORDS['ask_triage'] + '\n' + '\n'.join(_STATE['triage'][:16])
                  if _STATE['triage'] and report is None else ''))
     return json.dumps([{'role': 'system', 'content': system}, {'role': 'user', 'content': question}], ensure_ascii=False)
 
@@ -1159,9 +1148,9 @@ def ask_html(output: str, tokens: int, seconds: float, *, threads: int = 1, webg
     route = _STATE['route'] or {}
     judge = 'NLI' if route.get('prob_source') == 'nli' else 'Jev'
     trail = (f'⚖️ {judge} {route.get("tool_family") if not route.get("fallback_reason") else "⏸ " + route["fallback_reason"]} → '
-             + (' · '.join(f'`{t}`' for t in route['offered']) or '道具なし') + '  \n' if route else '')
+             + (' · '.join(f'`{t}`' for t in route['offered']) or WORDS['ask_no_tools']) + '  \n' if route else '')
     if nli_failed:
-        trail += '⚠️ 判定モデルを使えなかったため、通常の道具選択で続けました。  \n'
+        trail += WORDS['ask_nli_failed'] + '  \n'
     trail += ''.join(f'🔧 {"✅" if c["ok"] else "❌"} `{c["call"]}`  \n' for c in _STATE['calls'])
     answer = (trail + '\n' if trail else '') + ('> 💭 ' + thought.replace('\n', '\n> ') + '\n\n' if thought else '') + (parts['answer'].strip() or '…')
     speed = f'{tokens / seconds:.1f} tok/s' if seconds > 0 else ''
@@ -1192,7 +1181,7 @@ def respond(text: str, *, index: dict | None = None, fetch=None, place=None) -> 
     name = head.lower()
     args, problem = _parse([name, *(rest.split() if name == 'find' else [])])
     if args is None:
-        return '\n\n'.join(part for part in [f'❓ `/{head}`: {problem}', _maybe(problem), '`/help` で一覧'] if part)
+        return '\n\n'.join(part for part in [f'❓ `/{head}`: {problem}', _maybe(problem), WORDS['help_hint']] if part)
     if name == 'help':
         return help_reply()
     if name == 'here':
@@ -1218,7 +1207,7 @@ def respond(text: str, *, index: dict | None = None, fetch=None, place=None) -> 
     if name == 'guide':
         return guide_reply(rest)
     if name == 'ask':                                   # the page answers it with wllama; here there is no model
-        return '🤖 `/ask` はチャットのページで、ブラウザの中の llama.cpp（wllama）が答える'
+        return WORDS['ask_page_only']
     return {'md': md_reply, 'table': table_reply, 'ascii': ascii_reply, 'box': box_reply, 'flow': flow_reply}[name](rest)
 
 
@@ -1230,7 +1219,7 @@ def _maybe(problem: str) -> str:
     option = re.match(r'argument (--[a-z-]+):', problem)
     hint = found.group(1)
     typed = hint if hint.startswith('-') else f'{option.group(1)} {hint}' if option else f'/{hint}'
-    return f'⌨️ もしかして `{typed}`'
+    return _say('maybe', typed=typed)
 
 
 def reply_html(text: str, **kwargs) -> str:
