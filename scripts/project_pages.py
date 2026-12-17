@@ -1101,6 +1101,7 @@ MODEL_IMPORT = 'import {createLocalModel} from "./vendor/pswb/js/local-model.js"
 
 CHAT_JS = ('import {pythonRoom} from "./vendor/pswb/js/async-task.js"; ' + MODEL_IMPORT + '\n') + r"""const $ = (s) => document.querySelector(s);
 const cfg = JSON.parse($("#chat-config").textContent);
+const words = cfg.words, word = (name, values) => words[name].replace(/[{](\w+)[}]/g, (_, key) => values[key]);   // 💬 docs/chat.md's script_ words
 // 💬 The chat is the header's (PySaiyanWeBoo's chrome, a tool of kind chat): it opens beside whichever tool is in view, and stays open.
 const talk = $(".ui-chrome [data-menu=chat]"), [chat] = pswbChat.bindChat(talk);
 // 🐍 The shared PSWB room owns the worker, its source bundle, and teardown; this page owns status and command wiring.
@@ -1112,7 +1113,7 @@ const room = pythonRoom({
 });
 function failed(error) {
   generation++; ready = false; delete document.documentElement.dataset.chatReady;
-  status({python: "⚠️ Python: " + (error?.message ?? error) + " · 送信で再試行"});
+  status({python: word("script_python_failed", {error: error?.message ?? error})});
   chat.ready(); // a later submission may initialise a fresh worker; never replay a failed command
 }
 const python = async (name, args = [], kwargs) => {
@@ -1127,7 +1128,7 @@ async function judgeAsk(text,reply){
  if (!Object.keys(hypotheses).length) return {};
  const epoch = generation;
  const closed = () => epoch !== generation || !room.ready;
- const label = "⏳ ⚖️ 判定モデル（初回 約470 MB）…";
+ const label = words.script_nli_loading;
  reply.text(label);status({model:label,gauge:{}});
  try {
    if (!nliJudge) {
@@ -1174,8 +1175,7 @@ for (const type of ["pointerover", "focusin", "touchstart"]) document.addEventLi
   if (event.target.closest?.('[data-menu=chat]>summary,a[href$="#chat"],a[href$="#' + chat.box.id + '"]')) ahead(); }, {passive: true});
 // 🔥 The weights only on a yes: the first time the chat opens, a bubble offers to read them now and then the start of an /ask (who it is,
 // the commands, the repositories, the tools) once, so the first /ask reads only its question. A question asked meanwhile waits for it.
-chat.warm({ask: "🔥 /ask の 🤖 llama.cpp を先に温めますか？ 📦 約 560 MB（初回だけ・あとはブラウザが保持）· 📶 Wi-Fi 推奨"
-    + (generateAnswer.frugal() ? " · ⚠️ いまはデータ節約中か低速回線" : ""),
+chat.warm({ask: words.script_warm + (generateAnswer.frugal() ? words.script_warm_frugal : ""),
   run: async () => { try {
     const messages = JSON.parse(await python("ask_messages", ["/ask"], {place: place(), trace: false})), tools = JSON.parse(await python("ask_tools"));
     await generateAnswer.warm(messages, (s, gauge) => status({model: gauge ? s : "", gauge}), tools);
@@ -1201,20 +1201,20 @@ document.addEventListener("click", async event => {
     payload = {counts: report.counts, failures: report.failures.slice(0, 100)
       .map(row => [short(row.class), short(row.name), row.kind]), failure_count: report.failures.length};
   } catch {
-    note.textContent = '有効なJUnit XMLを貼り付けてください。共有していません。';
+    note.textContent = words.script_report_invalid;
     return;
   }
   button.disabled = true;
   talk.open = true;
-  note.textContent = "チャットを開いています。";
+  note.textContent = words.script_report_opening;
   try {
     if (!await python("attach_test_report", [JSON.stringify(payload)])) throw new Error("Invalid report");
-    note.textContent = "集計と失敗名をチャットに共有しました。質問を編集して送信できます。";
+    note.textContent = words.script_report_shared;
     await chat.say("/test-results");
-    if (!box.value.trim()) box.value = "/ask このテスト結果の不具合がわかる？";
+    if (!box.value.trim()) box.value = words.script_report_question;
     box.focus();
   } catch {
-    note.textContent = "チャットに共有できませんでした。";
+    note.textContent = words.script_report_failed;
   } finally {
     button.disabled = false;
   }
@@ -1222,7 +1222,7 @@ document.addEventListener("click", async event => {
 // 📇 #chat, the index of what it answers, opens the chat beside it; each step there can be sent as it is. 🧯 #chat?triage: ready for a paste.
 const index = (view) => { talk.open = true;
   for (const step of view.querySelectorAll(".ui-step")) { if (step.querySelector("[data-chat-say]")) continue;
-    const button = Object.assign(document.createElement("button"), {type: "button", className: "ui-button", textContent: "💬 送る"});
+    const button = Object.assign(document.createElement("button"), {type: "button", className: "ui-button", textContent: words.script_send});
     button.dataset.chatSay = step.querySelector("pre")?.textContent ?? "";
     step.querySelector(".ui-code")?.after(button); }
   if (/[?&]triage\b/.test(location.hash + location.search)) { box.value = "/triage "; box.focus(); } };
@@ -1239,10 +1239,10 @@ function boot() {
   started = true;
   const epoch = generation;
   ready = false; chat.ready(false); delete document.documentElement.dataset.chatReady;
-  status({python: "⏳ 🐍 Python（Pyodide）を読み込み中…"});
+  status({python: words.script_python_loading});
   booting = room.boot().then(({python: version, setup}) => {
     if (epoch !== generation || !room.ready) throw new DOMException("Chat closed", "AbortError");
-    status({python: `✅ 🐍 ${version} · ${setup ?? "⏸ 索引なし"}`});
+    status({python: `✅ 🐍 ${version} · ${setup ?? words.index_none}`});
     ready = true; chat.ready(); document.documentElement.dataset.chatReady = "true";
     inbox();
   }).catch(error => {
@@ -1285,21 +1285,11 @@ def chat_books() -> list[dict]:
     """📇 The index as a runbook (records, search and state filter, as in olnm's guide): one book per kind of tool, one
     step per example; the expected reply is the bot's own where it needs nothing recorded at deploy time."""
     chat = _chat()
-    groups = [('📝 Markdown', ('md', 'table', 'help', 'here')), ('🎨 ASCII art', ('ascii', 'box', 'flow')), ('🗂 圧縮 · 🔌 MCP', ('compress', 'mcp')),
-              ('🔎 JSON / JSONL', ('find', 'show')), ('🧬 オントロジー', ('onto', 'guess')), ('🧷 OLNM', ('olnm',)),
-              ('🧯 失敗 · 🤖 LLM', ('guide', 'triage', 'test-results', 'ask')), ('⌨️ もしかして', ())]           # (a runbook holds 1..8 books)
-    recorded = {'compress': '🗂 TalkCompress の短い文と 📏 文字数（TalkCompress は公開時に記録）',
-                'mcp': '🔌 ページの中の MCP サーバーが答える（✅ tools/call・⚠️ isError・❌ JSON-RPC のエラー。MAKIMONO のコードは公開時に記録）',
-                'find': '🔎 公開時に取得できた JSON / JSONL の索引から検索', 'show': '👀 そのコミットの raw を読んで表に',
-                'here': '📍 いま横で開いている道具の名前・自己紹介・見出し（画面がメッセージと一緒に教える）',
-                'onto': '🧬 OnTautoLogy の概念の台帳（concepts.jsonl、索引のコミットの raw）から、属（似たものと共通）と種差（決め手）',
-                'guess': '🎯 台帳の概念を 1 つ思い浮かべて y / n / ? で回答。最後に候補名を確認する',
-                'guide': '🧭 CCCCに事前保存されたエラー型のグラフと部分検索索引。CI事例と原因候補・確認手順を表示（公開時に記録）',
-                # argparse's error text varies by Python release; the live chat still shows its suggestions.
-                'typo': '⌨️ もしかして: 入力ミスに近いコマンドや引数を提案する',
-                'ask': '🤖 質問を送ると初回だけ約 560 MB のモデルを読み、端末の中で答える（⚡ WebGPU があれば GPU、なければ 🧮 CPU 1 スレッド）。'
-                       '`/ask --nli 質問` は候補が空のときに判定モデルを端末内に読み込む（初回のみ約 470 MB）。'
-                       '⚖️ Jev が渡した道具と 🔧 モデルが呼んだ道具（✅ 実行・❌ 渡していない／型が合わない）を答えの上に並べる'}
+    words = chat.WORDS
+    groups = zip(words['page_books'].split('、'), (('md', 'table', 'help', 'here'), ('ascii', 'box', 'flow'), ('compress', 'mcp'), ('find', 'show'),
+                                                   ('onto', 'guess'), ('olnm',), ('guide', 'triage', 'test-results', 'ask'), ()), strict=True)   # (a runbook holds 1..8 books)
+    # argparse's error text varies by Python release, so ⌨️ (typo) says what it does; the live chat still shows its suggestions.
+    recorded = {name.removeprefix('page_expect_'): text for name, text in words.items() if name.startswith('page_expect_')}
     books = []
     for label, names in groups:
         examples = [(name, example) for name in names for example in chat.COMMANDS[name][3]] or [('typo', t) for t in chat.TYPOS]
@@ -1314,26 +1304,24 @@ def chat_books() -> list[dict]:
 
 def chat_document(ui) -> str:
     """💬 One chat view: conversation, test report consultation and command index."""
-    page = ui.page_document({'schema': 'pswb-page/1', 'title': '💬 横断チャット', 'description':
-                             'markdown.py・ascii_artist・cli_args・TalkCompress・MAKIMONO・OnTautoLogy・OLNM・Err-o-RoadRunner をページの中の Python で。'
-                             '公開リポジトリの JSON / JSONL を索引から検索できる。🔌 /mcp はページの中の MCP サーバー（Wikipedia・PokéAPI・oEmbed・Wikidata・UniProt・GitHub・索引・台帳）、'
-                             '🤖 /ask は llama.cpp が端末の中で答え、⚖️ Jev が選んだその道具を呼ぶ。'
-                             '送った文はどこにも送らない（/show は GitHub の raw を、/ask はモデルを読むだけ。🔌 API の道具だけは、その引数をその API へ）。',
+    words = _chat().WORDS
+    page = ui.page_document({'schema': 'pswb-page/1', 'title': f"💬 {words['page_label']}", 'description': words['page_description'],
                              'blocks': [{'type': 'text', 'text': _CHAT_SLOT},
-                                        {'type': 'runbook', 'id': 'chat-index', 'choice': '📇 道具', 'books': chat_books()}]}, module_base=shipped_modules())
+                                        {'type': 'runbook', 'id': 'chat-index', 'choice': words['page_index'], 'books': chat_books()}]}, module_base=shipped_modules())
     report = ui.component_parts('report', module_base=shipped_modules())
     copy = '<button class="ui-button" type="button" data-report-copy>Copy summary</button>'
     status = '<p class="ui-report-status ui-muted" role="status" aria-live="polite" data-report-status>'
     if any(report['html'].count(part) != 1 for part in (copy, status)):
         raise ValueError('the shared report must have a single copy button and status')
-    share = ' <button class="ui-button" type="button" data-report-chat-share>💬 不具合を相談</button>'
+    said = lambda name: html.escape(words[name], quote=False)
+    share = f' <button class="ui-button" type="button" data-report-chat-share>{said("page_report_share")}</button>'
     note = ('<p class="ui-report-status ui-muted" role="status" aria-live="polite" data-report-chat-status>'
-            '集計と先頭100件の失敗名のみ。原文は共有しません。</p>')
+            f'{said("page_report_scope")}</p>')
     report_html = report['html'].replace(copy, copy + share, 1).replace(status, note + status, 1)
-    body = ('<p><a class="ui-button" href="#tools-chat">💬 チャットを開く</a>（ヘッダーの 💬。どの道具の横でも開いたまま使える）</p>'
-            '<details data-chat-report><summary>🧾 テスト結果を取り込む（<abbr title="JUnit 形式のテスト結果 XML">JUnit XML</abbr>）</summary>'
-            + report_html + '</details>'
-            '<noscript><p>⏸ このチャットは JavaScript と Pyodide で動く。📇 索引のコマンドは scripts/chat.py でも試せる。</p></noscript>')
+    summary = _rich().abbr_marked(words['page_report_summary'], {'JUnit XML': words['page_junit']})
+    body = (f'<p><a class="ui-button" href="#tools-chat">{said("page_open")}</a>{said("page_open_note")}</p>'
+            f'<details data-chat-report><summary>{summary}</summary>'
+            + report_html + f'</details><noscript><p>{said("page_noscript")}</p></noscript>')
     slot = f'<p>{_CHAT_SLOT}</p>'
     if page.count(slot) != 1:
         raise ValueError('chat page has no single slot')
@@ -1345,9 +1333,9 @@ def chat_tool() -> dict:
     """💬 The chat among the screen's emoji (``add_site_chrome``'s ``tools``): PySaiyanWeBoo's chrome holds the conversation, and it stays
     open beside whichever tool is in view. Three chips: what it answers, 📍 what the tool beside it is, and 🤖 asking in plain words;
     📇 the index sends the rest. Keep this chat page-local, including attached test summaries."""
-    commands = _chat().COMMANDS
-    return {'💬': {'label': '横断チャット', 'label_en': 'Chat', 'slot': 'side', 'chat': {
-        'placeholder': '/help · /flow a > b · onto', 'ready': False, 'status': '💤 🐍 開くと Python（Pyodide）を読み込む',
+    commands, words = _chat().COMMANDS, _chat().WORDS
+    return {'💬': {'label': words['page_label'], 'label_en': 'Chat', 'slot': 'side', 'chat': {
+        'placeholder': '/help · /flow a > b · onto', 'ready': False, 'status': words['page_asleep'],
         'chips': [(f'{commands[name][0]} /{name}', commands[name][3][0]) for name in ('help', 'here', 'ask')]}}}
 
 
@@ -1356,7 +1344,8 @@ def chat_script(ui, page: str, path: str = 'tools/index.html') -> str:
     index, shared Python room and the browser model factory are from there, and CHAT_JS."""
     at = lambda target: posixpath.relpath(target, posixpath.dirname(path) or '.')
     config = {'runtime': _chat().RUNTIME, 'index': at(CHAT + 'index.json'), 'base': at(CHAT) + '/', 'sources': at(CHAT_SOURCES),
-              'nli': at(ASSET_BASE + 'js/nli-judge.js')}
+              'nli': at(ASSET_BASE + 'js/nli-judge.js'),
+              'words': {name: text for name, text in _chat().WORDS.items() if name.startswith('script_') or name == 'index_none'}}
     data = json.dumps(config, ensure_ascii=False).replace('<', '\\u003c')
     wide = '@media not all and (max-width:960px){.ui-chrome [data-menu=chat] .ui-world-panel{width:min(560px,calc(100vw - 88px))}}'   # 📐 room for a table or a diagram
     script = CHAT_JS

@@ -1620,7 +1620,7 @@ assert.equal(workers[2].terminated, 1); assert.equal(urls.size, 0);
 events.get("pageshow")({persisted: true}); await settled();
 assert.equal(workers.length, 4); assert.equal(document.documentElement.dataset.chatReady, "true");
 events.get("pagehide")(); assert.equal(workers[3].terminated, 1);
-''', encoding="utf-8")
+'''.replace('base: "../media/chat/"};', 'base: "../media/chat/", words: ' + json.dumps(CHAT.WORDS, ensure_ascii=False) + '};'), encoding="utf-8")
     subprocess.run([node, str(script)], check=True, timeout=15)
 
 
@@ -1634,7 +1634,8 @@ def test_chat_in_chromium_is_shared_by_the_front_page_header():
     assert front.count('data-menu="chat"') == 1 and '<section class="ui-chat" id="tools-chat" data-ui-chat' in front
     assert json.loads(re.search(r'id="chat-config">(.*?)</script>', front).group(1)) == {
         'runtime': CHAT.RUNTIME, 'index': 'media/chat/index.json', 'base': 'media/chat/', 'sources': PAGES.CHAT_SOURCES,
-        'nli': PAGES.ASSET_BASE + 'js/nli-judge.js'}
+        'nli': PAGES.ASSET_BASE + 'js/nli-judge.js',
+        'words': {name: text for name, text in CHAT.WORDS.items() if name.startswith('script_') or name == 'index_none'}}
     client = f'./{PAGES.ASSET_BASE}js/async-task.js'
     assert f'import {{pythonRoom}} from "{client}"' in front and (SITE / client).is_file()
     model_module = f'./{PAGES.ASSET_BASE}js/local-model.js'
@@ -2762,12 +2763,23 @@ def test_chat_commands_come_from_their_manuscript():
                    text.replace('name: "lock"', 'name: "onto"', 1),
                    text.replace('"ndjson"', '"onto"', 1),
                    text.replace('name: "here_unknown"', 'name: "help_heading"', 1),
-                   text.replace('name: "flow_usage"', 'name: "flow"', 1),
-                   text.replace('name: "test_results_passed"', 'name: "passed"', 1),
-                   text.replace('name: "find_all"', 'name: "all"', 1),
-                   text.replace('name: "guide_usage"', 'name: "guide"', 1)):
+                   text.replace('text: "すること"', 'text: ""', 1)):
         with pytest.raises(ValueError):
             CHAT.chat_manuscript(broken)
+
+
+def test_every_chat_word_is_written_and_used():
+    """💬 What the chat says is docs/chat.md's words: every word chat.py and the page ask for is written there, and every word
+    written there is asked for (by name, or as a family: test_results_ by count, index_ by scan status, page_expect_ by command)."""
+    chat, pages = (ROOT / 'scripts/chat.py').read_text(encoding='utf-8'), (ROOT / 'scripts/project_pages.py').read_text(encoding='utf-8')
+    pages = pages[pages.index('# ── 💬 横断チャット'):]
+    pages = pages[:pages.index('\n# ── ')]                                                     # the page's part of the chat
+    asked = set(re.findall(r"(?:WORDS\[|_say\()'(\w+)'", chat))
+    asked |= {name for hit in re.findall(r"""words\[['"](\w+)['"]\]|said\(["'](\w+)["']\)|word\("(\w+)"|words\.(\w+)\b(?!\()""", pages)
+              for name in hit if name}
+    asked |= {f'test_results_{key}' for key in CHAT._REPORT_COUNTS} | {'index_truncated_tree', 'index_unavailable'}
+    asked |= {name for name in CHAT.WORDS if name.removeprefix('page_expect_') in (*CHAT.COMMANDS, 'typo')}
+    assert asked == set(CHAT.WORDS), (asked - set(CHAT.WORDS), set(CHAT.WORDS) - asked)
 
 
 def test_chat_says_what_tool_is_open_beside_it():
@@ -3361,7 +3373,8 @@ def test_the_test_report_shares_only_its_summary_for_chat_consultation():
     assert 'pswbReport.reportRead(' not in PAGES.CHAT_JS
     assert '<p class="ui-report-status ui-muted" role="status" aria-live="polite" data-report-chat-status>' in report
     assert 'attach_test_report' in PAGES.CHAT_JS and 'await chat.say("/test-results")' in PAGES.CHAT_JS
-    assert 'if (!box.value.trim()) box.value = "/ask このテスト結果の不具合がわかる？"' in PAGES.CHAT_JS
+    assert 'if (!box.value.trim()) box.value = words.script_report_question;' in PAGES.CHAT_JS
+    assert CHAT.WORDS['script_report_question'] == '/ask このテスト結果の不具合がわかる？'
 
 
 def test_chat_compresses_with_talkcompress_and_markdown(monkeypatch):
@@ -3467,7 +3480,8 @@ def test_chat_record_indexes_every_repository_and_the_page_runs_the_pinned_modul
     assert '<section class="ui-chat" id="tools-chat" data-ui-chat' in screen.split('<div class="ui-world-side">', 1)[1].split('<section id="home"', 1)[0]
     config = json.loads(re.search(r'id="chat-config">(.*?)</script>', screen).group(1))
     assert config == {'runtime': CHAT.RUNTIME, 'index': '../media/chat/index.json', 'base': '../media/chat/',
-                      'sources': 'chat/sources.json', 'nli': 'vendor/pswb/js/nli-judge.js'}
+                      'sources': 'chat/sources.json', 'nli': 'vendor/pswb/js/nli-judge.js',
+                      'words': {name: text for name, text in CHAT.WORDS.items() if name.startswith('script_') or name == 'index_none'}}
     assert 'id="chat-sources"' not in page
     assert all(html_escape(example) in page for _, _, _, examples in CHAT.COMMANDS.values() for example in examples)
     assert page.count('class="ui-card ui-step"') == sum(len(c[3]) for c in CHAT.COMMANDS.values()) + len(CHAT.TYPOS)

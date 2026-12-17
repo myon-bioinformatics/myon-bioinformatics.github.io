@@ -73,7 +73,9 @@ def test_controls_use_datalists_abbr_and_modern_css():
     pages = (ROOT / "scripts" / "project_pages.py").read_text(encoding="utf-8")
     assert 'list="molecule-id-presets"' in pages and '<datalist id="molecule-id-presets">' in pages
     assert 'translate="no"' in pages
-    assert '<abbr title="JUnit 形式のテスト結果 XML">JUnit XML</abbr>' in pages
+    chat_words = (ROOT / 'docs/chat.md').read_text(encoding='utf-8')
+    assert "abbr_marked(words['page_report_summary'], {'JUnit XML': words['page_junit']})" in pages
+    assert '"page_junit"\n    text: "JUnit 形式のテスト結果 XML"' in chat_words
     studio = (ROOT / "scripts" / "publish_composition.py").read_text(encoding="utf-8")
     for list_id in ("song-bpm-presets", "song-order-presets"):
         assert f'list="{list_id}"' in studio and f'<datalist id="{list_id}">' in studio
