@@ -53,14 +53,16 @@ class VideoLabTests(unittest.TestCase):
         unused = [name for name in lab.WORDS if name not in lab.SCRIPT_WORDS and "{" + name + "}" not in lab.EDITOR_HTML and name != "noscript"]
         self.assertEqual(unused, [])
         self.assertIn('<code translate="no">|1200</code>', self.page)
-        self.assertIn("|1800&#10;DM", self.page)
+        example = html.escape(lab.WORDS["speech_example"], quote=True).replace("\n", "&#10;")
+        self.assertIn(f'placeholder="{example}">{example}</textarea>', self.page)
         self.assertIn(f"<h1>{lab.TITLE}</h1>", self.page)
 
     def test_panel_groups_sound_visual_and_intermediate_data(self):
         self.assertIn('class="ui-grid" data-video-workspace', self.page)
         self.assertIn('data-video-preview', self.page)
         self.assertIn('data-video-tracks', self.page)
-        self.assertLess(self.page.index('id="video-play"'), self.page.index('id="video-stage"'))
+        self.assertLess(self.page.index('id="video-play"'), self.page.index('id="video-timeline"'))
+        self.assertLess(self.page.index('id="video-timeline"'), self.page.index('id="video-stage"'))
         self.assertLess(self.page.index('id="video-stage"'), self.page.index('id="video-speech"'))
         self.assertIn('data-video-sound', self.page)
         self.assertIn('data-video-visual', self.page)

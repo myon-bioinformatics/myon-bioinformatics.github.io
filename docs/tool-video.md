@@ -16,7 +16,7 @@ words[51]{name,text}:
   save_plan_tip,中間の計画だけを JSON で残します
   open_plan,📂 計画
   open_plan_io,計画 JSON を読み込む
-  ready,フレーズと GIF／画像を足して ▶ でプレビューできます。
+  ready,見本は資料を PDF に保存する手順です。▶ で再生し、読み上げや画像・効果音を編集できます。
   stage,プレビュー
   layers,🔍 中間データ
   layer_done,📄 仕上がり（プレビュー）
@@ -26,7 +26,7 @@ words[51]{name,text}:
   sound,🔊 サウンド
   speech,🗣️ 読み上げ
   speech_note,1行が1フレーズ。任意で `|1200` のように長さ（ms）を付けます。未指定は文字数から見積ります。
-  speech_example,"もうクリスマスなのに彼氏いない|1800\nDMで告白してくれたらOK|2000"
+  speech_example,"画面右上の共有ボタンを押します|4000\nPDF形式を選んで保存します|4000\n保存したファイルを確認します|4000"
   sfx,💿 効果音
   sfx_note,音声ファイルを追加し、開始時刻（秒）を書きます。端末の中だけです。
   sfx_open,📂 効果音
@@ -74,7 +74,7 @@ words[51]{name,text}:
 
 ```toon
 hints[3]{target,title,text}:
-  "#video-speech",🗣️ 読み上げ,例の短文動画のように、フレーズ単位で表示と声を進めます。
+  "#video-speech",🗣️ 読み上げ,資料の PDF 保存手順の見本のように、フレーズ単位で字幕と読み上げを進めます。
   "#video-clips",🎞 GIF・画像,音楽工房のトラックと同じく、コマをタイムラインに並べます。
   "#video-export",💾 WebM,動画ファイルが要るときだけ書き出します。普段は ▶ のプレビューで足ります。
 ```
