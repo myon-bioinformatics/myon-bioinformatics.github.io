@@ -362,10 +362,12 @@ const playPlan = async ({record = false} = {}) => {
       for (const clip of plan.speech) {
         if (spoken.has(clip.id) || position_us < clip.start_us || position_us >= clip.start_us + clip.duration_us) continue;
         spoken.add(clip.id);
-        if (!record && "speechSynthesis" in window) {
-          const utter = new SpeechSynthesisUtterance(clip.text);
-          utter.lang = /[ぁ-んァ-ン一-龯]/.test(clip.text) ? "ja-JP" : "en-US";
-          speechSynthesis.speak(utter);
+        if (!record && "speechSynthesis" in window && "SpeechSynthesisUtterance" in window) {
+          try {
+            const utter = new SpeechSynthesisUtterance(clip.text);
+            utter.lang = /[ぁ-んァ-ン一-龯]/.test(clip.text) ? "ja-JP" : "en-US";
+            speechSynthesis.speak(utter);
+          } catch {}  // optional platform TTS must not stop the shared visual clock
         }
       }
       for (const clip of plan.sfx) {

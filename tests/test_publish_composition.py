@@ -148,3 +148,14 @@ class CompositionWordsTests(unittest.TestCase):
         used = set(re.findall(r'words\.(song_\w+)|word\("(song_\w+)"', js)) | set(re.findall(r'said\("(song_\w+)"\)', js))
         used = {name for pair in used for name in (pair if isinstance(pair, tuple) else (pair,)) if name}
         self.assertTrue(used <= set(said), used - set(said))
+
+    def test_manuscript_code_markup_is_confined_to_syntax_prose(self):
+        """A manuscript edit must not introduce HTML markup or quotes into control attributes."""
+        from html import escape
+        from unittest.mock import patch
+
+        text = '`C4 & "note"` <tag>'
+        with patch.dict(music.WORDS, {"song_voice_of": "{name}: " + text, "song_syntax_notes": text}):
+            self.assertEqual(music._said("song_voice_of", name='Piano'), escape('Piano: ' + text, quote=True))
+            self.assertEqual(music._said("song_syntax_notes", inline_code=True),
+                             '<code translate="no">C4 &amp; &quot;note&quot;</code> &lt;tag&gt;')

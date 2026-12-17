@@ -654,7 +654,7 @@ def test_every_tool_page_says_its_own_help_from_the_same_side(page, site, tool):
     else:
         page.goto(f"/tools/#{tool}")
         page.wait_for_function("tool => uiViews.current === tool && document.querySelector('.ui-chrome[data-js]')", arg=tool)
-    if tool in ("slide-studio", "heatmap"):
+    if tool in ("slide-studio", "simplex-cells"):
         receipt = site[0] / "media/tools/receipt.json"
         made = json.loads(receipt.read_text(encoding="utf-8"))["made"] if receipt.is_file() else []
         if tool not in made:
@@ -672,6 +672,38 @@ def test_every_tool_page_says_its_own_help_from_the_same_side(page, site, tool):
         "steps => steps.map(step => [step.dataset.uiCoachTarget, !!step.ownerDocument.querySelector(step.dataset.uiCoachTarget)])")
     assert targets and all(found for _, found in targets), targets
     assert not errors, errors
+
+
+@pytest.mark.parametrize("width", (320, 1280))
+def test_simplex_cells_opens_the_existing_editor_table_first(page, site, width):
+    receipt = site[0] / "media/tools/receipt.json"
+    if not receipt.is_file() or "simplex-cells" not in json.loads(receipt.read_text())["made"]:
+        pytest.skip("DRAgoWing checkout not staged")
+    page.set_viewport_size({"width": width, "height": 800})
+    page.goto("/tools/#heatmap")  # one canonical route; a published bookmark still works
+    page.wait_for_function("uiViews.current === 'simplex-cells'")
+    assert page.url.endswith("#simplex-cells")
+    assert page.locator("section[data-ui-view]#heatmap").count() == 0
+    table = page.locator("#simplex-cells #table-details")
+    cells = table.locator("td[contenteditable]")
+    expect(cells.first).to_be_visible()
+    assert table.bounding_box()["y"] < page.locator("#heatmap-form").bounding_box()["y"]
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+    cells.first.fill("=B1+C1")
+    page.locator("#input-heading").click()
+    expect(cells.first).to_have_text("3")
+    assert "=B1+C1" in page.locator("#source").input_value()
+    # The provider's computed CSV keeps its existing format, while the raw
+    # expression remains in the input; no additional formula engine is used.
+    csv = page.locator('#downloads a[download$=".csv"]')
+    expect(csv).to_have_count(1)
+    data = csv.evaluate("async a => (await fetch(a.href)).text()")
+    assert "3,1,2" in data
+    cells.first.fill("=A1")
+    page.locator("#input-heading").click()
+    expect(page.locator("#status")).to_contain_text("循環参照")
+    page.locator('[data-sample="basic"]').click()
+    expect(cells.first).to_be_visible()
 
 
 @pytest.mark.parametrize("width", (320, 1280))
@@ -1660,6 +1692,10 @@ def test_video_preview_and_tracks_share_a_responsive_workspace(page, width, them
     page.locator("#video-speech").fill("hello|1200\nworld|1200")
     expect(timeline).to_have_attribute("data-duration-us", "2400000")
     expect(page.locator("#video-caption")).to_have_text("hello")
+    if (theme, width) == ("modern", 1280):
+        page.evaluate("""if ("speechSynthesis" in window) Object.defineProperty(speechSynthesis, "speak", {
+            configurable: true, value() { throw new Error("speech unavailable"); }
+        })""")  # optional browser TTS failure must not freeze captions or the observed media clock
     page.locator("#video-play").click()
     page.wait_for_function("Number(document.querySelector('#video-timeline [data-ui-media-timeline]').dataset.positionUs) > 0")
     expect(timeline.locator('[data-track="speech"] [data-clip="speech-1"]')).to_have_attribute("aria-current", "time", timeout=5000)

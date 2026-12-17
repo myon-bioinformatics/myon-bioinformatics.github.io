@@ -840,6 +840,47 @@ def test_tone_composer_number_row_plays_the_song_key_scale(staged_chromium):
         assert not errors, errors
 
 
+@pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged Pages artifact with Plotly ESM")
+@pytest.mark.parametrize("width", [320, 1280])
+def test_model_studio_edits_and_round_trips_a_mesh(molecule_chromium, width):
+    origin = os.environ["STUDIO_ORIGIN"]
+    with molecule_chromium.new_context(viewport={"width": width, "height": 800}, accept_downloads=True) as context:
+        page = context.new_page()
+        errors, modules = [], []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.on("request", lambda request: modules.append(request.url) if request.url.endswith("/vendor/plotly.min.mjs") else None)
+        page.goto(f"{origin}/tools/#home")
+        page.wait_for_function("uiViews.current === 'home'")
+        assert not modules
+        page.evaluate("location.hash='model-studio'")
+        status, source = page.locator("#model-status"), page.locator("#model-source")
+        expect(status).to_have_text("頂点と三角形を描画しました。", timeout=30000)
+        assert len(modules) == 1
+        assert page.locator("#model-view").evaluate("el => el.data[0].type") == "mesh3d"
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+        sample = json.loads(source.input_value())
+        mesh = {**sample, "z": [0, 0, 0, 0, 2.5]}
+        source.fill(json.dumps(mesh))
+        page.locator("#model-apply").click()
+        expect(status).to_have_text("頂点と三角形を描画しました。")
+        assert page.locator("#model-view").evaluate("el => el.data[0].z") == mesh["z"]
+        save = page.locator('#tools-chrome [data-menu="save"]')
+        save.locator("> summary").click()
+        with page.expect_download() as download:
+            save.locator('[data-chrome-io-row]').get_by_role("button", name="💾 メッシュ JSON").click()
+        assert json.loads(Path(download.value.path()).read_bytes()) == mesh
+        for bad in ({**mesh, "i": [99] * len(mesh["i"])}, {**mesh, "x": [1]}, {**mesh, "k": mesh["i"]}):
+            source.fill(json.dumps(bad))
+            page.locator("#model-apply").click()
+            expect(status).to_contain_text("有効な三角形")
+            assert not page.locator("#model-save").get_attribute("href")
+        page.locator("#model-file").set_input_files(files=[{"name": "mesh.json", "mimeType": "application/json",
+                                                            "buffer": json.dumps(mesh).encode()}])
+        expect(status).to_have_text("頂点と三角形を描画しました。")
+        assert json.loads(source.input_value()) == mesh
+        assert len(modules) == 1 and not errors
+
+
 @pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged Pages artifact with MAKIMONO's 3dmol.mjs")
 @pytest.mark.parametrize("width", [320, 1280])
 def test_molecule_viewer_loads_3dmol_on_demand_and_turns_the_atoms(molecule_chromium, width):
