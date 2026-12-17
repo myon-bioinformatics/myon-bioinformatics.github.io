@@ -1825,8 +1825,12 @@ def save_rows(ui, documents: dict[str, str]) -> tuple[dict[str, str], dict[str, 
     saves = {tool['id']: list(tool['saves']) for tool in _front_module().portal_tools() if tool.get('saves') and tool['id'] in documents}
     for view, keys in saves.items():
         own = ui.chrome_rows_of(documents[view])
-        rows = [{'label': SAVES[key], 'key': key} for key in keys if key not in {row.get('key') for row in own.get('save', [])}]
-        documents = {**documents, view: ui.chrome_rows_script({**own, 'save': [*own.get('save', []), *rows]})}
+        existing = own.get('save', [])
+        existing_keys = {row.get('key') for row in existing}
+        existing_labels = {row.get('label') for row in existing}
+        rows = [{'label': SAVES[key], 'key': key} for key in keys
+                if key not in existing_keys and SAVES[key] not in existing_labels]
+        documents = {**documents, view: ui.chrome_rows_script({**own, 'save': [*existing, *rows]})}
     return documents, saves
 
 
