@@ -7,6 +7,18 @@ share the same grouping.
 """
 from __future__ import annotations
 
+import html
+import json
+import re
+import runpy
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+MANUSCRIPT = "docs/tool-video.md"
+# 📝 What the panel and its module say is the manuscript's (its app: video fence), read with the site's rich Markdown.
+TITLE, WORDS, _ = runpy.run_path(str(ROOT / "tools/rich_markdown.py"))["app_words"]((ROOT / MANUSCRIPT).read_text(encoding="utf-8"), "video")
+SCRIPT_WORDS = ("speech", "sfx", "gif", "captions", "timeline", "no_timeline", "empty", "exporting", "playing", "no_webm", "saved_webm",
+                "ended", "cannot_play", "hold_of", "start_of", "stopped", "saved_plan", "restored", "unreadable_plan")   # 🎬 the module's
 PANEL = "tools/#video"
 PLAYER = "tools/video/studio.mjs"
 
@@ -29,59 +41,59 @@ CSS = """
 """
 
 EDITOR_HTML = """
-<section id="video-lab" class="ui-panel" data-video-editor data-ui-records>
-  <h1>🎬 動画工房</h1>
+<section id="video-lab" class="ui-panel" data-video-editor data-ui-records data-words="{words}">
+  <h1>{title}</h1>
   <div class="ui-grid" data-video-workspace>
-    <section data-video-preview aria-label="プレビューと再生">
+    <section data-video-preview aria-label="{preview}">
   <div class="ui-studio-row" id="video-transport">
-    <button class="ui-button" type="button" id="video-play">▶ 再生</button>
-    <button class="ui-button" type="button" id="video-stop">■ 停止</button>
-    <button class="ui-button" type="button" id="video-export" data-chrome-io="WebM を書き出す" title="プレビューと同じタイムラインを WebM にします">💾 WebM</button>
-    <button class="ui-button" type="button" id="video-save-plan" data-chrome-io="計画 JSON を書き出す" title="中間の計画だけを JSON で残します">🧾 計画</button>
-    <label class="ui-button" title="計画 JSON を読み込む">📂 計画<input type="file" id="video-open-plan" accept="application/json,.json" hidden data-chrome-io="計画 JSON を読み込む"></label>
+    <button class="ui-button" type="button" id="video-play">{play}</button>
+    <button class="ui-button" type="button" id="video-stop">{stop}</button>
+    <button class="ui-button" type="button" id="video-export" data-chrome-io="{export_io}" title="{export_tip}">{export}</button>
+    <button class="ui-button" type="button" id="video-save-plan" data-chrome-io="{save_plan_io}" title="{save_plan_tip}">{save_plan}</button>
+    <label class="ui-button" title="{open_plan_io}">{open_plan}<input type="file" id="video-open-plan" accept="application/json,.json" hidden data-chrome-io="{open_plan_io}"></label>
   </div>
-  <p class="ui-status" id="video-status" role="status">フレーズと GIF／画像を足して ▶ でプレビューできます。</p>
-  <div id="video-stage" aria-label="プレビュー">
+  <p class="ui-status" id="video-status" role="status">{ready}</p>
+  <div id="video-stage" aria-label="{stage}">
     <img id="video-frame" alt="" decoding="async" hidden>
     <canvas id="video-canvas" width="720" height="1280" hidden></canvas>
     <p id="video-caption" hidden></p>
   </div>
-  <label class="ui-field"><span>🔍 中間データ</span>
+  <label class="ui-field"><span>{layers}</span>
     <select class="ui-input" id="video-layer">
-      <option value="">📄 仕上がり（プレビュー）</option>
-      <option value="plan">🧱 計画 JSON</option>
-      <option value="tracks">🎚 トラック要約</option>
+      <option value="">{layer_done}</option>
+      <option value="plan">{layer_plan}</option>
+      <option value="tracks">{layer_tracks}</option>
     </select>
   </label>
-  <pre id="video-layer-view" tabindex="0" data-chrome-copy="🔍 中間データ" hidden></pre>
+  <pre id="video-layer-view" tabindex="0" data-chrome-copy="{layers}" hidden></pre>
     </section>
-    <section data-video-tracks aria-label="トラック">
+    <section data-video-tracks aria-label="{tracks}">
   <details class="ui-panel" open data-video-sound>
-    <summary>🔊 サウンド</summary>
+    <summary>{sound}</summary>
     <fieldset class="ui-field" data-video-track="speech">
-      <legend>🗣️ 読み上げ</legend>
-      <p class="ui-muted">1行が1フレーズ。任意で <code translate="no">|1200</code> のように長さ（ms）を付けます。未指定は文字数から見積ります。</p>
-      <textarea class="ui-input" id="video-speech" data-ui-draft="portfolio-video-speech" rows="5" autocomplete="off" autocapitalize="sentences" placeholder="もうクリスマスなのに彼氏いない|1800&#10;DMで告白してくれたらOK|2000"></textarea>
+      <legend>{speech}</legend>
+      <p class="ui-muted">{speech_note}</p>
+      <textarea class="ui-input" id="video-speech" data-ui-draft="portfolio-video-speech" rows="5" autocomplete="off" autocapitalize="sentences" placeholder="{speech_example}"></textarea>
     </fieldset>
     <fieldset class="ui-field" data-video-track="sfx">
-      <legend>💿 効果音</legend>
-      <p class="ui-muted">音声ファイルを追加し、開始時刻（秒）を書きます。端末の中だけです。</p>
+      <legend>{sfx}</legend>
+      <p class="ui-muted">{sfx_note}</p>
       <div class="ui-studio-row">
-        <label class="ui-button">📂 効果音<input type="file" id="video-sfx-files" accept="audio/*" multiple hidden data-chrome-io="効果音を追加"></label>
+        <label class="ui-button">{sfx_open}<input type="file" id="video-sfx-files" accept="audio/*" multiple hidden data-chrome-io="{sfx_io}"></label>
       </div>
-      <ul id="video-sfx-list" class="ui-current-items" aria-label="効果音クリップ"></ul>
+      <ul id="video-sfx-list" class="ui-current-items" aria-label="{sfx_list}"></ul>
     </fieldset>
   </details>
   <details class="ui-panel" open data-video-visual>
-    <summary>🎞 映像</summary>
+    <summary>{visual}</summary>
     <fieldset class="ui-field" data-video-track="gif">
-      <legend>🎞 GIF・画像</legend>
-      <p class="ui-muted">追加順がタイムライン上のコマです。各コマの表示時間（ms）を変えられます。</p>
+      <legend>{gif}</legend>
+      <p class="ui-muted">{gif_note}</p>
       <div class="ui-studio-row">
-        <label class="ui-button">📂 画像・GIF<input type="file" id="video-gif-files" accept="image/*,.gif" multiple hidden data-chrome-io="GIF・画像を追加"></label>
-        <label>既定の長さ <input class="ui-input" type="number" id="video-hold-ms" data-ui-draft="portfolio-video-hold-ms" value="1000" min="40" max="20000" step="10" required> ms</label>
+        <label class="ui-button">{gif_open}<input type="file" id="video-gif-files" accept="image/*,.gif" multiple hidden data-chrome-io="{gif_io}"></label>
+        <label>{hold} <input class="ui-input" type="number" id="video-hold-ms" data-ui-draft="portfolio-video-hold-ms" value="1000" min="40" max="20000" step="10" required> ms</label>
       </div>
-      <ul id="video-clips" aria-label="映像クリップ"></ul>
+      <ul id="video-clips" aria-label="{clips}"></ul>
     </fieldset>
   </details>
     </section>
@@ -99,6 +111,7 @@ import "../vendor/pswb/js/records.js";
 const $ = id => document.getElementById(id);
 const editor = document.querySelector("[data-video-editor]");
 if (!editor) throw new Error("video editor missing");
+const words = JSON.parse(editor.dataset.words);   // 📝 docs/tool-video.md
 
 const status = $("video-status");
 const say = text => { status.textContent = text; };
@@ -152,9 +165,9 @@ const buildPlan = () => {
   const visuals = visualPlan();
   const sfx = sfxPlan();
   const tracks = [];
-  if (speech.length) tracks.push({id: "speech", label: "🗣️ 読み上げ", clips: speech.map(({id, label, start_us, duration_us}) => ({id, label, start_us, duration_us}))});
-  if (sfx.length) tracks.push({id: "sfx", label: "💿 効果音", clips: sfx.map(({id, label, start_us, duration_us}) => ({id, label, start_us, duration_us}))});
-  if (visuals.length) tracks.push({id: "gif", label: "🎞 GIF・画像", clips: visuals.map(({id, label, start_us, duration_us}) => ({id, label, start_us, duration_us}))});
+  if (speech.length) tracks.push({id: "speech", label: words.speech, clips: speech.map(({id, label, start_us, duration_us}) => ({id, label, start_us, duration_us}))});
+  if (sfx.length) tracks.push({id: "sfx", label: words.sfx, clips: sfx.map(({id, label, start_us, duration_us}) => ({id, label, start_us, duration_us}))});
+  if (visuals.length) tracks.push({id: "gif", label: words.gif, clips: visuals.map(({id, label, start_us, duration_us}) => ({id, label, start_us, duration_us}))});
   const duration_us = Math.max(mediaDurationUs(tracks), ...[...speech, ...sfx, ...visuals].map(c => c.start_us + c.duration_us), 0);
   return {schema: "portfolio-video-plan/1", duration_us, speech, sfx: sfx.map(({id, label, start_us, duration_us}) => ({id, label, start_us, duration_us})), visuals: visuals.map(({id, label, start_us, duration_us}) => ({id, label, start_us, duration_us})), tracks};
 };
@@ -255,12 +268,12 @@ const renderTimeline = plan => {
     if (!plan.tracks.length) { timeline.clear(); return; }
     const tracks = [...plan.tracks];
     if (plan.speech.length) {
-      tracks.unshift(mediaSpanTrack(plan.speech.map(c => c.label), plan.speech.map(c => c.start_us), plan.duration_us, {id: "captions", label: "表示"}));
+      tracks.unshift(mediaSpanTrack(plan.speech.map(c => c.label), plan.speech.map(c => c.start_us), plan.duration_us, {id: "captions", label: words.captions}));
     }
-    timeline.render(tracks, plan.duration_us, {label: "動画タイムライン"});
+    timeline.render(tracks, plan.duration_us, {label: words.timeline});
   } catch (error) {
     timeline.clear();
-    say("タイムラインを表示できません: " + error.message);
+    say(words.no_timeline + error.message);
   }
 };
 
@@ -268,7 +281,7 @@ const playPlan = async ({record = false} = {}) => {
   stopPlayback();
   const plan = buildPlan();
   showLayer();
-  if (!plan.duration_us) return say("読み上げか GIF／画像を入れてください。");
+  if (!plan.duration_us) return say(words.empty);
   renderTimeline(plan);
   const started = performance.now();
   const audios = [];
@@ -306,10 +319,10 @@ const playPlan = async ({record = false} = {}) => {
     const done = new Promise(resolve => { recorder.onstop = () => resolve(new Blob(chunks, {type: recorder.mimeType || "video/webm"})); });
     recorder.start(50);
     state.playing = {raf: 0, audios, recorder, audioCtx, dest, done, record: true, plan};
-    say("💾 WebM を書き出し中…（読み上げ音声はプレビュー用。書き出しは字幕＋効果音です）");
+    say(words.exporting);
   } else {
     state.playing = {raf: 0, audios, record: false, plan};
-    say("▶ 再生中");
+    say(words.playing);
   }
 
   const tick = async now => {
@@ -327,9 +340,9 @@ const playPlan = async ({record = false} = {}) => {
           recorder.stop();
           const blob = await state.playing.done;
           try { state.playing.audioCtx.close(); } catch {}
-          if (!blob.size) say("WebM を書けませんでした（このブラウザでは録画できません）。");
-          else { keep("video-kobo.webm", blob); say("💾 video-kobo.webm を書き出しました。"); }
-        } else say("再生が終わりました。");
+          if (!blob.size) say(words.no_webm);
+          else { keep("video-kobo.webm", blob); say(words.saved_webm); }
+        } else say(words.ended);
         stopPlayback();
         return;
       }
@@ -361,7 +374,7 @@ const playPlan = async ({record = false} = {}) => {
       if (state.playing) state.playing.raf = requestAnimationFrame(tick);
     } catch (error) {
       stopPlayback();
-      say("再生できません: " + (error?.message || error));
+      say(words.cannot_play + (error?.message || error));
     } finally {
       if (state.playing) state.playing.busy = false;
     }
@@ -388,7 +401,7 @@ const addVisuals = files => {
     ms.max = "20000";
     ms.step = "10";
     ms.value = hold.value || "1000";
-    ms.setAttribute("aria-label", file.name + " の表示時間（ms）");
+    ms.setAttribute("aria-label", words.hold_of.replace("{name}", file.name));
     const remove = document.createElement("button");
     remove.className = "ui-button";
     remove.type = "button";
@@ -430,7 +443,7 @@ const addSfx = async files => {
     start.min = "0";
     start.step = "0.1";
     start.value = "0";
-    start.setAttribute("aria-label", file.name + " の開始（秒）");
+    start.setAttribute("aria-label", words.start_of.replace("{name}", file.name));
     const remove = document.createElement("button");
     remove.className = "ui-button";
     remove.type = "button";
@@ -461,12 +474,12 @@ $("video-speech").addEventListener("input", showLayer);
 $("video-hold-ms").addEventListener("input", showLayer);
 $("video-layer").addEventListener("change", showLayer);
 $("video-play").onclick = () => playPlan();
-$("video-stop").onclick = () => { stopPlayback(); say("停止しました。"); };
+$("video-stop").onclick = () => { stopPlayback(); say(words.stopped); };
 $("video-export").onclick = () => playPlan({record: true});
 $("video-save-plan").onclick = () => {
   const plan = buildPlan();
   keep("video-plan.json", new Blob([JSON.stringify(plan, null, 2)], {type: "application/json"}));
-  say("🧾 video-plan.json を書き出しました。");
+  say(words.saved_plan);
 };
 $("video-open-plan").addEventListener("change", async event => {
   const file = event.target.files?.[0];
@@ -476,10 +489,10 @@ $("video-open-plan").addEventListener("change", async event => {
     const plan = JSON.parse(await file.text());
     if (plan?.schema !== "portfolio-video-plan/1") throw new Error("schema");
     $("video-speech").value = (plan.speech || []).map(c => `${c.text}|${Math.round(c.duration_us / 1000)}`).join("\n");
-    say("計画の読み上げを復元しました。GIF／効果音ファイルは改めて📂してください。");
+    say(words.restored);
     showLayer();
   } catch {
-    say("計画 JSON を読めませんでした。");
+    say(words.unreadable_plan);
   }
 });
 
@@ -488,13 +501,22 @@ showLayer();
 """
 
 
+def editor_html() -> str:
+    """EDITOR_HTML in the manuscript's words (escaped; a `code` span in a note stays code, a line break in a placeholder stays one)."""
+    text = {name: html.escape(value, quote=True).replace("\n", "&#10;") for name, value in WORDS.items()}
+    for name in ("speech_note", "sfx_note", "gif_note"):
+        text[name] = re.sub(r"`([^`]+)`", r'<code translate="no">\1</code>', text[name])
+    said = {name: WORDS[name] for name in SCRIPT_WORDS}
+    return EDITOR_HTML.format_map(dict(text, title=html.escape(TITLE, quote=False), words=html.escape(json.dumps(said, ensure_ascii=False), quote=True)))
+
+
 def video_document(ui) -> str:
     """Panel HTML with the studio module beside the card folder."""
     body = (
-        f'<main class="ui-page">{EDITOR_HTML}<noscript><p>▶ と 💾 には JavaScript が必要です。</p></noscript></main>'
+        f'<main class="ui-page">{editor_html()}<noscript><p>{html.escape(WORDS["noscript"], quote=False)}</p></noscript></main>'
         f'<script type="module" src="/{PLAYER}"></script>'
     )
-    return ui.render_document(title="🎬 動画工房", trusted_html=body, css=ui.bundled_css() + CSS)
+    return ui.render_document(title=TITLE, trusted_html=body, css=ui.bundled_css() + CSS)
 
 
 def video_panel(ui) -> dict[str, str]:

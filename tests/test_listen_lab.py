@@ -480,6 +480,16 @@ class ListenPanelTests(unittest.TestCase):
     def tearDownClass(cls):
         cls.tmpdir.cleanup()
 
+    def test_what_the_panel_says_is_the_manuscripts(self):
+        """📝 Labels, metrics, ▶ / ⏹ and the intro's abbreviations come from docs/tool-listen.md's app: listen fence."""
+        for source in lab.SOURCES:
+            self.assertIn(lab.WORDS[source], self.page)
+        self.assertIn('<abbr title="Low-Pass Filter（低域通過フィルタ）">LPF</abbr>', self.page)
+        self.assertEqual(self.page.count("<abbr "), len(lab.ABBR))
+        self.assertIn(f"<h1>{lab.TITLE}</h1>", self.page)
+        self.assertIn("words.play", lab.LISTEN_SCRIPT)
+        self.assertIn("words.stop", lab.LISTEN_SCRIPT)
+
     def test_portal_has_the_listen_card(self):
         spec = importlib.util.spec_from_file_location("portfolio_front_page_listen", ROOT / "scripts" / "front_page.py")
         front = importlib.util.module_from_spec(spec)

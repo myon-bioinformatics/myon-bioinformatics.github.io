@@ -1354,6 +1354,22 @@ def app_data(text, tool):
     return data
 
 
+def app_words(text, tool):
+    """🧰 What an app says, from its manuscript: the ``# `` title, and its fence's ``words[n]{name,text}`` (a name once) with, when
+    there, ``abbr[n]{name,text}`` (a term the page marks up with what it stands for). A word left out raises where it is used."""
+    title = re.match(r"# (.+)\n", text)
+    said = {}
+    for key, rows in app_data(text, tool).items():
+        if (key not in ("words", "abbr") or not isinstance(rows, list)
+                or not all(isinstance(row, dict) and set(row) == {"name", "text"} and isinstance(row["text"], str) and row["text"]
+                           for row in rows) or len({str(row["name"]) for row in rows}) != len(rows)):
+            raise ValueError(f"🧰 app: {tool} carries words[n]{{name,text}} (and abbr[n]{{name,text}}), a name once")
+        said[key] = {str(row["name"]): row["text"] for row in rows}
+    if not title or "words" not in said:
+        raise ValueError(f"🧰 a # title and words in the app: {tool} fence")
+    return title[1].strip(), said["words"], said.get("abbr", {})
+
+
 HELP_HEADING = re.compile(r"^## (❓|💡) ([^\r\n]+)")
 
 
