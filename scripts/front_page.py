@@ -40,8 +40,7 @@ _site_url = _services['portfolio']['pages']['url']
 # (project_pages.py ``record_samples(taps=…)``).
 # 🪐 The places of the one world, name → ``emoji words``, nothing written here: world_shell.py's one list (``places``: its areas, the
 # first is where its panel opens, then 📷 each floor that shows the camera behind it, by its first spot's #name). An area or such a
-# floor added there is a 🛗 row, a link of the 🪐 card, so a 🚪 row (🚪 reads this page's links), and a 🎥 frame; its emoji follow
-# the card's text and its names join the card's words.
+# floor added there is a 🛗 row and a 🎥 frame, not another tool on the shelf or in 🚪. Its names join the card's words.
 _shell, _world = (runpy.run_path(str(Path(__file__).with_name(name))) for name in ('world_shell.py', 'world.py'))
 _tree = _shell['places'](types.SimpleNamespace(**_world))
 _places = {place['route']: place['label'] for place in _tree} | {
@@ -54,10 +53,9 @@ WIRING = {
  'better-than-word': {'make': 'tools/rich_markdown.py:panel'},
  'maps': {'make': 'maps_panel'},
  'worlds': {'tap': '.ui-world-pick [data-emoji]', 'make': 'worlds_panel',   # 🌍 not the map
-            'places': ' '.join(label.partition(' ')[0] for label in _places.values()),
             'words': {**{ja: [en] * 10 for ja, en in _english.items() if ja in _named},
                       **{ja: list(row) for ja, *row in _world['WORLD_TEXT'].values() if ja in _named}},
-            'links': [('開く →', './tools/#worlds')] + [(f'{label} →', f'./tools/#{name}') for name, label in list(_places.items())[1:]]},
+            'sample_routes': tuple(f'./tools/#{name}' for name in list(_places)[1:])},
  'slide-studio': {'build': {'repository': 'myon-bioinformatics/Ironmate', 'run': ('portfolio:slide-studio',)}},
  'heatmap': {'saves': ('csv', 'xlsx'),
              'build': {'repository': 'myon-bioinformatics/DRAgoWing', 'run': ('scripts/build_heatmap_page.py',)},   # 🌡️ its page on stdout
@@ -104,10 +102,9 @@ def _shelf(written: dict) -> list[dict]:
     cards, held = [], {}
     for row in rows:
         wired = dict(wired_by[row['id']])
-        places = wired.pop('places', '')
         card = {'title': row['title'], 'id': row['id'],
-                'text': row['text'] + places if row['text'] else '',          # 🪐 a Japanese sentence ends in 。, no space
-                **({'text_en': ' '.join(filter(None, (row['text_en'], places)))} if row['text_en'] else {}),
+                'text': row['text'],
+                **({'text_en': row['text_en']} if row['text_en'] else {}),
                 'words': {word['ja']: [word[code] for code in LANGUAGES] for word in words if word['tool'] == row['id']}
                          | wired.pop('words', {}), **wired}
         if row['in']:
@@ -626,8 +623,8 @@ def project_consoles(projects, demos=(), labels=None) -> list[dict]:
 
 def tool_consoles(samples=frozenset()) -> list[dict]:
     """🧰 One 🎮 console per tool (``portal_tools``): the emoji of its title on the screen (or its recorded sample), its one name, and a
-    link to its own screen (``./tools/#id``); a tool that leads to several places (🪐 the areas of the world) gives each place a console
-    of its own, named by its link, and a place already on the shelf is not repeated."""
+    link to its own screen (``./tools/#id``); explicit tool links are named by their labels, and a place already on the shelf is not repeated.
+    Internal destinations (🪐 the areas of the world) stay inside the tool."""
     out, seen = [], set()
     for tool in portal_tools():
         for at, (label, href) in enumerate(tool.get('links') or [('', f"./tools/#{tool['id']}")]):

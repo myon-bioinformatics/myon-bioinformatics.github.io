@@ -201,12 +201,13 @@ def test_invalid_coordinates_clear_stale_links(site, browser, lat, lon):
 @pytest.mark.parametrize('theme', ['modern', 'github-like'])
 @pytest.mark.parametrize('width', [320, 1280])
 def test_maps_compact_workspace_and_single_share_menu(site, browser, theme, width):
-    from test_front_page import select_mode
+    from test_front_page import choose, COLOURS
 
     page = browser.new_page(viewport={'width': width, 'height': 800})
     try:
         page.goto(site[1] + '/tools/#maps')
-        select_mode(page, theme)
+        choose(page, COLOURS, theme)
+        expect(page.locator('body')).to_have_attribute('data-ui-theme', theme)
         clip(page, False, '#tools-chrome [data-menu="settings"]')
         result = page.locator(MAP + '.ui-coord-result')
         expect(result.locator('[data-point-preview]')).to_contain_text('東京駅')
@@ -474,7 +475,9 @@ def test_world_shell_routes_and_shared_favorites(site, browser, width):
         assert page.locator('[data-world-space]:not([hidden]) .ui-world-goto option').all_text_contents()[:3] == ['🌍 村 › 🌱 草原', '🌍 村 › 🌲 森', '🌍 村 › ⛰️ 山']
         door = page.locator('[data-door-select]')
         expect(door.locator('option[value$="#camera"]')).to_have_count(0)
-        expect(door.locator('option[value$="#overworld-spot-real-gate"]')).to_have_count(1)
+        expect(door.locator('option[value$="#worlds"]')).to_have_count(1)
+        expect(door.locator('option[value$="#overworld-spot-real-gate"]')).to_have_count(0)
+        expect(page.locator('[data-world-space]:not([hidden]) .ui-world-goto option[value="#world:real"]')).to_have_count(1)
         page.evaluate("location.hash = '#overworld-spot-real-gate'")        # 📷 the camera is the village's real floor (#camera is gone)
         expect(page).to_have_url(path + '#overworld-spot-real-gate')
         expect(space).to_have_attribute('data-world-route', 'world')

@@ -1636,7 +1636,8 @@ def select_mode(page, mode):
 def test_video_preview_and_tracks_share_a_responsive_workspace(page, width, theme):
     page.set_viewport_size({"width": width, "height": 800})
     page.goto("/tools/#video")
-    select_mode(page, theme)
+    choose(page, COLOURS, theme)
+    expect(page.locator("body")).to_have_attribute("data-ui-theme", theme)
     menu = page.locator('.ui-chrome [data-menu="settings"]')
     if menu.evaluate("d => d.open"):
         menu.locator("> summary").click()
@@ -2847,7 +2848,7 @@ def test_each_hosted_page_loads_and_draws(page, path):
 def portfolio_trail(page, site, width, theme):
     """Bind the site's existing doors and controls to BTK once for each browser case."""
     import pysaiyanweboo as ui
-    from btklib.route_trail import TrailExecutionError, load_registry, norm, resolve, walk
+    from btklib.route_trail import TrailExecutionError, load_registry, resolve, walk
     from scripts.world_shell import SPACES
 
     home = "/index.html#tools"
@@ -2859,10 +2860,14 @@ def portfolio_trail(page, site, width, theme):
             continue
         ident = href.partition("#")[2]
         row = {"id": ident, "emoji": entry["emoji"], "route": href[1:]}
-        if ident in SPACES:
-            assert norm(entry["emoji"]) == norm(SPACES[ident][1].partition(" ")[0]), entry
-            row["ready"] = {"selector": f'[data-world-shell][data-world-route="{ident}"]'}
+        assert ident not in SPACES, entry  # internal world routes are not top-level doors
+        if ident == "worlds":
+            row["ready"] = {"selector": '[data-world-shell][data-world-route="world"]'}
         pages.append(row)
+    assert sum(row["id"] == "worlds" for row in pages) == 1
+    for ident, (_, label) in SPACES.items():
+        pages.append({"id": ident, "emoji": label.partition(" ")[0], "route": f"/tools/#{ident}",
+                      "ready": {"selector": f'[data-world-shell][data-world-route="{ident}"]'}})
     registry = load_registry(json.dumps({"schema": "route-trail/1", "pages": pages}))
     page.set_viewport_size({"width": width, "height": 848})
 
@@ -2878,6 +2883,20 @@ def portfolio_trail(page, site, width, theme):
                 tab.locator('.ui-chrome [data-menu="settings"] > summary').click()
             elif step["id"] == "home":
                 tab.locator('#tools-chrome a.ui-world-home').click(timeout=10000)
+            elif step["id"] in SPACES:
+                # Enter through the one parent card, then use the real world lift.
+                if tab.url == site[1] + home:
+                    tab.locator('#tools a.ui-console[href="./tools/#worlds"]').click(timeout=10000)
+                    expect(tab.locator('[data-world-shell][data-world-route="world"]')).to_be_visible()
+                elif not tab.locator('[data-world-shell]').is_visible():
+                    tab.locator('.ui-door-foot [data-door-select]').select_option(value="../tools/#worlds")
+                    expect(tab.locator('[data-world-shell][data-world-route="world"]')).to_be_visible()
+                route = step["id"]
+                lift = tab.locator('[data-world-space]:not([hidden]) .ui-world-goto')
+                option = lift.locator(f'option[value="{route}"], option[value="#{route}"], option[value^="#{route}:"]').first
+                if tab.locator('[data-world-shell]').get_attribute("data-world-route") != route:
+                    lift.select_option(option.get_attribute("value"), timeout=10000)
+                expect(tab.locator('[data-world-shell]')).to_have_attribute("data-world-route", route)
             elif tab.url == site[1] + home:
                 tab.locator(f'#tools a.ui-console[href=".{step["route"]}"]').click(timeout=10000)
             else:
