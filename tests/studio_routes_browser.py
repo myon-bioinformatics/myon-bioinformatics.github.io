@@ -2008,7 +2008,9 @@ def test_video_archify_uses_local_viewer_and_restores_timeline(staged_chromium, 
         expect(toggle).to_have_attribute("aria-expanded", "false")
         page.locator("#video-story").click()
         expect(doc.locator("html")).to_have_attribute("data-story-ready", "true")
-        expect(doc.locator(".timeline")).to_be_visible()
+        seek = doc.locator(".timeline")
+        expect(seek).to_be_visible()
+        assert seek.evaluate("el => el.clientWidth >= 100 && document.documentElement.scrollWidth <= innerWidth + 1")
         assert len(modules) == 1
         page.locator("#video-return").click()
         expect(page.locator("#video-document iframe")).to_have_count(0)

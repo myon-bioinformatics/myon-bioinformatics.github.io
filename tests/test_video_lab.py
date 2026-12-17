@@ -81,7 +81,6 @@ class VideoLabTests(unittest.TestCase):
         self.assertEqual(self.page.count('id="video-export"'), 1)
         self.assertEqual(self.page.count('id="video-open-plan"'), 1)
         self.assertIn('id="video-archify" hidden', self.page)
-        self.assertIn('name = "archify-viewer"', (ROOT / "pipelines/pages-browser-modules.toml").read_text())
 
     def test_player_reuses_pswb_timeline_and_exports_webm(self):
         self.assertIn('from "../vendor/pswb/js/media-timeline.js"', self.player)

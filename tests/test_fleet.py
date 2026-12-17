@@ -217,14 +217,16 @@ def test_pages_browser_modules_use_one_nagoyaction_pipeline():
     plan = tomllib.loads((ROOT / "pipelines/pages-browser-modules.toml").read_text(encoding="utf-8"))
     assert plan["root"] == ".."
     steps = plan["step"]
-    assert [s["name"] for s in steps] == ["install-builder", "shiki", "temml", "tone", "publish-composition", "3dmol", "plotly"]
+    names = ["install-builder", "shiki", "temml", "tone", "publish-composition", "3dmol", "plotly", "archify-viewer"]
+    assert [s["name"] for s in steps] == names
     commands = [[arg.format(**plan["vars"]) for arg in s["run"]] for s in steps]
     assert commands[0] == ["npm", "ci", "--prefix", ".test-deps/makimono/tools/build/browser-modules", "--ignore-scripts"]
     assert sum(cmd[0] == "npm" for cmd in commands) == 1
-    assert [cmd[3] for cmd in commands[1:4]] == ["shiki", "temml", "tone"]
     assert commands[4] == ["python3", "-S", "scripts/publish_composition.py", "_site"]
-    assert [cmd[3] for cmd in commands[5:]] == ["3dmol", "plotly"]
-    for index in (1, 2, 3, 5, 6):
+    for index, name in enumerate(names):
+        if name in {"install-builder", "publish-composition"}:
+            continue
+        assert commands[index][3] == name
         assert commands[index][2] == ".test-deps/makimono/tools/build/browser-modules/build.py"
         assert commands[index][4] == (".test-deps/makimono/modules" if index < 3 else "_site/tools/vendor")
         assert commands[index][5:] == ([] if index == 1 else ["--adopt-tool", ".test-deps/js-adopt/tools/js_adopt.py"])
@@ -338,7 +340,7 @@ def test_pages_studio_install_and_tests_share_one_locked_environment():
         assert run.call_args_list == [
             call([*environment, "playwright", "install", "--with-deps", "chromium", "firefox", "webkit"]),
             call([*environment, "pytest", "tests/studio_routes_browser.py", "-q", "-rs", "--durations=10",
-                  "-k", "takes_the_clipboard or tone_composer or world_styles or molecule or model_studio or rich_markdown_live_esm or line_chart_time"]),
+                  "-k", "takes_the_clipboard or tone_composer or world_styles or molecule or model_studio or rich_markdown_live_esm or line_chart_time or video_archify"]),
         ]
 
 
