@@ -18,7 +18,8 @@ MANUSCRIPT = "docs/tool-video.md"
 # 📝 What the panel and its module say is the manuscript's (its app: video fence), read with the site's rich Markdown.
 TITLE, WORDS, _ = runpy.run_path(str(ROOT / "tools/rich_markdown.py"))["app_words"]((ROOT / MANUSCRIPT).read_text(encoding="utf-8"), "video")
 SCRIPT_WORDS = ("speech", "sfx", "gif", "captions", "timeline", "no_timeline", "empty", "exporting", "playing", "no_webm", "saved_webm",
-                "ended", "cannot_play", "hold_of", "start_of", "stopped", "saved_plan", "restored", "unreadable_plan")   # 🎬 the module's
+                "ended", "cannot_play", "hold_of", "start_of", "stopped", "saved_plan", "restored", "unreadable_plan",
+                "story_error", "story_ready", "diagram_ready", "story_busy")   # 🎬 the module's
 PANEL = "tools/#video"
 PLAYER = "tools/video/studio.mjs"
 
@@ -37,7 +38,7 @@ CSS = """
 #video-clips li{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;padding:.35rem .5rem;border:1px solid var(--ui-border);border-radius:6px}
 #video-clips img{width:2.5rem;height:2.5rem;object-fit:cover;border-radius:4px;background:#222}
 #video-layer-view{white-space:pre-wrap;overflow-wrap:anywhere;max-width:100%;max-height:24rem;overflow:auto;padding:12px;border:1px solid var(--ui-border);border-radius:8px}
-#video-timeline:empty{display:none}
+#video-timeline:empty,#video-archify:not([hidden]) ~ :is(#video-timeline,[data-video-workspace],#video-layer-view){display:none}
 #video-stage:has(>img[hidden]):has(>canvas[hidden]){width:100%;aspect-ratio:auto;min-height:5rem;display:grid;align-items:center}
 #video-stage:has(>img[hidden]):has(>canvas[hidden]) #video-caption{position:relative;background:none}
 """
@@ -53,6 +54,15 @@ EDITOR_HTML = """
     <label class="ui-button" title="{open_plan_io}">{open_plan}<input type="file" id="video-open-plan" accept="application/json,.json" hidden data-chrome-io="{open_plan_io}"></label>
   </div>
   <p class="ui-status" id="video-status" role="status">{ready}</p>
+  <section id="video-archify" hidden>
+    <div class="ui-studio-row">
+      <button class="ui-button" type="button" id="video-diagram">{drawing}</button>
+      <button class="ui-button" type="button" id="video-story">{story}</button>
+      <button class="ui-button" type="button" id="video-return">{back}</button>
+    </div>
+    <p class="ui-muted">{story_help}</p>
+    <div id="video-document"></div>
+  </section>
   <div id="video-timeline" hidden></div>
   <div class="ui-grid" data-video-workspace>
     <section data-video-preview aria-label="{preview}">
@@ -125,7 +135,7 @@ const caption = $("video-caption");
 const layerView = $("video-layer-view");
 const ctx = canvas.getContext("2d", {alpha: false});
 
-const state = {visuals: [], sfx: [], playing: null, recorder: null};
+const state = {visuals: [], sfx: [], playing: null, source: null, story: null, job: null};
 
 const estimateSpeechMs = text => Math.min(20000, Math.max(700, Math.round([...text].length * 90)));
 
@@ -488,9 +498,80 @@ $("video-sfx-files").addEventListener("change", event => {
 $("video-speech").addEventListener("input", refreshPreview);
 $("video-hold-ms").addEventListener("input", refreshPreview);
 $("video-layer").addEventListener("change", showLayer);
+const panel = $("video-archify"), host = $("video-document");
+const archify = () => import("../vendor/archify-viewer.mjs");
+const controls = () => {
+  for (const id of ["video-play", "video-save-plan"]) $(id).hidden = !!state.source;
+  $("video-play").disabled = !!state.job;
+  $("video-export").disabled = !!state.job || (!!state.source && !state.story);
+  $("video-diagram").disabled = !!state.job || !state.story;
+  $("video-story").disabled = !!state.job || !!state.story;
+  $("video-return").disabled = !!state.job;
+};
+const returnToTimeline = () => {
+  host.replaceChildren();
+  panel.hidden = true;
+  state.source = state.story = null;
+  controls();
+  refreshPreview();
+};
+const showDiagram = async (source, story) => {
+  if (state.job || state.playing?.record) return say(words.story_busy);
+  stopPlayback();
+  const job = state.job = new AbortController();
+  controls();
+  try {
+    const {renderViewer, renderStory} = await archify();
+    job.signal.throwIfAborted();
+    const {diagram} = source;
+    if (story) {
+      const title = diagram.meta.title;
+      const plan = source.story ?? {version:1, title, eyebrow:"Archify", phases:[],
+        shots:speechPlan().map(clip => ({preset:"resolve", phase:-1, headline:title,
+          caption:clip.text, duration:clip.duration_us / 1e6, nodes:[], edges:[], annotations:[]}))};
+      if (!source.story && !plan.shots.length) return say(words.empty);
+      state.story = await renderStory(host, diagram, plan);
+      if (job.signal.aborted) returnToTimeline();
+      job.signal.throwIfAborted();
+    } else {
+      renderViewer(host, diagram);
+      state.story = null;
+    }
+    state.source = source;
+    panel.hidden = false;
+    say(story ? words.story_ready : words.diagram_ready);
+  } catch (error) {
+    say(job.signal.aborted ? words.stopped : words.story_error + " " + error.message);
+  } finally { state.job = null; controls(); }
+};
+$("video-diagram").onclick = () => showDiagram(state.source, false);
+$("video-story").onclick = () => showDiagram(state.source, true);
+$("video-return").onclick = () => { returnToTimeline(); say(words.stopped); };
 $("video-play").onclick = () => playPlan();
-$("video-stop").onclick = () => { stopPlayback(); refreshPreview(); say(words.stopped); };
-$("video-export").onclick = () => playPlan({record: true});
+$("video-stop").onclick = () => {
+  if (state.job) state.job.abort();
+  else if (state.source) returnToTimeline();
+  else { stopPlayback(); refreshPreview(); }
+  say(words.stopped);
+};
+$("video-export").onclick = async () => {
+  if (state.job) return;
+  if (!state.source) return playPlan({record:true});
+  if (!state.story) return;
+  const job = state.job = new AbortController();
+  controls();
+  say(words.exporting);
+  try {
+    const {exportWebM} = await archify();
+    const blob = await exportWebM(state.story, {signal:job.signal,
+      onProgress:fraction=>say(words.exporting + " " + Math.round(100*fraction) + "%")});
+    job.signal.throwIfAborted();
+    keep("archify-story.webm", blob);
+    say(words.saved_webm);
+  } catch (error) {
+    say(job.signal.aborted ? words.stopped : words.no_webm + " " + error.message);
+  } finally { state.job = null; controls(); }
+};
 $("video-save-plan").onclick = () => {
   const plan = buildPlan();
   keep("video-plan.json", new Blob([JSON.stringify(plan, null, 2)], {type: "application/json"}));
@@ -502,7 +583,11 @@ $("video-open-plan").addEventListener("change", async event => {
   if (!file) return;
   try {
     const plan = JSON.parse(await file.text());
+    if (state.job || state.playing?.record) return say(words.story_busy);
+    if (plan?.diagram_type || plan?.diagram?.diagram_type)
+      return showDiagram(plan.diagram_type ? {diagram:plan} : plan, false);
     if (plan?.schema !== "portfolio-video-plan/1") throw new Error("schema");
+    if (state.source) returnToTimeline();
     $("video-speech").value = (plan.speech || []).map(c => `${c.text}|${Math.round(c.duration_us / 1000)}`).join("\n");
     refreshPreview();
     say(words.restored);

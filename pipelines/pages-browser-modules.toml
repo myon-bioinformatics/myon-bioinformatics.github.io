@@ -36,3 +36,7 @@ run = ["python3", "-S", "{builder}/build.py", "3dmol", "{assets}", "--adopt-tool
 [[step]]
 name = "plotly"
 run = ["python3", "-S", "{builder}/build.py", "plotly", "{assets}", "--adopt-tool", "{adopt}"]
+
+[[step]]
+name = "archify-viewer"
+run = ["python3", "-S", "{builder}/build.py", "archify-viewer", "{assets}", "--adopt-tool", "{adopt}"]
