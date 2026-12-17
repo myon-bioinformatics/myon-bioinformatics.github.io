@@ -705,7 +705,11 @@ def test_simplex_cells_opens_the_existing_editor_table_first(page, site, width):
     save = page.locator('.ui-chrome [data-menu="save"]')
     save.locator('summary').click()
     expect(save.get_by_role('button', name='🧮 CSV', exact=True)).to_be_visible()
-    expect(save.get_by_role('button', name='📊 Excel', exact=True)).to_be_visible()
+    # The provider row must be the only Excel action and keep the formula-aware export.
+    excel = save.get_by_role('button', name='📊 Excel', exact=True)
+    expect(excel).to_have_count(1)
+    expect(excel).to_be_visible()
+    expect(save.locator('[data-chrome-io-row]').get_by_role('button', name='📊 Excel', exact=True)).to_be_visible()
     matrix_save = save.get_by_role('button', name='行列 JSON（元の順序・数式付き）', exact=True)
     with page.expect_download() as saved:
         matrix_save.click()

@@ -1823,6 +1823,11 @@ def save_rows(ui, documents: dict[str, str]) -> tuple[dict[str, str], dict[str, 
     """💾 ``documents`` (view → its document) with each tool's ``saves`` declared as rows of 💾 (what the screen's header reads; a view's
     own declaration is kept), and view → the keys this screen answers. A tool that is not on the screen (⏸) declares nothing."""
     saves = {tool['id']: list(tool['saves']) for tool in _front_module().portal_tools() if tool.get('saves') and tool['id'] in documents}
+    # DRAgoWing's native workbook action preserves formulae and source order;
+    # the generic spreadsheet action would export the displayed CSV a second time.
+    native_xlsx = '<button type="button" class="ui-button" id="xlsx-save" data-chrome-io="📊 Excel"'
+    if 'simplex-cells' in saves and native_xlsx in documents['simplex-cells']:
+        saves['simplex-cells'] = [key for key in saves['simplex-cells'] if key != 'xlsx']
     for view, keys in saves.items():
         own = ui.chrome_rows_of(documents[view])
         existing = own.get('save', [])

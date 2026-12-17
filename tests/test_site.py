@@ -4279,6 +4279,11 @@ def test_a_tools_own_formats_are_rows_of_the_headers_save_and_ironmate_writes_of
     own = ui.chrome_rows_script({'save': own_rows, 'settings': [{'label': '🎚 x', 'key': 'x'}]})
     kept = ui.chrome_rows_of(PAGES.save_rows(ui, {'simplex-cells': page('<p>b</p>' + own)})[0]['simplex-cells'])   # a view's own declaration stays, not doubled
     assert kept['save'] == [*own_rows, {'label': '🧮 CSV', 'key': 'csv'}] and kept['settings'][0]['key'] == 'x'
+    provider = '<button type="button" class="ui-button" id="xlsx-save" data-chrome-io="📊 Excel" disabled>Excel を保存</button>'
+    native, answered = PAGES.save_rows(ui, {'simplex-cells': page(provider)})
+    assert answered == {'simplex-cells': ['csv']}
+    assert ui.chrome_rows_of(native['simplex-cells'])['save'] == [{'label': '🧮 CSV', 'key': 'csv'}]
+    assert provider in native['simplex-cells']
     shell = PAGES.render_shell(ui, {'tools/simplex-cells/index.html': (page('<p id="downloads"></p>').encode(), 'myon-bioinformatics/DRAgoWing'),
                                     'tools/#gif': (page('<p>🎞</p>').encode(), None)}).decode()
     config = json.loads(re.search(r'<script type="application/json" id="save-config">(.*?)</script>', shell)[1])
