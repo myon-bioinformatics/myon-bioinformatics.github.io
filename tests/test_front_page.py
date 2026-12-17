@@ -1692,6 +1692,10 @@ def test_video_preview_and_tracks_share_a_responsive_workspace(page, width, them
     page.locator("#video-speech").fill("hello|1200\nworld|1200")
     expect(timeline).to_have_attribute("data-duration-us", "2400000")
     expect(page.locator("#video-caption")).to_have_text("hello")
+    if (theme, width) == ("modern", 1280):
+        page.evaluate("""if ("speechSynthesis" in window) Object.defineProperty(speechSynthesis, "speak", {
+            configurable: true, value() { throw new Error("speech unavailable"); }
+        })""")  # optional browser TTS failure must not freeze captions or the observed media clock
     page.locator("#video-play").click()
     page.wait_for_function("Number(document.querySelector('#video-timeline [data-ui-media-timeline]').dataset.positionUs) > 0")
     expect(timeline.locator('[data-track="speech"] [data-clip="speech-1"]')).to_have_attribute("aria-current", "time", timeout=5000)
