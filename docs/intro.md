@@ -221,7 +221,7 @@ project_labels[20]{name,label}:
 
 ## 🧰 Tools
 
-The 🧰 Tools cards, in shelf order: `title` (an emoji, then its one name), `text` and `text_en` (70 characters at most). A row with `in` is a tool held by that card (its own #panel, switched by the shared tabs). `words` are each name in 🌐's other languages. Every tool is a page in `pages`: its Markdown＋TOON manuscript (`source`: the card's `# ` title, then prose and figures; `gather:` fills in what the notes hold) and the repositories in `from`. A tool that is a working app also has a row in `scripts/front_page.py` (`WIRING`: `make` or `build`, saves, links), and its manuscript says where the app sits with one `app: <id>` fence, its words around it; any other page is the manuscript alone, so making or remaking it touches no Python. 🪐 adds its places' emoji and names from the world. 📗 書き方の手引き (`docs/handbook.md`) shows how to write each part.
+The 🧰 Tools cards, in shelf order: `title` (an emoji, then its one name), `text` and `text_en` (70 characters at most). A row with `in` is a tool held by that card (its own #panel, switched by the shared tabs). `words` are each name in 🌐's other languages (a row with no `tool` is the site's own: 開く, the header's skip link, a repository's 🎥 Pages and the weekly changes; 💾 📂's MusicXML words are the music studio's, in `docs/tool-listen.md`). `site` is what the one 🧰 screen says of itself (`about`, its home-screen `label`), a card picture's line when its page could not be recorded, and README's table (`readme` heading, `this_site`). Every tool is a page in `pages`: its Markdown＋TOON manuscript (`source`: the card's `# ` title, then prose and figures; `gather:` fills in what the notes hold) and the repositories in `from`. A tool that is a working app also has a row in `scripts/front_page.py` (`WIRING`: `make` or `build`, saves, links), and its manuscript says where the app sits with one `app: <id>` fence, its words around it; any other page is the manuscript alone, so making or remaking it touches no Python. 🪐 adds its places' emoji and names from the world. 📗 書き方の手引き (`docs/handbook.md`) shows how to write each part.
 
 ```toon
 tools[13]{id,in,title,text,text_en}:
@@ -238,7 +238,7 @@ tools[13]{id,in,title,text,text_en}:
   simulation,"",🪄 4次元ポケットシミュレーション,槽と弁の同じ回路で、薬・原子核・熱・地球の炭素・体・電気を計算して並べる。ノートに回路を足すと図が増える。,"One tank-and-valve circuit computes drugs, nuclei, heat, ocean carbon, body and circuits; notes add charts."
   listen,"",🎵 音楽スタジオ,歌詞・コード進行・曲順を組んで作曲。4 種の試験音を無加工・LPF・HPF・BPF で聴き比べる。,"Compose with lyrics, chord progressions, and song order; compare 4 test tones raw or with LPF, HPF, and BPF."
   molecule,"",⚛️ 分子ビューア,PDB・mmCIF・SDF・XYZ か PDB ID の原子を 3Dmol で回し、📏 SSIS が距離を数え図に。ファイルは端末の中だけ。,Rotate PDB/mmCIF/SDF/XYZ structures in 3Dmol and measure atomic contacts with SSIS locally in your browser.
-words[15]{tool,ja,en,fr,es,pt,ar,zh,ru,id,de,sw}:
+words[19]{tool,ja,en,fr,es,pt,ar,zh,ru,id,de,sw}:
   documents,文書生成工房,Document tools,Outils de documents,Herramientas de documentos,Ferramentas de documentos,أدوات المستندات,文档工具,Инструменты для документов,Alat dokumen,Dokumentwerkzeuge,Zana za hati
   better-than-word,Better than Word,Better than Word,Better than Word,Better than Word,Better than Word,Better than Word,Better than Word,Better than Word,Better than Word,Better than Word,Better than Word
   handbook,書き方の手引き,Writing guide,Guide de rédaction,Guía de redacción,Guia de escrita,دليل الكتابة,写作指南,Руководство по написанию,Panduan menulis,Schreibleitfaden,Mwongozo wa kuandika
@@ -254,6 +254,10 @@ words[15]{tool,ja,en,fr,es,pt,ar,zh,ru,id,de,sw}:
   simulation,4次元ポケットシミュレーション,4D Pocket Simulation,Simulation de poche 4D,Simulación de bolsillo 4D,Simulação de bolso 4D,محاكاة الجيب رباعية الأبعاد,四次元口袋模拟,Карманная симуляция 4D,Simulasi Saku 4D,4D-Taschensimulation,Uigaji wa Mfukoni wa 4D
   listen,音楽スタジオ,Music studio,Studio de musique,Estudio de música,Estúdio de música,استوديو الموسيقى,音乐工作室,Музыкальная студия,Studio musik,Musikstudio,Studio ya muziki
   molecule,分子ビューア,Molecule viewer,Visionneuse de molécules,Visor de moléculas,Visualizador de moléculas,عارض الجزيئات,分子查看器,Просмотр молекул,Penampil molekul,Molekülbetrachter,Kitazamaji cha molekuli
+  "",開く,Open,Ouvrir,Abrir,Abrir,افتح,打开,Открыть,Buka,Öffnen,Fungua
+  "",本文へ移動,Skip to content,Aller au contenu,Saltar al contenido,Ir para o conteúdo,انتقل إلى المحتوى,跳到主要内容,Перейти к содержимому,Langsung ke konten,Zum Inhalt springen,Nenda kwenye maudhui
+  "",🎥 {0} の Pages,🎥 {0} Pages,🎥 Pages de {0},🎥 Pages de {0},🎥 Pages de {0},🎥 Pages {0},🎥 {0} 的 Pages,🎥 Pages {0},🎥 Pages {0},🎥 Pages von {0},🎥 Pages za {0}
+  "",週次差分,Weekly changes,Changements hebdomadaires,Cambios semanales,Mudanças semanais,التغييرات الأسبوعية,每周变更,Еженедельные изменения,Perubahan mingguan,Wöchentliche Änderungen,Mabadiliko ya kila wiki
 pages[12]{tool,source,from}:
   better-than-word,docs/tool-better-than-word.md,markdown ascii_artist DRAgoWing Ironmate PySaiyanWeBoo myon-bioinformatics
   handbook,docs/handbook.md,markdown ascii_artist DRAgoWing PySaiyanWeBoo
@@ -267,6 +271,12 @@ pages[12]{tool,source,from}:
   simulation,docs/simulation.md,FluidFullSpeedSimulation PySaiyanWeBoo
   listen,docs/tool-listen.md,SciSeqInfSuites DRAgoWing PySaiyanWeBoo
   molecule,docs/tool-molecule.md,MAKIMONO SciSeqInfSuites DRAgoWing PySaiyanWeBoo
+site:
+  about: myon-bioinformatics の道具を 1 つの画面で。🚪 で道具を選び、🏠 で一覧へ。
+  label: 🧰 道具
+  not_recorded: このページはまだ撮れていません。次の公開で撮り直します。
+  this_site: このサイト
+  readme[5]: 🏷️ 道具,📝 説明,🛠️ 組み立てる場所,🧩 部品の提供元,🔗 開く
 ```
 
 ## ❓ 使い方

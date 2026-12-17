@@ -97,8 +97,8 @@ def _shelf(written: dict) -> list[dict]:
     """🧰 The cards as the manuscript places them (``tools``, ``words``), each joined by ``id`` with how it is made (``wiring``)."""
     rows, words, wired_by = written['tools'], written['words'], wiring(written)
     ids = [row['id'] for row in rows]
-    if len(set(ids)) != len(ids) or set(ids) != set(wired_by) or {row['tool'] for row in words} - set(ids):
-        raise ValueError(f'{MANUSCRIPT}: 🧰 tools name each WIRING or pages id once, and words name those tools')
+    if len(set(ids)) != len(ids) or set(ids) != set(wired_by) or {row['tool'] for row in words} - set(ids) - {''}:
+        raise ValueError(f'{MANUSCRIPT}: 🧰 tools name each WIRING or pages id once, and words name those tools (or none: the site\'s own)')
     cards, held = [], {}
     for row in rows:
         wired = dict(wired_by[row['id']])

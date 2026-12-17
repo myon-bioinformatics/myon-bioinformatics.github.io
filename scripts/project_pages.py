@@ -198,17 +198,24 @@ def tools_places(prefix: str = '../') -> list[dict]:
     return list(places.values())
 
 
-def tools_words() -> dict[str, list[str]]:
-    """🌐 The 🧰 Tools cards' names in the ten other languages of 🌐 (each card's ``words``: its title and its links' words; 開く, the
-    word every card's first link says), as PySaiyanWeBoo's chrome takes them: wherever a page shows one
-    (the board, ☰, 🚪, a card), it reads in the visitor's language."""
-    opens = {'開く': ['Open', 'Ouvrir', 'Abrir', 'Abrir', 'افتح', '打开', 'Открыть', 'Buka', 'Öffnen', 'Fungua']}
+@functools.lru_cache(maxsize=None)
+def _site() -> dict:
+    """🧰 What docs/intro.md's 🧰 Tools says of the site itself: ``site`` (the one screen's ``about`` and ``label``, ``not_recorded``,
+    README's ``readme`` heading and ``this_site``) and, as ``words``, its ``words`` rows that name no tool (🌐's names for the
+    site's own controls, ``{ja: [the ten other languages]}``)."""
+    front = _front_module()
+    written = front.manuscript()
+    return {**written['site'], 'words': {row['ja']: [row[code] for code in front.LANGUAGES] for row in written['words'] if not row['tool']}}
 
-    # Portfolio-authored controls use English as the fallback for locales not yet translated.
-    local = {'MusicXML を読み込む': 'Import MusicXML', 'MusicXML を書き出す': 'Export MusicXML',
-             '🎥 {0} の Pages': '🎥 {0} Pages', '週次差分': 'Weekly changes'}
-    return {**opens, **{ja: [en] * 10 for ja, en in local.items()},
-            **{ja: row for card in _front_module().PORTAL for ja, row in card.get('words', {}).items()}}
+
+def tools_words() -> dict[str, list[str]]:
+    """🌐 The 🧰 Tools cards' names in the ten other languages of 🌐 (each card's ``words``: its title and its links' words), the site's
+    own words (``_site``: 開く, the word every card's first link says, and the rest), and 💾 📂's MusicXML words from the music
+    studio's manuscript (English for every other language until it says them), as PySaiyanWeBoo's chrome takes them: wherever a
+    page shows one (the board, ☰, 🚪, a card), it reads in the visitor's language."""
+    _, said, _ = _rich().app_words((ROOT / 'docs/tool-listen.md').read_text(encoding='utf-8'), 'listen')
+    music = {said[name]: [said[name + '_en']] * 10 for name in ('song_import', 'song_export')}
+    return {**_site()['words'], **music, **{ja: row for card in _front_module().PORTAL for ja, row in card.get('words', {}).items()}}
 
 
 def front_doors(document: str | None = None, *, samples: frozenset = frozenset()) -> tuple[dict, ...]:
@@ -277,10 +284,7 @@ def spell_keys() -> tuple[str, ...]:
             'portfolio-world:favorites/1', *(f'ui-world:{area["id"]}-map' for area in areas), *(f'ui-world-rpg:{area["id"]}-map' for area in areas if area.get('rpg')))
 
 
-# Keyboard entry to the current document or tool, across both layouts of the shared chrome.
-_SKIP_TEXT = {'ja': '本文へ移動', 'en': 'Skip to content', 'fr': 'Aller au contenu', 'es': 'Saltar al contenido',
-              'pt': 'Ir para o conteúdo', 'ar': 'انتقل إلى المحتوى', 'zh': '跳到主要内容', 'ru': 'Перейти к содержимому',
-              'id': 'Langsung ke konten', 'de': 'Zum Inhalt springen', 'sw': 'Nenda kwenye maudhui'}
+# Keyboard entry to the current document or tool, across both layouts of the shared chrome (its words: ``_site``'s 本文へ移動).
 _SKIP_CSS = """
 .ui-skip-content:not(:focus){position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);padding:0;border:0}
 .ui-skip-content:focus{position:fixed;inset-block-start:.5rem;inset-inline-start:.5rem;z-index:1000;padding:.6rem 1rem}
@@ -307,8 +311,9 @@ def add_skip_link(page: str) -> str:
     if 'class="ui-skip-content"' in page or not head:
         return page
     lang = ui.page_language(page)
-    skip = (f'<button type="button" hidden class="ui-skip-content" data-texts="{html.escape(json.dumps(_SKIP_TEXT, ensure_ascii=False))}">'
-            f'{_SKIP_TEXT.get(lang, _SKIP_TEXT["en"])}</button>')
+    texts = dict(zip(('ja', *_front_module().LANGUAGES), ('本文へ移動', *_site()['words']['本文へ移動'])))
+    skip = (f'<button type="button" hidden class="ui-skip-content" data-texts="{html.escape(json.dumps(texts, ensure_ascii=False))}">'
+            f'{texts.get(lang, texts["en"])}</button>')
     return ui.stamp_page_size(ui.add_part(page[:head.end()] + skip + page[head.end():], {'css': _SKIP_CSS, 'js': _SKIP_JS}))   # 📦 after the last part
 
 
@@ -966,7 +971,7 @@ def sample_stand_in(title: str) -> str:
     so the cards stay alike (``record_samples(stand_ins=…)``)."""
     import pysaiyanweboo as ui
     return ui.page_document({'schema': 'pswb-page/1', 'title': title, 'theme': 'modern', 'blocks': [
-        {'type': 'heading', 'text': '🎥 ⏳', 'level': 2}, {'type': 'text', 'text': 'このページはまだ撮れていません。次の公開で撮り直します。', 'muted': True}]})
+        {'type': 'heading', 'text': '🎥 ⏳', 'level': 2}, {'type': 'text', 'text': _site()['not_recorded'], 'muted': True}]})
 
 
 def record_samples(output: Path, pages: dict[str, str | list[str]], *, viewport=(392, 704), size=(240, 432), max_bytes=300_000,
@@ -1841,7 +1846,7 @@ def render_shell(ui, panels: dict[str, tuple[bytes | None, str | None]], samples
             page = page.replace('Image Studio の「開く」で読み込み', '画像・スライド工房の「インポート → JSON」で読み込み')
         views.append({'source': source, 'document': page, 'title': place.get('label', ''), 'about': place.get('text', ''),
                       'repository': repository})
-    description = 'myon-bioinformatics の道具を 1 つの画面で。🚪 で道具を選び、🏠 で一覧へ。'   # 📟 the board's first items while 🏠 is open
+    description = _site()['about']                                         # 📟 the board's first items while 🏠 is open
     names = {ui.view_name(view['source'], SHELL_PAGE) for view in views}
     screen = ui.component_parts('views', views, at=SHELL_PAGE, site=_site_url(), reserved=('door', 'door-select', 'tools-chrome'),
                                 groups=[group for group in groups if set(group) <= names],
@@ -1867,7 +1872,7 @@ def render_shell(ui, panels: dict[str, tuple[bytes | None, str | None]], samples
     page = add_site_chrome(page, SHELL_PAGE, chat_tool(), views=hosted, samples=samples, doors=doors, oss=oss_doors('{documents}', '{assets}')).replace(mark, screen['html'], 1)   # 💬 the one emoji of its own: 🚪 lists every place
     page = chat_script(ui, page)                                           # after the chrome's module: the chat is bound to its box
     icons = {'icon': '../assets/brand/favicon-32x32.png', 'touch_icon': '../assets/brand/myon-profile-icon.png'}   # 📱 the home-screen shortcut
-    return ui.stamp_page_size(ui.home_label(page, '🧰 道具', **icons)).encode('utf-8')
+    return ui.stamp_page_size(ui.home_label(page, _site()['label'], **icons)).encode('utf-8')
 
 
 @functools.lru_cache(maxsize=None)
@@ -1980,13 +1985,14 @@ README_TOOLS = ('<!-- 🧰 tools: --refresh-lock writes this table from the card
 def tools_readme() -> str:
     """One row per tool: purpose, assembly location, declared providers and links from the same PORTAL card."""
     front = _front_module()
-    rows = ['| 🏷️ 道具 | 📝 説明 | 🛠️ 組み立てる場所 | 🧩 部品の提供元 | 🔗 開く |', '| --- | --- | --- | --- | --- |']
+    heading, here = _site()['readme'], _site()['this_site']
+    rows = ['| ' + ' | '.join(heading) + ' |', '|' + ' --- |' * len(heading)]
     for card in front.PORTAL:
         makers = []                                                         # 🗂 a card that holds tools: where each of them is put together
         for tool in [tool for tool in front.portal_tools() if tool is card or tool in card.get('with', ())] or [card]:
-            maker = (tool['build']['repository'].split('/')[1] if 'build' in tool else 'このサイト' if card['links'][0][1].startswith('./')
+            maker = (tool['build']['repository'].split('/')[1] if 'build' in tool else here if card['links'][0][1].startswith('./')
                      else ' · '.join(card.get('from', ())) or '—')             # 🧭 a page elsewhere: its own repository
-            makers.append('このサイト' if tool.get('build', {}).get('run') == ('portfolio:slide-studio',) else maker)
+            makers.append(here if tool.get('build', {}).get('run') == ('portfolio:slide-studio',) else maker)
         maker = ' · '.join(dict.fromkeys(makers))
         providers = ' · '.join(card.get('from', ())) or '—'
         links = ' · '.join(f'[{label.removesuffix(" →")}]({urljoin(front._site_url, href)})' for label, href in card['links'])
