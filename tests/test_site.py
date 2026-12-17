@@ -1111,7 +1111,7 @@ def test_a_tools_card_shows_its_moving_sample_and_the_picture_opens_the_tool(tmp
     assert len(ids) == len(set(ids)) and all(re.fullmatch(r"[a-z][a-z0-9-]*", key) for key in ids)
     assert not any("src" in console for console in front.tool_consoles()) and "media/pages/tools/" not in (SITE / "index.html").read_text(encoding="utf-8")
     hrefs = [console["href"] for console in front.tool_consoles()]
-    assert len(hrefs) == len(set(hrefs)) and set(hrefs) == {href for card in front.PORTAL for _, href in card["links"]}
+    assert len(hrefs) == len(set(hrefs)) and hrefs == [card["links"][0][1] for card in front.PORTAL]
     cards = front.tool_consoles(frozenset({"tools/gif", "tools/molecule", "tools/maps", "gif", "tools/no-such-tool"}))
     assert sum("src" in console for console in cards) == 3
     assert {"title": "地図URL・座標ピン留め", "href": "./tools/#maps", "emoji": "📍", "src": "./media/pages/tools/maps.gif"} in cards   # 📍 real coordinates
@@ -1157,14 +1157,17 @@ def test_a_tools_card_shows_its_moving_sample_and_the_picture_opens_the_tool(tmp
     assert "documents" not in {tool["id"] for tool in tools} and not any("with" in tool for card in holders for tool in card["with"])
     assert set(holders[0]["words"]) >= {"文書生成工房", "Better than Word", "書き方の手引き"} and "テスト結果" in next(card for card in front.PORTAL if card["id"] == "chat")["words"]
     assert holders[0]["from"] == ("markdown", "ascii_artist", "DRAgoWing", "Ironmate", "PySaiyanWeBoo", "myon-bioinformatics")
-    rows = {place["id"]: place for place in PAGES.tools_places()}               # 🚪 a held tool is a place under its own name and text
-    assert rows["better-than-word"]["label"] == "📝 Better than Word" and not {"html-import", "format-lab", "documents", "test-report"} & rows.keys()
+    rows = {place["id"]: place for place in PAGES.tools_places()}               # 🚪 the first held route has the parent name
+    assert rows["better-than-word"]["label"] == "📝 文書生成工房" and not {"handbook", "html-import", "format-lab", "documents", "test-report"} & rows.keys()
+    assert [place["href"] for place in rows.values()] == [href.replace("./", "../", 1) for href in hrefs]
+    assert not any(door["href"] == "./tools/#handbook" for door in PAGES.front_doors())
     assert "テスト結果" in rows["chat"]["text"]
-    assert hrefs[:2] == ["./tools/#better-than-word", "./tools/#handbook"] and "./tools/#html-import" not in hrefs and "./tools/#format-lab" not in hrefs
+    assert hrefs[0] == "./tools/#better-than-word" and not {"./tools/#handbook", "./tools/#html-import", "./tools/#format-lab"} & set(hrefs)
+    assert front.tool_consoles(frozenset({"tools/documents"}))[0] == {"title": "文書生成工房", "emoji": "📝", "href": hrefs[0], "src": "./media/pages/tools/documents.gif"}
     titles = [card["title"] for card in front.PORTAL]                          # 🏷️ one name each: an emoji, then its words
     assert len(set(titles)) == len(titles) and all(re.fullmatch(r"\S+ \S.*", title) and not title[0].isalnum() for title in titles)
     everything = front.tool_consoles(frozenset(f"tools/{key}" for key in ids))
-    assert sum("src" in console for console in everything) == len(set(ids) & {tool["id"] for tool in tools})
+    assert sum("src" in console for console in everything) == len(ids)
     assert {"title": "GIF工房", "href": "./tools/#gif", "emoji": "🎞", "src": "./media/pages/tools/gif.gif"} in cards
     assert {"title": "分子ビューア", "href": "./tools/#molecule", "emoji": "⚛️", "src": "./media/pages/tools/molecule.gif"} in cards
     samples = PAGES.tools_samples()                                              # what --record-samples opens: every page of the card, on the site
@@ -1172,6 +1175,13 @@ def test_a_tools_card_shows_its_moving_sample_and_the_picture_opens_the_tool(tmp
     assert all(url.startswith("https://myon-bioinformatics.github.io/") for urls, _ in samples.values() for url in urls)
     assert [url.rpartition("#")[2] for url in samples["tools/worlds"][0]] == ["worlds", *list(places)[1:]]   # 🪐 a frame per place
     assert [len(urls) for urls, _ in samples.values()] == [len(card["links"]) + len(card.get("sample_routes", ())) for card in front.PORTAL]
+    assert [url.rpartition("#")[2] for url in samples["tools/documents"][0]] == ["better-than-word", "handbook"]
+    shell = (SITE / PAGES.SHELL_PAGE).read_text(encoding="utf-8")
+    home = shell.split('class="ui-view-index">', 1)[1].split('</ul>', 1)[0]
+    assert re.findall(r'<a href="#([^"]+)">', home) == list(rows)
+    assert '<a href="#better-than-word">📝 文書生成工房</a>' in home
+    assert 'id="handbook" data-ui-view data-title="📗 書き方の手引き"' in shell
+    assert 'data-ui-nav="handbook"' in shell
     (tmp_path / "media/pages/tools").mkdir(parents=True)
     (tmp_path / "media/pages/tools/gif.gif").write_bytes(b"GIF89a")
     (tmp_path / "media/pages/aoi.gif").write_bytes(b"GIF89a")
@@ -1306,7 +1316,8 @@ def test_tool_cards_are_named_for_what_they_do_not_for_a_repository():
         ))
         for name in providers:
             assert name.lower() in names, name
-        assert all(f'<a class="ui-console" href="{href}">' in page for _, href in card['links']), card['title']   # 🎮 each place a console
+        assert f'<a class="ui-console" href="{card["links"][0][1]}">' in page, card['title']   # 🎮 one console per subproject
+        assert not any(f'<a class="ui-console" href="{href}">' in page for _, href in card['links'][1:]), card['title']
         links = card['links'] if isinstance(card['links'], list) else []
         assert not any(f'/tools/{name}/' in href.lower() for _, href in links for name in names), card['title']
 
@@ -1539,6 +1550,17 @@ def test_door_to_door_in_chromium_with_a_gif():
                     page.click('.ui-chrome [data-menu="spots"] > summary')
                     assert page.evaluate(rows)[0] == ['📍🪐 仮想・拡張エリア', '#worlds'] and page.locator('.ui-chrome .ui-world-spots a').first.bounding_box()['height'] > 0
                     if width == 392:                                              # 🧱 every view under the same header and foot: a tool's own styles stay its own
+                        page.goto(base + 'tools/#home')
+                        page.wait_for_function(shown + " === '🏠 Tools'")
+                        entries = page.locator('#home .ui-view-index a')
+                        assert entries.count() == len(PAGES.tools_places())
+                        assert entries.first.inner_text() == '📝 文書生成工房'
+                        assert entries.filter(has_text='書き方の手引き').count() == 0
+                        entries.first.click()
+                        page.wait_for_function("uiViews.current === 'better-than-word'")
+                        page.locator('[data-ui-nav="handbook"]').click()
+                        page.wait_for_function("uiViews.current === 'handbook'")
+                        assert page.input_value('#door-select').endswith('#better-than-word')
                         page.goto(base + 'tools/#home')
                         page.wait_for_function(shown + " === '🏠 Tools'")
                         names = page.evaluate("[...document.querySelectorAll('section[data-ui-view]')].map(view => view.id).filter(name => name !== 'home')")

@@ -178,24 +178,15 @@ def _front_module():
 
 
 def tools_places(prefix: str = '../') -> list[dict]:
-    """🧰 Every link of the 🧰 Tools cards (front_page.py ``PORTAL``, so a new card is a new row) as ``{'id', 'label', 'href', 'text'}``,
-    for a page ``prefix`` below the site root (``../``: the screen's): the doors of 🚪 Door-to-Door. A card's first link is the tool
-    itself and takes the card's title (its one name, ``emoji words``) and ``text`` (what it does: the board shows it); another link
-    leads to a relative, named by its own ``emoji words``, unless a card already names that place. 🌐 Its words in the other
-    languages are the card's (``tools_words``): the chrome and a world carry them (``data-words``), so 🌐 finds them wherever the
-    label is shown."""
-    site, places, front = 'https://myon-bioinformatics.github.io/tools/', {}, _front_module()
-    tools = {f"./tools/#{tool['id']}": tool for tool in front.portal_tools()}   # 🗂 a tool a card holds is a tool: its own name and text
-    for first in (True, False):                                           # the tools first: a relative's link never names a tool
-        for card in front.PORTAL:
-            for label, link in card['links']:
-                if (link in tools) != first:
-                    continue
-                href = prefix + link[2:] if link.startswith('./') else prefix + 'tools/' + link[len(site):] if link.startswith(site) else link
-                name = re.sub(r'[^a-z0-9]+', '-', href.partition('tools/')[2].removesuffix('.html').lower()).strip('-') or card['id']
-                mark, _, words = (tools[link]['title'] if first else label.removesuffix(' →')).partition(' ')
-                places.setdefault(href, {'id': name, 'href': href, 'label': f'{mark} {words}', **({'text': tools[link]['text']} if first else {})})
-    return list(places.values())
+    """🧰 One entry per subproject card, at its first link and with its parent name. Internal routes remain valid but are not
+    separate top-level doors. A group's first view is the entrance; individual views retain their own titles and content."""
+    site, places = 'https://myon-bioinformatics.github.io/tools/', []
+    for card in _front_module().PORTAL:
+        link = card['links'][0][1]
+        href = prefix + link[2:] if link.startswith('./') else prefix + 'tools/' + link[len(site):] if link.startswith(site) else link
+        name = re.sub(r'[^a-z0-9]+', '-', href.partition('tools/')[2].removesuffix('.html').lower()).strip('-') or card['id']
+        places.append({'id': name, 'href': href, 'label': card['title'], 'text': card['text']})
+    return places
 
 
 @functools.lru_cache(maxsize=None)
@@ -1868,16 +1859,17 @@ def render_shell(ui, panels: dict[str, tuple[bytes | None, str | None]], samples
         data, repository = panels[source]
         name = ui.view_name(source, SHELL_PAGE)
         tool = tools.get(name, {})
-        page, place = data and data.decode('utf-8'), places.get(f'../tools/#{name}', {'label': tool.get('title', ''), 'text': tool.get('text', '')})
+        page = data and data.decode('utf-8')
         if page and repository == 'myon-bioinformatics/Ironmate':
             page = _ironmate_frame_csp(page)
-        views.append({'source': source, 'document': page, 'title': place.get('label', ''), 'about': place.get('text', ''),
+        views.append({'source': source, 'document': page, 'title': tool.get('title', ''), 'about': tool.get('text', ''),
                       'repository': repository})
     description = _site()['about']                                         # 📟 the board's first items while 🏠 is open
     names = {ui.view_name(view['source'], SHELL_PAGE) for view in views}
     screen = ui.component_parts('views', views, at=SHELL_PAGE, site=_site_url(), reserved=('door', 'door-select', 'tools-chrome'),
                                 groups=[group for group in groups if set(group) <= names],
-                                home={'title': '🧰 Tools', 'heading': '🧰 Tools', 'about': description})
+                                home={'title': '🧰 Tools', 'heading': '🧰 Tools', 'about': description,
+                                      'entry_titles': {place['id']: place['label'] for place in places.values() if place['id'] in names}})
     _, helps = _rich().help_parts(ui, (ROOT / front.MANUSCRIPT).read_text(encoding='utf-8'), 'home')   # ❓ 💡 🏠's own, the top's too
     screen['html'] = screen['html'].replace('</ul></main></section>', '</ul></main>' + ''.join(part['html'] for part in helps) + '</section>', 1)
     mark = '<!-- 🧰 views -->'                                             # the chrome first: a view's own header (🌍) is not the screen's
