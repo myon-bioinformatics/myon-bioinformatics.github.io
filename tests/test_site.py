@@ -2749,7 +2749,8 @@ def test_chat_commands_come_from_their_manuscript():
                    text.replace('name: "flow_usage"', 'name: "flow"', 1),
                    text.replace('name: "test_results_passed"', 'name: "passed"', 1),
                    text.replace('name: "find_all"', 'name: "all"', 1),
-                   text.replace('name: "guide_usage"', 'name: "guide"', 1)):
+                   text.replace('name: "guide_usage"', 'name: "guide"', 1),
+                   text.replace('name: "guess_stop"', 'name: "guess"', 1)):
         with pytest.raises(ValueError):
             CHAT.chat_manuscript(broken)
 

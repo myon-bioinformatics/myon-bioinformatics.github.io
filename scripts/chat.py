@@ -98,7 +98,7 @@ def chat_manuscript(text: str) -> tuple[dict, tuple, dict, dict, dict, dict]:
     tool), ``kinds`` (name, icon and optional aliases per kind) and ``words`` (name and text per
     fixed wording); a name or alias written twice, a command without an example, or a missing word
     is refused here. A tool becomes (description, properties, required) for the page's MCP server;
-    the kinds' names are the six kinds_of can return and the words' names are the thirty-four the
+    the kinds' names are the six kinds_of can return and the words' names are the forty-two the
     replies use, kept in code."""
     blocks = re.findall(r"^```toon\n(.*?)^```[ \t]*$", text, re.M | re.S)
     if len(blocks) != 1:
@@ -186,7 +186,9 @@ def chat_manuscript(text: str) -> tuple[dict, tuple, dict, dict, dict, dict]:
                       'test_results_error', 'find_no_index', 'find_all', 'find_repo_column',
                       'find_file_column', 'find_size_column', 'find_kind_column', 'guide_usage',
                       'guide_unpublished', 'guide_heading', 'guide_unavailable', 'triage_usage',
-                      'triage_heading', 'triage_compare', 'triage_ask_hint'}:
+                      'triage_heading', 'triage_compare', 'triage_ask_hint', 'guess_stop',
+                      'onto_ledger_unreadable', 'guess_ledger_inconsistent', 'guess_no_observed',
+                      'guess_answer_hint', 'guess_keys', 'guess_unconfirmed', 'guess_not_guessed'}:
         raise ValueError('💬 the words are the fixed wordings the replies use')
     return commands, tuple(typos), tools, kinds, aliases, words
 
@@ -810,7 +812,7 @@ def onto_reply(text: str, index: dict | None = None, fetch=None) -> str:
     like it; elements joined with + : which concepts have them all (roundtrip_elements); nothing: the ledger."""
     corpus = concepts(index, fetch)
     if not corpus.get('concepts'):
-        return '⏸ 概念の台帳（OnTautoLogy の concepts.jsonl）をこのビルドの索引から読めない'
+        return WORDS['onto_ledger_unreadable']
     names = list(corpus['concepts'])
     text, said = text.strip(), ''
     name_index = otl.ConceptNames(corpus)
@@ -868,18 +870,18 @@ def guess_reply(text: str = '', index: dict | None = None, fetch=None) -> str:
     answer, session = text.strip().lower(), _STATE['guess']
     if answer in ('stop', 'やめる'):
         _STATE['guess'] = None
-        return '🎯 おしまい（`/guess` でもう一度）'
+        return WORDS['guess_stop']
     if session is None or answer in ('', 'new', 'again', 'もう一回'):
         _STATE['guess'] = None
         corpus = concepts(index, fetch)
         if not corpus.get('concepts'):
-            return '⏸ 概念の台帳（OnTautoLogy の concepts.jsonl）をこのビルドの索引から読めない'
+            return WORDS['onto_ledger_unreadable']
         try:
             game = otl.GuessGame(corpus, binary=True, confirm_name=True, lies=1)
         except ValueError:
-            return '⏸ 概念の台帳に不整合があるため、当てっこを始められない'
+            return WORDS['guess_ledger_inconsistent']
         if not game.candidates:
-            return '⏸ 台帳に要素を観測した概念がない'
+            return WORDS['guess_no_observed']
         _STATE['guess'] = game, corpus
         intro = f'🎯 台帳の {len(game.candidates)} 個から思い浮かべて（{_few(game.candidates, 6)}）。はい＝`y`・いいえ＝`n`・わからない＝`?`'
     else:
@@ -891,13 +893,13 @@ def guess_reply(text: str = '', index: dict | None = None, fetch=None) -> str:
             mark = {True: '⭕', False: '❌', None: '❔'}[value]
             intro = f'{mark} {question}'
         else:
-            intro = '🎯 `y`（はい）・`n`（いいえ）・`?`（わからない）で答えて（やめるなら `/guess stop`）'
+            intro = WORDS['guess_answer_hint']
     name_index = otl.ConceptNames(corpus)
     if game.question is not None:
         kind, question = game.question
         prompt = (f'候補は **{_concept_icon(name_index, question)}{question}**。思い浮かべたものと同じ？' if kind == 'name'
                   else f'『**{question}**』？（のこり {len(game.candidates)}）')
-        return '\n\n'.join([intro, f'❓ Q{len(game.log) + 1}: {prompt}', '`y` / `n` / `?`'])
+        return '\n\n'.join([intro, f'❓ Q{len(game.log) + 1}: {prompt}', WORDS['guess_keys']])
 
     _STATE['guess'] = None
     if game.guess is not None:
@@ -905,11 +907,11 @@ def guess_reply(text: str = '', index: dict | None = None, fetch=None) -> str:
         return '\n\n'.join([intro, f'🎯 それは **{_concept_icon(name_index, name)}{name}**！ {len(game.log)} 問で',
                             f'🧬 `/onto {name}` で、何が {name} を {name} にしているか'])
     if game.log and game.log[-1].get('identity'):
-        result = '🫥 台帳の候補を確認できなかった（`/guess` でもう一度）'
+        result = WORDS['guess_unconfirmed']
     elif len(game.candidates) > 1:
         result = f'🤷 見分けられない: {_few(game.candidates, 6)}'
     else:
-        result = '🫥 当てられなかった（`/onto` で台帳の一覧）'
+        result = WORDS['guess_not_guessed']
     return f'{intro}\n\n{result}'
 
 
