@@ -128,7 +128,7 @@ def model_panel(ui):
 <div class="ui-grid" data-model-workspace>
 <section aria-label="{preview}"><div id="model-view" role="img" aria-label="{preview}"></div></section>
 <label for="model-source">{source}
-<textarea class="ui-input" id="model-source" rows="15" spellcheck="false">{specimen}</textarea></label>
+<textarea class="ui-input" id="model-source" rows="15" spellcheck="false" autocomplete="off" placeholder="{source}">{specimen}</textarea></label>
 </div><noscript><p>{noscript}</p></noscript></main>""".format_map(values)
     entry = runpy.run_path(str(ROOT / "vendor/browser_entry.py"))["entry_module"](
         "./vendor/plotly.min.mjs", SCRIPT, data={"words": words, "sample": SAMPLE})
