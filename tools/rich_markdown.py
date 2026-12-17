@@ -1354,6 +1354,15 @@ def app_data(text, tool):
     return data
 
 
+def abbr_marked(text, abbr):
+    """The text, escaped, with the first use of each ``abbr`` term (from ``app_words``) marked up with what it stands for."""
+    text = html.escape(text, quote=False)
+    for term, meaning in abbr.items():
+        text = re.sub(rf"(?<![A-Za-z]){re.escape(html.escape(term, quote=False))}(?![A-Za-z])",
+                      lambda hit: f'<abbr title="{html.escape(meaning, quote=True)}">{hit[0]}</abbr>', text, count=1)
+    return text
+
+
 def app_words(text, tool):
     """🧰 What an app says, from its manuscript: the ``# `` title, and its fence's ``words[n]{name,text}`` (a name once) with, when
     there, ``abbr[n]{name,text}`` (a term the page marks up with what it stands for). A word left out raises where it is used."""

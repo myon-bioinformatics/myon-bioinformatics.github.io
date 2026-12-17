@@ -26,7 +26,6 @@ import html
 import importlib.util
 import json
 import math
-import re
 import sys
 import tempfile
 from pathlib import Path
@@ -404,11 +403,7 @@ if (root && !root.dataset.bound) {
 
 def abbr_html(text):
     """The text, escaped, with the first use of each of the manuscript's ``abbr`` terms marked up with what it stands for."""
-    text = html.escape(text, quote=False)
-    for term, meaning in ABBR.items():
-        text = re.sub(rf"(?<![A-Za-z]){re.escape(html.escape(term, quote=False))}(?![A-Za-z])",
-                      lambda hit: f'<abbr title="{html.escape(meaning, quote=True)}">{hit[0]}</abbr>', text, count=1)
-    return text
+    return _rm.abbr_marked(text, ABBR)
 
 
 def listen_document(ui, document, base="../" + SITE_FOLDER):

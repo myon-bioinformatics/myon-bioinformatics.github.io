@@ -83,7 +83,7 @@ def test_controls_use_datalists_abbr_and_modern_css():
     assert '<abbr title="Comma-Separated Values">CSV</abbr>' in rich
     listen = (ROOT / "scripts" / "listen_lab.py").read_text(encoding="utf-8")
     assert "LPF,Low-Pass Filter（低域通過フィルタ）" in (ROOT / "docs" / "tool-listen.md").read_text(encoding="utf-8")   # 📝 abbr in its manuscript
-    assert '<abbr title=' in listen
+    assert 'abbr_marked' in listen and 'def abbr_marked(' in rich   # 📝 the markup is rich_markdown's, shared with ⚛️
     assert 'type="checkbox" switch' in studio
     assert "field-sizing:content" in listen and "accent-color:var(--ui-accent)" in listen
     front = (ROOT / "scripts" / "front_page.py").read_text(encoding="utf-8")
