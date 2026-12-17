@@ -59,7 +59,7 @@ WIRING = {
  'slide-studio': {'build': {'repository': 'myon-bioinformatics/Ironmate', 'run': ('portfolio:slide-studio',)}},
  'simplex-cells': {'saves': ('csv', 'xlsx'),
              'build': {'repository': 'myon-bioinformatics/DRAgoWing', 'run': ('scripts/build_heatmap_page.py',)},   # 🌡️ its page on stdout
-             'links': [('開く →', './tools/#simplex-cells'), ('📽️ 画像・スライド工房で編集 →', './tools/#slide-studio')]},
+             'links': [('開く →', './tools/#simplex-cells')]},
  'model-studio': {'make': 'scripts/model_studio.py:model_panel'},
  'chat': {'make': 'chat_panel', 'record': 'record_chat'},
  'gif': {'make': 'gif_panel'},

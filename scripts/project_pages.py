@@ -1664,12 +1664,14 @@ def simplex_cells_document(page: str, source: str) -> str:
     escape = lambda value: html.escape(value, quote=True)
     page = page.replace('<title>🌡️ ヒートマップ | DRAgoWing</title>', f'<title>{escape(title)} | DRAgoWing</title>', 1)
     page = page.replace('<h1 class="ui-title">🌡️ ヒートマップ</h1>', f'<h1 class="ui-title">{escape(title)}</h1>', 1)
-    page = page.replace('数値行列・CSV/TSV・Plotly heatmap JSON から、端末内で SVG / PNG / Base64 / Image Studio のシーン JSON を作成します。',
+    page = page.replace('セルの数値・数式から表を作成しヒートマップをプレビュー。',
                         escape(words['description']), 1)
     for before, name in (('🧮 セル（数値・= で始まる式を直接書ける）', 'cells'),
                          ('データ入力', 'data'), ('プレビューと統計', 'preview'),
                          ('式は上の入力欄にそのまま残ります。', 'formula_note')):
         page = page.replace(before, escape(words[name]), 1)
+    # The shared header owns the CSV action; the provider anchor is its data source.
+    page = page.replace('</head>', '<style>#downloads a[download$=".csv"]{display:none!important}</style></head>', 1)
     return page
 
 
@@ -1869,11 +1871,6 @@ def render_shell(ui, panels: dict[str, tuple[bytes | None, str | None]], samples
         page, place = data and data.decode('utf-8'), places.get(f'../tools/#{name}', {'label': tool.get('title', ''), 'text': tool.get('text', '')})
         if page and repository == 'myon-bioinformatics/Ironmate':
             page = _ironmate_frame_csp(page)
-        if page and source == 'tools/simplex-cells/index.html':
-            page = page.replace('href="https://myon-bioinformatics.github.io/tools/#image-studio"',
-                                'href="#slide-studio"')                 # the same screen's view (a link that also works off the site's root)
-            page = page.replace('🖼️ シーン JSON を Image Studio で開く ↗', '📽️ シーン JSON を画像・スライド工房で開く ↗')
-            page = page.replace('Image Studio の「開く」で読み込み', '画像・スライド工房の「インポート → JSON」で読み込み')
         views.append({'source': source, 'document': page, 'title': place.get('label', ''), 'about': place.get('text', ''),
                       'repository': repository})
     description = _site()['about']                                         # 📟 the board's first items while 🏠 is open
