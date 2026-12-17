@@ -1631,6 +1631,35 @@ def select_mode(page, mode):
     expect(page.locator("body")).to_have_attribute("data-view-mode", mode)
 
 
+@pytest.mark.parametrize("width", [320, 1280])
+@pytest.mark.parametrize("theme", ["modern", "github-like"])
+def test_video_preview_and_tracks_share_a_responsive_workspace(page, width, theme):
+    page.set_viewport_size({"width": width, "height": 800})
+    page.goto("/tools/#video")
+    select_mode(page, theme)
+    menu = page.locator('.ui-chrome [data-menu="settings"]')
+    if menu.evaluate("d => d.open"):
+        menu.locator("> summary").click()
+    preview = page.locator("[data-video-preview]").bounding_box()
+    tracks = page.locator("[data-video-tracks]").bounding_box()
+    assert preview and tracks
+    if width == 1280:
+        assert tracks["x"] >= preview["x"] + preview["width"] - 1
+    else:
+        assert tracks["y"] >= preview["y"] + preview["height"] - 1
+    assert page.locator("#video-play").bounding_box()["y"] < page.locator("#video-stage").bounding_box()["y"]
+    assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
+    page.locator("#video-speech").fill("hello|1200")
+    page.locator("#video-layer").select_option("plan")
+    layer = page.locator("#video-layer-view")
+    expect(layer).to_contain_text("portfolio-video-plan/1")
+    plan = json.loads(layer.inner_text())
+    assert plan["duration_us"] == 1_200_000
+    assert plan["speech"][0]["text"] == "hello"
+    page.locator("#video-stop").click()
+    expect(page.locator("#video-status")).to_have_text("停止しました。")
+
+
 CONSOLES = "#projects a.ui-console"
 
 

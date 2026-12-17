@@ -884,6 +884,13 @@ def test_molecule_viewer_loads_3dmol_on_demand_and_turns_the_atoms(molecule_chro
             page.emulate_media(color_scheme=scheme)
             assert page.evaluate("document.documentElement.scrollWidth === document.documentElement.clientWidth")
             assert elements.evaluate_all("rows => rows.every(row => row.getBoundingClientRect().width > 0 && row.scrollWidth <= row.clientWidth)")
+        view = page.locator("#molecule-view").bounding_box()
+        summary = page.locator("[data-molecule-summary]").bounding_box()
+        assert view and summary
+        if width == 1280:
+            assert summary["x"] >= view["x"] + view["width"] - 1
+        else:
+            assert summary["y"] >= view["y"] + view["height"] - 1
         canvas = page.locator("#molecule-view canvas")
         expect(canvas).to_be_visible()
         box = canvas.bounding_box()

@@ -697,7 +697,7 @@ $("png").addEventListener("click", () => {
 """
 MOLECULE_CSS = ('#molecule-view{position:relative;width:100%;height:min(64vh,480px);min-height:280px;'
                 'border:1px solid var(--ui-border,#8888);border-radius:8px;overflow:hidden}'
-                '.molecule-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}'
+                '[data-molecule-workspace]{align-items:start}[data-molecule-workspace]>*{min-width:0}'
                 '.molecule-bar input[type=text]{width:8em}'
                 '#molecule-figures{display:grid;gap:8px}#molecule-figures svg{width:100%;height:auto;max-width:640px;color:inherit}'
                 '#molecule-figures rect.point{cursor:pointer}'
@@ -731,7 +731,7 @@ def molecule_panel(ui) -> dict[str, str]:
     """⚛️ Open a structure (or fetch one by PDB ID from RCSB) and turn its atoms with 3Dmol; the file stays on the device.
     📏 SSIS counts its contact distances in the page (Pyodide) and DRAgoWing draws them: the panel and tools/molecule/python.json."""
     entry = load_module('makimono_browser_entry', 'vendor/browser_entry.py').entry_module
-    body = ('<main class="ui-page"><h1>⚛️ 分子ビューア</h1><div class="molecule-bar">'
+    body = ('<main class="ui-page"><h1>⚛️ 分子ビューア</h1><div class="ui-studio-row molecule-bar">'
             '<label class="ui-button">📂 開く<input type="file" id="molecule-file" data-chrome-io="⚛️ 分子構造" hidden accept="'
             + ','.join('.' + extension for extension in MOLECULE_FORMATS) + '"></label>'
             '<input type="text" id="molecule-id" maxlength="4" list="molecule-id-presets" translate="no" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="search" placeholder="🔎 1CRN" aria-label="PDB ID">'
@@ -746,7 +746,8 @@ def molecule_panel(ui) -> dict[str, str]:
             '<button type="button" class="ui-button" id="molecule-links" aria-pressed="false" disabled'
             ' aria-label="候補線（推定相互作用）の表示切替">🔗</button></div>'
             '<p id="molecule-status" class="ui-muted" role="status">📂 <abbr title="Protein Data Bank">PDB</abbr>・<abbr title="macromolecular Crystallographic Information File">mmCIF</abbr>・<abbr title="Structure-Data File">SDF</abbr>・<abbr title="Tripos Mol2">MOL2</abbr>・<abbr title="Cartesian coordinate format">XYZ</abbr> か 🔎 PDB ID（📂 は端末の外へ出ない）</p>'
-            '<div id="molecule-view" role="img" aria-label="分子の 3D 表示"></div>'
+            '<div class="ui-grid" data-molecule-workspace><div id="molecule-view" role="img" aria-label="分子の 3D 表示"></div>'
+            '<section data-molecule-summary aria-label="原本・構成情報">'
             '<section id="molecule-composition" aria-label="構成元素" hidden><h2>⚛️ 構成元素</h2>'
             '<p id="molecule-element-total" class="ui-muted"></p>'
             '<div id="molecule-element-bar" aria-hidden="true"></div><ul id="molecule-elements"></ul>'
@@ -760,7 +761,7 @@ def molecule_panel(ui) -> dict[str, str]:
             '記録がなくても結合の不在を意味せず、登録された接続種別も実験による結合の確定を意味しません。</p>'
             '<ol id="molecule-deposited-list" aria-label="原本の接続注釈全件"></ol></details>'
             '<p class="ui-muted">RCSBの公式記録と、SSISが座標から計算した候補は別情報です。'
-            'ローカルファイルの公式登録や結合種は推定しません。</p></section>'
+            'ローカルファイルの公式登録や結合種は推定しません。</p></section></section></div>'
             '<section aria-label="📏 計測（SSIS · DRAgoWing）"><p id="molecule-measured" class="ui-muted" role="status"></p>'
             '<p id="molecule-picked" class="ui-muted" role="status"></p>'
             '<div id="molecule-figures"></div>'

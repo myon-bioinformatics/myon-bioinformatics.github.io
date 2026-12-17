@@ -11,14 +11,16 @@ PANEL = "tools/#video"
 PLAYER = "tools/video/studio.mjs"
 
 CSS = """
-#video-lab{min-width:0;max-width:48rem;margin:auto;padding:16px}
+#video-lab{min-width:0;margin:auto}
+[data-video-workspace]{align-items:start}[data-video-workspace]>*{min-width:0}
 #video-lab *{box-sizing:border-box}
 #video-stage{position:relative;width:min(100%,22.5rem);aspect-ratio:9/16;margin:0 auto 1rem;border:1px solid var(--ui-border);border-radius:8px;background:#111;overflow:hidden}
+@media(max-width:600px){#video-stage{width:min(100%,22.5rem,23.625vh)}}
 #video-stage img,#video-stage canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#111}
 #video-caption{position:absolute;left:0;right:0;bottom:0;margin:0;padding:.75rem 1rem;color:#fff;text-align:center;font:600 1rem/1.35 Meiryo,メイリオ,sans-serif;text-shadow:0 1px 2px #000;background:linear-gradient(transparent,rgba(0,0,0,.65))}
 #video-lab fieldset{margin:.75rem 0;padding:.75rem;border:1px solid var(--ui-border);border-radius:8px}
-#video-lab textarea,#video-lab input[type=text],#video-lab input[type=number]{width:100%}
-#video-lab .ui-studio-row{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;margin:.5rem 0}
+#video-lab textarea,#video-lab input[type=text]{width:100%}
+#video-lab input[type=number]{width:min(8rem,100%)}
 #video-clips{list-style:none;margin:.5rem 0 0;padding:0;display:grid;gap:.35rem}
 #video-clips li{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;padding:.35rem .5rem;border:1px solid var(--ui-border);border-radius:6px}
 #video-clips img{width:2.5rem;height:2.5rem;object-fit:cover;border-radius:4px;background:#222}
@@ -29,12 +31,31 @@ CSS = """
 EDITOR_HTML = """
 <section id="video-lab" class="ui-panel" data-video-editor data-ui-records>
   <h1>🎬 動画工房</h1>
-  <h2>タイムラインで組む</h2>
+  <div class="ui-grid" data-video-workspace>
+    <section data-video-preview aria-label="プレビューと再生">
+  <div class="ui-studio-row" id="video-transport">
+    <button class="ui-button" type="button" id="video-play">▶ 再生</button>
+    <button class="ui-button" type="button" id="video-stop">■ 停止</button>
+    <button class="ui-button" type="button" id="video-export" data-chrome-io="WebM を書き出す" title="プレビューと同じタイムラインを WebM にします">💾 WebM</button>
+    <button class="ui-button" type="button" id="video-save-plan" data-chrome-io="計画 JSON を書き出す" title="中間の計画だけを JSON で残します">🧾 計画</button>
+    <label class="ui-button" title="計画 JSON を読み込む">📂 計画<input type="file" id="video-open-plan" accept="application/json,.json" hidden data-chrome-io="計画 JSON を読み込む"></label>
+  </div>
+  <p class="ui-status" id="video-status" role="status">フレーズと GIF／画像を足して ▶ でプレビューできます。</p>
   <div id="video-stage" aria-label="プレビュー">
     <img id="video-frame" alt="" decoding="async" hidden>
     <canvas id="video-canvas" width="720" height="1280" hidden></canvas>
     <p id="video-caption" hidden></p>
   </div>
+  <label class="ui-field"><span>🔍 中間データ</span>
+    <select class="ui-input" id="video-layer">
+      <option value="">📄 仕上がり（プレビュー）</option>
+      <option value="plan">🧱 計画 JSON</option>
+      <option value="tracks">🎚 トラック要約</option>
+    </select>
+  </label>
+  <pre id="video-layer-view" tabindex="0" data-chrome-copy="🔍 中間データ" hidden></pre>
+    </section>
+    <section data-video-tracks aria-label="トラック">
   <details class="ui-panel" open data-video-sound>
     <summary>🔊 サウンド</summary>
     <fieldset class="ui-field" data-video-track="speech">
@@ -63,22 +84,8 @@ EDITOR_HTML = """
       <ul id="video-clips" aria-label="映像クリップ"></ul>
     </fieldset>
   </details>
-  <div class="ui-studio-row" id="video-transport">
-    <button class="ui-button" type="button" id="video-play">▶ 再生</button>
-    <button class="ui-button" type="button" id="video-stop">■ 停止</button>
-    <button class="ui-button" type="button" id="video-export" data-chrome-io="WebM を書き出す" title="プレビューと同じタイムラインを WebM にします">💾 WebM</button>
-    <button class="ui-button" type="button" id="video-save-plan" data-chrome-io="計画 JSON を書き出す" title="中間の計画だけを JSON で残します">🧾 計画</button>
-    <label class="ui-button" title="計画 JSON を読み込む">📂 計画<input type="file" id="video-open-plan" accept="application/json,.json" hidden data-chrome-io="計画 JSON を読み込む"></label>
+    </section>
   </div>
-  <p class="ui-status" id="video-status" role="status">フレーズと GIF／画像を足して ▶ でプレビューできます。</p>
-  <label class="ui-field"><span>🔍 中間データ</span>
-    <select class="ui-input" id="video-layer">
-      <option value="">📄 仕上がり（プレビュー）</option>
-      <option value="plan">🧱 計画 JSON</option>
-      <option value="tracks">🎚 トラック要約</option>
-    </select>
-  </label>
-  <pre id="video-layer-view" tabindex="0" data-chrome-copy="🔍 中間データ" hidden></pre>
   <div id="video-timeline" hidden></div>
 </section>
 """
