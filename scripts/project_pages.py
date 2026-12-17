@@ -1661,8 +1661,9 @@ def simplex_cells_document(page: str, source: str) -> str:
                          ('データ入力', 'data'), ('プレビューと統計', 'preview'),
                          ('式は上の入力欄にそのまま残ります。', 'formula_note')):
         page = page.replace(before, escape(words[name]), 1)
-    # The shared header owns the CSV action; the provider anchor is its data source.
-    page = page.replace('</head>', '<style>#downloads a[download$=".csv"]{display:none!important}</style></head>', 1)
+    # Keep DRAgoWing's file sources for the shared 💾 menu, not as local buttons.
+    page = page.replace('</head>', '<style>#downloads a[download$=".csv"],'
+                        '#downloads a[download="matrix.json"]{display:none!important}</style></head>', 1)
     return page
 
 
