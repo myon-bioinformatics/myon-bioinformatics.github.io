@@ -21,8 +21,9 @@ app: slide-studio
 ## 💡 ヒント
 
 ```toon
-hints[3]{target,title,text}:
-  "#slides-stage",スライド,ここで選んで動かします。
+hints[4]{target,title,text}:
+  "#slides-stage",スライド,文字や図形はここで選んで動かします。選んだものは ⧉ で複製、🗑️ で削除できます。
   "#slides-toolbar",ツールバー,文字・図形・絵文字を足したり、重ね順を変えたりします。
-  "#slides-toolbar-export",📤 書き出し,PNG・SVG・PPTX に書き出します。
+  "#slides-toolbar-export",📤 書き出し,PNG・SVG・PPTX に書き出します。PPTX は PowerPoint でそのまま開けます。
+  "#pixel-editor summary",▦ ドット絵,形・大きさ・配色を選んで点の絵を作り、スライドの上に置けます。
 ```
