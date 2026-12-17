@@ -4343,6 +4343,7 @@ def test_the_skip_link_is_added_once_and_only_to_a_page_with_the_header(monkeypa
     text = 'Go <note> & "read"'
     words = {**site['words'], '本文へ移動': [text] * len(PAGES._front_module().LANGUAGES)}
     monkeypatch.setattr(PAGES, '_site', lambda: {**site, 'words': words})
+    monkeypatch.setattr(ui, 'page_language', lambda page: 'en')
     built = PAGES.add_site_chrome(plain, 'tools/index.html', title='MYON')
     assert html.escape(text) + '</button>' in built                               # translated content, not raw HTML
     assert built.count('class="ui-skip-content"') == 1 and built.index('class="ui-skip-content"') < built.index('class="ui-board"')
