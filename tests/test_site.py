@@ -1029,7 +1029,7 @@ def test_front_page_shows_only_the_moving_samples_this_build_recorded(tmp_path):
 def test_a_tools_card_shows_its_moving_sample_and_the_picture_opens_the_tool(tmp_path):
     """🎥 A 🧰 Tools console shows its tool's sample on its screen only when the deploy recorded it (media/pages/tools/<id>.gif), and
     the console opens the tool. Every card has an id, so every card can have one (🧭 the dashboard on another repository's Pages too).
-    A tool that leads to several places (🪐 the areas of the world) gives each place a console of its own, and no place is there twice."""
+    Internal areas of 🪐 are reachable from the single world console, not separate tools."""
     front = _front()
     ids = [card["id"] for card in front.PORTAL]
     assert len(ids) == len(set(ids)) and all(re.fullmatch(r"[a-z][a-z0-9-]*", key) for key in ids)
@@ -1039,16 +1039,16 @@ def test_a_tools_card_shows_its_moving_sample_and_the_picture_opens_the_tool(tmp
     cards = front.tool_consoles(frozenset({"tools/gif", "tools/molecule", "tools/maps", "gif", "tools/no-such-tool"}))
     assert sum("src" in console for console in cards) == 3
     assert {"title": "地図URL・座標ピン留め", "href": "./tools/#maps", "emoji": "📍", "src": "./media/pages/tools/maps.gif"} in cards   # 📍 real coordinates
-    consoles = front.tool_consoles(frozenset({"tools/worlds"}))                                            # 🪐 walked places: a console each, side by side
+    consoles = front.tool_consoles(frozenset({"tools/worlds"}))                                            # 🪐 one console, including the world sample
     spaces = PAGES.load_module('world_shell', 'scripts/world_shell.py').SPACES                             # every space of the world, as it names them
     assert {'world', 'school', 'tokyo', 'london', 'paris', 'osaka', 'nagoya'} == set(spaces) and next(iter(spaces)) == 'world'
     places = {name: label for name, (_, label) in spaces.items()} | {'overworld-spot-real-gate': '📷 実空間×仮想'}   # 📷 the camera floor, by its first spot
     at = next(i for i, console in enumerate(consoles) if console["href"] == "./tools/#worlds")
     assert consoles[at] == {"title": "仮想・拡張エリア", "href": "./tools/#worlds", "emoji": "🪐", "src": "./media/pages/tools/worlds.gif"}
-    assert [(f'{c["emoji"]} {c["title"]}', c["href"]) for c in consoles[at + 1:at + len(places)]] == [
-        (label, f"./tools/#{name}") for name, label in list(places.items())[1:]]
+    assert not {f"./tools/#{name}" for name in places} & {c["href"] for c in consoles}
     area = next(card for card in front.PORTAL if card['id'] == 'worlds')                                    # nothing of it is written by hand:
-    assert area['text'].endswith(' '.join(label.split(' ')[0] for label in places.values()))               # its emoji are the places'
+    assert area['links'] == [('開く →', './tools/#worlds')]
+    assert area['text'] == next(row['text'] for row in front.manuscript(ROOT)['tools'] if row['id'] == 'worlds')
     names = PAGES._world().WORLD_TEXT.values()                                                              # 🌐 and their names world.py's
     assert all(area['words'][ja] == list(row) for ja, *row in names if ja in {'パラレル東京', '実空間×仮想'})
     assert all(area['words'][name] == [english] * 10 for name, english in (
@@ -1059,8 +1059,9 @@ def test_a_tools_card_shows_its_moving_sample_and_the_picture_opens_the_tool(tmp
     world_said = said.keys() | {row[0] for row in names}                                                    # 🛗 nor an area or a floor of the lift
     lift_names = {re.sub(r'^\W+ ', '', label) for place in front._tree for label in (place['label'], *(floor['label'] for floor in place['floors']))}
     assert not {name for name in lift_names if written.search(name) and name not in world_said}
-    doors = {place['id']: place['label'] for place in PAGES.tools_places()}                                # 🚪 a row each, under the place's own emoji
-    assert doors['worlds'] == '🪐 仮想・拡張エリア' and all(doors[name] == label for name, label in list(places.items())[1:])
+    doors = {place['id']: place['label'] for place in PAGES.tools_places()}                                # 🚪 only the parent world
+    assert doors['worlds'] == '🪐 仮想・拡張エリア' and not set(places) & doors.keys()
+    assert all(door['href'] not in {f'./tools/#{name}' for name in places} for door in PAGES.front_doors())
     assert 'camera' not in doors and './tools/#camera' not in hrefs
     assert all(len(card["text"]) <= 70 for card in front.PORTAL)                # 📝 short
     assert all(len(tool["text"]) <= 70 for tool in front.portal_tools())
@@ -1093,7 +1094,7 @@ def test_a_tools_card_shows_its_moving_sample_and_the_picture_opens_the_tool(tmp
     assert list(samples) == [f"tools/{key}" for key in ids] and samples["tools/gif"] == (["https://myon-bioinformatics.github.io/tools/#gif"], "🎞 GIF工房")
     assert all(url.startswith("https://myon-bioinformatics.github.io/") for urls, _ in samples.values() for url in urls)
     assert [url.rpartition("#")[2] for url in samples["tools/worlds"][0]] == ["worlds", *list(places)[1:]]   # 🪐 a frame per place
-    assert [len(urls) for urls, _ in samples.values()] == [len(card["links"]) for card in front.PORTAL]
+    assert [len(urls) for urls, _ in samples.values()] == [len(card["links"]) + len(card.get("sample_routes", ())) for card in front.PORTAL]
     (tmp_path / "media/pages/tools").mkdir(parents=True)
     (tmp_path / "media/pages/tools/gif.gif").write_bytes(b"GIF89a")
     (tmp_path / "media/pages/aoi.gif").write_bytes(b"GIF89a")
@@ -1137,8 +1138,8 @@ def test_tool_route_emoji_are_unique_and_round_trip_without_browser():
     assert list(shell.SPACES) == ['world', 'school', 'tokyo', 'london', 'paris', 'osaka', 'nagoya']
     labels_by_href = {place['href']: place['label'] for place in places}
     for route, (spec, label) in shell.SPACES.items():
-        if route != 'world':
-            assert labels_by_href[f'./tools/#{route}'] == label
+        assert f'./tools/#{route}' not in labels_by_href
+        assert front._places[route] == label
         if spec == 'cities':
             assert [ui.emoji_key(mark) for mark, tool in world.EXAMPLES[spec]['tools'].items()
                     if tool.get('floor') == route] == [ui.emoji_key(label.partition(' ')[0])]
@@ -1399,7 +1400,8 @@ def test_the_screen_carries_the_site_chrome_once_and_every_door_is_a_panel():
         assert doors[0] == (f'{prefix}index.html#tools', '', '🏠 Tools') and [href for href, _, _ in doors[1:]] == front, name   # 🚪 = 🏠 + every page one step from the front page
         assert {href for href, _ in rows} <= set(front) and not any(mark for _, mark, _ in doors), name   # 🧰 each #panel is a door; the screen marks the open one
         foot = page[page.index('<div class="ui-door-foot">'):page.index(module[1])]                  # 🧭 named by the headings above its link
-        assert '<optgroup label="🧰 Tools">' in foot and f'<option value="{prefix}tools/#tokyo">🗼 パラレル東京</option>' in foot, name
+        assert '<optgroup label="🧰 Tools">' in foot and f'<option value="{prefix}tools/#worlds">🪐 仮想・拡張エリア</option>' in foot, name
+        assert not any(f'<option value="{prefix}tools/#{route}">' in foot for route in PAGES._front_module()._places), name
         assert '<optgroup label="🚀 Repositories">' in foot and '<option value="https://myon-bioinformatics.github.io/Aoi/">⚾ Aoi</option>' in foot, name   # 🎮 a console: its screen's emoji and name
         assert {urlparse(href).fragment for href, _ in rows if href.startswith('../tools/#')} <= {*re.findall(r'<section id="([^"]+)"[^>]*\bdata-ui-view', full),
                                                                                                 *' '.join(re.findall(r'\bdata-routes="([^"]*)"', full)).split(), *PageParser.of(full).ids}, name
@@ -1411,9 +1413,8 @@ def test_the_screen_carries_the_site_chrome_once_and_every_door_is_a_panel():
 
 def test_door_to_door_in_chromium_with_a_gif():
     """🚪 PySaiyanWeBoo's Door-to-Door on the tool pages, in Chromium: only its pull-down is drawn, in a 56px row at the window's foot;
-    it shows the page you are on, goes where you choose (a place under two headings too: 🪐 仮想・拡張エリア › 🏫 Quiz School), follows the
-    browser's own way back and 🛗 the world's lift (one list: area › floor), and 🏠 leads to the cards. 📱 On a narrow window the
-    heading before a name is its emoji (🪐 › 🏫 Quiz School) and 📦 leaves its room, so the closed row shows every tool and area whole.
+    it shows the open tool, follows the browser's own way back, and 🏠 leads to the cards. 🪐 is one door; its internal 🛗 lift
+    selects areas and floors, while 🚪 continues to show the parent. On narrow screens 📦 leaves room for the tool name.
     🌐 The lift's rows and 🚪 read in the language, and the row stays. Nothing is kept. On every
     view the header and the foot are the home view's (a joined tool's styles do not reach them).
     Frames go to test-results/door-to-door/door-to-door-pulldown-<UTC>.gif."""
@@ -1452,7 +1453,7 @@ def test_door_to_door_in_chromium_with_a_gif():
                     assert page.evaluate(rows)[:2] == [['📍📍 地図URL・座標ピン留め', '#maps'], ['地点', '#maps-part-1']]   # ☰ the open tool, then its sections
                     names = page.evaluate(whole)
                     assert names['size'] and not names['cut'], names   # and every tool's and area's name is whole in the closed row
-                    assert ('🪐 › 🗼 パラレル東京' in names['rows']) == (width <= 600) and ('🪐 仮想・拡張エリア › 🗼 パラレル東京' in names['rows']) == (width > 600)
+                    assert '🪐 仮想・拡張エリア' in names['rows'] and not any('パラレル東京' in row for row in names['rows'])
                     page.goto(base + 'tools/#gif')                                # a tool shorter than the window: the foot stays at the window's foot,
                     page.wait_for_function(shown + " === '🎞 GIF工房'")
                     foot = page.locator('.ui-door-foot').bounding_box()
@@ -1497,9 +1498,12 @@ def test_door_to_door_in_chromium_with_a_gif():
                 page.wait_for_url(base + 'tools/#chat')
                 page.wait_for_function(shown + " === '💬 横断チャット'")
                 cam.hold(600)
-                page.locator('.ui-door-foot [data-door-select]').select_option(label='🪐 › 🏫 Quiz School')   # a place two headings down (a narrow window)
+                page.locator('.ui-door-foot [data-door-select]').select_option(label='🪐 仮想・拡張エリア')
+                page.wait_for_url(base + 'tools/#worlds')
+                page.wait_for_selector('[data-world-shell][data-world-route="world"]')
+                page.locator(lift).select_option(label='🏫 Quiz School')
                 page.wait_for_url(base + 'tools/#school')
-                page.wait_for_function(shown + " === '🪐 › 🏫 Quiz School'")
+                page.wait_for_function(shown + " === '🪐 仮想・拡張エリア'")
                 page.locator('#school-map .ui-world-pick-grid [data-emoji]').first.click()
                 page.locator(lift).scroll_into_view_if_needed()
                 assert page.locator(lift).evaluate('lift => lift.selectedOptions[0].textContent') == '🏫 Quiz School › 教室'
@@ -1510,8 +1514,18 @@ def test_door_to_door_in_chromium_with_a_gif():
                 page.locator(lift).scroll_into_view_if_needed()
                 assert page.locator(lift).evaluate('lift => lift.selectedOptions[0].textContent') == '🌍 村 › 🌲 森'
                 cam.hold(900)
-                page.locator(lift).select_option(label='🗼 パラレル東京')          # 🛗 an area: 🚪 follows
-                page.wait_for_function(shown + " === '🪐 › 🗼 パラレル東京'")
+                page.locator(lift).select_option(label='🗼 パラレル東京')          # 🛗 an area: 🚪 stays on the parent
+                page.wait_for_url(base + 'tools/#tokyo')
+                page.wait_for_function(shown + " === '🪐 仮想・拡張エリア'")
+                for route, label in (('osaka', '🏮 せやかて大阪'), ('london', '🎡 Reverse London'), ('paris', '🥖 Fake Paris'), ('nagoya', '🏯 世界の尾張')):
+                    page.locator(lift).select_option(label=label)
+                    page.wait_for_url(base + 'tools/#' + route)
+                    page.wait_for_selector(f'[data-world-shell][data-world-route="{route}"]')
+                    assert page.evaluate(shown) == '🪐 仮想・拡張エリア'
+                page.go_back()
+                page.wait_for_url(base + 'tools/#paris')
+                page.wait_for_selector('[data-world-shell][data-world-route="paris"]')
+                assert page.evaluate(shown) == '🪐 仮想・拡張エリア'
                 page.locator(lift).scroll_into_view_if_needed()
                 cam.hold(900)
                 page.locator('.ui-door-foot [data-door-select]').select_option(label='🏠 Tools')
@@ -1522,15 +1536,15 @@ def test_door_to_door_in_chromium_with_a_gif():
                 page = browser.new_page(viewport={'width': 392, 'height': 848})   # 🌐 in another language (🌐 keeps the choice, so apart from the above):
                 page.on('pageerror', lambda error: errors.append(str(error)))
                 page.goto(base + 'tools/#school')
-                page.wait_for_function(shown + " === '🪐 › 🏫 Quiz School'")
+                page.wait_for_function(shown + " === '🪐 仮想・拡張エリア'")
                 page.locator('#school-map .ui-world-pick-grid [data-emoji]').first.click()
                 page.evaluate(speak, 'en')                                        # the lift's rows read name by name, and 🚪 keeps its row
                 page.wait_for_function(f"document.querySelector('{lift}').selectedOptions[0].textContent === '🏫 Quiz School › Classroom'")
-                assert page.evaluate(shown) == '🪐 › 🏫 Quiz School'
+                page.wait_for_function(shown + " === '🪐 Virtual & extended areas'")
                 assert page.locator(lift).evaluate("lift => [...lift.options].map(o => o.textContent).filter(t => /[\u3040-\u30ff\u4e00-\u9fff]/.test(t))") == []
                 page.evaluate(speak, 'ja')
                 page.wait_for_function(f"document.querySelector('{lift}').selectedOptions[0].textContent === '🏫 Quiz School › 教室'")
-                assert page.evaluate(shown) == '🪐 › 🏫 Quiz School'
+                assert page.evaluate(shown) == '🪐 仮想・拡張エリア'
             finally:
                 browser.close()
     assert errors == [] and gif[:6] == b'GIF89a'
@@ -2165,7 +2179,7 @@ def test_tools_shelf_variants_place_the_cards_as_written_or_are_refused(variant,
         tool = by_id[row['id']]
         assert tool['title'] == row['title'] and tool['text'].startswith(row['text'])
         assert {key: value for key, value in tool.items() if key not in {'title', 'text', 'text_en', 'words', 'with', 'id'}} \
-            == {key: value for key, value in front.wiring({'pages': pages})[row['id']].items() if key not in {'places', 'words'}}
+            == {key: value for key, value in front.wiring({'pages': pages})[row['id']].items() if key != 'words'}
         assert all(tool['words'][word['ja']] == [word[code] for code in front.LANGUAGES] for word in words if word['tool'] == row['id'])
     if variant == 'as-written':
         assert [front._card(card) for card in shelf] == front.PORTAL
@@ -3827,7 +3841,8 @@ def test_a_tool_page_board_reads_its_card():
     site = PAGES.tools_site('../../')
     assert site['items'][0]['text'] == PAGES.load_module('front_page', 'scripts/front_page.py').PORTAL[0]['title'] and site['home'] == '../../index.html#tools'
     assert PAGES.tools_site('./', home=False)['home'] is False and site['door'][0]['href'] == '../../index.html#tools'
-    assert {'emoji': '🗼', 'label': 'パラレル東京', 'href': '../../tools/#tokyo', 'path': ['🧰 Tools']} in site['door']   # 🚪 the front page's own links
+    assert {'emoji': '🪐', 'label': '仮想・拡張エリア', 'href': '../../tools/#worlds', 'path': ['🧰 Tools']} in site['door']
+    assert not any(door['href'].startswith('../../tools/#') and door['href'].partition('#')[2] in PAGES._front_module()._places for door in site['door'])
     page = '<!doctype html><html lang="en"><head><meta name="description" content="一つ目。二つ目！ Third one. markdown.py は切らない。五つ目。"><title>T</title></head><body><main></main></body></html>'
     items = re.findall(r'<span class="ui-board-item">([^<]*)</span>', PAGES.add_site_chrome(page, 'tools/index.html', title='MYON'))
     assert items[:3] == ['一つ目。', '二つ目！', 'Third one.'] and items[3].endswith(site['items'][0]['text'].partition(' ')[2]) and len(items) <= 12
@@ -4065,7 +4080,7 @@ def test_portfolio_worlds_share_one_engine_and_standalone_stays_self_contained()
         assert row in lift and page.count(row) >= 1, row
     assert '<option value="london">🎡 Reverse London</option>' in shell.lift_options(tree, 'cities')
     front = PAGES._front_module()
-    assert front._places == {place['route']: place['label'] for place in tree} | {'overworld-spot-real-gate': '📷 実空間×仮想'}   # 🪐 the card links the same places
+    assert front._places == {place['route']: place['label'] for place in tree} | {'overworld-spot-real-gate': '📷 実空間×仮想'}   # 🪐 preview routes and translations use the same places
     for name in ('school', 'overworld', 'cities'):
         world_data = world.example_data(name)
         records_url = 'data:text/javascript,' + quote(ui.js_source('records.js'), safe='') if world_data.get('rpg') else ''

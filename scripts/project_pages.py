@@ -213,8 +213,8 @@ def tools_words() -> dict[str, list[str]]:
 
 def front_doors(document: str | None = None, *, samples: frozenset = frozenset()) -> tuple[dict, ...]:
     """🚪 Every page one step from the front page, read from the front page itself (PySaiyanWeBoo's ``page_doors``): a link added to
-    it (a card, a card's link, a project, a note) is a row of 🚪, named by the headings above it (🧰 Tools › 🪐 仮想・拡張エリア ›
-    🗼 パラレル東京). Nothing is listed for 🚪 anywhere else. A link text the page repeats under many headings (each project's
+    it (a card, a card's link, a project, a note) is a row of 🚪, named by the headings above it (🧰 Tools › 🪐 仮想・拡張エリア).
+    Internal destinations such as 🗼 パラレル東京 are not front-page links. A link text the page repeats under many headings (each project's
     🌐 Pages) is named by its heading as well (🌐 Aoi Pages), so every row says where it goes."""
     import pysaiyanweboo as ui
     if document is None:
@@ -945,9 +945,11 @@ def recorded_guide_demos(output: Path) -> list[dict]:
 
 
 def tools_samples() -> dict[str, tuple[list[str], str]]:
-    """🧰 ``tools/<id>`` → (every page the card opens, the card's title): what ``--record-samples`` records for the 🧰 Tools cards."""
+    """🧰 ``tools/<id>`` → (entry links and internal sample routes, card title): what ``--record-samples`` records."""
     front = _front_module()
-    return {f'tools/{card["id"]}': ([urljoin(front._site_url, href) for _, href in card['links']], card['title']) for card in front.PORTAL}
+    return {f'tools/{card["id"]}': ([urljoin(front._site_url, href) for href in
+                                    [*(href for _, href in card['links']), *card.get('sample_routes', ())]],
+                                   card['title']) for card in front.PORTAL}
 
 
 def shipped_modules() -> str:

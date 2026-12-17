@@ -57,7 +57,7 @@ def places(world) -> list[dict]:
     as ``{'route', 'label', 'spec', 'floors'}``, ``floors`` its spec's floors as ``{'id', 'label', 'href'}`` (📷 before a floor that
     shows the camera behind it; ``href``, the #name that opens it from outside: its first spot's, when it has one). Groups marked
     by_floor expose exactly their spec's floor IDs as areas, with no nested floors. 🛗 lists them all (``lift_options``), the
-    🪐 card links the areas and the 📷 floors (front_page.py), and 🚪 reads the card.
+    🪐 card's recorded sample includes the areas and the 📷 floors (front_page.py); 🚪 lists only the parent tool.
     Validate each distinct spec once per call; retain only its floor summaries, not the full spec."""
     tree = []
     for spec, by_floor, areas in SPACE_GROUPS:
