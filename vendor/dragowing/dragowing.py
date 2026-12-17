@@ -2758,6 +2758,52 @@ def graph_brain_shell(*, count=128, dims=3):
     return [_brain_surface_point(i, count, dims=dims) for i in range(count)]
 
 
+def _graph_inputs(nodes, edges, node_labels, dims):
+    nodes = [str(n) for n in nodes]
+    index = {n: i for i, n in enumerate(nodes)}
+    if not nodes or len(index) != len(nodes) or dims not in (2, 3):
+        raise ValueError("unique nodes and dims 2 or 3 required")
+    if node_labels is not None:
+        if (not isinstance(node_labels, dict) or set(node_labels) != set(nodes)
+                or any(not isinstance(v, str) or not v.strip() for v in node_labels.values())):
+            raise ValueError("node_labels needs one nonempty string per node ID")
+    edges = [(str(a), str(b)) for a, b in edges]
+    if any(a not in index or b not in index for a, b in edges):
+        raise ValueError("edge to an unknown node")
+    return nodes, edges, index
+
+
+def archify_tree(nodes, edges, *, title, node_labels=None):
+    """Project explicit parent→child edges into Archify IR. Never infer a spanning tree."""
+    nodes, edges, index = _graph_inputs(nodes, edges, node_labels, 2)
+    if not isinstance(title, str) or not title.strip():
+        raise ValueError("tree title required")
+    parents = {child: parent for parent, child in edges}
+    roots = index.keys() - parents.keys()
+    if len(roots) != 1 or len(parents) != len(edges):
+        raise ValueError("one root and one parent per child required")
+    children = {node: [] for node in nodes}
+    for parent, child in edges:
+        children[parent].append(child)
+    pending = list(roots)
+    for node in pending:
+        pending.extend(children[node])
+    if len(pending) != len(nodes):
+        raise ValueError("disconnected cycle")
+    if any(not node.strip() for node in nodes):
+        raise ValueError("empty node ID")
+    ids = {node: node for node in nodes if re.fullmatch(r"[A-Za-z][A-Za-z0-9_-]*", node)}
+    for node in nodes:
+        if node not in ids:
+            candidate = f"n{index[node]}"
+            while candidate in index:
+                candidate += "_"
+            ids[node] = candidate
+    rows = [{"id": ids[node], "label": node_labels[node] if node_labels else node,
+             **({"parent": ids[parents[node]]} if node in parents else {})} for node in nodes]
+    return {"schema_version": 1, "diagram_type": "tree", "meta": {"title": title}, "nodes": rows}
+
+
 def graph_figure(nodes, edges, values=None, *, dims=2, title="", positions=None, directed=False,
                  spine=None, labels="all", node_labels=None, edge_labels=None,
                  node_colors=None, edge_colors=None, margin=None,
@@ -2790,17 +2836,7 @@ def graph_figure(nodes, edges, values=None, *, dims=2, title="", positions=None,
             not isinstance(margin, dict) or set(margin) - {"l", "r", "t", "b"}
             or any(type(v) is not int or not 0 <= v <= 2**53 - 1 for v in margin.values())):
         raise ValueError("margin needs l/r/t/b as nonnegative portable integer pixels")
-    nodes = [str(n) for n in nodes]
-    index = {n: i for i, n in enumerate(nodes)}
-    if not nodes or len(index) != len(nodes) or dims not in (2, 3):
-        raise ValueError("unique nodes and dims 2 or 3 required")
-    if node_labels is not None:
-        if (not isinstance(node_labels, dict) or set(node_labels) != set(nodes)
-                or any(not isinstance(v, str) or not v.strip() for v in node_labels.values())):
-            raise ValueError("node_labels needs one nonempty string per node ID")
-    edges = [(str(a), str(b)) for a, b in edges]
-    if any(a not in index or b not in index for a, b in edges):
-        raise ValueError("edge to an unknown node")
+    nodes, edges, index = _graph_inputs(nodes, edges, node_labels, dims)
     if edge_labels is not None:
         if (not isinstance(edge_labels, (list, tuple)) or len(edge_labels) != len(edges)
                 or any(not isinstance(v, str) or not v.strip() for v in edge_labels)):
