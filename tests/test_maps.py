@@ -88,9 +88,8 @@ def test_map_links_pins_and_share_with_gif(site, browser):
         expect(page).to_have_title('📍 地図URL・座標ピン留め')
         expect(page.get_by_role('heading', level=1)).to_have_text('📍 地図URL・座標ピン留め')
         expect(page.locator(MAP + '[data-place] option')).to_have_count(9)       # 自分で入力 and the manuscript's 8 places, no Parallel Tokyo
-        order = page.evaluate("""() => ['data-place', 'data-lat', 'data-lon', 'data-name', 'data-pin', 'data-pins-list', 'data-url']
-            .map(a => document.querySelector('#map [' + a + ']').getBoundingClientRect().top)""")
-        assert order == sorted(order)                                            # 📌 the pins right under the point, the URL below them
+        expect(page.locator(MAP + '[data-point-preview]')).to_contain_text('東京駅')
+        expect(page.locator(MAP + '[data-point-preview]')).to_contain_text('35.681236')
         radio(page, 350).check()
         page.locator(MAP + '[data-place]').select_option('nagoya-station')
         expect(page.locator(MAP + '[data-name]')).to_have_value('名古屋駅')
@@ -149,7 +148,8 @@ def test_map_links_pins_and_share_with_gif(site, browser):
         page.locator(MAP + '[data-pin]').scroll_into_view_if_needed()
         # Native share is verified at its browser API boundary; no external recipient is contacted.
         page.evaluate('Object.defineProperty(navigator,"share",{configurable:true,value:async data=>{window.shared=data}})')
-        page.locator(MAP + '[data-share]').click()
+        expect(page.locator(MAP + '[data-share]')).to_be_hidden()
+        clip(page, menu=SHARE).locator('[data-chrome-share-action]').click()
         expect(page.locator(MAP + '[data-note]')).to_have_text('共有しました。')
         payload = page.evaluate('window.shared')
         assert google in payload['text'] and apple in payload['text']
@@ -198,6 +198,40 @@ def test_invalid_coordinates_clear_stale_links(site, browser, lat, lon):
         page.close()
 
 
+@pytest.mark.parametrize('theme', ['modern', 'github-like'])
+@pytest.mark.parametrize('width', [320, 1280])
+def test_maps_compact_workspace_and_single_share_menu(site, browser, theme, width):
+    from test_front_page import select_mode
+
+    page = browser.new_page(viewport={'width': width, 'height': 800})
+    try:
+        page.goto(site[1] + '/tools/#maps')
+        select_mode(page, theme)
+        clip(page, False, '#tools-chrome [data-menu="settings"]')
+        result = page.locator(MAP + '.ui-coord-result')
+        expect(result.locator('[data-point-preview]')).to_contain_text('東京駅')
+        lat, lon = [page.locator(MAP + '[data-' + axis + ']').bounding_box() for axis in ('lat', 'lon')]
+        assert abs(lat['y'] - lon['y']) < 2
+        assert lon['x'] >= lat['x'] + lat['width'] - 1
+        inputs = page.locator(MAP + '.ui-coord-workspace > div').first.bounding_box()
+        output = result.bounding_box()
+        if width == 1280:
+            assert output['x'] >= inputs['x'] + inputs['width'] - 1
+        else:
+            assert output['y'] >= inputs['y'] + inputs['height'] - 1
+        assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+        expect(page.locator(MAP + '[data-share]')).to_be_hidden()
+        menu = clip(page, menu=SHARE)
+        expect(menu.locator('[data-chrome-share-action]')).to_have_count(1)
+        clip(page, False, SHARE)
+        page.locator(MAP + '[data-lat]').fill('91')
+        expect(result.locator('[data-point-preview]')).to_have_text('')
+        expect(page.locator(MAP + '[data-pin]')).to_be_disabled()
+        expect(clip(page, menu=SHARE).locator('[data-chrome-share-action]')).to_have_count(0)
+    finally:
+        page.close()
+
+
 def test_maps_url_storage_and_clipboard_fallbacks(site, browser):
     page = browser.new_page()
     try:
@@ -221,7 +255,8 @@ def test_maps_url_storage_and_clipboard_fallbacks(site, browser):
         assert page.evaluate('window.fallbackCopy') == page.locator(MAP + '[data-open="apple"]').get_attribute('href')
         clip(page, False, SHARE)
         page.evaluate("() => { document.execCommand = () => false; }")
-        page.locator(MAP + '[data-share]').click()
+        expect(page.locator(MAP + '[data-share]')).to_be_hidden()
+        clip(page, menu=SHARE).locator('[data-chrome-share-action]').click()
         expect(page.locator(MAP + '[data-note]')).to_contain_text('選択したテキスト')
         text = page.locator(MAP + '[data-share-text]')
         expect(text).to_be_focused()
