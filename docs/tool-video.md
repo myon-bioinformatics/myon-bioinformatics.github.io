@@ -4,18 +4,26 @@
 
 ```toon
 app: video
-words[51]{name,text}:
+words[59]{name,text}:
+  drawing,対話図
+  story,▶ Story
+  back,タイムラインに戻る
+  story_help,図とStoryを切り替えられます。Storyの指定がない場合は読み上げ欄の文章と時間を字幕に使います。WebMにはStoryの音声が入ります。工房の効果音と読み上げ音声は含みません。
+  story_error,図またはStoryを開けませんでした。入力とブラウザの対応状況を確認してください。
+  story_ready,Storyを表示中です。WebMでこのStoryを書き出します。
+  diagram_ready,対話図を表示中です。Storyに切り替えると動画を書き出せます。
+  story_busy,処理中です。停止してから開いてください。
   preview,プレビューと再生
   play,▶ 再生
   stop,■ 停止
   export,💾 WebM
   export_io,WebM を書き出す
-  export_tip,プレビューと同じタイムラインを WebM にします
+  export_tip,タイムラインまたは表示中の Story を WebM にします
   save_plan,🧾 計画
   save_plan_io,計画 JSON を書き出す
   save_plan_tip,中間の計画だけを JSON で残します
-  open_plan,📂 計画
-  open_plan_io,計画 JSON を読み込む
+  open_plan,📂 計画・図
+  open_plan_io,計画または Archify の図を JSON で読み込む
   ready,見本は資料を PDF に保存する手順です。▶ で再生し、読み上げや画像・効果音を編集できます。
   stage,プレビュー
   layers,🔍 中間データ
@@ -69,6 +77,14 @@ words[51]{name,text}:
 | 🔍 | 計画 JSON など中間データを表示 |
 | 💾 WebM | 同じタイムラインを WebM に書き出し（字幕＋効果音。合成音声はプレビュー用） |
 | 🧾 / 📂 計画 | 計画 JSON の書き出し・読み込み（媒体ファイルは再選択） |
+
+## 対話図と Story
+
+「📂 計画・図」で Archify の図 JSON を開きます。図の検索・拡大や階層の折り畳みは図種に応じて使えます。
+Story を選ぶと、読み上げ欄の文章と指定時間を字幕にした動画を確認できます。
+場面や注目点を指定する場合は、図を `diagram`、公式の第2版の原稿または第1版のショット計画を `story` に入れた JSON を開きます。
+「💾 WebM」で表示中の Story を出力します。HTTPS または localhost で、VP9 と Opus の WebCodecs エンコードに対応したブラウザが必要です。
+処理中の「■ 停止」は書き出しを中止します。「タイムラインに戻る」で元の編集内容に戻ります。
 
 ## 💡 ヒント
 

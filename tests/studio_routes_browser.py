@@ -1983,3 +1983,33 @@ def test_spectral_readouts_are_local_and_independent(staged_chromium, width, hei
             assert observation["dots"] and all(abs(dot - observation["cursor"]) <= 1.5 for dot in observation["dots"])
         assert not errors, errors
 
+
+
+@pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged Archify viewer")
+@pytest.mark.parametrize("width", [320, 1280])
+def test_video_archify_uses_local_viewer_and_restores_timeline(staged_chromium, width):
+    with staged_chromium.new_context(viewport={"width": width, "height": 800}) as context:
+        page = context.new_page()
+        modules = []
+        page.on("request", lambda request: modules.append(request.url)
+                if request.url.endswith("/vendor/archify-viewer.mjs") else None)
+        page.goto(os.environ["STUDIO_ORIGIN"] + "/tools/#video")
+        page.wait_for_function("uiViews.current === 'video'")
+        speech = page.locator("#video-speech")
+        speech.fill("水位を比較する|1200")
+        assert not modules
+        diagram = {"schema_version": 1, "diagram_type": "tree", "meta": {"title": "FFSS"},
+                   "nodes": [{"id": "root", "label": "FFSS"}, {"id": "child", "label": "水槽", "parent": "root"}]}
+        page.locator("#video-open-plan").set_input_files(
+            {"name": "diagram.json", "mimeType": "application/json", "buffer": json.dumps(diagram).encode()})
+        doc = page.frame_locator("#video-document iframe")
+        toggle = doc.locator("[data-tree-toggle]").first
+        toggle.click()
+        expect(toggle).to_have_attribute("aria-expanded", "false")
+        page.locator("#video-story").click()
+        expect(doc.locator("html")).to_have_attribute("data-story-ready", "true")
+        expect(doc.locator(".timeline")).to_be_visible()
+        assert len(modules) == 1
+        page.locator("#video-return").click()
+        expect(page.locator("#video-document iframe")).to_have_count(0)
+        expect(speech).to_have_value("水位を比較する|1200")

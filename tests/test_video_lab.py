@@ -73,6 +73,16 @@ class VideoLabTests(unittest.TestCase):
         self.assertIn(f'src="/{self.lab.PLAYER}"', self.page)
         self.assertEqual(set(self.parts), {self.lab.PANEL, self.lab.PLAYER})
 
+    def test_archify_reuses_the_plan_input_and_webm_action(self):
+        self.assertIn('import("../vendor/archify-viewer.mjs")', self.player)
+        self.assertNotIn('src="../vendor/archify-viewer.mjs"', self.page)
+        self.assertIn('shots:speechPlan()', self.player)
+        self.assertIn('await exportWebM(state.story', self.player)
+        self.assertEqual(self.page.count('id="video-export"'), 1)
+        self.assertEqual(self.page.count('id="video-open-plan"'), 1)
+        self.assertIn('id="video-archify" hidden', self.page)
+        self.assertIn('name = "archify-viewer"', (ROOT / "pipelines/pages-browser-modules.toml").read_text())
+
     def test_player_reuses_pswb_timeline_and_exports_webm(self):
         self.assertIn('from "../vendor/pswb/js/media-timeline.js"', self.player)
         self.assertIn("createMediaTimeline", self.player)
