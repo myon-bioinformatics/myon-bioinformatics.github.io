@@ -51,16 +51,21 @@ def _texts(name):
     return escape(said, quote=False).replace("'", "&#x27;")
 
 
-w = _said
-orders = WORDS["song_orders"].split("、")
-EDITOR_HTML = f"""<section id="composition" class="ui-panel" data-music-editor data-ui-records>
+def editor_html():
+    """Render the composer with the pinned PSWB provider when mounting it."""
+    from pysaiyanweboo import input_enterkeyhint
+
+    w = _said
+    orders = WORDS["song_orders"].split("、")
+
+    return f"""<section id="composition" class="ui-panel" data-music-editor data-ui-records>
   <h2>{w("song_title")}</h2>
   <div class="ui-studio-row">
     <label>{w("song_key")} <select class="ui-input" id="song-key" data-ui-draft="portfolio-song-key">""" + "".join(   # ⭕ the circle of fifths: each key beside its neighbours, the relative minors after
         f'<optgroup label="{escape(label, quote=True)}">' + "".join(f"<option>{name}</option>" for name in names.split()) + "</optgroup>" for label, names in KEYS) + f"""</select></label>
-    <label>{_marked("song_bpm", "BPM")} <input class="ui-input" type="number" id="song-bpm" list="song-bpm-presets" inputmode="numeric" autocomplete="off" data-ui-draft="portfolio-song-bpm" value="120" placeholder="{w("song_example", text="120")}" min="30" max="300" required></label>
+    <label>{_marked("song_bpm", "BPM")} <input class="ui-input" type="number" id="song-bpm"{input_enterkeyhint("next")} list="song-bpm-presets" inputmode="numeric" autocomplete="off" data-ui-draft="portfolio-song-bpm" value="120" placeholder="{w("song_example", text="120")}" min="30" max="300" required></label>
     <datalist id="song-bpm-presets"><option value="60"><option value="80"><option value="100"><option value="120"><option value="140"><option value="160"></datalist>
-    <label>{w("song_order")} <input class="ui-input" id="song-order" list="song-order-presets" autocomplete="off" autocapitalize="off" data-ui-draft="portfolio-song-order" value="{escape(orders[0], quote=True)}" placeholder="{w("song_example", text=orders[0])}"></label>
+    <label>{w("song_order")} <input class="ui-input" id="song-order"{input_enterkeyhint("done")} list="song-order-presets" autocomplete="off" autocapitalize="off" data-ui-draft="portfolio-song-order" value="{escape(orders[0], quote=True)}" placeholder="{w("song_example", text=orders[0])}"></label>
     <datalist id="song-order-presets">""" + "".join(f'<option value="{escape(order, quote=True)}">' for order in orders) + f"""</datalist>
   </div>
   <div class="listen-grid" data-song-tracks role="group" aria-label="{w("song_tracks")}">
@@ -153,7 +158,6 @@ EDITOR_HTML = f"""<section id="composition" class="ui-panel" data-music-editor d
     <p class="ui-status" id="song-soundtest-status" role="status">{_marked("song_soundtest_hint", "dBFS")}</p>
   </details>
 </section>"""
-del w, orders
 
 
 def effects_html(effects=SFX):
@@ -955,7 +959,9 @@ def attach_music_view(panels):
     if panel not in lab or b"</body>" not in lab:
         raise ValueError("The staged music view needs the listening disclosure and closing body")
     player = f'<script type="module" src="/{PLAYER}"></script>'.encode()
-    editor = EDITOR_HTML.replace("\n</section>", "\n  " + effects_html() + "\n</section>") if SFX else EDITOR_HTML
+    editor = editor_html()
+    if SFX:
+        editor = editor.replace("\n</section>", "\n  " + effects_html() + "\n</section>")
     panels[music] = (lab.replace(panel, editor.encode() + panel, 1).replace(b"</body>", player + b"</body>", 1), owner)
     return True
 
