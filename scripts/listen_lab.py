@@ -39,12 +39,12 @@ from ssislib.wave import sample_wave
 _DW_SPEC = importlib.util.spec_from_file_location("portfolio_dragowing", _ROOT / "vendor" / "dragowing" / "dragowing.py")
 dw = importlib.util.module_from_spec(_DW_SPEC)
 _DW_SPEC.loader.exec_module(dw)
-# 📝 What the page says is the manuscript's (docs/tool-listen.md, its app: listen fence), read with the site's rich Markdown.
+# 📝 What the page says is the manuscript's (docs/site.md#listen, its app: listen fence), read with the site's rich Markdown.
 _RM_SPEC = importlib.util.spec_from_file_location("portfolio_listen_rich_markdown", _ROOT / "tools" / "rich_markdown.py")
 _rm = importlib.util.module_from_spec(_RM_SPEC)
 _RM_SPEC.loader.exec_module(_rm)
-MANUSCRIPT = "docs/tool-listen.md"
-TITLE, WORDS, ABBR = _rm.app_words((_ROOT / MANUSCRIPT).read_text(encoding="utf-8"), "listen")
+MANUSCRIPT = "docs/site.md#listen"
+TITLE, WORDS, ABBR = _rm.app_words(_rm.read(MANUSCRIPT), "listen")
 
 RATE = 8000
 SAMPWIDTH = 2

@@ -3,6 +3,7 @@ import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+SITE_READ = __import__('runpy').run_path(str(ROOT / 'tools/rich_markdown.py'))['read']   # 📄 a page of docs/site.md
 SKIP = re.compile(r'type="(checkbox|radio|range|hidden|button|file|color|submit)"|\bvalue="')
 
 
@@ -73,19 +74,19 @@ def test_controls_use_datalists_abbr_and_modern_css():
     pages = (ROOT / "scripts" / "project_pages.py").read_text(encoding="utf-8")
     assert 'list="molecule-id-presets"' in pages and '<datalist id="molecule-id-presets">' in pages
     assert 'translate="no"' in pages
-    chat_words = (ROOT / 'docs/chat.md').read_text(encoding='utf-8')
+    chat_words = SITE_READ('docs/site.md#💬 横断チャットのコマンド')
     assert "abbr_marked(words['page_report_summary'], {'JUnit XML': words['page_junit']})" in pages
     assert '"page_junit"\n    text: "JUnit 形式のテスト結果 XML"' in chat_words
     studio = (ROOT / "scripts" / "publish_composition.py").read_text(encoding="utf-8")
     for list_id in ("song-bpm-presets", "song-order-presets"):
         assert f'list="{list_id}"' in studio and f'<datalist id="{list_id}">' in studio
     assert 'translate="no"' in studio and "_marked(" in studio
-    assert "ERB,Equivalent" in (ROOT / "docs" / "tool-listen.md").read_text(encoding="utf-8") and "dBFS,decibels" in (ROOT / "docs" / "tool-listen.md").read_text(encoding="utf-8")
+    assert "ERB,Equivalent" in SITE_READ("docs/site.md#listen") and "dBFS,decibels" in SITE_READ("docs/site.md#listen")
     assert 'popovertarget="song-syntax-help"' in studio and 'id="song-syntax-help" popover' in studio
     rich = (ROOT / "tools" / "rich_markdown.py").read_text(encoding="utf-8")
     assert '<abbr title="Comma-Separated Values">CSV</abbr>' in rich
     listen = (ROOT / "scripts" / "listen_lab.py").read_text(encoding="utf-8")
-    assert "LPF,Low-Pass Filter（低域通過フィルタ）" in (ROOT / "docs" / "tool-listen.md").read_text(encoding="utf-8")   # 📝 abbr in its manuscript
+    assert "LPF,Low-Pass Filter（低域通過フィルタ）" in SITE_READ("docs/site.md#listen")   # 📝 abbr in its manuscript
     assert 'abbr_marked' in listen and 'def abbr_marked(' in rich   # 📝 the markup is rich_markdown's, shared with ⚛️
     assert 'type="checkbox" switch' in studio
     assert "field-sizing:content" in listen and "accent-color:var(--ui-accent)" in listen

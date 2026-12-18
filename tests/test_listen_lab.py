@@ -481,7 +481,7 @@ class ListenPanelTests(unittest.TestCase):
         cls.tmpdir.cleanup()
 
     def test_what_the_panel_says_is_the_manuscripts(self):
-        """📝 Labels, metrics, ▶ / ⏹ and the intro's abbreviations come from docs/tool-listen.md's app: listen fence."""
+        """📝 Labels, metrics, ▶ / ⏹ and the intro's abbreviations come from docs/site.md#listen's app: listen fence."""
         for source in lab.SOURCES:
             self.assertIn(lab.WORDS[source], self.page)
         self.assertIn('<abbr title="Low-Pass Filter（低域通過フィルタ）">LPF</abbr>', self.page)

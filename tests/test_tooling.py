@@ -13,6 +13,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
+SITE_READ = __import__('runpy').run_path(str(ROOT / 'tools/rich_markdown.py'))['read']   # 📄 a page of docs/site.md
 
 
 from scripts.cli_support import cli_args
@@ -530,9 +531,9 @@ def test_refresh_and_cli_output_are_reproducible(tmp_path):
         'pyproject.toml', 'uv.lock', 'vendor.lock.json', 'profile.json', 'services.json', 'projects.json',
         'api/repos.json',
         'scripts/project_pages.py', 'scripts/front_page.py', 'scripts/map_tool.py',
-        'tools/rich_markdown.py', 'docs/better-than-word-presets.toon', 'docs/intro.md', 'docs/intro.ja.md', 'docs/simulation.md',
-        *(path for path, _ in load_module('fixture_rich_markdown_presets', 'tools/rich_markdown.py').preset_entries()),
-        'scripts/london-dragon.json', 'scripts/chat.py', 'docs/chat.md', 'scripts/publish_composition.py',   # 💬 the chat and its commands' manuscript
+        'tools/rich_markdown.py', 'docs/better-than-word-presets.toon', 'docs/site.md', 'docs/intro.ja.md',
+        *(path for path, _ in load_module('fixture_rich_markdown_presets', 'tools/rich_markdown.py').preset_entries() if '#' not in path),
+        'scripts/london-dragon.json', 'scripts/chat.py', 'scripts/publish_composition.py',   # 💬 the chat (its commands: a page of docs/site.md)
         'tools/vendor/lab/mcp_inprocess.py', 'tools/vendor/lab/LICENSE',                    # the chat's required stdlib provider
         'vendor/xprobe.py', 'vendor/xprobe-LICENSE',                                      # the chat's canonical search provider
         'scripts/listen_lab.py', 'vendor/ssislib/__init__.py', 'vendor/ssislib/wave.py', 'vendor/ssislib/result_summary.py', 'vendor/ssislib/signal.py',   # 🎧 the listen card's maker and what it loads
@@ -547,7 +548,6 @@ def test_refresh_and_cli_output_are_reproducible(tmp_path):
         'vendor/ironlib/pptx_mapping.py', 'vendor/ironlib/slide_shell.json',                  # 📝 and its slide writer (tools/rich-markdown/python.json)
         *(source.relative_to(ROOT) for source in sorted((ROOT / 'scripts').glob('world*.py'))),
         *(source.relative_to(ROOT) for source in sorted((ROOT / 'docs').glob('world-*.md'))),   # 📝 the worlds' manuscripts
-        *(source.relative_to(ROOT) for source in sorted((ROOT / 'docs').glob('tool-*.md'))),    # 🧰 the tools' manuscripts around their apps
         'docs/icons.md',                                                                       # 🛖 the world's own icon registry (scripts/world.py)
         'pipelines/pages-browser-modules.toml',                                                # 📜 which modules' OSS the side's 🚪 lists
     ):
@@ -841,9 +841,9 @@ def test_the_composer_mounts_with_the_python_song_model_and_pswb_player(tmp_path
 
 
 def test_what_the_molecule_viewer_says_is_the_manuscripts():
-    """⚛️ The viewer's words (page, module and the contact kinds' names) are docs/tool-molecule.md's ``app: molecule`` fence."""
+    """⚛️ The viewer's words (page, module and the contact kinds' names) are docs/site.md#molecule's ``app: molecule`` fence."""
     import pysaiyanweboo as ui
-    text = (ROOT / 'docs/tool-molecule.md').read_text(encoding='utf-8')
+    text = SITE_READ('docs/site.md#molecule')
     title, words, abbr = assets._rich().app_words(text, 'molecule')
     assert (assets.MOLECULE_TITLE, assets.MOLECULE_WORDS, assets.MOLECULE_ABBR) == (title, words, abbr)
     assert [label for _, label, _ in assets.MOLECULE_LABELS] == [words[key] for key, _, _ in assets.MOLECULE_LABELS]

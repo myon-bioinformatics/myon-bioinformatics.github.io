@@ -43,7 +43,7 @@ class VideoLabTests(unittest.TestCase):
         self.assertIn(f'<h1>{card["title"]}</h1>', self.page)
 
     def test_what_the_panel_and_module_say_is_the_manuscripts(self):
-        """📝 Every word the panel or its module says is in docs/tool-video.md's app: video fence, and every one is used."""
+        """📝 Every word the panel or its module says is in docs/site.md#video's app: video fence, and every one is used."""
         lab = self.lab
         said = json.loads(html.unescape(re.search(r'data-words="([^"]*)"', self.page)[1]))
         self.assertEqual(set(said), set(lab.SCRIPT_WORDS))

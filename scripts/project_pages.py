@@ -191,7 +191,7 @@ def tools_places(prefix: str = '../') -> list[dict]:
 
 @functools.lru_cache(maxsize=None)
 def _site() -> dict:
-    """🧰 What docs/intro.md's 🧰 Tools says of the site itself: ``site`` (the one screen's ``about`` and ``label``, ``not_recorded``,
+    """🧰 What docs/site.md's 🧰 Tools says of the site itself: ``site`` (the one screen's ``about`` and ``label``, ``not_recorded``,
     README's ``readme`` heading and ``this_site``) and, as ``words``, its ``words`` rows that name no tool (🌐's names for the
     site's own controls, ``{ja: [the ten other languages]}``)."""
     front = _front_module()
@@ -204,7 +204,7 @@ def tools_words() -> dict[str, list[str]]:
     own words (``_site``: 開く, the word every card's first link says, and the rest), and 💾 📂's MusicXML words from the music
     studio's manuscript (English for every other language until it says them), as PySaiyanWeBoo's chrome takes them: wherever a
     page shows one (the board, ☰, 🚪, a card), it reads in the visitor's language."""
-    _, said, _ = _rich().app_words((ROOT / 'docs/tool-listen.md').read_text(encoding='utf-8'), 'listen')
+    _, said, _ = _rich().app_words(_rich().read('docs/site.md#listen'), 'listen')
     music = {said[name]: [said[name + '_en']] * 10 for name in ('song_import', 'song_export')}
     return {**_site()['words'], **music, **{ja: row for card in _front_module().PORTAL for ja, row in card.get('words', {}).items()}}
 
@@ -321,14 +321,14 @@ def add_site_chrome(page: str, path: str, tools: dict | None = None, *, title: s
 
 
 def render_front(root: Path = ROOT, samples=frozenset(), *, snapshot: tuple[str, tuple[dict, ...]] | None = None) -> dict[str, bytes]:
-    """The portfolio's own front page (scripts/front_page.py), built from docs/intro.md and api/repos.json, with the
+    """The portfolio's own front page (scripts/front_page.py), built from docs/site.md and api/repos.json, with the
     site's shared header, side and foot (``add_site_chrome``: the board reads the page's description, ☰ lists its sections).
 
     It is not in the lock: api/repos.json is refreshed by a workflow, and the page must follow it without a lock refresh."""
     import pysaiyanweboo as ui
     front = _front_module()
     document, doors = _front_snapshot(root, samples) if snapshot is None else snapshot
-    for part in _rich().help_parts(ui, (root / front.MANUSCRIPT).read_text(encoding='utf-8'), 'home')[1]:   # ❓ 💡 as 🧰 Tools' 🏠
+    for part in _rich().help_parts(ui, _rich().read(front.MANUSCRIPT, root), 'home')[1]:   # ❓ 💡 as 🧰 Tools' 🏠
         document = ui.add_part(document, part)
     page = add_site_chrome(document, 'index.html', chat_tool(), title='MYON', home=False, doors=doors,
                            oss=oss_doors('{documents}'))   # 📜 the rich Markdown's Shiki and Temml
@@ -336,13 +336,13 @@ def render_front(root: Path = ROOT, samples=frozenset(), *, snapshot: tuple[str,
 
 
 def maps_panel(ui) -> str:
-    """📍 The map tool, with its manuscript's representative places (docs/tool-maps.md)."""
+    """📍 The map tool, with its manuscript's representative places (docs/site.md#maps)."""
     return load_module('map_tool', 'scripts/map_tool.py').map_document(ui)
 
 
 def gif_panel(ui) -> str:
     """🎞 PySaiyanWeBoo's GIF maker."""
-    return ui.gif_maker_document(filename='gif-kobo.gif', css=ui.bundled_css(), intro='')   # 📂 💾 the header's; its words: docs/tool-gif.md
+    return ui.gif_maker_document(filename='gif-kobo.gif', css=ui.bundled_css(), intro='')   # 📂 💾 the header's; its words: docs/site.md#gif
 
 
 # ⚛️ The molecule viewer: atoms are 3Dmol's (MAKIMONO's builder puts the pinned 3dmol.mjs in tools/vendor/ at deploy), the
@@ -350,10 +350,10 @@ def gif_panel(ui) -> str:
 # 📏 MAKIMONO's room directly calls SSIS geometry and DRAgoWing contact_report_svgs from tools/molecule/python.json.
 # 3Dmol draws candidates and highlights atoms selected by SSIS's bin_index; Pyodide loads on the first measurement.
 MOLECULE_FORMATS = {'pdb': 'pdb', 'ent': 'pdb', 'cif': 'cif', 'mmcif': 'cif', 'sdf': 'sdf', 'mol': 'sdf', 'mol2': 'mol2', 'xyz': 'xyz'}
-# ⚛️ What the viewer says is docs/tool-molecule.md's (its ``app: molecule`` fence); here are only the contact kinds' order and
+# ⚛️ What the viewer says is docs/site.md#molecule's (its ``app: molecule`` fence); here are only the contact kinds' order and
 # optional overlay colours, each kind's label being the manuscript word of its id. Neither measurement nor figure implementation.
 MOLECULE_TITLE, MOLECULE_WORDS, MOLECULE_ABBR = load_module('rich_markdown', 'tools/rich_markdown.py').app_words(
-    (ROOT / 'docs/tool-molecule.md').read_text(encoding='utf-8'), 'molecule')
+    load_module('rich_markdown', 'tools/rich_markdown.py').read('docs/site.md#molecule'), 'molecule')
 MOLECULE_LABELS = tuple((key, MOLECULE_WORDS[key], color) for key, color in (
     ('geometry-contact', None), ('hydrogen-bond-candidate', '#2da44e'), ('salt-bridge-candidate', '#db6d28'),
     ('disulfide-candidate', '#bf8700'), ('phosphate-contact-candidate', '#0e7490'), ('ionic-contact-candidate', '#c2410c'),
@@ -1097,7 +1097,7 @@ MODEL_IMPORT = 'import {createLocalModel} from "./vendor/pswb/js/local-model.js"
 
 CHAT_JS = ('import {pythonRoom} from "./vendor/pswb/js/async-task.js"; ' + MODEL_IMPORT + '\n') + r"""const $ = (s) => document.querySelector(s);
 const cfg = JSON.parse($("#chat-config").textContent);
-const words = cfg.words, word = (name, values) => words[name].replace(/[{](\w+)[}]/g, (_, key) => values[key]);   // 💬 docs/chat.md's script_ words
+const words = cfg.words, word = (name, values) => words[name].replace(/[{](\w+)[}]/g, (_, key) => values[key]);   // 💬 docs/site.md's 💬 command page's script_ words
 // 💬 The chat is the header's (PySaiyanWeBoo's chrome, a tool of kind chat): it opens beside whichever tool is in view, and stays open.
 const talk = $(".ui-chrome [data-menu=chat]"), [chat] = pswbChat.bindChat(talk);
 // 🐍 The shared PSWB room owns the worker, its source bundle, and teardown; this page owns status and command wiring.
@@ -1264,7 +1264,7 @@ def chat_sources() -> dict[str, str]:
     """The Python the page writes into Pyodide: chat.py and the pinned modules it imports, by file name (a package's as folder/file)."""
     chat = _chat()
     sources = {'chat.py': (ROOT / 'scripts/chat.py').read_text(encoding='utf-8'),
-               'chat.md': (ROOT / 'docs/chat.md').read_text(encoding='utf-8')}   # 💬 the commands' manuscript, beside chat.py
+               'chat.md': chat.manuscript_page((ROOT / 'docs/site.md').read_text(encoding='utf-8'))}   # 💬 the commands' page, beside chat.py
     for path in sorted((ROOT / 'vendor/toon_format').glob('*.py')):   # 📦 the pinned TOON codec the manuscript is read with
         sources[f'toon_format/{path.name}'] = path.read_text(encoding='utf-8')
     for name in chat.MODULES:
@@ -1644,7 +1644,7 @@ def simplex_cells_document(page: str, source: str) -> str:
     parsing, formulas, SVG and persistence; Ironmate still owns its workbook.
     Both the pinned CI and current provider expose these named HTML elements.
     """
-    title, words, _ = _rich().app_words((ROOT / source).read_text(encoding='utf-8'), 'simplex-cells')
+    title, words, _ = _rich().app_words(_rich().read(source), 'simplex-cells')
     table = re.search(r'<details class="hm-details" id="table-details" open hidden>.*?</details>', page, re.S)
     target = re.search(r'(?<=</header>)\s*', page)
     if not table or not target:
@@ -1880,7 +1880,7 @@ def render_shell(ui, panels: dict[str, tuple[bytes | None, str | None]], samples
                                 groups=[group for group in groups if set(group) <= names],
                                 home={'title': '🧰 Tools', 'heading': '🧰 Tools', 'about': description,
                                       'entry_titles': {place['id']: place['label'] for place in places.values() if place['id'] in names}})
-    _, helps = _rich().help_parts(ui, (ROOT / front.MANUSCRIPT).read_text(encoding='utf-8'), 'home')   # ❓ 💡 🏠's own, the top's too
+    _, helps = _rich().help_parts(ui, _rich().read(front.MANUSCRIPT), 'home')   # ❓ 💡 🏠's own, the top's too
     screen['html'] = screen['html'].replace('</ul></main></section>', '</ul></main>' + ''.join(part['html'] for part in helps) + '</section>', 1)
     mark = '<!-- 🧰 views -->'                                             # the chrome first: a view's own header (🌍) is not the screen's
     sheet = posixpath.relpath(ASSET_BASE + 'css/bundle.css', posixpath.dirname(SHELL_PAGE))          # 🎨 the shared sheet, one file for both
@@ -1994,7 +1994,7 @@ def stage(output: Path, root: Path = ROOT) -> None:
 
 
 def stage_gradation(output: Path, level: str, root: Path = ROOT) -> None:
-    """📶 Stage the site with every 🧰 page's manuscript (docs/intro.md ``pages``) cut to one ``level`` of its gradation
+    """📶 Stage the site with every 🧰 page's manuscript (docs/site.md ``pages``) cut to one ``level`` of its gradation
     (tools/rich_markdown.py ``gradation``, from bare to everything). It is staged from a copy of the source by that copy's own
     ``--stage``, so the tree stays as written; checkouts the tools are built from (.test-deps) are shared, not copied."""
     if level not in _rich().GRADATION:
@@ -2006,9 +2006,11 @@ def stage_gradation(output: Path, level: str, root: Path = ROOT) -> None:
             '.git', '.venv', '.test-deps', 'node_modules', 'test-results', 'reports', '_site', '__pycache__'))
         if (root / '.test-deps').is_dir():
             (copy / '.test-deps').symlink_to((root / '.test-deps').resolve(), target_is_directory=True)
-        for row in _front_module().manuscript(root)['pages']:
-            path = copy / row['source']
-            path.write_text(_rich().gradation((root / row['source']).read_text(encoding='utf-8'), level), encoding='utf-8')
+        rich, wired = _rich(), _front_module().wiring(_front_module().manuscript(root), root)
+        tools = {rich.read(wired[row['tool']]['source'], root) for row in _front_module().manuscript(root)['pages']}
+        pages = rich.site_split((root / rich.SITE).read_text(encoding='utf-8'))
+        (copy / rich.SITE).write_text(rich.site_join(rich.gradation(page, level) if page in tools else page for page in pages),
+                                      encoding='utf-8')
         subprocess.run([sys.executable, str(copy / 'scripts/project_pages.py'), '--stage', str(Path(output).resolve())],
                        check=True, cwd=copy)
 
@@ -2048,7 +2050,7 @@ def refresh_lock(root: Path = ROOT) -> dict:
         'outputs': {target: hashlib.sha256(data).hexdigest() for target, data in render(ui).items()},
     }
     (root / 'pswb-assets.lock.json').write_text(json.dumps(lock, indent=2) + '\n', encoding='utf-8')
-    for name, text in _front_module().public_json(root).items():         # 📤 profile.json / projects.json from the manuscript (docs/intro.md)
+    for name, text in _front_module().public_json(root).items():         # 📤 profile.json / projects.json from the manuscript (docs/site.md)
         (root / name).write_text(text, encoding='utf-8')
     readme = root / 'README.md'
     if readme.is_file():                                                  # 🧰 the table between its marks, nothing else
@@ -2066,7 +2068,7 @@ def main(argv=None):
     parser.add_argument('--gradation', choices=_rich().GRADATION, metavar='LEVEL',
                         help=f"📶 with --stage: every 🧰 page's manuscript cut to LEVEL ({' / '.join(_rich().GRADATION)})")
     parser.add_argument('--refresh-lock', action='store_true',
-                        help="rewrite pswb-assets.lock.json from the installed generator, profile.json / projects.json from docs/intro.md, and the README's 🧰 table from the cards")
+                        help="rewrite pswb-assets.lock.json from the installed generator, profile.json / projects.json from docs/site.md, and the README's 🧰 table from the cards")
     parser.add_argument('--record-samples', type=Path, metavar='DIR',
                         help="🎥 record a moving sample of every repository's Pages and of every 🧰 Tools card's page under DIR/media/pages/ (Chromium; best effort)")
     parser.add_argument('--record', type=Path, metavar='DIR',

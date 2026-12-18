@@ -132,7 +132,7 @@ class NumberRowTests(unittest.TestCase):
 
 class CompositionWordsTests(unittest.TestCase):
     def test_what_the_composer_says_is_the_manuscripts(self):
-        """🎼 The composer's words (its page and player) are docs/tool-listen.md's ``song_`` words in the app: listen fence."""
+        """🎼 The composer's words (its page and player) are docs/site.md#listen's ``song_`` words in the app: listen fence."""
         import json
         import re
         root = Path(__file__).resolve().parents[1]

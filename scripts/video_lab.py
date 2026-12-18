@@ -14,9 +14,10 @@ import runpy
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-MANUSCRIPT = "docs/tool-video.md"
+MANUSCRIPT = "docs/site.md#video"
 # 📝 What the panel and its module say is the manuscript's (its app: video fence), read with the site's rich Markdown.
-TITLE, WORDS, _ = runpy.run_path(str(ROOT / "tools/rich_markdown.py"))["app_words"]((ROOT / MANUSCRIPT).read_text(encoding="utf-8"), "video")
+_RM = runpy.run_path(str(ROOT / "tools/rich_markdown.py"))
+TITLE, WORDS, _ = _RM["app_words"](_RM["read"](MANUSCRIPT), "video")
 SCRIPT_WORDS = ("speech", "sfx", "gif", "captions", "timeline", "no_timeline", "empty", "exporting", "playing", "no_webm", "saved_webm",
                 "ended", "cannot_play", "hold_of", "start_of", "stopped", "saved_plan", "restored", "unreadable_plan",
                 "story_error", "story_ready", "diagram_ready", "story_busy")   # 🎬 the module's
@@ -123,7 +124,7 @@ import "../vendor/pswb/js/records.js";
 const $ = id => document.getElementById(id);
 const editor = document.querySelector("[data-video-editor]");
 if (!editor) throw new Error("video editor missing");
-const words = JSON.parse(editor.dataset.words);   // 📝 docs/tool-video.md
+const words = JSON.parse(editor.dataset.words);   // 📝 docs/site.md#video
 
 const status = $("video-status");
 const say = text => { status.textContent = text; };

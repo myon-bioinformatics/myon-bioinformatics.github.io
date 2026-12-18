@@ -1,5 +1,5 @@
 """Portfolio map links and local pins: PySaiyanWeBoo's coordinates part (places, 📌 pins, share) fed with the representative places of its
-manuscript (docs/tool-maps.md), and the way from a sheet of Parallel Tokyo to the map."""
+manuscript (docs/site.md#maps), and the way from a sheet of Parallel Tokyo to the map."""
 import html
 import re
 import runpy
@@ -8,7 +8,7 @@ from urllib.parse import urlencode
 
 
 def manuscript(text):
-    """📍 The tool's title, words and places from its manuscript (docs/tool-maps.md): its ``# `` line, and what its ``app: maps`` fence
+    """📍 The tool's title, words and places from its manuscript (docs/site.md#maps): its ``# `` line, and what its ``app: maps`` fence
     carries, ``words`` (name, text: PySaiyanWeBoo's coordinates part, a word left out stays English), ``places`` (id, label, lat, lon: the
     representative places to pick from, the first is where the map starts) and ``tokyo`` (name, text: ``link`` on a sheet of Parallel Tokyo,
     ``noscript`` without JavaScript)."""
@@ -30,8 +30,8 @@ def manuscript(text):
 
 
 ROOT = Path(__file__).resolve().parents[1]
-MANUSCRIPT = 'docs/tool-maps.md'
-TITLE, WORDS, PLACES, TOKYO = manuscript((ROOT / MANUSCRIPT).read_text(encoding='utf-8'))
+MANUSCRIPT = 'docs/site.md#maps'
+TITLE, WORDS, PLACES, TOKYO = manuscript(runpy.run_path(str(ROOT / 'tools/rich_markdown.py'))['read'](MANUSCRIPT))
 COORDINATES_MODULE = '<script type="module" src="./vendor/pswb/js/coordinates.js"></script>'   # 🧰 from tools/ (the screen)
 
 
@@ -50,7 +50,7 @@ def map_spec(places=None):
 
 
 def map_document(ui):
-    # 📝 the notes under it are the manuscript's (docs/tool-maps.md, below its app: maps fence)
+    # 📝 the notes under it are the manuscript's (docs/site.md#maps, below its app: maps fence)
     body = (f'<main class="ui-page"><h1>{html.escape(TITLE)}</h1>' + ui.coordinates_html(map_spec())
             + f'<noscript><p>{html.escape(TOKYO["noscript"])}</p></noscript></main>')
     # 🧰 The screen shows this panel when asked for: the world may have loaded the module first, so the part is bound here (once).
