@@ -62,8 +62,7 @@ WIRING = {
              'links': [('開く →', './tools/#simplex-cells')]},
  'model-studio': {'make': 'scripts/model_studio.py:model_panel'},
  'chat': {'make': 'chat_panel', 'record': 'record_chat'},
- 'gif': {'make': 'gif_panel'},
- 'video': {'make': 'scripts/video_lab.py:video_panel'},
+ 'motion': {'make': 'scripts/motion_lab.py:motion_panel'},
  'listen': {'make': 'scripts/listen_lab.py:listen_panel'},
  'molecule': {'make': 'molecule_panel'},
  'simulation': {'make': 'scripts/pocket_lab.py:pocket_panel'}}

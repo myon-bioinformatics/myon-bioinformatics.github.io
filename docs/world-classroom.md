@@ -264,7 +264,7 @@ IDs remain stable so stored progress can be restored. The 730 available experien
 points are awarded on first completion; removing and collecting an item again adds no
 experience. The progress list links back to the actual map spots. A standalone page
 links to the public Chat and GIF Studio tools; the site generator resolves those links to
-its own `#chat` and `#gif` routes when embedding the world, including local previews.
+its own `#chat` and `#motion` routes when embedding the world, including local previews.
 
 `tests/test_world_tokyo.py` covers the geography, all five key chains, content inventory,
 progress IDs and route contracts. `CitiesTests` in `tests/world_browser.py` exercises

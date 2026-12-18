@@ -65,20 +65,20 @@ def _png(width, height, rgb):
             + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b""))
 
 
-# ═══ 🎞 GIF工房 and 🎥 moving samples (PySaiyanWeBoo gif.js) ═══════════════════════════════════════════════════
+# ═══ 🎬 動画・GIF工房 and 🎥 moving samples (PySaiyanWeBoo gif.js) ═══════════════════════════════════════════════════
 
 def test_gif_workshop_turns_picked_images_into_one_gif(page, tmp_path):
     (tmp_path / "red.png").write_bytes(_png(64, 48, (229, 57, 53)))
     (tmp_path / "blue.png").write_bytes(_png(48, 64, (30, 136, 229)))
     requests = []
     page.on("request", lambda request: requests.append(request.url))
-    page.goto("/tools/#gif")
-    page.wait_for_function("uiViews.current === 'gif' && document.querySelector('.ui-chrome[data-js]')")
+    page.goto("/tools/#motion")
+    page.wait_for_function("uiViews.current === 'motion' && document.querySelector('.ui-chrome[data-js]')")
     opens, saves = '.ui-chrome [data-menu="open"]', '.ui-chrome [data-menu="save"]'
     expect(page.locator("#gif-files")).to_be_hidden()                                           # 📂 the header takes the images, not the tool
     expect(page.locator("#gif-pointer-file")).to_be_hidden()
     page.click(opens + " > summary")
-    assert page.locator(opens + " [data-chrome-io-row] label").all_text_contents() == ["🖼 画像", "👆 ポインタ画像"]
+    assert {"🖼 画像", "👆 ポインタ画像"} <= set(page.locator(opens + " [data-chrome-io-row] label").all_text_contents())   # 🎬 beside the timeline's own
     with page.expect_file_chooser() as chooser:
         page.click(opens + ' [data-chrome-io-row] label:has-text("🖼 画像")')
     assert chooser.value.is_multiple()
@@ -89,9 +89,9 @@ def test_gif_workshop_turns_picked_images_into_one_gif(page, tmp_path):
     assert page.locator("#gif-save").get_attribute("href").startswith("blob:")
     expect(page.locator("#gif-save")).to_be_hidden()                                            # 💾 and the header saves it, once there is one
     page.click(saves + " > summary")
-    expect(page.locator(saves + " [data-chrome-io-row] a")).to_have_text(["🎞 GIF"])
+    expect(page.locator(saves + " [data-chrome-io-row] a")).to_contain_text(["🎞 GIF"])                 # 🎬 beside the timeline's WebM and plan
     with page.expect_download() as download:
-        page.click(saves + " [data-chrome-io-row] a")
+        page.click(saves + ' [data-chrome-io-row] a:has-text("🎞 GIF")')
     assert Path(download.value.path()).read_bytes()[:6] == b"GIF89a" and download.value.suggested_filename.endswith(".gif")
     head = page.evaluate("async () => [...new Uint8Array(await (await fetch(document.getElementById('gif-preview').src)).arrayBuffer()).slice(0, 6)]")
     assert bytes(head) == b"GIF89a"
@@ -673,6 +673,20 @@ def test_every_tool_page_says_its_own_help_from_the_same_side(page, site, tool):
         "steps => steps.map(step => [step.dataset.uiCoachTarget, !!step.ownerDocument.querySelector(step.dataset.uiCoachTarget)])")
     assert targets and all(found for _, found in targets), targets
     assert not errors, errors
+
+
+@pytest.mark.parametrize("old", ("video", "gif"))
+def test_motion_preserves_bookmarks_and_same_tab_routes(page, site, old):
+    page.goto(f"/tools/#{old}")
+    page.wait_for_function("uiViews.current === 'motion' && location.hash === '#motion'")
+    expect(page.locator("section[data-ui-view]#motion")).to_be_visible()
+    for retired in ("video", "gif"):
+        expect(page.locator(f"section[data-ui-view]#{retired}")).to_have_count(0)
+    page.evaluate("fragment => { location.hash = fragment; }", "home")
+    page.wait_for_function("uiViews.current !== 'motion'")
+    page.evaluate("fragment => { location.hash = fragment; }", old)
+    page.wait_for_function("uiViews.current === 'motion' && location.hash === '#motion'")
+    expect(page.locator("section[data-ui-view]#motion")).to_be_visible()
 
 
 @pytest.mark.parametrize("width", (320, 1280))
@@ -1402,20 +1416,20 @@ def test_moving_sample_is_recorded_for_a_pages_url(site, browser, tmp_path):
     pages = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(pages)
     lines = pages.record_samples(tmp_path, {"Portfolio": site[1] + "/index.html", "Gone": site[1] + "/no-such-page/",
-                                            "tools/gif": site[1] + "/tools/#gif", "tools/maps": site[1] + "/tools/#maps",
+                                            "tools/motion": site[1] + "/tools/#motion", "tools/maps": site[1] + "/tools/#maps",
                                             "tools/new": site[1] + "/tools/not-published-yet/"},
-                                 browser=browser, captions={"tools/gif": "🎞 GIF工房", "tools/new": "🆕 新しい道具"},
+                                 browser=browser, captions={"tools/motion": "🎬 動画・GIF工房", "tools/new": "🆕 新しい道具"},
                                  stand_ins={"tools/new": pages.sample_stand_in("🆕 新しい道具")})
     gif = (tmp_path / "media/pages/portfolio.gif").read_bytes()
     assert gif[:6] == b"GIF89a" and lines[0].startswith("🎥 Portfolio: 2 frames")
     assert lines[1] == "⏸ Gone: RuntimeError: HTTP 404"                                   # an error page is not a sample
-    assert (tmp_path / "media/pages/tools/gif.gif").read_bytes()[:6] == b"GIF89a" and lines[2].startswith("🎥 tools/gif: ")   # 🧰 a Tools card's page
+    assert (tmp_path / "media/pages/tools/motion.gif").read_bytes()[:6] == b"GIF89a" and lines[2].startswith("🎥 tools/motion: ")   # 🧰 a Tools card's page
     # 🧰 the next card lives on the same page under another #: it is opened afresh, not taken for a page that did not answer
     assert lines[3].startswith("🎥 tools/maps: "), lines[3]
-    assert (tmp_path / "media/pages/tools/maps.gif").read_bytes() != (tmp_path / "media/pages/tools/gif.gif").read_bytes()
+    assert (tmp_path / "media/pages/tools/maps.gif").read_bytes() != (tmp_path / "media/pages/tools/motion.gif").read_bytes()
     assert re.fullmatch(r"⏸ tools/new: RuntimeError: HTTP 404 · 🖼 \d+ KiB", lines[4])     # 🖼 a Tools card is never left without a picture
     assert (tmp_path / "media/pages/tools/new.gif").read_bytes()[:6] == b"GIF89a" and not (tmp_path / "media/pages/gone.gif").exists()
-    assert pages.recorded_samples(tmp_path) == {"portfolio", "tools/gif", "tools/maps", "tools/new"}
+    assert pages.recorded_samples(tmp_path) == {"portfolio", "tools/motion", "tools/maps", "tools/new"}
     # 🪐 a card of several pages: a frame per page, and 🙂 a world's first question is tapped away so the picture is the place
     places = {"tools/worlds": [site[1] + "/tools/#world", site[1] + "/tools/#tokyo", site[1] + "/tools/#paris"]}
     asked = pages.record_samples(tmp_path, places, browser=browser)
@@ -1431,16 +1445,16 @@ def test_parallel_samples_keep_order_and_failure_isolation(site, tmp_path):
     spec.loader.exec_module(pages)
     urls = {"First": site[1] + "/index.html",
             "Missing": site[1] + "/no-such-page/",
-            "tools/gif": site[1] + "/tools/#gif"}
+            "tools/motion": site[1] + "/tools/#motion"}
     # Exercise the production path: each worker launches its own browser.
     lines = pages.record_samples(tmp_path, urls, workers=2)
     assert lines[0].startswith("🎥 First: ")
     assert lines[1] == "⏸ Missing: RuntimeError: HTTP 404"
-    assert lines[2].startswith("🎥 tools/gif: ")
+    assert lines[2].startswith("🎥 tools/motion: ")
     assert (tmp_path / "media/pages/first.gif").read_bytes()[:6] == b"GIF89a"
-    assert (tmp_path / "media/pages/tools/gif.gif").read_bytes()[:6] == b"GIF89a"
+    assert (tmp_path / "media/pages/tools/motion.gif").read_bytes()[:6] == b"GIF89a"
     assert not (tmp_path / "media/pages/missing.gif").exists()
-    assert pages.recorded_samples(tmp_path) == {"first", "tools/gif"}
+    assert pages.recorded_samples(tmp_path) == {"first", "tools/motion"}
 
 
 def test_a_tools_console_shows_its_moving_sample_and_opens_the_tool_with_a_gif(site, browser, page):
@@ -1452,22 +1466,22 @@ def test_a_tools_console_shows_its_moving_sample_and_opens_the_tool_with_a_gif(s
     import pysaiyanweboo as ui
     copy = site[0] / "with-samples.html"
     try:
-        lines = pages.record_samples(site[0], {"tools/gif": site[1] + "/tools/#gif"}, browser=browser, captions={"tools/gif": "🎞 GIF工房"})
-        assert lines[0].startswith("🎥 tools/gif: ")
+        lines = pages.record_samples(site[0], {"tools/motion": site[1] + "/tools/#motion"}, browser=browser, captions={"tools/motion": "🎬 動画・GIF工房"})
+        assert lines[0].startswith("🎥 tools/motion: ")
         copy.write_bytes(pages.render_front(ROOT, pages.recorded_samples(site[0]))["index.html"])   # the front page as the deploy builds it
         page.set_viewport_size({"width": 560, "height": 480})
         page.goto("/with-samples.html")
-        console = page.locator('#tools a.ui-console[href="./tools/#gif"]')
+        console = page.locator('#tools a.ui-console[href="./tools/#motion"]')
         picture = console.locator(".ui-console-screen img")
         expect(page.locator("#tools .ui-console-screen img")).to_have_count(1)                   # only what was recorded
-        expect(console.locator(".ui-console-name")).to_have_text(re.compile(r"^(GIF工房|GIF studio)$"))   # 🌐 in the browser's language
+        expect(console.locator(".ui-console-name")).to_have_text(re.compile(r"^(動画・GIF工房|Video & GIF studio)$"))   # 🌐 in the browser's language
         console.scroll_into_view_if_needed()
         page.wait_for_function("img => img.complete && img.naturalWidth === 240 && img.naturalHeight === 456", arg=picture.element_handle())
         assert page.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth") <= 0
         cam = ui.GifCamera(page)
         cam.hold(1200)
         console.click()                                                                         # 🎮 the console is the way in
-        page.wait_for_url(site[1] + "/tools/#gif")
+        page.wait_for_url(site[1] + "/tools/#motion")
         expect(page.locator("#gif-make")).to_be_visible()                                       # its file input is the header's 📂 now
         cam.hold(1200)
         gif = ui.encode_gif(cam.shots, width=392)
@@ -1486,9 +1500,9 @@ def test_a_tool_page_is_its_manuscript_around_the_app_and_the_handbook_says_whic
     import pysaiyanweboo as ui
     page.set_viewport_size({"width": 560, "height": 720})
     cam = ui.GifCamera(page)
-    page.goto("/tools/#gif")
-    above = page.locator('.tool-manuscript[data-manuscript="docs/site.md#gif"][data-at="top"]')
-    expect(above).to_contain_text("端末の中だけで作り")
+    page.goto("/tools/#motion")
+    above = page.locator('.tool-manuscript[data-manuscript="docs/site.md#motion"][data-at="top"]')
+    expect(above).to_contain_text("端末の中だけで")
     expect(page.locator("#gif-make")).to_be_visible()
     assert above.evaluate("(text) => !!(text.compareDocumentPosition(document.getElementById('gif-make')) & Node.DOCUMENT_POSITION_FOLLOWING)")
     cam.hold(1200)
@@ -1502,8 +1516,8 @@ def test_a_tool_page_is_its_manuscript_around_the_app_and_the_handbook_says_whic
     cam.hold(1200)
     page.goto("/tools/#handbook")
     expect(page.get_by_role("heading", name="🗺️ どこを直すと何が変わるか")).to_be_visible()
-    row = page.locator("#handbook table tr", has=page.locator("td", has_text="🧰 道具：🎞 GIF工房"))
-    expect(row).to_contain_text("docs/site.md#gif")
+    row = page.locator("#handbook table tr", has=page.locator("td", has_text="🧰 道具：🎬 動画・GIF工房"))
+    expect(row).to_contain_text("docs/site.md#motion")
     expect(row).to_contain_text("道具（app:）の上と下に文章")
     row.scroll_into_view_if_needed()
     cam.hold(1200)
@@ -1514,6 +1528,41 @@ def test_a_tool_page_is_its_manuscript_around_the_app_and_the_handbook_says_whic
     target["tools-manuscript-around-app-and-handbook"].write_bytes(gif)
 
 
+def test_motion_draws_its_manuscript_into_speech_clips_and_a_gif_with_a_gif(page):
+    """🎬 動画・GIF工房: 📝 the page's own Markdown＋TOON manuscript → 🎨 → each heading a 🗣️ line (``|ms`` its length), each
+    DRAgoWing figure (⬛ for a scene of words alone) a 🎞 clip of that length and a frame of the 🎞 GIF, which ▶ つくる makes with
+    the headings as captions. Frames go to test-results/tools/tools-motion-manuscript-to-gif-<UTC>.gif."""
+    import pysaiyanweboo as ui
+    page.set_viewport_size({"width": 640, "height": 900})
+    errors = []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    page.goto("/tools/#motion")
+    page.wait_for_function("uiViews.current === 'motion' && document.querySelector('.ui-chrome[data-js]')")
+    cam = ui.GifCamera(page)
+    page.locator("#motion-script").scroll_into_view_if_needed()
+    cam.hold(800)
+    page.click("#motion-draw")
+    expect(page.locator("#video-clips li")).to_have_count(3)
+    captions = ["🎬 動画・GIF工房", "📊 道具の数", "📈 コマが増える"]
+    expect(page.locator("#video-speech")).to_have_value("\n".join(f"{caption}|{ms}" for caption, ms in zip(captions, (1500, 2500, 2500))))
+    assert [hold.input_value() for hold in page.locator("#video-clips input").all()] == ["1500", "2500", "2500"]
+    expect(page.locator("#video-caption")).to_have_text(captions[0])
+    page.locator("#video-stage").scroll_into_view_if_needed()
+    cam.hold(800)
+    assert page.eval_on_selector("#gif-files", "input => [...input.files].map(file => file.name)") == captions
+    assert page.is_checked("#gif-names")                                                         # 🏷 the headings under the frames
+    page.locator("#gif-make").scroll_into_view_if_needed()
+    page.click("#gif-make")
+    expect(page.locator("#gif-status")).to_contain_text("✅ 3")
+    expect(page.locator("#gif-preview")).to_be_visible()
+    page.locator("#gif-preview").scroll_into_view_if_needed()
+    cam.hold(1200)
+    assert errors == []
+    gif = ui.encode_gif(cam.shots, width=392)
+    assert gif[:6] == b"GIF89a"
+    target = ui.gif_targets(ROOT / "test-results" / "tools", ["tools-motion-manuscript-to-gif"], run_details=["timestamp"])
+    target["tools-motion-manuscript-to-gif"].write_bytes(gif)
+
 def test_each_tool_page_s_pencil_opens_its_own_manuscript_in_better_than_word_with_a_gif(page):
     """✏️ Above every 🧰 page is a ✏️ that opens that page's own part of docs/site.md in 📝 Better than Word, where it is
     previewed and 💾 saved like any manuscript. Frames go to test-results/tools/tools-pencil-opens-its-manuscript-<UTC>.gif."""
@@ -1523,7 +1572,7 @@ def test_each_tool_page_s_pencil_opens_its_own_manuscript_in_better_than_word_wi
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
     cam = ui.GifCamera(page)
-    for tool in ("listen", "gif"):
+    for tool in ("listen", "motion"):
         page.goto(f"/tools/#{tool}")
         pencil = page.locator(f'#{tool} .manuscript-edit a').first
         expect(pencil).to_be_visible()
@@ -1709,7 +1758,7 @@ def select_mode(page, mode):
 @pytest.mark.parametrize("theme", ["modern", "github-like"])
 def test_video_preview_and_tracks_share_a_responsive_workspace(page, width, theme):
     page.set_viewport_size({"width": width, "height": 800})
-    page.goto("/tools/#video")
+    page.goto("/tools/#motion")
     choose(page, COLOURS, theme)
     expect(page.locator("body")).to_have_attribute("data-ui-theme", theme)
     menu = page.locator('.ui-chrome [data-menu="settings"]')
@@ -1877,9 +1926,9 @@ def test_tools_chrome_overlay_through_resize_and_navigation(site, browser):
     folder.mkdir(parents=True, exist_ok=True)
     checks = []
     for width, height in ((608, 736), (600, 736), (360, 640), (848, 392)):
-        cases = [("home", False), ("maps", False), ("gif", False)]
+        cases = [("home", False), ("maps", False), ("motion", False)]
         if width == 848:
-            cases.append(("gif", True))
+            cases.append(("motion", True))
         checks.extend({"viewport": [width, height], "route": route, "injected_ms": 100 if inject else 0,
                        "expected_failure": "occluded:" + selectors[0] if inject else None,
                        "status": "not_run", "assertion_ok": False, "layout": None, "capture": "not_run"}
