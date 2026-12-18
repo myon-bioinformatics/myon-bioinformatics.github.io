@@ -69,7 +69,7 @@ def test_portfolio_ci_selects_only_mapped_suites_and_keeps_the_python_baseline()
     workflow = (ROOT / ".github/workflows/ci.yml").read_text()
     assert "github.event_name != 'schedule'" in workflow and "  schedule:" in workflow
     assert "group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}" in workflow
-    mapping = json.loads(changes.split("suite_paths: >-", 1)[1])
+    mapping, _ = json.JSONDecoder().raw_decode(changes.split("suite_paths: >-", 1)[1].lstrip())
     # Written policy is not a shipped manuscript. Do not give the same
     # exemption to all of docs/, which includes rendered introductions.
     assert "docs/ssot.md" in mapping["smoke"] and "docs/" not in mapping["smoke"]
