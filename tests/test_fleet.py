@@ -63,11 +63,13 @@ def test_portfolio_ci_selects_only_mapped_suites_and_keeps_the_python_baseline()
     assert "select_push: true" in changes
     assert "actions: read" in changes and "fetch-depth: 0" in changes
     assert "GH_TOKEN: ${{ github.event_name == 'push' && github.token || '' }}" in changes
+    # 🧭 The plan runs in changes, so browser never waits for static's own checks.
+    assert "id: plan" in changes and "python3 -S .github/scripts/test-plan.py" in changes
     assert 'paths: "*"' in fleet.workflow_job(ROOT, "actionlint")
     workflow = (ROOT / ".github/workflows/ci.yml").read_text()
     assert "github.event_name != 'schedule'" in workflow and "  schedule:" in workflow
     assert "group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}" in workflow
-    mapping = json.loads(changes.split("suite_paths: >-", 1)[1])
+    mapping, _ = json.JSONDecoder().raw_decode(changes.split("suite_paths: >-", 1)[1].lstrip())
     # Written policy is not a shipped manuscript. Do not give the same
     # exemption to all of docs/, which includes rendered introductions.
     assert "docs/ssot.md" in mapping["smoke"] and "docs/" not in mapping["smoke"]
@@ -77,7 +79,7 @@ def test_portfolio_ci_selects_only_mapped_suites_and_keeps_the_python_baseline()
     assert "python -S .github/scripts/test-plan.py --run-static --junitxml=reports/portal.xml" in static
     blueprobe, = [step for step in static.split('\n      - ')[1:]
                   if 'repository: myon-bioinformatics/BlueProbe' in step]
-    assert "if: steps.plan.outputs.full == 'true' || steps.plan.outputs.flow == 'true' || steps.plan.outputs.world == 'true'\n" in blueprobe
+    assert "if: needs.changes.outputs.full == 'true' || needs.changes.outputs.flow == 'true' || needs.changes.outputs.world == 'true'\n" in blueprobe
     assert "path: .test-deps/blueprobe\n" in blueprobe and "            blueprobe.py\n" in blueprobe
     acceptance, = [step for step in static.split('\n      - ')[1:] if '--run-static --junitxml=' in step]
     assert static.index(blueprobe) < static.index(acceptance)
@@ -132,6 +134,7 @@ def test_portfolio_ci_selects_only_mapped_suites_and_keeps_the_python_baseline()
 
 def test_browser_lane_installs_locked_python_playwright():
     browser = fleet.workflow_job(ROOT, 'browser')
+    assert "    needs: changes\n" in browser and "needs: static" not in browser
     install = 'uv sync --locked --only-group browser'
     front = 'python -m pytest -p no:cacheprovider tests/test_front_page.py'
     assert install in browser
@@ -140,7 +143,7 @@ def test_browser_lane_installs_locked_python_playwright():
     # Node world parity belongs to the static plan, including a world-only change.
     static = fleet.workflow_job(ROOT, "static")
     static_node, = [step for step in static.split('\n      - ')[1:] if 'uses: actions/setup-node@' in step]
-    assert "if: steps.plan.outputs.full == 'true' || steps.plan.outputs.world == 'true'\n" in static_node
+    assert "if: needs.changes.outputs.full == 'true' || needs.changes.outputs.world == 'true'\n" in static_node
     assert 'node-version: "26.15.0"' in static_node
     assert static.index(static_node) < static.index("python -S .github/scripts/test-plan.py --run-static")
     assert 'tests/test_world.py' not in browser
@@ -170,16 +173,16 @@ def test_world_shards_keep_one_partition_and_require_every_report():
     upload = browser.index("name: Preserve all World shard JUnit reports")
     assert provider < group < upload < browser.index("name: Preserve screenshots and generated evidence")
     members = browser[group:upload]
-    assert members.count("if: matrix.lane == 'world' && needs.static.outputs.world == 'true'") == 4
+    assert members.count("if: matrix.lane == 'world' && needs.changes.outputs.world == 'true'") == 4
     assert members.count('WORLD_SHOTS: ""') == 4
     assert members.count("PYTHONPATH: ${{ github.workspace }}/.test-deps/world-nagoyaction") == 4
     assert "continue-on-error" not in members
     # 🧵 Two lanes on two runners: every browser check names its lane, the World rounds are alone in their group,
     # and one lane's failure does not cancel the other (its evidence and JUnit still arrive).
-    assert "    strategy:\n      fail-fast: false\n      matrix:\n        lane: ${{ fromJSON(needs.static.outputs.lanes) }}\n" in browser
+    assert "    strategy:\n      fail-fast: false\n      matrix:\n        lane: ${{ fromJSON(needs.changes.outputs.lanes) }}\n" in browser
     assert "tests/test_front_page.py" not in members
     checks = [step for step in browser.split("\n      - ")[1:] if "python -m pytest" in step and "parallel:" not in step]
-    assert len(checks) == 6 and all("if: matrix.lane == 'front' && needs.static.outputs." in step for step in checks)
+    assert len(checks) == 6 and all("if: matrix.lane == 'front' && needs.changes.outputs." in step for step in checks)
     # 🧵 The front page and the maps are the front lane's own group: each a separate process with its own staged site and
     # no shared pytest cache; all run to the end before the World group and the uploads. 📶 Each manuscript level is its
     # own process of the front page's module, named by explicit nodeid: with the front page's -k complement every test
@@ -197,11 +200,11 @@ def test_world_shards_keep_one_partition_and_require_every_report():
                                   ("tests/test_maps.py", []))]
     written = (ROOT / "tests/test_front_page.py").read_text(encoding="utf-8")
     assert written.count(f"def test_{levels}") == 1                  # 📶 the name the selections split on is one test of the module
-    assert pair.count("if: matrix.lane == 'front' && needs.static.outputs.front == 'true'") == 7
+    assert pair.count("if: matrix.lane == 'front' && needs.changes.outputs.front == 'true'") == 7
     assert "continue-on-error" not in pair and "tests/world_browser.py" not in pair
     assert browser.count("tests/test_front_page.py") == 6 and browser.count("tests/test_maps.py") == 1
     assert "name: portfolio-browser-evidence-${{ matrix.lane }}\n" in browser[upload:]
-    assert "if: ${{ !cancelled() && matrix.lane == 'world' && needs.static.outputs.world == 'true' }}" in browser[upload:]
+    assert "if: ${{ !cancelled() && matrix.lane == 'world' && needs.changes.outputs.world == 'true' }}" in browser[upload:]
     assert "path: reports/world-*.xml" in browser[upload:]
     assert "if-no-files-found: error" in browser[upload:]
     collector = fleet.workflow_job(ROOT, "failure-identity")
@@ -209,7 +212,7 @@ def test_world_shards_keep_one_partition_and_require_every_report():
         f"junit-world-py3.15/world-{i}.xml" for i in range(1, 5))]
     full = json.dumps(reports, separators=(",", ":"))
     static = json.dumps(reports[:1], separators=(",", ":"))
-    assert ("expected-reports: ${{ needs.static.outputs.world == 'true' && '" + full +
+    assert ("expected-reports: ${{ needs.changes.outputs.world == 'true' && '" + full +
             "' || '" + static + "' }}") in collector
     assert "browser.result" not in collector  # Missing/failed shards remain expected.
 
