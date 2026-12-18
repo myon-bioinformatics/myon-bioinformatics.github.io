@@ -914,10 +914,13 @@ def test_model_studio_edits_and_round_trips_a_mesh(molecule_chromium, width):
     origin = os.environ["STUDIO_ORIGIN"]
     with molecule_chromium.new_context(viewport={"width": width, "height": 800}, accept_downloads=True) as context:
         page = context.new_page()
-        errors, modules, python = [], [], []
+        errors, modules, toon_sources = [], [], []
+        # Other tools on this page may preload Pyodide. Block it to prove JSON works without it.
+        runtime_pattern = "**/pyodide*"
+        page.route(runtime_pattern, lambda route: route.abort())
         page.on("pageerror", lambda error: errors.append(str(error)))
         page.on("request", lambda request: modules.append(request.url) if request.url.endswith("/vendor/plotly.min.mjs") else None)
-        page.on("request", lambda request: python.append(request.url) if "/pyodide" in request.url or request.url.endswith("/model/python.json") else None)
+        page.on("request", lambda request: toon_sources.append(request.url) if request.url.endswith("/model/python.json") else None)
         page.goto(f"{origin}/tools/#home")
         page.wait_for_function("uiViews.current === 'home'")
         assert not modules
@@ -947,7 +950,8 @@ def test_model_studio_edits_and_round_trips_a_mesh(molecule_chromium, width):
                                                             "buffer": json.dumps(mesh).encode()}])
         expect(status).to_have_text("頂点と三角形を描画しました。")
         assert json.loads(source.input_value()) == mesh
-        assert not python
+        assert not toon_sources
+        page.unroute(runtime_pattern)
         toon = "\n".join(f"{key}[{len(value)}]: " + ",".join(map(str, value))
                          if isinstance(value, list) else f"{key}: {value}"
                          for key, value in mesh.items())
@@ -955,7 +959,7 @@ def test_model_studio_edits_and_round_trips_a_mesh(molecule_chromium, width):
         page.locator("#model-apply").click()
         expect(status).to_have_text("頂点と三角形を描画しました。", timeout=60000)
         expect(page.locator("#model-format")).to_have_text("TOON")
-        assert sum(url.endswith("/model/python.json") for url in python) == 1
+        assert len(toon_sources) == 1
         assert page.locator("#model-view").evaluate(
             "el => Object.fromEntries(['type','x','y','z','i','j','k'].map(k => [k, el.data[0][k]]))") == mesh
         save.locator("> summary").click()
