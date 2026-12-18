@@ -20,6 +20,7 @@ expect = sync_api.expect
 from btk import serve_static
 
 ROOT = Path(__file__).resolve().parents[1]
+SITE_READ = __import__('runpy').run_path(str(ROOT / 'tools/rich_markdown.py'))['read']   # 📄 a page of docs/site.md
 MODES = ("modern", "github-like", "xml-like", "json", "markdown")
 PROFILE = json.loads((ROOT / "profile.json").read_text(encoding="utf-8"))
 CURATED = json.loads((ROOT / "projects.json").read_text(encoding="utf-8"))
@@ -374,7 +375,7 @@ def test_rich_markdown_presets_keep_blocks_and_styles_in_the_safe_preview(page, 
     notes = page.locator('#tools-chrome [data-chrome-choice="note"] option')
     expect(page.locator("#rich-markdown-document")).to_be_visible()
     expect(box).to_be_hidden()
-    gathers = [path for path, _ in rich.preset_entries() if rich.GATHER.search((ROOT / path).read_text(encoding="utf-8"))]
+    gathers = [path for path, _ in rich.preset_entries() if rich.GATHER.search(SITE_READ(path))]
     assert notes.evaluate_all("nodes => nodes.map(node => ['docs/' + node.value + '.md', node.textContent])") == [
         list(row) for row in rich.preset_entries() if row[0] not in gathers]
     assert not any(url.endswith("/rich-markdown/python.json") for url in requests)
@@ -641,7 +642,7 @@ def test_paged_html_manual_steps_are_selectable_without_chat(page, width):
         expect(panel).to_be_visible()
 
 
-@pytest.mark.parametrize("tool", ["top", "home", *re.findall(r"^  ([a-z-]+),docs/[a-z-]+\.md,", (ROOT / "docs/intro.md").read_text(encoding="utf-8"), re.M)])
+@pytest.mark.parametrize("tool", ["top", "home", *re.findall(r"^  ([a-z-]+),[A-Za-z]", SITE_READ("docs/site.md").partition("pages[")[2].partition("```")[0], re.M)])
 def test_every_tool_page_says_its_own_help_from_the_same_side(page, site, tool):
     """❓ 💡 The same side on the top, every 🧰 page and 🏠 (so the side keeps its place from one to the next), its contents the
     page's own: ❓ and 💡 show, ⋯ keeps no help rows, and each hint's place is on the page (its frame's, for a framed one)."""
@@ -1486,23 +1487,23 @@ def test_a_tool_page_is_its_manuscript_around_the_app_and_the_handbook_says_whic
     page.set_viewport_size({"width": 560, "height": 720})
     cam = ui.GifCamera(page)
     page.goto("/tools/#gif")
-    above = page.locator('.tool-manuscript[data-manuscript="docs/tool-gif.md"][data-at="top"]')
+    above = page.locator('.tool-manuscript[data-manuscript="docs/site.md#gif"][data-at="top"]')
     expect(above).to_contain_text("端末の中だけで作り")
     expect(page.locator("#gif-make")).to_be_visible()
     assert above.evaluate("(text) => !!(text.compareDocumentPosition(document.getElementById('gif-make')) & Node.DOCUMENT_POSITION_FOLLOWING)")
     cam.hold(1200)
     page.goto("/tools/#chat")
-    words = page.locator('.tool-manuscript[data-manuscript="docs/tool-chat.md"]')
+    words = page.locator('.tool-manuscript[data-manuscript="docs/site.md#chat"]')
     expect(words).to_have_count(2)
     expect(words.nth(0)).to_have_attribute("data-at", "top")
     expect(words.nth(1)).to_have_attribute("data-at", "bottom")
-    expect(words.nth(1)).to_contain_text("docs/chat.md")
+    expect(words.nth(1)).to_contain_text("💬 横断チャットのコマンド")
     words.nth(1).scroll_into_view_if_needed()
     cam.hold(1200)
     page.goto("/tools/#handbook")
     expect(page.get_by_role("heading", name="🗺️ どこを直すと何が変わるか")).to_be_visible()
     row = page.locator("#handbook table tr", has=page.locator("td", has_text="🧰 道具：🎞 GIF工房"))
-    expect(row).to_contain_text("docs/tool-gif.md")
+    expect(row).to_contain_text("docs/site.md#gif")
     expect(row).to_contain_text("道具（app:）の上と下に文章")
     row.scroll_into_view_if_needed()
     cam.hold(1200)
@@ -1600,7 +1601,7 @@ def test_every_page_of_the_site_opens_as_one_paged_manuscript_with_a_gif(page):
     cam.hold(700)
     page.locator("#rich-markdown-layer").select_option("paged")
     pages = len(re.findall(r"^# [^\n]+\n\n原稿：`", text, re.M))
-    breaks = len(re.findall(r"^---$", (ROOT / "docs/intro.md").read_text(encoding="utf-8"), re.M))   # 🏠 the front page is three pages itself
+    breaks = len(re.findall(r"^---$", SITE_READ("docs/site.md"), re.M))   # 🏠 the front page is three pages itself
     expect(live.locator("section.markdown-page")).to_have_count(pages + 1 + breaks, timeout=180000)   # the note's own words, then each page
     expect(live.locator("section.markdown-page h1")).to_have_count(pages + 1)
     expect(live.locator(".rich-fence-error")).to_have_count(0)

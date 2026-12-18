@@ -22,7 +22,8 @@ from types import SimpleNamespace
 
 
 ROOT = Path(__file__).resolve().parents[1]
-SOURCE = "docs/handbook.md"
+SITE = "docs/site.md"                   # 📄 the whole site: the front page, then each page after a --- line, under its # title
+SOURCE = f"{SITE}#handbook"
 PRESET_MANIFEST = "docs/better-than-word-presets.toon"
 ROOM = "tools/rich-markdown/python.json"     # 🐍 what the page's room loads: this file, its renderers and Ironmate's writer
 TOOL = "better-than-word"
@@ -372,7 +373,8 @@ box.addEventListener('input', () => {
 });
 document.addEventListener('ui-chrome-action', async event => {
   const {key, value} = event.detail || {};
-  const path = 'docs/' + (key === 'note' ? value : key) + '.md', next = cfg.presets[path];
+  const name = key === 'note' ? value : key, path = Object.keys(cfg.presets).find(p => p === `docs/${name}.md` || p.endsWith('#' + name)),
+    next = cfg.presets[path];
   if (typeof next !== 'string' || !event.target.contains?.(box)) return;
   const english = document.querySelector('[data-ui-chrome]')?.lang === 'en';
   if (box.value !== presetText && box.value !== next && !window.confirm(english
@@ -537,7 +539,7 @@ RESERVED_IDS = EXCHANGE_IDS | frozenset({
     *(f"rich-markdown-{key}" for key in INPUT_FORMATS), "rich-markdown-preview", "rich-markdown-status",
     "rich-markdown-document", "rich-markdown-live", "rich-markdown-conversion", "rich-markdown-html-source",
     "rich-markdown-html-convert", "rich-markdown-config", "rich-markdown-layer", "rich-markdown-layer-view",
-    "home-manual", "home-manual-title", "home-hint",     # ❓ 💡 the top's and 🏠's own help (docs/intro.md), in 🏠 before every view
+    "home-manual", "home-manual-title", "home-hint",     # ❓ 💡 the top's and 🏠's own help (docs/site.md), in 🏠 before every view
     *(f"home-hint-{step}{part}" for step in (1, 2, 3, 4) for part in ("", "-title", "-steps")),   # its 4 hints
 })
 
@@ -586,11 +588,11 @@ def preset_entries():
     for row in data["presets"]:
         if (not isinstance(row, dict) or set(row) != {"path", "label"}
                 or not isinstance(path := row["path"], str)
-                or not re.fullmatch(r"docs/[a-z0-9]+(?:-[a-z0-9]+)*\.md", path)
+                or not re.fullmatch(r"docs/[a-z0-9]+(?:-[a-z0-9]+)*\.md(?:#[a-z0-9]+(?:-[a-z0-9]+)*)?", path)
                 or not isinstance(label := row["label"], str) or not label.strip()
                 or path in entries):
             raise ValueError(f"invalid or duplicate Markdown preset: {row!r}")
-        if not (ROOT / path).is_file():
+        if not (ROOT / path.partition("#")[0]).is_file():
             raise ValueError(f"missing Markdown preset: {path}")
         entries[path] = label
     if SOURCE not in entries:
@@ -601,7 +603,7 @@ def preset_entries():
 def preset_documents() -> dict[str, str]:
     """📚 Each catalogue document as the editor opens it, by path: a note made of other manuscripts (📗 the handbook, its
     ``gather`` fences) comes already gathered, so what is shown is what can be edited and saved."""
-    notes = [(label, path, (ROOT / path).read_text(encoding="utf-8")) for path, label in preset_entries()]
+    notes = [(label, path, read(path)) for path, label in preset_entries()]
     return {path: gathered_markdown(text, notes) for _, path, text in notes}
 
 
@@ -1072,15 +1074,15 @@ def panel(ui):
                       f'aria-label="{label}" accept="{",".join(formats)}">')
     # 📂 opens them: 📚 the notes in one pull-down (a lone note is a row), then each note made of others (a gather: fence) as a
     # row of its own: 📗 the handbook, 🗂️ every page of the site
-    gathers = [path for path, _ in entries if GATHER.search((ROOT / path).read_text(encoding="utf-8"))]
-    notes = [{"label": label, "value": Path(path).stem} for path, label in entries if path not in gathers]
-    whole_site = [path for path in gathers if re.search(r"^\s*pages: site\s*$", GATHER.search((ROOT / path).read_text(encoding="utf-8"))[1], re.M)]
+    gathers = [path for path, _ in entries if GATHER.search(read(path))]
+    notes = [{"label": label, "value": page_key(path)} for path, label in entries if path not in gathers]
+    whole_site = [path for path in gathers if re.search(r"^\s*pages: site\s*$", GATHER.search(read(path))[1], re.M)]
     # PySaiyanWeBoo chrome: one pull-down holds 2..24 options (raised from 16 for catalogue growth).
     if len(notes) > 24:
         raise ValueError(f"📂 📚 lists up to 24 notes beside the handbook, not {len(notes)}")
     opens = ([{"label": "📚 解説ノート", "key": "note", "options": notes}] if len(notes) > 1
              else [{"label": note["label"], "key": note["value"]} for note in notes])
-    opens += [{"label": dict(entries)[path], "key": Path(path).stem} for path in gathers]
+    opens += [{"label": dict(entries)[path], "key": page_key(path)} for path in gathers]
     drawn_html = "".join(fragments.values())
     shared_css = market.fragment_css(drawn_html, ascii_artist=aa) + notation_css(drawn_html, md, typed=True)
     config = json.dumps({"pyodide": _module("rich_markdown_chat", ROOT / "scripts/chat.py").RUNTIME["pyodide"],
@@ -1250,27 +1252,86 @@ def _ffss_parts(value, *, both=False):
 GATHER = re.compile(r"^```toon\ngather:\n(.*?)^```[ \t]*$", re.M | re.S)
 
 
+
+def site_split(text):
+    """📄 docs/site.md's pages: the front page, then each page that a ``---`` line (outside code fences) puts before its ``# ``
+    title. Splitting it is how a page grows into a file of its own, if it ever needs to."""
+    pages, fence, lines = [[]], None, text.splitlines(keepends=True)
+    for i, line in enumerate(lines):
+        mark = re.match(r"(`{3,}|~{3,})", line)
+        if fence is None and mark:
+            fence = mark[1]
+        elif fence and re.fullmatch(re.escape(fence[0]) + "{%d,}[ \t]*\n?" % len(fence), line):
+            fence = None
+        elif fence is None and re.fullmatch(r"---[ \t]*\n", line) and next(
+                (rest for rest in lines[i + 1:] if rest.strip()), "").startswith("# "):
+            pages.append([])
+            continue
+        pages[-1].append(line)
+    return ["".join(page).strip("\n") + "\n" for page in pages]
+
+
+def site_join(pages):
+    """📄 The pages of :func:`site_split` back into one docs/site.md."""
+    return "\n\n---\n\n".join(page.strip("\n") for page in pages) + "\n"
+
+
+@functools.lru_cache(maxsize=8)
+def _site_page(text, page):
+    pages = site_split(text)
+    if not page:
+        return pages[0]
+    titles = {}
+    for body in TOON_FENCE.findall(pages[0]):
+        written = _toon_codec().loads(body, strict=True)
+        titles |= {row["id"]: row["title"] for row in (written.get("tools", []) if isinstance(written, dict) else [])}
+    found = [one for one in pages[1:] if one.partition("\n")[0] == f"# {titles.get(page, page)}"]
+    if len(found) != 1:
+        raise ValueError(f"{SITE}: one page under # {titles.get(page, page)}")
+    return found[0]
+
+
+def page_key(source):
+    """🔑 A manuscript's short name: the page of ``docs/site.md#<page>``, a file's stem otherwise."""
+    return source.partition("#")[2] or Path(source).stem
+
+
+def read(source, root=ROOT):
+    """📖 A manuscript's text: ``docs/site.md#<tool id or title>`` is that page of the site, ``docs/site.md`` its front page,
+    any other path the file itself."""
+    path, _, page = source.partition("#")
+    text = (Path(root) / path).read_text(encoding="utf-8")
+    return _site_page(text, page) if path == SITE else text
+
+
 FENCE = re.compile(r"^(`{3,})([^\n`]*)\n(.*?)^\1[ \t]*$", re.M | re.S)
 
 
-def _manuscript_map():
-    """🗺️ Which manuscript makes which part of the site, read from the manuscripts themselves: the front page's sections
-    (docs/intro.md), every 🧰 tool page (its ``pages``), the worlds' and the chat's manuscripts and the notes' catalogue."""
-    intro = (ROOT / "docs/intro.md").read_text(encoding="utf-8")
-    data = {}
-    for body in TOON_FENCE.findall(intro):
+def _site_written():
+    """📄 docs/site.md's front page and what its ``toon`` tables hold (``tools``, ``pages``, …)."""
+    front, data = read(SITE), {}
+    for body in TOON_FENCE.findall(front):
         data |= _toon_codec().loads(body, strict=True)
-    rows = [("🏠 トップ：" + heading.strip(), "docs/intro.md", "文章と TOON の表")
-            for heading in re.findall(r"^## (?![❓💡] )(.+)$", intro, re.M)]
+    return front, data
+
+
+def _manuscript_map():
+    """🗺️ Which manuscript makes which part of the site, read from the manuscripts themselves: docs/site.md's front page
+    sections and its other pages (each 🧰 tool's, in ``pages``, and the rest), the worlds' manuscripts and the notes' catalogue."""
+    front, data = _site_written()
+    rows = [("🏠 トップ：" + heading.strip(), SITE, "文章と TOON の表")
+            for heading in re.findall(r"^## (?![❓💡] )(.+)$", front, re.M)]
     titles = {row["id"]: row["title"] for row in data.get("tools", [])}
-    rows += [(f"🧰 道具：{titles.get(row['tool'], row['tool'])}", row["source"],
-              "道具（app:）の上と下に文章" if row["tool"] in app_named((ROOT / row["source"]).read_text(encoding="utf-8"))
+    rows += [(f"🧰 道具：{titles.get(row['tool'], row['tool'])}", f"{SITE}#{row['tool']}",
+              "道具（app:）の上と下に文章" if row["tool"] in app_named(read(f"{SITE}#{row['tool']}"))
               else "原稿だけのページ") for row in data.get("pages", [])]
-    for path in sorted((ROOT / "docs").glob("world-*.md")) + [ROOT / "docs/chat.md"]:
+    tools = {f"# {titles.get(row['tool'], row['tool'])}" for row in data.get("pages", [])}
+    rows += [("📄 ページ：" + page.partition("\n")[0][2:], f"{SITE}#{page.partition(chr(10))[0][2:]}", "TOON の原稿")
+             for page in site_split((ROOT / SITE).read_text(encoding="utf-8"))[1:] if page.partition("\n")[0] not in tools]
+    for path in sorted((ROOT / "docs").glob("world-*.md")):
         title = re.match(r"# (.+)", path.read_text(encoding="utf-8"))
         if title and TOON_FENCE.search(path.read_text(encoding="utf-8")):
-            rows.append((("🪐 ワールド：" if path.stem.startswith("world") else "💬 チャット：") + title[1], f"docs/{path.name}",
-                         "TOON の原稿"))
+            rows.append(("🪐 ワールド：" + title[1], f"docs/{path.name}", "TOON の原稿"))
     rows += [(f"📚 ノート：{label}", path, "解説ノート") for path, label in preset_entries()]
     escape = lambda cell: cell.replace("|", "\\|")
     return ("| どこ | 原稿 | 書き方 |\n| --- | --- | --- |\n"
@@ -1279,12 +1340,10 @@ def _manuscript_map():
 
 def site_pages(notes):
     """🗂️ Every page of the site as one manuscript, a page each (``---``, where 🔍's 改ページ and 💾's HTML break): 🏠 the front
-    page (docs/intro.md), then each 🧰 tool page in docs/intro.md's ``pages`` order, each under its ``# `` title with the manuscript
+    page, then each 🧰 tool page in docs/site.md's ``pages`` order, each under its ``# `` title with the manuscript
     it is written in, its own ``gather:`` filled in. A ``toon`` fence the editor has no drawing for stays named in a line: an
     ``app:`` is the tool the site runs there, the front page's tables are what the site draws its sections from."""
-    intro = (ROOT / "docs/intro.md").read_text(encoding="utf-8")
-    pages = [row["source"] for body in TOON_FENCE.findall(intro)
-             for row in (_toon_codec().loads(body, strict=True) or {}).get("pages", [])]
+    pages = [f"{SITE}#{row['tool']}" for row in _site_written()[1].get("pages", [])]
 
     def drawn(match):
         if match[2].strip() != "toon":
@@ -1299,8 +1358,8 @@ def site_pages(notes):
             return f"> 📄 `{key}`：サイトが表や一覧に描くデータ（原稿にそのまま）"
 
     out = []
-    for path in ["docs/intro.md", *pages]:
-        text = gathered_markdown((ROOT / path).read_text(encoding="utf-8"), notes)
+    for path in [SITE, *pages]:
+        text = gathered_markdown(read(path), notes)
         title, _, body = text.partition("\n") if text.startswith("# ") else ("# 🏠 トップ", "", text)
         out.append(f"{title}\n\n原稿：`{path}`\n\n{FENCE.sub(drawn, body).strip()}\n")
     return "\n---\n\n".join(out)
@@ -1440,7 +1499,7 @@ def gradation(text, level):
     import markdown as md
 
     if level == "everything":
-        guide = (ROOT / SOURCE).read_text(encoding="utf-8")
+        guide = read(SOURCE)
         return text if text == guide else text.rstrip("\n") + "\n\n#" + gradation(guide, "prose")
     keep = {"bare": None, "prose": set(), "manual": {"❓"}, "as-written": {"❓", "💡"}}[level]
     if keep is None:
@@ -1457,20 +1516,20 @@ def gradation(text, level):
 
 
 def around_app(ui, page, source, tool):
-    """🧰 A tool's working app inside its manuscript (docs/intro.md 🧰 Tools ``pages``): the prose before its ``app: <id>`` fence
+    """🧰 A tool's working app inside its manuscript (docs/site.md 🧰 Tools ``pages``): the prose before its ``app: <id>`` fence
     goes above the app, the rest below (PySaiyanWeBoo's ``add_part``, which also lists their style in a page's own
     Content-Security-Policy), so its words, tables and figures are edited in Markdown＋TOON and the app stays the app.
     The ``# `` line is the card's title, which the app's screen already shows."""
     import ascii_artist as aa
     from pswlib import render_market as market
 
-    text, helps = help_parts(ui, (ROOT / source).read_text(encoding="utf-8"), tool)
+    text, helps = help_parts(ui, read(source), tool)
     body = text.partition("\n")[2]
     fences = _app_fences(body, re.escape(tool))
     if len(fences) != 1:
         raise ValueError(f"🧰 {source} holds one app: {tool} fence")
     parts = (body[:fences[0].start()], body[fences[0].end():])
-    notes = [(label, path, (ROOT / path).read_text(encoding="utf-8")) for path, label in preset_entries()]
+    notes = [(label, path, read(path)) for path, label in preset_entries()]
     for where, part in zip(("top", "bottom"), parts):
         if part.strip():
             fragment = render_fragment(gathered_markdown(part, notes), build_time={}).strip()
@@ -1483,16 +1542,16 @@ def around_app(ui, page, source, tool):
 
 
 def manuscript_panel(ui, source):
-    """🧰 A tool whose #panel is only a Markdown＋TOON manuscript (docs/intro.md 🧰 Tools ``pages``): its ``# `` line is the
+    """🧰 A tool whose #panel is only a Markdown＋TOON manuscript (docs/site.md 🧰 Tools ``pages``): its ``# `` line is the
     title, its ``gather:`` fences are filled from the catalogue's notes, and the rest renders like any rich document."""
     import ascii_artist as aa
     from pswlib import render_market as market
 
-    text, helps = help_parts(ui, (ROOT / source).read_text(encoding="utf-8"), Path(source).stem)
+    text, helps = help_parts(ui, read(source), page_key(source))
     title = re.match(r"# (.+)\n", text)
     if not title:
         raise ValueError(f"🧰 {source} opens with its # title")
-    notes = [(label, path, (ROOT / path).read_text(encoding="utf-8")) for path, label in preset_entries()]
+    notes = [(label, path, read(path)) for path, label in preset_entries()]
     fragment = render_fragment(gathered_markdown(text, notes), build_time={}, ffss_all_axes=True)
     page = ui.render_document(title=title[1].strip(), theme="github-like",
                               trusted_html='<main class="manuscript-panel"><article>' + fragment + "</article></main>",

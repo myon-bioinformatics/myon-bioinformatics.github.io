@@ -15,12 +15,12 @@ from pathlib import Path
 
 PLAYER = "tools/listen/audition.mjs"   # 🎵 the player beside the card's folder: its ../vendor/ is the screen's tools/vendor/
 OCTAVE = "C D♭ D E♭ E F G♭ G A♭ A B♭ B".split()   # 🎹 one octave with its ♭ keys: the keypad and the song's key
-# 📝 What the composer says is the manuscript's: docs/tool-listen.md, its app: listen fence (the ``song_`` words, and ``abbr``),
+# 📝 What the composer says is the manuscript's: docs/site.md#listen, its app: listen fence (the ``song_`` words, and ``abbr``),
 # read with the site's rich Markdown, as 🎧 listen_lab.py reads the same fence.
 _SPEC = importlib.util.spec_from_file_location("portfolio_song_rich_markdown", Path(__file__).resolve().parents[1] / "tools/rich_markdown.py")
 _rm = importlib.util.module_from_spec(_SPEC)
 _SPEC.loader.exec_module(_rm)
-_, WORDS, ABBR = _rm.app_words((Path(__file__).resolve().parents[1] / "docs/tool-listen.md").read_text(encoding="utf-8"), "listen")
+_, WORDS, ABBR = _rm.app_words(_rm.read("docs/site.md#listen"), "listen")
 KEYS = ((WORDS["song_major"], "C G D A E B G♭ D♭ A♭ E♭ B♭ F"), (WORDS["song_minor"], "Am Em Bm F♯m C♯m G♯m E♭m B♭m Fm Cm Gm Dm"))   # ⭕ the song's keys
 # ⌨️ The PC keyboard (⌨️ on from the start): the number row is the song key's scale, 1 its own note. Only ⇧ Shift is added,
 # because Ctrl / ⌘ / Alt with a digit switch the browser's tabs (Alt on Linux) and Alt with an arrow goes back or forward.

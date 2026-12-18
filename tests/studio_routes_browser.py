@@ -19,13 +19,15 @@ from playwright.sync_api import TimeoutError as sync_api_timeout
 from playwright.sync_api import expect, sync_playwright
 from btk import serve_static
 
+SITE_READ = __import__("runpy").run_path(str(Path(__file__).resolve().parents[1] / "tools/rich_markdown.py"))["read"]   # 📄 a page of docs/site.md
+
 
 def open_document(page, path):
     """📂 Open a shipped document from the header: 📗 the handbook's row, or 📚 a note from the pull-down."""
     menu = page.locator('#tools-chrome [data-menu="open"]')
     if not menu.evaluate("d => d.open"):
         menu.locator("> summary").click()
-    if path == "docs/handbook.md":
+    if path == "docs/site.md#handbook":
         menu.locator('[data-chrome-action="handbook"]').click()
     else:
         menu.locator('[data-chrome-choice="note"]').select_option(path[5:-3])
@@ -146,7 +148,7 @@ def _imported(page, action, file):
 
 def test_studio_toon_in_the_manuscript_preview_and_offline_html(browser, studio_origin, tmp_path):
     """The manual's own draft, a PNG, and a refused image. Only the editor needs Pyodide."""
-    manual = (Path(__file__).resolve().parents[1] / "docs/tool-better-than-word.md").read_text(encoding="utf-8")
+    manual = SITE_READ("docs/site.md#better-than-word")
     example = manual.split("````markdown\n")[1].split("\n````")[0]
     png = "data:image/png;base64," + base64.b64encode(_rgba_png(320, 180, level=0)).decode()
     assert len(png) > 256 * 1024
@@ -1769,7 +1771,7 @@ def test_rich_markdown_live_esm_matches_build_and_loads_only_on_edit(staged_chro
                 assert normalized("pre.shiki", expected_code)
                 assert normalized(".ui-math-scroll", expected_tex)
                 # Edit the provider-owned examples: avoid reusing the build's drawn cache.
-                source = (root / "docs/handbook.md").read_text(encoding="utf-8")
+                source = SITE_READ("docs/site.md#handbook")
                 examples = source.split("## 区間ごとの変化を比べる", 1)[1].split("## 表で比べ、カードで補足する", 1)[0]
                 examples = "## 区間ごとの変化を比べる" + examples
                 examples = examples.replace("区間ごとの構造（模式）", "区間ごとの構造（編集）").replace("正常な再生成と連続MISS", "正常な再生成と連続MISS（編集）").replace("キャッシュ検査の流れ（模式）", "キャッシュ検査の流れ（編集）")
@@ -1875,7 +1877,7 @@ def test_rich_markdown_live_esm_matches_build_and_loads_only_on_edit(staged_chro
         })
         page.wait_for_function("typeof window.releaseRichImport === 'function'")
         page.once("dialog", lambda dialog: dialog.accept())
-        open_document(page, "docs/handbook.md")
+        open_document(page, "docs/site.md#handbook")
         expect(box).to_have_value(original)
         page.evaluate("window.releaseRichImport()")
         expect(frame.locator("h2", has_text="区間ごとの変化を比べる")).to_be_visible(timeout=60000)
@@ -1942,7 +1944,7 @@ def test_spectral_readouts_are_local_and_independent(staged_chromium, width, hei
         errors = []
         page.on("pageerror", lambda error: errors.append(str(error)))
         assert page.goto(os.environ["STUDIO_ORIGIN"] + "/tools/#better-than-word").ok
-        open_document(page, "docs/handbook.md")
+        open_document(page, "docs/site.md#handbook")
         frame = page.frame_locator("#rich-markdown-live")
         first = frame.locator('.dw-read[aria-label="離隔 (FSR比)を動かす"]')
         second = frame.locator('.dw-read[aria-label="波長 (µm)を動かす"]')

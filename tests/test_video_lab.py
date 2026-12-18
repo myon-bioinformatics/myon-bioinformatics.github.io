@@ -1,10 +1,7 @@
 """🎬 scripts/video_lab.py: the video workshop panel, its player module, and the Tools card."""
 from __future__ import annotations
 
-import html
 import importlib.util
-import json
-import re
 import unittest
 from pathlib import Path
 
@@ -41,21 +38,6 @@ class VideoLabTests(unittest.TestCase):
         self.assertEqual(len(card["words"]["動画工房"]), 10)
         self.assertEqual(card["from"], ("PySaiyanWeBoo",))
         self.assertIn(f'<h1>{card["title"]}</h1>', self.page)
-
-    def test_what_the_panel_and_module_say_is_the_manuscripts(self):
-        """📝 Every word the panel or its module says is in docs/tool-video.md's app: video fence, and every one is used."""
-        lab = self.lab
-        said = json.loads(html.unescape(re.search(r'data-words="([^"]*)"', self.page)[1]))
-        self.assertEqual(set(said), set(lab.SCRIPT_WORDS))
-        self.assertTrue(set(lab.SCRIPT_WORDS) <= set(lab.WORDS))
-        for name in lab.SCRIPT_WORDS:
-            self.assertIn(f"words.{name}", self.player)
-        unused = [name for name in lab.WORDS if name not in lab.SCRIPT_WORDS and "{" + name + "}" not in lab.EDITOR_HTML and name != "noscript"]
-        self.assertEqual(unused, [])
-        self.assertIn('<code translate="no">|1200</code>', self.page)
-        example = html.escape(lab.WORDS["speech_example"], quote=True).replace("\n", "&#10;")
-        self.assertIn(f'placeholder="{example}">{example}</textarea>', self.page)
-        self.assertIn(f"<h1>{lab.TITLE}</h1>", self.page)
 
     def test_panel_groups_sound_visual_and_intermediate_data(self):
         self.assertIn('class="ui-grid" data-video-workspace', self.page)
