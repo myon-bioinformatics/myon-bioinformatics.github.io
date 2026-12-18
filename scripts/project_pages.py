@@ -1884,10 +1884,9 @@ def render_shell(ui, panels: dict[str, tuple[bytes | None, str | None]], samples
     css = screen['css'] + '\n#tools-chrome .ui-world-tools [data-menu="settings"] > .ui-world-panel{z-index:3}' + TOOL_WORLD_RAIL_CSS
     page = ui.render_document(title='🧰 Tools', theme='modern', trusted_html=mark, css=css)
     page = page.replace('<html lang="en">', '<html lang="ja">', 1).replace('<head>', f'<head><meta name="description" content="{html.escape(description, quote=True)}">', 1).replace('<style>', f'<link rel="stylesheet" href="{sheet}"><style>', 1)
-    # Preserve published bookmarks without registering duplicate panels or cards.
-    aliases = {old: new for old, new in (
-        ('#heatmap', '#simplex-cells'), ('#video', '#motion'), ('#gif', '#motion'),
-    ) if new[1:] in names}
+    # Define redirects only for explicitly retained routes; there are none today.
+    route_aliases: dict[str, str] = {}
+    aliases = {old: new for old, new in route_aliases.items() if new[1:] in names}
     if aliases:
         page = page.replace('</head>', '<script>function canonicalToolRoute(){const next='
                             + json.dumps(aliases, separators=(',', ':')) + '[location.hash];'
