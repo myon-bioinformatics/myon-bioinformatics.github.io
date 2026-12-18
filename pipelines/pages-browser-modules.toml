@@ -38,5 +38,13 @@ name = "plotly"
 run = ["python3", "-S", "{builder}/build.py", "plotly", "{assets}", "--adopt-tool", "{adopt}"]
 
 [[step]]
+name = "numpy-ts"
+run = ["python3", "-S", "{builder}/build.py", "numpy-ts", "{assets}", "--adopt-tool", "{adopt}"]
+
+[[step]]
+name = "gifenc"
+run = ["python3", "-S", "{builder}/build.py", "gifenc", "{assets}", "--adopt-tool", "{adopt}"]
+
+[[step]]
 name = "archify-viewer"
 run = ["python3", "-S", "{builder}/build.py", "archify-viewer", "{assets}", "--adopt-tool", "{adopt}"]

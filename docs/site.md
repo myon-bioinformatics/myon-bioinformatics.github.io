@@ -236,7 +236,7 @@ tools[14]{id,in,title,text,text_en}:
   chat,"",💬 横断チャット,Markdown・ASCII アート・圧縮・索引・🧯 triage・🔌 MCP・🧾 テスト結果の相談を Python と 🤖 LLM で。,"Cross-repo chat for Markdown, ASCII art, compression, search, triage, MCP, and test results with Python and LLMs."
   gif,"",🎞 GIF工房,手持ちの画像を並べて GIF に。端末の中で完結し、画像はどこにも送らず保存もしない。,Assemble local images into a GIF entirely in your browser; nothing is uploaded or stored.
   video,"",🎬 動画工房,読み上げ・効果音・GIF をタイムラインで組む。要るときだけ WebM を書き出し、ファイルは端末の中だけ。,"Timeline speech, SFX, and GIF clips; export WebM only when needed, all locally in the browser."
-  simulation,"",🪄 4次元ポケットシミュレーション,槽と弁の同じ回路で、薬・原子核・熱・地球の炭素・体・電気を計算して並べる。ノートに回路を足すと図が増える。,"One tank-and-valve circuit computes drugs, nuclei, heat, ocean carbon, body and circuits; notes add charts."
+  simulation,"",🪄 4次元ポケットシミュレーション,槽と弁の回路で薬・原子核・熱・炭素を並べ、熱拡散・三体・ブラウン運動・森林火災・うなりをその場で動かす。,"Tank-and-valve circuits side by side, plus heat, three bodies, random walks, forest fire and beats live."
   listen,"",🎵 音楽スタジオ,歌詞・コード進行・曲順を組んで作曲。4 種の試験音を無加工・LPF・HPF・BPF で聴き比べる。,"Compose with lyrics, chord progressions, and song order; compare 4 test tones raw or with LPF, HPF, and BPF."
   molecule,"",⚛️ 分子ビューア,PDB・mmCIF・SDF・XYZ か PDB ID の原子を 3Dmol で回し、📏 SSIS が距離を数え図に。ファイルは端末の中だけ。,Rotate PDB/mmCIF/SDF/XYZ structures in 3Dmol and measure atomic contacts with SSIS locally in your browser.
 words[19]{tool,ja,en,fr,es,pt,ar,zh,ru,id,de,sw}:
@@ -270,7 +270,7 @@ pages[13]{tool,from}:
   chat,markdown ascii_artist cli_args xprobe TalkCompress MAKIMONO Err-o-RoadRunner PySaiyanWeBoo
   gif,PySaiyanWeBoo
   video,PySaiyanWeBoo
-  simulation,FluidFullSpeedSimulation PySaiyanWeBoo
+  simulation,FluidFullSpeedSimulation MAKIMONO PySaiyanWeBoo
   listen,SciSeqInfSuites DRAgoWing PySaiyanWeBoo
   molecule,MAKIMONO SciSeqInfSuites DRAgoWing PySaiyanWeBoo
 site:
@@ -1853,6 +1853,56 @@ hints[3]{target,title,text}:
 横軸には連続進行座標や計算ステップ（ターンやラウンドとしても指定可）のほか、別の状態の蓄積量や移送率も使えます。グラフ下の数値を横に送ると、横軸の値が同じ点を比べられます。「—」はその値での観測がない条件です。各実験の見出しの下に横軸の違うグラフが並びます。同じ進行点を比べるときは進行座標かステップのグラフを使います。「状態と移送」では各条件の中身をコマ送りできます。比較表には、同じ計算ステップの観測値が条件ごとに並びます。
 
 原稿を Better than Word に貼り、各回路の TOON の `openings` や `checkpoints` を変えると再計算できます。回路は[このサイトが固定している FFSS](https://github.com/myon-bioinformatics/FluidFullSpeedSimulation/blob/4763673d947f3733502fd675935509ec49c11b9d/fluidlib/moniac_engine.py#L1642) が計算し、既存のグラフとコマ送りで表示します。
+
+## 🧪 巻物の部品で動かす
+
+同じページの中で、巻物（MAKIMONO）が配る部品を使って計算と描画をします。熱は numpy-ts で格子を計算し、星・粒・音の波は Plotly で描き、森林火災は gifenc で GIF に書き出し、うなりは 🎵 音楽スタジオと同じ Tone.js で鳴らします。数を変えて ▶️ を押し、下のつまみで時刻を送ってください。
+
+```toon
+app: simulation
+words[8]{name,text}:
+  run,▶️ 計算
+  running,計算中…
+  done,✅ 計算しました。つまみで時刻を送れます。
+  unavailable,⚠️ この端末では計算または描画を始められません。
+  time,⏱️ 時刻
+  gif,💾 GIF
+  play,🔊 鳴らす
+  noscript,動くシミュレーションには JavaScript が必要です。
+sims[5]{id,engine,title,text}:
+  heat,heat,🌡️ 金属板の熱拡散,真ん中の熱い点が広がり、冷たい縁から逃げて合計が減るのを見よう
+  orbit,orbit,🪐 三体の軌道,正三角形の三つ星が崩れて絡み合う3D軌道とエネルギー保存を見る
+  brown,brown,🎲 ブラウン運動,原点から散らばる粒のMSDが4Dtの直線に乗るかを見よう
+  forest,forest,🌲🔥 森林火災セルオートマトン,中央の火が木を伝って燃え広がり、成長と落雷で森が燃えては茂る波を見る
+  beat,beat,🔊 うなり,2つの音の差の回数だけ毎秒ふくらんではしぼむ音量の波を見る
+params[26]{sim,name,label,value,min,max,step}:
+  heat,n,🔲 格子数,32,16,64,8
+  heat,alpha,💧 拡散数,0.2,0.01,0.25,0.01
+  heat,hot,🔥 初期温度,100,10,1000,10
+  heat,frames,🎞️ コマ数,60,10,120,10
+  heat,substeps,⏩ 刻み/コマ,4,1,16,1
+  orbit,mass3,⭐ 星3の質量,1,0.1,3,0.1
+  orbit,speed,🚀 初速倍率,1,0.5,1.5,0.05
+  orbit,tilt,📐 傾き°,10,0,45,5
+  orbit,frames,🎞️ コマ数,120,10,120,10
+  orbit,substeps,🐸 刻み/コマ,40,1,100,1
+  brown,particles,🟣 粒の数,300,10,2000,10
+  brown,D,🌡️ 拡散係数,1,0.01,10,0.01
+  brown,dt,⏱️ 刻みdt,0.05,0.001,1,0.001
+  brown,frames,🎞️ コマ数,60,10,120,10
+  brown,seed,🌱 シード,11,1,9999,1
+  forest,size,📐 大きさ,96,32,128,8
+  forest,density,🌲 木の密度,0.6,0.1,1,0.05
+  forest,grow,🌱 成長率,0.01,0,0.1,0.005
+  forest,lightning,⚡ 落雷率,0.0001,0,0.01,0.0001
+  forest,seed,🎲 シード,7,1,9999,1
+  forest,frames,🎞️ コマ数,80,10,120,10
+  beat,f1,🎵 音1(Hz),440,100,2000,1
+  beat,f2,🎶 音2(Hz),444,100,2000,1
+  beat,seconds,⏱️ 長さ(秒),2,0.5,6,0.5
+  beat,window,🪟 窓(秒),0.5,0.05,2,0.05
+  beat,frames,🎞️ コマ数,40,10,120,10
+```
 
 ## 💊 飲み薬が血の中で増えて減る
 

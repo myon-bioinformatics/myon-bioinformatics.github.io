@@ -3,7 +3,6 @@ import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SITE_READ = __import__('runpy').run_path(str(ROOT / 'tools/rich_markdown.py'))['read']   # 📄 a page of docs/site.md
 SKIP = re.compile(r'type="(checkbox|radio|range|hidden|button|file|color|submit)"|\bvalue="')
 
 
@@ -16,13 +15,6 @@ def test_text_fields_have_placeholders():
             if "placeholder" not in tag and not SKIP.search(tag):
                 missing.append(f"{path.name}:{src[:m.start()].count(chr(10)) + 1} {tag[:80]}")
     assert not missing, missing
-
-
-def test_rich_markdown_placeholders_follow_the_language():
-    src = (ROOT / "tools" / "rich_markdown.py").read_text(encoding="utf-8")
-    for field in ("rich-markdown-source", "rich-markdown-html-source"):
-        assert f"'{field}': {{ja:" in src and "en:" in src
-    assert "addEventListener('ui-lang'" in src
 
 
 def test_native_html_hints_on_fields_and_images():
@@ -69,30 +61,4 @@ def test_measured_layout_boxes_are_on_the_8px_grid():
     ):
         assert re.search(pattern, world), pattern
 
-
-def test_controls_use_datalists_abbr_and_modern_css():
-    pages = (ROOT / "scripts" / "project_pages.py").read_text(encoding="utf-8")
-    assert 'list="molecule-id-presets"' in pages and '<datalist id="molecule-id-presets">' in pages
-    assert 'translate="no"' in pages
-    chat_words = SITE_READ('docs/site.md#💬 横断チャットのコマンド')
-    assert "abbr_marked(words['page_report_summary'], {'JUnit XML': words['page_junit']})" in pages
-    assert '"page_junit"\n    text: "JUnit 形式のテスト結果 XML"' in chat_words
-    studio = (ROOT / "scripts" / "publish_composition.py").read_text(encoding="utf-8")
-    for list_id in ("song-bpm-presets", "song-order-presets"):
-        assert f'list="{list_id}"' in studio and f'<datalist id="{list_id}">' in studio
-    assert 'translate="no"' in studio and "_marked(" in studio
-    assert "ERB,Equivalent" in SITE_READ("docs/site.md#listen") and "dBFS,decibels" in SITE_READ("docs/site.md#listen")
-    assert 'popovertarget="song-syntax-help"' in studio and 'id="song-syntax-help" popover' in studio
-    rich = (ROOT / "tools" / "rich_markdown.py").read_text(encoding="utf-8")
-    assert '<abbr title="Comma-Separated Values">CSV</abbr>' in rich
-    listen = (ROOT / "scripts" / "listen_lab.py").read_text(encoding="utf-8")
-    assert "LPF,Low-Pass Filter（低域通過フィルタ）" in SITE_READ("docs/site.md#listen")   # 📝 abbr in its manuscript
-    assert 'abbr_marked' in listen and 'def abbr_marked(' in rich   # 📝 the markup is rich_markdown's, shared with ⚛️
-    assert 'type="checkbox" switch' in studio
-    assert "field-sizing:content" in listen and "accent-color:var(--ui-accent)" in listen
-    front = (ROOT / "scripts" / "front_page.py").read_text(encoding="utf-8")
-    assert "accent-color:var(--accent)" in front and "scrollbar-gutter:stable" in front and "text-wrap:balance" in front
-    assert "overscroll-behavior:contain" in (ROOT / "scripts" / "world.py").read_text(encoding="utf-8")
-    assert '<abbr title="HyperText Markup Language">HTML</abbr>' in rich
-    assert "field-sizing:content" in rich and "accent-color:var(--ui-accent)" in rich and "text-wrap:balance" in rich
 

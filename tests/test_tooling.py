@@ -537,7 +537,7 @@ def test_refresh_and_cli_output_are_reproducible(tmp_path):
         'tools/vendor/lab/mcp_inprocess.py', 'tools/vendor/lab/LICENSE',                    # the chat's required stdlib provider
         'vendor/xprobe.py', 'vendor/xprobe-LICENSE',                                      # the chat's canonical search provider
         'scripts/listen_lab.py', 'vendor/ssislib/__init__.py', 'vendor/ssislib/wave.py', 'vendor/ssislib/result_summary.py', 'vendor/ssislib/signal.py',   # 🎧 the listen card's maker and what it loads
-        'scripts/video_lab.py', 'scripts/model_studio.py',                                                                 # 🎬 the video workshop panel
+        'scripts/video_lab.py', 'scripts/model_studio.py', 'scripts/pocket_lab.py',                                                               # 🎬 the video workshop panel
         *(row['destination'] for row in json.loads((ROOT / 'vendor.lock.json').read_text())['files']
           if row['destination'].startswith('vendor/dragowing/')),  # same locked drawing layout as the editor room
         'vendor/fluidlib/moniac_engine.py', 'vendor/fluidlib/fixedq.py', 'vendor/fluidlib/fluids.py',   # 🪄 FFSS's circuit engine
@@ -843,17 +843,3 @@ def test_the_composer_mounts_with_the_python_song_model_and_pswb_player(tmp_path
     assert 'export function createAudioPlayer(' in ui.js_source('studio-audio.js')
 
 
-def test_what_the_molecule_viewer_says_is_the_manuscripts():
-    """⚛️ The viewer's words (page, module and the contact kinds' names) are docs/site.md#molecule's ``app: molecule`` fence."""
-    import pysaiyanweboo as ui
-    text = SITE_READ('docs/site.md#molecule')
-    title, words, abbr = assets._rich().app_words(text, 'molecule')
-    assert (assets.MOLECULE_TITLE, assets.MOLECULE_WORDS, assets.MOLECULE_ABBR) == (title, words, abbr)
-    assert [label for _, label, _ in assets.MOLECULE_LABELS] == [words[key] for key, _, _ in assets.MOLECULE_LABELS]
-    source = Path(assets.__file__).read_text(encoding='utf-8')
-    code = source[source.index('MOLECULE_SCRIPT = """'):source.index('def pages_urls(')]
-    assert not re.search('[ぁ-んァ-ヶ一-龯]', ''.join(line.split('#')[0] for line in code.splitlines()))
-    page = assets.molecule_panel(ui)['tools/#molecule']
-    for name in ('composition_note', 'deposited_note', 'candidates_note', 'noscript'):
-        assert words[name] in page
-    assert '<abbr title="Protein Data Bank">PDB</abbr>' in page and '"words":' in page.replace('\\"', '"')

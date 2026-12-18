@@ -181,24 +181,25 @@ def test_world_shards_keep_one_partition_and_require_every_report():
     checks = [step for step in browser.split("\n      - ")[1:] if "python -m pytest" in step and "parallel:" not in step]
     assert len(checks) == 6 and all("if: matrix.lane == 'front' && needs.static.outputs." in step for step in checks)
     # 🧵 The front page and the maps are the front lane's own group: each a separate process with its own staged site and
-    # no shared pytest cache; all run to the end before the World group and the uploads. 📶 The manuscript levels are two
-    # more processes of the front page's module: the three selections are complements (levels ∧ S, levels ∧ ¬S, ¬levels),
-    # so every test of the module runs exactly once, and the maps run whole.
+    # no shared pytest cache; all run to the end before the World group and the uploads. 📶 Each manuscript level is its
+    # own process of the front page's module, named by explicit nodeid: with the front page's -k complement every test
+    # of the module runs exactly once, and the maps run whole.
     front = browser.index("- parallel:")
     assert front < provider and browser.count("- parallel:") == 2
     pair = browser[front:provider].partition("\n      - ")[0]
-    levels, part = "every_tool_page_holds_at_each_level", "(everything or bare)"
+    levels = "every_tool_page_holds_at_each_level"
+    graded = f"tests/test_front_page.py::test_{levels}_of_its_manuscript_in_each_language_and_width"
     assert [shlex.split(line.partition("run:")[2]) for line in pair.splitlines() if line.lstrip().startswith("run:")] == [
         ["python", "-m", "pytest", "-p", "no:cacheprovider", module, "-q", "--durations=10", *selection]
         for module, selection in (("tests/test_front_page.py", ["-k", f"not {levels}"]),
-                                  ("tests/test_front_page.py", ["-k", f"{levels} and {part}"]),
-                                  ("tests/test_front_page.py", ["-k", f"{levels} and not {part}"]),
+                                  *((f"{graded}[{level}]", [])
+                                    for level in ("bare", "prose", "manual", "as-written", "everything")),
                                   ("tests/test_maps.py", []))]
     written = (ROOT / "tests/test_front_page.py").read_text(encoding="utf-8")
     assert written.count(f"def test_{levels}") == 1                  # 📶 the name the selections split on is one test of the module
-    assert pair.count("if: matrix.lane == 'front' && needs.static.outputs.front == 'true'") == 4
+    assert pair.count("if: matrix.lane == 'front' && needs.static.outputs.front == 'true'") == 7
     assert "continue-on-error" not in pair and "tests/world_browser.py" not in pair
-    assert browser.count("tests/test_front_page.py") == 3 and browser.count("tests/test_maps.py") == 1
+    assert browser.count("tests/test_front_page.py") == 6 and browser.count("tests/test_maps.py") == 1
     assert "name: portfolio-browser-evidence-${{ matrix.lane }}\n" in browser[upload:]
     assert "if: ${{ !cancelled() && matrix.lane == 'world' && needs.static.outputs.world == 'true' }}" in browser[upload:]
     assert "path: reports/world-*.xml" in browser[upload:]
@@ -217,7 +218,7 @@ def test_pages_browser_modules_use_one_nagoyaction_pipeline():
     plan = tomllib.loads((ROOT / "pipelines/pages-browser-modules.toml").read_text(encoding="utf-8"))
     assert plan["root"] == ".."
     steps = plan["step"]
-    names = ["install-builder", "shiki", "temml", "tone", "publish-composition", "3dmol", "plotly", "archify-viewer"]
+    names = ["install-builder", "shiki", "temml", "tone", "publish-composition", "3dmol", "plotly", "numpy-ts", "gifenc", "archify-viewer"]
     assert [s["name"] for s in steps] == names
     commands = [[arg.format(**plan["vars"]) for arg in s["run"]] for s in steps]
     assert commands[0] == ["npm", "ci", "--prefix", ".test-deps/makimono/tools/build/browser-modules", "--ignore-scripts"]
@@ -340,7 +341,7 @@ def test_pages_studio_install_and_tests_share_one_locked_environment():
         assert run.call_args_list == [
             call([*environment, "playwright", "install", "--with-deps", "chromium", "firefox", "webkit"]),
             call([*environment, "pytest", "tests/studio_routes_browser.py", "-q", "-rs", "--durations=10",
-                  "-k", "takes_the_clipboard or tone_composer or world_styles or molecule or model_studio or rich_markdown_live_esm or line_chart_time or video_archify"]),
+                  "-k", "takes_the_clipboard or tone_composer or world_styles or molecule or model_studio or rich_markdown_live_esm or line_chart_time or video_archify or pocket_lab"]),
         ]
 
 
