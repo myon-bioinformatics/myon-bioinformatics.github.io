@@ -224,7 +224,7 @@ project_labels[20]{name,label}:
 The 🧰 Tools cards, in shelf order: `title` (an emoji, then its one name), `text` and `text_en` (70 characters at most). A row with `in` is a tool held by that card (its own #panel, switched by the shared group controls). The shelf, Tools Home and Door show one entry per subproject; the first held view is the entrance, and the others remain accessible inside it. `words` are each name in 🌐's other languages (a row with no `tool` is the site's own: 開く, the header's skip link, a repository's 🎥 Pages and the weekly changes; 💾 📂's MusicXML words are the 🎵 music studio page's). `site` is what the one 🧰 screen says of itself (`about`, its home-screen `label`), a card picture's line when its page could not be recorded, and README's table (`readme` heading, `this_site`). Every tool is a page in `pages` with the repositories it is made from (`from`): its page is the one of this manuscript under the card's `# ` title (after a `---` line), then prose and figures (`gather:` fills in what the notes hold). A tool that is a working app also has a row in `scripts/front_page.py` (`WIRING`: `make` or `build`, saves, links), and its manuscript says where the app sits with one `app: <id>` fence, its words around it; any other page is the manuscript alone, so making or remaking it touches no Python. 🪐 gets its internal area names and sample routes from the world, not extra shelf entries. 📗 書き方の手引き (its page below) shows how to write each part.
 
 ```toon
-tools[13]{id,in,title,text,text_en}:
+tools[14]{id,in,title,text,text_en}:
   documents,"",📝 文書生成工房,"",""
   better-than-word,documents,📝 Better than Word,文章・表・図・数式を Markdown＋TOON で打って表示。📂 と 💾 に同じ形式が並び、Base64 もそろう。,"Write prose, tables, diagrams, and math in Markdown+TOON; open and save the same formats, Base64 included."
   handbook,documents,📗 書き方の手引き,原稿の書き方と出来上がりを並べた手引き。どのページをどの原稿で直すかも一覧に。,Sources beside results and which manuscript makes each page.
@@ -238,7 +238,8 @@ tools[13]{id,in,title,text,text_en}:
   simulation,"",🪄 4次元ポケットシミュレーション,槽と弁の回路で薬・原子核・熱・炭素を並べ、熱拡散・三体・ブラウン運動・森林火災・うなりをその場で動かす。,"Tank-and-valve circuits side by side, plus heat, three bodies, random walks, forest fire and beats live."
   listen,"",🎵 音楽スタジオ,歌詞・コード進行・曲順を組んで作曲。4 種の試験音を無加工・LPF・HPF・BPF で聴き比べる。,"Compose with lyrics, chord progressions, and song order; compare 4 test tones raw or with LPF, HPF, and BPF."
   molecule,"",⚛️ 分子ビューア,PDB・mmCIF・SDF・XYZ か PDB ID の原子を 3Dmol で回し、📏 SSIS が距離を数え図に。ファイルは端末の中だけ。,Rotate PDB/mmCIF/SDF/XYZ structures in 3Dmol and measure atomic contacts with SSIS locally in your browser.
-words[18]{tool,ja,en,fr,es,pt,ar,zh,ru,id,de,sw}:
+  pyramid-sort-wave,"",🔺 ピラミッドソート・ウェーブ,280本の虹色バーを9種のソートでピラミッドに並べ、完了の白い波を流す。,"Sort 280 rainbow bars into a pyramid with 9 algorithms, then sweep a white completion wave."
+words[19]{tool,ja,en,fr,es,pt,ar,zh,ru,id,de,sw}:
   documents,文書生成工房,Document tools,Outils de documents,Herramientas de documentos,Ferramentas de documentos,أدوات المستندات,文档工具,Инструменты для документов,Alat dokumen,Dokumentwerkzeuge,Zana za hati
   better-than-word,Better than Word,Better than Word,Better than Word,Better than Word,Better than Word,Better than Word,Better than Word,Better than Word,Better than Word,Better than Word,Better than Word
   handbook,書き方の手引き,Writing guide,Guide de rédaction,Guía de redacción,Guia de escrita,دليل الكتابة,写作指南,Руководство по написанию,Panduan menulis,Schreibleitfaden,Mwongozo wa kuandika
@@ -253,11 +254,12 @@ words[18]{tool,ja,en,fr,es,pt,ar,zh,ru,id,de,sw}:
   simulation,4次元ポケットシミュレーション,4D Pocket Simulation,Simulation de poche 4D,Simulación de bolsillo 4D,Simulação de bolso 4D,محاكاة الجيب رباعية الأبعاد,四次元口袋模拟,Карманная симуляция 4D,Simulasi Saku 4D,4D-Taschensimulation,Uigaji wa Mfukoni wa 4D
   listen,音楽スタジオ,Music studio,Studio de musique,Estudio de música,Estúdio de música,استوديو الموسيقى,音乐工作室,Музыкальная студия,Studio musik,Musikstudio,Studio ya muziki
   molecule,分子ビューア,Molecule viewer,Visionneuse de molécules,Visor de moléculas,Visualizador de moléculas,عارض الجزيئات,分子查看器,Просмотр молекул,Penampil molekul,Molekülbetrachter,Kitazamaji cha molekuli
+  pyramid-sort-wave,ピラミッドソート・ウェーブ,Pyramid Sort Wave,Pyramid Sort Wave,Pyramid Sort Wave,Pyramid Sort Wave,موجة فرز الهرم,金字塔排序波,Волна пирамидальной сортировки,Pyramid Sort Wave,Pyramid Sort Wave,Pyramid Sort Wave
   "",開く,Open,Ouvrir,Abrir,Abrir,افتح,打开,Открыть,Buka,Öffnen,Fungua
   "",本文へ移動,Skip to content,Aller au contenu,Saltar al contenido,Ir para o conteúdo,انتقل إلى المحتوى,跳到主要内容,Перейти к содержимому,Langsung ke konten,Zum Inhalt springen,Nenda kwenye maudhui
   "",🎥 {0} の Pages,🎥 {0} Pages,🎥 Pages de {0},🎥 Pages de {0},🎥 Pages de {0},🎥 Pages {0},🎥 {0} 的 Pages,🎥 Pages {0},🎥 Pages {0},🎥 Pages von {0},🎥 Pages za {0}
   "",週次差分,Weekly changes,Changements hebdomadaires,Cambios semanales,Mudanças semanais,التغييرات الأسبوعية,每周变更,Еженедельные изменения,Perubahan mingguan,Wöchentliche Änderungen,Mabadiliko ya kila wiki
-pages[12]{tool,from}:
+pages[13]{tool,from}:
   better-than-word,markdown ascii_artist DRAgoWing Ironmate PySaiyanWeBoo myon-bioinformatics
   handbook,markdown ascii_artist DRAgoWing PySaiyanWeBoo
   maps,PySaiyanWeBoo
@@ -270,6 +272,7 @@ pages[12]{tool,from}:
   simulation,FluidFullSpeedSimulation MAKIMONO PySaiyanWeBoo
   listen,SciSeqInfSuites DRAgoWing PySaiyanWeBoo
   molecule,MAKIMONO SciSeqInfSuites DRAgoWing PySaiyanWeBoo
+  pyramid-sort-wave,PySaiyanWeBoo
 site:
   about: myon-bioinformatics の道具を 1 つの画面で。🚪 で道具を選び、🏠 で一覧へ。
   label: 🧰 道具
@@ -3157,6 +3160,40 @@ hints[3]{target,title,text}:
   "#molecule-id",PDB ID,PDB ID を入れて ⬇️ RCSB を押すと、構造を取り寄せます。
   "#molecule-measure",📏 計測,原子どうしの距離を数えて、近い組を図と表にします。
   "#molecule-links",🔗 候補線,推定した相互作用の線を出し入れします。確定した結合ではありません。
+```
+
+---
+
+# 🔺 ピラミッドソート・ウェーブ
+
+280本の虹色バーをシャッフルし、9種のソートで長さ順のピラミッドに並べ直す。並び終わると、白く光る波が上から下へ掃く。画面は [PySaiyanWeBoo](https://github.com/myon-bioinformatics/PySaiyanWeBoo) の `pswlib.pyramid_sort_wave.pyramid_sort_wave_html()` が組み立て、このサイトはその公開デモを置くだけで、ソートの実装を持たない。
+
+```toon
+app: pyramid-sort-wave
+words[1]{name,text}:
+  noscript,このデモには JavaScript が必要です。
+```
+
+アルゴリズムは Pancake Sort・Tim Sort・Odd-Even Sort・Merge Sort・Patience Sort・Comb Sort・PDQ Sort・Selection Sort・Bogo Sort の9種。Bogo Sort は終わらないので、回数で打ち切るプレビューになる。
+
+正本へのリンク：画面の部品は [PySaiyanWeBoo](https://github.com/myon-bioinformatics/PySaiyanWeBoo)、コマ（フレーム）の契約は [ascii_artist](https://github.com/myon-bioinformatics/ascii_artist)、シミュレーションの出力は [FluidFullSpeedSimulation](https://github.com/myon-bioinformatics/FluidFullSpeedSimulation)、図の出力は [DRAgoWing](https://github.com/myon-bioinformatics/DRAgoWing) が持ち、ここには複製しない。着想は [Pyramid Sort Wave の動画](https://www.youtube.com/shorts/wfWsA1MeCyM)。
+
+## ❓ 使い方
+
+| 操作 | できること |
+| --- | --- |
+| アルゴリズム選択 | 9種のソートから選んで、シャッフルから並べ直す |
+| Play / Restart | いまのアルゴリズムを最初から再生する |
+| Next | 次のアルゴリズムへ進む |
+| Wave Sweep | 並んだピラミッドに、白い完了波だけを流す |
+| Speed | 並べ替えの速さを変える |
+
+## 💡 ヒント
+
+```toon
+hints[2]{target,title,text}:
+  "#pyramid-sort-wave-demo",🔺 ピラミッド,280本のバーが長さ順に並ぶとピラミッドになり、白い波が掃きます。
+  "#pyramid-sort-wave-demo .psw-controls",🎛️ 操作,アルゴリズム・再生・次・波・速さはこの列で切り替えます。
 ```
 
 ---
