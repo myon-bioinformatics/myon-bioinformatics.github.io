@@ -1319,8 +1319,16 @@ tree:
 グラフの独立な閉路数を表す式です。E は辺数、V は節点数、C は連結成分数です。
 
 ```mathml
-<math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><mrow><msub><mi>β</mi><mn>1</mn></msub><mo>=</mo><mi>E</mi><mo>−</mo><mi>V</mi><mo>+</mo><mi>C</mi></mrow></math>
+msub [mi: β, mn: 1]
+mo: =
+mi: E
+mo: −
+mi: V
+mo: +
+mi: C
 ```
+
+タグを1行に1つずつ字下げで書いています（書き方は下の 🌳 にあります）。
 
 ### TeX で書く
 
@@ -1342,7 +1350,7 @@ def 閉路数(辺: int, 節点: int, 成分: int = 1) -> int:
 
 ## 数式の表示例
 
-分数・上下添字・長い数式・行列を同じネイティブMathMLで表示します。幅の狭い画面では縦に並べます。以下は表示検査用の例であり、CIの実測結果ではありません。
+分数・上下添字・長い数式・行列を同じネイティブMathMLで表示します。原稿はタグを1行ずつ書く形です。幅の狭い画面では縦に並べます。以下は表示検査用の例であり、CIの実測結果ではありません。
 
 <div class="ui-grid rich-markdown-math-grid" markdown="1">
 
@@ -1351,7 +1359,9 @@ def 閉路数(辺: int, 節点: int, 成分: int = 1) -> int:
 ### 分数
 
 ```mathml
-<math><mfrac><mrow><mi>a</mi><mo>+</mo><mi>b</mi></mrow><mrow><mi>c</mi><mo>+</mo><mi>d</mi></mrow></mfrac></math>
+mfrac
+  mrow [mi: a, mo: +, mi: b]
+  mrow [mi: c, mo: +, mi: d]
 ```
 
 分子と分母の位置関係、文字の重なりを確認する例です。
@@ -1363,7 +1373,9 @@ def 閉路数(辺: int, 節点: int, 成分: int = 1) -> int:
 ### 上下添字
 
 ```mathml
-<math><msub><mi>x</mi><mn>1</mn></msub><mo>+</mo><msup><mi>y</mi><mn>2</mn></msup></math>
+msub [mi: x, mn: 1]
+mo: +
+msup [mi: y, mn: 2]
 ```
 
 添字の文字寸法と、基準文字に対する上下の配置を確認する例です。
@@ -1378,7 +1390,7 @@ def 閉路数(辺: int, 節点: int, 成分: int = 1) -> int:
 <math><mrow><msub><mi>a</mi><mn>1</mn></msub><mo>+</mo><msub><mi>a</mi><mn>2</mn></msub><mo>+</mo><msub><mi>a</mi><mn>3</mn></msub><mo>+</mo><msub><mi>a</mi><mn>4</mn></msub><mo>+</mo><msub><mi>a</mi><mn>5</mn></msub><mo>+</mo><msub><mi>a</mi><mn>6</mn></msub><mo>+</mo><msub><mi>a</mi><mn>7</mn></msub><mo>+</mo><msub><mi>a</mi><mn>8</mn></msub><mo>+</mo><msub><mi>a</mi><mn>9</mn></msub><mo>+</mo><msub><mi>a</mi><mn>10</mn></msub><mo>+</mo><msub><mi>a</mi><mn>11</mn></msub><mo>+</mo><msub><mi>a</mi><mn>12</mn></msub><mo>+</mo><msub><mi>a</mi><mn>13</mn></msub><mo>+</mo><msub><mi>a</mi><mn>14</mn></msub><mo>+</mo><msub><mi>a</mi><mn>15</mn></msub><mo>+</mo><msub><mi>a</mi><mn>16</mn></msub><mo>+</mo><msub><mi>a</mi><mn>17</mn></msub><mo>+</mo><msub><mi>a</mi><mn>18</mn></msub><mo>+</mo><msub><mi>a</mi><mn>19</mn></msub><mo>+</mo><msub><mi>a</mi><mn>20</mn></msub><mo>+</mo><msub><mi>a</mi><mn>21</mn></msub><mo>+</mo><msub><mi>a</mi><mn>22</mn></msub><mo>+</mo><msub><mi>a</mi><mn>23</mn></msub><mo>+</mo><msub><mi>a</mi><mn>24</mn></msub><mo>+</mo><msub><mi>a</mi><mn>25</mn></msub><mo>+</mo><msub><mi>a</mi><mn>26</mn></msub><mo>+</mo><msub><mi>a</mi><mn>27</mn></msub><mo>+</mo><msub><mi>a</mi><mn>28</mn></msub><mo>+</mo><msub><mi>a</mi><mn>29</mn></msub><mo>+</mo><msub><mi>a</mi><mn>30</mn></msub><mo>+</mo><msub><mi>a</mi><mn>31</mn></msub><mo>+</mo><msub><mi>a</mi><mn>32</mn></msub></mrow></math>
 ```
 
-式を縮小せず、式の領域内を横にスクロールして両端まで読みます。
+式を縮小せず、式の領域内を横にスクロールして両端まで読みます。この例は生のタグのまま書いています（どちらでも書けます）。
 
 </article>
 
@@ -1387,7 +1399,17 @@ def 閉路数(辺: int, 節点: int, 成分: int = 1) -> int:
 ### 行列
 
 ```mathml
-<math><mo>(</mo><mtable><mtr><mtd><mn>1</mn></mtd><mtd><mn>2</mn></mtd><mtd><mn>3</mn></mtd></mtr><mtr><mtd><mn>4</mn></mtd><mtd><mn>5</mn></mtd><mtd><mn>6</mn></mtd></mtr></mtable><mo>)</mo></math>
+mo: (
+mtable
+  mtr
+    mtd [mn: 1]
+    mtd [mn: 2]
+    mtd [mn: 3]
+  mtr
+    mtd [mn: 4]
+    mtd [mn: 5]
+    mtd [mn: 6]
+mo: )
 ```
 
 セルの順序・行列の配置・重なりを確認する例です。
@@ -1395,6 +1417,700 @@ def 閉路数(辺: int, 節点: int, 成分: int = 1) -> int:
 </article>
 
 </div>
+
+## 🌳 タグを1行ずつ書く（MathML・SVG などの XML）
+
+`mathml` フェンスは、生のタグのほかに、タグを1行に1つずつ字下げで書く形も読めます。いちばん外の `math` は省けます。この書き方は Ironmate の XML 処理にあるので、SVG やほかの XML も同じ形で書けます。
+
+| 原稿の行 | 意味 |
+| --- | --- |
+| `mfrac` | 子を持つタグ。子は次の行から字下げして書く |
+| `mi: x` | 中身が文字だけのタグ |
+| `msub [mi: a, mn: 1]` | 子を1行に並べる（`,` と `]` を含む文字は `"…"` で囲む） |
+| `math display=block` | 属性は `名前=値`。空白を含む値は `"…"` |
+| `\| 文字`・`"文字"` | タグとタグのあいだに置く文字 |
+| `# メモ` | 行ごとのコメント |
+
+````markdown
+```mathml
+mfrac
+  mrow [mi: a, mo: +, mi: b]
+  mi: c
+```
+````
+
+```mathml
+mfrac
+  mrow [mi: a, mo: +, mi: b]
+  mi: c
+```
+
+字下げは空白だけで、深さをそろえます。間違えると「何行目の何が変か」が出ます。手元の XML とこの形は、`python -S ironmate.py xml to-nested 式.xml`（XML → 1行ずつ）と `xml from-nested 式.txt`（その逆）で行き来できます。
+
+## 🧰 書ける部品の一覧（総動員）
+
+いま原稿に書けるものを、ひと通り並べました。`toon` フェンスの最初のキーが種類の名前です（`card-board:` のように `-` を含む名前もそのまま書けます）。どれも文字の図や表としてターミナルにも出ます。数字や文字はすべて見本です。
+
+### ✏️ 文字で組む図（ascii_artist）
+
+#### `algorithm`：疑似コード（字下げ・注目行つき）
+
+```toon
+algorithm:
+  title: 二分探索
+  input: 昇順の配列 a と 探す値 x
+  output: x の位置（なければ -1）
+  lines[6]{indent,text,mark}:
+    0,lo ← 0、hi ← 長さ − 1,""
+    0,lo ≤ hi のあいだ繰り返す,""
+    1,mid ← (lo + hi) ÷ 2,hot
+    1,a[mid] = x なら mid を返す,""
+    1,a[mid] < x なら lo ← mid + 1、そうでなければ hi ← mid − 1,""
+    0,-1 を返す,""
+```
+
+#### `axis`：1本の数直線に区間と目印を並べる
+
+```toon
+axis:
+  title: 室温の目安
+  min: 10
+  max: 35
+  ticks: 6
+  rows[2]:
+    - label: 快適
+      segments[1]{from,to,tone}:
+        20,26,success
+      markers[1]{value,label,symbol,tone}:
+        23,いま,dot,info
+    - label: 暑い
+      segments[1]{from,to,tone}:
+        28,35,danger
+```
+
+#### `bento`：タイルを並べたダッシュボード風の枠
+
+```toon
+bento:
+  title: 今週のふりかえり
+  columns: 4
+  cards[3]{id,label,tone,col_span,row_span}:
+    done,✅ 完了 12件,success,2,1
+    wip,🔄 進行中 3件,info,1,1
+    risk,⚠️ 遅れ 1件,warning,1,1
+```
+
+#### `bits`：ビット列・バイト列の区切り図
+
+```toon
+bits:
+  title: 8ビットの内訳
+  columns: 8
+  rows[1]:
+    - label: 値 0xA5
+      cells[8]{text,tone}:
+        "1",info
+        "0",info
+        "1",info
+        "0",info
+        "0",success
+        "1",success
+        "0",success
+        "1",success
+  spans[2]{from,to,label,tone}:
+    1,4,上位ニブル,info
+    5,8,下位ニブル,success
+```
+
+#### `card-board`：カードを並べた一覧ボード（凡例・バッジつき）
+
+```toon
+card-board:
+  title: 公開前チェック
+  columns: 2
+  legend[2]{key,label,tone,mark}:
+    ok,済み,success,✓
+    ng,要対応,danger,■
+  cards[2]:
+    - id: secrets
+      title: 秘密情報
+      badge: 済み
+      badge_tone: success
+      lines[1]{text,tone}:
+        .env は履歴にない,plain
+    - id: license
+      title: ライセンス
+      badge: 要対応
+      badge_tone: danger
+      lines[1]{text,tone}:
+        LICENSE ファイルが未作成,warn
+```
+
+#### `chat-scene`：チャット画面風の会話
+
+```toon
+chat-scene:
+  title: 道案内
+  cast[1]{id,name,icon}:
+    guide,案内係,🧭
+  messages[3]{who,text}:
+    you,名古屋駅から栄まではどう行けばいい？
+    guide,地下鉄東山線で2駅、約5分です。
+    you,ありがとう！
+```
+
+#### `compare`：2つを左右に並べて比べる
+
+```toon
+compare:
+  title: 書き方の比較
+  sides[2]{label,tone,verdict,body{text}}:
+    Before,danger,読みにくい,ボタン配置で時刻を切り替える
+    After,success,すっきり,x軸の範囲をドラッグで動かす
+```
+
+#### `flow`：入力から手順へ流れるカード
+
+```toon
+flow:
+  title: 記事を公開するまで
+  sources_label: 素材
+  sources[2]{title,note}:
+    原稿,Markdown＋TOON
+    画像,/assets 配下
+  steps[3]{title,note}:
+    下書き,プレビューで確認
+    レビュー,CI の回帰チェック
+    公開,GitHub Pages
+```
+
+#### `frames`：前後・段階をコマ送りで見せる
+
+```toon
+frames:
+  title: 作業の前と後
+  frames[2]:
+    - label: 着手前
+      checklist:
+        sections[1]:
+          - heading: 準備
+            items[2]{label,state}:
+              原稿を書く,todo
+              図を入れる,todo
+    - label: 完了
+      checklist:
+        sections[1]:
+          - heading: 準備
+            items[2]{label,state}:
+              原稿を書く,done
+              図を入れる,done
+```
+
+#### `grid`：値ごとに色と文字を割り当てるマス目
+
+```toon
+grid:
+  title: 座席表（#=予約済み）
+  matrix[3]:
+    - [4]: 0,1,1,0
+    - [4]: 0,0,1,0
+    - [4]: 1,0,0,0
+  items[2]{value,char,color}:
+    0,.,"#eeeeee"
+    1,"#","#27865e"
+```
+
+#### `icon-array`：アイコンを並べて割合を見せる
+
+```toon
+icon-array:
+  title: 10人中3人が利用
+  icon: 👤
+  total: 10
+  lit: 3
+  label: 利用者
+```
+
+#### `prompt`：指示文（手順と守ること）をそのまま見せる
+
+```toon
+prompt:
+  title: レビュー依頼の指示
+  target: プルリクエスト
+  steps[3]: 差分を読む,テストを実行する,気になる点を箇条書きで返す
+  guard: マージはしない
+```
+
+#### `sequence`：登場人物どうしのやりとり（シーケンス図）
+
+```toon
+sequence:
+  title: ログインの流れ
+  actors[3]{id,label,icon}:
+    user,利用者,👤
+    web,画面,🖥️
+    api,サーバー,🗄️
+  messages[3]{from,to,label,reply}:
+    user,web,メールアドレスを入力,false
+    web,api,確認コードを依頼,false
+    api,web,コードを送信済み,true
+```
+
+#### `set-relation`：2つの集合の関係（包含・交差など）
+
+```toon
+set-relation:
+  title: 果物と赤いもの
+  a: 果物
+  b: 赤いもの
+  relation: overlap
+  caption: りんごは両方に入る
+```
+
+#### `ui-mock`：画面の簡単なモック
+
+```toon
+ui-mock:
+  title: 検索画面の案
+  chrome: window
+  window_title: 🔍 さがす
+  parts[3]:
+    - kind: input
+      text: キーワード
+      icon: 🔍
+    - kind: buttons
+      items[2]{label,tone}:
+        検索,accent
+        クリア,neutral
+    - kind: lines
+      count: 3
+```
+
+### 📈 グラフ（DRAgoWing）
+
+#### `bar`：棒グラフ
+
+```toon
+bar:
+  labels[3]: 4月,5月,6月
+  values[3]: 12,18,9
+  title: 月別の記事数
+  y_title: 本
+  value_suffix: 本
+```
+
+#### `clock`：アナログ時計（時刻を明示して描く）
+
+```toon
+clock:
+  local_time: "2026-12-18T09:30:00+09:00"
+  timezone: Asia/Tokyo
+  title: 開始時刻
+```
+
+#### `matrix`：ヒートマップ
+
+```toon
+matrix:
+  title: 曜日×時間帯の混雑
+  x[3]: 朝,昼,夜
+  y[2]: 平日,休日
+  z[2]:
+    - [3]: 8,5,3
+    - [3]: 2,7,9
+  colorbar_title: 人数
+```
+
+#### `needle`：針メーター
+
+```toon
+needle:
+  value: 72
+  lo: 0
+  hi: 100
+  title: 進み具合
+  unit: "%"
+```
+
+#### `series`：折れ線（1系列）
+
+```toon
+series:
+  x[5]: 0,1,2,3,4
+  y[5]: 0,6,12,18,24
+  name: 滞留台数
+  x_title: 経過時間 (s)
+  y_title: 台
+  title: 待ち行列の伸び
+```
+
+#### `spatial`：基準点と図形の空間図
+
+```toon
+spatial:
+  title: 部屋の配置
+  anchors:
+    入口[2]: 0,0
+    窓[2]: 4,3
+  elements[2]:
+    - type: polygon
+      points[4]:
+        - 入口
+        - [2]: 4,0
+        - 窓
+        - [2]: 0,3
+      name: 部屋
+    - type: circle
+      center[2]: 2,1.5
+      rx: 0.5
+      name: テーブル
+```
+
+#### `stacked-bar`：積み上げ棒グラフ
+
+```toon
+stacked-bar:
+  labels[2]: 4月,5月
+  title: 作業時間の内訳
+  x_title: 時間
+  series[2]:
+    - name: 開発
+      values[2]: 30,25
+    - name: レビュー
+      values[2]: 10,15
+```
+
+立体のグラフ（`grid-height`、`graph` の `dims: 3`）は、Plotly を載せたページだけで描けるので、この手引きには置いていません。動く GIF を作る2つの部品（系列が線を引いていくもの、関節つきの鎖が動くもの）もありますが、📏 の決まりどおり手引きは止まった図だけにしています。
+
+### 🧱 そのほかの部品
+
+#### `caption`：画像や枠に重ねるテロップ
+
+```toon
+caption:
+  runs[2]:
+    - text: "速報 "
+      tone: red
+      size: large
+    - text: 新しいページを公開しました
+  surface: band
+  position: bottom
+```
+
+#### `hypothesis`：仮説・変数・軸をまとめた検証計画
+
+```toon
+hypothesis:
+  title: 水やりと成長
+  phenomenon: 水が多いほど早く育つ
+  criterion: 2週間で高さの差が1cm以上
+  variables[2]{id,label,unit}:
+    water,水やり量,mL
+    height,高さ,cm
+  axes:
+    x: water
+    y: height
+```
+
+#### `preview`：複数の画面を切り替えて見せるプレビュー
+
+サイトでは別のページの同じ部品と名札が重なるので、ここには原稿だけ載せます（📝 Better than Word に貼ると描けます）。
+
+````markdown
+```toon
+preview:
+  revision: demo-1
+  frames[2]:
+    - label: 前
+      screen:
+        icon-array:
+          title: 3/10
+          icon: ●
+          total: 10
+          lit: 3
+    - label: 後
+      screen:
+        icon-array:
+          title: 7/10
+          icon: ●
+          total: 10
+          lit: 7
+```
+````
+
+#### `frame`：画像の枠（border-image）で中身を囲む
+
+```toon
+frame:
+  image: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAMAAAADCAIAAADZSiLoAAAAFklEQVR4nGOQdE2DIAYg/v//P5QFQQCGaQkeKntkzAAAAABJRU5ErkJggg=="
+  slice: 1
+  markdown: "**お知らせ**：枠の中は普通の Markdown です。"
+```
+
+#### `blocks`：PSWB のページ部品（見出し・表・数値タイルなど）
+
+```toon
+blocks[3]:
+  - type: heading
+    text: 今月の数字
+    level: 3
+  - type: stats
+    items[2]:
+      - [2]: 記事,12
+      - [2]: 閲覧,"1,240"
+  - type: kv
+    rows[2]:
+      - [2]: 更新日,2026-12-18
+      - [2]: 担当,Myon
+```
+
+#### `slides`：画像・スライド工房のレイヤーでスライドを描く（同じ寸法で1〜20枚）
+
+```toon
+slides[2]:
+  - width: 320
+    height: 180
+    layers[1]{id,kind,x,y,w,h,text,fontSize,fill}:
+      a,text,24,60,272,60,変更前,28,"#194566"
+  - width: 320
+    height: 180
+    layers[1]{id,kind,x,y,w,h,text,fontSize,fill}:
+      b,text,24,60,272,60,変更後,28,"#157047"
+```
+
+### 🔤 Markdown の記法
+
+文章の中で使える記法です。上が原稿、下が出来上がりです。
+
+#### 定義リスト
+
+語の行のすぐ下に `: 説明` を書くと、語と説明の組になります。
+
+````markdown
+TOON
+: 表のように書ける YAML 風の記法
+
+PSWB
+: 共通の Web UI 部品
+````
+
+TOON
+: 表のように書ける YAML 風の記法
+
+PSWB
+: 共通の Web UI 部品
+
+#### 表の列揃え
+
+区切り行の `:--` で左、`--:` で右、`:-:` で中央に揃えます。
+
+````markdown
+| 項目 | 数 | 備考 |
+|:--|--:|:-:|
+| 記事 | 12 | 月間 |
+````
+
+| 項目 | 数 | 備考 |
+|:--|--:|:-:|
+| 記事 | 12 | 月間 |
+
+#### 表の番号つき見出し
+
+表のすぐ下（空行なし）に `Table: …` と書くと「表1」の見出しが付きます。
+
+````markdown
+| 項目 | 数 |
+| --- | --- |
+| 記事 | 12 |
+Table: 今月の数字
+````
+
+| 項目 | 数 |
+| --- | --- |
+| 記事 | 12 |
+Table: 今月の数字
+
+#### 色・バッジ
+
+`[文字]{.success}` で色、`{.badge .warning}` で札になります。色は neutral・accent・info・success・warning・danger。
+
+````markdown
+状態は [完了]{.success}、ラベルは [要確認]{.badge .warning} と [メモ]{.badge}。
+````
+
+状態は [完了]{.success}、ラベルは [要確認]{.badge .warning} と [メモ]{.badge}。
+
+#### インラインの印
+
+`++キー++` はキー、`==…==` は強調、`^…^` は上付き、`~…~` は下付き、`~~…~~` は取り消し線です。
+
+````markdown
+++Ctrl+S++ で保存、==大事なところ==、x^2^ と H~2~O、~~取り消し~~。
+````
+
+++Ctrl+S++ で保存、==大事なところ==、x^2^ と H~2~O、~~取り消し~~。
+
+#### 略語
+
+`*[語]: 正式名` の行を置くと、本文のその語に正式名が付きます（この行自体は出ません）。
+
+````markdown
+PSWB の部品と FFSS の計算で描きます。
+
+*[PSWB]: PySaiyanWeBoo
+*[FFSS]: FluidFullSpeedSimulation
+````
+
+PSWB の部品と FFSS の計算で描きます。
+
+*[PSWB]: PySaiyanWeBoo
+*[FFSS]: FluidFullSpeedSimulation
+
+#### 画像に説明
+
+画像だけの行に `"説明"` を付けると、説明つきの図になります。画像はサイト内のパスで指します。
+
+````markdown
+![サイトのアイコン](/favicon.ico "説明の文字が図の下に出ます")
+````
+
+![サイトのアイコン](/favicon.ico "説明の文字が図の下に出ます")
+
+#### 画像の番号つき図
+
+画像のすぐ下に `Figure: …` と書くと「図1」の説明が付きます。
+
+````markdown
+![サイトのアイコン](/favicon.ico)
+Figure: 番号つきの図
+````
+
+![サイトのアイコン](/favicon.ico)
+Figure: 番号つきの図
+
+#### 図フェンスの番号つき図
+
+図のフェンスのすぐ下に `Figure: …` と書くと、図全体に番号つきの説明が付きます。
+
+````markdown
+```toon
+icon-array:
+  title: 3/10
+  icon: ●
+  total: 10
+  lit: 3
+```
+Figure: 利用者の割合
+````
+
+```toon
+icon-array:
+  title: 3/10
+  icon: ●
+  total: 10
+  lit: 3
+```
+Figure: 利用者の割合
+
+#### ルビ
+
+`{漢字|よみ}` でふりがなが付きます（表のセルの中では使えません）。
+
+````markdown
+{名古屋|なごや}の{栄|さかえ}
+````
+
+{名古屋|なごや}の{栄|さかえ}
+
+#### GitHub 形式の注意書き
+
+`> [!NOTE]` で注意書きの枠になります。TIP・IMPORTANT・WARNING・CAUTION も使えます。
+
+````markdown
+> [!NOTE]
+> 公開前に CI を確認します。
+````
+
+> [!NOTE]
+> 公開前に CI を確認します。
+
+#### Qiita 形式
+
+`:::note info`（`warn`・`alert`）から `:::` までが注意書きになります。
+
+````markdown
+:::note warn
+注意して書きます。
+:::
+````
+
+:::note warn
+注意して書きます。
+:::
+
+#### Zenn 形式
+
+`:::message`（`:::message alert`）から `:::` までが注意書きになります。
+
+````markdown
+:::message alert
+ここは要確認です。
+:::
+````
+
+:::message alert
+ここは要確認です。
+:::
+
+#### 脚注
+
+本文の `[^名前]` と、下の `[^名前]: …` が結ばれます。
+
+````markdown
+本文です[^tebiki]。
+
+[^tebiki]: 脚注の中身です。
+````
+
+脚注はページの末尾に名札つきで並び、サイトでは同じ手引きを載せたページと名札が重なるので、ここには原稿だけ載せます。
+
+#### 折りたたみ
+
+`:::details 見出し` から `:::` までが、開くと見える本文になります（入れ子にはできません）。
+
+````markdown
+:::details くわしく
+開くと見える本文です。
+:::
+````
+
+:::details くわしく
+開くと見える本文です。
+:::
+
+#### チェックリスト
+
+`- [x]` と `- [ ]` でチェック欄つきの箇条書きになります。
+
+````markdown
+- [x] 原稿
+- [ ] 図
+````
+
+- [x] 原稿
+- [ ] 図
+
+#### 自動リンク
+
+`<https://…>` と山かっこで囲むとリンクになります。
+
+````markdown
+<https://example.com/>
+````
+
+<https://example.com/>
+
+`$$ … $$` は数式になりません。数式は `mathml` フェンス、`latex` フェンス、`math:` の TOON のどれかで書きます。
 
 ## 📏 決まりごと
 
@@ -1413,7 +2129,9 @@ def 閉路数(辺: int, 節点: int, 成分: int = 1) -> int:
 | 🧩 図・表・数式 | どの書き方も、原稿と出来上がりを並べてある |
 | 📂 📗 → 💾 | この手引きを 📝 Better than Word で開いて書き換え、保存する |
 | ❓ 💡 の書き方 | 原稿の `## ❓` と `## 💡` に書くと、サイドの ❓ 💡 から開ける。💡 は指す場所（CSS のセレクター）・題・説明を1行ずつ |
-| 🧮 数式・コード | MathML か TeX で書き、言語名を付けたコードはビルド時に色が付く |
+| 🧮 数式・コード | MathML（タグを1行ずつでも）か TeX で書き、言語名を付けたコードはビルド時に色が付く |
+| 🌳 タグを1行ずつ | MathML・SVG などの XML を、字下げした1行1タグで書く |
+| 🧰 書ける部品の一覧 | いま書ける図・グラフ・部品・記法を、原稿と出来上がりで全部見る |
 | 📏 | 決まりごと: 1行目はページの名前、道具のカードの説明は70字まで、公開 JSON は直接直さない |
 
 ## 💡 ヒント

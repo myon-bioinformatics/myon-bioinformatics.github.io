@@ -1797,7 +1797,10 @@ def test_rich_markdown_live_esm_matches_build_and_loads_only_on_edit(staged_chro
         page.locator("#rich-markdown-workspace > details > summary").click()
         box = page.locator("#rich-markdown-source")
         expect(box).to_be_visible()
-        expect(page.locator("#rich-markdown-document pre.shiki")).to_have_count(3)   # 📗 the handbook's Markdown, ❓💡 and Python examples
+        handbook = rich.preset_documents()[rich.SOURCE]                                # 📗 every Markdown and Python source it shows is colored
+        colored = len(re.findall(r"^(`{3,})(?:markdown|python)[ \t]*$", handbook, re.M))
+        assert colored >= 3                                                           # ❓💡, a tool page, Python, and 🧰 the notations
+        expect(page.locator("#rich-markdown-document pre.shiki")).to_have_count(colored)
         def modules():
             return [url for url in requests if "/rich-markdown/" in url and url.endswith(".mjs")]
         assert modules() == []
