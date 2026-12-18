@@ -2344,23 +2344,24 @@ hints[3]{target,title,text}:
 
 # 🧊 3D工房
 
-頂点と三角形の面で立体を作り、ブラウザで回転・拡大して確認する。初期例は四角錐。Plotly の mesh3d JSON をそのまま編集・保存する。
+頂点と三角形の面で立体を作り、ブラウザで回転・拡大して確認する。初期例は四角錐。TOON または Plotly の mesh3d JSON を編集できる。保存形式は従来どおり JSON。
 
 ```toon
 app: model-studio
-words[13]{name,text}:
+words[14]{name,text}:
   preview,立体プレビュー
-  source,メッシュ JSON
+  source,メッシュ TOON / JSON
   apply,▶️ プレビュー更新
-  sample,四角錐に戻す
-  open,📂 メッシュ JSON
+  sample,四角錐の TOON 例
+  open,📂 メッシュ TOON / JSON
   save,💾 メッシュ JSON
   ready,描画中…
   rendered,頂点と三角形を描画しました。
   changed,編集内容をプレビュー更新で反映します。
   invalid,有限の頂点座標と有効な三角形の添字を指定してください。
   unavailable,3D描画を開始できません。JSON の編集・保存はできます。
-  too_large,256 KiB 以下の JSON を開いてください。
+  too_large,256 KiB 以下の TOON または JSON を開いてください。
+  toon_unavailable,TOON の読み取りを開始できません。JSON は引き続き使えます。
   noscript,3Dプレビューには JavaScript が必要です。
 ```
 
@@ -2371,7 +2372,7 @@ words[13]{name,text}:
 | 頂点 | x・y・z の各配列を同じ長さにする |
 | 面 | i・j・k に頂点の添字（0 始まり）を並べる。各面は異なる3頂点 |
 | プレビュー更新 | 編集した立体を描画。ドラッグで回転、ホイールやピンチで拡大 |
-| 📂 / 💾 | Plotly の mesh3d トレースを JSON として開く・保存する |
+| 📂 / 💾 | Plotly の mesh3d トレースを TOON・JSON で開き、JSON で保存する |
 
 1,000 頂点・2,000 三角形まで。入力と保存は端末内で完結する。CAD・テクスチャ・リギング・STL/OBJ の入出力は対象外。
 
