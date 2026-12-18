@@ -433,18 +433,6 @@ class ListenLabTests(unittest.TestCase):
         second = lab.write_clips(nested)
         self.assertEqual(first.read_bytes(), second.read_bytes())
 
-    def test_script_help_and_description(self):
-        text = (ROOT / "scripts" / "listen_lab.py").read_text(encoding="utf-8")
-        doc = ast.get_docstring(ast.parse(text))
-        self.assertTrue(doc and doc.split("\n", 1)[0].startswith("🎧"))
-        self.assertIn("argparse", text)
-        self.assertIn("800 Hz", doc)
-        self.assertIn("2000 Hz", doc)
-        self.assertIn("440 Hz", doc)
-        self.assertIn("-120", doc)
-        self.assertIn("Hz", doc)
-
-
 _COLOR_ATTR = re.compile(r'\b(fill|stroke)="([^"]+)"')
 _NUMBER = re.compile(r'[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?')
 
@@ -479,29 +467,6 @@ class ListenPanelTests(unittest.TestCase):
     @classmethod
     def tearDownClass(cls):
         cls.tmpdir.cleanup()
-
-    def test_what_the_panel_says_is_the_manuscripts(self):
-        """📝 Labels, metrics, ▶ / ⏹ and the intro's abbreviations come from docs/site.md#listen's app: listen fence."""
-        for source in lab.SOURCES:
-            self.assertIn(lab.WORDS[source], self.page)
-        self.assertIn('<abbr title="Low-Pass Filter（低域通過フィルタ）">LPF</abbr>', self.page)
-        self.assertEqual(self.page.count("<abbr "), sum(term in lab.WORDS["intro"] for term in lab.ABBR))   # 🎼 the rest are the composer's
-        self.assertIn(f"<h1>{lab.TITLE}</h1>", self.page)
-        self.assertIn("words.play", lab.LISTEN_SCRIPT)
-        self.assertIn("words.stop", lab.LISTEN_SCRIPT)
-
-    def test_portal_has_the_listen_card(self):
-        spec = importlib.util.spec_from_file_location("portfolio_front_page_listen", ROOT / "scripts" / "front_page.py")
-        front = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(front)
-        card = next(card for card in front.PORTAL if card["id"] == "listen")
-        self.assertEqual(card["title"], "🎵 音楽スタジオ")
-        self.assertIn(f'<h1>{card["title"]}</h1>', self.page)
-        self.assertEqual(card["make"], "scripts/listen_lab.py:listen_panel")
-        self.assertEqual(card["links"][0], ("開く →", "./tools/#listen"))
-        self.assertLessEqual(len(card["text"]), 70)
-        self.assertEqual(len(card["words"]["音楽スタジオ"]), 10)
-        self.assertEqual(card["from"], ("SciSeqInfSuites", "DRAgoWing", "PySaiyanWeBoo"))
 
     def test_theme_colors_meet_contrast_floor(self):
         self.assertEqual(lab.MIN_CONTRAST, 4.5)

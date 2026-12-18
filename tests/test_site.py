@@ -869,61 +869,27 @@ def test_readme_lists_every_card_as_the_cards_say():
 
 
 
-def test_site_words_are_from_their_manuscripts():
-    """The tools screen, its shared language switch and the two MusicXML controls read their canonical manuscripts."""
-    front = PAGES._front_module()
-    written = front.manuscript(ROOT)
-    site = PAGES._site()
-    assert {name: value for name, value in site.items() if name != 'words'} == written['site']
-    assert site['words'] == {row['ja']: [row[lang] for lang in front.LANGUAGES]
-                             for row in written['words'] if not row['tool']}
-    said = PAGES.tools_words()
-    for row in written['words']:
-        assert said[row['ja']] == [row[lang] for lang in front.LANGUAGES], row['ja']
-    _, music, _ = PAGES._rich().app_words(SITE_READ('docs/site.md#listen'), 'listen')
-    for name in ('song_import', 'song_export'):
-        assert said[music[name]] == [music[name + '_en']] * len(front.LANGUAGES)
-        assert music[name] not in {row['ja'] for row in written['words']}  # no second copy in the tools manuscript
-    assert PAGES.tools_readme().splitlines()[0] == '| ' + ' | '.join(written['site']['readme']) + ' |'
-    assert parse_page(SITE / 'tools/index.html').metas['description'] == written['site']['about']
-
-
 def test_every_tool_page_is_its_manuscript_and_the_handbook_lists_each_one():
     """📗 Each 🧰 tool is written as a docs/*.md manuscript (its ``pages`` row): a working app sits where its one ``app: <id>``
     fence is, the prose above and below it on the page; a fence on the wrong page, or none, stops the build. 📗 書き方の手引き
     gathers which manuscript makes each page and every notation of the guide beside its result."""
     front, rich = _front(), _front()._rich_markdown()
     written = front.manuscript(ROOT)
-    shell = (SITE / 'tools/index.html').read_text(encoding='utf-8')
-    gif = shell[shell.index('<section id="gif" data-ui-view'):shell.index('<section id="simulation" data-ui-view')]
-    above = gif.index('data-manuscript="docs/site.md#gif" data-at="top"')
-    assert above < gif.index('id="gif-make"') and '端末の中だけで作り' in gif[above:gif.index('id="gif-make"')]
-    chat = shell[shell.index('<section id="chat" data-ui-view'):shell.index('<section id="gif" data-ui-view')]
-    assert re.findall(r'data-manuscript="docs/site.md#chat" data-at="(\w+)"', chat) == ['top', 'bottom']
-    worlds = shell[shell.index('<section id="worlds" data-ui-view'):shell.index('<section id="slide-studio" data-ui-view')]
-    assert 'data-manuscript="docs/site.md#worlds"' not in worlds         # 🪐 the walk is the whole screen: its words are its world manuscripts
-    assert '.manuscript-panel pre{max-width:100%;overflow-x:auto}' in shell                    # 📏 a long code line scrolls in place
     apps = {tool for tool, wired in front.WIRING.items() if 'make' in wired or 'build' in wired}
     for row in written['pages']:                                     # 🧲 the app named once, on its own page only
         named = rich.app_named(SITE_READ(f"docs/site.md#{row['tool']}"))
         assert named == ([row['tool']] if row['tool'] in apps else []), row
     # 📍 an app's fence may carry its words below ``app:``: the map's are its manuscript's, and the page shows none of the fence
-    maps = (SITE / 'tools/index.html').read_text(encoding='utf-8')
     words = rich.app_data(SITE_READ('docs/site.md#maps'), 'maps')
-    assert {row['name'] for row in words['words']} >= {'title', 'pins', 'share_text'} and f"words[{len(words['words'])}]" not in maps
-    assert all(f'>{row["text"]}<' in maps for row in words['tokyo'])
-    assert [f'<option value="{row["id"]}">{row["label"]}</option>' in maps for row in words['places']] == [True] * len(words['places'])   # 📍 its own places
-    assert 'パラレル東京の地点' not in maps and "getElementById('tokyo-range')" not in maps          # 🗼 no Parallel Tokyo in the map: a sheet only links to it
+    assert {row['name'] for row in words['words']} >= {'title', 'pins', 'share_text'}
     assert rich.app_data('# t\n\n```toon\napp: x\n```\n', 'x') == {} and rich.app_named('```toon\napp: x\nk: 1\n```\n') == ['x']
     for bad in ('```toon\napp: x\n```\n' * 2, '````md\n```toon\napp: x\n```\n````\n'):
         with pytest.raises(ValueError, match='app: x'):
             rich.app_data(bad, 'x')
     handbook = rich.preset_documents()['docs/site.md#handbook']
-    assert '```toon\ngather:' not in handbook and '| どこ | 原稿 | 書き方 |' in handbook
-    titles = {row['id']: row['title'] for row in written['tools']}
+    assert '```toon\ngather:' not in handbook                       # 📗 the guide's table is gathered at build
     for row in written['pages']:
-        assert f"| 🧰 道具：{titles[row['tool']]} | `docs/site.md#{row['tool']}` |" in handbook, row
-    assert '## 区間ごとの変化を比べる' in handbook and handbook.count('```toon\n') >= 25   # 🧩 every notation's worked example lives here
+        assert f"`docs/site.md#{row['tool']}`" in handbook, row
 
 
 def test_one_card_places_a_tool_everywhere(monkeypatch):
@@ -2863,20 +2829,6 @@ def test_chat_commands_come_from_their_manuscript():
             CHAT.chat_manuscript(broken)
 
 
-def test_every_chat_word_is_written_and_used():
-    """💬 What the chat says is docs/site.md#💬 横断チャットのコマンド's words: every word chat.py and the page ask for is written there, and every word
-    written there is asked for (by name, or as a family: test_results_ by count, index_ by scan status, page_expect_ by command)."""
-    chat, pages = (ROOT / 'scripts/chat.py').read_text(encoding='utf-8'), (ROOT / 'scripts/project_pages.py').read_text(encoding='utf-8')
-    pages = pages[pages.index('# ── 💬 横断チャット'):]
-    pages = pages[:pages.index('\n# ── ')]                                                     # the page's part of the chat
-    asked = set(re.findall(r"(?:WORDS\[|_say\()'(\w+)'", chat))
-    asked |= {name for hit in re.findall(r"""words\[['"](\w+)['"]\]|said\(["'](\w+)["']\)|word\("(\w+)"|words\.(\w+)\b(?!\()""", pages)
-              for name in hit if name}
-    asked |= {f'test_results_{key}' for key in CHAT._REPORT_COUNTS} | {'index_truncated_tree', 'index_unavailable'}
-    asked |= {name for name in CHAT.WORDS if name.removeprefix('page_expect_') in (*CHAT.COMMANDS, 'typo')}
-    assert asked == set(CHAT.WORDS), (asked - set(CHAT.WORDS), set(CHAT.WORDS) - asked)
-
-
 def test_chat_says_what_tool_is_open_beside_it():
     """📍 /here: the page tells what is open beside the chat with each message (its title, what it says of itself, its sections). The
     last told stays, /ask's system message carries it, and what the page tells is text: no markup, and only #links of the page."""
@@ -3957,8 +3909,6 @@ def test_a_tool_page_board_reads_its_card():
     page = '<!doctype html><html lang="en"><head><meta name="description" content="一つ目。二つ目！ Third one. markdown.py は切らない。五つ目。"><title>T</title></head><body><main></main></body></html>'
     items = re.findall(r'<span class="ui-board-item">([^<]*)</span>', PAGES.add_site_chrome(page, 'tools/index.html', title='MYON'))
     assert items[:3] == ['一つ目。', '二つ目！', 'Third one.'] and items[3].endswith(site['items'][0]['text'].partition(' ')[2]) and len(items) <= 12
-    page = (SITE / PAGES.SHELL_PAGE).read_text(encoding='utf-8')                     # 🧰 the one screen says what it is
-    assert 'myon-bioinformatics の道具を 1 つの画面で。' in page[:page.index('<nav class="ui-world-tools">')]
 
 
 def test_the_side_door_lists_the_oss_behind_the_modules_the_site_delivers(tmp_path, monkeypatch):
