@@ -1,6 +1,9 @@
 """The music mount needs the listen panel alone; no other tool's page is read or changed."""
 import importlib.util
 from pathlib import Path
+import subprocess
+import sys
+import tempfile
 import unittest
 
 _SPEC = importlib.util.spec_from_file_location(
@@ -20,6 +23,15 @@ class CompositionMountTests(unittest.TestCase):
             LISTEN: (b'<body><details class="ui-panel listen-preview"></details></body>', None),
             SLIDES: (b'<body><a href="#composition">Slides</a>' + METADATA + b"</body>", "Ironmate"),
         }
+
+    def test_publish_cli_does_not_import_the_composer_provider(self):
+        root = Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory() as directory:
+            result = subprocess.run(
+                [sys.executable, "-S", "scripts/publish_composition.py", directory],
+                cwd=root, check=True, capture_output=True, text=True,
+            )
+        self.assertIn("the composer is not staged", result.stdout)
 
     def test_the_music_view_keeps_one_composer_and_player(self):
         slides = self.panels[SLIDES]
