@@ -15,6 +15,7 @@ import importlib.util
 import json
 import re
 import struct
+import urllib.parse
 import sys
 from html.parser import HTMLParser
 from pathlib import Path
@@ -113,6 +114,7 @@ PREVIEW_CSS = """
 # 📏 A manuscript on a tool's page keeps RenderMarket's narrow-page contract (its render_document's ``main.ui-page``): code at
 # its native width scrolls in place and tables wrap, so a long line never widens the page.
 MANUSCRIPT_CSS = (".manuscript-panel{min-width:0;overflow-wrap:anywhere}.manuscript-panel pre{max-width:100%;overflow-x:auto}"
+                  ".manuscript-edit{margin:0;text-align:end}.manuscript-edit a{text-decoration:none}"
                   ".manuscript-panel table{width:100%;max-width:100%;table-layout:fixed}")
 
 # Shared styles remain with their drawing providers; this is only page layout.
@@ -396,6 +398,13 @@ document.addEventListener('ui-chrome-action', async event => {
     report('');
   } catch (error) { report(failure(error)); }
 });
+// ✏️ a page's own manuscript opens here: #better-than-word?edit=<page> (the ✏️ above each 🧰 page)
+const editAsked = () => {
+  const name = new URLSearchParams(location.hash.split('?')[1] || '').get('edit');
+  if (name) box.dispatchEvent(new CustomEvent('ui-chrome-action', {bubbles: true, detail: {key: name}}));
+};
+addEventListener('hashchange', editAsked);
+editAsked();
 const applyImported = (version, original, markdown, report) => {
   if (manuscriptVersion !== version || box.value !== original) {
     report('原稿が変更されたため読み込み結果を適用しませんでした。');
@@ -605,6 +614,18 @@ def preset_documents() -> dict[str, str]:
     ``gather`` fences) comes already gathered, so what is shown is what can be edited and saved."""
     notes = [(label, path, read(path)) for path, label in preset_entries()]
     return {path: gathered_markdown(text, notes) for _, path, text in notes}
+
+
+def site_edits() -> dict[str, str]:
+    """✏️ Each 🧰 page of docs/site.md as the editor opens it from that page's ✏️ (drawn when opened, not shipped drawn)."""
+    return {f"{SITE}#{row['tool']}": read(f"{SITE}#{row['tool']}") for row in _site_written()[1].get("pages", [])}
+
+
+def edit_link(source):
+    """✏️ The link above a 🧰 page that opens its own manuscript in 📝 Better than Word, to edit, preview and 💾 there."""
+    key = html.escape(urllib.parse.quote(page_key(source)), quote=True)
+    return (f'<p class="manuscript-edit"><a href="#better-than-word?edit={key}" title="この原稿を直す" '
+            f'aria-label="この原稿を直す">✏️</a></p>')
 
 
 def studio_css(fragment):
@@ -1089,7 +1110,7 @@ def panel(ui):
                          "sources": "rich-markdown/python.json", "saves": list(saves),
                          "languages": list(build_time), "manuscript_mib": MANUSCRIPT_MIB,
                          "paged_css": shared_css + PREVIEW_CSS + PAGED_CSS,
-                         "presets": presets_map, "source": SOURCE,
+                         "presets": {**presets_map, **{path: text for path, text in site_edits().items() if path not in presets_map}}, "source": SOURCE,
                          "preset_fragments": {path: markup for path, markup in fragments.items()
                                               if path != SOURCE and path not in whole_site}}).replace("<", "\\u003c")
     equation_exchange = (
@@ -1531,10 +1552,10 @@ def around_app(ui, page, source, tool):
     parts = (body[:fences[0].start()], body[fences[0].end():])
     notes = [(label, path, read(path)) for path, label in preset_entries()]
     for where, part in zip(("top", "bottom"), parts):
-        if part.strip():
+        if part.strip() or (where == "top" and "".join(parts).strip()):   # ✏️ a written page keeps its edit link above
             fragment = render_fragment(gathered_markdown(part, notes), build_time={}).strip()
             page = ui.add_part(page, {"html": f'<section class="manuscript-panel tool-manuscript" data-manuscript="{html.escape(source, quote=True)}" '
-                                              f'data-at="{where}"><article>{fragment}</article></section>',
+                                              f'data-at="{where}">{edit_link(source) if where == "top" else ""}<article>{fragment}</article></section>',
                                       "css": market.fragment_css(fragment, ascii_artist=aa) + MANUSCRIPT_CSS + studio_css(fragment)}, at=where, scope=".tool-manuscript")
     for part in helps:
         page = ui.add_part(page, part, at="bottom")
@@ -1554,7 +1575,7 @@ def manuscript_panel(ui, source):
     notes = [(label, path, read(path)) for path, label in preset_entries()]
     fragment = render_fragment(gathered_markdown(text, notes), build_time={}, ffss_all_axes=True)
     page = ui.render_document(title=title[1].strip(), theme="github-like",
-                              trusted_html='<main class="manuscript-panel"><article>' + fragment + "</article></main>",
+                              trusted_html='<main class="manuscript-panel">' + edit_link(source) + '<article>' + fragment + "</article></main>",
                               css=market.fragment_css(fragment, ascii_artist=aa) + MANUSCRIPT_CSS + studio_css(fragment))
     for part in helps:
         page = ui.add_part(page, part, at="bottom")

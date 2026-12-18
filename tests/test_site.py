@@ -107,7 +107,7 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
     assert set(fragments) == set(presets) - {'docs/site.md#handbook', 'docs/site-pages.md'}   # 🗂️ the room draws the whole site
     assert config == {'pyodide': CHAT.RUNTIME['pyodide'], 'sources': 'rich-markdown/python.json',
                       'saves': list(rich.SAVES), 'languages': languages, 'manuscript_mib': 16,
-                      'presets': presets, 'source': 'docs/site.md#handbook'}
+                      'presets': {**rich.site_edits(), **presets}, 'source': 'docs/site.md#handbook'}
     assert 'id="rich-markdown-workspace"' in panel and 'id="rich-markdown-conversion"' in panel
     declared = re.findall(r'id="rich-markdown-(file(?:-[a-z0-9]+)?)"[^>]*accept="([^"]+)"', panel)
     assert declared == [(key, ",".join(formats)) for key, (_, formats) in rich.INPUT_FORMATS.items()]
@@ -610,9 +610,11 @@ def test_rich_markdown_presets_match_the_build_in_the_isolated_room(tmp_path):
     rich = _front()._rich_markdown()
     shell = (SITE / 'tools/index.html').read_text(encoding='utf-8')
     config = json.loads(re.search(r'<script type="application/json" id="rich-markdown-config">(.*?)</script>', shell)[1])
-    assert list(config['presets']) == [path for path, _ in rich.preset_entries()]
+    catalogue = [path for path, _ in rich.preset_entries()]
+    assert list(config['presets']) == catalogue + [path for path in rich.site_edits() if path not in catalogue]   # ✏️ then each page
     expected = []
-    for path, source in config['presets'].items():
+    for path in catalogue:
+        source = config['presets'][path]
         shown = rich.render_fragment(source, heading_ids=True)
         assert 'class="ui-params"' not in shown, path                          # 🧮 conditions are Markdown tables, not sliders
         for language in ('pswb-blocks', 'ascii-figure', 'dragowing-figure', 'mathml'):
@@ -2481,7 +2483,7 @@ def test_home_screen_every_local_link_and_asset_resolves():
             key = target.resolve()
             if key not in ids_by_path:
                 ids_by_path[key] = parse_page(target).ids
-            assert url.fragment in ids_by_path[key], (name, ref)
+            assert url.fragment.partition('?')[0] in ids_by_path[key], (name, ref)   # ✏️ #view?edit=page
 
     for name, page in pages.items():
         for tag, attribute, ref in page.refs:

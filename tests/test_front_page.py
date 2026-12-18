@@ -1514,6 +1514,31 @@ def test_a_tool_page_is_its_manuscript_around_the_app_and_the_handbook_says_whic
     target["tools-manuscript-around-app-and-handbook"].write_bytes(gif)
 
 
+def test_each_tool_page_s_pencil_opens_its_own_manuscript_in_better_than_word_with_a_gif(page):
+    """✏️ Above every 🧰 page is a ✏️ that opens that page's own part of docs/site.md in 📝 Better than Word, where it is
+    previewed and 💾 saved like any manuscript. Frames go to test-results/tools/tools-pencil-opens-its-manuscript-<UTC>.gif."""
+    import pysaiyanweboo as ui
+    from tools import rich_markdown as rich
+    page.set_viewport_size({"width": 560, "height": 720})
+    errors = []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    cam = ui.GifCamera(page)
+    for tool in ("listen", "gif"):
+        page.goto(f"/tools/#{tool}")
+        pencil = page.locator(f'#{tool} .manuscript-edit a').first
+        expect(pencil).to_be_visible()
+        cam.hold(600)
+        pencil.click()
+        page.wait_for_function("uiViews.current === 'better-than-word'")
+        expect(page.locator("#rich-markdown-source")).to_have_value(rich.read(f"docs/site.md#{tool}"), timeout=60000)
+        expect(page.locator("#rich-markdown-document")).to_contain_text(rich.read(f"docs/site.md#{tool}").partition("\n")[0][2:].strip(), timeout=60000)
+        cam.hold(1200)
+    assert errors == []
+    gif = ui.encode_gif(cam.shots, width=392)
+    assert gif[:6] == b"GIF89a"
+    target = ui.gif_targets(ROOT / "test-results" / "tools", ["tools-pencil-opens-its-manuscript"], run_details=["timestamp"])
+    target["tools-pencil-opens-its-manuscript"].write_bytes(gif)
+
 def test_better_than_word_opens_and_saves_the_same_formats_and_shows_its_layers_with_a_gif(page):
     """📝 Better than Word: 📂 and 💾 list the same formats in the same order (🧬 Base64 among them; 💾 adds PowerPoint and Excel),
     its own inputs are out of sight, its Base64 saved through 💾 opens back through 📂 as the same manuscript, and 🔍 中間データ by
