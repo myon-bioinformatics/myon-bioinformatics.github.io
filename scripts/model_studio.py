@@ -17,6 +17,7 @@ CSS = """
 # The validation is just the accepted subset of mesh3d input; geometry/rendering
 # (including orbit controls, lighting, projection, export) belongs to Plotly.
 VALIDATE = r"""
+const format = text => /^[{[]/.test(text.trimStart()) ? "json" : "toon";
 async function mesh(text) {
   if (new TextEncoder().encode(text).length > limit) throw Error(words.too_large);
   let data;
@@ -45,7 +46,6 @@ const source = $("source"), view = $("view"), status = $("status"), save = $("sa
 const words = input.words;
 const say = key => { status.textContent = words[key]; };
 const limit = 256 * 1024;
-const format = text => /^[{[]/.test(text.trimStart()) ? "json" : "toon";
 let room;
 const formatLabel = $("format");
 async function decodeToon(text) {
@@ -53,7 +53,7 @@ async function decodeToon(text) {
     if (!room) {
       const {pythonRoom} = await import(input.modules + "/js/async-task.js");
       if (disposed) return null;
-      room ??= pythonRoom({runtime: input.pyodide, sources: input.sources, module: "mesh_toon"});
+      room ??= pythonRoom({runtime: input.pyodide, sources: new URL(input.sources, location.href).href, module: "mesh_toon"});
     }
     await room.boot();
     return JSON.parse(await room.call("decode", [text]));

@@ -835,7 +835,8 @@ def test_model_studio_validates_the_native_mesh_subset_and_preserves_json():
     js = ('const words = ' + json.dumps(words) + '; const limit=256*1024;'
           'const keys=["type","x","y","z","i","j","k"];' + model.VALIDATE +
           'const cases=JSON.parse(require("node:fs").readFileSync(0,"utf8"));'
-          'console.log(JSON.stringify(cases.map(s=>{try{return mesh(s)}catch(e){return e.message}})));')
+          'Promise.all(cases.map(async s=>{try{return await mesh(s)}catch(e){return e.message}}))'
+          '.then(results=>console.log(JSON.stringify(results)));')
     run = subprocess.run(["node", "-e", js], input=json.dumps(values), text=True, capture_output=True, check=True)
     assert json.loads(run.stdout) == [good, *([words["invalid"]] * (len(bad)+1)), words["too_large"]]
     panel = shell_panel("model-studio")
