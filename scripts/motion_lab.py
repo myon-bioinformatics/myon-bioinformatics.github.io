@@ -24,7 +24,7 @@ MANUSCRIPT = "docs/site.md#motion"
 _RM = runpy.run_path(str(ROOT / "tools/rich_markdown.py"))
 TITLE, WORDS, _ = _RM["app_words"](_RM["read"](MANUSCRIPT), "motion")
 # 📝 The 📝 原稿 the panel opens with: the page's ````markdown example (## 📝 原稿の例).
-EXAMPLE = re.search(r"^````markdown\n(.*?)\n````$", _RM["read"](MANUSCRIPT), re.S | re.M)[1]
+EXAMPLE = next(iter(re.findall(r"^````markdown\n(.*?)\n````$", _RM["read"](MANUSCRIPT), re.S | re.M)), "")   # 📶 none when the page is cut
 SCRIPT_WORDS = ("speech", "sfx", "gif", "captions", "timeline", "no_timeline", "empty", "exporting", "playing", "no_webm", "saved_webm",
                 "ended", "cannot_play", "hold_of", "start_of", "stopped", "saved_plan", "restored", "unreadable_plan",
                 "story_error", "story_ready", "diagram_ready", "story_busy",

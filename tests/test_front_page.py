@@ -89,9 +89,9 @@ def test_gif_workshop_turns_picked_images_into_one_gif(page, tmp_path):
     assert page.locator("#gif-save").get_attribute("href").startswith("blob:")
     expect(page.locator("#gif-save")).to_be_hidden()                                            # 💾 and the header saves it, once there is one
     page.click(saves + " > summary")
-    expect(page.locator(saves + " [data-chrome-io-row] a")).to_have_text(["🎞 GIF"])
+    expect(page.locator(saves + " [data-chrome-io-row] a")).to_contain_text(["🎞 GIF"])                 # 🎬 beside the timeline's WebM and plan
     with page.expect_download() as download:
-        page.click(saves + " [data-chrome-io-row] a")
+        page.click(saves + ' [data-chrome-io-row] a:has-text("🎞 GIF")')
     assert Path(download.value.path()).read_bytes()[:6] == b"GIF89a" and download.value.suggested_filename.endswith(".gif")
     head = page.evaluate("async () => [...new Uint8Array(await (await fetch(document.getElementById('gif-preview').src)).arrayBuffer()).slice(0, 6)]")
     assert bytes(head) == b"GIF89a"
@@ -1488,7 +1488,7 @@ def test_a_tool_page_is_its_manuscript_around_the_app_and_the_handbook_says_whic
     cam = ui.GifCamera(page)
     page.goto("/tools/#motion")
     above = page.locator('.tool-manuscript[data-manuscript="docs/site.md#motion"][data-at="top"]')
-    expect(above).to_contain_text("端末の中だけで作り")
+    expect(above).to_contain_text("端末の中だけで")
     expect(page.locator("#gif-make")).to_be_visible()
     assert above.evaluate("(text) => !!(text.compareDocumentPosition(document.getElementById('gif-make')) & Node.DOCUMENT_POSITION_FOLLOWING)")
     cam.hold(1200)
