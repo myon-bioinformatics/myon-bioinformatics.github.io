@@ -883,6 +883,34 @@ def test_model_studio_edits_and_round_trips_a_mesh(molecule_chromium, width):
         assert len(modules) == 1 and not errors
 
 
+@pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged Pages artifact with MAKIMONO's modules")
+@pytest.mark.parametrize("width", [320, 1280])
+def test_pocket_lab_runs_each_simulation_from_makimono_modules(molecule_chromium, width):
+    """🪄 tools/#simulation: every card computes and draws with MAKIMONO's delivered modules (Plotly, numpy-ts, gifenc); the time
+    slider redraws the frame, 🌲🔥 gets a GIF to save, and the page does not scroll sideways."""
+    origin = os.environ["STUDIO_ORIGIN"]
+    with molecule_chromium.new_context(viewport={"width": width, "height": 800}) as context:
+        page = context.new_page()
+        errors, modules = [], []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.on("request", lambda request: modules.append(request.url.rpartition("/")[2]) if "/vendor/" in request.url else None)
+        page.goto(f"{origin}/tools/#simulation")
+        cards = page.locator("[data-sim]")
+        expect(cards).to_have_count(5, timeout=30000)
+        for index in range(5):
+            expect(cards.nth(index).locator("[role=status]")).to_contain_text("✅", timeout=60000)
+            expect(cards.nth(index).locator("[data-readout]")).not_to_be_empty()
+        assert {"plotly.min.mjs", "numpy-ts.mjs", "gifenc.mjs"} <= set(modules)
+        heat = page.locator('[data-sim="heat"]')
+        before = heat.locator("[data-readout]").text_content()
+        heat.locator("[data-t]").fill("0")
+        expect(heat.locator("[data-readout]")).not_to_have_text(before)
+        gif = page.locator('[data-sim="forest"] [data-gif]')
+        assert gif.get_attribute("href").startswith("blob:")
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+        assert not errors, errors
+
+
 @pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged Pages artifact with MAKIMONO's 3dmol.mjs")
 @pytest.mark.parametrize("width", [320, 1280])
 def test_molecule_viewer_loads_3dmol_on_demand_and_turns_the_atoms(molecule_chromium, width):

@@ -217,7 +217,7 @@ def test_pages_browser_modules_use_one_nagoyaction_pipeline():
     plan = tomllib.loads((ROOT / "pipelines/pages-browser-modules.toml").read_text(encoding="utf-8"))
     assert plan["root"] == ".."
     steps = plan["step"]
-    names = ["install-builder", "shiki", "temml", "tone", "publish-composition", "3dmol", "plotly", "archify-viewer"]
+    names = ["install-builder", "shiki", "temml", "tone", "publish-composition", "3dmol", "plotly", "numpy-ts", "gifenc", "archify-viewer"]
     assert [s["name"] for s in steps] == names
     commands = [[arg.format(**plan["vars"]) for arg in s["run"]] for s in steps]
     assert commands[0] == ["npm", "ci", "--prefix", ".test-deps/makimono/tools/build/browser-modules", "--ignore-scripts"]
@@ -340,7 +340,7 @@ def test_pages_studio_install_and_tests_share_one_locked_environment():
         assert run.call_args_list == [
             call([*environment, "playwright", "install", "--with-deps", "chromium", "firefox", "webkit"]),
             call([*environment, "pytest", "tests/studio_routes_browser.py", "-q", "-rs", "--durations=10",
-                  "-k", "takes_the_clipboard or tone_composer or world_styles or molecule or model_studio or rich_markdown_live_esm or line_chart_time or video_archify"]),
+                  "-k", "takes_the_clipboard or tone_composer or world_styles or molecule or model_studio or rich_markdown_live_esm or line_chart_time or video_archify or pocket_lab"]),
         ]
 
 
