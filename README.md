@@ -68,12 +68,12 @@ codec commit、前版/復元後SHA-256付き差分を含む。
 `scripts/repos_catalog_delta.py --mode decode` で正しい前版・前後commit SHA・`--talkcompress-root` で固定チェックアウトを指定すると
 元のUTF-8バイト列を復元できる。zlibは比較条件であり、実際のGitHub ZIPサイズやCI時間の短縮を保証しない。
 
-トップページの `index.html` は git に置かず、公開のたびに Python が書きます。`scripts/front_page.py` が原稿 `docs/intro.md`・`api/repos.json` からページを組み立て、`scripts/project_pages.py` がピン留めした [PySaiyanWeBoo](https://github.com/myon-bioinformatics/PySaiyanWeBoo) で共有 UI や道具ページを生成します。正本の役割は [docs/ssot.md](docs/ssot.md) を参照してください。
+トップページの `index.html` は git に置かず、公開のたびに Python が書きます。`scripts/front_page.py` が原稿 `docs/site.md`・`api/repos.json` からページを組み立て、`scripts/project_pages.py` がピン留めした [PySaiyanWeBoo](https://github.com/myon-bioinformatics/PySaiyanWeBoo) で共有 UI や道具ページを生成します。正本の役割は [docs/ssot.md](docs/ssot.md) を参照してください。
 
 | 正本 | 役割 |
 | --- | --- |
-| [英語の自己紹介](docs/intro.md)・[日本語の自己紹介](docs/intro.ja.md) | トップの紹介文。表示内容を変えるときは、この2つのMarkdownを編集 |
-| `docs/intro.md` の 🧑‍💻 Profile 表 → `profile.json`（生成） | サイトの短い見出し・プロフィール・スキル・経歴・いまの関心。技術の利用歴と現在の関心は別に記録 |
+| [英語の自己紹介](docs/site.md)（サイト全体の原稿の最初のページ）・[日本語の自己紹介](docs/intro.ja.md) | トップの紹介文。表示内容を変えるときは、この2つのMarkdownを編集 |
+| `docs/site.md` の 🧑‍💻 Profile 表 → `profile.json`（生成） | サイトの短い見出し・プロフィール・スキル・経歴・いまの関心。技術の利用歴と現在の関心は別に記録 |
 | `api/repos.json` | GitHub から生成した公開リポジトリの事実（URL・説明・トピック・⭐・Pages の有無）。手編集しない |
 | `projects.json` | 任意の説明の上書き・追加トピック。カタログにないリポジトリは足せない |
 | `services.json` | このサイトが持つ公開エンドポイント（サブページなど、カタログから導けない URL） |
@@ -84,7 +84,7 @@ codec commit、前版/復元後SHA-256付き差分を含む。
 - **Pages**（[`.github/workflows/pages.yml`](.github/workflows/pages.yml)）— `main` への push、および上記の成功後。公開用に指定した静的ファイルを `--copy-source` で配置し、動く見本 GIF・4次元ポケットシミュレーション・リポジトリ地図・他リポジトリから組む道具をベストエフォートで足し、検証済みの共有資産を書いて公開する。
 - **CI** など — 変更の検証。
 
-🚀 リポジトリの棚は、公開中のリポジトリ 1 つにゲーム機（🎮）1 台です。画面にはそのリポジトリの絵文字（`docs/intro.md` の 📦 Projects の `emoji`、なければ 🎮）か動く見本、下に最初の 2 つのトピックを出します。アーカイブ済みの公開リポジトリはカタログに残っても、棚には出しません。
+🚀 リポジトリの棚は、公開中のリポジトリ 1 つにゲーム機（🎮）1 台です。画面にはそのリポジトリの絵文字（`docs/site.md` の 📦 Projects の `emoji`、なければ 🎮）か動く見本、下に最初の 2 つのトピックを出します。アーカイブ済みの公開リポジトリはカタログに残っても、棚には出しません。
 
 ## 🧰 Tools
 
@@ -96,7 +96,7 @@ Pages の入口は残し、個別の手書きHTML・中間生成・検査の重�
 
 トップの **🧰 Tools** は、実用の道具だけを置く棚です（リポジトリカードとは別に手で管理）。各リポジトリの使い方・検証・GIF は、そのリポジトリの Pages（🧩 機能一覧 / 🔬 検証ガイド / 🎞 GIF デモ）にあり、ここでは写しません。組み立ての要るもの（ビルド）だけをここで作ります。カード名は用途、🧩 出どころはその部品のリポジトリです。公開時に他リポジトリの default branch から組むもの（MAKIMONO、DRAgoWing のヒートマップなど）は、組み立てに失敗すると ⏸ ページになります。コード本体は各リポジトリに残します。「組み立てる場所」は公開用の画面を作る場所、「部品の提供元」は機能の正規提供元です。「このサイト」は独自実装を意味しません。
 
-🗂 似た道具は 1 枚のカードにまとめます（`docs/intro.md` の 🧰 Tools の `in` 列）。📝 文書生成工房は入口を 1 つにし、共通ヘッダーの下で 📝 Better than Word（`#better-than-word`）と 📗 書き方の手引き を PySaiyanWeBoo の views グループで切り替えます。HTML の取り込みと Base64 の確かめは Better than Word の 📂・💾・🔍 に吸収しました。📂・💾 は選択中の機能に従います。提供元と各機能は引き続き記録します。
+🗂 似た道具は 1 枚のカードにまとめます（`docs/site.md` の 🧰 Tools の `in` 列）。📝 文書生成工房は入口を 1 つにし、共通ヘッダーの下で 📝 Better than Word（`#better-than-word`）と 📗 書き方の手引き を PySaiyanWeBoo の views グループで切り替えます。HTML の取り込みと Base64 の確かめは Better than Word の 📂・💾・🔍 に吸収しました。📂・💾 は選択中の機能に従います。提供元と各機能は引き続き記録します。
 
 💾 道具ごとの保存形式もカードに書きます（`saves`）。共通ヘッダーの 💾（Markdown・HTML・JSON）に、その道具を開いている間だけ行が増えます：🌡️ ヒートマップは 🧮 CSV と 📊 Excel。PySaiyanWeBoo が「見えている内容」をブロック（見出し・段落・表など）にして行へ渡し、TXT と CSV はその場で作ります（道具が自分の CSV を出していれば、それが表）。Word と Excel を書くのは Ironmate（`vendor/ironlib/page_ooxml.py`）で、初めて押したときに Pyodide の部屋で動きます（`scripts/project_pages.py` の `SAVES`・`save_rows`・`save_sources`）。ここでは Office XML を組み立てません。
 
@@ -131,7 +131,7 @@ Pages の入口は残し、個別の手書きHTML・中間生成・検査の重�
 | ⚛️ 分子ビューア | PDB・mmCIF・SDF・XYZ か PDB ID の原子を 3Dmol で回し、📏 SSIS が距離を数え図に。ファイルは端末の中だけ。 | このサイト | MAKIMONO · SciSeqInfSuites · DRAgoWing · PySaiyanWeBoo | [開く](https://myon-bioinformatics.github.io/tools/#molecule) |
 <!-- /🧰 tools -->
 
-1 つの道具に 1 枚のカードです。読む文は `docs/intro.md` の 🧰 Tools の TOON に書きます：`tools` の表（並び順・`title`・`text`・`text_en`・まとめ先の `in`）と、🌐 のほかの言語の名前の `words` の表です。カードの題名（絵文字 ＋ 日本語）が、カード・🚪・道具の画面の 🏠 一覧・タブの名前です。説明は 70 字以内で、開いている間は画面の掲示板にも出ます。道具のページの文章と提供元は、同じ TOON の `pages` の行（`docs/*.md` の原稿と、`from` のリポジトリ）に書きます。動く道具の作り方は `scripts/front_page.py` の `WIRING` に同じ `id` で書き（下の欄）、原稿の `app: <id>` フェンスの位置に置かれます。`WIRING` にない道具は原稿だけのページです。最初のリンクは「開く →」で、書かなければその道具の `#パネル` です。ほかのリンクは関連する場所へ行き、自分の絵文字と名前を持ちます。
+1 つの道具に 1 枚のカードです。読む文は `docs/site.md` の 🧰 Tools の TOON に書きます：`tools` の表（並び順・`title`・`text`・`text_en`・まとめ先の `in`）と、🌐 のほかの言語の名前の `words` の表です。カードの題名（絵文字 ＋ 日本語）が、カード・🚪・道具の画面の 🏠 一覧・タブの名前です。説明は 70 字以内で、開いている間は画面の掲示板にも出ます。道具のページの文章と提供元は、同じ TOON の `pages` の行（`docs/*.md` の原稿と、`from` のリポジトリ）に書きます。動く道具の作り方は `scripts/front_page.py` の `WIRING` に同じ `id` で書き（下の欄）、原稿の `app: <id>` フェンスの位置に置かれます。`WIRING` にない道具は原稿だけのページです。最初のリンクは「開く →」で、書かなければその道具の `#パネル` です。ほかのリンクは関連する場所へ行き、自分の絵文字と名前を持ちます。
 
 | 🏷️ カードの欄 | 🛠️ 作るもの |
 | --- | --- |
@@ -219,7 +219,7 @@ Pages の入口は残し、個別の手書きHTML・中間生成・検査の重�
 
 ## 🎨 見た目とブランド
 
-ツールページの見た目は、ピン留めした PySaiyanWeBoo の CSS 層（`tokens → base → components → themes/modern`）と `ui-*` クラスでそろえています。プロジェクト一覧の初期表示も `modern`（`docs/intro.md` の 🗺️ Page の `view`）で、ヘッダーから `xml-like` / `json` / `markdown` / `github-like` に切り替えでき、選択はブラウザの local storage に残ります。色テーマも PySaiyanWeBoo のパレットです。
+ツールページの見た目は、ピン留めした PySaiyanWeBoo の CSS 層（`tokens → base → components → themes/modern`）と `ui-*` クラスでそろえています。プロジェクト一覧の初期表示も `modern`（`docs/site.md` の 🗺️ Page の `view`）で、ヘッダーから `xml-like` / `json` / `markdown` / `github-like` に切り替えでき、選択はブラウザの local storage に残ります。色テーマも PySaiyanWeBoo のパレットです。
 
 このサイト自身のアイコンとファビコンは `assets/brand/` です（プロフィールアイコン、16 / 32 / 48 の PNG、`favicon.ico`、`manifest.webmanifest`）。記録と切り出しの注記は [docs/brand-assets.md](docs/brand-assets.md) にあります。
 
@@ -230,14 +230,14 @@ Pages の入口は残し、個別の手書きHTML・中間生成・検査の重�
 ## 🎛️ Display mode
 
 - Default mode is **modern**
-- Set `view` in the 🗺️ Page section of `docs/intro.md` to `modern`, `xml-like`, `json`, `markdown`, or `github-like`. The build embeds it in the page; the browser needs no configuration request.
+- Set `view` in the 🗺️ Page section of `docs/site.md` to `modern`, `xml-like`, `json`, `markdown`, or `github-like`. The build embeds it in the page; the browser needs no configuration request.
 - Users can switch mode from the page header, and their choice is saved in browser local storage.
 
-The front page's manuscript (`docs/intro.md`) is three pages split by `---`: 🧑‍💻 the profile, 🚀 the repositories and 🧰 the tools. The repositories and the tools are each one row of 🎮 consoles swiped sideways (PySaiyanWeBoo `carousel_html(shelf=True)`); a console opens the long screen behind it (a repository's Pages or GitHub, a tool's own page), so the front page itself stays a few screens tall.
+The front page's manuscript (`docs/site.md`) is three pages split by `---`: 🧑‍💻 the profile, 🚀 the repositories and 🧰 the tools. The repositories and the tools are each one row of 🎮 consoles swiped sideways (PySaiyanWeBoo `carousel_html(shelf=True)`); a console opens the long screen behind it (a repository's Pages or GitHub, a tool's own page), so the front page itself stays a few screens tall.
 
 The `layout` table in the same 🗺️ Page section determines the front page's section order and each heading. Keep each built-in section (`profile`, `projects`, `tools`, and `intro` if 👋 should stand on the page too) once, and place up to eight Markdown documents between them as needed (a row with `source`). Each row carries its heading (`title`, and `title_ja` when the Japanese differs) and an optional line under it (`note`, `note_ja`). Unknown sections, duplicate IDs, missing titles and invalid modes fail the build. The rows contain placement and words only, with no action expressions or additional rendering engine.
 
-📗 Every 🧰 tool is a page written the same way: its `pages` row in the 🧰 Tools TOON names a `docs/*.md` manuscript. A tool with a working app (`WIRING` in `scripts/front_page.py`) marks where the app sits with one `app: <id>` fence, and the manuscript's prose goes above and below it; any other tool is its manuscript alone. The 📗 書き方の手引き (`docs/handbook.md`) lists which manuscript makes each page, gathered at build time, and holds every notation's worked example; opened in 📝 Better than Word, the manuscript sits beside what it makes.
+📗 Every 🧰 tool is a page written the same way: its `pages` row in the 🧰 Tools TOON names it, and its manuscript is the page of `docs/site.md` under the card's `# ` title (after a `---` line). The whole site is that one Markdown＋TOON file (🪐 the worlds' manuscripts aside); a page grows into a file of its own only if it ever needs to. A tool with a working app (`WIRING` in `scripts/front_page.py`) marks where the app sits with one `app: <id>` fence, and the manuscript's prose goes above and below it; any other tool is its manuscript alone. The 📗 書き方の手引き (`docs/site.md#handbook`) lists which manuscript makes each page, gathered at build time, and holds every notation's worked example; opened in 📝 Better than Word, the manuscript sits beside what it makes.
 
 Every page’s shared header (`add_site_chrome()`) gets its animated face from PSWB’s Python `component_parts("gaze-avatar")` API. Project URL buttons use the same pinned PSWB release’s `copyText` helper. Reusable interaction changes belong in PSWB; the portfolio owns placement, labels and project data.
 
@@ -299,7 +299,7 @@ BrowserTestKit が経路を解決・実行して証跡を検証し、PythDRagora
 
 ## 🧑‍🎤 About me (short)
 
-[Introduction (English)](docs/intro.md) · [自己紹介（日本語）](docs/intro.ja.md)
+[Introduction (English)](docs/site.md) · [自己紹介（日本語）](docs/intro.ja.md)
 
 - Skills (JP): https://myon-bioinformatics.github.io
 - Tips (JP): https://qiita.com/myon-bioinformatics
@@ -311,7 +311,7 @@ BrowserTestKit が経路を解決・実行して証跡を検証し、PythDRagora
 
 ## 🔄 カードの手入れ
 
-掲載対象は `api/repos.json`（毎日の Update repos API）が決めます。説明文・追加トピックを足すときは [docs/intro.md](docs/intro.md) の 📦 Projects の TOON 表を、プロフィール（見出し・スキル・経歴・いまの関心）を直すときは同じ原稿の 🧑‍💻 Profile の TOON 表を直し、`uv run --locked python scripts/project_pages.py --refresh-lock` で `projects.json`・`profile.json` を書き直します（形は [docs/ssot.md](docs/ssot.md)）。ピン留めリポジトリからカードを自動生成する処理はなく、`projects.json` を定期更新する workflow もありません。
+掲載対象は `api/repos.json`（毎日の Update repos API）が決めます。説明文・追加トピックを足すときは [docs/site.md](docs/site.md) の 📦 Projects の TOON 表を、プロフィール（見出し・スキル・経歴・いまの関心）を直すときは同じ原稿の 🧑‍💻 Profile の TOON 表を直し、`uv run --locked python scripts/project_pages.py --refresh-lock` で `projects.json`・`profile.json` を書き直します（形は [docs/ssot.md](docs/ssot.md)）。ピン留めリポジトリからカードを自動生成する処理はなく、`projects.json` を定期更新する workflow もありません。
 
 ---
 
@@ -330,7 +330,7 @@ BrowserTestKit が経路を解決・実行して証跡を検証し、PythDRagora
 | 🎞️ evidence GIF shots | 10 | | 🪄 4次元ポケットシミュレーション needs the recorded FFSS / DRAgoWing build, so it is not in the local GIF |
 
 🌐 Avatars and badges are external and were refused (listed per shot in the receipt).
-📦 The shared Web UI is one git dependency following main (the `pages` group in `pyproject.toml` → PySaiyanWeBoo, resolved to one commit in `uv.lock`; `uv run --locked --only-group pages` installs it); `pswb-assets.lock.json` records that commit and the SHA-256 of what that generator writes (`tools/vendor/pswb/`); the 🧰 panels are built from this repository's own source and are not in it, so a change to a tool no longer touches the lock. The front page (`index.html`) is built by `scripts/front_page.py` from the manuscript `docs/intro.md` and `api/repos.json`: the profile and projects in each display mode (cards, XML-like, JSON, Markdown) are rendered in Python, and the colour themes are PySaiyanWeBoo's palettes. It is not in the lock, because the repository catalog is refreshed by a workflow. None of these files are kept in git: the Pages build writes them, `uv run --locked python scripts/project_pages.py --stage .generated-site` writes the whole site for tests and local previews, and `--refresh-lock` rewrites the lock after the pin moves. To move the pin, run `uv lock --upgrade-package pysaiyanweboo`, review the resolved commit in `uv.lock`, and refresh. The three vendored copies of `web_ui.py` (two generators and a 92 KB adapter) are gone.
+📦 The shared Web UI is one git dependency following main (the `pages` group in `pyproject.toml` → PySaiyanWeBoo, resolved to one commit in `uv.lock`; `uv run --locked --only-group pages` installs it); `pswb-assets.lock.json` records that commit and the SHA-256 of what that generator writes (`tools/vendor/pswb/`); the 🧰 panels are built from this repository's own source and are not in it, so a change to a tool no longer touches the lock. The front page (`index.html`) is built by `scripts/front_page.py` from the manuscript `docs/site.md` and `api/repos.json`: the profile and projects in each display mode (cards, XML-like, JSON, Markdown) are rendered in Python, and the colour themes are PySaiyanWeBoo's palettes. It is not in the lock, because the repository catalog is refreshed by a workflow. None of these files are kept in git: the Pages build writes them, `uv run --locked python scripts/project_pages.py --stage .generated-site` writes the whole site for tests and local previews, and `--refresh-lock` rewrites the lock after the pin moves. To move the pin, run `uv lock --upgrade-package pysaiyanweboo`, review the resolved commit in `uv.lock`, and refresh. The three vendored copies of `web_ui.py` (two generators and a 92 KB adapter) are gone.
 
 🔁 Re-record (the site as CI builds it; 🧾 the plan is the receipt's):
 
@@ -378,7 +378,7 @@ add_site_chrome(page, 'index.html', {'🔗': {'label': 'リンク', 'label_en': 
 ### 🎥 Tools のゲーム機の動く見本
 
 - 🎥 🧰 Tools の棚のゲーム機（🎮）の画面には、その道具の動く見本（GIF）が映ります。ゲーム機を押すと、その道具が開きます。公開のたびに `--record-samples` が、いま公開中の道具のページを撮ります（`media/pages/tools/<id>.gif`）。🪐 仮想・拡張エリアはトップのゲーム機と 🚪 の各1項目だけです。「開く」で最初の空間（村）へ入り、内部の 🛗 で場所を選びます。見本の撮影先は `scripts/world_shell.py` の `SPACES` と、`scripts/world.py` で `real` の付いた階（📷 カメラの映像を背景にする AR。村の「実空間×仮想」）から取得し、🌐 の訳語（`WORLD_TEXT`）も再利用します。空間や階を足してもトップの項目数は増えず、内部の選択肢と見本のコマが増えます。最初に選択を求めるページは、道具の `tap` に書いた場所を押してから撮ります（ワールドの絵文字選び）。
-- 📊 別の `.md` を載せるときは `docs/intro.md` の 🗺️ Page の `layout` に、表示したい位置で `source` のある行を足します。ビルド時に markdown.py で HTML にし、表の数値だけの列は棒にします（`table_bars`、JS なし）。
+- 📊 別の `.md` を載せるときは `docs/site.md` の 🗺️ Page の `layout` に、表示したい位置で `source` のある行を足します。ビルド時に markdown.py で HTML にし、表の数値だけの列は棒にします（`table_bars`、JS なし）。
 
 📍 地図（実在の緯度・経度）と 🪐 仮想・拡張エリア（歩いて回る空間）は別のカードです。下は 🪐 のカードの見本そのもの（Chromium 392×704 を 240×456 に）。
 
@@ -388,7 +388,7 @@ add_site_chrome(page, 'index.html', {'🔗': {'label': 'リンク', 'label_en': 
 
 ### 💬 横断チャット
 
-トップページと 🧰 Tools の画面のヘッダーにある **💬**（横断チャット）は、リポジトリ横断の道具に話しかける会話欄です（トップページでは、💬 に触れるまで 🐍 を起動しません）。PySaiyanWeBoo の共通ヘッダーの部品（`tools` の `chat`）で、どの道具を開いていても横で開いたまま使えます（幅 960px 未満では下から重なるシート。✕ で閉じても会話は残ります）。`tools/#chat` は 📇 索引と 🧾 テスト結果の取り込み（JUnit XML）をまとめたページで、開くと 💬 も開きます。「テスト結果を取り込む」の「💬 不具合を相談」は、集計と先頭100件の失敗名だけを同じ 💬 に共有し、編集できる質問を用意します。原文は共有せず、質問の送信でモデルに相談します。コマンド一覧（アイコン・引数・説明・例）と MCP 道具の説明、ファイルの種類のアイコンと別名、固定文言（`/help`・`/here`・`/md` のラベル・使い方・`/test-results`・`/find`・`/show`・`/guide`・`/triage`）は `docs/chat.md` の原稿です。ページの中の Python（Pyodide）が `scripts/chat.py` を動かし、markdown.py・ascii_artist・cli_args・ontautology.py（OnTautoLogy）・olnm.py（OLNM）は `pyproject.toml` の pages グループで固定したコミットのものがそのまま動きます。
+トップページと 🧰 Tools の画面のヘッダーにある **💬**（横断チャット）は、リポジトリ横断の道具に話しかける会話欄です（トップページでは、💬 に触れるまで 🐍 を起動しません）。PySaiyanWeBoo の共通ヘッダーの部品（`tools` の `chat`）で、どの道具を開いていても横で開いたまま使えます（幅 960px 未満では下から重なるシート。✕ で閉じても会話は残ります）。`tools/#chat` は 📇 索引と 🧾 テスト結果の取り込み（JUnit XML）をまとめたページで、開くと 💬 も開きます。「テスト結果を取り込む」の「💬 不具合を相談」は、集計と先頭100件の失敗名だけを同じ 💬 に共有し、編集できる質問を用意します。原文は共有せず、質問の送信でモデルに相談します。コマンド一覧（アイコン・引数・説明・例）と MCP 道具の説明、ファイルの種類のアイコンと別名、固定文言（`/help`・`/here`・`/md` のラベル・使い方・`/test-results`・`/find`・`/show`・`/guide`・`/triage`）は `docs/site.md` の 💬 横断チャットのコマンドのページです。ページの中の Python（Pyodide）が `scripts/chat.py` を動かし、markdown.py・ascii_artist・cli_args・ontautology.py（OnTautoLogy）・olnm.py（OLNM）は `pyproject.toml` の pages グループで固定したコミットのものがそのまま動きます。
 
 | | コマンド | 出どころ |
 | --- | --- | --- |
@@ -427,7 +427,7 @@ uv run --locked --only-group browser python -m pytest tests/test_site.py -k chat
 
 ### 🪄 4次元ポケットシミュレーション
 
-前の実験台（FFSS の回路・DRAgoWing の図・ONTO の概念を Pyodide で動かすもの）は 2026-12-13 に外しました。2026-12-15 に、同じ名前と `tools/#simulation` の場所で、扱う科学の範囲を 💊 薬・☢️ 原子核・🌡️ 熱・🌍 地球の炭素へ広げて作り直しました。画面は原稿 [`docs/simulation.md`](docs/simulation.md) だけでできていて（🧰 Tools の `pages` の1行）、解説ノートの `ffss:` の図を `gather:` で集めます。作り直すときは原稿を書き換えるだけで、Python は触りません。実験ごとの GIF と説明は引き続き [FFSS の README](https://github.com/myon-bioinformatics/FluidFullSpeedSimulation#readme) が正本です。
+前の実験台（FFSS の回路・DRAgoWing の図・ONTO の概念を Pyodide で動かすもの）は 2026-12-13 に外しました。2026-12-15 に、同じ名前と `tools/#simulation` の場所で、扱う科学の範囲を 💊 薬・☢️ 原子核・🌡️ 熱・🌍 地球の炭素へ広げて作り直しました。画面は原稿 [`docs/site.md#simulation`](docs/site.md#simulation) だけでできていて（🧰 Tools の `pages` の1行）、解説ノートの `ffss:` の図を `gather:` で集めます。作り直すときは原稿を書き換えるだけで、Python は触りません。実験ごとの GIF と説明は引き続き [FFSS の README](https://github.com/myon-bioinformatics/FluidFullSpeedSimulation#readme) が正本です。
 
 ### 🎵 音楽スタジオ
 

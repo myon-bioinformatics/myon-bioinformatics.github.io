@@ -5,7 +5,7 @@ from pathlib import Path
 import runpy
 
 ROOT = Path(__file__).resolve().parents[1]
-SOURCE = "docs/tool-model-studio.md"
+SOURCE = "docs/site.md#model-studio"
 SAMPLE = {"type": "mesh3d", "x": [-1, 1, 1, -1, 0], "y": [-1, -1, 1, 1, 0],
           "z": [0, 0, 0, 0, 1.5], "i": [0, 0, 0, 1, 2, 3], "j": [2, 3, 1, 2, 3, 0],
           "k": [1, 2, 4, 4, 4, 4]}
@@ -112,8 +112,8 @@ render();
 
 def model_panel(ui):
     """One joined panel, with words from the existing manuscript reader."""
-    title, words, _ = runpy.run_path(str(ROOT / "tools/rich_markdown.py"))["app_words"](
-        (ROOT / SOURCE).read_text(encoding="utf-8"), "model-studio")
+    rich = runpy.run_path(str(ROOT / "tools/rich_markdown.py"))
+    title, words, _ = rich["app_words"](rich["read"](SOURCE), "model-studio")
     values = {key: html.escape(value, quote=True) for key, value in words.items()}
     values.update(title=html.escape(title, quote=True),
                   specimen=html.escape(json.dumps(SAMPLE, indent=2), quote=False))

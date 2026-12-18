@@ -71,7 +71,7 @@ def test_portfolio_ci_selects_only_mapped_suites_and_keeps_the_python_baseline()
     # Written policy is not a shipped manuscript. Do not give the same
     # exemption to all of docs/, which includes rendered introductions.
     assert "docs/ssot.md" in mapping["smoke"] and "docs/" not in mapping["smoke"]
-    assert "docs/intro.md" not in mapping["smoke"] and "docs/intro.ja.md" not in mapping["smoke"]
+    assert "docs/site.md" not in mapping["smoke"] and "docs/intro.ja.md" not in mapping["smoke"]
     static = fleet.workflow_job(ROOT, "static", setup="astral-sh/setup-uv@", inputs=('python-version: "3.15"',))
     assert "needs: changes" in static and "if: ${{ !cancelled() }}" in static
     assert "python -S .github/scripts/test-plan.py --run-static --junitxml=reports/portal.xml" in static

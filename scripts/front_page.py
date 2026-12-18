@@ -1,7 +1,7 @@
 """The portfolio's front page (index.html), built in Python: no index.html, index.js, style.css or renderer.css in the repository.
 
 ``document()`` returns the one page that ``scripts/project_pages.py`` writes at build time. Everything a visitor reads is
-made here from ``api/repos.json`` and the page's manuscript ``docs/intro.md`` (``manuscript``: the intro, then
+made here from ``api/repos.json`` and the page's manuscript ``docs/site.md`` (``manuscript``: the intro, then
 the ``toon`` data of each later section, such as the profile and the Projects curation that ``profile.json`` and ``projects.json`` publish): the page shell, the 🧰 Tools cards
 (``PORTAL``), and the profile and projects in each notation (cards, XML-like, JSON, Markdown). The colour themes are
 PySaiyanWeBoo's palettes, picked in the site chrome's ⚙️ 🎨, beside 🎛️ the display mode of the profile (the row the page declares: ``rows()``).
@@ -23,7 +23,7 @@ _site_url = _services['portfolio']['pages']['url']
 
 
 # 🧰 Tools: one card per tool (a #panel of tools/index.html, or a page elsewhere), practical tools only. What a visitor reads is written
-# in the manuscript (docs/intro.md, 🧰 Tools: ``tools`` and ``words``): each card's ``title`` (emoji, then Japanese; the tool's one
+# in the manuscript (docs/site.md, 🧰 Tools: ``tools`` and ``words``): each card's ``title`` (emoji, then Japanese; the tool's one
 # name: the card, 🚪, the screen's 🏠 list and its tab), ``text``/``text_en`` (70 characters at most; on the card and on the
 # screen's board while it is open), the shelf's order, ``in`` (a tool held by a card: its own #panel, the shared view group switches
 # them; ``_card``, ``portal_tools``) and ``words`` (the names in 🌐's other languages). ``WIRING`` keeps, by ``id``, how each is made:
@@ -70,9 +70,9 @@ LANGUAGES = ('en', 'fr', 'es', 'pt', 'ar', 'zh', 'ru', 'id', 'de', 'sw')   # �
 
 
 def wiring(written: dict, root: Path | None = None) -> dict[str, dict]:
-    """🧰 How each tool is made, by ``id``: ``WIRING`` joined with the manuscript's ``pages`` rows (``tool``, ``source``, ``from``).
-    Every tool is a page written in Markdown＋TOON (``source``, a ``docs/*.md`` that opens with its ``# `` title) and built
-    from the repositories in ``from`` (separated by spaces). A tool in ``WIRING`` keeps its working app (``make``/``build``), and
+    """🧰 How each tool is made, by ``id``: ``WIRING`` joined with the manuscript's ``pages`` rows (``tool``, ``from``).
+    Every tool is a page of docs/site.md written in Markdown＋TOON (``source``: ``docs/site.md#<id>``, the page under the card's
+    ``# `` title) and built from the repositories in ``from`` (separated by spaces). A tool in ``WIRING`` keeps its working app (``make``/``build``), and
     its manuscript says where that app sits with one ``app: <id>`` fence, its prose around it; any other row is a page of its
     manuscript alone (``tools/rich_markdown.py:manuscript_panel``), so making or remaking it touches no Python."""
     base = Path(__file__).resolve().parents[1] if root is None else Path(root)
@@ -80,18 +80,19 @@ def wiring(written: dict, root: Path | None = None) -> dict[str, dict]:
     named = [row.get('tool') for row in pages]
     apps = {tool for tool, wired in WIRING.items() if 'make' in wired or 'build' in wired}
     if len(set(named)) != len(named) or not apps <= set(named) or set(named) & (set(WIRING) - apps) or not all(
-            isinstance(row, dict) and set(row) == {'tool', 'source', 'from'} and isinstance(row['tool'], str)
-            and isinstance(row['source'], str) and re.fullmatch(r'docs/[a-z0-9]+(?:-[a-z0-9]+)*\.md', row['source'])
+            isinstance(row, dict) and set(row) == {'tool', 'from'} and isinstance(row['tool'], str)
             and isinstance(row['from'], str) and row['from'].split() for row in pages):
-        raise ValueError(f'{MANUSCRIPT}: 🧰 pages name every tool once, its docs/*.md manuscript and the repositories it is from')
+        raise ValueError(f'{MANUSCRIPT}: 🧰 pages name every tool once and the repositories it is from')
     for row in pages:
+        row = {**row, 'source': f"{MANUSCRIPT}#{row['tool']}"}
         page = _markdown_source(base, row['source'])
         apps_named = _rich_markdown().app_named(page)
         if not re.match(r'# \S', page) or apps_named != ([row['tool']] if row['tool'] in apps else []):
             raise ValueError(f"{row['source']}: opens with a # title and holds one app: {row['tool']} fence when the tool "
                              f"is an app, none otherwise")
     return WIRING | {row['tool']: {**WIRING.get(row['tool'], {'make': 'tools/rich_markdown.py:manuscript_panel'}),
-                                   'from': tuple(row['from'].split()), 'source': row['source']} for row in pages}
+                                   'from': tuple(row['from'].split()), 'source': f"{MANUSCRIPT}#{row['tool']}"}
+            for row in pages}
 
 
 def _shelf(written: dict) -> list[dict]:
@@ -143,7 +144,7 @@ def portal_tools() -> list[dict]:
 
 def about(root: Path | None = None) -> dict:
     """🐦 Who made the site, for every page's foot (scripts/project_pages.py ``tools_site``; PySaiyanWeBoo's foot card): the 👋 of
-    docs/intro.md and docs/intro.ja.md as its message in 🌐's two page languages, and 🐦 ``about``'s links."""
+    docs/site.md and docs/intro.ja.md as its message in 🌐's two page languages, and 🐦 ``about``'s links."""
     base = Path(__file__).resolve().parents[1] if root is None else root
     data = manuscript(base)['about']
     if not isinstance(data, dict) or set(data) != {'label', 'links'}:
@@ -333,14 +334,14 @@ def _rich_markdown():
 
 
 def _markdown_source(root: Path, relative: str) -> str:
-    """Read a reviewed repository Markdown file, never visitor-supplied HTML."""
-    path = (root / relative).resolve()
+    """Read a reviewed repository Markdown file (``docs/site.md#<page>``: that page of it), never visitor-supplied HTML."""
+    path = (root / relative.partition('#')[0]).resolve()
     if not path.is_relative_to(root.resolve()) or not path.is_file() or path.suffix.lower() != '.md':
         raise ValueError('Markdown source must be an existing repository .md file')
-    return path.read_text(encoding='utf-8')
+    return _rich_markdown().read(relative, root)
 
 
-MANUSCRIPT = 'docs/intro.md'
+MANUSCRIPT = 'docs/site.md'
 
 
 def _sections(text: str) -> list[str]:
@@ -357,7 +358,7 @@ def _sections(text: str) -> list[str]:
 
 
 def manuscript(root: Path | None = None) -> dict:
-    """📝 The front page's manuscript (``docs/intro.md``): its first ``##`` section is the intro; each later ``##`` section is prose
+    """📝 The front page's manuscript (``docs/site.md``): its first ``##`` section is the intro; each later ``##`` section is prose
     and one ``toon`` block whose top-level keys are page data (``profile``: the Profile section; ``projects``: the curation of
     the Projects cards). Returns ``{'intro': str, **data}``; a key written twice, a data section without exactly one TOON
     block, or invalid TOON is an error."""
@@ -462,7 +463,7 @@ def documents_html(root: Path, documents) -> str:
 
 
 def site_layout(root: Path) -> tuple[str, list]:
-    """🗺️ The front page's order, read from its manuscript (docs/intro.md, 🗺️ Page: ``view`` and ``layout``): each built-in
+    """🗺️ The front page's order, read from its manuscript (docs/site.md, 🗺️ Page: ``view`` and ``layout``): each built-in
     section once (its heading and line under it, ``title``/``title_ja``, ``note``/``note_ja``; ``intro`` only if 👋 should stand on
     the page too, beside 🐦 ``about``), and up to eight reviewed Markdown documents (a row with ``source``). Placement and words
     only: no actions or expressions."""
@@ -586,7 +587,7 @@ def ui_text(en: str, ja: str) -> str:
 def intro_section_html(root: Path | None = None) -> str:
     base = Path(__file__).resolve().parents[1] if root is None else root
     titles, versions = {}, []
-    for lang, source in (("en", "docs/intro.md"), ("ja", "docs/intro.ja.md")):
+    for lang, source in (("en", MANUSCRIPT), ("ja", "docs/intro.ja.md")):
         first, _, body = (manuscript(base)['intro'] if source == MANUSCRIPT else _markdown_source(base, source)).partition('\n')
         if not first.startswith('## ') or not first[3:].strip():
             raise ValueError(f'Intro must start with a level-two title: {source}')
@@ -977,7 +978,7 @@ body[data-ui-theme="github-like"] {
 }
 body[data-view-mode="modern"] #projects .section-sub { color: var(--terminal-muted); }
 
-/* Dedicated notation renderers. Layout lives here; content still comes from the manuscript (docs/intro.md). */
+/* Dedicated notation renderers. Layout lives here; content still comes from the manuscript (docs/site.md). */
 .notation-root {
   margin: .5rem 0 1rem;
 }

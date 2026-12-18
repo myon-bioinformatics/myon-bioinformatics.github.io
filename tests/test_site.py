@@ -18,6 +18,7 @@ from urllib.parse import quote, urlparse
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
+SITE_READ = __import__('runpy').run_path(str(ROOT / 'tools/rich_markdown.py'))['read']   # 📄 a page of docs/site.md
 
 
 # The front page, the demos and the project pages are generated, not committed, so pages are read from the staged site:
@@ -70,7 +71,7 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
     assert all(f'<h3 id="{title}">{title}</h3>' in article for title in ("分数", "上下添字", "長い数式", "行列"))
     # ✍️ the Markdown is typed here (the build's drawing shows until it is), 💾 its own rows, 📂 a Word file back; no file of the sample
     import html
-    source = _front()._rich_markdown().preset_documents()['docs/handbook.md']   # 📗 the handbook, gathered, opens first
+    source = _front()._rich_markdown().preset_documents()['docs/site.md#handbook']   # 📗 the handbook, gathered, opens first
     assert re.search(r'<textarea id="rich-markdown-source"[^>]*data-chrome-copy="Markdown 原稿"[^>]*>(.*?)</textarea>', panel, re.S)[1] == html.escape(source)
     assert 'id="rich-markdown-copy"' not in panel
     nested = re.search(r'<iframe id="rich-markdown-live" title="プレビュー" sandbox="allow-same-origin" hidden srcdoc="([^"]+)"></iframe>', panel)
@@ -86,7 +87,7 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
     open_slot, save_slot = (re.search(rf'<div data-chrome-slot="{slot}">(.*?)</div>', own, re.S)[1] for slot in ("open", "save"))
     assert re.findall(r'data-chrome-action="([a-z0-9-]+)">([^<]+)<', save_slot) == list(rich.SAVES.items())   # 💾 the same order as 📂
     # 📂 opens the documents: 📗 the handbook as a row, 📚 the notes as a pull-down, in the catalogue's order
-    gathers = [path for path, _ in rich.preset_entries() if rich.GATHER.search((ROOT / path).read_text(encoding='utf-8'))]
+    gathers = [path for path, _ in rich.preset_entries() if rich.GATHER.search(SITE_READ(path))]
     notes = [(path[5:-3], label) for path, label in rich.preset_entries() if path not in gathers]
     assert re.findall(r'<option value="([a-z0-9-]+)">([^<]+)</option>', open_slot) == notes
     assert re.findall(r'data-chrome-action="([a-z0-9-]+)">([^<]+)<', open_slot) == [
@@ -97,16 +98,16 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
     module_root = ROOT / '.test-deps/makimono/modules'
     languages = ['latex', *json.loads((module_root / 'shiki.build.json').read_text(encoding='utf-8'))['languages']] if summoned else []
     presets = _front()._rich_markdown().preset_documents()                  # 🧲 the handbook gathered, as shown
-    assert len(presets) >= 2 and presets['docs/handbook.md'] == source
+    assert len(presets) >= 2 and presets['docs/site.md#handbook'] == source
     assert 'id="rich-markdown-preset"' not in panel                          # 📂 in the header opens them
     paged_css = config.pop('paged_css')
     assert 'break-before:page' in paged_css
     assert 'font-family:Meiryo,メイリオ,sans-serif' in paged_css
     fragments = config.pop('preset_fragments')
-    assert set(fragments) == set(presets) - {'docs/handbook.md', 'docs/site-pages.md'}   # 🗂️ the room draws the whole site
+    assert set(fragments) == set(presets) - {'docs/site.md#handbook', 'docs/site-pages.md'}   # 🗂️ the room draws the whole site
     assert config == {'pyodide': CHAT.RUNTIME['pyodide'], 'sources': 'rich-markdown/python.json',
                       'saves': list(rich.SAVES), 'languages': languages, 'manuscript_mib': 16,
-                      'presets': presets, 'source': 'docs/handbook.md'}
+                      'presets': presets, 'source': 'docs/site.md#handbook'}
     assert 'id="rich-markdown-workspace"' in panel and 'id="rich-markdown-conversion"' in panel
     declared = re.findall(r'id="rich-markdown-(file(?:-[a-z0-9]+)?)"[^>]*accept="([^"]+)"', panel)
     assert declared == [(key, ",".join(formats)) for key, (_, formats) in rich.INPUT_FORMATS.items()]
@@ -236,7 +237,7 @@ def test_rich_markdown_published_contents_link_only_to_ids_inside_the_document()
     links, ids = _contents_of(article)
     import markdown as md
     rich = _front()._rich_markdown()
-    source = (ROOT / rich.SOURCE).read_text(encoding="utf-8")
+    source = SITE_READ(rich.SOURCE)
     toc = md.table_of_contents(source, raw_html=True, reserved_ids=rich.RESERVED_IDS)   # every heading the provider names has its id here
     assert links and re.findall(r'\]\(#([^)]+)\)', toc) == [ident for ident, _ in links]
     assert all(ident and ident in ids for ident, _ in links) and 'id=""' not in article
@@ -457,7 +458,7 @@ def test_rich_markdown_toon_uses_pinned_codec_and_live_providers(monkeypatch):
     monkeypatch.syspath_prepend(str(ROOT / 'vendor/dragowing'))
     import dragowing as dw
     monkeypatch.setattr(rich, '_drawn', lambda: {})
-    source = rich.preset_documents()['docs/handbook.md']
+    source = rich.preset_documents()['docs/site.md#handbook']
     bodies = [body for body in re.findall(r'^\x60\x60\x60toon\n(.*?)^\x60\x60\x60$', source, re.M | re.S)
               if not body.startswith(('app:', 'hints['))]                    # 🧰 how a tool page names its app and 💡 hints is shown, not drawn
     assert len(bodies) == 27
@@ -507,7 +508,7 @@ def test_rich_markdown_studio_preserves_the_manuscript_and_isolates_refused_toon
     rich = _front()._rich_markdown()
     monkeypatch.syspath_prepend(str(ROOT / "vendor/dragowing"))
     monkeypatch.setattr(rich, "_drawn", lambda: {})
-    manual = (ROOT / "docs/tool-better-than-word.md").read_text(encoding="utf-8")
+    manual = SITE_READ("docs/site.md#better-than-word")
     source = manual.split("````markdown\n")[1].split("\n````")[0]
     for paged in (False, True):
         shown = rich.preview(source, paged=paged)
@@ -619,7 +620,7 @@ def test_rich_markdown_presets_match_the_build_in_the_isolated_room(tmp_path):
         # Every TOON fence draws, the FFSS circuits included (FFSS computes, DRAgoWing draws).
         assert 'class="language-toon"' not in shown, path
         expected.append((path, source, shown))
-    whole_site = {path for path, _, _ in expected if 'pages: site' in (ROOT / path).read_text(encoding='utf-8')}
+    whole_site = {path for path, _, _ in expected if 'pages: site' in SITE_READ(path)}
     assert whole_site == {'docs/site-pages.md'}                           # 🗂️ the room draws the whole site when it is opened
     assert config['preset_fragments'] == {path: shown for path, _, shown in expected
                                           if path != rich.SOURCE and path not in whole_site}
@@ -804,7 +805,7 @@ def test_model_studio_validates_the_native_mesh_subset_and_preserves_json():
         {**good, "i": [], "j": [], "k": []}, {**good, "z": [None]*len(good["z"])},
     ]
     values = [json.dumps(good), *(json.dumps(case) for case in bad), "{", " " * (256 * 1024 + 1)]
-    _, words, _ = PAGES._rich().app_words((ROOT / model.SOURCE).read_text(encoding="utf-8"), "model-studio")
+    _, words, _ = PAGES._rich().app_words(SITE_READ(model.SOURCE), "model-studio")
     js = ('const words = ' + json.dumps(words) + '; const limit=256*1024;'
           'const keys=["type","x","y","z","i","j","k"];' + model.VALIDATE +
           'const cases=JSON.parse(require("node:fs").readFileSync(0,"utf8"));'
@@ -879,7 +880,7 @@ def test_site_words_are_from_their_manuscripts():
     said = PAGES.tools_words()
     for row in written['words']:
         assert said[row['ja']] == [row[lang] for lang in front.LANGUAGES], row['ja']
-    _, music, _ = PAGES._rich().app_words((ROOT / 'docs/tool-listen.md').read_text(encoding='utf-8'), 'listen')
+    _, music, _ = PAGES._rich().app_words(SITE_READ('docs/site.md#listen'), 'listen')
     for name in ('song_import', 'song_export'):
         assert said[music[name]] == [music[name + '_en']] * len(front.LANGUAGES)
         assert music[name] not in {row['ja'] for row in written['words']}  # no second copy in the tools manuscript
@@ -895,19 +896,20 @@ def test_every_tool_page_is_its_manuscript_and_the_handbook_lists_each_one():
     written = front.manuscript(ROOT)
     shell = (SITE / 'tools/index.html').read_text(encoding='utf-8')
     gif = shell[shell.index('<section id="gif" data-ui-view'):shell.index('<section id="simulation" data-ui-view')]
-    above = gif.index('data-manuscript="docs/tool-gif.md" data-at="top"')
+    above = gif.index('data-manuscript="docs/site.md#gif" data-at="top"')
     assert above < gif.index('id="gif-make"') and '端末の中だけで作り' in gif[above:gif.index('id="gif-make"')]
     chat = shell[shell.index('<section id="chat" data-ui-view'):shell.index('<section id="gif" data-ui-view')]
-    assert re.findall(r'data-manuscript="docs/tool-chat.md" data-at="(\w+)"', chat) == ['top', 'bottom']
+    assert re.findall(r'data-manuscript="docs/site.md#chat" data-at="(\w+)"', chat) == ['top', 'bottom']
     worlds = shell[shell.index('<section id="worlds" data-ui-view'):shell.index('<section id="slide-studio" data-ui-view')]
-    assert 'data-manuscript="docs/tool-worlds.md"' not in worlds         # 🪐 the walk is the whole screen: its words are its world manuscripts
+    assert 'data-manuscript="docs/site.md#worlds"' not in worlds         # 🪐 the walk is the whole screen: its words are its world manuscripts
     assert '.manuscript-panel pre{max-width:100%;overflow-x:auto}' in shell                    # 📏 a long code line scrolls in place
+    apps = {tool for tool, wired in front.WIRING.items() if 'make' in wired or 'build' in wired}
     for row in written['pages']:                                     # 🧲 the app named once, on its own page only
-        named = rich.app_named((ROOT / row['source']).read_text(encoding='utf-8'))
-        assert named == ([row['tool']] if row['source'].startswith('docs/tool-') else []), row
+        named = rich.app_named(SITE_READ(f"docs/site.md#{row['tool']}"))
+        assert named == ([row['tool']] if row['tool'] in apps else []), row
     # 📍 an app's fence may carry its words below ``app:``: the map's are its manuscript's, and the page shows none of the fence
     maps = (SITE / 'tools/index.html').read_text(encoding='utf-8')
-    words = rich.app_data((ROOT / 'docs/tool-maps.md').read_text(encoding='utf-8'), 'maps')
+    words = rich.app_data(SITE_READ('docs/site.md#maps'), 'maps')
     assert {row['name'] for row in words['words']} >= {'title', 'pins', 'share_text'} and f"words[{len(words['words'])}]" not in maps
     assert all(f'>{row["text"]}<' in maps for row in words['tokyo'])
     assert [f'<option value="{row["id"]}">{row["label"]}</option>' in maps for row in words['places']] == [True] * len(words['places'])   # 📍 its own places
@@ -916,15 +918,11 @@ def test_every_tool_page_is_its_manuscript_and_the_handbook_lists_each_one():
     for bad in ('```toon\napp: x\n```\n' * 2, '````md\n```toon\napp: x\n```\n````\n'):
         with pytest.raises(ValueError, match='app: x'):
             rich.app_data(bad, 'x')
-    for tool, source in (('gif', 'docs/simulation.md'), ('simulation', 'docs/tool-gif.md'), ('gif', 'docs/tool-chat.md')):
-        pages = [{**row, 'source': source} if row['tool'] == tool else row for row in written['pages']]
-        with pytest.raises(ValueError, match='app:'):
-            front.wiring({**written, 'pages': pages})
-    handbook = rich.preset_documents()['docs/handbook.md']
+    handbook = rich.preset_documents()['docs/site.md#handbook']
     assert '```toon\ngather:' not in handbook and '| どこ | 原稿 | 書き方 |' in handbook
     titles = {row['id']: row['title'] for row in written['tools']}
     for row in written['pages']:
-        assert f"| 🧰 道具：{titles[row['tool']]} | `{row['source']}` |" in handbook, row
+        assert f"| 🧰 道具：{titles[row['tool']]} | `docs/site.md#{row['tool']}` |" in handbook, row
     assert '## 区間ごとの変化を比べる' in handbook and handbook.count('```toon\n') >= 25   # 🧩 every notation's worked example lives here
 
 
@@ -2092,11 +2090,11 @@ def test_front_page_notations_carry_the_same_profile():
 
 
 def test_the_front_page_is_three_pages_of_consoles_with_optional_search_and_information():
-    """🎮 The front page is three pages of one manuscript (docs/intro.md, ``---``): the profile, 🚀 a row of a console per active
+    """🎮 The front page is three pages of one manuscript (docs/site.md, ``---``): the profile, 🚀 a row of a console per active
     repository and 🧰 a row of a console per tool place. Search and original GIFs remain in compact disclosures;
     the weekly note links to the parent repository and the AI highlights are gone. No parallel card renderer or nested GIF tabs."""
     front = _front()
-    text = (ROOT / 'docs/intro.md').read_text(encoding='utf-8')
+    text = SITE_READ('docs/site.md')
     pages = [part for part in re.split(r'^---$', text, flags=re.M)]
     assert len(pages) == 3 and '## 🧑‍💻 Profile' in pages[0] and pages[1].lstrip().startswith('## 📦 Projects') and pages[2].lstrip().startswith('## 🧰 Tools')
     page = (SITE / 'index.html').read_text(encoding='utf-8')
@@ -2130,12 +2128,12 @@ def test_front_page_offers_the_shared_colour_themes_and_embeds_no_unsafe_json():
 
 
 
-# ── 📝 the front page's manuscript (docs/intro.md): profile.json / projects.json are written from it ───────────────────
+# ── 📝 the front page's manuscript (docs/site.md): profile.json / projects.json are written from it ───────────────────
 def test_public_json_is_written_from_the_manuscript():
     front = _front()
     assert front.public_json(ROOT) == {name: (ROOT / name).read_text(encoding='utf-8')
                                        for name in ('profile.json', 'projects.json')}, \
-        'profile.json / projects.json differ from docs/intro.md: run scripts/project_pages.py --refresh-lock'
+        'profile.json / projects.json differ from docs/site.md: run scripts/project_pages.py --refresh-lock'
     intro = front.intro_section_html(ROOT)
     assert '📦 Projects' not in intro and 'projects[' not in intro                      # 👋 the intro shows only its own section
     assert '🧑‍💻 Profile' not in intro and 'currentFocus[' not in intro
@@ -2192,7 +2190,7 @@ def test_manuscript_variants_publish_the_same_shape_or_are_refused(variant, tmp_
     front = _front()
     text, rows = _manuscript_variant(variant)
     (tmp_path / 'docs').mkdir()
-    (tmp_path / 'docs/intro.md').write_text(text, encoding='utf-8')
+    (tmp_path / 'docs/site.md').write_text(text, encoding='utf-8')
     (tmp_path / 'docs/intro.ja.md').write_text((ROOT / 'docs/intro.ja.md').read_text(encoding='utf-8'), encoding='utf-8')
     if rows is None:
         with pytest.raises(ValueError):
@@ -2227,7 +2225,7 @@ def _shelf_variant(name: str) -> tuple[list, list] | None:
     top = [row for row in tools if not row['in']]
     held = lambda card: [row for row in tools if row['in'] == card['id']]
     extra = {'tool': 'gif', 'ja': '新しい語', **{code: f'word-{code}' for code in _front().LANGUAGES}}
-    page = {'tool': 'notes', 'source': 'docs/simulation.md', 'from': 'PySaiyanWeBoo'}
+    page = {'tool': 'notes', 'from': 'PySaiyanWeBoo'}
     new = {**tools[-1], 'id': 'notes'}
     return {
         'as-written': (tools, words),
@@ -2247,7 +2245,7 @@ def _shelf_variant(name: str) -> tuple[list, list] | None:
     }[name]
 
 
-SHELF_VARIANTS = ('as-written', 'cards-reversed', 'translation-added', 'no-translations', 'page-added',
+SHELF_VARIANTS = ('as-written', 'cards-reversed', 'translation-added', 'no-translations',
                   *(f'random-text-seed-{n}' for n in range(6)))
 SHELF_REFUSED = ('unknown-tool', 'tool-missing', 'tool-twice', 'held-before-its-card', 'word-for-no-tool',
                  'page-without-card', 'page-also-wired', 'page-not-markdown', 'page-from-nowhere')
@@ -2263,7 +2261,7 @@ def test_tools_shelf_variants_place_the_cards_as_written_or_are_refused(variant,
     codec = front._rich_markdown()._toon_codec()
     (tmp_path / 'docs').mkdir()
     profile = front.manuscript(ROOT)['profile']          # 🧑‍💻 every manuscript carries its Profile table
-    (tmp_path / 'docs/intro.md').write_text(
+    (tmp_path / 'docs/site.md').write_text(
         f"## 👋 Hello\n\nIntro prose.\n\n## 🧑‍💻 Profile\n\n```toon\n{codec.dumps({'profile': profile})}\n```\n\n"
         f"## 🧰 Tools\n\n```toon\n{codec.dumps({'projects': [], 'tools': tools, 'words': words, 'pages': pages})}\n```\n",
         encoding='utf-8')
@@ -2286,7 +2284,7 @@ def test_tools_shelf_variants_place_the_cards_as_written_or_are_refused(variant,
 
 
 # ═══ 🧭 canonical data (docs/ssot.md) ═══════════════════════════════════════════════════════════════════════
-# One owner per fact: api/repos.json (repository facts), docs/intro.md (person and curation, published as
+# One owner per fact: api/repos.json (repository facts), docs/site.md (person and curation, published as
 # profile.json / projects.json), services.json (endpoints). These are the relationships between them.
 
 SERVICE_KINDS = {'external-profile', 'static-data', 'pages', 'mcp-stub'}
@@ -2844,9 +2842,9 @@ def test_chat_answers_every_command_from_the_fleets_modules():
 
 
 def test_chat_commands_come_from_their_manuscript():
-    """💬 docs/chat.md is the commands' manuscript: COMMANDS, TYPOS, the MCP tools, KINDS and WORDS are read
+    """💬 docs/site.md#💬 横断チャットのコマンド is the commands' manuscript: COMMANDS, TYPOS, the MCP tools, KINDS and WORDS are read
     from it, and a broken manuscript (no block, two blocks, a command or tool written twice, no examples) is refused."""
-    text = (ROOT / 'docs/chat.md').read_text(encoding='utf-8')
+    text = SITE_READ('docs/site.md#💬 横断チャットのコマンド')
     commands, typos, tools, kinds, aliases, words = CHAT.chat_manuscript(text)
     assert commands == CHAT.COMMANDS and typos == CHAT.TYPOS
     assert kinds == CHAT.KINDS and aliases == CHAT.KIND_ALIASES and words == CHAT.WORDS
@@ -2866,7 +2864,7 @@ def test_chat_commands_come_from_their_manuscript():
 
 
 def test_every_chat_word_is_written_and_used():
-    """💬 What the chat says is docs/chat.md's words: every word chat.py and the page ask for is written there, and every word
+    """💬 What the chat says is docs/site.md#💬 横断チャットのコマンド's words: every word chat.py and the page ask for is written there, and every word
     written there is asked for (by name, or as a family: test_results_ by count, index_ by scan status, page_expect_ by command)."""
     chat, pages = (ROOT / 'scripts/chat.py').read_text(encoding='utf-8'), (ROOT / 'scripts/project_pages.py').read_text(encoding='utf-8')
     pages = pages[pages.index('# ── 💬 横断チャット'):]
@@ -3565,7 +3563,7 @@ def test_chat_record_indexes_every_repository_and_the_page_runs_the_pinned_modul
     files = lambda n: ({f'{n}/{f.name}': f for f in Path(util.find_spec(n).origin).parent.glob('*.py')}     # 📦 errlib/: a package
                        if util.find_spec(n).submodule_search_locations else {f'{n}.py': Path(util.find_spec(n).origin)})
     assert sources == {'chat.py': (ROOT / 'scripts/chat.py').read_text(encoding='utf-8'),
-                       'chat.md': (ROOT / 'docs/chat.md').read_text(encoding='utf-8'),   # 💬 the commands' manuscript
+                       'chat.md': SITE_READ('docs/site.md#💬 横断チャットのコマンド'),   # 💬 the commands' manuscript
                        **{f'toon_format/{f.name}': f.read_text(encoding='utf-8')
                           for f in sorted((ROOT / 'vendor/toon_format').glob('*.py'))},
                        **{name: f.read_text(encoding='utf-8') for n in CHAT.MODULES for name, f in files(n).items()}}
@@ -3847,14 +3845,14 @@ def test_chat_in_chromium_with_pyodide_and_a_gif():
     assert gif[:6] == b'GIF89a'
 
 def _page_rows(tmp_path, view, layout) -> None:
-    """🗺️ docs/intro.md under ``tmp_path`` with its 🗺️ Page TOON (``view``, ``layout``) written anew, the rest as written."""
+    """🗺️ docs/site.md under ``tmp_path`` with its 🗺️ Page TOON (``view``, ``layout``) written anew, the rest as written."""
     codec = _front()._rich_markdown()._toon_codec()
-    text = (ROOT / 'docs/intro.md').read_text(encoding='utf-8')
+    text = SITE_READ('docs/site.md')
     head, _, rest = text.partition('## 🗺️ Page\n')
     prose, fence, tail = rest.partition('```toon\n')
     _old, _, after = tail.partition('\n```\n')
     (tmp_path / 'docs').mkdir(parents=True, exist_ok=True)
-    (tmp_path / 'docs/intro.md').write_text(f"{head}## 🗺️ Page\n{prose}{fence}{codec.dumps({'view': view, 'layout': layout})}\n```\n{after}",
+    (tmp_path / 'docs/site.md').write_text(f"{head}## 🗺️ Page\n{prose}{fence}{codec.dumps({'view': view, 'layout': layout})}\n```\n{after}",
                                             encoding='utf-8')
 
 
@@ -3884,7 +3882,7 @@ def test_documents_of_the_page_rows_become_sections_of_the_front_page(tmp_path):
         path = tmp_path / name
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes((ROOT / name).read_bytes())
-    intro_path = tmp_path / "docs/intro.md"          # 📝 the headline is manuscript text now, not profile.json
+    intro_path = tmp_path / "docs/site.md"          # 📝 the headline is manuscript text now, not profile.json
     headline = json.loads((ROOT / "profile.json").read_text(encoding="utf-8"))["headline"]
     intro_path.write_text(intro_path.read_text(encoding="utf-8").replace(headline, 'Updated & \\"quoted\\" profile'),
                           encoding="utf-8")          # 📝 the headline sits in a quoted TOON string, so its quotes are escaped
@@ -4090,9 +4088,9 @@ def test_rich_markdown_terminal_draws_the_same_document_with_the_same_owners():
     """🖥️ The page's Markdown＋TOON in a terminal: ascii_artist figures, DRAgoWing charts, PSWB blocks and captions,
     Ironmate math and the FFSS circuit's table and stepped frames, each drawn as text by its owner, none left as source."""
     rich = _front()._rich_markdown()
-    source = rich.preset_documents()["docs/handbook.md"]                  # 📗 gathered, as the editor opens it
-    notes = [(label, path, (ROOT / path).read_text(encoding="utf-8")) for path, label in rich.preset_entries()]
-    pocket = rich.gathered_markdown((ROOT / "docs/simulation.md").read_text(encoding="utf-8"), notes)
+    source = rich.preset_documents()["docs/site.md#handbook"]                  # 📗 gathered, as the editor opens it
+    notes = [(label, path, SITE_READ(path)) for path, label in rich.preset_entries()]
+    pocket = rich.gathered_markdown(SITE_READ("docs/site.md#simulation"), notes)
     extra = ('```toon\nblocks[1]:\n  - type: kv\n    rows[1]:\n      - [2]: 担当,myon\n```\n\n'
              '```toon\ncaption:\n  text: 字幕の一行\n```')
     plain = rich.render_terminal("# 端末\n\n" + source + "\n\n" + extra + "\n\n" + pocket, color=False, width=80)
@@ -4122,7 +4120,7 @@ def test_rich_markdown_initializes_only_selected_renderers(monkeypatch, tmp_path
     blocks = '```pswb-blocks\n[{"type":"text","text":"Shared block"}]\n```'
     assert '<p>Shared block</p>' in rich.render_fragment(blocks, build_time={})
     assert 'language-pswb-blocks' in rich.render_fragment(blocks, build_time={}, blocks=False)
-    source = (ROOT / "docs/handbook.md").read_text(encoding="utf-8")
+    source = SITE_READ("docs/site.md#handbook")
     fence = re.search(r'^```toon\n"multi-series":\n.*?^```$', source, re.S | re.M)[0]
     result = rich.render_fragment(fence + "\n\n" + fence, build_time={})
     assert result.count('class="dragowing-figure"') == 2
@@ -4541,11 +4539,11 @@ def _relaxation(**options):
 def test_pocket_computes_each_note_as_its_hand_chart_and_its_exact_curve():
     import math
     rich = _front()._rich_markdown()
-    notes = [(label, path, (ROOT / path).read_text(encoding='utf-8')) for path, label in rich.preset_entries()]
+    notes = [(label, path, SITE_READ(path)) for path, label in rich.preset_entries()]
     with_circuits = [(label, path, text) for label, path, text in notes if rich.ffss_blocks(text)]
     assert [path for _, path, _ in with_circuits] == ['docs/nephron-filtration.md', 'docs/first-order-relaxation.md']
-    shown = rich.gathered_markdown((ROOT / 'docs/simulation.md').read_text(encoding='utf-8'), notes)
-    own = rich.ffss_blocks((ROOT / 'docs/simulation.md').read_text(encoding='utf-8'))
+    shown = rich.gathered_markdown(SITE_READ('docs/site.md#simulation'), notes)
+    own = rich.ffss_blocks(SITE_READ('docs/site.md#simulation'))
     assert all(f'## {label}' in shown for label, _, _ in with_circuits) and shown.count('```toon\nffss:\n') == len(own) + 2
     assert shown.startswith('# 🪄 4次元ポケットシミュレーション\n') and 'gather:' not in shown
     drawn = [rich.ffss_markdown(value) for _, _, text in with_circuits for value in rich.ffss_blocks(text)]
@@ -4741,15 +4739,13 @@ def test_gather_fills_a_kind_the_notes_hold_or_is_refused(fence):
 
 def test_site_pages_is_every_page_of_the_site_a_page_each():
     """🗂️ ``gather: {pages: site}`` is the whole site as one 改ページ manuscript: 🏠 the front page, then each 🧰 page in
-    docs/intro.md's ``pages`` order, a page each (``---``), every fence drawn or named in a line, nothing left to gather."""
+    docs/site.md's ``pages`` order, a page each (``---``), every fence drawn or named in a line, nothing left to gather."""
     rich = _front()._rich_markdown()
     documents = rich.preset_documents()
     text = documents['docs/site-pages.md']
-    intro = (ROOT / 'docs/intro.md').read_text(encoding='utf-8')
-    pages = [row['source'] for body in rich.TOON_FENCE.findall(intro)
-             for row in (rich._toon_codec().loads(body, strict=True) or {}).get('pages', [])]
+    pages = [f"docs/site.md#{row['tool']}" for row in _front().manuscript(ROOT)['pages']]
     heads = re.findall(r'^(# [^\n]+)\n\n原稿：`([^`]+)`$', text, re.M)      # each page: its title, its manuscript
-    assert len(pages) >= 10 and [path for _, path in heads] == ['docs/intro.md', *pages]
+    assert len(pages) >= 10 and [path for _, path in heads] == ['docs/site.md', *pages]
     assert text.count('\n---\n') >= len(pages) and '# 🏠 トップ' in text and not rich.GATHER.search(text)
     assert '> 🧰 `app: better-than-word`' in text and '> 📄 `profile`' in text
     drawn = rich.render_fragment(text, heading_ids=True)                 # the room draws it the same (the isolated-room test)
@@ -4761,7 +4757,7 @@ def test_a_manuscript_page_is_a_tool_with_no_python(tmp_path):
     gathered, and the card names the repositories it is from."""
     front, rich = _front(), _front()._rich_markdown()
     (card,) = [tool for tool in front.portal_tools() if tool['id'] == 'simulation']
-    assert card['make'] == 'tools/rich_markdown.py:manuscript_panel' and card['source'] == 'docs/simulation.md'
+    assert card['make'] == 'tools/rich_markdown.py:manuscript_panel' and card['source'] == 'docs/site.md#simulation'
     assert 'simulation' not in front.WIRING and card['from'] == ('FluidFullSpeedSimulation', 'PySaiyanWeBoo')
     import pysaiyanweboo as ui
     page = rich.manuscript_panel(ui, card['source'])
@@ -4779,29 +4775,29 @@ def test_a_manuscript_says_its_own_help_for_the_side():
     and come back as PySaiyanWeBoo's sheet and tour, opted into the shared side, so each page says its own help in Markdown＋TOON."""
     rich = _front()._rich_markdown()
     import pysaiyanweboo as ui
-    text = (ROOT / 'docs/tool-better-than-word.md').read_text(encoding='utf-8')
+    text = SITE_READ('docs/site.md#better-than-word')
     rest, (manual, hint) = rich.help_parts(ui, text, 'better-than-word')
     assert '## ❓' not in rest and '## 💡' not in rest and 'app: better-than-word' in rest and '| 操作 |' not in rest
     assert 'data-chrome-help="manual"' in manual['html'] and 'id="better-than-word-manual"' in manual['html'] and '<table' in manual['html']
     assert 'data-chrome-help="hint"' in hint['html'] and 'data-ui-coach-target="#rich-markdown-workspace"' in hint['html']
-    page = rich.around_app(ui, ui.render_document(title='x', trusted_html='<main></main>'), 'docs/tool-better-than-word.md', 'better-than-word')
+    page = rich.around_app(ui, ui.render_document(title='x', trusted_html='<main></main>'), 'docs/site.md#better-than-word', 'better-than-word')
     assert page.count('data-chrome-help=') == 2 and '| 操作 |' not in page
     assert rich.help_parts(ui, '# t\n\n本文\n', 'x') == ('# t\n\n本文\n', [])
     for bad in ('## 💡 ヒント\n\n本文だけ\n', '## ❓ a\n\nx\n\n## ❓ b\n\ny\n'):
         with pytest.raises(ValueError):
             rich.help_parts(ui, bad, 'x')
-    # every 🧰 page (docs/intro.md ``pages``) says both, so the side shows ❓ and 💡 on each; 📝 the editor reads the hints as a table
-    sources = re.findall(r'^  ([a-z-]+),(docs/[a-z-]+\.md),', (ROOT / 'docs/intro.md').read_text(encoding='utf-8'), re.M)
+    # every 🧰 page (docs/site.md ``pages``) says both, so the side shows ❓ and 💡 on each; 📝 the editor reads the hints as a table
+    sources = [(row['tool'], f"docs/site.md#{row['tool']}") for row in _front().manuscript(ROOT)['pages']]
     assert len(sources) == len(PAGES._front_module().portal_tools())
     # 📏 and each says enough: ❓ rows (table rows and list items) and 💡 hints per page, 🏠 the top's too, at least the floor
     fill = {}
-    for tool, source in [('home', 'docs/intro.md'), *sources]:
-        rest, parts = rich.help_parts(ui, (ROOT / source).read_text(encoding='utf-8'), Path(source).stem)
+    for tool, source in [('home', 'docs/site.md'), *sources]:
+        rest, parts = rich.help_parts(ui, SITE_READ(source), rich.page_key(source))
         assert [part['html'].count('data-chrome-help="manual"') + 2 * part['html'].count('data-chrome-help="hint"') for part in parts] == [1, 2], source
         manual, hint = (part['html'] for part in parts)
         fill[tool] = (manual.count('<tr') - manual.count('<thead') + manual.count('<li'), hint.count('data-ui-coach-target='))
     assert all(rows >= 4 and hints >= 2 for rows, hints in fill.values()), fill
-    assert '<td>どこを直すか</td>' in rich.render_fragment(rich.preset_documents()['docs/handbook.md'], build_time={})
+    assert '<td>どこを直すか</td>' in rich.render_fragment(rich.preset_documents()['docs/site.md#handbook'], build_time={})
 
 
 def test_manuscript_help_keeps_fenced_headings_as_code():
@@ -4820,7 +4816,7 @@ def test_manuscript_help_keeps_fenced_headings_as_code():
 
 @pytest.mark.parametrize('level', ('bare', 'prose', 'manual', 'as-written', 'everything'))
 def test_every_tool_manuscript_is_a_page_at_each_level_of_its_gradation(level, tmp_path):
-    """📶 Every 🧰 page's manuscript (docs/intro.md ``pages``) cut to a level of its gradation, from bare (its title and app) to
+    """📶 Every 🧰 page's manuscript (docs/site.md ``pages``) cut to a level of its gradation, from bare (its title and app) to
     everything (all of it, then every notation 📗 the handbook shows) is still a page: its app once, its prose around it, ❓ from
     the level that holds it and 💡 from the one after; as written it is the manuscript itself. tests/test_front_page.py tries the
     same levels in a browser in each language and width (project_pages.py --stage DIR --gradation LEVEL)."""
@@ -4829,13 +4825,13 @@ def test_every_tool_manuscript_is_a_page_at_each_level_of_its_gradation(level, t
     assert rich.GRADATION == ('bare', 'prose', 'manual', 'as-written', 'everything')
     rank = rich.GRADATION.index(level)
     for row in front.manuscript(ROOT)['pages']:
-        written = (ROOT / row['source']).read_text(encoding='utf-8')
+        source = f"docs/site.md#{row['tool']}"
+        written = SITE_READ(source)
         text = rich.gradation(written, level)
         sizes = [len(rich.gradation(written, step)) for step in rich.GRADATION]
         assert sizes == sorted(sizes) and rich.gradation(written, 'as-written') == written, row
         assert rich.app_named(text) == rich.app_named(written), row                     # 🧰 the app, at every level
-        path = tmp_path / row['source']
-        path.parent.mkdir(exist_ok=True)
+        path = tmp_path / f"{row['tool']}.md"
         path.write_text(text, encoding='utf-8')
         key = row['tool'] if rich.app_named(written) else path.stem
         if rich.app_named(written):
@@ -4848,7 +4844,7 @@ def test_every_tool_manuscript_is_a_page_at_each_level_of_its_gradation(level, t
         assert all(shown) if rank >= 1 else not any(shown), (level, row)
         if level == 'bare' and rich.app_named(written):
             assert 'tool-manuscript' not in page, row                                   # nothing around the app but the app
-        if level == 'everything' and row['source'] != rich.SOURCE:
+        if level == 'everything' and source != rich.SOURCE:
             assert all(mark in page for mark in ('ascii-artist-card-diagram', 'dragowing-figure', '<math')), row
     with pytest.raises(KeyError):
         rich.gradation(written, 'more-than-everything')
@@ -4858,7 +4854,7 @@ def test_pocket_renewal_keeps_every_field_conserved_and_distinct():
     """🪄 The renewed page's own circuits (💊 drug, ☢️ decay chain, 🌡️ heat, 🌍 carbon): each one conserves its total exactly,
     and each case of a circuit tells a different story (its peak or its end differs), so no case is a copy of another."""
     rich = _front()._rich_markdown()
-    own = rich.ffss_blocks((ROOT / 'docs/simulation.md').read_text(encoding='utf-8'))
+    own = rich.ffss_blocks(SITE_READ('docs/site.md#simulation'))
     assert [block['node_labels'][block['observe']] for block in own] == ['血液', '核種B', '寒い部屋', '大気']
     for block in own:
         run = rich._ffss_engine().simulate_cases({k: v for k, v in block.items() if k != 'checkpoints'})
@@ -4870,8 +4866,8 @@ def test_pocket_renewal_keeps_every_field_conserved_and_distinct():
 def test_pocket_checkpoint_tables_use_the_six_exhibits_fixed_provider_once(monkeypatch):
     from math import exp
     rich = _front()._rich_markdown()
-    source = (ROOT / 'docs/simulation.md').read_text(encoding='utf-8')
-    notes = [(title, path, (ROOT / path).read_text(encoding='utf-8')) for path, title in rich.preset_entries()]
+    source = SITE_READ('docs/site.md#simulation')
+    notes = [(title, path, SITE_READ(path)) for path, title in rich.preset_entries()]
     all_exhibits = rich.gathered_markdown(source, notes)
     blocks = rich.ffss_blocks(all_exhibits)
     assert [b['checkpoints'] for b in blocks] == [
@@ -4920,7 +4916,7 @@ def test_pocket_checkpoint_does_not_invent_a_step_zero_flow():
 
 def test_paged_html_manual_keeps_all_steps_in_terminal():
     rich = _front()._rich_markdown()
-    manual = (ROOT / "docs/tool-better-than-word.md").read_text(encoding="utf-8")
+    manual = SITE_READ("docs/site.md#better-than-word")
     help_section = manual.split("## ❓ 使い方", 1)[1].split("## 💡 ヒント", 1)[0]
     for color, width in ((False, 40), (True, 100)):
         rendered = rich.render_terminal(help_section, color=color, width=width)

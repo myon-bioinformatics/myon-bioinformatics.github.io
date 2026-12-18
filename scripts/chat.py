@@ -66,7 +66,7 @@ _CONFIG = {'package.json', 'tsconfig.json', 'renovate.json', 'deno.json', 'jscon
            'manifest.json', 'devcontainer.json', 'settings.json', 'launch.json', 'extensions.json', 'tasks.json'}
 
 # 💬 The commands' words (icon, arguments, what it does, examples), the typo examples, the MCP tools'
-# descriptions and the file kinds' icons and aliases are a manuscript (docs/chat.md, one ```toon block):
+# descriptions and the file kinds' icons and aliases are a manuscript (the 💬 commands page of docs/site.md, one ```toon block):
 # the help table, the parser, the page's
 # chips and its 📇 index come from COMMANDS, and the page writes the manuscript and the pinned TOON codec
 # next to this file in Pyodide.
@@ -93,7 +93,7 @@ def _toon_codec():
 
 def chat_manuscript(text: str) -> tuple[dict, tuple, dict, dict, dict, dict]:
     """💬 The commands, typo examples, MCP tools, file kinds and fixed words from their manuscript
-    (docs/chat.md): one ```toon block with ``commands`` (name, icon, args, does, examples per
+    (the 💬 commands page of docs/site.md): one ```toon block with ``commands`` (name, icon, args, does, examples per
     command), ``typos``, ``tools`` (name, does and its arguments' name, type, does, need per
     tool), ``kinds`` (name, icon and optional aliases per kind) and ``words`` (name and text per
     fixed wording, {name}s filled in by ``_say``); a name or alias written twice or a command
@@ -181,9 +181,17 @@ def chat_manuscript(text: str) -> tuple[dict, tuple, dict, dict, dict, dict]:
     return commands, tuple(typos), tools, kinds, aliases, words
 
 
-_MANUSCRIPT = (_CHAT_SOURCE.parent.parent / 'docs/chat.md'
+def manuscript_page(text: str) -> str:
+    """💬 The commands' page of docs/site.md: the page (after a ``---`` line, under its ``# `` title) that holds ``commands``."""
+    pages = [page for page in re.split(r'^---[ \t]*\n\s*(?=# )', text, flags=re.M) if '```toon\ncommands[' in page]
+    if len(pages) != 1:
+        raise ValueError('💬 one page of the manuscript holds the commands')
+    return pages[0].strip('\n') + '\n'
+
+
+_MANUSCRIPT = (_CHAT_SOURCE.parent.parent / 'docs/site.md'
                if _CHAT_SOURCE.parent.name == 'scripts' else _CHAT_SOURCE.with_name('chat.md'))
-COMMANDS, TYPOS, _TOOLS, KINDS, KIND_ALIASES, WORDS = chat_manuscript(_MANUSCRIPT.read_text(encoding='utf-8'))
+COMMANDS, TYPOS, _TOOLS, KINDS, KIND_ALIASES, WORDS = chat_manuscript(manuscript_page(_MANUSCRIPT.read_text(encoding='utf-8')))
 
 
 def _say(name: str, /, **values) -> str:
