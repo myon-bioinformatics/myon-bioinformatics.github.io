@@ -46,7 +46,7 @@ from urllib.parse import quote, urljoin, urlsplit, urlunsplit
 
 ROOT = Path(__file__).resolve().parents[1]
 ASSET_BASE = 'tools/vendor/pswb/'
-ASSETS = ('js/navigation.js', 'js/ui.js', 'js/records.js', 'js/current-item.js', 'js/coordinates.js', 'js/async-task.js', 'js/studio-audio.js', 'js/media-timeline.js', 'js/nli-judge.js', 'js/local-model.js')   # 📜 the modules a page or a tool imports
+ASSETS = ('js/navigation.js', 'js/ui.js', 'js/records.js', 'js/current-item.js', 'js/coordinates.js', 'js/async-task.js', 'js/studio-audio.js', 'js/media-timeline.js', 'js/sfx.js', 'js/nli-judge.js', 'js/local-model.js')   # 📜 the modules a page or a tool imports
 # 🎨 one sheet per page: the top's core.css (tokens, base, components, modern), the Tools screen's bundle.css (every sheet)
 STYLESHEET_BUNDLES = {'css/bundle.css': 'bundled_css', 'css/core.css': 'core_css'}
 DISTRIBUTION = 'pysaiyanweboo'
@@ -339,10 +339,6 @@ def maps_panel(ui) -> str:
     """📍 The map tool, with its manuscript's representative places (docs/site.md#maps)."""
     return load_module('map_tool', 'scripts/map_tool.py').map_document(ui)
 
-
-def gif_panel(ui) -> str:
-    """🎞 PySaiyanWeBoo's GIF maker."""
-    return ui.gif_maker_document(filename='gif-kobo.gif', css=ui.bundled_css(), intro='')   # 📂 💾 the header's; its words: docs/site.md#gif
 
 
 # ⚛️ The molecule viewer: atoms are 3Dmol's (MAKIMONO's builder puts the pinned 3dmol.mjs in tools/vendor/ at deploy), the
@@ -787,7 +783,7 @@ def pages_urls(root: Path = ROOT) -> dict[str, str]:
     return {repo['name']: repo['pages'] for repo in repos if repo.get('pages') and not repo.get('archived')}
 
 
-# ── 🎞 GIF工房 and 🎥 the moving samples: both draw with PySaiyanWeBoo's gif.js (window.UiGif) ──────────────────────────
+# ── 🎬 動画・GIF工房 and 🎥 the moving samples: both draw with PySaiyanWeBoo's gif.js (window.UiGif) ──────────────────────────
 SAMPLES = 'media/pages/'          # 🎥 one moving sample per repository's Pages, recorded at deploy time (not kept in git)
 def recorded_samples(output: Path) -> frozenset[str]:
     """The lower-case names whose 🎥 sample is under ``output`` (the front page shows only those): a repository's name, or
@@ -969,7 +965,7 @@ def record_samples(output: Path, pages: dict[str, str | list[str]], *, viewport=
                    browser=None, captions: dict[str, str] | None = None, stand_ins: dict[str, str] | None = None,
                    taps: dict[str, str] | None = None, workers=2) -> list[str]:
     """🎥 Open each page in Chromium at phone size, keep the top and one screen further down, and write a two-frame GIF
-    per name as ``output/media/pages/<name>.gif`` with gif.js (a name may hold a folder: ``tools/gif``). A name with several
+    per name as ``output/media/pages/<name>.gif`` with gif.js (a name may hold a folder: ``tools/motion``). A name with several
     pages (a list: a card's relatives) keeps the top of each instead, a frame per page. The caption is
     ``captions[name]``, else ``🌐 name``. Best effort: one line per name (🎥 / ⏸). A name in ``stand_ins`` (name → HTML) whose
     page cannot be opened gets that HTML as its picture instead (⏸ … 🖼), so it is never left without one. ``taps[name]``: what
@@ -1027,7 +1023,7 @@ def record_samples(output: Path, pages: dict[str, str | list[str]], *, viewport=
             return len(gif) // 1024
 
         def top(name: str, url: str) -> bytes:
-            site.goto('about:blank')                       # 🧰 tools/#gif then tools/#maps: the same page under another # answers nothing, so start afresh
+            site.goto('about:blank')                       # 🧰 tools/#motion then tools/#maps: the same page under another # answers nothing, so start afresh
             response = site.goto(url, wait_until='load', timeout=30_000)
             if response is None or response.status >= 400:
                 raise RuntimeError(f'HTTP {response.status if response else "no response"}')
@@ -1850,7 +1846,7 @@ TOOL_WORLD_RAIL_CSS = """
 
 def render_shell(ui, panels: dict[str, tuple[bytes | None, str | None]], samples: frozenset = frozenset(), *,
                  doors: tuple[dict, ...] | None = None) -> bytes:
-    """🧰 tools/index.html: the screen every tool is a view of (``#gif``, ``#maps``, …; 🏠 ``#home`` lists them), built with
+    """🧰 tools/index.html: the screen every tool is a view of (``#motion``, ``#maps``, …; 🏠 ``#home`` lists them), built with
     PySaiyanWeBoo's ``views`` (``component_parts("views", …)``). ``panels`` maps the path a tool's document was built for to
     (document, repository): ``repository`` None is this site's own (an id it shares stops the build; another's, or one with no
     document, gets ⏸). An app
@@ -1888,11 +1884,15 @@ def render_shell(ui, panels: dict[str, tuple[bytes | None, str | None]], samples
     css = screen['css'] + '\n#tools-chrome .ui-world-tools [data-menu="settings"] > .ui-world-panel{z-index:3}' + TOOL_WORLD_RAIL_CSS
     page = ui.render_document(title='🧰 Tools', theme='modern', trusted_html=mark, css=css)
     page = page.replace('<html lang="en">', '<html lang="ja">', 1).replace('<head>', f'<head><meta name="description" content="{html.escape(description, quote=True)}">', 1).replace('<style>', f'<link rel="stylesheet" href="{sheet}"><style>', 1)
-    # Preserve the published bookmark, but do not register a second panel or card.
-    if 'simplex-cells' in names:
-        page = page.replace('</head>', '<script>function canonicalTableRoute(){if(location.hash==="#heatmap")'
-                            'history.replaceState(history.state,"","#simplex-cells")}canonicalTableRoute();'
-                            'addEventListener("hashchange",canonicalTableRoute,true)</script></head>', 1)
+    # Preserve published bookmarks without registering duplicate panels or cards.
+    aliases = {old: new for old, new in (
+        ('#heatmap', '#simplex-cells'), ('#video', '#motion'), ('#gif', '#motion'),
+    ) if new[1:] in names}
+    if aliases:
+        page = page.replace('</head>', '<script>function canonicalToolRoute(){const next='
+                            + json.dumps(aliases, separators=(',', ':')) + '[location.hash];'
+                            'if(next)history.replaceState(history.state,"",next)}canonicalToolRoute();'
+                            'addEventListener("hashchange",canonicalToolRoute,true)</script></head>', 1)
     page = ui.add_part(page, {'js': screen['js']})                         # 📂 💾 📋 ⋯ already sit in PSWB's side
     for part in helps:
         page = ui.add_part(page, {'css': part['css'], 'js': part['js']})

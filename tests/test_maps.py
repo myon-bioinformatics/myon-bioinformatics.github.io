@@ -354,7 +354,7 @@ def test_the_world_shows_one_board_its_own_in_the_header(site, browser, width):
     spaces = runpy.run_path(str(ROOT / 'scripts/world_shell.py'))['SPACES']
     titles = {route: world['world_validate'](world['example_data'](spaces[route][0]))['board']['title']
               for route in ('world', 'school', 'tokyo', 'nagoya')}
-    titles['gif'] = 'TOOLS'
+    titles['motion'] = 'TOOLS'
     context = browser.new_context(viewport={'width': width, 'height': 844}, is_mobile=width == 390, has_touch=width == 390)
     page = context.new_page()
     errors = []
@@ -362,7 +362,7 @@ def test_the_world_shows_one_board_its_own_in_the_header(site, browser, width):
     shown = """() => [...document.querySelectorAll('.ui-board')].filter(b => b.offsetParent !== null)
                  .map(b => [b.querySelector('strong').textContent, !!b.closest('.ui-chrome')])"""
     try:
-        page.goto(site[1] + '/tools/#gif')
+        page.goto(site[1] + '/tools/#motion')
         expect(page.locator('.ui-chrome .ui-board strong:visible')).to_have_text('TOOLS')
         for route, title in titles.items():
             page.evaluate(f"location.hash = '#{route}'")

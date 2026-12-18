@@ -95,7 +95,7 @@ uv run --locked --only-group pages python scripts/world.py icons | \
 - ★ ☆ お気に入り・評価（**使用済み: `scripts/world.py`、`scripts/front_page.py`**）
 - ♥ ♡（未使用。❤ は `scripts/world.py` で使用済み）
 - ⏸ ▶ メディア（**使用済み: 多数**）
-- ◀ ⏹ ⏺ メディア（**使用済み: `scripts/world.py`、`scripts/publish_composition.py`、`scripts/video_lab.py` 等**）
+- ◀ ⏹ ⏺ メディア（**使用済み: `scripts/world.py`、`scripts/publish_composition.py`、`scripts/motion_lab.py` 等**）
 - ⏭ メディア（文章中のみ、UIでは未使用）
 
 関係・構造系:

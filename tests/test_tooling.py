@@ -537,7 +537,7 @@ def test_refresh_and_cli_output_are_reproducible(tmp_path):
         'tools/vendor/lab/mcp_inprocess.py', 'tools/vendor/lab/LICENSE',                    # the chat's required stdlib provider
         'vendor/xprobe.py', 'vendor/xprobe-LICENSE',                                      # the chat's canonical search provider
         'scripts/listen_lab.py', 'vendor/ssislib/__init__.py', 'vendor/ssislib/wave.py', 'vendor/ssislib/result_summary.py', 'vendor/ssislib/signal.py',   # 🎧 the listen card's maker and what it loads
-        'scripts/video_lab.py', 'scripts/model_studio.py', 'scripts/pocket_lab.py',                                                               # 🎬 the video workshop panel
+        'scripts/motion_lab.py', 'scripts/model_studio.py', 'scripts/pocket_lab.py',                                                               # 🎬 the video & GIF workshop panel
         *(row['destination'] for row in json.loads((ROOT / 'vendor.lock.json').read_text())['files']
           if row['destination'].startswith('vendor/dragowing/')),  # same locked drawing layout as the editor room
         'vendor/fluidlib/moniac_engine.py', 'vendor/fluidlib/fixedq.py', 'vendor/fluidlib/fluids.py',   # 🪄 FFSS's circuit engine
@@ -754,6 +754,9 @@ def test_publish_checks_the_staged_music_view_has_its_player_and_song_model(tmp_
     with pytest.raises(ValueError, match=r'media-timeline\.js'):
         publish(tmp_path)
     (tmp_path / 'tools/vendor/pswb/js/media-timeline.js').write_text('', encoding='utf-8')
+    with pytest.raises(ValueError, match=r'pswb/js/sfx\.js'):                                 # 💥 no effects' module
+        publish(tmp_path)
+    (tmp_path / 'tools/vendor/pswb/js/sfx.js').write_text('', encoding='utf-8')
     with pytest.raises(ValueError, match=r'listen/python\.json'):                             # 🐍 no song model for the room
         publish(tmp_path)
     (tmp_path / 'tools/listen/python.json').write_text('', encoding='utf-8')

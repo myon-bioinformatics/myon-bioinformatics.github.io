@@ -11,6 +11,7 @@
     "tools/vendor/pswb/js/async-task.js": "fc714a3937915ff154b2727fa23a401ef98a1d560971bc14426c561c9cda6959",
     "tools/vendor/pswb/js/studio-audio.js": "a2ee3b7fe0f013afc59f31f00eabf123ae9b7cc977a1d6805edd2f4a8850fe7f",
     "tools/vendor/pswb/js/media-timeline.js": "203c082295e5d17a171752e0109ffa92c193dce182d6dd846b25b7308dfc872e",
+    "tools/vendor/pswb/js/sfx.js": "3dee73ced8a8325f229b1487628297f23c73ba128ac3e68b0085c848150d239a",
     "tools/vendor/pswb/js/nli-judge.js": "0dd2bdfacf127b7e18e15ecbdaed6ff118242f477745a21171897eabb82411b9",
     "tools/vendor/pswb/js/local-model.js": "4ca2a8fb6f93ee4fe1279b42eec25a082d14ae6e66a64d95b82bb8fa82de4b35",
     "tools/vendor/pswb/css/bundle.css": "5e3c89a59d11581b5ee5518e4ca7b2a25732e518d61e3de41c6caa83a14a878a",

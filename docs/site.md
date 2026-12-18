@@ -224,7 +224,7 @@ project_labels[20]{name,label}:
 The 🧰 Tools cards, in shelf order: `title` (an emoji, then its one name), `text` and `text_en` (70 characters at most). A row with `in` is a tool held by that card (its own #panel, switched by the shared group controls). The shelf, Tools Home and Door show one entry per subproject; the first held view is the entrance, and the others remain accessible inside it. `words` are each name in 🌐's other languages (a row with no `tool` is the site's own: 開く, the header's skip link, a repository's 🎥 Pages and the weekly changes; 💾 📂's MusicXML words are the 🎵 music studio page's). `site` is what the one 🧰 screen says of itself (`about`, its home-screen `label`), a card picture's line when its page could not be recorded, and README's table (`readme` heading, `this_site`). Every tool is a page in `pages` with the repositories it is made from (`from`): its page is the one of this manuscript under the card's `# ` title (after a `---` line), then prose and figures (`gather:` fills in what the notes hold). A tool that is a working app also has a row in `scripts/front_page.py` (`WIRING`: `make` or `build`, saves, links), and its manuscript says where the app sits with one `app: <id>` fence, its words around it; any other page is the manuscript alone, so making or remaking it touches no Python. 🪐 gets its internal area names and sample routes from the world, not extra shelf entries. 📗 書き方の手引き (its page below) shows how to write each part.
 
 ```toon
-tools[14]{id,in,title,text,text_en}:
+tools[13]{id,in,title,text,text_en}:
   documents,"",📝 文書生成工房,"",""
   better-than-word,documents,📝 Better than Word,文章・表・図・数式を Markdown＋TOON で打って表示。📂 と 💾 に同じ形式が並び、Base64 もそろう。,"Write prose, tables, diagrams, and math in Markdown+TOON; open and save the same formats, Base64 included."
   handbook,documents,📗 書き方の手引き,原稿の書き方と出来上がりを並べた手引き。どのページをどの原稿で直すかも一覧に。,Sources beside results and which manuscript makes each page.
@@ -234,12 +234,11 @@ tools[14]{id,in,title,text,text_en}:
   simplex-cells,"",🧮 表作成工房,セルの数値・数式を編集。表を保存・コピーし、ヒートマップをプレビュー。,"Edit cells and formulas, save or copy tables, and preview a heatmap."
   model-studio,"",🧊 3D工房,頂点と三角形の面を編集して立体を回転・拡大。Plotly のメッシュ JSON を開いて保存。,"Edit vertices and triangular faces, rotate and zoom the model, and open or save Plotly mesh JSON."
   chat,"",💬 横断チャット,Markdown・ASCII アート・圧縮・索引・🧯 triage・🔌 MCP・🧾 テスト結果の相談を Python と 🤖 LLM で。,"Cross-repo chat for Markdown, ASCII art, compression, search, triage, MCP, and test results with Python and LLMs."
-  gif,"",🎞 GIF工房,手持ちの画像を並べて GIF に。端末の中で完結し、画像はどこにも送らず保存もしない。,Assemble local images into a GIF entirely in your browser; nothing is uploaded or stored.
-  video,"",🎬 動画工房,読み上げ・効果音・GIF をタイムラインで組む。要るときだけ WebM を書き出し、ファイルは端末の中だけ。,"Timeline speech, SFX, and GIF clips; export WebM only when needed, all locally in the browser."
+  motion,"",🎬 動画・GIF工房,Markdown＋TOON の原稿の見出しと図をコマに。読み上げ・効果音と組み、GIF・WebM を端末の中で。,"Turn a Markdown+TOON manuscript's headings and figures into frames, time them with speech, SFX and images, then make a GIF or WebM locally."
   simulation,"",🪄 4次元ポケットシミュレーション,槽と弁の回路で薬・原子核・熱・炭素を並べ、熱拡散・三体・ブラウン運動・森林火災・うなりをその場で動かす。,"Tank-and-valve circuits side by side, plus heat, three bodies, random walks, forest fire and beats live."
   listen,"",🎵 音楽スタジオ,歌詞・コード進行・曲順を組んで作曲。4 種の試験音を無加工・LPF・HPF・BPF で聴き比べる。,"Compose with lyrics, chord progressions, and song order; compare 4 test tones raw or with LPF, HPF, and BPF."
   molecule,"",⚛️ 分子ビューア,PDB・mmCIF・SDF・XYZ か PDB ID の原子を 3Dmol で回し、📏 SSIS が距離を数え図に。ファイルは端末の中だけ。,Rotate PDB/mmCIF/SDF/XYZ structures in 3Dmol and measure atomic contacts with SSIS locally in your browser.
-words[19]{tool,ja,en,fr,es,pt,ar,zh,ru,id,de,sw}:
+words[18]{tool,ja,en,fr,es,pt,ar,zh,ru,id,de,sw}:
   documents,文書生成工房,Document tools,Outils de documents,Herramientas de documentos,Ferramentas de documentos,أدوات المستندات,文档工具,Инструменты для документов,Alat dokumen,Dokumentwerkzeuge,Zana za hati
   better-than-word,Better than Word,Better than Word,Better than Word,Better than Word,Better than Word,Better than Word,Better than Word,Better than Word,Better than Word,Better than Word,Better than Word
   handbook,書き方の手引き,Writing guide,Guide de rédaction,Guía de redacción,Guia de escrita,دليل الكتابة,写作指南,Руководство по написанию,Panduan menulis,Schreibleitfaden,Mwongozo wa kuandika
@@ -250,8 +249,7 @@ words[19]{tool,ja,en,fr,es,pt,ar,zh,ru,id,de,sw}:
   model-studio,3D工房,3D studio,Atelier 3D,Taller 3D,Estúdio 3D,استوديو ثلاثي الأبعاد,3D 工坊,3D-студия,Studio 3D,3D-Werkstatt,Studio ya 3D
   chat,横断チャット,Cross-repo chat,Chat inter-dépôts,Chat entre repositorios,Chat entre repositórios,دردشة عبر المستودعات,跨仓库聊天,Чат по всем репозиториям,Obrolan lintas repo,Repo-übergreifender Chat,Gumzo la hazina zote
   chat,テスト結果,Test results,Résultats de tests,Resultados de pruebas,Resultados de testes,نتائج الاختبار,测试结果,Результаты тестов,Hasil pengujian,Testergebnisse,Matokeo ya majaribio
-  gif,GIF工房,GIF studio,Atelier GIF,Taller GIF,Oficina GIF,استوديو GIF,GIF 工坊,Студия GIF,Studio GIF,GIF-Werkstatt,Studio ya GIF
-  video,動画工房,Video studio,Atelier vidéo,Taller de vídeo,Estúdio de vídeo,استوديو الفيديو,视频工坊,Видеостудия,Studio video,Videostudio,Studio ya video
+  motion,動画・GIF工房,Video & GIF studio,Atelier vidéo et GIF,Taller de vídeo y GIF,Estúdio de vídeo e GIF,استوديو الفيديو وGIF,视频与 GIF 工坊,Студия видео и GIF,Studio video & GIF,Video- und GIF-Werkstatt,Studio ya video na GIF
   simulation,4次元ポケットシミュレーション,4D Pocket Simulation,Simulation de poche 4D,Simulación de bolsillo 4D,Simulação de bolso 4D,محاكاة الجيب رباعية الأبعاد,四次元口袋模拟,Карманная симуляция 4D,Simulasi Saku 4D,4D-Taschensimulation,Uigaji wa Mfukoni wa 4D
   listen,音楽スタジオ,Music studio,Studio de musique,Estudio de música,Estúdio de música,استوديو الموسيقى,音乐工作室,Музыкальная студия,Studio musik,Musikstudio,Studio ya muziki
   molecule,分子ビューア,Molecule viewer,Visionneuse de molécules,Visor de moléculas,Visualizador de moléculas,عارض الجزيئات,分子查看器,Просмотр молекул,Penampil molekul,Molekülbetrachter,Kitazamaji cha molekuli
@@ -259,7 +257,7 @@ words[19]{tool,ja,en,fr,es,pt,ar,zh,ru,id,de,sw}:
   "",本文へ移動,Skip to content,Aller au contenu,Saltar al contenido,Ir para o conteúdo,انتقل إلى المحتوى,跳到主要内容,Перейти к содержимому,Langsung ke konten,Zum Inhalt springen,Nenda kwenye maudhui
   "",🎥 {0} の Pages,🎥 {0} Pages,🎥 Pages de {0},🎥 Pages de {0},🎥 Pages de {0},🎥 Pages {0},🎥 {0} 的 Pages,🎥 Pages {0},🎥 Pages {0},🎥 Pages von {0},🎥 Pages za {0}
   "",週次差分,Weekly changes,Changements hebdomadaires,Cambios semanales,Mudanças semanais,التغييرات الأسبوعية,每周变更,Еженедельные изменения,Perubahan mingguan,Wöchentliche Änderungen,Mabadiliko ya kila wiki
-pages[13]{tool,from}:
+pages[12]{tool,from}:
   better-than-word,markdown ascii_artist DRAgoWing Ironmate PySaiyanWeBoo myon-bioinformatics
   handbook,markdown ascii_artist DRAgoWing PySaiyanWeBoo
   maps,PySaiyanWeBoo
@@ -268,8 +266,7 @@ pages[13]{tool,from}:
   simplex-cells,DRAgoWing Ironmate PySaiyanWeBoo
   model-studio,MAKIMONO PySaiyanWeBoo
   chat,markdown ascii_artist cli_args xprobe TalkCompress MAKIMONO Err-o-RoadRunner PySaiyanWeBoo
-  gif,PySaiyanWeBoo
-  video,PySaiyanWeBoo
+  motion,markdown DRAgoWing MAKIMONO PySaiyanWeBoo
   simulation,FluidFullSpeedSimulation MAKIMONO PySaiyanWeBoo
   listen,SciSeqInfSuites DRAgoWing PySaiyanWeBoo
   molecule,MAKIMONO SciSeqInfSuites DRAgoWing PySaiyanWeBoo
@@ -2424,47 +2421,20 @@ hints[4]{target,title,text}:
 
 ---
 
-# 🎞 GIF工房
+# 🎬 動画・GIF工房
 
-📂 で画像を選ぶ → ▶ つくる → 💾 で保存。端末の中だけで作り、画像はどこにも送らず、残しもしません。
-
-```toon
-app: gif
-```
-
-## ❓ 使い方
-
-| 操作 | できること |
-| --- | --- |
-| 📂 | 画像を選ぶ（1枚ずつコマになる） |
-| 📐 ⏱ | 大きさと1コマの長さ |
-| 🔁 | 順再生・逆再生・往復 |
-| 🏷 💨 | ファイル名を字幕に載せる・コマの間をにじませてつなぐ |
-| 👆 | 指・矢印・吹き出し・画像を X %・Y % の位置に重ねる |
-| ▶ つくる → ⬇ 保存 | GIF を作って保存 |
-
-画像は端末の中だけで使い、どこにも送らず、残しもしません。
-
-## 💡 ヒント
+📝 原稿 → 🎨 コマ → ▶ 再生 → 🎞 GIF・💾 WebM。ファイルは端末の中だけで、どこにも送りません。
 
 ```toon
-hints[5]{target,title,text}:
-  "#gif-files",📂 画像,ここで画像を選びます。1枚が1コマになります。
-  "#gif-delay",⏱ 1コマの長さ,手順の説明なら 1000 ms 前後にすると、1コマずつ読みやすくなります。
-  "#gif-order",🔁 再生の順,往復にすると、最後のコマから最初へ戻らずに折り返します。
-  "#gif-pointer",👆 指し示し,操作の説明なら、指や矢印をコマの上に重ねられます。位置は X %・Y % で決めます。
-  "#gif-make",▶ つくる,押すと GIF ができます。できたら ⬇ で保存します。
-```
-
----
-
-# 🎬 動画工房
-
-読み上げ・効果音・GIF／画像を同じタイムラインに載せ、プレビューします。動画ファイルが要るときだけ WebM を書き出します。ファイルは端末の中だけで、どこにも送りません。
-
-```toon
-app: video
-words[59]{name,text}:
+app: motion
+words[66]{name,text}:
+  script,📝 原稿
+  script_note,Markdown＋TOON。`---` で区切った1枚が1場面、見出しが字幕、`|1500` で長さ（ms）。図（DRAgoWing の棒・折れ線・動く図など）がコマになります。
+  draw,🎨 コマにする
+  drawing_scenes,⏳ 🐍 描画中…
+  drawn,✅ 🎨 {n} 場面 → 🎬 ▶ ・ 🎞 ▶ つくる
+  undrawable,"⚠️ 描けませんでした: "
+  gif_maker,🎞 GIF
   drawing,対話図
   story,▶ Story
   back,タイムラインに戻る
@@ -2484,7 +2454,7 @@ words[59]{name,text}:
   save_plan_tip,中間の計画だけを JSON で残します
   open_plan,📂 計画・図
   open_plan_io,計画または Archify の図を JSON で読み込む
-  ready,見本は資料を PDF に保存する手順です。▶ で再生し、読み上げや画像・効果音を編集できます。
+  ready,📝 原稿 → 🎨 でコマに。▶ で再生、🎞 ▶ つくる で GIF。
   stage,プレビュー
   layers,🔍 中間データ
   layer_done,📄 仕上がり（プレビュー）
@@ -2530,6 +2500,7 @@ words[59]{name,text}:
 
 | 操作 | できること |
 | --- | --- |
+| 📝 原稿 → 🎨 | `---` ごとに1場面。見出しが字幕、図がコマになり、🗣️ 🎞 🎞 GIF にそろって入る |
 | 🗣️ 読み上げ | 1行＝1フレーズ。`\|1200` で長さ（ms）を指定 |
 | 💿 効果音 | 音声を追加し、開始秒を指定 |
 | 🎞 GIF・画像 | コマを追加し、表示時間（ms）を指定 |
@@ -2537,6 +2508,37 @@ words[59]{name,text}:
 | 🔍 | 計画 JSON など中間データを表示 |
 | 💾 WebM | 同じタイムラインを WebM に書き出し（字幕＋効果音。合成音声はプレビュー用） |
 | 🧾 / 📂 計画 | 計画 JSON の書き出し・読み込み（媒体ファイルは再選択） |
+| 🎞 GIF | コマを GIF に。📐 大きさ・⏱ 長さ・🔁 順・🏷 字幕・💨 にじみ・👆 指し示し → ▶ つくる → ⬇ 保存 |
+
+## 📝 原稿の例
+
+開いたときの 📝 原稿です。図は [書き方の手引き](#handbook) の DRAgoWing の図がそのまま使えます。DRAgoWing の動く図は、動くまま GIF のコマになります。
+
+````markdown
+# 🎬 動画・GIF工房|1500
+
+---
+
+# 📊 道具の数|2500
+
+```toon
+bar:
+  labels[3]: 🎬,🎞,📝
+  values[3]: 1,1,1
+  title: 1つの工房に
+```
+
+---
+
+# 📈 コマが増える|2500
+
+```toon
+series:
+  x[5]: 1,2,3,4,5
+  y[5]: 1,2,4,8,16
+  title: コマ
+```
+````
 
 ## 対話図と Story
 
@@ -2549,7 +2551,9 @@ Story を選ぶと、読み上げ欄の文章と指定時間を字幕にした�
 ## 💡 ヒント
 
 ```toon
-hints[3]{target,title,text}:
+hints[5]{target,title,text}:
+  "#motion-draw",🎨 コマにする,原稿の見出しと図を、読み上げ・映像・GIF に一度に入れます。
+  "#gif-make",🎞 ▶ つくる,🎨 のあと押すと、見出しを字幕にした GIF ができます。
   "#video-speech",🗣️ 読み上げ,資料の PDF 保存手順の見本のように、フレーズ単位で字幕と読み上げを進めます。
   "#video-clips",🎞 GIF・画像,音楽工房のトラックと同じく、コマをタイムラインに並べます。
   "#video-export",💾 WebM,動画ファイルが要るときだけ書き出します。普段は ▶ のプレビューで足ります。
@@ -2814,7 +2818,7 @@ hints[4]{target,title,text}:
 
 ```toon
 app: listen
-words[155]{name,text}:
+words[156]{name,text}:
   sine,〰️ 正弦波（440 Hz）
   chord,🎹 A メジャーコード
   noise,🌫️ ノイズ（シード固定）
@@ -2926,6 +2930,7 @@ words[155]{name,text}:
   song_sweep,〰️ スイープ (100–3800 Hz)
   song_mic_level,🎙 マイクレベル確認
   song_soundtest_hint,L/R・スイープ出力やマイク入力レベル（dBFS / クリップ）を確認できます。
+  song_effects,💥 効果音（▶ 試聴・🎛 編集・💾 WAV）
   song_ended,試聴が終わりました。
   song_timeline,試聴タイムライン
   song_no_timeline,"タイムラインを表示できません: "
@@ -2979,6 +2984,34 @@ abbr[8]{name,text}:
   BPM,beats per minute（1分あたりの拍数）
   ERB,Equivalent Rectangular Bandwidth（聴覚フィルタの等価矩形帯域幅）
   dBFS,decibels relative to full scale（フルスケール基準のデシベル）
+sfx[5]:
+  - id: clink
+    title: 🔔 clink
+    effect: clink
+  - id: glass
+    title: 🥂 glass
+    effect: glass
+  - id: zap
+    title: ⚡ zap
+    effect: tone
+    f: 1760
+    f2: 220
+    type: sawtooth
+    dur: 0.3
+  - id: whoosh
+    title: 🌬️ whoosh
+    effect: noise
+    f: 300
+    f2: 4000
+    q: 0.8
+    dur: 0.6
+    vol: 0.25
+    wet: 0.3
+  - id: blip
+    title: 🎯 blip
+    effect: tone
+    f: 1320
+    dur: 0.08
 ```
 
 ## ❓ 使い方
@@ -2991,6 +3024,7 @@ abbr[8]{name,text}:
 | ▶ ■ 🔁 | 再生・停止・繰り返し |
 | 💾 📂 | 曲を保存・読み込み（💾 は MusicXML） |
 | 👂 🎛 🔊 | 蝸牛モデル・サンプラーと XY パッド・サウンドとマイクのテスト |
+| 💥 | 効果音を ▶ 試聴し、🎛 値を変え、💾 WAV に書き出す（WAV は 🎬 動画工房の 💿 効果音へそのまま 📂 できる）。種類と値はこのページの `sfx` に書く |
 | 🎧 試聴する | 4 種の試験音を無加工・LPF・HPF・BPF で聴き比べる（▶ を押したときだけ鳴る） |
 
 ## 💡 ヒント

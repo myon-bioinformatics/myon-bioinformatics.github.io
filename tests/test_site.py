@@ -1102,7 +1102,7 @@ def test_a_tools_card_shows_its_moving_sample_and_the_picture_opens_the_tool(tmp
     assert not any("src" in console for console in front.tool_consoles()) and "media/pages/tools/" not in (SITE / "index.html").read_text(encoding="utf-8")
     hrefs = [console["href"] for console in front.tool_consoles()]
     assert len(hrefs) == len(set(hrefs)) and hrefs == [card["links"][0][1] for card in front.PORTAL]
-    cards = front.tool_consoles(frozenset({"tools/gif", "tools/molecule", "tools/maps", "gif", "tools/no-such-tool"}))
+    cards = front.tool_consoles(frozenset({"tools/motion", "tools/molecule", "tools/maps", "motion", "tools/no-such-tool"}))
     assert sum("src" in console for console in cards) == 3
     assert {"title": "地図URL・座標ピン留め", "href": "./tools/#maps", "emoji": "📍", "src": "./media/pages/tools/maps.gif"} in cards   # 📍 real coordinates
     consoles = front.tool_consoles(frozenset({"tools/worlds"}))                                            # 🪐 one console, including the world sample
@@ -1142,7 +1142,7 @@ def test_a_tools_card_shows_its_moving_sample_and_the_picture_opens_the_tool(tmp
         entry = [(f"{tool['title']} →", f"./tools/#{tool['id']}") for tool in held]      # a held tool, by its own title (🚪 names it so)
         assert card['links'][:len(own or entry)] == (own or entry) and (own or entry), card['id']
     tools = front.portal_tools()                                                # 🧰 every tool once, whoever shows it; no card is a tool twice
-    assert len({tool["id"] for tool in tools}) == len(tools) == 13 and len(front.PORTAL) == 12
+    assert len({tool["id"] for tool in tools}) == len(tools) == 12 and len(front.PORTAL) == 11
     assert {"simplex-cells", "model-studio"} <= {tool["id"] for tool in tools} and "heatmap" not in {tool["id"] for tool in tools}
     assert "documents" not in {tool["id"] for tool in tools} and not any("with" in tool for card in holders for tool in card["with"])
     assert set(holders[0]["words"]) >= {"文書生成工房", "Better than Word", "書き方の手引き"} and "テスト結果" in next(card for card in front.PORTAL if card["id"] == "chat")["words"]
@@ -1158,10 +1158,10 @@ def test_a_tools_card_shows_its_moving_sample_and_the_picture_opens_the_tool(tmp
     assert len(set(titles)) == len(titles) and all(re.fullmatch(r"\S+ \S.*", title) and not title[0].isalnum() for title in titles)
     everything = front.tool_consoles(frozenset(f"tools/{key}" for key in ids))
     assert sum("src" in console for console in everything) == len(ids)
-    assert {"title": "GIF工房", "href": "./tools/#gif", "emoji": "🎞", "src": "./media/pages/tools/gif.gif"} in cards
+    assert {"title": "動画・GIF工房", "href": "./tools/#motion", "emoji": "🎬", "src": "./media/pages/tools/motion.gif"} in cards
     assert {"title": "分子ビューア", "href": "./tools/#molecule", "emoji": "⚛️", "src": "./media/pages/tools/molecule.gif"} in cards
     samples = PAGES.tools_samples()                                              # what --record-samples opens: every page of the card, on the site
-    assert list(samples) == [f"tools/{key}" for key in ids] and samples["tools/gif"] == (["https://myon-bioinformatics.github.io/tools/#gif"], "🎞 GIF工房")
+    assert list(samples) == [f"tools/{key}" for key in ids] and samples["tools/motion"] == (["https://myon-bioinformatics.github.io/tools/#motion"], "🎬 動画・GIF工房")
     assert all(url.startswith("https://myon-bioinformatics.github.io/") for urls, _ in samples.values() for url in urls)
     assert [url.rpartition("#")[2] for url in samples["tools/worlds"][0]] == ["worlds", *list(places)[1:]]   # 🪐 a frame per place
     assert [len(urls) for urls, _ in samples.values()] == [len(card["links"]) + len(card.get("sample_routes", ())) for card in front.PORTAL]
@@ -1173,11 +1173,11 @@ def test_a_tools_card_shows_its_moving_sample_and_the_picture_opens_the_tool(tmp
     assert 'id="handbook" data-ui-view data-title="📗 書き方の手引き"' in shell
     assert 'data-ui-nav="handbook"' in shell
     (tmp_path / "media/pages/tools").mkdir(parents=True)
-    (tmp_path / "media/pages/tools/gif.gif").write_bytes(b"GIF89a")
+    (tmp_path / "media/pages/tools/motion.gif").write_bytes(b"GIF89a")
     (tmp_path / "media/pages/aoi.gif").write_bytes(b"GIF89a")
-    assert PAGES.recorded_samples(tmp_path) == {"tools/gif", "aoi"}
+    assert PAGES.recorded_samples(tmp_path) == {"tools/motion", "aoi"}
     page = PAGES.render_front(ROOT, PAGES.recorded_samples(tmp_path))["index.html"].decode("utf-8")
-    assert page.count('<img src="./media/pages/tools/') == 1 and '<img src="./media/pages/tools/gif.gif"' in page
+    assert page.count('<img src="./media/pages/tools/') == 1 and '<img src="./media/pages/tools/motion.gif"' in page
 
 
 def test_tool_route_emoji_are_unique_and_round_trip_without_browser():
@@ -1223,7 +1223,7 @@ def test_tool_route_emoji_are_unique_and_round_trip_without_browser():
 
 
 def test_gif_workshop_page_keeps_images_in_the_browser():
-    tool = shell_panel("gif")                                                                     # 🧰 the #gif panel of the one screen
+    tool = shell_panel("motion")                                                                     # 🧰 the #motion panel of the one screen
     assert 'id="gif-files"' in tool and 'accept="image/*"' in tool and "function bindMaker" in tool   # PySaiyanWeBoo's gif_maker_document
     import pysaiyanweboo as ui
     page = (SITE / PAGES.SHELL_PAGE).read_text(encoding="utf-8")
@@ -1530,10 +1530,10 @@ def test_door_to_door_in_chromium_with_a_gif():
                     names = page.evaluate(whole)
                     assert names['size'] and not names['cut'], names   # and every tool's and area's name is whole in the closed row
                     assert '🪐 仮想・拡張エリア' in names['rows'] and not any('パラレル東京' in row for row in names['rows'])
-                    page.goto(base + 'tools/#gif')                                # a tool shorter than the window: the foot stays at the window's foot,
-                    page.wait_for_function(shown + " === '🎞 GIF工房'")
+                    page.goto(base + 'tools/#motion')                                # a tool shorter than the window: the foot stays at the window's foot,
+                    page.wait_for_function(shown + " === '🎬 動画・GIF工房'")
                     foot = page.locator('.ui-door-foot').bounding_box()
-                    assert round(foot['y'] + foot['height']) == height and page.evaluate(rows) == [['📍🎞 GIF工房', '#gif']], foot
+                    assert round(foot['y'] + foot['height']) == height and page.evaluate(rows) == [['📍🎬 動画・GIF工房', '#motion']], foot
                     assert page.evaluate(reached, '.ui-chrome [data-menu="spots"] > summary')   # off ☰ (at a desktop's side)
                     page.goto(base + 'tools/#worlds')                             # 🪐 the world's own sheet does not hide ☰'s rows
                     page.wait_for_function(shown + " === '🪐 仮想・拡張エリア'")
@@ -1563,10 +1563,10 @@ def test_door_to_door_in_chromium_with_a_gif():
                     page.close()
                 page = browser.new_page(viewport={'width': 560, 'height': 480})
                 page.on('pageerror', lambda error: errors.append(str(error)))
-                page.goto(base + 'tools/#gif')
+                page.goto(base + 'tools/#motion')
                 page.wait_for_selector('#door[data-door_ready]')
                 cam = ui.GifCamera(page)
-                page.wait_for_function(shown + " === '🎞 GIF工房'")             # 🧰 the screen's panel: the pull-down shows where you are
+                page.wait_for_function(shown + " === '🎬 動画・GIF工房'")             # 🧰 the screen's panel: the pull-down shows where you are
                 cam.hold(900)
                 page.locator('.ui-door-foot [data-door-select]').select_option(label='💬 横断チャット')
                 page.wait_for_url(base + 'tools/#chat')
@@ -1578,8 +1578,8 @@ def test_door_to_door_in_chromium_with_a_gif():
                 assert not page.evaluate("[...document.querySelectorAll('.ui-chrome .ui-world-spots a')].some(a => a.pathname !== location.pathname)")
                 cam.hold(900)
                 page.go_back()                                                    # ← the browser's own way back: the pull-down follows
-                page.wait_for_url(base + 'tools/#gif')
-                page.wait_for_function(shown + " === '🎞 GIF工房'")
+                page.wait_for_url(base + 'tools/#motion')
+                page.wait_for_function(shown + " === '🎬 動画・GIF工房'")
                 cam.hold(700)
                 page.locator('.ui-door-foot [data-door-select]').select_option(label='💬 横断チャット')       # the same door again still opens
                 page.wait_for_url(base + 'tools/#chat')
@@ -2216,7 +2216,7 @@ def _shelf_variant(name: str) -> tuple[list, list] | None:
         return tools, words
     top = [row for row in tools if not row['in']]
     held = lambda card: [row for row in tools if row['in'] == card['id']]
-    extra = {'tool': 'gif', 'ja': '新しい語', **{code: f'word-{code}' for code in _front().LANGUAGES}}
+    extra = {'tool': 'motion', 'ja': '新しい語', **{code: f'word-{code}' for code in _front().LANGUAGES}}
     page = {'tool': 'notes', 'from': 'PySaiyanWeBoo'}
     new = {**tools[-1], 'id': 'notes'}
     return {
@@ -2231,7 +2231,7 @@ def _shelf_variant(name: str) -> tuple[list, list] | None:
         'word-for-no-tool': (tools, [*words, {**extra, 'tool': 'nowhere'}]),
         'page-added': ([*tools, new], words, [*pages, page]),
         'page-without-card': (tools, words, [*pages, page]),
-        'page-also-wired': (tools, words, [*pages, {**page, 'tool': 'gif'}]),
+        'page-also-wired': (tools, words, [*pages, {**page, 'tool': 'motion'}]),
         'page-not-markdown': ([*tools, new], words, [*pages, {**page, 'source': 'scripts/notes.py'}]),
         'page-from-nowhere': ([*tools, new], words, [*pages, {**page, 'from': ' '}]),
     }[name]
@@ -3694,10 +3694,10 @@ def test_chat_in_chromium_with_pyodide_and_a_gif():
             say('/flow 入力 > 圧縮 > 出力', 'flowchart TB')
             say('/flwo a', 'もしかして /flow')
             say('', '/mcp', tap='.ui-chat-chips [data-chat-say="/help"]')                   # ❓ a chip of the header's chat: what it answers
-            page.goto(base + 'tools/#gif')                                                  # 📍 the chat comes along to another tool: what is this one?
-            here = say('', '📍 🎞 GIF工房', tap='.ui-chat-chips [data-chat-say="/here"]')
-            card = next(card for card in PAGES._front_module().PORTAL if card.get('id') == 'gif')   # … what its card says of it
-            assert card['text'].split('。')[0] in here and page.evaluate('uiViews.current') == 'gif', here
+            page.goto(base + 'tools/#motion')                                                  # 📍 the chat comes along to another tool: what is this one?
+            here = say('', '📍 🎬 動画・GIF工房', tap='.ui-chat-chips [data-chat-say="/here"]')
+            card = next(card for card in PAGES._front_module().PORTAL if card.get('id') == 'motion')   # … what its card says of it
+            assert card['text'].split('。')[0] in here and page.evaluate('uiViews.current') == 'motion', here
             say('/mcp', 'fetch_pokemon')                                                    # 🔌 the page's MCP server
             say('/mcp fetch_pokemon {"name": "ditto"}', 'imposter')
             say('/mcp Q6607 って何', '撥弦楽器')                               # 🗣️ in words; 🕸️ two requests from the page (the item, its labels)
@@ -4248,8 +4248,8 @@ def test_a_tools_own_formats_are_rows_of_the_headers_save_and_ironmate_writes_of
     assert saves == {'simplex-cells': ('csv', 'xlsx')}   # 📝 Better than Word brings its own rows, the same formats as its 📂
     assert PAGES.SAVES == {'csv': '🧮 CSV', 'xlsx': '📊 Excel'}
     page = lambda body: f'<!doctype html><html><head><title>T</title></head><body><main>{body}</main></body></html>'
-    documents, answered = PAGES.save_rows(ui, {'simplex-cells': page('<p>a</p>'), 'gif': page('<p>c</p>')})
-    assert answered == {'simplex-cells': ['csv', 'xlsx']} and documents['gif'] == page('<p>c</p>')
+    documents, answered = PAGES.save_rows(ui, {'simplex-cells': page('<p>a</p>'), 'motion': page('<p>c</p>')})
+    assert answered == {'simplex-cells': ['csv', 'xlsx']} and documents['motion'] == page('<p>c</p>')
     assert ui.chrome_rows_of(documents['simplex-cells'])['save'] == [{'label': '🧮 CSV', 'key': 'csv'}, {'label': '📊 Excel', 'key': 'xlsx'}]
     own_rows = [{'label': '📊 Excel', 'href': '#excel'}, {'label': '行列 JSON（元の順序・数式付き）', 'href': '#matrix'}]
     own = ui.chrome_rows_script({'save': own_rows, 'settings': [{'label': '🎚 x', 'key': 'x'}]})
@@ -4263,11 +4263,11 @@ def test_a_tools_own_formats_are_rows_of_the_headers_save_and_ironmate_writes_of
     assert 'id="xlsx-save" data-chrome-io="📊 Excel"' in integrated
     assert 'data-chrome-action="xlsx"' not in integrated
     shell = PAGES.render_shell(ui, {'tools/simplex-cells/index.html': (page('<p id="downloads"></p>').encode(), 'myon-bioinformatics/DRAgoWing'),
-                                    'tools/#gif': (page('<p>🎞</p>').encode(), None)}).decode()
+                                    'tools/#motion': (page('<p>🎞</p>').encode(), None)}).decode()
     config = json.loads(re.search(r'<script type="application/json" id="save-config">(.*?)</script>', shell)[1])
     assert config == {'saves': {'simplex-cells': ['csv', 'xlsx']}, 'pyodide': CHAT.RUNTIME['pyodide'], 'sources': 'save/python.json'}
     assert shell.count('const office = async (kind, blocks, title, saved)') == 1 and [shell.count(f'data-chrome-action="{key}"') for key in PAGES.SAVES] == [1, 1]
-    plain = PAGES.render_shell(ui, {'tools/#gif': (page('<p>🎞</p>').encode(), None)}).decode()
+    plain = PAGES.render_shell(ui, {'tools/#motion': (page('<p>🎞</p>').encode(), None)}).decode()
     assert 'save-config' not in plain and 'ironlib.page_ooxml' not in plain     # a screen with no such tool carries none of it
     assert not any(mark in PAGES.SAVE_JS for mark in ('w:document', 'worksheet', '[Content_Types]')) and '"ironlib.page_ooxml", "page_file"' in PAGES.SAVE_JS
     sources = PAGES.save_sources()                                              # 🐍 the room's files are the vendored bytes

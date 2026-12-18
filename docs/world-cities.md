@@ -327,8 +327,8 @@ floor:
           kind: drop
           xp: 20
         link:
-          label: 🎞 GIF工房
-          href: "https://myon-bioinformatics.github.io/tools/#gif"
+          label: 🎬 動画・GIF工房
+          href: "https://myon-bioinformatics.github.io/tools/#motion"
       - id: nihombashi
         label: 日本橋
         lat: 35.682

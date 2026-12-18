@@ -778,6 +778,27 @@ def preview(text, languages=(), paged=False):
     )
 
 
+# 🎬 動画・GIF工房: what an owner drew as a picture (DRAgoWing's SVG, its gif-series / gif-chain GIF, a studio scene's image).
+DRAWN_IMAGE = re.compile(r'<[iI]mg\b[^>]*?\bsrc="(data:image/(?:svg\+xml|gif|png|jpeg|webp);base64,[A-Za-z0-9+/=]+)"')
+
+
+def motion(text, draw=None):
+    """🎬 A manuscript as scenes, one per ``---`` page (``markdown.split_slides``): its heading is the caption (``見出し|1500``
+    holds it 1500 ms; without it ``ms`` is None and the page estimates), every picture its figures draw a frame, in order.
+    ``draw`` renders a page's body (the build's ``render_fragment``); in the room it is ✍️ ``preview``."""
+    import markdown as md
+
+    draw = draw or preview
+    scenes = []
+    for page in md.split_slides(text):
+        caption, cut, ms = page["title"].rpartition("|")
+        if not (cut and ms.strip().isdigit()):
+            caption, ms = page["title"], ""
+        scenes.append({"caption": caption.strip(), "ms": int(ms) if ms.strip() else None,
+                       "frames": DRAWN_IMAGE.findall(draw(page["body"]) if page["body"].strip() else "")})
+    return scenes
+
+
 def opened_text(name, text):
     """Convert supported UTF-8 files with the pinned Markdown provider; source code stays source."""
     import markdown as md
