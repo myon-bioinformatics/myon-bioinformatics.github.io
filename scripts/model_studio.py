@@ -17,10 +17,16 @@ CSS = """
 # The validation is just the accepted subset of mesh3d input; geometry/rendering
 # (including orbit controls, lighting, projection, export) belongs to Plotly.
 VALIDATE = r"""
-function mesh(text) {
+async function mesh(text) {
   if (new TextEncoder().encode(text).length > limit) throw Error(words.too_large);
   let data;
-  try { data = JSON.parse(text); } catch { throw Error(words.invalid); }
+  if (format(text) === "json") {
+    try { data = JSON.parse(text); } catch { throw Error(words.invalid); }
+  } else {
+    const decoded = await decodeToon(text);
+    if (decoded === null) throw Error(words.invalid);
+    data = decoded;
+  }
   if (!data || typeof data !== "object" || Object.keys(data).length !== keys.length ||
       !keys.every(key => Object.hasOwn(data, key)) || data.type !== "mesh3d") throw Error(words.invalid);
   const axes = ["x", "y", "z"], faces = ["i", "j", "k"];
@@ -39,9 +45,25 @@ const source = $("source"), view = $("view"), status = $("status"), save = $("sa
 const words = input.words;
 const say = key => { status.textContent = words[key]; };
 const limit = 256 * 1024;
+const format = text => /^[{[]/.test(text.trimStart()) ? "json" : "toon";
+let room;
+const formatLabel = $("format");
+async function decodeToon(text) {
+  try {
+    if (!room) {
+      const {pythonRoom} = await import(input.modules + "/js/async-task.js");
+      if (disposed) return null;
+      room ??= pythonRoom({runtime: input.pyodide, sources: input.sources, module: "mesh_toon"});
+    }
+    await room.boot();
+    return JSON.parse(await room.call("decode", [text]));
+  } catch {
+    throw Error(words.toon_unavailable);
+  }
+}
 const keys = ["type", "x", "y", "z", "i", "j", "k"];
 """ + VALIDATE + r"""
-let url, plotly, disposed = false;
+let url, plotly, disposed = false, revision = 0;
 function clearSave() {
   if (url) URL.revokeObjectURL(url);
   url = undefined;
@@ -54,33 +76,42 @@ function prepareSave(data) {
   save.href = url;
   save.hidden = false;
 }
-source.addEventListener("input", () => { clearSave(); say("changed"); });
-async function render() {
+source.addEventListener("input", () => {
+  revision++; clearSave(); formatLabel.textContent = ""; say("changed");
+});
+async function render(imported) {
   if ($("apply").disabled) return;
   clearSave();
   let data;
-  const text = source.value;
-  try { data = mesh(text); }
-  catch (error) { status.textContent = error.message; return; }
-  prepareSave(data);
+  const startedAt = revision, text = imported ?? source.value;
   $("apply").disabled = $("sample").disabled = $("file").disabled = true;
+  formatLabel.textContent = "";
   say("ready");
   try {
+    try { data = await mesh(text); }
+    catch (error) {
+      if (!disposed && revision === startedAt) status.textContent = error.message;
+      return;
+    }
+    if (disposed || revision !== startedAt) return;
+    if (imported !== undefined) source.value = text;
+    formatLabel.textContent = format(text).toUpperCase();
+    prepareSave(data);
     plotly ??= await load();
-    if (disposed) return;
+    if (disposed || revision !== startedAt) return;
     await plotly.renderFigure(view, {data:[{...data, color:"#3b82a0", flatshading:true}],
       layout:{autosize:true, margin:{l:0,r:0,b:0,t:0}, scene:{aspectmode:"data"}, uirevision:"model-studio"},
       config:{responsive:true, displaylogo:false}}, {inheritTheme:true});
-    if (!disposed && source.value === text) say("rendered");
+    if (!disposed && revision === startedAt) say("rendered");
   } catch {
-    if (!disposed && source.value === text) say("unavailable");
+    if (!disposed && revision === startedAt) say("unavailable");
   } finally {
     if (!disposed) $("apply").disabled = $("sample").disabled = $("file").disabled = false;
   }
 }
-$("apply").addEventListener("click", render);
+$("apply").addEventListener("click", () => render());
 $("sample").addEventListener("click", () => {
-  source.value = JSON.stringify(input.sample, null, 2);
+  source.value = input.sampleToon;
   source.dispatchEvent(new Event("input", {bubbles:true}));
   render();
 });
@@ -88,20 +119,19 @@ $("file").addEventListener("change", async event => {
   const file = event.target.files[0];
   event.target.value = "";
   if (!file) return;
+  const startedAt = ++revision;
   try {
     if (file.size > limit) throw Error(words.too_large);
     const text = await file.text();
-    const data = mesh(text);
-    if (disposed) return;
-    source.value = JSON.stringify(data, null, 2);
-    source.dispatchEvent(new Event("input", {bubbles:true}));
-    render();
-  } catch (error) { if (!disposed) status.textContent = error.message; }
+    if (disposed || revision !== startedAt) return;
+    render(text);
+  } catch (error) { if (!disposed && revision === startedAt) status.textContent = error.message; }
 });
 function leave(event) {
   if (event.detail?.name === "model-studio" || view.isConnected) return;
   disposed = true;
   clearSave();
+  room?.close();
   plotly?.purge(view);
   document.removeEventListener("ui-chrome-view", leave);
 }
@@ -121,15 +151,29 @@ def model_panel(ui):
 <div class="ui-studio-row">
 <button type="button" class="ui-button" id="model-apply">{apply}</button>
 <button type="button" class="ui-button" id="model-sample">{sample}</button>
-<label class="ui-button">{open}<input type="file" id="model-file" accept=".json,application/json" data-chrome-io="{open}" hidden></label>
+<label class="ui-button">{open}<input type="file" id="model-file" accept=".json,.toon,application/json" data-chrome-io="{open}" hidden></label>
 <a class="ui-button" id="model-save" download="mesh3d.json" data-chrome-io="{save}" hidden>{save}</a>
 </div>
-<p id="model-status" role="status" aria-live="polite">{ready}</p>
+<p id="model-status" role="status" aria-live="polite">{ready}</p><output id="model-format"></output>
 <div class="ui-grid" data-model-workspace>
 <section aria-label="{preview}"><div id="model-view" role="img" aria-label="{preview}"></div></section>
 <label for="model-source">{source}
 <textarea class="ui-input" id="model-source" rows="15" spellcheck="false" autocomplete="off" placeholder="{source}">{specimen}</textarea></label>
 </div><noscript><p>{noscript}</p></noscript></main>""".format_map(values)
+    runtime = rich["_module"]("rich_markdown_chat", ROOT / "scripts/chat.py").RUNTIME["pyodide"]
+    sources = {f"toon_format/{path.name}": path.read_text(encoding="utf-8")
+               for path in sorted((ROOT / "vendor/toon_format").glob("*.py"))}
+    sources["mesh_toon.py"] = """import json
+from toon_format import loads
+
+def decode(text):
+    try:
+        return json.dumps(loads(text, strict=True), allow_nan=False)
+    except (ValueError, TypeError, OverflowError, RecursionError):
+        return "null"
+"""
     entry = runpy.run_path(str(ROOT / "vendor/browser_entry.py"))["entry_module"](
-        "./vendor/plotly.min.mjs", SCRIPT, data={"words": words, "sample": SAMPLE})
-    return ui.render_document(title=title, trusted_html=body + ui.module_script(entry), css=ui.bundled_css() + CSS)
+        "./vendor/plotly.min.mjs", SCRIPT, data={"words": words, "sampleToon": rich["_toon_codec"]().dumps(SAMPLE),
+              "sources": "./model/python.json", "modules": "./vendor/pswb", "pyodide": runtime})
+    page = ui.render_document(title=title, trusted_html=body + ui.module_script(entry), css=ui.bundled_css() + CSS)
+    return {"tools/#model-studio": page, "tools/model/python.json": json.dumps(sources, ensure_ascii=False)}

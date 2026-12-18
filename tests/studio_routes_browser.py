@@ -914,9 +914,10 @@ def test_model_studio_edits_and_round_trips_a_mesh(molecule_chromium, width):
     origin = os.environ["STUDIO_ORIGIN"]
     with molecule_chromium.new_context(viewport={"width": width, "height": 800}, accept_downloads=True) as context:
         page = context.new_page()
-        errors, modules = [], []
+        errors, modules, python = [], [], []
         page.on("pageerror", lambda error: errors.append(str(error)))
         page.on("request", lambda request: modules.append(request.url) if request.url.endswith("/vendor/plotly.min.mjs") else None)
+        page.on("request", lambda request: python.append(request.url) if "/pyodide" in request.url or request.url.endswith("/model/python.json") else None)
         page.goto(f"{origin}/tools/#home")
         page.wait_for_function("uiViews.current === 'home'")
         assert not modules
@@ -946,6 +947,31 @@ def test_model_studio_edits_and_round_trips_a_mesh(molecule_chromium, width):
                                                             "buffer": json.dumps(mesh).encode()}])
         expect(status).to_have_text("頂点と三角形を描画しました。")
         assert json.loads(source.input_value()) == mesh
+        assert not python
+        toon = "\n".join(f"{key}[{len(value)}]: " + ",".join(map(str, value))
+                         if isinstance(value, list) else f"{key}: {value}"
+                         for key, value in mesh.items())
+        source.fill(toon)
+        page.locator("#model-apply").click()
+        expect(status).to_have_text("頂点と三角形を描画しました。", timeout=60000)
+        expect(page.locator("#model-format")).to_have_text("TOON")
+        assert sum(url.endswith("/model/python.json") for url in python) == 1
+        assert page.locator("#model-view").evaluate(
+            "el => Object.fromEntries(['type','x','y','z','i','j','k'].map(k => [k, el.data[0][k]]))") == mesh
+        save.locator("> summary").click()
+        with page.expect_download() as download:
+            save.locator('[data-chrome-io-row]').get_by_role("button", name="💾 メッシュ JSON").click()
+        assert json.loads(Path(download.value.path()).read_bytes()) == mesh
+        for bad, message in (("type: mesh3d\nx[3]: 0,1", "有効な三角形"),
+                             ("type: mesh3d\n" + " " * (256 * 1024), "256 KiB")):
+            source.fill(bad)
+            page.locator("#model-apply").click()
+            expect(status).to_contain_text(message)
+            assert not page.locator("#model-save").get_attribute("href")
+        page.locator("#model-file").set_input_files(files=[{"name": "mesh.toon", "mimeType": "text/plain",
+                                                            "buffer": toon.encode()}])
+        expect(status).to_have_text("頂点と三角形を描画しました。")
+        assert source.input_value() == toon
         assert len(modules) == 1 and not errors
 
 
