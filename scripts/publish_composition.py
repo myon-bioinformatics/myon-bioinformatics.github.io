@@ -14,6 +14,8 @@ import re
 from html import escape
 from pathlib import Path
 
+from pysaiyanweboo import input_enterkeyhint
+
 PLAYER = "tools/listen/audition.mjs"   # 🎵 the player beside the card's folder: its ../vendor/ is the screen's tools/vendor/
 OCTAVE = "C D♭ D E♭ E F G♭ G A♭ A B♭ B".split()   # 🎹 one octave with its ♭ keys: the keypad and the song's key
 # 📝 What the composer says is the manuscript's: docs/site.md#listen, its app: listen fence (the ``song_`` words, and ``abbr``),
@@ -58,9 +60,9 @@ EDITOR_HTML = f"""<section id="composition" class="ui-panel" data-music-editor d
   <div class="ui-studio-row">
     <label>{w("song_key")} <select class="ui-input" id="song-key" data-ui-draft="portfolio-song-key">""" + "".join(   # ⭕ the circle of fifths: each key beside its neighbours, the relative minors after
         f'<optgroup label="{escape(label, quote=True)}">' + "".join(f"<option>{name}</option>" for name in names.split()) + "</optgroup>" for label, names in KEYS) + f"""</select></label>
-    <label>{_marked("song_bpm", "BPM")} <input class="ui-input" type="number" id="song-bpm" list="song-bpm-presets" inputmode="numeric" autocomplete="off" data-ui-draft="portfolio-song-bpm" value="120" placeholder="{w("song_example", text="120")}" min="30" max="300" required></label>
+    <label>{_marked("song_bpm", "BPM")} <input class="ui-input" type="number" id="song-bpm"{input_enterkeyhint("next")} list="song-bpm-presets" inputmode="numeric" autocomplete="off" data-ui-draft="portfolio-song-bpm" value="120" placeholder="{w("song_example", text="120")}" min="30" max="300" required></label>
     <datalist id="song-bpm-presets"><option value="60"><option value="80"><option value="100"><option value="120"><option value="140"><option value="160"></datalist>
-    <label>{w("song_order")} <input class="ui-input" id="song-order" list="song-order-presets" autocomplete="off" autocapitalize="off" data-ui-draft="portfolio-song-order" value="{escape(orders[0], quote=True)}" placeholder="{w("song_example", text=orders[0])}"></label>
+    <label>{w("song_order")} <input class="ui-input" id="song-order"{input_enterkeyhint("done")} list="song-order-presets" autocomplete="off" autocapitalize="off" data-ui-draft="portfolio-song-order" value="{escape(orders[0], quote=True)}" placeholder="{w("song_example", text=orders[0])}"></label>
     <datalist id="song-order-presets">""" + "".join(f'<option value="{escape(order, quote=True)}">' for order in orders) + f"""</datalist>
   </div>
   <div class="listen-grid" data-song-tracks role="group" aria-label="{w("song_tracks")}">
