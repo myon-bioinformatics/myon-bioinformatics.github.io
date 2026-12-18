@@ -51,11 +51,12 @@ def _texts(name):
     return escape(said, quote=False).replace("'", "&#x27;")
 
 
-w = _said
-orders = WORDS["song_orders"].split("、")
 def editor_html():
     """Render the composer with the pinned PSWB provider when mounting it."""
     from pysaiyanweboo import input_enterkeyhint
+
+    w = _said
+    orders = WORDS["song_orders"].split("、")
 
     return f"""<section id="composition" class="ui-panel" data-music-editor data-ui-records>
   <h2>{w("song_title")}</h2>
@@ -157,7 +158,6 @@ def editor_html():
     <p class="ui-status" id="song-soundtest-status" role="status">{_marked("song_soundtest_hint", "dBFS")}</p>
   </details>
 </section>"""
-del w, orders
 
 
 def effects_html(effects=SFX):
