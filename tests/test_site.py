@@ -4040,7 +4040,9 @@ def test_rich_markdown_terminal_draws_the_same_document_with_the_same_owners():
     rich = _front()._rich_markdown()
     source = rich.preset_documents()["docs/site.md#handbook"]                  # 📗 gathered, as the editor opens it
     notes = [(label, path, SITE_READ(path)) for path, label in rich.preset_entries()]
-    pocket = rich.gathered_markdown(SITE_READ("docs/site.md#simulation"), notes)
+    source_pocket = SITE_READ("docs/site.md#simulation")
+    (app,) = rich._app_fences(source_pocket, "simulation")                   # 🧪 the app runs in the page, not in the prose
+    pocket = rich.gathered_markdown(source_pocket[:app.start()] + source_pocket[app.end():], notes)
     extra = ('```toon\nblocks[1]:\n  - type: kv\n    rows[1]:\n      - [2]: 担当,myon\n```\n\n'
              '```toon\ncaption:\n  text: 字幕の一行\n```')
     plain = rich.render_terminal("# 端末\n\n" + source + "\n\n" + extra + "\n\n" + pocket, color=False, width=80)
@@ -4668,11 +4670,10 @@ def test_pocket_plots_actual_flow_against_remaining_stock_and_keeps_small_values
 
 
 def test_the_pocket_panel_shows_each_case_on_the_site():
-    shell = (SITE / 'tools/index.html').read_text(encoding='utf-8')
-    panel = re.search(r'<section\b[^>]*\bid="simulation".*?</section>', shell, re.S)
-    assert panel, 'the 🪄 card has its own #panel'
+    panel = shell_panel('simulation')
     for label in ('腎モデル・混合のみ', '腎モデル・すべて遅延', 'RC = 2', 'RC = 8'):
-        assert label in panel[0], label
+        assert label in panel, label
+    assert panel.count('data-sim=') == 5 and 'plotly.min.mjs' in panel and 'gifenc.mjs' in panel
 
 
 @pytest.mark.parametrize('fence', ['gather:\n  kind: nowhere\n', 'gather:\n  kind: ffss\n  more: 1\n', 'gather:\n  kind: Bad Kind\n'])
@@ -4703,21 +4704,51 @@ def test_site_pages_is_every_page_of_the_site_a_page_each():
 
 
 def test_a_manuscript_page_is_a_tool_with_no_python(tmp_path):
-    """🧰 A ``pages`` row makes its tool's #panel from its manuscript alone: the # title is the page's, the notes' figures are
-    gathered, and the card names the repositories it is from."""
+    """🧰 A ``pages`` row makes its tool's #panel from its manuscript alone (📗 the handbook); 🪄 keeps its manuscript around
+    its app: the notes' figures are gathered above and below the simulations that run in the page."""
     front, rich = _front(), _front()._rich_markdown()
-    (card,) = [tool for tool in front.portal_tools() if tool['id'] == 'simulation']
-    assert card['make'] == 'tools/rich_markdown.py:manuscript_panel' and card['source'] == 'docs/site.md#simulation'
-    assert 'simulation' not in front.WIRING and card['from'] == ('FluidFullSpeedSimulation', 'PySaiyanWeBoo')
+    cards = {tool['id']: tool for tool in front.portal_tools()}
+    assert cards['handbook']['make'] == 'tools/rich_markdown.py:manuscript_panel'
+    card = cards['simulation']
+    assert card['make'] == 'scripts/pocket_lab.py:pocket_panel' and card['source'] == 'docs/site.md#simulation'
+    assert card['from'] == ('FluidFullSpeedSimulation', 'MAKIMONO', 'PySaiyanWeBoo')
     import pysaiyanweboo as ui
-    page = rich.manuscript_panel(ui, card['source'])
-    assert '<title>🪄 4次元ポケットシミュレーション' in page and 'class="manuscript-panel"' in page
+    page = rich.around_app(ui, PAGES._named(card['make'])(ui), card['source'], card['id'])
+    assert '<title>🪄 4次元ポケットシミュレーション' in page and 'class="manuscript-panel tool-manuscript"' in page
     assert page.count('class="dragowing-figure"') >= 2 and 'gather:' not in page and 'language-toon' not in page
     assert page.count('class="ffss-experiment"') == 6
     assert page.count('<p class="ffss-view-label"><strong>状態と移送</strong></p>') == 6
     assert 'data-ui-tabs' not in page
     assert 'data-ui-coach-target="#simulation .ffss-state"' in page
 
+
+def test_the_pocket_engines_run_in_node():
+    """🪄 Each engine is pure: Node runs its frames from the manuscript's numbers, every frame finite and drawable, and its
+    physics holds (the orbit keeps its energy, the walkers spread as 4Dt, burnt trees do not regrow without growth)."""
+    import shutil
+    if not shutil.which('node'):
+        pytest.skip('node is not installed')
+    from scripts import pocket_lab as lab
+    _, words, sims = lab.lab()
+    assert set(words) >= {'run', 'running', 'done', 'unavailable', 'time', 'gif', 'play', 'noscript'}
+    defaults = {sim['id']: {row['name']: row['value'] for row in sim['params']} for sim in sims}
+    js = ('const engines = ' + lab.engines_source() + ';'
+          'const cases = JSON.parse(require("node:fs").readFileSync(0, "utf8")); const out = {};'
+          'for (const [name, p] of Object.entries(cases)) { const e = engines[name]; if (e.uses.includes("np")) continue;'
+          '  const r = e.compute(p, {}); const last = r.frames - 1;'
+          '  const drawn = e.figure ? JSON.stringify(e.figure(r, last, p)) : e.pixels(r, last, p);'
+          '  out[name] = {frames: r.frames, readout: e.readout(r, last, p), ok: e.figure ? !/NaN|Infinity/.test(drawn)'
+          '    : drawn.index.length === drawn.width * drawn.height && drawn.index.every(k => k < drawn.palette.length),'
+          '    sound: e.sound ? e.sound(r, p).notes.length : 0}; }'
+          'console.log(JSON.stringify(out));')
+    run = subprocess.run(['node', '-e', js], input=json.dumps(defaults), text=True, capture_output=True, check=True)
+    out = json.loads(run.stdout)
+    assert set(out) == {'orbit', 'brown', 'forest', 'beat'}
+    for name, got in out.items():
+        assert got['ok'] and got['readout'] and 1 <= got['frames'] <= 120, name
+    assert out['beat']['sound'] == 2 and out['orbit']['frames'] == 120
+    panel = lab.pocket_panel(__import__('pysaiyanweboo'))
+    assert panel.count('data-sim=') == len(sims) == 5 and 'data-gif' in panel and 'data-play' in panel
 
 
 def test_a_manuscript_says_its_own_help_for_the_side():
@@ -4818,7 +4849,8 @@ def test_pocket_checkpoint_tables_use_the_six_exhibits_fixed_provider_once(monke
     rich = _front()._rich_markdown()
     source = SITE_READ('docs/site.md#simulation')
     notes = [(title, path, SITE_READ(path)) for path, title in rich.preset_entries()]
-    all_exhibits = rich.gathered_markdown(source, notes)
+    (app,) = rich._app_fences(source, 'simulation')                      # 🧪 the app runs in the page, not in the prose
+    all_exhibits = rich.gathered_markdown(source[:app.start()] + source[app.end():], notes)
     blocks = rich.ffss_blocks(all_exhibits)
     assert [b['checkpoints'] for b in blocks] == [
         [2, 6, 12], [4, 12, 24], [4, 12, 24], [2, 10, 40], [1, 3, 6], [1, 2, 10],

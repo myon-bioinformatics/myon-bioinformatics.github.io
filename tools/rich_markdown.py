@@ -1424,11 +1424,14 @@ def abbr_marked(text, abbr):
 
 def app_words(text, tool):
     """🧰 What an app says, from its manuscript: the ``# `` title, and its fence's ``words[n]{name,text}`` (a name once) with, when
-    there, ``abbr[n]{name,text}`` (a term the page marks up with what it stands for). A word left out raises where it is used."""
+    there, ``abbr[n]{name,text}`` (a term the page marks up with what it stands for); its other keys are the app's (``app_data``).
+    A word left out raises where it is used."""
     title = re.match(r"# (.+)\n", text)
     said = {}
     for key, rows in app_data(text, tool).items():
-        if (key not in ("words", "abbr") or not isinstance(rows, list)
+        if key not in ("words", "abbr"):    # 🧰 the app's own data (🪄 its sims and params, 📍 tokyo): app_data reads it
+            continue
+        if (not isinstance(rows, list)
                 or not all(isinstance(row, dict) and set(row) == {"name", "text"} and isinstance(row["text"], str) and row["text"]
                            for row in rows) or len({str(row["name"]) for row in rows}) != len(rows)):
             raise ValueError(f"🧰 app: {tool} carries words[n]{{name,text}} (and abbr[n]{{name,text}}), a name once")
@@ -1532,7 +1535,7 @@ def around_app(ui, page, source, tool):
     notes = [(label, path, read(path)) for path, label in preset_entries()]
     for where, part in zip(("top", "bottom"), parts):
         if part.strip():
-            fragment = render_fragment(gathered_markdown(part, notes), build_time={}).strip()
+            fragment = render_fragment(gathered_markdown(part, notes), build_time={}, ffss_all_axes=True).strip()
             page = ui.add_part(page, {"html": f'<section class="manuscript-panel tool-manuscript" data-manuscript="{html.escape(source, quote=True)}" '
                                               f'data-at="{where}"><article>{fragment}</article></section>',
                                       "css": market.fragment_css(fragment, ascii_artist=aa) + MANUSCRIPT_CSS + studio_css(fragment)}, at=where, scope=".tool-manuscript")

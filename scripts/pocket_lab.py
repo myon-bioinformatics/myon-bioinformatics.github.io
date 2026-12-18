@@ -1,0 +1,465 @@
+"""🪄 Simulations that run in the page, made from MAKIMONO's browser modules (Plotly, numpy-ts, gifenc, Tone).
+
+The manuscript (docs/site.md#simulation, its ``app: simulation`` fence) holds what each one is called, what it shows and the
+numbers it starts from (``sims`` and ``params``); each engine below is pure (``compute`` the frames once, then ``figure`` /
+``pixels`` / ``sound`` for one frame), so Node runs it without a browser. The page loads only the modules a simulation uses.
+"""
+import html
+import json
+from pathlib import Path
+import runpy
+
+ROOT = Path(__file__).resolve().parents[1]
+SOURCE = "docs/site.md#simulation"
+TOOL = "simulation"
+MODULES = {"plotly": "./vendor/plotly.min.mjs", "np": "./vendor/numpy-ts.mjs", "gifenc": "./vendor/gifenc.mjs",
+           "tone": "./vendor/tone-studio.min.js"}
+CSS = """
+.pocket-lab{display:grid;gap:16px}
+.pocket-lab .ui-card{min-width:0;display:grid;gap:8px;align-content:start}
+.pocket-lab .ui-studio-row label{display:inline-grid;gap:0;font-size:.875em}
+.pocket-lab .ui-studio-row input[type=number]{width:8ch}
+.pocket-view{width:100%;height:clamp(240px,40vh,400px);min-width:0;overflow:hidden}
+canvas.pocket-view{height:auto;aspect-ratio:1;max-height:400px;object-fit:contain;image-rendering:pixelated}
+.pocket-lab input[type=range]{width:100%}
+"""
+# 🧩 Each engine: compute(p, lib) → {frames, ...} once; then, for frame t, figure(r, t, p) → a Plotly figure, or
+# pixels(r, t, p) → {width, height, palette, index} (gifenc's indexed frame), and readout(r, t, p) → a short line;
+# sound(r, p) → {notes:[{freq, seconds}]} for ▶. ``uses`` names the modules (MODULES) it needs.
+ENGINES = {}
+ENGINES["heat"] = {"uses": ('plotly', 'np'), "js": r'''
+({
+  compute(p, lib) {
+    const np = lib.np;
+    const n = Math.round(Math.min(64, Math.max(16, p.n)));
+    const a = Math.min(0.25, Math.max(0.01, p.alpha));
+    const hot = p.hot;
+    const frames = Math.round(Math.min(120, Math.max(10, p.frames)));
+    const sub = Math.round(Math.min(16, Math.max(1, p.substeps)));
+    const c = Math.floor(n / 2), h = Math.max(1, Math.round(n / 16));
+    const init = new Float64Array(n * n);
+    for (let i = c - h; i < c + h; i++) for (let j = c - h; j < c + h; j++) init[i * n + j] = hot;
+    const mask = np.pad(np.ones([n - 2, n - 2]), 1);
+    let u = np.reshape(np.array(Array.from(init)), [n, n]);
+    const snap = (x) => Float64Array.from(np.ravel(x).data);
+    const grids = [snap(u)], maxT = [np.max(u)], total = [np.sum(u)];
+    for (let f = 1; f < frames; f++) {
+      for (let s = 0; s < sub; s++) {
+        const nb = np.add(np.add(np.roll(u, 1, 0), np.roll(u, -1, 0)), np.add(np.roll(u, 1, 1), np.roll(u, -1, 1)));
+        const lap = np.subtract(nb, np.multiply(u, 4));
+        u = np.multiply(np.add(u, np.multiply(lap, a)), mask);
+      }
+      grids.push(snap(u)); maxT.push(np.max(u)); total.push(np.sum(u));
+    }
+    return { frames, n, alpha: a, grids, maxT, total };
+  },
+  figure(r, t, p) {
+    const n = r.n, g = r.grids[t], z = [];
+    for (let i = 0; i < n; i++) z.push(Array.from(g.subarray(i * n, (i + 1) * n)));
+    const ax = { range: [-0.5, n - 0.5], showticklabels: false, ticks: "", showgrid: false, zeroline: false };
+    return {
+      data: [{ type: "heatmap", z, zmin: 0, zmax: p.hot, colorscale: "Hot", colorbar: { title: { text: "℃" } } }],
+      layout: {
+        uirevision: "heat",
+        margin: { l: 48, r: 16, t: 16, b: 40 },
+        xaxis: { ...ax, title: { text: "🧱 金属板" }, constrain: "domain" },
+        yaxis: { ...ax, scaleanchor: "x", scaleratio: 1, constrain: "domain" },
+      },
+    };
+  },
+  readout(r, t, p) {
+    return `⏱️ ${t + 1} / ${r.frames}　🔥 最高 ${r.maxT[t].toFixed(1)} ℃　♨️ 熱の合計 ${Math.round(r.total[t])}`;
+  },
+})
+'''}
+ENGINES["orbit"] = {"uses": ('plotly',), "js": r'''
+({
+  compute(p) {
+    const m = [1, 1, p.mass3], G = 1, eps = 0.05, eps2 = eps * eps, dt = 0.002, K = 4, h = dt / K;
+    const F = Math.max(1, Math.min(120, Math.round(p.frames))), S = Math.max(1, Math.round(p.substeps));
+    const M = m[0] + m[1] + m[2], tilt = p.tilt * Math.PI / 180;
+    // 🔺 Lagrange triangle (side 1) in the xy plane, centred on the centre of mass
+    const x = new Float64Array(9), v = new Float64Array(9), a = new Float64Array(9);
+    for (let i = 0; i < 3; i++) {
+      const th = Math.PI / 2 + 2 * Math.PI * i / 3, R = 1 / Math.sqrt(3);
+      x[3 * i] = R * Math.cos(th); x[3 * i + 1] = R * Math.sin(th);
+    }
+    let c = [0, 0, 0];
+    for (let i = 0; i < 3; i++) for (let k = 0; k < 3; k++) c[k] += m[i] * x[3 * i + k] / M;
+    for (let i = 0; i < 3; i++) for (let k = 0; k < 3; k++) x[3 * i + k] -= c[k];
+    // 🌀 rigid rotation ω (circular for speed=1), each velocity tipped about its radius by `tilt`
+    const w = Math.sqrt(G * M) * p.speed;
+    for (let i = 0; i < 3; i++) {
+      const rx = x[3 * i], ry = x[3 * i + 1], r = Math.hypot(rx, ry);
+      v[3 * i] = Math.cos(tilt) * -w * ry; v[3 * i + 1] = Math.cos(tilt) * w * rx;
+      v[3 * i + 2] = Math.sin(tilt) * w * r * (i === 1 ? -1 : 1);
+    }
+    c = [0, 0, 0];
+    for (let i = 0; i < 3; i++) for (let k = 0; k < 3; k++) c[k] += m[i] * v[3 * i + k] / M;
+    for (let i = 0; i < 3; i++) for (let k = 0; k < 3; k++) v[3 * i + k] -= c[k];
+    const accel = () => {
+      a.fill(0);
+      for (let i = 0; i < 3; i++) for (let j = i + 1; j < 3; j++) {
+        const dx = x[3 * j] - x[3 * i], dy = x[3 * j + 1] - x[3 * i + 1], dz = x[3 * j + 2] - x[3 * i + 2];
+        const r2 = dx * dx + dy * dy + dz * dz + eps2, f = G / (r2 * Math.sqrt(r2));
+        a[3 * i] += f * m[j] * dx; a[3 * i + 1] += f * m[j] * dy; a[3 * i + 2] += f * m[j] * dz;
+        a[3 * j] -= f * m[i] * dx; a[3 * j + 1] -= f * m[i] * dy; a[3 * j + 2] -= f * m[i] * dz;
+      }
+    };
+    const energy = () => {
+      let e = 0;
+      for (let i = 0; i < 3; i++) e += 0.5 * m[i] * (v[3 * i] ** 2 + v[3 * i + 1] ** 2 + v[3 * i + 2] ** 2);
+      for (let i = 0; i < 3; i++) for (let j = i + 1; j < 3; j++) {
+        const dx = x[3 * j] - x[3 * i], dy = x[3 * j + 1] - x[3 * i + 1], dz = x[3 * j + 2] - x[3 * i + 2];
+        e -= G * m[i] * m[j] / Math.sqrt(dx * dx + dy * dy + dz * dz + eps2);
+      }
+      return e;
+    };
+    const mom = () => [0, 1, 2].map(k => m[0] * v[k] + m[1] * v[3 + k] + m[2] * v[6 + k]);
+    const pos = new Float64Array(F * 9), E = new Float64Array(F), P = new Float64Array(F * 3);
+    let pScale = 0;
+    for (let i = 0; i < 3; i++) pScale += m[i] * Math.hypot(v[3 * i], v[3 * i + 1], v[3 * i + 2]);
+    const store = f => { pos.set(x, f * 9); E[f] = energy(); P.set(mom(), f * 3); };
+    accel(); store(0);
+    for (let f = 1; f < F; f++) {
+      for (let s = 0; s < S * K; s++) { // 🐸 leapfrog: kick-drift-kick, K micro-steps per step
+        for (let q = 0; q < 9; q++) v[q] += 0.5 * h * a[q];
+        for (let q = 0; q < 9; q++) x[q] += h * v[q];
+        accel();
+        for (let q = 0; q < 9; q++) v[q] += 0.5 * h * a[q];
+      }
+      store(f);
+    }
+    let lo = Infinity, hi = -Infinity;
+    for (let q = 0; q < pos.length; q++) { lo = Math.min(lo, pos[q]); hi = Math.max(hi, pos[q]); }
+    const mid = (lo + hi) / 2, half = (hi - lo) / 2 * 1.08 + 0.08;
+    return { frames: F, pos, E, P, pScale, range: [mid - half, mid + half], dt: dt * S };
+  },
+  figure(r, t) {
+    const col = ['#e4572e', '#2e86de', '#f2c14e'], data = [];
+    for (let i = 0; i < 3; i++) {
+      const X = [], Y = [], Z = [];
+      for (let f = 0; f <= t; f++) { X.push(r.pos[f * 9 + 3 * i]); Y.push(r.pos[f * 9 + 3 * i + 1]); Z.push(r.pos[f * 9 + 3 * i + 2]); }
+      data.push({ type: 'scatter3d', mode: 'lines', x: X, y: Y, z: Z, name: '⭐ 星' + (i + 1), line: { color: col[i], width: 4 }, hoverinfo: 'skip' });
+    }
+    for (let i = 0; i < 3; i++) {
+      const o = t * 9 + 3 * i;
+      data.push({ type: 'scatter3d', mode: 'markers', x: [r.pos[o]], y: [r.pos[o + 1]], z: [r.pos[o + 2]], showlegend: false, marker: { color: col[i], size: 8 } });
+    }
+    const ax = s => ({ range: r.range.slice(), title: { text: s }, autorange: false });
+    return {
+      data,
+      layout: {
+        uirevision: 'orbit', margin: { l: 0, r: 0, t: 32, b: 0 }, font: { family: 'Meiryo, sans-serif' },
+        title: { text: '🪐 三体の軌道' }, legend: { x: 0, y: 1 },
+        scene: { aspectmode: 'cube', xaxis: ax('x'), yaxis: ax('y'), zaxis: ax('z') },
+      },
+    };
+  },
+  readout(r, t) {
+    const d = Math.abs(r.E[t] - r.E[0]) / Math.abs(r.E[0]) * 100;
+    return `⏱️ ${t + 1} / ${r.frames}　⚖️ ΔE ${d < 0.001 ? d.toExponential(1) : d.toFixed(3)} %`;
+  },
+})
+'''}
+ENGINES["brown"] = {"uses": ('plotly',), "js": r'''
+({
+  compute(p) {
+    const cl = (v, a, b, d) => (Number.isFinite(+v) ? Math.min(b, Math.max(a, +v)) : d);
+    const N = Math.round(cl(p.particles, 10, 2000, 300));
+    const D = cl(p.D, 0.01, 10, 1);
+    const dt = cl(p.dt, 0.001, 1, 0.05);
+    const F = Math.round(cl(p.frames, 10, 120, 60));
+    let s = Math.round(cl(p.seed, 1, 9999, 11)) >>> 0;
+    const rnd = () => {
+      s = (s + 0x6d2b79f5) >>> 0;
+      let z = s;
+      z = Math.imul(z ^ (z >>> 15), z | 1);
+      z ^= z + Math.imul(z ^ (z >>> 7), z | 61);
+      return ((z ^ (z >>> 14)) >>> 0) / 4294967296;
+    };
+    let spare = null;
+    const gauss = () => {
+      if (spare !== null) { const g = spare; spare = null; return g; }
+      const u = 1 - rnd(), v = rnd();
+      const m = Math.sqrt(-2 * Math.log(u)), a = 2 * Math.PI * v;
+      spare = m * Math.sin(a);
+      return m * Math.cos(a);
+    };
+    const step = Math.sqrt(2 * D * dt);
+    const x = new Float64Array(N), y = new Float64Array(N);
+    const px = [], py = [], time = [], msd = [];
+    let lim = 0;
+    for (let f = 0; f < F; f++) {
+      if (f > 0) for (let i = 0; i < N; i++) { x[i] += step * gauss(); y[i] += step * gauss(); }
+      let sq = 0;
+      for (let i = 0; i < N; i++) {
+        sq += x[i] * x[i] + y[i] * y[i];
+        lim = Math.max(lim, Math.abs(x[i]), Math.abs(y[i]));
+      }
+      px.push(Float32Array.from(x)); py.push(Float32Array.from(y));
+      time.push(f * dt); msd.push(sq / N);
+    }
+    const T = (F - 1) * dt;
+    const range = Math.max(4 * Math.sqrt(2 * D * T), lim) * 1.05;
+    const msdMax = Math.max(4 * D * T, ...msd) * 1.1;
+    return { frames: F, N, D, dt, T, px, py, time, msd, range, msdMax };
+  },
+  figure(r, t) {
+    const f = Math.max(0, Math.min(r.frames - 1, t | 0));
+    const R = r.range;
+    const ax = (title, range, domain, extra) => Object.assign({ title: { text: title }, range: [range[0], range[1]], domain, zeroline: false }, extra || {});
+    return {
+      data: [
+        { type: "scatter", mode: "markers", x: Array.from(r.px[f]), y: Array.from(r.py[f]),
+          marker: { size: 4, opacity: 0.6 }, name: "🎲 粒", xaxis: "x", yaxis: "y", showlegend: false },
+        { type: "scatter", mode: "lines", x: r.time.slice(0, f + 1), y: r.msd.slice(0, f + 1),
+          name: "📏 実測", xaxis: "x2", yaxis: "y2" },
+        { type: "scatter", mode: "lines", x: [0, r.T], y: [0, 4 * r.D * r.T],
+          line: { dash: "dash" }, name: "📐 4Dt", xaxis: "x2", yaxis: "y2" },
+      ],
+      layout: {
+        uirevision: "brown",
+        font: { family: "Meiryo, メイリオ, sans-serif" },
+        margin: { l: 48, r: 16, t: 16, b: 40 },
+        legend: { x: 0.56, y: 1, bgcolor: "rgba(0,0,0,0)" },
+        xaxis: ax("🎲 x", [-R, R], [0, 0.44]),
+        yaxis: ax("🎲 y", [-R, R], [0, 1], { anchor: "x", scaleanchor: "x", scaleratio: 1 }),
+        xaxis2: ax("⏱️ 時間 t", [0, r.T], [0.56, 1], { anchor: "y2" }),
+        yaxis2: ax("📏 MSD", [0, r.msdMax], [0, 1], { anchor: "x2" }),
+      },
+    };
+  },
+  readout(r, t) {
+    const f = Math.max(0, Math.min(r.frames - 1, t | 0));
+    const tt = r.time[f], g = (v) => (Math.abs(v) >= 100 ? v.toFixed(1) : v.toPrecision(3));
+    return `🎞️ ${f + 1} / ${r.frames}　⏱️ t ${g(tt)}　📏 MSD ${g(r.msd[f])}　📐 4Dt ${g(4 * r.D * tt)}`;
+  },
+})
+'''}
+ENGINES["forest"] = {"uses": ('canvas', 'gifenc'), "js": r'''
+({
+  compute(p) {
+    const n = Math.round(p.size), N = n * n, F = Math.max(1, Math.min(120, Math.round(p.frames)));
+    let s = Math.round(p.seed) >>> 0;
+    const rnd = () => { s = (s + 0x6D2B79F5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+    let cur = new Uint8Array(N);
+    for (let i = 0; i < N; i++) cur[i] = rnd() < p.density ? 1 : 0;
+    cur[(n >> 1) * n + (n >> 1)] = 2;
+    const grids = [], trees = [], fires = [];
+    const count = (g) => { let a = 0, b = 0; for (let i = 0; i < N; i++) { if (g[i] === 1) a++; else if (g[i] === 2) b++; } trees.push(a); fires.push(b); };
+    grids.push(cur); count(cur);
+    for (let f = 1; f < F; f++) {
+      const nx = new Uint8Array(N);
+      for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+        const i = y * n + x, c = cur[i], r = rnd();
+        if (c === 2) nx[i] = 0;
+        else if (c === 1) {
+          const lit = (x > 0 && cur[i - 1] === 2) || (x < n - 1 && cur[i + 1] === 2) ||
+                      (y > 0 && cur[i - n] === 2) || (y < n - 1 && cur[i + n] === 2);
+          nx[i] = lit || r < p.lightning ? 2 : 1;
+        } else nx[i] = r < p.grow ? 1 : 0;
+      }
+      cur = nx; grids.push(cur); count(cur);
+    }
+    return { frames: F, n, grids, trees, fires };
+  },
+  pixels(r, t) {
+    return { width: r.n, height: r.n, palette: [[48, 36, 24], [40, 152, 64], [248, 136, 24]], index: r.grids[t] };
+  },
+  readout(r, t) {
+    return `🎞️ ${t + 1} / ${r.frames}　🌲 ${r.trees[t]}　🔥 ${r.fires[t]}`;
+  }
+})
+'''}
+ENGINES["beat"] = {"uses": ('plotly', 'tone'), "js": r'''
+({
+  compute(p) {
+    const f1 = +p.f1, f2 = +p.f2;
+    const seconds = Math.max(0.05, +p.seconds);
+    const win = Math.min(Math.max(0.01, +p.window), seconds);
+    const frames = Math.min(120, Math.max(1, Math.round(+p.frames)));
+    const sr = Math.min(40000, Math.floor(19999 / seconds));
+    const n = Math.floor(seconds * sr) + 1;
+    const t = new Float64Array(n), s = new Float64Array(n), env = new Float64Array(n);
+    const w1 = 2 * Math.PI * f1, w2 = 2 * Math.PI * f2, wd = Math.PI * (f1 - f2);
+    for (let i = 0; i < n; i++) {
+      const x = i / sr;
+      t[i] = x;
+      s[i] = Math.cos(w1 * x) + Math.cos(w2 * x);
+      env[i] = 2 * Math.abs(Math.cos(wd * x));
+    }
+    const starts = Array.from({ length: frames }, (_, k) => (frames > 1 ? k * (seconds - win) / (frames - 1) : 0));
+    return { f1, f2, seconds, win, frames, sr, t, s, env, starts, df: Math.abs(f1 - f2) };
+  },
+  figure(r, k, p) {
+    const a = r.starts[k], b = a + r.win;
+    const i0 = Math.max(0, Math.floor(a * r.sr)), i1 = Math.min(r.t.length - 1, Math.ceil(b * r.sr));
+    const buckets = 800, step = Math.max(1, Math.ceil((i1 - i0 + 1) / buckets));
+    const x = [], y = [], ex = [], eu = [], ed = [];
+    for (let i = i0; i <= i1; i += step) {
+      const j1 = Math.min(i1, i + step - 1);
+      let lo = i, hi = i;
+      for (let j = i; j <= j1; j++) {
+        if (r.s[j] < r.s[lo]) lo = j;
+        if (r.s[j] > r.s[hi]) hi = j;
+      }
+      for (const j of lo < hi ? [lo, hi] : lo > hi ? [hi, lo] : [lo]) { x.push(r.t[j]); y.push(r.s[j]); }
+      ex.push(r.t[i]); eu.push(r.env[i]); ed.push(-r.env[i]);
+    }
+    ex.push(r.t[i1]); eu.push(r.env[i1]); ed.push(-r.env[i1]);
+    const dash = { width: 1.5, dash: "dash", color: "#d62728" };
+    return {
+      data: [
+        { x, y, type: "scatter", mode: "lines", name: "🔊 合成音", line: { width: 1, color: "#1f77b4" } },
+        { x: ex, y: eu, type: "scatter", mode: "lines", name: "〰️ 包絡線", line: dash },
+        { x: ex, y: ed, type: "scatter", mode: "lines", name: "〰️ 包絡線", line: dash, showlegend: false },
+      ],
+      layout: {
+        uirevision: "beat",
+        font: { family: "Meiryo, sans-serif" },
+        margin: { l: 48, r: 16, t: 16, b: 40 },
+        xaxis: { range: [a, b], title: { text: "⏱️ 時間 (秒)" } },
+        yaxis: { range: [-2.2, 2.2], title: { text: "🔊 振幅" } },
+        legend: { orientation: "h", x: 0, y: 1 },
+      },
+    };
+  },
+  readout(r, k) {
+    const a = r.starts[k].toFixed(2);
+    if (r.df === 0) return `⏱️ ${a} 秒〜　🔊 うなりなし（同じ音）`;
+    return `⏱️ ${a} 秒〜　🔊 うなり ${+r.df.toFixed(2)} 回/秒（周期 ${(1 / r.df).toFixed(3)} 秒）`;
+  },
+  sound(r) {
+    return { notes: [{ freq: r.f1, seconds: r.seconds }, { freq: r.f2, seconds: r.seconds }] };
+  },
+})
+'''}
+SCRIPT = r"""
+const words = input.words, root = document.querySelector("[data-pocket]");
+let disposed = false;
+const loaded = {};
+const lib = name => loaded[name] ??= load(name);
+const cards = [...root.querySelectorAll("[data-sim]")];
+const urls = new Set();
+function params(card) {
+  return Object.fromEntries([...card.querySelectorAll("[data-param]")].map(el => [el.dataset.param, Number(el.value)]));
+}
+async function show(card, state) {
+  const {engine, result, p} = state, t = Number(card.querySelector("[data-t]").value);
+  const view = card.querySelector(".pocket-view");
+  if (engine.figure) {
+    const plotly = await lib("plotly");
+    if (disposed) return;
+    await plotly.renderFigure(view, engine.figure(result, t, p),
+      {inheritTheme:true, config:{responsive:true, displaylogo:false}});
+  } else {
+    const frame = engine.pixels(result, t, p), context = view.getContext("2d");
+    view.width = frame.width; view.height = frame.height;
+    const image = context.createImageData(frame.width, frame.height);
+    frame.index.forEach((k, i) => { const [r, g, b] = frame.palette[k]; image.data.set([r, g, b, 255], i * 4); });
+    context.putImageData(image, 0, 0);
+  }
+  card.querySelector("[data-readout]").textContent = engine.readout(result, t, p);
+}
+async function gif(card, state, link) {
+  const {GIFEncoder} = await lib("gifenc");
+  const {engine, result, p} = state, encoder = GIFEncoder();
+  for (let t = 0; t < result.frames; t++) {
+    const frame = engine.pixels(result, t, p);
+    encoder.writeFrame(frame.index, frame.width, frame.height, {palette: frame.palette, delay: 100});
+  }
+  encoder.finish();
+  if (link.href) { URL.revokeObjectURL(link.href); urls.delete(link.href); }
+  link.href = URL.createObjectURL(new Blob([encoder.bytes()], {type: "image/gif"}));
+  urls.add(link.href);
+  link.hidden = false;
+}
+async function run(card) {
+  const engine = engines[card.dataset.engine], status = card.querySelector("[role=status]");
+  const range = card.querySelector("[data-t]"), save = card.querySelector("[data-gif]");
+  status.textContent = words.running;
+  try {
+    const p = params(card), result = engine.compute(p, {np: engine.uses.includes("np") ? await lib("np") : undefined});
+    if (disposed) return;
+    const state = card.pocket = {engine, result, p};
+    range.max = result.frames - 1;
+    range.value = result.frames - 1;
+    await show(card, state);
+    if (save) await gif(card, state, save);
+    if (!disposed) status.textContent = words.done;
+  } catch (error) {
+    if (!disposed) status.textContent = words.unavailable;
+  }
+}
+for (const card of cards) {
+  card.querySelector("[data-run]").addEventListener("click", () => run(card));
+  card.querySelector("[data-t]").addEventListener("input", () => card.pocket && show(card, card.pocket));
+  card.querySelector("[data-play]")?.addEventListener("click", async () => {
+    if (!card.pocket) return;
+    const Tone = await lib("tone");
+    await Tone.start();
+    const {notes} = card.pocket.engine.sound(card.pocket.result, card.pocket.p);
+    for (const note of notes) new Tone.Synth({volume: -12}).toDestination().triggerAttackRelease(note.freq, note.seconds);
+  });
+}
+function leave(event) {
+  if (event.detail?.name === "simulation" || root.isConnected) return;
+  disposed = true;
+  urls.forEach(url => URL.revokeObjectURL(url));
+  if (loaded.plotly) loaded.plotly.then(plotly => cards.forEach(card => plotly.purge(card.querySelector(".pocket-view"))));
+  document.removeEventListener("ui-chrome-view", leave);
+}
+document.addEventListener("ui-chrome-view", leave);
+cards.forEach(run);
+"""
+
+
+def lab(text=None):
+    """🪄 The manuscript's simulations: its ``sims`` rows, each with its ``params`` rows, and the app's words."""
+    rich = runpy.run_path(str(ROOT / "tools/rich_markdown.py"))
+    text = rich["read"](SOURCE) if text is None else text
+    title, words, _ = rich["app_words"](text, TOOL)
+    data = rich["app_data"](text, TOOL)
+    sims = [{**sim, "params": [row for row in data.get("params", []) if row["sim"] == sim["id"]]}
+            for sim in data.get("sims", [])]
+    unknown = [sim["engine"] for sim in sims if sim["engine"] not in ENGINES]
+    if unknown or len({sim["id"] for sim in sims}) != len(sims):
+        raise ValueError(f"🪄 app: {TOOL} names known engines, each sim once: {unknown}")
+    return title, words, sims
+
+
+def _card(sim, words):
+    esc = lambda value: html.escape(str(value), quote=True)
+    uses = ENGINES[sim["engine"]]["uses"]
+    inputs = "".join(f'<label>{esc(row["label"])}<input class="ui-input" type="number" data-param="{esc(row["name"])}" '
+                     f'value="{esc(row["value"])}" min="{esc(row["min"])}" max="{esc(row["max"])}" step="{esc(row["step"])}"></label>'
+                     for row in sim["params"])
+    canvas = "canvas" in uses
+    view = (f'<canvas class="pocket-view" role="img" aria-label="{esc(sim["title"])}"></canvas>' if canvas else
+            f'<div class="pocket-view" role="img" aria-label="{esc(sim["title"])}"></div>')
+    extra = (f'<a class="ui-button" data-gif download="{esc(sim["id"])}.gif" data-chrome-io="{esc(words["gif"])}" hidden>{esc(words["gif"])}</a>'
+             if canvas else "") + (f'<button type="button" class="ui-button" data-play>{esc(words["play"])}</button>' if "tone" in uses else "")
+    return (f'<section class="ui-card" data-sim="{esc(sim["id"])}" data-engine="{esc(sim["engine"])}">'
+            f'<h3>{esc(sim["title"])}</h3><p>{esc(sim["text"])}</p>'
+            f'<div class="ui-studio-row">{inputs}<button type="button" class="ui-button" data-run>{esc(words["run"])}</button>{extra}</div>'
+            f'<p role="status" aria-live="polite">{esc(words["running"])}</p>{view}'
+            f'<input type="range" data-t min="0" max="0" value="0" aria-label="{esc(words["time"])}"><output data-readout></output>'
+            f'</section>')
+
+
+def engines_source():
+    """The engines the page uses, as one JS object (Node's tests evaluate the same text)."""
+    return "{" + ",".join(f"{name}:Object.assign({engine['js']},{{uses:{json.dumps(list(engine['uses']))}}})"
+                          for name, engine in ENGINES.items()) + "}"
+
+
+def pocket_panel(ui):
+    """🪄 One panel: a card per simulation (PySaiyanWeBoo's ui-grid and ui-card), its numbers, ▶ and a time slider."""
+    entry = runpy.run_path(str(ROOT / "vendor/browser_entry.py"))
+    title, words, sims = lab()
+    body = ('<main class="ui-page"><div class="ui-grid pocket-lab" data-pocket>'
+            + "".join(_card(sim, words) for sim in sims) + f'</div><noscript><p>{html.escape(words["noscript"])}</p></noscript></main>')
+    script = entry["entry_module"](MODULES, SCRIPT, data={"words": words},
+                                   consts={"engines": entry["JSExpr"](engines_source())})
+    return ui.render_document(title=title, trusted_html=body + ui.module_script(script), css=ui.bundled_css() + CSS)
