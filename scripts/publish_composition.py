@@ -5,7 +5,8 @@ order, SciSeqInfSuites' note_plan gives the tokens their pitch and time, Ironmat
 Playback and timeline are PySaiyanWeBoo's; 🎛 the voices (〰️ … 🎸 🥁 💿) are the ones MAKIMONO's Tone build registers (its
 receipt's ``voices``); the recorded ones are OSS recordings MAKIMONO adopts (the © beside the keypad credits their
 sources; each licence ships beside its folder). ⌨️ The PC keyboard plays the song key's scale on the number row
-(``number_row``, from SSIS's note_plan), as YouTube's 0–9 jump along a video."""
+(``number_row``, from SSIS's note_plan), as YouTube's 0–9 jump along a video. 💥 The sound effects are PySaiyanWeBoo's sfx.js
+cards (``effects_html``), declared in the manuscript's ``sfx``: ▶ heard, 🎛 edited, 💾 written as WAV."""
 import argparse
 import importlib.util
 import json
@@ -21,6 +22,8 @@ _SPEC = importlib.util.spec_from_file_location("portfolio_song_rich_markdown", P
 _rm = importlib.util.module_from_spec(_SPEC)
 _SPEC.loader.exec_module(_rm)
 _, WORDS, ABBR = _rm.app_words(_rm.read("docs/site.md#listen"), "listen")
+# 💥 The sound effects the studio offers: the same fence's ``sfx`` (an id, a title, a PySaiyanWeBoo sfx.js effect and its values).
+SFX = _rm.app_data(_rm.read("docs/site.md#listen"), "listen").get("sfx", [])
 KEYS = ((WORDS["song_major"], "C G D A E B G♭ D♭ A♭ E♭ B♭ F"), (WORDS["song_minor"], "Am Em Bm F♯m C♯m G♯m E♭m B♭m Fm Cm Gm Dm"))   # ⭕ the song's keys
 # ⌨️ The PC keyboard (⌨️ on from the start): the number row is the song key's scale, 1 its own note. Only ⇧ Shift is added,
 # because Ctrl / ⌘ / Alt with a digit switch the browser's tabs (Alt on Linux) and Alt with an arrow goes back or forward.
@@ -151,6 +154,20 @@ EDITOR_HTML = f"""<section id="composition" class="ui-panel" data-music-editor d
   </details>
 </section>"""
 del w, orders
+
+
+def effects_html(effects=SFX):
+    """💥 Each declared effect as PySaiyanWeBoo's card (``pswlib.sfx.effect_html``): ▶ plays it from the press, 🎛 its values are
+    fields, 💾 renders it offline to ``<id>.wav`` (for 🎬 the video studio's 💿 track too). Its sfx.js is the screen's
+    tools/vendor/pswb/js/sfx.js."""
+    from pswlib.sfx import effect_html
+    cards = []
+    for row in effects:
+        values = {name: value for name, value in row.items() if name not in ("id", "title", "effect")}
+        cards.append(effect_html(row["effect"], id="song-sfx-" + row["id"], module_base="./vendor/pswb", title=row["title"],
+                                 params=values, edit=True, wav=row["id"] + ".wav"))
+    return (f'<details class="ui-panel listen-sfx-panel" name="listen-tools" data-sfx-panel>\n    <summary>{_said("song_effects")}</summary>\n'
+            f'    <div class="listen-grid">{"".join(cards)}</div>\n  </details>') if cards else ""
 
 
 def python_sources(root: Path) -> dict[str, str]:
@@ -938,7 +955,8 @@ def attach_music_view(panels):
     if panel not in lab or b"</body>" not in lab:
         raise ValueError("The staged music view needs the listening disclosure and closing body")
     player = f'<script type="module" src="/{PLAYER}"></script>'.encode()
-    panels[music] = (lab.replace(panel, EDITOR_HTML.encode() + panel, 1).replace(b"</body>", player + b"</body>", 1), owner)
+    editor = EDITOR_HTML.replace("\n</section>", "\n  " + effects_html() + "\n</section>") if SFX else EDITOR_HTML
+    panels[music] = (lab.replace(panel, editor.encode() + panel, 1).replace(b"</body>", player + b"</body>", 1), owner)
     return True
 
 
@@ -948,7 +966,7 @@ def publish(site):
     if 'data-music-editor data-ui-records>' not in (shell.read_text(encoding="utf-8") if shell.is_file() else ""):
         print("⏸ 🎵 the composer is not staged (no listen panel in this build)")
         return False
-    required = (PLAYER, "tools/vendor/pswb/js/studio-audio.js", "tools/vendor/pswb/js/media-timeline.js",
+    required = (PLAYER, "tools/vendor/pswb/js/studio-audio.js", "tools/vendor/pswb/js/media-timeline.js", "tools/vendor/pswb/js/sfx.js",
                 "tools/listen/python.json",
                 # 🎸 🥁 🐕 the recordings' licences (CC BY 3.0, CC0) travel with them
                 *(f"tools/vendor/{folder}.LICENSE.txt" for folder in ("guitar-acoustic", "sonic-pi", "esc-10")))

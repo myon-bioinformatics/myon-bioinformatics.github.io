@@ -2096,7 +2096,7 @@ hints[4]{target,title,text}:
 
 ```toon
 app: listen
-words[155]{name,text}:
+words[156]{name,text}:
   sine,〰️ 正弦波（440 Hz）
   chord,🎹 A メジャーコード
   noise,🌫️ ノイズ（シード固定）
@@ -2208,6 +2208,7 @@ words[155]{name,text}:
   song_sweep,〰️ スイープ (100–3800 Hz)
   song_mic_level,🎙 マイクレベル確認
   song_soundtest_hint,L/R・スイープ出力やマイク入力レベル（dBFS / クリップ）を確認できます。
+  song_effects,💥 効果音（▶ 試聴・🎛 編集・💾 WAV）
   song_ended,試聴が終わりました。
   song_timeline,試聴タイムライン
   song_no_timeline,"タイムラインを表示できません: "
@@ -2261,6 +2262,34 @@ abbr[8]{name,text}:
   BPM,beats per minute（1分あたりの拍数）
   ERB,Equivalent Rectangular Bandwidth（聴覚フィルタの等価矩形帯域幅）
   dBFS,decibels relative to full scale（フルスケール基準のデシベル）
+sfx[5]:
+  - id: clink
+    title: 🔔 clink
+    effect: clink
+  - id: glass
+    title: 🥂 glass
+    effect: glass
+  - id: zap
+    title: ⚡ zap
+    effect: tone
+    f: 1760
+    f2: 220
+    type: sawtooth
+    dur: 0.3
+  - id: whoosh
+    title: 🌬️ whoosh
+    effect: noise
+    f: 300
+    f2: 4000
+    q: 0.8
+    dur: 0.6
+    vol: 0.25
+    wet: 0.3
+  - id: blip
+    title: 🎯 blip
+    effect: tone
+    f: 1320
+    dur: 0.08
 ```
 
 ## ❓ 使い方
@@ -2273,6 +2302,7 @@ abbr[8]{name,text}:
 | ▶ ■ 🔁 | 再生・停止・繰り返し |
 | 💾 📂 | 曲を保存・読み込み（💾 は MusicXML） |
 | 👂 🎛 🔊 | 蝸牛モデル・サンプラーと XY パッド・サウンドとマイクのテスト |
+| 💥 | 効果音を ▶ 試聴し、🎛 値を変え、💾 WAV に書き出す（WAV は 🎬 動画工房の 💿 効果音へそのまま 📂 できる）。種類と値はこのページの `sfx` に書く |
 | 🎧 試聴する | 4 種の試験音を無加工・LPF・HPF・BPF で聴き比べる（▶ を押したときだけ鳴る） |
 
 ## 💡 ヒント
