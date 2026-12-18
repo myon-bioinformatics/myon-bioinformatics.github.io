@@ -843,7 +843,7 @@ def test_tone_composer_number_row_plays_the_song_key_scale(staged_chromium):
 
 
 @pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged Pages artifact with PySaiyanWeBoo's sfx.js")
-def test_sound_effects_play_edit_and_export_wav(staged_chromium):
+def test_tone_composer_sound_effects_play_edit_and_export_wav(staged_chromium):
     """💥 The manuscript's ``sfx`` cards (PySaiyanWeBoo's sfx.js) in the composer: nothing sounds before ▶, whose press starts the
     audio; ■ releases it and ▶ starts again; 💾 renders the card's edited values offline into a 16-bit stereo PCM WAV, read back
     with SSIS (a sine edited to 500 Hz is 500 Hz). Frames go to $STUDIO_CLIPBOARD_EVIDENCE (or test-results/music-studio) as
