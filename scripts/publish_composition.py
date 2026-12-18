@@ -14,8 +14,6 @@ import re
 from html import escape
 from pathlib import Path
 
-from pysaiyanweboo import input_enterkeyhint
-
 PLAYER = "tools/listen/audition.mjs"   # 🎵 the player beside the card's folder: its ../vendor/ is the screen's tools/vendor/
 OCTAVE = "C D♭ D E♭ E F G♭ G A♭ A B♭ B".split()   # 🎹 one octave with its ♭ keys: the keypad and the song's key
 # 📝 What the composer says is the manuscript's: docs/site.md#listen, its app: listen fence (the ``song_`` words, and ``abbr``),
@@ -55,7 +53,11 @@ def _texts(name):
 
 w = _said
 orders = WORDS["song_orders"].split("、")
-EDITOR_HTML = f"""<section id="composition" class="ui-panel" data-music-editor data-ui-records>
+def editor_html():
+    """Render the composer with the pinned PSWB provider when mounting it."""
+    from pysaiyanweboo import input_enterkeyhint
+
+    return f"""<section id="composition" class="ui-panel" data-music-editor data-ui-records>
   <h2>{w("song_title")}</h2>
   <div class="ui-studio-row">
     <label>{w("song_key")} <select class="ui-input" id="song-key" data-ui-draft="portfolio-song-key">""" + "".join(   # ⭕ the circle of fifths: each key beside its neighbours, the relative minors after
@@ -957,7 +959,9 @@ def attach_music_view(panels):
     if panel not in lab or b"</body>" not in lab:
         raise ValueError("The staged music view needs the listening disclosure and closing body")
     player = f'<script type="module" src="/{PLAYER}"></script>'.encode()
-    editor = EDITOR_HTML.replace("\n</section>", "\n  " + effects_html() + "\n</section>") if SFX else EDITOR_HTML
+    editor = editor_html()
+    if SFX:
+        editor = editor.replace("\n</section>", "\n  " + effects_html() + "\n</section>")
     panels[music] = (lab.replace(panel, editor.encode() + panel, 1).replace(b"</body>", player + b"</body>", 1), owner)
     return True
 
