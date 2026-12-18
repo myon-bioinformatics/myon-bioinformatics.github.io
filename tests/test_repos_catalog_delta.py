@@ -84,7 +84,7 @@ def test_workflows_use_the_same_codec_and_preserve_original_publication():
     for text in (workflow, ci):
         assert text.count("python -S -m scripts.ci_checks prepare-catalog-codec") == 1
         assert "repository: myon-bioinformatics/TalkCompress" not in text
-    assert "steps.plan.outputs.full == 'true' || steps.plan.outputs.catalog == 'true'" in ci
+    assert "needs.changes.outputs.full == 'true' || needs.changes.outputs.catalog == 'true'" in ci
     assert workflow.index("commit-repos-api") < workflow.index("prepare-catalog-codec")
     assert workflow.index("commit-repos-api") < workflow.index("Prepare verified catalog delta")
     assert '"git", "push"' in (ROOT / "scripts/ci_checks.py").read_text(encoding="utf-8")
