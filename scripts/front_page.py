@@ -65,7 +65,8 @@ WIRING = {
  'gif': {'make': 'gif_panel'},
  'video': {'make': 'scripts/video_lab.py:video_panel'},
  'listen': {'make': 'scripts/listen_lab.py:listen_panel'},
- 'molecule': {'make': 'molecule_panel'}}
+ 'molecule': {'make': 'molecule_panel'},
+ 'simulation': {'make': 'scripts/pocket_lab.py:pocket_panel'}}
 LANGUAGES = ('en', 'fr', 'es', 'pt', 'ar', 'zh', 'ru', 'id', 'de', 'sw')   # 🌐 the order of a ``words`` row
 
 
