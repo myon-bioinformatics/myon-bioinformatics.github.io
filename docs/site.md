@@ -2100,7 +2100,7 @@ hints[4]{target,title,text}:
 
 ```toon
 app: listen
-words[150]{name,text}:
+words[155]{name,text}:
   sine,〰️ 正弦波（440 Hz）
   chord,🎹 A メジャーコード
   noise,🌫️ ノイズ（シード固定）
@@ -2144,6 +2144,10 @@ words[150]{name,text}:
   song_chords_of,"{name} をコードとして鳴らす"
   song_loop_title,曲の長さまで繰り返す
   song_loop_of,"{name} を曲の長さまで繰り返す"
+  song_solo_title,このトラックだけソロで再生する
+  song_solo_of,"{name} をソロで再生する"
+  song_mute_title,このトラックをミュートする
+  song_mute_of,"{name} をミュートする"
   song_text_of,"{name}（音名・I〜vii・null は休符、♩ などの音符で長さ、コードは I7・♭III・I on III、( … )*2 で繰り返し。パート名 = … の行は曲順どおりに並びます）"
   song_keypad,🎹 鍵盤（鳴らして、押した音を最後に触れたトラックの終わりに足す）
   song_backspace,⌫ 最後の音を消す
@@ -2251,6 +2255,7 @@ words[150]{name,text}:
   song_cannot_save,"保存できません: "
   song_opened,"📂 {name}（{shown} / {count} トラック）"
   song_cannot_open,"開けません: "
+  song_all_muted,ミュートを解除してください。
 abbr[8]{name,text}:
   Hz,Hertz（1秒あたりの振動数）
   bit,bit（量子化ビット数）

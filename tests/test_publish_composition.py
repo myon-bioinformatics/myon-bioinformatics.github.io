@@ -86,6 +86,13 @@ class CompositionMountTests(unittest.TestCase):
         for status_id in ("song-status", "song-cochlea-status", "song-sample-status",
                           "song-xy-status", "song-soundtest-status"):
             self.assertIn(f'id="{status_id}" role="status"'.encode(), doc)
+        self.assertEqual(doc.count(b'data-track-solo'), len(music.TRACKS))
+        self.assertEqual(doc.count(b'data-track-mute'), len(music.TRACKS))
+        self.assertEqual(doc.count(b'data-track-now'), len(music.TRACKS))
+        js = music.audition_js('https://runtime.example/pyodide/')
+        self.assertIn('allRows.some(row => row.solo)', js)
+        self.assertIn('words.song_all_muted', js)
+        self.assertIn('resetNow()', js)
 
     def test_the_composer_mounts_without_a_slide_studio(self):
         del self.panels[SLIDES]
