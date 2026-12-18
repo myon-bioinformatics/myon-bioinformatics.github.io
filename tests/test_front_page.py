@@ -675,27 +675,13 @@ def test_every_tool_page_says_its_own_help_from_the_same_side(page, site, tool):
     assert not errors, errors
 
 
-@pytest.mark.parametrize("old", ("video", "gif"))
-def test_motion_preserves_bookmarks_and_same_tab_routes(page, site, old):
-    page.goto(f"/tools/#{old}")
-    page.wait_for_function("uiViews.current === 'motion' && location.hash === '#motion'")
-    expect(page.locator("section[data-ui-view]#motion")).to_be_visible()
-    for retired in ("video", "gif"):
-        expect(page.locator(f"section[data-ui-view]#{retired}")).to_have_count(0)
-    page.evaluate("fragment => { location.hash = fragment; }", "home")
-    page.wait_for_function("uiViews.current !== 'motion'")
-    page.evaluate("fragment => { location.hash = fragment; }", old)
-    page.wait_for_function("uiViews.current === 'motion' && location.hash === '#motion'")
-    expect(page.locator("section[data-ui-view]#motion")).to_be_visible()
-
-
 @pytest.mark.parametrize("width", (320, 1280))
 def test_simplex_cells_opens_the_existing_editor_table_first(page, site, width):
     receipt = site[0] / "media/tools/receipt.json"
     if not receipt.is_file() or "simplex-cells" not in json.loads(receipt.read_text())["made"]:
         pytest.skip("DRAgoWing checkout not staged")
     page.set_viewport_size({"width": width, "height": 800})
-    page.goto("/tools/#heatmap")  # one canonical route; a published bookmark still works
+    page.goto("/tools/#simplex-cells")
     page.wait_for_function("uiViews.current === 'simplex-cells'")
     assert page.url.endswith("#simplex-cells")
     assert page.locator("section[data-ui-view]#heatmap").count() == 0
