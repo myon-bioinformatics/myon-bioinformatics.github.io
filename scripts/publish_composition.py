@@ -62,12 +62,14 @@ EDITOR_HTML = f"""<section id="composition" class="ui-panel" data-music-editor d
   </div>
   <div class="listen-grid" data-song-tracks role="group" aria-label="{w("song_tracks")}">
 """ + "".join(f"""  <fieldset class="ui-field" data-song-track="{escape(name, quote=True)}">
-    <legend>{escape(name)}</legend>
+    <legend>{escape(name)} <code class="ui-muted" data-track-now translate="no">--</code></legend>
     <div class="ui-studio-row">
       <label hidden>🎛 <select class="ui-input" data-track-voice="{voice}" aria-label="{w("song_voice_of", name=name)}"></select></label>
       <label title="{w("song_transpose")}">🎚 <input class="ui-input" type="number" data-track-transpose autocomplete="off" data-ui-draft="portfolio-song-transpose-{index}" value="0" min="-24" max="24" step="1" required aria-label="{w("song_transpose_of", name=name)}"></label>
       <label title="{w("song_chords_title")}"><input type="checkbox" switch data-track-chords data-ui-draft="portfolio-song-chords-{index}"{" checked" if chords else ""} aria-label="{w("song_chords_of", name=name)}"> 🎹</label>
       <label title="{w("song_loop_title")}"><input type="checkbox" switch data-track-loop data-ui-draft="portfolio-song-loop-{index}"{" checked" if loop else ""} aria-label="{w("song_loop_of", name=name)}"> 🔁</label>
+      <label title="{w("song_solo_title")}"><input type="checkbox" switch data-track-solo data-ui-draft="portfolio-song-solo-{index}" aria-label="{w("song_solo_of", name=name)}"> 🎧</label>
+      <label title="{w("song_mute_title")}"><input type="checkbox" switch data-track-mute data-ui-draft="portfolio-song-mute-{index}" aria-label="{w("song_mute_of", name=name)}"> 🔇</label>
     </div>
     <textarea class="ui-input" data-track-text autocomplete="off" autocapitalize="off" data-ui-draft="portfolio-song-track-{index}" rows="2" placeholder="{w("song_example", text=(text or 'C4♩ null♩').splitlines()[0])}" aria-label="{w("song_text_of", name=name)}">{escape(text, quote=False)}</textarea>
   </fieldset>
@@ -286,7 +288,10 @@ if (editor) {
   // song's parts: QueRyu puts them in the song's order. SSIS reads the tokens (and moves the whole track).
   const tracks = () => [...editor.querySelectorAll("[data-song-track]")].map(box => ({
     name: box.dataset.songTrack, voice: box.querySelector("[data-track-voice]").value, chords: box.querySelector("[data-track-chords]").checked,
-    loop: box.querySelector("[data-track-loop]").checked, transpose: Number(box.querySelector("[data-track-transpose]").value), text: box.querySelector("[data-track-text]").value}));
+    loop: box.querySelector("[data-track-loop]").checked, solo: box.querySelector("[data-track-solo]").checked,
+    mute: box.querySelector("[data-track-mute]").checked, now: box.querySelector("[data-track-now]"),
+    transpose: Number(box.querySelector("[data-track-transpose]").value), text: box.querySelector("[data-track-text]").value}));
+  const resetNow = () => { for (const el of editor.querySelectorAll("[data-track-now]")) el.textContent = "--"; };
   const planned = async (track, transpose, times = 1) => {
     try {
       // 🔁 "( … )*N" repeats what it holds: QueRyu opens it, in a part's tokens, in the song's order, in a plain text.
@@ -320,15 +325,25 @@ if (editor) {
     const report = text => { $("song-status").textContent = text; }, mine = turn;
     try {
       report("⏳ 🐍");
-      const played = await song(true);
+      const allRows = await song(true);
       if (mine !== turn) return;
-      if (!played.length) return report(words.song_empty);
+      if (!allRows.length) return report(words.song_empty);
+      const played = allRows.some(row => row.solo) ? allRows.filter(row => row.solo && !row.mute) : allRows.filter(row => !row.mute);
+      if (!played.length) return report(words.song_all_muted);
       const sections = played.find(track => track.sections)?.sections;
       songSections.replaceChildren(...(sections?.labels ?? []).map(name => Object.assign(document.createElement("li"), {textContent: name})));
       document.dispatchEvent(new CustomEvent("studio-audio-play", { detail: {
         tracks: played.map(({name, voice, notes}, track) => ({name, notes: notes.map(note => ({...note, track, voice: voice || undefined}))})),
         sections, report,
-        position: sections && (positionUs => setCurrentItem(songSections, positionUs === null ? null : sections.starts_us.findLastIndex(start => start <= positionUs))),
+        position: positionUs => {
+          if (sections) setCurrentItem(songSections, positionUs === null ? null : sections.starts_us.findLastIndex(start => start <= positionUs));
+          if (positionUs === null) return resetNow();
+          for (const row of played) {
+            if (!row.now) continue;
+            const sounding = row.notes.filter(note => note.note != null && note.start_us <= positionUs && positionUs < note.start_us + note.duration_us);
+            row.now.textContent = sounding.length ? [...new Set(sounding.map(note => note.note))].join("+") : "--";
+          }
+        },
       } }));
     } catch (error) { if (mine === turn) report(say(error, words.song_check_input)); }
   };
@@ -337,6 +352,7 @@ if (editor) {
     turn++;                               // an answer Python is still working on is no longer wanted
     document.dispatchEvent(new Event("studio-audio-stop"));
     setCurrentItem(songSections, null);
+    resetNow();
     $("song-status").textContent = words.song_stopped;
   };
   // 🎹 Keys & 👂 Cochlea: play the note immediately with Web Audio API, feed the 16-band ERB cochlear analyzer, and when
