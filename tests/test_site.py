@@ -64,7 +64,7 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
     assert 'figure.dragowing-figure img{display:block;max-width:none!important}' in shell
     # 🎨🧮 with MAKIMONO's Shiki and Temml built (.test-deps/makimono/modules), code is colored and TeX is MathML; else code blocks
     summoned = (ROOT / '.test-deps/makimono/modules/shiki.mjs').is_file()
-    assert article.count("<math ") == 6 + summoned
+    assert article.count("<math ") == 7 + summoned                                   # 🌳 + the one-tag-per-line example
     assert ('<pre class="shiki' in article, '<msqrt>' in article) == (summoned, summoned)
     assert ('language-python' in article, 'language-latex' in article) == (not summoned, not summoned)
     assert '&#x3C;/script>' in article if summoned else '&lt;/script&gt;' in article     # the sample's tag is text either way
@@ -130,7 +130,7 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
         'ironlib/page_ooxml.py', 'ironlib/pptx_mapping.py', 'ironlib/slide_shell.json',
         'ironlib/xlsx_ooxml.py', 'ironlib/xlsx_spec.py', 'ironlib/xml_structure.py',
         'makimono_pyodide.py', 'markdown.py', 'pswlib/html.py', 'pswlib/interactive_preview.py', 'pswlib/mathml.py',
-        'pswlib/render_market.py', 'rich_markdown.py', 'rich_markdown_drawn.json',
+        'pswlib/render_market.py', 'pswlib/xml_structure.py', 'rich_markdown.py', 'rich_markdown_drawn.json',
         'toon_format/LICENSE', 'toon_format/__init__.py', 'toon_format/_api.py',
         'toon_format/_decoder.py', 'toon_format/_encoder.py', 'toon_format/_errors.py',
         'toon_format/_text.py',
@@ -139,7 +139,7 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
     for name, path in drawing_paths.items():
         assert room[name].encode('utf-8') == path.read_bytes()
     from importlib.resources import files
-    for name in ('html.py', 'mathml.py', 'render_market.py'):
+    for name in ('html.py', 'mathml.py', 'render_market.py', 'xml_structure.py'):   # 🌳 mathml reads one-tag-per-line through xml_structure
         assert room[f'pswlib/{name}'].encode('utf-8') == (files('pswlib') / name).read_bytes()
     assert all(room[f'ironlib/{name}'] == (ROOT / 'vendor/ironlib' / name).read_text(encoding='utf-8') for name in ('page_ooxml.py', 'pptx_mapping.py', 'slide_shell.json'))
     drawn = json.loads(room['rich_markdown_drawn.json'])                         # 🎨 every shipped preset (no page blocks: values are tables)
@@ -156,9 +156,9 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
     rich.render_fragment(source, drawn=initial, heading_ids=True)
     assert initial.items() <= drawn.items()
     for value in initial.values():
-        # PSWB's outer view removes nested title tags, including this grid's
+        # PSWB's outer view removes nested title tags, including a grid's
         # hover-only SVG titles. All the remaining rendered markup must match.
-        published = re.sub(r'<title>\d+ · (?:HIT|MISS)</title>', '', value)
+        published = re.sub(r'<title>[^<]*</title>', '', value)
         assert value in article or published in article
     # The two added examples must be real provider output, not escaped source
     # or manually drawn HTML. Check the exact stair geometry and shaded spans.
@@ -459,6 +459,7 @@ def test_rich_markdown_toon_uses_pinned_codec_and_live_providers(monkeypatch):
     import dragowing as dw
     monkeypatch.setattr(rich, '_drawn', lambda: {})
     source = rich.preset_documents()['docs/site.md#handbook']
+    source = source[:source.index(CATALOGUE)] + source[source.index('## 📏 決まりごと'):]   # 🧰 the catalogue has its own test
     bodies = [body for body in re.findall(r'^\x60\x60\x60toon\n(.*?)^\x60\x60\x60$', source, re.M | re.S)
               if not body.startswith(('app:', 'hints['))]                    # 🧰 how a tool page names its app and 💡 hints is shown, not drawn
     assert len(bodies) == 27
@@ -500,6 +501,29 @@ def test_rich_markdown_toon_uses_pinned_codec_and_live_providers(monkeypatch):
             render(body)
         # A refused fence in the editor remains visible, escaped source.
         assert 'language-toon' in rich.preview(md.code_block(body, 'toon'))
+
+
+CATALOGUE = '## 🧰 書ける部品の一覧'
+
+
+def test_the_handbook_catalogue_draws_every_figure_kind_its_owners_offer(monkeypatch):
+    """📗 The handbook (its 🧰 書ける部品の一覧 filling the rest) holds an example of every figure ascii_artist and DRAgoWing offer (but the 3D one, which needs a Plotly
+    host, and the moving GIFs, which the handbook's own rule keeps out), and every example is drawn, none left as code."""
+    import ascii_artist as aa
+
+    rich = _front()._rich_markdown()
+    monkeypatch.syspath_prepend(str(ROOT / 'vendor/dragowing'))
+    import dragowing as dw
+    text = rich.preset_documents()['docs/site.md#handbook']
+    part = text[text.index(CATALOGUE):text.index('## 📏 決まりごと')]
+    drawn = re.sub(r'^(`{4,})markdown\n.*?^\1$', '', text, flags=re.M | re.S)       # the sources shown as text are not drawn
+    kinds = {re.match(r'"?([\w-]+)', body)[1] for body in re.findall(r'^```toon\n(.*?)^```$', drawn, re.M | re.S)}
+    offered = set(aa.FIGURE_KINDS) | set(dw.FIGURE_KINDS)
+    assert offered - kinds == {'grid-height', 'gif-chain', 'gif-series'}, offered - kinds
+    shown = rich.render_fragment(part, build_time={}, heading_ids=True)
+    assert 'language-toon' not in shown and 'rich-fence-error' not in shown
+    for mark in ('<dl>', '<ruby>', '<kbd>', '<abbr', 'class="md-badge', 'markdown-alert', '<details', '<caption>'):
+        assert mark in shown, mark
 
 
 def test_rich_markdown_studio_preserves_the_manuscript_and_isolates_refused_toon(monkeypatch, tmp_path):

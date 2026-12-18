@@ -2,6 +2,7 @@
 carries the badge, tone and captioned-figure styles, since those can be typed into any document."""
 import importlib.util
 import json
+import os
 import re
 from pathlib import Path
 
@@ -38,9 +39,15 @@ def _page(monkeypatch, tmp_path, source):
     return RICH.panel(ui)[PAGE]
 
 
-def test_no_catalogue_document_draws_an_alert_or_a_footnote_so_none_gets_the_css():
+def test_only_the_handbook_draws_an_alert_and_no_document_a_footnote():
+    """📗 The handbook shows every notation (🧰 書ける部品の一覧), alerts included, so its own page carries their
+    styles (and so does a note gathering the whole site); no other catalogue document draws one, so none of them gets the CSS."""
     for path, text in RICH.preset_documents().items():              # 🧲 the handbook as shown: its examples gathered
         shown = _drawn(text)
+        if "# 📗 書き方の手引き" in text:                               # 📗 itself, or a note gathering the whole site
+            assert RICH.ALERT_MARK in shown and RICH.FOOTNOTE_MARK not in shown   # a footnote's ids would clash on the site: source only
+            assert md.alert_stylesheet() in RICH.notation_css(shown, md)
+            continue
         assert RICH.ALERT_MARK not in shown and RICH.FOOTNOTE_MARK not in shown, path
         assert RICH.notation_css(shown, md) == "", path
 
@@ -234,3 +241,56 @@ def test_the_editing_page_styles_typed_notation_and_keeps_it_inside_the_screen_i
     assert styled["figureWidth"] < width
     assert styled["badgeBorder"] != "0px" and styled["badgeRadius"] != "0px", styled  # the span stylesheet reached the typed badge
     assert bare["scroll"] > bare["client"] and "img" in bare["outside"], bare  # the same page without the figure rule does overflow: the check can fail
+
+
+def _handbook_math():
+    """📗 The handbook's formulas as written: 数式を添える down to the 🌳 one-tag-per-line section's own example."""
+    text = RICH.preset_documents()[RICH.SOURCE]
+    return text[text.index("## 数式を添える"):text.index("## 🧰 書ける部品の一覧")]
+
+
+def test_the_handbook_writes_its_mathml_one_tag_per_line_and_every_fence_draws():
+    """🌳 The handbook's mathml fences are written one tag per line (Ironmate's nested notation, read by PSWB's mathml fence);
+    each draws native MathML, none stays code, and the terminal reads the same fences."""
+    source = _handbook_math()
+    fences = re.findall(r"^```mathml\n(.*?)^```", source, re.M | re.S)
+    assert len(fences) == 7 and sum(not body.lstrip().startswith("<") for body in fences) == 6   # 長い数式 keeps raw tags
+    shown = _drawn(source)
+    maths = re.findall(r"<math\b.*?</math>", shown, re.S)
+    assert len(maths) == 6 and "language-mathml" not in shown          # the markdown fence that shows the source is not drawn
+    assert "<mfrac><mrow><mi>a</mi><mo>+</mo><mi>b</mi></mrow><mrow><mi>c</mi><mo>+</mo><mi>d</mi></mrow></mfrac>" in shown
+    assert shown.count("<mtd><mn>") == 6 and shown.count("<mtr>") == 2
+    assert "<msub><mi>β</mi><mn>1</mn></msub><mo>=</mo>" in shown
+    assert "β₁ = E − V + C" in RICH.render_terminal(source, color=False)
+
+
+def test_the_handbook_formulas_written_one_tag_per_line_lay_out_in_chromium():
+    """🌳 In Chromium each formula written one tag per line has a box, a fraction's numerator stands above its denominator and
+    the matrix is 2 × 3. The walk through the formulas goes to $NESTED_MATHML_EVIDENCE (or test-results/rich-markdown) as
+    nested-mathml-<UTC>.gif."""
+    sync_api = pytest.importorskip("playwright.sync_api")
+    shown = _drawn(_handbook_math())
+    with sync_api.sync_playwright() as playwright:
+        try:
+            browser = ui.launch_chromium(playwright)
+        except Exception as exc:  # noqa: BLE001 - no browser on this machine
+            pytest.skip(f"Chromium is not installed: {exc}")
+        page = browser.new_page(viewport={"width": 480, "height": 360})
+        page.set_content('<!doctype html><meta charset="utf-8"><body style="font:16px Meiryo,sans-serif;margin:16px">'
+                         + shown + "</body>")
+        boxes = page.evaluate("""() => [...document.querySelectorAll('math')].map(m => { const r = m.getBoundingClientRect();
+            return {w: r.width, h: r.height}; })""")
+        fraction = page.evaluate("""() => { const f = document.querySelector('mfrac');
+            const [top, bottom] = [...f.children].map(c => c.getBoundingClientRect()); return top.bottom <= bottom.top + 1; }""")
+        cells = page.evaluate("() => [...document.querySelectorAll('mtr')].map(r => r.querySelectorAll('mtd').length)")
+        cam = ui.GifCamera(page)
+        for index in range(len(boxes)):
+            page.locator("math").nth(index).scroll_into_view_if_needed()
+            page.locator("math").nth(index).evaluate("m => m.style.outline = '2px solid #2563eb'")
+            cam.hold(400)
+        browser.close()
+    assert len(boxes) == 6 and all(box["w"] > 0 and box["h"] > 0 for box in boxes), boxes
+    assert fraction and cells == [3, 3]
+    folder = Path(os.environ.get("NESTED_MATHML_EVIDENCE") or ROOT / "test-results/rich-markdown")
+    target = ui.gif_targets(folder, ["nested-mathml"], run_details=["timestamp"])
+    target["nested-mathml"].write_bytes(ui.encode_gif(cam.shots, width=480))
