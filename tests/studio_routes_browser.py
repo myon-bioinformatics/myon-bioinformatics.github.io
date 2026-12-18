@@ -842,6 +842,72 @@ def test_tone_composer_number_row_plays_the_song_key_scale(staged_chromium):
         assert not errors, errors
 
 
+@pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged Pages artifact with PySaiyanWeBoo's sfx.js")
+def test_sound_effects_play_edit_and_export_wav(staged_chromium):
+    """💥 The manuscript's ``sfx`` cards (PySaiyanWeBoo's sfx.js) in the composer: nothing sounds before ▶, whose press starts the
+    audio; ■ releases it and ▶ starts again; 💾 renders the card's edited values offline into a 16-bit stereo PCM WAV, read back
+    with SSIS (a sine edited to 500 Hz is 500 Hz). Frames go to $STUDIO_CLIPBOARD_EVIDENCE (or test-results/music-studio) as
+    music-sfx-<UTC>.gif."""
+    import pysaiyanweboo as ui
+
+    spec = importlib.util.spec_from_file_location("portfolio_sfx_ssis", Path(__file__).resolve().parents[1] / "vendor/ssislib/signal.py")
+    ssis = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(ssis)
+    music = importlib.util.spec_from_file_location("portfolio_sfx_music", Path(__file__).resolve().parents[1] / "scripts/publish_composition.py")
+    declared = importlib.util.module_from_spec(music)
+    music.loader.exec_module(declared)
+    origin = os.environ.get("STUDIO_ORIGIN")
+    assert not staged_chromium.contexts, "previous test retained a context"
+    with staged_chromium.new_context(viewport={"width": 1200, "height": 800}, accept_downloads=True) as context:
+        page = context.new_page()
+        errors = []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.goto(f"{origin}/tools/#listen")
+        editor = page.locator("#listen [data-music-editor]")
+        expect(editor.locator("#song-play")).to_be_enabled()
+        panel = editor.locator("[data-sfx-panel]")
+        expect(panel.locator("[data-sfx-effect]")).to_have_count(len(declared.SFX))
+        expect(panel.locator("[data-sfx-status]").first).to_have_text("")              # 🔇 nothing before a press
+        panel.locator("> summary").click()
+        blip = panel.locator("#song-sfx-blip")
+        play, stop, status = blip.locator("[data-sfx-play]"), blip.locator("[data-sfx-stop]"), blip.locator("[data-sfx-status]")
+        blip.evaluate("el => el.scrollIntoView({block: 'center'})")
+        cam = ui.GifCamera(page)
+        cam.hold(300)
+        for _ in range(3):                                                         # ▶ the press starts the context
+            play.click()
+            cam.hold(200)
+            if status.text_content() == "running":
+                break
+        expect(status).to_have_text("running")
+        stop.click()
+        expect(status).to_have_text("stopped")                                     # ■ released
+        play.click()
+        expect(status).not_to_have_text("stopped")                                 # ▶ again, a new context
+        blip.locator('[name="type"]').select_option("sine")                        # 🎛 the values 💾 renders
+        for name, value in (("f", "500"), ("dur", "0.5"), ("wet", "0"), ("vol", "0.3")):
+            blip.locator(f'[name="{name}"]').fill(value)
+        cam.hold(300)
+        with page.expect_download() as info:
+            blip.locator("[data-sfx-wav]").click()
+        download = info.value
+        assert download.suggested_filename == "blip.wav"
+        expect(status).to_have_text("💾 blip.wav")
+        cam.hold(400)
+        wav = ssis.read_wav(download.path())
+        assert (wav["rate"], wav["sampwidth"], wav["channels"]) == (44100, 2, 2)
+        assert len(wav["samples"][0]) == 3 * 44100                                 # the sound and its tail
+        head = [channel[:16384] for channel in wav["samples"]]
+        assert ssis.peak_amplitude(head) > 0.05
+        assert abs(ssis.dominant_frequency(head, rate=44100) - 500) < 10
+        stop.click()
+        expect(status).to_have_text("stopped")
+        folder = Path(os.environ.get("STUDIO_CLIPBOARD_EVIDENCE") or Path(__file__).resolve().parents[1] / "test-results/music-studio")
+        target = ui.gif_targets(folder, ["music-sfx"], run_details=["timestamp"])
+        target["music-sfx"].write_bytes(ui.encode_gif(cam.shots, width=600))
+        assert not errors, errors
+
+
 @pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged Pages artifact with Plotly ESM")
 @pytest.mark.parametrize("width", [320, 1280])
 def test_model_studio_edits_and_round_trips_a_mesh(molecule_chromium, width):

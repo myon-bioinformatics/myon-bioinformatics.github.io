@@ -754,6 +754,9 @@ def test_publish_checks_the_staged_music_view_has_its_player_and_song_model(tmp_
     with pytest.raises(ValueError, match=r'media-timeline\.js'):
         publish(tmp_path)
     (tmp_path / 'tools/vendor/pswb/js/media-timeline.js').write_text('', encoding='utf-8')
+    with pytest.raises(ValueError, match=r'pswb/js/sfx\.js'):                                 # 💥 no effects' module
+        publish(tmp_path)
+    (tmp_path / 'tools/vendor/pswb/js/sfx.js').write_text('', encoding='utf-8')
     with pytest.raises(ValueError, match=r'listen/python\.json'):                             # 🐍 no song model for the room
         publish(tmp_path)
     (tmp_path / 'tools/listen/python.json').write_text('', encoding='utf-8')

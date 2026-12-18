@@ -100,6 +100,37 @@ class CompositionMountTests(unittest.TestCase):
         self.assertEqual(self.panels, original)
 
 
+class EffectsTests(unittest.TestCase):
+    """💥 The manuscript's ``sfx`` rows are PySaiyanWeBoo's sfx.js cards in the composer: ▶ from a press, 🎛 values, 💾 WAV."""
+
+    def test_every_declared_effect_is_one_card_with_its_values(self):
+        panels = {LISTEN: (b'<body><details class="ui-panel listen-preview"></details></body>', None)}
+        self.assertTrue(music.attach_music_view(panels))
+        doc = panels[LISTEN][0].decode()
+        editor = doc[doc.index("data-music-editor"):doc.index("listen-preview")]
+        self.assertGreater(len(music.SFX), 0)
+        self.assertEqual(editor.count("data-sfx-panel"), 1)                     # one 💥 disclosure, inside the composer
+        self.assertIn('name="listen-tools" data-sfx-panel', editor)
+        self.assertEqual(editor.count("data-sfx-effect="), len(music.SFX))
+        self.assertEqual(editor.count('from "./vendor/pswb/js/sfx.js";'), len(music.SFX))
+        self.assertNotIn("autoplay", editor)
+        for row in music.SFX:
+            card = editor[editor.index(f'id="song-sfx-{row["id"]}"'):]
+            card = card[:card.index("</script>")]
+            self.assertIn(f'data-sfx-effect="{row["effect"]}"', card)
+            self.assertIn(f'"{row["id"]}.wav"', card)                             # 💾 <id>.wav, for 🎬 the video studio's 💿 too
+            for name, value in row.items():
+                if name not in ("id", "title", "effect"):
+                    self.assertTrue(f'name="{name}" value="{value}"' in card or f"<option selected>{value}</option>" in card, (row["id"], name))
+
+    def test_a_declaration_the_effects_do_not_know_stops_the_build(self):
+        for row in ({"id": "x", "title": "x", "effect": "motif"}, {"id": "x", "title": "x", "effect": "tone", "base": 1},
+                    {"id": "x", "title": "x", "effect": "tone", "type": "pulse"}, {"id": "a b", "title": "x", "effect": "tone"}):
+            with self.assertRaises(ValueError, msg=row):
+                music.effects_html([row])
+        self.assertEqual(music.effects_html([]), "")
+
+
 class NumberRowTests(unittest.TestCase):
     """⌨️ 1–9 are the song key's scale (1 its own note), as SSIS reads the degrees; ⇧ is the only modifier taken."""
 
