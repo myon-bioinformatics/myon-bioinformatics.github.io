@@ -42,6 +42,15 @@ jobs:
       run_all: ${{ steps.classify.outputs.run_all }}
       selected_suites: ${{ steps.classify.outputs.selected_suites }}
       workflow_changed: ${{ steps.classify.outputs.workflow_changed }}
+      targets: ${{ steps.plan.outputs.targets }}
+      full: ${{ steps.plan.outputs.full }}
+      catalog: ${{ steps.plan.outputs.catalog }}
+      browser: ${{ steps.plan.outputs.browser }}
+      lanes: ${{ steps.plan.outputs.lanes }}
+      flow: ${{ steps.plan.outputs.flow }}
+      front: ${{ steps.plan.outputs.front }}
+      studio: ${{ steps.plan.outputs.studio }}
+      world: ${{ steps.plan.outputs.world }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -66,21 +75,22 @@ jobs:
               "studio": ["scripts/publish_slide_studio.py", "scripts/publish_composition.py", "tests/test_publish_composition.py", "tests/studio_routes_browser.py"],
               "tooling": ["scripts/stagehand_tooling_meta.py", "tests/test_tooling.py"],
               "world": ["tests/test_world.py", "tests/world_browser.py"]
-            }
-
+          }
+      # 🧭 The plan is pure selection logic (standard library only), so it runs here on the
+      # runner's python3 and its outputs are ready before static's own checks finish;
+      # browser waits for changes, not for static. Static itself still runs on Python 3.15.
+      - name: Select test targets
+        id: plan
+        env:
+          RUN_ALL: ${{ steps.classify.outputs.run_all }}
+          SELECTED_SUITES: ${{ steps.classify.outputs.selected_suites }}
+        run: python3 -S .github/scripts/test-plan.py
+            
   static:
     timeout-minutes: 30
     if: ${{ !cancelled() }}
     needs: changes
     runs-on: ubuntu-latest
-    outputs:
-      full: ${{ steps.plan.outputs.full }}
-      browser: ${{ steps.plan.outputs.browser }}
-      lanes: ${{ steps.plan.outputs.lanes }}
-      flow: ${{ steps.plan.outputs.flow }}
-      front: ${{ steps.plan.outputs.front }}
-      studio: ${{ steps.plan.outputs.studio }}
-      world: ${{ steps.plan.outputs.world }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
@@ -92,18 +102,12 @@ jobs:
           # Pull requests restore the cache and never write it; only main saves it.
           save-cache: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
           prune-cache: true
-      - name: Select test targets on Python 3.15
-        id: plan
-        env:
-          RUN_ALL: ${{ needs.changes.outputs.run_all }}
-          SELECTED_SUITES: ${{ needs.changes.outputs.selected_suites }}
-        run: python -S .github/scripts/test-plan.py
       - name: Prepare TalkCompress public entry for catalog tests (main)
-        if: steps.plan.outputs.full == 'true' || steps.plan.outputs.catalog == 'true'
+        if: needs.changes.outputs.full == 'true' || needs.changes.outputs.catalog == 'true'
         run: python -S -m scripts.ci_checks prepare-catalog-codec
       # 🔌 The lab whose code the chat's MCP server runs (tests read it here as the page reads media/chat/lab/; one pin for both jobs).
       - name: Checkout the verified MAKIMONO source
-        if: steps.plan.outputs.full == 'true'
+        if: needs.changes.outputs.full == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/MAKIMONO
@@ -112,7 +116,7 @@ jobs:
           persist-credentials: false
       # The original #127 public corpus is a fixed acceptance fixture, not a second checked-in ledger.
       - name: Checkout canonical concept ledger for chat regressions
-        if: steps.plan.outputs.full == 'true'
+        if: needs.changes.outputs.full == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/OnTautoLogy
@@ -125,7 +129,7 @@ jobs:
       # 🌊 The E34 note's providers (tests/test_daniell_markdown.py), under flow/; --stage builds DRAgoWing's own tool from it too,
       # so the link tests cover that page.
       - name: Checkout FFSS
-        if: steps.plan.outputs.flow == 'true'
+        if: needs.changes.outputs.flow == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/FluidFullSpeedSimulation
@@ -133,7 +137,7 @@ jobs:
           path: .test-deps/flow/FluidFullSpeedSimulation
           persist-credentials: false
       - name: Checkout DRAgoWing
-        if: steps.plan.outputs.flow == 'true'
+        if: needs.changes.outputs.flow == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/DRAgoWing
@@ -141,11 +145,11 @@ jobs:
           path: .test-deps/flow/DRAgoWing
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
-        if: steps.plan.outputs.full == 'true' || steps.plan.outputs.world == 'true'
+        if: needs.changes.outputs.full == 'true' || needs.changes.outputs.world == 'true'
         with:
           node-version: "26.15.0"
       - name: Stage BlueProbe standalone DOM observer for static acceptance
-        if: steps.plan.outputs.full == 'true' || steps.plan.outputs.flow == 'true' || steps.plan.outputs.world == 'true'
+        if: needs.changes.outputs.full == 'true' || needs.changes.outputs.flow == 'true' || needs.changes.outputs.world == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: myon-bioinformatics/BlueProbe
@@ -158,7 +162,7 @@ jobs:
 
       - name: Validate portal links
         env:
-          PYTEST_TARGETS: ${{ steps.plan.outputs.targets }}
+          PYTEST_TARGETS: ${{ needs.changes.outputs.targets }}
           PORTFOLIO_REQUIRE_BLUEPROBE: "1"
         run: python -S .github/scripts/test-plan.py --run-static --junitxml=reports/portal.xml
 
@@ -173,8 +177,8 @@ jobs:
 
   browser:
     timeout-minutes: 30
-    needs: static
-    if: needs.static.outputs.browser == 'true'
+    needs: changes
+    if: needs.changes.outputs.browser == 'true'
     runs-on: ubuntu-latest
     # 🧵 Two runners instead of one queue: the front lane (E34, home screen, chat, rich Markdown, Studio, front page)
     # and the World lane (four rounds) share the setup below and nothing else, so neither waits for the other
@@ -182,7 +186,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        lane: ${{ fromJSON(needs.static.outputs.lanes) }}
+        lane: ${{ fromJSON(needs.changes.outputs.lanes) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
@@ -197,7 +201,7 @@ jobs:
       # Browser tests are Python Playwright in this active venv; each stages the site (source tree + generated files) itself.
       # 🔌 The lab whose code the chat's MCP server runs (tests read it here as the page reads media/chat/lab/; one pin for both jobs).
       - name: Checkout the verified MAKIMONO source
-        if: needs.static.outputs.full == 'true' || needs.static.outputs.front == 'true'
+        if: needs.changes.outputs.full == 'true' || needs.changes.outputs.front == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/MAKIMONO
@@ -213,7 +217,7 @@ jobs:
           profile: full
           cache: "true"
       - name: Checkout FFSS
-        if: needs.static.outputs.flow == 'true'
+        if: needs.changes.outputs.flow == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/FluidFullSpeedSimulation
@@ -221,7 +225,7 @@ jobs:
           path: .test-deps/flow/FluidFullSpeedSimulation
           persist-credentials: false
       - name: Checkout DRAgoWing
-        if: needs.static.outputs.flow == 'true'
+        if: needs.changes.outputs.flow == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/DRAgoWing
@@ -229,7 +233,7 @@ jobs:
           path: .test-deps/flow/DRAgoWing
           persist-credentials: false
       - name: Stage BlueProbe standalone DOM observer for E34 and locale acceptance
-        if: needs.static.outputs.flow == 'true' || needs.static.outputs.front == 'true'
+        if: needs.changes.outputs.flow == 'true' || needs.changes.outputs.front == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: myon-bioinformatics/BlueProbe
@@ -240,7 +244,7 @@ jobs:
           sparse-checkout: |
             blueprobe.py
       - name: Stage the merged PythDRagoras locale propositions
-        if: needs.static.outputs.front == 'true'
+        if: needs.changes.outputs.front == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: myon-bioinformatics/PythDRagoras
@@ -255,10 +259,10 @@ jobs:
       # E34 uses only the recorded providers, RenderMarket and the locked browser tools.
       # Run before unrelated front-page checks so their failures cannot hide this result.
       - name: Check E34 rich Markdown in Chromium
-        if: matrix.lane == 'front' && needs.static.outputs.flow == 'true'
+        if: matrix.lane == 'front' && needs.changes.outputs.flow == 'true'
         run: python -m pytest tests/test_daniell_markdown.py::test_e34_render_market_browser -q
       - name: Stage verified SSIS spring reference
-        if: needs.static.outputs.front == 'true'
+        if: needs.changes.outputs.front == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/SciSeqInfSuites
@@ -271,7 +275,7 @@ jobs:
             ssislib/spring_launch_reference.py
             ssislib/vacuum_validation.py
       - name: Stage verified FFSS spring solver
-        if: needs.static.outputs.front == 'true'
+        if: needs.changes.outputs.front == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/FluidFullSpeedSimulation
@@ -285,24 +289,24 @@ jobs:
       # 📱 Manifest, icons, start_url, tool-page shortcuts.
       # Writes test-results/home-screen/home-screen-shortcut-<UTC>.gif, uploaded with the evidence below.
       - name: Check home-screen shortcuts in Chromium
-        if: matrix.lane == 'front' && needs.static.outputs.full == 'true'
+        if: matrix.lane == 'front' && needs.changes.outputs.full == 'true'
         run: python -m pytest tests/test_site.py -k "home_screen" -q
       # 💬 Pyodide (jsDelivr) runs scripts/chat.py with the pinned modules; writes test-results/chat/chat-conversation-<UTC>.gif.
       - name: Check the cross-repo chat in Chromium
-        if: matrix.lane == 'front' && needs.static.outputs.full == 'true'
+        if: matrix.lane == 'front' && needs.changes.outputs.full == 'true'
         run: python -m pytest tests/test_site.py -k chat_in_chromium -q
       # 📝 The editing page styles typed badges and captioned figures and keeps them inside 320px/360px.
       - name: Check the rich Markdown editing page in Chromium
-        if: matrix.lane == 'front' && needs.static.outputs.full == 'true'
+        if: matrix.lane == 'front' && needs.changes.outputs.full == 'true'
         run: python -m pytest tests/test_rich_markdown_notation_css.py -k in_chromium -q -rs
       # 🎨 A badge or a tone reads at WCAG AA (4.5:1) on every theme, in the light and the dark preference; no Chromium here fails the test instead of skipping it.
       - name: Check the rich Markdown badge and tone contrast in Chromium
-        if: matrix.lane == 'front' && needs.static.outputs.full == 'true'
+        if: matrix.lane == 'front' && needs.changes.outputs.full == 'true'
         env:
           PORTFOLIO_REQUIRE_CHROMIUM: "1"
         run: python -m pytest tests/test_rich_markdown_tone_contrast.py -k in_chromium -q -rs
       - name: Checkout current Ironmate Office inputs
-        if: needs.static.outputs.studio == 'true'
+        if: needs.changes.outputs.studio == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/Ironmate
@@ -310,7 +314,7 @@ jobs:
           path: .test-deps/ironmate-studio
           persist-credentials: false
       - name: Check routed Image and Slide Studio file operations in Chromium
-        if: matrix.lane == 'front' && needs.static.outputs.studio == 'true'
+        if: matrix.lane == 'front' && needs.changes.outputs.studio == 'true'
         run: python -m pytest tests/studio_routes_browser.py -q
       # 🧬 Catalog, search and topics, display modes, colour themes, AI highlights, brand.
       # 🧵 The front page and the maps are two test modules, each with its own staged site, port and Chromium
@@ -321,28 +325,28 @@ jobs:
       # exactly once, and a renamed test or level selects nothing and fails.
       - parallel:
           - name: Check the front page in Chromium
-            if: matrix.lane == 'front' && needs.static.outputs.front == 'true'
+            if: matrix.lane == 'front' && needs.changes.outputs.front == 'true'
             run: python -m pytest -p no:cacheprovider tests/test_front_page.py -q --durations=10 -k "not every_tool_page_holds_at_each_level"
           - name: Check the tool pages at the bare manuscript level in Chromium
-            if: matrix.lane == 'front' && needs.static.outputs.front == 'true'
+            if: matrix.lane == 'front' && needs.changes.outputs.front == 'true'
             run: python -m pytest -p no:cacheprovider "tests/test_front_page.py::test_every_tool_page_holds_at_each_level_of_its_manuscript_in_each_language_and_width[bare]" -q --durations=10
           - name: Check the tool pages at the prose manuscript level in Chromium
-            if: matrix.lane == 'front' && needs.static.outputs.front == 'true'
+            if: matrix.lane == 'front' && needs.changes.outputs.front == 'true'
             run: python -m pytest -p no:cacheprovider "tests/test_front_page.py::test_every_tool_page_holds_at_each_level_of_its_manuscript_in_each_language_and_width[prose]" -q --durations=10
           - name: Check the tool pages at the manual manuscript level in Chromium
-            if: matrix.lane == 'front' && needs.static.outputs.front == 'true'
+            if: matrix.lane == 'front' && needs.changes.outputs.front == 'true'
             run: python -m pytest -p no:cacheprovider "tests/test_front_page.py::test_every_tool_page_holds_at_each_level_of_its_manuscript_in_each_language_and_width[manual]" -q --durations=10
           - name: Check the tool pages at the as-written manuscript level in Chromium
-            if: matrix.lane == 'front' && needs.static.outputs.front == 'true'
+            if: matrix.lane == 'front' && needs.changes.outputs.front == 'true'
             run: python -m pytest -p no:cacheprovider "tests/test_front_page.py::test_every_tool_page_holds_at_each_level_of_its_manuscript_in_each_language_and_width[as-written]" -q --durations=10
           - name: Check the tool pages at the everything manuscript level in Chromium
-            if: matrix.lane == 'front' && needs.static.outputs.front == 'true'
+            if: matrix.lane == 'front' && needs.changes.outputs.front == 'true'
             run: python -m pytest -p no:cacheprovider "tests/test_front_page.py::test_every_tool_page_holds_at_each_level_of_its_manuscript_in_each_language_and_width[everything]" -q --durations=10
           - name: Check the maps in Chromium
-            if: matrix.lane == 'front' && needs.static.outputs.front == 'true'
+            if: matrix.lane == 'front' && needs.changes.outputs.front == 'true'
             run: python -m pytest -p no:cacheprovider tests/test_maps.py -q --durations=10
       - name: Checkout verified NagoyAction pytest partitioner
-        if: needs.static.outputs.world == 'true'
+        if: needs.changes.outputs.world == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/NagoyAction
@@ -357,31 +361,31 @@ jobs:
       # keeps the two complete city sweeps in different rounds in this inventory.
       - parallel:
           - name: Check the world in Chromium (1 of 4)
-            if: matrix.lane == 'world' && needs.static.outputs.world == 'true'
+            if: matrix.lane == 'world' && needs.changes.outputs.world == 'true'
             env:
               PYTHONPATH: ${{ github.workspace }}/.test-deps/world-nagoyaction
               WORLD_SHOTS: ""
             run: python -m pytest -p nagoyaction -p no:cacheprovider tests/world_browser.py -q --localci-repeat 4 --localci-round 1 --localci-seed 94 --localci-preserve-order --junitxml=reports/world-1.xml
           - name: Check the world in Chromium (2 of 4)
-            if: matrix.lane == 'world' && needs.static.outputs.world == 'true'
+            if: matrix.lane == 'world' && needs.changes.outputs.world == 'true'
             env:
               PYTHONPATH: ${{ github.workspace }}/.test-deps/world-nagoyaction
               WORLD_SHOTS: ""
             run: python -m pytest -p nagoyaction -p no:cacheprovider tests/world_browser.py -q --localci-repeat 4 --localci-round 2 --localci-seed 94 --localci-preserve-order --junitxml=reports/world-2.xml
           - name: Check the world in Chromium (3 of 4)
-            if: matrix.lane == 'world' && needs.static.outputs.world == 'true'
+            if: matrix.lane == 'world' && needs.changes.outputs.world == 'true'
             env:
               PYTHONPATH: ${{ github.workspace }}/.test-deps/world-nagoyaction
               WORLD_SHOTS: ""
             run: python -m pytest -p nagoyaction -p no:cacheprovider tests/world_browser.py -q --localci-repeat 4 --localci-round 3 --localci-seed 94 --localci-preserve-order --junitxml=reports/world-3.xml
           - name: Check the world in Chromium (4 of 4)
-            if: matrix.lane == 'world' && needs.static.outputs.world == 'true'
+            if: matrix.lane == 'world' && needs.changes.outputs.world == 'true'
             env:
               PYTHONPATH: ${{ github.workspace }}/.test-deps/world-nagoyaction
               WORLD_SHOTS: ""
             run: python -m pytest -p nagoyaction -p no:cacheprovider tests/world_browser.py -q --localci-repeat 4 --localci-round 4 --localci-seed 94 --localci-preserve-order --junitxml=reports/world-4.xml
       - name: Preserve all World shard JUnit reports
-        if: ${{ !cancelled() && matrix.lane == 'world' && needs.static.outputs.world == 'true' }}
+        if: ${{ !cancelled() && matrix.lane == 'world' && needs.changes.outputs.world == 'true' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: junit-world-py3.15
@@ -394,7 +398,7 @@ jobs:
         with:
           name: portfolio-browser-evidence-${{ matrix.lane }}
           path: test-results/
-          if-no-files-found: ${{ needs.static.outputs.full == 'true' && 'error' || 'ignore' }}
+          if-no-files-found: ${{ needs.changes.outputs.full == 'true' && 'error' || 'ignore' }}
           retention-days: 14
 
   actionlint:
@@ -416,6 +420,6 @@ jobs:
     uses: myon-bioinformatics/myon-bioinformatics/.github/workflows/reusable-junit-identity.yml@main
     with:
       producer-failed: ${{ contains(needs.*.result, 'failure') }}
-      expected-reports: ${{ needs.static.outputs.world == 'true' && '["junit-portal-py3.15/portal.xml","junit-world-py3.15/world-1.xml","junit-world-py3.15/world-2.xml","junit-world-py3.15/world-3.xml","junit-world-py3.15/world-4.xml"]' || '["junit-portal-py3.15/portal.xml"]' }}
+      expected-reports: ${{ needs.changes.outputs.world == 'true' && '["junit-portal-py3.15/portal.xml","junit-world-py3.15/world-1.xml","junit-world-py3.15/world-2.xml","junit-world-py3.15/world-3.xml","junit-world-py3.15/world-4.xml"]' || '["junit-portal-py3.15/portal.xml"]' }}
       commit-sha: ${{ github.event.pull_request.head.sha || github.sha }}
       output-artifact: portal-failure-identity
