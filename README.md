@@ -124,8 +124,7 @@ Pages の入口は残し、個別の手書きHTML・中間生成・検査の重�
 | 🧮 表作成工房 | セルの数値・数式を編集。表を保存・コピーし、ヒートマップをプレビュー。 | DRAgoWing | DRAgoWing · Ironmate · PySaiyanWeBoo | [開く](https://myon-bioinformatics.github.io/tools/#simplex-cells) |
 | 🧊 3D工房 | 頂点と三角形の面を編集して立体を回転・拡大。Plotly のメッシュ JSON を開いて保存。 | このサイト | MAKIMONO · PySaiyanWeBoo | [開く](https://myon-bioinformatics.github.io/tools/#model-studio) |
 | 💬 横断チャット | Markdown・ASCII アート・圧縮・索引・🧯 triage・🔌 MCP・🧾 テスト結果の相談を Python と 🤖 LLM で。 | このサイト | markdown · ascii_artist · cli_args · xprobe · TalkCompress · MAKIMONO · Err-o-RoadRunner · PySaiyanWeBoo | [開く](https://myon-bioinformatics.github.io/tools/#chat) |
-| 🎞 GIF工房 | 手持ちの画像を並べて GIF に。端末の中で完結し、画像はどこにも送らず保存もしない。 | このサイト | PySaiyanWeBoo | [開く](https://myon-bioinformatics.github.io/tools/#gif) |
-| 🎬 動画工房 | 読み上げ・効果音・GIF をタイムラインで組む。要るときだけ WebM を書き出し、ファイルは端末の中だけ。 | このサイト | PySaiyanWeBoo | [開く](https://myon-bioinformatics.github.io/tools/#video) |
+| 🎬 動画・GIF工房 | Markdown＋TOON の原稿の見出しと図をコマに。読み上げ・効果音と組み、GIF・WebM を端末の中で。 | このサイト | markdown · DRAgoWing · MAKIMONO · PySaiyanWeBoo | [開く](https://myon-bioinformatics.github.io/tools/#motion) |
 | 🪄 4次元ポケットシミュレーション | 槽と弁の回路で薬・原子核・熱・炭素を並べ、熱拡散・三体・ブラウン運動・森林火災・うなりをその場で動かす。 | このサイト | FluidFullSpeedSimulation · MAKIMONO · PySaiyanWeBoo | [開く](https://myon-bioinformatics.github.io/tools/#simulation) |
 | 🎵 音楽スタジオ | 歌詞・コード進行・曲順を組んで作曲。4 種の試験音を無加工・LPF・HPF・BPF で聴き比べる。 | このサイト | SciSeqInfSuites · DRAgoWing · PySaiyanWeBoo | [開く](https://myon-bioinformatics.github.io/tools/#listen) |
 | ⚛️ 分子ビューア | PDB・mmCIF・SDF・XYZ か PDB ID の原子を 3Dmol で回し、📏 SSIS が距離を数え図に。ファイルは端末の中だけ。 | このサイト | MAKIMONO · SciSeqInfSuites · DRAgoWing · PySaiyanWeBoo | [開く](https://myon-bioinformatics.github.io/tools/#molecule) |

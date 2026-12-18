@@ -1,7 +1,12 @@
-"""🎬 動画工房: speech / SFX / GIF tracks on one media timeline, preview, and optional WebM export.
+"""🎬 動画・GIF工房: a rich-Markdown manuscript drawn into scenes, speech / SFX / picture tracks on one media timeline,
+preview, optional WebM export, and PySaiyanWeBoo's GIF maker fed the same frames.
+
+📝 The manuscript (Markdown＋TOON) is split at ``---`` by tools/rich_markdown.py ``motion``: each heading a caption, each
+picture its figures draw (DRAgoWing's SVG charts, its gif-series / gif-chain GIFs) a frame. The page's own example is drawn at
+build; anything typed is drawn in MAKIMONO's Pyodide room that 📝 Better than Word already ships (``rich-markdown/python.json``).
 
 Reuses PySaiyanWeBoo's relative media timeline (integer microseconds) for display. Playback and
-WebM capture use standard Web APIs in the panel module (``tools/video/studio.mjs``). Sound controls
+WebM capture use standard Web APIs in the panel module (``tools/motion/studio.mjs``). Sound controls
 and 🔍 intermediate plan JSON sit together so a later rich-Markdown rewrite of the music studio can
 share the same grouping.
 """
@@ -14,15 +19,18 @@ import runpy
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-MANUSCRIPT = "docs/site.md#video"
-# 📝 What the panel and its module say is the manuscript's (its app: video fence), read with the site's rich Markdown.
+MANUSCRIPT = "docs/site.md#motion"
+# 📝 What the panel and its module say is the manuscript's (its app: motion fence), read with the site's rich Markdown.
 _RM = runpy.run_path(str(ROOT / "tools/rich_markdown.py"))
-TITLE, WORDS, _ = _RM["app_words"](_RM["read"](MANUSCRIPT), "video")
+TITLE, WORDS, _ = _RM["app_words"](_RM["read"](MANUSCRIPT), "motion")
+# 📝 The 📝 原稿 the panel opens with: the page's ````markdown example (## 📝 原稿の例).
+EXAMPLE = re.search(r"^````markdown\n(.*?)\n````$", _RM["read"](MANUSCRIPT), re.S | re.M)[1]
 SCRIPT_WORDS = ("speech", "sfx", "gif", "captions", "timeline", "no_timeline", "empty", "exporting", "playing", "no_webm", "saved_webm",
                 "ended", "cannot_play", "hold_of", "start_of", "stopped", "saved_plan", "restored", "unreadable_plan",
-                "story_error", "story_ready", "diagram_ready", "story_busy")   # 🎬 the module's
-PANEL = "tools/#video"
-PLAYER = "tools/video/studio.mjs"
+                "story_error", "story_ready", "diagram_ready", "story_busy",
+                "drawing_scenes", "drawn", "undrawable")   # 🎬 the module's
+PANEL = "tools/#motion"
+PLAYER = "tools/motion/studio.mjs"
 
 CSS = """
 #video-lab{min-width:0;margin:auto}
@@ -34,6 +42,7 @@ CSS = """
 #video-caption{position:absolute;left:0;right:0;bottom:0;margin:0;padding:.75rem 1rem;color:#fff;text-align:center;font:600 1rem/1.35 Meiryo,メイリオ,sans-serif;text-shadow:0 1px 2px #000;background:linear-gradient(transparent,rgba(0,0,0,.65))}
 #video-lab fieldset{margin:.75rem 0;padding:.75rem;border:1px solid var(--ui-border);border-radius:8px}
 #video-lab textarea,#video-lab input[type=text]{width:100%}
+#motion-script{font-family:ui-monospace,monospace}
 #video-lab input[type=number]{width:min(8rem,100%)}
 #video-clips{list-style:none;margin:.5rem 0 0;padding:0;display:grid;gap:.35rem}
 #video-clips li{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;padding:.35rem .5rem;border:1px solid var(--ui-border);border-radius:6px}
@@ -82,6 +91,12 @@ EDITOR_HTML = """
   <pre id="video-layer-view" tabindex="0" data-chrome-copy="{layers}" hidden></pre>
     </section>
     <section data-video-tracks aria-label="{tracks}">
+  <details class="ui-panel" open data-motion-script>
+    <summary>{script}</summary>
+    <p class="ui-muted">{script_note}</p>
+    <textarea class="ui-input" id="motion-script" rows="12" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="{script}" placeholder="# 見出し|1500&#10;&#10;---" data-room="{room}" data-scenes="{scenes}">{example}</textarea>
+    <div class="ui-studio-row"><button class="ui-button" type="button" id="motion-draw">{draw}</button></div>
+  </details>
   <details class="ui-panel" open data-video-sound>
     <summary>{sound}</summary>
     <fieldset class="ui-field" data-video-track="speech">
@@ -124,7 +139,7 @@ import "../vendor/pswb/js/records.js";
 const $ = id => document.getElementById(id);
 const editor = document.querySelector("[data-video-editor]");
 if (!editor) throw new Error("video editor missing");
-const words = JSON.parse(editor.dataset.words);   // 📝 docs/site.md#video
+const words = JSON.parse(editor.dataset.words);   // 📝 docs/site.md#motion
 
 const status = $("video-status");
 const say = text => { status.textContent = text; };
@@ -406,9 +421,9 @@ const playPlan = async ({record = false} = {}) => {
   state.playing.raf = requestAnimationFrame(tick);
 };
 
-const addVisuals = files => {
+const addVisuals = (files, holds = []) => {
   const hold = $("video-hold-ms");
-  for (const file of files) {
+  for (const [index, file] of files.entries()) {
     if (!file.type.startsWith("image/")) continue;
     const url = URL.createObjectURL(file);
     const li = document.createElement("li");
@@ -424,7 +439,7 @@ const addVisuals = files => {
     ms.min = "40";
     ms.max = "20000";
     ms.step = "10";
-    ms.value = hold.value || "1000";
+    ms.value = holds[index] || hold.value || "1000";
     ms.setAttribute("aria-label", words.hold_of.replace("{name}", file.name));
     const remove = document.createElement("button");
     remove.className = "ui-button";
@@ -497,6 +512,77 @@ $("video-sfx-files").addEventListener("change", event => {
   event.target.value = "";
 });
 $("video-speech").addEventListener("input", refreshPreview);
+
+// 📝 原稿 → 🎨: each scene's heading is a 🗣️ line, its pictures 🎞 clips sharing its time, and all of them the 🎞 GIF's frames
+// (named by the heading, which the GIF's 🏷 writes under each frame). The page's example was drawn at build; what is typed is
+// drawn by tools/rich_markdown.py's motion in MAKIMONO's Pyodide room, booted on the first 🎨.
+const script = $("motion-script"), example = script.value, room = JSON.parse(script.dataset.room);
+let python = null;
+const scenesOf = async text => {
+  if (text === example) return JSON.parse(script.dataset.scenes);
+  python ??= import("../vendor/pswb/js/async-task.js").then(async ({pythonRoom}) => {
+    const booted = pythonRoom({runtime: room.pyodide, sources: new URL(room.sources, location.href).href, module: "makimono_pyodide"});
+    await booted.boot();
+    return booted;
+  });
+  return JSON.parse(await (await python).call("invoke_json", ["rich_markdown", "motion", JSON.stringify({args: [text]})]));
+};
+const bytesOf = url => Uint8Array.from(atob(url.slice(url.indexOf(",") + 1)), ch => ch.charCodeAt(0));
+const png = (canvas, name) => new Promise((done, fail) =>
+  canvas.toBlob(blob => blob ? done(new File([blob], name, {type: "image/png"})) : fail(new Error("PNG")), "image/png"));
+const sheet = (width, height, fill) => {
+  const canvas = document.createElement("canvas");
+  canvas.width = width; canvas.height = height;
+  const pen = canvas.getContext("2d");
+  pen.fillStyle = fill; pen.fillRect(0, 0, width, height);
+  return [canvas, pen];
+};
+// 🖼 A GIF stays a GIF (it moves); an SVG becomes a PNG, which every image decoder (the GIF maker's included) reads.
+const picture = (url, name) => {
+  const type = url.slice(5, url.indexOf(";"));
+  if (type !== "image/svg+xml") return Promise.resolve(new File([bytesOf(url)], name, {type}));
+  return new Promise((done, fail) => {
+    const image = new Image();
+    image.onload = () => {
+      const [canvas, pen] = sheet(image.naturalWidth || 640, image.naturalHeight || 360, "#fff");
+      pen.drawImage(image, 0, 0, canvas.width, canvas.height);
+      png(canvas, name).then(done, fail);
+    };
+    image.onerror = () => fail(new Error("SVG"));
+    image.src = url;
+  });
+};
+const drawScenes = async () => {
+  $("motion-draw").disabled = true;
+  say(words.drawing_scenes);
+  try {
+    const scenes = await scenesOf(script.value), files = [], holds = [], lines = [];
+    for (const [index, scene] of scenes.entries()) {
+      const name = scene.caption || "#" + (index + 1), ms = scene.ms || estimateSpeechMs(name);
+      const made = scene.frames.length ? await Promise.all(scene.frames.map(url => picture(url, name)))
+        : [await png(sheet(640, 360, "#111")[0], name)];   // ⬛ a scene of words alone is its caption on black
+      lines.push(`${name}|${ms}`);
+      for (const file of made) { files.push(file); holds.push(Math.max(40, Math.round(ms / made.length))); }
+    }
+    for (const item of state.visuals) URL.revokeObjectURL(item.url);
+    state.visuals = [];
+    $("video-clips").replaceChildren();
+    $("video-speech").value = lines.join("\n");
+    addVisuals(files, holds);
+    const frames = new DataTransfer(), gif = $("gif-files");
+    for (const file of files) frames.items.add(file);
+    gif.files = frames.files;
+    $("gif-names").checked = true;
+    gif.dispatchEvent(new Event("change"));
+    say(words.drawn.replace("{n}", scenes.length));
+  } catch (error) {
+    python = null;
+    say(words.undrawable + (error?.message || error));
+  } finally {
+    $("motion-draw").disabled = false;
+  }
+};
+$("motion-draw").addEventListener("click", drawScenes);
 $("video-hold-ms").addEventListener("input", refreshPreview);
 $("video-layer").addEventListener("change", showLayer);
 const panel = $("video-archify"), host = $("video-document");
@@ -607,18 +693,24 @@ def editor_html() -> str:
     for name in ("speech_note", "sfx_note", "gif_note"):
         text[name] = re.sub(r"`([^`]+)`", r'<code translate="no">\1</code>', text[name])
     said = {name: WORDS[name] for name in SCRIPT_WORDS}
-    return EDITOR_HTML.format_map(dict(text, title=html.escape(TITLE, quote=False), words=html.escape(json.dumps(said, ensure_ascii=False), quote=True)))
+    scenes = _RM["motion"](EXAMPLE, draw=lambda body: _RM["render_fragment"](body, build_time={}))
+    room = {"pyodide": _RM["_module"]("motion_chat", ROOT / "scripts/chat.py").RUNTIME["pyodide"], "sources": "rich-markdown/python.json"}
+    attribute = lambda value: html.escape(json.dumps(value, ensure_ascii=False, separators=(",", ":")), quote=True)
+    return EDITOR_HTML.format_map(dict(text, title=html.escape(TITLE, quote=False), words=attribute(said), room=attribute(room),
+                                       scenes=attribute(scenes), example=html.escape(EXAMPLE, quote=False)))
 
 
-def video_document(ui) -> str:
-    """Panel HTML with the studio module beside the card folder."""
+def motion_document(ui) -> str:
+    """Panel HTML: the studio, then PySaiyanWeBoo's 🎞 GIF maker (gif.js) that 🎨 fills, with the studio module beside the card folder."""
+    gif = ui.gif_maker_html(id="gif", filename="motion.gif")
     body = (
-        f'<main class="ui-page">{editor_html()}<noscript><p>{html.escape(WORDS["noscript"], quote=False)}</p></noscript></main>'
-        f'<script type="module" src="/{PLAYER}"></script>'
+        f'<main class="ui-page">{editor_html()}<details class="ui-panel" open data-motion-gif><summary>{html.escape(WORDS["gif_maker"], quote=False)}</summary>'
+        f'{gif}</details><noscript><p>{html.escape(WORDS["noscript"], quote=False)}</p></noscript></main>'
+        + ui.classic_script(ui.js_source("gif.js")) + f'<script type="module" src="/{PLAYER}"></script>'
     )
     return ui.render_document(title=TITLE, trusted_html=body, css=ui.bundled_css() + CSS)
 
 
-def video_panel(ui) -> dict[str, str]:
-    """🧰 Tools maker: the #video panel and its studio module."""
-    return {PANEL: video_document(ui), PLAYER: studio_js()}
+def motion_panel(ui) -> dict[str, str]:
+    """🧰 Tools maker: the #motion panel and its studio module."""
+    return {PANEL: motion_document(ui), PLAYER: studio_js()}

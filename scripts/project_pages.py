@@ -340,10 +340,6 @@ def maps_panel(ui) -> str:
     return load_module('map_tool', 'scripts/map_tool.py').map_document(ui)
 
 
-def gif_panel(ui) -> str:
-    """🎞 PySaiyanWeBoo's GIF maker."""
-    return ui.gif_maker_document(filename='gif-kobo.gif', css=ui.bundled_css(), intro='')   # 📂 💾 the header's; its words: docs/site.md#gif
-
 
 # ⚛️ The molecule viewer: atoms are 3Dmol's (MAKIMONO's builder puts the pinned 3dmol.mjs in tools/vendor/ at deploy), the
 # entry is MAKIMONO's browser_entry (vendored), the page PySaiyanWeBoo's. 3Dmol loads on the first structure, not with the screen.
@@ -787,7 +783,7 @@ def pages_urls(root: Path = ROOT) -> dict[str, str]:
     return {repo['name']: repo['pages'] for repo in repos if repo.get('pages') and not repo.get('archived')}
 
 
-# ── 🎞 GIF工房 and 🎥 the moving samples: both draw with PySaiyanWeBoo's gif.js (window.UiGif) ──────────────────────────
+# ── 🎬 動画・GIF工房 and 🎥 the moving samples: both draw with PySaiyanWeBoo's gif.js (window.UiGif) ──────────────────────────
 SAMPLES = 'media/pages/'          # 🎥 one moving sample per repository's Pages, recorded at deploy time (not kept in git)
 def recorded_samples(output: Path) -> frozenset[str]:
     """The lower-case names whose 🎥 sample is under ``output`` (the front page shows only those): a repository's name, or
@@ -969,7 +965,7 @@ def record_samples(output: Path, pages: dict[str, str | list[str]], *, viewport=
                    browser=None, captions: dict[str, str] | None = None, stand_ins: dict[str, str] | None = None,
                    taps: dict[str, str] | None = None, workers=2) -> list[str]:
     """🎥 Open each page in Chromium at phone size, keep the top and one screen further down, and write a two-frame GIF
-    per name as ``output/media/pages/<name>.gif`` with gif.js (a name may hold a folder: ``tools/gif``). A name with several
+    per name as ``output/media/pages/<name>.gif`` with gif.js (a name may hold a folder: ``tools/motion``). A name with several
     pages (a list: a card's relatives) keeps the top of each instead, a frame per page. The caption is
     ``captions[name]``, else ``🌐 name``. Best effort: one line per name (🎥 / ⏸). A name in ``stand_ins`` (name → HTML) whose
     page cannot be opened gets that HTML as its picture instead (⏸ … 🖼), so it is never left without one. ``taps[name]``: what
@@ -1027,7 +1023,7 @@ def record_samples(output: Path, pages: dict[str, str | list[str]], *, viewport=
             return len(gif) // 1024
 
         def top(name: str, url: str) -> bytes:
-            site.goto('about:blank')                       # 🧰 tools/#gif then tools/#maps: the same page under another # answers nothing, so start afresh
+            site.goto('about:blank')                       # 🧰 tools/#motion then tools/#maps: the same page under another # answers nothing, so start afresh
             response = site.goto(url, wait_until='load', timeout=30_000)
             if response is None or response.status >= 400:
                 raise RuntimeError(f'HTTP {response.status if response else "no response"}')
@@ -1850,7 +1846,7 @@ TOOL_WORLD_RAIL_CSS = """
 
 def render_shell(ui, panels: dict[str, tuple[bytes | None, str | None]], samples: frozenset = frozenset(), *,
                  doors: tuple[dict, ...] | None = None) -> bytes:
-    """🧰 tools/index.html: the screen every tool is a view of (``#gif``, ``#maps``, …; 🏠 ``#home`` lists them), built with
+    """🧰 tools/index.html: the screen every tool is a view of (``#motion``, ``#maps``, …; 🏠 ``#home`` lists them), built with
     PySaiyanWeBoo's ``views`` (``component_parts("views", …)``). ``panels`` maps the path a tool's document was built for to
     (document, repository): ``repository`` None is this site's own (an id it shares stops the build; another's, or one with no
     document, gets ⏸). An app

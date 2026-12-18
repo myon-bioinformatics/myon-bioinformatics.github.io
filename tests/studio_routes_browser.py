@@ -2023,8 +2023,8 @@ def test_video_archify_uses_local_viewer_and_restores_timeline(staged_chromium, 
         modules = []
         page.on("request", lambda request: modules.append(request.url)
                 if request.url.endswith("/vendor/archify-viewer.mjs") else None)
-        page.goto(os.environ["STUDIO_ORIGIN"] + "/tools/#video")
-        page.wait_for_function("uiViews.current === 'video'")
+        page.goto(os.environ["STUDIO_ORIGIN"] + "/tools/#motion")
+        page.wait_for_function("uiViews.current === 'motion'")
         speech = page.locator("#video-speech")
         speech.fill("水位を比較する|1200")
         assert not modules

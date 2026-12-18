@@ -25,7 +25,7 @@ world:
       links[4]{label,href}:
         💬 横断チャット,"https://myon-bioinformatics.github.io/tools/#chat"
         🗺️ 地図URL・ピン留め,"https://myon-bioinformatics.github.io/tools/#maps"
-        🎞 GIF工房,"https://myon-bioinformatics.github.io/tools/#gif"
+        🎬 動画・GIF工房,"https://myon-bioinformatics.github.io/tools/#motion"
         🏠 Tools 一覧,"https://myon-bioinformatics.github.io/tools/"
   board:
     title: Quiz School
