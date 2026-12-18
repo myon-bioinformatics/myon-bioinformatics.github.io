@@ -844,6 +844,17 @@ def test_model_studio_validates_the_native_mesh_subset_and_preserves_json():
     assert not (SITE / "tools/model-studio/index.html").is_file()
 
 
+def test_pyramid_sort_wave_panel_is_pswb_module_with_canonical_links():
+    """🔺 The Pyramid Sort Wave demo (#607): PSWB's pyramid_sort_wave_html() in the one screen, its manuscript
+    linking the canonical owner repositories instead of duplicating their logic here."""
+    panel = shell_panel("pyramid-sort-wave")
+    assert 'id="pyramid-sort-wave-demo"' in panel and 'data-psw-canvas' in panel
+    assert 'data-pyramid-config="{&quot;bars&quot;:280}"' in panel
+    for repo in ("PySaiyanWeBoo", "ascii_artist", "FluidFullSpeedSimulation", "DRAgoWing"):
+        assert f"https://github.com/myon-bioinformatics/{repo}" in panel, repo
+    assert not (SITE / "tools/pyramid-sort-wave/index.html").is_file()
+
+
 def test_simplex_cells_reorders_the_provider_without_changing_its_scripts():
     card = next(tool for tool in PAGES._front_module().portal_tools() if tool["id"] == "simplex-cells")
     source = card["source"]
@@ -1143,7 +1154,7 @@ def test_a_tools_card_shows_its_moving_sample_and_the_picture_opens_the_tool(tmp
         entry = [(f"{tool['title']} →", f"./tools/#{tool['id']}") for tool in held]      # a held tool, by its own title (🚪 names it so)
         assert card['links'][:len(own or entry)] == (own or entry) and (own or entry), card['id']
     tools = front.portal_tools()                                                # 🧰 every tool once, whoever shows it; no card is a tool twice
-    assert len({tool["id"] for tool in tools}) == len(tools) == 12 and len(front.PORTAL) == 11
+    assert len({tool["id"] for tool in tools}) == len(tools) == 13 and len(front.PORTAL) == 12
     assert {"simplex-cells", "model-studio"} <= {tool["id"] for tool in tools} and "heatmap" not in {tool["id"] for tool in tools}
     assert "documents" not in {tool["id"] for tool in tools} and not any("with" in tool for card in holders for tool in card["with"])
     assert set(holders[0]["words"]) >= {"文書生成工房", "Better than Word", "書き方の手引き"} and "テスト結果" in next(card for card in front.PORTAL if card["id"] == "chat")["words"]

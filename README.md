@@ -128,6 +128,7 @@ Pages の入口は残し、個別の手書きHTML・中間生成・検査の重�
 | 🪄 4次元ポケットシミュレーション | 槽と弁の回路で薬・原子核・熱・炭素を並べ、熱拡散・三体・ブラウン運動・森林火災・うなりをその場で動かす。 | このサイト | FluidFullSpeedSimulation · MAKIMONO · PySaiyanWeBoo | [開く](https://myon-bioinformatics.github.io/tools/#simulation) |
 | 🎵 音楽スタジオ | 歌詞・コード進行・曲順を組んで作曲。4 種の試験音を無加工・LPF・HPF・BPF で聴き比べる。 | このサイト | SciSeqInfSuites · DRAgoWing · PySaiyanWeBoo | [開く](https://myon-bioinformatics.github.io/tools/#listen) |
 | ⚛️ 分子ビューア | PDB・mmCIF・SDF・XYZ か PDB ID の原子を 3Dmol で回し、📏 SSIS が距離を数え図に。ファイルは端末の中だけ。 | このサイト | MAKIMONO · SciSeqInfSuites · DRAgoWing · PySaiyanWeBoo | [開く](https://myon-bioinformatics.github.io/tools/#molecule) |
+| 🔺 ピラミッドソート・ウェーブ | 280本の虹色バーを9種のソートでピラミッドに並べ、完了の白い波を流す。 | このサイト | PySaiyanWeBoo | [開く](https://myon-bioinformatics.github.io/tools/#pyramid-sort-wave) |
 <!-- /🧰 tools -->
 
 1 つの道具に 1 枚のカードです。読む文は `docs/site.md` の 🧰 Tools の TOON に書きます：`tools` の表（並び順・`title`・`text`・`text_en`・まとめ先の `in`）と、🌐 のほかの言語の名前の `words` の表です。カードの題名（絵文字 ＋ 日本語）が、カード・🚪・道具の画面の 🏠 一覧・タブの名前です。説明は 70 字以内で、開いている間は画面の掲示板にも出ます。道具のページの文章と提供元は、同じ TOON の `pages` の行（`docs/*.md` の原稿と、`from` のリポジトリ）に書きます。動く道具の作り方は `scripts/front_page.py` の `WIRING` に同じ `id` で書き（下の欄）、原稿の `app: <id>` フェンスの位置に置かれます。`WIRING` にない道具は原稿だけのページです。最初のリンクは「開く →」で、書かなければその道具の `#パネル` です。ほかのリンクは関連する場所へ行き、自分の絵文字と名前を持ちます。
