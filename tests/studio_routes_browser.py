@@ -301,7 +301,14 @@ def test_the_one_slide_editor_opens_a_deck_and_exports_pptx(browser, studio_orig
         expect(page.locator(".ui-chrome a.ui-world-home")).to_have_count(1)
         studio.locator('[data-act="text"]').click()
         page.keyboard.type("Portfolio fixture")
-        # 📜 📤 TOON: the screen's 💾 room answers the editor's ui-toon ask with Ironmate's dump_toon (a .toon original)
+        # 📜 📤 TOON with the Python runtime out of reach (this page reaches only the site): the same deck is kept as JSON
+        with page.expect_download(timeout=180000) as pending:
+            _studio_action(page, "save", "toon").click()
+        assert pending.value.suggested_filename == "ironmate-slides.json"
+        assert json.loads(pending.value.path().read_bytes())["slides"][0]["layers"][0]["text"] == "Portfolio fixture"
+        # … and with it in reach, the screen's 💾 room answers the editor's ui-toon ask with Ironmate's dump_toon (a .toon original)
+        runtime = page.evaluate("JSON.parse(document.querySelector('#save-config').textContent).pyodide")
+        page.route(runtime + "**", lambda route: route.continue_())                    # the last route registered is tried first
         with page.expect_download(timeout=180000) as pending:
             _studio_action(page, "save", "toon").click()
         assert pending.value.suggested_filename == "ironmate-slides.toon"
