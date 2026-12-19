@@ -75,6 +75,19 @@ def test_every_view_of_the_screen_has_one_h1():
         assert len(re.findall(r'<h1\b', body)) == expected, view[1]
 
 
+def test_every_view_keeps_the_shared_figure_css_once():
+    """🧹 #620: ascii_artist's ``.aa-term{`` and DRAgoWing's ``.dw-scrub{`` sit in a view's <style> at most once (``figure_css_once``
+    on each view's document); 🪄 #simulation drew 18 and 13. Each view is its own inert <template>, so it keeps its own copy."""
+    page = (SITE / PAGES.SHELL_PAGE).read_text(encoding='utf-8')
+    views = list(re.finditer(r'<section id="([\w-]+)" data-ui-view\b', page))
+    counts = {}
+    for view, after in zip(views, [*views[1:], None]):
+        styles = ''.join(re.findall(r'<style>(.*?)</style>', page[view.start():after.start() if after else len(page)], flags=re.S))
+        counts[view[1]] = styles.count('.aa-term{'), styles.count('.dw-scrub{')
+    assert counts['simulation'] == (1, 1)
+    assert all(max(count) <= 1 for count in counts.values()), counts
+
+
 
 def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view():
     shell = (SITE / 'tools/index.html').read_text(encoding='utf-8')
