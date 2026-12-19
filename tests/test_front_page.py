@@ -711,11 +711,19 @@ def test_simplex_cells_opens_the_existing_editor_table_first(page, site, width):
     expect(excel).to_have_count(1)
     expect(excel).to_be_visible()
     expect(save.locator('[data-chrome-io-row]').get_by_role('button', name='📊 Excel', exact=True)).to_be_visible()
+    save.locator('summary').click()
+    cells.nth(1).focus()                                  # 🎨 one cell painted, apart from the value palette
+    page.locator("#simplex-cells #paint-cell").click()
+    expect(cells.nth(1)).to_have_attribute("data-paint", "#FFCC00")
+    expect(cells.first).to_have_text("3")
+    assert page.locator('#downloads a[download$=".csv"]').evaluate("async a => (await fetch(a.href)).text()") == data
+    save.locator('summary').click()
     matrix_save = save.get_by_role('button', name='行列 TOON（元の順序・数式付き）', exact=True)
     with page.expect_download(timeout=180000) as saved:   # 🐍 the room starts on this press and writes Ironmate's TOON
         matrix_save.click()
     assert saved.value.suggested_filename == 'matrix.toon'
-    assert '=B1+C1' in saved.value.path().read_text(encoding='utf-8')
+    toon = saved.value.path().read_text(encoding='utf-8')
+    assert '=B1+C1' in toon and 'colors[' in toon and '"#FFCC00"' in toon   # 🎨 Ironmate's `colors` beside z
     cells.first.fill("=A1")
     page.locator("#input-heading").click()
     expect(page.locator("#status")).to_contain_text("循環参照")
