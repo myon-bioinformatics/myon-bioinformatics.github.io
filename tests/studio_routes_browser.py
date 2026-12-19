@@ -1748,7 +1748,7 @@ def test_tone_composer_preserves_note_gates_rests_and_audio_clock():
         page.wait_for_function("audioTiming.reports.some(x => x.text === '試聴が終わりました。')", timeout=6000)
         expect(timeline).to_have_attribute("data-duration-us", "2212500")
         expect(timeline).to_have_attribute("data-position-us", "0")
-        assert timeline.locator("[data-track=track] .ui-media-clip").evaluate_all(
+        assert timeline.locator("[data-track=track-0] .ui-media-clip").evaluate_all(
             "nodes => nodes.map(n => [n.dataset.startUs, n.dataset.durationUs])") == [
                 ["250000", "250000"], ["2000000", "212500"]]
         expect(timeline.locator("[data-track=sections]")).to_have_count(0)

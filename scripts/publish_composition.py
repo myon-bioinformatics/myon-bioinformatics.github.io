@@ -292,8 +292,8 @@ document.addEventListener("studio-audio-play", async ({detail}) => {
     const plan = detail.tracks.flatMap(track => track.notes);
     if (timeline) {
       try {
-        const tracks = detail.tracks.map(({id, name, notes}) => mediaAudioTrack(notes.filter(note => note.note != null),
-          {id: id || "track", label: name}));
+        const tracks = detail.tracks.map(({id, name, notes}, index) => mediaAudioTrack(notes.filter(note => note.note != null),
+          {id: id || ("track-" + index), label: name}));
         const duration = Math.max(mediaDurationUs(tracks), ...plan.map(note => note.start_us + note.duration_us));
         if (detail.sections) tracks.unshift(mediaSpanTrack(detail.sections.labels, detail.sections.starts_us,
           duration, {label: words.song_order}));

@@ -794,7 +794,8 @@ def test_the_composer_mounts_with_the_python_song_model_and_pswb_player(tmp_path
     player = audition_js('https://runtime.example/pyodide/')
     assert 'import {pythonRoom} from "../vendor/pswb/js/async-task.js";' in player and '.mjs"' not in player.replace('audition.mjs', '')
     assert 'portfolio-studio-appearance.js' in player
-    assert 'track.id || box.dataset.trackId || ("track-" + (index + 1))' in player
+    assert 'track.id || box.dataset.trackId || allocateTrackId()' in player
+    assert 'id: id || ("track-" + index)' in player
     assert 'pythonRoom({runtime: "https://runtime.example/pyodide/", sources: new URL("./python.json", import.meta.url).href' in player
     assert [call in player for call in ('python("ssislib.signal", "note_plan", ', 'python("queryu", "arrange_text", track.text, ',
                                         'python("ironlib.music_xml", "write_score", ', 'python("ironlib.music_xml", "read_score", ')] == [True] * 4
