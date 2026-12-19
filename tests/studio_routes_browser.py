@@ -301,8 +301,29 @@ def test_the_one_slide_editor_opens_a_deck_and_exports_pptx(browser, studio_orig
         expect(page.locator(".ui-chrome a.ui-world-home")).to_have_count(1)
         studio.locator('[data-act="text"]').click()
         page.keyboard.type("Portfolio fixture")
-        deck = json.loads(_download(page, _studio_action(page, "save", "json")))
+        # 📜 📤 TOON with the Python runtime out of reach (this page reaches only the site): the same deck is kept as JSON
+        with page.expect_download(timeout=180000) as pending:
+            _studio_action(page, "save", "toon").click()
+        assert pending.value.suggested_filename == "ironmate-slides.json"
+        assert json.loads(pending.value.path().read_bytes())["slides"][0]["layers"][0]["text"] == "Portfolio fixture"
+        # … and with it in reach, the screen's 💾 room answers the editor's ui-toon ask with Ironmate's dump_toon (a .toon original)
+        runtime = page.evaluate("JSON.parse(document.querySelector('#save-config').textContent).pyodide")
+        page.route(runtime + "**", lambda route: route.continue_())                    # the last route registered is tried first
+        with page.expect_download(timeout=180000) as pending:
+            _studio_action(page, "save", "toon").click()
+        assert pending.value.suggested_filename == "ironmate-slides.toon"
+        spec = importlib.util.spec_from_file_location(
+            "portfolio_json_structure_deck", Path(__file__).resolve().parents[1] / "vendor/ironlib/json_structure.py")
+        structure = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(structure)
+        deck = structure.parse_toon(pending.value.path().read_bytes())
         assert deck["schema"] == "ironmate-slide-deck/1" and deck["slides"][0]["layers"][0]["text"] == "Portfolio fixture"
+        deck["slides"][0]["layers"][0]["text"] = "Imported fixture title"
+        _imported(page, "open", {"name": "fixture.toon", "mimeType": "text/plain", "buffer": structure.dump_toon(deck).encode()})
+        studio.wait_for_function("() => IronmateSlideStudio.deck.slides[0].layers[0].text === 'Imported fixture title'", timeout=60000)
+        deck["slides"][0]["layers"][0]["text"] = "Imported JSON title"                # 📥 JSON still opens
+        _imported(page, "open", {"name": "fixture.json", "mimeType": "application/json", "buffer": json.dumps(deck).encode()})
+        studio.wait_for_function("() => IronmateSlideStudio.deck.slides[0].layers[0].text === 'Imported JSON title'")
         deck["slides"][0]["layers"][0]["text"] = "Imported fixture title"
         _imported(page, "open", {"name": "fixture.json", "mimeType": "application/json", "buffer": json.dumps(deck).encode()})
         studio.wait_for_function("() => IronmateSlideStudio.deck.slides[0].layers[0].text === 'Imported fixture title'")
