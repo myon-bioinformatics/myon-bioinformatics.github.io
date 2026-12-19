@@ -1659,7 +1659,7 @@ def simplex_cells_document(page: str, source: str) -> str:
         page = page.replace(before, escape(words[name]), 1)
     # Keep DRAgoWing's file sources for the shared 💾 menu, not as local buttons.
     page = page.replace('</head>', '<style>#downloads a[download$=".csv"],'
-                        '#downloads a[download="matrix.json"]{display:none!important}</style></head>', 1)
+                        '#downloads a[download^="matrix."]{display:none!important}</style></head>', 1)   # 📜 matrix.toon under 💾's room
     return page
 
 
