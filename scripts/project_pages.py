@@ -1913,10 +1913,11 @@ def render_shell(ui, panels: dict[str, tuple[bytes | None, str | None]], samples
         page = ui.add_part(page, {'css': part['css'], 'js': part['js']})
     hosted = {ui.view_name(view['source'], SHELL_PAGE): view['document'] for view in views if view['document']}   # ⚙️ ⋯ what each view declares (Ironmate's 📋 💻)
     hosted, saves = save_rows(ui, hosted)                                  # 💾 a tool's own formats join the header's 💾 while it shows
-    if saves:                                                              # what answers them listens from the start; it looks for the header only when a row is pressed
-        config = json.dumps({'saves': saves, 'pyodide': _chat().RUNTIME['pyodide'], 'sources': posixpath.relpath(SAVE_SOURCES, posixpath.dirname(SHELL_PAGE))},
-                            ensure_ascii=False).replace('<', '\\u003c')
-        page = ui.add_part(page, {'html': f'<script type="application/json" id="save-config">{config}</script>', 'js': SAVE_JS})
+    # 💾 What answers the rows listens from the start (it looks for the header only when a row is pressed), on every screen: 📜 the
+    # header's 🧾 and the slide editor's 📤 TOON ask it over ui-toon even where no tool declares a format. The room starts on a press.
+    config = json.dumps({'saves': saves, 'pyodide': _chat().RUNTIME['pyodide'], 'sources': posixpath.relpath(SAVE_SOURCES, posixpath.dirname(SHELL_PAGE))},
+                        ensure_ascii=False).replace('<', '\\u003c')
+    page = ui.add_part(page, {'html': f'<script type="application/json" id="save-config">{config}</script>', 'js': SAVE_JS})
     page = ui.add_part(page, {'js': FRAME_JS})                             # 🖼 after 💾: a frame that loads hears both
     page = add_site_chrome(page, SHELL_PAGE, chat_tool(), views=hosted, samples=samples, doors=doors, oss=oss_doors('{documents}', '{assets}')).replace(mark, screen['html'], 1)   # 💬 the one emoji of its own: 🚪 lists every place
     page = chat_script(ui, page)                                           # after the chrome's module: the chat is bound to its box

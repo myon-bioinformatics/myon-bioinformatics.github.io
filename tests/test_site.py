@@ -4280,7 +4280,9 @@ def test_a_tools_own_formats_are_rows_of_the_headers_save_and_ironmate_writes_of
     assert config == {'saves': {'simplex-cells': ['csv', 'xlsx']}, 'pyodide': CHAT.RUNTIME['pyodide'], 'sources': 'save/python.json'}
     assert shell.count('const office = async (kind, blocks, title, saved)') == 1 and [shell.count(f'data-chrome-action="{key}"') for key in PAGES.SAVES] == [1, 1]
     plain = PAGES.render_shell(ui, {'tools/#motion': (page('<p>🎞</p>').encode(), None)}).decode()
-    assert 'save-config' not in plain and 'ironlib.page_ooxml' not in plain     # a screen with no such tool carries none of it
+    plain_config = json.loads(re.search(r'<script type="application/json" id="save-config">(.*?)</script>', plain)[1])
+    assert plain_config['saves'] == {} and 'data-chrome-action="xlsx"' not in plain   # no Office row without such a tool, but the room
+    assert 'target.addEventListener("ui-toon", toon)' in plain                          # 📜 still answers the header's and the editor's TOON
     assert not any(mark in PAGES.SAVE_JS for mark in ('w:document', 'worksheet', '[Content_Types]')) and '"ironlib.page_ooxml", "page_file"' in PAGES.SAVE_JS
     sources = PAGES.save_sources()                                              # 🐍 the room's files are the vendored bytes
     toon_files = sorted(f'toon_format/{path.name}' for path in (ROOT / 'vendor/toon_format').iterdir()
