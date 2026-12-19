@@ -171,7 +171,8 @@ def test_clock_observation_uses_existing_toon_html_and_terminal_owners():
     assert "\x1b" not in plain and "┌─ toon" not in plain
 
 
-def test_document_block_appearance_roundtrip_keeps_other_prose_and_blocks():
+def test_document_block_appearance_roundtrip_keeps_other_prose_and_blocks(monkeypatch):
+    monkeypatch.syspath_prepend(str(ROOT / "vendor"))
     authored = RICH.append_appearance_block("before\n\nafter\n")
     authored = RICH.append_appearance_block(authored)
     styled = RICH.edit_block_appearance(authored, "block-2", {
