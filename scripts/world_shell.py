@@ -109,9 +109,11 @@ CSS = """
 .dragon-care{display:none}
 .dragon-scroll-dialog .dragon-care,#cities-map:has(.ui-spot[data-flip="🐉"][data-show="flip"]) .dragon-care{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap}
 .dragon-care button,.dragon-care input,.dragon-care select{min-height:44px}
+.ui-pixel-grid-colors{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center}
+.ui-pixel-grid-colors label{display:flex;align-items:center;gap:.35rem}
 .dragon-portrait{display:block;width:80px;image-rendering:pixelated}
 #cities-map .ui-spot[data-flip="🐉"][data-show="flip"]{font-size:0;background-color:var(--dragon-fill,var(--ui-panel))}
-#cities-map .ui-spot[data-flip="🐉"][data-show="flip"]::before{content:"";display:inline-block;width:32px;height:24px;background:var(--dragon-sprite) center/contain no-repeat;image-rendering:pixelated;filter:var(--dragon-hue)}
+#cities-map .ui-spot[data-flip="🐉"][data-show="flip"]::before{content:"";display:inline-block;width:32px;height:24px;background:var(--dragon-sprite) center/contain no-repeat;image-rendering:pixelated}
 #cities-map .ui-spot[data-reaction]::after{font-size:1rem}
 .ui-spot[data-show="flip"][data-reaction]::after{content:attr(data-reaction)}
 .world-switcher a{display:block;padding:.5rem;color:var(--ui-fg)}

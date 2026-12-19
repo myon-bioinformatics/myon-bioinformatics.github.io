@@ -325,7 +325,8 @@ def clip_html(clip, rate, base):
             '</article>')
 
 
-LISTEN_CSS = (".listen-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(18rem,100%),1fr));gap:1rem}"
+LISTEN_CSS = ("[data-song-track]{border-left:4px solid var(--song-track-color,var(--ui-border))}"
+              ".listen-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(18rem,100%),1fr));gap:1rem}"
               ".listen-clip img{max-width:100%;height:auto}.listen-clip dl{display:grid;grid-template-columns:auto 1fr;gap:0 .75rem}"
               ".listen-clip dd{margin:0}.listen-preview summary{cursor:pointer;font-weight:600}"
               ".listen-piano{display:grid;grid-template-columns:repeat(14,minmax(0,1fr));grid-template-rows:3.2rem 2.3rem;gap:2px;width:100%;max-width:28rem;margin:.5rem 0;user-select:none}"

@@ -29,9 +29,35 @@ KEYS = ((WORDS["song_major"], "C G D A E B G♭ D♭ A♭ E♭ B♭ F"), (WORDS[
 # because Ctrl / ⌘ / Alt with a digit switch the browser's tabs (Alt on Linux) and Alt with an arrow goes back or forward.
 PC_KEYS = tuple((keys, WORDS[name]) for keys, name in (("1〜7", "song_pc_degrees"), ("8 9", "song_pc_up"), ("0", "song_pc_rest"),
                 ("⇧ Shift + 1〜9", "song_pc_flat"), ("⇧ Shift + ← →", "song_pc_fifths"), ("⇧ Shift + ↑ ↓", "song_pc_octave")))
-# 🎚 The tracks the editor starts with: (name, its voice in MAKIMONO's build, 🎹 chords, 🔁 loops, its text). One more row is one more track.
-TRACKS = ((WORDS["song_melody"], "piano", False, False, "C4 E4 G4 C5"), (WORDS["song_chords"], "guitar", True, False, WORDS["song_chord_text"]),
-          (WORDS["song_rhythm"], "drums", False, True, "C2♩ F♯2♩ D2♩ F♯2♩"), (WORDS["song_sfx"], "scratch", False, False, ""))
+# 🎚 Default tracks: (stable id, name, voice, chords, loop, text, timeline color).
+TRACK_COLORS = ("#2563eb", "#16a34a", "#ea580c", "#9333ea", "#0891b2", "#ca8a04",
+                "#db2777", "#4f46e5", "#059669", "#dc2626", "#7c3aed", "#0d9488",
+                "#c026d3", "#65a30d", "#e11d48", "#0284c7")
+TRACKS = (("melody", WORDS["song_melody"], "piano", False, False, "C4 E4 G4 C5"),
+          ("chords", WORDS["song_chords"], "guitar", True, False, WORDS["song_chord_text"]),
+          ("rhythm", WORDS["song_rhythm"], "drums", False, True, "C2♩ F♯2♩ D2♩ F♯2♩"),
+          ("sfx", WORDS["song_sfx"], "scratch", False, False, ""))
+
+
+def _track_fieldset(index, track_id, name, voice, chords, loop, text):
+    """One track editor box: id, appearance color, and the same controls as before."""
+    w = _said
+    color = TRACK_COLORS[index % len(TRACK_COLORS)]
+    return f"""  <fieldset class="ui-field" data-song-track="{escape(name, quote=True)}" data-track-id="{escape(track_id, quote=True)}" style="--song-track-color:{color}">
+    <legend><input class="ui-input" type="text" data-track-name autocomplete="off" value="{escape(name, quote=True)}" aria-label="{w("song_name_of", name=name)}"> <code class="ui-muted" data-track-now translate="no">--</code></legend>
+    <div class="ui-studio-row">
+      <label title="{w("song_color")}">🎨 <input class="ui-input" type="color" data-track-color data-ui-draft="portfolio-song-color-{index}" value="{color}" aria-label="{w("song_color_of", name=name)}"></label>
+      <label hidden>🎛 <select class="ui-input" data-track-voice="{voice}" aria-label="{w("song_voice_of", name=name)}"></select></label>
+      <label title="{w("song_transpose")}">🎚 <input class="ui-input" type="number" data-track-transpose autocomplete="off" data-ui-draft="portfolio-song-transpose-{index}" value="0" min="-24" max="24" step="1" required aria-label="{w("song_transpose_of", name=name)}"></label>
+      <label title="{w("song_chords_title")}"><input type="checkbox" switch data-track-chords data-ui-draft="portfolio-song-chords-{index}"{" checked" if chords else ""} aria-label="{w("song_chords_of", name=name)}"> 🎹</label>
+      <label title="{w("song_loop_title")}"><input type="checkbox" switch data-track-loop data-ui-draft="portfolio-song-loop-{index}"{" checked" if loop else ""} aria-label="{w("song_loop_of", name=name)}"> 🔁</label>
+      <label title="{w("song_solo_title")}"><input type="checkbox" switch data-track-solo data-ui-draft="portfolio-song-solo-{index}" aria-label="{w("song_solo_of", name=name)}"> 🎧</label>
+      <label title="{w("song_mute_title")}"><input type="checkbox" switch data-track-mute data-ui-draft="portfolio-song-mute-{index}" aria-label="{w("song_mute_of", name=name)}"> 🔇</label>
+      <button class="ui-button" type="button" data-track-remove title="{w("song_remove_track")}" aria-label="{w("song_remove_of", name=name)}">➖</button>
+    </div>
+    <textarea class="ui-input" data-track-text autocomplete="off" autocapitalize="off" data-ui-draft="portfolio-song-track-{index}" rows="2" placeholder="{w("song_example", text=(text or 'C4♩ null♩').splitlines()[0])}" aria-label="{w("song_text_of", name=name)}">{escape(text, quote=False)}</textarea>
+  </fieldset>
+"""
 
 
 def _said(word, /, *, inline_code=False, **values):
@@ -69,19 +95,11 @@ def editor_html():
     <datalist id="song-order-presets">""" + "".join(f'<option value="{escape(order, quote=True)}">' for order in orders) + f"""</datalist>
   </div>
   <div class="listen-grid" data-song-tracks role="group" aria-label="{w("song_tracks")}">
-""" + "".join(f"""  <fieldset class="ui-field" data-song-track="{escape(name, quote=True)}">
-    <legend>{escape(name)} <code class="ui-muted" data-track-now translate="no">--</code></legend>
-    <div class="ui-studio-row">
-      <label hidden>🎛 <select class="ui-input" data-track-voice="{voice}" aria-label="{w("song_voice_of", name=name)}"></select></label>
-      <label title="{w("song_transpose")}">🎚 <input class="ui-input" type="number" data-track-transpose autocomplete="off" data-ui-draft="portfolio-song-transpose-{index}" value="0" min="-24" max="24" step="1" required aria-label="{w("song_transpose_of", name=name)}"></label>
-      <label title="{w("song_chords_title")}"><input type="checkbox" switch data-track-chords data-ui-draft="portfolio-song-chords-{index}"{" checked" if chords else ""} aria-label="{w("song_chords_of", name=name)}"> 🎹</label>
-      <label title="{w("song_loop_title")}"><input type="checkbox" switch data-track-loop data-ui-draft="portfolio-song-loop-{index}"{" checked" if loop else ""} aria-label="{w("song_loop_of", name=name)}"> 🔁</label>
-      <label title="{w("song_solo_title")}"><input type="checkbox" switch data-track-solo data-ui-draft="portfolio-song-solo-{index}" aria-label="{w("song_solo_of", name=name)}"> 🎧</label>
-      <label title="{w("song_mute_title")}"><input type="checkbox" switch data-track-mute data-ui-draft="portfolio-song-mute-{index}" aria-label="{w("song_mute_of", name=name)}"> 🔇</label>
-    </div>
-    <textarea class="ui-input" data-track-text autocomplete="off" autocapitalize="off" data-ui-draft="portfolio-song-track-{index}" rows="2" placeholder="{w("song_example", text=(text or 'C4♩ null♩').splitlines()[0])}" aria-label="{w("song_text_of", name=name)}">{escape(text, quote=False)}</textarea>
-  </fieldset>
-""" for index, (name, voice, chords, loop, text) in enumerate(TRACKS)) + f"""  </div>
+""" + "".join(_track_fieldset(index, track_id, name, voice, chords, loop, text)
+            for index, (track_id, name, voice, chords, loop, text) in enumerate(TRACKS)) + f"""  </div>
+  <div class="ui-studio-row">
+    <button class="ui-button" type="button" id="song-track-add" title="{w("song_add_track")}">➕ {w("song_add_track")}</button>
+  </div>
   <div id="song-keys" role="group" aria-label="{w("song_keypad")}">
     <div class="listen-piano">""" + "".join(
     f'<button class="{"listen-piano-black" if "♭" in name else "listen-piano-white"}" type="button" translate="no" data-note="{name}">{name}</button>' for name in OCTAVE) + """</div>
@@ -113,6 +131,8 @@ def editor_html():
     <label class="ui-button" title="{w("song_repeat")}"><input type="checkbox" id="song-loop" data-ui-draft="portfolio-song-loop" switch aria-label="{w("song_repeat")}"> 🔁</label>
     <button class="ui-button" id="song-save" data-chrome-io="{w("song_export")}" title="{w("song_export")}">💾</button>
     <label class="ui-button" title="{w("song_import")}">📂<input type="file" id="song-open" accept=".musicxml,.xml" data-chrome-io="{w("song_import")}" hidden></label>
+    <button class="ui-button" id="song-save-toon" data-chrome-io="{w("song_export_toon")}" title="{w("song_export_toon")}">💾 TOON</button>
+    <label class="ui-button" title="{w("song_import_toon")}">📂 TOON<input type="file" id="song-open-toon" accept=".toon,text/plain" data-chrome-io="{w("song_import_toon")}" hidden></label>
     <button class="ui-button" type="button" id="song-transpose-apply" title="{w("song_apply")}">🎚→✍️</button>
   </div>
   <p class="ui-status" id="song-status" role="status"></p>
@@ -178,9 +198,13 @@ def python_sources(root: Path) -> dict[str, str]:
     """🐍 What the composer's Pyodide room loads (``tools/listen/python.json``): MAKIMONO's room module, QueRyu's row
     ordering, SSIS's note arithmetic and Ironmate's MusicXML (with the bounded XML parser it reads through), each as vendored."""
     from importlib.resources import files
-    return {"makimono_pyodide.py": files("pswlib").joinpath("makimono_pyodide.py").read_text(encoding="utf-8"),
-            **{name: (root / "vendor" / name).read_text(encoding="utf-8")
-               for name in ("queryu.py", "ssislib/signal.py", "ironlib/music_xml.py", "ironlib/xml_structure.py")}}
+    sources = {"makimono_pyodide.py": files("pswlib").joinpath("makimono_pyodide.py").read_text(encoding="utf-8"),
+               "song_toon.py": (root / "scripts/song_toon.py").read_text(encoding="utf-8"),
+               **{name: (root / "vendor" / name).read_text(encoding="utf-8")
+                  for name in ("queryu.py", "ssislib/signal.py", "ironlib/music_xml.py", "ironlib/xml_structure.py")}}
+    for path in sorted((root / "vendor/toon_format").glob("*.py")):
+        sources[f"toon_format/{path.name}"] = path.read_text(encoding="utf-8")
+    return sources
 
 
 def number_row(root: Path = Path(__file__).resolve().parents[1]) -> dict[str, list[list[int]]]:
@@ -213,6 +237,16 @@ let position, active, last;
 const timelineHost = document.getElementById("song-timeline");
 const timelineStatus = document.getElementById("song-timeline-status");
 const timeline = timelineHost && createMediaTimeline(timelineHost);
+const TRACK_COLORS = SONG_TRACK_COLORS;
+const paintTimelineColors = (host, rows) => {
+  if (!host || !rows?.length) return;
+  for (const row of rows) {
+    if (!row.color) continue;
+    const lane = host.querySelector(`.ui-media-track[data-track="${CSS.escape(row.id)}"]`);
+    if (!lane) continue;
+    lane.querySelectorAll(".ui-media-clip").forEach(clip => { clip.style.background = row.color; });
+  }
+};
 const player = createAudioPlayer(() => import("../vendor/tone-studio.min.js"), undefined, 4000, {
   position: elapsed => {
     const positionUs = elapsed === null ? null : secondsToMediaUs(elapsed);
@@ -254,11 +288,13 @@ document.addEventListener("studio-audio-play", async ({detail}) => {
     const plan = detail.tracks.flatMap(track => track.notes);
     if (timeline) {
       try {
-        const tracks = detail.tracks.map(({name, notes}, index) => mediaAudioTrack(notes.filter(note => note.note != null), {id: "track-" + index, label: name}));
+        const tracks = detail.tracks.map(({id, name, notes}) => mediaAudioTrack(notes.filter(note => note.note != null),
+          {id: id || "track", label: name}));
         const duration = Math.max(mediaDurationUs(tracks), ...plan.map(note => note.start_us + note.duration_us));
         if (detail.sections) tracks.unshift(mediaSpanTrack(detail.sections.labels, detail.sections.starts_us,
           duration, {label: words.song_order}));
         timeline.render(tracks, duration, {label: words.song_timeline});
+        paintTimelineColors(timelineHost, detail.tracks);
       } catch (error) {
         // A display-only bound (e.g. overlap or a long section label) must not prevent an existing playable score.
         timeline.clear();
@@ -289,6 +325,8 @@ if (editor) {
     $("song-lyrics").placeholder = said("song_lyrics_hint");
     $("song-open").dataset.chromeIo = said("song_import");
     $("song-save").dataset.chromeIo = said("song_export");
+    $("song-open-toon").dataset.chromeIo = said("song_import_toon");
+    $("song-save-toon").dataset.chromeIo = said("song_export_toon");
   };
   document.addEventListener("ui-lang", event => hintLyrics(event.detail?.lang));
   hintLyrics(document.querySelector("[data-ui-chrome]")?.lang ?? "ja");
@@ -307,11 +345,92 @@ if (editor) {
   for (const touch of ["pointerdown", "focusin"]) editor.addEventListener(touch, () => boot().catch(() => {}), {once: true});
   // 🎚 A track: its voice, its transposition, whether it plays chords, and its text. A text with "name = …" lines is the
   // song's parts: QueRyu puts them in the song's order. SSIS reads the tokens (and moves the whole track).
-  const tracks = () => [...editor.querySelectorAll("[data-song-track]")].map(box => ({
-    name: box.dataset.songTrack, voice: box.querySelector("[data-track-voice]").value, chords: box.querySelector("[data-track-chords]").checked,
+  const trackBoxes = () => [...editor.querySelectorAll("[data-song-track]")];
+  const syncTrackAppearance = box => {
+    const color = box.querySelector("[data-track-color]")?.value;
+    if (color) box.style.setProperty("--song-track-color", color);
+    const name = box.querySelector("[data-track-name]")?.value?.trim();
+    if (name) box.dataset.songTrack = name;
+  };
+  const tracks = () => trackBoxes().map(box => ({
+    id: box.dataset.trackId, name: box.querySelector("[data-track-name]").value.trim() || box.dataset.songTrack,
+    voice: box.querySelector("[data-track-voice]").value, chords: box.querySelector("[data-track-chords]").checked,
     loop: box.querySelector("[data-track-loop]").checked, solo: box.querySelector("[data-track-solo]").checked,
     mute: box.querySelector("[data-track-mute]").checked, now: box.querySelector("[data-track-now]"),
-    transpose: Number(box.querySelector("[data-track-transpose]").value), text: box.querySelector("[data-track-text]").value}));
+    transpose: Number(box.querySelector("[data-track-transpose]").value),
+    color: box.querySelector("[data-track-color]").value,
+    text: box.querySelector("[data-track-text]").value}));
+  const renumberDraftKeys = () => trackBoxes().forEach((box, index) => {
+    for (const field of box.querySelectorAll("[data-ui-draft^='portfolio-song-']"))
+      field.dataset.uiDraft = field.dataset.uiDraft.replace(/-\d+$/, "-" + index);
+  });
+  const addTrackBox = ({id, name, voice, color, text = "", chords = false, loop = false, transpose = 0} = {}) => {
+    const host = editor.querySelector("[data-song-tracks]");
+    const model = trackBoxes()[0];
+    const box = model.cloneNode(true);
+    const index = trackBoxes().length;
+    box.dataset.trackId = id || ("track-" + (index + 1));
+    box.dataset.songTrack = name || word("song_track_default", {n: index + 1});
+    box.style.setProperty("--song-track-color", color || TRACK_COLORS[index % TRACK_COLORS.length]);
+    box.querySelector("[data-track-name]").value = name || word("song_track_default", {n: index + 1});
+    box.querySelector("[data-track-voice]").dataset.trackVoice = voice || "piano";
+    box.querySelector("[data-track-voice]").value = voice || "piano";
+    box.querySelector("[data-track-color]").value = color || TRACK_COLORS[index % TRACK_COLORS.length];
+    box.querySelector("[data-track-transpose]").value = String(transpose);
+    box.querySelector("[data-track-chords]").checked = Boolean(chords);
+    box.querySelector("[data-track-loop]").checked = Boolean(loop);
+    box.querySelector("[data-track-solo]").checked = false;
+    box.querySelector("[data-track-mute]").checked = false;
+    box.querySelector("[data-track-text]").value = text;
+    box.querySelector("[data-track-now]").textContent = "--";
+    host.append(box);
+    renumberDraftKeys();
+    syncTrackAppearance(box);
+    return box;
+  };
+  const ensureTrackBoxes = count => {
+    while (trackBoxes().length < count) addTrackBox({});
+    while (trackBoxes().length > count) trackBoxes().at(-1).remove();
+    renumberDraftKeys();
+  };
+  const applyTrack = (box, track, index) => {
+    const set = (field, value) => {
+      if (!field) return;
+      if (field.type === "checkbox") field.checked = Boolean(value);
+      else field.value = value;
+      field.dispatchEvent(new Event("input", {bubbles: true}));
+    };
+    box.dataset.trackId = track.id || ("track-" + (index + 1));
+    set(box.querySelector("[data-track-name]"), track.name);
+    set(box.querySelector("[data-track-voice]"), track.voice);
+    set(box.querySelector("[data-track-transpose]"), track.transpose ?? 0);
+    set(box.querySelector("[data-track-chords]"), track.chords);
+    set(box.querySelector("[data-track-loop]"), track.loop);
+    set(box.querySelector("[data-track-color]"), track.color || TRACK_COLORS[index % TRACK_COLORS.length]);
+    const text = track.text ?? track.notes?.map(({note, value}) =>
+      (note ?? "null") + (value === 8 ? "" : $("song-unit").querySelector(`[data-value="${value}"]`)?.value ?? "")).join(" ");
+    set(box.querySelector("[data-track-text]"), text ?? "");
+    syncTrackAppearance(box);
+  };
+  editor.querySelector("[data-song-tracks]").addEventListener("input", ({target}) => {
+    const box = target.closest("[data-song-track]");
+    if (box && (target.matches("[data-track-color]") || target.matches("[data-track-name]"))) syncTrackAppearance(box);
+  });
+  editor.querySelector("[data-song-tracks]").addEventListener("click", ({target}) => {
+    const remove = target.closest("[data-track-remove]");
+    if (!remove || trackBoxes().length <= 1) return;
+    remove.closest("[data-song-track]").remove();
+    renumberDraftKeys();
+  });
+  $("song-track-add")?.addEventListener("click", () => {
+    if (trackBoxes().length >= 16) return $("song-status").textContent = words.song_track_limit;
+    addTrackBox({});
+    $("song-status").textContent = words.song_track_added;
+  });
+  const scoreDocument = () => ({
+    key: $("song-key").value, bpm: Number($("song-bpm").value), order: $("song-order").value, lyrics: $("song-lyrics").value,
+    tracks: tracks().map((track, index) => ({...track, color: track.color || TRACK_COLORS[index % TRACK_COLORS.length]})),
+  });
   const resetNow = () => { for (const el of editor.querySelectorAll("[data-track-now]")) el.textContent = "--"; };
   const planned = async (track, transpose, times = 1) => {
     try {
@@ -354,7 +473,7 @@ if (editor) {
       const sections = played.find(track => track.sections)?.sections;
       songSections.replaceChildren(...(sections?.labels ?? []).map(name => Object.assign(document.createElement("li"), {textContent: name})));
       document.dispatchEvent(new CustomEvent("studio-audio-play", { detail: {
-        tracks: played.map(({name, voice, notes}, track) => ({name, notes: notes.map(note => ({...note, track, voice: voice || undefined}))})),
+        tracks: played.map(({id, name, voice, notes, color}) => ({id, name, color, notes: notes.map(note => ({...note, track: id, voice: voice || undefined}))})),
         sections, report,
         position: positionUs => {
           if (sections) setCurrentItem(songSections, positionUs === null ? null : sections.starts_us.findLastIndex(start => start <= positionUs));
@@ -931,21 +1050,51 @@ if (editor) {
         field.dispatchEvent(new Event("input", {bubbles: true}));
       };
       for (const name of ["key", "bpm", "order", "lyrics"]) set($("song-" + name), score[name]);
-      const boxes = [...editor.querySelectorAll("[data-song-track]")];
-      boxes.forEach((box, index) => {
-        const track = score.tracks[index] ?? {voice: "", transpose: 0, chords: false, loop: false, text: ""};
-        set(box.querySelector("[data-track-voice]"), track.voice);
-        set(box.querySelector("[data-track-transpose]"), track.transpose);
-        set(box.querySelector("[data-track-chords]"), track.chords);
-        set(box.querySelector("[data-track-loop]"), track.loop);
-        set(box.querySelector("[data-track-text]"), track.text ?? track.notes.map(({note, value}) =>
-          (note ?? "null") + (value === 8 ? "" : $("song-unit").querySelector(`[data-value="${value}"]`).value)).join(" "));
-      });
-      report(word("song_opened", {name: file.name, shown: Math.min(score.tracks.length, boxes.length), count: score.tracks.length}));
+      ensureTrackBoxes(score.tracks.length);
+      trackBoxes().forEach((box, index) => applyTrack(box, score.tracks[index] ?? {}, index));
+      report(word("song_opened", {name: file.name, shown: score.tracks.length, count: score.tracks.length}));
     } catch (error) { if (mine === turn) report(say(error, words.song_cannot_open)); }
   };
+  $("song-save-toon").onclick = async () => {
+    $("song-stop").click();
+    if (!fields()) return;
+    const report = text => { $("song-status").textContent = text; }, mine = turn;
+    try {
+      report("⏳ 🐍");
+      const text = await python("song_toon", "write_document", scoreDocument());
+      if (mine !== turn) return;
+      const link = Object.assign(document.createElement("a"), {download: "song.toon",
+        href: URL.createObjectURL(new Blob([text], {type: "text/plain"}))});
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+      report(words.song_saved_toon);
+    } catch (error) { if (mine === turn) report(say(error, words.song_cannot_save)); }
+  };
+  $("song-open-toon").onchange = async ({target}) => {
+    const [file] = target.files;
+    target.value = "";
+    if (!file) return;
+    $("song-stop").click();
+    const report = text => { $("song-status").textContent = text; }, mine = turn;
+    try {
+      report("⏳ 🐍");
+      const score = await python("song_toon", "read_document", await file.text());
+      if (mine !== turn) return;
+      const set = (field, value) => {
+        if (field.type === "checkbox") field.checked = value;
+        else field.value = value;
+        field.dispatchEvent(new Event("input", {bubbles: true}));
+      };
+      for (const name of ["key", "bpm", "order", "lyrics"]) set($("song-" + name), score[name]);
+      ensureTrackBoxes(score.tracks.length);
+      trackBoxes().forEach((box, index) => applyTrack(box, score.tracks[index], index));
+      report(word("song_opened_toon", {name: file.name, count: score.tracks.length}));
+    } catch (error) { if (mine === turn) report(say(error, words.song_cannot_open)); }
+  };
+  trackBoxes().forEach(syncTrackAppearance);
 }
-""").replace("PYODIDE", json.dumps(pyodide)).replace("SONG_WORDS", json.dumps({name: text for name, text in WORDS.items() if name.startswith("song_")}))
+""").replace("PYODIDE", json.dumps(pyodide)).replace("SONG_TRACK_COLORS", json.dumps(TRACK_COLORS)
+       ).replace("SONG_WORDS", json.dumps({name: text for name, text in WORDS.items() if name.startswith("song_")}))
 
 def attach_music_view(panels):
     """Mount the composer in the music view (``tools/#listen``); False when that view is not staged or the composer is already

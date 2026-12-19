@@ -792,7 +792,9 @@ def test_the_composer_mounts_with_the_python_song_model_and_pswb_player(tmp_path
     # 🐍 the room's bundle runs as shipped: the generic entry calls QueRyu's ordering, SSIS's score for those rows (the
     # track moved as a whole), then Ironmate's MusicXML, which opens as typed
     sources = python_sources(ROOT)
-    assert set(sources) == {'makimono_pyodide.py', 'queryu.py', 'ssislib/signal.py', 'ironlib/music_xml.py', 'ironlib/xml_structure.py'}
+    assert {'makimono_pyodide.py', 'queryu.py', 'ssislib/signal.py', 'ironlib/music_xml.py', 'ironlib/xml_structure.py',
+            'song_toon.py'} <= set(sources)
+    assert any(name.startswith('toon_format/') for name in sources)
     for name, text in sources.items():
         (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
         (tmp_path / name).write_text(text, encoding='utf-8')
@@ -816,7 +818,7 @@ def test_the_composer_mounts_with_the_python_song_model_and_pswb_player(tmp_path
     assert [(note['note'], note['value']) for note in opened['tracks'][0]['notes']] == [('C4', 4), (None, 8), ('Eb4', 8), ('F5', 8)]
     assert 'import {createAudioPlayer} from "../vendor/pswb/js/studio-audio.js";' in player
     # 🎚 four tracks to start with, each with its voice (MAKIMONO's name), transposition, 🎶 and text; one stamp pad for all
-    assert [lab.count(mark) for mark in (b'<fieldset class="ui-field" data-song-track="', b' data-track-transpose ', b' data-track-chords ', b' data-track-text ', b' data-track-loop ')] == [4] * 5
+    assert [lab.count(mark) for mark in (b'<fieldset class="ui-field" data-song-track="', b' data-track-transpose ', b' data-track-chords ', b' data-track-text ', b' data-track-loop ', b' data-track-color ')] == [4] * 6
     assert b'<div class="listen-grid" data-song-tracks role="group"' in lab
 
     assert lab.count(b' data-track-loop data-ui-draft="portfolio-song-loop-') == 4 and lab.count(b'-2" checked aria-label="\xf0\x9f\xa5\x81') == 1   # 🔁 the rhythm loops to start with
@@ -830,7 +832,7 @@ def test_the_composer_mounts_with_the_python_song_model_and_pswb_player(tmp_path
     assert keys == 'C G D A E B G♭ D♭ A♭ E♭ B♭ F Am Em Bm F♯m C♯m G♯m E♭m B♭m Fm Cm Gm Dm'.split()
     assert re.findall(r'<option value="(\S+)" data-value="(\d+)"( selected)?>', lab.decode()) == [
         ('🎶', '1', ''), ('🎵', '2', ''), ('♩', '4', ''), ('♪', '8', ' selected'), ('♬', '16', '')]
-    assert '<legend>🎤 メロディ <code class="ui-muted" data-track-now translate="no">--</code></legend>'.encode() in lab and '<legend>🎹 コード <code class="ui-muted" data-track-now translate="no">--</code></legend>'.encode() in lab
+    assert b'data-track-name' in lab and b'id="song-track-add"' in lab and b'song-save-toon' in lab
     # 🔁 "( … )*N" is QueRyu's to open (arrange_text opens it in parts and order); the 🔁 box plays the song again when it ends
     assert 'await python("queryu", "repeat_text", again(track.text))' in player and b'<input type="checkbox" id="song-loop" data-ui-draft="portfolio-song-loop"' in lab
     assert 'if (last && document.getElementById("song-loop")?.checked) document.dispatchEvent(new CustomEvent("studio-audio-play", {detail: last}));' in player

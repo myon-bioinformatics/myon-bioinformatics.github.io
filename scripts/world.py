@@ -3581,7 +3581,7 @@ export function bindWorldRpg(el){
   talked:new Set(),looted:new Set(),defeated:new Set(),quizSolved:new Set(),quizIdx:0,
   visitedFloors:new Set(active()?[el.querySelector("input[name$='-floor']:checked")?.value||"meadow"]:[]),
   consumables:new Map(),equipment:new Set(),completedQuests:new Set(),badges:new Set(),
-  boughtCount:0,healedCount:0,dragonExp:0,fireX:0,fireY:0,dragonHue:0,dragonFill:0,dragonScroll:0,topic1:0,topic2:0,topic3:0,
+  boughtCount:0,healedCount:0,dragonExp:0,fireX:0,fireY:0,dragonFill:0,dragonScroll:0,topic1:0,topic2:0,topic3:0,
   dragonBond:new Map(),discoveredDragons:new Set(),
   fanFame:(rpg.fame?.initial||0),helpedDeeds:new Set()
  };
@@ -3679,7 +3679,8 @@ export function bindWorldRpg(el){
  const scrollKey="spot:"+explorationScroll.id,herbKey="found:herb";
  const herb=stock.get("spot:"+explorationScroll.battle.item_id);
  if(herb)stock.set(herbKey,{...herb,spotId:null});
- const optionalKeys=["dragonExp","fireX","fireY","dragonHue","dragonFill","dragonScroll",...memoryKeys];
+ const dragonPaletteKeys=Array.from({length:Math.max(0,DRAGON_GRID_ORIGINAL.colors.length-1)},(_,i)=>"dragonPal"+(i+1));
+ const optionalKeys=["dragonExp","fireX","fireY","dragonFill","dragonScroll",...dragonPaletteKeys,...memoryKeys];
  const fields=new Set([...scalars,...flags.map(([,,key])=>key),...stock.keys(),...optionalKeys,
   ...dragonIds.flatMap(id=>["dragonSeen:"+id,"dragonBond:"+id]),...(rpg.fame?["fanFame"]:[]),...deedIds.map(id=>"deed:"+id)]);
  const snapshot=()=>{
@@ -3687,6 +3688,7 @@ export function bindWorldRpg(el){
   for(const [group,id,key] of flags)if(state[group].has(id))data[key]=1;
   for(const [key,it] of state.consumables)data[key]=it.count;
   for(const key of optionalKeys)if(state[key])data[key]=state[key];
+  for(const key of dragonPaletteKeys)if(state[key])data[key]=state[key];
   for(const id of state.discoveredDragons)data["dragonSeen:"+id]=1;
   for(const [id,bond] of state.dragonBond)if(bond)data["dragonBond:"+id]=bond;
   for(const id of state.helpedDeeds)data["deed:"+id]=1;
@@ -3705,7 +3707,11 @@ export function bindWorldRpg(el){
   }
   for(const key of optionalKeys)next[key]=data[key]??0;
   if(next.dragonScroll>1||memoryKeys.some(key=>next[key]>=topics.length))invalid();
-  if(next.dragonHue>3||next.dragonFill>0x1000000)invalid();
+  if(next.dragonFill>0x1000000)invalid();
+  for(const key of dragonPaletteKeys){
+   const packed=next[key]??0;
+   if(packed>0x1000000)invalid();
+  }
   if(Boolean(next.fireX)!==Boolean(next.fireY)||next.fireX>65535||next.fireY>65535)invalid();
   if(next.fireX&&fires.length&&!fires.some(f=>atSavedFire(f,next)))invalid();
   if(next.seed>0xffffffff||next.quizIdx>=Math.max(1,groups.quizSolved.length))invalid();
@@ -3982,25 +3988,37 @@ export function bindWorldRpg(el){
    react(...moods[pats++%moods.length]);
    if(first)mood.textContent+=" 📜 竜の巻物をくれた！";
   }},portrait,"なでる");
-  const hue=rpgEl("select",{"aria-label":"ドラゴンの体色"},...["元の色","青系","紫系","桃色系"].map((label,i)=>rpgEl("option",{value:i,textContent:label})));
-  const fill=rpgEl("input",{type:"color","aria-label":"背景の塗りつぶし"});
+  const fill=rpgEl("input",{type:"color","aria-label":PIXEL_OBJECT_WORDS.fill});
   const summon=rpgEl("button",{type:"button",textContent:"📜 竜の巻物",hidden:true});
   cities.closest("[data-world-shell]").querySelector("#world-switcher nav").append(summon);
+  const sidebarArt=art.querySelector("a").cloneNode(true), modalArt=sidebarArt.cloneNode(true);
+  modalArt.removeAttribute("data-chrome-io");
+  const originalDragonJson=sidebarArt.href;
+  const care=rpgEl("div",{className:"dragon-care"},pet,mood,rpgEl("label",{},"背景 ",fill));
+  const partColors=bindPixelGridPartColors({original:DRAGON_GRID_ORIGINAL,words:PIXEL_OBJECT_WORDS,host:care,storageKey:"dragonPal",
+   readSlot:index=>state["dragonPal"+index]||0,
+   writeSlot:(index,value)=>{state["dragonPal"+index]=value;},
+   clearSlots:()=>{for(const key of dragonPaletteKeys)state[key]=0;},
+   onChange:()=>syncDragon()});
+  const updateDragonExport=url=>{
+   for(const link of [sidebarArt,modalArt,...care.querySelectorAll("a[data-chrome-io]")])
+    if(link?.download==="london-dragon.json"){link.href=url;link.dataset.dragonEdited=url.startsWith("data:")?"1":"";}
+  };
   syncDragon=()=>{
    summon.hidden=!state.dragonScroll;
-   hue.value=String(state.dragonHue);fill.value=state.dragonFill?"#"+(state.dragonFill-1).toString(16).padStart(6,"0"):"#ffffff";
-   portrait.style.filter=["none","hue-rotate(120deg)","hue-rotate(180deg)","hue-rotate(225deg)"][state.dragonHue];
+   fill.value=state.dragonFill?"#"+(state.dragonFill-1).toString(16).padStart(6,"0"):"#ffffff";
+   partColors.sync();
+   const url=pixelGridPreviewUrl(DRAGON_GRID_ORIGINAL,state,"dragonPal");
+   portrait.src=url;
    pet.style.backgroundColor=state.dragonFill?fill.value:"";
-   cities.style.setProperty("--dragon-hue",portrait.style.filter);
+   cities.style.setProperty("--dragon-sprite",`url("${url}")`);
    if(state.dragonFill)cities.style.setProperty("--dragon-fill",fill.value);else cities.style.removeProperty("--dragon-fill");
+   updateDragonExport(pixelGridPartColors(DRAGON_GRID_ORIGINAL,state,"dragonPal").every((color,index)=>color===DRAGON_GRID_ORIGINAL.colors[index])
+     ?originalDragonJson
+     :"data:application/json,"+encodeURIComponent(JSON.stringify(pixelGridWithParts(DRAGON_GRID_ORIGINAL,state,"dragonPal"))));
   };
-  hue.onchange=()=>{state.dragonHue=Number(hue.value);syncDragon()};
   fill.oninput=()=>{state.dragonFill=parseInt(fill.value.slice(1),16)+1;syncDragon()};
-  const reset=rpgEl("button",{type:"button",textContent:"元の色に戻す",onclick:()=>{state.dragonHue=0;state.dragonFill=0;syncDragon()}});
-  const sidebarArt=art.querySelector("a").cloneNode(true), modalArt=sidebarArt.cloneNode(true);
-  // A native modal makes the shared sidebar inert; keep this action inside it.
-  modalArt.removeAttribute("data-chrome-io");
-  const care=rpgEl("div",{className:"dragon-care"},pet,mood,rpgEl("label",{},"体色 ",hue),rpgEl("label",{},"背景 ",fill),reset,sidebarArt);
+  care.append(sidebarArt);
   const chat=talkMore("リバースロンドンのドラゴン",()=>`今いる場所：${cities.closest("[data-world-shell]").querySelector("#world-space-name").textContent}。今の様子：${mood.textContent||"こちらを見ている"}。ドラゴン経験値：${state.dragonExp}`);
   if(chat)care.append(chat);
   sheet.querySelector(".ui-sheet-close").before(care);syncDragon();
@@ -4728,10 +4746,80 @@ globalThis.webUiWorld={...globalThis.webUiWorld,rpgRandomWord,rpgOrbEffect,rpgLe
 bindRpgWorlds();
 """
 
+PIXEL_OBJECT_JS = r"""
+function parsePixelHex(hex){
+ const raw=String(hex||"").replace("#","");
+ const wide=raw.length===8?raw:raw.padEnd(8,"f");
+ return [parseInt(wide.slice(0,2),16),parseInt(wide.slice(2,4),16),parseInt(wide.slice(4,6),16),parseInt(wide.slice(6,8),16)];
+}
+const packPartColor=hex=>parseInt(hex.slice(1,7),16)+1;
+const unpackPartColor=packed=>"#"+(packed-1).toString(16).padStart(6,"0");
+function pixelGridPartColors(original,state,key){
+ const colors=[...original.colors];
+ for(let slot=1;slot<colors.length;slot++){
+  const packed=state[key+slot];
+  if(packed)colors[slot]="#"+(packed-1).toString(16).padStart(6,"0")+colors[slot].slice(7,9);
+ }
+ return colors;
+}
+function pixelGridWithParts(original,state,key){return {...original,colors:pixelGridPartColors(original,state,key),resampling:"edited"};}
+function pixelGridPreviewUrl(original,state,key){
+ const grid=pixelGridWithParts(original,state,key),{width,height,pixels}=grid,palette=grid.colors.map(parsePixelHex);
+ const rgba=new Uint8ClampedArray(width*height*4);
+ for(let y=0;y<height;y++)for(let x=0;x<width;x++){
+  const slot=pixels[y][x],at=(y*width+x)*4,color=palette[slot]||[0,0,0,0];
+  rgba[at]=color[0];rgba[at+1]=color[1];rgba[at+2]=color[2];rgba[at+3]=color[3];
+ }
+ const canvas=document.createElement("canvas");
+ canvas.width=width;canvas.height=height;
+ canvas.getContext("2d").putImageData(new ImageData(rgba,width,height),0,0);
+ return canvas.toDataURL("image/png");
+}
+function bindPixelGridPartColors({original,words,host,storageKey,readSlot,writeSlot,clearSlots,onChange}){
+ const parts=original.colors.map((hex,index)=>({index,hex})).filter(({index,hex})=>index>0||hex.toLowerCase()!=="#00000000");
+ const row=rpgEl("div",{className:"ui-pixel-grid-colors",dataset:{uiPixelGridColors:"",storageKey}});
+ const slot=rpgEl("select",{"aria-label":words.part_choose});
+ for(const {index} of parts)slot.append(rpgEl("option",{value:String(index),textContent:words.part_slot.replace("{n}",String(index))}));
+ const color=rpgEl("input",{type:"color","aria-label":words.part_color});
+ const reset=rpgEl("button",{type:"button",textContent:words.colors_reset});
+ row.append(rpgEl("label",{},words.part_choose+" ",slot),rpgEl("label",{},"🎨 ",color),reset);
+ host.append(row);
+ const sync=()=>{
+  const index=Number(slot.value),packed=readSlot(index),base="#"+original.colors[index].slice(1,7);
+  color.value=packed?unpackPartColor(packed):base;
+ };
+ slot.onchange=sync;
+ color.oninput=()=>{
+  const index=Number(slot.value),base="#"+original.colors[index].slice(1,7);
+  writeSlot(index,color.value.toLowerCase()===base.toLowerCase()?0:packPartColor(color.value));
+  onChange();
+ };
+ reset.onclick=()=>{clearSlots();onChange();};
+ if(parts.length)slot.value=String(parts[0].index);
+ sync();
+ return {sync};
+}
+"""
+
+
+def _dragon_rpg_prefix() -> str:
+    grid = json.loads((Path(__file__).parent / 'london-dragon.json').read_text(encoding='utf-8'))
+    words = {
+        'part_choose': WORLD_TEXT['part_choose'][0],
+        'part_slot': WORLD_TEXT['part_slot'][0],
+        'part_color': WORLD_TEXT['part_color'][0],
+        'colors_reset': WORLD_TEXT['object_colors_reset'][0],
+        'fill': WORLD_TEXT['fill'][0],
+    }
+    return (f'const DRAGON_GRID_ORIGINAL = {json.dumps(grid, ensure_ascii=False)};\n'
+            f'const PIXEL_OBJECT_WORDS = {json.dumps(words, ensure_ascii=False)};\n'
+            + PIXEL_OBJECT_JS)
+
 
 def rpg_module(records_url: str) -> str:
     return (f'import {{saveText,saveState}} from {json.dumps(records_url)};\n'
             + f'const explorationScroll = {json.dumps(EXPLORATION_SCROLL, ensure_ascii=False)};\n'
+            + _dragon_rpg_prefix()
             + WORLD_RPG_JS)
 
 

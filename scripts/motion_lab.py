@@ -25,7 +25,9 @@ _RM = runpy.run_path(str(ROOT / "tools/rich_markdown.py"))
 TITLE, WORDS, _ = _RM["app_words"](_RM["read"](MANUSCRIPT), "motion")
 # 📝 The 📝 原稿 the panel opens with: the page's ````markdown example (## 📝 原稿の例).
 EXAMPLE = next(iter(re.findall(r"^````markdown\n(.*?)\n````$", _RM["read"](MANUSCRIPT), re.S | re.M)), "")   # 📶 none when the page is cut
+VIDEO_TRACK_COLORS = {"speech": "#2563eb", "sfx": "#ea580c", "gif": "#16a34a"}
 SCRIPT_WORDS = ("speech", "sfx", "gif", "captions", "timeline", "no_timeline", "empty", "exporting", "playing", "no_webm", "saved_webm",
+                "track_color_speech", "track_color_sfx", "track_color_gif",
                 "ended", "cannot_play", "hold_of", "start_of", "stopped", "saved_plan", "restored", "unreadable_plan",
                 "story_error", "story_ready", "diagram_ready", "story_busy",
                 "drawing_scenes", "drawn", "undrawable")   # 🎬 the module's
@@ -40,7 +42,7 @@ CSS = """
 @media(max-width:600px){#video-stage{width:min(100%,22.5rem,23.625vh)}}
 #video-stage img,#video-stage canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#111}
 #video-caption{position:absolute;left:0;right:0;bottom:0;margin:0;padding:.75rem 1rem;color:#fff;text-align:center;font:600 1rem/1.35 Meiryo,メイリオ,sans-serif;text-shadow:0 1px 2px #000;background:linear-gradient(transparent,rgba(0,0,0,.65))}
-#video-lab fieldset{margin:.75rem 0;padding:.75rem;border:1px solid var(--ui-border);border-radius:8px}
+#video-lab fieldset{margin:.75rem 0;padding:.75rem;border:1px solid var(--ui-border);border-left:4px solid var(--video-track-color,var(--ui-border));border-radius:8px}
 #video-lab textarea,#video-lab input[type=text]{width:100%}
 #motion-script{font-family:ui-monospace,monospace}
 #video-lab input[type=number]{width:min(8rem,100%)}
@@ -99,13 +101,15 @@ EDITOR_HTML = """
   </details>
   <details class="ui-panel" open data-video-sound>
     <summary>{sound}</summary>
-    <fieldset class="ui-field" data-video-track="speech">
+    <fieldset class="ui-field" data-video-track="speech" style="--video-track-color:{speech_color}">
       <legend>{speech}</legend>
+      <label class="ui-studio-row" title="{track_color_speech}">🎨 <input class="ui-input" type="color" data-track-color data-ui-draft="portfolio-video-color-speech" value="{speech_color}" aria-label="{track_color_speech}"></label>
       <p class="ui-muted">{speech_note}</p>
       <textarea class="ui-input" id="video-speech" data-ui-draft="portfolio-video-speech" rows="5" autocomplete="off" autocapitalize="sentences" placeholder="{speech_example}">{speech_example}</textarea>
     </fieldset>
-    <fieldset class="ui-field" data-video-track="sfx">
+    <fieldset class="ui-field" data-video-track="sfx" style="--video-track-color:{sfx_color}">
       <legend>{sfx}</legend>
+      <label class="ui-studio-row" title="{track_color_sfx}">🎨 <input class="ui-input" type="color" data-track-color data-ui-draft="portfolio-video-color-sfx" value="{sfx_color}" aria-label="{track_color_sfx}"></label>
       <p class="ui-muted">{sfx_note}</p>
       <div class="ui-studio-row">
         <label class="ui-button">{sfx_open}<input type="file" id="video-sfx-files" accept="audio/*" multiple hidden data-chrome-io="{sfx_io}"></label>
@@ -115,8 +119,9 @@ EDITOR_HTML = """
   </details>
   <details class="ui-panel" open data-video-visual>
     <summary>{visual}</summary>
-    <fieldset class="ui-field" data-video-track="gif">
+    <fieldset class="ui-field" data-video-track="gif" style="--video-track-color:{gif_color}">
       <legend>{gif}</legend>
+      <label class="ui-studio-row" title="{track_color_gif}">🎨 <input class="ui-input" type="color" data-track-color data-ui-draft="portfolio-video-color-gif" value="{gif_color}" aria-label="{track_color_gif}"></label>
       <p class="ui-muted">{gif_note}</p>
       <div class="ui-studio-row">
         <label class="ui-button">{gif_open}<input type="file" id="video-gif-files" accept="image/*,.gif" multiple hidden data-chrome-io="{gif_io}"></label>
@@ -188,14 +193,22 @@ const sfxPlan = () => state.sfx.map((item, index) => {
   return {id: "sfx-" + index, label: item.name || ("sfx-" + (index + 1)), start_us: Math.round(start_s * 1e6), duration_us: duration_ms * 1000, url: item.url, file: item.file};
 });
 
+const trackColor = id => editor.querySelector(`[data-video-track="${id}"] [data-track-color]`)?.value;
+const syncTrackColors = () => editor.querySelectorAll("[data-video-track]").forEach(box => {
+  const color = box.querySelector("[data-track-color]")?.value;
+  if (color) box.style.setProperty("--video-track-color", color);
+});
 const buildPlan = () => {
   const speech = speechPlan();
   const visuals = visualPlan();
   const sfx = sfxPlan();
   const tracks = [];
-  if (speech.length) tracks.push({id: "speech", label: words.speech, clips: speech.map(({id, label, start_us, duration_us}) => ({id, label, start_us, duration_us}))});
-  if (sfx.length) tracks.push({id: "sfx", label: words.sfx, clips: sfx.map(({id, label, start_us, duration_us}) => ({id, label, start_us, duration_us}))});
-  if (visuals.length) tracks.push({id: "gif", label: words.gif, clips: visuals.map(({id, label, start_us, duration_us}) => ({id, label, start_us, duration_us}))});
+  if (speech.length) tracks.push({id: "speech", label: words.speech, color: trackColor("speech"),
+    clips: speech.map(({id, label, start_us, duration_us}) => ({id, label, start_us, duration_us}))});
+  if (sfx.length) tracks.push({id: "sfx", label: words.sfx, color: trackColor("sfx"),
+    clips: sfx.map(({id, label, start_us, duration_us}) => ({id, label, start_us, duration_us}))});
+  if (visuals.length) tracks.push({id: "gif", label: words.gif, color: trackColor("gif"),
+    clips: visuals.map(({id, label, start_us, duration_us}) => ({id, label, start_us, duration_us}))});
   const duration_us = Math.max(mediaDurationUs(tracks), ...[...speech, ...sfx, ...visuals].map(c => c.start_us + c.duration_us), 0);
   return {schema: "portfolio-video-plan/1", duration_us, speech, sfx: sfx.map(({id, label, start_us, duration_us}) => ({id, label, start_us, duration_us})), visuals: visuals.map(({id, label, start_us, duration_us}) => ({id, label, start_us, duration_us})), tracks};
 };
@@ -289,6 +302,15 @@ const stopPlayback = (position_us = null) => {
   timeline?.position(position_us);
 };
 
+const paintTimelineColors = (host, rows) => {
+  if (!host || !rows?.length) return;
+  for (const row of rows) {
+    if (!row.color) continue;
+    const lane = host.querySelector(`.ui-media-track[data-track="${CSS.escape(row.id)}"]`);
+    if (!lane) continue;
+    lane.querySelectorAll(".ui-media-clip").forEach(clip => { clip.style.background = row.color; });
+  }
+};
 const renderTimeline = plan => {
   if (!timeline) return;
   try {
@@ -299,6 +321,9 @@ const renderTimeline = plan => {
       tracks.unshift(mediaSpanTrack(plan.speech.map(c => c.label), plan.speech.map(c => c.start_us), plan.duration_us, {id: "captions", label: words.captions}));
     }
     timeline.render(tracks, plan.duration_us, {label: words.timeline});
+    paintTimelineColors(timelineHost, plan.tracks);
+    const speechColor = plan.tracks.find(track => track.id === "speech")?.color;
+    if (speechColor) caption.style.outline = `3px solid ${speechColor}`;
   } catch (error) {
     timeline.clear();
     say(words.no_timeline + error.message);
@@ -683,6 +708,8 @@ $("video-open-plan").addEventListener("change", async event => {
   }
 });
 
+editor.querySelectorAll("[data-video-track] [data-track-color]").forEach(input => input.addEventListener("input", syncTrackColors));
+syncTrackColors();
 refreshPreview();
 """
 
@@ -696,8 +723,10 @@ def editor_html() -> str:
     scenes = _RM["motion"](EXAMPLE, draw=lambda body: _RM["render_fragment"](body, build_time={}))
     room = {"pyodide": _RM["_module"]("motion_chat", ROOT / "scripts/chat.py").RUNTIME["pyodide"], "sources": "rich-markdown/python.json"}
     attribute = lambda value: html.escape(json.dumps(value, ensure_ascii=False, separators=(",", ":")), quote=True)
+    colors = VIDEO_TRACK_COLORS
     return EDITOR_HTML.format_map(dict(text, title=html.escape(TITLE, quote=False), words=attribute(said), room=attribute(room),
-                                       scenes=attribute(scenes), example=html.escape(EXAMPLE, quote=False)))
+                                       scenes=attribute(scenes), example=html.escape(EXAMPLE, quote=False),
+                                       speech_color=colors["speech"], sfx_color=colors["sfx"], gif_color=colors["gif"]))
 
 
 def motion_document(ui) -> str:
