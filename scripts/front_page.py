@@ -824,7 +824,8 @@ body[data-view-mode="modern"] #projects h2::before {
   color: var(--terminal-accent);
 }
 body[data-view-mode="modern"] #profile,
-body[data-view-mode="modern"] #projects{
+body[data-view-mode="modern"] #projects,
+body[data-view-mode="modern"] #tools{
   position: relative;
   margin-top: 1rem;
   margin-bottom: 1rem;
@@ -833,7 +834,8 @@ body[data-view-mode="modern"] #projects{
   box-shadow: 6px 6px 0 rgba(88,166,255,.18);
 }
 body[data-view-mode="modern"] #profile::before,
-body[data-view-mode="modern"] #projects::before{
+body[data-view-mode="modern"] #projects::before,
+body[data-view-mode="modern"] #tools::before{
   position: absolute;
   top: -.9rem;
   left: 1rem;
@@ -844,6 +846,7 @@ body[data-view-mode="modern"] #projects::before{
 }
 body[data-view-mode="modern"] #profile::before { content: "+--[ profile ]--+"; }
 body[data-view-mode="modern"] #projects::before { content: "+--[ projects ]--+"; }
+body[data-view-mode="modern"] #tools::before { content: "+--[ tools ]--+"; }
 body[data-view-mode="modern"] .ui-tab::before{ content: "[ "; color: var(--terminal-border); }
 body[data-view-mode="modern"] .ui-tab::after{ content: " ]"; color: var(--terminal-border); }
 body[data-view-mode="modern"] .ui-tabs { gap: 0; }
