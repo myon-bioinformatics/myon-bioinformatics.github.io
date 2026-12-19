@@ -137,12 +137,12 @@ def editor_html():
     <dl id="song-pc-keys-help">""" + "".join(f"<dt><kbd>{escape(keys)}</kbd></dt><dd>{escape(action)}</dd>" for keys, action in PC_KEYS) + f"""</dl>
   </div>
   <div id="song-audio" class="ui-studio-row" hidden>
-    <button class="ui-button" id="song-play" disabled>{w("song_play")}</button>
-    <button class="ui-button" id="song-stop">{w("song_stop")}</button>
+    <button class="ui-button" type="button" id="song-play" disabled>{w("song_play")}</button>
+    <button class="ui-button" type="button" id="song-stop">{w("song_stop")}</button>
     <label class="ui-button" title="{w("song_repeat")}"><input type="checkbox" id="song-loop" data-ui-draft="portfolio-song-loop" switch aria-label="{w("song_repeat")}"> 🔁</label>
-    <button class="ui-button" id="song-save" data-chrome-io="{w("song_export")}" title="{w("song_export")}">💾</button>
+    <button class="ui-button" type="button" id="song-save" data-chrome-io="{w("song_export")}" title="{w("song_export")}">💾</button>
     <label class="ui-button" title="{w("song_import")}">📂<input type="file" id="song-open" accept=".musicxml,.xml" data-chrome-io="{w("song_import")}" hidden></label>
-    <button class="ui-button" id="song-save-toon" data-chrome-io="{w("song_export_toon")}" title="{w("song_export_toon")}">💾 TOON</button>
+    <button class="ui-button" type="button" id="song-save-toon" data-chrome-io="{w("song_export_toon")}" title="{w("song_export_toon")}">💾 TOON</button>
     <label class="ui-button" title="{w("song_import_toon")}">📂 TOON<input type="file" id="song-open-toon" accept=".toon,text/plain" data-chrome-io="{w("song_import_toon")}" hidden></label>
     <button class="ui-button" type="button" id="song-transpose-apply" title="{w("song_apply")}">🎚→✍️</button>
   </div>

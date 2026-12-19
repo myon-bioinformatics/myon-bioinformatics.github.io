@@ -49,6 +49,15 @@ def test_stage_serves_published_static_files_verbatim():
     assert not (SITE / 'site.xml').exists() and not (SITE / 'site.config.json').exists()
 
 
+def test_every_button_this_site_writes_says_its_type():
+    # 🔘 type="button" outside a form, type="submit" for a form's send; PySaiyanWeBoo's buttons are checked in PySaiyanWeBoo.
+    untyped = re.compile(r'<button(?![^>]*\btype=)[^>]*>')
+    found = [f'{path.relative_to(ROOT)}:{text.count(chr(10), 0, hit.start()) + 1}: {hit[0]}'
+             for path in sorted((*(ROOT / 'scripts').glob('*.py'), *(ROOT / 'tools').glob('*.py')))
+             for text in (path.read_text(encoding='utf-8'),) for hit in untyped.finditer(text)]
+    assert not found, found
+
+
 
 def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view():
     shell = (SITE / 'tools/index.html').read_text(encoding='utf-8')

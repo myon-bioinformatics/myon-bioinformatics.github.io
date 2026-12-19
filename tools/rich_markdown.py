@@ -1675,7 +1675,7 @@ def help_parts(ui, text, key):
         title = title.strip()
         if mark == "❓":
             fragment = render_fragment(body, build_time={}).strip()
-            sheet = ui.component_parts("sheet", fragment, id=f"{key}-manual", title=f"❓ {title}", open_label=f"❓ {title}", chrome_help=True)
+            sheet = ui.component_parts("sheet", fragment, id=f"{key}-manual", title=f"❓ {title}", open_label=f"❓ {title}", close_label="閉じる", chrome_help=True)
             sheet["css"] += studio_css(fragment)
             parts.append(sheet)
         else:
