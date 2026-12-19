@@ -1410,10 +1410,10 @@ def test_tone_composer_preserves_note_gates_rests_and_audio_clock():
         assert melody[1]["time"] - melody[0]["time"] == pytest.approx(0.25)
         timeline = editor.locator("[data-ui-media-timeline]")
         expect(timeline).to_have_attribute("data-duration-us", "500000")
-        assert timeline.locator("[data-track=track-0] .ui-media-clip").evaluate_all(
+        assert timeline.locator("[data-track=melody] .ui-media-clip").evaluate_all(
             "nodes => nodes.map(n => [n.textContent, n.dataset.startUs, n.dataset.durationUs])") == [
                 ["A4", "0", "250000"], ["C5", "250000", "250000"]]
-        assert timeline.locator("[data-track=track-0] .ui-media-lane").evaluate("el => getComputedStyle(el).position") == "relative"
+        assert timeline.locator("[data-track=melody] .ui-media-lane").evaluate("el => getComputedStyle(el).position") == "relative"
         editor.locator("#song-stop").click()
         expect(timeline).to_have_attribute("data-position-us", "0")
 
@@ -1474,7 +1474,7 @@ def test_tone_composer_preserves_note_gates_rests_and_audio_clock():
         # 🔁 the rhythm (three eighths) goes round twice, to the end of the longest track that does not loop (1.5 s)
         expect(status).to_have_text("9音を再生します。")
         assert [pluck["note"] for pluck in page.evaluate("audioTiming.plucks")] == ["C2", "F#2", "D2"] * 2 + ["C4"]
-        assert timeline.locator("[data-track=track-1] .ui-media-clip").count() == 6
+        assert timeline.locator("[data-track=chords] .ui-media-clip").count() == 6
         editor.locator("#song-stop").click()
         loops.nth(2).uncheck()
         page.evaluate("audioTiming.calls = []; audioTiming.plucks = []")
@@ -1487,7 +1487,7 @@ def test_tone_composer_preserves_note_gates_rests_and_audio_clock():
                                                        {"note": "D2", "duration": 0.25}, {"note": "C4", "duration": 0.5}]
         page.wait_for_function(sounds, timeout=3000)
         assert timeline.locator("[data-track]").evaluate_all("nodes => nodes.map(n => [n.dataset.track, n.querySelectorAll('.ui-media-clip').length])") == [
-            ["track-0", 2], ["track-1", 3], ["track-2", 1]]
+            ["melody", 2], ["chords", 3], ["rhythm", 1]]
         expect(timeline).to_have_attribute("data-duration-us", "1500000")
         editor.locator("#song-stop").click()
         assert len(recordings("sonic-pi")) == 10 and "vinyl_scratch.flac" in recordings("sonic-pi")   # the kit's nine drums, the scratch
@@ -1664,7 +1664,7 @@ def test_tone_composer_preserves_note_gates_rests_and_audio_clock():
         play.click()
         expect(status).to_have_text("2音を再生します。")
         expect(timeline).to_have_attribute("data-duration-us", "437956")
-        assert timeline.locator("[data-track=track-0] .ui-media-clip").nth(1).get_attribute("data-start-us") == "218978"
+        assert timeline.locator("[data-track=melody] .ui-media-clip").nth(1).get_attribute("data-start-us") == "218978"
         assert [call["duration"] for call in page.evaluate("audioTiming.calls")] == pytest.approx([0.218978] * 2)
         editor.locator("#song-stop").click()
         editor.locator("#song-bpm").fill("120")
@@ -1703,8 +1703,8 @@ def test_tone_composer_preserves_note_gates_rests_and_audio_clock():
         expect(timeline).to_have_attribute("data-duration-us", "3000000")
         assert sections.evaluate_all("nodes => nodes.map(n => [n.textContent, n.dataset.startUs])") == [
             ["A", "0"], ["B", "1000000"], ["A", "2000000"]]
-        assert timeline.locator("[data-track=track-0] .ui-media-clip").nth(1).get_attribute("data-start-us") == "333333"
-        assert timeline.locator("[data-track=track-0] .ui-media-clip").nth(1).get_attribute("data-duration-us") == "333334"   # ends at 666667, where the next starts
+        assert timeline.locator("[data-track=melody] .ui-media-clip").nth(1).get_attribute("data-start-us") == "333333"
+        assert timeline.locator("[data-track=melody] .ui-media-clip").nth(1).get_attribute("data-duration-us") == "333334"   # ends at 666667, where the next starts
         calls = page.evaluate("audioTiming.calls")
         assert [c["duration"] for c in calls] == pytest.approx([0.333333, 0.333334, 0.333333] * 3)
         assert calls[1]["time"] - calls[0]["time"] == pytest.approx(0.333333)
@@ -1748,7 +1748,7 @@ def test_tone_composer_preserves_note_gates_rests_and_audio_clock():
         page.wait_for_function("audioTiming.reports.some(x => x.text === '試聴が終わりました。')", timeout=6000)
         expect(timeline).to_have_attribute("data-duration-us", "2212500")
         expect(timeline).to_have_attribute("data-position-us", "0")
-        assert timeline.locator("[data-track=track-0] .ui-media-clip").evaluate_all(
+        assert timeline.locator("[data-track=melody] .ui-media-clip").evaluate_all(
             "nodes => nodes.map(n => [n.dataset.startUs, n.dataset.durationUs])") == [
                 ["250000", "250000"], ["2000000", "212500"]]
         expect(timeline.locator("[data-track=sections]")).to_have_count(0)
