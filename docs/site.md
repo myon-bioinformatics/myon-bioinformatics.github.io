@@ -224,7 +224,7 @@ project_labels[20]{name,label}:
 The 🧰 Tools cards, in shelf order: `title` (an emoji, then its one name), `text` and `text_en` (70 characters at most). A row with `in` is a tool held by that card (its own #panel, switched by the shared group controls). The shelf, Tools Home and Door show one entry per subproject; the first held view is the entrance, and the others remain accessible inside it. `words` are each name in 🌐's other languages (a row with no `tool` is the site's own: 開く, the header's skip link, a repository's 🎥 Pages and the weekly changes; 💾 📂's MusicXML words are the 🎵 music studio page's). `site` is what the one 🧰 screen says of itself (`about`, its home-screen `label`), a card picture's line when its page could not be recorded, and README's table (`readme` heading, `this_site`). Every tool is a page in `pages` with the repositories it is made from (`from`): its page is the one of this manuscript under the card's `# ` title (after a `---` line), then prose and figures (`gather:` fills in what the notes hold). A tool that is a working app also has a row in `scripts/front_page.py` (`WIRING`: `make` or `build`, saves, links), and its manuscript says where the app sits with one `app: <id>` fence, its words around it; any other page is the manuscript alone, so making or remaking it touches no Python. 🪐 gets its internal area names and sample routes from the world, not extra shelf entries. 📗 書き方の手引き (its page below) shows how to write each part.
 
 ```toon
-tools[14]{id,in,title,text,text_en}:
+tools[15]{id,in,title,text,text_en}:
   documents,"",📝 文書生成工房,"",""
   better-than-word,documents,📝 Better than Word,文章・表・図・数式を Markdown＋TOON で打って表示。📂 と 💾 に同じ形式が並び、Base64 もそろう。,"Write prose, tables, diagrams, and math in Markdown+TOON; open and save the same formats, Base64 included."
   handbook,documents,📗 書き方の手引き,原稿の書き方と出来上がりを並べた手引き。どのページをどの原稿で直すかも一覧に。,Sources beside results and which manuscript makes each page.
@@ -239,7 +239,8 @@ tools[14]{id,in,title,text,text_en}:
   listen,"",🎵 音楽スタジオ,歌詞・コード進行・曲順を組んで作曲。4 種の試験音を無加工・LPF・HPF・BPF で聴き比べる。,"Compose with lyrics, chord progressions, and song order; compare 4 test tones raw or with LPF, HPF, and BPF."
   molecule,"",⚛️ 分子ビューア,PDB・mmCIF・SDF・XYZ か PDB ID の原子を 3Dmol で回し、📏 SSIS が距離を数え図に。ファイルは端末の中だけ。,Rotate PDB/mmCIF/SDF/XYZ structures in 3Dmol and measure atomic contacts with SSIS locally in your browser.
   pyramid-sort-wave,"",🔺 ピラミッドソート・ウェーブ,280本の虹色バーを9種のソートでピラミッドに並べ、完了の白い波を流す。,"Sort 280 rainbow bars into a pyramid with 9 algorithms, then sweep a white completion wave."
-words[19]{tool,ja,en,fr,es,pt,ar,zh,ru,id,de,sw}:
+  etch-sketch,"",✏️ バーチャル・マジックスケッチ,左右2つのダイヤルで横・縦に線を引き、🫨 振るとアルミ粉が戻って消える。,"Two dials draw X and Y lines; shake to recoat the powder and erase."
+words[20]{tool,ja,en,fr,es,pt,ar,zh,ru,id,de,sw}:
   documents,文書生成工房,Document tools,Outils de documents,Herramientas de documentos,Ferramentas de documentos,أدوات المستندات,文档工具,Инструменты для документов,Alat dokumen,Dokumentwerkzeuge,Zana za hati
   better-than-word,Better than Word,Better than Word,Better than Word,Better than Word,Better than Word,Better than Word,Better than Word,Better than Word,Better than Word,Better than Word,Better than Word
   handbook,書き方の手引き,Writing guide,Guide de rédaction,Guía de redacción,Guia de escrita,دليل الكتابة,写作指南,Руководство по написанию,Panduan menulis,Schreibleitfaden,Mwongozo wa kuandika
@@ -255,11 +256,12 @@ words[19]{tool,ja,en,fr,es,pt,ar,zh,ru,id,de,sw}:
   listen,音楽スタジオ,Music studio,Studio de musique,Estudio de música,Estúdio de música,استوديو الموسيقى,音乐工作室,Музыкальная студия,Studio musik,Musikstudio,Studio ya muziki
   molecule,分子ビューア,Molecule viewer,Visionneuse de molécules,Visor de moléculas,Visualizador de moléculas,عارض الجزيئات,分子查看器,Просмотр молекул,Penampil molekul,Molekülbetrachter,Kitazamaji cha molekuli
   pyramid-sort-wave,ピラミッドソート・ウェーブ,Pyramid Sort Wave,Pyramid Sort Wave,Pyramid Sort Wave,Pyramid Sort Wave,موجة فرز الهرم,金字塔排序波,Волна пирамидальной сортировки,Pyramid Sort Wave,Pyramid Sort Wave,Pyramid Sort Wave
+  etch-sketch,バーチャル・マジックスケッチ,Virtual Etch A Sketch,Etch A Sketch virtuel,Etch A Sketch virtual,Etch A Sketch virtual,لوحة الرسم السحرية الافتراضية,虚拟神奇画板,Виртуальный волшебный экран,Etch A Sketch virtual,Virtuelle Zaubertafel,Etch A Sketch pepe
   "",開く,Open,Ouvrir,Abrir,Abrir,افتح,打开,Открыть,Buka,Öffnen,Fungua
   "",本文へ移動,Skip to content,Aller au contenu,Saltar al contenido,Ir para o conteúdo,انتقل إلى المحتوى,跳到主要内容,Перейти к содержимому,Langsung ke konten,Zum Inhalt springen,Nenda kwenye maudhui
   "",🎥 {0} の Pages,🎥 {0} Pages,🎥 Pages de {0},🎥 Pages de {0},🎥 Pages de {0},🎥 Pages {0},🎥 {0} 的 Pages,🎥 Pages {0},🎥 Pages {0},🎥 Pages von {0},🎥 Pages za {0}
   "",週次差分,Weekly changes,Changements hebdomadaires,Cambios semanales,Mudanças semanais,التغييرات الأسبوعية,每周变更,Еженедельные изменения,Perubahan mingguan,Wöchentliche Änderungen,Mabadiliko ya kila wiki
-pages[13]{tool,from}:
+pages[14]{tool,from}:
   better-than-word,markdown ascii_artist DRAgoWing Ironmate PySaiyanWeBoo myon-bioinformatics
   handbook,markdown ascii_artist DRAgoWing PySaiyanWeBoo
   maps,PySaiyanWeBoo
@@ -273,6 +275,7 @@ pages[13]{tool,from}:
   listen,SciSeqInfSuites DRAgoWing PySaiyanWeBoo
   molecule,MAKIMONO SciSeqInfSuites DRAgoWing PySaiyanWeBoo
   pyramid-sort-wave,PySaiyanWeBoo
+  etch-sketch,PySaiyanWeBoo FluidFullSpeedSimulation DRAgoWing SciSeqInfSuites
 site:
   about: myon-bioinformatics の道具を 1 つの画面で。🚪 で道具を選び、🏠 で一覧へ。
   label: 🧰 道具
@@ -3260,6 +3263,45 @@ words[1]{name,text}:
 hints[2]{target,title,text}:
   "#pyramid-sort-wave-demo",🔺 ピラミッド,280本のバーが長さ順に並ぶとピラミッドになり、白い波が掃きます。
   "#pyramid-sort-wave-demo .psw-controls",🎛️ 操作,アルゴリズム・再生・次・波・速さはこの列で切り替えます。
+```
+
+---
+
+# ✏️ バーチャル・マジックスケッチ
+
+左右2つのダイヤルを回すと、銀色の画面のアルミ粉が削れて線になる。左が横（X）、右が縦（Y）で、両方を回せば斜めや曲線。🫨 で振ると粉が少しずつ戻って絵が薄れ、何度か振ると消える。画面は [PySaiyanWeBoo](https://github.com/myon-bioinformatics/PySaiyanWeBoo) の `pswlib.etch_sketch_ui.etch_sketch_html()` が組み立て、このサイトはその公開デモを置くだけで、ダイヤルや粉の実装を持たない。
+
+```toon
+app: etch-sketch
+words[5]{name,text}:
+  noscript,このデモには JavaScript が必要です。
+  shake,🫨 振る
+  sensor,📳 センサー
+  dial_x,↔️
+  dial_y,↕️
+```
+
+ダイヤルには遊び（バックラッシュ）があり、回す向きを変えた直後は少し空回りする。ペン先は画面の端で止まり、はみ出さない。
+
+正本へのリンク：ダイヤル・遊び・端の止まり・振って消える量のモデルは [FluidFullSpeedSimulation](https://github.com/myon-bioinformatics/FluidFullSpeedSimulation) の `fluidlib/etch_sketch_sim.py`、粉の減り方の参照値は [SciSeqInfSuites](https://github.com/myon-bioinformatics/SciSeqInfSuites)、軌跡と粉の図は [DRAgoWing](https://github.com/myon-bioinformatics/DRAgoWing) の `etch_sketch_svg`、画面の部品は [PySaiyanWeBoo](https://github.com/myon-bioinformatics/PySaiyanWeBoo) が持ち、ここには複製しない。着想は [マジックスケッチの動画](https://youtube.com/shorts/cXhgeMa2aBg)。
+
+## ❓ 使い方
+
+| 操作 | できること |
+| --- | --- |
+| ↔️ ダイヤル | ドラッグ・ホイールで横に線を引く |
+| ↕️ ダイヤル | ドラッグ・ホイールで縦に線を引く |
+| ⌨️ 矢印キー・WASD | 画面を選んで押すと、上下左右に線を引く |
+| 🫨 振る | 押すたびにアルミ粉が少し戻り、線が薄れる |
+| 📳 センサー | スマホの加速度センサーを許可すると、本当に振って消せる |
+
+## 💡 ヒント
+
+```toon
+hints[3]{target,title,text}:
+  "#etch-sketch-demo .es-canvas",🖍️ 画面,ダイヤルを回すとペン先が動き、通ったところの粉が削れて線になります。
+  "#etch-sketch-demo .es-controls",🎛️ ダイヤル,左の ↔️ が横、右の ↕️ が縦。向きを変えた直後は遊びで少し空回りします。
+  "#etch-sketch-demo .es-shake",🫨 振る,押すたびに粉が戻って線が薄れます。何度か押すと消えます。
 ```
 
 ---

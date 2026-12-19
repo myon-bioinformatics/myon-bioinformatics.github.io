@@ -65,7 +65,7 @@ def test_every_view_of_the_screen_has_one_h1():
     page = (SITE / PAGES.SHELL_PAGE).read_text(encoding='utf-8')
     made = {tool['id'] for tool in PAGES._front_module().portal_tools() if 'make' in tool}
     views = [view for view in re.finditer(r'<section id="([\w-]+)" data-ui-view\b', page)]
-    assert {'simulation', 'pyramid-sort-wave', 'chat', 'motion'} <= made <= {view[1] for view in views}
+    assert {'simulation', 'pyramid-sort-wave', 'etch-sketch', 'chat', 'motion'} <= made <= {view[1] for view in views}
     for view, after in zip(views, [*views[1:], None]):
         if view[1] not in made:
             continue
@@ -914,6 +914,25 @@ def test_pyramid_sort_wave_panel_is_pswb_module_with_canonical_links():
     assert not (SITE / "tools/pyramid-sort-wave/index.html").is_file()
 
 
+def test_etch_sketch_panel_is_pswb_module_with_two_dials_and_canonical_links():
+    """✏️ The Virtual Etch A Sketch (#685): PSWB's etch_sketch_html() in the one screen at tools/#etch-sketch, one h1 (the
+    manuscript's title), its canvas, ↔️ ↕️ dials, 🫨 shake and 📳 sensor buttons in the manuscript's words, Meiryo first, and the
+    manuscript linking FFSS (the model), SSIS, DRAgoWing and PSWB instead of duplicating their logic here."""
+    panel = shell_panel("etch-sketch")
+    title, words, _ = PAGES._rich().app_words(SITE_READ("docs/site.md#etch-sketch"), "etch-sketch")
+    assert re.findall(r"<h1\b[^>]*>(.*?)</h1>", re.sub(r"<(script|style)\b.*?</\1>", "", panel, flags=re.S)) == [title]
+    assert panel.count('id="etch-sketch-demo"') == 1 and 'class="es-canvas" width="480" height="320"' in panel
+    for axis, name in (("x", "dial_x"), ("y", "dial_y")):
+        assert f'data-axis="{axis}" role="slider"' in panel and f">{words[name]}</div>" in panel, axis
+    for button, name in (("es-shake", "shake"), ("es-motion", "sensor")):
+        assert f'class="es-btn {button}">{words[name]}</button>' in panel, button
+    assert "DeviceMotionEvent.requestPermission" in panel and "font-family:Meiryo,メイリオ,sans-serif" in panel
+    assert "font-family:system-ui,sans-serif" not in panel   # 🔤 the demo's own stack was restated
+    for repo in ("PySaiyanWeBoo", "FluidFullSpeedSimulation", "SciSeqInfSuites", "DRAgoWing"):
+        assert f"https://github.com/myon-bioinformatics/{repo}" in panel, repo
+    assert not (SITE / "tools/etch-sketch/index.html").is_file()
+
+
 def test_simplex_cells_reorders_the_provider_without_changing_its_scripts():
     card = next(tool for tool in PAGES._front_module().portal_tools() if tool["id"] == "simplex-cells")
     source = card["source"]
@@ -1232,7 +1251,7 @@ def test_a_tools_card_shows_its_moving_sample_and_the_picture_opens_the_tool(tmp
         entry = [(f"{tool['title']} →", f"./tools/#{tool['id']}") for tool in held]      # a held tool, by its own title (🚪 names it so)
         assert card['links'][:len(own or entry)] == (own or entry) and (own or entry), card['id']
     tools = front.portal_tools()                                                # 🧰 every tool once, whoever shows it; no card is a tool twice
-    assert len({tool["id"] for tool in tools}) == len(tools) == 13 and len(front.PORTAL) == 12
+    assert len({tool["id"] for tool in tools}) == len(tools) == 14 and len(front.PORTAL) == 13
     assert {"simplex-cells", "model-studio"} <= {tool["id"] for tool in tools} and "heatmap" not in {tool["id"] for tool in tools}
     assert "documents" not in {tool["id"] for tool in tools} and not any("with" in tool for card in holders for tool in card["with"])
     assert set(holders[0]["words"]) >= {"文書生成工房", "Better than Word", "書き方の手引き"} and "テスト結果" in next(card for card in front.PORTAL if card["id"] == "chat")["words"]

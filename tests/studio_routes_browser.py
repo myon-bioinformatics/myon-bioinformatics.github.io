@@ -1068,6 +1068,65 @@ def test_pocket_lab_runs_each_simulation_from_makimono_modules(molecule_chromium
         assert not errors, errors
 
 
+@pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged Pages artifact")
+@pytest.mark.parametrize("width", [320, 1280])
+def test_etch_sketch_dials_draw_clamp_at_the_wall_and_shakes_recoat(staged_chromium, width):
+    """✏️ tools/#etch-sketch (#685): PSWB's two dials carve ink through the powder (⌨️ → for ↔️, the 🖱️ wheel on ↕️), the pen stops
+    at the canvas wall, and each 🫨 brings the powder back until no ink is left; 📳 asks no permission where the browser needs none,
+    and the page does not scroll sideways. Frames go to $STUDIO_CLIPBOARD_EVIDENCE (or test-results/etch-sketch) as
+    etch-sketch-<width>-<UTC>.gif."""
+    import pysaiyanweboo as ui
+
+    origin = os.environ["STUDIO_ORIGIN"]
+    with staged_chromium.new_context(viewport={"width": width, "height": 800}) as context:
+        page = context.new_page()
+        errors = []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.goto(f"{origin}/tools/#etch-sketch")
+        demo = page.locator("#etch-sketch-demo")
+        canvas, dial_x, dial_y = demo.locator(".es-canvas"), demo.locator('[data-axis="x"]'), demo.locator('[data-axis="y"]')
+        expect(canvas).to_be_visible()
+        ink = ("c => { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let ink = 0;"
+               " for (let i = 0; i < d.length; i += 4) ink += Math.max(0, 170 - d[i]); return ink; }")   # 🖍️ powder is ≥ 178
+        edge = "c => Math.min(...c.getContext('2d').getImageData(c.width - 3, c.height / 2 - 2, 3, 4).data.filter((_, i) => i % 4 === 0))"
+        assert canvas.evaluate(ink) == 0
+        demo.evaluate("el => el.scrollIntoView({block: 'center'})")
+        cam = ui.GifCamera(page, crop="#etch-sketch-demo")
+        cam.hold(300)
+        demo.focus()
+        for _ in range(8):
+            page.keyboard.press("ArrowRight")
+            cam.hold(60)
+        drawn = canvas.evaluate(ink)
+        assert drawn > 0 and "--angle" in (dial_x.get_attribute("style") or "")
+        for _ in range(60):                                                          # 🧱 far past the right wall
+            page.keyboard.press("ArrowRight")
+        assert canvas.evaluate(edge) < 100                                           # the pen sits at the wall, inside the canvas
+        cam.hold(200)
+        dial_y.hover()
+        for _ in range(6):
+            page.mouse.wheel(0, 100)
+            cam.hold(80)
+        expect(dial_y).to_have_attribute("style", re.compile("--angle"))
+        before = canvas.evaluate(ink)
+        assert before > drawn
+        demo.locator(".es-motion").click()                                           # 📳 Chromium asks nothing: no error, nothing drawn
+        assert canvas.evaluate(ink) == before
+        left = before
+        for _ in range(12):
+            demo.locator(".es-shake").click()
+            cam.hold(120)
+            now = canvas.evaluate(ink)
+            assert now < left or now == 0, (left, now)                               # 🫨 each shake recoats some powder
+            left = now
+        assert left == 0                                                             # until the drawing is gone
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+        folder = Path(os.environ.get("STUDIO_CLIPBOARD_EVIDENCE") or Path(__file__).resolve().parents[1] / "test-results/etch-sketch")
+        target = ui.gif_targets(folder, [f"etch-sketch-{width}"], run_details=["timestamp"])
+        target[f"etch-sketch-{width}"].write_bytes(ui.encode_gif(cam.shots, width=min(width, 600)))
+        assert not errors, errors
+
+
 @pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged Pages artifact with MAKIMONO's 3dmol.mjs")
 @pytest.mark.parametrize("width", [320, 1280])
 def test_molecule_viewer_loads_3dmol_on_demand_and_turns_the_atoms(molecule_chromium, width):

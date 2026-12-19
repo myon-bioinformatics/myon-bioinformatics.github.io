@@ -66,7 +66,8 @@ WIRING = {
  'listen': {'make': 'scripts/listen_lab.py:listen_panel'},
  'molecule': {'make': 'molecule_panel'},
  'simulation': {'make': 'scripts/pocket_lab.py:pocket_panel'},
- 'pyramid-sort-wave': {'make': 'scripts/sort_wave_lab.py:pyramid_panel'}}
+ 'pyramid-sort-wave': {'make': 'scripts/sort_wave_lab.py:pyramid_panel'},
+ 'etch-sketch': {'make': 'scripts/sort_wave_lab.py:etch_panel'}}
 LANGUAGES = ('en', 'fr', 'es', 'pt', 'ar', 'zh', 'ru', 'id', 'de', 'sw')   # 🌐 the order of a ``words`` row
 
 
