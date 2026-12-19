@@ -14,6 +14,8 @@ import re
 from html import escape
 from pathlib import Path
 
+from scripts.studio_appearance import TRACK_DEFAULT_COLORS as TRACK_COLORS, VENDOR_JS, vendor_js_asset
+
 PLAYER = "tools/listen/audition.mjs"   # 🎵 the player beside the card's folder: its ../vendor/ is the screen's tools/vendor/
 OCTAVE = "C D♭ D E♭ E F G♭ G A♭ A B♭ B".split()   # 🎹 one octave with its ♭ keys: the keypad and the song's key
 # 📝 What the composer says is the manuscript's: docs/site.md#listen, its app: listen fence (the ``song_`` words, and ``abbr``),
@@ -29,10 +31,7 @@ KEYS = ((WORDS["song_major"], "C G D A E B G♭ D♭ A♭ E♭ B♭ F"), (WORDS[
 # because Ctrl / ⌘ / Alt with a digit switch the browser's tabs (Alt on Linux) and Alt with an arrow goes back or forward.
 PC_KEYS = tuple((keys, WORDS[name]) for keys, name in (("1〜7", "song_pc_degrees"), ("8 9", "song_pc_up"), ("0", "song_pc_rest"),
                 ("⇧ Shift + 1〜9", "song_pc_flat"), ("⇧ Shift + ← →", "song_pc_fifths"), ("⇧ Shift + ↑ ↓", "song_pc_octave")))
-# 🎚 Default tracks: (stable id, name, voice, chords, loop, text, timeline color).
-TRACK_COLORS = ("#2563eb", "#16a34a", "#ea580c", "#9333ea", "#0891b2", "#ca8a04",
-                "#db2777", "#4f46e5", "#059669", "#dc2626", "#7c3aed", "#0d9488",
-                "#c026d3", "#65a30d", "#e11d48", "#0284c7")
+# 🎚 Default tracks: (stable id, name, voice, chords, loop, text).
 TRACKS = (("melody", WORDS["song_melody"], "piano", False, False, "C4 E4 G4 C5"),
           ("chords", WORDS["song_chords"], "guitar", True, False, WORDS["song_chord_text"]),
           ("rhythm", WORDS["song_rhythm"], "drums", False, True, "C2♩ F♯2♩ D2♩ F♯2♩"),
@@ -40,13 +39,12 @@ TRACKS = (("melody", WORDS["song_melody"], "piano", False, False, "C4 E4 G4 C5")
 
 
 def _track_fieldset(index, track_id, name, voice, chords, loop, text):
-    """One track editor box: id, appearance color, and the same controls as before."""
+    """One track editor box: domain controls; appearance is edited in the shared track-appearance panel."""
     w = _said
     color = TRACK_COLORS[index % len(TRACK_COLORS)]
-    return f"""  <fieldset class="ui-field" data-song-track="{escape(name, quote=True)}" data-track-id="{escape(track_id, quote=True)}" style="--song-track-color:{color}">
+    return f"""  <fieldset class="ui-field" data-song-track="{escape(name, quote=True)}" data-track-id="{escape(track_id, quote=True)}" style="--studio-track-color:{color}">
     <legend><input class="ui-input" type="text" data-track-name autocomplete="off" value="{escape(name, quote=True)}" aria-label="{w("song_name_of", name=name)}"> <code class="ui-muted" data-track-now translate="no">--</code></legend>
     <div class="ui-studio-row">
-      <label title="{w("song_color")}">🎨 <input class="ui-input" type="color" data-track-color data-ui-draft="portfolio-song-color-{index}" value="{color}" aria-label="{w("song_color_of", name=name)}"></label>
       <label hidden>🎛 <select class="ui-input" data-track-voice="{voice}" aria-label="{w("song_voice_of", name=name)}"></select></label>
       <label title="{w("song_transpose")}">🎚 <input class="ui-input" type="number" data-track-transpose autocomplete="off" data-ui-draft="portfolio-song-transpose-{index}" value="0" min="-24" max="24" step="1" required aria-label="{w("song_transpose_of", name=name)}"></label>
       <label title="{w("song_chords_title")}"><input type="checkbox" switch data-track-chords data-ui-draft="portfolio-song-chords-{index}"{" checked" if chords else ""} aria-label="{w("song_chords_of", name=name)}"> 🎹</label>
@@ -100,6 +98,7 @@ def editor_html():
   <div class="ui-studio-row">
     <button class="ui-button" type="button" id="song-track-add" title="{w("song_add_track")}">➕ {w("song_add_track")}</button>
   </div>
+  <div data-song-appearance-host aria-label="{w("studio_track_appearance")}"></div>
   <div id="song-keys" role="group" aria-label="{w("song_keypad")}">
     <div class="listen-piano">""" + "".join(
     f'<button class="{"listen-piano-black" if "♭" in name else "listen-piano-white"}" type="button" translate="no" data-note="{name}">{name}</button>' for name in OCTAVE) + """</div>
@@ -228,6 +227,7 @@ import "../vendor/pswb/js/records.js";
 import {pythonRoom} from "../vendor/pswb/js/async-task.js";
 import {createAudioPlayer} from "../vendor/pswb/js/studio-audio.js";
 import {createMediaTimeline, mediaAudioTrack, mediaDurationUs, mediaSpanTrack, secondsToMediaUs} from "../vendor/pswb/js/media-timeline.js";
+import {bindStudioTrackAppearance, normalizeAppearance, defaultAppearance, applyTrackChrome, paintTimelineAppearances} from "../vendor/portfolio-studio-appearance.js";
 
 // PSWB plays the editor's integer-microsecond note plan. Its observed clock reports seconds;
 // convert that position once for both the timeline and current section.
@@ -238,15 +238,6 @@ const timelineHost = document.getElementById("song-timeline");
 const timelineStatus = document.getElementById("song-timeline-status");
 const timeline = timelineHost && createMediaTimeline(timelineHost);
 const TRACK_COLORS = SONG_TRACK_COLORS;
-const paintTimelineColors = (host, rows) => {
-  if (!host || !rows?.length) return;
-  for (const row of rows) {
-    if (!row.color) continue;
-    const lane = host.querySelector(`.ui-media-track[data-track="${CSS.escape(row.id)}"]`);
-    if (!lane) continue;
-    lane.querySelectorAll(".ui-media-clip").forEach(clip => { clip.style.background = row.color; });
-  }
-};
 const player = createAudioPlayer(() => import("../vendor/tone-studio.min.js"), undefined, 4000, {
   position: elapsed => {
     const positionUs = elapsed === null ? null : secondsToMediaUs(elapsed);
@@ -294,7 +285,7 @@ document.addEventListener("studio-audio-play", async ({detail}) => {
         if (detail.sections) tracks.unshift(mediaSpanTrack(detail.sections.labels, detail.sections.starts_us,
           duration, {label: words.song_order}));
         timeline.render(tracks, duration, {label: words.song_timeline});
-        paintTimelineColors(timelineHost, detail.tracks);
+        paintTimelineAppearances(timelineHost, detail.tracks);
       } catch (error) {
         // A display-only bound (e.g. overlap or a long section label) must not prevent an existing playable score.
         timeline.clear();
@@ -346,36 +337,55 @@ if (editor) {
   // 🎚 A track: its voice, its transposition, whether it plays chords, and its text. A text with "name = …" lines is the
   // song's parts: QueRyu puts them in the song's order. SSIS reads the tokens (and moves the whole track).
   const trackBoxes = () => [...editor.querySelectorAll("[data-song-track]")];
-  const syncTrackAppearance = box => {
-    const color = box.querySelector("[data-track-color]")?.value;
-    if (color) box.style.setProperty("--song-track-color", color);
+  const trackAppearances = new Map();
+  const trackIndex = id => Math.max(0, trackBoxes().findIndex(box => box.dataset.trackId === id));
+  const readAppearance = id => trackAppearances.get(id) ?? defaultAppearance(trackIndex(id), TRACK_COLORS);
+  const writeAppearance = (id, appearance) => { trackAppearances.set(id, appearance); };
+  const resetAppearance = id => writeAppearance(id, defaultAppearance(trackIndex(id), TRACK_COLORS));
+  const syncTrackChrome = box => {
+    applyTrackChrome(box, readAppearance(box.dataset.trackId));
     const name = box.querySelector("[data-track-name]")?.value?.trim();
     if (name) box.dataset.songTrack = name;
   };
+  const syncAllTrackChrome = () => trackBoxes().forEach(syncTrackChrome);
+  let appearancePanel;
+  const appearanceHost = editor.querySelector("[data-song-appearance-host]");
+  if (appearanceHost) {
+    appearancePanel = bindStudioTrackAppearance({
+      words, colors: TRACK_COLORS, host: appearanceHost,
+      listTracks: () => trackBoxes().map(box => ({
+        id: box.dataset.trackId,
+        label: box.querySelector("[data-track-name]").value.trim() || box.dataset.songTrack,
+      })),
+      readAppearance, writeAppearance, resetAppearance,
+      onChange: () => syncAllTrackChrome(),
+    });
+  }
   const tracks = () => trackBoxes().map(box => ({
     id: box.dataset.trackId, name: box.querySelector("[data-track-name]").value.trim() || box.dataset.songTrack,
     voice: box.querySelector("[data-track-voice]").value, chords: box.querySelector("[data-track-chords]").checked,
     loop: box.querySelector("[data-track-loop]").checked, solo: box.querySelector("[data-track-solo]").checked,
     mute: box.querySelector("[data-track-mute]").checked, now: box.querySelector("[data-track-now]"),
     transpose: Number(box.querySelector("[data-track-transpose]").value),
-    color: box.querySelector("[data-track-color]").value,
+    appearance: readAppearance(box.dataset.trackId),
     text: box.querySelector("[data-track-text]").value}));
   const renumberDraftKeys = () => trackBoxes().forEach((box, index) => {
     for (const field of box.querySelectorAll("[data-ui-draft^='portfolio-song-']"))
       field.dataset.uiDraft = field.dataset.uiDraft.replace(/-\d+$/, "-" + index);
   });
-  const addTrackBox = ({id, name, voice, color, text = "", chords = false, loop = false, transpose = 0} = {}) => {
+  const addTrackBox = ({id, name, voice, appearance, text = "", chords = false, loop = false, transpose = 0} = {}) => {
     const host = editor.querySelector("[data-song-tracks]");
     const model = trackBoxes()[0];
     const box = model.cloneNode(true);
     const index = trackBoxes().length;
-    box.dataset.trackId = id || ("track-" + (index + 1));
+    const trackId = id || ("track-" + (index + 1));
+    box.dataset.trackId = trackId;
     box.dataset.songTrack = name || word("song_track_default", {n: index + 1});
-    box.style.setProperty("--song-track-color", color || TRACK_COLORS[index % TRACK_COLORS.length]);
+    writeAppearance(trackId, normalizeAppearance(appearance, index, TRACK_COLORS,
+      undefined, appearance?.color ?? appearance));
     box.querySelector("[data-track-name]").value = name || word("song_track_default", {n: index + 1});
     box.querySelector("[data-track-voice]").dataset.trackVoice = voice || "piano";
     box.querySelector("[data-track-voice]").value = voice || "piano";
-    box.querySelector("[data-track-color]").value = color || TRACK_COLORS[index % TRACK_COLORS.length];
     box.querySelector("[data-track-transpose]").value = String(transpose);
     box.querySelector("[data-track-chords]").checked = Boolean(chords);
     box.querySelector("[data-track-loop]").checked = Boolean(loop);
@@ -385,7 +395,8 @@ if (editor) {
     box.querySelector("[data-track-now]").textContent = "--";
     host.append(box);
     renumberDraftKeys();
-    syncTrackAppearance(box);
+    syncTrackChrome(box);
+    appearancePanel?.refreshOptions();
     return box;
   };
   const ensureTrackBoxes = count => {
@@ -406,21 +417,28 @@ if (editor) {
     set(box.querySelector("[data-track-transpose]"), track.transpose ?? 0);
     set(box.querySelector("[data-track-chords]"), track.chords);
     set(box.querySelector("[data-track-loop]"), track.loop);
-    set(box.querySelector("[data-track-color]"), track.color || TRACK_COLORS[index % TRACK_COLORS.length]);
+    writeAppearance(box.dataset.trackId, normalizeAppearance(track.appearance, index, TRACK_COLORS,
+      undefined, track.color ?? track.appearance?.color));
     const text = track.text ?? track.notes?.map(({note, value}) =>
       (note ?? "null") + (value === 8 ? "" : $("song-unit").querySelector(`[data-value="${value}"]`)?.value ?? "")).join(" ");
     set(box.querySelector("[data-track-text]"), text ?? "");
-    syncTrackAppearance(box);
+    syncTrackChrome(box);
   };
   editor.querySelector("[data-song-tracks]").addEventListener("input", ({target}) => {
     const box = target.closest("[data-song-track]");
-    if (box && (target.matches("[data-track-color]") || target.matches("[data-track-name]"))) syncTrackAppearance(box);
+    if (box && target.matches("[data-track-name]")) {
+      syncTrackChrome(box);
+      appearancePanel?.refreshOptions();
+    }
   });
   editor.querySelector("[data-song-tracks]").addEventListener("click", ({target}) => {
     const remove = target.closest("[data-track-remove]");
     if (!remove || trackBoxes().length <= 1) return;
-    remove.closest("[data-song-track]").remove();
+    const removed = remove.closest("[data-song-track]");
+    trackAppearances.delete(removed.dataset.trackId);
+    removed.remove();
     renumberDraftKeys();
+    appearancePanel?.refreshOptions();
   });
   $("song-track-add")?.addEventListener("click", () => {
     if (trackBoxes().length >= 16) return $("song-status").textContent = words.song_track_limit;
@@ -429,7 +447,7 @@ if (editor) {
   });
   const scoreDocument = () => ({
     key: $("song-key").value, bpm: Number($("song-bpm").value), order: $("song-order").value, lyrics: $("song-lyrics").value,
-    tracks: tracks().map((track, index) => ({...track, color: track.color || TRACK_COLORS[index % TRACK_COLORS.length]})),
+    tracks: tracks().map(track => ({...track, appearance: readAppearance(track.id)})),
   });
   const resetNow = () => { for (const el of editor.querySelectorAll("[data-track-now]")) el.textContent = "--"; };
   const planned = async (track, transpose, times = 1) => {
@@ -473,7 +491,7 @@ if (editor) {
       const sections = played.find(track => track.sections)?.sections;
       songSections.replaceChildren(...(sections?.labels ?? []).map(name => Object.assign(document.createElement("li"), {textContent: name})));
       document.dispatchEvent(new CustomEvent("studio-audio-play", { detail: {
-        tracks: played.map(({id, name, voice, notes, color}) => ({id, name, color, notes: notes.map(note => ({...note, track: id, voice: voice || undefined}))})),
+        tracks: played.map(({id, name, voice, notes, appearance}) => ({id, name, appearance, notes: notes.map(note => ({...note, track: id, voice: voice || undefined}))})),
         sections, report,
         position: positionUs => {
           if (sections) setCurrentItem(songSections, positionUs === null ? null : sections.starts_us.findLastIndex(start => start <= positionUs));
@@ -1091,10 +1109,16 @@ if (editor) {
       report(word("song_opened_toon", {name: file.name, count: score.tracks.length}));
     } catch (error) { if (mine === turn) report(say(error, words.song_cannot_open)); }
   };
-  trackBoxes().forEach(syncTrackAppearance);
+  trackBoxes().forEach((box, index) => {
+    if (!trackAppearances.has(box.dataset.trackId))
+      writeAppearance(box.dataset.trackId, defaultAppearance(index, TRACK_COLORS));
+    syncTrackChrome(box);
+  });
+  appearancePanel?.refreshOptions();
 }
 """).replace("PYODIDE", json.dumps(pyodide)).replace("SONG_TRACK_COLORS", json.dumps(TRACK_COLORS)
-       ).replace("SONG_WORDS", json.dumps({name: text for name, text in WORDS.items() if name.startswith("song_")}))
+       ).replace("SONG_WORDS", json.dumps({name: text for name, text in WORDS.items()
+                                           if name.startswith("song_") or name.startswith("studio_")}))
 
 def attach_music_view(panels):
     """Mount the composer in the music view (``tools/#listen``); False when that view is not staged or the composer is already
@@ -1121,7 +1145,7 @@ def publish(site):
     if 'data-music-editor data-ui-records>' not in (shell.read_text(encoding="utf-8") if shell.is_file() else ""):
         print("⏸ 🎵 the composer is not staged (no listen panel in this build)")
         return False
-    required = (PLAYER, "tools/vendor/pswb/js/studio-audio.js", "tools/vendor/pswb/js/media-timeline.js", "tools/vendor/pswb/js/sfx.js",
+    required = (PLAYER, VENDOR_JS, "tools/vendor/pswb/js/studio-audio.js", "tools/vendor/pswb/js/media-timeline.js", "tools/vendor/pswb/js/sfx.js",
                 "tools/listen/python.json",
                 # 🎸 🥁 🐕 the recordings' licences (CC BY 3.0, CC0) travel with them
                 *(f"tools/vendor/{folder}.LICENSE.txt" for folder in ("guitar-acoustic", "sonic-pi", "esc-10")))

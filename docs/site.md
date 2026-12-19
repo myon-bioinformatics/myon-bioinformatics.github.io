@@ -2431,7 +2431,7 @@ hints[4]{target,title,text}:
 
 ```toon
 app: motion
-words[74]{name,text}:
+words[78]{name,text}:
   script,📝 原稿
   script_note,Markdown＋TOON。`---` で区切った1枚が1場面、見出しが字幕、`|1500` で長さ（ms）。図（DRAgoWing の棒・折れ線・動く図など）がコマになります。
   draw,🎨 コマにする
@@ -2465,14 +2465,18 @@ words[74]{name,text}:
   layer_plan,🧱 計画 JSON
   layer_tracks,🎚 トラック要約
   tracks,トラック
-  track_color,トラックの色
-  track_color_en,Track color
-  track_color_speech,🗣️ 読み上げの色
-  track_color_speech_en,Speech track color
-  track_color_sfx,💿 効果音の色
-  track_color_sfx_en,SFX track color
-  track_color_gif,🎞 映像の色
-  track_color_gif_en,Visual track color
+  studio_track_choose,トラック
+  studio_track_choose_en,Track
+  studio_appearance_color,色
+  studio_appearance_color_en,Color
+  studio_appearance_font,フォント
+  studio_appearance_font_en,Font
+  studio_appearance_size,サイズ（px）
+  studio_appearance_size_en,Size (px)
+  studio_appearance_reset,見た目を元に戻す
+  studio_appearance_reset_en,Reset appearance
+  studio_track_appearance,トラックの見た目
+  studio_track_appearance_en,Track appearance
   sound,🔊 サウンド
   speech,🗣️ 読み上げ
   speech_note,1行が1フレーズ。任意で `|1200` のように長さ（ms）を付けます。未指定は文字数から見積ります。
@@ -2830,7 +2834,7 @@ hints[4]{target,title,text}:
 
 ```toon
 app: listen
-words[182]{name,text}:
+words[190]{name,text}:
   sine,〰️ 正弦波（440 Hz）
   chord,🎹 A メジャーコード
   noise,🌫️ ノイズ（シード固定）
@@ -2876,10 +2880,18 @@ words[182]{name,text}:
   song_track_default_en,"Track {n}"
   song_name_of,"{name} の名前"
   song_name_of_en,"Name of {name}"
-  song_color,トラックの色
-  song_color_en,Track color
-  song_color_of,"{name} の色"
-  song_color_of_en,"Color of {name}"
+  studio_track_choose,トラック
+  studio_track_choose_en,Track
+  studio_appearance_color,色
+  studio_appearance_color_en,Color
+  studio_appearance_font,フォント
+  studio_appearance_font_en,Font
+  studio_appearance_size,サイズ（px）
+  studio_appearance_size_en,Size (px)
+  studio_appearance_reset,見た目を元に戻す
+  studio_appearance_reset_en,Reset appearance
+  studio_track_appearance,トラックの見た目
+  studio_track_appearance_en,Track appearance
   song_export_toon,TOON を書き出す
   song_export_toon_en,Export TOON
   song_import_toon,TOON を読み込む

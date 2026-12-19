@@ -1,18 +1,13 @@
-"""Song document as TOON: track order, names, voices, text, and colors (not MusicXML)."""
+"""Song document as TOON: track order, names, voices, text, and per-track appearance (not MusicXML)."""
 from __future__ import annotations
 
 import importlib.util
-import re
 import sys
 from pathlib import Path
 
+from scripts.studio_appearance import normalize_appearance
+
 _ROOT = Path(__file__).resolve().parents[1]
-_TRACK_COLORS = (
-    "#2563eb", "#16a34a", "#ea580c", "#9333ea", "#0891b2", "#ca8a04",
-    "#db2777", "#4f46e5", "#059669", "#dc2626", "#7c3aed", "#0d9488",
-    "#c026d3", "#65a30d", "#e11d48", "#0284c7",
-)
-_HEX = re.compile(r"^#[0-9a-fA-F]{6}$")
 
 
 def _codec():
@@ -35,10 +30,6 @@ def _codec():
     return module
 
 
-def default_color(index: int) -> str:
-    return _TRACK_COLORS[index % len(_TRACK_COLORS)]
-
-
 def _yes(value) -> bool:
     if isinstance(value, bool):
         return value
@@ -49,14 +40,8 @@ def _yes(value) -> bool:
     raise ValueError(f"invalid boolean: {value!r}")
 
 
-def _color(value, *, index: int) -> str:
-    if not isinstance(value, str) or not _HEX.fullmatch(value):
-        return default_color(index)
-    return value.lower()
-
-
 def read_document(text: str) -> dict:
-    """``{key, bpm, order?, lyrics?, tracks: [{id, name, voice, transpose, chords, loop, text, color}]}``."""
+    """``{key, bpm, order?, lyrics?, tracks: [{id, name, voice, transpose, chords, loop, text, appearance}]}``."""
     if not isinstance(text, str) or not text.strip():
         raise ValueError("empty song document")
     payload = _codec().loads(text, strict=True)
@@ -96,6 +81,11 @@ def read_document(text: str) -> dict:
             text_value = ""
         if not isinstance(text_value, str):
             raise ValueError("track text must be a string")
+        appearance = normalize_appearance(
+            row.get("appearance"),
+            index=index,
+            legacy_color=row.get("color") if isinstance(row.get("color"), str) else None,
+        )
         tracks.append({
             "id": track_id,
             "name": name,
@@ -104,7 +94,7 @@ def read_document(text: str) -> dict:
             "chords": _yes(row.get("chords")),
             "loop": _yes(row.get("loop")),
             "text": text_value,
-            "color": _color(row.get("color", ""), index=index),
+            "appearance": appearance,
         })
     order = song.get("order", "")
     lyrics = song.get("lyrics", "")
@@ -133,6 +123,11 @@ def _normalize(score: dict) -> dict:
         "tracks": [],
     }
     for index, track in enumerate(tracks):
+        appearance = normalize_appearance(
+            track.get("appearance"),
+            index=index,
+            legacy_color=track.get("color") if isinstance(track.get("color"), str) else None,
+        )
         body["tracks"].append({
             "id": track["id"],
             "name": track["name"],
@@ -141,6 +136,6 @@ def _normalize(score: dict) -> dict:
             "chords": "yes" if track.get("chords") else "no",
             "loop": "yes" if track.get("loop") else "no",
             "text": track.get("text", ""),
-            "color": _color(track.get("color", ""), index=index),
+            "appearance": appearance,
         })
     return body
