@@ -1,10 +1,12 @@
 """🧰 PySaiyanWeBoo's Canvas demos, each hosted as a 🧰 Tools panel: 🔺 Pyramid Sort Wave (#607) and ✏️ Etch A Sketch (#685).
 
-Each demo is its canonical owner's module (``pswlib.pyramid_sort_wave.pyramid_sort_wave_html``, PySaiyanWeBoo #552;
+Each demo is its canonical owner's module (``pswlib.pyramid_sort_wave.pyramid_sort_wave_html``, PySaiyanWeBoo #552/#568,
+replaying the sort traces of FFSS's ``pyramid_sort_wave_ffss.run_experiment`` vendored at ``vendor/`` (#684);
 ``pswlib.etch_sketch_ui.etch_sketch_html``, PySaiyanWeBoo #553); this site only places it on the one screen, with its
 manuscript (``docs/site.md#<id>``) around it linking the owner repositories. No sorting, dial or powder logic is
 duplicated here.
 """
+import dataclasses
 import html
 import runpy
 from pathlib import Path
@@ -36,9 +38,12 @@ def pyramid_panel(ui):
     from pswlib.pyramid_sort_wave import pyramid_sort_wave_html
 
     def make(title, _words):
+        # 🌊 FFSS sorts at build time (its defaults: 280 bars, seed 42, Bogo capped at 1000); the Canvas only replays them.
+        ffss = runpy.run_path(str(ROOT / "vendor/pyramid_sort_wave_ffss.py"))   # 📦 vendor.lock.json pins it
+        traces = [dataclasses.asdict(trace) for trace in ffss["run_experiment"]()]
         # 🔤 This site asks for Meiryo first on every page (the Pages font check);
         # the module's own stack is the one declaration restated here.
-        demo = pyramid_sort_wave_html(title=title, element_id="pyramid-sort-wave-demo").replace(
+        demo = pyramid_sort_wave_html(title=title, element_id="pyramid-sort-wave-demo", traces=traces).replace(
             'font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif',
             "font-family:Meiryo,メイリオ,sans-serif")
         # 🔢 The view's h1 is its title; the module's algorithm name is a heading under it (#620: one h1 per view).
