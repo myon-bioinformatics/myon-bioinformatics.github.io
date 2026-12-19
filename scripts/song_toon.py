@@ -1,10 +1,23 @@
 """Song document as TOON: track order, names, voices, text, and per-track appearance (not MusicXML)."""
 from __future__ import annotations
 
-if __package__ == "scripts":
-    from vendor.ironlib.json_structure import dump_toon, parse_toon
-else:  # The existing Pyodide room mounts ironlib beside this module.
-    from ironlib.json_structure import dump_toon, parse_toon
+import importlib.util
+from pathlib import Path
+
+
+def _toon_codec():
+    """Load Ironmate's TOON codec by path; the Pyodide room mounts ironlib beside this module."""
+    if __package__ != "scripts":
+        from ironlib.json_structure import dump_toon, parse_toon
+        return dump_toon, parse_toon
+    path = Path(__file__).resolve().parents[1] / "vendor/ironlib/json_structure.py"
+    spec = importlib.util.spec_from_file_location("portfolio_song_json_structure", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module.dump_toon, module.parse_toon
+
+
+dump_toon, parse_toon = _toon_codec()
 
 
 def _normalize_appearance(raw, *, index: int = 0, track_id: str | None = None, legacy_color: str | None = None):

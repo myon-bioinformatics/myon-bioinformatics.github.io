@@ -2163,9 +2163,9 @@ def test_video_archify_uses_local_viewer_and_restores_timeline(staged_chromium, 
         expect(speech).to_have_value("水位を比較する|1200")
 
 
-def test_tone_composer_toon_keeps_track_ids_and_colors(staged_chromium):
+def test_tone_composer_toon_keeps_track_ids_and_colors(staged_chromium, request):
     """Download and reopen through the wasm room, not the checkout-only Python path."""
-    origin = os.environ.get("STUDIO_ORIGIN")
+    origin = os.environ.get("STUDIO_ORIGIN") or request.getfixturevalue("studio_origin")
     with staged_chromium.new_context(viewport={"width": 1280, "height": 800}) as context:
         page = context.new_page()
         page.goto(f"{origin}/tools/#listen")
