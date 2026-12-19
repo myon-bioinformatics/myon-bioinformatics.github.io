@@ -904,11 +904,17 @@ def test_model_studio_validates_the_native_mesh_subset_and_preserves_json():
 
 
 def test_pyramid_sort_wave_panel_is_pswb_module_with_canonical_links():
-    """🔺 The Pyramid Sort Wave demo (#607): PSWB's pyramid_sort_wave_html() in the one screen, its manuscript
-    linking the canonical owner repositories instead of duplicating their logic here."""
+    """🔺 The Pyramid Sort Wave demo (#607): PSWB's pyramid_sort_wave_html() in the one screen, replaying the 9 sort traces
+    FFSS's vendored pyramid_sort_wave_ffss.run_experiment() records at build time (#684), one h1 (the manuscript's title),
+    its manuscript linking the canonical owner repositories instead of duplicating their logic here."""
     panel = shell_panel("pyramid-sort-wave")
+    title, _, _ = PAGES._rich().app_words(SITE_READ("docs/site.md#pyramid-sort-wave"), "pyramid-sort-wave")
+    assert re.findall(r"<h1\b[^>]*>(.*?)</h1>", re.sub(r"<(script|style)\b.*?</\1>", "", panel, flags=re.S)) == [title]
     assert 'id="pyramid-sort-wave-demo"' in panel and 'data-psw-canvas' in panel
     assert 'data-pyramid-config="{&quot;bars&quot;:280}"' in panel
+    traces = json.loads(re.search(r"<script type=\"application/json\" data-psw-traces>(.*?)</script>", panel, re.S)[1])
+    assert len(traces) == 9 and [t["status"] for t in traces].count("capped") == 1   # 🌊 Bogo Sort alone stops at its cap
+    assert "font-family:Meiryo,メイリオ,sans-serif" in panel
     for repo in ("PySaiyanWeBoo", "ascii_artist", "FluidFullSpeedSimulation", "DRAgoWing"):
         assert f"https://github.com/myon-bioinformatics/{repo}" in panel, repo
     assert not (SITE / "tools/pyramid-sort-wave/index.html").is_file()

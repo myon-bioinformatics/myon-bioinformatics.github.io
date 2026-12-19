@@ -3235,7 +3235,7 @@ hints[3]{target,title,text}:
 
 # 🔺 ピラミッドソート・ウェーブ
 
-280本の虹色バーをシャッフルし、9種のソートで長さ順のピラミッドに並べ直す。並び終わると、白く光る波が上から下へ掃く。画面は [PySaiyanWeBoo](https://github.com/myon-bioinformatics/PySaiyanWeBoo) の `pswlib.pyramid_sort_wave.pyramid_sort_wave_html()` が組み立て、このサイトはその公開デモを置くだけで、ソートの実装を持たない。
+280本の虹色バーをシャッフルし、9種のソートで長さ順のピラミッドに並べ直す。並び終わると、白く光る波が上から下へ掃く。ソートはブラウザでは走らない。サイトを組むときに [FluidFullSpeedSimulation](https://github.com/myon-bioinformatics/FluidFullSpeedSimulation) の `pyramid_sort_wave_ffss.run_experiment()`（280本・seed 42）が並べ替えの途中経過（チェックポイント）を記録し、画面はそれを再生する。画面は [PySaiyanWeBoo](https://github.com/myon-bioinformatics/PySaiyanWeBoo) の `pswlib.pyramid_sort_wave.pyramid_sort_wave_html()` が組み立て、このサイトは両方を置くだけで、ソートの実装を持たない。
 
 ```toon
 app: pyramid-sort-wave
@@ -3243,7 +3243,7 @@ words[1]{name,text}:
   noscript,このデモには JavaScript が必要です。
 ```
 
-アルゴリズムは Pancake Sort・Tim Sort・Odd-Even Sort・Merge Sort・Patience Sort・Comb Sort・PDQ Sort・Selection Sort・Bogo Sort の9種。Bogo Sort は終わらないので、回数で打ち切るプレビューになる。
+アルゴリズムは Pancake Sort・Tim Sort・Odd-Even Sort・Merge Sort・Patience Sort・Comb Sort・PDQ Sort・Selection Sort・Bogo Sort の9種。Bogo Sort は終わらないので、1000回で打ち切った記録になる。
 
 正本へのリンク：画面の部品は [PySaiyanWeBoo](https://github.com/myon-bioinformatics/PySaiyanWeBoo)、コマ（フレーム）の契約は [ascii_artist](https://github.com/myon-bioinformatics/ascii_artist)、シミュレーションの出力は [FluidFullSpeedSimulation](https://github.com/myon-bioinformatics/FluidFullSpeedSimulation)、図の出力は [DRAgoWing](https://github.com/myon-bioinformatics/DRAgoWing) が持ち、ここには複製しない。着想は [Pyramid Sort Wave の動画](https://www.youtube.com/shorts/wfWsA1MeCyM)。
 
@@ -3252,10 +3252,10 @@ words[1]{name,text}:
 | 操作 | できること |
 | --- | --- |
 | アルゴリズム選択 | 9種のソートから選んで、シャッフルから並べ直す |
-| Play / Restart | いまのアルゴリズムを最初から再生する |
+| Play / Restart | いまのアルゴリズムの記録を最初から再生する |
 | Next | 次のアルゴリズムへ進む |
 | Wave Sweep | 並んだピラミッドに、白い完了波だけを流す |
-| Speed | 並べ替えの速さを変える |
+| Speed | 再生の速さを変える |
 
 ## 💡 ヒント
 
