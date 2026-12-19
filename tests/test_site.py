@@ -194,11 +194,16 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
     initial = {}
     rich.render_fragment(source, drawn=initial, heading_ids=True)
     assert initial.items() <= drawn.items()
+    # 🧹 #620: figure_css_once keeps a figure's shared <style> once per view, so the markup matches without <style> and
+    # every rule of every figure's <style> is still in the view's.
+    bare = lambda text: re.sub(r'<style>.*?</style>', '', text, flags=re.S)
+    kept = ''.join(re.findall(r'<style>(.*?)</style>', panel, flags=re.S))
     for value in initial.values():
         # PSWB's outer view removes nested title tags, including a grid's
         # hover-only SVG titles. All the remaining rendered markup must match.
         published = re.sub(r'<title>[^<]*</title>', '', value)
-        assert value in article or published in article
+        assert bare(value) in bare(article) or bare(published) in bare(article)
+        assert all(rule.strip() in kept for css in re.findall(r'<style>(.*?)</style>', value, flags=re.S) for rule in css.split('}'))
     # The two added examples must be real provider output, not escaped source
     # or manually drawn HTML. Check the exact stair geometry and shaded spans.
     import base64
