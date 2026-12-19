@@ -1,7 +1,7 @@
 {
   "schema": "pswb-generated/3",
   "generator": "pysaiyanweboo (pyproject.toml pages group)",
-  "commit": "c574a412631f12fc9b2e2c9073132970b23489da",
+  "commit": "66072fd2f347896db124a0a6e2a2152fb0e5db09",
   "outputs": {
     "tools/vendor/pswb/js/navigation.js": "34b36d7c8fbc56eeb7d3eee66544ed587cf39dc67eaa8ce74599b33393e4d604",
     "tools/vendor/pswb/js/ui.js": "ac6f2d8c2b340083c89115bc077c152a17404c0217adfc43001d39b1766d365a",
