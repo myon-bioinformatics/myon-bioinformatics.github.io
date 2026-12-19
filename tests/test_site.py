@@ -4283,7 +4283,28 @@ def test_a_tools_own_formats_are_rows_of_the_headers_save_and_ironmate_writes_of
     assert 'save-config' not in plain and 'ironlib.page_ooxml' not in plain     # a screen with no such tool carries none of it
     assert not any(mark in PAGES.SAVE_JS for mark in ('w:document', 'worksheet', '[Content_Types]')) and '"ironlib.page_ooxml", "page_file"' in PAGES.SAVE_JS
     sources = PAGES.save_sources()                                              # 🐍 the room's files are the vendored bytes
-    assert sorted(sources) == ['ironlib/page_ooxml.py', 'ironlib/xlsx_ooxml.py', 'ironlib/xlsx_spec.py', 'ironlib/xml_structure.py', 'makimono_pyodide.py']
+    toon_files = sorted(f'toon_format/{path.name}' for path in (ROOT / 'vendor/toon_format').iterdir()
+                        if path.suffix == '.py' or path.name == 'LICENSE')
+    assert sorted(sources) == ['ironlib/json_structure.py', 'ironlib/page_ooxml.py', 'ironlib/xlsx_ooxml.py', 'ironlib/xlsx_spec.py',
+                               'ironlib/xml_structure.py', 'makimono_pyodide.py', *toon_files]
+    # 📜 ui-toon: the same room answers PySaiyanWeBoo's TOON asks with Ironmate's reader/writer, laid out as the room lays it out
+    assert 'target.addEventListener("ui-toon", toon)' in PAGES.SAVE_JS and '"dump_toon" : "parse_toon"' in PAGES.SAVE_JS
+    with tempfile.TemporaryDirectory() as room:
+        for name, text in sources.items():
+            (Path(room) / name).parent.mkdir(parents=True, exist_ok=True)
+            (Path(room) / name).write_text(text, encoding='utf-8')
+        spec = importlib.util.spec_from_file_location('room_json_structure', Path(room) / 'ironlib/json_structure.py')
+        structure = importlib.util.module_from_spec(spec)
+        saved_toon = sys.modules.pop('toon_format', None)
+        try:
+            spec.loader.exec_module(structure)
+            deck = {'schema': 'ironmate-slide-deck/1', 'title': '資料', 'slides': [{'schema': 'ironmate-image-studio/1', 'width': 1280,
+                    'height': 720, 'background': '#FFFFFF', 'layers': []}]}
+            assert structure.parse_toon(structure.dump_toon(deck)) == deck
+        finally:
+            sys.modules.pop('toon_format', None)
+            if saved_toon is not None:
+                sys.modules['toon_format'] = saved_toon
     assert all(sources[f'ironlib/{name}.py'] == (ROOT / 'vendor/ironlib' / f'{name}.py').read_text(encoding='utf-8') for name in ('page_ooxml', 'xlsx_ooxml', 'xlsx_spec'))
     locked = {row['destination'] for row in json.loads((ROOT / 'vendor.lock.json').read_text(encoding='utf-8'))['files']}
     assert {f'vendor/{name}' for name in sources if name.startswith('ironlib/')} <= locked

@@ -1768,10 +1768,13 @@ const rowsOf = csv => { const rows = [[""]]; let quoted = false;                
     else if (c === '"') quoted = true; else if (c === ",") row.push(""); else if (c === "\n") rows.push([""]); else if (c !== "\r") row[row.length - 1] += c; }
   if (rows[rows.length - 1].join("") === "") rows.pop(); return rows; };
 let room;
-const office = async (kind, blocks, title, saved) => {                               // 🐍 Ironmate writes Office XML; nothing here does
+const ironmate = async (module, name, args) => {                                    // 🐍 the room starts on the first such press
   room ??= pythonRoom({runtime: cfg.pyodide, sources: new URL(cfg.sources, location.href).href, module: "makimono_pyodide"});
-  if (!room.ready) { said("⏳ 🐍"); await room.boot(); }
-  const made = JSON.parse(await room.call("invoke_json", ["ironlib.page_ooxml", "page_file", JSON.stringify({args: [kind, blocks, title, saved]})]));
+  if (!room.ready) { said("⏳ 🐍"); try { await room.boot(); } catch (error) { room = undefined; throw error; } }
+  return JSON.parse(await room.call("invoke_json", [module, name, JSON.stringify({args})]));
+};
+const office = async (kind, blocks, title, saved) => {                               // 🐍 Ironmate writes Office XML; nothing here does
+  const made = await ironmate("ironlib.page_ooxml", "page_file", [kind, blocks, title, saved]);
   return new Blob([Uint8Array.from(atob(made.base64), c => c.charCodeAt(0))], {type: made.type}); };
 async function answer(event) {
   const d = event.detail || {}, scope = event.target, frame = scope.defaultView?.frameElement;
@@ -1785,7 +1788,17 @@ async function answer(event) {
     else keep(name, await office(d.key, table === null ? d.blocks : [{kind: "table", rows: rowsOf(table)}], name.slice(0, -d.key.length - 1), d.saved));
   } catch (error) { said("⚠️ " + String(error?.message ?? error).trim().split("\n").pop()); }
 }
-const heard = new WeakSet(), hear = target => { if (target && !heard.has(target)) { heard.add(target); target.addEventListener("ui-chrome-action", answer); } };
+// 📜 PySaiyanWeBoo's ui-toon (the header's 🧾 → 📜 TOON, the slide editor's 📤 TOON / 📥): Ironmate's dump_toon / parse_toon answer
+// in the same room. Claiming the ask is what turns the page's JSON into a TOON original; if the room fails, the page keeps JSON.
+const toon = event => {
+  const {op, input, resolve, reject} = event.detail || {};
+  if (!["dump", "parse", "probe"].includes(op)) return;
+  event.preventDefault();
+  if (op === "probe") return resolve(true);
+  ironmate("ironlib.json_structure", op === "dump" ? "dump_toon" : "parse_toon", [input]).then(resolve, reject);
+};
+const heard = new WeakSet(), hear = target => { if (target && !heard.has(target)) { heard.add(target);
+  target.addEventListener("ui-chrome-action", answer); target.addEventListener("ui-toon", toon); } };
 hear(document);                                                                      // a view on the screen: its event comes up to here
 globalThis.hearSaves = hear;                                                         // a framed view's event: FRAME_JS hands its document here
 """
@@ -1807,12 +1820,15 @@ document.addEventListener("load", event => { if (event.target.matches?.("iframe.
 
 
 def save_sources(root: Path = ROOT) -> dict[str, str]:
-    """🐍 What the 💾 room loads (``tools/save/python.json``): MAKIMONO's room module and Ironmate's page writer with the workbook
-    writer it calls, each as vendored. The slide writer is not here: no tool of this screen saves a deck through it."""
+    """🐍 What the 💾 room loads (``tools/save/python.json``): MAKIMONO's room module, Ironmate's page writer with the workbook
+    writer it calls, and Ironmate's TOON reader/writer with its pinned codec (📜 ui-toon), each as vendored. The slide writer is not
+    here: no tool of this screen saves a deck through it."""
     from importlib.resources import files
     return {'makimono_pyodide.py': files('pswlib').joinpath('makimono_pyodide.py').read_text(encoding='utf-8'),
             **{f'ironlib/{name}.py': (root / 'vendor/ironlib' / f'{name}.py').read_text(encoding='utf-8')
-               for name in ('page_ooxml', 'xlsx_ooxml', 'xlsx_spec', 'xml_structure')}}
+               for name in ('json_structure', 'page_ooxml', 'xlsx_ooxml', 'xlsx_spec', 'xml_structure')},
+            **{f'toon_format/{path.name}': path.read_text(encoding='utf-8')
+               for path in sorted((root / 'vendor/toon_format').iterdir()) if path.suffix == '.py' or path.name == 'LICENSE'}}
 
 
 def save_rows(ui, documents: dict[str, str]) -> tuple[dict[str, str], dict[str, list[str]]]:
