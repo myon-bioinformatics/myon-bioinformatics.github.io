@@ -4777,7 +4777,7 @@ function pixelGridPreviewUrl(original,state,key){
 }
 function bindPixelGridPartColors({original,words,host,storageKey,readSlot,writeSlot,clearSlots,onChange}){
  const parts=original.colors.map((hex,index)=>({index,hex})).filter(({index,hex})=>index>0||hex.toLowerCase()!=="#00000000");
- const row=rpgEl("div",{className:"ui-pixel-grid-colors",dataset:{uiPixelGridColors:"",storageKey}});
+ const row=rpgEl("div",{className:"ui-pixel-grid-colors","data-ui-pixel-grid-colors":"","data-storage-key":storageKey});
  const slot=rpgEl("select",{"aria-label":words.part_choose});
  for(const {index} of parts)slot.append(rpgEl("option",{value:String(index),textContent:words.part_slot.replace("{n}",String(index))}));
  const color=rpgEl("input",{type:"color","aria-label":words.part_color});
