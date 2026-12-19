@@ -948,20 +948,21 @@ def test_model_studio_edits_and_round_trips_a_mesh(molecule_chromium, width):
         assert page.locator("#model-view").evaluate("el => el.data[0].z") == mesh["z"]
         save = page.locator('#tools-chrome [data-menu="save"]')
         save.locator("> summary").click()
-        with page.expect_download() as download:
-            save.locator('[data-chrome-io-row]').get_by_role("button", name="💾 メッシュ JSON").click()
+        with page.expect_download() as download:   # 💾 without the Python room the mesh is still kept, as JSON
+            save.locator('[data-chrome-io-row]').get_by_role("button", name="💾 メッシュ TOON").click()
+        assert download.value.suggested_filename == "mesh3d.json"
         assert json.loads(Path(download.value.path()).read_bytes()) == mesh
         for bad in ({**mesh, "i": [99] * len(mesh["i"])}, {**mesh, "x": [1]}, {**mesh, "k": mesh["i"]}):
             source.fill(json.dumps(bad))
             page.locator("#model-apply").click()
             expect(status).to_contain_text("有効な三角形")
-            assert not page.locator("#model-save").get_attribute("href")
+            expect(page.locator("#model-save")).to_be_hidden()
         page.locator("#model-file").set_input_files(files=[{"name": "mesh.json", "mimeType": "application/json",
                                                             "buffer": json.dumps(mesh).encode()}])
         expect(status).to_have_text("頂点と三角形を描画しました。")
         assert json.loads(source.input_value()) == mesh
-        assert not toon_sources
         page.unroute(runtime_pattern)
+        toon_sources.clear()
         toon = "\n".join(f"{key}[{len(value)}]: " + ",".join(map(str, value))
                          if isinstance(value, list) else f"{key}: {value}"
                          for key, value in mesh.items())
@@ -973,15 +974,21 @@ def test_model_studio_edits_and_round_trips_a_mesh(molecule_chromium, width):
         assert page.locator("#model-view").evaluate(
             "el => Object.fromEntries(['type','x','y','z','i','j','k'].map(k => [k, el.data[0][k]]))") == mesh
         save.locator("> summary").click()
-        with page.expect_download() as download:
-            save.locator('[data-chrome-io-row]').get_by_role("button", name="💾 メッシュ JSON").click()
-        assert json.loads(Path(download.value.path()).read_bytes()) == mesh
+        with page.expect_download() as download:   # 📜 a TOON original, written by Ironmate's dump_toon in the same room
+            save.locator('[data-chrome-io-row]').get_by_role("button", name="💾 メッシュ TOON").click()
+        assert download.value.suggested_filename == "mesh3d.toon"
+        spec = importlib.util.spec_from_file_location(
+            "portfolio_json_structure_model", Path(__file__).resolve().parents[1] / "vendor/ironlib/json_structure.py")
+        structure = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(structure)
+        assert structure.parse_toon(Path(download.value.path()).read_bytes()) == mesh
+        assert len(toon_sources) == 1
         for bad, message in (("type: mesh3d\nx[3]: 0,1", "有効な三角形"),
                              ("type: mesh3d\n" + " " * (256 * 1024), "256 KiB")):
             source.fill(bad)
             page.locator("#model-apply").click()
             expect(status).to_contain_text(message)
-            assert not page.locator("#model-save").get_attribute("href")
+            expect(page.locator("#model-save")).to_be_hidden()
         page.locator("#model-file").set_input_files(files=[{"name": "mesh.toon", "mimeType": "text/plain",
                                                             "buffer": toon.encode()}])
         expect(status).to_have_text("頂点と三角形を描画しました。")

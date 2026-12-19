@@ -96,6 +96,22 @@ class MotionLabTests(unittest.TestCase):
         for piece in ('["rich_markdown", "motion"', 'module: "makimono_pyodide"', "new DataTransfer()", '$("gif-names").checked = true'):
             self.assertIn(piece, self.player)
 
+    def test_plan_is_kept_as_a_toon_original_by_ironmate(self):
+        # 🧾 💾 writes video-plan.toon with Ironmate's dump_toon in the 📝 room; 📂 reads TOON with parse_toon and JSON as before.
+        for piece in ('["ironlib.json_structure", "dump_toon"], plan', '["ironlib.json_structure", "parse_toon"], text',
+                      '"video-plan.toon"', 'words.saved_plan_json'):
+            self.assertIn(piece, self.player)
+        self.assertIn('accept=".toon,application/json,.json"', self.page)
+        structure = _load("portfolio_json_structure_motion", "vendor/ironlib/json_structure.py")
+        plan = {"schema": "portfolio-video-plan/1", "duration_us": 2400000,
+                "speech": [{"id": "speech-0", "label": "水位", "text": "水位を比較する, 2つ", "start_us": 0, "duration_us": 1200000},
+                           {"id": "speech-1", "label": "次", "text": "次へ", "start_us": 1200000, "duration_us": 1200000}],
+                "sfx": [], "visuals": [], "tracks": [{"id": "speech", "label": "🗣️", "clips": [
+                    {"id": "speech-0", "label": "水位", "start_us": 0, "duration_us": 1200000}]}]}
+        text = structure.dump_toon(plan)
+        self.assertTrue(text.startswith("schema: portfolio-video-plan/1\n"))
+        self.assertEqual(structure.parse_toon(text), plan)
+
     def test_motion_draws_animated_and_still_figures_as_frames(self):
         rich = _load("portfolio_rich_markdown_motion", "tools/rich_markdown.py")
         draw = lambda body: rich.render_fragment(body, build_time={})

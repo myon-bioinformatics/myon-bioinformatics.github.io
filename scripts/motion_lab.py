@@ -42,7 +42,7 @@ vendor_js_asset = _SA.vendor_js_asset
 SCRIPT_WORDS = ("speech", "sfx", "gif", "captions", "timeline", "no_timeline", "empty", "exporting", "playing", "no_webm", "saved_webm",
                 "studio_track_choose", "studio_appearance_color", "studio_appearance_font", "studio_appearance_size",
                 "studio_appearance_reset", "studio_track_appearance",
-                "ended", "cannot_play", "hold_of", "start_of", "stopped", "saved_plan", "restored", "unreadable_plan",
+                "ended", "cannot_play", "hold_of", "start_of", "stopped", "saved_plan", "saved_plan_json", "restored", "unreadable_plan",
                 "story_error", "story_ready", "diagram_ready", "story_busy",
                 "drawing_scenes", "drawn", "undrawable")   # 🎬 the module's
 PANEL = "tools/#motion"
@@ -79,7 +79,7 @@ EDITOR_HTML = """
     <button class="ui-button" type="button" id="video-stop">{stop}</button>
     <button class="ui-button" type="button" id="video-export" data-chrome-io="{export_io}" title="{export_tip}">{export}</button>
     <button class="ui-button" type="button" id="video-save-plan" data-chrome-io="{save_plan_io}" title="{save_plan_tip}">{save_plan}</button>
-    <label class="ui-button" title="{open_plan_io}">{open_plan}<input type="file" id="video-open-plan" accept="application/json,.json" hidden data-chrome-io="{open_plan_io}"></label>
+    <label class="ui-button" title="{open_plan_io}">{open_plan}<input type="file" id="video-open-plan" accept=".toon,application/json,.json" hidden data-chrome-io="{open_plan_io}"></label>
   </div>
   <p class="ui-status" id="video-status" role="status">{ready}</p>
   <section id="video-archify" hidden>
@@ -569,15 +569,15 @@ $("video-speech").addEventListener("input", refreshPreview);
 // drawn by tools/rich_markdown.py's motion in MAKIMONO's Pyodide room, booted on the first 🎨.
 const script = $("motion-script"), example = script.value, room = JSON.parse(script.dataset.room);
 let python = null;
-const scenesOf = async text => {
-  if (text === example) return JSON.parse(script.dataset.scenes);
+const inRoom = async ([module, name], ...args) => {
   python ??= import("../vendor/pswb/js/async-task.js").then(async ({pythonRoom}) => {
     const booted = pythonRoom({runtime: room.pyodide, sources: new URL(room.sources, location.href).href, module: "makimono_pyodide"});
     await booted.boot();
     return booted;
   });
-  return JSON.parse(await (await python).call("invoke_json", ["rich_markdown", "motion", JSON.stringify({args: [text]})]));
+  return JSON.parse(await (await python).call("invoke_json", [module, name, JSON.stringify({args})]));
 };
+const scenesOf = async text => text === example ? JSON.parse(script.dataset.scenes) : inRoom(["rich_markdown", "motion"], text);
 const bytesOf = url => Uint8Array.from(atob(url.slice(url.indexOf(",") + 1)), ch => ch.charCodeAt(0));
 const png = (canvas, name) => new Promise((done, fail) =>
   canvas.toBlob(blob => blob ? done(new File([blob], name, {type: "image/png"})) : fail(new Error("PNG")), "image/png"));
@@ -710,17 +710,24 @@ $("video-export").onclick = async () => {
     say(job.signal.aborted ? words.stopped : words.no_webm + " " + error.message);
   } finally { state.job = null; controls(); }
 };
-$("video-save-plan").onclick = () => {
+// 🧾 The plan is kept as a TOON original, written by Ironmate's dump_toon in the same room; JSON if the room cannot start.
+$("video-save-plan").onclick = async () => {
   const plan = buildPlan();
-  keep("video-plan.json", new Blob([JSON.stringify(plan, null, 2)], {type: "application/json"}));
-  say(words.saved_plan);
+  try {
+    keep("video-plan.toon", new Blob([await inRoom(["ironlib.json_structure", "dump_toon"], plan)], {type: "text/plain"}));
+    say(words.saved_plan);
+  } catch {
+    keep("video-plan.json", new Blob([JSON.stringify(plan, null, 2)], {type: "application/json"}));
+    say(words.saved_plan_json);
+  }
 };
 $("video-open-plan").addEventListener("change", async event => {
   const file = event.target.files?.[0];
   event.target.value = "";
   if (!file) return;
   try {
-    const plan = JSON.parse(await file.text());
+    const text = await file.text();
+    const plan = /^[{[]/.test(text.trimStart()) ? JSON.parse(text) : await inRoom(["ironlib.json_structure", "parse_toon"], text);
     if (state.job || state.playing?.record) return say(words.story_busy);
     if (plan?.diagram_type || plan?.diagram?.diagram_type)
       return showDiagram(plan.diagram_type ? {diagram:plan} : plan, false);
