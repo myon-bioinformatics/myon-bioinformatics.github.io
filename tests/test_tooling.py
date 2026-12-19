@@ -538,6 +538,7 @@ def test_refresh_and_cli_output_are_reproducible(tmp_path):
         'tools/rich_markdown.py', 'docs/better-than-word-presets.toon', 'docs/site.md', 'docs/intro.ja.md',
         *(path for path, _ in load_module('fixture_rich_markdown_presets', 'tools/rich_markdown.py').preset_entries() if '#' not in path),
         'scripts/london-dragon.json', 'scripts/chat.py', 'scripts/publish_composition.py', 'scripts/song_toon.py',
+        'scripts/cli_support.py',   # 🔗 load_module: the scripts' one sibling-module loader (#622)
         'scripts/studio_appearance.py',   # 🎵 composer TOON + shared track appearance helper (JS staged from Python)
         'tools/vendor/lab/mcp_inprocess.py', 'tools/vendor/lab/LICENSE',                    # the chat's required stdlib provider
         'vendor/xprobe.py', 'vendor/xprobe-LICENSE',                                      # the chat's canonical search provider
