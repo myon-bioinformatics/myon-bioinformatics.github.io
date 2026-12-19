@@ -3273,12 +3273,14 @@ hints[2]{target,title,text}:
 
 ```toon
 app: etch-sketch
-words[5]{name,text}:
+words[7]{name,text}:
   noscript,このデモには JavaScript が必要です。
   shake,🫨 振る
   sensor,📳 センサー
   dial_x,↔️
   dial_y,↕️
+  horizontal,↔️ 横のダイヤル
+  vertical,↕️ 縦のダイヤル
 ```
 
 ダイヤルには遊び（バックラッシュ）があり、回す向きを変えた直後は少し空回りする。ペン先は画面の端で止まり、はみ出さない。

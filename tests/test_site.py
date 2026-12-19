@@ -928,8 +928,9 @@ def test_etch_sketch_panel_is_pswb_module_with_two_dials_and_canonical_links():
     title, words, _ = PAGES._rich().app_words(SITE_READ("docs/site.md#etch-sketch"), "etch-sketch")
     assert re.findall(r"<h1\b[^>]*>(.*?)</h1>", re.sub(r"<(script|style)\b.*?</\1>", "", panel, flags=re.S)) == [title]
     assert panel.count('id="etch-sketch-demo"') == 1 and 'class="es-canvas" width="480" height="320"' in panel
-    for axis, name in (("x", "dial_x"), ("y", "dial_y")):
-        assert f'data-axis="{axis}" role="slider"' in panel and f">{words[name]}</div>" in panel, axis
+    for axis, name, label in (("x", "dial_x", "horizontal"), ("y", "dial_y", "vertical")):
+        assert f'data-axis="{axis}" role="slider" aria-label="{words[label]}">{words[name]}</div>' in panel, axis
+    assert "Horizontal dial" not in panel and "Vertical dial" not in panel   # 🌐 no English dial name is left to be spoken
     for button, name in (("es-shake", "shake"), ("es-motion", "sensor")):
         assert f'class="es-btn {button}">{words[name]}</button>' in panel, button
     assert "DeviceMotionEvent.requestPermission" in panel and "font-family:Meiryo,メイリオ,sans-serif" in panel
