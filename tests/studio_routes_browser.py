@@ -1018,6 +1018,25 @@ def test_model_studio_edits_and_round_trips_a_mesh(molecule_chromium, width):
         assert len(modules) == 1 and not errors
 
 
+@pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged Pages artifact with Plotly ESM")
+def test_model_studio_says_it_cannot_draw_without_webgl(molecule_chromium):
+    """🧊 #627: in a browser without WebGL the studio says it cannot draw (and still keeps 💾), never "描画しました" over Plotly's notice."""
+    origin = os.environ["STUDIO_ORIGIN"]
+    with molecule_chromium.new_context(viewport={"width": 1280, "height": 800}) as context:
+        page = context.new_page()
+        errors, modules = [], []
+        page.add_init_script("""{const get = HTMLCanvasElement.prototype.getContext;
+            HTMLCanvasElement.prototype.getContext = function (kind, ...rest) { return /webgl/.test(kind) ? null : get.call(this, kind, ...rest); };}""")
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.on("request", lambda request: modules.append(request.url) if request.url.endswith("/vendor/plotly.min.mjs") else None)
+        page.goto(f"{origin}/tools/#model-studio")
+        status = page.locator("#model-status")
+        expect(status).to_have_text("3D描画を開始できません。TOON・JSON の編集・保存はできます。", timeout=30000)
+        assert page.locator("#model-save").evaluate("el => el.hidden") is False
+        assert "WebGL" not in page.locator("#model-view").inner_text()
+        assert not modules and not errors
+
+
 @pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged Pages artifact with MAKIMONO's modules")
 @pytest.mark.parametrize("width", [320, 1280])
 def test_pocket_lab_runs_each_simulation_from_makimono_modules(molecule_chromium, width):

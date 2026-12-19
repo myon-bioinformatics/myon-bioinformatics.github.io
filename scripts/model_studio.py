@@ -69,7 +69,10 @@ async function decodeToon(text) {
 }
 const keys = ["type", "x", "y", "z", "i", "j", "k"];
 """ + VALIDATE + r"""
-let saved, plotly, disposed = false, revision = 0;
+let saved, plotly, webgl, disposed = false, revision = 0;
+// 🧊 Plotly's mesh3d needs WebGL; without it Plotly writes its own notice in the frame and does not throw, so ask the browser once.
+const hasWebgl = () => webgl ??= (() => { const gl = document.createElement("canvas").getContext("webgl");
+  gl?.getExtension("WEBGL_lose_context")?.loseContext(); return Boolean(gl); })();
 function clearSave() {
   saved = undefined;
   save.hidden = true;
@@ -121,6 +124,7 @@ async function render(imported) {
     if (imported !== undefined) source.value = text;
     formatLabel.textContent = format(text).toUpperCase();
     prepareSave(data);
+    if (!hasWebgl()) throw Error();
     plotly ??= await load();
     if (disposed || revision !== startedAt) return;
     await plotly.renderFigure(view, {data:[{...data, color:"#3b82a0", flatshading:true}],

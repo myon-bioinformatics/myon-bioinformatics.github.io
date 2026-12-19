@@ -1126,6 +1126,25 @@ def test_public_guide_demo_source_inventory():
     assert {row["file"].removeprefix(PAGES.GUIDE_DEMO_DIR + "/") for row in published} == stored
 
 
+def test_every_image_a_staged_page_loads_is_a_staged_file():
+    """🖼️ #627: every relative ``<img src>`` of the staged pages names a file the stage holds (lazy images load late, never broken)."""
+    from urllib.parse import unquote
+    checked, broken = 0, []
+    for page in sorted(SITE.rglob('*.html')):
+        if 'vendor' in page.relative_to(SITE).parts:      # 📦 a provider's own pages and samples
+            continue
+        for tag in re.findall(r'<img\b[^>]*>', page.read_text(encoding='utf-8')):
+            src = html.unescape(m[1]) if (m := re.search(r'\ssrc="([^"]*)"', tag)) else ''
+            url = urlparse(src)
+            if not url.path or url.scheme or url.netloc or '{' in src:
+                continue
+            checked += 1
+            target = SITE / unquote(url.path).lstrip('/') if url.path.startswith('/') else page.parent / unquote(url.path)
+            if not target.resolve().is_file():
+                broken.append(f'{page.relative_to(SITE)}: {src}')
+    assert checked and not broken, broken
+
+
 def test_front_page_shows_only_the_moving_samples_this_build_recorded(tmp_path):
     """🎥 A card carries its repository's sample only when the deploy recorded it (media/pages/<name>.gif), linked to its Pages."""
     front = _front()
@@ -4907,6 +4926,12 @@ def test_a_manuscript_says_its_own_help_for_the_side():
     assert '## ❓' not in rest and '## 💡' not in rest and 'app: better-than-word' in rest and '| 操作 |' not in rest
     assert 'data-chrome-help="manual"' in manual['html'] and 'id="better-than-word-manual"' in manual['html'] and '<table' in manual['html']
     assert 'data-chrome-help="hint"' in hint['html'] and 'data-ui-coach-target="#rich-markdown-workspace"' in hint['html']
+    # 🌐 #627: a Japanese help keeps lang="ja" on its opener and its sheet or tour, also on the English top page; other help adds none
+    assert manual['html'].startswith('<button type="button" lang="ja" ') and ' id="better-than-word-manual" lang="ja"' in manual['html']
+    assert hint['html'].startswith('<button type="button" lang="ja" ') and ' id="better-than-word-hint" lang="ja"' in hint['html']
+    assert 'lang=' not in rich.help_parts(ui, '# t\n\n## ❓ Help\n\n- Read the page.\n', 'x')[1][0]['html']
+    top = (SITE / 'index.html').read_text(encoding='utf-8')
+    assert '<html lang="en">' in top and ' id="home-manual" lang="ja"' in top and ' id="home-hint" lang="ja"' in top
     page = rich.around_app(ui, ui.render_document(title='x', trusted_html='<main></main>'), 'docs/site.md#better-than-word', 'better-than-word')
     assert page.count('data-chrome-help=') == 2 and '| 操作 |' not in page
     assert rich.help_parts(ui, '# t\n\n本文\n', 'x') == ('# t\n\n本文\n', [])

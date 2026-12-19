@@ -1715,6 +1715,11 @@ def help_parts(ui, text, key):
             if not isinstance(steps, list) or not steps:
                 raise ValueError(f"💡 {title}: one toon fence of hints[n]{{target,title,text}}")
             parts.append(ui.component_parts("tour", [dict(row) for row in steps], id=f"{key}-hint", open=False, open_label=f"💡 {title}", chrome_help=True))
+        # 🌐 A Japanese help says so on its opener and its sheet or tour, so it keeps its language on a page of another (the top is lang="en").
+        if re.search(r"[\u3040-\u30ff\u4e00-\u9fff]", lines[start] + body):
+            target = f'{key}-manual' if mark == "❓" else f'{key}-hint'
+            parts[-1]["html"] = (parts[-1]["html"].replace('<button type="button" ', '<button type="button" lang="ja" ', 1)
+                                 .replace(f' id="{target}"', f' id="{target}" lang="ja"', 1))
     return "".join(remaining), parts
 
 
