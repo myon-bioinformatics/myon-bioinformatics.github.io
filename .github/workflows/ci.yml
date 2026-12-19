@@ -147,7 +147,7 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         if: needs.changes.outputs.full == 'true' || needs.changes.outputs.world == 'true'
         with:
-          node-version: "26.15.0"
+          node-version: "26.15.1"
       - name: Stage BlueProbe standalone DOM observer for static acceptance
         if: needs.changes.outputs.full == 'true' || needs.changes.outputs.flow == 'true' || needs.changes.outputs.world == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
