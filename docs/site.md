@@ -232,7 +232,7 @@ tools[14]{id,in,title,text,text_en}:
   worlds,"",🪐 仮想・拡張エリア,緯度・経度ではなく、歩いて回る空間。,Walkable virtual spaces beyond coordinates.
   slide-studio,"",📽️ 画像・スライド工房,画像とスライドを1画面で編集し、PNG・SVG・PPTX に出力。,"Edit images and slides in one view; export to PNG, SVG, or PPTX."
   simplex-cells,"",🧮 表作成工房,セルの数値・数式を編集。表を保存・コピーし、ヒートマップをプレビュー。,"Edit cells and formulas, save or copy tables, and preview a heatmap."
-  model-studio,"",🧊 3D工房,頂点と三角形の面を編集して立体を回転・拡大。Plotly のメッシュ JSON を開いて保存。,"Edit vertices and triangular faces, rotate and zoom the model, and open or save Plotly mesh JSON."
+  model-studio,"",🧊 3D工房,頂点と三角形の面を編集して立体を回転・拡大。Plotly のメッシュを TOON・JSON で開き、TOON 原本で保存。,"Edit vertices and triangular faces, rotate and zoom the model, open Plotly mesh TOON or JSON and save it as a TOON original."
   chat,"",💬 横断チャット,Markdown・ASCII アート・圧縮・索引・🧯 triage・🔌 MCP・🧾 テスト結果の相談を Python と 🤖 LLM で。,"Cross-repo chat for Markdown, ASCII art, compression, search, triage, MCP, and test results with Python and LLMs."
   motion,"",🎬 動画・GIF工房,Markdown＋TOON の原稿の見出しと図をコマに。読み上げ・効果音と組み、GIF・WebM を端末の中で。,"Turn a Markdown+TOON manuscript's headings and figures into frames, time them with speech, SFX and images, then make a GIF or WebM locally."
   simulation,"",🪄 4次元ポケットシミュレーション,槽と弁の回路で薬・原子核・熱・炭素を並べ、熱拡散・三体・ブラウン運動・森林火災・うなりをその場で動かす。,"Tank-and-valve circuits side by side, plus heat, three bodies, random walks, forest fire and beats live."
@@ -2357,14 +2357,14 @@ words[14]{name,text}:
   apply,▶️ プレビュー更新
   sample,四角錐の TOON 例
   open,📂 メッシュ TOON / JSON
-  save,💾 メッシュ JSON
+  save,💾 メッシュ TOON
   ready,描画中…
   rendered,頂点と三角形を描画しました。
   changed,編集内容をプレビュー更新で反映します。
   invalid,有限の頂点座標と有効な三角形の添字を指定してください。
-  unavailable,3D描画を開始できません。JSON の編集・保存はできます。
+  unavailable,3D描画を開始できません。TOON・JSON の編集・保存はできます。
   too_large,256 KiB 以下の TOON または JSON を開いてください。
-  toon_unavailable,TOON の読み取りを開始できません。JSON は引き続き使えます。
+  toon_unavailable,TOON の読み書きを開始できません。JSON は引き続き使えます（💾 も JSON で残します）。
   noscript,3Dプレビューには JavaScript が必要です。
 ```
 
@@ -2375,7 +2375,7 @@ words[14]{name,text}:
 | 頂点 | x・y・z の各配列を同じ長さにする |
 | 面 | i・j・k に頂点の添字（0 始まり）を並べる。各面は異なる3頂点 |
 | プレビュー更新 | 編集した立体を描画。ドラッグで回転、ホイールやピンチで拡大 |
-| 📂 / 💾 | Plotly の mesh3d トレースを TOON・JSON で開き、JSON で保存する |
+| 📂 / 💾 | Plotly の mesh3d トレースを TOON・JSON で開き、TOON 原本で保存する |
 
 1,000 頂点・2,000 三角形まで。入力と保存は端末内で完結する。CAD・テクスチャ・リギング・STL/OBJ の入出力は対象外。
 
@@ -2384,7 +2384,7 @@ words[14]{name,text}:
 ```toon
 hints[2]{target,title,text}:
   "#model-view",立体プレビュー,ドラッグで回転し拡大して面を確認する。
-  "#model-source",メッシュ JSON,x・y・z と i・j・k を編集してプレビュー更新。
+  "#model-source",メッシュ TOON / JSON,x・y・z と i・j・k を編集してプレビュー更新。
 ```
 
 ---
@@ -2431,7 +2431,7 @@ hints[4]{target,title,text}:
 
 ```toon
 app: motion
-words[66]{name,text}:
+words[67]{name,text}:
   script,📝 原稿
   script_note,Markdown＋TOON。`---` で区切った1枚が1場面、見出しが字幕、`|1500` で長さ（ms）。図（DRAgoWing の棒・折れ線・動く図など）がコマになります。
   draw,🎨 コマにする
@@ -2454,10 +2454,10 @@ words[66]{name,text}:
   export_io,WebM を書き出す
   export_tip,タイムラインまたは表示中の Story を WebM にします
   save_plan,🧾 計画
-  save_plan_io,計画 JSON を書き出す
-  save_plan_tip,中間の計画だけを JSON で残します
+  save_plan_io,計画 TOON を書き出す
+  save_plan_tip,中間の計画だけを TOON 原本で残します
   open_plan,📂 計画・図
-  open_plan_io,計画または Archify の図を JSON で読み込む
+  open_plan_io,計画（TOON・JSON）または Archify の図（JSON）を読み込む
   ready,📝 原稿 → 🎨 でコマに。▶ で再生、🎞 ▶ つくる で GIF。
   stage,プレビュー
   layers,🔍 中間データ
@@ -2495,9 +2495,10 @@ words[66]{name,text}:
   hold_of,{name} の表示時間（ms）
   start_of,{name} の開始（秒）
   stopped,停止しました。
-  saved_plan,🧾 video-plan.json を書き出しました。
+  saved_plan,🧾 video-plan.toon を書き出しました。
+  saved_plan_json,🧾 TOON を書けなかったので video-plan.json を書き出しました。
   restored,計画の読み上げを復元しました。GIF／効果音ファイルは改めて📂してください。
-  unreadable_plan,計画 JSON を読めませんでした。
+  unreadable_plan,計画（TOON・JSON）を読めませんでした。
 ```
 
 ## ❓ 使い方

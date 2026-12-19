@@ -127,7 +127,7 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
     assert {'dragowing.py', 'draglib/__init__.py', 'vendor/tools/stdlib_min/plotly_min.py'} <= drawing_paths.keys()
     assert set(room) == set(drawing_paths) | {
         'ascii_artist.py', 'fluidlib/fixedq.py', 'fluidlib/fluids.py', 'fluidlib/moniac_engine.py',
-        'ironlib/page_ooxml.py', 'ironlib/pptx_mapping.py', 'ironlib/slide_shell.json',
+        'ironlib/json_structure.py', 'ironlib/page_ooxml.py', 'ironlib/pptx_mapping.py', 'ironlib/slide_shell.json',
         'ironlib/xlsx_ooxml.py', 'ironlib/xlsx_spec.py', 'ironlib/xml_structure.py',
         'makimono_pyodide.py', 'markdown.py', 'pswlib/html.py', 'pswlib/interactive_preview.py', 'pswlib/mathml.py',
         'pswlib/render_market.py', 'pswlib/xml_structure.py', 'rich_markdown.py', 'rich_markdown_drawn.json',
