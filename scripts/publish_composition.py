@@ -510,25 +510,6 @@ if (editor) {
     tracks().forEach(({solo, mute}, index) => Object.assign(score.tracks[index], {solo, mute}));
     return writeDraft(JSON.stringify(score));
   };
-  const migrateDraft = () => {
-    // The old page kept individual fields (not a track count) through PSWB's keeper.
-    // Only use those values if a whole-song draft does not yet exist, and leave the old bytes intact.
-    const score = scoreDocument();
-    let found = false;
-    const readField = (key, apply) => {
-      const [read] = keeper("pswb-drafts:portfolio-song-" + key);
-      const value = read();
-      if (value !== null) { found = true; apply(value); }
-    };
-    for (const name of ["key", "bpm", "order", "lyrics"]) readField(name, value => { score[name] = value; });
-    score.tracks.forEach((track, index) => {
-      readField("track-" + index, value => { track.text = value; });
-      readField("transpose-" + index, value => { track.transpose = value; });
-      for (const name of ["chords", "loop", "solo", "mute"])
-        readField(name + "-" + index, value => { track[name] = value === "1"; });
-    });
-    if (found) { applyScore(score); saveDraft(); }
-  };
   let drafting;
   const keepDraft = () => { clearTimeout(drafting); drafting = setTimeout(saveDraft, 300); };
   const resetNow = () => { for (const el of editor.querySelectorAll("[data-track-now]")) el.textContent = "--"; };
@@ -1181,12 +1162,8 @@ if (editor) {
   };
   // 📝 Last visit's draft, if this browser kept one (a broken one is let go); then every edit keeps the song again.
   try {
-    const raw = readDraft();
-    if (raw === null) migrateDraft();
-    else {
-      const draft = JSON.parse(raw);
-      if (draft && Array.isArray(draft.tracks) && draft.tracks.length) applyScore(draft);
-    }
+    const draft = JSON.parse(readDraft() ?? "null");
+    if (draft && Array.isArray(draft.tracks) && draft.tracks.length) applyScore(draft);
   } catch { /* Leave unreadable draft bytes in place until the user edits. */ }
   syncAllTrackChrome();
   appearancePanel?.refreshOptions();

@@ -2288,7 +2288,7 @@ def test_tone_composer_restores_swapped_track_ids_atomically(staged_chromium, re
         expect(editor.locator('[data-track-id="track-6"] [data-track-text]')).to_have_value("D4")
 
 
-def test_tone_composer_migrates_old_field_drafts_once(staged_chromium, request):
+def test_tone_composer_keeps_whole_draft_without_loading_legacy_fields(staged_chromium, request):
     origin = os.environ.get("STUDIO_ORIGIN") or request.getfixturevalue("studio_origin")
     with staged_chromium.new_context(viewport={"width": 320, "height": 800}) as context:
         page = context.new_page()
@@ -2301,15 +2301,17 @@ def test_tone_composer_migrates_old_field_drafts_once(staged_chromium, request):
         editor = page.locator("#listen [data-music-editor]")
         tracks = editor.locator("[data-song-track]")
         bpm = editor.locator("#song-bpm")
-        expect(bpm).to_have_value("137")
-        expect(editor.locator("#song-lyrics")).to_have_value("以前の歌詞")
-        expect(tracks.nth(0).locator("[data-track-text]")).to_have_value("D4")
-        expect(tracks.nth(0).locator("[data-track-solo]")).to_be_checked()
-        expect(tracks.nth(1).locator("[data-track-mute]")).to_be_checked()
+        expect(bpm).not_to_have_value("137")
+        expect(editor.locator("#song-lyrics")).not_to_have_value("以前の歌詞")
+        expect(tracks.nth(0).locator("[data-track-solo]")).not_to_be_checked()
+        expect(tracks.nth(1).locator("[data-track-mute]")).not_to_be_checked()
+        tracks.nth(0).locator("[data-track-solo]").check()
+        tracks.nth(1).locator("[data-track-mute]").check()
         bpm.fill("149")
-        page.wait_for_function('JSON.parse(localStorage.getItem("portfolio-song")).bpm === 149')
+        page.wait_for_function('JSON.parse(localStorage.getItem("portfolio-song"))?.bpm === 149')
         page.reload()
         expect(bpm).to_have_value("149")
+        expect(editor.locator("#song-lyrics")).not_to_have_value("以前の歌詞")
         expect(tracks.nth(0).locator("[data-track-solo]")).to_be_checked()
         expect(tracks.nth(1).locator("[data-track-mute]")).to_be_checked()
         assert page.evaluate('localStorage.getItem("pswb-drafts:portfolio-song-bpm")') == "137"
