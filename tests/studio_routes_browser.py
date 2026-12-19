@@ -200,6 +200,7 @@ matrix:
             {"name": "draft.md.b64", "mimeType": "text/plain", "buffer": coded})
         expect(page.locator("#rich-markdown-status")).to_contain_text("draft.md.b64", timeout=60000)
         assert source.input_value() == draft
+        page.locator('[data-studio-inspector="rich-markdown-inspector"]:not([open]) > summary').click()
         page.locator("#rich-markdown-layer").select_option("paged")
         expect(live.locator("section.markdown-page")).to_have_count(2, timeout=60000)
         wrong_size = draft.replace("width: 320", "width: 300", 3)
@@ -1834,6 +1835,39 @@ def test_world_styles_leave_the_mobile_chat_sheet_inside_the_viewport(staged_chr
         assert page.evaluate("document.documentElement.scrollWidth === 320")
         sheet.locator(".ui-sheet-close").click()
         expect(sheet).to_be_hidden()
+
+
+@pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged MAKIMONO modules")
+@pytest.mark.parametrize("width", [320, 1280])
+def test_rich_markdown_live_esm_appearance(staged_chromium, width):
+    with staged_chromium.new_context(viewport={"width": width, "height": 848}) as context:
+        page = context.new_page()
+        page.goto(os.environ["STUDIO_ORIGIN"] + "/tools/#better-than-word")
+        source = page.locator("#rich-markdown-source")
+        page.locator("#rich-markdown-workspace details > summary").first.click()
+        source.fill("# Original text")
+        inspector = page.locator('[data-studio-inspector="rich-markdown-inspector"]')
+        expect(inspector).not_to_have_attribute("open", "")
+        inspector.locator("> summary").click()
+        inspector.get_by_role("button", name="文書ブロックを追加").click()
+        live = page.frame_locator("#rich-markdown-live")
+        first = live.locator('[data-document-block="block-1"]')
+        expect(first).to_contain_text("ここに本文を書く", timeout=90_000)
+        inspector.get_by_role("button", name="文書ブロックを追加").click()
+        target = inspector.locator("#rich-markdown-element")
+        expect(target.locator("option")).to_have_count(2, timeout=90_000)
+        target.select_option("block-2")
+        font = inspector.get_by_label("フォント")
+        font.select_option("Yu Mincho")
+        second = live.locator('[data-document-block="block-2"]')
+        expect(second).to_have_css("font-family", '"Yu Mincho", Meiryo, sans-serif', timeout=90_000)
+        expect(first).not_to_have_css("font-family", '"Yu Mincho", Meiryo, sans-serif')
+        assert source.input_value().startswith("# Original text")
+        inspector.get_by_role("button", name="見た目をリセット").click()
+        expect(second).not_to_have_css("font-family", '"Yu Mincho", Meiryo, sans-serif', timeout=90_000)
+        inspector.locator("#rich-markdown-layer").select_option("blocks")
+        expect(page.locator("#rich-markdown-layer-view")).to_contain_text("document-block", timeout=90_000)
+        assert page.evaluate("document.documentElement.scrollWidth === innerWidth")
 
 
 @pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged MAKIMONO modules")

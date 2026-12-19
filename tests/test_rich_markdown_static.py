@@ -169,3 +169,25 @@ def test_clock_observation_uses_existing_toon_html_and_terminal_owners():
     assert "2026-12-16\n00:05:59+05:45" in plain
     assert "Asia/Kathmandu" in plain
     assert "\x1b" not in plain and "┌─ toon" not in plain
+
+
+def test_document_block_appearance_roundtrip_keeps_other_prose_and_blocks():
+    authored = RICH.append_appearance_block("before\n\nafter\n")
+    authored = RICH.append_appearance_block(authored)
+    styled = RICH.edit_block_appearance(authored, "block-2", {
+        "color": "#6a297d", "font": "Yu Mincho", "size": 22,
+    })
+    original, changed = RICH.appearance_targets(styled)
+    assert original["id"] == "block-1" and "color" not in original["appearance"]
+    assert changed["id"] == "block-2" and changed["appearance"] == {
+        "color": "#6a297d", "font": "Yu Mincho", "size": 22,
+    }
+    assert styled.startswith("before\n\nafter\n")
+    html = RICH.render_fragment(styled, build_time={})
+    assert '<p>before</p>' in html and 'font-size:22px;color:#6a297d' in html
+    assert RICH.render_terminal(styled, color=False).count("ここに本文を書く") == 2
+    assert RICH.edit_block_appearance(styled, "block-2", None) == authored
+    with pytest.raises(ValueError, match="重複"):
+        RICH.appearance_targets(authored + authored)
+    with pytest.raises(ValueError, match="開いたまま"):
+        RICH.append_appearance_block("~~~\nunclosed")

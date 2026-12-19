@@ -920,6 +920,7 @@ math:
     target = save(manuscript, "pages.html")
     expect(live.locator("hr")).to_have_count(2, timeout=60000)
     expect(live.locator(".markdown-page")).to_have_count(0)
+    page.locator('[data-studio-inspector="rich-markdown-inspector"]:not([open]) > summary').click()
     layer = page.locator("#rich-markdown-layer")
     layer.select_option("paged")
     preview = live.locator("section.markdown-page")
@@ -1616,6 +1617,7 @@ def test_better_than_word_opens_and_saves_the_same_formats_and_shows_its_layers_
     chooser.value.set_files({"name": "巻物.md.b64", "mimeType": "text/plain", "buffer": coded})
     expect(page.locator("#rich-markdown-source")).to_have_value(source, timeout=60000)              # 🧬 back as the same manuscript
     cam.hold(500)
+    page.locator('[data-studio-inspector="rich-markdown-inspector"]:not([open]) > summary').click()
     layer, view = page.locator("#rich-markdown-layer"), page.locator("#rich-markdown-layer-view")      # 🔍 by the tabs
     assert layer.locator("option").all_text_contents() == list(rich.LAYERS.values())
     expect(view).to_be_hidden()
@@ -1659,6 +1661,7 @@ def test_every_page_of_the_site_opens_as_one_paged_manuscript_with_a_gif(page):
     live = page.frame_locator("#rich-markdown-live")
     expect(live.locator("h1").first).to_have_text("🗂️ サイトの全ページ", timeout=180000)
     cam.hold(700)
+    page.locator('[data-studio-inspector="rich-markdown-inspector"]:not([open]) > summary').click()
     page.locator("#rich-markdown-layer").select_option("paged")
     pages = len(re.findall(r"^# [^\n]+\n\n原稿：`", text, re.M))
     breaks = len(re.findall(r"^---$", SITE_READ("docs/site.md"), re.M))   # 🏠 the front page is three pages itself
