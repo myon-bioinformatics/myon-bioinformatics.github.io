@@ -533,7 +533,8 @@ def test_refresh_and_cli_output_are_reproducible(tmp_path):
         'scripts/project_pages.py', 'scripts/front_page.py', 'scripts/map_tool.py',
         'tools/rich_markdown.py', 'docs/better-than-word-presets.toon', 'docs/site.md', 'docs/intro.ja.md',
         *(path for path, _ in load_module('fixture_rich_markdown_presets', 'tools/rich_markdown.py').preset_entries() if '#' not in path),
-        'scripts/london-dragon.json', 'scripts/chat.py', 'scripts/publish_composition.py',   # 💬 the chat (its commands: a page of docs/site.md)
+        'scripts/london-dragon.json', 'scripts/chat.py', 'scripts/publish_composition.py', 'scripts/song_toon.py',
+        'scripts/studio_appearance.py',   # 🎵 composer TOON + shared track appearance helper (JS staged from Python)
         'tools/vendor/lab/mcp_inprocess.py', 'tools/vendor/lab/LICENSE',                    # the chat's required stdlib provider
         'vendor/xprobe.py', 'vendor/xprobe-LICENSE',                                      # the chat's canonical search provider
         'scripts/listen_lab.py', 'vendor/ssislib/__init__.py', 'vendor/ssislib/wave.py', 'vendor/ssislib/result_summary.py', 'vendor/ssislib/signal.py',   # 🎧 the listen card's maker and what it loads
@@ -752,6 +753,11 @@ def test_publish_checks_the_staged_music_view_has_its_player_and_song_model(tmp_
     for name in ('tools/vendor/pswb/js/studio-audio.js', PLAYER):
         (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
         (tmp_path / name).write_text('', encoding='utf-8')
+    from scripts.studio_appearance import VENDOR_JS
+    with pytest.raises(ValueError, match=r'portfolio-studio-appearance\.js'):
+        publish(tmp_path)
+    (tmp_path / VENDOR_JS).parent.mkdir(parents=True, exist_ok=True)
+    (tmp_path / VENDOR_JS).write_text('', encoding='utf-8')
     with pytest.raises(ValueError, match=r'media-timeline\.js'):
         publish(tmp_path)
     (tmp_path / 'tools/vendor/pswb/js/media-timeline.js').write_text('', encoding='utf-8')
@@ -787,13 +793,18 @@ def test_the_composer_mounts_with_the_python_song_model_and_pswb_player(tmp_path
     assert not attach_music_view(panels)
     player = audition_js('https://runtime.example/pyodide/')
     assert 'import {pythonRoom} from "../vendor/pswb/js/async-task.js";' in player and '.mjs"' not in player.replace('audition.mjs', '')
+    assert 'portfolio-studio-appearance.js' in player
+    assert 'track.id || box.dataset.trackId || allocateTrackId()' in player
+    assert 'id: id || ("track-" + index)' in player
     assert 'pythonRoom({runtime: "https://runtime.example/pyodide/", sources: new URL("./python.json", import.meta.url).href' in player
     assert [call in player for call in ('python("ssislib.signal", "note_plan", ', 'python("queryu", "arrange_text", track.text, ',
                                         'python("ironlib.music_xml", "write_score", ', 'python("ironlib.music_xml", "read_score", ')] == [True] * 4
     # 🐍 the room's bundle runs as shipped: the generic entry calls QueRyu's ordering, SSIS's score for those rows (the
     # track moved as a whole), then Ironmate's MusicXML, which opens as typed
     sources = python_sources(ROOT)
-    assert set(sources) == {'makimono_pyodide.py', 'queryu.py', 'ssislib/signal.py', 'ironlib/music_xml.py', 'ironlib/xml_structure.py'}
+    assert {'makimono_pyodide.py', 'queryu.py', 'ssislib/signal.py', 'ironlib/music_xml.py', 'ironlib/xml_structure.py',
+            'song_toon.py', 'studio_appearance.py'} <= set(sources)
+    assert any(name.startswith('toon_format/') for name in sources)
     for name, text in sources.items():
         (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
         (tmp_path / name).write_text(text, encoding='utf-8')
@@ -817,7 +828,7 @@ def test_the_composer_mounts_with_the_python_song_model_and_pswb_player(tmp_path
     assert [(note['note'], note['value']) for note in opened['tracks'][0]['notes']] == [('C4', 4), (None, 8), ('Eb4', 8), ('F5', 8)]
     assert 'import {createAudioPlayer} from "../vendor/pswb/js/studio-audio.js";' in player
     # 🎚 four tracks to start with, each with its voice (MAKIMONO's name), transposition, 🎶 and text; one stamp pad for all
-    assert [lab.count(mark) for mark in (b'<fieldset class="ui-field" data-song-track="', b' data-track-transpose ', b' data-track-chords ', b' data-track-text ', b' data-track-loop ')] == [4] * 5
+    assert [lab.count(mark) for mark in (b'<fieldset class="ui-field" data-song-track="', b' data-track-transpose ', b' data-track-chords ', b' data-track-text ', b' data-track-loop ', b'data-song-appearance-host')] == [4, 4, 4, 4, 4, 1]
     assert b'<div class="listen-grid" data-song-tracks role="group"' in lab
 
     assert lab.count(b' data-track-loop data-ui-draft="portfolio-song-loop-') == 4 and lab.count(b'-2" checked aria-label="\xf0\x9f\xa5\x81') == 1   # 🔁 the rhythm loops to start with
@@ -831,7 +842,7 @@ def test_the_composer_mounts_with_the_python_song_model_and_pswb_player(tmp_path
     assert keys == 'C G D A E B G♭ D♭ A♭ E♭ B♭ F Am Em Bm F♯m C♯m G♯m E♭m B♭m Fm Cm Gm Dm'.split()
     assert re.findall(r'<option value="(\S+)" data-value="(\d+)"( selected)?>', lab.decode()) == [
         ('🎶', '1', ''), ('🎵', '2', ''), ('♩', '4', ''), ('♪', '8', ' selected'), ('♬', '16', '')]
-    assert '<legend>🎤 メロディ <code class="ui-muted" data-track-now translate="no">--</code></legend>'.encode() in lab and '<legend>🎹 コード <code class="ui-muted" data-track-now translate="no">--</code></legend>'.encode() in lab
+    assert b'data-track-name' in lab and b'id="song-track-add"' in lab and b'song-save-toon' in lab
     # 🔁 "( … )*N" is QueRyu's to open (arrange_text opens it in parts and order); the 🔁 box plays the song again when it ends
     assert 'await python("queryu", "repeat_text", again(track.text))' in player and b'<input type="checkbox" id="song-loop" data-ui-draft="portfolio-song-loop"' in lab
     assert 'if (last && document.getElementById("song-loop")?.checked) document.dispatchEvent(new CustomEvent("studio-audio-play", {detail: last}));' in player

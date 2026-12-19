@@ -11,7 +11,7 @@ PySaiyanWeBoo のカタログ（`chrome_word`）が正本で、ここには書�
 形（キーの重複なし、全言語そろっていること）を確かめて `WORLD_TEXT` になります。
 
 ```toon
-text[70]{key,ja,en,fr,es,pt,ar,zh,ru,id,de,sw}:
+text[73]{key,ja,en,fr,es,pt,ar,zh,ru,id,de,sw}:
   avatar,絵文字を変える,Change emoji,Changer d'emoji,Cambiar emoji,Mudar emoji,تغيير الرمز التعبيري,更换表情,Сменить эмодзи,Ganti emoji,Emoji ändern,Badilisha emoji
   zoom,ズーム（回して拡大・縮小）,Zoom (turn to zoom in or out),Zoom (tournez pour agrandir ou réduire),Zoom (gira para acercar o alejar),Zoom (gire para aproximar ou afastar),التكبير (أدر للتكبير أو التصغير),缩放（旋转以放大或缩小）,"Масштаб (поверните, чтобы приблизить или отдалить)",Zum (putar untuk memperbesar atau memperkecil),Zoom (drehen zum Vergrößern oder Verkleinern),Kuza (zungusha kukuza au kupunguza)
   overlay,地図の上の操作類の透け具合,How see-through the controls over the map are,Transparence des commandes sur la carte,Transparencia de los controles sobre el mapa,Transparência dos controles sobre o mapa,شفافية عناصر التحكم فوق الخريطة,地图上控件的透明度,Прозрачность элементов управления над картой,Transparansi kontrol di atas peta,Durchsichtigkeit der Bedienelemente über der Karte,Uwazi wa vidhibiti juu ya ramani
@@ -53,7 +53,10 @@ text[70]{key,ja,en,fr,es,pt,ar,zh,ru,id,de,sw}:
   dog,いぬ,Dog,Chien,Perro,Cão,كلب,狗,Собака,Anjing,Hund,Mbwa
   bird,とり,Bird,Oiseau,Pájaro,Pássaro,طائر,鸟,Птица,Burung,Vogel,Ndege
   pet,ドラゴンをなでる,Pet the dragon,Caresser le dragon,Acariciar al dragón,Acariciar o dragão,داعب التنين,抚摸龙,Погладить дракона,Elus naga,Den Drachen streicheln,Mpapase joka
-  hue,ドラゴンの体色,Dragon's color,Couleur du dragon,Color del dragón,Cor do dragão,لون التنين,龙的颜色,Цвет дракона,Warna naga,Farbe des Drachen,Rangi ya joka
+  part_choose,部位,Part,Partie,Parte,Parte,الجزء,部位,Часть,Bagian,Teil,Sehemu
+  part_slot,部位 {n},Part {n},Partie {n},Parte {n},Parte {n},الجزء {n},部位 {n},Часть {n},Bagian {n},Teil {n},Sehemu {n}
+  part_color,部位の色,Part color,Couleur de la partie,Color de la parte,Cor da parte,لون الجزء,部位颜色,Цвет части,Warna bagian,Teilfarbe,Rangi wa sehemu
+  object_colors_reset,元の色に戻す,Reset colors,Rétablir les couleurs,Restaurar colores,Restaurar cores,إعادة الألوان الأصلية,恢复原色,Сбросить цвета,Kembalikan warna asli,Ursprüngliche Farben,Rejesha rangi asili
   fill,背景の塗りつぶし,Background fill,Remplissage du fond,Relleno del fondo,Preenchimento do fundo,تعبئة الخلفية,背景填充,Заливка фона,Isi latar,Hintergrundfüllung,Ujazo wa mandhari
   talk,会話,Dialogue,Dialogue,Diálogo,Diálogo,حوار,对话,Диалог,Dialog,Dialog,Mazungumzo
   ask,何を聞いてみる？,What will you ask?,Que voulez-vous demander ?,¿Qué quieres preguntar?,O que você quer perguntar?,ماذا تريد أن تسأل؟,想问什么？,О чём спросить?,Mau tanya apa?,Was möchtest du fragen?,Ungependa kuuliza nini?

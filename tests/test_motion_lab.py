@@ -54,7 +54,8 @@ class MotionLabTests(unittest.TestCase):
         self.assertIn('id="video-layer"', self.page)
         self.assertIn('id="video-export"', self.page)
         self.assertIn(f'src="/{self.lab.PLAYER}"', self.page)
-        self.assertEqual(set(self.parts), {self.lab.PANEL, self.lab.PLAYER})
+        from scripts.studio_appearance import VENDOR_JS
+        self.assertEqual(set(self.parts), {self.lab.PANEL, self.lab.PLAYER, VENDOR_JS})
 
     def test_archify_reuses_the_plan_input_and_webm_action(self):
         self.assertIn('import("../vendor/archify-viewer.mjs")', self.player)
@@ -74,6 +75,7 @@ class MotionLabTests(unittest.TestCase):
         self.assertIn("speechSynthesis", self.player)
         self.assertIn("portfolio-video-plan/1", self.player)
         self.assertIn("requestAnimationFrame(tick)", self.player)
+        self.assertIn("plan.tracks.map(({id, label, clips}) => ({id, label, clips}))", self.player)
 
     def test_manuscript_scenes_fill_speech_clips_and_the_gif_maker(self):
         import html

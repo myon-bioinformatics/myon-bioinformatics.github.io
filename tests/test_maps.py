@@ -946,25 +946,29 @@ def test_london_dragon_care_and_colors(site, browser):
             pet.tap()
             expect(sign).to_have_attribute('data-reaction', reaction)
             expect(care.locator('output')).to_contain_text(reaction)
-        hue = care.get_by_label('ドラゴンの体色')
+        care.get_by_label('部位', exact=True).select_option('2')
+        slot2 = care.get_by_label('部位の色')
         fill = care.get_by_label('背景の塗りつぶし')
-        hue.select_option('2')
+        slot2.fill('#ff0000')
         fill.fill('#000000')
-        expect(care.locator('.dragon-portrait')).to_have_css('filter', 'hue-rotate(180deg)')
+        expect(care.locator('.dragon-portrait')).to_have_attribute('src', re.compile('^data:image/png'))
         expect(pet).to_have_css('background-color', 'rgb(0, 0, 0)')
         page.evaluate("location.hash='world'")
         village = page.locator('#overworld-map')
         village.locator('[data-emoji="🧙"]').tap()
         kept = adventures(page)
         assert kept['overworld']['dragonScroll'] == 1
-        assert (kept['overworld']['dragonHue'], kept['overworld']['dragonFill']) == (2, 1)
+        assert kept['overworld']['dragonFill'] == 1
+        assert kept['overworld'].get('dragonPal2', 0) > 0
         token = spell(page)
-        cast(page, spell_of({world: {k: v for k, v in data.items() if k not in ('dragonHue', 'dragonFill', 'dragonScroll')}
+        cast(page, spell_of({world: {k: v for k, v in data.items() if k not in ('dragonFill', 'dragonScroll') and not k.startswith('dragonPal')}
                              for world, data in kept.items()}))                  # an adventure without them: the colors go back
-        expect(hue).to_have_value('0')
+        care.get_by_label('部位', exact=True).evaluate("el => { el.value = '2'; el.dispatchEvent(new Event('change')); }")
+        expect(slot2).to_have_value('#24806f')
         expect(summon).to_be_hidden()
         cast(page, token)
-        expect(hue).to_have_value('2')
+        care.get_by_label('部位', exact=True).evaluate("el => { el.value = '2'; el.dispatchEvent(new Event('change')); }")
+        expect(slot2).to_have_value('#ff0000')
         expect(fill).to_have_value('#000000')
         page.evaluate("location.hash='london'")
         page.evaluate("location.hash='school'")
@@ -974,9 +978,11 @@ def test_london_dragon_care_and_colors(site, browser):
         with page.expect_download() as modal_download:
             local_save.tap()
         assert modal_download.value.suggested_filename == 'london-dragon.json'
-        assert Path(modal_download.value.path()).read_bytes() == original_art
+        edited_art = Path(modal_download.value.path()).read_bytes()
+        assert edited_art != original_art
+        assert json.loads(edited_art)['colors'] != json.loads(original_art)['colors']
         visiting.get_by_role('button', name='ドラゴンをなでる').tap()
-        expect(visiting.get_by_label('ドラゴンの体色')).to_have_value('2')
+        expect(visiting.get_by_label('部位の色')).to_have_value('#ff0000')
         visiting.get_by_role('button', name='🍠 サツマイモを渡す').tap()
         expect(visiting).to_contain_text('サツマイモがありません')
         visiting.get_by_role('button', name='閉じる').tap()
@@ -990,10 +996,15 @@ def test_london_dragon_care_and_colors(site, browser):
         expect(saved_art).to_have_count(1)
         with page.expect_download() as restored_download:
             saved_art.tap()
-        assert Path(restored_download.value.path()).read_bytes() == original_art
+        assert Path(restored_download.value.path()).read_bytes() == edited_art   # part colors survive the reload
         care.get_by_role('button', name='元の色に戻す').tap()
-        expect(hue).to_have_value('0')
-        expect(fill).to_have_value('#ffffff')
+        care.get_by_label('部位', exact=True).evaluate("el => { el.value = '2'; el.dispatchEvent(new Event('change')); }")
+        expect(slot2).to_have_value('#24806f')
+        expect(fill).to_have_value('#000000')   # part reset leaves the background fill
+        save.locator(':scope > summary').tap()
+        with page.expect_download() as reset_download:
+            save.locator('[data-chrome-io-row] a', has_text='🐉 原画 JSON').tap()
+        assert Path(reset_download.value.path()).read_bytes() == original_art
     finally:
         page.close()
 

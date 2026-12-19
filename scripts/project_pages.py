@@ -1974,6 +1974,8 @@ def _write_site(output: Path, root: Path, generated: dict[str, bytes]) -> None:
     if music.attach_music_view(panels):
         payload[music.PLAYER] = music.audition_js(_chat().RUNTIME['pyodide']).encode()
         payload['tools/listen/python.json'] = json.dumps(music.python_sources(root), ensure_ascii=False).encode()
+        for path, text in music.vendor_js_asset(root).items():
+            payload[path] = text.encode('utf-8')
     payload[SHELL_PAGE] = render_shell(ui, panels, samples, doors=snapshot[1])
     payload[SAVE_SOURCES] = json.dumps(save_sources(root), ensure_ascii=False).encode()   # 🐍 beside the screen: fetched on the first 📄 📊
     for name, data in payload.items():

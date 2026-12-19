@@ -1431,10 +1431,10 @@ def test_tone_composer_preserves_note_gates_rests_and_audio_clock():
         assert melody[1]["time"] - melody[0]["time"] == pytest.approx(0.25)
         timeline = editor.locator("[data-ui-media-timeline]")
         expect(timeline).to_have_attribute("data-duration-us", "500000")
-        assert timeline.locator("[data-track=track-0] .ui-media-clip").evaluate_all(
+        assert timeline.locator("[data-track=melody] .ui-media-clip").evaluate_all(
             "nodes => nodes.map(n => [n.textContent, n.dataset.startUs, n.dataset.durationUs])") == [
                 ["A4", "0", "250000"], ["C5", "250000", "250000"]]
-        assert timeline.locator("[data-track=track-0] .ui-media-lane").evaluate("el => getComputedStyle(el).position") == "relative"
+        assert timeline.locator("[data-track=melody] .ui-media-lane").evaluate("el => getComputedStyle(el).position") == "relative"
         editor.locator("#song-stop").click()
         expect(timeline).to_have_attribute("data-position-us", "0")
 
@@ -1495,7 +1495,7 @@ def test_tone_composer_preserves_note_gates_rests_and_audio_clock():
         # 🔁 the rhythm (three eighths) goes round twice, to the end of the longest track that does not loop (1.5 s)
         expect(status).to_have_text("9音を再生します。")
         assert [pluck["note"] for pluck in page.evaluate("audioTiming.plucks")] == ["C2", "F#2", "D2"] * 2 + ["C4"]
-        assert timeline.locator("[data-track=track-1] .ui-media-clip").count() == 6
+        assert timeline.locator("[data-track=rhythm] .ui-media-clip").count() == 6   # 🔁 three eighths, looped twice
         editor.locator("#song-stop").click()
         loops.nth(2).uncheck()
         page.evaluate("audioTiming.calls = []; audioTiming.plucks = []")
@@ -1508,7 +1508,7 @@ def test_tone_composer_preserves_note_gates_rests_and_audio_clock():
                                                        {"note": "D2", "duration": 0.25}, {"note": "C4", "duration": 0.5}]
         page.wait_for_function(sounds, timeout=3000)
         assert timeline.locator("[data-track]").evaluate_all("nodes => nodes.map(n => [n.dataset.track, n.querySelectorAll('.ui-media-clip').length])") == [
-            ["track-0", 2], ["track-1", 3], ["track-2", 1]]
+            ["melody", 2], ["rhythm", 3], ["sfx", 1]]
         expect(timeline).to_have_attribute("data-duration-us", "1500000")
         editor.locator("#song-stop").click()
         assert len(recordings("sonic-pi")) == 10 and "vinyl_scratch.flac" in recordings("sonic-pi")   # the kit's nine drums, the scratch
@@ -1685,7 +1685,7 @@ def test_tone_composer_preserves_note_gates_rests_and_audio_clock():
         play.click()
         expect(status).to_have_text("2音を再生します。")
         expect(timeline).to_have_attribute("data-duration-us", "437956")
-        assert timeline.locator("[data-track=track-0] .ui-media-clip").nth(1).get_attribute("data-start-us") == "218978"
+        assert timeline.locator("[data-track=melody] .ui-media-clip").nth(1).get_attribute("data-start-us") == "218978"
         assert [call["duration"] for call in page.evaluate("audioTiming.calls")] == pytest.approx([0.218978] * 2)
         editor.locator("#song-stop").click()
         editor.locator("#song-bpm").fill("120")
@@ -1724,8 +1724,8 @@ def test_tone_composer_preserves_note_gates_rests_and_audio_clock():
         expect(timeline).to_have_attribute("data-duration-us", "3000000")
         assert sections.evaluate_all("nodes => nodes.map(n => [n.textContent, n.dataset.startUs])") == [
             ["A", "0"], ["B", "1000000"], ["A", "2000000"]]
-        assert timeline.locator("[data-track=track-0] .ui-media-clip").nth(1).get_attribute("data-start-us") == "333333"
-        assert timeline.locator("[data-track=track-0] .ui-media-clip").nth(1).get_attribute("data-duration-us") == "333334"   # ends at 666667, where the next starts
+        assert timeline.locator("[data-track=chords] .ui-media-clip").nth(1).get_attribute("data-start-us") == "333333"
+        assert timeline.locator("[data-track=chords] .ui-media-clip").nth(1).get_attribute("data-duration-us") == "333334"   # ends at 666667, where the next starts
         calls = page.evaluate("audioTiming.calls")
         assert [c["duration"] for c in calls] == pytest.approx([0.333333, 0.333334, 0.333333] * 3)
         assert calls[1]["time"] - calls[0]["time"] == pytest.approx(0.333333)
@@ -2182,3 +2182,104 @@ def test_video_archify_uses_local_viewer_and_restores_timeline(staged_chromium, 
         page.locator("#video-return").click()
         expect(page.locator("#video-document iframe")).to_have_count(0)
         expect(speech).to_have_value("水位を比較する|1200")
+
+
+def test_tone_composer_toon_keeps_track_ids_and_colors(staged_chromium, request):
+    """Download and reopen through the wasm room, not the checkout-only Python path."""
+    origin = os.environ.get("STUDIO_ORIGIN") or request.getfixturevalue("studio_origin")
+    with staged_chromium.new_context(viewport={"width": 1280, "height": 800}) as context:
+        page = context.new_page()
+        page.goto(f"{origin}/tools/#listen")
+        editor = page.locator("#listen [data-music-editor]")
+        add = editor.locator("#song-track-add")
+        tracks = editor.locator("[data-song-track]")
+        expect(tracks).to_have_count(4)
+        add.click()
+        add.click()
+        track6 = editor.locator('[data-track-id="track-6"]')
+        expect(track6).to_have_count(1)
+        appearance = editor.locator("[data-song-appearance-host]")
+        appearance.locator("select").first.select_option("track-6")
+        appearance.locator('input[type="color"]').fill("#aa0000")
+        track6.locator("[data-track-text]").fill("D4")
+        editor.locator('[data-track-id="track-5"] [data-track-remove]').click()
+        add.click()
+        expect(editor.locator('[data-track-id="track-7"]')).to_have_count(1)
+        expect(track6.locator("[data-track-text]")).to_have_value("D4")
+
+        save = page.locator('#tools-chrome [data-menu="save"]')
+        save.locator(":scope > summary").click()
+        with page.expect_download(timeout=180000) as saved:
+            save.locator("[data-chrome-io-row]").get_by_role("button", name="TOON を書き出す").click()
+        expect(editor.locator("#song-status")).to_have_text("💾 song.toon")
+        original = Path(saved.value.path()).read_bytes()
+        assert b"track-6" in original and b"#aa0000" in original
+        editor.locator("#song-open-toon").set_input_files(
+            {"name": "tracks.toon", "mimeType": "text/plain", "buffer": original.replace(b"track-7", b"track-8")}
+        )
+        expect(editor.locator("#song-status")).to_contain_text("tracks.toon", timeout=60000)
+        assert tracks.evaluate_all("boxes => boxes.map(box => box.dataset.trackId)")[-2:] == ["track-6", "track-8"]
+        expect(track6.locator("[data-track-text]")).to_have_value("D4")
+        appearance.locator("select").first.select_option("track-6")
+        expect(appearance.locator('input[type="color"]')).to_have_value("#aa0000")
+        add.click()
+        assert tracks.evaluate_all("boxes => boxes.map(box => box.dataset.trackId)")[-3:] == ["track-6", "track-8", "track-9"]
+
+
+@pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged Video Studio and TOON room")
+def test_video_archify_plan_restores_track_appearance(staged_chromium):
+    """Round-trip the workshop's own TOON plan, then replace it with a legacy JSON plan."""
+    origin = os.environ["STUDIO_ORIGIN"]
+
+    def open_studio(context):
+        page = context.new_page()
+        page.goto(origin + "/tools/#motion")
+        page.wait_for_function("uiViews.current === 'motion'")
+        panel = page.locator("[data-video-appearance-host]")
+        return page, panel.locator("select"), panel.locator('input[type="color"]'), panel.locator(
+            'input[type="text"]'), panel.locator('input[type="number"]')
+
+    def save_plan(page):
+        button = page.locator("#video-save-plan")
+        label = button.get_attribute("data-chrome-io")
+        save = page.locator('.ui-chrome [data-menu="save"]')
+        if save.get_attribute("open") is None:
+            save.locator(":scope > summary").click()
+        with page.expect_download(timeout=180000) as saved:
+            save.locator("[data-chrome-io-row] :is(button, a)").filter(has_text=label).click()
+        assert saved.value.suggested_filename == "video-plan.toon"
+        return saved.value.path().read_bytes()
+
+    with staged_chromium.new_context(viewport={"width": 1280, "height": 800}) as context:
+        page, slot, color, font, size = open_studio(context)
+        slot.select_option("speech")
+        expect(size).to_have_value("36")
+        page.locator("#video-speech").fill("見出しを読む|1200")
+        color.fill("#ab1234")
+        font.fill("Yu Mincho")
+        size.fill("42")
+        slot.select_option("sfx")
+        color.fill("#386641")  # an empty lane's authored look is still part of the plan
+        saved = save_plan(page)
+
+    with staged_chromium.new_context(viewport={"width": 1280, "height": 800}) as context:
+        page, slot, color, font, size = open_studio(context)
+        page.locator("#video-open-plan").set_input_files(
+            {"name": "plan.toon", "mimeType": "text/plain", "buffer": saved})
+        expect(page.locator("#video-speech")).to_have_value("見出しを読む|1200", timeout=60000)
+        slot.select_option("speech")
+        expect(color).to_have_value("#ab1234")
+        expect(font).to_have_value("Yu Mincho")
+        expect(size).to_have_value("42")
+        slot.select_option("sfx")
+        expect(color).to_have_value("#386641")
+        assert save_plan(page) == saved
+        legacy = {"schema": "portfolio-video-plan/1", "speech": [{"text": "旧原稿", "duration_us": 900000}]}
+        page.locator("#video-open-plan").set_input_files(
+            {"name": "legacy.json", "mimeType": "application/json", "buffer": json.dumps(legacy).encode()})
+        expect(page.locator("#video-speech")).to_have_value("旧原稿|900")
+        expect(color).to_have_value("#ea580c")
+        slot.select_option("speech")
+        expect(color).to_have_value("#2563eb")
+        expect(font).to_have_value("Meiryo")
+        expect(size).to_have_value("36")

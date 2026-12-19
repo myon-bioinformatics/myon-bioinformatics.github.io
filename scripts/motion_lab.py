@@ -25,7 +25,23 @@ _RM = runpy.run_path(str(ROOT / "tools/rich_markdown.py"))
 TITLE, WORDS, _ = _RM["app_words"](_RM["read"](MANUSCRIPT), "motion")
 # 📝 The 📝 原稿 the panel opens with: the page's ````markdown example (## 📝 原稿の例).
 EXAMPLE = next(iter(re.findall(r"^````markdown\n(.*?)\n````$", _RM["read"](MANUSCRIPT), re.S | re.M)), "")   # 📶 none when the page is cut
+def _studio_appearance():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location(
+        "portfolio_studio_appearance", ROOT / "scripts/studio_appearance.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+_SA = _studio_appearance()
+VIDEO_TRACK_COLORS = _SA.VIDEO_DEFAULT_COLORS
+VENDOR_JS = _SA.VENDOR_JS
+vendor_js_asset = _SA.vendor_js_asset
+
 SCRIPT_WORDS = ("speech", "sfx", "gif", "captions", "timeline", "no_timeline", "empty", "exporting", "playing", "no_webm", "saved_webm",
+                "studio_track_choose", "studio_appearance_color", "studio_appearance_font", "studio_appearance_size",
+                "studio_appearance_reset", "studio_track_appearance",
                 "ended", "cannot_play", "hold_of", "start_of", "stopped", "saved_plan", "saved_plan_json", "restored", "unreadable_plan",
                 "story_error", "story_ready", "diagram_ready", "story_busy",
                 "drawing_scenes", "drawn", "undrawable")   # 🎬 the module's
@@ -40,7 +56,9 @@ CSS = """
 @media(max-width:600px){#video-stage{width:min(100%,22.5rem,23.625vh)}}
 #video-stage img,#video-stage canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#111}
 #video-caption{position:absolute;left:0;right:0;bottom:0;margin:0;padding:.75rem 1rem;color:#fff;text-align:center;font:600 1rem/1.35 Meiryo,メイリオ,sans-serif;text-shadow:0 1px 2px #000;background:linear-gradient(transparent,rgba(0,0,0,.65))}
-#video-lab fieldset{margin:.75rem 0;padding:.75rem;border:1px solid var(--ui-border);border-radius:8px}
+#video-lab fieldset{margin:.75rem 0;padding:.75rem;border:1px solid var(--ui-border);border-left:4px solid var(--studio-track-color,var(--ui-border));border-radius:8px}
+.ui-studio-track-appearance{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;margin:.5rem 0}
+.ui-studio-track-appearance label{display:flex;align-items:center;gap:.35rem}
 #video-lab textarea,#video-lab input[type=text]{width:100%}
 #motion-script{font-family:ui-monospace,monospace}
 #video-lab input[type=number]{width:min(8rem,100%)}
@@ -91,6 +109,7 @@ EDITOR_HTML = """
   <pre id="video-layer-view" tabindex="0" data-chrome-copy="{layers}" hidden></pre>
     </section>
     <section data-video-tracks aria-label="{tracks}">
+  <div data-video-appearance-host aria-label="{studio_track_appearance}"></div>
   <details class="ui-panel" open data-motion-script>
     <summary>{script}</summary>
     <p class="ui-muted">{script_note}</p>
@@ -99,12 +118,12 @@ EDITOR_HTML = """
   </details>
   <details class="ui-panel" open data-video-sound>
     <summary>{sound}</summary>
-    <fieldset class="ui-field" data-video-track="speech">
+    <fieldset class="ui-field" data-video-track="speech" style="--studio-track-color:{speech_color}">
       <legend>{speech}</legend>
       <p class="ui-muted">{speech_note}</p>
       <textarea class="ui-input" id="video-speech" data-ui-draft="portfolio-video-speech" rows="5" autocomplete="off" autocapitalize="sentences" placeholder="{speech_example}">{speech_example}</textarea>
     </fieldset>
-    <fieldset class="ui-field" data-video-track="sfx">
+    <fieldset class="ui-field" data-video-track="sfx" style="--studio-track-color:{sfx_color}">
       <legend>{sfx}</legend>
       <p class="ui-muted">{sfx_note}</p>
       <div class="ui-studio-row">
@@ -115,7 +134,7 @@ EDITOR_HTML = """
   </details>
   <details class="ui-panel" open data-video-visual>
     <summary>{visual}</summary>
-    <fieldset class="ui-field" data-video-track="gif">
+    <fieldset class="ui-field" data-video-track="gif" style="--studio-track-color:{gif_color}">
       <legend>{gif}</legend>
       <p class="ui-muted">{gif_note}</p>
       <div class="ui-studio-row">
@@ -135,6 +154,7 @@ def studio_js() -> str:
     """Browser module: one observed clock for speech, SFX, GIF holds, timeline, and optional WebM."""
     return r"""import {createMediaTimeline, mediaDurationUs, mediaSpanTrack, secondsToMediaUs} from "../vendor/pswb/js/media-timeline.js";
 import "../vendor/pswb/js/records.js";
+import {bindStudioTrackAppearance, normalizeAppearance, defaultAppearance, applyTrackChrome, paintTimelineAppearances, appearanceFontCss} from "../vendor/portfolio-studio-appearance.js";
 
 const $ = id => document.getElementById(id);
 const editor = document.querySelector("[data-video-editor]");
@@ -188,14 +208,58 @@ const sfxPlan = () => state.sfx.map((item, index) => {
   return {id: "sfx-" + index, label: item.name || ("sfx-" + (index + 1)), start_us: Math.round(start_s * 1e6), duration_us: duration_ms * 1000, url: item.url, file: item.file};
 });
 
+const VIDEO_TRACK_COLORS = {speech: "#2563eb", sfx: "#ea580c", gif: "#16a34a"};
+const videoAppearances = new Map();
+const defaultVideoAppearance = id => ({
+  ...defaultAppearance(0, VIDEO_TRACK_COLORS, id),
+  ...(id === "speech" ? {size: 36} : {}),
+});
+const readVideoAppearance = id => videoAppearances.get(id) ?? defaultVideoAppearance(id);
+const writeVideoAppearance = (id, appearance) => videoAppearances.set(id, appearance);
+const resetVideoAppearance = id => videoAppearances.delete(id);
+const hydrateVideoAppearances = tracks => {
+  videoAppearances.clear();
+  for (const row of Array.isArray(tracks) ? tracks : []) {
+    if (!row || !Object.hasOwn(VIDEO_TRACK_COLORS, row.id) || videoAppearances.has(row.id)) continue;
+    if (!row.appearance || typeof row.appearance !== "object") continue;
+    const base = defaultVideoAppearance(row.id);
+    const raw = row.appearance;
+    const size = Number(raw.size);
+    const appearance = normalizeAppearance({
+      ...base, ...raw,
+      size: Number.isFinite(size) && size >= 8 && size <= 96 ? size : base.size,
+    }, 0, VIDEO_TRACK_COLORS, row.id);
+    writeVideoAppearance(row.id, appearance);
+  }
+};
+const videoTrackBoxes = () => [...editor.querySelectorAll("[data-video-track]")];
+const syncVideoTrackChrome = () => videoTrackBoxes().forEach(box =>
+  applyTrackChrome(box, readVideoAppearance(box.dataset.videoTrack)));
+const videoTrackLabels = {speech: () => words.speech, sfx: () => words.sfx, gif: () => words.gif};
+const appearanceHost = editor.querySelector("[data-video-appearance-host]");
+const appearancePicker = appearanceHost
+  ? bindStudioTrackAppearance({
+    words, colors: VIDEO_TRACK_COLORS, host: appearanceHost,
+    listTracks: () => videoTrackBoxes().map(box => ({
+      id: box.dataset.videoTrack,
+      label: videoTrackLabels[box.dataset.videoTrack]?.() ?? box.dataset.videoTrack,
+    })),
+    readAppearance: readVideoAppearance,
+    writeAppearance: writeVideoAppearance,
+    resetAppearance: resetVideoAppearance,
+    onChange: () => { syncVideoTrackChrome(); refreshPreview(); },
+  }) : null;
 const buildPlan = () => {
   const speech = speechPlan();
   const visuals = visualPlan();
   const sfx = sfxPlan();
   const tracks = [];
-  if (speech.length) tracks.push({id: "speech", label: words.speech, clips: speech.map(({id, label, start_us, duration_us}) => ({id, label, start_us, duration_us}))});
-  if (sfx.length) tracks.push({id: "sfx", label: words.sfx, clips: sfx.map(({id, label, start_us, duration_us}) => ({id, label, start_us, duration_us}))});
-  if (visuals.length) tracks.push({id: "gif", label: words.gif, clips: visuals.map(({id, label, start_us, duration_us}) => ({id, label, start_us, duration_us}))});
+  if (speech.length) tracks.push({id: "speech", label: words.speech, appearance: readVideoAppearance("speech"),
+    clips: speech.map(({id, label, start_us, duration_us}) => ({id, label, start_us, duration_us}))});
+  if (sfx.length) tracks.push({id: "sfx", label: words.sfx, appearance: readVideoAppearance("sfx"),
+    clips: sfx.map(({id, label, start_us, duration_us}) => ({id, label, start_us, duration_us}))});
+  if (visuals.length) tracks.push({id: "gif", label: words.gif, appearance: readVideoAppearance("gif"),
+    clips: visuals.map(({id, label, start_us, duration_us}) => ({id, label, start_us, duration_us}))});
   const duration_us = Math.max(mediaDurationUs(tracks), ...[...speech, ...sfx, ...visuals].map(c => c.start_us + c.duration_us), 0);
   return {schema: "portfolio-video-plan/1", duration_us, speech, sfx: sfx.map(({id, label, start_us, duration_us}) => ({id, label, start_us, duration_us})), visuals: visuals.map(({id, label, start_us, duration_us}) => ({id, label, start_us, duration_us})), tracks};
 };
@@ -234,7 +298,7 @@ const paint = async (plan, position_us, {toCanvas = false} = {}) => {
       ctx.fillRect(0, 0, canvas.width, canvas.height);
       if (spoken) {
         ctx.fillStyle = "#fff";
-        ctx.font = "600 36px Meiryo,メイリオ,sans-serif";
+        ctx.font = appearanceFontCss(readVideoAppearance("speech"), {weight: "600"});
         ctx.textAlign = "center";
         wrapText(spoken.text, canvas.width / 2, canvas.height - 80, canvas.width - 80, 44);
       }
@@ -261,7 +325,7 @@ const paint = async (plan, position_us, {toCanvas = false} = {}) => {
     ctx.fillStyle = "rgba(0,0,0,.55)";
     ctx.fillRect(0, canvas.height - 160, canvas.width, 160);
     ctx.fillStyle = "#fff";
-    ctx.font = "600 36px Meiryo,メイリオ,sans-serif";
+    ctx.font = appearanceFontCss(readVideoAppearance("speech"), {weight: "600"});
     ctx.textAlign = "center";
     wrapText(spoken.text, canvas.width / 2, canvas.height - 90, canvas.width - 80, 44);
   }
@@ -294,11 +358,16 @@ const renderTimeline = plan => {
   try {
     timelineHost.hidden = !plan.tracks.length;
     if (!plan.tracks.length) { timeline.clear(); return; }
-    const tracks = [...plan.tracks];
+    // PSWB timeline tracks accept only id, label, clips; appearance stays on the plan.
+    const tracks = plan.tracks.map(({id, label, clips}) => ({id, label, clips}));
     if (plan.speech.length) {
       tracks.unshift(mediaSpanTrack(plan.speech.map(c => c.label), plan.speech.map(c => c.start_us), plan.duration_us, {id: "captions", label: words.captions}));
     }
     timeline.render(tracks, plan.duration_us, {label: words.timeline});
+    paintTimelineAppearances(timelineHost, plan.tracks);
+    const speechAppearance = plan.tracks.find(track => track.id === "speech")?.appearance;
+    if (speechAppearance?.color) caption.style.outline = `3px solid ${speechAppearance.color}`;
+    if (speechAppearance) caption.style.font = appearanceFontCss(speechAppearance, {weight: "600"});
   } catch (error) {
     timeline.clear();
     say(words.no_timeline + error.message);
@@ -662,6 +731,11 @@ $("video-export").onclick = async () => {
 // 🧾 The plan is kept as a TOON original, written by Ironmate's dump_toon in the same room; JSON if the room cannot start.
 $("video-save-plan").onclick = async () => {
   const plan = buildPlan();
+  // An empty lane still has an appearance if the user configured it, but needs no preview track.
+  for (const [id, appearance] of videoAppearances) {
+    if (!plan.tracks.some(track => track.id === id))
+      plan.tracks.push({id, label: videoTrackLabels[id](), appearance, clips: []});
+  }
   try {
     keep("video-plan.toon", new Blob([await inRoom(["ironlib.json_structure", "dump_toon"], plan)], {type: "text/plain"}));
     say(words.saved_plan);
@@ -681,8 +755,13 @@ $("video-open-plan").addEventListener("change", async event => {
     if (plan?.diagram_type || plan?.diagram?.diagram_type)
       return showDiagram(plan.diagram_type ? {diagram:plan} : plan, false);
     if (plan?.schema !== "portfolio-video-plan/1") throw new Error("schema");
+    const speech = (plan.speech || []).map(c => `${c.text}|${Math.round(c.duration_us / 1000)}`).join("\n");
+    stopPlayback();
     if (state.source) returnToTimeline();
-    $("video-speech").value = (plan.speech || []).map(c => `${c.text}|${Math.round(c.duration_us / 1000)}`).join("\n");
+    $("video-speech").value = speech;
+    hydrateVideoAppearances(plan.tracks);
+    syncVideoTrackChrome();
+    appearancePicker?.syncFields();
     refreshPreview();
     say(words.restored);
   } catch {
@@ -690,6 +769,7 @@ $("video-open-plan").addEventListener("change", async event => {
   }
 });
 
+syncVideoTrackChrome();
 refreshPreview();
 """
 
@@ -703,8 +783,10 @@ def editor_html() -> str:
     scenes = _RM["motion"](EXAMPLE, draw=lambda body: _RM["render_fragment"](body, build_time={}))
     room = {"pyodide": _RM["_module"]("motion_chat", ROOT / "scripts/chat.py").RUNTIME["pyodide"], "sources": "rich-markdown/python.json"}
     attribute = lambda value: html.escape(json.dumps(value, ensure_ascii=False, separators=(",", ":")), quote=True)
+    colors = VIDEO_TRACK_COLORS
     return EDITOR_HTML.format_map(dict(text, title=html.escape(TITLE, quote=False), words=attribute(said), room=attribute(room),
-                                       scenes=attribute(scenes), example=html.escape(EXAMPLE, quote=False)))
+                                       scenes=attribute(scenes), example=html.escape(EXAMPLE, quote=False),
+                                       speech_color=colors["speech"], sfx_color=colors["sfx"], gif_color=colors["gif"]))
 
 
 def motion_document(ui) -> str:
@@ -720,4 +802,4 @@ def motion_document(ui) -> str:
 
 def motion_panel(ui) -> dict[str, str]:
     """🧰 Tools maker: the #motion panel and its studio module."""
-    return {PANEL: motion_document(ui), PLAYER: studio_js()}
+    return {PANEL: motion_document(ui), PLAYER: studio_js(), **vendor_js_asset(ROOT)}
