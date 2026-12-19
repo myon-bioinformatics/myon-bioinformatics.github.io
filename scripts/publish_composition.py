@@ -424,7 +424,8 @@ if (editor) {
       else field.value = value;
       field.dispatchEvent(new Event("input", {bubbles: true}));
     };
-    box.dataset.trackId = track.id || ("track-" + (index + 1));
+    // MusicXML has no track id; keep the box id so appearance and the timeline stay on the same track.
+    box.dataset.trackId = track.id || box.dataset.trackId || ("track-" + (index + 1));
     set(box.querySelector("[data-track-name]"), track.name);
     set(box.querySelector("[data-track-voice]"), track.voice);
     set(box.querySelector("[data-track-transpose]"), track.transpose ?? 0);
@@ -1083,6 +1084,7 @@ if (editor) {
       for (const name of ["key", "bpm", "order", "lyrics"]) set($("song-" + name), score[name]);
       ensureTrackBoxes(score.tracks.length);
       trackBoxes().forEach((box, index) => applyTrack(box, score.tracks[index] ?? {}, index));
+      appearancePanel?.refreshOptions();
       report(word("song_opened", {name: file.name, shown: score.tracks.length, count: score.tracks.length}));
     } catch (error) { if (mine === turn) report(say(error, words.song_cannot_open)); }
   };
@@ -1119,6 +1121,7 @@ if (editor) {
       for (const name of ["key", "bpm", "order", "lyrics"]) set($("song-" + name), score[name]);
       ensureTrackBoxes(score.tracks.length);
       trackBoxes().forEach((box, index) => applyTrack(box, score.tracks[index], index));
+      appearancePanel?.refreshOptions();
       report(word("song_opened_toon", {name: file.name, count: score.tracks.length}));
     } catch (error) { if (mine === turn) report(say(error, words.song_cannot_open)); }
   };
