@@ -58,6 +58,19 @@ def test_every_button_this_site_writes_says_its_type():
     assert not found, found
 
 
+def test_every_view_of_the_screen_has_one_h1():
+    """🔢 #620: a view of the screen is one page to its reader, so it holds one h1 (its title, or the document it shows): 🔺 the
+    sort's algorithm name and 🪄 the simulations sit under the view's title. 🪐 The worlds' own head names the area instead."""
+    page = (SITE / PAGES.SHELL_PAGE).read_text(encoding='utf-8')
+    views = list(re.finditer(r'<section id="([\w-]+)" data-ui-view\b', page))
+    assert len(views) > 12
+    for view, after in zip(views, [*views[1:], None]):
+        body = page[view.start():after.start() if after else len(page)]
+        body = re.sub(r'<(script|style|textarea)\b.*?</\1>', '', body, flags=re.S)   # 📝 what a page writes, not what it says of HTML
+        expected = 0 if view[1] == 'worlds' else 1
+        assert len(re.findall(r'<h1\b', body)) == expected, view[1]
+
+
 
 def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view():
     shell = (SITE / 'tools/index.html').read_text(encoding='utf-8')
@@ -1696,7 +1709,7 @@ globalThis.Worker = class extends EventTarget {
 const input = new EventTarget(), status = {textContent: "loading"};
 const chat = {box: {id: "tools-chat"}, ready(value = true) { this.canSend = value; }, status(value) { status.textContent = value; },
   warm(offer) { this.offer = offer; }};   // 🔥 offered, never taken here
-const talk = {open: true, querySelector: selector => selector === "[data-chat-input]" ? input : status};   // 💬 the header's chat, open as the script runs
+const talk = Object.assign(new EventTarget(), {open: true, querySelector: selector => selector === "[data-chat-input]" ? input : status});   // 💬 the header's chat, open as the script runs
 globalThis.pswbChat = {bindChat: () => [chat]};
 globalThis.uiViews = {current: "home"};
 globalThis.location = {href: "https://portfolio.test/tools/", hash: "", search: ""};
@@ -1774,6 +1787,34 @@ def test_chat_in_chromium_is_shared_by_the_front_page_header():
                 page.click('.ui-chrome [data-menu=chat] > summary')
                 page.wait_for_selector('.ui-chrome [data-chat-input]')
                 assert seen == ['pyodide.mjs'] and page.evaluate('location.hash') == ''
+            finally:
+                browser.close()
+
+
+def test_chat_in_chromium_opened_by_its_view_closes_on_another_view():
+    """💬 #620: #chat opens the header's chat beside its index; going on to another view closes that chat again, so it does not
+    cover the next tool. A chat opened by a hand stays open beside whichever tool is in view."""
+    sync_api = pytest.importorskip('playwright.sync_api')
+    from btk import serve_static
+
+    opened = "document.querySelector('.ui-chrome [data-menu=chat]').open"
+    with serve_static(SITE) as origin:
+        with sync_api.sync_playwright() as playwright:
+            browser = playwright.chromium.launch(channel='chromium')
+            try:
+                page = browser.new_page(viewport={'width': 1280, 'height': 800})
+                page.route(lambda url: url.startswith('https://'), lambda r: r.abort())                # (the runtime and badges: not this test's)
+                page.goto(f'{origin}/{PAGES.SHELL_PAGE}#chat')
+                page.wait_for_selector('.ui-chrome[data-js]')
+                page.wait_for_function(f"() => {opened}")                                              # 📇 #chat opens it by itself
+                page.evaluate("location.hash = '#motion'")
+                page.wait_for_function(f"() => uiViews.current === 'motion' && !{opened}")              # 🎬 the next tool is not covered
+                page.click('.ui-chrome [data-menu=chat] > summary')                                     # ✋ opened by a hand
+                page.wait_for_function(f"() => {opened}")
+                page.evaluate("location.hash = '#listen'")
+                page.wait_for_function("() => uiViews.current === 'listen'")
+                page.wait_for_timeout(300)
+                assert page.evaluate(opened)                                                            # …stays beside 🎵
             finally:
                 browser.close()
 

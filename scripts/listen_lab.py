@@ -350,6 +350,7 @@ LISTEN_CSS = ("[data-song-track]{border-left:4px solid var(--studio-track-color,
               ".listen-soundtest-panel summary{cursor:pointer;font-weight:600}"
               "[data-song-tracks] fieldset,[data-song-tracks] label{min-inline-size:0}[data-song-tracks] .ui-input{max-inline-size:100%;box-sizing:border-box}"
               "[data-music-editor] textarea{field-sizing:content;max-height:16rem}"
+              "#song-bpm{min-inline-size:96px}"   # 🥁 three digits beside the spinner and the presets' arrow (#620)
               "[data-music-editor] input[type=checkbox]{accent-color:var(--ui-accent)}")
 # ▶ only on a click: nothing plays by itself (no autoplay, preload="none"); one sound at a time, from its start.
 # 🌗 The spectra follow the site's ⚙️ 🎨 (pswb-theme: bindTheme marks body data-ui-theme-chosen): a dark background shows the dark

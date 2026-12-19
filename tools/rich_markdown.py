@@ -115,7 +115,10 @@ PREVIEW_CSS = """
 # its native width scrolls in place and tables wrap, so a long line never widens the page.
 MANUSCRIPT_CSS = (".manuscript-panel{min-width:0;overflow-wrap:anywhere}.manuscript-panel pre{max-width:100%;overflow-x:auto}"
                   ".manuscript-edit{margin:0;text-align:end}.manuscript-edit a{text-decoration:none}"
-                  ".manuscript-panel table{width:100%;max-width:100%;table-layout:fixed}")
+                  ".manuscript-panel table{width:100%;max-width:100%;table-layout:fixed}"
+                  # 📐 the prose above and below an app lines up with the app's own main.ui-page (#620: it met the screen's edge)
+                  ".tool-manuscript{box-sizing:border-box;max-width:var(--ui-max);margin-inline:auto;padding-inline:var(--ui-space)}"
+                  "@media(max-width:600px){.tool-manuscript{padding-inline:.75rem}}")
 
 # Shared styles remain with their drawing providers; this is only page layout.
 PAGED_CSS = """
