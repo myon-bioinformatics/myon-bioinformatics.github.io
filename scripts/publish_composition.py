@@ -428,17 +428,13 @@ if (editor) {
       else field.value = value;
       field.dispatchEvent(new Event("input", {bubbles: true}));
     };
-    // MusicXML has no track id or appearance; keep the box id (and its own appearance) so the timeline stays on the same track.
-    const before = box.dataset.trackId;
-    box.dataset.trackId = track.id || before || allocateTrackId();
-    if (track.id || track.appearance) trackAppearances.set(box.dataset.trackId, explicitAppearance(track.appearance));
-    else if (!trackAppearances.has(box.dataset.trackId)) trackAppearances.set(box.dataset.trackId, {});
-    if (before && before !== box.dataset.trackId) trackAppearances.delete(before);
     set(box.querySelector("[data-track-name]"), track.name);
     set(box.querySelector("[data-track-voice]"), track.voice);
     set(box.querySelector("[data-track-transpose]"), track.transpose ?? 0);
     set(box.querySelector("[data-track-chords]"), track.chords);
     set(box.querySelector("[data-track-loop]"), track.loop);
+    for (const name of ["solo", "mute"]) if (track[name] !== undefined)
+      set(box.querySelector(`[data-track-${name}]`), track[name]);
     const text = track.text ?? track.notes?.map(({note, value}) =>
       (note ?? "null") + (value === 8 ? "" : $("song-unit").querySelector(`[data-value="${value}"]`)?.value ?? "")).join(" ");
     set(box.querySelector("[data-track-text]"), text ?? "");
@@ -455,7 +451,25 @@ if (editor) {
     for (const name of ["key", "bpm", "order", "lyrics"]) set($("song-" + name), score[name]);
     if (looks) songAppearance = explicitAppearance(score.appearance);
     ensureTrackBoxes(score.tracks.length);
-    trackBoxes().forEach((box, index) => applyTrack(box, score.tracks[index] ?? {}));
+    const boxes = trackBoxes();
+    // Resolve all final IDs and looks before mutating boxes. A box's temporary ID
+    // can already be another box's restored ID (including swaps).
+    const restored = boxes.map((box, index) => {
+      const track = score.tracks[index] ?? {};
+      return {
+        id: track.id || box.dataset.trackId,
+        appearance: track.id || track.appearance ? explicitAppearance(track.appearance)
+          : trackAppearances.get(box.dataset.trackId) ?? {},
+        track,
+      };
+    });
+    trackAppearances.clear();
+    boxes.forEach((box, index) => {
+      const {id, appearance} = restored[index];
+      box.dataset.trackId = id;
+      trackAppearances.set(id, appearance);
+    });
+    boxes.forEach((box, index) => applyTrack(box, restored[index].track));
     syncAllTrackChrome();
     appearancePanel?.refreshOptions();
   };
@@ -491,8 +505,32 @@ if (editor) {
   // 📝 One draft for the whole song, in this browser (PySaiyanWeBoo's keeper), not one per field: it comes back on the next
   // visit, and the manuscript's song is what a cleared browser opens with.
   const [readDraft, writeDraft] = keeper("portfolio-song");
+  const saveDraft = () => {
+    const score = scoreDocument();
+    tracks().forEach(({solo, mute}, index) => Object.assign(score.tracks[index], {solo, mute}));
+    return writeDraft(JSON.stringify(score));
+  };
+  const migrateDraft = () => {
+    // The old page kept individual fields (not a track count) through PSWB's keeper.
+    // Only use those values if a whole-song draft does not yet exist, and leave the old bytes intact.
+    const score = scoreDocument();
+    let found = false;
+    const readField = (key, apply) => {
+      const [read] = keeper("pswb-drafts:portfolio-song-" + key);
+      const value = read();
+      if (value !== null) { found = true; apply(value); }
+    };
+    for (const name of ["key", "bpm", "order", "lyrics"]) readField(name, value => { score[name] = value; });
+    score.tracks.forEach((track, index) => {
+      readField("track-" + index, value => { track.text = value; });
+      readField("transpose-" + index, value => { track.transpose = value; });
+      for (const name of ["chords", "loop", "solo", "mute"])
+        readField(name + "-" + index, value => { track[name] = value === "1"; });
+    });
+    if (found) { applyScore(score); saveDraft(); }
+  };
   let drafting;
-  const keepDraft = () => { clearTimeout(drafting); drafting = setTimeout(() => writeDraft(JSON.stringify(scoreDocument())), 300); };
+  const keepDraft = () => { clearTimeout(drafting); drafting = setTimeout(saveDraft, 300); };
   const resetNow = () => { for (const el of editor.querySelectorAll("[data-track-now]")) el.textContent = "--"; };
   const planned = async (track, transpose, times = 1) => {
     try {
@@ -1143,9 +1181,13 @@ if (editor) {
   };
   // 📝 Last visit's draft, if this browser kept one (a broken one is let go); then every edit keeps the song again.
   try {
-    const draft = JSON.parse(readDraft() ?? "null");
-    if (draft && Array.isArray(draft.tracks) && draft.tracks.length) applyScore(draft);
-  } catch { writeDraft(null); }
+    const raw = readDraft();
+    if (raw === null) migrateDraft();
+    else {
+      const draft = JSON.parse(raw);
+      if (draft && Array.isArray(draft.tracks) && draft.tracks.length) applyScore(draft);
+    }
+  } catch { /* Leave unreadable draft bytes in place until the user edits. */ }
   syncAllTrackChrome();
   appearancePanel?.refreshOptions();
   for (const kind of ["input", "change"]) editor.addEventListener(kind, ({target}) => {

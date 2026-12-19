@@ -1879,6 +1879,7 @@ def render_shell(ui, panels: dict[str, tuple[bytes | None, str | None]], samples
         page = data and data.decode('utf-8')
         if page and repository == 'myon-bioinformatics/Ironmate':
             page = _ironmate_frame_csp(page)
+        page = page and _rich().figure_css_once(page)                      # 🧹 each view's figures share one <style> (#620)
         views.append({'source': source, 'document': page, 'title': tool.get('title', ''), 'about': tool.get('text', ''),
                       'repository': repository})
     description = _site()['about']                                         # 📟 the board's first items while 🏠 is open

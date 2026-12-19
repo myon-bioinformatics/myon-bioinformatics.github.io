@@ -2266,6 +2266,55 @@ def test_tone_composer_toon_keeps_track_ids_and_colors(staged_chromium, request)
         expect(appearance.locator('input[type="color"]')).to_have_value("#aa0000")
 
 
+@pytest.mark.parametrize("width", [320, 1280])
+def test_tone_composer_restores_swapped_track_ids_atomically(staged_chromium, request, width):
+    origin = os.environ.get("STUDIO_ORIGIN") or request.getfixturevalue("studio_origin")
+    with staged_chromium.new_context(viewport={"width": width, "height": 800}) as context:
+        page = context.new_page()
+        page.add_init_script("""localStorage.setItem("portfolio-song", JSON.stringify({tracks:
+            [6, 5, 8, 9, 2, 3, 4].map(n => ({
+                id: "track-" + n, name: "Part " + n, voice: "piano", text: n === 6 ? "D4" : "C4",
+                appearance: n === 6 ? {color: "#aa0000"} : n === 5 ? {color: "#00aa00"} : {},
+            })),
+        }))""")
+        page.goto(f"{origin}/tools/#listen")
+        editor = page.locator("#listen [data-music-editor]")
+        tracks = editor.locator("[data-song-track]")
+        expect(tracks).to_have_count(7)
+        appearance = editor.locator("[data-song-appearance-host]")
+        for track_id, color in (("track-6", "#aa0000"), ("track-5", "#00aa00")):
+            appearance.locator("select").first.select_option(track_id)
+            expect(appearance.locator('input[type="color"]')).to_have_value(color)
+        expect(editor.locator('[data-track-id="track-6"] [data-track-text]')).to_have_value("D4")
+
+
+def test_tone_composer_migrates_old_field_drafts_once(staged_chromium, request):
+    origin = os.environ.get("STUDIO_ORIGIN") or request.getfixturevalue("studio_origin")
+    with staged_chromium.new_context(viewport={"width": 320, "height": 800}) as context:
+        page = context.new_page()
+        page.add_init_script("""if (!localStorage.getItem("portfolio-song")) {
+            for (const [key, value] of Object.entries({
+                bpm: "137", lyrics: "以前の歌詞", "track-0": "D4", "solo-0": "1", "mute-1": "1",
+            })) localStorage.setItem("pswb-drafts:portfolio-song-" + key, value);
+        }""")
+        page.goto(f"{origin}/tools/#listen")
+        editor = page.locator("#listen [data-music-editor]")
+        tracks = editor.locator("[data-song-track]")
+        bpm = editor.locator("#song-bpm")
+        expect(bpm).to_have_value("137")
+        expect(editor.locator("#song-lyrics")).to_have_value("以前の歌詞")
+        expect(tracks.nth(0).locator("[data-track-text]")).to_have_value("D4")
+        expect(tracks.nth(0).locator("[data-track-solo]")).to_be_checked()
+        expect(tracks.nth(1).locator("[data-track-mute]")).to_be_checked()
+        bpm.fill("149")
+        page.wait_for_function('JSON.parse(localStorage.getItem("portfolio-song")).bpm === 149')
+        page.reload()
+        expect(bpm).to_have_value("149")
+        expect(tracks.nth(0).locator("[data-track-solo]")).to_be_checked()
+        expect(tracks.nth(1).locator("[data-track-mute]")).to_be_checked()
+        assert page.evaluate('localStorage.getItem("pswb-drafts:portfolio-song-bpm")') == "137"
+
+
 @pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged Video Studio and TOON room")
 def test_video_archify_plan_restores_track_appearance(staged_chromium):
     """Round-trip the workshop's own TOON plan, then replace it with a legacy JSON plan."""
