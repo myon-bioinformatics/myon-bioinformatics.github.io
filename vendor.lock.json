@@ -274,7 +274,7 @@
     {
       "repository": "myon-bioinformatics/Ironmate",
       "ref": "main",
-      "commit": "f931a1abaf71b3258e493bf828e3b7e0cea6965f",
+      "commit": "919a8e3a6bebfeadc0af092436f764842d93027f",
       "source": "ironlib/json_structure.py",
       "destination": "vendor/ironlib/json_structure.py",
       "blob_sha": "5b9c382ea7e7b464c13171cabb8869b7ff3019a0",
