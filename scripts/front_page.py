@@ -278,7 +278,7 @@ def profile_html(profile: dict, notation: str) -> str:
             f'<li><strong>{_e(entry["year"])} — {_e(entry["title"])}</strong>: {_e(entry["desc"])}</li>' for entry in profile['career']) + '</ul>'
     import pysaiyanweboo as ui
     skills = ''.join(
-        f'<div class="skill-group"><h4 class="skill-category">{_e(group["category"])}</h4>' + ''.join(
+        f'<div class="skill-group"><h3 class="skill-category">{_e(group["category"])}</h3>' + ''.join(
             f'<div class="skill-row"><span class="skill-label">{_e(item["name"])}</span><div class="skill-bar-track">'
             f'<div class="skill-bar-fill" style="--level:{int(item["level"])}%"></div></div></div>' for item in group['items']) + '</div>'
         for group in profile['skills'])
@@ -977,7 +977,7 @@ body[data-ui-theme="github-like"] {
   --ui-bg: #f6f8fa; --ui-panel: #ffffff; --ui-fg: #24292f;
   --ui-muted: #57606a; --ui-border: #d0d7de;
 }
-body[data-view-mode="modern"] #projects .section-sub { color: var(--terminal-muted); }
+body[data-view-mode="modern"] .section-sub { color: var(--terminal-muted); }
 
 /* Dedicated notation renderers. Layout lives here; content still comes from the manuscript (docs/site.md). */
 .notation-root {
