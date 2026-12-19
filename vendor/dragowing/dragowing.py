@@ -3511,6 +3511,7 @@ def figure_fence_html(source: str) -> str:
 
 
 # 🎚️ 横スクロール1本の帯（scroll-snap の読み値と、それに結んだ点）。線グラフと関係図の手順で共通。
+# 図ごとに同じ文字列の <style> として出し、図ごとの差分（@keyframes・凡例の色）は別の <style> に分ける（figure_css_once で1回に、#262）。
 _SCRUB_CSS = (".dw-scrub{timeline-scope:--dw-scrub;container-type:inline-size;min-width:0;width:100%}"
               ".dw-plot{position:relative;width:fit-content}.dw-plot img{display:block}"
               ".dw-read{display:flex;position:sticky;left:0;min-width:0;width:100%;max-width:100%;"
@@ -3522,7 +3523,10 @@ _SCRUB_CSS = (".dw-scrub{timeline-scope:--dw-scrub;container-type:inline-size;mi
               ".dw-read li b{grid-column:1/-1}.dw-read li span{min-width:0}"
               "@container (min-width:28rem){.dw-read li{grid-template-columns:repeat(auto-fit,minmax(10rem,1fr))}}"
               ".dw-read i{font-style:normal;margin-right:4px}"
-              ".dw-cursor,.dw-dot{position:absolute;pointer-events:none;animation:linear both;animation-timeline:--dw-scrub}")
+              ".dw-cursor,.dw-dot{position:absolute;pointer-events:none;animation:linear both;animation-timeline:--dw-scrub}"
+              ".dw-cursor{width:0;border-left:1px solid currentColor;opacity:.6}"
+              ".dw-dot{width:8px;height:8px;margin:-4px 0 0 -4px;border-radius:50%;background:var(--dw-c)}"
+              ".dw-packet{width:12px;height:12px;margin:-6px 0 0 -6px;box-shadow:0 0 0 3px #fff}")
 
 
 def _series_scrub(spec: dict, svg: bytes, image: str, source: str) -> str:
@@ -3589,17 +3593,18 @@ def _series_scrub(spec: dict, svg: bytes, image: str, source: str) -> str:
     num = lambda v: "—" if v is None else format(v, ".15g") if type(v) is float else str(v)
     cards = "".join(
         f'<li><b>{html.escape(label)} {num(v)}</b>' + "".join(
-            f'<span><i style="color:{html.escape(c, quote=True)}">●</i>{html.escape(t.get("name") or "")} '
-            f'{html.escape(num(r.get(v)))}</span>' for t, c, r in zip(traces, colors, readings)) + "</li>"
+            f'<span><i>●</i>{html.escape(t.get("name") or "")} '
+            f'{html.escape(num(r.get(v)))}</span>' for t, r in zip(traces, readings)) + "</li>"
         for v in xs)
+    # 🎨 one colour per series (on the strip, as --dw-cN), not one style per reading (#262)
+    hues = ";".join(f"--dw-c{n}:{html.escape(c, quote=True)}" for n, c in enumerate(colors))
+    frames += [f".dw-read>li>span:nth-of-type({n + 1})>i{{color:var(--dw-c{n})}}" for n in range(len(colors))]
     # The next chart in a document must not overwrite this SVG's geometry.
-    css = (_SCRUB_CSS + ".dw-cursor{width:0;border-left:1px solid currentColor;opacity:.6}"
-           ".dw-dot{width:8px;height:8px;margin:-4px 0 0 -4px;border-radius:50%;background:var(--dw-c)}")
     cursor = (f'<i class="dw-cursor" aria-hidden="true" style="animation-name:{name}-x;'
               f'top:{round(top / height * 100, 3)}%;height:{round(plot_h / height * 100, 3)}%"></i>')
-    return (f'<figure class="dragowing-figure"><div class="dw-scrub"><style>{css}{"".join(frames)}</style>'
+    return (f'<figure class="dragowing-figure"><div class="dw-scrub"><style>{_SCRUB_CSS}</style><style>{"".join(frames)}</style>'
             f'<div class="dw-plot">{image}{cursor}{"".join(dots)}</div>'
-            f'<ol class="dw-read" tabindex="0" aria-label="{html.escape(label, quote=True)}を動かす">{cards}</ol></div></figure>')
+            f'<ol class="dw-read" tabindex="0" style="{hues}" aria-label="{html.escape(label, quote=True)}を動かす">{cards}</ol></div></figure>')
 
 
 def _graph_scrub(spec: dict, svg: bytes, image: str, source: str) -> str:
@@ -3657,11 +3662,29 @@ def _graph_scrub(spec: dict, svg: bytes, image: str, source: str) -> str:
     number = lambda i: marks[i - 1] if i <= len(marks) else f"{i}."
     cards = '<li><b>▶</b><span>出発前</span></li>' + "".join(
         f'<li><b>{number(i)}</b><span>{html.escape(step["text"])}</span></li>' for i, step in enumerate(steps, 1))
-    css = _SCRUB_CSS + (".dw-packet{width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:50%;"
-                        "box-shadow:0 0 0 3px #fff}")
-    return (f'<figure class="dragowing-figure"><div class="dw-scrub"><style>{css}{"".join(frames)}</style>'
+    return (f'<figure class="dragowing-figure"><div class="dw-scrub"><style>{_SCRUB_CSS}</style><style>{"".join(frames)}</style>'
             f'<div class="dw-plot">{image}{"".join(dots)}</div>'
             f'<ol class="dw-read" tabindex="0" aria-label="手順を動かす">{cards}</ol></div></figure>')
+
+
+def figure_css_once(fragment: str) -> str:
+    """🧹 DRAgoWing の <style> を1ページに1回だけ残す（#262）。
+
+    `figure_fence_html` を何度も埋め込んだ HTML を受け取り、共通の帯の CSS と、同じ図の差分（`@keyframes dw-…`）の
+    2回目以降の <style> を除く。最初の1つは置いた場所に残す（<style> は置き場所によらずページ全体に効く）。
+    DRAgoWing 以外の <style> には触れない。ホストは文書を組んだあとに1回呼ぶ。
+    """
+    seen = set()
+
+    def once(found):
+        css = found.group(1)
+        if css != _SCRUB_CSS and not css.startswith("@keyframes dw-"):
+            return found.group(0)
+        if css in seen:
+            return ""
+        seen.add(css)
+        return found.group(0)
+    return re.sub(r"<style>(.*?)</style>", once, fragment, flags=re.S)
 
 
 def figure_fence_text(source: str, *, width: int = 80, ascii_artist=None) -> str:

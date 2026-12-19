@@ -75,6 +75,19 @@ def test_every_view_of_the_screen_has_one_h1():
         assert len(re.findall(r'<h1\b', body)) == expected, view[1]
 
 
+def test_every_view_keeps_the_shared_figure_css_once():
+    """🧹 #620: ascii_artist's ``.aa-term{`` and DRAgoWing's ``.dw-scrub{`` sit in a view's <style> at most once (``figure_css_once``
+    on each view's document); 🪄 #simulation drew 18 and 13. Each view is its own inert <template>, so it keeps its own copy."""
+    page = (SITE / PAGES.SHELL_PAGE).read_text(encoding='utf-8')
+    views = list(re.finditer(r'<section id="([\w-]+)" data-ui-view\b', page))
+    counts = {}
+    for view, after in zip(views, [*views[1:], None]):
+        styles = ''.join(re.findall(r'<style>(.*?)</style>', page[view.start():after.start() if after else len(page)], flags=re.S))
+        counts[view[1]] = styles.count('.aa-term{'), styles.count('.dw-scrub{')
+    assert counts['simulation'] == (1, 1)
+    assert all(max(count) <= 1 for count in counts.values()), counts
+
+
 
 def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view():
     shell = (SITE / 'tools/index.html').read_text(encoding='utf-8')
@@ -181,11 +194,16 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
     initial = {}
     rich.render_fragment(source, drawn=initial, heading_ids=True)
     assert initial.items() <= drawn.items()
+    # 🧹 #620: figure_css_once keeps a figure's shared <style> once per view, so the markup matches without <style> and
+    # every rule of every figure's <style> is still in the view's.
+    bare = lambda text: re.sub(r'<style>.*?</style>', '', text, flags=re.S)
+    kept = ''.join(re.findall(r'<style>(.*?)</style>', panel, flags=re.S))
     for value in initial.values():
         # PSWB's outer view removes nested title tags, including a grid's
         # hover-only SVG titles. All the remaining rendered markup must match.
         published = re.sub(r'<title>[^<]*</title>', '', value)
-        assert value in article or published in article
+        assert bare(value) in bare(article) or bare(published) in bare(article)
+        assert all(rule.strip() in kept for css in re.findall(r'<style>(.*?)</style>', value, flags=re.S) for rule in css.split('}'))
     # The two added examples must be real provider output, not escaped source
     # or manually drawn HTML. Check the exact stair geometry and shaded spans.
     import base64
@@ -2531,6 +2549,18 @@ def test_home_screen_index_head_matches_the_manifest():
     for icon in rel_links(page, "icon"):
         assert (SITE / icon["href"]).is_file(), icon
         assert icon.get("type") != "image/png" or icon["sizes"] == png_size(SITE / icon["href"]), icon
+
+
+def test_both_pages_carry_share_and_theme_meta():
+    # 📱 #621: SNS share cards and the mobile browser chrome colour, on the front page and the Tools screen alike.
+    for name in ("index.html", PAGES.SHELL_PAGE):
+        page = (SITE / name).read_text(encoding="utf-8")
+        assert page.count('name="theme-color"') == 2, name
+        assert 'content="#ffffff" media="(prefers-color-scheme: light)"' in page, name
+        assert 'content="#0b0b0c" media="(prefers-color-scheme: dark)"' in page, name
+        assert 'property="og:title"' in page and 'property="og:description"' in page, name
+        assert 'property="og:image" content="https://myon-bioinformatics.github.io/assets/brand/myon-profile-icon.png"' in page, name
+        assert 'name="twitter:card" content="summary"' in page, name
 
 
 def test_home_screen_tool_page_shortcuts_open_that_page_and_show_an_icon():

@@ -556,6 +556,12 @@ def head_html(style, *, description: str) -> str:
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>myon-bioinformatics — Portfolio</title>
   <meta name="description" content="{_a(description)}">
+  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0b0b0c" media="(prefers-color-scheme: dark)">
+  <meta property="og:title" content="myon-bioinformatics — Portfolio">
+  <meta property="og:description" content="{_a(description)}">
+  <meta property="og:image" content="{_a(_site_url + 'assets/brand/myon-profile-icon.png')}">
+  <meta name="twitter:card" content="summary">
   <link rel="icon" href="./favicon.ico" sizes="16x16 32x32 48x48">
   <link rel="icon" type="image/png" sizes="32x32" href="./assets/brand/favicon-32x32.png">
   <link rel="icon" type="image/png" sizes="16x16" href="./assets/brand/favicon-16x16.png">

@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SITE_READ = __import__('runpy').run_path(str(ROOT / 'tools/rich_markdown.py'))['read']   # 📄 a page of docs/site.md
 
 
-from scripts.cli_support import cli_args
+from scripts.cli_support import cli_args, load_module as support_load_module
 
 
 run_cli = cli_args.run_cli
@@ -102,6 +102,10 @@ def test_load_module_not_found():
     with pytest.raises(FileNotFoundError) as exc_info:
         load_module('nonexistent', 'tools/vendor/nonexistent.py')
     assert 'Vendor module file not found' in str(exc_info.value)
+
+
+def test_load_module_is_the_shared_cli_support_helper():
+    assert load_module is support_load_module   # 📦 #622: one sibling loader (project_pages/world/publish_composition delegate)
 
 
 PARSERS = [
@@ -534,6 +538,7 @@ def test_refresh_and_cli_output_are_reproducible(tmp_path):
         'tools/rich_markdown.py', 'docs/better-than-word-presets.toon', 'docs/site.md', 'docs/intro.ja.md',
         *(path for path, _ in load_module('fixture_rich_markdown_presets', 'tools/rich_markdown.py').preset_entries() if '#' not in path),
         'scripts/london-dragon.json', 'scripts/chat.py', 'scripts/publish_composition.py', 'scripts/song_toon.py',
+        'scripts/cli_support.py',   # 🔗 load_module: the scripts' one sibling-module loader (#622)
         'scripts/studio_appearance.py',   # 🎵 composer TOON + shared track appearance helper (JS staged from Python)
         'tools/vendor/lab/mcp_inprocess.py', 'tools/vendor/lab/LICENSE',                    # the chat's required stdlib provider
         'vendor/xprobe.py', 'vendor/xprobe-LICENSE',                                      # the chat's canonical search provider

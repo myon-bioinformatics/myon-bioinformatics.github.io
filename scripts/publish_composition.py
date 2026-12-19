@@ -11,16 +11,18 @@ import argparse
 import importlib.util
 import json
 import re
+import sys
 from html import escape
 from pathlib import Path
 
+# 📦 The sibling-module loader is scripts/cli_support.py's (#622); the repository root goes on sys.path so this
+# file finds it however the caller loaded it (by path, as a script, or as scripts.publish_composition).
+if str(Path(__file__).resolve().parents[1]) not in sys.path:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from scripts.cli_support import load_module as _load_module
+
 def _studio_appearance():
-    import importlib.util
-    path = Path(__file__).resolve().parent / "studio_appearance.py"
-    spec = importlib.util.spec_from_file_location("portfolio_studio_appearance", path)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
+    return _load_module("portfolio_studio_appearance", Path(__file__).resolve().parent / "studio_appearance.py")
 
 
 _SA = _studio_appearance()
@@ -32,9 +34,7 @@ PLAYER = "tools/listen/audition.mjs"   # 🎵 the player beside the card's folde
 OCTAVE = "C D♭ D E♭ E F G♭ G A♭ A B♭ B".split()   # 🎹 one octave with its ♭ keys: the keypad and the song's key
 # 📝 What the composer says is the manuscript's: docs/site.md#listen, its app: listen fence (the ``song_`` words, and ``abbr``),
 # read with the site's rich Markdown, as 🎧 listen_lab.py reads the same fence.
-_SPEC = importlib.util.spec_from_file_location("portfolio_song_rich_markdown", Path(__file__).resolve().parents[1] / "tools/rich_markdown.py")
-_rm = importlib.util.module_from_spec(_SPEC)
-_SPEC.loader.exec_module(_rm)
+_rm = _load_module("portfolio_song_rich_markdown", "tools/rich_markdown.py")
 _, WORDS, ABBR = _rm.app_words(_rm.read("docs/site.md#listen"), "listen")
 # 💥 The sound effects the studio offers: the same fence's ``sfx`` (an id, a title, a PySaiyanWeBoo sfx.js effect and its values).
 SFX = _rm.app_data(_rm.read("docs/site.md#listen"), "listen").get("sfx", [])

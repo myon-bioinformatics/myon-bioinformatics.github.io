@@ -593,6 +593,16 @@ def _dragowing():
     return _module("rich_markdown_dragowing", ROOT / "vendor/dragowing/dragowing.py")
 
 
+def figure_css_once(page):
+    """🧹 One assembled page (a view's whole document) with ascii_artist's and DRAgoWing's shared figure <style> kept once
+    each (#620): each owner's ``figure_css_once``, where the pinned one has it. Not across views: each is its own inert
+    <template> until opened, so each keeps its first copy."""
+    import ascii_artist as aa
+    for owner in (aa, _dragowing()):
+        page = getattr(owner, "figure_css_once", lambda page: page)(page)
+    return page
+
+
 @functools.cache
 def _drawn():
     """🎨 What the build drew, by what was typed (``language\\nbody`` → HTML): beside this file in the room."""
