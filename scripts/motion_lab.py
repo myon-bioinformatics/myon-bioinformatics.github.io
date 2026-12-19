@@ -209,18 +209,36 @@ const sfxPlan = () => state.sfx.map((item, index) => {
 });
 
 const VIDEO_TRACK_COLORS = {speech: "#2563eb", sfx: "#ea580c", gif: "#16a34a"};
-const videoAppearances = new Map(Object.entries(VIDEO_TRACK_COLORS).map(([id, color], index) =>
-  [id, normalizeAppearance({color}, index, VIDEO_TRACK_COLORS, id)]));
-const readVideoAppearance = id => videoAppearances.get(id) ?? defaultAppearance(0, VIDEO_TRACK_COLORS, id);
+const videoAppearances = new Map();
+const defaultVideoAppearance = id => ({
+  ...defaultAppearance(0, VIDEO_TRACK_COLORS, id),
+  ...(id === "speech" ? {size: 36} : {}),
+});
+const readVideoAppearance = id => videoAppearances.get(id) ?? defaultVideoAppearance(id);
 const writeVideoAppearance = (id, appearance) => videoAppearances.set(id, appearance);
-const resetVideoAppearance = id => writeVideoAppearance(id, defaultAppearance(0, VIDEO_TRACK_COLORS, id));
+const resetVideoAppearance = id => videoAppearances.delete(id);
+const hydrateVideoAppearances = tracks => {
+  videoAppearances.clear();
+  for (const row of Array.isArray(tracks) ? tracks : []) {
+    if (!row || !Object.hasOwn(VIDEO_TRACK_COLORS, row.id) || videoAppearances.has(row.id)) continue;
+    if (!row.appearance || typeof row.appearance !== "object") continue;
+    const base = defaultVideoAppearance(row.id);
+    const raw = row.appearance;
+    const size = Number(raw.size);
+    const appearance = normalizeAppearance({
+      ...base, ...raw,
+      size: Number.isFinite(size) && size >= 8 && size <= 96 ? size : base.size,
+    }, 0, VIDEO_TRACK_COLORS, row.id);
+    writeVideoAppearance(row.id, appearance);
+  }
+};
 const videoTrackBoxes = () => [...editor.querySelectorAll("[data-video-track]")];
 const syncVideoTrackChrome = () => videoTrackBoxes().forEach(box =>
   applyTrackChrome(box, readVideoAppearance(box.dataset.videoTrack)));
 const videoTrackLabels = {speech: () => words.speech, sfx: () => words.sfx, gif: () => words.gif};
 const appearanceHost = editor.querySelector("[data-video-appearance-host]");
-if (appearanceHost) {
-  bindStudioTrackAppearance({
+const appearancePicker = appearanceHost
+  ? bindStudioTrackAppearance({
     words, colors: VIDEO_TRACK_COLORS, host: appearanceHost,
     listTracks: () => videoTrackBoxes().map(box => ({
       id: box.dataset.videoTrack,
@@ -230,8 +248,7 @@ if (appearanceHost) {
     writeAppearance: writeVideoAppearance,
     resetAppearance: resetVideoAppearance,
     onChange: () => { syncVideoTrackChrome(); refreshPreview(); },
-  });
-}
+  }) : null;
 const buildPlan = () => {
   const speech = speechPlan();
   const visuals = visualPlan();
@@ -714,6 +731,11 @@ $("video-export").onclick = async () => {
 // 🧾 The plan is kept as a TOON original, written by Ironmate's dump_toon in the same room; JSON if the room cannot start.
 $("video-save-plan").onclick = async () => {
   const plan = buildPlan();
+  // An empty lane still has an appearance if the user configured it, but needs no preview track.
+  for (const [id, appearance] of videoAppearances) {
+    if (!plan.tracks.some(track => track.id === id))
+      plan.tracks.push({id, label: videoTrackLabels[id](), appearance, clips: []});
+  }
   try {
     keep("video-plan.toon", new Blob([await inRoom(["ironlib.json_structure", "dump_toon"], plan)], {type: "text/plain"}));
     say(words.saved_plan);
@@ -733,8 +755,13 @@ $("video-open-plan").addEventListener("change", async event => {
     if (plan?.diagram_type || plan?.diagram?.diagram_type)
       return showDiagram(plan.diagram_type ? {diagram:plan} : plan, false);
     if (plan?.schema !== "portfolio-video-plan/1") throw new Error("schema");
+    const speech = (plan.speech || []).map(c => `${c.text}|${Math.round(c.duration_us / 1000)}`).join("\n");
+    stopPlayback();
     if (state.source) returnToTimeline();
-    $("video-speech").value = (plan.speech || []).map(c => `${c.text}|${Math.round(c.duration_us / 1000)}`).join("\n");
+    $("video-speech").value = speech;
+    hydrateVideoAppearances(plan.tracks);
+    syncVideoTrackChrome();
+    appearancePicker?.syncFields();
     refreshPreview();
     say(words.restored);
   } catch {

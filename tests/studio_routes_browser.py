@@ -2225,3 +2225,61 @@ def test_tone_composer_toon_keeps_track_ids_and_colors(staged_chromium, request)
         add.click()
         assert tracks.evaluate_all("boxes => boxes.map(box => box.dataset.trackId)")[-3:] == ["track-6", "track-8", "track-9"]
 
+
+@pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged Video Studio and TOON room")
+def test_video_archify_plan_restores_track_appearance(staged_chromium):
+    """Round-trip the workshop's own TOON plan, then replace it with a legacy JSON plan."""
+    origin = os.environ["STUDIO_ORIGIN"]
+
+    def open_studio(context):
+        page = context.new_page()
+        page.goto(origin + "/tools/#motion")
+        page.wait_for_function("uiViews.current === 'motion'")
+        panel = page.locator("[data-video-appearance-host]")
+        return page, panel.locator("select"), panel.locator('input[type="color"]'), panel.locator(
+            'input[type="text"]'), panel.locator('input[type="number"]')
+
+    def save_plan(page):
+        button = page.locator("#video-save-plan")
+        label = button.get_attribute("data-chrome-io")
+        save = page.locator('.ui-chrome [data-menu="save"]')
+        if save.get_attribute("open") is None:
+            save.locator(":scope > summary").click()
+        with page.expect_download(timeout=180000) as saved:
+            save.locator("[data-chrome-io-row] :is(button, a)").filter(has_text=label).click()
+        assert saved.value.suggested_filename == "video-plan.toon"
+        return saved.value.path().read_bytes()
+
+    with staged_chromium.new_context(viewport={"width": 1280, "height": 800}) as context:
+        page, slot, color, font, size = open_studio(context)
+        slot.select_option("speech")
+        expect(size).to_have_value("36")
+        page.locator("#video-speech").fill("見出しを読む|1200")
+        color.fill("#ab1234")
+        font.fill("Yu Mincho")
+        size.fill("42")
+        slot.select_option("sfx")
+        color.fill("#386641")  # an empty lane's authored look is still part of the plan
+        saved = save_plan(page)
+
+    with staged_chromium.new_context(viewport={"width": 1280, "height": 800}) as context:
+        page, slot, color, font, size = open_studio(context)
+        page.locator("#video-open-plan").set_input_files(
+            {"name": "plan.toon", "mimeType": "text/plain", "buffer": saved})
+        expect(page.locator("#video-speech")).to_have_value("見出しを読む|1200", timeout=60000)
+        slot.select_option("speech")
+        expect(color).to_have_value("#ab1234")
+        expect(font).to_have_value("Yu Mincho")
+        expect(size).to_have_value("42")
+        slot.select_option("sfx")
+        expect(color).to_have_value("#386641")
+        assert save_plan(page) == saved
+        legacy = {"schema": "portfolio-video-plan/1", "speech": [{"text": "旧原稿", "duration_us": 900000}]}
+        page.locator("#video-open-plan").set_input_files(
+            {"name": "legacy.json", "mimeType": "application/json", "buffer": json.dumps(legacy).encode()})
+        expect(page.locator("#video-speech")).to_have_value("旧原稿|900")
+        expect(color).to_have_value("#ea580c")
+        slot.select_option("speech")
+        expect(color).to_have_value("#2563eb")
+        expect(font).to_have_value("Meiryo")
+        expect(size).to_have_value("36")
