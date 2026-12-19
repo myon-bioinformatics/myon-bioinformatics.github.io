@@ -20,7 +20,7 @@ are built in their folders (``build``, at deploy time: ``--record``), and none i
 a tool everywhere: its #panel, 🚪, 🏠, its folder, README's table and what is recorded for it. The two
 pages (the site and the screen) share one chrome, ``add_site_chrome()``: 🧰 PySaiyanWeBoo's board with the clock, 🏠 ⭐ ⚙️ and
 each page's own ☰ ⋯, and 🚪 its Door-to-Door, every page one step from the front page as a footer pull-down (``front_doors()``).
-``load_module()`` loads a file of this repository by path (a sibling script or a vendored module) without touching ``sys.path``.
+``load_module()`` (scripts/cli_support.py, #622) loads a file of this repository by path (a sibling script or a vendored module).
 """
 from __future__ import annotations
 
@@ -45,6 +45,11 @@ import posixpath
 from urllib.parse import quote, urljoin, urlsplit, urlunsplit
 
 ROOT = Path(__file__).resolve().parents[1]
+# 📦 The sibling-module loader is scripts/cli_support.py's (#622); the repository root goes on sys.path so this
+# file finds it however the caller loaded it (by path, as a script, or as scripts.project_pages).
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+from scripts.cli_support import load_module
 ASSET_BASE = 'tools/vendor/pswb/'
 ASSETS = ('js/navigation.js', 'js/ui.js', 'js/records.js', 'js/current-item.js', 'js/coordinates.js', 'js/async-task.js', 'js/studio-audio.js', 'js/media-timeline.js', 'js/sfx.js', 'js/nli-judge.js', 'js/local-model.js')   # 📜 the modules a page or a tool imports
 # 🎨 one sheet per page: the top's core.css (tokens, base, components, modern), the Tools screen's bundle.css (every sheet)
@@ -151,24 +156,6 @@ def render(ui) -> dict[str, bytes]:
     for name, builder in STYLESHEET_BUNDLES.items():
         result[ASSET_BASE + name] = getattr(ui, builder)().encode()
     return result
-
-
-def load_module(name: str, relative_path: str | Path) -> ModuleType:
-    """Load a Python module from an absolute path or a path relative to the repository root."""
-    path = Path(relative_path)
-    if not path.is_absolute():
-        path = ROOT / path
-
-    if not path.is_file():
-        raise FileNotFoundError(f"Vendor module file not found: {path}")
-
-    spec = importlib.util.spec_from_file_location(name, path)
-    if spec is None or spec.loader is None:
-        raise ImportError(f"Could not create module spec for {name} from {path}")
-
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
 
 
 @functools.cache
@@ -1907,7 +1894,15 @@ def render_shell(ui, panels: dict[str, tuple[bytes | None, str | None]], samples
     # The Tools side rail is fixed on desktop and can overlap the open settings panel.
     css = screen['css'] + '\n#tools-chrome .ui-world-tools [data-menu="settings"] > .ui-world-panel{z-index:3}' + TOOL_WORLD_RAIL_CSS
     page = ui.render_document(title='🧰 Tools', theme='modern', trusted_html=mark, css=css)
-    page = page.replace('<html lang="en">', '<html lang="ja">', 1).replace('<head>', f'<head><meta name="description" content="{html.escape(description, quote=True)}">', 1).replace('<style>', f'<link rel="stylesheet" href="{sheet}"><style>', 1)
+    # 📱 Share and browser-chrome meta, as the front page's head_html writes them (#621).
+    meta = (f'<meta name="description" content="{html.escape(description, quote=True)}">'
+            '<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">'
+            '<meta name="theme-color" content="#0b0b0c" media="(prefers-color-scheme: dark)">'
+            '<meta property="og:title" content="🧰 Tools">'
+            f'<meta property="og:description" content="{html.escape(description, quote=True)}">'
+            f'<meta property="og:image" content="{html.escape(_site_url().rstrip("/") + "/assets/brand/myon-profile-icon.png", quote=True)}">'
+            '<meta name="twitter:card" content="summary">')
+    page = page.replace('<html lang="en">', '<html lang="ja">', 1).replace('<head>', f'<head>{meta}', 1).replace('<style>', f'<link rel="stylesheet" href="{sheet}"><style>', 1)
     # Define redirects only for explicitly retained routes; there are none today.
     route_aliases: dict[str, str] = {}
     aliases = {old: new for old, new in route_aliases.items() if new[1:] in names}
