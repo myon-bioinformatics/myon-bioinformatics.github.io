@@ -144,7 +144,7 @@ def test_browser_lane_installs_locked_python_playwright():
     static = fleet.workflow_job(ROOT, "static")
     static_node, = [step for step in static.split('\n      - ')[1:] if 'uses: actions/setup-node@' in step]
     assert "if: needs.changes.outputs.full == 'true' || needs.changes.outputs.world == 'true'\n" in static_node
-    assert 'node-version: "26.15.0"' in static_node
+    assert 'node-version: "26.15.1"' in static_node
     assert static.index(static_node) < static.index("python -S .github/scripts/test-plan.py --run-static")
     assert 'tests/test_world.py' not in browser
     assert 'tests/world_browser.py' in browser
