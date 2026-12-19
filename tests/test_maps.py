@@ -963,9 +963,11 @@ def test_london_dragon_care_and_colors(site, browser):
         token = spell(page)
         cast(page, spell_of({world: {k: v for k, v in data.items() if k not in ('dragonFill', 'dragonScroll') and not k.startswith('dragonPal')}
                              for world, data in kept.items()}))                  # an adventure without them: the colors go back
+        care.get_by_label('部位', exact=True).evaluate("el => { el.value = '2'; el.dispatchEvent(new Event('change')); }")
         expect(slot2).to_have_value('#24806f')
         expect(summon).to_be_hidden()
         cast(page, token)
+        care.get_by_label('部位', exact=True).evaluate("el => { el.value = '2'; el.dispatchEvent(new Event('change')); }")
         expect(slot2).to_have_value('#ff0000')
         expect(fill).to_have_value('#000000')
         page.evaluate("location.hash='london'")
@@ -994,10 +996,15 @@ def test_london_dragon_care_and_colors(site, browser):
         expect(saved_art).to_have_count(1)
         with page.expect_download() as restored_download:
             saved_art.tap()
-        assert Path(restored_download.value.path()).read_bytes() == original_art
+        assert Path(restored_download.value.path()).read_bytes() == edited_art   # part colors survive the reload
         care.get_by_role('button', name='元の色に戻す').tap()
+        care.get_by_label('部位', exact=True).evaluate("el => { el.value = '2'; el.dispatchEvent(new Event('change')); }")
         expect(slot2).to_have_value('#24806f')
-        expect(fill).to_have_value('#ffffff')
+        expect(fill).to_have_value('#000000')   # part reset leaves the background fill
+        save.locator(':scope > summary').tap()
+        with page.expect_download() as reset_download:
+            save.locator('[data-chrome-io-row] a', has_text='🐉 原画 JSON').tap()
+        assert Path(reset_download.value.path()).read_bytes() == original_art
     finally:
         page.close()
 
