@@ -2347,7 +2347,7 @@ hints[3]{target,title,text}:
 
 # 🧊 3D工房
 
-頂点と三角形の面で立体を作り、ブラウザで回転・拡大して確認する。初期例は四角錐。TOON または Plotly の mesh3d JSON を編集できる。保存形式は従来どおり JSON。
+頂点と三角形の面で立体を作り、ブラウザで回転・拡大して確認する。初期例は四角錐。TOON または Plotly の mesh3d JSON を編集できる。保存は TOON 原本（TOON を扱えないときだけ JSON）。
 
 ```toon
 app: model-studio
