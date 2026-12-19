@@ -287,6 +287,66 @@ const studioImages = async pre => {
 };
 // Only complete fences delegated by Markdown carry this marker. The template is
 // inert; no visitor HTML or generated renderer output is attached to the host.
+// Edit only the selected named TOON block through the shared binder.
+let refreshAppearance = () => {};
+const inspector = document.querySelector('[data-studio-inspector="rich-markdown-inspector"]');
+if (inspector) {
+  const target = at('element'), add = at('appearance-add'), group = target.closest('[data-object-appearance-scope]');
+  const note = at('appearance-note');
+  const controls = [...group.querySelectorAll('button,input,select'), add];
+  let records = [], sync = () => {}, selected = '', tick = 0, busy = false;
+  const refresh = async () => {
+    if (!inspector.open || busy) return;
+    const turn = ++tick, version = manuscriptVersion;
+    const source = box.value;
+    records = [];
+    sync();
+    try {
+      const rows = source.includes('document-block')
+        ? await python(() => {}, 'appearance_targets', source) : [];
+      if (turn !== tick || version !== manuscriptVersion || !inspector.open) return;
+      records = rows;
+      target.replaceChildren(...records.map(item => new Option(item.label, item.id)));
+      if (records.some(item => item.id === selected)) target.value = selected;
+      selected = target.value;
+      note.textContent = records.length ? '' : '見た目を設定するには文書ブロックを追加します。';
+      sync();
+    } catch (error) { if (turn === tick) note.textContent = failure(error); }
+  };
+  const edit = async (operation, ...args) => {
+    if (busy) return;
+    ++tick;
+    busy = true;
+    for (const control of controls) control.disabled = true;
+    const version = manuscriptVersion, source = box.value;
+    let problem;
+    try {
+      const changed = await python(message => { note.textContent = message; }, operation, source, ...args);
+      if (version !== manuscriptVersion || box.value !== source) throw new Error('原稿が変更されたため適用しませんでした。');
+      box.value = changed;
+      box.dispatchEvent(new Event('input', {bubbles:true}));
+      note.textContent = '';
+    } catch (error) { problem = failure(error); }
+    finally {
+      busy = false;
+      for (const control of controls) control.disabled = false;
+    }
+    await refresh();
+    if (problem) note.textContent = problem;
+  };
+  bindObjectElementAppearance('rich-markdown', {
+    read: item => item.appearance, elementById: id => records.find(item => item.id === id),
+    apply: (item, patch) => edit('edit_block_appearance', item.id, patch),
+    resetOne: item => edit('edit_block_appearance', item.id, null),
+    showFont: () => true, showSize: () => true, colorCommit: true,
+    onReady: repaint => { sync = repaint; },
+  });
+  target.addEventListener('change', () => { selected = target.value; });
+  add.addEventListener('click', () => edit('append_appearance_block'));
+  inspector.addEventListener('toggle', refresh);
+  refreshAppearance = refresh;
+}
+
 const enhance = async drawn => {
   const template = document.createElement('template');
   template.innerHTML = drawn;
@@ -355,6 +415,7 @@ const show = async (report, prebuilt) => {
     // Parse final markup in the CSP-protected document, not by adopting live nodes.
     page.body.firstElementChild.innerHTML = content;
     await showLayer(report);
+    refreshAppearance();
     return true;
   } catch (error) {
     if (turn === asked) throw error;
@@ -548,6 +609,9 @@ RESERVED_IDS = EXCHANGE_IDS | frozenset({
     *(f"rich-markdown-{key}" for key in INPUT_FORMATS), "rich-markdown-preview", "rich-markdown-status",
     "rich-markdown-document", "rich-markdown-live", "rich-markdown-conversion", "rich-markdown-html-source",
     "rich-markdown-html-convert", "rich-markdown-config", "rich-markdown-layer", "rich-markdown-layer-view",
+    "rich-markdown-element", "rich-markdown-appearance-color", "rich-markdown-appearance-font",
+    "rich-markdown-appearance-size", "rich-markdown-reset-appearance",
+    "rich-markdown-appearance-add", "rich-markdown-appearance-note",
     "home-manual", "home-manual-title", "home-hint",     # ❓ 💡 the top's and 🏠's own help (docs/site.md), in 🏠 before every view
     *(f"home-hint-{step}{part}" for step in (1, 2, 3, 4) for part in ("", "-title", "-steps")),   # its 4 hints
 })
@@ -933,6 +997,82 @@ class _Outline(HTMLParser):
             self.heading = None
 
 
+def _appearance_blocks(text):
+    """Find named prose with the canonical Markdown and Ironmate decoders."""
+    import markdown as md
+    from ironlib.json_structure import parse_toon
+    from pswlib.render_market import document_block
+
+    if not isinstance(text, str) or len(text.encode("utf-8")) > MANUSCRIPT_MIB * 1024 * 1024:
+        raise ValueError("原稿が大きすぎます")
+    blocks = {}
+    for fence in md.extract_code_blocks(text):
+        raw = fence["code"]
+        if fence["language"] != "toon" or not raw.lstrip().startswith(("document-block:", '"document-block":')):
+            continue
+        if len(raw.encode("utf-8")) > 65_536:
+            raise ValueError("文書ブロックは 65,536 バイトまでです")
+        authored = parse_toon(raw)
+        if not isinstance(authored, dict) or set(authored) != {"document-block"}:
+            raise ValueError("見た目を編集するには、1ブロックに1つの document-block を指定してください")
+        value = authored["document-block"]
+        model = document_block(value)
+        if model["id"] in blocks:
+            raise ValueError("文書ブロックの ID が重複しています")
+        blocks[model["id"]] = raw, value, model
+    return blocks
+
+
+def appearance_targets(text):
+    return [
+        {"id": ident, "label": model.get("label", ident), "appearance": model["appearance"]}
+        for ident, (_, _, model) in _appearance_blocks(text).items()
+    ]
+
+
+def edit_block_appearance(text, ident, patch):
+    """Rewrite only one uniquely identified TOON body, leaving nearby prose intact."""
+    from ironlib.json_structure import dump_toon
+    from pswlib.render_market import document_block
+
+    blocks = _appearance_blocks(text)
+    if ident not in blocks or (patch is not None and (
+        not isinstance(patch, dict) or patch.keys() - {"color", "font", "size"}
+    )):
+        raise ValueError("編集する文書ブロックの設定が無効です")
+    raw, original, _ = blocks[ident]
+    # The existing Markdown extractor yields bodies, not offsets. Refuse an
+    # ambiguous/non-exact replacement rather than rewriting the manuscript.
+    if not raw or text.count(raw) != 1:
+        raise ValueError("文書ブロックの位置を一意に特定できません")
+    edited = dict(original)
+    if patch is None:
+        edited.pop("appearance", None)
+    else:
+        edited["appearance"] = {**original.get("appearance", {}), **patch}
+    document_block(edited)
+    rewritten = text.replace(raw, dump_toon({"document-block": edited}).removesuffix("\n"), 1)
+    found = _appearance_blocks(rewritten)
+    if found.keys() != blocks.keys() or found[ident][1] != edited:
+        raise ValueError("原稿内のブロックが変わるため適用しません")
+    return rewritten
+
+
+def append_appearance_block(text):
+    import markdown as md
+    from ironlib.json_structure import dump_toon
+
+    blocks = _appearance_blocks(text)
+    ident = next(f"block-{i}" for i in range(1, len(blocks) + 2) if f"block-{i}" not in blocks)
+    body = dump_toon({"document-block": {"id": ident, "text": "ここに本文を書く"}}).removesuffix("\n")
+    if text and not text.endswith("\n"):
+        text += "\n"
+    appended = text + ("\n" if text else "") + md.code_block(body, "toon")
+    if ident not in _appearance_blocks(appended):
+        raise ValueError("開いたままのコードブロックを閉じてください")
+    return appended
+
+
 def layer(kind, text):
     """🔍 One of ``LAYERS`` for the manuscript, as text to read and copy: 🧱 the Markdown library's blocks (what 💾 Word, PowerPoint and
     Excel are written from), 🌐 its HTML before figures are drawn, 🔗 the headings and links, 🧬 its bytes as Base64 with their SHA-256
@@ -1144,11 +1284,27 @@ def panel(ui):
         + ui.button("MathML → LaTeX", id="rich-markdown-exchange-reverse")
         + '<p role="status" id="rich-markdown-exchange-status"></p></details>'
     ) if "latex" in build_time else ""
+    from pswlib.element_appearance import (
+        element_appearance_client_js, element_appearance_controls_css,
+        element_appearance_controls_html, studio_inspector_html,
+    )
+
     layers = "".join(f'<option value="{key}">{html.escape(label)}</option>' for key, label in LAYERS.items())
-    body = (
-        '<main id="rich-markdown-panel">'
+    intermediate = (
         '<p><label for="rich-markdown-layer">🔍 プレビュー・中間データ</label> '
         f'<select class="ui-input" id="rich-markdown-layer">{layers}</select></p>'
+    )
+    appearance = element_appearance_controls_html(
+        scope="rich-markdown", object_label="文書ブロック", elements=[{"id": "block-1"}],
+        font_options=(("Meiryo", "メイリオ"), ("Yu Gothic", "游ゴシック"), ("Yu Mincho", "游明朝"), ("monospace", "等幅")),
+        reset_all=False,
+    )
+    inspector = studio_inspector_html(scope="rich-markdown-inspector", appearance_html=(
+        appearance + ui.button("文書ブロックを追加", id="rich-markdown-appearance-add")
+        + '<p id="rich-markdown-appearance-note" role="status"></p>'
+    ), intermediate_html=intermediate)
+    body = (
+        '<main id="rich-markdown-panel">' + inspector +
         '<div id="rich-markdown-workspace">'
         '<details><summary>✍️ Markdown 原稿を編集</summary>'
         '<textarea id="rich-markdown-source" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="Markdown 原稿" data-chrome-copy="Markdown 原稿" placeholder="# 見出し&#10;ここに Markdown を書く、または 📂 で読み込み">' + html.escape(source) + '</textarea>'
@@ -1168,8 +1324,9 @@ def panel(ui):
         + ui.chrome_rows_script({"open": opens, "save": [{"label": label, "key": key} for key, label in saves.items()]}) + '</main>'
     )
     page = ui.render_document(title="📝 Better than Word", theme="github-like", trusted_html=body,
-                              css=shared_css + PREVIEW_CSS + CSS)
-    page = ui.add_part(page, {"js": SCRIPT})
+                              css=shared_css + PREVIEW_CSS + CSS
+                              + element_appearance_controls_css(host_selector='[data-studio-inspector="rich-markdown-inspector"]'))
+    page = ui.add_part(page, {"js": SCRIPT + element_appearance_client_js()})
     # The locked provider layout is also the room layout; no second list of
     # DRAgoWing's Python files or transitive providers to keep in sync.
     drawing_root = ROOT / "vendor/dragowing"
@@ -1178,7 +1335,7 @@ def panel(ui):
     drawing_room = {str(path.relative_to(drawing_root).as_posix()): path
                     for path in drawing_paths if path.is_relative_to(drawing_root)}
     room = {**drawing_room, "makimono_pyodide.py": files("pswlib") / "makimono_pyodide.py",
-            **{f"pswlib/{name}": files("pswlib") / name for name in ("html.py", "interactive_preview.py", "mathml.py", "render_market.py", "xml_structure.py")},
+            **{f"pswlib/{name}": files("pswlib") / name for name in ("element_appearance.py", "html.py", "interactive_preview.py", "mathml.py", "render_market.py", "xml_structure.py")},
             "markdown.py": md.__file__, "ascii_artist.py": aa.__file__, "rich_markdown.py": __file__,
             **{f"ironlib/{name}": ROOT / "vendor/ironlib" / name for name in (
                 "json_structure.py", "page_ooxml.py", "pptx_mapping.py", "slide_shell.json", "xlsx_ooxml.py", "xlsx_spec.py", "xml_structure.py")}}

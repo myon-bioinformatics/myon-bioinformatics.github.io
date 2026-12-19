@@ -129,7 +129,7 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
         'ascii_artist.py', 'fluidlib/fixedq.py', 'fluidlib/fluids.py', 'fluidlib/moniac_engine.py',
         'ironlib/json_structure.py', 'ironlib/page_ooxml.py', 'ironlib/pptx_mapping.py', 'ironlib/slide_shell.json',
         'ironlib/xlsx_ooxml.py', 'ironlib/xlsx_spec.py', 'ironlib/xml_structure.py',
-        'makimono_pyodide.py', 'markdown.py', 'pswlib/html.py', 'pswlib/interactive_preview.py', 'pswlib/mathml.py',
+        'makimono_pyodide.py', 'markdown.py', 'pswlib/element_appearance.py', 'pswlib/html.py', 'pswlib/interactive_preview.py', 'pswlib/mathml.py',
         'pswlib/render_market.py', 'pswlib/xml_structure.py', 'rich_markdown.py', 'rich_markdown_drawn.json',
         'toon_format/LICENSE', 'toon_format/__init__.py', 'toon_format/_api.py',
         'toon_format/_decoder.py', 'toon_format/_encoder.py', 'toon_format/_errors.py',
@@ -139,7 +139,7 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
     for name, path in drawing_paths.items():
         assert room[name].encode('utf-8') == path.read_bytes()
     from importlib.resources import files
-    for name in ('html.py', 'mathml.py', 'render_market.py', 'xml_structure.py'):   # 🌳 mathml reads one-tag-per-line through xml_structure
+    for name in ('element_appearance.py', 'html.py', 'mathml.py', 'render_market.py', 'xml_structure.py'):   # 🌳 mathml reads one-tag-per-line through xml_structure
         assert room[f'pswlib/{name}'].encode('utf-8') == (files('pswlib') / name).read_bytes()
     assert all(room[f'ironlib/{name}'] == (ROOT / 'vendor/ironlib' / name).read_text(encoding='utf-8') for name in ('page_ooxml.py', 'pptx_mapping.py', 'slide_shell.json'))
     drawn = json.loads(room['rich_markdown_drawn.json'])                         # 🎨 every shipped preset (no page blocks: values are tables)
