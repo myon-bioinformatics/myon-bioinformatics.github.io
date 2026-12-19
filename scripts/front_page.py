@@ -272,7 +272,7 @@ def profile_html(profile: dict, notation: str) -> str:
     if notation == 'markdown':
         out = ['<h3 class="md-heading">### About</h3>', f'<p class="about-text">{_e(profile["about"])}</p>', '<h3 class="md-heading">### Skills</h3>']
         for group in profile['skills']:
-            out.append(f'<h3 class="md-heading">### {_e(group["category"])}</h3><ul class="md-list">'
+            out.append(f'<h4 class="md-heading">#### {_e(group["category"])}</h4><ul class="md-list">'
                        + ''.join(f'<li>{_e(item["name"])} — {_e(item["level"])}%</li>' for item in group['items']) + '</ul>')
         return ''.join(out) + '<h3 class="md-heading">### Career</h3><ul class="md-list">' + ''.join(
             f'<li><strong>{_e(entry["year"])} — {_e(entry["title"])}</strong>: {_e(entry["desc"])}</li>' for entry in profile['career']) + '</ul>'
