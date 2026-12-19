@@ -59,12 +59,16 @@ def test_every_button_this_site_writes_says_its_type():
 
 
 def test_every_view_of_the_screen_has_one_h1():
-    """🔢 #620: a view of the screen is one page to its reader, so it holds one h1 (its title, or the document it shows): 🔺 the
-    sort's algorithm name and 🪄 the simulations sit under the view's title. 🪐 The worlds' own head names the area instead."""
+    """🔢 #620: a view this site makes is one page to its reader, so it holds one h1 (its title, or the document it shows): 🔺 the
+    sort's algorithm name and 🪄 the simulations sit under the view's title. 🪐 The worlds' own head names the area instead. A view
+    another repository builds (a card's ``build``) is checked there."""
     page = (SITE / PAGES.SHELL_PAGE).read_text(encoding='utf-8')
-    views = list(re.finditer(r'<section id="([\w-]+)" data-ui-view\b', page))
-    assert len(views) > 12
+    made = {tool['id'] for tool in PAGES._front_module().portal_tools() if 'make' in tool}
+    views = [view for view in re.finditer(r'<section id="([\w-]+)" data-ui-view\b', page)]
+    assert {'simulation', 'pyramid-sort-wave', 'chat', 'motion'} <= made <= {view[1] for view in views}
     for view, after in zip(views, [*views[1:], None]):
+        if view[1] not in made:
+            continue
         body = page[view.start():after.start() if after else len(page)]
         body = re.sub(r'<(script|style|textarea)\b.*?</\1>', '', body, flags=re.S)   # 📝 what a page writes, not what it says of HTML
         expected = 0 if view[1] == 'worlds' else 1
