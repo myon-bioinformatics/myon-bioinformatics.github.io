@@ -14,13 +14,6 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def _swap(demo, old, new):
-    """🔁 One provider string replaced, or a loud error when the provider changed it (the page never drifts silently)."""
-    if demo.count(old) != 1:
-        raise ValueError(f"PySaiyanWeBoo's demo no longer holds {old!r} exactly once")
-    return demo.replace(old, new)
-
-
 def _panel(ui, app, make):
     """🧰 The view of ``app``: its manuscript's title as the one h1, the provider's demo (``make(title, words)``), its noscript words."""
     rich = runpy.run_path(str(ROOT / "tools/rich_markdown.py"))
@@ -62,10 +55,10 @@ def etch_panel(ui):
     from pswlib.etch_sketch_ui import etch_sketch_html
 
     def make(title, words):
-        demo = etch_sketch_html(title=title, element_id="etch-sketch-demo", width=480, height=320)   # 📐 multiples of 8
-        demo = _swap(demo, "font-family:system-ui,sans-serif", "font-family:Meiryo,メイリオ,sans-serif")   # 🔤 Meiryo first
-        for english, name in ((">Shake<", "shake"), (">Sensor<", "sensor"), (">X<", "dial_x"), (">Y<", "dial_y")):
-            demo = _swap(demo, english, f">{html.escape(words[name], quote=False)}<")   # 🌐 the manuscript's icons and words
-        return demo
+        # 📐 multiples of 8; 🔤 Meiryo first; 🌐 the manuscript's icons and words (PSWB escapes them)
+        return etch_sketch_html(title=title, element_id="etch-sketch-demo", width=480, height=320,
+                                font="Meiryo,メイリオ,sans-serif",
+                                words={name: words[name] for name in
+                                       ("shake", "sensor", "dial_x", "dial_y", "horizontal", "vertical")})
 
     return _panel(ui, "etch-sketch", make)
