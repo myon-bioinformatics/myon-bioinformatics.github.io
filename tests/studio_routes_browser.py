@@ -2186,10 +2186,11 @@ def test_tone_composer_toon_keeps_track_ids_and_colors(staged_chromium, request)
         expect(editor.locator('[data-track-id="track-7"]')).to_have_count(1)
         expect(track6.locator("[data-track-text]")).to_have_value("D4")
 
-        save = page.locator('.ui-chrome [data-menu="save"]')
+        save = page.locator('#tools-chrome [data-menu="save"]')
         save.locator(":scope > summary").click()
         with page.expect_download(timeout=180000) as saved:
-            save.locator("[data-chrome-io-row] :is(button, a)").filter(has_text="TOON").click()
+            save.locator("[data-chrome-io-row]").get_by_role("button", name="TOON を書き出す").click()
+        expect(editor.locator("#song-status")).to_have_text("💾 song.toon")
         original = Path(saved.value.path()).read_bytes()
         assert b"track-6" in original and b"#aa0000" in original
         editor.locator("#song-open-toon").set_input_files(

@@ -384,7 +384,8 @@ if (editor) {
   }
   const tracks = () => trackBoxes().map(box => ({
     id: box.dataset.trackId, name: box.querySelector("[data-track-name]").value.trim() || box.dataset.songTrack,
-    voice: box.querySelector("[data-track-voice]").value, chords: box.querySelector("[data-track-chords]").checked,
+    voice: box.querySelector("[data-track-voice]").value || box.querySelector("[data-track-voice]").dataset.trackVoice,
+    chords: box.querySelector("[data-track-chords]").checked,
     loop: box.querySelector("[data-track-loop]").checked, solo: box.querySelector("[data-track-solo]").checked,
     mute: box.querySelector("[data-track-mute]").checked, now: box.querySelector("[data-track-now]"),
     transpose: Number(box.querySelector("[data-track-transpose]").value),
