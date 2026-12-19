@@ -1181,7 +1181,7 @@ def panel(ui):
             **{f"pswlib/{name}": files("pswlib") / name for name in ("html.py", "interactive_preview.py", "mathml.py", "render_market.py", "xml_structure.py")},
             "markdown.py": md.__file__, "ascii_artist.py": aa.__file__, "rich_markdown.py": __file__,
             **{f"ironlib/{name}": ROOT / "vendor/ironlib" / name for name in (
-                "page_ooxml.py", "pptx_mapping.py", "slide_shell.json", "xlsx_ooxml.py", "xlsx_spec.py", "xml_structure.py")}}
+                "json_structure.py", "page_ooxml.py", "pptx_mapping.py", "slide_shell.json", "xlsx_ooxml.py", "xlsx_spec.py", "xml_structure.py")}}
     # 🪄 FFSS's circuit engine, so an ffss fence typed in the room is computed there too.
     room.update({f"fluidlib/{name}": ROOT / "vendor/fluidlib" / name for name in ("fixedq.py", "fluids.py", "moniac_engine.py")})
     # Exactly the official source subset selected by MAKIMONO, plus its license.

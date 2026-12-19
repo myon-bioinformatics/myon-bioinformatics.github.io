@@ -48,34 +48,58 @@ const say = key => { status.textContent = words[key]; };
 const limit = 256 * 1024;
 let room;
 const formatLabel = $("format");
+// 📜 Ironmate's TOON reader and writer (ironlib.json_structure), in the Python room that starts on the first TOON read or 💾.
+async function toonRoom() {
+  if (!room) {
+    const {pythonRoom} = await import(input.modules + "/js/async-task.js");
+    if (disposed) return null;
+    room ??= pythonRoom({runtime: input.pyodide, sources: new URL(input.sources, location.href).href, module: "mesh_toon"});
+  }
+  try { await room.boot(); }
+  catch (error) { room?.close(); room = undefined; throw error; }   // 🔁 a room that could not start is tried afresh next time
+  return room;
+}
 async function decodeToon(text) {
   try {
-    if (!room) {
-      const {pythonRoom} = await import(input.modules + "/js/async-task.js");
-      if (disposed) return null;
-      room ??= pythonRoom({runtime: input.pyodide, sources: new URL(input.sources, location.href).href, module: "mesh_toon"});
-    }
-    await room.boot();
-    return JSON.parse(await room.call("decode", [text]));
+    const booted = await toonRoom();
+    return booted && JSON.parse(await booted.call("decode", [text]));
   } catch {
     throw Error(words.toon_unavailable);
   }
 }
 const keys = ["type", "x", "y", "z", "i", "j", "k"];
 """ + VALIDATE + r"""
-let url, plotly, disposed = false, revision = 0;
+let saved, plotly, disposed = false, revision = 0;
 function clearSave() {
-  if (url) URL.revokeObjectURL(url);
-  url = undefined;
-  save.removeAttribute("href");
+  saved = undefined;
   save.hidden = true;
 }
 function prepareSave(data) {
-  clearSave();
-  url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2) + "\n"], {type:"application/json"}));
-  save.href = url;
+  saved = data;
   save.hidden = false;
 }
+// 💾 The mesh is kept as a TOON original; if the room cannot start, the same mesh is kept as JSON instead.
+save.addEventListener("click", async event => {
+  event.preventDefault();
+  const data = saved;
+  if (!data) return;
+  let blob, name;
+  try {
+    const booted = await toonRoom();
+    const text = booted && JSON.parse(await booted.call("encode", [JSON.stringify(data)]));
+    if (typeof text !== "string") throw Error();
+    [blob, name] = [new Blob([text], {type: "text/plain"}), "mesh3d.toon"];
+  } catch {
+    [blob, name] = [new Blob([JSON.stringify(data, null, 2) + "\n"], {type: "application/json"}), "mesh3d.json"];
+    say("toon_unavailable");
+  }
+  if (disposed || saved !== data) return;
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+});
 source.addEventListener("input", () => {
   revision++; clearSave(); formatLabel.textContent = ""; say("changed");
 });
@@ -152,7 +176,7 @@ def model_panel(ui):
 <button type="button" class="ui-button" id="model-apply">{apply}</button>
 <button type="button" class="ui-button" id="model-sample">{sample}</button>
 <label class="ui-button">{open}<input type="file" id="model-file" accept=".json,.toon,application/json" data-chrome-io="{open}" hidden></label>
-<a class="ui-button" id="model-save" download="mesh3d.json" data-chrome-io="{save}" hidden>{save}</a>
+<button type="button" class="ui-button" id="model-save" data-chrome-io="{save}" hidden>{save}</button>
 </div>
 <p id="model-status" role="status" aria-live="polite">{ready}</p><output id="model-format"></output>
 <div class="ui-grid" data-model-workspace>
@@ -163,17 +187,24 @@ def model_panel(ui):
     runtime = rich["_module"]("rich_markdown_chat", ROOT / "scripts/chat.py").RUNTIME["pyodide"]
     sources = {f"toon_format/{path.name}": path.read_text(encoding="utf-8")
                for path in sorted((ROOT / "vendor/toon_format").glob("*.py"))}
+    sources["ironlib/json_structure.py"] = (ROOT / "vendor/ironlib/json_structure.py").read_text(encoding="utf-8")
     sources["mesh_toon.py"] = """import json
-from toon_format import loads
+from ironlib.json_structure import dump_toon, parse_toon
 
 def decode(text):
     try:
-        return json.dumps(loads(text, strict=True), allow_nan=False)
+        return json.dumps(parse_toon(text), allow_nan=False)
+    except (ValueError, TypeError, OverflowError, RecursionError):
+        return "null"
+
+def encode(text):
+    try:
+        return json.dumps(dump_toon(json.loads(text)))
     except (ValueError, TypeError, OverflowError, RecursionError):
         return "null"
 """
     entry = runpy.run_path(str(ROOT / "vendor/browser_entry.py"))["entry_module"](
-        "./vendor/plotly.min.mjs", SCRIPT, data={"words": words, "sampleToon": rich["_toon_codec"]().dumps(SAMPLE),
+        "./vendor/plotly.min.mjs", SCRIPT, data={"words": words, "sampleToon": rich["_module"]("model_json_structure", ROOT / "vendor/ironlib/json_structure.py").dump_toon(SAMPLE).rstrip("\n"),
               "sources": "./model/python.json", "modules": "./vendor/pswb", "pyodide": runtime})
     page = ui.render_document(title=title, trusted_html=body + ui.module_script(entry), css=ui.bundled_css() + CSS)
     return {"tools/#model-studio": page, "tools/model/python.json": json.dumps(sources, ensure_ascii=False)}
