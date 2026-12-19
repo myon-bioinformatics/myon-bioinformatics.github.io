@@ -946,7 +946,7 @@ def test_london_dragon_care_and_colors(site, browser):
             pet.tap()
             expect(sign).to_have_attribute('data-reaction', reaction)
             expect(care.locator('output')).to_contain_text(reaction)
-        care.get_by_label('部位').select_option('2')
+        care.get_by_label('部位', exact=True).select_option('2')
         slot2 = care.get_by_label('部位の色')
         fill = care.get_by_label('背景の塗りつぶし')
         slot2.fill('#ff0000')

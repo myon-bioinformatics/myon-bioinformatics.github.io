@@ -229,7 +229,7 @@ if (appearanceHost) {
     readAppearance: readVideoAppearance,
     writeAppearance: writeVideoAppearance,
     resetAppearance: resetVideoAppearance,
-    onChange: () => syncVideoTrackChrome(),
+    onChange: () => { syncVideoTrackChrome(); refreshPreview(); },
   });
 }
 const buildPlan = () => {
@@ -341,7 +341,8 @@ const renderTimeline = plan => {
   try {
     timelineHost.hidden = !plan.tracks.length;
     if (!plan.tracks.length) { timeline.clear(); return; }
-    const tracks = [...plan.tracks];
+    // PSWB timeline tracks accept only id, label, clips; appearance stays on the plan.
+    const tracks = plan.tracks.map(({id, label, clips}) => ({id, label, clips}));
     if (plan.speech.length) {
       tracks.unshift(mediaSpanTrack(plan.speech.map(c => c.label), plan.speech.map(c => c.start_us), plan.duration_us, {id: "captions", label: words.captions}));
     }

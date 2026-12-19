@@ -75,6 +75,7 @@ class MotionLabTests(unittest.TestCase):
         self.assertIn("speechSynthesis", self.player)
         self.assertIn("portfolio-video-plan/1", self.player)
         self.assertIn("requestAnimationFrame(tick)", self.player)
+        self.assertIn("plan.tracks.map(({id, label, clips}) => ({id, label, clips}))", self.player)
 
     def test_manuscript_scenes_fill_speech_clips_and_the_gif_maker(self):
         import html

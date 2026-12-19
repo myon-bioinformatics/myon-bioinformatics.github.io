@@ -131,11 +131,16 @@ export function bindStudioTrackAppearance({ words, colors, host, listTracks, rea
   reset.type = "button";
   reset.className = "ui-button";
   reset.textContent = words.studio_appearance_reset;
+  const labeled = (text, control) => {
+    const label = document.createElement("label");
+    label.append(text, control);
+    return label;
+  };
   row.append(
-    Object.assign(document.createElement("label"), { textContent: words.studio_track_choose + " " }, slot),
-    Object.assign(document.createElement("label"), { textContent: "🎨 " }, color),
-    Object.assign(document.createElement("label"), { textContent: words.studio_appearance_font + " " }, font),
-    Object.assign(document.createElement("label"), { textContent: words.studio_appearance_size + " " }, size),
+    labeled(words.studio_track_choose + " ", slot),
+    labeled("🎨 ", color),
+    labeled(words.studio_appearance_font + " ", font),
+    labeled(words.studio_appearance_size + " ", size),
     reset,
   );
   host.append(row);
