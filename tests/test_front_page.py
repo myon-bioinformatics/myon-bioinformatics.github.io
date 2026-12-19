@@ -725,7 +725,7 @@ def test_simplex_cells_opens_the_existing_editor_table_first(page, site, width):
 
 @pytest.mark.parametrize("width", (320, 1280))
 def test_rich_markdown_headings_of_the_build_are_listed_by_the_side(page, width):
-    """☰ The build's document carries no 目次 of its own: the side's ☰ lists its h2–h4 headings, and a row brings its heading
+    """🗒️ The build's document carries no 目次 of its own: the side's 🗒️ lists its h2–h4 headings, and a row brings its heading
     into view without leaving the view."""
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
@@ -752,7 +752,7 @@ def test_rich_markdown_headings_of_the_build_are_listed_by_the_side(page, width)
 @pytest.mark.parametrize("width", (320, 1280))
 def test_rich_markdown_links_of_typed_text_scroll_inside_the_frame_only(page, width, tmp_path):
     """✍️ Typed text is drawn in the frame with no 目次 of its own: its headings carry ids (not the ones with no text to name
-    them), ☰ lists its h2–h4 and leads to them, only same-document links work there, and what 💾 keeps is the Markdown typed."""
+    them), 🗒️ lists its h2–h4 and leads to them, only same-document links work there, and what 💾 keeps is the Markdown typed."""
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
     page.set_viewport_size({"width": width, "height": 600})
@@ -780,7 +780,7 @@ def test_rich_markdown_links_of_typed_text_scroll_inside_the_frame_only(page, wi
         assert seen["hash"] == "#better-than-word" and seen["wide"] <= 1 and seen["motion"][1:] == ["0s", "none"], (href, seen)
         assert live.evaluate("f => f.contentDocument.location.href") == "about:srcdoc"
     page.evaluate("window.scrollTo(0, 0)")
-    page.click('.ui-chrome [data-menu="spots"] > summary')            # ☰ lists the typed h2–h4 too, read again as it opens
+    page.click('.ui-chrome [data-menu="spots"] > summary')            # 🗒️ lists the typed h2–h4 too, read again as it opens
     listed = page.locator('.ui-chrome .ui-world-spots li[data-here] a[data-frame-head]')
     expect(listed).to_have_count(2)
     assert listed.evaluate_all("as => as.map(a => [a.dataset.frameHead, a.textContent.trim()])") == [["途中", "途中"], ["終わり", "終わり"]]

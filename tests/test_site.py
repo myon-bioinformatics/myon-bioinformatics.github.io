@@ -88,6 +88,21 @@ def test_every_view_keeps_the_shared_figure_css_once():
     assert all(max(count) <= 1 for count in counts.values()), counts
 
 
+def test_front_page_has_the_tabs_rules_once_and_no_page_repeats_an_id():
+    """🗂️ #620: / carries PySaiyanWeBoo's tabs rules once (``market.fragment_css`` brings them with the tabs it finds), and 🆔 no id
+    is written twice on / or on the screen, whose views all join one page as they open (🪄 #simulation's 3D plot drops Plotly's
+    ``id="scene"`` as it draws: tests/studio_routes_browser.py checks the drawn page)."""
+    from collections import Counter
+    import pysaiyanweboo as ui
+    front = (SITE / 'index.html').read_text(encoding='utf-8')
+    styles = ''.join(re.findall(r'<style>(.*?)</style>', front, flags=re.S))
+    assert 'data-ui-tabs' in front and styles.count(ui.tabs_css().strip()) == 1
+    for name in ('index.html', PAGES.SHELL_PAGE):
+        written = re.sub(r'<(script|style|textarea)\b.*?</\1>', '', (SITE / name).read_text(encoding='utf-8'), flags=re.S)
+        ids = Counter(re.findall(r'\sid="([^"]+)"', written))
+        assert ids and not [key for key, count in ids.items() if count > 1], name
+
+
 
 def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view():
     shell = (SITE / 'tools/index.html').read_text(encoding='utf-8')

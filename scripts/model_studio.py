@@ -130,6 +130,7 @@ async function render(imported) {
     await plotly.renderFigure(view, {data:[{...data, color:"#3b82a0", flatshading:true}],
       layout:{autosize:true, margin:{l:0,r:0,b:0,t:0}, scene:{aspectmode:"data"}, uirevision:"model-studio"},
       config:{responsive:true, displaylogo:false}}, {inheritTheme:true});
+    for (const tagged of view.querySelectorAll(".gl-container > [id]")) tagged.removeAttribute("id");   // 🆔 Plotly's id="scene", as 🪄 does
     if (!disposed && revision === startedAt) say("rendered");
   } catch {
     if (!disposed && revision === startedAt) say("unavailable");
