@@ -5,9 +5,15 @@ import importlib.util
 import sys
 from pathlib import Path
 
-from scripts.studio_appearance import normalize_appearance
-
 _ROOT = Path(__file__).resolve().parents[1]
+
+
+def _normalize_appearance(raw, *, index: int = 0, track_id: str | None = None, legacy_color: str | None = None):
+    try:
+        from studio_appearance import normalize_appearance
+    except ImportError:
+        from scripts.studio_appearance import normalize_appearance
+    return normalize_appearance(raw, index=index, track_id=track_id, legacy_color=legacy_color)
 
 
 def _codec():
@@ -81,7 +87,7 @@ def read_document(text: str) -> dict:
             text_value = ""
         if not isinstance(text_value, str):
             raise ValueError("track text must be a string")
-        appearance = normalize_appearance(
+        appearance = _normalize_appearance(
             row.get("appearance"),
             index=index,
             legacy_color=row.get("color") if isinstance(row.get("color"), str) else None,
@@ -123,7 +129,7 @@ def _normalize(score: dict) -> dict:
         "tracks": [],
     }
     for index, track in enumerate(tracks):
-        appearance = normalize_appearance(
+        appearance = _normalize_appearance(
             track.get("appearance"),
             index=index,
             legacy_color=track.get("color") if isinstance(track.get("color"), str) else None,

@@ -14,7 +14,19 @@ import re
 from html import escape
 from pathlib import Path
 
-from scripts.studio_appearance import TRACK_DEFAULT_COLORS as TRACK_COLORS, VENDOR_JS, vendor_js_asset
+def _studio_appearance():
+    import importlib.util
+    path = Path(__file__).resolve().parent / "studio_appearance.py"
+    spec = importlib.util.spec_from_file_location("portfolio_studio_appearance", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+_SA = _studio_appearance()
+TRACK_COLORS = _SA.TRACK_DEFAULT_COLORS
+VENDOR_JS = _SA.VENDOR_JS
+vendor_js_asset = _SA.vendor_js_asset
 
 PLAYER = "tools/listen/audition.mjs"   # 🎵 the player beside the card's folder: its ../vendor/ is the screen's tools/vendor/
 OCTAVE = "C D♭ D E♭ E F G♭ G A♭ A B♭ B".split()   # 🎹 one octave with its ♭ keys: the keypad and the song's key
@@ -198,6 +210,7 @@ def python_sources(root: Path) -> dict[str, str]:
     ordering, SSIS's note arithmetic and Ironmate's MusicXML (with the bounded XML parser it reads through), each as vendored."""
     from importlib.resources import files
     sources = {"makimono_pyodide.py": files("pswlib").joinpath("makimono_pyodide.py").read_text(encoding="utf-8"),
+               "studio_appearance.py": (root / "scripts/studio_appearance.py").read_text(encoding="utf-8"),
                "song_toon.py": (root / "scripts/song_toon.py").read_text(encoding="utf-8"),
                **{name: (root / "vendor" / name).read_text(encoding="utf-8")
                   for name in ("queryu.py", "ssislib/signal.py", "ironlib/music_xml.py", "ironlib/xml_structure.py")}}
@@ -1119,6 +1132,7 @@ if (editor) {
 """).replace("PYODIDE", json.dumps(pyodide)).replace("SONG_TRACK_COLORS", json.dumps(TRACK_COLORS)
        ).replace("SONG_WORDS", json.dumps({name: text for name, text in WORDS.items()
                                            if name.startswith("song_") or name.startswith("studio_")}))
+
 
 def attach_music_view(panels):
     """Mount the composer in the music view (``tools/#listen``); False when that view is not staged or the composer is already

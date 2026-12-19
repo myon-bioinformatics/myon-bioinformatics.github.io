@@ -25,7 +25,19 @@ _RM = runpy.run_path(str(ROOT / "tools/rich_markdown.py"))
 TITLE, WORDS, _ = _RM["app_words"](_RM["read"](MANUSCRIPT), "motion")
 # 📝 The 📝 原稿 the panel opens with: the page's ````markdown example (## 📝 原稿の例).
 EXAMPLE = next(iter(re.findall(r"^````markdown\n(.*?)\n````$", _RM["read"](MANUSCRIPT), re.S | re.M)), "")   # 📶 none when the page is cut
-from scripts.studio_appearance import VIDEO_DEFAULT_COLORS as VIDEO_TRACK_COLORS, VENDOR_JS, vendor_js_asset
+def _studio_appearance():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location(
+        "portfolio_studio_appearance", ROOT / "scripts/studio_appearance.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+_SA = _studio_appearance()
+VIDEO_TRACK_COLORS = _SA.VIDEO_DEFAULT_COLORS
+VENDOR_JS = _SA.VENDOR_JS
+vendor_js_asset = _SA.vendor_js_asset
 
 SCRIPT_WORDS = ("speech", "sfx", "gif", "captions", "timeline", "no_timeline", "empty", "exporting", "playing", "no_webm", "saved_webm",
                 "studio_track_choose", "studio_appearance_color", "studio_appearance_font", "studio_appearance_size",
