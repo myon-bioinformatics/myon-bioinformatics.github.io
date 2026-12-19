@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SITE_READ = __import__('runpy').run_path(str(ROOT / 'tools/rich_markdown.py'))['read']   # 📄 a page of docs/site.md
 
 
-from scripts.cli_support import cli_args
+from scripts.cli_support import cli_args, load_module as support_load_module
 
 
 run_cli = cli_args.run_cli
@@ -102,6 +102,10 @@ def test_load_module_not_found():
     with pytest.raises(FileNotFoundError) as exc_info:
         load_module('nonexistent', 'tools/vendor/nonexistent.py')
     assert 'Vendor module file not found' in str(exc_info.value)
+
+
+def test_load_module_is_the_shared_cli_support_helper():
+    assert load_module is support_load_module   # 📦 #622: one sibling loader (project_pages/world/publish_composition delegate)
 
 
 PARSERS = [

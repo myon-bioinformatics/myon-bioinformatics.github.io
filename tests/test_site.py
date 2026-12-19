@@ -2533,6 +2533,18 @@ def test_home_screen_index_head_matches_the_manifest():
         assert icon.get("type") != "image/png" or icon["sizes"] == png_size(SITE / icon["href"]), icon
 
 
+def test_both_pages_carry_share_and_theme_meta():
+    # 📱 #621: SNS share cards and the mobile browser chrome colour, on the front page and the Tools screen alike.
+    for name in ("index.html", PAGES.SHELL_PAGE):
+        page = (SITE / name).read_text(encoding="utf-8")
+        assert page.count('name="theme-color"') == 2, name
+        assert 'content="#ffffff" media="(prefers-color-scheme: light)"' in page, name
+        assert 'content="#0b0b0c" media="(prefers-color-scheme: dark)"' in page, name
+        assert 'property="og:title"' in page and 'property="og:description"' in page, name
+        assert 'property="og:image" content="https://myon-bioinformatics.github.io/assets/brand/myon-profile-icon.png"' in page, name
+        assert 'name="twitter:card" content="summary"' in page, name
+
+
 def test_home_screen_tool_page_shortcuts_open_that_page_and_show_an_icon():
     for name in (PAGES.SHELL_PAGE,):
         page = parse_page(SITE / name)

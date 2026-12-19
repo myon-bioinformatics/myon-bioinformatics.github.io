@@ -32,12 +32,16 @@ from pysaiyanweboo import (CHROME_LANGS, COUNTER_ATTACK_ORBS, COUNTER_HEAL_ORBS,
                            chrome_word, contrast_ratio, counter_effect, counter_garden, counter_label, dial_html, emoji_key, encode_gif, js_source, launch_chromium, module_script, parse_coordinate, play_random,
                            render_document, shell_js, study_validate, tolerance_area, try_parse_maps_url)
 
+# 📦 The sibling-module loader is scripts/cli_support.py's (#622); the repository root goes on sys.path so this
+# file finds it however the caller loaded it (by path, as a script, or as scripts.world).
+if str(Path(__file__).resolve().parents[1]) not in sys.path:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from scripts.cli_support import load_module as _load_module
+
+
 def _support_module(stem):
     """Load this script's supporting module by path, including when the caller uses a file loader."""
-    spec = importlib.util.spec_from_file_location(f"{__name__}_{stem}", Path(__file__).with_name(stem + ".py"))
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
+    return _load_module(f"{__name__}_{stem}", Path(__file__).with_name(stem + ".py"))
 
 
 _education = _support_module("world_education")
