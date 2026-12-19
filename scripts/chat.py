@@ -317,7 +317,7 @@ def here_reply() -> str:
         return WORDS['here_unknown']
     plain = lambda text: re.sub(r'[\[\]<>]', ' ', str(text)).strip()
     sections = ' · '.join(f'[{plain(label)}]({quote(str(href), safe="#%")})' for label, href in place.get('sections', []) if str(href).startswith('#'))
-    return '\n\n'.join(part for part in [f'## 📍 {plain(place["title"])}', *map(plain, place.get('about', [])), '☰ ' + sections if sections else '',
+    return '\n\n'.join(part for part in [f'## 📍 {plain(place["title"])}', *map(plain, place.get('about', [])), '🗒️ ' + sections if sections else '',
                                          WORDS['here_ask_hint']] if part)
 
 

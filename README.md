@@ -100,7 +100,7 @@ Pages の入口は残し、個別の手書きHTML・中間生成・検査の重�
 
 💾 道具ごとの保存形式もカードに書きます（`saves`）。共通ヘッダーの 💾（Markdown・HTML・JSON）に、その道具を開いている間だけ行が増えます：🌡️ ヒートマップは 🧮 CSV と 📊 Excel。PySaiyanWeBoo が「見えている内容」をブロック（見出し・段落・表など）にして行へ渡し、TXT と CSV はその場で作ります（道具が自分の CSV を出していれば、それが表）。Word と Excel を書くのは Ironmate（`vendor/ironlib/page_ooxml.py`）で、初めて押したときに Pyodide の部屋で動きます（`scripts/project_pages.py` の `SAVES`・`save_rows`・`save_sources`）。ここでは Office XML を組み立てません。
 
-📝 Better than Word は「打つ欄 + プレビュー」の文書づくりです（`tools/rich_markdown.py`）。Markdown が原本で、打つと Pyodide の部屋が描き直します（図は ascii_artist・DRAgoWing、数式は MathML。ビルド時に Shiki・Temml が描いた色付きコードと TeX は変更なしならそのまま出し、新しい完全なフェンスは同じ ESM を初回だけ遅延取得して描きます。未対応・不正・大きすぎるフェンスは原文表示のままです）。文書の中に目次は置かず、見出しは横の ☰ に並びます。見出しの id は markdown（PR #234）が `markdown_to_html` の `raw_html=True`・`heading_ids=True`・`reserved_ids` で直接付けます。画面の周りにある id（ヘッダー、💬 のシート、🏠、この道具のパネル・入力欄・枠・設定など）は `RESERVED_IDS` として予約され、見出しの id がそれらや raw HTML の id と重なるときは、見出しを外さずに `-1`、`-2` … を付けます。記号や絵文字だけの見出しは id が付きません。プレビューの枠の中では同じ文書内の `#` リンクだけが働き、スクロールは即時です。打った HTML が動かないよう、プレビューはスクリプトを実行しない枠（`sandbox`）の中です。📂 と 💾 は同じ形式を同じ名前・同じ順で並べます（📝 Markdown・📄 Word・🌐 HTML・🧮 CSV・🧾 JSON・📃 TXT・🧬 Base64。💾 には 📽 PowerPoint・📊 Excel も、📂 にはデータとコードも）。🧬 Base64 は 📂 で元のファイルに戻して開き、💾 では原稿を Base64 の文字にします。原稿の上の 🔍 は、仕上がりの代わりに中間データ（🧱 ブロック・🌐 HTML・🔗 見出しとリンク・🧬 Base64 と SHA-256）を見せる切り替えです（`tools/rich_markdown.py` の `LAYERS`・`layer`）。Markdown をブロックにするのは markdown（`markdown_to_blocks`・`blocks_to_markdown`）、Office を書いて Word を読むのは Ironmate（`page_ooxml.page_file`・`file_blocks`）で、ここは両者をつなぐだけです。Word に言葉のないもの（図・数式・色付きコード・脚注・`:::details`）は打った Markdown のまま Word に残り、開けば元の Markdown に戻ります。広い画面では原稿とプレビューを横並び、狭い画面では縦並びにし、その下で HTML → Markdown を行います。HTML・CSV・JSON/JSONL・XML・YAML・TOML・TeX・Python/JavaScript/TypeScript の UTF-8 入力は既存 markdown の変換またはコードフェンスに委譲します。TXT は原稿そのまま、CSV は最初の表、JSON は最初の JSON コードを保存します。HTML の完全な再現や任意の形式への可逆変換ではありません。印刷の機能は持ちません。
+📝 Better than Word は「打つ欄 + プレビュー」の文書づくりです（`tools/rich_markdown.py`）。Markdown が原本で、打つと Pyodide の部屋が描き直します（図は ascii_artist・DRAgoWing、数式は MathML。ビルド時に Shiki・Temml が描いた色付きコードと TeX は変更なしならそのまま出し、新しい完全なフェンスは同じ ESM を初回だけ遅延取得して描きます。未対応・不正・大きすぎるフェンスは原文表示のままです）。文書の中に目次は置かず、見出しは横の 🗒️ に並びます。見出しの id は markdown（PR #234）が `markdown_to_html` の `raw_html=True`・`heading_ids=True`・`reserved_ids` で直接付けます。画面の周りにある id（ヘッダー、💬 のシート、🏠、この道具のパネル・入力欄・枠・設定など）は `RESERVED_IDS` として予約され、見出しの id がそれらや raw HTML の id と重なるときは、見出しを外さずに `-1`、`-2` … を付けます。記号や絵文字だけの見出しは id が付きません。プレビューの枠の中では同じ文書内の `#` リンクだけが働き、スクロールは即時です。打った HTML が動かないよう、プレビューはスクリプトを実行しない枠（`sandbox`）の中です。📂 と 💾 は同じ形式を同じ名前・同じ順で並べます（📝 Markdown・📄 Word・🌐 HTML・🧮 CSV・🧾 JSON・📃 TXT・🧬 Base64。💾 には 📽 PowerPoint・📊 Excel も、📂 にはデータとコードも）。🧬 Base64 は 📂 で元のファイルに戻して開き、💾 では原稿を Base64 の文字にします。原稿の上の 🔍 は、仕上がりの代わりに中間データ（🧱 ブロック・🌐 HTML・🔗 見出しとリンク・🧬 Base64 と SHA-256）を見せる切り替えです（`tools/rich_markdown.py` の `LAYERS`・`layer`）。Markdown をブロックにするのは markdown（`markdown_to_blocks`・`blocks_to_markdown`）、Office を書いて Word を読むのは Ironmate（`page_ooxml.page_file`・`file_blocks`）で、ここは両者をつなぐだけです。Word に言葉のないもの（図・数式・色付きコード・脚注・`:::details`）は打った Markdown のまま Word に残り、開けば元の Markdown に戻ります。広い画面では原稿とプレビューを横並び、狭い画面では縦並びにし、その下で HTML → Markdown を行います。HTML・CSV・JSON/JSONL・XML・YAML・TOML・TeX・Python/JavaScript/TypeScript の UTF-8 入力は既存 markdown の変換またはコードフェンスに委譲します。TXT は原稿そのまま、CSV は最初の表、JSON は最初の JSON コードを保存します。HTML の完全な再現や任意の形式への可逆変換ではありません。印刷の機能は持ちません。
 
 既知の制限: `<div title=` のように閉じていない raw HTML のタグのあとに空行が続くと、ブラウザがそのタグの書きかけの部分として次の見出しの開始タグを読み込み、見出しでなくなり、見出しに付くはずだった id がそのタグの属性になります。
 
@@ -345,7 +345,7 @@ uvx --from git+https://github.com/myon-bioinformatics/BrowserTestKit evidence-gi
 
 🗓️ 2026-11-13 · `uv run --locked --only-group browser python -m pytest tests/test_site.py -k home_screen` writes `test-results/home-screen/home-screen-shortcut-<UTC>.gif` (CI keeps it in the browser evidence artifact); copy the newest one to `docs/evidence/home-screen.gif` to update this.
 
-### 🧰 Tools の共通ヘッダー（電光掲示板・時計・☰ ⋯ ⭐ ⚙️）と 🚪 ドア to ドア
+### 🧰 Tools の共通ヘッダー（電光掲示板・時計・🗒️ ⋯ ⭐ ⚙️）と 🚪 ドア to ドア
 
 🧰 Tools のページは、どれも同じヘッダーとサイド、そしてフッターの 🚪 プルダウンを持ちます（`add_site_chrome` の 1 か所で付けるので、ページごとの作り込みはしません）。ワールドのページは同じ部品でできた自前のヘッダーとサイドを持つので、足りない 🫧 とフッターだけを足します。ワールドの中の移動（階・土地・街）は 🛗、道具から道具へは 🚪 です。📟 掲示板に流す説明は、カードの文、なければページの `<meta name="description">`、どちらもなければ仮置きの汎用の一文（ページ名＋「🚪 でほかの道具へ、🏠 で一覧へ。」）です。
 
@@ -354,9 +354,9 @@ uvx --from git+https://github.com/myon-bioinformatics/BrowserTestKit evidence-gi
 | 📟 | 電光掲示板：`TOOLS`、時計（`hh:mm:ss`）、🧰 Tools のカード名が流れる |
 | 📟 🪐 | ワールドを開いている間は、その空間の掲示板（`TRAVEL`・`INFO`・`PARALLEL`：時計・「あと N 分」・ゲージごと）がこの位置に入り、掲示板は画面に 1 つ（`scripts/world_shell.py` の `HEADER_JS`） |
 | 🏠 | 🧰 Tools のカードへもどる |
-| ⭐ | ☰ で ☆ を付けた場所（ページや見出し）の一覧。このブラウザに保存し、どの道具のページからでも開ける |
+| ⭐ | 🗒️ で ☆ を付けた場所（ページや見出し）の一覧。このブラウザに保存し、どの道具のページからでも開ける |
 | ⚙️ | ⏯️ 掲示板を止める ・ 🌐 アイコンの言葉（11 言語。保存。ワールドもこの 🌐 に従い、ワールド自身の 🌐 は 🧰 Tools の中では出さない） ・ 📜 復活の呪文（このサイトの設定を 1 つの呪文に：🎨 💻⇄📱 🌐 ⭐ 表示モード 📍 ピンと各ワールドの ⭐ 🌐 🏷️ 🫥 🎒 🧙 冒険。🔮 で戻して再読み込み。冒険を移すのはここだけ。キーは `project_pages.py` の `spell_keys`、チェックリストの下書きは含めない） |
-| ☰ | そのページ固有：このページ自身（📍）と見出し（`h2`）、ページが足した行。ほかの道具は並べない（移動は 🚪） |
+| 🗒️ | そのページ固有：このページ自身（📍）と見出し（`h2`）、ページが足した行。ほかの道具は並べない（移動は 🚪） |
 | ⋯ | この画面の操作：⬆️ 先頭へ ・ ⬇️ 末尾へ |
 | 🚪 | ドア to ドア：フッターのプルダウンで、トップページから 1 遷移で行ける全ページへ（🏠 でカードへ）。行はトップページのリンクそのものを読んで作る（PySaiyanWeBoo の `page_doors`）ので、カード・カードのリンク・プロジェクトを足せば増える。名前はリンクの上の見出しで付く（例：`🧰 Tools` の下に `🪐 仮想・拡張エリア`、`🚀 Projects` の下に `Aoi › 🌐 Pages`）。ヘッダーとは別の部品で、PySaiyanWeBoo の共通機能 Door-to-Door のプルダウンだけの形（`door_html(compact=True)` / door.css / door.js）をそのまま使っている（「戻る」で戻っても今のページの表示に戻る）。何も保存しない |
 

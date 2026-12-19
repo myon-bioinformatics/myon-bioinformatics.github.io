@@ -441,7 +441,7 @@ def table_bars(fragment: str) -> str:
 
 def documents_html(root: Path, documents) -> str:
     """📄 The reviewed .md files the 🗺️ layout lists (``document``: ``id``, ``title``, ``source``, optional ``note``), each one a section
-    of this page at ``#id`` (so ☰ lists it), turned into HTML at build time. A new document is a new row there, not a new page.
+    of this page at ``#id`` (so 🗒️ lists it), turned into HTML at build time. A new document is a new row there, not a new page.
     📊 A table's number columns are drawn as bars (``table_bars``)."""
     if not isinstance(documents, list) or len(documents) > 8:
         raise ValueError('documents lists up to 8 {id, title, source, note}')
@@ -535,7 +535,7 @@ def document(root: Path | None = None, ui=None, samples=frozenset(), guide_demos
                                                                repository_details(projects, guide_demos) + github, before=project_filters(projects)),
                 'tools': lambda entry: shelf_section_html(ui, 'tools', entry, tool_consoles(samples))}
     content = ''.join(sections[entry['id']](entry) if kind == 'section' else documents_html(root, [entry]) for kind, entry in layout)
-    style = ('\n' + palettes + '\n' + ui.tabs_css() + '\n' + ui.css_source('carousel.css') + '\n' + market.fragment_css(content, ascii_artist=aa)
+    style = ('\n' + palettes + '\n' + ui.css_source('carousel.css') + '\n' + market.fragment_css(content, ascii_artist=aa)   # 🗂️ its tabs rules too
              + _rich_markdown().studio_css(content) + '\n' + STYLE + '\n  ')
     return ''.join((
         '<!doctype html>\n<html lang="en">\n',

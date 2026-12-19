@@ -353,6 +353,8 @@ async function show(card, state) {
     if (disposed) return;
     await plotly.renderFigure(view, engine.figure(result, t, p),
       {inheritTheme:true, config:{responsive:true, displaylogo:false}});
+    // 🆔 Plotly tags a 3D plot's container id="scene" (it keeps its own reference); on a screen of views that id repeats, so drop it
+    for (const tagged of view.querySelectorAll(".gl-container > [id]")) tagged.removeAttribute("id");
   } else {
     const frame = engine.pixels(result, t, p), context = view.getContext("2d");
     view.width = frame.width; view.height = frame.height;

@@ -117,8 +117,8 @@ def test_map_links_pins_and_share_with_gif(site, browser):
         expect(page.locator(MAP + '[data-note]')).to_have_text('コピーしました。')
         shared = page.evaluate('navigator.clipboard.readText()')
         clip(page, False, SHARE)
-        expect(clip(page).locator('[data-clip-held] a')).to_have_count(1)       # 🕘 📋 keeps what was copied
-        expect(clip(page).locator('[data-clip-held] a')).to_have_attribute('title', shared)
+        expect(clip(page).locator('[data-clip-held] button')).to_have_count(1)       # 🕘 📋 keeps what was copied
+        expect(clip(page).locator('[data-clip-held] button')).to_have_attribute('title', shared)
         clip(page, False)
         assert parse_qs(urlsplit(shared).query)['lat'] == ['35.170915']
         assert parse_qs(urlsplit(shared).query)['radius_m'] == ['350']
@@ -938,7 +938,7 @@ def test_london_dragon_care_and_colors(site, browser):
         save.locator(':scope > summary').tap()
         expect(care.get_by_text('原画JSONを保存')).to_be_hidden()
         with page.expect_download() as download:
-            save.locator('[data-chrome-io-row] a', has_text='🐉 原画 JSON').tap()
+            save.locator('[data-chrome-io-row] button', has_text='🐉 原画 JSON').tap()
         from pathlib import Path
         original_art = (ROOT / 'scripts/london-dragon.json').read_bytes()
         assert Path(download.value.path()).read_bytes() == original_art
@@ -992,7 +992,7 @@ def test_london_dragon_care_and_colors(site, browser):
             sign.evaluate('e=>e.click()')
         save.locator(':scope > summary').tap()
         expect(care.get_by_text('原画JSONを保存')).to_be_hidden()
-        saved_art = save.locator('[data-chrome-io-row] a', has_text='🐉 原画 JSON')
+        saved_art = save.locator('[data-chrome-io-row] button', has_text='🐉 原画 JSON')
         expect(saved_art).to_have_count(1)
         with page.expect_download() as restored_download:
             saved_art.tap()
@@ -1003,7 +1003,7 @@ def test_london_dragon_care_and_colors(site, browser):
         expect(fill).to_have_value('#000000')   # part reset leaves the background fill
         save.locator(':scope > summary').tap()
         with page.expect_download() as reset_download:
-            save.locator('[data-chrome-io-row] a', has_text='🐉 原画 JSON').tap()
+            save.locator('[data-chrome-io-row] button', has_text='🐉 原画 JSON').tap()
         assert Path(reset_download.value.path()).read_bytes() == original_art
     finally:
         page.close()

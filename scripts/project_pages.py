@@ -19,7 +19,7 @@ site's own are made by the function each card names (``make``: ``card_parts``, h
 are built in their folders (``build``, at deploy time: ``--record``), and none is published as a page of its own. One card places
 a tool everywhere: its #panel, 🚪, 🏠, its folder, README's table and what is recorded for it. The two
 pages (the site and the screen) share one chrome, ``add_site_chrome()``: 🧰 PySaiyanWeBoo's board with the clock, 🏠 ⭐ ⚙️ and
-each page's own ☰ ⋯, and 🚪 its Door-to-Door, every page one step from the front page as a footer pull-down (``front_doors()``).
+each page's own 🗒️ ⋯, and 🚪 its Door-to-Door, every page one step from the front page as a footer pull-down (``front_doors()``).
 ``load_module()`` (scripts/cli_support.py, #622) loads a file of this repository by path (a sibling script or a vendored module).
 """
 from __future__ import annotations
@@ -190,7 +190,7 @@ def tools_words() -> dict[str, list[str]]:
     """🌐 The 🧰 Tools cards' names in the ten other languages of 🌐 (each card's ``words``: its title and its links' words), the site's
     own words (``_site``: 開く, the word every card's first link says, and the rest), and 💾 📂's MusicXML words from the music
     studio's manuscript (English for every other language until it says them), as PySaiyanWeBoo's chrome takes them: wherever a
-    page shows one (the board, ☰, 🚪, a card), it reads in the visitor's language."""
+    page shows one (the board, 🗒️, 🚪, a card), it reads in the visitor's language."""
     _, said, _ = _rich().app_words(_rich().read('docs/site.md#listen'), 'listen')
     music = {said[name]: [said[name + '_en']] * 10 for name in ('song_import', 'song_export')}
     return {**_site()['words'], **music, **{ja: row for card in _front_module().PORTAL for ja, row in card.get('words', {}).items()}}
@@ -239,7 +239,7 @@ def tools_site(prefix: str = '../', tools: dict | None = None, *, home: bool = T
     🏠 back to the cards (``home=False``: the front page itself), ``tools``, the emoji the page adds (``{'🔗': {'label': …, 'links': […]}}``),
     the cards' titles after what the page says of itself on the board, the cards' names in 🌐's languages (``tools_words``), 🚪 every
     page one step from the front page (``front_doors``, with ``samples``, what was recorded for it) and, after the pull-down, 🐦 who
-    made the site (``front_page.about``: a card with the 👋 and the links), and 📜 ``oss``, the side's 🚪 rows for the OSS the page's modules come from (``oss_doors``). ☰ is each page's own."""
+    made the site (``front_page.about``: a card with the 👋 and the links), and 📜 ``oss``, the side's 🚪 rows for the OSS the page's modules come from (``oss_doors``). 🗒️ is each page's own."""
     if doors is None:
         doors = front_doors(samples=frozenset(samples))
     return {'home': prefix + 'index.html#tools' if home else False, 'tools': tools or {},
@@ -299,7 +299,7 @@ def add_site_chrome(page: str, path: str, tools: dict | None = None, *, title: s
                     samples: frozenset = frozenset(), doors: tuple[dict, ...] | None = None, oss: tuple[dict, ...] = ()) -> str:
     """🧰 The parts both pages of the site share (``index.html``, ``tools/index.html``: ``path``): PySaiyanWeBoo's ``add_site_chrome``,
     the one the repositories' guides carry, told what this site is (``tools_site``): 📟 the board (what the page says of itself, then
-    the cards), 🫧, 🏠 ⭐ ⚙️, ☰ 🚪 (📜 ``oss``) ⋯, and 🚪 every page one step from the front page, 🐦 who made it and 📦 at the foot. What a page asks of the header it declares itself
+    the cards), 🫧, 🏠 ⭐ ⚙️, 🗒️ 🚪 (📜 ``oss``) ⋯, and 🚪 every page one step from the front page, 🐦 who made it and 📦 at the foot. What a page asks of the header it declares itself
     (``chrome_rows_script``: the front page's 🧾), and ``views``, a screen's panels (name → document), bring theirs while they show.
     ⌨️ ``add_skip_link`` puts the keyboard's way past the header first."""
     import pysaiyanweboo as ui
@@ -309,7 +309,7 @@ def add_site_chrome(page: str, path: str, tools: dict | None = None, *, title: s
 
 def render_front(root: Path = ROOT, samples=frozenset(), *, snapshot: tuple[str, tuple[dict, ...]] | None = None) -> dict[str, bytes]:
     """The portfolio's own front page (scripts/front_page.py), built from docs/site.md and api/repos.json, with the
-    site's shared header, side and foot (``add_site_chrome``: the board reads the page's description, ☰ lists its sections).
+    site's shared header, side and foot (``add_site_chrome``: the board reads the page's description, 🗒️ lists its sections).
 
     It is not in the lock: api/repos.json is refreshed by a workflow, and the page must follow it without a lock refresh."""
     import pysaiyanweboo as ui
@@ -1136,7 +1136,7 @@ async function ask(text,reply){
  return python("ask_html",[output,tokens,seconds],
      {threads:llm.isMultithread()?navigator.hardwareConcurrency:1,webgpu:llm.isSupportWebGPU(),nli_failed:!!nli.failed});
 }
-// 📍 what is open beside the chat goes with each message: the view's name and what it says of itself (the home list's), ☰'s sections
+// 📍 what is open beside the chat goes with each message: the view's name and what it says of itself (the home list's), 🗒️'s sections
 const place = () => { const view = globalThis.uiViews && document.getElementById(uiViews.current || "home");   // (a page with no views: the page itself)
   return JSON.stringify({name: view?.id, title: view ? view.dataset.title : document.title,
     about: view ? JSON.parse(view.dataset.about || "[]") : [$('meta[name="description"]')?.content].filter(Boolean),

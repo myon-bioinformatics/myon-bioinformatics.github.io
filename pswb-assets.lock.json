@@ -1,7 +1,7 @@
 {
   "schema": "pswb-generated/3",
   "generator": "pysaiyanweboo (pyproject.toml pages group)",
-  "commit": "7bec2888e82fab923408ef3b7e8948d5a7e91189",
+  "commit": "84942cdf2798fd541a5f12ff260928267d5c324a",
   "outputs": {
     "tools/vendor/pswb/js/navigation.js": "34b36d7c8fbc56eeb7d3eee66544ed587cf39dc67eaa8ce74599b33393e4d604",
     "tools/vendor/pswb/js/ui.js": "ac6f2d8c2b340083c89115bc077c152a17404c0217adfc43001d39b1766d365a",
@@ -14,7 +14,7 @@
     "tools/vendor/pswb/js/sfx.js": "3dee73ced8a8325f229b1487628297f23c73ba128ac3e68b0085c848150d239a",
     "tools/vendor/pswb/js/nli-judge.js": "0dd2bdfacf127b7e18e15ecbdaed6ff118242f477745a21171897eabb82411b9",
     "tools/vendor/pswb/js/local-model.js": "4ca2a8fb6f93ee4fe1279b42eec25a082d14ae6e66a64d95b82bb8fa82de4b35",
-    "tools/vendor/pswb/css/bundle.css": "0ba4683d0379f004a45aff9d6d8e91846e4185a2b1d2c991794a5456d6fda176",
-    "tools/vendor/pswb/css/core.css": "2fe1d25cd1caa0827b396e8d5d9d529c88fdae194763ca2a2e3270b04257fab8"
+    "tools/vendor/pswb/css/bundle.css": "1a2c36a94ae31fa86e7dc17405b26368b3b22e4ab1f1dab3f43b2611c63adfab",
+    "tools/vendor/pswb/css/core.css": "c0006ad762da73c4ba577f7f0112bf6b3f32179c71d69e3469ad86b53ade4bd8"
   }
 }

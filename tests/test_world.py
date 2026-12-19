@@ -344,7 +344,7 @@ def test_a_shell_world_is_icons_in_a_header_a_side_and_a_footer():
     head = html[html.index('<header class="ui-world-head">'):html.index("</header>")]
     side = html[html.index('<div class="ui-world-side">'):html.index('<footer class="ui-world-foot">')]
     assert [m for m in ("🛖", "🗺️", "🏫", "⭐", "🕹️") if m in head] == ["🛖", "🗺️", "🏫", "⭐", "🕹️"] and head.index("🛖") < head.index("🗺️") < head.index("⭐") < head.index("🕹️")   # 🛖 🕹️ are the world's own; 🏠 ⚙️ stay the site header's (docs/icons.md)
-    assert "☰" in side and "⁝" in side and "🛝" in side and 'for="school-floor-yard"' in side and "🛗" in html[html.index("<footer"):]
+    assert W.registered_icon("site.places") in side and "⁝" in side and "🛝" in side and 'for="school-floor-yard"' in side and "🛗" in html[html.index("<footer"):]
     assert 'aria-label="ホーム" title="ホーム" data-t="home"' in head and 'aria-label="地図" title="地図" data-labels="{&quot;ja&quot;:&quot;地図&quot;,&quot;en&quot;:&quot;Map&quot;}"' in head
     assert "<select data-lang" in head and head.count("<option ") == 11 + 3 and "<select data-names-pick" in head and "data-pick-open" in head and "data-pick-open" in head and 'class="ui-world-pause"' in head and " data-me " in side         # global in the header, local in the side
     assert 'class="ui-world-pause"' not in side and "data-pick-open" not in side

@@ -2427,7 +2427,7 @@ def _manuscript_codec():
 
 # The words of a shell world's chrome that are the world's own, from their manuscript (docs/world-text.md): the page shows icons; these
 # are the aria-label and tooltip. 🌐 picks the language, PySaiyanWeBoo's eleven (CHROME_LANGS; ja is the page's own, so it is what the
-# markup carries until JS switches it), and the words a tool page's chrome shares (🏠 ⭐ ⚙️ 🌐 ☰ ⋯, 🫧 🚪 📦, "in N min") are
+# markup carries until JS switches it), and the words a tool page's chrome shares (🏠 ⭐ ⚙️ 🌐 🗒️ ⋯, 🫧 🚪 📦, "in N min") are
 # PySaiyanWeBoo's catalogue (chrome_word): written once.
 WORLD_NAMES = ("names", "dots", "off")   # the name layer of a map: see docs/world-classroom.md "Layers"
 

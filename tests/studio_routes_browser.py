@@ -265,7 +265,7 @@ def test_unified_studio_imports_an_image_and_undoes_it(browser, studio_origin, m
 def test_studio_csp_admits_the_tools_chrome(browser, studio_origin, mobile):
     """🧰 A studio allows neither inline scripts nor inline styles but by their hashes (❓ 💡 its manuscript's help), and keeps that
     CSP whole in its frame: the screen's chrome and
-    🚪 Door-to-Door are outside it, so the board's clock runs and its buttons are drawn (☰: 48px at the edge of a desktop, 40px in a
+    🚪 Door-to-Door are outside it, so the board's clock runs and its buttons are drawn (🗒️: 48px at the edge of a desktop, 40px in a
     phone's header), and the studio reports no CSP refusal."""
     page = _page(browser, studio_origin, mobile=mobile)
     try:
@@ -280,7 +280,7 @@ def test_studio_csp_admits_the_tools_chrome(browser, studio_origin, mobile):
         assert (box["width"], box["height"]) == ((40, 40) if mobile else (48, 48)), box
         assert page.evaluate("getComputedStyle(document.querySelector('.ui-chrome .ui-board-run')).animationDuration") != "24s"   # set by the script
         page.locator('.ui-chrome [data-menu="spots"] > summary').click()
-        expect(page.locator(".ui-chrome .ui-world-spots a[aria-current=page]")).to_have_text(re.compile("^📍"))   # ☰ this page, then its sections
+        expect(page.locator(".ui-chrome .ui-world-spots a[aria-current=page]")).to_have_text(re.compile("^📍"))   # 🗒️ this page, then its sections
         assert page.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth") == 0
         door = page.locator(".ui-door-foot [data-door-select]")                 # 🚪 Door-to-Door's sheet and module are listed too
         assert door.is_visible() and door.bounding_box()["height"] == 40 and door.input_value() == "../tools/#slide-studio"
@@ -1062,6 +1062,9 @@ def test_pocket_lab_runs_each_simulation_from_makimono_modules(molecule_chromium
         gif = page.locator('[data-sim="forest"] [data-gif]')
         assert gif.get_attribute("href").startswith("blob:")
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+        # 🆔 drawn, the screen still has no id twice: 🌌 the 3D plot keeps no Plotly id="scene" (#620)
+        assert page.evaluate("(ids => ids.filter((id, i) => ids.indexOf(id) !== i))([...document.querySelectorAll('[id]')].map(el => el.id))") == []
+        assert page.locator("#simulation [data-sim] .gl-container").count() >= 1 and page.locator("#scene").count() == 0
         assert not errors, errors
 
 
@@ -1611,7 +1614,7 @@ def test_tone_composer_preserves_note_gates_rests_and_audio_clock():
         save_menu = page.locator('#tools-chrome .ui-world-side [data-menu="save"]')
         def save_musicxml():
             save_menu.locator(":scope > summary").click()
-            save_menu.locator("[data-chrome-io-row] a").filter(has_text="MusicXML").click()
+            save_menu.locator("[data-chrome-io-row] button").filter(has_text="MusicXML").click()
 
         editor.locator("#song-lyrics").fill("歌わせないメモ")
         with page.expect_download() as saved:

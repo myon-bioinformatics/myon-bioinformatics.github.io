@@ -22,7 +22,7 @@ icons[24]{id,emoji,scope,label,hidden_when}:
   site.favorites,⭐,site,お気に入り,""
   site.settings,⚙️,site,サイト設定,""
   site.menu,⋯,site,サイト側メニュー,""
-  site.places,☰,site,ページの節一覧,""
+  site.places,🗒️,site,ページの節一覧,""
   site.language,🌐,site,言語,""
   site.door,🚪,site,各ページへの入口,""
   site.spell,📜,site,復活の呪文,サイト設定メニューが閉じているとき
@@ -73,7 +73,7 @@ uv run --locked --only-group pages python scripts/world.py icons | \
 - ⁝ メニュー・続き（**使用済み: `world.more` 画面の操作**）
 - ⋯ メニュー・続き（**使用済み: `site.menu` サイト側メニュー**）
 - … 続き・省略（**使用済み: 文章中の省略記号として多用**）
-- ☰ 節一覧（**使用済み: `site.places` ページの節一覧**）
+- ☰ 節一覧（未使用。`site.places` は 🗒️、PySaiyanWeBoo の chrome に合わせる）
 - ⤢ ⤡ 拡大・縮小（未使用）
 - ⇱ ⇲ 全画面（未使用）
 - ⟳ ↻ ↺ 再読み込み・回転（未使用）

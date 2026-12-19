@@ -89,9 +89,9 @@ def test_gif_workshop_turns_picked_images_into_one_gif(page, tmp_path):
     assert page.locator("#gif-save").get_attribute("href").startswith("blob:")
     expect(page.locator("#gif-save")).to_be_hidden()                                            # 💾 and the header saves it, once there is one
     page.click(saves + " > summary")
-    expect(page.locator(saves + " [data-chrome-io-row] a")).to_contain_text(["🎞 GIF"])                 # 🎬 beside the timeline's WebM and plan
+    expect(page.locator(saves + " [data-chrome-io-row] button")).to_contain_text(["🎞 GIF"])                 # 🎬 beside the timeline's WebM and plan
     with page.expect_download() as download:
-        page.click(saves + ' [data-chrome-io-row] a:has-text("🎞 GIF")')
+        page.click(saves + ' [data-chrome-io-row] button:has-text("🎞 GIF")')
     assert Path(download.value.path()).read_bytes()[:6] == b"GIF89a" and download.value.suggested_filename.endswith(".gif")
     head = page.evaluate("async () => [...new Uint8Array(await (await fetch(document.getElementById('gif-preview').src)).arrayBuffer()).slice(0, 6)]")
     assert bytes(head) == b"GIF89a"
@@ -725,7 +725,7 @@ def test_simplex_cells_opens_the_existing_editor_table_first(page, site, width):
 
 @pytest.mark.parametrize("width", (320, 1280))
 def test_rich_markdown_headings_of_the_build_are_listed_by_the_side(page, width):
-    """☰ The build's document carries no 目次 of its own: the side's ☰ lists its h2–h4 headings, and a row brings its heading
+    """🗒️ The build's document carries no 目次 of its own: the side's 🗒️ lists its h2–h4 headings, and a row brings its heading
     into view without leaving the view."""
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
@@ -752,7 +752,7 @@ def test_rich_markdown_headings_of_the_build_are_listed_by_the_side(page, width)
 @pytest.mark.parametrize("width", (320, 1280))
 def test_rich_markdown_links_of_typed_text_scroll_inside_the_frame_only(page, width, tmp_path):
     """✍️ Typed text is drawn in the frame with no 目次 of its own: its headings carry ids (not the ones with no text to name
-    them), ☰ lists its h2–h4 and leads to them, only same-document links work there, and what 💾 keeps is the Markdown typed."""
+    them), 🗒️ lists its h2–h4 and leads to them, only same-document links work there, and what 💾 keeps is the Markdown typed."""
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
     page.set_viewport_size({"width": width, "height": 600})
@@ -780,7 +780,7 @@ def test_rich_markdown_links_of_typed_text_scroll_inside_the_frame_only(page, wi
         assert seen["hash"] == "#better-than-word" and seen["wide"] <= 1 and seen["motion"][1:] == ["0s", "none"], (href, seen)
         assert live.evaluate("f => f.contentDocument.location.href") == "about:srcdoc"
     page.evaluate("window.scrollTo(0, 0)")
-    page.click('.ui-chrome [data-menu="spots"] > summary')            # ☰ lists the typed h2–h4 too, read again as it opens
+    page.click('.ui-chrome [data-menu="spots"] > summary')            # 🗒️ lists the typed h2–h4 too, read again as it opens
     listed = page.locator('.ui-chrome .ui-world-spots li[data-here] a[data-frame-head]')
     expect(listed).to_have_count(2)
     assert listed.evaluate_all("as => as.map(a => [a.dataset.frameHead, a.textContent.trim()])") == [["途中", "途中"], ["終わり", "終わり"]]
