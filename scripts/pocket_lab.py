@@ -441,7 +441,7 @@ def _card(sim, words):
     extra = (f'<a class="ui-button" data-gif download="{esc(sim["id"])}.gif" data-chrome-io="{esc(words["gif"])}" hidden>{esc(words["gif"])}</a>'
              if canvas else "") + (f'<button type="button" class="ui-button" data-play>{esc(words["play"])}</button>' if "tone" in uses else "")
     return (f'<section class="ui-card" data-sim="{esc(sim["id"])}" data-engine="{esc(sim["engine"])}">'
-            f'<h3>{esc(sim["title"])}</h3><p>{esc(sim["text"])}</p>'
+            f'<h2>{esc(sim["title"])}</h2><p>{esc(sim["text"])}</p>'
             f'<div class="ui-studio-row">{inputs}<button type="button" class="ui-button" data-run>{esc(words["run"])}</button>{extra}</div>'
             f'<p role="status" aria-live="polite">{esc(words["running"])}</p>{view}'
             f'<input type="range" data-t min="0" max="0" value="0" aria-label="{esc(words["time"])}"><output data-readout></output>'
@@ -458,7 +458,7 @@ def pocket_panel(ui):
     """🪄 One panel: a card per simulation (PySaiyanWeBoo's ui-grid and ui-card), its numbers, ▶ and a time slider."""
     entry = runpy.run_path(str(ROOT / "vendor/browser_entry.py"))
     title, words, sims = lab()
-    body = ('<main class="ui-page"><div class="ui-grid pocket-lab" data-pocket>'
+    body = (f'<main class="ui-page"><h1>{html.escape(title, quote=False)}</h1><div class="ui-grid pocket-lab" data-pocket>'   # one h1 (#620)
             + "".join(_card(sim, words) for sim in sims) + f'</div><noscript><p>{html.escape(words["noscript"])}</p></noscript></main>')
     script = entry["entry_module"](MODULES, SCRIPT, data={"words": words},
                                    consts={"engines": entry["JSExpr"](engines_source())})

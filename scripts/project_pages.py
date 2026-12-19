@@ -1178,7 +1178,7 @@ if (document.readyState === "complete") idle(); else addEventListener("load", id
 const opened = () => { if (talk.open) boot().catch(() => {}); };
 document.addEventListener("ui-chrome-chat", opened);
 const inbox = () => { if (ready) for (const text of (globalThis.chatInbox ??= []).splice(0)) chat.say(text); };   // Other panels may hand a message to the shared chat.
-addEventListener("chat-inbox", () => { talk.open = true; opened(); inbox(); });
+addEventListener("chat-inbox", () => { keep(); talk.open = true; opened(); inbox(); });
 // The chat owns report consultation. Its lazily mounted PSWB reader stays local.
 document.addEventListener("click", async event => {
   const button = event.target.closest('[data-report-chat-share]');
@@ -1197,7 +1197,7 @@ document.addEventListener("click", async event => {
     return;
   }
   button.disabled = true;
-  talk.open = true;
+  keep(); talk.open = true;
   note.textContent = words.script_report_opening;
   try {
     if (!await python("attach_test_report", [JSON.stringify(payload)])) throw new Error("Invalid report");
@@ -1212,17 +1212,25 @@ document.addEventListener("click", async event => {
   }
 });
 // 📇 #chat, the index of what it answers, opens the chat beside it; each step there can be sent as it is. 🧯 #chat?triage: ready for a paste.
-const index = (view) => { talk.open = true;
+// A chat that #chat opened by itself closes when another view shows (#620: it would cover that view); one shut and opened again,
+// talked in, stays open beside whichever tool is in view.
+let byIndex = false;
+const keep = () => { byIndex = false; };
+talk.addEventListener("toggle", () => { if (!talk.open) keep(); });
+box.addEventListener("input", keep);
+const index = (view) => { if (!talk.open) byIndex = true; talk.open = true;
   for (const step of view.querySelectorAll(".ui-step")) { if (step.querySelector("[data-chat-say]")) continue;
     const button = Object.assign(document.createElement("button"), {type: "button", className: "ui-button", textContent: words.script_send});
     button.dataset.chatSay = step.querySelector("pre")?.textContent ?? "";
     step.querySelector(".ui-code")?.after(button); }
   if (/[?&]triage\b/.test(location.hash + location.search)) { box.value = "/triage "; box.focus(); } };
-document.addEventListener("ui-chrome-view", (event) => { if (event.detail?.name === "chat") index(event.detail.root); });
+document.addEventListener("ui-chrome-view", (event) => {
+  if (event.detail?.name === "chat") index(event.detail.root);
+  else if (byIndex) { byIndex = false; talk.open = false; } });
 addEventListener("hashchange", () => { if (globalThis.uiViews?.current === "chat") index(document.getElementById("chat")); });
 document.addEventListener("click", (event) => {
   const chip = event.target.closest(".ui-step [data-chat-say]");
-  if (chip) { talk.open = true; chat.say(chip.dataset.chatSay); }
+  if (chip) { keep(); talk.open = true; chat.say(chip.dataset.chatSay); }
 });
 let started = false;
 function boot() {

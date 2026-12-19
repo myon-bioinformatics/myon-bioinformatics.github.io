@@ -2957,7 +2957,8 @@ _WORLD_CSS = (
     "font-family:var(--ui-font-mono);font-size:.85rem;overflow:hidden}"
     ".ui-board:has(.ui-board-shared){flex-wrap:wrap}.ui-board-shared{flex-basis:100%;white-space:normal;font-family:var(--ui-font);overflow-wrap:anywhere}.ui-board-shared ul{max-height:14rem;overflow:auto}"
     ".ui-board-clock{flex:none;white-space:nowrap;border:1px solid var(--ui-accent);padding:0 .5rem;border-radius:var(--ui-radius);font-variant-numeric:tabular-nums}"
-    ".ui-board-track{flex:4 1 14rem;min-width:0;overflow:hidden;white-space:nowrap}"
+    ".ui-board-track{flex:4 1 14rem;min-width:0;overflow:hidden;white-space:nowrap;"   # 🌫 the ticker fades at both edges, never cut mid-word (#620)
+    "mask-image:linear-gradient(90deg,transparent,#000 16px,#000 calc(100% - 16px),transparent)}"
     ".ui-board-run{display:inline-flex;animation:ui-board-scroll 24s linear infinite}"
     ".ui-board-item{padding-right:3rem}"
     ".ui-board-zones{display:flex;flex-wrap:wrap;gap:0 12px}"

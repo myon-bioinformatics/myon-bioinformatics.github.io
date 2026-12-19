@@ -58,6 +58,23 @@ def test_every_button_this_site_writes_says_its_type():
     assert not found, found
 
 
+def test_every_view_of_the_screen_has_one_h1():
+    """🔢 #620: a view this site makes is one page to its reader, so it holds one h1 (its title, or the document it shows): 🔺 the
+    sort's algorithm name and 🪄 the simulations sit under the view's title. 🪐 The worlds' own head names the area instead. A view
+    another repository builds (a card's ``build``) is checked there."""
+    page = (SITE / PAGES.SHELL_PAGE).read_text(encoding='utf-8')
+    made = {tool['id'] for tool in PAGES._front_module().portal_tools() if 'make' in tool}
+    views = [view for view in re.finditer(r'<section id="([\w-]+)" data-ui-view\b', page)]
+    assert {'simulation', 'pyramid-sort-wave', 'chat', 'motion'} <= made <= {view[1] for view in views}
+    for view, after in zip(views, [*views[1:], None]):
+        if view[1] not in made:
+            continue
+        body = page[view.start():after.start() if after else len(page)]
+        body = re.sub(r'<(script|style|textarea)\b.*?</\1>', '', body, flags=re.S)   # 📝 what a page writes, not what it says of HTML
+        expected = 0 if view[1] == 'worlds' else 1
+        assert len(re.findall(r'<h1\b', body)) == expected, view[1]
+
+
 
 def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view():
     shell = (SITE / 'tools/index.html').read_text(encoding='utf-8')
@@ -1445,8 +1462,8 @@ def test_the_screen_carries_the_site_chrome_once_and_every_door_is_a_panel():
     import re
     import pysaiyanweboo as ui
     chrome = ui.component_parts('chrome', {'tools': PAGES.chat_tool()})['js']   # 💬 the chat's script first; 🌐 a page keeps, of the body's words, only those it holds
-    module = (re.compile(re.escape('<script type="module">' + chrome[:chrome.index('CHROME_TEXT=')]) + '.*?' + re.escape(chrome[-64:] + '</script><div class="ui-door-foot"><div class="ui-door ui-door-compact" id="door" data-ui-door '), re.S),
-              '</a></li></ul></div></div><script type="module">' + ui.js_source('door.js') + '</script>' + ui.module_script(PAGES._SKIP_JS) + '<script type="application/json" id="chat-config">')   # 🐦 the foot ends on its card; ⌨️ the site's skip link follows it, then 💬 what answers in the header's chat
+    module = (re.compile(re.escape('<script type="module">' + chrome[:chrome.index('CHROME_TEXT=')]) + '.*?' + re.escape(chrome[-64:] + '</script>') + '<(?:div|footer) ' + re.escape('class="ui-door-foot"><div class="ui-door ui-door-compact" id="door" data-ui-door '), re.S),
+              '</a></li></ul></div></footer><script type="module">' + ui.js_source('door.js') + '</script>' + ui.module_script(PAGES._SKIP_JS) + '<script type="application/json" id="chat-config">')   # 🐦 the foot ends on its card; ⌨️ the site's skip link follows it, then 💬 what answers in the header's chat
     assert 'addEventListener("pageshow",fill)' in module[1]                                   # PySaiyanWeBoo's door.js alone
     cards = [html.escape(card['title']) for card in PAGES.load_module('front_page', 'scripts/front_page.py').PORTAL]
     published_html = []
@@ -1461,15 +1478,15 @@ def test_the_screen_carries_the_site_chrome_once_and_every_door_is_a_panel():
         page = page[:page.rindex('<section id="', 0, first)] + page[page.index('<script type="module">/* PSWB views:'):]   # up to the screen's own script
         prefix = '../' * name.count('/')
         body = re.search(r'<body[^>]*>', page)
-        assert '<div class="ui-board"' in page and page.count('<div class="ui-door-foot">') == 1, name   # 📟 🚪
+        assert '<div class="ui-board"' in page and page.count('class="ui-door-foot">') == 1, name   # 📟 🚪
         lang = 'ja' if '<html lang="ja"' in page else 'en'                          # 🌐 the chrome starts in the page's own language
         assert page[body.end():].startswith(f'<div class="ui-chrome ui-world-head" id="tools-chrome" data-ui-chrome lang="{lang}" data-words="'), name
         assert all(card['words'].keys() <= set(json.loads(html.unescape(re.search(r'data-words="([^"]*)"', page)[1]))) for card in PAGES._front_module().PORTAL if 'words' in card), name
         assert page.count('<div class="ui-chrome') == 1 and '<span class="ui-board-clock" data-clock>--:--:--</span>' in page, name
-        assert len(module[0].findall(page)) == 1 and page.count(module[1]) == 1 and page.count('<div class="ui-door-foot">') == 1, name
+        assert len(module[0].findall(page)) == 1 and page.count(module[1]) == 1 and page.count('class="ui-door-foot">') == 1, name
         foot = re.search(r'<p class="ui-door-extras"><button type="button" class="ui-door-card-open" popovertarget="ui-door-card-0" title="About" '
                          r'aria-label="About">🐦</button><span class="ui-door-size"[^>]*>📦 (\d+) KB</span></p>'
-                         r'<div class="ui-door-card" id="ui-door-card-0" popover aria-label="About">(.*?)</div></div>', page)
+                         r'<div class="ui-door-card" id="ui-door-card-0" popover aria-label="About">(.*?)</div></(?:div|footer)>', page)
         assert foot and abs(int(foot[1]) - len(full.encode('utf-8')) / 1024) <= 1, name                     # 🐦 who made it and 📦 this page's own size
         assert all(f'href="{row["href"]}"' in foot[2] for row in PAGES._front_module().about()['links']), name
         assert f'<a class="ui-world-home" href="{prefix}index.html#tools"' in page, name
@@ -1489,14 +1506,14 @@ def test_the_screen_carries_the_site_chrome_once_and_every_door_is_a_panel():
             path = urlparse(href).path
             target = (SITE / name).parent / path
             assert (target / 'index.html' if path.endswith('/') else target).resolve().is_file(), (name, href)
-        doors = re.findall(r'<option value="([^"]+)"( selected disabled)?>([^<]+)</option>', page[page.index('<div class="ui-door-foot">'):page.index(module[1])])
+        doors = re.findall(r'<option value="([^"]+)"( selected disabled)?>([^<]+)</option>', page[page.index('class="ui-door-foot">'):page.index(module[1])])
         # Navigation is derived from the same recorded GIF inventory as the published front.
         # A source-only render omits the restored GIF disclosure links.
         _, staged_doors = PAGES._front_snapshot(ROOT, PAGES.recorded_samples(SITE), PAGES.recorded_guide_demos(SITE))
         front = [prefix + door['href'][2:] if door['href'].startswith('./') else door['href'] for door in staged_doors]
         assert doors[0] == (f'{prefix}index.html#tools', '', '🏠 Tools') and [href for href, _, _ in doors[1:]] == front, name   # 🚪 = 🏠 + every page one step from the front page
         assert {href for href, _ in rows} <= set(front) and not any(mark for _, mark, _ in doors), name   # 🧰 each #panel is a door; the screen marks the open one
-        foot = page[page.index('<div class="ui-door-foot">'):page.index(module[1])]                  # 🧭 named by the headings above its link
+        foot = page[page.index('class="ui-door-foot">'):page.index(module[1])]                  # 🧭 named by the headings above its link
         assert '<optgroup label="🧰 Tools">' in foot and f'<option value="{prefix}tools/#worlds">🪐 仮想・拡張エリア</option>' in foot, name
         assert not any(f'<option value="{prefix}tools/#{route}">' in foot for route in PAGES._front_module()._places), name
         assert '<optgroup label="🚀 Repositories">' in foot and '<option value="https://myon-bioinformatics.github.io/Aoi/">⚾ Aoi</option>' in foot, name   # 🎮 a console: its screen's emoji and name
@@ -1696,7 +1713,7 @@ globalThis.Worker = class extends EventTarget {
 const input = new EventTarget(), status = {textContent: "loading"};
 const chat = {box: {id: "tools-chat"}, ready(value = true) { this.canSend = value; }, status(value) { status.textContent = value; },
   warm(offer) { this.offer = offer; }};   // 🔥 offered, never taken here
-const talk = {open: true, querySelector: selector => selector === "[data-chat-input]" ? input : status};   // 💬 the header's chat, open as the script runs
+const talk = Object.assign(new EventTarget(), {open: true, querySelector: selector => selector === "[data-chat-input]" ? input : status});   // 💬 the header's chat, open as the script runs
 globalThis.pswbChat = {bindChat: () => [chat]};
 globalThis.uiViews = {current: "home"};
 globalThis.location = {href: "https://portfolio.test/tools/", hash: "", search: ""};
@@ -1774,6 +1791,34 @@ def test_chat_in_chromium_is_shared_by_the_front_page_header():
                 page.click('.ui-chrome [data-menu=chat] > summary')
                 page.wait_for_selector('.ui-chrome [data-chat-input]')
                 assert seen == ['pyodide.mjs'] and page.evaluate('location.hash') == ''
+            finally:
+                browser.close()
+
+
+def test_chat_in_chromium_opened_by_its_view_closes_on_another_view():
+    """💬 #620: #chat opens the header's chat beside its index; going on to another view closes that chat again, so it does not
+    cover the next tool. A chat opened by a hand stays open beside whichever tool is in view."""
+    sync_api = pytest.importorskip('playwright.sync_api')
+    from btk import serve_static
+
+    opened = "document.querySelector('.ui-chrome [data-menu=chat]').open"
+    with serve_static(SITE) as origin:
+        with sync_api.sync_playwright() as playwright:
+            browser = playwright.chromium.launch(channel='chromium')
+            try:
+                page = browser.new_page(viewport={'width': 1280, 'height': 800})
+                page.route(lambda url: url.startswith('https://'), lambda r: r.abort())                # (the runtime and badges: not this test's)
+                page.goto(f'{origin}/{PAGES.SHELL_PAGE}#chat')
+                page.wait_for_selector('.ui-chrome[data-js]')
+                page.wait_for_function(f"() => {opened}")                                              # 📇 #chat opens it by itself
+                page.evaluate("location.hash = '#motion'")
+                page.wait_for_function(f"() => uiViews.current === 'motion' && !{opened}")              # 🎬 the next tool is not covered
+                page.click('.ui-chrome [data-menu=chat] > summary')                                     # ✋ opened by a hand
+                page.wait_for_function(f"() => {opened}")
+                page.evaluate("location.hash = '#listen'")
+                page.wait_for_function("() => uiViews.current === 'listen'")
+                page.wait_for_timeout(300)
+                assert page.evaluate(opened)                                                            # …stays beside 🎵
             finally:
                 browser.close()
 
@@ -3931,7 +3976,8 @@ def test_the_front_page_carries_the_shared_header_side_and_foot():
     page = (SITE / 'index.html').read_text(encoding='utf-8')
     body = re.search(r'<body[^>]*>', page)
     assert page[body.end():].startswith('<div class="ui-chrome ui-world-head" id="tools-chrome" data-ui-chrome lang="en" data-words="')   # 🌐 an English page: its chrome starts in English
-    assert page.count('<div class="ui-chrome') == 1 and page.count('<div class="ui-door-foot">') == 1 and 'class="ui-world-home"' not in page
+    assert page.count('<div class="ui-chrome') == 1 and page.count('class="ui-door-foot">') == 1 and 'class="ui-world-home"' not in page
+    assert page.count('<footer class="ui-door-foot">') == 1   # 🚪 the foot is the page's footer landmark (#620)
     board = page[body.end():page.index('<nav class="ui-world-tools">')]
     from html import escape
     headline = json.loads((ROOT / "profile.json").read_text(encoding="utf-8"))["headline"]

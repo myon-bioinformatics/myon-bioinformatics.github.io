@@ -25,6 +25,13 @@ def pyramid_panel(ui):
     demo = pyramid_sort_wave_html(title=title, element_id="pyramid-sort-wave-demo").replace(
         'font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif',
         "font-family:Meiryo,メイリオ,sans-serif")
+    # 🔢 The view's h1 is its title below; the module's algorithm name is a heading under it (#620: one h1 per view).
+    heading = '<h1 class="psw-title" data-psw-title>'
+    if demo.count(heading) != 1:
+        raise ValueError("PySaiyanWeBoo's pyramid_sort_wave_html changed its algorithm heading")
+    start = demo.index(heading)
+    end = demo.index("</h1>", start)
+    demo = demo[:start] + '<h2 class="psw-title" data-psw-title>' + demo[start + len(heading):end] + "</h2>" + demo[end + 5:]
     body = (
         f'<main class="ui-page"><h1>{html.escape(title, quote=False)}</h1>'
         + demo
