@@ -1507,13 +1507,16 @@ def test_ironmate_publication_places_the_editor_alone_with_its_brand_assets(tmp_
 
 
 def test_the_screen_carries_the_site_chrome_once_and_every_door_is_a_panel():
-    """🧰 PySaiyanWeBoo's add_site_chrome told what the site is (tools_site) on the screen: the board with the clock, 🏠, ⭐ ⚙️ and ☰ ⋯
+    """🧰 PySaiyanWeBoo's add_site_chrome told what the site is (tools_site) on the screen: the board with the clock, 🏠, ⭐ ⚙️ and 🗒️ ⋯
     for its own (☰ lists nothing of other pages); and 🚪 PySaiyanWeBoo's Door-to-Door with 🏠 and every 🧰 Tools link, each a #panel of it.
     Its panels' own headers (🌍) are theirs: the site's parts come once."""
     import html
     import re
     import pysaiyanweboo as ui
     chrome = ui.component_parts('chrome', {'tools': PAGES.chat_tool()})['js']   # 💬 the chat's script first; 🌐 a page keeps, of the body's words, only those it holds
+    screen = (SITE / PAGES.SHELL_PAGE).read_text(encoding='utf-8')
+    own = screen.rindex('<script type="module">', 0, screen.index('/* PSWB views:'))
+    chrome = ui._js_once(chrome, screen[own:screen.index('</script>', own) + 9])   # 🧹 less what the screen's own script already runs (sheet.js, PSWB #566)
     module = (re.compile(re.escape('<script type="module">' + chrome[:chrome.index('CHROME_TEXT=')]) + '.*?' + re.escape(chrome[-64:] + '</script>') + '<(?:div|footer) ' + re.escape('class="ui-door-foot"><div class="ui-door ui-door-compact" id="door" data-ui-door '), re.S),
               '</a></li></ul></div></footer><script type="module">' + ui.js_source('door.js') + '</script>' + ui.module_script(PAGES._SKIP_JS) + '<script type="application/json" id="chat-config">')   # 🐦 the foot ends on its card; ⌨️ the site's skip link follows it, then 💬 what answers in the header's chat
     assert 'addEventListener("pageshow",fill)' in module[1]                                   # PySaiyanWeBoo's door.js alone
@@ -1527,7 +1530,8 @@ def test_the_screen_carries_the_site_chrome_once_and_every_door_is_a_panel():
     for name in (PAGES.SHELL_PAGE,):
         page = full = (SITE / name).read_text(encoding='utf-8')
         first = page.index('data-ui-view', page.index('<section id="home"') + 32)   # 🧰 the screen's own chrome, not what its panels hold
-        page = page[:page.rindex('<section id="', 0, first)] + page[page.index('<script type="module">/* PSWB views:'):]   # up to the screen's own script
+        own = page.rindex('<script type="module">', 0, page.index('/* PSWB views:'))   # the screen's own script (PSWB's sheets once ahead of views.js)
+        page = page[:page.rindex('<section id="', 0, first)] + page[own:]   # up to the screen's own script
         prefix = '../' * name.count('/')
         body = re.search(r'<body[^>]*>', page)
         assert '<div class="ui-board"' in page and page.count('class="ui-door-foot">') == 1, name   # 📟 🚪
@@ -2994,7 +2998,7 @@ def test_chat_says_what_tool_is_open_beside_it():
         CHAT._STATE['place'] = None
         assert '分からない' in CHAT.respond('/here', index={}) and '道具が分からない' in CHAT.reply_html('/here', index={})
         told = CHAT.respond('/here', index={}, place=json.dumps(place, ensure_ascii=False))
-        assert told.startswith('## 📍 🎞 GIF工房\n\n画像を選ぶ → ▶ つくる → ⬇ 保存。\n\nb 端末 /b の中だけで作る。\n\n☰ [えらぶ  1](#gif-part-1)\n\n'), told
+        assert told.startswith('## 📍 🎞 GIF工房\n\n画像を選ぶ → ▶ つくる → ⬇ 保存。\n\nb 端末 /b の中だけで作る。\n\n🗒️ [えらぶ  1](#gif-part-1)\n\n'), told
         assert 'javascript' not in told and '<b>' not in CHAT.reply_html('/here', index={})
         assert CHAT.respond('/here', index={}) == told                                   # the last place told stays …
         system = json.loads(CHAT.ask_messages('/ask これの使い方は？', index={}))[0]['content']

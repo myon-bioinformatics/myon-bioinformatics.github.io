@@ -89,9 +89,9 @@ def test_gif_workshop_turns_picked_images_into_one_gif(page, tmp_path):
     assert page.locator("#gif-save").get_attribute("href").startswith("blob:")
     expect(page.locator("#gif-save")).to_be_hidden()                                            # 💾 and the header saves it, once there is one
     page.click(saves + " > summary")
-    expect(page.locator(saves + " [data-chrome-io-row] a")).to_contain_text(["🎞 GIF"])                 # 🎬 beside the timeline's WebM and plan
+    expect(page.locator(saves + " [data-chrome-io-row] button")).to_contain_text(["🎞 GIF"])                 # 🎬 beside the timeline's WebM and plan
     with page.expect_download() as download:
-        page.click(saves + ' [data-chrome-io-row] a:has-text("🎞 GIF")')
+        page.click(saves + ' [data-chrome-io-row] button:has-text("🎞 GIF")')
     assert Path(download.value.path()).read_bytes()[:6] == b"GIF89a" and download.value.suggested_filename.endswith(".gif")
     head = page.evaluate("async () => [...new Uint8Array(await (await fetch(document.getElementById('gif-preview').src)).arrayBuffer()).slice(0, 6)]")
     assert bytes(head) == b"GIF89a"

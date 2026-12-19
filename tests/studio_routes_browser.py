@@ -1614,7 +1614,7 @@ def test_tone_composer_preserves_note_gates_rests_and_audio_clock():
         save_menu = page.locator('#tools-chrome .ui-world-side [data-menu="save"]')
         def save_musicxml():
             save_menu.locator(":scope > summary").click()
-            save_menu.locator("[data-chrome-io-row] a").filter(has_text="MusicXML").click()
+            save_menu.locator("[data-chrome-io-row] button").filter(has_text="MusicXML").click()
 
         editor.locator("#song-lyrics").fill("歌わせないメモ")
         with page.expect_download() as saved:
