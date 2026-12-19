@@ -113,7 +113,7 @@ EDITOR_HTML = """
   <details class="ui-panel" open data-motion-script>
     <summary>{script}</summary>
     <p class="ui-muted">{script_note}</p>
-    <textarea class="ui-input" id="motion-script" rows="12" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="{script}" placeholder="# 見出し|1500&#10;&#10;---" data-room="{room}" data-scenes="{scenes}">{example}</textarea>
+    <textarea class="ui-input" id="motion-script" rows="12" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="{script}" placeholder="# 見出し|1500&#10;&#10;---" data-room="{room}" data-scenes="{scenes}" data-look="{look}">{example}</textarea>
     <div class="ui-studio-row"><button class="ui-button" type="button" id="motion-draw">{draw}</button></div>
   </details>
   <details class="ui-panel" open data-video-sound>
@@ -154,7 +154,7 @@ def studio_js() -> str:
     """Browser module: one observed clock for speech, SFX, GIF holds, timeline, and optional WebM."""
     return r"""import {createMediaTimeline, mediaDurationUs, mediaSpanTrack, secondsToMediaUs} from "../vendor/pswb/js/media-timeline.js";
 import "../vendor/pswb/js/records.js";
-import {bindStudioTrackAppearance, normalizeAppearance, defaultAppearance, applyTrackChrome, paintTimelineAppearances, appearanceFontCss} from "../vendor/portfolio-studio-appearance.js";
+import {bindStudioTrackAppearance, explicitAppearance, keptAppearance, resolveAppearance, defaultAppearance, applyTrackChrome, paintTimelineAppearances, appearanceFontCss} from "../vendor/portfolio-studio-appearance.js";
 
 const $ = id => document.getElementById(id);
 const editor = document.querySelector("[data-video-editor]");
@@ -208,29 +208,17 @@ const sfxPlan = () => state.sfx.map((item, index) => {
   return {id: "sfx-" + index, label: item.name || ("sfx-" + (index + 1)), start_us: Math.round(start_s * 1e6), duration_us: duration_ms * 1000, url: item.url, file: item.file};
 });
 
-const VIDEO_TRACK_COLORS = {speech: "#2563eb", sfx: "#ea580c", gif: "#16a34a"};
-const videoAppearances = new Map();
-const defaultVideoAppearance = id => ({
-  ...defaultAppearance(0, VIDEO_TRACK_COLORS, id),
-  ...(id === "speech" ? {size: 36} : {}),
-});
-const readVideoAppearance = id => videoAppearances.get(id) ?? defaultVideoAppearance(id);
-const writeVideoAppearance = (id, appearance) => videoAppearances.set(id, appearance);
-const resetVideoAppearance = id => videoAppearances.delete(id);
-const hydrateVideoAppearances = tracks => {
-  videoAppearances.clear();
-  for (const row of Array.isArray(tracks) ? tracks : []) {
-    if (!row || !Object.hasOwn(VIDEO_TRACK_COLORS, row.id) || videoAppearances.has(row.id)) continue;
-    if (!row.appearance || typeof row.appearance !== "object") continue;
-    const base = defaultVideoAppearance(row.id);
-    const raw = row.appearance;
-    const size = Number(raw.size);
-    const appearance = normalizeAppearance({
-      ...base, ...raw,
-      size: Number.isFinite(size) && size >= 8 && size <= 96 ? size : base.size,
-    }, 0, VIDEO_TRACK_COLORS, row.id);
-    writeVideoAppearance(row.id, appearance);
-  }
+// 🎨 One appearance per track (🗣️ 💿 🎞), its own fields over the plan's (🌐) over the defaults: the manuscript's ``video:``
+// TOON writes them, 🎨 below changes them, 🧾 keeps only what was set.
+const VIDEO_TRACK_COLORS = VIDEO_DEFAULT_COLORS, VIDEO_TRACK_SIZES = VIDEO_DEFAULT_SIZES;
+const look = {parent: {}, own: new Map()};
+const baseOf = id => defaultAppearance(0, VIDEO_TRACK_COLORS, id || "speech", VIDEO_TRACK_SIZES);
+const readVideoAppearance = id => resolveAppearance(look.own.get(id), look.parent, baseOf(id));
+const hydrateVideoAppearances = ({appearance, tracks} = {}) => {
+  look.parent = explicitAppearance(appearance);
+  look.own.clear();
+  for (const row of Array.isArray(tracks) ? tracks : [])
+    if (row && Object.hasOwn(VIDEO_TRACK_COLORS, row.id) && !look.own.has(row.id)) look.own.set(row.id, explicitAppearance(row.appearance));
 };
 const videoTrackBoxes = () => [...editor.querySelectorAll("[data-video-track]")];
 const syncVideoTrackChrome = () => videoTrackBoxes().forEach(box =>
@@ -239,29 +227,28 @@ const videoTrackLabels = {speech: () => words.speech, sfx: () => words.sfx, gif:
 const appearanceHost = editor.querySelector("[data-video-appearance-host]");
 const appearancePicker = appearanceHost
   ? bindStudioTrackAppearance({
-    words, colors: VIDEO_TRACK_COLORS, host: appearanceHost,
+    words, host: appearanceHost,
     listTracks: () => videoTrackBoxes().map(box => ({
       id: box.dataset.videoTrack,
       label: videoTrackLabels[box.dataset.videoTrack]?.() ?? box.dataset.videoTrack,
     })),
-    readAppearance: readVideoAppearance,
-    writeAppearance: writeVideoAppearance,
-    resetAppearance: resetVideoAppearance,
-    onChange: () => { syncVideoTrackChrome(); refreshPreview(); },
+    readOwn: id => look.own.get(id), writeOwn: (id, record) => look.own.set(id, record),
+    readParent: () => look.parent, writeParent: record => { look.parent = record; },
+    baseOf, onChange: () => { syncVideoTrackChrome(); refreshPreview(); },
   }) : null;
 const buildPlan = () => {
   const speech = speechPlan();
   const visuals = visualPlan();
   const sfx = sfxPlan();
   const tracks = [];
-  if (speech.length) tracks.push({id: "speech", label: words.speech, appearance: readVideoAppearance("speech"),
-    clips: speech.map(({id, label, start_us, duration_us}) => ({id, label, start_us, duration_us}))});
-  if (sfx.length) tracks.push({id: "sfx", label: words.sfx, appearance: readVideoAppearance("sfx"),
-    clips: sfx.map(({id, label, start_us, duration_us}) => ({id, label, start_us, duration_us}))});
-  if (visuals.length) tracks.push({id: "gif", label: words.gif, appearance: readVideoAppearance("gif"),
-    clips: visuals.map(({id, label, start_us, duration_us}) => ({id, label, start_us, duration_us}))});
+  // A track's appearance in the plan is only what was set (its own); the preview reads the resolved one (readVideoAppearance).
+  const lane = (id, clips) => ({id, label: videoTrackLabels[id](), appearance: keptAppearance(look.own.get(id)),
+    clips: clips.map(({id, label, start_us, duration_us}) => ({id, label, start_us, duration_us}))});
+  if (speech.length) tracks.push(lane("speech", speech));
+  if (sfx.length) tracks.push(lane("sfx", sfx));
+  if (visuals.length) tracks.push(lane("gif", visuals));
   const duration_us = Math.max(mediaDurationUs(tracks), ...[...speech, ...sfx, ...visuals].map(c => c.start_us + c.duration_us), 0);
-  return {schema: "portfolio-video-plan/1", duration_us, speech, sfx: sfx.map(({id, label, start_us, duration_us}) => ({id, label, start_us, duration_us})), visuals: visuals.map(({id, label, start_us, duration_us}) => ({id, label, start_us, duration_us})), tracks};
+  return {schema: "portfolio-video-plan/1", duration_us, appearance: keptAppearance(look.parent), speech, sfx: sfx.map(({id, label, start_us, duration_us}) => ({id, label, start_us, duration_us})), visuals: visuals.map(({id, label, start_us, duration_us}) => ({id, label, start_us, duration_us})), tracks};
 };
 
 const keep = (name, blob) => {
@@ -364,10 +351,10 @@ const renderTimeline = plan => {
       tracks.unshift(mediaSpanTrack(plan.speech.map(c => c.label), plan.speech.map(c => c.start_us), plan.duration_us, {id: "captions", label: words.captions}));
     }
     timeline.render(tracks, plan.duration_us, {label: words.timeline});
-    paintTimelineAppearances(timelineHost, plan.tracks);
-    const speechAppearance = plan.tracks.find(track => track.id === "speech")?.appearance;
-    if (speechAppearance?.color) caption.style.outline = `3px solid ${speechAppearance.color}`;
-    if (speechAppearance) caption.style.font = appearanceFontCss(speechAppearance, {weight: "600"});
+    paintTimelineAppearances(timelineHost, plan.tracks.map(({id}) => ({id, appearance: readVideoAppearance(id)})));
+    const speechAppearance = readVideoAppearance("speech");
+    caption.style.outline = `3px solid ${speechAppearance.color}`;
+    caption.style.font = appearanceFontCss(speechAppearance, {weight: "600"});
   } catch (error) {
     timeline.clear();
     say(words.no_timeline + error.message);
@@ -596,6 +583,8 @@ const inRoom = async ([module, name], ...args) => {
   return JSON.parse(await (await python).call("invoke_json", [module, name, JSON.stringify({args})]));
 };
 const scenesOf = async text => text === example ? JSON.parse(script.dataset.scenes) : inRoom(["rich_markdown", "motion"], text);
+// 🎨 The manuscript's ``video:`` TOON block is the tracks' appearance (one set per track, 🌐 for all of them).
+const lookOf = async text => text === example ? JSON.parse(script.dataset.look) : inRoom(["rich_markdown", "motion_look"], text);
 const bytesOf = url => Uint8Array.from(atob(url.slice(url.indexOf(",") + 1)), ch => ch.charCodeAt(0));
 const png = (canvas, name) => new Promise((done, fail) =>
   canvas.toBlob(blob => blob ? done(new File([blob], name, {type: "image/png"})) : fail(new Error("PNG")), "image/png"));
@@ -626,6 +615,9 @@ const drawScenes = async () => {
   say(words.drawing_scenes);
   try {
     const scenes = await scenesOf(script.value), files = [], holds = [], lines = [];
+    hydrateVideoAppearances(await lookOf(script.value));
+    syncVideoTrackChrome();
+    appearancePicker?.syncFields();
     for (const [index, scene] of scenes.entries()) {
       const name = scene.caption || "#" + (index + 1), ms = scene.ms || estimateSpeechMs(name);
       const made = scene.frames.length ? await Promise.all(scene.frames.map(url => picture(url, name)))
@@ -730,11 +722,11 @@ $("video-export").onclick = async () => {
 };
 // 🧾 The plan is kept as a TOON original, written by Ironmate's dump_toon in the same room; JSON if the room cannot start.
 $("video-save-plan").onclick = async () => {
-  const plan = buildPlan();
-  // An empty lane still has an appearance if the user configured it, but needs no preview track.
-  for (const [id, appearance] of videoAppearances) {
-    if (!plan.tracks.some(track => track.id === id))
-      plan.tracks.push({id, label: videoTrackLabels[id](), appearance, clips: []});
+  const plan = JSON.parse(JSON.stringify(buildPlan()));   // 🧾 an unset appearance leaves no key
+  // An empty lane still keeps an appearance someone set, but needs no preview track.
+  for (const [id, record] of look.own) {
+    if (keptAppearance(record) && !plan.tracks.some(track => track.id === id))
+      plan.tracks.push({id, label: videoTrackLabels[id](), appearance: keptAppearance(record), clips: []});
   }
   try {
     keep("video-plan.toon", new Blob([await inRoom(["ironlib.json_structure", "dump_toon"], plan)], {type: "text/plain"}));
@@ -759,7 +751,7 @@ $("video-open-plan").addEventListener("change", async event => {
     stopPlayback();
     if (state.source) returnToTimeline();
     $("video-speech").value = speech;
-    hydrateVideoAppearances(plan.tracks);
+    hydrateVideoAppearances(plan);
     syncVideoTrackChrome();
     appearancePicker?.syncFields();
     refreshPreview();
@@ -769,9 +761,11 @@ $("video-open-plan").addEventListener("change", async event => {
   }
 });
 
+hydrateVideoAppearances(JSON.parse(script.dataset.look));
 syncVideoTrackChrome();
+appearancePicker?.syncFields();
 refreshPreview();
-"""
+""".replace("VIDEO_DEFAULT_COLORS", json.dumps(_SA.VIDEO_DEFAULT_COLORS)).replace("VIDEO_DEFAULT_SIZES", json.dumps(_SA.VIDEO_DEFAULT_SIZES))
 
 
 def editor_html() -> str:
@@ -785,7 +779,8 @@ def editor_html() -> str:
     attribute = lambda value: html.escape(json.dumps(value, ensure_ascii=False, separators=(",", ":")), quote=True)
     colors = VIDEO_TRACK_COLORS
     return EDITOR_HTML.format_map(dict(text, title=html.escape(TITLE, quote=False), words=attribute(said), room=attribute(room),
-                                       scenes=attribute(scenes), example=html.escape(EXAMPLE, quote=False),
+                                       scenes=attribute(scenes), look=attribute(_RM["motion_look"](EXAMPLE)),
+                                       example=html.escape(EXAMPLE, quote=False),
                                        speech_color=colors["speech"], sfx_color=colors["sfx"], gif_color=colors["gif"]))
 
 

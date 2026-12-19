@@ -789,12 +789,12 @@ def test_the_composer_mounts_with_the_python_song_model_and_pswb_player(tmp_path
     assert attach_music_view(panels) and set(panels) == {music}
     lab = panels[music][0]
     assert lab.index(b'id="song-play"') < lab.index(panel) < lab.index(b'/tools/listen/audition.mjs') < lab.index(b'</body>')
-    assert b'model.js' not in lab and b'workbench-shell' not in lab and b'data-ui-draft="portfolio-song-lyrics"' in lab
+    assert b'model.js' not in lab and b'workbench-shell' not in lab and b'data-ui-draft="portfolio-song-' not in lab.replace(b'portfolio-song-octave', b'').replace(b'portfolio-song-mark', b'').replace(b'portfolio-song-loop"', b'')
     assert not attach_music_view(panels)
     player = audition_js('https://runtime.example/pyodide/')
     assert 'import {pythonRoom} from "../vendor/pswb/js/async-task.js";' in player and '.mjs"' not in player.replace('audition.mjs', '')
     assert 'portfolio-studio-appearance.js' in player
-    assert 'track.id || box.dataset.trackId || allocateTrackId()' in player
+    assert 'track.id || before || allocateTrackId()' in player
     assert 'id: id || ("track-" + index)' in player
     assert 'pythonRoom({runtime: "https://runtime.example/pyodide/", sources: new URL("./python.json", import.meta.url).href' in player
     assert [call in player for call in ('python("ssislib.signal", "note_plan", ', 'python("queryu", "arrange_text", track.text, ',
@@ -831,14 +831,15 @@ def test_the_composer_mounts_with_the_python_song_model_and_pswb_player(tmp_path
     assert [lab.count(mark) for mark in (b'<fieldset class="ui-field" data-song-track="', b' data-track-transpose ', b' data-track-chords ', b' data-track-text ', b' data-track-loop ', b'data-song-appearance-host')] == [4, 4, 4, 4, 4, 1]
     assert b'<div class="listen-grid" data-song-tracks role="group"' in lab
 
-    assert lab.count(b' data-track-loop data-ui-draft="portfolio-song-loop-') == 4 and lab.count(b'-2" checked aria-label="\xf0\x9f\xa5\x81') == 1   # 🔁 the rhythm loops to start with
+    assert lab.count(b' data-track-loop checked aria-label="\xf0\x9f\xa5\x81') == 1 and lab.count(b' data-track-loop ') == 4   # 🔁 the rhythm loops to start with (the manuscript's song)
     assert 'Math.min(64, Math.ceil(length / end(row)))' in player and 'const again = text => times > 1 ? `(${text})*${times}` : text;' in player
     assert [voice.decode() in lab.decode() for voice in (b'data-track-voice="piano"', b'data-track-voice="guitar"', b'data-track-voice="drums"', b'data-track-voice="scratch"')] == [True] * 4
     assert lab.count(b' data-note="') == 12 and 'data-note="B♭">B♭</button>'.encode() in lab        # 🎹 one octave, ♭ keys too
     assert lab.count(b' data-token="') == 8 and b'data-token="vii">vii</button>' in lab and b'data-token="null">null</button>' in lab
     assert '<option>D♭</option>'.encode() in lab and b'<option selected>4</option>' in lab
     # ⭕ the keys go round the circle of fifths (each beside its neighbours), then the relative minors; ♬ ♪ ♩ 🎵 🎶 are the note values
-    keys = re.findall(r'<option>([A-G][♭♯]?m?)</option>', lab.decode())
+    keys = re.findall(r'<option(?: selected)?>([A-G][♭♯]?m?)</option>', lab.decode())
+    assert '<option selected>C</option>'.encode() in lab   # 📝 the manuscript's song is in C
     assert keys == 'C G D A E B G♭ D♭ A♭ E♭ B♭ F Am Em Bm F♯m C♯m G♯m E♭m B♭m Fm Cm Gm Dm'.split()
     assert re.findall(r'<option value="(\S+)" data-value="(\d+)"( selected)?>', lab.decode()) == [
         ('🎶', '1', ''), ('🎵', '2', ''), ('♩', '4', ''), ('♪', '8', ' selected'), ('♬', '16', '')]

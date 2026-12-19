@@ -2431,7 +2431,7 @@ hints[4]{target,title,text}:
 
 ```toon
 app: motion
-words[79]{name,text}:
+words[81]{name,text}:
   script,📝 原稿
   script_note,Markdown＋TOON。`---` で区切った1枚が1場面、見出しが字幕、`|1500` で長さ（ms）。図（DRAgoWing の棒・折れ線・動く図など）がコマになります。
   draw,🎨 コマにする
@@ -2477,6 +2477,8 @@ words[79]{name,text}:
   studio_appearance_reset_en,Reset appearance
   studio_track_appearance,トラックの見た目
   studio_track_appearance_en,Track appearance
+  studio_appearance_all,🌐 全体
+  studio_appearance_all_en,🌐 All tracks
   sound,🔊 サウンド
   speech,🗣️ 読み上げ
   speech_note,1行が1フレーズ。任意で `|1200` のように長さ（ms）を付けます。未指定は文字数から見積ります。
@@ -2523,6 +2525,7 @@ words[79]{name,text}:
 | 🎞 GIF・画像 | コマを追加し、表示時間（ms）を指定 |
 | ▶ ■ | タイムライン再生・停止（読み上げはブラウザの音声合成） |
 | 🔍 | 計画 JSON など中間データを表示 |
+| 🎨 見た目 | 原稿の `video:` TOON に、🗣️ 💿 🎞 のトラックごとに1組（色・書体・大きさ）。🌐 `appearance` は全トラック共通。書かないところは既定（メイリオ）のまま |
 | 💾 WebM | 同じタイムラインを WebM に書き出し（字幕＋効果音。合成音声はプレビュー用） |
 | 🧾 / 📂 計画 | 計画を TOON 原本で書き出し、TOON・JSON を読み込む（媒体ファイルは再選択） |
 | 🎞 GIF | コマを GIF に。📐 大きさ・⏱ 長さ・🔁 順・🏷 字幕・💨 にじみ・👆 指し示し → ▶ つくる → ⬇ 保存 |
@@ -2533,6 +2536,14 @@ words[79]{name,text}:
 
 ````markdown
 # 🎬 動画・GIF工房|1500
+
+```toon
+video:
+  tracks[1]:
+    - id: speech
+      appearance:
+        size: 40
+```
 
 ---
 
@@ -2835,7 +2846,7 @@ hints[4]{target,title,text}:
 
 ```toon
 app: listen
-words[190]{name,text}:
+words[187]{name,text}:
   sine,〰️ 正弦波（440 Hz）
   chord,🎹 A メジャーコード
   noise,🌫️ ノイズ（シード固定）
@@ -2893,6 +2904,8 @@ words[190]{name,text}:
   studio_appearance_reset_en,Reset appearance
   studio_track_appearance,トラックの見た目
   studio_track_appearance_en,Track appearance
+  studio_appearance_all,🌐 全体
+  studio_appearance_all_en,🌐 All tracks
   song_export_toon,TOON を書き出す
   song_export_toon_en,Export TOON
   song_import_toon,TOON を読み込む
@@ -2901,11 +2914,6 @@ words[190]{name,text}:
   song_saved_toon_en,💾 song.toon
   song_opened_toon,"📂 {name}（{count} トラック・TOON）"
   song_opened_toon_en,"📂 {name} ({count} tracks, TOON)"
-  song_melody,🎤 メロディ
-  song_chords,🎹 コード
-  song_rhythm,🥁 リズム
-  song_sfx,💿 効果音
-  song_chord_text,"Aメロ = I V vi IV\nサビ = IV V I I"
   song_voice_of,"{name} の音色"
   song_transpose,トランスポーズ（半音）
   song_transpose_of,"{name} のトランスポーズ（半音）"
@@ -3063,6 +3071,15 @@ sfx[5]:
     effect: tone
     f: 1320
     dur: 0.08
+song:
+  key: C
+  bpm: 120
+  order: Aメロ サビ サビ
+  tracks[4]{id,name,voice,chords,loop,text}:
+    melody,🎤 メロディ,piano,no,no,C4 E4 G4 C5
+    chords,🎹 コード,guitar,yes,no,"Aメロ = I V vi IV\nサビ = IV V I I"
+    rhythm,🥁 リズム,drums,no,yes,C2♩ F♯2♩ D2♩ F♯2♩
+    sfx,💿 効果音,scratch,no,no,""
 ```
 
 ## ❓ 使い方
@@ -3073,7 +3090,9 @@ sfx[5]:
 | ✍️ 入力 | 音名（C4 E4 G4）・度数（I V vi IV）・休符（null）を空白区切りで書く。記法は ❓ 記法に |
 | ⌨️ PC鍵盤 | 1〜7 で度数、8 9 で1オクターブ上、0 で休符、Shift で半音下げやキー・オクターブの切り替え |
 | ▶ ■ 🔁 | 再生・停止・繰り返し |
-| 💾 📂 | 曲を保存・読み込み（💾 は MusicXML） |
+| 💾 📂 | 曲を保存・読み込み（💾 は MusicXML、💾 TOON は曲の原本） |
+| 🎨 見た目 | 🌐 全体かトラックを選んで色・書体・大きさ（1 トラックに1組）。TOON には変えたところだけ残り、書かないところは 🌐 → 既定（メイリオ）を引き継ぐ |
+| 📝 下書き | 曲は丸ごと1つの下書きとしてこのブラウザに残る。開いたときの曲は、このページの `song` に書く（💾 TOON と同じ形） |
 | 👂 🎛 🔊 | 蝸牛モデル・サンプラーと XY パッド・サウンドとマイクのテスト |
 | 💥 | 効果音を ▶ 試聴し、🎛 値を変え、💾 WAV に書き出す（WAV は 🎬 動画工房の 💿 効果音へそのまま 📂 できる）。種類と値はこのページの `sfx` に書く |
 | 🎧 試聴する | 4 種の試験音を無加工・LPF・HPF・BPF で聴き比べる（▶ を押したときだけ鳴る） |

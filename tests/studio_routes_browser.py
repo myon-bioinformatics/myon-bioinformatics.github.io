@@ -2258,6 +2258,12 @@ def test_tone_composer_toon_keeps_track_ids_and_colors(staged_chromium, request)
         expect(appearance.locator('input[type="color"]')).to_have_value("#aa0000")
         add.click()
         assert tracks.evaluate_all("boxes => boxes.map(box => box.dataset.trackId)")[-3:] == ["track-6", "track-8", "track-9"]
+        page.wait_for_timeout(600)   # 📝 the song is kept as one draft a moment after the last edit
+        page.reload()
+        expect(tracks).to_have_count(7)
+        expect(track6.locator("[data-track-text]")).to_have_value("D4")
+        appearance.locator("select").first.select_option("track-6")
+        expect(appearance.locator('input[type="color"]')).to_have_value("#aa0000")
 
 
 @pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged Video Studio and TOON room")
@@ -2287,7 +2293,12 @@ def test_video_archify_plan_restores_track_appearance(staged_chromium):
     with staged_chromium.new_context(viewport={"width": 1280, "height": 800}) as context:
         page, slot, color, font, size = open_studio(context)
         slot.select_option("speech")
-        expect(size).to_have_value("36")
+        expect(size).to_have_value("40")   # 📝 the example manuscript's ``video:`` block sets it
+        slot.select_option("")             # 🌐 all tracks: a font here is what every track without its own shows
+        font.fill("Yu Gothic")
+        slot.select_option("gif")
+        expect(font).to_have_value("Yu Gothic")
+        slot.select_option("speech")
         page.locator("#video-speech").fill("見出しを読む|1200")
         color.fill("#ab1234")
         font.fill("Yu Mincho")
@@ -2295,6 +2306,7 @@ def test_video_archify_plan_restores_track_appearance(staged_chromium):
         slot.select_option("sfx")
         color.fill("#386641")  # an empty lane's authored look is still part of the plan
         saved = save_plan(page)
+        assert saved.count(b"appearance:") == 3 and b"#16a34a" not in saved   # 🌐 + 🗣️ + 💿; 🎞 sets nothing
 
     with staged_chromium.new_context(viewport={"width": 1280, "height": 800}) as context:
         page, slot, color, font, size = open_studio(context)
@@ -2307,6 +2319,7 @@ def test_video_archify_plan_restores_track_appearance(staged_chromium):
         expect(size).to_have_value("42")
         slot.select_option("sfx")
         expect(color).to_have_value("#386641")
+        expect(font).to_have_value("Yu Gothic")
         assert save_plan(page) == saved
         legacy = {"schema": "portfolio-video-plan/1", "speech": [{"text": "旧原稿", "duration_us": 900000}]}
         page.locator("#video-open-plan").set_input_files(

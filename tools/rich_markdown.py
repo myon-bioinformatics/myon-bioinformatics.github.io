@@ -857,13 +857,31 @@ def motion(text, draw=None):
 
     draw = draw or preview
     scenes = []
-    for page in md.split_slides(text):
+    for page in md.split_slides(VIDEO_FENCE.sub("", text)):
         caption, cut, ms = page["title"].rpartition("|")
         if not (cut and ms.strip().isdigit()):
             caption, ms = page["title"], ""
         scenes.append({"caption": caption.strip(), "ms": int(ms) if ms.strip() else None,
                        "frames": DRAWN_IMAGE.findall(draw(page["body"]) if page["body"].strip() else "")})
     return scenes
+
+
+VIDEO_FENCE = re.compile(r"^```toon\nvideo:\n.*?^```[ \t]*\n?", re.M | re.S)
+
+
+def motion_look(text):
+    """🎨 The tracks' appearance a manuscript writes in its ``video:`` TOON (``{appearance?, tracks?: [{id, appearance}]}``,
+    one set per track and 🌐 one for all; a later block adds to an earlier one). The 🎬 page checks the fields."""
+    look = {"appearance": {}, "tracks": []}
+    for body in TOON_FENCE.findall(text):
+        if not body.startswith("video:"):
+            continue
+        video = _toon_codec().loads(body, strict=True)["video"] or {}
+        if not isinstance(video, dict) or set(video) - {"appearance", "tracks"}:
+            raise ValueError("video: takes appearance and tracks")
+        look["appearance"] |= video.get("appearance") or {}
+        look["tracks"] += video.get("tracks") or []
+    return look
 
 
 def opened_text(name, text):
