@@ -2258,6 +2258,63 @@ def test_tone_composer_toon_keeps_track_ids_and_colors(staged_chromium, request)
         expect(appearance.locator('input[type="color"]')).to_have_value("#aa0000")
         add.click()
         assert tracks.evaluate_all("boxes => boxes.map(box => box.dataset.trackId)")[-3:] == ["track-6", "track-8", "track-9"]
+        page.wait_for_timeout(600)   # 📝 the song is kept as one draft a moment after the last edit
+        page.reload()
+        expect(tracks).to_have_count(7)
+        expect(track6.locator("[data-track-text]")).to_have_value("D4")
+        appearance.locator("select").first.select_option("track-6")
+        expect(appearance.locator('input[type="color"]')).to_have_value("#aa0000")
+
+
+@pytest.mark.parametrize("width", [320, 1280])
+def test_tone_composer_restores_swapped_track_ids_atomically(staged_chromium, request, width):
+    origin = os.environ.get("STUDIO_ORIGIN") or request.getfixturevalue("studio_origin")
+    with staged_chromium.new_context(viewport={"width": width, "height": 800}) as context:
+        page = context.new_page()
+        page.add_init_script("""localStorage.setItem("portfolio-song", JSON.stringify({tracks:
+            [6, 5, 8, 9, 2, 3, 4].map(n => ({
+                id: "track-" + n, name: "Part " + n, voice: "piano", text: n === 6 ? "D4" : "C4",
+                appearance: n === 6 ? {color: "#aa0000"} : n === 5 ? {color: "#00aa00"} : {},
+            })),
+        }))""")
+        page.goto(f"{origin}/tools/#listen")
+        editor = page.locator("#listen [data-music-editor]")
+        tracks = editor.locator("[data-song-track]")
+        expect(tracks).to_have_count(7)
+        appearance = editor.locator("[data-song-appearance-host]")
+        for track_id, color in (("track-6", "#aa0000"), ("track-5", "#00aa00")):
+            appearance.locator("select").first.select_option(track_id)
+            expect(appearance.locator('input[type="color"]')).to_have_value(color)
+        expect(editor.locator('[data-track-id="track-6"] [data-track-text]')).to_have_value("D4")
+
+
+def test_tone_composer_keeps_whole_draft_without_loading_legacy_fields(staged_chromium, request):
+    origin = os.environ.get("STUDIO_ORIGIN") or request.getfixturevalue("studio_origin")
+    with staged_chromium.new_context(viewport={"width": 320, "height": 800}) as context:
+        page = context.new_page()
+        page.add_init_script("""if (!localStorage.getItem("portfolio-song")) {
+            for (const [key, value] of Object.entries({
+                bpm: "137", lyrics: "以前の歌詞", "track-0": "D4", "solo-0": "1", "mute-1": "1",
+            })) localStorage.setItem("pswb-drafts:portfolio-song-" + key, value);
+        }""")
+        page.goto(f"{origin}/tools/#listen")
+        editor = page.locator("#listen [data-music-editor]")
+        tracks = editor.locator("[data-song-track]")
+        bpm = editor.locator("#song-bpm")
+        expect(bpm).not_to_have_value("137")
+        expect(editor.locator("#song-lyrics")).not_to_have_value("以前の歌詞")
+        expect(tracks.nth(0).locator("[data-track-solo]")).not_to_be_checked()
+        expect(tracks.nth(1).locator("[data-track-mute]")).not_to_be_checked()
+        tracks.nth(0).locator("[data-track-solo]").check()
+        tracks.nth(1).locator("[data-track-mute]").check()
+        bpm.fill("149")
+        page.wait_for_function('JSON.parse(localStorage.getItem("portfolio-song"))?.bpm === 149')
+        page.reload()
+        expect(bpm).to_have_value("149")
+        expect(editor.locator("#song-lyrics")).not_to_have_value("以前の歌詞")
+        expect(tracks.nth(0).locator("[data-track-solo]")).to_be_checked()
+        expect(tracks.nth(1).locator("[data-track-mute]")).to_be_checked()
+        assert page.evaluate('localStorage.getItem("pswb-drafts:portfolio-song-bpm")') == "137"
 
 
 @pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged Video Studio and TOON room")
@@ -2287,7 +2344,12 @@ def test_video_archify_plan_restores_track_appearance(staged_chromium):
     with staged_chromium.new_context(viewport={"width": 1280, "height": 800}) as context:
         page, slot, color, font, size = open_studio(context)
         slot.select_option("speech")
-        expect(size).to_have_value("36")
+        expect(size).to_have_value("40")   # 📝 the example manuscript's ``video:`` block sets it
+        slot.select_option("")             # 🌐 all tracks: a font here is what every track without its own shows
+        font.fill("Yu Gothic")
+        slot.select_option("gif")
+        expect(font).to_have_value("Yu Gothic")
+        slot.select_option("speech")
         page.locator("#video-speech").fill("見出しを読む|1200")
         color.fill("#ab1234")
         font.fill("Yu Mincho")
@@ -2295,6 +2357,7 @@ def test_video_archify_plan_restores_track_appearance(staged_chromium):
         slot.select_option("sfx")
         color.fill("#386641")  # an empty lane's authored look is still part of the plan
         saved = save_plan(page)
+        assert saved.count(b"appearance:") == 3 and b"#16a34a" not in saved   # 🌐 + 🗣️ + 💿; 🎞 sets nothing
 
     with staged_chromium.new_context(viewport={"width": 1280, "height": 800}) as context:
         page, slot, color, font, size = open_studio(context)
@@ -2307,6 +2370,7 @@ def test_video_archify_plan_restores_track_appearance(staged_chromium):
         expect(size).to_have_value("42")
         slot.select_option("sfx")
         expect(color).to_have_value("#386641")
+        expect(font).to_have_value("Yu Gothic")
         assert save_plan(page) == saved
         legacy = {"schema": "portfolio-video-plan/1", "speech": [{"text": "旧原稿", "duration_us": 900000}]}
         page.locator("#video-open-plan").set_input_files(

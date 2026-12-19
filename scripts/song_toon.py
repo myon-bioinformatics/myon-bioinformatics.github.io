@@ -1,31 +1,26 @@
-"""Song document as TOON: track order, names, voices, text, and per-track appearance (not MusicXML)."""
+"""Song document as TOON: track order, names, voices, text, and appearance (a track's own fields over the song's; not MusicXML)."""
 from __future__ import annotations
 
 import importlib.util
 from pathlib import Path
 
 
-def _toon_codec():
-    """Load Ironmate's TOON codec by path; the Pyodide room mounts ironlib beside this module."""
-    if __package__ != "scripts":
-        from ironlib.json_structure import dump_toon, parse_toon
-        return dump_toon, parse_toon
-    path = Path(__file__).resolve().parents[1] / "vendor/ironlib/json_structure.py"
-    spec = importlib.util.spec_from_file_location("portfolio_song_json_structure", path)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module.dump_toon, module.parse_toon
-
-
-dump_toon, parse_toon = _toon_codec()
-
-
-def _normalize_appearance(raw, *, index: int = 0, track_id: str | None = None, legacy_color: str | None = None):
+def _beside(name, relative):
+    """A module the Pyodide room mounts beside this one, or the checkout's copy loaded by path (the build, the tests)."""
+    import importlib
     try:
-        from studio_appearance import normalize_appearance
+        return importlib.import_module(name)
     except ImportError:
-        from scripts.studio_appearance import normalize_appearance
-    return normalize_appearance(raw, index=index, track_id=track_id, legacy_color=legacy_color)
+        spec = importlib.util.spec_from_file_location("portfolio_song_" + name.replace(".", "_"),
+                                                      Path(__file__).resolve().parent / relative)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        return module
+
+
+_codec = _beside("ironlib.json_structure", "../vendor/ironlib/json_structure.py")   # Ironmate's TOON codec
+dump_toon, parse_toon = _codec.dump_toon, _codec.parse_toon
+_explicit = _beside("studio_appearance", "studio_appearance.py").explicit_appearance
 
 
 def _yes(value) -> bool:
@@ -39,10 +34,15 @@ def _yes(value) -> bool:
 
 
 def read_document(text: str) -> dict:
-    """``{key, bpm, order?, lyrics?, tracks: [{id, name, voice, transpose, chords, loop, text, appearance}]}``."""
+    """A song TOON original, read: see :func:`read_song`."""
     if not isinstance(text, str) or not text.strip():
         raise ValueError("empty song document")
-    payload = parse_toon(text)
+    return read_song(parse_toon(text))
+
+
+def read_song(payload) -> dict:
+    """``{key, bpm, order, lyrics, appearance, tracks: [{id, name, voice, transpose, chords, loop, text, appearance}]}``:
+    the song's and each track's ``appearance`` hold only the fields set (a track's over the song's over the defaults)."""
     if not isinstance(payload, dict):
         raise ValueError("song document must be a mapping")
     song = payload.get("song", payload)
@@ -79,11 +79,6 @@ def read_document(text: str) -> dict:
             text_value = ""
         if not isinstance(text_value, str):
             raise ValueError("track text must be a string")
-        appearance = _normalize_appearance(
-            row.get("appearance"),
-            index=index,
-            legacy_color=row.get("color") if isinstance(row.get("color"), str) else None,
-        )
         tracks.append({
             "id": track_id,
             "name": name,
@@ -92,13 +87,14 @@ def read_document(text: str) -> dict:
             "chords": _yes(row.get("chords")),
             "loop": _yes(row.get("loop")),
             "text": text_value,
-            "appearance": appearance,
+            "appearance": _explicit(row.get("appearance")),
         })
     order = song.get("order", "")
     lyrics = song.get("lyrics", "")
     if not isinstance(order, str) or not isinstance(lyrics, str):
         raise ValueError("order and lyrics must be text")
-    return {"key": key, "bpm": bpm, "order": order, "lyrics": lyrics, "tracks": tracks}
+    return {"key": key, "bpm": bpm, "order": order, "lyrics": lyrics, "appearance": _explicit(song.get("appearance")),
+            "tracks": tracks}
 
 
 def write_document(score: dict) -> str:
@@ -112,21 +108,14 @@ def write_document(score: dict) -> str:
 
 
 def _normalize(score: dict) -> dict:
-    key, bpm, tracks = score["key"], score["bpm"], score["tracks"]
-    body = {
-        "key": key,
-        "bpm": bpm,
-        "order": score.get("order", ""),
-        "lyrics": score.get("lyrics", ""),
-        "tracks": [],
-    }
-    for index, track in enumerate(tracks):
-        appearance = _normalize_appearance(
-            track.get("appearance"),
-            index=index,
-            legacy_color=track.get("color") if isinstance(track.get("color"), str) else None,
-        )
-        body["tracks"].append({
+    """The original's shape: an appearance only where one is set, so a default song stays a plain table of tracks."""
+    body = {"key": score["key"], "bpm": score["bpm"], "order": score.get("order", ""), "lyrics": score.get("lyrics", "")}
+    parent = _explicit(score.get("appearance"))
+    if parent:
+        body["appearance"] = parent
+    body["tracks"] = []
+    for track in score["tracks"]:
+        row = {
             "id": track["id"],
             "name": track["name"],
             "voice": track["voice"],
@@ -134,6 +123,9 @@ def _normalize(score: dict) -> dict:
             "chords": "yes" if track.get("chords") else "no",
             "loop": "yes" if track.get("loop") else "no",
             "text": track.get("text", ""),
-            "appearance": appearance,
-        })
+        }
+        own = _explicit(track.get("appearance"))
+        if own:
+            row["appearance"] = own
+        body["tracks"].append(row)
     return body
