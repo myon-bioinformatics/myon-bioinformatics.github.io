@@ -2161,3 +2161,45 @@ def test_video_archify_uses_local_viewer_and_restores_timeline(staged_chromium, 
         page.locator("#video-return").click()
         expect(page.locator("#video-document iframe")).to_have_count(0)
         expect(speech).to_have_value("水位を比較する|1200")
+
+
+def test_tone_composer_toon_keeps_track_ids_and_colors(staged_chromium):
+    """Download and reopen through the wasm room, not the checkout-only Python path."""
+    origin = os.environ.get("STUDIO_ORIGIN")
+    with staged_chromium.new_context(viewport={"width": 1280, "height": 800}) as context:
+        page = context.new_page()
+        page.goto(f"{origin}/tools/#listen")
+        editor = page.locator("#listen [data-music-editor]")
+        add = editor.locator("#song-track-add")
+        tracks = editor.locator("[data-song-track]")
+        expect(tracks).to_have_count(4)
+        add.click()
+        add.click()
+        track6 = editor.locator('[data-track-id="track-6"]')
+        expect(track6).to_have_count(1)
+        appearance = editor.locator("[data-song-appearance-host]")
+        appearance.locator("select").first.select_option("track-6")
+        appearance.locator('input[type="color"]').fill("#aa0000")
+        track6.locator("[data-track-text]").fill("D4")
+        editor.locator('[data-track-id="track-5"] [data-track-remove]').click()
+        add.click()
+        expect(editor.locator('[data-track-id="track-7"]')).to_have_count(1)
+        expect(track6.locator("[data-track-text]")).to_have_value("D4")
+
+        save = page.locator('.ui-chrome [data-menu="save"]')
+        save.locator(":scope > summary").click()
+        with page.expect_download(timeout=180000) as saved:
+            save.locator("[data-chrome-io-row] :is(button, a)").filter(has_text="TOON").click()
+        original = Path(saved.value.path()).read_bytes()
+        assert b"track-6" in original and b"#aa0000" in original
+        editor.locator("#song-open-toon").set_input_files(
+            {"name": "tracks.toon", "mimeType": "text/plain", "buffer": original.replace(b"track-7", b"track-8")}
+        )
+        expect(editor.locator("#song-status")).to_contain_text("tracks.toon", timeout=60000)
+        assert tracks.evaluate_all("boxes => boxes.map(box => box.dataset.trackId)")[-2:] == ["track-6", "track-8"]
+        expect(track6.locator("[data-track-text]")).to_have_value("D4")
+        appearance.locator("select").first.select_option("track-6")
+        expect(appearance.locator('input[type="color"]')).to_have_value("#aa0000")
+        add.click()
+        assert tracks.evaluate_all("boxes => boxes.map(box => box.dataset.trackId)")[-3:] == ["track-6", "track-8", "track-9"]
+

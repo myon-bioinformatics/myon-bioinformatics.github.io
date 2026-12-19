@@ -213,7 +213,7 @@ def python_sources(root: Path) -> dict[str, str]:
                "studio_appearance.py": (root / "scripts/studio_appearance.py").read_text(encoding="utf-8"),
                "song_toon.py": (root / "scripts/song_toon.py").read_text(encoding="utf-8"),
                **{name: (root / "vendor" / name).read_text(encoding="utf-8")
-                  for name in ("queryu.py", "ssislib/signal.py", "ironlib/music_xml.py", "ironlib/xml_structure.py")}}
+                  for name in ("queryu.py", "ssislib/signal.py", "ironlib/music_xml.py", "ironlib/xml_structure.py", "ironlib/json_structure.py")}}
     for path in sorted((root / "vendor/toon_format").glob("*.py")):
         sources[f"toon_format/{path.name}"] = path.read_text(encoding="utf-8")
     return sources
@@ -350,6 +350,14 @@ if (editor) {
   // 🎚 A track: its voice, its transposition, whether it plays chords, and its text. A text with "name = …" lines is the
   // song's parts: QueRyu puts them in the song's order. SSIS reads the tokens (and moves the whole track).
   const trackBoxes = () => [...editor.querySelectorAll("[data-song-track]")];
+  // A removal must not change any surviving track ID. Imported IDs may use this same prefix.
+  let nextTrackNumber = 5;
+  const allocateTrackId = () => {
+    const active = new Set(trackBoxes().map(box => box.dataset.trackId));
+    let id;
+    do { id = "track-" + nextTrackNumber++; } while (active.has(id));
+    return id;
+  };
   const trackAppearances = new Map();
   const trackIndex = id => Math.max(0, trackBoxes().findIndex(box => box.dataset.trackId === id));
   const readAppearance = id => trackAppearances.get(id) ?? defaultAppearance(trackIndex(id), TRACK_COLORS);
@@ -391,7 +399,7 @@ if (editor) {
     const model = trackBoxes()[0];
     const box = model.cloneNode(true);
     const index = trackBoxes().length;
-    const trackId = id || ("track-" + (index + 1));
+    const trackId = id || allocateTrackId();
     box.dataset.trackId = trackId;
     box.dataset.songTrack = name || word("song_track_default", {n: index + 1});
     writeAppearance(trackId, normalizeAppearance(appearance, index, TRACK_COLORS,
@@ -425,7 +433,7 @@ if (editor) {
       field.dispatchEvent(new Event("input", {bubbles: true}));
     };
     // MusicXML has no track id; keep the box id so appearance and the timeline stay on the same track.
-    box.dataset.trackId = track.id || box.dataset.trackId || ("track-" + (index + 1));
+    box.dataset.trackId = track.id || box.dataset.trackId || allocateTrackId();
     set(box.querySelector("[data-track-name]"), track.name);
     set(box.querySelector("[data-track-voice]"), track.voice);
     set(box.querySelector("[data-track-transpose]"), track.transpose ?? 0);

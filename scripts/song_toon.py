@@ -1,11 +1,10 @@
 """Song document as TOON: track order, names, voices, text, and per-track appearance (not MusicXML)."""
 from __future__ import annotations
 
-import importlib.util
-import sys
-from pathlib import Path
-
-_ROOT = Path(__file__).resolve().parents[1]
+if __package__ == "scripts":
+    from vendor.ironlib.json_structure import dump_toon, parse_toon
+else:  # The existing Pyodide room mounts ironlib beside this module.
+    from ironlib.json_structure import dump_toon, parse_toon
 
 
 def _normalize_appearance(raw, *, index: int = 0, track_id: str | None = None, legacy_color: str | None = None):
@@ -14,26 +13,6 @@ def _normalize_appearance(raw, *, index: int = 0, track_id: str | None = None, l
     except ImportError:
         from scripts.studio_appearance import normalize_appearance
     return normalize_appearance(raw, index=index, track_id=track_id, legacy_color=legacy_color)
-
-
-def _codec():
-    package = _ROOT / "vendor/toon_format/__init__.py"
-    module = sys.modules.get("toon_format")
-    if module is not None:
-        if Path(module.__file__).resolve() != package.resolve():
-            raise RuntimeError("unexpected TOON provider")
-        return module
-    spec = importlib.util.spec_from_file_location(
-        "toon_format", package, submodule_search_locations=[str(package.parent)]
-    )
-    module = importlib.util.module_from_spec(spec)
-    sys.modules["toon_format"] = module
-    try:
-        spec.loader.exec_module(module)
-    except BaseException:
-        sys.modules.pop("toon_format", None)
-        raise
-    return module
 
 
 def _yes(value) -> bool:
@@ -50,7 +29,7 @@ def read_document(text: str) -> dict:
     """``{key, bpm, order?, lyrics?, tracks: [{id, name, voice, transpose, chords, loop, text, appearance}]}``."""
     if not isinstance(text, str) or not text.strip():
         raise ValueError("empty song document")
-    payload = _codec().loads(text, strict=True)
+    payload = parse_toon(text)
     if not isinstance(payload, dict):
         raise ValueError("song document must be a mapping")
     song = payload.get("song", payload)
@@ -114,7 +93,7 @@ def write_document(score: dict) -> str:
     if not isinstance(score, dict):
         raise ValueError("score must be a mapping")
     body = _normalize(score)
-    text = _codec().dumps({"song": body})
+    text = dump_toon({"song": body})
     read_document(text)
     return text
 
