@@ -207,7 +207,7 @@ project_labels[20]{name,label}:
   DRAgoWing,DRAW
   MAKIMONO,makimono
   ascii_artist,ASCIIart
-  CaChereCyCle,CaChere
+  CaChereCyCle,CCCC
   gh_identity,gh_id
   NagoyAction,NagoyAct
   OnTautoLogy,OnTauto
