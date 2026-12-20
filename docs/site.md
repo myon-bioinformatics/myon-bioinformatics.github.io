@@ -2436,7 +2436,15 @@ hints[4]{target,title,text}:
 
 ```toon
 app: motion
-words[131]{name,text}:
+words[139]{name,text}:
+  mp4_export,MP4を書き出す（映像のみ）
+  mp4_export_en,Export MP4 (video only)
+  mp4_exporting,💾 MP4を書き出し中…
+  mp4_exporting_en,Exporting MP4…
+  mp4_saved,💾 video-kobo.mp4を書き出しました。
+  mp4_saved_en,Saved video-kobo.mp4.
+  mp4_unavailable,このブラウザ・設定ではMP4に書き出せません。WebMを使ってください。
+  mp4_unavailable_en,MP4 is not available for this browser or timeline. Use WebM.
   add_annotation,＋ 注釈
   add_annotation_en,＋ Annotation
   annotation,注釈
