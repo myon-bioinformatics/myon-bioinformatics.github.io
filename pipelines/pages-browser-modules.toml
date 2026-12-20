@@ -27,7 +27,7 @@ run = ["python3", "-S", "{builder}/build.py", "tone", "{assets}", "--adopt-tool"
 
 [[step]]
 name = "publish-composition"
-run = ["uv", "run", "--locked", "--only-group", "pages", "python", "scripts/publish_composition.py", "_site"]   # 🎨 imports PSWB's element appearance
+run = ["python3", "-S", "scripts/publish_composition.py", "_site"]
 
 [[step]]
 name = "3dmol"

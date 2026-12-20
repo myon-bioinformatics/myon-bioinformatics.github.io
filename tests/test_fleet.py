@@ -247,7 +247,7 @@ def test_pages_browser_modules_use_one_nagoyaction_pipeline():
     commands = [[arg.format(**plan["vars"]) for arg in s["run"]] for s in steps]
     assert commands[0] == ["npm", "ci", "--prefix", ".test-deps/makimono/tools/build/browser-modules", "--ignore-scripts"]
     assert sum(cmd[0] == "npm" for cmd in commands) == 1
-    assert commands[4] == ["uv", "run", "--locked", "--only-group", "pages", "python", "scripts/publish_composition.py", "_site"]   # 🎨 PSWB's appearance
+    assert commands[4] == ["python3", "-S", "scripts/publish_composition.py", "_site"]
     for index, name in enumerate(names):
         if name in {"install-builder", "publish-composition"}:
             continue
