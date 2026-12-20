@@ -587,7 +587,9 @@ PYTHONPATH=/path/to/SciSeqInfSuites python -m scripts.motion_wave_check motion.w
   --window 0.2 0.6 silence --window 1.0 1.55 440 --window 2.1 2.7 silence
 ```
 
-The probe uses video-relative seconds, checks only the requested windows, and
+The probe uses video-relative seconds and checks only the requested windows.
+For `silence`, the entire decoded mono window must stay below SSIS’s sample-peak
+threshold (−40 dBFS); a low average alone is not enough. The probe
 returns 1 for a failed expectation or 2 when the file cannot be evaluated
 (for example, an MP4 with no audio stream). FFmpeg only decodes for the probe;
 it is not used to record or transcode the video.

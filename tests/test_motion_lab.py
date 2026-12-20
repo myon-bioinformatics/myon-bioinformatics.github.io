@@ -15,6 +15,27 @@ def _load(name: str, relative: str):
     return module
 
 
+class MotionWaveAcceptanceTests(unittest.TestCase):
+    def test_silence_requires_coverage_of_the_whole_window(self):
+        probe = _load("portfolio_motion_wave_check", "scripts/motion_wave_check.py")
+        # SSIS output for a 5 ms, 1 kHz transient in an otherwise quiet 2 s
+        # window at 16 kHz: overall RMS is below the threshold.
+        transient = {"not_silent": False, "ok": False, "rms_dbfs": -45.51,
+                     "silence_spans": [{"start": 0, "end": 16001},
+                                       {"start": 16080, "end": 32000}]}
+        for spans, expected in ((transient["silence_spans"], False),
+                                ([{"start": 0, "end": 31999}], False),
+                                ([{"start": 0, "end": 32000}], True)):
+            with self.subTest(spans=spans):
+                self.assertIs(probe._window_passed({**transient, "silence_spans": spans},
+                                                  frames=32000, expected_hz=None), expected)
+
+    def test_pitch_still_uses_ssis_verdict(self):
+        probe = _load("portfolio_motion_wave_check", "scripts/motion_wave_check.py")
+        for ok in (True, False):
+            self.assertIs(probe._window_passed({"ok": ok}, frames=800, expected_hz=440), ok)
+
+
 class MotionLabTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
