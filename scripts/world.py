@@ -28,8 +28,9 @@ from pathlib import Path
 from typing import Any, Callable, NamedTuple
 from urllib.parse import quote, urlsplit
 
-from pysaiyanweboo import (CHROME_LANGS, COUNTER_ATTACK_ORBS, COUNTER_HEAL_ORBS, COUNTER_MAX_ORBS, DIAL_CSS, DIAL_JS, EARTH_RADIUS_M, GARDEN_GLYPHS, GARDEN_REWARDS, GifCamera, bundled_css,
-                           chrome_word, contrast_ratio, counter_effect, counter_garden, counter_label, dial_html, emoji_key, encode_gif, js_source, launch_chromium, module_script, parse_coordinate, play_random,
+from pysaiyanweboo import (CHROME_LANGS, COUNTER_ATTACK_ORBS, COUNTER_HEAL_ORBS, COUNTER_MAX_ORBS, DIAL_CSS, DIAL_JS, EARTH_RADIUS_M, GARDEN_GLYPHS, GARDEN_REWARDS, OBJECT_PART_COLORS_JS, GifCamera, bundled_css,
+                           chrome_word, contrast_ratio, counter_effect, counter_garden, counter_label, dial_html, emoji_key, encode_gif, js_source, launch_chromium, module_script,
+                           object_part_color_controls_html, object_part_colors_parts_json, parse_coordinate, play_random,
                            render_document, shell_js, study_validate, tolerance_area, try_parse_maps_url)
 
 # 📦 The sibling-module loader is scripts/cli_support.py's (#622); the repository root goes on sys.path so this
@@ -4000,11 +4001,9 @@ export function bindWorldRpg(el){
   modalArt.removeAttribute("data-chrome-io");
   const originalDragonJson=sidebarArt.href;
   const care=rpgEl("div",{className:"dragon-care"},pet,mood,rpgEl("label",{},"背景 ",fill));
-  const partColors=bindPixelGridPartColors({original:DRAGON_GRID_ORIGINAL,words:PIXEL_OBJECT_WORDS,host:care,storageKey:"dragonPal",
-   readSlot:index=>state["dragonPal"+index]||0,
-   writeSlot:(index,value)=>{state["dragonPal"+index]=value;},
-   clearSlots:()=>{for(const key of dragonPaletteKeys)state[key]=0;},
-   onChange:()=>syncDragon()});
+  care.append(art.querySelector(".object-part-colors").cloneNode(true));   // 🎨 PySaiyanWeBoo's part picker over the parts the art names
+  const partColors=bindObjectPartColors("dragon-parts",DRAGON_PARTS,{root:care,saved:pixelGridKeptParts(DRAGON_GRID_ORIGINAL,state,"dragonPal"),
+   paint:(part,hex)=>{state["dragonPal"+part.id]=hex?packPartColor(hex):0},onChange:()=>syncDragon()});
   const updateDragonExport=url=>{
    for(const link of [sidebarArt,modalArt,...care.querySelectorAll("a[data-chrome-io]")])
     if(link?.download==="london-dragon.json"){link.href=url;link.dataset.dragonEdited=url.startsWith("data:")?"1":"";}
@@ -4012,7 +4011,7 @@ export function bindWorldRpg(el){
   syncDragon=()=>{
    summon.hidden=!state.dragonScroll;
    fill.value=state.dragonFill?"#"+(state.dragonFill-1).toString(16).padStart(6,"0"):"#ffffff";
-   partColors.sync();
+   partColors.load(pixelGridKeptParts(DRAGON_GRID_ORIGINAL,state,"dragonPal"));   // as the adventure keeps them (a spell may have changed them)
    const url=pixelGridPreviewUrl(DRAGON_GRID_ORIGINAL,state,"dragonPal");
    portrait.src=url;
    pet.style.backgroundColor=state.dragonFill?fill.value:"";
@@ -4780,45 +4779,33 @@ function pixelGridPreviewUrl(original,state,key){
  canvas.getContext("2d").putImageData(new ImageData(rgba,width,height),0,0);
  return canvas.toDataURL("image/png");
 }
-function bindPixelGridPartColors({original,words,host,storageKey,readSlot,writeSlot,clearSlots,onChange}){
- const parts=original.colors.map((hex,index)=>({index,hex})).filter(({index,hex})=>index>0||hex.toLowerCase()!=="#00000000");
- const row=rpgEl("div",{className:"ui-pixel-grid-colors","data-ui-pixel-grid-colors":"","data-storage-key":storageKey});
- const slot=rpgEl("select",{"aria-label":words.part_choose});
- for(const {index} of parts)slot.append(rpgEl("option",{value:String(index),textContent:words.part_slot.replace("{n}",String(index))}));
- const color=rpgEl("input",{type:"color","aria-label":words.part_color});
- const reset=rpgEl("button",{type:"button",textContent:words.colors_reset});
- row.append(rpgEl("label",{},words.part_choose+" ",slot),rpgEl("label",{},"🎨 ",color),reset);
- host.append(row);
- const sync=()=>{
-  const index=Number(slot.value),packed=readSlot(index),base="#"+original.colors[index].slice(1,7);
-  color.value=packed?unpackPartColor(packed):base;
- };
- slot.onchange=sync;
- color.oninput=()=>{
-  const index=Number(slot.value),base="#"+original.colors[index].slice(1,7);
-  writeSlot(index,color.value.toLowerCase()===base.toLowerCase()?0:packPartColor(color.value));
-  onChange();
- };
- reset.onclick=()=>{clearSlots();onChange();};
- if(parts.length)slot.value=String(parts[0].index);
- sync();
- return {sync};
+// 🎨 the parts the dragon was drawn with, as kept in the adventure (dragonPal1…): {slot: "#rrggbb"}, only the slots not as drawn
+function pixelGridKeptParts(original,state,key){
+ const kept={};
+ for(let slot=1;slot<original.colors.length;slot++)if(state[key+slot])kept[slot]=unpackPartColor(state[key+slot]);
+ return kept;
 }
 """
 
 
+def _dragon_parts() -> tuple[dict, ...]:
+    """🐉 The dragon's 🎨 parts: the art's own (``parts`` beside its colors), as PySaiyanWeBoo reads a pixel grid's."""
+    from pswlib.object_part_colors import pixel_grid_parts
+    return pixel_grid_parts(json.loads((Path(__file__).parent / 'london-dragon.json').read_text(encoding='utf-8')))
+
+
+def dragon_part_controls() -> str:
+    """🎨 The dragon's part picker (PySaiyanWeBoo's ``object_part_color_controls_html``), for the shell's ``#dragon-art`` template."""
+    return object_part_color_controls_html(scope='dragon-parts', parts=_dragon_parts(), object_label='🐉')
+
+
 def _dragon_rpg_prefix() -> str:
+    """🐉 The dragon's art and what binds its 🎨: PySaiyanWeBoo's ``OBJECT_PART_COLORS_JS`` over ``_dragon_parts``."""
     grid = json.loads((Path(__file__).parent / 'london-dragon.json').read_text(encoding='utf-8'))
-    words = {
-        'part_choose': WORLD_TEXT['part_choose'][0],
-        'part_slot': WORLD_TEXT['part_slot'][0],
-        'part_color': WORLD_TEXT['part_color'][0],
-        'colors_reset': WORLD_TEXT['object_colors_reset'][0],
-        'fill': WORLD_TEXT['fill'][0],
-    }
     return (f'const DRAGON_GRID_ORIGINAL = {json.dumps(grid, ensure_ascii=False)};\n'
-            f'const PIXEL_OBJECT_WORDS = {json.dumps(words, ensure_ascii=False)};\n'
-            + PIXEL_OBJECT_JS)
+            f'const PIXEL_OBJECT_WORDS = {json.dumps({"fill": WORLD_TEXT["fill"][0]}, ensure_ascii=False)};\n'
+            f'const DRAGON_PARTS = {object_part_colors_parts_json(_dragon_parts())};\n'
+            + PIXEL_OBJECT_JS + OBJECT_PART_COLORS_JS)
 
 
 def rpg_module(records_url: str) -> str:
