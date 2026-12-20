@@ -42,7 +42,10 @@ vendor_js_asset = _SA.vendor_js_asset
 SCRIPT_WORDS = ("speech", "sfx", "gif", "captions", "timeline", "no_timeline", "empty", "exporting", "playing", "no_webm", "saved_webm",
                 "studio_track_choose", "studio_appearance_color", "studio_appearance_font", "studio_appearance_size",
                 "studio_appearance_reset", "studio_track_appearance",
-                "add_display", "add_speech", "display_track", "voice", "voice_default", "remove_track",
+                "add_display", "add_speech", "display_track",
+                "annotation", "annotation_text", "annotation_box", "annotation_arrow",
+                "annotation_x", "annotation_y", "annotation_size", "annotation_turn", "annotation_at", "annotation_for",
+                "annotation_gif_done", "annotation_gif_limit", "annotation_gif_animated", "voice", "voice_default", "voice_unavailable", "voice_remote", "remove_track",
                 "ended", "cannot_play", "hold_of", "start_of", "stopped", "saved_plan", "saved_plan_json", "restored", "unreadable_plan",
                 "story_error", "story_ready", "diagram_ready", "story_busy",
                 "drawing_scenes", "drawn", "undrawable")   # 🎬 the module's
@@ -58,6 +61,10 @@ CSS = """
 #video-stage img,#video-stage canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#111}
 #video-caption{position:absolute;left:0;right:0;bottom:0;margin:0;padding:.75rem 1rem;color:#fff;text-align:center;font:600 1rem/1.35 var(--ui-font);text-shadow:0 1px 2px #000;background:linear-gradient(transparent,rgba(0,0,0,.65))}
 #video-overlays{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;gap:.2rem;padding:.4rem;overflow:hidden;pointer-events:none}
+#video-annotations{position:absolute;inset:0;pointer-events:none}
+#video-annotations svg{display:block;width:100%;height:100%}
+[data-annotation-fields]{display:flex;flex-wrap:wrap;align-items:end;gap:.35rem .6rem}
+[data-annotation-fields] label{display:grid}
 #video-overlays:not(:has(*)){display:none}
 #video-overlays>span{max-width:100%;overflow-wrap:anywhere;background:#111d;padding:.15em .4em;text-align:center}
 #video-lab fieldset{margin:.75rem 0;padding:.75rem;border:1px solid var(--ui-border);border-left:4px solid var(--studio-track-color,var(--ui-border));border-radius:8px}
@@ -71,7 +78,7 @@ CSS = """
 #video-clips img{width:2.5rem;height:2.5rem;object-fit:cover;border-radius:4px;background:#222}
 #video-layer-view{white-space:pre-wrap;overflow-wrap:anywhere;max-width:100%;max-height:24rem;overflow:auto;padding:12px;border:1px solid var(--ui-border);border-radius:8px}
 #video-timeline:empty,#video-archify:not([hidden]) ~ :is(#video-timeline,[data-video-workspace],#video-layer-view){display:none}
-#video-stage:has(>img[hidden]):has(>canvas[hidden]){width:100%;aspect-ratio:auto;min-height:5rem;display:grid;align-items:center}
+#video-stage:has(>img[hidden]):has(>canvas[hidden]):not(:has(#video-annotations svg)){width:100%;aspect-ratio:auto;min-height:5rem;display:grid;align-items:center}
 #video-stage:has(>img[hidden]):has(>canvas[hidden]) #video-caption{position:relative;background:none}
 """
 
@@ -103,6 +110,7 @@ EDITOR_HTML = """
     <canvas id="video-canvas" width="720" height="1280" hidden></canvas>
     <p id="video-caption" hidden></p>
     <div id="video-overlays"></div>
+    <div id="video-annotations" aria-hidden="true"></div>
   </div>
   <label class="ui-field"><span>{layers}</span>
     <select class="ui-input" id="video-layer">
@@ -121,6 +129,8 @@ EDITOR_HTML = """
     <div class="ui-studio-row">
       <button type="button" class="ui-button" id="video-add-display">{add_display}</button>
       <button type="button" class="ui-button" id="video-add-speech">{add_speech}</button>
+      <button type="button" class="ui-button" id="video-add-annotation">{add_annotation}</button>
+      <button type="button" class="ui-button" id="video-annotation-gif" data-chrome-io="{annotation_gif}" hidden>{annotation_gif}</button>
     </div>
   </details>
   <details class="ui-panel" open data-motion-script>
@@ -135,6 +145,7 @@ EDITOR_HTML = """
       <legend>{speech}</legend>
       <p class="ui-muted">{speech_note}</p>
       <textarea class="ui-input" id="video-speech" data-ui-draft="portfolio-video-speech" rows="5" autocomplete="off" autocapitalize="sentences" placeholder="{speech_example}">{speech_example}</textarea>
+      <div id="video-speech-options"></div>
     </fieldset>
     <div id="video-extra-speech"></div>
     <fieldset class="ui-field" data-video-track="sfx" style="--studio-track-color:{sfx_color}">
@@ -149,6 +160,7 @@ EDITOR_HTML = """
   <details class="ui-panel" open data-video-visual>
     <summary>{visual}</summary>
     <div id="video-extra-display"></div>
+    <div id="video-extra-annotation"></div>
     <fieldset class="ui-field" data-video-track="gif" style="--studio-track-color:{gif_color}">
       <legend>{gif}</legend>
       <p class="ui-muted">{gif_note}</p>
@@ -231,17 +243,68 @@ const VIDEO_TRACK_COLORS = VIDEO_DEFAULT_COLORS, VIDEO_TRACK_SIZES = VIDEO_DEFAU
 const look = {parent: {}, own: new Map()};
 const extraTracks = new Map();
 let nextTrack = 0;
-const extraKind = id => /^(display|narration)-[1-9][0-9]{0,8}$/.exec(id)?.[1];
+const extraKind = id => /^(display|narration|annotation)-[1-9][0-9]{0,8}$/.exec(id)?.[1];
 const trackLabel = id => videoTrackLabels[id]?.() ??
-  `${extraKind(id) === "display" ? words.display_track : words.speech} ${id.split("-").at(-1)}`;
+  `${extraKind(id) === "display" ? words.display_track : extraKind(id) === "annotation" ? words.annotation : words.speech} ${id.split("-").at(-1)}`;
 const voices = () => window.speechSynthesis?.getVoices?.() ?? [];
-const fillVoices = row => {
-  if (!row.voiceSelect) return;
-  row.voiceSelect.replaceChildren(new Option(words.voice_default, ""));
-  for (const voice of voices()) row.voiceSelect.add(new Option(`${voice.name} (${voice.lang})`, voice.voiceURI));
-  if (row.voice && ![...row.voiceSelect.options].some(o => o.value === row.voice))
-    row.voiceSelect.add(new Option(row.voice, row.voice));
-  row.voiceSelect.value = row.voice;
+const trackOption = (host, title, {read,write,choices,defaultLabel,unavailableLabel}) => {
+  const label = document.createElement("label");
+  const select = document.createElement("select");
+  label.textContent = title + " ";
+  select.className = "ui-input";
+  label.append(select);
+  host.append(label);
+  select.onchange = () => { write(select.value); refreshPreview(); };
+  return () => {
+    const value = read(), entries = choices();
+    select.replaceChildren(new Option(defaultLabel,""));
+    for (const [id,name] of entries) select.add(new Option(name,id));
+    if (value && !entries.some(([id]) => id === value)) select.add(new Option(unavailableLabel,value));
+    select.value = value;
+  };
+};
+const bindVoice = (host,row) => trackOption(host,words.voice,{
+  read:() => row.voice, write:voice => { row.voice = voice; },
+  choices:() => voices().map(v => [v.voiceURI,`${v.name} (${v.lang})${v.localService === false ? " · " + words.voice_remote : ""}`]),
+  defaultLabel:words.voice_default, unavailableLabel:words.voice_unavailable,
+});
+const originalSpeech = {voice:""};
+const fillOriginalVoice = bindVoice($("video-speech-options"),originalSpeech);
+fillOriginalVoice();
+const MARKS = ["text", "box", "arrow"];
+const markFields = {x:[0,100,12,"annotation_x"], y:[0,100,33,"annotation_y"], size:[1,100,28,"annotation_size"],
+  turn:[-180,180,0,"annotation_turn"], at:[0,1200,0,"annotation_at"], duration:[.04,1200,2,"annotation_for"]};
+const markSettings = value => {
+  if (!value || !MARKS.includes(value.mark)) return null;
+  for (const [key, [low, high]] of Object.entries(markFields))
+    if (!Number.isFinite(value[key]) || value[key] < low || value[key] > high) return null;
+  return {mark:value.mark, ...Object.fromEntries(Object.keys(markFields).map(key => [key, value[key]]))};
+};
+const addMarkFields = (row, saved) => {
+  const fields = document.createElement("div");
+  fields.dataset.annotationFields = "";
+  const field = (el, wordsKey) => {
+    const label = document.createElement("label");
+    label.textContent = words[wordsKey];
+    el.className = "ui-input";
+    label.append(el);
+    fields.append(label);
+    el.addEventListener("input", refreshPreview);
+    return el;
+  };
+  row.mark = field(document.createElement("select"), "annotation");
+  for (const value of MARKS) row.mark.add(new Option(words["annotation_" + value], value));
+  row.mark.value = saved?.mark ?? "text";
+  const syncMark = () => { row.entry.hidden = row.mark.value !== "text"; };
+  row.mark.addEventListener("input", syncMark);
+  syncMark();
+  row.fields = Object.fromEntries(Object.entries(markFields).map(([name,[min,max,initial,label]]) => {
+    const el = document.createElement("input");
+    Object.assign(el,{type:"number",min:String(min),max:String(max),step:"any",value:String(saved?.[name] ?? initial)});
+    el.dataset.annotationField = name;
+    return [name,field(el,label)];
+  }));
+  row.box.append(fields);
 };
 const addTextTrack = (kind, saved = null) => {
   if (!saved && (extraTracks.size >= 100 || nextTrack >= 999999999)) return;
@@ -260,16 +323,12 @@ const addTextTrack = (kind, saved = null) => {
   entry.addEventListener("input", refreshPreview);
   const row = {box, entry, kind, voice: saved?.voice ?? ""};
   box.append(legend, entry);
+  if (kind === "annotation") { entry.maxLength = 256; addMarkFields(row, saved?.annotation); }
   if (kind === "narration") {
-    const label = document.createElement("label");
-    label.textContent = words.voice + " ";
-    const select = row.voiceSelect = document.createElement("select");
-    select.className = "ui-input";
-    label.append(select);
-    box.append(label);
-    fillVoices(row);
-    select.onchange = () => { row.voice = select.value; refreshPreview(); };
+    row.fillVoice = bindVoice(box,row);
+    row.fillVoice();
   }
+  const target = kind === "narration" ? "speech" : kind;
   const remove = document.createElement("button");
   remove.type = "button";
   remove.className = "ui-button";
@@ -279,11 +338,11 @@ const addTextTrack = (kind, saved = null) => {
     look.own.delete(id);
     box.remove();
     appearancePicker?.syncFields();
-    $("video-add-" + (kind === "display" ? "display" : "speech")).focus();
+    $("video-add-" + target).focus();
     refreshPreview();
   };
   box.append(remove);
-  $("video-extra-" + (kind === "display" ? "display" : "speech")).append(box);
+  $("video-extra-" + target).append(box);
   extraTracks.set(id, row);
   syncVideoTrackChrome();
   appearancePicker?.syncFields();
@@ -292,7 +351,7 @@ const addTextTrack = (kind, saved = null) => {
 };
 const baseOf = id => {
   const basis = defaultAppearance(0, VIDEO_TRACK_COLORS, extraKind(id) ? "speech" : (id || "speech"), VIDEO_TRACK_SIZES);
-  return extraKind(id) === "display" ? {...basis, color: "#ffffff"} : basis;
+  return ["display","annotation"].includes(extraKind(id)) ? {...basis, color: "#ffffff"} : basis;
 };
 const readVideoAppearance = id => resolveAppearance(look.own.get(id), look.parent, baseOf(id));
 const hydrateVideoAppearances = ({appearance, tracks} = {}) => {
@@ -317,12 +376,24 @@ const appearancePicker = appearanceHost
     readParent: () => look.parent, writeParent: record => { look.parent = record; },
     baseOf, onChange: () => { syncVideoTrackChrome(); refreshPreview(); },
   }) : null;
-const buildPlan = () => {
+const buildPlan = ({assets = false} = {}) => {
   const speech = speechPlan();
   const visuals = visualPlan();
   const sfx = sfxPlan();
   const tracks = [];
-  const text_tracks = [...extraTracks].map(([id, row]) => ({id, text: row.entry.value, ...(row.voice ? {voice: row.voice} : {}), clips: textPlan(row.entry.value, id)}));
+  const text_tracks = [...extraTracks].map(([id, row]) => {
+    const text = row.entry.value;
+    if (row.kind !== "annotation") return {id,text,...(row.voice ? {voice:row.voice} : {}),clips:textPlan(text,id)};
+    const vals = {mark:row.mark.value, ...Object.fromEntries(Object.entries(row.fields).map(([key,field]) => [key,field.valueAsNumber]))};
+    const annotation = markSettings(vals);
+    const clips = annotation && (annotation.mark !== "text" || text.trim()) ? [{id:id+"-cue",
+      label: annotation.mark === "text" ? text.slice(0,24) : words["annotation_" + annotation.mark],
+      start_us:secondsToMediaUs(annotation.at), duration_us:secondsToMediaUs(annotation.duration)}] : [];
+    // Retain the last valid values when an editor input is temporarily blank.
+    if (annotation) row.lastAnnotation = annotation;
+    return {id,text, annotation:annotation ?? row.lastAnnotation ?? markSettings({mark:row.mark.value,...Object.fromEntries(
+      Object.entries(markFields).map(([key,field]) => [key,field[2]]))}), clips};
+  });
   // A track's appearance in the plan is only what was set (its own); the preview reads the resolved one (readVideoAppearance).
   const lane = (id, clips) => ({id, label: trackLabel(id), appearance: keptAppearance(look.own.get(id)),
     clips: clips.map(({id, label, start_us, duration_us}) => ({id, label, start_us, duration_us}))});
@@ -331,7 +402,7 @@ const buildPlan = () => {
   if (visuals.length) tracks.push(lane("gif", visuals));
   for (const row of text_tracks) tracks.push(lane(row.id, row.clips));
   const duration_us = Math.max(mediaDurationUs(tracks), ...[...speech, ...sfx, ...visuals].map(c => c.start_us + c.duration_us), 0);
-  return {schema: "portfolio-video-plan/1", duration_us, appearance: keptAppearance(look.parent), ...(text_tracks.length ? {text_tracks} : {}), speech, sfx: sfx.map(({id, label, start_us, duration_us}) => ({id, label, start_us, duration_us})), visuals: visuals.map(({id, label, start_us, duration_us}) => ({id, label, start_us, duration_us})), tracks};
+  return {schema: "portfolio-video-plan/1", duration_us, appearance: keptAppearance(look.parent), ...(text_tracks.length ? {text_tracks} : {}), ...(originalSpeech.voice ? {speech_voice:originalSpeech.voice} : {}), speech, sfx: assets ? sfx : sfx.map(({id, label, start_us, duration_us}) => ({id, label, start_us, duration_us})), visuals: assets ? visuals : visuals.map(({id, label, start_us, duration_us}) => ({id, label, start_us, duration_us})), tracks};
 };
 
 const keep = (name, blob) => {
@@ -384,6 +455,50 @@ const paintOverlays = (plan, position_us, toCanvas) => {
   }
 };
 
+const annotationHost = $("video-annotations");
+let overlayTurn = 0, lastPreview = "", lastSvg = "", lastRaster, annotationModule;
+const annotationRenderer = () => annotationModule ??= import("../vendor/pswb/js/imagestudio.js").then(module => {
+  module.useCanvasMetrics(true);
+  return module;
+});
+const paintAnnotations = async (plan, position_us, toCanvas) => {
+  const turn = ++overlayTurn;
+  const visible = (plan.text_tracks ?? []).filter(row => row.annotation && activeClip(row.clips, position_us));
+  if (!visible.length) { annotationHost.replaceChildren(); return; }
+  const {layerSVG, baseLayer} = await annotationRenderer();
+  const svgParts = [], css = [];
+  for (const {id, text, annotation:a} of visible) {
+    const style = resolveAppearance(plan.tracks.find(track => track.id === id)?.appearance,plan.appearance,baseOf(id));
+    const w = canvas.width * a.size / 100, size = style.size;
+    const kind = a.mark === "box" ? "rect" : a.mark;
+    const layer = {...baseLayer(kind,id,canvas.width*a.x/100,canvas.height*a.y/100,w,
+      kind === "rect" ? w*.55 : kind === "arrow" ? Math.min(w,40) : size*2), rotation:a.turn,
+      stroke:style.color, strokeWidth:4, fill:kind==="rect" ? "none" : style.color,
+      text, font:"sans", fontSize:size, bold:true, wrap:true, mono:false, headSize:28,headPlacement:"tip",headStyle:"triangle"};
+    svgParts.push(layerSVG(layer));
+    css.push(`[data-layer="${id}"] text {font: ${appearanceFontCss(style,{weight:"700"})};}`);
+  }
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${canvas.width}" height="${canvas.height}" viewBox="0 0 ${canvas.width} ${canvas.height}"><style>${css.join("")}</style>${svgParts.join("")}</svg>`;
+  if (turn !== overlayTurn) return;
+  if (!toCanvas) {
+    if (lastPreview !== svg || !annotationHost.firstChild) {
+      const parsed = new DOMParser().parseFromString(svg,"image/svg+xml");
+      annotationHost.replaceChildren(document.importNode(parsed.documentElement,true));
+      lastPreview = svg;
+    }
+    return;
+  }
+  annotationHost.replaceChildren();
+  if (lastSvg !== svg) {
+    lastSvg = svg;
+    const url = URL.createObjectURL(new Blob([svg],{type:"image/svg+xml"}));
+    const image = new Image();
+    image.src = url;
+    lastRaster = image.decode().then(() => image).finally(() => URL.revokeObjectURL(url));
+  }
+  const raster = await lastRaster;
+  if (turn === overlayTurn) ctx.drawImage(raster,0,0);
+};
 const paint = async (plan, position_us, {toCanvas = false} = {}) => {
   const visual = heldClip(plan.visuals, position_us);
   const spoken = activeClip(plan.speech, position_us);
@@ -404,13 +519,13 @@ const paint = async (plan, position_us, {toCanvas = false} = {}) => {
       }
       paintOverlays(plan, position_us, true);
     }
-    return;
+    return paintAnnotations(plan, position_us, toCanvas);
   }
   if (!toCanvas) {
     canvas.hidden = true;
     frame.hidden = false;
     if (frame.src !== visual.url) frame.src = visual.url;
-    return;
+    return paintAnnotations(plan, position_us, false);
   }
   frame.hidden = true;
   canvas.hidden = false;
@@ -431,6 +546,7 @@ const paint = async (plan, position_us, {toCanvas = false} = {}) => {
     wrapText(spoken.text, canvas.width / 2, canvas.height - 90, canvas.width - 80, 44);
   }
   paintOverlays(plan, position_us, true);
+  await paintAnnotations(plan, position_us, true);
 };
 
 const wrapText = (text, x, y, maxWidth, lineHeight) => {
@@ -481,21 +597,22 @@ const renderTimeline = plan => {
 const refreshPreview = () => {
   showLayer();
   if (state.playing) return;
-  const plan = buildPlan();
+  const plan = buildPlan({assets:true});
   renderTimeline(plan);
-  paint(plan, 0);
+  $("video-annotation-gif").hidden = !plan.text_tracks?.some(row => row.annotation && row.clips.length);
+  paint(plan, 0).catch(error => say(words.cannot_play + error.message));
 };
 
 const playPlan = async ({record = false} = {}) => {
   stopPlayback();
-  const plan = buildPlan();
+  const plan = buildPlan({assets:true});
   showLayer();
   if (!plan.duration_us) return say(words.empty);
   renderTimeline(plan);
-  const started = performance.now();
+  let started = performance.now();
   const audios = [];
   const spoken = new Set();
-  const narration = [...plan.speech, ...(plan.text_tracks ?? []).filter(row => extraKind(row.id) === "narration")
+  const narration = [...plan.speech.map(clip => ({...clip,voice:plan.speech_voice})), ...(plan.text_tracks ?? []).filter(row => extraKind(row.id) === "narration")
     .flatMap(row => row.clips.map(clip => ({...clip, voice: row.voice})))].sort((a, b) => a.start_us - b.start_us);
   const sounded = new Set();
   let stream, recorder, chunks = [];
@@ -529,6 +646,7 @@ const playPlan = async ({record = false} = {}) => {
     recorder.ondataavailable = event => { if (event.data?.size) chunks.push(event.data); };
     const done = new Promise(resolve => { recorder.onstop = () => resolve(new Blob(chunks, {type: recorder.mimeType || "video/webm"})); });
     recorder.start(50);
+    started = performance.now();
     state.playing = {raf: 0, audios, recorder, audioCtx, dest, done, record: true, plan};
     say(words.exporting);
   } else {
@@ -688,9 +806,17 @@ $("video-sfx-files").addEventListener("change", event => {
   event.target.value = "";
 });
 $("video-speech").addEventListener("input", refreshPreview);
+$("video-add-annotation").addEventListener("click", () => addTextTrack("annotation"));
 $("video-add-display").onclick = () => addTextTrack("display");
 $("video-add-speech").onclick = () => addTextTrack("narration");
-window.speechSynthesis?.addEventListener("voiceschanged", () => extraTracks.forEach(fillVoices));
+const voicesChanged = () => { fillOriginalVoice(); extraTracks.forEach(row => row.fillVoice?.()); };
+window.speechSynthesis?.addEventListener("voiceschanged",voicesChanged);
+const releaseVoiceOptions = () => {
+  if (editor.isConnected) return;
+  window.speechSynthesis?.removeEventListener?.("voiceschanged",voicesChanged);
+  document.removeEventListener("ui-chrome-view",releaseVoiceOptions);
+};
+document.addEventListener("ui-chrome-view",releaseVoiceOptions);
 
 // 📝 原稿 → 🎨: each scene's heading is a 🗣️ line, its pictures 🎞 clips sharing its time, and all of them the 🎞 GIF's frames
 // (named by the heading, which the GIF's 🏷 writes under each frame). The page's example was drawn at build; what is typed is
@@ -829,7 +955,7 @@ $("video-stop").onclick = () => {
 };
 $("video-export").onclick = async () => {
   if (state.job) return;
-  if (!state.source) return playPlan({record:true});
+  if (!state.source) return playPlan({record:true}).catch(error => say(words.no_webm + " " + error.message));
   if (!state.story) return;
   const job = state.job = new AbortController();
   controls();
@@ -844,6 +970,44 @@ $("video-export").onclick = async () => {
   } catch (error) {
     say(job.signal.aborted ? words.stopped : words.no_webm + " " + error.message);
   } finally { state.job = null; controls(); }
+};
+$("video-annotation-gif").onclick = async () => {
+  if (state.job || state.source || state.playing?.record) return;
+  stopPlayback();
+  const plan = buildPlan({assets:true});
+  // The existing GIF maker still owns animated GIF input. Never silently flatten it here.
+  if (plan.visuals.some(({file}) => file.type==="image/gif" || /[.]gif$/i.test(file.name))) return say(words.annotation_gif_animated);
+  const cuts = [...new Set([0, plan.duration_us, ...plan.tracks.flatMap(track => track.id === "sfx" || extraKind(track.id)==="narration" ? [] :
+    track.clips.flatMap(clip => [clip.start_us,clip.start_us+clip.duration_us]))])].sort((a,b)=>a-b);
+  const small = document.createElement("canvas");
+  small.width = canvas.width / 2; small.height = canvas.height / 2;
+  if (cuts.length < 2 || (cuts.length-1)*small.width*small.height > 32000000 || plan.duration_us > 120000000)
+    return say(words.annotation_gif_limit);
+  const job = state.job = new AbortController();
+  controls();
+  $("video-annotation-gif").disabled = true;
+  try {
+    const output = small.getContext("2d");
+    const encoder = new globalThis.UiGif.Encoder({width:small.width,height:small.height});
+    await Promise.all(state.visuals.map(({image}) => image.decode()));
+    for (let i=1;i<cuts.length;i++) {
+      job.signal.throwIfAborted();
+      await paint(plan,cuts[i-1],{toCanvas:true});
+      output.drawImage(canvas,0,0,small.width,small.height);
+      encoder.add(output.getImageData(0,0,small.width,small.height),(cuts[i]-cuts[i-1])/1000);
+      await new Promise(resolve => setTimeout(resolve,0));
+    }
+    job.signal.throwIfAborted();
+    keep("motion-annotations.gif",new Blob([encoder.encode().bytes],{type:"image/gif"}));
+    say(words.annotation_gif_done);
+  } catch (error) {
+    say(job.signal.aborted ? words.stopped : words.cannot_play + error.message);
+  } finally {
+    state.job = null;
+    $("video-annotation-gif").disabled = false;
+    controls();
+    refreshPreview();
+  }
 };
 // 🧾 The plan is kept as a TOON original, written by Ironmate's dump_toon in the same room; JSON if the room cannot start.
 $("video-save-plan").onclick = async () => {
@@ -880,10 +1044,16 @@ $("video-open-plan").addEventListener("change", async event => {
           || typeof row.text !== "string" || (row.voice != null && typeof row.voice !== "string")) throw new Error("track");
       ids.add(row.id);
     }
+    for (const row of savedTracks)
+      if (extraKind(row.id) === "annotation" && (!markSettings(row.annotation) || row.text.length > 256))
+        throw new Error("annotation");
+    if (plan.speech_voice != null && typeof plan.speech_voice !== "string") throw new Error("speech_voice");
     const speech = (plan.speech || []).map(c => `${c.text}|${Math.round(c.duration_us / 1000)}`).join("\n");
     stopPlayback();
     if (state.source) returnToTimeline();
     $("video-speech").value = speech;
+    originalSpeech.voice = plan.speech_voice ?? "";
+    fillOriginalVoice();
     for (const row of extraTracks.values()) row.box.remove();
     extraTracks.clear();
     nextTrack = 0;
