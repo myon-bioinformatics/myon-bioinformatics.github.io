@@ -3831,6 +3831,15 @@ def test_chat_in_chromium_with_pyodide_and_a_gif():
             page.wait_for_function('() => document.documentElement.dataset.chatReady === "true"', timeout=180_000)
             status = page.locator('[data-chat-status]').text_content()
             assert status.startswith('✅ 🐍 3.') and '🔎 6 files' in status, status
+            send = page.get_by_role('button', name='send', exact=True)
+            chat_input = page.locator('[data-chat-input]')
+            for width in (320, 1280):
+                page.set_viewport_size({'width': width, 'height': 800})
+                assert send.inner_text() == 'Send'
+                button_box, input_box = send.bounding_box(), chat_input.bounding_box()
+                assert button_box and input_box and button_box['height'] < input_box['height']
+                assert abs(button_box['y'] + button_box['height'] - input_box['y'] - input_box['height']) <= 1
+            page.set_viewport_size({'width': 640, 'height': 800})
             frames.append((page.screenshot(), '💬 ' + status))
             bot = page.locator('[data-chat-who="bot"]')
 
@@ -3841,7 +3850,7 @@ def test_chat_in_chromium_with_pyodide_and_a_gif():
                 else:
                     page.fill('[data-chat-input]', text)
                     page.press('[data-chat-input]', 'Enter')
-                # 💬 PySaiyanWeBoo's chat shows ⏳ at once and turns ➤ back on when the answer is in
+                # 💬 PySaiyanWeBoo's chat shows ⏳ at once and re-enables Send when the answer is in
                 page.wait_for_function('n => document.querySelectorAll("[data-chat-who=bot]").length > n'
                                        ' && !document.querySelector("[data-chat-send]").disabled', arg=count, timeout=300_000)
                 if done:
