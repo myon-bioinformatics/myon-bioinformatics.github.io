@@ -2436,7 +2436,7 @@ hints[4]{target,title,text}:
 
 ```toon
 app: motion
-words[81]{name,text}:
+words[97]{name,text}:
   script,📝 原稿
   script_note,Markdown＋TOON。`---` で区切った1枚が1場面、見出しが字幕、`|1500` で長さ（ms）。図（DRAgoWing の棒・折れ線・動く図など）がコマになります。
   draw,🎨 コマにする
@@ -2484,6 +2484,22 @@ words[81]{name,text}:
   studio_track_appearance_en,Track appearance
   studio_appearance_all,🌐 全体
   studio_appearance_all_en,🌐 All tracks
+  add_tracks,⋯ トラックを追加
+  add_tracks_en,⋯ Add tracks
+  add_display,＋ 表示
+  add_display_en,＋ Display
+  add_speech,＋ 読み上げ
+  add_speech_en,＋ Narration
+  display_track,表示
+  display_track_en,Display
+  voice,声
+  voice_en,Voice
+  voice_default,端末の既定
+  voice_default_en,Device default
+  remove_track,トラックを削除
+  remove_track_en,Remove track
+  extra_tracks_note,表示と読み上げは別です。各行の末尾に |1200 で表示・読み上げの区間を指定できます。声は端末にあるものからトラックごとに選べます。端末の読み上げ音声はWebMに入りません。
+  extra_tracks_note_en,Display and narration are independent. Append |1200 to set a cue duration in milliseconds. Choose an installed voice per narration track. Device speech is not recorded in WebM.
   sound,🔊 サウンド
   speech,🗣️ 読み上げ
   speech_note,1行が1フレーズ。任意で `|1200` のように長さ（ms）を付けます。未指定は文字数から見積ります。
