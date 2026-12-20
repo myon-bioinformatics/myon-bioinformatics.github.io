@@ -9,6 +9,14 @@ import subprocess
 import tempfile
 
 
+def _window_passed(verdict, *, frames, expected_hz):
+    if expected_hz is not None:
+        return verdict["ok"]
+    # A low whole-window RMS can hide a brief click. SSIS already reports
+    # half-open, sample-peak-based silence spans relative to this window.
+    return verdict["silence_spans"] == [{"start": 0, "end": frames}]
+
+
 def check(recording, windows):
     """Decode, then ask SSIS to judge pitch or silence, with no video re-encoding."""
     from ssislib.audio_probe import verify_audio_probe
@@ -43,7 +51,7 @@ def check(recording, windows):
         if hi > len(samples) or lo >= hi:
             raise ValueError("Requested window is not fully present in the decoded audio")
         verdict = verify_audio_probe(samples[lo:hi], rate=rate, expected_hz=hz)
-        passed = not verdict["not_silent"] if hz is None else verdict["ok"]
+        passed = _window_passed(verdict, frames=hi - lo, expected_hz=hz)
         result.append({**verdict, "ok": passed, "start_s": start, "stop_s": stop, "expected_hz": hz})
     return result
 
