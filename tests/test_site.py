@@ -16,6 +16,7 @@ from pathlib import Path
 from urllib.parse import quote, urlparse
 
 import pytest
+from pysaiyanweboo import UI_FONT
 
 ROOT = Path(__file__).resolve().parents[1]
 SITE_READ = __import__('runpy').run_path(str(ROOT / 'tools/rich_markdown.py'))['read']   # 📄 a page of docs/site.md
@@ -914,7 +915,7 @@ def test_pyramid_sort_wave_panel_is_pswb_module_with_canonical_links():
     assert 'data-pyramid-config="{&quot;bars&quot;:280}"' in panel
     traces = json.loads(re.search(r"<script type=\"application/json\" data-psw-traces>(.*?)</script>", panel, re.S)[1])
     assert len(traces) == 9 and [t["status"] for t in traces].count("capped") == 1   # 🌊 Bogo Sort alone stops at its cap
-    assert "font-family:Meiryo,メイリオ,sans-serif" in panel
+    assert f"font-family:{UI_FONT}}}" in panel and "system-ui" not in panel   # 🔤 PSWB's own default, Meiryo first
     for repo in ("PySaiyanWeBoo", "ascii_artist", "FluidFullSpeedSimulation", "DRAgoWing"):
         assert f"https://github.com/myon-bioinformatics/{repo}" in panel, repo
     assert not (SITE / "tools/pyramid-sort-wave/index.html").is_file()
@@ -933,8 +934,8 @@ def test_etch_sketch_panel_is_pswb_module_with_two_dials_and_canonical_links():
     assert "Horizontal dial" not in panel and "Vertical dial" not in panel   # 🌐 no English dial name is left to be spoken
     for button, name in (("es-shake", "shake"), ("es-motion", "sensor")):
         assert f'class="es-btn {button}">{words[name]}</button>' in panel, button
-    assert "DeviceMotionEvent.requestPermission" in panel and "font-family:Meiryo,メイリオ,sans-serif" in panel
-    assert "font-family:system-ui,sans-serif" not in panel   # 🔤 the demo's own stack was restated
+    assert "DeviceMotionEvent.requestPermission" in panel and f"font-family:{UI_FONT};" in panel   # 🔤 PSWB's own default, Meiryo first
+    assert "system-ui" not in panel
     for repo in ("PySaiyanWeBoo", "FluidFullSpeedSimulation", "SciSeqInfSuites", "DRAgoWing"):
         assert f"https://github.com/myon-bioinformatics/{repo}" in panel, repo
     assert not (SITE / "tools/etch-sketch/index.html").is_file()
