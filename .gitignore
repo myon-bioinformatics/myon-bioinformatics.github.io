@@ -21,7 +21,7 @@ Thumbs.db
 
 .generated-site/
 _site/
-# Generated at build time by scripts/project_pages.py (hashes in pswb-assets.lock.json); never committed.
+# Generated at build time by scripts/project_pages.py; never committed.
 /index.html
 tools/projects/
 tools/vendor/pswb/css/

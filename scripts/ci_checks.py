@@ -161,7 +161,10 @@ def _cmd_capture_stagehand_screenshots(_args: argparse.Namespace) -> int:
 
 def _dirs_equal(a: Path, b: Path) -> bool:
     cmp = filecmp.dircmp(a, b)
-    if cmp.left_only or cmp.right_only or cmp.diff_files or cmp.funny_files:
+    if cmp.left_only or cmp.right_only or cmp.common_funny:
+        return False
+    # filecmp defaults to shallow metadata comparison and caches matching stats.
+    if any((a / name).read_bytes() != (b / name).read_bytes() for name in cmp.common_files):
         return False
     return all(_dirs_equal(a / sub, b / sub) for sub in cmp.common_dirs)
 

@@ -1,11 +1,11 @@
 """Generate the shared browser assets from the locked PySaiyanWeBoo dependency (main).
 
 The generator is the ``pysaiyanweboo`` module from the ``pages`` dependency group (a git dependency following main,
-resolved to one commit in ``uv.lock``; ``uv run --locked --only-group pages`` installs it). ``pswb-assets.lock.json`` records that commit and the
-SHA-256 of every output, so a build fails closed when the installed module is not the
-pinned commit or when its output drifted from the lock. The generated files are not kept in git: ``--output DIR``
-writes them (Pages overlays them on its build), ``--stage DIR`` writes the whole site for tests and local previews,
-and ``--refresh-lock`` rewrites the lock after ``uv lock --upgrade-package pysaiyanweboo``.
+resolved to one commit in ``uv.lock``; ``uv run --locked --only-group pages`` installs it).
+Normal generation verifies the installed commit against that sole pin. The generated assets and their
+SHA-256 receipt are not kept in git: ``--output DIR`` writes them, and ``--stage DIR`` writes the whole
+site for tests and local previews. CI compares two independent generations byte for byte.
+``--refresh-content`` only refreshes the public JSON and README table from the manuscript.
 
 The 🧰 Tools cards (scripts/front_page.py ``PORTAL``) list the practical pages, each one working on what the visitor brings:
 the 💬 cross-repo chat (scripts/chat.py, run by Pyodide in the page; its card's ``record`` indexes the other repositories at deploy
@@ -54,6 +54,8 @@ ASSET_BASE = 'tools/vendor/pswb/'
 ASSETS = ('js/navigation.js', 'js/ui.js', 'js/records.js', 'js/current-item.js', 'js/coordinates.js', 'js/async-task.js', 'js/studio-audio.js', 'js/media-timeline.js', 'js/element-appearance.js', 'js/imagestudio.js', 'js/sfx.js', 'js/nli-judge.js', 'js/local-model.js')   # 📜 the modules a page or a tool imports
 # 🎨 one sheet per page: the top's core.css (tokens, base, components, modern), the Tools screen's bundle.css (every sheet)
 STYLESHEET_BUNDLES = {'css/bundle.css': 'bundled_css', 'css/core.css': 'core_css'}
+SHARED_ASSET_PATHS = frozenset(ASSET_BASE + name for name in (*ASSETS, *STYLESHEET_BUNDLES))
+ASSET_RECEIPT = ASSET_BASE + 'generated.lock.json'  # published evidence, never a build input
 DISTRIBUTION = 'pysaiyanweboo'
 WORLD_CSS_ASSET = 'tools/worlds/world.css'
 WORLD_JS_ASSET = 'tools/worlds/world.js'
@@ -1968,22 +1970,24 @@ def _site_url() -> str:
 
 
 def generate(root: Path = ROOT, ui=None, commit: str | None = None) -> dict[str, bytes]:
-    lock = json.loads((root / 'pswb-assets.lock.json').read_text(encoding='utf-8'))
-    if lock['schema'] != 'pswb-generated/3':
-        raise ValueError('unsupported generated asset lock')
     commit = commit or installed_commit()
     verify_pin(commit, root)
-    if commit != lock['commit']:
-        raise ValueError(f'generator provenance mismatch: installed {commit[:8]}, lock {lock["commit"][:8]}')
     if ui is None:
         import pysaiyanweboo as ui
-    result = render(ui)                         # 🔒 what the pinned generator writes: locked by hash
-    if set(lock['outputs']) != set(result):
-        raise ValueError('generated output paths differ from the shared assets')
-    for target, data in result.items():
-        if hashlib.sha256(data).hexdigest() != lock['outputs'][target]:
-            raise ValueError(f'generated asset hash mismatch: {target}')
-    return {**result, **render_pages(ui, root)}   # 🧰 this site's own parts: built from its source, which git already holds
+    result = render(ui)
+    if result.keys() != SHARED_ASSET_PATHS or not all(result.values()):
+        raise ValueError('generated output paths or empty assets differ from the shared assets')
+    pages = render_pages(ui, root)
+    if any(name.startswith(ASSET_BASE) for name in pages):
+        raise ValueError('site pages may not replace shared assets')
+    receipt = {
+        'schema': 'pswb-generated/3',
+        'generator': 'pysaiyanweboo (pyproject.toml pages group)',
+        'commit': commit,
+        'outputs': {target: hashlib.sha256(data).hexdigest() for target, data in result.items()},
+    }
+    result[ASSET_RECEIPT] = (json.dumps(receipt, indent=2) + '\n').encode()
+    return {**result, **pages}
 
 
 def validate_output(output: Path, root: Path = ROOT) -> None:
@@ -2013,13 +2017,12 @@ def _write_site(output: Path, root: Path, generated: dict[str, bytes]) -> None:
         payload['tools/listen/python.json'] = json.dumps(music.python_sources(root), ensure_ascii=False).encode()
     payload[SHELL_PAGE] = render_shell(ui, panels, samples, doors=snapshot[1])
     payload[SAVE_SOURCES] = json.dumps(save_sources(root), ensure_ascii=False).encode()   # 🐍 beside the screen: fetched on the first 📄 📊
+    if any(payload.get(name) != generated[name] for name in (*SHARED_ASSET_PATHS, ASSET_RECEIPT)):
+        raise ValueError('site assembly replaced shared assets or their receipt')
     for name, data in payload.items():
         path = output / name
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(data)
-    # Publish the active asset provenance beside the generated files.
-    (output / ASSET_BASE / 'generated.lock.json').write_bytes(
-        (root / 'pswb-assets.lock.json').read_bytes())
 
 
 def copy_source(output: Path, root: Path = ROOT) -> None:
@@ -2040,7 +2043,7 @@ def copy_source(output: Path, root: Path = ROOT) -> None:
 def stage(output: Path, root: Path = ROOT) -> None:
     """Stage the public static files and generated files for tests and local previews."""
     validate_output(output, root)
-    generated = generate(root)  # Fail closed before copying anything; keep the exact verified bytes.
+    generated = generate(root)  # Verify provenance before copying anything; keep the exact generated bytes.
     copy_source(output, root)
     stage_tools(output, root)   # 🧰 first: the screen takes in the tools that are its panels
     _write_site(output, root, generated)
@@ -2068,7 +2071,7 @@ def stage_gradation(output: Path, level: str, root: Path = ROOT) -> None:
                        check=True, cwd=copy)
 
 
-README_TOOLS = ('<!-- 🧰 tools: --refresh-lock writes this table from the cards (front_page.py PORTAL) -->', '<!-- /🧰 tools -->')
+README_TOOLS = ('<!-- 🧰 tools: --refresh-content writes this table from the cards (front_page.py PORTAL) -->', '<!-- /🧰 tools -->')
 
 
 def tools_readme() -> str:
@@ -2089,28 +2092,18 @@ def tools_readme() -> str:
     return '\n'.join(rows)
 
 
-def refresh_lock(root: Path = ROOT) -> dict:
-    """After uv.lock moves PySaiyanWeBoo: rewrite the lock from the installed generator (its shared assets; the generated files are not kept in
-    git), the public JSON the front page's manuscript publishes (``front_page.public_json``), and README's table of the cards
-    (``tools_readme``), which a new card also changes."""
-    import pysaiyanweboo as ui
-    commit = installed_commit()
-    verify_pin(commit, root)
-    lock = {
-        'schema': 'pswb-generated/3',
-        'generator': 'pysaiyanweboo (pyproject.toml pages group)',
-        'commit': commit,
-        'outputs': {target: hashlib.sha256(data).hexdigest() for target, data in render(ui).items()},
-    }
-    (root / 'pswb-assets.lock.json').write_text(json.dumps(lock, indent=2) + '\n', encoding='utf-8')
-    for name, text in _front_module().public_json(root).items():         # 📤 profile.json / projects.json from the manuscript (docs/site.md)
-        (root / name).write_text(text, encoding='utf-8')
+def refresh_content(root: Path = ROOT) -> tuple[str, ...]:
+    """Refresh only the checked-in public JSON and README table from the manuscript."""
+    verify_pin(installed_commit(), root)
+    files = _front_module().public_json(root)
     readme = root / 'README.md'
-    if readme.is_file():                                                  # 🧰 the table between its marks, nothing else
+    if readme.is_file():
         text = readme.read_text(encoding='utf-8')
         start, end = (text.index(mark) for mark in README_TOOLS)
-        readme.write_text(text[:start + len(README_TOOLS[0])] + '\n' + tools_readme() + '\n' + text[end:], encoding='utf-8')
-    return lock
+        files['README.md'] = text[:start + len(README_TOOLS[0])] + '\n' + tools_readme() + '\n' + text[end:]
+    for name, text in files.items():
+        (root / name).write_text(text, encoding='utf-8')
+    return tuple(files)
 
 
 def main(argv=None):
@@ -2120,8 +2113,8 @@ def main(argv=None):
     parser.add_argument('--stage', type=Path, help='write the whole site (source tree plus generated assets) under this directory')
     parser.add_argument('--gradation', choices=_rich().GRADATION, metavar='LEVEL',
                         help=f"📶 with --stage: every 🧰 page's manuscript cut to LEVEL ({' / '.join(_rich().GRADATION)})")
-    parser.add_argument('--refresh-lock', action='store_true',
-                        help="rewrite pswb-assets.lock.json from the installed generator, profile.json / projects.json from docs/site.md, and the README's 🧰 table from the cards")
+    parser.add_argument('--refresh-content', action='store_true',
+                        help="rewrite profile.json / projects.json from docs/site.md and the README's 🧰 table from the cards")
     parser.add_argument('--record-samples', type=Path, metavar='DIR',
                         help="🎥 record a moving sample of every repository's Pages and of every 🧰 Tools card's page under DIR/media/pages/ (Chromium; best effort)")
     parser.add_argument('--record', type=Path, metavar='DIR',
@@ -2141,16 +2134,16 @@ def main(argv=None):
                                        stand_ins={name: sample_stand_in(title) for name, (_, title) in tools.items()})))
     if args.record:
         print('\n'.join(record(args.record)))
-    if args.refresh_lock:
-        print(json.dumps(refresh_lock(), indent=2))
+    if args.refresh_content:
+        print(json.dumps(refresh_content(), indent=2))
     if args.output:
         build(args.output)
     if args.gradation and not args.stage:
         parser.error('--gradation goes with --stage DIR')
     if args.stage:
         stage_gradation(args.stage, args.gradation) if args.gradation else stage(args.stage)
-    if not (args.refresh_lock or args.output or args.stage or args.copy_source or args.record_samples or args.record):
-        parser.error('give --output DIR, --stage DIR, --refresh-lock, --record DIR and/or --record-samples DIR')
+    if not (args.refresh_content or args.output or args.stage or args.copy_source or args.record_samples or args.record):
+        parser.error('give --output DIR, --stage DIR, --refresh-content, --record DIR and/or --record-samples DIR')
 
 
 if __name__ == '__main__':

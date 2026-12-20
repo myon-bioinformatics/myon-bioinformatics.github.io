@@ -221,20 +221,22 @@ def test_stagehand_v4_python_surface():
 
 
 def test_installed_generator_is_the_locked_commit():
-    lock = json.loads((ROOT / 'pswb-assets.lock.json').read_text())
-    assert lock['schema'] == 'pswb-generated/3' and set(lock) == {'schema', 'generator', 'commit', 'outputs'}
-    assert assets.installed_commit() == lock['commit'] == assets.pinned_commit()
+    assert assets.installed_commit() == assets.pinned_commit()
 
 
-def test_generated_files_match_the_lock_and_are_not_committed(tmp_path, monkeypatch):
+def test_generated_files_match_the_receipt_and_are_not_committed(tmp_path, monkeypatch):
     payload = assets.generate()
-    lock = json.loads((ROOT / 'pswb-assets.lock.json').read_text())
+    receipt = json.loads(payload[assets.ASSET_RECEIPT])
+    assert receipt['schema'] == 'pswb-generated/3'
+    assert receipt['commit'] == assets.pinned_commit()
+    assert set(receipt['outputs']) == assets.SHARED_ASSET_PATHS
+    assert not (ROOT / 'pswb-assets.lock.json').exists()
     ignored = [line for line in (ROOT / '.gitignore').read_text().splitlines() if line.startswith('tools/')]
-    assert set(lock['outputs']) == {name for name in payload if name.startswith(assets.ASSET_BASE)}   # 🔒 the generator's assets only
+    assert set(receipt['outputs']) == {name for name in payload if name.startswith(assets.ASSET_BASE) and name != assets.ASSET_RECEIPT}
     for name, data in payload.items():
-        assert not (ROOT / name).exists() or name.startswith(tuple(ignored)), name   # generated at build time, never committed
-        if name in lock['outputs']:
-            assert hashlib.sha256(data).hexdigest() == lock['outputs'][name]
+        assert not (ROOT / name).exists() or name.startswith(tuple(ignored)), name
+        if name in receipt['outputs']:
+            assert hashlib.sha256(data).hexdigest() == receipt['outputs'][name]
     # Observe the actual locked build, including both HTML entrances. The
     # footer's canonical page_doors parser must see the same front document
     # once, not a second render or a process-global navigation cache.
@@ -262,7 +264,10 @@ def test_generated_files_match_the_lock_and_are_not_committed(tmp_path, monkeypa
         else:
             assert (tmp_path / name).read_bytes() == data
     assert (tmp_path / assets.SHELL_PAGE).is_file()
-    assert json.loads((tmp_path / assets.ASSET_BASE / 'generated.lock.json').read_text())['commit'] == lock['commit']
+    published = json.loads((tmp_path / assets.ASSET_RECEIPT).read_text())
+    assert published == receipt
+    assert all(hashlib.sha256((tmp_path / name).read_bytes()).hexdigest() == digest
+               for name, digest in published['outputs'].items())
 
 
 def test_stage_reuses_verified_output_without_a_second_generation(tmp_path, monkeypatch):
@@ -301,28 +306,53 @@ def test_stage_does_not_copy_or_build_when_verification_fails(tmp_path, monkeypa
     assert not output.exists()
 
 
-@pytest.mark.parametrize('tamper', ['output', 'path', 'commit', 'installed', 'schema'])
+@pytest.mark.parametrize('tamper', ['missing', 'path', 'empty', 'commit', 'installed', 'collision'])
 def test_tampering_fails_before_writing(tmp_path, tamper, monkeypatch):
     root = tmp_path / 'source'
     root.mkdir()
-    lock_path = Path(shutil.copy2(ROOT / 'pswb-assets.lock.json', root))
-    shutil.copy2(ROOT / 'uv.lock', root)
-    lock = json.loads(lock_path.read_text())
-    if tamper == 'output':
-        lock['outputs'][assets.ASSET_BASE + 'css/base.css'] = '0' * 64
+    pin = Path(shutil.copy2(ROOT / 'uv.lock', root))
+    import pysaiyanweboo as ui
+    rendered = assets.render(ui)
+    if tamper == 'missing':
+        rendered.pop(assets.ASSET_BASE + 'js/ui.js')
     elif tamper == 'path':
-        lock['outputs']['../escape.js'] = lock['outputs'].pop(assets.ASSET_BASE + 'js/ui.js')
+        rendered['../escape.js'] = rendered.pop(assets.ASSET_BASE + 'js/ui.js')
+    elif tamper == 'empty':
+        rendered[assets.ASSET_BASE + 'js/ui.js'] = b''
     elif tamper == 'commit':
-        lock['commit'] = '0' * 40
+        pin.write_text(pin.read_text().replace(assets.pinned_commit(), '0' * 40))
     elif tamper == 'installed':
-        monkeypatch.setattr(assets, 'installed_commit', lambda distribution=assets.DISTRIBUTION: '1' * 40)
+        monkeypatch.setattr(assets, 'installed_commit', lambda: '1' * 40)
     else:
-        lock['schema'] = 'pswb-generated/2'
-    lock_path.write_text(json.dumps(lock))
+        monkeypatch.setattr(assets, 'render_pages', lambda *_: {assets.ASSET_RECEIPT: b'bad'})
+    monkeypatch.setattr(assets, 'render', lambda _: rendered)
     output = tmp_path / 'built'
     with pytest.raises(ValueError):
         assets.build(output, root)
     assert not output.exists()
+
+
+@pytest.mark.parametrize('tamper', ['bytes', 'missing', 'extra'])
+def test_repeat_generation_checks_actual_bytes(tmp_path, tamper):
+    from scripts.ci_checks import _dirs_equal
+    import os
+    left, right = tmp_path / 'first', tmp_path / 'second'
+    left.mkdir()
+    right.mkdir()
+    for folder in (left, right):
+        target = folder / 'asset.js'
+        target.write_bytes(b'first')
+        os.utime(target, (1, 1))
+    assert _dirs_equal(left, right)
+    target = right / 'asset.js'
+    if tamper == 'bytes':
+        target.write_bytes(b'other')
+        os.utime(target, (1, 1))  # equal size and mtime must not hide a changed byte
+    elif tamper == 'missing':
+        target.unlink()
+    else:
+        (right / 'extra.js').write_bytes(b'extra')
+    assert not _dirs_equal(left, right)
 
 
 def test_missing_or_non_git_install_is_rejected():
@@ -355,10 +385,10 @@ def test_explicit_main_ignores_process_arguments(tmp_path, monkeypatch):
     assert (tmp_path / assets.ASSET_BASE / 'generated.lock.json').is_file()
 
 
-@pytest.mark.parametrize('flags', [[], ['--unknown']])
+@pytest.mark.parametrize('flags', [[], ['--unknown'], ['--refresh-lock']])
 def test_invalid_main_arguments_do_not_write(flags, monkeypatch):
     monkeypatch.setattr(assets, 'build', lambda *a: pytest.fail('unexpected build'))
-    monkeypatch.setattr(assets, 'refresh_lock', lambda *a: pytest.fail('unexpected refresh'))
+    monkeypatch.setattr(assets, 'refresh_content', lambda *a: pytest.fail('unexpected refresh'))
     with pytest.raises(SystemExit) as error:
         assets.main(flags)
     assert error.value.code == 2
@@ -569,14 +599,16 @@ def test_refresh_and_cli_output_are_reproducible(tmp_path):
         (root / '.test-deps/makimono').symlink_to(ROOT / '.test-deps/makimono', target_is_directory=True)
     output = tmp_path / 'cli-output'
     result = run_cli(root / 'scripts/project_pages.py',
-                     '--refresh-lock', '--output', str(output))
+                     '--refresh-content', '--output', str(output))
     assert result.returncode == 0, result.stderr
     chat_sources = json.loads((output / assets.CHAT_SOURCES).read_text(encoding='utf-8'))
     assert chat_sources['mcp_inprocess.py'] == (root / 'tools/vendor/lab/mcp_inprocess.py').read_text(encoding='utf-8')
-    assert json.loads(result.stdout) == json.loads((ROOT / 'pswb-assets.lock.json').read_text())
+    assert set(json.loads(result.stdout)) == {'profile.json', 'projects.json'}
+    assert not (root / 'pswb-assets.lock.json').exists()
+    assert json.loads((output / assets.ASSET_RECEIPT).read_text())['commit'] == assets.pinned_commit()
     assets.build(tmp_path / 'function-output', root)
     for name, data in assets.generate(root).items():
-        assert not (root / name).exists()                         # refresh rewrites the lock only
+        assert not (root / name).exists()                         # refresh rewrites manuscript-derived content only
         if '#' in name:                                           # 🧰 published inside tools/index.html
             continue
         assert (output / name).read_bytes() == data
@@ -588,30 +620,38 @@ def test_refresh_and_cli_output_are_reproducible(tmp_path):
     assert result.returncode == 0, result.stderr
 
 
-@pytest.mark.parametrize('failure', ['commit', 'render'])
+@pytest.mark.parametrize('failure', ['commit', 'manuscript'])
 def test_failed_refresh_preserves_previous_snapshot(tmp_path, monkeypatch, failure):
     root = tmp_path / 'source'
-    vendor = root / 'tools/vendor'
-    vendor.mkdir(parents=True)
-    shutil.copytree(ROOT / 'tools/vendor/pswb', vendor / 'pswb')
-    for name in ('uv.lock', 'pswb-assets.lock.json'):
+    root.mkdir()
+    for name in ('uv.lock', 'profile.json', 'projects.json'):
         shutil.copy2(ROOT / name, root)
     before = {p.relative_to(root): p.read_bytes() for p in root.rglob('*') if p.is_file()}
     if failure == 'commit':
         monkeypatch.setattr(assets, 'installed_commit', lambda: '0' * 40)
     else:
-        def broken_render(ui):
-            raise ValueError('render failure')
-        monkeypatch.setattr(assets, 'render', broken_render)
+        def broken_manuscript(_root):
+            raise ValueError('manuscript failure')
+        monkeypatch.setattr(assets._front_module(), 'public_json', broken_manuscript)
     with pytest.raises(ValueError):
-        assets.refresh_lock(root)
+        assets.refresh_content(root)
     assert {p.relative_to(root): p.read_bytes() for p in root.rglob('*') if p.is_file()} == before
 
 
+def test_content_refresh_never_renders_shared_assets(tmp_path, monkeypatch):
+    shutil.copy2(ROOT / 'uv.lock', tmp_path)
+    monkeypatch.setattr(assets._front_module(), 'public_json', lambda _: {'profile.json': '{}', 'projects.json': '[]'})
+    monkeypatch.setattr(assets, 'render', lambda _: pytest.fail('unexpected shared asset generation'))
+    assert set(assets.refresh_content(tmp_path)) == {'profile.json', 'projects.json'}
+    assert (tmp_path / 'profile.json').read_text() == '{}'
+    assert (tmp_path / 'projects.json').read_text() == '[]'
+    assert {p.name for p in tmp_path.iterdir()} == {'uv.lock', 'profile.json', 'projects.json'}
+
+
 def test_invalid_output_does_not_refresh(monkeypatch):
-    monkeypatch.setattr(assets, 'refresh_lock', lambda: pytest.fail('unexpected refresh'))
+    monkeypatch.setattr(assets, 'refresh_content', lambda: pytest.fail('unexpected refresh'))
     with pytest.raises(ValueError, match='source snapshot'):
-        assets.main(['--refresh-lock', '--output', str(ROOT)])
+        assets.main(['--refresh-content', '--output', str(ROOT)])
 
 
 # ═══ ⏱️ repos API timeout ════════════════════════════════════════════════════════════════════════════════

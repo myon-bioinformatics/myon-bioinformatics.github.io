@@ -984,11 +984,11 @@ def test_portal_exposes_expected_pages():
 
 
 def test_readme_lists_every_card_as_the_cards_say():
-    """🧰 README's table of the tools is the cards' (``tools_readme``, written by --refresh-lock between its marks): a new card is a new
+    """🧰 README's table of the tools is the cards' (``tools_readme``, written by --refresh-content between its marks): a new card is a new
     row, with what it does, who makes it and its links."""
     readme = (ROOT / 'README.md').read_text(encoding='utf-8')
     start, end = (readme.index(mark) for mark in PAGES.README_TOOLS)
-    assert readme[start + len(PAGES.README_TOOLS[0]):end].strip() == PAGES.tools_readme(), 'run: python scripts/project_pages.py --refresh-lock'
+    assert readme[start + len(PAGES.README_TOOLS[0]):end].strip() == PAGES.tools_readme(), 'run: python scripts/project_pages.py --refresh-content'
     assert PAGES.tools_readme().count('\n| ') == len(PAGES._front_module().PORTAL) + 1
 
 
@@ -2274,7 +2274,7 @@ def test_public_json_is_written_from_the_manuscript():
     front = _front()
     assert front.public_json(ROOT) == {name: (ROOT / name).read_text(encoding='utf-8')
                                        for name in ('profile.json', 'projects.json')}, \
-        'profile.json / projects.json differ from docs/site.md: run scripts/project_pages.py --refresh-lock'
+        'profile.json / projects.json differ from docs/site.md: run scripts/project_pages.py --refresh-content'
     intro = front.intro_section_html(ROOT)
     assert '📦 Projects' not in intro and 'projects[' not in intro                      # 👋 the intro shows only its own section
     assert '🧑‍💻 Profile' not in intro and 'currentFocus[' not in intro
