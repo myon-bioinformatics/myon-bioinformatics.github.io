@@ -408,7 +408,7 @@ PORTAL = [_card(card) for card in _shelf(manuscript())]
 
 
 def public_json(root: Path | None = None) -> dict[str, str]:
-    """📤 The public JSON written from the manuscript, exactly as committed (``project_pages.py --refresh-lock`` writes it)."""
+    """📤 The public JSON written from the manuscript, exactly as committed (``project_pages.py --refresh-content`` writes it)."""
     data = manuscript(root)
     return {name: json.dumps(data[key], indent=2, ensure_ascii=False) + '\n'
             for name, key in (('profile.json', 'profile'), ('projects.json', 'projects'))}

@@ -114,7 +114,7 @@ Pages の入口は残し、個別の手書きHTML・中間生成・検査の重�
 
 🧭 エラー指南: ヘッダーの 💬 横断チャットに `/guide ImportError` または `No module named 'yaml'` のような一部の文を入れると、Err-o-RoadRunner の `error-guide/1` ナレッジグラフから、確かめること・直し方の候補・実際の CI 事例を表示します。`/triage` にログを貼ったときも補足します。公開時に CaChereCyCle の `Err-o-RoadRunner.error-guide` を CCCC 自身の `get` でSHA-256検証して取り出し、チャットには検索用の JSON だけを配布します（モデルの追加ダウンロードなし）。キャッシュが欠落・不一致のときは指南だけを表示せず、既存の `/triage` はそのまま使用できます。字面の n-gram TF-IDF は意味埋め込みとは区別し、修正候補を根本原因の確定とは扱いません。
 
-<!-- 🧰 tools: --refresh-lock writes this table from the cards (front_page.py PORTAL) -->
+<!-- 🧰 tools: --refresh-content writes this table from the cards (front_page.py PORTAL) -->
 | 🏷️ 道具 | 📝 説明 | 🛠️ 組み立てる場所 | 🧩 部品の提供元 | 🔗 開く |
 | --- | --- | --- | --- | --- |
 | 📝 文書生成工房 |  | このサイト | markdown · ascii_artist · DRAgoWing · Ironmate · PySaiyanWeBoo · myon-bioinformatics | [📝 Better than Word](https://myon-bioinformatics.github.io/tools/#better-than-word) · [📗 書き方の手引き](https://myon-bioinformatics.github.io/tools/#handbook) |
@@ -140,7 +140,7 @@ Pages の入口は残し、個別の手書きHTML・中間生成・検査の重�
 | `make` | このサイトが作る道具。`scripts/project_pages.py` の関数（`モジュール:関数` なら `scripts/モジュール.py` の関数）の名前。関数はページか、`{置き場所: 中身}`（`#パネル` 1 つと、一緒に置くファイル）を返す |
 | `record` | 公開のたびに記録するもの（`--record`）。`output` を受け取る `make` は、その記録から作る |
 
-どれを書いても、パネル・🚪・🏠・タブ・掲示板・この表まで自動でそろいます。新しい道具を足すときは、カードを 1 件足して `python scripts/project_pages.py --refresh-lock` で表と lock を書き直します。
+どれを書いても、パネル・🚪・🏠・タブ・掲示板・この表まで自動でそろいます。新しい道具を足すときは、カードを 1 件足して `python scripts/project_pages.py --refresh-content` で表と公開 JSON を書き直します。
 
 🧰 Tools are built for deployment by `scripts/project_pages.py --record` and placed at `tools/<card id>/`. For 📽️ 画像・スライド工房, Portfolio assembles the editor and presets using the pinned PySaiyanWeBoo package, and reads only the current Office model and PPTX shell from the checked-out Ironmate revision. It does not run the old Ironmate site builder. Other external tools still build from their configured repositories; a tool that could not be built shows a ⏸ panel. Ironmate's project metadata is in `project-ironmate.json`.
 
@@ -312,7 +312,7 @@ BrowserTestKit が経路を解決・実行して証跡を検証し、PythDRagora
 
 ## 🔄 カードの手入れ
 
-掲載対象は `api/repos.json`（毎日の Update repos API）が決めます。説明文・追加トピックを足すときは [docs/site.md](docs/site.md) の 📦 Projects の TOON 表を、プロフィール（見出し・スキル・経歴・いまの関心）を直すときは同じ原稿の 🧑‍💻 Profile の TOON 表を直し、`uv run --locked python scripts/project_pages.py --refresh-lock` で `projects.json`・`profile.json` を書き直します（形は [docs/ssot.md](docs/ssot.md)）。ピン留めリポジトリからカードを自動生成する処理はなく、`projects.json` を定期更新する workflow もありません。
+掲載対象は `api/repos.json`（毎日の Update repos API）が決めます。説明文・追加トピックを足すときは [docs/site.md](docs/site.md) の 📦 Projects の TOON 表を、プロフィール（見出し・スキル・経歴・いまの関心）を直すときは同じ原稿の 🧑‍💻 Profile の TOON 表を直し、`uv run --locked python scripts/project_pages.py --refresh-content` で `projects.json`・`profile.json` を書き直します（形は [docs/ssot.md](docs/ssot.md)）。ピン留めリポジトリからカードを自動生成する処理はなく、`projects.json` を定期更新する workflow もありません。
 
 ---
 
@@ -331,7 +331,7 @@ BrowserTestKit が経路を解決・実行して証跡を検証し、PythDRagora
 | 🎞️ evidence GIF shots | 10 | | 🪄 4次元ポケットシミュレーション needs the recorded FFSS / DRAgoWing build, so it is not in the local GIF |
 
 🌐 Avatars and badges are external and were refused (listed per shot in the receipt).
-📦 The shared Web UI is one git dependency following main (the `pages` group in `pyproject.toml` → PySaiyanWeBoo, resolved to one commit in `uv.lock`; `uv run --locked --only-group pages` installs it); `pswb-assets.lock.json` records that commit and the SHA-256 of what that generator writes (`tools/vendor/pswb/`); the 🧰 panels are built from this repository's own source and are not in it, so a change to a tool no longer touches the lock. The front page (`index.html`) is built by `scripts/front_page.py` from the manuscript `docs/site.md` and `api/repos.json`: the profile and projects in each display mode (cards, XML-like, JSON, Markdown) are rendered in Python, and the colour themes are PySaiyanWeBoo's palettes. It is not in the lock, because the repository catalog is refreshed by a workflow. None of these files are kept in git: the Pages build writes them, `uv run --locked python scripts/project_pages.py --stage .generated-site` writes the whole site for tests and local previews, and `--refresh-lock` rewrites the lock after the pin moves. To move the pin, run `uv lock --upgrade-package pysaiyanweboo`, review the resolved commit in `uv.lock`, and refresh. The three vendored copies of `web_ui.py` (two generators and a 92 KB adapter) are gone.
+📦 The shared Web UI is one git dependency following main (the `pages` group in `pyproject.toml` → PySaiyanWeBoo, resolved to one commit in `uv.lock`; `uv run --locked --only-group pages` installs it). The installed generator must match that pin. The build creates the shared assets and publishes their commit and SHA-256 receipt in `tools/vendor/pswb/generated.lock.json`; the receipt is not a source lock. The front page (`index.html`) is built by `scripts/front_page.py` from the manuscript `docs/site.md` and `api/repos.json`; the 🧰 panels are built from this repository's source. None of these generated browser files are kept in git. CI compares independent generations byte for byte. `uv run --locked python scripts/project_pages.py --stage .generated-site` builds the whole site for tests and local previews. To move the pin, run `uv lock --upgrade-package pysaiyanweboo` and review the resolved commit in `uv.lock`. The three vendored copies of `web_ui.py` (two generators and a 92 KB adapter) are gone.
 
 🔁 Re-record (the site as CI builds it; 🧾 the plan is the receipt's):
 
@@ -444,7 +444,7 @@ uv run --locked --only-group browser python -m pytest tests/test_site.py -k chat
 カードの文言や DRAgoWing のピンを変えるときの手順:
 
 1. DRAgoWing のピンを動かすときは、`vendor.lock.json` の DRAgoWing の 3 行の `ref` と `commit` を新しいコミットのフル SHA にします。そのコミットのファイルを `vendor/dragowing/` に置き直し、`blob_sha` と `sha256` を書き直します。CI の Vendor lock と同じ `python -S vendor_sync.py check --manifest vendor.lock.json` で確かめられます。
-2. `uv run --locked python scripts/project_pages.py --refresh-lock` で、README の道具の表と `pswb-assets.lock.json` を書き直します。カードの題名や説明を変えたときも同じです。
+2. `uv run --locked python scripts/project_pages.py --refresh-content` で、README の道具の表と公開 JSON を書き直します。カードの題名や説明を変えたときも同じです。
 3. `uv run --locked python -m pytest tests/test_listen_lab.py tests/test_fleet.py tests/test_site.py` で確かめます。
 
 ### 🌍 ワールド
@@ -549,15 +549,15 @@ Verification: `uv run --locked pytest tests` (includes the canonical-data check 
 ```sh
 uv run --locked python scripts/project_pages.py --stage .generated-site   # the whole site; the Node browser specs serve it
 uv run --locked python scripts/project_pages.py --output /tmp/portfolio-site  # the generated files only
-uv run --locked python scripts/project_pages.py --refresh-lock
+uv run --locked python scripts/project_pages.py --refresh-content
 uv run --locked python -c "from scripts.project_pages import main; main(['--output', '/tmp/portfolio-site'])"
 ```
 
 `main(argv=None)` uses process arguments when omitted and accepts an explicit argument
-list after import. Both `--output` and `--refresh-lock` may be supplied together.
-Normal generation verifies the installed git commit, dependency pin and all asset hashes
-before writing output. Refresh only accepts the installed commit specified in the pin;
-rendering or provenance failures leave the previous lock and checked-in assets intact.
+list after import. Both `--output` and `--refresh-content` may be supplied together.
+Normal generation checks the installed git commit and asset paths before writing output,
+then publishes a receipt of the generated asset hashes. Content refresh updates only the
+public JSON and README table; provenance or manuscript errors leave them intact.
 
 ## 📄 License
 
