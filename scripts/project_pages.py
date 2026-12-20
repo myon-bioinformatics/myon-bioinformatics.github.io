@@ -427,8 +427,10 @@ const recordSource = (name, pdbId) => {
     officialLinks.append(anchor);
   }
 };
-const renderDeposited = report => {
+const renderDeposited = (report, pdbId) => {
   const list = $("deposited-list");
+  const kinds = {disulf: labelNames["disulfide-candidate"], saltbr: labelNames["salt-bridge-candidate"],
+                 hydrog: labelNames["hydrogen-bond-candidate"], metalc: words.conn_metalc};
   const entries = report.records.map(entry => {
     const li = document.createElement("li");
     const heading = document.createElement("strong");
@@ -438,6 +440,36 @@ const renderDeposited = report => {
     heading.textContent = [entry.record, type && word("conn_type", {type}),
                            distance && !["?", "."].includes(distance) && word("conn_distance", {distance}),
                            entry.line && word("conn_line", {line: entry.line})].filter(Boolean).join(" ｜ ");
+    if (entry.record === "_struct_conn") {
+      const end = (partner, resolved) => {
+        if (resolved) return atomDescription(resolved);
+        const deposited = (...names) => names.map(name => fields[`_struct_conn.${partner}_${name}`])
+          .find(value => value && !["?", "."].includes(value));
+        const chain = deposited("auth_asym_id", "label_asym_id"), residue = deposited("auth_comp_id", "label_comp_id");
+        const residueId = deposited("auth_seq_id", "label_seq_id"), name = deposited("label_atom_id");
+        return chain && residue && residueId && name
+          ? word("conn_end", {chain, residue, residue_id: residueId, name}) : null;
+      };
+      const ends = [end("ptnr1", entry.ends?.[0]), end("ptnr2", entry.ends?.[1])];
+      if (ends.every(Boolean)) {
+        const summary = document.createElement("div");
+        summary.className = "molecule-deposited-summary";
+        const kind = kinds[type] || (type?.startsWith("covale") ? words.conn_covale : type);
+        summary.textContent = [ends.join(" ↔ "),
+                               distance && !["?", "."].includes(distance) && `${distance} Å`,
+                               kind && word("conn_registered", {kind})].filter(Boolean).join(" ｜ ");
+        li.append(summary);
+      }
+      const evidence = document.createElement("a");
+      evidence.href = pdbId ? `https://files.rcsb.org/download/${pdbId}.cif`
+        : "https://mmcif.wwpdb.org/dictionaries/mmcif_pdbx_v50.dic/Categories/struct_conn.html";
+      evidence.target = "_blank";
+      evidence.rel = "noopener noreferrer";
+      evidence.textContent = `${words.conn_evidence}: ${pdbId ? words.rcsb_mmcif : words.conn_dictionary}`;
+      const evidenceRow = document.createElement("div");
+      evidenceRow.append(evidence);
+      li.append(evidenceRow);
+    }
     li.append(heading);
     if (entry.raw !== undefined) {
       const original = document.createElement("pre");
@@ -582,7 +614,7 @@ async function show(text, format, name, pdbId = null) {
       .then(annotations => {
         if (shown !== mine) return;
         mine.connectionsSha256 = annotations.source_sha256;
-        renderDeposited(annotations);
+        renderDeposited(annotations, mine.pdbId);
       })
       .catch(error => {
         if (shown !== mine) return;
@@ -690,6 +722,7 @@ MOLECULE_CSS = ('#molecule-view{position:relative;width:100%;height:min(64vh,480
                 '#molecule-deposited-list{overflow-wrap:anywhere}'
                 '#molecule-deposited-list li{margin-block:8px;padding-block:4px;border-block-end:1px solid var(--ui-border,#8888)}'
                 '#molecule-deposited-list pre{white-space:pre-wrap;overflow-wrap:anywhere}'
+                '.molecule-deposited-summary{font-weight:600;margin-block:2px}'
                 '.molecule-deposited-field{display:flex;flex-wrap:wrap;gap:4px 12px;margin-block:2px}'
                 '.molecule-deposited-field code{overflow-wrap:anywhere;min-width:0}'
                 '#molecule-element-bar{display:flex;height:12px;border:1px solid var(--ui-border,#888);border-radius:6px;overflow:hidden}'
