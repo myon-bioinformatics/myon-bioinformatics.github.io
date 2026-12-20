@@ -94,11 +94,13 @@ SPECTRUM_DIR = "spectrum"
 SVG_WIDTH = 480
 SVG_HEIGHT = 320
 SVG_FONT_SIZE = 15
-# 🌗 ライトとダーク。文字（ink）と線（line）は背景に対して WCAG のコントラスト比 4.5 以上（テストで確かめる）。
+# 🌗 ライトとダーク: サイト共通の auto テーマの2つ（PySaiyanWeBoo の auto_theme_tokens: light は github-like、dark は modern）。
+# 背景・文字（ink）・線（line）は --ui-bg・--ui-fg・--ui-accent。この CLI は標準ライブラリだけで動くので値を書くが、
+# 共通テーマと同じであることと WCAG のコントラスト比 4.5 以上はテストで確かめる。
 # グリッドとゼロ線は描かない（背景に近い色の線を残さない）。
 THEMES = {
-    "light": {"background": "#ffffff", "ink": "#1f2328", "line": "#0550ae"},
-    "dark": {"background": "#0d1117", "ink": "#e6edf3", "line": "#58a6ff"},
+    "light": {"background": "#ffffff", "ink": "#1f2328", "line": "#0969da"},
+    "dark": {"background": "#0d1117", "ink": "#d1f7c4", "line": "#7ee787"},
 }
 MIN_CONTRAST = 4.5
 SITE_FOLDER = "media/listen/"   # the site's copy, beside tools/ (the panel is built for tools/)
