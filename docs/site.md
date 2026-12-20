@@ -3171,7 +3171,7 @@ PDB・mmCIF・SDF・XYZ のファイルか PDB ID の原子を 3Dmol で回し�
 
 ```toon
 app: molecule
-words[80]{name,text}:
+words[86]{name,text}:
   geometry-contact,📏 すべて
   hydrogen-bond-candidate,🔗 水素結合
   salt-bridge-candidate,⚡ 塩橋
@@ -3230,6 +3230,12 @@ words[80]{name,text}:
   conn_type,"型 {type}"
   conn_distance,"登録距離 {distance} Å"
   conn_line,"原文行 {line}"
+  conn_end,"{chain}鎖 {residue}{residue_id} / {name}"
+  conn_registered,"{kind}（登録）"
+  conn_evidence,📖 証跡
+  conn_dictionary,_struct_conn 定義（wwPDB）
+  conn_covale,🔗 共有結合
+  conn_metalc,🧲 金属配位
   counted,"{title} · {count} 件"
   atom,"モデル {model} / {chain}鎖 {residue}{residue_id} / {element} {name}{altloc} #{id} · ({xyz}) Å"
   relation,"{ends} ｜ {distance} Å ｜ {kinds}（未確定）"
