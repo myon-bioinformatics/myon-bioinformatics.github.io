@@ -25,19 +25,9 @@ _RM = runpy.run_path(str(ROOT / "tools/rich_markdown.py"))
 TITLE, WORDS, _ = _RM["app_words"](_RM["read"](MANUSCRIPT), "motion")
 # 📝 The 📝 原稿 the panel opens with: the page's ````markdown example (## 📝 原稿の例).
 EXAMPLE = next(iter(re.findall(r"^````markdown\n(.*?)\n````$", _RM["read"](MANUSCRIPT), re.S | re.M)), "")   # 📶 none when the page is cut
-def _studio_appearance():
-    import importlib.util
-    spec = importlib.util.spec_from_file_location(
-        "portfolio_studio_appearance", ROOT / "scripts/studio_appearance.py")
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
-
-
-_SA = _studio_appearance()
-VIDEO_TRACK_COLORS = _SA.VIDEO_DEFAULT_COLORS
-VENDOR_JS = _SA.VENDOR_JS
-vendor_js_asset = _SA.vendor_js_asset
+from pswlib.element_appearance import TRACK_COLORS   # 🎨 PSWB's palette and element-appearance.js
+VIDEO_TRACK_COLORS = {"speech": TRACK_COLORS[0], "sfx": TRACK_COLORS[2], "gif": TRACK_COLORS[1]}
+VIDEO_TRACK_SIZES = {"speech": 36}   # 🗣️ the caption over a 720 × 1280 frame
 
 SCRIPT_WORDS = ("speech", "sfx", "gif", "captions", "timeline", "no_timeline", "empty", "exporting", "playing", "no_webm", "saved_webm",
                 "mp4_exporting", "mp4_saved", "mp4_unavailable",
@@ -183,7 +173,7 @@ def studio_js() -> str:
     """Browser module: one observed clock for speech, SFX, GIF holds, timeline, and optional WebM."""
     return r"""import {createMediaTimeline, mediaDurationUs, mediaSpanTrack, secondsToMediaUs} from "../vendor/pswb/js/media-timeline.js";
 import "../vendor/pswb/js/records.js";
-import {bindStudioTrackAppearance, explicitAppearance, keptAppearance, resolveAppearance, defaultAppearance, applyTrackChrome, paintTimelineAppearances, appearanceFontCss} from "../vendor/portfolio-studio-appearance.js";
+import {bindStudioTrackAppearance, explicitAppearance, keptAppearance, resolveAppearance, defaultAppearance, applyTrackChrome, paintTimelineAppearances, appearanceFontCss} from "../vendor/pswb/js/element-appearance.js";
 
 const $ = id => document.getElementById(id);
 const editor = document.querySelector("[data-video-editor]");
@@ -1110,7 +1100,7 @@ hydrateVideoAppearances(JSON.parse(script.dataset.look));
 syncVideoTrackChrome();
 appearancePicker?.syncFields();
 refreshPreview();
-""".replace("VIDEO_DEFAULT_COLORS", json.dumps(_SA.VIDEO_DEFAULT_COLORS)).replace("VIDEO_DEFAULT_SIZES", json.dumps(_SA.VIDEO_DEFAULT_SIZES))
+""".replace("VIDEO_DEFAULT_COLORS", json.dumps(VIDEO_TRACK_COLORS)).replace("VIDEO_DEFAULT_SIZES", json.dumps(VIDEO_TRACK_SIZES))
 
 
 def editor_html() -> str:
@@ -1142,4 +1132,4 @@ def motion_document(ui) -> str:
 
 def motion_panel(ui) -> dict[str, str]:
     """🧰 Tools maker: the #motion panel and its studio module."""
-    return {PANEL: motion_document(ui), PLAYER: studio_js(), **vendor_js_asset(ROOT)}
+    return {PANEL: motion_document(ui), PLAYER: studio_js()}

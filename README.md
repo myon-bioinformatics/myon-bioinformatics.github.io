@@ -559,6 +559,39 @@ Normal generation checks the installed git commit and asset paths before writing
 then publishes a receipt of the generated asset hashes. Content refresh updates only the
 public JSON and README table; provenance or manuscript errors leave them intact.
 
-## 📄 License
+## Record the Motion workshop from a terminal
 
+Stage normally, then drive the actual workshop in a fresh Chromium session.
+The output suffix selects native WebM or native H.264 MP4; MP4 is only offered
+when supported and there are no effect files. Narration remains preview-only.
+Attach original media separately; paths inside a plan are not opened by the CLI.
+
+```sh
+uv run --locked --only-group pages python scripts/project_pages.py --stage /tmp/portfolio
+uv run --locked --group browser python -m scripts.motion_capture \
+  --site /tmp/portfolio --plan motion.json --output motion.webm \
+  --effect tone.wav 0.8
+```
+
+For a Motion `.toon` plan, put an existing Ironmate checkout on `PYTHONPATH`
+(or install Ironmate in the calling environment). Ironmate only decodes the
+editable structure; the browser records through the same controls as the site.
+An FCPXML tree is not a Motion edit plan. `--visual FILE` may be repeated for
+image assets and `--chromium PATH` selects an existing executable.
+
+For an audio acceptance check, run the optional probe with an existing
+SciSeqInfSuites checkout on `PYTHONPATH` and FFmpeg/ffprobe on `PATH`:
+
+```sh
+PYTHONPATH=/path/to/SciSeqInfSuites python -m scripts.motion_wave_check motion.webm \
+  --window 0.2 0.6 silence --window 1.0 1.55 440 --window 2.1 2.7 silence
+```
+
+The probe uses video-relative seconds, checks only the requested windows, and
+returns 1 for a failed expectation or 2 when the file cannot be evaluated
+(for example, an MP4 with no audio stream). FFmpeg only decodes for the probe;
+it is not used to record or transcode the video.
+
+## 📄 License
 [MIT](license)（Copyright (c) 2023 myon）.
+

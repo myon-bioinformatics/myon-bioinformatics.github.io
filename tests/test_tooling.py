@@ -569,7 +569,6 @@ def test_refresh_and_cli_output_are_reproducible(tmp_path):
         *(path for path, _ in load_module('fixture_rich_markdown_presets', 'tools/rich_markdown.py').preset_entries() if '#' not in path),
         'scripts/london-dragon.json', 'scripts/chat.py', 'scripts/publish_composition.py', 'scripts/song_toon.py',
         'scripts/cli_support.py',   # 🔗 load_module: the scripts' one sibling-module loader (#622)
-        'scripts/studio_appearance.py',   # 🎵 composer TOON + shared track appearance helper (JS staged from Python)
         'tools/vendor/lab/mcp_inprocess.py', 'tools/vendor/lab/LICENSE',                    # the chat's required stdlib provider
         'vendor/xprobe.py', 'vendor/xprobe-LICENSE',                                      # the chat's canonical search provider
         'scripts/listen_lab.py', 'vendor/ssislib/__init__.py', 'vendor/ssislib/wave.py', 'vendor/ssislib/result_summary.py', 'vendor/ssislib/signal.py',   # 🎧 the listen card's maker and what it loads
@@ -799,11 +798,9 @@ def test_publish_checks_the_staged_music_view_has_its_player_and_song_model(tmp_
     for name in ('tools/vendor/pswb/js/studio-audio.js', PLAYER):
         (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
         (tmp_path / name).write_text('', encoding='utf-8')
-    from scripts.studio_appearance import VENDOR_JS
-    with pytest.raises(ValueError, match=r'portfolio-studio-appearance\.js'):
+    with pytest.raises(ValueError, match=r'pswb/js/element-appearance\.js'):                   # 🎨 PSWB's track appearance
         publish(tmp_path)
-    (tmp_path / VENDOR_JS).parent.mkdir(parents=True, exist_ok=True)
-    (tmp_path / VENDOR_JS).write_text('', encoding='utf-8')
+    (tmp_path / 'tools/vendor/pswb/js/element-appearance.js').write_text('', encoding='utf-8')
     with pytest.raises(ValueError, match=r'media-timeline\.js'):
         publish(tmp_path)
     (tmp_path / 'tools/vendor/pswb/js/media-timeline.js').write_text('', encoding='utf-8')
@@ -839,7 +836,7 @@ def test_the_composer_mounts_with_the_python_song_model_and_pswb_player(tmp_path
     assert not attach_music_view(panels)
     player = audition_js('https://runtime.example/pyodide/')
     assert 'import {pythonRoom} from "../vendor/pswb/js/async-task.js";' in player and '.mjs"' not in player.replace('audition.mjs', '')
-    assert 'portfolio-studio-appearance.js' in player
+    assert 'from "../vendor/pswb/js/element-appearance.js";' in player and 'portfolio-studio-appearance' not in player
     assert 'id: track.id || box.dataset.trackId' in player
     assert player.index('const restored = boxes.map(') < player.index('trackAppearances.clear();')
     assert player.index('trackAppearances.set(id, appearance);') < player.index('applyTrack(box, restored[index].track)')
@@ -851,7 +848,7 @@ def test_the_composer_mounts_with_the_python_song_model_and_pswb_player(tmp_path
     # track moved as a whole), then Ironmate's MusicXML, which opens as typed
     sources = python_sources(ROOT)
     assert {'makimono_pyodide.py', 'queryu.py', 'ssislib/signal.py', 'ironlib/music_xml.py', 'ironlib/xml_structure.py',
-            'song_toon.py', 'studio_appearance.py'} <= set(sources)
+            'song_toon.py', 'pswlib/element_appearance.py', 'pswlib/html.py', 'pswlib/__init__.py'} <= set(sources)
     assert any(name.startswith('toon_format/') for name in sources)
     for name, text in sources.items():
         (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)

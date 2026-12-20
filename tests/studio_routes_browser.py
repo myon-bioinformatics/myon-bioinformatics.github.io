@@ -1213,6 +1213,40 @@ def test_molecule_viewer_loads_3dmol_on_demand_and_turns_the_atoms(molecule_chro
         expect(deposited.first).to_contain_text("CYS B    2")
         # Input-declared SSBOND is never relabeled as verified chemistry.
         expect(page.locator("#molecule-official-source")).to_contain_text("公式登録由来とは未確認")
+        # A deposited _struct_conn also gets a one-line summary in the candidate
+        # line's shape (registered, not 未確定), an evidence link, and the full fields.
+        cif = (b"data_demo\nloop_\n_atom_site.group_PDB\n_atom_site.id\n_atom_site.type_symbol\n"
+               b"_atom_site.label_atom_id\n_atom_site.label_comp_id\n_atom_site.label_asym_id\n"
+               b"_atom_site.label_seq_id\n_atom_site.Cartn_x\n_atom_site.Cartn_y\n_atom_site.Cartn_z\n"
+               b"ATOM 1 S SG CYS A 1 0 0 0\nATOM 2 S SG CYS B 2 2.004 0 0\n#\n"
+               b"loop_\n_struct_conn.id\n_struct_conn.conn_type_id\n"
+               b"_struct_conn.ptnr1_label_asym_id\n_struct_conn.ptnr1_label_comp_id\n"
+               b"_struct_conn.ptnr1_label_seq_id\n_struct_conn.ptnr1_label_atom_id\n"
+               b"_struct_conn.ptnr2_label_asym_id\n_struct_conn.ptnr2_label_comp_id\n"
+               b"_struct_conn.ptnr2_label_seq_id\n_struct_conn.ptnr2_label_atom_id\n"
+               b"_struct_conn.pdbx_dist_value\n"
+               b"disulf1 disulf A CYS 1 SG B CYS 2 SG 2.004\n#\n")
+        page.locator("#molecule-file").set_input_files(files=[
+            {"name": "disulf.cif", "mimeType": "chemical/x-mmcif", "buffer": cif}])
+        expect(status).to_contain_text("disulf.cif")
+        expect(page.locator("#molecule-deposited-count")).to_have_text(
+            "登録された接続注釈（全文） · 1 件", timeout=180000)
+        deposited_details.locator("summary").click()
+        summary = page.locator(".molecule-deposited-summary")
+        expect(summary).to_have_count(1)
+        expect(summary).to_contain_text("CYS1")
+        expect(summary).to_contain_text("CYS2")
+        expect(summary).to_contain_text("2.004 Å ｜ 🟡 S–S（登録）")
+        evidence = deposited.first.locator("a")
+        expect(evidence).to_contain_text("📖 証跡")
+        expect(evidence).to_have_attribute(
+            "href", "https://mmcif.wwpdb.org/dictionaries/mmcif_pdbx_v50.dic/Categories/struct_conn.html")
+        expect(deposited.first).to_contain_text("_struct_conn.ptnr1_label_atom_id")
+        page.locator("#molecule-file").set_input_files(files=[
+            {"name": "salt.pdb", "mimeType": "chemical/x-pdb", "buffer": pdb}])
+        expect(status).to_contain_text("salt.pdb")
+        expect(page.locator("#molecule-deposited-count")).to_have_text(
+            "登録された接続注釈（全文） · 1 件", timeout=180000)
         measured = page.locator("#molecule-measured")
         page.evaluate("""() => {
           window.moleculeInvocations = [];
@@ -2617,3 +2651,30 @@ def test_video_mp4_uses_real_native_mime_or_keeps_webm(staged_chromium, width):
         expect(page.locator("#video-sfx-list li")).to_have_count(1)
         assert control.evaluate("e => e.hidden")
         assert not page.locator("#video-export").evaluate("e => e.hidden")
+
+
+@pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires staged Video Studio")
+def test_video_capture_cli_uses_real_download(tmp_path):
+    import sys
+
+    plan = tmp_path / "plan.json"
+    plan.write_text(json.dumps({"schema": "portfolio-video-plan/1",
+                               "speech": [{"text": "CLI export", "duration_us": 900000}]}))
+    output = tmp_path / "motion.webm"
+    # Reuse the staged build of this CI job. The standalone CLI serves it via BTK.
+    origin = os.environ["STUDIO_ORIGIN"]
+    # The browser entry point uses the public controls, with no stubbed encoder.
+    from scripts.motion_capture import capture
+    with sync_playwright() as pw, pw.chromium.launch(
+        executable_path=os.environ.get("STUDIO_CHROME")
+    ) as chrome, chrome.new_context(accept_downloads=True) as ctx:
+        data = capture(ctx.new_page(), origin, plan, output, timeout_ms=15000)
+    assert data["duration_us"] == 900000
+    assert output.read_bytes().startswith(b"\x1a\x45\xdf\xa3")
+
+    denied = subprocess.run(
+        [sys.executable, "-m", "scripts.motion_capture", "--site", str(tmp_path),
+         "--plan", str(plan), "--output", str(output)],
+        capture_output=True, text=True, timeout=10,
+    )
+    assert denied.returncode == 1 and "tools/index.html" in denied.stderr
