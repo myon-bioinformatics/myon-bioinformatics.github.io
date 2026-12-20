@@ -55,7 +55,7 @@ CSS = """
 #video-stage{position:relative;width:min(100%,22.5rem);aspect-ratio:9/16;margin:0 auto 1rem;border:1px solid var(--ui-border);border-radius:8px;background:#111;overflow:hidden}
 @media(max-width:600px){#video-stage{width:min(100%,22.5rem,23.625vh)}}
 #video-stage img,#video-stage canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#111}
-#video-caption{position:absolute;left:0;right:0;bottom:0;margin:0;padding:.75rem 1rem;color:#fff;text-align:center;font:600 1rem/1.35 Meiryo,メイリオ,sans-serif;text-shadow:0 1px 2px #000;background:linear-gradient(transparent,rgba(0,0,0,.65))}
+#video-caption{position:absolute;left:0;right:0;bottom:0;margin:0;padding:.75rem 1rem;color:#fff;text-align:center;font:600 1rem/1.35 var(--ui-font);text-shadow:0 1px 2px #000;background:linear-gradient(transparent,rgba(0,0,0,.65))}
 #video-lab fieldset{margin:.75rem 0;padding:.75rem;border:1px solid var(--ui-border);border-left:4px solid var(--studio-track-color,var(--ui-border));border-radius:8px}
 .ui-studio-track-appearance{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;margin:.5rem 0}
 .ui-studio-track-appearance label{display:flex;align-items:center;gap:.35rem}

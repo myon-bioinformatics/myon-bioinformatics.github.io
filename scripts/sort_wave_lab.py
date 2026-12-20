@@ -34,11 +34,8 @@ def pyramid_panel(ui):
         # 🌊 FFSS sorts at build time (its defaults: 280 bars, seed 42, Bogo capped at 1000); the Canvas only replays them.
         ffss = runpy.run_path(str(ROOT / "vendor/pyramid_sort_wave_ffss.py"))   # 📦 vendor.lock.json pins it
         traces = [dataclasses.asdict(trace) for trace in ffss["run_experiment"]()]
-        # 🔤 This site asks for Meiryo first on every page (the Pages font check);
-        # the module's own stack is the one declaration restated here.
-        demo = pyramid_sort_wave_html(title=title, element_id="pyramid-sort-wave-demo", traces=traces).replace(
-            'font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif',
-            "font-family:Meiryo,メイリオ,sans-serif")
+        # 🔤 PSWB draws it in its own UI_FONT (Meiryo first, as the Pages font check asks); nothing restated here
+        demo = pyramid_sort_wave_html(title=title, element_id="pyramid-sort-wave-demo", traces=traces)
         # 🔢 The view's h1 is its title; the module's algorithm name is a heading under it (#620: one h1 per view).
         heading = '<h1 class="psw-title" data-psw-title>'
         if demo.count(heading) != 1:
@@ -55,9 +52,8 @@ def etch_panel(ui):
     from pswlib.etch_sketch_ui import etch_sketch_html
 
     def make(title, words):
-        # 📐 multiples of 8; 🔤 Meiryo first; 🌐 the manuscript's icons and words (PSWB escapes them)
+        # 📐 multiples of 8; 🔤 PSWB's UI_FONT by default; 🌐 the manuscript's icons and words (PSWB escapes them)
         return etch_sketch_html(title=title, element_id="etch-sketch-demo", width=480, height=320,
-                                font="Meiryo,メイリオ,sans-serif",
                                 words={name: words[name] for name in
                                        ("shake", "sensor", "dial_x", "dial_y", "horizontal", "vertical")})
 

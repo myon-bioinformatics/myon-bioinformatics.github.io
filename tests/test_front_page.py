@@ -2977,18 +2977,19 @@ def test_reduced_motion_stops_card_movement(page, site):
 # ═══ 🖼️ brand and reachability ═════════════════════════════════════════════════════════════════════════════════
 
 def test_round_face_parts_take_colors_from_settings_and_go_back(page):
-    """🫧 ⚙️'s round-face row (PySaiyanWeBoo's part picker): 🎨 recolors 目, the 🧰 page opens with it, 🧽🧽 puts every part back and
-    nothing is kept. Writes test-results/round-face/round-face-parts-<UTC>.gif."""
+    """🫧 ⚙️'s round-face row (PySaiyanWeBoo's part picker): 🫧 is the sensory face's drawing (頭・頬・目・口), 🎨 recolors 目, the 🧰
+    page opens with it, 🧽🧽 puts every part back and nothing is kept. Writes test-results/round-face/round-face-parts-<UTC>.gif."""
     import pysaiyanweboo as ui
     page.set_viewport_size({"width": 392, "height": 848})
     page.goto("/")
-    eyes = "getComputedStyle(document.querySelector('.ui-chrome .ui-gaze-eyes'), '::before').backgroundColor"
+    eyes = "getComputedStyle(document.querySelector('.ui-chrome .ui-gaze .ui-face-eye')).fill"
     drawn = page.evaluate(eyes)
+    assert drawn == "rgb(255, 255, 255)" and page.locator(".ui-chrome .ui-gaze svg .ui-face-head").count() == 1   # one drawing, no CSS face
     cam = ui.GifCamera(page)
     menu = page.locator('.ui-chrome [data-menu="settings"]')
     menu.locator("> summary").click()
     row = menu.locator("[data-chrome-face]")                                          # 🌐 the top may speak English: by role, not words
-    assert row.locator("select option").evaluate_all("o => o.map(n => n.value)") == ["head", "eyes"]
+    assert row.locator("select option").evaluate_all("o => o.map(n => n.value)") == [p["id"] for p in ui.round_face_parts()]
     cam.hold(400)
     row.locator("select").select_option("eyes")
     row.locator("input[type=color]").fill("#ff0000")

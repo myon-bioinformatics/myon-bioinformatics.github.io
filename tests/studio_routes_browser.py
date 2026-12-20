@@ -343,7 +343,7 @@ def test_pixel_art_in_unified_editor_exports_svg_and_undoes(browser, studio_orig
     page = _page(browser, studio_origin, mobile=mobile)
     try:
         studio = _studio(page, studio_origin, "slide-studio")
-        studio.locator("#pixel-editor summary").click()
+        studio.locator("#pixel-editor > summary").click()   # its own summary; ⋯ 範囲の色を置換 nests another
         studio.wait_for_function("() => !!window.IronmateWorkbench?.grid")
         studio.locator("#generate").click()
         before = studio.evaluate("IronmateSlideStudio.deck.slides[IronmateSlideStudio.active].layers.length")
