@@ -2580,3 +2580,40 @@ def test_video_annotations_stay_visual_and_export_to_gif(staged_chromium, width)
           return list;
         }""", list(result))
         assert intervals == [[1000, True], [1000, True], [1000, True]]
+
+
+@pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires staged Video Studio")
+@pytest.mark.parametrize("width", [320, 1280])
+def test_video_mp4_uses_real_native_mime_or_keeps_webm(staged_chromium, width):
+    with staged_chromium.new_context(viewport={"width": width, "height": 800}, accept_downloads=True) as context:
+        page = context.new_page()
+        page.goto(os.environ["STUDIO_ORIGIN"] + "/tools/#motion")
+        page.wait_for_function("uiViews.current === 'motion'")
+        page.locator("#video-speech").fill("MP4|800")
+        supported = page.evaluate("Boolean(globalThis.MediaRecorder?.isTypeSupported('video/mp4;codecs=avc1.42001f'))")
+        control = page.locator("#video-export-mp4")
+        assert control.evaluate("e => e.hidden") == (not supported)
+        if supported:
+            menu = page.locator('#tools-chrome [data-menu="save"]')
+            with page.expect_download(timeout=15000) as download:
+                menu.locator(":scope > summary").click()
+                menu.locator("[data-chrome-io-row] button").filter(has_text="MP4").click()
+            data = Path(download.value.path()).read_bytes()
+            assert download.value.suggested_filename.endswith(".mp4") and data[4:8] == b"ftyp"
+            dimensions = page.evaluate("""async ([bytes]) => {
+              const video=document.createElement('video'), url=URL.createObjectURL(new Blob(
+                [new Uint8Array(bytes)],{type:'video/mp4'}));
+              video.muted=true; video.src=url;
+              try { await video.play(); return [video.videoWidth,video.videoHeight]; }
+              finally {video.pause(); URL.revokeObjectURL(url);}
+            }""", [list(data)])
+            assert dimensions == [720, 1280]
+        # Preserve the existing audio export path instead of silently discarding an effect.
+        tiny_wav = (b"RIFF" + struct.pack("<I", 44) + b"WAVEfmt " +
+                    struct.pack("<IHHIIHH", 16, 1, 1, 8000, 16000, 2, 16) + b"data" +
+                    struct.pack("<I", 8) + bytes(8))
+        page.locator("#video-sfx-files").set_input_files(
+            {"name":"effect.wav","mimeType":"audio/wav","buffer":tiny_wav})
+        expect(page.locator("#video-sfx-list li")).to_have_count(1)
+        assert control.evaluate("e => e.hidden")
+        assert not page.locator("#video-export").evaluate("e => e.hidden")

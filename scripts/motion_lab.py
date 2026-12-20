@@ -40,6 +40,7 @@ VENDOR_JS = _SA.VENDOR_JS
 vendor_js_asset = _SA.vendor_js_asset
 
 SCRIPT_WORDS = ("speech", "sfx", "gif", "captions", "timeline", "no_timeline", "empty", "exporting", "playing", "no_webm", "saved_webm",
+                "mp4_exporting", "mp4_saved", "mp4_unavailable",
                 "studio_track_choose", "studio_appearance_color", "studio_appearance_font", "studio_appearance_size",
                 "studio_appearance_reset", "studio_track_appearance",
                 "add_display", "add_speech", "display_track",
@@ -89,6 +90,7 @@ EDITOR_HTML = """
     <button class="ui-button" type="button" id="video-play">{play}</button>
     <button class="ui-button" type="button" id="video-stop">{stop}</button>
     <button class="ui-button" type="button" id="video-export" data-chrome-io="{export_io}" title="{export_tip}">{export}</button>
+    <button class="ui-button" type="button" id="video-export-mp4" data-chrome-io="{mp4_export}" hidden>{mp4_export}</button>
     <button class="ui-button" type="button" id="video-save-plan" data-chrome-io="{save_plan_io}" title="{save_plan_tip}">{save_plan}</button>
     <label class="ui-button" title="{open_plan_io}">{open_plan}<input type="file" id="video-open-plan" accept=".toon,application/json,.json" hidden data-chrome-io="{open_plan_io}"></label>
   </div>
@@ -594,20 +596,31 @@ const renderTimeline = plan => {
 };
 
 // Keep the displayed plan live while idle; during playback its immutable snapshot drives all lanes.
+const nativeMp4Type = "video/mp4;codecs=avc1.42001f";
+const mp4Offered = plan => !state.source && !plan.sfx.length && !!plan.duration_us
+  && Boolean(globalThis.MediaRecorder?.isTypeSupported?.(nativeMp4Type));
+const updateMp4Option = plan => {
+  const control = $("video-export-mp4");
+  control.hidden = !mp4Offered(plan);
+  control.disabled = Boolean(state.job || state.playing?.record);
+};
 const refreshPreview = () => {
   showLayer();
   if (state.playing) return;
   const plan = buildPlan({assets:true});
   renderTimeline(plan);
+  updateMp4Option(plan);
   $("video-annotation-gif").hidden = !plan.text_tracks?.some(row => row.annotation && row.clips.length);
   paint(plan, 0).catch(error => say(words.cannot_play + error.message));
 };
 
-const playPlan = async ({record = false} = {}) => {
+const playPlan = async ({record = false, format = "webm"} = {}) => {
   stopPlayback();
   const plan = buildPlan({assets:true});
   showLayer();
   if (!plan.duration_us) return say(words.empty);
+  const mp4 = record && format === "mp4";
+  if (mp4 && !mp4Offered(plan)) return say(words.mp4_unavailable);
   renderTimeline(plan);
   let started = performance.now();
   const audios = [];
@@ -637,18 +650,30 @@ const playPlan = async ({record = false} = {}) => {
       const audioTrack = dest.stream.getAudioTracks()[0];
       if (audioTrack) stream.addTrack(audioTrack);
     }
-    const mime = (plan.sfx.length
+    const mime = mp4 ? nativeMp4Type : (plan.sfx.length
       ? ["video/webm;codecs=vp8,opus", "video/webm;codecs=vp9,opus", "video/webm"]
       : ["video/webm;codecs=vp8", "video/webm;codecs=vp9", "video/webm"])
       .find(type => MediaRecorder.isTypeSupported(type)) || "";
-    recorder = mime ? new MediaRecorder(stream, {mimeType: mime, videoBitsPerSecond: 2_500_000})
-      : new MediaRecorder(stream, {videoBitsPerSecond: 2_500_000});
+    try {
+      recorder = mime ? new MediaRecorder(stream, {mimeType: mime, videoBitsPerSecond: 2_500_000})
+        : new MediaRecorder(stream, {videoBitsPerSecond: 2_500_000});
+    } catch (error) {
+      stream.getTracks().forEach(track => track.stop());
+      try { await audioCtx?.close(); } catch {}
+      throw error;
+    }
     recorder.ondataavailable = event => { if (event.data?.size) chunks.push(event.data); };
     const done = new Promise(resolve => { recorder.onstop = () => resolve(new Blob(chunks, {type: recorder.mimeType || "video/webm"})); });
-    recorder.start(50);
+    try { recorder.start(50); }
+    catch (error) {
+      stream.getTracks().forEach(track => track.stop());
+      try { await audioCtx?.close(); } catch {}
+      throw error;
+    }
     started = performance.now();
     state.playing = {raf: 0, audios, recorder, audioCtx, dest, done, record: true, plan};
-    say(words.exporting);
+    updateMp4Option(plan);
+    say(mp4 ? words.mp4_exporting : words.exporting);
   } else {
     state.playing = {raf: 0, audios, record: false, plan};
     say(words.playing);
@@ -669,10 +694,17 @@ const playPlan = async ({record = false} = {}) => {
           recorder.stop();
           const blob = await state.playing.done;
           try { state.playing.audioCtx.close(); } catch {}
-          if (!blob.size) say(words.no_webm);
+          if (mp4) {
+            const header = new Uint8Array(await blob.slice(0,12).arrayBuffer());
+            // MediaRecorder can advertise support without yielding a file. Never rename WebM to MP4.
+            if (!/^video\/mp4(?:;|$)/i.test(blob.type) || header.length < 12 ||
+                String.fromCharCode(...header.slice(4,8)) !== "ftyp") say(words.mp4_unavailable);
+            else { keep("video-kobo.mp4", blob); say(words.mp4_saved); }
+          } else if (!blob.size || !blob.type.startsWith("video/webm")) say(words.no_webm);
           else { keep("video-kobo.webm", blob); say(words.saved_webm); }
         } else say(words.ended);
         stopPlayback(plan.duration_us);
+        updateMp4Option(buildPlan());
         return;
       }
       timeline?.position(position_us);
@@ -903,6 +935,7 @@ const controls = () => {
   for (const id of ["video-play", "video-save-plan"]) $(id).hidden = !!state.source;
   $("video-play").disabled = !!state.job;
   $("video-export").disabled = !!state.job || (!!state.source && !state.story);
+  updateMp4Option(buildPlan());
   $("video-diagram").disabled = !!state.job || !state.story;
   $("video-story").disabled = !!state.job || !!state.story;
   $("video-return").disabled = !!state.job;
@@ -952,6 +985,11 @@ $("video-stop").onclick = () => {
   else if (state.source) returnToTimeline();
   else { stopPlayback(); refreshPreview(); }
   say(words.stopped);
+};
+$("video-export-mp4").onclick = async () => {
+  if (state.job || state.playing?.record) return;
+  try { await playPlan({record:true,format:"mp4"}); }
+  catch { say(words.mp4_unavailable); refreshPreview(); }
 };
 $("video-export").onclick = async () => {
   if (state.job) return;
