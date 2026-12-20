@@ -712,19 +712,6 @@ LINE_COLOR = "#9aa0a6"
 # メイリオは再配布できないので、フォントファイルは同梱しない。
 FONT = "Meiryo, メイリオ, sans-serif"
 
-# Plotly の Viridis を ``to_dict()`` したときと同じ段。
-_VIRIDIS_SCALE = [
-    [0.0, "#440154"],
-    [0.1111111111111111, "#482878"],
-    [0.2222222222222222, "#3e4989"],
-    [0.3333333333333333, "#31688e"],
-    [0.4444444444444444, "#26828e"],
-    [0.5555555555555556, "#1f9e89"],
-    [0.6666666666666666, "#35b779"],
-    [0.7777777777777778, "#6ece58"],
-    [0.8888888888888888, "#b5de2b"],
-    [1.0, "#fde725"],
-]
 
 
 def class_mark(upper) -> tuple[str, str]:
@@ -1011,7 +998,7 @@ def heatmap_figure(rows: list[dict], column: str = "wins_vs_pythag", team_order=
         texttemplate="%{text}",
         textfont=dict(family=FONT, size=14, color="#1a1a1a"),
         customdata=custom,
-        colorscale=_VIRIDIS_SCALE,
+        colorscale="Viridis",   # 🎨 Plotly・plotly_min の名前付きの Viridis（10 段の写しを持たない）
         zmin=zmin,
         zmax=zmax,
         zsmooth=False,
@@ -2409,8 +2396,9 @@ def range_screen_figure(report: dict) -> dict:
               "not_excluded": ("circle-open", "#2866a8"), "undetermined": ("square-open", "#666666"),
               "conflict": ("cross-open", "#883a91")}
     groups = {key: [] for key in states}
-    for candidate in candidates:
-        value = finite(candidate["value"])
+    intervals = []
+    for index, candidate in enumerate(candidates, 1):
+        value = candidate["value"]
         state = candidate["status"]
         if state not in groups:
             raise ValueError("unknown candidate status")
@@ -2419,8 +2407,21 @@ def range_screen_figure(report: dict) -> dict:
         if not isinstance(hard, list) or not isinstance(typical, list):
             raise ValueError("range candidate requires reason lists")
         text = ("hard: " + ", ".join(map(label, hard)) + "; typical: " + ", ".join(map(label, typical)))
-        groups[state].append((value, text))
-    rows.append("Candidates (recorded status)")
+        if not isinstance(value, dict):
+            groups[state].append((finite(value), text))
+            continue
+        if set(value) != {"lower", "upper", "lower_closed", "upper_closed"}:
+            raise ValueError("invalid recorded candidate interval")
+        lo, hi, lc, uc = (value[k] for k in ("lower", "upper", "lower_closed", "upper_closed"))
+        if type(lc) is not bool or type(uc) is not bool:
+            raise ValueError("invalid recorded candidate interval endpoints")
+        lo = None if lo is None else finite(lo)
+        hi = None if hi is None else finite(hi)
+        if lo is not None and hi is not None and (lo > hi or lo == hi and not (lc and uc)):
+            raise ValueError("empty recorded candidate interval")
+        intervals.append((index, state, text, lo, hi, lc, uc))
+    if any(groups.values()) or not intervals:
+        rows.append("Candidates (recorded status)")
     for state, points in groups.items():
         if not points:
             continue
@@ -2429,6 +2430,22 @@ def range_screen_figure(report: dict) -> dict:
                          x=[v for v, _ in points], y=[len(rules)]*len(points),
                          text=[t for _, t in points], marker=dict(symbol=symbol, color=color, size=12),
                          hovertemplate="%{x}<br>%{text}<extra></extra>"))
+    for index, state, text, lo, hi, lc, uc in intervals:
+        row = len(rows)
+        caption = f"Candidate {index} ({state})"
+        ends = [(v, closed, side) for v, closed, side in
+                ((lo, lc, "lower"), (hi, uc, "upper")) if v is not None]
+        if not ends:
+            rows.append(caption + ": no bounds")
+            continue
+        rows.append(caption + (" →" if hi is None else " ←" if lo is None else ""))
+        _, color = states[state]
+        data.append(dict(type="scatter", mode="lines+markers" if len(ends) == 2 else "markers",
+                         name=caption, x=[v for v, _, _ in ends], y=[row]*len(ends),
+                         marker=dict(color=color, size=10,
+                                     symbol=["circle" if closed else "circle-open" for _, closed, _ in ends]),
+                         line=dict(color=color), text=[f"{side}; {text}" for _, _, side in ends],
+                         hovertemplate="%{x}<br>%{text}<extra></extra>", showlegend=False))
     notes = [f"{label(s['id'])}: {label(s['reason'])}" for s in skipped]
     heading = "Recorded range screening" + (" — conflicting premises" if report["status"] == "conflict" else "")
     annotations = ([dict(text="Skipped: " + "; ".join(notes), x=0, y=1.03, xref="paper",
@@ -4262,7 +4279,7 @@ def index_body(
 #
 # render_report。使う側: reports/research.py、Aoi の research/gpt-r001-score-allocation/render_*.py、
 # research_loop/feedback.py（research.build 経由）。Plotly.js の URL（3.6.0、SRI なし）は当時のまま。
-# 文字は FONT と同じ（メイリオ先頭）。テンプレートの中に書いてあり、tests/test_figures.py で一致を確かめる。
+# 文字は FONT（メイリオ先頭）。テンプレートの @@FONT@@ に入れる（_STYLE と同じ）。
 # ====================================================================================================
 
 PLOTLY_URL = 'https://cdn.plot.ly/plotly-3.6.0.min.js'
@@ -4280,7 +4297,7 @@ TEMPLATE = '''<!doctype html>
 <html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>@@TITLE@@</title>
 <style>
-*{box-sizing:border-box}body{margin:0;background:#f3f6fa;color:#182b43;font:16px/1.65 Meiryo,メイリオ,sans-serif}main{max-width:1180px;margin:auto;padding:32px 20px}h1{font-size:clamp(25px,4vw,38px);line-height:1.3}h2{font-size:20px}.eyebrow{color:#1669a5;font-weight:750;letter-spacing:.12em}.controls{display:flex;gap:24px;flex-wrap:wrap;padding:18px 0}select{font:inherit;padding:8px;border:1px solid #8193a9;border-radius:6px;background:white}section{background:white;padding:20px;margin:22px 0;border:1px solid #dce4ed;border-radius:12px}.plot{height:390px}table{border-collapse:collapse;width:100%;font-size:14px}th,td{text-align:right;border-bottom:1px solid #ddd;padding:7px}th:first-child,td:first-child{text-align:left}.scroll{overflow-x:auto}details{margin-top:14px}summary{cursor:pointer;color:#176197}footer{font-size:13px;overflow-wrap:anywhere}.notice{border-left:4px solid #c08125;padding:10px 15px;background:#fff6e6}#status{font-weight:650}@media(max-width:600px){main{padding:20px 10px}section{padding:12px}.plot{height:380px}}
+*{box-sizing:border-box}body{margin:0;background:#f3f6fa;color:#182b43;font:16px/1.65 @@FONT@@}main{max-width:1180px;margin:auto;padding:32px 20px}h1{font-size:clamp(25px,4vw,38px);line-height:1.3}h2{font-size:20px}.eyebrow{color:#1669a5;font-weight:750;letter-spacing:.12em}.controls{display:flex;gap:24px;flex-wrap:wrap;padding:18px 0}select{font:inherit;padding:8px;border:1px solid #8193a9;border-radius:6px;background:white}section{background:white;padding:20px;margin:22px 0;border:1px solid #dce4ed;border-radius:12px}.plot{height:390px}table{border-collapse:collapse;width:100%;font-size:14px}th,td{text-align:right;border-bottom:1px solid #ddd;padding:7px}th:first-child,td:first-child{text-align:left}.scroll{overflow-x:auto}details{margin-top:14px}summary{cursor:pointer;color:#176197}footer{font-size:13px;overflow-wrap:anywhere}.notice{border-left:4px solid #c08125;padding:10px 15px;background:#fff6e6}#status{font-weight:650}@media(max-width:600px){main{padding:20px 10px}section{padding:12px}.plot{height:380px}}
 </style>
 <main><div class="eyebrow">AOI / DRAgoWing</div><h1>@@TITLE@@</h1><p id="intro"></p><div class="controls" id="controls"></div><p id="status" aria-live="polite"></p><div class="notice" id="notes"></div><div id="panels"></div><footer id="provenance"></footer></main>
 <script id="report-data" type="application/json">@@DATA@@</script>
@@ -4301,11 +4318,11 @@ async function draw(){
  const host=document.getElementById('panels');host.querySelectorAll('.plot').forEach(p=>{if(window.Plotly)Plotly.purge(p)});host.replaceChildren();
  for(const p of frame.panels){if(current!==generation)return;const sec=el('section');sec.append(el('h2',p.title),el('p',p.note));const plot=el('div');plot.className='plot';sec.append(plot);
  const details=el('details'),summary=el('summary','数値と分母を表示');details.append(summary);const sc=el('div');sc.className='scroll';const table=el('table'),head=el('thead'),hr=el('tr');p.headers.forEach(h=>hr.append(el('th',h)));head.append(hr);table.append(head);const body=el('tbody');p.rows.forEach(r=>{const tr=el('tr');r.forEach(v=>tr.append(el('td',v)));body.append(tr)});table.append(body);sc.append(table);details.append(sc);sec.append(details);host.append(sec);
- if(window.Plotly){await Plotly.newPlot(plot,p.data,{margin:{l:60,r:20,t:20,b:85},legend:{orientation:'h',y:-.20},paper_bgcolor:'white',plot_bgcolor:'white',...p.layout,font:{family:'Meiryo, メイリオ, sans-serif',color:'#182b43',...(p.layout||{}).font}},{responsive:true,displaylogo:false});}else{plot.textContent='グラフを読み込めません。インターネット接続を確認してください。数値表は利用できます。';plot.style.height='auto'}
+ if(window.Plotly){await Plotly.newPlot(plot,p.data,{margin:{l:60,r:20,t:20,b:85},legend:{orientation:'h',y:-.20},paper_bgcolor:'white',plot_bgcolor:'white',...p.layout,font:{family:'@@FONT@@',color:'#182b43',...(p.layout||{}).font}},{responsive:true,displaylogo:false});}else{plot.textContent='グラフを読み込めません。インターネット接続を確認してください。数値表は利用できます。';plot.style.height='auto'}
  }if(current===generation)window.reportReady=key;
 }
 draw();
-</script></html>'''
+</script></html>'''.replace('@@FONT@@', FONT)
 
 
 # ====================================================================================================

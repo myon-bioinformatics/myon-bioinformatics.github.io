@@ -109,7 +109,42 @@ def _cif_connection(row):
     return {'record': next(iter(row)).split('.', 1)[0], 'fields': row}
 
 
-def _connection_report(records, *, format, source_sha256):
+def _connection_end(fields, partner, atoms):
+    """Resolve one _struct_conn partner to its deposited atom, or None.
+
+    Auth and label identifiers are both accepted because parse_structure keeps
+    the auth spelling; a partner resolves only when exactly one atom matches
+    every deposited identifier, so ambiguous or absent ends stay unresolved
+    instead of being guessed. Symmetry mates are not reconstructed.
+    """
+    def deposited(*names):
+        for name in names:
+            value = fields.get(f'_struct_conn.{partner}_{name}')
+            if value not in (None, '', '.', '?'):
+                return value
+        return None
+    chain = {value for value in (deposited('auth_asym_id'), deposited('label_asym_id')) if value}
+    residue = {value for value in (deposited('auth_comp_id'), deposited('label_comp_id')) if value}
+    seq = {value for value in (deposited('auth_seq_id'), deposited('label_seq_id')) if value}
+    name = deposited('label_atom_id')
+    altloc = fields.get(f'_struct_conn.pdbx_{partner}_label_alt_id')
+    ins_code = fields.get(f'_struct_conn.pdbx_{partner}_PDB_ins_code')
+    if ins_code not in (None, '', '.', '?'):
+        seq |= {value + ins_code for value in seq}
+    if not chain or not residue or not seq or not name:
+        return None
+    matches = [atom for atom in atoms
+               if atom.chain in chain and atom.residue in residue and atom.name == name
+               and atom.residue_id in seq
+               and (altloc in (None, '', '.', '?') or atom.altloc == altloc)]
+    return asdict(matches[0]) if len(matches) == 1 else None
+
+
+def _connection_report(records, *, format, source_sha256, atoms=()):
+    for record in records:
+        if record['record'] == '_struct_conn':
+            record['ends'] = [_connection_end(record['fields'], partner, atoms)
+                              for partner in ('ptnr1', 'ptnr2')]
     return {'schema': 'structure-deposited-connections/1', 'format': format,
             'source_sha256': source_sha256,
             'record_counts': dict(sorted(Counter(record['record'] for record in records).items())),
@@ -418,7 +453,8 @@ def structure_analysis(structure, *, format=None, max_atoms=None, model=None, in
               'geometry': geometry(parsed, model=model, **geometry_options)}
     if records is not None:
         report['connections'] = _connection_report(records, format=parsed['format'],
-                                                   source_sha256=parsed['source_sha256'])
+                                                   source_sha256=parsed['source_sha256'],
+                                                   atoms=_select_structure(parsed, model=model)['atoms'])
     return report
 
 
@@ -604,18 +640,30 @@ def structure_connections(text, *, format='cif'):
 
     mmCIF struct_conn and struct_conn_type loop rows retain all deposited
     fields and their order, without inferring missing links or bond
-    identities. Legacy PDB SSBOND/LINK/CONECT records remain verbatim: CONECT
-    does not by itself establish a chemical bond type. No top-N truncation.
+    identities. Each _struct_conn record also carries ``ends``: the two
+    deposited atoms its partners resolve to (same shape as geometry's
+    atom_references), or None per partner when absent or ambiguous, so a
+    summary line can sit beside the full deposited fields. Legacy PDB
+    SSBOND/LINK/CONECT records remain verbatim: CONECT does not by itself
+    establish a chemical bond type. No top-N truncation. When coordinates
+    cannot be parsed within the atom bound, the deposited records are still
+    returned with unresolved ends.
     """
     if format not in ('cif', 'pdb'):
         raise ValueError('format must be cif or pdb')
     if not isinstance(text, str):
         raise TypeError('text must be a string')
-    if format == 'pdb':
-        records = [_pdb_connection(number, line, record)
-                   for number, line in enumerate(text.splitlines(), 1)
-                   if (record := line[:6].strip()) in _PDB_CONNECTIONS]
-    else:
-        records = [_cif_connection(row) for row in _cif_rows(text, _CIF_CONNECTIONS)]
+    records = []
+    try:
+        parsed = _parse_structure(text, format=format, max_atoms=20000, connections=records)
+    except ValueError:
+        if format == 'pdb':
+            records = [_pdb_connection(number, line, record)
+                       for number, line in enumerate(text.splitlines(), 1)
+                       if (record := line[:6].strip()) in _PDB_CONNECTIONS]
+        else:
+            records = [_cif_connection(row) for row in _cif_rows(text, _CIF_CONNECTIONS)]
+        return _connection_report(records, format=format,
+                                  source_sha256=hashlib.sha256(text.encode()).hexdigest())
     return _connection_report(records, format=format,
-                              source_sha256=hashlib.sha256(text.encode()).hexdigest())
+                              source_sha256=parsed['source_sha256'], atoms=parsed['atoms'])
