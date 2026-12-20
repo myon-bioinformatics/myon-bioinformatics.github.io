@@ -2462,3 +2462,51 @@ def test_video_archify_plan_restores_track_appearance(staged_chromium):
         expect(color).to_have_value("#2563eb")
         expect(font).to_have_value("Meiryo")
         expect(size).to_have_value("36")
+
+
+@pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires staged Video Studio")
+@pytest.mark.parametrize("width", [320, 1280])
+def test_video_adds_independent_display_and_narration_tracks(staged_chromium, width):
+    with staged_chromium.new_context(viewport={"width": width, "height": 800}) as context:
+        page = context.new_page()
+        page.add_init_script("""(() => {
+          const voice = {voiceURI: 'fixture-ja', name: 'Fixture', lang: 'ja-JP'};
+          window.capturedSpeech = [];
+          window.SpeechSynthesisUtterance = function (text) { this.text = text; };
+          Object.defineProperty(window, 'speechSynthesis', {value: Object.assign(new EventTarget(), {
+            getVoices: () => [voice], cancel: () => {},
+            speak: row => capturedSpeech.push([row.text, row.voice?.voiceURI || ''])
+          })});
+        })()""")
+        page.goto(os.environ["STUDIO_ORIGIN"] + "/tools/#motion")
+        page.wait_for_function("uiViews.current === 'motion'")
+        speech = page.locator("#video-speech")
+        speech.fill("既定の字幕|2000")
+        expect(page.locator("[data-video-track]")).to_have_count(3)
+        page.locator("details:has(#video-add-display) > summary").click()
+        page.locator("#video-add-display").click()
+        page.locator("#video-add-display").click()
+        page.locator("#video-add-speech").click()
+        page.locator("#video-add-speech").click()
+        for ident, text in [("display-1", "表示一|1800"), ("display-2", "表示二|2200"),
+                            ("narration-3", "読み上げ一|1800"), ("narration-4", "読み上げ二|2000")]:
+            page.locator(f"[data-video-track='{ident}'] textarea").fill(text)
+        page.locator("[data-video-track='narration-3'] select").select_option("fixture-ja")
+        expect(page.locator("#video-overlays span")).to_have_text(["表示一", "表示二"])
+        expect(page.locator("#video-caption")).to_have_text("既定の字幕")
+        page.locator("#video-layer").select_option("plan")
+        plan = json.loads(page.locator("#video-layer-view").text_content())
+        assert [row["id"] for row in plan["text_tracks"]] == ["display-1", "display-2", "narration-3", "narration-4"]
+        assert plan["duration_us"] == 2200000
+        page.locator("#video-play").click()
+        page.wait_for_function("capturedSpeech.length === 3")
+        assert page.evaluate("capturedSpeech") == [["既定の字幕", ""], ["読み上げ一", "fixture-ja"], ["読み上げ二", ""]]
+        page.locator("#video-stop").click()
+        page.locator("#video-open-plan").set_input_files(
+            {"name": "plan.json", "mimeType": "application/json", "buffer": json.dumps(plan).encode()})
+        expect(page.locator("[data-video-track='narration-3'] select")).to_have_value("fixture-ja")
+        expect(page.locator("#video-overlays span")).to_have_text(["表示一", "表示二"])
+        page.locator("[data-video-track='display-1'] button").click()
+        expect(page.locator("#video-overlays span")).to_have_text(["表示二"])
+        page.locator("#video-add-display").click()
+        expect(page.locator("[data-video-track='display-5']")).to_have_count(1)

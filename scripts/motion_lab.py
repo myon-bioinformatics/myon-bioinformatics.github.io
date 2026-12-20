@@ -42,6 +42,7 @@ vendor_js_asset = _SA.vendor_js_asset
 SCRIPT_WORDS = ("speech", "sfx", "gif", "captions", "timeline", "no_timeline", "empty", "exporting", "playing", "no_webm", "saved_webm",
                 "studio_track_choose", "studio_appearance_color", "studio_appearance_font", "studio_appearance_size",
                 "studio_appearance_reset", "studio_track_appearance",
+                "add_display", "add_speech", "display_track", "voice", "voice_default", "remove_track",
                 "ended", "cannot_play", "hold_of", "start_of", "stopped", "saved_plan", "saved_plan_json", "restored", "unreadable_plan",
                 "story_error", "story_ready", "diagram_ready", "story_busy",
                 "drawing_scenes", "drawn", "undrawable")   # 🎬 the module's
@@ -56,6 +57,9 @@ CSS = """
 @media(max-width:600px){#video-stage{width:min(100%,22.5rem,23.625vh)}}
 #video-stage img,#video-stage canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#111}
 #video-caption{position:absolute;left:0;right:0;bottom:0;margin:0;padding:.75rem 1rem;color:#fff;text-align:center;font:600 1rem/1.35 var(--ui-font);text-shadow:0 1px 2px #000;background:linear-gradient(transparent,rgba(0,0,0,.65))}
+#video-overlays{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;gap:.2rem;padding:.4rem;overflow:hidden;pointer-events:none}
+#video-overlays:not(:has(*)){display:none}
+#video-overlays>span{max-width:100%;overflow-wrap:anywhere;background:#111d;padding:.15em .4em;text-align:center}
 #video-lab fieldset{margin:.75rem 0;padding:.75rem;border:1px solid var(--ui-border);border-left:4px solid var(--studio-track-color,var(--ui-border));border-radius:8px}
 .ui-studio-track-appearance{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;margin:.5rem 0}
 .ui-studio-track-appearance label{display:flex;align-items:center;gap:.35rem}
@@ -98,6 +102,7 @@ EDITOR_HTML = """
     <img id="video-frame" alt="" decoding="async" hidden>
     <canvas id="video-canvas" width="720" height="1280" hidden></canvas>
     <p id="video-caption" hidden></p>
+    <div id="video-overlays"></div>
   </div>
   <label class="ui-field"><span>{layers}</span>
     <select class="ui-input" id="video-layer">
@@ -110,6 +115,14 @@ EDITOR_HTML = """
     </section>
     <section data-video-tracks aria-label="{tracks}">
   <div data-video-appearance-host aria-label="{studio_track_appearance}"></div>
+  <details class="ui-panel">
+    <summary>{add_tracks}</summary>
+    <p class="ui-muted">{extra_tracks_note}</p>
+    <div class="ui-studio-row">
+      <button type="button" class="ui-button" id="video-add-display">{add_display}</button>
+      <button type="button" class="ui-button" id="video-add-speech">{add_speech}</button>
+    </div>
+  </details>
   <details class="ui-panel" open data-motion-script>
     <summary>{script}</summary>
     <p class="ui-muted">{script_note}</p>
@@ -123,6 +136,7 @@ EDITOR_HTML = """
       <p class="ui-muted">{speech_note}</p>
       <textarea class="ui-input" id="video-speech" data-ui-draft="portfolio-video-speech" rows="5" autocomplete="off" autocapitalize="sentences" placeholder="{speech_example}">{speech_example}</textarea>
     </fieldset>
+    <div id="video-extra-speech"></div>
     <fieldset class="ui-field" data-video-track="sfx" style="--studio-track-color:{sfx_color}">
       <legend>{sfx}</legend>
       <p class="ui-muted">{sfx_note}</p>
@@ -134,6 +148,7 @@ EDITOR_HTML = """
   </details>
   <details class="ui-panel" open data-video-visual>
     <summary>{visual}</summary>
+    <div id="video-extra-display"></div>
     <fieldset class="ui-field" data-video-track="gif" style="--studio-track-color:{gif_color}">
       <legend>{gif}</legend>
       <p class="ui-muted">{gif_note}</p>
@@ -175,7 +190,7 @@ const state = {visuals: [], sfx: [], playing: null, source: null, story: null, j
 
 const estimateSpeechMs = text => Math.min(20000, Math.max(700, Math.round([...text].length * 90)));
 
-const speechLines = () => $("video-speech").value.split(/\r?\n/).map(line => line.trim()).filter(Boolean).map(line => {
+const textLines = value => value.split(/\r?\n/).map(line => line.trim()).filter(Boolean).map(line => {
   const cut = line.lastIndexOf("|");
   if (cut > 0 && /^\d+(\.\d+)?$/.test(line.slice(cut + 1).trim())) {
     return {text: line.slice(0, cut).trim(), duration_ms: Math.max(40, Number(line.slice(cut + 1)))};
@@ -193,14 +208,16 @@ const visualPlan = () => {
   });
 };
 
-const speechPlan = () => {
+const textPlan = (value, id) => {
   let start = 0;
-  return speechLines().map((row, index) => {
-    const clip = {id: "speech-" + index, label: row.text.slice(0, 24) || ("phrase-" + (index + 1)), text: row.text, start_us: start * 1000, duration_us: row.duration_ms * 1000};
+  return textLines(value).map((row, index) => {
+    const clip = {id: id + "-" + index, label: row.text.slice(0, 24) || ("phrase-" + (index + 1)), text: row.text, start_us: start * 1000, duration_us: row.duration_ms * 1000};
     start += row.duration_ms;
     return clip;
   });
 };
+
+const speechPlan = () => textPlan($("video-speech").value, "speech");
 
 const sfxPlan = () => state.sfx.map((item, index) => {
   const start_s = Math.max(0, Number(item.start?.value) || 0);
@@ -212,13 +229,77 @@ const sfxPlan = () => state.sfx.map((item, index) => {
 // TOON writes them, 🎨 below changes them, 🧾 keeps only what was set.
 const VIDEO_TRACK_COLORS = VIDEO_DEFAULT_COLORS, VIDEO_TRACK_SIZES = VIDEO_DEFAULT_SIZES;
 const look = {parent: {}, own: new Map()};
-const baseOf = id => defaultAppearance(0, VIDEO_TRACK_COLORS, id || "speech", VIDEO_TRACK_SIZES);
+const extraTracks = new Map();
+let nextTrack = 0;
+const extraKind = id => /^(display|narration)-[1-9][0-9]{0,8}$/.exec(id)?.[1];
+const trackLabel = id => videoTrackLabels[id]?.() ??
+  `${extraKind(id) === "display" ? words.display_track : words.speech} ${id.split("-").at(-1)}`;
+const voices = () => window.speechSynthesis?.getVoices?.() ?? [];
+const fillVoices = row => {
+  if (!row.voiceSelect) return;
+  row.voiceSelect.replaceChildren(new Option(words.voice_default, ""));
+  for (const voice of voices()) row.voiceSelect.add(new Option(`${voice.name} (${voice.lang})`, voice.voiceURI));
+  if (row.voice && ![...row.voiceSelect.options].some(o => o.value === row.voice))
+    row.voiceSelect.add(new Option(row.voice, row.voice));
+  row.voiceSelect.value = row.voice;
+};
+const addTextTrack = (kind, saved = null) => {
+  if (!saved && (extraTracks.size >= 100 || nextTrack >= 999999999)) return;
+  const id = saved?.id ?? `${kind}-${++nextTrack}`;
+  nextTrack = Math.max(nextTrack, Number(id.split("-").at(-1)));
+  const box = document.createElement("fieldset");
+  box.className = "ui-field";
+  box.dataset.videoTrack = id;
+  const legend = document.createElement("legend");
+  legend.textContent = trackLabel(id);
+  const entry = document.createElement("textarea");
+  entry.className = "ui-input";
+  entry.rows = 3;
+  entry.setAttribute("aria-label", legend.textContent);
+  entry.value = saved?.text ?? "";
+  entry.addEventListener("input", refreshPreview);
+  const row = {box, entry, kind, voice: saved?.voice ?? ""};
+  box.append(legend, entry);
+  if (kind === "narration") {
+    const label = document.createElement("label");
+    label.textContent = words.voice + " ";
+    const select = row.voiceSelect = document.createElement("select");
+    select.className = "ui-input";
+    label.append(select);
+    box.append(label);
+    fillVoices(row);
+    select.onchange = () => { row.voice = select.value; refreshPreview(); };
+  }
+  const remove = document.createElement("button");
+  remove.type = "button";
+  remove.className = "ui-button";
+  remove.textContent = words.remove_track;
+  remove.onclick = () => {
+    extraTracks.delete(id);
+    look.own.delete(id);
+    box.remove();
+    appearancePicker?.syncFields();
+    $("video-add-" + (kind === "display" ? "display" : "speech")).focus();
+    refreshPreview();
+  };
+  box.append(remove);
+  $("video-extra-" + (kind === "display" ? "display" : "speech")).append(box);
+  extraTracks.set(id, row);
+  syncVideoTrackChrome();
+  appearancePicker?.syncFields();
+  refreshPreview();
+  if (!saved) entry.focus();
+};
+const baseOf = id => {
+  const basis = defaultAppearance(0, VIDEO_TRACK_COLORS, extraKind(id) ? "speech" : (id || "speech"), VIDEO_TRACK_SIZES);
+  return extraKind(id) === "display" ? {...basis, color: "#ffffff"} : basis;
+};
 const readVideoAppearance = id => resolveAppearance(look.own.get(id), look.parent, baseOf(id));
 const hydrateVideoAppearances = ({appearance, tracks} = {}) => {
   look.parent = explicitAppearance(appearance);
   look.own.clear();
   for (const row of Array.isArray(tracks) ? tracks : [])
-    if (row && Object.hasOwn(VIDEO_TRACK_COLORS, row.id) && !look.own.has(row.id)) look.own.set(row.id, explicitAppearance(row.appearance));
+    if (row && (Object.hasOwn(VIDEO_TRACK_COLORS, row.id) || extraTracks.has(row.id)) && !look.own.has(row.id)) look.own.set(row.id, explicitAppearance(row.appearance));
 };
 const videoTrackBoxes = () => [...editor.querySelectorAll("[data-video-track]")];
 const syncVideoTrackChrome = () => videoTrackBoxes().forEach(box =>
@@ -230,7 +311,7 @@ const appearancePicker = appearanceHost
     words, host: appearanceHost,
     listTracks: () => videoTrackBoxes().map(box => ({
       id: box.dataset.videoTrack,
-      label: videoTrackLabels[box.dataset.videoTrack]?.() ?? box.dataset.videoTrack,
+      label: trackLabel(box.dataset.videoTrack),
     })),
     readOwn: id => look.own.get(id), writeOwn: (id, record) => look.own.set(id, record),
     readParent: () => look.parent, writeParent: record => { look.parent = record; },
@@ -241,14 +322,16 @@ const buildPlan = () => {
   const visuals = visualPlan();
   const sfx = sfxPlan();
   const tracks = [];
+  const text_tracks = [...extraTracks].map(([id, row]) => ({id, text: row.entry.value, ...(row.voice ? {voice: row.voice} : {}), clips: textPlan(row.entry.value, id)}));
   // A track's appearance in the plan is only what was set (its own); the preview reads the resolved one (readVideoAppearance).
-  const lane = (id, clips) => ({id, label: videoTrackLabels[id](), appearance: keptAppearance(look.own.get(id)),
+  const lane = (id, clips) => ({id, label: trackLabel(id), appearance: keptAppearance(look.own.get(id)),
     clips: clips.map(({id, label, start_us, duration_us}) => ({id, label, start_us, duration_us}))});
   if (speech.length) tracks.push(lane("speech", speech));
   if (sfx.length) tracks.push(lane("sfx", sfx));
   if (visuals.length) tracks.push(lane("gif", visuals));
+  for (const row of text_tracks) tracks.push(lane(row.id, row.clips));
   const duration_us = Math.max(mediaDurationUs(tracks), ...[...speech, ...sfx, ...visuals].map(c => c.start_us + c.duration_us), 0);
-  return {schema: "portfolio-video-plan/1", duration_us, appearance: keptAppearance(look.parent), speech, sfx: sfx.map(({id, label, start_us, duration_us}) => ({id, label, start_us, duration_us})), visuals: visuals.map(({id, label, start_us, duration_us}) => ({id, label, start_us, duration_us})), tracks};
+  return {schema: "portfolio-video-plan/1", duration_us, appearance: keptAppearance(look.parent), ...(text_tracks.length ? {text_tracks} : {}), speech, sfx: sfx.map(({id, label, start_us, duration_us}) => ({id, label, start_us, duration_us})), visuals: visuals.map(({id, label, start_us, duration_us}) => ({id, label, start_us, duration_us})), tracks};
 };
 
 const keep = (name, blob) => {
@@ -272,11 +355,41 @@ const showLayer = () => {
 const activeClip = (clips, position_us) => clips.find(c => c.start_us <= position_us && position_us < c.start_us + c.duration_us) || null;
 const heldClip = (clips, position_us) => activeClip(clips, position_us) || (clips.length && position_us >= clips.at(-1).start_us ? clips.at(-1) : null);
 
+const paintOverlays = (plan, position_us, toCanvas) => {
+  const overlays = $("video-overlays");
+  const visible = (plan.text_tracks ?? []).filter(row => extraKind(row.id) === "display")
+    .flatMap(row => { const clip = activeClip(row.clips, position_us); return clip ? [[row.id, clip]] : []; });
+  if (!toCanvas) {
+    overlays.replaceChildren(...visible.map(([id, clip]) => {
+      const span = document.createElement("span");
+      const style = readVideoAppearance(id);
+      span.style.color = style.color;
+      span.style.font = appearanceFontCss(style, {weight: "600"});
+      span.textContent = clip.text;
+      return span;
+    }));
+    return;
+  }
+  overlays.replaceChildren();
+  let y = 32;
+  for (const [id, clip] of visible) {
+    const style = readVideoAppearance(id);
+    const lineHeight = style.size * 1.3;
+    ctx.fillStyle = "#111d";
+    ctx.fillRect(0, y - 10, canvas.width, lineHeight + 20);
+    ctx.fillStyle = style.color;
+    ctx.font = appearanceFontCss(style, {weight: "600"});
+    ctx.textAlign = "center";
+    y = wrapText(clip.text, canvas.width / 2, y + lineHeight, canvas.width - 80, lineHeight) + 20;
+  }
+};
+
 const paint = async (plan, position_us, {toCanvas = false} = {}) => {
   const visual = heldClip(plan.visuals, position_us);
   const spoken = activeClip(plan.speech, position_us);
   caption.hidden = !spoken;
   caption.textContent = spoken?.text || "";
+  if (!toCanvas) paintOverlays(plan, position_us, false);
   if (!visual) {
     frame.hidden = true;
     canvas.hidden = !toCanvas;
@@ -289,6 +402,7 @@ const paint = async (plan, position_us, {toCanvas = false} = {}) => {
         ctx.textAlign = "center";
         wrapText(spoken.text, canvas.width / 2, canvas.height - 80, canvas.width - 80, 44);
       }
+      paintOverlays(plan, position_us, true);
     }
     return;
   }
@@ -316,6 +430,7 @@ const paint = async (plan, position_us, {toCanvas = false} = {}) => {
     ctx.textAlign = "center";
     wrapText(spoken.text, canvas.width / 2, canvas.height - 90, canvas.width - 80, 44);
   }
+  paintOverlays(plan, position_us, true);
 };
 
 const wrapText = (text, x, y, maxWidth, lineHeight) => {
@@ -330,6 +445,7 @@ const wrapText = (text, x, y, maxWidth, lineHeight) => {
     } else line = next;
   }
   if (line) ctx.fillText(line, x, drawY);
+  return drawY;
 };
 
 const stopPlayback = (position_us = null) => {
@@ -379,6 +495,8 @@ const playPlan = async ({record = false} = {}) => {
   const started = performance.now();
   const audios = [];
   const spoken = new Set();
+  const narration = [...plan.speech, ...(plan.text_tracks ?? []).filter(row => extraKind(row.id) === "narration")
+    .flatMap(row => row.clips.map(clip => ({...clip, voice: row.voice})))].sort((a, b) => a.start_us - b.start_us);
   const sounded = new Set();
   let stream, recorder, chunks = [];
   if (record) {
@@ -422,7 +540,7 @@ const playPlan = async ({record = false} = {}) => {
     if (!state.playing || state.playing.busy) return;
     state.playing.busy = true;
     try {
-      const elapsed = now - started;
+      const elapsed = Math.max(0, now - started);  // The first frame timestamp can precede the click timestamp.
       const position_us = secondsToMediaUs(elapsed / 1000);
       if (position_us >= plan.duration_us) {
         timeline?.position(plan.duration_us);
@@ -441,13 +559,15 @@ const playPlan = async ({record = false} = {}) => {
       }
       timeline?.position(position_us);
       await paint(plan, position_us, {toCanvas: record});
-      for (const clip of plan.speech) {
+      for (const clip of narration) {
         if (spoken.has(clip.id) || position_us < clip.start_us || position_us >= clip.start_us + clip.duration_us) continue;
         spoken.add(clip.id);
         if (!record && "speechSynthesis" in window && "SpeechSynthesisUtterance" in window) {
           try {
             const utter = new SpeechSynthesisUtterance(clip.text);
             utter.lang = /[ぁ-んァ-ン一-龯]/.test(clip.text) ? "ja-JP" : "en-US";
+            const voice = clip.voice && voices().find(v => v.voiceURI === clip.voice);
+            if (voice) { utter.voice = voice; utter.lang = voice.lang; }
             speechSynthesis.speak(utter);
           } catch {}  // optional platform TTS must not stop the shared visual clock
         }
@@ -568,6 +688,9 @@ $("video-sfx-files").addEventListener("change", event => {
   event.target.value = "";
 });
 $("video-speech").addEventListener("input", refreshPreview);
+$("video-add-display").onclick = () => addTextTrack("display");
+$("video-add-speech").onclick = () => addTextTrack("narration");
+window.speechSynthesis?.addEventListener("voiceschanged", () => extraTracks.forEach(fillVoices));
 
 // 📝 原稿 → 🎨: each scene's heading is a 🗣️ line, its pictures 🎞 clips sharing its time, and all of them the 🎞 GIF's frames
 // (named by the heading, which the GIF's 🏷 writes under each frame). The page's example was drawn at build; what is typed is
@@ -615,7 +738,9 @@ const drawScenes = async () => {
   say(words.drawing_scenes);
   try {
     const scenes = await scenesOf(script.value), files = [], holds = [], lines = [];
-    hydrateVideoAppearances(await lookOf(script.value));
+    const authored = await lookOf(script.value);
+    const extras = [...look.own].filter(([id]) => extraTracks.has(id)).map(([id, appearance]) => ({id, appearance}));
+    hydrateVideoAppearances({...authored, tracks: [...(authored?.tracks ?? []), ...extras]});
     syncVideoTrackChrome();
     appearancePicker?.syncFields();
     for (const [index, scene] of scenes.entries()) {
@@ -726,7 +851,7 @@ $("video-save-plan").onclick = async () => {
   // An empty lane still keeps an appearance someone set, but needs no preview track.
   for (const [id, record] of look.own) {
     if (keptAppearance(record) && !plan.tracks.some(track => track.id === id))
-      plan.tracks.push({id, label: videoTrackLabels[id](), appearance: keptAppearance(record), clips: []});
+      plan.tracks.push({id, label: trackLabel(id), appearance: keptAppearance(record), clips: []});
   }
   try {
     keep("video-plan.toon", new Blob([await inRoom(["ironlib.json_structure", "dump_toon"], plan)], {type: "text/plain"}));
@@ -747,10 +872,22 @@ $("video-open-plan").addEventListener("change", async event => {
     if (plan?.diagram_type || plan?.diagram?.diagram_type)
       return showDiagram(plan.diagram_type ? {diagram:plan} : plan, false);
     if (plan?.schema !== "portfolio-video-plan/1") throw new Error("schema");
+    const savedTracks = plan.text_tracks ?? [];
+    if (!Array.isArray(savedTracks) || savedTracks.length > 100) throw new Error("tracks");
+    const ids = new Set();
+    for (const row of savedTracks) {
+      if (!row || typeof row.id !== "string" || !extraKind(row.id) || ids.has(row.id)
+          || typeof row.text !== "string" || (row.voice != null && typeof row.voice !== "string")) throw new Error("track");
+      ids.add(row.id);
+    }
     const speech = (plan.speech || []).map(c => `${c.text}|${Math.round(c.duration_us / 1000)}`).join("\n");
     stopPlayback();
     if (state.source) returnToTimeline();
     $("video-speech").value = speech;
+    for (const row of extraTracks.values()) row.box.remove();
+    extraTracks.clear();
+    nextTrack = 0;
+    for (const row of savedTracks) addTextTrack(extraKind(row.id), row);
     hydrateVideoAppearances(plan);
     syncVideoTrackChrome();
     appearancePicker?.syncFields();
