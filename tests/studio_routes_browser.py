@@ -2470,11 +2470,12 @@ def test_video_adds_independent_display_and_narration_tracks(staged_chromium, wi
     with staged_chromium.new_context(viewport={"width": width, "height": 800}) as context:
         page = context.new_page()
         page.add_init_script("""(() => {
-          const voice = {voiceURI: 'fixture-ja', name: 'Fixture', lang: 'ja-JP'};
+          const voice = {voiceURI: 'fixture-ja', name: 'Fixture', lang: 'ja-JP', localService:true};
+          window.voiceFixtures = [voice, {voiceURI:'fixture-en', name:'Fixture EN', lang:'en-US', localService:false}];
           window.capturedSpeech = [];
           window.SpeechSynthesisUtterance = function (text) { this.text = text; };
           Object.defineProperty(window, 'speechSynthesis', {value: Object.assign(new EventTarget(), {
-            getVoices: () => [voice], cancel: () => {},
+            getVoices: () => voiceFixtures, cancel: () => {},
             speak: row => capturedSpeech.push([row.text, row.voice?.voiceURI || ''])
           })});
         })()""")
@@ -2483,6 +2484,11 @@ def test_video_adds_independent_display_and_narration_tracks(staged_chromium, wi
         speech = page.locator("#video-speech")
         speech.fill("既定の字幕|2000")
         expect(page.locator("[data-video-track]")).to_have_count(3)
+        original_voice = page.locator("#video-speech-options select")
+        expect(original_voice).to_have_value("")
+        original_voice.select_option("fixture-ja")
+        original_voice.select_option("fixture-en")
+        expect(speech).to_have_value("既定の字幕|2000")
         page.locator("details:has(#video-add-display) > summary").click()
         page.locator("#video-add-display").click()
         page.locator("#video-add-display").click()
@@ -2498,15 +2504,79 @@ def test_video_adds_independent_display_and_narration_tracks(staged_chromium, wi
         plan = json.loads(page.locator("#video-layer-view").text_content())
         assert [row["id"] for row in plan["text_tracks"]] == ["display-1", "display-2", "narration-3", "narration-4"]
         assert plan["duration_us"] == 2200000
+        assert plan["speech_voice"] == "fixture-en" and plan["speech"][0]["duration_us"] == 2000000
         page.locator("#video-play").click()
         page.wait_for_function("capturedSpeech.length === 3")
-        assert page.evaluate("capturedSpeech") == [["既定の字幕", ""], ["読み上げ一", "fixture-ja"], ["読み上げ二", ""]]
+        assert page.evaluate("capturedSpeech") == [["既定の字幕", "fixture-en"], ["読み上げ一", "fixture-ja"], ["読み上げ二", ""]]
         page.locator("#video-stop").click()
         page.locator("#video-open-plan").set_input_files(
             {"name": "plan.json", "mimeType": "application/json", "buffer": json.dumps(plan).encode()})
         expect(page.locator("[data-video-track='narration-3'] select")).to_have_value("fixture-ja")
+        expect(original_voice).to_have_value("fixture-en")
+        page.evaluate("voiceFixtures.pop(); speechSynthesis.dispatchEvent(new Event('voiceschanged'))")
+        expect(original_voice.locator("option:checked")).to_contain_text("既定")
+        page.evaluate("capturedSpeech.length = 0")
+        page.locator("#video-play").click()
+        page.wait_for_function("capturedSpeech.length === 3")
+        assert page.evaluate("capturedSpeech[0]") == ["既定の字幕", ""]
+        page.locator("#video-stop").click()
         expect(page.locator("#video-overlays span")).to_have_text(["表示一", "表示二"])
         page.locator("[data-video-track='display-1'] button").click()
         expect(page.locator("#video-overlays span")).to_have_text(["表示二"])
         page.locator("#video-add-display").click()
         expect(page.locator("[data-video-track='display-5']")).to_have_count(1)
+
+
+@pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires staged Video Studio")
+@pytest.mark.parametrize("width", [320, 1280])
+def test_video_annotations_stay_visual_and_export_to_gif(staged_chromium, width):
+    with staged_chromium.new_context(viewport={"width": width, "height": 800}, accept_downloads=True) as context:
+        page = context.new_page()
+        page.goto(os.environ["STUDIO_ORIGIN"] + "/tools/#motion")
+        page.wait_for_function("uiViews.current === 'motion'")
+        page.locator("#video-speech").fill("")
+        page.locator("details:has(#video-add-annotation) > summary").click()
+        for kind in ("text", "box", "arrow"):
+            page.locator("#video-add-annotation").click()
+            row = page.locator("[data-video-track^='annotation-']").last
+            row.locator("select").select_option(kind)
+        text = page.locator("[data-video-track='annotation-1'] textarea")
+        text.fill("注釈 🙂 <rect>")
+        expect(page.locator("#video-annotations text")).to_contain_text("🙂")
+        expect(page.locator("#video-annotations [data-layer='annotation-2'] rect")).to_have_count(1)
+        expect(page.locator("#video-annotations [data-layer='annotation-3'] polygon")).to_have_count(1)
+        page.locator("[data-video-track='annotation-3'] [data-annotation-field='at']").fill("1")
+        expect(page.locator("#video-annotations polygon")).to_have_count(0)
+        page.locator("#video-layer").select_option("plan")
+        plan = json.loads(page.locator("#video-layer-view").text_content())
+        assert not plan["speech"]
+        assert plan["text_tracks"][2]["annotation"]["at"] == 1
+        page.locator("#video-open-plan").set_input_files(
+            {"name": "annotation-plan.json", "mimeType": "application/json", "buffer": json.dumps(plan).encode()})
+        expect(text).to_have_value("注釈 🙂 <rect>")
+        menu = page.locator('#tools-chrome [data-menu="save"]')
+        blue = page.evaluate("""() => {
+          const c = document.createElement('canvas'); c.width=72; c.height=128;
+          const ctx=c.getContext('2d'); ctx.fillStyle='#2040c0'; ctx.fillRect(0,0,c.width,c.height);
+          return c.toDataURL().split(',')[1];
+        }""")
+        page.locator("#video-gif-files").set_input_files(
+            {"name": "source.png", "mimeType": "image/png", "buffer": base64.b64decode(blue)})
+        with page.expect_download(timeout=30000) as download:
+            menu.locator(":scope > summary").click()
+            menu.locator("[data-chrome-io-row] button").filter(has_text="注釈つきGIF").click()
+        result = Path(download.value.path()).read_bytes()
+        assert result.startswith((b"GIF87a", b"GIF89a"))
+        assert struct.unpack_from("<HH", result, 6) == (360, 640)
+        intervals = page.evaluate("""async bytes => {
+          const list = [];
+          const c=document.createElement('canvas'); c.width=360; c.height=640;
+          const ctx=c.getContext('2d');
+          await UiGif.readGifFrames(new Blob([new Uint8Array(bytes)], {type:'image/gif'}), frame => {
+            ctx.drawImage(frame.image,0,0);
+            const [r,g,b]=ctx.getImageData(1,1,1,1).data;
+            list.push([frame.durationMs, b>140 && b>r && b>g]);
+          });
+          return list;
+        }""", list(result))
+        assert intervals == [[1000, True], [1000, True], [1000, True]]

@@ -2436,7 +2436,37 @@ hints[4]{target,title,text}:
 
 ```toon
 app: motion
-words[97]{name,text}:
+words[131]{name,text}:
+  add_annotation,＋ 注釈
+  add_annotation_en,＋ Annotation
+  annotation,注釈
+  annotation_en,Annotation
+  annotation_text,文字・絵文字
+  annotation_text_en,Text or emoji
+  annotation_box,枠
+  annotation_box_en,Box
+  annotation_arrow,指差し（矢印）
+  annotation_arrow_en,Pointer arrow
+  annotation_x,左から（%）
+  annotation_x_en,From left (%)
+  annotation_y,上から（%）
+  annotation_y_en,From top (%)
+  annotation_size,幅（%）
+  annotation_size_en,Width (%)
+  annotation_turn,角度（°）
+  annotation_turn_en,Angle (°)
+  annotation_at,開始（秒）
+  annotation_at_en,Start (s)
+  annotation_for,表示時間（秒）
+  annotation_for_en,Duration (s)
+  annotation_gif,注釈つきGIF
+  annotation_gif_en,Annotated GIF
+  annotation_gif_done,注釈つきGIFを保存しました。
+  annotation_gif_done_en,Saved annotated GIF.
+  annotation_gif_limit,注釈つきGIFは短いタイムラインにしてください。
+  annotation_gif_limit_en,Shorten the timeline before exporting an annotated GIF.
+  annotation_gif_animated,アニメーションGIF素材には下のGIF工房を使ってください。
+  annotation_gif_animated_en,Use the GIF maker below for animated GIF sources.
   script,📝 原稿
   script_note,Markdown＋TOON。`---` で区切った1枚が1場面、見出しが字幕、`|1500` で長さ（ms）。図（DRAgoWing の棒・折れ線・動く図など）がコマになります。
   draw,🎨 コマにする
@@ -2496,10 +2526,14 @@ words[97]{name,text}:
   voice_en,Voice
   voice_default,端末の既定
   voice_default_en,Device default
+  voice_unavailable,この端末にない声（既定で再生）
+  voice_unavailable_en,Voice unavailable here (uses default)
+  voice_remote,ブラウザの外部サービス
+  voice_remote_en,Browser remote service
   remove_track,トラックを削除
   remove_track_en,Remove track
-  extra_tracks_note,表示と読み上げは別です。各行の末尾に |1200 で表示・読み上げの区間を指定できます。声は端末にあるものからトラックごとに選べます。端末の読み上げ音声はWebMに入りません。
-  extra_tracks_note_en,Display and narration are independent. Append |1200 to set a cue duration in milliseconds. Choose an installed voice per narration track. Device speech is not recorded in WebM.
+  extra_tracks_note,表示と読み上げは別です。各行の末尾に |1200 で表示・読み上げの区間を指定できます。声はブラウザが使えるものからトラックごとに選べます。読み上げ音声はWebMに入りません。
+  extra_tracks_note_en,Display and narration are independent. Append |1200 to set a cue duration in milliseconds. Choose a browser-supported voice per narration track. Speech synthesis is not recorded in WebM.
   sound,🔊 サウンド
   speech,🗣️ 読み上げ
   speech_note,1行が1フレーズ。任意で `|1200` のように長さ（ms）を付けます。未指定は文字数から見積ります。
