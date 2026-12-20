@@ -51,7 +51,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 from scripts.cli_support import load_module
 ASSET_BASE = 'tools/vendor/pswb/'
-ASSETS = ('js/navigation.js', 'js/ui.js', 'js/records.js', 'js/current-item.js', 'js/coordinates.js', 'js/async-task.js', 'js/studio-audio.js', 'js/media-timeline.js', 'js/imagestudio.js', 'js/sfx.js', 'js/nli-judge.js', 'js/local-model.js')   # 📜 the modules a page or a tool imports
+ASSETS = ('js/navigation.js', 'js/ui.js', 'js/records.js', 'js/current-item.js', 'js/coordinates.js', 'js/async-task.js', 'js/studio-audio.js', 'js/media-timeline.js', 'js/element-appearance.js', 'js/imagestudio.js', 'js/sfx.js', 'js/nli-judge.js', 'js/local-model.js')   # 📜 the modules a page or a tool imports
 # 🎨 one sheet per page: the top's core.css (tokens, base, components, modern), the Tools screen's bundle.css (every sheet)
 STYLESHEET_BUNDLES = {'css/bundle.css': 'bundled_css', 'css/core.css': 'core_css'}
 DISTRIBUTION = 'pysaiyanweboo'
@@ -1978,8 +1978,6 @@ def _write_site(output: Path, root: Path, generated: dict[str, bytes]) -> None:
     if music.attach_music_view(panels):
         payload[music.PLAYER] = music.audition_js(_chat().RUNTIME['pyodide']).encode()
         payload['tools/listen/python.json'] = json.dumps(music.python_sources(root), ensure_ascii=False).encode()
-        for path, text in music.vendor_js_asset(root).items():
-            payload[path] = text.encode('utf-8')
     payload[SHELL_PAGE] = render_shell(ui, panels, samples, doors=snapshot[1])
     payload[SAVE_SOURCES] = json.dumps(save_sources(root), ensure_ascii=False).encode()   # 🐍 beside the screen: fetched on the first 📄 📊
     for name, data in payload.items():
