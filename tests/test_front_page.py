@@ -2910,6 +2910,9 @@ def test_the_career_matches_the_profile_in_every_mode(page, site, width):
     for mode in ("modern", "xml-like", "json", "markdown", "github-like"):
         select_mode(page, mode)
         if mode in ("modern", "github-like"):
+            settings = page.locator('.ui-chrome [data-menu="settings"]')
+            if settings.evaluate("d => d.open"):
+                settings.locator("> summary").click()                     # ⚙️ shut, as a visitor does: on a phone it lies over the tabs
             root.locator("label.ui-tab", has_text="Career").click()        # 🗂️ the label checks its radio (modern's CSS adds brackets around it)
             items = root.locator(".timeline-item")
             expect(items).to_have_count(len(PROFILE["career"]))
