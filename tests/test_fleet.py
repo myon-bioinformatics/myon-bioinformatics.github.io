@@ -119,9 +119,10 @@ def test_portfolio_ci_selects_only_mapped_suites_and_keeps_the_python_baseline()
         assert browser == ({suite} if suite in {"flow", "front", "studio", "world"} else set())
 
     assert prepare("false", '["smoke"]') == (["tests/test_fleet.py"], set(), False)
-    for suites, expected in ((["portal", "front"], ["front"]), (["world"], ["world"]),
-                             (["portal", "world"], ["front", "world"]), (["smoke"], []),
-                             (["unknown"], ["front", "world"])):
+    for suites, expected in ((["portal", "front"], ["front", "levels"]), (["world"], ["world"]),
+                             (["portal", "world"], ["front", "levels", "world"]), (["smoke"], []),
+                             (["flow", "studio"], ["front"]), (["front"], ["front", "levels"]),
+                             (["unknown"], ["front", "levels", "world"])):
         assert plan["browser_lanes"](prepare("false", json.dumps(suites))[1]) == expected
     assert prepare("false", '["world"]') == (["tests/test_fleet.py", "tests/test_world.py"], {"world"}, False)
     assert prepare("false", '["flow","studio"]') == (
@@ -177,8 +178,8 @@ def test_world_shards_keep_one_partition_and_require_every_report():
     assert members.count('WORLD_SHOTS: ""') == 4
     assert members.count("PYTHONPATH: ${{ github.workspace }}/.test-deps/world-nagoyaction") == 4
     assert "continue-on-error" not in members
-    # 🧵 Two lanes on two runners: every browser check names its lane, the World rounds are alone in their group,
-    # and one lane's failure does not cancel the other (its evidence and JUnit still arrive).
+    # 🧵 Three lanes on three runners: every browser check names its lane, the World rounds are alone in their group,
+    # and one lane's failure does not cancel the others (their evidence and JUnit still arrive).
     assert "    strategy:\n      fail-fast: false\n      matrix:\n        lane: ${{ fromJSON(needs.changes.outputs.lanes) }}\n" in browser
     assert "tests/test_front_page.py" not in members
     checks = [step for step in browser.split("\n      - ")[1:] if "python -m pytest" in step and "parallel:" not in step]
@@ -186,7 +187,8 @@ def test_world_shards_keep_one_partition_and_require_every_report():
     # 🧵 The front page and the maps are the front lane's own group: each a separate process with its own staged site and
     # no shared pytest cache; all run to the end before the World group and the uploads. 📶 Each manuscript level is its
     # own process of the front page's module, named by explicit nodeid: with the front page's -k complement every test
-    # of the module runs exactly once, and the maps run whole.
+    # of the module runs exactly once, and the maps run whole. The five levels run on the levels lane's runner, the
+    # front page and the maps on the front lane's: the plan adds the levels lane exactly when the front checks run.
     front = browser.index("- parallel:")
     assert front < provider and browser.count("- parallel:") == 2
     pair = browser[front:provider].partition("\n      - ")[0]
@@ -200,7 +202,11 @@ def test_world_shards_keep_one_partition_and_require_every_report():
                                   ("tests/test_maps.py", []))]
     written = (ROOT / "tests/test_front_page.py").read_text(encoding="utf-8")
     assert written.count(f"def test_{levels}") == 1                  # 📶 the name the selections split on is one test of the module
-    assert pair.count("if: matrix.lane == 'front' && needs.changes.outputs.front == 'true'") == 7
+    members = [step for step in pair.split("\n          - ")[1:]]
+    assert len(members) == 7 and all(step.count("\n            if: ") == 1 for step in members)
+    assert ["levels" if "::test_" in step else "front" for step in members] == [
+        step.partition("if: matrix.lane == '")[2].partition("' && needs.changes.outputs.front == 'true'\n")[0] for step in members]
+    assert browser.count("matrix.lane == 'levels'") == 5
     assert "continue-on-error" not in pair and "tests/world_browser.py" not in pair
     assert browser.count("tests/test_front_page.py") == 6 and browser.count("tests/test_maps.py") == 1
     assert "name: portfolio-browser-evidence-${{ matrix.lane }}\n" in browser[upload:]
