@@ -2617,3 +2617,30 @@ def test_video_mp4_uses_real_native_mime_or_keeps_webm(staged_chromium, width):
         expect(page.locator("#video-sfx-list li")).to_have_count(1)
         assert control.evaluate("e => e.hidden")
         assert not page.locator("#video-export").evaluate("e => e.hidden")
+
+
+@pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires staged Video Studio")
+def test_video_capture_cli_uses_real_download(tmp_path):
+    import sys
+
+    plan = tmp_path / "plan.json"
+    plan.write_text(json.dumps({"schema": "portfolio-video-plan/1",
+                               "speech": [{"text": "CLI export", "duration_us": 900000}]}))
+    output = tmp_path / "motion.webm"
+    # Reuse the staged build of this CI job. The standalone CLI serves it via BTK.
+    origin = os.environ["STUDIO_ORIGIN"]
+    # The browser entry point uses the public controls, with no stubbed encoder.
+    from scripts.motion_capture import capture
+    with sync_playwright() as pw, pw.chromium.launch(
+        executable_path=os.environ.get("STUDIO_CHROME")
+    ) as chrome, chrome.new_context(accept_downloads=True) as ctx:
+        data = capture(ctx.new_page(), origin, plan, output, timeout_ms=15000)
+    assert data["duration_us"] == 900000
+    assert output.read_bytes().startswith(b"\x1a\x45\xdf\xa3")
+
+    denied = subprocess.run(
+        [sys.executable, "-m", "scripts.motion_capture", "--site", str(tmp_path),
+         "--plan", str(plan), "--output", str(output)],
+        capture_output=True, text=True, timeout=10,
+    )
+    assert denied.returncode == 1 and "tools/index.html" in denied.stderr
