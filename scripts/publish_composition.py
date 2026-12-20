@@ -8,6 +8,7 @@ sources; each licence ships beside its folder). ⌨️ The PC keyboard plays the
 (``number_row``, from SSIS's note_plan), as YouTube's 0–9 jump along a video. 💥 The sound effects are PySaiyanWeBoo's sfx.js
 cards (``effects_html``), declared in the manuscript's ``sfx``: ▶ heard, 🎛 edited, 💾 written as WAV."""
 import argparse
+import functools
 import importlib.util
 import json
 import re
@@ -27,7 +28,6 @@ def _beside(name):
     return _load_module("portfolio_" + name, Path(__file__).resolve().parent / (name + ".py"))
 
 
-from pswlib.element_appearance import TRACK_COLORS, default_appearance, resolve_appearance   # 🎨 PSWB: own → 🌐 song → defaults
 
 PLAYER = "tools/listen/audition.mjs"   # 🎵 the player beside the card's folder: its ../vendor/ is the screen's tools/vendor/
 OCTAVE = "C D♭ D E♭ E F G♭ G A♭ A B♭ B".split()   # 🎹 one octave with its ♭ keys: the keypad and the song's key
@@ -43,13 +43,18 @@ KEYS = ((WORDS["song_major"], "C G D A E B G♭ D♭ A♭ E♭ B♭ F"), (WORDS[
 PC_KEYS = tuple((keys, WORDS[name]) for keys, name in (("1〜7", "song_pc_degrees"), ("8 9", "song_pc_up"), ("0", "song_pc_rest"),
                 ("⇧ Shift + 1〜9", "song_pc_flat"), ("⇧ Shift + ← →", "song_pc_fifths"), ("⇧ Shift + ↑ ↓", "song_pc_octave")))
 # 🎚 The song the composer opens with is the manuscript's: the same fence's ``song`` (a song TOON original, as 💾 TOON writes one).
-SONG = _beside("song_toon").read_song({"song": _rm.app_data(_rm.read("docs/site.md#listen"), "listen")["song"]})
+@functools.cache
+def song() -> dict:
+    """🎚 The song the composer opens with: the manuscript's ``song``, read when the composer is built (it checks each look with
+    PySaiyanWeBoo's element appearance, which the ``-S`` publish check never imports)."""
+    return _beside("song_toon").read_song({"song": _rm.app_data(_rm.read("docs/site.md#listen"), "listen")["song"]})
 
 
 def _track_fieldset(index, track):
     """One track editor box: domain controls; its appearance is edited in the shared 🎨 row (one set per track)."""
     w, name, text = _said, track["name"], track["text"]
-    color = resolve_appearance(track["appearance"], SONG["appearance"], default_appearance(index))["color"]
+    from pswlib.element_appearance import default_appearance, resolve_appearance   # 🎨 PSWB: own → 🌐 song → defaults
+    color = resolve_appearance(track["appearance"], song()["appearance"], default_appearance(index))["color"]
     return f"""  <fieldset class="ui-field" data-song-track="{escape(name, quote=True)}" data-track-id="{escape(track["id"], quote=True)}" style="--studio-track-color:{color}">
     <legend><input class="ui-input" type="text" data-track-name autocomplete="off" value="{escape(name, quote=True)}" aria-label="{w("song_name_of", name=name)}"> <code class="ui-muted" data-track-now translate="no">--</code></legend>
     <div class="ui-studio-row">
@@ -94,15 +99,15 @@ def editor_html():
   <h2>{w("song_title")}</h2>
   <div class="ui-studio-row">
     <label>{w("song_key")} <select class="ui-input" id="song-key">""" + "".join(   # ⭕ the circle of fifths: each key beside its neighbours, the relative minors after
-        f'<optgroup label="{escape(label, quote=True)}">' + "".join(f"<option{' selected' if name == SONG['key'] else ''}>{name}</option>"
+        f'<optgroup label="{escape(label, quote=True)}">' + "".join(f"<option{' selected' if name == song()['key'] else ''}>{name}</option>"
                                                                    for name in names.split()) + "</optgroup>" for label, names in KEYS) + f"""</select></label>
-    <label>{_marked("song_bpm", "BPM")} <input class="ui-input" type="number" id="song-bpm"{input_enterkeyhint("next")} list="song-bpm-presets" inputmode="numeric" autocomplete="off" value="{SONG['bpm']}" placeholder="{w("song_example", text="120")}" min="30" max="300" required></label>
+    <label>{_marked("song_bpm", "BPM")} <input class="ui-input" type="number" id="song-bpm"{input_enterkeyhint("next")} list="song-bpm-presets" inputmode="numeric" autocomplete="off" value="{song()['bpm']}" placeholder="{w("song_example", text="120")}" min="30" max="300" required></label>
     <datalist id="song-bpm-presets"><option value="60"><option value="80"><option value="100"><option value="120"><option value="140"><option value="160"></datalist>
-    <label>{w("song_order")} <input class="ui-input" id="song-order"{input_enterkeyhint("done")} list="song-order-presets" autocomplete="off" autocapitalize="off" value="{escape(SONG['order'], quote=True)}" placeholder="{w("song_example", text=orders[0])}"></label>
+    <label>{w("song_order")} <input class="ui-input" id="song-order"{input_enterkeyhint("done")} list="song-order-presets" autocomplete="off" autocapitalize="off" value="{escape(song()['order'], quote=True)}" placeholder="{w("song_example", text=orders[0])}"></label>
     <datalist id="song-order-presets">""" + "".join(f'<option value="{escape(order, quote=True)}">' for order in orders) + f"""</datalist>
   </div>
   <div class="listen-grid" data-song-tracks role="group" aria-label="{w("song_tracks")}">
-""" + "".join(_track_fieldset(index, track) for index, track in enumerate(SONG["tracks"])) + f"""  </div>
+""" + "".join(_track_fieldset(index, track) for index, track in enumerate(song()["tracks"])) + f"""  </div>
   <div class="ui-studio-row">
     <button class="ui-button" type="button" id="song-track-add" title="{w("song_add_track")}">➕ {w("song_add_track")}</button>
   </div>
@@ -146,7 +151,7 @@ def editor_html():
   <ol class="ui-current-items" id="song-sections" aria-label="{w("song_order")}"></ol>
   <div id="song-timeline" hidden></div>
   <p class="ui-status" id="song-timeline-status" hidden></p>
-  <label class="ui-field"><span data-texts='{_texts("song_lyrics")}'>{w("song_lyrics")}</span><textarea class="ui-input" id="song-lyrics" autocomplete="off" autocapitalize="sentences" rows="4" placeholder="{w("song_lyrics_hint")}" aria-describedby="song-lyrics-note">{escape(SONG['lyrics'], quote=False)}</textarea></label>
+  <label class="ui-field"><span data-texts='{_texts("song_lyrics")}'>{w("song_lyrics")}</span><textarea class="ui-input" id="song-lyrics" autocomplete="off" autocapitalize="sentences" rows="4" placeholder="{w("song_lyrics_hint")}" aria-describedby="song-lyrics-note">{escape(song()['lyrics'], quote=False)}</textarea></label>
   <p class="ui-muted" id="song-lyrics-note" data-texts='{_texts("song_lyrics_note")}'>{w("song_lyrics_note")}</p>
   <details class="ui-panel listen-cochlea-panel" name="listen-tools" data-cochlea-panel>
     <summary>{_marked("song_cochlea", "ERB")}</summary>
@@ -232,6 +237,7 @@ def audition_js(pyodide: str) -> str:
     """🎵 The audition player (an ES module the editor's page loads): it plays the notes the editor hands it and loads Tone on
     the first play gesture. 🐍 The song model is Python in a Pyodide room (``pyodide``: its runtime folder), booted when the
     editor is first touched. Written here, in Python, as the site's other scripts are (no .mjs in the repository)."""
+    from pswlib.element_appearance import TRACK_COLORS   # 🎨 the palette element-appearance.js is handed
     return (r"""import {setCurrentItem} from "../vendor/pswb/js/current-item.js";
 import "../vendor/pswb/js/records.js";
 import {pythonRoom} from "../vendor/pswb/js/async-task.js";
@@ -1170,7 +1176,7 @@ if (editor) {
   });
 }
 """).replace("PYODIDE", json.dumps(pyodide)).replace("SONG_TRACK_COLORS", json.dumps(TRACK_COLORS)
-       ).replace("SONG_DEFAULT", json.dumps(SONG, ensure_ascii=False)
+       ).replace("SONG_DEFAULT", json.dumps(song(), ensure_ascii=False)
        ).replace("SONG_WORDS", json.dumps({name: text for name, text in WORDS.items()
                                            if name.startswith("song_") or name.startswith("studio_")}))
 
