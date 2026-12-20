@@ -471,6 +471,9 @@ class ListenPanelTests(unittest.TestCase):
     def test_theme_colors_meet_contrast_floor(self):
         self.assertEqual(lab.MIN_CONTRAST, 4.5)
         self.assertEqual(set(lab.THEMES), {"light", "dark"})
+        import pysaiyanweboo as ui   # 🌗 the site's shared auto theme: the spectra are drawn in its two palettes
+        self.assertEqual(lab.THEMES, {scheme: {"background": t["--ui-bg"], "ink": t["--ui-fg"], "line": t["--ui-accent"]}
+                                      for scheme, t in ui.auto_theme_tokens().items()})
         for colors in lab.THEMES.values():
             for role in ("ink", "line"):
                 self.assertGreaterEqual(contrast_ratio(colors[role], colors["background"]), lab.MIN_CONTRAST)
