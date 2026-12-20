@@ -1205,12 +1205,12 @@ let byIndex = false;
 const keep = () => { byIndex = false; };
 talk.addEventListener("toggle", () => { if (!talk.open) keep(); });
 box.addEventListener("input", keep);
-const index = (view) => { if (!talk.open) byIndex = true; talk.open = true;
+const index = (view) => {
   for (const step of view.querySelectorAll(".ui-step")) { if (step.querySelector("[data-chat-say]")) continue;
     const button = Object.assign(document.createElement("button"), {type: "button", className: "ui-button", textContent: words.script_send});
     button.dataset.chatSay = step.querySelector("pre")?.textContent ?? "";
     step.querySelector(".ui-code")?.after(button); }
-  if (/[?&]triage\b/.test(location.hash + location.search)) { box.value = "/triage "; box.focus(); } };
+  if (/[?&]triage\b/.test(location.hash + location.search)) { if (!talk.open) byIndex = true; talk.open = true; box.value = "/triage "; box.focus(); } };
 document.addEventListener("ui-chrome-view", (event) => {
   if (event.detail?.name === "chat") index(event.detail.root);
   else if (byIndex) { byIndex = false; talk.open = false; } });
