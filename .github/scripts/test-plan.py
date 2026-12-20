@@ -54,7 +54,9 @@ def run_static(targets, junitxml):
 
 
 def browser_lanes(browser):
-    return sorted({"world" if name == "world" else "front" for name in browser})
+    # 📶 The manuscript levels are front checks on a runner of their own.
+    lanes = {"world" if name == "world" else "front" for name in browser}
+    return sorted(lanes | {"levels"} if "front" in browser else lanes)
 
 
 def expected_reports(browser):
