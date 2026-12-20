@@ -194,7 +194,7 @@ def test_world_shards_keep_one_partition_and_require_every_report():
     graded = f"tests/test_front_page.py::test_{levels}_of_its_manuscript_in_each_language_and_width"
     assert [shlex.split(line.partition("run:")[2]) for line in pair.splitlines() if line.lstrip().startswith("run:")] == [
         ["python", "-m", "pytest", "-p", "no:cacheprovider", module, "-q", "--durations=10", *selection]
-        for module, selection in (("tests/test_front_page.py", ["-k", f"not {levels}"]),
+        for module, selection in (("tests/test_front_page.py", ["-k", f"not {levels}", "--junitxml=reports/front-complement.xml"]),
                                   *((f"{graded}[{level}]", [])
                                     for level in ("bare", "prose", "manual", "as-written", "everything")),
                                   ("tests/test_maps.py", []))]
@@ -208,13 +208,28 @@ def test_world_shards_keep_one_partition_and_require_every_report():
     assert "path: reports/world-*.xml" in browser[upload:]
     assert "if-no-files-found: error" in browser[upload:]
     collector = fleet.workflow_job(ROOT, "failure-identity")
-    reports = ["junit-portal-py3.15/portal.xml", *(
-        f"junit-world-py3.15/world-{i}.xml" for i in range(1, 5))]
-    full = json.dumps(reports, separators=(",", ":"))
-    static = json.dumps(reports[:1], separators=(",", ":"))
-    assert ("expected-reports: ${{ needs.changes.outputs.world == 'true' && '" + full +
-            "' || '" + static + "' }}") in collector
+    front_upload = browser[browser.index("name: Preserve Front complement JUnit"):browser.index("name: Preserve screenshots and generated evidence")]
+    assert "if: ${{ !cancelled() && matrix.lane == 'front' && needs.changes.outputs.front == 'true' }}" in front_upload
+    assert "name: junit-front-py3.15" in front_upload
+    assert "path: reports/front-complement.xml" in front_upload
+    assert "if-no-files-found: error" in front_upload
+    changes = fleet.workflow_job(ROOT, "changes")
+    assert "expected_reports: ${{ steps.plan.outputs.expected_reports }}" in changes
+    assert "expected-reports: ${{ needs.changes.outputs.expected_reports || '[\"junit-portal-py3.15/portal.xml\"]' }}" in collector
     assert "browser.result" not in collector  # Missing/failed shards remain expected.
+
+
+def test_expected_reports_follow_the_plan_not_the_job_result():
+    plan = runpy.run_path(str(ROOT / ".github/scripts/test-plan.py"))
+    expected_reports = plan["expected_reports"]
+    static = ["junit-portal-py3.15/portal.xml"]
+    front = ["junit-front-py3.15/front-complement.xml"]
+    world = [f"junit-world-py3.15/world-{i}.xml" for i in range(1, 5)]
+    assert expected_reports(set()) == static
+    assert expected_reports({"studio", "flow"}) == static
+    assert expected_reports({"studio", "front"}) == static + front
+    assert expected_reports({"world"}) == static + world
+    assert expected_reports({"front", "world", "studio", "flow"}) == static + front + world
 
 
 def test_pages_browser_modules_use_one_nagoyaction_pipeline():

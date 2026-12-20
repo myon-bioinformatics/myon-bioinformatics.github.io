@@ -57,6 +57,15 @@ def browser_lanes(browser):
     return sorted({"world" if name == "world" else "front" for name in browser})
 
 
+def expected_reports(browser):
+    reports = ["junit-portal-py3.15/portal.xml"]
+    if "front" in browser:
+        reports.append("junit-front-py3.15/front-complement.xml")
+    if "world" in browser:
+        reports.extend(f"junit-world-py3.15/world-{i}.xml" for i in range(1, 5))
+    return reports
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--run-static", action="store_true")
@@ -75,6 +84,7 @@ def main(argv=None):
         "catalog": str(full or "tests/test_repos_catalog_delta.py" in targets).lower(),
         "browser": str(bool(browser)).lower(),
         "lanes": json.dumps(browser_lanes(browser)),
+        "expected_reports": json.dumps(expected_reports(browser), separators=(",", ":")),
         **{name: str(name in browser).lower() for name in sorted(BROWSER)},
     }
     with Path(os.environ["GITHUB_OUTPUT"]).open("a", encoding="utf-8") as stream:

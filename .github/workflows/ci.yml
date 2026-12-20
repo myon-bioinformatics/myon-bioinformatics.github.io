@@ -47,6 +47,7 @@ jobs:
       catalog: ${{ steps.plan.outputs.catalog }}
       browser: ${{ steps.plan.outputs.browser }}
       lanes: ${{ steps.plan.outputs.lanes }}
+      expected_reports: ${{ steps.plan.outputs.expected_reports }}
       flow: ${{ steps.plan.outputs.flow }}
       front: ${{ steps.plan.outputs.front }}
       studio: ${{ steps.plan.outputs.studio }}
@@ -323,15 +324,10 @@ jobs:
       # and were two thirds of the front page's queue, so each level is its own process, named by explicit nodeid
       # (as-written's hyphen is unsafe in a -k expression): with the front page's -k complement every test runs
       # exactly once, and a renamed test or level selects nothing and fails.
-      # Split the non-manuscript complement by Rich Markdown. Each process creates
-      # its own staged site: the page fixture rewrites its staged index.html.
       - parallel:
           - name: Check the front page in Chromium
             if: matrix.lane == 'front' && needs.changes.outputs.front == 'true'
-            run: python -m pytest -p no:cacheprovider tests/test_front_page.py -q --durations=0 -k "not every_tool_page_holds_at_each_level and not rich_markdown"
-          - name: Check the front page Rich Markdown group in Chromium
-            if: matrix.lane == 'front' && needs.changes.outputs.front == 'true'
-            run: python -m pytest -p no:cacheprovider tests/test_front_page.py -q --durations=0 -k "not every_tool_page_holds_at_each_level and rich_markdown"
+            run: python -m pytest -p no:cacheprovider tests/test_front_page.py -q --durations=10 -k "not every_tool_page_holds_at_each_level" --junitxml=reports/front-complement.xml
           - name: Check the tool pages at the bare manuscript level in Chromium
             if: matrix.lane == 'front' && needs.changes.outputs.front == 'true'
             run: python -m pytest -p no:cacheprovider "tests/test_front_page.py::test_every_tool_page_holds_at_each_level_of_its_manuscript_in_each_language_and_width[bare]" -q --durations=10
@@ -397,6 +393,14 @@ jobs:
           path: reports/world-*.xml
           if-no-files-found: error
           retention-days: 14
+      - name: Preserve Front complement JUnit
+        if: ${{ !cancelled() && matrix.lane == 'front' && needs.changes.outputs.front == 'true' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: junit-front-py3.15
+          path: reports/front-complement.xml
+          if-no-files-found: error
+          retention-days: 14
       - name: Preserve screenshots and generated evidence
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -425,6 +429,6 @@ jobs:
     uses: myon-bioinformatics/myon-bioinformatics/.github/workflows/reusable-junit-identity.yml@main
     with:
       producer-failed: ${{ contains(needs.*.result, 'failure') }}
-      expected-reports: ${{ needs.changes.outputs.world == 'true' && '["junit-portal-py3.15/portal.xml","junit-world-py3.15/world-1.xml","junit-world-py3.15/world-2.xml","junit-world-py3.15/world-3.xml","junit-world-py3.15/world-4.xml"]' || '["junit-portal-py3.15/portal.xml"]' }}
+      expected-reports: ${{ needs.changes.outputs.expected_reports || '["junit-portal-py3.15/portal.xml"]' }}
       commit-sha: ${{ github.event.pull_request.head.sha || github.sha }}
       output-artifact: portal-failure-identity
