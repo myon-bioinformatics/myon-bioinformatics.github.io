@@ -109,8 +109,8 @@ CSS = """
 .dragon-care{display:none}
 .dragon-scroll-dialog .dragon-care,#cities-map:has(.ui-spot[data-flip="🐉"][data-show="flip"]) .dragon-care{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap}
 .dragon-care button,.dragon-care input,.dragon-care select{min-height:44px}
-.ui-pixel-grid-colors{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center}
-.ui-pixel-grid-colors label{display:flex;align-items:center;gap:.35rem}
+.dragon-care .object-part-colors{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.dragon-care .object-part-colors label{display:flex;align-items:center;gap:8px}
 .dragon-portrait{display:block;width:80px;image-rendering:pixelated}
 #cities-map .ui-spot[data-flip="🐉"][data-show="flip"]{font-size:0;background-color:var(--dragon-fill,var(--ui-panel))}
 #cities-map .ui-spot[data-flip="🐉"][data-show="flip"]::before{content:"";display:inline-block;width:32px;height:24px;background:var(--dragon-sprite) center/contain no-repeat;image-rendering:pixelated}
@@ -454,7 +454,8 @@ def document(ui, world, maps, css_href, js_href, dialogue="", *, dragon_png, dra
     knowledge = json.dumps(dialogue_graph(world), ensure_ascii=False, separators=(",", ":")).replace("<", r"\u003c")
     dialogue += f"\nconst worldKnowledge={knowledge};\n"
     sprite = (f'<template id="dragon-art"><img decoding="async" loading="lazy" class="dragon-portrait" alt="" src="{escape(dragon_png, quote=True)}">'
-              f'<a download="london-dragon.json" href="{escape(dragon_grid, quote=True)}" data-chrome-io="🐉 原画 JSON">原画JSONを保存</a></template>')
+              f'<a download="london-dragon.json" href="{escape(dragon_grid, quote=True)}" data-chrome-io="🐉 原画 JSON">原画JSONを保存</a>'
+              + world.dragon_part_controls() + '</template>')   # 🎨 the parts the art names, on PySaiyanWeBoo's picker
     base = escape(json.dumps(world.PLAYER_BASE), quote=True)
     body = (f'<main><div data-world-shell data-world-spaces="{spaces}" data-player-base="{base}">' + sprite + header + ''.join(sections) + '</div></main>'
             + ui.module_script(JS) + f'<script type="module" src="{js_href}"></script>'

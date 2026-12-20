@@ -2910,6 +2910,9 @@ def test_the_career_matches_the_profile_in_every_mode(page, site, width):
     for mode in ("modern", "xml-like", "json", "markdown", "github-like"):
         select_mode(page, mode)
         if mode in ("modern", "github-like"):
+            settings = page.locator('.ui-chrome [data-menu="settings"]')
+            if settings.evaluate("d => d.open"):
+                settings.locator("> summary").click()                     # ⚙️ shut, as a visitor does: on a phone it lies over the tabs
             root.locator("label.ui-tab", has_text="Career").click()        # 🗂️ the label checks its radio (modern's CSS adds brackets around it)
             items = root.locator(".timeline-item")
             expect(items).to_have_count(len(PROFILE["career"]))
@@ -2972,6 +2975,39 @@ def test_reduced_motion_stops_card_movement(page, site):
 
 
 # ═══ 🖼️ brand and reachability ═════════════════════════════════════════════════════════════════════════════════
+
+def test_round_face_parts_take_colors_from_settings_and_go_back(page):
+    """🫧 ⚙️'s round-face row (PySaiyanWeBoo's part picker): 🎨 recolors 目, the 🧰 page opens with it, 🧽🧽 puts every part back and
+    nothing is kept. Writes test-results/round-face/round-face-parts-<UTC>.gif."""
+    import pysaiyanweboo as ui
+    page.set_viewport_size({"width": 392, "height": 848})
+    page.goto("/")
+    eyes = "getComputedStyle(document.querySelector('.ui-chrome .ui-gaze-eyes'), '::before').backgroundColor"
+    drawn = page.evaluate(eyes)
+    cam = ui.GifCamera(page)
+    menu = page.locator('.ui-chrome [data-menu="settings"]')
+    menu.locator("> summary").click()
+    row = menu.locator("[data-chrome-face]")                                          # 🌐 the top may speak English: by role, not words
+    assert row.locator("select option").evaluate_all("o => o.map(n => n.value)") == ["head", "eyes"]
+    cam.hold(400)
+    row.locator("select").select_option("eyes")
+    row.locator("input[type=color]").fill("#ff0000")
+    cam.hold(600)
+    assert page.evaluate(eyes) == "rgb(255, 0, 0)"
+    assert json.loads(page.evaluate('localStorage.getItem("pswb-face")')) == {"eyes": "#ff0000"}
+    page.goto("/tools/")
+    page.wait_for_selector(".ui-chrome[data-js]")
+    assert page.evaluate(eyes) == "rgb(255, 0, 0)"                                  # every page of the site follows
+    cam.hold(600)
+    menu = page.locator('.ui-chrome [data-menu="settings"]')
+    menu.locator("> summary").click()
+    menu.locator('[data-chrome-face] [id$="-reset-parts"]').click()                   # 🧽🧽
+    assert page.evaluate(eyes) == drawn
+    assert page.evaluate('localStorage.getItem("pswb-face")') is None
+    cam.hold(600)
+    target = ui.gif_targets(ROOT / "test-results/round-face", ["round-face-parts"], run_details=["timestamp"])["round-face-parts"]
+    target.write_bytes(ui.encode_gif(cam.shots))
+
 
 @pytest.mark.parametrize("width", [390, 1280])
 def test_brand_icon_and_favicons_stay_intact_across_modes(page, width):

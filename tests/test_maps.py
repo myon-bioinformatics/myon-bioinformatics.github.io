@@ -919,6 +919,9 @@ def test_village_items_work_in_cities_and_on_hero(site, browser):
 
 
 def test_london_dragon_care_and_colors(site, browser):
+    """🐉 The dragon's 🎨: the parts its art names (london-dragon.json's parts) on PySaiyanWeBoo's part picker, one part recolored,
+    kept in the adventure and its 原画 JSON, then 🧽 one part and 🧽 every part back as drawn. Writes test-results/dragon/*.gif."""
+    import pysaiyanweboo as ui
     page = browser.new_page(viewport={'width': 390, 'height': 844}, has_touch=True)
     try:
         page.goto(site[1] + '/tools/#london')
@@ -946,10 +949,21 @@ def test_london_dragon_care_and_colors(site, browser):
             pet.tap()
             expect(sign).to_have_attribute('data-reaction', reaction)
             expect(care.locator('output')).to_contain_text(reaction)
-        care.get_by_label('部位', exact=True).select_option('2')
-        slot2 = care.get_by_label('部位の色')
+        names = json.loads((ROOT / 'scripts/london-dragon.json').read_text(encoding='utf-8'))['parts']
+        expect(care.get_by_label('部位', exact=True).locator('option')).to_have_text([n for n in names if n])   # the art's own parts
+        cam = ui.GifCamera(page)
+        cam.hold(400)
+        care.get_by_label('部位', exact=True).select_option(label='体')
+        slot2 = care.get_by_label('部位の色', exact=True)
         fill = care.get_by_label('背景の塗りつぶし')
         slot2.fill('#ff0000')
+        cam.hold(500)
+        care.get_by_label('部位', exact=True).select_option(label='翼・うろこ')
+        slot2.fill('#ffa500')
+        cam.hold(500)
+        care.get_by_role('button', name='🧽 既定に戻す').tap()                       # 翼・うろこ back as drawn, 体 stays red
+        expect(slot2).to_have_value('#65c699')
+        cam.hold(500)
         fill.fill('#000000')
         expect(care.locator('.dragon-portrait')).to_have_attribute('src', re.compile('^data:image/png'))
         expect(pet).to_have_css('background-color', 'rgb(0, 0, 0)')
@@ -982,7 +996,7 @@ def test_london_dragon_care_and_colors(site, browser):
         assert edited_art != original_art
         assert json.loads(edited_art)['colors'] != json.loads(original_art)['colors']
         visiting.get_by_role('button', name='ドラゴンをなでる').tap()
-        expect(visiting.get_by_label('部位の色')).to_have_value('#ff0000')
+        expect(visiting.get_by_label('部位の色', exact=True)).to_have_value('#ff0000')
         visiting.get_by_role('button', name='🍠 サツマイモを渡す').tap()
         expect(visiting).to_contain_text('サツマイモがありません')
         visiting.get_by_role('button', name='閉じる').tap()
@@ -997,7 +1011,9 @@ def test_london_dragon_care_and_colors(site, browser):
         with page.expect_download() as restored_download:
             saved_art.tap()
         assert Path(restored_download.value.path()).read_bytes() == edited_art   # part colors survive the reload
-        care.get_by_role('button', name='元の色に戻す').tap()
+        cam.hold(400)
+        care.get_by_role('button', name='🧽 すべて既定に').tap()
+        cam.hold(600)
         care.get_by_label('部位', exact=True).evaluate("el => { el.value = '2'; el.dispatchEvent(new Event('change')); }")
         expect(slot2).to_have_value('#24806f')
         expect(fill).to_have_value('#000000')   # part reset leaves the background fill
@@ -1005,6 +1021,8 @@ def test_london_dragon_care_and_colors(site, browser):
         with page.expect_download() as reset_download:
             save.locator('[data-chrome-io-row] button', has_text='🐉 原画 JSON').tap()
         assert Path(reset_download.value.path()).read_bytes() == original_art
+        target = ui.gif_targets(ROOT / 'test-results/dragon', ['dragon-part-colors'], run_details=['timestamp'])['dragon-part-colors']
+        target.write_bytes(ui.encode_gif(cam.shots))
     finally:
         page.close()
 
