@@ -676,7 +676,7 @@ def test_every_tool_page_says_its_own_help_from_the_same_side(page, site, tool):
 
 
 @pytest.mark.parametrize("width", (320, 1280))
-def test_simplex_cells_opens_the_existing_editor_table_first(page, site, width):
+def test_simplex_cells_opens_the_existing_editor_table_first(browser, page, site, width):
     receipt = site[0] / "media/tools/receipt.json"
     if not receipt.is_file() or "simplex-cells" not in json.loads(receipt.read_text())["made"]:
         pytest.skip("DRAgoWing checkout not staged")
@@ -717,6 +717,16 @@ def test_simplex_cells_opens_the_existing_editor_table_first(page, site, width):
     expect(cells.nth(1)).to_have_attribute("data-paint", "#FFCC00")
     expect(cells.first).to_have_text("3")
     assert page.locator('#downloads a[download$=".csv"]').evaluate("async a => (await fetch(a.href)).text()") == data
+    # Paint a formula and a missing cell as well, then change only the rendered order.
+    table.locator('td[data-formula="=B1+C1"]').focus()
+    page.locator("#simplex-cells #paint-cell").click()
+    missing = table.locator('td[title="B2"][data-missing]')
+    missing.focus()
+    page.locator("#simplex-cells #paint-cell").click()
+    page.locator("#simplex-cells #transpose").check()
+    page.locator("#simplex-cells #flip-y").check()
+    reordered = csv.evaluate("async a => (await fetch(a.href)).text()")
+    assert reordered != data
     save.locator('summary').click()
     matrix_save = save.get_by_role('button', name='行列 TOON（元の順序・数式付き）', exact=True)
     with page.expect_download(timeout=180000) as saved:   # 🐍 the room starts on this press and writes Ironmate's TOON
@@ -724,6 +734,30 @@ def test_simplex_cells_opens_the_existing_editor_table_first(page, site, width):
     assert saved.value.suggested_filename == 'matrix.toon'
     toon = saved.value.path().read_text(encoding='utf-8')
     assert '=B1+C1' in toon and 'colors[' in toon and '"#FFCC00"' in toon   # 🎨 Ironmate's `colors` beside z
+    with browser.new_context(base_url=site[1], viewport={"width": width, "height": 800}) as fresh:
+        reopened = fresh.new_page()
+        reopened.goto("/tools/#simplex-cells")
+        reopened.wait_for_function("uiViews.current === 'simplex-cells'")
+        reopened.locator("#simplex-cells #file").set_input_files({
+            "name": saved.value.suggested_filename,
+            "mimeType": "text/plain",
+            "buffer": saved.value.path().read_bytes(),
+        })
+        reopened_table = reopened.locator("#simplex-cells #table-details")
+        formula = reopened_table.locator('td[title^="A1 "][data-formula="=B1+C1"]')
+        expect(formula).to_have_attribute("data-paint", "#FFCC00", timeout=180000)
+        expect(formula).to_have_text("3")
+        expect(reopened_table.locator('td[title="B2"][data-missing]')).to_have_attribute("data-paint", "#FFCC00")
+        reopened_csv = reopened.locator('#downloads a[download$=".csv"]')
+        assert reopened_csv.evaluate("async a => (await fetch(a.href)).text()") == data
+        reopened.locator("#simplex-cells #transpose").check()
+        reopened.locator("#simplex-cells #flip-y").check()
+        expect(formula).to_have_attribute("data-paint", "#FFCC00")
+        expect(reopened_table.locator('td[title="B2"][data-missing]')).to_have_attribute("data-paint", "#FFCC00")
+        assert reopened_csv.evaluate("async a => (await fetch(a.href)).text()") == reordered
+
+    page.locator("#simplex-cells #transpose").uncheck()
+    page.locator("#simplex-cells #flip-y").uncheck()
     cells.first.fill("=A1")
     page.locator("#input-heading").click()
     expect(page.locator("#status")).to_contain_text("循環参照")

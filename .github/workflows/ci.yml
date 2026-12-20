@@ -141,7 +141,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/DRAgoWing
-          ref: ec06bca3e438824a61e7a1f7ea6ace8f4daf1f4f # DRAgoWing #268 🎨 cell paint apart from the value palette
+          ref: a28072b35dcaa94c648e665921d59ad006d8b727 # DRAgoWing #269 preserves edits during file import
           path: .test-deps/flow/DRAgoWing
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
@@ -229,7 +229,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/DRAgoWing
-          ref: ec06bca3e438824a61e7a1f7ea6ace8f4daf1f4f # DRAgoWing #268 🎨 cell paint apart from the value palette
+          ref: a28072b35dcaa94c648e665921d59ad006d8b727 # DRAgoWing #269 preserves edits during file import
           path: .test-deps/flow/DRAgoWing
           persist-credentials: false
       - name: Stage BlueProbe standalone DOM observer for E34 and locale acceptance
