@@ -687,6 +687,10 @@ def test_simplex_cells_opens_the_existing_editor_table_first(browser, page, site
     assert page.locator("section[data-ui-view]#heatmap").count() == 0
     table = page.locator("#simplex-cells #table-details")
     cells = table.locator("td[contenteditable]")
+    matrix_input = {"name": "fixture.json", "mimeType": "application/json",
+                    "buffer": b"[[0,1,2],[3,null,4]]"}
+    page.locator("#simplex-cells #file").set_input_files(matrix_input)
+    expect(cells.last).to_have_text("4")
     expect(cells.first).to_be_visible()
     assert table.bounding_box()["y"] < page.locator("#heatmap-form").bounding_box()["y"]
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
@@ -761,8 +765,8 @@ def test_simplex_cells_opens_the_existing_editor_table_first(browser, page, site
     cells.first.fill("=A1")
     page.locator("#input-heading").click()
     expect(page.locator("#status")).to_contain_text("循環参照")
-    page.locator('[data-sample="basic"]').click()
-    expect(cells.first).to_be_visible()
+    page.locator("#simplex-cells #file").set_input_files(matrix_input)
+    expect(cells.first).to_have_text("0")
 
 
 @pytest.mark.parametrize("width", (320, 1280))

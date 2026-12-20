@@ -181,9 +181,9 @@ jobs:
     needs: changes
     if: needs.changes.outputs.browser == 'true'
     runs-on: ubuntu-latest
-    # 🧵 Two runners instead of one queue: the front lane (E34, home screen, chat, rich Markdown, Studio, front page)
-    # and the World lane (four rounds) share the setup below and nothing else, so neither waits for the other
-    # and neither competes for the other's cores. A failure in one lane leaves the other lane's evidence intact.
+    # 🧵 Three runners instead of one queue: the front lane (E34, home screen, chat, rich Markdown, Studio, front page, maps),
+    # the levels lane (the five manuscript levels) and the World lane (four rounds) share the setup below and nothing else,
+    # so none waits for another and none competes for another's cores. A failure in one lane leaves the others' evidence intact.
     strategy:
       fail-fast: false
       matrix:
@@ -323,25 +323,27 @@ jobs:
       # 📶 The manuscript levels stage a site of their own per level (their own temporary folder and port, test-results/gradation/<level>.*)
       # and were two thirds of the front page's queue, so each level is its own process, named by explicit nodeid
       # (as-written's hyphen is unsafe in a -k expression): with the front page's -k complement every test runs
-      # exactly once, and a renamed test or level selects nothing and fails.
+      # exactly once, and a renamed test or level selects nothing and fails. Seven Chromium processes on one runner's
+      # four cores stretched each other, so the five levels run on the levels lane's runner and the front page and
+      # the maps on the front lane's; the evidence arrives as portfolio-browser-evidence-levels and -front.
       - parallel:
           - name: Check the front page in Chromium
             if: matrix.lane == 'front' && needs.changes.outputs.front == 'true'
             run: python -m pytest -p no:cacheprovider tests/test_front_page.py -q --durations=10 -k "not every_tool_page_holds_at_each_level" --junitxml=reports/front-complement.xml
           - name: Check the tool pages at the bare manuscript level in Chromium
-            if: matrix.lane == 'front' && needs.changes.outputs.front == 'true'
+            if: matrix.lane == 'levels' && needs.changes.outputs.front == 'true'
             run: python -m pytest -p no:cacheprovider "tests/test_front_page.py::test_every_tool_page_holds_at_each_level_of_its_manuscript_in_each_language_and_width[bare]" -q --durations=10
           - name: Check the tool pages at the prose manuscript level in Chromium
-            if: matrix.lane == 'front' && needs.changes.outputs.front == 'true'
+            if: matrix.lane == 'levels' && needs.changes.outputs.front == 'true'
             run: python -m pytest -p no:cacheprovider "tests/test_front_page.py::test_every_tool_page_holds_at_each_level_of_its_manuscript_in_each_language_and_width[prose]" -q --durations=10
           - name: Check the tool pages at the manual manuscript level in Chromium
-            if: matrix.lane == 'front' && needs.changes.outputs.front == 'true'
+            if: matrix.lane == 'levels' && needs.changes.outputs.front == 'true'
             run: python -m pytest -p no:cacheprovider "tests/test_front_page.py::test_every_tool_page_holds_at_each_level_of_its_manuscript_in_each_language_and_width[manual]" -q --durations=10
           - name: Check the tool pages at the as-written manuscript level in Chromium
-            if: matrix.lane == 'front' && needs.changes.outputs.front == 'true'
+            if: matrix.lane == 'levels' && needs.changes.outputs.front == 'true'
             run: python -m pytest -p no:cacheprovider "tests/test_front_page.py::test_every_tool_page_holds_at_each_level_of_its_manuscript_in_each_language_and_width[as-written]" -q --durations=10
           - name: Check the tool pages at the everything manuscript level in Chromium
-            if: matrix.lane == 'front' && needs.changes.outputs.front == 'true'
+            if: matrix.lane == 'levels' && needs.changes.outputs.front == 'true'
             run: python -m pytest -p no:cacheprovider "tests/test_front_page.py::test_every_tool_page_holds_at_each_level_of_its_manuscript_in_each_language_and_width[everything]" -q --durations=10
           - name: Check the maps in Chromium
             if: matrix.lane == 'front' && needs.changes.outputs.front == 'true'
