@@ -7,6 +7,7 @@ Invoked explicitly by the browser CI job; missing Playwright/browser is an error
 screenshot of each check, a manifest.json and one index.html in DIR (Pillow writes them as WebP).
 """
 import copy
+from contextlib import ExitStack
 from functools import partialmethod
 from html import escape
 from datetime import datetime, timezone
@@ -33,20 +34,34 @@ CLASSROOM = '.ui-floor[data-floor="classroom"]'
 POS = f"() => {{ const s = document.querySelector('{CLASSROOM} .ui-player').style; return [parseFloat(s.getPropertyValue('--px')), parseFloat(s.getPropertyValue('--py'))]; }}"
 
 
+def setUpModule():
+    # One driver/browser per World shard; each test still owns fresh contexts.
+    global _world_driver, _world_browser, _world_resources
+    with ExitStack() as resources:
+        driver = resources.enter_context(sync_playwright())
+        browser = ui.launch_chromium(driver)
+        resources.callback(browser.close)
+        _world_driver, _world_browser = driver, browser
+        _world_resources = resources.pop_all()
+
+
+def tearDownModule():
+    try:
+        if _world_browser.contexts:
+            raise AssertionError("World tests left browser contexts open")
+    finally:
+        _world_resources.close()
+
+
 class SchoolTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.tmp = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(cls.tmp.cleanup)
         cls.page_path = Path(cls.tmp.name) / "school.html"
         cls.page_path.write_text(W.world_document(SPEC), encoding="utf-8")
-        cls.pw = sync_playwright().start()
-        cls.browser = ui.launch_chromium(cls.pw)
-
-    @classmethod
-    def tearDownClass(cls):
-        cls.browser.close()
-        cls.pw.stop()
-        cls.tmp.cleanup()
+        cls.pw = _world_driver  # The fake-camera test uses a separate browser with different flags.
+        cls.browser = _world_browser
 
     def open(self, width=1280, height=800, touch=False, js=True, path=None):
         context = self.browser.new_context(viewport={"width": width, "height": height}, has_touch=touch, is_mobile=touch,
@@ -799,13 +814,7 @@ class SharedBoardTests(unittest.TestCase):
         spec = W.example_data("world")
         spec["board"]["shared_issue"] = "myon-bioinformatics/PySaiyanWeBoo/123"
         cls.html = W.world_document(spec)
-        cls.pw = sync_playwright().start()
-        cls.browser = ui.launch_chromium(cls.pw)
-
-    @classmethod
-    def tearDownClass(cls):
-        cls.browser.close()
-        cls.pw.stop()
+        cls.browser = _world_browser
 
     def test_refresh_cooldown_text_only_comments_and_rate_limit(self):
         for width in (320, 390, 1280):
@@ -824,6 +833,12 @@ class SharedBoardTests(unittest.TestCase):
                 page.route("https://api.github.com/**", github)
                 page.route("http://world.test/", lambda route: route.fulfill(content_type="text/html", body=self.html))
                 page.goto("http://world.test/")
+                # Earlier widths deliberately leave their sentinel state in live,
+                # independent contexts. A shared browser must not share storage.
+                storage = """() => [document.cookie.includes("__world_browser_probe="),
+                    localStorage.getItem("__world_browser_probe"),
+                    sessionStorage.getItem("__world_browser_probe")]"""
+                self.assertEqual(page.evaluate(storage), [False, None, None])
                 self.assertEqual(calls, [])
                 comments, refresh = page.locator("[data-shared-comments]"), page.locator("[data-shared-refresh]")
                 page.locator(".ui-board-shared summary").click()
@@ -853,6 +868,12 @@ class SharedBoardTests(unittest.TestCase):
                 self.assertEqual(page.locator(".ui-board-note").count(), 0)
                 self.assertEqual(len(calls), 2)
                 self.assertEqual(errors, [])
+                page.evaluate("""value => {
+                    document.cookie = "__world_browser_probe=" + value + "; path=/";
+                    localStorage.setItem("__world_browser_probe", value);
+                    sessionStorage.setItem("__world_browser_probe", value);
+                }""", str(width))
+                self.assertEqual(page.evaluate(storage), [True, str(width), str(width)])
 
 
 # --- The three cities: every spot, sign, tool, width and language, with an optional screenshot per check ---
@@ -947,11 +968,11 @@ class CitiesTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.tmp = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(cls.tmp.cleanup)
         cls.page_path, cls.fast_path = Path(cls.tmp.name) / "cities.html", Path(cls.tmp.name) / "fast.html"
         cls.page_path.write_text(W.world_document(CITIES), encoding="utf-8")
         cls.fast_path.write_text(W.world_document(FAST), encoding="utf-8")
-        cls.pw = sync_playwright().start()
-        cls.browser = ui.launch_chromium(cls.pw)
+        cls.browser = _world_browser
         cls.out = Path(SHOTS) if SHOTS else None
         if cls.out:
             (cls.out / "shots").mkdir(parents=True, exist_ok=True)
@@ -959,9 +980,6 @@ class CitiesTests(unittest.TestCase):
     @classmethod
     def tearDownClass(cls):
         version = cls.browser.version
-        cls.browser.close()
-        cls.pw.stop()
-        cls.tmp.cleanup()
         if cls.out and cls.records:
             from importlib.metadata import version as package_version
             commit = subprocess.run(["git", "-C", str(ROOT), "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip() or "unknown"
@@ -1704,13 +1722,7 @@ class ToolChromeTests(unittest.TestCase):
             body = f"<main><h1>{title}</h1>" + "".join(f'<h2>{part}</h2><p style="min-height:480px">{part}…</p>' for part in parts) + "</main>"
             return ui.add_part(W.render_document(trusted_html=body, title=title, css=W.bundled_css()), ui.component_parts("chrome", cls.SPEC), at="top")
         cls.pages = {"/tools/gif/": tool("🎞 GIF工房", ["えらぶ", "ならべる", "つくる"]), "/tools/flow/index.html": tool("🌊 流れの実験室", [])}
-        cls.pw = sync_playwright().start()
-        cls.browser = ui.launch_chromium(cls.pw)
-
-    @classmethod
-    def tearDownClass(cls):
-        cls.browser.close()
-        cls.pw.stop()
+        cls.browser = _world_browser
 
     def open(self, path="/tools/gif/", width=1280, height=800, js=True):
         context = self.browser.new_context(viewport={"width": width, "height": height}, java_script_enabled=js)
@@ -1869,16 +1881,10 @@ class OverworldRpgTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.tmp = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(cls.tmp.cleanup)
         cls.page_path = Path(cls.tmp.name) / "overworld.html"
         cls.page_path.write_text(W.world_document(W.example_data("overworld")), encoding="utf-8")
-        cls.pw = sync_playwright().start()
-        cls.browser = ui.launch_chromium(cls.pw)
-
-    @classmethod
-    def tearDownClass(cls):
-        cls.browser.close()
-        cls.pw.stop()
-        cls.tmp.cleanup()
+        cls.browser = _world_browser
 
     def open(self, width=1280, height=800, touch=False, path=None):
         context = self.browser.new_context(viewport={"width": width, "height": height}, has_touch=touch, is_mobile=touch)
@@ -2044,9 +2050,7 @@ class ReverseLondonRpgBrowserTests(unittest.TestCase):
 
         cls.server_url = cls.enterClassContext(serve_static(cls.tmp_dir))
 
-        cls.pw = cls.enterClassContext(sync_playwright())
-        cls.browser = ui.launch_chromium(cls.pw)
-        cls.addClassCleanup(cls.browser.close)
+        cls.browser = _world_browser
 
     def test_the_adventure_stays_and_travels_by_spell_with_a_gif(self):
         """🧙 The adventure stays in this browser (ui-world-rpg:, every world with the shell's one hero): a reload keeps it. ⚙️ 📜 is the
@@ -2364,9 +2368,7 @@ class NagoyaRpgBrowserTests(unittest.TestCase):
 
         cls.server_url = cls.enterClassContext(serve_static(cls.tmp_dir))
 
-        cls.pw = cls.enterClassContext(sync_playwright())
-        cls.browser = ui.launch_chromium(cls.pw)
-        cls.addClassCleanup(cls.browser.close)
+        cls.browser = _world_browser
 
     def test_nagoya_dialogues_deeds_fame_and_journal(self):
         context = self.browser.new_context(viewport={"width": 1280, "height": 800})
@@ -2504,16 +2506,10 @@ class FakeParisHeroTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.tmp = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(cls.tmp.cleanup)
         cls.cities_path = Path(cls.tmp.name) / "cities.html"
         cls.cities_path.write_text(W.world_document(CITIES), encoding="utf-8")
-        cls.pw = sync_playwright().start()
-        cls.browser = ui.launch_chromium(cls.pw)
-
-    @classmethod
-    def tearDownClass(cls):
-        cls.browser.close()
-        cls.pw.stop()
-        cls.tmp.cleanup()
+        cls.browser = _world_browser
 
     def open(self, floor="paris", width=1280, height=800, touch=False):
         context = self.browser.new_context(viewport={"width": width, "height": height}, has_touch=touch, is_mobile=touch)
@@ -2713,16 +2709,10 @@ class OsakaDetectiveBrowserTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.tmp = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(cls.tmp.cleanup)
         cls.cities_path = Path(cls.tmp.name) / "cities.html"
         cls.cities_path.write_text(W.world_document(CITIES), encoding="utf-8")
-        cls.pw = sync_playwright().start()
-        cls.browser = ui.launch_chromium(cls.pw)
-
-    @classmethod
-    def tearDownClass(cls):
-        cls.browser.close()
-        cls.pw.stop()
-        cls.tmp.cleanup()
+        cls.browser = _world_browser
 
     def open(self, floor="osaka", width=1280, height=800, touch=False, path=None):
         context = self.browser.new_context(viewport={"width": width, "height": height}, has_touch=touch, is_mobile=touch)
