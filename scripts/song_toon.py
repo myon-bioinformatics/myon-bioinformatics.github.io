@@ -20,7 +20,7 @@ def _beside(name, relative):
 
 _codec = _beside("ironlib.json_structure", "../vendor/ironlib/json_structure.py")   # Ironmate's TOON codec
 dump_toon, parse_toon = _codec.dump_toon, _codec.parse_toon
-_explicit = _beside("studio_appearance", "studio_appearance.py").explicit_appearance
+from pswlib.element_appearance import explicit_appearance as _explicit   # 🎨 PSWB (the room mounts pswlib beside this)
 
 
 def _yes(value) -> bool:

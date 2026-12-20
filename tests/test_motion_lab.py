@@ -54,8 +54,7 @@ class MotionLabTests(unittest.TestCase):
         self.assertIn('id="video-layer"', self.page)
         self.assertIn('id="video-export"', self.page)
         self.assertIn(f'src="/{self.lab.PLAYER}"', self.page)
-        from scripts.studio_appearance import VENDOR_JS
-        self.assertEqual(set(self.parts), {self.lab.PANEL, self.lab.PLAYER, VENDOR_JS})
+        self.assertEqual(set(self.parts), {self.lab.PANEL, self.lab.PLAYER})   # 🎨 the appearance module is PSWB's, served with it
 
     def test_archify_reuses_the_plan_input_and_webm_action(self):
         self.assertIn('import("../vendor/archify-viewer.mjs")', self.player)

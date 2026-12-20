@@ -27,10 +27,7 @@ def _beside(name):
     return _load_module("portfolio_" + name, Path(__file__).resolve().parent / (name + ".py"))
 
 
-_SA = _beside("studio_appearance")
-TRACK_COLORS = _SA.TRACK_DEFAULT_COLORS
-VENDOR_JS = _SA.VENDOR_JS
-vendor_js_asset = _SA.vendor_js_asset
+from pswlib.element_appearance import TRACK_COLORS, default_appearance, resolve_appearance   # 🎨 PSWB: own → 🌐 song → defaults
 
 PLAYER = "tools/listen/audition.mjs"   # 🎵 the player beside the card's folder: its ../vendor/ is the screen's tools/vendor/
 OCTAVE = "C D♭ D E♭ E F G♭ G A♭ A B♭ B".split()   # 🎹 one octave with its ♭ keys: the keypad and the song's key
@@ -52,7 +49,7 @@ SONG = _beside("song_toon").read_song({"song": _rm.app_data(_rm.read("docs/site.
 def _track_fieldset(index, track):
     """One track editor box: domain controls; its appearance is edited in the shared 🎨 row (one set per track)."""
     w, name, text = _said, track["name"], track["text"]
-    color = _SA.resolve_appearance(track["appearance"], SONG["appearance"], index=index)["color"]
+    color = resolve_appearance(track["appearance"], SONG["appearance"], default_appearance(index))["color"]
     return f"""  <fieldset class="ui-field" data-song-track="{escape(name, quote=True)}" data-track-id="{escape(track["id"], quote=True)}" style="--studio-track-color:{color}">
     <legend><input class="ui-input" type="text" data-track-name autocomplete="off" value="{escape(name, quote=True)}" aria-label="{w("song_name_of", name=name)}"> <code class="ui-muted" data-track-now translate="no">--</code></legend>
     <div class="ui-studio-row">
@@ -209,7 +206,8 @@ def python_sources(root: Path) -> dict[str, str]:
     ordering, SSIS's note arithmetic and Ironmate's MusicXML (with the bounded XML parser it reads through), each as vendored."""
     from importlib.resources import files
     sources = {"makimono_pyodide.py": files("pswlib").joinpath("makimono_pyodide.py").read_text(encoding="utf-8"),
-               "studio_appearance.py": (root / "scripts/studio_appearance.py").read_text(encoding="utf-8"),
+               **{f"pswlib/{name}": files("pswlib").joinpath(name).read_text(encoding="utf-8")
+                  for name in ("__init__.py", "html.py", "element_appearance.py")},   # 🎨 PSWB's appearance, for song_toon
                "song_toon.py": (root / "scripts/song_toon.py").read_text(encoding="utf-8"),
                **{name: (root / "vendor" / name).read_text(encoding="utf-8")
                   for name in ("queryu.py", "ssislib/signal.py", "ironlib/music_xml.py", "ironlib/xml_structure.py", "ironlib/json_structure.py")}}
@@ -240,7 +238,7 @@ import {pythonRoom} from "../vendor/pswb/js/async-task.js";
 import {createAudioPlayer} from "../vendor/pswb/js/studio-audio.js";
 import {createMediaTimeline, mediaAudioTrack, mediaDurationUs, mediaSpanTrack, secondsToMediaUs} from "../vendor/pswb/js/media-timeline.js";
 import {keeper} from "../vendor/pswb/js/ui.js";
-import {bindStudioTrackAppearance, explicitAppearance, keptAppearance, resolveAppearance, defaultAppearance, applyTrackChrome, paintTimelineAppearances} from "../vendor/portfolio-studio-appearance.js";
+import {bindStudioTrackAppearance, explicitAppearance, keptAppearance, resolveAppearance, defaultAppearance, applyTrackChrome, paintTimelineAppearances} from "../vendor/pswb/js/element-appearance.js";
 
 // PSWB plays the editor's integer-microsecond note plan. Its observed clock reports seconds;
 // convert that position once for both the timeline and current section.
@@ -1202,7 +1200,7 @@ def publish(site):
     if 'data-music-editor data-ui-records>' not in (shell.read_text(encoding="utf-8") if shell.is_file() else ""):
         print("⏸ 🎵 the composer is not staged (no listen panel in this build)")
         return False
-    required = (PLAYER, VENDOR_JS, "tools/vendor/pswb/js/studio-audio.js", "tools/vendor/pswb/js/media-timeline.js", "tools/vendor/pswb/js/sfx.js",
+    required = (PLAYER, "tools/vendor/pswb/js/element-appearance.js", "tools/vendor/pswb/js/studio-audio.js", "tools/vendor/pswb/js/media-timeline.js", "tools/vendor/pswb/js/sfx.js",
                 "tools/listen/python.json",
                 # 🎸 🥁 🐕 the recordings' licences (CC BY 3.0, CC0) travel with them
                 *(f"tools/vendor/{folder}.LICENSE.txt" for folder in ("guitar-acoustic", "sonic-pi", "esc-10")))
