@@ -954,7 +954,7 @@ def test_london_dragon_care_and_colors(site, browser):
         cam = ui.GifCamera(page)
         cam.hold(400)
         care.get_by_label('部位', exact=True).select_option(label='体')
-        slot2 = care.get_by_label('部位の色')
+        slot2 = care.get_by_label('部位の色', exact=True)
         fill = care.get_by_label('背景の塗りつぶし')
         slot2.fill('#ff0000')
         cam.hold(500)
@@ -996,7 +996,7 @@ def test_london_dragon_care_and_colors(site, browser):
         assert edited_art != original_art
         assert json.loads(edited_art)['colors'] != json.loads(original_art)['colors']
         visiting.get_by_role('button', name='ドラゴンをなでる').tap()
-        expect(visiting.get_by_label('部位の色')).to_have_value('#ff0000')
+        expect(visiting.get_by_label('部位の色', exact=True)).to_have_value('#ff0000')
         visiting.get_by_role('button', name='🍠 サツマイモを渡す').tap()
         expect(visiting).to_contain_text('サツマイモがありません')
         visiting.get_by_role('button', name='閉じる').tap()

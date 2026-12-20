@@ -2974,7 +2974,7 @@ def test_reduced_motion_stops_card_movement(page, site):
 # ═══ 🖼️ brand and reachability ═════════════════════════════════════════════════════════════════════════════════
 
 def test_round_face_parts_take_colors_from_settings_and_go_back(page):
-    """🫧 ⚙️'s round-face row (PySaiyanWeBoo's part picker): 🎨 recolors 目, the 🧰 page opens with it, 🧽 puts every part back and
+    """🫧 ⚙️'s round-face row (PySaiyanWeBoo's part picker): 🎨 recolors 目, the 🧰 page opens with it, 🧽🧽 puts every part back and
     nothing is kept. Writes test-results/round-face/round-face-parts-<UTC>.gif."""
     import pysaiyanweboo as ui
     page.set_viewport_size({"width": 392, "height": 848})
@@ -2984,11 +2984,11 @@ def test_round_face_parts_take_colors_from_settings_and_go_back(page):
     cam = ui.GifCamera(page)
     menu = page.locator('.ui-chrome [data-menu="settings"]')
     menu.locator("> summary").click()
-    row = menu.locator("[data-chrome-face]")
-    expect(row.get_by_label("部位", exact=True).locator("option")).to_have_text(["頭", "目"])
+    row = menu.locator("[data-chrome-face]")                                          # 🌐 the top may speak English: by role, not words
+    assert row.locator("select option").evaluate_all("o => o.map(n => n.value)") == ["head", "eyes"]
     cam.hold(400)
-    row.get_by_label("部位", exact=True).select_option(label="目")
-    row.get_by_label("部位の色").fill("#ff0000")
+    row.locator("select").select_option("eyes")
+    row.locator("input[type=color]").fill("#ff0000")
     cam.hold(600)
     assert page.evaluate(eyes) == "rgb(255, 0, 0)"
     assert json.loads(page.evaluate('localStorage.getItem("pswb-face")')) == {"eyes": "#ff0000"}
@@ -2998,7 +2998,7 @@ def test_round_face_parts_take_colors_from_settings_and_go_back(page):
     cam.hold(600)
     menu = page.locator('.ui-chrome [data-menu="settings"]')
     menu.locator("> summary").click()
-    menu.locator("[data-chrome-face]").get_by_role("button", name="🧽 すべて既定に").click()
+    menu.locator('[data-chrome-face] [id$="-reset-parts"]').click()                   # 🧽🧽
     assert page.evaluate(eyes) == drawn
     assert page.evaluate('localStorage.getItem("pswb-face")') is None
     cam.hold(600)
