@@ -1103,19 +1103,6 @@ def test_document_library_values_to_pdf(document_library_page, width, theme, tmp
     # BTK validates the complete Chromium artifact; use installed Poppler tools
     # for page-by-page text if available, without adding a runtime dependency.
     check_pdf(pdf.read_bytes())
-    if not shutil.which("pdfinfo") or not shutil.which("pdftotext"):
-        pytest.skip("BTK PDF rendered; page count and text require existing Poppler executables")
-    info = subprocess.check_output(["pdfinfo", str(pdf)], text=True, timeout=30)
-    assert re.search(r"^Pages:\s+4\s*$", info, re.M), info
-    texts = [subprocess.check_output(["pdftotext", "-f", str(n), "-l", str(n), "-layout", str(pdf), "-"],
-                                     text=True, timeout=30) for n in range(1, 5)]
-    for marker in ("DEMO-LIC", "架空花子", "TEST-ADDR", "危険"):
-        assert marker in "".join(texts[0].split()), texts[0]
-    assert "DEMO-REC" in texts[1] and "DEMO-LIC" not in texts[1]
-    assert "36.8" in texts[2] and "77.9" in texts[2]
-    assert "待ち行列の推移" in "".join(texts[3].split())
-    assert "DEMO-REC" not in texts[0] + texts[2] + texts[3]
-    assert "［subject］" not in "".join(texts)
     # Headless Chromium completes the same native print request. The OS's
     # Save-as-PDF dialog itself is deliberately not automated.
     save_action("pdf-print")
@@ -1148,6 +1135,20 @@ def test_document_library_values_to_pdf(document_library_page, width, theme, tmp
     fields.locator('[name="applicantName"]').fill("TEST-RESET")
     fields.locator('button[type="reset"]').click()
     expect(fields.locator('[name="applicantName"]')).to_have_value("")
+
+    if not shutil.which("pdfinfo") or not shutil.which("pdftotext"):
+        pytest.skip("BTK PDF rendered; page count and text require existing Poppler executables")
+    info = subprocess.check_output(["pdfinfo", str(pdf)], text=True, timeout=30)
+    assert re.search(r"^Pages:\s+4\s*$", info, re.M), info
+    texts = [subprocess.check_output(["pdftotext", "-f", str(n), "-l", str(n), "-layout", str(pdf), "-"],
+                                     text=True, timeout=30) for n in range(1, 5)]
+    for marker in ("DEMO-LIC", "架空花子", "TEST-ADDR", "危険"):
+        assert marker in "".join(texts[0].split()), texts[0]
+    assert "DEMO-REC" in texts[1] and "DEMO-LIC" not in texts[1]
+    assert "36.8" in texts[2] and "77.9" in texts[2]
+    assert "待ち行列の推移" in "".join(texts[3].split())
+    assert "DEMO-REC" not in texts[0] + texts[2] + texts[3]
+    assert "［subject］" not in "".join(texts)
 
 
 def test_link_chain_round_trip_in_render_market(page):
