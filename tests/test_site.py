@@ -1004,6 +1004,7 @@ def test_simplex_cells_reorders_the_provider_without_changing_its_scripts():
     assert row.index('id="data-table"') < row.index('id="preview-heading"') < row.index('id="view"')
     assert actual.index('id="heatmap-form"') < actual.index('id="downloads"')
     assert 'main:has(#export-axes:checked) #legend{display:none!important}' in actual   # 🏷️ one legend, not two
+    assert '[data-heatmap-workspace]{grid-template-columns:minmax(0,1fr)}' in actual      # ⚙️ settings on one full-width panel
     assert actual[actual.index('<script'): ] == fragment[fragment.index('<script'): ]
     assert '<h1 class="ui-title">🧮 表作成工房</h1>' in actual
     with pytest.raises(ValueError, match="layout changed"):

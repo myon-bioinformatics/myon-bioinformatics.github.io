@@ -65,7 +65,7 @@ CSS = """
 #video-lab .ui-studio-track-appearance select{padding:8px}
 #video-lab .ui-studio-track-appearance input[type=number]{width:8ch;min-width:0}
 #video-lab .ui-studio-track-appearance input[type=text]{width:16ch}
-#video-lab input[type=color]{flex:none;inline-size:48px;block-size:48px;padding:4px}
+#video-lab input[type=color]{flex:none;inline-size:48px;block-size:48px;padding:0}
 #video-lab textarea,#video-lab input[type=text]{width:100%}
 #motion-script{font-family:var(--ui-font-mono,monospace)}
 #video-lab input[type=number]{width:min(8rem,100%)}

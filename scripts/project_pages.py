@@ -1706,6 +1706,7 @@ def simplex_cells_document(page: str, source: str) -> str:
                         # 🧮 | 🌡️ one row of 8px steps; 🏷️ one legend: the figure draws its own while 軸ラベル・凡例 is on
                         '[data-simplex-workspace]{grid-template-columns:repeat(auto-fit,minmax(min(100%,384px),1fr));gap:16px;align-items:start}'
                         '[data-simplex-workspace]>*{min-width:0;margin-block:0}'
+                        '[data-heatmap-workspace]{grid-template-columns:minmax(0,1fr)}'   # ⚙️ the settings take the full width
                         'main:has(#export-axes:checked) #legend{display:none!important}</style></head>', 1)
     return page
 
