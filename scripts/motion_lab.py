@@ -202,12 +202,19 @@ const textLines = value => value.split(/\r?\n/).map(line => line.trim()).filter(
   return {text: line, duration_ms: estimateSpeechMs(line)};
 }).filter(row => row.text);
 
+// Match by basename and occurrence. Never open paths from an imported plan.
+const restoredMedia = (lane, file) => {
+  const rows = state.pending?.[lane] ?? [];
+  const index = rows.findIndex(row => row.label === file.name);
+  return index < 0 ? null : rows.splice(index, 1)[0];
+};
 const visualPlan = () => {
   let start = 0;
   return state.visuals.map((item, index) => {
     const duration_ms = Math.max(40, Number(item.hold?.value) || Number($("video-hold-ms").value) || 1000);
     const clip = {id: "frame-" + index, label: item.name || ("Frame " + (index + 1)), start_us: start * 1000, duration_us: duration_ms * 1000, url: item.url, image: item.image, file: item.file};
-    start += duration_ms;
+    if (item.timing) Object.assign(clip, item.timing);
+    start = (clip.start_us + clip.duration_us) / 1000;
     return clip;
   });
 };
@@ -217,6 +224,8 @@ const textPlan = (value, id) => {
   return textLines(value).map((row, index) => {
     const clip = {id: id + "-" + index, label: row.text.slice(0, 24) || ("phrase-" + (index + 1)), text: row.text, start_us: start * 1000, duration_us: row.duration_ms * 1000};
     start += row.duration_ms;
+    clip.start_us = Math.round(clip.start_us);
+    clip.duration_us = Math.round(clip.duration_us);
     return clip;
   });
 };
@@ -225,8 +234,8 @@ const speechPlan = () => textPlan($("video-speech").value, "speech");
 
 const sfxPlan = () => state.sfx.map((item, index) => {
   const start_s = Math.max(0, Number(item.start?.value) || 0);
-  const duration_ms = Math.max(40, Math.round((item.duration || 0.5) * 1000));
-  return {id: "sfx-" + index, label: item.name || ("sfx-" + (index + 1)), start_us: Math.round(start_s * 1e6), duration_us: duration_ms * 1000, url: item.url, file: item.file};
+  const duration_us = item.timing?.duration_us ?? secondsToMediaUs(item.duration || 0.5);
+  return {id: "sfx-" + index, label: item.name || ("sfx-" + (index + 1)), start_us: Math.round(start_s * 1e6), duration_us, url: item.url, file: item.file};
 });
 
 // 🎨 One appearance per track (🗣️ 💿 🎞), its own fields over the plan's (🌐) over the defaults: the manuscript's ``video:``
@@ -393,8 +402,8 @@ const buildPlan = ({assets = false} = {}) => {
   if (sfx.length) tracks.push(lane("sfx", sfx));
   if (visuals.length) tracks.push(lane("gif", visuals));
   for (const row of text_tracks) tracks.push(lane(row.id, row.clips));
-  const duration_us = Math.max(mediaDurationUs(tracks), ...[...speech, ...sfx, ...visuals].map(c => c.start_us + c.duration_us), 0);
-  return {schema: "portfolio-video-plan/1", duration_us, appearance: keptAppearance(look.parent), ...(text_tracks.length ? {text_tracks} : {}), ...(originalSpeech.voice ? {speech_voice:originalSpeech.voice} : {}), speech, sfx: assets ? sfx : sfx.map(({id, label, start_us, duration_us}) => ({id, label, start_us, duration_us})), visuals: assets ? visuals : visuals.map(({id, label, start_us, duration_us}) => ({id, label, start_us, duration_us})), tracks};
+  const duration_us = Math.max(state.sequenceEnd ?? 0, mediaDurationUs(tracks), ...[...speech, ...sfx, ...visuals].map(c => c.start_us + c.duration_us), 0);
+  return {schema: "portfolio-video-plan/1", duration_us, ...(state.fcpxml ? {fcpxml: state.fcpxml} : {}), appearance: keptAppearance(look.parent), ...(text_tracks.length ? {text_tracks} : {}), ...(originalSpeech.voice ? {speech_voice:originalSpeech.voice} : {}), speech, sfx: assets ? sfx : sfx.map(({id, label, start_us, duration_us}) => ({id, label, start_us, duration_us})), visuals: assets ? visuals : visuals.map(({id, label, start_us, duration_us}) => ({id, label, start_us, duration_us})), tracks};
 };
 
 const keep = (name, blob) => {
@@ -492,7 +501,7 @@ const paintAnnotations = async (plan, position_us, toCanvas) => {
   if (turn === overlayTurn) ctx.drawImage(raster,0,0);
 };
 const paint = async (plan, position_us, {toCanvas = false} = {}) => {
-  const visual = heldClip(plan.visuals, position_us);
+  const visual = (plan.fcpxml ? activeClip : heldClip)(plan.visuals, position_us);
   const spoken = activeClip(plan.speech, position_us);
   caption.hidden = !spoken;
   caption.textContent = spoken?.text || "";
@@ -617,7 +626,7 @@ const playPlan = async ({record = false, format = "webm"} = {}) => {
   const spoken = new Set();
   const narration = [...plan.speech.map(clip => ({...clip,voice:plan.speech_voice})), ...(plan.text_tracks ?? []).filter(row => extraKind(row.id) === "narration")
     .flatMap(row => row.clips.map(clip => ({...clip, voice: row.voice})))].sort((a, b) => a.start_us - b.start_us);
-  const sounded = new Set();
+  const sounded = new Map();
   let stream, recorder, chunks = [];
   if (record) {
     canvas.hidden = false;
@@ -661,6 +670,16 @@ const playPlan = async ({record = false, format = "webm"} = {}) => {
       throw error;
     }
     started = performance.now();
+    if (audioCtx) {
+      const base = audioCtx.currentTime;
+      for (const clip of plan.sfx) {
+        if (!clip._buffer) continue;
+        const source = audioCtx.createBufferSource();
+        source.buffer = clip._buffer;
+        source.connect(dest);
+        source.start(base + clip.start_us / 1e6, 0, clip.duration_us / 1e6);
+      }
+    }
     state.playing = {raf: 0, audios, recorder, audioCtx, dest, done, record: true, plan};
     updateMp4Option(plan);
     say(mp4 ? words.mp4_exporting : words.exporting);
@@ -712,16 +731,13 @@ const playPlan = async ({record = false, format = "webm"} = {}) => {
           } catch {}  // optional platform TTS must not stop the shared visual clock
         }
       }
-      for (const clip of plan.sfx) {
-        if (sounded.has(clip.id) || position_us < clip.start_us) continue;
-        sounded.add(clip.id);
-        if (record && state.playing.audioCtx && clip._buffer) {
-          const source = state.playing.audioCtx.createBufferSource();
-          source.buffer = clip._buffer;
-          source.connect(state.playing.dest);
-          source.start();
-        } else if (!record) {
+      if (!record) for (const clip of plan.sfx) {
+        if (position_us >= clip.start_us + clip.duration_us) {
+          sounded.get(clip.id)?.pause();
+          sounded.delete(clip.id);
+        } else if (!sounded.has(clip.id) && position_us >= clip.start_us) {
           const audio = new Audio(clip.url);
+          sounded.set(clip.id, audio);
           audios.push(audio);
           audio.play().catch(() => {});
         }
@@ -755,20 +771,22 @@ const addVisuals = (files, holds = []) => {
     ms.min = "40";
     ms.max = "20000";
     ms.step = "10";
-    ms.value = holds[index] || hold.value || "1000";
+    const timing = restoredMedia("visuals", file);
+    if (timing) { ms.min = "0.001"; ms.step = "0.001"; ms.removeAttribute("max"); }
+    ms.value = timing ? timing.duration_us / 1000 : holds[index] || hold.value || "1000";
     ms.setAttribute("aria-label", words.hold_of.replace("{name}", file.name));
     const remove = document.createElement("button");
     remove.className = "ui-button";
     remove.type = "button";
     remove.textContent = "⌫";
-    const item = {name: file.name, file, url, image: thumb, hold: ms, row: li};
+    const item = {name: file.name, file, url, image: thumb, timing, hold: ms, row: li};
     remove.onclick = () => {
       URL.revokeObjectURL(url);
       state.visuals = state.visuals.filter(row => row !== item);
       li.remove();
       refreshPreview();
     };
-    ms.addEventListener("input", refreshPreview);
+    ms.addEventListener("input", () => { if (item.timing && ms.valueAsNumber > 0) item.timing.duration_us = Math.round(ms.valueAsNumber * 1000); refreshPreview(); });
     li.append(thumb, name, ms, remove);
     $("video-clips").append(li);
     state.visuals.push(item);
@@ -797,14 +815,15 @@ const addSfx = async files => {
     start.className = "ui-input";
     start.type = "number";
     start.min = "0";
-    start.step = "0.1";
-    start.value = "0";
+    const timing = restoredMedia("sfx", file);
+    start.step = "0.000001";
+    start.value = String((timing?.start_us ?? 0) / 1e6);
     start.setAttribute("aria-label", words.start_of.replace("{name}", file.name));
     const remove = document.createElement("button");
     remove.className = "ui-button";
     remove.type = "button";
     remove.textContent = "⌫";
-    const item = {name: file.name, file, url, start, duration, row: li};
+    const item = {name: file.name, file, url, start, timing, duration, row: li};
     remove.onclick = () => {
       URL.revokeObjectURL(url);
       state.sfx = state.sfx.filter(row => row !== item);
@@ -1076,9 +1095,20 @@ $("video-open-plan").addEventListener("change", async event => {
       if (extraKind(row.id) === "annotation" && (!markSettings(row.annotation) || row.text.length > 256))
         throw new Error("annotation");
     if (plan.speech_voice != null && typeof plan.speech_voice !== "string") throw new Error("speech_voice");
-    const speech = (plan.speech || []).map(c => `${c.text}|${Math.round(c.duration_us / 1000)}`).join("\n");
+    const speech = (plan.speech || []).map(c => `${c.text}|${c.duration_us / 1000}`).join("\n");
+    const pending = {};
+    for (const lane of ["visuals", "sfx"]) {
+      pending[lane] = (plan[lane] ?? []).map(({label,start_us,duration_us}) => {
+        if (typeof label !== "string" || !Number.isSafeInteger(start_us) || start_us < 0 ||
+            !Number.isSafeInteger(duration_us) || duration_us <= 0) throw new Error("media timing");
+        return {label,start_us,duration_us};
+      });
+    }
     stopPlayback();
     if (state.source) returnToTimeline();
+    state.pending = pending;
+    state.fcpxml = plan.fcpxml;
+    state.sequenceEnd = plan.fcpxml && Number.isSafeInteger(plan.duration_us) ? plan.duration_us : 0;
     $("video-speech").value = speech;
     originalSpeech.voice = plan.speech_voice ?? "";
     fillOriginalVoice();

@@ -9,7 +9,7 @@ import shutil
 import sys
 
 
-def capture(page, origin, plan, output, visuals=(), effects=(), *, timeout_ms=90_000):
+def capture(page, origin, plan, output, visuals=(), effects=(), *, assets=(), timeout_ms=90_000):
     """Use the UI's plan import and actual browser download; never rename another container."""
     page.goto(origin + "/tools/#motion")
     page.wait_for_function("globalThis.uiViews?.current === 'motion'")
@@ -21,11 +21,28 @@ def capture(page, origin, plan, output, visuals=(), effects=(), *, timeout_ms=90
         source = handle.read(4 * 1024 * 1024 + 1)
     if len(source) > 4 * 1024 * 1024:
         raise ValueError("Motion plan exceeds 4 MiB")
-    if plan.suffix == ".toon":
-        from ironlib.json_structure import parse_toon
+    if plan.suffix in (".toon", ".fcpxml"):
+        from vendor.ironlib.json_structure import dump_toon, parse_toon
 
+        if plan.suffix == ".fcpxml":
+            from vendor.ironlib.xml_structure import fcpxml_to_structure
+
+            source = dump_toon(fcpxml_to_structure(source)).encode()
         data = parse_toon(source.decode("utf-8"))
-        source = json.dumps(data, ensure_ascii=False, allow_nan=False).encode("utf-8")
+    else:
+        data = json.loads(source)
+    xml = isinstance(data, dict) and data.get("schema") == "ironmate-xml-structure/1"
+    if xml:
+        from scripts.motion_fcpxml import project
+
+        if visuals or effects:
+            raise ValueError("Use --asset only with FCPXML")
+        data, visuals, effects = project(data, assets)
+        if effects and output.suffix == ".mp4":
+            raise ValueError("Use WebM for FCPXML audio")
+    elif assets:
+        raise ValueError("--asset requires an FCPXML tree")
+    source = json.dumps(data, ensure_ascii=False, allow_nan=False).encode("utf-8")
     page.locator("#video-open-plan").set_input_files(
         {"name": "motion-plan.json", "mimeType": "application/json", "buffer": source}
     )
@@ -39,7 +56,7 @@ def capture(page, origin, plan, output, visuals=(), effects=(), *, timeout_ms=90
         page.locator("#video-gif-files").set_input_files([str(path) for path in visuals])
     if effects:
         page.locator("#video-sfx-files").set_input_files([str(path) for path, _ in effects])
-        for index, (_, start) in enumerate(effects):
+        for index, (_, start) in enumerate(effects if not xml else ()):
             page.locator("#video-sfx-list li").nth(index).locator('input[type=number]').fill(str(start))
 
     # The inspector is the workshop's canonical projection, not a second timeline.
@@ -54,6 +71,19 @@ def capture(page, origin, plan, output, visuals=(), effects=(), *, timeout_ms=90
         }""", arg=[len(visuals), len(effects)], timeout=timeout_ms,
     )
     projection = json.loads(inspector.text_content())
+    if xml:
+        for lane in ("visuals", "sfx"):
+            for expected, actual in zip(data[lane], projection[lane], strict=True):
+                if not expected.items() <= actual.items():
+                    raise ValueError(f"Motion changed {lane} timing or asset")
+        if projection["duration_us"] != data["duration_us"] or projection.get("fcpxml") != data["fcpxml"]:
+            raise ValueError("Motion changed FCPXML timing")
+        for lane, track in (("visuals", "gif"), ("sfx", "sfx")):
+            clips = page.locator(f'#video-timeline [data-track="{track}"] [data-clip]')
+            actual = clips.evaluate_all("els => els.map(e => [+e.dataset.startUs, +e.dataset.durationUs])")
+            if actual != [[c["start_us"], c["duration_us"]] for c in data[lane]]:
+                raise ValueError(f"PSWB timeline rejected {lane}")
+        page.locator("#video-clips img").evaluate_all("imgs => Promise.all(imgs.map(i => i.decode()))")
     if not 0 < projection["duration_us"] <= (timeout_ms - 2000) * 1000:
         raise ValueError("Timeline is empty or too long for the requested timeout")
     if any(row["start_us"] != round(start * 1_000_000)
@@ -84,8 +114,9 @@ def capture(page, origin, plan, output, visuals=(), effects=(), *, timeout_ms=90
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--site", type=Path, required=True, help="local staged Portfolio directory")
-    parser.add_argument("--plan", type=Path, required=True, help="Motion .toon or .json edit plan")
+    parser.add_argument("--plan", type=Path, required=True, help="Motion .toon, .json or .fcpxml edit plan")
     parser.add_argument("--output", type=Path, required=True, help="new .webm or .mp4 file")
+    parser.add_argument("--asset", nargs=2, action="append", default=[], metavar=("ID", "FILE"))
     parser.add_argument("--visual", type=Path, action="append", default=[])
     parser.add_argument("--effect", nargs=2, action="append", default=[], metavar=("FILE", "START_SECONDS"))
     parser.add_argument("--chromium", help="existing Chromium executable")
@@ -95,8 +126,8 @@ def main(argv=None):
     try:
         if not (args.site / "tools" / "index.html").is_file():
             raise ValueError("--site must contain tools/index.html from the Portfolio build")
-        if args.plan.suffix not in (".toon", ".json") or not args.plan.is_file():
-            raise ValueError("--plan must be a Motion .toon or .json file")
+        if args.plan.suffix not in (".toon", ".json", ".fcpxml") or not args.plan.is_file():
+            raise ValueError("--plan must be a Motion .toon, .json or .fcpxml file")
         if args.output.suffix not in (".webm", ".mp4") or args.output.exists():
             raise ValueError("--output must be a new .webm or .mp4 file")
         if not 3 <= args.timeout <= 300:
@@ -104,6 +135,8 @@ def main(argv=None):
         effects = [(Path(path), float(start)) for path, start in args.effect]
         if any(not path.is_file() or not math.isfinite(start) or start < 0 for path, start in effects):
             raise ValueError("Each effect needs an existing file and a nonnegative finite time")
+        if any(not Path(path).is_file() for _, path in args.asset):
+            raise ValueError("Each asset needs an existing file")
         if any(not path.is_file() for path in args.visual):
             raise ValueError("Each visual needs an existing file")
         if effects and args.output.suffix == ".mp4":
@@ -121,7 +154,7 @@ def main(argv=None):
                                              accept_downloads=True) as context:
                         context.set_default_timeout(args.timeout * 1000)
                         projection = capture(context.new_page(), origin, args.plan, args.output,
-                                             args.visual, effects, timeout_ms=args.timeout * 1000)
+                                             args.visual, effects, assets=args.asset, timeout_ms=args.timeout * 1000)
                         print(json.dumps({"output": str(args.output), "duration_us": projection["duration_us"],
                                           "effects": len(projection["sfx"]), "chromium": browser.version}))
         except BrowserError as exc:

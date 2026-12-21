@@ -2678,3 +2678,37 @@ def test_video_capture_cli_uses_real_download(tmp_path):
         capture_output=True, text=True, timeout=10,
     )
     assert denied.returncode == 1 and "tools/index.html" in denied.stderr
+
+
+@pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires staged Video Studio")
+def test_fcpxml_capture_restores_gaps_and_audio(tmp_path):
+    import wave
+    from scripts.motion_capture import capture
+    from vendor.ironlib.json_structure import dump_toon
+    from vendor.ironlib.xml_structure import fcpxml_to_structure
+
+    image = tmp_path / "card.png"
+    image.write_bytes(_rgba_png(32, 32))
+    effect = tmp_path / "effect.wav"
+    with wave.open(str(effect), "wb") as wav:
+        wav.setparams((1, 2, 16000, 0, "NONE", ""))
+        wav.writeframes(struct.pack("<hh", 4000, -4000) * 16000)
+    xml = b"""<fcpxml><resources><format id="f" frameDuration="1001/30000s"/>
+      <asset id="a"/><asset id="b"/></resources><project>
+      <sequence format="f" duration="2s"><spine>
+      <asset-clip ref="a" duration="1001/3000s"/><gap duration="1001/3000s"/>
+      <asset-clip ref="b" duration="1/2s"/></spine></sequence></project></fcpxml>"""
+    with sync_playwright() as pw, pw.chromium.launch(
+        executable_path=os.environ.get("STUDIO_CHROME")
+    ) as chrome:
+        for suffix, source in [("fcpxml", xml), ("toon", dump_toon(fcpxml_to_structure(xml)).encode())]:
+            plan = tmp_path / ("edit." + suffix)
+            plan.write_bytes(source)
+            with chrome.new_context(accept_downloads=True) as ctx:
+                data = capture(ctx.new_page(), os.environ["STUDIO_ORIGIN"], plan,
+                               tmp_path / (suffix + ".webm"), assets=[("a", image), ("b", effect)],
+                               timeout_ms=15000)
+            assert data["duration_us"] == 2000000
+            assert data["sfx"][0]["start_us"] == 667333
+            assert data["sfx"][0]["duration_us"] == 500000
+            assert data["visuals"][0]["duration_us"] == 333667

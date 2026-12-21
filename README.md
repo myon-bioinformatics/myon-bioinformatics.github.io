@@ -573,11 +573,31 @@ uv run --locked --group browser python -m scripts.motion_capture \
   --effect tone.wav 0.8
 ```
 
-For a Motion `.toon` plan, put an existing Ironmate checkout on `PYTHONPATH`
-(or install Ironmate in the calling environment). Ironmate only decodes the
-editable structure; the browser records through the same controls as the site.
-An FCPXML tree is not a Motion edit plan. `--visual FILE` may be repeated for
-image assets and `--chromium PATH` selects an existing executable.
+The vendored Ironmate reads Motion TOON and converts standalone FCPXML
+through ordered TOON. Its FCPXML structure TOON can also be supplied directly.
+Bind every used resource ID explicitly. XML paths are metadata only.
+For ordinary Motion plans use repeated `--visual FILE` and `--effect FILE START`.
+Use `--chromium PATH` to select an installed browser.
+
+```sh
+uv run --locked --group browser python -m scripts.motion_capture \
+  --site /tmp/portfolio --plan test.fcpxml --output result.webm \
+  --asset a card.png --asset b tone.wav
+```
+
+Supported subset: one project and linear primary spine, asset-clip (static
+PNG/JPEG/WebP or PCM WAV from its beginning), gap, explicit offset relative
+to sequence tcStart, implicit consecutive edits and trailing blank time.
+Use static files only. The caller is responsible for binding the right content.
+Motion keeps original rational seconds and resource references in fcpxml
+metadata. PSWB receives integer microsecond endpoints (nearest, ties to even)
+and at most 512 media clips. The metadata describes the original import only.
+The existing 30 fps canvas and real-time MediaRecorder do not guarantee
+frame-accurate output or reproduce the sequence resolution or timecode.
+Audio requires WebM. No video decoding, connected lanes, overlaps, transitions,
+source in-points, retiming, effects, titles, nested edits or multicam.
+Unsupported spine elements and clip attributes fail import. Resource and
+sequence metadata outside this subset are not rendered.
 
 For an audio acceptance check, run the optional probe with an existing
 SciSeqInfSuites checkout on `PYTHONPATH` and FFmpeg/ffprobe on `PATH`:
@@ -597,3 +617,26 @@ it is not used to record or transcode the video.
 ## 📄 License
 [MIT](license)（Copyright (c) 2023 myon）.
 
+
+For a cached visual check use the same optional SSIS checkout, BTK and FFmpeg tools.
+The first pass uses FFprobe presentation timestamps and FFmpeg area scaling.
+SSIS transforms each 16×16 RGB channel sequence with integer Haar.
+The cache stores these coefficients and PTS in gzip JSON. Its key includes
+the video SHA-256 and projection version. Use a trusted local cache and clear
+it after changing decoder versions. Rechecking another window or threshold
+restores the same reduced pixels without decoding the video again.
+
+```sh
+python -m scripts.motion_video_check motion.webm --cache /tmp/motion-waves \
+  --box 7 7 2 2 --tolerance 12 --window 100000 350000 0000ff \
+  --window 550000 1850000 000000
+```
+
+Each half-open window uses microsecond PTS and one expected RGB hex color.
+BTK compares the selected rectangle (x y width height in the 16×16 grid).
+SSIS reports every frame whose maximum channel difference exceeds tolerance.
+Exit codes are 0 for pass, 1 for mismatch and 2 for input errors.
+Scope: local Motion recordings with 2–3600 increasing frame timestamps
+spanning at most 60 seconds. The last frame has no inferred end.
+Features smaller than a cell may disappear. Keep full-resolution checks
+for fine detail and motion_wave_check for audio.
