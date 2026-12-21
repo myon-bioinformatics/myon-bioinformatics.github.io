@@ -246,7 +246,7 @@ def test_the_editing_page_styles_typed_notation_and_keeps_it_inside_the_screen_i
 def _handbook_math():
     """📗 The handbook's formulas as written: 数式を添える down to the 🌳 one-tag-per-line section's own example."""
     text = RICH.preset_documents()[RICH.SOURCE]
-    return text[text.index("## 数式を添える"):text.index("## 🧰 書ける部品の一覧")]
+    return text[text.index("\n### 数式を添える\n") + 1:text.index("\n## 🧰 書ける部品の一覧")]
 
 
 def test_the_handbook_writes_its_mathml_one_tag_per_line_and_every_fence_draws():

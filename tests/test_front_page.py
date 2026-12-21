@@ -207,7 +207,7 @@ Object.defineProperty(navigator, 'clipboard', {value: {
     grid = article.locator(".rich-markdown-math-grid")
     cards = grid.locator(":scope > .ui-card")
     assert cards.count() == 4
-    assert cards.locator("h3").all_text_contents() == ["分数", "上下添字", "長い数式", "行列"]
+    assert cards.locator("h4").all_text_contents() == ["分数", "上下添字", "長い数式", "行列"]
     assert cards.locator("math").count() == 4
     # 🎨🧮 Code and TeX are drawn at build time by Shiki and Temml through MAKIMONO when this build has them
     # (.test-deps/makimono/modules, ``pipelines/pages-browser-modules.toml``); otherwise both stay code blocks.
