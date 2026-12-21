@@ -114,17 +114,6 @@ EDITOR_HTML = """
   <pre id="video-layer-view" tabindex="0" data-chrome-copy="{layers}" hidden></pre>
     </section>
     <section data-video-tracks aria-label="{tracks}">
-  <div data-video-appearance-host aria-label="{studio_track_appearance}"></div>
-  <details class="ui-panel">
-    <summary>{add_tracks}</summary>
-    <p class="ui-muted">{extra_tracks_note}</p>
-    <div class="ui-studio-row">
-      <button type="button" class="ui-button" id="video-add-display">{add_display}</button>
-      <button type="button" class="ui-button" id="video-add-speech">{add_speech}</button>
-      <button type="button" class="ui-button" id="video-add-annotation">{add_annotation}</button>
-      <button type="button" class="ui-button" id="video-annotation-gif" data-chrome-io="{annotation_gif}" hidden>{annotation_gif}</button>
-    </div>
-  </details>
   <details class="ui-panel" open data-motion-script>
     <summary>{script}</summary>
     <p class="ui-muted">{script_note}</p>
@@ -162,6 +151,17 @@ EDITOR_HTML = """
       </div>
       <ul id="video-clips" aria-label="{clips}"></ul>
     </fieldset>
+  </details>
+  <div data-video-appearance-host aria-label="{studio_track_appearance}"></div>
+  <details class="ui-panel">
+    <summary>{add_tracks}</summary>
+    <p class="ui-muted">{extra_tracks_note}</p>
+    <div class="ui-studio-row">
+      <button type="button" class="ui-button" id="video-add-display">{add_display}</button>
+      <button type="button" class="ui-button" id="video-add-speech">{add_speech}</button>
+      <button type="button" class="ui-button" id="video-add-annotation">{add_annotation}</button>
+      <button type="button" class="ui-button" id="video-annotation-gif" data-chrome-io="{annotation_gif}" hidden>{annotation_gif}</button>
+    </div>
   </details>
     </section>
   </div>
