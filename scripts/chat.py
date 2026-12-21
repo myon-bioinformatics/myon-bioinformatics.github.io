@@ -93,11 +93,11 @@ def _toon_codec():
 
 def chat_manuscript(text: str) -> tuple[dict, tuple, dict, dict, dict, dict]:
     """💬 The commands, typo examples, MCP tools, file kinds and fixed words from their manuscript
-    (the 💬 commands page of docs/site.md): one ```toon block with ``commands`` (name, icon, args, does, examples per
-    command), ``typos``, ``tools`` (name, does and its arguments' name, type, does, need per
+    (the 💬 commands page of docs/site.md): one ```toon block with ``commands`` (name, icon, args, does, book, an optional
+    chip and examples per command: (icon, args, does, examples, book, chip)), ``typos``, ``tools`` (name, does and its arguments' name, type, does, need per
     tool), ``kinds`` (name, icon and optional aliases per kind) and ``words`` (name and text per
-    fixed wording, {name}s filled in by ``_say``); a name or alias written twice or a command
-    without an example is refused here. A tool becomes (description, properties, required) for the
+    fixed wording, {name}s filled in by ``_say``); a name or alias written twice, a command
+    without an example, an example that is not its ``/name`` or a book that ``page_books`` does not name is refused here. A tool becomes (description, properties, required) for the
     page's MCP server; the kinds' names are the six kinds_of can return, and the words are every
     wording the replies and /ask's system message use (the tests hold the two to each other)."""
     blocks = re.findall(r"^```toon\n(.*?)^```[ \t]*$", text, re.M | re.S)
@@ -110,15 +110,16 @@ def chat_manuscript(text: str) -> tuple[dict, tuple, dict, dict, dict, dict]:
     if not isinstance(data['commands'], list) or not data['commands']:
         raise ValueError('💬 commands is a list with a row per command')
     for row in data['commands']:
-        if (not isinstance(row, dict) or set(row) != {'name', 'icon', 'args', 'does', 'examples'}
-                or not all(isinstance(row[key], str) for key in ('name', 'icon', 'args', 'does'))
-                or not row['name'] or not row['icon'] or not row['does']
+        if (not isinstance(row, dict) or set(row) - {'chip'} != {'name', 'icon', 'args', 'does', 'book', 'examples'}
+                or not all(isinstance(row[key], str) for key in ('name', 'icon', 'args', 'does', 'book'))
+                or not row['name'] or not row['icon'] or not row['does'] or row.get('chip', True) is not True
                 or not isinstance(row['examples'], list) or not row['examples']
-                or not all(isinstance(example, str) and example for example in row['examples'])):
-            raise ValueError('💬 a command is name, icon, args, does and its examples')
+                or not all(isinstance(example, str) and re.match(rf"/{re.escape(row['name'])}(?:\s|$)", example)
+                           for example in row['examples'])):
+            raise ValueError('💬 a command is name, icon, args, does, book, chip (true or none) and its /name examples')
         if row['name'] in commands:
             raise ValueError(f"💬 /{row['name']} is written twice")
-        commands[row['name']] = (row['icon'], row['args'], row['does'], tuple(row['examples']))
+        commands[row['name']] = (row['icon'], row['args'], row['does'], tuple(row['examples']), row['book'], 'chip' in row)
     typos = data['typos']
     if not isinstance(typos, list) or not typos or not all(isinstance(t, str) and t for t in typos):
         raise ValueError('💬 typos is a list of typo examples')
@@ -178,6 +179,8 @@ def chat_manuscript(text: str) -> tuple[dict, tuple, dict, dict, dict, dict]:
         if row['name'] in words:
             raise ValueError(f"💬 the word {row['name']} is written twice")
         words[row['name']] = row['text']
+    if not {book for *_, book, _ in commands.values()} <= set(words.get('page_books', '').split('、')):
+        raise ValueError('💬 a command\'s book is one of page_books')
     return commands, tuple(typos), tools, kinds, aliases, words
 
 
@@ -261,7 +264,7 @@ def parser() -> argparse.ArgumentParser:
     """The commands as cli_args subparsers: typos of a command, an option or a --kind get "maybe you meant"."""
     top = cli_args.make_parser(prog='💬', exit_on_error=False, add_help=False)
     sub = top.add_subparsers(dest='command', required=True)
-    for name, (_, _, what, _) in COMMANDS.items():
+    for name, (_, _, what, *_) in COMMANDS.items():
         command = sub.add_parser(name, help=what, add_help=False, exit_on_error=False)
         if name == 'find':
             command.add_argument('words', nargs='*')
@@ -297,7 +300,7 @@ def _kv(rows) -> str:
 
 
 def help_reply() -> str:
-    rows = [[icon, f'`/{name}{" " + args if args else ""}`', what] for name, (icon, args, what, _) in COMMANDS.items()]
+    rows = [[icon, f'`/{name}{" " + args if args else ""}`', what] for name, (icon, args, what, *_) in COMMANDS.items()]
     return '\n\n'.join([WORDS['help_heading'],
                         md.table([' ', WORDS['help_command_column'], WORDS['help_does_column']], rows),
                         WORDS['help_footnote']]).strip()
@@ -425,7 +428,8 @@ def _lab(fetch=None, base: str | None = None):
 
 
 _REPORT_COUNTS = ('passed', 'failed', 'skipped', 'xfailed', 'xpassed', 'error')
-_REPORT_LIMIT, _REPORT_HITS = 100, 8
+# 🧾 a shared report's bounds: failure rows kept, characters per cell (the page cuts to them before it shares: chat-config's report)
+REPORT_LIMITS, _REPORT_HITS = {'rows': 100, 'cell': 120}, 8
 
 
 def attach_test_report(data: str) -> bool:
@@ -443,11 +447,11 @@ def attach_test_report(data: str) -> bool:
     total = obj.get('failure_count')
     if type(total) is not int or not 0 <= total <= sum(counts.values()):
         return False
-    if len(rows) > _REPORT_LIMIT or any(not isinstance(row, list) or len(row) != 3 or
-                                      not all(isinstance(v, str) and len(v) <= 120 for v in row) or
+    if len(rows) > REPORT_LIMITS['rows'] or any(not isinstance(row, list) or len(row) != 3 or
+                                               not all(isinstance(v, str) and len(v) <= REPORT_LIMITS['cell'] for v in row) or
                                       row[2] not in ('failure', 'error') or not row[1] for row in rows):
         return False
-    if sum(counts.values()) <= 0 or len(rows) != min(_REPORT_LIMIT, total):
+    if sum(counts.values()) <= 0 or len(rows) != min(REPORT_LIMITS['rows'], total):
         return False
     _STATE['test_report'] = {'counts': {k: counts[k] for k in _REPORT_COUNTS}, 'failures': rows, 'failure_count': total}
     return True
@@ -993,19 +997,20 @@ def _saved_error_guide():
     return guide
 
 
-def guide_reply(text: str) -> str:
-    """🧭 Partial-word lookup, advice, and links to observed CI cases; hypotheses remain suggestions."""
-    if not text.strip():
-        return WORDS['guide_usage']
-    try:
-        graph = _saved_error_guide()
-        if graph is None:
-            return WORDS['guide_unpublished']
-        from errlib import guide as guide_api
-        hits = guide_api.explain(text[:4000], graph)
-        return WORDS['guide_heading'] + '\n\n' + guide_api.markdown(hits)
-    except (OSError, ImportError, ValueError, KeyError, TypeError, json.JSONDecodeError) as exc:
-        return WORDS['guide_unavailable'].format(error=type(exc).__name__)
+def guide_reply(text: str, *, advice_only: bool = False) -> str:
+    """🧭 Partial-word lookup, advice, and links to observed CI cases; hypotheses remain suggestions. Without advice it says how to
+    ask or why there is none — or, ``advice_only`` (/triage and plain error text), says nothing ('')."""
+    why = WORDS['guide_usage']
+    if text.strip():
+        try:
+            graph = _saved_error_guide()
+            if graph is not None:
+                from errlib import guide as guide_api
+                return WORDS['guide_heading'] + '\n\n' + guide_api.markdown(guide_api.explain(text[:4000], graph))
+            why = WORDS['guide_unpublished']
+        except (OSError, ImportError, ValueError, KeyError, TypeError, json.JSONDecodeError) as exc:
+            why = WORDS['guide_unavailable'].format(error=type(exc).__name__)
+    return '' if advice_only else why
 
 
 def triage_reply(text: str) -> str:
@@ -1035,8 +1040,7 @@ def triage_reply(text: str) -> str:
     out = [WORDS['triage_heading']] + [f'**{label}**\n\n' + md.bullet_list(lines).strip() for label, lines in groups if lines]
     if junit:
         out.append(WORDS['triage_compare'])
-    advice = guide_reply(text)
-    if not advice.startswith('⏸'):
+    if advice := guide_reply(text, advice_only=True):
         out.append(advice)
     return '\n\n'.join(out + [WORDS['triage_ask_hint']])
 
@@ -1088,14 +1092,16 @@ def grounding(question: str, index: dict | None = None, fetch=None, *, repos: in
 
 
 def _ask_question(text: str) -> str:
-    return re.sub(r'^/ask\s*', '', text.strip(), flags=re.I) or WORDS['ask_default']
+    """🤖 The question of an /ask: the message without ``/ask`` and its ``--nli`` (the page's CHAT_JS only tells them apart)."""
+    return re.sub(r'^/ask(?:\s+--nli(?=\s|$))?\s*', '', text.strip(), flags=re.I) or WORDS['ask_default']
 
 
 def ask_nli_hypotheses(text: str, fetch=None) -> str:
-    """Request local inference only after keyword routing returned an empty list."""
-    if not _lab(fetch):
-        return 'null'
-    return json.dumps(_shared_session(fetch=fetch).nli_hypotheses(_ask_question(text)), ensure_ascii=False)
+    """Request local inference only after keyword routing returned an empty list: JSON ``{question, hypotheses}``, the question
+    the judge scores and the candidates (``{}``: none needed; ``null``: the lab's readers did not load, so no judge)."""
+    question = _ask_question(text)
+    hypotheses = _shared_session(fetch=fetch).nli_hypotheses(question) if _lab(fetch) else None
+    return json.dumps({'question': question, 'hypotheses': hypotheses}, ensure_ascii=False)
 
 
 def ask_messages(text: str, index: dict | None = None, fetch=None, place=None, nli_scores=None, trace: bool = True) -> str:
@@ -1181,8 +1187,7 @@ def respond(text: str, *, index: dict | None = None, fetch=None, place=None) -> 
         if _STATE['guess'] and text.lower() in _YES | _NO | _SKIP | {'stop', 'やめる'}:   # 🎯 a game is on: y / n / ? answer it
             return guess_reply(text, index, fetch)
         if re.search(r'(?i)\b(?:[a-z_]+(?:Error|Exception)|No module named|cannot import name)\b|モジュールが見つからない', text):
-            answer = guide_reply(text)
-            if not answer.startswith('⏸'):
+            if answer := guide_reply(text, advice_only=True):
                 return answer
         return chat_reply(text, index)
     head, rest = _split_command(text)

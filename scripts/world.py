@@ -12,7 +12,6 @@ import argparse
 import bisect
 import contextlib
 import functools
-import importlib.util
 import json
 import math
 import random
@@ -476,6 +475,65 @@ def _bounded_int(value: Any, label: str, low: int, high: int) -> int:
     return value
 
 
+# 🎲 The integer rules the RPG, rescue and detective activities share (each mirrors its own WORLD_*_JS), written once.
+def _level_for_exp(exp: int, thresholds: tuple[int, ...]) -> tuple[int, int, int]:
+    """``(exp, level, next_exp)``: the highest 1-based level whose threshold ``exp`` reaches, and the next threshold."""
+    exp = _bounded_int(exp, "exp", 0, 999999)
+    level = max(idx for idx, threshold in enumerate(thresholds, start=1) if exp >= threshold or idx == 1)
+    return exp, level, thresholds[level] if level < len(thresholds) else thresholds[-1]
+
+
+def _cell_word(index: int, tx: int, ty: int, seed: int) -> tuple[int, int, int, int]:
+    """``(index, tx, ty, word)``: one scattered target's checked cell and its ``play_random`` word (spatial-hash mixed)."""
+    index = _bounded_int(index, "index", 0, 511)
+    tx, ty = _bounded_int(tx, "tx", 0, 511), _bounded_int(ty, "ty", 0, 511)
+    seed = _bounded_int(seed, "seed", 0, 0xFFFFFFFF)
+    mixed = (seed ^ ((tx * 73856093) & 0xFFFFFFFF) ^ ((ty * 19349663) & 0xFFFFFFFF) ^ (((index + 1) * 83492791) & 0xFFFFFFFF)) & 0xFFFFFFFF
+    return index, tx, ty, play_random(mixed)
+
+
+def _themed_orbs(amount: int, good: bool, key: str, palettes: tuple[tuple[str, ...], tuple[str, ...]],
+                 labels: tuple[str, str]) -> dict[str, Any]:
+    """A counter orb readout in an activity's own palette and words (``good``: the player's side, a negative counter)."""
+    amount = _bounded_int(amount, "amount", 0, 9999)
+    base = counter_effect(-amount if good else amount)
+    if base["idle"]:
+        return {"counter": 0, "amount": 0, key: False, "idle": True, "orbs": [], "label": counter_label(0)}
+    palette = palettes[0] if good else palettes[1]
+    return {"counter": base["counter"], "amount": amount, key: good, "idle": False,
+            "orbs": [palette[i % len(palette)] for i in range(len(base["orbs"]))],
+            "label": f"{labels[0] if good else labels[1]} {amount}"}
+
+
+def _crit_power(power: int, label: str, roll_word: int, mult_pct: int) -> tuple[int, bool]:
+    """``(amount, crit)``: the player's power scaled by ``mult_pct``, ±1 variance and an 18 % critical of ×1.5."""
+    power = _bounded_int(power, label, 1, 999)
+    roll_word = _bounded_int(roll_word, "roll_word", 0, 0xFFFFFFFF)
+    mult_pct = _bounded_int(mult_pct, "mult_pct", 10, 500)
+    crit = (roll_word % 100) < 18
+    amount = max(2, (power * mult_pct) // 100 + ((roll_word >> 8) % 3) - 1)
+    return (max(4, (amount * 3) // 2) if crit else amount), crit
+
+
+def _counter_hit(attack: int, attack_label: str, shield: int, shield_label: str, roll_word: int, guarding: bool) -> int:
+    """A target's hit on the player: attack minus half the shield, ±1 variance, halved when guarding (at least 1)."""
+    attack = _bounded_int(attack, attack_label, 1, 999)
+    shield = _bounded_int(shield, shield_label, 0, 999)
+    roll_word = _bounded_int(roll_word, "roll_word", 0, 0xFFFFFFFF)
+    if not isinstance(guarding, bool):
+        raise ValueError("guarding must be bool")
+    dmg = max(1, attack - shield // 2 + (roll_word % 3) - 1)
+    return max(1, dmg // 2) if guarding else dmg
+
+
+def _garden_step(current_value: int, magnitude: int) -> int:
+    """Choose +/-magnitude so ``counter_garden`` never saturates at +/-100 and every cleared target plants a cell."""
+    current_value = _bounded_int(current_value, "current_value", -100, 100)
+    if magnitude not in (1, 5, 10):
+        raise ValueError("magnitude is 1, 5 or 10")
+    return magnitude if current_value + magnitude <= 100 else -magnitude
+
+
 def board_validate(board: Any) -> dict[str, Any] | None:
     """The info board of a world (``None`` stays ``None``): a title, 1..12 items, optional zone clocks."""
     if board is None:
@@ -601,12 +659,7 @@ def rpg_orb_effect(amount: int, *, heal: bool = False) -> dict[str, Any]:
 
 def rpg_level_for_exp(exp: int) -> dict[str, Any]:
     """Level and cumulative stat bonuses from total EXP (Lv 1..10)."""
-    exp = _bounded_int(exp, "exp", 0, 999999)
-    level = 1
-    for idx, threshold in enumerate(RPG_LEVEL_THRESHOLDS, start=1):
-        if exp >= threshold:
-            level = idx
-    next_exp = RPG_LEVEL_THRESHOLDS[level] if level < len(RPG_LEVEL_THRESHOLDS) else RPG_LEVEL_THRESHOLDS[-1]
+    exp, level, next_exp = _level_for_exp(exp, RPG_LEVEL_THRESHOLDS)
     return {"level": level, "exp": exp, "next_exp": next_exp,
             "bonus_hp": (level - 1) * 6, "bonus_mp": (level - 1) * 3,
             "bonus_atk": (level - 1) * 2, "bonus_def": (level - 1) * 1, "bonus_wisdom": (level - 1) * 2}
@@ -1047,25 +1100,12 @@ def rescue_next_seed(seed: int) -> int:
 
 def rescue_orb_effect(amount: int, *, cool: bool = True) -> dict[str, Any]:
     """Cooling/heat orb readout backed by PySaiyanWeBoo's ``counter_effect`` count clamping."""
-    amount = _bounded_int(amount, "amount", 0, 9999)
-    base = counter_effect(-amount if cool else amount)
-    if base["idle"]:
-        return {"counter": 0, "amount": 0, "cool": False, "idle": True, "orbs": [], "label": counter_label(0)}
-    palette = RESCUE_COOL_ORBS if cool else RESCUE_FLAME_ORBS
-    n = len(base["orbs"])
-    return {"counter": base["counter"], "amount": amount, "cool": cool, "idle": False,
-            "orbs": [palette[i % len(palette)] for i in range(n)],
-            "label": f"💦 冷却 {amount}" if cool else f"🔥 熱波 {amount}"}
+    return _themed_orbs(amount, cool, "cool", (RESCUE_COOL_ORBS, RESCUE_FLAME_ORBS), ("💦 冷却", "🔥 熱波"))
 
 
 def rescue_rank_for_exp(exp: int) -> dict[str, Any]:
     """Hero firefighting rank and cumulative stat bonuses from total EXP (Lv 1..7)."""
-    exp = _bounded_int(exp, "exp", 0, 999999)
-    level = 1
-    for idx, threshold in enumerate(RESCUE_RANK_THRESHOLDS, start=1):
-        if exp >= threshold:
-            level = idx
-    next_exp = RESCUE_RANK_THRESHOLDS[level] if level < len(RESCUE_RANK_THRESHOLDS) else RESCUE_RANK_THRESHOLDS[-1]
+    exp, level, next_exp = _level_for_exp(exp, RESCUE_RANK_THRESHOLDS)
     return {"level": level, "title": RESCUE_RANK_TITLES[level - 1], "exp": exp, "next_exp": next_exp,
             "bonus_hp": (level - 1) * 6}
 
@@ -1073,11 +1113,7 @@ def rescue_rank_for_exp(exp: int) -> dict[str, Any]:
 def rescue_fire_profile(index: int, tx: int, ty: int, seed: int = 20261127, *,
                         boss_cell: tuple[int, int] = (21, 31), start_cell: tuple[int, int] = (24, 4)) -> dict[str, Any]:
     """Deterministic blaze tier, heat HP, rewards and PySaiyanWeBoo ``GARDEN_GLYPHS`` bloom for one scattered fire."""
-    index = _bounded_int(index, "index", 0, 511)
-    tx, ty = _bounded_int(tx, "tx", 0, 511), _bounded_int(ty, "ty", 0, 511)
-    seed = _bounded_int(seed, "seed", 0, 0xFFFFFFFF)
-    mixed = (seed ^ ((tx * 73856093) & 0xFFFFFFFF) ^ ((ty * 19349663) & 0xFFFFFFFF) ^ (((index + 1) * 83492791) & 0xFFFFFFFF)) & 0xFFFFFFFF
-    word = play_random(mixed)
+    index, tx, ty, word = _cell_word(index, tx, ty, seed)
     bloom = GARDEN_GLYPHS[word % len(GARDEN_GLYPHS)]
     if (tx, ty) == tuple(boss_cell):
         tier, name, emoji, heat, flare, exp, medals, step = 3, "大火災インフェルノ", "🌋", 42, 11, 65, 55, 10
@@ -1092,37 +1128,19 @@ def rescue_fire_profile(index: int, tx: int, ty: int, seed: int = 20261127, *,
 
 def rescue_splash(power: int, roll_word: int, *, mult_pct: int = 100) -> dict[str, Any]:
     """Pure integer water-jet cooling matching ``WORLD_RESCUE_JS``."""
-    power = _bounded_int(power, "power", 1, 999)
-    roll_word = _bounded_int(roll_word, "roll_word", 0, 0xFFFFFFFF)
-    mult_pct = _bounded_int(mult_pct, "mult_pct", 10, 500)
-    crit = (roll_word % 100) < 18
-    variance = ((roll_word >> 8) % 3) - 1
-    cooling = max(2, (power * mult_pct) // 100 + variance)
-    if crit:
-        cooling = max(4, (cooling * 3) // 2)
+    cooling, crit = _crit_power(power, "power", roll_word, mult_pct)
     return {"cooling": cooling, "crit": crit, "effect": rescue_orb_effect(cooling, cool=True)}
 
 
 def rescue_flare_hit(flare: int, shield: int, roll_word: int, *, guarding: bool = False) -> dict[str, Any]:
     """Pure integer heat damage from a burning blaze."""
-    flare = _bounded_int(flare, "flare", 1, 999)
-    shield = _bounded_int(shield, "shield", 0, 999)
-    roll_word = _bounded_int(roll_word, "roll_word", 0, 0xFFFFFFFF)
-    if not isinstance(guarding, bool):
-        raise ValueError("guarding must be bool")
-    variance = (roll_word % 3) - 1
-    dmg = max(1, flare - shield // 2 + variance)
-    if guarding:
-        dmg = max(1, dmg // 2)
+    dmg = _counter_hit(flare, "flare", shield, "shield", roll_word, guarding)
     return {"damage": dmg, "effect": rescue_orb_effect(dmg, cool=False)}
 
 
 def rescue_garden_step(current_value: int, magnitude: int = 5) -> int:
     """Choose +/-5 or +/-10 so ``counter_garden`` never saturates at +/-100 and every extinguished fire plants a cell."""
-    current_value = _bounded_int(current_value, "current_value", -100, 100)
-    if magnitude not in (1, 5, 10):
-        raise ValueError("magnitude is 1, 5 or 10")
-    return magnitude if current_value + magnitude <= 100 else -magnitude
+    return _garden_step(current_value, magnitude)
 
 
 def rescue_garden(seed: int, actions: list[int]) -> dict[str, Any]:
@@ -1380,25 +1398,12 @@ def detective_next_seed(seed: int) -> int:
 
 def detective_orb_effect(amount: int, *, logic: bool = True) -> dict[str, Any]:
     """Logic/trick orb readout backed by PySaiyanWeBoo's ``counter_effect`` count clamping."""
-    amount = _bounded_int(amount, "amount", 0, 9999)
-    base = counter_effect(-amount if logic else amount)
-    if base["idle"]:
-        return {"counter": 0, "amount": 0, "logic": False, "idle": True, "orbs": [], "label": counter_label(0)}
-    palette = DETECTIVE_LOGIC_ORBS if logic else DETECTIVE_TRICK_ORBS
-    n = len(base["orbs"])
-    return {"counter": base["counter"], "amount": amount, "logic": logic, "idle": False,
-            "orbs": [palette[i % len(palette)] for i in range(n)],
-            "label": f"🔍 閃き {amount}" if logic else f"👤 幻惑 {amount}"}
+    return _themed_orbs(amount, logic, "logic", (DETECTIVE_LOGIC_ORBS, DETECTIVE_TRICK_ORBS), ("🔍 閃き", "👤 幻惑"))
 
 
 def detective_rank_for_exp(exp: int) -> dict[str, Any]:
     """Detective investigation rank and cumulative stat bonuses from total EXP (Lv 1..7)."""
-    exp = _bounded_int(exp, "exp", 0, 999999)
-    level = 1
-    for idx, threshold in enumerate(DETECTIVE_RANK_THRESHOLDS, start=1):
-        if exp >= threshold:
-            level = idx
-    next_exp = DETECTIVE_RANK_THRESHOLDS[level] if level < len(DETECTIVE_RANK_THRESHOLDS) else DETECTIVE_RANK_THRESHOLDS[-1]
+    exp, level, next_exp = _level_for_exp(exp, DETECTIVE_RANK_THRESHOLDS)
     return {"level": level, "title": DETECTIVE_RANK_TITLES[level - 1], "exp": exp, "next_exp": next_exp,
             "bonus_hp": (level - 1) * 6, "bonus_stamina": (level - 1) * 8,
             "bonus_logic": (level - 1) * 2, "bonus_pokerface": (level - 1) * 1}
@@ -1407,11 +1412,7 @@ def detective_rank_for_exp(exp: int) -> dict[str, Any]:
 def detective_clue_profile(index: int, tx: int, ty: int, seed: int = 20261127, *,
                            boss_cell: tuple[int, int] = (38, 33), start_cell: tuple[int, int] = (30, 2)) -> dict[str, Any]:
     """Deterministic mystery shadow tier, trick HP, rewards and PySaiyanWeBoo ``GARDEN_GLYPHS`` bloom for one scattered shadow."""
-    index = _bounded_int(index, "index", 0, 511)
-    tx, ty = _bounded_int(tx, "tx", 0, 511), _bounded_int(ty, "ty", 0, 511)
-    seed = _bounded_int(seed, "seed", 0, 0xFFFFFFFF)
-    mixed = (seed ^ ((tx * 73856093) & 0xFFFFFFFF) ^ ((ty * 19349663) & 0xFFFFFFFF) ^ (((index + 1) * 83492791) & 0xFFFFFFFF)) & 0xFFFFFFFF
-    word = play_random(mixed)
+    index, tx, ty, word = _cell_word(index, tx, ty, seed)
     bloom = GARDEN_GLYPHS[word % len(GARDEN_GLYPHS)]
     if (tx, ty) == tuple(boss_cell):
         tier, name, emoji, trick, confusion, exp, medals, step = 3, "怪盗黒幕シャドウ", "🎭", 42, 11, 65, 55, 10
@@ -1426,37 +1427,19 @@ def detective_clue_profile(index: int, tx: int, ty: int, seed: int = 20261127, *
 
 def detective_strike(logic: int, roll_word: int, *, mult_pct: int = 100) -> dict[str, Any]:
     """Pure integer logic deduction cracking matching ``WORLD_DETECTIVE_JS``."""
-    logic = _bounded_int(logic, "logic", 1, 999)
-    roll_word = _bounded_int(roll_word, "roll_word", 0, 0xFFFFFFFF)
-    mult_pct = _bounded_int(mult_pct, "mult_pct", 10, 500)
-    crit = (roll_word % 100) < 18
-    variance = ((roll_word >> 8) % 3) - 1
-    unravel = max(2, (logic * mult_pct) // 100 + variance)
-    if crit:
-        unravel = max(4, (unravel * 3) // 2)
+    unravel, crit = _crit_power(logic, "logic", roll_word, mult_pct)
     return {"unravel": unravel, "crit": crit, "effect": detective_orb_effect(unravel, logic=True)}
 
 
 def detective_contradiction_hit(confusion: int, pokerface: int, roll_word: int, *, guarding: bool = False) -> dict[str, Any]:
     """Pure integer confusion damage from an unsolved mystery."""
-    confusion = _bounded_int(confusion, "confusion", 1, 999)
-    pokerface = _bounded_int(pokerface, "pokerface", 0, 999)
-    roll_word = _bounded_int(roll_word, "roll_word", 0, 0xFFFFFFFF)
-    if not isinstance(guarding, bool):
-        raise ValueError("guarding must be bool")
-    variance = (roll_word % 3) - 1
-    dmg = max(1, confusion - pokerface // 2 + variance)
-    if guarding:
-        dmg = max(1, dmg // 2)
+    dmg = _counter_hit(confusion, "confusion", pokerface, "pokerface", roll_word, guarding)
     return {"damage": dmg, "effect": detective_orb_effect(dmg, logic=False)}
 
 
 def detective_garden_step(current_value: int, magnitude: int = 5) -> int:
     """Choose +/-5 or +/-10 so ``counter_garden`` never saturates at +/-100 and every solved shadow plants a cell."""
-    current_value = _bounded_int(current_value, "current_value", -100, 100)
-    if magnitude not in (1, 5, 10):
-        raise ValueError("magnitude is 1, 5 or 10")
-    return magnitude if current_value + magnitude <= 100 else -magnitude
+    return _garden_step(current_value, magnitude)
 
 
 def detective_garden(seed: int, actions: list[int]) -> dict[str, Any]:
@@ -2417,13 +2400,10 @@ def _board_html(board: dict[str, Any] | None, *, timed: bool = True) -> str:
 _MANUSCRIPT_BLOCK = re.compile(r"^```toon\n(.*?)^```[ \t]*$", re.M | re.S)
 
 
+@functools.cache
 def _manuscript_codec():
-    """The pinned TOON codec (vendor/toon_format) through the rich Markdown tool that already admits it."""
-    rich = Path(__file__).resolve().parents[1] / "tools/rich_markdown.py"
-    spec = importlib.util.spec_from_file_location(f"{__name__}_rich_markdown", rich)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module._toon_codec()
+    """The pinned TOON codec (vendor/toon_format) through the rich Markdown tool that already admits it (loaded once)."""
+    return _load_module(f"{__name__}_rich_markdown", "tools/rich_markdown.py")._toon_codec()
 
 
 # The words of a shell world's chrome that are the world's own, from their manuscript (docs/world-text.md): the page shows icons; these

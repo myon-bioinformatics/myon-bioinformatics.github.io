@@ -9,7 +9,6 @@ sources; each licence ships beside its folder). ⌨️ The PC keyboard plays the
 cards (``effects_html``), declared in the manuscript's ``sfx``: ▶ heard, 🎛 edited, 💾 written as WAV."""
 import argparse
 import functools
-import importlib.util
 import json
 import re
 import sys
@@ -225,9 +224,7 @@ def number_row(root: Path = Path(__file__).resolve().parents[1]) -> dict[str, li
     """⌨️ The number row as each song key's scale: ``{key: [naturals, flats]}``, each the semitones of 1…9 above the C of the
     chosen octave (1 is the key's own note, 8 and 9 are 1 and 2 an octave up; flats a semitone lower). SSIS's note_plan reads
     the degrees (I…VII, ♭ before one), so the keyboard and a typed degree agree; the page only adds the chosen octave."""
-    spec = importlib.util.spec_from_file_location("portfolio_ssis_signal", root / "vendor/ssislib/signal.py")
-    ssis = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(ssis)
+    ssis = _load_module("portfolio_ssis_signal", root / "vendor/ssislib/signal.py")
     degrees = ("I", "II", "III", "IV", "V", "VI", "VII")
     return {key: [[ssis.note_plan(flat + degrees[digit % 7], key=key)[0]["midi"] - 60 + 12 * (digit // 7) for digit in range(9)]
                   for flat in ("", "♭")] for _, names in KEYS for key in names.split()}
