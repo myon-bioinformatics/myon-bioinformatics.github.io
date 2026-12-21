@@ -235,7 +235,7 @@ def cmd_pages_clipboard(_args: argparse.Namespace) -> int:
     environment = ["uv", "run", "--locked", "--only-group", "browser", "python", "-m"]
     _run([*environment, "playwright", "install", "--with-deps", *browsers])
     _run([*environment, "pytest", "tests/studio_routes_browser.py", "-q", "-rs", "--durations=10",
-          "-k", "takes_the_clipboard or tone_composer or world_styles or molecule or model_studio or rich_markdown_live_esm or line_chart_time or video_archify or pocket_lab or etch_sketch or motion_webm_uses_only_present_tracks or video_capture_cli_uses_real_download or video_mp4_uses_real_native_mime_or_keeps_webm"])
+          "-k", "takes_the_clipboard or tone_composer or world_styles or molecule or model_studio or rich_markdown_live_esm or line_chart_time or video_archify or pocket_lab or switching_tools or etch_sketch or motion_webm_uses_only_present_tracks or video_capture_cli_uses_real_download or video_mp4_uses_real_native_mime_or_keeps_webm"])
     return 0
 
 
