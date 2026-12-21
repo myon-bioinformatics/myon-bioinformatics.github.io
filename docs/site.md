@@ -2436,7 +2436,7 @@ hints[4]{target,title,text}:
 
 ```toon
 app: motion
-words[147]{name,text}:
+words[148]{name,text}:
   audio_exporting,💾 音声のみの WebM を書き出し中…
   audio_exporting_en,Exporting audio-only WebM…
   audio_saved,💾 audio-kobo.webm を書き出しました。
@@ -2520,10 +2520,10 @@ words[147]{name,text}:
   studio_appearance_font_en,Font
   studio_appearance_size,サイズ（px）
   studio_appearance_size_en,Size (px)
-  studio_appearance_bold,𝐁 太字
-  studio_appearance_bold_en,𝐁 Bold
-  studio_appearance_italic,𝐼 斜体
-  studio_appearance_italic_en,𝐼 Italic
+  studio_appearance_bold,太字
+  studio_appearance_bold_en,Bold
+  studio_appearance_italic,斜体
+  studio_appearance_italic_en,Italic
   studio_appearance_reset,見た目を元に戻す
   studio_appearance_reset_en,Reset appearance
   studio_track_appearance,トラックの見た目
@@ -2548,20 +2548,21 @@ words[147]{name,text}:
   voice_remote_en,Browser remote service
   remove_track,トラックを削除
   remove_track_en,Remove track
-  extra_tracks_note,表示と読み上げは別です。各行の末尾に |1200 で表示・読み上げの区間を指定できます。声はブラウザが使えるものからトラックごとに選べます。読み上げ音声はWebMに入りません。
+  export_note,🔇 読み上げ音声は 💾 WebM に入りません。
+  extra_tracks_note,表示と読み上げは別です。各行の末尾に |1200 で表示・読み上げの区間を指定できます。声はブラウザが使えるものからトラックごとに選べます。
   extra_tracks_note_en,Display and narration are independent. Append |1200 to set a cue duration in milliseconds. Choose a browser-supported voice per narration track. Speech synthesis is not recorded in WebM.
   sound,🔊 サウンド
   speech,🗣️ 読み上げ
   speech_note,1行が1フレーズ。任意で `|1200` のように長さ（ms）を付けます。未指定は文字数から見積ります。
   speech_example,"画面右上の共有ボタンを押します|4000\nPDF形式を選んで保存します|4000\n保存したファイルを確認します|4000"
   sfx,💿 効果音
-  sfx_note,音声ファイルを追加し、開始時刻（秒）を書きます。端末の中だけです。
+  sfx_note,下の 📂 効果音 で音声ファイルを追加し、開始時刻（秒）を書きます。端末の中だけです。
   sfx_open,📂 効果音
   sfx_io,効果音を追加
   sfx_list,効果音クリップ
   visual,🎞 映像
   gif,🎞 GIF・画像
-  gif_note,追加順がタイムライン上のコマです。各コマの表示時間（ms）を変えられます。
+  gif_note,下の 📂 画像・GIF で追加した順がタイムライン上のコマです。各コマの表示時間（ms）を変えられます。
   gif_open,📂 画像・GIF
   gif_io,GIF・画像を追加
   hold,既定の長さ
@@ -2971,10 +2972,10 @@ words[209]{name,text}:
   studio_appearance_font_en,Font
   studio_appearance_size,サイズ（px）
   studio_appearance_size_en,Size (px)
-  studio_appearance_bold,𝐁 太字
-  studio_appearance_bold_en,𝐁 Bold
-  studio_appearance_italic,𝐼 斜体
-  studio_appearance_italic_en,𝐼 Italic
+  studio_appearance_bold,太字
+  studio_appearance_bold_en,Bold
+  studio_appearance_italic,斜体
+  studio_appearance_italic_en,Italic
   studio_appearance_reset,見た目を元に戻す
   studio_appearance_reset_en,Reset appearance
   studio_track_appearance,トラックの見た目

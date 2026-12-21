@@ -698,6 +698,13 @@ def test_simplex_cells_opens_the_existing_editor_table_first(browser, page, site
     expect(cells.last).to_have_text("4")
     expect(cells.first).to_be_visible()
     assert table.bounding_box()["y"] < page.locator("#heatmap-form").bounding_box()["y"]
+    figure = page.locator("#simplex-cells #view svg")
+    expect(figure).to_be_visible()
+    if width >= 800:   # 🧮 | 🌡️ side by side: the figure starts in the table's row, not below the data controls
+        assert abs(figure.bounding_box()["y"] - table.bounding_box()["y"]) < page.viewport_size["height"] / 2
+        assert figure.bounding_box()["x"] > table.bounding_box()["x"] + table.bounding_box()["width"] / 2
+    if page.locator("#simplex-cells #export-axes").is_checked():   # 🏷️ the figure's own legend is the only one
+        expect(page.locator("#simplex-cells #legend")).to_be_hidden()
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
     cells.first.fill("=B1+C1")
     page.locator("#input-heading").click()

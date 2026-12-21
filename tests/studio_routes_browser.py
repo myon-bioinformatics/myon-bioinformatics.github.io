@@ -2682,6 +2682,43 @@ def test_video_adds_independent_display_and_narration_tracks(staged_chromium, wi
 
 @pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires staged Video Studio")
 @pytest.mark.parametrize("width", [320, 1280])
+def test_motion_controls_sit_on_8px_steps_beside_their_preview(staged_chromium, width):
+    """📏 #748: rows of 48px controls, a 48px colour swatch, one-line labels, a named 🌐 track choice, 🔇 the WebM note in
+    view, and 🖼 → 🎞 the GIF maker under the preview (side by side with the tracks on a wide screen)."""
+    with staged_chromium.new_context(viewport={"width": width, "height": 800}) as context:
+        page = context.new_page()
+        page.goto(os.environ["STUDIO_ORIGIN"] + "/tools/#motion")
+        page.wait_for_function("uiViews.current === 'motion'")
+        expect(page.locator("#video-export-note")).to_be_visible()
+        expect(page.locator("#video-export-note")).to_contain_text("WebM")
+        row = page.locator("#video-lab .ui-studio-track-appearance").first
+        expect(row).to_be_visible()
+        slot = row.locator("select").first
+        assert slot.evaluate("s => s.selectedOptions[0]?.textContent.trim()"), "🌐 the first track choice reads as a word"
+        heights = page.locator("#video-transport > .ui-button, #video-lab .ui-studio-track-appearance :is(select, .ui-input, .ui-button)"
+                               ).evaluate_all("els => els.filter(e => e.offsetParent).map(e => e.getBoundingClientRect().height)")
+        assert heights and all(round(h) % 8 == 0 and h >= 40 for h in heights), heights
+        swatch = row.locator("input[type=color]").bounding_box()
+        assert (round(swatch["width"]), round(swatch["height"])) == (48, 48), swatch
+        wrapped = row.locator("label").evaluate_all("""labels => labels.filter(label => {
+          const text = [...label.childNodes].find(node => node.nodeType === 3 && node.textContent.trim());
+          if (!text) return false;
+          const range = document.createRange(); range.selectNodeContents(text);
+          return new Set([...range.getClientRects()].map(rect => Math.round(rect.top))).size > 1;
+        }).map(label => label.textContent.trim())""")
+        assert not wrapped, wrapped
+        if page.locator("#video-stage > img").get_attribute("hidden") is not None and \
+                page.locator("#video-stage > canvas").get_attribute("hidden") is not None:   # ⬜ no frame yet: no black strip
+            assert page.locator("#video-stage").evaluate("e => getComputedStyle(e).backgroundColor") != "rgb(17, 17, 17)"
+        maker, speech = page.locator("#gif-make"), page.locator("#video-speech")
+        assert page.locator("[data-video-preview] #gif-make").count() == 1
+        if width >= 800:
+            assert maker.bounding_box()["x"] + maker.bounding_box()["width"] <= speech.bounding_box()["x"]
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+
+
+@pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires staged Video Studio")
+@pytest.mark.parametrize("width", [320, 1280])
 def test_video_annotations_stay_visual_and_export_to_gif(staged_chromium, width):
     with staged_chromium.new_context(viewport={"width": width, "height": 800}, accept_downloads=True) as context:
         page = context.new_page()

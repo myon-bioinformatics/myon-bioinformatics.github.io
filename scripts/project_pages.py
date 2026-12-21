@@ -1673,18 +1673,24 @@ def stage_tools(output: Path, root: Path = ROOT) -> dict | None:
 def simplex_cells_document(page: str, source: str) -> str:
     """Compose the provider's existing numeric editor as a table-first workshop.
 
-    Move the intact table block ahead of data/colour controls. DRAgoWing owns
-    parsing, formulas, SVG and persistence; Ironmate still owns its workbook.
-    Both the pinned CI and current provider expose these named HTML elements.
+    🧮 | 🌡️ The intact table block and the preview panel (figure, legend, stats) share one row ahead of the data/colour
+    controls, so a cell edited is seen in the heatmap without scrolling (a narrow screen stacks them). DRAgoWing owns
+    parsing, formulas, SVG and persistence; Ironmate still owns its workbook. Both the pinned CI and current provider
+    expose these named HTML elements.
     """
     title, words, _ = _rich().app_words(_rich().read(source), 'simplex-cells')
     table = re.search(r'<details class="hm-details" id="table-details" open hidden>.*?</details>', page, re.S)
-    target = re.search(r'(?<=</header>)\s*', page)
-    if not table or not target:
+    if not table or not re.search(r'(?<=</header>)\s*', page):
         raise ValueError('DRAgoWing table layout changed: cannot assemble simplex-cells')
     block = table[0].replace('class="hm-details"', 'class="ui-panel hm-details"', 1)
     page = page[:table.start()] + page[table.end():]
-    page = page[:target.end()] + block + '\n' + page[target.end():]
+    preview = re.search(r'<section class="ui-panel" aria-labelledby="preview-heading">.*?</section>', page, re.S)
+    if not preview:
+        raise ValueError('DRAgoWing preview layout changed: cannot assemble simplex-cells')
+    page = page[:preview.start()] + page[preview.end():]
+    target = re.search(r'(?<=</header>)\s*', page)
+    page = (page[:target.end()] + f'<div class="ui-grid" data-simplex-workspace>{block}\n{preview[0]}</div>\n'
+            + page[target.end():])
     escape = lambda value: html.escape(value, quote=True)
     page = page.replace('<title>🌡️ ヒートマップ | DRAgoWing</title>', f'<title>{escape(title)} | DRAgoWing</title>', 1)
     page = page.replace('<h1 class="ui-title">🌡️ ヒートマップ</h1>', f'<h1 class="ui-title">{escape(title)}</h1>', 1)
@@ -1696,7 +1702,11 @@ def simplex_cells_document(page: str, source: str) -> str:
         page = page.replace(before, escape(words[name]), 1)
     # Keep DRAgoWing's file sources for the shared 💾 menu, not as local buttons.
     page = page.replace('</head>', '<style>#downloads a[download$=".csv"],'
-                        '#downloads a[download^="matrix."]{display:none!important}</style></head>', 1)   # 📜 matrix.toon under 💾's room
+                        '#downloads a[download^="matrix."]{display:none!important}'   # 📜 matrix.toon under 💾's room
+                        # 🧮 | 🌡️ one row of 8px steps; 🏷️ one legend: the figure draws its own while 軸ラベル・凡例 is on
+                        '[data-simplex-workspace]{grid-template-columns:repeat(auto-fit,minmax(min(100%,384px),1fr));gap:16px;align-items:start}'
+                        '[data-simplex-workspace]>*{min-width:0;margin-block:0}'
+                        'main:has(#export-axes:checked) #legend{display:none!important}</style></head>', 1)
     return page
 
 
