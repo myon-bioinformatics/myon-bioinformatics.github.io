@@ -1069,10 +1069,10 @@ def test_pocket_lab_runs_each_simulation_from_makimono_modules(molecule_chromium
 
 
 @pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged Pages artifact")
-def test_switching_tools_twice_adds_nothing_to_the_screen(molecule_chromium, request):
-    """♻️ tools/#maps … #pyramid-sort-wave twice (#689, PSWB views.js #593): a joined view leaves the document once its scripts ran and
-    comes back as it was left, so the second tour counts the same inline <script>, <style>, <canvas> and <img> as the first at every
-    stop, no other view's canvas or picture stays in the document, no id is twice on the screen but a world's own (no Plotly
+def test_switching_tools_again_adds_nothing_to_the_screen(molecule_chromium, request):
+    """♻️ tools/#maps … #pyramid-sort-wave three times (#689, PSWB views.js #593): a joined view leaves the document once its scripts ran
+    and comes back as it was left, so every tour counts the same inline <script> at every stop, and the third the same <style>, <canvas>
+    and <img> as the second (the first may still meet a library's one-time sheet in <head>, such as Plotly's), no other view's canvas or picture stays in the document, no id is twice on the screen but a world's own (no Plotly
     id="scene" either), and nothing throws: the tools that look up their own nodes later find them while another view shows.
     🧾 The counts go to the log (and $STUDIO_CLIPBOARD_EVIDENCE/tools-switching.json)."""
     origin = os.environ["STUDIO_ORIGIN"]
@@ -1081,7 +1081,8 @@ def test_switching_tools_twice_adds_nothing_to_the_screen(molecule_chromium, req
       return {script: document.querySelectorAll('script:not([src])').length, style: document.querySelectorAll('style').length,
         canvas: document.querySelectorAll('canvas').length, img: document.querySelectorAll('img').length,
         left: others.reduce((n, v) => n + v.querySelectorAll('canvas,img').length, 0),
-        twice: [...new Set(ids.filter((id, i) => ids.indexOf(id) !== i))].sort()}; }"""
+        twice: [...new Set(ids.filter((id, i) => ids.indexOf(id) !== i))].sort(),
+        sheets: [...document.head.querySelectorAll('style')].map(s => s.id || s.dataset.ui || s.textContent.slice(0, 32))}; }"""
     with molecule_chromium.new_context(viewport={"width": 1280, "height": 800}) as context:
         page = context.new_page()
         errors = []
@@ -1090,7 +1091,7 @@ def test_switching_tools_twice_adds_nothing_to_the_screen(molecule_chromium, req
         names = page.evaluate("[...document.querySelectorAll('[data-ui-view]')].map(v => v.id)")
         tour = names[names.index("maps"):names.index("pyramid-sort-wave") + 1]
         rounds = []
-        for _ in range(2):
+        for _ in range(3):
             stops = {}
             for name in tour:
                 page.evaluate("name => { location.hash = name }", name)
@@ -1101,19 +1102,21 @@ def test_switching_tools_twice_adds_nothing_to_the_screen(molecule_chromium, req
                 page.wait_for_timeout(500)                                           # ⏳ what a view loads on its own settles
                 stops[name] = page.evaluate(count, name)
             rounds.append(stops)
-        first, second = rounds
-        lines = [f"{name}: " + " ".join(f"{key}={first[name][key]}→{second[name][key]}" for key in ("script", "style", "canvas", "img", "left"))
-                 + f" twice={len(second[name]['twice'])}" for name in tour]
-        request.config.pluginmanager.get_plugin("terminalreporter").write_line("\n♻️ /tools/ switching (1st→2nd tour)\n" + "\n".join(lines))
+        first, second, third = rounds
+        lines = [f"{name}: " + " ".join(f"{key}={first[name][key]}→{second[name][key]}→{third[name][key]}" for key in ("script", "style", "canvas", "img", "left"))
+                 + f" twice={len(third[name]['twice'])}" for name in tour]
+        request.config.pluginmanager.get_plugin("terminalreporter").write_line("\n♻️ /tools/ switching (1st→2nd→3rd tour)\n" + "\n".join(lines))
         folder = Path(os.environ.get("STUDIO_CLIPBOARD_EVIDENCE") or Path(__file__).resolve().parents[1] / "test-results")
         folder.mkdir(parents=True, exist_ok=True)
         (folder / "tools-switching.json").write_text(json.dumps(rounds, ensure_ascii=False, indent=1), encoding="utf-8")
         world = set(first["worlds"]["twice"])                                        # 🪐 the world's own repeated spot ids (its content)
         for name in tour:
-            assert {key: second[name][key] for key in ("script", "style", "canvas", "img")} == \
-                {key: first[name][key] for key in ("script", "style", "canvas", "img")}, (name, first[name], second[name])
-            assert second[name]["left"] == 0, (name, second[name])
-            assert "scene" not in second[name]["twice"] and set(second[name]["twice"]) <= (world if name == "worlds" else set()), (name, second[name]["twice"])
+            assert first[name]["script"] == second[name]["script"] == third[name]["script"], (name, first[name], third[name])
+            assert {key: third[name][key] for key in ("style", "canvas", "img", "sheets")} == \
+                {key: second[name][key] for key in ("style", "canvas", "img", "sheets")}, (name, second[name], third[name])
+            assert first[name]["style"] - len(first[name]["sheets"]) == second[name]["style"] - len(second[name]["sheets"]), (name, first[name], second[name])   # only <head> met a sheet once
+            assert third[name]["left"] == 0, (name, third[name])
+            assert "scene" not in third[name]["twice"] and set(third[name]["twice"]) <= (world if name == "worlds" else set()), (name, third[name]["twice"])
         assert not errors, errors
 
 
