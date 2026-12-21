@@ -323,7 +323,7 @@ app: better-than-word
 | --- | --- | --- |
 | 🔍 | 原稿の上 | 仕上がり・改ページプレビュー・中間データ（ブロック・HTML・見出しとリンク・Base64）を切り替える |
 | 📂 | サイド | 📗 手引きと 📚 ライブラリから事例集・解説ノートを開く。Markdown・Word・HTML・CSV・JSON・TXT・データ・コード・Base64 を読み込む |
-| 💾 | サイド | 📂 と同じ並びで保存し、PowerPoint・Excel にも書き出す |
+| 💾 | サイド | 📂 と同じ並びで保存し、PowerPoint・Excel にも書き出す。文書ライブラリの値入力から改ページHTML、PDF（印刷）を作成する |
 | 📋 | サイド | 原稿や中間データをコピー |
 
 HTML は貼っても読み込めます（見出し・本文・表・リンクを Markdown に）。Base64 は 📂 で元のファイルに戻し、🔍 で SHA-256 と並べて確かめます。原稿は端末の中で描き、どこにも送りません。
@@ -2144,7 +2144,7 @@ gather:
 
 ```toon
 hints[4]{target,title,text}:
-  "#handbook table:last-of-type",どこを直すか,ページと、それを作る原稿の一覧です。
+  "#handbook table",どこを直すか,ページと、それを作る原稿の一覧です。
   "#handbook .ascii-artist-checklist",道具を足す,カード・ページ・原稿の順に1行ずつ足します。
   "#handbook pre",原稿の例,この形で書くと、すぐ下の出来上がりになります。
   "#handbook .ui-math-scroll",数式,TeX で書いてもビルド時に MathML になります。長い式は横に送って読めます。
@@ -3932,21 +3932,21 @@ words[168]:
 
 | 項目 | 記入欄 | 項目 | 記入欄 |
 | --- | --- | --- | --- |
-| 免許状の区分 | ［　］ | 教科・領域 | ［　］ |
-| 氏名・読み | ［　］ | 生年月日 | ［　］ |
-| 本籍の都道府県 | ［　］ | 併記する氏名 | ［　］ |
+| 免許状の区分 | ［licenseType］ | 教科・領域 | ［subject］ |
+| 氏名・読み | ［applicantName］ | 生年月日 | ［birthDate］ |
+| 本籍の都道府県 | ［domicile］ | 併記する氏名 | ［alternateName］ |
 
 ### 申請者の連絡先
 
 | 日付 | 住所 | 連絡先 | 勤務先 |
 | --- | --- | --- | --- |
-| ［　］ | ［　］ | ［　］ | ［　］ |
+| ［applicationDate］ | ［address］ | ［contact］ | ［workplace］ |
 
 ### 受付側の記録欄
 
 | 受付 | 確認 | 添付資料 | 備考 |
 | --- | --- | --- | --- |
-| ［　］ | ［　］ | ［　］ | ［　］ |
+| ［receipt］ | ［verification］ | ［attachments］ | ［applicationNote］ |
 
 初版では行列結合、署名線、罫線の太さ、欄の厳密な位置や宣誓文は再現せず、既存の表で区分だけを表します。
 
@@ -3966,7 +3966,7 @@ words[168]:
 
 | 受付確認 | 記録担当 | 備考 |
 | --- | --- | --- |
-| ［　］ | ［　］ | ［　］ |
+| ［catalogReceipt］ | ［catalogRecorder］ | ［catalogNote］ |
 
 ---
 
