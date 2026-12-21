@@ -607,7 +607,9 @@ document.addEventListener("studio-audio-play", async ({detail}) => {
       }
     }
     const toneSounding = toneNotes.some(note => note.note != null);
-    const count = (toneSounding ? await player.play(toneNotes) : 0) + sampleNotes.length;
+    const count = sampleNotes.length
+      ? (toneSounding ? await player.play(toneNotes) : 0) + sampleNotes.length
+      : await player.play(plan);
     if (!toneSounding && sampleNotes.length && active === request) {
       const end = Math.max(...sampleNotes.map(({note}) => (note.start_us + note.duration_us) / 1_000_000));
       const started = padContext().currentTime + 0.05;
