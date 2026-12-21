@@ -1207,7 +1207,7 @@ addEventListener("chat-inbox", () => { keep(); talk.open = true; opened(); inbox
 document.addEventListener("click", async event => {
   const button = event.target.closest('[data-report-chat-share]');
   if (!button || button.disabled) return;
-  const panel = button.closest('[data-ui-report]');
+  const panel = button.closest('[data-chat-report]');   // 🧾 PySaiyanWeBoo's report and the chat's share, side by side
   const note = panel.querySelector('[data-report-chat-status]');
   let payload;
   try {
@@ -1335,19 +1335,15 @@ def chat_document(ui) -> str:
                              'blocks': [{'type': 'text', 'text': _CHAT_SLOT},
                                         {'type': 'runbook', 'id': 'chat-index', 'choice': words['page_index'], 'books': chat_books()}]}, module_base=shipped_modules())
     report = ui.component_parts('report', module_base=shipped_modules())
-    copy = '<button class="ui-button" type="button" data-report-copy>Copy summary</button>'
-    status = '<p class="ui-report-status ui-muted" role="status" aria-live="polite" data-report-status>'
-    if any(report['html'].count(part) != 1 for part in (copy, status)):
-        raise ValueError('the shared report must have a single copy button and status')
     said = lambda name: html.escape(words[name], quote=False)
-    share = f' <button class="ui-button" type="button" data-report-chat-share>{said("page_report_share")}</button>'
-    note = ('<p class="ui-report-status ui-muted" role="status" aria-live="polite" data-report-chat-status>'
-            f'{said("page_report_scope")}</p>')
-    report_html = report['html'].replace(copy, copy + share, 1).replace(status, note + status, 1)
+    # 🧾 The chat's own share and its note follow PySaiyanWeBoo's report as it is, in the same <details>: nothing is written into its HTML.
+    share = (f'<p><button class="ui-button" type="button" data-report-chat-share>{said("page_report_share")}</button></p>'
+             '<p class="ui-report-status ui-muted" role="status" aria-live="polite" data-report-chat-status>'
+             f'{said("page_report_scope")}</p>')
     summary = _rich().abbr_marked(words['page_report_summary'], {'JUnit XML': words['page_junit']})
     body = (f'<p><a class="ui-button" href="#tools-chat">{said("page_open")}</a>{said("page_open_note")}</p>'
             f'<details data-chat-report><summary>{summary}</summary>'
-            + report_html + f'</details><noscript><p>{said("page_noscript")}</p></noscript>')
+            + report['html'] + share + f'</details><noscript><p>{said("page_noscript")}</p></noscript>')
     slot = f'<p>{_CHAT_SLOT}</p>'
     if page.count(slot) != 1:
         raise ValueError('chat page has no single slot')
