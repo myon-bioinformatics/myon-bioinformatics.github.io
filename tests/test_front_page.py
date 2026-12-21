@@ -405,7 +405,7 @@ def test_rich_markdown_presets_keep_blocks_and_styles_in_the_safe_preview(page, 
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), path
         assert article.evaluate("e => e.ownerDocument.documentElement.scrollWidth <= e.ownerDocument.documentElement.clientWidth + 1"), path
         if path == "docs/site.md#document-library":
-            expect(article.locator("h2")).to_have_count(3)
+            expect(article.locator("h2")).to_have_count(4)
             expect(article.locator(".dw-read li").last).to_contain_text("待機台数 4")
             expect(page.locator('#tools-chrome [data-chrome-choice="note"]')).to_have_value("document-library")
         if path in tables:

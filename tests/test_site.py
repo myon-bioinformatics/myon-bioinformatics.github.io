@@ -682,8 +682,9 @@ def test_document_library_keeps_paged_cases_in_one_editable_original(monkeypatch
     source = rich.preset_documents()['docs/site.md#document-library']
     _room_of(rich, monkeypatch)
     rendered = rich.preview(source, paged=True)
-    assert rendered.count('class="markdown-page"') == 3
-    for title in ('行政文書風：照会文', 'シミュレーション結果：コンデンサの放電', 'グラフ付き記録：待ち行列の推移'):
+    assert rendered.count('class="markdown-page"') == 4
+    for title in ('教員免許：授与申請書のレイアウト見本', '文化財資料：登録台帳のレイアウト見本',
+                  'シミュレーション結果：コンデンサの放電', 'グラフ付き記録：待ち行列の推移'):
         assert title in rendered
     assert 'class="rich-fence-error"' not in rendered
     assert 'class="language-toon"' not in rendered
