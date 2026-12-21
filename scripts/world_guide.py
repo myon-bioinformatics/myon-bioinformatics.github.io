@@ -150,7 +150,7 @@ def render(graph):
         return children.get((n["id"], relation), [])
 
     lines = [heading(ns["guide"]["name"]).rstrip(), "",
-             "ワールド画面の ☰ から各入口へ。🛗 でフロアを切り替えます。", ""]
+             "ワールド画面の 📍 から各入口へ。🛗 でフロアを切り替えます。", ""]
     for n in related(ns["guide"], "explains"):
         if n["type"] != "Guide":
             continue

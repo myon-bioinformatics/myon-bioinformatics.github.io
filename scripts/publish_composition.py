@@ -56,7 +56,7 @@ def _track_fieldset(index, track):
     from pswlib.element_appearance import default_appearance, resolve_appearance   # 🎨 PSWB: own → 🌐 song → defaults
     color = resolve_appearance(track["appearance"], song()["appearance"], default_appearance(index))["color"]
     return f"""  <fieldset class="ui-field" data-song-track="{escape(name, quote=True)}" data-track-id="{escape(track["id"], quote=True)}" style="--studio-track-color:{color}">
-    <legend><input class="ui-input" type="text" data-track-name autocomplete="off" value="{escape(name, quote=True)}" aria-label="{w("song_name_of", name=name)}"> <code class="ui-muted" data-track-now translate="no">--</code></legend>
+    <legend><input class="ui-input" type="text" data-track-name autocomplete="off" value="{escape(name, quote=True)}" aria-label="{w("song_name_of", name=name)}"> <code class="ui-muted" data-track-now translate="no"></code></legend>
     <div class="ui-studio-row">
       <label hidden>🎛 <select class="ui-input" data-track-voice="{escape(track["voice"], quote=True)}" aria-label="{w("song_voice_of", name=name)}"></select></label>
       <label title="{w("song_transpose")}">🎚 <input class="ui-input" type="number" data-track-transpose autocomplete="off" value="{track["transpose"]}" min="-24" max="24" step="1" required aria-label="{w("song_transpose_of", name=name)}"></label>
@@ -415,7 +415,7 @@ if (editor) {
     box.querySelector("[data-track-solo]").checked = false;
     box.querySelector("[data-track-mute]").checked = false;
     box.querySelector("[data-track-text]").value = text;
-    box.querySelector("[data-track-now]").textContent = "--";
+    box.querySelector("[data-track-now]").textContent = "";
     host.append(box);
     syncTrackChrome(box);
     appearancePanel?.refreshOptions();
@@ -516,7 +516,7 @@ if (editor) {
   };
   let drafting;
   const keepDraft = () => { clearTimeout(drafting); drafting = setTimeout(saveDraft, 300); };
-  const resetNow = () => { for (const el of editor.querySelectorAll("[data-track-now]")) el.textContent = "--"; };
+  const resetNow = () => { for (const el of editor.querySelectorAll("[data-track-now]")) el.textContent = ""; };
   const planned = async (track, transpose, times = 1) => {
     try {
       // 🔁 "( … )*N" repeats what it holds: QueRyu opens it, in a part's tokens, in the song's order, in a plain text.
@@ -566,7 +566,7 @@ if (editor) {
           for (const row of played) {
             if (!row.now) continue;
             const sounding = row.notes.filter(note => note.note != null && note.start_us <= positionUs && positionUs < note.start_us + note.duration_us);
-            row.now.textContent = sounding.length ? [...new Set(sounding.map(note => note.note))].join("+") : "--";
+            row.now.textContent = sounding.length ? [...new Set(sounding.map(note => note.note))].join("+") : "";
           }
         },
       } }));

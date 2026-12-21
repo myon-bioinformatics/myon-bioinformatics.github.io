@@ -113,8 +113,11 @@ PREVIEW_CSS = """
 
 # 📏 A manuscript on a tool's page keeps RenderMarket's narrow-page contract (its render_document's ``main.ui-page``): code at
 # its native width scrolls in place and tables wrap, so a long line never widens the page.
-MANUSCRIPT_CSS = (".manuscript-panel{min-width:0;overflow-wrap:anywhere}.manuscript-panel pre{max-width:100%;overflow-x:auto}"
-                  ".manuscript-edit{margin:0;text-align:end}.manuscript-edit a{text-decoration:none}"
+MANUSCRIPT_CSS = (".manuscript-panel{display:flow-root;min-width:0;overflow-wrap:anywhere}.manuscript-panel pre{max-width:100%;overflow-x:auto}"
+                  # ✏️ beside the first lines of its manuscript, not a line of its own under the header's corner (#627)
+                  ".manuscript-edit{float:inline-end;margin:0 0 0 8px}.manuscript-edit a{text-decoration:none}"
+                  # 📐 no lone "す。" or one-character heading line (#627): the browser balances headings and evens out paragraphs
+                  ".manuscript-panel :is(h1,h2,h3,h4,h5,h6){text-wrap:balance}.manuscript-panel :is(p,li,figcaption){text-wrap:pretty}"
                   ".manuscript-panel table{width:100%;max-width:100%;table-layout:fixed}"
                   # 📐 the prose above and below an app lines up with the app's own main.ui-page (#620: it met the screen's edge)
                   ".tool-manuscript{box-sizing:border-box;max-width:var(--ui-max);margin-inline:auto;padding-inline:var(--ui-space)}"
@@ -1769,6 +1772,7 @@ def around_app(ui, page, source, tool):
     Content-Security-Policy), so its words, tables and figures are edited in Markdown＋TOON and the app stays the app.
     The ``# `` line is the card's title, which the app's screen already shows."""
     import ascii_artist as aa
+    import markdown as md
     from pswlib import render_market as market
 
     text, helps = help_parts(ui, read(source), tool)
@@ -1783,7 +1787,8 @@ def around_app(ui, page, source, tool):
             fragment = render_fragment(gathered_markdown(part, notes), build_time={}, ffss_all_axes=True).strip()
             page = ui.add_part(page, {"html": f'<section class="manuscript-panel tool-manuscript" data-manuscript="{html.escape(source, quote=True)}" '
                                               f'data-at="{where}">{edit_link(source) if where == "top" else ""}<article>{fragment}</article></section>',
-                                      "css": market.fragment_css(fragment, ascii_artist=aa) + MANUSCRIPT_CSS + studio_css(fragment)}, at=where, scope=".tool-manuscript")
+                                      "css": market.fragment_css(fragment, ascii_artist=aa) + notation_css(fragment, md) + MANUSCRIPT_CSS
+                                             + studio_css(fragment)}, at=where, scope=".tool-manuscript")   # 🎨 alerts, footnotes, badges (#620)
     for part in helps:
         page = ui.add_part(page, part, at="bottom")
     return page
@@ -1793,6 +1798,7 @@ def manuscript_panel(ui, source):
     """🧰 A tool whose #panel is only a Markdown＋TOON manuscript (docs/site.md 🧰 Tools ``pages``): its ``# `` line is the
     title, its ``gather:`` fences are filled from the catalogue's notes, and the rest renders like any rich document."""
     import ascii_artist as aa
+    import markdown as md
     from pswlib import render_market as market
 
     text, helps = help_parts(ui, read(source), page_key(source))
@@ -1803,7 +1809,7 @@ def manuscript_panel(ui, source):
     fragment = render_fragment(gathered_markdown(text, notes), build_time={}, ffss_all_axes=True)
     page = ui.render_document(title=title[1].strip(), theme="github-like",
                               trusted_html='<main class="manuscript-panel">' + edit_link(source) + '<article>' + fragment + "</article></main>",
-                              css=market.fragment_css(fragment, ascii_artist=aa) + MANUSCRIPT_CSS + studio_css(fragment))
+                              css=market.fragment_css(fragment, ascii_artist=aa) + notation_css(fragment, md) + MANUSCRIPT_CSS + studio_css(fragment))
     for part in helps:
         page = ui.add_part(page, part, at="bottom")
     return page

@@ -1369,13 +1369,19 @@ def chat_script(ui, page: str, path: str = 'tools/index.html') -> str:
               'nli': at(ASSET_BASE + 'js/nli-judge.js'),
               'words': {name: text for name, text in _chat().WORDS.items() if name.startswith('script_') or name == 'index_none'}}
     data = json.dumps(config, ensure_ascii=False).replace('<', '\\u003c')
-    wide = '@media not all and (max-width:960px){.ui-chrome [data-menu=chat] .ui-world-panel{width:min(560px,calc(100vw - 88px))}}'   # 📐 room for a table or a diagram
+    wide = ('@media not all and (max-width:960px){.ui-chrome [data-menu=chat] .ui-world-panel{width:min(560px,calc(100vw - 88px))}}'   # 📐 room for a table or a diagram
+            # 🪟 side by side on a wide screen (#627): the open chat keeps its column (its width + the 72px rail + 16px), the view or main the rest
+            '@media (min-width:1200px){body:has(.ui-chrome [data-menu=chat][open])>:is([data-ui-view],main){margin-inline-end:calc(min(560px,100vw - 88px) + 88px)}}')
     script = CHAT_JS
     for module in ('js/async-task.js', 'js/local-model.js'):
         marker = f'"./vendor/pswb/{module}"'    # CHAT_JS starts from the Tools page
         if script.count(marker) != 1:
             raise ValueError(f'the chat script must import {module} exactly once')
         script = script.replace(marker, f'"./{at(ASSET_BASE + module)}"', 1)
+    for mark in ('data-chat-log>', 'data-chat-status>'):   # 🌐 what the chat says is Japanese, also on the English front page (#627)
+        if page.count(mark) != 1:
+            raise ValueError(f'the chat must hold {mark[:-1]} exactly once')
+        page = page.replace(mark, mark[:-1] + ' lang="ja">', 1)
     return ui.add_part(page, {'html': f'<script type="application/json" id="chat-config">{data}</script>', 'css': wide, 'js': script})
 
 
