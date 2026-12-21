@@ -186,6 +186,32 @@ class MotionLabTests(unittest.TestCase):
         self.assertIn(f'src="/{self.lab.PLAYER}"', self.page)
         self.assertEqual(set(self.parts), {self.lab.PANEL, self.lab.PLAYER})   # 🎨 the appearance module is PSWB's, served with it
 
+    def test_labels_notes_and_8px_controls_sit_where_they_act(self):
+        import html
+        import json
+        import re
+
+        # 🗣️ the narration box has a name; 🔇 what WebM leaves out is said by the export, not inside a closed ⋯ panel
+        self.assertRegex(self.page, r'<textarea class="ui-input" id="video-speech" aria-label="[^"]+"')
+        note = self.page.index('id="video-export-note"')
+        self.assertLess(self.page.index('id="video-export"'), note)
+        self.assertLess(note, self.page.index('class="ui-grid" data-video-workspace'))
+        self.assertIn("WebM", self.page[note:self.page.index("</p>", note)])
+        # 📂 each note names the button of its own card
+        for track, button in (("sfx", "video-sfx-files"), ("gif", "video-gif-files")):
+            card = self.page[self.page.index(f'data-video-track="{track}"'):]
+            card = card[:card.index("</fieldset>")]
+            self.assertIn(f'id="{button}"', card)
+            self.assertIn(html.escape(self.lab.WORDS[f"{track}_open"], quote=True), card[:card.index(f'id="{button}"')])
+        # 🎨 the appearance row's 🌐 option has its words (an empty first option read as a blank <select>), no math glyphs
+        said = json.loads(html.unescape(re.search(r'data-words="([^"]*)"', self.page)[1]))
+        self.assertTrue(said["studio_appearance_all"])
+        self.assertFalse(re.search("[\U0001D400-\U0001D7FF]", json.dumps(said, ensure_ascii=False)))
+        # 📏 8px steps: 48px rows, a 48px colour swatch, labels on one line, no fractional rem gaps left in the lab
+        for rule in ("min-height:48px", "inline-size:48px;block-size:48px", "white-space:nowrap", "position:sticky"):
+            self.assertIn(rule, self.lab.CSS)
+        self.assertFalse(re.findall(r"(?:gap|padding|margin):[^;}]*\.\d+rem", self.lab.CSS))
+
     def test_archify_reuses_the_plan_input_and_webm_action(self):
         self.assertIn('import("../vendor/archify-viewer.mjs")', self.player)
         self.assertNotIn('src="../vendor/archify-viewer.mjs"', self.page)
@@ -212,7 +238,11 @@ class MotionLabTests(unittest.TestCase):
         import re
 
         self.assertLess(self.page.index('id="motion-script"'), self.page.index('id="video-speech"'))
-        self.assertLess(self.page.index('id="video-speech"'), self.page.index('id="gif-make"'))   # 🎞 the GIF maker is in the same panel
+        # 🖼 → 🎞 the GIF maker is in the same panel, under the preview column (before the tracks), ⏱ as long as a clip
+        preview = self.page[self.page.index('<section data-video-preview'):self.page.index('<section data-video-tracks')]
+        self.assertIn('id="gif-make"', preview)
+        self.assertIn('<option value="1000" selected>', preview)
+        self.assertIn('value="1000" min="40"', self.page)
         self.assertEqual(self.page.count('id="gif-files"'), 1)
         self.assertIn("function bindMaker", self.page)                                             # PySaiyanWeBoo's gif.js
         box = re.search(r'<textarea[^>]*id="motion-script"[^>]*>', self.page)[0]

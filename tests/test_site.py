@@ -990,17 +990,27 @@ def test_simplex_cells_reorders_the_provider_without_changing_its_scripts():
     fragment = ('<html><head><title>🌡️ ヒートマップ | DRAgoWing</title></head><body>'
                 '<header><h1 class="ui-title">🌡️ ヒートマップ</h1></header>'
                 '<section><form id="heatmap-form"></form></section>'
-                '<section><details class="hm-details" id="table-details" open hidden>'
+                '<section data-heatmap-result><section class="ui-panel" aria-labelledby="preview-heading">'
+                '<h2 id="preview-heading">プレビュー</h2><div id="legend" hidden></div><div id="view"></div>'
+                '<details class="hm-details" id="table-details" open hidden>'
                 '<summary>🧮 セル（数値・= で始まる式を直接書ける）</summary>'
-                '<table id="data-table"></table></details></section>'
+                '<table id="data-table"></table></details></section><div><p id="downloads"></p></div></section>'
                 '<script type="module">const literal="上の入力欄";</script></body></html>')
     actual = PAGES.simplex_cells_document(fragment, source)
     assert actual.index('id="data-table"') < actual.index('id="heatmap-form"')
-    assert actual.count('id="data-table"') == 1
+    assert actual.count('id="data-table"') == 1 and actual.count('id="view"') == 1
+    # 🧮 | 🌡️ the table and the preview (figure, legend) share one row above the data controls; the downloads stay put
+    row = actual[actual.index('<div class="ui-grid" data-simplex-workspace>'):actual.index('id="heatmap-form"')]
+    assert row.index('id="data-table"') < row.index('id="preview-heading"') < row.index('id="view"')
+    assert actual.index('id="heatmap-form"') < actual.index('id="downloads"')
+    assert 'main:has(#export-axes:checked) #legend{display:none!important}' in actual   # 🏷️ one legend, not two
+    assert '[data-heatmap-workspace]{grid-template-columns:minmax(0,1fr)}' in actual      # ⚙️ settings on one full-width panel
     assert actual[actual.index('<script'): ] == fragment[fragment.index('<script'): ]
     assert '<h1 class="ui-title">🧮 表作成工房</h1>' in actual
     with pytest.raises(ValueError, match="layout changed"):
         PAGES.simplex_cells_document("<main></main>", source)
+    with pytest.raises(ValueError, match="preview layout changed"):
+        PAGES.simplex_cells_document(fragment.replace('aria-labelledby="preview-heading"', ''), source)
     if "simplex-cells" in MADE:
         panel = shell_panel("simplex-cells")
         assert panel.index('id="data-table"') < panel.index('id="heatmap-form"')

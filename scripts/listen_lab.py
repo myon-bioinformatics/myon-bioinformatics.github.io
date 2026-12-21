@@ -328,8 +328,10 @@ def clip_html(clip, rate, base):
 
 
 LISTEN_CSS = ("[data-song-track]{border-left:4px solid var(--studio-track-color,var(--ui-border))}"
-              ".ui-studio-track-appearance{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;margin:.5rem 0}"
-              ".ui-studio-track-appearance label{display:flex;align-items:center;gap:.35rem}"
+              ".ui-studio-track-appearance{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;margin:8px 0}"
+              ".ui-studio-track-appearance label{display:flex;align-items:center;gap:8px;white-space:nowrap}"
+              ".ui-studio-track-appearance :is(.ui-button,.ui-input,select){min-height:48px;box-sizing:border-box}"
+              ".ui-studio-track-appearance input[type=color]{flex:none;inline-size:48px;block-size:48px;padding:0}"
               ".listen-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(18rem,100%),1fr));gap:1rem}"
               ".listen-clip img{max-width:100%;height:auto}.listen-clip dl{display:grid;grid-template-columns:auto 1fr;gap:0 .75rem}"
               ".listen-clip dd{margin:0}.listen-preview summary{cursor:pointer;font-weight:600}"
