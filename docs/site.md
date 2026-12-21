@@ -2913,11 +2913,11 @@ hints[4]{target,title,text}:
 
 # 🎵 音楽工房
 
-歌詞・コード進行・曲順を組んで作曲します。4 種の試験音を、無加工・LPF・HPF・BPF で聴き比べられます。音変えは 1024 の仮想パッドに、波形・楽器・ドラム・効果音を音の高さごとに並べ、チャネルのプルダウンから呼び出します。
+歌詞・コード進行・曲順を組んで作曲します。4 種の試験音を、無加工・LPF・HPF・BPF で聴き比べられます。音変えは 1024 の仮想パッドに、波形・楽器・ドラム・効果音を音の高さごとに並べて保持し、チャネルのプルダウンから呼び出します。サンプラーの録音は同じ場所で、選んだパッドに登録できます。
 
 ```toon
 app: listen-compose
-words[205]{name,text}:
+words[209]{name,text}:
   sine,〰️ 正弦波（440 Hz）
   chord,🎹 A メジャーコード
   noise,🌫️ ノイズ（シード固定）
@@ -3119,10 +3119,14 @@ words[205]{name,text}:
   song_pad_sfx,効果音
   song_pad_preview,パッドを鳴らす
   song_pad_assign,選択チャネルに割り当て
-  song_pad_hint,1024 の仮想パッドに、波形・楽器・ドラム・効果音を音の高さごとに並べます。チャネルを選んで割り当てます。
+  song_pad_hint,1024 の仮想パッドに、波形・楽器・ドラム・効果音を音の高さごとに保持します。サンプラーの録音は選んだパッドに登録できます。
   song_pad_ready,"{count} 個の仮想パッド"
   song_pad_assigned,"{channel} に {pad} を割り当てました。"
   song_pad_empty,仮想パッドは音源の一覧を読んでから選べます。
+  song_pad_register,このパッドに登録
+  song_pad_registered,"{pad} に録音を登録しました。"
+  song_pad_need_sample,先にサンプラーで録音してください。
+  song_pad_sample,録音
 abbr[8]{name,text}:
   Hz,Hertz（1秒あたりの振動数）
   bit,bit（量子化ビット数）
