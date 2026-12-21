@@ -1462,7 +1462,7 @@ def panel(ui):
         + ("（必須）" if row["required"] else "") +
         f'<small>{row["name"]} · {row["ontology"]}</small>'
         f'<input class="ui-input" name="{row["name"]}"'
-        f' data-ontology="{row["ontology"]}" maxlength="100" autocomplete="off"'
+        f' data-ontology="{row["ontology"]}" maxlength="100" autocomplete="off" placeholder="値を入力"'
         + (' required' if row["required"] else '') + '></label>'
         for row in fields)
     library_form = (
