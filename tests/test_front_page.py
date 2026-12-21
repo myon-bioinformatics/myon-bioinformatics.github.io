@@ -1121,9 +1121,33 @@ def test_document_library_values_to_pdf(document_library_page, width, theme, tmp
     save_action("pdf-print")
     expect(page.locator("#rich-markdown-status")).to_have_text("📄 印刷")
     expect(page.locator("#rich-markdown-source")).to_have_value(source)
-    fields.locator('button[type="reset"]').click()
+    expect(fields.locator('[name="applicantName"]')).to_have_value("架空 花子")
+
+    # Only an accepted case change clears values; merely cancelling does not.
+    dialogs = []
+
+    def cancel_switch(dialog):
+        dialogs.append(dialog.type)
+        dialog.dismiss()
+
+    page.once("dialog", cancel_switch)
+    open_document(page, rich.SOURCE)
+    assert dialogs == ["confirm"]
+    expect(fields).to_be_visible()
+    expect(fields.locator('[name="applicantName"]')).to_have_value("架空 花子")
+    page.once("dialog", lambda dialog: dialog.accept())
+    open_document(page, rich.SOURCE)
+    expect(fields).to_be_hidden()
+    open_document(page, rich.DOCUMENT_LIBRARY)
+    expect(fields).to_be_visible()
     for input_ in fields.locator("input").all():
         expect(input_).to_have_value("")
+    save_action("paged-html")
+    expect(page.locator("#rich-markdown-status")).to_contain_text("免許状の区分")
+
+    fields.locator('[name="applicantName"]').fill("TEST-RESET")
+    fields.locator('button[type="reset"]').click()
+    expect(fields.locator('[name="applicantName"]')).to_have_value("")
 
 
 def test_link_chain_round_trip_in_render_market(page):

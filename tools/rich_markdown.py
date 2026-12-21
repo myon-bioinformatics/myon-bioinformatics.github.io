@@ -224,7 +224,10 @@ const initialPreset = cfg.source, initialFragment = article.innerHTML;   // 📂
 let presetValue = initialPreset, presetText = box.value;
 const fieldsPanel = at('fields'), fieldForm = at('field-form'), library = cfg.document_library;
 fieldForm.addEventListener('submit', event => event.preventDefault());
+const libraryHasValues = () => presetValue === library.path && library.fields.some(field =>
+  fieldForm.elements.namedItem(field.name).value !== '');
 const selectManuscript = value => {
+  if (presetValue === library.path && value !== library.path) fieldForm.reset();
   presetValue = value;
   fieldsPanel.hidden = value !== library.path;
   if (!fieldsPanel.hidden) fieldsPanel.open = true;
@@ -465,9 +468,14 @@ document.addEventListener('ui-chrome-action', async event => {
   if (key === 'note' && value === 'choose-document') { selectManuscript(presetValue); return; }
   if (typeof next !== 'string') return;
   const english = document.querySelector('[data-ui-chrome]')?.lang === 'en';
-  if (box.value !== presetText && box.value !== next && !window.confirm(english
-    ? 'Replace the current Markdown draft with the selected document?'
-    : '編集中のMarkdown原稿を、選んだ文書で置き換えますか？')) {
+  const leavingFilledLibrary = path !== library.path && libraryHasValues();
+  const replacingDraft = box.value !== presetText && box.value !== next;
+  const prompt = leavingFilledLibrary
+    ? (english ? 'Open another document and clear the values entered for this case?'
+      : '別の文書を開き、この事例に入力した値を消去しますか？')
+    : (english ? 'Replace the current Markdown draft with the selected document?'
+      : '編集中のMarkdown原稿を、選んだ文書で置き換えますか？');
+  if ((leavingFilledLibrary || replacingDraft) && !window.confirm(prompt)) {
     selectManuscript(presetValue);
     return;
   }
