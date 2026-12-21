@@ -344,7 +344,7 @@ uvx --from git+https://github.com/myon-bioinformatics/BrowserTestKit evidence-gi
 
 ![Portfolio home-screen manifest and icons, tile labels, start_url, the HTML import page, the demos and every project page with its recorded run, in Chromium at 392×840](docs/evidence/home-screen.gif)
 
-🗓️ 2026-11-13 · `uv run --locked --only-group browser python -m pytest tests/test_site.py -k home_screen` writes `test-results/home-screen/home-screen-shortcut-<UTC>.gif` (CI keeps it in the browser evidence artifact); copy the newest one to `docs/evidence/home-screen.gif` to update this.
+🗓️ 2026-11-13 · `uv run --locked --only-group browser python -m pytest tests/test_site.py -k home_screen` writes `test-results/home-screen/home-screen-shortcut-<UTC>.gif` and CI on `main` commits the newest one to `docs/evidence/home-screen.gif`.
 
 ### 🧰 Tools の共通ヘッダー（電光掲示板・時計・🗒️ ⋯ ⭐ ⚙️）と 🚪 ドア to ドア
 
@@ -370,7 +370,7 @@ add_site_chrome(page, 'index.html', {'🔗': {'label': 'リンク', 'label_en': 
 
 ![Tools の共通ヘッダー：☰（このページと見出し）で ☆ を付け、⭐ に並び、🌐 を English にして次の道具へ移っても両方が引き継がれ、⭐ から見出しへ戻る（Chromium 560×480）](docs/evidence/tools-chrome.gif)
 
-🗓️ 2026-11-27 · `python tests/world_browser.py ToolChromeTests` writes `test-results/tools-chrome/tools-chrome-star-and-language-<UTC>.gif`; copy the newest one to `docs/evidence/tools-chrome.gif` to update this.
+🗓️ 2026-11-27 · `python tests/world_browser.py ToolChromeTests` writes `test-results/tools-chrome/tools-chrome-star-and-language-<UTC>.gif`, and CI on `main` commits the newest one to `docs/evidence/tools-chrome.gif`.
 ![ドア to ドア：フッターの 🚪 プルダウンで GIF工房 → 4次元ポケットシミュレーション、ブラウザの「戻る」でも表示が付いてきて、同じドアをもう一度開け、見出し 2 つ下の「🪐 › 🏫 学校」（狭い画面では見出しは絵文字だけ）へ。そこから 🛗 で「🌍 村 › 🌲 森」「🗼 パラレル東京」へ動くと 🚪 の表示も付いてきて、🏠 でカードへ（Chromium 560×480、ワールドを1項目に集約する前の記録）](docs/evidence/door-to-door.gif)
 
 🗓️ 2026-11-29 · `uv run --locked --only-group browser python -m pytest tests/test_site.py -k door_to_door` writes `test-results/door-to-door/door-to-door-pulldown-<UTC>.gif`（`docs/evidence/door-to-door.gif` へコピー）。
@@ -490,7 +490,7 @@ Flutterの範囲指定も引き継いでいます。中心＋半径（25 / 100 /
 uv run --locked --only-group browser python -m pytest tests/test_maps.py -q
 ```
 
-このテストはピン保存・再読込・共有先の別ブラウザ・東京の対応地点を確認し、`test-results/maps/map-links-pins-<UTC>.gif` と実行結果JSONを自動保存します。CIの `portfolio-browser-evidence` artifactにも含まれます。共有メニューはブラウザAPIへの引き渡しをテストし、実機の共有先アプリでの受信は対象外です。
+このテストはピン保存・再読込・共有先の別ブラウザ・東京の対応地点を確認し、`test-results/maps/map-links-pins-<UTC>.gif` と実行結果JSONを自動保存します。CIの `portfolio-browser-evidence` artifactにも含まれ、`main` では最新の1枚を CI が `docs/evidence/maps.gif` にコミットします。共有メニューはブラウザAPIへの引き渡しをテストし、実機の共有先アプリでの受信は対象外です。
 
 BrowserTestKitの共通レコーダーでも操作プランから再生成できます（GIFと実行記録JSONを出力）。
 
