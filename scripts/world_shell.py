@@ -160,7 +160,7 @@ function syncSurvey(){
 function showReports(){
  report.replaceChildren();
  for(const id of player.surveyed){
-  const sheet=document.getElementById('cities-spot-'+id);
+  const sheet=shell.querySelector('#cities-spot-'+CSS.escape(id));
   const link=document.createElement('a');
   link.href='#'+sheet.id;link.textContent=sheet.querySelector('h3').textContent;
   const row=document.createElement('li');row.append(link,'　'+sheet.querySelector('p').textContent);
@@ -195,7 +195,7 @@ shell.player={
 };
 // 🧭 the area a #name is in (an area itself, a spot of a world, a point of a city) and, for a city, its point
 function where(hash){
- const inside=document.getElementById(hash)?.closest('[data-world-space]')?.dataset.worldSpace;
+ const inside=(hash&&shell.querySelector('#'+CSS.escape(hash)))?.closest('[data-world-space]')?.dataset.worldSpace;   // ♻️ the shell's own nodes: in the page or held out of it while another view shows
  const cityPoint=inside==='cities'?cities.querySelector('.ui-floor a[href="#'+CSS.escape(hash)+'"]'):null;
  const floor=cityPoint?.closest('.ui-floor')?.dataset.floor;
  return {name:linked.has(hash)?hash:inside==='cities'?(floor||'tokyo'):spaces.find(([,scene])=>scene===inside)?.[0]||'world',cityPoint};
@@ -207,7 +207,7 @@ function route(){
  for(const panel of panels)panel.hidden=panel.dataset.worldSpace!==scene;
  if(scene==='cities'&&!cityPoint){
    const select=cities.querySelector('.ui-world-goto');
-   const radio=document.getElementById('cities-floor-'+name);
+   const radio=cities.querySelector('#cities-floor-'+CSS.escape(name));
    if(radio&&!radio.checked){radio.checked=true;select.value=name;radio.dispatchEvent(new Event('change',{bubbles:true}));}
  }
  shell.querySelector('#world-space-name').textContent=entry.label;

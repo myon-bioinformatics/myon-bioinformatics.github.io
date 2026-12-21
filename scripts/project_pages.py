@@ -346,7 +346,8 @@ MOLECULE_LABELS = tuple((key, MOLECULE_WORDS[key], color) for key, color in (
     ('rna-wobble-edge-candidate', '#be185d'), ('water-contact', None), ('hetero-contact', None), ('interface-contact', None)))
 
 MOLECULE_SCRIPT = """
-const $ = id => document.getElementById("molecule-" + id);
+const home = document.getElementById("molecule-view").closest("main") ?? document;   // ♻️ the view's own nodes, in the page or held out of it while another view shows
+const $ = id => home.querySelector("#molecule-" + id);
 const view = $("view"), status = $("status");
 const official = $("official-source"), officialLinks = $("official-links");
 let viewer = null, spinning = false, shown = null, room = null, links = [], linked = false, glow = [];

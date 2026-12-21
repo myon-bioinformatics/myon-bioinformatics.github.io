@@ -3571,13 +3571,13 @@ export function bindWorldRpg(el){
   dragonBond:new Map(),discoveredDragons:new Set(),
   fanFame:(rpg.fame?.initial||0),helpedDeeds:new Set()
  };
- const shared=el.closest("[data-world-shell]")?.player;
+ const shared=el.closest("[data-world-shell]")?.player,home=el.closest("[data-world-shell]")||document;   // ♻️ home: this world's own nodes, in the page or held out of it while another view shows
  shared?.bind(state,wid==="overworld"?"world":wid==="cities"?"london":wid,()=>renderHud());
  const equipIds=()=>[...state.equipment];
  const equipBonus=()=>equipIds().reduce((acc,sid)=>{const it=rpg.loot[sid];if(!it)return acc;acc.hp+=it.hp;acc.mp+=it.mp;acc.atk+=it.atk;acc.def+=it.def;return acc},{hp:0,mp:0,atk:0,def:0});
  const activeBagItemIds=()=>{
   const ids=new Set();
-  for(const b of document.querySelectorAll("[data-ui-world] .ui-world-take[aria-pressed='true']")){
+  for(const b of home.querySelectorAll("[data-ui-world] .ui-world-take[aria-pressed='true']")){
    if(b.dataset.itemId)ids.add(b.dataset.itemId);
   }
   return ids;
@@ -3628,7 +3628,7 @@ export function bindWorldRpg(el){
  const nextRoll=()=>{state.seed=rpgRandomWord(state.seed);return state.seed};
  const spotNode=sid=>el.querySelector(`.ui-spot[href="#${CSS.escape(wid+"-spot-"+sid)}"],.ui-actor[href="#${CSS.escape(wid+"-spot-"+sid)}"]`);
  const spotMeta=sid=>{
-  const node=spotNode(sid),art=document.getElementById(wid+"-spot-"+sid);
+  const node=spotNode(sid),art=home.querySelector("#"+CSS.escape(wid+"-spot-"+sid));
   const label=node?.textContent?.trim()||art?.querySelector("h3")?.textContent?.trim()||sid;
   const take=art?.querySelector(".ui-world-take");
   return{node,art,label,emoji:take?.dataset.itemEmoji||"🎒",itemLabel:take?.dataset.itemLabel||label,take};

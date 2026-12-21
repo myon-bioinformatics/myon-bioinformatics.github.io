@@ -175,9 +175,10 @@ def studio_js() -> str:
 import "../vendor/pswb/js/records.js";
 import {bindStudioTrackAppearance, explicitAppearance, keptAppearance, resolveAppearance, defaultAppearance, applyTrackChrome, paintTimelineAppearances, appearanceFontCss} from "../vendor/pswb/js/element-appearance.js";
 
-const $ = id => document.getElementById(id);
 const editor = document.querySelector("[data-video-editor]");
 if (!editor) throw new Error("video editor missing");
+const home = editor.closest("main") ?? document;   // ♻️ the view's own nodes, in the page or held out of it while another view shows
+const $ = id => home.querySelector("#" + id);
 const words = JSON.parse(editor.dataset.words);   // 📝 docs/site.md#motion
 
 const status = $("video-status");

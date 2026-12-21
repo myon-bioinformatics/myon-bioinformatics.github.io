@@ -41,7 +41,8 @@ async function mesh(text) {
 }
 """
 SCRIPT = r"""
-const $ = id => document.getElementById("model-" + id);
+const home = document.getElementById("model-source").closest("main") ?? document;   // ♻️ the view's own nodes, in the page or held out of it while another view shows
+const $ = id => home.querySelector("#model-" + id);
 const source = $("source"), view = $("view"), status = $("status"), save = $("save");
 const words = input.words;
 const say = key => { status.textContent = words[key]; };
