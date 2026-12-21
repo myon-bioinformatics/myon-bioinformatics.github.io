@@ -248,6 +248,7 @@ import {bindStudioTrackAppearance, explicitAppearance, keptAppearance, resolveAp
 const words = SONG_WORDS, word = (name, values) => words[name].replace(/[{](\w+)[}]/g, (_, key) => values[key]);
 let report = () => {};
 let position, active, last;
+const home = document.getElementById("song-audio").closest("main") ?? document;   // ♻️ the view's own nodes, in the page or held out of it while another view shows
 const timelineHost = document.getElementById("song-timeline");
 const timelineStatus = document.getElementById("song-timeline-status");
 const timeline = timelineHost && createMediaTimeline(timelineHost);
@@ -259,7 +260,7 @@ const player = createAudioPlayer(() => import("../vendor/tone-studio.min.js"), u
     position?.(positionUs);
   },
   end: () => {                          // 🔁 the song again, as it was played, until it is stopped
-    if (last && document.getElementById("song-loop")?.checked) document.dispatchEvent(new CustomEvent("studio-audio-play", {detail: last}));
+    if (last && home.querySelector("#song-loop")?.checked) document.dispatchEvent(new CustomEvent("studio-audio-play", {detail: last}));
     else report(words.song_ended);
   },
 }, {gateRatio: 1}); // The editor's duration already includes its articulation; keep it unchanged.
@@ -267,7 +268,7 @@ const player = createAudioPlayer(() => import("../vendor/tone-studio.min.js"), u
 // (each starts on its own: data-track-voice).
 fetch(new URL("../vendor/tone-studio.build.json", import.meta.url)).then(r => r.ok ? r.json() : null).then(receipt => {
   const voices = Object.entries(receipt?.voices ?? {});
-  for (const voice of voices.length ? document.querySelectorAll("[data-track-voice]") : []) {
+  for (const voice of voices.length ? home.querySelectorAll("[data-track-voice]") : []) {
     voice.replaceChildren(...voices.map(([name, {icon}]) => new Option(`${icon} ${name}`, name)));
     if (Object.hasOwn(receipt.voices, voice.dataset.trackVoice)) voice.value = voice.dataset.trackVoice;
     voice.parentElement.hidden = false;
@@ -323,7 +324,7 @@ document.getElementById("song-audio").hidden = false;
 
 const editor = document.querySelector("[data-music-editor]");
 if (editor) {
-  const $ = id => document.getElementById(id);
+  const $ = id => home.querySelector("#" + id);
   // PSWB localizes surrounding text but deliberately leaves textarea content alone.
   const hintLyrics = lang => {
     const said = name => words[lang === "ja" ? name : name + "_en"];

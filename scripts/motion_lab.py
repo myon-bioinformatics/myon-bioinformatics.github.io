@@ -862,8 +862,9 @@ $("video-add-display").onclick = () => addTextTrack("display");
 $("video-add-speech").onclick = () => addTextTrack("narration");
 const voicesChanged = () => { fillOriginalVoice(); extraTracks.forEach(row => row.fillVoice?.()); };
 window.speechSynthesis?.addEventListener("voiceschanged",voicesChanged);
+const shown = editor.closest("[data-ui-view]") ?? editor;   // ♻️ a view held out of the page while another shows comes back: gone only with its section
 const releaseVoiceOptions = () => {
-  if (editor.isConnected) return;
+  if (shown.isConnected) return;
   window.speechSynthesis?.removeEventListener?.("voiceschanged",voicesChanged);
   document.removeEventListener("ui-chrome-view",releaseVoiceOptions);
 };

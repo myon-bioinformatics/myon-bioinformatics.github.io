@@ -157,8 +157,9 @@ $("file").addEventListener("change", async event => {
     render(text);
   } catch (error) { if (!disposed && revision === startedAt) status.textContent = error.message; }
 });
+const shown = view.closest("[data-ui-view]") ?? view;   // ♻️ a view held out of the page while another shows comes back: gone only with its section
 function leave(event) {
-  if (event.detail?.name === "model-studio" || view.isConnected) return;
+  if (event.detail?.name === "model-studio" || shown.isConnected) return;
   disposed = true;
   clearSave();
   room?.close();

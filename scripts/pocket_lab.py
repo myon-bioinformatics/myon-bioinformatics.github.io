@@ -405,8 +405,9 @@ for (const card of cards) {
     for (const note of notes) new Tone.Synth({volume: -12}).toDestination().triggerAttackRelease(note.freq, note.seconds);
   });
 }
+const shown = root.closest("[data-ui-view]") ?? root;   // ♻️ a view held out of the page while another shows comes back: gone only with its section
 function leave(event) {
-  if (event.detail?.name === "simulation" || root.isConnected) return;
+  if (event.detail?.name === "simulation" || shown.isConnected) return;
   disposed = true;
   urls.forEach(url => URL.revokeObjectURL(url));
   if (loaded.plotly) loaded.plotly.then(plotly => cards.forEach(card => plotly.purge(card.querySelector(".pocket-view"))));
