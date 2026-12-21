@@ -1605,7 +1605,7 @@ def test_each_tool_page_s_pencil_opens_its_own_manuscript_in_better_than_word_wi
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
     cam = ui.GifCamera(page)
-    for tool in ("listen", "motion"):
+    for tool in ("listen-compose", "motion"):
         page.goto(f"/tools/#{tool}")
         pencil = page.locator(f'#{tool} .manuscript-edit a').first
         expect(pencil).to_be_visible()
@@ -2246,7 +2246,7 @@ def test_music_keyboard_required_regions_and_pointer_targets(site, browser, widt
 
     with browser.new_context(viewport={"width": width, "height": 848}, base_url=site[1]) as context:
         page = context.new_page()
-        page.goto("/tools/#listen")
+        page.goto("/tools/#listen-compose")
         page.wait_for_selector("#door[data-door_ready]")
         menu = page.locator('.ui-chrome [data-menu="settings"]')
         if not menu.evaluate("d => d.open"):
@@ -2316,7 +2316,7 @@ def test_every_tools_card_names_its_panel_and_nothing_lies_on_anything(site, bro
             surface = frame or page
             if card["id"] != "chat":
                 expect(page.locator("#tools-chat-sheet")).to_be_hidden()
-            if card["id"] == "listen":
+            if card["id"] == "listen-compose":
                 previous_scroll = surface.evaluate("scrollY")
                 _, receipt = _music_keyboard_checkpoint(surface)
                 groups = _without_checked_keyboard_group(ui.overlay_frame(surface)["groups"], receipt, surface.evaluate("scrollY"))
@@ -2411,7 +2411,7 @@ def test_every_tool_page_holds_at_each_level_of_its_manuscript_in_each_language_
                     frame = framed.first.element_handle().content_frame() if framed.count() else None
                     inner = frame.content() if frame else panel.inner_html()
                     found += ui.name_overlay(card["title"], f"<title>{escape(page.title())}</title>{inner}")
-                if tool == "listen":
+                if tool == "listen-compose":
                     previous_scroll = page.evaluate("scrollY")
                     _, keys = _music_keyboard_checkpoint(page)
                     groups = _without_checked_keyboard_group(ui.overlay_frame(page)["groups"], keys, page.evaluate("scrollY"))
@@ -2476,7 +2476,7 @@ def test_music_timeline_uses_one_observed_time_for_all_tracks(page, width, theme
             dispose() {}
         }
         """))
-    page.goto("/tools/#listen")
+    page.goto("/tools/#listen-compose")
     expect(page.locator("#song-audio")).to_be_visible()
     menu = page.locator('.ui-chrome [data-menu="settings"]')
     if not menu.evaluate("d => d.open"):
@@ -2510,7 +2510,7 @@ def test_music_timeline_uses_one_observed_time_for_all_tracks(page, width, theme
 
 
 def test_music_workshop_uses_shared_hints_and_keeps_its_examples(page):
-    page.goto("/tools/#listen")
+    page.goto("/tools/#listen-compose")
     lyrics = page.locator("#song-lyrics")
     expect(lyrics).to_have_attribute("placeholder", "歌詞をメモ（任意・再生には使いません）")
     expect(lyrics).to_have_value("")
@@ -2769,7 +2769,7 @@ def test_portfolio_language_and_tool_io_follow_shared_chrome(page, width, theme)
     expect(page.locator(".ui-door-card p")).to_contain_text("Pythonの標準ライブラリ")   # 🐦 who made the site, in the foot
     expect(page.locator("#projects h2")).to_contain_text("リポジトリ")
 
-    page.goto("/tools/#listen")
+    page.goto("/tools/#listen-compose")
     expect(page.locator("#tools-chrome [data-lang]")).to_have_value("ja")
     expect(page.locator("body")).to_have_attribute("data-ui-theme", theme)
     lyrics = page.get_by_label("歌詞メモ", exact=True)
@@ -2815,8 +2815,8 @@ def test_music_workshop_runs_python_cochlea_for_demo_tone_without_microphone(pag
     page.add_init_script("""Object.defineProperty(navigator.mediaDevices, "getUserMedia", {
       value: () => { throw new Error("The demo must not open the microphone"); }
     })""")
-    page.goto("/tools/#listen")
-    editor = page.locator("#listen [data-music-editor]")
+    page.goto("/tools/#listen-compose")
+    editor = page.locator("#listen-compose [data-music-editor]")
     editor.locator("[data-cochlea-panel] > summary").click()
     editor.locator("#song-octave").select_option("4")
     canvas = editor.locator("#song-cochlea-canvas")

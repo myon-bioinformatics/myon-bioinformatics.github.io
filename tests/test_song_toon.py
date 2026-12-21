@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def _manuscript_song():
     rm = runpy.run_path(str(ROOT / "tools/rich_markdown.py"))
-    return read_song({"song": rm["app_data"](rm["read"]("docs/site.md#listen"), "listen")["song"]})
+    return read_song({"song": rm["app_data"](rm["read"]("docs/site.md#listen-compose"), "listen-compose")["song"]})
 
 
 def test_the_manuscript_song_is_a_plain_table_of_tracks():

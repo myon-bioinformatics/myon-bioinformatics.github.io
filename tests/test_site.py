@@ -973,7 +973,7 @@ def test_portal_exposes_expected_pages():
     parser.feed((SITE / "index.html").read_text(encoding="utf-8"))
     assert "tools" in parser.ids
     assert EXPECTED_PAGES <= set(parser.links)
-    assert {"./tools/#listen", "./tools/#slide-studio", "./tools/#chat", "./tools/#simulation"} <= set(parser.links)
+    assert {"./tools/#listen-compose", "./tools/#slide-studio", "./tools/#chat", "./tools/#simulation"} <= set(parser.links)
     assert "./tools/#flow" not in parser.links
     shell = (SITE / "tools/index.html").read_text(encoding="utf-8")
     assert re.search(r'<section\b[^>]*\bid="chat"[^>]*\bdata-ui-view\b', shell) or re.search(r'<section\b[^>]*\bdata-ui-view\b[^>]*\bid="chat"', shell)
@@ -1898,8 +1898,8 @@ def test_chat_in_chromium_opened_by_its_view_closes_on_another_view():
                 page.wait_for_function(f"() => uiViews.current === 'motion' && !{opened}")              # 🎬 the next tool is not covered
                 page.click('.ui-chrome [data-menu=chat] > summary')                                     # ✋ opened by a hand
                 page.wait_for_function(f"() => {opened}")
-                page.evaluate("location.hash = '#listen'")
-                page.wait_for_function("() => uiViews.current === 'listen'")
+                page.evaluate("location.hash = '#listen-compose'")
+                page.wait_for_function("() => uiViews.current === 'listen-compose'")
                 page.wait_for_timeout(300)
                 assert page.evaluate(opened)                                                            # …stays beside 🎵
             finally:

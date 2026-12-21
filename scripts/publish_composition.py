@@ -1,4 +1,4 @@
-"""🎵 The music studio's composer: its editor and Tone.js player, mounted in the listen panel (tools/#listen, #composition).
+"""🎵 The music studio's composer: its editor and Tone.js player, mounted in the listen panel (tools/#listen-compose, #composition).
 A song is tracks played together: each has a voice, a transposition and a text of stamped or typed tokens (a pitch and its
 note value, as note marks ♬ ♪ ♩ 🎵 🎶). The song model is Python, run in the page (Pyodide): QueRyu's arrange_text puts a track's parts in the song's
 order, SciSeqInfSuites' note_plan gives the tokens their pitch and time, Ironmate's music_xml keeps the song as MusicXML.
@@ -31,12 +31,12 @@ def _beside(name):
 
 PLAYER = "tools/listen/audition.mjs"   # 🎵 the player beside the card's folder: its ../vendor/ is the screen's tools/vendor/
 OCTAVE = "C D♭ D E♭ E F G♭ G A♭ A B♭ B".split()   # 🎹 one octave with its ♭ keys: the keypad and the song's key
-# 📝 What the composer says is the manuscript's: docs/site.md#listen, its app: listen fence (the ``song_`` words, and ``abbr``),
+# 📝 What the composer says is the manuscript's: docs/site.md#listen-compose, its app: listen-compose fence (the ``song_`` words, and ``abbr``),
 # read with the site's rich Markdown, as 🎧 listen_lab.py reads the same fence.
 _rm = _load_module("portfolio_song_rich_markdown", "tools/rich_markdown.py")
-_, WORDS, ABBR = _rm.app_words(_rm.read("docs/site.md#listen"), "listen")
+_, WORDS, ABBR = _rm.app_words(_rm.read("docs/site.md#listen-compose"), "listen-compose")
 # 💥 The sound effects the studio offers: the same fence's ``sfx`` (an id, a title, a PySaiyanWeBoo sfx.js effect and its values).
-SFX = _rm.app_data(_rm.read("docs/site.md#listen"), "listen").get("sfx", [])
+SFX = _rm.app_data(_rm.read("docs/site.md#listen-compose"), "listen-compose").get("sfx", [])
 KEYS = ((WORDS["song_major"], "C G D A E B G♭ D♭ A♭ E♭ B♭ F"), (WORDS["song_minor"], "Am Em Bm F♯m C♯m G♯m E♭m B♭m Fm Cm Gm Dm"))   # ⭕ the song's keys
 # ⌨️ The PC keyboard (⌨️ on from the start): the number row is the song key's scale, 1 its own note. Only ⇧ Shift is added,
 # because Ctrl / ⌘ / Alt with a digit switch the browser's tabs (Alt on Linux) and Alt with an arrow goes back or forward.
@@ -47,7 +47,7 @@ PC_KEYS = tuple((keys, WORDS[name]) for keys, name in (("1〜7", "song_pc_degree
 def song() -> dict:
     """🎚 The song the composer opens with: the manuscript's ``song``, read when the composer is built (it checks each look with
     PySaiyanWeBoo's element appearance, which the ``-S`` publish check never imports)."""
-    return _beside("song_toon").read_song({"song": _rm.app_data(_rm.read("docs/site.md#listen"), "listen")["song"]})
+    return _beside("song_toon").read_song({"song": _rm.app_data(_rm.read("docs/site.md#listen-compose"), "listen-compose")["song"]})
 
 
 def _track_fieldset(index, track):
@@ -254,7 +254,7 @@ let position, active, last;
 const timelineHost = document.getElementById("song-timeline");
 const timelineStatus = document.getElementById("song-timeline-status");
 const timeline = timelineHost && createMediaTimeline(timelineHost);
-const TRACK_COLORS = SONG_TRACK_COLORS, SONG = SONG_DEFAULT;   // 🎚 the manuscript's song (docs/site.md#listen ``song``)
+const TRACK_COLORS = SONG_TRACK_COLORS, SONG = SONG_DEFAULT;   // 🎚 the manuscript's song (docs/site.md#listen-compose ``song``)
 const player = createAudioPlayer(() => import("../vendor/tone-studio.min.js"), undefined, 4000, {
   position: elapsed => {
     const positionUs = elapsed === null ? null : secondsToMediaUs(elapsed);
@@ -1182,9 +1182,9 @@ if (editor) {
 
 
 def attach_music_view(panels):
-    """Mount the composer in the music view (``tools/#listen``); False when that view is not staged or the composer is already
+    """Mount the composer in the music view (``tools/#listen-compose``); False when that view is not staged or the composer is already
     there. No other tool's page is read: the model comes from QueRyu and SSIS, the player from PySaiyanWeBoo."""
-    music = "tools/#listen"
+    music = "tools/#listen-compose"
     lab, owner = panels.get(music, (None, None))
     # The original listen panel remains after mounting; use the mounted editor as the repeat-call guard.
     if not lab or b"data-music-editor data-ui-records>" in lab:

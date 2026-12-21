@@ -1,5 +1,5 @@
 """Chromium smoke for the PSWB editor and Ironmate Office model as the one screen's framed panel (tools/#slide-studio), the 🎵 music
-studio's composer beside it (tools/#listen) and the ⚛️ molecule viewer (tools/#molecule)."""
+studio's composer beside it (tools/#listen-compose) and the ⚛️ molecule viewer (tools/#molecule)."""
 import base64
 import importlib.metadata
 import importlib.util
@@ -726,7 +726,7 @@ def test_the_slide_editor_takes_the_clipboard_files_and_pictures(engine, playwri
 
 
 @pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged Pages artifact with the licensed Tone.js build")
-@pytest.mark.parametrize("width,entry", [(320, "listen"), (390, "composition"), (1200, "listen")])
+@pytest.mark.parametrize("width,entry", [(320, "listen-compose"), (390, "composition"), (1200, "listen-compose")])
 def test_tone_composer_and_listening_share_one_scrollable_view(staged_chromium, width, entry):
     origin = os.environ.get("STUDIO_ORIGIN")
     assert not staged_chromium.contexts, "previous test retained a context"
@@ -736,7 +736,7 @@ def test_tone_composer_and_listening_share_one_scrollable_view(staged_chromium, 
         page.on("request", lambda request: tone_requests.append(request.url)
                 if request.url.endswith("/tone-studio.min.js") else None)
         page.goto(f"{origin}/tools/#{entry}")
-        editor = page.locator("#listen [data-music-editor]")
+        editor = page.locator("#listen-compose [data-music-editor]")
         melody, tracks = editor.locator("#song-play"), editor.locator("[data-track-text]")
         expect(editor.locator("#song-key")).to_be_in_viewport()
         bpm, order = editor.locator("#song-bpm"), editor.locator("#song-order")
@@ -787,7 +787,7 @@ def test_tone_composer_and_listening_share_one_scrollable_view(staged_chromium, 
             assert page.evaluate("document.documentElement.scrollWidth === document.documentElement.clientWidth")
         page.evaluate("location.hash = 'slide-studio'")
         expect(editor).to_be_hidden()
-        page.evaluate("location.hash = 'listen'")
+        page.evaluate("location.hash = 'listen-compose'")
         expect(melody).to_be_visible()
         expect(last_clip).to_be_hidden()
         page.reload()
@@ -809,8 +809,8 @@ def test_tone_composer_number_row_plays_the_song_key_scale(staged_chromium):
         page = context.new_page()
         errors = []
         page.on("pageerror", lambda error: errors.append(str(error)))
-        page.goto(f"{origin}/tools/#listen")
-        editor = page.locator("#listen [data-music-editor]")
+        page.goto(f"{origin}/tools/#listen-compose")
+        editor = page.locator("#listen-compose [data-music-editor]")
         tracks, status = editor.locator("[data-track-text]"), editor.locator("#song-status")
         expect(editor.locator("#song-play")).to_be_enabled()
         expect(editor.locator("#song-pc-keys")).to_be_checked()                      # ⌨️ on from the start
@@ -894,8 +894,8 @@ def test_tone_composer_sound_effects_play_edit_and_export_wav(staged_chromium):
         page = context.new_page()
         errors = []
         page.on("pageerror", lambda error: errors.append(str(error)))
-        page.goto(f"{origin}/tools/#listen")
-        editor = page.locator("#listen [data-music-editor]")
+        page.goto(f"{origin}/tools/#listen-compose")
+        editor = page.locator("#listen-compose [data-music-editor]")
         expect(editor.locator("#song-play")).to_be_enabled()
         panel = editor.locator("[data-sfx-panel]")
         expect(panel.locator("[data-sfx-effect]")).to_have_count(len(declared.SFX))
@@ -1504,7 +1504,7 @@ def test_tone_composer_preserves_note_gates_rests_and_audio_clock():
 
     def exercise(page, url):
         page.goto(url)
-        editor = page.locator("#listen [data-music-editor]")
+        editor = page.locator("#listen-compose [data-music-editor]")
         expect(editor.locator("#song-play")).to_be_enabled()
         page.evaluate("""async () => {
           const tone = await import('/tools/vendor/tone-studio.min.js');
@@ -1928,7 +1928,7 @@ def test_tone_composer_preserves_note_gates_rests_and_audio_clock():
     # runtime alive, so run the comparison on its own thread instead of nesting loops.
     with ThreadPoolExecutor(max_workers=1) as comparison:
         reference, candidate = comparison.submit(
-            compare_pages, f"{origin}/tools/#listen", f"{origin}/tools/#composition", exercise).result()
+            compare_pages, f"{origin}/tools/#listen-compose", f"{origin}/tools/#composition", exercise).result()
     for observation in (reference, candidate):
         assert not observation.page_errors
         assert [url for url in observation.requests if url.endswith("/tone-studio.min.js")] == [
@@ -2338,8 +2338,8 @@ def test_tone_composer_toon_keeps_track_ids_and_colors(staged_chromium, request)
     origin = os.environ.get("STUDIO_ORIGIN") or request.getfixturevalue("studio_origin")
     with staged_chromium.new_context(viewport={"width": 1280, "height": 800}) as context:
         page = context.new_page()
-        page.goto(f"{origin}/tools/#listen")
-        editor = page.locator("#listen [data-music-editor]")
+        page.goto(f"{origin}/tools/#listen-compose")
+        editor = page.locator("#listen-compose [data-music-editor]")
         add = editor.locator("#song-track-add")
         tracks = editor.locator("[data-song-track]")
         expect(tracks).to_have_count(4)
@@ -2392,8 +2392,8 @@ def test_tone_composer_restores_swapped_track_ids_atomically(staged_chromium, re
                 appearance: n === 6 ? {color: "#aa0000"} : n === 5 ? {color: "#00aa00"} : {},
             })),
         }))""")
-        page.goto(f"{origin}/tools/#listen")
-        editor = page.locator("#listen [data-music-editor]")
+        page.goto(f"{origin}/tools/#listen-compose")
+        editor = page.locator("#listen-compose [data-music-editor]")
         tracks = editor.locator("[data-song-track]")
         expect(tracks).to_have_count(7)
         appearance = editor.locator("[data-song-appearance-host]")
@@ -2412,8 +2412,8 @@ def test_tone_composer_keeps_whole_draft_without_loading_legacy_fields(staged_ch
                 bpm: "137", lyrics: "以前の歌詞", "track-0": "D4", "solo-0": "1", "mute-1": "1",
             })) localStorage.setItem("pswb-drafts:portfolio-song-" + key, value);
         }""")
-        page.goto(f"{origin}/tools/#listen")
-        editor = page.locator("#listen [data-music-editor]")
+        page.goto(f"{origin}/tools/#listen-compose")
+        editor = page.locator("#listen-compose [data-music-editor]")
         tracks = editor.locator("[data-song-track]")
         bpm = editor.locator("#song-bpm")
         expect(bpm).not_to_have_value("137")

@@ -63,7 +63,7 @@ WIRING = {
  'model-studio': {'make': 'scripts/model_studio.py:model_panel'},
  'chat': {'make': 'chat_panel', 'record': 'record_chat'},
  'motion': {'make': 'scripts/motion_lab.py:motion_panel'},
- 'listen': {'make': 'scripts/listen_lab.py:listen_panel'},
+ 'listen-compose': {'make': 'scripts/listen_lab.py:listen_panel'},
  'molecule': {'make': 'molecule_panel'},
  'simulation': {'make': 'scripts/pocket_lab.py:pocket_panel'},
  'pyramid-sort-wave': {'make': 'scripts/sort_wave_lab.py:pyramid_panel'},

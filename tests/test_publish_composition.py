@@ -13,7 +13,7 @@ music = importlib.util.module_from_spec(_SPEC)
 _SPEC.loader.exec_module(music)
 
 SLIDES = "tools/slide-studio/index.html"
-LISTEN = "tools/#listen"
+LISTEN = "tools/#listen-compose"
 METADATA = b'<script type="application/json" id="workbench-shell">{"origin":"slides"}</script>'
 
 

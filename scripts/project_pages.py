@@ -193,7 +193,7 @@ def tools_words() -> dict[str, list[str]]:
     own words (``_site``: 開く, the word every card's first link says, and the rest), and 💾 📂's MusicXML words from the music
     studio's manuscript (English for every other language until it says them), as PySaiyanWeBoo's chrome takes them: wherever a
     page shows one (the board, 🗒️, 🚪, a card), it reads in the visitor's language."""
-    _, said, _ = _rich().app_words(_rich().read('docs/site.md#listen'), 'listen')
+    _, said, _ = _rich().app_words(_rich().read('docs/site.md#listen-compose'), 'listen-compose')
     music = {said[name]: [said[name + '_en']] * 10 for name in ('song_import', 'song_export')}
     return {**_site()['words'], **music, **{ja: row for card in _front_module().PORTAL for ja, row in card.get('words', {}).items()}}
 
