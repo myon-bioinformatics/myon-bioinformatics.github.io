@@ -41,7 +41,8 @@ async function mesh(text) {
 }
 """
 SCRIPT = r"""
-const $ = id => document.getElementById("model-" + id);
+const home = document.getElementById("model-source").closest("main") ?? document;   // ♻️ the view's own nodes, in the page or held out of it while another view shows
+const $ = id => home.querySelector("#model-" + id);
 const source = $("source"), view = $("view"), status = $("status"), save = $("save");
 const words = input.words;
 const say = key => { status.textContent = words[key]; };
@@ -156,8 +157,9 @@ $("file").addEventListener("change", async event => {
     render(text);
   } catch (error) { if (!disposed && revision === startedAt) status.textContent = error.message; }
 });
+const shown = view.closest("[data-ui-view]") ?? view;   // ♻️ a view held out of the page while another shows comes back: gone only with its section
 function leave(event) {
-  if (event.detail?.name === "model-studio" || view.isConnected) return;
+  if (event.detail?.name === "model-studio" || shown.isConnected) return;
   disposed = true;
   clearSave();
   room?.close();

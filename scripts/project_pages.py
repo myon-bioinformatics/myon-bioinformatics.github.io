@@ -193,7 +193,7 @@ def tools_words() -> dict[str, list[str]]:
     own words (``_site``: 開く, the word every card's first link says, and the rest), and 💾 📂's MusicXML words from the music
     studio's manuscript (English for every other language until it says them), as PySaiyanWeBoo's chrome takes them: wherever a
     page shows one (the board, 🗒️, 🚪, a card), it reads in the visitor's language."""
-    _, said, _ = _rich().app_words(_rich().read('docs/site.md#listen'), 'listen')
+    _, said, _ = _rich().app_words(_rich().read('docs/site.md#listen-compose'), 'listen-compose')
     music = {said[name]: [said[name + '_en']] * 10 for name in ('song_import', 'song_export')}
     return {**_site()['words'], **music, **{ja: row for card in _front_module().PORTAL for ja, row in card.get('words', {}).items()}}
 
@@ -346,7 +346,8 @@ MOLECULE_LABELS = tuple((key, MOLECULE_WORDS[key], color) for key, color in (
     ('rna-wobble-edge-candidate', '#be185d'), ('water-contact', None), ('hetero-contact', None), ('interface-contact', None)))
 
 MOLECULE_SCRIPT = """
-const $ = id => document.getElementById("molecule-" + id);
+const home = document.getElementById("molecule-view").closest("main") ?? document;   // ♻️ the view's own nodes, in the page or held out of it while another view shows
+const $ = id => home.querySelector("#molecule-" + id);
 const view = $("view"), status = $("status");
 const official = $("official-source"), officialLinks = $("official-links");
 let viewer = null, spinning = false, shown = null, room = null, links = [], linked = false, glow = [];
@@ -1134,7 +1135,7 @@ const python = async (name, args = [], kwargs) => {
   await boot();
   return room.call(name, args, kwargs);
 };
-const generateAnswer=createLocalModel(cfg.runtime);
+const generateAnswer=createLocalModel(cfg.runtime,{leanGb:3});   // 🧠 Chrome holds every 64-bit tab's JS heap just under 4 GB: lean (half the context, no 🔧) below 3, not on every desktop
 let nliJudge;
 // 🤖 The page's one /ask pattern: is it /ask, and with --nli? chat.py's _ask_question strips both from the question.
 const ASK = /^\s*\/ask(?:\s+(--nli))?(?=\s|$)/i;

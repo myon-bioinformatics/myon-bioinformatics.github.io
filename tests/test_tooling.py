@@ -789,7 +789,7 @@ def test_publish_checks_the_staged_music_view_has_its_player_and_song_model(tmp_
     from scripts.publish_composition import PLAYER, publish
     shell = tmp_path / 'tools/index.html'
     shell.parent.mkdir(parents=True)
-    shell.write_text('<section id="listen"><main id="listen-lab"></main></section>', encoding='utf-8')
+    shell.write_text('<section id="listen-compose"><main id="listen-lab"></main></section>', encoding='utf-8')
     assert publish(tmp_path) is False and '⏸' in capsys.readouterr().out          # ⏸ no composer in this build
     shell.write_text('<section id="composition" class="ui-panel" data-music-editor data-ui-records></section>', encoding='utf-8')
     with pytest.raises(ValueError, match='player'):
@@ -825,7 +825,7 @@ def test_the_composer_mounts_with_the_python_song_model_and_pswb_player(tmp_path
     import pysaiyanweboo as ui
     from scripts.publish_composition import attach_music_view, audition_js, python_sources
 
-    music = "tools/#listen"
+    music = "tools/#listen-compose"
     panel = b'<details class="ui-panel listen-preview"></details>'
     panels = {music: (b'<body>' + panel + b'</body>', None)}
     assert attach_music_view(panels) and set(panels) == {music}
@@ -890,7 +890,7 @@ def test_the_composer_mounts_with_the_python_song_model_and_pswb_player(tmp_path
     assert b'data-track-name' in lab and b'id="song-track-add"' in lab and b'song-save-toon' in lab
     # 🔁 "( … )*N" is QueRyu's to open (arrange_text opens it in parts and order); the 🔁 box plays the song again when it ends
     assert 'await python("queryu", "repeat_text", again(track.text))' in player and b'<input type="checkbox" id="song-loop" data-ui-draft="portfolio-song-loop"' in lab
-    assert 'if (last && document.getElementById("song-loop")?.checked) document.dispatchEvent(new CustomEvent("studio-audio-play", {detail: last}));' in player
+    assert 'if (last && home.querySelector("#song-loop")?.checked) document.dispatchEvent(new CustomEvent("studio-audio-play", {detail: last}));' in player
     assert 'id="song-save" data-chrome-io="MusicXML を書き出す"'.encode() in lab
     assert 'id="song-open" accept=".musicxml,.xml" data-chrome-io="MusicXML を読み込む"'.encode() in lab
     assert 'sonic-pi-net/sonic-pi（CC0）'.encode() in lab and 'ESC-10（CC BY 3.0）'.encode() in lab

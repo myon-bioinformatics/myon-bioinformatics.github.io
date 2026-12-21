@@ -1,5 +1,5 @@
 """Chromium smoke for the PSWB editor and Ironmate Office model as the one screen's framed panel (tools/#slide-studio), the 🎵 music
-studio's composer beside it (tools/#listen) and the ⚛️ molecule viewer (tools/#molecule)."""
+studio's composer beside it (tools/#listen-compose) and the ⚛️ molecule viewer (tools/#molecule)."""
 import base64
 import importlib.metadata
 import importlib.util
@@ -726,7 +726,7 @@ def test_the_slide_editor_takes_the_clipboard_files_and_pictures(engine, playwri
 
 
 @pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged Pages artifact with the licensed Tone.js build")
-@pytest.mark.parametrize("width,entry", [(320, "listen"), (390, "composition"), (1200, "listen")])
+@pytest.mark.parametrize("width,entry", [(320, "listen-compose"), (390, "composition"), (1200, "listen-compose")])
 def test_tone_composer_and_listening_share_one_scrollable_view(staged_chromium, width, entry):
     origin = os.environ.get("STUDIO_ORIGIN")
     assert not staged_chromium.contexts, "previous test retained a context"
@@ -736,7 +736,7 @@ def test_tone_composer_and_listening_share_one_scrollable_view(staged_chromium, 
         page.on("request", lambda request: tone_requests.append(request.url)
                 if request.url.endswith("/tone-studio.min.js") else None)
         page.goto(f"{origin}/tools/#{entry}")
-        editor = page.locator("#listen [data-music-editor]")
+        editor = page.locator("#listen-compose [data-music-editor]")
         melody, tracks = editor.locator("#song-play"), editor.locator("[data-track-text]")
         expect(editor.locator("#song-key")).to_be_in_viewport()
         bpm, order = editor.locator("#song-bpm"), editor.locator("#song-order")
@@ -787,7 +787,7 @@ def test_tone_composer_and_listening_share_one_scrollable_view(staged_chromium, 
             assert page.evaluate("document.documentElement.scrollWidth === document.documentElement.clientWidth")
         page.evaluate("location.hash = 'slide-studio'")
         expect(editor).to_be_hidden()
-        page.evaluate("location.hash = 'listen'")
+        page.evaluate("location.hash = 'listen-compose'")
         expect(melody).to_be_visible()
         expect(last_clip).to_be_hidden()
         page.reload()
@@ -809,8 +809,8 @@ def test_tone_composer_number_row_plays_the_song_key_scale(staged_chromium):
         page = context.new_page()
         errors = []
         page.on("pageerror", lambda error: errors.append(str(error)))
-        page.goto(f"{origin}/tools/#listen")
-        editor = page.locator("#listen [data-music-editor]")
+        page.goto(f"{origin}/tools/#listen-compose")
+        editor = page.locator("#listen-compose [data-music-editor]")
         tracks, status = editor.locator("[data-track-text]"), editor.locator("#song-status")
         expect(editor.locator("#song-play")).to_be_enabled()
         expect(editor.locator("#song-pc-keys")).to_be_checked()                      # ⌨️ on from the start
@@ -894,8 +894,8 @@ def test_tone_composer_sound_effects_play_edit_and_export_wav(staged_chromium):
         page = context.new_page()
         errors = []
         page.on("pageerror", lambda error: errors.append(str(error)))
-        page.goto(f"{origin}/tools/#listen")
-        editor = page.locator("#listen [data-music-editor]")
+        page.goto(f"{origin}/tools/#listen-compose")
+        editor = page.locator("#listen-compose [data-music-editor]")
         expect(editor.locator("#song-play")).to_be_enabled()
         panel = editor.locator("[data-sfx-panel]")
         expect(panel.locator("[data-sfx-effect]")).to_have_count(len(declared.SFX))
@@ -1065,6 +1065,58 @@ def test_pocket_lab_runs_each_simulation_from_makimono_modules(molecule_chromium
         # 🆔 drawn, the screen still has no id twice: 🌌 the 3D plot keeps no Plotly id="scene" (#620)
         assert page.evaluate("(ids => ids.filter((id, i) => ids.indexOf(id) !== i))([...document.querySelectorAll('[id]')].map(el => el.id))") == []
         assert page.locator("#simulation [data-sim] .gl-container").count() >= 1 and page.locator("#scene").count() == 0
+        assert not errors, errors
+
+
+@pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged Pages artifact")
+def test_switching_tools_again_adds_nothing_to_the_screen(molecule_chromium, request):
+    """♻️ tools/#maps … #pyramid-sort-wave three times (#689, PSWB views.js #593): a joined view leaves the document once its scripts ran
+    and comes back as it was left, so every tour counts the same inline <script> at every stop, and the third the same <style>, <canvas>
+    and <img> as the second (the first may still meet a library's one-time sheet in <head>, such as Plotly's), no other view's canvas or picture stays in the document, no id is twice on the screen but a world's own (no Plotly
+    id="scene" either), and nothing throws: the tools that look up their own nodes later find them while another view shows.
+    🧾 The counts go to the log (and $STUDIO_CLIPBOARD_EVIDENCE/tools-switching.json)."""
+    origin = os.environ["STUDIO_ORIGIN"]
+    count = """name => { const ids = [...document.querySelectorAll('[id]')].map(n => n.id), view = document.getElementById(name);
+      const others = [...document.querySelectorAll('[data-ui-view]')].filter(v => v !== view && !v.querySelector('iframe'));
+      return {script: document.querySelectorAll('script:not([src])').length, style: document.querySelectorAll('style').length,
+        canvas: document.querySelectorAll('canvas').length, img: document.querySelectorAll('img').length,
+        left: others.reduce((n, v) => n + v.querySelectorAll('canvas,img').length, 0),
+        twice: [...new Set(ids.filter((id, i) => ids.indexOf(id) !== i))].sort(),
+        sheets: [...document.head.querySelectorAll('style')].map(s => s.id || s.dataset.ui || s.textContent.slice(0, 32))}; }"""
+    with molecule_chromium.new_context(viewport={"width": 1280, "height": 800}) as context:
+        page = context.new_page()
+        errors = []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.goto(f"{origin}/tools/#home")
+        names = page.evaluate("[...document.querySelectorAll('[data-ui-view]')].map(v => v.id)")
+        tour = names[names.index("maps"):names.index("pyramid-sort-wave") + 1]
+        rounds = []
+        for _ in range(3):
+            stops = {}
+            for name in tour:
+                page.evaluate("name => { location.hash = name }", name)
+                page.wait_for_function("name => uiViews.current === name && !document.getElementById(name).hidden", arg=name)
+                # 💤 the views left behind are out of the document (a framed one back to its <template>, one with a frame stays)
+                page.wait_for_function("""([name, tour]) => tour.map(id => document.getElementById(id)).every(v => v.id === name || v.hidden &&
+                    (v.querySelector('iframe') || [...v.children].every(c => c.localName === 'template')))""", arg=[name, tour], timeout=30000)
+                page.wait_for_timeout(500)                                           # ⏳ what a view loads on its own settles
+                stops[name] = page.evaluate(count, name)
+            rounds.append(stops)
+        first, second, third = rounds
+        lines = [f"{name}: " + " ".join(f"{key}={first[name][key]}→{second[name][key]}→{third[name][key]}" for key in ("script", "style", "canvas", "img", "left"))
+                 + f" twice={len(third[name]['twice'])}" for name in tour]
+        request.config.pluginmanager.get_plugin("terminalreporter").write_line("\n♻️ /tools/ switching (1st→2nd→3rd tour)\n" + "\n".join(lines))
+        folder = Path(os.environ.get("STUDIO_CLIPBOARD_EVIDENCE") or Path(__file__).resolve().parents[1] / "test-results")
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / "tools-switching.json").write_text(json.dumps(rounds, ensure_ascii=False, indent=1), encoding="utf-8")
+        world = set(first["worlds"]["twice"])                                        # 🪐 the world's own repeated spot ids (its content)
+        for name in tour:
+            assert first[name]["script"] == second[name]["script"] == third[name]["script"], (name, first[name], third[name])
+            assert {key: third[name][key] for key in ("style", "canvas", "img", "sheets")} == \
+                {key: second[name][key] for key in ("style", "canvas", "img", "sheets")}, (name, second[name], third[name])
+            assert first[name]["style"] - len(first[name]["sheets"]) == second[name]["style"] - len(second[name]["sheets"]), (name, first[name], second[name])   # only <head> met a sheet once
+            assert third[name]["left"] == 0, (name, third[name])
+            assert "scene" not in third[name]["twice"] and set(third[name]["twice"]) <= (world if name == "worlds" else set()), (name, third[name]["twice"])
         assert not errors, errors
 
 
@@ -1504,7 +1556,7 @@ def test_tone_composer_preserves_note_gates_rests_and_audio_clock():
 
     def exercise(page, url):
         page.goto(url)
-        editor = page.locator("#listen [data-music-editor]")
+        editor = page.locator("#listen-compose [data-music-editor]")
         expect(editor.locator("#song-play")).to_be_enabled()
         page.evaluate("""async () => {
           const tone = await import('/tools/vendor/tone-studio.min.js');
@@ -1928,7 +1980,7 @@ def test_tone_composer_preserves_note_gates_rests_and_audio_clock():
     # runtime alive, so run the comparison on its own thread instead of nesting loops.
     with ThreadPoolExecutor(max_workers=1) as comparison:
         reference, candidate = comparison.submit(
-            compare_pages, f"{origin}/tools/#listen", f"{origin}/tools/#composition", exercise).result()
+            compare_pages, f"{origin}/tools/#listen-compose", f"{origin}/tools/#composition", exercise).result()
     for observation in (reference, candidate):
         assert not observation.page_errors
         assert [url for url in observation.requests if url.endswith("/tone-studio.min.js")] == [
@@ -2333,13 +2385,80 @@ def test_video_archify_uses_local_viewer_and_restores_timeline(staged_chromium, 
         expect(speech).to_have_value("水位を比較する|1200")
 
 
+@pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged Pages artifact")
+@pytest.mark.parametrize("control", ["song-cochlea-mic", "song-sample-rec"])
+def test_tone_composer_capture_releases_media_on_tool_switch(staged_chromium, control):
+    """Hold a synthetic media request, leave the workshop, then return and start normally."""
+    with staged_chromium.new_context() as context:
+        page = context.new_page()
+        page.add_init_script("""(() => {
+          const Audio = window.AudioContext;
+          const createSource = Audio.prototype.createMediaStreamSource;
+          const Recorder = window.MediaRecorder;
+          const probe = window.captureProbe = {requests: [], sources: 0, recordings: 0};
+          Audio.prototype.createMediaStreamSource = function (stream) {
+            ++probe.sources;
+            return createSource.call(this, stream);
+          };
+          window.MediaRecorder = class extends Recorder {
+            start(...args) { ++probe.recordings; return super.start(...args); }
+          };
+          Object.defineProperty(navigator.mediaDevices, 'getUserMedia', {value: () => {
+            const audio = new Audio();
+            const destination = audio.createMediaStreamDestination();
+            const oscillator = audio.createOscillator();
+            oscillator.connect(destination);
+            oscillator.start();
+            const track = destination.stream.getAudioTracks()[0];
+            const stop = track.stop.bind(track);
+            track.stop = () => { stop(); audio.close(); };
+            return new Promise(resolve => {
+              probe.requests.push({track, ready: () => resolve(destination.stream)});
+            });
+          }});
+        })()""")
+        page.goto(os.environ["STUDIO_ORIGIN"] + "/tools/#listen-compose")
+        button = page.locator("#listen-compose #" + control)
+
+        def go(route):
+            page.evaluate("route => { location.hash = route; }", route)
+            page.wait_for_function("route => uiViews.current === route", arg=route)
+
+        def start():
+            button.evaluate("""el => {
+              for (let p = el.parentElement; p; p = p.parentElement)
+                if (p instanceof HTMLDetailsElement) p.open = true;
+            }""")
+            button.click()
+
+        start()
+        page.wait_for_function("captureProbe.requests.length === 1")
+        go("motion")
+        page.evaluate("captureProbe.requests[0].ready()")
+        page.wait_for_function("captureProbe.requests[0].track.readyState === 'ended'", timeout=5000)
+        assert page.evaluate("[captureProbe.sources, captureProbe.recordings]") == [0, 0]
+
+        go("listen-compose")
+        start()
+        page.wait_for_function("captureProbe.requests.length === 2")
+        page.evaluate("captureProbe.requests[1].ready()")
+        expect(button).to_have_attribute("aria-pressed", "true")
+        assert page.evaluate("[captureProbe.sources, captureProbe.recordings]") == (
+            [1, 0] if control == "song-cochlea-mic" else [0, 1]
+        )
+        go("motion")
+        page.wait_for_function("captureProbe.requests[1].track.readyState === 'ended'", timeout=5000)
+        go("listen-compose")
+        expect(button).to_have_attribute("aria-pressed", "false")
+
+
 def test_tone_composer_toon_keeps_track_ids_and_colors(staged_chromium, request):
     """Download and reopen through the wasm room, not the checkout-only Python path."""
     origin = os.environ.get("STUDIO_ORIGIN") or request.getfixturevalue("studio_origin")
     with staged_chromium.new_context(viewport={"width": 1280, "height": 800}) as context:
         page = context.new_page()
-        page.goto(f"{origin}/tools/#listen")
-        editor = page.locator("#listen [data-music-editor]")
+        page.goto(f"{origin}/tools/#listen-compose")
+        editor = page.locator("#listen-compose [data-music-editor]")
         add = editor.locator("#song-track-add")
         tracks = editor.locator("[data-song-track]")
         expect(tracks).to_have_count(4)
@@ -2392,8 +2511,8 @@ def test_tone_composer_restores_swapped_track_ids_atomically(staged_chromium, re
                 appearance: n === 6 ? {color: "#aa0000"} : n === 5 ? {color: "#00aa00"} : {},
             })),
         }))""")
-        page.goto(f"{origin}/tools/#listen")
-        editor = page.locator("#listen [data-music-editor]")
+        page.goto(f"{origin}/tools/#listen-compose")
+        editor = page.locator("#listen-compose [data-music-editor]")
         tracks = editor.locator("[data-song-track]")
         expect(tracks).to_have_count(7)
         appearance = editor.locator("[data-song-appearance-host]")
@@ -2412,8 +2531,8 @@ def test_tone_composer_keeps_whole_draft_without_loading_legacy_fields(staged_ch
                 bpm: "137", lyrics: "以前の歌詞", "track-0": "D4", "solo-0": "1", "mute-1": "1",
             })) localStorage.setItem("pswb-drafts:portfolio-song-" + key, value);
         }""")
-        page.goto(f"{origin}/tools/#listen")
-        editor = page.locator("#listen [data-music-editor]")
+        page.goto(f"{origin}/tools/#listen-compose")
+        editor = page.locator("#listen-compose [data-music-editor]")
         tracks = editor.locator("[data-song-track]")
         bpm = editor.locator("#song-bpm")
         expect(bpm).not_to_have_value("137")

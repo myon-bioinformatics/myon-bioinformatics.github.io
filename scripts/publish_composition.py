@@ -1,4 +1,4 @@
-"""🎵 The music studio's composer: its editor and Tone.js player, mounted in the listen panel (tools/#listen, #composition).
+"""🎵 The music studio's composer: its editor and Tone.js player, mounted in the listen panel (tools/#listen-compose, #composition).
 A song is tracks played together: each has a voice, a transposition and a text of stamped or typed tokens (a pitch and its
 note value, as note marks ♬ ♪ ♩ 🎵 🎶). The song model is Python, run in the page (Pyodide): QueRyu's arrange_text puts a track's parts in the song's
 order, SciSeqInfSuites' note_plan gives the tokens their pitch and time, Ironmate's music_xml keeps the song as MusicXML.
@@ -30,12 +30,12 @@ def _beside(name):
 
 PLAYER = "tools/listen/audition.mjs"   # 🎵 the player beside the card's folder: its ../vendor/ is the screen's tools/vendor/
 OCTAVE = "C D♭ D E♭ E F G♭ G A♭ A B♭ B".split()   # 🎹 one octave with its ♭ keys: the keypad and the song's key
-# 📝 What the composer says is the manuscript's: docs/site.md#listen, its app: listen fence (the ``song_`` words, and ``abbr``),
+# 📝 What the composer says is the manuscript's: docs/site.md#listen-compose, its app: listen-compose fence (the ``song_`` words, and ``abbr``),
 # read with the site's rich Markdown, as 🎧 listen_lab.py reads the same fence.
 _rm = _load_module("portfolio_song_rich_markdown", "tools/rich_markdown.py")
-_, WORDS, ABBR = _rm.app_words(_rm.read("docs/site.md#listen"), "listen")
+_, WORDS, ABBR = _rm.app_words(_rm.read("docs/site.md#listen-compose"), "listen-compose")
 # 💥 The sound effects the studio offers: the same fence's ``sfx`` (an id, a title, a PySaiyanWeBoo sfx.js effect and its values).
-SFX = _rm.app_data(_rm.read("docs/site.md#listen"), "listen").get("sfx", [])
+SFX = _rm.app_data(_rm.read("docs/site.md#listen-compose"), "listen-compose").get("sfx", [])
 KEYS = ((WORDS["song_major"], "C G D A E B G♭ D♭ A♭ E♭ B♭ F"), (WORDS["song_minor"], "Am Em Bm F♯m C♯m G♯m E♭m B♭m Fm Cm Gm Dm"))   # ⭕ the song's keys
 # ⌨️ The PC keyboard (⌨️ on from the start): the number row is the song key's scale, 1 its own note. Only ⇧ Shift is added,
 # because Ctrl / ⌘ / Alt with a digit switch the browser's tabs (Alt on Linux) and Alt with an arrow goes back or forward.
@@ -46,7 +46,7 @@ PC_KEYS = tuple((keys, WORDS[name]) for keys, name in (("1〜7", "song_pc_degree
 def song() -> dict:
     """🎚 The song the composer opens with: the manuscript's ``song``, read when the composer is built (it checks each look with
     PySaiyanWeBoo's element appearance, which the ``-S`` publish check never imports)."""
-    return _beside("song_toon").read_song({"song": _rm.app_data(_rm.read("docs/site.md#listen"), "listen")["song"]})
+    return _beside("song_toon").read_song({"song": _rm.app_data(_rm.read("docs/site.md#listen-compose"), "listen-compose")["song"]})
 
 
 def _track_fieldset(index, track):
@@ -248,10 +248,11 @@ import {bindStudioTrackAppearance, explicitAppearance, keptAppearance, resolveAp
 const words = SONG_WORDS, word = (name, values) => words[name].replace(/[{](\w+)[}]/g, (_, key) => values[key]);
 let report = () => {};
 let position, active, last;
+const home = document.getElementById("song-audio").closest("main") ?? document;   // ♻️ the view's own nodes, in the page or held out of it while another view shows
 const timelineHost = document.getElementById("song-timeline");
 const timelineStatus = document.getElementById("song-timeline-status");
 const timeline = timelineHost && createMediaTimeline(timelineHost);
-const TRACK_COLORS = SONG_TRACK_COLORS, SONG = SONG_DEFAULT;   // 🎚 the manuscript's song (docs/site.md#listen ``song``)
+const TRACK_COLORS = SONG_TRACK_COLORS, SONG = SONG_DEFAULT;   // 🎚 the manuscript's song (docs/site.md#listen-compose ``song``)
 const player = createAudioPlayer(() => import("../vendor/tone-studio.min.js"), undefined, 4000, {
   position: elapsed => {
     const positionUs = elapsed === null ? null : secondsToMediaUs(elapsed);
@@ -259,7 +260,7 @@ const player = createAudioPlayer(() => import("../vendor/tone-studio.min.js"), u
     position?.(positionUs);
   },
   end: () => {                          // 🔁 the song again, as it was played, until it is stopped
-    if (last && document.getElementById("song-loop")?.checked) document.dispatchEvent(new CustomEvent("studio-audio-play", {detail: last}));
+    if (last && home.querySelector("#song-loop")?.checked) document.dispatchEvent(new CustomEvent("studio-audio-play", {detail: last}));
     else report(words.song_ended);
   },
 }, {gateRatio: 1}); // The editor's duration already includes its articulation; keep it unchanged.
@@ -267,7 +268,7 @@ const player = createAudioPlayer(() => import("../vendor/tone-studio.min.js"), u
 // (each starts on its own: data-track-voice).
 fetch(new URL("../vendor/tone-studio.build.json", import.meta.url)).then(r => r.ok ? r.json() : null).then(receipt => {
   const voices = Object.entries(receipt?.voices ?? {});
-  for (const voice of voices.length ? document.querySelectorAll("[data-track-voice]") : []) {
+  for (const voice of voices.length ? home.querySelectorAll("[data-track-voice]") : []) {
     voice.replaceChildren(...voices.map(([name, {icon}]) => new Option(`${icon} ${name}`, name)));
     if (Object.hasOwn(receipt.voices, voice.dataset.trackVoice)) voice.value = voice.dataset.trackVoice;
     voice.parentElement.hidden = false;
@@ -323,7 +324,7 @@ document.getElementById("song-audio").hidden = false;
 
 const editor = document.querySelector("[data-music-editor]");
 if (editor) {
-  const $ = id => document.getElementById(id);
+  const $ = id => home.querySelector("#" + id);
   // PSWB localizes surrounding text but deliberately leaves textarea content alone.
   const hintLyrics = lang => {
     const said = name => words[lang === "ja" ? name : name + "_en"];
@@ -638,7 +639,8 @@ if (editor) {
     }
     return keyCtx;
   };
-  let filterNode = null, sampledBuffer = null, sampledBaseMidi = 60, sampleRec = null, sampleTimer = 0;
+  let filterNode = null, sampledBuffer = null, sampledBaseMidi = 60;
+  let micRequest = null, sampleRequest = null, stopSample = null;
   const estimateBaseMidi = (data, rate) => {
     const n = Math.min(data.length, rate), minLag = Math.floor(rate / 1000), maxLag = Math.min(Math.floor(rate / 70), n >> 1);
     let bestLag = 0, bestCorr = 0, rms = 0;
@@ -678,12 +680,14 @@ if (editor) {
     if (!cochleaTimer) cochleaTimer = setInterval(stepCochlea, 50);
   };
   const stopMic = () => {
+    micRequest = null;
+    sampleRequest = null;
     micSource?.disconnect();
     micSource = null;
     micStream?.getTracks().forEach(t => t.stop());
     micStream = null;
-    if (sampleRec && sampleRec.state !== "inactive") { try { sampleRec.stop(); } catch {} }
-    clearTimeout(sampleTimer);
+    stopSample?.();
+    stopSample = null;
     if (cochleaTimer && !micStream) { clearInterval(cochleaTimer); cochleaTimer = 0; }
     const btn = $("song-cochlea-mic");
     if (btn) { btn.textContent = words.song_mic; btn.setAttribute("aria-pressed", "false"); }
@@ -691,15 +695,22 @@ if (editor) {
   document.addEventListener("studio-audio-stop", stopMic);
   window.addEventListener("pagehide", stopMic);
   if ($("song-cochlea-mic")) $("song-cochlea-mic").onclick = async () => {
-    if (micStream) { stopMic(); return; }
+    if (micRequest) { stopMic(); return; }
     if (!navigator.mediaDevices?.getUserMedia) {
       $("song-cochlea-status").textContent = words.song_no_mic;
       return;
     }
+    const request = micRequest = {};
     try {
       const ctx = ensureAudio();
-      if (!ctx) return;
-      micStream = await navigator.mediaDevices.getUserMedia({audio: true});
+      if (!ctx) { micRequest = null; return; }
+      const stream = await navigator.mediaDevices.getUserMedia({audio: true});
+      if (micRequest !== request || !home.isConnected) {
+        stream.getTracks().forEach(t => t.stop());
+        if (micRequest === request) micRequest = null;
+        return;
+      }
+      micStream = stream;
       micSource = ctx.createMediaStreamSource(micStream);
       micSource.connect(cochleaAnalyser);
       activeAnalyser = cochleaAnalyser;
@@ -708,6 +719,7 @@ if (editor) {
       $("song-cochlea-mic").setAttribute("aria-pressed", "true");
       startCochleaLoop(1e9);
     } catch (error) {
+      if (micRequest !== request) return;
       stopMic();
       $("song-cochlea-status").textContent = words.song_mic_failed + (error?.message ?? error);
     }
@@ -729,38 +741,70 @@ if (editor) {
   };
   if ($("song-sample-rec")) $("song-sample-rec").onclick = async () => {
     const btn = $("song-sample-rec"), status = $("song-sample-status");
-    if (sampleRec && sampleRec.state === "recording") { sampleRec.stop(); return; }
+    if (sampleRequest) {
+      if (sampleRequest.rec?.state === "recording") sampleRequest.rec.stop();
+      else if (!sampleRequest.rec) sampleRequest = null;
+      return;
+    }
     if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
       status.textContent = words.song_no_sampler;
       return;
     }
+    const request = sampleRequest = {};
     try {
       const ctx = ensureAudio();
-      if (!ctx) return;
+      if (!ctx) { sampleRequest = null; return; }
       const stream = await navigator.mediaDevices.getUserMedia({audio: true});
-      const chunks = [];
-      sampleRec = new MediaRecorder(stream);
-      sampleRec.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
-      sampleRec.onstop = async () => {
-        clearTimeout(sampleTimer);
+      if (sampleRequest !== request || !home.isConnected) {
+        stream.getTracks().forEach(t => t.stop());
+        if (sampleRequest === request) sampleRequest = null;
+        return;
+      }
+      let timer;
+      const release = () => {
+        clearTimeout(timer);
         stream.getTracks().forEach(t => t.stop());
         btn.textContent = words.song_record;
         btn.setAttribute("aria-pressed", "false");
+      };
+      stopSample = () => {
+        const rec = request.rec;
+        if (rec && rec.state !== "inactive") { try { rec.stop(); } catch {} }
+        release();
+      };
+      const chunks = [];
+      const rec = request.rec = new MediaRecorder(stream);
+      rec.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
+      rec.onstop = async () => {
+        if (sampleRequest !== request) return;
+        release();
+        stopSample = null;
         try {
           const buf = await ctx.decodeAudioData(await new Blob(chunks).arrayBuffer());
+          if (sampleRequest !== request) return;
           sampledBuffer = buf;
           sampledBaseMidi = estimateBaseMidi(buf.getChannelData(0), buf.sampleRate);
           const name = NOTE_NAMES[((sampledBaseMidi % 12) + 12) % 12] + (Math.floor(sampledBaseMidi / 12) - 1);
           if ($("song-sample-use")) { $("song-sample-use").disabled = false; $("song-sample-use").checked = true; }
           status.textContent = word("song_recorded", {seconds: buf.duration.toFixed(2), name});
-        } catch (error) { status.textContent = words.song_cannot_convert + (error?.message ?? error); }
+        } catch (error) {
+          if (sampleRequest === request) status.textContent = words.song_cannot_convert + (error?.message ?? error);
+        } finally {
+          if (sampleRequest === request) sampleRequest = null;
+        }
       };
-      sampleRec.start();
+      rec.start();
       btn.textContent = words.song_record_stop;
       btn.setAttribute("aria-pressed", "true");
       status.textContent = words.song_recording;
-      sampleTimer = setTimeout(() => { if (sampleRec?.state === "recording") sampleRec.stop(); }, 2000);
-    } catch (error) { status.textContent = words.song_cannot_record + (error?.message ?? error); }
+      timer = setTimeout(() => { if (rec.state === "recording") rec.stop(); }, 2000);
+    } catch (error) {
+      if (sampleRequest !== request) return;
+      sampleRequest = null;
+      stopSample?.();
+      stopSample = null;
+      status.textContent = words.song_cannot_record + (error?.message ?? error);
+    }
   };
   const playWaveKey = (midi, wave) => {
     const ctx = ensureAudio();
@@ -1035,7 +1079,7 @@ if (editor) {
   }, true);
   document.addEventListener("keydown", event => {
     if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
-    if (editor.closest("[data-ui-view]")?.hidden) return;
+    if (!editor.isConnected || editor.closest("[data-ui-view]")?.hidden) return;   // ♻️ out of the page while another view shows
     if (bindMode && bindingNote) {
       event.preventDefault();
       if (event.code === "Escape") { bindingNote = null; $("song-status").textContent = words.song_bind_cancel; return; }
@@ -1179,9 +1223,9 @@ if (editor) {
 
 
 def attach_music_view(panels):
-    """Mount the composer in the music view (``tools/#listen``); False when that view is not staged or the composer is already
+    """Mount the composer in the music view (``tools/#listen-compose``); False when that view is not staged or the composer is already
     there. No other tool's page is read: the model comes from QueRyu and SSIS, the player from PySaiyanWeBoo."""
-    music = "tools/#listen"
+    music = "tools/#listen-compose"
     lab, owner = panels.get(music, (None, None))
     # The original listen panel remains after mounting; use the mounted editor as the repeat-call guard.
     if not lab or b"data-music-editor data-ui-records>" in lab:

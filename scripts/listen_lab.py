@@ -39,12 +39,12 @@ from ssislib.wave import sample_wave
 _DW_SPEC = importlib.util.spec_from_file_location("portfolio_dragowing", _ROOT / "vendor" / "dragowing" / "dragowing.py")
 dw = importlib.util.module_from_spec(_DW_SPEC)
 _DW_SPEC.loader.exec_module(dw)
-# 📝 What the page says is the manuscript's (docs/site.md#listen, its app: listen fence), read with the site's rich Markdown.
+# 📝 What the page says is the manuscript's (docs/site.md#listen-compose, its app: listen-compose fence), read with the site's rich Markdown.
 _RM_SPEC = importlib.util.spec_from_file_location("portfolio_listen_rich_markdown", _ROOT / "tools" / "rich_markdown.py")
 _rm = importlib.util.module_from_spec(_RM_SPEC)
 _RM_SPEC.loader.exec_module(_rm)
-MANUSCRIPT = "docs/site.md#listen"
-TITLE, WORDS, ABBR = _rm.app_words(_rm.read(MANUSCRIPT), "listen")
+MANUSCRIPT = "docs/site.md#listen-compose"
+TITLE, WORDS, ABBR = _rm.app_words(_rm.read(MANUSCRIPT), "listen-compose")
 
 RATE = 8000
 SAMPWIDTH = 2
@@ -104,7 +104,7 @@ THEMES = {
 }
 MIN_CONTRAST = 4.5
 SITE_FOLDER = "media/listen/"   # the site's copy, beside tools/ (the panel is built for tools/)
-PANEL = "tools/#listen"
+PANEL = "tools/#listen-compose"
 SOURCE_LABELS = {name: WORDS[name] for name in SOURCES}
 FILTER_LABELS = {name: WORDS[name] for name in ("none", *(name for name, _ in FILTERS))}
 
@@ -279,7 +279,7 @@ def write_clips(output=DEFAULT_OUTPUT):
     return path
 
 
-# ── 🎧 The 🧰 Tools card's #panel (front_page.py PORTAL ``listen``): built with the site, from the files above ──
+# ── 🎧 The 🧰 Tools card's #panel (front_page.py PORTAL ``listen-compose``): built with the site, from the files above ──
 
 def number_text(value):
     """A number as it is (no rounding): whole floats without ``.0``, others by repr."""
