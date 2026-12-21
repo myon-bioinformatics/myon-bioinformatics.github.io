@@ -4,11 +4,13 @@ import re
 
 
 def preset_catalog(ui):
-    sizes = (16, 23, 31, 32, 64)
+    # 📐 PSWB's sizes; a shape is drawn only where PIXEL_GRID_MASK_BOUNDS allows (the page says so for the rest)
+    sizes = ui.PIXEL_GRID_SIZES
     ids, grids = {}, {}
     for mask in ui.PIXEL_GRID_MASKS:
+        low, high = ui.PIXEL_GRID_MASK_BOUNDS[mask]
         for effect in ui.PIXEL_GRID_EFFECTS:
-            for size in sizes:
+            for size in (size for size in sizes if low <= size <= high):
                 pixels = ui.pixel_grid_render(mask, "C01", effect, size)["pixels"]
                 rows = ["".join(map(str, row)) for row in pixels]
                 grids[f"{mask}/{effect}/{size}"] = [ids.setdefault(row, len(ids)) for row in rows]

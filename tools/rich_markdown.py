@@ -78,7 +78,7 @@ CSS = """
 #rich-markdown-workspace>*{min-width:0}
 @media(min-width:901px){#rich-markdown-workspace:has(>details[open]){grid-template-columns:minmax(0,1fr) minmax(0,2fr)}}
 #rich-markdown-document{overflow-wrap:anywhere}
-#rich-markdown-html-source{display:block;width:100%;min-height:8rem;max-height:32rem;field-sizing:content;overscroll-behavior:contain;resize:vertical;font-family:ui-monospace,monospace;color:inherit;background:transparent;border:1px solid var(--ui-border);border-radius:8px;padding:12px}
+#rich-markdown-html-source{display:block;width:100%;min-height:8rem;max-height:32rem;field-sizing:content;overscroll-behavior:contain;resize:vertical;font-family:var(--ui-font-mono,monospace);color:inherit;background:transparent;border:1px solid var(--ui-border);border-radius:8px;padding:12px}
 #rich-markdown-document h1,#rich-markdown-document h2,#rich-markdown-document h3{text-wrap:balance}
 #rich-markdown-exchange label{display:block}
 #rich-markdown-exchange textarea{display:block;width:100%;min-height:5rem;resize:vertical}
@@ -93,7 +93,7 @@ CSS = """
 @media(max-width:560px){#rich-markdown-document .rich-markdown-math-grid{grid-template-columns:minmax(0,1fr)}}
 #rich-markdown-panel button,#rich-markdown-panel summary{min-height:44px}
 #rich-markdown-panel input,#rich-markdown-panel select,#rich-markdown-panel textarea{accent-color:var(--ui-accent)}
-#rich-markdown-source{display:block;width:100%;min-height:16rem;max-height:32rem;field-sizing:content;overscroll-behavior:contain;resize:vertical;padding:16px;font:inherit;font-family:ui-monospace,monospace;tab-size:2;color:inherit;background:transparent;border:1px solid var(--ui-border);border-radius:8px}
+#rich-markdown-source{display:block;width:100%;min-height:16rem;max-height:32rem;field-sizing:content;overscroll-behavior:contain;resize:vertical;padding:16px;font:inherit;font-family:var(--ui-font-mono,monospace);tab-size:2;color:inherit;background:transparent;border:1px solid var(--ui-border);border-radius:8px}
 #rich-markdown-live{width:100%;border:0}
 #rich-markdown-live:not([hidden]){display:block}
 #rich-markdown-preview[data-layer]>:is(#rich-markdown-document,#rich-markdown-live){display:none}
