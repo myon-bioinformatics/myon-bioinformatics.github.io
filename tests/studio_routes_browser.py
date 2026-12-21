@@ -2654,7 +2654,97 @@ def test_video_mp4_uses_real_native_mime_or_keeps_webm(staged_chromium, width):
 
 
 @pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires staged Video Studio")
-def test_video_capture_cli_uses_real_download(tmp_path):
+@pytest.mark.parametrize("width", [320, 1280])
+def test_motion_webm_uses_only_present_tracks(staged_chromium, width):
+    import math
+    import wave
+    import io
+
+    samples = io.BytesIO()
+    with wave.open(samples, "wb") as wav:
+        wav.setparams((1, 2, 16000, 0, "NONE", "not compressed"))
+        wav.writeframes(b"".join(struct.pack("<h", round(8000 * math.sin(2 * math.pi * 440 * i / 16000)))
+                                for i in range(16000)))
+    with staged_chromium.new_context(viewport={"width": width, "height": 800}, accept_downloads=True) as context:
+        page = context.new_page()
+        # Observe the real native recorder and canvas without replacing their work.
+        page.add_init_script("""(() => {
+          window.motionCaptures = 0; window.motionTracks = [];
+          const capture = HTMLCanvasElement.prototype.captureStream;
+          HTMLCanvasElement.prototype.captureStream = function(...args) {
+            window.motionCaptures++; return capture.apply(this,args);
+          };
+          const Native = window.MediaRecorder;
+          window.MediaRecorder = class extends Native {
+            constructor(stream,options) { super(stream,options);
+              window.motionTracks.push(stream.getTracks().map(t=>t.kind).sort()); window.motionStream=stream; }
+          };
+        })()""")
+        page.goto(os.environ["STUDIO_ORIGIN"] + "/tools/#motion")
+        page.wait_for_function("uiViews.current === 'motion'")
+        speech = page.locator("#video-speech")
+        speech.fill("")
+        menu = page.locator('#tools-chrome [data-menu="save"]')
+        label = page.locator("#video-export").get_attribute("data-chrome-io")
+        audio = page.locator("#video-sfx-files")
+        for has_audio, has_video, name in ((True, False, "audio-kobo.webm"),
+                                           (True, True, "video-kobo.webm"),
+                                           (False, True, "video-kobo.webm")):
+            if has_video:
+                speech.fill("Caption|1000")
+            if has_audio and not page.locator("#video-sfx-list li").count():
+                audio.set_input_files({"name":"tone.wav", "mimeType":"audio/wav", "buffer":samples.getvalue()})
+                expect(page.locator("#video-sfx-list li")).to_have_count(1)
+                page.locator("#video-sfx-list li input[type=number]").fill("0.25")
+            elif not has_audio:
+                page.locator("#video-sfx-list li button").click()
+            before = page.evaluate("motionCaptures")
+            with page.expect_download(timeout=20000) as result:
+                if not menu.evaluate("e => e.open"):
+                    menu.locator(":scope > summary").click()
+                menu.locator("[data-chrome-io-row]").get_by_role("button", name=label, exact=True).click()
+            data = Path(result.value.path()).read_bytes()
+            assert result.value.suggested_filename == name and data.startswith(b"\x1a\x45\xdf\xa3")
+            assert page.evaluate("motionCaptures") - before == int(has_video)
+            assert page.evaluate("motionTracks.at(-1)") == [kind for kind, present in (("audio",has_audio),("video",has_video)) if present]
+            dimensions, peak, gap_peak = page.evaluate("""async ([bytes,hasAudio]) => {
+              const video=document.createElement('video'); video.muted=true;
+              const url=URL.createObjectURL(new Blob([new Uint8Array(bytes)],{type:'video/webm'}));
+              try {
+                await new Promise((resolve,reject)=>{video.onloadedmetadata=resolve;video.onerror=reject;video.src=url;});
+                const dimensions=[video.videoWidth,video.videoHeight];
+                if (!hasAudio) return [dimensions,null,null];
+                const ac=new AudioContext();
+                try { const a=await ac.decodeAudioData(new Uint8Array(bytes).buffer);
+                  let peak=0; for (const v of a.getChannelData(0)) peak=Math.max(peak,Math.abs(v));
+                  let gap=0; const channel=a.getChannelData(0);
+                  for(let i=Math.round(.05*a.sampleRate);i<Math.round(.15*a.sampleRate);i++)
+                    gap=Math.max(gap,Math.abs(channel[i]));
+                  return [dimensions,peak,gap]; } finally { await ac.close(); }
+              } finally { video.removeAttribute('src');video.load();URL.revokeObjectURL(url); }
+            }""", [list(data),has_audio])
+            assert dimensions == ([720,1280] if has_video else [0,0])
+            if has_audio:
+                assert peak > 0.05
+                if not has_video:
+                    assert gap_peak < 0.01  # actual decoded 50–150 ms silence before the 250 ms clip
+            page.wait_for_function("motionStream.getTracks().every(track => track.readyState === 'ended')")
+
+        # A corrupt audio-only input is not turned into a blank/silent file.
+        speech.fill("")
+        audio.set_input_files({"name":"bad.wav","mimeType":"audio/wav","buffer":b"invalid"})
+        expect(page.locator("#video-sfx-list li")).to_have_count(1)
+        before = page.evaluate("motionTracks.length")
+        if not menu.evaluate("e => e.open"):
+            menu.locator(":scope > summary").click()
+        menu.locator("[data-chrome-io-row]").get_by_role("button", name=label, exact=True).click()
+        error = page.locator("[data-video-editor]").evaluate("e=>JSON.parse(e.dataset.words).no_webm")
+        expect(page.locator("#video-status")).to_contain_text(error, timeout=15000)
+        assert page.evaluate("motionTracks.length") == before
+
+
+@pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires staged Video Studio")
+def test_video_capture_cli_uses_real_download(tmp_path, staged_chromium):
     import sys
 
     plan = tmp_path / "plan.json"
@@ -2665,9 +2755,7 @@ def test_video_capture_cli_uses_real_download(tmp_path):
     origin = os.environ["STUDIO_ORIGIN"]
     # The browser entry point uses the public controls, with no stubbed encoder.
     from scripts.motion_capture import capture
-    with sync_playwright() as pw, pw.chromium.launch(
-        executable_path=os.environ.get("STUDIO_CHROME")
-    ) as chrome, chrome.new_context(accept_downloads=True) as ctx:
+    with staged_chromium.new_context(accept_downloads=True) as ctx:
         data = capture(ctx.new_page(), origin, plan, output, timeout_ms=15000)
     assert data["duration_us"] == 900000
     assert output.read_bytes().startswith(b"\x1a\x45\xdf\xa3")

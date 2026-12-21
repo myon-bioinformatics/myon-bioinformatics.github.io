@@ -563,7 +563,11 @@ public JSON and README table; provenance or manuscript errors leave them intact.
 
 Stage normally, then drive the actual workshop in a fresh Chromium session.
 The output suffix selects native WebM or native H.264 MP4; MP4 is only offered
-when supported and there are no effect files. Narration remains preview-only.
+when supported and there are no effect files. A WebM plan with only effect
+clips (no captions, images or other visible/text clips) records the existing
+audio timeline without a canvas track, retaining its planned silent gaps.
+Mixed and video-only plans retain their existing video recording path.
+Narration remains preview-only.
 Attach original media separately; paths inside a plan are not opened by the CLI.
 
 ```sh

@@ -2432,11 +2432,15 @@ hints[4]{target,title,text}:
 
 # 🎬 動画・GIF工房
 
-📝 原稿 → 🎨 コマ → ▶ 再生 → 🎞 GIF・💾 WebM。ファイルは端末の中だけで、どこにも送りません。
+📝 原稿 → 🎨 コマ → ▶ 再生 → 🎞 GIF・💾 WebM。効果音だけの原稿は映像を持たない WebM になる。ファイルは端末の中だけで、どこにも送りません。
 
 ```toon
 app: motion
-words[143]{name,text}:
+words[147]{name,text}:
+  audio_exporting,💾 音声のみの WebM を書き出し中…
+  audio_exporting_en,Exporting audio-only WebM…
+  audio_saved,💾 audio-kobo.webm を書き出しました。
+  audio_saved_en,Saved audio-kobo.webm.
   mp4_export,MP4を書き出す（映像のみ）
   mp4_export_en,Export MP4 (video only)
   mp4_exporting,💾 MP4を書き出し中…
