@@ -376,8 +376,9 @@ def test_rich_markdown_presets_keep_blocks_and_styles_in_the_safe_preview(page, 
     expect(page.locator("#rich-markdown-document")).to_be_visible()
     expect(box).to_be_hidden()
     gathers = [path for path, _ in rich.preset_entries() if rich.GATHER.search(SITE_READ(path))]
-    assert notes.evaluate_all("nodes => nodes.map(node => ['docs/' + node.value + '.md', node.textContent])") == [
-        list(row) for row in rich.preset_entries() if row[0] not in gathers]
+    assert notes.evaluate_all("nodes => nodes.map(node => [node.value, node.textContent])") == [
+        ["choose-document", "ライブラリから選択"],
+        *([rich.page_key(path), label] for path, label in rich.preset_entries() if path not in gathers)]
     assert not any(url.endswith("/rich-markdown/python.json") for url in requests)
     choose(page, COLOURS, theme)
     page.locator('.ui-chrome [data-menu="settings"] > summary').click()
@@ -403,6 +404,10 @@ def test_rich_markdown_presets_keep_blocks_and_styles_in_the_safe_preview(page, 
         expect(article.locator("code.language-pswb-blocks")).to_have_count(0)
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), path
         assert article.evaluate("e => e.ownerDocument.documentElement.scrollWidth <= e.ownerDocument.documentElement.clientWidth + 1"), path
+        if path == "docs/site.md#document-library":
+            expect(article.locator("h2")).to_have_count(3)
+            expect(article.locator(".dw-read li").last).to_contain_text("待機台数 4")
+            expect(page.locator('#tools-chrome [data-chrome-choice="note"]')).to_have_value("document-library")
         if path in tables:
             # The notes' conditions are fixed Markdown tables, not sliders.
             assert article.locator("table").count() >= 2, path
@@ -1773,7 +1778,7 @@ def open_document(page, path):
     if path == rich.SOURCE:
         menu.locator('[data-chrome-action="handbook"]').click()
     else:
-        menu.locator('[data-chrome-choice="note"]').select_option(path[5:-3])
+        menu.locator('[data-chrome-choice="note"]').select_option(rich.page_key(path))
 
 
 def choose(page, control, value):

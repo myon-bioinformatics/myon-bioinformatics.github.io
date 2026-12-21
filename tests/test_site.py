@@ -143,8 +143,8 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
     assert re.findall(r'data-chrome-action="([a-z0-9-]+)">([^<]+)<', save_slot) == list(rich.SAVES.items())   # 💾 the same order as 📂
     # 📂 opens the documents: 📗 the handbook as a row, 📚 the notes as a pull-down, in the catalogue's order
     gathers = [path for path, _ in rich.preset_entries() if rich.GATHER.search(SITE_READ(path))]
-    notes = [(path[5:-3], label) for path, label in rich.preset_entries() if path not in gathers]
-    assert re.findall(r'<option value="([a-z0-9-]+)">([^<]+)</option>', open_slot) == notes
+    notes = [(rich.page_key(path), label) for path, label in rich.preset_entries() if path not in gathers]
+    assert re.findall(r'<option value="([a-z0-9-]+)">([^<]+)</option>', open_slot) == [("choose-document", "ライブラリから選択"), *notes]
     assert re.findall(r'data-chrome-action="([a-z0-9-]+)">([^<]+)<', open_slot) == [
         ('handbook', '📗 書き方の手引き'), ('site-pages', '🗂️ サイトの全ページ')]   # 📗 and 🗂️ are made of other notes
     config = json.loads(re.search(r'<script type="application/json" id="rich-markdown-config">(.*?)</script>', panel)[1])
@@ -162,7 +162,8 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
     assert set(fragments) == set(presets) - {'docs/site.md#handbook', 'docs/site-pages.md'}   # 🗂️ the room draws the whole site
     assert config == {'pyodide': CHAT.RUNTIME['pyodide'], 'sources': 'rich-markdown/python.json',
                       'saves': list(rich.SAVES), 'languages': languages, 'manuscript_mib': 16,
-                      'presets': {**rich.site_edits(), **presets}, 'source': 'docs/site.md#handbook'}
+                      'presets': {**rich.site_edits(), **presets}, 'source': 'docs/site.md#handbook',
+                      'note_paths': {rich.page_key(path): path for path in presets if path not in gathers}}
     assert 'id="rich-markdown-workspace"' in panel and 'id="rich-markdown-conversion"' in panel
     declared = re.findall(r'id="rich-markdown-(file(?:-[a-z0-9]+)?)"[^>]*accept="([^"]+)"', panel)
     assert declared == [(key, ",".join(formats)) for key, (_, formats) in rich.INPUT_FORMATS.items()]
@@ -674,6 +675,19 @@ def test_large_studio_blocks_round_trip_with_a_table(monkeypatch):
         rich.opened_base64("test.md.b64", base64.b64encode(raw + b"x").decode())
     with pytest.raises(ValueError, match="Base64"):
         rich.opened_base64("test.md.b64", encoded + "!")
+
+
+def test_document_library_keeps_paged_cases_in_one_editable_original(monkeypatch):
+    rich = _front()._rich_markdown()
+    source = rich.preset_documents()['docs/site.md#document-library']
+    _room_of(rich, monkeypatch)
+    rendered = rich.preview(source, paged=True)
+    assert rendered.count('class="markdown-page"') == 3
+    for title in ('行政文書風：照会文', 'シミュレーション結果：コンデンサの放電', 'グラフ付き記録：待ち行列の推移'):
+        assert title in rendered
+    assert 'class="rich-fence-error"' not in rendered
+    assert 'class="language-toon"' not in rendered
+    assert rich.saved('markdown', source, None)['base64'] == __import__('base64').b64encode(source.encode()).decode()
 
 
 def test_rich_markdown_catalogue_rejects_an_invalid_document_reference(monkeypatch, tmp_path):

@@ -210,8 +210,8 @@ const initialPreset = cfg.source, initialFragment = article.innerHTML;   // 📂
 let presetValue = initialPreset, presetText = box.value;
 const selectManuscript = value => {
   presetValue = value;
-  const note = /^docs\/(.+)\.md$/.exec(value)?.[1] ?? '';
-  for (const pick of document.querySelectorAll('[data-chrome-choice="note"]')) pick.value = value === initialPreset ? '' : note;
+  const note = Object.keys(cfg.note_paths).find(key => cfg.note_paths[key] === value);
+  for (const pick of document.querySelectorAll('[data-chrome-choice="note"]')) pick.value = note ?? 'choose-document';
 };
 const python = async (progress, name, ...args) => {                       // 🐍 this tool's own module, in MAKIMONO's Pyodide room
   room ??= pythonRoom({runtime: cfg.pyodide, sources: new URL(cfg.sources, location.href).href, module: 'makimono_pyodide'});
@@ -439,9 +439,13 @@ box.addEventListener('input', () => {
 });
 document.addEventListener('ui-chrome-action', async event => {
   const {key, value} = event.detail || {};
-  const name = key === 'note' ? value : key, path = Object.keys(cfg.presets).find(p => p === `docs/${name}.md` || p.endsWith('#' + name)),
-    next = cfg.presets[path];
-  if (typeof next !== 'string' || !event.target.contains?.(box)) return;
+  if (!event.target.contains?.(box)) return;
+  const path = key === 'note'
+    ? (Object.hasOwn(cfg.note_paths, value) ? cfg.note_paths[value] : undefined)
+    : Object.keys(cfg.presets).find(p => p === `docs/${key}.md` || p.endsWith('#' + key));
+  const next = cfg.presets[path];
+  if (key === 'note' && value === 'choose-document') { selectManuscript(presetValue); return; }
+  if (typeof next !== 'string') return;
   const english = document.querySelector('[data-ui-chrome]')?.lang === 'en';
   if (box.value !== presetText && box.value !== next && !window.confirm(english
     ? 'Replace the current Markdown draft with the selected document?'
@@ -1291,10 +1295,14 @@ def panel(ui):
     gathers = [path for path, _ in entries if GATHER.search(read(path))]
     notes = [{"label": label, "value": page_key(path)} for path, label in entries if path not in gathers]
     whole_site = [path for path in gathers if re.search(r"^\s*pages: site\s*$", GATHER.search(read(path))[1], re.M)]
-    # PySaiyanWeBoo chrome: one pull-down holds 2..24 options (raised from 16 for catalogue growth).
-    if len(notes) > 24:
-        raise ValueError(f"📂 📚 lists up to 24 notes beside the handbook, not {len(notes)}")
-    opens = ([{"label": "📚 解説ノート", "key": "note", "options": notes}] if len(notes) > 1
+    note_paths = {page_key(path): path for path, _ in entries if path not in gathers}
+    if len(note_paths) != len(notes) or "choose-document" in note_paths:
+        raise ValueError("📂 📚 document keys must be unique")
+    # Reserve the first choice so the first real document can be selected on a native dropdown.
+    if len(notes) > 23:
+        raise ValueError(f"📂 📚 lists up to 23 notes beside the handbook, not {len(notes)}")
+    opens = ([{"label": "📚 ライブラリから選択", "key": "note",
+               "options": [{"label": "ライブラリから選択", "value": "choose-document"}, *notes]}] if len(notes) > 1
              else [{"label": note["label"], "key": note["value"]} for note in notes])
     opens += [{"label": dict(entries)[path], "key": page_key(path)} for path in gathers]
     drawn_html = "".join(fragments.values())
@@ -1304,6 +1312,7 @@ def panel(ui):
                          "languages": list(build_time), "manuscript_mib": MANUSCRIPT_MIB,
                          "paged_css": shared_css + PREVIEW_CSS + PAGED_CSS,
                          "presets": {**presets_map, **{path: text for path, text in site_edits().items() if path not in presets_map}}, "source": SOURCE,
+                         "note_paths": note_paths,
                          "preset_fragments": {path: markup for path, markup in fragments.items()
                                               if path != SOURCE and path not in whole_site}}).replace("<", "\\u003c")
     equation_exchange = (
@@ -1512,7 +1521,7 @@ def _site_page(text, page):
     pages = site_split(text)
     if not page:
         return pages[0]
-    titles = {}
+    titles = {"document-library": "📚 文書ライブラリ"}
     for body in TOON_FENCE.findall(pages[0]):
         written = _toon_codec().loads(body, strict=True)
         titles |= {row["id"]: row["title"] for row in (written.get("tools", []) if isinstance(written, dict) else [])}

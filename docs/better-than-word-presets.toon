@@ -1,5 +1,6 @@
-presets[19]{path,label}:
+presets[20]{path,label}:
   docs/site.md#handbook,"📗 書き方の手引き"
+  docs/site.md#document-library,"📚 文書ライブラリ（事例集）"
   docs/site-pages.md,"🗂️ サイトの全ページ"
   docs/fluidized-filter.md,"🐟 流動性ろ材 vs ロールろ材"
   docs/stacked-spring.md,"🌀 重ねた 2 物体の分離と再衝突"
