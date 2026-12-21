@@ -3898,7 +3898,7 @@ def test_chat_in_chromium_with_pyodide_and_a_gif():
             chat_input = page.locator('[data-chat-input]')
             for width in (320, 1280):
                 page.set_viewport_size({'width': width, 'height': 800})
-                assert send.inner_text() == 'Send'
+                assert send.inner_text() == '📤'
                 button_box, input_box = send.bounding_box(), chat_input.bounding_box()
                 assert button_box and input_box and button_box['height'] < input_box['height']
                 assert abs(button_box['y'] + button_box['height'] - input_box['y'] - input_box['height']) <= 1
