@@ -2670,7 +2670,7 @@ def test_music_pad_preview_does_not_use_the_last_focused_tracks_sample(page):
               for name in ("sine", "triangle", "square", "sawtooth", "guitar", "piano", "organ", "flute")}
     page.route("**/tools/vendor/tone-studio.build.json",
                lambda route: route.fulfill(json={"voices": voices}))
-    page.add_init_script("""() => {
+    page.add_init_script("""(() => {
         window.padAuditionNodes = [];
         const ctx = (window.AudioContext || window.webkitAudioContext).prototype;
         for (const method of ["createBufferSource", "createOscillator"]) {
@@ -2680,7 +2680,7 @@ def test_music_pad_preview_does_not_use_the_last_focused_tracks_sample(page):
                 return original.apply(this, args);
             };
         }
-    }""")
+    })()""")
     page.goto("/tools/#listen-compose")
     pads = page.locator("#song-pad")
     expect(pads.locator("option")).to_have_count(1024)
@@ -2690,7 +2690,7 @@ def test_music_pad_preview_does_not_use_the_last_focused_tracks_sample(page):
         out.setnchannels(1)
         out.setsampwidth(2)
         out.setframerate(8000)
-        out.writeframes(b"\\0\\0" * 800)
+        out.writeframes(bytes(1600))
     page.evaluate("""async bytes => {
         const db = await new Promise((resolve, reject) => {
             const request = indexedDB.open("portfolio-song-pads", 1);
