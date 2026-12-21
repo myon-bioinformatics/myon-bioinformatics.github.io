@@ -322,16 +322,13 @@ def _inline_json(value) -> str:
 
 
 def _rich_markdown():
-    import importlib.util
+    """tools/rich_markdown.py, loaded once per process through the scripts' one sibling loader (cli_support, #622)."""
     import sys
+    from scripts.cli_support import load_module
 
     module = sys.modules.get('front_page_rich_markdown')
     if module is None:
-        path = Path(__file__).resolve().parents[1] / 'tools/rich_markdown.py'
-        spec = importlib.util.spec_from_file_location('front_page_rich_markdown', path)
-        module = importlib.util.module_from_spec(spec)
-        sys.modules['front_page_rich_markdown'] = module
-        spec.loader.exec_module(module)
+        module = sys.modules['front_page_rich_markdown'] = load_module('front_page_rich_markdown', 'tools/rich_markdown.py')
     return module
 
 
