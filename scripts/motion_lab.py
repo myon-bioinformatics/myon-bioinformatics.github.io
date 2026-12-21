@@ -60,7 +60,7 @@ CSS = """
 #video-overlays>span{max-width:100%;overflow-wrap:anywhere;background:#111d;padding:.15em .4em;text-align:center}
 #video-lab fieldset{margin:16px 0;padding:16px;border:1px solid var(--ui-border);border-left:4px solid var(--studio-track-color,var(--ui-border));border-radius:8px}
 .ui-studio-track-appearance{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;margin:8px 0}
-.ui-studio-track-appearance label{display:flex;align-items:center;gap:8px;white-space:nowrap}
+.ui-studio-track-appearance label{display:flex;align-items:center;gap:8px;white-space:nowrap;max-width:100%}
 #video-lab :is(.ui-studio-row,.ui-studio-track-appearance) :is(.ui-button,.ui-input,select){min-height:48px;box-sizing:border-box}
 #video-lab .ui-studio-track-appearance select{padding:8px}
 #video-lab .ui-studio-track-appearance input[type=number]{width:8ch;min-width:0}

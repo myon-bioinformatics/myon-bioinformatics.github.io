@@ -329,7 +329,9 @@ def clip_html(clip, rate, base):
 
 LISTEN_CSS = ("[data-song-track]{border-left:4px solid var(--studio-track-color,var(--ui-border))}"
               ".ui-studio-track-appearance{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;margin:8px 0}"
-              ".ui-studio-track-appearance label{display:flex;align-items:center;gap:8px;white-space:nowrap}"
+              ".ui-studio-track-appearance label{display:flex;align-items:center;gap:8px;white-space:nowrap;max-width:100%}"
+              ".ui-studio-track-appearance input[type=number]{width:8ch;min-width:0}"      # 📏 one-line labels fit a 320px screen
+              ".ui-studio-track-appearance input[type=text]{width:16ch;min-width:0}"
               ".ui-studio-track-appearance :is(.ui-button,.ui-input,select){min-height:48px;box-sizing:border-box}"
               ".ui-studio-track-appearance input[type=color]{flex:none;inline-size:48px;block-size:48px;padding:0}"
               ".listen-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(18rem,100%),1fr));gap:1rem}"
