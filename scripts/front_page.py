@@ -249,13 +249,12 @@ def json_lines(value, indent: int = 0, key: str | None = None, comma: str = '') 
     ``comma`` is the HTML after the value: ``_COMMA`` between siblings, nothing after the last."""
     head = f'<div class="json-line" style="--indent: {indent}">' + (f'<span class="json-key">"{_e(key)}"</span>: ' if key is not None else '')
     close = lambda mark: f'<div class="json-line" style="--indent: {indent}"><span class="json-punctuation">{mark}</span>{comma}</div>'
-    if isinstance(value, list):
-        return (head + '<span class="json-punctuation">[</span></div>'
-                + ''.join(json_lines(item, indent + 1, None, _COMMA if at < len(value) - 1 else '') for at, item in enumerate(value)) + close(']'))
-    if isinstance(value, dict):
-        return (head + '<span class="json-punctuation">{</span></div>'
-                + ''.join(json_lines(item, indent + 1, name, _COMMA if at < len(value) - 1 else '') for at, (name, item) in enumerate(value.items()))
-                + close('}'))
+    if isinstance(value, (list, dict)):                    # 🧺 an array's items have no key, an object's members do
+        opening, closing = '{}' if isinstance(value, dict) else '[]'
+        members = value.items() if isinstance(value, dict) else ((None, item) for item in value)
+        return (head + f'<span class="json-punctuation">{opening}</span></div>'
+                + ''.join(json_lines(item, indent + 1, name, _COMMA if at < len(value) - 1 else '') for at, (name, item) in enumerate(members))
+                + close(closing))
     return head + _json_scalar(value) + comma + '</div>'
 
 
