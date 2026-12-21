@@ -2255,6 +2255,26 @@ def test_music_keyboard_required_regions_and_pointer_targets(site, browser, widt
         menu.locator("> summary").click()
         expect(page.locator("body")).to_have_attribute("data-ui-theme", theme)
         piano, receipt = _music_keyboard_checkpoint(page)
+        # Reuse the real keyboard receipt; permissive overlap must not waive
+        # missing native evidence even when the duration marker is removed.
+        from itertools import combinations
+        from btklib.platform_adapter import evaluate_layout_checkpoint
+
+        original = json.dumps(receipt, sort_keys=True)
+        fields = ("occlusions", "shifts", "unmatched")
+        assert "duration_ms" in receipt
+        assert all(field in receipt for field in fields)
+        for count in range(1, len(fields) + 1):
+            for removed in combinations(fields, count):
+                altered = {key: value for key, value in receipt.items()
+                           if key not in (*removed, "duration_ms")}
+                altered["events"] = [
+                    {key: value for key, value in event.items() if key not in removed}
+                    for event in receipt["events"]
+                ]
+                with pytest.raises(ValueError, match=f"inconsistent layout checkpoint {removed[0]} evidence"):
+                    evaluate_layout_checkpoint(altered, allow_overlap=True)
+        assert json.dumps(receipt, sort_keys=True) == original
         # Real pointer actions must go to the intended key, exactly once.
         piano.evaluate("""el => { window.keyboardHits = []; el.addEventListener('click', e =>
             window.keyboardHits.push(e.target.closest('button')?.dataset.note), true); }""")
