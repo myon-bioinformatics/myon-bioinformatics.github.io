@@ -105,6 +105,16 @@ def editor_html():
     <label>{w("song_order")} <input class="ui-input" id="song-order"{input_enterkeyhint("done")} list="song-order-presets" autocomplete="off" autocapitalize="off" value="{escape(song()['order'], quote=True)}" placeholder="{w("song_example", text=orders[0])}"></label>
     <datalist id="song-order-presets">""" + "".join(f'<option value="{escape(order, quote=True)}">' for order in orders) + f"""</datalist>
   </div>
+  <div id="song-audio" class="ui-studio-row" hidden>
+    <button class="ui-button" type="button" id="song-play" disabled>{w("song_play")}</button>
+    <button class="ui-button" type="button" id="song-stop">{w("song_stop")}</button>
+    <label class="ui-button" title="{w("song_repeat")}"><input type="checkbox" id="song-loop" data-ui-draft="portfolio-song-loop" switch aria-label="{w("song_repeat")}"> 🔁</label>
+    <button class="ui-button" type="button" id="song-save" data-chrome-io="{w("song_export")}" title="{w("song_export")}">💾</button>
+    <label class="ui-button" title="{w("song_import")}">📂<input type="file" id="song-open" accept=".musicxml,.xml" data-chrome-io="{w("song_import")}" hidden></label>
+    <button class="ui-button" type="button" id="song-save-toon" data-chrome-io="{w("song_export_toon")}" title="{w("song_export_toon")}">💾 TOON</button>
+    <label class="ui-button" title="{w("song_import_toon")}">📂 TOON<input type="file" id="song-open-toon" accept=".toon,text/plain" data-chrome-io="{w("song_import_toon")}" hidden></label>
+    <button class="ui-button" type="button" id="song-transpose-apply" title="{w("song_apply")}">🎚→✍️</button>
+  </div>
   <div class="listen-grid" data-song-tracks role="group" aria-label="{w("song_tracks")}">
 """ + "".join(_track_fieldset(index, track) for index, track in enumerate(song()["tracks"])) + f"""  </div>
   <div class="ui-studio-row">
@@ -130,7 +140,6 @@ def editor_html():
   </div>
   <p class="ui-status" id="song-sample-status" role="status">{w("song_sample_hint")}</p>
   <p class="ui-status" id="song-pad-status" role="status">{w("song_pad_hint")}</p>
-  <div data-song-appearance-host aria-label="{w("studio_track_appearance")}"></div>
   <div id="song-keys" role="group" aria-label="{w("song_keypad")}">
     <div class="listen-piano">""" + "".join(
     f'<button class="{"listen-piano-black" if "♭" in name else "listen-piano-white"}" type="button" translate="no" data-note="{name}">{name}</button>' for name in OCTAVE) + """</div>
@@ -156,16 +165,7 @@ def editor_html():
     <h3>{w("song_pc")}</h3>
     <dl id="song-pc-keys-help">""" + "".join(f"<dt><kbd>{escape(keys)}</kbd></dt><dd>{escape(action)}</dd>" for keys, action in PC_KEYS) + f"""</dl>
   </div>
-  <div id="song-audio" class="ui-studio-row" hidden>
-    <button class="ui-button" type="button" id="song-play" disabled>{w("song_play")}</button>
-    <button class="ui-button" type="button" id="song-stop">{w("song_stop")}</button>
-    <label class="ui-button" title="{w("song_repeat")}"><input type="checkbox" id="song-loop" data-ui-draft="portfolio-song-loop" switch aria-label="{w("song_repeat")}"> 🔁</label>
-    <button class="ui-button" type="button" id="song-save" data-chrome-io="{w("song_export")}" title="{w("song_export")}">💾</button>
-    <label class="ui-button" title="{w("song_import")}">📂<input type="file" id="song-open" accept=".musicxml,.xml" data-chrome-io="{w("song_import")}" hidden></label>
-    <button class="ui-button" type="button" id="song-save-toon" data-chrome-io="{w("song_export_toon")}" title="{w("song_export_toon")}">💾 TOON</button>
-    <label class="ui-button" title="{w("song_import_toon")}">📂 TOON<input type="file" id="song-open-toon" accept=".toon,text/plain" data-chrome-io="{w("song_import_toon")}" hidden></label>
-    <button class="ui-button" type="button" id="song-transpose-apply" title="{w("song_apply")}">🎚→✍️</button>
-  </div>
+  <div data-song-appearance-host aria-label="{w("studio_track_appearance")}"></div>
   <p class="ui-status" id="song-status" role="status"></p>
   <ol class="ui-current-items" id="song-sections" aria-label="{w("song_order")}"></ol>
   <div id="song-timeline" hidden></div>
