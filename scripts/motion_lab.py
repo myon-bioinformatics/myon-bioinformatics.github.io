@@ -30,7 +30,7 @@ VIDEO_TRACK_COLORS = {"speech": TRACK_COLORS[0], "sfx": TRACK_COLORS[2], "gif": 
 VIDEO_TRACK_SIZES = {"speech": 36}   # 🗣️ the caption over a 720 × 1280 frame
 
 SCRIPT_WORDS = ("speech", "sfx", "gif", "captions", "timeline", "no_timeline", "empty", "exporting", "playing", "no_webm", "saved_webm",
-                "mp4_exporting", "mp4_saved", "mp4_unavailable",
+                "mp4_exporting", "mp4_saved", "mp4_unavailable", "audio_exporting", "audio_saved",
                 "studio_track_choose", "studio_appearance_color", "studio_appearance_font", "studio_appearance_size",
                 "studio_appearance_bold", "studio_appearance_italic", "studio_appearance_reset", "studio_track_appearance",
                 "add_display", "add_speech", "display_track",
@@ -559,6 +559,12 @@ const wrapText = (text, x, y, maxWidth, lineHeight) => {
 const stopPlayback = (position_us = null) => {
   if (state.playing?.raf) cancelAnimationFrame(state.playing.raf);
   for (const audio of state.playing?.audios || []) { try { audio.pause(); } catch {} }
+  const capture = state.playing;
+  if (capture?.record) {
+    if (capture.recorder.state !== "inactive") capture.recorder.stop();
+    capture.stream.getTracks().forEach(track => track.stop());
+    capture.audioCtx?.close().catch(() => {});
+  }
   try { speechSynthesis.cancel(); } catch {}
   state.playing = null;
   timeline?.position(position_us);
@@ -586,6 +592,10 @@ const renderTimeline = plan => {
 };
 
 // Keep the displayed plan live while idle; during playback its immutable snapshot drives all lanes.
+// A plan with sound clips and no visual, caption, or extra text clips needs
+// no canvas track. Keep the established WebM command and the same clock.
+const soundOnly = plan => plan.sfx.length > 0 && !plan.visuals.length && !plan.speech.length
+  && !(plan.text_tracks ?? []).some(row => row.clips.length);
 const nativeMp4Type = "video/mp4;codecs=avc1.42001f";
 const mp4Offered = plan => !state.source && !plan.sfx.length && !!plan.duration_us
   && Boolean(globalThis.MediaRecorder?.isTypeSupported?.(nativeMp4Type));
@@ -610,6 +620,7 @@ const playPlan = async ({record = false, format = "webm"} = {}) => {
   showLayer();
   if (!plan.duration_us) return say(words.empty);
   const mp4 = record && format === "mp4";
+  const audioOnly = record && !mp4 && soundOnly(plan);
   if (mp4 && !mp4Offered(plan)) return say(words.mp4_unavailable);
   renderTimeline(plan);
   let started = performance.now();
@@ -620,35 +631,46 @@ const playPlan = async ({record = false, format = "webm"} = {}) => {
   const sounded = new Set();
   let stream, recorder, chunks = [];
   if (record) {
-    canvas.hidden = false;
-    frame.hidden = true;
-    await paint(plan, 0, {toCanvas: true});
-    const fps = 30;
-    stream = canvas.captureStream(fps);
     let audioCtx, dest;
-    if (plan.sfx.length) {
-      const AudioCtx = window.AudioContext || window.webkitAudioContext;
-      audioCtx = new AudioCtx();
-      if (audioCtx.state === "suspended") await audioCtx.resume();
-      dest = audioCtx.createMediaStreamDestination();
-      for (const clip of plan.sfx) {
-        try {
-          const buffer = await audioCtx.decodeAudioData(await (await fetch(clip.url)).arrayBuffer());
-          clip._buffer = buffer;
-        } catch {}
-      }
-      const audioTrack = dest.stream.getAudioTracks()[0];
-      if (audioTrack) stream.addTrack(audioTrack);
-    }
-    const mime = mp4 ? nativeMp4Type : (plan.sfx.length
-      ? ["video/webm;codecs=vp8,opus", "video/webm;codecs=vp9,opus", "video/webm"]
-      : ["video/webm;codecs=vp8", "video/webm;codecs=vp9", "video/webm"])
-      .find(type => MediaRecorder.isTypeSupported(type)) || "";
     try {
-      recorder = mime ? new MediaRecorder(stream, {mimeType: mime, videoBitsPerSecond: 2_500_000})
-        : new MediaRecorder(stream, {videoBitsPerSecond: 2_500_000});
+      if (!audioOnly) {
+        canvas.hidden = false;
+        frame.hidden = true;
+        await paint(plan, 0, {toCanvas: true});
+        stream = canvas.captureStream(30);
+      }
+      if (plan.sfx.length) {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        audioCtx = new AudioCtx();
+        if (audioCtx.state === "suspended") await audioCtx.resume();
+        dest = audioCtx.createMediaStreamDestination();
+        for (const clip of plan.sfx) {
+          try {
+            clip._buffer = await audioCtx.decodeAudioData(await (await fetch(clip.url)).arrayBuffer());
+          } catch (error) {
+            if (audioOnly) throw error; // an undecodable-only source is not a silent recording
+          }
+        }
+        if (audioOnly) {
+          // Keep the already-present audio track clocked through its planned
+          // silent gaps; Chromium may otherwise start packets at the first clip.
+          const silence = audioCtx.createConstantSource();
+          silence.offset.value = 0;
+          silence.connect(dest);
+          silence.start();
+          stream = dest.stream;
+        } else for (const track of dest.stream.getAudioTracks()) stream.addTrack(track);
+      }
+      const types = audioOnly ? ["audio/webm;codecs=opus", "audio/webm"] : plan.sfx.length
+        ? ["video/webm;codecs=vp8,opus", "video/webm;codecs=vp9,opus", "video/webm"]
+        : ["video/webm;codecs=vp8", "video/webm;codecs=vp9", "video/webm"];
+      const mime = mp4 ? nativeMp4Type : types.find(type => MediaRecorder.isTypeSupported(type)) || "";
+      if (audioOnly && !mime) throw new Error(words.no_webm);
+      const options = audioOnly ? {} : {videoBitsPerSecond: 2_500_000};
+      recorder = new MediaRecorder(stream, mime ? {...options, mimeType:mime} : options);
     } catch (error) {
-      stream.getTracks().forEach(track => track.stop());
+      stream?.getTracks().forEach(track => track.stop());
+      dest?.stream.getTracks().forEach(track => track.stop());
       try { await audioCtx?.close(); } catch {}
       throw error;
     }
@@ -661,35 +683,41 @@ const playPlan = async ({record = false, format = "webm"} = {}) => {
       throw error;
     }
     started = performance.now();
-    state.playing = {raf: 0, audios, recorder, audioCtx, dest, done, record: true, plan};
+    state.playing = {raf: 0, audios, recorder, audioCtx, dest, done, record: true, plan, stream};
     updateMp4Option(plan);
-    say(mp4 ? words.mp4_exporting : words.exporting);
+    say(mp4 ? words.mp4_exporting : audioOnly ? words.audio_exporting : words.exporting);
   } else {
     state.playing = {raf: 0, audios, record: false, plan};
     say(words.playing);
   }
 
+  const active = state.playing;
   const tick = async now => {
-    if (!state.playing || state.playing.busy) return;
+    if (state.playing !== active || active.busy) return;
     state.playing.busy = true;
     try {
       const elapsed = Math.max(0, now - started);  // The first frame timestamp can precede the click timestamp.
       const position_us = secondsToMediaUs(elapsed / 1000);
       if (position_us >= plan.duration_us) {
         timeline?.position(plan.duration_us);
-        await paint(plan, Math.max(0, plan.duration_us - 1), {toCanvas: record});
+        if (!audioOnly) await paint(plan, Math.max(0, plan.duration_us - 1), {toCanvas: record});
+        if (state.playing !== active) return;
         if (record && recorder?.state === "recording") {
           try { recorder.requestData(); } catch {}
           await new Promise(resolve => setTimeout(resolve, 120));
+          if (state.playing !== active) return;
           recorder.stop();
-          const blob = await state.playing.done;
-          try { state.playing.audioCtx.close(); } catch {}
+          const blob = await active.done;
+          if (state.playing !== active) return;
           if (mp4) {
             const header = new Uint8Array(await blob.slice(0,12).arrayBuffer());
             // MediaRecorder can advertise support without yielding a file. Never rename WebM to MP4.
             if (!/^video\/mp4(?:;|$)/i.test(blob.type) || header.length < 12 ||
                 String.fromCharCode(...header.slice(4,8)) !== "ftyp") say(words.mp4_unavailable);
             else { keep("video-kobo.mp4", blob); say(words.mp4_saved); }
+          } else if (audioOnly) {
+            if (!blob.size || !blob.type.startsWith("audio/webm")) say(words.no_webm);
+            else { keep("audio-kobo.webm", blob); say(words.audio_saved); }
           } else if (!blob.size || !blob.type.startsWith("video/webm")) say(words.no_webm);
           else { keep("video-kobo.webm", blob); say(words.saved_webm); }
         } else say(words.ended);
@@ -698,7 +726,8 @@ const playPlan = async ({record = false, format = "webm"} = {}) => {
         return;
       }
       timeline?.position(position_us);
-      await paint(plan, position_us, {toCanvas: record});
+      if (!audioOnly) await paint(plan, position_us, {toCanvas: record});
+      if (state.playing !== active) return;
       for (const clip of narration) {
         if (spoken.has(clip.id) || position_us < clip.start_us || position_us >= clip.start_us + clip.duration_us) continue;
         spoken.add(clip.id);
@@ -726,12 +755,11 @@ const playPlan = async ({record = false, format = "webm"} = {}) => {
           audio.play().catch(() => {});
         }
       }
-      if (state.playing) state.playing.raf = requestAnimationFrame(tick);
+      if (state.playing === active) active.raf = requestAnimationFrame(tick);
     } catch (error) {
-      stopPlayback();
-      say(words.cannot_play + (error?.message || error));
+      if (state.playing === active) { stopPlayback(); say(words.cannot_play + (error?.message || error)); }
     } finally {
-      if (state.playing) state.playing.busy = false;
+      active.busy = false;
     }
   };
   state.playing.raf = requestAnimationFrame(tick);
@@ -982,7 +1010,7 @@ $("video-export-mp4").onclick = async () => {
   catch { say(words.mp4_unavailable); refreshPreview(); }
 };
 $("video-export").onclick = async () => {
-  if (state.job) return;
+  if (state.job || state.playing?.record) return;
   if (!state.source) return playPlan({record:true}).catch(error => say(words.no_webm + " " + error.message));
   if (!state.story) return;
   const job = state.job = new AbortController();
