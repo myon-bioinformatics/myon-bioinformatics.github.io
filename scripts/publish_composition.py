@@ -110,6 +110,20 @@ def editor_html():
   <div class="ui-studio-row">
     <button class="ui-button" type="button" id="song-track-add" title="{w("song_add_track")}">➕ {w("song_add_track")}</button>
   </div>
+  <div class="ui-studio-row" data-song-pads>
+    <label>{w("song_channel")} <select class="ui-input" id="song-channel" aria-label="{w("song_channel")}"></select></label>
+    <label>{w("song_pad_family")} <select class="ui-input" id="song-pad-family" aria-label="{w("song_pad_family")}">
+      <option value="all">{w("song_pad_all")}</option>
+      <option value="wave">{w("song_pad_wave")}</option>
+      <option value="instrument">{w("song_pad_instrument")}</option>
+      <option value="drum">{w("song_pad_drum")}</option>
+      <option value="sfx">{w("song_pad_sfx")}</option>
+    </select></label>
+    <label>{w("song_pad")} <select class="ui-input" id="song-pad" aria-label="{w("song_pad")}"></select></label>
+    <button class="ui-button" type="button" id="song-pad-preview">{w("song_pad_preview")}</button>
+    <button class="ui-button" type="button" id="song-pad-assign">{w("song_pad_assign")}</button>
+  </div>
+  <p class="ui-status" id="song-pad-status" role="status">{w("song_pad_hint")}</p>
   <div data-song-appearance-host aria-label="{w("studio_track_appearance")}"></div>
   <div id="song-keys" role="group" aria-label="{w("song_keypad")}">
     <div class="listen-piano">""" + "".join(
@@ -220,6 +234,110 @@ def python_sources(root: Path) -> dict[str, str]:
     return sources
 
 
+PAD_SLOTS = 1024
+_WAVE_VOICES = frozenset({"sine", "triangle", "square", "sawtooth"})
+
+
+def _signal(root: Path = Path(__file__).resolve().parents[1]):
+    """SSIS pitch names, from the vendored signal module the composer already uses for ``note_plan``."""
+    return _load_module("portfolio_ssis_signal", root / "vendor/ssislib/signal.py")
+
+
+def note_label(midi: int, root: Path = Path(__file__).resolve().parents[1]) -> str:
+    """Sharp note name of a MIDI number, from SSIS (``C#4``), so a pad and a planned note agree."""
+    signal = _signal(root)
+    return signal.pitch(signal.note_frequency(midi))["note"]
+
+
+def voice_kind(name: str, spec: dict) -> str:
+    """Family of one MAKIMONO voice: wave, instrument, drum kit, or one-shot effect."""
+    if name == "drums":
+        return "drum"
+    urls = (spec.get("options") or {}).get("urls") or {}
+    if spec.get("instrument") == "Sampler" and len(urls) <= 1:
+        return "sfx"
+    if name in _WAVE_VOICES or spec.get("instrument") == "Synth":
+        return "wave"
+    return "instrument"
+
+
+def _home_midi(name: str, spec: dict, kind: str, root: Path) -> int:
+    urls = (spec.get("options") or {}).get("urls") or {}
+    if kind == "drum" and urls:
+        return min(_signal(root).note_number(str(key)) for key in urls)
+    return 60
+
+
+def _extra_pitches(name: str, spec: dict, kind: str, home: int, root: Path) -> list[int]:
+    if kind == "drum":
+        urls = (spec.get("options") or {}).get("urls") or {}
+        return sorted({_signal(root).note_number(str(key)) for key in urls} - {home})
+    return [midi for midi in range(36, 96) if midi != home]
+
+
+def sound_bank(voices: dict, root: Path = Path(__file__).resolve().parents[1]) -> list[dict]:
+    """1024 virtual pads filled from the Tone receipt's voices: each registered voice once, then pitch variants.
+
+    A pad is one playable sound (voice + MIDI pitch). Composition tracks still keep a registered voice name;
+    assigning a pad sets that track's voice. The page builds the same bank from the receipt after it loads.
+    """
+    if not isinstance(voices, dict) or not voices:
+        raise ValueError("sound bank needs the registered voices")
+    ordered = list(voices.items())
+    pads: list[dict] = []
+
+    def push(name: str, spec: dict, midi: int, kind: str) -> None:
+        if len(pads) >= PAD_SLOTS or not 0 <= midi <= 127:
+            return
+        icon = str(spec.get("icon") or "")
+        note = note_label(midi, root)
+        index = len(pads)
+        pads.append({
+            "index": index, "voice": name, "midi": midi, "note": note, "kind": kind,
+            "label": f"{index} · {icon} {name} · {note}".strip(),
+        })
+
+    kinds = {name: voice_kind(name, spec if isinstance(spec, dict) else {}) for name, spec in ordered}
+    homes = {}
+    for name, spec in ordered:
+        spec = spec if isinstance(spec, dict) else {}
+        homes[name] = _home_midi(name, spec, kinds[name], root)
+        push(name, spec, homes[name], kinds[name])
+    queues = []
+    for name, spec in ordered:
+        spec = spec if isinstance(spec, dict) else {}
+        queues.append((name, spec, kinds[name], _extra_pitches(name, spec, kinds[name], homes[name], root)))
+    cursor = [0] * len(queues)
+    while len(pads) < PAD_SLOTS:
+        progressed = False
+        for index, (name, spec, kind, pitches) in enumerate(queues):
+            if cursor[index] < len(pitches):
+                push(name, spec, pitches[cursor[index]], kind)
+                cursor[index] += 1
+                progressed = True
+                if len(pads) >= PAD_SLOTS:
+                    break
+        if not progressed:
+            break
+    # Widen the pitch range only when the registered voices cannot fill 1024 on C2–B6.
+    low, high = 35, 96
+    while len(pads) < PAD_SLOTS and (low >= 0 or high <= 127):
+        for name, spec in ordered:
+            spec = spec if isinstance(spec, dict) else {}
+            if kinds[name] == "drum":
+                continue
+            if low >= 0:
+                push(name, spec, low, kinds[name])
+            if len(pads) < PAD_SLOTS and high <= 127:
+                push(name, spec, high, kinds[name])
+            if len(pads) >= PAD_SLOTS:
+                break
+        low, high = low - 1, high + 1
+    if len(pads) != PAD_SLOTS:
+        raise RuntimeError(f"sound bank filled {len(pads)} pads, expected {PAD_SLOTS}")
+    return pads
+
+
 def number_row(root: Path = Path(__file__).resolve().parents[1]) -> dict[str, list[list[int]]]:
     """⌨️ The number row as each song key's scale: ``{key: [naturals, flats]}``, each the semitones of 1…9 above the C of the
     chosen octave (1 is the key's own note, 8 and 9 are 1 and 2 an octave up; flats a semitone lower). SSIS's note_plan reads
@@ -266,12 +384,93 @@ const player = createAudioPlayer(() => import("../vendor/tone-studio.min.js"), u
 }, {gateRatio: 1}); // The editor's duration already includes its articulation; keep it unchanged.
 // 🎛 The voices MAKIMONO's Tone build registers: its receipt lists them, so every track offers them before Tone loads
 // (each starts on its own: data-track-voice).
+let soundPads = [];
+const PAD_SLOTS = 1024;
+const SHARP_NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
+const noteOfMidi = midi => SHARP_NAMES[((midi % 12) + 12) % 12] + (Math.floor(midi / 12) - 1);
+const midiOfNote = name => {
+  const match = /^([A-G])([#b]?)(-?[0-9])$/.exec(name);
+  if (!match) return null;
+  const step = {C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11}[match[1]] + ({"": 0, "#": 1, b: -1}[match[2]]);
+  const midi = (Number(match[3]) + 1) * 12 + step;
+  return midi >= 0 && midi <= 127 ? midi : null;
+};
+const voiceKind = (name, spec) => {
+  if (name === "drums") return "drum";
+  const urls = spec?.options?.urls ?? {};
+  if (spec?.instrument === "Sampler" && Object.keys(urls).length <= 1) return "sfx";
+  if (["sine", "triangle", "square", "sawtooth"].includes(name) || spec?.instrument === "Synth") return "wave";
+  return "instrument";
+};
+const buildSoundPads = voices => {
+  const ordered = Object.entries(voices ?? {});
+  const pads = [];
+  const push = (name, spec, midi, kind) => {
+    if (pads.length >= PAD_SLOTS || midi < 0 || midi > 127) return;
+    const note = noteOfMidi(midi), index = pads.length;
+    pads.push({index, voice: name, midi, note, kind, label: `${index} · ${spec.icon ?? ""} ${name} · ${note}`.trim()});
+  };
+  const kinds = Object.fromEntries(ordered.map(([name, spec]) => [name, voiceKind(name, spec)]));
+  const homes = {};
+  for (const [name, spec] of ordered) {
+    const urls = spec?.options?.urls ?? {};
+    const kind = kinds[name];
+    const keys = Object.keys(urls).map(midiOfNote).filter(midi => midi !== null);
+    homes[name] = kind === "drum" && keys.length ? Math.min(...keys) : 60;
+    push(name, spec, homes[name], kind);
+  }
+  const queues = ordered.map(([name, spec]) => {
+    const kind = kinds[name], urls = spec?.options?.urls ?? {};
+    const pitches = kind === "drum"
+      ? [...new Set(Object.keys(urls).map(midiOfNote).filter(midi => midi !== null && midi !== homes[name]))].sort((a, b) => a - b)
+      : Array.from({length: 60}, (_, i) => 36 + i).filter(midi => midi !== homes[name]);
+    return [name, spec, kind, pitches];
+  });
+  const cursor = queues.map(() => 0);
+  while (pads.length < PAD_SLOTS) {
+    let progressed = false;
+    for (let i = 0; i < queues.length && pads.length < PAD_SLOTS; i++) {
+      const [name, spec, kind, pitches] = queues[i];
+      if (cursor[i] < pitches.length) {
+        push(name, spec, pitches[cursor[i]++], kind);
+        progressed = true;
+      }
+    }
+    if (!progressed) break;
+  }
+  let low = 35, high = 96;
+  while (pads.length < PAD_SLOTS && (low >= 0 || high <= 127)) {
+    for (const [name, spec] of ordered) {
+      if (kinds[name] === "drum") continue;
+      if (low >= 0) push(name, spec, low, kinds[name]);
+      if (pads.length < PAD_SLOTS && high <= 127) push(name, spec, high, kinds[name]);
+      if (pads.length >= PAD_SLOTS) break;
+    }
+    low -= 1;
+    high += 1;
+  }
+  return pads;
+};
+const fillPadSelect = () => {
+  const family = home.querySelector("#song-pad-family")?.value || "all";
+  const select = home.querySelector("#song-pad");
+  if (!select) return;
+  const shown = soundPads.filter(pad => family === "all" || pad.kind === family);
+  select.replaceChildren(...shown.map(pad => new Option(pad.label, String(pad.index))));
+};
+home.querySelector("#song-pad-family")?.addEventListener("change", fillPadSelect);
 fetch(new URL("../vendor/tone-studio.build.json", import.meta.url)).then(r => r.ok ? r.json() : null).then(receipt => {
   const voices = Object.entries(receipt?.voices ?? {});
   for (const voice of voices.length ? home.querySelectorAll("[data-track-voice]") : []) {
     voice.replaceChildren(...voices.map(([name, {icon}]) => new Option(`${icon} ${name}`, name)));
     if (Object.hasOwn(receipt.voices, voice.dataset.trackVoice)) voice.value = voice.dataset.trackVoice;
     voice.parentElement.hidden = false;
+  }
+  if (voices.length) {
+    soundPads = buildSoundPads(receipt.voices);
+    fillPadSelect();
+    const status = home.querySelector("#song-pad-status");
+    if (status && soundPads.length === PAD_SLOTS) status.textContent = words.song_pad_ready.replace("{count}", String(soundPads.length));
   }
 }).catch(() => {});
 const stop = () => {
@@ -417,7 +616,18 @@ if (editor) {
     host.append(box);
     syncTrackChrome(box);
     appearancePanel?.refreshOptions();
+    syncChannels();
     return box;
+  };
+  const syncChannels = () => {
+    const select = $("song-channel");
+    if (!select) return;
+    const chosen = select.value;
+    select.replaceChildren(...trackBoxes().map((box, index) => {
+      const name = box.querySelector("[data-track-name]")?.value?.trim() || box.dataset.songTrack || word("song_track_default", {n: index + 1});
+      return new Option(`${index + 1} · ${name}`, box.dataset.trackId);
+    }));
+    if ([...select.options].some(option => option.value === chosen)) select.value = chosen;
   };
   const ensureTrackBoxes = count => {
     while (trackBoxes().length < count) addTrackBox({});
@@ -474,12 +684,14 @@ if (editor) {
     boxes.forEach((box, index) => applyTrack(box, restored[index].track));
     syncAllTrackChrome();
     appearancePanel?.refreshOptions();
+    syncChannels();
   };
   editor.querySelector("[data-song-tracks]").addEventListener("input", ({target}) => {
     const box = target.closest("[data-song-track]");
     if (box && target.matches("[data-track-name]")) {
       syncTrackChrome(box);
       appearancePanel?.refreshOptions();
+      syncChannels();
     }
   });
   editor.querySelector("[data-song-tracks]").addEventListener("click", ({target}) => {
@@ -489,6 +701,7 @@ if (editor) {
     trackAppearances.delete(removed.dataset.trackId);
     removed.remove();
     appearancePanel?.refreshOptions();
+    syncChannels();
     keepDraft();
   });
   $("song-track-add")?.addEventListener("click", () => {
@@ -868,6 +1081,32 @@ if (editor) {
       if ($("song-cochlea-canvas")?.closest("details")?.open) startCochleaLoop(550);
     } catch { playWaveKey(midi, "triangle"); }
   };
+  const FLAT_KEYS = ["C", "D♭", "D", "E♭", "E", "F", "G♭", "G", "A♭", "A", "B♭", "B"];
+  const selectedPad = () => soundPads.find(pad => String(pad.index) === $("song-pad")?.value) ?? null;
+  const selectedChannel = () => trackBoxes().find(box => box.dataset.trackId === $("song-channel")?.value) ?? trackBoxes()[0];
+  syncChannels();
+  $("song-channel")?.addEventListener("change", () => {
+    const box = selectedChannel();
+    box?.scrollIntoView({block: "nearest"});
+    box?.querySelector("[data-track-text]")?.focus();
+  });
+  $("song-pad-preview")?.addEventListener("click", () => {
+    const pad = selectedPad();
+    if (!pad) return $("song-pad-status").textContent = words.song_pad_empty;
+    playKey(FLAT_KEYS[pad.midi % 12], Math.floor(pad.midi / 12) - 1, 0, pad.voice);
+    $("song-pad-status").textContent = pad.label;
+  });
+  $("song-pad-assign")?.addEventListener("click", () => {
+    const pad = selectedPad(), box = selectedChannel();
+    const voice = box?.querySelector("[data-track-voice]");
+    if (!pad || !voice) return $("song-pad-status").textContent = words.song_pad_empty;
+    voice.dataset.trackVoice = pad.voice;
+    if ([...voice.options].some(option => option.value === pad.voice)) voice.value = pad.voice;
+    voice.dispatchEvent(new Event("change", {bubbles: true}));
+    keepDraft();
+    const channel = box.querySelector("[data-track-name]")?.value?.trim() || box.dataset.songTrack;
+    $("song-pad-status").textContent = word("song_pad_assigned", {channel, pad: pad.label});
+  });
   const xyPad = $("song-xy-pad");
   if (xyPad) {
     const KEY_ROOTS = {C: 0, "D♭": 1, D: 2, "E♭": 3, E: 4, F: 5, "G♭": 6, G: 7, "A♭": 8, A: 9, "B♭": 10, B: 11};
@@ -1212,6 +1451,7 @@ if (editor) {
   } catch { /* Leave unreadable draft bytes in place until the user edits. */ }
   syncAllTrackChrome();
   appearancePanel?.refreshOptions();
+  syncChannels();
   for (const kind of ["input", "change"]) editor.addEventListener(kind, ({target}) => {
     if (target.closest("[data-song-tracks]") || ["song-key", "song-bpm", "song-order", "song-lyrics"].includes(target.id)) keepDraft();
   });
