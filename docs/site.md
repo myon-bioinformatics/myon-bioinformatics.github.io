@@ -61,26 +61,26 @@ profile:
       items[4]:
         - name: Bioinformatics
           level: 85
+        - name: "GUI / Desktop"
+          level: 80
         - name: "Network Security"
           level: 75
         - name: "Backend / API"
           level: 65
-        - name: "GUI / Desktop"
-          level: 80
     - category: "Tools & Infra"
       items[7]:
         - name: "Linux / CLI"
           level: 85
-        - name: Docker
-          level: 60
+        - name: "Git / GitHub"
+          level: 80
         - name: AWS
           level: 70
         - name: Azure
           level: 70
-        - name: "Git / GitHub"
-          level: 80
         - name: "Wireshark / Scapy / Ghidra"
           level: 70
+        - name: Docker
+          level: 60
         - name: "Flutter / Dart"
           level: 60
   career[5]:
@@ -2212,14 +2212,14 @@ words[52]{name,text}:
   g_area,Google Maps（範囲）
   a_area,Apple Maps（範囲）
 places[8]{id,label,lat,lon}:
-  tokyo-station,東京駅,35.681236,139.767125
-  nagoya-station,名古屋駅,35.170915,136.881537
-  osaka-station,大阪駅,34.702485,135.495951
-  kyoto-station,京都駅,34.985849,135.758767
   sapporo-station,札幌駅,43.068661,141.350755
-  hakata-station,博多駅,33.589728,130.420727
-  nagoya-dome,バンテリンドーム ナゴヤ,35.185833,136.947778
+  tokyo-station,東京駅,35.681236,139.767125
   mount-fuji,富士山（剣ヶ峰）,35.360556,138.727778
+  nagoya-station,名古屋駅,35.170915,136.881537
+  nagoya-dome,バンテリンドーム ナゴヤ,35.185833,136.947778
+  kyoto-station,京都駅,34.985849,135.758767
+  osaka-station,大阪駅,34.702485,135.495951
+  hakata-station,博多駅,33.589728,130.420727
 tokyo[2]{name,text}:
   link,この地点の地図URL・座標ピン留め
   noscript,座標の入力・ピン留めにはJavaScriptが必要です。
