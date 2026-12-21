@@ -1857,7 +1857,7 @@ def test_chat_in_chromium_is_shared_by_the_front_page_header():
     assert front.count('data-menu="chat"') == 1 and '<section class="ui-chat" id="tools-chat" data-ui-chat' in front
     assert json.loads(re.search(r'id="chat-config">(.*?)</script>', front).group(1)) == {
         'runtime': CHAT.RUNTIME, 'index': 'media/chat/index.json', 'base': 'media/chat/', 'sources': PAGES.CHAT_SOURCES,
-        'nli': PAGES.ASSET_BASE + 'js/nli-judge.js',
+        'nli': PAGES.ASSET_BASE + 'js/nli-judge.js', 'report': CHAT.REPORT_LIMITS,
         'words': {name: text for name, text in CHAT.WORDS.items() if name.startswith('script_') or name == 'index_none'}}
     client = f'./{PAGES.ASSET_BASE}js/async-task.js'
     assert f'import {{pythonRoom}} from "{client}"' in front and (SITE / client).is_file()
