@@ -1135,7 +1135,7 @@ const python = async (name, args = [], kwargs) => {
   await boot();
   return room.call(name, args, kwargs);
 };
-const generateAnswer=createLocalModel(cfg.runtime);   // 🧠 PSWB's memory guard: desktop Chrome's just-under-4 GB heap already counts as full (PSWB #597)
+const generateAnswer=createLocalModel(cfg.runtime,{leanGb:3});   // 🧠 lean (half the context, no 🔧) below 3 GB: CI's Chromium still reads lean under PSWB's default 4 even after PSWB #597, and /ask's 1349-token prompt does not fit lean's 1024
 let nliJudge;
 // 🤖 The page's one /ask pattern: is it /ask, and with --nli? chat.py's _ask_question strips both from the question.
 const ASK = /^\s*\/ask(?:\s+(--nli))?(?=\s|$)/i;
