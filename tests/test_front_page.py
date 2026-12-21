@@ -2279,6 +2279,15 @@ def test_music_keyboard_required_regions_and_pointer_targets(site, browser, widt
                 ]
                 with pytest.raises(ValueError, match=f"inconsistent layout checkpoint {removed[0]} evidence"):
                     evaluate_layout_checkpoint(altered, allow_overlap=True)
+        # A permissive overlap policy cannot waive an incomplete sampling window.
+        for field in ("duration_ms", "elapsed_ms", "sampled_ms",
+                      "first_frame_ms", "max_frame_gap_ms"):
+            assert field in receipt
+            altered = {key: value for key, value in receipt.items() if key != field}
+            with pytest.raises(ValueError, match="inconsistent layout checkpoint sampling window"):
+                evaluate_layout_checkpoint(altered, allow_overlap=True)
+        with pytest.raises(ValueError, match="inconsistent layout checkpoint sampling window"):
+            evaluate_layout_checkpoint({**receipt, "sampled_ms": 0}, allow_overlap=True)
         assert json.dumps(receipt, sort_keys=True) == original
         # Real pointer actions must go to the intended key, exactly once.
         piano.evaluate("""el => { window.keyboardHits = []; el.addEventListener('click', e =>
