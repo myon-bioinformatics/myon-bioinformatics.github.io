@@ -192,8 +192,7 @@ def model_panel(ui):
 <textarea class="ui-input" id="model-source" rows="15" spellcheck="false" autocomplete="off" placeholder="{source}">{specimen}</textarea></label>
 </div><noscript><p>{noscript}</p></noscript></main>""".format_map(values)
     runtime = rich["_module"]("rich_markdown_chat", ROOT / "scripts/chat.py").RUNTIME["pyodide"]
-    sources = {f"toon_format/{path.name}": path.read_text(encoding="utf-8")
-               for path in sorted((ROOT / "vendor/toon_format").glob("*.py"))}
+    sources = rich["toon_sources"]()
     sources["ironlib/json_structure.py"] = (ROOT / "vendor/ironlib/json_structure.py").read_text(encoding="utf-8")
     sources["mesh_toon.py"] = """import json
 from ironlib.json_structure import dump_toon, parse_toon

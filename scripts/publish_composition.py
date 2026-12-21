@@ -230,9 +230,7 @@ def python_sources(root: Path) -> dict[str, str]:
                "song_toon.py": (root / "scripts/song_toon.py").read_text(encoding="utf-8"),
                **{name: (root / "vendor" / name).read_text(encoding="utf-8")
                   for name in ("queryu.py", "ssislib/signal.py", "ironlib/music_xml.py", "ironlib/xml_structure.py", "ironlib/json_structure.py")}}
-    for path in sorted((root / "vendor/toon_format").glob("*.py")):
-        sources[f"toon_format/{path.name}"] = path.read_text(encoding="utf-8")
-    return sources
+    return sources | _rm.toon_sources(root)
 
 
 PAD_SLOTS = 1024

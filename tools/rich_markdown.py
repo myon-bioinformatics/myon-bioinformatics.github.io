@@ -740,6 +740,13 @@ def _toon_codec():
     return module
 
 
+def toon_sources(root=ROOT):
+    """The pinned TOON codec as a Python room lays it out (``toon_format/<file>`` → text): the official source subset MAKIMONO
+    selects, with its license. Every room that reads TOON (📝 this tool, 💬 the chat, 💾 the save room, 🧊 🎵) ships these (#622)."""
+    return {f"toon_format/{name}": (Path(root) / "vendor/toon_format" / name).read_text(encoding="utf-8")
+            for name in ("__init__.py", "_api.py", "_decoder.py", "_encoder.py", "_errors.py", "_text.py", "LICENSE")}
+
+
 def preset_entries():
     """Read the ordered document catalogue at build time, not in the editor worker."""
     data = _toon_codec().loads((ROOT / PRESET_MANIFEST).read_text(encoding="utf-8"))
@@ -1516,10 +1523,6 @@ def panel(ui):
                 "json_structure.py", "page_ooxml.py", "pptx_mapping.py", "slide_shell.json", "xlsx_ooxml.py", "xlsx_spec.py", "xml_structure.py")}}
     # 🪄 FFSS's circuit engine, so an ffss fence typed in the room is computed there too.
     room.update({f"fluidlib/{name}": ROOT / "vendor/fluidlib" / name for name in ("fixedq.py", "fluids.py", "moniac_engine.py")})
-    # Exactly the official source subset selected by MAKIMONO, plus its license.
-    room.update({f"toon_format/{name}": ROOT / "vendor/toon_format" / name
-                 for name in ("__init__.py", "_api.py", "_decoder.py", "_encoder.py",
-                              "_errors.py", "_text.py", "LICENSE")})
     assets = {}
     if build_time:
         modules = ROOT / ".test-deps/makimono/modules"
@@ -1528,7 +1531,7 @@ def panel(ui):
                      "shiki.LICENSE.txt", "temml.LICENSE.txt", "shiki.build.json", "temml.build.json"):
             assets[f"tools/rich-markdown/{name}"] = (modules / name).read_bytes()
     return {**assets, f"tools/#{TOOL}": page,
-            ROOM: json.dumps({name: Path(path).read_text(encoding="utf-8") for name, path in room.items()}
+            ROOM: json.dumps({name: Path(path).read_text(encoding="utf-8") for name, path in room.items()} | toon_sources()
                              | {"rich_markdown_drawn.json": json.dumps(drawn, ensure_ascii=False)}, ensure_ascii=False)}
 
 
