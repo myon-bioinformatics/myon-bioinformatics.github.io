@@ -419,7 +419,7 @@ jobs:
     if: github.event_name != 'pull_request' && needs.changes.outputs.full == 'true'
     permissions:
       contents: write
-    uses: myon-bioinformatics/myon-bioinformatics/.github/workflows/reusable-evidence-commit.yml@main
+    uses: myon-bioinformatics/myon-bioinformatics/.github/workflows/reusable-evidence-commit.yml@de703cc2c1dbd71c867763f06432689febf183bf
     with:
       artifact: portfolio-browser-evidence-front
       files: >-
@@ -432,7 +432,7 @@ jobs:
     if: ${{ !cancelled() && needs.browser.result == 'success' && needs.evidence-front.result != 'failure' && github.event_name != 'pull_request' && needs.changes.outputs.world == 'true' }}
     permissions:
       contents: write
-    uses: myon-bioinformatics/myon-bioinformatics/.github/workflows/reusable-evidence-commit.yml@main
+    uses: myon-bioinformatics/myon-bioinformatics/.github/workflows/reusable-evidence-commit.yml@de703cc2c1dbd71c867763f06432689febf183bf
     with:
       artifact: portfolio-browser-evidence-world
       files: docs/evidence/tools-chrome.gif=tools-chrome/tools-chrome-star-and-language-*.gif

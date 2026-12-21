@@ -19,6 +19,7 @@ PARENT_HANDOFF_PIN = "main"  # 🔁 own sources follow main
 PARENT_SUITE_SELECTION_PIN = "main"  # 🔁 own sources follow main
 PARENT_PARITY_PIN = "main"  # 🔁 own sources follow main
 PARENT_CHROMIUM_PIN = "main"  # 🔁 own sources follow main
+PARENT_EVIDENCE_COMMIT_PIN = "de703cc2c1dbd71c867763f06432689febf183bf"  # 🔒 reviewed write-capable provider
 
 
 def test_vendor_lock_matches_checked_in_bytes_and_accepted_commits():
@@ -31,7 +32,7 @@ def test_vendor_lock_matches_checked_in_bytes_and_accepted_commits():
 
 def test_parent_workflow_references_use_reviewed_rollout_commit():
     pins = fleet.parent_refs(ROOT, skip=(".vendor-sync-tools",))
-    assert set(pins) == {"main"}, pins  # 🔁 every parent reference follows main
+    assert set(pins) == {"main", PARENT_EVIDENCE_COMMIT_PIN}, pins  # 🔁 normal providers follow main; write-capable evidence is immutable
     assert f"uses: {fleet.PARENT}/.github/workflows/reusable-actionlint.yml@{PARENT_ACTIONLINT_PIN}" in fleet.workflow_job(ROOT, "actionlint", "ci.yml")
     for job, workflow in (("static", "ci.yml"), ("build", "pages.yml")):
         assert "fleet_records.py" not in fleet.workflow_job(ROOT, job, workflow)      # 🧭 the operations view is retired
@@ -44,6 +45,10 @@ def test_parent_workflow_references_use_reviewed_rollout_commit():
     assert "needs.changes.result != 'success'" in lint
     assert "needs.changes.outputs.workflow_changed != 'false'" in lint
     assert "enforce-rfp: true" in lint
+    for job in ("evidence-front", "evidence-world"):
+        evidence = fleet.workflow_job(ROOT, job, "ci.yml")
+        assert f"uses: {fleet.PARENT}/.github/workflows/reusable-evidence-commit.yml@{PARENT_EVIDENCE_COMMIT_PIN}" in evidence
+        assert "contents: write" in evidence
 
 
 def test_makimono_browser_builder_checkout_includes_canonical_cache_provider():
