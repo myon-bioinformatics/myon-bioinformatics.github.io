@@ -3898,7 +3898,7 @@ def test_chat_in_chromium_with_pyodide_and_a_gif():
             chat_input = page.locator('[data-chat-input]')
             for width in (320, 1280):
                 page.set_viewport_size({'width': width, 'height': 800})
-                assert send.inner_text() == 'Send'
+                assert send.inner_text() == '📤'
                 button_box, input_box = send.bounding_box(), chat_input.bounding_box()
                 assert button_box and input_box and button_box['height'] < input_box['height']
                 assert abs(button_box['y'] + button_box['height'] - input_box['y'] - input_box['height']) <= 1
@@ -3917,8 +3917,12 @@ def test_chat_in_chromium_with_pyodide_and_a_gif():
                 page.wait_for_function('n => document.querySelectorAll("[data-chat-who=bot]").length > n'
                                        ' && !document.querySelector("[data-chat-send]").disabled', arg=count, timeout=300_000)
                 if done:
-                    page.wait_for_function('t => document.querySelector("[data-chat-who=bot]:last-child").textContent.includes(t)',
-                                           arg=done, timeout=300_000)
+                    try:
+                        page.wait_for_function('t => document.querySelector("[data-chat-who=bot]:last-child").textContent.includes(t)',
+                                               arg=done, timeout=300_000)
+                    except sync_api.TimeoutError:   # 🔎 say what the bot showed instead
+                        raise AssertionError((text, done, bot.last.inner_text(), page.locator('[data-chat-status]').text_content(),
+                                              page.evaluate('[navigator.deviceMemory, performance.memory?.jsHeapSizeLimit]'))) from None
                 reply = bot.last.inner_text()
                 assert expect in reply, (text, reply)
                 frames.append((page.screenshot(), f'💬 {text or tap}'[:120]))
