@@ -3917,8 +3917,11 @@ def test_chat_in_chromium_with_pyodide_and_a_gif():
                 page.wait_for_function('n => document.querySelectorAll("[data-chat-who=bot]").length > n'
                                        ' && !document.querySelector("[data-chat-send]").disabled', arg=count, timeout=300_000)
                 if done:
-                    page.wait_for_function('t => document.querySelector("[data-chat-who=bot]:last-child").textContent.includes(t)',
-                                           arg=done, timeout=300_000)
+                    try:
+                        page.wait_for_function('t => document.querySelector("[data-chat-who=bot]:last-child").textContent.includes(t)',
+                                               arg=done, timeout=300_000)
+                    except sync_api.TimeoutError:   # 🔎 say what the bot showed instead
+                        raise AssertionError((text, done, bot.last.inner_text(), page.locator('[data-chat-status]').text_content())) from None
                 reply = bot.last.inner_text()
                 assert expect in reply, (text, reply)
                 frames.append((page.screenshot(), f'💬 {text or tap}'[:120]))
