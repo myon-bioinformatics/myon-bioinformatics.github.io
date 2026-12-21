@@ -1950,7 +1950,8 @@ def render_shell(ui, panels: dict[str, tuple[bytes | None, str | None]], samples
     sheet = posixpath.relpath(ASSET_BASE + 'css/bundle.css', posixpath.dirname(SHELL_PAGE))          # 🎨 the shared sheet, one file for both
     # The Tools side rail is fixed on desktop and can overlap the open settings panel.
     css = screen['css'] + '\n#tools-chrome .ui-world-tools [data-menu="settings"] > .ui-world-panel{z-index:3}' + TOOL_WORLD_RAIL_CSS
-    page = ui.render_document(title='🧰 Tools', theme='modern', trusted_html=mark, css=css)
+    page = ui.render_document(title='🧰 Tools', theme='modern', trusted_html=mark, css=css,
+                              url=_site_url().rstrip('/') + '/' + posixpath.dirname(SHELL_PAGE) + '/')   # 🔗 canonical + og:url (#735 C)
     # 📱 Share and browser-chrome meta, as the front page's head_html writes them (#621).
     meta = (f'<meta name="description" content="{html.escape(description, quote=True)}">'
             '<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">'
