@@ -443,7 +443,7 @@ uv run --locked --only-group browser python -m pytest tests/test_site.py -k chat
 
 カードの文言や DRAgoWing のピンを変えるときの手順:
 
-1. DRAgoWing のピンを動かすときは、`vendor.lock.json` の DRAgoWing の 3 行の `ref` と `commit` を新しいコミットのフル SHA にします。そのコミットのファイルを `vendor/dragowing/` に置き直し、`blob_sha` と `sha256` を書き直します。CI の Vendor lock と同じ `python -S vendor_sync.py check --manifest vendor.lock.json` で確かめられます。
+1. DRAgoWing のピンを動かすときは、`vendor.lock.json` の DRAgoWing の 5 行の `commit` を新しいコミットのフル SHA にします（`ref` は `main` のまま）。そのコミットのファイルを `vendor/dragowing/` に置き直し、`blob_sha` と `sha256` を書き直します。CI の Vendor lock と同じ `python -S vendor_sync.py check --manifest vendor.lock.json` で確かめられます。
 2. `uv run --locked python scripts/project_pages.py --refresh-content` で、README の道具の表と公開 JSON を書き直します。カードの題名や説明を変えたときも同じです。
 3. `uv run --locked python -m pytest tests/test_listen_lab.py tests/test_fleet.py tests/test_site.py` で確かめます。
 

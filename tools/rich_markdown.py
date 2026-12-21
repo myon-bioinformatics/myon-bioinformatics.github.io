@@ -115,6 +115,8 @@ PREVIEW_CSS = """
 # its native width scrolls in place and tables wrap, so a long line never widens the page.
 MANUSCRIPT_CSS = (".manuscript-panel{min-width:0;overflow-wrap:anywhere}.manuscript-panel pre{max-width:100%;overflow-x:auto}"
                   ".manuscript-edit{margin:0;text-align:end}.manuscript-edit a{text-decoration:none}"
+                  # 📐 no lone "す。" or one-character heading line (#627): the browser balances headings and evens out paragraphs
+                  ".manuscript-panel :is(h1,h2,h3,h4,h5,h6){text-wrap:balance}.manuscript-panel :is(p,li,figcaption){text-wrap:pretty}"
                   ".manuscript-panel table{width:100%;max-width:100%;table-layout:fixed}"
                   # 📐 the prose above and below an app lines up with the app's own main.ui-page (#620: it met the screen's edge)
                   ".tool-manuscript{box-sizing:border-box;max-width:var(--ui-max);margin-inline:auto;padding-inline:var(--ui-space)}"
@@ -210,8 +212,8 @@ const initialPreset = cfg.source, initialFragment = article.innerHTML;   // 📂
 let presetValue = initialPreset, presetText = box.value;
 const selectManuscript = value => {
   presetValue = value;
-  const note = /^docs\/(.+)\.md$/.exec(value)?.[1] ?? '';
-  for (const pick of document.querySelectorAll('[data-chrome-choice="note"]')) pick.value = value === initialPreset ? '' : note;
+  const note = Object.keys(cfg.note_paths).find(key => cfg.note_paths[key] === value);
+  for (const pick of document.querySelectorAll('[data-chrome-choice="note"]')) pick.value = note ?? 'choose-document';
 };
 const python = async (progress, name, ...args) => {                       // 🐍 this tool's own module, in MAKIMONO's Pyodide room
   room ??= pythonRoom({runtime: cfg.pyodide, sources: new URL(cfg.sources, location.href).href, module: 'makimono_pyodide'});
@@ -439,9 +441,13 @@ box.addEventListener('input', () => {
 });
 document.addEventListener('ui-chrome-action', async event => {
   const {key, value} = event.detail || {};
-  const name = key === 'note' ? value : key, path = Object.keys(cfg.presets).find(p => p === `docs/${name}.md` || p.endsWith('#' + name)),
-    next = cfg.presets[path];
-  if (typeof next !== 'string' || !event.target.contains?.(box)) return;
+  if (!event.target.contains?.(box)) return;
+  const path = key === 'note'
+    ? (Object.hasOwn(cfg.note_paths, value) ? cfg.note_paths[value] : undefined)
+    : Object.keys(cfg.presets).find(p => p === `docs/${key}.md` || p.endsWith('#' + key));
+  const next = cfg.presets[path];
+  if (key === 'note' && value === 'choose-document') { selectManuscript(presetValue); return; }
+  if (typeof next !== 'string') return;
   const english = document.querySelector('[data-ui-chrome]')?.lang === 'en';
   if (box.value !== presetText && box.value !== next && !window.confirm(english
     ? 'Replace the current Markdown draft with the selected document?'
@@ -1291,10 +1297,14 @@ def panel(ui):
     gathers = [path for path, _ in entries if GATHER.search(read(path))]
     notes = [{"label": label, "value": page_key(path)} for path, label in entries if path not in gathers]
     whole_site = [path for path in gathers if re.search(r"^\s*pages: site\s*$", GATHER.search(read(path))[1], re.M)]
-    # PySaiyanWeBoo chrome: one pull-down holds 2..24 options (raised from 16 for catalogue growth).
-    if len(notes) > 24:
-        raise ValueError(f"📂 📚 lists up to 24 notes beside the handbook, not {len(notes)}")
-    opens = ([{"label": "📚 解説ノート", "key": "note", "options": notes}] if len(notes) > 1
+    note_paths = {page_key(path): path for path, _ in entries if path not in gathers}
+    if len(note_paths) != len(notes) or "choose-document" in note_paths:
+        raise ValueError("📂 📚 document keys must be unique")
+    # Reserve the first choice so the first real document can be selected on a native dropdown.
+    if len(notes) > 23:
+        raise ValueError(f"📂 📚 lists up to 23 notes beside the handbook, not {len(notes)}")
+    opens = ([{"label": "📚 ライブラリから選択", "key": "note",
+               "options": [{"label": "ライブラリから選択", "value": "choose-document"}, *notes]}] if len(notes) > 1
              else [{"label": note["label"], "key": note["value"]} for note in notes])
     opens += [{"label": dict(entries)[path], "key": page_key(path)} for path in gathers]
     drawn_html = "".join(fragments.values())
@@ -1304,6 +1314,7 @@ def panel(ui):
                          "languages": list(build_time), "manuscript_mib": MANUSCRIPT_MIB,
                          "paged_css": shared_css + PREVIEW_CSS + PAGED_CSS,
                          "presets": {**presets_map, **{path: text for path, text in site_edits().items() if path not in presets_map}}, "source": SOURCE,
+                         "note_paths": note_paths,
                          "preset_fragments": {path: markup for path, markup in fragments.items()
                                               if path != SOURCE and path not in whole_site}}).replace("<", "\\u003c")
     equation_exchange = (
@@ -1512,7 +1523,7 @@ def _site_page(text, page):
     pages = site_split(text)
     if not page:
         return pages[0]
-    titles = {}
+    titles = {"document-library": "📚 文書ライブラリ"}
     for body in TOON_FENCE.findall(pages[0]):
         written = _toon_codec().loads(body, strict=True)
         titles |= {row["id"]: row["title"] for row in (written.get("tools", []) if isinstance(written, dict) else [])}
@@ -1760,6 +1771,7 @@ def around_app(ui, page, source, tool):
     Content-Security-Policy), so its words, tables and figures are edited in Markdown＋TOON and the app stays the app.
     The ``# `` line is the card's title, which the app's screen already shows."""
     import ascii_artist as aa
+    import markdown as md
     from pswlib import render_market as market
 
     text, helps = help_parts(ui, read(source), tool)
@@ -1774,7 +1786,8 @@ def around_app(ui, page, source, tool):
             fragment = render_fragment(gathered_markdown(part, notes), build_time={}, ffss_all_axes=True).strip()
             page = ui.add_part(page, {"html": f'<section class="manuscript-panel tool-manuscript" data-manuscript="{html.escape(source, quote=True)}" '
                                               f'data-at="{where}">{edit_link(source) if where == "top" else ""}<article>{fragment}</article></section>',
-                                      "css": market.fragment_css(fragment, ascii_artist=aa) + MANUSCRIPT_CSS + studio_css(fragment)}, at=where, scope=".tool-manuscript")
+                                      "css": market.fragment_css(fragment, ascii_artist=aa) + notation_css(fragment, md) + MANUSCRIPT_CSS
+                                             + studio_css(fragment)}, at=where, scope=".tool-manuscript")   # 🎨 alerts, footnotes, badges (#620)
     for part in helps:
         page = ui.add_part(page, part, at="bottom")
     return page
@@ -1784,6 +1797,7 @@ def manuscript_panel(ui, source):
     """🧰 A tool whose #panel is only a Markdown＋TOON manuscript (docs/site.md 🧰 Tools ``pages``): its ``# `` line is the
     title, its ``gather:`` fences are filled from the catalogue's notes, and the rest renders like any rich document."""
     import ascii_artist as aa
+    import markdown as md
     from pswlib import render_market as market
 
     text, helps = help_parts(ui, read(source), page_key(source))
@@ -1794,7 +1808,7 @@ def manuscript_panel(ui, source):
     fragment = render_fragment(gathered_markdown(text, notes), build_time={}, ffss_all_axes=True)
     page = ui.render_document(title=title[1].strip(), theme="github-like",
                               trusted_html='<main class="manuscript-panel">' + edit_link(source) + '<article>' + fragment + "</article></main>",
-                              css=market.fragment_css(fragment, ascii_artist=aa) + MANUSCRIPT_CSS + studio_css(fragment))
+                              css=market.fragment_css(fragment, ascii_artist=aa) + notation_css(fragment, md) + MANUSCRIPT_CSS + studio_css(fragment))
     for part in helps:
         page = ui.add_part(page, part, at="bottom")
     return page

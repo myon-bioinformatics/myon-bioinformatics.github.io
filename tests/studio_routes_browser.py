@@ -30,7 +30,7 @@ def open_document(page, path):
     if path == "docs/site.md#handbook":
         menu.locator('[data-chrome-action="handbook"]').click()
     else:
-        menu.locator('[data-chrome-choice="note"]').select_option(path[5:-3])
+        menu.locator('[data-chrome-choice="note"]').select_option(path.partition('#')[2] or Path(path).stem)
 
 
 @pytest.fixture(scope="module")
@@ -2175,9 +2175,9 @@ def test_rich_markdown_live_esm_matches_build_and_loads_only_on_edit(staged_chro
         draft = "## unsaved preset draft\n"
         box.fill(draft)
         page.once("dialog", lambda dialog: dialog.dismiss())
-        open_document(page, "docs/fluidized-filter.md")
+        open_document(page, "docs/site.md#document-library")
         expect(box).to_have_value(draft)
-        expect(preset).to_have_value("")
+        expect(preset).to_have_value("choose-document")
         page.evaluate("""() => {
             const original = File.prototype.arrayBuffer;
             File.prototype.arrayBuffer = function () {

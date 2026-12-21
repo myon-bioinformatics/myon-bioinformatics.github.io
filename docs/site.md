@@ -322,7 +322,7 @@ app: better-than-word
 | 操作 | 場所 | できること |
 | --- | --- | --- |
 | 🔍 | 原稿の上 | 仕上がり・改ページプレビュー・中間データ（ブロック・HTML・見出しとリンク・Base64）を切り替える |
-| 📂 | サイド | 📗 手引きと 📚 解説ノートを開く。Markdown・Word・HTML・CSV・JSON・TXT・データ・コード・Base64 を読み込む |
+| 📂 | サイド | 📗 手引きと 📚 ライブラリから事例集・解説ノートを開く。Markdown・Word・HTML・CSV・JSON・TXT・データ・コード・Base64 を読み込む |
 | 💾 | サイド | 📂 と同じ並びで保存し、PowerPoint・Excel にも書き出す |
 | 📋 | サイド | 原稿や中間データをコピー |
 
@@ -2260,7 +2260,7 @@ app: worlds
 | --- | --- |
 | 🌍 ワールド | いま歩いている空間。🧑 で主人公の様子 |
 | 🐉 竜と秘宝 | 集めた秘宝と、まだの秘宝の取り方 |
-| ☰ | この階の場所の一覧。選ぶとそこへ歩く |
+| 📍 | この階の場所の一覧。選ぶとそこへ歩く |
 | ⭐ 🎒 🕹️ | お気に入り・持ち物・設定（一時停止・絵文字・言語・拡大・名前の出し方） |
 | 🛗 | 大阪・東京・ロンドンなどのエリアや階を選んで移る |
 | 🚶 歩く | 矢印キー / WASD で歩く。人・落ちもの・宝箱・魔物はクリックでも近づける |
@@ -3390,7 +3390,8 @@ hints[3]{target,title,text}:
 
 ヘッダーの 💬 横断チャット（`scripts/chat.py`）のコマンド一覧です。1行ではなく1件が1コマンドで、
 `name`（`/` のあとの名前）・`icon`・`args`（引数の書き方、無ければ空）・`does`（すること）・
-`examples`（📇 索引とページのチップに出る例）を持ちます。`typos` は入力ミスの例で、
+`book`（📇 索引のどの本に入るか。`page_books` の名前のどれか）・`chip`（ページの下部チップに出すものだけ `true`）・
+`examples`（📇 索引とページのチップに出る例。どれも `/name` で始まる）を持ちます。`typos` は入力ミスの例で、
 「もしかして」の見本として索引に出ます。`tools` はページの中の MCP サーバーが並べる
 このチャットの道具（`find`・`show`・`onto` と、テスト結果を共有したときだけの
 `test_results`）で、`does`（説明）と引数（`name`・`type`・`does`・`need` は必須／任意）を
@@ -3406,7 +3407,7 @@ hints[3]{target,title,text}:
 書かれていない語があるとテストが止めます。
 
 コマンドや道具の文言を直す・足すときはこの表だけを直します。`scripts/chat.py` の
-`chat_manuscript` が読み、形（名前の重複なし、例が1つ以上あること）を確かめて
+`chat_manuscript` が読み、形（名前の重複なし、例が1つ以上あり `/name` で始まること、`book` が `page_books` の本であること）を確かめて
 `COMMANDS` と `TYPOS` と道具の表と `KINDS`・`KIND_ALIASES` と `WORDS` になります。
 ページの中（Pyodide）では、この原稿と TOON コーデックが `chat.py` の横に置かれます。
 
@@ -3416,91 +3417,112 @@ commands[18]:
     icon: "❓"
     args: ""
     does: "コマンドの一覧"
+    book: "📝 Markdown"
+    chip: true
     examples[1]: "/help"
   - name: "here"
     icon: "📍"
     args: ""
     does: "いま横で開いている道具: 何をするものか、どんな見出しがあるか（画面が教える。/ask もこれを踏まえて答える）"
+    book: "📝 Markdown"
+    chip: true
     examples[1]: "/here"
   - name: "md"
     icon: "📝"
     args: "TEXT"
     does: "Markdown を表示し、見出し・リンク・コードを数える（markdown.py）"
+    book: "📝 Markdown"
     examples[1]: "/md # 見出し\n\n- [x] **太字** と `code`"
   - name: "table"
     icon: "📊"
     args: "CSV"
     does: "CSV を Markdown の表と罫線の表に（markdown.py・ascii_artist）"
+    book: "📝 Markdown"
     examples[1]: "/table 道具,行数;markdown,7284;cli_args,1288"
   - name: "ascii"
     icon: "🎨"
     args: "TEXT"
     does: "大きな文字（ascii_artist の banner）"
+    book: "🎨 ASCII art"
     examples[1]: "/ascii HELLO"
   - name: "box"
     icon: "📦"
     args: "TEXT"
     does: "文字を枠で囲む（ascii_artist）"
+    book: "🎨 ASCII art"
     examples[1]: "/box cross-repo chat"
   - name: "flow"
     icon: "🔀"
     args: "A > B > C"
     does: "流れ図を ASCII と Mermaid に（A, B > C で合流）"
+    book: "🎨 ASCII art"
     examples[1]: "/flow 入力, 履歴 > 圧縮 > 出力"
   - name: "compress"
     icon: "🗂"
     args: "TEXT"
     does: "会話を短く（TalkCompress の略語・合意台帳）と、LLM 出力の整理（markdown.py）"
+    book: "🗂 圧縮 · 🔌 MCP"
     examples[1]: "/compress As soon as possible, please send me the report. Thank you very much!"
   - name: "mcp"
     icon: "🔌"
     args: "[言葉 | TOOL 値 | TOOL {JSON} | log]"
     does: "ページの中の MCP サーバーと話す（tools/list・tools/call。MAKIMONO の Wikipedia・PokéAPI、キー不要の 🔗 oEmbed（YouTube・Vimeo・SoundCloud・Spotify など URL の形で）・🕸️ Wikidata・🧬 UniProt・🐙 GitHub、このチャットの find・show・onto、テスト結果を共有したときの test_results。結果は Markdown と structuredContent）。log は JSON-RPC と ⚖️ Jev の判定の記録（JSONL）"
+    book: "🗂 圧縮 · 🔌 MCP"
     examples[9]: "/mcp","/mcp ditto のポケモン","/mcp https://youtu.be/dQw4w9WgXcQ の題名","/mcp Q6607 って何","/mcp wikidata ギター","/mcp fetch_wikipedia_article 東京タワー","/mcp fetch_pokemon {\"name\": \"ditto\"}","/mcp fetch_wikipedia_artcle {}","/mcp log"
   - name: "find"
     icon: "🔎"
     args: "WORDS [--repo R] [--kind K]"
     does: "リポジトリ横断で JSON / JSONL を探す（K: onto jsonl lock config test data）"
+    book: "🔎 JSON / JSONL"
     examples[4]: "/find onto","/find --kind onto","/find --kind jsonl --repo Aoi","/find TaxOntOy"
   - name: "show"
     icon: "👀"
     args: "REPO/PATH"
     does: "JSON / JSONL の中身を表にまとめる（そのコミットの raw を読む）"
+    book: "🔎 JSON / JSONL"
     examples[1]: "/show TaxOntOy/otl-relations.json"
   - name: "onto"
     icon: "🧬"
     args: "[WORD | 要素 + 要素]"
     does: "オントロジー（OnTautoLogy）: 〇〇を〇〇たらしめる要素と、似たものとの違い。要素を + でつなぐと逆引き"
+    book: "🧬 オントロジー"
     examples[3]: "/onto ギター","/onto 撥弦 + フレット","/onto"
   - name: "guess"
     icon: "🎯"
     args: "[y | n | ?]"
     does: "当てっこ。要素を質問し、最後に候補名を確認する。わからないときは ?"
+    book: "🧬 オントロジー"
     examples[1]: "/guess"
   - name: "olnm"
     icon: "🧷"
     args: "[ls | grep | like | show | calc | sections | net] …"
     does: "端末のワンライナー集 OLNM を動かす（探す・読む・もしかして・電卓）"
+    book: "🧷 OLNM"
     examples[4]: "/olnm like uvtets","/olnm show gp","/olnm calc 6 mul 7","/olnm grep json"
   - name: "triage"
     icon: "🧯"
     args: "LOG"
     does: "失敗のログを Err-o-RoadRunner の triage で調べる（✅ FOUND・❔ NOT FOUND・💡 HINT。ページの中で）。JUnit は横断チャット内で前回と比べられる"
+    book: "🧯 失敗 · 🤖 LLM"
     examples[1]: "/triage Traceback (most recent call last):\n  File \"app.py\", line 3, in <module>\n    import numpy\nModuleNotFoundError: No module named 'numpy'"
   - name: "guide"
     icon: "🧭"
     args: "ERROR"
     does: "エラー名の一部やログから、事前生成したナレッジグラフの対処候補と横断CI事例を探す（モデル・通信なし）"
+    book: "🧯 失敗 · 🤖 LLM"
     examples[3]: "/guide ImportError","/guide No module named yaml","/guide モジュールが見つからない"
   - name: "test-results"
     icon: "🧾"
     args: "[WORDS]"
     does: "明示的に共有したテスト結果の集計と失敗名を、この画面で部分検索する"
+    book: "🧯 失敗 · 🤖 LLM"
     examples[2]: "/test-results","/test-results timeout"
   - name: "ask"
     icon: "🤖"
     args: "[--nli] TEXT"
     does: "小さな LLM に聞く（llama.cpp をページの中で。初回だけモデルを読む）。質問が名指すリポジトリの要約・台帳の概念と直前の 🧯 を添え、⚖️ Jev が選んだ 🔌 MCP の道具をモデルが呼ぶ。--nli で候補がないときだけ端末内の判定モデルを使う（初回約 470 MB）。"
+    book: "🧯 失敗 · 🤖 LLM"
+    chip: true
     examples[1]: "/ask オントロジーの台帳はどのリポジトリにある？"
 typos[3]: "/flwo a > b","/find --kidn onto","/find --kind ont"
 tools[4]:
@@ -3895,3 +3917,85 @@ words[168]:
   - name: "page_asleep"
     text: "💤 🐍 開くと Python（Pyodide）を読み込む"
 ```
+
+---
+
+# 📚 文書ライブラリ
+
+行政文書・資料台帳の見本、計算結果の報告、グラフ付きの記録を、ひとつの Markdown＋TOON 原稿に収めた事例集です。必要な事例だけ残して編集しても、全体を改ページHTMLで保存しても使えます。既存の解説ノートは同じ「ライブラリから選択」から個別に開けます。
+
+## 教員免許：授与申請書のレイアウト見本
+
+[東京都教育委員会の第1号様式](https://www.kyoiku.metro.tokyo.lg.jp/documents/d/kyoiku/m_shinsei_11_r0404)を参考に、記入欄のグループと読み順を再現した見本です。公式の申請書ではなく、提出には使えません。
+
+### 申請する免許状
+
+| 項目 | 記入欄 | 項目 | 記入欄 |
+| --- | --- | --- | --- |
+| 免許状の区分 | ［　］ | 教科・領域 | ［　］ |
+| 氏名・読み | ［　］ | 生年月日 | ［　］ |
+| 本籍の都道府県 | ［　］ | 併記する氏名 | ［　］ |
+
+### 申請者の連絡先
+
+| 日付 | 住所 | 連絡先 | 勤務先 |
+| --- | --- | --- | --- |
+| ［　］ | ［　］ | ［　］ | ［　］ |
+
+### 受付側の記録欄
+
+| 受付 | 確認 | 添付資料 | 備考 |
+| --- | --- | --- | --- |
+| ［　］ | ［　］ | ［　］ | ［　］ |
+
+初版では行列結合、署名線、罫線の太さ、欄の厳密な位置や宣誓文は再現せず、既存の表で区分だけを表します。
+
+---
+
+## 文化財資料：登録台帳のレイアウト見本
+
+展示用の複製資料を整理するための架空の台帳です。銃刀類の登録申請書や手続の案内ではありません。識別欄と記録欄が分かれる帳票の練習に使えます。
+
+| 資料ID | 資料名 | 区分 |
+| --- | --- | --- |
+| DEMO-001 | 展示用レプリカ | 模造資料 |
+
+| 収蔵場所 | 状態メモ | 写真参照 |
+| --- | --- | --- |
+| 展示室A | 展示前の確認を記録 | 写真 A-01 |
+
+| 受付確認 | 記録担当 | 備考 |
+| --- | --- | --- |
+| ［　］ | ［　］ | ［　］ |
+
+---
+
+## シミュレーション結果：コンデンサの放電
+
+初期電荷を 100 µC とし、時定数を変えて、2 秒後の残留電荷を比較します。条件・単位・判定の根拠を、結果と同じページに残す例です。
+
+| 時定数 (s) | 2 秒後の残留電荷 (µC、概数) |
+| ---: | ---: |
+| 2 | 36.8 |
+| 4 | 60.7 |
+| 8 | 77.9 |
+
+時定数が大きいほど、同じ時刻に残る電荷は多くなります。上の数値は指数減衰モデルの結果で、実測ではありません。再計算するにはライブラリの「コンデンサの放電と一次の緩和」にある FFSS の原稿を開きます。
+
+---
+
+## グラフ付き記録：待ち行列の推移
+
+説明用の仮データです。集計条件は「1 秒ごとの待機台数」。TOON の数値を直すと、同じ原稿のグラフを更新できます。
+
+```toon
+series:
+  x[5]: 0,1,2,3,4
+  y[5]: 0,2,3,5,4
+  name: 待機台数
+  x_title: 経過時間 (s)
+  y_title: 台
+  title: 待ち行列の推移
+```
+
+4 秒目は 4 台で、最多の 5 台から 1 台減りました。

@@ -1,21 +1,17 @@
 """Song document as TOON: track order, names, voices, text, and appearance (a track's own fields over the song's; not MusicXML)."""
 from __future__ import annotations
 
-import importlib.util
+import importlib
 from pathlib import Path
 
 
 def _beside(name, relative):
     """A module the Pyodide room mounts beside this one, or the checkout's copy loaded by path (the build, the tests)."""
-    import importlib
     try:
         return importlib.import_module(name)
     except ImportError:
-        spec = importlib.util.spec_from_file_location("portfolio_song_" + name.replace(".", "_"),
-                                                      Path(__file__).resolve().parent / relative)
-        module = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(module)
-        return module
+        from scripts.cli_support import load_module   # 📦 the checkout's one sibling loader (#622)
+        return load_module("portfolio_song_" + name.replace(".", "_"), Path(__file__).resolve().parent / relative)
 
 
 _codec = _beside("ironlib.json_structure", "../vendor/ironlib/json_structure.py")   # Ironmate's TOON codec
