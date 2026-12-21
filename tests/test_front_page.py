@@ -1454,7 +1454,7 @@ def test_rich_markdown_is_typed_kept_as_office_files_and_a_word_file_opens_again
     assert page.locator(f"{menu} [data-chrome-action]:visible").evaluate_all("rows => rows.map(row => row.textContent.trim())") == [
         "📝 Markdown", "📄 Word", "🌐 HTML（---で改ページ）", "📃 TXT（原稿）",
         "🧮 CSV（最初の表）", "🧾 JSON（最初のJSONコード）", "🧬 Base64（原稿）",
-        "📽 PowerPoint", "📊 Excel"]
+        "📽 PowerPoint", "📊 Excel", "📄 PDF（印刷）"]
     assert page.locator(f'{menu} [data-save="markdown"]').is_hidden()          # the header's own 📝 gives way to this view's
     cam.hold(500)
     def save_action(key):
