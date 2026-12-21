@@ -2691,6 +2691,11 @@ def test_both_pages_carry_share_and_theme_meta():
         assert 'property="og:title"' in page and 'property="og:description"' in page, name
         assert 'property="og:image" content="https://myon-bioinformatics.github.io/assets/brand/myon-profile-icon.png"' in page, name
         assert 'name="twitter:card" content="summary"' in page, name
+    # 🔗 #735 C: each page names its own published address once, as canonical and og:url.
+    for name, url in (("index.html", "https://myon-bioinformatics.github.io/"), (PAGES.SHELL_PAGE, "https://myon-bioinformatics.github.io/tools/")):
+        page = (SITE / name).read_text(encoding="utf-8")
+        assert page.count('rel="canonical"') == 1 and f'<link rel="canonical" href="{url}">' in page, name
+        assert f'<meta property="og:url" content="{url}">' in page, name
 
 
 def test_home_screen_tool_page_shortcuts_open_that_page_and_show_an_icon():
