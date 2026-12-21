@@ -3100,6 +3100,10 @@ def test_chat_manuscript_says_what_the_code_does():
     assert [label.split(' /')[1] for label, _ in chips] == ['help', 'here', 'ask']
     script = PAGES.CHAT_JS
     assert script.count('\\/ask') == 1 and 'const ASK = /^\\s*\\/ask' in script                     # 🤖 one /ask pattern in the page
+    assert script.index('generateAnswer.plan().model') < script.index('judgeAsk(text,reply)')    # 🧠 no model fits: guard before the NLI judge, messages, or tools
+    assert all('/' + name in CHAT.WORDS['script_ask_unavailable'] for name in ('find', 'guide', 'here'))
+    assert '107 MB' in CHAT.COMMANDS['ask'][2] and '107 MB' in CHAT.WORDS['script_nli_loading']   # ⚖️ q8, not the fp32 size
+    assert '470 MB' not in CHAT.COMMANDS['ask'][2] + CHAT.WORDS['script_nli_loading'] + CHAT.WORDS['page_expect_ask']
     assert 'cfg.report.rows' in script and 'cfg.report.cell' in script and '120' not in script
 
 

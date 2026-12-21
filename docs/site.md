@@ -3520,7 +3520,7 @@ commands[18]:
   - name: "ask"
     icon: "🤖"
     args: "[--nli] TEXT"
-    does: "小さな LLM に聞く（llama.cpp をページの中で。初回だけモデルを読む）。質問が名指すリポジトリの要約・台帳の概念と直前の 🧯 を添え、⚖️ Jev が選んだ 🔌 MCP の道具をモデルが呼ぶ。--nli で候補がないときだけ端末内の判定モデルを使う（初回約 470 MB）。"
+    does: "小さな LLM に聞く（llama.cpp をページの中で。初回だけモデルを読む）。質問が名指すリポジトリの要約・台帳の概念と直前の 🧯 を添え、⚖️ Jev が選んだ 🔌 MCP の道具をモデルが呼ぶ。--nli で候補がないときだけ端末内の判定モデルを使う（初回約 107 MB）。"
     book: "🧯 失敗 · 🤖 LLM"
     chip: true
     examples[1]: "/ask オントロジーの台帳はどのリポジトリにある？"
@@ -3579,7 +3579,7 @@ kinds[6]:
     aliases[1]: "テスト"
   - name: "data"
     icon: "📊"
-words[168]:
+words[169]:
   - name: "help_heading"
     text: "## 💬 コマンド"
   - name: "help_command_column"
@@ -3852,8 +3852,10 @@ words[168]:
     text: "⌨️ もしかして `{typed}`"
   - name: "script_python_failed"
     text: "⚠️ Python: {error} · 送信で再試行"
+  - name: "script_ask_unavailable"
+    text: "⚠️ 🧠 この端末では /ask のモデルを読み込めません（メモリ未観測か不足）。モデルなしで使える /find・/guide・/here をどうぞ。"
   - name: "script_nli_loading"
-    text: "⏳ ⚖️ 判定モデル（初回 約470 MB）…"
+    text: "⏳ ⚖️ 判定モデル（初回 約107 MB）…"
   - name: "script_warm"
     text: "🔥 /ask の 🤖 llama.cpp を先に温めますか？ 📦 約 560 MB（初回だけ・あとはブラウザが保持）· 📶 Wi-Fi 推奨"
   - name: "script_warm_frugal"
@@ -3893,7 +3895,7 @@ words[168]:
   - name: "page_expect_typo"
     text: "⌨️ もしかして: 入力ミスに近いコマンドや引数を提案する"
   - name: "page_expect_ask"
-    text: "🤖 質問を送ると初回だけ約 560 MB のモデルを読み、端末の中で答える（⚡ WebGPU があれば GPU、なければ 🧮 CPU 1 スレッド）。`/ask --nli 質問` は候補が空のときに判定モデルを端末内に読み込む（初回のみ約 470 MB）。⚖️ Jev が渡した道具と 🔧 モデルが呼んだ道具（✅ 実行・❌ 渡していない／型が合わない）を答えの上に並べる"
+    text: "🤖 質問を送ると初回だけ約 560 MB のモデルを読み、端末の中で答える（⚡ WebGPU があれば GPU、なければ 🧮 CPU 1 スレッド）。`/ask --nli 質問` は候補が空のときに判定モデルを端末内に読み込む（初回のみ約 107 MB）。⚖️ Jev が渡した道具と 🔧 モデルが呼んだ道具（✅ 実行・❌ 渡していない／型が合わない）を答えの上に並べる"
   - name: "page_label"
     text: "横断チャット"
   - name: "page_description"

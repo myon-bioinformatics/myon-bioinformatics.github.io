@@ -1164,6 +1164,7 @@ async function judgeAsk(text,reply){
  }
 }
 async function ask(text,reply){
+ if(!generateAnswer.plan().model){reply.text(words.script_ask_unavailable);return;}   // 🧠 no model fits (e.g. iOS Safari reports no memory): never load the NLI judge or build a trace first
  const [head, useNli] = ASK.exec(text);
  const nli = useNli && text.slice(head.length).trim() ? await judgeAsk(text,reply) : {};
  const messages=JSON.parse(await python("ask_messages",[text],{place:place(),...(nli.scores ? {nli_scores:nli.scores} : {})}));    // ⚖️ Jev picks the 🔌 MCP tools the model may call
