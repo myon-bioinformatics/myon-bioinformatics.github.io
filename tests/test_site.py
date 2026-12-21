@@ -3324,6 +3324,8 @@ def test_chat_ask_stands_on_readme_summaries_concepts_and_files():
                                  '👻 ルイージ: ゲームキャラクター・帽子 のうち、弟 のもの（似たもの: マリオ）']
     assert [c.split(':')[0] for c in CHAT.grounding('🎩 って誰？', CHAT_INDEX, _chat_fetch)['concepts']] == ['🍄 マリオ', '👻 ルイージ']
     assert 'onto/docs/graph.json' in found['files'] and [r.split('（')[0].split(':')[0] for r in found['repos']] == ['TaxOntOy', 'onto']
+    assert CHAT.query_terms('概念の台帳はどこ？') == (['の台帳はどこ'], 'onto')   # 🔎 the kinds' aliases are docs/site.md's, as the plain search reads them
+    assert 'onto/docs/graph.json' in CHAT.grounding('概念の台帳はどこ？', CHAT_INDEX, _chat_fetch)['files']
     quiet = CHAT.grounding('MAIN の話', CHAT_INDEX, _chat_fetch)                 # AI is not in MAIN, nothing is named
     assert quiet['repos'] == [] and quiet['concepts'] == [] and quiet['files'] == []
     assert CHAT.abbr('PySaiyanWeBoo') == 'PSWB' and CHAT.abbr('Aoi') == '' and CHAT.abbr('CaChereCyCle') == 'CCCC'

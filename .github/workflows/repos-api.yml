@@ -40,7 +40,7 @@ jobs:
           python-version: "3"
           activate-environment: true
           enable-cache: true
-          # Pull requests restore the cache and never write it; only main saves it.
+          # Scheduled runs restore the cache; only pushes to main write it.
           save-cache: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
           prune-cache: true
 
@@ -55,7 +55,7 @@ jobs:
         id: refresh
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: python3 -S -m scripts.ci_checks commit-repos-api
+        run: python -S -m scripts.ci_checks commit-repos-api
 
       # Optional cached-consumer transport. The published full catalog is unchanged.
       - name: Prepare TalkCompress public entry (main)
@@ -72,7 +72,7 @@ jobs:
         env:
           BASE_SHA: ${{ steps.refresh.outputs.base_sha }}
           TARGET_SHA: ${{ steps.refresh.outputs.target_sha }}
-        run: python3 -S -m scripts.ci_checks prepare-catalog-delta
+        run: python -S -m scripts.ci_checks prepare-catalog-delta
       - name: Preserve optional catalog delta
         if: steps.delta.outcome == 'success' && steps.delta.outputs.available == 'true'
         continue-on-error: true

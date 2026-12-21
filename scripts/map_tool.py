@@ -13,7 +13,7 @@ def manuscript(text):
     representative places to pick from, the first is where the map starts) and ``tokyo`` (name, text: ``link`` on a sheet of Parallel Tokyo,
     ``noscript`` without JavaScript)."""
     title = re.match(r'# (.+)\n', text)
-    data = runpy.run_path(str(ROOT / 'tools/rich_markdown.py'))['app_data'](text, 'maps')
+    data = _rich['app_data'](text, 'maps')
     said = {}
     for key in ('words', 'tokyo'):
         rows = data.get(key)
@@ -31,7 +31,8 @@ def manuscript(text):
 
 ROOT = Path(__file__).resolve().parents[1]
 MANUSCRIPT = 'docs/site.md#maps'
-TITLE, WORDS, PLACES, TOKYO = manuscript(runpy.run_path(str(ROOT / 'tools/rich_markdown.py'))['read'](MANUSCRIPT))
+_rich = runpy.run_path(str(ROOT / 'tools/rich_markdown.py'))        # 📝 the site's rich Markdown, run once (#622)
+TITLE, WORDS, PLACES, TOKYO = manuscript(_rich['read'](MANUSCRIPT))
 COORDINATES_MODULE = '<script type="module" src="./vendor/pswb/js/coordinates.js"></script>'   # 🧰 from tools/ (the screen)
 
 
