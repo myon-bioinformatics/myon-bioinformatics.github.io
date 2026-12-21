@@ -1145,12 +1145,12 @@ if (editor) {
       status.textContent = words.song_cannot_record + (error?.message ?? error);
     }
   };
-  const playWaveKey = (midi, wave) => {
+  const playWaveKey = (midi, wave, useTrackSample = true) => {
     const ctx = ensureAudio();
     if (!ctx) return;
     const now = ctx.currentTime, gain = ctx.createGain();
     gain.connect(filterNode || ctx.destination);
-    if ($("song-sample-use")?.checked && sampledBuffer) {
+    if (useTrackSample && $("song-sample-use")?.checked && sampledBuffer) {
       const src = ctx.createBufferSource();
       src.buffer = sampledBuffer;
       src.playbackRate.setValueAtTime(2 ** ((midi - sampledBaseMidi) / 12), now);
@@ -1174,14 +1174,14 @@ if (editor) {
     activeSampleRate = ctx.sampleRate;
     if ($("song-cochlea-canvas")?.closest("details")?.open) startCochleaLoop(450);
   };
-  const playKey = async (note, octave, transpose = 0, voice = "triangle") => {
+  const playKey = async (note, octave, transpose = 0, voice = "triangle", useTrackSample = true) => {
     const semi = SEMITONES[note];
     if (semi === undefined) return;
     const midi = Math.max(0, Math.min(127, 12 * (octave + 1) + semi + (Number.isFinite(transpose) ? Math.trunc(transpose) : 0)));
-    const held = sampleForTrack(stamped?.closest("[data-song-track]")?.dataset.trackId);
+    const held = useTrackSample ? sampleForTrack(stamped?.closest("[data-song-track]")?.dataset.trackId) : null;
     if (held) { playPadSample(midi, held); return; }
-    if ($("song-sample-use")?.checked && sampledBuffer) { playWaveKey(midi, "triangle"); return; }
-    if (WAVE_VOICES.has(voice) || !voice) { playWaveKey(midi, voice || "triangle"); return; }
+    if (useTrackSample && $("song-sample-use")?.checked && sampledBuffer) { playWaveKey(midi, "triangle", useTrackSample); return; }
+    if (WAVE_VOICES.has(voice) || !voice) { playWaveKey(midi, voice || "triangle", useTrackSample); return; }
     try {
       keyTone ??= await import("../vendor/tone-studio.min.js");
       await keyTone.start();
@@ -1189,7 +1189,7 @@ if (editor) {
       if (!synth) {
         const preset = Object.hasOwn(keyTone.voices ?? {}, voice) ? keyTone.voices[voice] : null;
         const Make = preset && keyTone[preset.instrument];
-        if (typeof Make !== "function") { playWaveKey(midi, "triangle"); return; }
+        if (typeof Make !== "function") { playWaveKey(midi, "triangle", useTrackSample); return; }
         synth = new Make({...preset.options, volume: -18}).toDestination();
         if (!toneAnalyser) {
           const raw = keyTone.getContext().rawContext;
@@ -1207,7 +1207,7 @@ if (editor) {
       activeSampleRate = keyTone.getContext().rawContext.sampleRate;
       synth.triggerAttackRelease(noteName, 0.35);
       if ($("song-cochlea-canvas")?.closest("details")?.open) startCochleaLoop(550);
-    } catch { playWaveKey(midi, "triangle"); }
+    } catch { playWaveKey(midi, "triangle", useTrackSample); }
   };
   const FLAT_KEYS = ["C", "D♭", "D", "E♭", "E", "F", "G♭", "G", "A♭", "A", "B♭", "B"];
   const selectedPad = () => soundPads.find(pad => String(pad.index) === $("song-pad")?.value) ?? null;
@@ -1224,7 +1224,8 @@ if (editor) {
     if (!pad) return $("song-pad-status").textContent = words.song_pad_empty;
     const held = padSamples.get(pad.index);
     if (held) playPadSample(pad.midi, held);
-    else playKey(FLAT_KEYS[pad.midi % 12], Math.floor(pad.midi / 12) - 1, 0, pad.voice);
+    // A pad audition uses its own registered sample or its own voice, never the last focused track or live sampler.
+    else playKey(FLAT_KEYS[pad.midi % 12], Math.floor(pad.midi / 12) - 1, 0, pad.voice, false);
     $("song-pad-status").textContent = padSamples.has(pad.index) ? `${pad.label} · ${words.song_pad_sample}` : pad.label;
   });
   $("song-pad-register")?.addEventListener("click", async () => {
