@@ -639,7 +639,8 @@ if (editor) {
     }
     return keyCtx;
   };
-  let filterNode = null, sampledBuffer = null, sampledBaseMidi = 60, sampleRec = null, sampleTimer = 0;
+  let filterNode = null, sampledBuffer = null, sampledBaseMidi = 60;
+  let micRequest = null, sampleRequest = null, stopSample = null;
   const estimateBaseMidi = (data, rate) => {
     const n = Math.min(data.length, rate), minLag = Math.floor(rate / 1000), maxLag = Math.min(Math.floor(rate / 70), n >> 1);
     let bestLag = 0, bestCorr = 0, rms = 0;
@@ -679,12 +680,14 @@ if (editor) {
     if (!cochleaTimer) cochleaTimer = setInterval(stepCochlea, 50);
   };
   const stopMic = () => {
+    micRequest = null;
+    sampleRequest = null;
     micSource?.disconnect();
     micSource = null;
     micStream?.getTracks().forEach(t => t.stop());
     micStream = null;
-    if (sampleRec && sampleRec.state !== "inactive") { try { sampleRec.stop(); } catch {} }
-    clearTimeout(sampleTimer);
+    stopSample?.();
+    stopSample = null;
     if (cochleaTimer && !micStream) { clearInterval(cochleaTimer); cochleaTimer = 0; }
     const btn = $("song-cochlea-mic");
     if (btn) { btn.textContent = words.song_mic; btn.setAttribute("aria-pressed", "false"); }
@@ -692,15 +695,22 @@ if (editor) {
   document.addEventListener("studio-audio-stop", stopMic);
   window.addEventListener("pagehide", stopMic);
   if ($("song-cochlea-mic")) $("song-cochlea-mic").onclick = async () => {
-    if (micStream) { stopMic(); return; }
+    if (micRequest) { stopMic(); return; }
     if (!navigator.mediaDevices?.getUserMedia) {
       $("song-cochlea-status").textContent = words.song_no_mic;
       return;
     }
+    const request = micRequest = {};
     try {
       const ctx = ensureAudio();
-      if (!ctx) return;
-      micStream = await navigator.mediaDevices.getUserMedia({audio: true});
+      if (!ctx) { micRequest = null; return; }
+      const stream = await navigator.mediaDevices.getUserMedia({audio: true});
+      if (micRequest !== request || !home.isConnected) {
+        stream.getTracks().forEach(t => t.stop());
+        if (micRequest === request) micRequest = null;
+        return;
+      }
+      micStream = stream;
       micSource = ctx.createMediaStreamSource(micStream);
       micSource.connect(cochleaAnalyser);
       activeAnalyser = cochleaAnalyser;
@@ -709,6 +719,7 @@ if (editor) {
       $("song-cochlea-mic").setAttribute("aria-pressed", "true");
       startCochleaLoop(1e9);
     } catch (error) {
+      if (micRequest !== request) return;
       stopMic();
       $("song-cochlea-status").textContent = words.song_mic_failed + (error?.message ?? error);
     }
@@ -730,38 +741,70 @@ if (editor) {
   };
   if ($("song-sample-rec")) $("song-sample-rec").onclick = async () => {
     const btn = $("song-sample-rec"), status = $("song-sample-status");
-    if (sampleRec && sampleRec.state === "recording") { sampleRec.stop(); return; }
+    if (sampleRequest) {
+      if (sampleRequest.rec?.state === "recording") sampleRequest.rec.stop();
+      else if (!sampleRequest.rec) sampleRequest = null;
+      return;
+    }
     if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
       status.textContent = words.song_no_sampler;
       return;
     }
+    const request = sampleRequest = {};
     try {
       const ctx = ensureAudio();
-      if (!ctx) return;
+      if (!ctx) { sampleRequest = null; return; }
       const stream = await navigator.mediaDevices.getUserMedia({audio: true});
-      const chunks = [];
-      sampleRec = new MediaRecorder(stream);
-      sampleRec.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
-      sampleRec.onstop = async () => {
-        clearTimeout(sampleTimer);
+      if (sampleRequest !== request || !home.isConnected) {
+        stream.getTracks().forEach(t => t.stop());
+        if (sampleRequest === request) sampleRequest = null;
+        return;
+      }
+      let timer;
+      const release = () => {
+        clearTimeout(timer);
         stream.getTracks().forEach(t => t.stop());
         btn.textContent = words.song_record;
         btn.setAttribute("aria-pressed", "false");
+      };
+      stopSample = () => {
+        const rec = request.rec;
+        if (rec && rec.state !== "inactive") { try { rec.stop(); } catch {} }
+        release();
+      };
+      const chunks = [];
+      const rec = request.rec = new MediaRecorder(stream);
+      rec.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
+      rec.onstop = async () => {
+        if (sampleRequest !== request) return;
+        release();
+        stopSample = null;
         try {
           const buf = await ctx.decodeAudioData(await new Blob(chunks).arrayBuffer());
+          if (sampleRequest !== request) return;
           sampledBuffer = buf;
           sampledBaseMidi = estimateBaseMidi(buf.getChannelData(0), buf.sampleRate);
           const name = NOTE_NAMES[((sampledBaseMidi % 12) + 12) % 12] + (Math.floor(sampledBaseMidi / 12) - 1);
           if ($("song-sample-use")) { $("song-sample-use").disabled = false; $("song-sample-use").checked = true; }
           status.textContent = word("song_recorded", {seconds: buf.duration.toFixed(2), name});
-        } catch (error) { status.textContent = words.song_cannot_convert + (error?.message ?? error); }
+        } catch (error) {
+          if (sampleRequest === request) status.textContent = words.song_cannot_convert + (error?.message ?? error);
+        } finally {
+          if (sampleRequest === request) sampleRequest = null;
+        }
       };
-      sampleRec.start();
+      rec.start();
       btn.textContent = words.song_record_stop;
       btn.setAttribute("aria-pressed", "true");
       status.textContent = words.song_recording;
-      sampleTimer = setTimeout(() => { if (sampleRec?.state === "recording") sampleRec.stop(); }, 2000);
-    } catch (error) { status.textContent = words.song_cannot_record + (error?.message ?? error); }
+      timer = setTimeout(() => { if (rec.state === "recording") rec.stop(); }, 2000);
+    } catch (error) {
+      if (sampleRequest !== request) return;
+      sampleRequest = null;
+      stopSample?.();
+      stopSample = null;
+      status.textContent = words.song_cannot_record + (error?.message ?? error);
+    }
   };
   const playWaveKey = (midi, wave) => {
     const ctx = ensureAudio();
