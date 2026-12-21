@@ -2279,6 +2279,7 @@ def test_front_page_catalog_shows_active_repositories_and_curation_cannot_overri
     assert projects['Future']['desc'] == 'New README summary'                            # a refreshed repository needs no curated card
     assert projects['Bare']['desc'] == 'Explore the source and README on GitHub.'
     assert [p['name'] for p in front.project_catalog(catalog, [])] == ['Kept', 'Future', 'Bare']   # no curation at all
+    assert [p['name'] for p in front.project_catalog(catalog, [{'name': 'Bare'}, {'name': 'Kept'}])] == ['Bare', 'Kept', 'Future']   # 🧭 curation order first
     with pytest.raises(ValueError, match='Invalid repository catalog'):                  # a broken catalog fails the build
         front.project_catalog({}, curated)
 

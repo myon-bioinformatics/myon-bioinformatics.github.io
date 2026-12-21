@@ -1479,7 +1479,8 @@ def panel(ui):
         '<form id="rich-markdown-field-form">' + field_controls
         + '<button class="ui-button" type="reset">入力をクリア</button></form></details>')
     body = (
-        '<main id="rich-markdown-panel">' + inspector + library_form +
+        # 📱 The document first: the inspector (appearance, 🔍 intermediate data) follows the preview, so a narrow screen opens on the text.
+        '<main id="rich-markdown-panel">' + library_form +
         '<div id="rich-markdown-workspace">'
         '<details><summary>✍️ Markdown 原稿を編集</summary>'
         '<textarea id="rich-markdown-source" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="Markdown 原稿" data-chrome-copy="Markdown 原稿" placeholder="# 見出し&#10;ここに Markdown を書く、または 📂 で読み込み">' + html.escape(source) + '</textarea>'
@@ -1489,7 +1490,7 @@ def panel(ui):
         '<iframe id="rich-markdown-live" title="プレビュー" sandbox="allow-same-origin" hidden srcdoc="'
         + html.escape(PREVIEW_DOCUMENT, quote=True) + '"></iframe>'
         '<pre id="rich-markdown-layer-view" tabindex="0" data-chrome-copy="🔍 中間データ" hidden></pre>'
-        '</div></div><details id="rich-markdown-conversion"><summary>HTML → Markdown</summary>'
+        '</div></div>' + inspector + '<details id="rich-markdown-conversion"><summary>HTML → Markdown</summary>'
         '<label for="rich-markdown-html-source">HTML 原文（2 MiB まで）</label>'
         '<textarea id="rich-markdown-html-source" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="&lt;h1&gt;見出し&lt;/h1&gt; のような HTML を貼り付け"></textarea>'
         + ui.button("Markdown に変換して原稿を置換", id="rich-markdown-html-convert")
