@@ -10,8 +10,8 @@
     "url": "https://github.com/myon-bioinformatics/myon-bioinformatics.github.io"
   },
   "keywords": [],
-  "author": "",
-  "license": "ISC",
+  "author": "myon",
+  "license": "MIT",
   "devDependencies": {
     "@browserbasehq/stagehand": "^4.5.0",
     "@playwright/test": "^1.65.2"
