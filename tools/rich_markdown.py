@@ -113,9 +113,8 @@ PREVIEW_CSS = """
 
 # 📏 A manuscript on a tool's page keeps RenderMarket's narrow-page contract (its render_document's ``main.ui-page``): code at
 # its native width scrolls in place and tables wrap, so a long line never widens the page.
-MANUSCRIPT_CSS = (".manuscript-panel{display:flow-root;min-width:0;overflow-wrap:anywhere}.manuscript-panel pre{max-width:100%;overflow-x:auto}"
-                  # ✏️ beside the first lines of its manuscript, not a line of its own under the header's corner (#627)
-                  ".manuscript-edit{float:inline-end;margin:0 0 0 8px}.manuscript-edit a{text-decoration:none}"
+MANUSCRIPT_CSS = (".manuscript-panel{min-width:0;overflow-wrap:anywhere}.manuscript-panel pre{max-width:100%;overflow-x:auto}"
+                  ".manuscript-edit{margin:0;text-align:end}.manuscript-edit a{text-decoration:none}"
                   # 📐 no lone "す。" or one-character heading line (#627): the browser balances headings and evens out paragraphs
                   ".manuscript-panel :is(h1,h2,h3,h4,h5,h6){text-wrap:balance}.manuscript-panel :is(p,li,figcaption){text-wrap:pretty}"
                   ".manuscript-panel table{width:100%;max-width:100%;table-layout:fixed}"
