@@ -31,6 +31,7 @@ import sys
 import tempfile
 import unicodedata
 from pathlib import Path
+from typing import NamedTuple
 from urllib.parse import quote
 
 import ascii_artist as aa
@@ -91,10 +92,20 @@ def _toon_codec():
     return module
 
 
-def chat_manuscript(text: str) -> tuple[dict, tuple, dict, dict, dict, dict]:
+class Command(NamedTuple):
+    """💬 One command of the manuscript, read by name wherever it is used (help, parser, 📇 index, chips; #650)."""
+    icon: str
+    args: str
+    does: str
+    examples: tuple[str, ...]
+    book: str
+    chip: bool
+
+
+def chat_manuscript(text: str) -> tuple[dict[str, Command], tuple, dict, dict, dict, dict]:
     """💬 The commands, typo examples, MCP tools, file kinds and fixed words from their manuscript
     (the 💬 commands page of docs/site.md): one ```toon block with ``commands`` (name, icon, args, does, book, an optional
-    chip and examples per command: (icon, args, does, examples, book, chip)), ``typos``, ``tools`` (name, does and its arguments' name, type, does, need per
+    chip and examples per command: a ``Command``), ``typos``, ``tools`` (name, does and its arguments' name, type, does, need per
     tool), ``kinds`` (name, icon and optional aliases per kind) and ``words`` (name and text per
     fixed wording, {name}s filled in by ``_say``); a name or alias written twice, a command
     without an example, an example that is not its ``/name`` or a book that ``page_books`` does not name is refused here. A tool becomes (description, properties, required) for the
@@ -119,7 +130,7 @@ def chat_manuscript(text: str) -> tuple[dict, tuple, dict, dict, dict, dict]:
             raise ValueError('💬 a command is name, icon, args, does, book, chip (true or none) and its /name examples')
         if row['name'] in commands:
             raise ValueError(f"💬 /{row['name']} is written twice")
-        commands[row['name']] = (row['icon'], row['args'], row['does'], tuple(row['examples']), row['book'], 'chip' in row)
+        commands[row['name']] = Command(row['icon'], row['args'], row['does'], tuple(row['examples']), row['book'], 'chip' in row)
     typos = data['typos']
     if not isinstance(typos, list) or not typos or not all(isinstance(t, str) and t for t in typos):
         raise ValueError('💬 typos is a list of typo examples')
@@ -179,7 +190,7 @@ def chat_manuscript(text: str) -> tuple[dict, tuple, dict, dict, dict, dict]:
         if row['name'] in words:
             raise ValueError(f"💬 the word {row['name']} is written twice")
         words[row['name']] = row['text']
-    if not {book for *_, book, _ in commands.values()} <= set(words.get('page_books', '').split('、')):
+    if not {command.book for command in commands.values()} <= set(words.get('page_books', '').split('、')):
         raise ValueError('💬 a command\'s book is one of page_books')
     return commands, tuple(typos), tools, kinds, aliases, words
 
@@ -207,7 +218,7 @@ CHAT_TOOLS = {name: spec for name, spec in _TOOLS.items() if name != 'test_resul
 ASK_CALLS, ASK_RESULT = 2, 600   # 🔧 calls per question, characters of a result the model reads (the context is 2048 tokens)
 # 🔌 MAKIMONO's code the page's MCP server runs, in the repository's layout (record_chat copies it at the lab's commit into
 # media/chat/lab/): its Wikipedia tools with their FastMCP catalog, its PokéAPI reader, its keyless API readers and Jev's router.
-LAB_COMMIT = 'f34117f1d4521d844f8636d7d88a1b62e2d94cdf'
+LAB_COMMIT = 'b97c9f7b08fe6cda868e068e2d5421ff7328f763'
 LAB = tuple(f'makimonolib/{name}' for name in (
     '__init__.py', 'catalog.py', 'wikipedia_tool.py', 'pixiv_dictionary_tool.py', 'pixiv_markup_normalize.py', 'markdown_lib.py', 'vendor_support.py',
     'jev_router.py', 'jev_backend.py', 'jev_shim.py', 'jev_typesafe.py', 'record.py', 'mcp_inprocess.py', 'fixture_selection.py', 'mock/__init__.py', 'mock/common.py',
@@ -264,8 +275,8 @@ def parser() -> argparse.ArgumentParser:
     """The commands as cli_args subparsers: typos of a command, an option or a --kind get "maybe you meant"."""
     top = cli_args.make_parser(prog='💬', exit_on_error=False, add_help=False)
     sub = top.add_subparsers(dest='command', required=True)
-    for name, (_, _, what, *_) in COMMANDS.items():
-        command = sub.add_parser(name, help=what, add_help=False, exit_on_error=False)
+    for name, entry in COMMANDS.items():
+        command = sub.add_parser(name, help=entry.does, add_help=False, exit_on_error=False)
         if name == 'find':
             command.add_argument('words', nargs='*')
             command.add_argument('--repo')
@@ -300,7 +311,7 @@ def _kv(rows) -> str:
 
 
 def help_reply() -> str:
-    rows = [[icon, f'`/{name}{" " + args if args else ""}`', what] for name, (icon, args, what, *_) in COMMANDS.items()]
+    rows = [[c.icon, f'`/{name}{" " + c.args if c.args else ""}`', c.does] for name, c in COMMANDS.items()]
     return '\n\n'.join([WORDS['help_heading'],
                         md.table([' ', WORDS['help_command_column'], WORDS['help_does_column']], rows),
                         WORDS['help_footnote']]).strip()

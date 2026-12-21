@@ -172,7 +172,8 @@ render();
 
 
 def model_panel(ui):
-    """One joined panel, with words from the existing manuscript reader."""
+    """One joined panel, with words from the existing manuscript reader. 📱 The source comes before the preview, so on a
+    narrow screen the text being edited sits right under the apply button and the result right under the text."""
     rich = runpy.run_path(str(ROOT / "tools/rich_markdown.py"))
     title, words, _ = rich["app_words"](rich["read"](SOURCE), "model-studio")
     values = {key: html.escape(value, quote=True) for key, value in words.items()}
@@ -187,13 +188,12 @@ def model_panel(ui):
 </div>
 <p id="model-status" role="status" aria-live="polite">{ready}</p><output id="model-format"></output>
 <div class="ui-grid" data-model-workspace>
-<section aria-label="{preview}"><div id="model-view" role="img" aria-label="{preview}"></div></section>
 <label for="model-source">{source}
 <textarea class="ui-input" id="model-source" rows="15" spellcheck="false" autocomplete="off" placeholder="{source}">{specimen}</textarea></label>
+<section aria-label="{preview}"><div id="model-view" role="img" aria-label="{preview}"></div></section>
 </div><noscript><p>{noscript}</p></noscript></main>""".format_map(values)
     runtime = rich["_module"]("rich_markdown_chat", ROOT / "scripts/chat.py").RUNTIME["pyodide"]
-    sources = {f"toon_format/{path.name}": path.read_text(encoding="utf-8")
-               for path in sorted((ROOT / "vendor/toon_format").glob("*.py"))}
+    sources = rich["toon_sources"]()
     sources["ironlib/json_structure.py"] = (ROOT / "vendor/ironlib/json_structure.py").read_text(encoding="utf-8")
     sources["mesh_toon.py"] = """import json
 from ironlib.json_structure import dump_toon, parse_toon

@@ -698,6 +698,18 @@ def test_simplex_cells_opens_the_existing_editor_table_first(browser, page, site
     expect(cells.last).to_have_text("4")
     expect(cells.first).to_be_visible()
     assert table.bounding_box()["y"] < page.locator("#heatmap-form").bounding_box()["y"]
+    figure = page.locator("#simplex-cells #view svg")
+    expect(figure).to_be_visible()
+    if width >= 800:   # 🧮 | 🌡️ side by side: the figure is beside the table, above the data controls
+        shown, cells_box = figure.bounding_box(), table.bounding_box()
+        assert shown["x"] >= cells_box["x"] + cells_box["width"] - 1, (shown, cells_box)
+        assert shown["y"] < page.locator("#heatmap-form").bounding_box()["y"], (shown, cells_box)
+    actions = page.locator("#simplex-cells #heatmap-form .hm-actions:has(#draw-btn) > button").evaluate_all(
+        "buttons => buttons.filter(b => b.offsetParent).map(b => Math.round(b.getBoundingClientRect().top))")
+    if width >= 800:   # ⚙️ the four setting buttons share one row, none left alone on a second
+        assert len(set(actions)) == 1, actions
+    if page.locator("#simplex-cells #export-axes").is_checked():   # 🏷️ the figure's own legend is the only one
+        expect(page.locator("#simplex-cells #legend")).to_be_hidden()
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
     cells.first.fill("=B1+C1")
     page.locator("#input-heading").click()

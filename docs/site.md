@@ -228,11 +228,11 @@ tools[15]{id,in,title,text,text_en}:
   documents,"",📝 文書生成工房,"",""
   better-than-word,documents,📝 Better than Word,文章・表・図・数式を Markdown＋TOON で打って表示。📂 と 💾 に同じ形式が並び、Base64 もそろう。,"Write prose, tables, diagrams, and math in Markdown+TOON; open and save the same formats, Base64 included."
   handbook,documents,📗 書き方の手引き,原稿の書き方と出来上がりを並べた手引き。どのページをどの原稿で直すかも一覧に。,Sources beside results and which manuscript makes each page.
-  maps,"",📍 地図URL・座標ピン留め,実在の緯度・経度から Apple Maps と Google Maps の URL を作り、地点をピン留め・共有。,"Build Apple Maps and Google Maps URLs from real coordinates, then pin and share locations."
-  worlds,"",🪐 仮想・拡張エリア,緯度・経度ではなく、歩いて回る空間。,Walkable virtual spaces beyond coordinates.
   slide-studio,"",📽️ 画像・スライド工房,画像とスライドを1画面で編集し、PNG・SVG・PPTX に出力。,"Edit images and slides in one view; export to PNG, SVG, or PPTX."
   simplex-cells,"",🧮 表作成工房,セルの数値・数式を編集。表を保存・コピーし、ヒートマップをプレビュー。,"Edit cells and formulas, save or copy tables, and preview a heatmap."
   model-studio,"",🧊 3D工房,頂点と三角形の面を編集して立体を回転・拡大。Plotly のメッシュを TOON・JSON で開き、TOON 原本で保存。,"Edit vertices and triangular faces, rotate and zoom the model, open Plotly mesh TOON or JSON and save it as a TOON original."
+  maps,"",📍 地図URL・座標ピン留め,実在の緯度・経度から Apple Maps と Google Maps の URL を作り、地点をピン留め・共有。,"Build Apple Maps and Google Maps URLs from real coordinates, then pin and share locations."
+  worlds,"",🪐 仮想・拡張エリア,緯度・経度ではなく、歩いて回る空間。,Walkable virtual spaces beyond coordinates.
   chat,"",💬 横断チャット,Markdown・ASCII アート・圧縮・索引・🧯 triage・🔌 MCP・🧾 テスト結果の相談を Python と 🤖 LLM で。,"Cross-repo chat for Markdown, ASCII art, compression, search, triage, MCP, and test results with Python and LLMs."
   motion,"",🎬 動画・GIF工房,Markdown＋TOON の原稿の見出しと図をコマに。読み上げ・効果音と組み、GIF・WebM を端末の中で。,"Turn a Markdown+TOON manuscript's headings and figures into frames, time them with speech, SFX and images, then make a GIF or WebM locally."
   simulation,"",🪄 4次元ポケットシミュレーション,槽と弁の回路で薬・原子核・熱・炭素を並べ、熱拡散・三体・ブラウン運動・森林火災・うなりをその場で動かす。,"Tank-and-valve circuits side by side, plus heat, three bodies, random walks, forest fire and beats live."
@@ -2436,7 +2436,7 @@ hints[4]{target,title,text}:
 
 ```toon
 app: motion
-words[147]{name,text}:
+words[148]{name,text}:
   audio_exporting,💾 音声のみの WebM を書き出し中…
   audio_exporting_en,Exporting audio-only WebM…
   audio_saved,💾 audio-kobo.webm を書き出しました。
@@ -2520,10 +2520,10 @@ words[147]{name,text}:
   studio_appearance_font_en,Font
   studio_appearance_size,サイズ（px）
   studio_appearance_size_en,Size (px)
-  studio_appearance_bold,𝐁 太字
-  studio_appearance_bold_en,𝐁 Bold
-  studio_appearance_italic,𝐼 斜体
-  studio_appearance_italic_en,𝐼 Italic
+  studio_appearance_bold,太字
+  studio_appearance_bold_en,Bold
+  studio_appearance_italic,斜体
+  studio_appearance_italic_en,Italic
   studio_appearance_reset,見た目を元に戻す
   studio_appearance_reset_en,Reset appearance
   studio_track_appearance,トラックの見た目
@@ -2548,20 +2548,21 @@ words[147]{name,text}:
   voice_remote_en,Browser remote service
   remove_track,トラックを削除
   remove_track_en,Remove track
-  extra_tracks_note,表示と読み上げは別です。各行の末尾に |1200 で表示・読み上げの区間を指定できます。声はブラウザが使えるものからトラックごとに選べます。読み上げ音声はWebMに入りません。
+  export_note,🔇 読み上げ音声は 💾 WebM に入りません。
+  extra_tracks_note,表示と読み上げは別です。各行の末尾に |1200 で表示・読み上げの区間を指定できます。声はブラウザが使えるものからトラックごとに選べます。
   extra_tracks_note_en,Display and narration are independent. Append |1200 to set a cue duration in milliseconds. Choose a browser-supported voice per narration track. Speech synthesis is not recorded in WebM.
   sound,🔊 サウンド
   speech,🗣️ 読み上げ
   speech_note,1行が1フレーズ。任意で `|1200` のように長さ（ms）を付けます。未指定は文字数から見積ります。
   speech_example,"画面右上の共有ボタンを押します|4000\nPDF形式を選んで保存します|4000\n保存したファイルを確認します|4000"
   sfx,💿 効果音
-  sfx_note,音声ファイルを追加し、開始時刻（秒）を書きます。端末の中だけです。
+  sfx_note,下の 📂 効果音 で音声ファイルを追加し、開始時刻（秒）を書きます。端末の中だけです。
   sfx_open,📂 効果音
   sfx_io,効果音を追加
   sfx_list,効果音クリップ
   visual,🎞 映像
   gif,🎞 GIF・画像
-  gif_note,追加順がタイムライン上のコマです。各コマの表示時間（ms）を変えられます。
+  gif_note,下の 📂 画像・GIF で追加した順がタイムライン上のコマです。各コマの表示時間（ms）を変えられます。
   gif_open,📂 画像・GIF
   gif_io,GIF・画像を追加
   hold,既定の長さ
@@ -2600,6 +2601,17 @@ words[147]{name,text}:
 | 💾 WebM | 同じタイムラインを WebM に書き出し（字幕＋効果音。合成音声はプレビュー用） |
 | 🧾 / 📂 計画 | 計画を TOON 原本で書き出し、TOON・JSON を読み込む（媒体ファイルは再選択） |
 | 🎞 GIF | コマを GIF に。📐 大きさ・⏱ 長さ・🔁 順・🏷 字幕・💨 にじみ・👆 指し示し → ▶ つくる → ⬇ 保存 |
+
+## 💡 ヒント
+
+```toon
+hints[5]{target,title,text}:
+  "#motion-draw",🎨 コマにする,原稿の見出しと図を、読み上げ・映像・GIF に一度に入れます。
+  "#gif-make",🎞 ▶ つくる,🎨 のあと押すと、見出しを字幕にした GIF ができます。
+  "#video-speech",🗣️ 読み上げ,資料の PDF 保存手順の見本のように、フレーズ単位で字幕と読み上げを進めます。
+  "#video-clips",🎞 GIF・画像,音楽工房のトラックと同じく、コマをタイムラインに並べます。
+  "#video-export",💾 WebM,動画ファイルが要るときだけ書き出します。普段は ▶ のプレビューで足ります。
+```
 
 ## 📝 原稿の例
 
@@ -2646,17 +2658,6 @@ Story を選ぶと、読み上げ欄の文章と指定時間を字幕にした�
 場面や注目点を指定する場合は、図を `diagram`、公式の第2版の原稿または第1版のショット計画を `story` に入れた JSON を開きます。
 「💾 WebM」で表示中の Story を出力します。HTTPS または localhost で、VP9 と Opus の WebCodecs エンコードに対応したブラウザが必要です。
 処理中の「■ 停止」は書き出しを中止します。「タイムラインに戻る」で元の編集内容に戻ります。
-
-## 💡 ヒント
-
-```toon
-hints[5]{target,title,text}:
-  "#motion-draw",🎨 コマにする,原稿の見出しと図を、読み上げ・映像・GIF に一度に入れます。
-  "#gif-make",🎞 ▶ つくる,🎨 のあと押すと、見出しを字幕にした GIF ができます。
-  "#video-speech",🗣️ 読み上げ,資料の PDF 保存手順の見本のように、フレーズ単位で字幕と読み上げを進めます。
-  "#video-clips",🎞 GIF・画像,音楽工房のトラックと同じく、コマをタイムラインに並べます。
-  "#video-export",💾 WebM,動画ファイルが要るときだけ書き出します。普段は ▶ のプレビューで足ります。
-```
 
 ---
 
@@ -2971,10 +2972,10 @@ words[209]{name,text}:
   studio_appearance_font_en,Font
   studio_appearance_size,サイズ（px）
   studio_appearance_size_en,Size (px)
-  studio_appearance_bold,𝐁 太字
-  studio_appearance_bold_en,𝐁 Bold
-  studio_appearance_italic,𝐼 斜体
-  studio_appearance_italic_en,𝐼 Italic
+  studio_appearance_bold,太字
+  studio_appearance_bold_en,Bold
+  studio_appearance_italic,斜体
+  studio_appearance_italic_en,Italic
   studio_appearance_reset,見た目を元に戻す
   studio_appearance_reset_en,Reset appearance
   studio_track_appearance,トラックの見た目
