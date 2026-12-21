@@ -2940,7 +2940,7 @@ _WORLD_CSS = (
     ".ui-spot[data-named=right]{transform-origin:left center;transform:translate(calc(-.85rem / var(--z,1)),-50%) scale(calc(1 / var(--z,1)))}"
     ".ui-world[data-names=dots] .ui-spot[data-near],.ui-world:not([data-names=names]) .ui-spot:hover,.ui-world:not([data-names=names]) .ui-spot:focus-visible{z-index:var(--ui-layer-mark)}"
     ".ui-spot[data-sign][data-show]{padding:.05rem .4rem;font-size:.7rem}.ui-spot[data-sign][data-show]::before{content:var(--mark,\"●\");margin-right:.3em}"
-    ".ui-spot[data-sign=led]{background:#111;color:#ffb000;border-color:#ffb000;font-family:monospace;text-shadow:0 0 4px #ffb000}"
+    ".ui-spot[data-sign=led]{background:#111;color:#ffb000;border-color:#ffb000;font-family:var(--ui-font-mono,monospace);text-shadow:0 0 4px #ffb000}"
     ".ui-spot[data-sign=wood]{background:#8b5a2b;color:#fff3d6;border:2px solid #5d3a1a}"
     ".ui-world .ui-sheet{position:absolute;z-index:var(--ui-layer-sheet);left:8px;right:8px;bottom:8px;max-height:45%;overflow:auto;border:1px solid var(--ui-border);"
     "background:var(--ui-panel);border-radius:var(--ui-radius);padding:1rem}"

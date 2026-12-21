@@ -1818,14 +1818,17 @@ async function answer(event) {
     else keep(name, await office(d.key, table === null ? d.blocks : [{kind: "table", rows: rowsOf(table)}], name.slice(0, -d.key.length - 1), d.saved));
   } catch (error) { said("⚠️ " + String(error?.message ?? error).trim().split("\n").pop()); }
 }
-// 📜 PySaiyanWeBoo's ui-toon (the header's 🧾 → 📜 TOON, the slide editor's 📤 TOON / 📥): Ironmate's dump_toon / parse_toon answer
-// in the same room. Claiming the ask is what turns the page's JSON into a TOON original; if the room fails, the page keeps JSON.
+// 📜 PySaiyanWeBoo's ui-toon (the header's 🧾 → 📜 TOON, the slide editor's 📤 TOON / 📥 / 📤 PPTX): Ironmate's dump_toon / parse_toon
+// and its deck writer deck_file answer in the same room. Claiming the ask is what turns the page's JSON into a TOON original; if the
+// room fails, the page keeps JSON (a PPTX says it failed).
 const toon = event => {
   const {op, input, resolve, reject} = event.detail || {};
-  if (!["dump", "parse", "probe"].includes(op)) return;
+  if (!["dump", "parse", "probe", "pptx"].includes(op)) return;
   event.preventDefault();
   if (op === "probe") return resolve(true);
-  ironmate("ironlib.json_structure", op === "dump" ? "dump_toon" : "parse_toon", [input]).then(resolve, reject);
+  const [module, name, args] = op === "pptx" ? ["ironlib.page_ooxml", "deck_file", [input?.deck, input?.shell]]
+    : ["ironlib.json_structure", op === "dump" ? "dump_toon" : "parse_toon", [input]];
+  ironmate(module, name, args).then(resolve, reject);
 };
 const heard = new WeakSet(), hear = target => { if (target && !heard.has(target)) { heard.add(target);
   target.addEventListener("ui-chrome-action", answer); target.addEventListener("ui-toon", toon); } };
@@ -1851,8 +1854,9 @@ document.addEventListener("load", event => { if (event.target.matches?.("iframe.
 
 def save_sources(root: Path = ROOT) -> dict[str, str]:
     """🐍 What the 💾 room loads (``tools/save/python.json``): MAKIMONO's room module, Ironmate's page writer with the workbook
-    writer it calls, and Ironmate's TOON reader/writer with its pinned codec (📜 ui-toon), each as vendored. The slide writer is not
-    here: no tool of this screen saves a deck through it."""
+    writer it calls (its deck writer ``deck_file`` answers the slide editor's 📤 PPTX over ui-toon), and Ironmate's TOON reader/writer
+    with its pinned codec (📜 ui-toon), each as vendored. The blocks-to-slides writer (pptx_mapping) is not here: no tool of this screen
+    saves a page as slides through it."""
     from importlib.resources import files
     return {'makimono_pyodide.py': files('pswlib').joinpath('makimono_pyodide.py').read_text(encoding='utf-8'),
             **{f'ironlib/{name}.py': (root / 'vendor/ironlib' / f'{name}.py').read_text(encoding='utf-8')

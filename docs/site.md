@@ -2436,7 +2436,7 @@ hints[4]{target,title,text}:
 
 ```toon
 app: motion
-words[139]{name,text}:
+words[143]{name,text}:
   mp4_export,MP4を書き出す（映像のみ）
   mp4_export_en,Export MP4 (video only)
   mp4_exporting,💾 MP4を書き出し中…
@@ -2516,6 +2516,10 @@ words[139]{name,text}:
   studio_appearance_font_en,Font
   studio_appearance_size,サイズ（px）
   studio_appearance_size_en,Size (px)
+  studio_appearance_bold,𝐁 太字
+  studio_appearance_bold_en,𝐁 Bold
+  studio_appearance_italic,𝐼 斜体
+  studio_appearance_italic_en,𝐼 Italic
   studio_appearance_reset,見た目を元に戻す
   studio_appearance_reset_en,Reset appearance
   studio_track_appearance,トラックの見た目
@@ -2909,7 +2913,7 @@ hints[4]{target,title,text}:
 
 ```toon
 app: listen
-words[187]{name,text}:
+words[191]{name,text}:
   sine,〰️ 正弦波（440 Hz）
   chord,🎹 A メジャーコード
   noise,🌫️ ノイズ（シード固定）
@@ -2963,6 +2967,10 @@ words[187]{name,text}:
   studio_appearance_font_en,Font
   studio_appearance_size,サイズ（px）
   studio_appearance_size_en,Size (px)
+  studio_appearance_bold,𝐁 太字
+  studio_appearance_bold_en,𝐁 Bold
+  studio_appearance_italic,𝐼 斜体
+  studio_appearance_italic_en,𝐼 Italic
   studio_appearance_reset,見た目を元に戻す
   studio_appearance_reset_en,Reset appearance
   studio_track_appearance,トラックの見た目

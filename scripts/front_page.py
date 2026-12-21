@@ -817,7 +817,7 @@ h2{margin:0 0 .75rem}
 body[data-view-mode="modern"] {
   background: var(--terminal-bg);
   color: var(--terminal-fg);
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+  font-family: var(--ui-font-mono, monospace);
 }
 body[data-view-mode="modern"] .site-header {
   border-color: var(--terminal-border);
@@ -897,12 +897,12 @@ body[data-view-mode="modern"] a { color: inherit; }
 
 /* ── XML-like mode ───────────────────────────────────────────────────────── */
 body[data-view-mode="xml-like"] {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+  font-family: var(--ui-font-mono, monospace);
 }
 
 /* ── JSON mode ───────────────────────────────────────────────────────────── */
 body[data-view-mode="json"] {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+  font-family: var(--ui-font-mono, monospace);
 }
 body[data-view-mode="json"] .container {
   border-left: 3px solid var(--border);
@@ -998,7 +998,7 @@ body[data-view-mode="modern"] .section-sub { color: var(--terminal-muted); }
 .xml-renderer,
 .json-renderer,
 .markdown-renderer {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+  font-family: var(--ui-font-mono, monospace);
 }
 
 .xml-renderer,

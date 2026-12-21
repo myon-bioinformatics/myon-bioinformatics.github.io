@@ -4470,6 +4470,7 @@ def test_a_tools_own_formats_are_rows_of_the_headers_save_and_ironmate_writes_of
                                'ironlib/xml_structure.py', 'makimono_pyodide.py', *toon_files]
     # 📜 ui-toon: the same room answers PySaiyanWeBoo's TOON asks with Ironmate's reader/writer, laid out as the room lays it out
     assert 'target.addEventListener("ui-toon", toon)' in PAGES.SAVE_JS and '"dump_toon" : "parse_toon"' in PAGES.SAVE_JS
+    assert '["ironlib.page_ooxml", "deck_file", [input?.deck, input?.shell]]' in PAGES.SAVE_JS
     with tempfile.TemporaryDirectory() as room:
         for name, text in sources.items():
             (Path(room) / name).parent.mkdir(parents=True, exist_ok=True)
@@ -4482,6 +4483,15 @@ def test_a_tools_own_formats_are_rows_of_the_headers_save_and_ironmate_writes_of
             deck = {'schema': 'ironmate-slide-deck/1', 'title': '資料', 'slides': [{'schema': 'ironmate-image-studio/1', 'width': 1280,
                     'height': 720, 'background': '#FFFFFF', 'layers': []}]}
             assert structure.parse_toon(structure.dump_toon(deck)) == deck
+            # 📽 … and the slide editor's 📤 PPTX with Ironmate's deck writer, from what the page measured (op "pptx")
+            spec = importlib.util.spec_from_file_location('room_page_ooxml', Path(room) / 'ironlib/page_ooxml.py')
+            office = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(office)
+            shell = json.loads((ROOT / 'vendor/ironlib/slide_shell.json').read_text(encoding='utf-8'))
+            text = {'id': 't', 'kind': 'text', 'x': 0, 'y': 0, 'w': 400, 'h': 80, 'rotation': 0, 'opacity': 1, 'text': '題名',
+                    'fill': '#000000', 'fontSize': 40, 'font': 'sans', 'mono': False, 'bold': True, 'wrap': True, 'lines': [['題名']]}
+            made = office.deck_file({**deck, 'slides': [{**deck['slides'][0], 'layers': [text]}]}, shell)
+            assert made['name'] == '資料.pptx' and (made['native'], made['slides']) == (1, 1)
         finally:
             sys.modules.pop('toon_format', None)
             if saved_toon is not None:
@@ -5151,3 +5161,17 @@ def test_paged_html_manual_keeps_all_steps_in_terminal():
         steps = ["① 区切りを入れる", "② 保存形式を選ぶ", "③ 保存したHTMLを開く"]
         positions = [rendered.index(step) for step in steps]
         assert positions == sorted(positions)
+
+
+def test_pixel_presets_use_pswb_sizes_within_each_shape_bounds():
+    """📐 The slide editor's 🎲 presets take PySaiyanWeBoo's PIXEL_GRID_SIZES; a shape is drawn only where its bounds allow."""
+    import pysaiyanweboo as ui
+    spec = importlib.util.spec_from_file_location('slide_studio_presets', ROOT / 'scripts/publish_slide_studio.py')
+    studio = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(studio)
+    _, catalog = studio.preset_catalog(ui)
+    assert catalog['sizes'] == ui.PIXEL_GRID_SIZES
+    for mask in ui.PIXEL_GRID_MASKS:
+        low, high = ui.PIXEL_GRID_MASK_BOUNDS[mask]
+        drawn = {int(key.rsplit('/', 1)[1]) for key in catalog['grids'] if key.startswith(mask + '/')}
+        assert drawn == {size for size in ui.PIXEL_GRID_SIZES if low <= size <= high}, mask

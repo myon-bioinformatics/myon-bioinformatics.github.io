@@ -32,7 +32,7 @@ VIDEO_TRACK_SIZES = {"speech": 36}   # 🗣️ the caption over a 720 × 1280 fr
 SCRIPT_WORDS = ("speech", "sfx", "gif", "captions", "timeline", "no_timeline", "empty", "exporting", "playing", "no_webm", "saved_webm",
                 "mp4_exporting", "mp4_saved", "mp4_unavailable",
                 "studio_track_choose", "studio_appearance_color", "studio_appearance_font", "studio_appearance_size",
-                "studio_appearance_reset", "studio_track_appearance",
+                "studio_appearance_bold", "studio_appearance_italic", "studio_appearance_reset", "studio_track_appearance",
                 "add_display", "add_speech", "display_track",
                 "annotation", "annotation_text", "annotation_box", "annotation_arrow",
                 "annotation_x", "annotation_y", "annotation_size", "annotation_turn", "annotation_at", "annotation_for",
@@ -62,7 +62,7 @@ CSS = """
 .ui-studio-track-appearance{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;margin:.5rem 0}
 .ui-studio-track-appearance label{display:flex;align-items:center;gap:.35rem}
 #video-lab textarea,#video-lab input[type=text]{width:100%}
-#motion-script{font-family:ui-monospace,monospace}
+#motion-script{font-family:var(--ui-font-mono,monospace)}
 #video-lab input[type=number]{width:min(8rem,100%)}
 #video-clips{list-style:none;margin:.5rem 0 0;padding:0;display:grid;gap:.35rem}
 #video-clips li{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;padding:.35rem .5rem;border:1px solid var(--ui-border);border-radius:6px}
