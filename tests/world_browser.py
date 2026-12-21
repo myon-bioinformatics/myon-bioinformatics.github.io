@@ -1381,7 +1381,7 @@ class CitiesTests(unittest.TestCase):
                 labels = page.eval_on_selector_all(".ui-world-head .ui-world-home, .ui-world-tools > label.ui-world-tool, .ui-world-head summary", "els => els.map(e => e.getAttribute('aria-label'))")
                 self.assertTrue(all(labels), labels)
                 if code == "en":
-                    self.assertEqual(labels[1:4], ["Parallel Tokyo", "Reverse London", "Fake Paris"])
+                    self.assertEqual(labels[1:4], ["Parallel Tokyo", "Seyakate Osaka", "Reverse London"])   # 🗾 the cities toolbar reads Japan first
                 if code != "ja":
                     self.assertNotEqual(labels[0], "ホーム")
                 self.shot(page, "lang", "tokyo", code, f"🌐 {code}: {' · '.join(labels[:4])}")
