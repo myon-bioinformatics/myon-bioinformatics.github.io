@@ -2026,7 +2026,8 @@ def test_chat_in_chromium_loads_model_only_after_submit(width):
           throw Error('chat setup did not receive absolute index and base URLs');
         return '🔎 1 files';
       },
-        ask_nli_hypotheses(text){return text.includes("keyword hit") ? '{}' : '{"none":"No tool is required"}'},
+        ask_nli_hypotheses(text){const question = text.replace("/ask --nli ", "");   // 🤖 chat.py strips /ask --nli
+          return JSON.stringify({question, hypotheses: text.includes("keyword hit") ? {} : {none: "No tool is required"}})},
         ask_messages: {callKwargs(text, {nli_scores}){judged=!!nli_scores && JSON.parse(nli_scores).none === 0.9;return '[]'}},
         ask_tools(){return '[]'},
         ask_html: {callKwargs(output,tokens,seconds,{nli_failed}){return '<p>'+(nli_failed?'Judge failed':judged?'Judge answered':'Model answered')+'</p>'}},
@@ -2992,7 +2993,7 @@ def test_chat_local_tools_use_shared_session_when_optional_lab_cannot_load(mcp_s
     assert route['offered'] == ['find', 'show', 'onto'] and route['fallback_reason'] == 'no_backend'
     assert [tool['function']['name'] for tool in json.loads(CHAT.ask_tools(CHAT_INDEX, offline))] == route['offered']
     assert json.loads(CHAT.ask_call('find', '{"kind":"onto"}', CHAT_INDEX, offline))['ok']
-    assert CHAT.ask_nli_hypotheses('/ask missing readers', offline) == 'null'
+    assert json.loads(CHAT.ask_nli_hypotheses('/ask --nli missing readers', offline)) == {'question': 'missing readers', 'hypotheses': None}
     assert '✅ 2 · ⚠️ 0 · ❌ 1' in CHAT.mcp_log()
 
 
@@ -3046,9 +3047,32 @@ def test_chat_commands_come_from_their_manuscript():
                    text.replace('name: "lock"', 'name: "onto"', 1),
                    text.replace('"ndjson"', '"onto"', 1),
                    text.replace('name: "here_unknown"', 'name: "help_heading"', 1),
-                   text.replace('text: "すること"', 'text: ""', 1)):
+                   text.replace('text: "すること"', 'text: ""', 1),
+                   text.replace('"/find onto"', '"onto"', 1),                                 # 📇 an example is its /name (#650)
+                   text.replace('book: "🧷 OLNM"', 'book: "🧷 OLMN"', 1),                     # 📇 a book page_books names
+                   text.replace('chip: true', 'chip: false', 1)):
         with pytest.raises(ValueError):
             CHAT.chat_manuscript(broken)
+
+
+def test_chat_manuscript_says_what_the_code_does():
+    """💬 #650: the manuscript's descriptions match what chat.py and the page do, and the books, chips and report bounds have one
+    source (the manuscript, REPORT_LIMITS) that chat.py and project_pages.py both read."""
+    mcp, olnm = CHAT.COMMANDS['mcp'][2], CHAT.COMMANDS['olnm'][1]
+    assert all(tool in mcp for tool in CHAT._TOOLS)                                         # 🔌 every tool the server may list
+    assert {'ls', 'grep', 'like', 'show', 'calc', 'sections', 'net'} <= set(re.findall(r'[a-z]+', olnm))   # 🧷 every subcommand
+    assert all(f'/{name}' in CHAT.WORDS['help_footnote'] for name in ('guess', 'guide'))
+    assert all(f'/{name}' in CHAT.WORDS['page_description'] for name in ('guide', 'test-results', 'mcp', 'ask'))
+    books = PAGES.chat_books()
+    assert [book['label'] for book in books] == CHAT.WORDS['page_books'].split('、')
+    assert sorted(step['command'] for book in books for step in book['runbook']['steps']) == sorted(
+        [example for *_, examples, _, _ in CHAT.COMMANDS.values() for example in examples] + list(CHAT.TYPOS))
+    chips = PAGES.chat_tool()['💬']['chat']['chips']
+    assert chips == [(f'{icon} /{name}', examples[0]) for name, (icon, _, _, examples, _, chip) in CHAT.COMMANDS.items() if chip]
+    assert [label.split(' /')[1] for label, _ in chips] == ['help', 'here', 'ask']
+    script = PAGES.CHAT_JS
+    assert script.count('\\/ask') == 1 and 'const ASK = /^\\s*\\/ask' in script                     # 🤖 one /ask pattern in the page
+    assert 'cfg.report.rows' in script and 'cfg.report.cell' in script and '120' not in script
 
 
 def test_chat_says_what_tool_is_open_beside_it():
@@ -3568,9 +3592,11 @@ def test_chat_ask_offers_what_jev_picks_and_calls_through_mcp(mcp_session, monke
 
 @needs_lab
 def test_chat_optional_nli_judge_shares_the_mcp_tool_contract(mcp_session):
-    assert json.loads(CHAT.ask_nli_hypotheses('/ask ポケモンのタイプ', _lab_fetch)) == {}
+    assert json.loads(CHAT.ask_nli_hypotheses('/ask ポケモンのタイプ', _lab_fetch)) == {'question': 'ポケモンのタイプ', 'hypotheses': {}}
     question = '/ask ピカチュウのタイプは？'
-    prompts = json.loads(CHAT.ask_nli_hypotheses(question, _lab_fetch))
+    asked = json.loads(CHAT.ask_nli_hypotheses(question, _lab_fetch))
+    prompts = asked['hypotheses']
+    assert asked['question'] == 'ピカチュウのタイプは？'
     assert {'wikipedia', 'pokeapi', 'github', 'oembed', 'uniprot', 'none'} == prompts.keys()
     assert CHAT._STATE['route'] is None and not CHAT._STATE['trace']
     scores = dict.fromkeys(prompts, 0.1) | {'pokeapi': 0.8}
@@ -3749,10 +3775,10 @@ def test_chat_record_indexes_every_repository_and_the_page_runs_the_pinned_modul
     assert '<section class="ui-chat" id="tools-chat" data-ui-chat' in screen.split('<div class="ui-world-side">', 1)[1].split('<section id="home"', 1)[0]
     config = json.loads(re.search(r'id="chat-config">(.*?)</script>', screen).group(1))
     assert config == {'runtime': CHAT.RUNTIME, 'index': '../media/chat/index.json', 'base': '../media/chat/',
-                      'sources': 'chat/sources.json', 'nli': 'vendor/pswb/js/nli-judge.js',
+                      'sources': 'chat/sources.json', 'nli': 'vendor/pswb/js/nli-judge.js', 'report': CHAT.REPORT_LIMITS,
                       'words': {name: text for name, text in CHAT.WORDS.items() if name.startswith('script_') or name == 'index_none'}}
     assert 'id="chat-sources"' not in page
-    assert all(html_escape(example) in page for _, _, _, examples in CHAT.COMMANDS.values() for example in examples)
+    assert all(html_escape(example) in page for _, _, _, examples, *_ in CHAT.COMMANDS.values() for example in examples)
     assert page.count('class="ui-card ui-step"') == sum(len(c[3]) for c in CHAT.COMMANDS.values()) + len(CHAT.TYPOS)
     assert '💬chat-slot' not in page and not (SITE / 'tools/chat/index.html').exists()
     front = (SITE / 'index.html').read_text(encoding='utf-8')

@@ -1136,8 +1136,10 @@ const python = async (name, args = [], kwargs) => {
 };
 const generateAnswer=createLocalModel(cfg.runtime);
 let nliJudge;
+// 🤖 The page's one /ask pattern: is it /ask, and with --nli? chat.py's _ask_question strips both from the question.
+const ASK = /^\s*\/ask(?:\s+(--nli))?(?=\s|$)/i;
 async function judgeAsk(text,reply){
- const hypotheses = JSON.parse(await python("ask_nli_hypotheses",[text]));
+ const {question, hypotheses} = JSON.parse(await python("ask_nli_hypotheses",[text]));
  if (!hypotheses) return {failed:true};
  if (!Object.keys(hypotheses).length) return {};
  const epoch = generation;
@@ -1150,7 +1152,7 @@ async function judgeAsk(text,reply){
      if (closed()) throw new DOMException("Chat closed", "AbortError");
      nliJudge = createNliJudge();
    }
-   const scores = await nliJudge.score(text.replace(/^\s*\/ask\s*/i,"").trim(),hypotheses);
+   const scores = await nliJudge.score(question,hypotheses);
    if (closed()) throw new DOMException("Chat closed", "AbortError");
    return {scores:JSON.stringify(scores)};
  } catch (error) {
@@ -1161,10 +1163,9 @@ async function judgeAsk(text,reply){
  }
 }
 async function ask(text,reply){
- const useNli = /^\s*\/ask\s+--nli(?=\s|$)/i.test(text);
- const question = useNli ? text.replace(/^\s*\/ask\s+--nli/i,"/ask") : text;
- const nli = useNli && question.trim().toLowerCase() !== "/ask" ? await judgeAsk(question,reply) : {};
- const messages=JSON.parse(await python("ask_messages",[question],{place:place(),...(nli.scores ? {nli_scores:nli.scores} : {})}));    // ⚖️ Jev picks the 🔌 MCP tools the model may call
+ const [head, useNli] = ASK.exec(text);
+ const nli = useNli && text.slice(head.length).trim() ? await judgeAsk(text,reply) : {};
+ const messages=JSON.parse(await python("ask_messages",[text],{place:place(),...(nli.scores ? {nli_scores:nli.scores} : {})}));    // ⚖️ Jev picks the 🔌 MCP tools the model may call
  const tools={list:JSON.parse(await python("ask_tools")),call:async(name,args)=>{reply.text(`🔧 /${name} …`);return JSON.parse(await python("ask_call",[name,args]))}};
  const {output,tokens,seconds,llm}=await generateAnswer(messages,(s,gauge)=>{reply.text(s);   // 🤖 while the model loads, the status line and its gauge say how far too
    if(gauge||said.model)status({model:gauge?s:"",gauge})},256,tools).finally(()=>{if(said.model)status({model:""})});
@@ -1176,7 +1177,7 @@ const place = () => { const view = globalThis.uiViews && document.getElementById
   return JSON.stringify({name: view?.id, title: view ? view.dataset.title : document.title,
     about: view ? JSON.parse(view.dataset.about || "[]") : [$('meta[name="description"]')?.content].filter(Boolean),
     sections: [...document.querySelectorAll(".ui-chrome .ui-world-spots [data-here] a[data-head]")].map((a) => [a.textContent, a.getAttribute("href")])}); };
-chat.respond = (text, reply) => /^\/ask(\s|$)/i.test(text.trim()) ? ask(text, reply) : python("reply_html",[text],{place:place()});
+chat.respond = (text, reply) => ASK.test(text) ? ask(text, reply) : python("reply_html",[text],{place:place()});
 // ⏳ The status line (its first sign shows on 💬 itself): 🐍 as it starts (a gauge with no number: how far is not known), and while 🤖 the
 // model loads, how far that is (a gauge with its numbers).
 const said = {python: talk.querySelector("[data-chat-status]").textContent, model: "", gauge: undefined};
@@ -1211,8 +1212,8 @@ document.addEventListener("click", async event => {
   try {
     const input = panel.querySelector('[data-report-input]').value.trim();
     const report = globalThis.pswbReport.junitReport(input, false);
-    const short = value => Array.from(String(value ?? '').replace(/[\x00-\x1f\x7f]/g, ' ')).slice(0, 120).join('');
-    payload = {counts: report.counts, failures: report.failures.slice(0, 100)
+    const short = value => Array.from(String(value ?? '').replace(/[\x00-\x1f\x7f]/g, ' ')).slice(0, cfg.report.cell).join('');
+    payload = {counts: report.counts, failures: report.failures.slice(0, cfg.report.rows)
       .map(row => [short(row.class), short(row.name), row.kind]), failure_count: report.failures.length};
   } catch {
     note.textContent = words.script_report_invalid;
@@ -1241,9 +1242,10 @@ const keep = () => { byIndex = false; };
 talk.addEventListener("toggle", () => { if (!talk.open) keep(); });
 box.addEventListener("input", keep);
 const index = (view) => { if (!talk.open) byIndex = true; talk.open = true;
-  for (const step of view.querySelectorAll(".ui-step")) { if (step.querySelector("[data-chat-say]")) continue;
+  for (const step of view.querySelectorAll(".ui-step")) { const said = step.querySelector("pre")?.textContent;
+    if (!said || step.querySelector("[data-chat-say]")) continue;   // 💬 nothing to send: no button
     const button = Object.assign(document.createElement("button"), {type: "button", className: "ui-button", textContent: words.script_send});
-    button.dataset.chatSay = step.querySelector("pre")?.textContent ?? "";
+    button.dataset.chatSay = said;
     step.querySelector(".ui-code")?.after(button); }
   if (/[?&]triage\b/.test(location.hash + location.search)) { box.value = "/triage "; box.focus(); } };
 document.addEventListener("ui-chrome-view", (event) => {
@@ -1305,11 +1307,12 @@ def chat_sources() -> dict[str, str]:
 
 def chat_books() -> list[dict]:
     """📇 The index as a runbook (records, search and state filter, as in olnm's guide): one book per kind of tool, one
-    step per example; the expected reply is the bot's own where it needs nothing recorded at deploy time."""
+    step per example; the expected reply is the bot's own where it needs nothing recorded at deploy time. Each command names its
+    book in the manuscript (``book``, one of ``page_books``, in the manuscript's order); a book no command names holds the typos."""
     chat = _chat()
     words = chat.WORDS
-    groups = zip(words['page_books'].split('、'), (('md', 'table', 'help', 'here'), ('ascii', 'box', 'flow'), ('compress', 'mcp'), ('find', 'show'),
-                                                   ('onto', 'guess'), ('olnm',), ('guide', 'triage', 'test-results', 'ask'), ()), strict=True)   # (a runbook holds 1..8 books)
+    groups = [(label, [name for name, command in chat.COMMANDS.items() if command[4] == label])
+              for label in words['page_books'].split('、')]   # (a runbook holds 1..8 books)
     # argparse's error text varies by Python release, so ⌨️ (typo) says what it does; the live chat still shows its suggestions.
     recorded = {name.removeprefix('page_expect_'): text for name, text in words.items() if name.startswith('page_expect_')}
     books = []
@@ -1358,7 +1361,7 @@ def chat_tool() -> dict:
     commands, words = _chat().COMMANDS, _chat().WORDS
     return {'💬': {'label': words['page_label'], 'label_en': 'Chat', 'slot': 'side', 'chat': {
         'placeholder': '/help · /flow a > b · onto', 'ready': False, 'status': words['page_asleep'],
-        'chips': [(f'{commands[name][0]} /{name}', commands[name][3][0]) for name in ('help', 'here', 'ask')]}}}
+        'chips': [(f'{icon} /{name}', examples[0]) for name, (icon, _, _, examples, _, chip) in commands.items() if chip]}}}
 
 
 def chat_script(ui, page: str, path: str = 'tools/index.html') -> str:
@@ -1366,7 +1369,7 @@ def chat_script(ui, page: str, path: str = 'tools/index.html') -> str:
     index, shared Python room and the browser model factory are from there, and CHAT_JS."""
     at = lambda target: posixpath.relpath(target, posixpath.dirname(path) or '.')
     config = {'runtime': _chat().RUNTIME, 'index': at(CHAT + 'index.json'), 'base': at(CHAT) + '/', 'sources': at(CHAT_SOURCES),
-              'nli': at(ASSET_BASE + 'js/nli-judge.js'),
+              'nli': at(ASSET_BASE + 'js/nli-judge.js'), 'report': _chat().REPORT_LIMITS,
               'words': {name: text for name, text in _chat().WORDS.items() if name.startswith('script_') or name == 'index_none'}}
     data = json.dumps(config, ensure_ascii=False).replace('<', '\\u003c')
     wide = '@media not all and (max-width:960px){.ui-chrome [data-menu=chat] .ui-world-panel{width:min(560px,calc(100vw - 88px))}}'   # 📐 room for a table or a diagram
