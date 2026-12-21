@@ -105,6 +105,40 @@ class CompositionMountTests(unittest.TestCase):
         self.assertIn('allRows.some(row => row.solo)', js)
         self.assertIn('words.song_all_muted', js)
         self.assertIn('resetNow()', js)
+        self.assertIn(b'id="song-channel"', doc)
+        self.assertIn(b'id="song-pad"', doc)
+        self.assertIn(b'id="song-pad-family"', doc)
+        self.assertIn(b'id="song-pad-assign"', doc)
+        self.assertIn('const PAD_SLOTS = 1024;', js)
+        self.assertIn('buildSoundPads(receipt.voices)', js)
+        self.assertIn(b'id="song-pad-register"', doc)
+        self.assertIn(b'data-song-pad-sampler', doc)
+        self.assertLess(doc.index(b'id="song-pad-register"'), doc.index(b'data-xy-panel'))
+        self.assertIn('rememberPadSample(pad.index, sample)', js)
+        self.assertIn('voice.dataset.trackVoice = track.voice', js)
+        self.assertIn('const kept = voice.dataset.trackVoice || voice.value', js)
+
+    def test_sound_bank_fills_1024_pads_from_registered_voices(self):
+        voices = {}
+        for name in ("sine", "triangle", "square", "sawtooth"):
+            voices[name] = {"icon": "", "instrument": "Synth", "options": {}}
+        for name in ("guitar", "piano", "harmonium", "organ", "harp", "violin", "contrabass",
+                     "flute", "bassoon", "trumpet", "french-horn", "trombone", "tuba", "xylophone"):
+            voices[name] = {"icon": "", "instrument": "Sampler", "options": {"urls": {"C4": "a.mp3", "E4": "b.mp3"}}}
+        voices["drums"] = {"icon": "", "instrument": "Sampler",
+                           "options": {"urls": {key: "a.flac" for key in
+                                                ("C2", "D2", "F#2", "A2", "A#2", "B2", "C#3", "D3", "G#3")}}}
+        for name in ("scratch", "backspin", "dog", "rooster", "crow", "bell", "door", "swoosh", "snap"):
+            voices[name] = {"icon": "", "instrument": "Sampler", "options": {"urls": {"C4": "a.flac"}}}
+        bank = music.sound_bank(voices)
+        self.assertEqual(len(bank), 1024)
+        self.assertEqual([pad["index"] for pad in bank], list(range(1024)))
+        self.assertEqual({pad["voice"] for pad in bank}, set(voices))
+        self.assertEqual({pad["kind"] for pad in bank}, {"wave", "instrument", "drum", "sfx"})
+        self.assertEqual(len({(pad["voice"], pad["midi"]) for pad in bank}), 1024)
+        self.assertTrue(all(pad["note"] for pad in bank))
+        with self.assertRaises(ValueError):
+            music.sound_bank({})
 
     def test_the_composer_mounts_without_a_slide_studio(self):
         del self.panels[SLIDES]
