@@ -3153,6 +3153,10 @@ def test_chat_typos_get_what_cli_args_suggests():
     assert '⌨️ もしかして `/flow`' in CHAT.respond('/flwo a > b', index={})
     assert '⌨️ もしかして `--kind`' in CHAT.respond('/find --kidn onto', index={})
     assert '⌨️ もしかして `--kind onto`' in CHAT.respond('/find --kind ont', index={})
+    # 🔧 the parser reads the MCP tools' arguments: a tool with a list of words is parsed like a CLI, the rest read as written
+    assert {name for name in CHAT.COMMANDS if CHAT._cli_args(name)} == {'find'}
+    assert CHAT._parse(['find', 'a', 'b', '--repo', 'Aoi', '--kind', 'onto'])[0].words == ['a', 'b']
+    assert not CHAT.respond('/show --kind x', index={}).startswith('❓')     # /show reads its rest as written
 
 
 def test_chat_finds_and_shows_json_and_jsonl_across_repositories():

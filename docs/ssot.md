@@ -31,6 +31,13 @@ This repository owns canonical public data that is shared across the myon-bioinf
 
 移行は小さく一件ずつ。既存の Markdown／TOON の読み取りと検証を再利用し、意図した文面を除いて表示・言語切替・公開データの形・リンクと操作が変わらないことを検査してから、旧原稿を取り除く。
 
+### scripts/ の大きさ（#622・#650）
+
+**ファイルは分けない。重複を消して縮める。** ファイルを増やさず既存を広げる方針なので、#622 の分割案（`world_*.py`・`chat_shell.py`・`molecule_lab.py`・`guide_recorder.py` など）と、文字列（`MOLECULE_SCRIPT`・`CHAT_JS` など）の別ファイル化は採らない。大きなモジュールは、同じ形のコードを1つの関数にまとめて縮める（例：🎮 RPG・救助・探偵のクエスト・バッジ・クイズ・一覧の検査は `scripts/world.py` の `_world_rows`・`_world_quests`・`_world_badges`・`_world_quizzes`、📥 チャットの取得と書き出しは `scripts/chat.py` の `_fetch_tree`、`{}`・`[]` の JSON 行は `scripts/front_page.py` の `json_lines` の1分岐、🎹 SSIS と 📝 rich Markdown の読み込みは `publish_composition._signal`・`project_pages._rich` で1回）。
+
+- ⬆️ 他リポジトリへ移すのは、持ち主にすでに同じ公開関数があるときだけ（`gh api search/code` で確かめる）。新しい移し先は作らない。2026-12-21 時点で、`<script>` に入れる JSON の `<` 置換は PySaiyanWeBoo にも非公開の関数しかないので、ここに残す。
+- 💬 `CHAT_JS` は `scripts/project_pages.py` の Python 文字列のまま1か所に置く（`.js` を増やさず、JS は Python から組む）。チャットのコマンドの引数は 💬 原稿の `tools` から読む（`chat.parser` は語の配列をとる道具を CLI として読み、コマンド名で分けない）。
+
 ### 機械が読むJSONL
 
 追記・差分・逐次処理をする独立レコード（一覧、観測、ログ、証跡）は、重複する定義を除いたうえで JSONL を優先する。人が直す文章・カードの構造は Markdown＋TOON のままにする。1つの設定文書や公開 API を、拡張子を揃えるためだけに JSONL にしない。既存の公開 JSON が必要なら同じ URL と形式を保ち、正本は二重にしない。

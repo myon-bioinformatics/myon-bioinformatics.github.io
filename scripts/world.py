@@ -475,6 +475,79 @@ def _bounded_int(value: Any, label: str, low: int, high: int) -> int:
     return value
 
 
+# 🎮 The parts the RPG, rescue and detective manuscripts write alike (their lists, quests, badges and quizzes), checked once (#622).
+def _world_rows(game: str, game_in: dict, what: str, limit: int) -> list:
+    """The game's list ``what`` (empty when not written), of up to ``limit`` entries."""
+    rows = game_in.get(what, [])
+    if not isinstance(rows, list) or len(rows) > limit:
+        raise ValueError(f"{game} {what} lists up to {limit} entries")
+    return rows
+
+
+def _world_quests(game: str, game_in: dict, kinds: tuple[str, ...], reward: str, target, *, labels: bool = False) -> list[dict]:
+    """Checked quests: id, title, desc, a kind of ``kinds``, count, reward_exp, the game's ``reward`` (gold or medals), a
+    ``target`` (the game's own check raises when it does not fit the kind) and, with ``labels``, reward_emoji and reward_label."""
+    keys = ("id", "title", "desc", "kind", "target", "count", "reward_exp", reward) + (("reward_emoji", "reward_label") if labels else ())
+    quests, seen = [], set()
+    for q in _world_rows(game, game_in, "quests", 24):
+        if not isinstance(q, dict) or set(q) - set(keys):
+            raise ValueError(f"{game} quest has {', '.join(keys)}")
+        if q.get("kind") not in kinds:
+            raise ValueError(f"{game} quest kind is one of {', '.join(kinds)}")
+        if q.get("target") is not None:
+            target(q["kind"], q["target"])
+        quests.append({"id": _world_id(q.get("id"), "quest id", seen),
+                       "title": _world_text(q.get("title"), "quest title", 48),
+                       "desc": _world_text(q.get("desc"), "quest desc", 160),
+                       "kind": q["kind"],
+                       "count": _bounded_int(q.get("count", 1), "quest count", 1, 99),
+                       "reward_exp": _bounded_int(q.get("reward_exp", 0), "reward_exp", 0, 9999),
+                       reward: _bounded_int(q.get(reward, 0), reward, 0, 9999),
+                       **({"target": q["target"]} if q.get("target") is not None else {}),
+                       **({"reward_emoji": _world_emoji(q["reward_emoji"])} if "reward_emoji" in q else {}),
+                       **({"reward_label": _world_text(q["reward_label"], "reward_label", 40)} if "reward_label" in q else {})})
+    return quests
+
+
+def _world_badges(game: str, game_in: dict, *, conditions: bool = False) -> list[dict]:
+    """Checked badges: id, emoji, label, desc and, with ``conditions``, a kind and count earned together."""
+    badges, seen = [], set()
+    for b in _world_rows(game, game_in, "badges", 24):
+        if not isinstance(b, dict) or set(b) - {"id", "emoji", "label", "desc", *(("kind", "count") if conditions else ())}:
+            raise ValueError(f"{game} badge has id, emoji, label and desc" + (" and optional kind and count" if conditions else ""))
+        if ("kind" in b) != ("count" in b):
+            raise ValueError("badge condition requires kind and count")
+        badges.append({**({"kind": _world_text(b["kind"], "badge kind", 32),
+                           "count": _bounded_int(b["count"], "badge count", 1, 99)} if "kind" in b else {}),
+                       "id": _world_id(b.get("id"), "badge id", seen),
+                       "emoji": _world_emoji(b.get("emoji")),
+                       "label": _world_text(b.get("label"), "badge label", 40),
+                       "desc": _world_text(b.get("desc"), "badge desc", 120)})
+    return badges
+
+
+def _world_quizzes(game: str, game_in: dict, *, explanation: int = 240, repo: int = 60, witnesses: set | None = None) -> list[dict]:
+    """Checked quizzes: prompt, three choices, the correct one (0..2), an explanation, an optional repo and, where the game has
+    ``witnesses`` (its NPCs' ids), an optional witness among them."""
+    quizzes = []
+    for qz in _world_rows(game, game_in, "quizzes", 24):
+        if not isinstance(qz, dict) or set(qz) - {"prompt", "choices", "correct", "explanation", "repo", *(("witness",) if witnesses is not None else ())}:
+            raise ValueError("quiz has prompt, choices (3), correct (0..2), explanation and optional repo")
+        choices = qz.get("choices")
+        if not isinstance(choices, list) or len(choices) != 3:
+            raise ValueError("quiz choices must have 3 items")
+        witness = qz.get("witness")
+        if witness is not None and witness not in witnesses:
+            raise ValueError(f"testimony witness must identify a {game} NPC")
+        quizzes.append({**({"witness": witness} if witness is not None else {}),
+                        "prompt": _world_text(qz.get("prompt"), "quiz prompt", 200),
+                        "choices": [_world_text(c, "quiz choice", 80) for c in choices],
+                        "correct": _bounded_int(qz.get("correct"), "quiz correct", 0, 2),
+                        "explanation": _world_text(qz.get("explanation"), "quiz explanation", explanation),
+                        **({"repo": _world_text(qz["repo"], "quiz repo", repo)} if "repo" in qz else {})})
+    return quizzes
+
+
 # 🎲 The integer rules the RPG, rescue and detective activities share (each mirrors its own WORLD_*_JS), written once.
 def _level_for_exp(exp: int, thresholds: tuple[int, ...]) -> tuple[int, int, int]:
     """``(exp, level, next_exp)``: the highest 1-based level whose threshold ``exp`` reaches, and the next threshold."""
@@ -860,61 +933,15 @@ def rpg_validate(rpg_in: Any, *, spot_ids: set[str], floor_ids: set[str]) -> dic
     for sid, item in loot.items():
         if "requires_enemy" in item and item["requires_enemy"] not in enemies:
             raise ValueError(f"{sid}: requires_enemy must identify an enemy")
-    quests_in = rpg_in.get("quests", [])
-    if not isinstance(quests_in, list) or len(quests_in) > 24:
-        raise ValueError("rpg quests lists up to 24 entries")
-    quests, seen_q = [], set()
-    for q in quests_in:
-        if not isinstance(q, dict) or set(q) - {"id", "title", "desc", "kind", "target", "count", "reward_exp", "reward_gold", "reward_emoji", "reward_label"}:
-            raise ValueError("quest has id, title, desc, kind, count, reward_exp, reward_gold")
-        qkind = q.get("kind")
-        if qkind not in RPG_QUEST_KINDS:
-            raise ValueError(f"quest kind is one of {', '.join(RPG_QUEST_KINDS)}")
-        target = q.get("target")
-        if target is not None:
-            if qkind == "floor" and target not in floor_ids:
-                raise ValueError(f"quest floor target {target!r} unknown")
-            if qkind in ("talk", "drop", "chest", "battle", "item", "boss") and target not in spot_ids:
-                raise ValueError(f"quest spot target {target!r} unknown")
-        quests.append({"id": _world_id(q.get("id"), "quest id", seen_q),
-                       "title": _world_text(q.get("title"), "quest title", 48),
-                       "desc": _world_text(q.get("desc"), "quest desc", 160),
-                       "kind": qkind,
-                       "count": _bounded_int(q.get("count", 1), "quest count", 1, 99),
-                       "reward_exp": _bounded_int(q.get("reward_exp", 0), "reward_exp", 0, 9999),
-                       "reward_gold": _bounded_int(q.get("reward_gold", 0), "reward_gold", 0, 9999),
-                       **({"target": target} if target is not None else {}),
-                       **({"reward_emoji": _world_emoji(q["reward_emoji"])} if "reward_emoji" in q else {}),
-                       **({"reward_label": _world_text(q["reward_label"], "reward_label", 40)} if "reward_label" in q else {})})
-    badges_in = rpg_in.get("badges", [])
-    if not isinstance(badges_in, list) or len(badges_in) > 24:
-        raise ValueError("rpg badges lists up to 24 entries")
-    badges, seen_b = [], set()
-    for b in badges_in:
-        if not isinstance(b, dict) or set(b) - {"id", "emoji", "label", "desc"}:
-            raise ValueError("badge has id, emoji, label and desc")
-        badges.append({"id": _world_id(b.get("id"), "badge id", seen_b),
-                       "emoji": _world_emoji(b.get("emoji")),
-                       "label": _world_text(b.get("label"), "badge label", 40),
-                       "desc": _world_text(b.get("desc"), "badge desc", 120)})
-    quizzes_in = rpg_in.get("quizzes", [])
-    if not isinstance(quizzes_in, list) or len(quizzes_in) > 24:
-        raise ValueError("rpg quizzes lists up to 24 entries")
-    quizzes = []
-    for qz in quizzes_in:
-        if not isinstance(qz, dict) or set(qz) - {"prompt", "choices", "correct", "explanation", "repo"}:
-            raise ValueError("quiz has prompt, choices (3), correct (0..2) and explanation")
-        choices = qz.get("choices")
-        if not isinstance(choices, list) or len(choices) != 3:
-            raise ValueError("quiz choices must have 3 items")
-        quizzes.append({"prompt": _world_text(qz.get("prompt"), "quiz prompt", 200),
-                        "choices": [_world_text(c, "quiz choice", 80) for c in choices],
-                        "correct": _bounded_int(qz.get("correct"), "quiz correct", 0, 2),
-                        "explanation": _world_text(qz.get("explanation"), "quiz explanation", 200),
-                        **({"repo": _world_text(qz["repo"], "quiz repo", 80)} if "repo" in qz else {})})
-    shop_in = rpg_in.get("shop", [])
-    if not isinstance(shop_in, list) or len(shop_in) > 16:
-        raise ValueError("rpg shop lists up to 16 items")
+    def rpg_target(kind: str, target: Any) -> None:
+        if kind == "floor" and target not in floor_ids:
+            raise ValueError(f"quest floor target {target!r} unknown")
+        if kind in ("talk", "drop", "chest", "battle", "item", "boss") and target not in spot_ids:
+            raise ValueError(f"quest spot target {target!r} unknown")
+    quests = _world_quests("rpg", rpg_in, RPG_QUEST_KINDS, "reward_gold", rpg_target, labels=True)
+    badges = _world_badges("rpg", rpg_in)
+    quizzes = _world_quizzes("rpg", rpg_in, explanation=200, repo=80)
+    shop_in = _world_rows("rpg", rpg_in, "shop", 16)
     shop, seen_sh = [], set()
     for sh in shop_in:
         if not isinstance(sh, dict) or set(sh) - {"id", "spot_id", "emoji", "label", "cost", "item_type", "hp", "mp", "desc"}:
@@ -934,9 +961,7 @@ def rpg_validate(rpg_in: Any, *, spot_ids: set[str], floor_ids: set[str]) -> dic
                      "mp": _bounded_int(sh.get("mp", 0), "shop mp", 0, 999),
                      "desc": _world_text(sh.get("desc"), "shop desc", 160),
                      **({"spot_id": sid} if sid is not None else {})})
-    skills_in = rpg_in.get("skills", [])
-    if not isinstance(skills_in, list) or len(skills_in) > 8:
-        raise ValueError("rpg skills lists up to 8 entries")
+    skills_in = _world_rows("rpg", rpg_in, "skills", 8)
     max_wisdom = hero["wisdom"] + rpg_level_for_exp(RPG_LEVEL_THRESHOLDS[-1])["bonus_wisdom"]
     skills, seen_sk = [], set()
     for sk in skills_in:
@@ -1048,9 +1073,7 @@ def rpg_validate(rpg_in: Any, *, spot_ids: set[str], floor_ids: set[str]) -> dic
             "target": _bounded_int(fame_in.get("target", 95), "fame target", 1, 9999),
             "label": _world_text(fame_in.get("label", "知名度"), "fame label", 24),
         }
-    deeds_in = rpg_in.get("deeds", [])
-    if not isinstance(deeds_in, list) or len(deeds_in) > 32:
-        raise ValueError("rpg deeds lists up to 32 entries")
+    deeds_in = _world_rows("rpg", rpg_in, "deeds", 32)
     deeds, seen_deed = [], set()
     for d in deeds_in:
         if not isinstance(d, dict) or set(d) - {"id", "title", "desc", "fame", "npc_id", "reward_label", "cost", "on_purchase"}:
@@ -1281,9 +1304,7 @@ def rescue_validate(rescue_in: Any, *, floors: list[dict[str, Any]]) -> dict[str
                 **({"requires_fires": _bounded_int(nd["requires_fires"], "requires_fires", 1, 99)} if "requires_fires" in nd else {}),
             })
         nodes.append(base_node)
-    jets_in = rescue_in.get("jets", [])
-    if not isinstance(jets_in, list) or len(jets_in) > 8:
-        raise ValueError("rescue jets lists up to 8 entries")
+    jets_in = _world_rows("rescue", rescue_in, "jets", 8)
     jets, seen_j = [], set()
     for jt in jets_in:
         if not isinstance(jt, dict) or set(jt) - {"id", "emoji", "label", "water", "kind", "mult_pct", "heal_hp", "desc"}:
@@ -1301,9 +1322,7 @@ def rescue_validate(rescue_in: Any, *, floors: list[dict[str, Any]]) -> dict[str
             "heal_hp": _bounded_int(jt.get("heal_hp", 0), "jet heal_hp", 0, 999),
             "desc": _world_text(jt.get("desc"), "jet desc", 160),
         })
-    shop_in = rescue_in.get("shop", [])
-    if not isinstance(shop_in, list) or len(shop_in) > 16:
-        raise ValueError("rescue shop lists up to 16 entries")
+    shop_in = _world_rows("rescue", rescue_in, "shop", 16)
     shop, seen_sh = [], set()
     for sh in shop_in:
         if not isinstance(sh, dict) or set(sh) - {"id", "emoji", "label", "cost", "item_type", "hp", "water", "power", "desc"}:
@@ -1322,59 +1341,14 @@ def rescue_validate(rescue_in: Any, *, floors: list[dict[str, Any]]) -> dict[str
             "power": _bounded_int(sh.get("power", 0), "shop power", 0, 999),
             "desc": _world_text(sh.get("desc"), "shop desc", 160),
         })
-    quests_in = rescue_in.get("quests", [])
-    if not isinstance(quests_in, list) or len(quests_in) > 24:
-        raise ValueError("rescue quests lists up to 24 entries")
-    quests, seen_q = [], set()
-    for q in quests_in:
-        if not isinstance(q, dict) or set(q) - {"id", "title", "desc", "kind", "target", "count", "reward_exp", "reward_medals"}:
-            raise ValueError("rescue quest has id, title, desc, kind, count, reward_exp and reward_medals")
-        qkind = q.get("kind")
-        if qkind not in RESCUE_QUEST_KINDS:
-            raise ValueError(f"rescue quest kind is one of {', '.join(RESCUE_QUEST_KINDS)}")
-        if "target" in q and (qkind != "talk" or not any(
-                n["id"] == q["target"] and n["kind"] == "npc" for n in nodes)):
+    npcs = {n["id"] for n in nodes if n["kind"] == "npc"}
+
+    def npc_target(kind: str, target: Any) -> None:
+        if kind != "talk" or target not in npcs:
             raise ValueError("talk target must identify a rescue NPC")
-        quests.append({
-            **({"target": q["target"]} if "target" in q else {}),
-            "id": _world_id(q.get("id"), "quest id", seen_q),
-            "title": _world_text(q.get("title"), "quest title", 48),
-            "desc": _world_text(q.get("desc"), "quest desc", 160),
-            "kind": qkind,
-            "count": _bounded_int(q.get("count", 1), "quest count", 1, 99),
-            "reward_exp": _bounded_int(q.get("reward_exp", 0), "reward_exp", 0, 9999),
-            "reward_medals": _bounded_int(q.get("reward_medals", 0), "reward_medals", 0, 9999),
-        })
-    badges_in = rescue_in.get("badges", [])
-    if not isinstance(badges_in, list) or len(badges_in) > 24:
-        raise ValueError("rescue badges lists up to 24 entries")
-    badges, seen_b = [], set()
-    for b in badges_in:
-        if not isinstance(b, dict) or set(b) - {"id", "emoji", "label", "desc"}:
-            raise ValueError("rescue badge has id, emoji, label and desc")
-        badges.append({
-            "id": _world_id(b.get("id"), "badge id", seen_b),
-            "emoji": _world_emoji(b.get("emoji")),
-            "label": _world_text(b.get("label"), "badge label", 40),
-            "desc": _world_text(b.get("desc"), "badge desc", 120),
-        })
-    quizzes_in = rescue_in.get("quizzes", [])
-    if not isinstance(quizzes_in, list) or len(quizzes_in) > 24:
-        raise ValueError("rescue quizzes lists up to 24 entries")
-    quizzes = []
-    for qz in quizzes_in:
-        if not isinstance(qz, dict) or set(qz) - {"prompt", "choices", "correct", "explanation", "repo"}:
-            raise ValueError("quiz has prompt, choices (3), correct (0..2), explanation and optional repo")
-        choices = qz.get("choices")
-        if not isinstance(choices, list) or len(choices) != 3:
-            raise ValueError("quiz choices must have 3 items")
-        quizzes.append({
-            "prompt": _world_text(qz.get("prompt"), "quiz prompt", 200),
-            "choices": [_world_text(c, "quiz choice", 80) for c in choices],
-            "correct": _bounded_int(qz.get("correct"), "quiz correct", 0, 2),
-            "explanation": _world_text(qz.get("explanation"), "quiz explanation", 240),
-            **({"repo": _world_text(qz["repo"], "quiz repo", 60)} if "repo" in qz else {}),
-        })
+    quests = _world_quests("rescue", rescue_in, RESCUE_QUEST_KINDS, "reward_medals", npc_target)
+    badges = _world_badges("rescue", rescue_in)
+    quizzes = _world_quizzes("rescue", rescue_in)
     return {"floor": floor_id, "seed": seed, "boss_cell": list(boss_cell), "start_cell": list(start_cell),
             "hero": hero, "kit": kit, "nodes": nodes, "jets": jets, "shop": shop,
             "quests": quests, "badges": badges, "quizzes": quizzes}
@@ -1589,9 +1563,7 @@ def detective_validate(detective_in: Any, *, floors: list[dict[str, Any]]) -> di
             **({"heal_hp": _bounded_int(j.get("heal_hp", 0), "heal_hp", 0, 100)} if "heal_hp" in j else {}),
             "desc": _world_text(j.get("desc"), "tactic desc", 120),
         })
-    shop_in = detective_in.get("shop", [])
-    if not isinstance(shop_in, list) or len(shop_in) > 16:
-        raise ValueError("detective shop lists up to 16 entries")
+    shop_in = _world_rows("detective", detective_in, "shop", 16)
     shop, seen_s = [], set()
     for s in shop_in:
         if not isinstance(s, dict) or set(s) - {"id", "emoji", "label", "cost", "item_type", "usage", "effect", "hp", "stamina", "logic", "pokerface", "desc"}:
@@ -1612,67 +1584,14 @@ def detective_validate(detective_in: Any, *, floors: list[dict[str, Any]]) -> di
             "desc": _world_text(s.get("desc"), "shop desc", 120),
         })
         shop[-1]["effect"] = detective_item_effect(shop[-1])
-    quests_in = detective_in.get("quests", [])
-    if not isinstance(quests_in, list) or len(quests_in) > 24:
-        raise ValueError("detective quests lists up to 24 entries")
-    quests, seen_q = [], set()
-    for q in quests_in:
-        if not isinstance(q, dict) or set(q) - {"id", "title", "desc", "kind", "target", "count", "reward_exp", "reward_medals"}:
-            raise ValueError("detective quest has id, title, desc, kind, count, reward_exp and reward_medals")
-        qkind = q.get("kind")
-        if qkind not in DETECTIVE_QUEST_KINDS:
-            raise ValueError(f"detective quest kind is one of {', '.join(DETECTIVE_QUEST_KINDS)}")
-        if "target" in q and (qkind != "talk" or not any(
-                n["kind"] == "npc" and n["id"] == q["target"] for n in nodes)):
+    npcs = {n["id"] for n in nodes if n["kind"] == "npc"}
+
+    def npc_target(kind: str, target: Any) -> None:
+        if kind != "talk" or target not in npcs:
             raise ValueError("talk target must identify a detective NPC")
-        quests.append({
-            **({"target": q["target"]} if "target" in q else {}),
-            "id": _world_id(q.get("id"), "quest id", seen_q),
-            "title": _world_text(q.get("title"), "quest title", 48),
-            "desc": _world_text(q.get("desc"), "quest desc", 160),
-            "kind": qkind,
-            "count": _bounded_int(q.get("count", 1), "quest count", 1, 99),
-            "reward_exp": _bounded_int(q.get("reward_exp", 0), "reward_exp", 0, 9999),
-            "reward_medals": _bounded_int(q.get("reward_medals", 0), "reward_medals", 0, 9999),
-        })
-    badges_in = detective_in.get("badges", [])
-    if not isinstance(badges_in, list) or len(badges_in) > 24:
-        raise ValueError("detective badges lists up to 24 entries")
-    badges, seen_b = [], set()
-    for b in badges_in:
-        if not isinstance(b, dict) or set(b) - {"id", "emoji", "label", "desc", "kind", "count"}:
-            raise ValueError("detective badge has id, emoji, label and desc")
-        if ("kind" in b) != ("count" in b):
-            raise ValueError("badge condition requires kind and count")
-        badges.append({
-            **({"kind": _world_text(b["kind"], "badge kind", 32),
-                "count": _bounded_int(b["count"], "badge count", 1, 99)} if "kind" in b else {}),
-            "id": _world_id(b.get("id"), "badge id", seen_b),
-            "emoji": _world_emoji(b.get("emoji")),
-            "label": _world_text(b.get("label"), "badge label", 40),
-            "desc": _world_text(b.get("desc"), "badge desc", 120),
-        })
-    quizzes_in = detective_in.get("quizzes", [])
-    if not isinstance(quizzes_in, list) or len(quizzes_in) > 24:
-        raise ValueError("detective quizzes lists up to 24 entries")
-    quizzes = []
-    for qz in quizzes_in:
-        if not isinstance(qz, dict) or set(qz) - {"prompt", "choices", "correct", "explanation", "repo", "witness"}:
-            raise ValueError("quiz has prompt, choices (3), correct (0..2), explanation and optional repo")
-        choices = qz.get("choices")
-        if not isinstance(choices, list) or len(choices) != 3:
-            raise ValueError("quiz choices must have 3 items")
-        witness = qz.get("witness")
-        if witness is not None and not any(n["kind"] == "npc" and n["id"] == witness for n in nodes):
-            raise ValueError("testimony witness must identify a detective NPC")
-        quizzes.append({
-            **({"witness": witness} if witness is not None else {}),
-            "prompt": _world_text(qz.get("prompt"), "quiz prompt", 200),
-            "choices": [_world_text(c, "quiz choice", 80) for c in choices],
-            "correct": _bounded_int(qz.get("correct"), "quiz correct", 0, 2),
-            "explanation": _world_text(qz.get("explanation"), "quiz explanation", 240),
-            **({"repo": _world_text(qz["repo"], "quiz repo", 60)} if "repo" in qz else {}),
-        })
+    quests = _world_quests("detective", detective_in, DETECTIVE_QUEST_KINDS, "reward_medals", npc_target)
+    badges = _world_badges("detective", detective_in, conditions=True)
+    quizzes = _world_quizzes("detective", detective_in, witnesses=npcs)
     walk_cost = _bounded_int(detective_in.get("walk_cost", 6), "walk_cost", 1, 99)
     return {"walk_cost": walk_cost, "floor": floor_id, "seed": seed, "boss_cell": list(boss_cell), "start_cell": list(start_cell),
             "composure": _bounded_int(detective_in.get("composure", 2), "base composure", 1, 100),
