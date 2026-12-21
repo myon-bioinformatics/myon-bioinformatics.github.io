@@ -529,19 +529,29 @@ const buildSoundPads = voices => {
   }
   return pads;
 };
-const fillPadSelect = () => {
+const channelPad = () => {
+  const id = home.querySelector("#song-channel")?.value;
+  const box = [...home.querySelectorAll("[data-song-track]")].find(node => node.dataset.trackId === id)
+    ?? home.querySelector("[data-song-track]");
+  return box?.dataset.trackPad ?? "";
+};
+const fillPadSelect = (prefer = "") => {
   const family = home.querySelector("#song-pad-family")?.value || "all";
   const select = home.querySelector("#song-pad");
   if (!select) return;
+  const kept = prefer || select.value || channelPad();
   const shown = soundPads.filter(pad => family === "all" || pad.kind === family);
   select.replaceChildren(...shown.map(pad => new Option(padSamples.has(pad.index) ? `${pad.label} · ${words.song_pad_sample}` : pad.label, String(pad.index))));
+  if (kept && [...select.options].some(option => option.value === String(kept))) select.value = String(kept);
 };
 home.querySelector("#song-pad-family")?.addEventListener("change", fillPadSelect);
 fetch(new URL("../vendor/tone-studio.build.json", import.meta.url)).then(r => r.ok ? r.json() : null).then(receipt => {
   const voices = Object.entries(receipt?.voices ?? {});
   for (const voice of voices.length ? home.querySelectorAll("[data-track-voice]") : []) {
+    const kept = voice.dataset.trackVoice || voice.value;
     voice.replaceChildren(...voices.map(([name, {icon}]) => new Option(`${icon} ${name}`, name)));
-    if (Object.hasOwn(receipt.voices, voice.dataset.trackVoice)) voice.value = voice.dataset.trackVoice;
+    if (Object.hasOwn(receipt.voices, kept)) voice.value = kept;
+    if (voice.value) voice.dataset.trackVoice = voice.value;
     voice.parentElement.hidden = false;
   }
   if (voices.length) {
@@ -749,7 +759,11 @@ if (editor) {
       field.dispatchEvent(new Event("input", {bubbles: true}));
     };
     set(box.querySelector("[data-track-name]"), track.name);
-    set(box.querySelector("[data-track-voice]"), track.voice);
+    const voice = box.querySelector("[data-track-voice]");
+    if (voice && track.voice) {
+      voice.dataset.trackVoice = track.voice;
+      if ([...voice.options].some(option => option.value === track.voice)) voice.value = track.voice;
+    }
     if (track.pad === "" || track.pad == null) delete box.dataset.trackPad;
     else box.dataset.trackPad = String(track.pad);
     set(box.querySelector("[data-track-transpose]"), track.transpose ?? 0);
@@ -1201,6 +1215,7 @@ if (editor) {
     const box = selectedChannel();
     box?.scrollIntoView({block: "nearest"});
     box?.querySelector("[data-track-text]")?.focus();
+    fillPadSelect(box?.dataset.trackPad ?? "");
   });
   $("song-pad-preview")?.addEventListener("click", () => {
     const pad = selectedPad();
@@ -1584,6 +1599,7 @@ if (editor) {
   syncAllTrackChrome();
   appearancePanel?.refreshOptions();
   syncChannels();
+  fillPadSelect();
   for (const kind of ["input", "change"]) editor.addEventListener(kind, ({target}) => {
     if (target.closest("[data-song-tracks]") || ["song-key", "song-bpm", "song-order", "song-lyrics"].includes(target.id)) keepDraft();
   });

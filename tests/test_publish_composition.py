@@ -115,6 +115,8 @@ class CompositionMountTests(unittest.TestCase):
         self.assertIn(b'data-song-pad-sampler', doc)
         self.assertLess(doc.index(b'id="song-pad-register"'), doc.index(b'data-xy-panel'))
         self.assertIn('rememberPadSample(pad.index, sample)', js)
+        self.assertIn('voice.dataset.trackVoice = track.voice', js)
+        self.assertIn('const kept = voice.dataset.trackVoice || voice.value', js)
 
     def test_sound_bank_fills_1024_pads_from_registered_voices(self):
         voices = {}
