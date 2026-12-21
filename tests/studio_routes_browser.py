@@ -1096,8 +1096,8 @@ def test_switching_tools_twice_adds_nothing_to_the_screen(molecule_chromium, req
                 page.evaluate("name => { location.hash = name }", name)
                 page.wait_for_function("name => uiViews.current === name && !document.getElementById(name).hidden", arg=name)
                 # 💤 the views left behind are out of the document (a framed one back to its <template>, one with a frame stays)
-                page.wait_for_function("""name => [...document.querySelectorAll('[data-ui-view]')].every(v => v.id === name || v.hidden &&
-                    (v.querySelector('iframe') || [...v.children].every(c => c.localName === 'template')))""", arg=name, timeout=30000)
+                page.wait_for_function("""([name, tour]) => tour.map(id => document.getElementById(id)).every(v => v.id === name || v.hidden &&
+                    (v.querySelector('iframe') || [...v.children].every(c => c.localName === 'template')))""", arg=[name, tour], timeout=30000)
                 page.wait_for_timeout(500)                                           # ⏳ what a view loads on its own settles
                 stops[name] = page.evaluate(count, name)
             rounds.append(stops)

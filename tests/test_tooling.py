@@ -890,7 +890,7 @@ def test_the_composer_mounts_with_the_python_song_model_and_pswb_player(tmp_path
     assert b'data-track-name' in lab and b'id="song-track-add"' in lab and b'song-save-toon' in lab
     # 🔁 "( … )*N" is QueRyu's to open (arrange_text opens it in parts and order); the 🔁 box plays the song again when it ends
     assert 'await python("queryu", "repeat_text", again(track.text))' in player and b'<input type="checkbox" id="song-loop" data-ui-draft="portfolio-song-loop"' in lab
-    assert 'if (last && document.getElementById("song-loop")?.checked) document.dispatchEvent(new CustomEvent("studio-audio-play", {detail: last}));' in player
+    assert 'if (last && home.querySelector("#song-loop")?.checked) document.dispatchEvent(new CustomEvent("studio-audio-play", {detail: last}));' in player
     assert 'id="song-save" data-chrome-io="MusicXML を書き出す"'.encode() in lab
     assert 'id="song-open" accept=".musicxml,.xml" data-chrome-io="MusicXML を読み込む"'.encode() in lab
     assert 'sonic-pi-net/sonic-pi（CC0）'.encode() in lab and 'ESC-10（CC BY 3.0）'.encode() in lab

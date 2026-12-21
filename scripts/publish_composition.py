@@ -1036,7 +1036,7 @@ if (editor) {
   }, true);
   document.addEventListener("keydown", event => {
     if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
-    if (editor.closest("[data-ui-view]")?.hidden) return;
+    if (!editor.isConnected || editor.closest("[data-ui-view]")?.hidden) return;   // ♻️ out of the page while another view shows
     if (bindMode && bindingNote) {
       event.preventDefault();
       if (event.code === "Escape") { bindingNote = null; $("song-status").textContent = words.song_bind_cancel; return; }

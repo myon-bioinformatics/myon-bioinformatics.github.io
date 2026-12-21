@@ -292,7 +292,7 @@ HEADER_JS = r"""
 const shell=document.querySelector('[data-world-shell]'),head=document.querySelector('[data-ui-chrome]'),own=head?.querySelector(':scope>.ui-board');
 const boards=[...shell.querySelectorAll('[data-world-space]')].map(p=>p.querySelector('.ui-board')).filter(Boolean).map(b=>[b,b.parentNode,b.nextSibling]);
 function oneBoard(){
- const open=!shell.closest('[hidden]')&&boards.find(([,home])=>!home.closest('[data-world-space]').hidden);
+ const open=shell.isConnected&&!shell.closest('[hidden]')&&boards.find(([,home])=>!home.closest('[data-world-space]').hidden);
  for(const spot of boards){const[b,home,next]=spot;if(spot===open){if(b.parentNode!==head)own.after(b)}else if(b.parentNode!==home)home.insertBefore(b,next)}
  own.toggleAttribute('data-world-away',!!open);
 }
