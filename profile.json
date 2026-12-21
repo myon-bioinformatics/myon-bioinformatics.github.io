@@ -44,16 +44,16 @@
           "level": 85
         },
         {
+          "name": "GUI / Desktop",
+          "level": 80
+        },
+        {
           "name": "Network Security",
           "level": 75
         },
         {
           "name": "Backend / API",
           "level": 65
-        },
-        {
-          "name": "GUI / Desktop",
-          "level": 80
         }
       ]
     },
@@ -65,8 +65,8 @@
           "level": 85
         },
         {
-          "name": "Docker",
-          "level": 60
+          "name": "Git / GitHub",
+          "level": 80
         },
         {
           "name": "AWS",
@@ -77,12 +77,12 @@
           "level": 70
         },
         {
-          "name": "Git / GitHub",
-          "level": 80
-        },
-        {
           "name": "Wireshark / Scapy / Ghidra",
           "level": 70
+        },
+        {
+          "name": "Docker",
+          "level": 60
         },
         {
           "name": "Flutter / Dart",
