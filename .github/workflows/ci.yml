@@ -412,6 +412,30 @@ jobs:
           if-no-files-found: ${{ needs.changes.outputs.full == 'true' && 'error' || 'ignore' }}
           retention-days: 14
 
+  # 🎞️ main renews the README's GIFs from this run's recordings (push and the weekly schedule; never a pull request).
+  # Each GIF has a UTC-stamped name, so a glob takes the newest. The world job waits for the front one: one commit at a time.
+  evidence-front:
+    needs: [changes, browser]
+    if: github.event_name != 'pull_request' && needs.changes.outputs.full == 'true'
+    permissions:
+      contents: write
+    uses: myon-bioinformatics/myon-bioinformatics/.github/workflows/reusable-evidence-commit.yml@main
+    with:
+      artifact: portfolio-browser-evidence-front
+      files: >-
+        docs/evidence/home-screen.gif=home-screen/home-screen-shortcut-*.gif
+        docs/evidence/chat.gif=chat/chat-conversation-*.gif
+        docs/evidence/chat-gauge.gif=chat-gauge/chat-gauge-*.gif
+        docs/evidence/maps.gif=maps/map-links-pins-*.gif
+  evidence-world:
+    needs: [changes, browser, evidence-front]
+    if: ${{ !cancelled() && needs.browser.result == 'success' && needs.evidence-front.result != 'failure' && github.event_name != 'pull_request' && needs.changes.outputs.world == 'true' }}
+    permissions:
+      contents: write
+    uses: myon-bioinformatics/myon-bioinformatics/.github/workflows/reusable-evidence-commit.yml@main
+    with:
+      artifact: portfolio-browser-evidence-world
+      files: docs/evidence/tools-chrome.gif=tools-chrome/tools-chrome-star-and-language-*.gif
   actionlint:
     needs: changes
     if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.workflow_changed != 'false') }}

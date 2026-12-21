@@ -740,15 +740,26 @@ def show_reply(index: dict | None, target: str, fetch=None) -> str:
                         summarize(path, text)])
 
 
+def query_terms(text: str) -> tuple[list[str], str | None]:
+    """🔎 The words of a free text and the kind it names (docs/site.md's ``kinds`` and their aliases), for the plain search and
+    🤖 /ask alike: an ASCII name counts as a whole word, another (オントロジー, テスト) wherever it stands, since Japanese has no
+    spaces; the kind's own word leaves the words."""
+    aliases = {**{k: k for k in KINDS}, **KIND_ALIASES}
+    inside = sorted((alias for alias in aliases if not alias.isascii() and alias in text), key=text.find)
+    for alias in inside:
+        text = text.replace(alias, ' ')
+    words = re.findall(r'[A-Za-z0-9_.@-]{2,}|[ぁ-んァ-ヶー一-龠々]{2,}', text)
+    kind = next((aliases[w.lower()] for w in words if w.lower() in aliases), aliases[inside[0]] if inside else None)
+    return [w for w in words if w.lower() not in aliases], kind
+
+
 def chat_reply(text: str, index: dict | None) -> str:
     """Text without a command searches: a kind's name (onto, jsonl, …; オントロジー) filters by kind, the other words must all
     appear in ``repo/path``; a greeting gets the help."""
-    words = re.findall(r'[A-Za-z0-9_.@-]{2,}|[ぁ-んァ-ヶー一-龠々]{2,}', text)
-    if not words or re.fullmatch(r'\s*(hi|hello|help|こんにちは|ヘルプ|使い方)\W*', text, re.I):
+    words, kind = query_terms(text)
+    if not (words or kind) or re.fullmatch(r'\s*(hi|hello|help|こんにちは|ヘルプ|使い方)\W*', text, re.I):
         return help_reply()
-    aliases = {**{k: k for k in KINDS}, **KIND_ALIASES}
-    kind = next((aliases[w.lower()] for w in words if w.lower() in aliases), None)
-    rest = [w for w in words if w.lower() not in aliases and w.lower() != 'json']
+    rest = [w for w in words if w.lower() != 'json']
     reply = find_reply(index, rest, None, kind)
     if len(rest) > 1 and index and 'files' in index and not find(index, rest, None, kind):   # every word did not fit: the words that find something on their own
         loose = [w for w in rest if find(index or {}, [w], None, kind)]
@@ -1063,10 +1074,11 @@ def grounding(question: str, index: dict | None = None, fetch=None, *, repos: in
     (by name or capitals), whose summary has its words or whose recorded files it finds, with their README summary; the ledger's
     concepts it names (or their 🏷 aliases), each as genus + differentia; and those files."""
     index = (_STATE['index'] if index is None else index) or {}
-    words = re.findall(r'[A-Za-z][A-Za-z0-9_.@-]{2,}', question)
-    kind = 'onto' if re.search(r'onto|オントロジー|概念', question, re.I) else None
-    hits = [(name, path) for word in (words if words else [''] if kind else [])
-            for name, path, _ in find(index, [word] if word else [], None, kind)[:6]]
+    words, kind = query_terms(question)                             # 🔎 as the plain search reads it (docs/site.md's kinds)
+    words = [w for w in words if len(w) > 2 or not w.isascii()]      # two ASCII letters (is, of) would find nearly every file
+    hits = [(name, path) for word in words for name, path, _ in find(index, [word], None, kind)[:6]]
+    if kind and not hits:                                            # the kind alone: オントロジーの台帳はどこ？
+        hits = [(name, path) for name, path, _ in find(index, [], None, kind)[:6]]
     hits = list(dict.fromkeys(hits))[:12]
     summaries = index.get('repos') or {}
     score = {name: 3 * (_said(name, question) or bool(abbr(name) and _said(abbr(name), question)))

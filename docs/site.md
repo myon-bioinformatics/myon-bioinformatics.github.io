@@ -3565,7 +3565,7 @@ tools[4]:
 kinds[6]:
   - name: "onto"
     icon: "🧬"
-    aliases[2]: "オントロジー","ontology"
+    aliases[3]: "オントロジー","ontology","概念"
   - name: "jsonl"
     icon: "🧾"
     aliases[1]: "ndjson"
