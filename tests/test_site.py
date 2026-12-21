@@ -158,6 +158,10 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
     paged_css = config.pop('paged_css')
     assert 'break-before:page' in paged_css
     assert 'font-family:Meiryo,メイリオ,sans-serif' in paged_css
+    library = config.pop('document_library')
+    assert library['path'] == rich.DOCUMENT_LIBRARY
+    assert library['fields'] == rich.document_fields()
+    assert library['paged'].count('data-document-field=') == len(library['fields'])
     fragments = config.pop('preset_fragments')
     assert set(fragments) == set(presets) - {'docs/site.md#handbook', 'docs/site-pages.md'}   # 🗂️ the room draws the whole site
     assert config == {'pyodide': CHAT.RUNTIME['pyodide'], 'sources': 'rich-markdown/python.json',
@@ -689,6 +693,30 @@ def test_document_library_keeps_paged_cases_in_one_editable_original(monkeypatch
     assert 'class="rich-fence-error"' not in rendered
     assert 'class="language-toon"' not in rendered
     assert rich.saved('markdown', source, None)['base64'] == __import__('base64').b64encode(source.encode()).decode()
+
+
+def test_document_library_fields_are_unique_and_match_exact_cells():
+    rich = _front()._rich_markdown()
+    source = rich.read(rich.DOCUMENT_LIBRARY)
+    fields = rich.document_fields()
+    render = lambda page: rich.render_fragment(page, build_time={})
+    made = rich.document_library_template(source, fields, render)
+    assert len(fields) == 17
+    assert made.count('class="markdown-page"') == 4
+    assert made.count('data-document-field=') == 17
+    for field in fields:
+        assert f'data-document-field="{field["name"]}"' in made
+        assert field['ontology'] == 'urn:portfolio:document-field:' + field['name']
+    # A missing, duplicate or undeclared cell is an authoring error, not an
+    # opportunity to bind a value to the next free cell.
+    for bad_source, bad_fields in (
+        (source, fields[:-1]),
+        (source, fields + fields[:1]),
+        (source.replace('［licenseType］', '［unknown］'), fields),
+        (source.replace('［licenseType］', '［applicantName］'), fields),
+    ):
+        with pytest.raises(ValueError, match="document field"):
+            rich.document_library_template(bad_source, bad_fields, render)
 
 
 def test_rich_markdown_catalogue_rejects_an_invalid_document_reference(monkeypatch, tmp_path):

@@ -19,3 +19,22 @@ presets[20]{path,label}:
   docs/agent-pattern-sheet.md,"🧭 エージェント運用パターン12・早見表"
   docs/pre-publish-landmines.md,"💣 AI開発の公開前チェック 12"
   docs/chat-scene-staging.md,"💬 会話シーンの演出名"
+
+documentFields[17]{name,label,ontology,required}:
+  licenseType,"免許状の区分","urn:portfolio:document-field:licenseType",true
+  subject,"教科・領域","urn:portfolio:document-field:subject",false
+  applicantName,"氏名・読み","urn:portfolio:document-field:applicantName",true
+  birthDate,"生年月日","urn:portfolio:document-field:birthDate",false
+  domicile,"本籍の都道府県","urn:portfolio:document-field:domicile",false
+  alternateName,"併記する氏名","urn:portfolio:document-field:alternateName",false
+  applicationDate,"日付","urn:portfolio:document-field:applicationDate",false
+  address,"住所","urn:portfolio:document-field:address",false
+  contact,"連絡先","urn:portfolio:document-field:contact",false
+  workplace,"勤務先","urn:portfolio:document-field:workplace",false
+  receipt,"受付","urn:portfolio:document-field:receipt",false
+  verification,"確認","urn:portfolio:document-field:verification",false
+  attachments,"添付資料","urn:portfolio:document-field:attachments",false
+  applicationNote,"申請書の備考","urn:portfolio:document-field:applicationNote",false
+  catalogReceipt,"台帳の受付確認","urn:portfolio:document-field:catalogReceipt",false
+  catalogRecorder,"台帳の記録担当","urn:portfolio:document-field:catalogRecorder",false
+  catalogNote,"台帳の備考","urn:portfolio:document-field:catalogNote",false

@@ -1014,6 +1014,143 @@ math:
         exported.close()
 
 
+@pytest.fixture
+def document_library_page(request, browser):
+    """Aoi's existing STUDIO_ORIGIN handoff can reuse its exact staged site."""
+    import os
+
+    origin = os.getenv("STUDIO_ORIGIN")
+    if not origin:
+        yield request.getfixturevalue("page")
+        return
+    with browser.new_context(base_url=origin, service_workers="block") as context:
+        tab = context.new_page()
+        tab.route("**/*", lambda route: route.continue_()
+                  if route.request.url.startswith(origin.rstrip("/") + "/") or route.request.url.startswith("file:")
+                  else route.abort())
+        yield tab
+
+
+@pytest.mark.parametrize("width", (320, 1280))
+@pytest.mark.parametrize("theme", ("github-like", "terminal"))
+def test_document_library_values_to_pdf(document_library_page, width, theme, tmp_path):
+    """Aoi delegates this exact Portfolio/BTK acceptance test; no Worker or network needed."""
+    page = document_library_page
+    import subprocess
+    from btk import check_pdf
+    from tools import rich_markdown as rich
+
+    page.set_viewport_size({"width": width, "height": 848})
+    page.goto("/tools/#better-than-word")
+    page.wait_for_function("uiViews.current === 'better-than-word' && document.querySelector('.ui-chrome[data-js]')")
+    requests = []
+    page.on("request", lambda request: requests.append(request.url))
+    choose(page, COLOURS, theme)
+    page.locator('.ui-chrome [data-menu="settings"] > summary').click()
+    fields = page.locator("#rich-markdown-fields")
+    expect(fields).to_be_hidden()
+    open_document(page, rich.DOCUMENT_LIBRARY)
+    expect(fields).to_be_visible()
+    expect(fields.locator("input")).to_have_count(17)
+    source = rich.read(rich.DOCUMENT_LIBRARY)
+    expect(page.locator("#rich-markdown-source")).to_have_value(source)
+    menu = page.locator('.ui-chrome [data-menu="save"]')
+
+    def save_action(key):
+        if not menu.evaluate("d => d.open"):
+            menu.locator("> summary").click()
+        menu.locator(f'[data-chrome-action="{key}"]:visible').click()
+
+    # Missing required values must not silently produce a filled document.
+    save_action("paged-html")
+    expect(page.locator("#rich-markdown-status")).to_contain_text("免許状の区分")
+    fields.locator('[name="licenseType"]').fill("DEMO-LIC")
+    fields.locator('[data-ontology="urn:portfolio:document-field:applicantName"]').fill("架空 花子")
+    fields.locator('[name="address"]').fill("架空市 TEST-ADDR")
+    fields.locator('[name="contact"]').fill("A | B & <script>危険</script>")
+    fields.locator('[data-ontology="urn:portfolio:document-field:catalogRecorder"]').fill("DEMO-REC")
+    # An exact duplicate of another variable marker is literal, not recursively expanded.
+    fields.locator('[name="catalogNote"]').fill("［applicantName］")
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+
+    with page.expect_download() as event:
+        save_action("paged-html")
+    target = tmp_path / "filled.html"
+    event.value.save_as(target)
+    expect(page.locator("#rich-markdown-source")).to_have_value(source)
+    expect(fields.locator('[name="applicantName"]')).to_have_value("架空 花子")
+    assert not any("/pyodide@" in url or url.endswith("/rich-markdown/python.json") for url in requests)
+    pdf = tmp_path / "filled.pdf"
+    exported = page.context.new_page()
+    try:
+        exported.goto(target.as_uri())
+        sections = exported.locator("section.markdown-page")
+        expect(sections).to_have_count(4)
+        for name, value in (("licenseType", "DEMO-LIC"), ("applicantName", "架空 花子"),
+                            ("address", "架空市 TEST-ADDR"), ("contact", "A | B & <script>危険</script>"),
+                            ("catalogRecorder", "DEMO-REC"), ("catalogNote", "［applicantName］"),
+                            ("subject", "")):
+            expect(exported.locator(f'[data-document-field="{name}"]')).to_have_text(value)
+        assert exported.locator("script").count() == 0
+        expect(sections.last.locator(".dragowing-figure img")).to_be_visible()
+        exported.emulate_media(media="print")
+        assert sections.evaluate_all("nodes => nodes.map(n => getComputedStyle(n).breakBefore)") == ["auto", "page", "page", "page"]
+        exported.pdf(path=pdf, prefer_css_page_size=True)
+    finally:
+        exported.close()
+
+    # The PDF path uses the same HTML, not a duplicate PDF renderer or parser.
+    # BTK validates the complete Chromium artifact; use installed Poppler tools
+    # for page-by-page text if available, without adding a runtime dependency.
+    check_pdf(pdf.read_bytes())
+    # Headless Chromium completes the same native print request. The OS's
+    # Save-as-PDF dialog itself is deliberately not automated.
+    save_action("pdf-print")
+    expect(page.locator("#rich-markdown-status")).to_have_text("📄 印刷")
+    expect(page.locator("#rich-markdown-source")).to_have_value(source)
+    expect(fields.locator('[name="applicantName"]')).to_have_value("架空 花子")
+
+    # Only an accepted case change clears values; merely cancelling does not.
+    dialogs = []
+
+    def cancel_switch(dialog):
+        dialogs.append(dialog.type)
+        dialog.dismiss()
+
+    page.once("dialog", cancel_switch)
+    open_document(page, rich.SOURCE)
+    assert dialogs == ["confirm"]
+    expect(fields).to_be_visible()
+    expect(fields.locator('[name="applicantName"]')).to_have_value("架空 花子")
+    page.once("dialog", lambda dialog: dialog.accept())
+    open_document(page, rich.SOURCE)
+    expect(fields).to_be_hidden()
+    open_document(page, rich.DOCUMENT_LIBRARY)
+    expect(fields).to_be_visible()
+    for input_ in fields.locator("input").all():
+        expect(input_).to_have_value("")
+    save_action("paged-html")
+    expect(page.locator("#rich-markdown-status")).to_contain_text("免許状の区分")
+
+    fields.locator('[name="applicantName"]').fill("TEST-RESET")
+    fields.locator('button[type="reset"]').click()
+    expect(fields.locator('[name="applicantName"]')).to_have_value("")
+
+    if not shutil.which("pdfinfo") or not shutil.which("pdftotext"):
+        pytest.skip("BTK PDF rendered; page count and text require existing Poppler executables")
+    info = subprocess.check_output(["pdfinfo", str(pdf)], text=True, timeout=30)
+    assert re.search(r"^Pages:\s+4\s*$", info, re.M), info
+    texts = [subprocess.check_output(["pdftotext", "-f", str(n), "-l", str(n), "-layout", str(pdf), "-"],
+                                     text=True, timeout=30) for n in range(1, 5)]
+    for marker in ("DEMO-LIC", "架空花子", "TEST-ADDR", "危険"):
+        assert marker in "".join(texts[0].split()), texts[0]
+    assert "DEMO-REC" in texts[1] and "DEMO-LIC" not in texts[1]
+    assert "36.8" in texts[2] and "77.9" in texts[2]
+    assert "待ち行列の推移" in "".join(texts[3].split())
+    assert "DEMO-REC" not in texts[0] + texts[2] + texts[3]
+    assert "［subject］" not in "".join(texts)
+
+
 def test_link_chain_round_trip_in_render_market(page):
     """Exercise the existing flow + front checkouts and the actual vendored viewer."""
     from io import BytesIO
@@ -1342,7 +1479,7 @@ def test_rich_markdown_is_typed_kept_as_office_files_and_a_word_file_opens_again
     assert page.locator(f"{menu} [data-chrome-action]:visible").evaluate_all("rows => rows.map(row => row.textContent.trim())") == [
         "📝 Markdown", "📄 Word", "🌐 HTML（---で改ページ）", "📃 TXT（原稿）",
         "🧮 CSV（最初の表）", "🧾 JSON（最初のJSONコード）", "🧬 Base64（原稿）",
-        "📽 PowerPoint", "📊 Excel"]
+        "📽 PowerPoint", "📊 Excel", "📄 PDF（印刷）"]
     assert page.locator(f'{menu} [data-save="markdown"]').is_hidden()          # the header's own 📝 gives way to this view's
     cam.hold(500)
     def save_action(key):

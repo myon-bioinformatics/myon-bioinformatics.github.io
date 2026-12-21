@@ -26,6 +26,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SITE = "docs/site.md"                   # 📄 the whole site: the front page, then each page after a --- line, under its # title
 SOURCE = f"{SITE}#handbook"
 PRESET_MANIFEST = "docs/better-than-word-presets.toon"
+DOCUMENT_LIBRARY = f"{SITE}#document-library"
 ROOM = "tools/rich-markdown/python.json"     # 🐍 what the page's room loads: this file, its renderers and Ironmate's writer
 TOOL = "better-than-word"
 MANUSCRIPT_MIB = 16
@@ -55,7 +56,7 @@ TEXT_FORMATS = {suffix: kind for _, formats in INPUT_FORMATS.values()
                 for suffix, kind in formats.items() if kind not in ("docx", "base64")}
 SAVES = {"markdown": "📝 Markdown", "docx": "📄 Word", "paged-html": "🌐 HTML（---で改ページ）", "txt": "📃 TXT（原稿）",
          "csv": "🧮 CSV（最初の表）", "json": "🧾 JSON（最初のJSONコード）", "base64": "🧬 Base64（原稿）",
-         "pptx": "📽 PowerPoint", "xlsx": "📊 Excel"}
+         "pptx": "📽 PowerPoint", "xlsx": "📊 Excel", "pdf-print": "📄 PDF（印刷）"}
 # 🔍 What lies between the manuscript and the page, shown in the page's place (``layer``); "" is the page itself.
 LAYERS = {"": "📄 仕上がり", "paged": "📑 改ページプレビュー", "blocks": "🧱 ブロック", "html": "🌐 HTML",
           "outline": "🔗 見出し・リンク", "base64": "🧬 Base64・SHA-256"}
@@ -102,6 +103,10 @@ CSS = """
 #rich-markdown-panel summary{cursor:pointer;padding:12px 0}
 #rich-markdown-document pre{overflow:auto;max-width:100%;padding:16px}
 #rich-markdown-status{min-height:1.5em}
+#rich-markdown-fields form{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr));gap:.75rem}
+#rich-markdown-fields label,#rich-markdown-fields input{display:block;width:100%;min-width:0}
+#rich-markdown-fields small{display:block;overflow-wrap:anywhere}
+#rich-markdown-fields form>button{align-self:end}
 #rich-markdown-document>.markdown-page{min-width:0;padding:1rem;border:1px solid var(--ui-border);margin-bottom:1rem}
 #rich-markdown-document>.markdown-page::before{content:attr(aria-label);display:block;font-size:.85rem;font-weight:600}
 """
@@ -134,6 +139,9 @@ body{margin:0;padding:1rem}
 .markdown-page{max-width:68rem;margin:auto;min-height:1px;min-width:0;overflow-wrap:anywhere}
 .markdown-page + .markdown-page{border-top:1px solid #9ca3af;margin-top:1.5rem;padding-top:1rem}
 .markdown-page pre,.markdown-page [class$="-scroll"]{max-width:100%;overflow:auto}
+.markdown-page table{width:100%;border-collapse:collapse;table-layout:fixed}
+.markdown-page th,.markdown-page td{border:1px solid #9ca3af;padding:4px;vertical-align:top;overflow-wrap:anywhere}
+.markdown-page [data-document-field]{white-space:pre-wrap;height:1.5em}
 @media print{
   body{padding:0}
   .markdown-page + .markdown-page{break-before:page;border:0;margin-top:0;padding-top:0}
@@ -214,8 +222,15 @@ const action = () => {
 let room, booting, asked = 0, manuscriptVersion = 0, later;
 const initialPreset = cfg.source, initialFragment = article.innerHTML;   // 📂 the header's 📗 row and 📚 pull-down open the documents
 let presetValue = initialPreset, presetText = box.value;
+const fieldsPanel = at('fields'), fieldForm = at('field-form'), library = cfg.document_library;
+fieldForm.addEventListener('submit', event => event.preventDefault());
+const libraryHasValues = () => presetValue === library.path && library.fields.some(field =>
+  fieldForm.elements.namedItem(field.name).value !== '');
 const selectManuscript = value => {
+  if (presetValue === library.path && value !== library.path) fieldForm.reset();
   presetValue = value;
+  fieldsPanel.hidden = value !== library.path;
+  if (!fieldsPanel.hidden) fieldsPanel.open = true;
   const note = Object.keys(cfg.note_paths).find(key => cfg.note_paths[key] === value);
   for (const pick of document.querySelectorAll('[data-chrome-choice="note"]')) pick.value = note ?? 'choose-document';
 };
@@ -453,9 +468,14 @@ document.addEventListener('ui-chrome-action', async event => {
   if (key === 'note' && value === 'choose-document') { selectManuscript(presetValue); return; }
   if (typeof next !== 'string') return;
   const english = document.querySelector('[data-ui-chrome]')?.lang === 'en';
-  if (box.value !== presetText && box.value !== next && !window.confirm(english
-    ? 'Replace the current Markdown draft with the selected document?'
-    : '編集中のMarkdown原稿を、選んだ文書で置き換えますか？')) {
+  const leavingFilledLibrary = path !== library.path && libraryHasValues();
+  const replacingDraft = box.value !== presetText && box.value !== next;
+  const prompt = leavingFilledLibrary
+    ? (english ? 'Open another document and clear the values entered for this case?'
+      : '別の文書を開き、この事例に入力した値を消去しますか？')
+    : (english ? 'Replace the current Markdown draft with the selected document?'
+      : '編集中のMarkdown原稿を、選んだ文書で置き換えますか？');
+  if ((leavingFilledLibrary || replacingDraft) && !window.confirm(prompt)) {
     selectManuscript(presetValue);
     return;
   }
@@ -552,6 +572,42 @@ if (texInput && mathInput) {
   at('exchange-forward').addEventListener('click', () => convert(true));
   at('exchange-reverse').addEventListener('click', () => convert(false));
 }
+// The authored template has exactly one data-document-field per variable.
+const filledLibrary = () => {
+  const template = document.createElement('template');
+  template.innerHTML = library.paged;
+  const values = new FormData(fieldForm);
+  for (const field of library.fields) {
+    const input = fieldForm.elements.namedItem(field.name), value = values.get(field.name);
+    if (typeof value !== 'string' || value.length > 100 || (field.required && !value.trim())) {
+      fieldsPanel.open = true;
+      input.focus();
+      throw new Error('入力を確認してください: ' + field.label);
+    }
+    const cells = template.content.querySelectorAll('[data-document-field="' + field.name + '"]');
+    if (cells.length !== 1 || input.dataset.ontology !== field.ontology) throw new Error('文書の変数が一致しません');
+    cells[0].textContent = value;  // literal text, never Markdown or HTML
+  }
+  return template.innerHTML;
+};
+let printFrame;
+const printDocument = async bytes => {
+  printFrame?.remove();
+  const target = document.createElement('iframe');
+  printFrame = target;
+  target.title = 'PDF 印刷';
+  target.setAttribute('sandbox', 'allow-same-origin allow-modals');
+  target.style.cssText = 'position:fixed;left:0;bottom:0;width:1px;height:1px;opacity:0;pointer-events:none;border:0';
+  const ready = new Promise(resolve => target.addEventListener('load', resolve, {once:true}));
+  target.srcdoc = bytes;
+  document.body.append(target);
+  await ready;
+  await target.contentDocument.fonts.ready;
+  await Promise.all([...target.contentDocument.images].map(image => image.decode()));
+  target.contentWindow.addEventListener('afterprint', () => target.remove(), {once:true});
+  target.contentWindow.focus();
+  target.contentWindow.print();
+};
 document.addEventListener('ui-chrome-action', async event => {  // 💾 the header's rows of this view
   const {key, saved} = event.detail || {};
   if (!cfg.saves.includes(key) || !event.target.contains?.(box)) return;
@@ -559,8 +615,10 @@ document.addEventListener('ui-chrome-action', async event => {  // 💾 the head
   try {
     const original = box.value, link = document.createElement('a'), progress = text => report(text, false);
     let made, bytes;
-    if (key === 'paged-html') {
-      const pages = await enhance(await python(progress, 'preview', original, cfg.languages, true));
+    if (key === 'paged-html' || key === 'pdf-print') {
+      const pages = presetValue === library.path && original === cfg.presets[library.path]
+        ? filledLibrary()
+        : await enhance(await python(progress, 'preview', original, cfg.languages, true));
       const lang = document.querySelector('[data-ui-chrome]')?.lang === 'ja' ? 'ja' : 'en';
       const csp = "default-src 'none'; img-src data:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'";
       // Escaped tags keep PSWB from mistaking this string for the host shell.
@@ -568,6 +626,11 @@ document.addEventListener('ui-chrome-action', async event => {  // 💾 the head
         '\x3cmeta http-equiv="Content-Security-Policy" content="' + csp + '">' +
         '\x3cmeta name="viewport" content="width=device-width, initial-scale=1">' +
         '\x3ctitle>Markdown\x3c/title>\x3cstyle>' + cfg.paged_css + '\x3c/style>\x3c/head>\x3cbody>' + pages + '\x3c/body>\x3c/html>';
+      if (key === 'pdf-print') {
+        await printDocument(bytes);
+        report('📄 印刷');
+        return;
+      }
       made = {name: 'markdown-pages.html', type: 'text/html;charset=utf-8'};
     } else {
       made = await python(progress, 'saved', key, original, saved);
@@ -633,6 +696,7 @@ RESERVED_IDS = EXCHANGE_IDS | frozenset({
     *(f"rich-markdown-{key}" for key in INPUT_FORMATS), "rich-markdown-preview", "rich-markdown-status",
     "rich-markdown-document", "rich-markdown-live", "rich-markdown-conversion", "rich-markdown-html-source",
     "rich-markdown-html-convert", "rich-markdown-config", "rich-markdown-layer", "rich-markdown-layer-view",
+    "rich-markdown-fields", "rich-markdown-field-form",
     "rich-markdown-element", "rich-markdown-appearance-color", "rich-markdown-appearance-font",
     "rich-markdown-appearance-size", "rich-markdown-reset-appearance",
     "rich-markdown-appearance-add", "rich-markdown-appearance-note",
@@ -679,7 +743,8 @@ def _toon_codec():
 def preset_entries():
     """Read the ordered document catalogue at build time, not in the editor worker."""
     data = _toon_codec().loads((ROOT / PRESET_MANIFEST).read_text(encoding="utf-8"))
-    if not isinstance(data, dict) or set(data) != {"presets"} or not isinstance(data["presets"], list):
+    if (not isinstance(data, dict) or "presets" not in data or set(data) - {"presets", "documentFields"}
+            or not isinstance(data["presets"], list)):
         raise ValueError("expected a TOON presets table")
     entries = {}
     for row in data["presets"]:
@@ -695,6 +760,58 @@ def preset_entries():
     if SOURCE not in entries:
         raise ValueError(f"missing default Markdown preset: {SOURCE}")
     return tuple(entries.items())
+
+
+def document_fields():
+    """Local ontology identifiers and variables for the authored casebook (not an official schema)."""
+    data = _toon_codec().loads((ROOT / PRESET_MANIFEST).read_text(encoding="utf-8"), strict=True)
+    rows = data["documentFields"]
+    if not isinstance(rows, list) or not rows:
+        raise ValueError("documentFields must be a nonempty table")
+    aliases = set()
+    for row in rows:
+        if (not isinstance(row, dict) or set(row) != {"name", "label", "ontology", "required"}
+                or not isinstance(row["name"], str) or not re.fullmatch(r"[a-z][a-zA-Z0-9]*", row["name"])
+                or not isinstance(row["label"], str) or not row["label"].strip()
+                or row["ontology"] != f'urn:portfolio:document-field:{row["name"]}'
+                or type(row["required"]) is not bool
+                or row["name"] in aliases or row["ontology"] in aliases):
+            raise ValueError(f"invalid/duplicate document field: {row!r}")
+        aliases.update((row["name"], row["ontology"]))
+    return rows
+
+
+def paged_fragment(text, render):
+    """The same Markdown page boundaries for build-time library and live preview."""
+    import markdown as md
+
+    if not text.strip():
+        raise ValueError("原稿が空です / Empty manuscript")
+    return "".join(
+        f'<section class="markdown-page" id="page-{number}" aria-label="Page {number}">'
+        + render(page["content"]) + "</section>\n"
+        for number, page in enumerate(md.split_slides(text), 1)
+    )
+
+
+def document_library_template(source, fields, render):
+    """Mark only exact, declared table cells in a trusted rendered manuscript."""
+    import markdown as md
+
+    markers = [cell for block in md.markdown_to_blocks(source) if block["kind"] == "table"
+               for row in block["rows"][1:] for cell in row
+               if cell.startswith("［") and cell.endswith("］")]
+    if sorted(markers) != sorted(f'［{field["name"]}］' for field in fields):
+        raise ValueError("document field declarations and table cells differ")
+    fragment = paged_fragment(source, render)
+    for field in fields:
+        name = field["name"]
+        marker = f"［{name}］"
+        cell = f"<td>{marker}</td>"
+        if source.count(marker) != 1 or fragment.count(cell) != 1:
+            raise ValueError(f"document field must identify one table cell: {name}")
+        fragment = fragment.replace(cell, f'<td data-document-field="{name}">{marker}</td>', 1)
+    return fragment
 
 
 def preset_documents() -> dict[str, str]:
@@ -856,14 +973,8 @@ def preview(text, languages=(), paged=False):
     }
     if not paged:
         return document_html(text, renderers)
-    if not text.strip():
-        raise ValueError("原稿が空です / Empty manuscript")
-    return "".join(
-        f'<section class="markdown-page" id="page-{number}" aria-label="Page {number}">'
-        + md.markdown_to_html(page["content"], raw_html=False, fence_renderers=renderers, **NOTATION_OPTIONS)
-        + "</section>\n"
-        for number, page in enumerate(md.split_slides(text), 1)
-    )
+    return paged_fragment(text, lambda page: md.markdown_to_html(
+        page, raw_html=False, fence_renderers=renderers, **NOTATION_OPTIONS))
 
 
 # 🎬 動画・GIF工房: what an owner drew as a picture (DRAgoWing's SVG, its gif-series / gif-chain GIF, a studio scene's image).
@@ -1275,6 +1386,9 @@ def panel(ui):
     fragments = {path: render_fragment(text, build_time=build_time, drawn=drawn, heading_ids=True)
                  for path, text in presets_map.items()}
     fragment = fragments[SOURCE]
+    fields = document_fields() if DOCUMENT_LIBRARY in presets_map else []
+    library_template = (document_library_template(presets_map[DOCUMENT_LIBRARY], fields,
+        lambda page: render_fragment(page, build_time=build_time, drawn=drawn)) if fields else "")
     providers = md.markdown_to_html(
         '<details markdown="1">\n<summary>この文書を描く部品</summary>\n\n'
         + md.bullet_list(
@@ -1319,6 +1433,7 @@ def panel(ui):
                          "paged_css": shared_css + PREVIEW_CSS + PAGED_CSS,
                          "presets": {**presets_map, **{path: text for path, text in site_edits().items() if path not in presets_map}}, "source": SOURCE,
                          "note_paths": note_paths,
+                         "document_library": {"path": DOCUMENT_LIBRARY, "fields": fields, "paged": library_template},
                          "preset_fragments": {path: markup for path, markup in fragments.items()
                                               if path != SOURCE and path not in whole_site}}).replace("<", "\\u003c")
     equation_exchange = (
@@ -1350,8 +1465,21 @@ def panel(ui):
         appearance + ui.button("文書ブロックを追加", id="rich-markdown-appearance-add")
         + '<p id="rich-markdown-appearance-note" role="status"></p>'
     ), intermediate_html=intermediate)
+    field_controls = "".join(
+        f'<label>{html.escape(row["label"])}'
+        + ("（必須）" if row["required"] else "") +
+        f'<small>{row["name"]} · {row["ontology"]}</small>'
+        f'<input class="ui-input" name="{row["name"]}"'
+        f' data-ontology="{row["ontology"]}" maxlength="100" autocomplete="off" placeholder="値を入力"'
+        + (' required' if row["required"] else '') + '></label>'
+        for row in fields)
+    library_form = (
+        '<details id="rich-markdown-fields" hidden><summary>文書の値を入力</summary>'
+        '<p>変数名とローカル概念IDの対応を示します。必須欄を記入し、💾 から改ページHTMLまたは PDF（印刷）を選びます。値は原稿や履歴に自動保存されません。</p>'
+        '<form id="rich-markdown-field-form">' + field_controls
+        + '<button class="ui-button" type="reset">入力をクリア</button></form></details>')
     body = (
-        '<main id="rich-markdown-panel">' + inspector +
+        '<main id="rich-markdown-panel">' + inspector + library_form +
         '<div id="rich-markdown-workspace">'
         '<details><summary>✍️ Markdown 原稿を編集</summary>'
         '<textarea id="rich-markdown-source" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="Markdown 原稿" data-chrome-copy="Markdown 原稿" placeholder="# 見出し&#10;ここに Markdown を書く、または 📂 で読み込み">' + html.escape(source) + '</textarea>'
