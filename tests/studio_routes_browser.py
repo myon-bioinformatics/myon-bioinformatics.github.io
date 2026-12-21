@@ -2654,7 +2654,7 @@ def test_video_mp4_uses_real_native_mime_or_keeps_webm(staged_chromium, width):
 
 
 @pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires staged Video Studio")
-def test_video_capture_cli_uses_real_download(tmp_path):
+def test_video_capture_cli_uses_real_download(tmp_path, staged_chromium):
     import sys
 
     plan = tmp_path / "plan.json"
@@ -2665,9 +2665,7 @@ def test_video_capture_cli_uses_real_download(tmp_path):
     origin = os.environ["STUDIO_ORIGIN"]
     # The browser entry point uses the public controls, with no stubbed encoder.
     from scripts.motion_capture import capture
-    with sync_playwright() as pw, pw.chromium.launch(
-        executable_path=os.environ.get("STUDIO_CHROME")
-    ) as chrome, chrome.new_context(accept_downloads=True) as ctx:
+    with staged_chromium.new_context(accept_downloads=True) as ctx:
         data = capture(ctx.new_page(), origin, plan, output, timeout_ms=15000)
     assert data["duration_us"] == 900000
     assert output.read_bytes().startswith(b"\x1a\x45\xdf\xa3")
@@ -2681,7 +2679,7 @@ def test_video_capture_cli_uses_real_download(tmp_path):
 
 
 @pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires staged Video Studio")
-def test_fcpxml_capture_restores_gaps_and_audio(tmp_path):
+def test_fcpxml_capture_restores_gaps_and_audio(tmp_path, staged_chromium):
     import wave
     from scripts.motion_capture import capture
     from vendor.ironlib.json_structure import dump_toon
@@ -2698,17 +2696,14 @@ def test_fcpxml_capture_restores_gaps_and_audio(tmp_path):
       <sequence format="f" duration="2s"><spine>
       <asset-clip ref="a" duration="1001/3000s"/><gap duration="1001/3000s"/>
       <asset-clip ref="b" duration="1/2s"/></spine></sequence></project></fcpxml>"""
-    with sync_playwright() as pw, pw.chromium.launch(
-        executable_path=os.environ.get("STUDIO_CHROME")
-    ) as chrome:
-        for suffix, source in [("fcpxml", xml), ("toon", dump_toon(fcpxml_to_structure(xml)).encode())]:
-            plan = tmp_path / ("edit." + suffix)
-            plan.write_bytes(source)
-            with chrome.new_context(accept_downloads=True) as ctx:
-                data = capture(ctx.new_page(), os.environ["STUDIO_ORIGIN"], plan,
-                               tmp_path / (suffix + ".webm"), assets=[("a", image), ("b", effect)],
-                               timeout_ms=15000)
-            assert data["duration_us"] == 2000000
-            assert data["sfx"][0]["start_us"] == 667333
-            assert data["sfx"][0]["duration_us"] == 500000
-            assert data["visuals"][0]["duration_us"] == 333667
+    for suffix, source in [("fcpxml", xml), ("toon", dump_toon(fcpxml_to_structure(xml)).encode())]:
+        plan = tmp_path / ("edit." + suffix)
+        plan.write_bytes(source)
+        with staged_chromium.new_context(accept_downloads=True) as ctx:
+            data = capture(ctx.new_page(), os.environ["STUDIO_ORIGIN"], plan,
+                           tmp_path / (suffix + ".webm"), assets=[("a", image), ("b", effect)],
+                           timeout_ms=15000)
+        assert data["duration_us"] == 2000000
+        assert data["sfx"][0]["start_us"] == 667333
+        assert data["sfx"][0]["duration_us"] == 500000
+        assert data["visuals"][0]["duration_us"] == 333667
