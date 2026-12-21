@@ -587,12 +587,29 @@ PYTHONPATH=/path/to/SciSeqInfSuites python -m scripts.motion_wave_check motion.w
   --window 0.2 0.6 silence --window 1.0 1.55 440 --window 2.1 2.7 silence
 ```
 
-The probe uses video-relative seconds and checks only the requested windows.
-For `silence`, the entire decoded mono window must stay below SSIS’s sample-peak
-threshold (−40 dBFS); a low average alone is not enough. The probe
-returns 1 for a failed expectation or 2 when the file cannot be evaluated
-(for example, an MP4 with no audio stream). FFmpeg only decodes for the probe;
-it is not used to record or transcode the video.
+The same probe accepts an audio-only file or a video without audio. It identifies
+actual audio/video streams and their packet timestamps rather than trusting the
+filename; an embedded cover picture does not count as video. Supported local
+containers are the MOV/MP4, Matroska/WebM, WAV, MP3, FLAC, Ogg and AAC families.
+
+```sh
+PYTHONPATH=/path/to/SciSeqInfSuites python -m scripts.motion_wave_check tone.wav \
+  --expect-tracks audio --window 0.1 0.8 440
+python -m scripts.motion_wave_check silent.mp4 --expect-tracks video
+```
+
+`--expect-tracks audio|video|audio-video` asserts track presence (stream/packet
+metadata, not visual-content equality) without creating dummy tracks. It returns
+an object with `tracks` (selected stream indices or `null`), `observed_tracks`,
+`windows` and `ok`; the existing window-only command still returns a list.
+Audio checks refer to video-relative seconds for audiovisual input, or decoded
+audio seconds for audio-only input. Sparse-packet padding is video-bounded; an
+audio-only file must actually cover each requested window. For `silence`, the
+entire decoded mono window must stay below SSIS’s sample-peak threshold
+(−40 dBFS), not just its average. Missing requested audio, out-of-range windows,
+invalid files and probe failures return 2, not a silent pass; unmet expectations
+return 1. FFmpeg only decodes for the optional probe, never to record or
+transcode the video. No SSIS import is needed for metadata-only checks.
 
 ## 📄 License
 [MIT](license)（Copyright (c) 2023 myon）.

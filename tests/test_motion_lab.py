@@ -1,9 +1,19 @@
 """🎬 scripts/motion_lab.py: the video & GIF workshop panel, its player module, its 📝 manuscript scenes, and the Tools card."""
 from __future__ import annotations
 
+import contextlib
 import importlib.util
+import io
+import json
+import math
+import shutil
+import struct
+import subprocess
+import tempfile
 import unittest
+import wave
 from pathlib import Path
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -34,6 +44,105 @@ class MotionWaveAcceptanceTests(unittest.TestCase):
         probe = _load("portfolio_motion_wave_check", "scripts/motion_wave_check.py")
         for ok in (True, False):
             self.assertIs(probe._window_passed({"ok": ok}, frames=800, expected_hz=440), ok)
+
+
+    @staticmethod
+    def _wav(path, hz=440):
+        rate = 16000
+        with wave.open(str(path), "wb") as out:
+            out.setparams((1, 2, rate, 0, "NONE", "not compressed"))
+            out.writeframes(b"".join(struct.pack("<h", round(8000 * math.sin(2 * math.pi * hz * i / rate)))
+                                     for i in range(rate)))
+
+    def _invoke(self, probe, path, *args):
+        with contextlib.redirect_stdout(io.StringIO()) as stdout:
+            status = probe.main([str(path), *args])
+        return status, json.loads(stdout.getvalue())
+
+    def _invalid(self, probe, path, *args):
+        with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as exit:
+            probe.main([str(path), *args])
+        self.assertEqual(exit.exception.code, 2)
+
+    def test_container_cover_picture_is_not_a_video_track(self):
+        probe = _load("portfolio_motion_wave_check", "scripts/motion_wave_check.py")
+        data = {"streams": [{"index": 0, "codec_type": "audio"},
+                            {"index": 1, "codec_type": "video", "disposition": {"attached_pic": 1}}],
+                "packets": [{"stream_index": 0, "pts_time": "0.0"},
+                            {"stream_index": 1, "pts_time": "0.0"}]}
+        with tempfile.TemporaryDirectory() as folder:
+            file = Path(folder) / "cover.mp3"
+            file.touch()
+            with patch.object(probe.subprocess, "run", return_value=subprocess.CompletedProcess([], 0, json.dumps(data), "")) as run:
+                self.assertEqual(probe.inspect_tracks(file), ({"audio": 0, "video": None}, None))
+                self.assertEqual(run.call_count, 1)
+            data["packets"] = [{"stream_index": 0, "pts_time": "nan"}]
+            with patch.object(probe.subprocess, "run", return_value=subprocess.CompletedProcess([], 0, json.dumps(data), "")):
+                with self.assertRaisesRegex(ValueError, "Missing media packet timestamps"):
+                    probe.inspect_tracks(file)
+
+    @unittest.skipUnless(shutil.which("ffprobe"), "optional local media probe needs ffprobe")
+    def test_actual_audio_only_track_and_non_media(self):
+        probe = _load("portfolio_motion_wave_check", "scripts/motion_wave_check.py")
+        with tempfile.TemporaryDirectory() as folder:
+            # The content, not the extension, identifies this audio-only file.
+            audio = Path(folder) / "sound.data"
+            self._wav(audio)
+            status, receipt = self._invoke(probe, audio, "--expect-tracks", "audio")
+            self.assertEqual(status, 0)
+            self.assertEqual(receipt["tracks"], {"audio": 0, "video": None})
+            self.assertEqual(receipt["windows"], [])
+            self.assertEqual(self._invoke(probe, audio, "--expect-tracks", "video")[0], 1)
+            invalid = Path(folder) / "wrong.webm"
+            invalid.write_text("not a media file", encoding="utf-8")
+            self._invalid(probe, invalid, "--expect-tracks", "audio-video")
+            playlist = Path(folder) / "local.m3u8"
+            playlist.write_text(f"#EXTM3U\n#EXTINF:1,\n{audio.name}\n", encoding="utf-8")
+            self._invalid(probe, playlist, "--expect-tracks", "audio")
+
+    @unittest.skipUnless(shutil.which("ffmpeg") and shutil.which("ffprobe"), "optional local media probe needs FFmpeg")
+    def test_actual_video_only_and_audiovisual_track_contract(self):
+        probe = _load("portfolio_motion_wave_check", "scripts/motion_wave_check.py")
+        with tempfile.TemporaryDirectory() as folder:
+            audio, video, combined = (Path(folder) / name for name in ("a.wav", "v.mp4", "av.mp4"))
+            self._wav(audio)
+            subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-f", "lavfi", "-i", "color=c=blue:s=32x32:r=10:d=1",
+                            "-c:v", "mpeg4", str(video)], check=True, capture_output=True, timeout=20)
+            subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-i", str(video), "-i", str(audio),
+                            "-map", "0:v:0", "-map", "1:a:0", "-c:v", "copy", "-c:a", "aac",
+                            str(combined)], check=True, capture_output=True, timeout=20)
+            for path, kind, tracks in ((video, "video", {"audio": None, "video": 0}),
+                                       (combined, "audio-video", {"audio": 1, "video": 0})):
+                with self.subTest(kind=kind):
+                    status, receipt = self._invoke(probe, path, "--expect-tracks", kind)
+                    self.assertEqual(status, 0)
+                    self.assertEqual(receipt["tracks"], tracks)
+                    self.assertEqual(receipt["windows"], [])
+                    self.assertEqual(self._invoke(probe, path, "--expect-tracks", "audio")[0], 1)
+            self._invalid(probe, video, "--window", "0.1", "0.5", "silence")
+
+    @unittest.skipUnless(shutil.which("ffmpeg") and shutil.which("ffprobe"), "optional local media probe needs FFmpeg")
+    def test_actual_audio_only_windows_do_not_pad_missing_audio(self):
+        try:
+            from ssislib.audio_probe import verify_audio_probe  # optional existing SSIS checkout
+        except ImportError:
+            self.skipTest("optional SSIS audio_probe checkout not on PYTHONPATH")
+        probe = _load("portfolio_motion_wave_check", "scripts/motion_wave_check.py")
+        with tempfile.TemporaryDirectory() as folder:
+            tone, silence = (Path(folder) / name for name in ("tone.wav", "silence.wav"))
+            self._wav(tone)
+            self._wav(silence, hz=0)
+            for path, hz in ((tone, "440"), (silence, "silence")):
+                with self.subTest(hz=hz):
+                    status, receipt = self._invoke(probe, path, "--expect-tracks", "audio", "--window", "0.1", "1.0", hz)
+                    self.assertEqual(status, 0)
+                    self.assertTrue(receipt["windows"][0]["ok"])
+            # Existing window-only output remains an array; wrong pitch fails.
+            status, result = self._invoke(probe, tone, "--window", "0.1", "0.8", "880")
+            self.assertEqual(status, 1)
+            self.assertIsInstance(result, list)
+            self.assertFalse(result[0]["ok"])
+            self._invalid(probe, silence, "--window", "0.8", "1.1", "silence")
 
 
 class MotionLabTests(unittest.TestCase):
