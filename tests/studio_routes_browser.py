@@ -2382,6 +2382,73 @@ def test_video_archify_uses_local_viewer_and_restores_timeline(staged_chromium, 
         expect(speech).to_have_value("水位を比較する|1200")
 
 
+@pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged Pages artifact")
+@pytest.mark.parametrize("control", ["song-cochlea-mic", "song-sample-rec"])
+def test_tone_composer_capture_releases_media_on_tool_switch(staged_chromium, control):
+    """Hold a synthetic media request, leave the workshop, then return and start normally."""
+    with staged_chromium.new_context() as context:
+        page = context.new_page()
+        page.add_init_script("""(() => {
+          const Audio = window.AudioContext;
+          const createSource = Audio.prototype.createMediaStreamSource;
+          const Recorder = window.MediaRecorder;
+          const probe = window.captureProbe = {requests: [], sources: 0, recordings: 0};
+          Audio.prototype.createMediaStreamSource = function (stream) {
+            ++probe.sources;
+            return createSource.call(this, stream);
+          };
+          window.MediaRecorder = class extends Recorder {
+            start(...args) { ++probe.recordings; return super.start(...args); }
+          };
+          Object.defineProperty(navigator.mediaDevices, 'getUserMedia', {value: () => {
+            const audio = new Audio();
+            const destination = audio.createMediaStreamDestination();
+            const oscillator = audio.createOscillator();
+            oscillator.connect(destination);
+            oscillator.start();
+            const track = destination.stream.getAudioTracks()[0];
+            const stop = track.stop.bind(track);
+            track.stop = () => { stop(); audio.close(); };
+            return new Promise(resolve => {
+              probe.requests.push({track, ready: () => resolve(destination.stream)});
+            });
+          }});
+        })()""")
+        page.goto(os.environ["STUDIO_ORIGIN"] + "/tools/#listen-compose")
+        button = page.locator("#listen-compose #" + control)
+
+        def go(route):
+            page.evaluate("route => { location.hash = route; }", route)
+            page.wait_for_function("route => uiViews.current === route", arg=route)
+
+        def start():
+            button.evaluate("""el => {
+              for (let p = el.parentElement; p; p = p.parentElement)
+                if (p instanceof HTMLDetailsElement) p.open = true;
+            }""")
+            button.click()
+
+        start()
+        page.wait_for_function("captureProbe.requests.length === 1")
+        go("motion")
+        page.evaluate("captureProbe.requests[0].ready()")
+        page.wait_for_function("captureProbe.requests[0].track.readyState === 'ended'", timeout=5000)
+        assert page.evaluate("[captureProbe.sources, captureProbe.recordings]") == [0, 0]
+
+        go("listen-compose")
+        start()
+        page.wait_for_function("captureProbe.requests.length === 2")
+        page.evaluate("captureProbe.requests[1].ready()")
+        expect(button).to_have_attribute("aria-pressed", "true")
+        assert page.evaluate("[captureProbe.sources, captureProbe.recordings]") == (
+            [1, 0] if control == "song-cochlea-mic" else [0, 1]
+        )
+        go("motion")
+        page.wait_for_function("captureProbe.requests[1].track.readyState === 'ended'", timeout=5000)
+        go("listen-compose")
+        expect(button).to_have_attribute("aria-pressed", "false")
+
+
 def test_tone_composer_toon_keeps_track_ids_and_colors(staged_chromium, request):
     """Download and reopen through the wasm room, not the checkout-only Python path."""
     origin = os.environ.get("STUDIO_ORIGIN") or request.getfixturevalue("studio_origin")
