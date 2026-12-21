@@ -2000,7 +2000,7 @@ def test_chat_in_chromium_shows_what_it_is_preparing():
 
 @pytest.mark.parametrize('width', [390, 1280])
 def test_chat_in_chromium_loads_model_only_after_submit(width):
-    """Use a 1-byte model response to observe requests without downloading the real model."""
+    """Stall the first initialization, then use a 1-byte response without downloading the real model."""
     sync_api = pytest.importorskip('playwright.sync_api')
     from btk import serve_static
 
@@ -2018,7 +2018,14 @@ def test_chat_in_chromium_loads_model_only_after_submit(width):
         reply_html: {callKwargs(){return '<p>Python answered</p>'}}}}   // 📍 a message goes with what is open beside the chat (kwargs)
     });"""
     engine = """export class Wllama {
-      async loadModelFromUrl(url){await (await fetch(url)).arrayBuffer()}
+      async loadModelFromUrl(url, {signal, progressCallback}) {
+        if ((window.modelLoads = (window.modelLoads ?? 0) + 1) === 1) {
+          progressCallback({loaded:1,total:1});
+          await new Promise((_,reject)=>signal.addEventListener('abort',()=>reject(signal.reason),{once:true}));
+        }
+        await (await fetch(url)).arrayBuffer();
+      }
+      async exit(){window.modelExits=(window.modelExits ?? 0)+1;}
       async createChatCompletion({onData}){onData({choices:[{delta:{content:'Model answered'}}]})}
       isMultithread(){return false}
       isSupportWebGPU(){return false}
@@ -2041,6 +2048,10 @@ def test_chat_in_chromium_loads_model_only_after_submit(width):
                     headers=cors, body=engine if r.request.url.endswith('.js') else ''))
                 page.route(CHAT.RUNTIME['model'], lambda r: (
                     models.append(r.request.url), r.fulfill(content_type='application/octet-stream', headers=cors, body=b'x')))
+                page.route('**/local-model.js', lambda r: r.fulfill(
+                    content_type='text/javascript',
+                    body=(SITE / PAGES.ASSET_BASE / 'js/local-model.js').read_text().replace(
+                        'loadTimeoutMs = 180000', 'loadTimeoutMs = 2200')))
                 page.route('**/nli-judge.js', lambda r: (
                     judges.append(r.request.url), r.fulfill(content_type='text/javascript', body='''
                         export const createNliJudge = () => ({close(){}, async score(text, hypotheses){
@@ -2070,6 +2081,15 @@ def test_chat_in_chromium_loads_model_only_after_submit(width):
                 box.press('Enter')
                 sync_api.expect(page.get_by_text('Python answered', exact=True)).to_be_visible()
                 assert models == model_runtime == []
+                box.fill('/ask stalled question')
+                box.press('Enter')
+                sync_api.expect(drawer.locator('[data-chat-status]')).to_contain_text('モデルを初期化中')
+                sync_api.expect(page.get_by_text('Task timed out', exact=False)).to_be_visible()
+                assert models == []
+                assert page.evaluate('window.modelExits') == 1
+                box.fill('ordinary text after timeout')
+                box.press('Enter')
+                sync_api.expect(page.get_by_text('Python answered', exact=True)).to_have_count(2)
                 box.fill('/ask first question')
                 box.press('Enter')
                 answer = page.get_by_text('Model answered', exact=True)
