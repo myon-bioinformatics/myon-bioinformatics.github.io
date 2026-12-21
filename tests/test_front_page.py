@@ -700,9 +700,10 @@ def test_simplex_cells_opens_the_existing_editor_table_first(browser, page, site
     assert table.bounding_box()["y"] < page.locator("#heatmap-form").bounding_box()["y"]
     figure = page.locator("#simplex-cells #view svg")
     expect(figure).to_be_visible()
-    if width >= 800:   # 🧮 | 🌡️ side by side: the figure starts in the table's row, not below the data controls
-        assert abs(figure.bounding_box()["y"] - table.bounding_box()["y"]) < page.viewport_size["height"] / 2
-        assert figure.bounding_box()["x"] > table.bounding_box()["x"] + table.bounding_box()["width"] / 2
+    if width >= 800:   # 🧮 | 🌡️ side by side: the figure is beside the table, above the data controls
+        shown, cells_box = figure.bounding_box(), table.bounding_box()
+        assert shown["x"] >= cells_box["x"] + cells_box["width"] - 1, (shown, cells_box)
+        assert shown["y"] < page.locator("#heatmap-form").bounding_box()["y"], (shown, cells_box)
     actions = page.locator("#simplex-cells #heatmap-form .hm-actions:has(#draw-btn) > button").evaluate_all(
         "buttons => buttons.filter(b => b.offsetParent).map(b => Math.round(b.getBoundingClientRect().top))")
     if width >= 800:   # ⚙️ the four setting buttons share one row, none left alone on a second
