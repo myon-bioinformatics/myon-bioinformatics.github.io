@@ -126,7 +126,8 @@ def test_portfolio_ci_selects_only_mapped_suites_and_keeps_the_python_baseline()
     assert prepare("false", '["smoke"]') == (["tests/test_fleet.py"], set(), False)
     for suites, expected in ((["portal", "front"], ["front", "levels"]), (["world"], ["world"]),
                              (["portal", "world"], ["front", "levels", "world"]), (["smoke"], []),
-                             (["flow", "studio"], ["front"]), (["front"], ["front", "levels"]),
+                             (["flow", "studio"], ["front", "levels"]), (["studio"], ["levels"]),
+                             (["flow"], ["front"]), (["front"], ["front", "levels"]),
                              (["unknown"], ["front", "levels", "world"])):
         assert plan["browser_lanes"](prepare("false", json.dumps(suites))[1]) == expected
     assert prepare("false", '["world"]') == (["tests/test_fleet.py", "tests/test_world.py"], {"world"}, False)
@@ -188,7 +189,11 @@ def test_world_shards_keep_one_partition_and_require_every_report():
     assert "    strategy:\n      fail-fast: false\n      matrix:\n        lane: ${{ fromJSON(needs.changes.outputs.lanes) }}\n" in browser
     assert "tests/test_front_page.py" not in members
     checks = [step for step in browser.split("\n      - ")[1:] if "python -m pytest" in step and "parallel:" not in step]
-    assert len(checks) == 6 and all("if: matrix.lane == 'front' && needs.changes.outputs." in step for step in checks)
+    # 🧵 Studio is the one ungrouped check off the front lane: it runs on the levels lane's runner, ahead of the levels.
+    assert len(checks) == 6 and ["levels" if "tests/studio_routes_browser.py" in step else "front" for step in checks] == [
+        step.partition("if: matrix.lane == '")[2].partition("' && needs.changes.outputs.")[0] for step in checks]
+    assert [step.count("\n        if: ") for step in checks] == [1] * 6 and sum("tests/studio_routes_browser.py" in step for step in checks) == 1
+    assert "if: matrix.lane == 'levels' && needs.changes.outputs.studio == 'true'\n" in browser[:browser.index("- parallel:")]
     # 🧵 The front page and the maps are the front lane's own group: each a separate process with its own staged site and
     # no shared pytest cache; all run to the end before the World group and the uploads. 📶 Each manuscript level is its
     # own process of the front page's module, named by explicit nodeid: with the front page's -k complement every test
@@ -211,7 +216,7 @@ def test_world_shards_keep_one_partition_and_require_every_report():
     assert len(members) == 7 and all(step.count("\n            if: ") == 1 for step in members)
     assert ["levels" if "::test_" in step else "front" for step in members] == [
         step.partition("if: matrix.lane == '")[2].partition("' && needs.changes.outputs.front == 'true'\n")[0] for step in members]
-    assert browser.count("matrix.lane == 'levels'") == 5
+    assert browser.count("matrix.lane == 'levels'") == 6 and pair.count("matrix.lane == 'levels'") == 5
     assert "continue-on-error" not in pair and "tests/world_browser.py" not in pair
     assert browser.count("tests/test_front_page.py") == 6 and browser.count("tests/test_maps.py") == 1
     assert "name: portfolio-browser-evidence-${{ matrix.lane }}\n" in browser[upload:]
