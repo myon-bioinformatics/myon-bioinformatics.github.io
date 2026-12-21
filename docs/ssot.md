@@ -56,6 +56,13 @@ This repository owns canonical public data that is shared across the myon-bioinf
    `services.json` keeps the endpoints that cannot be derived (sub-pages such as Ironmate's tools and slides, MCP stubs, static data).
 7. The manuscript's profile table may keep URL fields required by current renderers/generators (published in `profile.json`), but CI must enforce that those compatibility values match the canonical entries in `services.json`.
 
+### 固有ドメインロジックの正本還元（#622・#675 の決定）
+
+- 🧮 汎用の計算（信号処理・数値解法・幾何・マークアップ処理）は、その分野の正本リポジトリが持つ。Portfolio は固定 SHA（`uv.lock`・CI の `ref:`）で呼ぶだけにし、手元に写しを置かない。例: `listen_lab.py` のフィルタとスペクトルは SciSeqInfSuites の `ssislib.signal`・`ssislib.wave`、ばねの解法は FFSS、画面部品は PSWB、汎用マークアップは Ironmate。
+- 🎮 Portfolio に残すのは、ここでしか使わないもの: ワールドの原稿（`docs/world-*.md`）とその遊び方の規則、各工房の画面の組み立て（`world.py`・`world_shell.py`・`motion_lab.py`・`listen_lab.py` の HTML 組み立て）、公開ページの受け入れ試験。
+- 🔁 還元は「2つ目の実際の利用者が現れ、呼び出し元とテストを確かめてから」行う（RFP の手順どおり）。移したら旧コードと旧 import は残さず消す。予定だけで先にリポジトリをまたいで動かさない。
+- ✂️ 大きいファイル（`world.py` など）の分割は #622 の範囲で、このリポジトリの中の整理として行う。分割は還元の代わりにしない。
+
 ## `services.json` schema
 
 Services are grouped by responsibility rather than encoded into flat compound keys:

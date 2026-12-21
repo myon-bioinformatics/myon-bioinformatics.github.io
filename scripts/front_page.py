@@ -141,7 +141,7 @@ def _card(card: dict) -> dict:
 def portal_tools() -> list[dict]:
     """🧰 Every tool of the shelf, in the cards' order: a card that makes a #panel of its own, and each tool a card holds (``with``).
     One tool is one #panel (its ``id``), built by its ``make`` or ``build``; the cards are only how the shelf shows them."""
-    return [tool for card in PORTAL for tool in (*([card] if 'make' in card or 'build' in card else []), *card.get('with', ()))]
+    return [tool for card in _portal() for tool in (*([card] if 'make' in card or 'build' in card else []), *card.get('with', ()))]
 
 
 def about(root: Path | None = None) -> dict:
@@ -406,7 +406,18 @@ def manuscript(root: Path | None = None) -> dict:
     return data
 
 
-PORTAL = [_card(card) for card in _shelf(manuscript())]
+def _portal() -> list[dict]:
+    """🧰 The cards, read from the manuscript on first use (importing this module reads no manuscript); a test may set ``PORTAL``."""
+    if 'PORTAL' not in globals():
+        globals()['PORTAL'] = [_card(card) for card in _shelf(manuscript())]
+    return globals()['PORTAL']
+
+
+def __getattr__(name):
+    """``front_page.PORTAL``: the cards, built by ``_portal`` the first time they are asked for."""
+    if name == 'PORTAL':
+        return _portal()
+    raise AttributeError(f'module {__name__!r} has no attribute {name!r}')
 
 
 def public_json(root: Path | None = None) -> dict[str, str]:
@@ -639,7 +650,7 @@ def tool_consoles(samples=frozenset()) -> list[dict]:
     """🧰 One 🎮 console per subproject card: its own emoji and name, first entry link, and recorded card sample.
     Held views and internal routes remain reachable within the subproject rather than repeating on the shelf."""
     out = []
-    for card in PORTAL:
+    for card in _portal():
         emoji, _, name = card['title'].partition(' ')
         out.append({'title': name, 'href': card['links'][0][1], 'emoji': emoji,
                     **({'src': f"./media/pages/tools/{card['id']}.gif"} if f"tools/{card['id']}" in samples else {})})
@@ -648,13 +659,17 @@ def tool_consoles(samples=frozenset()) -> list[dict]:
 
 def project_filters(projects):
     """Compact native disclosure; PSWB collection.js owns the actual query/facet predicate."""
+    # 🌐 The page script's words, in one place: it reads them from data-words in the language picked ({shown}, {total}: counts).
+    words = {'en': {'all': 'All', 'search': 'Name, description or topic', 'count': 'Showing {shown} of {total} projects'},
+             'ja': {'all': 'すべて', 'search': '名前・説明・トピック', 'count': '表示 {shown} / {total}'}}
     options = ''.join(f'<option value="{_a(topic)}">{_e(topic)}</option>'
                       for topic in sorted({topic for p in projects for topic in p['topics']}))
-    return ('<details id="project-filters"><summary>' + ui_text('Search / filter', '検索・絞り込み') + '</summary>'
+    return (f'<details id="project-filters" data-words="{_a(json.dumps(words, ensure_ascii=False))}"><summary>'
+            + ui_text('Search / filter', '検索・絞り込み') + '</summary>'
             '<label for="project-search-input">' + ui_text('Search repositories', 'リポジトリ検索') + '</label>'
-            '<input type="search" class="ui-input" id="project-search-input" autocomplete="off" enterkeyhint="search" placeholder="Name, description or topic">'
+            f'<input type="search" class="ui-input" id="project-search-input" autocomplete="off" enterkeyhint="search" placeholder="{_a(words["en"]["search"])}">'
             '<label for="project-topic-filter">' + ui_text('Topic', 'トピック') + '</label>'
-            '<select class="ui-input" id="project-topic-filter"><option value="">All</option>'
+            f'<select class="ui-input" id="project-topic-filter"><option value="">{_e(words["en"]["all"])}</option>'
             + options + '</select></details><output id="projects-count" aria-live="polite"></output>')
 
 
@@ -1152,6 +1167,7 @@ function bindRepositoryFilters() {
   const rows = [...document.querySelectorAll('#projects-shelf .ui-shelf-row > li')];
   const search = document.getElementById('project-search-input'), topic = document.getElementById('project-topic-filter');
   const count = document.getElementById('projects-count');
+  const words = JSON.parse(document.getElementById('project-filters').dataset.words);   // Python's project_filters() owns the words
   rows.forEach((row, i) => { row.dataset.project = projects[i].name; });
   const update = () => {
     const shown = new Set(pswbCollections.filterItems(projects, {
@@ -1159,10 +1175,10 @@ function bindRepositoryFilters() {
       facets: topic.value ? {topic: topic.value} : {}, facetValues: {topic: p => p.topics}
     }).map(p => p.name));
     rows.forEach(row => { row.hidden = !shown.has(row.dataset.project); });
-    topic.options[0].textContent = document.documentElement.lang === 'ja' ? 'すべて' : 'All';
-    search.placeholder = document.documentElement.lang === 'ja' ? '名前・説明・トピック' : 'Name, description or topic';
-    count.textContent = document.documentElement.lang === 'ja'
-      ? `表示 ${shown.size} / ${projects.length}` : `Showing ${shown.size} of ${projects.length} projects`;
+    const said = words[document.documentElement.lang === 'ja' ? 'ja' : 'en'];
+    topic.options[0].textContent = said.all;
+    search.placeholder = said.search;
+    count.textContent = said.count.replace('{shown}', shown.size).replace('{total}', projects.length);
   };
   search.addEventListener('input', update);
   topic.addEventListener('change', update);

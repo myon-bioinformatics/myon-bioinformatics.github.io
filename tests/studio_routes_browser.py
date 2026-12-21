@@ -2138,8 +2138,8 @@ def test_rich_markdown_live_esm_matches_build_and_loads_only_on_edit(staged_chro
                 assert normalized(".ui-math-scroll", expected_tex)
                 # Edit the provider-owned examples: avoid reusing the build's drawn cache.
                 source = SITE_READ("docs/site.md#handbook")
-                examples = source.split("## 区間ごとの変化を比べる", 1)[1].split("## 表で比べ、カードで補足する", 1)[0]
-                examples = "## 区間ごとの変化を比べる" + examples
+                examples = source.split("\n### 区間ごとの変化を比べる\n", 1)[1].split("\n### 表で比べ、カードで補足する\n", 1)[0]
+                examples = "### 区間ごとの変化を比べる\n" + examples
                 examples = examples.replace("区間ごとの構造（模式）", "区間ごとの構造（編集）").replace("正常な再生成と連続MISS", "正常な再生成と連続MISS（編集）").replace("キャッシュ検査の流れ（模式）", "キャッシュ検査の流れ（編集）")
                 examples = examples.replace("復元の完全性（模式）", "復元の完全性（編集）").replace("ワークフローの部分再実行（模式）", "ワークフローの部分再実行（編集）")
                 for name in ("RCC-5の集合関係", "概念束", "分類体系の変遷", "3つの専門体系"):
@@ -2185,7 +2185,7 @@ def test_rich_markdown_live_esm_matches_build_and_loads_only_on_edit(staged_chro
                     for label in labels:
                         expect(diagrams.nth(index)).to_contain_text(label)
                 assert frame.locator("code.language-ascii-figure").count() == 0
-                toon_examples = source.split("## Markdown と TOON で書く", 1)[1].split("## 手順と状態を並べる", 1)[0]
+                toon_examples = source.split("\n### Markdown と TOON で書く\n", 1)[1].split("\n### 手順と状態を並べる\n", 1)[0]
                 toon_examples = toon_examples.replace("frac[2]: x,2", "frac[2]: x,3").replace("（TOON）", "（TOON編集）")
                 box.fill(toon_examples + "\n## toon-" + heading + "\n")
                 expect(frame.locator("h2", has_text="toon-" + heading)).to_be_visible(timeout=60000)
@@ -2246,7 +2246,7 @@ def test_rich_markdown_live_esm_matches_build_and_loads_only_on_edit(staged_chro
         open_document(page, "docs/site.md#handbook")
         expect(box).to_have_value(original)
         page.evaluate("window.releaseRichImport()")
-        expect(frame.locator("h2", has_text="区間ごとの変化を比べる")).to_be_visible(timeout=60000)
+        expect(frame.locator("h3", has_text="区間ごとの変化を比べる")).to_be_visible(timeout=60000)
         expect(box).to_have_value(original)
         page.locator("#rich-markdown-file").set_input_files({
             "name": "fresh.md", "mimeType": "text/markdown", "buffer": b"## fresh file\n",

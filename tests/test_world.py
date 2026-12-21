@@ -1135,7 +1135,7 @@ def by_id(floor):
 
 
 def test_the_city_floors_with_every_spot_walkable(cities):
-    assert list(cities) == ["tokyo", "london", "paris", "osaka"]
+    assert list(cities) == ["tokyo", "osaka", "london", "paris"]
     for floor in cities.values():
         reach = walkable(floor)
         assert len(floor["props"]) <= 512 and len(floor["spots"]) <= 64

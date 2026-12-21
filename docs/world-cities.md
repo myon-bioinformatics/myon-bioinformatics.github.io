@@ -1,6 +1,6 @@
-# 🌆 パラレルな街（東京・ロンドン・パリ・大阪）
+# 🌆 パラレルな街（東京・大阪・ロンドン・パリ）
 
-実在の街の、もうひとつの姿を4つ歩くエリアです。この原稿が 🪐 仮想・拡張エリアの 🗼 パラレル東京・🎡 Reverse London・🥖 Fake Paris・🏮 せやかて大阪 そのものです。最初の TOON がワールド全体、`##` ごとの TOON が `floor:` なら1つの街、`education:`・`rpg:`・`rescue:`・`detective:` ならその街の遊びです。
+実在の街の、もうひとつの姿を4つ歩くエリアです。この原稿が 🪐 仮想・拡張エリアの 🗼 パラレル東京・🏮 せやかて大阪・🎡 Reverse London・🥖 Fake Paris そのものです。最初の TOON がワールド全体、`##` ごとの TOON が `floor:` なら1つの街、`education:`・`rpg:`・`rescue:`・`detective:` ならその街の遊びです。
 
 ```toon
 world:
@@ -15,6 +15,10 @@ world:
       label: パラレル東京
       label_en: Parallel Tokyo
       floor: tokyo
+    "🏮":
+      label: せやかて大阪
+      label_en: Seyakate Osaka
+      floor: osaka
     "🎡":
       label: リバースロンドン
       label_en: Reverse London
@@ -23,10 +27,6 @@ world:
       label: フェイクパリ
       label_en: Fake Paris
       floor: paris
-    "🏮":
-      label: せやかて大阪
-      label_en: Seyakate Osaka
-      floor: osaka
     "🚉":
       label: 東京駅
       label_en: Tokyo Station
@@ -561,6 +561,528 @@ education:
   floors[1]: tokyo
   title: 治安レポート
   ranks[6]: 🌱 見回り見習い,🚶 見守り開始,📋 パトロール隊員,🔍 治安捜査班員,⚖️ 不正摘発官,🛡️ パラレル東京治安防衛隊長
+```
+
+## 🏮 Seyakate Osaka
+
+淀川の流れる大阪。`scatter` が街に影（事件の現場）を置きます。
+
+```toon
+floor:
+  id: osaka
+  label: Seyakate Osaka
+  place:
+    points[18]:
+      - id: shin-osaka
+        label: 新大阪駅
+        lat: 34.7335
+        lon: 135.5003
+        category: terminus
+        body: 新幹線が発着する大阪の北の玄関口です。
+      - id: osaka-umeda
+        label: 大阪駅・梅田
+        lat: 34.7025
+        lon: 135.4959
+        category: terminus
+        body: 巨大な地下街と百貨店が広がるキタの中心駅です。
+      - id: namba
+        label: なんば
+        lat: 34.6629
+        lon: 135.5022
+        category: terminus
+        body: 道頓堀や千日前が広がるミナミの中心駅です。
+      - id: abeno
+        label: あべの橋
+        lat: 34.6458
+        lon: 135.5142
+        category: terminus
+        body: 南大阪へ向かう列車が発着する南のターミナルです。
+      - id: kyobashi
+        label: 京橋
+        lat: 34.6969
+        lon: 135.5342
+        category: terminus
+        body: 下町の活気があふれる東の交通結節点です。
+      - id: nishikujo
+        label: 西九条
+        lat: 34.6828
+        lon: 135.4667
+        category: terminus
+        body: ベイエリアへ線路が分岐する西の結節点です。
+      - id: nakatsu
+        label: 中津
+        lat: 34.711
+        lon: 135.498
+        category: station
+        body: 梅田のすぐ北に位置する下町の駅です。
+      - id: minamimorimachi
+        label: 南森町
+        lat: 34.6985
+        lon: 135.5115
+        category: station
+        body: 日本一長い商店街の入口に近い駅です。
+      - id: yodoyabashi
+        label: 淀屋橋
+        lat: 34.692
+        lon: 135.502
+        category: station
+        body: 大阪市役所と中之島へ続くビジネス街の駅です。
+      - id: honmachi
+        label: 本町
+        lat: 34.682
+        lon: 135.5015
+        category: station
+        body: 繊維街・船場商人の歴史が息づく商業の中心です。
+      - id: shinsaibashi
+        label: 心斎橋
+        lat: 34.672
+        lon: 135.501
+        category: station
+        body: 華やかなブティックやアーケードが連なる駅です。
+      - id: daikokucho
+        label: 大国町
+        lat: 34.654
+        lon: 135.4985
+        category: station
+        body: 木津卸売市場に近く庶民的な活気のある駅です。
+      - id: morinomiya
+        label: 森ノ宮
+        lat: 34.6815
+        lon: 135.534
+        category: station
+        body: 大きな公園と歴史的な城跡が広がる駅です。
+      - id: osakajo-koen
+        label: 大阪城公園
+        lat: 34.6888
+        lon: 135.5335
+        category: station
+        body: 緑豊かな本丸の堀と木々を望む駅です。
+      - id: tenmabashi
+        label: 天満橋
+        lat: 34.6905
+        lon: 135.518
+        category: station
+        body: 大川の舟運と水辺の景色が美しい駅です。
+      - id: tamatsukuri
+        label: 玉造
+        lat: 34.6735
+        lon: 135.5325
+        category: station
+        body: 古代の勾玉作りの歴史が伝わる駅です。
+      - id: dotonbori-sign
+        label: ▶ Dotonbori
+        lat: 34.6687
+        lon: 135.5015
+        category: sign
+        body: 道頓堀の看板と賑わいがすぐそこに見えます。
+        sign: led
+      - id: semba-sign
+        label: Semba 商い ▼
+        lat: 34.685
+        lon: 135.503
+        category: sign
+        body: 船場の商人と知恵が息づく街筋角です。
+        sign: wood
+    start: osaka-umeda
+    meters: 220
+    links[20]:
+      - [2]: shin-osaka,nakatsu
+      - [2]: nakatsu,osaka-umeda
+      - [2]: osaka-umeda,yodoyabashi
+      - [2]: osaka-umeda,minamimorimachi
+      - [2]: osaka-umeda,nishikujo
+      - [2]: yodoyabashi,honmachi
+      - [2]: yodoyabashi,tenmabashi
+      - [2]: honmachi,shinsaibashi
+      - [2]: shinsaibashi,namba
+      - [2]: namba,daikokucho
+      - [2]: daikokucho,abeno
+      - [2]: minamimorimachi,tenmabashi
+      - [2]: tenmabashi,osakajo-koen
+      - [2]: osakajo-koen,kyobashi
+      - [2]: osakajo-koen,morinomiya
+      - [2]: morinomiya,tamatsukuri
+      - [2]: tamatsukuri,abeno
+      - [2]: nishikujo,namba
+      - [2]: kyobashi,minamimorimachi
+      - [2]: honmachi,morinomiya
+    rivers[1]:
+      - line[6]:
+          - [2]: 34.735,135.45
+          - [2]: 34.73,135.47
+          - [2]: 34.723,135.49
+          - [2]: 34.717,135.51
+          - [2]: 34.71,135.535
+          - [2]: 34.7,135.56
+        width: 2
+    scatter:
+      kind: shadow
+      every: 8
+      seed: 7
+    marks:
+      exit: 🎫
+      station: 🚉
+      terminus: 🚆
+      npc: 💬
+      item: ✨
+      dragon: 🐲
+      battle: ⚔️
+```
+
+## 🕵️ 大阪の探偵
+
+西の名探偵の調査です。`nodes` が人・手がかり・現場で、`tactics` が推理の技です。
+
+```toon
+detective:
+  floor: osaka
+  seed: 20261127
+  boss_cell[2]: 32,33
+  hero:
+    hp: 40
+    stamina: 48
+    wisdom: 8
+    medals: 20
+  composure: 2
+  nodes[20]:
+    - id: npc-heita
+      kind: npc
+      tx: 14
+      ty: 18
+      emoji: 🕵️‍♂️
+      label: 熱血探偵ヘイタ
+      speaker: 熱血探偵ヘイタ
+      greeting: 新人探偵はん、よう来たな！オオサカの街に怪しい影や暗号トリックがうごめいとるんや！
+      lines[3]:
+        - 現場検証では体力⚡を消費して閃きロジックをぶつけるんや。息切れしたら街の喫茶店🍵でひと息入れや！
+        - 街角にはたこ焼き🐙やルーペ🔍、それに名探偵装備の宝箱🎁が落ちとる。見つけたら手帳に収めて身なりを固めるんや！
+        - 影の謎を解くと街に緑🌱が咲いて浪速手帳📋に記録される。すべての影を解き明かして、西の名探偵の座を掴むんやで！
+    - id: npc-trail-dog
+      kind: npc
+      tx: 15
+      ty: 18
+      emoji: 🐕‍🦺
+      label: 浪速の捜索犬
+      speaker: 浪速の捜索犬
+      greeting: 捜索犬が地面に鼻をつけ、西の喫茶店の方を向いた。
+      lines[1]:
+        - ハーネスには浪速署の札。顔を上げ、すぐ北に立つ署長を振り返った。
+    - id: npc-ayaka
+      kind: npc
+      tx: 15
+      ty: 14
+      emoji: 🧢
+      label: 助手アヤカ
+      speaker: 助手アヤカ
+      greeting: ヘイタ先輩の助手をやってますアヤカです！右上のコンパス🧭を見れば、一番近い未解明の影の方向と距離が一発で分かりますよ！
+      lines[2]:
+        - 聞き込みの記録には、誰がどこで見たことかを添えてくださいね。
+        - 現場へ急行するときは、コンパスボタンを直接クリック・タップすれば自動で一番近い影へ歩いて誘導してくれますよ！
+    - id: npc-semba
+      kind: npc
+      tx: 17
+      ty: 28
+      emoji: 📰
+      label: 船場情報屋センバ
+      speaker: 船場情報屋センバ
+      shop: true
+      greeting: まいど！捜査ご苦労さんなこってす！現場解決で貯めた調査メダル🪙で、船場名物のおやつや捜査アイテム仕入れていきまへんか！
+      lines[2]:
+        - ウチのアツアツたこ焼き🐙は特製で、捜査体力⚡と精神力がいっぺんにみなぎりまっせ！
+        - 奥の鑑識班から融通してもらった鑑識試験紙🧪も置いてまっせ。手強い暗号にぶつけてみなはれ！
+    - id: npc-hakase
+      kind: npc
+      tx: 23
+      ty: 22
+      emoji: 🧤
+      label: 科学捜査官ハカセ
+      speaker: 科学捜査官ハカセ
+      refill: true
+      greeting: 科学捜査研究所へようこそ！鑑識結果を待つ間、ここの椅子で休んでいってくれ。
+      lines[2]:
+        - 川沿いの足跡は雨で消えやすい。見つけたら手帳に場所と向きを控えておくんじゃ。
+        - 理路整然とした論理のメスを入れれば、どんな難解な暗号トリックも必ず綻びを見せるはずじゃよ！
+    - id: npc-archivist
+      kind: npc
+      tx: 29
+      ty: 27
+      emoji: 🧩
+      label: 暗号解読士
+      speaker: 暗号解読士
+      quiz: true
+      greeting: この紙片を見てくれ。「城東」と書いてある。署長が受けた目撃通報と突き合わせよう。
+      lines[1]:
+        - 同じ場所の話なのに、違う地名が混じっている。どの供述か分かるか？
+    - id: npc-chief
+      kind: npc
+      tx: 15
+      ty: 17
+      emoji: 👮
+      label: 浪速署長
+      speaker: 浪速署長
+      greeting: 浪速署の署長や。城東から怪盗黒幕シャドウの目撃情報が入った。駅前の聞き込みはヘイタに任せてある。あんたは現場の痕跡と照らし合わせてくれるか。
+      lines[2]:
+        - 黒幕シャドウに挑む前に、街角の宝箱から浪速の調査靴⚡や撥水トレンチコート🧥を揃えておくことをお勧めします。
+        - さらに東の区画には3箇所以上の謎解きで封印が解ける黄金の名探偵ハット⛑️の宝箱が眠っているそうです！
+    - id: stand-shin-osaka
+      kind: stand
+      tx: 16
+      ty: 2
+      emoji: 🍵
+      label: 新大阪茶房
+      greeting: 新大阪駅前の茶房スタンドや。淹れたての宇治茶でひと息ついていき。
+    - id: stand-umeda
+      kind: stand
+      tx: 13
+      ty: 17
+      emoji: ☕
+      label: 梅田の喫茶店
+      greeting: 地下街の喫茶店や。奥の席で手帳を広げて、ひと息ついていき。
+    - id: stand-semba
+      kind: stand
+      tx: 16
+      ty: 27
+      emoji: 🍵
+      label: 船場茶房
+      greeting: 船場商人の路地裏茶房や。捜査の合間に、ほうじ茶はいかが？
+    - id: stand-namba
+      kind: stand
+      tx: 17
+      ty: 37
+      emoji: 🐙
+      label: 難波茶房処
+      greeting: 道頓堀近くの茶房処や。歩き疲れたら、ここで一服していき。
+    - id: drop-takoyaki
+      kind: drop
+      tx: 15
+      ty: 4
+      emoji: 🐙
+      label: アツアツたこ焼き
+      item_emoji: 🐙
+      item_label: アツアツたこ焼き
+      desc: 出汁の効いた浪速名物たこ焼き。
+      item_type: heal
+      hp: 20
+      stamina: 14
+      exp: 8
+      medals: 5
+    - id: drop-loupe
+      kind: drop
+      tx: 14
+      ty: 16
+      emoji: 🔍
+      label: 探偵ルーペ
+      item_emoji: 🔍
+      item_label: 探偵ルーペ
+      desc: 微細な痕跡も見逃さない精密ルーペ。
+      usage: equipment
+      item_type: logic
+      logic: 5
+      exp: 18
+      medals: 15
+    - id: drop-notebook
+      kind: drop
+      tx: 17
+      ty: 29
+      emoji: 📓
+      label: 捜査手帳
+      item_emoji: 📓
+      item_label: 捜査手帳
+      desc: 証言と矛盾を整理する黒革手帳。
+      usage: equipment
+      item_type: logic
+      pokerface: 4
+      hp: 14
+      exp: 20
+      medals: 18
+    - id: drop-senbei
+      kind: drop
+      tx: 22
+      ty: 24
+      emoji: 🍘
+      label: 船場せんべい
+      item_emoji: 🍘
+      item_label: 船場せんべい
+      desc: パリッと香ばしい伝統の醤油せんべい。
+      item_type: heal
+      hp: 24
+      stamina: 16
+      exp: 10
+      medals: 6
+    - id: drop-blacklight
+      kind: drop
+      tx: 28
+      ty: 28
+      emoji: 🧪
+      label: 鑑識試験紙
+      item_emoji: 🧪
+      item_label: 鑑識試験紙
+      desc: 使い切りの試験紙。
+      item_type: logic
+      logic: 10
+      exp: 12
+      medals: 8
+    - id: chest-shoes
+      kind: chest
+      tx: 15
+      ty: 1
+      emoji: 🎁
+      label: 浪速の調査靴
+      opened_emoji: 📭
+      item_emoji: ⚡
+      item_label: 浪速の調査靴
+      desc: 水辺の石畳でも足元がぶれず、痕跡を追いやすい調査靴。
+      item_type: shoes
+      logic: 6
+      stamina: 20
+      exp: 25
+      medals: 20
+    - id: chest-coat
+      kind: chest
+      tx: 13
+      ty: 18
+      emoji: 🎁
+      label: 撥水トレンチコート
+      opened_emoji: 📭
+      item_emoji: 🧥
+      item_label: 撥水トレンチコート
+      desc: 水都の小雨を弾く仕立てのトレンチコート。
+      item_type: coat
+      pokerface: 5
+      hp: 16
+      exp: 22
+      medals: 20
+    - id: chest-canteen
+      kind: chest
+      tx: 24
+      ty: 23
+      emoji: 🎁
+      label: 船場大容量水筒
+      opened_emoji: 📭
+      item_emoji: 🛢️
+      item_label: 船場大容量水筒
+      desc: 保温性に優れた船場特製の大容量水筒。
+      item_type: canteen
+      stamina: 36
+      exp: 22
+      medals: 20
+    - id: chest-hat
+      kind: chest
+      tx: 29
+      ty: 31
+      emoji: 🎁
+      label: 黄金の名探偵ハット
+      opened_emoji: 📭
+      item_emoji: ⛑️
+      item_label: 黄金の名探偵ハット
+      desc: 東西の名探偵に受け継がれる栄誉のハット。
+      item_type: hat
+      logic: 8
+      pokerface: 6
+      hp: 15
+      stamina: 25
+      exp: 45
+      medals: 50
+      requires_clues: 3
+  tactics[3]:
+    - id: tac-standard
+      emoji: 🔍
+      label: 現場検証
+      stamina: 4
+      kind: inspect
+      mult_pct: 100
+      desc: 慎重な痕跡調査。確実に影の矛盾を解明する。
+    - id: tac-burst
+      emoji: 💡
+      label: 閃きロジックバースト
+      stamina: 8
+      kind: logic_burst
+      mult_pct: 180
+      desc: 蓄えたポーカーフェイスをすべて使い、その分だけかしこさを上乗せして推理する。
+    - id: tac-poker
+      emoji: 🛡️
+      label: ポーカーフェイス
+      stamina: 3
+      kind: pokerface
+      mult_pct: 60
+      heal_hp: 6
+      desc: 影の揺さぶりを半減し、ポーカーフェイスを1蓄える。
+  shop[3]{id,emoji,label,cost,item_type,hp,stamina,logic,pokerface,desc}:
+    shop-takoyaki,🐙,アツアツたこ焼き,10,heal,20,14,0,0,出汁の効いたたこ焼き。
+    shop-stamina,🍵,船場の補給茶,12,stamina,0,32,0,0,急速回復ドリンク。
+    shop-light,🧪,高感度鑑識試験紙,18,logic,0,0,14,0,微量の痕跡を検出する使い切りの試験紙。
+  quests[8]:
+    - id: q-talk-heita
+      title: 熱血探偵ヘイタへ着任挨拶
+      desc: 大阪駅前で熱血探偵ヘイタに話しかけてオオサカ調査の基本を教わる。
+      kind: talk
+      target: npc-heita
+      count: 1
+      reward_exp: 15
+      reward_medals: 10
+    - id: q-first-clue
+      title: 初めての現場解決
+      desc: オオサカの不審な影を1箇所解明して街に緑を咲かせる。
+      kind: clue
+      count: 1
+      reward_exp: 25
+      reward_medals: 15
+    - id: q-three-clues
+      title: 街角の謎解きラッシュ
+      desc: 影を3箇所以上解明して黄金ハット宝箱の封印を解く。
+      kind: clue
+      count: 3
+      reward_exp: 40
+      reward_medals: 25
+    - id: q-find-drop
+      title: 捜査どうぐの発見
+      desc: 路上に落ちているたこ焼きやルーペを拾って道具箱に収める。
+      kind: drop
+      count: 1
+      reward_exp: 15
+      reward_medals: 10
+    - id: q-open-chest
+      title: 名探偵装備の獲得
+      desc: 街の宝箱を開けて調査靴やトレンチコートを装備する。
+      kind: chest
+      count: 1
+      reward_exp: 25
+      reward_medals: 20
+    - id: q-stand-refill
+      title: 捜査の合間にひと休み
+      desc: 捜査の合間に茶房や研究所で休憩する。
+      kind: refill
+      count: 1
+      reward_exp: 15
+      reward_medals: 10
+    - id: q-solve-quiz
+      title: 城東の目撃証言
+      desc: 暗号解読士の紙片と目撃通報を照合し、矛盾する供述を特定する。
+      kind: quiz
+      count: 1
+      reward_exp: 20
+      reward_medals: 15
+    - id: q-boss-shadow
+      title: 怪盗黒幕シャドウ完全解決
+      desc: "城東奥地の怪盗黒幕シャドウ(32, 33)のトリックを完全看破する！"
+      kind: boss_clue
+      count: 1
+      reward_exp: 80
+      reward_medals: 60
+  badges[7]{id,kind,count,emoji,label,desc}:
+    b-first-clue,clue,1,🌱,初動解決,最初の影を解明し街に花を咲かせた
+    b-clue-five,clue,5,🌷,名推理エキスパート,5箇所以上の影を解明した
+    b-boss-down,boss_clue,1,🎩,黒幕撃破,最大規模の怪盗黒幕シャドウを看破した
+    b-geared-up,chest,4,⛑️,一級探偵フル装備,宝箱からシューズ・コート・水筒・ハットを揃えた
+    b-stand-master,refill,3,🍵,茶房マイスター,捜査の合間に3回以上休憩した
+    b-testimony,quiz,1,📝,証言の裏取り,通報と供述の矛盾を突き止めた
+    b-green-osaka,garden,8,🌳,緑化の名探偵,ガーデン緑化セルが8マス以上に達した
+  quizzes[1]:
+    - witness: npc-chief
+      prompt: 現場の紙片には「城東」とある。署長の通報記録と食い違う供述は？
+      choices[3]: 紙片には城東とある,目撃通報は梅田だった,署長が通報を受けた
+      correct: 1
+      explanation: 署長への通報と紙片はどちらも城東を指す。梅田だったという供述だけが一致しない。
 ```
 
 ## 🎡 Reverse London
@@ -1956,526 +2478,4 @@ rescue:
     b-long-watch,🚒,街の消防隊,10箇所の火災を鎮火した
     b-green-paris,🌳,緑化のグラン・エロー,ガーデン緑化セルが8マス以上に達した
   quizzes: []
-```
-
-## 🏮 Seyakate Osaka
-
-淀川の流れる大阪。`scatter` が街に影（事件の現場）を置きます。
-
-```toon
-floor:
-  id: osaka
-  label: Seyakate Osaka
-  place:
-    points[18]:
-      - id: shin-osaka
-        label: 新大阪駅
-        lat: 34.7335
-        lon: 135.5003
-        category: terminus
-        body: 新幹線が発着する大阪の北の玄関口です。
-      - id: osaka-umeda
-        label: 大阪駅・梅田
-        lat: 34.7025
-        lon: 135.4959
-        category: terminus
-        body: 巨大な地下街と百貨店が広がるキタの中心駅です。
-      - id: namba
-        label: なんば
-        lat: 34.6629
-        lon: 135.5022
-        category: terminus
-        body: 道頓堀や千日前が広がるミナミの中心駅です。
-      - id: abeno
-        label: あべの橋
-        lat: 34.6458
-        lon: 135.5142
-        category: terminus
-        body: 南大阪へ向かう列車が発着する南のターミナルです。
-      - id: kyobashi
-        label: 京橋
-        lat: 34.6969
-        lon: 135.5342
-        category: terminus
-        body: 下町の活気があふれる東の交通結節点です。
-      - id: nishikujo
-        label: 西九条
-        lat: 34.6828
-        lon: 135.4667
-        category: terminus
-        body: ベイエリアへ線路が分岐する西の結節点です。
-      - id: nakatsu
-        label: 中津
-        lat: 34.711
-        lon: 135.498
-        category: station
-        body: 梅田のすぐ北に位置する下町の駅です。
-      - id: minamimorimachi
-        label: 南森町
-        lat: 34.6985
-        lon: 135.5115
-        category: station
-        body: 日本一長い商店街の入口に近い駅です。
-      - id: yodoyabashi
-        label: 淀屋橋
-        lat: 34.692
-        lon: 135.502
-        category: station
-        body: 大阪市役所と中之島へ続くビジネス街の駅です。
-      - id: honmachi
-        label: 本町
-        lat: 34.682
-        lon: 135.5015
-        category: station
-        body: 繊維街・船場商人の歴史が息づく商業の中心です。
-      - id: shinsaibashi
-        label: 心斎橋
-        lat: 34.672
-        lon: 135.501
-        category: station
-        body: 華やかなブティックやアーケードが連なる駅です。
-      - id: daikokucho
-        label: 大国町
-        lat: 34.654
-        lon: 135.4985
-        category: station
-        body: 木津卸売市場に近く庶民的な活気のある駅です。
-      - id: morinomiya
-        label: 森ノ宮
-        lat: 34.6815
-        lon: 135.534
-        category: station
-        body: 大きな公園と歴史的な城跡が広がる駅です。
-      - id: osakajo-koen
-        label: 大阪城公園
-        lat: 34.6888
-        lon: 135.5335
-        category: station
-        body: 緑豊かな本丸の堀と木々を望む駅です。
-      - id: tenmabashi
-        label: 天満橋
-        lat: 34.6905
-        lon: 135.518
-        category: station
-        body: 大川の舟運と水辺の景色が美しい駅です。
-      - id: tamatsukuri
-        label: 玉造
-        lat: 34.6735
-        lon: 135.5325
-        category: station
-        body: 古代の勾玉作りの歴史が伝わる駅です。
-      - id: dotonbori-sign
-        label: ▶ Dotonbori
-        lat: 34.6687
-        lon: 135.5015
-        category: sign
-        body: 道頓堀の看板と賑わいがすぐそこに見えます。
-        sign: led
-      - id: semba-sign
-        label: Semba 商い ▼
-        lat: 34.685
-        lon: 135.503
-        category: sign
-        body: 船場の商人と知恵が息づく街筋角です。
-        sign: wood
-    start: osaka-umeda
-    meters: 220
-    links[20]:
-      - [2]: shin-osaka,nakatsu
-      - [2]: nakatsu,osaka-umeda
-      - [2]: osaka-umeda,yodoyabashi
-      - [2]: osaka-umeda,minamimorimachi
-      - [2]: osaka-umeda,nishikujo
-      - [2]: yodoyabashi,honmachi
-      - [2]: yodoyabashi,tenmabashi
-      - [2]: honmachi,shinsaibashi
-      - [2]: shinsaibashi,namba
-      - [2]: namba,daikokucho
-      - [2]: daikokucho,abeno
-      - [2]: minamimorimachi,tenmabashi
-      - [2]: tenmabashi,osakajo-koen
-      - [2]: osakajo-koen,kyobashi
-      - [2]: osakajo-koen,morinomiya
-      - [2]: morinomiya,tamatsukuri
-      - [2]: tamatsukuri,abeno
-      - [2]: nishikujo,namba
-      - [2]: kyobashi,minamimorimachi
-      - [2]: honmachi,morinomiya
-    rivers[1]:
-      - line[6]:
-          - [2]: 34.735,135.45
-          - [2]: 34.73,135.47
-          - [2]: 34.723,135.49
-          - [2]: 34.717,135.51
-          - [2]: 34.71,135.535
-          - [2]: 34.7,135.56
-        width: 2
-    scatter:
-      kind: shadow
-      every: 8
-      seed: 7
-    marks:
-      exit: 🎫
-      station: 🚉
-      terminus: 🚆
-      npc: 💬
-      item: ✨
-      dragon: 🐲
-      battle: ⚔️
-```
-
-## 🕵️ 大阪の探偵
-
-西の名探偵の調査です。`nodes` が人・手がかり・現場で、`tactics` が推理の技です。
-
-```toon
-detective:
-  floor: osaka
-  seed: 20261127
-  boss_cell[2]: 32,33
-  hero:
-    hp: 40
-    stamina: 48
-    wisdom: 8
-    medals: 20
-  composure: 2
-  nodes[20]:
-    - id: npc-heita
-      kind: npc
-      tx: 14
-      ty: 18
-      emoji: 🕵️‍♂️
-      label: 熱血探偵ヘイタ
-      speaker: 熱血探偵ヘイタ
-      greeting: 新人探偵はん、よう来たな！オオサカの街に怪しい影や暗号トリックがうごめいとるんや！
-      lines[3]:
-        - 現場検証では体力⚡を消費して閃きロジックをぶつけるんや。息切れしたら街の喫茶店🍵でひと息入れや！
-        - 街角にはたこ焼き🐙やルーペ🔍、それに名探偵装備の宝箱🎁が落ちとる。見つけたら手帳に収めて身なりを固めるんや！
-        - 影の謎を解くと街に緑🌱が咲いて浪速手帳📋に記録される。すべての影を解き明かして、西の名探偵の座を掴むんやで！
-    - id: npc-trail-dog
-      kind: npc
-      tx: 15
-      ty: 18
-      emoji: 🐕‍🦺
-      label: 浪速の捜索犬
-      speaker: 浪速の捜索犬
-      greeting: 捜索犬が地面に鼻をつけ、西の喫茶店の方を向いた。
-      lines[1]:
-        - ハーネスには浪速署の札。顔を上げ、すぐ北に立つ署長を振り返った。
-    - id: npc-ayaka
-      kind: npc
-      tx: 15
-      ty: 14
-      emoji: 🧢
-      label: 助手アヤカ
-      speaker: 助手アヤカ
-      greeting: ヘイタ先輩の助手をやってますアヤカです！右上のコンパス🧭を見れば、一番近い未解明の影の方向と距離が一発で分かりますよ！
-      lines[2]:
-        - 聞き込みの記録には、誰がどこで見たことかを添えてくださいね。
-        - 現場へ急行するときは、コンパスボタンを直接クリック・タップすれば自動で一番近い影へ歩いて誘導してくれますよ！
-    - id: npc-semba
-      kind: npc
-      tx: 17
-      ty: 28
-      emoji: 📰
-      label: 船場情報屋センバ
-      speaker: 船場情報屋センバ
-      shop: true
-      greeting: まいど！捜査ご苦労さんなこってす！現場解決で貯めた調査メダル🪙で、船場名物のおやつや捜査アイテム仕入れていきまへんか！
-      lines[2]:
-        - ウチのアツアツたこ焼き🐙は特製で、捜査体力⚡と精神力がいっぺんにみなぎりまっせ！
-        - 奥の鑑識班から融通してもらった鑑識試験紙🧪も置いてまっせ。手強い暗号にぶつけてみなはれ！
-    - id: npc-hakase
-      kind: npc
-      tx: 23
-      ty: 22
-      emoji: 🧤
-      label: 科学捜査官ハカセ
-      speaker: 科学捜査官ハカセ
-      refill: true
-      greeting: 科学捜査研究所へようこそ！鑑識結果を待つ間、ここの椅子で休んでいってくれ。
-      lines[2]:
-        - 川沿いの足跡は雨で消えやすい。見つけたら手帳に場所と向きを控えておくんじゃ。
-        - 理路整然とした論理のメスを入れれば、どんな難解な暗号トリックも必ず綻びを見せるはずじゃよ！
-    - id: npc-archivist
-      kind: npc
-      tx: 29
-      ty: 27
-      emoji: 🧩
-      label: 暗号解読士
-      speaker: 暗号解読士
-      quiz: true
-      greeting: この紙片を見てくれ。「城東」と書いてある。署長が受けた目撃通報と突き合わせよう。
-      lines[1]:
-        - 同じ場所の話なのに、違う地名が混じっている。どの供述か分かるか？
-    - id: npc-chief
-      kind: npc
-      tx: 15
-      ty: 17
-      emoji: 👮
-      label: 浪速署長
-      speaker: 浪速署長
-      greeting: 浪速署の署長や。城東から怪盗黒幕シャドウの目撃情報が入った。駅前の聞き込みはヘイタに任せてある。あんたは現場の痕跡と照らし合わせてくれるか。
-      lines[2]:
-        - 黒幕シャドウに挑む前に、街角の宝箱から浪速の調査靴⚡や撥水トレンチコート🧥を揃えておくことをお勧めします。
-        - さらに東の区画には3箇所以上の謎解きで封印が解ける黄金の名探偵ハット⛑️の宝箱が眠っているそうです！
-    - id: stand-shin-osaka
-      kind: stand
-      tx: 16
-      ty: 2
-      emoji: 🍵
-      label: 新大阪茶房
-      greeting: 新大阪駅前の茶房スタンドや。淹れたての宇治茶でひと息ついていき。
-    - id: stand-umeda
-      kind: stand
-      tx: 13
-      ty: 17
-      emoji: ☕
-      label: 梅田の喫茶店
-      greeting: 地下街の喫茶店や。奥の席で手帳を広げて、ひと息ついていき。
-    - id: stand-semba
-      kind: stand
-      tx: 16
-      ty: 27
-      emoji: 🍵
-      label: 船場茶房
-      greeting: 船場商人の路地裏茶房や。捜査の合間に、ほうじ茶はいかが？
-    - id: stand-namba
-      kind: stand
-      tx: 17
-      ty: 37
-      emoji: 🐙
-      label: 難波茶房処
-      greeting: 道頓堀近くの茶房処や。歩き疲れたら、ここで一服していき。
-    - id: drop-takoyaki
-      kind: drop
-      tx: 15
-      ty: 4
-      emoji: 🐙
-      label: アツアツたこ焼き
-      item_emoji: 🐙
-      item_label: アツアツたこ焼き
-      desc: 出汁の効いた浪速名物たこ焼き。
-      item_type: heal
-      hp: 20
-      stamina: 14
-      exp: 8
-      medals: 5
-    - id: drop-loupe
-      kind: drop
-      tx: 14
-      ty: 16
-      emoji: 🔍
-      label: 探偵ルーペ
-      item_emoji: 🔍
-      item_label: 探偵ルーペ
-      desc: 微細な痕跡も見逃さない精密ルーペ。
-      usage: equipment
-      item_type: logic
-      logic: 5
-      exp: 18
-      medals: 15
-    - id: drop-notebook
-      kind: drop
-      tx: 17
-      ty: 29
-      emoji: 📓
-      label: 捜査手帳
-      item_emoji: 📓
-      item_label: 捜査手帳
-      desc: 証言と矛盾を整理する黒革手帳。
-      usage: equipment
-      item_type: logic
-      pokerface: 4
-      hp: 14
-      exp: 20
-      medals: 18
-    - id: drop-senbei
-      kind: drop
-      tx: 22
-      ty: 24
-      emoji: 🍘
-      label: 船場せんべい
-      item_emoji: 🍘
-      item_label: 船場せんべい
-      desc: パリッと香ばしい伝統の醤油せんべい。
-      item_type: heal
-      hp: 24
-      stamina: 16
-      exp: 10
-      medals: 6
-    - id: drop-blacklight
-      kind: drop
-      tx: 28
-      ty: 28
-      emoji: 🧪
-      label: 鑑識試験紙
-      item_emoji: 🧪
-      item_label: 鑑識試験紙
-      desc: 使い切りの試験紙。
-      item_type: logic
-      logic: 10
-      exp: 12
-      medals: 8
-    - id: chest-shoes
-      kind: chest
-      tx: 15
-      ty: 1
-      emoji: 🎁
-      label: 浪速の調査靴
-      opened_emoji: 📭
-      item_emoji: ⚡
-      item_label: 浪速の調査靴
-      desc: 水辺の石畳でも足元がぶれず、痕跡を追いやすい調査靴。
-      item_type: shoes
-      logic: 6
-      stamina: 20
-      exp: 25
-      medals: 20
-    - id: chest-coat
-      kind: chest
-      tx: 13
-      ty: 18
-      emoji: 🎁
-      label: 撥水トレンチコート
-      opened_emoji: 📭
-      item_emoji: 🧥
-      item_label: 撥水トレンチコート
-      desc: 水都の小雨を弾く仕立てのトレンチコート。
-      item_type: coat
-      pokerface: 5
-      hp: 16
-      exp: 22
-      medals: 20
-    - id: chest-canteen
-      kind: chest
-      tx: 24
-      ty: 23
-      emoji: 🎁
-      label: 船場大容量水筒
-      opened_emoji: 📭
-      item_emoji: 🛢️
-      item_label: 船場大容量水筒
-      desc: 保温性に優れた船場特製の大容量水筒。
-      item_type: canteen
-      stamina: 36
-      exp: 22
-      medals: 20
-    - id: chest-hat
-      kind: chest
-      tx: 29
-      ty: 31
-      emoji: 🎁
-      label: 黄金の名探偵ハット
-      opened_emoji: 📭
-      item_emoji: ⛑️
-      item_label: 黄金の名探偵ハット
-      desc: 東西の名探偵に受け継がれる栄誉のハット。
-      item_type: hat
-      logic: 8
-      pokerface: 6
-      hp: 15
-      stamina: 25
-      exp: 45
-      medals: 50
-      requires_clues: 3
-  tactics[3]:
-    - id: tac-standard
-      emoji: 🔍
-      label: 現場検証
-      stamina: 4
-      kind: inspect
-      mult_pct: 100
-      desc: 慎重な痕跡調査。確実に影の矛盾を解明する。
-    - id: tac-burst
-      emoji: 💡
-      label: 閃きロジックバースト
-      stamina: 8
-      kind: logic_burst
-      mult_pct: 180
-      desc: 蓄えたポーカーフェイスをすべて使い、その分だけかしこさを上乗せして推理する。
-    - id: tac-poker
-      emoji: 🛡️
-      label: ポーカーフェイス
-      stamina: 3
-      kind: pokerface
-      mult_pct: 60
-      heal_hp: 6
-      desc: 影の揺さぶりを半減し、ポーカーフェイスを1蓄える。
-  shop[3]{id,emoji,label,cost,item_type,hp,stamina,logic,pokerface,desc}:
-    shop-takoyaki,🐙,アツアツたこ焼き,10,heal,20,14,0,0,出汁の効いたたこ焼き。
-    shop-stamina,🍵,船場の補給茶,12,stamina,0,32,0,0,急速回復ドリンク。
-    shop-light,🧪,高感度鑑識試験紙,18,logic,0,0,14,0,微量の痕跡を検出する使い切りの試験紙。
-  quests[8]:
-    - id: q-talk-heita
-      title: 熱血探偵ヘイタへ着任挨拶
-      desc: 大阪駅前で熱血探偵ヘイタに話しかけてオオサカ調査の基本を教わる。
-      kind: talk
-      target: npc-heita
-      count: 1
-      reward_exp: 15
-      reward_medals: 10
-    - id: q-first-clue
-      title: 初めての現場解決
-      desc: オオサカの不審な影を1箇所解明して街に緑を咲かせる。
-      kind: clue
-      count: 1
-      reward_exp: 25
-      reward_medals: 15
-    - id: q-three-clues
-      title: 街角の謎解きラッシュ
-      desc: 影を3箇所以上解明して黄金ハット宝箱の封印を解く。
-      kind: clue
-      count: 3
-      reward_exp: 40
-      reward_medals: 25
-    - id: q-find-drop
-      title: 捜査どうぐの発見
-      desc: 路上に落ちているたこ焼きやルーペを拾って道具箱に収める。
-      kind: drop
-      count: 1
-      reward_exp: 15
-      reward_medals: 10
-    - id: q-open-chest
-      title: 名探偵装備の獲得
-      desc: 街の宝箱を開けて調査靴やトレンチコートを装備する。
-      kind: chest
-      count: 1
-      reward_exp: 25
-      reward_medals: 20
-    - id: q-stand-refill
-      title: 捜査の合間にひと休み
-      desc: 捜査の合間に茶房や研究所で休憩する。
-      kind: refill
-      count: 1
-      reward_exp: 15
-      reward_medals: 10
-    - id: q-solve-quiz
-      title: 城東の目撃証言
-      desc: 暗号解読士の紙片と目撃通報を照合し、矛盾する供述を特定する。
-      kind: quiz
-      count: 1
-      reward_exp: 20
-      reward_medals: 15
-    - id: q-boss-shadow
-      title: 怪盗黒幕シャドウ完全解決
-      desc: "城東奥地の怪盗黒幕シャドウ(32, 33)のトリックを完全看破する！"
-      kind: boss_clue
-      count: 1
-      reward_exp: 80
-      reward_medals: 60
-  badges[7]{id,kind,count,emoji,label,desc}:
-    b-first-clue,clue,1,🌱,初動解決,最初の影を解明し街に花を咲かせた
-    b-clue-five,clue,5,🌷,名推理エキスパート,5箇所以上の影を解明した
-    b-boss-down,boss_clue,1,🎩,黒幕撃破,最大規模の怪盗黒幕シャドウを看破した
-    b-geared-up,chest,4,⛑️,一級探偵フル装備,宝箱からシューズ・コート・水筒・ハットを揃えた
-    b-stand-master,refill,3,🍵,茶房マイスター,捜査の合間に3回以上休憩した
-    b-testimony,quiz,1,📝,証言の裏取り,通報と供述の矛盾を突き止めた
-    b-green-osaka,garden,8,🌳,緑化の名探偵,ガーデン緑化セルが8マス以上に達した
-  quizzes[1]:
-    - witness: npc-chief
-      prompt: 現場の紙片には「城東」とある。署長の通報記録と食い違う供述は？
-      choices[3]: 紙片には城東とある,目撃通報は梅田だった,署長が通報を受けた
-      correct: 1
-      explanation: 署長への通報と紙片はどちらも城東を指す。梅田だったという供述だけが一致しない。
 ```

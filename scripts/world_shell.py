@@ -10,13 +10,13 @@ from pysaiyanweboo import emoji_key
 SPACE_GROUPS = (
     ('overworld', False, (('world', '🌍 村'),)),
     ('school', False, (('school', '🏫 Quiz School'),)),
+    ('nagoya', False, (('nagoya', '🏯 世界の尾張'),)),
     ('cities', True, (
         ('tokyo', '🗼 パラレル東京'),
+        ('osaka', '🏮 せやかて大阪'),
         ('london', '🎡 Reverse London'),
         ('paris', '🥖 Fake Paris'),
-        ('osaka', '🏮 せやかて大阪'),
     )),
-    ('nagoya', False, (('nagoya', '🏯 世界の尾張'),)),
 )
 
 

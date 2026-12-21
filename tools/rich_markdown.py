@@ -80,7 +80,7 @@ CSS = """
 @media(min-width:901px){#rich-markdown-workspace:has(>details[open]){grid-template-columns:minmax(0,1fr) minmax(0,2fr)}}
 #rich-markdown-document{overflow-wrap:anywhere}
 #rich-markdown-html-source{display:block;width:100%;min-height:8rem;max-height:32rem;field-sizing:content;overscroll-behavior:contain;resize:vertical;font-family:var(--ui-font-mono,monospace);color:inherit;background:transparent;border:1px solid var(--ui-border);border-radius:8px;padding:12px}
-#rich-markdown-document h1,#rich-markdown-document h2,#rich-markdown-document h3{text-wrap:balance}
+#rich-markdown-document :is(h1,h2,h3,h4){text-wrap:balance}
 #rich-markdown-exchange label{display:block}
 #rich-markdown-exchange textarea{display:block;width:100%;min-height:5rem;resize:vertical}
 #rich-markdown-document h1{font-size:clamp(1.5rem,5vw,2rem)}
@@ -89,7 +89,7 @@ CSS = """
 #rich-markdown-document th,#rich-markdown-document td{padding:8px;text-align:left;vertical-align:top;border:1px solid var(--ui-border)}
 #rich-markdown-document .rich-markdown-math-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
 #rich-markdown-document .rich-markdown-math-grid>.ui-card{min-width:0;margin:0;display:grid;grid-template-rows:auto 1fr auto;gap:.75rem}
-#rich-markdown-document .rich-markdown-math-grid>.ui-card>h3,#rich-markdown-document .rich-markdown-math-grid>.ui-card>p{margin:0}
+#rich-markdown-document .rich-markdown-math-grid>.ui-card>h4,#rich-markdown-document .rich-markdown-math-grid>.ui-card>p{margin:0}
 #rich-markdown-document .rich-markdown-math-grid math{font-size:1.25rem;align-self:center}
 @media(max-width:560px){#rich-markdown-document .rich-markdown-math-grid{grid-template-columns:minmax(0,1fr)}}
 #rich-markdown-panel button,#rich-markdown-panel summary{min-height:44px}
