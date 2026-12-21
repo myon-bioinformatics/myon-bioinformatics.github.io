@@ -208,7 +208,7 @@ class MotionLabTests(unittest.TestCase):
         self.assertTrue(said["studio_appearance_all"])
         self.assertFalse(re.search("[\U0001D400-\U0001D7FF]", json.dumps(said, ensure_ascii=False)))
         # 📏 8px steps: 48px rows, a 48px colour swatch, labels on one line, no fractional rem gaps left in the lab
-        for rule in ("min-height:48px", "inline-size:48px;block-size:48px", "white-space:nowrap", "position:sticky"):
+        for rule in ("{block-size:48px;padding-block:0", "inline-size:48px;block-size:48px", "white-space:nowrap", "position:sticky"):
             self.assertIn(rule, self.lab.CSS)
         self.assertFalse(re.findall(r"(?:gap|padding|margin):[^;}]*\.\d+rem", self.lab.CSS))
 
