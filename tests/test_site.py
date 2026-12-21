@@ -2303,7 +2303,7 @@ def test_the_front_page_is_three_pages_of_consoles_with_optional_search_and_info
     pages = [part for part in re.split(r'^---$', text, flags=re.M)]
     assert len(pages) == 3 and '## 🧑‍💻 Profile' in pages[0] and pages[1].lstrip().startswith('## 📦 Projects') and pages[2].lstrip().startswith('## 🧰 Tools')
     page = (SITE / 'index.html').read_text(encoding='utf-8')
-    assert re.findall(r'<section id="([^"]+)" class="container', page) == ['profile', 'projects', 'tools']
+    assert re.findall(r'<section id="([^"]+)" class="container', page) == ['tools', 'projects', 'profile']
     catalog = [repo for repo in json.loads((ROOT / 'api/repos.json').read_text(encoding='utf-8'))['repos'] if not repo.get('archived')]
     shelf = lambda key: page[page.index(f'id="{key}-shelf"'):page.index('</ul></section>', page.index(f'id="{key}-shelf"'))]
     assert shelf('projects').count('<a class="ui-console"') == len(catalog)
