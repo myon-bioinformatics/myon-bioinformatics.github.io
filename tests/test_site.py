@@ -3804,8 +3804,8 @@ def test_chat_record_indexes_every_repository_and_the_page_runs_the_pinned_modul
                        if util.find_spec(n).submodule_search_locations else {f'{n}.py': Path(util.find_spec(n).origin)})
     assert sources == {'chat.py': (ROOT / 'scripts/chat.py').read_text(encoding='utf-8'),
                        'chat.md': SITE_READ('docs/site.md#💬 横断チャットのコマンド'),   # 💬 the commands' manuscript
-                       **{f'toon_format/{f.name}': f.read_text(encoding='utf-8')
-                          for f in sorted((ROOT / 'vendor/toon_format').glob('*.py'))},
+                       **{f'toon_format/{f.name}': f.read_text(encoding='utf-8')   # 📦 the codec with its license, as every room ships it
+                          for f in sorted((ROOT / 'vendor/toon_format').iterdir()) if f.suffix == '.py' or f.name == 'LICENSE'},
                        **{name: f.read_text(encoding='utf-8') for n in CHAT.MODULES for name, f in files(n).items()}}
     assert {'errlib/triage.py', 'errlib/__init__.py', 'errlib/junit_redact.py'} <= set(sources)
     assert sources['xprobe.py'] == (ROOT / 'vendor/xprobe.py').read_text(encoding='utf-8')
