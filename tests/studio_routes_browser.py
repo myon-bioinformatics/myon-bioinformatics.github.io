@@ -1074,11 +1074,16 @@ def test_switching_tools_again_adds_nothing_to_the_screen(molecule_chromium, req
     and comes back as it was left, so every tour counts the same inline <script> at every stop, and the third the same <style>, <canvas>
     and <img> as the second (the first may still meet a library's one-time sheet in <head>, such as Plotly's), no other view's canvas or picture stays in the document, no id is twice on the screen but a world's own (no Plotly
     id="scene" either), and nothing throws: the tools that look up their own nodes later find them while another view shows.
+    🏠 leaves the document too, so every stop holds one <main> (#743). A stop is counted once the view says its scripts ran
+    (PSWB views.js data-ui-view-ran), not while its last module is still loading (#worlds 21→22 on the first tour, #743). 📚 What a
+    library writes into <head> once (Plotly's plotly.js-style-global and its MapLibre sheet, ~83 KB, when #simulation first loads it)
+    is one-time and bounded: after the first tour every stop holds the same <head> sheets, each once.
     🧾 The counts go to the log (and $STUDIO_CLIPBOARD_EVIDENCE/tools-switching.json)."""
     origin = os.environ["STUDIO_ORIGIN"]
     count = """name => { const ids = [...document.querySelectorAll('[id]')].map(n => n.id), view = document.getElementById(name);
       const others = [...document.querySelectorAll('[data-ui-view]')].filter(v => v !== view && !v.querySelector('iframe'));
       return {script: document.querySelectorAll('script:not([src])').length, style: document.querySelectorAll('style').length,
+        main: document.querySelectorAll('main').length, named: [...document.head.querySelectorAll('style[id]')].map(s => s.id),
         canvas: document.querySelectorAll('canvas').length, img: document.querySelectorAll('img').length,
         left: others.reduce((n, v) => n + v.querySelectorAll('canvas,img').length, 0),
         twice: [...new Set(ids.filter((id, i) => ids.indexOf(id) !== i))].sort(),
@@ -1096,6 +1101,7 @@ def test_switching_tools_again_adds_nothing_to_the_screen(molecule_chromium, req
             for name in tour:
                 page.evaluate("name => { location.hash = name }", name)
                 page.wait_for_function("name => uiViews.current === name && !document.getElementById(name).hidden", arg=name)
+                page.wait_for_function("name => document.getElementById(name).hasAttribute('data-ui-view-ran')", arg=name, timeout=30000)   # ▶️ its scripts ran
                 # 💤 the views left behind are out of the document (a framed one back to its <template>, one with a frame stays)
                 page.wait_for_function("""([name, tour]) => tour.map(id => document.getElementById(id)).every(v => v.id === name || v.hidden &&
                     (v.querySelector('iframe') || [...v.children].every(c => c.localName === 'template')))""", arg=[name, tour], timeout=30000)
@@ -1108,7 +1114,7 @@ def test_switching_tools_again_adds_nothing_to_the_screen(molecule_chromium, req
                 stops[name] = page.evaluate(count, name)
             rounds.append(stops)
         first, second, third = rounds
-        lines = [f"{name}: " + " ".join(f"{key}={first[name][key]}→{second[name][key]}→{third[name][key]}" for key in ("script", "style", "canvas", "img", "left"))
+        lines = [f"{name}: " + " ".join(f"{key}={first[name][key]}→{second[name][key]}→{third[name][key]}" for key in ("script", "style", "canvas", "img", "left", "main"))
                  + f" twice={len(third[name]['twice'])}" for name in tour]
         request.config.pluginmanager.get_plugin("terminalreporter").write_line("\n♻️ /tools/ switching (1st→2nd→3rd tour)\n" + "\n".join(lines))
         folder = Path(os.environ.get("STUDIO_CLIPBOARD_EVIDENCE") or Path(__file__).resolve().parents[1] / "test-results")
@@ -1121,6 +1127,10 @@ def test_switching_tools_again_adds_nothing_to_the_screen(molecule_chromium, req
                 {key: second[name][key] for key in ("style", "canvas", "img", "sheets")}, (name, second[name], third[name])
             assert first[name]["style"] - len(first[name]["sheets"]) == second[name]["style"] - len(second[name]["sheets"]), (name, first[name], second[name])   # only <head> met a sheet once
             assert third[name]["left"] == 0, (name, third[name])
+            assert first[name]["main"] == second[name]["main"] == third[name]["main"] == 1, (name, first[name], third[name])   # 🏠's <main> left too
+            # 📚 the library sheets in <head>: written once in the first tour, then the same at every stop, none twice
+            assert second[name]["sheets"] == third[name]["sheets"] == first[tour[-1]]["sheets"], (name, first[tour[-1]]["sheets"], third[name]["sheets"])
+            assert len(set(third[name]["named"])) == len(third[name]["named"]), (name, third[name]["named"])
             assert "scene" not in third[name]["twice"] and set(third[name]["twice"]) <= (world if name == "worlds" else set()), (name, third[name]["twice"])
         assert not errors, errors
 
