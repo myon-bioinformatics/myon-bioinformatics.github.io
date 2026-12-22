@@ -2,8 +2,8 @@
 
 ``world_validate(spec)`` / ``world_html(spec)`` / ``world_css(spec)`` / ``WORLD_JS`` / ``world_document(spec)`` draw a
 ``world/1`` spec: scrolling shots, a pan/zoom map, a tile grid to walk (``classroom_floor``, ``land_floor``,
-``place_floor`` from latitude/longitude). ``EXAMPLES`` / ``example_data(name)`` hold the world, the school, the overworld
-and the three cities. The CSS, the themes, the dial and the coordinates come from PySaiyanWeBoo (the pinned web UI).
+``place_floor`` from latitude/longitude). ``EXAMPLES`` / ``example_data(name)`` hold the world, the school, the overworld,
+Nagoya and the four parallel cities. The CSS, the themes, the dial and the coordinates come from PySaiyanWeBoo (the pinned web UI).
 
 """
 from __future__ import annotations

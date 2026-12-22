@@ -456,7 +456,7 @@ def main(argv=None):
         "--output",
         type=Path,
         default=DEFAULT_OUTPUT,
-        help="directory for the WAV files and clips.json (created if needed)",
+        help="directory for the WAV files, clips.json and spectrum/ SVGs (created if needed)",
     )
     args = parser.parse_args(argv)
     path = write_clips(args.output)

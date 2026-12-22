@@ -1283,7 +1283,7 @@ def reply_html(text: str, **kwargs) -> str:
 def main(argv=None) -> int:
     cli = cli_args.make_parser(description='💬 one reply (Markdown) per message, as in the chat page')
     cli.add_argument('message', nargs='+', help='the message, e.g. "/flow a > b"')
-    cli.add_argument('--index', type=Path, help='a recorded media/chat/index.json (for /find, /show, /mcp)')
+    cli.add_argument('--index', type=Path, help='a recorded media/chat/index.json (for search, /find, /show, /onto, /guess, /olnm, /compress, /mcp, /guide)')
     cli.add_argument('--talkcompress', type=Path, help='a TalkCompress checkout (for /compress)')
     cli.add_argument('--lab', type=Path, help='a MAKIMONO checkout (for /mcp and the tools of /ask)')
     cli.add_argument('--html', action='store_true', help='print the HTML the page shows')

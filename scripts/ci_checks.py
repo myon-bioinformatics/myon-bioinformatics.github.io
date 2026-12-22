@@ -298,12 +298,12 @@ def build_parser() -> argparse.ArgumentParser:
     pswb.add_argument("--with-suite", action="store_true", help="Then run the test suite (the follow-main check).")
     pswb.set_defaults(func=_cmd_verify_pswb_assets)
     for name, fn, h in (
-        ("pages-record-samples", cmd_pages_record_samples, "Record moving sample GIFs of repository Pages."),
-        ("pages-record-cards", cmd_pages_record_cards, "Record card metadata for Pages."),
+        ("pages-record-samples", cmd_pages_record_samples, "Record moving sample GIFs of repository Pages and 🧰 Tools cards."),
+        ("pages-record-cards", cmd_pages_record_cards, "Record guide demos and the chat index, and build tools from other repositories."),
         ("pages-require-slide-studio", cmd_pages_require_slide_studio, "Require Slide Studio in the Pages receipt."),
         ("pages-require-rich-markdown", cmd_pages_require_rich_markdown, "Require Shiki and Temml output in the published rich Markdown."),
         ("pages-clipboard-install", cmd_pages_clipboard_install, "Install the requested Playwright engines."),
-        ("pages-clipboard", cmd_pages_clipboard, "Run staged studio clipboard pytest."),
+        ("pages-clipboard", cmd_pages_clipboard, "Run staged studio browser pytest (clipboard and related tool checks)."),
         ("pages-audio-clipboard", cmd_pages_audio_clipboard, "Exercise audio and map clipboard in Chromium."),
         ("pages-listen-panel", cmd_pages_listen_panel, "Exercise listen panel in Chromium."),
         ("pages-screenshots", cmd_pages_screenshots, "Capture latest desktop and mobile screenshots."),
