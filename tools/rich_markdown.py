@@ -1555,7 +1555,7 @@ def panel(ui):
                              | {"rich_markdown_drawn.json": json.dumps(drawn, ensure_ascii=False)}, ensure_ascii=False)}
 
 
-# 🪄 4次元ポケットシミュレーション: a ```toon fence named ``ffss`` is one FFSS circuit and its cases. FFSS computes it
+# 🪄 シミュレーション工房: a ```toon fence named ``ffss`` is one FFSS circuit and its cases. FFSS computes it
 # (``moniac_engine.case_views``, vendor/fluidlib, pinned in vendor.lock.json), DRAgoWing draws it, and RenderMarket routes
 # the name beside the other figures (``kinds=``): the same chart in the preview, the 💾 HTML and the 🪄 view.
 TOON_FENCE = re.compile(r"^```toon\n(.*?)^```[ \t]*$", re.M | re.S)

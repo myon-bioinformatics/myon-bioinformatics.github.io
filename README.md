@@ -81,7 +81,7 @@ codec commit、前版/復元後SHA-256付き差分を含む。
 主な workflow（いずれもイベントまたは定期実行あり）:
 
 - **Update repos API**（[`.github/workflows/repos-api.yml`](.github/workflows/repos-api.yml)）— 毎日 06:00 JST（`cron: "0 21 * * *"`）と、カタログ用スクリプト / Pages workflow の変更時。`api/repos.json` を更新する（🗓️ 週次ノートは親リポジトリ myon-bioinformatics/myon-bioinformatics が書く）。`GITHUB_TOKEN` による commit は `push` workflow を起こさないため、成功時だけ **Pages** を `workflow_run` で起動する。失敗・キャンセルではサイトを出し直さない。
-- **Pages**（[`.github/workflows/pages.yml`](.github/workflows/pages.yml)）— `main` への push、および上記の成功後。公開用に指定した静的ファイルを `--copy-source` で配置し、動く見本 GIF・4次元ポケットシミュレーション・リポジトリ地図・他リポジトリから組む道具をベストエフォートで足し、検証済みの共有資産を書いて公開する。
+- **Pages**（[`.github/workflows/pages.yml`](.github/workflows/pages.yml)）— `main` への push、および上記の成功後。公開用に指定した静的ファイルを `--copy-source` で配置し、動く見本 GIF・シミュレーション工房・リポジトリ地図・他リポジトリから組む道具をベストエフォートで足し、検証済みの共有資産を書いて公開する。
 - **CI** など — 変更の検証。
 
 🚀 リポジトリの棚は、公開中のリポジトリ 1 つにゲーム機（🎮）1 台です。画面にはそのリポジトリの絵文字（`docs/site.md` の 📦 Projects の `emoji`、なければ 🎮）か動く見本、下に最初の 2 つのトピックを出します。アーカイブ済みの公開リポジトリはカタログに残っても、棚には出しません。
@@ -125,7 +125,7 @@ Pages の入口は残し、個別の手書きHTML・中間生成・検査の重�
 | 🪐 仮想・拡張エリア | 緯度・経度ではなく、歩いて回る空間。 | このサイト | PySaiyanWeBoo · OnTautoLogy | [開く](https://myon-bioinformatics.github.io/tools/#worlds) |
 | 💬 横断チャット | Markdown・ASCII アート・圧縮・索引・🧯 triage・🔌 MCP・🧾 テスト結果の相談を Python と 🤖 LLM で。 | このサイト | markdown · ascii_artist · cli_args · xprobe · TalkCompress · MAKIMONO · Err-o-RoadRunner · PySaiyanWeBoo | [開く](https://myon-bioinformatics.github.io/tools/#chat) |
 | 🎬 動画・GIF工房 | Markdown＋TOON の原稿の見出しと図をコマに。読み上げ・効果音と組み、GIF・WebM を端末の中で。 | このサイト | markdown · DRAgoWing · MAKIMONO · PySaiyanWeBoo | [開く](https://myon-bioinformatics.github.io/tools/#motion) |
-| 🪄 4次元ポケットシミュレーション | 槽と弁の回路で薬・原子核・熱・炭素を並べ、熱拡散・三体・ブラウン運動・森林火災・うなりをその場で動かす。 | このサイト | FluidFullSpeedSimulation · MAKIMONO · PySaiyanWeBoo | [開く](https://myon-bioinformatics.github.io/tools/#simulation) |
+| 🪄 シミュレーション工房 | 槽と弁の回路で薬・原子核・熱・炭素を並べ、熱拡散・三体・ブラウン運動・森林火災・うなりをその場で動かす。 | このサイト | FluidFullSpeedSimulation · MAKIMONO · PySaiyanWeBoo | [開く](https://myon-bioinformatics.github.io/tools/#simulation) |
 | 🎵 音楽工房 | 歌詞・コード進行・曲順を組んで作曲。4 種の試験音を無加工・LPF・HPF・BPF で聴き比べる。 | このサイト | SciSeqInfSuites · DRAgoWing · PySaiyanWeBoo | [開く](https://myon-bioinformatics.github.io/tools/#listen-compose) |
 | ⚛️ 分子ビューア | PDB・mmCIF・SDF・XYZ か PDB ID の原子を 3Dmol で回し、📏 SSIS が距離を数え図に。ファイルは端末の中だけ。 | このサイト | MAKIMONO · SciSeqInfSuites · DRAgoWing · PySaiyanWeBoo | [開く](https://myon-bioinformatics.github.io/tools/#molecule) |
 | 🔺 ピラミッドソート・ウェーブ | 280本の虹色バーを9種のソートでピラミッドに並べ、完了の白い波を流す。 | このサイト | PySaiyanWeBoo | [開く](https://myon-bioinformatics.github.io/tools/#pyramid-sort-wave) |
@@ -207,7 +207,7 @@ Pages の入口は残し、個別の手書きHTML・中間生成・検査の重�
 | リポジトリ | 一言 | 🌐 Pages |
 | --- | --- | --- |
 | [BrowserTestKit](https://github.com/myon-bioinformatics/BrowserTestKit) | Playwright のクロスブラウザ検証と、スクリーンショット証拠 | https://myon-bioinformatics.github.io/BrowserTestKit/ |
-| [FluidFullSpeedSimulation](https://github.com/myon-bioinformatics/FluidFullSpeedSimulation) | このポートフォリオの「4次元ポケットシミュレーション」でも記録を使う公開リポジトリ（GitHub 説明文は未設定） | https://myon-bioinformatics.github.io/FluidFullSpeedSimulation/ |
+| [FluidFullSpeedSimulation](https://github.com/myon-bioinformatics/FluidFullSpeedSimulation) | このポートフォリオの「シミュレーション工房」でも記録を使う公開リポジトリ（GitHub 説明文は未設定） | https://myon-bioinformatics.github.io/FluidFullSpeedSimulation/ |
 
 ### オントロジー
 
@@ -328,7 +328,7 @@ BrowserTestKit が経路を解決・実行して証跡を検証し、PythDRagora
 | Playwright Test, source tree (`playwright.config.js`) | 90 | 2 | |
 | `pytest tests` | 105 | 0 | +1 local-only: Python/Node browser path differed because this machine aliases Chromium revisions |
 | `tools/portable_playwright.py` / `.mjs` (project catalog) | 11 + 11 | | |
-| 🎞️ evidence GIF shots | 10 | | 🪄 4次元ポケットシミュレーション needs the recorded FFSS / DRAgoWing build, so it is not in the local GIF |
+| 🎞️ evidence GIF shots | 10 | | 🪄 シミュレーション工房 needs the recorded FFSS / DRAgoWing build, so it is not in the local GIF |
 
 🌐 Avatars and badges are external and were refused (listed per shot in the receipt).
 📦 The shared Web UI is one git dependency following main (the `pages` group in `pyproject.toml` → PySaiyanWeBoo, resolved to one commit in `uv.lock`; `uv run --locked --only-group pages` installs it). The installed generator must match that pin. The build creates the shared assets and publishes their commit and SHA-256 receipt in `tools/vendor/pswb/generated.lock.json`; the receipt is not a source lock. The front page (`index.html`) is built by `scripts/front_page.py` from the manuscript `docs/site.md` and `api/repos.json`; the 🧰 panels are built from this repository's source. None of these generated browser files are kept in git. CI compares independent generations byte for byte. `uv run --locked python scripts/project_pages.py --stage .generated-site` builds the whole site for tests and local previews. To move the pin, run `uv lock --upgrade-package pysaiyanweboo` and review the resolved commit in `uv.lock`. The three vendored copies of `web_ui.py` (two generators and a 92 KB adapter) are gone.
@@ -426,9 +426,9 @@ uv run --locked --only-group pages python scripts/project_pages.py --record .gen
 uv run --locked --only-group browser python -m pytest tests/test_site.py -k chat_in_chromium   # 🎞 test-results/chat/chat-conversation-<UTC>.gif（/ask は 1.2 MB の stories260K で。CHAT_MIRROR=DIR で通信なし）
 ```
 
-### 🪄 4次元ポケットシミュレーション
+### 🪄 シミュレーション工房
 
-前の実験台（FFSS の回路・DRAgoWing の図・ONTO の概念を Pyodide で動かすもの）は 2026-12-13 に外しました。2026-12-15 に、同じ名前と `tools/#simulation` の場所で、扱う科学の範囲を 💊 薬・☢️ 原子核・🌡️ 熱・🌍 地球の炭素へ広げて作り直しました。画面は原稿 [`docs/site.md#simulation`](docs/site.md#simulation) だけでできていて（🧰 Tools の `pages` の1行）、解説ノートの `ffss:` の図を `gather:` で集めます。作り直すときは原稿を書き換えるだけで、Python は触りません。実験ごとの GIF と説明は引き続き [FFSS の README](https://github.com/myon-bioinformatics/FluidFullSpeedSimulation#readme) が正本です。
+前の実験台（FFSS の回路・DRAgoWing の図・ONTO の概念を Pyodide で動かすもの）は 2026-12-13 に外しました。2026-12-15 に、`tools/#simulation` の場所で、扱う科学の範囲を 💊 薬・☢️ 原子核・🌡️ 熱・🌍 地球の炭素へ広げて作り直しました。いまの名前は 🪄 シミュレーション工房です。画面は原稿 [`docs/site.md#simulation`](docs/site.md#simulation) だけでできていて（🧰 Tools の `pages` の1行）、解説ノートの `ffss:` の図を `gather:` で集めます。作り直すときは原稿を書き換えるだけで、Python は触りません。実験ごとの GIF と説明は引き続き [FFSS の README](https://github.com/myon-bioinformatics/FluidFullSpeedSimulation#readme) が正本です。
 
 ### 🎵 音楽工房
 
