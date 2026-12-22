@@ -1827,9 +1827,15 @@ def test_a_tool_page_is_its_manuscript_around_the_app_and_the_handbook_says_whic
     expect(words.nth(1)).to_contain_text("💬 横断チャットのコマンド")
     words.nth(1).scroll_into_view_if_needed()
     cam.hold(1200)
-    page.goto("/tools/#handbook")
-    expect(page.get_by_role("heading", name="🗺️ どこを直すと何が変わるか")).to_be_visible()
-    row = page.locator("#handbook table tr", has=page.locator("td", has_text="🧰 道具：🎬 動画・GIF工房"))
+    from tools import rich_markdown as rich
+    page.goto("/tools/#better-than-word")
+    open_document(page, rich.DOCUMENT_LIBRARY)
+    expect(page.locator("#rich-markdown-source")).to_have_value(rich.preset_documents()[rich.DOCUMENT_LIBRARY])
+    open_document(page, rich.SOURCE)
+    expect(page.locator("#rich-markdown-source")).to_have_value(rich.preset_documents()[rich.SOURCE])
+    frame = page.frame_locator("#rich-markdown-live")
+    expect(frame.get_by_role("heading", name="🗺️ どこを直すと何が変わるか")).to_be_visible()
+    row = frame.locator("table tr").filter(has_text="🧰 道具：🎬 動画・GIF工房")
     expect(row).to_contain_text("docs/site.md#motion")
     expect(row).to_contain_text("道具（app:）の上と下に文章")
     row.scroll_into_view_if_needed()
@@ -1904,7 +1910,7 @@ def test_each_tool_page_s_pencil_opens_its_own_manuscript_in_better_than_word_wi
 def test_better_than_word_opens_and_saves_the_same_formats_and_shows_its_layers_with_a_gif(page):
     """📝 Better than Word: 📂 and 💾 list the same formats in the same order (🧬 Base64 among them; 💾 adds PowerPoint and Excel),
     its own inputs are out of sight, its Base64 saved through 💾 opens back through 📂 as the same manuscript, and 🔍 中間データ by
-    the tabs shows the page's layers in the page's place. 📗 書き方の手引き is the other tab of the same group. Frames go to
+    the tabs shows the page's layers in the page's place. 📗 書き方の手引き opens through the document library. Frames go to
     test-results/tools/tools-better-than-word-formats-and-layers-<UTC>.gif."""
     import pysaiyanweboo as ui
     from tools import rich_markdown as rich
@@ -1956,8 +1962,11 @@ def test_better_than_word_opens_and_saves_the_same_formats_and_shows_its_layers_
     cam.hold(700)
     layer.select_option("")
     expect(view).to_be_hidden()
-    page.goto("/tools/#handbook")                                                                       # 📗 the other tab of the group
-    page.wait_for_function("uiViews.current === 'handbook'")
+    page.once("dialog", lambda dialog: dialog.accept())
+    open_document(page, rich.SOURCE)                                                                   # 📗 the same document library
+    expect(page.locator("#rich-markdown-source")).to_have_value(rich.preset_documents()[rich.SOURCE])
+    assert page.evaluate("uiViews.current") == "better-than-word"
+    expect(page.locator('[data-ui-nav="handbook"], section[data-ui-view][id="handbook"]')).to_have_count(0)
     cam.hold(700)
     assert errors == []
     gif = ui.encode_gif(cam.shots, width=392)

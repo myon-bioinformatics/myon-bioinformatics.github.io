@@ -1369,17 +1369,17 @@ def test_a_tools_card_shows_its_moving_sample_and_the_picture_opens_the_tool(tmp
     assert all(tool.get("text_en") for tool in front.portal_tools() if tool["text"])
     holders = [card for card in front.PORTAL if "with" in card]                 # 🗂 a card may hold tools: one card on the shelf, a #panel each
     assert [(card["id"], [tool["id"] for tool in card["with"]]) for card in holders] == [
-        ("documents", ["better-than-word", "handbook"])]
+        ("documents", ["better-than-word"])]
     for card in front.PORTAL:                                                   # 🔗 開く → its own #panel first, then each tool it holds, by name
         own = [("開く →", f"./tools/#{card['id']}")] if "make" in card or "build" in card else []
         held = card.get('with', ())
         entry = [(f"{tool['title']} →", f"./tools/#{tool['id']}") for tool in held]      # a held tool, by its own title (🚪 names it so)
         assert card['links'][:len(own or entry)] == (own or entry) and (own or entry), card['id']
     tools = front.portal_tools()                                                # 🧰 every tool once, whoever shows it; no card is a tool twice
-    assert len({tool["id"] for tool in tools}) == len(tools) == 15 and len(front.PORTAL) == 14
+    assert len({tool["id"] for tool in tools}) == len(tools) == 14 and len(front.PORTAL) == 14
     assert {"simplex-cells", "model-studio"} <= {tool["id"] for tool in tools} and "heatmap" not in {tool["id"] for tool in tools}
     assert "documents" not in {tool["id"] for tool in tools} and not any("with" in tool for card in holders for tool in card["with"])
-    assert set(holders[0]["words"]) >= {"文書生成工房", "Better than Word", "書き方の手引き"} and "テスト結果" in next(card for card in front.PORTAL if card["id"] == "chat")["words"]
+    assert set(holders[0]["words"]) >= {"文書生成工房", "Better than Word"} and "テスト結果" in next(card for card in front.PORTAL if card["id"] == "chat")["words"]
     assert holders[0]["from"] == ("markdown", "ascii_artist", "DRAgoWing", "Ironmate", "PySaiyanWeBoo", "myon-bioinformatics")
     rows = {place["id"]: place for place in PAGES.tools_places()}               # 🚪 the first held route has the parent name
     assert rows["better-than-word"]["label"] == "📝 文書生成工房" and not {"handbook", "html-import", "format-lab", "documents", "test-report"} & rows.keys()
@@ -1399,13 +1399,14 @@ def test_a_tools_card_shows_its_moving_sample_and_the_picture_opens_the_tool(tmp
     assert all(url.startswith("https://myon-bioinformatics.github.io/") for urls, _ in samples.values() for url in urls)
     assert [url.rpartition("#")[2] for url in samples["tools/worlds"][0]] == ["worlds", *list(places)[1:]]   # 🪐 a frame per place
     assert [len(urls) for urls, _ in samples.values()] == [len(card["links"]) + len(card.get("sample_routes", ())) for card in front.PORTAL]
-    assert [url.rpartition("#")[2] for url in samples["tools/documents"][0]] == ["better-than-word", "handbook"]
+    assert [url.rpartition("#")[2] for url in samples["tools/documents"][0]] == ["better-than-word"]
     shell = (SITE / PAGES.SHELL_PAGE).read_text(encoding="utf-8")
     home = shell.split('class="ui-view-index">', 1)[1].split('</ul>', 1)[0]
     assert re.findall(r'<a href="#([^"]+)">', home) == list(rows)
     assert '<a href="#better-than-word">📝 文書生成工房</a>' in home
-    assert 'id="handbook" data-ui-view data-title="📗 書き方の手引き"' in shell
-    assert 'data-ui-nav="handbook"' in shell
+    assert 'id="handbook" data-ui-view' not in shell
+    assert 'data-ui-nav="handbook"' not in shell
+    assert '<option value="handbook">📗 書き方の手引き</option>' in shell
     (tmp_path / "media/pages/tools").mkdir(parents=True)
     (tmp_path / "media/pages/tools/motion.gif").write_bytes(b"GIF89a")
     (tmp_path / "media/pages/aoi.gif").write_bytes(b"GIF89a")
@@ -1786,8 +1787,15 @@ def test_door_to_door_in_chromium_with_a_gif():
                         assert entries.filter(has_text='書き方の手引き').count() == 0
                         entries.first.click()
                         page.wait_for_function("uiViews.current === 'better-than-word'")
-                        page.locator('[data-ui-nav="handbook"]').click()
-                        page.wait_for_function("uiViews.current === 'handbook'")
+                        assert page.locator('[data-ui-nav="handbook"]').count() == 0
+                        library = page.locator('#tools-chrome [data-menu="open"]')
+                        library.locator("> summary").click()
+                        library.locator('[data-chrome-choice="note"]').select_option("document-library")
+                        page.wait_for_function("document.querySelector('#rich-markdown-source').value.startsWith('# 📚 文書ライブラリ')")
+                        if not library.evaluate("d => d.open"):
+                            library.locator("> summary").click()
+                        library.locator('[data-chrome-choice="note"]').select_option("handbook")
+                        page.wait_for_function("uiViews.current === 'better-than-word' && document.querySelector('#rich-markdown-source').value.startsWith('# 📗 書き方の手引き')")
                         assert page.input_value('#door-select').endswith('#better-than-word')
                         page.goto(base + 'tools/#home')
                         page.wait_for_function(shown + " === '🏠 Tools'")
@@ -5143,11 +5151,11 @@ def test_site_pages_is_every_page_of_the_site_a_page_each():
 
 
 def test_a_manuscript_page_is_a_tool_with_no_python(tmp_path):
-    """🧰 A ``pages`` row makes its tool's #panel from its manuscript alone (📗 the handbook); 🪄 keeps its manuscript around
+    """🧰 The handbook is a library manuscript, not a separate tool; 🪄 keeps its manuscript around
     its app: the notes' figures are gathered above and below the simulations that run in the page."""
     front, rich = _front(), _front()._rich_markdown()
     cards = {tool['id']: tool for tool in front.portal_tools()}
-    assert cards['handbook']['make'] == 'tools/rich_markdown.py:manuscript_panel'
+    assert "handbook" not in cards and rich.SOURCE in rich.preset_documents()
     card = cards['simulation']
     assert card['make'] == 'scripts/pocket_lab.py:pocket_panel' and card['source'] == 'docs/site.md#simulation'
     assert card['from'] == ('FluidFullSpeedSimulation', 'MAKIMONO', 'PySaiyanWeBoo')

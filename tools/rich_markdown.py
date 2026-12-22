@@ -1953,7 +1953,7 @@ def _site_page(text, page):
     pages = site_split(text)
     if not page:
         return pages[0]
-    titles = {"document-library": "📚 文書ライブラリ"}
+    titles = {"document-library": "📚 文書ライブラリ", "handbook": "📗 書き方の手引き"}
     for body in TOON_FENCE.findall(pages[0]):
         written = _toon_codec().loads(body, strict=True)
         titles |= {row["id"]: row["title"] for row in (written.get("tools", []) if isinstance(written, dict) else [])}
