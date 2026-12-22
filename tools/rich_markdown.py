@@ -92,14 +92,14 @@ CSS = """
 #rich-markdown-document .rich-markdown-math-grid>.ui-card>h4,#rich-markdown-document .rich-markdown-math-grid>.ui-card>p{margin:0}
 #rich-markdown-document .rich-markdown-math-grid math{font-size:1.25rem;align-self:center}
 @media(max-width:560px){#rich-markdown-document .rich-markdown-math-grid{grid-template-columns:minmax(0,1fr)}}
-#rich-markdown-panel button,#rich-markdown-panel summary{min-height:44px}
+#rich-markdown-panel :is(button,summary,select,input[type=number]){min-height:48px;box-sizing:border-box}
 #rich-markdown-panel input,#rich-markdown-panel select,#rich-markdown-panel textarea{accent-color:var(--ui-accent)}
 #rich-markdown-source{display:block;width:100%;min-height:16rem;max-height:32rem;field-sizing:content;overscroll-behavior:contain;resize:vertical;padding:16px;font:inherit;font-family:var(--ui-font-mono,monospace);tab-size:2;color:inherit;background:transparent;border:1px solid var(--ui-border);border-radius:8px}
 #rich-markdown-live{width:100%;border:0}
 #rich-markdown-live:not([hidden]){display:block}
 #rich-markdown-preview[data-layer]>:is(#rich-markdown-document,#rich-markdown-live){display:none}
 #rich-markdown-layer-view{white-space:pre-wrap;overflow-wrap:anywhere;max-width:100%;max-height:48rem;overflow:auto;padding:16px;border:1px solid var(--ui-border);border-radius:8px}
-#rich-markdown-layer{min-height:44px;max-width:100%}
+#rich-markdown-layer{min-height:48px;max-width:100%}
 #rich-markdown-panel summary{cursor:pointer;padding:12px 0}
 #rich-markdown-document pre{overflow:auto;max-width:100%;padding:16px}
 #rich-markdown-status{min-height:1.5em}

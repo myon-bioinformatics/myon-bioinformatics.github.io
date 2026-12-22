@@ -11,7 +11,9 @@ SAMPLE = {"type": "mesh3d", "x": [-1, 1, 1, -1, 0], "y": [-1, -1, 1, 1, 0],
           "k": [1, 2, 4, 4, 4, 4]}
 CSS = """
 [data-model-workspace]>*{min-width:0}
-#model-view{width:100%;height:clamp(240px,48vh,480px);min-width:0;overflow:hidden}
+#model-view{width:100%;height:clamp(240px,48vh,480px);min-height:240px;min-width:0;overflow:hidden}
+#model-view[data-state=unavailable]{display:grid;place-items:center;box-sizing:border-box;padding:16px;text-align:center;border:1px dashed var(--ui-border,#8888);border-radius:8px}
+#model-status{text-wrap:balance}
 #model-source{width:100%;box-sizing:border-box;resize:vertical;font-family:var(--ui-font-mono)}
 """
 # The validation is just the accepted subset of mesh3d input; geometry/rendering
@@ -134,7 +136,10 @@ async function render(imported) {
     for (const tagged of view.querySelectorAll(".gl-container > [id]")) tagged.removeAttribute("id");   // 🆔 Plotly's id="scene", as 🪄 does
     if (!disposed && revision === startedAt) say("rendered");
   } catch {
-    if (!disposed && revision === startedAt) say("unavailable");
+    if (!disposed && revision === startedAt) {
+      say("unavailable");
+      if (!hasWebgl()) { view.dataset.state = "unavailable"; view.textContent = words.unavailable; }   // 🧊 keep the preview column and say why it is empty
+    }
   } finally {
     if (!disposed) $("apply").disabled = $("sample").disabled = $("file").disabled = false;
   }
