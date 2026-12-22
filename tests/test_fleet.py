@@ -216,12 +216,46 @@ def test_world_shards_keep_one_partition_and_require_every_report():
     pair = browser[front:provider].partition("\n      - ")[0]
     levels = "every_tool_page_holds_at_each_level"
     graded = f"tests/test_front_page.py::test_{levels}_of_its_manuscript_in_each_language_and_width"
+    # 🐺 Err-o-RoadRunner's sentinel wraps the front page's check alone (the lane's longest) and returns pytest's exit code;
+    # the propositions are declared on the command and it reads the JUnit file pytest writes.
+    sentinel = ["python", "-S", ".test-deps/sentinel/erroroadrunner/erroroadrunner.py", "run", "--timeout", "1200", "--summary",
+                "--junit", "reports/front-complement.xml",
+                "--report-json", "reports/sentinel/sentinel.json", "--facts-json", "reports/sentinel/sentinel-facts.json",
+                "--require", "finishes=timed_out == false", "--require", "not_hung=hung == false",
+                "--expect", "keeps_talking=longest_silence_seconds < 300", "--"]
     assert [shlex.split(line.partition("run:")[2]) for line in pair.splitlines() if line.lstrip().startswith("run:")] == [
-        ["python", "-m", "pytest", "-p", "no:cacheprovider", module, "-q", "--durations=10", *selection]
-        for module, selection in (("tests/test_front_page.py", ["-k", f"not {levels}", "--junitxml=reports/front-complement.xml"]),
-                                  *((f"{graded}[{level}]", [])
-                                    for level in ("bare", "prose", "manual", "as-written", "everything")),
-                                  ("tests/test_maps.py", []))]
+        [*watch, "python", "-m", "pytest", "-p", "no:cacheprovider", module, "-q", "--durations=10", *selection]
+        for watch, module, selection in (
+            (sentinel, "tests/test_front_page.py", ["-k", f"not {levels}", "--junitxml=reports/front-complement.xml"]),
+            *(([], f"{graded}[{level}]", []) for level in ("bare", "prose", "manual", "as-written", "everything")),
+            ([], "tests/test_maps.py", []))]
+    # 🎭 NagoyAction gates that observation right after the group (PythDRagoras judges each condition, from the checkout the
+    # locale propositions already use); its failure fails the lane, and it only runs when the sentinel left its facts.
+    observed = "if: ${{ !cancelled() && hashFiles('reports/sentinel/sentinel-facts.json') != '' }}\n"
+    gate, kept, rest = browser[front:provider].split("\n      - ")[1:]
+    assert rest == ""                                                # the World partitioner's checkout follows directly
+    assert gate.startswith("name: Gate the front page observation on its declared propositions\n") and observed in gate
+    assert " ".join(gate.partition("run: >-\n")[2].split()) == (
+        "python -S .test-deps/sentinel/nagoyaction/nagoyaction.py role-report reports/sentinel/sentinel-facts.json"
+        " --observation run=reports/sentinel/sentinel-facts.json"
+        ' --scope "${{ github.run_id }}/attempt-${{ github.run_attempt }}/front"'
+        " --onto-source .test-deps/sentinel/onto/onto.py"
+        " --pyth-source .test-deps/pythdragoras/pythlib/conditions.py"
+        " --saka-source .test-deps/sentinel/sakanalytics/sakalib/metrics.py"
+        " --report reports/sentinel/role-report.json")
+    assert "continue-on-error" not in gate and "env:" not in gate
+    # Not junit-*: the collector's expected reports stay as they are, and the front JUnit upload still takes one file.
+    assert kept.startswith("name: Preserve the front page sentinel observation\n") and observed in kept
+    assert "name: sentinel-front-py3.15\n" in kept and "path: reports/sentinel/\n" in kept and "if-no-files-found: error" in kept
+    fetched = browser[:front]
+    for name, path in (("Fetch the sentinel (Err-o-RoadRunner)", ".test-deps/sentinel/erroroadrunner"),
+                       ("Fetch the gate (NagoyAction role-report)", ".test-deps/sentinel/nagoyaction"),
+                       ("Fetch the graph provider (ONTO)", ".test-deps/sentinel/onto"),
+                       ("Fetch the proportion provider (SakAnalytics)", ".test-deps/sentinel/sakanalytics"),
+                       ("Stage the merged PythDRagoras locale propositions", ".test-deps/pythdragoras")):
+        step = fetched[fetched.index(f"name: {name}\n"):].partition("\n      - ")[0]
+        assert "if: matrix.lane == 'front' && needs.changes.outputs.front == 'true'\n" in step and f"path: {path}\n" in step
+        assert "persist-credentials: false" in step
     written = (ROOT / "tests/test_front_page.py").read_text(encoding="utf-8")
     assert written.count(f"def test_{levels}") == 1                  # 📶 the name the selections split on is one test of the module
     members = [step for step in pair.split("\n          - ")[1:]]
@@ -284,7 +318,7 @@ def test_pages_browser_modules_use_one_nagoyaction_pipeline():
     entry = "python3 -S .test-deps/operations/NagoyAction/nagoyaction.py run pipelines/pages-browser-modules.toml"
     assert job.count("repository: myon-bioinformatics/NagoyAction") == 1
     assert job.index(entry + " --until temml") < job.index("Stage the Portfolio preview") < job.index(entry + " --from tone")
-    assert "ref: e992ae56d69b32be7b3655481c2654b20e457ba3" in job
+    assert "ref: 956d394321b50442da450b825b9473aaa279f822" in job
     assert 'pipelines/pages-browser-modules.toml' in (ROOT / ".github/workflows/pages.yml").read_text(encoding="utf-8")
     from scripts import ci_checks
     assert job.count("format('github-pages-{0}', github.run_attempt)") == 2

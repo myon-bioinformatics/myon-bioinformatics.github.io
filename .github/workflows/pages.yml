@@ -118,7 +118,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/NagoyAction
-          ref: e992ae56d69b32be7b3655481c2654b20e457ba3 # 📌 one NagoyAction pin with ci.yml
+          ref: 956d394321b50442da450b825b9473aaa279f822 # 📌 one NagoyAction pin with ci.yml
           path: .test-deps/operations/NagoyAction
           persist-credentials: false
 
