@@ -1201,9 +1201,12 @@ def test_pdf_studio_geometry_is_the_default_and_exports_same_coordinates(page, w
     assert rich._toon_codec().loads(Path(event.value.path()).read_text(encoding="utf-8"), strict=True) == rich.pdf_geometry()
     with page.expect_download() as event:
         save("paged-html")
+    html_path = tmp_path / "downloaded.html"
+    event.value.save_as(html_path)
+    assert html_path.read_bytes().startswith(b"<!doctype html>")
     exported = page.context.new_page()
     try:
-        exported.goto(Path(event.value.path()).as_uri())
+        exported.goto(html_path.as_uri())
         expect(exported.locator("svg rect")).to_have_count(113)
         expect(exported.locator("svg line")).to_have_count(1)
         target = tmp_path / "geometry.pdf"
@@ -1261,9 +1264,12 @@ def test_pdf_studio_fills_and_prints_the_shared_casebook(page, width, theme, tmp
     assert Path(event.value.path()).read_text(encoding="utf-8") == rich.read(rich.DOCUMENT_LIBRARY)
     with page.expect_download() as event:
         save("paged-html")
+    html_path = tmp_path / "downloaded.html"
+    event.value.save_as(html_path)
+    assert html_path.read_bytes().startswith(b"<!doctype html>")
     exported = page.context.new_page()
     try:
-        exported.goto(Path(event.value.path()).as_uri())
+        exported.goto(html_path.as_uri())
         expect(exported.locator("section.markdown-page")).to_have_count(4)
         expect(exported.locator('[data-document-field="licenseType"]')).to_have_text("DEMO-PDF")
         expect(exported.locator("script")).to_have_count(0)
