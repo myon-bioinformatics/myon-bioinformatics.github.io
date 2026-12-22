@@ -744,6 +744,46 @@ def test_document_library_fields_are_unique_and_match_exact_cells():
             rich.document_library_template(bad_source, bad_fields, render)
 
 
+def test_pdf_geometry_preserves_coordinate_dictionary_and_native_svg():
+    from copy import deepcopy
+    from xml.etree import ElementTree as ET
+
+    rich = _front()._rich_markdown()
+    geometry = rich.pdf_geometry()
+    case = rich.pdf_geometry_case()
+    assert rich._toon_codec().loads(case["toon"], strict=True) == geometry
+    assert len(case["toon"].encode()) == 2217
+    svg = ET.fromstring(case["paged"])
+    assert svg.attrib["viewBox"] == "0 0 59532 84204"
+    ns = "{http://www.w3.org/2000/svg}"
+    rects = svg.findall(ns + "rect")
+    assert len(rects) == len(geometry["rects"]) == 113
+    for node, row in zip(rects, geometry["rects"], strict=True):
+        x, y = geometry["x"], geometry["y"]
+        assert [int(node.attrib[k]) for k in ("x", "y", "width", "height")] == [
+            x[row["l"]], y[row["t"]], x[row["r"]] - x[row["l"]], y[row["b"]] - y[row["t"]]
+        ]
+    assert len(svg.findall(ns + "line")) == 1
+    assert not svg.findall(".//" + ns + "text") and not svg.findall(".//" + ns + "script")
+    for edit in ("axis", "index", "stroke"):
+        bad = deepcopy(geometry)
+        if edit == "axis":
+            bad["x"][1] = bad["x"][0]
+        elif edit == "index":
+            bad["rects"][0]["r"] = len(bad["x"])
+        else:
+            bad["strokes"][0]["dash"] = [-1]
+        with pytest.raises(ValueError, match="PDF geometry"):
+            rich.pdf_geometry_svg(bad)
+    forms = rich.pdf_form_cases()
+    assert [case["id"] for case in forms] == ["geometry", "kantei", "toroku", "saikofu", "jusho", "naiyo", "shoyusha"]
+    for case in forms[1:]:
+        drawn = ET.fromstring(case["paged"])
+        assert drawn.findall(ns + "rect") and drawn.findall(ns + "line")
+        assert not drawn.findall(".//" + ns + "text")
+        assert rich._toon_codec().loads(case["toon"], strict=True)["rects"]
+
+
 def test_rich_markdown_catalogue_rejects_an_invalid_document_reference(monkeypatch, tmp_path):
     rich = _front()._rich_markdown()
     real_entries = rich.preset_entries()
@@ -1337,7 +1377,7 @@ def test_a_tools_card_shows_its_moving_sample_and_the_picture_opens_the_tool(tmp
         entry = [(f"{tool['title']} →", f"./tools/#{tool['id']}") for tool in held]      # a held tool, by its own title (🚪 names it so)
         assert card['links'][:len(own or entry)] == (own or entry) and (own or entry), card['id']
     tools = front.portal_tools()                                                # 🧰 every tool once, whoever shows it; no card is a tool twice
-    assert len({tool["id"] for tool in tools}) == len(tools) == 14 and len(front.PORTAL) == 13
+    assert len({tool["id"] for tool in tools}) == len(tools) == 15 and len(front.PORTAL) == 14
     assert {"simplex-cells", "model-studio"} <= {tool["id"] for tool in tools} and "heatmap" not in {tool["id"] for tool in tools}
     assert "documents" not in {tool["id"] for tool in tools} and not any("with" in tool for card in holders for tool in card["with"])
     assert set(holders[0]["words"]) >= {"文書生成工房", "Better than Word", "書き方の手引き"} and "テスト結果" in next(card for card in front.PORTAL if card["id"] == "chat")["words"]

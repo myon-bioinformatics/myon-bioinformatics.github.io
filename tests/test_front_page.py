@@ -1172,6 +1172,125 @@ def test_document_library_values_to_pdf(document_library_page, width, theme, tmp
     assert "［subject］" not in "".join(texts)
 
 
+
+
+@pytest.mark.parametrize("width", (320, 1280))
+def test_pdf_studio_geometry_is_the_default_and_exports_same_coordinates(page, width, tmp_path):
+    from btk import check_pdf
+    from tools import rich_markdown as rich
+
+    page.set_viewport_size({"width": width, "height": 848})
+    page.goto("/tools/#pdf-studio")
+    page.wait_for_function("uiViews.current === 'pdf-studio' && document.querySelector('.ui-chrome[data-js]')")
+    picker = page.locator("#pdf-studio-case")
+    expect(picker).to_have_value("geometry")
+    expect(page.locator("#pdf-studio-fields")).to_be_hidden()
+    frame = page.frame_locator("#pdf-studio-preview")
+    expect(frame.locator("svg rect")).to_have_count(113)
+    expect(frame.locator("svg line")).to_have_count(1)
+    expect(frame.locator("svg text")).to_have_count(0)
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+    menu = page.locator('.ui-chrome [data-menu="save"]')
+    def save(key):
+        if not menu.evaluate("d => d.open"):
+            menu.locator("> summary").click()
+        menu.locator(f'[data-chrome-action="{key}"]:visible').click()
+
+    with page.expect_download() as event:
+        save("geometry-toon")
+    assert rich._toon_codec().loads(Path(event.value.path()).read_text(encoding="utf-8"), strict=True) == rich.pdf_geometry()
+    picker.select_option("kantei")
+    expect(frame.locator("svg rect")).to_have_count(33)
+    expect(frame.locator("svg line")).to_have_count(24)
+    expect(frame.locator("svg text")).to_have_count(0)
+    picker.select_option("geometry")
+    expect(frame.locator("svg rect")).to_have_count(113)
+    with page.expect_download() as event:
+        save("paged-html")
+    html_path = tmp_path / "downloaded.html"
+    event.value.save_as(html_path)
+    assert html_path.read_bytes().startswith(b"<!doctype html>")
+    exported = page.context.new_page()
+    try:
+        exported.goto(html_path.as_uri())
+        expect(exported.locator("svg rect")).to_have_count(113)
+        expect(exported.locator("svg line")).to_have_count(1)
+        target = tmp_path / "geometry.pdf"
+        exported.pdf(path=target, prefer_css_page_size=True)
+        check_pdf(target.read_bytes())
+        if shutil.which("pdfinfo"):
+            import subprocess
+            assert re.search(r"^Pages:\s+1\s*$", subprocess.check_output(["pdfinfo", str(target)], text=True), re.M)
+    finally:
+        exported.close()
+    save("pdf-print")
+    expect(page.locator("#pdf-studio-status")).to_have_text("📄 印刷")
+
+
+@pytest.mark.parametrize("width", (320, 1280))
+@pytest.mark.parametrize("theme", ("github-like", "terminal"))
+def test_pdf_studio_fills_and_prints_the_shared_casebook(page, width, theme, tmp_path):
+    """The separate view uses the same source, literal fields, page CSS and BTK PDF check."""
+    from btk import check_pdf
+    from tools import rich_markdown as rich
+
+    page.set_viewport_size({"width": width, "height": 848})
+    page.goto("/tools/#pdf-studio")
+    page.wait_for_function("uiViews.current === 'pdf-studio' && document.querySelector('.ui-chrome[data-js]')")
+    choose(page, COLOURS, theme)
+    panel = page.locator("#pdf-studio-panel")
+    panel.locator("#pdf-studio-case").select_option("library")
+    fields = panel.locator("form")
+    expect(fields.locator("input")).to_have_count(len(rich.document_fields()))
+    menu = page.locator('.ui-chrome [data-menu="save"]')
+
+    def save(key):
+        if not menu.evaluate("d => d.open"):
+            menu.locator("> summary").click()
+        menu.locator(f'[data-chrome-action="{key}"]:visible').click()
+
+    save("paged-html")
+    expect(panel.locator("[role=status]")).to_contain_text("免許状の区分")
+    values = {"licenseType": "DEMO-PDF", "applicantName": "架空 花子", "address": "TEST-ADDR",
+              "contact": "<script>literal</script>", "catalogRecorder": "DEMO-REC"}
+    for name, value in values.items():
+        fields.locator(f'[name="{name}"]').fill(value)
+    preview = page.frame_locator("#pdf-studio-preview")
+    expect(preview.locator('[data-document-field="licenseType"]')).to_have_text("DEMO-PDF")
+    expect(preview.locator('[data-document-field="contact"]')).to_have_text("<script>literal</script>")
+    expect(preview.locator("script")).to_have_count(0)
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+    page.evaluate("location.hash = 'better-than-word'")
+    page.wait_for_function("uiViews.current === 'better-than-word' && !document.getElementById('pdf-studio').childNodes.length")
+    page.evaluate("location.hash = 'pdf-studio'")
+    expect(fields.locator('[name="licenseType"]')).to_have_value("DEMO-PDF")
+    expect(preview.locator('[data-document-field="licenseType"]')).to_have_text("DEMO-PDF")
+    with page.expect_download() as event:
+        save("markdown")
+    assert Path(event.value.path()).read_text(encoding="utf-8") == rich.read(rich.DOCUMENT_LIBRARY)
+    with page.expect_download() as event:
+        save("paged-html")
+    html_path = tmp_path / "downloaded.html"
+    event.value.save_as(html_path)
+    assert html_path.read_bytes().startswith(b"<!doctype html>")
+    exported = page.context.new_page()
+    try:
+        exported.goto(html_path.as_uri())
+        expect(exported.locator("section.markdown-page")).to_have_count(4)
+        expect(exported.locator('[data-document-field="licenseType"]')).to_have_text("DEMO-PDF")
+        expect(exported.locator("script")).to_have_count(0)
+        target = tmp_path / "pdf-studio.pdf"
+        exported.pdf(path=target, prefer_css_page_size=True)
+        check_pdf(target.read_bytes())
+    finally:
+        exported.close()
+    save("pdf-print")
+    expect(panel.locator("[role=status]")).to_have_text("📄 印刷")
+    expect(fields.locator('[name="licenseType"]')).to_have_value("DEMO-PDF")
+    fields.locator('button[type="reset"]').click()
+    expect(preview.locator('[data-document-field="licenseType"]')).to_have_text("")
+
+
 def test_link_chain_round_trip_in_render_market(page):
     """Exercise the existing flow + front checkouts and the actual vendored viewer."""
     from io import BytesIO

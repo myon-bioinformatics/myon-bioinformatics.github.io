@@ -51,6 +51,7 @@ _english = {tool['label']: tool['label_en'] for spec in _world['EXAMPLES'].value
 WIRING = {
  'documents': {},
  'better-than-word': {'make': 'tools/rich_markdown.py:panel'},
+ 'pdf-studio': {'make': 'tools/rich_markdown.py:pdf_panel'},
  'maps': {'make': 'maps_panel'},
  'worlds': {'tap': '.ui-world-pick [data-emoji]', 'make': 'worlds_panel',   # 🌍 not the map
             'words': {**{ja: [en] * 10 for ja, en in _english.items() if ja in _named},
