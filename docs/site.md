@@ -2147,7 +2147,7 @@ blocks[3]:
 `blocks` の `type` は、上の `heading`・`stats`・`kv` のほかに次のものがあります。`details`・`card`・`section` の中には、さらに `blocks` を置けます。
 
 ```toon
-blocks[10]:
+blocks[9]:
   - type: text
     text: 本文の段落です。
   - type: text
@@ -2182,12 +2182,6 @@ blocks[10]:
   - type: card
     title: カード
     text: 見出しと本文をひとまとめにします。
-  - type: section
-    title: 区画
-    blocks[1]:
-      - type: kv
-        rows[1]:
-          - [2]: 状態,公開中
 ```
 
 `media-timeline` は、トラックとクリップを時間の帯に並べます。時間はマイクロ秒（1秒 = 1000000）です。
@@ -2227,11 +2221,17 @@ blocks[1]:
           b,図を描く
 ```
 
-`tabs`（2〜8枚）と `progress` は、ページの中で1つだけの `id` が要るので、原稿だけ載せます。`progress` の `shape` は `bar`・`ring`・`ticks`・`tank`・`waffle` です。`image` は `src`・`alt`・`width`・`height`、`params` はスライダーやボタンの枠（動かすのは道具の側）です。`runbook`・`journal`・`study`・`file-capacity` は道具のページ専用で、原稿のフェンスには置けません。
+`tabs`（2〜8枚）と `progress` は、ページの中で1つだけの `id` が要るので、原稿だけ載せます。`section` は大きな見出し（h2）の付いた区画で、ページの見出しと並んでしまうので、これも原稿だけです。`progress` の `shape` は `bar`・`ring`・`ticks`・`tank`・`waffle` です。`image` は `src`・`alt`・`width`・`height`、`params` はスライダーやボタンの枠（動かすのは道具の側）です。`runbook`・`journal`・`study`・`file-capacity` は道具のページ専用で、原稿のフェンスには置けません。
 
 ````markdown
 ```toon
-blocks[2]:
+blocks[3]:
+  - type: section
+    title: 区画
+    blocks[1]:
+      - type: kv
+        rows[1]:
+          - [2]: 状態,公開中
   - type: tabs
     id: months
     tabs[2]:
