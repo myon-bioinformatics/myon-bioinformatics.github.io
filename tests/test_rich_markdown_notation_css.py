@@ -254,7 +254,7 @@ def test_the_handbook_writes_its_mathml_one_tag_per_line_and_every_fence_draws()
     each draws native MathML, none stays code, and the terminal reads the same fences."""
     source = _handbook_math()
     fences = re.findall(r"^```mathml\n(.*?)^```", source, re.M | re.S)
-    assert len(fences) == 7 and sum(not body.lstrip().startswith("<") for body in fences) == 6   # 長い数式 keeps raw tags
+    assert len(fences) == 6 and sum(not body.lstrip().startswith("<") for body in fences) == 5   # 数式を添える is a formula line; 長い数式 keeps raw tags
     shown = _drawn(source)
     maths = re.findall(r"<math\b.*?</math>", shown, re.S)
     assert len(maths) == 6 and "language-mathml" not in shown          # the markdown fence that shows the source is not drawn
