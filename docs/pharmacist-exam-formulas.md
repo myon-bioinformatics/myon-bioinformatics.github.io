@@ -147,13 +147,13 @@ C_1*V_1 = C_2*V_2
 Cockcroft–Gault の式です。年齢は歳、体重は kg、血清クレアチニンは mg/dL です。
 
 ```toon
-"Ccr" = ((140 - "age")*"weight") / (72*"Scr")
+"Ccr" = (140*"weight" - "age"*"weight") / (72*"Scr")
 ```
 
 女性では 0.85 を掛けます。
 
 ```toon
-"Ccr" = ((140 - "age")*"weight"*0.85) / (72*"Scr")
+"Ccr" = (0.85*140*"weight" - 0.85*"age"*"weight") / (72*"Scr")
 ```
 
 日本人の推算 GFR です。血清クレアチニンは mg/dL、年齢は歳です。

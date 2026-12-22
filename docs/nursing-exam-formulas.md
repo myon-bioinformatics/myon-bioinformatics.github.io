@@ -219,7 +219,7 @@ g を mg に、mg を g に、mg を μg に直します。
 クレアチニンクリアランスの Cockcroft–Gault の式です。年齢は歳、体重は kg、血清クレアチニンは mg/dL です。
 
 ```toon
-"Ccr" = ((140 - "age")*"weight") / (72*"Scr")
+"Ccr" = (140*"weight" - "age"*"weight") / (72*"Scr")
 ```
 
 ## 体格と小児
