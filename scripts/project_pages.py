@@ -1128,7 +1128,7 @@ const room = pythonRoom({
 });
 function failed(error) {
   generation++; ready = false; delete document.documentElement.dataset.chatReady;
-  status({python: word("script_python_failed", {error: error?.message ?? error})});
+  status({python: word("script_python_failed", {error: error?.message ?? error}), busy: false});
   chat.ready(); // a later submission may initialise a fresh worker; never replay a failed command
 }
 const python = async (name, args = [], kwargs) => {
@@ -1164,6 +1164,7 @@ async function judgeAsk(text,reply){
  }
 }
 async function ask(text,reply){
+ if(!generateAnswer.plan().model){reply.text(words.script_ask_unavailable);return;}   // 🧠 no model fits (e.g. iOS Safari reports no memory): never load the NLI judge or build a trace first
  const [head, useNli] = ASK.exec(text);
  const nli = useNli && text.slice(head.length).trim() ? await judgeAsk(text,reply) : {};
  const messages=JSON.parse(await python("ask_messages",[text],{place:place(),...(nli.scores ? {nli_scores:nli.scores} : {})}));    // ⚖️ Jev picks the 🔌 MCP tools the model may call
@@ -1179,11 +1180,11 @@ const place = () => { const view = globalThis.uiViews && document.getElementById
     about: view ? JSON.parse(view.dataset.about || "[]") : [$('meta[name="description"]')?.content].filter(Boolean),
     sections: [...document.querySelectorAll(".ui-chrome .ui-world-spots [data-here] a[data-head]")].map((a) => [a.textContent, a.getAttribute("href")])}); };
 chat.respond = (text, reply) => ASK.test(text) ? ask(text, reply) : python("reply_html",[text],{place:place()});
-// ⏳ The status line (its first sign shows on 💬 itself): 🐍 as it starts (a gauge with no number: how far is not known), and while 🤖 the
-// model loads, how far that is (a gauge with its numbers).
-const said = {python: talk.querySelector("[data-chat-status]").textContent, model: "", gauge: undefined};
+// ⏳ The status line (its first sign shows on 💬 itself): 🐍 as it starts (busy: a gauge with no number, how far is not known), and while
+// 🤖 the model loads, how far that is (a gauge with its numbers). Busy is a flag, never read back from the words (#650).
+const said = {python: talk.querySelector("[data-chat-status]").textContent, busy: false, model: "", gauge: undefined};
 const status = (part) => { Object.assign(said, part);
-  chat.status(said.model || said.python, said.model ? said.gauge : said.python.startsWith("⏳") ? {} : undefined); };
+  chat.status(said.model || said.python, said.model ? said.gauge : said.busy ? {} : undefined); };
 const box = talk.querySelector("[data-chat-input]");
 // A hand near 💬 (or the chat opening) may start the Python worker, never the model runtime or weights.
 const ahead = () => { if (!generateAnswer.frugal()) boot().catch(() => {}); };
@@ -1264,10 +1265,10 @@ function boot() {
   started = true;
   const epoch = generation;
   ready = false; chat.ready(false); delete document.documentElement.dataset.chatReady;
-  status({python: words.script_python_loading});
+  status({python: words.script_python_loading, busy: true});
   booting = room.boot().then(({python: version, setup}) => {
     if (epoch !== generation || !room.ready) throw new DOMException("Chat closed", "AbortError");
-    status({python: `✅ 🐍 ${version} · ${setup ?? words.index_none}`});
+    status({python: `✅ 🐍 ${version} · ${setup ?? words.index_none}`, busy: false});
     ready = true; chat.ready(); document.documentElement.dataset.chatReady = "true";
     inbox();
   }).catch(error => {
@@ -1293,9 +1294,8 @@ def chat_sources() -> dict[str, str]:
     """The Python the page writes into Pyodide: chat.py and the pinned modules it imports, by file name (a package's as folder/file)."""
     chat = _chat()
     sources = {'chat.py': (ROOT / 'scripts/chat.py').read_text(encoding='utf-8'),
-               'chat.md': chat.manuscript_page((ROOT / 'docs/site.md').read_text(encoding='utf-8'))}   # 💬 the commands' page, beside chat.py
-    for path in sorted((ROOT / 'vendor/toon_format').glob('*.py')):   # 📦 the pinned TOON codec the manuscript is read with
-        sources[f'toon_format/{path.name}'] = path.read_text(encoding='utf-8')
+               'chat.md': chat.manuscript_page((ROOT / 'docs/site.md').read_text(encoding='utf-8')),   # 💬 the commands' page, beside chat.py
+               **_rich().toon_sources()}                                   # 📦 the pinned TOON codec the manuscript is read with
     for name in chat.MODULES:
         spec = importlib.util.find_spec(name)
         if spec.submodule_search_locations:              # 📦 a package (errlib): every module of it, under its folder
@@ -1312,17 +1312,17 @@ def chat_books() -> list[dict]:
     book in the manuscript (``book``, one of ``page_books``, in the manuscript's order); a book no command names holds the typos."""
     chat = _chat()
     words = chat.WORDS
-    groups = [(label, [name for name, command in chat.COMMANDS.items() if command[4] == label])
+    groups = [(label, [name for name, command in chat.COMMANDS.items() if command.book == label])
               for label in words['page_books'].split('、')]   # (a runbook holds 1..8 books)
     # argparse's error text varies by Python release, so ⌨️ (typo) says what it does; the live chat still shows its suggestions.
     recorded = {name.removeprefix('page_expect_'): text for name, text in words.items() if name.startswith('page_expect_')}
     books = []
     for label, names in groups:
-        examples = [(name, example) for name in names for example in chat.COMMANDS[name][3]] or [('typo', t) for t in chat.TYPOS]
+        examples = [(name, example) for name in names for example in chat.COMMANDS[name].examples] or [('typo', t) for t in chat.TYPOS]
         steps = []
         for i, (name, example) in enumerate(examples):
             expect = recorded.get(name) or chat.respond(example, index={})
-            steps.append({'id': f'{name}-{i}', 'title': f'{chat.COMMANDS.get(name, ("⌨️",))[0]} {example.splitlines()[0][:60]}',
+            steps.append({'id': f'{name}-{i}', 'title': f'{chat.COMMANDS[name].icon if name in chat.COMMANDS else "⌨️"} {example.splitlines()[0][:60]}',
                           'command': example, 'expect': expect if len(expect) <= 1000 else expect[:999] + '…'})
         books.append({'label': label, 'runbook': {'key': f'portfolio/chat/{names[0] if names else "typo"}', 'steps': steps}})
     return books
@@ -1358,7 +1358,7 @@ def chat_tool() -> dict:
     commands, words = _chat().COMMANDS, _chat().WORDS
     return {'💬': {'label': words['page_label'], 'label_en': 'Chat', 'slot': 'side', 'chat': {
         'placeholder': '/help · /flow a > b · onto', 'ready': False, 'status': words['page_asleep'],
-        'chips': [(f'{icon} /{name}', examples[0]) for name, (icon, _, _, examples, _, chip) in commands.items() if chip]}}}
+        'chips': [(f'{c.icon} /{name}', c.examples[0]) for name, c in commands.items() if c.chip]}}}
 
 
 def chat_script(ui, page: str, path: str = 'tools/index.html') -> str:
@@ -1672,18 +1672,24 @@ def stage_tools(output: Path, root: Path = ROOT) -> dict | None:
 def simplex_cells_document(page: str, source: str) -> str:
     """Compose the provider's existing numeric editor as a table-first workshop.
 
-    Move the intact table block ahead of data/colour controls. DRAgoWing owns
-    parsing, formulas, SVG and persistence; Ironmate still owns its workbook.
-    Both the pinned CI and current provider expose these named HTML elements.
+    🧮 | 🌡️ The intact table block and the preview panel (figure, legend, stats) share one row ahead of the data/colour
+    controls, so a cell edited is seen in the heatmap without scrolling (a narrow screen stacks them). DRAgoWing owns
+    parsing, formulas, SVG and persistence; Ironmate still owns its workbook. Both the pinned CI and current provider
+    expose these named HTML elements.
     """
     title, words, _ = _rich().app_words(_rich().read(source), 'simplex-cells')
     table = re.search(r'<details class="hm-details" id="table-details" open hidden>.*?</details>', page, re.S)
-    target = re.search(r'(?<=</header>)\s*', page)
-    if not table or not target:
+    if not table or not re.search(r'(?<=</header>)\s*', page):
         raise ValueError('DRAgoWing table layout changed: cannot assemble simplex-cells')
     block = table[0].replace('class="hm-details"', 'class="ui-panel hm-details"', 1)
     page = page[:table.start()] + page[table.end():]
-    page = page[:target.end()] + block + '\n' + page[target.end():]
+    preview = re.search(r'<section class="ui-panel" aria-labelledby="preview-heading">.*?</section>', page, re.S)
+    if not preview:
+        raise ValueError('DRAgoWing preview layout changed: cannot assemble simplex-cells')
+    page = page[:preview.start()] + page[preview.end():]
+    target = re.search(r'(?<=</header>)\s*', page)
+    page = (page[:target.end()] + f'<div class="ui-grid" data-simplex-workspace>{block}\n{preview[0]}</div>\n'
+            + page[target.end():])
     escape = lambda value: html.escape(value, quote=True)
     page = page.replace('<title>🌡️ ヒートマップ | DRAgoWing</title>', f'<title>{escape(title)} | DRAgoWing</title>', 1)
     page = page.replace('<h1 class="ui-title">🌡️ ヒートマップ</h1>', f'<h1 class="ui-title">{escape(title)}</h1>', 1)
@@ -1695,7 +1701,12 @@ def simplex_cells_document(page: str, source: str) -> str:
         page = page.replace(before, escape(words[name]), 1)
     # Keep DRAgoWing's file sources for the shared 💾 menu, not as local buttons.
     page = page.replace('</head>', '<style>#downloads a[download$=".csv"],'
-                        '#downloads a[download^="matrix."]{display:none!important}</style></head>', 1)   # 📜 matrix.toon under 💾's room
+                        '#downloads a[download^="matrix."]{display:none!important}'   # 📜 matrix.toon under 💾's room
+                        # 🧮 | 🌡️ one row of 8px steps; 🏷️ one legend: the figure draws its own while 軸ラベル・凡例 is on
+                        '[data-simplex-workspace]{grid-template-columns:repeat(auto-fit,minmax(min(100%,384px),1fr));gap:16px;align-items:start}'
+                        '[data-simplex-workspace]>*{min-width:0;margin-block:0}'
+                        '[data-heatmap-workspace]{grid-template-columns:minmax(0,1fr)}'   # ⚙️ the settings take the full width
+                        'main:has(#export-axes:checked) #legend{display:none!important}</style></head>', 1)
     return page
 
 
@@ -1867,8 +1878,7 @@ def save_sources(root: Path = ROOT) -> dict[str, str]:
     return {'makimono_pyodide.py': files('pswlib').joinpath('makimono_pyodide.py').read_text(encoding='utf-8'),
             **{f'ironlib/{name}.py': (root / 'vendor/ironlib' / f'{name}.py').read_text(encoding='utf-8')
                for name in ('json_structure', 'page_ooxml', 'xlsx_ooxml', 'xlsx_spec', 'xml_structure')},
-            **{f'toon_format/{path.name}': path.read_text(encoding='utf-8')
-               for path in sorted((root / 'vendor/toon_format').iterdir()) if path.suffix == '.py' or path.name == 'LICENSE'}}
+            **_rich().toon_sources(root)}
 
 
 def save_rows(ui, documents: dict[str, str]) -> tuple[dict[str, str], dict[str, list[str]]]:
@@ -1939,7 +1949,8 @@ def render_shell(ui, panels: dict[str, tuple[bytes | None, str | None]], samples
     sheet = posixpath.relpath(ASSET_BASE + 'css/bundle.css', posixpath.dirname(SHELL_PAGE))          # 🎨 the shared sheet, one file for both
     # The Tools side rail is fixed on desktop and can overlap the open settings panel.
     css = screen['css'] + '\n#tools-chrome .ui-world-tools [data-menu="settings"] > .ui-world-panel{z-index:3}' + TOOL_WORLD_RAIL_CSS
-    page = ui.render_document(title='🧰 Tools', theme='modern', trusted_html=mark, css=css)
+    page = ui.render_document(title='🧰 Tools', theme='modern', trusted_html=mark, css=css,
+                              url=_site_url().rstrip('/') + '/' + posixpath.dirname(SHELL_PAGE) + '/')   # 🔗 canonical + og:url (#735 C)
     # 📱 Share and browser-chrome meta, as the front page's head_html writes them (#621).
     meta = (f'<meta name="description" content="{html.escape(description, quote=True)}">'
             '<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">'

@@ -740,6 +740,13 @@ def _toon_codec():
     return module
 
 
+def toon_sources(root=ROOT):
+    """The pinned TOON codec as a Python room lays it out (``toon_format/<file>`` → text): the official source subset MAKIMONO
+    selects, with its license. Every room that reads TOON (📝 this tool, 💬 the chat, 💾 the save room, 🧊 🎵) ships these (#622)."""
+    return {f"toon_format/{name}": (Path(root) / "vendor/toon_format" / name).read_text(encoding="utf-8")
+            for name in ("__init__.py", "_api.py", "_decoder.py", "_encoder.py", "_errors.py", "_text.py", "LICENSE")}
+
+
 def preset_entries():
     """Read the ordered document catalogue at build time, not in the editor worker."""
     data = _toon_codec().loads((ROOT / PRESET_MANIFEST).read_text(encoding="utf-8"))
@@ -1479,7 +1486,8 @@ def panel(ui):
         '<form id="rich-markdown-field-form">' + field_controls
         + '<button class="ui-button" type="reset">入力をクリア</button></form></details>')
     body = (
-        '<main id="rich-markdown-panel">' + inspector + library_form +
+        # 📱 The document first: the inspector (appearance, 🔍 intermediate data) follows the preview, so a narrow screen opens on the text.
+        '<main id="rich-markdown-panel">' + library_form +
         '<div id="rich-markdown-workspace">'
         '<details><summary>✍️ Markdown 原稿を編集</summary>'
         '<textarea id="rich-markdown-source" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="Markdown 原稿" data-chrome-copy="Markdown 原稿" placeholder="# 見出し&#10;ここに Markdown を書く、または 📂 で読み込み">' + html.escape(source) + '</textarea>'
@@ -1489,7 +1497,7 @@ def panel(ui):
         '<iframe id="rich-markdown-live" title="プレビュー" sandbox="allow-same-origin" hidden srcdoc="'
         + html.escape(PREVIEW_DOCUMENT, quote=True) + '"></iframe>'
         '<pre id="rich-markdown-layer-view" tabindex="0" data-chrome-copy="🔍 中間データ" hidden></pre>'
-        '</div></div><details id="rich-markdown-conversion"><summary>HTML → Markdown</summary>'
+        '</div></div>' + inspector + '<details id="rich-markdown-conversion"><summary>HTML → Markdown</summary>'
         '<label for="rich-markdown-html-source">HTML 原文（2 MiB まで）</label>'
         '<textarea id="rich-markdown-html-source" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="&lt;h1&gt;見出し&lt;/h1&gt; のような HTML を貼り付け"></textarea>'
         + ui.button("Markdown に変換して原稿を置換", id="rich-markdown-html-convert")
@@ -1516,10 +1524,6 @@ def panel(ui):
                 "json_structure.py", "page_ooxml.py", "pptx_mapping.py", "slide_shell.json", "xlsx_ooxml.py", "xlsx_spec.py", "xml_structure.py")}}
     # 🪄 FFSS's circuit engine, so an ffss fence typed in the room is computed there too.
     room.update({f"fluidlib/{name}": ROOT / "vendor/fluidlib" / name for name in ("fixedq.py", "fluids.py", "moniac_engine.py")})
-    # Exactly the official source subset selected by MAKIMONO, plus its license.
-    room.update({f"toon_format/{name}": ROOT / "vendor/toon_format" / name
-                 for name in ("__init__.py", "_api.py", "_decoder.py", "_encoder.py",
-                              "_errors.py", "_text.py", "LICENSE")})
     assets = {}
     if build_time:
         modules = ROOT / ".test-deps/makimono/modules"
@@ -1528,7 +1532,7 @@ def panel(ui):
                      "shiki.LICENSE.txt", "temml.LICENSE.txt", "shiki.build.json", "temml.build.json"):
             assets[f"tools/rich-markdown/{name}"] = (modules / name).read_bytes()
     return {**assets, f"tools/#{TOOL}": page,
-            ROOM: json.dumps({name: Path(path).read_text(encoding="utf-8") for name, path in room.items()}
+            ROOM: json.dumps({name: Path(path).read_text(encoding="utf-8") for name, path in room.items()} | toon_sources()
                              | {"rich_markdown_drawn.json": json.dumps(drawn, ensure_ascii=False)}, ensure_ascii=False)}
 
 

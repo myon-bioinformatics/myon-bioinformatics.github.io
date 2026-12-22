@@ -1,5 +1,5 @@
 version = 1
-revision = 3
+revision = 5
 requires-python = ">=3.12"
 
 [[package]]
@@ -27,7 +27,7 @@ wheels = [
 [[package]]
 name = "ascii-artist-dev"
 version = "0.0.0"
-source = { git = "https://github.com/myon-bioinformatics/ascii_artist?branch=main#ec6be5b37060e460b69dab9c466fae9a27750d7a" }
+source = { git = "https://github.com/myon-bioinformatics/ascii_artist?branch=main#c047f3ed22174855833ef5367a734d6d2d770256" }
 
 [[package]]
 name = "browserbase"
@@ -49,7 +49,7 @@ wheels = [
 [[package]]
 name = "browsertestkit"
 version = "0.1.0"
-source = { git = "https://github.com/myon-bioinformatics/BrowserTestKit?branch=main#02e0f66db1d85ed3a89a062a802331404c0f286e" }
+source = { git = "https://github.com/myon-bioinformatics/BrowserTestKit?branch=main#99a8368d7eee8175c8a399f94a312a667c104c8f" }
 
 [[package]]
 name = "certifi"
@@ -63,7 +63,7 @@ wheels = [
 [[package]]
 name = "cli-args-dev"
 version = "0.0.0"
-source = { git = "https://github.com/myon-bioinformatics/cli_args?branch=main#cc83cdf1718ce991493fdcca2a7253f92dda2007" }
+source = { git = "https://github.com/myon-bioinformatics/cli_args?branch=main#51ca6a51a1778c1a30d52f9e39ba454d8ab070d1" }
 
 [[package]]
 name = "colorama"
@@ -86,12 +86,12 @@ wheels = [
 [[package]]
 name = "err-o-roadrunner"
 version = "0.6.0"
-source = { git = "https://github.com/myon-bioinformatics/Err-o-RoadRunner?branch=main#5de4642f0c6553baef8cd52f69bd9e1d25d54ec8" }
+source = { git = "https://github.com/myon-bioinformatics/Err-o-RoadRunner?branch=main#3dfce5230786d8db4688ecacc4eeacdccfb22ab4" }
 
 [[package]]
 name = "gh-identity-dev"
 version = "0.0.0"
-source = { git = "https://github.com/myon-bioinformatics/gh_identity?branch=main#82d876308e2d16dc0a1626847b7850370bb4b004" }
+source = { git = "https://github.com/myon-bioinformatics/gh_identity?branch=main#928bc8893156040b38eb26a53d38e6238dbaa001" }
 
 [[package]]
 name = "greenlet"
@@ -218,12 +218,13 @@ wheels = [
 [[package]]
 name = "md-market"
 version = "0.0.0"
-source = { git = "https://github.com/myon-bioinformatics/markdown?branch=main#c20861e4c8d17cd2978bd2cb43982a5ffeb1c892" }
+source = { git = "https://github.com/myon-bioinformatics/markdown?branch=main#99a9a97d8b650906bf9533e4d3c4d4ac965dff1d" }
 
 [[package]]
 name = "myon-bioinformatics-github-io-tests"
 version = "0.0.0"
 source = { virtual = "." }
+default-groups = ["test"]
 
 [package.dev-dependencies]
 browser = [
@@ -390,12 +391,12 @@ test = [
 [[package]]
 name = "one-launch-numerous-modules"
 version = "0.6.0"
-source = { git = "https://github.com/myon-bioinformatics/OneLaunchNumerousModules?branch=main#a4583cfbd5377deaf7f147299d2233aa979ac18f" }
+source = { git = "https://github.com/myon-bioinformatics/OneLaunchNumerousModules?branch=main#9476df830bd9dc23e10ddb6d652339060808747f" }
 
 [[package]]
 name = "ontautology"
 version = "0.1.0"
-source = { git = "https://github.com/myon-bioinformatics/OnTautoLogy?branch=main#235b2bb6075bf9361ed5949d23d654a563f4ddd9" }
+source = { git = "https://github.com/myon-bioinformatics/OnTautoLogy?branch=main#ccf36c957f97a9d60af5b057f154ef7d4b3f0fe1" }
 
 [[package]]
 name = "opentelemetry-api"
@@ -658,7 +659,7 @@ wheels = [
 [[package]]
 name = "pysaiyanweboo"
 version = "0.1.0"
-source = { git = "https://github.com/myon-bioinformatics/PySaiyanWeBoo?branch=main#29b24a5444567e8e60c76109bb854b463b1c7a77" }
+source = { git = "https://github.com/myon-bioinformatics/PySaiyanWeBoo?branch=main#a2ccace80b10c1c58b230556aad09987ab3a653e" }
 
 [[package]]
 name = "pytest"

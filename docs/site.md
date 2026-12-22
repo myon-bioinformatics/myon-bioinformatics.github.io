@@ -4,14 +4,14 @@ I started in bioinformatics and moved into security and backend development. I b
 
 ## 🗺️ Page
 
-The front page is three pages of this one manuscript, split by `---`: this first page (👋, 🐦 and 🧑‍💻 the profile), then 🚀 the repositories (📦 Projects) and 🧰 the tools, each a 🎮 row of consoles swiped sideways that open their own long screens (GitHub, Pages, a tool). `layout` gives each built-in section (`profile`, `projects`, `tools`, each once, and `intro` if the 👋 above should also stand on the page) its heading (`title`, and `title_ja` when the Japanese differs) and an optional line under it (`note`, `note_ja`); a row with `source` places a reviewed `docs/*.md` (up to eight). Repository search, topic filtering, full descriptions, all GIF links and AI highlights remain available in compact disclosures; the weekly note links to its parent repository. `view` is the first display mode of the profile (`modern`, `xml-like`, `json`, `markdown`, `github-like`); ⚙️ 🎛️ switches it.
+The front page is three pages of this one manuscript, split by `---`: its displayed sections are 🧰 the tools, 🚀 the repositories (📦 Projects), then 🧑‍💻 the profile. The first two are 🎮 rows of consoles swiped sideways that open their own long screens (GitHub, Pages, a tool). `layout` gives each built-in section (`profile`, `projects`, `tools`, each once, and `intro` if the 👋 above should also stand on the page) its heading (`title`, and `title_ja` when the Japanese differs) and an optional line under it (`note`, `note_ja`); a row with `source` places a reviewed `docs/*.md` (up to eight). Repository search, topic filtering, full descriptions, all GIF links and AI highlights remain available in compact disclosures; the weekly note links to its parent repository. `view` is the first display mode of the profile (`modern`, `xml-like`, `json`, `markdown`, `github-like`); ⚙️ 🎛️ switches it.
 
 ```toon
 view: modern
 layout[3]{id,title,title_ja,note,note_ja,source}:
-  profile,🧑‍💻 Profile,🧑‍💻 プロフィール,"","",""
-  projects,🚀 Repositories,🚀 リポジトリ,"Swipe sideways: each console is a public repository and opens its Pages (or GitHub).",左右にスワイプ。ゲーム機ひとつが公開リポジトリで、押すと Pages（なければ GitHub）が開きます。,""
   tools,🧰 Tools,🧰 ツール,"Swipe sideways: each console is a browser tool and opens its own screen.",左右にスワイプ。ゲーム機ひとつがブラウザの道具で、押すとその道具の画面が開きます。,""
+  projects,🚀 Repositories,🚀 リポジトリ,"Swipe sideways: each console is a public repository and opens its Pages (or GitHub).",左右にスワイプ。ゲーム機ひとつが公開リポジトリで、押すと Pages（なければ GitHub）が開きます。,""
+  profile,🧑‍💻 Profile,🧑‍💻 プロフィール,"","",""
 ```
 
 ## 🐦 About
@@ -61,26 +61,26 @@ profile:
       items[4]:
         - name: Bioinformatics
           level: 85
+        - name: "GUI / Desktop"
+          level: 80
         - name: "Network Security"
           level: 75
         - name: "Backend / API"
           level: 65
-        - name: "GUI / Desktop"
-          level: 80
     - category: "Tools & Infra"
       items[7]:
         - name: "Linux / CLI"
           level: 85
-        - name: Docker
-          level: 60
+        - name: "Git / GitHub"
+          level: 80
         - name: AWS
           level: 70
         - name: Azure
           level: 70
-        - name: "Git / GitHub"
-          level: 80
         - name: "Wireshark / Scapy / Ghidra"
           level: 70
+        - name: Docker
+          level: 60
         - name: "Flutter / Dart"
           level: 60
   career[5]:
@@ -228,11 +228,11 @@ tools[15]{id,in,title,text,text_en}:
   documents,"",📝 文書生成工房,"",""
   better-than-word,documents,📝 Better than Word,文章・表・図・数式を Markdown＋TOON で打って表示。📂 と 💾 に同じ形式が並び、Base64 もそろう。,"Write prose, tables, diagrams, and math in Markdown+TOON; open and save the same formats, Base64 included."
   handbook,documents,📗 書き方の手引き,原稿の書き方と出来上がりを並べた手引き。どのページをどの原稿で直すかも一覧に。,Sources beside results and which manuscript makes each page.
-  maps,"",📍 地図URL・座標ピン留め,実在の緯度・経度から Apple Maps と Google Maps の URL を作り、地点をピン留め・共有。,"Build Apple Maps and Google Maps URLs from real coordinates, then pin and share locations."
-  worlds,"",🪐 仮想・拡張エリア,緯度・経度ではなく、歩いて回る空間。,Walkable virtual spaces beyond coordinates.
   slide-studio,"",📽️ 画像・スライド工房,画像とスライドを1画面で編集し、PNG・SVG・PPTX に出力。,"Edit images and slides in one view; export to PNG, SVG, or PPTX."
   simplex-cells,"",🧮 表作成工房,セルの数値・数式を編集。表を保存・コピーし、ヒートマップをプレビュー。,"Edit cells and formulas, save or copy tables, and preview a heatmap."
   model-studio,"",🧊 3D工房,頂点と三角形の面を編集して立体を回転・拡大。Plotly のメッシュを TOON・JSON で開き、TOON 原本で保存。,"Edit vertices and triangular faces, rotate and zoom the model, open Plotly mesh TOON or JSON and save it as a TOON original."
+  maps,"",📍 地図URL・座標ピン留め,実在の緯度・経度から Apple Maps と Google Maps の URL を作り、地点をピン留め・共有。,"Build Apple Maps and Google Maps URLs from real coordinates, then pin and share locations."
+  worlds,"",🪐 仮想・拡張エリア,緯度・経度ではなく、歩いて回る空間。,Walkable virtual spaces beyond coordinates.
   chat,"",💬 横断チャット,Markdown・ASCII アート・圧縮・索引・🧯 triage・🔌 MCP・🧾 テスト結果の相談を Python と 🤖 LLM で。,"Cross-repo chat for Markdown, ASCII art, compression, search, triage, MCP, and test results with Python and LLMs."
   motion,"",🎬 動画・GIF工房,Markdown＋TOON の原稿の見出しと図をコマに。読み上げ・効果音と組み、GIF・WebM を端末の中で。,"Turn a Markdown+TOON manuscript's headings and figures into frames, time them with speech, SFX and images, then make a GIF or WebM locally."
   simulation,"",🪄 4次元ポケットシミュレーション,槽と弁の回路で薬・原子核・熱・炭素を並べ、熱拡散・三体・ブラウン運動・森林火災・うなりをその場で動かす。,"Tank-and-valve circuits side by side, plus heat, three bodies, random walks, forest fire and beats live."
@@ -2212,14 +2212,14 @@ words[52]{name,text}:
   g_area,Google Maps（範囲）
   a_area,Apple Maps（範囲）
 places[8]{id,label,lat,lon}:
-  tokyo-station,東京駅,35.681236,139.767125
-  nagoya-station,名古屋駅,35.170915,136.881537
-  osaka-station,大阪駅,34.702485,135.495951
-  kyoto-station,京都駅,34.985849,135.758767
   sapporo-station,札幌駅,43.068661,141.350755
-  hakata-station,博多駅,33.589728,130.420727
-  nagoya-dome,バンテリンドーム ナゴヤ,35.185833,136.947778
+  tokyo-station,東京駅,35.681236,139.767125
   mount-fuji,富士山（剣ヶ峰）,35.360556,138.727778
+  nagoya-station,名古屋駅,35.170915,136.881537
+  nagoya-dome,バンテリンドーム ナゴヤ,35.185833,136.947778
+  kyoto-station,京都駅,34.985849,135.758767
+  osaka-station,大阪駅,34.702485,135.495951
+  hakata-station,博多駅,33.589728,130.420727
 tokyo[2]{name,text}:
   link,この地点の地図URL・座標ピン留め
   noscript,座標の入力・ピン留めにはJavaScriptが必要です。
@@ -2436,7 +2436,7 @@ hints[4]{target,title,text}:
 
 ```toon
 app: motion
-words[147]{name,text}:
+words[148]{name,text}:
   audio_exporting,💾 音声のみの WebM を書き出し中…
   audio_exporting_en,Exporting audio-only WebM…
   audio_saved,💾 audio-kobo.webm を書き出しました。
@@ -2520,10 +2520,10 @@ words[147]{name,text}:
   studio_appearance_font_en,Font
   studio_appearance_size,サイズ（px）
   studio_appearance_size_en,Size (px)
-  studio_appearance_bold,𝐁 太字
-  studio_appearance_bold_en,𝐁 Bold
-  studio_appearance_italic,𝐼 斜体
-  studio_appearance_italic_en,𝐼 Italic
+  studio_appearance_bold,太字
+  studio_appearance_bold_en,Bold
+  studio_appearance_italic,斜体
+  studio_appearance_italic_en,Italic
   studio_appearance_reset,見た目を元に戻す
   studio_appearance_reset_en,Reset appearance
   studio_track_appearance,トラックの見た目
@@ -2548,20 +2548,21 @@ words[147]{name,text}:
   voice_remote_en,Browser remote service
   remove_track,トラックを削除
   remove_track_en,Remove track
-  extra_tracks_note,表示と読み上げは別です。各行の末尾に |1200 で表示・読み上げの区間を指定できます。声はブラウザが使えるものからトラックごとに選べます。読み上げ音声はWebMに入りません。
+  export_note,🔇 読み上げ音声は 💾 WebM に入りません。
+  extra_tracks_note,表示と読み上げは別です。各行の末尾に |1200 で表示・読み上げの区間を指定できます。声はブラウザが使えるものからトラックごとに選べます。
   extra_tracks_note_en,Display and narration are independent. Append |1200 to set a cue duration in milliseconds. Choose a browser-supported voice per narration track. Speech synthesis is not recorded in WebM.
   sound,🔊 サウンド
   speech,🗣️ 読み上げ
   speech_note,1行が1フレーズ。任意で `|1200` のように長さ（ms）を付けます。未指定は文字数から見積ります。
   speech_example,"画面右上の共有ボタンを押します|4000\nPDF形式を選んで保存します|4000\n保存したファイルを確認します|4000"
   sfx,💿 効果音
-  sfx_note,音声ファイルを追加し、開始時刻（秒）を書きます。端末の中だけです。
+  sfx_note,下の 📂 効果音 で音声ファイルを追加し、開始時刻（秒）を書きます。端末の中だけです。
   sfx_open,📂 効果音
   sfx_io,効果音を追加
   sfx_list,効果音クリップ
   visual,🎞 映像
   gif,🎞 GIF・画像
-  gif_note,追加順がタイムライン上のコマです。各コマの表示時間（ms）を変えられます。
+  gif_note,下の 📂 画像・GIF で追加した順がタイムライン上のコマです。各コマの表示時間（ms）を変えられます。
   gif_open,📂 画像・GIF
   gif_io,GIF・画像を追加
   hold,既定の長さ
@@ -2600,6 +2601,17 @@ words[147]{name,text}:
 | 💾 WebM | 同じタイムラインを WebM に書き出し（字幕＋効果音。合成音声はプレビュー用） |
 | 🧾 / 📂 計画 | 計画を TOON 原本で書き出し、TOON・JSON を読み込む（媒体ファイルは再選択） |
 | 🎞 GIF | コマを GIF に。📐 大きさ・⏱ 長さ・🔁 順・🏷 字幕・💨 にじみ・👆 指し示し → ▶ つくる → ⬇ 保存 |
+
+## 💡 ヒント
+
+```toon
+hints[5]{target,title,text}:
+  "#motion-draw",🎨 コマにする,原稿の見出しと図を、読み上げ・映像・GIF に一度に入れます。
+  "#gif-make",🎞 ▶ つくる,🎨 のあと押すと、見出しを字幕にした GIF ができます。
+  "#video-speech",🗣️ 読み上げ,資料の PDF 保存手順の見本のように、フレーズ単位で字幕と読み上げを進めます。
+  "#video-clips",🎞 GIF・画像,音楽工房のトラックと同じく、コマをタイムラインに並べます。
+  "#video-export",💾 WebM,動画ファイルが要るときだけ書き出します。普段は ▶ のプレビューで足ります。
+```
 
 ## 📝 原稿の例
 
@@ -2646,17 +2658,6 @@ Story を選ぶと、読み上げ欄の文章と指定時間を字幕にした�
 場面や注目点を指定する場合は、図を `diagram`、公式の第2版の原稿または第1版のショット計画を `story` に入れた JSON を開きます。
 「💾 WebM」で表示中の Story を出力します。HTTPS または localhost で、VP9 と Opus の WebCodecs エンコードに対応したブラウザが必要です。
 処理中の「■ 停止」は書き出しを中止します。「タイムラインに戻る」で元の編集内容に戻ります。
-
-## 💡 ヒント
-
-```toon
-hints[5]{target,title,text}:
-  "#motion-draw",🎨 コマにする,原稿の見出しと図を、読み上げ・映像・GIF に一度に入れます。
-  "#gif-make",🎞 ▶ つくる,🎨 のあと押すと、見出しを字幕にした GIF ができます。
-  "#video-speech",🗣️ 読み上げ,資料の PDF 保存手順の見本のように、フレーズ単位で字幕と読み上げを進めます。
-  "#video-clips",🎞 GIF・画像,音楽工房のトラックと同じく、コマをタイムラインに並べます。
-  "#video-export",💾 WebM,動画ファイルが要るときだけ書き出します。普段は ▶ のプレビューで足ります。
-```
 
 ---
 
@@ -2913,11 +2914,11 @@ hints[4]{target,title,text}:
 
 # 🎵 音楽工房
 
-歌詞・コード進行・曲順を組んで作曲します。4 種の試験音を、無加工・LPF・HPF・BPF で聴き比べられます。
+歌詞・コード進行・曲順を組んで作曲します。4 種の試験音を、無加工・LPF・HPF・BPF で聴き比べられます。音変えは 1024 の仮想パッドに、波形・楽器・ドラム・効果音を音の高さごとに並べて保持し、チャネルのプルダウンから呼び出します。サンプラーの録音は同じ場所で、選んだパッドに登録できます。
 
 ```toon
 app: listen-compose
-words[191]{name,text}:
+words[209]{name,text}:
   sine,〰️ 正弦波（440 Hz）
   chord,🎹 A メジャーコード
   noise,🌫️ ノイズ（シード固定）
@@ -2971,10 +2972,10 @@ words[191]{name,text}:
   studio_appearance_font_en,Font
   studio_appearance_size,サイズ（px）
   studio_appearance_size_en,Size (px)
-  studio_appearance_bold,𝐁 太字
-  studio_appearance_bold_en,𝐁 Bold
-  studio_appearance_italic,𝐼 斜体
-  studio_appearance_italic_en,𝐼 Italic
+  studio_appearance_bold,太字
+  studio_appearance_bold_en,Bold
+  studio_appearance_italic,斜体
+  studio_appearance_italic_en,Italic
   studio_appearance_reset,見た目を元に戻す
   studio_appearance_reset_en,Reset appearance
   studio_track_appearance,トラックの見た目
@@ -3109,6 +3110,24 @@ words[191]{name,text}:
   song_opened,"📂 {name}（{shown} / {count} トラック）"
   song_cannot_open,"開けません: "
   song_all_muted,ミュートを解除してください。
+  song_channel,チャネル
+  song_pad_family,種類
+  song_pad,仮想パッド
+  song_pad_all,すべて
+  song_pad_wave,波形
+  song_pad_instrument,楽器
+  song_pad_drum,ドラム
+  song_pad_sfx,効果音
+  song_pad_preview,パッドを鳴らす
+  song_pad_assign,選択チャネルに割り当て
+  song_pad_hint,1024 の仮想パッドに、波形・楽器・ドラム・効果音を音の高さごとに保持します。サンプラーの録音は選んだパッドに登録できます。
+  song_pad_ready,"{count} 個の仮想パッド"
+  song_pad_assigned,"{channel} に {pad} を割り当てました。"
+  song_pad_empty,仮想パッドは音源の一覧を読んでから選べます。
+  song_pad_register,このパッドに登録
+  song_pad_registered,"{pad} に録音を登録しました。"
+  song_pad_need_sample,先にサンプラーで録音してください。
+  song_pad_sample,録音
 abbr[8]{name,text}:
   Hz,Hertz（1秒あたりの振動数）
   bit,bit（量子化ビット数）
@@ -3520,7 +3539,7 @@ commands[18]:
   - name: "ask"
     icon: "🤖"
     args: "[--nli] TEXT"
-    does: "小さな LLM に聞く（llama.cpp をページの中で。初回だけモデルを読む）。質問が名指すリポジトリの要約・台帳の概念と直前の 🧯 を添え、⚖️ Jev が選んだ 🔌 MCP の道具をモデルが呼ぶ。--nli で候補がないときだけ端末内の判定モデルを使う（初回約 470 MB）。"
+    does: "小さな LLM に聞く（llama.cpp をページの中で。初回だけモデルを読む）。質問が名指すリポジトリの要約・台帳の概念と直前の 🧯 を添え、⚖️ Jev が選んだ 🔌 MCP の道具をモデルが呼ぶ。--nli で候補がないときだけ端末内の判定モデルを使う（初回約 107 MB）。"
     book: "🧯 失敗 · 🤖 LLM"
     chip: true
     examples[1]: "/ask オントロジーの台帳はどのリポジトリにある？"
@@ -3579,7 +3598,7 @@ kinds[6]:
     aliases[1]: "テスト"
   - name: "data"
     icon: "📊"
-words[168]:
+words[169]:
   - name: "help_heading"
     text: "## 💬 コマンド"
   - name: "help_command_column"
@@ -3852,8 +3871,10 @@ words[168]:
     text: "⌨️ もしかして `{typed}`"
   - name: "script_python_failed"
     text: "⚠️ Python: {error} · 送信で再試行"
+  - name: "script_ask_unavailable"
+    text: "⚠️ 🧠 この端末では /ask のモデルを読み込めません（メモリ未観測か不足）。モデルなしで使える /find・/guide・/here をどうぞ。"
   - name: "script_nli_loading"
-    text: "⏳ ⚖️ 判定モデル（初回 約470 MB）…"
+    text: "⏳ ⚖️ 判定モデル（初回 約107 MB）…"
   - name: "script_warm"
     text: "🔥 /ask の 🤖 llama.cpp を先に温めますか？ 📦 約 560 MB（初回だけ・あとはブラウザが保持）· 📶 Wi-Fi 推奨"
   - name: "script_warm_frugal"
@@ -3893,7 +3914,7 @@ words[168]:
   - name: "page_expect_typo"
     text: "⌨️ もしかして: 入力ミスに近いコマンドや引数を提案する"
   - name: "page_expect_ask"
-    text: "🤖 質問を送ると初回だけ約 560 MB のモデルを読み、端末の中で答える（⚡ WebGPU があれば GPU、なければ 🧮 CPU 1 スレッド）。`/ask --nli 質問` は候補が空のときに判定モデルを端末内に読み込む（初回のみ約 470 MB）。⚖️ Jev が渡した道具と 🔧 モデルが呼んだ道具（✅ 実行・❌ 渡していない／型が合わない）を答えの上に並べる"
+    text: "🤖 質問を送ると初回だけ約 560 MB のモデルを読み、端末の中で答える（⚡ WebGPU があれば GPU、なければ 🧮 CPU 1 スレッド）。`/ask --nli 質問` は候補が空のときに判定モデルを端末内に読み込む（初回のみ約 107 MB）。⚖️ Jev が渡した道具と 🔧 モデルが呼んだ道具（✅ 実行・❌ 渡していない／型が合わない）を答えの上に並べる"
   - name: "page_label"
     text: "横断チャット"
   - name: "page_description"

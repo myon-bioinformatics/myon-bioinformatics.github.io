@@ -10,7 +10,7 @@ from urllib.parse import urlencode
 def manuscript(text):
     """📍 The tool's title, words and places from its manuscript (docs/site.md#maps): its ``# `` line, and what its ``app: maps`` fence
     carries, ``words`` (name, text: PySaiyanWeBoo's coordinates part, a word left out stays English), ``places`` (id, label, lat, lon: the
-    representative places to pick from, the first is where the map starts) and ``tokyo`` (name, text: ``link`` on a sheet of Parallel Tokyo,
+    representative places to pick from; their order does not set the default point) and ``tokyo`` (name, text: ``link`` on a sheet of Parallel Tokyo,
     ``noscript`` without JavaScript)."""
     title = re.match(r'# (.+)\n', text)
     data = _rich['app_data'](text, 'maps')
@@ -43,10 +43,13 @@ def tokyo_points(cities):
 
 
 def map_spec(places=None):
-    """📍 The coordinates part's spec: the manuscript's places (the first is where it starts), 📌 pins and share on."""
-    places = PLACES if places is None else places
-    first = places[0]
-    return {'id': 'map', 'point': {'lat': first['lat'], 'lon': first['lon'], 'label': first['label']}, 'radius': 100, 'pins': 'portfolio-map-pins/1', 'share': True,
+    """📍 The coordinates part's spec: the manuscript's places (Tokyo Station by id; custom lists start at their first point), 📌 pins and share on."""
+    if places is None:
+        places = PLACES
+        point = next(row for row in places if row['id'] == 'tokyo-station')
+    else:
+        point = places[0]
+    return {'id': 'map', 'point': {'lat': point['lat'], 'lon': point['lon'], 'label': point['label']}, 'radius': 100, 'pins': 'portfolio-map-pins/1', 'share': True,
             'places': places, 'words': WORDS}
 
 

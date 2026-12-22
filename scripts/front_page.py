@@ -169,8 +169,9 @@ def project_catalog(catalog: dict, curated: list, samples=frozenset()) -> list[d
     (``manuscript()["projects"]``, which ``projects.json`` publishes).
 
     The catalog owns name and URL; curation only adds a description and topics, and entries for repositories that are
-    not in the catalog are ignored. ``samples`` (lower-case names) are the repositories whose 🎥 moving sample of their
-    Pages was recorded for this build (``media/pages/<name>.gif``, project_pages.py --record-samples)."""
+    not in the catalog are ignored. Curated repositories come first, in the manuscript's order (related ones side by side);
+    the rest follow in the catalog's order. ``samples`` (lower-case names) are the repositories whose 🎥 moving sample of
+    their Pages was recorded for this build (``media/pages/<name>.gif``, project_pages.py --record-samples)."""
     if not isinstance(catalog.get('repos'), list):
         raise ValueError('Invalid repository catalog')
     overrides = {}
@@ -238,10 +239,15 @@ def _json_scalar(value) -> str:
     return f'<span class="json-number">{_e(json.dumps(value))}</span>'
 
 
+def _japanese(text: str) -> bool:
+    """🈳 Kana or kanji anywhere in ``text``: a source record written in Japanese gets lang="ja"."""
+    return re.search(r'[\u3040-\u30ff\u4e00-\u9fff]', text) is not None
+
+
 def json_lines(value, indent: int = 0, key: str | None = None, comma: str = '') -> str:
     """``value`` as indented JSON lines (what ``JSON.stringify(value, null, 2)`` would print, with links for URLs).
 
-    ``comma`` is the HTML after the value: ``_COMMA`` between siblings, ``_LAST_COMMA`` where the page script decides."""
+    ``comma`` is the HTML after the value: ``_COMMA`` between siblings, nothing after the last."""
     head = f'<div class="json-line" style="--indent: {indent}">' + (f'<span class="json-key">"{_e(key)}"</span>: ' if key is not None else '')
     close = lambda mark: f'<div class="json-line" style="--indent: {indent}"><span class="json-punctuation">{mark}</span>{comma}</div>'
     if isinstance(value, list):
@@ -255,7 +261,6 @@ def json_lines(value, indent: int = 0, key: str | None = None, comma: str = '') 
 
 
 _COMMA = '<span class="json-punctuation">,</span>'
-_LAST_COMMA = '<span class="json-punctuation" data-comma>,</span>'      # the page script drops the one after the last shown item
 
 
 def profile_html(profile: dict, notation: str) -> str:
@@ -453,10 +458,10 @@ def documents_html(root: Path, documents) -> str:
         if not re.fullmatch(r'[a-z][a-z0-9-]{0,31}', entry['id']) or entry['id'] in seen:
             raise ValueError('a document id is a unique lowercase token')
         seen.add(entry['id'])
-        note_lang = ' lang="ja"' if 'note' in entry and re.search(r'[\u3040-\u30ff\u4e00-\u9fff]', entry['note']) else ''
+        note_lang = ' lang="ja"' if 'note' in entry and _japanese(entry['note']) else ''
         note = f'      <p class="section-sub"{note_lang}>{_e(entry["note"])}</p>\n' if 'note' in entry else ''
         article_html = table_bars(markdown_fragment(root, entry['source']))
-        if re.search(r'[\u3040-\u30ff\u4e00-\u9fff]', article_html):
+        if _japanese(article_html):
             article_html = f'<div lang="ja">{article_html}</div>'
         parts.append(f'    <section id="{entry["id"]}" class="container document" aria-label="{_a(entry["title"])}">\n      <h2>{_e(entry["title"])}</h2>\n{note}'
                      f'      <article class="document-markdown">{article_html}</article>\n    </section>\n\n')
@@ -560,6 +565,8 @@ def head_html(style, *, description: str) -> str:
   <meta name="theme-color" content="#0b0b0c" media="(prefers-color-scheme: dark)">
   <meta property="og:title" content="myon-bioinformatics — Portfolio">
   <meta property="og:description" content="{_a(description)}">
+  <link rel="canonical" href="{_a(_site_url)}">
+  <meta property="og:url" content="{_a(_site_url)}">
   <meta property="og:image" content="{_a(_site_url + 'assets/brand/myon-profile-icon.png')}">
   <meta name="twitter:card" content="summary">
   <link rel="icon" href="./favicon.ico" sizes="16x16 32x32 48x48">
@@ -660,7 +667,7 @@ def repository_details(projects, demos):
     # Repository descriptions and evidence captions are verbatim source records,
     # not interface labels. Identify their original language as for documents_html.
     def source_attrs(text):
-        return {'lang': 'ja'} if re.search(r'[\u3040-\u30ff\u4e00-\u9fff]', text) else {}
+        return {'lang': 'ja'} if _japanese(text) else {}
 
     rows = ''.join(h.tag('li', h.trusted_html(_link(p['url'], p['name'])),
                         h.tag('p', p['desc'], attrs=source_attrs(p['desc'])),

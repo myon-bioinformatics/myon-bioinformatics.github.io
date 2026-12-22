@@ -990,17 +990,27 @@ def test_simplex_cells_reorders_the_provider_without_changing_its_scripts():
     fragment = ('<html><head><title>🌡️ ヒートマップ | DRAgoWing</title></head><body>'
                 '<header><h1 class="ui-title">🌡️ ヒートマップ</h1></header>'
                 '<section><form id="heatmap-form"></form></section>'
-                '<section><details class="hm-details" id="table-details" open hidden>'
+                '<section data-heatmap-result><section class="ui-panel" aria-labelledby="preview-heading">'
+                '<h2 id="preview-heading">プレビュー</h2><div id="legend" hidden></div><div id="view"></div>'
+                '<details class="hm-details" id="table-details" open hidden>'
                 '<summary>🧮 セル（数値・= で始まる式を直接書ける）</summary>'
-                '<table id="data-table"></table></details></section>'
+                '<table id="data-table"></table></details></section><div><p id="downloads"></p></div></section>'
                 '<script type="module">const literal="上の入力欄";</script></body></html>')
     actual = PAGES.simplex_cells_document(fragment, source)
     assert actual.index('id="data-table"') < actual.index('id="heatmap-form"')
-    assert actual.count('id="data-table"') == 1
+    assert actual.count('id="data-table"') == 1 and actual.count('id="view"') == 1
+    # 🧮 | 🌡️ the table and the preview (figure, legend) share one row above the data controls; the downloads stay put
+    row = actual[actual.index('<div class="ui-grid" data-simplex-workspace>'):actual.index('id="heatmap-form"')]
+    assert row.index('id="data-table"') < row.index('id="preview-heading"') < row.index('id="view"')
+    assert actual.index('id="heatmap-form"') < actual.index('id="downloads"')
+    assert 'main:has(#export-axes:checked) #legend{display:none!important}' in actual   # 🏷️ one legend, not two
+    assert '[data-heatmap-workspace]{grid-template-columns:minmax(0,1fr)}' in actual      # ⚙️ settings on one full-width panel
     assert actual[actual.index('<script'): ] == fragment[fragment.index('<script'): ]
     assert '<h1 class="ui-title">🧮 表作成工房</h1>' in actual
     with pytest.raises(ValueError, match="layout changed"):
         PAGES.simplex_cells_document("<main></main>", source)
+    with pytest.raises(ValueError, match="preview layout changed"):
+        PAGES.simplex_cells_document(fragment.replace('aria-labelledby="preview-heading"', ''), source)
     if "simplex-cells" in MADE:
         panel = shell_panel("simplex-cells")
         assert panel.index('id="data-table"') < panel.index('id="heatmap-form"')
@@ -2279,6 +2289,7 @@ def test_front_page_catalog_shows_active_repositories_and_curation_cannot_overri
     assert projects['Future']['desc'] == 'New README summary'                            # a refreshed repository needs no curated card
     assert projects['Bare']['desc'] == 'Explore the source and README on GitHub.'
     assert [p['name'] for p in front.project_catalog(catalog, [])] == ['Kept', 'Future', 'Bare']   # no curation at all
+    assert [p['name'] for p in front.project_catalog(catalog, [{'name': 'Bare'}, {'name': 'Kept'}])] == ['Bare', 'Kept', 'Future']   # 🧭 curation order first
     with pytest.raises(ValueError, match='Invalid repository catalog'):                  # a broken catalog fails the build
         front.project_catalog({}, curated)
 
@@ -2303,7 +2314,7 @@ def test_the_front_page_is_three_pages_of_consoles_with_optional_search_and_info
     pages = [part for part in re.split(r'^---$', text, flags=re.M)]
     assert len(pages) == 3 and '## 🧑‍💻 Profile' in pages[0] and pages[1].lstrip().startswith('## 📦 Projects') and pages[2].lstrip().startswith('## 🧰 Tools')
     page = (SITE / 'index.html').read_text(encoding='utf-8')
-    assert re.findall(r'<section id="([^"]+)" class="container', page) == ['profile', 'projects', 'tools']
+    assert re.findall(r'<section id="([^"]+)" class="container', page) == ['tools', 'projects', 'profile']
     catalog = [repo for repo in json.loads((ROOT / 'api/repos.json').read_text(encoding='utf-8'))['repos'] if not repo.get('archived')]
     shelf = lambda key: page[page.index(f'id="{key}-shelf"'):page.index('</ul></section>', page.index(f'id="{key}-shelf"'))]
     assert shelf('projects').count('<a class="ui-console"') == len(catalog)
@@ -2690,6 +2701,11 @@ def test_both_pages_carry_share_and_theme_meta():
         assert 'property="og:title"' in page and 'property="og:description"' in page, name
         assert 'property="og:image" content="https://myon-bioinformatics.github.io/assets/brand/myon-profile-icon.png"' in page, name
         assert 'name="twitter:card" content="summary"' in page, name
+    # 🔗 #735 C: each page names its own published address once, as canonical and og:url.
+    for name, url in (("index.html", "https://myon-bioinformatics.github.io/"), (PAGES.SHELL_PAGE, "https://myon-bioinformatics.github.io/tools/")):
+        page = (SITE / name).read_text(encoding="utf-8")
+        assert page.count('rel="canonical"') == 1 and f'<link rel="canonical" href="{url}">' in page, name
+        assert f'<meta property="og:url" content="{url}">' in page, name
 
 
 def test_home_screen_tool_page_shortcuts_open_that_page_and_show_an_icon():
@@ -3100,6 +3116,10 @@ def test_chat_manuscript_says_what_the_code_does():
     assert [label.split(' /')[1] for label, _ in chips] == ['help', 'here', 'ask']
     script = PAGES.CHAT_JS
     assert script.count('\\/ask') == 1 and 'const ASK = /^\\s*\\/ask' in script                     # 🤖 one /ask pattern in the page
+    assert script.index('generateAnswer.plan().model') < script.index('await judgeAsk(text,reply)')    # 🧠 no model fits: guard before the NLI judge, messages, or tools
+    assert all('/' + name in CHAT.WORDS['script_ask_unavailable'] for name in ('find', 'guide', 'here'))
+    assert '107 MB' in CHAT.COMMANDS['ask'][2] and '107 MB' in CHAT.WORDS['script_nli_loading']   # ⚖️ q8, not the fp32 size
+    assert '470 MB' not in CHAT.COMMANDS['ask'][2] + CHAT.WORDS['script_nli_loading'] + CHAT.WORDS['page_expect_ask']
     assert 'cfg.report.rows' in script and 'cfg.report.cell' in script and '120' not in script
 
 
@@ -3794,8 +3814,8 @@ def test_chat_record_indexes_every_repository_and_the_page_runs_the_pinned_modul
                        if util.find_spec(n).submodule_search_locations else {f'{n}.py': Path(util.find_spec(n).origin)})
     assert sources == {'chat.py': (ROOT / 'scripts/chat.py').read_text(encoding='utf-8'),
                        'chat.md': SITE_READ('docs/site.md#💬 横断チャットのコマンド'),   # 💬 the commands' manuscript
-                       **{f'toon_format/{f.name}': f.read_text(encoding='utf-8')
-                          for f in sorted((ROOT / 'vendor/toon_format').glob('*.py'))},
+                       **{f'toon_format/{f.name}': f.read_text(encoding='utf-8')   # 📦 the codec with its license, as every room ships it
+                          for f in sorted((ROOT / 'vendor/toon_format').iterdir()) if f.suffix == '.py' or f.name == 'LICENSE'},
                        **{name: f.read_text(encoding='utf-8') for n in CHAT.MODULES for name, f in files(n).items()}}
     assert {'errlib/triage.py', 'errlib/__init__.py', 'errlib/junit_redact.py'} <= set(sources)
     assert sources['xprobe.py'] == (ROOT / 'vendor/xprobe.py').read_text(encoding='utf-8')

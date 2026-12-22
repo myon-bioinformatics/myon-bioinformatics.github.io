@@ -31,7 +31,7 @@ VIDEO_TRACK_SIZES = {"speech": 36}   # 🗣️ the caption over a 720 × 1280 fr
 
 SCRIPT_WORDS = ("speech", "sfx", "gif", "captions", "timeline", "no_timeline", "empty", "exporting", "playing", "no_webm", "saved_webm",
                 "mp4_exporting", "mp4_saved", "mp4_unavailable", "audio_exporting", "audio_saved",
-                "studio_track_choose", "studio_appearance_color", "studio_appearance_font", "studio_appearance_size",
+                "studio_track_choose", "studio_appearance_all", "studio_appearance_color", "studio_appearance_font", "studio_appearance_size",
                 "studio_appearance_bold", "studio_appearance_italic", "studio_appearance_reset", "studio_track_appearance",
                 "add_display", "add_speech", "display_track",
                 "annotation", "annotation_text", "annotation_box", "annotation_arrow",
@@ -50,27 +50,35 @@ CSS = """
 #video-stage{position:relative;width:min(100%,22.5rem);aspect-ratio:9/16;margin:0 auto 1rem;border:1px solid var(--ui-border);border-radius:8px;background:#111;overflow:hidden}
 @media(max-width:600px){#video-stage{width:min(100%,22.5rem,23.625vh)}}
 #video-stage img,#video-stage canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#111}
-#video-caption{position:absolute;left:0;right:0;bottom:0;margin:0;padding:.75rem 1rem;color:#fff;text-align:center;font:600 1rem/1.35 var(--ui-font);text-shadow:0 1px 2px #000;background:linear-gradient(transparent,rgba(0,0,0,.65))}
-#video-overlays{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;gap:.2rem;padding:.4rem;overflow:hidden;pointer-events:none}
+#video-caption{position:absolute;left:0;right:0;bottom:0;margin:0;padding:8px 16px;color:#fff;text-align:center;font:600 1rem/1.35 var(--ui-font);text-shadow:0 1px 2px #000;background:linear-gradient(transparent,rgba(0,0,0,.65))}
+#video-overlays{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;gap:8px;padding:8px;overflow:hidden;pointer-events:none}
 #video-annotations{position:absolute;inset:0;pointer-events:none}
 #video-annotations svg{display:block;width:100%;height:100%}
-[data-annotation-fields]{display:flex;flex-wrap:wrap;align-items:end;gap:.35rem .6rem}
+[data-annotation-fields]{display:flex;flex-wrap:wrap;align-items:end;gap:8px 16px}
 [data-annotation-fields] label{display:grid}
 #video-overlays:not(:has(*)){display:none}
 #video-overlays>span{max-width:100%;overflow-wrap:anywhere;background:#111d;padding:.15em .4em;text-align:center}
-#video-lab fieldset{margin:.75rem 0;padding:.75rem;border:1px solid var(--ui-border);border-left:4px solid var(--studio-track-color,var(--ui-border));border-radius:8px}
-.ui-studio-track-appearance{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;margin:.5rem 0}
-.ui-studio-track-appearance label{display:flex;align-items:center;gap:.35rem}
+#video-lab fieldset{margin:16px 0;padding:16px;border:1px solid var(--ui-border);border-left:4px solid var(--studio-track-color,var(--ui-border));border-radius:8px}
+.ui-studio-track-appearance{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;margin:8px 0}
+.ui-studio-track-appearance label{display:flex;align-items:center;gap:8px;white-space:nowrap;max-width:100%}
+#video-lab :is(.ui-studio-row,.ui-studio-track-appearance) :is(.ui-button,select,input:not([type=checkbox],[type=color],[type=file])){block-size:48px;padding-block:0;box-sizing:border-box}
+#video-lab :is(.ui-studio-row,.ui-studio-track-appearance) .ui-button{display:inline-flex;align-items:center}
+#video-lab .ui-studio-track-appearance select{padding:8px}
+#video-lab .ui-studio-track-appearance input[type=number]{width:8ch;min-width:0}
+#video-lab .ui-studio-track-appearance input[type=text]{width:16ch}
+#video-lab input[type=color]{flex:none;inline-size:48px;block-size:48px;padding:0}
 #video-lab textarea,#video-lab input[type=text]{width:100%}
 #motion-script{font-family:var(--ui-font-mono,monospace)}
 #video-lab input[type=number]{width:min(8rem,100%)}
-#video-clips{list-style:none;margin:.5rem 0 0;padding:0;display:grid;gap:.35rem}
-#video-clips li{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;padding:.35rem .5rem;border:1px solid var(--ui-border);border-radius:6px}
-#video-clips img{width:2.5rem;height:2.5rem;object-fit:cover;border-radius:4px;background:#222}
+#video-clips{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:8px}
+#video-clips li{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px;border:1px solid var(--ui-border);border-radius:6px}
+#video-clips img{width:40px;height:40px;object-fit:cover;border-radius:4px;background:#222}
 #video-layer-view{white-space:pre-wrap;overflow-wrap:anywhere;max-width:100%;max-height:24rem;overflow:auto;padding:12px;border:1px solid var(--ui-border);border-radius:8px}
 #video-timeline:empty,#video-archify:not([hidden]) ~ :is(#video-timeline,[data-video-workspace],#video-layer-view){display:none}
 #video-stage:has(>img[hidden]):has(>canvas[hidden]):not(:has(#video-annotations svg)){width:100%;aspect-ratio:auto;min-height:5rem;display:grid;align-items:center}
-#video-stage:has(>img[hidden]):has(>canvas[hidden]) #video-caption{position:relative;background:none}
+#video-stage:has(>img[hidden]):has(>canvas[hidden]){background:var(--ui-panel)}
+#video-stage:has(>img[hidden]):has(>canvas[hidden]) #video-caption{position:relative;background:none;color:var(--ui-fg);text-shadow:none}
+@media(min-width:800px){[data-video-preview]{position:sticky;top:8px;max-block-size:calc(100vh - 16px);overflow:auto}}
 """
 
 EDITOR_HTML = """
@@ -85,6 +93,7 @@ EDITOR_HTML = """
     <label class="ui-button" title="{open_plan_io}">{open_plan}<input type="file" id="video-open-plan" accept=".toon,application/json,.json" hidden data-chrome-io="{open_plan_io}"></label>
   </div>
   <p class="ui-status" id="video-status" role="status">{ready}</p>
+  <p class="ui-muted" id="video-export-note">{export_note}</p>
   <section id="video-archify" hidden>
     <div class="ui-studio-row">
       <button class="ui-button" type="button" id="video-diagram">{drawing}</button>
@@ -112,19 +121,9 @@ EDITOR_HTML = """
     </select>
   </label>
   <pre id="video-layer-view" tabindex="0" data-chrome-copy="{layers}" hidden></pre>
+  {gif_maker}
     </section>
     <section data-video-tracks aria-label="{tracks}">
-  <div data-video-appearance-host aria-label="{studio_track_appearance}"></div>
-  <details class="ui-panel">
-    <summary>{add_tracks}</summary>
-    <p class="ui-muted">{extra_tracks_note}</p>
-    <div class="ui-studio-row">
-      <button type="button" class="ui-button" id="video-add-display">{add_display}</button>
-      <button type="button" class="ui-button" id="video-add-speech">{add_speech}</button>
-      <button type="button" class="ui-button" id="video-add-annotation">{add_annotation}</button>
-      <button type="button" class="ui-button" id="video-annotation-gif" data-chrome-io="{annotation_gif}" hidden>{annotation_gif}</button>
-    </div>
-  </details>
   <details class="ui-panel" open data-motion-script>
     <summary>{script}</summary>
     <p class="ui-muted">{script_note}</p>
@@ -136,7 +135,7 @@ EDITOR_HTML = """
     <fieldset class="ui-field" data-video-track="speech" style="--studio-track-color:{speech_color}">
       <legend>{speech}</legend>
       <p class="ui-muted">{speech_note}</p>
-      <textarea class="ui-input" id="video-speech" data-ui-draft="portfolio-video-speech" rows="5" autocomplete="off" autocapitalize="sentences" placeholder="{speech_example}">{speech_example}</textarea>
+      <textarea class="ui-input" id="video-speech" aria-label="{speech}" data-ui-draft="portfolio-video-speech" rows="5" autocomplete="off" autocapitalize="sentences" placeholder="{speech_example}">{speech_example}</textarea>
       <div id="video-speech-options"></div>
     </fieldset>
     <div id="video-extra-speech"></div>
@@ -158,10 +157,21 @@ EDITOR_HTML = """
       <p class="ui-muted">{gif_note}</p>
       <div class="ui-studio-row">
         <label class="ui-button">{gif_open}<input type="file" id="video-gif-files" accept="image/*,.gif" multiple hidden data-chrome-io="{gif_io}"></label>
-        <label>{hold} <input class="ui-input" type="number" id="video-hold-ms" data-ui-draft="portfolio-video-hold-ms" value="1000" min="40" max="20000" step="10" required> ms</label>
+        <label>⏱ {hold} <input class="ui-input" type="number" id="video-hold-ms" data-ui-draft="portfolio-video-hold-ms" value="1000" min="40" max="20000" step="10" required> ms</label>
       </div>
       <ul id="video-clips" aria-label="{clips}"></ul>
     </fieldset>
+  </details>
+  <div data-video-appearance-host aria-label="{studio_track_appearance}"></div>
+  <details class="ui-panel">
+    <summary>{add_tracks}</summary>
+    <p class="ui-muted">{extra_tracks_note}</p>
+    <div class="ui-studio-row">
+      <button type="button" class="ui-button" id="video-add-display">{add_display}</button>
+      <button type="button" class="ui-button" id="video-add-speech">{add_speech}</button>
+      <button type="button" class="ui-button" id="video-add-annotation">{add_annotation}</button>
+      <button type="button" class="ui-button" id="video-annotation-gif" data-chrome-io="{annotation_gif}" hidden>{annotation_gif}</button>
+    </div>
   </details>
     </section>
   </div>
@@ -1133,8 +1143,9 @@ refreshPreview();
 """.replace("VIDEO_DEFAULT_COLORS", json.dumps(VIDEO_TRACK_COLORS)).replace("VIDEO_DEFAULT_SIZES", json.dumps(VIDEO_TRACK_SIZES))
 
 
-def editor_html() -> str:
-    """EDITOR_HTML in the manuscript's words (escaped; a `code` span in a note stays code, a line break in a placeholder stays one)."""
+def editor_html(gif_maker: str = "") -> str:
+    """EDITOR_HTML in the manuscript's words (escaped; a `code` span in a note stays code, a line break in a placeholder stays one),
+    with ``gif_maker`` (trusted HTML) under the preview: 🖼 → 🎞 read in one column."""
     text = {name: html.escape(value, quote=True).replace("\n", "&#10;") for name, value in WORDS.items()}
     for name in ("speech_note", "sfx_note", "gif_note"):
         text[name] = re.sub(r"`([^`]+)`", r'<code translate="no">\1</code>', text[name])
@@ -1145,16 +1156,18 @@ def editor_html() -> str:
     colors = VIDEO_TRACK_COLORS
     return EDITOR_HTML.format_map(dict(text, title=html.escape(TITLE, quote=False), words=attribute(said), room=attribute(room),
                                        scenes=attribute(scenes), look=attribute(_RM["motion_look"](EXAMPLE)),
-                                       example=html.escape(EXAMPLE, quote=False),
+                                       example=html.escape(EXAMPLE, quote=False), gif_maker=gif_maker,
                                        speech_color=colors["speech"], sfx_color=colors["sfx"], gif_color=colors["gif"]))
 
 
 def motion_document(ui) -> str:
-    """Panel HTML: the studio, then PySaiyanWeBoo's 🎞 GIF maker (gif.js) that 🎨 fills, with the studio module beside the card folder."""
-    gif = ui.gif_maker_html(id="gif", filename="motion.gif")
+    """Panel HTML: the studio with PySaiyanWeBoo's 🎞 GIF maker (gif.js) that 🎨 fills under its preview, its ⏱ the clips'
+    default length, with the studio module beside the card folder."""
+    gif = ui.gif_maker_html(id="gif", filename="motion.gif", delay=1000)
+    maker = (f'<details class="ui-panel" open data-motion-gif><summary>{html.escape(WORDS["gif_maker"], quote=False)}</summary>'
+             f'{gif}</details>')
     body = (
-        f'<main class="ui-page">{editor_html()}<details class="ui-panel" open data-motion-gif><summary>{html.escape(WORDS["gif_maker"], quote=False)}</summary>'
-        f'{gif}</details><noscript><p>{html.escape(WORDS["noscript"], quote=False)}</p></noscript></main>'
+        f'<main class="ui-page">{editor_html(maker)}<noscript><p>{html.escape(WORDS["noscript"], quote=False)}</p></noscript></main>'
         + ui.classic_script(ui.js_source("gif.js")) + f'<script type="module" src="/{PLAYER}"></script>'
     )
     return ui.render_document(title=TITLE, trusted_html=body, css=ui.bundled_css() + CSS)

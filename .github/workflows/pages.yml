@@ -7,24 +7,19 @@ on:
     branches: ["main"]
 
   pull_request:
+    # 🧺 Whole folders the build reads, not single files, so a new script or tool cannot slip past the preview.
     paths:
       - ".github/workflows/pages.yml"
       - "pyproject.toml"
       - "uv.lock"
+      - "package.json"
+      - "package-lock.json"
       - "docs/**"
-      - "scripts/publish_composition.py"
-      - "pipelines/pages-browser-modules.toml"
-      - "scripts/ci_checks.py"
-      - "scripts/publish_slide_studio.py"
-      - "scripts/project_pages.py"
-      - "scripts/world.py"
+      - "pipelines/**"
+      - "scripts/**"
+      - "tools/**"
+      - "vendor/**"
       - "tests/studio_routes_browser.py"
-      - "tools/rich_markdown.py"
-      - "scripts/front_page.py"
-      - "scripts/listen_lab.py"
-      - "scripts/model_studio.py"
-      - "vendor/ssislib/**"
-      - "vendor/dragowing/**"
 
   # GITHUB_TOKEN catalog commits do not trigger push workflows.
   workflow_run:
@@ -112,7 +107,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/DRAgoWing
-          ref: main
+          ref: 94efefd57e22b3b984547c422a3bb424c97ac5fe # 📌 one DRAgoWing pin with ci.yml
           path: .test-deps/flow/DRAgoWing
           persist-credentials: false
 
@@ -120,7 +115,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/NagoyAction
-          ref: dad5a12c45111c2682aedd03b8ea48929dc374e1 # 📌 verified provider push CI 48163748743
+          ref: e992ae56d69b32be7b3655481c2654b20e457ba3 # 📌 one NagoyAction pin with ci.yml
           path: .test-deps/operations/NagoyAction
           persist-credentials: false
 
@@ -140,7 +135,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/MAKIMONO
-          ref: main
+          ref: b97c9f7b08fe6cda868e068e2d5421ff7328f763 # 📌 one MAKIMONO pin with ci.yml and scripts/chat.py LAB_COMMIT
           path: .test-deps/makimono
           persist-credentials: false
           sparse-checkout: |

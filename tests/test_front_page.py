@@ -698,6 +698,18 @@ def test_simplex_cells_opens_the_existing_editor_table_first(browser, page, site
     expect(cells.last).to_have_text("4")
     expect(cells.first).to_be_visible()
     assert table.bounding_box()["y"] < page.locator("#heatmap-form").bounding_box()["y"]
+    figure = page.locator("#simplex-cells #view svg")
+    expect(figure).to_be_visible()
+    if width >= 800:   # 🧮 | 🌡️ side by side: the figure is beside the table, above the data controls
+        shown, cells_box = figure.bounding_box(), table.bounding_box()
+        assert shown["x"] >= cells_box["x"] + cells_box["width"] - 1, (shown, cells_box)
+        assert shown["y"] < page.locator("#heatmap-form").bounding_box()["y"], (shown, cells_box)
+    actions = page.locator("#simplex-cells #heatmap-form .hm-actions:has(#draw-btn) > button").evaluate_all(
+        "buttons => buttons.filter(b => b.offsetParent).map(b => Math.round(b.getBoundingClientRect().top))")
+    if width >= 800:   # ⚙️ the four setting buttons share one row, none left alone on a second
+        assert len(set(actions)) == 1, actions
+    if page.locator("#simplex-cells #export-axes").is_checked():   # 🏷️ the figure's own legend is the only one
+        expect(page.locator("#simplex-cells #legend")).to_be_hidden()
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
     cells.first.fill("=B1+C1")
     page.locator("#input-heading").click()
@@ -2658,6 +2670,71 @@ def test_music_timeline_uses_one_observed_time_for_all_tracks(page, width, theme
     page.locator("#song-stop").click()
     expect(timeline).to_have_attribute("data-position-us", "0")
     expect(active).to_have_count(0)
+
+
+
+def test_music_pad_preview_does_not_use_the_last_focused_tracks_sample(page):
+    """Use the staged player and real WebAudio node creation; no microphone or acoustic claim."""
+    import io
+    import wave
+
+    voices = {name: {"icon": "", "instrument": "Synth", "options": {}}
+              for name in ("sine", "triangle", "square", "sawtooth", "guitar", "piano", "organ", "flute")}
+    page.route("**/tools/vendor/tone-studio.build.json",
+               lambda route: route.fulfill(json={"voices": voices}))
+    page.add_init_script("""(() => {
+        window.padAuditionNodes = [];
+        const ctx = (window.AudioContext || window.webkitAudioContext).prototype;
+        for (const method of ["createBufferSource", "createOscillator"]) {
+            const original = ctx[method];
+            ctx[method] = function (...args) {
+                window.padAuditionNodes.push(method);
+                return original.apply(this, args);
+            };
+        }
+    })()""")
+    page.goto("/tools/#listen-compose")
+    pads = page.locator("#song-pad")
+    expect(pads.locator("option")).to_have_count(1024)
+    # Seed one real, decodable WAV in the existing storage contract.
+    wav = io.BytesIO()
+    with wave.open(wav, "wb") as out:
+        out.setnchannels(1)
+        out.setsampwidth(2)
+        out.setframerate(8000)
+        out.writeframes(bytes(1600))
+    page.evaluate("""async bytes => {
+        const db = await new Promise((resolve, reject) => {
+            const request = indexedDB.open("portfolio-song-pads", 1);
+            request.onsuccess = () => resolve(request.result);
+            request.onerror = () => reject(request.error);
+        });
+        await new Promise((resolve, reject) => {
+            const tx = db.transaction("samples", "readwrite");
+            tx.objectStore("samples").put({wav: new Uint8Array(bytes).buffer, baseMidi: 60}, 0);
+            tx.oncomplete = resolve;
+            tx.onerror = () => reject(tx.error);
+        });
+        db.close();
+    }""", list(wav.getvalue()))
+    page.reload()
+    expect(pads.locator("option")).to_have_count(1024)
+    expect(pads.locator("option[value='0']")).to_contain_text("録音")
+    pads.select_option("0")
+    page.locator("#song-pad-assign").click()
+    first = page.locator("[data-song-track]").first
+    expect(first).to_have_attribute("data-track-pad", "0")
+    first.locator("[data-track-text]").focus()
+    # A registered pad still plays its own stored buffer.
+    page.evaluate("window.padAuditionNodes.length = 0")
+    page.locator("#song-pad-preview").click()
+    assert page.evaluate("window.padAuditionNodes") == ["createBufferSource"]
+    # An unregistered wave pad must not inherit that track's recording.
+    pads.select_option("1")
+    page.evaluate("window.padAuditionNodes.length = 0")
+    page.locator("#song-pad-preview").click()
+    assert page.evaluate("window.padAuditionNodes") == ["createOscillator"]
+    expect(first).to_have_attribute("data-track-pad", "0")
 
 
 def test_music_workshop_uses_shared_hints_and_keeps_its_examples(page):

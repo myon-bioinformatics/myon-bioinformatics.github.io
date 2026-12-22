@@ -62,6 +62,18 @@ def test_makimono_browser_builder_checkout_includes_canonical_cache_provider():
         assert "            makimonolib/vendor_support.py\n" in source
 
 
+
+def test_each_provider_repository_has_one_ref_across_ci_and_pages():
+    """📌 ci.yml and pages.yml check a provider out at one ref, so the tests and the deployed build read the same source."""
+    import re
+    refs = {}
+    for workflow in ("ci.yml", "pages.yml"):
+        text = (ROOT / ".github/workflows" / workflow).read_text(encoding="utf-8")
+        for repository, ref in re.findall(r"repository: myon-bioinformatics/(\S+)\n\s+ref: (\S+)", text):
+            refs.setdefault(repository, set()).add(ref)
+    assert {"BlueProbe", "FluidFullSpeedSimulation", "NagoyAction", "MAKIMONO", "DRAgoWing"} <= set(refs)
+    assert {repository: ref for repository, ref in refs.items() if len(ref) > 1} == {}
+
 def test_portfolio_ci_selects_only_mapped_suites_and_keeps_the_python_baseline():
     changes = fleet.workflow_job(ROOT, "changes")
     assert f"uses: {fleet.PARENT}/.github/actions/classify-changes@{PARENT_SUITE_SELECTION_PIN}" in changes
@@ -126,7 +138,8 @@ def test_portfolio_ci_selects_only_mapped_suites_and_keeps_the_python_baseline()
     assert prepare("false", '["smoke"]') == (["tests/test_fleet.py"], set(), False)
     for suites, expected in ((["portal", "front"], ["front", "levels"]), (["world"], ["world"]),
                              (["portal", "world"], ["front", "levels", "world"]), (["smoke"], []),
-                             (["flow", "studio"], ["front"]), (["front"], ["front", "levels"]),
+                             (["flow", "studio"], ["front", "levels"]), (["studio"], ["levels"]),
+                             (["flow"], ["front"]), (["front"], ["front", "levels"]),
                              (["unknown"], ["front", "levels", "world"])):
         assert plan["browser_lanes"](prepare("false", json.dumps(suites))[1]) == expected
     assert prepare("false", '["world"]') == (["tests/test_fleet.py", "tests/test_world.py"], {"world"}, False)
@@ -188,7 +201,11 @@ def test_world_shards_keep_one_partition_and_require_every_report():
     assert "    strategy:\n      fail-fast: false\n      matrix:\n        lane: ${{ fromJSON(needs.changes.outputs.lanes) }}\n" in browser
     assert "tests/test_front_page.py" not in members
     checks = [step for step in browser.split("\n      - ")[1:] if "python -m pytest" in step and "parallel:" not in step]
-    assert len(checks) == 6 and all("if: matrix.lane == 'front' && needs.changes.outputs." in step for step in checks)
+    # 🧵 Studio is the one ungrouped check off the front lane: it runs on the levels lane's runner, ahead of the levels.
+    assert len(checks) == 6 and ["levels" if "tests/studio_routes_browser.py" in step else "front" for step in checks] == [
+        step.partition("if: matrix.lane == '")[2].partition("' && needs.changes.outputs.")[0] for step in checks]
+    assert [step.count("\n        if: ") for step in checks] == [1] * 6 and sum("tests/studio_routes_browser.py" in step for step in checks) == 1
+    assert "if: matrix.lane == 'levels' && needs.changes.outputs.studio == 'true'\n" in browser[:browser.index("- parallel:")]
     # 🧵 The front page and the maps are the front lane's own group: each a separate process with its own staged site and
     # no shared pytest cache; all run to the end before the World group and the uploads. 📶 Each manuscript level is its
     # own process of the front page's module, named by explicit nodeid: with the front page's -k complement every test
@@ -211,7 +228,10 @@ def test_world_shards_keep_one_partition_and_require_every_report():
     assert len(members) == 7 and all(step.count("\n            if: ") == 1 for step in members)
     assert ["levels" if "::test_" in step else "front" for step in members] == [
         step.partition("if: matrix.lane == '")[2].partition("' && needs.changes.outputs.front == 'true'\n")[0] for step in members]
-    assert browser.count("matrix.lane == 'levels'") == 5
+    # 📥 Five level checks, the Studio check and the Ironmate checkout only the Studio check reads.
+    assert browser.count("matrix.lane == 'levels'") == 7 and pair.count("matrix.lane == 'levels'") == 5
+    ironmate = browser[browser.index("name: Checkout current Ironmate Office inputs"):]
+    assert ironmate.partition("\n      - ")[0].count("if: matrix.lane == 'levels' && needs.changes.outputs.studio == 'true'\n") == 1
     assert "continue-on-error" not in pair and "tests/world_browser.py" not in pair
     assert browser.count("tests/test_front_page.py") == 6 and browser.count("tests/test_maps.py") == 1
     assert "name: portfolio-browser-evidence-${{ matrix.lane }}\n" in browser[upload:]
@@ -264,7 +284,7 @@ def test_pages_browser_modules_use_one_nagoyaction_pipeline():
     entry = "python3 -S .test-deps/operations/NagoyAction/nagoyaction.py run pipelines/pages-browser-modules.toml"
     assert job.count("repository: myon-bioinformatics/NagoyAction") == 1
     assert job.index(entry + " --until temml") < job.index("Stage the Portfolio preview") < job.index(entry + " --from tone")
-    assert "ref: dad5a12c45111c2682aedd03b8ea48929dc374e1" in job
+    assert "ref: e992ae56d69b32be7b3655481c2654b20e457ba3" in job
     assert 'pipelines/pages-browser-modules.toml' in (ROOT / ".github/workflows/pages.yml").read_text(encoding="utf-8")
     from scripts import ci_checks
     assert job.count("format('github-pages-{0}', github.run_attempt)") == 2
@@ -370,7 +390,7 @@ def test_pages_studio_install_and_tests_share_one_locked_environment():
         assert run.call_args_list == [
             call([*environment, "playwright", "install", "--with-deps", "chromium", "firefox", "webkit"]),
             call([*environment, "pytest", "tests/studio_routes_browser.py", "-q", "-rs", "--durations=10",
-                  "-k", "takes_the_clipboard or tone_composer or world_styles or molecule or model_studio or rich_markdown_live_esm or line_chart_time or video_archify or pocket_lab or switching_tools or etch_sketch or motion_webm_uses_only_present_tracks or video_capture_cli_uses_real_download or video_mp4_uses_real_native_mime_or_keeps_webm"]),
+                  "-k", "takes_the_clipboard or tone_composer or world_styles or molecule or model_studio or rich_markdown_live_esm or line_chart_time or video_archify or pocket_lab or switching_tools or etch_sketch or motion_webm_uses_only_present_tracks or video_capture_cli_uses_real_download or video_mp4_uses_real_native_mime_or_keeps_webm or motion_controls_sit_on_8px_steps"]),
         ]
 
 
