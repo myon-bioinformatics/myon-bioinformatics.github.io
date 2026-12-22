@@ -1099,7 +1099,12 @@ def test_switching_tools_again_adds_nothing_to_the_screen(molecule_chromium, req
                 # 💤 the views left behind are out of the document (a framed one back to its <template>, one with a frame stays)
                 page.wait_for_function("""([name, tour]) => tour.map(id => document.getElementById(id)).every(v => v.id === name || v.hidden &&
                     (v.querySelector('iframe') || [...v.children].every(c => c.localName === 'template')))""", arg=[name, tour], timeout=30000)
-                page.wait_for_timeout(500)                                           # ⏳ what a view loads on its own settles
+                if name == "worlds":
+                    # 🪐 Wait for the joined view's script queue, not a race against its first visit.
+                    # The provider marker is not success: the counts and page errors are still checked below.
+                    expect(page.locator("#worlds")).to_have_attribute("data-ui-view-ran", "", timeout=30000)
+                else:
+                    page.wait_for_timeout(500)                                           # ⏳ what a view loads on its own settles
                 stops[name] = page.evaluate(count, name)
             rounds.append(stops)
         first, second, third = rounds
