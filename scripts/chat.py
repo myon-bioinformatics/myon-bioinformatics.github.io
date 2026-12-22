@@ -271,16 +271,25 @@ def _quiet():
         yield err
 
 
+def _cli_args(name: str) -> dict:
+    """🔧 The arguments a command parses like a CLI: those of its MCP tool (the manuscript's ``tools``) when that tool
+    takes a list of words, the list positional and each other argument an ``--option`` (its ``enum`` the choices);
+    any other command reads the rest of its message as it is (#650)."""
+    props = _TOOLS.get(name, ('', {}, []))[1]
+    return props if any(prop['type'] == 'array' for prop in props.values()) else {}
+
+
 def parser() -> argparse.ArgumentParser:
-    """The commands as cli_args subparsers: typos of a command, an option or a --kind get "maybe you meant"."""
+    """The commands as cli_args subparsers: typos of a command, an option or a choice get "maybe you meant"."""
     top = cli_args.make_parser(prog='💬', exit_on_error=False, add_help=False)
     sub = top.add_subparsers(dest='command', required=True)
     for name, entry in COMMANDS.items():
         command = sub.add_parser(name, help=entry.does, add_help=False, exit_on_error=False)
-        if name == 'find':
-            command.add_argument('words', nargs='*')
-            command.add_argument('--repo')
-            command.add_argument('--kind', choices=list(KINDS))
+        for arg, prop in _cli_args(name).items():
+            if prop['type'] == 'array':
+                command.add_argument(arg, nargs='*')
+            else:
+                command.add_argument(f'--{arg}', choices=prop.get('enum'))
     return top
 
 
@@ -373,6 +382,15 @@ def flow_reply(text: str) -> str:
     return _code(aa.flow([' + '.join(sources), *parts[1:]])) + '\n\n' + aa.flow_mermaid(spec).strip()
 
 
+def _fetch_tree(get, url: str, names, root: Path) -> Path:
+    """📥 ``names`` read from ``url`` + name, all first (a failed read leaves nothing half written), then written under ``root``."""
+    texts = {name: get(f'{url}{name}') for name in names}
+    for name, text in texts.items():
+        (root / name).parent.mkdir(parents=True, exist_ok=True)
+        (root / name).write_text(text, encoding='utf-8')
+    return root
+
+
 def _talkcompress(fetch, base: str):
     """TalkCompress's shorthand_session_edge: importable (a checkout on sys.path) or fetched from ``base``talkcompress/
     (all files first, so a failed fetch leaves nothing half written on the path)."""
@@ -380,11 +398,7 @@ def _talkcompress(fetch, base: str):
         try:
             import shorthand_session_edge
         except ImportError:
-            texts = {name: fetch(f'{base}talkcompress/{name}') for name in TALKCOMPRESS}
-            root = Path('/tmp/talkcompress')
-            for name, text in texts.items():
-                (root / name).parent.mkdir(parents=True, exist_ok=True)
-                (root / name).write_text(text, encoding='utf-8')
+            root = _fetch_tree(fetch, f'{base}talkcompress/', TALKCOMPRESS, Path('/tmp/talkcompress'))
             sys.path[:0] = [p for p in (str(root), str(root / 'ShorthandSessionEdge')) if p not in sys.path]
             import shorthand_session_edge
         _STATE['talkcompress'] = shorthand_session_edge
@@ -419,12 +433,7 @@ def _lab(fetch=None, base: str | None = None):
                 import makimonolib.jev_router  # noqa: F401
             except ImportError:
                 get, base = fetch or _STATE['fetch'] or _fetch, _STATE['base'] if base is None else base
-                texts = {name: get(f'{base}lab/{name}') for name in LAB}
-                root = Path(tempfile.gettempdir()) / 'MAKIMONO'
-                for name, text in texts.items():
-                    (root / name).parent.mkdir(parents=True, exist_ok=True)
-                    (root / name).write_text(text, encoding='utf-8')
-                sys.path.insert(0, str(root))
+                sys.path.insert(0, str(_fetch_tree(get, f'{base}lab/', LAB, Path(tempfile.gettempdir()) / 'MAKIMONO')))
             from makimonolib.mcp_inprocess import browser_tools
             from makimonolib.adapters import keyless
             from makimonolib.jev_backend import KeywordBackend
@@ -1215,7 +1224,7 @@ def respond(text: str, *, index: dict | None = None, fetch=None, place=None) -> 
         return chat_reply(text, index)
     head, rest = _split_command(text)
     name = head.lower()
-    args, problem = _parse([name, *(rest.split() if name == 'find' else [])])
+    args, problem = _parse([name, *(rest.split() if _cli_args(name) else [])])
     if args is None:
         return '\n\n'.join(part for part in [f'❓ `/{head}`: {problem}', _maybe(problem), WORDS['help_hint']] if part)
     if name == 'help':

@@ -50,6 +50,15 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 from scripts.cli_support import load_module
+
+
+@functools.cache
+def _rich() -> ModuleType:
+    """📝 tools/rich_markdown.py, loaded once (the molecule words, each card's ``make`` there, and ``around_app``, which puts
+    each tool's manuscript around its app)."""
+    return load_module('rich_markdown', 'tools/rich_markdown.py')
+
+
 ASSET_BASE = 'tools/vendor/pswb/'
 ASSETS = ('js/navigation.js', 'js/ui.js', 'js/records.js', 'js/current-item.js', 'js/coordinates.js', 'js/async-task.js', 'js/studio-audio.js', 'js/media-timeline.js', 'js/element-appearance.js', 'js/imagestudio.js', 'js/sfx.js', 'js/nli-judge.js', 'js/local-model.js')   # 📜 the modules a page or a tool imports
 # 🎨 one sheet per page: the top's core.css (tokens, base, components, modern), the Tools screen's bundle.css (every sheet)
@@ -337,8 +346,7 @@ def maps_panel(ui) -> str:
 MOLECULE_FORMATS = {'pdb': 'pdb', 'ent': 'pdb', 'cif': 'cif', 'mmcif': 'cif', 'sdf': 'sdf', 'mol': 'sdf', 'mol2': 'mol2', 'xyz': 'xyz'}
 # ⚛️ What the viewer says is docs/site.md#molecule's (its ``app: molecule`` fence); here are only the contact kinds' order and
 # optional overlay colours, each kind's label being the manuscript word of its id. Neither measurement nor figure implementation.
-MOLECULE_TITLE, MOLECULE_WORDS, MOLECULE_ABBR = load_module('rich_markdown', 'tools/rich_markdown.py').app_words(
-    load_module('rich_markdown', 'tools/rich_markdown.py').read('docs/site.md#molecule'), 'molecule')
+MOLECULE_TITLE, MOLECULE_WORDS, MOLECULE_ABBR = _rich().app_words(_rich().read('docs/site.md#molecule'), 'molecule')
 MOLECULE_LABELS = tuple((key, MOLECULE_WORDS[key], color) for key, color in (
     ('geometry-contact', None), ('hydrogen-bond-candidate', '#2da44e'), ('salt-bridge-candidate', '#db6d28'),
     ('disulfide-candidate', '#bf8700'), ('phosphate-contact-candidate', '#0e7490'), ('ionic-contact-candidate', '#c2410c'),
@@ -1736,16 +1744,12 @@ def tool_panels(output: Path | None = None, root: Path = ROOT) -> dict[str, tupl
     return panels
 
 
-@functools.cache
-def _rich() -> ModuleType:
-    """📝 tools/rich_markdown.py, loaded once: it puts each tool's manuscript around its app (``around_app``)."""
-    return load_module('rich_markdown', 'tools/rich_markdown.py')
-
-
 def _named(name: str):
     """A card's ``make`` or ``record``: a local function, or ``path/to/module.py:function`` from the repository root."""
     path, _, function = name.rpartition(':')
-    return getattr(load_module(Path(path).stem, path), function) if path else globals()[function]
+    if not path:
+        return globals()[function]
+    return getattr(_rich() if path == 'tools/rich_markdown.py' else load_module(Path(path).stem, path), function)
 
 
 def card_parts(ui, output: Path | None = None, *, recorded: bool = False) -> dict[str, bytes]:
