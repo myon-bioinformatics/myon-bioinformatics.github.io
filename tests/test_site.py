@@ -142,7 +142,7 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
     open_slot, save_slot = (re.search(rf'<div data-chrome-slot="{slot}">(.*?)</div>', own, re.S)[1] for slot in ("open", "save"))
     assert re.findall(r'data-chrome-action="([a-z0-9-]+)">([^<]+)<', save_slot) == list(rich.SAVES.items())   # 💾 the same order as 📂
     # 📂 opens the documents: 📗 the handbook as a row, 📚 the notes as a pull-down, in the catalogue's order
-    gathers = [path for path, _ in rich.preset_entries() if rich.GATHER.search(SITE_READ(path))]
+    gathers = [path for path, _ in rich.preset_entries() if rich._toon_fences(SITE_READ(path), "gather:")]
     notes = [(rich.page_key(path), label) for path, label in rich.preset_entries() if path not in gathers]
     assert re.findall(r'<option value="([a-z0-9-]+)">([^<]+)</option>', open_slot) == [("choose-document", "ライブラリから選択"), *notes]
     assert re.findall(r'data-chrome-action="([a-z0-9-]+)">([^<]+)<', open_slot) == [
@@ -1089,7 +1089,7 @@ def test_every_tool_page_is_its_manuscript_and_the_handbook_lists_each_one():
         with pytest.raises(ValueError, match='app: x'):
             rich.app_data(bad, 'x')
     handbook = rich.preset_documents()['docs/site.md#handbook']
-    assert not rich.GATHER.search(rich._outside_examples(handbook))   # 📗 the guide's table is gathered at build (a gather shown as written stays)
+    assert not rich._toon_fences(handbook, "gather:")   # 📗 the guide's table is gathered at build (a gather shown as written stays)
     for row in written['pages']:
         assert f"`docs/site.md#{row['tool']}`" in handbook, row
 
@@ -4409,7 +4409,7 @@ def test_rich_markdown_terminal_draws_the_same_document_with_the_same_owners():
     notes = [(label, path, SITE_READ(path)) for path, label in rich.preset_entries()]
     source_pocket = SITE_READ("docs/site.md#simulation")
     (app,) = rich._app_fences(source_pocket, "simulation")                   # 🧪 the app runs in the page, not in the prose
-    pocket = rich.gathered_markdown(source_pocket[:app.start()] + source_pocket[app.end():], notes)
+    pocket = rich.gathered_markdown(source_pocket[:app[2]] + source_pocket[app[3]:], notes)
     extra = ('```toon\nblocks[1]:\n  - type: kv\n    rows[1]:\n      - [2]: 担当,myon\n```\n\n'
              '```toon\ncaption:\n  text: 字幕の一行\n```')
     plain = rich.render_terminal("# 端末\n\n" + source + "\n\n" + extra + "\n\n" + pocket, color=False, width=80)
@@ -5024,7 +5024,7 @@ def test_pocket_uses_observed_times_and_solver_ticks_without_recomputing(monkeyp
     assert len(invocations) == 2 and selected["x"]["quantity"] == "step"
     assert [name for name, _ in charts] == ["経過ターン", "モデル進行座標"]
     for label, source in charts:
-        chart = rich._toon_codec().loads(rich.TOON_FENCE.search(source)[1], strict=True)["multi-series"]
+        chart = rich._toon_codec().loads(rich._toon_fences(source)[0][0], strict=True)["multi-series"]
         assert chart["axes"]["x"]["label"] == label and chart["axes"]["y"]["unit"] == block["unit"]
         assert chart["axes"]["x"]["type"] == ("discrete" if label == "経過ターン" else "continuous")
         for series, case in zip(chart["series"], expected["cases"], strict=True):
@@ -5059,7 +5059,7 @@ def test_pocket_plots_actual_flow_against_remaining_stock_and_keeps_small_values
     stock = [100 * math.exp(-i / 4) for i in range(5)]
     rates = [(a - b) / 0.5 * 1e-6 for a, b in zip(stock, stock[1:])]
     for (_, source), xs in zip(charts, [stock[1:], [0.5, 1, 1.5, 2], [1, 2, 3, 4]], strict=True):
-        chart = rich._toon_codec().loads(rich.TOON_FENCE.search(source)[1], strict=True)['multi-series']
+        chart = rich._toon_codec().loads(rich._toon_fences(source)[0][0], strict=True)['multi-series']
         (series,) = chart['series']
         assert series['x'] == pytest.approx(xs)
         assert series['y'] == pytest.approx(rates, abs=1e-15)
@@ -5097,7 +5097,7 @@ def test_site_pages_is_every_page_of_the_site_a_page_each():
     pages = [f"docs/site.md#{row['tool']}" for row in _front().manuscript(ROOT)['pages']]
     heads = re.findall(r'^(# [^\n]+)\n\n原稿：`([^`]+)`$', text, re.M)      # each page: its title, its manuscript
     assert len(pages) >= 10 and [path for _, path in heads] == ['docs/site.md', *pages]
-    assert text.count('\n---\n') >= len(pages) and '# 🏠 トップ' in text and not rich.GATHER.search(rich._outside_examples(text))   # 📗 a gather shown as written stays
+    assert text.count('\n---\n') >= len(pages) and '# 🏠 トップ' in text and not rich._toon_fences(text, "gather:")   # 📗 a gather shown as written stays
     assert '> 🧰 `app: better-than-word`' in text and '> 📄 `profile`' in text
     drawn = rich.render_fragment(text, heading_ids=True)                 # the room draws it the same (the isolated-room test)
     assert 'class="language-toon"' not in drawn and 'rich-fence-error' not in drawn
@@ -5256,7 +5256,7 @@ def test_pocket_checkpoint_tables_use_the_six_exhibits_fixed_provider_once(monke
     source = SITE_READ('docs/site.md#simulation')
     notes = [(title, path, SITE_READ(path)) for path, title in rich.preset_entries()]
     (app,) = rich._app_fences(source, 'simulation')                      # 🧪 the app runs in the page, not in the prose
-    all_exhibits = rich.gathered_markdown(source[:app.start()] + source[app.end():], notes)
+    all_exhibits = rich.gathered_markdown(source[:app[2]] + source[app[3]:], notes)
     blocks = rich.ffss_blocks(all_exhibits)
     assert [b['checkpoints'] for b in blocks] == [
         [2, 6, 12], [4, 12, 24], [4, 12, 24], [2, 10, 40], [1, 3, 6], [1, 2, 10],

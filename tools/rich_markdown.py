@@ -1012,7 +1012,7 @@ def motion(text, draw=None):
 
     draw = draw or preview
     scenes = []
-    for page in md.split_slides(_sub_outside_examples(VIDEO_FENCE, lambda _: "", text)):
+    for page in md.split_slides(_toon_replaced(text, "video:", lambda body, fence: "")):
         caption, cut, ms = page["title"].rpartition("|")
         if not (cut and ms.strip().isdigit()):
             caption, ms = page["title"], ""
@@ -1021,16 +1021,11 @@ def motion(text, draw=None):
     return scenes
 
 
-VIDEO_FENCE = re.compile(r"^```toon\nvideo:\n.*?^```[ \t]*\n?", re.M | re.S)
-
-
 def motion_look(text):
     """🎨 The tracks' appearance a manuscript writes in its ``video:`` TOON (``{appearance?, tracks?: [{id, appearance}]}``,
     one set per track and 🌐 one for all; a later block adds to an earlier one). The 🎬 page checks the fields."""
     look = {"appearance": {}, "tracks": []}
-    for body in TOON_FENCE.findall(_outside_examples(text)):
-        if not body.startswith("video:"):
-            continue
+    for body, _, _ in _toon_fences(text, "video:"):
         video = _toon_codec().loads(body, strict=True)["video"] or {}
         if not isinstance(video, dict) or set(video) - {"appearance", "tracks"}:
             raise ValueError("video: takes appearance and tracks")
@@ -1435,9 +1430,9 @@ def panel(ui):
                       f'aria-label="{label}" accept="{",".join(formats)}">')
     # 📂 opens them: 📚 the notes in one pull-down (a lone note is a row), then each note made of others (a gather: fence) as a
     # row of its own: 📗 the handbook, 🗂️ every page of the site
-    gathers = [path for path, _ in entries if GATHER.search(_outside_examples(read(path)))]
+    gathers = [path for path, _ in entries if _toon_fences(read(path), "gather:")]
     notes = [{"label": label, "value": page_key(path)} for path, label in entries if path not in gathers]
-    whole_site = [path for path in gathers if re.search(r"^\s*pages: site\s*$", GATHER.search(_outside_examples(read(path)))[1], re.M)]
+    whole_site = [path for path in gathers if re.search(r"^\s*pages: site\s*$", _toon_fences(read(path), "gather:")[0][0], re.M)]
     note_paths = {page_key(path): path for path, _ in entries if path not in gathers}
     if len(note_paths) != len(notes) or "choose-document" in note_paths:
         raise ValueError("📂 📚 document keys must be unique")
@@ -1555,27 +1550,32 @@ def panel(ui):
 # 🪄 4次元ポケットシミュレーション: a ```toon fence named ``ffss`` is one FFSS circuit and its cases. FFSS computes it
 # (``moniac_engine.case_views``, vendor/fluidlib, pinned in vendor.lock.json), DRAgoWing draws it, and RenderMarket routes
 # the name beside the other figures (``kinds=``): the same chart in the preview, the 💾 HTML and the 🪄 view.
-TOON_FENCE = re.compile(r"^```toon\n(.*?)^```[ \t]*$", re.M | re.S)
+def _toon_fences(text, key=""):
+    """The ``toon`` fences a manuscript uses whose body opens with ``key``, as ``(body, start, end)`` with ``text[start:end]``
+    the whole fence and its line end. markdown.py reads the fences, so one shown inside a longer fence (as 📗 the handbook
+    shows a notation) is that fence's text, not a fence of the manuscript."""
+    import markdown as md
+
+    starts = [0]
+    for line in text.splitlines(keepends=True):
+        starts.append(starts[-1] + len(line))
+    return [(block["code"], starts[block["line"] - 1], starts[block["end_line"]])
+            for block in md.extract_code_blocks(text, line_numbers=True)
+            if block["language"] == "toon" and block["code"].startswith(key)]
 
 
-def _outside_examples(text):
-    """A manuscript with its longer fences (4+ backticks: a notation shown, as 📗 the handbook does, not used) blanked.
-    Offsets stay, so a fence found here is cut from ``text`` itself."""
-    return re.sub(r"^(`{4,})[^\n]*\n.*?^\1[ \t]*$", lambda m: re.sub(r"[^\n]", " ", m[0]), text, flags=re.M | re.S)
-
-
-def _sub_outside_examples(pattern, fill, text):
-    """``pattern.sub(fill, text)`` for the fences a manuscript uses, leaving the ones it only shows as written."""
+def _toon_replaced(text, key, fill):
+    """The manuscript with each of those fences replaced by ``fill(body, fence)``."""
     out, at = [], 0
-    for match in pattern.finditer(_outside_examples(text)):
-        out += [text[at:match.start()], fill(match)]
-        at = match.end()
+    for body, start, end in _toon_fences(text, key):
+        out += [text[at:start], fill(body, text[start:end])]
+        at = end
     return "".join(out) + text[at:]
 
 
 def ffss_blocks(text):
     """The values of a document's ``ffss:`` fences, in order; one that does not decode is refused (FFSS checks the rest)."""
-    return [_toon_codec().loads(body, strict=True)["ffss"] for body in TOON_FENCE.findall(_outside_examples(text)) if body.startswith("ffss:")]
+    return [_toon_codec().loads(body, strict=True)["ffss"] for body, _, _ in _toon_fences(text, "ffss:")]
 
 
 @functools.cache
@@ -1658,7 +1658,6 @@ def _ffss_parts(value, *, both=False):
     return charts, table, screens
 
 
-GATHER = re.compile(r"^```toon\ngather:\n(.*?)^```[ \t]*$", re.M | re.S)
 
 
 
@@ -1691,7 +1690,7 @@ def _site_page(text, page):
     if not page:
         return pages[0]
     titles = {"document-library": "📚 文書ライブラリ"}
-    for body in TOON_FENCE.findall(pages[0]):
+    for body, _, _ in _toon_fences(pages[0]):
         written = _toon_codec().loads(body, strict=True)
         titles |= {row["id"]: row["title"] for row in (written.get("tools", []) if isinstance(written, dict) else [])}
     found = [one for one in pages[1:] if one.partition("\n")[0] == f"# {titles.get(page, page)}"]
@@ -1713,13 +1712,12 @@ def read(source, root=ROOT):
     return _site_page(text, page) if path == SITE else text
 
 
-FENCE = re.compile(r"^(`{3,})([^\n`]*)\n(.*?)^\1[ \t]*$", re.M | re.S)
 
 
 def _site_written():
     """📄 docs/site.md's front page and what its ``toon`` tables hold (``tools``, ``pages``, …)."""
     front, data = read(SITE), {}
-    for body in TOON_FENCE.findall(front):
+    for body, _, _ in _toon_fences(front):
         data |= _toon_codec().loads(body, strict=True)
     return front, data
 
@@ -1739,7 +1737,7 @@ def _manuscript_map():
              for page in site_split((ROOT / SITE).read_text(encoding="utf-8"))[1:] if page.partition("\n")[0] not in tools]
     for path in sorted((ROOT / "docs").glob("world-*.md")):
         title = re.match(r"# (.+)", path.read_text(encoding="utf-8"))
-        if title and TOON_FENCE.search(path.read_text(encoding="utf-8")):
+        if title and _toon_fences(path.read_text(encoding="utf-8")):
             rows.append(("🪐 ワールド：" + title[1], f"docs/{path.name}", "TOON の原稿"))
     rows += [(f"📚 ノート：{label}", path, "解説ノート") for path, label in preset_entries()]
     escape = lambda cell: cell.replace("|", "\\|")
@@ -1754,23 +1752,21 @@ def site_pages(notes):
     ``app:`` is the tool the site runs there, the front page's tables are what the site draws its sections from."""
     pages = [f"{SITE}#{row['tool']}" for row in _site_written()[1].get("pages", [])]
 
-    def drawn(match):
-        if match[2].strip() != "toon":
-            return match[0]
+    def drawn(body, fence):
         try:
-            render_fragment(match[0], build_time={})
-            return match[0]
+            render_fragment(fence, build_time={})
+            return fence
         except (ValueError, TypeError, KeyError):
-            key = re.match(r"[^\n:\[{]*", match[3])[0]
+            key = re.match(r"[^\n:\[{]*", body)[0]
             if key == "app":
-                return f"> 🧰 `{match[3].partition(chr(10))[0].strip()}`：ここで道具が動きます（サイトの画面）"
-            return f"> 📄 `{key}`：サイトが表や一覧に描くデータ（原稿にそのまま）"
+                return f"> 🧰 `{body.partition(chr(10))[0].strip()}`：ここで道具が動きます（サイトの画面）\n"
+            return f"> 📄 `{key}`：サイトが表や一覧に描くデータ（原稿にそのまま）\n"
 
     out = []
     for path in [SITE, *pages]:
         text = gathered_markdown(read(path), notes)
         title, _, body = text.partition("\n") if text.startswith("# ") else ("# 🏠 トップ", "", text)
-        out.append(f"{title}\n\n原稿：`{path}`\n\n{FENCE.sub(drawn, body).strip()}\n")
+        out.append(f"{title}\n\n原稿：`{path}`\n\n{_toon_replaced(body, "", drawn).strip()}\n")
     return "\n---\n\n".join(out)
 
 
@@ -1781,40 +1777,41 @@ def gathered_markdown(text, notes):
     ``{manuscripts: site}`` for the table of which manuscript makes which part of the site, ``{pages: site}`` for every page of
     the site itself (``site_pages``). Any other key, a kind no note holds or a note with no fence is refused (a page that would be
     empty is a mistake, not a page)."""
-    def fill(match):
-        value = _toon_codec().loads("gather:\n" + match[1], strict=True)["gather"]
+    def fill(gather, fence):
+        value = _toon_codec().loads(gather, strict=True)["gather"]
         if value == {"manuscripts": "site"}:
-            return _manuscript_map()
+            return _manuscript_map() + "\n"
         if value == {"pages": "site"}:
-            return site_pages(notes)
+            return site_pages(notes) + "\n"
         if not isinstance(value, dict) or set(value) != {"kind"} or not isinstance(kind := value["kind"], str) \
                 or not re.fullmatch(r"[a-z][a-z0-9-]*", kind):
-            raise ValueError(f"🧲 gather names one kind or the site's manuscripts: {match[0]!r}")
+            raise ValueError(f"🧲 gather names one kind or the site's manuscripts: {fence!r}")
         found = [(title, path, body) for title, path, note in notes
-                 for body in TOON_FENCE.findall(_outside_examples(note)) if body.startswith(f"{kind}:")]
+                 for body, _, _ in _toon_fences(note, f"{kind}:")]
         if not found:
             raise ValueError(f"🧲 no note holds a {kind}: fence")
-        return "\n\n".join(f"## {title}\n\n原稿：`{path}`\n\n```toon\n{body}```" for title, path, body in found)
-    return _sub_outside_examples(GATHER, fill, text)
+        return "\n\n".join(f"## {title}\n\n原稿：`{path}`\n\n```toon\n{body}\n```" for title, path, body in found) + "\n"
+    return _toon_replaced(text, "gather:", fill)
 
 
-def _app_fences(text, tool=r"\S*"):
-    """🧰 The ``app: <id>`` fences a manuscript places, outside longer fences that only show how one is written: below its
-    ``app:`` line a fence may carry the app's own TOON (its words, say), so what the app says is written in the manuscript too."""
-    return list(re.finditer(rf"^```toon\napp: ?({tool})\n((?:(?!```).*\n)*?)```[ \t]*$\n?", _outside_examples(text), re.M))
+def _app_fences(text, tool=None):
+    """🧰 The ``app: <id>`` fences a manuscript places, as ``(id, data, start, end)``: below its ``app:`` line a fence may carry
+    the app's own TOON (its words, say), so what the app says is written in the manuscript too."""
+    found = [(body.partition("\n")[0][4:].strip(), body.partition("\n")[2], start, end) for body, start, end in _toon_fences(text, "app:")]
+    return [fence for fence in found if tool in (None, fence[0])]
 
 
 def app_named(text):
     """🧰 The tools a manuscript places (its ``app: <id>`` fences)."""
-    return [fence[1] for fence in _app_fences(text)]
+    return [fence[0] for fence in _app_fences(text)]
 
 
 def app_data(text, tool):
     """🧰 What an app's fence carries below its ``app: <id>`` line, read as TOON (empty when it carries nothing)."""
-    fences = _app_fences(text, re.escape(tool))
+    fences = _app_fences(text, tool)
     if len(fences) != 1:
         raise ValueError(f"🧰 a manuscript holds one app: {tool} fence")
-    body = fences[0][2]
+    body = fences[0][1]
     data = _toon_codec().loads(body, strict=True) if body.strip() else {}
     if not isinstance(data, dict):
         raise ValueError(f"🧰 app: {tool} carries TOON keys")
@@ -1920,7 +1917,7 @@ def gradation(text, level):
     keep = {"bare": None, "prose": set(), "manual": {"❓"}, "as-written": {"❓", "💡"}}[level]
     if keep is None:
         title = re.match(r"# [^\n]*\n", text)
-        return (title[0] if title else "") + "".join("\n" + fence[0] for fence in _app_fences(text))
+        return (title[0] if title else "") + "".join("\n" + text[start:end] for _, _, start, end in _app_fences(text))
     lines = text.splitlines(keepends=True)
     headings = [heading["line"] - 1 for heading in md.extract_sections(text, line_numbers=True) if heading["level"] <= 2]
     kept = lines[:headings[0]] if headings else lines
@@ -1942,10 +1939,10 @@ def around_app(ui, page, source, tool):
 
     text, helps = help_parts(ui, read(source), tool)
     body = text.partition("\n")[2]
-    fences = _app_fences(body, re.escape(tool))
+    fences = _app_fences(body, tool)
     if len(fences) != 1:
         raise ValueError(f"🧰 {source} holds one app: {tool} fence")
-    parts = (body[:fences[0].start()], body[fences[0].end():])
+    parts = (body[:fences[0][2]], body[fences[0][3]:])
     notes = [(label, path, read(path)) for path, label in preset_entries()]
     for where, part in zip(("top", "bottom"), parts):
         if part.strip() or (where == "top" and "".join(parts).strip()):   # ✏️ a written page keeps its edit link above
