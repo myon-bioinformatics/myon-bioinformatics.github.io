@@ -290,6 +290,35 @@ skipContent.addEventListener('click',()=>{
  target.scrollIntoView({block:'start'});
 });
 """
+_BELL_CSS = """
+.ui-search-bell{margin-inline:.35rem;text-decoration:none;white-space:nowrap}
+"""
+_PROGRESS = ('todo', 'doing', 'done')
+
+
+def progress_rows() -> list[dict]:
+    """🔔 Finished-work rows from docs/site.md 🧰 Tools ``progress``: a tool, and todo, doing or done. Ongoing tools are not listed."""
+    rows = _front_module().manuscript().get('progress', [])
+    tools = {row['tool'] for row in _front_module().manuscript()['pages']}
+    if (not isinstance(rows, list) or not all(
+            isinstance(row, dict) and set(row) == {'tool', 'state'} and row['tool'] in tools and row['state'] in _PROGRESS
+            for row in rows) or len({row['tool'] for row in rows}) != len(rows)):
+        raise ValueError('docs/site.md: 🔔 progress names a page and todo, doing or done, once')
+    return rows
+
+
+def add_progress_bell(page: str, path: str) -> str:
+    """🔔 The shared header's way to a finished-work page. The click opens that subpage; the label is its progress."""
+    import pysaiyanweboo as ui
+    rows = progress_rows()
+    head = re.search(r'<button type="button" hidden class="ui-skip-content"[^>]*>.*?</button>', page)
+    if not rows or 'class="ui-search-bell"' in page or not head:
+        return page
+    row = next((item for item in rows if item['state'] != 'done'), rows[0])
+    href = f'#{row["tool"]}' if path == SHELL_PAGE else f'./tools/#{row["tool"]}'
+    bell = (f'<a class="ui-search-bell" href="{html.escape(href, quote=True)}" data-state="{html.escape(row["state"])}">'
+            f'🔔 {html.escape(row["state"])}</a>')
+    return ui.stamp_page_size(ui.add_part(page[:head.end()] + bell + page[head.end():], {'css': _BELL_CSS}))
 
 
 def add_skip_link(page: str) -> str:
@@ -315,7 +344,7 @@ def add_site_chrome(page: str, path: str, tools: dict | None = None, *, title: s
     ⌨️ ``add_skip_link`` puts the keyboard's way past the header first."""
     import pysaiyanweboo as ui
     prefix = '../' * path.count('/') or './'
-    return add_skip_link(ui.add_site_chrome(page, [], title=title, site=tools_site(prefix, tools, home=home, samples=samples, doors=doors, oss=oss), views=views))
+    return add_progress_bell(add_skip_link(ui.add_site_chrome(page, [], title=title, site=tools_site(prefix, tools, home=home, samples=samples, doors=doors, oss=oss), views=views)), path)
 
 
 def render_front(root: Path = ROOT, samples=frozenset(), *, snapshot: tuple[str, tuple[dict, ...]] | None = None) -> dict[str, bytes]:
