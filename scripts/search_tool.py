@@ -14,7 +14,7 @@ MANUSCRIPT = 'docs/site.md#search'
 _rich = runpy.run_path(str(ROOT / 'tools/rich_markdown.py'))
 _WORDS = (
     'query', 'placeholder', 'open', 'paste', 'shot', 'crop', 'show', 'toon', 'accuracy',
-    'keep', 'strike', 'drop', 'empty', 'waiting', 'loading', 'failed', 'ready',
+    'keep', 'strike', 'drop', 'empty', 'waiting', 'loading', 'failed', 'ready', 'memory',
 )
 
 
@@ -72,6 +72,18 @@ if (root) {
   const status = $("search-status"), shot = $("search-shot"), picture = $("search-image"), cropBox = $("search-crop");
   const lines = $("search-lines"), toon = $("search-toon"), accuracy = $("search-accuracy");
   let blob = null, name = "", crop = null, drag = null, markdown = "", marks = [];
+  let imageUrl = null, version = 0, outputVersion = 0, capture = null, reader = null, judge = null;
+  const shown = () => root.isConnected && !root.closest("[data-ui-view]")?.hidden;
+  const stopCapture = stream => stream?.getTracks().forEach(track => track.stop());
+  const releaseReader = async model => { if (model) try { await model.exit(); } catch {} };
+  const cancelWork = () => {
+    version++; outputVersion++; stopCapture(capture); capture = null;
+    judge?.close(); judge = null;
+    const old = reader; reader = null; void releaseReader(old);
+    accuracy.disabled = !blob;
+  };
+  document.addEventListener("ui-chrome-view", () => { if (!shown()) cancelWork(); });
+  addEventListener("pagehide", () => { cancelWork(); if (imageUrl) URL.revokeObjectURL(imageUrl); });
   const say = text => { status.textContent = text; };
   const record = () => ({
     query: $("search-query").value.trim(),
@@ -86,16 +98,22 @@ if (root) {
     if (claim) reject(new Error("no TOON host"));
   });
   const writeToon = async () => {
-    try { toon.textContent = await askToon(record()); }
-    catch (error) { toon.textContent = String(error?.message ?? error); }
+    const token = ++outputVersion;
+    try { const text = await askToon(record()); if (token === outputVersion) toon.textContent = text; }
+    catch (error) { if (token === outputVersion) toon.textContent = String(error?.message ?? error); }
   };
   const show = file => {
     if (!file || !file.type.startsWith("image/")) return;
+    cancelWork();
     blob = file; name = file.name || "screenshot"; crop = null; markdown = ""; marks = [];
-    lines.replaceChildren(); accuracy.disabled = false;
-    picture.src = URL.createObjectURL(file); picture.hidden = false; cropBox.hidden = true;
-    say(cfg.words.ready); writeToon();
+    lines.replaceChildren(); accuracy.disabled = true; toon.textContent = "";
+    if (imageUrl) URL.revokeObjectURL(imageUrl);
+    imageUrl = URL.createObjectURL(file);
+    picture.src = imageUrl; picture.hidden = false; cropBox.hidden = true;
+    say(cfg.words.waiting);
   };
+  picture.addEventListener("load", () => { if (picture.src === imageUrl) { accuracy.disabled = false; say(cfg.words.ready); writeToon(); } });
+  picture.addEventListener("error", () => { if (picture.src === imageUrl) { accuracy.disabled = true; say(cfg.words.failed); } });
   const point = event => {
     const box = picture.getBoundingClientRect();
     return {x: Math.min(Math.max(event.clientX - box.left, 0), box.width), y: Math.min(Math.max(event.clientY - box.top, 0), box.height), box};
@@ -113,16 +131,24 @@ if (root) {
   shot.addEventListener("dragover", event => event.preventDefault());
   shot.addEventListener("drop", event => { event.preventDefault(); show(event.dataTransfer.files[0]); });
   $("search-capture").addEventListener("click", async () => {
+    const token = version, button = $("search-capture");
+    let stream;
+    button.disabled = true;
     try {
-      const stream = await navigator.mediaDevices.getDisplayMedia({video: true});
-      const track = stream.getVideoTracks()[0], video = document.createElement("video");
+      stream = await navigator.mediaDevices.getDisplayMedia({video: true});
+      if (token !== version || !shown()) return;
+      capture = stream;
+      const video = document.createElement("video");
       video.srcObject = stream; await video.play();
+      if (token !== version || !shown()) return;
       const canvas = document.createElement("canvas");
       canvas.width = video.videoWidth; canvas.height = video.videoHeight;
       canvas.getContext("2d").drawImage(video, 0, 0);
-      track.stop();
-      canvas.toBlob(file => show(new File([file], "screenshot.png", {type: "image/png"})), "image/png");
-    } catch (error) { say(String(error?.message ?? error)); }
+      canvas.toBlob(file => {
+        if (file && token === version && shown()) show(new File([file], "screenshot.png", {type: "image/png"}));
+      }, "image/png");
+    } catch (error) { if (token === version) say(String(error?.message ?? error)); }
+    finally { stopCapture(stream); if (capture === stream) capture = null; button.disabled = false; }
   });
   picture.addEventListener("dragstart", event => event.preventDefault());
   picture.addEventListener("pointerdown", event => { if (!picture.hidden) { event.preventDefault(); drag = point(event); picture.setPointerCapture(event.pointerId); } });
@@ -140,7 +166,9 @@ if (root) {
     const x = Math.round(Math.min(drag.x, now.x) * scaleX), y = Math.round(Math.min(drag.y, now.y) * scaleY);
     const width = Math.round(Math.abs(now.x - drag.x) * scaleX), height = Math.round(Math.abs(now.y - drag.y) * scaleY);
     drag = null;
-    crop = width > 1 && height > 1 ? {x, y, width, height} : null;
+    cancelWork(); markdown = ""; marks = []; lines.replaceChildren();
+    crop = width > 1 && height > 1 ? {x, y, width: Math.min(width, picture.naturalWidth - x), height: Math.min(height, picture.naturalHeight - y)} : null;
+    cropBox.hidden = !crop;
     writeToon();
   });
   const cropped = async () => {
@@ -149,6 +177,7 @@ if (root) {
     const canvas = document.createElement("canvas");
     canvas.width = bitmap.width; canvas.height = bitmap.height;
     canvas.getContext("2d").drawImage(bitmap, 0, 0);
+    bitmap.close();
     return await new Promise(resolve => canvas.toBlob(resolve, "image/png"));
   };
   const paint = () => {
@@ -170,32 +199,49 @@ if (root) {
   accuracy.addEventListener("click", async () => {
     if (!blob) { say(cfg.words.waiting); return; }
     accuracy.disabled = true; say(cfg.words.loading);
+    const token = ++version, current = () => token === version && shown();
+    let ownReader, ownJudge;
     try {
+      const {deviceMemoryGb} = await import(new URL("./vendor/pswb/js/local-model.js", location.href).href);
+      if (!current()) return;
+      if (!(deviceMemoryGb() >= 4)) { say(cfg.words.memory); return; }
       const image = await cropped();
+      if (!image || !current()) return;
       const {Wllama} = await import(cfg.vlm.runtime + "index.js");
       const {default: wasm} = await import(cfg.vlm.runtime + "wasm-from-cdn.js");
-      const reader = new Wllama(wasm);
-      await reader.loadModelFromUrl({url: cfg.vlm.weights, mmprojUrl: cfg.vlm.mmproj}, {n_threads: 1, n_ctx: 4096});
-      const answer = await reader.createChatCompletion({
+      if (!current()) return;
+      ownReader = reader = new Wllama(wasm);
+      await ownReader.loadModelFromUrl({url: cfg.vlm.weights, mmprojUrl: cfg.vlm.mmproj}, {n_threads: 1, n_ctx: 4096});
+      if (!current()) return;
+      const answer = await ownReader.createChatCompletion({
         messages: [{role: "user", content: [{type: "image", data: await image.arrayBuffer()}, {type: "text", text: cfg.vlm.prompt}]}],
         temperature: 0, max_tokens: 1200,
       });
+      if (!current()) return;
       markdown = String(answer.choices?.[0]?.message?.content ?? "").trim();
       const rows = markdown.split(/\n/).map(text => text.trimEnd()).filter(text => text.trim());
       marks = rows.map(text => ({text, mark: "keep", keep: 0, drop: 0}));
       try {
         const {createNliJudge} = await import(new URL("./vendor/pswb/js/nli-judge.js", location.href).href);
-        const judge = createNliJudge();
+        if (!current()) return;
+        // Release the vision model before loading the second model.
+        if (reader === ownReader) { reader = null; await releaseReader(ownReader); ownReader = null; }
+        if (!current()) return;
+        ownJudge = judge = createNliJudge();
         for (const row of marks) {
-          const scores = await judge.score(row.text, {keep: cfg.judge.keep, drop: cfg.judge.drop});
+          const scores = await ownJudge.score(row.text, {keep: cfg.judge.keep, drop: cfg.judge.drop});
+          if (!current()) return;
           row.keep = scores.keep; row.drop = scores.drop;
           row.mark = scores.drop > scores.keep ? "drop" : "keep";
         }
-        judge.close();
-      } catch (error) { say(String(error?.message ?? error)); }
-      paint(); await writeToon(); say(cfg.words.ready);
-    } catch (error) { say(cfg.words.failed + " " + String(error?.message ?? error)); }
-    accuracy.disabled = false;
+      } catch (error) { if (current()) say(String(error?.message ?? error)); }
+      if (current()) { paint(); await writeToon(); if (current()) say(cfg.words.ready); }
+    } catch (error) { if (current()) say(cfg.words.failed + " " + String(error?.message ?? error)); }
+    finally {
+      if (judge === ownJudge && ownJudge) { judge = null; ownJudge.close(); }
+      if (reader === ownReader && ownReader) { reader = null; await releaseReader(ownReader); }
+      if (current()) accuracy.disabled = false;
+    }
   });
   $("search-toon-button").addEventListener("click", writeToon);
   say(cfg.words.waiting);

@@ -1176,6 +1176,47 @@ def test_document_library_values_to_pdf(document_library_page, width, theme, tmp
 
 
 @pytest.mark.parametrize("width", (320, 1280))
+def test_search_workshop_replaces_image_metadata_and_stops_failed_capture(page, width):
+    """Use synthetic images and a failing capture, without requesting a real screen or downloading a model."""
+    page.add_init_script(r"""
+      window.captureStops = 0;
+      Object.defineProperty(navigator, 'deviceMemory', {value: 1});
+      Object.defineProperty(navigator.mediaDevices, 'getDisplayMedia', {value: async () => ({
+        getTracks: () => [{stop: () => window.captureStops++}],
+      })});
+      // A capture can fail after permission is granted (e.g. the selected screen disappears).
+      Object.defineProperty(HTMLMediaElement.prototype, 'srcObject', {set() { throw new Error('synthetic capture failure'); }});
+      document.addEventListener('ui-toon', event => {
+        if (event.detail?.op !== 'dump' || !Object.hasOwn(event.detail.input ?? {}, 'query')) return;
+        event.preventDefault(); event.stopImmediatePropagation();
+        event.detail.resolve(JSON.stringify(event.detail.input));
+      }, true);
+    """)
+    page.set_viewport_size({"width": width, "height": 848})
+    requests = []
+    page.on("request", lambda request: requests.append(request.url))
+    page.goto("/tools/#search")
+    page.wait_for_function("uiViews.current === 'search'")
+    page.locator("#search-query").fill("synthetic query")
+    for name, size in (("one.png", (13, 17)), ("two.png", (23, 29))):
+        page.locator("#search-file").set_input_files({"name": name, "mimeType": "image/png", "buffer": _png(*size, (1, 2, 3))})
+        expect(page.locator("#search-toon")).to_contain_text(name)
+        record = json.loads(page.locator("#search-toon").text_content())
+        assert record["query"] == "synthetic query"
+        assert record["image"] == {"name": name, "width": size[0], "height": size[1]}
+        assert record["crop"] is None and record["reader"] is None
+        expect(page.locator("#search-accuracy")).to_be_enabled()
+    page.locator("#search-accuracy").click()
+    expect(page.locator("#search-status")).to_contain_text("4 GiB未満")
+    expect(page.locator("#search-accuracy")).to_be_enabled()
+    page.locator("#search-capture").click()
+    expect(page.locator("#search-status")).to_contain_text("synthetic capture failure")
+    assert page.evaluate("window.captureStops") == 1
+    assert json.loads(page.locator("#search-toon").text_content())["image"]["name"] == "two.png"
+    assert not any("Qwen3VL" in url or "@wllama/wllama" in url for url in requests)
+
+
+@pytest.mark.parametrize("width", (320, 1280))
 def test_pdf_studio_geometry_is_the_default_and_exports_same_coordinates(page, width, tmp_path):
     from btk import check_pdf
     from tools import rich_markdown as rich
@@ -1216,6 +1257,12 @@ def test_pdf_studio_geometry_is_the_default_and_exports_same_coordinates(page, w
         exported.goto(html_path.as_uri())
         expect(exported.locator("svg rect")).to_have_count(113)
         expect(exported.locator("svg line")).to_have_count(1)
+        exported.emulate_media(media="print")
+        bounds = exported.locator("svg").bounding_box()
+        dimensions = rich.pdf_geometry()["page"]
+        assert bounds is not None and bounds["x"] == pytest.approx(0) and bounds["y"] == pytest.approx(0)
+        assert bounds["width"] * 0.75 == pytest.approx(dimensions["width"] / 100, abs=0.02)
+        assert bounds["height"] * 0.75 == pytest.approx(dimensions["height"] / 100, abs=0.02)
         target = tmp_path / "geometry.pdf"
         exported.pdf(path=target, prefer_css_page_size=True)
         check_pdf(target.read_bytes())

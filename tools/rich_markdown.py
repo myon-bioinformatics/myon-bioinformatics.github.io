@@ -1505,7 +1505,9 @@ def pdf_geometry_case(data=None, *, ident="geometry", title="教員免許様式�
         "css": f"@page{{size:{w:.2f}pt {h:.2f}pt;margin:0}}html,body{{margin:0;padding:0;background:white}}"
                "svg{display:block;width:100%;height:auto;background:white;margin:auto}"
                f"@media screen{{svg{{max-width:{w:.2f}pt}}}}"
-               "@media print{svg{width:100%;height:100%;max-width:100%;max-height:100vh}}",
+               # Chromium rounds the printable viewport to CSS pixels; preserve the physical coordinates.
+               f"@media print{{svg{{position:absolute;left:0;top:0;margin:0;width:{w:.2f}pt;"
+               f"height:{h:.2f}pt;max-width:none;max-height:none}}}}",
     }
 
 

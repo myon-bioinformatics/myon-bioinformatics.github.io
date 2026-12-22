@@ -2942,7 +2942,7 @@ params[26]{sim,name,label,value,min,max,step}:
 
 ## 🫙 槽と🚰 弁の回路
 
-ためる所（🫙 槽）と流れる道（🚰 弁）で、条件を変えたときの量を比べます。時定数 τ は、量が約 37% になるまでの進みです。数値はモデルの出力で、実測ではありません。
+ためる所（🫙 槽）と流れる道（🚰 弁）で、条件を変えたときの量を比べます。一次の指数減衰では、時定数 τ は平衡値からの差が初期の約 37% になるまでの時間です。数値はモデルの出力で、実測ではありません。
 
 | 分野 | 🫙 槽 | 🚰 弁 | 👀 見るもの |
 | --- | --- | --- | --- |
@@ -3119,7 +3119,7 @@ gather:
 | 見るもの | 読み方 |
 | --- | --- |
 | 🫙 槽と 🚰 弁 | 分野ごとに、ためる所と流れる道の名前だけが違う同じ回路 |
-| ⏳ τ | 量が約 37% に減るまでの時間。小さいほど速く流れる |
+| ⏳ τ | 一次の指数減衰で、平衡値からの差が約 37% に減るまでの時間。小さいほど緩和が速い |
 | モデル進行座標・計算ステップ | 横軸は連続進行座標または更新回数。刻み幅が 0.5 なら座標 1 は 2 ステップ目。縦軸の単位は回路ごとに表示 |
 | コマ送り | 状態と移送の変化を、進行点ごとの文字の絵で追う |
 | 📊 横軸の違うグラフ | 各実験の下に、進行座標・ステップ・ほかの量を横軸にしたグラフが並ぶ。同じ進行点を比べるなら進行座標かステップ |
@@ -3688,7 +3688,7 @@ hints[3]{target,title,text}:
 
 ```toon
 app: search
-words[17]{name,text}:
+words[18]{name,text}:
   query,検索語
   placeholder,MinPy
   open,🔎 検索を開く
@@ -3706,12 +3706,13 @@ words[17]{name,text}:
   loading,モデルを読んでいます。
   failed,モデルを読めませんでした。画像はそのままです。
   ready,画像を出しました。
+  memory,メモリ未観測または4 GiB未満のため文字読み取りは開始しません。画像はそのままです。
 search:
   open: "https://www.bing.com/search?q="
 vlm:
   runtime: "https://cdn.jsdelivr.net/npm/@wllama/wllama@4.0.0/esm/"
-  weights: "https://huggingface.co/Qwen/Qwen3-VL-2B-Instruct-GGUF/resolve/main/Qwen3VL-2B-Instruct-Q8_0.gguf"
-  mmproj: "https://huggingface.co/Qwen/Qwen3-VL-2B-Instruct-GGUF/resolve/main/mmproj-Qwen3VL-2B-Instruct-Q8_0.gguf"
+  weights: "https://huggingface.co/Qwen/Qwen3-VL-2B-Instruct-GGUF/resolve/52d6c8ffea26cc873ac5ad116f8631268d7eb503/Qwen3VL-2B-Instruct-Q8_0.gguf"
+  mmproj: "https://huggingface.co/Qwen/Qwen3-VL-2B-Instruct-GGUF/resolve/52d6c8ffea26cc873ac5ad116f8631268d7eb503/mmproj-Qwen3VL-2B-Instruct-Q8_0.gguf"
   quant: Q8_0
   prompt: "画像の文字をそのまま書き写す。要約・翻訳・修正はしない。見出し・箇条書き・空行・コードの字下げを残し、コードはフェンスに入れる。アイコン・カーソル・コピーボタンは書かない。Markdown だけを返す。"
 judge:
@@ -3719,7 +3720,7 @@ judge:
   drop: "この行は画面のボタンや飾りである"
 ```
 
-検索を開くと、別のタブに検索画面が出ます。その画面を撮るか、画像をこのページへ貼ります。切り取ると、読み取りはその範囲だけを見ます。モデルはこのページを開いただけでは読みません。
+検索を開くと、別のタブに検索画面が出ます。その画面を撮るか、画像をこのページへ貼ります。切り取ると、読み取りはその範囲だけを見ます。モデルはこのページを開いただけでは読みません。文字読み取りの8bitモデルと画像部品は計約2.28 GBです。メモリの観測値が4 GiB未満または取得できない端末では、読み取りを始めず画像だけを保持します。
 
 ## ❓ 使い方
 
