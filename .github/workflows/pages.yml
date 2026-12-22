@@ -195,7 +195,7 @@ jobs:
 
       - name: Build Composition Studio and deliver molecule and flow modules
         run: python3 -S .test-deps/operations/NagoyAction/nagoyaction.py run pipelines/pages-browser-modules.toml --from tone
-      # 📦 The clipboard regression runs beside the rest of this job, per browser (see the clipboard job).
+      # 📦 Reuse this staged build for the per-browser clipboard jobs.
       - name: Upload the staged site for the clipboard regression
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -235,7 +235,7 @@ jobs:
 
   # 📋 tests/studio_routes_browser.py on the staged site (Python Playwright), one job per browser:
   # Chromium, and Firefox and WebKit on a pull request. Serial in build it was the Pages tail
-  # (median 343s on a pull request, worst 1100s on 2026-12-22), so it runs beside build now.
+  # (median 343s on a pull request, worst 1100s on 2026-12-22). The browser jobs now run side by side after build.
   clipboard:
     needs: build
     timeout-minutes: 15

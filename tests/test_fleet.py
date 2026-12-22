@@ -394,6 +394,22 @@ def test_pages_studio_install_and_tests_share_one_locked_environment():
         ]
 
 
+def test_pages_non_chromium_lanes_run_only_cross_browser_clipboard():
+    from unittest.mock import call, patch
+    from scripts import ci_checks
+
+    environment = ["uv", "run", "--locked", "--only-group", "browser", "python", "-m"]
+    for engine in ("firefox", "webkit"):
+        with patch.dict(ci_checks.os.environ, {"STUDIO_BROWSERS": engine}), \
+             patch.object(ci_checks, "_run") as run:
+            assert ci_checks.cmd_pages_clipboard(None) == 0
+            assert run.call_args_list == [
+                call([*environment, "playwright", "install", "--with-deps", engine]),
+                call([*environment, "pytest", "tests/studio_routes_browser.py", "-q", "-rs", "--durations=10",
+                      "-k", "takes_the_clipboard"]),
+            ]
+
+
 def test_screenshot_lanes_share_capture_policy(tmp_path):
     from unittest.mock import MagicMock, patch, call
 
