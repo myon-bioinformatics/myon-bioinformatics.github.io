@@ -1218,6 +1218,10 @@ def test_pdf_studio_geometry_is_the_default_and_exports_same_coordinates(page, w
         target = tmp_path / "geometry.pdf"
         exported.pdf(path=target, prefer_css_page_size=True)
         check_pdf(target.read_bytes())
+        # Retain the actual print output in the existing browser-evidence artifact.
+        evidence = ROOT / "test-results" / "pdf-studio"
+        evidence.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(target, evidence / f"geometry-{width}.pdf")
         if shutil.which("pdfinfo"):
             import subprocess
             assert re.search(r"^Pages:\s+1\s*$", subprocess.check_output(["pdfinfo", str(target)], text=True), re.M)
@@ -1282,6 +1286,10 @@ def test_pdf_studio_fills_and_prints_the_shared_casebook(page, width, theme, tmp
         target = tmp_path / "pdf-studio.pdf"
         exported.pdf(path=target, prefer_css_page_size=True)
         check_pdf(target.read_bytes())
+        # These values are synthetic test data, not the user\'s document.
+        evidence = ROOT / "test-results" / "pdf-studio"
+        evidence.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(target, evidence / f"casebook-{theme}-{width}.pdf")
     finally:
         exported.close()
     save("pdf-print")
