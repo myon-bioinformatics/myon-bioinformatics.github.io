@@ -123,7 +123,7 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
     assert ('<pre class="shiki' in article, '<msqrt>' in article) == (summoned, summoned)
     assert ('language-python' in article, 'language-latex' in article) == (not summoned, not summoned)
     assert '&#x3C;/script>' in article if summoned else '&lt;/script&gt;' in article     # the sample's tag is text either way
-    assert all(f'<h3 id="{title}">{title}</h3>' in article for title in ("分数", "上下添字", "長い数式", "行列"))
+    assert all(f'<h4 id="{title}">{title}</h4>' in article for title in ("分数", "上下添字", "長い数式", "行列"))
     # ✍️ the Markdown is typed here (the build's drawing shows until it is), 💾 its own rows, 📂 a Word file back; no file of the sample
     import html
     source = _front()._rich_markdown().preset_documents()['docs/site.md#handbook']   # 📗 the handbook, gathered, opens first
@@ -307,6 +307,10 @@ def test_rich_markdown_published_contents_link_only_to_ids_inside_the_document()
     assert links and re.findall(r'\]\(#([^)]+)\)', toc) == [ident for ident, _ in links]
     assert all(ident and ident in ids for ident, _ in links) and 'id=""' not in article
     assert ('手順と状態を並べる', '手順と状態を並べる') in links and ('tex-で書く', 'TeX で書く') in links
+    levels = {re.sub(r'<[^>]+>', '', inner): int(level) for level, _, inner in re.findall(r'<h([1-6]) id="([^"]+)">(.*?)</h\1>', article, re.S)}
+    assert [levels[title] for title in ('📗 書き方の手引き', '🧩 図・表・数式の書き方', 'Markdown と TOON で書く', '中心と周辺',
+                                        '数式を添える', 'TeX で書く', '分数', '🧰 書ける部品の一覧（総動員）', '🔤 Markdown の記法')] == [
+        1, 2, 3, 4, 3, 4, 4, 2, 3]                                                 # 🧩's ways of writing nest under it in ☰
     every = re.findall(r'\sid="([^"]*)"', shell)
     assert [ident for ident, _ in links if every.count(ident) != 1] == []                  # no heading id is shared with the rest of the screen
     assert (links[0][1], links[-1][1]) == ('📗 書き方の手引き', '💡 ヒント')   # 📗 the handbook opens first
@@ -2324,6 +2328,14 @@ def test_the_front_page_is_three_pages_of_consoles_with_optional_search_and_info
     for kept in ('id="project-search-input"', 'id="guide-demos"', 'id="weekly"', 'id="projects-data"'):
         assert kept in page, kept
     assert 'tag-btn' not in page and not hasattr(front, 'projects_html') and not hasattr(front, 'portal_cards')
+    # 🌐 The repository filter's words have one source: project_filters() writes them, the page script only reads data-words.
+    import html as _html
+    words = json.loads(_html.unescape(re.search(r'<details id="project-filters" data-words="([^"]+)"', page)[1]))
+    assert set(words) == {'en', 'ja'} and all(set(said) == {'all', 'search', 'count'} for said in words.values())
+    assert f'placeholder="{words["en"]["search"]}"' in page and f'<option value="">{words["en"]["all"]}</option>' in page
+    assert all('{shown}' in said['count'] and '{total}' in said['count'] for said in words.values())
+    leads = {word.split('{')[0].strip() for said in words.values() for word in said.values()} - {''}
+    assert leads and not [lead for lead in leads if re.search('[\'"`]' + re.escape(lead), front.SCRIPT)]   # no copy as a JS literal
 
 
 def test_front_page_offers_the_shared_colour_themes_and_embeds_no_unsafe_json():
@@ -3153,6 +3165,10 @@ def test_chat_typos_get_what_cli_args_suggests():
     assert '⌨️ もしかして `/flow`' in CHAT.respond('/flwo a > b', index={})
     assert '⌨️ もしかして `--kind`' in CHAT.respond('/find --kidn onto', index={})
     assert '⌨️ もしかして `--kind onto`' in CHAT.respond('/find --kind ont', index={})
+    # 🔧 the parser reads the MCP tools' arguments: a tool with a list of words is parsed like a CLI, the rest read as written
+    assert {name for name in CHAT.COMMANDS if CHAT._cli_args(name)} == {'find'}
+    assert CHAT._parse(['find', 'a', 'b', '--repo', 'Aoi', '--kind', 'onto'])[0].words == ['a', 'b']
+    assert not CHAT.respond('/show --kind x', index={}).startswith('❓')     # /show reads its rest as written
 
 
 def test_chat_finds_and_shows_json_and_jsonl_across_repositories():

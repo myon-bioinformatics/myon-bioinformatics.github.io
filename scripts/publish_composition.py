@@ -237,8 +237,10 @@ PAD_SLOTS = 1024
 _WAVE_VOICES = frozenset({"sine", "triangle", "square", "sawtooth"})
 
 
+@functools.cache
 def _signal(root: Path = Path(__file__).resolve().parents[1]):
-    """SSIS pitch names, from the vendored signal module the composer already uses for ``note_plan``."""
+    """SSIS pitch names, from the vendored signal module the composer already uses for ``note_plan`` (loaded once per root,
+    not once per pad)."""
     return _load_module("portfolio_ssis_signal", root / "vendor/ssislib/signal.py")
 
 
@@ -260,17 +262,18 @@ def voice_kind(name: str, spec: dict) -> str:
     return "instrument"
 
 
+def _drum_midis(spec: dict, root: Path) -> set[int]:
+    """🥁 The MIDI numbers a drum kit's recordings sit on (its Sampler's ``urls`` keys)."""
+    return {_signal(root).note_number(str(key)) for key in (spec.get("options") or {}).get("urls") or {}}
+
+
 def _home_midi(name: str, spec: dict, kind: str, root: Path) -> int:
-    urls = (spec.get("options") or {}).get("urls") or {}
-    if kind == "drum" and urls:
-        return min(_signal(root).note_number(str(key)) for key in urls)
-    return 60
+    return min(_drum_midis(spec, root), default=60) if kind == "drum" else 60
 
 
 def _extra_pitches(name: str, spec: dict, kind: str, home: int, root: Path) -> list[int]:
     if kind == "drum":
-        urls = (spec.get("options") or {}).get("urls") or {}
-        return sorted({_signal(root).note_number(str(key)) for key in urls} - {home})
+        return sorted(_drum_midis(spec, root) - {home})
     return [midi for midi in range(36, 96) if midi != home]
 
 
@@ -282,7 +285,7 @@ def sound_bank(voices: dict, root: Path = Path(__file__).resolve().parents[1]) -
     """
     if not isinstance(voices, dict) or not voices:
         raise ValueError("sound bank needs the registered voices")
-    ordered = list(voices.items())
+    ordered = [(name, spec if isinstance(spec, dict) else {}) for name, spec in voices.items()]
     pads: list[dict] = []
 
     def push(name: str, spec: dict, midi: int, kind: str) -> None:
@@ -296,16 +299,12 @@ def sound_bank(voices: dict, root: Path = Path(__file__).resolve().parents[1]) -
             "label": f"{index} · {icon} {name} · {note}".strip(),
         })
 
-    kinds = {name: voice_kind(name, spec if isinstance(spec, dict) else {}) for name, spec in ordered}
+    kinds = {name: voice_kind(name, spec) for name, spec in ordered}
     homes = {}
     for name, spec in ordered:
-        spec = spec if isinstance(spec, dict) else {}
         homes[name] = _home_midi(name, spec, kinds[name], root)
         push(name, spec, homes[name], kinds[name])
-    queues = []
-    for name, spec in ordered:
-        spec = spec if isinstance(spec, dict) else {}
-        queues.append((name, spec, kinds[name], _extra_pitches(name, spec, kinds[name], homes[name], root)))
+    queues = [(name, spec, kinds[name], _extra_pitches(name, spec, kinds[name], homes[name], root)) for name, spec in ordered]
     cursor = [0] * len(queues)
     while len(pads) < PAD_SLOTS:
         progressed = False
@@ -322,7 +321,6 @@ def sound_bank(voices: dict, root: Path = Path(__file__).resolve().parents[1]) -
     low, high = 35, 96
     while len(pads) < PAD_SLOTS and (low >= 0 or high <= 127):
         for name, spec in ordered:
-            spec = spec if isinstance(spec, dict) else {}
             if kinds[name] == "drum":
                 continue
             if low >= 0:
@@ -341,7 +339,7 @@ def number_row(root: Path = Path(__file__).resolve().parents[1]) -> dict[str, li
     """⌨️ The number row as each song key's scale: ``{key: [naturals, flats]}``, each the semitones of 1…9 above the C of the
     chosen octave (1 is the key's own note, 8 and 9 are 1 and 2 an octave up; flats a semitone lower). SSIS's note_plan reads
     the degrees (I…VII, ♭ before one), so the keyboard and a typed degree agree; the page only adds the chosen octave."""
-    ssis = _load_module("portfolio_ssis_signal", root / "vendor/ssislib/signal.py")
+    ssis = _signal(root)
     degrees = ("I", "II", "III", "IV", "V", "VI", "VII")
     return {key: [[ssis.note_plan(flat + degrees[digit % 7], key=key)[0]["midi"] - 60 + 12 * (digit // 7) for digit in range(9)]
                   for flat in ("", "♭")] for _, names in KEYS for key in names.split()}

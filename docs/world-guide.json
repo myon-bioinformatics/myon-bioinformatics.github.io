@@ -18,9 +18,21 @@
    "scene": "school"
   },
   {
+   "id": "#nagoya",
+   "type": "Guide",
+   "name": "🏯 世界の尾張",
+   "scene": "nagoya"
+  },
+  {
    "id": "#tokyo",
    "type": "Guide",
    "name": "🗼 パラレル東京",
+   "scene": "cities"
+  },
+  {
+   "id": "#osaka",
+   "type": "Guide",
+   "name": "🏮 せやかて大阪",
    "scene": "cities"
   },
   {
@@ -34,18 +46,6 @@
    "type": "Guide",
    "name": "🥖 Fake Paris",
    "scene": "cities"
-  },
-  {
-   "id": "#osaka",
-   "type": "Guide",
-   "name": "🏮 せやかて大阪",
-   "scene": "cities"
-  },
-  {
-   "id": "#nagoya",
-   "type": "Guide",
-   "name": "🏯 世界の尾張",
-   "scene": "nagoya"
   },
   {
    "id": "overworld/meadow",
@@ -1025,6 +1025,663 @@
    "usage": "取得"
   },
   {
+   "id": "nagoya/nagoya-map",
+   "type": "State",
+   "name": "聖地ナゴヤ"
+  },
+  {
+   "id": "nagoya/nagoya-map/nagoya-station",
+   "type": "Task",
+   "name": "JR名古屋駅・金時計",
+   "detail": "聖地ナゴヤの玄関口。東海道新幹線や各線が集い、多くのドラゴンズファンが行き交う。",
+   "x": 160,
+   "y": 384
+  },
+  {
+   "id": "enemy/nagoya/nagoya-map/nagoya-station",
+   "type": "Goal",
+   "name": "熱血ビジターサポーターの討伐",
+   "hp": 35
+  },
+  {
+   "id": "nagoya/nagoya-map/nagoya-meieki-sky",
+   "type": "Task",
+   "name": "名駅スカイプロムナード",
+   "detail": "名駅の高層ビル群から聖地ナゴヤの街並みとドーム方面を一望できる展望デッキ。",
+   "x": 192,
+   "y": 320
+  },
+  {
+   "id": "nagoya/nagoya-map/nagoya-dome",
+   "type": "Task",
+   "name": "バンテリンドーム ナゴヤ",
+   "detail": "ドラゴンズの一軍の本拠地。二軍の観戦イベントはナゴヤ球場へ。",
+   "x": 864,
+   "y": 256
+  },
+  {
+   "id": "nagoya/nagoya-map/nagoya-farm-ballpark",
+   "type": "Task",
+   "name": "ナゴヤ球場",
+   "detail": "ドラゴンズのファームの本拠地。スタンドで二軍の試合を観て、若手に声援を送ろう。",
+   "x": 160,
+   "y": 576
+  },
+  {
+   "id": "nagoya/nagoya-map/nagoya-aeon-mall",
+   "type": "Task",
+   "name": "イオンモール ナゴヤドーム前",
+   "detail": "ドーム直結の大型商業施設！メガホンやお弁当、応援グッズが勢ぞろいするファンの補給基地。",
+   "x": 928,
+   "y": 256
+  },
+  {
+   "id": "nagoya/nagoya-map/nagoya-castle",
+   "type": "Task",
+   "name": "名古屋城・本丸御殿",
+   "detail": "名城の威容を誇る名古屋のシンボル。金シャチが天守に輝く。",
+   "x": 512,
+   "y": 192
+  },
+  {
+   "id": "nagoya/nagoya-map/nagoya-kinshachi",
+   "type": "Task",
+   "name": "天守閣の金シャチ",
+   "detail": "城の頂で黄金に煌めく守り神。職人たちの技と街の誇りが凝縮されている。",
+   "x": 544,
+   "y": 160
+  },
+  {
+   "id": "nagoya/nagoya-map/nagoya-tv-tower",
+   "type": "Task",
+   "name": "MIRAI TOWER",
+   "detail": "久屋大通の中心にそびえる日本最古の電波塔。夜には青きライトアップが灯る。",
+   "x": 576,
+   "y": 384
+  },
+  {
+   "id": "enemy/nagoya/nagoya-map/nagoya-tv-tower",
+   "type": "Goal",
+   "name": "スタジアムの魔球使いの討伐",
+   "hp": 60
+  },
+  {
+   "id": "nagoya/nagoya-map/nagoya-oasis21",
+   "type": "Task",
+   "name": "オアシス21・水の宇宙船",
+   "detail": "空中に浮かぶガラスの大屋根。水面越しにテレビ塔とナゴヤの街を一望できる。",
+   "x": 640,
+   "y": 384
+  },
+  {
+   "id": "nagoya/nagoya-map/nagoya-hisaya",
+   "type": "Task",
+   "name": "久屋大通公園",
+   "detail": "栄の中心を南北に貫く緑豊かな憩いの空間。ファンイベントや物産展で賑わう。",
+   "x": 576,
+   "y": 448
+  },
+  {
+   "id": "enemy/nagoya/nagoya-map/nagoya-hisaya",
+   "type": "Goal",
+   "name": "覇王ドラゴントレーナーの討伐",
+   "hp": 110
+  },
+  {
+   "id": "nagoya/nagoya-map/nagoya-osu-gate",
+   "type": "Task",
+   "name": "大須商店街・ふれあい広場",
+   "detail": "巨大招き猫が見守る大須の名物広場。下町情緒と賑わいがあふれる。",
+   "x": 480,
+   "y": 544
+  },
+  {
+   "id": "nagoya/nagoya-map/nagoya-osu-arcade",
+   "type": "Task",
+   "name": "大須電気街アーケード",
+   "detail": "サブカルチャーと最新ガジェット、食べ歩きグルメが混ざり合う活気満点の通り。",
+   "x": 544,
+   "y": 544
+  },
+  {
+   "id": "nagoya/nagoya-map/nagoya-shikemichi",
+   "type": "Task",
+   "name": "四間道の蔵小路",
+   "detail": "江戸の風情を今に残す白壁の土蔵と石垣が美しい歴史の小径。",
+   "x": 416,
+   "y": 288
+  },
+  {
+   "id": "nagoya/nagoya-map/nagoya-kinshachi-yokocho",
+   "type": "Task",
+   "name": "金シャチ横丁・義直ゾーン",
+   "detail": "名古屋城の麓に佇む伝統のなごやめし横丁。美味しい香りが立ち込める。",
+   "x": 480,
+   "y": 224
+  },
+  {
+   "id": "nagoya/nagoya-map/nagoya-higashiyama",
+   "type": "Task",
+   "name": "東山動植物園・緑の杜",
+   "detail": "広大な自然の中で動物たちが暮らす癒やしの森。シャバーニもここにいる。",
+   "x": 928,
+   "y": 480
+  },
+  {
+   "id": "nagoya/nagoya-map/nagoya-port",
+   "type": "Task",
+   "name": "名古屋港・シャチの入江",
+   "detail": "爽やかな潮風が吹き抜ける海辺の広場。大きな船やシャチの姿が見られる。",
+   "x": 448,
+   "y": 672
+  },
+  {
+   "id": "nagoya/nagoya-map/nagoya-noritake",
+   "type": "Task",
+   "name": "ノリタケの森・赤レンガ棟",
+   "detail": "緑豊かな敷地に明治の赤レンガ建築が並ぶクラフトと歴史の拠点。",
+   "x": 288,
+   "y": 256
+  },
+  {
+   "id": "nagoya/nagoya-map/nagoya-atsuta-forest",
+   "type": "Task",
+   "name": "熱田の杜・千年の森",
+   "detail": "古より生い茂る大楠と静寂に包まれた緑の杜。旅の安全と必勝を祈願する。",
+   "x": 512,
+   "y": 640
+  },
+  {
+   "id": "nagoya/nagoya-map/nagoya-npc-ouendan",
+   "type": "Task",
+   "name": "応援団長リュウジ",
+   "detail": "「来たなドラ魂を持つ者よ！俺たちの熱い声援でチームを勝利に導くぞ！」",
+   "x": 800,
+   "y": 288
+  },
+  {
+   "id": "nagoya/nagoya-map/nagoya-npc-boy",
+   "type": "Task",
+   "name": "熱烈野球少年コータ",
+   "detail": "「ドームの周りにサインボールが落ちてなかったかな？見つけたら教えて！」",
+   "x": 896,
+   "y": 320
+  },
+  {
+   "id": "nagoya/nagoya-map/nagoya-npc-cafe",
+   "type": "Task",
+   "name": "喫茶モーニングのママ",
+   "detail": "「いらっしゃい！名古屋の朝は小倉トーストと珈琲で決まりよ。仕込みも手伝ってね。」",
+   "x": 224,
+   "y": 416
+  },
+  {
+   "id": "nagoya/nagoya-map/nagoya-npc-craftsman",
+   "type": "Task",
+   "name": "金シャチ職人タツゾウ",
+   "detail": "「街が綺麗なら金シャチもより輝く。ポイ捨てゴミを拾ってきてくれたら礼をするぞ。」",
+   "x": 448,
+   "y": 192
+  },
+  {
+   "id": "nagoya/nagoya-map/nagoya-npc-grandpa",
+   "type": "Task",
+   "name": "聖地の生き字引 爺さん",
+   "detail": "「フォッフォッ、かつての優勝パレードやドームの熱戦なら何でも聞いておくれ。」",
+   "x": 608,
+   "y": 320
+  },
+  {
+   "id": "nagoya/nagoya-map/nagoya-drop-megaphone",
+   "type": "Task",
+   "name": "応援青メガホン",
+   "detail": "熱烈なファンが大切にしている青きメガホン。声援を響かせよう。",
+   "x": 768,
+   "y": 352
+  },
+  {
+   "id": "item/nagoya/nagoya-map/nagoya-drop-megaphone",
+   "type": "Resource",
+   "name": "応援青メガホン",
+   "detail": "熱烈なファンが大切にしている青きメガホン。声援を響かせよう。",
+   "usage": "装備"
+  },
+  {
+   "id": "nagoya/nagoya-map/nagoya-drop-toast",
+   "type": "Task",
+   "name": "名物小倉トースト",
+   "detail": "こんがりトーストにたっぷりの小倉餡とバター。元気百倍になる。",
+   "x": 256,
+   "y": 480
+  },
+  {
+   "id": "item/nagoya/nagoya-map/nagoya-drop-toast",
+   "type": "Resource",
+   "name": "名物小倉トースト",
+   "detail": "こんがりトーストにたっぷりの小倉餡とバター。元気百倍になる。",
+   "usage": "消費"
+  },
+  {
+   "id": "nagoya/nagoya-map/nagoya-drop-wings",
+   "type": "Task",
+   "name": "秘伝の手羽先",
+   "detail": "甘辛スパイシーな秘伝ダレが効いた名物手羽先。魔力がみなぎる。",
+   "x": 512,
+   "y": 480
+  },
+  {
+   "id": "item/nagoya/nagoya-map/nagoya-drop-wings",
+   "type": "Resource",
+   "name": "秘伝の手羽先",
+   "detail": "甘辛スパイシーな秘伝ダレが効いた名物手羽先。魔力がみなぎる。",
+   "usage": "消費"
+  },
+  {
+   "id": "nagoya/nagoya-map/nagoya-drop-ball",
+   "type": "Task",
+   "name": "練習用サインボール",
+   "detail": "熱い練習の跡が残る硬式ボール。少年に届けると喜ばれそうだ。",
+   "x": 960,
+   "y": 288
+  },
+  {
+   "id": "item/nagoya/nagoya-map/nagoya-drop-ball",
+   "type": "Resource",
+   "name": "練習用サインボール",
+   "detail": "熱い練習の跡が残る硬式ボール。少年に届けると喜ばれそうだ。",
+   "usage": "装備"
+  },
+  {
+   "id": "nagoya/nagoya-map/nagoya-drop-trash",
+   "type": "Task",
+   "name": "街のポイ捨てゴミ",
+   "detail": "道端に落ちていた空き缶やゴミ。拾って分別し職人タツゾウに届けよう。",
+   "x": 608,
+   "y": 480
+  },
+  {
+   "id": "item/nagoya/nagoya-map/nagoya-drop-trash",
+   "type": "Resource",
+   "name": "街のポイ捨てゴミ",
+   "detail": "道端に落ちていた空き缶やゴミ。拾って分別し職人タツゾウに届けよう。",
+   "usage": "消費"
+  },
+  {
+   "id": "nagoya/nagoya-map/nagoya-chest-uniform",
+   "type": "Task",
+   "name": "青き魂の応援ユニフォーム",
+   "detail": "背番号と青きプライドが縫い込まれた伝説の応援ユニフォーム。",
+   "x": 832,
+   "y": 224
+  },
+  {
+   "id": "guard/nagoya/nagoya-map/nagoya-chest-uniform",
+   "type": "Condition",
+   "name": "宝箱を開ける"
+  },
+  {
+   "id": "item/nagoya/nagoya-map/nagoya-chest-uniform",
+   "type": "Resource",
+   "name": "青き魂の応援ユニフォーム",
+   "detail": "背番号と青きプライドが縫い込まれた伝説の応援ユニフォーム。",
+   "usage": "装備",
+   "collection": true,
+   "href": "#nagoya-spot-nagoya-chest-uniform"
+  },
+  {
+   "id": "nagoya/nagoya-map/nagoya-chest-bat",
+   "type": "Task",
+   "name": "黄金の金シャチバット",
+   "detail": "天守の金シャチの加護を宿した黄金に輝く特製バット。",
+   "x": 576,
+   "y": 128
+  },
+  {
+   "id": "guard/nagoya/nagoya-map/nagoya-chest-bat",
+   "type": "Condition",
+   "name": "宝箱を開ける"
+  },
+  {
+   "id": "item/nagoya/nagoya-map/nagoya-chest-bat",
+   "type": "Resource",
+   "name": "黄金の金シャチバット",
+   "detail": "天守の金シャチの加護を宿した黄金に輝く特製バット。",
+   "usage": "装備",
+   "collection": true,
+   "href": "#nagoya-spot-nagoya-chest-bat"
+  },
+  {
+   "id": "nagoya/nagoya-map/nagoya-chest-mitt",
+   "type": "Task",
+   "name": "守護のキャッチャーミット",
+   "detail": "どんな豪速球もしっかり受け止める堅牢な守護のミット。",
+   "x": 896,
+   "y": 224
+  },
+  {
+   "id": "guard/nagoya/nagoya-map/nagoya-chest-mitt",
+   "type": "Condition",
+   "name": "宝箱を開ける"
+  },
+  {
+   "id": "item/nagoya/nagoya-map/nagoya-chest-mitt",
+   "type": "Resource",
+   "name": "守護のキャッチャーミット",
+   "detail": "どんな豪速球もしっかり受け止める堅牢な守護のミット。",
+   "usage": "装備",
+   "collection": true,
+   "href": "#nagoya-spot-nagoya-chest-mitt"
+  },
+  {
+   "id": "nagoya/nagoya-map/nagoya-chest-flag",
+   "type": "Task",
+   "name": "歓喜のビクトリーフラッグ",
+   "detail": "スタジアムを青く染め上げる勝利の歓喜の大旗。",
+   "x": 736,
+   "y": 192
+  },
+  {
+   "id": "guard/nagoya/nagoya-map/nagoya-chest-flag",
+   "type": "Condition",
+   "name": "宝箱を開ける"
+  },
+  {
+   "id": "item/nagoya/nagoya-map/nagoya-chest-flag",
+   "type": "Resource",
+   "name": "歓喜のビクトリーフラッグ",
+   "detail": "スタジアムを青く染め上げる勝利の歓喜の大旗。",
+   "usage": "装備",
+   "collection": true,
+   "href": "#nagoya-spot-nagoya-chest-flag"
+  },
+  {
+   "id": "nagoya/nagoya-map/nagoya-portal",
+   "type": "Task",
+   "name": "異世界広域ポータル",
+   "detail": "広大なる表層界や東京、ロンドン、パリ、Quiz Schoolへと繋がる転移門。",
+   "x": 160,
+   "y": 448
+  },
+  {
+   "id": "nagoya/nagoya-city",
+   "type": "State",
+   "name": "名古屋の街歩き"
+  },
+  {
+   "id": "nagoya/nagoya-city/nagoya-city-meieki",
+   "type": "Task",
+   "name": "名古屋駅",
+   "detail": "名駅から街歩きを始めよう。東へ向かうと柳橋に出る。",
+   "x": 80,
+   "y": 80
+  },
+  {
+   "id": "nagoya/nagoya-city/nagoya-city-yanagibashi",
+   "type": "Task",
+   "name": "柳橋",
+   "detail": "橋のたもとから西に名駅、東に伏見の街並みを望める。",
+   "x": 240,
+   "y": 144
+  },
+  {
+   "id": "nagoya/nagoya-city/nagoya-city-fushimi",
+   "type": "Task",
+   "name": "伏見駅",
+   "detail": "栄へ続く道と、南の大須へ向かう道が分かれる。",
+   "x": 432,
+   "y": 112
+  },
+  {
+   "id": "nagoya/nagoya-city/nagoya-city-sakae",
+   "type": "Task",
+   "name": "栄駅",
+   "detail": "にぎやかな街角。西へ歩くと伏見に戻れる。",
+   "x": 720,
+   "y": 80
+  },
+  {
+   "id": "nagoya/nagoya-city/nagoya-city-osu",
+   "type": "Task",
+   "name": "大須観音駅",
+   "detail": "商店街の入口。北に向かうと伏見に戻れる。",
+   "x": 496,
+   "y": 336
+  },
+  {
+   "id": "event/cheer-call",
+   "type": "Task",
+   "name": "熱血コールを練習する",
+   "detail": "知名度+15pt。希望時はスタミナ1でHPを最大6回復。"
+  },
+  {
+   "id": "heal/event/cheer-call",
+   "type": "Task",
+   "name": "参加時にHP回復を選ぶ",
+   "healing": 6
+  },
+  {
+   "id": "stamina/heal/event/cheer-call",
+   "type": "Condition",
+   "name": "スタミナ1以上",
+   "minimum": 1,
+   "attribute": "stamina"
+  },
+  {
+   "id": "hp/heal/event/cheer-call",
+   "type": "Condition",
+   "name": "HPが最大値未満"
+  },
+  {
+   "id": "event/dome-sponsor",
+   "type": "Task",
+   "name": "ナゴヤ球場で二軍の試合を観る",
+   "detail": "知名度+25pt。希望時はスタミナ3でHPを最大16回復。"
+  },
+  {
+   "id": "cost/event/dome-sponsor",
+   "type": "Condition",
+   "name": "所持金（G）30以上",
+   "minimum": 30,
+   "attribute": "gold"
+  },
+  {
+   "id": "heal/event/dome-sponsor",
+   "type": "Task",
+   "name": "参加時にHP回復を選ぶ",
+   "healing": 16
+  },
+  {
+   "id": "stamina/heal/event/dome-sponsor",
+   "type": "Condition",
+   "name": "スタミナ3以上",
+   "minimum": 3,
+   "attribute": "stamina"
+  },
+  {
+   "id": "hp/heal/event/dome-sponsor",
+   "type": "Condition",
+   "name": "HPが最大値未満"
+  },
+  {
+   "id": "quest/q-talk-ryuji",
+   "type": "Goal",
+   "name": "熱血団長への挨拶",
+   "detail": "応援団長リュウジと話してドラ魂の極意を教わろう"
+  },
+  {
+   "id": "condition/q-talk-ryuji",
+   "type": "Condition",
+   "name": "talk",
+   "minimum": 1,
+   "target": "nagoya-npc-ouendan"
+  },
+  {
+   "id": "quest/q-get-uniform",
+   "type": "Goal",
+   "name": "青き誇りを身に纏え",
+   "detail": "聖地に眠る「青き魂の応援ユニフォーム」を見つけ出す"
+  },
+  {
+   "id": "condition/q-get-uniform",
+   "type": "Condition",
+   "name": "chest",
+   "minimum": 1,
+   "target": "nagoya-chest-uniform"
+  },
+  {
+   "id": "quest/q-fame-starter",
+   "type": "Goal",
+   "name": "名物ファンへの第一歩",
+   "detail": "街のお手伝いを重ねて知名度を20pt以上に高める"
+  },
+  {
+   "id": "condition/q-fame-starter",
+   "type": "Condition",
+   "name": "fame",
+   "minimum": 20,
+   "target": null
+  },
+  {
+   "id": "quest/q-dome-sponsor",
+   "type": "Goal",
+   "name": "二軍の試合を観に行こう",
+   "detail": "ナゴヤ球場でチケットを購入し、二軍の試合を観戦しよう"
+  },
+  {
+   "id": "condition/q-dome-sponsor",
+   "type": "Condition",
+   "name": "deed",
+   "minimum": 1,
+   "target": "dome-sponsor"
+  },
+  {
+   "id": "quest/q-mall-shopping",
+   "type": "Goal",
+   "name": "ドーム前で応援準備",
+   "detail": "イオンモール ナゴヤドーム前でお買い物をして応援気分を高める"
+  },
+  {
+   "id": "condition/q-mall-shopping",
+   "type": "Condition",
+   "name": "deed",
+   "minimum": 1,
+   "target": "mall-shopping"
+  },
+  {
+   "id": "quest/q-deed-helper",
+   "type": "Goal",
+   "name": "街の頼れるサポーター",
+   "detail": "ゴミ拾いやサインボール返却など3つ以上のお手伝いを完了する"
+  },
+  {
+   "id": "condition/q-deed-helper",
+   "type": "Condition",
+   "name": "deed",
+   "minimum": 3,
+   "target": null
+  },
+  {
+   "id": "quest/q-fame-master",
+   "type": "Goal",
+   "name": "世界一のファンの鑑へ",
+   "detail": "あらゆるお手伝いを極め、知名度95pt（世界一のファンの鑑）に到達する！"
+  },
+  {
+   "id": "condition/q-fame-master",
+   "type": "Condition",
+   "name": "fame",
+   "minimum": 95,
+   "target": null
+  },
+  {
+   "id": "buy/toast",
+   "type": "Task",
+   "name": "名物小倉トーストを購入",
+   "detail": "サクサクあんバター。HPを40回復する"
+  },
+  {
+   "id": "price/buy/toast",
+   "type": "Condition",
+   "name": "20G以上"
+  },
+  {
+   "id": "buy/coffee",
+   "type": "Task",
+   "name": "深煎りブレンド珈琲を購入",
+   "detail": "香り高いナゴヤの珈琲。MPを20回復する"
+  },
+  {
+   "id": "price/buy/coffee",
+   "type": "Condition",
+   "name": "18G以上"
+  },
+  {
+   "id": "buy/wings",
+   "type": "Task",
+   "name": "特製手羽先パックを購入",
+   "detail": "観戦のおともに。HPを30、MPを15回復する"
+  },
+  {
+   "id": "price/buy/wings",
+   "type": "Condition",
+   "name": "30G以上"
+  },
+  {
+   "id": "buy/aeon-bento",
+   "type": "Task",
+   "name": "ドーム観戦必勝弁当を購入",
+   "detail": "みそかつやエビフライが入ったボリューム満点の応援弁当。HPを55回復する"
+  },
+  {
+   "id": "price/buy/aeon-bento",
+   "type": "Condition",
+   "name": "25G以上"
+  },
+  {
+   "id": "buy/aeon-towel",
+   "type": "Task",
+   "name": "応援マフラータオルを購入",
+   "detail": "掲げて選手を鼓舞する青きタオル。心身を整えHPとMPを15回復する"
+  },
+  {
+   "id": "price/buy/aeon-towel",
+   "type": "Condition",
+   "name": "20G以上"
+  },
+  {
+   "id": "buy/aeon-drink",
+   "type": "Task",
+   "name": "ナゴヤエナジースカッシュを購入",
+   "detail": "爽快感あふれる炭酸エナジードリンク。MPを25回復する"
+  },
+  {
+   "id": "price/buy/aeon-drink",
+   "type": "Condition",
+   "name": "15G以上"
+  },
+  {
+   "id": "buy/aeon-plush",
+   "type": "Task",
+   "name": "ドラ竜マスコットぬいぐるみを購入",
+   "detail": "ふわふわ可愛い守護竜のマスコット。癒やしでHPとMPを25回復する"
+  },
+  {
+   "id": "price/buy/aeon-plush",
+   "type": "Condition",
+   "name": "35G以上"
+  },
+  {
+   "id": "buy/aeon-tenmusu",
+   "type": "Task",
+   "name": "一口名物天むすパックを購入",
+   "detail": "ぷりぷり海老天のひとくちおむすび。手軽にHPを35回復する"
+  },
+  {
+   "id": "price/buy/aeon-tenmusu",
+   "type": "Condition",
+   "name": "18G以上"
+  },
+  {
    "id": "cities/tokyo",
    "type": "State",
    "name": "Parallel Tokyo"
@@ -1312,6 +1969,161 @@
    "detail": "東京駅の北と南、となりの駅の方向です。治安警報電光掲示板が最新情報を流しています。",
    "x": 896,
    "y": 960
+  },
+  {
+   "id": "cities/osaka",
+   "type": "State",
+   "name": "Seyakate Osaka"
+  },
+  {
+   "id": "cities/osaka/osaka-shin-osaka",
+   "type": "Task",
+   "name": "新大阪駅",
+   "detail": "新幹線が発着する大阪の北の玄関口です。",
+   "x": 496,
+   "y": 80
+  },
+  {
+   "id": "cities/osaka/osaka-osaka-umeda",
+   "type": "Task",
+   "name": "大阪駅・梅田",
+   "detail": "巨大な地下街と百貨店が広がるキタの中心駅です。",
+   "x": 464,
+   "y": 560
+  },
+  {
+   "id": "cities/osaka/osaka-namba",
+   "type": "Task",
+   "name": "なんば",
+   "detail": "道頓堀や千日前が広がるミナミの中心駅です。",
+   "x": 528,
+   "y": 1200
+  },
+  {
+   "id": "cities/osaka/osaka-abeno",
+   "type": "Task",
+   "name": "あべの橋",
+   "detail": "南大阪へ向かう列車が発着する南のターミナルです。",
+   "x": 688,
+   "y": 1488
+  },
+  {
+   "id": "cities/osaka/osaka-kyobashi",
+   "type": "Task",
+   "name": "京橋",
+   "detail": "下町の活気があふれる東の交通結節点です。",
+   "x": 976,
+   "y": 656
+  },
+  {
+   "id": "cities/osaka/osaka-nishikujo",
+   "type": "Task",
+   "name": "西九条",
+   "detail": "ベイエリアへ線路が分岐する西の結節点です。",
+   "x": 80,
+   "y": 880
+  },
+  {
+   "id": "cities/osaka/osaka-nakatsu",
+   "type": "Task",
+   "name": "中津",
+   "detail": "梅田のすぐ北に位置する下町の駅です。",
+   "x": 496,
+   "y": 432
+  },
+  {
+   "id": "cities/osaka/osaka-minamimorimachi",
+   "type": "Task",
+   "name": "南森町",
+   "detail": "日本一長い商店街の入口に近い駅です。",
+   "x": 656,
+   "y": 624
+  },
+  {
+   "id": "cities/osaka/osaka-yodoyabashi",
+   "type": "Task",
+   "name": "淀屋橋",
+   "detail": "大阪市役所と中之島へ続くビジネス街の駅です。",
+   "x": 528,
+   "y": 720
+  },
+  {
+   "id": "cities/osaka/osaka-honmachi",
+   "type": "Task",
+   "name": "本町",
+   "detail": "繊維街・船場商人の歴史が息づく商業の中心です。",
+   "x": 528,
+   "y": 912
+  },
+  {
+   "id": "cities/osaka/osaka-shinsaibashi",
+   "type": "Task",
+   "name": "心斎橋",
+   "detail": "華やかなブティックやアーケードが連なる駅です。",
+   "x": 528,
+   "y": 1072
+  },
+  {
+   "id": "cities/osaka/osaka-daikokucho",
+   "type": "Task",
+   "name": "大国町",
+   "detail": "木津卸売市場に近く庶民的な活気のある駅です。",
+   "x": 496,
+   "y": 1360
+  },
+  {
+   "id": "cities/osaka/osaka-morinomiya",
+   "type": "Task",
+   "name": "森ノ宮",
+   "detail": "大きな公園と歴史的な城跡が広がる駅です。",
+   "x": 944,
+   "y": 912
+  },
+  {
+   "id": "cities/osaka/osaka-osakajo-koen",
+   "type": "Task",
+   "name": "大阪城公園",
+   "detail": "緑豊かな本丸の堀と木々を望む駅です。",
+   "x": 944,
+   "y": 784
+  },
+  {
+   "id": "cities/osaka/osaka-tenmabashi",
+   "type": "Task",
+   "name": "天満橋",
+   "detail": "大川の舟運と水辺の景色が美しい駅です。",
+   "x": 752,
+   "y": 752
+  },
+  {
+   "id": "cities/osaka/osaka-tamatsukuri",
+   "type": "Task",
+   "name": "玉造",
+   "detail": "古代の勾玉作りの歴史が伝わる駅です。",
+   "x": 944,
+   "y": 1040
+  },
+  {
+   "id": "cities/osaka/osaka-dotonbori-sign",
+   "type": "Task",
+   "name": "▶ Dotonbori",
+   "detail": "道頓堀の看板と賑わいがすぐそこに見えます。",
+   "x": 512,
+   "y": 1120
+  },
+  {
+   "id": "cities/osaka/osaka-semba-sign",
+   "type": "Task",
+   "name": "Semba 商い ▼",
+   "detail": "船場の商人と知恵が息づく街筋角です。",
+   "x": 544,
+   "y": 864
+  },
+  {
+   "id": "osaka-guide.json",
+   "type": "Guide",
+   "name": "大阪の捜査手帳",
+   "markdown": "osaka-guide.md"
   },
   {
    "id": "cities/london",
@@ -2554,161 +3366,6 @@
    "heat": 22
   },
   {
-   "id": "cities/osaka",
-   "type": "State",
-   "name": "Seyakate Osaka"
-  },
-  {
-   "id": "cities/osaka/osaka-shin-osaka",
-   "type": "Task",
-   "name": "新大阪駅",
-   "detail": "新幹線が発着する大阪の北の玄関口です。",
-   "x": 496,
-   "y": 80
-  },
-  {
-   "id": "cities/osaka/osaka-osaka-umeda",
-   "type": "Task",
-   "name": "大阪駅・梅田",
-   "detail": "巨大な地下街と百貨店が広がるキタの中心駅です。",
-   "x": 464,
-   "y": 560
-  },
-  {
-   "id": "cities/osaka/osaka-namba",
-   "type": "Task",
-   "name": "なんば",
-   "detail": "道頓堀や千日前が広がるミナミの中心駅です。",
-   "x": 528,
-   "y": 1200
-  },
-  {
-   "id": "cities/osaka/osaka-abeno",
-   "type": "Task",
-   "name": "あべの橋",
-   "detail": "南大阪へ向かう列車が発着する南のターミナルです。",
-   "x": 688,
-   "y": 1488
-  },
-  {
-   "id": "cities/osaka/osaka-kyobashi",
-   "type": "Task",
-   "name": "京橋",
-   "detail": "下町の活気があふれる東の交通結節点です。",
-   "x": 976,
-   "y": 656
-  },
-  {
-   "id": "cities/osaka/osaka-nishikujo",
-   "type": "Task",
-   "name": "西九条",
-   "detail": "ベイエリアへ線路が分岐する西の結節点です。",
-   "x": 80,
-   "y": 880
-  },
-  {
-   "id": "cities/osaka/osaka-nakatsu",
-   "type": "Task",
-   "name": "中津",
-   "detail": "梅田のすぐ北に位置する下町の駅です。",
-   "x": 496,
-   "y": 432
-  },
-  {
-   "id": "cities/osaka/osaka-minamimorimachi",
-   "type": "Task",
-   "name": "南森町",
-   "detail": "日本一長い商店街の入口に近い駅です。",
-   "x": 656,
-   "y": 624
-  },
-  {
-   "id": "cities/osaka/osaka-yodoyabashi",
-   "type": "Task",
-   "name": "淀屋橋",
-   "detail": "大阪市役所と中之島へ続くビジネス街の駅です。",
-   "x": 528,
-   "y": 720
-  },
-  {
-   "id": "cities/osaka/osaka-honmachi",
-   "type": "Task",
-   "name": "本町",
-   "detail": "繊維街・船場商人の歴史が息づく商業の中心です。",
-   "x": 528,
-   "y": 912
-  },
-  {
-   "id": "cities/osaka/osaka-shinsaibashi",
-   "type": "Task",
-   "name": "心斎橋",
-   "detail": "華やかなブティックやアーケードが連なる駅です。",
-   "x": 528,
-   "y": 1072
-  },
-  {
-   "id": "cities/osaka/osaka-daikokucho",
-   "type": "Task",
-   "name": "大国町",
-   "detail": "木津卸売市場に近く庶民的な活気のある駅です。",
-   "x": 496,
-   "y": 1360
-  },
-  {
-   "id": "cities/osaka/osaka-morinomiya",
-   "type": "Task",
-   "name": "森ノ宮",
-   "detail": "大きな公園と歴史的な城跡が広がる駅です。",
-   "x": 944,
-   "y": 912
-  },
-  {
-   "id": "cities/osaka/osaka-osakajo-koen",
-   "type": "Task",
-   "name": "大阪城公園",
-   "detail": "緑豊かな本丸の堀と木々を望む駅です。",
-   "x": 944,
-   "y": 784
-  },
-  {
-   "id": "cities/osaka/osaka-tenmabashi",
-   "type": "Task",
-   "name": "天満橋",
-   "detail": "大川の舟運と水辺の景色が美しい駅です。",
-   "x": 752,
-   "y": 752
-  },
-  {
-   "id": "cities/osaka/osaka-tamatsukuri",
-   "type": "Task",
-   "name": "玉造",
-   "detail": "古代の勾玉作りの歴史が伝わる駅です。",
-   "x": 944,
-   "y": 1040
-  },
-  {
-   "id": "cities/osaka/osaka-dotonbori-sign",
-   "type": "Task",
-   "name": "▶ Dotonbori",
-   "detail": "道頓堀の看板と賑わいがすぐそこに見えます。",
-   "x": 512,
-   "y": 1120
-  },
-  {
-   "id": "cities/osaka/osaka-semba-sign",
-   "type": "Task",
-   "name": "Semba 商い ▼",
-   "detail": "船場の商人と知恵が息づく街筋角です。",
-   "x": 544,
-   "y": 864
-  },
-  {
-   "id": "osaka-guide.json",
-   "type": "Guide",
-   "name": "大阪の捜査手帳",
-   "markdown": "osaka-guide.md"
-  },
-  {
    "id": "survey/team-1",
    "type": "Task",
    "name": "第1班を派遣",
@@ -3022,663 +3679,6 @@
    "name": "18メダル以上"
   },
   {
-   "id": "nagoya/nagoya-map",
-   "type": "State",
-   "name": "聖地ナゴヤ"
-  },
-  {
-   "id": "nagoya/nagoya-map/nagoya-station",
-   "type": "Task",
-   "name": "JR名古屋駅・金時計",
-   "detail": "聖地ナゴヤの玄関口。東海道新幹線や各線が集い、多くのドラゴンズファンが行き交う。",
-   "x": 160,
-   "y": 384
-  },
-  {
-   "id": "enemy/nagoya/nagoya-map/nagoya-station",
-   "type": "Goal",
-   "name": "熱血ビジターサポーターの討伐",
-   "hp": 35
-  },
-  {
-   "id": "nagoya/nagoya-map/nagoya-meieki-sky",
-   "type": "Task",
-   "name": "名駅スカイプロムナード",
-   "detail": "名駅の高層ビル群から聖地ナゴヤの街並みとドーム方面を一望できる展望デッキ。",
-   "x": 192,
-   "y": 320
-  },
-  {
-   "id": "nagoya/nagoya-map/nagoya-dome",
-   "type": "Task",
-   "name": "バンテリンドーム ナゴヤ",
-   "detail": "ドラゴンズの一軍の本拠地。二軍の観戦イベントはナゴヤ球場へ。",
-   "x": 864,
-   "y": 256
-  },
-  {
-   "id": "nagoya/nagoya-map/nagoya-farm-ballpark",
-   "type": "Task",
-   "name": "ナゴヤ球場",
-   "detail": "ドラゴンズのファームの本拠地。スタンドで二軍の試合を観て、若手に声援を送ろう。",
-   "x": 160,
-   "y": 576
-  },
-  {
-   "id": "nagoya/nagoya-map/nagoya-aeon-mall",
-   "type": "Task",
-   "name": "イオンモール ナゴヤドーム前",
-   "detail": "ドーム直結の大型商業施設！メガホンやお弁当、応援グッズが勢ぞろいするファンの補給基地。",
-   "x": 928,
-   "y": 256
-  },
-  {
-   "id": "nagoya/nagoya-map/nagoya-castle",
-   "type": "Task",
-   "name": "名古屋城・本丸御殿",
-   "detail": "名城の威容を誇る名古屋のシンボル。金シャチが天守に輝く。",
-   "x": 512,
-   "y": 192
-  },
-  {
-   "id": "nagoya/nagoya-map/nagoya-kinshachi",
-   "type": "Task",
-   "name": "天守閣の金シャチ",
-   "detail": "城の頂で黄金に煌めく守り神。職人たちの技と街の誇りが凝縮されている。",
-   "x": 544,
-   "y": 160
-  },
-  {
-   "id": "nagoya/nagoya-map/nagoya-tv-tower",
-   "type": "Task",
-   "name": "MIRAI TOWER",
-   "detail": "久屋大通の中心にそびえる日本最古の電波塔。夜には青きライトアップが灯る。",
-   "x": 576,
-   "y": 384
-  },
-  {
-   "id": "enemy/nagoya/nagoya-map/nagoya-tv-tower",
-   "type": "Goal",
-   "name": "スタジアムの魔球使いの討伐",
-   "hp": 60
-  },
-  {
-   "id": "nagoya/nagoya-map/nagoya-oasis21",
-   "type": "Task",
-   "name": "オアシス21・水の宇宙船",
-   "detail": "空中に浮かぶガラスの大屋根。水面越しにテレビ塔とナゴヤの街を一望できる。",
-   "x": 640,
-   "y": 384
-  },
-  {
-   "id": "nagoya/nagoya-map/nagoya-hisaya",
-   "type": "Task",
-   "name": "久屋大通公園",
-   "detail": "栄の中心を南北に貫く緑豊かな憩いの空間。ファンイベントや物産展で賑わう。",
-   "x": 576,
-   "y": 448
-  },
-  {
-   "id": "enemy/nagoya/nagoya-map/nagoya-hisaya",
-   "type": "Goal",
-   "name": "覇王ドラゴントレーナーの討伐",
-   "hp": 110
-  },
-  {
-   "id": "nagoya/nagoya-map/nagoya-osu-gate",
-   "type": "Task",
-   "name": "大須商店街・ふれあい広場",
-   "detail": "巨大招き猫が見守る大須の名物広場。下町情緒と賑わいがあふれる。",
-   "x": 480,
-   "y": 544
-  },
-  {
-   "id": "nagoya/nagoya-map/nagoya-osu-arcade",
-   "type": "Task",
-   "name": "大須電気街アーケード",
-   "detail": "サブカルチャーと最新ガジェット、食べ歩きグルメが混ざり合う活気満点の通り。",
-   "x": 544,
-   "y": 544
-  },
-  {
-   "id": "nagoya/nagoya-map/nagoya-shikemichi",
-   "type": "Task",
-   "name": "四間道の蔵小路",
-   "detail": "江戸の風情を今に残す白壁の土蔵と石垣が美しい歴史の小径。",
-   "x": 416,
-   "y": 288
-  },
-  {
-   "id": "nagoya/nagoya-map/nagoya-kinshachi-yokocho",
-   "type": "Task",
-   "name": "金シャチ横丁・義直ゾーン",
-   "detail": "名古屋城の麓に佇む伝統のなごやめし横丁。美味しい香りが立ち込める。",
-   "x": 480,
-   "y": 224
-  },
-  {
-   "id": "nagoya/nagoya-map/nagoya-higashiyama",
-   "type": "Task",
-   "name": "東山動植物園・緑の杜",
-   "detail": "広大な自然の中で動物たちが暮らす癒やしの森。シャバーニもここにいる。",
-   "x": 928,
-   "y": 480
-  },
-  {
-   "id": "nagoya/nagoya-map/nagoya-port",
-   "type": "Task",
-   "name": "名古屋港・シャチの入江",
-   "detail": "爽やかな潮風が吹き抜ける海辺の広場。大きな船やシャチの姿が見られる。",
-   "x": 448,
-   "y": 672
-  },
-  {
-   "id": "nagoya/nagoya-map/nagoya-noritake",
-   "type": "Task",
-   "name": "ノリタケの森・赤レンガ棟",
-   "detail": "緑豊かな敷地に明治の赤レンガ建築が並ぶクラフトと歴史の拠点。",
-   "x": 288,
-   "y": 256
-  },
-  {
-   "id": "nagoya/nagoya-map/nagoya-atsuta-forest",
-   "type": "Task",
-   "name": "熱田の杜・千年の森",
-   "detail": "古より生い茂る大楠と静寂に包まれた緑の杜。旅の安全と必勝を祈願する。",
-   "x": 512,
-   "y": 640
-  },
-  {
-   "id": "nagoya/nagoya-map/nagoya-npc-ouendan",
-   "type": "Task",
-   "name": "応援団長リュウジ",
-   "detail": "「来たなドラ魂を持つ者よ！俺たちの熱い声援でチームを勝利に導くぞ！」",
-   "x": 800,
-   "y": 288
-  },
-  {
-   "id": "nagoya/nagoya-map/nagoya-npc-boy",
-   "type": "Task",
-   "name": "熱烈野球少年コータ",
-   "detail": "「ドームの周りにサインボールが落ちてなかったかな？見つけたら教えて！」",
-   "x": 896,
-   "y": 320
-  },
-  {
-   "id": "nagoya/nagoya-map/nagoya-npc-cafe",
-   "type": "Task",
-   "name": "喫茶モーニングのママ",
-   "detail": "「いらっしゃい！名古屋の朝は小倉トーストと珈琲で決まりよ。仕込みも手伝ってね。」",
-   "x": 224,
-   "y": 416
-  },
-  {
-   "id": "nagoya/nagoya-map/nagoya-npc-craftsman",
-   "type": "Task",
-   "name": "金シャチ職人タツゾウ",
-   "detail": "「街が綺麗なら金シャチもより輝く。ポイ捨てゴミを拾ってきてくれたら礼をするぞ。」",
-   "x": 448,
-   "y": 192
-  },
-  {
-   "id": "nagoya/nagoya-map/nagoya-npc-grandpa",
-   "type": "Task",
-   "name": "聖地の生き字引 爺さん",
-   "detail": "「フォッフォッ、かつての優勝パレードやドームの熱戦なら何でも聞いておくれ。」",
-   "x": 608,
-   "y": 320
-  },
-  {
-   "id": "nagoya/nagoya-map/nagoya-drop-megaphone",
-   "type": "Task",
-   "name": "応援青メガホン",
-   "detail": "熱烈なファンが大切にしている青きメガホン。声援を響かせよう。",
-   "x": 768,
-   "y": 352
-  },
-  {
-   "id": "item/nagoya/nagoya-map/nagoya-drop-megaphone",
-   "type": "Resource",
-   "name": "応援青メガホン",
-   "detail": "熱烈なファンが大切にしている青きメガホン。声援を響かせよう。",
-   "usage": "装備"
-  },
-  {
-   "id": "nagoya/nagoya-map/nagoya-drop-toast",
-   "type": "Task",
-   "name": "名物小倉トースト",
-   "detail": "こんがりトーストにたっぷりの小倉餡とバター。元気百倍になる。",
-   "x": 256,
-   "y": 480
-  },
-  {
-   "id": "item/nagoya/nagoya-map/nagoya-drop-toast",
-   "type": "Resource",
-   "name": "名物小倉トースト",
-   "detail": "こんがりトーストにたっぷりの小倉餡とバター。元気百倍になる。",
-   "usage": "消費"
-  },
-  {
-   "id": "nagoya/nagoya-map/nagoya-drop-wings",
-   "type": "Task",
-   "name": "秘伝の手羽先",
-   "detail": "甘辛スパイシーな秘伝ダレが効いた名物手羽先。魔力がみなぎる。",
-   "x": 512,
-   "y": 480
-  },
-  {
-   "id": "item/nagoya/nagoya-map/nagoya-drop-wings",
-   "type": "Resource",
-   "name": "秘伝の手羽先",
-   "detail": "甘辛スパイシーな秘伝ダレが効いた名物手羽先。魔力がみなぎる。",
-   "usage": "消費"
-  },
-  {
-   "id": "nagoya/nagoya-map/nagoya-drop-ball",
-   "type": "Task",
-   "name": "練習用サインボール",
-   "detail": "熱い練習の跡が残る硬式ボール。少年に届けると喜ばれそうだ。",
-   "x": 960,
-   "y": 288
-  },
-  {
-   "id": "item/nagoya/nagoya-map/nagoya-drop-ball",
-   "type": "Resource",
-   "name": "練習用サインボール",
-   "detail": "熱い練習の跡が残る硬式ボール。少年に届けると喜ばれそうだ。",
-   "usage": "装備"
-  },
-  {
-   "id": "nagoya/nagoya-map/nagoya-drop-trash",
-   "type": "Task",
-   "name": "街のポイ捨てゴミ",
-   "detail": "道端に落ちていた空き缶やゴミ。拾って分別し職人タツゾウに届けよう。",
-   "x": 608,
-   "y": 480
-  },
-  {
-   "id": "item/nagoya/nagoya-map/nagoya-drop-trash",
-   "type": "Resource",
-   "name": "街のポイ捨てゴミ",
-   "detail": "道端に落ちていた空き缶やゴミ。拾って分別し職人タツゾウに届けよう。",
-   "usage": "消費"
-  },
-  {
-   "id": "nagoya/nagoya-map/nagoya-chest-uniform",
-   "type": "Task",
-   "name": "青き魂の応援ユニフォーム",
-   "detail": "背番号と青きプライドが縫い込まれた伝説の応援ユニフォーム。",
-   "x": 832,
-   "y": 224
-  },
-  {
-   "id": "guard/nagoya/nagoya-map/nagoya-chest-uniform",
-   "type": "Condition",
-   "name": "宝箱を開ける"
-  },
-  {
-   "id": "item/nagoya/nagoya-map/nagoya-chest-uniform",
-   "type": "Resource",
-   "name": "青き魂の応援ユニフォーム",
-   "detail": "背番号と青きプライドが縫い込まれた伝説の応援ユニフォーム。",
-   "usage": "装備",
-   "collection": true,
-   "href": "#nagoya-spot-nagoya-chest-uniform"
-  },
-  {
-   "id": "nagoya/nagoya-map/nagoya-chest-bat",
-   "type": "Task",
-   "name": "黄金の金シャチバット",
-   "detail": "天守の金シャチの加護を宿した黄金に輝く特製バット。",
-   "x": 576,
-   "y": 128
-  },
-  {
-   "id": "guard/nagoya/nagoya-map/nagoya-chest-bat",
-   "type": "Condition",
-   "name": "宝箱を開ける"
-  },
-  {
-   "id": "item/nagoya/nagoya-map/nagoya-chest-bat",
-   "type": "Resource",
-   "name": "黄金の金シャチバット",
-   "detail": "天守の金シャチの加護を宿した黄金に輝く特製バット。",
-   "usage": "装備",
-   "collection": true,
-   "href": "#nagoya-spot-nagoya-chest-bat"
-  },
-  {
-   "id": "nagoya/nagoya-map/nagoya-chest-mitt",
-   "type": "Task",
-   "name": "守護のキャッチャーミット",
-   "detail": "どんな豪速球もしっかり受け止める堅牢な守護のミット。",
-   "x": 896,
-   "y": 224
-  },
-  {
-   "id": "guard/nagoya/nagoya-map/nagoya-chest-mitt",
-   "type": "Condition",
-   "name": "宝箱を開ける"
-  },
-  {
-   "id": "item/nagoya/nagoya-map/nagoya-chest-mitt",
-   "type": "Resource",
-   "name": "守護のキャッチャーミット",
-   "detail": "どんな豪速球もしっかり受け止める堅牢な守護のミット。",
-   "usage": "装備",
-   "collection": true,
-   "href": "#nagoya-spot-nagoya-chest-mitt"
-  },
-  {
-   "id": "nagoya/nagoya-map/nagoya-chest-flag",
-   "type": "Task",
-   "name": "歓喜のビクトリーフラッグ",
-   "detail": "スタジアムを青く染め上げる勝利の歓喜の大旗。",
-   "x": 736,
-   "y": 192
-  },
-  {
-   "id": "guard/nagoya/nagoya-map/nagoya-chest-flag",
-   "type": "Condition",
-   "name": "宝箱を開ける"
-  },
-  {
-   "id": "item/nagoya/nagoya-map/nagoya-chest-flag",
-   "type": "Resource",
-   "name": "歓喜のビクトリーフラッグ",
-   "detail": "スタジアムを青く染め上げる勝利の歓喜の大旗。",
-   "usage": "装備",
-   "collection": true,
-   "href": "#nagoya-spot-nagoya-chest-flag"
-  },
-  {
-   "id": "nagoya/nagoya-map/nagoya-portal",
-   "type": "Task",
-   "name": "異世界広域ポータル",
-   "detail": "広大なる表層界や東京、ロンドン、パリ、Quiz Schoolへと繋がる転移門。",
-   "x": 160,
-   "y": 448
-  },
-  {
-   "id": "nagoya/nagoya-city",
-   "type": "State",
-   "name": "名古屋の街歩き"
-  },
-  {
-   "id": "nagoya/nagoya-city/nagoya-city-meieki",
-   "type": "Task",
-   "name": "名古屋駅",
-   "detail": "名駅から街歩きを始めよう。東へ向かうと柳橋に出る。",
-   "x": 80,
-   "y": 80
-  },
-  {
-   "id": "nagoya/nagoya-city/nagoya-city-yanagibashi",
-   "type": "Task",
-   "name": "柳橋",
-   "detail": "橋のたもとから西に名駅、東に伏見の街並みを望める。",
-   "x": 240,
-   "y": 144
-  },
-  {
-   "id": "nagoya/nagoya-city/nagoya-city-fushimi",
-   "type": "Task",
-   "name": "伏見駅",
-   "detail": "栄へ続く道と、南の大須へ向かう道が分かれる。",
-   "x": 432,
-   "y": 112
-  },
-  {
-   "id": "nagoya/nagoya-city/nagoya-city-sakae",
-   "type": "Task",
-   "name": "栄駅",
-   "detail": "にぎやかな街角。西へ歩くと伏見に戻れる。",
-   "x": 720,
-   "y": 80
-  },
-  {
-   "id": "nagoya/nagoya-city/nagoya-city-osu",
-   "type": "Task",
-   "name": "大須観音駅",
-   "detail": "商店街の入口。北に向かうと伏見に戻れる。",
-   "x": 496,
-   "y": 336
-  },
-  {
-   "id": "event/cheer-call",
-   "type": "Task",
-   "name": "熱血コールを練習する",
-   "detail": "知名度+15pt。希望時はスタミナ1でHPを最大6回復。"
-  },
-  {
-   "id": "heal/event/cheer-call",
-   "type": "Task",
-   "name": "参加時にHP回復を選ぶ",
-   "healing": 6
-  },
-  {
-   "id": "stamina/heal/event/cheer-call",
-   "type": "Condition",
-   "name": "スタミナ1以上",
-   "minimum": 1,
-   "attribute": "stamina"
-  },
-  {
-   "id": "hp/heal/event/cheer-call",
-   "type": "Condition",
-   "name": "HPが最大値未満"
-  },
-  {
-   "id": "event/dome-sponsor",
-   "type": "Task",
-   "name": "ナゴヤ球場で二軍の試合を観る",
-   "detail": "知名度+25pt。希望時はスタミナ3でHPを最大16回復。"
-  },
-  {
-   "id": "cost/event/dome-sponsor",
-   "type": "Condition",
-   "name": "所持金（G）30以上",
-   "minimum": 30,
-   "attribute": "gold"
-  },
-  {
-   "id": "heal/event/dome-sponsor",
-   "type": "Task",
-   "name": "参加時にHP回復を選ぶ",
-   "healing": 16
-  },
-  {
-   "id": "stamina/heal/event/dome-sponsor",
-   "type": "Condition",
-   "name": "スタミナ3以上",
-   "minimum": 3,
-   "attribute": "stamina"
-  },
-  {
-   "id": "hp/heal/event/dome-sponsor",
-   "type": "Condition",
-   "name": "HPが最大値未満"
-  },
-  {
-   "id": "quest/q-talk-ryuji",
-   "type": "Goal",
-   "name": "熱血団長への挨拶",
-   "detail": "応援団長リュウジと話してドラ魂の極意を教わろう"
-  },
-  {
-   "id": "condition/q-talk-ryuji",
-   "type": "Condition",
-   "name": "talk",
-   "minimum": 1,
-   "target": "nagoya-npc-ouendan"
-  },
-  {
-   "id": "quest/q-get-uniform",
-   "type": "Goal",
-   "name": "青き誇りを身に纏え",
-   "detail": "聖地に眠る「青き魂の応援ユニフォーム」を見つけ出す"
-  },
-  {
-   "id": "condition/q-get-uniform",
-   "type": "Condition",
-   "name": "chest",
-   "minimum": 1,
-   "target": "nagoya-chest-uniform"
-  },
-  {
-   "id": "quest/q-fame-starter",
-   "type": "Goal",
-   "name": "名物ファンへの第一歩",
-   "detail": "街のお手伝いを重ねて知名度を20pt以上に高める"
-  },
-  {
-   "id": "condition/q-fame-starter",
-   "type": "Condition",
-   "name": "fame",
-   "minimum": 20,
-   "target": null
-  },
-  {
-   "id": "quest/q-dome-sponsor",
-   "type": "Goal",
-   "name": "二軍の試合を観に行こう",
-   "detail": "ナゴヤ球場でチケットを購入し、二軍の試合を観戦しよう"
-  },
-  {
-   "id": "condition/q-dome-sponsor",
-   "type": "Condition",
-   "name": "deed",
-   "minimum": 1,
-   "target": "dome-sponsor"
-  },
-  {
-   "id": "quest/q-mall-shopping",
-   "type": "Goal",
-   "name": "ドーム前で応援準備",
-   "detail": "イオンモール ナゴヤドーム前でお買い物をして応援気分を高める"
-  },
-  {
-   "id": "condition/q-mall-shopping",
-   "type": "Condition",
-   "name": "deed",
-   "minimum": 1,
-   "target": "mall-shopping"
-  },
-  {
-   "id": "quest/q-deed-helper",
-   "type": "Goal",
-   "name": "街の頼れるサポーター",
-   "detail": "ゴミ拾いやサインボール返却など3つ以上のお手伝いを完了する"
-  },
-  {
-   "id": "condition/q-deed-helper",
-   "type": "Condition",
-   "name": "deed",
-   "minimum": 3,
-   "target": null
-  },
-  {
-   "id": "quest/q-fame-master",
-   "type": "Goal",
-   "name": "世界一のファンの鑑へ",
-   "detail": "あらゆるお手伝いを極め、知名度95pt（世界一のファンの鑑）に到達する！"
-  },
-  {
-   "id": "condition/q-fame-master",
-   "type": "Condition",
-   "name": "fame",
-   "minimum": 95,
-   "target": null
-  },
-  {
-   "id": "buy/toast",
-   "type": "Task",
-   "name": "名物小倉トーストを購入",
-   "detail": "サクサクあんバター。HPを40回復する"
-  },
-  {
-   "id": "price/buy/toast",
-   "type": "Condition",
-   "name": "20G以上"
-  },
-  {
-   "id": "buy/coffee",
-   "type": "Task",
-   "name": "深煎りブレンド珈琲を購入",
-   "detail": "香り高いナゴヤの珈琲。MPを20回復する"
-  },
-  {
-   "id": "price/buy/coffee",
-   "type": "Condition",
-   "name": "18G以上"
-  },
-  {
-   "id": "buy/wings",
-   "type": "Task",
-   "name": "特製手羽先パックを購入",
-   "detail": "観戦のおともに。HPを30、MPを15回復する"
-  },
-  {
-   "id": "price/buy/wings",
-   "type": "Condition",
-   "name": "30G以上"
-  },
-  {
-   "id": "buy/aeon-bento",
-   "type": "Task",
-   "name": "ドーム観戦必勝弁当を購入",
-   "detail": "みそかつやエビフライが入ったボリューム満点の応援弁当。HPを55回復する"
-  },
-  {
-   "id": "price/buy/aeon-bento",
-   "type": "Condition",
-   "name": "25G以上"
-  },
-  {
-   "id": "buy/aeon-towel",
-   "type": "Task",
-   "name": "応援マフラータオルを購入",
-   "detail": "掲げて選手を鼓舞する青きタオル。心身を整えHPとMPを15回復する"
-  },
-  {
-   "id": "price/buy/aeon-towel",
-   "type": "Condition",
-   "name": "20G以上"
-  },
-  {
-   "id": "buy/aeon-drink",
-   "type": "Task",
-   "name": "ナゴヤエナジースカッシュを購入",
-   "detail": "爽快感あふれる炭酸エナジードリンク。MPを25回復する"
-  },
-  {
-   "id": "price/buy/aeon-drink",
-   "type": "Condition",
-   "name": "15G以上"
-  },
-  {
-   "id": "buy/aeon-plush",
-   "type": "Task",
-   "name": "ドラ竜マスコットぬいぐるみを購入",
-   "detail": "ふわふわ可愛い守護竜のマスコット。癒やしでHPとMPを25回復する"
-  },
-  {
-   "id": "price/buy/aeon-plush",
-   "type": "Condition",
-   "name": "35G以上"
-  },
-  {
-   "id": "buy/aeon-tenmusu",
-   "type": "Task",
-   "name": "一口名物天むすパックを購入",
-   "detail": "ぷりぷり海老天のひとくちおむすび。手軽にHPを35回復する"
-  },
-  {
-   "id": "price/buy/aeon-tenmusu",
-   "type": "Condition",
-   "name": "18G以上"
-  },
-  {
    "id": "fact/0",
    "type": "Claim",
    "name": "竜の巻物 → 呼べる → ドラゴン",
@@ -3825,7 +3825,17 @@
   {
    "source": "guide",
    "kind": "explains",
+   "target": "#nagoya"
+  },
+  {
+   "source": "guide",
+   "kind": "explains",
    "target": "#tokyo"
+  },
+  {
+   "source": "guide",
+   "kind": "explains",
+   "target": "#osaka"
   },
   {
    "source": "guide",
@@ -3836,16 +3846,6 @@
    "source": "guide",
    "kind": "explains",
    "target": "#paris"
-  },
-  {
-   "source": "guide",
-   "kind": "explains",
-   "target": "#osaka"
-  },
-  {
-   "source": "guide",
-   "kind": "explains",
-   "target": "#nagoya"
   },
   {
    "source": "#world",
@@ -4543,6 +4543,481 @@
    "target": "item/school/computer-lab/comp-grad-chest"
   },
   {
+   "source": "#nagoya",
+   "kind": "contains",
+   "target": "nagoya/nagoya-map"
+  },
+  {
+   "source": "nagoya/nagoya-map",
+   "kind": "offers",
+   "target": "nagoya/nagoya-map/nagoya-station"
+  },
+  {
+   "source": "nagoya/nagoya-map/nagoya-station",
+   "kind": "offers",
+   "target": "enemy/nagoya/nagoya-map/nagoya-station"
+  },
+  {
+   "source": "nagoya/nagoya-map",
+   "kind": "offers",
+   "target": "nagoya/nagoya-map/nagoya-meieki-sky"
+  },
+  {
+   "source": "nagoya/nagoya-map",
+   "kind": "offers",
+   "target": "nagoya/nagoya-map/nagoya-dome"
+  },
+  {
+   "source": "nagoya/nagoya-map",
+   "kind": "offers",
+   "target": "nagoya/nagoya-map/nagoya-farm-ballpark"
+  },
+  {
+   "source": "nagoya/nagoya-map",
+   "kind": "offers",
+   "target": "nagoya/nagoya-map/nagoya-aeon-mall"
+  },
+  {
+   "source": "nagoya/nagoya-map",
+   "kind": "offers",
+   "target": "nagoya/nagoya-map/nagoya-castle"
+  },
+  {
+   "source": "nagoya/nagoya-map",
+   "kind": "offers",
+   "target": "nagoya/nagoya-map/nagoya-kinshachi"
+  },
+  {
+   "source": "nagoya/nagoya-map",
+   "kind": "offers",
+   "target": "nagoya/nagoya-map/nagoya-tv-tower"
+  },
+  {
+   "source": "nagoya/nagoya-map/nagoya-tv-tower",
+   "kind": "offers",
+   "target": "enemy/nagoya/nagoya-map/nagoya-tv-tower"
+  },
+  {
+   "source": "nagoya/nagoya-map",
+   "kind": "offers",
+   "target": "nagoya/nagoya-map/nagoya-oasis21"
+  },
+  {
+   "source": "nagoya/nagoya-map",
+   "kind": "offers",
+   "target": "nagoya/nagoya-map/nagoya-hisaya"
+  },
+  {
+   "source": "nagoya/nagoya-map/nagoya-hisaya",
+   "kind": "offers",
+   "target": "enemy/nagoya/nagoya-map/nagoya-hisaya"
+  },
+  {
+   "source": "nagoya/nagoya-map",
+   "kind": "offers",
+   "target": "nagoya/nagoya-map/nagoya-osu-gate"
+  },
+  {
+   "source": "nagoya/nagoya-map",
+   "kind": "offers",
+   "target": "nagoya/nagoya-map/nagoya-osu-arcade"
+  },
+  {
+   "source": "nagoya/nagoya-map",
+   "kind": "offers",
+   "target": "nagoya/nagoya-map/nagoya-shikemichi"
+  },
+  {
+   "source": "nagoya/nagoya-map",
+   "kind": "offers",
+   "target": "nagoya/nagoya-map/nagoya-kinshachi-yokocho"
+  },
+  {
+   "source": "nagoya/nagoya-map",
+   "kind": "offers",
+   "target": "nagoya/nagoya-map/nagoya-higashiyama"
+  },
+  {
+   "source": "nagoya/nagoya-map",
+   "kind": "offers",
+   "target": "nagoya/nagoya-map/nagoya-port"
+  },
+  {
+   "source": "nagoya/nagoya-map",
+   "kind": "offers",
+   "target": "nagoya/nagoya-map/nagoya-noritake"
+  },
+  {
+   "source": "nagoya/nagoya-map",
+   "kind": "offers",
+   "target": "nagoya/nagoya-map/nagoya-atsuta-forest"
+  },
+  {
+   "source": "nagoya/nagoya-map",
+   "kind": "offers",
+   "target": "nagoya/nagoya-map/nagoya-npc-ouendan"
+  },
+  {
+   "source": "nagoya/nagoya-map",
+   "kind": "offers",
+   "target": "nagoya/nagoya-map/nagoya-npc-boy"
+  },
+  {
+   "source": "nagoya/nagoya-map",
+   "kind": "offers",
+   "target": "nagoya/nagoya-map/nagoya-npc-cafe"
+  },
+  {
+   "source": "nagoya/nagoya-map",
+   "kind": "offers",
+   "target": "nagoya/nagoya-map/nagoya-npc-craftsman"
+  },
+  {
+   "source": "nagoya/nagoya-map",
+   "kind": "offers",
+   "target": "nagoya/nagoya-map/nagoya-npc-grandpa"
+  },
+  {
+   "source": "nagoya/nagoya-map",
+   "kind": "offers",
+   "target": "nagoya/nagoya-map/nagoya-drop-megaphone"
+  },
+  {
+   "source": "nagoya/nagoya-map/nagoya-drop-megaphone",
+   "kind": "provides",
+   "target": "item/nagoya/nagoya-map/nagoya-drop-megaphone"
+  },
+  {
+   "source": "nagoya/nagoya-map",
+   "kind": "offers",
+   "target": "nagoya/nagoya-map/nagoya-drop-toast"
+  },
+  {
+   "source": "nagoya/nagoya-map/nagoya-drop-toast",
+   "kind": "provides",
+   "target": "item/nagoya/nagoya-map/nagoya-drop-toast"
+  },
+  {
+   "source": "nagoya/nagoya-map",
+   "kind": "offers",
+   "target": "nagoya/nagoya-map/nagoya-drop-wings"
+  },
+  {
+   "source": "nagoya/nagoya-map/nagoya-drop-wings",
+   "kind": "provides",
+   "target": "item/nagoya/nagoya-map/nagoya-drop-wings"
+  },
+  {
+   "source": "nagoya/nagoya-map",
+   "kind": "offers",
+   "target": "nagoya/nagoya-map/nagoya-drop-ball"
+  },
+  {
+   "source": "nagoya/nagoya-map/nagoya-drop-ball",
+   "kind": "provides",
+   "target": "item/nagoya/nagoya-map/nagoya-drop-ball"
+  },
+  {
+   "source": "nagoya/nagoya-map",
+   "kind": "offers",
+   "target": "nagoya/nagoya-map/nagoya-drop-trash"
+  },
+  {
+   "source": "nagoya/nagoya-map/nagoya-drop-trash",
+   "kind": "provides",
+   "target": "item/nagoya/nagoya-map/nagoya-drop-trash"
+  },
+  {
+   "source": "nagoya/nagoya-map",
+   "kind": "offers",
+   "target": "nagoya/nagoya-map/nagoya-chest-uniform"
+  },
+  {
+   "source": "nagoya/nagoya-map/nagoya-chest-uniform",
+   "kind": "guarded_by",
+   "target": "guard/nagoya/nagoya-map/nagoya-chest-uniform"
+  },
+  {
+   "source": "nagoya/nagoya-map/nagoya-chest-uniform",
+   "kind": "provides",
+   "target": "item/nagoya/nagoya-map/nagoya-chest-uniform"
+  },
+  {
+   "source": "nagoya/nagoya-map",
+   "kind": "offers",
+   "target": "nagoya/nagoya-map/nagoya-chest-bat"
+  },
+  {
+   "source": "nagoya/nagoya-map/nagoya-chest-bat",
+   "kind": "guarded_by",
+   "target": "guard/nagoya/nagoya-map/nagoya-chest-bat"
+  },
+  {
+   "source": "nagoya/nagoya-map/nagoya-chest-bat",
+   "kind": "provides",
+   "target": "item/nagoya/nagoya-map/nagoya-chest-bat"
+  },
+  {
+   "source": "nagoya/nagoya-map",
+   "kind": "offers",
+   "target": "nagoya/nagoya-map/nagoya-chest-mitt"
+  },
+  {
+   "source": "nagoya/nagoya-map/nagoya-chest-mitt",
+   "kind": "guarded_by",
+   "target": "guard/nagoya/nagoya-map/nagoya-chest-mitt"
+  },
+  {
+   "source": "nagoya/nagoya-map/nagoya-chest-mitt",
+   "kind": "provides",
+   "target": "item/nagoya/nagoya-map/nagoya-chest-mitt"
+  },
+  {
+   "source": "nagoya/nagoya-map",
+   "kind": "offers",
+   "target": "nagoya/nagoya-map/nagoya-chest-flag"
+  },
+  {
+   "source": "nagoya/nagoya-map/nagoya-chest-flag",
+   "kind": "guarded_by",
+   "target": "guard/nagoya/nagoya-map/nagoya-chest-flag"
+  },
+  {
+   "source": "nagoya/nagoya-map/nagoya-chest-flag",
+   "kind": "provides",
+   "target": "item/nagoya/nagoya-map/nagoya-chest-flag"
+  },
+  {
+   "source": "nagoya/nagoya-map",
+   "kind": "offers",
+   "target": "nagoya/nagoya-map/nagoya-portal"
+  },
+  {
+   "source": "#nagoya",
+   "kind": "contains",
+   "target": "nagoya/nagoya-city"
+  },
+  {
+   "source": "nagoya/nagoya-city",
+   "kind": "offers",
+   "target": "nagoya/nagoya-city/nagoya-city-meieki"
+  },
+  {
+   "source": "nagoya/nagoya-city",
+   "kind": "offers",
+   "target": "nagoya/nagoya-city/nagoya-city-yanagibashi"
+  },
+  {
+   "source": "nagoya/nagoya-city",
+   "kind": "offers",
+   "target": "nagoya/nagoya-city/nagoya-city-fushimi"
+  },
+  {
+   "source": "nagoya/nagoya-city",
+   "kind": "offers",
+   "target": "nagoya/nagoya-city/nagoya-city-sakae"
+  },
+  {
+   "source": "nagoya/nagoya-city",
+   "kind": "offers",
+   "target": "nagoya/nagoya-city/nagoya-city-osu"
+  },
+  {
+   "source": "#nagoya",
+   "kind": "offers",
+   "target": "event/cheer-call"
+  },
+  {
+   "source": "event/cheer-call",
+   "kind": "offers",
+   "target": "heal/event/cheer-call"
+  },
+  {
+   "source": "heal/event/cheer-call",
+   "kind": "guarded_by",
+   "target": "stamina/heal/event/cheer-call"
+  },
+  {
+   "source": "heal/event/cheer-call",
+   "kind": "guarded_by",
+   "target": "hp/heal/event/cheer-call"
+  },
+  {
+   "source": "#nagoya",
+   "kind": "offers",
+   "target": "event/dome-sponsor"
+  },
+  {
+   "source": "event/dome-sponsor",
+   "kind": "guarded_by",
+   "target": "cost/event/dome-sponsor"
+  },
+  {
+   "source": "event/dome-sponsor",
+   "kind": "offers",
+   "target": "heal/event/dome-sponsor"
+  },
+  {
+   "source": "heal/event/dome-sponsor",
+   "kind": "guarded_by",
+   "target": "stamina/heal/event/dome-sponsor"
+  },
+  {
+   "source": "heal/event/dome-sponsor",
+   "kind": "guarded_by",
+   "target": "hp/heal/event/dome-sponsor"
+  },
+  {
+   "source": "#nagoya",
+   "kind": "offers",
+   "target": "quest/q-talk-ryuji"
+  },
+  {
+   "source": "quest/q-talk-ryuji",
+   "kind": "completed_when",
+   "target": "condition/q-talk-ryuji"
+  },
+  {
+   "source": "#nagoya",
+   "kind": "offers",
+   "target": "quest/q-get-uniform"
+  },
+  {
+   "source": "quest/q-get-uniform",
+   "kind": "completed_when",
+   "target": "condition/q-get-uniform"
+  },
+  {
+   "source": "#nagoya",
+   "kind": "offers",
+   "target": "quest/q-fame-starter"
+  },
+  {
+   "source": "quest/q-fame-starter",
+   "kind": "completed_when",
+   "target": "condition/q-fame-starter"
+  },
+  {
+   "source": "#nagoya",
+   "kind": "offers",
+   "target": "quest/q-dome-sponsor"
+  },
+  {
+   "source": "quest/q-dome-sponsor",
+   "kind": "completed_when",
+   "target": "condition/q-dome-sponsor"
+  },
+  {
+   "source": "#nagoya",
+   "kind": "offers",
+   "target": "quest/q-mall-shopping"
+  },
+  {
+   "source": "quest/q-mall-shopping",
+   "kind": "completed_when",
+   "target": "condition/q-mall-shopping"
+  },
+  {
+   "source": "#nagoya",
+   "kind": "offers",
+   "target": "quest/q-deed-helper"
+  },
+  {
+   "source": "quest/q-deed-helper",
+   "kind": "completed_when",
+   "target": "condition/q-deed-helper"
+  },
+  {
+   "source": "#nagoya",
+   "kind": "offers",
+   "target": "quest/q-fame-master"
+  },
+  {
+   "source": "quest/q-fame-master",
+   "kind": "completed_when",
+   "target": "condition/q-fame-master"
+  },
+  {
+   "source": "#nagoya",
+   "kind": "offers",
+   "target": "buy/toast"
+  },
+  {
+   "source": "buy/toast",
+   "kind": "guarded_by",
+   "target": "price/buy/toast"
+  },
+  {
+   "source": "#nagoya",
+   "kind": "offers",
+   "target": "buy/coffee"
+  },
+  {
+   "source": "buy/coffee",
+   "kind": "guarded_by",
+   "target": "price/buy/coffee"
+  },
+  {
+   "source": "#nagoya",
+   "kind": "offers",
+   "target": "buy/wings"
+  },
+  {
+   "source": "buy/wings",
+   "kind": "guarded_by",
+   "target": "price/buy/wings"
+  },
+  {
+   "source": "#nagoya",
+   "kind": "offers",
+   "target": "buy/aeon-bento"
+  },
+  {
+   "source": "buy/aeon-bento",
+   "kind": "guarded_by",
+   "target": "price/buy/aeon-bento"
+  },
+  {
+   "source": "#nagoya",
+   "kind": "offers",
+   "target": "buy/aeon-towel"
+  },
+  {
+   "source": "buy/aeon-towel",
+   "kind": "guarded_by",
+   "target": "price/buy/aeon-towel"
+  },
+  {
+   "source": "#nagoya",
+   "kind": "offers",
+   "target": "buy/aeon-drink"
+  },
+  {
+   "source": "buy/aeon-drink",
+   "kind": "guarded_by",
+   "target": "price/buy/aeon-drink"
+  },
+  {
+   "source": "#nagoya",
+   "kind": "offers",
+   "target": "buy/aeon-plush"
+  },
+  {
+   "source": "buy/aeon-plush",
+   "kind": "guarded_by",
+   "target": "price/buy/aeon-plush"
+  },
+  {
+   "source": "#nagoya",
+   "kind": "offers",
+   "target": "buy/aeon-tenmusu"
+  },
+  {
+   "source": "buy/aeon-tenmusu",
+   "kind": "guarded_by",
+   "target": "price/buy/aeon-tenmusu"
+  },
+  {
    "source": "#tokyo",
    "kind": "contains",
    "target": "cities/tokyo"
@@ -4736,6 +5211,106 @@
    "source": "cities/tokyo",
    "kind": "offers",
    "target": "cities/tokyo/tokyo-north-south"
+  },
+  {
+   "source": "#osaka",
+   "kind": "contains",
+   "target": "cities/osaka"
+  },
+  {
+   "source": "cities/osaka",
+   "kind": "offers",
+   "target": "cities/osaka/osaka-shin-osaka"
+  },
+  {
+   "source": "cities/osaka",
+   "kind": "offers",
+   "target": "cities/osaka/osaka-osaka-umeda"
+  },
+  {
+   "source": "cities/osaka",
+   "kind": "offers",
+   "target": "cities/osaka/osaka-namba"
+  },
+  {
+   "source": "cities/osaka",
+   "kind": "offers",
+   "target": "cities/osaka/osaka-abeno"
+  },
+  {
+   "source": "cities/osaka",
+   "kind": "offers",
+   "target": "cities/osaka/osaka-kyobashi"
+  },
+  {
+   "source": "cities/osaka",
+   "kind": "offers",
+   "target": "cities/osaka/osaka-nishikujo"
+  },
+  {
+   "source": "cities/osaka",
+   "kind": "offers",
+   "target": "cities/osaka/osaka-nakatsu"
+  },
+  {
+   "source": "cities/osaka",
+   "kind": "offers",
+   "target": "cities/osaka/osaka-minamimorimachi"
+  },
+  {
+   "source": "cities/osaka",
+   "kind": "offers",
+   "target": "cities/osaka/osaka-yodoyabashi"
+  },
+  {
+   "source": "cities/osaka",
+   "kind": "offers",
+   "target": "cities/osaka/osaka-honmachi"
+  },
+  {
+   "source": "cities/osaka",
+   "kind": "offers",
+   "target": "cities/osaka/osaka-shinsaibashi"
+  },
+  {
+   "source": "cities/osaka",
+   "kind": "offers",
+   "target": "cities/osaka/osaka-daikokucho"
+  },
+  {
+   "source": "cities/osaka",
+   "kind": "offers",
+   "target": "cities/osaka/osaka-morinomiya"
+  },
+  {
+   "source": "cities/osaka",
+   "kind": "offers",
+   "target": "cities/osaka/osaka-osakajo-koen"
+  },
+  {
+   "source": "cities/osaka",
+   "kind": "offers",
+   "target": "cities/osaka/osaka-tenmabashi"
+  },
+  {
+   "source": "cities/osaka",
+   "kind": "offers",
+   "target": "cities/osaka/osaka-tamatsukuri"
+  },
+  {
+   "source": "cities/osaka",
+   "kind": "offers",
+   "target": "cities/osaka/osaka-dotonbori-sign"
+  },
+  {
+   "source": "cities/osaka",
+   "kind": "offers",
+   "target": "cities/osaka/osaka-semba-sign"
+  },
+  {
+   "source": "cities/osaka",
+   "kind": "see_also",
+   "target": "osaka-guide.json"
   },
   {
    "source": "#london",
@@ -5553,106 +6128,6 @@
    "target": "rescue/fire-24"
   },
   {
-   "source": "#osaka",
-   "kind": "contains",
-   "target": "cities/osaka"
-  },
-  {
-   "source": "cities/osaka",
-   "kind": "offers",
-   "target": "cities/osaka/osaka-shin-osaka"
-  },
-  {
-   "source": "cities/osaka",
-   "kind": "offers",
-   "target": "cities/osaka/osaka-osaka-umeda"
-  },
-  {
-   "source": "cities/osaka",
-   "kind": "offers",
-   "target": "cities/osaka/osaka-namba"
-  },
-  {
-   "source": "cities/osaka",
-   "kind": "offers",
-   "target": "cities/osaka/osaka-abeno"
-  },
-  {
-   "source": "cities/osaka",
-   "kind": "offers",
-   "target": "cities/osaka/osaka-kyobashi"
-  },
-  {
-   "source": "cities/osaka",
-   "kind": "offers",
-   "target": "cities/osaka/osaka-nishikujo"
-  },
-  {
-   "source": "cities/osaka",
-   "kind": "offers",
-   "target": "cities/osaka/osaka-nakatsu"
-  },
-  {
-   "source": "cities/osaka",
-   "kind": "offers",
-   "target": "cities/osaka/osaka-minamimorimachi"
-  },
-  {
-   "source": "cities/osaka",
-   "kind": "offers",
-   "target": "cities/osaka/osaka-yodoyabashi"
-  },
-  {
-   "source": "cities/osaka",
-   "kind": "offers",
-   "target": "cities/osaka/osaka-honmachi"
-  },
-  {
-   "source": "cities/osaka",
-   "kind": "offers",
-   "target": "cities/osaka/osaka-shinsaibashi"
-  },
-  {
-   "source": "cities/osaka",
-   "kind": "offers",
-   "target": "cities/osaka/osaka-daikokucho"
-  },
-  {
-   "source": "cities/osaka",
-   "kind": "offers",
-   "target": "cities/osaka/osaka-morinomiya"
-  },
-  {
-   "source": "cities/osaka",
-   "kind": "offers",
-   "target": "cities/osaka/osaka-osakajo-koen"
-  },
-  {
-   "source": "cities/osaka",
-   "kind": "offers",
-   "target": "cities/osaka/osaka-tenmabashi"
-  },
-  {
-   "source": "cities/osaka",
-   "kind": "offers",
-   "target": "cities/osaka/osaka-tamatsukuri"
-  },
-  {
-   "source": "cities/osaka",
-   "kind": "offers",
-   "target": "cities/osaka/osaka-dotonbori-sign"
-  },
-  {
-   "source": "cities/osaka",
-   "kind": "offers",
-   "target": "cities/osaka/osaka-semba-sign"
-  },
-  {
-   "source": "cities/osaka",
-   "kind": "see_also",
-   "target": "osaka-guide.json"
-  },
-  {
    "source": "#tokyo",
    "kind": "offers",
    "target": "survey/team-1"
@@ -5901,481 +6376,6 @@
    "source": "buy/shop-cryo",
    "kind": "guarded_by",
    "target": "price/buy/shop-cryo"
-  },
-  {
-   "source": "#nagoya",
-   "kind": "contains",
-   "target": "nagoya/nagoya-map"
-  },
-  {
-   "source": "nagoya/nagoya-map",
-   "kind": "offers",
-   "target": "nagoya/nagoya-map/nagoya-station"
-  },
-  {
-   "source": "nagoya/nagoya-map/nagoya-station",
-   "kind": "offers",
-   "target": "enemy/nagoya/nagoya-map/nagoya-station"
-  },
-  {
-   "source": "nagoya/nagoya-map",
-   "kind": "offers",
-   "target": "nagoya/nagoya-map/nagoya-meieki-sky"
-  },
-  {
-   "source": "nagoya/nagoya-map",
-   "kind": "offers",
-   "target": "nagoya/nagoya-map/nagoya-dome"
-  },
-  {
-   "source": "nagoya/nagoya-map",
-   "kind": "offers",
-   "target": "nagoya/nagoya-map/nagoya-farm-ballpark"
-  },
-  {
-   "source": "nagoya/nagoya-map",
-   "kind": "offers",
-   "target": "nagoya/nagoya-map/nagoya-aeon-mall"
-  },
-  {
-   "source": "nagoya/nagoya-map",
-   "kind": "offers",
-   "target": "nagoya/nagoya-map/nagoya-castle"
-  },
-  {
-   "source": "nagoya/nagoya-map",
-   "kind": "offers",
-   "target": "nagoya/nagoya-map/nagoya-kinshachi"
-  },
-  {
-   "source": "nagoya/nagoya-map",
-   "kind": "offers",
-   "target": "nagoya/nagoya-map/nagoya-tv-tower"
-  },
-  {
-   "source": "nagoya/nagoya-map/nagoya-tv-tower",
-   "kind": "offers",
-   "target": "enemy/nagoya/nagoya-map/nagoya-tv-tower"
-  },
-  {
-   "source": "nagoya/nagoya-map",
-   "kind": "offers",
-   "target": "nagoya/nagoya-map/nagoya-oasis21"
-  },
-  {
-   "source": "nagoya/nagoya-map",
-   "kind": "offers",
-   "target": "nagoya/nagoya-map/nagoya-hisaya"
-  },
-  {
-   "source": "nagoya/nagoya-map/nagoya-hisaya",
-   "kind": "offers",
-   "target": "enemy/nagoya/nagoya-map/nagoya-hisaya"
-  },
-  {
-   "source": "nagoya/nagoya-map",
-   "kind": "offers",
-   "target": "nagoya/nagoya-map/nagoya-osu-gate"
-  },
-  {
-   "source": "nagoya/nagoya-map",
-   "kind": "offers",
-   "target": "nagoya/nagoya-map/nagoya-osu-arcade"
-  },
-  {
-   "source": "nagoya/nagoya-map",
-   "kind": "offers",
-   "target": "nagoya/nagoya-map/nagoya-shikemichi"
-  },
-  {
-   "source": "nagoya/nagoya-map",
-   "kind": "offers",
-   "target": "nagoya/nagoya-map/nagoya-kinshachi-yokocho"
-  },
-  {
-   "source": "nagoya/nagoya-map",
-   "kind": "offers",
-   "target": "nagoya/nagoya-map/nagoya-higashiyama"
-  },
-  {
-   "source": "nagoya/nagoya-map",
-   "kind": "offers",
-   "target": "nagoya/nagoya-map/nagoya-port"
-  },
-  {
-   "source": "nagoya/nagoya-map",
-   "kind": "offers",
-   "target": "nagoya/nagoya-map/nagoya-noritake"
-  },
-  {
-   "source": "nagoya/nagoya-map",
-   "kind": "offers",
-   "target": "nagoya/nagoya-map/nagoya-atsuta-forest"
-  },
-  {
-   "source": "nagoya/nagoya-map",
-   "kind": "offers",
-   "target": "nagoya/nagoya-map/nagoya-npc-ouendan"
-  },
-  {
-   "source": "nagoya/nagoya-map",
-   "kind": "offers",
-   "target": "nagoya/nagoya-map/nagoya-npc-boy"
-  },
-  {
-   "source": "nagoya/nagoya-map",
-   "kind": "offers",
-   "target": "nagoya/nagoya-map/nagoya-npc-cafe"
-  },
-  {
-   "source": "nagoya/nagoya-map",
-   "kind": "offers",
-   "target": "nagoya/nagoya-map/nagoya-npc-craftsman"
-  },
-  {
-   "source": "nagoya/nagoya-map",
-   "kind": "offers",
-   "target": "nagoya/nagoya-map/nagoya-npc-grandpa"
-  },
-  {
-   "source": "nagoya/nagoya-map",
-   "kind": "offers",
-   "target": "nagoya/nagoya-map/nagoya-drop-megaphone"
-  },
-  {
-   "source": "nagoya/nagoya-map/nagoya-drop-megaphone",
-   "kind": "provides",
-   "target": "item/nagoya/nagoya-map/nagoya-drop-megaphone"
-  },
-  {
-   "source": "nagoya/nagoya-map",
-   "kind": "offers",
-   "target": "nagoya/nagoya-map/nagoya-drop-toast"
-  },
-  {
-   "source": "nagoya/nagoya-map/nagoya-drop-toast",
-   "kind": "provides",
-   "target": "item/nagoya/nagoya-map/nagoya-drop-toast"
-  },
-  {
-   "source": "nagoya/nagoya-map",
-   "kind": "offers",
-   "target": "nagoya/nagoya-map/nagoya-drop-wings"
-  },
-  {
-   "source": "nagoya/nagoya-map/nagoya-drop-wings",
-   "kind": "provides",
-   "target": "item/nagoya/nagoya-map/nagoya-drop-wings"
-  },
-  {
-   "source": "nagoya/nagoya-map",
-   "kind": "offers",
-   "target": "nagoya/nagoya-map/nagoya-drop-ball"
-  },
-  {
-   "source": "nagoya/nagoya-map/nagoya-drop-ball",
-   "kind": "provides",
-   "target": "item/nagoya/nagoya-map/nagoya-drop-ball"
-  },
-  {
-   "source": "nagoya/nagoya-map",
-   "kind": "offers",
-   "target": "nagoya/nagoya-map/nagoya-drop-trash"
-  },
-  {
-   "source": "nagoya/nagoya-map/nagoya-drop-trash",
-   "kind": "provides",
-   "target": "item/nagoya/nagoya-map/nagoya-drop-trash"
-  },
-  {
-   "source": "nagoya/nagoya-map",
-   "kind": "offers",
-   "target": "nagoya/nagoya-map/nagoya-chest-uniform"
-  },
-  {
-   "source": "nagoya/nagoya-map/nagoya-chest-uniform",
-   "kind": "guarded_by",
-   "target": "guard/nagoya/nagoya-map/nagoya-chest-uniform"
-  },
-  {
-   "source": "nagoya/nagoya-map/nagoya-chest-uniform",
-   "kind": "provides",
-   "target": "item/nagoya/nagoya-map/nagoya-chest-uniform"
-  },
-  {
-   "source": "nagoya/nagoya-map",
-   "kind": "offers",
-   "target": "nagoya/nagoya-map/nagoya-chest-bat"
-  },
-  {
-   "source": "nagoya/nagoya-map/nagoya-chest-bat",
-   "kind": "guarded_by",
-   "target": "guard/nagoya/nagoya-map/nagoya-chest-bat"
-  },
-  {
-   "source": "nagoya/nagoya-map/nagoya-chest-bat",
-   "kind": "provides",
-   "target": "item/nagoya/nagoya-map/nagoya-chest-bat"
-  },
-  {
-   "source": "nagoya/nagoya-map",
-   "kind": "offers",
-   "target": "nagoya/nagoya-map/nagoya-chest-mitt"
-  },
-  {
-   "source": "nagoya/nagoya-map/nagoya-chest-mitt",
-   "kind": "guarded_by",
-   "target": "guard/nagoya/nagoya-map/nagoya-chest-mitt"
-  },
-  {
-   "source": "nagoya/nagoya-map/nagoya-chest-mitt",
-   "kind": "provides",
-   "target": "item/nagoya/nagoya-map/nagoya-chest-mitt"
-  },
-  {
-   "source": "nagoya/nagoya-map",
-   "kind": "offers",
-   "target": "nagoya/nagoya-map/nagoya-chest-flag"
-  },
-  {
-   "source": "nagoya/nagoya-map/nagoya-chest-flag",
-   "kind": "guarded_by",
-   "target": "guard/nagoya/nagoya-map/nagoya-chest-flag"
-  },
-  {
-   "source": "nagoya/nagoya-map/nagoya-chest-flag",
-   "kind": "provides",
-   "target": "item/nagoya/nagoya-map/nagoya-chest-flag"
-  },
-  {
-   "source": "nagoya/nagoya-map",
-   "kind": "offers",
-   "target": "nagoya/nagoya-map/nagoya-portal"
-  },
-  {
-   "source": "#nagoya",
-   "kind": "contains",
-   "target": "nagoya/nagoya-city"
-  },
-  {
-   "source": "nagoya/nagoya-city",
-   "kind": "offers",
-   "target": "nagoya/nagoya-city/nagoya-city-meieki"
-  },
-  {
-   "source": "nagoya/nagoya-city",
-   "kind": "offers",
-   "target": "nagoya/nagoya-city/nagoya-city-yanagibashi"
-  },
-  {
-   "source": "nagoya/nagoya-city",
-   "kind": "offers",
-   "target": "nagoya/nagoya-city/nagoya-city-fushimi"
-  },
-  {
-   "source": "nagoya/nagoya-city",
-   "kind": "offers",
-   "target": "nagoya/nagoya-city/nagoya-city-sakae"
-  },
-  {
-   "source": "nagoya/nagoya-city",
-   "kind": "offers",
-   "target": "nagoya/nagoya-city/nagoya-city-osu"
-  },
-  {
-   "source": "#nagoya",
-   "kind": "offers",
-   "target": "event/cheer-call"
-  },
-  {
-   "source": "event/cheer-call",
-   "kind": "offers",
-   "target": "heal/event/cheer-call"
-  },
-  {
-   "source": "heal/event/cheer-call",
-   "kind": "guarded_by",
-   "target": "stamina/heal/event/cheer-call"
-  },
-  {
-   "source": "heal/event/cheer-call",
-   "kind": "guarded_by",
-   "target": "hp/heal/event/cheer-call"
-  },
-  {
-   "source": "#nagoya",
-   "kind": "offers",
-   "target": "event/dome-sponsor"
-  },
-  {
-   "source": "event/dome-sponsor",
-   "kind": "guarded_by",
-   "target": "cost/event/dome-sponsor"
-  },
-  {
-   "source": "event/dome-sponsor",
-   "kind": "offers",
-   "target": "heal/event/dome-sponsor"
-  },
-  {
-   "source": "heal/event/dome-sponsor",
-   "kind": "guarded_by",
-   "target": "stamina/heal/event/dome-sponsor"
-  },
-  {
-   "source": "heal/event/dome-sponsor",
-   "kind": "guarded_by",
-   "target": "hp/heal/event/dome-sponsor"
-  },
-  {
-   "source": "#nagoya",
-   "kind": "offers",
-   "target": "quest/q-talk-ryuji"
-  },
-  {
-   "source": "quest/q-talk-ryuji",
-   "kind": "completed_when",
-   "target": "condition/q-talk-ryuji"
-  },
-  {
-   "source": "#nagoya",
-   "kind": "offers",
-   "target": "quest/q-get-uniform"
-  },
-  {
-   "source": "quest/q-get-uniform",
-   "kind": "completed_when",
-   "target": "condition/q-get-uniform"
-  },
-  {
-   "source": "#nagoya",
-   "kind": "offers",
-   "target": "quest/q-fame-starter"
-  },
-  {
-   "source": "quest/q-fame-starter",
-   "kind": "completed_when",
-   "target": "condition/q-fame-starter"
-  },
-  {
-   "source": "#nagoya",
-   "kind": "offers",
-   "target": "quest/q-dome-sponsor"
-  },
-  {
-   "source": "quest/q-dome-sponsor",
-   "kind": "completed_when",
-   "target": "condition/q-dome-sponsor"
-  },
-  {
-   "source": "#nagoya",
-   "kind": "offers",
-   "target": "quest/q-mall-shopping"
-  },
-  {
-   "source": "quest/q-mall-shopping",
-   "kind": "completed_when",
-   "target": "condition/q-mall-shopping"
-  },
-  {
-   "source": "#nagoya",
-   "kind": "offers",
-   "target": "quest/q-deed-helper"
-  },
-  {
-   "source": "quest/q-deed-helper",
-   "kind": "completed_when",
-   "target": "condition/q-deed-helper"
-  },
-  {
-   "source": "#nagoya",
-   "kind": "offers",
-   "target": "quest/q-fame-master"
-  },
-  {
-   "source": "quest/q-fame-master",
-   "kind": "completed_when",
-   "target": "condition/q-fame-master"
-  },
-  {
-   "source": "#nagoya",
-   "kind": "offers",
-   "target": "buy/toast"
-  },
-  {
-   "source": "buy/toast",
-   "kind": "guarded_by",
-   "target": "price/buy/toast"
-  },
-  {
-   "source": "#nagoya",
-   "kind": "offers",
-   "target": "buy/coffee"
-  },
-  {
-   "source": "buy/coffee",
-   "kind": "guarded_by",
-   "target": "price/buy/coffee"
-  },
-  {
-   "source": "#nagoya",
-   "kind": "offers",
-   "target": "buy/wings"
-  },
-  {
-   "source": "buy/wings",
-   "kind": "guarded_by",
-   "target": "price/buy/wings"
-  },
-  {
-   "source": "#nagoya",
-   "kind": "offers",
-   "target": "buy/aeon-bento"
-  },
-  {
-   "source": "buy/aeon-bento",
-   "kind": "guarded_by",
-   "target": "price/buy/aeon-bento"
-  },
-  {
-   "source": "#nagoya",
-   "kind": "offers",
-   "target": "buy/aeon-towel"
-  },
-  {
-   "source": "buy/aeon-towel",
-   "kind": "guarded_by",
-   "target": "price/buy/aeon-towel"
-  },
-  {
-   "source": "#nagoya",
-   "kind": "offers",
-   "target": "buy/aeon-drink"
-  },
-  {
-   "source": "buy/aeon-drink",
-   "kind": "guarded_by",
-   "target": "price/buy/aeon-drink"
-  },
-  {
-   "source": "#nagoya",
-   "kind": "offers",
-   "target": "buy/aeon-plush"
-  },
-  {
-   "source": "buy/aeon-plush",
-   "kind": "guarded_by",
-   "target": "price/buy/aeon-plush"
-  },
-  {
-   "source": "#nagoya",
-   "kind": "offers",
-   "target": "buy/aeon-tenmusu"
-  },
-  {
-   "source": "buy/aeon-tenmusu",
-   "kind": "guarded_by",
-   "target": "price/buy/aeon-tenmusu"
   },
   {
    "source": "guide",
