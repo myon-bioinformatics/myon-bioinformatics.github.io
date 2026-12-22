@@ -405,9 +405,12 @@ def test_rich_markdown_presets_keep_blocks_and_styles_in_the_safe_preview(page, 
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), path
         assert article.evaluate("e => e.ownerDocument.documentElement.scrollWidth <= e.ownerDocument.documentElement.clientWidth + 1"), path
         if path == "docs/site.md#document-library":
-            expect(article.locator("h2")).to_have_count(4)
-            expect(article.locator(".dw-read li").last).to_contain_text("待機台数 4")
+            expect(article.locator("h2")).to_have_count(2)
+            expect(article.locator("h2").first).to_contain_text("教員免許")
             expect(page.locator('#tools-chrome [data-chrome-choice="note"]')).to_have_value("document-library")
+        if path == "docs/chemistry-physics-formulas.md":
+            expect(article.locator("math").first).to_be_visible()
+            assert article.locator("[style*='line-through'], s, del").count() >= 1 or "line-through" in article.inner_html()
         if path in tables:
             # The notes' conditions are fixed Markdown tables, not sliders.
             assert article.locator("table").count() >= 2, path
@@ -1106,16 +1109,16 @@ def test_document_library_values_to_pdf(document_library_page, width, theme, tmp
     try:
         exported.goto(target.as_uri())
         sections = exported.locator("section.markdown-page")
-        expect(sections).to_have_count(4)
+        expect(sections).to_have_count(2)
         for name, value in (("licenseType", "DEMO-LIC"), ("applicantName", "架空 花子"),
                             ("address", "架空市 TEST-ADDR"), ("contact", "A | B & <script>危険</script>"),
                             ("catalogRecorder", "DEMO-REC"), ("catalogNote", "［applicantName］"),
                             ("subject", "")):
             expect(exported.locator(f'[data-document-field="{name}"]')).to_have_text(value)
         assert exported.locator("script").count() == 0
-        expect(sections.last.locator(".dragowing-figure img")).to_be_visible()
+        expect(sections.last.locator("h2")).to_contain_text("文化財資料")
         exported.emulate_media(media="print")
-        assert sections.evaluate_all("nodes => nodes.map(n => getComputedStyle(n).breakBefore)") == ["auto", "page", "page", "page"]
+        assert sections.evaluate_all("nodes => nodes.map(n => getComputedStyle(n).breakBefore)") == ["auto", "page"]
         exported.pdf(path=pdf, prefer_css_page_size=True)
     finally:
         exported.close()
@@ -1160,15 +1163,13 @@ def test_document_library_values_to_pdf(document_library_page, width, theme, tmp
     if not shutil.which("pdfinfo") or not shutil.which("pdftotext"):
         pytest.skip("BTK PDF rendered; page count and text require existing Poppler executables")
     info = subprocess.check_output(["pdfinfo", str(pdf)], text=True, timeout=30)
-    assert re.search(r"^Pages:\s+4\s*$", info, re.M), info
+    assert re.search(r"^Pages:\s+2\s*$", info, re.M), info
     texts = [subprocess.check_output(["pdftotext", "-f", str(n), "-l", str(n), "-layout", str(pdf), "-"],
-                                     text=True, timeout=30) for n in range(1, 5)]
+                                     text=True, timeout=30) for n in range(1, 3)]
     for marker in ("DEMO-LIC", "架空花子", "TEST-ADDR", "危険"):
         assert marker in "".join(texts[0].split()), texts[0]
     assert "DEMO-REC" in texts[1] and "DEMO-LIC" not in texts[1]
-    assert "36.8" in texts[2] and "77.9" in texts[2]
-    assert "待ち行列の推移" in "".join(texts[3].split())
-    assert "DEMO-REC" not in texts[0] + texts[2] + texts[3]
+    assert "DEMO-REC" not in texts[0]
     assert "［subject］" not in "".join(texts)
 
 
@@ -1276,7 +1277,7 @@ def test_pdf_studio_fills_and_prints_the_shared_casebook(page, width, theme, tmp
     exported = page.context.new_page()
     try:
         exported.goto(html_path.as_uri())
-        expect(exported.locator("section.markdown-page")).to_have_count(4)
+        expect(exported.locator("section.markdown-page")).to_have_count(2)
         expect(exported.locator('[data-document-field="licenseType"]')).to_have_text("DEMO-PDF")
         expect(exported.locator("script")).to_have_count(0)
         target = tmp_path / "pdf-studio.pdf"
@@ -1409,10 +1410,12 @@ def test_pocket_axis_and_frames_are_visible_by_experiment(page, width, theme):
     expect(page.locator("body")).to_have_attribute("data-ui-theme", theme)
     page.locator('.ui-chrome [data-menu="settings"] > summary').click()
     pocket = page.locator("#simulation")
+    picker = pocket.locator("#simulation-case")
+    expect(picker.locator("option")).to_have_count(21)
     groups = pocket.locator(".ffss-experiment")
-    expect(groups).to_have_count(6)
+    expect(pocket.locator("[data-simulation-case]:not([hidden]) .ffss-experiment")).to_have_count(1)
     expect(pocket.locator("[data-ui-tabs]")).to_have_count(0)
-    first = groups.first
+    first = pocket.locator("[data-simulation-case]:not([hidden]) .ffss-experiment")
     expect(first.locator(".ffss-view-label")).to_have_text(["モデル進行座標", "計算ステップ", "状態と移送"])
     for label in ("モデル進行座標", "計算ステップ", "状態と移送"):
         is_state = label == "状態と移送"
@@ -1437,7 +1440,8 @@ def test_pocket_axis_and_frames_are_visible_by_experiment(page, width, theme):
         expect(items.last).to_contain_text("血液" if is_state else label + " 24")
         if not is_state:
             page.wait_for_function("([e, x]) => e.offsetLeft > x", arg=[cursor.element_handle(), start], timeout=3000)
-    heat = groups.nth(2)
+    picker.select_option("circuit-2")
+    heat = pocket.locator("[data-simulation-case='circuit-2'] .ffss-experiment")
     expect(heat.locator(".ffss-axis .ffss-view-label")).to_have_text(["暖かい部屋の熱量", "モデル進行座標", "計算ステップ"])
     for label, value in (("暖かい部屋の熱量", "暖かい部屋の熱量 (kJ) 100"),
                          ("モデル進行座標", "モデル進行座標 24"), ("計算ステップ", "計算ステップ 24")):
@@ -1445,17 +1449,11 @@ def test_pocket_axis_and_frames_are_visible_by_experiment(page, width, theme):
         expect(axis.locator(".dw-read li").last).to_contain_text(value)
     expect(heat.locator(".ffss-axis").first.locator(".dw-read li").last).to_contain_text("窓を閉める 0")
     # Navigate by experiment, not by the repeated headings for the plot axes.
-    late_name = "🔌 コンデンサの放電と一次の緩和"
-    late_heading = pocket.get_by_role("heading", level=2, name=late_name, exact=True)
-    spots = page.locator('.ui-chrome [data-menu="spots"]')
-    spots.locator("summary").click()
-    rows = spots.locator("li[data-here] a[data-head]")
-    expect(rows.filter(has_text="計算ステップ")).to_have_count(0)
-    expect(rows.filter(has_text="状態と移送")).to_have_count(0)
-    spots.get_by_role("link", name=late_name, exact=True).click()
-    expect(late_heading).to_be_in_viewport()
+    picker.select_option("first-order-relaxation")
+    late_heading = pocket.get_by_role("heading", level=1, name="コンデンサの放電と一次の緩和", exact=True)
+    expect(late_heading).to_be_visible()
     assert page.evaluate("uiViews.current") == "simulation"
-    late = groups.last
+    late = pocket.locator("[data-simulation-case='first-order-relaxation'] .ffss-experiment")
     expect(late.locator(".ffss-axis").first).to_be_visible()
     expect(late.locator(".ffss-state")).to_be_visible()
     comparison = late.get_by_role("table").filter(has_text="計算ステップ")

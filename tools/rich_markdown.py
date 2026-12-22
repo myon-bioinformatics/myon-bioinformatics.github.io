@@ -781,7 +781,7 @@ def toon_sources(root=ROOT):
 def preset_entries():
     """Read the ordered document catalogue at build time, not in the editor worker."""
     data = _toon_codec().loads((ROOT / PRESET_MANIFEST).read_text(encoding="utf-8"))
-    extra = set(data) - {"presets", "documentFields", "pdfGeometry", "pdfForms"} if isinstance(data, dict) else {"?"}
+    extra = set(data) - {"presets", "simulations", "documentFields", "pdfGeometry", "pdfForms"} if isinstance(data, dict) else {"?"}
     if (not isinstance(data, dict) or "presets" not in data or any(not key.startswith("pdfForm_") for key in extra)
             or not isinstance(data["presets"], list)):
         raise ValueError("expected a TOON presets table")
@@ -798,6 +798,26 @@ def preset_entries():
         entries[path] = label
     if SOURCE not in entries:
         raise ValueError(f"missing default Markdown preset: {SOURCE}")
+    return tuple(entries.items())
+
+
+def simulation_entries():
+    """Science and exam notes opened from the simulation workshop, not from the document library."""
+    data = _toon_codec().loads((ROOT / PRESET_MANIFEST).read_text(encoding="utf-8"))
+    rows = data.get("simulations") if isinstance(data, dict) else None
+    if not isinstance(rows, list) or not rows:
+        raise ValueError("expected a TOON simulations table")
+    entries = {}
+    for row in rows:
+        if (not isinstance(row, dict) or set(row) != {"path", "label"}
+                or not isinstance(path := row["path"], str)
+                or not re.fullmatch(r"docs/[a-z0-9]+(?:-[a-z0-9]+)*\.md", path)
+                or not isinstance(label := row["label"], str) or not label.strip()
+                or path in entries):
+            raise ValueError(f"invalid or duplicate simulation note: {row!r}")
+        if not (ROOT / path).is_file():
+            raise ValueError(f"missing simulation note: {path}")
+        entries[path] = label
     return tuple(entries.items())
 
 
@@ -853,11 +873,20 @@ def document_library_template(source, fields, render):
     return fragment
 
 
+def catalog_notes():
+    """📚 🪄 Notes a ``gather:`` may fill from: the document library, then the simulation workshop."""
+    documents, simulations = preset_entries(), simulation_entries()
+    overlap = {path for path, _ in documents} & {path for path, _ in simulations}
+    if overlap:
+        raise ValueError(f"document and simulation catalogues share a note: {sorted(overlap)}")
+    return [(label, path, read(path)) for path, label in (*documents, *simulations)]
+
+
 def preset_documents() -> dict[str, str]:
     """📚 Each catalogue document as the editor opens it, by path: a note made of other manuscripts (📗 the handbook, its
     ``gather`` fences) comes already gathered, so what is shown is what can be edited and saved."""
-    notes = [(label, path, read(path)) for path, label in preset_entries()]
-    return {path: gathered_markdown(text, notes) for _, path, text in notes}
+    notes = catalog_notes()
+    return {path: gathered_markdown(text, notes) for path, text in ((path, read(path)) for path, _ in preset_entries())}
 
 
 def site_edits() -> dict[str, str]:
@@ -1974,6 +2003,7 @@ def _manuscript_map():
         if title and TOON_FENCE.search(path.read_text(encoding="utf-8")):
             rows.append(("🪐 ワールド：" + title[1], f"docs/{path.name}", "TOON の原稿"))
     rows += [(f"📚 ノート：{label}", path, "解説ノート") for path, label in preset_entries()]
+    rows += [(f"🪄 ノート：{label}", path, "解説ノート") for path, label in simulation_entries()]
     escape = lambda cell: cell.replace("|", "\\|")
     return ("| どこ | 原稿 | 書き方 |\n| --- | --- | --- |\n"
             + "\n".join(f"| {escape(where)} | `{path}` | {how} |" for where, path, how in rows))
@@ -2163,6 +2193,69 @@ def gradation(text, level):
     return "".join(kept)
 
 
+def simulation_manuscript(text):
+    """Keep the simulation page's writing guide, and leave the circuit write-ups to the library picker."""
+    kept = []
+    skipping = False
+    for line in text.splitlines(keepends=True):
+        if line.startswith("## "):
+            skipping = line.startswith("## 🫙") or line.startswith("## 💊") or line.startswith("## ☢️") or line.startswith("## 🌡️") or line.startswith("## 🌍") or line.startswith("## 📒")
+        if not skipping:
+            kept.append(line)
+    return "".join(kept)
+
+
+def simulation_library_html():
+    """One picker: each workshop circuit, then each moved science note, rendered as written."""
+    import ascii_artist as aa
+    import markdown as md
+
+    source = read(f"{SITE}#simulation")
+    cases = []
+    current = None
+    buf = []
+    for line in source.splitlines(keepends=True):
+        if line.startswith("## "):
+            if current and "```toon\nffss:" in "".join(buf):
+                cases.append((current, "".join(buf)))
+            current = line[3:].strip()
+            buf = [line]
+        elif current:
+            buf.append(line)
+    if current and "```toon\nffss:" in "".join(buf):
+        cases.append((current, "".join(buf)))
+    notes = [(label, path, read(path)) for path, label in simulation_entries()]
+    articles = []
+    options = []
+    for index, (title, body) in enumerate(cases):
+        key = f"circuit-{index}"
+        options.append(f'<option value="{key}">{html.escape(title)}</option>')
+        drawn = render_fragment(body, build_time={}, ffss_all_axes=True)
+        hidden = "" if not articles else " hidden"
+        articles.append(f'<article data-simulation-case="{key}"{hidden}>{drawn}</article>')
+    for path, label in simulation_entries():
+        key = page_key(path)
+        options.append(f'<option value="{html.escape(key, quote=True)}">{html.escape(label)}</option>')
+        drawn = render_fragment(read(path), build_time={}, ffss_all_axes=True)
+        articles.append(f'<article data-simulation-case="{html.escape(key, quote=True)}" hidden>{drawn}</article>')
+    fragment = "".join(articles)
+    return (
+        '<section data-simulation-library>'
+        '<label for="simulation-case">📚 ライブラリから選択</label>'
+        '<select class="ui-input" id="simulation-case">' + "".join(options) + "</select>"
+        + fragment + "</section>"
+    )
+
+
+SIMULATION_LIBRARY_JS = (
+    "(()=>{const pick=document.getElementById('simulation-case');if(!pick)return;"
+    "const show=()=>document.querySelectorAll('[data-simulation-case]').forEach("
+    "el=>{el.hidden=el.dataset.simulationCase!==pick.value});"
+    "pick.addEventListener('change',show);show();})()"
+)
+SIMULATION_LIBRARY_CSS = "#simulation-case{display:block;width:100%;max-width:36rem;margin:.5rem 0 1rem}"
+
+
 def around_app(ui, page, source, tool):
     """🧰 A tool's working app inside its manuscript (docs/site.md 🧰 Tools ``pages``): the prose before its ``app: <id>`` fence
     goes above the app, the rest below (PySaiyanWeBoo's ``add_part``, which also lists their style in a page's own
@@ -2178,14 +2271,20 @@ def around_app(ui, page, source, tool):
     if len(fences) != 1:
         raise ValueError(f"🧰 {source} holds one app: {tool} fence")
     parts = (body[:fences[0].start()], body[fences[0].end():])
-    notes = [(label, path, read(path)) for path, label in preset_entries()]
+    notes = catalog_notes()
     for where, part in zip(("top", "bottom"), parts):
         if part.strip() or (where == "top" and "".join(parts).strip()):   # ✏️ a written page keeps its edit link above
-            fragment = render_fragment(gathered_markdown(part, notes), build_time={}, ffss_all_axes=True).strip()
+            shown = simulation_manuscript(part) if tool == "simulation" and where == "bottom" else part
+            fragment = render_fragment(gathered_markdown(shown, notes), build_time={}, ffss_all_axes=True).strip()
+            picker = tool == "simulation" and where == "bottom"
+            if picker:
+                fragment = simulation_library_html() + fragment
             page = ui.add_part(page, {"html": f'<section class="manuscript-panel tool-manuscript" data-manuscript="{html.escape(source, quote=True)}" '
                                               f'data-at="{where}">{edit_link(source) if where == "top" else ""}<article>{fragment}</article></section>',
                                       "css": market.fragment_css(fragment, ascii_artist=aa) + notation_css(fragment, md) + MANUSCRIPT_CSS
-                                             + studio_css(fragment)}, at=where, scope=".tool-manuscript")   # 🎨 alerts, footnotes, badges (#620)
+                                             + studio_css(fragment) + (SIMULATION_LIBRARY_CSS if picker else ""),
+                                      **({"js": SIMULATION_LIBRARY_JS} if picker else {})},
+                               at=where, scope=".tool-manuscript")   # 🎨 alerts, footnotes, badges (#620)
     for part in helps:
         page = ui.add_part(page, part, at="bottom")
     return page
@@ -2202,7 +2301,7 @@ def manuscript_panel(ui, source):
     title = re.match(r"# (.+)\n", text)
     if not title:
         raise ValueError(f"🧰 {source} opens with its # title")
-    notes = [(label, path, read(path)) for path, label in preset_entries()]
+    notes = catalog_notes()
     fragment = render_fragment(gathered_markdown(text, notes), build_time={}, ffss_all_axes=True)
     page = ui.render_document(title=title[1].strip(), theme="github-like",
                               trusted_html='<main class="manuscript-panel">' + edit_link(source) + '<article>' + fragment + "</article></main>",

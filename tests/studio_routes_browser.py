@@ -2377,7 +2377,8 @@ def test_rich_markdown_line_chart_time_moves_by_scrolling_its_strip(staged_chrom
         page.on("pageerror", lambda error: errors.append(str(error)))
         page.on("dialog", lambda dialog: dialog.accept())
         assert page.goto(os.environ["STUDIO_ORIGIN"] + "/tools/#better-than-word").ok
-        open_document(page, "docs/nephron-filtration.md")
+        page.locator("#rich-markdown-workspace details > summary").first.click()
+        page.locator("#rich-markdown-source").fill((Path(__file__).resolve().parents[1] / "docs/nephron-filtration.md").read_text(encoding="utf-8"))
         frame = page.frame_locator("#rich-markdown-live")
         strip = frame.locator(".dw-read").first
         expect(strip).to_be_visible(timeout=60000)

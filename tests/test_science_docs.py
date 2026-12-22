@@ -17,7 +17,9 @@ FIGURES = ("ascii-figure", "dragowing-figure", "toon")
 def test_every_preset_note_draws_its_figures_without_scripts_and_its_links_resolve() -> None:
     """📚 One check over the catalog, not one test per note: each figure fence is drawn (a TOON fence is named, so a
     typo leaves a code block), the page has no <script>, and each link into this repository points at a file in it."""
-    for path, text in rich_markdown.preset_documents().items():          # 🧲 the handbook as shown: its examples gathered
+    documents = dict(rich_markdown.preset_documents())
+    documents.update({path: rich_markdown.read(path) for path, _ in rich_markdown.simulation_entries()})
+    for path, text in documents.items():          # 🧲 the handbook as shown: its examples gathered
         html = rich_markdown.render_fragment(text, build_time={}, raw_html=True)
         assert not any(f"language-{fence}" in html for fence in FIGURES), path
         assert "<script" not in html, path

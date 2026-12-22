@@ -711,9 +711,8 @@ def test_document_library_keeps_paged_cases_in_one_editable_original(monkeypatch
     source = rich.preset_documents()['docs/site.md#document-library']
     _room_of(rich, monkeypatch)
     rendered = rich.preview(source, paged=True)
-    assert rendered.count('class="markdown-page"') == 4
-    for title in ('教員免許：授与申請書のレイアウト見本', '文化財資料：登録台帳のレイアウト見本',
-                  'シミュレーション結果：コンデンサの放電', 'グラフ付き記録：待ち行列の推移'):
+    assert rendered.count('class="markdown-page"') == 2
+    for title in ('教員免許：授与申請書のレイアウト見本', '文化財資料：登録台帳のレイアウト見本'):
         assert title in rendered
     assert 'class="rich-fence-error"' not in rendered
     assert 'class="language-toon"' not in rendered
@@ -727,7 +726,7 @@ def test_document_library_fields_are_unique_and_match_exact_cells():
     render = lambda page: rich.render_fragment(page, build_time={})
     made = rich.document_library_template(source, fields, render)
     assert len(fields) == 17
-    assert made.count('class="markdown-page"') == 4
+    assert made.count('class="markdown-page"') == 2
     assert made.count('data-document-field=') == 17
     for field in fields:
         assert f'data-document-field="{field["name"]}"' in made
@@ -4446,7 +4445,7 @@ def test_rich_markdown_terminal_draws_the_same_document_with_the_same_owners():
     Ironmate math and the FFSS circuit's table and stepped frames, each drawn as text by its owner, none left as source."""
     rich = _front()._rich_markdown()
     source = rich.preset_documents()["docs/site.md#handbook"]                  # 📗 gathered, as the editor opens it
-    notes = [(label, path, SITE_READ(path)) for path, label in rich.preset_entries()]
+    notes = [(label, path, SITE_READ(path)) for path, label in rich.simulation_entries()]
     source_pocket = SITE_READ("docs/site.md#simulation")
     (app,) = rich._app_fences(source_pocket, "simulation")                   # 🧪 the app runs in the page, not in the prose
     pocket = rich.gathered_markdown(source_pocket[:app.start()] + source_pocket[app.end():], notes)
@@ -4931,7 +4930,7 @@ def _relaxation(**options):
 def test_pocket_computes_each_note_as_its_hand_chart_and_its_exact_curve():
     import math
     rich = _front()._rich_markdown()
-    notes = [(label, path, SITE_READ(path)) for path, label in rich.preset_entries()]
+    notes = [(label, path, SITE_READ(path)) for path, label in rich.simulation_entries()]
     with_circuits = [(label, path, text) for label, path, text in notes if rich.ffss_blocks(text)]
     assert [path for _, path, _ in with_circuits] == ['docs/nephron-filtration.md', 'docs/first-order-relaxation.md']
     shown = rich.gathered_markdown(SITE_READ('docs/site.md#simulation'), notes)
@@ -5156,8 +5155,9 @@ def test_a_manuscript_page_is_a_tool_with_no_python(tmp_path):
     page = rich.around_app(ui, PAGES._named(card['make'])(ui), card['source'], card['id'])
     assert '<title>🪄 シミュレーション工房' in page and 'class="manuscript-panel tool-manuscript"' in page
     assert page.count('class="dragowing-figure"') >= 2 and 'gather:' not in page and 'language-toon' not in page
-    assert page.count('class="ffss-experiment"') == 6
-    assert page.count('<p class="ffss-view-label"><strong>状態と移送</strong></p>') == 6
+    assert 'id="simulation-case"' in page and page.count('<option value="circuit-') == 5
+    assert page.count('class="ffss-experiment"') >= 6
+    assert page.count('<p class="ffss-view-label"><strong>状態と移送</strong></p>') >= 6
     assert 'data-ui-tabs' not in page
     assert 'data-ui-coach-target="#simulation .ffss-state"' in page
 
@@ -5294,7 +5294,7 @@ def test_pocket_checkpoint_tables_use_the_six_exhibits_fixed_provider_once(monke
     from math import exp
     rich = _front()._rich_markdown()
     source = SITE_READ('docs/site.md#simulation')
-    notes = [(title, path, SITE_READ(path)) for path, title in rich.preset_entries()]
+    notes = [(title, path, SITE_READ(path)) for path, title in rich.simulation_entries()]
     (app,) = rich._app_fences(source, 'simulation')                      # 🧪 the app runs in the page, not in the prose
     all_exhibits = rich.gathered_markdown(source[:app.start()] + source[app.end():], notes)
     blocks = rich.ffss_blocks(all_exhibits)
