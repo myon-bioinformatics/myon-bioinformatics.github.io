@@ -386,6 +386,7 @@ def test_pages_studio_install_and_tests_share_one_locked_environment():
     environment = ["uv", "run", "--locked", "--only-group", "browser", "python", "-m"]
     with patch.dict(ci_checks.os.environ, {"STUDIO_BROWSERS": "chromium,firefox,webkit"}), \
          patch.object(ci_checks, "_run") as run:
+        assert ci_checks.cmd_pages_clipboard_install(None) == 0
         assert ci_checks.cmd_pages_clipboard(None) == 0
         assert run.call_args_list == [
             call([*environment, "playwright", "install", "--with-deps", "chromium", "firefox", "webkit"]),
@@ -402,6 +403,7 @@ def test_pages_non_chromium_lanes_run_only_cross_browser_clipboard():
     for engine in ("firefox", "webkit"):
         with patch.dict(ci_checks.os.environ, {"STUDIO_BROWSERS": engine}), \
              patch.object(ci_checks, "_run") as run:
+            assert ci_checks.cmd_pages_clipboard_install(None) == 0
             assert ci_checks.cmd_pages_clipboard(None) == 0
             assert run.call_args_list == [
                 call([*environment, "playwright", "install", "--with-deps", engine]),
@@ -422,6 +424,9 @@ def test_pages_clipboard_reuses_build_attempt_artifacts_and_checkout():
         assert f"name: {name}" in build
         assert "name: ${{ needs.build.outputs." + key + " }}" in clipboard
     assert "github.run_attempt" not in clipboard
+    assert 'node-version: "26.15.1"' in clipboard
+    assert clipboard.index("pages-clipboard-install") < clipboard.index("timeout-minutes: 10")
+    assert "run: python3 -S -m scripts.ci_checks pages-clipboard" in clipboard
 
 
 def test_screenshot_lanes_share_capture_policy(tmp_path):

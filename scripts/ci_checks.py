@@ -230,10 +230,19 @@ def cmd_pages_serve(args: argparse.Namespace) -> int:
     return 0
 
 
-def cmd_pages_clipboard(_args: argparse.Namespace) -> int:
+def _pages_clipboard_environment():
     browsers = [b for b in os.environ.get("STUDIO_BROWSERS", "chromium").split(",") if b]
-    environment = ["uv", "run", "--locked", "--only-group", "browser", "python", "-m"]
+    return browsers, ["uv", "run", "--locked", "--only-group", "browser", "python", "-m"]
+
+
+def cmd_pages_clipboard_install(_args: argparse.Namespace) -> int:
+    browsers, environment = _pages_clipboard_environment()
     _run([*environment, "playwright", "install", "--with-deps", *browsers])
+    return 0
+
+
+def cmd_pages_clipboard(_args: argparse.Namespace) -> int:
+    browsers, environment = _pages_clipboard_environment()
     selection = "takes_the_clipboard"
     if "chromium" in browsers:
         selection = "takes_the_clipboard or tone_composer or world_styles or molecule or model_studio or rich_markdown_live_esm or line_chart_time or video_archify or pocket_lab or switching_tools or etch_sketch or motion_webm_uses_only_present_tracks or video_capture_cli_uses_real_download or video_mp4_uses_real_native_mime_or_keeps_webm or motion_controls_sit_on_8px_steps"
@@ -293,7 +302,8 @@ def build_parser() -> argparse.ArgumentParser:
         ("pages-record-cards", cmd_pages_record_cards, "Record card metadata for Pages."),
         ("pages-require-slide-studio", cmd_pages_require_slide_studio, "Require Slide Studio in the Pages receipt."),
         ("pages-require-rich-markdown", cmd_pages_require_rich_markdown, "Require Shiki and Temml output in the published rich Markdown."),
-        ("pages-clipboard", cmd_pages_clipboard, "Install Playwright engines and run studio clipboard pytest."),
+        ("pages-clipboard-install", cmd_pages_clipboard_install, "Install the requested Playwright engines."),
+        ("pages-clipboard", cmd_pages_clipboard, "Run staged studio clipboard pytest."),
         ("pages-audio-clipboard", cmd_pages_audio_clipboard, "Exercise audio and map clipboard in Chromium."),
         ("pages-listen-panel", cmd_pages_listen_panel, "Exercise listen panel in Chromium."),
         ("pages-screenshots", cmd_pages_screenshots, "Capture latest desktop and mobile screenshots."),

@@ -258,7 +258,7 @@ jobs:
   # (median 343s on a pull request, worst 1100s on 2026-12-22). The browser jobs now run side by side after build.
   clipboard:
     needs: build
-    timeout-minutes: 15
+    timeout-minutes: 25
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -275,6 +275,16 @@ jobs:
           version: "latest"
           python-version: "3.15"
           enable-cache: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: matrix.browser == 'chromium'
+        with:
+          node-version: "26.15.1"
+
+      - name: Prepare the selected browser
+        env:
+          STUDIO_BROWSERS: ${{ matrix.browser }}
+        run: python3 -S -m scripts.ci_checks pages-clipboard-install
 
       - name: Download the staged site
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
