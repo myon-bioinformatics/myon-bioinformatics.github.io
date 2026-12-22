@@ -21,6 +21,8 @@ def test_every_preset_note_draws_its_figures_without_scripts_and_its_links_resol
         html = rich_markdown.render_fragment(text, build_time={}, raw_html=True)
         assert not any(f"language-{fence}" in html for fence in FIGURES), path
         assert "<script" not in html, path
+        if path.endswith(".md") and path != "docs/site-pages.md":
+            assert "```mathml" not in text, path          # 数式は math: の TOON。MathML フェンスは手引きの記法例だけ
         for target in re.findall(r"\]\(https://github\.com/myon-bioinformatics/myon-bioinformatics\.github\.io/blob/main/([^)\s#]+)", text):
             assert (ROOT / target).is_file(), (path, target)
 
@@ -36,6 +38,7 @@ def test_science_rich_markdown_docs_render_with_condition_tables_and_figures() -
         text = (ROOT / "docs" / name).read_text(encoding="utf-8")
         html = rich_markdown.render_fragment(text, build_time={}, raw_html=True)
         assert "dragowing-figure" in html, name
+        assert "```mathml" not in text and re.search(r"^```toon\nmath:", text, re.M), name
         assert "<math" in html, name
         assert 'class="ui-params"' not in html, name                     # 🗑 no sliders: the values are a TOON table
         if expect_table:

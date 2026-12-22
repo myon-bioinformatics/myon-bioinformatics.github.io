@@ -45,8 +45,45 @@ graph:
 
 ## 反発係数と力積の解析式（SSIS `pendulum_wall_reference`）
 
-```mathml
-<math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><mrow><mi>e</mi><mo>=</mo><mfrac><mn>1</mn><mrow><mn>2</mn><mo>(</mo><mi>cos</mi><mi>θ</mi><mo>−</mo><mi>cos</mi><msub><mi>θ</mi><mn>0</mn></msub><mo>)</mo><mi>cos</mi><mi>θ</mi></mrow></mfrac><mo>,</mo><msub><mi>I</mi><mtext>wall</mtext></msub><mo>=</mo><mfrac><mrow><mn>2</mn><mi>m</mi><msub><mi>v</mi><mn>0</mn></msub></mrow><mrow><mi>cos</mi><mi>θ</mi></mrow></mfrac><mo>,</mo><msub><mi>I</mi><mtext>rod</mtext></msub><mo>=</mo><mn>2</mn><mi>m</mi><msub><mi>v</mi><mn>0</mn></msub><mi>tan</mi><mi>θ</mi></mrow></math>
+```toon
+math:
+  row[15]:
+    - e
+    - op: =
+    - frac[2]:
+        - 1
+        - row[10]:
+            - 2
+            - op: (
+            - cos
+            - θ
+            - op: −
+            - cos
+            - sub[2]: θ,0
+            - op: )
+            - cos
+            - θ
+    - op: ","
+    - sub[2]:
+        - I
+        - text: wall
+    - op: =
+    - frac[2]:
+        - row[3]:
+            - 2
+            - m
+            - sub[2]: v,0
+        - row[2]: cos,θ
+    - op: ","
+    - sub[2]:
+        - I
+        - text: rod
+    - op: =
+    - 2
+    - m
+    - sub[2]: v,0
+    - tan
+    - θ
 ```
 
 | 条件（$\theta_0 = 90^\circ$） | 糸の反発係数 $e$ | 壁からの力積 $I_{\text{wall}}$（棒・$e=1$） | 棒からの力積 $I_{\text{rod}}$（棒・$e=1$） |

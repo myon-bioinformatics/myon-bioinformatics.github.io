@@ -48,6 +48,18 @@ graph:
 
 ## 熱収支と成績係数（COP）
 
-```mathml
-<math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><mrow><msub><mi>Q</mi><mi>H</mi></msub><mo>=</mo><msub><mi>Q</mi><mi>L</mi></msub><mo>+</mo><mi>W</mi><mo>;</mo><mtext>COP</mtext><mo>=</mo><mfrac><msub><mi>Q</mi><mi>L</mi></msub><mi>W</mi></mfrac></mrow></math>
+```toon
+math:
+  row[9]:
+    - sub[2]: Q,H
+    - op: =
+    - sub[2]: Q,L
+    - op: +
+    - W
+    - op: ;
+    - text: COP
+    - op: =
+    - frac[2]:
+        - sub[2]: Q,L
+        - W
 ```

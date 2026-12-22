@@ -29,8 +29,26 @@ series:
 
 ## 分離条件と初期縮み量
 
-```mathml
-<math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><mrow><mi>N</mi><mo>=</mo><mo>-</mo><mfrac><mn>1</mn><mn>2</mn></mfrac><mi>k</mi><mi>x</mi><mo>≥</mo><mn>0</mn><mo>;</mo><msub><mi>v</mi><mtext>sep</mtext></msub><mo>=</mo><mi>π</mi><mi>g</mi><msqrt><mfrac><mi>m</mi><mi>k</mi></mfrac></msqrt></mrow></math>
+```toon
+math:
+  row[14]:
+    - N
+    - op: =
+    - op: "-"
+    - frac[2]: 1,2
+    - k
+    - x
+    - op: ≥
+    - 0
+    - op: ;
+    - sub[2]:
+        - v
+        - text: sep
+    - op: =
+    - π
+    - g
+    - sqrt:
+        frac[2]: m,k
 ```
 
 ## パラメータと代表値（m = 1.0 kg, k = 40 N/m）

@@ -29,8 +29,31 @@ series:
 
 ## 力学的エネルギー保存と飛距離比
 
-```mathml
-<math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><mrow><msub><mi>v</mi><mi>T</mi></msub><mo>=</mo><msqrt><mrow><msubsup><mi>v</mi><mn>0</mn><mn>2</mn></msubsup><mo>-</mo><mn>4</mn><mi>g</mi><mi>R</mi></mrow></msqrt><mo>;</mo><mfrac><msub><mi>x</mi><mi>T</mi></msub><msub><mi>x</mi><mi>B</mi></msub></mfrac><mo>=</mo><msqrt><mn>3</mn></msqrt><msqrt><mrow><mn>1</mn><mo>-</mo><mfrac><mrow><mn>4</mn><mi>g</mi><mi>R</mi></mrow><msubsup><mi>v</mi><mn>0</mn><mn>2</mn></msubsup></mfrac></mrow></msqrt></mrow></math>
+```toon
+math:
+  row[8]:
+    - sub[2]: v,T
+    - op: =
+    - sqrt:
+        row[5]:
+          - subsup[3]: v,0,2
+          - op: "-"
+          - 4
+          - g
+          - R
+    - op: ;
+    - frac[2]:
+        - sub[2]: x,T
+        - sub[2]: x,B
+    - op: =
+    - sqrt: 3
+    - sqrt:
+        row[3]:
+          - 1
+          - op: "-"
+          - frac[2]:
+              - row[3]: 4,g,R
+              - subsup[3]: v,0,2
 ```
 
 ## パラメータと代表値（v₀ = 10.0 m/s, R = 1.0 m）
