@@ -199,3 +199,26 @@ def test_exam_formula_notes_distinguish_units_from_volume_and_label_scope() -> N
             assert "インスリンの単位は、指示量を" not in text
             assert 'https://www.pmda.go.jp/files/000235749.pdf' in html
             assert "実際のボンベの使用可能時間はこの式だけでは判定できません" in html
+
+
+def test_the_handbook_names_every_part_its_providers_draw_and_a_part_shown_as_written_stays_inert() -> None:
+    """📗 The handbook is the whole list: every figure ascii_artist and DRAgoWing name, every PySaiyanWeBoo page block and
+    tool-screen pattern, and every fence language the build draws is written in it (as a fence's key or in backticks), so a part
+    a provider adds fails here until the handbook shows it. A part it shows inside a four-backtick fence is notation only: it is
+    not gathered, computed or read as the page's own."""
+    import ascii_artist as aa
+    import pysaiyanweboo as ui
+
+    dragowing = rich_markdown._dragowing()
+    source = rich_markdown.preset_documents()[rich_markdown.SOURCE]
+    languages = rich_markdown._fence_renderers(md, ascii_artist=aa, dragowing=dragowing)
+    written = set(re.findall(r"`([a-z][a-z0-9-]*)`", source)) | set(re.findall(r'^\s*(?:- )?"?([a-z][a-z0-9-]*)"?(?:\[\d+\])?:', source, re.M))
+    written |= set(re.findall(r"^\s*(?:- )?(?:type|pattern): ([a-z][a-z0-9-]*)$", source, re.M))
+    for owner, names in (("ascii_artist", aa.FIGURE_KINDS), ("DRAgoWing", dragowing.FIGURE_KINDS), ("PSWB blocks", ui.PAGE_BLOCKS),
+                         ("PSWB tool-screen", ui.TOOL_SCREEN_PATTERNS), ("fence languages", languages)):
+        assert not set(names) - written, (owner, sorted(set(names) - written))
+    shown = "````markdown\n```toon\n{}\n```\n````\n"
+    assert "```toon\ngather:\n  kind: ffss\n```" in source                                    # 🧲 the gather it shows is still there
+    assert rich_markdown.ffss_blocks(source) == [] and "```toon\nffss:\n" in source           # 🪄 and its circuit is not run
+    assert rich_markdown.motion_look(shown.format("video:\n  appearance:\n    color: red")) == {"appearance": {}, "tracks": []}
+    assert rich_markdown.app_named(shown.format("app: maps")) == []

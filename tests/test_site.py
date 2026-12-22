@@ -545,7 +545,7 @@ def test_rich_markdown_toon_uses_pinned_codec_and_live_providers(monkeypatch):
     source = (source[:source.index(CATALOGUE)] + source[source.index(tool_pages):source.index('## 🗺️ どこを直すと何が変わるか')]
               + source[source.index('## 📏 決まりごと'):])   # 🧰 the catalogue has its own test
     bodies = [body for body in re.findall(r'^\x60\x60\x60toon\n(.*?)^\x60\x60\x60$', source, re.M | re.S)
-              if not body.startswith(('app:', 'hints['))]                    # 🧰 how a tool page names its app and 💡 hints is shown, not drawn
+              if not body.startswith(('app:', 'hints[', 'gather:\n  kind:'))]   # 🧰 how a tool page names its app, 💡 hints and 🧲 a gather is shown, not drawn
     assert len(bodies) == 30
     render = rich._fence_renderers(md, ascii_artist=aa, dragowing=dw)['toon']
     assert 'pswb-blocks' not in rich._fence_renderers(md, ascii_artist=aa, dragowing=dw)
@@ -774,7 +774,7 @@ def test_rich_markdown_presets_match_the_build_in_the_isolated_room(tmp_path):
         # Every TOON fence draws, the FFSS circuits included (FFSS computes, DRAgoWing draws).
         assert 'class="language-toon"' not in shown, path
         expected.append((path, source, shown))
-    whole_site = {path for path, _, _ in expected if 'pages: site' in SITE_READ(path)}
+    whole_site = {path for path, _, _ in expected if re.search(r'^\s*pages: site\s*$', SITE_READ(path), re.M)}
     assert whole_site == {'docs/site-pages.md'}                           # 🗂️ the room draws the whole site when it is opened
     assert config['preset_fragments'] == {path: shown for path, _, shown in expected
                                           if path != rich.SOURCE and path not in whole_site}
@@ -1089,7 +1089,7 @@ def test_every_tool_page_is_its_manuscript_and_the_handbook_lists_each_one():
         with pytest.raises(ValueError, match='app: x'):
             rich.app_data(bad, 'x')
     handbook = rich.preset_documents()['docs/site.md#handbook']
-    assert '```toon\ngather:' not in handbook                       # 📗 the guide's table is gathered at build
+    assert not rich.GATHER.search(rich._outside_examples(handbook))   # 📗 the guide's table is gathered at build (a gather shown as written stays)
     for row in written['pages']:
         assert f"`docs/site.md#{row['tool']}`" in handbook, row
 
@@ -5097,7 +5097,7 @@ def test_site_pages_is_every_page_of_the_site_a_page_each():
     pages = [f"docs/site.md#{row['tool']}" for row in _front().manuscript(ROOT)['pages']]
     heads = re.findall(r'^(# [^\n]+)\n\n原稿：`([^`]+)`$', text, re.M)      # each page: its title, its manuscript
     assert len(pages) >= 10 and [path for _, path in heads] == ['docs/site.md', *pages]
-    assert text.count('\n---\n') >= len(pages) and '# 🏠 トップ' in text and not rich.GATHER.search(text)
+    assert text.count('\n---\n') >= len(pages) and '# 🏠 トップ' in text and not rich.GATHER.search(rich._outside_examples(text))   # 📗 a gather shown as written stays
     assert '> 🧰 `app: better-than-word`' in text and '> 📄 `profile`' in text
     drawn = rich.render_fragment(text, heading_ids=True)                 # the room draws it the same (the isolated-room test)
     assert 'class="language-toon"' not in drawn and 'rich-fence-error' not in drawn
