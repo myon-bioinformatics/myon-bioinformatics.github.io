@@ -727,7 +727,7 @@ RESERVED_IDS = EXCHANGE_IDS | frozenset({
     "rich-markdown-html-convert", "rich-markdown-config", "rich-markdown-layer", "rich-markdown-layer-view",
     "rich-markdown-fields", "rich-markdown-field-form",
     "pdf-studio", "pdf-studio-panel", "pdf-studio-fields", "pdf-studio-field-form",
-    "pdf-studio-config", "pdf-studio-status", "pdf-studio-preview",
+    "pdf-studio-config", "pdf-studio-status", "pdf-studio-preview", "pdf-studio-case", "pdf-studio-edit-library",
     "rich-markdown-element", "rich-markdown-appearance-color", "rich-markdown-appearance-font",
     "rich-markdown-appearance-size", "rich-markdown-reset-appearance",
     "rich-markdown-appearance-add", "rich-markdown-appearance-note",
@@ -781,7 +781,7 @@ def toon_sources(root=ROOT):
 def preset_entries():
     """Read the ordered document catalogue at build time, not in the editor worker."""
     data = _toon_codec().loads((ROOT / PRESET_MANIFEST).read_text(encoding="utf-8"))
-    if (not isinstance(data, dict) or "presets" not in data or set(data) - {"presets", "documentFields"}
+    if (not isinstance(data, dict) or "presets" not in data or set(data) - {"presets", "documentFields", "pdfGeometry"}
             or not isinstance(data["presets"], list)):
         raise ValueError("expected a TOON presets table")
     entries = {}
@@ -1406,6 +1406,74 @@ def render_terminal(source: str, *, color: bool = True, width: int = 80) -> str:
     return md.markdown_to_terminal(source, color=color, width=width, fence_renderers=composed)
 
 
+def pdf_geometry():
+    """Quantized black-frame data, verified in Aoi; no PDF parser or OCR here."""
+    return _toon_codec().loads((ROOT / PRESET_MANIFEST).read_text(encoding="utf-8"), strict=True)["pdfGeometry"]
+
+
+def pdf_geometry_svg(data):
+    """Translate indexed coordinates into a native SVG tree; Ironmate serializes it."""
+    from vendor.ironlib.xml_structure import SCHEMA, structure_to_xml
+
+    if set(data) != {"unit", "page", "x", "y", "rects", "strokes"} or data["unit"] != "0.01pt":
+        raise ValueError("invalid PDF geometry schema")
+    page = data["page"]
+    if set(page) != {"width", "height"} or any(type(v) is not int or not 0 < v <= 200000 for v in page.values()):
+        raise ValueError("invalid PDF geometry page")
+    w, h = page["width"], page["height"]
+    xs, ys = data["x"], data["y"]
+    for axis, limit in ((xs, w), (ys, h)):
+        if (not isinstance(axis, list) or not axis or len(axis) > 2048
+                or any(type(v) is not int or not 0 <= v <= limit for v in axis)
+                or sorted(set(axis)) != axis):
+            raise ValueError("invalid PDF geometry axis")
+    def element(name, attrs, children=()):
+        return {"kind": "element", "name": name, "attributes": {key: str(value) for key, value in attrs.items()},
+                "children": list(children)}
+    rects, strokes = data["rects"], data["strokes"]
+    if not isinstance(rects, list) or len(rects) > 10000 or not isinstance(strokes, list) or len(strokes) > 1024:
+        raise ValueError("invalid PDF geometry shape count")
+    children = []
+    for r in rects:
+        if (set(r) != {"l", "t", "r", "b"} or any(type(v) is not int for v in r.values())
+                or not 0 <= r["l"] < r["r"] < len(xs) or not 0 <= r["t"] < r["b"] < len(ys)):
+            raise ValueError("invalid PDF geometry rectangle")
+        a, b, c, d = xs[r["l"]], ys[r["t"]], xs[r["r"]], ys[r["b"]]
+        children.append(element("rect", {"x": a, "y": b, "width": c-a, "height": d-b, "fill": "#000000"}))
+    for line in strokes:
+        if (set(line) != {"x1", "y1", "x2", "y2", "width", "dash"}
+                or any(type(line[k]) is not int or not 0 <= line[k] <= limit
+                       for k, limit in (("x1", w), ("x2", w), ("y1", h), ("y2", h)))
+                or type(line["width"]) is not int or not 0 < line["width"] <= 1000
+                or not isinstance(line["dash"], list) or not 1 <= len(line["dash"]) <= 16
+                or any(type(v) is not int or not 0 < v <= 10000 for v in line["dash"])):
+            raise ValueError("invalid PDF geometry stroke")
+        children.append(element("line", {**{k: line[k] for k in ("x1", "y1", "x2", "y2")},
+                                           "stroke": "#000000", "stroke-width": line["width"],
+                                           "stroke-dasharray": " ".join(map(str, line["dash"])), "stroke-linecap": "butt"}))
+    return structure_to_xml({"schema": SCHEMA, "children": [element("svg", {
+        "xmlns": "http://www.w3.org/2000/svg", "viewBox": f"0 0 {w} {h}",
+        "width": f"{w/100:.2f}pt", "height": f"{h/100:.2f}pt", "role": "img",
+        "aria-label": "教員免許様式の枠線のみ（文字なし）"}, children)]}).decode("utf-8")
+
+
+def pdf_geometry_case():
+    data = pdf_geometry()
+    toon = _toon_codec().dumps(data).rstrip() + "\n"
+    w, h = data["page"]["width"]/100, data["page"]["height"]/100
+    return {
+        "source": "# 教員免許様式・枠線の再現（学習用）\n\n文字なし・提出用ではない。"
+                  " [Aoiの検証原本](https://github.com/myon-bioinformatics/Aoi/blob/ad4567ec433635c204d11d01de47239aaffea907/research/pdf-form-layout/README.md)\n\n"
+                  "```toon\n" + toon.rstrip() + "\n```\n",
+        "toon": toon,
+        "paged": pdf_geometry_svg(data),
+        "css": f"@page{{size:{w:.2f}pt {h:.2f}pt;margin:0}}html,body{{margin:0;padding:0;background:white}}"
+               "svg{display:block;width:100%;height:auto;background:white;margin:auto}"
+               f"@media screen{{svg{{max-width:{w:.2f}pt}}}}"
+               "@media print{svg{width:100%;height:100%;max-width:100%;max-height:100vh}}",
+    }
+
+
 def document_field_form(fields, *, scope, state):
     """One field definition and control renderer for document and PDF workspaces."""
     field_controls = "".join(
@@ -1428,9 +1496,20 @@ const panel = document.getElementById('pdf-studio-panel');
 const config = JSON.parse(panel.querySelector('#pdf-studio-config').textContent);
 const fieldsPanel = panel.querySelector('#pdf-studio-fields'), fieldForm = panel.querySelector('form');
 const status = panel.querySelector('[role=status]'), preview = panel.querySelector('iframe');
-const update = () => {
-  preview.srcdoc = pagedDocument(fillDocumentFields(config, fieldForm, fieldsPanel, false), config.css);
+const picker = panel.querySelector('#pdf-studio-case'), source = panel.querySelector('textarea');
+const selected = () => picker.value === 'geometry' ? config.geometry : config;
+const projection = (required = true) => {
+  const item = selected();
+  return pagedDocument(item === config.geometry ? item.paged : fillDocumentFields(config, fieldForm, fieldsPanel, required), item.css);
 };
+const update = () => {
+  const item = selected();
+  fieldsPanel.hidden = item === config.geometry;
+  panel.querySelector("#pdf-studio-edit-library").hidden = item === config.geometry;
+  source.value = item.source;
+  preview.srcdoc = projection(false);
+};
+picker.addEventListener('change', update);
 fieldForm.addEventListener('submit', event => event.preventDefault());
 fieldForm.addEventListener('input', update);
 fieldForm.addEventListener('reset', () => queueMicrotask(update));
@@ -1442,15 +1521,19 @@ let busy = false;
 document.addEventListener('ui-chrome-action', async event => {
   const {key} = event.detail || {};
   if (!event.target.contains?.(panel)) return;
-  if (key === 'pdf-library') { fieldsPanel.open = true; fieldsPanel.scrollIntoView({block:'start'}); return; }
-  if (busy || !['pdf-print','paged-html','markdown'].includes(key)) return;
+  if (key === 'pdf-library' || key === 'pdf-geometry') { picker.value = key === 'pdf-geometry' ? 'geometry' : 'library'; update(); return; }
+  if (busy || !['pdf-print','paged-html','markdown','geometry-toon'].includes(key)) return;
   busy = true;
   try {
     if (key === 'markdown') {
-      downloadPagedFile(config.source, 'document-library.md', 'text/markdown;charset=utf-8');
-      status.textContent = '💾 document-library.md';
+      const name = selected() === config.geometry ? 'pdf-geometry.md' : 'document-library.md';
+      downloadPagedFile(selected().source, name, 'text/markdown;charset=utf-8');
+      status.textContent = '💾 ' + name;
+    } else if (key === 'geometry-toon') {
+      downloadPagedFile(config.geometry.toon, 'pdf-geometry.toon', 'text/plain;charset=utf-8');
+      status.textContent = '💾 pdf-geometry.toon';
     } else {
-      const document = pagedDocument(fillDocumentFields(config, fieldForm, fieldsPanel), config.css);
+      const document = projection();
       if (key === 'pdf-print') {
         await printDocument(document);
         status.textContent = '📄 印刷';
@@ -1476,22 +1559,31 @@ def pdf_panel(ui):
     fields = document_fields()
     paged = document_library_template(source, fields, render_fragment)
     css = market.fragment_css(paged, ascii_artist=aa) + notation_css(paged, md, typed=True)
-    config = json.dumps({"fields": fields, "paged": paged, "source": source,
+    geometry = pdf_geometry_case()
+    config = json.dumps({"fields": fields, "paged": paged, "source": source, "geometry": geometry,
                          "css": css + PREVIEW_CSS + PAGED_CSS}, ensure_ascii=False).replace("<", "\\u003c")
     body = (
         '<main id="pdf-studio-panel">'
-        + document_field_form(fields, scope="pdf-studio", state="open")
+        '<label for="pdf-studio-case">📚 ライブラリから選択</label>'
+        '<select class="ui-input" id="pdf-studio-case">'
+        '<option value="geometry">教員免許様式・枠線（文字なし）</option>'
+        '<option value="library">文書事例集・記入フォーム</option></select>'
+        '<p>枠線の原本は座標TOON。<a href="https://www.kyoiku.metro.tokyo.lg.jp/documents/d/kyoiku/m_shinsei_11_r0404">原本（東京都教育委員会）</a>と '
+        '<a href="https://github.com/myon-bioinformatics/Aoi/blob/ad4567ec433635c204d11d01de47239aaffea907/research/pdf-form-layout/README.md">検証記録</a>。公式様式の複製・提出用ではありません。</p>'
+        + document_field_form(fields, scope="pdf-studio", state="open hidden")
         + '<p id="pdf-studio-status" role="status" aria-live="polite"></p>'
         '<h2>📑 改ページプレビュー</h2>'
         '<iframe id="pdf-studio-preview" title="帳票プレビュー" sandbox="allow-same-origin" data-ui-reloads></iframe>'
         '<details><summary>⋯ 中間データ（Markdown＋TOON 原本）</summary>'
         '<textarea class="ui-input" readonly aria-label="Markdown 原本" data-chrome-copy="Markdown 原本">'
-        + html.escape(source) + '</textarea>'
-        '<p><a href="#better-than-word?edit=document-library">📝 文書生成工房で原本を編集</a></p></details>'
+        + html.escape(geometry["source"]) + '</textarea>'
+        '<p id="pdf-studio-edit-library" hidden><a href="#better-than-word?edit=document-library">📝 文書生成工房で原本を編集</a></p></details>'
         + f'<script type="application/json" id="pdf-studio-config">{config}</script>'
-        + ui.chrome_rows_script({"open": [{"label": "📚 ライブラリから選択：文書事例集", "key": "pdf-library"}],
+        + ui.chrome_rows_script({"open": [{"label": "📚 ライブラリ：教員免許様式・枠線", "key": "pdf-geometry"},
+                                           {"label": "📚 ライブラリ：文書事例集", "key": "pdf-library"}],
                                  "save": [{"key": key, "label": SAVES[key]}
-                                         for key in ("markdown", "paged-html", "pdf-print")]}) + '</main>'
+                                          for key in ("markdown", "paged-html", "pdf-print")]
+                                         + [{"key": "geometry-toon", "label": "🗂️ 枠線TOON"}]}) + '</main>'
     )
     page = ui.render_document(title="📄 PDF工房", theme="github-like", trusted_html=body, css=FIELD_CSS +
                               "#pdf-studio-panel{min-width:0;max-width:72rem;margin:auto;padding:16px;box-sizing:border-box}"

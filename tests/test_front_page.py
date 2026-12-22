@@ -1173,6 +1173,51 @@ def test_document_library_values_to_pdf(document_library_page, width, theme, tmp
 
 
 
+
+@pytest.mark.parametrize("width", (320, 1280))
+def test_pdf_studio_geometry_is_the_default_and_exports_same_coordinates(page, width, tmp_path):
+    from btk import check_pdf
+    from tools import rich_markdown as rich
+
+    page.set_viewport_size({"width": width, "height": 848})
+    page.goto("/tools/#pdf-studio")
+    page.wait_for_function("uiViews.current === 'pdf-studio' && document.querySelector('.ui-chrome[data-js]')")
+    picker = page.locator("#pdf-studio-case")
+    expect(picker).to_have_value("geometry")
+    expect(page.locator("#pdf-studio-fields")).to_be_hidden()
+    frame = page.frame_locator("#pdf-studio-preview")
+    expect(frame.locator("svg rect")).to_have_count(113)
+    expect(frame.locator("svg line")).to_have_count(1)
+    expect(frame.locator("svg text")).to_have_count(0)
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+    menu = page.locator('.ui-chrome [data-menu="save"]')
+    def save(key):
+        if not menu.evaluate("d => d.open"):
+            menu.locator("> summary").click()
+        menu.locator(f'[data-chrome-action="{key}"]:visible').click()
+
+    with page.expect_download() as event:
+        save("geometry-toon")
+    assert rich._toon_codec().loads(Path(event.value.path()).read_text(encoding="utf-8"), strict=True) == rich.pdf_geometry()
+    with page.expect_download() as event:
+        save("paged-html")
+    exported = page.context.new_page()
+    try:
+        exported.goto(Path(event.value.path()).as_uri())
+        expect(exported.locator("svg rect")).to_have_count(113)
+        expect(exported.locator("svg line")).to_have_count(1)
+        target = tmp_path / "geometry.pdf"
+        exported.pdf(path=target, prefer_css_page_size=True)
+        check_pdf(target.read_bytes())
+        if shutil.which("pdfinfo"):
+            import subprocess
+            assert re.search(r"^Pages:\s+1\s*$", subprocess.check_output(["pdfinfo", str(target)], text=True), re.M)
+    finally:
+        exported.close()
+    save("pdf-print")
+    expect(page.locator("#pdf-studio-status")).to_have_text("📄 印刷")
+
+
 @pytest.mark.parametrize("width", (320, 1280))
 @pytest.mark.parametrize("theme", ("github-like", "terminal"))
 def test_pdf_studio_fills_and_prints_the_shared_casebook(page, width, theme, tmp_path):
@@ -1185,6 +1230,7 @@ def test_pdf_studio_fills_and_prints_the_shared_casebook(page, width, theme, tmp
     page.wait_for_function("uiViews.current === 'pdf-studio' && document.querySelector('.ui-chrome[data-js]')")
     choose(page, COLOURS, theme)
     panel = page.locator("#pdf-studio-panel")
+    panel.locator("#pdf-studio-case").select_option("library")
     fields = panel.locator("form")
     expect(fields.locator("input")).to_have_count(len(rich.document_fields()))
     menu = page.locator('.ui-chrome [data-menu="save"]')

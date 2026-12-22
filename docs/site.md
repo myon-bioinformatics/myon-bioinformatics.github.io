@@ -228,7 +228,7 @@ tools[16]{id,in,title,text,text_en}:
   documents,"",📝 文書生成工房,"",""
   better-than-word,documents,📝 Better than Word,文章・表・図・数式を Markdown＋TOON で打って表示。📂 と 💾 に同じ形式が並び、Base64 もそろう。,"Write prose, tables, diagrams, and math in Markdown+TOON; open and save the same formats, Base64 included."
   handbook,documents,📗 書き方の手引き,原稿の書き方と出来上がりを並べた手引き。どのページをどの原稿で直すかも一覧に。,Sources beside results and which manuscript makes each page.
-  pdf-studio,"",📄 PDF工房,文書ライブラリの変数に記入し、改ページを確認してPDFに印刷。原本はMarkdown＋TOON。,Fill library fields and preview pages before printing a PDF. Keep the Markdown+TOON source.
+  pdf-studio,"",📄 PDF工房,枠線の座標TOONを表示し、文書ライブラリの記入と改ページPDF出力。原本はMarkdown＋TOON。,Preview coordinate-based frames and fill library forms before printing a PDF. Keep the Markdown+TOON source.
   slide-studio,"",📽️ 画像・スライド工房,画像とスライドを1画面で編集し、PNG・SVG・PPTX に出力。,"Edit images and slides in one view; export to PNG, SVG, or PPTX."
   simplex-cells,"",🧮 表作成工房,セルの数値・数式を編集。表を保存・コピーし、ヒートマップをプレビュー。,"Edit cells and formulas, save or copy tables, and preview a heatmap."
   model-studio,"",🧊 3D工房,頂点と三角形の面を編集して立体を回転・拡大。Plotly のメッシュを TOON・JSON で開き、TOON 原本で保存。,"Edit vertices and triangular faces, rotate and zoom the model, open Plotly mesh TOON or JSON and save it as a TOON original."
@@ -2538,7 +2538,7 @@ hints[4]{target,title,text}:
 
 # 📄 PDF工房
 
-文書ライブラリの事例を、変数の値を記入して帳票に仕上げる工房です。プレビューと印刷は同じ改ページHTMLを使います。入力は端末内だけで処理し、事例の原本には書き込みません。行政文書風の事例は学習用であり、提出用の公式様式ではありません。
+枠線の座標TOONを原本にして、教員免許様式の黒枠線を表示・印刷できます。文字・項目の意味は未復元です。別の文書ライブラリ事例は変数の値を記入して帳票に仕上げます。プレビューと印刷は同じ改ページHTMLを使います。入力は端末内だけで処理し、事例の原本には書き込みません。行政文書風の事例は学習用であり、提出用の公式様式ではありません。
 
 ```toon
 app: pdf-studio
@@ -2548,10 +2548,11 @@ app: pdf-studio
 
 | 操作 | できること |
 | --- | --- |
-| 📂 ライブラリから選択 | 共通の文書事例集を開く |
+| 📂 ライブラリから選択 | 枠線の再現例または共通の文書事例集を開く |
 | 文書の値を入力 | 変数名と概念IDに対応する値を記入する |
 | 📑 改ページプレビュー | 印刷前の各ページを確認する |
 | 💾 PDF（印刷） | ブラウザの印刷画面でPDFを保存する |
+| 💾 枠線TOON | 元の座標データを保存する |
 | 💾 HTML（---で改ページ） | 記入済みのページをHTMLとして保存する |
 | 📋 Markdown 原本 | 原本をコピーする。文章の編集は文書生成工房で行う |
 
