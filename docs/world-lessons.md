@@ -41,7 +41,7 @@ lessons:
       correct: 0
       explanation: "MAKIMONO はクロスランタイムの機能統合を扱います。必要な道具（ツール）をその場で呼び出して使えるようにするのがコンセプトです。"
     - repo: "FluidFullSpeedSimulation"
-      prompt: "ポートフォリオ内の『4次元ポケットシミュレーション』（FluidFullSpeedSimulation / DRAgoWing）の可視化テーマは？"
+      prompt: "ポートフォリオ内の『シミュレーション工房』（FluidFullSpeedSimulation / DRAgoWing）の可視化テーマは？"
       choices[3]: "連続的な流れ・遅延（🌊動く像）と内訳フロー図（📊静止図）","株式チャートのローソク足","星座の年周視差"
       correct: 0
       explanation: "水回り・血流・エネルギーなどの『流れと遅れ』を動的シミュレーションとサンキー風静止図の両面で学べます。"

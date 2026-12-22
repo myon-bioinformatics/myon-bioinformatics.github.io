@@ -236,7 +236,7 @@ tools[16]{id,in,title,text,text_en}:
   worlds,"",🪐 仮想・拡張エリア,緯度・経度ではなく、歩いて回る空間。,Walkable virtual spaces beyond coordinates.
   chat,"",💬 横断チャット,Markdown・ASCII アート・圧縮・索引・🧯 triage・🔌 MCP・🧾 テスト結果の相談を Python と 🤖 LLM で。,"Cross-repo chat for Markdown, ASCII art, compression, search, triage, MCP, and test results with Python and LLMs."
   motion,"",🎬 動画・GIF工房,Markdown＋TOON の原稿の見出しと図をコマに。読み上げ・効果音と組み、GIF・WebM を端末の中で。,"Turn a Markdown+TOON manuscript's headings and figures into frames, time them with speech, SFX and images, then make a GIF or WebM locally."
-  simulation,"",🪄 4次元ポケットシミュレーション,槽と弁の回路で薬・原子核・熱・炭素を並べ、熱拡散・三体・ブラウン運動・森林火災・うなりをその場で動かす。,"Tank-and-valve circuits side by side, plus heat, three bodies, random walks, forest fire and beats live."
+  simulation,"",🪄 シミュレーション工房,槽と弁の回路で薬・原子核・熱・炭素を並べ、熱拡散・三体・ブラウン運動・森林火災・うなりをその場で動かす。,"Tank-and-valve circuits side by side, plus heat, three bodies, random walks, forest fire and beats live."
   listen-compose,"",🎵 音楽工房,歌詞・コード進行・曲順を組んで作曲。4 種の試験音を無加工・LPF・HPF・BPF で聴き比べる。,"Compose with lyrics, chord progressions, and song order; compare 4 test tones raw or with LPF, HPF, and BPF."
   molecule,"",⚛️ 分子ビューア,PDB・mmCIF・SDF・XYZ か PDB ID の原子を 3Dmol で回し、📏 SSIS が距離を数え図に。ファイルは端末の中だけ。,Rotate PDB/mmCIF/SDF/XYZ structures in 3Dmol and measure atomic contacts with SSIS locally in your browser.
   pyramid-sort-wave,"",🔺 ピラミッドソート・ウェーブ,280本の虹色バーを9種のソートでピラミッドに並べ、完了の白い波を流す。,"Sort 280 rainbow bars into a pyramid with 9 algorithms, then sweep a white completion wave."
@@ -254,7 +254,7 @@ words[21]{tool,ja,en,fr,es,pt,ar,zh,ru,id,de,sw}:
   chat,横断チャット,Cross-repo chat,Chat inter-dépôts,Chat entre repositorios,Chat entre repositórios,دردشة عبر المستودعات,跨仓库聊天,Чат по всем репозиториям,Obrolan lintas repo,Repo-übergreifender Chat,Gumzo la hazina zote
   chat,テスト結果,Test results,Résultats de tests,Resultados de pruebas,Resultados de testes,نتائج الاختبار,测试结果,Результаты тестов,Hasil pengujian,Testergebnisse,Matokeo ya majaribio
   motion,動画・GIF工房,Video & GIF studio,Atelier vidéo et GIF,Taller de vídeo y GIF,Estúdio de vídeo e GIF,استوديو الفيديو وGIF,视频与 GIF 工坊,Студия видео и GIF,Studio video & GIF,Video- und GIF-Werkstatt,Studio ya video na GIF
-  simulation,4次元ポケットシミュレーション,4D Pocket Simulation,Simulation de poche 4D,Simulación de bolsillo 4D,Simulação de bolso 4D,محاكاة الجيب رباعية الأبعاد,四次元口袋模拟,Карманная симуляция 4D,Simulasi Saku 4D,4D-Taschensimulation,Uigaji wa Mfukoni wa 4D
+  simulation,シミュレーション工房,Simulation studio,Atelier de simulation,Taller de simulación,Estúdio de simulação,استوديو المحاكاة,模拟工坊,Студия симуляции,Studio simulasi,Simulationsstudio,Studio ya uigaji
   listen-compose,音楽工房,Music studio,Studio de musique,Estudio de música,Estúdio de música,استوديو الموسيقى,音乐工作室,Музыкальная студия,Studio musik,Musikstudio,Studio ya muziki
   molecule,分子ビューア,Molecule viewer,Visionneuse de molécules,Visor de moléculas,Visualizador de moléculas,عارض الجزيئات,分子查看器,Просмотр молекул,Penampil molekul,Molekülbetrachter,Kitazamaji cha molekuli
   pyramid-sort-wave,ピラミッドソート・ウェーブ,Pyramid Sort Wave,Pyramid Sort Wave,Pyramid Sort Wave,Pyramid Sort Wave,موجة فرز الهرم,金字塔排序波,Волна пирамидальной сортировки,Pyramid Sort Wave,Pyramid Sort Wave,Pyramid Sort Wave
@@ -1217,36 +1217,7 @@ terminal:
         - 受付 → 窓口  0.6人/分
 ```
 
-行は文字のままでも、`text` に `tone`（色）と `strong: true`（強調）を添えても書けます。同じ図を端末で読むと、色と太字は ANSI で出ます。
-
-#### 回路から好きな2つの量をグラフにする
-
-「コンデンサの放電と一次の緩和」の原稿を開き、`ffss:` の直下で縦軸、`x:` の中で横軸を選びます。`label` は軸の名前、`unit` は自由に書ける単位です。値を換算するときは各軸に正の倍率 `scale` を書きます。単位名を変えるだけでは数値は変わりません。例えば秒をミリ秒で描く横軸には `unit: ms` と `scale: 1000` を指定します。
-
-| quantity | observe | グラフの値 |
-| --- | --- | --- |
-| volume | 状態の名前 | 蓄積量（残高、在庫、電荷など） |
-| head | 状態の名前 | ポテンシャル。容量係数が一定なら蓄積量 ÷ 容量係数。水位や電位など |
-| flow | 移送経路の番号（先頭は 0） | 移送率。直前の1ステップに送り出した量 ÷ 刻み幅 |
-| time | 書かない | 連続進行座標（秒・日・無次元の進行量など）。横軸専用・既定値 |
-| step | 書かない | 整数の更新回数（ターン・反復・ラウンドなど）。横軸専用 |
-
-実時間を使わないモデルは、例えば次のように指定します。
-
-```text
-  x:
-    quantity: step
-    label: 経過ターン
-    unit: ターン
-```
-
-刻み幅が 0.5 でも3回目の更新は3ターンです。単位のない進行座標は time・step の unit を省略できます。表示の変更は計算や移送率の分母 dt を変えません。電位や水位はポテンシャルの例であり、物理法則や異なる次元間の換算を自動で推定する機能ではありません。
-
-放電の例で縦軸を `quantity: flow`、`observe: 0`、`label: 放電電流`、`unit: µA` に変えると、各区間の平均電流（µC/秒）を読めます。横軸も `quantity: volume`、`observe: capacitor`、`label: 残留電荷`、`unit: µC` に変え、時間用の `scale` を外すと、電荷が減るにつれて電流がどう変わるかを追えます。
-
-比較したい計算ステップは、`ffss:` の直下に `checkpoints[3]: 1,3,6` のように進行順で指定できます。表は同じ計算結果から作るため、横軸の切り替えや表示上の単位換算で別のステップを拾うことはありません。移送率を選んだときは、移送前のステップ0を指定できません。
-
-同じ原稿は端末でも読めます。ascii_artist の `figure --to text`（色つきは `--to ansi`）に同じ図を渡すと、各コマを `── ⏱️ 5分 ──` の見出しの下に文字で並べます。
+行は文字のままでも、`text` に `tone`（色）と `strong: true`（強調）を添えても書けます。同じ図を端末で読むと、色と太字は ANSI で出ます。同じ原稿は端末でも読めます。ascii_artist の `figure --to text`（色つきは `--to ansi`）に同じ図を渡すと、各コマを `── ⏱️ 5分 ──` の見出しの下に文字で並べます。
 
 ### 中心から枝分かれする地図
 
@@ -2255,36 +2226,6 @@ blocks[3]:
 ```
 ````
 
-#### `ffss`：槽と弁の回路を計算して、グラフ・表・コマ送りにする
-
-FFSS が回路を計算し、条件ごとの線グラフ、最終値と総量の誤差の表、槽の中身のコマ送りを並べます。`tanks` が槽、`links` が弁（`tau` は時定数）、`cases` の `openings` が条件ごとの弁の開き、`observe` がグラフにする槽です。`checkpoints` を足すと、そのステップの値を表で比べます。描いた例は 🪄 4次元ポケットシミュレーションにあるので、ここには原稿だけ載せます。
-
-````markdown
-```toon
-ffss:
-  quantity: volume
-  unit: 薬の量（モデル量）
-  observe: blood
-  checkpoints[2]: 2,6
-  node_labels:
-    gut: 腸
-    blood: 血液
-  circuit:
-    dt: 1
-    t_end: 12
-    tanks[2]{name,area,volume}:
-      gut,1,100
-      blood,1,0
-    links[1]{law,src,dst,tau,delay}:
-      valve,gut,blood,2,0
-  cases[2]:
-    - label: 全開
-      openings[1]: 1
-    - label: 半分
-      openings[1]: 0.5
-```
-````
-
 #### `slides`：画像・スライド工房のレイヤーでスライドを描く（同じ寸法で1〜20枚）
 
 ```toon
@@ -2357,7 +2298,7 @@ hints[1]{target,title,text}:
 ```
 ````
 
-ノートにある図を集めたページは `gather:` で作れます。ビルドのときに、その場所がほかの原稿の中身に置き換わります。`kind: <部品の名前>` はノートにあるその部品をすべて（🪄 は `kind: ffss` で、ノートの回路をすべて並べています）、`manuscripts: site` は下の「どこを直すと何が変わるか」の表、`pages: site` はサイトの全ページです。
+ノートにある図を集めたページは `gather:` で作れます。ビルドのときに、その場所がほかの原稿の中身に置き換わります。`kind: <部品の名前>` はノートにあるその部品をすべて（🪄 シミュレーション工房は `kind: ffss` で、ノートの回路をすべて並べています）、`manuscripts: site` は下の「どこを直すと何が変わるか」の表、`pages: site` はサイトの全ページです。
 
 ````markdown
 ```toon
@@ -2948,13 +2889,12 @@ Story を選ぶと、読み上げ欄の文章と指定時間を字幕にした�
 
 ---
 
-# 🪄 4次元ポケットシミュレーション
-
-巻物（MAKIMONO）が配る部品を使ってブラウザ上で計算と描画をします。熱は numpy-ts で格子を計算し、星・粒・音の波は Plotly で描き、森林火災は gifenc で GIF に書き出し、うなりは 🎵 音楽工房と同じ Tone.js で鳴らします。数を変えて ▶️ を押し、下のつまみで時刻を送ってください。その下に、槽と弁の回路（FFSS）の比較が続きます。
+# 🪄 シミュレーション工房
 
 ```toon
 app: simulation
-words[8]{name,text}:
+words[9]{name,text}:
+  lead,数を変えて ▶️ を押し、下のつまみで時刻を送ってください。
   run,▶️ 計算
   running,計算中…
   done,✅ 計算しました。つまみで時刻を送れます。
@@ -3000,7 +2940,7 @@ params[26]{sim,name,label,value,min,max,step}:
 
 ## 🫙 槽と🚰 弁の回路
 
-ためる所（🫙 槽）と流れる道（🚰 弁）を使い、条件を変えたときの状態と移送を比べます。片方向の弁では、流れ出る速さは元の槽に残る量に比例します。時定数 τ は、弁が全開で流入がないときに量が約37%になるまでの進行量です。数値はモデルの出力で、実測ではありません。総量の誤差欄は、観測点だけでなく出口や移送途中を含む回路全体の帳尻を示します。
+ためる所（🫙 槽）と流れる道（🚰 弁）で、条件を変えたときの量を比べます。時定数 τ は、量が約 37% になるまでの進みです。数値はモデルの出力で、実測ではありません。
 
 | 分野 | 🫙 槽 | 🚰 弁 | 👀 見るもの |
 | --- | --- | --- | --- |
@@ -3009,9 +2949,9 @@ params[26]{sim,name,label,value,min,max,step}:
 | 🌡️ 熱 | 暖かい部屋・寒い部屋・外気 | 壁・窓 | 寒い部屋の熱 |
 | 🌍 地球 | 大気・表層の海・深海 | 溶け込み・沈み込み | 大気の炭素 |
 
-横軸には連続進行座標や計算ステップ（ターンやラウンドとしても指定可）のほか、別の状態の蓄積量や移送率も使えます。グラフ下の数値を横に送ると、横軸の値が同じ点を比べられます。「—」はその値での観測がない条件です。各実験の見出しの下に横軸の違うグラフが並びます。同じ進行点を比べるときは進行座標かステップのグラフを使います。「状態と移送」では各条件の中身をコマ送りできます。比較表には、同じ計算ステップの観測値が条件ごとに並びます。
+各実験の下に、横軸の違うグラフが並びます。同じ進行点を比べるときは、進行座標かステップのグラフを使います。図の下の数値は横に送れます。「—」はその値の観測がない条件です。
 
-原稿を Better than Word に貼り、各回路の TOON の `openings` や `checkpoints` を変えると再計算できます。回路は[このサイトが固定している FFSS](https://github.com/myon-bioinformatics/FluidFullSpeedSimulation/blob/4763673d947f3733502fd675935509ec49c11b9d/fluidlib/moniac_engine.py#L1642) が計算し、既存のグラフとコマ送りで表示します。
+原稿の TOON で `openings` や `checkpoints` を変えると、📝 Better than Word で再計算できます。計算は FFSS がします。
 
 ## 💊 飲み薬が血の中で増えて減る
 
@@ -3183,9 +3123,53 @@ gather:
 | 📊 横軸の違うグラフ | 各実験の下に、進行座標・ステップ・ほかの量を横軸にしたグラフが並ぶ。同じ進行点を比べるなら進行座標かステップ |
 | 👆 グラフ下の数値 | 横に送ると、横軸の値が同じ点を条件どうしで比べられる。「—」はその値で観測がない条件 |
 | 🧾 比較表 | 同じ計算ステップの観測値を条件ごとに並べる。総量の誤差欄は出口や移送途中も含めた回路全体の帳尻 |
-| 📝 書き換え | 原稿を Better than Word に貼り、`openings` や `checkpoints` を変えると再計算できる |
+| 📝 書き換え | 原稿の TOON で `openings` や `checkpoints` を変える |
 
-回路を足すときは、原稿に `ffss:` の `toon` フェンスを1つ書きます。最初に出す図の横軸は `x` で指定し、省略するとモデル進行座標になります。ターン制などの更新回数を最初に見せるには、`x` の中で `quantity: step` を指定します。単位は「ターン」など任意で、なくても構いません。以前の原稿の `x_axis: step` も引き続き使えます。軸と単位の書き方は 📗 書き方の手引き、回路全体の例は 📒 の放電のノートを参照してください。
+## ✍️ 書き方
+
+回路は `ffss:` の TOON を1つ書きます。`observe` が見る槽、`checkpoints` が比べるステップ、`openings` が弁の開きです。
+
+````markdown
+```toon
+ffss:
+  observe: blood
+  checkpoints[2]: 2,6
+  circuit:
+    dt: 1
+    t_end: 12
+    tanks[2]{name,area,volume}:
+      gut,1,100
+      blood,1,0
+    links[1]{law,src,dst,tau,delay}:
+      valve,gut,blood,2,0
+  cases[2]:
+    - label: 全開
+      openings[1]: 1
+    - label: 半分
+      openings[1]: 0.5
+```
+````
+
+横軸を変えるときは、同じフェンスに次を足します。省略すると、横軸はモデル進行座標です。
+
+````markdown
+```toon
+x:
+  quantity: step
+  label: 経過ターン
+  unit: ターン
+```
+````
+
+| quantity | observe | グラフの値 |
+| --- | --- | --- |
+| volume | 槽の名前 | たまっている量 |
+| head | 槽の名前 | ポテンシャル |
+| flow | 弁の番号（先頭は 0） | そのステップの移送率 |
+| time | 書かない | 進行座標。横軸の既定 |
+| step | 書かない | 更新回数。横軸専用 |
+
+`label` は軸の名前、`unit` は表示する単位です。数値を換算するときだけ、正の倍率 `scale` を書きます。移送率の表では、ステップ 0 は指定できません。
 
 ## 💡 ヒント
 

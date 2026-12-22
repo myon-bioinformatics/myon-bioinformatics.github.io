@@ -4936,8 +4936,8 @@ def test_pocket_computes_each_note_as_its_hand_chart_and_its_exact_curve():
     assert [path for _, path, _ in with_circuits] == ['docs/nephron-filtration.md', 'docs/first-order-relaxation.md']
     shown = rich.gathered_markdown(SITE_READ('docs/site.md#simulation'), notes)
     own = rich.ffss_blocks(SITE_READ('docs/site.md#simulation'))
-    assert all(f'## {label}' in shown for label, _, _ in with_circuits) and shown.count('```toon\nffss:\n') == len(own) + 2
-    assert shown.startswith('# 🪄 4次元ポケットシミュレーション\n') and 'gather:' not in shown
+    assert all(f'## {label}' in shown for label, _, _ in with_circuits) and shown.count('```toon\nffss:\n') == len(own) + 3  # 2 notes and the short writing sample
+    assert shown.startswith('# 🪄 シミュレーション工房\n') and 'gather:' not in shown
     drawn = [rich.ffss_markdown(value) for _, _, text in with_circuits for value in rich.ffss_blocks(text)]
     charts = [rich._toon_codec().loads(re.search(r'^```toon\n(.*?)^```$', markdown, re.M | re.S)[1])['multi-series']
               for markdown in drawn]
@@ -5154,7 +5154,7 @@ def test_a_manuscript_page_is_a_tool_with_no_python(tmp_path):
     assert card['from'] == ('FluidFullSpeedSimulation', 'MAKIMONO', 'PySaiyanWeBoo')
     import pysaiyanweboo as ui
     page = rich.around_app(ui, PAGES._named(card['make'])(ui), card['source'], card['id'])
-    assert '<title>🪄 4次元ポケットシミュレーション' in page and 'class="manuscript-panel tool-manuscript"' in page
+    assert '<title>🪄 シミュレーション工房' in page and 'class="manuscript-panel tool-manuscript"' in page
     assert page.count('class="dragowing-figure"') >= 2 and 'gather:' not in page and 'language-toon' not in page
     assert page.count('class="ffss-experiment"') == 6
     assert page.count('<p class="ffss-view-label"><strong>状態と移送</strong></p>') == 6

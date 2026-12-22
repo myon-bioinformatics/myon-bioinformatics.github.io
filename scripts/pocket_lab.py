@@ -21,7 +21,8 @@ CSS = """
 .pocket-lab .ui-studio-row input[type=number]{width:8ch}
 .pocket-view{width:100%;height:clamp(240px,40vh,400px);min-width:0;overflow:hidden}
 canvas.pocket-view{height:auto;aspect-ratio:1;max-height:400px;object-fit:contain;image-rendering:pixelated}
-.pocket-lab input[type=range]{width:100%}
+.pocket-lab input[type=range]{width:100%;min-height:44px}
+.pocket-lab .pocket-lead{margin:0 0 12px}
 """
 # 🧩 Each engine: compute(p, lib) → {frames, ...} once; then, for frame t, figure(r, t, p) → a Plotly figure, or
 # pixels(r, t, p) → {width, height, palette, index} (gifenc's indexed frame), and readout(r, t, p) → a short line;
@@ -461,7 +462,8 @@ def pocket_panel(ui):
     """🪄 One panel: a card per simulation (PySaiyanWeBoo's ui-grid and ui-card), its numbers, ▶ and a time slider."""
     entry = runpy.run_path(str(ROOT / "vendor/browser_entry.py"))
     title, words, sims = lab()
-    body = (f'<main class="ui-page"><h1>{html.escape(title, quote=False)}</h1><div class="ui-grid pocket-lab" data-pocket>'   # one h1 (#620)
+    lead = html.escape(words["lead"], quote=False)
+    body = (f'<main class="ui-page"><h1>{html.escape(title, quote=False)}</h1><p class="pocket-lead">{lead}</p><div class="ui-grid pocket-lab" data-pocket>'   # one h1 (#620)
             + "".join(_card(sim, words) for sim in sims) + f'</div><noscript><p>{html.escape(words["noscript"])}</p></noscript></main>')
     script = entry["entry_module"](MODULES, SCRIPT, data={"words": words},
                                    consts={"engines": entry["JSExpr"](engines_source())})
