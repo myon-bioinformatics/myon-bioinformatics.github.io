@@ -22,7 +22,7 @@ def test_every_preset_note_draws_its_figures_without_scripts_and_its_links_resol
         assert not any(f"language-{fence}" in html for fence in FIGURES), path
         assert "<script" not in html, path
         if path.endswith(".md") and path != "docs/site-pages.md":
-            assert "```mathml" not in text, path          # 数式は math: の TOON。MathML フェンスは手引きの記法例だけ
+            assert "```mathml" not in text, path          # 数式はキーなしの toon か math: の TOON。MathML フェンスは手引きの記法例だけ
         for target in re.findall(r"\]\(https://github\.com/myon-bioinformatics/myon-bioinformatics\.github\.io/blob/main/([^)\s#]+)", text):
             assert (ROOT / target).is_file(), (path, target)
 

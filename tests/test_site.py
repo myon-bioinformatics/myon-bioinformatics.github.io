@@ -119,7 +119,7 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
     assert 'figure.dragowing-figure img{display:block;max-width:none!important}' in shell
     # 🎨🧮 with MAKIMONO's Shiki and Temml built (.test-deps/makimono/modules), code is colored and TeX is MathML; else code blocks
     summoned = (ROOT / '.test-deps/makimono/modules/shiki.mjs').is_file()
-    assert article.count("<math ") == 7 + summoned                                   # 🌳 + the one-tag-per-line example
+    assert article.count("<math ") == 9 + summoned                                   # 🌳 one-tag examples, the TOON fraction, and three formula lines
     assert ('<pre class="shiki' in article, '<msqrt>' in article) == (summoned, summoned)
     assert ('language-python' in article, 'language-latex' in article) == (not summoned, not summoned)
     assert '&#x3C;/script>' in article if summoned else '&lt;/script&gt;' in article     # the sample's tag is text either way
@@ -231,7 +231,14 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
     from xml.etree import ElementTree as ET
 
     codec = rich._toon_codec()
-    graphs = [data for body in toon_drawn for kind, data in codec.loads(body, strict=True).items() if kind == 'graph']
+    graphs = []
+    for body in toon_drawn:
+        try:
+            document = codec.loads(body, strict=True)
+        except ValueError:
+            continue                               # a keyless formula line is not a TOON document
+        if isinstance(document, dict):
+            graphs.extend(data for kind, data in document.items() if kind == 'graph')
     hub, = [data for data in graphs if data.get('title') == 'OLNM：共通操作窓口']
     assert hub['center'] == 'OLNM' and len(hub['nodes']) == 31
     surrounding = set(hub['nodes']) - {'OLNM'}
@@ -266,9 +273,15 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
         ('rerun', 'join'), ('restore', 'join')}
     assert all(label in drawn[flow_key] for label in ('入力・変更確認', '関連テスト再実行', '検証済み結果復元', '検証結果の統合'))
     assert 'ascii-artist-card-diagram' in drawn[flow_key]
-    taxonomy = {data['title']: (data, value) for key, value in toon_drawn.items()
-                for kind, data in codec.loads(key, strict=True).items()
-                if kind in ('checklist', 'diagram', 'panel')}
+    taxonomy = {}
+    for key, value in toon_drawn.items():
+        try:
+            document = codec.loads(key, strict=True)
+        except ValueError:
+            continue
+        if isinstance(document, dict):
+            taxonomy.update({data['title']: (data, value) for kind, data in document.items()
+                             if kind in ('checklist', 'diagram', 'panel')})
     sets, shown = taxonomy['RCC-5の集合関係（模式）']
     relations = ['equal', 'proper_subset', 'proper_superset', 'overlap', 'disjoint']
     assert [child['set-relation']['relation'] for child in sets['figures']] == relations
@@ -531,11 +544,17 @@ def test_rich_markdown_toon_uses_pinned_codec_and_live_providers(monkeypatch):
     source = source[:source.index(CATALOGUE)] + source[source.index('## 📏 決まりごと'):]   # 🧰 the catalogue has its own test
     bodies = [body for body in re.findall(r'^\x60\x60\x60toon\n(.*?)^\x60\x60\x60$', source, re.M | re.S)
               if not body.startswith(('app:', 'hints['))]                    # 🧰 how a tool page names its app and 💡 hints is shown, not drawn
-    assert len(bodies) == 27
+    assert len(bodies) == 30
     render = rich._fence_renderers(md, ascii_artist=aa, dragowing=dw)['toon']
     assert 'pswb-blocks' not in rich._fence_renderers(md, ascii_artist=aa, dragowing=dw)
     for body in bodies:
-        document = codec.loads(body, strict=True)
+        try:
+            document = codec.loads(body, strict=True)
+        except ValueError:
+            document = None
+        if not isinstance(document, dict) or len(document) != 1:
+            assert '<math' in render(body)                 # a keyless fence is one formula line
+            continue
         assert len(document) == 1
         assert not re.search(r'^\s*(?:renderer|schema|kind|data|args):', body, re.M)
         rendered = render(body)
