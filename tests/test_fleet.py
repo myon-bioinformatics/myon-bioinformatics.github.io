@@ -386,12 +386,47 @@ def test_pages_studio_install_and_tests_share_one_locked_environment():
     environment = ["uv", "run", "--locked", "--only-group", "browser", "python", "-m"]
     with patch.dict(ci_checks.os.environ, {"STUDIO_BROWSERS": "chromium,firefox,webkit"}), \
          patch.object(ci_checks, "_run") as run:
+        assert ci_checks.cmd_pages_clipboard_install(None) == 0
         assert ci_checks.cmd_pages_clipboard(None) == 0
         assert run.call_args_list == [
             call([*environment, "playwright", "install", "--with-deps", "chromium", "firefox", "webkit"]),
             call([*environment, "pytest", "tests/studio_routes_browser.py", "-q", "-rs", "--durations=10",
                   "-k", "takes_the_clipboard or tone_composer or world_styles or molecule or model_studio or rich_markdown_live_esm or line_chart_time or video_archify or pocket_lab or switching_tools or etch_sketch or motion_webm_uses_only_present_tracks or video_capture_cli_uses_real_download or video_mp4_uses_real_native_mime_or_keeps_webm or motion_controls_sit_on_8px_steps"]),
         ]
+
+
+def test_pages_non_chromium_lanes_run_only_cross_browser_clipboard():
+    from unittest.mock import call, patch
+    from scripts import ci_checks
+
+    environment = ["uv", "run", "--locked", "--only-group", "browser", "python", "-m"]
+    for engine in ("firefox", "webkit"):
+        with patch.dict(ci_checks.os.environ, {"STUDIO_BROWSERS": engine}), \
+             patch.object(ci_checks, "_run") as run:
+            assert ci_checks.cmd_pages_clipboard_install(None) == 0
+            assert ci_checks.cmd_pages_clipboard(None) == 0
+            assert run.call_args_list == [
+                call([*environment, "playwright", "install", "--with-deps", engine]),
+                call([*environment, "pytest", "tests/studio_routes_browser.py", "-q", "-rs", "--durations=10",
+                      "-k", "takes_the_clipboard"]),
+            ]
+
+
+def test_pages_clipboard_reuses_build_attempt_artifacts_and_checkout():
+    build = fleet.workflow_job(ROOT, "build", "pages.yml")
+    clipboard = fleet.workflow_job(ROOT, "clipboard", "pages.yml")
+    assert "needs: build" in clipboard
+    assert 'staged_checkout: ${{ steps.checkout.outputs.commit }}' in build
+    assert 'ref: ${{ needs.build.outputs.staged_checkout }}' in clipboard
+    for key, stem in (("staged_artifact", "staged-site"), ("rich_modules_artifact", "rich-modules")):
+        name = "${{ format('" + stem + "-{0}', github.run_attempt) }}"
+        assert f"{key}: {name}" in build
+        assert f"name: {name}" in build
+        assert "name: ${{ needs.build.outputs." + key + " }}" in clipboard
+    assert "github.run_attempt" not in clipboard
+    assert 'node-version: "26.15.1"' in clipboard
+    assert clipboard.index("pages-clipboard-install") < clipboard.index("timeout-minutes: 10")
+    assert "run: python3 -S -m scripts.ci_checks pages-clipboard" in clipboard
 
 
 def test_screenshot_lanes_share_capture_policy(tmp_path):
