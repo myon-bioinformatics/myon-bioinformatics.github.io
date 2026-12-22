@@ -199,7 +199,9 @@ def notation_css(fragment, markdown, typed=False):
 SCRIPT = r"""
 import { pythonRoom } from './vendor/pswb/js/async-task.js';
 const at = name => document.getElementById('rich-markdown-' + name), cfg = JSON.parse(at('config').textContent);
-const box = at('source'), article = at('document'), frame = at('live'), say = text => { at('status').textContent = text; };
+// This view can be parked while its asynchronous preview finishes. Keep the actual status node, not a document lookup.
+const box = at('source'), article = at('document'), frame = at('live'), status = at('status');
+const say = text => { status.textContent = text; };
 const failure = error => '⚠️ ' + String(error?.message ?? error).trim().split('\n').pop();
 // 🔗 A link to a heading of the document scrolls to it where it stands (no smooth scrolling); the page's own address stays.
 const jump = target => target?.scrollIntoView({behavior: 'instant', block: 'start'});

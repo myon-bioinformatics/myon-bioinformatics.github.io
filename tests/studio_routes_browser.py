@@ -1172,6 +1172,32 @@ def test_switching_tools_takes_better_than_word_out_and_brings_its_preview_back(
         expect(shown).to_have_count(1, timeout=30000)                               # ↩️ built again, one article
         page.wait_for_function("html => document.getElementById('rich-markdown-live').contentDocument?.querySelector('article')?.innerHTML === html", arg=before, timeout=30000)
         assert page.locator("#rich-markdown-source").input_value() == source
+
+        # Edit and leave in one browser turn, before the queued preview runs.
+        # A detached status node must still be writable when that work completes.
+        draft = "## Pending preview after a tool switch\n"
+        expect(page.locator("#rich-markdown-status")).to_have_text("")
+        page.evaluate("""draft => {
+            const box = document.getElementById('rich-markdown-source');
+            const status = document.getElementById('rich-markdown-status');
+            status.textContent = 'queued preview';
+            window.richPreviewFinishedWhileAway = false;
+            const watch = new MutationObserver(() => {
+                if (!box.isConnected && status.textContent === '') {
+                    window.richPreviewFinishedWhileAway = true;
+                    watch.disconnect();
+                }
+            });
+            watch.observe(status, {childList: true, subtree: true, characterData: true});
+            box.value = draft;
+            box.dispatchEvent(new Event('input', {bubbles: true}));
+            location.hash = 'maps';
+        }""", draft)
+        page.wait_for_function("() => !document.getElementById('better-than-word').childNodes.length")
+        page.wait_for_function("window.richPreviewFinishedWhileAway === true", timeout=60000)
+        page.evaluate("location.hash = 'better-than-word'")
+        expect(page.locator("#rich-markdown-source")).to_have_value(draft)
+        expect(shown.locator("h2")).to_have_text("Pending preview after a tool switch", timeout=60000)
         assert not errors, errors
 
 
