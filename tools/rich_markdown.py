@@ -1636,9 +1636,12 @@ def panel(ui):
                       f'aria-label="{label}" accept="{",".join(formats)}">')
     # 📂 opens them: 📚 the notes in one pull-down (a lone note is a row), then each note made of others (a gather: fence) as a
     # row of its own: 📗 the handbook, 🗂️ every page of the site
-    gathers = [path for path, _ in entries if GATHER.search(_outside_examples(read(path)))]
+    # The handbook always has its own 📗 row, even when a gradation test
+    # intentionally strips its gather fence. Do not consume a note slot for it.
+    matches = {path: GATHER.search(_outside_examples(read(path))) for path, _ in entries}
+    gathers = [path for path, match in matches.items() if path == SOURCE or match]
     notes = [{"label": label, "value": page_key(path)} for path, label in entries if path not in gathers]
-    whole_site = [path for path in gathers if re.search(r"^\s*pages: site\s*$", GATHER.search(_outside_examples(read(path)))[1], re.M)]
+    whole_site = [path for path in gathers if (match := matches[path]) and re.search(r"^\s*pages: site\s*$", match[1], re.M)]
     note_paths = {page_key(path): path for path, _ in entries if path not in gathers}
     if len(note_paths) != len(notes) or "choose-document" in note_paths:
         raise ValueError("📂 📚 document keys must be unique")
