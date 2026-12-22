@@ -1127,6 +1127,11 @@ const cfg = JSON.parse($("#chat-config").textContent);
 const words = cfg.words, word = (name, values) => words[name].replace(/[{](\w+)[}]/g, (_, key) => values[key]);   // 💬 docs/site.md's 💬 command page's script_ words
 // 💬 The chat is the header's (PySaiyanWeBoo's chrome, a tool of kind chat): it opens beside whichever tool is in view, and stays open.
 const talk = $(".ui-chrome [data-menu=chat]"), [chat] = pswbChat.bindChat(talk);
+// 🌐 What the chat says of itself (🔥 the offer, ⏳ 🐍 loading) follows the chrome's language where the manuscript has a word for it
+// (name_en; Japanese has none, other languages read English); its answers stay Japanese (#627). both(): the word per language,
+// for PySaiyanWeBoo's data-texts (#761).
+const lang = () => talk.closest("[lang]")?.lang || "ja";
+const both = (name) => ({ja: words[name], en: words[name + "_en"] ?? words[name]}), say = (name) => both(name)[lang() === "ja" ? "ja" : "en"];   // (as data-texts picks)
 // 🐍 The shared PSWB room owns the worker, its source bundle, and teardown; this page owns status and command wiring.
 let booting, ready = false, generation = 0;
 const here = path => new URL(path, location.href).href;
@@ -1136,7 +1141,7 @@ const room = pythonRoom({
 });
 function failed(error) {
   generation++; ready = false; delete document.documentElement.dataset.chatReady;
-  status({python: word("script_python_failed", {error: error?.message ?? error}), busy: false});
+  status({python: word("script_python_failed", {error: error?.message ?? error}), word: undefined, busy: false});
   chat.ready(); // a later submission may initialise a fresh worker; never replay a failed command
 }
 const python = async (name, args = [], kwargs) => {
@@ -1150,7 +1155,7 @@ const ASK = /^\s*\/ask(?:\s+(--nli))?(?=\s|$)/i;
 async function judgeAsk(text,reply){
  const {question, hypotheses} = JSON.parse(await python("ask_nli_hypotheses",[text]));
  if (!hypotheses) return {failed:true};
- if (!Object.keys(hypotheses).length) return {};
+ if (!Object.keys(hypotheses).length) return {skipped:true};   // ⚖️ Jev decided alone: no candidates, the judge is not read (ask_html says so)
  const epoch = generation;
  const closed = () => epoch !== generation || !room.ready;
  const label = words.script_nli_loading;
@@ -1172,15 +1177,17 @@ async function judgeAsk(text,reply){
  }
 }
 async function ask(text,reply){
- if(!generateAnswer.plan().model){reply.text(words.script_ask_unavailable);return;}   // 🧠 no model fits (e.g. iOS Safari reports no memory): never load the NLI judge or build a trace first
  const [head, useNli] = ASK.exec(text);
+ // 🧠 no model fits (e.g. iOS Safari reports no memory): never load the NLI judge or build a trace first. The judge only picks 🤖's
+ // tools, so with no 🤖 it has nothing to do: an --nli says so too (#761).
+ if(!generateAnswer.plan().model){reply.text(words.script_ask_unavailable + (useNli ? words.script_nli_unavailable : ""));return;}
  const nli = useNli && text.slice(head.length).trim() ? await judgeAsk(text,reply) : {};
  const messages=JSON.parse(await python("ask_messages",[text],{place:place(),...(nli.scores ? {nli_scores:nli.scores} : {})}));    // ⚖️ Jev picks the 🔌 MCP tools the model may call
  const tools={list:JSON.parse(await python("ask_tools")),call:async(name,args)=>{reply.text(`🔧 /${name} …`);return JSON.parse(await python("ask_call",[name,args]))}};
  const {output,tokens,seconds,llm}=await generateAnswer(messages,(s,gauge)=>{reply.text(s);   // 🤖 while the model loads, the status line and its gauge say how far too
    if(gauge||said.model)status({model:gauge?s:"",gauge})},256,tools).finally(()=>{if(said.model)status({model:""})});
  return python("ask_html",[output,tokens,seconds],
-     {threads:llm.isMultithread()?navigator.hardwareConcurrency:1,webgpu:llm.isSupportWebGPU(),nli_failed:!!nli.failed});
+     {threads:llm.isMultithread()?navigator.hardwareConcurrency:1,webgpu:llm.isSupportWebGPU(),nli_failed:!!nli.failed,nli_skipped:!!nli.skipped});
 }
 // 📍 what is open beside the chat goes with each message: the view's name and what it says of itself (the home list's), 🗒️'s sections
 const place = () => { const view = globalThis.uiViews && document.getElementById(uiViews.current || "home");   // (a page with no views: the page itself)
@@ -1190,9 +1197,15 @@ const place = () => { const view = globalThis.uiViews && document.getElementById
 chat.respond = (text, reply) => ASK.test(text) ? ask(text, reply) : python("reply_html",[text],{place:place()});
 // ⏳ The status line (its first sign shows on 💬 itself): 🐍 as it starts (busy: a gauge with no number, how far is not known), and while
 // 🤖 the model loads, how far that is (a gauge with its numbers). Busy is a flag, never read back from the words (#650).
-const said = {python: talk.querySelector("[data-chat-status]").textContent, busy: false, model: "", gauge: undefined};
+const line = talk.querySelector("[data-chat-status]");
+const said = {python: line.textContent, busy: false, model: "", gauge: undefined, word: undefined};   // word: the python line's name, said again on 🌐
 const status = (part) => { Object.assign(said, part);
-  chat.status(said.model || said.python, said.model ? said.gauge : said.busy ? {} : undefined); };
+  chat.status(said.model || said.python, said.model ? said.gauge : said.busy ? {} : undefined);
+  line.lang = /[\u3040-\u30ff\u3400-\u9fff]/.test(line.textContent) ? "ja" : lang(); };
+const sayPython = (name, part) => status({python: say(name), word: name, ...part});
+words.script_asleep ??= line.textContent;   // 💤 the page wrote it in Japanese (page_asleep); another language has its own word (_en)
+sayPython("script_asleep");
+document.addEventListener("ui-lang", () => { if (said.word) sayPython(said.word); });
 const box = talk.querySelector("[data-chat-input]");
 // A hand near 💬 (or the chat opening) may start the Python worker, never the model runtime or weights.
 const ahead = () => { if (!generateAnswer.frugal()) boot().catch(() => {}); };
@@ -1200,7 +1213,8 @@ for (const type of ["pointerover", "focusin", "touchstart"]) document.addEventLi
   if (event.target.closest?.('[data-menu=chat]>summary,a[href$="#chat"],a[href$="#' + chat.box.id + '"]')) ahead(); }, {passive: true});
 // 🔥 The weights only on a yes: the first time the chat opens, a bubble offers to read them now and then the start of an /ask (who it is,
 // the commands, the repositories, the tools) once, so the first /ask reads only its question. A question asked meanwhile waits for it.
-chat.warm({ask: words.script_warm + (generateAnswer.frugal() ? words.script_warm_frugal : ""),
+const frugal = generateAnswer.frugal(), offer = both("script_warm"), slow = both("script_warm_frugal");
+chat.warm({ask: frugal ? {ja: offer.ja + slow.ja, en: offer.en + slow.en} : offer,
   run: async () => { try {
     const messages = JSON.parse(await python("ask_messages", ["/ask"], {place: place(), trace: false})), tools = JSON.parse(await python("ask_tools"));
     await generateAnswer.warm(messages, (s, gauge) => status({model: gauge ? s : "", gauge}), tools);
@@ -1273,10 +1287,10 @@ function boot() {
   started = true;
   const epoch = generation;
   ready = false; chat.ready(false); delete document.documentElement.dataset.chatReady;
-  status({python: words.script_python_loading, busy: true});
+  sayPython("script_python_loading", {busy: true});
   booting = room.boot().then(({python: version, setup}) => {
     if (epoch !== generation || !room.ready) throw new DOMException("Chat closed", "AbortError");
-    status({python: `✅ 🐍 ${version} · ${setup ?? words.index_none}`, busy: false});
+    status({python: `✅ 🐍 ${version} · ${setup ?? words.index_none}`, word: undefined, busy: false});
     ready = true; chat.ready(); document.documentElement.dataset.chatReady = "true";
     inbox();
   }).catch(error => {
@@ -1361,12 +1375,14 @@ def chat_document(ui) -> str:
 
 def chat_tool() -> dict:
     """💬 The chat among the screen's emoji (``add_site_chrome``'s ``tools``): PySaiyanWeBoo's chrome holds the conversation, and it stays
-    open beside whichever tool is in view. Three chips: what it answers, 📍 what the tool beside it is, and 🤖 asking in plain words;
-    📇 the index sends the rest. Keep this chat page-local, including attached test summaries."""
+    open beside whichever tool is in view. A chip per example of a chip command, named by its icon, command and flags: what it answers,
+    📍 what the tool beside it is, 🤖 asking in plain words and ⚖️ the same with the judge (``--nli``, #761); 📇 the index sends the
+    rest. Keep this chat page-local, including attached test summaries."""
     commands, words = _chat().COMMANDS, _chat().WORDS
     return {'💬': {'label': words['page_label'], 'label_en': 'Chat', 'slot': 'side', 'chat': {
         'placeholder': '/help · /flow a > b · onto', 'ready': False, 'status': words['page_asleep'],
-        'chips': [(f'{c.icon} /{name}', c.examples[0]) for name, c in commands.items() if c.chip]}}}
+        'chips': [(f'{c.icon} ' + re.match(r'/\S+(?:\s+--\S+)*', example)[0], example)
+                  for c in commands.values() if c.chip for example in c.examples]}}}
 
 
 def chat_script(ui, page: str, path: str = 'tools/index.html') -> str:

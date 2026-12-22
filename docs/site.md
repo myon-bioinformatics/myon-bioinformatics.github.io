@@ -404,53 +404,6 @@ hints[3]{target,title,text}:
 
 このポートフォリオのページは、どれも Markdown＋TOON の原稿から作ります。直したいところの原稿を開き、文章は Markdown、表・図・カードは `toon` フェンスで書きます。この手引きも原稿から作っているので、原稿を直すと次のビルドでここも変わります。📂 の 📗 で開けば、このまま書き換えて 💾 で保存できます。
 
-## 🧰 道具のページを足す・作り直す
-
-```toon
-checklist:
-  title: 道具のページは原稿1枚
-  sections[1]:
-    - heading: 足す順番
-      items[4]{label,state,note}:
-        1. カードを足す,done,docs/site.md の 🧰 Tools の tools に1行（id・名前・説明）。words に訳語の1行。
-        2. ページを足す,done,同じ TOON の pages に1行（id・作りに使ったリポジトリ）。
-        3. 原稿を書く,done,docs/site.md の最後に --- の行と「# 」とカードの名前の行を足し、あとは文章と toon フェンス。
-        4. 動く道具なら,todo,道具を置きたい場所に app: <id> のフェンスを1つ。その上と下の文章が道具の上と下に出る。道具の言葉は同じフェンスの app: の下に TOON で書ける（📍 地図は words と tokyo）。
-```
-
-動く道具の原稿は、こう書きます（📍 地図の例）。
-
-````markdown
-# 📍 地図URL・座標ピン留め
-
-実在の緯度・経度から地図の URL を作ります。
-
-```toon
-app: maps
-```
-
-ここに書いた文章は道具の下に出ます。
-````
-
-使い方とヒントは、原稿の中の `## ❓` と `## 💡` の節に書きます。ページの中には出ず、サイドの ❓ と 💡 から開きます（そのページを見ているあいだだけ出ます）。💡 は `toon` フェンスに、指したい場所（CSS のセレクター）・題・説明を1行ずつ。
-
-````markdown
-## ❓ 使い方
-
-| 操作 | できること |
-| --- | --- |
-| 📍 | 緯度・経度からピンを立てる |
-
-## 💡 ヒント
-
-```toon
-hints[1]{target,title,text}:
-  "#maps-lat",緯度,ここに緯度を入れます。
-```
-````
-
-ノートにある図を集めたページは `gather:` で作れます（🪄 は `kind: ffss` で、ノートの回路をすべて並べています）。
-
 ## 🧩 図・表・数式の書き方
 
 `toon` フェンスの最初のキーが図の種類です（`checklist:`・`graph:`・`multi-series:` など）。キーを書かず、式を1行だけ置いた `toon` フェンスは数式になります。📝 Better than Word では最初に出来上がりが表示されます。「✍️ Markdown 原稿を編集」で原稿を開くと、仕上がりと見比べて直せます。🔍 中間データでブロックや HTML も見られます。
@@ -476,7 +429,7 @@ math:
   frac[2]: x,2
 ```
 
-キーのない `toon` フェンスには、式を1行で書けます。裸の文字は斜体、`" "` で囲んだ文字は立体です。`_` と `^` は添字、`/` は分数、`sqrt(...)` は根号です。これまでの `math:` の木も、そのまま表示されます。
+キーのない `toon` フェンスには、式を1行で書けます。裸の文字は斜体、`" "` で囲んだ文字は立体です。`_` と `^` は添字、`/` は分数、`sqrt(...)` は根号です。単位も `" "` で囲みます。打ち消す単位は `~~ ~~` で取り消し線にします。これまでの `math:` の木も、そのまま表示されます。
 
 ```toon
 x_1/2
@@ -2115,6 +2068,53 @@ slides[2]:
       b,text,24,60,272,60,変更後,28,"#157047"
 ```
 
+## 🧰 道具のページを足す・作り直す
+
+```toon
+checklist:
+  title: 道具のページは原稿1枚
+  sections[1]:
+    - heading: 足す順番
+      items[4]{label,state,note}:
+        1. カードを足す,done,docs/site.md の 🧰 Tools の tools に1行（id・名前・説明）。words に訳語の1行。
+        2. ページを足す,done,同じ TOON の pages に1行（id・作りに使ったリポジトリ）。
+        3. 原稿を書く,done,docs/site.md の最後に --- の行と「# 」とカードの名前の行を足し、あとは文章と toon フェンス。
+        4. 動く道具なら,todo,道具を置きたい場所に app: <id> のフェンスを1つ。その上と下の文章が道具の上と下に出る。道具の言葉は同じフェンスの app: の下に TOON で書ける（📍 地図は words と tokyo）。
+```
+
+動く道具の原稿は、こう書きます（📍 地図の例）。
+
+````markdown
+# 📍 地図URL・座標ピン留め
+
+実在の緯度・経度から地図の URL を作ります。
+
+```toon
+app: maps
+```
+
+ここに書いた文章は道具の下に出ます。
+````
+
+使い方とヒントは、原稿の中の `## ❓` と `## 💡` の節に書きます。ページの中には出ず、サイドの ❓ と 💡 から開きます（そのページを見ているあいだだけ出ます）。💡 は `toon` フェンスに、指したい場所（CSS のセレクター）・題・説明を1行ずつ。
+
+````markdown
+## ❓ 使い方
+
+| 操作 | できること |
+| --- | --- |
+| 📍 | 緯度・経度からピンを立てる |
+
+## 💡 ヒント
+
+```toon
+hints[1]{target,title,text}:
+  "#maps-lat",緯度,ここに緯度を入れます。
+```
+````
+
+ノートにある図を集めたページは `gather:` で作れます（🪄 は `kind: ffss` で、ノートの回路をすべて並べています）。
+
 ## 🗺️ どこを直すと何が変わるか
 
 ```toon
@@ -3543,10 +3543,10 @@ commands[18]:
   - name: "ask"
     icon: "🤖"
     args: "[--nli] TEXT"
-    does: "小さな LLM に聞く（llama.cpp をページの中で。初回だけモデルを読む）。質問が名指すリポジトリの要約・台帳の概念と直前の 🧯 を添え、⚖️ Jev が選んだ 🔌 MCP の道具をモデルが呼ぶ。--nli で候補がないときだけ端末内の判定モデルを使う（初回約 107 MB）。"
+    does: "小さな LLM に聞く（llama.cpp をページの中で。初回だけ約 560 MB のモデルを読む）。質問が名指すリポジトリの要約・台帳の概念と直前の 🧯 を添え、⚖️ Jev が選んだ 🔌 MCP の道具をモデルが呼ぶ。⚖️ `--nli`: Jev が道具を決めかねたときだけ、端末内の判定モデル（初回約 107 MB）で選ぶ（決められたときは読まない。🤖 が載らない端末では使わない）。"
     book: "🧯 失敗 · 🤖 LLM"
     chip: true
-    examples[1]: "/ask オントロジーの台帳はどのリポジトリにある？"
+    examples[2]: "/ask オントロジーの台帳はどのリポジトリにある？","/ask --nli ピカチュウのタイプは？"
 typos[3]: "/flwo a > b","/find --kidn onto","/find --kind ont"
 tools[4]:
   - name: "find"
@@ -3602,7 +3602,7 @@ kinds[6]:
     aliases[1]: "テスト"
   - name: "data"
     icon: "📊"
-words[169]:
+words[175]:
   - name: "help_heading"
     text: "## 💬 コマンド"
   - name: "help_command_column"
@@ -3867,6 +3867,8 @@ words[169]:
     text: "道具なし"
   - name: "ask_nli_failed"
     text: "⚠️ 判定モデルを使えなかったため、通常の道具選択で続けました。"
+  - name: "ask_nli_skipped"
+    text: "⚖️ Jev が道具を決められたので、判定モデル（約 107 MB）は読まずに済ませました。"
   - name: "help_hint"
     text: "`/help` で一覧"
   - name: "ask_page_only"
@@ -3877,12 +3879,18 @@ words[169]:
     text: "⚠️ Python: {error} · 送信で再試行"
   - name: "script_ask_unavailable"
     text: "⚠️ 🧠 この端末では /ask のモデルを読み込めません（メモリ未観測か不足）。モデルなしで使える /find・/guide・/here をどうぞ。"
+  - name: "script_nli_unavailable"
+    text: " ⚖️ `--nli` の判定モデル（約 107 MB）は 🤖 の道具選びを手伝うだけなので、🤖 が載らないこの端末では読みません。"
   - name: "script_nli_loading"
     text: "⏳ ⚖️ 判定モデル（初回 約107 MB）…"
   - name: "script_warm"
-    text: "🔥 /ask の 🤖 llama.cpp を先に温めますか？ 📦 約 560 MB（初回だけ・あとはブラウザが保持）· 📶 Wi-Fi 推奨"
+    text: "🔥 /ask の 🤖 llama.cpp を先に温めますか？ 📦 約 560 MB（初回だけ・あとはブラウザが保持）· 📶 Wi-Fi 推奨 · ⚖️ 判定モデル（約 107 MB）は /ask --nli のときだけ別に読む"
+  - name: "script_warm_en"
+    text: "🔥 Warm up /ask's 🤖 llama.cpp now? 📦 about 560 MB (first time only, then the browser keeps it) · 📶 Wi-Fi recommended · ⚖️ the judge model (about 107 MB) loads separately, only for /ask --nli"
   - name: "script_warm_frugal"
     text: " · ⚠️ いまはデータ節約中か低速回線"
+  - name: "script_warm_frugal_en"
+    text: " · ⚠️ data saver or a slow connection is on"
   - name: "script_report_invalid"
     text: "有効なJUnit XMLを貼り付けてください。共有していません。"
   - name: "script_report_opening"
@@ -3897,6 +3905,10 @@ words[169]:
     text: "💬 送る"
   - name: "script_python_loading"
     text: "⏳ 🐍 Python（Pyodide）を読み込み中…"
+  - name: "script_python_loading_en"
+    text: "⏳ 🐍 Loading Python (Pyodide)…"
+  - name: "script_asleep_en"
+    text: "💤 🐍 Python (Pyodide) loads when the chat opens"
   - name: "page_books"
     text: "📝 Markdown、🎨 ASCII art、🗂 圧縮 · 🔌 MCP、🔎 JSON / JSONL、🧬 オントロジー、🧷 OLNM、🧯 失敗 · 🤖 LLM、⌨️ もしかして"
   - name: "page_expect_compress"

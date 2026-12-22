@@ -1186,17 +1186,19 @@ def ask_call(name: str, arguments, index: dict | None = None, fetch=None) -> str
     return json.dumps(_shared_session(index, fetch).call(name, arguments), ensure_ascii=False)
 
 
-def ask_html(output: str, tokens: int, seconds: float, *, threads: int = 1, webgpu: bool = False, nli_failed: bool = False) -> str:
+def ask_html(output: str, tokens: int, seconds: float, *, threads: int = 1, webgpu: bool = False, nli_failed: bool = False,
+             nli_skipped: bool = False) -> str:
     """🤖 The model's answer as HTML: ⚖️ the tools Jev offered, the 🔧 calls the model made (✅ ran, ❌ refused), its reasoning (if
-    it wrote any) quoted as 💭, the answer, what produced it and how fast."""
+    it wrote any) quoted as 💭, the answer, what produced it and how fast. ``nli_failed`` / ``nli_skipped``: an ``--nli`` whose judge
+    could not run, or was not needed because Jev decided alone (no candidates to score), says so above the answer."""
     parts = md.split_reasoning(output)
     thought = '\n'.join(parts['reasoning']).strip()
     route = _STATE['route'] or {}
     judge = 'NLI' if route.get('prob_source') == 'nli' else 'Jev'
     trail = (f'⚖️ {judge} {route.get("tool_family") if not route.get("fallback_reason") else "⏸ " + route["fallback_reason"]} → '
              + (' · '.join(f'`{t}`' for t in route['offered']) or WORDS['ask_no_tools']) + '  \n' if route else '')
-    if nli_failed:
-        trail += WORDS['ask_nli_failed'] + '  \n'
+    if nli_failed or nli_skipped:
+        trail += WORDS['ask_nli_failed' if nli_failed else 'ask_nli_skipped'] + '  \n'
     trail += ''.join(f'🔧 {"✅" if c["ok"] else "❌"} `{c["call"]}`  \n' for c in _STATE['calls'])
     answer = (trail + '\n' if trail else '') + ('> 💭 ' + thought.replace('\n', '\n> ') + '\n\n' if thought else '') + (parts['answer'].strip() or '…')
     speed = f'{tokens / seconds:.1f} tok/s' if seconds > 0 else ''

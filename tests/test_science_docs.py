@@ -185,3 +185,17 @@ def test_gif_series_with_smear_renders_animated_gif_via_vendored_dragowing() -> 
     assert payloads[0] != payloads[1]
 
 
+
+
+def test_exam_formula_notes_distinguish_units_from_volume_and_label_scope() -> None:
+    for name in ("nursing-exam-formulas.md", "pharmacist-exam-formulas.md"):
+        text = (ROOT / "docs" / name).read_text(encoding="utf-8")
+        html = rich_markdown.render_fragment(text, build_time={}, raw_html=True)
+        assert text.count("\n```toon\n") == 47
+        assert "臨床的な妥当性は未検証" in html
+        assert "実際の小児投与量を決める式としては使いません" in html
+        if name == "nursing-exam-formulas.md":
+            assert '"液量"*"mL" = "指示量"*~~"単位"~~/("濃度"*~~"単位"~~/"mL")' in text
+            assert "インスリンの単位は、指示量を" not in text
+            assert 'https://www.pmda.go.jp/files/000235749.pdf' in html
+            assert "実際のボンベの使用可能時間はこの式だけでは判定できません" in html
