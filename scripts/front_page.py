@@ -197,8 +197,9 @@ def project_catalog(catalog: dict, curated: list, samples=frozenset()) -> list[d
             **({'pages': repo['pages']} if repo.get('pages') else {}),                     # 🌐 the repository's own Pages
             **({'sample': f"./media/pages/{repo['name'].lower()}.gif"} if repo.get('pages') and repo['name'].lower() in samples else {}),
         })
-    order = list(overrides)
-    return sorted(projects, key=lambda project: order.index(project['name']) if project['name'] in overrides else len(order))
+    rank = {project['name']: index for index, project in enumerate(curated)}
+    projects.sort(key=lambda project: rank.get(project['name'], len(rank)))
+    return projects
 
 
 # ── notations: the same data as cards (web), XML-like, JSON and Markdown ────────────────────────────────────────────

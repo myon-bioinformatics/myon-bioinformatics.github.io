@@ -180,6 +180,11 @@ def model_panel(ui):
     values.update(title=html.escape(title, quote=True),
                   specimen=html.escape(json.dumps(SAMPLE, indent=2), quote=False))
     body = """<main class="ui-page"><h1>{title}</h1>
+<div class="ui-grid" data-model-workspace>
+<section aria-label="{preview}"><div id="model-view" role="img" aria-label="{preview}"></div></section>
+<section aria-label="{source}">
+<label for="model-source">{source}
+<textarea class="ui-input" id="model-source" rows="15" spellcheck="false" autocomplete="off" placeholder="{source}">{specimen}</textarea></label>
 <div class="ui-studio-row">
 <button type="button" class="ui-button" id="model-apply">{apply}</button>
 <button type="button" class="ui-button" id="model-sample">{sample}</button>
@@ -187,10 +192,7 @@ def model_panel(ui):
 <button type="button" class="ui-button" id="model-save" data-chrome-io="{save}" hidden>{save}</button>
 </div>
 <p id="model-status" role="status" aria-live="polite">{ready}</p><output id="model-format"></output>
-<div class="ui-grid" data-model-workspace>
-<label for="model-source">{source}
-<textarea class="ui-input" id="model-source" rows="15" spellcheck="false" autocomplete="off" placeholder="{source}">{specimen}</textarea></label>
-<section aria-label="{preview}"><div id="model-view" role="img" aria-label="{preview}"></div></section>
+</section>
 </div><noscript><p>{noscript}</p></noscript></main>""".format_map(values)
     runtime = rich["_module"]("rich_markdown_chat", ROOT / "scripts/chat.py").RUNTIME["pyodide"]
     sources = rich["toon_sources"]()
