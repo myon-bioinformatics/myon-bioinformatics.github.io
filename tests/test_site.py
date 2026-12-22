@@ -775,6 +775,13 @@ def test_pdf_geometry_preserves_coordinate_dictionary_and_native_svg():
             bad["strokes"][0]["dash"] = [-1]
         with pytest.raises(ValueError, match="PDF geometry"):
             rich.pdf_geometry_svg(bad)
+    forms = rich.pdf_form_cases()
+    assert [case["id"] for case in forms] == ["geometry", "kantei", "toroku", "saikofu", "jusho", "naiyo", "shoyusha"]
+    for case in forms[1:]:
+        drawn = ET.fromstring(case["paged"])
+        assert drawn.findall(ns + "rect") and drawn.findall(ns + "line")
+        assert not drawn.findall(".//" + ns + "text")
+        assert rich._toon_codec().loads(case["toon"], strict=True)["rects"]
 
 
 def test_rich_markdown_catalogue_rejects_an_invalid_document_reference(monkeypatch, tmp_path):

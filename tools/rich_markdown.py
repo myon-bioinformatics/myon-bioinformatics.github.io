@@ -781,7 +781,8 @@ def toon_sources(root=ROOT):
 def preset_entries():
     """Read the ordered document catalogue at build time, not in the editor worker."""
     data = _toon_codec().loads((ROOT / PRESET_MANIFEST).read_text(encoding="utf-8"))
-    if (not isinstance(data, dict) or "presets" not in data or set(data) - {"presets", "documentFields", "pdfGeometry"}
+    extra = set(data) - {"presets", "documentFields", "pdfGeometry", "pdfForms"} if isinstance(data, dict) else {"?"}
+    if (not isinstance(data, dict) or "presets" not in data or any(not key.startswith("pdfForm_") for key in extra)
             or not isinstance(data["presets"], list)):
         raise ValueError("expected a TOON presets table")
     entries = {}
@@ -1411,7 +1412,7 @@ def pdf_geometry():
     return _toon_codec().loads((ROOT / PRESET_MANIFEST).read_text(encoding="utf-8"), strict=True)["pdfGeometry"]
 
 
-def pdf_geometry_svg(data):
+def pdf_geometry_svg(data, label="教員免許様式の枠線のみ（文字なし）"):
     """Translate indexed coordinates into a native SVG tree; Ironmate serializes it."""
     xml = _module("pdf_geometry_xml", ROOT / "vendor/ironlib/xml_structure.py")
 
@@ -1445,33 +1446,61 @@ def pdf_geometry_svg(data):
                 or any(type(line[k]) is not int or not 0 <= line[k] <= limit
                        for k, limit in (("x1", w), ("x2", w), ("y1", h), ("y2", h)))
                 or type(line["width"]) is not int or not 0 < line["width"] <= 1000
-                or not isinstance(line["dash"], list) or not 1 <= len(line["dash"]) <= 16
+                or not isinstance(line["dash"], list) or len(line["dash"]) > 16
                 or any(type(v) is not int or not 0 < v <= 10000 for v in line["dash"])):
             raise ValueError("invalid PDF geometry stroke")
-        children.append(element("line", {**{k: line[k] for k in ("x1", "y1", "x2", "y2")},
-                                           "stroke": "#000000", "stroke-width": line["width"],
-                                           "stroke-dasharray": " ".join(map(str, line["dash"])), "stroke-linecap": "butt"}))
+        attrs = {**{k: line[k] for k in ("x1", "y1", "x2", "y2")},
+                 "stroke": "#000000", "stroke-width": line["width"], "stroke-linecap": "butt"}
+        if line["dash"]:
+            attrs["stroke-dasharray"] = " ".join(map(str, line["dash"]))
+        children.append(element("line", attrs))
     return xml.structure_to_xml({"schema": xml.SCHEMA, "children": [element("svg", {
         "xmlns": "http://www.w3.org/2000/svg", "viewBox": f"0 0 {w} {h}",
         "width": f"{w/100:.2f}pt", "height": f"{h/100:.2f}pt", "role": "img",
-        "aria-label": "教員免許様式の枠線のみ（文字なし）"}, children)]}).decode("utf-8")
+        "aria-label": label}, children)]}).decode("utf-8")
 
 
-def pdf_geometry_case():
-    data = pdf_geometry()
+def pdf_geometry_case(data=None, *, ident="geometry", title="教員免許様式・枠線の再現（学習用）",
+                      note="文字なし・提出用ではない。 [Aoiの検証原本](https://github.com/myon-bioinformatics/Aoi/blob/ad4567ec433635c204d11d01de47239aaffea907/research/pdf-form-layout/README.md)"):
+    data = pdf_geometry() if data is None else data
     toon = _toon_codec().dumps(data).rstrip() + "\n"
     w, h = data["page"]["width"]/100, data["page"]["height"]/100
+    label = title.replace("・枠線の再現（学習用）", "の枠線のみ（文字なし）")
     return {
-        "source": "# 教員免許様式・枠線の再現（学習用）\n\n文字なし・提出用ではない。"
-                  " [Aoiの検証原本](https://github.com/myon-bioinformatics/Aoi/blob/ad4567ec433635c204d11d01de47239aaffea907/research/pdf-form-layout/README.md)\n\n"
-                  "```toon\n" + toon.rstrip() + "\n```\n",
+        "id": ident,
+        "label": title.replace("の再現（学習用）", "（文字なし）") if ident == "geometry" else title,
+        "source": f"# {title}\n\n{note}\n\n```toon\n" + toon.rstrip() + "\n```\n",
         "toon": toon,
-        "paged": pdf_geometry_svg(data),
+        "paged": pdf_geometry_svg(data, label),
         "css": f"@page{{size:{w:.2f}pt {h:.2f}pt;margin:0}}html,body{{margin:0;padding:0;background:white}}"
                "svg{display:block;width:100%;height:auto;background:white;margin:auto}"
                f"@media screen{{svg{{max-width:{w:.2f}pt}}}}"
                "@media print{svg{width:100%;height:100%;max-width:100%;max-height:100vh}}",
     }
+
+
+def pdf_form_cases():
+    """Border-only cases: the verified license form, then other Tokyo forms that fit the same schema."""
+    data = _toon_codec().loads((ROOT / PRESET_MANIFEST).read_text(encoding="utf-8"), strict=True)
+    cases = [pdf_geometry_case()]
+    rows = data.get("pdfForms") or []
+    if not isinstance(rows, list):
+        raise ValueError("invalid PDF form list")
+    seen = {"geometry", "library"}
+    for row in rows:
+        if (not isinstance(row, dict) or set(row) != {"id", "label", "href"}
+                or not isinstance(row["id"], str) or not re.fullmatch(r"[a-z][a-z0-9]*", row["id"])
+                or row["id"] in seen or not isinstance(row["label"], str) or not row["label"].strip()
+                or not isinstance(row["href"], str) or not row["href"].startswith("https://www.kyoiku.metro.tokyo.lg.jp/")):
+            raise ValueError(f"invalid PDF form: {row!r}")
+        seen.add(row["id"])
+        geometry = data.get(f"pdfForm_{row['id']}")
+        if not isinstance(geometry, dict):
+            raise ValueError(f"missing PDF form geometry: {row['id']}")
+        cases.append(pdf_geometry_case(
+            geometry, ident=row["id"], title=row["label"],
+            note=f"文字なし・提出用ではない。原本は[東京都教育委員会の様式]({row['href']})。枠線だけを座標TOONにした学習用です。"))
+    return cases
 
 
 def document_field_form(fields, *, scope, state):
@@ -1497,15 +1526,17 @@ const config = JSON.parse(panel.querySelector('#pdf-studio-config').textContent)
 const fieldsPanel = panel.querySelector('#pdf-studio-fields'), fieldForm = panel.querySelector('form');
 const status = panel.querySelector('[role=status]'), preview = panel.querySelector('iframe');
 const picker = panel.querySelector('#pdf-studio-case'), source = panel.querySelector('textarea');
-const selected = () => picker.value === 'geometry' ? config.geometry : config;
+const geometryCase = () => config.geometries.find(item => item.id === picker.value);
+const selected = () => geometryCase() || config;
 const projection = (required = true) => {
   const item = selected();
-  return pagedDocument(item === config.geometry ? item.paged : fillDocumentFields(config, fieldForm, fieldsPanel, required), item.css);
+  return pagedDocument(item.paged && item !== config ? item.paged : fillDocumentFields(config, fieldForm, fieldsPanel, required), item.css);
 };
 const update = () => {
   const item = selected();
-  fieldsPanel.hidden = item === config.geometry;
-  panel.querySelector("#pdf-studio-edit-library").hidden = item === config.geometry;
+  const geometry = item !== config;
+  fieldsPanel.hidden = geometry;
+  panel.querySelector("#pdf-studio-edit-library").hidden = geometry;
   source.value = item.source;
   preview.srcdoc = projection(false);
 };
@@ -1522,16 +1553,20 @@ document.addEventListener('ui-chrome-action', async event => {
   const {key} = event.detail || {};
   if (!event.target.contains?.(panel)) return;
   if (key === 'pdf-library' || key === 'pdf-geometry') { picker.value = key === 'pdf-geometry' ? 'geometry' : 'library'; update(); return; }
+  if (key.startsWith('pdf-form-')) { picker.value = key.slice('pdf-form-'.length); update(); return; }
   if (busy || !['pdf-print','paged-html','markdown','geometry-toon'].includes(key)) return;
   busy = true;
   try {
     if (key === 'markdown') {
-      const name = selected() === config.geometry ? 'pdf-geometry.md' : 'document-library.md';
+      const geometry = geometryCase();
+      const name = geometry ? geometry.id + '-geometry.md' : 'document-library.md';
       downloadPagedFile(selected().source, name, 'text/markdown;charset=utf-8');
       status.textContent = '💾 ' + name;
     } else if (key === 'geometry-toon') {
-      downloadPagedFile(config.geometry.toon, 'pdf-geometry.toon', 'text/plain;charset=utf-8');
-      status.textContent = '💾 pdf-geometry.toon';
+      const geometry = geometryCase() || config.geometries[0];
+      const name = geometry.id + '-geometry.toon';
+      downloadPagedFile(geometry.toon, name, 'text/plain;charset=utf-8');
+      status.textContent = '💾 ' + name;
     } else {
       const document = projection();
       if (key === 'pdf-print') {
@@ -1559,17 +1594,20 @@ def pdf_panel(ui):
     fields = document_fields()
     paged = document_library_template(source, fields, render_fragment)
     css = market.fragment_css(paged, ascii_artist=aa) + notation_css(paged, md, typed=True)
-    geometry = pdf_geometry_case()
+    geometries = pdf_form_cases()
+    geometry = geometries[0]
     config = json.dumps({"fields": fields, "paged": paged, "source": source, "geometry": geometry,
-                         "css": css + PREVIEW_CSS + PAGED_CSS}, ensure_ascii=False).replace("<", "\\u003c")
+                         "geometries": geometries, "css": css + PREVIEW_CSS + PAGED_CSS}, ensure_ascii=False).replace("<", "\\u003c")
+    options = "".join(f'<option value="{html.escape(item["id"], quote=True)}">{html.escape(item["label"])}</option>'
+                      for item in geometries)
     body = (
         '<main id="pdf-studio-panel"><h1>📄 PDF工房</h1>'
         '<label for="pdf-studio-case">📚 ライブラリから選択</label>'
         '<select class="ui-input" id="pdf-studio-case">'
-        '<option value="geometry">教員免許様式・枠線（文字なし）</option>'
+        + options +
         '<option value="library">文書事例集・記入フォーム</option></select>'
-        '<p>枠線の原本は座標TOON。<a href="https://www.kyoiku.metro.tokyo.lg.jp/documents/d/kyoiku/m_shinsei_11_r0404">原本（東京都教育委員会）</a>と '
-        '<a href="https://github.com/myon-bioinformatics/Aoi/blob/ad4567ec433635c204d11d01de47239aaffea907/research/pdf-form-layout/README.md">検証記録</a>。公式様式の複製・提出用ではありません。</p>'
+        '<p>枠線の原本は座標TOON。教員免許様式は<a href="https://www.kyoiku.metro.tokyo.lg.jp/documents/d/kyoiku/m_shinsei_11_r0404">原本（東京都教育委員会）</a>と '
+        '<a href="https://github.com/myon-bioinformatics/Aoi/blob/ad4567ec433635c204d11d01de47239aaffea907/research/pdf-form-layout/README.md">検証記録</a>。ほかの東京都教育委員会の様式も、黒い矩形と直線だけでできている頁は同じ座標TOONで枠線を出します。公式様式の複製・提出用ではありません。</p>'
         + document_field_form(fields, scope="pdf-studio", state="open hidden")
         + '<p id="pdf-studio-status" role="status" aria-live="polite"></p>'
         '<h2>📑 改ページプレビュー</h2>'
@@ -1580,6 +1618,8 @@ def pdf_panel(ui):
         '<p id="pdf-studio-edit-library" hidden><a href="#better-than-word?edit=document-library">📝 文書生成工房で原本を編集</a></p></details>'
         + f'<script type="application/json" id="pdf-studio-config">{config}</script>'
         + ui.chrome_rows_script({"open": [{"label": "📚 ライブラリ：教員免許様式・枠線", "key": "pdf-geometry"},
+                                           *[{"label": "📚 " + item["label"], "key": "pdf-form-" + item["id"]}
+                                             for item in geometries[1:]],
                                            {"label": "📚 ライブラリ：文書事例集", "key": "pdf-library"}],
                                  "save": [{"key": key, "label": SAVES[key]}
                                           for key in ("markdown", "paged-html", "pdf-print")]

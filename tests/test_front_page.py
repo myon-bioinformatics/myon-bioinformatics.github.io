@@ -1199,6 +1199,12 @@ def test_pdf_studio_geometry_is_the_default_and_exports_same_coordinates(page, w
     with page.expect_download() as event:
         save("geometry-toon")
     assert rich._toon_codec().loads(Path(event.value.path()).read_text(encoding="utf-8"), strict=True) == rich.pdf_geometry()
+    picker.select_option("kantei")
+    expect(frame.locator("svg rect")).to_have_count(33)
+    expect(frame.locator("svg line")).to_have_count(24)
+    expect(frame.locator("svg text")).to_have_count(0)
+    picker.select_option("geometry")
+    expect(frame.locator("svg rect")).to_have_count(113)
     with page.expect_download() as event:
         save("paged-html")
     html_path = tmp_path / "downloaded.html"
