@@ -98,6 +98,7 @@ CSS = """
 #rich-markdown-document .rich-markdown-math-grid>.ui-card{min-width:0;margin:0;display:grid;grid-template-rows:auto 1fr auto;gap:.75rem}
 #rich-markdown-document .rich-markdown-math-grid>.ui-card>h4,#rich-markdown-document .rich-markdown-math-grid>.ui-card>p{margin:0}
 #rich-markdown-document .rich-markdown-math-grid math{font-size:1.25rem;align-self:center}
+#rich-markdown-document .ui-math-scroll,.tool-manuscript .ui-math-scroll{width:auto!important;max-width:100%}
 @media(max-width:560px){#rich-markdown-document .rich-markdown-math-grid{grid-template-columns:minmax(0,1fr)}}
 #rich-markdown-panel :is(button,summary,select,input[type=number]){min-height:48px;box-sizing:border-box}
 #rich-markdown-panel input,#rich-markdown-panel select,#rich-markdown-panel textarea{accent-color:var(--ui-accent)}
@@ -1678,6 +1679,9 @@ def panel(ui):
     # blocks. The editor reuses these bytes without loading the full PSWB host.
     fragments = {path: render_fragment(text, build_time=build_time, drawn=drawn, heading_ids=True)
                  for path, text in presets_map.items()}
+    # 🪄 the moved notes stay out of the document pull-down; their named figures still belong in the room's drawing cache.
+    for path, _ in simulation_entries():
+        render_fragment(read(path), build_time=build_time, drawn=drawn, heading_ids=True)
     fragment = fragments[SOURCE]
     fields = document_fields() if DOCUMENT_LIBRARY in presets_map else []
     library_template = (document_library_template(presets_map[DOCUMENT_LIBRARY], fields,
@@ -2194,27 +2198,30 @@ def gradation(text, level):
 
 
 def simulation_manuscript(text):
-    """Keep the simulation page's writing guide, and leave the circuit write-ups to the library picker."""
+    """Keep the simulation page's circuit introduction and writing guide. The circuit write-ups open from the library picker."""
     kept = []
     skipping = False
     for line in text.splitlines(keepends=True):
         if line.startswith("## "):
-            skipping = line.startswith("## 🫙") or line.startswith("## 💊") or line.startswith("## ☢️") or line.startswith("## 🌡️") or line.startswith("## 🌍") or line.startswith("## 📒")
+            skipping = line.startswith(("## 💊", "## ☢️", "## 🌡️", "## 🌍"))
         if not skipping:
             kept.append(line)
-    return "".join(kept)
+    shown = "".join(kept)
+    return re.sub(r"```toon\ngather:\n  kind: ffss\n```\n?", "", shown)
 
 
-def simulation_library_html():
+def _without_note_title(markup):
+    """A note's own title is an h1. The workshop view already has its title, so the opened note uses h2."""
+    return re.sub(r"<h1(\b[^>]*)>", r"<h2\1>", markup).replace("</h1>", "</h2>")
+
+
+def simulation_library_html(source=None):
     """One picker: each workshop circuit, then each moved science note, rendered as written."""
-    import ascii_artist as aa
-    import markdown as md
-
-    source = read(f"{SITE}#simulation")
+    text = read(source or f"{SITE}#simulation")
     cases = []
     current = None
     buf = []
-    for line in source.splitlines(keepends=True):
+    for line in text.splitlines(keepends=True):
         if line.startswith("## "):
             if current and "```toon\nffss:" in "".join(buf):
                 cases.append((current, "".join(buf)))
@@ -2224,7 +2231,6 @@ def simulation_library_html():
             buf.append(line)
     if current and "```toon\nffss:" in "".join(buf):
         cases.append((current, "".join(buf)))
-    notes = [(label, path, read(path)) for path, label in simulation_entries()]
     articles = []
     options = []
     for index, (title, body) in enumerate(cases):
@@ -2236,7 +2242,7 @@ def simulation_library_html():
     for path, label in simulation_entries():
         key = page_key(path)
         options.append(f'<option value="{html.escape(key, quote=True)}">{html.escape(label)}</option>')
-        drawn = render_fragment(read(path), build_time={}, ffss_all_axes=True)
+        drawn = _without_note_title(render_fragment(read(path), build_time={}, ffss_all_axes=True))
         articles.append(f'<article data-simulation-case="{html.escape(key, quote=True)}" hidden>{drawn}</article>')
     fragment = "".join(articles)
     return (
@@ -2278,7 +2284,7 @@ def around_app(ui, page, source, tool):
             fragment = render_fragment(gathered_markdown(shown, notes), build_time={}, ffss_all_axes=True).strip()
             picker = tool == "simulation" and where == "bottom"
             if picker:
-                fragment = simulation_library_html() + fragment
+                fragment = simulation_library_html(source) + fragment
             page = ui.add_part(page, {"html": f'<section class="manuscript-panel tool-manuscript" data-manuscript="{html.escape(source, quote=True)}" '
                                               f'data-at="{where}">{edit_link(source) if where == "top" else ""}<article>{fragment}</article></section>',
                                       "css": market.fragment_css(fragment, ascii_artist=aa) + notation_css(fragment, md) + MANUSCRIPT_CSS

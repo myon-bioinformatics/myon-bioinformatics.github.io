@@ -3105,7 +3105,7 @@ ffss:
 
 ## 📒 解説ノートの回路
 
-解説ノートにある回路（`ffss:` の TOON）も、ここに集まります。ノートに回路を書き足すと、この下に図が増えます。[腎臓の流路遅延](https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/main/docs/nephron-filtration.md#混合と流路遅延の比較)では到達しない時間帯を、[コンデンサの放電](https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/main/docs/first-order-relaxation.md#時定数を変えた放電)では同じ時間での残量を比べます。
+解説ノートにある回路（`ffss:` の TOON）と、物理・数学・試験の式は、「ライブラリから選択」で開きます。ノートに回路を書き足すと、その選択欄に増えます。[腎臓の流路遅延](https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/main/docs/nephron-filtration.md#混合と流路遅延の比較)では到達しない時間帯を、[コンデンサの放電](https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/main/docs/first-order-relaxation.md#時定数を変えた放電)では同じ時間での残量を比べます。
 
 ```toon
 gather:

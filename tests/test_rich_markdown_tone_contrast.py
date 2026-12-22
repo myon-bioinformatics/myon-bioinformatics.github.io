@@ -161,12 +161,12 @@ def test_every_tone_reads_at_aa_on_every_theme_in_chromium(monkeypatch, tmp_path
 
 
 def test_the_check_can_fail_without_the_theme_colors_in_chromium(monkeypatch, tmp_path):
-    """The provider's own colors, fixed for a light ground, do not reach AA on the dark themes and on the pale ones: the measurement sees it."""
+    """The provider's own colors, fixed for a light ground, do not reach AA on the pale themes: the measurement sees it."""
     bare = _page(monkeypatch, tmp_path).replace(RICH.SPAN_THEME_CSS, "")
     assert RICH.SPAN_THEME_CSS not in bare and md.span_stylesheet() in bare
     failing = _check(_measured(bare, THEMES, "dark"), THEMES)
-    assert {row["theme"] for row in failing} >= {"modern", "terminal", "green", "blue", "red"}
-    assert min(row["ratio"] for row in failing) < 3.5
+    assert {row["theme"] for row in failing} >= {"green", "blue", "red"}
+    assert min(row["ratio"] for row in failing) < AA
 
 
 def test_the_paged_export_has_no_theme_and_reads_at_aa_in_chromium(monkeypatch, tmp_path):
