@@ -320,6 +320,59 @@ jobs:
       - name: Check routed Image and Slide Studio file operations in Chromium
         if: matrix.lane == 'levels' && needs.changes.outputs.studio == 'true'
         run: python -m pytest tests/studio_routes_browser.py -q
+      # 🐺 Err-o-RoadRunner's sentinel watches the front page's suite (the lane's longest check), 🎭 NagoyAction gates its
+      # observation and PythDRagoras (staged above for the locale propositions) judges each condition; ONTO: graph,
+      # SakAnalytics: proportions. Own sources follow main; NagoyAction keeps its one pin with pages.yml.
+      - name: Fetch the sentinel (Err-o-RoadRunner)
+        if: matrix.lane == 'front' && needs.changes.outputs.front == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: myon-bioinformatics/Err-o-RoadRunner
+          ref: main
+          path: .test-deps/sentinel/erroroadrunner
+          persist-credentials: false
+          sparse-checkout: |
+            /erroroadrunner.py
+            /errlib/
+            /pyproject.toml
+          sparse-checkout-cone-mode: false
+      - name: Fetch the gate (NagoyAction role-report)
+        if: matrix.lane == 'front' && needs.changes.outputs.front == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: myon-bioinformatics/NagoyAction
+          ref: 956d394321b50442da450b825b9473aaa279f822 # 📌 one NagoyAction pin with pages.yml
+          path: .test-deps/sentinel/nagoyaction
+          persist-credentials: false
+          sparse-checkout: |
+            /nagoyaction.py
+            /nagoyalib/__init__.py
+            /nagoyalib/role_tests.py
+            /nagoyalib/parallel.py
+            /vendor/cli_args.py
+          sparse-checkout-cone-mode: false
+      - name: Fetch the graph provider (ONTO)
+        if: matrix.lane == 'front' && needs.changes.outputs.front == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: myon-bioinformatics/ONTO
+          ref: main
+          path: .test-deps/sentinel/onto
+          persist-credentials: false
+          sparse-checkout: |
+            /onto.py
+          sparse-checkout-cone-mode: false
+      - name: Fetch the proportion provider (SakAnalytics)
+        if: matrix.lane == 'front' && needs.changes.outputs.front == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: myon-bioinformatics/SakAnalytics
+          ref: main
+          path: .test-deps/sentinel/sakanalytics
+          persist-credentials: false
+          sparse-checkout: |
+            /sakalib/metrics.py
+          sparse-checkout-cone-mode: false
       # 🧬 Catalog, search and topics, display modes, colour themes, AI highlights, brand.
       # 🧵 The front page and the maps are two test modules, each with its own staged site, port and Chromium
       # (module-scoped fixtures) and its own folders under test-results/, so they run side by side instead of in one queue.
@@ -332,7 +385,8 @@ jobs:
       - parallel:
           - name: Check the front page in Chromium
             if: matrix.lane == 'front' && needs.changes.outputs.front == 'true'
-            run: python -m pytest -p no:cacheprovider tests/test_front_page.py -q --durations=10 -k "not every_tool_page_holds_at_each_level" --junitxml=reports/front-complement.xml
+            # 🐺 A hang is stopped at 1200 s, before the 30-minute job limit, with its last words kept; the exit code is pytest's.
+            run: python -S .test-deps/sentinel/erroroadrunner/erroroadrunner.py run --timeout 1200 --summary --junit reports/front-complement.xml --report-json reports/sentinel/sentinel.json --facts-json reports/sentinel/sentinel-facts.json --require "finishes=timed_out == false" --require "not_hung=hung == false" --expect "keeps_talking=longest_silence_seconds < 300" -- python -m pytest -p no:cacheprovider tests/test_front_page.py -q --durations=10 -k "not every_tool_page_holds_at_each_level" --junitxml=reports/front-complement.xml
           - name: Check the tool pages at the bare manuscript level in Chromium
             if: matrix.lane == 'levels' && needs.changes.outputs.front == 'true'
             run: python -m pytest -p no:cacheprovider "tests/test_front_page.py::test_every_tool_page_holds_at_each_level_of_its_manuscript_in_each_language_and_width[bare]" -q --durations=10
@@ -351,12 +405,30 @@ jobs:
           - name: Check the maps in Chromium
             if: matrix.lane == 'front' && needs.changes.outputs.front == 'true'
             run: python -m pytest -p no:cacheprovider tests/test_maps.py -q --durations=10
+      - name: Gate the front page observation on its declared propositions
+        if: ${{ !cancelled() && hashFiles('reports/sentinel/sentinel-facts.json') != '' }}
+        run: >-
+          python -S .test-deps/sentinel/nagoyaction/nagoyaction.py role-report reports/sentinel/sentinel-facts.json
+          --observation run=reports/sentinel/sentinel-facts.json
+          --scope "${{ github.run_id }}/attempt-${{ github.run_attempt }}/front"
+          --onto-source .test-deps/sentinel/onto/onto.py
+          --pyth-source .test-deps/pythdragoras/pythlib/conditions.py
+          --saka-source .test-deps/sentinel/sakanalytics/sakalib/metrics.py
+          --report reports/sentinel/role-report.json
+      - name: Preserve the front page sentinel observation
+        if: ${{ !cancelled() && hashFiles('reports/sentinel/sentinel-facts.json') != '' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sentinel-front-py3.15
+          path: reports/sentinel/
+          if-no-files-found: error
+          retention-days: 14
       - name: Checkout verified NagoyAction pytest partitioner
         if: matrix.lane == 'world' && needs.changes.outputs.world == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/NagoyAction
-          ref: e992ae56d69b32be7b3655481c2654b20e457ba3 # 📌 one NagoyAction pin with pages.yml
+          ref: 956d394321b50442da450b825b9473aaa279f822 # 📌 one NagoyAction pin with pages.yml
           path: .test-deps/world-nagoyaction
           persist-credentials: false
           sparse-checkout: nagoyaction.py
