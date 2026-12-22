@@ -541,7 +541,9 @@ def test_rich_markdown_toon_uses_pinned_codec_and_live_providers(monkeypatch):
     import dragowing as dw
     monkeypatch.setattr(rich, '_drawn', lambda: {})
     source = rich.preset_documents()['docs/site.md#handbook']
-    source = source[:source.index(CATALOGUE)] + source[source.index('## 📏 決まりごと'):]   # 🧰 the catalogue has its own test
+    tool_pages = '## 🧰 道具のページを足す・作り直す'                                 # (it sits between the catalogue and 🗺️)
+    source = (source[:source.index(CATALOGUE)] + source[source.index(tool_pages):source.index('## 🗺️ どこを直すと何が変わるか')]
+              + source[source.index('## 📏 決まりごと'):])   # 🧰 the catalogue has its own test
     bodies = [body for body in re.findall(r'^\x60\x60\x60toon\n(.*?)^\x60\x60\x60$', source, re.M | re.S)
               if not body.startswith(('app:', 'hints['))]                    # 🧰 how a tool page names its app and 💡 hints is shown, not drawn
     assert len(bodies) == 30
