@@ -4896,7 +4896,7 @@ def test_pocket_computes_each_note_as_its_hand_chart_and_its_exact_curve():
     assert [path for _, path, _ in with_circuits] == ['docs/nephron-filtration.md', 'docs/first-order-relaxation.md']
     shown = rich.gathered_markdown(SITE_READ('docs/site.md#simulation'), notes)
     own = rich.ffss_blocks(SITE_READ('docs/site.md#simulation'))
-    assert all(f'## {label}' in shown for label, _, _ in with_circuits) and shown.count('```toon\nffss:\n') == len(own) + 3  # 2 notes and the writing sample
+    assert all(f'## {label}' in shown for label, _, _ in with_circuits) and shown.count('```toon\nffss:\n') == len(own) + 3  # 2 notes and the short writing sample
     assert shown.startswith('# 🪄 シミュレーション工房\n') and 'gather:' not in shown
     drawn = [rich.ffss_markdown(value) for _, _, text in with_circuits for value in rich.ffss_blocks(text)]
     charts = [rich._toon_codec().loads(re.search(r'^```toon\n(.*?)^```$', markdown, re.M | re.S)[1])['multi-series']

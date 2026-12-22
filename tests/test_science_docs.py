@@ -232,6 +232,8 @@ def test_the_handbook_names_every_part_its_providers_draw_and_a_part_shown_as_wr
         assert not set(names) - written, (owner, sorted(set(names) - written))
     shown = "````markdown\n```toon\n{}\n```\n````\n"
     assert "```toon\ngather:\n  kind: ffss\n```" in source                                    # 🧲 the gather it shows is still there
-    assert rich_markdown.ffss_blocks(source) == [] and "```toon\nffss:\n" in source           # 🪄 and its circuit is not run
+    page = (ROOT / "docs" / "site.md").read_text(encoding="utf-8").split("# 🪄 シミュレーション工房", 1)[1].split("\n# ", 1)[0]
+    assert rich_markdown.ffss_blocks(source) == []                                           # 📗 the handbook does not run a circuit
+    assert "```toon\nffss:\n" in page and rich_markdown.ffss_blocks(page.split("## ✍️ 書き方", 1)[1]) == []  # 🪄 the short sample stays a sample
     assert rich_markdown.motion_look(shown.format("video:\n  appearance:\n    color: red")) == {"appearance": {}, "tracks": []}
     assert rich_markdown.app_named(shown.format("app: maps")) == []
