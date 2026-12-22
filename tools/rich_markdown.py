@@ -1413,7 +1413,7 @@ def pdf_geometry():
 
 def pdf_geometry_svg(data):
     """Translate indexed coordinates into a native SVG tree; Ironmate serializes it."""
-    from vendor.ironlib.xml_structure import SCHEMA, structure_to_xml
+    xml = _module("pdf_geometry_xml", ROOT / "vendor/ironlib/xml_structure.py")
 
     if set(data) != {"unit", "page", "x", "y", "rects", "strokes"} or data["unit"] != "0.01pt":
         raise ValueError("invalid PDF geometry schema")
@@ -1451,7 +1451,7 @@ def pdf_geometry_svg(data):
         children.append(element("line", {**{k: line[k] for k in ("x1", "y1", "x2", "y2")},
                                            "stroke": "#000000", "stroke-width": line["width"],
                                            "stroke-dasharray": " ".join(map(str, line["dash"])), "stroke-linecap": "butt"}))
-    return structure_to_xml({"schema": SCHEMA, "children": [element("svg", {
+    return xml.structure_to_xml({"schema": xml.SCHEMA, "children": [element("svg", {
         "xmlns": "http://www.w3.org/2000/svg", "viewBox": f"0 0 {w} {h}",
         "width": f"{w/100:.2f}pt", "height": f"{h/100:.2f}pt", "role": "img",
         "aria-label": "教員免許様式の枠線のみ（文字なし）"}, children)]}).decode("utf-8")
@@ -1563,7 +1563,7 @@ def pdf_panel(ui):
     config = json.dumps({"fields": fields, "paged": paged, "source": source, "geometry": geometry,
                          "css": css + PREVIEW_CSS + PAGED_CSS}, ensure_ascii=False).replace("<", "\\u003c")
     body = (
-        '<main id="pdf-studio-panel">'
+        '<main id="pdf-studio-panel"><h1>📄 PDF工房</h1>'
         '<label for="pdf-studio-case">📚 ライブラリから選択</label>'
         '<select class="ui-input" id="pdf-studio-case">'
         '<option value="geometry">教員免許様式・枠線（文字なし）</option>'
@@ -1575,7 +1575,7 @@ def pdf_panel(ui):
         '<h2>📑 改ページプレビュー</h2>'
         '<iframe id="pdf-studio-preview" title="帳票プレビュー" sandbox="allow-same-origin" data-ui-reloads></iframe>'
         '<details><summary>⋯ 中間データ（Markdown＋TOON 原本）</summary>'
-        '<textarea class="ui-input" readonly aria-label="Markdown 原本" data-chrome-copy="Markdown 原本">'
+        '<textarea class="ui-input" readonly aria-label="Markdown 原本" data-chrome-copy="Markdown 原本" autocomplete="off" placeholder="Markdown＋TOON 原本">'
         + html.escape(geometry["source"]) + '</textarea>'
         '<p id="pdf-studio-edit-library" hidden><a href="#better-than-word?edit=document-library">📝 文書生成工房で原本を編集</a></p></details>'
         + f'<script type="application/json" id="pdf-studio-config">{config}</script>'
