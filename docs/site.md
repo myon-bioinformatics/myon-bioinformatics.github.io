@@ -2062,8 +2062,9 @@ caption:
 
 #### `document-block`：名前を付けた文章のかたまり（色・書体・大きさ）
 
-`id` を付けた文章に、まとめて見た目を付けます。`text` は Markdown、`appearance` は `color`・`font`・`size`（px、1〜512）・`bold`・`italic` で、どれも省けます。📝 Better than Word の「文書ブロック」では、この `id` を選んで色・書体・大きさを直せます。
+`id` を付けた文章に、まとめて見た目を付けます。`text` は Markdown、`appearance` は `color`・`font`・`size`（px、1〜512）・`bold`・`italic` で、どれも省けます。📝 Better than Word の「文書ブロック」では、この `id` を選んで色・書体・大きさを直せます。ここには原稿だけ載せます（📝 Better than Word に貼ると描けます）。
 
+````markdown
 ```toon
 document-block:
   id: lead
@@ -2074,6 +2075,7 @@ document-block:
     size: 18
     bold: true
 ```
+````
 
 #### `hypothesis`：仮説・変数・軸をまとめた検証計画
 
