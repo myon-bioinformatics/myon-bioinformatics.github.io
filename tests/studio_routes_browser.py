@@ -1153,7 +1153,7 @@ def test_switching_tools_takes_better_than_word_out_and_brings_its_preview_back(
         assert all(height == 48 for _, height in heights), heights
         menu = page.locator('#tools-chrome [data-menu="open"]')
         menu.locator("> summary").click()
-        menu.locator('[data-chrome-choice="note"]').select_option(index=1)          # 📚 a shipped note: shown in the live frame
+        menu.locator('[data-chrome-choice="note"]').select_option("document-library")  # 📚 a shipped note with one article, shown in the live frame
         live = page.locator("#rich-markdown-live")
         expect(live).to_be_visible(timeout=60000)
         shown = page.frame_locator("#rich-markdown-live").locator("article")
