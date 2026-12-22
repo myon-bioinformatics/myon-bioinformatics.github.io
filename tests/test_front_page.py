@@ -1450,7 +1450,7 @@ def test_pocket_axis_and_frames_are_visible_by_experiment(page, width, theme):
     expect(heat.locator(".ffss-axis").first.locator(".dw-read li").last).to_contain_text("窓を閉める 0")
     # Navigate by experiment, not by the repeated headings for the plot axes.
     picker.select_option("first-order-relaxation")
-    late_heading = pocket.get_by_role("heading", level=1, name="コンデンサの放電と一次の緩和", exact=True)
+    late_heading = pocket.get_by_role("heading", level=2, name="コンデンサの放電と一次の緩和", exact=True)
     expect(late_heading).to_be_visible()
     assert page.evaluate("uiViews.current") == "simulation"
     late = pocket.locator("[data-simulation-case='first-order-relaxation'] .ffss-experiment")
