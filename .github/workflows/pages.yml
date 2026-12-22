@@ -107,7 +107,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: myon-bioinformatics/DRAgoWing
-          ref: 0bfce3bcdf16aff8f69eb4a3914e5059e6d7588a # 📌 one DRAgoWing pin with ci.yml
+          ref: bdebc7beacf2199489c743f52b63163d5e50970c # 📌 one DRAgoWing pin with ci.yml
           path: .test-deps/flow/DRAgoWing
           persist-credentials: false
 

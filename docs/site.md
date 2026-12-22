@@ -25,7 +25,7 @@ about:
     🐙 GitHub,"https://github.com/myon-bioinformatics"
     🔆 lit.link,"https://lit.link/myon123"
     🌳 Linktree,"https://linktr.ee/myon123"
-    🐦 X (Twitter),"https://twitter.com/myonitbusiness"
+    🐦 X (Twitter),"https://x.com/myonitbusiness"
 ```
 
 ## 🧑‍💻 Profile
@@ -40,7 +40,7 @@ profile:
   motto: "I build practical tools and templates you can run today."
   links:
     github: "https://github.com/myon-bioinformatics"
-    twitter: "https://twitter.com/myonitbusiness"
+    twitter: "https://x.com/myonitbusiness"
     litlink: "https://lit.link/myon123"
     linktree: "https://linktr.ee/myon123"
     portfolio: "https://myon-bioinformatics.github.io/"
