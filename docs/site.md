@@ -488,6 +488,23 @@ diagram:
 
 📂 既存の入力メニューから `.toon`・`.mathml` / `.mml` を読み込むと、そのまま対応するフェンスとして編集できます。GraphML・SBML・CellML・phyloXML・MusicXML・SSML・KML・GPX・SVGなどはIronmateの既存XML識別を使い、ルートによる形式候補と原文を表示します。候補はXSD・意味・実行の検証結果ではありません。MathMLは既存の安全な表示経路へ、それ以外のXMLはエスケープしたコードへ渡します。Mermaid等の別レンダラーをこの入口に追加したわけではありません。
 
+### TOON の書き方（早見）
+
+`toon` フェンスの中は、この8つの書き方でできています。字下げは半角スペース2つです。
+
+| 書き方 | 意味 | 例 |
+| --- | --- | --- |
+| `キー: 値` | 値を1つ | `title: 月別の記事数` |
+| 字下げ | 上のキーの中身 | `axes:` の下に `x: water` |
+| `キー[n]: a,b,c` | n 個の値の並び | `labels[3]: 4月,5月,6月` |
+| `キー[n]{列,列}:` | n 行の表。下に1行ずつ `,` で区切る | `items[2]{label,state}:` |
+| `キー[n]:` の下に `- ` | 形のそろわない項目の並び。項目の中身は `- ` の後ろと、その下の字下げ | `series[2]:` の下に `- name: 開発` |
+| `- [n]: a,b` | 並びの中の並び | `rows[2]:` の下に `- [2]: 更新日,2026-12-18` |
+| `"…"` | 並びや表の中で `,` を含む文字、前後の空白、数字や `true` を文字として書くとき | `- [2]: 閲覧,"1,240"` |
+| `null`・`true`・`false` | 値なし・真偽 | `x[3]: 0,null,2` |
+
+`[n]` と実際の件数が合わないブロックは描かれず、📝 Better than Word では仕上がりに ⚠️ と、ブロックの何行目が違うかを出します。`card-board` のように `-` を含むキーはそのまま書けます。1ブロックは 65,536 バイトまで（`scene`・`slides` は原稿全体で 16 MiB まで）です。
+
 ### 手順と状態を並べる
 
 架空の申請フローを使った表示の見本です。以下の状態や数値はサンプル入力です。
@@ -1970,7 +1987,63 @@ stacked-bar:
       values[2]: 10,15
 ```
 
-立体のグラフ（`grid-height`、`graph` の `dims: 3`）は、Plotly を載せたページだけで描けるので、この手引きには置いていません。動く GIF を作る2つの部品（系列が線を引いていくもの、関節つきの鎖が動くもの）もありますが、📏 の決まりどおり手引きは止まった図だけにしています。
+#### `gif-series`：系列が線を引いていく GIF
+
+📏 の決まりどおり、手引きの図は動かしません。動く GIF の2つは原稿だけ載せます（📝 Better than Word に貼ると描けます）。`frames` はコマ数、`delay_cs` は1コマの長さ（1/100秒）、`smear: true` で残像、`highlights` で目印を付けます。
+
+````markdown
+```toon
+gif-series:
+  series[1]:
+    - name: 軌道
+      x[5]: 0,1,2,3,4
+      y[5]: 0,3,4,3,0
+  title: 投げたボールの軌道
+  x_title: 距離
+  y_title: 高さ
+  frames: 12
+```
+````
+
+#### `gif-chain`：関節つきの鎖が動く GIF
+
+`frames` の1項目が1コマで、節の座標 `[x, y]` を先頭から並べます。節の数はどのコマも同じにします。
+
+````markdown
+```toon
+gif-chain:
+  frames[3]:
+    - [3]:
+      - [2]: 0,0
+      - [2]: 1,0
+      - [2]: 2,0
+    - [3]:
+      - [2]: 0,0
+      - [2]: 1,0.5
+      - [2]: 2,0
+    - [3]:
+      - [2]: 0,0
+      - [2]: 1,1
+      - [2]: 2,0
+  title: 3つの節が曲がる
+```
+````
+
+#### `grid-height`：行列の値を高さにした立体のグラフ
+
+立体のグラフ（これと、`graph` に `dims: 3` を足したもの）は Plotly を載せたページだけで描けるので、原稿だけ載せます。行列は 64×64 まで。`connect: true` で隣どうしを線で結びます。
+
+````markdown
+```toon
+grid-height:
+  matrix[3]:
+    - [3]: 1,2,1
+    - [3]: 2,4,2
+    - [3]: 1,2,1
+  title: 3×3 の高さ
+  connect: true
+```
+````
 
 ### 🧱 そのほかの部品
 
@@ -1986,6 +2059,23 @@ caption:
   surface: band
   position: bottom
 ```
+
+#### `document-block`：名前を付けた文章のかたまり（色・書体・大きさ）
+
+`id` を付けた文章に、まとめて見た目を付けます。`text` は Markdown、`appearance` は `color`・`font`・`size`（px、1〜512）・`bold`・`italic` で、どれも省けます。📝 Better than Word の「文書ブロック」では、この `id` を選んで色・書体・大きさを直せます。ここには原稿だけ載せます（📝 Better than Word に貼ると描けます）。
+
+````markdown
+```toon
+document-block:
+  id: lead
+  label: リード文
+  text: "**今月の要点**：記事を 12 本公開しました。"
+  appearance:
+    color: "#194566"
+    size: 18
+    bold: true
+```
+````
 
 #### `hypothesis`：仮説・変数・軸をまとめた検証計画
 
@@ -2054,6 +2144,144 @@ blocks[3]:
       - [2]: 担当,Myon
 ```
 
+`blocks` の `type` は、上の `heading`・`stats`・`kv` のほかに次のものがあります。`details`・`card`・`section` の中には、さらに `blocks` を置けます。
+
+```toon
+blocks[9]:
+  - type: text
+    text: 本文の段落です。
+  - type: text
+    text: 補足は muted で薄くします。
+    muted: true
+  - type: output
+    text: "$ python -m pytest\n3 passed"
+  - type: table
+    caption: 月別の本数
+    headers[2]: 月,本数
+    rows[2]:
+      - [2]: 4月,12
+      - [2]: 5月,18
+  - type: badges
+    items[3]:
+      - 下書き
+      - text: 合格
+        status: pass
+      - text: 不合格
+        status: fail
+  - type: links
+    items[1]{label,href}:
+      書き方の手引き,"#handbook"
+  - type: revision
+    old: 12本
+    new: 18本
+  - type: details
+    summary: くわしく見る
+    blocks[1]:
+      - type: text
+        text: 折りたたみの中にも部品を置けます。
+  - type: card
+    title: カード
+    text: 見出しと本文をひとまとめにします。
+```
+
+`media-timeline` は、トラックとクリップを時間の帯に並べます。時間はマイクロ秒（1秒 = 1000000）です。
+
+```toon
+blocks[1]:
+  - type: media-timeline
+    label: 動画の構成
+    duration_us: 6000000
+    position_us: 1000000
+    tracks[2]:
+      - id: video
+        label: 映像
+        clips[2]{id,label,start_us,duration_us}:
+          intro,導入,0,2000000
+          body,本編,2000000,4000000
+      - id: audio
+        label: 音
+        clips[1]{id,label,start_us,duration_us}:
+          bgm,BGM,0,6000000
+```
+
+`tool-screen` は、道具の画面の型を `pattern` で選びます（`kanban`・`gantt`・`calendar`・`timeline`・`master-detail`・`inline-table`・`inbox`・`wizard`・`dashboard`・`facets`・`bulk`・`history`）。置くのは形だけで、カードを動かすなどの操作は付きません。
+
+```toon
+blocks[1]:
+  - type: tool-screen
+    pattern: kanban
+    columns[2]:
+      - id: todo
+        title: これから
+        items[1]{id,title}:
+          a,原稿を書く
+      - id: done
+        title: 済み
+        items[1]{id,title}:
+          b,図を描く
+```
+
+`tabs`（2〜8枚）と `progress` は、ページの中で1つだけの `id` が要るので、原稿だけ載せます。`section` は大きな見出し（h2）の付いた区画で、ページの見出しと並んでしまうので、これも原稿だけです。`progress` の `shape` は `bar`・`ring`・`ticks`・`tank`・`waffle` です。`image` は `src`・`alt`・`width`・`height`、`params` はスライダーやボタンの枠（動かすのは道具の側）です。`runbook`・`journal`・`study`・`file-capacity` は道具のページ専用で、原稿のフェンスには置けません。
+
+````markdown
+```toon
+blocks[3]:
+  - type: section
+    title: 区画
+    blocks[1]:
+      - type: kv
+        rows[1]:
+          - [2]: 状態,公開中
+  - type: tabs
+    id: months
+    tabs[2]:
+      - label: 4月
+        blocks[1]:
+          - type: text
+            text: 12本
+      - label: 5月
+        blocks[1]:
+          - type: text
+            text: 18本
+  - type: progress
+    id: writing
+    label: 進み具合
+    value: 7
+    maximum: 10
+    shape: ticks
+```
+````
+
+#### `ffss`：槽と弁の回路を計算して、グラフ・表・コマ送りにする
+
+FFSS が回路を計算し、条件ごとの線グラフ、最終値と総量の誤差の表、槽の中身のコマ送りを並べます。`tanks` が槽、`links` が弁（`tau` は時定数）、`cases` の `openings` が条件ごとの弁の開き、`observe` がグラフにする槽です。`checkpoints` を足すと、そのステップの値を表で比べます。描いた例は 🪄 4次元ポケットシミュレーションにあるので、ここには原稿だけ載せます。
+
+````markdown
+```toon
+ffss:
+  quantity: volume
+  unit: 薬の量（モデル量）
+  observe: blood
+  checkpoints[2]: 2,6
+  node_labels:
+    gut: 腸
+    blood: 血液
+  circuit:
+    dt: 1
+    t_end: 12
+    tanks[2]{name,area,volume}:
+      gut,1,100
+      blood,1,0
+    links[1]{law,src,dst,tau,delay}:
+      valve,gut,blood,2,0
+  cases[2]:
+    - label: 全開
+      openings[1]: 1
+    - label: 半分
+      openings[1]: 0.5
+```
+````
+
 #### `slides`：画像・スライド工房のレイヤーでスライドを描く（同じ寸法で1〜20枚）
 
 ```toon
@@ -2067,6 +2295,19 @@ slides[2]:
     layers[1]{id,kind,x,y,w,h,text,fontSize,fill}:
       b,text,24,60,272,60,変更後,28,"#157047"
 ```
+
+### 🏷️ フェンスの言語
+
+フェンスの1行目に書く言語名で、描き方が決まります。
+
+| 言語名 | 描かれ方 |
+| --- | --- |
+| `toon` | 最初のキーが部品の名前。キーがなく式が1行なら数式 |
+| `mathml` | MathML の数式（1行1タグの字下げでも書ける） |
+| `latex` | TeX の数式。ビルド時に MathML になる |
+| `python`・`markdown` など | コード。ビルド時に色が付く |
+| `text`・言語名なし | そのままの文字 |
+| `ascii-figure`・`dragowing-figure`・`pswb-blocks` | `toon` と同じ部品を JSON で書く形。新しく書くときは `toon` を使う |
 
 ## 🧰 道具のページを足す・作り直す
 
@@ -2113,7 +2354,16 @@ hints[1]{target,title,text}:
 ```
 ````
 
-ノートにある図を集めたページは `gather:` で作れます（🪄 は `kind: ffss` で、ノートの回路をすべて並べています）。
+ノートにある図を集めたページは `gather:` で作れます。ビルドのときに、その場所がほかの原稿の中身に置き換わります。`kind: <部品の名前>` はノートにあるその部品をすべて（🪄 は `kind: ffss` で、ノートの回路をすべて並べています）、`manuscripts: site` は下の「どこを直すと何が変わるか」の表、`pages: site` はサイトの全ページです。
+
+````markdown
+```toon
+gather:
+  kind: ffss
+```
+````
+
+バッククォート4つのフェンスの中は書き方の見本として扱われ、`gather:`・`ffss:`・`app:`・`video:` もそこでは動きません。
 
 ## 🗺️ どこを直すと何が変わるか
 

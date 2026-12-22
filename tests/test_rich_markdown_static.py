@@ -76,7 +76,11 @@ def moving(shown: str) -> list[str]:
 @pytest.mark.parametrize("path", [path for path, _ in ENTRIES])
 def test_every_catalogue_document_is_still_as_the_build_draws_it(path):
     source = RICH.preset_documents()[path]                              # 🧲 the handbook as shown: its examples gathered
-    assert not ANIMATED_SOURCE.search(source), path
+    import markdown as md
+
+    # 📗 the fences that are drawn: a GIF part named in prose, or shown as written in a ````markdown fence, draws nothing
+    drawn = [block["code"] for block in md.extract_code_blocks(source) if block["language"] != "markdown"]
+    assert not any(ANIMATED_SOURCE.search(code) for code in drawn), path
     assert moving(RICH.render_fragment(source, heading_ids=True)) == [], path
 
 

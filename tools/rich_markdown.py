@@ -996,7 +996,7 @@ def motion(text, draw=None):
 
     draw = draw or preview
     scenes = []
-    for page in md.split_slides(VIDEO_FENCE.sub("", text)):
+    for page in md.split_slides(_sub_outside_examples(VIDEO_FENCE, lambda _: "", text)):
         caption, cut, ms = page["title"].rpartition("|")
         if not (cut and ms.strip().isdigit()):
             caption, ms = page["title"], ""
@@ -1012,7 +1012,7 @@ def motion_look(text):
     """🎨 The tracks' appearance a manuscript writes in its ``video:`` TOON (``{appearance?, tracks?: [{id, appearance}]}``,
     one set per track and 🌐 one for all; a later block adds to an earlier one). The 🎬 page checks the fields."""
     look = {"appearance": {}, "tracks": []}
-    for body in TOON_FENCE.findall(text):
+    for body in TOON_FENCE.findall(_outside_examples(text)):
         if not body.startswith("video:"):
             continue
         video = _toon_codec().loads(body, strict=True)["video"] or {}
@@ -1419,9 +1419,9 @@ def panel(ui):
                       f'aria-label="{label}" accept="{",".join(formats)}">')
     # 📂 opens them: 📚 the notes in one pull-down (a lone note is a row), then each note made of others (a gather: fence) as a
     # row of its own: 📗 the handbook, 🗂️ every page of the site
-    gathers = [path for path, _ in entries if GATHER.search(read(path))]
+    gathers = [path for path, _ in entries if GATHER.search(_outside_examples(read(path)))]
     notes = [{"label": label, "value": page_key(path)} for path, label in entries if path not in gathers]
-    whole_site = [path for path in gathers if re.search(r"^\s*pages: site\s*$", GATHER.search(read(path))[1], re.M)]
+    whole_site = [path for path in gathers if re.search(r"^\s*pages: site\s*$", GATHER.search(_outside_examples(read(path)))[1], re.M)]
     note_paths = {page_key(path): path for path, _ in entries if path not in gathers}
     if len(note_paths) != len(notes) or "choose-document" in note_paths:
         raise ValueError("📂 📚 document keys must be unique")
@@ -1542,9 +1542,24 @@ def panel(ui):
 TOON_FENCE = re.compile(r"^```toon\n(.*?)^```[ \t]*$", re.M | re.S)
 
 
+def _outside_examples(text):
+    """A manuscript with its longer fences (4+ backticks: a notation shown, as 📗 the handbook does, not used) blanked.
+    Offsets stay, so a fence found here is cut from ``text`` itself."""
+    return re.sub(r"^(`{4,})[^\n]*\n.*?^\1[ \t]*$", lambda m: re.sub(r"[^\n]", " ", m[0]), text, flags=re.M | re.S)
+
+
+def _sub_outside_examples(pattern, fill, text):
+    """``pattern.sub(fill, text)`` for the fences a manuscript uses, leaving the ones it only shows as written."""
+    out, at = [], 0
+    for match in pattern.finditer(_outside_examples(text)):
+        out += [text[at:match.start()], fill(match)]
+        at = match.end()
+    return "".join(out) + text[at:]
+
+
 def ffss_blocks(text):
     """The values of a document's ``ffss:`` fences, in order; one that does not decode is refused (FFSS checks the rest)."""
-    return [_toon_codec().loads(body, strict=True)["ffss"] for body in TOON_FENCE.findall(text) if body.startswith("ffss:")]
+    return [_toon_codec().loads(body, strict=True)["ffss"] for body in TOON_FENCE.findall(_outside_examples(text)) if body.startswith("ffss:")]
 
 
 @functools.cache
@@ -1760,18 +1775,17 @@ def gathered_markdown(text, notes):
                 or not re.fullmatch(r"[a-z][a-z0-9-]*", kind):
             raise ValueError(f"🧲 gather names one kind or the site's manuscripts: {match[0]!r}")
         found = [(title, path, body) for title, path, note in notes
-                 for body in TOON_FENCE.findall(note) if body.startswith(f"{kind}:")]
+                 for body in TOON_FENCE.findall(_outside_examples(note)) if body.startswith(f"{kind}:")]
         if not found:
             raise ValueError(f"🧲 no note holds a {kind}: fence")
         return "\n\n".join(f"## {title}\n\n原稿：`{path}`\n\n```toon\n{body}```" for title, path, body in found)
-    return GATHER.sub(fill, text)
+    return _sub_outside_examples(GATHER, fill, text)
 
 
 def _app_fences(text, tool=r"\S*"):
     """🧰 The ``app: <id>`` fences a manuscript places, outside longer fences that only show how one is written: below its
     ``app:`` line a fence may carry the app's own TOON (its words, say), so what the app says is written in the manuscript too."""
-    shown = re.sub(r"^(`{4,})[^\n]*\n.*?^\1[ \t]*$", lambda m: re.sub(r"[^\n]", " ", m[0]), text, flags=re.M | re.S)
-    return list(re.finditer(rf"^```toon\napp: ?({tool})\n((?:(?!```).*\n)*?)```[ \t]*$\n?", shown, re.M))
+    return list(re.finditer(rf"^```toon\napp: ?({tool})\n((?:(?!```).*\n)*?)```[ \t]*$\n?", _outside_examples(text), re.M))
 
 
 def app_named(text):
