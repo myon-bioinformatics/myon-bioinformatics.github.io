@@ -195,26 +195,18 @@ jobs:
 
       - name: Build Composition Studio and deliver molecule and flow modules
         run: python3 -S .test-deps/operations/NagoyAction/nagoyaction.py run pipelines/pages-browser-modules.toml --from tone
+      # 📦 The clipboard regression runs beside the rest of this job, per browser (see the clipboard job).
+      - name: Upload the staged site for the clipboard regression
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ format('staged-site-{0}', github.run_attempt) }}
+          path: _site/
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 1
 
       - name: Serve built site and wait until ready
         run: python3 -S -m scripts.ci_checks pages-serve --site _site --port 8000
-
-      # 📋 tests/studio_routes_browser.py on the staged site (Python Playwright): Chromium, and Firefox and WebKit on a pull request
-      - name: Verify clipboard import and the music editor on the staged site
-        env:
-          STUDIO_BROWSERS: ${{ github.event_name == 'pull_request' && 'chromium,firefox,webkit' || 'chromium' }}
-          STUDIO_ORIGIN: http://127.0.0.1:8000
-          STUDIO_CLIPBOARD_EVIDENCE: build/studio-clipboard
-        run: python3 -S -m scripts.ci_checks pages-clipboard
-
-      - name: Preserve studio clipboard browser evidence
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: studio-clipboard-evidence
-          path: build/studio-clipboard/
-          if-no-files-found: ignore
-          retention-days: 14
 
       - name: Exercise audio and map clipboard from the staged Pages artifact
         run: python3 -S -m scripts.ci_checks pages-audio-clipboard
@@ -241,6 +233,55 @@ jobs:
         with:
           name: ${{ format('github-pages-{0}', github.run_attempt) }}
 
+  # 📋 tests/studio_routes_browser.py on the staged site (Python Playwright), one job per browser:
+  # Chromium, and Firefox and WebKit on a pull request. Serial in build it was the Pages tail
+  # (median 343s on a pull request, worst 1100s on 2026-12-22), so it runs beside build now.
+  clipboard:
+    needs: build
+    timeout-minutes: 15
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: ${{ github.event_name == 'pull_request' && fromJSON('["chromium","firefox","webkit"]') || fromJSON('["chromium"]') }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event_name == 'workflow_run' && 'main' || github.sha }}
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "latest"
+          python-version: "3.15"
+          enable-cache: false
+
+      - name: Download the staged site
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ format('staged-site-{0}', github.run_attempt) }}
+          path: _site
+
+      - name: Serve built site and wait until ready
+        run: python3 -S -m scripts.ci_checks pages-serve --site _site --port 8000
+
+      - name: Verify clipboard import and the music editor on the staged site
+        timeout-minutes: 10
+        env:
+          STUDIO_BROWSERS: ${{ matrix.browser }}
+          STUDIO_ORIGIN: http://127.0.0.1:8000
+          STUDIO_CLIPBOARD_EVIDENCE: build/studio-clipboard
+        run: python3 -S -m scripts.ci_checks pages-clipboard
+
+      - name: Preserve studio clipboard browser evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: studio-clipboard-evidence-${{ matrix.browser }}
+          path: build/studio-clipboard/
+          if-no-files-found: ignore
+          retention-days: 14
+
   # Deployment job
   deploy:
     timeout-minutes: 15
@@ -249,7 +290,7 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
-    needs: build
+    needs: [build, clipboard]
     steps:
       - name: Deploy to GitHub Pages
         id: deployment
