@@ -278,7 +278,7 @@ const action = () => {
   };
 };
 let room, booting, asked = 0, manuscriptVersion = 0, later;
-const initialPreset = cfg.source, initialFragment = article.innerHTML;   // 📂 the header's 📗 row and 📚 pull-down open the documents
+const initialPreset = cfg.source, initialFragment = article.innerHTML;   // 📂 the header's 📚 pull-down opens the documents
 let presetValue = initialPreset, presetText = box.value;
 const fieldsPanel = at('fields'), fieldForm = at('field-form'), library = cfg.document_library;
 fieldForm.addEventListener('submit', event => event.preventDefault());
@@ -1707,12 +1707,10 @@ def panel(ui):
         label = html.escape(f'{name}（{"/".join(formats)}）', quote=True)
         inputs.append(f'<input class="ui-input" type="file" id="rich-markdown-{key}" data-chrome-io="{label}" '
                       f'aria-label="{label}" accept="{",".join(formats)}">')
-    # 📂 opens them: 📚 the notes in one pull-down (a lone note is a row), then each note made of others (a gather: fence) as a
-    # row of its own: 📗 the handbook, 🗂️ every page of the site
-    # The handbook always has its own 📗 row, even when a gradation test
-    # intentionally strips its gather fence. Do not consume a note slot for it.
+    # 📂 opens them: 📚 the handbook and the other notes in one pull-down, and 🗂️ every page of the site as a row of its own.
+    # The handbook stays in that pull-down even when a gradation test strips its gather fence.
     matches = {path: GATHER.search(_outside_examples(read(path))) for path, _ in entries}
-    gathers = [path for path, match in matches.items() if path == SOURCE or match]
+    gathers = [path for path, match in matches.items() if path != SOURCE and match]
     notes = [{"label": label, "value": page_key(path)} for path, label in entries if path not in gathers]
     whole_site = [path for path in gathers if (match := matches[path]) and re.search(r"^\s*pages: site\s*$", match[1], re.M)]
     note_paths = {page_key(path): path for path, _ in entries if path not in gathers}
@@ -1720,7 +1718,7 @@ def panel(ui):
         raise ValueError("📂 📚 document keys must be unique")
     # Reserve the first choice so the first real document can be selected on a native dropdown.
     if len(notes) > 23:
-        raise ValueError(f"📂 📚 lists up to 23 notes beside the handbook, not {len(notes)}")
+        raise ValueError(f"📂 📚 lists up to 23 notes, not {len(notes)}")
     opens = ([{"label": "📚 ライブラリから選択", "key": "note",
                "options": [{"label": "ライブラリから選択", "value": "choose-document"}, *notes]}] if len(notes) > 1
              else [{"label": note["label"], "key": note["value"]} for note in notes])

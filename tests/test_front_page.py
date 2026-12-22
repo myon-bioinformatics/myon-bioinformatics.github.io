@@ -375,7 +375,7 @@ def test_rich_markdown_presets_keep_blocks_and_styles_in_the_safe_preview(page, 
     notes = page.locator('#tools-chrome [data-chrome-choice="note"] option')
     expect(page.locator("#rich-markdown-document")).to_be_visible()
     expect(box).to_be_hidden()
-    gathers = [path for path, _ in rich.preset_entries() if rich.GATHER.search(SITE_READ(path))]
+    gathers = [path for path, _ in rich.preset_entries() if path != rich.SOURCE and rich.GATHER.search(SITE_READ(path))]
     assert notes.evaluate_all("nodes => nodes.map(node => [node.value, node.textContent])") == [
         ["choose-document", "ライブラリから選択"],
         *([rich.page_key(path), label] for path, label in rich.preset_entries() if path not in gathers)]
@@ -2045,15 +2045,12 @@ def edit_manuscript(page):
 
 
 def open_document(page, path):
-    """📂 Open a shipped document as a visitor does: 📗 the handbook's row, or 📚 a note from the pull-down."""
+    """📂 Open a shipped document as a visitor does: 📚 the handbook and the notes from the pull-down."""
     from tools import rich_markdown as rich
     menu = page.locator('#tools-chrome [data-menu="open"]')
     if not menu.evaluate("d => d.open"):
         menu.locator("> summary").click()
-    if path == rich.SOURCE:
-        menu.locator('[data-chrome-action="handbook"]').click()
-    else:
-        menu.locator('[data-chrome-choice="note"]').select_option(rich.page_key(path))
+    menu.locator('[data-chrome-choice="note"]').select_option(rich.page_key(path))
 
 
 def choose(page, control, value):

@@ -23,14 +23,11 @@ SITE_READ = __import__("runpy").run_path(str(Path(__file__).resolve().parents[1]
 
 
 def open_document(page, path):
-    """📂 Open a shipped document from the header: 📗 the handbook's row, or 📚 a note from the pull-down."""
+    """📂 Open a shipped document from the header: 📚 the handbook and the notes from the pull-down."""
     menu = page.locator('#tools-chrome [data-menu="open"]')
     if not menu.evaluate("d => d.open"):
         menu.locator("> summary").click()
-    if path == "docs/site.md#handbook":
-        menu.locator('[data-chrome-action="handbook"]').click()
-    else:
-        menu.locator('[data-chrome-choice="note"]').select_option(path.partition('#')[2] or Path(path).stem)
+    menu.locator('[data-chrome-choice="note"]').select_option(path.partition('#')[2] or Path(path).stem)
 
 
 @pytest.fixture(scope="module")

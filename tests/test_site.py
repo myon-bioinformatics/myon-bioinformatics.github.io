@@ -141,12 +141,12 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
     rich = _front()._rich_markdown()
     open_slot, save_slot = (re.search(rf'<div data-chrome-slot="{slot}">(.*?)</div>', own, re.S)[1] for slot in ("open", "save"))
     assert re.findall(r'data-chrome-action="([a-z0-9-]+)">([^<]+)<', save_slot) == list(rich.SAVES.items())   # 💾 the same order as 📂
-    # 📂 opens the documents: 📗 the handbook as a row, 📚 the notes as a pull-down, in the catalogue's order
-    gathers = [path for path, _ in rich.preset_entries() if rich.GATHER.search(SITE_READ(path))]
+    # 📂 opens the documents: 📚 the handbook and the notes in one pull-down, 🗂️ the whole site as its own row
+    gathers = [path for path, _ in rich.preset_entries() if path != rich.SOURCE and rich.GATHER.search(SITE_READ(path))]
     notes = [(rich.page_key(path), label) for path, label in rich.preset_entries() if path not in gathers]
     assert re.findall(r'<option value="([a-z0-9-]+)">([^<]+)</option>', open_slot) == [("choose-document", "ライブラリから選択"), *notes]
     assert re.findall(r'data-chrome-action="([a-z0-9-]+)">([^<]+)<', open_slot) == [
-        ('handbook', '📗 書き方の手引き'), ('site-pages', '🗂️ サイトの全ページ')]   # 📗 and 🗂️ are made of other notes
+        ('site-pages', '🗂️ サイトの全ページ')]   # 🗂️ is made of the other pages
     config = json.loads(re.search(r'<script type="application/json" id="rich-markdown-config">(.*?)</script>', panel)[1])
     # Offline builds advertise no optional renderers; a wired build advertises
     # the registered grammars, not just the languages in the sample document.
