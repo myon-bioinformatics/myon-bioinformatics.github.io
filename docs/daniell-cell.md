@@ -412,8 +412,36 @@ python -S DRAgoWing/dragowing.py --ffss records.jsonl --id E34 --x step --y anod
 
 ## ネルンストの式（SSIS `daniell_cell_reference`）
 
-```mathml
-<math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><mrow><mi>E</mi><mo>=</mo><msup><mi>E</mi><mo>∘</mo></msup><mo>−</mo><mfrac><mrow><mi>R</mi><mi>T</mi></mrow><mrow><mn>2</mn><mi>F</mi></mrow></mfrac><mi>ln</mi><mfrac><mrow><mo>[</mo><msup><mtext>Zn</mtext><mrow><mn>2</mn><mo>+</mo></mrow></msup><mo>]</mo></mrow><mrow><mo>[</mo><msup><mtext>Cu</mtext><mrow><mn>2</mn><mo>+</mo></mrow></msup><mo>]</mo></mrow></mfrac></mrow></math>
+```toon
+math:
+  row[7]:
+    - E
+    - op: =
+    - sup[2]:
+        - E
+        - op: ∘
+    - op: −
+    - frac[2]:
+        - row[2]: R,T
+        - row[2]: 2,F
+    - ln
+    - frac[2]:
+        - row[3]:
+            - op: "["
+            - sup[2]:
+                - text: Zn
+                - row[2]:
+                    - 2
+                    - op: +
+            - op: "]"
+        - row[3]:
+            - op: "["
+            - sup[2]:
+                - text: Cu
+                - row[2]:
+                    - 2
+                    - op: +
+            - op: "]"
 ```
 
 | 区分 | 担当リポジトリ | 役割 |

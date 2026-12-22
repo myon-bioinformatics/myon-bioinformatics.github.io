@@ -46,8 +46,27 @@ graph:
 
 ## 運動方程式と同時停止条件（SSIS `inverted_pendulum_reference`）
 
-```mathml
-<math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><mrow><mi>ℓ</mi><msup><mi>θ</mi><mo>″</mo></msup><mo>=</mo><mi>g</mi><mi>θ</mi><mo>−</mo><mi>a</mi><mo>(</mo><mi>t</mi><mo>)</mo><mo>;</mo><msub><mi>θ</mi><mn>1</mn></msub><mo>=</mo><mfrac><msub><mi>θ</mi><mn>0</mn></msub><mn>2</mn></mfrac></mrow></math>
+```toon
+math:
+  row[14]:
+    - ℓ
+    - sup[2]:
+        - θ
+        - op: ″
+    - op: =
+    - g
+    - θ
+    - op: −
+    - a
+    - op: (
+    - t
+    - op: )
+    - op: ;
+    - sub[2]: θ,1
+    - op: =
+    - frac[2]:
+        - sub[2]: θ,0
+        - 2
 ```
 
 ## FFSS 離散積分・面積則の確認（`fluidlib/inverted_pendulum.py`）

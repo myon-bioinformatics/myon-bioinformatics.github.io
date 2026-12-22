@@ -49,8 +49,28 @@ graph:
 
 ## ジュール熱と変圧器の式（SSIS `ac_transmission_reference`）
 
-```mathml
-<math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><mrow><msub><mi>P</mi><mtext>loss</mtext></msub><mo>=</mo><msup><mrow><mo>(</mo><mfrac><mi>P</mi><mi>V</mi></mfrac><mo>)</mo></mrow><mn>2</mn></msup><mi>R</mi><mo>;</mo><mfrac><msub><mi>V</mi><mn>2</mn></msub><msub><mi>V</mi><mn>1</mn></msub></mfrac><mo>=</mo><mfrac><msub><mi>N</mi><mn>2</mn></msub><msub><mi>N</mi><mn>1</mn></msub></mfrac></mrow></math>
+```toon
+math:
+  row[8]:
+    - sub[2]:
+        - P
+        - text: loss
+    - op: =
+    - sup[2]:
+        - row[3]:
+            - op: (
+            - frac[2]: P,V
+            - op: )
+        - 2
+    - R
+    - op: ;
+    - frac[2]:
+        - sub[2]: V,2
+        - sub[2]: V,1
+    - op: =
+    - frac[2]:
+        - sub[2]: N,2
+        - sub[2]: N,1
 ```
 
 | 送電電圧 (P=1000W, R=2Ω) | 電流 I | 送電損失 I²R | 届く電力 |

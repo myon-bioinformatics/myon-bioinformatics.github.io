@@ -30,12 +30,46 @@ series:
 
 ## 質量保存と硝化反応
 
-```mathml
-<math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><mrow><msub><mi>M</mi><mtext>in</mtext></msub><mo>=</mo><msub><mi>M</mi><mtext>nitrified</mtext></msub><mo>+</mo><msub><mi>M</mi><mtext>trapped</mtext></msub><mo>+</mo><msub><mi>M</mi><mtext>effluent</mtext></msub><mo>+</mo><msub><mi>M</mi><mtext>cleaned</mtext></msub></mrow></math>
+```toon
+math:
+  row[9]:
+    - sub[2]:
+        - M
+        - text: in
+    - op: =
+    - sub[2]:
+        - M
+        - text: nitrified
+    - op: +
+    - sub[2]:
+        - M
+        - text: trapped
+    - op: +
+    - sub[2]:
+        - M
+        - text: effluent
+    - op: +
+    - sub[2]:
+        - M
+        - text: cleaned
 ```
 
-```mathml
-<math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><mrow><msub><mtext>NH</mtext><mn>3</mn></msub><mo>→</mo><msubsup><mtext>NO</mtext><mn>2</mn><mo>-</mo></msubsup><mo>→</mo><msubsup><mtext>NO</mtext><mn>3</mn><mo>-</mo></msubsup></mrow></math>
+```toon
+math:
+  row[5]:
+    - sub[2]:
+        - text: NH
+        - 3
+    - op: →
+    - subsup[3]:
+        - text: NO
+        - 2
+        - op: "-"
+    - op: →
+    - subsup[3]:
+        - text: NO
+        - 3
+        - op: "-"
 ```
 
 ## パラメータと運転状態

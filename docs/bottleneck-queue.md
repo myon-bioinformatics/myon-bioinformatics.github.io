@@ -29,8 +29,20 @@ series:
 
 ## 離散時間の台数保存則
 
-```mathml
-<math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><mrow><msub><mi>N</mi><mtext>in</mtext></msub><mo>=</mo><msub><mi>N</mi><mtext>out</mtext></msub><mo>+</mo><msub><mi>N</mi><mtext>queue</mtext></msub></mrow></math>
+```toon
+math:
+  row[5]:
+    - sub[2]:
+        - N
+        - text: in
+    - op: =
+    - sub[2]:
+        - N
+        - text: out
+    - op: +
+    - sub[2]:
+        - N
+        - text: queue
 ```
 
 ## パラメータと運転状態

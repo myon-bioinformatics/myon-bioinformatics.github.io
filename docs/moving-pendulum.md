@@ -49,8 +49,59 @@
 
 ## 運動方程式・駆動力・解析式（SSIS `moving_pendulum_reference`）
 
-```mathml
-<math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><mrow><mover><mi>θ</mi><mo>¨</mo></mover><mo>=</mo><mo>−</mo><mfrac><msqrt><mrow><msup><mi>g</mi><mn>2</mn></msup><mo>+</mo><msup><mi>a</mi><mn>2</mn></msup></mrow></msqrt><mi>l</mi></mfrac><mi>sin</mi><mo>(</mo><mi>θ</mi><mo>−</mo><mi>α</mi><mo>)</mo><mo>,</mo><mi>α</mi><mo>=</mo><mi>arctan</mi><mfrac><mi>a</mi><mi>g</mi></mfrac><mo>,</mo><mi>F</mi><mo>=</mo><mo>(</mo><mi>M</mi><mo>+</mo><mi>m</mi><mo>)</mo><mi>a</mi><mo>−</mo><mi>m</mi><mi>l</mi><mo>(</mo><mover><mi>θ</mi><mo>¨</mo></mover><mi>cos</mi><mi>θ</mi><mo>−</mo><msup><mover><mi>θ</mi><mo>˙</mo></mover><mn>2</mn></msup><mi>sin</mi><mi>θ</mi><mo>)</mo></mrow></math>
+```toon
+math:
+  row[36]:
+    - over[2]:
+        - θ
+        - op: ¨
+    - op: =
+    - op: −
+    - frac[2]:
+        - sqrt:
+            row[3]:
+              - sup[2]: g,2
+              - op: +
+              - sup[2]: a,2
+        - l
+    - sin
+    - op: (
+    - θ
+    - op: −
+    - α
+    - op: )
+    - op: ","
+    - α
+    - op: =
+    - arctan
+    - frac[2]: a,g
+    - op: ","
+    - F
+    - op: =
+    - op: (
+    - M
+    - op: +
+    - m
+    - op: )
+    - a
+    - op: −
+    - m
+    - l
+    - op: (
+    - over[2]:
+        - θ
+        - op: ¨
+    - cos
+    - θ
+    - op: −
+    - sup[2]:
+        - over[2]:
+            - θ
+            - op: ˙
+        - 2
+    - sin
+    - θ
+    - op: )
 ```
 
 | 状態・領域 | 平衡角 / 振幅 | 周期・時間発展 | 台を引く力 $F$ |
