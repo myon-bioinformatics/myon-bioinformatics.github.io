@@ -1874,7 +1874,8 @@ globalThis.Worker = class extends EventTarget {
 const input = new EventTarget(), status = {textContent: "loading"};
 const chat = {box: {id: "tools-chat"}, ready(value = true) { this.canSend = value; }, status(value) { status.textContent = value; },
   warm(offer) { this.offer = offer; }};   // 🔥 offered, never taken here
-const talk = Object.assign(new EventTarget(), {open: true, querySelector: selector => selector === "[data-chat-input]" ? input : status});   // 💬 the header's chat, open as the script runs
+const talk = Object.assign(new EventTarget(), {open: true, querySelector: selector => selector === "[data-chat-input]" ? input : status,
+  closest: () => ({lang: "ja"})});   // 💬 the header's chat, open as the script runs, in a Japanese chrome
 globalThis.pswbChat = {bindChat: () => [chat]};
 globalThis.uiViews = {current: "home"};
 globalThis.location = {href: "https://portfolio.test/tools/", hash: "", search: ""};
@@ -1944,14 +1945,20 @@ def test_chat_in_chromium_is_shared_by_the_front_page_header():
                 page.wait_for_selector('.ui-chrome[data-js]')
                 page.wait_for_timeout(800)
                 status = "document.querySelector('.ui-chrome [data-chat-status]').textContent"
-                assert seen == [] and page.evaluate(status).startswith('💤'), seen                    # idle: nothing starts here
+                assert seen == [] and page.evaluate(status) == CHAT.WORDS['script_asleep_en'], seen    # idle: nothing starts here (🌐 said in English, #761)
                 page.hover('.ui-chrome [data-menu=chat] > summary')                                    # a hand on 💬: 🐍 starts in its room
                 page.wait_for_function(f"() => /Pyodide/.test({status})")
                 page.wait_for_timeout(300)
-                assert seen == ['pyodide.mjs'], seen
+                assert seen == ['pyodide.mjs'] and page.evaluate(status) == CHAT.WORDS['script_python_loading_en'], seen
                 page.click('.ui-chrome [data-menu=chat] > summary')
                 page.wait_for_selector('.ui-chrome [data-chat-input]')
                 assert seen == ['pyodide.mjs'] and page.evaluate('location.hash') == ''
+                # 🔥 the offer speaks the English page's language too, its buttons beside 😀＋ on one row (#761)
+                offer = page.locator('.ui-chrome .ui-chat-msg').first
+                sync_api.expect(offer.locator('.ui-chat-body')).to_have_text(CHAT.WORDS['script_warm_en'])
+                sync_api.expect(offer.locator('[data-chat-warm] button')).to_have_text(['🔥 Warm up', 'Later'])
+                assert offer.evaluate("m => new Set([...m.querySelectorAll('[data-chat-warm] button, [data-chat-react]')]"
+                                      ".map(e => Math.round(e.getBoundingClientRect().top))).size") == 1
             finally:
                 browser.close()
 
@@ -3145,13 +3152,24 @@ def test_chat_manuscript_says_what_the_code_does():
     assert sorted(step['command'] for book in books for step in book['runbook']['steps']) == sorted(
         [example for *_, examples, _, _ in CHAT.COMMANDS.values() for example in examples] + list(CHAT.TYPOS))
     chips = PAGES.chat_tool()['💬']['chat']['chips']
-    assert chips == [(f'{icon} /{name}', examples[0]) for name, (icon, _, _, examples, _, chip) in CHAT.COMMANDS.items() if chip]
-    assert [label.split(' /')[1] for label, _ in chips] == ['help', 'here', 'ask']
+    assert chips == [(f'{icon} ' + re.match(r'/\S+(?:\s+--\S+)*', example)[0], example)
+                     for icon, _, _, examples, _, chip in CHAT.COMMANDS.values() if chip for example in examples]
+    assert [label.split(' ', 1)[1] for label, _ in chips] == ['/help', '/here', '/ask', '/ask --nli']   # ⚖️ --nli has a way in (#761)
     script = PAGES.CHAT_JS
     assert script.count('\\/ask') == 1 and 'const ASK = /^\\s*\\/ask' in script                     # 🤖 one /ask pattern in the page
     assert script.index('generateAnswer.plan().model') < script.index('await judgeAsk(text,reply)')    # 🧠 no model fits: guard before the NLI judge, messages, or tools
     assert all('/' + name in CHAT.WORDS['script_ask_unavailable'] for name in ('find', 'guide', 'here'))
     assert '107 MB' in CHAT.COMMANDS['ask'][2] and '107 MB' in CHAT.WORDS['script_nli_loading']   # ⚖️ q8, not the fp32 size
+    # ⚖️ #761: the judge is seen where /ask is — its size and when it runs in /help, beside the 🔥 offer, why it does not run with no
+    # 🤖, and an --nli that Jev settled alone says the judge was not read
+    assert all('107 MB' in text for text in (CHAT.WORDS['script_warm'], CHAT.WORDS['script_warm_en'], CHAT.WORDS['script_nli_unavailable'], CHAT.WORDS['ask_nli_skipped']))
+    assert '--nli' in CHAT.COMMANDS['ask'][2] and '560 MB' in CHAT.COMMANDS['ask'][2] and 'words.script_nli_unavailable' in script
+    assert 'return {skipped:true}' in script and 'nli_skipped:!!nli.skipped' in script
+    assert CHAT.WORDS['ask_nli_skipped'] in CHAT.ask_html('答え', 3, 1.0, nli_skipped=True) and CHAT.WORDS['ask_nli_skipped'] not in CHAT.ask_html('答え', 3, 1.0)
+    # 🌐 #761: what the chat says of itself has its English words (🔥 the offer, ⏳ 🐍 loading, 💤 asleep), none Japanese
+    for name in ('script_warm', 'script_warm_frugal', 'script_python_loading', 'script_asleep'):
+        assert not re.search(r'[\u3040-\u30ff\u3400-\u9fff]', CHAT.WORDS[name + '_en']), name
+    assert 'chat.warm({ask: frugal ?' in script and 'sayPython("script_python_loading", {busy: true})' in script
     assert '470 MB' not in CHAT.COMMANDS['ask'][2] + CHAT.WORDS['script_nli_loading'] + CHAT.WORDS['page_expect_ask']
     assert 'cfg.report.rows' in script and 'cfg.report.cell' in script and '120' not in script
 
