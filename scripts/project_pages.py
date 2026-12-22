@@ -9,13 +9,13 @@ site for tests and local previews. CI compares two independent generations byte 
 
 The 🧰 Tools cards (scripts/front_page.py ``PORTAL``) list the practical pages, each one working on what the visitor brings:
 the 💬 cross-repo chat (scripts/chat.py, run by Pyodide in the page; its card's ``record`` indexes the other repositories at deploy
-time, ``--record``) and PySaiyanWeBoo's own tool documents (🧾 the JUnit reader, which shares a bounded summary with the chat), published with
+time, ``--record``; 🧾 test results are shared in that chat), published with
 the portfolio's shortcut label and icons, and 🪐 the world (scripts/world.py: the village, 🏫 the school, 🗼 the parallel
 cities and the other areas in the screen's #worlds panel). Repository guides retain their features and verification; the Portfolio
 publishes the registered public GIF demonstrations from pinned original guide specs, separately from CI evidence.
 
 🧰 Every tool, built here or in another repository, is a #panel of one screen, ``tools/index.html`` (``render_shell``): this
-site's own are made by the function each card names (``make``: ``card_parts``, hash-locked, keyed ``folder/#name``), the others'
+site's own are made by the function each card names (``make``: ``card_parts``, keyed ``folder/#name``, not in the shared-asset receipt), the others'
 are built in their folders (``build``, at deploy time: ``--record``), and none is published as a page of its own. One card places
 a tool everywhere: its #panel, 🚪, 🏠, its folder, README's table and what is recorded for it. The two
 pages (the site and the screen) share one chrome, ``add_site_chrome()``: 🧰 PySaiyanWeBoo's board with the clock, 🏠 ⭐ ⚙️ and
@@ -2170,7 +2170,7 @@ def main(argv=None):
     parser.add_argument('--record-samples', type=Path, metavar='DIR',
                         help="🎥 record a moving sample of every repository's Pages and of every 🧰 Tools card's page under DIR/media/pages/ (Chromium; best effort)")
     parser.add_argument('--record', type=Path, metavar='DIR',
-                        help="📼 what the cards record at deploy time, under DIR (each card's record: 💬 media/chat/), and 🧰 the tools the cards build from other repositories' default branches (DIR/tools/<id>/)")
+                        help="📼 what is recorded at deploy time, under DIR (guide demos, each card's record: 💬 media/chat/), and 🧰 the tools the cards build from other repositories' default branches (DIR/tools/<id>/)")
     args = parser.parse_args(argv)
     for target in (args.output, args.stage, args.copy_source):
         if target:
