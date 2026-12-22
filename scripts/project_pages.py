@@ -580,8 +580,13 @@ async function show(text, format, name, pdbId = null) {
   if (!viewer) {   // 🧊 3Dmol needs WebGL and throws a raw TypeError without it: ask the browser once and say so in the page's words
     const gl = document.createElement("canvas").getContext("webgl");
     gl?.getExtension("WEBGL_lose_context")?.loseContext();
-    if (!gl) throw Error(words.unavailable);
-    viewer = createViewer(view, {backgroundColor: "white", backgroundAlpha: 0});
+    const en = (home.closest?.("[lang]")?.lang || "ja") !== "ja";
+    if (!gl) throw Error(en ? words.unavailable_en : words.unavailable);
+    try { viewer = createViewer(view, {backgroundColor: "white", backgroundAlpha: 0}); }
+    catch {
+      view.replaceChildren();
+      throw Error(en ? words.viewer_failed_en : words.viewer_failed);
+    }
   }
   viewer.clear();
   shown = null;

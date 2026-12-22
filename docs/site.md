@@ -3214,7 +3214,7 @@ PDB・mmCIF・SDF・XYZ のファイルか PDB ID の原子を 3Dmol で回し�
 
 ```toon
 app: molecule
-words[87]{name,text}:
+words[90]{name,text}:
   geometry-contact,📏 すべて
   hydrogen-bond-candidate,🔗 水素結合
   salt-bridge-candidate,⚡ 塩橋
@@ -3265,6 +3265,9 @@ words[87]{name,text}:
   others,その他の接触
   noscript,3D 表示には JavaScript が必要です。
   unavailable,3D 表示を開始できません（この端末では WebGL が使えません）。別のブラウザーや端末でお試しください。
+  unavailable_en,3D rendering could not start because WebGL is unavailable. Try another browser or device.
+  viewer_failed,3D 表示を開始できません。ブラウザーを再読み込みしてお試しください。
+  viewer_failed_en,3D rendering could not start. Reload the browser and try again.
   atoms_share,"{count} 原子 · {share}%"
   element_total,"表示モデル · {count} 原子（Jmol 元素色）"
   official,"RCSB PDB ID {id} · 公式の原本mmCIFと構造注釈（SSISの推定接触とは別）"

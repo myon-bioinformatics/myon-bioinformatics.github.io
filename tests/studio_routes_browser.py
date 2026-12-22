@@ -1033,7 +1033,8 @@ def test_model_studio_says_it_cannot_draw_without_webgl(molecule_chromium):
         status = page.locator("#model-status")
         expect(status).to_have_text("3D描画を開始できません。TOON・JSON の編集・保存はできます。", timeout=30000)
         assert page.locator("#model-save").evaluate("el => el.hidden") is False
-        assert "WebGL" not in page.locator("#model-view").inner_text()
+        expect(page.locator("#model-view")).to_have_text(status.inner_text())
+        assert page.locator("#model-view").bounding_box()["height"] >= 240
         assert not modules and not errors
 
 
@@ -1192,6 +1193,31 @@ def test_etch_sketch_dials_draw_clamp_at_the_wall_and_shakes_recoat(staged_chrom
         target = ui.gif_targets(folder, [f"etch-sketch-{width}"], run_details=["timestamp"])
         target[f"etch-sketch-{width}"].write_bytes(ui.encode_gif(cam.shots, width=min(width, 600)))
         assert not errors, errors
+
+
+@pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged Pages artifact with MAKIMONO's 3dmol.mjs")
+@pytest.mark.parametrize("width", [320, 1280])
+def test_molecule_viewer_reports_no_webgl_without_raw_exception(molecule_chromium, width):
+    """A failed viewer initialization must not leak the provider's raw TypeError."""
+    origin = os.environ["STUDIO_ORIGIN"]
+    with molecule_chromium.new_context(viewport={"width": width, "height": 800}) as context:
+        page = context.new_page()
+        page.add_init_script("""{const get = HTMLCanvasElement.prototype.getContext;
+            HTMLCanvasElement.prototype.getContext = function (kind, ...rest) { return /webgl/.test(kind) ? null : get.call(this, kind, ...rest); };}""")
+        page.goto(f"{origin}/tools/#molecule")
+        for scheme in ("light", "dark"):
+            page.emulate_media(color_scheme=scheme)
+            heights = page.locator("#molecule-id, #molecule-fetch, #molecule-style").evaluate_all(
+                "nodes => nodes.map(n => n.getBoundingClientRect().height)")
+            assert heights == [48, 48, 48], heights
+        page.locator("#molecule-file").set_input_files(files=[
+            {"name": "atom.xyz", "mimeType": "text/plain", "buffer": b"1\natom\nC 0 0 0\n"}])
+        status = page.locator("#molecule-status")
+        expect(status).to_contain_text(re.compile(r"3D 表示を開始できません|3D rendering could not start"), timeout=30000)
+        assert "TypeError" not in status.inner_text()
+        assert "clearDepth" not in status.inner_text()
+        expect(page.locator("#molecule-measure")).to_be_disabled()
+        assert page.locator("#molecule-view").bounding_box()["height"] >= 280
 
 
 @pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged Pages artifact with MAKIMONO's 3dmol.mjs")
