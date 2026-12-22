@@ -1372,7 +1372,7 @@ def test_tool_route_emoji_are_unique_and_round_trip_without_browser():
     shell = PAGES.load_module('world_shell', 'scripts/world_shell.py')
     world = PAGES._world()
     assert shell._space_index(shell.SPACE_GROUPS) == shell.SPACES
-    assert list(shell.SPACES) == ['world', 'school', 'tokyo', 'london', 'paris', 'osaka', 'nagoya']
+    assert list(shell.SPACES) == ['world', 'school', 'nagoya', 'tokyo', 'osaka', 'london', 'paris']
     labels_by_href = {place['href']: place['label'] for place in places}
     for route, (spec, label) in shell.SPACES.items():
         assert f'./tools/#{route}' not in labels_by_href
@@ -4421,7 +4421,7 @@ def test_portfolio_worlds_share_one_engine_and_standalone_stays_self_contained()
 
     tree = shell.places(SimpleNamespace(example_data=read_spec, world_validate=validate_spec))
     specs = [spec for spec, _, _ in shell.SPACE_GROUPS]
-    assert specs == ['overworld', 'school', 'cities', 'nagoya']
+    assert specs == ['overworld', 'school', 'nagoya', 'cities']
     assert calls == [(action, spec) for spec in specs for action in ('read', 'validate')]
     assert len({id(place['floors']) for place in tree}) == len(tree)
     assert [place['route'] for place in tree] == list(shell.SPACES) and [floor['label'] for floor in tree[0]['floors']][-1] == '📷 実空間×仮想'
