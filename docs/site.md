@@ -3691,8 +3691,9 @@ hints[3]{target,title,text}:
 
 ```toon
 app: search
-words[16]{name,text}:
+words[17]{name,text}:
   query,検索語
+  placeholder,MinPy
   open,🔎 検索を開く
   paste,画像を貼る・選ぶ・落とす
   shot,画面を撮る

@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 MANUSCRIPT = 'docs/site.md#search'
 _rich = runpy.run_path(str(ROOT / 'tools/rich_markdown.py'))
 _WORDS = (
-    'query', 'open', 'paste', 'shot', 'crop', 'show', 'toon', 'accuracy',
+    'query', 'placeholder', 'open', 'paste', 'shot', 'crop', 'show', 'toon', 'accuracy',
     'keep', 'strike', 'drop', 'empty', 'waiting', 'loading', 'failed', 'ready',
 )
 
@@ -209,7 +209,7 @@ def search_panel(ui):
     body = (
         f'<main class="ui-page" id="search-workshop"><h1>{html.escape(TITLE)}</h1>'
         f'<div class="search-row"><label>{html.escape(WORDS["query"])} '
-        f'<input id="search-query" type="search" autocomplete="off"></label>'
+        f'<input id="search-query" type="search" autocomplete="off" placeholder="{html.escape(WORDS["placeholder"], quote=True)}"></label>'
         f'<button type="button" class="ui-button" id="search-open">{html.escape(WORDS["open"])}</button></div>'
         f'<div class="search-row"><label class="ui-button">{html.escape(WORDS["paste"])}'
         f'<input id="search-file" type="file" accept="image/*" hidden></label>'
@@ -218,7 +218,7 @@ def search_panel(ui):
         f'<button type="button" class="ui-button" id="search-toon-button">{html.escape(WORDS["toon"])}</button></div>'
         f'<p id="search-status" role="status">{html.escape(WORDS["waiting"])}</p>'
         f'<div id="search-shot" aria-label="{html.escape(WORDS["show"])}">'
-        f'<img id="search-image" alt="{html.escape(WORDS["show"])}" draggable="false" hidden><div id="search-crop" hidden></div></div>'
+        f'<img id="search-image" alt="{html.escape(WORDS["show"])}" decoding="async" draggable="false" hidden><div id="search-crop" hidden></div></div>'
         f'<ol id="search-lines"></ol><pre id="search-toon"></pre>'
         f'<script type="application/json" id="search-config">{config}</script></main>'
     )
