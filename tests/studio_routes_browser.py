@@ -1137,6 +1137,71 @@ def test_switching_tools_again_adds_nothing_to_the_screen(molecule_chromium, req
 
 
 @pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged Pages artifact")
+def test_switching_tools_takes_better_than_word_out_and_brings_its_preview_back(staged_chromium):
+    """♻️ #763: 📝 #better-than-word held ~3,674 elements (1.46 MiB) in the document while #maps showed, because its preview
+    frame kept the view in (PSWB views.js keeps a view with a nested frame, which would reload). The frame says
+    data-ui-reloads, so the view leaves with it, and when the view comes back the frame is built again with the same
+    document; the manuscript is kept. 📏 Its appearance row and controls stand 48px (8px steps)."""
+    origin = os.environ["STUDIO_ORIGIN"]
+    with staged_chromium.new_context(viewport={"width": 1280, "height": 936}) as context:
+        page = context.new_page()
+        errors = []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        assert page.goto(origin + "/tools/#better-than-word").ok
+        expect(page.locator("#better-than-word")).to_have_attribute("data-ui-view-ran", "", timeout=30000)
+        page.locator('[data-studio-inspector="rich-markdown-inspector"] > summary').click()
+        heights = page.evaluate("""() => ['rich-markdown-element', 'rich-markdown-appearance-font', 'rich-markdown-appearance-size',
+            'rich-markdown-appearance-color', 'rich-markdown-reset-appearance', 'rich-markdown-appearance-add', 'rich-markdown-layer']
+            .map(id => [id, Math.round(document.getElementById(id).getBoundingClientRect().height)])""")
+        assert all(height == 48 for _, height in heights), heights
+        menu = page.locator('#tools-chrome [data-menu="open"]')
+        menu.locator("> summary").click()
+        menu.locator('[data-chrome-choice="note"]').select_option(index=1)          # 📚 a shipped note: shown in the live frame
+        live = page.locator("#rich-markdown-live")
+        expect(live).to_be_visible(timeout=60000)
+        shown = page.frame_locator("#rich-markdown-live").locator("article")
+        expect(shown).not_to_be_empty(timeout=60000)
+        before, source = shown.inner_html(), page.locator("#rich-markdown-source").input_value()
+        page.evaluate("location.hash = 'maps'")
+        page.wait_for_function("uiViews.current === 'maps' && !document.getElementById('maps').hidden")
+        page.wait_for_function("() => !document.getElementById('better-than-word').childNodes.length")   # 🧹 out, its frame with it
+        assert page.evaluate("() => [document.getElementById('rich-markdown-live'), document.getElementById('rich-markdown-source')]") == [None, None]
+        page.evaluate("location.hash = 'better-than-word'")
+        page.wait_for_function("uiViews.current === 'better-than-word'")
+        expect(live).to_be_visible()
+        expect(shown).to_have_count(1, timeout=30000)                               # ↩️ built again, one article
+        page.wait_for_function("html => document.getElementById('rich-markdown-live').contentDocument?.querySelector('article')?.innerHTML === html", arg=before, timeout=30000)
+        assert page.locator("#rich-markdown-source").input_value() == source
+
+        # Edit and leave in one browser turn, before the queued preview runs.
+        # A detached status node must still be writable when that work completes.
+        draft = "## Pending preview after a tool switch\n"
+        expect(page.locator("#rich-markdown-status")).to_have_text("")
+        page.evaluate("""draft => {
+            const box = document.getElementById('rich-markdown-source');
+            const status = document.getElementById('rich-markdown-status');
+            status.textContent = 'queued preview';
+            window.richPreviewFinishedWhileAway = false;
+            const watch = new MutationObserver(() => {
+                if (!box.isConnected && status.textContent === '') {
+                    window.richPreviewFinishedWhileAway = true;
+                    watch.disconnect();
+                }
+            });
+            watch.observe(status, {childList: true, subtree: true, characterData: true});
+            box.value = draft;
+            box.dispatchEvent(new Event('input', {bubbles: true}));
+            location.hash = 'maps';
+        }""", draft)
+        page.wait_for_function("() => !document.getElementById('better-than-word').childNodes.length")
+        page.wait_for_function("window.richPreviewFinishedWhileAway === true", timeout=60000)
+        page.evaluate("location.hash = 'better-than-word'")
+        expect(page.locator("#rich-markdown-source")).to_have_value(draft)
+        expect(shown.locator("h2")).to_have_text("Pending preview after a tool switch", timeout=60000)
+        assert not errors, errors
+
+
+@pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged Pages artifact")
 @pytest.mark.parametrize("width", [320, 1280])
 def test_etch_sketch_dials_draw_clamp_at_the_wall_and_shakes_recoat(staged_chromium, width):
     """✏️ tools/#etch-sketch (#685): PSWB's two dials carve ink through the powder (⌨️ → for ↔️, the 🖱️ wheel on ↕️), the pen stops

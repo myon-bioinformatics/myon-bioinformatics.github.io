@@ -1085,6 +1085,15 @@ def test_document_library_values_to_pdf(document_library_page, width, theme, tmp
     fields.locator('[name="catalogNote"]').fill("［applicantName］")
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
 
+    # Leaving the document screen must park, not reset, the field form.
+    page.evaluate("location.hash = 'maps'")
+    page.wait_for_function("() => uiViews.current === 'maps' && !document.getElementById('better-than-word').childNodes.length")
+    page.evaluate("location.hash = 'better-than-word'")
+    expect(fields).to_be_visible()
+    expect(page.locator("#rich-markdown-source")).to_have_value(source)
+    expect(fields.locator('[name="applicantName"]')).to_have_value("架空 花子")
+    expect(fields.locator('[name="catalogNote"]')).to_have_value("［applicantName］")
+
     with page.expect_download() as event:
         save_action("paged-html")
     target = tmp_path / "filled.html"

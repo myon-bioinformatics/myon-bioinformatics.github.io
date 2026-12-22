@@ -199,7 +199,9 @@ def notation_css(fragment, markdown, typed=False):
 SCRIPT = r"""
 import { pythonRoom } from './vendor/pswb/js/async-task.js';
 const at = name => document.getElementById('rich-markdown-' + name), cfg = JSON.parse(at('config').textContent);
-const box = at('source'), article = at('document'), frame = at('live'), say = text => { at('status').textContent = text; };
+// This view can be parked while its asynchronous preview finishes. Keep the actual status node, not a document lookup.
+const box = at('source'), article = at('document'), frame = at('live'), status = at('status');
+const say = text => { status.textContent = text; };
 const failure = error => '⚠️ ' + String(error?.message ?? error).trim().split('\n').pop();
 // 🔗 A link to a heading of the document scrolls to it where it stands (no smooth scrolling); the page's own address stays.
 const jump = target => target?.scrollIntoView({behavior: 'instant', block: 'start'});
@@ -241,7 +243,21 @@ const python = async (progress, name, ...args) => {                       // �
 };
 // ✍️ What is typed is shown in a frame that runs nothing (sandbox, no scripts): typed or opened HTML can only be looked at.
 // The frame wears the screen's own sheets and theme, and is as tall as what it shows.
-let framing;
+// ♻️ The view leaves the document while another shows (PSWB views.js, data-ui-reloads, #763): the frame loads again when
+// it comes back, so the page is built again and shows what it showed.
+let framing, built, shown, watching = [];
+const fill = (page, content) => {
+  for (const [from, to] of [[document.documentElement, page.documentElement], [document.body, page.body]])
+    for (const {name, value} of from.attributes) to.setAttribute(name, value);
+  // Parse final markup in the CSP-protected document, not by adopting live nodes.
+  page.body.firstElementChild.innerHTML = shown = content;
+};
+frame.addEventListener('load', () => {
+  if (!built || frame.contentDocument === built) return;
+  for (const watch of watching) watch.disconnect();
+  watching = []; framing = built = null;
+  if (shown !== undefined) framed().then(page => fill(page, shown)).catch(error => say(failure(error)));
+});
 const framed = () => framing ??= (async () => {
   if (frame.contentDocument?.location.href !== 'about:srcdoc' || frame.contentDocument.readyState !== 'complete')
     await new Promise(done => frame.addEventListener('load', done, {once: true}));
@@ -256,7 +272,8 @@ const framed = () => framing ??= (async () => {
     if (value === null) page.body.removeAttribute('data-ui-theme');
     else page.body.setAttribute('data-ui-theme', value);
   };
-  new MutationObserver(theme).observe(document.body, {attributes: true, attributeFilter: ['data-ui-theme']});
+  const themed = new MutationObserver(theme);
+  themed.observe(document.body, {attributes: true, attributeFilter: ['data-ui-theme']});
   theme();
   const bare = page.createElement('style'), live = page.createElement('article');
   bare.textContent = 'html,body{margin:0!important;padding:0!important;height:auto!important;min-height:0!important;'
@@ -268,9 +285,11 @@ const framed = () => framing ??= (async () => {
     if (href.startsWith('#')) { const id = href.slice(1), target = id && page.getElementById(id);
       if (target && page.body.firstElementChild.contains(target)) jump(target); }   // within this document only
     else if (/^https?:/.test(link.href)) window.open(link.href, '_blank', 'noopener'); });
-  new ResizeObserver(() => { frame.style.height = Math.ceil(page.body.getBoundingClientRect().height) + 'px'; }).observe(page.body);
+  const sized = new ResizeObserver(() => { frame.style.height = Math.ceil(page.body.getBoundingClientRect().height) + 'px'; });
+  sized.observe(page.body);
+  watching = [themed, sized];
   article.hidden = true; frame.hidden = false;
-  return page;
+  return built = page;
 })();
 // Load the existing studio only for an illustration. Mounting keeps the current
 // view and its draft. Only the model's pure scene operations touch the input.
@@ -434,10 +453,7 @@ const show = async (report, prebuilt) => {
     if (turn !== asked) return;                                 // a newer text is on its way
     const page = await framed();
     if (turn !== asked) return;
-    for (const [from, to] of [[document.documentElement, page.documentElement], [document.body, page.body]])
-      for (const {name, value} of from.attributes) to.setAttribute(name, value);
-    // Parse final markup in the CSP-protected document, not by adopting live nodes.
-    page.body.firstElementChild.innerHTML = content;
+    fill(page, content);
     await showLayer(report);
     refreshAppearance();
     return true;
@@ -1494,7 +1510,7 @@ def panel(ui):
         + "".join(inputs)
         + '</details><div id="rich-markdown-preview"><p id="rich-markdown-status" role="status" aria-live="polite"></p>'
         '<article id="rich-markdown-document">' + fragment + '</article>'
-        '<iframe id="rich-markdown-live" title="プレビュー" sandbox="allow-same-origin" hidden srcdoc="'
+        '<iframe id="rich-markdown-live" title="プレビュー" sandbox="allow-same-origin" data-ui-reloads hidden srcdoc="'
         + html.escape(PREVIEW_DOCUMENT, quote=True) + '"></iframe>'
         '<pre id="rich-markdown-layer-view" tabindex="0" data-chrome-copy="🔍 中間データ" hidden></pre>'
         '</div></div>' + inspector + '<details id="rich-markdown-conversion"><summary>HTML → Markdown</summary>'
