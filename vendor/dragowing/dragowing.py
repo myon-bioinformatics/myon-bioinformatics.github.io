@@ -3502,14 +3502,17 @@ def figure_fence_html(source: str) -> str:
     mime = "image/gif" if animated else "image/svg+xml"
     alt = html.escape(figure_fence_alt(spec, animated=animated), quote=True)
     data = base64.b64encode(raw).decode("ascii")
-    image = (f'<img alt="{alt}" style="max-width:100%;height:auto" src="data:{mime};base64,'
+    # 📐 the image's own size (GIF logical screen, or the SVG root's width/height), so the page reserves its box before decoding
+    width, height = ((int.from_bytes(raw[6:8], "little"), int.from_bytes(raw[8:10], "little")) if animated else
+                     map(int, re.match(rb'<svg[^>]*?\swidth="(\d+)"[^>]*?\sheight="(\d+)"', raw).groups()))
+    image = (f'<img alt="{alt}" width="{width}" height="{height}" style="max-width:100%;height:auto" src="data:{mime};base64,'
              + data + '">')
     if not animated and json.loads(source)["kind"] in ("series", "multi-series"):
-        scrub = _series_scrub(spec, raw, image, source)
+        scrub = _series_scrub(spec, raw, image)
         if scrub:
             return scrub
     if spec["layout"].get("meta", {}).get("steps"):
-        return _graph_scrub(spec, raw, image, source)
+        return _graph_scrub(spec, raw, image)
     if spec["layout"].get("meta", {}).get("gif", {}).get("mode") == "chain":
         axes, interval, readings = _chain_readings(spec)
         cards = "".join(
@@ -3546,7 +3549,17 @@ _SCRUB_CSS = (".dw-scrub{timeline-scope:--dw-scrub;container-type:inline-size;mi
               ".dw-packet{width:12px;height:12px;margin:-6px 0 0 -6px;box-shadow:0 0 0 3px #fff}")
 
 
-def _series_scrub(spec: dict, svg: bytes, image: str, source: str) -> str:
+def _keyframes(role: str, body: str) -> tuple[str, str]:
+    """🎞️ `@keyframes dw-<内容の SHA-256 先頭12桁>-<役割>` の名前と規則。
+
+    名前は図（インスタンス）ではなくキーフレームの中身から決めるので、同じ動きは同じ名前になり、
+    `figure_css_once` が 2 回目以降を落とせる（同じ名前なら中身も同じ）。役割（x・系列番号・p番号）は読み分け用。
+    """
+    name = f"dw-{hashlib.sha256(body.encode('utf-8')).hexdigest()[:12]}-{role}"
+    return name, f"@keyframes {name}{{{body}}}"
+
+
+def _series_scrub(spec: dict, svg: bytes, image: str) -> str:
     """🎚️ 線グラフの x を、ボタンではなく横スクロール1本でなめらかに動かす（HTML と CSS だけ、JS なし）。
 
     x ごとの読み値を横に並べ、スクロールの位置（scroll-snap）がそのまま x になる。
@@ -3583,8 +3596,8 @@ def _series_scrub(spec: dict, svg: bytes, image: str, source: str) -> str:
     at_x = lambda v: round((left + ranges["x"].pos(v) * plot_w) / width * 100, 3)
     at_y = lambda v: round((top + (1 - ranges["y"].pos(v)) * plot_h) / height * 100, 3)
     stop = lambda i: round(i / (len(xs) - 1) * 100, 3)
-    name = "dw-" + hashlib.sha256(source.encode("utf-8")).hexdigest()[:12]
-    frames = [f"@keyframes {name}-x{{" + "".join(f"{stop(i)}%{{left:{at_x(v)}%}}" for i, v in enumerate(xs)) + "}"]
+    cursor_name, cursor_frames = _keyframes("x", "".join(f"{stop(i)}%{{left:{at_x(v)}%}}" for i, v in enumerate(xs)))
+    frames = [cursor_frames]
     dots, colors, readings = [], [], []
     theme = pm._theme(layout)
     for n, trace in enumerate(traces):
@@ -3602,9 +3615,10 @@ def _series_scrub(spec: dict, svg: bytes, image: str, source: str) -> str:
             if last is not None:
                 keys.append(f"{stop(i)}%{{left:{at_x(v)}%;top:{at_y(last)}%;opacity:{0 if y is None else 1}}}")
         if keys:
-            frames.append(f"@keyframes {name}-{n}{{" + "".join(keys) + "}")
+            dot_name, rule = _keyframes(str(n), "".join(keys))
+            frames.append(rule)
             dots.append(f'<i class="dw-dot" style="--dw-c:{html.escape(color, quote=True)};'
-                        f'animation-name:{name}-{n}"></i>')
+                        f'animation-name:{dot_name}"></i>')
     label = layout.get("xaxis", {}).get("title", {}).get("text") or "x"
     label = " ".join(line for line, _bold in pm._lines(label)) if isinstance(label, str) else "x"
     num = lambda v: "—" if v is None else format(v, ".15g") if type(v) is float else str(v)
@@ -3617,14 +3631,14 @@ def _series_scrub(spec: dict, svg: bytes, image: str, source: str) -> str:
     hues = ";".join(f"--dw-c{n}:{html.escape(c, quote=True)}" for n, c in enumerate(colors))
     frames += [f".dw-read>li>span:nth-of-type({n + 1})>i{{color:var(--dw-c{n})}}" for n in range(len(colors))]
     # The next chart in a document must not overwrite this SVG's geometry.
-    cursor = (f'<i class="dw-cursor" aria-hidden="true" style="animation-name:{name}-x;'
+    cursor = (f'<i class="dw-cursor" aria-hidden="true" style="animation-name:{cursor_name};'
               f'top:{round(top / height * 100, 3)}%;height:{round(plot_h / height * 100, 3)}%"></i>')
     return (f'<figure class="dragowing-figure"><div class="dw-scrub"><style>{_SCRUB_CSS}</style><style>{"".join(frames)}</style>'
             f'<div class="dw-plot">{image}{cursor}{"".join(dots)}</div>'
             f'<ol class="dw-read" tabindex="0" style="{hues}" aria-label="{html.escape(label, quote=True)}を動かす">{cards}</ol></div></figure>')
 
 
-def _graph_scrub(spec: dict, svg: bytes, image: str, source: str) -> str:
+def _graph_scrub(spec: dict, svg: bytes, image: str) -> str:
     """📨 関係図の steps を、横スクロール1本で1手順ずつ進める（HTML と CSS だけ、JS なし）。
 
     最初のカードは出発前、以降は手順ごと。スクロールの位置で点（パケット）が辺の曲線に沿って進み、
@@ -3647,7 +3661,6 @@ def _graph_scrub(spec: dict, svg: bytes, image: str, source: str) -> str:
         ax.stretch(ay.unit())
     at = lambda p: (round(ax.pos(p[0]) / width * 100, 3), round(ay.pos(p[1]) / height * 100, 3))
     stop = lambda i: round(i / len(steps) * 100, 3)
-    name = "dw-" + hashlib.sha256(source.encode("utf-8")).hexdigest()[:12]
     theme = pm._theme(layout)
     frames, dots = [], []
     default = theme["colorway"][1]
@@ -3673,8 +3686,9 @@ def _graph_scrub(spec: dict, svg: bytes, image: str, source: str) -> str:
                 x, y = at(point)
                 pct = start if n == 0 else round(start + (stop(i) - start) * length / total, 3)
                 keys.append(f"{pct}%{{left:{x}%;top:{y}%;opacity:1;background-color:{color}}}")
-        frames.append(f"@keyframes {name}-p{k}{{" + "".join(keys) + "}")
-        dots.append(f'<i class="dw-dot dw-packet" style="animation-name:{name}-p{k}"></i>')
+        packet_name, rule = _keyframes(f"p{k}", "".join(keys))
+        frames.append(rule)
+        dots.append(f'<i class="dw-dot dw-packet" style="animation-name:{packet_name}"></i>')
     marks = "①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳"
     number = lambda i: marks[i - 1] if i <= len(marks) else f"{i}."
     cards = '<li><b>▶</b><span>出発前</span></li>' + "".join(
@@ -3689,9 +3703,16 @@ def figure_css_once(fragment: str) -> str:
 
     `figure_fence_html` を何度も埋め込んだ HTML を受け取り、共通の帯の CSS と、同じ図の差分（`@keyframes dw-…`）の
     2回目以降の <style> を除く。最初の1つは置いた場所に残す（<style> は置き場所によらずページ全体に効く）。
+    別の図でも同じ動きの `@keyframes` は名前が内容ハッシュで同じなので、2 回目以降は規則単位でも落とす（空になった <style> は消す）。
     DRAgoWing 以外の <style> には触れない。ホストは文書を組んだあとに1回呼ぶ。
     """
-    seen = set()
+    seen, names = set(), set()
+
+    def first(rule):
+        if rule.group(1) in names:
+            return ""
+        names.add(rule.group(1))
+        return rule.group(0)
 
     def once(found):
         css = found.group(1)
@@ -3700,7 +3721,10 @@ def figure_css_once(fragment: str) -> str:
         if css in seen:
             return ""
         seen.add(css)
-        return found.group(0)
+        if css == _SCRUB_CSS:
+            return found.group(0)
+        kept = re.sub(r"@keyframes (dw-[0-9a-f]{12}-\w+)\{(?:[^{}]|\{[^{}]*\})*\}", first, css)
+        return f"<style>{kept}</style>" if kept else ""
     return re.sub(r"<style>(.*?)</style>", once, fragment, flags=re.S)
 
 
@@ -4419,33 +4443,38 @@ def heatmap_scene(source):
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description="📈 記録された結果を HTML（と SVG）にする。判定はやり直さない。"
+                    " --csv / --heatmap / --range-screen / --structure-graph / --ffss / --forms も使える。"
                     " RESULTS がディレクトリでなければ 🔢 HTML の要素を数える（ブラウザなし）。",
     )
     parser.add_argument("--csv", metavar="FILE", help="任意のXYZ列を3D表示。- は標準入力")
-    parser.add_argument("--x", default="x")
-    parser.add_argument("--y", default="y")
-    parser.add_argument("--z", default="z")
-    parser.add_argument("--point-label")
+    parser.add_argument("--x", default="x", help="--csv の X 列名（既定 x）。--markdown では横軸の記録列")
+    parser.add_argument("--y", default="y", help="--csv の Y 列名（既定 y）。--markdown では縦軸の記録列")
+    parser.add_argument("--z", default="z", help="--csv の Z 列名（既定 z）")
+    parser.add_argument("--point-label", help="--csv の点ラベル列")
     parser.add_argument("--tsv", action="store_true", help="--csv の区切りをタブにする")
     parser.add_argument("--range-screen", metavar="JSON", help="記録済み値域・候補判定のHTML。- は標準入力")
     parser.add_argument("--structure-graph", metavar="JSON", help="SSIS原子座標の回転可能な3D HTMLを標準出力へ。- は標準入力")
     parser.add_argument("--heatmap", metavar="JSON", help="行列またはPlotly JSONを編集用シーンとして標準出力に書く。- は標準入力")
     parser.add_argument("results", nargs="?",
-                        help="📂 season.jsonl と propositions.jsonl があるディレクトリ。🔢 HTML ファイルか - なら要素を数える（省略は標準入力）")
+                        help="📂 結果ディレクトリ。HTML レポートは season.jsonl、命題と --forms は propositions.jsonl または sets.jsonl。"
+                             " 🔢 .html / .htm / .xhtml か - なら要素を数える。--tag だけで省略すると標準入力")
     parser.add_argument("--out", type=Path,
                         help="出力ディレクトリ。省略時は新しい一時ディレクトリ（--ffss は build/ffss）")
-    parser.add_argument("--id", action="append", dest="ids", help="この命題だけ。繰り返せる。省略すると全部")
-    parser.add_argument("--column", default="wins_vs_pythag", help="球団×年に置く数値列。既定は wins_vs_pythag")
+    parser.add_argument("--id", action="append", dest="ids",
+                        help="命題 ID、または --markdown の実験 ID。RESULTS では繰り返せる。--forms は 1 つまで。"
+                             " 省略すると全部。--markdown は 1 つ必須")
+    parser.add_argument("--column", default="wins_vs_pythag", help="team × season の行列に置く数値列。既定は wins_vs_pythag")
     parser.add_argument(
         "--team-order",
         default="",
-        help="球団×年で上から並べる球団の記号（カンマ区切り）。例: d,g,s 。省略すると記号順",
+        help="team × season の行列で上から並べる team の記号（カンマ区切り）。例: d,g,s 。省略すると記号順",
     )
     parser.add_argument(
         "--cond",
         action="append",
         dest="conds",
-        help="重なりの条件。col,op,値（JSON）。例: rd,>,0 。繰り返せる（B クラスを含めて 2〜8 個）。省略すると if の先頭2件と B クラス",
+        help="重なりの条件。col,op,値（JSON）。例: rd,>,0 。繰り返せる（upper_half==false を含めて 2〜8 個）。"
+             " 省略すると if の先頭2件と upper_half==false",
     )
     parser.add_argument(
         "--breakdown",
@@ -4458,17 +4487,23 @@ def build_parser() -> argparse.ArgumentParser:
         default=[],
         help="内訳で「その他」にまとめず別の色で残す値。繰り返せる。例: d（件数にかかわらず残す）",
     )
-    parser.add_argument("--svg", action="store_true", help="🖼️ SVG も書く（親の plotly_min、Chrome なし）。既定では HTML だけ")
+    parser.add_argument("--svg", action="store_true",
+                        help="🖼️ RESULTS の図の SVG も書く（親の plotly_min、Chrome なし）。既定では HTML だけ。"
+                             " --ffss は既定で SVG を書き、--no-svg で HTML だけ")
     parser.add_argument(
         "--embed",
         action="store_true",
-        help="index.html に Plotly.js を埋め込む。既定は CDN。propositions.html は Plotly を使わない",
+        help="Plotly.js を HTML に埋め込む（RESULTS の index.html、--csv、--range-screen、--structure-graph）。"
+             " 既定は CDN。propositions.html は Plotly を使わない",
     )
-    parser.add_argument("--forms", action="store_true", help="🧾 HTML の代わりに四つの形の 2×2 を文字で出す（--id は 1 つまで）")
+    parser.add_argument("--forms", action="store_true",
+                        help="🧾 HTML の代わりに四つの形の 2×2 を文字で出す（propositions.jsonl または sets.jsonl。--id は 1 つまで）")
     parser.add_argument("--tag", action="append", default=[], help="🔢 数えるタグを絞る。繰り返せる")
     parser.add_argument("--ffss", type=Path, metavar="RECORDS",
                         help="📊 FFSS の --jsonl の記録から ffss.html と svg/F<NN>_*.svg を書く（Chrome なし）")
-    parser.add_argument("--markdown", action="store_true", help="📜 --ffss と単一 --id、--x、--y: 記録の系列をリッチMarkdownとして標準出力へ")
+    parser.add_argument("--markdown", action="store_true",
+                        help="📜 --ffss と単一 --id、記録列 --x と --y: 記録の系列をリッチMarkdownとして標準出力へ。"
+                             " --out と --no-svg は使えない")
     parser.add_argument("--no-svg", action="store_true", help="📊 --ffss で HTML だけ")
     return parser
 
