@@ -1543,7 +1543,7 @@ const update = () => {
 picker.addEventListener('change', update);
 fieldForm.addEventListener('submit', event => event.preventDefault());
 fieldForm.addEventListener('input', update);
-fieldForm.addEventListener('reset', () => queueMicrotask(update));
+fieldForm.addEventListener('reset', () => setTimeout(update, 0));
 preview.addEventListener('load', () => {
   const body = preview.contentDocument?.body;
   if (body) preview.style.height = Math.min(1100, Math.max(320, body.scrollHeight + 32)) + 'px';
