@@ -221,13 +221,12 @@ project_labels[20]{name,label}:
 
 ## 🧰 Tools
 
-The 🧰 Tools cards, in shelf order: `title` (an emoji, then its one name), `text` and `text_en` (70 characters at most). A row with `in` is a tool held by that card (its own #panel, switched by the shared group controls). The shelf, Tools Home and Door show one entry per subproject; the first held view is the entrance, and the others remain accessible inside it. `words` are each name in 🌐's other languages (a row with no `tool` is the site's own: 開く, the header's skip link, a repository's 🎥 Pages and the weekly changes; 💾 📂's MusicXML words are the 🎵 music studio page's). `site` is what the one 🧰 screen says of itself (`about`, its home-screen `label`), a card picture's line when its page could not be recorded, and README's table (`readme` heading, `this_site`). Every tool is a page in `pages` with the repositories it is made from (`from`): its page is the one of this manuscript under the card's `# ` title (after a `---` line), then prose and figures (`gather:` fills in what the notes hold). A tool that is a working app also has a row in `scripts/front_page.py` (`WIRING`: `make` or `build`, saves, links), and its manuscript says where the app sits with one `app: <id>` fence, its words around it; any other page is the manuscript alone, so making or remaking it touches no Python. 🪐 gets its internal area names and sample routes from the world, not extra shelf entries. 📗 書き方の手引き (its page below) shows how to write each part.
+The 🧰 Tools cards, in shelf order: `title` (an emoji, then its one name), `text` and `text_en` (70 characters at most). A row with `in` is a tool held by that card (its own #panel, switched by the shared group controls). The shelf, Tools Home and Door show one entry per subproject; the first held view is the entrance, and the others remain accessible inside it. `words` are each name in 🌐's other languages (a row with no `tool` is the site's own: 開く, the header's skip link, a repository's 🎥 Pages and the weekly changes; 💾 📂's MusicXML words are the 🎵 music studio page's). `site` is what the one 🧰 screen says of itself (`about`, its home-screen `label`), a card picture's line when its page could not be recorded, and README's table (`readme` heading, `this_site`). Every tool is a page in `pages` with the repositories it is made from (`from`): its page is the one of this manuscript under the card's `# ` title (after a `---` line), then prose and figures (`gather:` fills in what the notes hold). A tool that is a working app also has a row in `scripts/front_page.py` (`WIRING`: `make` or `build`, saves, links), and its manuscript says where the app sits with one `app: <id>` fence, its words around it; any other page is the manuscript alone, so making or remaking it touches no Python. 🪐 gets its internal area names and sample routes from the world, not extra shelf entries. 📗 書き方の手引き (a document-library entry below) shows how to write each part.
 
 ```toon
 tools[16]{id,in,title,text,text_en}:
   documents,"",📝 文書生成工房,"",""
   better-than-word,documents,📝 Better than Word,文章・表・図・数式を Markdown＋TOON で打って表示。📂 と 💾 に同じ形式が並び、Base64 もそろう。,"Write prose, tables, diagrams, and math in Markdown+TOON; open and save the same formats, Base64 included."
-  handbook,documents,📗 書き方の手引き,原稿の書き方と出来上がりを並べた手引き。どのページをどの原稿で直すかも一覧に。,Sources beside results and which manuscript makes each page.
   pdf-studio,"",📄 PDF工房,枠線の座標TOONを表示し、文書ライブラリの記入と改ページPDF出力。原本はMarkdown＋TOON。,Preview coordinate-based frames and fill library forms before printing a PDF. Keep the Markdown+TOON source.
   slide-studio,"",📽️ 画像・スライド工房,画像とスライドを1画面で編集し、PNG・SVG・PPTX に出力。,"Edit images and slides in one view; export to PNG, SVG, or PPTX."
   simplex-cells,"",🧮 表作成工房,セルの数値・数式を編集。表を保存・コピーし、ヒートマップをプレビュー。,"Edit cells and formulas, save or copy tables, and preview a heatmap."
@@ -241,10 +240,10 @@ tools[16]{id,in,title,text,text_en}:
   molecule,"",⚛️ 分子ビューア,PDB・mmCIF・SDF・XYZ か PDB ID の原子を 3Dmol で回し、📏 SSIS が距離を数え図に。ファイルは端末の中だけ。,Rotate PDB/mmCIF/SDF/XYZ structures in 3Dmol and measure atomic contacts with SSIS locally in your browser.
   pyramid-sort-wave,"",🔺 ピラミッドソート・ウェーブ,280本の虹色バーを9種のソートでピラミッドに並べ、完了の白い波を流す。,"Sort 280 rainbow bars into a pyramid with 9 algorithms, then sweep a white completion wave."
   etch-sketch,"",✏️ バーチャル・マジックスケッチ,左右2つのダイヤルで横・縦に線を引き、🫨 振るとアルミ粉が戻って消える。,"Two dials draw X and Y lines; shake to recoat the powder and erase."
+  search,"",🔎 検索工房,検索を開き、結果の画面を貼って残す。精度が要るときだけモデルを読む。,"Open a search, keep the screenshot, and read text only when asked."
 words[21]{tool,ja,en,fr,es,pt,ar,zh,ru,id,de,sw}:
   documents,文書生成工房,Document tools,Outils de documents,Herramientas de documentos,Ferramentas de documentos,أدوات المستندات,文档工具,Инструменты для документов,Alat dokumen,Dokumentwerkzeuge,Zana za hati
   better-than-word,Better than Word,Better than Word,Better than Word,Better than Word,Better than Word,Better than Word,Better than Word,Better than Word,Better than Word,Better than Word,Better than Word
-  handbook,書き方の手引き,Writing guide,Guide de rédaction,Guía de redacción,Guia de escrita,دليل الكتابة,写作指南,Руководство по написанию,Panduan menulis,Schreibleitfaden,Mwongozo wa kuandika
   pdf-studio,PDF工房,PDF studio,Atelier PDF,Taller PDF,Estúdio PDF,استوديو PDF,PDF 工坊,Студия PDF,Studio PDF,PDF-Werkstatt,Studio ya PDF
   slide-studio,画像・スライド工房,Image & slide studio,Atelier image et diapositive,Taller de imágenes y diapositivas,Estúdio de imagens e slides,استوديو الصور والشرائح,图像和幻灯片工坊,Студия изображений и слайдов,Studio gambar dan slide,Bild- und Folienstudio,Studio ya picha na slaidi
   simplex-cells,表作成工房,Table studio,Atelier de tableaux,Taller de tablas,Estúdio de tabelas,استوديو الجداول,表格工坊,Студия таблиц,Studio tabel,Tabellenwerkstatt,Studio ya jedwali
@@ -259,13 +258,13 @@ words[21]{tool,ja,en,fr,es,pt,ar,zh,ru,id,de,sw}:
   molecule,分子ビューア,Molecule viewer,Visionneuse de molécules,Visor de moléculas,Visualizador de moléculas,عارض الجزيئات,分子查看器,Просмотр молекул,Penampil molekul,Molekülbetrachter,Kitazamaji cha molekuli
   pyramid-sort-wave,ピラミッドソート・ウェーブ,Pyramid Sort Wave,Pyramid Sort Wave,Pyramid Sort Wave,Pyramid Sort Wave,موجة فرز الهرم,金字塔排序波,Волна пирамидальной сортировки,Pyramid Sort Wave,Pyramid Sort Wave,Pyramid Sort Wave
   etch-sketch,バーチャル・マジックスケッチ,Virtual Etch A Sketch,Etch A Sketch virtuel,Etch A Sketch virtual,Etch A Sketch virtual,لوحة الرسم السحرية الافتراضية,虚拟神奇画板,Виртуальный волшебный экран,Etch A Sketch virtual,Virtuelle Zaubertafel,Etch A Sketch pepe
+  search,検索工房,Search workshop,Atelier de recherche,Taller de búsqueda,Oficina de pesquisa,ورشة البحث,搜索工坊,Мастерская поиска,Bengkel pencarian,Suchwerkstatt,Warsha ya utafutaji
   "",開く,Open,Ouvrir,Abrir,Abrir,افتح,打开,Открыть,Buka,Öffnen,Fungua
   "",本文へ移動,Skip to content,Aller au contenu,Saltar al contenido,Ir para o conteúdo,انتقل إلى المحتوى,跳到主要内容,Перейти к содержимому,Langsung ke konten,Zum Inhalt springen,Nenda kwenye maudhui
   "",🎥 {0} の Pages,🎥 {0} Pages,🎥 Pages de {0},🎥 Pages de {0},🎥 Pages de {0},🎥 Pages {0},🎥 {0} 的 Pages,🎥 Pages {0},🎥 Pages {0},🎥 Pages von {0},🎥 Pages za {0}
   "",週次差分,Weekly changes,Changements hebdomadaires,Cambios semanales,Mudanças semanais,التغييرات الأسبوعية,每周变更,Еженедельные изменения,Perubahan mingguan,Wöchentliche Änderungen,Mabadiliko ya kila wiki
 pages[15]{tool,from}:
   better-than-word,markdown ascii_artist DRAgoWing Ironmate PySaiyanWeBoo myon-bioinformatics
-  handbook,markdown ascii_artist DRAgoWing PySaiyanWeBoo
   pdf-studio,markdown ascii_artist DRAgoWing PySaiyanWeBoo Ironmate
   slide-studio,PySaiyanWeBoo Ironmate
   simplex-cells,DRAgoWing Ironmate PySaiyanWeBoo
@@ -279,6 +278,9 @@ pages[15]{tool,from}:
   molecule,MAKIMONO SciSeqInfSuites DRAgoWing PySaiyanWeBoo
   pyramid-sort-wave,PySaiyanWeBoo
   etch-sketch,PySaiyanWeBoo FluidFullSpeedSimulation DRAgoWing SciSeqInfSuites
+  search,PySaiyanWeBoo markdown
+progress[1]{tool,state}:
+  search,done
 site:
   about: myon-bioinformatics の道具を 1 つの画面で。🚪 で道具を選び、🏠 で一覧へ。
   label: 🧰 道具
@@ -314,7 +316,7 @@ hints[4]{target,title,text}:
 
 # 📝 Better than Word
 
-最初に仕上がりを表示します。「✍️ Markdown 原稿を編集」を開くと、Markdown＋TOON を直しながら、右側（狭い画面では下側）で仕上がりを確認できます。📂 の「📗 書き方の手引き」に原稿と出来上がりを並べてあります。
+最初に仕上がりを表示します。「✍️ Markdown 原稿を編集」を開くと、Markdown＋TOON を直しながら、右側（狭い画面では下側）で仕上がりを確認できます。📂 の「ライブラリから選択」にある「📗 書き方の手引き」に原稿と出来上がりを並べてあります。
 
 ```toon
 app: better-than-word
@@ -325,7 +327,7 @@ app: better-than-word
 | 操作 | 場所 | できること |
 | --- | --- | --- |
 | 🔍 | 原稿の上 | 仕上がり・改ページプレビュー・中間データ（ブロック・HTML・見出しとリンク・Base64）を切り替える |
-| 📂 | サイド | 📗 手引きと 📚 ライブラリから事例集・解説ノートを開く。Markdown・Word・HTML・CSV・JSON・TXT・データ・コード・Base64 を読み込む |
+| 📂 | サイド | 📚 ライブラリから書き方の手引き・事例集・解説ノートを開く。Markdown・Word・HTML・CSV・JSON・TXT・データ・コード・Base64 を読み込む |
 | 💾 | サイド | 📂 と同じ並びで保存し、PowerPoint・Excel にも書き出す。文書ライブラリの値入力から改ページHTML、PDF（印刷）を作成する |
 | 📋 | サイド | 原稿や中間データをコピー |
 
@@ -2144,7 +2146,7 @@ blocks[9]:
         status: fail
   - type: links
     items[1]{label,href}:
-      書き方の手引き,"#handbook"
+      書き方の手引き,"#better-than-word?edit=handbook"
   - type: revision
     old: 12本
     new: 18本
@@ -2342,10 +2344,10 @@ gather:
 
 ```toon
 hints[4]{target,title,text}:
-  "#handbook table",どこを直すか,ページと、それを作る原稿の一覧です。
-  "#handbook .ascii-artist-checklist",道具を足す,カード・ページ・原稿の順に1行ずつ足します。
-  "#handbook pre",原稿の例,この形で書くと、すぐ下の出来上がりになります。
-  "#handbook .ui-math-scroll",数式,TeX で書いてもビルド時に MathML になります。長い式は横に送って読めます。
+  "#rich-markdown-document table",どこを直すか,ページと、それを作る原稿の一覧です。
+  "#rich-markdown-document .ascii-artist-checklist",道具を足す,カード・ページ・原稿の順に1行ずつ足します。
+  "#rich-markdown-document pre",原稿の例,この形で書くと、すぐ下の出来上がりになります。
+  "#rich-markdown-document .ui-math-scroll",数式,TeX で書いてもビルド時に MathML になります。長い式は横に送って読めます。
 ```
 
 ---
@@ -2843,7 +2845,7 @@ hints[5]{target,title,text}:
 
 ## 📝 原稿の例
 
-開いたときの 📝 原稿です。図は [書き方の手引き](#handbook) の DRAgoWing の図がそのまま使えます。DRAgoWing の動く図は、動くまま GIF のコマになります。
+開いたときの 📝 原稿です。図は [書き方の手引き](#better-than-word?edit=handbook) の DRAgoWing の図がそのまま使えます。DRAgoWing の動く図は、動くまま GIF のコマになります。
 
 ````markdown
 # 🎬 動画・GIF工房|1500
@@ -2940,7 +2942,7 @@ params[26]{sim,name,label,value,min,max,step}:
 
 ## 🫙 槽と🚰 弁の回路
 
-ためる所（🫙 槽）と流れる道（🚰 弁）で、条件を変えたときの量を比べます。時定数 τ は、量が約 37% になるまでの進みです。数値はモデルの出力で、実測ではありません。
+ためる所（🫙 槽）と流れる道（🚰 弁）で、条件を変えたときの量を比べます。一次の指数減衰では、時定数 τ は平衡値からの差が初期の約 37% になるまでの時間です。数値はモデルの出力で、実測ではありません。
 
 | 分野 | 🫙 槽 | 🚰 弁 | 👀 見るもの |
 | --- | --- | --- | --- |
@@ -3105,7 +3107,7 @@ ffss:
 
 ## 📒 解説ノートの回路
 
-解説ノートにある回路（`ffss:` の TOON）も、ここに集まります。ノートに回路を書き足すと、この下に図が増えます。[腎臓の流路遅延](https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/main/docs/nephron-filtration.md#混合と流路遅延の比較)では到達しない時間帯を、[コンデンサの放電](https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/main/docs/first-order-relaxation.md#時定数を変えた放電)では同じ時間での残量を比べます。
+解説ノートにある回路（`ffss:` の TOON）と、物理・数学・試験の式は、「ライブラリから選択」で開きます。ノートに回路を書き足すと、その選択欄に増えます。[腎臓の流路遅延](https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/main/docs/nephron-filtration.md#混合と流路遅延の比較)では到達しない時間帯を、[コンデンサの放電](https://github.com/myon-bioinformatics/myon-bioinformatics.github.io/blob/main/docs/first-order-relaxation.md#時定数を変えた放電)では同じ時間での残量を比べます。
 
 ```toon
 gather:
@@ -3117,7 +3119,7 @@ gather:
 | 見るもの | 読み方 |
 | --- | --- |
 | 🫙 槽と 🚰 弁 | 分野ごとに、ためる所と流れる道の名前だけが違う同じ回路 |
-| ⏳ τ | 量が約 37% に減るまでの時間。小さいほど速く流れる |
+| ⏳ τ | 一次の指数減衰で、平衡値からの差が約 37% に減るまでの時間。小さいほど緩和が速い |
 | モデル進行座標・計算ステップ | 横軸は連続進行座標または更新回数。刻み幅が 0.5 なら座標 1 は 2 ステップ目。縦軸の単位は回路ごとに表示 |
 | コマ送り | 状態と移送の変化を、進行点ごとの文字の絵で追う |
 | 📊 横軸の違うグラフ | 各実験の下に、進行座標・ステップ・ほかの量を横軸にしたグラフが並ぶ。同じ進行点を比べるなら進行座標かステップ |
@@ -3680,6 +3682,68 @@ hints[3]{target,title,text}:
 
 ---
 
+# 🔎 検索工房
+
+検索語を入れて検索を開き、表示された画面の画像を貼るか選ぶと、その画像をそのまま出します。ページは検索結果の HTML を読みません。文字が要るときだけ、8bit の画像読み取りと判定モデルを後から読みます。結果は TOON です。
+
+```toon
+app: search
+words[18]{name,text}:
+  query,検索語
+  placeholder,MinPy
+  open,🔎 検索を開く
+  paste,画像を貼る・選ぶ・落とす
+  shot,画面を撮る
+  crop,切り取る
+  show,貼った画像
+  toon,📜 TOON にする
+  accuracy,文字を読む
+  keep,残す
+  strike,取り消し
+  drop,消す
+  empty,先に検索語を入れてください。
+  waiting,画像を待っています。
+  loading,モデルを読んでいます。
+  failed,モデルを読めませんでした。画像はそのままです。
+  ready,画像を出しました。
+  memory,メモリ未観測または4 GiB未満のため文字読み取りは開始しません。画像はそのままです。
+search:
+  open: "https://www.bing.com/search?q="
+vlm:
+  runtime: "https://cdn.jsdelivr.net/npm/@wllama/wllama@4.0.0/esm/"
+  weights: "https://huggingface.co/Qwen/Qwen3-VL-2B-Instruct-GGUF/resolve/52d6c8ffea26cc873ac5ad116f8631268d7eb503/Qwen3VL-2B-Instruct-Q8_0.gguf"
+  mmproj: "https://huggingface.co/Qwen/Qwen3-VL-2B-Instruct-GGUF/resolve/52d6c8ffea26cc873ac5ad116f8631268d7eb503/mmproj-Qwen3VL-2B-Instruct-Q8_0.gguf"
+  quant: Q8_0
+  prompt: "画像の文字をそのまま書き写す。要約・翻訳・修正はしない。見出し・箇条書き・空行・コードの字下げを残し、コードはフェンスに入れる。アイコン・カーソル・コピーボタンは書かない。Markdown だけを返す。"
+judge:
+  keep: "この行は検索結果の本文である"
+  drop: "この行は画面のボタンや飾りである"
+```
+
+検索を開くと、別のタブに検索画面が出ます。その画面を撮るか、画像をこのページへ貼ります。切り取ると、読み取りはその範囲だけを見ます。モデルはこのページを開いただけでは読みません。文字読み取りの8bitモデルと画像部品は計約2.28 GBです。メモリの観測値が4 GiB未満または取得できない端末では、読み取りを始めず画像だけを保持します。
+
+## ❓ 使い方
+
+| 操作 | できること |
+| --- | --- |
+| 🔎 検索を開く | 入れた語で検索画面を別のタブに開く |
+| 画像を貼る | 結果画面の画像を貼る・選ぶ・落とすと、その画像が出る |
+| 画面を撮る | ブラウザが許した画面を1枚撮る |
+| 切り取る | 画像の上をドラッグして、残す範囲を決める |
+| 📜 TOON にする | いまの検索語・画像・切り取りを TOON で出す |
+| 文字を読む | 押したときだけ画像読み取りと判定モデルを読み、行ごとに残す・取り消し・消すを付ける |
+
+## 💡 ヒント
+
+```toon
+hints[3]{target,title,text}:
+  "#search-query",🔎 検索語,ここに語を入れて検索を開きます。結果の HTML は読みません。
+  "#search-shot",🖼️ 画像,貼った画像がここに出ます。ドラッグで範囲を切れます。
+  "#search-accuracy",文字を読む,押すまでモデルは読みません。読んだ行は残す・取り消し・消すを選べます。
+```
+
+---
+
 # 💬 横断チャットのコマンド
 
 ヘッダーの 💬 横断チャット（`scripts/chat.py`）のコマンド一覧です。1行ではなく1件が1コマンドで、
@@ -4230,7 +4294,7 @@ words[175]:
 
 # 📚 文書ライブラリ
 
-行政文書・資料台帳の見本、計算結果の報告、グラフ付きの記録を、ひとつの Markdown＋TOON 原稿に収めた事例集です。必要な事例だけ残して編集しても、全体を改ページHTMLで保存しても使えます。既存の解説ノートは同じ「ライブラリから選択」から個別に開けます。薬剤師国家試験、看護師国家試験、介護福祉士試験、保育士試験、公務員試験の式も、その一覧から開けます。
+行政文書・資料台帳の見本を、ひとつの Markdown＋TOON 原稿に収めた事例集です。必要な事例だけ残して編集しても、全体を改ページHTMLで保存しても使えます。化学と物理の代表的な式は、同じ「ライブラリから選択」から開けます。物理と数学のノート、試験の式は 🪄 シミュレーション工房で選びます。
 
 ## 教員免許：授与申請書のレイアウト見本
 
@@ -4276,34 +4340,3 @@ words[175]:
 | --- | --- | --- |
 | ［catalogReceipt］ | ［catalogRecorder］ | ［catalogNote］ |
 
----
-
-## シミュレーション結果：コンデンサの放電
-
-初期電荷を 100 µC とし、時定数を変えて、2 秒後の残留電荷を比較します。条件・単位・判定の根拠を、結果と同じページに残す例です。
-
-| 時定数 (s) | 2 秒後の残留電荷 (µC、概数) |
-| ---: | ---: |
-| 2 | 36.8 |
-| 4 | 60.7 |
-| 8 | 77.9 |
-
-時定数が大きいほど、同じ時刻に残る電荷は多くなります。上の数値は指数減衰モデルの結果で、実測ではありません。再計算するにはライブラリの「コンデンサの放電と一次の緩和」にある FFSS の原稿を開きます。
-
----
-
-## グラフ付き記録：待ち行列の推移
-
-説明用の仮データです。集計条件は「1 秒ごとの待機台数」。TOON の数値を直すと、同じ原稿のグラフを更新できます。
-
-```toon
-series:
-  x[5]: 0,1,2,3,4
-  y[5]: 0,2,3,5,4
-  name: 待機台数
-  x_title: 経過時間 (s)
-  y_title: 台
-  title: 待ち行列の推移
-```
-
-4 秒目は 4 台で、最多の 5 台から 1 台減りました。

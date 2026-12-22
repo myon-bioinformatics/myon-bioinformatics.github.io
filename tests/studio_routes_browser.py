@@ -23,14 +23,11 @@ SITE_READ = __import__("runpy").run_path(str(Path(__file__).resolve().parents[1]
 
 
 def open_document(page, path):
-    """📂 Open a shipped document from the header: 📗 the handbook's row, or 📚 a note from the pull-down."""
+    """📂 Open a shipped document from the header: 📚 the handbook and the notes from the pull-down."""
     menu = page.locator('#tools-chrome [data-menu="open"]')
     if not menu.evaluate("d => d.open"):
         menu.locator("> summary").click()
-    if path == "docs/site.md#handbook":
-        menu.locator('[data-chrome-action="handbook"]').click()
-    else:
-        menu.locator('[data-chrome-choice="note"]').select_option(path.partition('#')[2] or Path(path).stem)
+    menu.locator('[data-chrome-choice="note"]').select_option(path.partition('#')[2] or Path(path).stem)
 
 
 @pytest.fixture(scope="module")
@@ -1156,7 +1153,7 @@ def test_switching_tools_takes_better_than_word_out_and_brings_its_preview_back(
         assert all(height == 48 for _, height in heights), heights
         menu = page.locator('#tools-chrome [data-menu="open"]')
         menu.locator("> summary").click()
-        menu.locator('[data-chrome-choice="note"]').select_option(index=1)          # 📚 a shipped note: shown in the live frame
+        menu.locator('[data-chrome-choice="note"]').select_option("document-library")  # 📚 a shipped note with one article, shown in the live frame
         live = page.locator("#rich-markdown-live")
         expect(live).to_be_visible(timeout=60000)
         shown = page.frame_locator("#rich-markdown-live").locator("article")
@@ -2377,7 +2374,8 @@ def test_rich_markdown_line_chart_time_moves_by_scrolling_its_strip(staged_chrom
         page.on("pageerror", lambda error: errors.append(str(error)))
         page.on("dialog", lambda dialog: dialog.accept())
         assert page.goto(os.environ["STUDIO_ORIGIN"] + "/tools/#better-than-word").ok
-        open_document(page, "docs/nephron-filtration.md")
+        page.locator("#rich-markdown-workspace details > summary").first.click()
+        page.locator("#rich-markdown-source").fill((Path(__file__).resolve().parents[1] / "docs/nephron-filtration.md").read_text(encoding="utf-8"))
         frame = page.frame_locator("#rich-markdown-live")
         strip = frame.locator(".dw-read").first
         expect(strip).to_be_visible(timeout=60000)

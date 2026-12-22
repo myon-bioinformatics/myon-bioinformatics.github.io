@@ -1,7 +1,16 @@
-presets[25]{path,label}:
+presets[10]{path,label}:
   docs/site.md#handbook,"📗 書き方の手引き"
   docs/site.md#document-library,"📚 文書ライブラリ（事例集）"
   docs/site-pages.md,"🗂️ サイトの全ページ"
+  docs/chemistry-physics-formulas.md,"⚗️ 化学と物理の代表的な式"
+  docs/git-merge-strategies.md,"🌿 Git の合流と巻き戻し"
+  docs/ai-agent-design-patterns.md,"🤖 AI エージェントの設計パターン"
+  docs/agent-terms-glossary.md,"📖 エージェント開発の用語集"
+  docs/agent-pattern-sheet.md,"🧭 エージェント運用パターン12・早見表"
+  docs/pre-publish-landmines.md,"💣 AI開発の公開前チェック 12"
+  docs/chat-scene-staging.md,"💬 会話シーンの演出名"
+
+simulations[16]{path,label}:
   docs/stacked-spring.md,"🌀 重ねた 2 物体の分離と再衝突"
   docs/semicircular-rail.md,"🎢 半円レールの水平投射・飛距離比"
   docs/inverted-pendulum.md,"📏 倒立振子の安定化"
@@ -18,12 +27,6 @@ presets[25]{path,label}:
   docs/first-order-relaxation.md,"🔌 コンデンサの放電と一次の緩和"
   docs/daniell-cell.md,"🔋 ダニエル電池と素焼き板"
   docs/ac-transmission.md,"⚡ 高電圧送電と電力損失"
-  docs/git-merge-strategies.md,"🌿 Git の合流と巻き戻し"
-  docs/ai-agent-design-patterns.md,"🤖 AI エージェントの設計パターン"
-  docs/agent-terms-glossary.md,"📖 エージェント開発の用語集"
-  docs/agent-pattern-sheet.md,"🧭 エージェント運用パターン12・早見表"
-  docs/pre-publish-landmines.md,"💣 AI開発の公開前チェック 12"
-  docs/chat-scene-staging.md,"💬 会話シーンの演出名"
 
 documentFields[17]{name,label,ontology,required}:
   licenseType,"免許状の区分","urn:portfolio:document-field:licenseType",true

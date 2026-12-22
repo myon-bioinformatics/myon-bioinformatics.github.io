@@ -141,12 +141,12 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
     rich = _front()._rich_markdown()
     open_slot, save_slot = (re.search(rf'<div data-chrome-slot="{slot}">(.*?)</div>', own, re.S)[1] for slot in ("open", "save"))
     assert re.findall(r'data-chrome-action="([a-z0-9-]+)">([^<]+)<', save_slot) == list(rich.SAVES.items())   # 💾 the same order as 📂
-    # 📂 opens the documents: 📗 the handbook as a row, 📚 the notes as a pull-down, in the catalogue's order
-    gathers = [path for path, _ in rich.preset_entries() if rich.GATHER.search(SITE_READ(path))]
+    # 📂 opens the documents: 📚 the handbook and the notes in one pull-down, 🗂️ the whole site as its own row
+    gathers = [path for path, _ in rich.preset_entries() if path != rich.SOURCE and rich.GATHER.search(SITE_READ(path))]
     notes = [(rich.page_key(path), label) for path, label in rich.preset_entries() if path not in gathers]
     assert re.findall(r'<option value="([a-z0-9-]+)">([^<]+)</option>', open_slot) == [("choose-document", "ライブラリから選択"), *notes]
     assert re.findall(r'data-chrome-action="([a-z0-9-]+)">([^<]+)<', open_slot) == [
-        ('handbook', '📗 書き方の手引き'), ('site-pages', '🗂️ サイトの全ページ')]   # 📗 and 🗂️ are made of other notes
+        ('site-pages', '🗂️ サイトの全ページ')]   # 🗂️ is made of the other pages
     config = json.loads(re.search(r'<script type="application/json" id="rich-markdown-config">(.*?)</script>', panel)[1])
     # Offline builds advertise no optional renderers; a wired build advertises
     # the registered grammars, not just the languages in the sample document.
@@ -711,9 +711,8 @@ def test_document_library_keeps_paged_cases_in_one_editable_original(monkeypatch
     source = rich.preset_documents()['docs/site.md#document-library']
     _room_of(rich, monkeypatch)
     rendered = rich.preview(source, paged=True)
-    assert rendered.count('class="markdown-page"') == 4
-    for title in ('教員免許：授与申請書のレイアウト見本', '文化財資料：登録台帳のレイアウト見本',
-                  'シミュレーション結果：コンデンサの放電', 'グラフ付き記録：待ち行列の推移'):
+    assert rendered.count('class="markdown-page"') == 2
+    for title in ('教員免許：授与申請書のレイアウト見本', '文化財資料：登録台帳のレイアウト見本'):
         assert title in rendered
     assert 'class="rich-fence-error"' not in rendered
     assert 'class="language-toon"' not in rendered
@@ -727,7 +726,7 @@ def test_document_library_fields_are_unique_and_match_exact_cells():
     render = lambda page: rich.render_fragment(page, build_time={})
     made = rich.document_library_template(source, fields, render)
     assert len(fields) == 17
-    assert made.count('class="markdown-page"') == 4
+    assert made.count('class="markdown-page"') == 2
     assert made.count('data-document-field=') == 17
     for field in fields:
         assert f'data-document-field="{field["name"]}"' in made
@@ -1370,17 +1369,17 @@ def test_a_tools_card_shows_its_moving_sample_and_the_picture_opens_the_tool(tmp
     assert all(tool.get("text_en") for tool in front.portal_tools() if tool["text"])
     holders = [card for card in front.PORTAL if "with" in card]                 # 🗂 a card may hold tools: one card on the shelf, a #panel each
     assert [(card["id"], [tool["id"] for tool in card["with"]]) for card in holders] == [
-        ("documents", ["better-than-word", "handbook"])]
+        ("documents", ["better-than-word"])]
     for card in front.PORTAL:                                                   # 🔗 開く → its own #panel first, then each tool it holds, by name
         own = [("開く →", f"./tools/#{card['id']}")] if "make" in card or "build" in card else []
         held = card.get('with', ())
         entry = [(f"{tool['title']} →", f"./tools/#{tool['id']}") for tool in held]      # a held tool, by its own title (🚪 names it so)
         assert card['links'][:len(own or entry)] == (own or entry) and (own or entry), card['id']
     tools = front.portal_tools()                                                # 🧰 every tool once, whoever shows it; no card is a tool twice
-    assert len({tool["id"] for tool in tools}) == len(tools) == 15 and len(front.PORTAL) == 14
+    assert len({tool["id"] for tool in tools}) == len(tools) == 15 and len(front.PORTAL) == 15
     assert {"simplex-cells", "model-studio"} <= {tool["id"] for tool in tools} and "heatmap" not in {tool["id"] for tool in tools}
     assert "documents" not in {tool["id"] for tool in tools} and not any("with" in tool for card in holders for tool in card["with"])
-    assert set(holders[0]["words"]) >= {"文書生成工房", "Better than Word", "書き方の手引き"} and "テスト結果" in next(card for card in front.PORTAL if card["id"] == "chat")["words"]
+    assert set(holders[0]["words"]) >= {"文書生成工房", "Better than Word"} and "テスト結果" in next(card for card in front.PORTAL if card["id"] == "chat")["words"]
     assert holders[0]["from"] == ("markdown", "ascii_artist", "DRAgoWing", "Ironmate", "PySaiyanWeBoo", "myon-bioinformatics")
     rows = {place["id"]: place for place in PAGES.tools_places()}               # 🚪 the first held route has the parent name
     assert rows["better-than-word"]["label"] == "📝 文書生成工房" and not {"handbook", "html-import", "format-lab", "documents", "test-report"} & rows.keys()
@@ -1400,13 +1399,14 @@ def test_a_tools_card_shows_its_moving_sample_and_the_picture_opens_the_tool(tmp
     assert all(url.startswith("https://myon-bioinformatics.github.io/") for urls, _ in samples.values() for url in urls)
     assert [url.rpartition("#")[2] for url in samples["tools/worlds"][0]] == ["worlds", *list(places)[1:]]   # 🪐 a frame per place
     assert [len(urls) for urls, _ in samples.values()] == [len(card["links"]) + len(card.get("sample_routes", ())) for card in front.PORTAL]
-    assert [url.rpartition("#")[2] for url in samples["tools/documents"][0]] == ["better-than-word", "handbook"]
+    assert [url.rpartition("#")[2] for url in samples["tools/documents"][0]] == ["better-than-word"]
     shell = (SITE / PAGES.SHELL_PAGE).read_text(encoding="utf-8")
     home = shell.split('class="ui-view-index">', 1)[1].split('</ul>', 1)[0]
     assert re.findall(r'<a href="#([^"]+)">', home) == list(rows)
     assert '<a href="#better-than-word">📝 文書生成工房</a>' in home
-    assert 'id="handbook" data-ui-view data-title="📗 書き方の手引き"' in shell
-    assert 'data-ui-nav="handbook"' in shell
+    assert 'id="handbook" data-ui-view' not in shell
+    assert 'data-ui-nav="handbook"' not in shell
+    assert '<option value="handbook">📗 書き方の手引き</option>' in shell
     (tmp_path / "media/pages/tools").mkdir(parents=True)
     (tmp_path / "media/pages/tools/motion.gif").write_bytes(b"GIF89a")
     (tmp_path / "media/pages/aoi.gif").write_bytes(b"GIF89a")
@@ -1787,8 +1787,15 @@ def test_door_to_door_in_chromium_with_a_gif():
                         assert entries.filter(has_text='書き方の手引き').count() == 0
                         entries.first.click()
                         page.wait_for_function("uiViews.current === 'better-than-word'")
-                        page.locator('[data-ui-nav="handbook"]').click()
-                        page.wait_for_function("uiViews.current === 'handbook'")
+                        assert page.locator('[data-ui-nav="handbook"]').count() == 0
+                        library = page.locator('#tools-chrome [data-menu="open"]')
+                        library.locator("> summary").click()
+                        library.locator('[data-chrome-choice="note"]').select_option("document-library")
+                        page.wait_for_function("document.querySelector('#rich-markdown-source').value.startsWith('# 📚 文書ライブラリ')")
+                        if not library.evaluate("d => d.open"):
+                            library.locator("> summary").click()
+                        library.locator('[data-chrome-choice="note"]').select_option("handbook")
+                        page.wait_for_function("uiViews.current === 'better-than-word' && document.querySelector('#rich-markdown-source').value.startsWith('# 📗 書き方の手引き')")
                         assert page.input_value('#door-select').endswith('#better-than-word')
                         page.goto(base + 'tools/#home')
                         page.wait_for_function(shown + " === '🏠 Tools'")
@@ -4446,7 +4453,7 @@ def test_rich_markdown_terminal_draws_the_same_document_with_the_same_owners():
     Ironmate math and the FFSS circuit's table and stepped frames, each drawn as text by its owner, none left as source."""
     rich = _front()._rich_markdown()
     source = rich.preset_documents()["docs/site.md#handbook"]                  # 📗 gathered, as the editor opens it
-    notes = [(label, path, SITE_READ(path)) for path, label in rich.preset_entries()]
+    notes = [(label, path, SITE_READ(path)) for path, label in rich.simulation_entries()]
     source_pocket = SITE_READ("docs/site.md#simulation")
     (app,) = rich._app_fences(source_pocket, "simulation")                   # 🧪 the app runs in the page, not in the prose
     pocket = rich.gathered_markdown(source_pocket[:app.start()] + source_pocket[app.end():], notes)
@@ -4931,7 +4938,7 @@ def _relaxation(**options):
 def test_pocket_computes_each_note_as_its_hand_chart_and_its_exact_curve():
     import math
     rich = _front()._rich_markdown()
-    notes = [(label, path, SITE_READ(path)) for path, label in rich.preset_entries()]
+    notes = [(label, path, SITE_READ(path)) for path, label in rich.simulation_entries()]
     with_circuits = [(label, path, text) for label, path, text in notes if rich.ffss_blocks(text)]
     assert [path for _, path, _ in with_circuits] == ['docs/nephron-filtration.md', 'docs/first-order-relaxation.md']
     shown = rich.gathered_markdown(SITE_READ('docs/site.md#simulation'), notes)
@@ -5144,11 +5151,11 @@ def test_site_pages_is_every_page_of_the_site_a_page_each():
 
 
 def test_a_manuscript_page_is_a_tool_with_no_python(tmp_path):
-    """🧰 A ``pages`` row makes its tool's #panel from its manuscript alone (📗 the handbook); 🪄 keeps its manuscript around
+    """🧰 The handbook is a library manuscript, not a separate tool; 🪄 keeps its manuscript around
     its app: the notes' figures are gathered above and below the simulations that run in the page."""
     front, rich = _front(), _front()._rich_markdown()
     cards = {tool['id']: tool for tool in front.portal_tools()}
-    assert cards['handbook']['make'] == 'tools/rich_markdown.py:manuscript_panel'
+    assert "handbook" not in cards and rich.SOURCE in rich.preset_documents()
     card = cards['simulation']
     assert card['make'] == 'scripts/pocket_lab.py:pocket_panel' and card['source'] == 'docs/site.md#simulation'
     assert card['from'] == ('FluidFullSpeedSimulation', 'MAKIMONO', 'PySaiyanWeBoo')
@@ -5156,8 +5163,9 @@ def test_a_manuscript_page_is_a_tool_with_no_python(tmp_path):
     page = rich.around_app(ui, PAGES._named(card['make'])(ui), card['source'], card['id'])
     assert '<title>🪄 シミュレーション工房' in page and 'class="manuscript-panel tool-manuscript"' in page
     assert page.count('class="dragowing-figure"') >= 2 and 'gather:' not in page and 'language-toon' not in page
-    assert page.count('class="ffss-experiment"') == 6
-    assert page.count('<p class="ffss-view-label"><strong>状態と移送</strong></p>') == 6
+    assert 'id="simulation-case"' in page and page.count('<option value="circuit-') == 5
+    assert page.count('class="ffss-experiment"') >= 6
+    assert page.count('<p class="ffss-view-label"><strong>状態と移送</strong></p>') >= 6
     assert 'data-ui-tabs' not in page
     assert 'data-ui-coach-target="#simulation .ffss-state"' in page
 
@@ -5294,7 +5302,7 @@ def test_pocket_checkpoint_tables_use_the_six_exhibits_fixed_provider_once(monke
     from math import exp
     rich = _front()._rich_markdown()
     source = SITE_READ('docs/site.md#simulation')
-    notes = [(title, path, SITE_READ(path)) for path, title in rich.preset_entries()]
+    notes = [(title, path, SITE_READ(path)) for path, title in rich.simulation_entries()]
     (app,) = rich._app_fences(source, 'simulation')                      # 🧪 the app runs in the page, not in the prose
     all_exhibits = rich.gathered_markdown(source[:app.start()] + source[app.end():], notes)
     blocks = rich.ffss_blocks(all_exhibits)
