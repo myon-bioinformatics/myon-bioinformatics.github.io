@@ -224,7 +224,7 @@ project_labels[20]{name,label}:
 The 🧰 Tools cards, in shelf order: `title` (an emoji, then its one name), `text` and `text_en` (70 characters at most). A row with `in` is a tool held by that card (its own #panel, switched by the shared group controls). The shelf, Tools Home and Door show one entry per subproject; the first held view is the entrance, and the others remain accessible inside it. `words` are each name in 🌐's other languages (a row with no `tool` is the site's own: 開く, the header's skip link, a repository's 🎥 Pages and the weekly changes; 💾 📂's MusicXML words are the 🎵 music studio page's). `site` is what the one 🧰 screen says of itself (`about`, its home-screen `label`), a card picture's line when its page could not be recorded, and README's table (`readme` heading, `this_site`). Every tool is a page in `pages` with the repositories it is made from (`from`): its page is the one of this manuscript under the card's `# ` title (after a `---` line), then prose and figures (`gather:` fills in what the notes hold). A tool that is a working app also has a row in `scripts/front_page.py` (`WIRING`: `make` or `build`, saves, links), and its manuscript says where the app sits with one `app: <id>` fence, its words around it; any other page is the manuscript alone, so making or remaking it touches no Python. 🪐 gets its internal area names and sample routes from the world, not extra shelf entries. 📗 書き方の手引き (its page below) shows how to write each part.
 
 ```toon
-tools[16]{id,in,title,text,text_en}:
+tools[17]{id,in,title,text,text_en}:
   documents,"",📝 文書生成工房,"",""
   better-than-word,documents,📝 Better than Word,文章・表・図・数式を Markdown＋TOON で打って表示。📂 と 💾 に同じ形式が並び、Base64 もそろう。,"Write prose, tables, diagrams, and math in Markdown+TOON; open and save the same formats, Base64 included."
   handbook,documents,📗 書き方の手引き,原稿の書き方と出来上がりを並べた手引き。どのページをどの原稿で直すかも一覧に。,Sources beside results and which manuscript makes each page.
@@ -241,7 +241,8 @@ tools[16]{id,in,title,text,text_en}:
   molecule,"",⚛️ 分子ビューア,PDB・mmCIF・SDF・XYZ か PDB ID の原子を 3Dmol で回し、📏 SSIS が距離を数え図に。ファイルは端末の中だけ。,Rotate PDB/mmCIF/SDF/XYZ structures in 3Dmol and measure atomic contacts with SSIS locally in your browser.
   pyramid-sort-wave,"",🔺 ピラミッドソート・ウェーブ,280本の虹色バーを9種のソートでピラミッドに並べ、完了の白い波を流す。,"Sort 280 rainbow bars into a pyramid with 9 algorithms, then sweep a white completion wave."
   etch-sketch,"",✏️ バーチャル・マジックスケッチ,左右2つのダイヤルで横・縦に線を引き、🫨 振るとアルミ粉が戻って消える。,"Two dials draw X and Y lines; shake to recoat the powder and erase."
-words[21]{tool,ja,en,fr,es,pt,ar,zh,ru,id,de,sw}:
+  search,"",🔎 検索工房,検索を開き、結果の画面を貼って残す。精度が要るときだけモデルを読む。,"Open a search, keep the screenshot, and read text only when asked."
+words[22]{tool,ja,en,fr,es,pt,ar,zh,ru,id,de,sw}:
   documents,文書生成工房,Document tools,Outils de documents,Herramientas de documentos,Ferramentas de documentos,أدوات المستندات,文档工具,Инструменты для документов,Alat dokumen,Dokumentwerkzeuge,Zana za hati
   better-than-word,Better than Word,Better than Word,Better than Word,Better than Word,Better than Word,Better than Word,Better than Word,Better than Word,Better than Word,Better than Word,Better than Word
   handbook,書き方の手引き,Writing guide,Guide de rédaction,Guía de redacción,Guia de escrita,دليل الكتابة,写作指南,Руководство по написанию,Panduan menulis,Schreibleitfaden,Mwongozo wa kuandika
@@ -259,11 +260,12 @@ words[21]{tool,ja,en,fr,es,pt,ar,zh,ru,id,de,sw}:
   molecule,分子ビューア,Molecule viewer,Visionneuse de molécules,Visor de moléculas,Visualizador de moléculas,عارض الجزيئات,分子查看器,Просмотр молекул,Penampil molekul,Molekülbetrachter,Kitazamaji cha molekuli
   pyramid-sort-wave,ピラミッドソート・ウェーブ,Pyramid Sort Wave,Pyramid Sort Wave,Pyramid Sort Wave,Pyramid Sort Wave,موجة فرز الهرم,金字塔排序波,Волна пирамидальной сортировки,Pyramid Sort Wave,Pyramid Sort Wave,Pyramid Sort Wave
   etch-sketch,バーチャル・マジックスケッチ,Virtual Etch A Sketch,Etch A Sketch virtuel,Etch A Sketch virtual,Etch A Sketch virtual,لوحة الرسم السحرية الافتراضية,虚拟神奇画板,Виртуальный волшебный экран,Etch A Sketch virtual,Virtuelle Zaubertafel,Etch A Sketch pepe
+  search,検索工房,Search workshop,Atelier de recherche,Taller de búsqueda,Oficina de pesquisa,ورشة البحث,搜索工坊,Мастерская поиска,Bengkel pencarian,Suchwerkstatt,Warsha ya utafutaji
   "",開く,Open,Ouvrir,Abrir,Abrir,افتح,打开,Открыть,Buka,Öffnen,Fungua
   "",本文へ移動,Skip to content,Aller au contenu,Saltar al contenido,Ir para o conteúdo,انتقل إلى المحتوى,跳到主要内容,Перейти к содержимому,Langsung ke konten,Zum Inhalt springen,Nenda kwenye maudhui
   "",🎥 {0} の Pages,🎥 {0} Pages,🎥 Pages de {0},🎥 Pages de {0},🎥 Pages de {0},🎥 Pages {0},🎥 {0} 的 Pages,🎥 Pages {0},🎥 Pages {0},🎥 Pages von {0},🎥 Pages za {0}
   "",週次差分,Weekly changes,Changements hebdomadaires,Cambios semanales,Mudanças semanais,التغييرات الأسبوعية,每周变更,Еженедельные изменения,Perubahan mingguan,Wöchentliche Änderungen,Mabadiliko ya kila wiki
-pages[15]{tool,from}:
+pages[16]{tool,from}:
   better-than-word,markdown ascii_artist DRAgoWing Ironmate PySaiyanWeBoo myon-bioinformatics
   handbook,markdown ascii_artist DRAgoWing PySaiyanWeBoo
   pdf-studio,markdown ascii_artist DRAgoWing PySaiyanWeBoo Ironmate
@@ -279,6 +281,9 @@ pages[15]{tool,from}:
   molecule,MAKIMONO SciSeqInfSuites DRAgoWing PySaiyanWeBoo
   pyramid-sort-wave,PySaiyanWeBoo
   etch-sketch,PySaiyanWeBoo FluidFullSpeedSimulation DRAgoWing SciSeqInfSuites
+  search,PySaiyanWeBoo markdown
+progress[1]{tool,state}:
+  search,done
 site:
   about: myon-bioinformatics の道具を 1 つの画面で。🚪 で道具を選び、🏠 で一覧へ。
   label: 🧰 道具
@@ -3676,6 +3681,66 @@ hints[3]{target,title,text}:
   "#etch-sketch-demo .es-canvas",🖍️ 画面,ダイヤルを回すとペン先が動き、通ったところの粉が削れて線になります。
   "#etch-sketch-demo .es-controls",🎛️ ダイヤル,左の ↔️ が横、右の ↕️ が縦。向きを変えた直後は遊びで少し空回りします。
   "#etch-sketch-demo .es-shake",🫨 振る,押すたびに粉が戻って線が薄れます。何度か押すと消えます。
+```
+
+---
+
+# 🔎 検索工房
+
+検索語を入れて検索を開き、表示された画面の画像を貼るか選ぶと、その画像をそのまま出します。ページは検索結果の HTML を読みません。文字が要るときだけ、8bit の画像読み取りと判定モデルを後から読みます。結果は TOON です。
+
+```toon
+app: search
+words[16]{name,text}:
+  query,検索語
+  open,🔎 検索を開く
+  paste,画像を貼る・選ぶ・落とす
+  shot,画面を撮る
+  crop,切り取る
+  show,貼った画像
+  toon,📜 TOON にする
+  accuracy,文字を読む
+  keep,残す
+  strike,取り消し
+  drop,消す
+  empty,先に検索語を入れてください。
+  waiting,画像を待っています。
+  loading,モデルを読んでいます。
+  failed,モデルを読めませんでした。画像はそのままです。
+  ready,画像を出しました。
+search:
+  open: "https://www.bing.com/search?q="
+vlm:
+  runtime: "https://cdn.jsdelivr.net/npm/@wllama/wllama@4.0.0/esm/"
+  weights: "https://huggingface.co/Qwen/Qwen3-VL-2B-Instruct-GGUF/resolve/main/Qwen3VL-2B-Instruct-Q8_0.gguf"
+  mmproj: "https://huggingface.co/Qwen/Qwen3-VL-2B-Instruct-GGUF/resolve/main/mmproj-Qwen3VL-2B-Instruct-Q8_0.gguf"
+  quant: Q8_0
+  prompt: "画像の文字をそのまま書き写す。要約・翻訳・修正はしない。見出し・箇条書き・空行・コードの字下げを残し、コードはフェンスに入れる。アイコン・カーソル・コピーボタンは書かない。Markdown だけを返す。"
+judge:
+  keep: "この行は検索結果の本文である"
+  drop: "この行は画面のボタンや飾りである"
+```
+
+検索を開くと、別のタブに検索画面が出ます。その画面を撮るか、画像をこのページへ貼ります。切り取ると、読み取りはその範囲だけを見ます。モデルはこのページを開いただけでは読みません。
+
+## ❓ 使い方
+
+| 操作 | できること |
+| --- | --- |
+| 🔎 検索を開く | 入れた語で検索画面を別のタブに開く |
+| 画像を貼る | 結果画面の画像を貼る・選ぶ・落とすと、その画像が出る |
+| 画面を撮る | ブラウザが許した画面を1枚撮る |
+| 切り取る | 画像の上をドラッグして、残す範囲を決める |
+| 📜 TOON にする | いまの検索語・画像・切り取りを TOON で出す |
+| 文字を読む | 押したときだけ画像読み取りと判定モデルを読み、行ごとに残す・取り消し・消すを付ける |
+
+## 💡 ヒント
+
+```toon
+hints[3]{target,title,text}:
+  "#search-query",🔎 検索語,ここに語を入れて検索を開きます。結果の HTML は読みません。
+  "#search-shot",🖼️ 画像,貼った画像がここに出ます。ドラッグで範囲を切れます。
+  "#search-accuracy",文字を読む,押すまでモデルは読みません。読んだ行は残す・取り消し・消すを選べます。
 ```
 
 ---
