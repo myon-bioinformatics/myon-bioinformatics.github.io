@@ -1953,7 +1953,7 @@ def render_shell(ui, panels: dict[str, tuple[bytes | None, str | None]], samples
     front = _front_module()
     tools = {tool['id']: tool for tool in front.portal_tools()}
     rank = {href.partition('#')[2]: (i, 0) for i, href in enumerate(places)}
-    groups = [tuple(tool['id'] for tool in card['with']) for card in front.PORTAL if card.get('with')]
+    groups = [tuple(tool['id'] for tool in card['with']) for card in front.PORTAL if len(card.get('with', ())) > 1]
     for group in groups:
         if group[0] in rank:
             rank.update({name: (rank[group[0]][0], i) for i, name in enumerate(group)})
