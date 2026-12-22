@@ -129,7 +129,7 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
     source = _front()._rich_markdown().preset_documents()['docs/site.md#handbook']   # 📗 the handbook, gathered, opens first
     assert re.search(r'<textarea id="rich-markdown-source"[^>]*data-chrome-copy="Markdown 原稿"[^>]*>(.*?)</textarea>', panel, re.S)[1] == html.escape(source)
     assert 'id="rich-markdown-copy"' not in panel
-    nested = re.search(r'<iframe id="rich-markdown-live" title="プレビュー" sandbox="allow-same-origin" hidden srcdoc="([^"]+)"></iframe>', panel)
+    nested = re.search(r'<iframe id="rich-markdown-live" title="プレビュー" sandbox="allow-same-origin" data-ui-reloads hidden srcdoc="([^"]+)"></iframe>', panel)   # ♻️ builds again on load: its view leaves the document (#763)
     assert nested is not None
     policy_document = html.unescape(nested[1])
     assert policy_document == _front()._rich_markdown().PREVIEW_DOCUMENT
