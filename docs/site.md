@@ -225,7 +225,7 @@ The 🧰 Tools cards, in shelf order: `title` (an emoji, then its one name), `te
 
 ```toon
 tools[15]{id,in,title,text,text_en}:
-  documents,"",📝 文書生成工房,"",""
+  documents,"",📝 文書生成工房,Markdown＋TOON で文書・表・図・数式を作るエディタと、書き方の手引きをまとめた文書工房。,"Markdown+TOON editor for prose, tables, diagrams, and math alongside the writing guide."
   better-than-word,documents,📝 Better than Word,文章・表・図・数式を Markdown＋TOON で打って表示。📂 と 💾 に同じ形式が並び、Base64 もそろう。,"Write prose, tables, diagrams, and math in Markdown+TOON; open and save the same formats, Base64 included."
   handbook,documents,📗 書き方の手引き,原稿の書き方と出来上がりを並べた手引き。どのページをどの原稿で直すかも一覧に。,Sources beside results and which manuscript makes each page.
   slide-studio,"",📽️ 画像・スライド工房,画像とスライドを1画面で編集し、PNG・SVG・PPTX に出力。,"Edit images and slides in one view; export to PNG, SVG, or PPTX."
