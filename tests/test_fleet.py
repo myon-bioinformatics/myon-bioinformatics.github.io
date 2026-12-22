@@ -410,6 +410,20 @@ def test_pages_non_chromium_lanes_run_only_cross_browser_clipboard():
             ]
 
 
+def test_pages_clipboard_reuses_build_attempt_artifacts_and_checkout():
+    build = fleet.workflow_job(ROOT, "build", "pages.yml")
+    clipboard = fleet.workflow_job(ROOT, "clipboard", "pages.yml")
+    assert "needs: build" in clipboard
+    assert 'staged_checkout: ${{ steps.checkout.outputs.commit }}' in build
+    assert 'ref: ${{ needs.build.outputs.staged_checkout }}' in clipboard
+    for key, stem in (("staged_artifact", "staged-site"), ("rich_modules_artifact", "rich-modules")):
+        name = "${{ format('" + stem + "-{0}', github.run_attempt) }}"
+        assert f"{key}: {name}" in build
+        assert f"name: {name}" in build
+        assert "name: ${{ needs.build.outputs." + key + " }}" in clipboard
+    assert "github.run_attempt" not in clipboard
+
+
 def test_screenshot_lanes_share_capture_policy(tmp_path):
     from unittest.mock import MagicMock, patch, call
 

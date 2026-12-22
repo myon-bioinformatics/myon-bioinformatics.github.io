@@ -44,6 +44,9 @@ jobs:
   build:
     outputs:
       pages_artifact: ${{ format('github-pages-{0}', github.run_attempt) }}
+      staged_artifact: ${{ format('staged-site-{0}', github.run_attempt) }}
+      rich_modules_artifact: ${{ format('rich-modules-{0}', github.run_attempt) }}
+      staged_checkout: ${{ steps.checkout.outputs.commit }}
     # Keep the three-engine staged regression running even on slow apt mirrors.
     timeout-minutes: ${{ github.event_name == 'pull_request' && 30 || 60 }}
     if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
@@ -265,7 +268,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event_name == 'workflow_run' && 'main' || github.sha }}
+          ref: ${{ needs.build.outputs.staged_checkout }}
 
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
@@ -276,13 +279,13 @@ jobs:
       - name: Download the staged site
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: ${{ format('staged-site-{0}', github.run_attempt) }}
+          name: ${{ needs.build.outputs.staged_artifact }}
           path: _site
       - name: Download rich Markdown build modules
         if: matrix.browser == 'chromium'
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: ${{ format('rich-modules-{0}', github.run_attempt) }}
+          name: ${{ needs.build.outputs.rich_modules_artifact }}
           path: .test-deps/makimono
 
       - name: Serve built site and wait until ready
