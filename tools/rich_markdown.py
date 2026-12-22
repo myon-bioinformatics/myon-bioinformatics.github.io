@@ -70,6 +70,13 @@ PREVIEW_DOCUMENT = (
     'font-src \'self\' data:; base-uri \'none\'; form-action \'none\'">'
 )
 
+FIELD_CSS = """
+:is(#rich-markdown-fields,#pdf-studio-fields) form{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr));gap:.75rem}
+:is(#rich-markdown-fields,#pdf-studio-fields) :is(label,input){display:block;width:100%;min-width:0}
+:is(#rich-markdown-fields,#pdf-studio-fields) small{display:block;overflow-wrap:anywhere}
+:is(#rich-markdown-fields,#pdf-studio-fields) form>button{align-self:end}
+"""
+
 # The host keeps static figures at their native size inside their own scroll
 # region. DRAgoWing still owns SVG layout, labels, margins and validation.
 CSS = """
@@ -103,10 +110,6 @@ CSS = """
 #rich-markdown-panel summary{cursor:pointer;padding:12px 0}
 #rich-markdown-document pre{overflow:auto;max-width:100%;padding:16px}
 #rich-markdown-status{min-height:1.5em}
-#rich-markdown-fields form{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr));gap:.75rem}
-#rich-markdown-fields label,#rich-markdown-fields input{display:block;width:100%;min-width:0}
-#rich-markdown-fields small{display:block;overflow-wrap:anywhere}
-#rich-markdown-fields form>button{align-self:end}
 #rich-markdown-document>.markdown-page{min-width:0;padding:1rem;border:1px solid var(--ui-border);margin-bottom:1rem}
 #rich-markdown-document>.markdown-page::before{content:attr(aria-label);display:block;font-size:.85rem;font-weight:600}
 """
@@ -195,6 +198,58 @@ def notation_css(fragment, markdown, typed=False):
         css += FIGURE_THEME_CSS
     return css
 
+
+PDF_FORM_JS = r"""
+// The authored template has exactly one data-document-field per variable.
+const fillDocumentFields = (library, fieldForm, fieldsPanel, required = true) => {
+  const template = document.createElement('template');
+  template.innerHTML = library.paged;
+  const values = new FormData(fieldForm);
+  for (const field of library.fields) {
+    const input = fieldForm.elements.namedItem(field.name), value = values.get(field.name);
+    if (typeof value !== 'string' || value.length > 100 || (required && field.required && !value.trim())) {
+      fieldsPanel.open = true;
+      input.focus();
+      throw new Error('入力を確認してください: ' + field.label);
+    }
+    const cells = template.content.querySelectorAll('[data-document-field="' + field.name + '"]');
+    if (cells.length !== 1 || input.dataset.ontology !== field.ontology) throw new Error('文書の変数が一致しません');
+    cells[0].textContent = value;  // literal text, never Markdown or HTML
+  }
+  return template.innerHTML;
+};
+let printFrame;
+const printDocument = async bytes => {
+  printFrame?.remove();
+  const target = document.createElement('iframe');
+  printFrame = target;
+  target.title = 'PDF 印刷';
+  target.setAttribute('sandbox', 'allow-same-origin allow-modals');
+  target.style.cssText = 'position:fixed;left:0;bottom:0;width:1px;height:1px;opacity:0;pointer-events:none;border:0';
+  const ready = new Promise(resolve => target.addEventListener('load', resolve, {once:true}));
+  target.srcdoc = bytes;
+  document.body.append(target);
+  await ready;
+  await target.contentDocument.fonts.ready;
+  await Promise.all([...target.contentDocument.images].map(image => image.decode()));
+  target.contentWindow.addEventListener('afterprint', () => target.remove(), {once:true});
+  target.contentWindow.focus();
+  target.contentWindow.print();
+};
+const pagedDocument = (pages, css) => {
+  const lang = document.querySelector('[data-ui-chrome]')?.lang === 'ja' ? 'ja' : 'en';
+  const csp = "default-src 'none'; img-src data:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'";
+  return '\x3c!doctype html>\x3chtml lang="' + lang + '">\x3chead>\x3cmeta charset="utf-8">' +
+    '\x3cmeta http-equiv="Content-Security-Policy" content="' + csp + '">' +
+    '\x3cmeta name="viewport" content="width=device-width, initial-scale=1">' +
+    '\x3ctitle>Markdown\x3c/title>\x3cstyle>' + css + '\x3c/style>\x3c/head>\x3cbody>' + pages + '\x3c/body>\x3c/html>';
+};
+const downloadPagedFile = (bytes, name, type) => {
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(new Blob([bytes], {type}));
+  link.download = name; link.click(); setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+};
+"""
 
 SCRIPT = r"""
 import { pythonRoom } from './vendor/pswb/js/async-task.js';
@@ -588,60 +643,19 @@ if (texInput && mathInput) {
   at('exchange-forward').addEventListener('click', () => convert(true));
   at('exchange-reverse').addEventListener('click', () => convert(false));
 }
-// The authored template has exactly one data-document-field per variable.
-const filledLibrary = () => {
-  const template = document.createElement('template');
-  template.innerHTML = library.paged;
-  const values = new FormData(fieldForm);
-  for (const field of library.fields) {
-    const input = fieldForm.elements.namedItem(field.name), value = values.get(field.name);
-    if (typeof value !== 'string' || value.length > 100 || (field.required && !value.trim())) {
-      fieldsPanel.open = true;
-      input.focus();
-      throw new Error('入力を確認してください: ' + field.label);
-    }
-    const cells = template.content.querySelectorAll('[data-document-field="' + field.name + '"]');
-    if (cells.length !== 1 || input.dataset.ontology !== field.ontology) throw new Error('文書の変数が一致しません');
-    cells[0].textContent = value;  // literal text, never Markdown or HTML
-  }
-  return template.innerHTML;
-};
-let printFrame;
-const printDocument = async bytes => {
-  printFrame?.remove();
-  const target = document.createElement('iframe');
-  printFrame = target;
-  target.title = 'PDF 印刷';
-  target.setAttribute('sandbox', 'allow-same-origin allow-modals');
-  target.style.cssText = 'position:fixed;left:0;bottom:0;width:1px;height:1px;opacity:0;pointer-events:none;border:0';
-  const ready = new Promise(resolve => target.addEventListener('load', resolve, {once:true}));
-  target.srcdoc = bytes;
-  document.body.append(target);
-  await ready;
-  await target.contentDocument.fonts.ready;
-  await Promise.all([...target.contentDocument.images].map(image => image.decode()));
-  target.contentWindow.addEventListener('afterprint', () => target.remove(), {once:true});
-  target.contentWindow.focus();
-  target.contentWindow.print();
-};
+const filledLibrary = () => fillDocumentFields(library, fieldForm, fieldsPanel);
 document.addEventListener('ui-chrome-action', async event => {  // 💾 the header's rows of this view
   const {key, saved} = event.detail || {};
   if (!cfg.saves.includes(key) || !event.target.contains?.(box)) return;
   const report = action();
   try {
-    const original = box.value, link = document.createElement('a'), progress = text => report(text, false);
+    const original = box.value, progress = text => report(text, false);
     let made, bytes;
     if (key === 'paged-html' || key === 'pdf-print') {
       const pages = presetValue === library.path && original === cfg.presets[library.path]
         ? filledLibrary()
         : await enhance(await python(progress, 'preview', original, cfg.languages, true));
-      const lang = document.querySelector('[data-ui-chrome]')?.lang === 'ja' ? 'ja' : 'en';
-      const csp = "default-src 'none'; img-src data:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'";
-      // Escaped tags keep PSWB from mistaking this string for the host shell.
-      bytes = '\x3c!doctype html>\x3chtml lang="' + lang + '">\x3chead>\x3cmeta charset="utf-8">' +
-        '\x3cmeta http-equiv="Content-Security-Policy" content="' + csp + '">' +
-        '\x3cmeta name="viewport" content="width=device-width, initial-scale=1">' +
-        '\x3ctitle>Markdown\x3c/title>\x3cstyle>' + cfg.paged_css + '\x3c/style>\x3c/head>\x3cbody>' + pages + '\x3c/body>\x3c/html>';
+      bytes = pagedDocument(pages, cfg.paged_css);
       if (key === 'pdf-print') {
         await printDocument(bytes);
         report('📄 印刷');
@@ -652,8 +666,7 @@ document.addEventListener('ui-chrome-action', async event => {  // 💾 the head
       made = await python(progress, 'saved', key, original, saved);
       bytes = Uint8Array.from(atob(made.base64), c => c.charCodeAt(0));
     }
-    link.href = URL.createObjectURL(new Blob([bytes], {type: made.type}));
-    link.download = made.name; link.click(); setTimeout(() => URL.revokeObjectURL(link.href), 1000); report('💾 ' + made.name);
+    downloadPagedFile(bytes, made.name, made.type); report('💾 ' + made.name);
   } catch (error) { report(failure(error)); }
 });
 const hints = {   // PSWB localizes surrounding text but leaves textarea placeholders alone
@@ -713,6 +726,8 @@ RESERVED_IDS = EXCHANGE_IDS | frozenset({
     "rich-markdown-document", "rich-markdown-live", "rich-markdown-conversion", "rich-markdown-html-source",
     "rich-markdown-html-convert", "rich-markdown-config", "rich-markdown-layer", "rich-markdown-layer-view",
     "rich-markdown-fields", "rich-markdown-field-form",
+    "pdf-studio", "pdf-studio-panel", "pdf-studio-fields", "pdf-studio-field-form",
+    "pdf-studio-config", "pdf-studio-status", "pdf-studio-preview",
     "rich-markdown-element", "rich-markdown-appearance-color", "rich-markdown-appearance-font",
     "rich-markdown-appearance-size", "rich-markdown-reset-appearance",
     "rich-markdown-appearance-add", "rich-markdown-appearance-note",
@@ -1391,6 +1406,100 @@ def render_terminal(source: str, *, color: bool = True, width: int = 80) -> str:
     return md.markdown_to_terminal(source, color=color, width=width, fence_renderers=composed)
 
 
+def document_field_form(fields, *, scope, state):
+    """One field definition and control renderer for document and PDF workspaces."""
+    field_controls = "".join(
+        f'<label>{html.escape(row["label"])}'
+        + ("（必須）" if row["required"] else "") +
+        f'<small>{row["name"]} · {row["ontology"]}</small>'
+        f'<input class="ui-input" name="{row["name"]}"'
+        f' data-ontology="{row["ontology"]}" maxlength="100" autocomplete="off" placeholder="値を入力"'
+        + (' required' if row["required"] else '') + '></label>'
+        for row in fields)
+    return (
+        f'<details id="{scope}-fields" {state}><summary>文書の値を入力</summary>'
+        '<p>変数名とローカル概念IDの対応を示します。必須欄を記入し、💾 から改ページHTMLまたは PDF（印刷）を選びます。値は原稿や履歴に自動保存されません。</p>'
+        f'<form id="{scope}-field-form">' + field_controls
+        + '<button class="ui-button" type="reset">入力をクリア</button></form></details>')
+
+
+PDF_STUDIO_JS = r"""
+const panel = document.getElementById('pdf-studio-panel');
+const config = JSON.parse(panel.querySelector('#pdf-studio-config').textContent);
+const fieldsPanel = panel.querySelector('#pdf-studio-fields'), fieldForm = panel.querySelector('form');
+const status = panel.querySelector('[role=status]'), preview = panel.querySelector('iframe');
+const update = () => {
+  preview.srcdoc = pagedDocument(fillDocumentFields(config, fieldForm, fieldsPanel, false), config.css);
+};
+fieldForm.addEventListener('submit', event => event.preventDefault());
+fieldForm.addEventListener('input', update);
+fieldForm.addEventListener('reset', () => queueMicrotask(update));
+preview.addEventListener('load', () => {
+  const body = preview.contentDocument?.body;
+  if (body) preview.style.height = Math.min(1100, Math.max(320, body.scrollHeight + 32)) + 'px';
+});
+let busy = false;
+document.addEventListener('ui-chrome-action', async event => {
+  const {key} = event.detail || {};
+  if (!event.target.contains?.(panel)) return;
+  if (key === 'pdf-library') { fieldsPanel.open = true; fieldsPanel.scrollIntoView({block:'start'}); return; }
+  if (busy || !['pdf-print','paged-html','markdown'].includes(key)) return;
+  busy = true;
+  try {
+    if (key === 'markdown') {
+      downloadPagedFile(config.source, 'document-library.md', 'text/markdown;charset=utf-8');
+      status.textContent = '💾 document-library.md';
+    } else {
+      const document = pagedDocument(fillDocumentFields(config, fieldForm, fieldsPanel), config.css);
+      if (key === 'pdf-print') {
+        await printDocument(document);
+        status.textContent = '📄 印刷';
+      } else {
+        downloadPagedFile(document, 'markdown-pages.html', 'text/html;charset=utf-8');
+        status.textContent = '💾 markdown-pages.html';
+      }
+    }
+  } catch (error) { status.textContent = '⚠️ ' + error.message; }
+  finally { busy = false; }
+});
+update();
+"""
+
+
+def pdf_panel(ui):
+    """Independent, library-backed PDF workspace. The casebook and print path remain shared."""
+    import ascii_artist as aa
+    import markdown as md
+    from pswlib import render_market as market
+
+    source = read(DOCUMENT_LIBRARY)
+    fields = document_fields()
+    paged = document_library_template(source, fields, render_fragment)
+    css = market.fragment_css(paged, ascii_artist=aa) + notation_css(paged, md, typed=True)
+    config = json.dumps({"fields": fields, "paged": paged, "source": source,
+                         "css": css + PREVIEW_CSS + PAGED_CSS}, ensure_ascii=False).replace("<", "\\u003c")
+    body = (
+        '<main id="pdf-studio-panel">'
+        + document_field_form(fields, scope="pdf-studio", state="open")
+        + '<p id="pdf-studio-status" role="status" aria-live="polite"></p>'
+        '<h2>📑 改ページプレビュー</h2>'
+        '<iframe id="pdf-studio-preview" title="帳票プレビュー" sandbox="allow-same-origin" data-ui-reloads></iframe>'
+        '<details><summary>⋯ 中間データ（Markdown＋TOON 原本）</summary>'
+        '<textarea class="ui-input" readonly aria-label="Markdown 原本" data-chrome-copy="Markdown 原本">'
+        + html.escape(source) + '</textarea>'
+        '<p><a href="#better-than-word?edit=document-library">📝 文書生成工房で原本を編集</a></p></details>'
+        + f'<script type="application/json" id="pdf-studio-config">{config}</script>'
+        + ui.chrome_rows_script({"open": [{"label": "📚 ライブラリから選択：文書事例集", "key": "pdf-library"}],
+                                 "save": [{"key": key, "label": SAVES[key]}
+                                         for key in ("markdown", "paged-html", "pdf-print")]}) + '</main>'
+    )
+    page = ui.render_document(title="📄 PDF工房", theme="github-like", trusted_html=body, css=FIELD_CSS +
+                              "#pdf-studio-panel{min-width:0;max-width:72rem;margin:auto;padding:16px;box-sizing:border-box}"
+                              "#pdf-studio-preview{display:block;width:100%;border:1px solid var(--ui-border);min-height:320px}"
+                              "#pdf-studio-panel textarea{width:100%;min-height:12rem;box-sizing:border-box}")
+    return ui.add_part(page, {"js": PDF_FORM_JS + PDF_STUDIO_JS})
+
+
 def panel(ui):
     """A #view of the one screen: the document as the build draws it, its Markdown to type, and what the room loads."""
     from importlib.resources import files
@@ -1488,19 +1597,7 @@ def panel(ui):
         appearance + ui.button("文書ブロックを追加", id="rich-markdown-appearance-add")
         + '<p id="rich-markdown-appearance-note" role="status"></p>'
     ), intermediate_html=intermediate)
-    field_controls = "".join(
-        f'<label>{html.escape(row["label"])}'
-        + ("（必須）" if row["required"] else "") +
-        f'<small>{row["name"]} · {row["ontology"]}</small>'
-        f'<input class="ui-input" name="{row["name"]}"'
-        f' data-ontology="{row["ontology"]}" maxlength="100" autocomplete="off" placeholder="値を入力"'
-        + (' required' if row["required"] else '') + '></label>'
-        for row in fields)
-    library_form = (
-        '<details id="rich-markdown-fields" hidden><summary>文書の値を入力</summary>'
-        '<p>変数名とローカル概念IDの対応を示します。必須欄を記入し、💾 から改ページHTMLまたは PDF（印刷）を選びます。値は原稿や履歴に自動保存されません。</p>'
-        '<form id="rich-markdown-field-form">' + field_controls
-        + '<button class="ui-button" type="reset">入力をクリア</button></form></details>')
+    library_form = document_field_form(fields, scope="rich-markdown", state="hidden")
     body = (
         # 📱 The document first: the inspector (appearance, 🔍 intermediate data) follows the preview, so a narrow screen opens on the text.
         '<main id="rich-markdown-panel">' + library_form +
@@ -1523,9 +1620,9 @@ def panel(ui):
         + ui.chrome_rows_script({"open": opens, "save": [{"label": label, "key": key} for key, label in saves.items()]}) + '</main>'
     )
     page = ui.render_document(title="📝 Better than Word", theme="github-like", trusted_html=body,
-                              css=shared_css + PREVIEW_CSS + CSS
+                              css=shared_css + PREVIEW_CSS + CSS + FIELD_CSS
                               + element_appearance_controls_css(host_selector='[data-studio-inspector="rich-markdown-inspector"]'))
-    page = ui.add_part(page, {"js": SCRIPT + element_appearance_client_js()})
+    page = ui.add_part(page, {"js": PDF_FORM_JS + SCRIPT + element_appearance_client_js()})
     # The locked provider layout is also the room layout; no second list of
     # DRAgoWing's Python files or transitive providers to keep in sync.
     drawing_root = ROOT / "vendor/dragowing"
