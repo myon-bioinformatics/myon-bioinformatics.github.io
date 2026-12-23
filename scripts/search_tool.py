@@ -16,7 +16,7 @@ _rich = runpy.run_path(str(ROOT / 'tools/rich_markdown.py'))
 _WORDS = (
     'paste', 'text', 'placeholder', 'place', 'shot', 'crop', 'show', 'list', 'pdf', 'copy', 'copied', 'toon', 'accuracy',
     'keep', 'strike', 'drop', 'waiting', 'loading', 'preparing', 'failed', 'ready', 'memory', 'judged', 'unjudged',
-    'concepts', 'concept_input', 'evidence', 'evidence_note', 'facets', 'evidence_wait', 'evidence_done',
+    'concepts', 'concept_input', 'concept_candidates', 'evidence', 'evidence_note', 'facets', 'evidence_wait', 'evidence_done',
     'evidence_failed', 'evidence_empty', 'evidence_limit', 'evidence_lead', 'evidence_match', 'evidence_concept',
 )
 
@@ -58,6 +58,7 @@ SEARCH_CSS = """
 #search-workshop .search-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 #search-text{width:100%;min-height:6rem;box-sizing:border-box}
 #search-concepts{width:100%;box-sizing:border-box}
+#search-concept-candidates{overflow-wrap:anywhere;min-width:0}
 #search-evidence-list{overflow-wrap:anywhere;min-width:0}
 #search-evidence-list:empty{display:none}
 #search-shot{position:relative;min-height:8rem;border:1px dashed currentColor;display:grid;place-items:center}
@@ -87,9 +88,9 @@ if (root) {
   const entries = [];
   let current = null, drag = null, markdown = "", marks = [], prepared = [];
   let version = 0, outputVersion = 0, capture = null, reader = null, judge = null, pdfWork = null;
-  let research = null, researchVersion = 0;
+  let research = null, researchVersion = 0, candidates = null;
   const concepts = $("search-concepts"), evidence = $("search-evidence"), evidenceStatus = $("search-evidence-status");
-  const evidenceList = $("search-evidence-list");
+  const evidenceList = $("search-evidence-list"), conceptCandidates = $("search-concept-candidates");
   const shown = () => root.isConnected && !root.closest("[data-ui-view]")?.hidden;
   const stopCapture = stream => stream?.getTracks().forEach(track => track.stop());
   const releaseReader = async model => { if (model) try { await model.exit(); } catch {} };
@@ -136,25 +137,47 @@ if (root) {
     try { const text = await askToon(record()); if (token === outputVersion) toon.textContent = text; }
     catch (error) { if (token === outputVersion) toon.textContent = String(error?.message ?? error); }
   };
-  // Native word boundaries provide editable candidates, not an inferred ontology or a factual answer.
-  const suggestedTerms = question => {
+  // Native word boundaries provide editable candidates, not an inferred ontology or factual answer.
+  const candidateTerms = question => {
     const locale = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(question) ? "ja" : "en";
-    const words = typeof Intl.Segmenter === "function"
-      ? [...new Intl.Segmenter(locale, {granularity:"word"}).segment(question)].filter(row => row.isWordLike).map(row => row.segment)
-      : question.split(/[\s、。?!？！，,]+/u);
+    const rows = typeof Intl.Segmenter === "function"
+      ? [...new Intl.Segmenter(locale, {granularity:"word"}).segment(question)].filter(row => row.isWordLike)
+      : question.split(/[\s、。?!？！，,]+/u).map(segment => ({segment}));
+    // Adjacent ideographs often form a single concept (e.g. a metric or a condition).
+    // Never join across particles, spaces or punctuation, or guess a synonym.
+    const compound = /^[\p{Script=Han}\p{Script=Katakana}]+$/u, words = [];
+    let previous = null;
+    for (const row of rows) {
+      const word = row.segment, last = words.at(-1);
+      if (locale === "ja" && previous && Number.isInteger(row.index)
+          && previous.index + previous.segment.length === row.index
+          && compound.test(last) && compound.test(word)) words[words.length - 1] += word;
+      else words.push(word);
+      previous = row;
+    }
     const filler = /^(?:why|what|how|the|is|are|do|does|a|an|of|to|in|than|and|or|because)$/i;
-    return [...new Set(words.filter(word => locale === "ja"
+    return [...new Set(words.filter(word => word.length <= 80 && (locale === "ja"
       ? /[\p{Script=Han}\p{Script=Katakana}a-z0-9]/iu.test(word) && !filler.test(word)
-      : word.length > 1 && !filler.test(word)))].slice(0, 4);
+      : word.length > 1 && !filler.test(word))))].slice(0, 32);
+  };
+  const suggestedTerms = words => {
+    // Keep comparison modifiers locally; they are not useful as stand-alone article titles.
+    const modifier = /^(?:同じ|他|他の|異なる|same|other|different)$/i;
+    return words.filter(word => !modifier.test(word)).slice(0, 4);
+  };
+  const showCandidates = () => {
+    conceptCandidates.hidden = !candidates?.length;
+    conceptCandidates.textContent = candidates?.length ? cfg.words.concept_candidates + "：" + candidates.join(" / ") : "";
   };
   const clearResearch = () => {
     researchVersion++; research = null; evidence.disabled = false;
     evidenceList.replaceChildren(); evidenceStatus.textContent = ""; writeToon();
   };
-  draft.addEventListener("input", () => { concepts.value = ""; clearResearch(); });
+  draft.addEventListener("input", () => { concepts.value = ""; candidates = null; showCandidates(); clearResearch(); });
   concepts.addEventListener("input", clearResearch);
   $("search-concept-extract").addEventListener("click", () => {
-    concepts.value = suggestedTerms(draft.value.trim()).join("\n"); clearResearch();
+    candidates ??= candidateTerms(draft.value.trim()); showCandidates();
+    concepts.value = suggestedTerms(candidates).join("\n"); clearResearch();
   });
   const requestEvidence = (term, lang, terms) => new Promise((resolve, reject) => {
     const claimed = !document.dispatchEvent(new CustomEvent("ui-workshop-evidence", {
@@ -184,7 +207,8 @@ if (root) {
       evidenceStatus.textContent = cfg.words.evidence_limit; return;
     }
     const token = ++researchVersion, live = () => token === researchVersion && shown();
-    research = {question: draft.value.trim(), terms, perspectives: cfg.words.facets, results: [], complete: false};
+    candidates ??= candidateTerms(draft.value.trim()); showCandidates();
+    research = {question: draft.value.trim(), candidates, terms, perspectives: cfg.words.facets, results: [], complete: false};
     evidence.disabled = true; evidenceStatus.textContent = cfg.words.evidence_wait; paintEvidence(); writeToon();
     try {
       for (const term of terms) {
@@ -549,6 +573,7 @@ def search_panel(ui):
         f'<label>{html.escape(WORDS["text"])}<textarea id="search-text" autocomplete="off" placeholder="{html.escape(WORDS["placeholder"], quote=True)}"></textarea></label>'
         f'<button type="button" class="ui-button" id="search-concept-extract">{html.escape(WORDS["concepts"])}</button>'
         f'<label>{html.escape(WORDS["concept_input"])}<textarea id="search-concepts" autocomplete="off" rows="3" placeholder="{html.escape(WORDS["concept_input"], quote=True)}"></textarea></label>'
+        f'<p id="search-concept-candidates" hidden></p>'
         f'<p>{html.escape(WORDS["facets"])}</p><p>{html.escape(WORDS["evidence_note"])}</p>'
         f'<button type="button" class="ui-button" id="search-evidence">{html.escape(WORDS["evidence"])}</button>'
         f'<p id="search-evidence-status" role="status" aria-live="polite"></p><ol id="search-evidence-list"></ol>'

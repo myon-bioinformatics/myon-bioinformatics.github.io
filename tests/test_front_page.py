@@ -1201,6 +1201,23 @@ def test_workshop_question_searches_only_user_selected_concepts(page, width):
     page.goto("/tools/#search")
     page.wait_for_function("uiViews.current === 'search'")
     draft, concepts = page.locator("#search-text"), page.locator("#search-concepts")
+    candidate_view = page.locator("#search-concept-candidates")
+    for question, expected, local_only in (
+        ("カメは同じ体重の他の爬虫類より平均寿命が長いのか",
+         ["カメ", "体重", "爬虫類", "平均寿命"], ["同じ", "他の"]),
+        ("カメは野生と飼育下で平均寿命が違うのか",
+         ["カメ", "野生", "飼育下", "平均寿命"], ["違う"]),
+        ("イヌとネコで平均寿命はどう違う？",
+         ["イヌ", "ネコ", "平均寿命"], []),
+    ):
+        draft.fill(question)
+        page.locator("#search-concept-extract").click()
+        selected = concepts.input_value().splitlines()
+        assert all(term in selected for term in expected), selected
+        assert len(selected) <= 4
+        for term in local_only:
+            expect(candidate_view).to_contain_text(term)
+        assert page.evaluate("window.evidenceTerms") == []
     draft.fill("なぜ亀は長生きするのか")
     page.locator("#search-concept-extract").click()
     assert "亀" in concepts.input_value() and "長生き" in concepts.input_value()
@@ -1217,9 +1234,24 @@ def test_workshop_question_searches_only_user_selected_concepts(page, width):
     record = json.loads(page.locator("#search-toon").text_content())
     assert record["entries"] == [] and record["research"]["question"] == "なぜ亀は長生きするのか"
     assert record["research"]["terms"] == ["亀", "長寿"]
+    assert record["research"]["candidates"] == ["亀", "長生き"]
     assert record["research"]["complete"] is False
     assert "平均" in record["research"]["perspectives"]
     assert record["research"]["results"][0]["sources"][0]["url"].startswith("https://ja.wikipedia.org/wiki/")
+    draft.fill("カメは同じ体重の他の爬虫類より平均寿命が長いのか")
+    page.locator("#search-concept-extract").click()
+    concepts.fill("カメ\n平均寿命")
+    page.locator("#search-evidence").click()
+    expect(page.locator("#search-evidence-status")).to_contain_text("取得できない")
+    page.wait_for_function("""() => {
+        const raw = document.querySelector('#search-toon').textContent;
+        const research = raw && JSON.parse(raw).research;
+        return research?.terms.includes('平均寿命') && research.results.length === 4;
+    }""")
+    comparison = json.loads(page.locator("#search-toon").text_content())["research"]
+    assert "爬虫類" in comparison["candidates"] and "体重" in comparison["candidates"]
+    assert comparison["terms"] == ["カメ", "平均寿命"]
+    assert page.evaluate("window.evidenceTerms") == [["亀", "ja"], ["長寿", "ja"], ["カメ", "ja"], ["平均寿命", "ja"]]
     # Changing terms during a slow lookup blocks subsequent calls and stale evidence.
     concepts.fill("遅延\n未実行")
     page.locator("#search-evidence").click()
@@ -1231,7 +1263,8 @@ def test_workshop_question_searches_only_user_selected_concepts(page, width):
         return raw && JSON.parse(raw).research === null;
     }""")
     expect(page.locator("#search-evidence-list a")).to_have_count(0)
-    assert page.evaluate("window.evidenceTerms") == [["亀", "ja"], ["長寿", "ja"], ["遅延", "ja"]]
+    expect(candidate_view).to_be_hidden()
+    assert page.evaluate("window.evidenceTerms") == [["亀", "ja"], ["長寿", "ja"], ["カメ", "ja"], ["平均寿命", "ja"], ["遅延", "ja"]]
 
 
 @pytest.mark.parametrize("width", (320, 1280))
