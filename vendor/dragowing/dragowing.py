@@ -2878,7 +2878,7 @@ def graph_figure(nodes, edges, values=None, *, dims=2, title="", positions=None,
                  spine=None, labels="all", node_labels=None, edge_labels=None,
                  node_colors=None, edge_colors=None, margin=None,
                  edge_dashes=None, annotations=None, center=None, steps=None,
-                 layout=None, shell=None, edge_widths=None):
+                 layout=None, shell=None, edge_widths=None, node_size=None):
     """🕸️ 節点と辺の図（2D は scatter、3D は scatter3d）。分野を問わない: FFSS の槽と管、ONTO の概念と関係など。
 
     nodes は名前の列、edges は (名前, 名前) の列（directed=True は矢印）、values は節点ごとの量（色・ホバー）。
@@ -2894,6 +2894,7 @@ def graph_figure(nodes, edges, values=None, *, dims=2, title="", positions=None,
     edge_dashes is an optional solid/dash/dot/dashdot/longdash list in edge order.
     edge_widths is an optional line width (px, 0.5..16) per edge in edge order, e.g. a probability
     the caller has already scaled; arrowheads keep their edge's width. Nothing is inferred from it.
+    node_size is the marker size in px (2..32, default 16) for every node, e.g. smaller atoms in a dense 3D structure.
     2D graphs have a transparent background (no plot area, grid or zero line), so the page shows through.
     annotations are optional 2D display-only {x, y, text} labels in normalized
     plot-area coordinates (0..1); they never introduce nodes or edges.
@@ -2933,6 +2934,8 @@ def graph_figure(nodes, edges, values=None, *, dims=2, title="", positions=None,
             not isinstance(edge_widths, (list, tuple)) or len(edge_widths) != len(edges)
             or any(type(w) not in (int, float) or not .5 <= w <= 16 for w in edge_widths)):
         raise ValueError("edge_widths needs one width (0.5..16 px) per input edge")
+    if node_size is not None and (type(node_size) not in (int, float) or not 2 <= node_size <= 32):
+        raise ValueError("node_size must be 2..32 px")
     if annotations is not None and dims != 2:
         raise ValueError("annotations require a 2D graph and at most 64 labels")
     notes = _paper_annotations(annotations) or []
@@ -3103,7 +3106,7 @@ def graph_figure(nodes, edges, values=None, *, dims=2, title="", positions=None,
     marker_trace = dict(type=kind, mode="markers+text", name="節点", ids=nodes,
                         text=display_labels, textposition="top center", customdata=values,
                         hovertemplate="%{text}<br>%{customdata:.6g}<extra></extra>",
-                        marker=dict(color=colors, size=16, line=dict(color="#3c66ae", width=1)),
+                        marker=dict(color=colors, size=16 if node_size is None else node_size, line=dict(color="#3c66ae", width=1)),
                         **{axis: [p[k] for p in points] for k, axis in enumerate(axes)})
     traces.append(marker_trace)
     if labels != "all" or node_labels is not None:
@@ -3224,14 +3227,24 @@ def _spatial_geometry():
 
 
 def spatial_figure(anchors=None, elements=(), *, dims=2, title="", x_title="", y_title="",
-                   z_title="", show_anchors=True, anchor_labels=True, margin=None, timeline=None):
+                   z_title="", show_anchors=True, anchor_labels=True, margin=None, timeline=None,
+                   aspect=None, legend_orientation=None):
     """📐 基準点（anchors）と図形要素（elements）から 2D / 3D の空間図を描く。
 
     基準点・制御点・半径から SSIS の spatial_paths が生成した座標を、
     Plotly の scatter / scatter3d に展開する。
+    aspect（dims=3 のみ）は 3D 箱の辺の比 {"x":1,"y":1,"z":1.6}。省くとデータの実寸比（aspectmode "data"）。
+    legend_orientation は凡例の並び "h"（横）/ "v"（縦）。省くと Plotly の既定。
     """
     if type(show_anchors) is not bool or type(anchor_labels) is not bool:
         raise ValueError("show_anchors and anchor_labels must be boolean")
+    if aspect is not None and (
+            dims != 3 or not isinstance(aspect, dict) or set(aspect) != {"x", "y", "z"}
+            or any(type(v) not in (int, float) or (type(v) is int and abs(v) > 2**53 - 1)
+                   or not math.isfinite(v) or v <= 0 for v in aspect.values())):
+        raise ValueError("aspect needs dims=3 and positive finite x/y/z ratios")
+    if legend_orientation not in (None, "h", "v"):
+        raise ValueError("legend_orientation must be h or v")
     if margin is not None and (
             not isinstance(margin, dict) or set(margin) - {"l", "r", "t", "b"}
             or any(type(v) is not int or not 0 <= v <= 2**53 - 1 for v in margin.values())):
@@ -3327,9 +3340,12 @@ def spatial_figure(anchors=None, elements=(), *, dims=2, title="", x_title="", y
             "xaxis": {"title": {"text": escape(x_title) if x_title else "X"}},
             "yaxis": {"title": {"text": escape(y_title) if y_title else "Y"}},
             "zaxis": {"title": {"text": escape(z_title) if z_title else "Z"}},
-            "aspectmode": "data",
+            **({"aspectmode": "manual", "aspectratio": {a: float(aspect[a]) for a in "xyz"}}
+               if aspect is not None else {"aspectmode": "data"}),
         }
         layout = {"scene": scene, "height": 570}
+    if legend_orientation is not None:
+        layout["legend"] = {"orientation": legend_orientation}
 
     if timeline is not None:
         if dims != 3 or not elements or not isinstance(timeline, list) or not timeline:
