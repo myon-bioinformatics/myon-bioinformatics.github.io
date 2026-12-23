@@ -372,13 +372,12 @@ def test_rich_markdown_presets_keep_blocks_and_styles_in_the_safe_preview(page, 
     page.set_viewport_size({"width": width, "height": 848})
     page.goto("/tools/#better-than-word")
     box = page.locator("#rich-markdown-source")
-    notes = page.locator('#tools-chrome [data-chrome-choice="note"] option')
+    notes = page.locator('#rich-markdown-case option')                 # 📚 the page's own pull-down at its top, as 📄 PDF工房's
     expect(page.locator("#rich-markdown-document")).to_be_visible()
     expect(box).to_be_hidden()
-    gathers = [path for path, _ in rich.preset_entries() if path != rich.SOURCE and rich.GATHER.search(SITE_READ(path))]
     assert notes.evaluate_all("nodes => nodes.map(node => [node.value, node.textContent])") == [
-        ["choose-document", "ライブラリから選択"],
-        *([rich.page_key(path), label] for path, label in rich.preset_entries() if path not in gathers)]
+        [rich.page_key(path), label] for path, label in rich.preset_entries()]
+    expect(page.locator("#rich-markdown-case")).to_have_value("handbook")
     assert not any(url.endswith("/rich-markdown/python.json") for url in requests)
     choose(page, COLOURS, theme)
     page.locator('.ui-chrome [data-menu="settings"] > summary').click()
@@ -407,7 +406,7 @@ def test_rich_markdown_presets_keep_blocks_and_styles_in_the_safe_preview(page, 
         if path == "docs/site.md#document-library":
             expect(article.locator("h2")).to_have_count(2)
             expect(article.locator("h2").first).to_contain_text("教員免許")
-            expect(page.locator('#tools-chrome [data-chrome-choice="note"]')).to_have_value("document-library")
+            expect(page.locator("#rich-markdown-case")).to_have_value("document-library")
         if path == "docs/chemistry-physics-formulas.md":
             expect(article.locator("math").first).to_be_visible()
             assert article.locator("[style*='line-through'], s, del").count() >= 1 or "line-through" in article.inner_html()
@@ -1176,16 +1175,25 @@ def test_document_library_values_to_pdf(document_library_page, width, theme, tmp
 
 
 @pytest.mark.parametrize("width", (320, 1280))
-def test_search_workshop_replaces_image_metadata_and_stops_failed_capture(page, width):
-    """Use synthetic images and a failing capture, without requesting a real screen or downloading a model."""
+def test_search_workshop_pastes_as_is_with_the_search_link(page, width):
+    """🔎 Google opens, each pasted image/PDF stays as a card with that search's link, 📋 copies both; no real screen or model."""
     page.add_init_script(r"""
-      window.captureStops = 0;
+      window.captureStops = 0; window.opened = []; window.copied = []; window.heard = [];
+      window.open = (url, target, features) => { window.opened.push([url, target, features]); return null; };
       Object.defineProperty(navigator, 'deviceMemory', {value: 1});
       Object.defineProperty(navigator.mediaDevices, 'getDisplayMedia', {value: async () => ({
         getTracks: () => [{stop: () => window.captureStops++}],
       })});
       // A capture can fail after permission is granted (e.g. the selected screen disappears).
       Object.defineProperty(HTMLMediaElement.prototype, 'srcObject', {set() { throw new Error('synthetic capture failure'); }});
+      Object.defineProperty(Clipboard.prototype, 'write', {value: async items => {
+        for (const item of items) {
+          const got = {};
+          for (const type of item.types) { const blob = await item.getType(type); got[type] = type.startsWith('text/') ? await blob.text() : blob.size; }
+          window.copied.push(got);
+        }
+      }});
+      document.addEventListener('pswb-copied', event => window.heard.push(event.detail.text));
       document.addEventListener('ui-toon', event => {
         if (event.detail?.op !== 'dump' || !Object.hasOwn(event.detail.input ?? {}, 'query')) return;
         event.preventDefault(); event.stopImmediatePropagation();
@@ -1197,23 +1205,55 @@ def test_search_workshop_replaces_image_metadata_and_stops_failed_capture(page, 
     page.on("request", lambda request: requests.append(request.url))
     page.goto("/tools/#search")
     page.wait_for_function("uiViews.current === 'search'")
+    cards, toon = page.locator("#search-list > li"), page.locator("#search-toon")
+    record = lambda: json.loads(toon.text_content())
+    page.locator("#search-file").set_input_files({"name": "early.png", "mimeType": "image/png", "buffer": _png(8, 8, (9, 9, 9))})
+    expect(cards).to_have_count(1)
+    expect(cards.first.locator("a[target=_blank]")).to_have_count(0)                  # no search open yet: kept without a link
     page.locator("#search-query").fill("synthetic query")
+    page.locator("#search-open").click()
+    url = "https://www.google.com/search?q=synthetic%20query"
+    assert page.evaluate("window.opened") == [[url, "_blank", "noopener"]]
     for name, size in (("one.png", (13, 17)), ("two.png", (23, 29))):
         page.locator("#search-file").set_input_files({"name": name, "mimeType": "image/png", "buffer": _png(*size, (1, 2, 3))})
-        expect(page.locator("#search-toon")).to_contain_text(name)
-        record = json.loads(page.locator("#search-toon").text_content())
-        assert record["query"] == "synthetic query"
-        assert record["image"] == {"name": name, "width": size[0], "height": size[1]}
-        assert record["crop"] is None and record["reader"] is None
+        page.wait_for_function("name => JSON.parse(document.querySelector('#search-toon').textContent || '{}').entries?.[0]?.name === name && JSON.parse(document.querySelector('#search-toon').textContent).entries[0].width", arg=name)
+        entry = record()["entries"][0]
+        assert {key: entry[key] for key in ("kind", "name", "query", "url", "width", "height", "crop")} == {
+            "kind": "image", "name": name, "query": "synthetic query", "url": url, "width": size[0], "height": size[1], "crop": None}
+        assert entry["time"].endswith("Z")
         expect(page.locator("#search-accuracy")).to_be_enabled()
+    expect(cards).to_have_count(3)
+    link = cards.first.locator("a[target=_blank]")
+    expect(link).to_have_attribute("href", url)
+    expect(link).to_have_text("🔎 synthetic query")
+    expect(cards.first.locator("img")).to_be_visible()
+    page.locator("#search-file").set_input_files({"name": "result.pdf", "mimeType": "application/pdf", "buffer": b"%PDF-1.4\n%%EOF\n"})
+    expect(cards).to_have_count(4)
+    expect(cards.first.locator('object[type="application/pdf"]')).to_have_count(1)
+    expect(cards.first.locator("a[target=_blank]")).to_have_attribute("href", url)
+    page.wait_for_function("JSON.parse(document.querySelector('#search-toon').textContent).entries.length === 4")
+    pdf = record()["entries"][0]
+    assert (pdf["kind"], pdf["name"], pdf["url"], pdf["width"]) == ("pdf", "result.pdf", url, None)
+    plain = f"[🔎 synthetic query]({url})"
+    cards.nth(1).get_by_role("button", name="リンクごとコピー").click()                 # 📋 the image card: picture, link and PNG
+    expect(page.locator("#search-status")).to_contain_text("コピーしました")
+    copied = page.evaluate("window.copied")[-1]
+    assert copied["text/plain"] == plain and copied["image/png"] > 0
+    assert 'src="data:image/png;base64,' in copied["text/html"] and f'href="{url}"' in copied["text/html"]
+    assert page.evaluate("window.heard") == [plain]
+    cards.first.get_by_role("button", name="消す").click()                             # 🗑️ the PDF card
+    expect(cards).to_have_count(3)
+    page.wait_for_function("JSON.parse(document.querySelector('#search-toon').textContent).entries.length === 3")
+    assert [entry["name"] for entry in record()["entries"]] == ["two.png", "one.png", "early.png"]
+    assert record()["entries"][2]["url"] is None
     page.locator("#search-accuracy").click()
     expect(page.locator("#search-status")).to_contain_text("4 GiB未満")
     expect(page.locator("#search-accuracy")).to_be_enabled()
     page.locator("#search-capture").click()
     expect(page.locator("#search-status")).to_contain_text("synthetic capture failure")
     assert page.evaluate("window.captureStops") == 1
-    assert json.loads(page.locator("#search-toon").text_content())["image"]["name"] == "two.png"
-    assert not any("Qwen3VL" in url or "@wllama/wllama" in url for url in requests)
+    expect(cards).to_have_count(3)
+    assert not any("Qwen3VL" in url or "@wllama/wllama" in url or "google.com" in url for url in requests)
 
 
 @pytest.mark.parametrize("width", (320, 1280))
@@ -1224,6 +1264,7 @@ def test_search_workshop_keeps_transcript_when_judgment_is_incomplete(page, widt
       Object.defineProperty(navigator, 'deviceMemory', {value: 8});
       Object.defineProperty(performance, 'memory', {configurable: true, value: {jsHeapSizeLimit: 8 * 2 ** 30}});
       window.readerReleases = 0;
+      window.open = () => null;
       document.addEventListener('ui-toon', event => {
         if (event.detail?.op !== 'dump' || !Object.hasOwn(event.detail.input ?? {}, 'query')) return;
         event.preventDefault(); event.stopImmediatePropagation();
@@ -1260,7 +1301,13 @@ def test_search_workshop_keeps_transcript_when_judgment_is_incomplete(page, widt
     page.set_viewport_size({"width": width, "height": 848})
     page.goto("/tools/#search")
     page.wait_for_function("uiViews.current === 'search'")
-    page.locator("#search-file").set_input_files({"name": "sample.png", "mimeType": "image/png", "buffer": _png(13, 17, (1, 2, 3))})
+    cards = page.locator("#search-list > li")
+    for name, query, size in (("first.png", "first query", (17, 13)), ("sample.png", "second query", (13, 17))):
+        page.locator("#search-query").fill(query)
+        page.locator("#search-open").click()
+        page.locator("#search-file").set_input_files({"name": name, "mimeType": "image/png", "buffer": _png(*size, (1, 2, 3))})
+        page.wait_for_function("name => {const value = JSON.parse(document.querySelector('#search-toon').textContent || '{}'); return value.entries?.[0]?.name === name && value.entries[0].width;}", arg=name)
+    expect(cards).to_have_count(2)
     expect(page.locator("#search-accuracy")).to_be_enabled()
     page.locator("#search-accuracy").click()
     expect(page.locator("#search-status")).to_have_text(
@@ -1284,6 +1331,21 @@ def test_search_workshop_keeps_transcript_when_judgment_is_incomplete(page, widt
     expected[1]["mark"] = "strike"
     page.wait_for_function("expected => JSON.parse(document.querySelector('#search-toon').textContent).lines[1].mark === expected", arg="strike")
     assert json.loads(page.locator("#search-toon").text_content())["lines"] == expected
+    # Choosing a previously loaded card clears the current transcript, not the card links.
+    cards.nth(1).locator("img").click()
+    expect(page.locator("#search-lines li")).to_have_count(0)
+    page.wait_for_function("""() => {
+        const value = JSON.parse(document.querySelector('#search-toon').textContent || '{}');
+        return value.markdown === '' && value.lines?.length === 0 && value.reader === null;
+    }""")
+    current = json.loads(page.locator("#search-toon").text_content())
+    assert [(entry["name"], entry["url"]) for entry in current["entries"]] == [
+        ("sample.png", "https://www.google.com/search?q=second%20query"),
+        ("first.png", "https://www.google.com/search?q=first%20query"),
+    ]
+    for index, entry in enumerate(current["entries"]):
+        expect(cards.nth(index).locator("a[target=_blank]")).to_have_attribute("href", entry["url"])
+    assert page.locator("#search-image").get_attribute("src") == cards.nth(1).locator("img").get_attribute("src")
 
 
 @pytest.mark.parametrize("width", (320, 1280))
@@ -1536,11 +1598,16 @@ def test_pocket_axis_and_frames_are_visible_by_experiment(page, width, theme):
     page.locator('.ui-chrome [data-menu="settings"] > summary').click()
     pocket = page.locator("#simulation")
     picker = pocket.locator("#simulation-case")
-    expect(picker.locator("option")).to_have_count(21)
-    groups = pocket.locator(".ffss-experiment")
-    expect(pocket.locator("[data-simulation-case]:not([hidden]) .ffss-experiment")).to_have_count(1)
+    # 📚 one pull-down at the top: the 5 simulations, then the library; one shown at a time
+    expect(picker.locator("option")).to_have_count(26)
+    expect(picker).to_have_value("heat")
+    expect(pocket.locator("[data-library-of='simulation-case']:visible")).to_have_count(1)
+    expect(pocket.locator("[data-sim='heat']")).to_be_visible()
     expect(pocket.locator("[data-ui-tabs]")).to_have_count(0)
-    first = pocket.locator("[data-simulation-case]:not([hidden]) .ffss-experiment")
+    picker.select_option("circuit-0")
+    expect(pocket.locator("[data-sim]:visible")).to_have_count(0)
+    expect(pocket.locator("[data-library-of='simulation-case']:not([hidden]) .ffss-experiment")).to_have_count(1)
+    first = pocket.locator("[data-library-of='simulation-case']:not([hidden]) .ffss-experiment")
     expect(first.locator(".ffss-view-label")).to_have_text(["モデル進行座標", "計算ステップ", "状態と移送"])
     for label in ("モデル進行座標", "計算ステップ", "状態と移送"):
         is_state = label == "状態と移送"
@@ -1566,7 +1633,7 @@ def test_pocket_axis_and_frames_are_visible_by_experiment(page, width, theme):
         if not is_state:
             page.wait_for_function("([e, x]) => e.offsetLeft > x", arg=[cursor.element_handle(), start], timeout=3000)
     picker.select_option("circuit-2")
-    heat = pocket.locator("[data-simulation-case='circuit-2'] .ffss-experiment")
+    heat = pocket.locator("[data-library-case='circuit-2'] .ffss-experiment")
     expect(heat.locator(".ffss-axis .ffss-view-label")).to_have_text(["暖かい部屋の熱量", "モデル進行座標", "計算ステップ"])
     for label, value in (("暖かい部屋の熱量", "暖かい部屋の熱量 (kJ) 100"),
                          ("モデル進行座標", "モデル進行座標 24"), ("計算ステップ", "計算ステップ 24")):
@@ -1578,7 +1645,7 @@ def test_pocket_axis_and_frames_are_visible_by_experiment(page, width, theme):
     late_heading = pocket.get_by_role("heading", level=2, name="コンデンサの放電と一次の緩和", exact=True)
     expect(late_heading).to_be_visible()
     assert page.evaluate("uiViews.current") == "simulation"
-    late = pocket.locator("[data-simulation-case='first-order-relaxation'] .ffss-experiment")
+    late = pocket.locator("[data-library-case='first-order-relaxation'] .ffss-experiment")
     expect(late.locator(".ffss-axis").first).to_be_visible()
     expect(late.locator(".ffss-state")).to_be_visible()
     comparison = late.get_by_role("table").filter(has_text="計算ステップ")
@@ -2179,12 +2246,9 @@ def edit_manuscript(page):
 
 
 def open_document(page, path):
-    """📂 Open a shipped document as a visitor does: 📚 the handbook and the notes from the pull-down."""
+    """📚 Open a shipped document as a visitor does: from the pull-down at the top of the page."""
     from tools import rich_markdown as rich
-    menu = page.locator('#tools-chrome [data-menu="open"]')
-    if not menu.evaluate("d => d.open"):
-        menu.locator("> summary").click()
-    menu.locator('[data-chrome-choice="note"]').select_option(rich.page_key(path))
+    page.locator("#rich-markdown-case").select_option(rich.page_key(path))
 
 
 def choose(page, control, value):

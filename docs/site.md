@@ -240,7 +240,7 @@ tools[16]{id,in,title,text,text_en}:
   molecule,"",⚛️ 分子ビューア,PDB・mmCIF・SDF・XYZ か PDB ID の原子を 3Dmol で回し、📏 SSIS が距離を数え図に。ファイルは端末の中だけ。,Rotate PDB/mmCIF/SDF/XYZ structures in 3Dmol and measure atomic contacts with SSIS locally in your browser.
   pyramid-sort-wave,"",🔺 ピラミッドソート・ウェーブ,280本の虹色バーを9種のソートでピラミッドに並べ、完了の白い波を流す。,"Sort 280 rainbow bars into a pyramid with 9 algorithms, then sweep a white completion wave."
   etch-sketch,"",✏️ バーチャル・マジックスケッチ,左右2つのダイヤルで横・縦に線を引き、🫨 振るとアルミ粉が戻って消える。,"Two dials draw X and Y lines; shake to recoat the powder and erase."
-  search,"",🔎 検索工房,検索を開き、結果の画面を貼って残す。精度が要るときだけモデルを読む。,"Open a search, keep the screenshot, and read text only when asked."
+  search,"",🔎 検索工房,Google の AI による要約を撮るか PDF にしてベタ貼り。検索リンク付きで残し、📋 でリンクごとコピー。,"Paste a Google AI summary as a screenshot or PDF; it keeps the search link, and copies with it."
 words[21]{tool,ja,en,fr,es,pt,ar,zh,ru,id,de,sw}:
   documents,文書生成工房,Document tools,Outils de documents,Herramientas de documentos,Ferramentas de documentos,أدوات المستندات,文档工具,Инструменты для документов,Alat dokumen,Dokumentwerkzeuge,Zana za hati
   better-than-word,Better than Word,Better than Word,Better than Word,Better than Word,Better than Word,Better than Word,Better than Word,Better than Word,Better than Word,Better than Word,Better than Word
@@ -2590,7 +2590,7 @@ words[14]{name,text}:
   preview,立体プレビュー
   source,メッシュ TOON / JSON
   apply,▶️ プレビュー更新
-  sample,四角錐の TOON 例
+  sample,🔺 四角錐
   open,📂 メッシュ TOON / JSON
   save,💾 メッシュ TOON
   ready,描画中…
@@ -2845,7 +2845,9 @@ hints[5]{target,title,text}:
 
 ## 📝 原稿の例
 
-開いたときの 📝 原稿です。図は [書き方の手引き](#better-than-word?edit=handbook) の DRAgoWing の図がそのまま使えます。DRAgoWing の動く図は、動くまま GIF のコマになります。
+工房の上の「📚 ライブラリから選択」で開く 📝 原稿です（この節は工房の下には出しません）。`### ` の行がプルダウンの名前で、最初のものを開いた状態で始まります。図は [書き方の手引き](#better-than-word?edit=handbook) の DRAgoWing の図がそのまま使えます。DRAgoWing の動く図は、動くまま GIF のコマになります。
+
+### 🎬 3場面の紹介
 
 ````markdown
 # 🎬 動画・GIF工房|1500
@@ -3684,33 +3686,39 @@ hints[3]{target,title,text}:
 
 # 🔎 検索工房
 
-検索語を入れて検索を開き、表示された画面の画像を貼るか選ぶと、その画像をそのまま出します。ページは検索結果の HTML を読みません。文字が要るときだけ、8bit の画像読み取りと判定モデルを後から読みます。結果は TOON です。
+🔎 で Google の検索を開き、AI による要約の部分を撮るか PDF にして、ここへ貼ります。貼ったものはそのまま（ベタ貼り）、その検索のリンクと時刻を付けて残ります。結果は TOON です。
 
 ```toon
 app: search
-words[20]{name,text}:
+words[26]{name,text}:
   query,検索語
   placeholder,MinPy
-  open,🔎 検索を開く
-  paste,画像を貼る・選ぶ・落とす
-  shot,画面を撮る
-  crop,切り取る
+  open,🔎 Google で検索を開く
+  opened,🔎 を別のタブに開きました。AI による要約を撮るか PDF にして、ここへ貼ってください。
+  paste,📎 画像・PDF を貼る・選ぶ・落とす
+  shot,📸 画面を撮る
+  crop,✂️ 切り取る
   show,貼った画像
+  list,ベタ貼り
+  pdf,📄 PDF を開く
+  copy,リンクごとコピー
+  copied,📋 リンクごとコピーしました。
   toon,📜 TOON にする
-  accuracy,文字を読む
+  accuracy,🔤 文字を読む
   keep,残す
   strike,取り消し
   drop,消す
   empty,先に検索語を入れてください。
-  waiting,画像を待っています。
+  waiting,画像か PDF を待っています。
   loading,モデルを読んでいます。
-  failed,モデルを読めませんでした。画像はそのままです。
-  ready,画像を出しました。
+  failed,読めませんでした。貼ったものはそのままです。
+  ready,🔎 検索リンク付きで残しました。
+  nolink,リンクなしで残しました。🔎 で検索を開いてから貼るとリンクが付きます。
   judged,文字を読み取り、行を判定しました。
   unjudged,文字を読み取りました。行の判定は未完了です。
   memory,メモリ未観測または4 GiB未満のため文字読み取りは開始しません。画像はそのままです。
 search:
-  open: "https://www.bing.com/search?q="
+  open: "https://www.google.com/search?q="
 vlm:
   runtime: "https://cdn.jsdelivr.net/npm/@wllama/wllama@4.0.0/esm/"
   weights: "https://huggingface.co/Qwen/Qwen3-VL-2B-Instruct-GGUF/resolve/52d6c8ffea26cc873ac5ad116f8631268d7eb503/Qwen3VL-2B-Instruct-Q8_0.gguf"
@@ -3722,26 +3730,28 @@ judge:
   drop: "この行は画面のボタンや飾りである"
 ```
 
-検索を開くと、別のタブに検索画面が出ます。その画面を撮るか、画像をこのページへ貼ります。切り取ると、読み取りはその範囲だけを見ます。モデルはこのページを開いただけでは読みません。行の判定が完了しなくても読み取った文字は残ります。判定していない行のTOONスコアは null です。文字読み取りの8bitモデルと画像部品は計約2.28 GBです。メモリの観測値が4 GiB未満または取得できない端末では、読み取りを始めず画像だけを保持します。
+貼った画像は ✂️ で範囲を切ると、カードにはその範囲だけが出ます。📋 は画像とリンクを一緒にコピーし、📋 🕘 にも残ります。🔤 文字を読むは任意で、選んだ画像だけを 8bit のモデル（計約2.28 GB）で読み、行ごとに判定します。押すまでモデルは読みません。メモリの観測値が4 GiB未満または取得できない端末では読み取りを始めません。判定していない行のTOONスコアは null です。
 
 ## ❓ 使い方
 
 | 操作 | できること |
 | --- | --- |
-| 🔎 検索を開く | 入れた語で検索画面を別のタブに開く |
-| 画像を貼る | 結果画面の画像を貼る・選ぶ・落とすと、その画像が出る |
-| 画面を撮る | ブラウザが許した画面を1枚撮る |
-| 切り取る | 画像の上をドラッグして、残す範囲を決める |
-| 📜 TOON にする | いまの検索語・画像・切り取りを TOON で出す |
-| 文字を読む | 押したときだけ画像読み取りと判定モデルを読み、行ごとに残す・取り消し・消すを付ける |
+| 🔎 Google で検索を開く | 入れた語の Google 検索を別のタブに開き、その URL をいまの検索として覚える |
+| 📎 画像・PDF を貼る | AI による要約の画像や結果の PDF を貼る・選ぶ・落とすと、検索リンク付きのカードが上に増える |
+| 📸 画面を撮る | 開いた検索のタブを選んで1枚撮り、カードにする |
+| ✂️ 切り取る | 画像の上をドラッグして、要約の部分だけを残す。カードの画像を押すとその画像を切れる |
+| 📋 | 画像（PDF はリンクだけ）と検索リンクを一緒にコピーする |
+| 🗑️ | そのカードを消す |
+| 📜 TOON にする | 検索語・リンク・時刻・種類・寸法・切り取りを TOON で出す（画像そのものは入れない） |
+| 🔤 文字を読む | 押したときだけモデルを読み、行ごとに残す・取り消し・消すを付ける |
 
 ## 💡 ヒント
 
 ```toon
 hints[3]{target,title,text}:
-  "#search-query",🔎 検索語,ここに語を入れて検索を開きます。結果の HTML は読みません。
-  "#search-shot",🖼️ 画像,貼った画像がここに出ます。ドラッグで範囲を切れます。
-  "#search-accuracy",文字を読む,押すまでモデルは読みません。読んだ行は残す・取り消し・消すを選べます。
+  "#search-query",🔎 検索語,語を入れて Google を開きます。開いた検索のリンクが、次に貼るものに付きます。
+  "#search-list",📌 ベタ貼り,貼った画像・PDF がリンクと時刻付きで新しい順に並びます。📋 でリンクごとコピー、🗑️ で消せます。
+  "#search-accuracy",🔤 文字を読む,任意です。押すまでモデルは読みません。読んだ行は残す・取り消し・消すを選べます。
 ```
 
 ---
