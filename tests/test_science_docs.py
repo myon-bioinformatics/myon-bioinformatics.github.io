@@ -239,3 +239,35 @@ def test_the_handbook_names_every_part_its_providers_draw_and_a_part_shown_as_wr
     assert "```toon\nffss:\n" in page and rich_markdown.ffss_blocks(page.split("## ✍️ 書き方", 1)[1]) == []  # 🪄 the short sample stays a sample
     assert rich_markdown.motion_look(shown.format("video:\n  appearance:\n    color: red")) == {"appearance": {}, "tracks": []}
     assert rich_markdown.app_named(shown.format("app: maps")) == []
+
+
+def test_the_handbook_lists_every_field_a_figure_takes() -> None:
+    """📖 The handbook's 項目の一覧 is the whole list of what a ``toon`` figure can carry: every field name ascii_artist's
+    validators accept is in its table, and each DRAgoWing constructor's row names all of its arguments, the ones without a
+    default under 必ず書く. A field a provider adds fails here until the handbook lists it."""
+    import ast
+    import inspect
+
+    import ascii_artist as aa
+
+    dragowing = rich_markdown._dragowing()
+    source = rich_markdown.preset_documents()[rich_markdown.SOURCE]
+    listed = source[source.index("### 📖 項目の一覧"):source.index("### 🏷️ フェンスの言語")]
+    tables = dict(re.findall(r"^#### ([^\n]+)\n(.*?)(?=^#### |\Z)", listed, re.M | re.S))
+    ticked = lambda text: set(re.findall(r"`([^`]+)`", text))  # noqa: E731
+
+    fields = {"title", "sources_label", "sources", "steps", "connector", "align", *aa._FLOW_FIELDS, *aa._FRAME_BODIES}
+    for call in ast.walk(ast.parse(inspect.getsource(aa))):
+        if isinstance(call, ast.Call) and getattr(call.func, "id", "") in ("_figure_fields", "_axis_fields"):
+            fields |= {node.value for arg in call.args[1:] for node in ast.walk(arg)
+                       if isinstance(node, ast.Constant) and isinstance(node.value, str)}
+    for kind, (required, optional) in aa._MOCK_PART_FIELDS.items():
+        fields |= {kind, *required, *optional}
+    assert len(fields) > 100 and not fields - {"schema", "data"} - ticked(tables["✏️ ascii_artist の図"])
+
+    rows = {row[1]: row[0].split("|") for row in re.finditer(r"^\| `([a-z-]+)` \|.*$", tables["📈 DRAgoWing のグラフ"], re.M)}
+    assert set(rows) == set(dragowing.FIGURE_KINDS)
+    for kind, build in dragowing.FIGURE_KINDS.items():
+        takes = inspect.signature(build).parameters
+        assert not set(takes) - ticked("|".join(rows[kind])), kind
+        assert ticked(rows[kind][2]) & set(takes) == {name for name, one in takes.items() if one.default is one.empty}, kind
