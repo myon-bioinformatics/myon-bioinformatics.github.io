@@ -2732,9 +2732,9 @@ def test_video_archify_plan_restores_track_appearance(staged_chromium):
         expect(size).to_have_value("36")
 
 
-@pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires staged Video Studio")
 @pytest.mark.parametrize("width", [320, 1280])
-def test_video_adds_independent_display_and_narration_tracks(staged_chromium, width):
+def test_video_adds_independent_display_and_narration_tracks(staged_chromium, request, width):
+    origin = os.environ.get("STUDIO_ORIGIN") or request.getfixturevalue("studio_origin")
     with staged_chromium.new_context(viewport={"width": width, "height": 800}) as context:
         page = context.new_page()
         page.add_init_script("""(() => {
@@ -2747,7 +2747,7 @@ def test_video_adds_independent_display_and_narration_tracks(staged_chromium, wi
             speak: row => capturedSpeech.push([row.text, row.voice?.voiceURI || ''])
           })});
         })()""")
-        page.goto(os.environ["STUDIO_ORIGIN"] + "/tools/#motion")
+        page.goto(origin + "/tools/#motion")
         page.wait_for_function("uiViews.current === 'motion'")
         speech = page.locator("#video-speech")
         speech.fill("既定の字幕|2000")
@@ -2832,12 +2832,12 @@ def test_motion_controls_sit_on_8px_steps_beside_their_preview(staged_chromium, 
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
 
 
-@pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires staged Video Studio")
 @pytest.mark.parametrize("width", [320, 1280])
-def test_video_annotations_stay_visual_and_export_to_gif(staged_chromium, width):
+def test_video_annotations_stay_visual_and_export_to_gif(staged_chromium, request, width):
+    origin = os.environ.get("STUDIO_ORIGIN") or request.getfixturevalue("studio_origin")
     with staged_chromium.new_context(viewport={"width": width, "height": 800}, accept_downloads=True) as context:
         page = context.new_page()
-        page.goto(os.environ["STUDIO_ORIGIN"] + "/tools/#motion")
+        page.goto(origin + "/tools/#motion")
         page.wait_for_function("uiViews.current === 'motion'")
         page.locator("#video-speech").fill("")
         page.locator("details:has(#video-add-annotation) > summary").click()
