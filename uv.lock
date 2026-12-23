@@ -1,5 +1,5 @@
 version = 1
-revision = 5
+revision = 3
 requires-python = ">=3.12"
 
 [[package]]
@@ -27,7 +27,7 @@ wheels = [
 [[package]]
 name = "ascii-artist-dev"
 version = "0.0.0"
-source = { git = "https://github.com/myon-bioinformatics/ascii_artist?branch=main#2d3b457a0a101c61462a32e8ef00a72784120944" }
+source = { git = "https://github.com/myon-bioinformatics/ascii_artist?branch=main#976a0c2b6fb6be1b97f96d6473a616f157ef7cb1" }
 
 [[package]]
 name = "browserbase"
@@ -233,7 +233,6 @@ source = { git = "https://github.com/myon-bioinformatics/markdown?branch=main#36
 name = "myon-bioinformatics-github-io-tests"
 version = "0.0.0"
 source = { virtual = "." }
-default-groups = ["test"]
 
 [package.dev-dependencies]
 browser = [

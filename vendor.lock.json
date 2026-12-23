@@ -76,7 +76,7 @@
     {
       "repository": "myon-bioinformatics/DRAgoWing",
       "ref": "main",
-      "commit": "2d39cf7fcd3574369917814669f52a8f7601e8c8",
+      "commit": "ac1ab64b90e8c09f3e5949730db9e7d8f5eded30",
       "source": "LICENSE",
       "destination": "vendor/dragowing/LICENSE",
       "blob_sha": "4ec4989b801bf1a3df6184d21f79e6e7ed5931f6",
@@ -85,16 +85,16 @@
     {
       "repository": "myon-bioinformatics/DRAgoWing",
       "ref": "main",
-      "commit": "2d39cf7fcd3574369917814669f52a8f7601e8c8",
+      "commit": "ac1ab64b90e8c09f3e5949730db9e7d8f5eded30",
       "source": "dragowing.py",
       "destination": "vendor/dragowing/dragowing.py",
-      "blob_sha": "031aa3959a187dead4eff74311bc822d1914ce75",
-      "sha256": "9d85df87688a4b50fbae0a4959cb442dcdfe91e5b0afd4cf03e3ce6a900c49ee"
+      "blob_sha": "3e7df67b920e50e57e86b2ad01b4eb3813a0f48d",
+      "sha256": "be21275b6f4ff60362db77b7d85117d7e5f2bdf88c0d18e8cf40213c528f7c8d"
     },
     {
       "repository": "myon-bioinformatics/DRAgoWing",
       "ref": "main",
-      "commit": "2d39cf7fcd3574369917814669f52a8f7601e8c8",
+      "commit": "ac1ab64b90e8c09f3e5949730db9e7d8f5eded30",
       "source": "vendor/tools/stdlib_min/plotly_min.py",
       "destination": "vendor/dragowing/vendor/tools/stdlib_min/plotly_min.py",
       "blob_sha": "dad65f674893d268b2bd494932c4460e0472e876",
@@ -103,7 +103,7 @@
     {
       "repository": "myon-bioinformatics/DRAgoWing",
       "ref": "main",
-      "commit": "2d39cf7fcd3574369917814669f52a8f7601e8c8",
+      "commit": "ac1ab64b90e8c09f3e5949730db9e7d8f5eded30",
       "source": "draglib/__init__.py",
       "destination": "vendor/dragowing/draglib/__init__.py",
       "blob_sha": "3d3d618b4b87c6470b5a46ed9dab9a149307f72d",
@@ -112,7 +112,7 @@
     {
       "repository": "myon-bioinformatics/DRAgoWing",
       "ref": "main",
-      "commit": "2d39cf7fcd3574369917814669f52a8f7601e8c8",
+      "commit": "ac1ab64b90e8c09f3e5949730db9e7d8f5eded30",
       "source": "draglib/gif.py",
       "destination": "vendor/dragowing/draglib/gif.py",
       "blob_sha": "0522e93c0d29fd5f5cbdf36baadfb53096078aa7",
