@@ -46,7 +46,9 @@ SCRIPT = r"""
 const home = document.getElementById("model-source").closest("main") ?? document;   // ♻️ the view's own nodes, in the page or held out of it while another view shows
 const $ = id => home.querySelector("#model-" + id);
 const source = $("source"), view = $("view"), status = $("status"), save = $("save");
-const words = input.words;
+const words = input.words, picker = $("case");
+const currentSample = () => Object.keys(input.samples).find(key => input.samples[key] === source.value) ?? "";
+const syncSample = () => { picker.value = currentSample(); };
 const say = key => { status.textContent = words[key]; };
 const limit = 256 * 1024;
 let room;
@@ -107,7 +109,7 @@ save.addEventListener("click", async event => {
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 });
 source.addEventListener("input", () => {
-  revision++; clearSave(); formatLabel.textContent = ""; say("changed");
+  revision++; clearSave(); formatLabel.textContent = ""; syncSample(); say("changed");
 });
 async function render(imported) {
   if ($("apply").disabled) return;
@@ -124,7 +126,7 @@ async function render(imported) {
       return;
     }
     if (disposed || revision !== startedAt) return;
-    if (imported !== undefined) source.value = text;
+    if (imported !== undefined) { source.value = text; syncSample(); }
     formatLabel.textContent = format(text).toUpperCase();
     prepareSave(data);
     if (!hasWebgl()) throw Error();
@@ -145,11 +147,17 @@ async function render(imported) {
   }
 }
 $("apply").addEventListener("click", () => render());
-$("case").addEventListener("change", () => {   // 📚 the pull-down at the top: the pyramid as Plotly's JSON or as TOON
-  source.value = input.samples[$("case").value];
+picker.addEventListener("change", () => {   // 📚 the pull-down at the top: the pyramid as Plotly's JSON or as TOON
+  const next = input.samples[picker.value];
+  if (next === undefined || (!currentSample() && !window.confirm(words.replace_sample))) {
+    syncSample();
+    return;
+  }
+  source.value = next;
   source.dispatchEvent(new Event("input", {bubbles:true}));
   render();
 });
+syncSample();
 $("file").addEventListener("change", async event => {
   const file = event.target.files[0];
   event.target.value = "";

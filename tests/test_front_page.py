@@ -1337,30 +1337,38 @@ def test_search_workshop_keeps_transcript_when_judgment_is_incomplete(page, widt
 
 
 @pytest.mark.parametrize("width", (320, 1280))
-def test_judgment_workshop_gives_each_pdf_page_text_layer_and_image_to_the_reader(page, width):
+@pytest.mark.parametrize("cancel", (False, True))
+def test_judgment_workshop_gives_each_pdf_page_text_layer_and_image_to_the_reader(page, width, cancel):
     """Every PDF page is prepared the same way: the text layer and the page image both reach the reader."""
     page.add_init_script(r"""
       Object.defineProperty(navigator, 'deviceMemory', {value: 8});
       Object.defineProperty(performance, 'memory', {configurable: true, value: {jsHeapSizeLimit: 8 * 2 ** 30}});
       window.readerCalls = [];
+      window.pdfPages = []; window.pdfDestroy = 0; window.pdfCancel = 0; window.modelLoads = 0;
       document.addEventListener('ui-toon', event => {
         if (event.detail?.op !== 'dump' || !Object.hasOwn(event.detail.input ?? {}, 'entries')) return;
         event.preventDefault(); event.stopImmediatePropagation();
         event.detail.resolve(JSON.stringify(event.detail.input));
       }, true);
     """)
+    page.add_init_script(f"window.holdPdf = {str(cancel).lower()}")
     cors = {"Access-Control-Allow-Origin": "*"}
     page.route("**/pdfjs-dist@6.5.438/build/pdf.min.mjs", lambda route: route.fulfill(
         content_type="text/javascript", headers=cors, body=r"""
           export const GlobalWorkerOptions = {workerSrc: ""};
           export function getDocument() {
-            return {promise: Promise.resolve({
+            return {async destroy() { window.pdfDestroy++; }, promise: Promise.resolve({
               numPages: 2,
               async getPage(number) {
+                window.pdfPages.push(number);
                 return {
                   async getTextContent() { return {items: number === 1 ? [{str: "層の文字", hasEOL: true}] : []}; },
                   getViewport() { return {width: 24, height: 16}; },
-                  render() { return {promise: Promise.resolve()}; },
+                  render() {
+                    const promise = window.holdPdf && number === 1
+                      ? new Promise(resolve => { window.releasePdfRender = resolve; }) : Promise.resolve();
+                    return {promise, cancel() { window.pdfCancel++; }};
+                  },
                 };
               },
             })};
@@ -1369,7 +1377,7 @@ def test_judgment_workshop_gives_each_pdf_page_text_layer_and_image_to_the_reade
     page.route("**/wllama@4.0.0/esm/index.js", lambda route: route.fulfill(
         content_type="text/javascript", headers=cors, body=r"""
           export class Wllama {
-            async loadModelFromUrl() {}
+            async loadModelFromUrl() { window.modelLoads++; }
             async createChatCompletion(request) {
               const parts = request.messages[0].content;
               window.readerCalls.push({
@@ -1393,7 +1401,21 @@ def test_judgment_workshop_gives_each_pdf_page_text_layer_and_image_to_the_reade
     page.locator("#search-file").set_input_files({"name": "pages.pdf", "mimeType": "application/pdf", "buffer": b"%PDF-1.4\n%%EOF\n"})
     expect(page.locator("#search-list > li")).to_have_count(1)
     page.locator("#search-accuracy").click()
+    if cancel:
+        page.wait_for_function("typeof window.releasePdfRender === 'function'")
+        page.locator("#search-text").fill("新しい資料")
+        page.locator("#search-place").click()
+        expect(page.locator("#search-list > li")).to_have_count(2)
+        page.evaluate("window.releasePdfRender()")
+        page.wait_for_function("window.pdfDestroy === 1")
+        page.locator("#search-accuracy").click()
+        expect(page.locator("#search-status")).to_have_text("行を判定しました。")
+        record = json.loads(page.locator("#search-toon").text_content())
+        assert record["markdown"] == "新しい資料" and record["prepared"] == []
+        assert page.evaluate("[window.pdfPages, window.pdfCancel, window.pdfDestroy, window.modelLoads, window.readerCalls]") == [[1], 1, 1, 0, []]
+        return
     expect(page.locator("#search-status")).to_have_text("行を判定しました。")
+    assert page.evaluate("[window.pdfPages, window.pdfCancel, window.pdfDestroy, window.modelLoads]") == [[1, 2], 0, 1, 1]
     calls = page.evaluate("window.readerCalls")
     assert len(calls) == 2 and all(call["image"] for call in calls)
     assert "文字レイヤー:\n層の文字" in calls[0]["text"]
@@ -2109,6 +2131,23 @@ def test_motion_draws_its_manuscript_into_speech_clips_and_a_gif_with_a_gif(page
     page.locator("#motion-script").scroll_into_view_if_needed()
     cam.hold(800)
     page.click("#motion-draw")
+    expect(page.locator("#video-clips li")).to_have_count(3)
+    script = page.locator("#motion-script")
+    picker = page.locator("#motion-case")
+    original = script.input_value()
+    expect(picker).to_have_value("0")
+    draft = "# Disposable draft|1000"
+    script.fill(draft)
+    expect(picker).to_have_value("")  # no selected example, even with only one option
+    page.once("dialog", lambda dialog: dialog.dismiss())
+    picker.select_option("0")
+    expect(script).to_have_value(draft)
+    expect(picker).to_have_value("")
+    page.once("dialog", lambda dialog: dialog.accept())
+    picker.select_option("0")
+    expect(script).to_have_value(original)
+    expect(picker).to_have_value("0")
+    expect(page.locator("#motion-draw")).to_be_enabled()
     expect(page.locator("#video-clips li")).to_have_count(3)
     captions = ["🎬 動画・GIF工房", "📊 道具の数", "📈 コマが増える"]
     expect(page.locator("#video-speech")).to_have_value("\n".join(f"{caption}|{ms}" for caption, ms in zip(captions, (1500, 2500, 2500))))

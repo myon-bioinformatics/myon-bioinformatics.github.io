@@ -337,9 +337,17 @@ def test_pixel_art_in_unified_editor_exports_svg_and_undoes(browser, studio_orig
     page = _page(browser, studio_origin, mobile=mobile)
     try:
         studio = _studio(page, studio_origin, "slide-studio")
-        studio.locator("#pixel-editor > summary").click()   # its own summary; ⋯ 範囲の色を置換 nests another
+        picker = studio.locator("#pixel-library")
+        expect(picker).to_be_visible()
+        picker.select_option("triangle")  # opening the library entry also opens the pixel editor
         studio.wait_for_function("() => !!window.IronmateWorkbench?.grid")
-        studio.locator("#generate").click()
+        expect(studio.locator("#mask")).to_have_value("triangle")
+        assert studio.locator("#pixel-editor").evaluate("el => el.open")
+        triangle = studio.locator("#grid").evaluate("el => el.toDataURL()")
+        picker.select_option("diamond")
+        expect(studio.locator("#mask")).to_have_value("diamond")
+        assert studio.locator("#grid").evaluate("el => el.toDataURL()") != triangle
+        studio.locator("#generate").click()  # the existing manual control remains usable
         before = studio.evaluate("IronmateSlideStudio.deck.slides[IronmateSlideStudio.active].layers.length")
         studio.locator("#place-grid").click()
         studio.wait_for_function(
@@ -958,6 +966,19 @@ def test_model_studio_edits_and_round_trips_a_mesh(molecule_chromium, width):
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
         sample = json.loads(source.input_value())
         mesh = {**sample, "z": [0, 0, 0, 0, 2.5]}
+        picker = page.locator("#model-case")
+        expect(picker).to_have_value("json")
+        source.fill(json.dumps(mesh))
+        expect(picker).to_have_value("")  # a dirty mesh is no longer the selected example
+        page.once("dialog", lambda dialog: dialog.dismiss())
+        picker.select_option("json")
+        expect(source).to_have_value(json.dumps(mesh))
+        expect(picker).to_have_value("")
+        page.once("dialog", lambda dialog: dialog.accept())
+        picker.select_option("json")
+        expect(status).to_have_text("頂点と三角形を描画しました。")
+        assert json.loads(source.input_value()) == sample
+        expect(picker).to_have_value("json")
         source.fill(json.dumps(mesh))
         page.locator("#model-apply").click()
         expect(status).to_have_text("頂点と三角形を描画しました。")
@@ -977,6 +998,11 @@ def test_model_studio_edits_and_round_trips_a_mesh(molecule_chromium, width):
                                                             "buffer": json.dumps(mesh).encode()}])
         expect(status).to_have_text("頂点と三角形を描画しました。")
         assert json.loads(source.input_value()) == mesh
+        expect(picker).to_have_value("")
+        page.once("dialog", lambda dialog: dialog.accept())
+        picker.select_option("json")
+        expect(status).to_have_text("頂点と三角形を描画しました。")
+        assert json.loads(source.input_value()) == sample
         page.unroute(runtime_pattern)
         toon_sources.clear()
         toon = "\n".join(f"{key}[{len(value)}]: " + ",".join(map(str, value))

@@ -54,7 +54,7 @@ SCRIPT_WORDS = ("speech", "sfx", "gif", "captions", "timeline", "no_timeline", "
                 "annotation_gif_done", "annotation_gif_limit", "annotation_gif_animated", "voice", "voice_default", "voice_unavailable", "voice_remote", "remove_track",
                 "ended", "cannot_play", "hold_of", "start_of", "stopped", "saved_plan", "saved_plan_json", "restored", "unreadable_plan",
                 "story_error", "story_ready", "diagram_ready", "story_busy",
-                "drawing_scenes", "drawn", "undrawable")   # 🎬 the module's
+                "drawing_scenes", "drawn", "undrawable", "replace_sample")   # 🎬 the module's
 PANEL = "tools/#motion"
 PLAYER = "tools/motion/studio.mjs"
 
@@ -899,6 +899,11 @@ document.addEventListener("ui-chrome-view",releaseVoiceOptions);
 // (named by the heading, which the GIF's 🏷 writes under each frame). The page's example was drawn at build; what is typed is
 // drawn by tools/rich_markdown.py's motion in MAKIMONO's Pyodide room, booted on the first 🎨.
 const script = $("motion-script"), example = script.value, room = JSON.parse(script.dataset.room);
+const examples = JSON.parse(script.dataset.examples), libraryPicker = $("motion-case");
+const currentSample = () => examples.indexOf(script.value);
+const syncSample = () => { if (libraryPicker) libraryPicker.selectedIndex = currentSample(); };
+script.addEventListener("input", syncSample);
+syncSample();
 let python = null;
 const inRoom = async ([module, name], ...args) => {
   python ??= import("../vendor/pswb/js/async-task.js").then(async ({pythonRoom}) => {
@@ -938,6 +943,7 @@ const picture = (url, name) => {
 };
 const drawScenes = async () => {
   $("motion-draw").disabled = true;
+  if (libraryPicker) libraryPicker.disabled = true;
   say(words.drawing_scenes);
   try {
     const scenes = await scenesOf(script.value), files = [], holds = [], lines = [];
@@ -969,11 +975,17 @@ const drawScenes = async () => {
     say(words.undrawable + (error?.message || error));
   } finally {
     $("motion-draw").disabled = false;
+    if (libraryPicker) libraryPicker.disabled = false;
   }
 };
 $("motion-draw").addEventListener("click", drawScenes);
-$("motion-case")?.addEventListener("change", event => {   // 📚 an example picked at the top becomes the 📝 原稿, drawn at once
-  script.value = JSON.parse(script.dataset.examples)[Number(event.target.value)];
+libraryPicker?.addEventListener("change", event => {   // 📚 an example picked at the top becomes the 📝 原稿, drawn at once
+  const index = event.target.selectedIndex;
+  if (index < 0 || (currentSample() < 0 && !window.confirm(words.replace_sample))) {
+    syncSample();
+    return;
+  }
+  script.value = examples[index];
   script.dispatchEvent(new Event("input", {bubbles: true}));
   drawScenes();
 });

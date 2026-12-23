@@ -81,15 +81,25 @@ if (root) {
   // 📌 Each placed text, HTML, image or PDF is one entry, newest first.
   const entries = [];
   let current = null, drag = null, markdown = "", marks = [], prepared = [];
-  let version = 0, outputVersion = 0, capture = null, reader = null, judge = null;
+  let version = 0, outputVersion = 0, capture = null, reader = null, judge = null, pdfWork = null;
   const shown = () => root.isConnected && !root.closest("[data-ui-view]")?.hidden;
   const stopCapture = stream => stream?.getTracks().forEach(track => track.stop());
   const releaseReader = async model => { if (model) try { await model.exit(); } catch {} };
+  // 📄 One PDF.js loading task belongs to the active entry; cancellation and normal completion share cleanup.
+  const releasePdf = work => {
+    if (pdfWork === work) pdfWork = null;
+    if (!work.cleanup) {
+      try { work.render?.cancel(); } catch {}
+      work.cleanup = Promise.resolve().then(() => work.task.destroy()).catch(() => {});
+    }
+    return work.cleanup;
+  };
   const release = entry => { if (entry.src) URL.revokeObjectURL(entry.src); if (entry.cut) URL.revokeObjectURL(entry.cut); };
   const cancelWork = () => {
     version++; outputVersion++; stopCapture(capture); capture = null;
     judge?.close(); judge = null;
     const old = reader; reader = null; void releaseReader(old);
+    if (pdfWork) void releasePdf(pdfWork);
     accuracy.disabled = !current;
   };
   document.addEventListener("ui-chrome-view", () => { if (!shown()) cancelWork(); });
@@ -333,22 +343,36 @@ if (root) {
     return text.trim();
   };
   // 📄 Every page yields both its text layer and its page image, including when the layer is empty.
-  const preparePdf = async file => {
+  const preparePdf = async (file, live) => {
     const pdfjs = await import(cfg.pdf.runtime);
+    if (!live()) return [];
+    const data = new Uint8Array(await file.arrayBuffer());
+    if (!live()) return [];
     pdfjs.GlobalWorkerOptions.workerSrc = cfg.pdf.worker;
-    const pdf = await pdfjs.getDocument({data: new Uint8Array(await file.arrayBuffer())}).promise;
+    const work = pdfWork = {task: pdfjs.getDocument({data}), render: null, cleanup: null};
     const pages = [];
-    for (let number = 1; number <= pdf.numPages; number++) {
-      const page = await pdf.getPage(number);
-      const textLayer = layerText(await page.getTextContent());
-      const viewport = page.getViewport({scale: 1.5});
-      const canvas = document.createElement("canvas");
-      canvas.width = Math.max(1, Math.round(viewport.width)); canvas.height = Math.max(1, Math.round(viewport.height));
-      await page.render({canvasContext: canvas.getContext("2d"), viewport}).promise;
-      const image = await new Promise((resolve, reject) => canvas.toBlob(png => png ? resolve(png) : reject(new Error("png")), "image/png"));
-      pages.push({page: number, textLayer, image, width: canvas.width, height: canvas.height});
-    }
-    return pages;
+    try {
+      const pdf = await work.task.promise;
+      for (let number = 1; live() && number <= pdf.numPages; number++) {
+        const page = await pdf.getPage(number);
+        if (!live()) break;
+        const textLayer = layerText(await page.getTextContent());
+        if (!live()) break;
+        const viewport = page.getViewport({scale: 1.5});
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.max(1, Math.round(viewport.width)); canvas.height = Math.max(1, Math.round(viewport.height));
+        try {
+          work.render = page.render({canvasContext: canvas.getContext("2d"), viewport});
+          await work.render.promise;
+          work.render = null;
+          if (!live()) break;
+          const image = await new Promise((resolve, reject) => canvas.toBlob(png => png ? resolve(png) : reject(new Error("png")), "image/png"));
+          if (!live()) break;
+          pages.push({page: number, textLayer, image, width: canvas.width, height: canvas.height});
+        } finally { canvas.width = canvas.height = 0; }
+      }
+      return pages;
+    } finally { await releasePdf(work); }
   };
   const readImage = async (model, image, prompt) => {
     const answer = await model.createChatCompletion({
@@ -394,7 +418,7 @@ if (root) {
       if (!live()) return;
       if (!(deviceMemoryGb() >= 4)) { say(cfg.words.memory); return; }
       say(entry.kind === "pdf" ? cfg.words.preparing : cfg.words.loading);
-      const pages = entry.kind === "pdf" ? await preparePdf(entry.file) : [{page: 1, textLayer: "", image: await pngOf(entry), width: null, height: null}];
+      const pages = entry.kind === "pdf" ? await preparePdf(entry.file, live) : [{page: 1, textLayer: "", image: await pngOf(entry), width: null, height: null}];
       if (!live()) return;
       prepared = pages.map(page => ({page: page.page, textLayer: page.textLayer, width: page.width, height: page.height, image: true}));
       say(cfg.words.loading);
