@@ -548,16 +548,27 @@ def test_spring_launch_figures_keep_native_labels_and_local_scroll(page, site, s
         # Inspect its exact intrinsic SVG once, using BTK's SVG text and layout
         # observers rather than rebuilding the drawing or guessing text sizes.
         if width == 1280 and theme == "github-like":
+            # 🪟 DRAgoWing figures are transparent: the labels are read against the page colour the image sits on
+            # (the nearest painted ancestor), composed under the intrinsic SVG as its CSS backdrop.
+            backdrop = figure.evaluate("""e => {
+                for (let n = e; n; n = n.parentElement) {
+                    const c = getComputedStyle(n).backgroundColor;
+                    if (c && !/^rgba\\(.*,\\s*0\\)$/.test(c) && c !== 'transparent') return c;
+                }
+                return 'rgb(255, 255, 255)';
+            }""")
             svg_page = page.context.new_page()
             try:
                 svg_page.goto(image.get_attribute("src"))
+                assert svg_page.locator("svg > rect:first-child").get_attribute("fill") == "rgba(0,0,0,0)"
+                svg_page.evaluate("c => { document.documentElement.style.backgroundColor = c; }", backdrop)
                 selectors = svg_page.locator("svg > text").evaluate_all(
                     "(elements, labels) => elements.flatMap((e,i) => labels.includes(e.textContent) ? ['svg > text:nth-of-type('+(i+1)+')'] : [])",
                     list(labels))
                 assert len(selectors) == len(labels), selectors
                 receipt = observe_svg_text(svg_page.locator(", ".join(selectors)),
-                                           background_selector=":scope > rect:first-child",
-                                           background_kind="svg_rect",
+                                           background_selector="svg",
+                                           background_kind="css_ancestor",
                                            minimum_css_px=12, minimum_contrast=4.5)
                 assert {item["label"] for item in receipt["items"]} == set(labels), receipt
                 assert receipt["status"] == "pass", receipt
