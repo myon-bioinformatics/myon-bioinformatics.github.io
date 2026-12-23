@@ -1189,24 +1189,34 @@ const python = async (name, args = [], kwargs) => {
   return room.call(name, args, kwargs);
 };
 const generateAnswer=createLocalModel(cfg.runtime,{leanGb:3});   // 🧠 lean (half the context, no 🔧) below 3 GB: CI's Chromium still reads lean under PSWB's default 4 even after PSWB #597, and /ask's 1349-token prompt does not fit lean's 1024
-let nliJudge;
-// 🤖 The page's one /ask pattern: is it /ask, and with --nli? chat.py's _ask_question strips both from the question.
-const ASK = /^\s*\/ask(?:\s+(--nli))?(?=\s|$)/i;
+let nliJudge, judgeLoading;
+// /ask uses NLI unless explicitly disabled. The same prefix is stripped in chat.py.
+const ASK = /^\s*\/ask(?:\s+(--nli|--no-nli))?(?=\s|$)/i;
+const judgeFits = () => (generateAnswer.plan().gb ?? 0) >= 1;   // do not infer capacity when unobserved
+async function getJudge(){
+ if (!nliJudge) {
+   const epoch = generation;
+   judgeLoading ??= import(new URL(cfg.nli, location.href).href).then(({createNliJudge}) => {
+     if (epoch !== generation) throw new DOMException("Chat closed", "AbortError");
+     return nliJudge = createNliJudge();
+   }).finally(() => {judgeLoading = undefined;});
+   await judgeLoading;
+ }
+ return nliJudge;
+}
 async function judgeAsk(text,reply){
  const {question, hypotheses} = JSON.parse(await python("ask_nli_hypotheses",[text]));
  if (!hypotheses) return {failed:true};
- if (!Object.keys(hypotheses).length) return {skipped:true};   // ⚖️ Jev decided alone: no candidates, the judge is not read (ask_html says so)
+ if (!Object.keys(hypotheses).length) return {skipped:true};
+ if (!judgeFits()) return {failed:true};
  const epoch = generation;
  const closed = () => epoch !== generation || !room.ready;
  const label = words.script_nli_loading;
  reply.text(label);status({model:label,gauge:{}});
  try {
-   if (!nliJudge) {
-     const {createNliJudge} = await import(new URL(cfg.nli, location.href).href);
-     if (closed()) throw new DOMException("Chat closed", "AbortError");
-     nliJudge = createNliJudge();
-   }
-   const scores = await nliJudge.score(question,hypotheses);
+   const judge = await getJudge();
+   if (closed()) throw new DOMException("Chat closed", "AbortError");
+   const scores = await judge.score(question,hypotheses);
    if (closed()) throw new DOMException("Chat closed", "AbortError");
    return {scores:JSON.stringify(scores)};
  } catch (error) {
@@ -1216,12 +1226,32 @@ async function judgeAsk(text,reply){
    status({model:""});
  }
 }
+// An explicit premise and proposition are a classification task, not an open-world fact check.
+const proposition = text => text.match(/^(?:前提|premise)[:：][ \t]*(.+)\r?\n(?:命題|hypothesis)[:：][ \t]*(.+)$/i);
+async function judgeVerdict(pair,reply){
+ if (!judgeFits()) {reply.text(words.script_nli_unavailable);return;}
+ const epoch = generation, label = words.script_nli_loading;
+ reply.text(label);status({model:label,gauge:{}});
+ try {
+   const judge = await getJudge();
+   const scores = await judge.classify(pair[1].trim(), pair[2].trim());
+   if (epoch !== generation || !room.ready) throw new DOMException("Chat closed","AbortError");
+   const labels = ["entailment","contradiction","neutral"], values = labels.map(key => scores[key]);
+   if (!values.every(v => Number.isFinite(v) && v >= 0 && v <= 1) || Math.abs(values.reduce((a,b)=>a+b,0)-1)>1e-6)
+     throw new Error("Invalid NLI scores");
+   const verdict = scores.entailment >= .8 ? "yes" : scores.contradiction >= .8 ? "no" : "unknown";
+   reply.text(word("script_nli_verdict", {verdict:words["script_nli_"+verdict], ...Object.fromEntries(labels.map(key=>[key,scores[key].toFixed(3)]))}));
+ } catch (error) {
+   if (epoch !== generation || !room.ready) throw error;
+   reply.text(words.script_nli_verdict_failed);
+ } finally {status({model:""});}
+}
 async function ask(text,reply){
- const [head, useNli] = ASK.exec(text);
- // 🧠 no model fits (e.g. iOS Safari reports no memory): never load the NLI judge or build a trace first. The judge only picks 🤖's
- // tools, so with no 🤖 it has nothing to do: an --nli says so too (#761).
+ const [head, flag] = ASK.exec(text), useNli = flag?.toLowerCase() !== "--no-nli", question = text.slice(head.length).trim();
+ const pair = useNli && proposition(question);
+ if (pair) return judgeVerdict(pair,reply);   // no llama import, load or generation
  if(!generateAnswer.plan().model){reply.text(words.script_ask_unavailable + (useNli ? words.script_nli_unavailable : ""));return;}
- const nli = useNli && text.slice(head.length).trim() ? await judgeAsk(text,reply) : {};
+ const nli = useNli && question ? await judgeAsk(text,reply) : {};
  const messages=JSON.parse(await python("ask_messages",[text],{place:place(),...(nli.scores ? {nli_scores:nli.scores} : {})}));    // ⚖️ Jev picks the 🔌 MCP tools the model may call
  const tools={list:JSON.parse(await python("ask_tools")),call:async(name,args)=>{reply.text(`🔧 /${name} …`);return JSON.parse(await python("ask_call",[name,args]))}};
  const {output,tokens,seconds,llm}=await generateAnswer(messages,(s,gauge)=>{reply.text(s);   // 🤖 while the model loads, the status line and its gauge say how far too
@@ -1251,15 +1281,15 @@ const box = talk.querySelector("[data-chat-input]");
 const ahead = () => { if (!generateAnswer.frugal()) boot().catch(() => {}); };
 for (const type of ["pointerover", "focusin", "touchstart"]) document.addEventListener(type, (event) => {
   if (event.target.closest?.('[data-menu=chat]>summary,a[href$="#chat"],a[href$="#' + chat.box.id + '"]')) ahead(); }, {passive: true});
-// 🔥 The weights only on a yes: the first time the chat opens, a bubble offers to read them now and then the start of an /ask (who it is,
-// the commands, the repositories, the tools) once, so the first /ask reads only its question. A question asked meanwhile waits for it.
+// 🔥 On consent warm only the smaller judge. Do not decompress llama until an actual answer needs it.
 const frugal = generateAnswer.frugal(), offer = both("script_warm"), slow = both("script_warm_frugal");
 chat.warm({ask: frugal ? {ja: offer.ja + slow.ja, en: offer.en + slow.en} : offer,
   run: async () => { try {
-    const messages = JSON.parse(await python("ask_messages", ["/ask"], {place: place(), trace: false})), tools = JSON.parse(await python("ask_tools"));
-    await generateAnswer.warm(messages, (s, gauge) => status({model: gauge ? s : "", gauge}), tools);
-    status({model: "", python: said.python + " · 🔥 🤖"});
-  } catch (error) { status({model: "⚠️ 🤖 " + (error?.message ?? error)}); } }});
+    if (!judgeFits()) {status({model:words.script_nli_unavailable});return;}
+    status({model:words.script_nli_loading,gauge:{}});
+    await (await getJudge()).warm();
+    status({model:"",python:said.python+" · 🔥 ⚖️"});
+  } catch (error) {status({model:"⚠️ ⚖️ "+(error?.message ?? error)}); } }});
 const idle = () => (globalThis.requestIdleCallback || setTimeout)(() => { if (globalThis.uiViews?.current === "home") ahead(); });   // the screen's 🏠 only: the front page waits for a hand on 💬
 if (document.readyState === "complete") idle(); else addEventListener("load", idle);
 const opened = () => { if (talk.open) boot().catch(() => {}); };
@@ -1339,7 +1369,7 @@ function boot() {
   }).finally(() => { booting = undefined; });
   return booting;
 }
-addEventListener("pagehide", () => { generation++; ready = false; room.close(); nliJudge?.close(); delete document.documentElement.dataset.chatReady; });
+addEventListener("pagehide", () => { generation++; ready = false; room.close(); nliJudge?.close(); nliJudge = undefined; delete document.documentElement.dataset.chatReady; });
 addEventListener("pageshow", (event) => { if (event.persisted && started) boot().catch(() => {}); });
 if (globalThis.uiViews?.current === "chat") index(document.getElementById("chat"));   // the screen opened on #chat, before this script ran
 opened();
