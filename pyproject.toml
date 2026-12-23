@@ -26,7 +26,8 @@ test = [{ include-group = "docker-test" }, "stagehand>=4.2.1"]
 # Staging and serving use BTK only. Node Playwright owns Stagehand screenshots.
 preview = [{ include-group = "pages" }, "browsertestkit"]
 samples = [{ include-group = "preview" }, "playwright>=1.64.0", "pillow>=13.0.0"]
-browser = [{ include-group = "test" }, { include-group = "samples" }]
+# 🧵 pytest-xdist splits the Pages artifact's Chromium checks (scripts/ci_checks.py pages-clipboard) over two processes.
+browser = [{ include-group = "test" }, { include-group = "samples" }, "pytest-xdist>=3.8"]
 
 [tool.uv]
 package = false

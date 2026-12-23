@@ -4113,7 +4113,7 @@ def html_escape(text):
     return escape(text)
 
 
-STORIES = 'https://huggingface.co/ggml-org/models/resolve/main/tinyllamas/stories260K.gguf'   # 🤖 1.2 MB, for /ask in tests
+STORIES = 'https://huggingface.co/ggml-org/models/resolve/499bc8821c6b12b4e53c5bffcb21ec206f212d81/tinyllamas/stories260K.gguf'   # 🤖 1.2 MB, for /ask in tests (CI: the Actions cache)
 # 🔧 wllama's place in a test of the tool pass: the first completion calls an advertised tool and one that is not, the second answers
 TOOL_ENGINE = """export class Wllama {
   async loadModelFromUrl() {}
@@ -4138,7 +4138,8 @@ def test_chat_in_chromium_with_pyodide_and_a_gif():
     server (the lab's code; PokéAPI from its fixture), and ⚖️ Jev narrows what /ask offers, the calls a model makes going through
     it (an engine that answers with tool calls stands in for the model there).
     Pyodide and wllama come from jsDelivr; CHAT_MIRROR=DIR serves them from DIR/pyodide/ and DIR/wllama/ (the esm folder), the model
-    from DIR/model.gguf and TalkCompress's files from DIR/talkcompress/ (then /compress runs it). Frames go to
+    from DIR/model.gguf and TalkCompress's files from DIR/talkcompress/ (then /compress runs it), each file DIR holds (CI keeps only
+    the model there, from the Actions cache, so /ask needs no Hugging Face while the group shares the runner). Frames go to
     test-results/chat/chat-conversation-<UTC>.gif."""
     sync_api = pytest.importorskip('playwright.sync_api')
     ui = pytest.importorskip('pysaiyanweboo')
@@ -4153,12 +4154,12 @@ def test_chat_in_chromium_with_pyodide_and_a_gif():
         url = r.request.url
         for key in ('pyodide', 'wllama'):
             if url.startswith(CHAT.RUNTIME[key]):
-                if not mirror:
-                    return r.continue_()
                 name = url[len(CHAT.RUNTIME[key]):].split('?')[0]
+                if not mirror or not (mirror / key / name).is_file():
+                    return r.continue_()
                 return r.fulfill(path=str(mirror / key / name), headers={'content-type': kinds.get(Path(name).suffix, 'application/octet-stream'), **cors})
         if url.startswith(CHAT.RUNTIME['model']):
-            if mirror:
+            if mirror and (mirror / 'model.gguf').is_file():
                 return r.fulfill(path=str(mirror / 'model.gguf'), headers={'content-type': 'application/octet-stream', **cors})
             response = r.fetch(url=STORIES)
             return r.fulfill(response=response, headers={**response.headers, **cors})
@@ -4915,7 +4916,7 @@ def test_a_tools_own_formats_are_rows_of_the_headers_save_and_ironmate_writes_of
 
 def test_a_tools_own_formats_are_saved_from_the_header_in_chromium_and_a_gif():
     """💾 In Chromium: a tool that offers a CSV of its own saves that as 🧮 CSV and, through Ironmate in a real Pyodide room, as
-    📊 Excel. Pyodide comes from jsDelivr; CHAT_MIRROR=DIR serves it from DIR/pyodide/.
+    📊 Excel. Pyodide comes from jsDelivr; CHAT_MIRROR=DIR serves the files it holds from DIR/pyodide/.
     Frames go to test-results/tool-saves/tool-saves-header-<UTC>.gif."""
     sync_api = pytest.importorskip('playwright.sync_api')
     ui = pytest.importorskip('pysaiyanweboo')
@@ -4928,9 +4929,9 @@ def test_a_tools_own_formats_are_saved_from_the_header_in_chromium_and_a_gif():
         url = r.request.url
         if not url.startswith(CHAT.RUNTIME['pyodide']):
             return r.abort()
-        if not mirror:
-            return r.continue_()
         name = url[len(CHAT.RUNTIME['pyodide']):].split('?')[0]
+        if not mirror or not (mirror / 'pyodide' / name).is_file():
+            return r.continue_()
         return r.fulfill(path=str(mirror / 'pyodide' / name), headers={'content-type': kinds.get(Path(name).suffix, 'application/octet-stream'), 'access-control-allow-origin': '*'})
 
     page_of = lambda body: f'<!doctype html><html lang="ja"><head><title>T</title></head><body><main>{body}</main></body></html>'.encode()
