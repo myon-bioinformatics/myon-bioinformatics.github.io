@@ -239,9 +239,8 @@ the metro beside them and the Seine, with a 🔥 in each block. The cities are t
   place stays far below the 512-prop limit.
 * The coordinates in `EXAMPLES["cities"]` are approximate (about 100 m, read off public maps): a miniature shows where things stand relative to each other, not exact positions.
   There are no facility names in TOKYO, only stations and exits, and no religious buildings in any of the three cities (`tests/test_world.py` keeps it so).
-* Evidence: `tests/world_browser.py` (`CitiesTests`) walks to every spot of the three cities on a phone and a desktop, touches every sign, and checks the
-  tools, keys, categories, favourites, six widths, eleven languages and the page without JavaScript. With `WORLD_SHOTS=DIR` it also keeps a WebP of each check with
-  a `manifest.json` and an `index.html`; the reviewed set lives in PySaiyanWeBoo's [`docs/evidence/cities-<date>/`](https://github.com/myon-bioinformatics/PySaiyanWeBoo/tree/3af5ef36a9b44de1481b520e15c2b063c7848c47/docs/evidence) (kept there). The three `cities-*.gif` demos are the same operations in motion.
+* Evidence: `tests/world_browser.py` (`AreaTests`) opens each city from its #route on the staged 🧰 page and checks that it draws (name, floor, player, HUD,
+  no overflow, no error); the per-spot sweep was dropped until the world is rebuilt. The reviewed screenshot set of that sweep lives in PySaiyanWeBoo's [`docs/evidence/cities-<date>/`](https://github.com/myon-bioinformatics/PySaiyanWeBoo/tree/3af5ef36a9b44de1481b520e15c2b063c7848c47/docs/evidence) (kept there). The three `cities-*.gif` demos are the same operations in motion.
 * From Python: `world.place_floor(points, meters=, tile=, links=, rivers=, area=, start=, id=, label=)`; from another repository: `page -` with `place` as above.
   The cities open in the **dots** name layer (below), so the crowded centre is dots, not a pile of names; `"names": "names"` on the world shows every name.
 
@@ -267,10 +266,9 @@ links to the public Chat and GIF Studio tools; the site generator resolves those
 its own `#chat` and `#motion` routes when embedding the world, including local previews.
 
 `tests/test_world_tokyo.py` covers the geography, all five key chains, content inventory,
-progress IDs and route contracts. `CitiesTests` in `tests/world_browser.py` exercises
-the actual key/quiz journey, keyboard access to all three actors, persistence and the
-boundary between Tokyo and the other city games. The `patrol` recording uses these
-same controls.
+progress IDs and route contracts. In Chromium, `tests/world_browser.py` only checks that
+Tokyo opens and draws (kept thin until the world is rebuilt). The `patrol` recording uses
+the key/quiz controls.
 
 The fictional cases use public educational descriptions checked on 2026-11-29:
 
@@ -430,8 +428,7 @@ the browser tests name their GIFs through them from `PSWB_GIFS="DIR [--prefix P]
 
 A scene may end with `cam.zoom((x, y))` (or an anchor name or arrow emoji such as `cam.zoom("↘️")`): a smooth zoom toward that point that stays (the easing of Ironmate's `png_zoom_gif.py`, taken into this
 tool and written by the same encoder rather than kept as a second tool), because the README shows the GIFs small.
-The frames are cropped to the world, not the whole page. A new operation is one `@scene` function in the tool. `tests/world_browser.py` records every scene, so a UI change that breaks a demo
-fails the browser job instead of leaving a stale GIF. The page asks for Meiryo first; these were recorded on Linux, where it is absent, so the fallback
+The frames are cropped to the world, not the whole page. A new operation is one `@scene` function in the tool; record the scenes again after a UI change (the browser job no longer records them). The page asks for Meiryo first; these were recorded on Linux, where it is absent, so the fallback
 face shows (record on Windows to get Meiryo).
 
 Other people's avatars. Showing several visitors at once needs a server or peer connection, which this static layer
@@ -442,5 +439,5 @@ deliberately does not have. The shared GitHub board (`docs/world-shared-board.md
 ```
 PYTHONPATH=. python -m pytest -q tests/test_worlds.py          # oracle, validation, generator, HTML, Node 26 parity
 PYTHONPATH=. python -m pytest -q tests/test_worlds.py             # projection, bridges, nudging, scatter, flip, the three cities
-PSWB_CHROME=/path/to/chrome python tests/world_browser.py -v   # real browser: picker, keys, pad, taps, no desk crossing, 320..1280px
+PSWB_CHROME=/path/to/chrome python tests/world_browser.py -v   # real browser: each of the seven areas opens and draws
 ```
