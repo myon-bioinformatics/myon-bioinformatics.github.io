@@ -3693,7 +3693,7 @@ hints[3]{target,title,text}:
 
 ```toon
 app: search
-words[37]{name,text}:
+words[38]{name,text}:
   paste,📎 テキスト・HTML・画像・PDF を選ぶ・落とす
   text,テキスト
   placeholder,質問または判断したい文章
@@ -3720,6 +3720,7 @@ words[37]{name,text}:
   unjudged,行は出しました。判定は未完了です。
   concepts,概念候補を抽出
   concept_input,検索概念（1行1件・4件まで）
+  concept_candidates,質問から抽出した候補（最大32件・検索欄にない候補は端末内だけ）
   evidence,🔎 根拠を探す（MCP）
   evidence_note,選んだ検索概念だけを Wikipedia と Wikidata に送ります。資料本文と質問全文は自動送信しません。
   facets,確認する観点：対象の範囲・類似概念・比較対象・平均や最大などの指標・成立条件・原因と反例。不足する概念は検索欄に追加できます。
