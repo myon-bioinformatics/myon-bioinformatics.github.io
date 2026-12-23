@@ -3971,7 +3971,7 @@ kinds[6]:
     aliases[1]: "テスト"
   - name: "data"
     icon: "📊"
-words[181]:
+words[185]:
   - name: "help_heading"
     text: "## 💬 コマンド"
   - name: "help_command_column"
@@ -4250,6 +4250,14 @@ words[181]:
     text: "⚠️ 🧠 この端末では /ask のモデルを読み込めません（メモリ未観測か不足）。モデルなしで使える /find・/guide・/here をどうぞ。"
   - name: "script_nli_unavailable"
     text: " ⚖️ メモリ未観測か不足のため判定モデル（約 107 MB）も読みません。"
+  - name: "script_nli_try"
+    text: " メモリ未観測の場合は、チャットを開いた時の「⚖️ 判定だけ試す」で明示的に許可できます。"
+  - name: "script_nli_only"
+    text: " ⚖️ 軽量判定モデルは使用できます。前提と命題を二行で入力してください（LLMは起動しません）。"
+  - name: "script_warm_unknown"
+    text: "⚖️ メモリ未観測です。判定モデル（初回約 107 MB）だけ試しますか？端末の使用可能なRAMは不明なので、失敗・タブの再読み込みが起こる可能性があります。大型モデルは起動しません。"
+  - name: "script_warm_unknown_en"
+    text: "⚖️ Available memory is unknown. Try only the judge (about 107 MB on first use)? It may fail or reload the tab. The large model will not start."
   - name: "script_nli_loading"
     text: "⏳ ⚖️ 判定モデル（初回 約107 MB）…"
   - name: "script_nli_verdict"

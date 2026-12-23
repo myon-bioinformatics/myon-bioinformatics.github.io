@@ -1670,7 +1670,7 @@ def test_the_screen_carries_the_site_chrome_once_and_every_door_is_a_panel():
     own = screen.rindex('<script type="module">', 0, screen.index('/* PSWB views:'))
     chrome = ui._js_once(chrome, screen[own:screen.index('</script>', own) + 9])   # 🧹 less what the screen's own script already runs (sheet.js, PSWB #566)
     module = (re.compile(re.escape('<script type="module">' + chrome[:chrome.index('CHROME_TEXT=')]) + '.*?' + re.escape(chrome[-64:] + '</script>') + '<(?:div|footer) ' + re.escape('class="ui-door-foot"><div class="ui-door ui-door-compact" id="door" data-ui-door '), re.S),
-              '</a></li></ul></div></footer><script type="module">' + ui.js_source('door.js') + '</script>' + ui.module_script(PAGES._SKIP_JS) + '<script type="application/json" id="chat-config">')   # 🐦 the foot ends on its card; ⌨️ the site's skip link follows it, then 💬 what answers in the header's chat
+              '</a></li></ul></div></footer><script type="module">' + ui.js_source('door.js') + '</script>' + ui.module_script(PAGES._SKIP_JS + PAGES._NOTIFICATION_JS) + '<script type="application/json" id="chat-config">')   # 🐦 the foot ends on its card; ⌨️ the site's skip link follows it, then 💬 what answers in the header's chat
     assert 'addEventListener("pageshow",fill)' in module[1]                                   # PySaiyanWeBoo's door.js alone
     cards = [html.escape(card['title']) for card in PAGES.load_module('front_page', 'scripts/front_page.py').PORTAL]
     published_html = []
@@ -2136,8 +2136,8 @@ def test_chat_in_chromium_shows_what_it_is_preparing():
     assert gif[:6] == b'GIF89a'
 
 
-@pytest.mark.parametrize('width', [390, 1280])
-def test_chat_in_chromium_loads_model_only_after_submit(width):
+@pytest.mark.parametrize('width, memory', [(390, 'known'), (1280, 'known'), (390, 'unknown'), (390, 'low')])
+def test_chat_in_chromium_loads_model_only_after_submit(width, memory):
     """Stall the first initialization, then use a 1-byte response without downloading the real model."""
     sync_api = pytest.importorskip('playwright.sync_api')
     from btk import serve_static
@@ -2175,10 +2175,12 @@ def test_chat_in_chromium_loads_model_only_after_submit(width):
             browser = playwright.chromium.launch(channel='chromium')
             try:
                 context = browser.new_context(viewport={'width': width, 'height': 740})
+                gb = {"known": "8", "unknown": "undefined", "low": "0.5"}[memory]
+                heap = "undefined" if memory == "unknown" else "{jsHeapSizeLimit:" + gb + "*2**30}"
                 context.add_init_script(f"""localStorage.setItem('portfolio-llm', {json.dumps(CHAT.RUNTIME['model'])});
                   navigator.storage.estimate = async () => ({{usage: 6e8, quota: 1e10}});
-                  Object.defineProperty(navigator,'deviceMemory',{{value:8}});
-                  Object.defineProperty(performance,'memory',{{value:{{jsHeapSizeLimit:8*2**30}}}});""")
+                  Object.defineProperty(navigator,'deviceMemory',{{value:{gb}}});
+                  Object.defineProperty(performance,'memory',{{value:{heap}}});""")
                 page, models, pyodide, judges, model_runtime = context.new_page(), [], [], [], []
                 page.on('request', lambda r: model_runtime.append(r.url) if r.url.startswith(CHAT.RUNTIME['wllama']) else None)
                 cors = {'Access-Control-Allow-Origin': '*'}
@@ -2195,7 +2197,7 @@ def test_chat_in_chromium_loads_model_only_after_submit(width):
                         'loadTimeoutMs = 180000', 'loadTimeoutMs = 2200')))
                 page.route('**/nli-judge.js', lambda r: (
                     judges.append(r.request.url), r.fulfill(content_type='text/javascript', body='''
-                        export const createNliJudge = () => ({close(){}, async classify(premise, hypothesis){
+                        export const createNliJudge = () => ({close(){}, async warm(){window.judgeWarms=(window.judgeWarms??0)+1;}, async classify(premise, hypothesis){
                             if (premise !== "空は青い") throw new Error("bad premise");
                             return hypothesis === "青い" ? {entailment:.9,contradiction:.05,neutral:.05} :
                               hypothesis === "赤い" ? {entailment:.05,contradiction:.9,neutral:.05} : {entailment:.05,contradiction:.05,neutral:.9};
@@ -2216,6 +2218,32 @@ def test_chat_in_chromium_loads_model_only_after_submit(width):
                 sync_api.expect(box).to_be_visible()
                 sync_api.expect(drawer.locator('[data-chat-warm] button')).to_have_count(2)    # 🔥 offered, not taken: nothing loads
                 assert models == model_runtime == []
+                if memory != "known":
+                    pair = '/ask 前提: 空は青い\n命題: 青い'
+                    box.fill(pair)
+                    box.press('Enter')
+                    sync_api.expect(drawer.get_by_text("メモリ未観測か不足のため判定モデル", exact=False)).to_be_visible()
+                    assert judges == models == model_runtime == []
+                    warm = drawer.locator('[data-chat-warm] button')
+                    warm.filter(has_text="判定だけ試す" if memory == "unknown" else "温める").click()
+                    if memory == "low":
+                        sync_api.expect(drawer.locator('[data-chat-status]')).to_contain_text("判定モデル")
+                        assert judges == models == model_runtime == []
+                        return
+                    page.wait_for_function("window.judgeWarms===1")
+                    sync_api.expect(drawer.locator('[data-chat-status]')).to_contain_text("🔥 ⚖️")
+                    box.fill(pair); box.press('Enter')
+                    sync_api.expect(drawer.get_by_text("Yes（含意）", exact=False)).to_be_visible()
+                    box.fill('/ask 普通の質問'); box.press('Enter')
+                    sync_api.expect(drawer.get_by_text("軽量判定モデルは使用できます", exact=False)).to_be_visible()
+                    assert len(judges) == 1 and models == model_runtime == []
+                    # Failed NLI must not silently start a fresh worker without renewed consent.
+                    box.fill('/ask 前提: 意図的な失敗\n命題: 青い'); box.press('Enter')
+                    sync_api.expect(drawer.get_by_text("判定できませんでした", exact=False)).to_be_visible()
+                    box.fill(pair); box.press('Enter')
+                    sync_api.expect(drawer.get_by_text("メモリ未観測か不足のため判定モデル", exact=False)).to_have_count(2)
+                    assert page.evaluate("window.judgeWarms") == 1 and models == model_runtime == []
+                    return
                 box.fill('/a')
                 example = page.locator('[data-chat-say^="/ask"]').first
                 example.hover()

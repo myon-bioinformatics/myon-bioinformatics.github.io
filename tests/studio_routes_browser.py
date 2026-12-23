@@ -2915,6 +2915,11 @@ def test_video_mp4_uses_real_native_mime_or_keeps_webm(staged_chromium, width):
                 menu.locator("[data-chrome-io-row] button").filter(has_text="MP4").click()
             data = Path(download.value.path()).read_bytes()
             assert download.value.suggested_filename.endswith(".mp4") and data[4:8] == b"ftyp"
+            # Actual native export completed; its notification is available across tool views.
+            bell = page.locator('#tools-chrome .ui-world-tools details[data-menu="tool"]').filter(has=page.locator('summary', has_text="🔔"))
+            bell.locator("summary").click()
+            expect(bell.locator("[data-notification-operations]")).to_contain_text("✅ 動画・GIF工房：書き出し")
+            bell.locator("summary").click()
             dimensions = page.evaluate("""async ([bytes]) => {
               const video=document.createElement('video'), url=URL.createObjectURL(new Blob(
                 [new Uint8Array(bytes)],{type:'video/mp4'}));

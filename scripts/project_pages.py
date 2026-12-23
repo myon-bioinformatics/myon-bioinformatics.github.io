@@ -290,6 +290,57 @@ skipContent.addEventListener('click',()=>{
  target.scrollIntoView({block:'start'});
 });
 """
+
+# 🔔 Live status of the currently mounted tools. The tools retain their existing
+# work/abort ownership; the header only projects declared DOM state and PSWB's
+# native busy/progress markup, while the menu is open. No polling or history.
+_NOTIFICATION_JS = """
+{
+const bell = [...document.querySelectorAll('[data-ui-chrome] > .ui-world-tools > details')].find(menu => menu.querySelector('summary')?.textContent === '🔔');
+if (bell) {
+  const panel = bell.querySelector('.ui-world-panel'), heading = document.createElement('p'), list = document.createElement('ul');
+  heading.textContent = '処理状況'; list.className = 'ui-world-rows'; list.dataset.notificationOperations = ''; list.setAttribute('aria-live','polite');
+  panel.append(heading,list);
+  const states = {doing:'🔄',done:'✅',failed:'⚠️',cancelled:'⏹️',blocked:'⛔'};
+  const progress = bar => bar && bar.hasAttribute('value') && Number.isFinite(bar.value) && Number.isFinite(bar.max) && bar.max > 0 ? bar.value + ' / ' + bar.max : '';
+  const sources = () => [...document.querySelectorAll('[data-ui-operation], [data-ui-busy]')].filter(node=>!bell.contains(node));
+  const label = node => {
+    const view = node.closest('[data-ui-view]');
+    return view?.dataset.title || view?.id || '横断チャット';
+  };
+  const draw = () => {
+    const rows = [];
+    for (const node of sources()) {
+      const state = node.dataset.uiOperationState || (node.dataset.uiBusy === 'on' ? 'doing' : '');
+      if (!Object.hasOwn(states,state)) continue;
+      const name = node.dataset.uiOperation || node.dataset.uiBusyLabel || label(node);
+      const number = node.dataset.uiOperationProgress || progress(node.querySelector('progress'));
+      rows.push(states[state]+' '+name+(number?' · '+number:''));
+    }
+    const chat = document.querySelector('[data-chat-progress]:not([hidden])');
+    if (chat) {
+      const number = progress(chat);
+      rows.push('🔄 横断チャット'+(number?' · '+number:''));
+    }
+    if (!rows.length) rows.push('実行中・直近の処理はありません');
+    if (list.children.length === rows.length && rows.every((text,n)=>list.children[n].textContent===text)) return;
+    list.replaceChildren(...rows.map(text=>Object.assign(document.createElement('li'),{textContent:text})));
+  };
+  const observer = new MutationObserver(draw);
+  const watch = () => {
+    observer.disconnect();
+    if (!bell.open) return;
+    for (const node of sources()) observer.observe(node,{attributes:true,subtree:true,attributeFilter:['data-ui-operation-state','data-ui-operation-progress','data-ui-busy','value','max']});
+    const chat = document.querySelector('[data-chat-status]')?.parentElement;
+    if (chat) observer.observe(chat,{childList:true,subtree:true,attributes:true,attributeFilter:['hidden','value','max']});
+    draw();
+  };
+  bell.addEventListener('toggle',watch);
+  document.addEventListener('ui-chrome-view',watch);
+  if (bell.open) watch();
+}
+}
+"""
 _PROGRESS = {"todo": "⏳", "doing": "🔄", "done": "✅"}
 
 
@@ -327,7 +378,7 @@ def add_skip_link(page: str) -> str:
     texts = dict(zip(('ja', *_front_module().LANGUAGES), ('本文へ移動', *_site()['words']['本文へ移動'])))
     skip = (f'<button type="button" hidden class="ui-skip-content" data-texts="{html.escape(json.dumps(texts, ensure_ascii=False))}">'
             f'{html.escape(texts.get(lang, texts["en"]))}</button>')
-    return ui.stamp_page_size(ui.add_part(page[:head.end()] + skip + page[head.end():], {'css': _SKIP_CSS, 'js': _SKIP_JS}))   # 📦 after the last part
+    return ui.stamp_page_size(ui.add_part(page[:head.end()] + skip + page[head.end():], {'css': _SKIP_CSS, 'js': _SKIP_JS + _NOTIFICATION_JS}))   # 📦 after the last part
 
 
 def add_site_chrome(page: str, path: str, tools: dict | None = None, *, title: str = 'TOOLS', home: bool = True, views: dict | None = None,
@@ -1193,10 +1244,12 @@ const python = async (name, args = [], kwargs) => {
   return room.call(name, args, kwargs);
 };
 const generateAnswer=createLocalModel(cfg.runtime,{leanGb:3});   // 🧠 lean (half the context, no 🔧) below 3 GB: CI's Chromium still reads lean under PSWB's default 4 even after PSWB #597, and /ask's 1349-token prompt does not fit lean's 1024
-let nliJudge, judgeLoading;
+let nliJudge, judgeLoading, unknownJudgeReady = false;
 // /ask uses NLI unless explicitly disabled. The same prefix is stripped in chat.py.
 const ASK = /^\s*\/ask(?:\s+(--nli|--no-nli))?(?=\s|$)/i;
-const judgeFits = () => (generateAnswer.plan().gb ?? 0) >= 1;   // do not infer capacity when unobserved
+const unknownMemory = () => generateAnswer.plan().gb === undefined;
+const judgeFits = () => (generateAnswer.plan().gb ?? 0) >= 1 || (unknownMemory() && unknownJudgeReady);
+const unavailableJudge = () => words.script_nli_unavailable + (unknownMemory() ? words.script_nli_try : "");
 async function getJudge(){
  if (!nliJudge) {
    const epoch = generation;
@@ -1234,7 +1287,7 @@ async function judgeAsk(text,reply){
 const proposition = text => text.match(/^[ \t]*(?:前提|premise)[ \t]*[:：][ \t]*([^\r\n]+)\r?\n(?:[ \t]*\r?\n)*[ \t]*(?:命題|hypothesis)[ \t]*[:：][ \t]*([^\r\n]+)$/i);
 const labeledProposition = text => /^(?:前提|premise|命題|hypothesis)[ \t]*[:：]/i.test(text);
 async function judgeVerdict(pair,reply){
- if (!judgeFits()) {reply.text(words.script_nli_unavailable);return;}
+ if (!judgeFits()) {reply.text(unavailableJudge());return;}
  const epoch = generation, label = words.script_nli_loading;
  reply.text(label);status({model:label,gauge:{}});
  try {
@@ -1248,6 +1301,7 @@ async function judgeVerdict(pair,reply){
    reply.text(word("script_nli_verdict", {verdict:words["script_nli_"+verdict], ...Object.fromEntries(labels.map(key=>[key,scores[key].toFixed(3)]))}));
  } catch (error) {
    if (epoch !== generation || !room.ready) throw error;
+   if (unknownMemory()) { unknownJudgeReady = false; nliJudge?.close(); nliJudge = undefined; }
    reply.text(words.script_nli_verdict_failed);
  } finally {status({model:""});}
 }
@@ -1256,7 +1310,7 @@ async function ask(text,reply){
  const pair = useNli && proposition(question);
  if (pair && pair[1].trim() && pair[2].trim()) return judgeVerdict(pair,reply);   // no llama import, load or generation
  if (useNli && labeledProposition(question)) {reply.text(words.script_nli_format);return;}
- if(!generateAnswer.plan().model){reply.text(words.script_ask_unavailable + (useNli ? words.script_nli_unavailable : ""));return;}
+ if(!generateAnswer.plan().model){reply.text(words.script_ask_unavailable + (useNli ? judgeFits() ? words.script_nli_only : unavailableJudge() : ""));return;}
  const nli = useNli && question ? await judgeAsk(text,reply) : {};
  const messages=JSON.parse(await python("ask_messages",[text],{place:place(),...(nli.scores ? {nli_scores:nli.scores} : {})}));    // ⚖️ Jev picks the 🔌 MCP tools the model may call
  const tools={list:JSON.parse(await python("ask_tools")),call:async(name,args)=>{reply.text(`🔧 /${name} …`);return JSON.parse(await python("ask_call",[name,args]))}};
@@ -1288,14 +1342,24 @@ const ahead = () => { if (!generateAnswer.frugal()) boot().catch(() => {}); };
 for (const type of ["pointerover", "focusin", "touchstart"]) document.addEventListener(type, (event) => {
   if (event.target.closest?.('[data-menu=chat]>summary,a[href$="#chat"],a[href$="#' + chat.box.id + '"]')) ahead(); }, {passive: true});
 // 🔥 On consent warm only the smaller judge. Do not decompress llama until an actual answer needs it.
-const frugal = generateAnswer.frugal(), offer = both("script_warm"), slow = both("script_warm_frugal");
+const frugal = generateAnswer.frugal(), uncertain = unknownMemory(), offer = both(uncertain ? "script_warm_unknown" : "script_warm"), slow = both("script_warm_frugal");
 chat.warm({ask: frugal ? {ja: offer.ja + slow.ja, en: offer.en + slow.en} : offer,
-  run: async () => { try {
-    if (!judgeFits()) {status({model:words.script_nli_unavailable});return;}
-    status({model:words.script_nli_loading,gauge:{}});
-    await (await getJudge()).warm();
-    status({model:"",python:said.python+" · 🔥 ⚖️"});
-  } catch (error) {status({model:"⚠️ ⚖️ "+(error?.message ?? error)}); } }});
+  ...(uncertain ? {yes: {ja:"⚖️ 判定だけ試す", en:"⚖️ Try judge only"}} : {}),
+  run: async () => {
+    const epoch = generation, trial = uncertain && unknownMemory();
+    try {
+      if (!judgeFits() && !trial) {status({model:words.script_nli_unavailable,gauge:undefined});return;}
+      status({model:words.script_nli_loading,gauge:{}});
+      await (await getJudge()).warm();
+      if (epoch !== generation) return;
+      if (trial) unknownJudgeReady = true; // consent plus successful warm; never an inferred memory estimate
+      status({model:"",python:said.python+" · 🔥 ⚖️",gauge:undefined});
+    } catch (error) {
+      if (epoch !== generation) return;
+      if (trial) { unknownJudgeReady = false; nliJudge?.close(); nliJudge = undefined; }
+      status({model:"⚠️ ⚖️ "+(error?.message ?? error),gauge:undefined});
+    }
+  }});
 const idle = () => (globalThis.requestIdleCallback || setTimeout)(() => { if (globalThis.uiViews?.current === "home") ahead(); });   // the screen's 🏠 only: the front page waits for a hand on 💬
 if (document.readyState === "complete") idle(); else addEventListener("load", idle);
 const opened = () => { if (talk.open) boot().catch(() => {}); };
@@ -1382,7 +1446,7 @@ function boot() {
   }).finally(() => { booting = undefined; });
   return booting;
 }
-addEventListener("pagehide", () => { generation++; ready = false; room.close(); nliJudge?.close(); nliJudge = undefined; delete document.documentElement.dataset.chatReady; });
+addEventListener("pagehide", () => { generation++; ready = false; room.close(); unknownJudgeReady = false; nliJudge?.close(); nliJudge = undefined; delete document.documentElement.dataset.chatReady; });
 addEventListener("pageshow", (event) => { if (event.persisted && started) boot().catch(() => {}); });
 if (globalThis.uiViews?.current === "chat") index(document.getElementById("chat"));   // the screen opened on #chat, before this script ran
 opened();
