@@ -856,7 +856,7 @@ def molecule_python_sources(root: Path = ROOT) -> dict[str, str]:
     """Bundle only canonical providers, including MAKIMONO from the pinned PSWB package."""
     from importlib.resources import files as package_files
     files = {'dragowing.py': 'vendor/dragowing/dragowing.py',
-             'vendor/tools/stdlib_min/plotly_min.py': 'vendor/dragowing/vendor/tools/stdlib_min/plotly_min.py',
+             'draglib/plotly_min.py': 'vendor/dragowing/draglib/plotly_min.py',
              **{f'ssislib/{name}': f'vendor/ssislib/{name}' for name in ('__init__.py', 'result_summary.py', 'centroid.py', 'structure_tools.py')}}
     runtime = package_files('pswlib').joinpath('makimono_pyodide.py').read_text(encoding='utf-8')
     return {'makimono_pyodide.py': runtime,

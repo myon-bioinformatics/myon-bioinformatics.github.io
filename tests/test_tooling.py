@@ -417,7 +417,7 @@ def test_molecule_way_in_and_out_are_header_rows():
 def test_molecule_measure_runs_the_shipped_bundle_as_the_page_does(tmp_path):
     """The shipped bundle runs the canonical provider calls with no consumer adapter."""
     sources = assets.molecule_python_sources()
-    assert set(sources) == {'makimono_pyodide.py', 'dragowing.py', 'vendor/tools/stdlib_min/plotly_min.py',
+    assert set(sources) == {'makimono_pyodide.py', 'dragowing.py', 'draglib/plotly_min.py',
                             'ssislib/__init__.py', 'ssislib/result_summary.py', 'ssislib/centroid.py', 'ssislib/structure_tools.py'}
     for name, text in sources.items():
         (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)

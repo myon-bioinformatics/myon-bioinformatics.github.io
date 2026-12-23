@@ -6,7 +6,7 @@
     python dragowing.py PAGE.html [--tag div]           # 🔢 HTML の要素を数える（ブラウザなし）
 
 判定はやり直さない。図は plotly の figure JSON で、HTML はブラウザの plotly.js、SVG は親の
-``plotly_min``（vendor/tools/stdlib_min、Chrome なし）が描く。ページの文章は自作の ``markdown.py``
+``plotly_min``（draglib/plotly_min.py、Chrome なし）が描く。ページの文章は自作の ``markdown.py``
 （vendor/markdown）。PNG は書かない（スクショは browser-test-kit の持ち物）。
 
 ``python -m dragowing`` もこの単一ファイルを実行する。
@@ -1203,7 +1203,7 @@ def ffss_figures(records: dict[tuple[str, str], list[dict]]) -> dict[str, dict]:
     return out
 
 
-# --- 🖼️ 図の JSON → SVG（親の plotly_min、Chrome なし） -----------------------------------------------
+# --- 🖼️ 図の JSON → SVG（plotly_min、Chrome なし） -----------------------------------------------
 
 def _draglib(name="draglib"):
     """draglib (or one of its modules) beside this file, also when this file is
@@ -1231,11 +1231,10 @@ def _distribution_source(checkout_path, installed_path):
 
 @lru_cache(maxsize=1)
 def plotly_min():
-    """vendor/tools/stdlib_min/plotly_min.py（親の stdlib_min を vendor.lock.json で固定）。名前は子どうしでぶつからないように。"""
-    path = _distribution_source("vendor/tools/stdlib_min/plotly_min.py",
-                                "draglib/_plotly_backend/plotly_min.py")
+    """draglib/plotly_min.py（DRAgoWing が正本、Chrome なし）。名前は子どうしでぶつからないように。"""
+    path = Path(__file__).resolve().parent / "draglib" / "plotly_min.py"
     if not path.is_file():
-        raise FileNotFoundError(f"locked plotly_min.py is missing: {path}")
+        raise FileNotFoundError(f"plotly_min.py is missing: {path}")
     spec = importlib.util.spec_from_file_location("dragowing_plotly_min", path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
@@ -4471,11 +4470,11 @@ draw();
 # python -m dragowing RESULTS
 #
 # HTML を --out（省略時は新しい一時ディレクトリ）に書き、書いたものをリンクで1行ずつ表示する。
-# 重なりは標準ライブラリの経路を使う。SVG は --svg で、親の plotly_min が描く（Chrome なし）。
+# 重なりは標準ライブラリの経路を使う。SVG は --svg で、plotly_min が描く（Chrome なし）。
 # ====================================================================================================
 
 def write_svg(spec: dict, path: Path) -> None:
-    """🖼️ 図の JSON を SVG に。描くのは親の plotly_min（標準ライブラリ、Chrome なし）。"""
+    """🖼️ 図の JSON を SVG に。描くのは plotly_min（標準ライブラリ、Chrome なし）。"""
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes(figure_svg(spec))
 
@@ -4607,7 +4606,7 @@ def build_parser() -> argparse.ArgumentParser:
         help="内訳で「その他」にまとめず別の色で残す値。繰り返せる。例: d（件数にかかわらず残す）",
     )
     parser.add_argument("--svg", action="store_true",
-                        help="🖼️ RESULTS の図の SVG も書く（親の plotly_min、Chrome なし）。既定では HTML だけ。"
+                        help="🖼️ RESULTS の図の SVG も書く（plotly_min、Chrome なし）。既定では HTML だけ。"
                              " --ffss は既定で SVG を書き、--no-svg で HTML だけ")
     parser.add_argument(
         "--embed",

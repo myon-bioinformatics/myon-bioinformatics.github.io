@@ -187,7 +187,7 @@ def test_rich_markdown_publishes_composed_figures_and_the_original_in_one_view()
     drawing_paths = {path.relative_to(drawing_root).as_posix(): path
                      for entry in json.loads((ROOT / 'vendor.lock.json').read_text())['files']
                      if (path := ROOT / entry['destination']).is_relative_to(drawing_root)}
-    assert {'dragowing.py', 'draglib/__init__.py', 'vendor/tools/stdlib_min/plotly_min.py'} <= drawing_paths.keys()
+    assert {'dragowing.py', 'draglib/__init__.py', 'draglib/plotly_min.py'} <= drawing_paths.keys()
     assert set(room) == set(drawing_paths) | {
         'ascii_artist.py', 'fluidlib/fixedq.py', 'fluidlib/fluids.py', 'fluidlib/moniac_engine.py', 'ontolib/knowledgegraph.py',
         'ironlib/json_structure.py', 'ironlib/page_ooxml.py', 'ironlib/pptx_mapping.py', 'ironlib/slide_shell.json',

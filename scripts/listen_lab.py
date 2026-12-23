@@ -35,7 +35,7 @@ _ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(_ROOT / "vendor"))
 from ssislib import signal
 from ssislib.wave import sample_wave
-# 🐉 DRAgoWing の図（series_figure → figure_svg / write_svg）。plotly_min はその隣の vendor/tools/stdlib_min/ から読む。
+# 🐉 DRAgoWing の図（series_figure → figure_svg / write_svg）。plotly_min はその隣の draglib/plotly_min.py から読む。
 _DW_SPEC = importlib.util.spec_from_file_location("portfolio_dragowing", _ROOT / "vendor" / "dragowing" / "dragowing.py")
 dw = importlib.util.module_from_spec(_DW_SPEC)
 _DW_SPEC.loader.exec_module(dw)
