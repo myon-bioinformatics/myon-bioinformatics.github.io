@@ -1242,6 +1242,7 @@ def test_judgment_workshop_keeps_text_html_images_and_pdf_locally(page, width):
     expect(cards).to_have_count(4)
     page.wait_for_function("JSON.parse(document.querySelector('#search-toon').textContent).entries.length === 4")
     assert [entry["name"] for entry in record()["entries"]] == ["two.png", "one.png", "note.html", "テキスト"]
+    assert record()["source_index"] == 0
     page.locator("#search-accuracy").click()
     expect(page.locator("#search-status")).to_contain_text("4 GiB未満")
     expect(page.locator("#search-accuracy")).to_be_enabled()
@@ -1297,10 +1298,13 @@ def test_search_workshop_keeps_transcript_when_judgment_is_incomplete(page, widt
     page.goto("/tools/#search")
     page.wait_for_function("uiViews.current === 'search'")
     cards = page.locator("#search-list > li")
-    for name, size in (("first.png", (17, 13)), ("sample.png", (13, 17))):
-        page.locator("#search-file").set_input_files({"name": name, "mimeType": "image/png", "buffer": _png(*size, (1, 2, 3))})
-        page.wait_for_function("name => {const value = JSON.parse(document.querySelector('#search-toon').textContent || '{}'); return value.entries?.[0]?.name === name && value.entries[0].width;}", arg=name)
+    for size in ((17, 13), (13, 17)):
+        page.locator("#search-file").set_input_files({"name": "sample.png", "mimeType": "image/png", "buffer": _png(*size, (1, 2, 3))})
+        page.wait_for_function("width => {const value = JSON.parse(document.querySelector('#search-toon').textContent || '{}'); return value.entries?.[0]?.name === 'sample.png' && value.entries[0].width === width;}", arg=size[0])
     expect(cards).to_have_count(2)
+    # Same filename; select the older card without changing entry order.
+    cards.nth(1).locator("img").click()
+    page.wait_for_function("JSON.parse(document.querySelector('#search-toon').textContent || '{}').source_index === 1")
     expect(page.locator("#search-accuracy")).to_be_enabled()
     page.locator("#search-accuracy").click()
     expect(page.locator("#search-status")).to_have_text(
@@ -1309,6 +1313,8 @@ def test_search_workshop_keeps_transcript_when_judgment_is_incomplete(page, widt
     expect(page.locator("#search-lines li")).to_have_count(2)
     record = json.loads(page.locator("#search-toon").text_content())
     assert record["markdown"] == "本文\n飾り"
+    assert record["source_index"] == 1
+    assert [entry["width"] for entry in record["entries"]] == [13, 17]
     expected = [
         {"text": "本文", "mark": "keep", "keep": 0.8, "drop": 0.2},
         {"text": "飾り", "mark": "drop", "keep": 0.2, "drop": 0.8},
@@ -1324,16 +1330,24 @@ def test_search_workshop_keeps_transcript_when_judgment_is_incomplete(page, widt
     expected[1]["mark"] = "strike"
     page.wait_for_function("expected => JSON.parse(document.querySelector('#search-toon').textContent).lines[1].mark === expected", arg="strike")
     assert json.loads(page.locator("#search-toon").text_content())["lines"] == expected
-    # Choosing a previously loaded card clears the current transcript.
-    cards.nth(1).locator("img").click()
+    # Choosing the other card clears the current transcript, but keeps its source association.
+    cards.first.locator("img").click()
     expect(page.locator("#search-lines li")).to_have_count(0)
     page.wait_for_function("""() => {
         const value = JSON.parse(document.querySelector('#search-toon').textContent || '{}');
         return value.markdown === '' && value.lines?.length === 0 && value.reader === null;
     }""")
     current = json.loads(page.locator("#search-toon").text_content())
-    assert [entry["name"] for entry in current["entries"]] == ["sample.png", "first.png"]
-    assert page.locator("#search-image").get_attribute("src") == cards.nth(1).locator("img").get_attribute("src")
+    assert [entry["width"] for entry in current["entries"]] == [13, 17]
+    assert current["source_index"] == 0
+    assert page.locator("#search-image").get_attribute("src") == cards.first.locator("img").get_attribute("src")
+    # Removing the selected card reassigns the first remaining card; removing all clears the pointer.
+    cards.first.get_by_role("button", name="消す").click()
+    page.wait_for_function("JSON.parse(document.querySelector('#search-toon').textContent || '{}').entries?.length === 1")
+    assert json.loads(page.locator("#search-toon").text_content())["source_index"] == 0
+    cards.first.get_by_role("button", name="消す").click()
+    page.wait_for_function("JSON.parse(document.querySelector('#search-toon').textContent || '{}').entries?.length === 0")
+    assert json.loads(page.locator("#search-toon").text_content())["source_index"] is None
 
 
 @pytest.mark.parametrize("width", (320, 1280))
@@ -1413,6 +1427,7 @@ def test_judgment_workshop_gives_each_pdf_page_text_layer_and_image_to_the_reade
         expect(page.locator("#search-status")).to_have_text("行を判定しました。")
         record = json.loads(page.locator("#search-toon").text_content())
         assert record["markdown"] == "新しい資料" and record["prepared"] == []
+        assert record["source_index"] == 0
         assert page.evaluate("[window.pdfPages, window.pdfCancel, window.pdfDestroy, window.modelLoads, window.readerCalls]") == [[1], 1, 1, 0, []]
         return
     if mode == "partial":
@@ -1420,6 +1435,7 @@ def test_judgment_workshop_gives_each_pdf_page_text_layer_and_image_to_the_reade
         expect(page.locator("#search-accuracy")).to_be_enabled()
         record = json.loads(page.locator("#search-toon").text_content())
         assert record["markdown"] == "頁1"
+        assert record["source_index"] == 0
         assert [row["read"] for row in record["prepared"]] == [True, False, None]
         assert record["lines"] == [{"text": "頁1", "mark": "keep", "keep": None, "drop": None}]
         assert page.evaluate("[window.readerReleases, window.judgeCalls, window.readerCalls.length]") == [1, 0, 2]
@@ -1432,6 +1448,7 @@ def test_judgment_workshop_gives_each_pdf_page_text_layer_and_image_to_the_reade
     assert calls[1]["text"].endswith("文字レイヤー:\n")
     record = json.loads(page.locator("#search-toon").text_content())
     assert record["markdown"] == "頁1\n頁2"
+    assert record["source_index"] == 0
     assert [row["read"] for row in record["prepared"]] == [True, True]
     assert [(page["page"], page["textLayer"], page["image"]) for page in record["prepared"]] == [
         (1, "層の文字", True), (2, "", True)]

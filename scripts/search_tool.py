@@ -111,6 +111,8 @@ if (root) {
       width: entry.width, height: entry.height, crop: entry.crop,
       text: entry.kind === "text" || entry.kind === "html" ? entry.text : null,
     })),
+    // Zero-based index into this record's entries; null when no card is selected.
+    source_index: current === null ? null : entries.indexOf(current),
     prepared,
     markdown,
     lines: marks,
