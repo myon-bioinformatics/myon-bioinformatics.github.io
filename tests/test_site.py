@@ -3,6 +3,7 @@
 import html
 import importlib.util
 import json
+import os
 import re
 import socket
 import struct
@@ -497,14 +498,21 @@ def test_rich_markdown_contents_never_take_an_id_that_stands_before_the_document
     assert 'live.id = article.id' in rich.SCRIPT
 
 
-def test_rich_markdown_blueprobe_static_and_editor_id_observations(monkeypatch):
-    """Use BlueProbe's existing DOM observations, not a second ID validator."""
-    checkout = ROOT / '.test-deps/blueprobe'
-    if not (checkout / 'blueprobe.py').is_file():
-        pytest.skip('BlueProbe standalone checkout is required (CI provisions its fixed SHA)')
-    monkeypatch.syspath_prepend(str(checkout))
-    import blueprobe
+@pytest.fixture(scope='module')
+def blueprobe():
+    """🔭 BlueProbe's static DOM observer (CI stages its pinned blueprobe.py): a staged page is read as HTML, without a browser."""
+    source = ROOT / '.test-deps/blueprobe/blueprobe.py'
+    if not source.is_file():
+        reason = 'BlueProbe standalone source is required for static DOM observation'
+        if os.environ.get('PORTFOLIO_REQUIRE_BLUEPROBE') == '1':
+            pytest.fail(reason, pytrace=False)
+        pytest.skip(reason + ' (CI stages its fixed SHA)')
+    from scripts.cli_support import cli_args
+    return cli_args.load_vendored('portfolio_site_blueprobe', source)
 
+
+def test_rich_markdown_blueprobe_static_and_editor_id_observations(monkeypatch, blueprobe):
+    """Use BlueProbe's existing DOM observations, not a second ID validator."""
     rich = _front()._rich_markdown()
     monkeypatch.syspath_prepend(str(ROOT / 'vendor/dragowing'))
     monkeypatch.setattr(rich, '_drawn', lambda: {})
@@ -531,6 +539,38 @@ def test_rich_markdown_blueprobe_static_and_editor_id_observations(monkeypatch):
     # Negative control: a duplicate is detected by BlueProbe, not hidden.
     negative = blueprobe.references.observe(edited + '<p id="foo-2">duplicate</p>')
     assert negative['counts'].get('duplicate_id') == 1
+
+
+def test_the_front_page_writes_its_shelf_details_and_chat_console(blueprobe):
+    """🎮 Read from the staged index.html (BlueProbe, no browser): one console per repository named as the catalogue labels it (NVD
+    opens its Pages), no console text, 🐙 the details list every repository by its canonical name, and 🧰 the chat console opens the
+    screen's #chat view."""
+    front = _front()
+    written = front.manuscript(ROOT)
+    catalog = front.project_catalog(json.loads((ROOT / 'api/repos.json').read_text(encoding='utf-8')), written['projects'])
+    consoles = front.project_consoles(catalog, labels=front.project_card_labels(written, catalog))
+    assert all('text' not in console for console in consoles)
+    wanted = next(console for console in consoles if console['title'] == 'NVD')
+    tree = blueprobe.HtmlTree((SITE / 'index.html').read_text(encoding='utf-8'))
+    named = [node for node in tree.css('#projects-shelf li a.ui-console .ui-console-name') if node.text() == 'NVD']
+    assert [node.parent.attributes['href'] for node in named] == [wanted['href']]
+    assert not tree.css('#projects-shelf .ui-console-text')
+    links = tree.css('#repository-details ul > li > a')
+    assert sorted([a.text(), a.attributes['href']] for a in links) == sorted([p['name'], p['url']] for p in catalog)
+    assert len(tree.css('#tools a.ui-console[href="./tools/#chat"]')) == 1
+    assert len(blueprobe.HtmlTree((SITE / PAGES.SHELL_PAGE).read_text(encoding='utf-8')).css('section#chat[data-ui-view]')) == 1
+
+
+def test_the_music_workshop_writes_its_shared_hints_and_examples(blueprobe):
+    """🎹 The view's markup in the staged screen (BlueProbe, no browser): the lyrics note's hint, the last track's example, the song
+    order's default and the recordings' credit."""
+    tree = blueprobe.HtmlTree((SITE / PAGES.SHELL_PAGE).read_text(encoding='utf-8'))
+    view = 'section#listen-compose '
+    [lyrics] = tree.css(view + '#song-lyrics')
+    assert (lyrics.attributes['placeholder'], lyrics.text()) == ('歌詞をメモ（任意・再生には使いません）', '')
+    assert tree.css(view + '[data-track-text]')[-1].attributes['placeholder'] == '例：C4♩ null♩'
+    assert [node.attributes['value'] for node in tree.css(view + '#song-order')] == ['Aメロ サビ サビ']
+    assert 'tonejs-instruments' in tree.css(view + '[data-music-editor] a')[0].attributes['title']
 
 
 def test_rich_markdown_toon_uses_pinned_codec_and_live_providers(monkeypatch):
@@ -1744,6 +1784,7 @@ def test_door_to_door_in_chromium_with_a_gif():
     sync_api = pytest.importorskip('playwright.sync_api')
     ui = pytest.importorskip('pysaiyanweboo')
     from btk import serve_static
+    from btklib import gif_recorder
 
     shown = "() => document.querySelector('.ui-door-foot [data-door-select]').selectedOptions[0].textContent"
     rows = "() => [...document.querySelectorAll('.ui-chrome .ui-world-spots a')].map(a => [a.textContent, a.getAttribute('href')])"
@@ -1816,7 +1857,7 @@ def test_door_to_door_in_chromium_with_a_gif():
                 page.on('pageerror', lambda error: errors.append(str(error)))
                 page.goto(base + 'tools/#motion')
                 page.wait_for_selector('#door[data-door_ready]')
-                cam = ui.GifCamera(page)
+                cam = gif_recorder.GifCamera(page)
                 page.wait_for_function(shown + " === '🎬 動画・GIF工房'")             # 🧰 the screen's panel: the pull-down shows where you are
                 cam.hold(900)
                 page.locator('.ui-door-foot [data-door-select]').select_option(label='💬 横断チャット')
@@ -1872,7 +1913,7 @@ def test_door_to_door_in_chromium_with_a_gif():
                 page.wait_for_url(base + 'index.html#tools')
                 cam.hold(700)
                 assert page.evaluate("[Object.keys(localStorage).filter(k => !k.startsWith('ui-world-rpg:')), sessionStorage.length]") == [[], 0]   # the door keeps nothing (🧙 the worlds walked through keep their adventure)
-                gif = ui.encode_gif(cam.shots, width=392)
+                gif = gif_recorder.encode_gif(cam.shots, width=392)
                 page = browser.new_page(viewport={'width': 392, 'height': 848})   # 🌐 in another language (🌐 keeps the choice, so apart from the above):
                 page.on('pageerror', lambda error: errors.append(str(error)))
                 page.goto(base + 'tools/#school')
@@ -1888,7 +1929,7 @@ def test_door_to_door_in_chromium_with_a_gif():
             finally:
                 browser.close()
     assert errors == [] and gif[:6] == b'GIF89a'
-    target = ui.gif_targets(ROOT / 'test-results' / 'door-to-door', ['door-to-door-pulldown'], run_details=['timestamp'])
+    target = gif_recorder.gif_targets(ROOT / 'test-results' / 'door-to-door', ['door-to-door-pulldown'], run_details=['timestamp'])
     target['door-to-door-pulldown'].write_bytes(gif)
 
 
@@ -1974,6 +2015,7 @@ def test_chat_in_chromium_is_shared_by_the_front_page_header():
     not start while the front page is idle (only the screen's 🏠 does that); a hand on 💬 starts it."""
     sync_api = pytest.importorskip('playwright.sync_api')
     from btk import serve_static
+    from btklib import gif_recorder
 
     front = (SITE / 'index.html').read_text(encoding='utf-8')
     assert front.count('data-menu="chat"') == 1 and '<section class="ui-chat" id="tools-chat" data-ui-chat' in front
@@ -2028,6 +2070,7 @@ def test_chat_in_chromium_opened_by_its_view_closes_on_another_view():
     cover the next tool. A chat opened by a hand stays open beside whichever tool is in view."""
     sync_api = pytest.importorskip('playwright.sync_api')
     from btk import serve_static
+    from btklib import gif_recorder
 
     opened = "document.querySelector('.ui-chrome [data-menu=chat]').open"
     with serve_static(SITE) as origin:
@@ -2071,6 +2114,7 @@ def test_chat_in_chromium_shows_what_it_is_preparing():
     sync_api = pytest.importorskip('playwright.sync_api')
     import pysaiyanweboo as ui
     from btk import serve_static
+    from btklib import gif_recorder
 
     python = """export const loadPyodide = async () => ({
       FS: {mkdirTree(){}, writeFile(){}}, runPython(){return '3.test'},
@@ -2109,7 +2153,7 @@ def test_chat_in_chromium_shows_what_it_is_preparing():
                 page.route('**/nli-judge.js', lambda r: r.fulfill(content_type='text/javascript', body='export const createNliJudge=()=>({async warm(){window.judgeWarm=1}, close(){}});'))
                 page.goto(f'{origin}/tools/#maps')
                 page.wait_for_selector('.ui-chrome[data-js]')
-                cam = ui.GifCamera(page)
+                cam = gif_recorder.GifCamera(page)
                 assert page.evaluate(mark) == '"💤"' and page.evaluate(gauge) is None             # 💤 nothing has started: 💬 says so, shut
                 cam.hold(700)
                 page.click('.ui-chrome [data-menu=chat] > summary')                                # 💬 opens: 🐍 starts
@@ -2137,10 +2181,10 @@ def test_chat_in_chromium_shows_what_it_is_preparing():
                 page.wait_for_function(f"() => {line}.startsWith('✅ 🐍')")
                 assert page.evaluate(mark) == '"✅"' and page.evaluate(gauge) is None and models == [CHAT.RUNTIME['model']]
                 cam.hold(900)
-                gif = ui.encode_gif(cam.shots)
+                gif = gif_recorder.encode_gif(cam.shots)
             finally:
                 browser.close()
-    target = ui.gif_targets(ROOT / 'test-results' / 'chat-gauge', ['chat-gauge'], run_details=['timestamp'])
+    target = gif_recorder.gif_targets(ROOT / 'test-results' / 'chat-gauge', ['chat-gauge'], run_details=['timestamp'])
     target['chat-gauge'].write_bytes(gif)
     assert gif[:6] == b'GIF89a'
 
@@ -2150,6 +2194,7 @@ def test_chat_in_chromium_loads_model_only_after_submit(width, memory):
     """Stall the first initialization, then use a 1-byte response without downloading the real model."""
     sync_api = pytest.importorskip('playwright.sync_api')
     from btk import serve_static
+    from btklib import gif_recorder
 
     python = """export const loadPyodide = async () => ({
       FS: {mkdirTree(){}, writeFile(){}}, runPython(){return '3.test'},
@@ -3015,6 +3060,7 @@ def test_home_screen_in_chromium_with_a_gif():
     import base64
     from html import escape
     from btk import serve_static
+    from btklib import gif_recorder
 
     load = """hrefs => Promise.all(hrefs.map(href => new Promise(done => { const image = new Image();
         image.onload = () => done(image.naturalWidth + "x" + image.naturalHeight); image.onerror = () => done("error"); image.src = href; })))"""
@@ -3095,7 +3141,7 @@ def test_home_screen_in_chromium_with_a_gif():
                                                            "ok": True, "delay": 1200} for png, caption in frames])
             gif = base64.b64decode(recorder.evaluate("() => rec.encodeBase64({})")["gif"])
             browser.close()
-    target = ui.gif_targets(ROOT / "test-results" / "home-screen", ["home-screen-shortcut"], run_details=["timestamp"])
+    target = gif_recorder.gif_targets(ROOT / "test-results" / "home-screen", ["home-screen-shortcut"], run_details=["timestamp"])
     target["home-screen-shortcut"].write_bytes(gif)
     assert gif[:6] == b"GIF89a"
 
@@ -4214,6 +4260,7 @@ def test_chat_in_chromium_with_pyodide_and_a_gif(tmp_path):
     ui = pytest.importorskip('pysaiyanweboo')
     import base64, os
     from btk import serve_static
+    from btklib import gif_recorder
 
     mirror = Path(os.environ['CHAT_MIRROR']) if os.environ.get('CHAT_MIRROR') else None
     cors = {'access-control-allow-origin': '*', 'access-control-expose-headers': 'content-length, content-range, etag'}
@@ -4256,7 +4303,7 @@ def test_chat_in_chromium_with_pyodide_and_a_gif(tmp_path):
         base, frames, errors = f'{origin}/', [], []
         with sync_api.sync_playwright() as playwright:
             try:
-                browser = ui.launch_chromium(playwright)
+                browser = gif_recorder.launch_chromium(playwright)
             except Exception as exc:  # noqa: BLE001 - no browser on this machine
                 pytest.skip(f'Chromium is not installed: {exc}')
             story_fixture = _stage_chat_story_fixture(tmp_path, mirror)
@@ -4443,7 +4490,7 @@ def test_chat_in_chromium_with_pyodide_and_a_gif(tmp_path):
                                                            'ok': True, 'delay': 1200} for png, caption in frames])
             gif = base64.b64decode(recorder.evaluate('() => rec.encodeBase64({})')['gif'])
             browser.close()
-    target = ui.gif_targets(ROOT / 'test-results' / 'chat', ['chat-conversation'], run_details=['timestamp'])
+    target = gif_recorder.gif_targets(ROOT / 'test-results' / 'chat', ['chat-conversation'], run_details=['timestamp'])
     target['chat-conversation'].write_bytes(gif)
     assert gif[:6] == b'GIF89a'
 
@@ -4989,6 +5036,7 @@ def test_a_tools_own_formats_are_saved_from_the_header_in_chromium_and_a_gif():
     ui = pytest.importorskip('pysaiyanweboo')
     import io, os, zipfile
     from btk import serve_static
+    from btklib import gif_recorder
     mirror = Path(os.environ['CHAT_MIRROR']) if os.environ.get('CHAT_MIRROR') else None
     kinds = {'.mjs': 'text/javascript', '.js': 'text/javascript', '.wasm': 'application/wasm', '.json': 'application/json'}
 
@@ -5010,7 +5058,7 @@ def test_a_tools_own_formats_are_saved_from_the_header_in_chromium_and_a_gif():
     with serve_static(SITE) as origin:
         with sync_api.sync_playwright() as playwright:
             try:
-                browser = ui.launch_chromium(playwright)
+                browser = gif_recorder.launch_chromium(playwright)
             except Exception as exc:  # noqa: BLE001 - no browser on this machine
                 pytest.skip(f'Chromium is not installed: {exc}')
             try:
@@ -5033,7 +5081,7 @@ def test_a_tools_own_formats_are_saved_from_the_header_in_chromium_and_a_gif():
 
                 page.goto(f'{origin}/tools/#simplex-cells')                            # 🧮 a tool with a CSV of its own
                 page.wait_for_function("uiViews.current === 'simplex-cells' && document.querySelector('#simplex-cells a[download]') && document.querySelector('.ui-chrome[data-js]')")
-                cam = ui.GifCamera(page)
+                cam = gif_recorder.GifCamera(page)
                 page.click(menu + ' > summary')
                 assert page.locator(f'{menu} [data-chrome-action]:visible').evaluate_all("rows => rows.map(row => row.textContent.trim())") == ['🧮 CSV', '📊 Excel']
                 cam.hold(500)
@@ -5044,11 +5092,11 @@ def test_a_tools_own_formats_are_saved_from_the_header_in_chromium_and_a_gif():
                     sheet = made.read('xl/worksheets/sheet2.xml').decode('utf-8')
                     assert '<v>0.5</v>' in sheet and '>x,y</t>' in sheet and '<f>' not in sheet
                 cam.hold(700)
-                gif = ui.encode_gif(cam.shots, width=392)
+                gif = gif_recorder.encode_gif(cam.shots, width=392)
             finally:
                 browser.close()
     assert errors == [] and gif[:6] == b'GIF89a'
-    target = ui.gif_targets(ROOT / 'test-results' / 'tool-saves', ['tool-saves-header'], run_details=['timestamp'])
+    target = gif_recorder.gif_targets(ROOT / 'test-results' / 'tool-saves', ['tool-saves-header'], run_details=['timestamp'])
     target['tool-saves-header'].write_bytes(gif)
 
 

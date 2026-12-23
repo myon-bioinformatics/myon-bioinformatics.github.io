@@ -27,8 +27,8 @@ from pathlib import Path
 from typing import Any, Callable, NamedTuple
 from urllib.parse import quote, urlsplit
 
-from pysaiyanweboo import (CHROME_LANGS, COUNTER_ATTACK_ORBS, COUNTER_HEAL_ORBS, COUNTER_MAX_ORBS, DIAL_CSS, DIAL_JS, EARTH_RADIUS_M, GARDEN_GLYPHS, GARDEN_REWARDS, OBJECT_PART_COLORS_JS, GifCamera, bundled_css,
-                           chrome_word, contrast_ratio, counter_effect, counter_garden, counter_label, dial_html, emoji_key, encode_gif, js_source, launch_chromium, module_script,
+from pysaiyanweboo import (CHROME_LANGS, COUNTER_ATTACK_ORBS, COUNTER_HEAL_ORBS, COUNTER_MAX_ORBS, DIAL_CSS, DIAL_JS, EARTH_RADIUS_M, GARDEN_GLYPHS, GARDEN_REWARDS, OBJECT_PART_COLORS_JS, bundled_css,
+                           chrome_word, contrast_ratio, counter_effect, counter_garden, counter_label, dial_html, emoji_key, js_source, module_script,
                            object_part_color_controls_html, object_part_colors_parts_json, parse_coordinate, play_random,
                            render_document, shell_js, study_validate, tolerance_area, try_parse_maps_url)
 
@@ -6901,13 +6901,12 @@ def _oneliner(page, cam, tmp):
     cam.hold(1400)
 
 
-# The output-name rules (``--prefix`` / ``--suffix`` / ``--timestamp`` / ``--git-commit`` / ``--force``) are PySaiyanWeBoo's: every recorder shares them.
-from pysaiyanweboo import PATTERN_MAX_INPUT, add_gif_arguments, gif_targets  # noqa: E402
+from pysaiyanweboo import PATTERN_MAX_INPUT  # noqa: E402
 
 
 def record(out, names=None, *, chrome=None, width=None, force=False, browser=None, prefix="", suffix="", run_details=()):
     """Record the named scenes (all by default) into out/<prefix><world>-<name><suffix>[-<run detail>...].gif (school-keys.gif,
-    overworld-lands.gif); returns the written paths. ``prefix``, ``suffix`` and ``run_details`` are ``gif_targets``' name parts.
+    overworld-lands.gif); returns the written paths. ``prefix``, ``suffix`` and ``run_details`` are ``btklib.gif_recorder.gif_targets``' name parts.
 
     ``browser`` is an already running Playwright Chromium (the browser tests share theirs); otherwise one is launched and closed here.
     """
@@ -6915,6 +6914,8 @@ def record(out, names=None, *, chrome=None, width=None, force=False, browser=Non
     unknown = [n for n in names if n not in SCENES]
     if unknown:
         raise ValueError("unknown scene: " + ", ".join(unknown) + " (have " + ", ".join(SCENES) + ")")
+    from btklib.gif_recorder import GifCamera, encode_gif, gif_targets, launch_chromium
+
     out = Path(out)
     stems = {n: f"{SCENES[n].world}-{n}" for n in names}
     paths = gif_targets(out, stems.values(), prefix=prefix, suffix=suffix, run_details=run_details, force=force, root=ROOT)
@@ -6943,6 +6944,7 @@ def record(out, names=None, *, chrome=None, width=None, force=False, browser=Non
 
 def main(argv=None):
     """🌍 ``page SPEC|-`` prints a world page · ``example NAME`` prints a spec as JSON · 🎞 ``record OUT`` records the demo GIFs."""
+    raw_argv = list(sys.argv[1:] if argv is None else argv)
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter, allow_abbrev=False)
     commands = parser.add_subparsers(dest="command", required=True)
     page = commands.add_parser("page", help="🌍 print a single-file page for a world/1 JSON spec (`-` reads stdin)")
@@ -6951,11 +6953,14 @@ def main(argv=None):
     example = commands.add_parser("example", help="📄 print a world spec as JSON")
     example.add_argument("name", choices=tuple(EXAMPLES))
     commands.add_parser("icons", help="print the decoded TOON icon registry as JSON for QueRyu emoji --use")
-    rec = add_gif_arguments(commands.add_parser("record", help="🎞 record the demo GIFs from real Chrome"))
-    rec.add_argument("--only", nargs="+", metavar="SCENE", choices=tuple(SCENES), help="scenes to record: " + ", ".join(SCENES))
-    rec.add_argument("--chrome", help="Chrome/Chromium executable (default: PSWB_CHROME or Playwright's)")
-    rec.add_argument("--width", type=int, help="shrink every GIF to this width in pixels")
-    args = parser.parse_args(argv)
+    rec = commands.add_parser("record", help="🎞 record the demo GIFs from real Chrome")
+    if raw_argv and raw_argv[0] == "record":
+        from btklib.gif_recorder import add_gif_arguments
+        add_gif_arguments(rec)
+        rec.add_argument("--only", nargs="+", metavar="SCENE", choices=tuple(SCENES), help="scenes to record: " + ", ".join(SCENES))
+        rec.add_argument("--chrome", help="Chrome/Chromium executable (default: PSWB_CHROME or Playwright's)")
+        rec.add_argument("--width", type=int, help="shrink every GIF to this width in pixels")
+    args = parser.parse_args(raw_argv)
     if args.command == "icons":
         print(json.dumps({"icons": list(_registered_icons().values())}, ensure_ascii=False))
         return 0
