@@ -206,14 +206,15 @@ jobs:
           path: .test-deps/pinned-modules
           key: pages-tone-archify-${{ hashFiles('.test-deps/makimono/tools/build/browser-modules/*.py', '.test-deps/makimono/tools/build/browser-modules/*.json', '.test-deps/makimono/tools/build/browser-modules/*.mjs', 'pipelines/pages-browser-modules.toml') }}
 
+      - name: Build Tone and archify once for this pin
+        if: steps.pinned-modules.outputs.cache-hit != 'true'
+        run: python3 -S .test-deps/operations/NagoyAction/nagoyaction.py run pipelines/pages-browser-modules.toml --only tone archify-viewer -v assets=.test-deps/pinned-modules
+
+      - name: Put the pinned Tone and archify into the site
+        run: cp -R .test-deps/pinned-modules/. _site/tools/vendor/
+
       - name: Build Composition Studio and deliver molecule and flow modules
-        run: |
-          if [ "${{ steps.pinned-modules.outputs.cache-hit }}" != true ]; then
-            python3 -S .test-deps/operations/NagoyAction/nagoyaction.py run pipelines/pages-browser-modules.toml --only tone archify-viewer -v assets=.test-deps/pinned-modules
-          fi
-          mkdir -p _site/tools/vendor
-          cp -R .test-deps/pinned-modules/. _site/tools/vendor/
-          python3 -S .test-deps/operations/NagoyAction/nagoyaction.py run pipelines/pages-browser-modules.toml --only publish-composition 3dmol plotly numpy-ts gifenc
+        run: python3 -S .test-deps/operations/NagoyAction/nagoyaction.py run pipelines/pages-browser-modules.toml --only publish-composition 3dmol plotly numpy-ts gifenc
       # 📦 Reuse this staged build for the per-browser clipboard jobs.
       - name: Upload the staged site for the clipboard regression
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
