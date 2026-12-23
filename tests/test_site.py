@@ -3,6 +3,7 @@
 import html
 import importlib.util
 import json
+import os
 import re
 import socket
 import struct
@@ -497,14 +498,21 @@ def test_rich_markdown_contents_never_take_an_id_that_stands_before_the_document
     assert 'live.id = article.id' in rich.SCRIPT
 
 
-def test_rich_markdown_blueprobe_static_and_editor_id_observations(monkeypatch):
-    """Use BlueProbe's existing DOM observations, not a second ID validator."""
-    checkout = ROOT / '.test-deps/blueprobe'
-    if not (checkout / 'blueprobe.py').is_file():
-        pytest.skip('BlueProbe standalone checkout is required (CI provisions its fixed SHA)')
-    monkeypatch.syspath_prepend(str(checkout))
-    import blueprobe
+@pytest.fixture(scope='module')
+def blueprobe():
+    """🔭 BlueProbe's static DOM observer (CI stages its pinned blueprobe.py): a staged page is read as HTML, without a browser."""
+    source = ROOT / '.test-deps/blueprobe/blueprobe.py'
+    if not source.is_file():
+        reason = 'BlueProbe standalone source is required for static DOM observation'
+        if os.environ.get('PORTFOLIO_REQUIRE_BLUEPROBE') == '1':
+            pytest.fail(reason, pytrace=False)
+        pytest.skip(reason + ' (CI stages its fixed SHA)')
+    from scripts.cli_support import cli_args
+    return cli_args.load_vendored('portfolio_site_blueprobe', source)
 
+
+def test_rich_markdown_blueprobe_static_and_editor_id_observations(monkeypatch, blueprobe):
+    """Use BlueProbe's existing DOM observations, not a second ID validator."""
     rich = _front()._rich_markdown()
     monkeypatch.syspath_prepend(str(ROOT / 'vendor/dragowing'))
     monkeypatch.setattr(rich, '_drawn', lambda: {})
@@ -531,6 +539,38 @@ def test_rich_markdown_blueprobe_static_and_editor_id_observations(monkeypatch):
     # Negative control: a duplicate is detected by BlueProbe, not hidden.
     negative = blueprobe.references.observe(edited + '<p id="foo-2">duplicate</p>')
     assert negative['counts'].get('duplicate_id') == 1
+
+
+def test_the_front_page_writes_its_shelf_details_and_chat_console(blueprobe):
+    """🎮 Read from the staged index.html (BlueProbe, no browser): one console per repository named as the catalogue labels it (NVD
+    opens its Pages), no console text, 🐙 the details list every repository by its canonical name, and 🧰 the chat console opens the
+    screen's #chat view."""
+    front = _front()
+    written = front.manuscript(ROOT)
+    catalog = front.project_catalog(json.loads((ROOT / 'api/repos.json').read_text(encoding='utf-8')), written['projects'])
+    consoles = front.project_consoles(catalog, labels=front.project_card_labels(written, catalog))
+    assert all('text' not in console for console in consoles)
+    wanted = next(console for console in consoles if console['title'] == 'NVD')
+    tree = blueprobe.HtmlTree((SITE / 'index.html').read_text(encoding='utf-8'))
+    named = [node for node in tree.css('#projects-shelf li a.ui-console .ui-console-name') if node.text() == 'NVD']
+    assert [node.parent.attributes['href'] for node in named] == [wanted['href']]
+    assert not tree.css('#projects-shelf .ui-console-text')
+    links = tree.css('#repository-details ul > li > a')
+    assert sorted([a.text(), a.attributes['href']] for a in links) == sorted([p['name'], p['url']] for p in catalog)
+    assert len(tree.css('#tools a.ui-console[href="./tools/#chat"]')) == 1
+    assert len(blueprobe.HtmlTree((SITE / PAGES.SHELL_PAGE).read_text(encoding='utf-8')).css('section#chat[data-ui-view]')) == 1
+
+
+def test_the_music_workshop_writes_its_shared_hints_and_examples(blueprobe):
+    """🎹 The view's markup in the staged screen (BlueProbe, no browser): the lyrics note's hint, the last track's example, the song
+    order's default and the recordings' credit."""
+    tree = blueprobe.HtmlTree((SITE / PAGES.SHELL_PAGE).read_text(encoding='utf-8'))
+    view = 'section#listen-compose '
+    [lyrics] = tree.css(view + '#song-lyrics')
+    assert (lyrics.attributes['placeholder'], lyrics.text()) == ('歌詞をメモ（任意・再生には使いません）', '')
+    assert tree.css(view + '[data-track-text]')[-1].attributes['placeholder'] == '例：C4♩ null♩'
+    assert [node.attributes['value'] for node in tree.css(view + '#song-order')] == ['Aメロ サビ サビ']
+    assert 'tonejs-instruments' in tree.css(view + '[data-music-editor] a')[0].attributes['title']
 
 
 def test_rich_markdown_toon_uses_pinned_codec_and_live_providers(monkeypatch):

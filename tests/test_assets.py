@@ -78,7 +78,7 @@ def test_homepage_favicon_links_and_header_artwork_are_local():
         ("./assets/brand/favicon-16x16.png", "16x16"),
         ("./assets/brand/favicon-32x32.png", "32x32"),
     }
-    for item in parser.icons:
+    for item in parser.icons:                                    # 📂 "./" paths: also served below a subpath (e.g. /preview/)
         assert (ROOT / item["href"]).is_file()
     brand = [item for item in parser.images if item.get("class") == "brand-icon"]
     assert len(brand) == 1
