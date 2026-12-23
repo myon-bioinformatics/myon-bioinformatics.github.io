@@ -419,9 +419,13 @@ cards.forEach(run);
 """
 
 
-def lab(text=None):
+def _rich():
+    return runpy.run_path(str(ROOT / "tools/rich_markdown.py"))
+
+
+def lab(text=None, rich=None):
     """🪄 The manuscript's simulations: its ``sims`` rows, each with its ``params`` rows, and the app's words."""
-    rich = runpy.run_path(str(ROOT / "tools/rich_markdown.py"))
+    rich = rich or _rich()
     text = rich["read"](SOURCE) if text is None else text
     title, words, _ = rich["app_words"](text, TOOL)
     data = rich["app_data"](text, TOOL)
@@ -433,7 +437,7 @@ def lab(text=None):
     return title, words, sims
 
 
-def _card(sim, words):
+def _card(sim, words, shown=True):
     esc = lambda value: html.escape(str(value), quote=True)
     uses = ENGINES[sim["engine"]]["uses"]
     inputs = "".join(f'<label>{esc(row["label"])}<input class="ui-input" type="number" data-param="{esc(row["name"])}" '
@@ -444,7 +448,8 @@ def _card(sim, words):
             f'<div class="pocket-view" role="img" aria-label="{esc(sim["title"])}"></div>')
     extra = (f'<a class="ui-button" data-gif download="{esc(sim["id"])}.gif" data-chrome-io="{esc(words["gif"])}" hidden>{esc(words["gif"])}</a>'
              if canvas else "") + (f'<button type="button" class="ui-button" data-play>{esc(words["play"])}</button>' if "tone" in uses else "")
-    return (f'<section class="ui-card" data-sim="{esc(sim["id"])}" data-engine="{esc(sim["engine"])}">'
+    return (f'<section class="ui-card" data-sim="{esc(sim["id"])}" data-engine="{esc(sim["engine"])}" '
+            f'data-library-of="simulation-case" data-library-case="{esc(sim["id"])}"{"" if shown else " hidden"}>'
             f'<h2>{esc(sim["title"])}</h2><p>{esc(sim["text"])}</p>'
             f'<div class="ui-studio-row">{inputs}<button type="button" class="ui-button" data-run>{esc(words["run"])}</button>{extra}</div>'
             f'<p role="status" aria-live="polite">{esc(words["running"])}</p>{view}'
@@ -459,12 +464,21 @@ def engines_source():
 
 
 def pocket_panel(ui):
-    """🪄 One panel: a card per simulation (PySaiyanWeBoo's ui-grid and ui-card), its numbers, ▶ and a time slider."""
+    """🪄 One panel: a card per simulation (PySaiyanWeBoo's ui-grid and ui-card), its numbers, ▶ and a time slider.
+    📚 The pull-down at its top shows one at a time: each simulation, then each circuit and note of the library
+    (``rich_markdown.simulation_cases``, drawn below the cards by ``around_app``)."""
     entry = runpy.run_path(str(ROOT / "vendor/browser_entry.py"))
-    title, words, sims = lab()
+    rich = _rich()
+    title, words, sims = lab(rich=rich)
     lead = html.escape(words["lead"], quote=False)
-    body = (f'<main class="ui-page"><h1>{html.escape(title, quote=False)}</h1><p class="pocket-lead">{lead}</p><div class="ui-grid pocket-lab" data-pocket>'   # one h1 (#620)
-            + "".join(_card(sim, words) for sim in sims) + f'</div><noscript><p>{html.escape(words["noscript"])}</p></noscript></main>')
+    picker = rich["library_picker"](ui, [*((sim["id"], sim["title"]) for sim in sims),
+                                         *((key, label) for key, label, _ in rich["simulation_cases"]())], id="simulation-case")
+    body = (f'<main class="ui-page"><h1>{html.escape(title, quote=False)}</h1><p class="pocket-lead">{lead}</p>{picker}'   # one h1 (#620)
+            '<div class="ui-grid pocket-lab" data-pocket>'
+            + "".join(_card(sim, words, shown=not index) for index, sim in enumerate(sims))
+            + f'</div><noscript><p>{html.escape(words["noscript"])}</p></noscript></main>')
     script = entry["entry_module"](MODULES, SCRIPT, data={"words": words},
                                    consts={"engines": entry["JSExpr"](engines_source())})
-    return ui.render_document(title=title, trusted_html=body + ui.module_script(script), css=ui.bundled_css() + CSS)
+    page = ui.render_document(title=title, trusted_html=body + ui.module_script(script),
+                              css=ui.bundled_css() + CSS + rich["LIBRARY_PICKER_CSS"])
+    return ui.add_part(page, {"js": rich["LIBRARY_PICKER_JS"]})

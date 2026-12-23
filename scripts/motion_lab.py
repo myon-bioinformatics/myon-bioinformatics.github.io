@@ -23,8 +23,23 @@ MANUSCRIPT = "docs/site.md#motion"
 # 📝 What the panel and its module say is the manuscript's (its app: motion fence), read with the site's rich Markdown.
 _RM = runpy.run_path(str(ROOT / "tools/rich_markdown.py"))
 TITLE, WORDS, _ = _RM["app_words"](_RM["read"](MANUSCRIPT), "motion")
-# 📝 The 📝 原稿 the panel opens with: the page's ````markdown example (## 📝 原稿の例).
-EXAMPLE = next(iter(re.findall(r"^````markdown\n(.*?)\n````$", _RM["read"](MANUSCRIPT), re.S | re.M)), "")   # 📶 none when the page is cut
+
+
+def examples(text):
+    """📚 The page's ````markdown examples under ``## 📝 原稿の例``, each ``(name, manuscript)``: named by the ``### `` line above it,
+    else by its first heading. The 📚 pull-down at the top of the panel offers them (the first is the 📝 原稿 it opens with);
+    the section itself is not shown below the panel (``rich_markdown.around_app``)."""
+    section = re.search(r"^## 📝 原稿の例\n(.*?)(?=^## |\Z)", text, re.S | re.M)
+    found = []
+    for fence in re.finditer(r"^````markdown\n(.*?)\n````$", section[1] if section else "", re.S | re.M):
+        named = re.findall(r"^### (.+)$", section[1][:fence.start()], re.M)
+        heading = re.search(r"^# ([^|\n]+)", fence[1], re.M)
+        found.append(((named or [heading[1] if heading else str(len(found) + 1)])[-1].strip(), fence[1]))
+    return found
+
+
+EXAMPLES = examples(_RM["read"](MANUSCRIPT))
+EXAMPLE = EXAMPLES[0][1] if EXAMPLES else ""   # 📶 none when the page is cut
 from pswlib.element_appearance import TRACK_COLORS   # 🎨 PSWB's palette and element-appearance.js
 VIDEO_TRACK_COLORS = {"speech": TRACK_COLORS[0], "sfx": TRACK_COLORS[2], "gif": TRACK_COLORS[1]}
 VIDEO_TRACK_SIZES = {"speech": 36}   # 🗣️ the caption over a 720 × 1280 frame
@@ -83,7 +98,7 @@ CSS = """
 
 EDITOR_HTML = """
 <section id="video-lab" class="ui-panel" data-video-editor data-ui-records data-words="{words}">
-  <h1>{title}</h1>
+  <h1>{title}</h1>{picker}
   <div class="ui-studio-row" id="video-transport">
     <button class="ui-button" type="button" id="video-play">{play}</button>
     <button class="ui-button" type="button" id="video-stop">{stop}</button>
@@ -127,7 +142,7 @@ EDITOR_HTML = """
   <details class="ui-panel" open data-motion-script>
     <summary>{script}</summary>
     <p class="ui-muted">{script_note}</p>
-    <textarea class="ui-input" id="motion-script" rows="12" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="{script}" placeholder="# 見出し|1500&#10;&#10;---" data-room="{room}" data-scenes="{scenes}" data-look="{look}">{example}</textarea>
+    <textarea class="ui-input" id="motion-script" rows="12" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="{script}" placeholder="# 見出し|1500&#10;&#10;---" data-room="{room}" data-scenes="{scenes}" data-look="{look}" data-examples="{examples}">{example}</textarea>
     <div class="ui-studio-row"><button class="ui-button" type="button" id="motion-draw">{draw}</button></div>
   </details>
   <details class="ui-panel" open data-video-sound>
@@ -957,6 +972,11 @@ const drawScenes = async () => {
   }
 };
 $("motion-draw").addEventListener("click", drawScenes);
+$("motion-case")?.addEventListener("change", event => {   // 📚 an example picked at the top becomes the 📝 原稿, drawn at once
+  script.value = JSON.parse(script.dataset.examples)[Number(event.target.value)];
+  script.dispatchEvent(new Event("input", {bubbles: true}));
+  drawScenes();
+});
 $("video-hold-ms").addEventListener("input", refreshPreview);
 $("video-layer").addEventListener("change", showLayer);
 const panel = $("video-archify"), host = $("video-document");
@@ -1143,7 +1163,7 @@ refreshPreview();
 """.replace("VIDEO_DEFAULT_COLORS", json.dumps(VIDEO_TRACK_COLORS)).replace("VIDEO_DEFAULT_SIZES", json.dumps(VIDEO_TRACK_SIZES))
 
 
-def editor_html(gif_maker: str = "") -> str:
+def editor_html(gif_maker: str = "", picker: str = "") -> str:
     """EDITOR_HTML in the manuscript's words (escaped; a `code` span in a note stays code, a line break in a placeholder stays one),
     with ``gif_maker`` (trusted HTML) under the preview: 🖼 → 🎞 read in one column."""
     text = {name: html.escape(value, quote=True).replace("\n", "&#10;") for name, value in WORDS.items()}
@@ -1156,7 +1176,8 @@ def editor_html(gif_maker: str = "") -> str:
     colors = VIDEO_TRACK_COLORS
     return EDITOR_HTML.format_map(dict(text, title=html.escape(TITLE, quote=False), words=attribute(said), room=attribute(room),
                                        scenes=attribute(scenes), look=attribute(_RM["motion_look"](EXAMPLE)),
-                                       example=html.escape(EXAMPLE, quote=False), gif_maker=gif_maker,
+                                       example=html.escape(EXAMPLE, quote=False), gif_maker=gif_maker, picker=picker,
+                                       examples=attribute([text for _, text in EXAMPLES]),
                                        speech_color=colors["speech"], sfx_color=colors["sfx"], gif_color=colors["gif"]))
 
 
@@ -1164,13 +1185,15 @@ def motion_document(ui) -> str:
     """Panel HTML: the studio with PySaiyanWeBoo's 🎞 GIF maker (gif.js) that 🎨 fills under its preview, its ⏱ the clips'
     default length, with the studio module beside the card folder."""
     gif = ui.gif_maker_html(id="gif", filename="motion.gif", delay=1000)
+    # 📚 the examples, as 📄 PDF工房's pull-down at the top of the page
+    picker = _RM["library_picker"](ui, [(str(index), name) for index, (name, _) in enumerate(EXAMPLES)], id="motion-case") if EXAMPLES else ""
     maker = (f'<details class="ui-panel" open data-motion-gif><summary>{html.escape(WORDS["gif_maker"], quote=False)}</summary>'
              f'{gif}</details>')
     body = (
-        f'<main class="ui-page">{editor_html(maker)}<noscript><p>{html.escape(WORDS["noscript"], quote=False)}</p></noscript></main>'
+        f'<main class="ui-page">{editor_html(maker, picker)}<noscript><p>{html.escape(WORDS["noscript"], quote=False)}</p></noscript></main>'
         + ui.classic_script(ui.js_source("gif.js")) + f'<script type="module" src="/{PLAYER}"></script>'
     )
-    return ui.render_document(title=TITLE, trusted_html=body, css=ui.bundled_css() + CSS)
+    return ui.render_document(title=TITLE, trusted_html=body, css=ui.bundled_css() + CSS + _RM["LIBRARY_PICKER_CSS"])
 
 
 def motion_panel(ui) -> dict[str, str]:

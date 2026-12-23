@@ -278,20 +278,23 @@ const action = () => {
   };
 };
 let room, booting, asked = 0, manuscriptVersion = 0, later;
-const initialPreset = cfg.source, initialFragment = article.innerHTML;   // 📂 the header's 📚 pull-down opens the documents
+const initialPreset = cfg.source, initialFragment = article.innerHTML;   // 📚 the page's pull-down at its top opens the documents
 let presetValue = initialPreset, presetText = box.value;
 const fieldsPanel = at('fields'), fieldForm = at('field-form'), library = cfg.document_library;
 fieldForm.addEventListener('submit', event => event.preventDefault());
 const libraryHasValues = () => presetValue === library.path && library.fields.some(field =>
   fieldForm.elements.namedItem(field.name).value !== '');
+const picker = at('case');
 const selectManuscript = value => {
   if (presetValue === library.path && value !== library.path) fieldForm.reset();
   presetValue = value;
   fieldsPanel.hidden = value !== library.path;
   if (!fieldsPanel.hidden) fieldsPanel.open = true;
   const note = Object.keys(cfg.note_paths).find(key => cfg.note_paths[key] === value);
-  for (const pick of document.querySelectorAll('[data-chrome-choice="note"]')) pick.value = note ?? 'choose-document';
+  picker.value = note ?? '';   // ✏️ a page's own manuscript is none of them
 };
+picker.addEventListener('change', () =>
+  box.dispatchEvent(new CustomEvent('ui-chrome-action', {bubbles: true, detail: {key: 'note', value: picker.value}})));
 const python = async (progress, name, ...args) => {                       // 🐍 this tool's own module, in MAKIMONO's Pyodide room
   room ??= pythonRoom({runtime: cfg.pyodide, sources: new URL(cfg.sources, location.href).href, module: 'makimono_pyodide'});
   if (!room.ready) { progress('⏳ 🐍'); await (booting ??= room.boot().finally(() => { booting = null; })); }
@@ -537,7 +540,6 @@ document.addEventListener('ui-chrome-action', async event => {
     ? (Object.hasOwn(cfg.note_paths, value) ? cfg.note_paths[value] : undefined)
     : Object.keys(cfg.presets).find(p => p === `docs/${key}.md` || p.endsWith('#' + key));
   const next = cfg.presets[path];
-  if (key === 'note' && value === 'choose-document') { selectManuscript(presetValue); return; }
   if (typeof next !== 'string') return;
   const english = document.querySelector('[data-ui-chrome]')?.lang === 'en';
   const leavingFilledLibrary = path !== library.path && libraryHasValues();
@@ -726,7 +728,7 @@ RESERVED_IDS = EXCHANGE_IDS | frozenset({
     *(f"rich-markdown-{key}" for key in INPUT_FORMATS), "rich-markdown-preview", "rich-markdown-status",
     "rich-markdown-document", "rich-markdown-live", "rich-markdown-conversion", "rich-markdown-html-source",
     "rich-markdown-html-convert", "rich-markdown-config", "rich-markdown-layer", "rich-markdown-layer-view",
-    "rich-markdown-fields", "rich-markdown-field-form",
+    "rich-markdown-fields", "rich-markdown-field-form", "rich-markdown-case",
     "pdf-studio", "pdf-studio-panel", "pdf-studio-fields", "pdf-studio-field-form",
     "pdf-studio-config", "pdf-studio-status", "pdf-studio-preview", "pdf-studio-case", "pdf-studio-edit-library",
     "rich-markdown-element", "rich-markdown-appearance-color", "rich-markdown-appearance-font",
@@ -1630,14 +1632,10 @@ def pdf_panel(ui):
     geometry = geometries[0]
     config = json.dumps({"fields": fields, "paged": paged, "source": source, "geometry": geometry,
                          "geometries": geometries, "css": css + PREVIEW_CSS + PAGED_CSS}, ensure_ascii=False).replace("<", "\\u003c")
-    options = "".join(f'<option value="{html.escape(item["id"], quote=True)}">{html.escape(item["label"])}</option>'
-                      for item in geometries)
     body = (
         '<main id="pdf-studio-panel"><h1>📄 PDF工房</h1>'
-        '<label for="pdf-studio-case">📚 ライブラリから選択</label>'
-        '<select class="ui-input" id="pdf-studio-case">'
-        + options +
-        '<option value="library">文書事例集・記入フォーム</option></select>'
+        + library_picker(ui, [*((item["id"], item["label"]) for item in geometries), ("library", "文書事例集・記入フォーム")],
+                         id="pdf-studio-case") +
         '<p>枠線の原本は座標TOON。教員免許様式は<a href="https://www.kyoiku.metro.tokyo.lg.jp/documents/d/kyoiku/m_shinsei_11_r0404">原本（東京都教育委員会）</a>と '
         '<a href="https://github.com/myon-bioinformatics/Aoi/blob/ad4567ec433635c204d11d01de47239aaffea907/research/pdf-form-layout/README.md">検証記録</a>。ほかの東京都教育委員会の様式も、黒い矩形と直線だけでできている頁は同じ座標TOONで枠線を出します。公式様式の複製・提出用ではありません。</p>'
         + document_field_form(fields, scope="pdf-studio", state="open hidden")
@@ -1657,7 +1655,7 @@ def pdf_panel(ui):
                                           for key in ("markdown", "paged-html", "pdf-print")]
                                          + [{"key": "geometry-toon", "label": "🗂️ 枠線TOON"}]}) + '</main>'
     )
-    page = ui.render_document(title="📄 PDF工房", theme="github-like", trusted_html=body, css=FIELD_CSS +
+    page = ui.render_document(title="📄 PDF工房", theme="github-like", trusted_html=body, css=FIELD_CSS + LIBRARY_PICKER_CSS +
                               "#pdf-studio-panel{min-width:0;max-width:72rem;margin:auto;padding:16px;box-sizing:border-box}"
                               "#pdf-studio-preview{display:block;width:100%;border:1px solid var(--ui-border);min-height:320px}"
                               "#pdf-studio-panel textarea{width:100%;min-height:12rem;box-sizing:border-box}")
@@ -1709,22 +1707,18 @@ def panel(ui):
         label = html.escape(f'{name}（{"/".join(formats)}）', quote=True)
         inputs.append(f'<input class="ui-input" type="file" id="rich-markdown-{key}" data-chrome-io="{label}" '
                       f'aria-label="{label}" accept="{",".join(formats)}">')
-    # 📂 opens them: 📚 the handbook and the other notes in one pull-down, and 🗂️ every page of the site as a row of its own.
-    # The handbook stays in that pull-down even when a gradation test strips its gather fence.
+    # 📚 every document in the page's own pull-down at its top (``library_picker``, as 📄 PDF工房), opened on 📗 the handbook;
+    # 🗂️ a note that gathers pages (every page of the site) is also a row of its own in 📂.
+    # The handbook stays a plain note even when a gradation test strips its gather fence.
     matches = {path: GATHER.search(_outside_examples(read(path))) for path, _ in entries}
     gathers = [path for path, match in matches.items() if path != SOURCE and match]
-    notes = [{"label": label, "value": page_key(path)} for path, label in entries if path not in gathers]
     whole_site = [path for path in gathers if (match := matches[path]) and re.search(r"^\s*pages: site\s*$", match[1], re.M)]
-    note_paths = {page_key(path): path for path, _ in entries if path not in gathers}
-    if len(note_paths) != len(notes) or "choose-document" in note_paths:
-        raise ValueError("📂 📚 document keys must be unique")
-    # Reserve the first choice so the first real document can be selected on a native dropdown.
-    if len(notes) > 23:
-        raise ValueError(f"📂 📚 lists up to 23 notes, not {len(notes)}")
-    opens = ([{"label": "📚 ライブラリから選択", "key": "note",
-               "options": [{"label": "ライブラリから選択", "value": "choose-document"}, *notes]}] if len(notes) > 1
-             else [{"label": note["label"], "key": note["value"]} for note in notes])
-    opens += [{"label": dict(entries)[path], "key": page_key(path)} for path in gathers]
+    note_paths = {page_key(path): path for path, _ in entries}
+    if len(note_paths) != len(entries):
+        raise ValueError("📚 document keys must be unique")
+    picker = library_picker(ui, [(page_key(path), label) for path, label in entries], id="rich-markdown-case",
+                            selected=page_key(SOURCE))
+    opens = [{"label": dict(entries)[path], "key": page_key(path)} for path in gathers]
     drawn_html = "".join(fragments.values())
     shared_css = market.fragment_css(drawn_html, ascii_artist=aa) + notation_css(drawn_html, md, typed=True)
     config = json.dumps({"pyodide": _module("rich_markdown_chat", ROOT / "scripts/chat.py").RUNTIME["pyodide"],
@@ -1768,7 +1762,7 @@ def panel(ui):
     library_form = document_field_form(fields, scope="rich-markdown", state="hidden")
     body = (
         # 📱 The document first: the inspector (appearance, 🔍 intermediate data) follows the preview, so a narrow screen opens on the text.
-        '<main id="rich-markdown-panel">' + library_form +
+        '<main id="rich-markdown-panel">' + picker + library_form +
         '<div id="rich-markdown-workspace">'
         '<details><summary>✍️ Markdown 原稿を編集</summary>'
         '<textarea id="rich-markdown-source" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="Markdown 原稿" data-chrome-copy="Markdown 原稿" placeholder="# 見出し&#10;ここに Markdown を書く、または 📂 で読み込み">' + html.escape(source) + '</textarea>'
@@ -1788,7 +1782,7 @@ def panel(ui):
         + ui.chrome_rows_script({"open": opens, "save": [{"label": label, "key": key} for key, label in saves.items()]}) + '</main>'
     )
     page = ui.render_document(title="📝 Better than Word", theme="github-like", trusted_html=body,
-                              css=shared_css + PREVIEW_CSS + CSS + FIELD_CSS
+                              css=shared_css + PREVIEW_CSS + CSS + FIELD_CSS + LIBRARY_PICKER_CSS
                               + element_appearance_controls_css(host_selector='[data-studio-inspector="rich-markdown-inspector"]'))
     page = ui.add_part(page, {"js": PDF_FORM_JS + SCRIPT + element_appearance_client_js()})
     # The locked provider layout is also the room layout; no second list of
@@ -2197,17 +2191,19 @@ def gradation(text, level):
     return "".join(kept)
 
 
-def simulation_manuscript(text):
-    """Keep the simulation page's circuit introduction and writing guide. The circuit write-ups open from the library picker."""
+def picked_out(text, tool):
+    """The manuscript below a tool without the ``## `` sections that the 📚 pull-down at the top of its page opens:
+    🪄 the circuit write-ups, 🎬 the examples."""
+    picked = {"simulation": ("## 💊", "## ☢️", "## 🌡️", "## 🌍"), "motion": ("## 📝 原稿の例",)}.get(tool)
     kept = []
     skipping = False
     for line in text.splitlines(keepends=True):
         if line.startswith("## "):
-            skipping = line.startswith(("## 💊", "## ☢️", "## 🌡️", "## 🌍"))
+            skipping = bool(picked) and line.startswith(picked)
         if not skipping:
             kept.append(line)
     shown = "".join(kept)
-    return re.sub(r"```toon\ngather:\n  kind: ffss\n```\n?", "", shown)
+    return re.sub(r"```toon\ngather:\n  kind: ffss\n```\n?", "", shown) if tool == "simulation" else shown
 
 
 def _without_note_title(markup):
@@ -2215,51 +2211,44 @@ def _without_note_title(markup):
     return re.sub(r"<h1(\b[^>]*)>", r"<h2\1>", markup).replace("</h1>", "</h2>")
 
 
-def simulation_library_html(source=None):
-    """One picker: each workshop circuit, then each moved science note, rendered as written."""
-    text = read(source or f"{SITE}#simulation")
-    cases = []
-    current = None
-    buf = []
-    for line in text.splitlines(keepends=True):
-        if line.startswith("## "):
-            if current and "```toon\nffss:" in "".join(buf):
-                cases.append((current, "".join(buf)))
-            current = line[3:].strip()
-            buf = [line]
-        elif current:
-            buf.append(line)
-    if current and "```toon\nffss:" in "".join(buf):
-        cases.append((current, "".join(buf)))
-    articles = []
-    options = []
-    for index, (title, body) in enumerate(cases):
-        key = f"circuit-{index}"
-        options.append(f'<option value="{key}">{html.escape(title)}</option>')
-        drawn = render_fragment(body, build_time={}, ffss_all_axes=True)
-        hidden = "" if not articles else " hidden"
-        articles.append(f'<article data-simulation-case="{key}"{hidden}>{drawn}</article>')
-    for path, label in simulation_entries():
-        key = page_key(path)
-        options.append(f'<option value="{html.escape(key, quote=True)}">{html.escape(label)}</option>')
-        drawn = _without_note_title(render_fragment(read(path), build_time={}, ffss_all_axes=True))
-        articles.append(f'<article data-simulation-case="{html.escape(key, quote=True)}" hidden>{drawn}</article>')
-    fragment = "".join(articles)
-    return (
-        '<section data-simulation-library>'
-        '<label for="simulation-case">📚 ライブラリから選択</label>'
-        '<select class="ui-input" id="simulation-case">' + "".join(options) + "</select>"
-        + fragment + "</section>"
-    )
+def library_picker(ui, options, *, id, selected=None):
+    """📚 A subpage's samples, picked at its top: PySaiyanWeBoo's labeled native pull-down (``ui.select``) under one label,
+    the same in 📝 Better than Word, 📄 PDF工房, 🪄 シミュレーション工房 and ⚛️ 分子ビューア (``LIBRARY_PICKER_CSS``).
+    Choices that are elements of the page (``data-library-of`` its id, ``data-library-case`` the value) are switched by
+    ``LIBRARY_PICKER_JS``, one shown at a time; a page that opens a choice its own way listens to the pull-down's change."""
+    return '<p class="library-picker">' + ui.select(tuple(options), id=id, label="📚 ライブラリから選択", selected=selected) + "</p>"
 
 
-SIMULATION_LIBRARY_JS = (
-    "(()=>{const pick=document.getElementById('simulation-case');if(!pick)return;"
-    "const show=()=>document.querySelectorAll('[data-simulation-case]').forEach("
-    "el=>{el.hidden=el.dataset.simulationCase!==pick.value});"
-    "pick.addEventListener('change',show);show();})()"
+LIBRARY_PICKER_CSS = (".library-picker select{max-width:100%}"   # 📄 PDF工房's look: the label and the pull-down side by side
+                      "[data-library-of][hidden]{display:none}")
+# 📐 a figure drawn while hidden (Plotly's responsive ones) takes its width again on the resize the switch sends
+LIBRARY_PICKER_JS = (
+    "(()=>{for(const pick of document.querySelectorAll('.library-picker select')){if(pick.dataset.libraryBound)continue;"
+    "pick.dataset.libraryBound='1';pick.addEventListener('change',()=>{"
+    "document.querySelectorAll('[data-library-of=\"'+pick.id+'\"]').forEach(el=>{el.hidden=el.dataset.libraryCase!==pick.value});"
+    "dispatchEvent(new Event('resize'))})}})()"
 )
-SIMULATION_LIBRARY_CSS = "#simulation-case{display:block;width:100%;max-width:36rem;margin:.5rem 0 1rem}"
+
+
+def simulation_cases(source=None):
+    """🪄 The library of シミュレーション工房: each workshop circuit (a ``## `` section of its manuscript with an ``ffss`` fence),
+    then each moved science note, as ``(key, title, manuscript)``."""
+    text = read(source or f"{SITE}#simulation")
+    sections = re.split(r"^(?=## )", text, flags=re.M)[1:]
+    circuits = [section for section in sections if "```toon\nffss:" in section]
+    return ([(f"circuit-{index}", section.partition("\n")[0][3:].strip(), section) for index, section in enumerate(circuits)]
+            + [(page_key(path), label, read(path)) for path, label in simulation_entries()])
+
+
+def simulation_library_html(source=None):
+    """🪄 Each library entry, rendered as written and hidden until the pull-down at the top of the page picks it
+    (``library_picker`` in the app's panel, ``scripts/pocket_lab.py``)."""
+    articles = []
+    for key, _, body in simulation_cases(source):
+        drawn = render_fragment(body, build_time={}, ffss_all_axes=True)
+        drawn = drawn if key.startswith("circuit-") else _without_note_title(drawn)
+        articles.append(f'<article data-library-of="simulation-case" data-library-case="{html.escape(key, quote=True)}" hidden>{drawn}</article>')
+    return '<section data-simulation-library>' + "".join(articles) + "</section>"
 
 
 def around_app(ui, page, source, tool):
@@ -2280,7 +2269,7 @@ def around_app(ui, page, source, tool):
     notes = catalog_notes()
     for where, part in zip(("top", "bottom"), parts):
         if part.strip() or (where == "top" and "".join(parts).strip()):   # ✏️ a written page keeps its edit link above
-            shown = simulation_manuscript(part) if tool == "simulation" and where == "bottom" else part
+            shown = picked_out(part, tool) if where == "bottom" else part
             fragment = render_fragment(gathered_markdown(shown, notes), build_time={}, ffss_all_axes=True).strip()
             picker = tool == "simulation" and where == "bottom"
             if picker:
@@ -2288,8 +2277,7 @@ def around_app(ui, page, source, tool):
             page = ui.add_part(page, {"html": f'<section class="manuscript-panel tool-manuscript" data-manuscript="{html.escape(source, quote=True)}" '
                                               f'data-at="{where}">{edit_link(source) if where == "top" else ""}<article>{fragment}</article></section>',
                                       "css": market.fragment_css(fragment, ascii_artist=aa) + notation_css(fragment, md) + MANUSCRIPT_CSS
-                                             + studio_css(fragment) + (SIMULATION_LIBRARY_CSS if picker else ""),
-                                      **({"js": SIMULATION_LIBRARY_JS} if picker else {})},
+                                             + studio_css(fragment)},
                                at=where, scope=".tool-manuscript")   # 🎨 alerts, footnotes, badges (#620)
     for part in helps:
         page = ui.add_part(page, part, at="bottom")

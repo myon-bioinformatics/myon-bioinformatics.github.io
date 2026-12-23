@@ -372,13 +372,12 @@ def test_rich_markdown_presets_keep_blocks_and_styles_in_the_safe_preview(page, 
     page.set_viewport_size({"width": width, "height": 848})
     page.goto("/tools/#better-than-word")
     box = page.locator("#rich-markdown-source")
-    notes = page.locator('#tools-chrome [data-chrome-choice="note"] option')
+    notes = page.locator('#rich-markdown-case option')                 # 📚 the page's own pull-down at its top, as 📄 PDF工房's
     expect(page.locator("#rich-markdown-document")).to_be_visible()
     expect(box).to_be_hidden()
-    gathers = [path for path, _ in rich.preset_entries() if path != rich.SOURCE and rich.GATHER.search(SITE_READ(path))]
     assert notes.evaluate_all("nodes => nodes.map(node => [node.value, node.textContent])") == [
-        ["choose-document", "ライブラリから選択"],
-        *([rich.page_key(path), label] for path, label in rich.preset_entries() if path not in gathers)]
+        [rich.page_key(path), label] for path, label in rich.preset_entries()]
+    expect(page.locator("#rich-markdown-case")).to_have_value("handbook")
     assert not any(url.endswith("/rich-markdown/python.json") for url in requests)
     choose(page, COLOURS, theme)
     page.locator('.ui-chrome [data-menu="settings"] > summary').click()
@@ -407,7 +406,7 @@ def test_rich_markdown_presets_keep_blocks_and_styles_in_the_safe_preview(page, 
         if path == "docs/site.md#document-library":
             expect(article.locator("h2")).to_have_count(2)
             expect(article.locator("h2").first).to_contain_text("教員免許")
-            expect(page.locator('#tools-chrome [data-chrome-choice="note"]')).to_have_value("document-library")
+            expect(page.locator("#rich-markdown-case")).to_have_value("document-library")
         if path == "docs/chemistry-physics-formulas.md":
             expect(article.locator("math").first).to_be_visible()
             assert article.locator("[style*='line-through'], s, del").count() >= 1 or "line-through" in article.inner_html()
@@ -1536,11 +1535,16 @@ def test_pocket_axis_and_frames_are_visible_by_experiment(page, width, theme):
     page.locator('.ui-chrome [data-menu="settings"] > summary').click()
     pocket = page.locator("#simulation")
     picker = pocket.locator("#simulation-case")
-    expect(picker.locator("option")).to_have_count(21)
-    groups = pocket.locator(".ffss-experiment")
-    expect(pocket.locator("[data-simulation-case]:not([hidden]) .ffss-experiment")).to_have_count(1)
+    # 📚 one pull-down at the top: the 5 simulations, then the library; one shown at a time
+    expect(picker.locator("option")).to_have_count(26)
+    expect(picker).to_have_value("heat")
+    expect(pocket.locator("[data-library-of='simulation-case']:visible")).to_have_count(1)
+    expect(pocket.locator("[data-sim='heat']")).to_be_visible()
     expect(pocket.locator("[data-ui-tabs]")).to_have_count(0)
-    first = pocket.locator("[data-simulation-case]:not([hidden]) .ffss-experiment")
+    picker.select_option("circuit-0")
+    expect(pocket.locator("[data-sim]:visible")).to_have_count(0)
+    expect(pocket.locator("[data-library-of='simulation-case']:not([hidden]) .ffss-experiment")).to_have_count(1)
+    first = pocket.locator("[data-library-of='simulation-case']:not([hidden]) .ffss-experiment")
     expect(first.locator(".ffss-view-label")).to_have_text(["モデル進行座標", "計算ステップ", "状態と移送"])
     for label in ("モデル進行座標", "計算ステップ", "状態と移送"):
         is_state = label == "状態と移送"
@@ -1566,7 +1570,7 @@ def test_pocket_axis_and_frames_are_visible_by_experiment(page, width, theme):
         if not is_state:
             page.wait_for_function("([e, x]) => e.offsetLeft > x", arg=[cursor.element_handle(), start], timeout=3000)
     picker.select_option("circuit-2")
-    heat = pocket.locator("[data-simulation-case='circuit-2'] .ffss-experiment")
+    heat = pocket.locator("[data-library-case='circuit-2'] .ffss-experiment")
     expect(heat.locator(".ffss-axis .ffss-view-label")).to_have_text(["暖かい部屋の熱量", "モデル進行座標", "計算ステップ"])
     for label, value in (("暖かい部屋の熱量", "暖かい部屋の熱量 (kJ) 100"),
                          ("モデル進行座標", "モデル進行座標 24"), ("計算ステップ", "計算ステップ 24")):
@@ -1578,7 +1582,7 @@ def test_pocket_axis_and_frames_are_visible_by_experiment(page, width, theme):
     late_heading = pocket.get_by_role("heading", level=2, name="コンデンサの放電と一次の緩和", exact=True)
     expect(late_heading).to_be_visible()
     assert page.evaluate("uiViews.current") == "simulation"
-    late = pocket.locator("[data-simulation-case='first-order-relaxation'] .ffss-experiment")
+    late = pocket.locator("[data-library-case='first-order-relaxation'] .ffss-experiment")
     expect(late.locator(".ffss-axis").first).to_be_visible()
     expect(late.locator(".ffss-state")).to_be_visible()
     comparison = late.get_by_role("table").filter(has_text="計算ステップ")
@@ -2179,12 +2183,9 @@ def edit_manuscript(page):
 
 
 def open_document(page, path):
-    """📂 Open a shipped document as a visitor does: 📚 the handbook and the notes from the pull-down."""
+    """📚 Open a shipped document as a visitor does: from the pull-down at the top of the page."""
     from tools import rich_markdown as rich
-    menu = page.locator('#tools-chrome [data-menu="open"]')
-    if not menu.evaluate("d => d.open"):
-        menu.locator("> summary").click()
-    menu.locator('[data-chrome-choice="note"]').select_option(rich.page_key(path))
+    page.locator("#rich-markdown-case").select_option(rich.page_key(path))
 
 
 def choose(page, control, value):

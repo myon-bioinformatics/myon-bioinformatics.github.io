@@ -114,7 +114,7 @@ async function render(imported) {
   clearSave();
   let data;
   const startedAt = revision, text = imported ?? source.value;
-  $("apply").disabled = $("sample").disabled = $("file").disabled = true;
+  $("apply").disabled = $("case").disabled = $("file").disabled = true;
   formatLabel.textContent = "";
   say("ready");
   try {
@@ -141,12 +141,12 @@ async function render(imported) {
       if (!hasWebgl()) { view.dataset.state = "unavailable"; view.textContent = words.unavailable; }   // 🧊 keep the preview column and say why it is empty
     }
   } finally {
-    if (!disposed) $("apply").disabled = $("sample").disabled = $("file").disabled = false;
+    if (!disposed) $("apply").disabled = $("case").disabled = $("file").disabled = false;
   }
 }
 $("apply").addEventListener("click", () => render());
-$("sample").addEventListener("click", () => {
-  source.value = input.sampleToon;
+$("case").addEventListener("change", () => {   // 📚 the pull-down at the top: the pyramid as Plotly's JSON or as TOON
+  source.value = input.samples[$("case").value];
   source.dispatchEvent(new Event("input", {bubbles:true}));
   render();
 });
@@ -184,7 +184,9 @@ def model_panel(ui):
     values = {key: html.escape(value, quote=True) for key, value in words.items()}
     values.update(title=html.escape(title, quote=True),
                   specimen=html.escape(json.dumps(SAMPLE, indent=2), quote=False))
-    body = """<main class="ui-page"><h1>{title}</h1>
+    values["picker"] = rich["library_picker"](ui, [("json", words["sample"] + "（JSON）"), ("toon", words["sample"] + "（TOON）")],
+                                              id="model-case")   # 📚 as 📄 PDF工房's, at the top of the page
+    body = """<main class="ui-page"><h1>{title}</h1>{picker}
 <div class="ui-grid" data-model-workspace>
 <section aria-label="{preview}"><div id="model-view" role="img" aria-label="{preview}"></div></section>
 <section aria-label="{source}">
@@ -192,7 +194,6 @@ def model_panel(ui):
 <textarea class="ui-input" id="model-source" rows="15" spellcheck="false" autocomplete="off" placeholder="{source}">{specimen}</textarea></label>
 <div class="ui-studio-row">
 <button type="button" class="ui-button" id="model-apply">{apply}</button>
-<button type="button" class="ui-button" id="model-sample">{sample}</button>
 <label class="ui-button">{open}<input type="file" id="model-file" accept=".json,.toon,application/json" data-chrome-io="{open}" hidden></label>
 <button type="button" class="ui-button" id="model-save" data-chrome-io="{save}" hidden>{save}</button>
 </div>
@@ -218,7 +219,7 @@ def encode(text):
         return "null"
 """
     entry = runpy.run_path(str(ROOT / "vendor/browser_entry.py"))["entry_module"](
-        "./vendor/plotly.min.mjs", SCRIPT, data={"words": words, "sampleToon": rich["_module"]("model_json_structure", ROOT / "vendor/ironlib/json_structure.py").dump_toon(SAMPLE).rstrip("\n"),
+        "./vendor/plotly.min.mjs", SCRIPT, data={"words": words, "samples": {"json": json.dumps(SAMPLE, indent=2), "toon": rich["_module"]("model_json_structure", ROOT / "vendor/ironlib/json_structure.py").dump_toon(SAMPLE).rstrip("\n")},
               "sources": "./model/python.json", "modules": "./vendor/pswb", "pyodide": runtime})
-    page = ui.render_document(title=title, trusted_html=body + ui.module_script(entry), css=ui.bundled_css() + CSS)
+    page = ui.render_document(title=title, trusted_html=body + ui.module_script(entry), css=ui.bundled_css() + CSS + rich["LIBRARY_PICKER_CSS"])
     return {"tools/#model-studio": page, "tools/model/python.json": json.dumps(sources, ensure_ascii=False)}
