@@ -55,7 +55,9 @@ MODULES = ('markdown', 'ascii_artist', 'cli_args', 'ontautology', 'olnm', 'errli
 # and the GGUF /ask loads once (then the browser keeps it): GitHub Pages sends no COOP/COEP, so the CPU runs one thread
 RUNTIME = {'pyodide': 'https://cdn.jsdelivr.net/npm/pyodide@314.0.8/',
            'wllama': 'https://cdn.jsdelivr.net/npm/@wllama/wllama@4.0.0/esm/',
-           'model': 'https://huggingface.co/ggml-org/Qwen3.5-0.8B-GGUF/resolve/main/Qwen3.5-0.8B-Q4_0.gguf'}
+           'model': 'https://huggingface.co/ggml-org/Qwen3.5-0.8B-GGUF/resolve/main/Qwen3.5-0.8B-Q4_0.gguf',
+           # MAKIMONO fixtures/budget_compression/models.json qwen-0.5b, 491400032 B; fixed upstream revision.
+           'lite': 'https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/9217f5db79a29953eb74d5343926648285ec7e67/qwen2.5-0.5b-instruct-q4_k_m.gguf'}
 SHOW_MAX = 2 * 1024 ** 2   # 👀 bytes /show reads
 FIND_ROWS = 20
 # 🗂 TalkCompress's shorthand compressor (layer 3) and the files it imports or reads, in the repository's layout
@@ -1164,8 +1166,8 @@ def grounding(question: str, index: dict | None = None, fetch=None, *, repos: in
 
 
 def _ask_question(text: str) -> str:
-    """🤖 The question of an /ask: the message without ``/ask`` and its ``--nli`` (the page's CHAT_JS only tells them apart)."""
-    return re.sub(r'^/ask(?:\s+--(?:no-)?nli(?=\s|$))?\s*', '', text.strip(), flags=re.I) or WORDS['ask_default']
+    """🤖 The question of an /ask: the message without ``/ask`` and its optional mode flag (the page's CHAT_JS only tells them apart)."""
+    return re.sub(r'^/ask(?:\s+--(?:(?:no-)?nli|lite)(?=\s|$))?\s*', '', text.strip(), flags=re.I) or WORDS['ask_default']
 
 
 def ask_nli_hypotheses(text: str, fetch=None) -> str:
@@ -1176,11 +1178,20 @@ def ask_nli_hypotheses(text: str, fetch=None) -> str:
     return json.dumps({'question': question, 'hypotheses': hypotheses}, ensure_ascii=False)
 
 
-def ask_messages(text: str, index: dict | None = None, fetch=None, place=None, nli_scores=None, trace: bool = True) -> str:
+def ask_messages(text: str, index: dict | None = None, fetch=None, place=None, nli_scores=None, trace: bool = True, lite: bool = False) -> str:
     """🤖 The chat messages /ask sends to the model (JSON): who it is, the commands, what ``grounding`` finds for the question and
     the last 🧯 triage. A new question starts a new 🔧 trail (``ask_call``) and asks ⚖️ Jev which tools to offer (``ask_route``).
     ``trace=False`` (🔥 the page reading an /ask's start ahead) leaves the trail, the route and the 🧾 trace as they were."""
     question = _ask_question(text)
+    if lite:
+        if len(question.encode('utf-8')) > 256:
+            raise ValueError(WORDS['script_lite_short'])
+        if trace:
+            _STATE['calls'] = []
+            _STATE['route'] = None
+        # Small bounded prompt: no repository grounding, route, NLI or tool calls.
+        return json.dumps([{'role': 'system', 'content': WORDS['ask_lite_system']},
+                           {'role': 'user', 'content': question}], ensure_ascii=False)
     found, here = grounding(question, index, fetch), _place(place)
     if trace:
         _STATE['calls'] = []
@@ -1227,23 +1238,25 @@ def ask_call(name: str, arguments, index: dict | None = None, fetch=None) -> str
 
 
 def ask_html(output: str, tokens: int, seconds: float, *, threads: int = 1, webgpu: bool = False, nli_failed: bool = False,
-             nli_skipped: bool = False) -> str:
+             nli_skipped: bool = False, lite: bool = False) -> str:
     """🤖 The model's answer as HTML: ⚖️ the tools Jev offered, the 🔧 calls the model made (✅ ran, ❌ refused), its reasoning (if
     it wrote any) quoted as 💭, the answer, what produced it and how fast. ``nli_failed`` / ``nli_skipped``: an ``--nli`` whose judge
     could not run, or was not needed because Jev decided alone (no candidates to score), says so above the answer."""
     parts = md.split_reasoning(output)
     thought = '\n'.join(parts['reasoning']).strip()
-    route = _STATE['route'] or {}
+    route = {} if lite else (_STATE['route'] or {})
     judge = 'NLI' if route.get('prob_source') == 'nli' else 'Jev'
     trail = (f'⚖️ {judge} {route.get("tool_family") if not route.get("fallback_reason") else "⏸ " + route["fallback_reason"]} → '
              + (' · '.join(f'`{t}`' for t in route['offered']) or WORDS['ask_no_tools']) + '  \n' if route else '')
     if nli_failed or nli_skipped:
         trail += WORDS['ask_nli_failed' if nli_failed else 'ask_nli_skipped'] + '  \n'
-    trail += ''.join(f'🔧 {"✅" if c["ok"] else "❌"} `{c["call"]}`  \n' for c in _STATE['calls'])
+    trail += ''.join(f'🔧 {"✅" if c["ok"] else "❌"} `{c["call"]}`  \n' for c in (() if lite else _STATE['calls']))
     answer = (trail + '\n' if trail else '') + ('> 💭 ' + thought.replace('\n', '\n> ') + '\n\n' if thought else '') + (parts['answer'].strip() or '…')
     speed = f'{tokens / seconds:.1f} tok/s' if seconds > 0 else ''
     where = '⚡ WebGPU' if webgpu else f'🧮 CPU 🧵{threads}'
-    model = RUNTIME['model'].rsplit('/', 1)[-1]
+    model = RUNTIME['lite' if lite else 'model'].rsplit('/', 1)[-1]
+    if lite:
+        answer = WORDS['ask_lite_note'] + '  \n\n' + answer
     return md.markdown_to_html(answer + f'\n\n---\n\n🤖 {model} · {where} · {tokens} tokens · {speed}')
 
 

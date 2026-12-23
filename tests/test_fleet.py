@@ -136,11 +136,11 @@ def test_portfolio_ci_selects_only_mapped_suites_and_keeps_the_python_baseline()
         assert browser == ({suite} if suite in {"flow", "front", "studio", "world"} else set())
 
     assert prepare("false", '["smoke"]') == (["tests/test_fleet.py"], set(), False)
-    for suites, expected in ((["portal", "front"], ["front", "levels"]), (["world"], ["world"]),
-                             (["portal", "world"], ["front", "levels", "world"]), (["smoke"], []),
+    for suites, expected in ((["portal", "front"], ["front", "levels"]), (["world"], ["levels"]),
+                             (["portal", "world"], ["front", "levels"]), (["smoke"], []),
                              (["flow", "studio"], ["front", "levels"]), (["studio"], ["levels"]),
                              (["flow"], ["front"]), (["front"], ["front", "levels"]),
-                             (["unknown"], ["front", "levels", "world"])):
+                             (["unknown"], ["front", "levels"])):
         assert plan["browser_lanes"](prepare("false", json.dumps(suites))[1]) == expected
     assert prepare("false", '["world"]') == (["tests/test_fleet.py", "tests/test_world.py"], {"world"}, False)
     assert prepare("false", '["flow","studio"]') == (
@@ -175,44 +175,28 @@ def test_browser_lane_installs_locked_python_playwright():
     assert any(isinstance(item, str) and item.startswith('playwright>=') for item in groups['samples'])
 
 
-def test_world_shards_keep_one_partition_and_require_every_report():
+def test_world_check_is_one_process_on_the_levels_lane_and_requires_its_report():
     browser = fleet.workflow_job(ROOT, "browser")
     commands = [shlex.split(line.partition("run:")[2]) for line in browser.splitlines()
                 if line.lstrip().startswith("run:") and "tests/world_browser.py" in line]
-    expected = [
-        ["python", "-m", "pytest", "-p", "nagoyaction", "-p", "no:cacheprovider",
-         "tests/world_browser.py", "-q", "--localci-repeat", "4", "--localci-round", str(i),
-         "--localci-seed", "94", "--localci-preserve-order", f"--junitxml=reports/world-{i}.xml"]
-        for i in range(1, 5)
-    ]
-    # One copy of every round, with identical collection inputs and distinct outputs.
-    assert commands == expected
-    provider = browser.index("name: Checkout verified NagoyAction pytest partitioner")
-    group = browser.rindex("- parallel:")
-    upload = browser.index("name: Preserve all World shard JUnit reports")
-    assert provider < group < upload < browser.index("name: Preserve screenshots and generated evidence")
-    members = browser[group:upload]
-    assert members.count("if: matrix.lane == 'world' && needs.changes.outputs.world == 'true'") == 4
-    assert members.count('WORLD_SHOTS: ""') == 4
-    assert members.count("PYTHONPATH: ${{ github.workspace }}/.test-deps/world-nagoyaction") == 4
-    assert "continue-on-error" not in members
-    # 🧵 Three lanes on three runners: every browser check names its lane, the World rounds are alone in their group,
-    # and one lane's failure does not cancel the others (their evidence and JUnit still arrive).
+    # 🌍 One process, no rounds and no partitioner: the seven areas open and the tool chrome's GIF is recorded.
+    assert commands == [["python", "-m", "pytest", "-p", "no:cacheprovider", "tests/world_browser.py", "-q", "--durations=10",
+                         "--junitxml=reports/world.xml"]]
+    assert "world-nagoyaction" not in browser and "WORLD_SHOTS" not in browser
+    upload = browser.index("name: Preserve World JUnit")
+    assert upload < browser.index("name: Preserve screenshots and generated evidence")
+    # 🧵 Two lanes on two runners: every browser check names its lane, the World is a member of the one group on the
+    # levels lane, and one lane's failure does not cancel the other (its evidence and JUnit still arrive).
     assert "    strategy:\n      fail-fast: false\n      matrix:\n        lane: ${{ fromJSON(needs.changes.outputs.lanes) }}\n" in browser
-    assert "tests/test_front_page.py" not in members
-    checks = [step for step in browser.split("\n      - ")[1:] if "python -m pytest" in step and "parallel:" not in step]
-    # 🧵 Studio is the one ungrouped check off the front lane: it runs on the levels lane's runner, ahead of the levels.
-    assert len(checks) == 6 and ["levels" if "tests/studio_routes_browser.py" in step else "front" for step in checks] == [
-        step.partition("if: matrix.lane == '")[2].partition("' && needs.changes.outputs.")[0] for step in checks]
-    assert [step.count("\n        if: ") for step in checks] == [1] * 6 and sum("tests/studio_routes_browser.py" in step for step in checks) == 1
-    assert "if: matrix.lane == 'levels' && needs.changes.outputs.studio == 'true'\n" in browser[:browser.index("- parallel:")]
+    assert "matrix.lane == 'world'" not in browser
+    provider = upload
     # 🧵 The front page and the maps are the front lane's own group: each a separate process with its own staged site and
-    # no shared pytest cache; all run to the end before the World group and the uploads. 📶 Each manuscript level is its
+    # no shared pytest cache; all run to the end before the gate and the uploads. 📶 Each manuscript level is its
     # own process of the front page's module, named by explicit nodeid: with the front page's -k complement every test
     # of the module runs exactly once, and the maps run whole. The five levels run on the levels lane's runner, the
     # front page and the maps on the front lane's: the plan adds the levels lane exactly when the front checks run.
     front = browser.index("- parallel:")
-    assert front < provider and browser.count("- parallel:") == 2
+    assert front < provider and browser.count("- parallel:") == 1
     pair = browser[front:provider].partition("\n      - ")[0]
     levels = "every_tool_page_holds_at_each_level"
     graded = f"tests/test_front_page.py::test_{levels}_of_its_manuscript_in_each_language_and_width"
@@ -233,13 +217,13 @@ def test_world_shards_keep_one_partition_and_require_every_report():
             *((watch, plugin, "tests/test_front_page.py", selection)
               for watch, (plugin, selection) in zip((sentinel, []), rounds)),
             *(([], [], f"{graded}[{level}]", []) for level in ("bare", "prose", "manual", "as-written", "everything")),
-            ([], [], "tests/test_maps.py", []))]
+            ([], [], "tests/test_maps.py", []))] + commands
     assert pair.count("PYTHONPATH: ${{ github.workspace }}/.test-deps/sentinel/nagoyaction") == 2
     # 🎭 NagoyAction gates that observation right after the group (PythDRagoras judges each condition, from the checkout the
     # locale propositions already use); its failure fails the lane, and it only runs when the sentinel left its facts.
     observed = "if: ${{ !cancelled() && hashFiles('reports/sentinel/sentinel-facts.json') != '' }}\n"
     gate, kept, rest = browser[front:provider].split("\n      - ")[1:]
-    assert rest == ""                                                # the World partitioner's checkout follows directly
+    assert rest == ""                                                # the World JUnit upload follows directly
     assert gate.startswith("name: Gate the front page observation on its declared propositions\n") and observed in gate
     assert " ".join(gate.partition("run: >-\n")[2].split()) == (
         "python -S .test-deps/sentinel/nagoyaction/nagoyaction.py role-report reports/sentinel/sentinel-facts.json"
@@ -265,18 +249,23 @@ def test_world_shards_keep_one_partition_and_require_every_report():
     written = (ROOT / "tests/test_front_page.py").read_text(encoding="utf-8")
     assert written.count(f"def test_{levels}") == 1                  # 📶 the name the selections split on is one test of the module
     members = [step for step in pair.split("\n          - ")[1:]]
-    assert len(members) == 8 and all(step.count("\n            if: ") == 1 for step in members)
-    assert ["levels" if "::test_" in step else "front" for step in members] == [
-        step.partition("if: matrix.lane == '")[2].partition("' && needs.changes.outputs.front == 'true'\n")[0] for step in members]
-    # 📥 Five level checks, the Studio check and the Ironmate checkout only the Studio check reads.
-    assert browser.count("matrix.lane == 'levels'") == 7 and pair.count("matrix.lane == 'levels'") == 5
+    assert len(members) == 9 and all(step.count("\n            if: ") == 1 for step in members)
+    world = ["tests/world_browser.py" in step for step in members]
+    assert world == [False] * 8 + [True]
+    assert ["levels" if "::test_" in step or is_world else "front" for step, is_world in zip(members, world)] == [
+        step.partition("if: matrix.lane == '")[2].partition("' && needs.changes.outputs.")[0] for step in members]
+    assert [step.partition("needs.changes.outputs.")[2].partition(" == 'true'\n")[0] for step in members] == [
+        "world" if is_world else "front" for is_world in world]
+    # 📥 Five level checks and the World in the group, the Studio check, the Ironmate checkout only the Studio check reads
+    # and the World's JUnit upload.
+    assert browser.count("matrix.lane == 'levels'") == 9 and pair.count("matrix.lane == 'levels'") == 6
     ironmate = browser[browser.index("name: Checkout current Ironmate Office inputs"):]
     assert ironmate.partition("\n      - ")[0].count("if: matrix.lane == 'levels' && needs.changes.outputs.studio == 'true'\n") == 1
-    assert "continue-on-error" not in pair and "tests/world_browser.py" not in pair
+    assert "continue-on-error" not in pair and pair.count("tests/world_browser.py") == 1
     assert browser.count("tests/test_front_page.py") == 7 and browser.count("tests/test_maps.py") == 1
     assert "name: portfolio-browser-evidence-${{ matrix.lane }}\n" in browser[upload:]
-    assert "if: ${{ !cancelled() && matrix.lane == 'world' && needs.changes.outputs.world == 'true' }}" in browser[upload:]
-    assert "path: reports/world-*.xml" in browser[upload:]
+    assert "if: ${{ !cancelled() && matrix.lane == 'levels' && needs.changes.outputs.world == 'true' }}" in browser[upload:]
+    assert "name: junit-world-py3.15\n" in browser[upload:] and "path: reports/world.xml\n" in browser[upload:]
     assert "if-no-files-found: error" in browser[upload:]
     collector = fleet.workflow_job(ROOT, "failure-identity")
     front_upload = browser[browser.index("name: Preserve Front complement JUnit"):browser.index("name: Preserve screenshots and generated evidence")]
@@ -295,7 +284,7 @@ def test_expected_reports_follow_the_plan_not_the_job_result():
     expected_reports = plan["expected_reports"]
     static = ["junit-portal-py3.15/portal.xml"]
     front = ["junit-front-py3.15/front-complement.xml", "junit-front-py3.15/front-complement-2.xml"]
-    world = [f"junit-world-py3.15/world-{i}.xml" for i in range(1, 5)]
+    world = ["junit-world-py3.15/world.xml"]
     assert expected_reports(set()) == static
     assert expected_reports({"studio", "flow"}) == static
     assert expected_reports({"studio", "front"}) == static + front
