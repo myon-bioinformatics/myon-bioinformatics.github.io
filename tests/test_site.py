@@ -1413,7 +1413,7 @@ def test_a_tools_card_shows_its_moving_sample_and_the_picture_opens_the_tool(tmp
     assert '<a href="#better-than-word">📝 文書生成工房</a>' in home
     assert 'id="handbook" data-ui-view' not in shell
     assert 'data-ui-nav="handbook"' not in shell
-    assert '<option value="handbook">📗 書き方の手引き</option>' in shell
+    assert '<option value="handbook" selected>📗 書き方の手引き</option>' in shell   # 📚 the pull-down at the top of 📝, opened on it
     (tmp_path / "media/pages/tools").mkdir(parents=True)
     (tmp_path / "media/pages/tools/motion.gif").write_bytes(b"GIF89a")
     (tmp_path / "media/pages/aoi.gif").write_bytes(b"GIF89a")
@@ -5283,7 +5283,8 @@ def test_every_tool_manuscript_is_a_page_at_each_level_of_its_gradation(level, t
         else:
             page = rich.manuscript_panel(ui, str(path))
         assert (f'id="{key}-manual"' in page) == (rank >= 2) and (f'id="{key}-hint"' in page) == (rank >= 3), (level, row)
-        prose = re.findall(r'^## (?![❓💡] )(.+)$', rich.gradation(written, 'prose'), re.M)
+        # 📚 a section the pull-down at the top of the page opens (🎬 its examples) is not shown again below it
+        prose = re.findall(r'^## (?![❓💡] )(.+)$', rich.picked_out(rich.gradation(written, 'prose'), row['tool']), re.M)
         shown = [html.escape(heading.strip(), quote=False) in page for heading in prose]
         assert all(shown) if rank >= 1 else not any(shown), (level, row)
         if level == 'bare' and rich.app_named(written):

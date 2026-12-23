@@ -2327,7 +2327,7 @@ def test_rich_markdown_live_esm_matches_build_and_loads_only_on_edit(staged_chro
         page.once("dialog", lambda dialog: dialog.dismiss())
         open_document(page, "docs/site.md#document-library")
         expect(box).to_have_value(draft)
-        expect(preset).to_have_value("handbook")   # 📚 kept on the document the draft came from
+        expect(preset).to_have_value("")   # ✏️ the draft came from no document of the library
         page.evaluate("""() => {
             const original = File.prototype.arrayBuffer;
             File.prototype.arrayBuffer = function () {
