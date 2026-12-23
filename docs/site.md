@@ -2762,7 +2762,7 @@ panel:
 | `needle` | `value`・`lo`・`hi` | `title`、`unit`、`ticks`（省くと5等分）、`value_format`、`tick_format` |
 | `clock` | `local_time`（時差つきの ISO 時刻） | `timezone`、`title` |
 | `matrix` | `x`・`y`・`z` | `title`、`x_title`、`y_title`、`color_range`、`axes`、`matrix_order`（`yx`）、`colorbar_title`、`annotations` |
-| `graph` | `nodes`・`edges` | `values`、`dims`（2、立体は 3）、`title`、`positions`、`directed`（`false`）、`spine`、`labels`（`all`、ほかに `spine`・`center`）、`node_labels`、`edge_labels`、`node_colors`、`edge_colors`、`edge_widths`（辺ごとの太さ px、0.5〜16）、`margin`、`edge_dashes`、`annotations`、`center`、`steps`、`layout`（`brain`）、`shell` |
+| `graph` | `nodes`・`edges` | `values`、`dims`（2、立体は 3）、`title`、`positions`、`directed`（`false`）、`spine`、`labels`（`all`、ほかに `spine`・`center`）、`node_labels`、`edge_labels`、`node_colors`、`edge_colors`、`edge_widths`（辺ごとの太さ px、0.5〜16）、`node_size`（点の大きさ px、2〜32、既定 16）、`margin`、`edge_dashes`、`annotations`、`center`、`steps`、`layout`（`brain`）、`shell` |
 | `grid-height` | `matrix`（64×64 まで） | `title`、`connect`（`false`） |
 | `xyz` | `points` | `columns`（`x`・`y`・`z`）、`label` |
 | `structure` | `graph`（SSIS の `structure-graph/1`） | `group_by`（`element`、ほかに `chain`）、`backbone_paths` |
@@ -2772,7 +2772,7 @@ panel:
 | `rank-trajectory` | `rows`（`league`・`team`・`team_name`・`season`・`rank_rf`・`rank_ra`・`upper_half`） | |
 | `team-heatmap` | `rows`（`league`・`team`・`team_name`・`season` と色にする列） | `column`（`wins_vs_pythag`）、`team_order` |
 | `range-screen` | `report`（`unit`・`status`・`active`・`candidates`・`skipped`） | |
-| `spatial` | | `anchors`、`elements`、`dims`（2）、`title`、`x_title`、`y_title`、`z_title`、`show_anchors`（`true`）、`anchor_labels`（`true`）、`margin`、`timeline` |
+| `spatial` | | `anchors`、`elements`、`dims`（2）、`title`、`x_title`、`y_title`、`z_title`、`show_anchors`（`true`）、`anchor_labels`（`true`）、`margin`、`timeline`、`aspect`（立体の箱の比 `x`・`y`・`z`）、`legend_orientation`（`h`・`v`） |
 
 #### 🧱 そのほかの部品
 
