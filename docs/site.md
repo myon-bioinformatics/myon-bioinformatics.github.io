@@ -240,7 +240,7 @@ tools[16]{id,in,title,text,text_en}:
   molecule,"",⚛️ 分子ビューア,PDB・mmCIF・SDF・XYZ か PDB ID の原子を 3Dmol で回し、📏 SSIS が距離を数え図に。ファイルは端末の中だけ。,Rotate PDB/mmCIF/SDF/XYZ structures in 3Dmol and measure atomic contacts with SSIS locally in your browser.
   pyramid-sort-wave,"",🔺 ピラミッドソート・ウェーブ,280本の虹色バーを9種のソートでピラミッドに並べ、完了の白い波を流す。,"Sort 280 rainbow bars into a pyramid with 9 algorithms, then sweep a white completion wave."
   etch-sketch,"",✏️ バーチャル・マジックスケッチ,左右2つのダイヤルで横・縦に線を引き、🫨 振るとアルミ粉が戻って消える。,"Two dials draw X and Y lines; shake to recoat the powder and erase."
-  search,"",🔎 検索工房,Google の AI による要約を撮るか PDF にしてベタ貼り。検索リンク付きで残し、📋 でリンクごとコピー。,"Paste a Google AI summary as a screenshot or PDF; it keeps the search link, and copies with it."
+  search,"",⚖️ 多角的判断工房,テキスト・HTML・画像・PDFを端末で読み、行ごとに判定する。内容は判定サーバへ送らない。,"Judge pasted text, HTML, images, and PDF on this device."
 words[21]{tool,ja,en,fr,es,pt,ar,zh,ru,id,de,sw}:
   documents,文書生成工房,Document tools,Outils de documents,Herramientas de documentos,Ferramentas de documentos,أدوات المستندات,文档工具,Инструменты для документов,Alat dokumen,Dokumentwerkzeuge,Zana za hati
   better-than-word,Better than Word,Better than Word,Better than Word,Better than Word,Better than Word,Better than Word,Better than Word,Better than Word,Better than Word,Better than Word,Better than Word
@@ -258,7 +258,7 @@ words[21]{tool,ja,en,fr,es,pt,ar,zh,ru,id,de,sw}:
   molecule,分子ビューア,Molecule viewer,Visionneuse de molécules,Visor de moléculas,Visualizador de moléculas,عارض الجزيئات,分子查看器,Просмотр молекул,Penampil molekul,Molekülbetrachter,Kitazamaji cha molekuli
   pyramid-sort-wave,ピラミッドソート・ウェーブ,Pyramid Sort Wave,Pyramid Sort Wave,Pyramid Sort Wave,Pyramid Sort Wave,موجة فرز الهرم,金字塔排序波,Волна пирамидальной сортировки,Pyramid Sort Wave,Pyramid Sort Wave,Pyramid Sort Wave
   etch-sketch,バーチャル・マジックスケッチ,Virtual Etch A Sketch,Etch A Sketch virtuel,Etch A Sketch virtual,Etch A Sketch virtual,لوحة الرسم السحرية الافتراضية,虚拟神奇画板,Виртуальный волшебный экран,Etch A Sketch virtual,Virtuelle Zaubertafel,Etch A Sketch pepe
-  search,検索工房,Search workshop,Atelier de recherche,Taller de búsqueda,Oficina de pesquisa,ورشة البحث,搜索工坊,Мастерская поиска,Bengkel pencarian,Suchwerkstatt,Warsha ya utafutaji
+  search,多角的判断工房,Judgment workshop,Atelier de jugement,Taller de juicio,Oficina de julgamento,ورشة الحكم,判断工坊,Мастерская суждения,Bengkel penilaian,Urteilswerkstatt,Warsha ya uamuzi
   "",開く,Open,Ouvrir,Abrir,Abrir,افتح,打开,Открыть,Buka,Öffnen,Fungua
   "",本文へ移動,Skip to content,Aller au contenu,Saltar al contenido,Ir para o conteúdo,انتقل إلى المحتوى,跳到主要内容,Перейти к содержимому,Langsung ke konten,Zum Inhalt springen,Nenda kwenye maudhui
   "",🎥 {0} の Pages,🎥 {0} Pages,🎥 Pages de {0},🎥 Pages de {0},🎥 Pages de {0},🎥 Pages {0},🎥 {0} 的 Pages,🎥 Pages {0},🎥 Pages {0},🎥 Pages von {0},🎥 Pages za {0}
@@ -3684,74 +3684,73 @@ hints[3]{target,title,text}:
 
 ---
 
-# 🔎 検索工房
+# ⚖️ 多角的判断工房
 
-🔎 で Google の検索を開き、AI による要約の部分を撮るか PDF にして、ここへ貼ります。貼ったものはそのまま（ベタ貼り）、その検索のリンクと時刻を付けて残ります。結果は TOON です。
+テキスト、HTML、画像、PDF を置き、行ごとに判定します。貼った内容は判定用のサーバへ送りません。画像と PDF を読むときだけ、モデルと PDF 読み取りのファイルを取ります。PDF は、どのページも文字レイヤーとページ画像の両方を用意して、同じ読み取りに渡します。結果は TOON です。
 
 ```toon
 app: search
-words[26]{name,text}:
-  query,検索語
-  placeholder,MinPy
-  open,🔎 Google で検索を開く
-  opened,🔎 を別のタブに開きました。AI による要約を撮るか PDF にして、ここへ貼ってください。
-  paste,📎 画像・PDF を貼る・選ぶ・落とす
+words[23]{name,text}:
+  paste,📎 テキスト・HTML・画像・PDF を選ぶ・落とす
+  text,テキスト
+  place,テキストを置く
   shot,📸 画面を撮る
   crop,✂️ 切り取る
-  show,貼った画像
-  list,ベタ貼り
+  show,選んだ画像
+  list,置いたもの
   pdf,📄 PDF を開く
-  copy,リンクごとコピー
-  copied,📋 リンクごとコピーしました。
+  copy,コピー
+  copied,📋 コピーしました。
   toon,📜 TOON にする
-  accuracy,🔤 文字を読む
+  accuracy,⚖️ 判断する
   keep,残す
   strike,取り消し
   drop,消す
-  empty,先に検索語を入れてください。
-  waiting,画像か PDF を待っています。
+  waiting,テキスト・HTML・画像・PDF を待っています。
   loading,モデルを読んでいます。
-  failed,読めませんでした。貼ったものはそのままです。
-  ready,🔎 検索リンク付きで残しました。
-  nolink,リンクなしで残しました。🔎 で検索を開いてから貼るとリンクが付きます。
-  judged,文字を読み取り、行を判定しました。
-  unjudged,文字を読み取りました。行の判定は未完了です。
-  memory,メモリ未観測または4 GiB未満のため文字読み取りは開始しません。画像はそのままです。
-search:
-  open: "https://www.google.com/search?q="
+  preparing,PDF の文字レイヤーとページ画像を用意しています。
+  failed,読めませんでした。置いたものはそのままです。
+  ready,置きました。判断するときだけモデルを読みます。
+  memory,メモリ未観測または4 GiB未満のため画像と PDF の読み取りは開始しません。置いたものはそのままです。
+  judged,行を判定しました。
+  unjudged,行は出しました。判定は未完了です。
 vlm:
   runtime: "https://cdn.jsdelivr.net/npm/@wllama/wllama@4.0.0/esm/"
   weights: "https://huggingface.co/Qwen/Qwen3-VL-2B-Instruct-GGUF/resolve/52d6c8ffea26cc873ac5ad116f8631268d7eb503/Qwen3VL-2B-Instruct-Q8_0.gguf"
   mmproj: "https://huggingface.co/Qwen/Qwen3-VL-2B-Instruct-GGUF/resolve/52d6c8ffea26cc873ac5ad116f8631268d7eb503/mmproj-Qwen3VL-2B-Instruct-Q8_0.gguf"
   quant: Q8_0
   prompt: "画像の文字をそのまま書き写す。要約・翻訳・修正はしない。見出し・箇条書き・空行・コードの字下げを残し、コードはフェンスに入れる。アイコン・カーソル・コピーボタンは書かない。Markdown だけを返す。"
+  pdf_prompt: "このページの画像と、下の文字レイヤーを一緒に使う。文字レイヤーが空でも画像を読む。要約・翻訳・修正はしない。見出し・箇条書き・空行・コードの字下げを残し、コードはフェンスに入れる。Markdown だけを返す。"
+pdf:
+  runtime: "https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/build/pdf.min.mjs"
+  worker: "https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/build/pdf.worker.min.mjs"
 judge:
-  keep: "この行は検索結果の本文である"
+  keep: "この行は判断する材料の本文である"
   drop: "この行は画面のボタンや飾りである"
 ```
 
-貼った画像は ✂️ で範囲を切ると、カードにはその範囲だけが出ます。📋 は画像とリンクを一緒にコピーし、📋 🕘 にも残ります。🔤 文字を読むは任意で、選んだ画像だけを 8bit のモデル（計約2.28 GB）で読み、行ごとに判定します。押すまでモデルは読みません。メモリの観測値が4 GiB未満または取得できない端末では読み取りを始めません。判定していない行のTOONスコアは null です。
+テキストと HTML は、置いた文字の行を判定します。HTML は見出し・本文・表の文字を取り、script は実行しません。画像は ✂️ で範囲を切ると、カードにはその範囲だけが出ます。PDF はページごとに文字レイヤーとページ画像を用意し、文字レイヤーが空のページでも同じ渡し方をします。⚖️ 判断するは押したときだけ動き、画像と PDF では 8bit のモデル（計約2.28 GB）を読みます。押すまでモデルも PDF 読み取りも読みません。画像と PDF は、メモリの観測値が4 GiB未満または取得できない端末では読み取りを始めません。判定していない行の TOON スコアは null です。
 
 ## ❓ 使い方
 
 | 操作 | できること |
 | --- | --- |
-| 🔎 Google で検索を開く | 入れた語の Google 検索を別のタブに開き、その URL をいまの検索として覚える |
-| 📎 画像・PDF を貼る | AI による要約の画像や結果の PDF を貼る・選ぶ・落とすと、検索リンク付きのカードが上に増える |
-| 📸 画面を撮る | 開いた検索のタブを選んで1枚撮り、カードにする |
-| ✂️ 切り取る | 画像の上をドラッグして、要約の部分だけを残す。カードの画像を押すとその画像を切れる |
-| 📋 | 画像（PDF はリンクだけ）と検索リンクを一緒にコピーする |
+| テキストを置く | 欄の文字を1件として置く |
+| 📎 選ぶ・落とす | テキスト、HTML、画像、PDF を置く。貼り付けも同じ |
+| 📸 画面を撮る | 選んだ画面を1枚撮り、画像として置く |
+| ✂️ 切り取る | 画像の上をドラッグして範囲を残す。カードの画像を押すとその画像を切れる |
+| 📋 | その件の文字、または画像をコピーする |
 | 🗑️ | そのカードを消す |
-| 📜 TOON にする | 検索語・リンク・時刻・種類・寸法・切り取りを TOON で出す（画像そのものは入れない） |
-| 🔤 文字を読む | 押したときだけモデルを読み、行ごとに残す・取り消し・消すを付ける |
+| 📜 TOON にする | 種類・名前・時刻・寸法・切り取りと、PDF ではページごとの文字レイヤーを TOON で出す（画像そのものは入れない） |
+| ⚖️ 判断する | 押したときだけ読む。テキストと HTML は行を判定し、画像と PDF はモデルが書き写してから行を判定する |
 
 ## 💡 ヒント
 
 ```toon
 hints[3]{target,title,text}:
-  "#search-query",🔎 検索語,語を入れて Google を開きます。開いた検索のリンクが、次に貼るものに付きます。
-  "#search-list",📌 ベタ貼り,貼った画像・PDF がリンクと時刻付きで新しい順に並びます。📋 でリンクごとコピー、🗑️ で消せます。
-  "#search-accuracy",🔤 文字を読む,任意です。押すまでモデルは読みません。読んだ行は残す・取り消し・消すを選べます。
+  "#search-text",テキスト,文字を書いて置くか、テキスト・HTML・画像・PDF を選びます。貼った内容は判定用のサーバへ送りません。
+  "#search-list",置いたもの,置いたテキスト・HTML・画像・PDF が新しい順に並びます。📋 でコピー、🗑️ で消せます。
+  "#search-accuracy",⚖️ 判断する,任意です。押すまでモデルは読みません。PDF は文字レイヤーとページ画像を一緒に渡します。読んだ行は残す・取り消し・消すを選べます。
 ```
 
 ---
