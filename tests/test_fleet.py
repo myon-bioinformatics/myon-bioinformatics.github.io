@@ -3,6 +3,7 @@
 import unittest
 import json
 import runpy
+import re
 import shlex
 import tomllib
 from pathlib import Path
@@ -45,10 +46,22 @@ def test_parent_workflow_references_use_reviewed_rollout_commit():
     assert "needs.changes.result != 'success'" in lint
     assert "needs.changes.outputs.workflow_changed != 'false'" in lint
     assert "enforce-rfp: true" in lint
-    for job in ("evidence-front", "evidence-world"):
+    # 🎞️ One artifact per job: the home screen, the chat and the maps (a full run) from the front lane, the tool chrome
+    # (a World run) from the levels lane, where those checks run. A glob without a match fails, so each is named only when recorded.
+    recorded = {"evidence-front": ("portfolio-browser-evidence-front", [
+                    "docs/evidence/home-screen.gif=home-screen/home-screen-shortcut-*.gif", "docs/evidence/chat.gif=chat/chat-conversation-*.gif",
+                    "docs/evidence/chat-gauge.gif=chat-gauge/chat-gauge-*.gif", "docs/evidence/maps.gif=maps/map-links-pins-*.gif"]),
+                "evidence-world": ("portfolio-browser-evidence-levels", [
+                    "docs/evidence/tools-chrome.gif=tools-chrome/tools-chrome-star-and-language-*.gif"])}
+    for job, (artifact, files) in recorded.items():
         evidence = fleet.workflow_job(ROOT, job, "ci.yml")
         assert f"uses: {fleet.PARENT}/.github/workflows/reusable-evidence-commit.yml@{PARENT_EVIDENCE_COMMIT_PIN}" in evidence
-        assert "contents: write" in evidence
+        assert "contents: write" in evidence and "github.event_name != 'pull_request'" in evidence
+        assert f"      artifact: {artifact}\n" in evidence
+        assert [line.strip() for line in evidence.partition("      files:")[2].splitlines() if line.strip() not in ("", ">-")] == files
+    assert "    if: github.event_name != 'pull_request' && needs.changes.outputs.full == 'true'\n" in fleet.workflow_job(ROOT, "evidence-front", "ci.yml")
+    assert ("needs.browser.result == 'success' && needs.evidence-front.result != 'failure' && github.event_name != 'pull_request'"
+            " && needs.changes.outputs.world == 'true' }}\n") in fleet.workflow_job(ROOT, "evidence-world", "ci.yml")
 
 
 def test_makimono_browser_builder_checkout_includes_canonical_cache_provider():
@@ -219,6 +232,8 @@ def test_world_check_is_one_process_on_the_levels_lane_and_requires_its_report()
               for watch, (plugin, selection) in zip((sentinel, [], []), rounds)),
             *(([], [], f"{graded}[{level}]", []) for level in ("bare", "prose", "manual", "as-written", "everything")),
             ([], [], "tests/test_maps.py", []))] + [
+        ["python", "-m", "pytest", "-p", "no:cacheprovider", "tests/test_site.py", "tests/test_rich_markdown_notation_css.py",
+         "tests/test_rich_markdown_tone_contrast.py", "-q", "-rs", "-k", "home_screen or chat_in_chromium or (in_chromium and not test_site.py)"],
         ["python", "-m", "pytest", "-p", "no:cacheprovider", "tests/studio_routes_browser.py", "-q"]] + commands
     assert pair.count("PYTHONPATH: ${{ github.workspace }}/.test-deps/sentinel/nagoyaction") == 3
     # 🎭 NagoyAction gates that observation right after the group (PythDRagoras judges each condition, from the checkout the
@@ -251,26 +266,38 @@ def test_world_check_is_one_process_on_the_levels_lane_and_requires_its_report()
     written = (ROOT / "tests/test_front_page.py").read_text(encoding="utf-8")
     assert written.count(f"def test_{levels}") == 1                  # 📶 the name the selections split on is one test of the module
     members = [step for step in pair.split("\n          - ")[1:]]
-    assert len(members) == 11 and all(step.count("\n            if: ") == 1 for step in members)
+    assert len(members) == 12 and all(step.count("\n            if: ") == 1 for step in members)
     world = ["tests/world_browser.py" in step for step in members]
-    assert world == [False] * 10 + [True]
+    assert world == [False] * 11 + [True]
     studio = ["tests/studio_routes_browser.py" in step for step in members]
-    assert studio == [False] * 9 + [True, False]
-    assert ["levels" if "::test_" in step or is_world or is_studio else "front" for step, is_world, is_studio in zip(members, world, studio)] == [
+    assert studio == [False] * 10 + [True, False]
+    chat = ["tests/test_site.py" in step for step in members]
+    assert chat == [False] * 9 + [True, False, False]
+    assert ["levels" if "::test_" in step or is_world or is_studio else "front"
+            for step, is_world, is_studio, is_chat in zip(members, world, studio, chat)] == [
         step.partition("if: matrix.lane == '")[2].partition("' && needs.changes.outputs.")[0] for step in members]
     assert [step.partition("needs.changes.outputs.")[2].partition(" == 'true'\n")[0] for step in members] == [
-        "world" if is_world else "studio" if is_studio else "front"
-        for step, is_world, is_studio in zip(members, world, studio)]
+        "world" if is_world else "studio" if is_studio else "full" if is_chat else "front"
+        for step, is_world, is_studio, is_chat in zip(members, world, studio, chat)]
     # 📥 Five level checks, the Studio check and the World in the group, the Ironmate checkout only the Studio check reads
-    # and the World's JUnit upload.
+    # and the World's JUnit upload; the chat, the MAKIMONO checkout it reads and its cached model are the front lane's.
     assert browser.count("matrix.lane == 'levels'") == 9 and pair.count("matrix.lane == 'levels'") == 7
+    lab = browser[browser.index("name: Checkout the verified MAKIMONO source\n"):].partition("\n      - ")[0]
+    assert "if: matrix.lane == 'front' && (needs.changes.outputs.full == 'true' || needs.changes.outputs.front == 'true')\n" in lab
+    assert "path: .test-deps/MAKIMONO\n" in lab
     ironmate = browser[browser.index("name: Checkout current Ironmate Office inputs"):]
     assert ironmate.partition("\n      - ")[0].count("if: matrix.lane == 'levels' && needs.changes.outputs.studio == 'true'\n") == 1
     assert "continue-on-error" not in pair and pair.count("tests/world_browser.py") == 1
-    # 📱💬📝🎨 The home screen, the chat and the rich Markdown pages: one process with the runner to itself, ahead of the group.
-    alone = browser[browser.index("name: Check the home screen, the chat and the rich Markdown pages in Chromium\n"):].partition("\n      - ")[0]
-    assert browser.index(alone) < front and "tests/test_site.py" not in pair
-    assert "if: matrix.lane == 'front' && needs.changes.outputs.full == 'true'\n" in alone and 'PORTFOLIO_REQUIRE_CHROMIUM: "1"' in alone
+    # 📱💬📝🎨 The home screen, the chat and the rich Markdown pages: one member of the front lane's group (it takes the maps' core
+    # when they end), after the checkout its chat reads; /ask reads its model from the Actions cache (CHAT_MIRROR), restored, or downloaded once, before the group.
+    alone, = [step for step in members if "tests/test_site.py" in step]
+    assert 'PORTFOLIO_REQUIRE_CHROMIUM: "1"' in alone and "CHAT_MIRROR: ${{ github.workspace }}/.test-deps/chat-mirror\n" in alone
+    assert browser.index(lab) < browser.index(alone)
+    model = browser[browser.index("name: Name the /ask stand-in model\n"):front]
+    assert model.count("if: matrix.lane == 'front' && needs.changes.outputs.full == 'true'") == 3
+    assert model.count("run: python3 -S -m scripts.ci_checks chat-model") == 2 and "--fetch .test-deps/chat-mirror/model.gguf\n" in model
+    assert "key: chat-ask-model-${{ steps.stories.outputs.url }}\n" in model and "path: .test-deps/chat-mirror/model.gguf\n" in model
+    assert "steps.stories-cache.outputs.cache-hit != 'true'" in model
     assert browser.count("tests/test_front_page.py") == 8 and browser.count("tests/test_maps.py") == 1
     assert "name: portfolio-browser-evidence-${{ matrix.lane }}\n" in browser[upload:]
     assert "if: ${{ !cancelled() && matrix.lane == 'levels' && needs.changes.outputs.world == 'true' }}" in browser[upload:]
@@ -433,10 +460,30 @@ def test_pages_studio_install_and_tests_share_one_locked_environment():
         assert ci_checks.cmd_pages_clipboard(None) == 0
         assert run.call_args_list == [
             call([*environment, "playwright", "install", "--with-deps", "chromium", "firefox", "webkit"]),
-            call([*environment, "pytest", "tests/studio_routes_browser.py", "-q", "-rs", "--durations=10",
-                  "-k", "takes_the_clipboard and not chromium or (tone_composer or molecule or model_studio or rich_markdown_live_esm or line_chart_time or video_archify or pocket_lab or switching_tools or etch_sketch or motion_webm_uses_only_present_tracks or video_capture_cli_uses_real_download or video_mp4_uses_real_native_mime_or_keeps_webm or motion_controls_sit_on_8px_steps)"
+            call([*environment, "pytest", "tests/studio_routes_browser.py", "-q", "-rs", "--durations=10", "-n", "2",
+                  "-k", "takes_the_clipboard and not chromium or (tone_composer or molecule or model_studio or rich_markdown_live_esm or line_chart_time or video_archify or pocket_lab or switching_tools)"
                         " and not (tone_composer_toon or tone_composer_restores_swapped or tone_composer_keeps_whole_draft)"]),
         ]
+
+
+def test_chat_model_names_the_pinned_stand_in_and_fetches_it_on_a_miss(tmp_path, monkeypatch):
+    """🤖 The Actions cache key is tests/test_site.py's STORIES (one fixed revision); --fetch writes what it downloads, retrying."""
+    import argparse
+    from unittest.mock import MagicMock, patch
+    from scripts import ci_checks
+
+    output = tmp_path / "output"
+    monkeypatch.setenv("GITHUB_OUTPUT", str(output))
+    url = re.search(r"^STORIES = '([^']+)'", (ROOT / "tests/test_site.py").read_text(encoding="utf-8"), re.M)[1]
+    assert re.fullmatch(r"https://huggingface\.co/[^/]+/[^/]+/resolve/[0-9a-f]{40}/.+\.gguf", url)
+    assert ci_checks.cmd_chat_model(argparse.Namespace(fetch=None)) == 0
+    assert output.read_text() == f"url={url}\n"
+    answer = MagicMock()
+    answer.__enter__.return_value.read.return_value = b"GGUF"
+    with patch("urllib.request.urlopen", side_effect=[OSError("reset"), answer]) as fetch, patch("time.sleep"):
+        assert ci_checks.cmd_chat_model(argparse.Namespace(fetch=tmp_path / "mirror/model.gguf")) == 0
+    assert fetch.call_count == 2 and fetch.call_args.args[0] == url
+    assert (tmp_path / "mirror/model.gguf").read_bytes() == b"GGUF"
 
 
 def test_pages_non_chromium_lanes_run_only_cross_browser_clipboard():

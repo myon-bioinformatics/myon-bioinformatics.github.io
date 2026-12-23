@@ -242,15 +242,40 @@ def cmd_pages_clipboard_install(_args: argparse.Namespace) -> int:
 
 
 def cmd_pages_clipboard(_args: argparse.Namespace) -> int:
-    """📋 Firefox / WebKit: the clipboard only. Chromium: what only the staged Pages artifact can run; the clipboard, the world
-    styles and the composer's TOON round trips already run in Chromium on CI's levels lane (studio_origin), so not twice."""
+    """📋 Firefox / WebKit: the clipboard only. Chromium: what only the staged Pages artifact can run (the built Tone, 3Dmol,
+    Plotly, MAKIMONO's modules and archify); the clipboard, the world styles, the composer's TOON round trips, ✏️ the etch sketch
+    and 🎬 the Video Studio's controls and exports run in Chromium on CI's levels lane (studio_origin), so not twice."""
     browsers, environment = _pages_clipboard_environment()
-    selection = "takes_the_clipboard"
+    selection, workers = "takes_the_clipboard", []
     if "chromium" in browsers:
+        workers = ["-n", "2"]   # 🧵 two processes (pytest-xdist): the 3Dmol, Tone and live ESM checks were one 160 s queue
         others = "takes_the_clipboard and not chromium" if set(browsers) - {"chromium"} else ""
-        selection = " or ".join(filter(None, [others, ("(tone_composer or molecule or model_studio or rich_markdown_live_esm or line_chart_time or video_archify or pocket_lab or switching_tools or etch_sketch or motion_webm_uses_only_present_tracks or video_capture_cli_uses_real_download or video_mp4_uses_real_native_mime_or_keeps_webm or motion_controls_sit_on_8px_steps)"
+        selection = " or ".join(filter(None, [others, ("(tone_composer or molecule or model_studio or rich_markdown_live_esm or line_chart_time or video_archify or pocket_lab or switching_tools)"
                      " and not (tone_composer_toon or tone_composer_restores_swapped or tone_composer_keeps_whole_draft)")]))
-    _run([*environment, "pytest", "tests/studio_routes_browser.py", "-q", "-rs", "--durations=10", "-k", selection])
+    _run([*environment, "pytest", "tests/studio_routes_browser.py", "-q", "-rs", "--durations=10", *workers, "-k", selection])
+    return 0
+
+
+def cmd_chat_model(args: argparse.Namespace) -> int:
+    """🤖 /ask's stand-in model in CI: its address (tests/test_site.py STORIES, one fixed revision) is this step's url output, the
+    Actions cache key; with --fetch PATH it is downloaded there (a cache miss), tried five times."""
+    import re
+    import time
+    import urllib.request
+    url = re.search(r"^STORIES = '([^']+)'", (ROOT / "tests/test_site.py").read_text(encoding="utf-8"), re.M)[1]
+    _append_file("GITHUB_OUTPUT", f"url={url}\n")
+    if args.fetch:
+        args.fetch.parent.mkdir(parents=True, exist_ok=True)
+        for attempt in range(5):
+            try:
+                with urllib.request.urlopen(url, timeout=60) as response:
+                    args.fetch.write_bytes(response.read())
+                break
+            except OSError:
+                if attempt == 4:
+                    raise
+                time.sleep(5 * (attempt + 1))
+        print(f"🤖 {url} → {args.fetch} ({args.fetch.stat().st_size} B)")
     return 0
 
 
@@ -313,6 +338,9 @@ def build_parser() -> argparse.ArgumentParser:
         ("pages-evidence-meta", cmd_pages_evidence_meta, "Write _site/evidence/latest/meta.json."),
     ):
         sub.add_parser(name, help=h).set_defaults(func=fn)
+    model = sub.add_parser("chat-model", help="Name /ask's stand-in model for the Actions cache, and with --fetch download it.")
+    model.add_argument("--fetch", type=Path, metavar="PATH", help="download the model to PATH")
+    model.set_defaults(func=cmd_chat_model)
     pserve = sub.add_parser("pages-serve", help="Serve _site in background and wait until HTTP 200.")
     pserve.add_argument("--site", type=Path, default=ROOT / "_site")
     pserve.add_argument("--port", type=int, default=8000)

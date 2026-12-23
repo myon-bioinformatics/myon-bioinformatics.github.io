@@ -1219,16 +1219,15 @@ def test_switching_tools_takes_better_than_word_out_and_brings_its_preview_back(
         assert not errors, errors
 
 
-@pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires the staged Pages artifact")
 @pytest.mark.parametrize("width", [320, 1280])
-def test_etch_sketch_dials_draw_clamp_at_the_wall_and_shakes_recoat(staged_chromium, width):
+def test_etch_sketch_dials_draw_clamp_at_the_wall_and_shakes_recoat(staged_chromium, request, width):
     """✏️ tools/#etch-sketch (#685): PSWB's two dials carve ink through the powder (⌨️ → for ↔️, the 🖱️ wheel on ↕️), the pen stops
     at the canvas wall, and each 🫨 brings the powder back until no ink is left; 📳 asks no permission where the browser needs none,
     and the page does not scroll sideways. Frames go to $STUDIO_CLIPBOARD_EVIDENCE (or test-results/etch-sketch) as
     etch-sketch-<width>-<UTC>.gif."""
     import pysaiyanweboo as ui
 
-    origin = os.environ["STUDIO_ORIGIN"]
+    origin = os.environ.get("STUDIO_ORIGIN") or request.getfixturevalue("studio_origin")
     with staged_chromium.new_context(viewport={"width": width, "height": 800}) as context:
         page = context.new_page()
         errors = []
@@ -2805,14 +2804,14 @@ def test_video_adds_independent_display_and_narration_tracks(staged_chromium, wi
         expect(page.locator("[data-video-track='display-5']")).to_have_count(1)
 
 
-@pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires staged Video Studio")
 @pytest.mark.parametrize("width", [320, 1280])
-def test_motion_controls_sit_on_8px_steps_beside_their_preview(staged_chromium, width):
+def test_motion_controls_sit_on_8px_steps_beside_their_preview(staged_chromium, request, width):
     """📏 #748: rows of 48px controls, a 48px colour swatch, one-line labels, a named 🌐 track choice, 🔇 the WebM note in
     view, and 🖼 → 🎞 the GIF maker under the preview (side by side with the tracks on a wide screen)."""
+    origin = os.environ.get("STUDIO_ORIGIN") or request.getfixturevalue("studio_origin")
     with staged_chromium.new_context(viewport={"width": width, "height": 800}) as context:
         page = context.new_page()
-        page.goto(os.environ["STUDIO_ORIGIN"] + "/tools/#motion")
+        page.goto(origin + "/tools/#motion")
         page.wait_for_function("uiViews.current === 'motion'")
         expect(page.locator("#video-export-note")).to_be_visible()
         expect(page.locator("#video-export-note")).to_contain_text("WebM")
@@ -2897,12 +2896,12 @@ def test_video_annotations_stay_visual_and_export_to_gif(staged_chromium, width)
         assert intervals == [[1000, True], [1000, True], [1000, True]]
 
 
-@pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires staged Video Studio")
 @pytest.mark.parametrize("width", [320, 1280])
-def test_video_mp4_uses_real_native_mime_or_keeps_webm(staged_chromium, width):
+def test_video_mp4_uses_real_native_mime_or_keeps_webm(staged_chromium, request, width):
+    origin = os.environ.get("STUDIO_ORIGIN") or request.getfixturevalue("studio_origin")
     with staged_chromium.new_context(viewport={"width": width, "height": 800}, accept_downloads=True) as context:
         page = context.new_page()
-        page.goto(os.environ["STUDIO_ORIGIN"] + "/tools/#motion")
+        page.goto(origin + "/tools/#motion")
         page.wait_for_function("uiViews.current === 'motion'")
         page.locator("#video-speech").fill("MP4|800")
         supported = page.evaluate("Boolean(globalThis.MediaRecorder?.isTypeSupported('video/mp4;codecs=avc1.42001f'))")
@@ -2939,9 +2938,9 @@ def test_video_mp4_uses_real_native_mime_or_keeps_webm(staged_chromium, width):
         assert not page.locator("#video-export").evaluate("e => e.hidden")
 
 
-@pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires staged Video Studio")
 @pytest.mark.parametrize("width", [320, 1280])
-def test_motion_webm_uses_only_present_tracks(staged_chromium, width):
+def test_motion_webm_uses_only_present_tracks(staged_chromium, request, width):
+    origin = os.environ.get("STUDIO_ORIGIN") or request.getfixturevalue("studio_origin")
     import math
     import wave
     import io
@@ -2966,7 +2965,7 @@ def test_motion_webm_uses_only_present_tracks(staged_chromium, width):
               window.motionTracks.push(stream.getTracks().map(t=>t.kind).sort()); window.motionStream=stream; }
           };
         })()""")
-        page.goto(os.environ["STUDIO_ORIGIN"] + "/tools/#motion")
+        page.goto(origin + "/tools/#motion")
         page.wait_for_function("uiViews.current === 'motion'")
         speech = page.locator("#video-speech")
         speech.fill("")
@@ -3029,16 +3028,15 @@ def test_motion_webm_uses_only_present_tracks(staged_chromium, width):
         assert page.evaluate("motionTracks.length") == before
 
 
-@pytest.mark.skipif(not os.environ.get("STUDIO_ORIGIN"), reason="Requires staged Video Studio")
-def test_video_capture_cli_uses_real_download(tmp_path, staged_chromium):
+def test_video_capture_cli_uses_real_download(tmp_path, staged_chromium, request):
     import sys
 
     plan = tmp_path / "plan.json"
     plan.write_text(json.dumps({"schema": "portfolio-video-plan/1",
                                "speech": [{"text": "CLI export", "duration_us": 900000}]}))
     output = tmp_path / "motion.webm"
-    # Reuse the staged build of this CI job. The standalone CLI serves it via BTK.
-    origin = os.environ["STUDIO_ORIGIN"]
+    # Reuse the staged build of this job (Pages' artifact, else this file's site). The standalone CLI serves it via BTK.
+    origin = os.environ.get("STUDIO_ORIGIN") or request.getfixturevalue("studio_origin")
     # The browser entry point uses the public controls, with no stubbed encoder.
     from scripts.motion_capture import capture
     with staged_chromium.new_context(accept_downloads=True) as ctx:
