@@ -130,6 +130,7 @@ Pages の入口は残し、個別の手書きHTML・中間生成・検査の重�
 | 🎵 音楽工房 | 歌詞・コード進行・曲順を組んで作曲。4 種の試験音を無加工・LPF・HPF・BPF で聴き比べる。 | このサイト | SciSeqInfSuites · DRAgoWing · PySaiyanWeBoo | [開く](https://myon-bioinformatics.github.io/tools/#listen-compose) |
 | ⚛️ 分子ビューア | PDB・mmCIF・SDF・XYZ か PDB ID の原子を 3Dmol で回し、📏 SSIS が距離を数え図に。ファイルは端末の中だけ。 | このサイト | MAKIMONO · SciSeqInfSuites · DRAgoWing · PySaiyanWeBoo | [開く](https://myon-bioinformatics.github.io/tools/#molecule) |
 | 🔺 ピラミッドソート・ウェーブ | 280本の虹色バーを9種のソートでピラミッドに並べ、完了の白い波を流す。 | このサイト | PySaiyanWeBoo | [開く](https://myon-bioinformatics.github.io/tools/#pyramid-sort-wave) |
+| 🧱 テトリス風盤面 | 記録したミノが落ちて固定し、そろった行が消える。終わると最初から繰り返す。 | このサイト | PySaiyanWeBoo · FluidFullSpeedSimulation | [開く](https://myon-bioinformatics.github.io/tools/#tetris-board) |
 | ✏️ バーチャル・マジックスケッチ | 左右2つのダイヤルで横・縦に線を引き、🫨 振るとアルミ粉が戻って消える。 | このサイト | PySaiyanWeBoo · FluidFullSpeedSimulation · DRAgoWing · SciSeqInfSuites | [開く](https://myon-bioinformatics.github.io/tools/#etch-sketch) |
 | ⚖️ 多角的判断工房 | テキスト・HTML・画像・PDFを端末で読み、行ごとに判定する。内容は判定サーバへ送らない。 | このサイト | PySaiyanWeBoo · markdown | [開く](https://myon-bioinformatics.github.io/tools/#search) |
 <!-- /🧰 tools -->

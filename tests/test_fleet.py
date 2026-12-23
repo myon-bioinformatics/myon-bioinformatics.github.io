@@ -221,7 +221,7 @@ def test_world_check_is_one_process_on_the_levels_lane_and_requires_its_report()
                 "--require", "finishes=timed_out == false", "--require", "not_hung=hung == false",
                 "--expect", "keeps_talking=longest_silence_seconds < 300", "--"]
     # 🧵 The front page's complement is three rounds of one seeded partition (the gate's NagoyAction checkout is the plugin).
-    rounds = [(["-p", "nagoyaction"], ["-k", f"not {levels}", "--localci-repeat", "3", "--localci-round", str(i), "--localci-seed", "2",
+    rounds = [(["-p", "nagoyaction"], ["-k", f"not {levels}", "--localci-repeat", "3", "--localci-round", str(i), "--localci-seed", "46552",
                                        "--localci-preserve-order", f"--junitxml=reports/front-complement{'' if i == 1 else f'-{i}'}.xml"])
               for i in (1, 2, 3)]
     assert [shlex.split(line.partition("run:")[2]) for line in pair.splitlines() if line.lstrip().startswith("run:")] == [

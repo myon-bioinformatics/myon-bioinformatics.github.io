@@ -66,7 +66,7 @@ def test_every_view_of_the_screen_has_one_h1():
     page = (SITE / PAGES.SHELL_PAGE).read_text(encoding='utf-8')
     made = {tool['id'] for tool in PAGES._front_module().portal_tools() if 'make' in tool}
     views = [view for view in re.finditer(r'<section id="([\w-]+)" data-ui-view\b', page)]
-    assert {'simulation', 'pyramid-sort-wave', 'etch-sketch', 'chat', 'motion'} <= made <= {view[1] for view in views}
+    assert {'simulation', 'pyramid-sort-wave', 'tetris-board', 'etch-sketch', 'chat', 'motion'} <= made <= {view[1] for view in views}
     for view, after in zip(views, [*views[1:], None]):
         if view[1] not in made:
             continue
@@ -1075,6 +1075,22 @@ def test_pyramid_sort_wave_panel_is_pswb_module_with_canonical_links():
     assert not (SITE / "tools/pyramid-sort-wave/index.html").is_file()
 
 
+def test_tetris_board_panel_replays_the_vendored_ffss_trace():
+    """🧱 The Tetris-style board: PSWB's tetris_board_html() in the one screen, replaying the frames
+    FFSS recorded in vendor/tetris-board-trace.json, one h1, and the manuscript linking both owners."""
+    panel = shell_panel("tetris-board")
+    title, _, _ = PAGES._rich().app_words(SITE_READ("docs/site.md#tetris-board"), "tetris-board")
+    assert re.findall(r"<h1\b[^>]*>(.*?)</h1>", re.sub(r"<(script|style)\b.*?</\1>", "", panel, flags=re.S)) == [title]
+    assert 'id="tetris-board-demo"' in panel and "data-tb-canvas" in panel and "data-tb-play" in panel
+    trace = json.loads(re.search(r'<script type="application/json" data-tb-trace>(.*?)</script>', panel, re.S)[1])
+    saved = json.loads((ROOT / "vendor/tetris-board-trace.json").read_text(encoding="utf-8"))
+    assert trace["width"] == saved["width"] and len(trace["frames"]) == len(saved["frames"])
+    assert saved["schema"] == "tetris-board/v1" and saved["lines_cleared"] >= 1 and saved["conservation_ok"]
+    for repo in ("PySaiyanWeBoo", "FluidFullSpeedSimulation"):
+        assert f"https://github.com/myon-bioinformatics/{repo}" in panel, repo
+    assert not (SITE / "tools/tetris-board/index.html").is_file()
+
+
 def test_etch_sketch_panel_is_pswb_module_with_two_dials_and_canonical_links():
     """✏️ The Virtual Etch A Sketch (#685): PSWB's etch_sketch_html() in the one screen at tools/#etch-sketch, one h1 (the
     manuscript's title), its canvas, ↔️ ↕️ dials, 🫨 shake and 📳 sensor buttons in the manuscript's words, Meiryo first, and the
@@ -1423,7 +1439,7 @@ def test_a_tools_card_shows_its_moving_sample_and_the_picture_opens_the_tool(tmp
         entry = [(f"{tool['title']} →", f"./tools/#{tool['id']}") for tool in held]      # a held tool, by its own title (🚪 names it so)
         assert card['links'][:len(own or entry)] == (own or entry) and (own or entry), card['id']
     tools = front.portal_tools()                                                # 🧰 every tool once, whoever shows it; no card is a tool twice
-    assert len({tool["id"] for tool in tools}) == len(tools) == 15 and len(front.PORTAL) == 15
+    assert len({tool["id"] for tool in tools}) == len(tools) == 16 and len(front.PORTAL) == 16
     assert {"simplex-cells", "model-studio"} <= {tool["id"] for tool in tools} and "heatmap" not in {tool["id"] for tool in tools}
     assert "documents" not in {tool["id"] for tool in tools} and not any("with" in tool for card in holders for tool in card["with"])
     assert set(holders[0]["words"]) >= {"文書生成工房", "Better than Word"} and "テスト結果" in next(card for card in front.PORTAL if card["id"] == "chat")["words"]
