@@ -22,7 +22,7 @@ pages = ["pysaiyanweboo", "md-market", "ascii-artist-dev", { include-group = "ca
 docker-test = [{ include-group = "smoke" }, { include-group = "pages" }]
 # 🧵 pytest-xdist spreads the static plan over the runner's cores (.github/scripts/test-plan.py) and splits the Pages artifact's
 # Chromium checks (scripts/ci_checks.py pages-clipboard) over two processes.
-test = [{ include-group = "docker-test" }, "stagehand>=4.2.1", "pytest-xdist>=3.8"]
+test = [{ include-group = "docker-test" }, "stagehand>=4.2.1", "pytest-xdist>=3.8", "browsertestkit"]
 # 🎥 project_pages.py --record-samples and 🌍 world.py record: the generator, Playwright, Pillow (the GIF encoder) and
 # BrowserTestKit (overlay_collisions for the recorded frames).
 # Staging and serving use BTK only. Node Playwright owns Stagehand screenshots.

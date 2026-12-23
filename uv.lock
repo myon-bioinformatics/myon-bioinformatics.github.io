@@ -306,6 +306,7 @@ smoke = [
 ]
 test = [
     { name = "ascii-artist-dev" },
+    { name = "browsertestkit" },
     { name = "cli-args-dev" },
     { name = "err-o-roadrunner" },
     { name = "gh-identity-dev" },
@@ -389,6 +390,7 @@ samples = [
 smoke = [{ name = "pytest", specifier = ">=9.1.1" }]
 test = [
     { name = "ascii-artist-dev", git = "https://github.com/myon-bioinformatics/ascii_artist?branch=main" },
+    { name = "browsertestkit", git = "https://github.com/myon-bioinformatics/BrowserTestKit?branch=main" },
     { name = "cli-args-dev", git = "https://github.com/myon-bioinformatics/cli_args?branch=main" },
     { name = "err-o-roadrunner", git = "https://github.com/myon-bioinformatics/Err-o-RoadRunner?branch=main" },
     { name = "gh-identity-dev", git = "https://github.com/myon-bioinformatics/gh_identity?branch=main" },
