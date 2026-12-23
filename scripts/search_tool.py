@@ -127,6 +127,8 @@ if (root) {
     cancelWork(); current = entry; markdown = ""; marks = []; lines.replaceChildren(); cropBox.hidden = true;
     accuracy.disabled = true;
     if (entry) { picture.src = entry.src; picture.hidden = false; } else { picture.removeAttribute("src"); picture.hidden = true; }
+    say(entry ? (entry.link ? cfg.words.ready : cfg.words.nolink) : cfg.words.waiting);
+    toon.textContent = ""; writeToon();
   };
   picture.addEventListener("load", () => { if (current && picture.src === current.src) accuracy.disabled = false; });
   picture.addEventListener("error", () => { if (current && picture.src === current.src) { accuracy.disabled = true; say(cfg.words.failed); } });
@@ -171,7 +173,8 @@ if (root) {
     if (at < 0) return;
     entries.splice(at, 1); entry.card.remove();
     if (entry === current) stage(entries.find(other => other.kind === "image") ?? null);
-    release(entry); writeToon();
+    else writeToon();
+    release(entry);
   };
   const button = (icon, title, act) => {
     const own = document.createElement("button");

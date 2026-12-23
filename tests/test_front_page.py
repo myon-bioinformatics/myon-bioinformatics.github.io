@@ -1265,6 +1265,7 @@ def test_search_workshop_keeps_transcript_when_judgment_is_incomplete(page, widt
       Object.defineProperty(navigator, 'deviceMemory', {value: 8});
       Object.defineProperty(performance, 'memory', {configurable: true, value: {jsHeapSizeLimit: 8 * 2 ** 30}});
       window.readerReleases = 0;
+      window.open = () => null;
       document.addEventListener('ui-toon', event => {
         if (event.detail?.op !== 'dump' || !Object.hasOwn(event.detail.input ?? {}, 'query')) return;
         event.preventDefault(); event.stopImmediatePropagation();
@@ -1301,7 +1302,13 @@ def test_search_workshop_keeps_transcript_when_judgment_is_incomplete(page, widt
     page.set_viewport_size({"width": width, "height": 848})
     page.goto("/tools/#search")
     page.wait_for_function("uiViews.current === 'search'")
-    page.locator("#search-file").set_input_files({"name": "sample.png", "mimeType": "image/png", "buffer": _png(13, 17, (1, 2, 3))})
+    cards = page.locator("#search-list > li")
+    for name, query, size in (("first.png", "first query", (17, 13)), ("sample.png", "second query", (13, 17))):
+        page.locator("#search-query").fill(query)
+        page.locator("#search-open").click()
+        page.locator("#search-file").set_input_files({"name": name, "mimeType": "image/png", "buffer": _png(*size, (1, 2, 3))})
+        page.wait_for_function("name => {const value = JSON.parse(document.querySelector('#search-toon').textContent || '{}'); return value.entries?.[0]?.name === name && value.entries[0].width;}", arg=name)
+    expect(cards).to_have_count(2)
     expect(page.locator("#search-accuracy")).to_be_enabled()
     page.locator("#search-accuracy").click()
     expect(page.locator("#search-status")).to_have_text(
@@ -1325,6 +1332,21 @@ def test_search_workshop_keeps_transcript_when_judgment_is_incomplete(page, widt
     expected[1]["mark"] = "strike"
     page.wait_for_function("expected => JSON.parse(document.querySelector('#search-toon').textContent).lines[1].mark === expected", arg="strike")
     assert json.loads(page.locator("#search-toon").text_content())["lines"] == expected
+    # Choosing a previously loaded card clears the current transcript, not the card links.
+    cards.nth(1).locator("img").click()
+    expect(page.locator("#search-lines li")).to_have_count(0)
+    page.wait_for_function("""() => {
+        const value = JSON.parse(document.querySelector('#search-toon').textContent || '{}');
+        return value.markdown === '' && value.lines?.length === 0 && value.reader === null;
+    }""")
+    current = json.loads(page.locator("#search-toon").text_content())
+    assert [(entry["name"], entry["url"]) for entry in current["entries"]] == [
+        ("sample.png", "https://www.google.com/search?q=second%20query"),
+        ("first.png", "https://www.google.com/search?q=first%20query"),
+    ]
+    for index, entry in enumerate(current["entries"]):
+        expect(cards.nth(index).locator("a[target=_blank]")).to_have_attribute("href", entry["url"])
+    assert page.locator("#search-image").get_attribute("src") == cards.nth(1).locator("img").get_attribute("src")
 
 
 @pytest.mark.parametrize("width", (320, 1280))
