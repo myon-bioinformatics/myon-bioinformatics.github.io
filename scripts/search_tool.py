@@ -14,7 +14,7 @@ MANUSCRIPT = 'docs/site.md#search'
 _rich = runpy.run_path(str(ROOT / 'tools/rich_markdown.py'))
 _WORDS = (
     'query', 'placeholder', 'open', 'paste', 'shot', 'crop', 'show', 'toon', 'accuracy',
-    'keep', 'strike', 'drop', 'empty', 'waiting', 'loading', 'failed', 'ready', 'memory',
+    'keep', 'strike', 'drop', 'empty', 'waiting', 'loading', 'failed', 'ready', 'memory', 'judged', 'unjudged',
 )
 
 
@@ -220,7 +220,8 @@ if (root) {
       if (!current()) return;
       markdown = String(answer.choices?.[0]?.message?.content ?? "").trim();
       const rows = markdown.split(/\n/).map(text => text.trimEnd()).filter(text => text.trim());
-      marks = rows.map(text => ({text, mark: "keep", keep: 0, drop: 0}));
+      marks = rows.map(text => ({text, mark: "keep", keep: null, drop: null}));
+      let judgmentFailed = false;
       try {
         const {createNliJudge} = await import(new URL("./vendor/pswb/js/nli-judge.js", location.href).href);
         if (!current()) return;
@@ -234,8 +235,11 @@ if (root) {
           row.keep = scores.keep; row.drop = scores.drop;
           row.mark = scores.drop > scores.keep ? "drop" : "keep";
         }
-      } catch (error) { if (current()) say(String(error?.message ?? error)); }
-      if (current()) { paint(); await writeToon(); if (current()) say(cfg.words.ready); }
+      } catch { judgmentFailed = true; }
+      if (current()) {
+        paint(); await writeToon();
+        if (current()) say(judgmentFailed ? cfg.words.unjudged : cfg.words.judged);
+      }
     } catch (error) { if (current()) say(cfg.words.failed + " " + String(error?.message ?? error)); }
     finally {
       if (judge === ownJudge && ownJudge) { judge = null; ownJudge.close(); }

@@ -1217,6 +1217,76 @@ def test_search_workshop_replaces_image_metadata_and_stops_failed_capture(page, 
 
 
 @pytest.mark.parametrize("width", (320, 1280))
+@pytest.mark.parametrize("judge_mode", ("complete", "missing", "partial"))
+def test_search_workshop_keeps_transcript_when_judgment_is_incomplete(page, width, judge_mode):
+    """Exercise the real UI, replacing only model boundaries; never download weights."""
+    page.add_init_script(r"""
+      Object.defineProperty(navigator, 'deviceMemory', {value: 8});
+      Object.defineProperty(performance, 'memory', {configurable: true, value: {jsHeapSizeLimit: 8 * 2 ** 30}});
+      window.readerReleases = 0;
+      document.addEventListener('ui-toon', event => {
+        if (event.detail?.op !== 'dump' || !Object.hasOwn(event.detail.input ?? {}, 'query')) return;
+        event.preventDefault(); event.stopImmediatePropagation();
+        event.detail.resolve(JSON.stringify(event.detail.input));
+      }, true);
+    """)
+    page.route("https://huggingface.co/**", lambda route: route.abort())
+    cors = {"Access-Control-Allow-Origin": "*"}
+    page.route("**/wllama@4.0.0/esm/index.js", lambda route: route.fulfill(
+        content_type="text/javascript", headers=cors, body=r"""
+          export class Wllama {
+            async loadModelFromUrl() {}
+            async createChatCompletion() { return {choices:[{message:{content:"本文\n飾り"}}]}; }
+            async exit() { window.readerReleases++; }
+          }
+        """))
+    page.route("**/wllama@4.0.0/esm/wasm-from-cdn.js", lambda route: route.fulfill(
+        content_type="text/javascript", headers=cors, body="export default {};"))
+    if judge_mode == "missing":
+        page.route("**/nli-judge.js", lambda route: route.fulfill(status=503, body=""))
+    else:
+        page.route("**/nli-judge.js", lambda route: route.fulfill(
+            content_type="text/javascript", body=f"""
+              export const createNliJudge = () => ({{
+                close() {{}},
+                async score(text) {{
+                  if (window.readerReleases !== 1) throw new Error('reader still loaded');
+                  if (text === '本文') return {{keep:0.8, drop:0.2}};
+                  if ({str(judge_mode == "partial").lower()}) throw new Error('judge offline');
+                  return {{keep:0.2, drop:0.8}};
+                }},
+              }});
+            """))
+    page.set_viewport_size({"width": width, "height": 848})
+    page.goto("/tools/#search")
+    page.wait_for_function("uiViews.current === 'search'")
+    page.locator("#search-file").set_input_files({"name": "sample.png", "mimeType": "image/png", "buffer": _png(13, 17, (1, 2, 3))})
+    expect(page.locator("#search-accuracy")).to_be_enabled()
+    page.locator("#search-accuracy").click()
+    expect(page.locator("#search-status")).to_have_text(
+        "文字を読み取り、行を判定しました。" if judge_mode == "complete" else "文字を読み取りました。行の判定は未完了です。")
+    expect(page.locator("#search-accuracy")).to_be_enabled()
+    expect(page.locator("#search-lines li")).to_have_count(2)
+    record = json.loads(page.locator("#search-toon").text_content())
+    assert record["markdown"] == "本文\n飾り"
+    expected = [
+        {"text": "本文", "mark": "keep", "keep": 0.8, "drop": 0.2},
+        {"text": "飾り", "mark": "drop", "keep": 0.2, "drop": 0.8},
+    ]
+    if judge_mode != "complete":
+        expected[1].update(mark="keep", keep=None, drop=None)
+    if judge_mode == "missing":
+        expected[0].update(keep=None, drop=None)
+    assert record["lines"] == expected
+    assert page.evaluate("window.readerReleases") == 1
+    page.locator("#search-lines li").nth(1).get_by_role("button", name="取り消し", exact=True).click()
+    expect(page.locator("#search-lines li").nth(1)).to_have_attribute("data-mark", "strike")
+    expected[1]["mark"] = "strike"
+    page.wait_for_function("expected => JSON.parse(document.querySelector('#search-toon').textContent).lines[1].mark === expected", arg="strike")
+    assert json.loads(page.locator("#search-toon").text_content())["lines"] == expected
+
+
+@pytest.mark.parametrize("width", (320, 1280))
 def test_pdf_studio_geometry_is_the_default_and_exports_same_coordinates(page, width, tmp_path):
     from btk import check_pdf
     from tools import rich_markdown as rich
