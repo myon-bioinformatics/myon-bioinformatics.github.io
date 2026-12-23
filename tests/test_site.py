@@ -2154,8 +2154,7 @@ def test_chat_in_chromium_loads_model_only_after_submit(width, memory):
         ask_messages: {callKwargs(text, {nli_scores,lite}){judged=!!nli_scores && JSON.parse(nli_scores).none === 0.9;
           return lite ? JSON.stringify([{role:"user",content:"短い質問"}]) : '[]'}},
         ask_tools(){return '[]'},
-        ask_html: {callKwargs(output,tokens,seconds,{nli_failed,lite}){if(lite)window.liteReceipts=(window.liteReceipts??0)+1;
-          return '<p>'+(lite?'Lite answered':nli_failed?'Judge failed':judged?'Judge answered':'Model answered')+'</p>'}},
+        ask_html: {callKwargs(output,tokens,seconds,{nli_failed,lite}){return '<p>'+(lite?'Lite answered':nli_failed?'Judge failed':judged?'Judge answered':'Model answered')+'</p>'}},
         reply_html: {callKwargs(){return '<p>Python answered</p>'}}}}   // 📍 a message goes with what is open beside the chat (kwargs)
     });"""
     engine = """export class Wllama {
@@ -2187,6 +2186,14 @@ def test_chat_in_chromium_loads_model_only_after_submit(width, memory):
                   navigator.storage.estimate = async () => ({{usage: 6e8, quota: 1e10}});
                   Object.defineProperty(navigator,'deviceMemory',{{value:{gb}}});
                   Object.defineProperty(performance,'memory',{{value:{heap}}});""")
+                # The Python mock executes inside a Worker, not the document. Count the actual
+                # outgoing RPC in the document instead of reading window from Pyodide.
+                context.add_init_script("""window.liteReceipts = 0;
+                  const original = Worker.prototype.postMessage;
+                  Worker.prototype.postMessage = function(message, ...args) {
+                    if (Array.isArray(message) && message[1] === "ask_html") window.liteReceipts++;
+                    return original.call(this, message, ...args);
+                  };""")
                 page, models, pyodide, judges, model_runtime, lite_models = context.new_page(), [], [], [], [], []
                 page.on('request', lambda r: model_runtime.append(r.url) if r.url.startswith(CHAT.RUNTIME['wllama']) else None)
                 cors = {'Access-Control-Allow-Origin': '*'}
